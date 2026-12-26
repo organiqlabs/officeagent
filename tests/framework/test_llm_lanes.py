@@ -22,14 +22,14 @@ def test_llm_request_lane_serializes_callers() -> None:
 
     def first() -> None:
         with lc.llm_request_lane():
-            order.append('first-enter')
+            order.append("first-enter")
             time.sleep(0.08)
-            order.append('first-exit')
+            order.append("first-exit")
 
     def second() -> None:
         time.sleep(0.01)
         with lc.llm_request_lane():
-            order.append('second-enter')
+            order.append("second-enter")
 
     t1 = threading.Thread(target=first)
     t2 = threading.Thread(target=second)
@@ -37,7 +37,7 @@ def test_llm_request_lane_serializes_callers() -> None:
     t2.start()
     t1.join()
     t2.join()
-    assert order == ['first-enter', 'first-exit', 'second-enter']
+    assert order == ["first-enter", "first-exit", "second-enter"]
 
 
 @pytest.fixture(autouse=True)
@@ -74,11 +74,7 @@ def test_grammar_llm_request_gate_release_admits_one_waiter() -> None:
             flag.set()
             release_rest.wait(timeout=2.0)
 
-    threads = (
-        threading.Thread(target=holder),
-        threading.Thread(target=lambda: waiter(second_in)),
-        threading.Thread(target=lambda: waiter(third_in)),
-    )
+    threads = (threading.Thread(target=holder), threading.Thread(target=lambda: waiter(second_in)), threading.Thread(target=lambda: waiter(third_in)))
     threads[0].start()
     assert first_in.wait(timeout=2.0)
     threads[1].start()
@@ -129,6 +125,7 @@ def test_llm_request_lane_restores_status_after_waiting():
 
     status_calls = []
     waiting_notified = threading.Event()
+
     def status_callback(msg: str):
         status_calls.append(msg)
         if len(status_calls) == 1:
@@ -216,6 +213,7 @@ def test_llm_request_lane_uncontended_does_not_call_status():
         _LLM_REQUEST_LOCK.release()
 
     status_calls = []
+
     def status_callback(msg: str):
         status_calls.append(msg)
 
@@ -231,10 +229,12 @@ def test_llm_request_lane_stop_while_waiting():
     # Block the lane
     _LLM_REQUEST_LOCK.acquire()
     try:
+
         class FakeCancellation:
             def is_cancelled(self):
                 return True
-        with patch('plugin.framework.llm_lanes.get_current_send_cancellation', return_value=FakeCancellation()):
+
+        with patch("plugin.framework.llm_lanes.get_current_send_cancellation", return_value=FakeCancellation()):
             try:
                 with llm_request_lane(timeout=1.0):
                     pass

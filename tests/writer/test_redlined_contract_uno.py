@@ -18,24 +18,11 @@ from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory
 from tests.writer import redlined_contract_bench as bench
-from tests.writer.redlined_contract_fixture import (
-    AUTHOR,
-    DELETED,
-    INSERTED,
-    TABLE_COLS,
-    TABLE_ROWS,
-    build_redlined_contract,
-)
+from tests.writer.redlined_contract_fixture import AUTHOR, DELETED, INSERTED, TABLE_COLS, TABLE_ROWS, build_redlined_contract
 
 # Median seconds allowed on the 301-page redlined contract: three to six times the numbers in
 # docs/writer/redline-timings.md, so only a change in complexity fails, not a slower machine.
-MEDIAN_CEILINGS_S = {
-    "get_content full": 15.0,
-    "search, 20 of many hits": 3.0,
-    "get_tree heading_only": 2.0,
-    "get_tree default": 2.0,
-    "table_get_cells": 0.4,
-}
+MEDIAN_CEILINGS_S = {"get_content full": 15.0, "search, 20 of many hits": 3.0, "get_tree heading_only": 2.0, "get_tree default": 2.0, "table_get_cells": 0.4}
 
 
 def _write(folder: str, name: str, xml: str) -> str:
@@ -123,11 +110,7 @@ def test_redlined_contract_read_timings_uno(ctx):
         raise unittest.SkipTest("set WRITERAGENT_BENCH=1")
 
     all_ops = [op[0] for op in bench.OPS]
-    specs = [
-        ("redlined", build_redlined_contract(), all_ops, 3),
-        ("no changes", build_redlined_contract(redline_every=0), all_ops, 3),
-        ("redlined, one list style", build_redlined_contract(shared_list=True), ["get_content full"], 1),
-    ]
+    specs = [("redlined", build_redlined_contract(), all_ops, 3), ("no changes", build_redlined_contract(redline_every=0), all_ops, 3), ("redlined, one list style", build_redlined_contract(shared_list=True), ["get_content full"], 1)]
     with tempfile.TemporaryDirectory() as folder:
         cases = []
         for idx, (name, contract, ops, repeats) in enumerate(specs):
@@ -141,10 +124,7 @@ def test_redlined_contract_read_timings_uno(ctx):
         for row in res["timings"]:
             hits = "" if row["count"] is None else str(row["count"])
             warn = row["warning"] or ""
-            print(
-                f"| {res['name']} | {res['pages']} | {res['redlines']} | {row['op']} "
-                f"| {row['first']:.3f} | {row['median']:.3f} | {hits} | {warn} |"
-            )
+            print(f"| {res['name']} | {res['pages']} | {res['redlines']} | {row['op']} | {row['first']:.3f} | {row['median']:.3f} | {hits} | {warn} |")
 
     assert results[0]["pages"] >= 250
     for res in results[:2]:

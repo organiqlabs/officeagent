@@ -73,10 +73,7 @@ def test_file_entry_for_path():
 
 
 def test_system_path_from_url_uses_shared_file_url_repair():
-    with patch(
-        "plugin.doc.document_research.uno.fileUrlToSystemPath",
-        return_value="/home/user/Writing/Test.odt",
-    ), patch("plugin.doc.document_research._normalize_path", side_effect=lambda path: path):
+    with patch("plugin.doc.document_research.uno.fileUrlToSystemPath", return_value="/home/user/Writing/Test.odt"), patch("plugin.doc.document_research._normalize_path", side_effect=lambda path: path):
         assert system_path_from_url("file:/home/user/Writing/Test.odt") == "/home/user/Writing/Test.odt"
         assert system_path_from_url("") is None
         assert system_path_from_url("private:factory/swriter") is None
@@ -189,12 +186,7 @@ def test_get_work_directory_substitutes_variables():
         ctx = MagicMock()
         path_settings = MagicMock()
         path_settings.getPropertyValue.return_value = "$(home)/Documents"
-        ctx.getValueByName.side_effect = lambda name: {
-            "/singletons/com.sun.star.util.thePathSettings": path_settings,
-            "/singletons/com.sun.star.util.thePathSubstitution": MagicMock(
-                substituteVariables=lambda text, _force: tmp if "$(home)" in text else text
-            ),
-        }.get(name)
+        ctx.getValueByName.side_effect = lambda name: {"/singletons/com.sun.star.util.thePathSettings": path_settings, "/singletons/com.sun.star.util.thePathSubstitution": MagicMock(substituteVariables=lambda text, _force: tmp if "$(home)" in text else text)}.get(name)
         assert get_work_directory(ctx) == os.path.normpath(tmp)
 
 
@@ -240,18 +232,12 @@ def test_resolve_listing_directory_work_fallback():
         pytest.param("documents", ("Budget.ods", "photo.png"), ["Budget.ods"], None, id="documents"),
     ],
 )
-def test_list_nearby_files_file_kind_filtering(
-    tmp_path, file_kind, created_files, expected_names, expected_doc_type
-):
+def test_list_nearby_files_file_kind_filtering(tmp_path, file_kind, created_files, expected_names, expected_doc_type):
     for filename in created_files:
         (tmp_path / filename).write_bytes(b"")
     model = MagicMock()
     ctx = MagicMock()
-    with (
-        patch("plugin.doc.document_research.get_document_path", return_value=None),
-        patch("plugin.doc.document_research._collect_open_file_urls", return_value={}),
-        patch("plugin.doc.document_research.resolve_listing_directory", return_value=str(tmp_path)),
-    ):
+    with patch("plugin.doc.document_research.get_document_path", return_value=None), patch("plugin.doc.document_research._collect_open_file_urls", return_value={}), patch("plugin.doc.document_research.resolve_listing_directory", return_value=str(tmp_path)):
         kwargs = {} if file_kind is None else {"file_kind": file_kind}
         result = list_nearby_files(ctx, model, **kwargs)
     assert result["status"] == "ok"
@@ -280,20 +266,9 @@ def test_collect_open_file_urls_skips_broken_desktop_component():
         good.getURL.return_value = budget_url
 
         desktop = MagicMock()
-        desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum(
-            [broken, good]
-        )
-        with (
-            patch("plugin.doc.document_research.get_desktop", return_value=desktop),
-            patch(
-                "plugin.doc.document_research.system_path_from_url",
-                side_effect=lambda url: budget_norm if url == budget_url else None,
-            ),
-            patch("plugin.doc.document_research.guard_uno", side_effect=lambda obj: obj),
-        ):
-            out = _collect_open_file_urls(
-                object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS
-            )
+        desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum([broken, good])
+        with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda url: budget_norm if url == budget_url else None), patch("plugin.doc.document_research.guard_uno", side_effect=lambda obj: obj):
+            out = _collect_open_file_urls(object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS)
         assert out == {budget_norm: budget_url}
 
 
@@ -308,29 +283,16 @@ def test_collect_open_file_urls_skips_geturl_failure():
 
         broken = MagicMock(name="leftover_no_url")
         broken.getController.return_value = None
-        broken.getURL.side_effect = RuntimeError(
-            "Couldn't convert <traceback object> to a UNO type"
-        )
+        broken.getURL.side_effect = RuntimeError("Couldn't convert <traceback object> to a UNO type")
 
         good = MagicMock(name="saved_calc")
         good.getController.return_value = None
         good.getURL.return_value = budget_url
 
         desktop = MagicMock()
-        desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum(
-            [broken, good]
-        )
-        with (
-            patch("plugin.doc.document_research.get_desktop", return_value=desktop),
-            patch(
-                "plugin.doc.document_research.system_path_from_url",
-                side_effect=lambda url: budget_norm if url == budget_url else None,
-            ),
-            patch("plugin.doc.document_research.guard_uno", side_effect=lambda obj: obj),
-        ):
-            out = _collect_open_file_urls(
-                object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS
-            )
+        desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum([broken, good])
+        with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda url: budget_norm if url == budget_url else None), patch("plugin.doc.document_research.guard_uno", side_effect=lambda obj: obj):
+            out = _collect_open_file_urls(object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS)
         assert out == {budget_norm: budget_url}
 
 
@@ -363,16 +325,8 @@ def test_collect_open_file_urls_skips_scratch_document(monkeypatch):
         desktop.getComponents.return_value.createEnumeration.return_value = enum
 
         monkeypatch.setattr(scratch_writer, "_scratch_uids", {"scratch-research-1"})
-        with (
-            patch("plugin.doc.document_research.get_desktop", return_value=desktop),
-            patch(
-                "plugin.doc.document_research.system_path_from_url",
-                side_effect=lambda url: real_norm if url == real_url else (scratch_norm if url == scratch_url else None),
-            ),
-        ):
-            out = _collect_open_file_urls(
-                object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS
-            )
+        with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda url: real_norm if url == real_url else (scratch_norm if url == scratch_url else None)):
+            out = _collect_open_file_urls(object(), exclude_path=None, extensions=ALL_INDEXABLE_EXTENSIONS)
         assert out == {real_norm: real_url}
 
 
@@ -401,10 +355,7 @@ def test_resolve_path_or_name_accepts_file_url_without_listing_filter():
             pass
         canonical = path_to_file_url(budget)
         legacy = "file:" + canonical[len("file://") :]
-        with (
-            patch("plugin.doc.document_research.uno.fileUrlToSystemPath", return_value=budget) as mock_conv,
-            patch("plugin.doc.document_research.list_nearby_files") as mock_list,
-        ):
+        with patch("plugin.doc.document_research.uno.fileUrlToSystemPath", return_value=budget) as mock_conv, patch("plugin.doc.document_research.list_nearby_files") as mock_list:
             path, url = resolve_path_or_name(MagicMock(), MagicMock(), canonical)
             legacy_path, legacy_url = resolve_path_or_name(MagicMock(), MagicMock(), legacy)
         mock_list.assert_not_called()
@@ -418,10 +369,7 @@ def test_resolve_path_or_name_accepts_file_url_without_listing_filter():
 
 def test_resolve_path_or_name_missing_file_url_is_not_a_listing_filter():
     missing = "file:///no/such/Budget.ods"
-    with (
-        patch("plugin.doc.document_research.uno.fileUrlToSystemPath", return_value="/no/such/Budget.ods"),
-        patch("plugin.doc.document_research.list_nearby_files") as mock_list,
-    ):
+    with patch("plugin.doc.document_research.uno.fileUrlToSystemPath", return_value="/no/such/Budget.ods"), patch("plugin.doc.document_research.list_nearby_files") as mock_list:
         path, err = resolve_path_or_name(MagicMock(), MagicMock(), missing)
     assert path is None
     assert err == f"No file matching {missing!r}"
@@ -436,11 +384,7 @@ def test_resolve_path_or_name_basename_still_uses_listing():
             with open(sibling, "wb"):
                 pass
         model = MagicMock()
-        with (
-            patch("plugin.doc.document_research.get_document_path", return_value=None),
-            patch("plugin.doc.document_research._collect_open_file_urls", return_value={}),
-            patch("plugin.doc.document_research.resolve_listing_directory", return_value=tmp),
-        ):
+        with patch("plugin.doc.document_research.get_document_path", return_value=None), patch("plugin.doc.document_research._collect_open_file_urls", return_value={}), patch("plugin.doc.document_research.resolve_listing_directory", return_value=tmp):
             path, url = resolve_path_or_name(MagicMock(), model, "Budget.ods")
         assert path == os.path.normpath(budget)
         assert url == path_to_file_url(path)
@@ -451,11 +395,7 @@ def test_resolve_path_or_name_no_match_does_not_fall_back_to_only_file():
         with open(os.path.join(tmp, "Budget.ods"), "wb"):
             pass
         model = MagicMock()
-        with (
-            patch("plugin.doc.document_research.get_document_path", return_value=None),
-            patch("plugin.doc.document_research._collect_open_file_urls", return_value={}),
-            patch("plugin.doc.document_research.resolve_listing_directory", return_value=tmp),
-        ):
+        with patch("plugin.doc.document_research.get_document_path", return_value=None), patch("plugin.doc.document_research._collect_open_file_urls", return_value={}), patch("plugin.doc.document_research.resolve_listing_directory", return_value=tmp):
             path, err = resolve_path_or_name(MagicMock(), model, "Report")
     assert path is None
     assert err == "No file matching 'Report'"
@@ -488,10 +428,7 @@ def test_resolve_path_or_name_strips_matching_quotes(tmp_path):
     assert (path, url) == (expected, expected_url)
 
     with patch("plugin.doc.document_research.scan_nearby_files") as mock_scan:
-        mock_scan.return_value = {
-            "status": "ok",
-            "files": [{"path": expected, "name": "Budget.ods", "url": expected_url}],
-        }
+        mock_scan.return_value = {"status": "ok", "files": [{"path": expected, "name": "Budget.ods", "url": expected_url}]}
         path2, url2 = resolve_path_or_name(MagicMock(), MagicMock(), "'Budget.ods'")
     mock_scan.assert_called_once()
     assert mock_scan.call_args.kwargs["name_filter"] == "Budget.ods"
@@ -633,11 +570,7 @@ def test_get_open_documents_returns_open_calc_doc():
     enum.hasMoreElements.side_effect = [True, False]
     enum.nextElement.return_value = mock_comp
 
-    with (
-        patch("plugin.doc.document_research.get_desktop", return_value=mock_desktop),
-        patch("plugin.doc.document_research.get_document_type", return_value=DocumentType.CALC),
-        patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/Budget.ods"),
-    ):
+    with patch("plugin.doc.document_research.get_desktop", return_value=mock_desktop), patch("plugin.doc.document_research.get_document_type", return_value=DocumentType.CALC), patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/Budget.ods"):
         docs = get_open_documents(mock_ctx)
     assert len(docs) == 1
     assert docs[0]["name"] == "Budget.ods"
@@ -697,11 +630,7 @@ def test_resolve_listing_state_reads_active_path_open_docs_and_root():
     from plugin.doc.document_research import ListingState, resolve_listing_state
 
     open_paths = {"/docs/Other.odt": "file:///docs/Other.odt"}
-    with (
-        patch("plugin.doc.document_research.get_document_path", return_value="/docs/sub/../Active.odt"),
-        patch("plugin.doc.document_research._collect_open_file_urls", return_value=open_paths) as mock_collect,
-        patch("plugin.doc.document_research.resolve_listing_directory", return_value="/docs"),
-    ):
+    with patch("plugin.doc.document_research.get_document_path", return_value="/docs/sub/../Active.odt"), patch("plugin.doc.document_research._collect_open_file_urls", return_value=open_paths) as mock_collect, patch("plugin.doc.document_research.resolve_listing_directory", return_value="/docs"):
         state = resolve_listing_state(MagicMock(), MagicMock())
     expected_exclude = os.path.normpath(os.path.abspath("/docs/Active.odt"))
     assert state == ListingState(exclude_path=expected_exclude, open_paths=open_paths, listing_root="/docs")

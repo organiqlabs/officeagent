@@ -27,15 +27,7 @@ from com.sun.star.ui import ImageType
 
 from plugin.framework import appearance
 from plugin.framework.constants import get_plugin_dir
-from plugin.framework.uno_context import (
-    create_property_value,
-    desktop_create_is_unsafe,
-    get_ctx,
-    get_desktop,
-    get_extension_url,
-    get_service_manager,
-    resolve_package_extension_id,
-)
+from plugin.framework.uno_context import create_property_value, desktop_create_is_unsafe, get_ctx, get_desktop, get_extension_url, get_service_manager, resolve_package_extension_id
 
 log = logging.getLogger("writeragent.menu_icon_dpi")
 
@@ -63,11 +55,7 @@ STOCK_ICON_PLAY = _STOCK_URL_PREFIX + "avmedia/res/av02049.png"
 # (AddonsOptions_Impl::ReadImageFromURL in framework/source/fwe/classes/addonsoptions.cxx
 # opens it through UCB and returns a plain bitmap), so MenuIcons.apply writes these
 # into the module ImageManagers, which MenuBarManager::FillMenuImages reads first.
-STOCK_ACTION_ICONS: dict[str, str] = {
-    "main.settings": STOCK_ICON_SETTINGS,
-    "embeddings.search_dialog": STOCK_ICON_SEARCH,
-    "writer.insert_latex_dialog": STOCK_ICON_MATH,
-}
+STOCK_ACTION_ICONS: dict[str, str] = {"main.settings": STOCK_ICON_SETTINGS, "embeddings.search_dialog": STOCK_ICON_SEARCH, "writer.insert_latex_dialog": STOCK_ICON_MATH}
 
 # Shipped menu-icon suffixes we can select.
 _AVAILABLE_PX = (16, 24, 32, 40)
@@ -285,12 +273,7 @@ def resolve_menu_icon_pixel_size(ctx: Any = None) -> int:
         _state.logged_strong = True
         return _ONE_X_PX
 
-    probes = (
-        ("vcl_dpi", probe_vcl_dpi_scale),
-        ("font", probe_menu_font_scale),
-        ("toolbar_config", _toolbar_scale),
-        ("env_scale", lambda _c: probe_env_scale()),
-    )
+    probes = (("vcl_dpi", probe_vcl_dpi_scale), ("font", probe_menu_font_scale), ("toolbar_config", _toolbar_scale), ("env_scale", lambda _c: probe_env_scale()))
 
     scale = None
     source = None
@@ -437,10 +420,7 @@ _DECK_LIST_PATH = "/org.openoffice.Office.UI.Sidebar/Content/DeckList"
 _DECK_PX_BY_MENU_PX: dict[int, int] = {16: 24, 24: 32, 32: 48, 40: 48}
 # The 24 px names are the shipped Sidebar.xcu defaults, so at 100 % the profile
 # holds the default URL, which every OXT since the 24 px decks ships.
-_DECK_ICONS: dict[str, dict[int, str]] = {
-    "WriterAgentDeck": {24: "logo_24.png", 32: "writeragent_32.png", 48: "writeragent_48.png"},
-    "LibrePyDeck": {24: "python_24.png", 32: "python_32.png", 48: "python_48.png"},
-}
+_DECK_ICONS: dict[str, dict[int, str]] = {"WriterAgentDeck": {24: "logo_24.png", 32: "writeragent_32.png", 48: "writeragent_48.png"}, "LibrePyDeck": {24: "python_24.png", 32: "python_32.png", 48: "python_48.png"}}
 
 
 def apply_deck_icons(ctx: Any) -> None:
@@ -471,10 +451,7 @@ def apply_deck_icons(ctx: Any) -> None:
             log.debug("apply_deck_icons: ServiceManager unavailable")
             return
         prov = smgr.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
-        access = prov.createInstanceWithArguments(
-            "com.sun.star.configuration.ConfigurationUpdateAccess",
-            (create_property_value("nodepath", _DECK_LIST_PATH),),
-        )
+        access = prov.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (create_property_value("nodepath", _DECK_LIST_PATH),))
         changed = False
         for deck, assets in _DECK_ICONS.items():
             if not access.hasByName(deck):

@@ -22,24 +22,10 @@ from hypothesis import strategies
 import plugin.scripting.payload_codec as pc
 from plugin.scripting.calc_range import ensure_rectangular_2d, materialize_calc_range
 from plugin.scripting.config_limits import python_exec_timeout
-from plugin.scripting.payload_codec import (
-    BINARY_MIN_CELLS,
-    PAYLOAD_MULTI_DATA,
-    ForceBinary,
-    host_pack_data,
-    host_unpack_data,
-    is_numeric_grid,
-    is_split_grid,
-)
+from plugin.scripting.payload_codec import BINARY_MIN_CELLS, PAYLOAD_MULTI_DATA, ForceBinary, host_pack_data, host_unpack_data, is_numeric_grid, is_split_grid
 from plugin.scripting.venv_worker import ExecRequest, PythonWorkerManager
 from tests.calc.serialization_cases import SerializationCase, all_serialization_cases
-from tests.scripting.payload_codec_test_support import (
-    MIXED_LABEL_GRID,
-    MIXED_WITH_ZIP,
-    NUMERIC_4X4,
-    grid_with_cell_count,
-    sequential_grid_sum,
-)
+from tests.scripting.payload_codec_test_support import MIXED_LABEL_GRID, MIXED_WITH_ZIP, NUMERIC_4X4, grid_with_cell_count, sequential_grid_sum
 from tests.scripting.sandbox_support import sandbox_run
 
 # Set by Makefile (slowtests, vhs) before pytest starts. See tests/harness/vhs_budget.py.
@@ -76,12 +62,7 @@ def cython_accelerator_context(enabled: bool):
         pc.fast_flatten_grid_1d = orig_1d
 
 
-def assert_cython_vs_python_parity(
-    grid: list[Any] | list[list[Any]],
-    code: str,
-    *,
-    label: str = "",
-) -> None:
+def assert_cython_vs_python_parity(grid: list[Any] | list[list[Any]], code: str, *, label: str = "") -> None:
     """Run worker code twice: once with Cython and once with Pure Python. Assert parity."""
     if pc.fast_flatten_grid_2d is None and pc.fast_flatten_grid_1d is None:
         pytest.skip("Cython accelerator not available")
@@ -94,31 +75,17 @@ def assert_cython_vs_python_parity(
 
     assert_semantically_equal(result_cython, result_python, label=f"{label} (Cython vs Python)")
 
+
 # Worker code strings (assign to result — matches test_run_venv_code.py style).
 VENV_CODE_ECHO = "result = data.values"
 VENV_CODE_SUM = "result = float(np.sum(data))"
 VENV_CODE_DOUBLE = "result = (np.asarray(data) * 2).tolist()"
 VENV_CODE_NANSUM = "result = float(np.nansum(data))"
-VENV_CODE_MIXED_SUM = (
-    "result = sum(v for row in data.values for v in row if isinstance(v, (int, float)))"
-)
+VENV_CODE_MIXED_SUM = "result = sum(v for row in data.values for v in row if isinstance(v, (int, float)))"
 VENV_CODE_MULTI_SUM = "result = sum(float(np.sum(d)) for d in ranges)"
-VENV_CODE_MULTI_MIXED_SUM = (
-    "result = float(sum("
-    "v for g in ranges "
-    "for row in g.values "
-    "for v in row "
-    "if isinstance(v, (int, float))"
-    "))"
-)
+VENV_CODE_MULTI_MIXED_SUM = "result = float(sum(v for g in ranges for row in g.values for v in row if isinstance(v, (int, float))))"
 
-VENV_TRANSFORMS: dict[str, str] = {
-    "echo": VENV_CODE_ECHO,
-    "sum": VENV_CODE_SUM,
-    "double": VENV_CODE_DOUBLE,
-    "nansum": VENV_CODE_NANSUM,
-    "mixed_sum": VENV_CODE_MIXED_SUM,
-}
+VENV_TRANSFORMS: dict[str, str] = {"echo": VENV_CODE_ECHO, "sum": VENV_CODE_SUM, "double": VENV_CODE_DOUBLE, "nansum": VENV_CODE_NANSUM, "mixed_sum": VENV_CODE_MIXED_SUM}
 
 _WORKER_ENV = {"PATH": "/usr/bin:/bin"}
 _TEST_SUBPROCESS_POOL = "test_serialization_ab"
@@ -155,33 +122,17 @@ def _expect_split_auto(grid: list[Any] | list[list[Any]]) -> bool:
     return grid_cell_count(grid) >= BINARY_MIN_CELLS
 
 
-def _ab_grid_case(
-    case_id: str,
-    grid: list[Any] | list[list[Any]],
-    tags: frozenset[str],
-    *,
-    expect_split_auto: bool | None = None,
-    **kwargs: Any,
-) -> AbGridCase:
+def _ab_grid_case(case_id: str, grid: list[Any] | list[list[Any]], tags: frozenset[str], *, expect_split_auto: bool | None = None, **kwargs: Any) -> AbGridCase:
     exp = _expect_split_auto(grid) if expect_split_auto is None else expect_split_auto
     return AbGridCase(case_id, grid, tags, expect_split_auto=exp, **kwargs)
 
 
 def _make_mixed_grid() -> list[list[Any]]:
-    return [
-        [1, "hello", 3.14, True, None],
-        [100, "world", 2.71, False, 42],
-        [999, "02138", -1.0, True, math.nan],
-    ]
+    return [[1, "hello", 3.14, True, None], [100, "world", 2.71, False, 42], [999, "02138", -1.0, True, math.nan]]
 
 
 def _make_edge_case_grid() -> list[list[Any]]:
-    return [
-        [0, 1, -1, 1.0, -1.0],
-        [True, False, None, "", "   "],
-        [1e10, 1e-10, float("inf"), float("-inf"), 0.0],
-        ["café", "日本語", "emoji🎉", "zip:90210", "long string value here"],
-    ]
+    return [[0, 1, -1, 1.0, -1.0], [True, False, None, "", "   "], [1e10, 1e-10, float("inf"), float("-inf"), 0.0], ["café", "日本語", "emoji🎉", "zip:90210", "long string value here"]]
 
 
 def _make_single_column_ints(n: int = 11) -> list[list[int]]:
@@ -193,12 +144,7 @@ def _make_1d_mixed() -> list[Any]:
 
 
 def _make_bool_column_grid() -> list[list[Any]]:
-    return [
-        [True, "apple", 10],
-        [False, "banana", 20],
-        [True, "cherry", None],
-        [None, "date", 40],
-    ]
+    return [[True, "apple", 10], [False, "banana", 20], [True, "cherry", None], [None, "date", 40]]
 
 
 def _make_logical_string_grid() -> list[list[Any]]:
@@ -227,14 +173,7 @@ def _case_to_ab(case: SerializationCase) -> AbGridCase | None:
         expect_split = False
     venv_code = _serialization_code_to_venv(case.code)
     return AbGridCase(
-        id=f"case_{case.id}",
-        grid=list(case.input_grid) if case.input_grid else [[42.0]],
-        grid_b=list(case.input_grid_b) if case.input_grid_b is not None else None,
-        tags=frozenset(case.tags),
-        calc_shape=calc_shape,
-        expect_split_auto=expect_split,
-        venv_code=venv_code,
-        expected=case.expected,
+        id=f"case_{case.id}", grid=list(case.input_grid) if case.input_grid else [[42.0]], grid_b=list(case.input_grid_b) if case.input_grid_b is not None else None, tags=frozenset(case.tags), calc_shape=calc_shape, expect_split_auto=expect_split, venv_code=venv_code, expected=case.expected
     )
 
 
@@ -287,24 +226,8 @@ def _builtin_ab_cases() -> list[AbGridCase]:
         _ab_grid_case("bool_column_mixed", _make_bool_column_grid(), frozenset({"bool", "mixed", "split_grid"})),
         _ab_grid_case("logical_strings", _make_logical_string_grid(), frozenset({"bool", "below_threshold"}), expect_split_auto=False),
         _ab_grid_case("numpy_scalars", _make_numpy_scalar_grid(), frozenset({"below_threshold"}), expect_split_auto=False),
-        _ab_grid_case(
-            "row_at_threshold",
-            row_at,
-            frozenset({"flat", "split_grid"}),
-            calc_shape=True,
-            expect_split_auto=True,
-            venv_code=VENV_CODE_SUM,
-            expected=sequential_grid_sum(n),
-        ),
-        _ab_grid_case(
-            "col_at_threshold",
-            col_at,
-            frozenset({"flat", "split_grid"}),
-            calc_shape=True,
-            expect_split_auto=True,
-            venv_code=VENV_CODE_SUM,
-            expected=sequential_grid_sum(n),
-        ),
+        _ab_grid_case("row_at_threshold", row_at, frozenset({"flat", "split_grid"}), calc_shape=True, expect_split_auto=True, venv_code=VENV_CODE_SUM, expected=sequential_grid_sum(n)),
+        _ab_grid_case("col_at_threshold", col_at, frozenset({"flat", "split_grid"}), calc_shape=True, expect_split_auto=True, venv_code=VENV_CODE_SUM, expected=sequential_grid_sum(n)),
     ]
 
 
@@ -375,46 +298,23 @@ def flatten_semantic_cells(value: Any) -> list[Any]:
     return [normalize_for_oracle(value)]
 
 
-def assert_codec_split_vs_nosplit_parity(
-    grid: list[Any] | list[list[Any]],
-    *,
-    label: str,
-) -> None:
+def assert_codec_split_vs_nosplit_parity(grid: list[Any] | list[list[Any]], *, label: str) -> None:
     """force=always (split_grid) vs force=never (nested list) must decode equivalently."""
     child_split = codec_child_materialization(grid, force="always")
     child_nosplit = codec_child_materialization(grid, force="never")
-    assert flatten_semantic_cells(child_split) == flatten_semantic_cells(child_nosplit), (
-        f"{label} child decode: {child_split!r} vs {child_nosplit!r}"
-    )
+    assert flatten_semantic_cells(child_split) == flatten_semantic_cells(child_nosplit), f"{label} child decode: {child_split!r} vs {child_nosplit!r}"
 
     host_split = codec_host_decode(grid, force="always")
     host_nosplit = codec_host_decode(grid, force="never")
-    assert flatten_semantic_cells(host_split) == flatten_semantic_cells(host_nosplit), (
-        f"{label} host decode: {host_split!r} vs {host_nosplit!r}"
-    )
+    assert flatten_semantic_cells(host_split) == flatten_semantic_cells(host_nosplit), f"{label} host decode: {host_split!r} vs {host_nosplit!r}"
 
 
-def assert_forced_split_venv_parity(
-    result_split: Any,
-    result_nosplit: Any,
-    *,
-    label: str,
-) -> None:
+def assert_forced_split_venv_parity(result_split: Any, result_nosplit: Any, *, label: str) -> None:
     """Venv echo: always vs never may differ in nesting; leaf cells must match."""
-    assert_semantically_equal(
-        flatten_semantic_cells(result_split),
-        flatten_semantic_cells(result_nosplit),
-        label=label,
-    )
+    assert_semantically_equal(flatten_semantic_cells(result_split), flatten_semantic_cells(result_nosplit), label=label)
 
 
-def assert_venv_always_never_parity(
-    grid: list[Any] | list[list[Any]],
-    code: str,
-    *,
-    use_subprocess: bool = False,
-    label: str = "",
-) -> tuple[Any, Any]:
+def assert_venv_always_never_parity(grid: list[Any] | list[list[Any]], code: str, *, use_subprocess: bool = False, label: str = "") -> tuple[Any, Any]:
     """Run worker code with force=always vs force=never; leaf cells must match."""
     result_always = run_venv_roundtrip(grid, code, pack_force="always", use_subprocess=use_subprocess)
     result_never = run_venv_roundtrip(grid, code, pack_force="never", use_subprocess=use_subprocess)
@@ -422,16 +322,9 @@ def assert_venv_always_never_parity(
     return result_always, result_never
 
 
-def assert_identity_after_echo(
-    grid: list[Any] | list[list[Any]],
-    final: Any,
-    *,
-    label: str,
-) -> None:
+def assert_identity_after_echo(grid: list[Any] | list[list[Any]], final: Any, *, label: str) -> None:
     """Original grid vs venv echo result (handles single-cell scalar coercion)."""
-    assert flatten_semantic_cells(grid) == flatten_semantic_cells(final), (
-        f"{label}: grid {grid!r} vs final {final!r}"
-    )
+    assert flatten_semantic_cells(grid) == flatten_semantic_cells(final), f"{label}: grid {grid!r} vs final {final!r}"
 
 
 def forced_split_hard_cases() -> list[AbGridCase]:
@@ -444,18 +337,8 @@ def forced_split_hard_cases() -> list[AbGridCase]:
         AbGridCase("forced_1cell_bool", [[True]], frozenset({"forced_split", "bool"})),
         AbGridCase("forced_2x2_numeric", [[1.0, 2.0], [3.0, 4.0]], frozenset({"forced_split", "below_threshold"})),
         AbGridCase("forced_2x2_mixed", [[1.0, "a"], [2.0, "b"]], frozenset({"forced_split", "mixed", "below_threshold"})),
-        AbGridCase(
-            "forced_1x9_row",
-            [[float(i + 1) for i in range(9)]],
-            frozenset({"forced_split", "below_threshold", "flat"}),
-            calc_shape=True,
-        ),
-        AbGridCase(
-            "forced_9x1_col",
-            [[float(i + 1)] for i in range(9)],
-            frozenset({"forced_split", "below_threshold", "flat"}),
-            calc_shape=True,
-        ),
+        AbGridCase("forced_1x9_row", [[float(i + 1) for i in range(9)]], frozenset({"forced_split", "below_threshold", "flat"}), calc_shape=True),
+        AbGridCase("forced_9x1_col", [[float(i + 1)] for i in range(9)], frozenset({"forced_split", "below_threshold", "flat"}), calc_shape=True),
     ]
 
 
@@ -470,22 +353,11 @@ def all_codec_ab_cases() -> list[AbGridCase]:
     return out
 
 
-def _pack_multi_data(
-    grids: list[list[Any] | list[list[Any]]],
-    *,
-    force: ForceBinary = "auto",
-) -> dict[str, Any]:
+def _pack_multi_data(grids: list[list[Any] | list[list[Any]]], *, force: ForceBinary = "auto") -> dict[str, Any]:
     return {"__wa_payload__": PAYLOAD_MULTI_DATA, "items": [host_pack_data(g, force=force) for g in grids]}
 
 
-def run_venv_roundtrip(
-    grid: list[Any] | list[list[Any]],
-    code: str,
-    *,
-    pack_force: ForceBinary = "auto",
-    use_subprocess: bool = False,
-    grid_b: list[Any] | list[list[Any]] | None = None,
-) -> Any:
+def run_venv_roundtrip(grid: list[Any] | list[list[Any]], code: str, *, pack_force: ForceBinary = "auto", use_subprocess: bool = False, grid_b: list[Any] | list[list[Any]] | None = None) -> Any:
     """Pack on host, execute in venv sandbox (or warm subprocess), return host-side result."""
     if grid_b is not None:
         wire = _pack_multi_data([grid, grid_b], force=pack_force)
@@ -548,15 +420,11 @@ def assert_semantically_equal(a: Any, b: Any, *, label: str = "") -> None:
     if isinstance(a_norm, float) and isinstance(b_norm, float):
         if math.isnan(a_norm) and math.isnan(b_norm):
             return
-        assert math.isclose(a_norm, b_norm, rel_tol=1e-9, abs_tol=1e-9), (
-            f"{label}: float mismatch {a_norm} vs {b_norm}"
-        )
+        assert math.isclose(a_norm, b_norm, rel_tol=1e-9, abs_tol=1e-9), f"{label}: float mismatch {a_norm} vs {b_norm}"
         return
 
     if isinstance(a_norm, (int, float)) and isinstance(b_norm, (int, float)):
-        assert math.isclose(float(a_norm), float(b_norm), rel_tol=1e-9, abs_tol=1e-9), (
-            f"{label}: numeric mismatch {a_norm} vs {b_norm}"
-        )
+        assert math.isclose(float(a_norm), float(b_norm), rel_tol=1e-9, abs_tol=1e-9), f"{label}: numeric mismatch {a_norm} vs {b_norm}"
         return
 
     assert a_norm == b_norm, f"{label}: value mismatch {a_norm!r} vs {b_norm!r}"
@@ -590,18 +458,7 @@ def venv_transform_cases() -> list[VenvTransformCase]:
     cases: list[VenvTransformCase] = []
 
     # Single-range cases (existing)
-    key_grids = [
-        c for c in all_ab_grid_cases()
-        if c.id in (
-            "numeric_4x4",
-            "mixed_zip",
-            "mixed_label",
-            "exactly_threshold",
-            "flat_1d_mixed",
-            "case_nan_holes_nansum",
-            "case_mixed_cols_sum",
-        )
-    ]
+    key_grids = [c for c in all_ab_grid_cases() if c.id in ("numeric_4x4", "mixed_zip", "mixed_label", "exactly_threshold", "flat_1d_mixed", "case_nan_holes_nansum", "case_mixed_cols_sum")]
     for grid_case in key_grids:
         grid = prepare_grid(grid_case)
         numeric_only = _grid_is_numeric_only(grid)
@@ -614,58 +471,15 @@ def venv_transform_cases() -> list[VenvTransformCase]:
                 continue
             if tname == "mixed_sum" and "mixed" not in grid_case.tags:
                 continue
-            cases.append(
-                VenvTransformCase(
-                    id=f"{grid_case.id}_{tname}",
-                    grid=grid,
-                    code=code,
-                    expected=grid_case.expected if tname == "sum" and grid_case.expected is not None else None,
-                    tags=grid_case.tags,
-                )
-            )
+            cases.append(VenvTransformCase(id=f"{grid_case.id}_{tname}", grid=grid, code=code, expected=grid_case.expected if tname == "sum" and grid_case.expected is not None else None, tags=grid_case.tags))
 
     # Multi-range cases
     multi_numeric = [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]
-    cases.append(
-        VenvTransformCase(
-            id="multi_numeric_sum_all",
-            grid=multi_numeric[0],
-            grid_b=multi_numeric[1],
-            code="result = float(sum(np.sum(d) for d in ranges))",
-            expected=36.0,
-            tags=frozenset({"multi_range", "split_grid"}),
-        )
-    )
-    cases.append(
-        VenvTransformCase(
-            id="multi_numeric_concatenate",
-            grid=multi_numeric[0],
-            grid_b=multi_numeric[1],
-            code="result = np.concatenate(ranges).tolist()",
-            expected=[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]],
-            tags=frozenset({"multi_range", "split_grid"}),
-        )
-    )
+    cases.append(VenvTransformCase(id="multi_numeric_sum_all", grid=multi_numeric[0], grid_b=multi_numeric[1], code="result = float(sum(np.sum(d) for d in ranges))", expected=36.0, tags=frozenset({"multi_range", "split_grid"})))
+    cases.append(VenvTransformCase(id="multi_numeric_concatenate", grid=multi_numeric[0], grid_b=multi_numeric[1], code="result = np.concatenate(ranges).tolist()", expected=[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]], tags=frozenset({"multi_range", "split_grid"})))
 
-    cases.append(
-        VenvTransformCase(
-            id="numeric_4x4_sum_subprocess",
-            grid=NUMERIC_4X4,
-            code=VENV_CODE_SUM,
-            expected=264.0,
-            tags=frozenset({"split_grid", "integration"}),
-            use_subprocess=True,
-        )
-    )
-    cases.append(
-        VenvTransformCase(
-            id="mixed_zip_echo_subprocess",
-            grid=MIXED_WITH_ZIP,
-            code=VENV_CODE_ECHO,
-            tags=frozenset({"mixed", "integration"}),
-            use_subprocess=True,
-        )
-    )
+    cases.append(VenvTransformCase(id="numeric_4x4_sum_subprocess", grid=NUMERIC_4X4, code=VENV_CODE_SUM, expected=264.0, tags=frozenset({"split_grid", "integration"}), use_subprocess=True))
+    cases.append(VenvTransformCase(id="mixed_zip_echo_subprocess", grid=MIXED_WITH_ZIP, code=VENV_CODE_ECHO, tags=frozenset({"mixed", "integration"}), use_subprocess=True))
     return cases
 
 
@@ -678,20 +492,7 @@ def venv_expected_cases() -> list[VenvTransformCase]:
             continue
         if case.id in skip_ids:
             continue
-        out.append(
-            VenvTransformCase(
-                id=f"expected_{case.id}",
-                grid=prepare_grid(case),
-                grid_b=prepare_grid(
-                    AbGridCase(id=case.id, grid=case.grid_b, calc_shape=case.calc_shape, tags=case.tags)
-                )
-                if case.grid_b is not None
-                else None,
-                code=case.venv_code,
-                expected=case.expected,
-                tags=case.tags,
-            )
-        )
+        out.append(VenvTransformCase(id=f"expected_{case.id}", grid=prepare_grid(case), grid_b=prepare_grid(AbGridCase(id=case.id, grid=case.grid_b, calc_shape=case.calc_shape, tags=case.tags)) if case.grid_b is not None else None, code=case.venv_code, expected=case.expected, tags=case.tags))
     return out
 
 
@@ -701,7 +502,7 @@ def venv_expected_cases() -> list[VenvTransformCase]:
 CALC_STRINGS = st.one_of(
     st.sampled_from(["02138", "90210", "TRUE", "FALSCH", "0", "1", "1.5", "inf", "nan", "café", "日本語", "🎉", "long_string_" * 10]),
     st.text(min_size=1, max_size=20),
-    st.text(alphabet=st.characters(whitelist_categories=("Zs", "Zl", "Zp")), min_size=1, max_size=5) # Blank strings
+    st.text(alphabet=st.characters(whitelist_categories=("Zs", "Zl", "Zp")), min_size=1, max_size=5),  # Blank strings
 )
 
 
@@ -713,7 +514,7 @@ def grid_cell(draw) -> Any:
         return None
     if kind == 1:
         # Safe integer range for double-precision float (Calc's internal representation)
-        return draw(st.integers(-2**53 + 1, 2**53 - 1))
+        return draw(st.integers(-(2**53) + 1, 2**53 - 1))
     if kind == 2:
         return draw(st.floats(allow_nan=True, allow_infinity=True, width=64))
     if kind == 3:
@@ -722,10 +523,12 @@ def grid_cell(draw) -> Any:
         return draw(CALC_STRINGS)
     # NumPy scalars can happen when venv returns data
     import numpy as np
+
     nk = draw(st.integers(0, 2))
-    if nk == 0: return np.float64(draw(st.floats()))
+    if nk == 0:
+        return np.float64(draw(st.floats()))
     if nk == 1:
-        return np.int64(draw(st.integers(-2**53 + 1, 2**53 - 1)))
+        return np.int64(draw(st.integers(-(2**53) + 1, 2**53 - 1)))
     return np.bool_(draw(st.booleans()))
 
 
@@ -735,17 +538,11 @@ _HYPOTHESIS_MAX_CELLS = 10
 _HYPOTHESIS_MAX_ROWS = 3
 _HYPOTHESIS_MAX_COLS = 4
 
-_NUMERIC_CELL = st.one_of(st.none(), st.integers(-2**48, 2**48), st.floats(allow_nan=True))
+_NUMERIC_CELL = st.one_of(st.none(), st.integers(-(2**48), 2**48), st.floats(allow_nan=True))
 
 
 @strategies.composite
-def rectangular_grid(
-    draw,
-    *,
-    max_rows: int = _HYPOTHESIS_MAX_ROWS,
-    max_cols: int = _HYPOTHESIS_MAX_COLS,
-    max_cells: int = _HYPOTHESIS_MAX_CELLS,
-) -> list[Any] | list[list[Any]]:
+def rectangular_grid(draw, *, max_rows: int = _HYPOTHESIS_MAX_ROWS, max_cols: int = _HYPOTHESIS_MAX_COLS, max_cells: int = _HYPOTHESIS_MAX_CELLS) -> list[Any] | list[list[Any]]:
     ncells = draw(st.integers(1, max_cells))
 
     use_1d = draw(st.booleans())
@@ -860,12 +657,7 @@ def hypothesis_grid_ok(grid: list[Any] | list[list[Any]]) -> bool:
 
 
 @strategies.composite
-def multi_range_grid(
-    draw,
-    *,
-    min_ranges: int = 2,
-    max_ranges: int = 5,
-) -> list[list[Any] | list[list[Any]]]:
+def multi_range_grid(draw, *, min_ranges: int = 2, max_ranges: int = 5) -> list[list[Any] | list[list[Any]]]:
     """Generate a list of 1D/2D grids for multi-range serialization fuzzing."""
     num_ranges = draw(st.integers(min_ranges, max_ranges))
     return [draw(rectangular_grid()) for _ in range(num_ranges)]
@@ -873,18 +665,10 @@ def multi_range_grid(
 
 # --- Multi-range (varargs) helpers ---
 
-MULTI_RANGE_FIXTURES: list[tuple[list[list[Any] | list[list[Any]]], str]] = [
-    ([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "multi_two_numeric_cols"),
-    ([[[1.0, "a"], [2.0, "b"]], [[3.0, "c"]]], "multi_mixed_and_small"),
-]
+MULTI_RANGE_FIXTURES: list[tuple[list[list[Any] | list[list[Any]]], str]] = [([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "multi_two_numeric_cols"), ([[[1.0, "a"], [2.0, "b"]], [[3.0, "c"]]], "multi_mixed_and_small")]
 
 
-def run_multi_venv_echo(
-    grids: list[list[Any] | list[list[Any]]],
-    *,
-    pack_force: ForceBinary = "auto",
-    use_subprocess: bool = False,
-) -> Any:
+def run_multi_venv_echo(grids: list[list[Any] | list[list[Any]]], *, pack_force: ForceBinary = "auto", use_subprocess: bool = False) -> Any:
     """Echo ``data`` through venv when injected as a multi-range list."""
     code = "result = [r.values for r in ranges]"
     wire = _pack_multi_data(grids, force=pack_force)
@@ -905,16 +689,13 @@ def run_multi_venv_echo(
 
 # --- Strategies for fancier payloads (images and dataframes) ---
 
+
 @strategies.composite
 def image_payload_strategy(draw) -> dict[str, Any]:
     fmt = draw(st.sampled_from(["svg", "png"]))
     # Short byte sizes (1 KB max) as requested by the user
     data_bytes = draw(st.binary(min_size=1, max_size=1000))
-    return {
-        "__wa_payload__": "image",
-        "format": fmt,
-        "data": data_bytes,
-    }
+    return {"__wa_payload__": "image", "format": fmt, "data": data_bytes}
 
 
 @strategies.composite
@@ -928,30 +709,12 @@ def dataframe_payload_strategy(draw) -> dict[str, Any]:
         grid = [grid[:num_cols]]
     else:
         grid = []
-    return {
-        "__wa_payload__": "dataframe",
-        "columns": cols,
-        "data": grid,
-    }
+    return {"__wa_payload__": "dataframe", "columns": cols, "data": grid}
 
 
 def fancier_result_strategy() -> Any:
-    base_strat = st.one_of(
-        st.none(),
-        st.integers(),
-        st.floats(allow_nan=True),
-        st.text(min_size=1, max_size=10),
-        image_payload_strategy(),
-        dataframe_payload_strategy(),
-    )
-    return st.recursive(
-        base_strat,
-        lambda children: st.one_of(
-            st.lists(children, min_size=1, max_size=5),
-            st.dictionaries(st.text(min_size=1, max_size=10), children, min_size=1, max_size=3),
-        ),
-        max_leaves=10,
-    )
+    base_strat = st.one_of(st.none(), st.integers(), st.floats(allow_nan=True), st.text(min_size=1, max_size=10), image_payload_strategy(), dataframe_payload_strategy())
+    return st.recursive(base_strat, lambda children: st.one_of(st.lists(children, min_size=1, max_size=5), st.dictionaries(st.text(min_size=1, max_size=10), children, min_size=1, max_size=3)), max_leaves=10)
 
 
 __all__ = [

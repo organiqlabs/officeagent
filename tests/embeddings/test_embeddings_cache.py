@@ -67,8 +67,7 @@ def test_write_corpus_meta_atomic_behavior(tmp_path):
 
     # Overwrite without re-reading destination disk file
     meta_obj = embeddings_cache.CorpusMeta.load(meta_path).update(baz="qux")
-    with patch.object(Path, "read_text", side_effect=AssertionError("save re-read disk")), \
-         patch("json.loads", side_effect=AssertionError("save called json.loads")):
+    with patch.object(Path, "read_text", side_effect=AssertionError("save re-read disk")), patch("json.loads", side_effect=AssertionError("save called json.loads")):
         meta_obj.save(meta_path)
 
     reloaded = embeddings_cache.CorpusMeta.load(meta_path)
@@ -256,12 +255,7 @@ def test_needs_cold_rebuild_with_corrupt_meta(tmp_path):
 
 def test_needs_cold_rebuild_on_embedding_model_change(tmp_path):
     meta_path = tmp_path / "corpus_meta.json"
-    embeddings_cache.CorpusMeta.load(meta_path).update(
-        schema_version=embeddings_cache.SCHEMA_VERSION,
-        embedding_model="model-a",
-        chunk_count="4",
-        dim="384",
-    ).save(meta_path)
+    embeddings_cache.CorpusMeta.load(meta_path).update(schema_version=embeddings_cache.SCHEMA_VERSION, embedding_model="model-a", chunk_count="4", dim="384").save(meta_path)
     meta = embeddings_cache.CorpusMeta.load(meta_path)
     assert meta.needs_cold_rebuild("model-a") is False
     assert meta.needs_cold_rebuild("model-b") is True
@@ -384,43 +378,12 @@ def test_file_index_state_and_diff(tmp_path):
     from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, diff_chunk_rows_in_db, ensure_schema, upsert_chunk_with_vector
 
     db_path = tmp_path / "corpus.db"
-    chunk = ParagraphChunk(
-        doc_url="file:///a.odt",
-        para_index=0,
-        char_start=0,
-        char_end=3,
-        text="new",
-        content_hash=content_hash("new"),
-        file_mtime=1.0,
-    )
-    stale = ParagraphChunk(
-        doc_url="file:///a.odt",
-        para_index=2,
-        char_start=0,
-        char_end=4,
-        text="gone",
-        content_hash=content_hash("gone"),
-        file_mtime=1.0,
-    )
+    chunk = ParagraphChunk(doc_url="file:///a.odt", para_index=0, char_start=0, char_end=3, text="new", content_hash=content_hash("new"), file_mtime=1.0)
+    stale = ParagraphChunk(doc_url="file:///a.odt", para_index=2, char_start=0, char_end=4, text="gone", content_hash=content_hash("gone"), file_mtime=1.0)
     conn = connect_corpus_db(db_path)
     try:
         ensure_schema(conn, with_fts=False, with_vec=False)
-        upsert_chunk_with_vector(
-            conn,
-            {
-                "doc_url": stale.doc_url,
-                "para_index": stale.para_index,
-                "char_start": stale.char_start,
-                "char_end": stale.char_end,
-                "content_hash": stale.content_hash,
-                "text": stale.text,
-                "file_mtime": stale.file_mtime,
-            },
-            [],
-            model="",
-            with_fts=False,
-            with_vec=False,
-        )
+        upsert_chunk_with_vector(conn, {"doc_url": stale.doc_url, "para_index": stale.para_index, "char_start": stale.char_start, "char_end": stale.char_end, "content_hash": stale.content_hash, "text": stale.text, "file_mtime": stale.file_mtime}, [], model="", with_fts=False, with_vec=False)
         conn.commit()
     finally:
         conn.close()
@@ -431,14 +394,7 @@ def test_file_index_state_and_diff(tmp_path):
     finally:
         conn.close()
     assert len(to_index) == 1
-    assert to_delete == [
-        {
-            "doc_url": "file:///a.odt",
-            "para_index": 2,
-            "char_start": 0,
-            "char_end": 4,
-        }
-    ]
+    assert to_delete == [{"doc_url": "file:///a.odt", "para_index": 2, "char_start": 0, "char_end": 4}]
 
 
 def test_dim_from_meta_path_ignores_non_dict(tmp_path):
@@ -457,14 +413,7 @@ def test_corpus_meta_load_update_save_and_predicates(tmp_path):
     assert not meta.is_valid
     assert meta.chunk_count == 0
 
-    meta.update(
-        schema_version=embeddings_cache.SCHEMA_VERSION,
-        embedding_model="model-x",
-        dim=256,
-        chunk_count=10,
-        storage_backend="sqlite_vec",
-        host_flag="yes",
-    ).save(meta_path)
+    meta.update(schema_version=embeddings_cache.SCHEMA_VERSION, embedding_model="model-x", dim=256, chunk_count=10, storage_backend="sqlite_vec", host_flag="yes").save(meta_path)
 
     loaded = embeddings_cache.CorpusMeta.load(meta_path)
     assert loaded.is_valid
@@ -500,11 +449,7 @@ def test_corpus_meta_corrupt_file_handling(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("mode", "path_fn_name", "marker_name", "probe_name", "chunk_count"),
-    [
-        pytest.param("zvec", "zvec_collection_path", "segment", "_store_dir_populated", "3", id="zvec"),
-        pytest.param("lancedb", "lancedb_collection_path", "data.lance", "_store_dir_populated", "2", id="lancedb"),
-    ],
+    ("mode", "path_fn_name", "marker_name", "probe_name", "chunk_count"), [pytest.param("zvec", "zvec_collection_path", "segment", "_store_dir_populated", "3", id="zvec"), pytest.param("lancedb", "lancedb_collection_path", "data.lance", "_store_dir_populated", "2", id="lancedb")]
 )
 def test_folder_store_lists_collection_once(tmp_path, mode, path_fn_name, marker_name, probe_name, chunk_count):
     listing = str(tmp_path / "docs")
@@ -534,16 +479,7 @@ def test_folder_store_empty_zvec_does_not_create_parent(tmp_path):
     assert not cache_dir.exists()
 
 
-@pytest.mark.parametrize(
-    ("mode", "listing_root", "expected", "create_parent_calls"),
-    [
-        ("zvec", None, None, []),
-        ("zvec", "/root", "/ready", [True]),
-        ("lancedb", None, None, []),
-        ("lancedb", "/root", "/ready", [True]),
-        ("hybrid", "/root", "/db", []),
-    ],
-)
+@pytest.mark.parametrize(("mode", "listing_root", "expected", "create_parent_calls"), [("zvec", None, None, []), ("zvec", "/root", "/ready", [True]), ("lancedb", None, None, []), ("lancedb", "/root", "/ready", [True]), ("hybrid", "/root", "/db", [])])
 def test_search_path_after_populated_probe(mode, listing_root, expected, create_parent_calls):
     """Path selection once index_is_empty is false (no second collection probe)."""
     path_name = "zvec_collection_path" if mode == "zvec" else "lancedb_collection_path"

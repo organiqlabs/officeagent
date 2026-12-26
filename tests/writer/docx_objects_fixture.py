@@ -89,9 +89,7 @@ def build_docx_objects_doc(ctx, doc):
     doc.storeToURL(docx_url, (_pv("FilterName", "MS Word 2007 XML"),))
 
     desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-    reloaded = desktop.loadComponentFromURL(
-        docx_url, "_blank", 0, (_pv("Hidden", True),)
-    )
+    reloaded = desktop.loadComponentFromURL(docx_url, "_blank", 0, (_pv("Hidden", True),))
     reloaded.setPropertyValue("RecordChanges", True)
     return reloaded, docx_path
 

@@ -69,9 +69,9 @@ def check(got, expected):
         ('=VDB("x";0;5;0;1;NA())', 32767),
         ('=VDB(NA();0;5;0;1;2;"x")', 32767),
         # A bound that rounds to a whole period is that whole period (rtl::math::approxEqual).
-        ('=VDB(1E15;0;5;1.000000000000004;1.000000000000004)', 0.0),
-        ('=VDB(1E15;0;5;1.000000000000004;2)', 240000000000000.0),
-        ('=VDB(1E15;0;5;0;1.000000000000004)', 400000000000000.0),
+        ("=VDB(1E15;0;5;1.000000000000004;1.000000000000004)", 0.0),
+        ("=VDB(1E15;0;5;1.000000000000004;2)", 240000000000000.0),
+        ("=VDB(1E15;0;5;0;1.000000000000004)", 400000000000000.0),
     ],
 )
 def test_vdb_matches_calc(formula, expected):
@@ -80,7 +80,7 @@ def test_vdb_matches_calc(formula, expected):
 
 def test_vdb_error_in_cell_still_propagates():
     # Only a quoted text is wrapped; an error in a cell keeps its error.
-    got = run('=VDB(1000;0;5;0;1;2;A1)', [CalcRange([["#N/A"]])])
+    got = run("=VDB(1000;0;5;0;1;2;A1)", [CalcRange([["#N/A"]])])
     assert nan_error_code(float(np.asarray(got).ravel()[0])) == 32767
 
 
@@ -121,4 +121,4 @@ def test_vdb_error_spelled_text_in_branch_is_value(formula):
 
 
 def test_vdb_real_na_in_branch_stays_na():
-    check(run('=VDB(IF(TRUE();NA();1);0;5;0;1)'), 32767)
+    check(run("=VDB(IF(TRUE();NA();1);0;5;0;1)"), 32767)

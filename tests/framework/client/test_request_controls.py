@@ -5,11 +5,7 @@ import time
 from typing import Any
 from unittest.mock import patch
 
-from plugin.framework.client.errors import (
-    _structured_error_is_overload,
-    _text_is_overload,
-    stream_error_is_overload,
-)
+from plugin.framework.client.errors import _structured_error_is_overload, _text_is_overload, stream_error_is_overload
 from plugin.framework.client import request_controls
 from plugin.framework.send_cancellation import SendCancellation
 
@@ -59,10 +55,7 @@ def test_request_pacer_sleeps_for_back_to_back_sends():
     sleeps: list[float] = []
     pacer = RequestPacer()
 
-    with (
-        patch("plugin.framework.client.request_controls.time.monotonic", return_value=1000.0),
-        patch("plugin.framework.client.request_controls.time.sleep", side_effect=sleeps.append),
-    ):
+    with patch("plugin.framework.client.request_controls.time.monotonic", return_value=1000.0), patch("plugin.framework.client.request_controls.time.sleep", side_effect=sleeps.append):
         pacer.wait_before_send()
         pacer.mark_sent()
         pacer.wait_before_send()
@@ -133,13 +126,7 @@ def test_wait_abortable_stops_without_sleeping_remainder():
             scope.cancel()
 
     times = iter([0.0, 0.0, 0.0, 0.0])
-    ok = wait_abortable(
-        10.0,
-        scope,
-        sleep=sleeper,
-        monotonic=lambda: next(times),
-        chunk_sec=0.05,
-    )
+    ok = wait_abortable(10.0, scope, sleep=sleeper, monotonic=lambda: next(times), chunk_sec=0.05)
     assert ok is False
     assert sleeps == [0.05, 0.05, 0.05]
 
@@ -380,7 +367,7 @@ def test_retry_budget_refunds_sends_left_on_effort_400():
     calls = {"n": 0}
     budget = RetryBudget(
         _DummyTransport(),  # type: ignore[arg-type]
-        on_bad_request=lambda raw, _exc: b'{"effort":"low"}' if raw == b'{"effort":"high"}' else b'{}',
+        on_bad_request=lambda raw, _exc: b'{"effort":"low"}' if raw == b'{"effort":"high"}' else b"{}",
     )
 
     def dispatch(body: bytes):

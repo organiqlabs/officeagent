@@ -22,15 +22,7 @@ from typing import Any, Iterator
 
 # User-facing tab strip after General and Image (pages 1–2).
 # Speech is the first module tab so it sits immediately after Image.
-SETTINGS_TAB_MODULE_ORDER = (
-    "audio",
-    "doc",
-    "chatbot",
-    "embeddings",
-    "mcp",
-    "mcp_client",
-    "scripting",
-)
+SETTINGS_TAB_MODULE_ORDER = ("audio", "doc", "chatbot", "embeddings", "mcp", "mcp_client", "scripting")
 
 
 def _build_inline_maps(modules: list[dict[str, Any]]) -> tuple[set[str], dict[str, list[dict[str, Any]]]]:
@@ -48,11 +40,7 @@ def _build_inline_maps(modules: list[dict[str, Any]]) -> tuple[set[str], dict[st
     return inline_set, inline_map
 
 
-def _is_settings_tab_module(
-    m: dict[str, Any],
-    inline_set: set[str],
-    inline_map: dict[str, list[dict[str, Any]]],
-) -> bool:
+def _is_settings_tab_module(m: dict[str, Any], inline_set: set[str], inline_map: dict[str, list[dict[str, Any]]]) -> bool:
     """True when generate_settings_dialog_tabs would emit a tab for this module."""
     name = m["name"]
     if name in ("main", "core") or name in inline_set:
@@ -79,11 +67,7 @@ def iter_settings_tab_modules(modules: list[dict[str, Any]]) -> Iterator[dict[st
         seen.add(name)
         yield m
 
-    extras = sorted(
-        name
-        for name, m in by_name.items()
-        if name not in seen and _is_settings_tab_module(m, inline_set, inline_map)
-    )
+    extras = sorted(name for name, m in by_name.items() if name not in seen and _is_settings_tab_module(m, inline_set, inline_map))
     for name in extras:
         yield by_name[name]
 

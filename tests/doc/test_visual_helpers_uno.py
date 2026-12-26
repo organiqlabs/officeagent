@@ -9,31 +9,14 @@ from __future__ import annotations
 from typing import Any
 
 from com.sun.star.awt.FontSlant import ITALIC, NONE, OBLIQUE
-from com.sun.star.text.TextContentAnchorType import (
-    AS_CHARACTER,
-    AT_CHARACTER,
-    AT_PAGE,
-    AT_PARAGRAPH,
-)
+from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, AT_PAGE, AT_PARAGRAPH
 
-from plugin.doc.visual_helpers import (
-    DRAW_GRAPHIC_SERVICE,
-    apply_character_properties,
-    delete_graphic,
-    get_active_draw_page,
-    list_graphic_objects,
-    remove_graphic_from_draw_pages,
-    selected_graphic_object,
-)
+from plugin.doc.visual_helpers import DRAW_GRAPHIC_SERVICE, apply_character_properties, delete_graphic, get_active_draw_page, list_graphic_objects, remove_graphic_from_draw_pages, selected_graphic_object
 from plugin.framework.errors import ToolExecutionError
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import logo_32_path, with_native_doc
 from plugin.writer.images.image_tools import insert_image_at_locator
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    list_redline_types,
-    reject_all_changes,
-)
+from tests.writer.doc_builders import accept_all_changes, list_redline_types, reject_all_changes
 
 
 @native_test
@@ -72,12 +55,7 @@ def test_calc_list_active_page_and_remove_uno(ctx: Any, doc: Any) -> None:
         other.setName("Logo")
 
         items = list_graphic_objects(doc)
-        assert any(
-            item[0] == "Logo"
-            and getattr(item, "sheet_index", None) == 0
-            and getattr(item, "sheet_name", None) == sheet.getName()
-            for item in items
-        )
+        assert any(item[0] == "Logo" and getattr(item, "sheet_index", None) == 0 and getattr(item, "sheet_name", None) == sheet.getName() for item in items)
         assert get_active_draw_page(doc) == page
 
         # page.getByIndex returns a fresh wrapper distinct in Python identity from shape;

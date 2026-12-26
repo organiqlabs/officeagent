@@ -112,13 +112,7 @@ def _plot_slot_index(name: str) -> int | None:
     return 0 if suffix is None else int(suffix) - 1
 
 
-_SVG_UNIT_TO_MM = {
-    "px": 25.4 / 96.0,
-    "pt": 0.3528,
-    "in": 25.4,
-    "cm": 10.0,
-    "mm": 1.0,
-}
+_SVG_UNIT_TO_MM = {"px": 25.4 / 96.0, "pt": 0.3528, "in": 25.4, "cm": 10.0, "mm": 1.0}
 
 
 def _parse_svg_dimension(val_str: str) -> float | None:
@@ -187,13 +181,7 @@ def _aspect_ratio_changed(old_w: int, old_h: int, new_w: int, new_h: int) -> boo
     return abs(old_ratio - new_ratio) > 0.01 * max(old_ratio, new_ratio)
 
 
-def _format_plot_tag(
-    owner: tuple[int, int],
-    anchor: tuple[int, int] | None,
-    sha: str | None = None,
-    *,
-    by_formula: bool = False,
-) -> str:
+def _format_plot_tag(owner: tuple[int, int], anchor: tuple[int, int] | None, sha: str | None = None, *, by_formula: bool = False) -> str:
     """Format owner cell, optional anchor cell, optional SHA-256 digest, and the formula mark as a wa-plot tag.
 
     ``;formula`` is written only for a plot ``=PY()`` placed or refreshed. The Name copy omits
@@ -362,13 +350,7 @@ def _resolve_slot(slots: list[tuple[Any, int]], index: int) -> Any | None:
     return next((s for s, slot_idx in slots if slot_idx == index), None)
 
 
-def _slot_cursor(
-    cell_pos: Any,
-    cell_size: Any,
-    image_index: int,
-    slots: list[tuple[Any, int]],
-    rtl: bool,
-) -> tuple[int, int]:
+def _slot_cursor(cell_pos: Any, cell_size: Any, image_index: int, slots: list[tuple[Any, int]], rtl: bool) -> tuple[int, int]:
     """Calculate the cursor (x, y) for placing a non-fill shape at image_index.
 
     Starts just inside the far edge of the cell or merged range (right in LTR, left
@@ -515,12 +497,7 @@ def _attach_to_newest_undo(um: Any, on_undone: Callable[[], None]) -> None:
         # Never shown because the merged entry keeps its predecessor's title.
         # A merged group is undone newest-first, so the cell still has its formula here;
         # posting with force_queue=True defers the check until the whole Undo finishes.
-        add_undo_action(
-            um,
-            "Python plot",
-            partial(main.post, partial(best_effort, on_undone, "undo callback failed"), force_queue=True),
-            lambda: None,
-        )
+        add_undo_action(um, "Python plot", partial(main.post, partial(best_effort, on_undone, "undo callback failed"), force_queue=True), lambda: None)
     finally:
         um.leaveUndoContext()
 
@@ -587,12 +564,7 @@ def _drop_egress_of_undone_formula(doc: Any, sheet: Any, cell: Any, draw_page: A
     _drop_cell_egress(doc, sheet, cell)
 
 
-def clear_image_results_on_sheet(
-    doc: Any | None,
-    *,
-    origin: FormulaOrigin | None = None,
-    code: str | None = None,
-) -> None:
+def clear_image_results_on_sheet(doc: Any | None, *, origin: FormulaOrigin | None = None, code: str | None = None) -> None:
     """Remove one formula cell's formula-placed ``WriterAgentPlot`` shapes and its image note.
 
     Pass *origin* when the caller is already on the UI thread and has located the cell:
@@ -610,10 +582,7 @@ def clear_image_results_on_sheet(
 
     def _clear_located(sheet: Any, cell: Any) -> None:
         # A failed plot or note read must not replace the formula result (for example 42).
-        best_effort(
-            partial(_drop_cell_egress, doc, sheet, cell, formula_only=True),
-            "clear formula plots",
-        )
+        best_effort(partial(_drop_cell_egress, doc, sheet, cell, formula_only=True), "clear formula plots")
 
     if origin is not None:
         _clear_located(origin.sheet, origin.cell)
@@ -691,10 +660,7 @@ def _set_image_cell_annotation(doc: Any, code: str | None, error_message: str) -
         with UndoLock(doc) as um:
             sheet.getAnnotations().insertNew(cell.getCellAddress(), text)
         if um is not None:
-            best_effort(
-                partial(_attach_to_newest_undo, um, partial(_drop_egress_of_undone_formula, doc, sheet, cell, sheet.DrawPage)),
-                "could not attach image note to the undo step",
-            )
+            best_effort(partial(_attach_to_newest_undo, um, partial(_drop_egress_of_undone_formula, doc, sheet, cell, sheet.DrawPage)), "could not attach image note to the undo step")
     except Exception:
         log.debug("_set_image_cell_annotation failed", exc_info=True)
 
@@ -765,16 +731,7 @@ def _unlink_temp_image(path: str) -> None:
         log.debug("insert_image_result_on_sheet: temp image cleanup failed for %s", path, exc_info=True)
 
 
-def insert_image_result_on_sheet(
-    payload: dict[str, Any],
-    *,
-    code: str | None = None,
-    doc: Any | None = None,
-    image_index: int = 0,
-    image_path: str | None = None,
-    image_count: int | None = None,
-    notify_cell: bool = False,
-) -> None:
+def insert_image_result_on_sheet(payload: dict[str, Any], *, code: str | None = None, doc: Any | None = None, image_index: int = 0, image_path: str | None = None, image_count: int | None = None, notify_cell: bool = False) -> None:
     """Write image payload bytes to a temp file and insert as a cell-anchored shape on the target sheet.
 
     Posts execution asynchronously to the main VCL UI thread if invoked from a background worker thread.
@@ -793,6 +750,7 @@ def insert_image_result_on_sheet(
             "WriterAgent image: "; any other note is left unchanged. main.post
             can still raise TimeoutError or RuntimeError to this caller.
     """
+
     # Thread safety invariant: Drawing layer manipulation (DrawPage, GraphicObjectShape, cell geometry)
     # must run on LibreOffice's main VCL thread to prevent internal C++ state corruption and deadlocks.
     # If called from a background recalculation or script worker thread, post asynchronously to the main thread.
@@ -803,17 +761,11 @@ def insert_image_result_on_sheet(
         # the note an earlier failed slot wrote. Posted calls run in order.
         if notify_cell and image_index == 0:
             _clear_image_cell_annotation(doc, code)
-        _insert_image_result_on_sheet_impl(
-            payload,
-            code=code,
-            doc=doc,
-            image_index=image_index,
-            image_path=image_path,
-            image_count=image_count,
-        )
+        _insert_image_result_on_sheet_impl(payload, code=code, doc=doc, image_index=image_index, image_path=image_path, image_count=image_count)
 
     is_ui_thread = main.is_current()
     if not is_ui_thread:
+
         def _off_main_wrapper() -> None:
             try:
                 _run()
@@ -829,15 +781,7 @@ def insert_image_result_on_sheet(
     _run()
 
 
-def _position_new_plot(
-    sheet: Any,
-    shape: Any,
-    target_cell: Any,
-    aspect_size: Any,
-    image_index: int,
-    slots: list[tuple[Any, int]],
-    rtl: bool,
-) -> None:
+def _position_new_plot(sheet: Any, shape: Any, target_cell: Any, aspect_size: Any, image_index: int, slots: list[tuple[Any, int]], rtl: bool) -> None:
     """Anchor, size, position, and set initial visibility on a new plot shape."""
     cell_pos, cell_size = get_cell_geometry(sheet, target_cell)
     try:
@@ -846,11 +790,7 @@ def _position_new_plot(
         is_merged = False
     width = cell_size.Width
     height = cell_size.Height
-    is_large_placeholder = (
-        is_merged
-        and width >= MIN_CHART_PLACEHOLDER_WIDTH
-        and height >= MIN_CHART_PLACEHOLDER_HEIGHT
-    )
+    is_large_placeholder = is_merged and width >= MIN_CHART_PLACEHOLDER_WIDTH and height >= MIN_CHART_PLACEHOLDER_HEIGHT
 
     shape.setPropertyValue("Anchor", target_cell)
 
@@ -875,20 +815,7 @@ def _position_new_plot(
     shape.setPropertyValue("Visible", not _formula_axis_hidden(sheet, target_cell))
 
 
-def _place_new_plot(
-    doc: Any,
-    sheet: Any,
-    draw_page: Any,
-    target_cell: Any,
-    file_url: str,
-    data_sha: str | None,
-    aspect_size: Any,
-    image_index: int,
-    slots: list[tuple[Any, int]],
-    rtl: bool,
-    *,
-    by_formula: bool = False,
-) -> Any:
+def _place_new_plot(doc: Any, sheet: Any, draw_page: Any, target_cell: Any, file_url: str, data_sha: str | None, aspect_size: Any, image_index: int, slots: list[tuple[Any, int]], rtl: bool, *, by_formula: bool = False) -> Any:
     """Create, load, anchor, and place a new plot shape on the sheet.
 
     A load that raises, or that leaves the shape with no graphic, removes the
@@ -909,31 +836,17 @@ def _place_new_plot(
 
     # A setter that returns can still leave Graphic empty.
     if graphic_exc is not None or not _has_graphic(shape):
-        best_effort(
-            lambda: draw_page.remove(shape),
-            "insert_image_result_on_sheet: failed to remove shape after a failed image load",
-        )
+        best_effort(lambda: draw_page.remove(shape), "insert_image_result_on_sheet: failed to remove shape after a failed image load")
         raise ImageEgressError("could not load image into graphic shape") from graphic_exc
 
     if target_cell is None:
         return shape
 
     try:
-        _position_new_plot(
-            sheet,
-            shape,
-            target_cell,
-            aspect_size,
-            image_index,
-            slots,
-            rtl,
-        )
+        _position_new_plot(sheet, shape, target_cell, aspect_size, image_index, slots, rtl)
         _record_plot_tag(shape, target_cell, data_sha, by_formula=by_formula)
     except Exception as exc:
-        best_effort(
-            lambda: draw_page.remove(shape),
-            "insert_image_result_on_sheet: failed to remove failed shape",
-        )
+        best_effort(lambda: draw_page.remove(shape), "insert_image_result_on_sheet: failed to remove failed shape")
         raise ImageEgressError("could not anchor plot to the formula cell") from exc
     return shape
 
@@ -958,17 +871,7 @@ def _refit_to_aspect(shape: Any, aspect: tuple[int, int], rtl: bool) -> None:
         log.debug("could not update existing plot geometry", exc_info=True)
 
 
-def _refresh_existing_plot(
-    shape: Any,
-    target_cell: Any,
-    file_url: str,
-    data_sha: str | None,
-    aspect: tuple[int, int] | None,
-    rtl: bool,
-    draw_page: Any,
-    *,
-    by_formula: bool = False,
-) -> None:
+def _refresh_existing_plot(shape: Any, target_cell: Any, file_url: str, data_sha: str | None, aspect: tuple[int, int] | None, rtl: bool, draw_page: Any, *, by_formula: bool = False) -> None:
     """Update the graphic on an existing plot shape, keeping the user's rectangle where possible.
 
     A failed load raises ImageEgressError. The picture that was already on the
@@ -1002,17 +905,11 @@ def _refresh_existing_plot(
         previous_graphic = None
     else:
         if had_graphic and not has_graphic:
-            best_effort(
-                lambda: shape.setPropertyValue("Graphic", previous_graphic),
-                "insert_image_result_on_sheet: failed to restore the previous plot graphic",
-            )
+            best_effort(lambda: shape.setPropertyValue("Graphic", previous_graphic), "insert_image_result_on_sheet: failed to restore the previous plot graphic")
             has_graphic = _has_graphic(shape)
         previous_graphic = None
         if not has_graphic and not had_graphic:
-            best_effort(
-                lambda: draw_page.remove(shape),
-                "insert_image_result_on_sheet: failed to remove empty plot after a failed image load",
-            )
+            best_effort(lambda: draw_page.remove(shape), "insert_image_result_on_sheet: failed to remove empty plot after a failed image load")
         raise ImageEgressError("could not load image into graphic shape") from graphic_exc
 
     # The box changes only when the new graphic's aspect differs from the old graphic's, so
@@ -1023,15 +920,7 @@ def _refresh_existing_plot(
     _record_plot_tag(shape, target_cell, data_sha, by_formula=by_formula)
 
 
-def _insert_image_result_on_sheet_impl(
-    payload: dict[str, Any],
-    code: str | None = None,
-    doc: Any | None = None,
-    image_index: int = 0,
-    *,
-    image_path: str | None = None,
-    image_count: int | None = None,
-) -> None:
+def _insert_image_result_on_sheet_impl(payload: dict[str, Any], code: str | None = None, doc: Any | None = None, image_index: int = 0, *, image_path: str | None = None, image_count: int | None = None) -> None:
     """Main-thread implementation of graphic shape creation and anchoring."""
     # Resolve the target sheet and cell from the formula when the code is
     # known. During a workbook recalc (Ctrl+Shift+F9, or file open) the
@@ -1109,34 +998,17 @@ def _insert_image_result_on_sheet_impl(
             with UndoLock(doc) as um:
                 try:
                     if shape is None:
-                        placed = _place_new_plot(
-                            doc, sheet, draw_page, target_cell, file_url, data_sha, aspect_size, image_index, slots, rtl,
-                            by_formula=bool(code),
-                        )
+                        placed = _place_new_plot(doc, sheet, draw_page, target_cell, file_url, data_sha, aspect_size, image_index, slots, rtl, by_formula=bool(code))
                     else:
-                        _refresh_existing_plot(
-                            shape, target_cell, file_url, data_sha, aspect, rtl, draw_page, by_formula=bool(code)
-                        )
+                        _refresh_existing_plot(shape, target_cell, file_url, data_sha, aspect, rtl, draw_page, by_formula=bool(code))
                 finally:
                     if code and sweep_count is not None:
                         _drop_extra_plot_slots(draw_page, slots, sweep_count)
             if um is not None and shape is None:
                 if code:
-                    best_effort(
-                        partial(_attach_to_newest_undo, um, partial(_drop_egress_of_undone_formula, doc, sheet, target_cell, draw_page)),
-                        "could not attach plot to the undo step",
-                    )
+                    best_effort(partial(_attach_to_newest_undo, um, partial(_drop_egress_of_undone_formula, doc, sheet, target_cell, draw_page)), "could not attach plot to the undo step")
                 else:
-                    best_effort(
-                        partial(
-                            add_undo_action,
-                            um,
-                            _("OfficeAgent: Insert plot"),
-                            partial(draw_page.remove, placed),
-                            partial(draw_page.add, placed),
-                        ),
-                        "could not record the plot insert for undo",
-                    )
+                    best_effort(partial(add_undo_action, um, _("OfficeAgent: Insert plot"), partial(draw_page.remove, placed), partial(draw_page.add, placed)), "could not record the plot insert for undo")
         finally:
             # Tool-plot sweep runs unlocked so Undo restores swept slots
             # (SvxDrawPage::remove records a delete entry when undo is enabled).

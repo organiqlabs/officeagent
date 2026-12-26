@@ -60,10 +60,7 @@ GITHUB_GET_MAX_SLEEP_SEC = 30.0
 # Release Verify jobs are ``Release Verify (os)`` (see release-verify.yml)
 # and map to the same Test & Typecheck dashboard rows. ``both`` CrossHair
 # jobs do not contain those needles and are ignored.
-WORKFLOW_SOURCE_LABELS: dict[str, str] = {
-    "pr-ci.yml": "PR CI",
-    "release-verify.yml": "Release Verify",
-}
+WORKFLOW_SOURCE_LABELS: dict[str, str] = {"pr-ci.yml": "PR CI", "release-verify.yml": "Release Verify"}
 SUITE_SPECS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("CrossHair check-all", "", "crosshair-deep.yml", ("check-all",)),
     ("CrossHair cover-all", "", "crosshair-deep.yml", ("cover-all",)),
@@ -95,14 +92,7 @@ class SuiteSpec:
 # Cancelled jobs are intentionally excluded: they are ignored during collection
 # so prior completed (e.g. green) runs are surfaced, and caching a cancelled
 # row would prematurely stop inspection of older runs.
-TERMINAL_CONCLUSIONS: frozenset[str] = frozenset({
-    "success",
-    "failure",
-    "timed_out",
-    "skipped",
-    "neutral",
-    "action_required",
-})
+TERMINAL_CONCLUSIONS: frozenset[str] = frozenset({"success", "failure", "timed_out", "skipped", "neutral", "action_required"})
 
 
 @dataclass(frozen=True)
@@ -119,11 +109,7 @@ class StatusRow:
 
 
 # Test & Typecheck row indexes in ``suite_specs()`` that also scan release-verify.yml.
-_RELEASE_VERIFY_MATCH: dict[int, tuple[str, ...]] = {
-    2: ("Release Verify", "ubuntu-26.04"),
-    3: ("Release Verify", "macos-latest"),
-    4: ("Release Verify", "windows-latest"),
-}
+_RELEASE_VERIFY_MATCH: dict[int, tuple[str, ...]] = {2: ("Release Verify", "ubuntu-26.04"), 3: ("Release Verify", "macos-latest"), 4: ("Release Verify", "windows-latest")}
 
 
 def suite_specs() -> tuple[SuiteSpec, ...]:
@@ -142,11 +128,7 @@ def parse_iso_timestamp(ts: str) -> datetime | None:
         return None
 
 
-def is_expired(
-    ts_str: str,
-    max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-    now: datetime | None = None,
-) -> bool:
+def is_expired(ts_str: str, max_age_days: int = DEFAULT_MAX_AGE_DAYS, now: datetime | None = None) -> bool:
     """True when timestamp is older than max_age_days (2 months by default)."""
     if not ts_str:
         return True
@@ -209,10 +191,7 @@ def pick_newer_status_row(current: StatusRow | None, candidate: StatusRow) -> St
     return current
 
 
-def cache_checkpoint_applies(
-    cached_row: StatusRow,
-    workflow: str,
-) -> bool:
+def cache_checkpoint_applies(cached_row: StatusRow, workflow: str) -> bool:
     """True when a cached hint may stop scanning this workflow for a row."""
     if not cached_row.source:
         # Old status.json without source: checkpoint only PR CI, not Release Verify.
@@ -256,35 +235,20 @@ def parse_retry_after_seconds(value: str | None) -> float | None:
     return min(seconds, GITHUB_GET_MAX_SLEEP_SEC)
 
 
-def github_retry_delay(
-    status: int | None,
-    headers: Any,
-    attempt: int,
-) -> float:
+def github_retry_delay(status: int | None, headers: Any, attempt: int) -> float:
     """Sleep before the next ``github_get`` attempt (1-based failed attempt)."""
     if status == 429 and headers is not None:
         getter = getattr(headers, "get", None)
         raw_retry_after = getter("Retry-After") if callable(getter) else None
-        retry_after = parse_retry_after_seconds(
-            raw_retry_after if isinstance(raw_retry_after, str) else None
-        )
+        retry_after = parse_retry_after_seconds(raw_retry_after if isinstance(raw_retry_after, str) else None)
         if retry_after is not None:
             return retry_after
     exponent = max(attempt, 1) - 1
-    return min(GITHUB_GET_BACKOFF_SEC * (2 ** exponent), GITHUB_GET_MAX_SLEEP_SEC)
+    return min(GITHUB_GET_BACKOFF_SEC * (2**exponent), GITHUB_GET_MAX_SLEEP_SEC)
 
 
-def github_get(
-    url: str,
-    token: str,
-    *,
-    sleep: Callable[[float], None] = time.sleep,
-) -> JsonDict:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": USER_AGENT,
-        "X-GitHub-Api-Version": API_VERSION,
-    }
+def github_get(url: str, token: str, *, sleep: Callable[[float], None] = time.sleep) -> JsonDict:
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT, "X-GitHub-Api-Version": API_VERSION}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
@@ -298,11 +262,7 @@ def github_get(
             if exc.code not in TRANSIENT_HTTP_STATUSES or attempt >= GITHUB_GET_ATTEMPTS:
                 raise error from exc
             delay = github_retry_delay(exc.code, exc.headers, attempt)
-            print(
-                f"Retrying GitHub API {exc.code} for {url} in {delay:g}s "
-                f"(attempt {attempt}/{GITHUB_GET_ATTEMPTS})",
-                file=sys.stderr,
-            )
+            print(f"Retrying GitHub API {exc.code} for {url} in {delay:g}s (attempt {attempt}/{GITHUB_GET_ATTEMPTS})", file=sys.stderr)
             sleep(delay)
             continue
         except (urllib.error.URLError, TimeoutError) as exc:
@@ -310,11 +270,7 @@ def github_get(
             if attempt >= GITHUB_GET_ATTEMPTS:
                 raise error from exc
             delay = github_retry_delay(None, None, attempt)
-            print(
-                f"Retrying GitHub API request for {url} in {delay:g}s "
-                f"(attempt {attempt}/{GITHUB_GET_ATTEMPTS}): {exc}",
-                file=sys.stderr,
-            )
+            print(f"Retrying GitHub API request for {url} in {delay:g}s (attempt {attempt}/{GITHUB_GET_ATTEMPTS}): {exc}", file=sys.stderr)
             sleep(delay)
             continue
         parsed: Any = json.loads(raw.decode("utf-8"))
@@ -331,21 +287,10 @@ def make_fetcher(token: str) -> Fetcher:
     return fetch
 
 
-def iter_workflow_runs(
-    fetch: Fetcher,
-    repo: str,
-    workflow: str,
-    *,
-    max_pages: int = MAX_RUN_PAGES,
-    max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-    now: datetime | None = None,
-) -> Iterator[JsonDict]:
+def iter_workflow_runs(fetch: Fetcher, repo: str, workflow: str, *, max_pages: int = MAX_RUN_PAGES, max_age_days: int = DEFAULT_MAX_AGE_DAYS, now: datetime | None = None) -> Iterator[JsonDict]:
     encoded = quote(workflow, safe="")
     for page in range(1, max_pages + 1):
-        url = (
-            f"{API_ROOT}/repos/{repo}/actions/workflows/{encoded}/runs"
-            f"?per_page={RUNS_PER_PAGE}&page={page}"
-        )
+        url = f"{API_ROOT}/repos/{repo}/actions/workflows/{encoded}/runs?per_page={RUNS_PER_PAGE}&page={page}"
         payload = fetch(url)
         runs = payload.get("workflow_runs")
         if not isinstance(runs, list) or not runs:
@@ -370,24 +315,10 @@ def list_run_jobs(fetch: Fetcher, repo: str, run_id: int) -> list[JsonDict]:
 
 
 def _empty_row(spec: SuiteSpec) -> StatusRow:
-    return StatusRow(
-        suite=spec.suite,
-        os=spec.os,
-        conclusion="no run",
-        sha="",
-        when="",
-        run_url="",
-        run_id=0,
-        run_attempt=1,
-    )
+    return StatusRow(suite=spec.suite, os=spec.os, conclusion="no run", sha="", when="", run_url="", run_id=0, run_attempt=1)
 
 
-def parse_cached_rows(
-    cached_data: JsonDict,
-    specs: tuple[SuiteSpec, ...],
-    max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-    now: datetime | None = None,
-) -> dict[int, StatusRow]:
+def parse_cached_rows(cached_data: JsonDict, specs: tuple[SuiteSpec, ...], max_age_days: int = DEFAULT_MAX_AGE_DAYS, now: datetime | None = None) -> dict[int, StatusRow]:
     raw_rows = cached_data.get("rows")
     if not isinstance(raw_rows, list):
         return {}
@@ -407,23 +338,9 @@ def parse_cached_rows(
         # Bugfix: Previously, cancelled jobs were treated as valid terminal conclusions,
         # caching a cancelled state that prevented inspecting older runs. We explicitly
         # ensure cancelled conclusions are never accepted as cached checkpoint hints.
-        if (
-            conclusion not in TERMINAL_CONCLUSIONS
-            or conclusion == "cancelled"
-            or is_expired(when, max_age_days, now)
-        ):
+        if conclusion not in TERMINAL_CONCLUSIONS or conclusion == "cancelled" or is_expired(when, max_age_days, now):
             continue
-        cached_by_key[(suite, os_name)] = StatusRow(
-            suite=suite,
-            os=os_name,
-            conclusion=conclusion,
-            sha=str(item.get("sha", "")),
-            when=when,
-            run_url=str(item.get("run_url", "")),
-            run_id=run_id,
-            run_attempt=run_attempt,
-            source=str(item.get("source", "")),
-        )
+        cached_by_key[(suite, os_name)] = StatusRow(suite=suite, os=os_name, conclusion=conclusion, sha=str(item.get("sha", "")), when=when, run_url=str(item.get("run_url", "")), run_id=run_id, run_attempt=run_attempt, source=str(item.get("source", "")))
 
     result: dict[int, StatusRow] = {}
     for index, spec in enumerate(specs):
@@ -452,10 +369,7 @@ def fetch_remote_cache(repo: str) -> JsonDict | None:
     return None
 
 
-def load_cache(
-    cache_path: str = "",
-    repo: str = "",
-) -> JsonDict | None:
+def load_cache(cache_path: str = "", repo: str = "") -> JsonDict | None:
     if cache_path:
         p = Path(cache_path)
         if p.is_file():
@@ -468,14 +382,7 @@ def load_cache(
     return fetch_remote_cache(repo)
 
 
-def collect_status(
-    fetch: Fetcher,
-    repo: str,
-    *,
-    cached_data: JsonDict | None = None,
-    max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-    now: datetime | None = None,
-) -> list[StatusRow]:
+def collect_status(fetch: Fetcher, repo: str, *, cached_data: JsonDict | None = None, max_age_days: int = DEFAULT_MAX_AGE_DAYS, now: datetime | None = None) -> list[StatusRow]:
     """Newest matching job per suite row within max_age_days.
 
     If cached_data is provided, cached rows within max_age_days serve as
@@ -532,10 +439,7 @@ def collect_status(
             # (ubuntu) is not pending, no job in this pull_request run can
             # match any pending spec.
             if workflow == "pr-ci.yml" and run.get("event") == "pull_request":
-                ubuntu_pending = any(
-                    specs[i].suite == "Test & Typecheck" and specs[i].os in UBUNTU_OS_LABELS
-                    for i in pending
-                )
+                ubuntu_pending = any(specs[i].suite == "Test & Typecheck" and specs[i].os in UBUNTU_OS_LABELS for i in pending)
                 if not ubuntu_pending:
                     continue
 
@@ -560,28 +464,13 @@ def collect_status(
                         alt = _RELEASE_VERIFY_MATCH.get(index)
                         if alt is None:
                             continue
-                        match_spec = SuiteSpec(
-                            spec.suite,
-                            spec.os,
-                            workflow,
-                            alt,
-                        )
+                        match_spec = SuiteSpec(spec.suite, spec.os, workflow, alt)
                     else:
                         match_spec = spec
                     if not job_matches(name, match_spec):
                         continue
                     source_label = WORKFLOW_SOURCE_LABELS.get(workflow, "")
-                    candidate = StatusRow(
-                        suite=spec.suite,
-                        os=spec.os or extract_os(name),
-                        conclusion=conclusion,
-                        sha=sha,
-                        when=when,
-                        run_url=run_url or "",
-                        run_id=run_id,
-                        run_attempt=run_attempt,
-                        source=source_label,
-                    )
+                    candidate = StatusRow(suite=spec.suite, os=spec.os or extract_os(name), conclusion=conclusion, sha=sha, when=when, run_url=run_url or "", run_id=run_id, run_attempt=run_attempt, source=source_label)
                     merged = pick_newer_status_row(found.get(index), candidate)
                     found[index] = merged
                     pending.discard(index)
@@ -595,13 +484,7 @@ def _cell(value: str) -> str:
 
 # Drawn table for README ``<img>`` / Camo. No Run column: markdown images
 # are not clickable, and the HTML page already has the links.
-_SVG_COLS: tuple[tuple[str, int], ...] = (
-    ("Suite", 168),
-    ("OS", 118),
-    ("Conclusion", 100),
-    ("SHA", 72),
-    ("When", 172),
-)
+_SVG_COLS: tuple[tuple[str, int], ...] = (("Suite", 168), ("OS", 118), ("Conclusion", 100), ("SHA", 72), ("When", 172))
 _SVG_PAD_X = 12
 _SVG_PAD_Y = 10
 _SVG_TITLE_H = 20
@@ -631,31 +514,17 @@ def _conclusion_style(conclusion: str) -> tuple[str, str, str]:
     return _CONCLUSION_STYLE.get(conclusion, _DEFAULT_CONCLUSION_STYLE)
 
 
-def render_svg(
-    rows: list[StatusRow],
-    *,
-    repo: str,
-    generated_at: str,
-) -> str:
+def render_svg(rows: list[StatusRow], *, repo: str, generated_at: str) -> str:
     """Same suite/OS/conclusion/SHA/when table as HTML, as an SVG image."""
     table_w, table_top, height = _svg_table_size(len(rows))
     width = table_w + 2 * _SVG_PAD_X
     # role="img" makes the drawn <text> children presentational, so the
     # statuses also go in <desc> for assistive technology (SC 1.1.1).
-    desc_rows = "; ".join(
-        f"{row.suite} on {row.os}: {row.conclusion}, "
-        f"SHA {row.sha or 'none'}, {row.when or 'no timestamp'}"
-        for row in rows
-    )
-    desc = (
-        f"OfficeAgent CI status for {repo}, generated {generated_at}. "
-        + (desc_rows + "." if desc_rows else "No suite rows.")
-    )
+    desc_rows = "; ".join(f"{row.suite} on {row.os}: {row.conclusion}, SHA {row.sha or 'none'}, {row.when or 'no timestamp'}" for row in rows)
+    desc = f"OfficeAgent CI status for {repo}, generated {generated_at}. " + (desc_rows + "." if desc_rows else "No suite rows.")
     parts: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>\n',
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
-        f'height="{height}" viewBox="0 0 {width} {height}" role="img" '
-        'aria-describedby="ci-status-desc">\n',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-describedby="ci-status-desc">\n',
         "<title>OfficeAgent CI status</title>\n",
         f'<desc id="ci-status-desc">{_cell(desc)}</desc>\n',
         "<style>\n",
@@ -675,42 +544,27 @@ def render_svg(
         "}\n",
         "</style>\n",
         f'<rect class="bg" width="{width}" height="{height}" fill="#fff"/>\n',
-        f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + 14}" '
-        f'fill="#111" font-weight="bold">OfficeAgent CI status</text>\n',
-        f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + _SVG_TITLE_H + 12}" '
-        f'fill="#333" font-size="11">{_cell(repo)} · {_cell(generated_at)}</text>\n',
+        f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + 14}" fill="#111" font-weight="bold">OfficeAgent CI status</text>\n',
+        f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + _SVG_TITLE_H + 12}" fill="#333" font-size="11">{_cell(repo)} · {_cell(generated_at)}</text>\n',
     ]
 
     def _x_at(col: int) -> int:
         return _SVG_PAD_X + sum(width for _label, width in _SVG_COLS[:col])
 
     def _row_rect(y: int, fill: str, css: str) -> str:
-        return (
-            f'<rect class="{css}" x="{_SVG_PAD_X}" y="{y}" '
-            f'width="{table_w}" height="{_SVG_ROW_H}" fill="{fill}"/>\n'
-        )
+        return f'<rect class="{css}" x="{_SVG_PAD_X}" y="{y}" width="{table_w}" height="{_SVG_ROW_H}" fill="{fill}"/>\n'
 
     def _grid(y: int) -> str:
-        lines = [
-            f'<rect class="grid" x="{_SVG_PAD_X}" y="{y}" width="{table_w}" '
-            f'height="{_SVG_ROW_H}" fill="none" stroke="#333"/>\n'
-        ]
+        lines = [f'<rect class="grid" x="{_SVG_PAD_X}" y="{y}" width="{table_w}" height="{_SVG_ROW_H}" fill="none" stroke="#333"/>\n']
         for col in range(1, len(_SVG_COLS)):
             x = _x_at(col)
-            lines.append(
-                f'<line class="grid" x1="{x}" y1="{y}" x2="{x}" '
-                f'y2="{y + _SVG_ROW_H}" stroke="#333"/>\n'
-            )
+            lines.append(f'<line class="grid" x1="{x}" y1="{y}" x2="{x}" y2="{y + _SVG_ROW_H}" stroke="#333"/>\n')
         return "".join(lines)
 
-    def _cell_text(col: int, y: int, value: str, *, css: str = "ink", fill: str = "#111",
-                   mono: bool = False) -> str:
+    def _cell_text(col: int, y: int, value: str, *, css: str = "ink", fill: str = "#111", mono: bool = False) -> str:
         text_y = y + _SVG_ROW_H - 6
         extra = ' class="mono ink"' if mono else f' class="{css}"'
-        return (
-            f"<text{extra} x=\"{_x_at(col) + 6}\" y=\"{text_y}\" "
-            f'fill="{fill}">{_cell(value)}</text>\n'
-        )
+        return f'<text{extra} x="{_x_at(col) + 6}" y="{text_y}" fill="{fill}">{_cell(value)}</text>\n'
 
     header_y = table_top
     parts.append(_row_rect(header_y, "#f6f8fa", "hdr"))
@@ -723,10 +577,7 @@ def render_svg(
         css, bg, ink = _conclusion_style(row.conclusion)
         parts.append(_row_rect(y, "#fff", "bg"))
         # Conclusion tint only on that cell so the row stays readable.
-        parts.append(
-            f'<rect class="{css}" x="{_x_at(2)}" y="{y}" '
-            f'width="{_SVG_COLS[2][1]}" height="{_SVG_ROW_H}" fill="{bg}"/>\n'
-        )
+        parts.append(f'<rect class="{css}" x="{_x_at(2)}" y="{y}" width="{_SVG_COLS[2][1]}" height="{_SVG_ROW_H}" fill="{bg}"/>\n')
         parts.append(_grid(y))
         parts.append(_cell_text(0, y, row.suite))
         parts.append(_cell_text(1, y, row.os))
@@ -738,12 +589,7 @@ def render_svg(
     return "".join(parts)
 
 
-def render_html(
-    rows: list[StatusRow],
-    *,
-    repo: str,
-    generated_at: str,
-) -> str:
+def render_html(rows: list[StatusRow], *, repo: str, generated_at: str) -> str:
     """Ugly-simple table. No JS, no secrets, no placeholder SHAs."""
     body_rows: list[str] = []
     for row in rows:
@@ -752,16 +598,7 @@ def render_html(
             href = _cell(row.run_url)
             link = f'<a href="{href}">{href}</a>'
         css = row.conclusion.replace(" ", "-")
-        body_rows.append(
-            "<tr>"
-            f"<td>{_cell(row.suite)}</td>"
-            f"<td>{_cell(row.os)}</td>"
-            f'<td class="{_cell(css)}">{_cell(row.conclusion)}</td>'
-            f"<td><code>{_cell(row.sha)}</code></td>"
-            f"<td>{_cell(row.when)}</td>"
-            f"<td>{link}</td>"
-            "</tr>"
-        )
+        body_rows.append(f'<tr><td>{_cell(row.suite)}</td><td>{_cell(row.os)}</td><td class="{_cell(css)}">{_cell(row.conclusion)}</td><td><code>{_cell(row.sha)}</code></td><td>{_cell(row.when)}</td><td>{link}</td></tr>')
     table_body = "\n".join(body_rows)
     return (
         "<!DOCTYPE html>\n"
@@ -783,7 +620,7 @@ def render_html(
         "</head>\n"
         "<body>\n"
         "<h1>OfficeAgent CI status</h1>\n"
-        f"<p>Latest Actions jobs for {_cell(repo)}. Generated { _cell(generated_at) }.</p>\n"
+        f"<p>Latest Actions jobs for {_cell(repo)}. Generated {_cell(generated_at)}.</p>\n"
         "<table>\n"
         "<thead><tr>"
         "<th>Suite</th><th>OS</th><th>Conclusion</th>"
@@ -796,32 +633,9 @@ def render_html(
     )
 
 
-def render_json(
-    rows: list[StatusRow],
-    *,
-    repo: str,
-    generated_at: str,
-    max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-) -> str:
+def render_json(rows: list[StatusRow], *, repo: str, generated_at: str, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> str:
     """JSON output containing all row fields and run_ids to serve as hints for future runs."""
-    payload = {
-        "repo": repo,
-        "generated_at": generated_at,
-        "max_age_days": max_age_days,
-        "rows": [
-            {
-                "suite": r.suite,
-                "os": r.os,
-                "conclusion": r.conclusion,
-                "sha": r.sha,
-                "when": r.when,
-                "run_url": r.run_url,
-                "run_id": r.run_id,
-                "run_attempt": r.run_attempt,
-            }
-            for r in rows
-        ],
-    }
+    payload = {"repo": repo, "generated_at": generated_at, "max_age_days": max_age_days, "rows": [{"suite": r.suite, "os": r.os, "conclusion": r.conclusion, "sha": r.sha, "when": r.when, "run_url": r.run_url, "run_id": r.run_id, "run_attempt": r.run_attempt} for r in rows]}
     return json.dumps(payload, indent=2) + "\n"
 
 
@@ -829,13 +643,7 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def write_site(
-    out_dir: Path,
-    html_text: str,
-    svg_text: str,
-    json_text: str = "",
-    cache_file: Path | None = None,
-) -> tuple[Path, Path, Path | None]:
+def write_site(out_dir: Path, html_text: str, svg_text: str, json_text: str = "", cache_file: Path | None = None) -> tuple[Path, Path, Path | None]:
     out_dir.mkdir(parents=True, exist_ok=True)
     index = out_dir / "index.html"
     svg = out_dir / "status.svg"
@@ -854,27 +662,10 @@ def write_site(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--out",
-        default="_site",
-        help="Directory to write index.html, status.svg, and status.json into (default: _site)",
-    )
-    parser.add_argument(
-        "--repo",
-        default="",
-        help="owner/name (default: GITHUB_REPOSITORY or KeithCu/writeragent)",
-    )
-    parser.add_argument(
-        "--cache",
-        default="",
-        help="Path to previous status.json cache file to load from and save to",
-    )
-    parser.add_argument(
-        "--max-age-days",
-        type=int,
-        default=DEFAULT_MAX_AGE_DAYS,
-        help=f"Maximum age in days before a test run expires (default: {DEFAULT_MAX_AGE_DAYS})",
-    )
+    parser.add_argument("--out", default="_site", help="Directory to write index.html, status.svg, and status.json into (default: _site)")
+    parser.add_argument("--repo", default="", help="owner/name (default: GITHUB_REPOSITORY or KeithCu/writeragent)")
+    parser.add_argument("--cache", default="", help="Path to previous status.json cache file to load from and save to")
+    parser.add_argument("--max-age-days", type=int, default=DEFAULT_MAX_AGE_DAYS, help=f"Maximum age in days before a test run expires (default: {DEFAULT_MAX_AGE_DAYS})")
     return parser.parse_args(argv)
 
 
@@ -883,27 +674,15 @@ def main(argv: list[str] | None = None) -> int:
     repo = (args.repo or os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPO).strip()
     token = os.environ.get("GITHUB_TOKEN", "")
     cached_data = load_cache(cache_path=args.cache, repo=repo)
-    rows = collect_status(
-        make_fetcher(token),
-        repo,
-        cached_data=cached_data,
-        max_age_days=args.max_age_days,
-    )
+    rows = collect_status(make_fetcher(token), repo, cached_data=cached_data, max_age_days=args.max_age_days)
     generated_at = utc_now()
     page = render_html(rows, repo=repo, generated_at=generated_at)
     svg = render_svg(rows, repo=repo, generated_at=generated_at)
-    json_text = render_json(
-        rows,
-        repo=repo,
-        generated_at=generated_at,
-        max_age_days=args.max_age_days,
-    )
+    json_text = render_json(rows, repo=repo, generated_at=generated_at, max_age_days=args.max_age_days)
     if token and (token in page or token in svg or token in json_text):
         raise RuntimeError("refusing to write output that contains GITHUB_TOKEN")
     cache_file = Path(args.cache) if args.cache else None
-    index, svg_path, json_path = write_site(
-        Path(args.out), page, svg, json_text, cache_file=cache_file
-    )
+    index, svg_path, json_path = write_site(Path(args.out), page, svg, json_text, cache_file=cache_file)
     status_msg = f"Wrote {index}, {svg_path}"
     if json_path:
         status_msg += f", and {json_path}"

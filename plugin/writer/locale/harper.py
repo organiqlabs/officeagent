@@ -78,13 +78,7 @@ def _deadline_remaining(deadline: float) -> float:
 _DEFAULT_BCP47 = "en-US"
 
 # XCU Locales order: en-US en-GB en-AU en-CA en-IN
-HARPER_DIALECTS: dict[str, str] = {
-    "en-US": "American",
-    "en-GB": "British",
-    "en-AU": "Australian",
-    "en-CA": "Canadian",
-    "en-IN": "Indian",
-}
+HARPER_DIALECTS: dict[str, str] = {"en-US": "American", "en-GB": "British", "en-AU": "Australian", "en-CA": "Canadian", "en-IN": "Indian"}
 
 HARPER_LOCALE_TAGS: tuple[str, ...] = tuple(HARPER_DIALECTS)
 
@@ -206,13 +200,7 @@ class HarperRuntime:
         finally:
             self.lock.release()
 
-    def install_client(
-        self,
-        binary_path: str,
-        user_config_dir: str,
-        bcp47: str,
-        heartbeat_fn: Callable[[dict[str, str]], None] | None = None,
-    ) -> HarperLSClient:
+    def install_client(self, binary_path: str, user_config_dir: str, bcp47: str, heartbeat_fn: Callable[[dict[str, str]], None] | None = None) -> HarperLSClient:
         """Construct a client outside self.lock and compare-and-swap under the lock.
 
         HarperLSClient does Popen plus LSP initialize (up to _INIT_BUDGET_SEC).
@@ -220,12 +208,7 @@ class HarperRuntime:
         the compare-and-swap under the lock keeps two concurrent ensure_body calls
         from both leaving a live process installed.
         """
-        built = HarperLSClient(
-            binary_path,
-            user_config_dir=user_config_dir,
-            bcp47=bcp47,
-            heartbeat_fn=heartbeat_fn,
-        )
+        built = HarperLSClient(binary_path, user_config_dir=user_config_dir, bcp47=bcp47, heartbeat_fn=heartbeat_fn)
         with self.lock:
             current = self.clients.get(binary_path)
             if current is not None and current.is_alive():
@@ -240,6 +223,7 @@ class HarperRuntime:
 
     def ensure_body(self, user_config_dir: str, bcp47: str) -> None:
         try:
+
             def _on_progress(payload: dict[str, str]) -> None:
                 message = str(payload.get("message") or "").strip()
                 if message:
@@ -291,13 +275,7 @@ class HarperRuntime:
                     return False
             self.state = HarperRuntimeState.RESOLVING
             try:
-                worker_pool.run_in_background(
-                    self.ensure_body,
-                    user_config_dir,
-                    bcp47,
-                    name="harper-ensure-ready",
-                    dedicated=True,
-                )
+                worker_pool.run_in_background(self.ensure_body, user_config_dir, bcp47, name="harper-ensure-ready", dedicated=True)
             except Exception as exc:
                 log.exception("[harper] Could not submit ensure job: %s", exc)
                 # The rollback is this same hold. A second timed acquire that fails would
@@ -308,26 +286,13 @@ class HarperRuntime:
         finally:
             self.lock.release()
 
-    def _lint_with_client(
-        self,
-        client: HarperLSClient,
-        text: str,
-        bcp47: str,
-        *,
-        deadline: float | None = None,
-        cancel_event: threading.Event | None = None,
-    ) -> dict[str, Any]:
+    def _lint_with_client(self, client: HarperLSClient, text: str, bcp47: str, *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> dict[str, Any]:
         """Caller holds ``self.lock``."""
         started = time.monotonic()
         lint_text = normalize_spaces_1to1(text)
         error_count = 0
         try:
-            results = client.lint(
-                lint_text,
-                bcp47=bcp47,
-                deadline=deadline,
-                cancel_event=cancel_event,
-            )
+            results = client.lint(lint_text, bcp47=bcp47, deadline=deadline, cancel_event=cancel_event)
             # Harper diagnostics map against `lint_text`, the text actually
             # sent to Harper. Mapping against the original `text` misaligns
             # offsets and line numbers.
@@ -338,21 +303,9 @@ class HarperRuntime:
             # Wall time of lint + normalize into errors (worker or caller thread).
             elapsed_ms = int((time.monotonic() - started) * 1000)
             if elapsed_ms > 500:
-                log.warning(
-                    "[harper] slow result elapsed_ms=%s text_len=%s errors=%s",
-                    elapsed_ms,
-                    len(text),
-                    error_count,
-                )
+                log.warning("[harper] slow result elapsed_ms=%s text_len=%s errors=%s", elapsed_ms, len(text), error_count)
 
-    def lint_now(
-        self,
-        text: str,
-        bcp47: str,
-        *,
-        deadline: float | None = None,
-        cancel_event: threading.Event | None = None,
-    ) -> tuple[dict[str, Any] | None, str | None]:
+    def lint_now(self, text: str, bcp47: str, *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> tuple[dict[str, Any] | None, str | None]:
         """Lint text under self.lock; does not construct clients."""
         if deadline is not None:
             remaining = _deadline_remaining(deadline)
@@ -374,13 +327,7 @@ class HarperRuntime:
             self.state = HarperRuntimeState.READY
             self.linting_client = client
             try:
-                res = self._lint_with_client(
-                    client,
-                    text,
-                    bcp47=bcp47,
-                    deadline=deadline,
-                    cancel_event=cancel_event,
-                )
+                res = self._lint_with_client(client, text, bcp47=bcp47, deadline=deadline, cancel_event=cancel_event)
                 return res, None
             finally:
                 self.linting_client = None
@@ -471,16 +418,7 @@ class HarperLSClient:
             # - stderr=DEVNULL: no drain thread.
             # - register=False: shutdown_all must not kill_tree this child.
             # - log_start_failure=False: the handler below must see the original exception.
-            managed = ManagedSubprocess(
-                [self.binary_path, "--stdio"],
-                command_wrapper=wrap_command_for_sandbox,
-                inherit_env=True,
-                new_session=False,
-                stderr=subprocess.DEVNULL,
-                register=False,
-                log_start_failure=False,
-                label="harper-ls",
-            )
+            managed = ManagedSubprocess([self.binary_path, "--stdio"], command_wrapper=wrap_command_for_sandbox, inherit_env=True, new_session=False, stderr=subprocess.DEVNULL, register=False, log_start_failure=False, label="harper-ls")
             managed.start()
             assert managed.popen is not None
             self.proc = managed.popen
@@ -491,19 +429,7 @@ class HarperLSClient:
             emit_progress(self.heartbeat_fn, "Initializing Harper LSP…")
             self._send_request(
                 "initialize",
-                {
-                    "processId": os.getpid(),
-                    "rootUri": "file:///tmp",
-                    "capabilities": {
-                        "textDocument": {
-                            "publishDiagnostics": {"relatedInformation": False},
-                            "codeAction": {
-                                "dynamicRegistration": False,
-                                "codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}},
-                            },
-                        },
-                    },
-                },
+                {"processId": os.getpid(), "rootUri": "file:///tmp", "capabilities": {"textDocument": {"publishDiagnostics": {"relatedInformation": False}, "codeAction": {"dynamicRegistration": False, "codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}}}}}},
                 deadline=deadline,
             )
             self._write(_lsp_notification("initialized", {}))
@@ -651,14 +577,7 @@ class HarperLSClient:
             log.exception("[harper] Failed to fetch codeActions")
         return suggestions
 
-    def lint(
-        self,
-        text: str,
-        bcp47: str,
-        *,
-        deadline: float | None = None,
-        cancel_event: threading.Event | None = None,
-    ) -> list[Any]:
+    def lint(self, text: str, bcp47: str, *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> list[Any]:
         # One lint at a time: HarperRuntime.lint_now holds runtime.lock across this call.
         if deadline is None:
             deadline = time.monotonic() + _LINT_BUDGET_SEC
@@ -708,6 +627,7 @@ class HarperLSClient:
         if proc.stdin is not None:
             best_effort(proc.stdin.close, "harper stdin close failed")
         if proc.poll() is None:
+
             def _kill() -> None:
                 proc.kill()
                 proc.wait(timeout=0.5)
@@ -807,12 +727,7 @@ def harper_try_lint(text: str, user_config_dir: str, bcp47: str, *, ctx: Any) ->
 
         def _worker() -> None:
             try:
-                box["result"], box["none_reason"] = runtime.lint_now(
-                    text,
-                    bcp47=bcp47,
-                    deadline=deadline,
-                    cancel_event=cancel_event,
-                )
+                box["result"], box["none_reason"] = runtime.lint_now(text, bcp47=bcp47, deadline=deadline, cancel_event=cancel_event)
             except Exception as exc:
                 box["exc"] = exc
             finally:

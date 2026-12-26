@@ -12,14 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.calc.analysis import (
-    AnalyzeDataTool,
-    GoalSeekTool,
-    SolverTool,
-    parse_output_anchor as _output_anchor,
-    resolve_cell_address,
-    write_anchor_result,
-)
+from plugin.calc.analysis import AnalyzeDataTool, GoalSeekTool, SolverTool, parse_output_anchor as _output_anchor, resolve_cell_address, write_anchor_result
 from plugin.calc.forecast import ForecastDataTool
 from plugin.calc.optimize import OptimizeDataTool
 from plugin.calc.viz import PlotDataTool
@@ -46,12 +39,7 @@ def test_analyze_data_output_range_quoted_sheet(mock_run_trusted, mock_main_thre
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = AnalyzeDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="describe_data",
-        data_range="A1:B2",
-        output_range="'Q1.Sales'!B2",
-    )
+    result = tool.execute(calc_ctx, helper="describe_data", data_range="A1:B2", output_range="'Q1.Sales'!B2")
 
     assert result["status"] == "ok"
     mock_insert.assert_called_once()
@@ -67,26 +55,12 @@ def _disposed():
 @patch("plugin.calc.analysis.insert_analysis_result_into_calc")
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
-def test_analyze_data_sheet_write_failure_keeps_the_result(
-    mock_run_trusted,
-    mock_main_thread,
-    mock_insert,
-    calc_ctx,
-):
-    mock_run_trusted.return_value = {
-        "status": "ok",
-        "helper": "describe_data",
-        "metrics": {"row_count": 1},
-    }
+def test_analyze_data_sheet_write_failure_keeps_the_result(mock_run_trusted, mock_main_thread, mock_insert, calc_ctx):
+    mock_run_trusted.return_value = {"status": "ok", "helper": "describe_data", "metrics": {"row_count": 1}}
     mock_main_thread.side_effect = lambda fn, *a, **k: fn(*a, **k)
     mock_insert.side_effect = RuntimeError("disk full")
 
-    result = AnalyzeDataTool().execute(
-        calc_ctx,
-        helper="describe_data",
-        data_range="A1:B2",
-        output_range="Sheet1.D1",
-    )
+    result = AnalyzeDataTool().execute(calc_ctx, helper="describe_data", data_range="A1:B2", output_range="Sheet1.D1")
 
     assert result["status"] == "ok"
     assert result["sheet_write_error"] == "disk full"
@@ -96,58 +70,25 @@ def test_analyze_data_sheet_write_failure_keeps_the_result(
 @patch("plugin.calc.analysis.insert_analysis_result_into_calc")
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
-def test_analyze_data_sheet_write_reraises_disposed(
-    mock_run_trusted,
-    mock_main_thread,
-    mock_insert,
-    calc_ctx,
-):
-    mock_run_trusted.return_value = {
-        "status": "ok",
-        "helper": "describe_data",
-        "metrics": {"row_count": 1},
-    }
+def test_analyze_data_sheet_write_reraises_disposed(mock_run_trusted, mock_main_thread, mock_insert, calc_ctx):
+    mock_run_trusted.return_value = {"status": "ok", "helper": "describe_data", "metrics": {"row_count": 1}}
     mock_main_thread.side_effect = lambda fn, *a, **k: fn(*a, **k)
     mock_insert.side_effect = _disposed()
 
     with pytest.raises(DocumentDisposedError):
-        AnalyzeDataTool().execute(
-            calc_ctx,
-            helper="describe_data",
-            data_range="A1:B2",
-            output_range="Sheet1.D1",
-        )
+        AnalyzeDataTool().execute(calc_ctx, helper="describe_data", data_range="A1:B2", output_range="Sheet1.D1")
 
 
 def test_write_anchor_result_records_ordinary_write_error(calc_ctx):
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=RuntimeError("disk full"),
-    ):
-        res = write_anchor_result(
-            calc_ctx,
-            {"status": "ok"},
-            "Sheet1.D1",
-            lambda *a, **k: None,
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=RuntimeError("disk full")):
+        res = write_anchor_result(calc_ctx, {"status": "ok"}, "Sheet1.D1", lambda *a, **k: None)
     assert res["sheet_write_error"] == "disk full"
     assert res["status"] == "ok"
 
 
 def test_write_anchor_result_reraises_disposed(calc_ctx):
-    with (
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=_disposed(),
-        ),
-        pytest.raises(DocumentDisposedError),
-    ):
-        write_anchor_result(
-            calc_ctx,
-            {"status": "ok"},
-            "Sheet1.D1",
-            lambda *a, **k: None,
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=_disposed()), pytest.raises(DocumentDisposedError):
+        write_anchor_result(calc_ctx, {"status": "ok"}, "Sheet1.D1", lambda *a, **k: None)
 
 
 def test_write_anchor_result_skips_without_anchor_or_on_error(calc_ctx):
@@ -161,18 +102,12 @@ def test_write_anchor_result_skips_without_anchor_or_on_error(calc_ctx):
 
 def test_goal_seek_reraises_disposed(calc_ctx):
     boom = _disposed()
-    with (
-        patch("plugin.calc.analysis.resolve_cell_address", side_effect=boom),
-        pytest.raises(type(boom), match="URP"),
-    ):
+    with patch("plugin.calc.analysis.resolve_cell_address", side_effect=boom), pytest.raises(type(boom), match="URP"):
         GoalSeekTool().execute(calc_ctx, formula_cell="A1", variable_cell="B1", target_value=1)
 
 
 def test_goal_seek_lets_unexpected_errors_through(calc_ctx):
-    with (
-        patch("plugin.calc.analysis.resolve_cell_address", side_effect=ValueError("seek failed")),
-        pytest.raises(ValueError, match="seek failed"),
-    ):
+    with patch("plugin.calc.analysis.resolve_cell_address", side_effect=ValueError("seek failed")), pytest.raises(ValueError, match="seek failed"):
         GoalSeekTool().execute(calc_ctx, formula_cell="A1", variable_cell="B1", target_value=1)
 
 
@@ -184,19 +119,9 @@ def test_solver_reraises_disposed(calc_ctx):
     ops = types.ModuleType("com.sun.star.sheet.SolverConstraintOperator")
     sheet.SolverConstraint = type("SolverConstraint", (), {})
     ops.EQUAL = ops.GREATER_EQUAL = ops.LESS_EQUAL = 0
-    modules = {
-        "com": types.ModuleType("com"),
-        "com.sun": types.ModuleType("com.sun"),
-        "com.sun.star": star,
-        "com.sun.star.sheet": sheet,
-        "com.sun.star.sheet.SolverConstraintOperator": ops,
-    }
+    modules = {"com": types.ModuleType("com"), "com.sun": types.ModuleType("com.sun"), "com.sun.star": star, "com.sun.star.sheet": sheet, "com.sun.star.sheet.SolverConstraintOperator": ops}
     boom = _disposed()
-    with (
-        patch.dict(sys.modules, modules),
-        patch("plugin.calc.analysis.resolve_cell_address", side_effect=boom),
-        pytest.raises(type(boom), match="URP"),
-    ):
+    with patch.dict(sys.modules, modules), patch("plugin.calc.analysis.resolve_cell_address", side_effect=boom), pytest.raises(type(boom), match="URP"):
         SolverTool().execute(calc_ctx, objective_cell="C1", variables=["A1"])
 
 
@@ -258,12 +183,7 @@ def test_analyze_data_happy_path(mock_run_trusted, mock_main_thread, calc_ctx):
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = AnalyzeDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="describe_data",
-        data_range="Sheet1.A1:B2",
-        task_hint="sales summary",
-    )
+    result = tool.execute(calc_ctx, helper="describe_data", data_range="Sheet1.A1:B2", task_hint="sales summary")
 
     assert result["status"] == "ok"
     assert result["helper"] == "describe_data"
@@ -352,21 +272,13 @@ def test_analyze_data_forces_data_range_in_analysis_domain(calc_ctx):
 
 @pytest.mark.parametrize(
     ("tool_cls", "helper_name"),
-    [
-        pytest.param(AnalyzeDataTool, "describe_data", id="analyze_data"),
-        pytest.param(ForecastDataTool, "forecast_time_series", id="forecast_data"),
-        pytest.param(OptimizeDataTool, "linear_programming", id="optimize_data"),
-        pytest.param(PlotDataTool, "quick_plot", id="plot_data"),
-    ],
+    [pytest.param(AnalyzeDataTool, "describe_data", id="analyze_data"), pytest.param(ForecastDataTool, "forecast_time_series", id="forecast_data"), pytest.param(OptimizeDataTool, "linear_programming", id="optimize_data"), pytest.param(PlotDataTool, "quick_plot", id="plot_data")],
 )
 def test_data_tools_let_disposal_through(calc_ctx, tool_cls, helper_name):
     tool = tool_cls()
     calc_ctx.active_domain = None
     boom = _disposed()
-    with (
-        patch("plugin.calc.analysis.run_domain", side_effect=boom),
-        pytest.raises(type(boom)),
-    ):
+    with patch("plugin.calc.analysis.run_domain", side_effect=boom), pytest.raises(type(boom)):
         tool.execute(calc_ctx, helper=helper_name, data_range="Sheet1.A1:B2")
 
 
@@ -384,10 +296,7 @@ def test_data_tools_let_disposal_through(calc_ctx, tool_cls, helper_name):
 def test_raw_data_refused_in_range_only_domains(calc_ctx, tool_cls, helper_name, active_domain):
     tool = tool_cls()
     calc_ctx.active_domain = active_domain
-    with (
-        patch("plugin.calc.analysis.run_domain") as mock_run,
-        pytest.raises(ToolExecutionError) as exc_info,
-    ):
+    with patch("plugin.calc.analysis.run_domain") as mock_run, pytest.raises(ToolExecutionError) as exc_info:
         tool.execute(calc_ctx, helper=helper_name, data=[["x"], [1]])
     assert exc_info.value.code == "INVALID_PARAM"
     mock_run.assert_not_called()

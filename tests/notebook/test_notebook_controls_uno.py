@@ -34,11 +34,7 @@ def test_page_style_follows_first_paragraph_not_document(ctx, doc):
             break
     assert standard_name is not None
     standard = families.getByName(standard_name)
-    std_area = (
-        int(standard.getPropertyValue("Width"))
-        - int(standard.getPropertyValue("LeftMargin"))
-        - int(standard.getPropertyValue("RightMargin"))
-    )
+    std_area = int(standard.getPropertyValue("Width")) - int(standard.getPropertyValue("LeftMargin")) - int(standard.getPropertyValue("RightMargin"))
 
     style_name = "WA_NB_PageDesc"
     if families.hasByName(style_name):
@@ -60,11 +56,6 @@ def test_page_style_follows_first_paragraph_not_document(ctx, doc):
     assert resolved is not None
     assert int(resolved.getPropertyValue("Width")) == 30000
     area = text_area_width_units(doc)
-    expected = max(
-        6000,
-        int(resolved.getPropertyValue("Width"))
-        - int(resolved.getPropertyValue("LeftMargin"))
-        - int(resolved.getPropertyValue("RightMargin")),
-    )
+    expected = max(6000, int(resolved.getPropertyValue("Width")) - int(resolved.getPropertyValue("LeftMargin")) - int(resolved.getPropertyValue("RightMargin")))
     assert area == expected
     assert area != std_area

@@ -51,11 +51,7 @@ def test_check_endpoint_connection_openrouter_headers(mock_sync_request):
 @patch("plugin.framework.client.requests.sync_request")
 def test_check_endpoint_connection_auth_error(mock_sync_request):
     """Test check_endpoint_connection 401 Unauthorized."""
-    mock_sync_request.side_effect = NetworkError(
-        "HTTP Error 401",
-        code="HTTP_ERROR",
-        details={"url": "https://api.openai.com/v1/models", "status": 401},
-    )
+    mock_sync_request.side_effect = NetworkError("HTTP Error 401", code="HTTP_ERROR", details={"url": "https://api.openai.com/v1/models", "status": 401})
 
     ok, msg, models = check_endpoint_connection("https://api.openai.com", "bad-key")
     assert ok is False
@@ -66,11 +62,7 @@ def test_check_endpoint_connection_auth_error(mock_sync_request):
 @patch("plugin.framework.client.requests.sync_request")
 def test_check_endpoint_connection_not_found_error(mock_sync_request):
     """Test check_endpoint_connection 404 Not Found."""
-    mock_sync_request.side_effect = NetworkError(
-        "HTTP Error 404",
-        code="HTTP_ERROR",
-        details={"url": "https://api.openai.com/v1/models", "status": 404},
-    )
+    mock_sync_request.side_effect = NetworkError("HTTP Error 404", code="HTTP_ERROR", details={"url": "https://api.openai.com/v1/models", "status": 404})
 
     ok, msg, models = check_endpoint_connection("https://api.openai.com", "sk-test")
     assert ok is False
@@ -81,11 +73,7 @@ def test_check_endpoint_connection_not_found_error(mock_sync_request):
 @patch("plugin.framework.client.requests.sync_request")
 def test_check_endpoint_connection_http_error(mock_sync_request):
     """Test check_endpoint_connection non-401/404 HTTP error."""
-    mock_sync_request.side_effect = NetworkError(
-        "HTTP Error 500 from https://api.openai.com: Internal Server Error",
-        code="HTTP_ERROR",
-        details={"url": "https://api.openai.com/v1/models", "status": 500},
-    )
+    mock_sync_request.side_effect = NetworkError("HTTP Error 500 from https://api.openai.com: Internal Server Error", code="HTTP_ERROR", details={"url": "https://api.openai.com/v1/models", "status": 500})
 
     ok, msg, models = check_endpoint_connection("https://api.openai.com", "sk-test")
     assert ok is False
@@ -97,11 +85,7 @@ def test_check_endpoint_connection_http_error(mock_sync_request):
 @patch("plugin.framework.client.requests.sync_request")
 def test_check_endpoint_connection_network_error(mock_sync_request):
     """Test check_endpoint_connection connection refused."""
-    mock_sync_request.side_effect = NetworkError(
-        "Connection refused",
-        code="CONNECTION_ERROR",
-        details={"url": "/v1/models"},
-    )
+    mock_sync_request.side_effect = NetworkError("Connection refused", code="CONNECTION_ERROR", details={"url": "/v1/models"})
 
     ok, msg, models = check_endpoint_connection("http://127.0.0.1:9999")
     assert ok is False
@@ -112,10 +96,7 @@ def test_check_endpoint_connection_network_error(mock_sync_request):
 @patch("plugin.framework.client.requests.sync_request")
 def test_check_endpoint_connection_bad_response(mock_sync_request):
     """Test check_endpoint_connection non-JSON or oversized response."""
-    mock_sync_request.side_effect = NetworkError(
-        "LLM response was not JSON",
-        code="BAD_RESPONSE",
-    )
+    mock_sync_request.side_effect = NetworkError("LLM response was not JSON", code="BAD_RESPONSE")
 
     ok, msg, models = check_endpoint_connection("https://api.openai.com", "sk-test")
     assert ok is False

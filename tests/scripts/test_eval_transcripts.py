@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Eval CLIs always save transcripts: scripted student writes one JSON per task (no API key)."""
+
 from __future__ import annotations
 
 import json
@@ -22,16 +23,7 @@ from eval_prompts import get_eval_system_prompt  # noqa: E402
 
 def _run(task_id: str):
     ex = next(e for e in ALL_EXAMPLES if e["task_id"] == task_id)
-    return llm_chat_eval.run_llm_chat_eval(
-        system_prompt=get_eval_system_prompt(task_id),
-        document_content=ex["document_content"],
-        user_question=ex["user_question"],
-        endpoint="http://unused",
-        api_key="",
-        model="vendor/model:tag",
-        student="scripted",
-        task_id=task_id,
-    )
+    return llm_chat_eval.run_llm_chat_eval(system_prompt=get_eval_system_prompt(task_id), document_content=ex["document_content"], user_question=ex["user_question"], endpoint="http://unused", api_key="", model="vendor/model:tag", student="scripted", task_id=task_id)
 
 
 def test_transcript_written_when_enabled(tmp_path):

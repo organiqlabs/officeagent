@@ -31,12 +31,7 @@ def test_search_in_spreadsheet_invalid_max_results(bad_max):
 @pytest.mark.parametrize("bad_max", ["five", True])
 def test_search_cells_schema_rejects_non_int_max_results(bad_max):
     tool = calc_tool("search_cells")
-    prep = prepare_tool_call(
-        tool,
-        types.SimpleNamespace(doc_type="calc"),
-        "search_cells",
-        {"pattern": "test", "max_results": bad_max},
-    )
+    prep = prepare_tool_call(tool, types.SimpleNamespace(doc_type="calc"), "search_cells", {"pattern": "test", "max_results": bad_max})
     assert prep.error is not None
     assert prep.error["code"] == "VALIDATION_ERROR"
 

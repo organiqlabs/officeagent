@@ -20,12 +20,7 @@ import plugin.main as main
 from plugin.framework.doc_type import DocumentType
 from plugin.framework.errors import WriterAgentException
 from plugin.framework.event_bus import EventBus
-from plugin.framework.main_shared import (
-    _ACTION_HANDLERS,
-    get_action_handler,
-    register_action_handler,
-    report_action_failure,
-)
+from plugin.framework.main_shared import _ACTION_HANDLERS, get_action_handler, register_action_handler, report_action_failure
 
 
 @pytest.fixture(autouse=True)
@@ -156,10 +151,7 @@ def test_bootstrap_start_background_failure_isolates_modules(monkeypatch):
     second_mod = MagicMock()
     second_mod.name = "second"
 
-    monkeypatch.setattr(
-        "plugin.framework.module_base.ModuleLoader.load_modules",
-        lambda services: [first_mod, second_mod],
-    )
+    monkeypatch.setattr("plugin.framework.module_base.ModuleLoader.load_modules", lambda services: [first_mod, second_mod])
 
     bootstrap.mark_uninitialized()
     app._modules = []
@@ -235,9 +227,7 @@ def test_terminate_listener_runs_only_quit_hooks(monkeypatch):
 
     monkeypatch.setattr(quit_hooks, "run_quit_hooks", tracked_run)
 
-    real_ms = __import__(
-        "plugin.framework.managed_subprocess", fromlist=["shutdown_all"]
-    ).shutdown_all
+    real_ms = __import__("plugin.framework.managed_subprocess", fromlist=["shutdown_all"]).shutdown_all
 
     def tracked_ms() -> None:
         if not inside_run[0]:
@@ -282,10 +272,7 @@ def test_terminate_listener_cooperative_hook_before_supervisor_sweep(monkeypatch
 
     quit_hooks.register_quit_hook(cooperative)
 
-    monkeypatch.setattr(
-        "plugin.framework.managed_subprocess.shutdown_all",
-        lambda: order.append("sweep"),
-    )
+    monkeypatch.setattr("plugin.framework.managed_subprocess.shutdown_all", lambda: order.append("sweep"))
 
     real_sup_shutdown = local_supervisor.shutdown_all
 
@@ -458,14 +445,8 @@ def test_dispatch_command_module_on_action_propagates():
 
 def test_report_action_failure_survives_dialog_exceptions(monkeypatch):
     """report_action_failure survives both msgbox_with_report and msgbox raising."""
-    monkeypatch.setattr(
-        "plugin.chatbot.dialogs.msgbox_with_report",
-        MagicMock(side_effect=RuntimeError("msgbox_with_report failed")),
-    )
-    monkeypatch.setattr(
-        "plugin.chatbot.dialogs.msgbox",
-        MagicMock(side_effect=RuntimeError("msgbox fallback failed")),
-    )
+    monkeypatch.setattr("plugin.chatbot.dialogs.msgbox_with_report", MagicMock(side_effect=RuntimeError("msgbox_with_report failed")))
+    monkeypatch.setattr("plugin.chatbot.dialogs.msgbox", MagicMock(side_effect=RuntimeError("msgbox fallback failed")))
 
     # Must log both and not propagate
     report_action_failure("test.action", ValueError("original problem"))
@@ -478,10 +459,7 @@ def test_report_action_failure_survives_unregistered_ui(monkeypatch, caplog):
     monkeypatch.setattr(main_shared, "_action_error_ui", None)
     with caplog.at_level(logging.WARNING):
         report_action_failure("test.action", ValueError("original problem"))
-    assert any(
-        "action error UI is not registered" in record.message and "original problem" in record.message
-        for record in caplog.records
-    )
+    assert any("action error UI is not registered" in record.message and "original problem" in record.message for record in caplog.records)
 
 
 # --- Bug 5 tests: DispatchHandler.dispatch catches dialog failures ---
@@ -489,15 +467,9 @@ def test_report_action_failure_survives_unregistered_ui(monkeypatch, caplog):
 
 def test_dispatch_handler_shows_error_report(monkeypatch):
     """DispatchHandler.dispatch shows error report when command fails."""
-    monkeypatch.setattr(
-        "plugin.app.dispatch_command",
-        MagicMock(side_effect=RuntimeError("command dispatch failure")),
-    )
+    monkeypatch.setattr("plugin.app.dispatch_command", MagicMock(side_effect=RuntimeError("command dispatch failure")))
     mock_report = MagicMock()
-    monkeypatch.setattr(
-        "plugin.chatbot.dialogs.msgbox_with_report",
-        mock_report,
-    )
+    monkeypatch.setattr("plugin.chatbot.dialogs.msgbox_with_report", mock_report)
 
     handler = main.DispatchHandler(MagicMock())
     url = MagicMock()
@@ -590,6 +562,7 @@ def test_add_status_listener_replaces_same_url():
 @pytest.mark.parametrize("on_worker", [True, False], ids=["worker", "main"])
 def test_notify_menu_update_posts_prune_to_main_thread(monkeypatch, on_worker):
     """Dead listeners are always posted to the main thread, where uno_same prunes both equal entries."""
+
     class ListenerProxy:
         def __init__(self, val: int):
             self.val = val
@@ -619,10 +592,7 @@ def test_notify_menu_update_posts_prune_to_main_thread(monkeypatch, on_worker):
         monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
         monkeypatch.delenv("WRITERAGENT_EVAL_HARNESS", raising=False)
 
-        monkeypatch.setattr(
-            "plugin.framework.worker_pool.run_in_background",
-            lambda fn, *args, **kwargs: None,
-        )
+        monkeypatch.setattr("plugin.framework.worker_pool.run_in_background", lambda fn, *args, **kwargs: None)
 
         posted: list[tuple[Any, tuple[Any, ...], dict[str, Any]]] = []
 
@@ -690,10 +660,7 @@ def test_notify_menu_update_text_failure_does_not_prune_or_stop(monkeypatch):
         monkeypatch.delenv("WRITERAGENT_EVAL_HARNESS", raising=False)
 
         bg_calls: list[Any] = []
-        monkeypatch.setattr(
-            "plugin.framework.worker_pool.run_in_background",
-            lambda fn, *args, **kwargs: bg_calls.append(fn),
-        )
+        monkeypatch.setattr("plugin.framework.worker_pool.run_in_background", lambda fn, *args, **kwargs: bg_calls.append(fn))
 
         main.menu_status.publish()
 
@@ -719,25 +686,18 @@ def test_update_menu_icons_posts_unscoped(monkeypatch):
     assert posted[0][2].get("bound_scope") is None
 
 
-
 # --- Bug 7 tests: menu icon apply stamp and graphic caching ---
 
 
 def test_icon_apply_signature_and_icons_unchanged():
     """_icon_apply_signature and _icons_unchanged track prefix and pixel size."""
-    cmds: dict[str, tuple[str, str]] = {
-        ".uno:Cmd1": ("writer", "prefix_a"),
-        ".uno:Cmd2": ("calc", "prefix_b"),
-    }
+    cmds: dict[str, tuple[str, str]] = {".uno:Cmd1": ("writer", "prefix_a"), ".uno:Cmd2": ("calc", "prefix_b")}
     stamp = main.menu_icons._icon_apply_signature(cmds, 16)
 
     assert (main.menu_icons._icon_apply_signature(cmds, 16) == stamp) is True
 
     # Changed prefix -> False
-    cmds_changed_prefix = {
-        ".uno:Cmd1": ("writer", "prefix_c"),
-        ".uno:Cmd2": ("calc", "prefix_b"),
-    }
+    cmds_changed_prefix = {".uno:Cmd1": ("writer", "prefix_c"), ".uno:Cmd2": ("calc", "prefix_b")}
     assert (main.menu_icons._icon_apply_signature(cmds_changed_prefix, 16) == stamp) is False
 
     # Changed pixel size -> False
@@ -818,11 +778,7 @@ def test_update_menu_icons_impl_uses_get_ctx_not_get_component_context(monkeypat
 def test_main_bootstrap_job_execute_logging_failure():
     """MainBootstrapJob.execute logs init_logging error and proceeds with bootstrap."""
     job = main.MainBootstrapJob(MagicMock())
-    with (
-        patch("plugin.main.init_logging", side_effect=RuntimeError("logging failed")),
-        patch("plugin.app.bootstrap") as mock_boot,
-        patch("plugin.writer.locale.ai_grammar_proofreader.ensure_writeragent_proofreader_configured"),
-    ):
+    with patch("plugin.main.init_logging", side_effect=RuntimeError("logging failed")), patch("plugin.app.bootstrap") as mock_boot, patch("plugin.writer.locale.ai_grammar_proofreader.ensure_writeragent_proofreader_configured"):
         res = job.execute(())
         assert res == ()
         mock_boot.assert_called_once()
@@ -831,10 +787,7 @@ def test_main_bootstrap_job_execute_logging_failure():
 def test_main_bootstrap_job_trigger_logging_failure():
     """MainBootstrapJob.trigger logs init_logging error and proceeds with dispatch."""
     job = main.MainBootstrapJob(MagicMock())
-    with (
-        patch("plugin.main.init_logging", side_effect=RuntimeError("logging failed")),
-        patch("plugin.app.dispatch_command") as mock_disp,
-    ):
+    with patch("plugin.main.init_logging", side_effect=RuntimeError("logging failed")), patch("plugin.app.dispatch_command") as mock_disp:
         job.trigger("main.settings")
         mock_disp.assert_called_once_with("main.settings")
 
@@ -842,10 +795,7 @@ def test_main_bootstrap_job_trigger_logging_failure():
 def test_main_bootstrap_job_trigger_extend_selection_none_model():
     """MainBootstrapJob.trigger with ExtendSelection on None document does not raise or handle."""
     job = main.MainBootstrapJob(MagicMock())
-    with (
-        patch("plugin.main.get_active_document", return_value=None),
-        patch("plugin.chatbot.selection.do_selection_action_for_document") as mock_action,
-    ):
+    with patch("plugin.main.get_active_document", return_value=None), patch("plugin.chatbot.selection.do_selection_action_for_document") as mock_action:
         job.trigger("ExtendSelection")
         mock_action.assert_not_called()
 
@@ -854,10 +804,7 @@ def test_trigger_body_exception_is_reported():
     """MainBootstrapJob.trigger catches body exceptions and reports them via report_action_failure."""
     job = main.MainBootstrapJob(MagicMock())
     err = RuntimeError("dispatch exploded")
-    with (
-        patch("plugin.app.dispatch_command", side_effect=err),
-        patch("plugin.main.report_action_failure") as mock_report,
-    ):
+    with patch("plugin.app.dispatch_command", side_effect=err), patch("plugin.main.report_action_failure") as mock_report:
         job.trigger("main.settings")
         mock_report.assert_called_once_with("main.settings", err)
 
@@ -868,12 +815,7 @@ def test_trigger_extend_selection_bootstraps():
     job = main.MainBootstrapJob(fake_ctx)
     fake_doc = MagicMock()
 
-    with (
-        patch("plugin.main.get_active_document", return_value=fake_doc),
-        patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER),
-        patch("plugin.app.bootstrap") as mock_boot,
-        patch("plugin.chatbot.selection.do_selection_action_for_document") as mock_do,
-    ):
+    with patch("plugin.main.get_active_document", return_value=fake_doc), patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER), patch("plugin.app.bootstrap") as mock_boot, patch("plugin.chatbot.selection.do_selection_action_for_document") as mock_do:
         job.trigger("ExtendSelection")
         mock_boot.assert_called_once()
         mock_do.assert_called_once()
@@ -886,11 +828,7 @@ def test_bootstrap_finish_arms_webview_probe():
     editor_host.reset_webview_probe_state_for_tests()
     ctx = MagicMock()
     try:
-        with (
-            patch("plugin.scripting.editor_host.get_config", return_value=False),
-            patch("plugin.scripting.editor_host.resolve_editor_python", return_value=("/fake/python", "")),
-            patch("plugin.scripting.editor_host.run_in_background") as mock_bg,
-        ):
+        with patch("plugin.scripting.editor_host.get_config", return_value=False), patch("plugin.scripting.editor_host.resolve_editor_python", return_value=("/fake/python", "")), patch("plugin.scripting.editor_host.run_in_background") as mock_bg:
             main._writeragent_bootstrap_finish(ctx)
             probe_calls = [c for c in mock_bg.call_args_list if c[1].get("name") == "webview-probe"]
             assert len(probe_calls) == 1
@@ -908,11 +846,7 @@ def test_bootstrap_finish_skips_webview_probe_under_eval_harness(monkeypatch):
     ctx = MagicMock()
     monkeypatch.setattr(MainThread, "_policy", Policy.eval_harness)
     try:
-        with (
-            patch("plugin.scripting.editor_host.get_config", return_value=False),
-            patch("plugin.scripting.editor_host.resolve_editor_python", return_value=("/fake/python", "")),
-            patch("plugin.scripting.editor_host.run_in_background") as mock_bg,
-        ):
+        with patch("plugin.scripting.editor_host.get_config", return_value=False), patch("plugin.scripting.editor_host.resolve_editor_python", return_value=("/fake/python", "")), patch("plugin.scripting.editor_host.run_in_background") as mock_bg:
             main._writeragent_bootstrap_finish(ctx)
             mock_bg.assert_not_called()
     finally:
@@ -973,16 +907,10 @@ def test_module_for_command_splits_on_first_dot():
     assert app._module_for_command(".leading") == (None, "", "")
     assert app._module_for_command("") == (None, "", "")
     assert app._module_for_command("main.settings") == (None, "main", "settings")
-    assert app._module_for_command("chatbot.debug_sidebar.RECORD_CLICKED") == (
-        None,
-        "chatbot",
-        "debug_sidebar.RECORD_CLICKED",
-    )
+    assert app._module_for_command("chatbot.debug_sidebar.RECORD_CLICKED") == (None, "chatbot", "debug_sidebar.RECORD_CLICKED")
 
 
-def test_register_core_handlers_continues_after_optional_import_failure(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_register_core_handlers_continues_after_optional_import_failure(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     orig_handlers = dict(_ACTION_HANDLERS)
 
     def _raise(_ctx: Any) -> None:
@@ -990,26 +918,11 @@ def test_register_core_handlers_continues_after_optional_import_failure(
 
     recorded: list[str] = []
     try:
-        monkeypatch.setattr(
-            "plugin.calc.python.workbook_lifecycle.install_global_document_event_listener",
-            _raise,
-        )
-        monkeypatch.setattr(
-            "plugin.calc.python.editor_context_menu.install_calc_cell_context_menu",
-            lambda _ctx: None,
-        )
-        monkeypatch.setattr(
-            "plugin.notebook.notebook_controls.install_notebook_run_button_wiring",
-            lambda _ctx: None,
-        )
-        monkeypatch.setattr(
-            "plugin.calc.python.geometric_recalc.install_geometric_recalc",
-            lambda: recorded.append("geo"),
-        )
-        monkeypatch.setattr(
-            "plugin.writer.review_view_attachment.install",
-            lambda _ctx: recorded.append("review"),
-        )
+        monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.install_global_document_event_listener", _raise)
+        monkeypatch.setattr("plugin.calc.python.editor_context_menu.install_calc_cell_context_menu", lambda _ctx: None)
+        monkeypatch.setattr("plugin.notebook.notebook_controls.install_notebook_run_button_wiring", lambda _ctx: None)
+        monkeypatch.setattr("plugin.calc.python.geometric_recalc.install_geometric_recalc", lambda: recorded.append("geo"))
+        monkeypatch.setattr("plugin.writer.review_view_attachment.install", lambda _ctx: recorded.append("review"))
         monkeypatch.setattr("plugin.framework.uno_context.get_ctx", lambda: MagicMock())
 
         # Menu handler registration logs under "writeragent.menu_handlers", not
@@ -1067,10 +980,7 @@ def test_menu_text_translates_vision_ocr_and_debug(monkeypatch) -> None:
     monkeypatch.setattr(app, "bootstrap", lambda: None)
 
     def fake_gettext(message: str) -> str:
-        return {
-            "OCR settings...": "OCR 設定...",
-            "Debug": "デバッグ",
-        }.get(message, message)
+        return {"OCR settings...": "OCR 設定...", "Debug": "デバッグ"}.get(message, message)
 
     monkeypatch.setattr("plugin.framework.i18n._", fake_gettext)
     assert app.get_menu_text("vision.open_settings") == "OCR 設定..."

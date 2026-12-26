@@ -13,15 +13,7 @@ from unittest.mock import patch
 
 from plugin.app import get_tools
 from plugin.calc.address_utils import parse_range_string, split_sheet_prefix
-from plugin.calc.duckdb_tools import (
-    _export_model_to_cached_ods,
-    _maybe_write_ods_cache,
-    _read_sibling_office_file_as_grid,
-    _source_is_open_workbook,
-    parse_table_source_spec,
-    read_table_source_grid,
-    resolve_table_source_a1,
-)
+from plugin.calc.duckdb_tools import _export_model_to_cached_ods, _maybe_write_ods_cache, _read_sibling_office_file_as_grid, _source_is_open_workbook, parse_table_source_spec, read_table_source_grid, resolve_table_source_a1
 from plugin.calc.ods_cache import ODS_CACHE_DIRNAME, cache_entry, write_sidecar_meta, source_stat
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE
 from plugin.framework.errors import CalcError, DocumentDisposedError, ToolExecutionError, UnoObjectError
@@ -77,16 +69,8 @@ def _fake_addr(start_col: int = 2, start_row: int = 4, end_col: int = 3, end_row
 
 def _fake_sheet(name: str = "Actuals", addr=None, named_ranges=None):
     addr = addr or _fake_addr()
-    cursor = SimpleNamespace(
-        gotoStartOfUsedArea=lambda expand: None,
-        gotoEndOfUsedArea=lambda expand: None,
-        getRangeAddress=lambda: addr,
-    )
-    return SimpleNamespace(
-        getName=lambda: name,
-        createCursor=lambda: cursor,
-        NamedRanges=named_ranges if named_ranges is not None else _named_container(),
-    )
+    cursor = SimpleNamespace(gotoStartOfUsedArea=lambda expand: None, gotoEndOfUsedArea=lambda expand: None, getRangeAddress=lambda: addr)
+    return SimpleNamespace(getName=lambda: name, createCursor=lambda: cursor, NamedRanges=named_ranges if named_ranges is not None else _named_container())
 
 
 def _fake_sheets(names: tuple[str, ...] = ("Actuals", "Summary"), addr=None):
@@ -130,37 +114,19 @@ def _named_container(items: dict | None = None):
 
 
 def _fake_named_range(addr, *, sheet_idx: int = 0):
-    cells = SimpleNamespace(
-        getRangeAddress=lambda: SimpleNamespace(
-            Sheet=sheet_idx,
-            StartColumn=addr.StartColumn,
-            StartRow=addr.StartRow,
-            EndColumn=addr.EndColumn,
-            EndRow=addr.EndRow,
-        )
-    )
+    cells = SimpleNamespace(getRangeAddress=lambda: SimpleNamespace(Sheet=sheet_idx, StartColumn=addr.StartColumn, StartRow=addr.StartRow, EndColumn=addr.EndColumn, EndRow=addr.EndRow))
     return SimpleNamespace(getReferredCells=lambda: cells, getDataArea=lambda: None)
 
 
 def _fake_database_range(addr, *, sheet_idx: int = 0):
-    data_area = SimpleNamespace(
-        Sheet=sheet_idx,
-        StartColumn=addr.StartColumn,
-        StartRow=addr.StartRow,
-        EndColumn=addr.EndColumn,
-        EndRow=addr.EndRow,
-    )
+    data_area = SimpleNamespace(Sheet=sheet_idx, StartColumn=addr.StartColumn, StartRow=addr.StartRow, EndColumn=addr.EndColumn, EndRow=addr.EndRow)
     return SimpleNamespace(getReferredCells=lambda: None, getDataArea=lambda: data_area)
 
 
 def _fake_model(sheets=None, named_ranges=None, database_ranges=None):
     sheets = sheets or _fake_sheets()
     return SimpleNamespace(
-        supportsService=lambda s: s == CALC_DOCUMENT_SERVICE,
-        getSheets=lambda: sheets,
-        getCurrentController=lambda: None,
-        NamedRanges=named_ranges if named_ranges is not None else _named_container(),
-        DatabaseRanges=database_ranges if database_ranges is not None else _named_container(),
+        supportsService=lambda s: s == CALC_DOCUMENT_SERVICE, getSheets=lambda: sheets, getCurrentController=lambda: None, NamedRanges=named_ranges if named_ranges is not None else _named_container(), DatabaseRanges=database_ranges if database_ranges is not None else _named_container()
     )
 
 
@@ -168,12 +134,7 @@ def _grid_for_requested_range(range_name: str) -> list[list[dict]]:
     """Size the mock grid to the *requested* A1 range so a giant fallback is visible."""
     _prefix, bare = split_sheet_prefix(range_name)
     (start_col, start_row), (end_col, end_row) = parse_range_string(bare)
-    data = {
-        (2, 4): "Region",
-        (3, 4): "Sales",
-        (2, 5): "North",
-        (3, 5): 100,
-    }
+    data = {(2, 4): "Region", (3, 4): "Sales", (2, 5): "North", (3, 5): 100}
     grid = []
     for row in range(start_row, end_row + 1):
         grid.append([{"value": data.get((col, row))} for col in range(start_col, end_col + 1)])
@@ -192,9 +153,7 @@ def test_query_folder_sql_files_list_rejected_by_schema():
 @patch("plugin.calc.duckdb_tools.read_table_source_grid")
 @patch("plugin.calc.duckdb_tools.configured_python_max_data_cells", return_value=8)
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_ingress_size_fails_loud(
-    mock_resolve, _mock_max, mock_read, mock_run, mock_exec
-):
+def test_query_folder_sql_ingress_size_fails_loud(mock_resolve, _mock_max, mock_read, mock_run, mock_exec):
     """Host cell cap is fail-loud (not a soft truncate) and names the table."""
     mock_resolve.return_value = "/tmp/project"
     mock_exec.side_effect = lambda fn: fn()
@@ -285,9 +244,7 @@ def test_query_folder_sql_number_files_value_is_a_file_name(mock_resolve, mock_r
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_handles_office_files_and_sheet_hint(
-    mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile
-):
+def test_query_folder_sql_handles_office_files_and_sheet_hint(mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile):
     """Office files are preloaded on host; #SheetName is forwarded; CSV stays flat."""
     mock_resolve.return_value = "/tmp/project"
     mock_read_office.return_value = [["Region", "Sales"], ["North", 100]]
@@ -323,15 +280,10 @@ def test_query_folder_sql_handles_office_files_and_sheet_hint(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_office_read_error_does_not_skip(
-    mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile
-):
+def test_query_folder_sql_office_read_error_does_not_skip(mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile):
     """Open/sheet/empty failures must surface; SQL must not run without the table."""
     mock_resolve.return_value = "/tmp/project"
-    mock_read_office.side_effect = ToolExecutionError(
-        "Sibling spreadsheet 'budget.xlsx' sheet 'Nope': No sheet named 'Nope'. Available: Actuals",
-        code="DUCKDB_SQL_ERROR",
-    )
+    mock_read_office.side_effect = ToolExecutionError("Sibling spreadsheet 'budget.xlsx' sheet 'Nope': No sheet named 'Nope'. Available: Actuals", code="DUCKDB_SQL_ERROR")
     mock_exec.side_effect = lambda fn: fn()
 
     res = _run(_mk_ctx(), sql="SELECT * FROM budget", files={"budget": "budget.xlsx#Nope"})
@@ -346,24 +298,13 @@ def test_query_folder_sql_office_read_error_does_not_skip(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_routes_parquet_and_json_to_flat_files(
-    mock_resolve, mock_run, mock_exec, _mock_isfile
-):
+def test_query_folder_sql_routes_parquet_and_json_to_flat_files(mock_resolve, mock_run, mock_exec, _mock_isfile):
     """Named Parquet/JSON stay on the DuckDB binder path (not LO preload)."""
     mock_resolve.return_value = "/tmp/project"
     mock_run.return_value = {"status": "ok", "total_rows": 2}
     mock_exec.side_effect = lambda fn: fn()
 
-    res = _run(
-        _mk_ctx(),
-        sql="SELECT * FROM ledger",
-        files={
-            "ledger": "ledger.parquet",
-            "events": "events.json",
-            "rows": "rows.jsonl",
-            "more": "more.ndjson",
-        },
-    )
+    res = _run(_mk_ctx(), sql="SELECT * FROM ledger", files={"ledger": "ledger.parquet", "events": "events.json", "rows": "rows.jsonl", "more": "more.ndjson"})
     assert res["status"] == "ok"
     mock_run.assert_called_once()
     flat = mock_run.call_args.kwargs.get("flat_files") or {}
@@ -379,9 +320,7 @@ def test_query_folder_sql_routes_parquet_and_json_to_flat_files(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_rejects_unsupported_flat_type(
-    mock_resolve, mock_run, mock_exec, _mock_isfile
-):
+def test_query_folder_sql_rejects_unsupported_flat_type(mock_resolve, mock_run, mock_exec, _mock_isfile):
     mock_resolve.return_value = "/tmp/project"
     mock_exec.side_effect = lambda fn: fn()
 
@@ -396,9 +335,7 @@ def test_query_folder_sql_rejects_unsupported_flat_type(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_query_folder_sql_rejects_missing_flat_file(
-    mock_resolve, mock_run, mock_exec, _mock_isfile
-):
+def test_query_folder_sql_rejects_missing_flat_file(mock_resolve, mock_run, mock_exec, _mock_isfile):
     mock_resolve.return_value = "/tmp/project"
     mock_exec.side_effect = lambda fn: fn()
 
@@ -475,10 +412,7 @@ def test_resolve_table_source_a1_missing_sheet_is_uno_object_error():
 
 
 @patch("plugin.calc.duckdb_tools.close_document_research_document")
-@patch(
-    "plugin.calc.duckdb_tools.read_model_table_grid",
-    side_effect=CalcError("Data range has 500000 cells; maximum is 250000."),
-)
+@patch("plugin.calc.duckdb_tools.read_model_table_grid", side_effect=CalcError("Data range has 500000 cells; maximum is 250000."))
 @patch("plugin.calc.duckdb_tools.open_document_for_read")
 def test_read_sibling_over_cap_calc_error_keeps_duckdb_sql_error(mock_open, _mock_read, _mock_close, tmp_path):
     xlsx, _ods = _write_office_fixtures(tmp_path)
@@ -532,9 +466,7 @@ def test_read_sibling_empty_used_range_errors(mock_open, mock_read, _mock_close,
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_preload_path_ships_used_range_grid(
-    mock_resolve, mock_run, mock_exec, _mock_close, mock_open, mock_read, tmp_path
-):
+def test_preload_path_ships_used_range_grid(mock_resolve, mock_run, mock_exec, _mock_close, mock_open, mock_read, tmp_path):
     """End-to-end host preload: fixture files + used-range, no giant padding."""
     xlsx, ods = _write_office_fixtures(tmp_path)
     (tmp_path / "sales.csv").write_text("region,amount\nNorth,1\n")
@@ -544,11 +476,7 @@ def test_preload_path_ships_used_range_grid(
     mock_run.return_value = {"status": "ok", "total_rows": 1}
     mock_exec.side_effect = lambda fn: fn()
 
-    res = _run(
-        _mk_ctx(),
-        sql="SELECT * FROM budget",
-        files={"sales": "sales.csv", "budget": "budget.xlsx#Actuals", "ledger": "ledger.ods"},
-    )
+    res = _run(_mk_ctx(), sql="SELECT * FROM budget", files={"sales": "sales.csv", "budget": "budget.xlsx#Actuals", "ledger": "ledger.ods"})
     assert res["status"] == "ok"
 
     pre = mock_run.call_args.kwargs.get("preloaded") or {}
@@ -569,9 +497,7 @@ def test_preload_path_ships_used_range_grid(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_preload_path_bad_sheet_hint_errors(
-    mock_resolve, mock_run, mock_exec, _mock_close, mock_open, mock_read, tmp_path
-):
+def test_preload_path_bad_sheet_hint_errors(mock_resolve, mock_run, mock_exec, _mock_close, mock_open, mock_read, tmp_path):
     xlsx, _ods = _write_office_fixtures(tmp_path)
     mock_resolve.return_value = str(tmp_path)
     mock_open.return_value = (_fake_model(), "calc", None, True)
@@ -649,10 +575,7 @@ def test_sheet_identity_rereads_used_range_not_cached_a1():
 def test_named_range_identity_follows_referred_bounds():
     addr = _fake_addr(2, 4, 3, 5)
     nr = _fake_named_range(addr)
-    model = _fake_model(
-        sheets=_fake_sheets(names=("Actuals",), addr=addr),
-        named_ranges=_named_container({"SalesData": nr}),
-    )
+    model = _fake_model(sheets=_fake_sheets(names=("Actuals",), addr=addr), named_ranges=_named_container({"SalesData": nr}))
     parsed = parse_table_source_spec({"named_range": "SalesData"})
 
     first = resolve_table_source_a1(model, parsed)
@@ -667,10 +590,7 @@ def test_named_range_identity_follows_referred_bounds():
 def test_database_range_identity_uses_data_area():
     addr = _fake_addr(0, 0, 1, 3)
     dbr = _fake_database_range(addr)
-    model = _fake_model(
-        sheets=_fake_sheets(names=("Actuals",), addr=addr),
-        database_ranges=_named_container({"CostDB": dbr}),
-    )
+    model = _fake_model(sheets=_fake_sheets(names=("Actuals",), addr=addr), database_ranges=_named_container({"CostDB": dbr}))
     parsed = parse_table_source_spec({"named_range": "CostDB"})
     qualified = resolve_table_source_a1(model, parsed)
     assert qualified.endswith("A1:B4")
@@ -694,17 +614,8 @@ def test_named_range_identity_local_shadows_global():
     global_nr = _fake_named_range(global_addr, sheet_idx=0)
 
     sheet0 = _fake_sheet("Actuals", addr=local_addr, named_ranges=_named_container({"SalesData": local_nr}))
-    sheets_obj = SimpleNamespace(
-        hasByName=lambda name: name == "Actuals",
-        getByName=lambda name: sheet0,
-        getByIndex=lambda idx: sheet0,
-        getElementNames=lambda: ("Actuals",),
-        getCount=lambda: 1,
-    )
-    model = _fake_model(
-        sheets=sheets_obj,
-        named_ranges=_named_container({"SalesData": global_nr}),
-    )
+    sheets_obj = SimpleNamespace(hasByName=lambda name: name == "Actuals", getByName=lambda name: sheet0, getByIndex=lambda idx: sheet0, getElementNames=lambda: ("Actuals",), getCount=lambda: 1)
+    model = _fake_model(sheets=sheets_obj, named_ranges=_named_container({"SalesData": global_nr}))
     parsed = parse_table_source_spec({"named_range": "SalesData"})
     resolved = resolve_table_source_a1(model, parsed)
     assert resolved.endswith("C5:D6")
@@ -718,13 +629,7 @@ def test_named_range_identity_non_active_visible_sheet_resolves():
 
     sheets_dict = {"Actuals": sheet0, "Summary": sheet1}
     sheets_names = ("Actuals", "Summary")
-    sheets_obj = SimpleNamespace(
-        hasByName=lambda name: name in sheets_dict,
-        getByName=lambda name: sheets_dict[name],
-        getByIndex=lambda idx: sheets_dict[sheets_names[idx]],
-        getElementNames=lambda: sheets_names,
-        getCount=lambda: len(sheets_names),
-    )
+    sheets_obj = SimpleNamespace(hasByName=lambda name: name in sheets_dict, getByName=lambda name: sheets_dict[name], getByIndex=lambda idx: sheets_dict[sheets_names[idx]], getElementNames=lambda: sheets_names, getCount=lambda: len(sheets_names))
     model = _fake_model(sheets=sheets_obj)
     parsed = parse_table_source_spec({"named_range": "SalesData"})
     resolved = resolve_table_source_a1(model, parsed)
@@ -735,17 +640,8 @@ def test_named_range_identity_qualified_missing_does_not_fall_back_to_global():
     global_addr = _fake_addr(0, 0, 1, 1)
     global_nr = _fake_named_range(global_addr, sheet_idx=0)
     sheet0 = _fake_sheet("Actuals")
-    sheets_obj = SimpleNamespace(
-        hasByName=lambda name: name == "Actuals",
-        getByName=lambda name: sheet0,
-        getByIndex=lambda idx: sheet0,
-        getElementNames=lambda: ("Actuals",),
-        getCount=lambda: 1,
-    )
-    model = _fake_model(
-        sheets=sheets_obj,
-        named_ranges=_named_container({"SalesData": global_nr}),
-    )
+    sheets_obj = SimpleNamespace(hasByName=lambda name: name == "Actuals", getByName=lambda name: sheet0, getByIndex=lambda idx: sheet0, getElementNames=lambda: ("Actuals",), getCount=lambda: 1)
+    model = _fake_model(sheets=sheets_obj, named_ranges=_named_container({"SalesData": global_nr}))
     parsed = parse_table_source_spec({"named_range": "Actuals.SalesData"})
     with pytest.raises(ToolExecutionError) as exc_info:
         resolve_table_source_a1(model, parsed)
@@ -771,11 +667,7 @@ def test_execute_sheet_identity_preloads_used_range(mock_resolve, mock_run, mock
 
     ctx = _mk_ctx()
     ctx.doc = _fake_model()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM sales",
-        tables={"sales": {"sheet": "Actuals"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM sales", tables={"sales": {"sheet": "Actuals"}})
     assert res["status"] == "ok"
     requested = mock_read.call_args[0][0]
     assert "C5:D6" in requested
@@ -797,11 +689,7 @@ def test_execute_table_headers_false_string_coerced(mock_resolve, mock_run, mock
 
     ctx = _mk_ctx()
     ctx.doc = _fake_model()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM t",
-        tables={"t": {"sheet": "Actuals", "headers": "false"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM t", tables={"t": {"sheet": "Actuals", "headers": "false"}})
     assert res["status"] == "ok"
     pre = mock_run.call_args.kwargs.get("preloaded") or {}
     assert pre["t"]["headers"] is False
@@ -820,11 +708,7 @@ def test_execute_named_range_identity(mock_resolve, mock_run, mock_exec, mock_re
     ctx = _mk_ctx()
     ctx.doc = _fake_model(named_ranges=_named_container({"SalesData": _fake_named_range(addr)}))
 
-    res = _run(
-        ctx,
-        sql="SELECT * FROM sales",
-        tables={"sales": {"named_range": "SalesData"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM sales", tables={"sales": {"named_range": "SalesData"}})
     assert res["status"] == "ok"
     requested = mock_read.call_args[0][0]
     assert "C5:D6" in requested
@@ -844,11 +728,7 @@ def test_execute_frozen_range_stays_absolute(mock_resolve, mock_run, mock_exec, 
     ctx = _mk_ctx()
     ctx.doc = _fake_model()
 
-    res = _run(
-        ctx,
-        sql="SELECT * FROM sales",
-        tables={"sales": {"range": "Actuals.A1:B2"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM sales", tables={"sales": {"range": "Actuals.A1:B2"}})
     assert res["status"] == "ok"
     requested = mock_read.call_args[0][0]
     _prefix, bare = split_sheet_prefix(requested)
@@ -865,11 +745,7 @@ def test_execute_missing_named_range_does_not_run_sql(mock_resolve, mock_run, mo
     ctx = _mk_ctx()
     ctx.doc = _fake_model()
 
-    res = _run(
-        ctx,
-        sql="SELECT * FROM sales",
-        tables={"sales": {"named_range": "MissingName"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM sales", tables={"sales": {"named_range": "MissingName"}})
     assert res["status"] == "error"
     assert "MissingName" in res["message"]
     mock_run.assert_not_called()
@@ -880,20 +756,14 @@ def test_execute_missing_named_range_does_not_run_sql(mock_resolve, mock_run, mo
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_execute_tables_file_sheet_identity(
-    mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile
-):
+def test_execute_tables_file_sheet_identity(mock_resolve, mock_run, mock_exec, mock_read_office, _mock_isfile):
     """tables={name: {file, sheet}} uses the sibling used-range path; catalog name is the key."""
     mock_resolve.return_value = "/tmp/project"
     mock_read_office.return_value = [["Region", "Sales"], ["North", 100]]
     mock_run.return_value = {"status": "ok"}
     mock_exec.side_effect = lambda fn: fn()
 
-    res = _run(
-        _mk_ctx(),
-        sql="SELECT * FROM sales",
-        tables={"sales": {"file": "budget.xlsx", "sheet": "Actuals"}},
-    )
+    res = _run(_mk_ctx(), sql="SELECT * FROM sales", tables={"sales": {"file": "budget.xlsx", "sheet": "Actuals"}})
     assert res["status"] == "ok"
     _args, _kwargs = mock_read_office.call_args
     assert _args[1].endswith("budget.xlsx")
@@ -918,9 +788,7 @@ def _fake_export_writes_ods(model, dest: Path) -> None:
 @patch("plugin.calc.duckdb_tools.close_document_research_document")
 @patch("plugin.calc.inspector.CellInspector.read_range")
 @patch("plugin.calc.duckdb_tools.open_document_for_read")
-def test_xlsx_cache_miss_then_hit_mtime_invalidates(
-    mock_open, mock_read, _mock_close, _mock_export, _mock_open_wb, tmp_path
-):
+def test_xlsx_cache_miss_then_hit_mtime_invalidates(mock_open, mock_read, _mock_close, _mock_export, _mock_open_wb, tmp_path):
     """First XLSX open writes cache; second opens the ODS; mtime change misses."""
     xlsx, _ods = _write_office_fixtures(tmp_path)
     opened: list[str] = []
@@ -976,9 +844,7 @@ def test_ods_source_skips_cache(mock_open, mock_read, _mock_close, mock_export, 
 @patch("plugin.calc.duckdb_tools.close_document_research_document")
 @patch("plugin.calc.inspector.CellInspector.read_range")
 @patch("plugin.calc.duckdb_tools.open_document_for_read")
-def test_xlsx_skips_cache_when_disabled(
-    mock_open, mock_read, _mock_close, mock_export, _mock_open_wb, _enabled, tmp_path
-):
+def test_xlsx_skips_cache_when_disabled(mock_open, mock_read, _mock_close, mock_export, _mock_open_wb, _enabled, tmp_path):
     xlsx, _ods = _write_office_fixtures(tmp_path)
     mock_open.return_value = (_fake_model(), "calc", None, True)
     mock_read.side_effect = _grid_for_requested_range
@@ -1015,9 +881,7 @@ def test_live_workbook_skips_cache(mock_open, mock_read, _mock_close, mock_expor
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory")
-def test_sql_path_uses_cache_on_second_query(
-    mock_resolve, mock_run, mock_exec, mock_open, mock_read, _mock_close, _mock_open_wb, tmp_path
-):
+def test_sql_path_uses_cache_on_second_query(mock_resolve, mock_run, mock_exec, mock_open, mock_read, _mock_close, _mock_open_wb, tmp_path):
     """query_folder_sql still preloads the used-range grid when the open is a cache hit."""
     xlsx, _ods = _write_office_fixtures(tmp_path)
     (tmp_path / "sales.csv").write_text("region,amount\nNorth,1\n")
@@ -1043,11 +907,7 @@ def test_sql_path_uses_cache_on_second_query(
     abs_path, mtime_ns, size = source_stat(str(xlsx))
     write_sidecar_meta(meta_path, abs_path, mtime_ns, size)
 
-    res = _run(
-        _mk_ctx(),
-        sql="SELECT * FROM budget",
-        files={"sales": "sales.csv", "budget": "budget.xlsx#Actuals"},
-    )
+    res = _run(_mk_ctx(), sql="SELECT * FROM budget", files={"sales": "sales.csv", "budget": "budget.xlsx#Actuals"})
     assert res["status"] == "ok"
     assert opened == [os.path.normpath(str(cached_ods))]
     pre = mock_run.call_args.kwargs.get("preloaded") or {}
@@ -1209,16 +1069,9 @@ def test_read_range_calc_error_reports_maximum_is(mock_resolve, mock_a1, mock_re
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory", return_value="/tmp/project")
 @patch("plugin.calc.duckdb_tools.read_table_source_grid", return_value=[["h"], [1]])
 @patch("plugin.calc.duckdb_tools.os.path.isfile", return_value=True)
-def test_execute_rejects_table_and_file_with_same_name(
-    _mock_isfile, _mock_read, _mock_resolve, mock_run
-):
+def test_execute_rejects_table_and_file_with_same_name(_mock_isfile, _mock_read, _mock_resolve, mock_run):
     ctx = _mk_ctx()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM sales",
-        tables={"sales": {"sheet": "Sales"}},
-        files={"sales": "budget.xlsx#Actuals"},
-    )
+    res = _run(ctx, sql="SELECT * FROM sales", tables={"sales": {"sheet": "Sales"}}, files={"sales": "budget.xlsx#Actuals"})
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
     assert "sales" in res["message"]
@@ -1227,17 +1080,10 @@ def test_execute_rejects_table_and_file_with_same_name(
 
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory", return_value="/tmp/project")
-@patch(
-    "plugin.calc.duckdb_tools.read_table_source_grid",
-    side_effect=UnoObjectError("No sheet named 'Nope'. Available: Actuals", details={"hint": "h"}),
-)
+@patch("plugin.calc.duckdb_tools.read_table_source_grid", side_effect=UnoObjectError("No sheet named 'Nope'. Available: Actuals", details={"hint": "h"}))
 def test_execute_missing_sheet_returns_uno_object_error(_mock_read, _mock_resolve, mock_run):
     ctx = _mk_ctx()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM t",
-        tables={"t": {"sheet": "Nope"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM t", tables={"t": {"sheet": "Nope"}})
     assert res["status"] == "error"
     assert res["code"] == "UNO_OBJECT_ERROR"
     assert res["details"]["hint"] == "h"
@@ -1248,15 +1094,9 @@ def test_execute_missing_sheet_returns_uno_object_error(_mock_read, _mock_resolv
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory", return_value="/tmp/project")
 @patch("plugin.calc.duckdb_tools._read_sibling_office_file_as_grid", return_value=[["h"], [1]])
 @patch("plugin.calc.duckdb_tools.os.path.isfile", return_value=True)
-def test_execute_rejects_duplicate_file_table_names(
-    _mock_isfile, mock_read_sibling, _mock_resolve, mock_run
-):
+def test_execute_rejects_duplicate_file_table_names(_mock_isfile, mock_read_sibling, _mock_resolve, mock_run):
     ctx = _mk_ctx()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM budget",
-        files={"": "budget.xlsx#Actuals", "budget.xlsx": "budget.xlsx#Summary"},
-    )
+    res = _run(ctx, sql="SELECT * FROM budget", files={"": "budget.xlsx#Actuals", "budget.xlsx": "budget.xlsx#Summary"})
     assert res["status"] == "error"
     assert "budget.xlsx" in res["message"]
     assert "Duplicate" in res["message"]
@@ -1266,12 +1106,7 @@ def test_execute_rejects_duplicate_file_table_names(
 
 def test_execute_rejects_data_range_with_tables_data():
     ctx = _mk_ctx()
-    res = _run(
-        ctx,
-        sql="SELECT * FROM data",
-        data_range="A1:B2",
-        tables={"data": {"range": "Actuals.A1:B2"}},
-    )
+    res = _run(ctx, sql="SELECT * FROM data", data_range="A1:B2", tables={"data": {"range": "Actuals.A1:B2"}})
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
     assert "data" in res["message"]
@@ -1370,9 +1205,7 @@ def test_read_table_source_grid_missing_file_and_scoped_dir_codes(tmp_path: Path
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.read_table_source_grid")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory", return_value="/tmp/project")
-def test_query_folder_sql_table_headers_null_uses_tool_default(
-    _mock_resolve, mock_read, mock_run, mock_exec
-):
+def test_query_folder_sql_table_headers_null_uses_tool_default(_mock_resolve, mock_read, mock_run, mock_exec):
     mock_exec.side_effect = lambda fn: fn()
     mock_read.return_value = [["a", "b"], [1, 2]]
     mock_run.return_value = {"status": "ok", "rows": []}
@@ -1387,9 +1220,7 @@ def test_query_folder_sql_table_headers_null_uses_tool_default(
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.scripting.client.run_folder_sql")
 @patch("plugin.calc.duckdb_tools.resolve_listing_directory", return_value="/tmp/project")
-def test_query_folder_sql_table_headers_non_bool_is_invalid_param(
-    _mock_resolve, mock_run, mock_exec
-):
+def test_query_folder_sql_table_headers_non_bool_is_invalid_param(_mock_resolve, mock_run, mock_exec):
     mock_exec.side_effect = lambda fn: fn()
 
     res = _run(_mk_ctx(), sql="SELECT * FROM costs", tables={"costs": {"sheet": "Actuals", "headers": "maybe"}})

@@ -61,10 +61,7 @@ _ALLOWED: dict[tuple[str, str], str] = {
 #   in domain='comments'
 # Tool names appearing inside the same sentence as a delegation marker are skipped
 # when the tool itself is in the main list (where delegation is available).
-_DELEGATION_RE = re.compile(
-    r"delegate_to_subagent\b|\bdelegate\b|\bdelegat(?:e|ing)\s+to\b|\bdomain\s*=",
-    re.IGNORECASE,
-)
+_DELEGATION_RE = re.compile(r"delegate_to_subagent\b|\bdelegate\b|\bdelegat(?:e|ing)\s+to\b|\bdomain\s*=", re.IGNORECASE)
 
 
 def _iter_description_texts(tool: ToolBase, doc_type: str) -> list[tuple[str, str]]:
@@ -99,22 +96,14 @@ def _domains_for_doc_type(registry: ToolRegistry, doc_type: str) -> list[str]:
     # Matches plugin/framework/tool.py:_is_specialized_domain_tool: some tools
     # (document_research, deep_research, brainstorming, writing_plan, peer) set
     # specialized_domain directly on ToolBase subclasses, not ToolSpecialBase.
-    domains = {
-        str(getattr(t, "specialized_domain"))
-        for t in registry.get_tools(doc_type=doc_type, exclude_tiers=())
-        if getattr(t, "specialized_domain", None)
-    }
+    domains = {str(getattr(t, "specialized_domain")) for t in registry.get_tools(doc_type=doc_type, exclude_tiers=()) if getattr(t, "specialized_domain", None)}
     return sorted(domains)
 
 
 def _toolsets_for_doc_type(registry: ToolRegistry, doc_type: str) -> list[tuple[str, list[ToolBase]]]:
-    toolsets: list[tuple[str, list[ToolBase]]] = [
-        (f"{doc_type}:main", registry.get_tools(doc_type=doc_type)),
-    ]
+    toolsets: list[tuple[str, list[ToolBase]]] = [(f"{doc_type}:main", registry.get_tools(doc_type=doc_type))]
     for domain in _domains_for_doc_type(registry, doc_type):
-        toolsets.append(
-            (f"{doc_type}:domain={domain}", registry.get_tools(doc_type=doc_type, active_domain=domain))
-        )
+        toolsets.append((f"{doc_type}:domain={domain}", registry.get_tools(doc_type=doc_type, active_domain=domain)))
     return toolsets
 
 
@@ -123,11 +112,7 @@ def _split_sentences(text: str) -> list[str]:
 
 
 def _find_unreachable_mentions(registry: ToolRegistry) -> list[str]:
-    all_names = sorted(
-        (n for n in registry.tool_names if n not in _SKIP_TOOL_NAMES),
-        key=len,
-        reverse=True,
-    )
+    all_names = sorted((n for n in registry.tool_names if n not in _SKIP_TOOL_NAMES), key=len, reverse=True)
     name_re = re.compile(r"\b(" + "|".join(re.escape(n) for n in all_names) + r")\b")
 
     findings: list[str] = []
@@ -145,7 +130,7 @@ def _find_unreachable_mentions(registry: ToolRegistry) -> list[str]:
                             continue
                         for match in name_re.finditer(sentence):
                             named = match.group(1)
-                            if named in _WORD_TOOL_NAMES and sentence[match.end():match.end() + 1] != "(":
+                            if named in _WORD_TOOL_NAMES and sentence[match.end() : match.end() + 1] != "(":
                                 continue
                             if named == tool.name or named in available:
                                 continue
@@ -154,9 +139,7 @@ def _find_unreachable_mentions(registry: ToolRegistry) -> list[str]:
                             key = (toolset_label, tool.name, field, named)
                             if key not in seen:
                                 seen.add(key)
-                                findings.append(
-                                    f"{toolset_label} tool {tool.name!r} ({field}) names unreachable tool {named!r}"
-                                )
+                                findings.append(f"{toolset_label} tool {tool.name!r} ({field}) names unreachable tool {named!r}")
     return sorted(findings)
 
 
@@ -166,7 +149,4 @@ def test_tool_descriptions_only_name_reachable_tools() -> None:
     for doc_type in _DOC_TYPES:
         assert _domains_for_doc_type(registry, doc_type), f"No domains found for {doc_type}"
     findings = _find_unreachable_mentions(registry)
-    assert not findings, (
-        "Tool descriptions name tools unreachable in the caller's toolset:\n"
-        + "\n".join(findings)
-    )
+    assert not findings, "Tool descriptions name tools unreachable in the caller's toolset:\n" + "\n".join(findings)

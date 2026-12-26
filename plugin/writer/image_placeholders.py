@@ -25,13 +25,7 @@ import re
 import uuid
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, NoReturn
 
-from plugin.doc.text_helpers import (
-    KeepViewSelection,
-    TrackedDeletions,
-    enumerable_range,
-    iter_elements,
-    paragraph_cursor,
-)
+from plugin.doc.text_helpers import KeepViewSelection, TrackedDeletions, enumerable_range, iter_elements, paragraph_cursor
 from plugin.framework.errors import ToolExecutionError, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import supports_service, uno_same
 from . import xhtml_style_postprocess as xhtml_post
@@ -71,51 +65,21 @@ FRAME_HEAD = (
 _FRAME_TAIL = r'(?:\s*<div style="clear:both;[^"]*">(?:\s|&nbsp;|\xa0)*</div>)?'
 _FRAME_TAIL_RE = re.compile(_FRAME_TAIL, re.IGNORECASE)
 _TAG_BODY = r'(?:"[^"]*"|\'[^\']*\'|[^>"\'])*'
-_TAG_RES = {
-    "div": re.compile(r"<div\b" + _TAG_BODY + r">|</div\s*>", re.IGNORECASE),
-    "span": re.compile(r"<span\b" + _TAG_BODY + r">|</span\s*>", re.IGNORECASE),
-}
+_TAG_RES = {"div": re.compile(r"<div\b" + _TAG_BODY + r">|</div\s*>", re.IGNORECASE), "span": re.compile(r"<span\b" + _TAG_BODY + r">|</span\s*>", re.IGNORECASE)}
 # Text frames and text-bearing shapes export as a draw:frame wrapper around LibreOffice's
 # draw:text-box marker comment and inner <div> (xhtml/body.xsl:254-284, 973-1129).
-_TEXTBOX_OPEN_RE = re.compile(
-    FRAME_HEAD
-    + r'<(div|span)\b[^>]*\bid="([^"]+)"[^>]*>\s*<!--Next \'div\' was a \'draw:text-box\'\.-->\s*<div\b[^>]*>',
-    re.IGNORECASE,
-)
+_TEXTBOX_OPEN_RE = re.compile(FRAME_HEAD + r'<(div|span)\b[^>]*\bid="([^"]+)"[^>]*>\s*<!--Next \'div\' was a \'draw:text-box\'\.-->\s*<div\b[^>]*>', re.IGNORECASE)
 # Paragraph-, character-, and page-anchored formulas export as <div id="Name">$...$ </div>
 # (as-character formulas use <span>; xhtml/body.xsl:1068-1087).
-_FLOATING_MATH_RE = re.compile(
-    FRAME_HEAD
-    + r'<div\b[^>]*\bid="([^"]+)"[^>]*>\s*'
-    + r'(?P<math>\$\$[\s\S]*?\$\$|\$[^$]+\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))'
-    + r"\s*</div>"
-    + _FRAME_TAIL,
-    re.IGNORECASE,
-)
+_FLOATING_MATH_RE = re.compile(FRAME_HEAD + r'<div\b[^>]*\bid="([^"]+)"[^>]*>\s*' + r"(?P<math>\$\$[\s\S]*?\$\$|\$[^$]+\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))" + r"\s*</div>" + _FRAME_TAIL, re.IGNORECASE)
 _HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?-->")
-_BLOCK_TAG_RE = re.compile(
-    r"</?(?:p|div|li|tr|td|th|h[1-6]|br|hr|table|ul|ol|blockquote|pre)\b[^>]*>",
-    re.IGNORECASE,
-)
-_AT_PARA_BOUNDARY_RE = re.compile(
-    r'<span\b[^>]*\bclass="odfLiEnd"[^>]*/?>|</?(?:p|div|li|tr|td|th|h[1-6]|hr|table|ul|ol|dl|dt|dd|blockquote|pre)\b[^>]*>',
-    re.IGNORECASE,
-)
-_FIRST_CELL_PARA_RE = re.compile(
-    r"<t[dh]\b[^>]*>(?:\s*<(?:p|h[1-6])\b[^>]*>)?",
-    re.IGNORECASE,
-)
+_BLOCK_TAG_RE = re.compile(r"</?(?:p|div|li|tr|td|th|h[1-6]|br|hr|table|ul|ol|blockquote|pre)\b[^>]*>", re.IGNORECASE)
+_AT_PARA_BOUNDARY_RE = re.compile(r'<span\b[^>]*\bclass="odfLiEnd"[^>]*/?>|</?(?:p|div|li|tr|td|th|h[1-6]|hr|table|ul|ol|dl|dt|dd|blockquote|pre)\b[^>]*>', re.IGNORECASE)
+_FIRST_CELL_PARA_RE = re.compile(r"<t[dh]\b[^>]*>(?:\s*<(?:p|h[1-6])\b[^>]*>)?", re.IGNORECASE)
 
 
 def _frame_image_re(img: str) -> re.Pattern[str]:
-    return re.compile(
-        FRAME_HEAD
-        + r'<(div|span)\b[^>]*\bid="([^"]+)"[^>]*>\s*(?:<p\b[^>]*>\s*)?'
-        + img
-        + r"\s*(?:</p>\s*)?</\1>"
-        + _FRAME_TAIL,
-        re.IGNORECASE,
-    )
+    return re.compile(FRAME_HEAD + r'<(div|span)\b[^>]*\bid="([^"]+)"[^>]*>\s*(?:<p\b[^>]*>\s*)?' + img + r"\s*(?:</p>\s*)?</\1>" + _FRAME_TAIL, re.IGNORECASE)
 
 
 _IMAGE_PLACEHOLDER_RE = _frame_image_re(r'<img\b[^>]*\bsrc=""[^>]*>')
@@ -128,21 +92,10 @@ _MARKER_RE = re.compile(_MARKER_PAT)
 # An <a href> holding only picture markers is the pictures' own link; one that also holds text is a
 # text link the pictures sit in. The frame comment before <a> and the clear:both <div> after </a>
 # stay outside when only the wrapper is linked, and are dropped with it.
-_LINKED_MARKERS_RE = re.compile(
-    FRAME_HEAD
-    + rf"(<a\b(?=[^>]*\shref\s*=)[^>]*>)((?:\s*{_MARKER_PAT})+)(\s*)</a>"
-    + _FRAME_TAIL,
-    re.IGNORECASE,
-)
+_LINKED_MARKERS_RE = re.compile(FRAME_HEAD + rf"(<a\b(?=[^>]*\shref\s*=)[^>]*>)((?:\s*{_MARKER_PAT})+)(\s*)</a>" + _FRAME_TAIL, re.IGNORECASE)
 # Same rule for region images after frame wrappers are unwrapped: an <a> holding only images is the pictures' own link.
-_LINKED_REGION_IMGS_RE = re.compile(
-    rf'<a\b(?=[^>]*\shref\s*=)[^>]*>(?:\s*<img\b[^>]*\bname="{_MARKER_PAT}"[^>]*>)+\s*</a>',
-    re.IGNORECASE,
-)
-_1PX_PNG_DATA_URI = (
-    "data:image/png;base64,"
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-)
+_LINKED_REGION_IMGS_RE = re.compile(rf'<a\b(?=[^>]*\shref\s*=)[^>]*>(?:\s*<img\b[^>]*\bname="{_MARKER_PAT}"[^>]*>)+\s*</a>', re.IGNORECASE)
+_1PX_PNG_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
 # Frame properties copied onto the restored picture (read with try: not all exist on every frame).
 _KEPT_IMAGE_PROPS = GRAPHIC_LAYOUT_PROPS + _LINK_PROPS
@@ -193,32 +146,16 @@ def _read_picture(obj: Any, marker: str, name: str) -> _KeptImage:
             props[prop] = obj.getPropertyValue(prop)
         except Exception as exc:
             log.debug("read_picture: skip property %s: %s", prop, exc)
-    return _KeptImage(
-        marker,
-        name,
-        obj,
-        obj.getPropertyValue("Graphic"),
-        obj.getPropertyValue("AnchorType"),
-        obj.getSize(),
-        props,
-    )
+    return _KeptImage(marker, name, obj, obj.getPropertyValue("Graphic"), obj.getPropertyValue("AnchorType"), obj.getSize(), props)
 
 
-def _refuse_lost_images(
-    model: Any,
-    missing: list[str],
-    ambiguous: list[tuple[str, list[str]]] | None = None,
-) -> NoReturn:
+def _refuse_lost_images(model: Any, missing: list[str], ambiguous: list[tuple[str, list[str]]] | None = None) -> NoReturn:
     embedded: list[str] = []
     draw_pics: list[str] = []
     unknown: list[str] = []
     if missing:
         objects = uno_read(lambda: model.getEmbeddedObjects(), None)
-        emb_map = (
-            xhtml_post.build_xhtml_id_map(uno_read(lambda: list(objects.getElementNames()), []))
-            if objects is not None
-            else {}
-        )
+        emb_map = xhtml_post.build_xhtml_id_map(uno_read(lambda: list(objects.getElementNames()), [])) if objects is not None else {}
         draw_shapes = _draw_shapes_by_id(model, skip_frame_shape=True)
         for name in missing:
             emb_matches = emb_map.get(name, [])
@@ -232,29 +169,17 @@ def _refuse_lost_images(
     parts = ['The content has an image without its data (src=""), so it would be lost.']
     if ambiguous:
         for raw_id, names in ambiguous:
-            parts.append(
-                "Placeholder id %r matches more than one picture (%s), so this write cannot "
-                "tell them apart. Rename one of those pictures, or edit around them with target='search'."
-                % (raw_id, ", ".join(repr(n) for n in names))
-            )
+            parts.append("Placeholder id %r matches more than one picture (%s), so this write cannot tell them apart. Rename one of those pictures, or edit around them with target='search'." % (raw_id, ", ".join(repr(n) for n in names)))
     if embedded:
-        parts.append(
-            "It names %s, an embedded object (chart, spreadsheet, …) that a write cannot put back. "
-            "Edit around it (target='search'), or leave its wrapper out to delete it."
-            % ", ".join(repr(n) for n in embedded)
-        )
+        parts.append("It names %s, an embedded object (chart, spreadsheet, …) that a write cannot put back. Edit around it (target='search'), or leave its wrapper out to delete it." % ", ".join(repr(n) for n in embedded))
     if draw_pics:
-        parts.append(
-            "It names %s, a drawing-layer picture (such as a rotated image) that a write cannot put back. "
-            "Edit around it (target='search'), or remove it with the shapes tools."
-            % ", ".join(repr(n) for n in draw_pics)
-        )
+        parts.append("It names %s, a drawing-layer picture (such as a rotated image) that a write cannot put back. Edit around it (target='search'), or remove it with the shapes tools." % ", ".join(repr(n) for n in draw_pics))
     if unknown or (not embedded and not draw_pics and not ambiguous):
         if unknown:
             parts.append("It names %s, which this document does not have." % ", ".join(repr(n) for n in unknown))
         parts.append(
-            "Keep the image's wrapper exactly as get_content returned it (<div ... id=\"Name\"> or "
-            "<span ... id=\"Name\">) so the tool puts that picture back, leave the image out to "
+            'Keep the image\'s wrapper exactly as get_content returned it (<div ... id="Name"> or '
+            '<span ... id="Name">) so the tool puts that picture back, leave the image out to '
             "delete it (a floating picture anchored to a paragraph stays on search rewrites; delete "
             "it with image_delete), or read with include_images=true to copy it from another document. "
             "To link the picture, put the <a> around that wrapper."
@@ -285,18 +210,7 @@ def _set_link(picture: Any, link: dict[str, str]) -> None:
             picture.setPropertyValue(prop, value)
 
 
-def _insert_copy(
-    model: Any,
-    text: Any,
-    where: Any,
-    *,
-    name: str,
-    graphic: Any,
-    anchor: Any,
-    size: Any,
-    props: dict[str, Any],
-    absorb: bool,
-) -> Any:
+def _insert_copy(model: Any, text: Any, where: Any, *, name: str, graphic: Any, anchor: Any, size: Any, props: dict[str, Any], absorb: bool) -> Any:
     picture = model.createInstance("com.sun.star.text.TextGraphicObject")
     picture.Graphic = graphic
     picture.AnchorType = anchor
@@ -316,17 +230,12 @@ def _insert_copy(
 
 
 def _named_in(container: Any, name: str) -> Any:
-    return uno_read(
-        lambda: container.getByName(name) if container is not None and container.hasByName(name) else None,
-        None,
-    )
+    return uno_read(lambda: container.getByName(name) if container is not None and container.hasByName(name) else None, None)
 
 
 def _xhtml_id_keys(name: str) -> tuple[str, ...]:
     """Return every filter-emitted XHTML id form for *name* (26.8+, legacy, and exact)."""
-    return tuple(
-        dict.fromkeys((xhtml_post.encode_xhtml_id(name), xhtml_post.encode_xhtml_id(name, legacy=True), name))
-    )
+    return tuple(dict.fromkeys((xhtml_post.encode_xhtml_id(name), xhtml_post.encode_xhtml_id(name, legacy=True), name)))
 
 
 def carried_frame_ids(content: str) -> frozenset[str]:
@@ -357,11 +266,7 @@ def carried_image_names(content: str, model: Any = None) -> frozenset[str]:
         return frozenset()
     # StarWriter inserts nothing for an <img> with no src/data (sw/source/filter/html/htmlgrin.cxx:465),
     # so such a wrapper does not carry the picture; \s in _IMG_SRC_ATTR_RE keeps data-src out.
-    raw_ids = [
-        html_mod.unescape(m.group(2))
-        for m in _FRAME_IMAGE_RE.finditer(content)
-        if _IMG_SRC_ATTR_RE.search(m.group("img"))
-    ]
+    raw_ids = [html_mod.unescape(m.group(2)) for m in _FRAME_IMAGE_RE.finditer(content) if _IMG_SRC_ATTR_RE.search(m.group("img"))]
     if not raw_ids or model is None:
         return frozenset(raw_ids)
     id_map = _graphic_id_map(uno_read(lambda: model.getGraphicObjects(), None))
@@ -382,11 +287,7 @@ def _graphic_id_map(graphics: Any) -> dict[str, list[str]]:
     return xhtml_post.build_xhtml_id_map(names)
 
 
-def _resolve_graphic(
-    graphics: Any,
-    id_map: dict[str, list[str]],
-    raw_id: str,
-) -> tuple[str | None, Any, list[str]]:
+def _resolve_graphic(graphics: Any, id_map: dict[str, list[str]], raw_id: str) -> tuple[str | None, Any, list[str]]:
     """Resolve a wrapper ``id`` through the filter name map to ``(real_name, obj, ambiguous)``."""
     matches = id_map.get(raw_id, [])
     if len(matches) > 1:
@@ -417,6 +318,7 @@ def _container_id_map(container: Any) -> dict[str, list[tuple[str, Any]]]:
 
 def _draw_shapes_by_id(model: Any, *, skip_frame_shape: bool = False) -> dict[str, list[tuple[str, Any]]]:
     """Return ``{xhtml_id: [(real_name, shape), ...]}`` for shapes on *model*'s draw page."""
+
     def _collect() -> dict[str, list[tuple[str, Any]]]:
         page = model.getDrawPage()
         if page is None:
@@ -453,22 +355,12 @@ def _obj_in_range_paragraphs(obj: Any, target_range: Any) -> bool:
         r_start.gotoStartOfParagraph(False)
         r_end.gotoEndOfParagraph(False)
         a_pos = anchor.getStart()
-        return bool(
-            r_text.compareRegionStarts(r_start, a_pos) >= 0
-            and r_text.compareRegionStarts(a_pos, r_end) >= 0
-        )
+        return bool(r_text.compareRegionStarts(r_start, a_pos) >= 0 and r_text.compareRegionStarts(a_pos, r_end) >= 0)
 
     return uno_read(_check, False) is True
 
 
-def _resolve_unique_id(
-    raw_id: str,
-    id_map: dict[str, list[tuple[str, Any]]],
-    *,
-    container: Any = None,
-    target_range: Any = None,
-    kind_label: str = "frame",
-) -> tuple[str, Any] | None:
+def _resolve_unique_id(raw_id: str, id_map: dict[str, list[tuple[str, Any]]], *, container: Any = None, target_range: Any = None, kind_label: str = "frame") -> tuple[str, Any] | None:
     """Resolve exported XHTML *raw_id* to ``(real_name, obj)``, or None if missing or ambiguous.
 
     Word documents often contain repeated shape names (LibreOffice keeps SdrObject names
@@ -485,12 +377,7 @@ def _resolve_unique_id(
             if len(in_range) == 1:
                 return in_range[0]
         names = ", ".join(repr(n) for n, _obj in matches)
-        log.warning(
-            "image_placeholders: skipping ambiguous %s id %r (%s); leaving wrapper unswapped",
-            kind_label,
-            raw_id,
-            names,
-        )
+        log.warning("image_placeholders: skipping ambiguous %s id %r (%s); leaving wrapper unswapped", kind_label, raw_id, names)
         return None
     if container is not None:
         obj = _named_in(container, raw_id)
@@ -513,12 +400,8 @@ def _html_plain_text(inner_html: str) -> str:
 
 _SKELETON_TAG_ALIASES = {"strong": "b", "em": "i", "del": "s", "strike": "s"}
 _SKELETON_VOID_TAGS = frozenset({"br", "hr", "img", "col", "wbr"})
-_SKELETON_SEMANTIC_ATTRS = frozenset(
-    {"data-lo-style", "data-lo-para", "data-lo-list", "data-lo-list-restart", "href", "colspan", "rowspan"}
-)
-_SKELETON_INLINE_STYLE_TAGS = frozenset(
-    {"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "span", "b", "i", "u", "s", "sup", "sub", "a"}
-)
+_SKELETON_SEMANTIC_ATTRS = frozenset({"data-lo-style", "data-lo-para", "data-lo-list", "data-lo-list-restart", "href", "colspan", "rowspan"})
+_SKELETON_INLINE_STYLE_TAGS = frozenset({"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "span", "b", "i", "u", "s", "sup", "sub", "a"})
 
 
 def _normalize_inline_css(css: str) -> str:
@@ -615,7 +498,7 @@ def _exported_frame_inners(model: Any, ctx: Any) -> dict[str, str]:
         tag_end = _text_box_end(exported, match)
         if tag_end is None:
             continue
-        inner = "" if inner_self_closing else exported[match.end():tag_end]
+        inner = "" if inner_self_closing else exported[match.end() : tag_end]
         if raw_id in by_id or raw_id in dup_ids:
             by_id.pop(raw_id, None)
             dup_ids.add(raw_id)
@@ -652,10 +535,7 @@ def _xtext_plain_text(xtext: Any) -> str:
                             if para_chunks:
                                 blocks.append("".join(para_chunks))
                                 para_chunks = []
-                            f_enum = uno_read(
-                                lambda: portion.createContentEnumeration("com.sun.star.text.TextContent"),
-                                None,
-                            )
+                            f_enum = uno_read(lambda: portion.createContentEnumeration("com.sun.star.text.TextContent"), None)
                             for content_obj in iter_elements(f_enum):
                                 if supports_service(content_obj, "com.sun.star.text.TextFrame"):
                                     child_text = uno_read(lambda: content_obj.getText(), None)
@@ -680,13 +560,7 @@ def _xtext_plain_text(xtext: Any) -> str:
     return _normalize_plain_text(" ".join(blocks))
 
 
-def _frame_inner_unchanged(
-    obj: Any,
-    kind: FrameKind,
-    inner_html: str,
-    *,
-    get_exported_inner: Callable[[], str | None] | None = None,
-) -> bool:
+def _frame_inner_unchanged(obj: Any, kind: FrameKind, inner_html: str, *, get_exported_inner: Callable[[], str | None] | None = None) -> bool:
     """True when a text frame or text shape's written inner HTML matches its live content.
 
     Checks plain text against UNO first; when *get_exported_inner* returns the fresh document
@@ -715,16 +589,12 @@ def _strip_math_delimiters(tex: str) -> str:
     raw = html_mod.unescape(tex).strip()
     for open_d, close_d in (("$$", "$$"), (r"\[", r"\]"), (r"\(", r"\)"), ("$", "$")):
         if raw.startswith(open_d) and raw.endswith(close_d) and len(raw) >= len(open_d) + len(close_d):
-            raw = raw[len(open_d):-len(close_d)]
+            raw = raw[len(open_d) : -len(close_d)]
             break
     return " ".join(raw.split())
 
 
-def _floating_math_unchanged(
-    obj: Any,
-    raw_math_html: str,
-    get_batch: Callable[[], MathExportBatch | None],
-) -> bool:
+def _floating_math_unchanged(obj: Any, raw_math_html: str, get_batch: Callable[[], MathExportBatch | None]) -> bool:
     """True when a floating math wrapper's TeX still matches the embedded object's formula."""
     written = _strip_math_delimiters(raw_math_html)
     starmath = read_starmath(obj)
@@ -739,10 +609,7 @@ def _floating_math_unchanged(
     return bool(res.ok and res.latex is not None and written == " ".join(res.latex.split()))
 
 
-_FRAME_SERVICES: dict[Literal["frame", "embedded"], str] = {
-    "frame": "com.sun.star.text.TextFrame",
-    "embedded": "com.sun.star.text.TextEmbeddedObject",
-}
+_FRAME_SERVICES: dict[Literal["frame", "embedded"], str] = {"frame": "com.sun.star.text.TextFrame", "embedded": "com.sun.star.text.TextEmbeddedObject"}
 
 
 def _selection_is_target(controller: Any, target: Any, *, name: str, kind: FrameKind) -> bool:
@@ -761,15 +628,8 @@ def _selection_is_target(controller: Any, target: Any, *, name: str, kind: Frame
     if uno_read(lambda: uno_same(sel, target), False) is True:
         return True
     if kind == "shape":
-        return (
-            supports_service(sel, "com.sun.star.drawing.ShapeCollection")
-            and uno_read(lambda: sel.getCount(), 0) == 1
-            and uno_read(lambda: uno_same(sel.getByIndex(0), target), False) is True
-        )
-    return (
-        supports_service(sel, _FRAME_SERVICES[kind])
-        and uno_read(lambda: sel.getName(), None) == name
-    )
+        return supports_service(sel, "com.sun.star.drawing.ShapeCollection") and uno_read(lambda: sel.getCount(), 0) == 1 and uno_read(lambda: uno_same(sel.getByIndex(0), target), False) is True
+    return supports_service(sel, _FRAME_SERVICES[kind]) and uno_read(lambda: sel.getName(), None) == name
 
 
 def _matching_tag_end(html: str, tag: str, start_pos: int, depth: int) -> int | None:
@@ -844,10 +704,7 @@ def _move_at_paragraph_markers(html: str, markers: Sequence[str]) -> str:
     return html
 
 
-def _frame_transferables(
-    model: Any,
-    targets: Sequence[tuple[Any, str, FrameKind]],
-) -> list[Any]:
+def _frame_transferables(model: Any, targets: Sequence[tuple[Any, str, FrameKind]]) -> list[Any]:
     """Capture a UNO transferable for each ``(obj, name, kind)`` via the document controller.
 
     Returns ``[None] * len(targets)`` when *model* has no view controller, and ``None`` for any
@@ -859,6 +716,7 @@ def _frame_transferables(
         return transferables
     with KeepViewSelection(controller):
         for idx, (obj, name, kind) in enumerate(targets):
+
             def _grab(target: Any = obj, target_name: str = name, target_kind: FrameKind = kind) -> Any:
                 controller.select(target)
                 if not _selection_is_target(controller, target, name=target_name, kind=target_kind):
@@ -879,11 +737,7 @@ class _UnshownFrames(NamedTuple):
     frames: list[tuple[int, _KeptFrame]]  # (slot among covered elements, kept frame whose marker is filled later)
 
 
-def _uncarried_frame_names(
-    model: Any,
-    kept: Sequence[KeptPlaceholder],
-    content: str,
-) -> set[str]:
+def _uncarried_frame_names(model: Any, kept: Sequence[KeptPlaceholder], content: str) -> set[str]:
     """Return names of real ``TextFrame``s in *model* that *kept* and *content* do not carry.
 
     ``SwXFrameEnumeration`` (``sw/source/core/unocore/unocoll.cxx:1081``, called by
@@ -894,18 +748,10 @@ def _uncarried_frame_names(
     """
     carried = {k.name for k in kept if isinstance(k, _KeptFrame)}
     carried_ids = carried_frame_ids(content)
-    return {
-        name
-        for name in model.getTextFrames().getElementNames()
-        if name and name not in carried and not carries_frame_object(carried_ids, name)
-    }
+    return {name for name in model.getTextFrames().getElementNames() if name and name not in carried and not carries_frame_object(carried_ids, name)}
 
 
-def _capture_slot_frames(
-    model: Any,
-    frame_names: set[str],
-    slot_paras: Sequence[tuple[int, Any]],
-) -> list[tuple[int, _KeptFrame]]:
+def _capture_slot_frames(model: Any, frame_names: set[str], slot_paras: Sequence[tuple[int, Any]]) -> list[tuple[int, _KeptFrame]]:
     """Capture ``AT_PARAGRAPH`` text frames in *frame_names* anchored on each ``(slot, paragraph)``."""
     # SwXParagraph::createContentEnumeration lists FLY_AT_PARA objects only
     # (CollectFrameAtNode, sw/source/core/unocore/unoobj2.cxx); its no-layout branch does not
@@ -923,30 +769,10 @@ def _capture_slot_frames(
     if not candidates:
         return []
     transferables = _frame_transferables(model, [(obj, name, "frame") for _slot, name, obj in candidates])
-    return [
-        (
-            slot,
-            _KeptFrame(
-                "",
-                name,
-                "frame",
-                obj,
-                obj.getPropertyValue("AnchorType"),
-                xfer,
-                in_replaced_range=True,
-            ),
-        )
-        for (slot, name, obj), xfer in zip(candidates, transferables)
-        if xfer is not None
-    ]
+    return [(slot, _KeptFrame("", name, "frame", obj, obj.getPropertyValue("AnchorType"), xfer, in_replaced_range=True)) for (slot, name, obj), xfer in zip(candidates, transferables) if xfer is not None]
 
 
-def _capture_unshown_frames(
-    model: Any,
-    target_range: Any,
-    kept: Sequence[KeptPlaceholder],
-    content: str,
-) -> _UnshownFrames | None:
+def _capture_unshown_frames(model: Any, target_range: Any, kept: Sequence[KeptPlaceholder], content: str) -> _UnshownFrames | None:
     """Capture AT_PARAGRAPH text frames in *target_range* that the written content does not carry.
 
     Selection reads clone pictures into the scratch document (``range_copy.clone_graphics``) but
@@ -965,25 +791,13 @@ def _capture_unshown_frames(
     covered = list(iter_elements(enumerable_range(target_range).createEnumeration()))
     if len(covered) < 2:
         return None
-    slot_paras = [
-        (slot, el)
-        for slot, el in enumerate(covered)
-        if supports_service(el, "com.sun.star.text.Paragraph")
-    ]
+    slot_paras = [(slot, el) for slot, el in enumerate(covered) if supports_service(el, "com.sun.star.text.Paragraph")]
     frames = _capture_slot_frames(model, frame_names, slot_paras)
     if not frames:
         return None
     elements = list(iter_elements(text.createEnumeration()))
     range_start = target_range.getStart()
-    first = next(
-        (
-            idx
-            for idx, el in enumerate(elements)
-            if supports_service(el, "com.sun.star.text.Paragraph")
-            and text.compareRegionStarts(el.getEnd(), range_start) <= 0
-        ),
-        None,
-    )
+    first = next((idx for idx, el in enumerate(elements) if supports_service(el, "com.sun.star.text.Paragraph") and text.compareRegionStarts(el.getEnd(), range_start) <= 0), None)
     if first is None:
         return None
     return _UnshownFrames(text, first, len(covered), len(elements), frames)
@@ -1004,13 +818,7 @@ def _nearest_insert_offset(offsets: Sequence[int | None], slot: int) -> int | No
     return None
 
 
-def _capture_recorded_unshown_frames(
-    model: Any,
-    target_range: Any,
-    kept: Sequence[KeptPlaceholder],
-    content: str,
-    swapped: str,
-) -> tuple[str, list[_KeptFrame]]:
+def _capture_recorded_unshown_frames(model: Any, target_range: Any, kept: Sequence[KeptPlaceholder], content: str, swapped: str) -> tuple[str, list[_KeptFrame]]:
     """Inject write-side markers for uncarried AT_PARAGRAPH frames on recorded whole-covered paragraphs.
 
     Selection and range reads copy text into a scratch document and never export text frames, so
@@ -1113,19 +921,10 @@ def _mark_unshown_frames(unshown: _UnshownFrames) -> list[_KeptFrame]:
     elements = list(iter_elements(unshown.text.createEnumeration()))
     count = unshown.covered + len(elements) - unshown.total
     if count < 0:
-        log.debug(
-            "mark_unshown_frames: negative written region count=%d (covered=%d, total=%d, now=%d)",
-            count,
-            unshown.covered,
-            unshown.total,
-            len(elements),
-        )
+        log.debug("mark_unshown_frames: negative written region count=%d (covered=%d, total=%d, now=%d)", count, unshown.covered, unshown.total, len(elements))
         count = 0
-    region = elements[unshown.first:unshown.first + count]
-    paras = (
-        [el for el in region if supports_service(el, "com.sun.star.text.Paragraph")]
-        or [el for el in elements[unshown.first:] if supports_service(el, "com.sun.star.text.Paragraph")]
-    )
+    region = elements[unshown.first : unshown.first + count]
+    paras = [el for el in region if supports_service(el, "com.sun.star.text.Paragraph")] or [el for el in elements[unshown.first :] if supports_service(el, "com.sun.star.text.Paragraph")]
     if not paras:
         return []
     nonce = uuid.uuid4().hex[:8]
@@ -1141,15 +940,7 @@ def _mark_unshown_frames(unshown: _UnshownFrames) -> list[_KeptFrame]:
     return marked
 
 
-def _capture_frame_wrappers(
-    model: Any,
-    content: str,
-    nonce: str,
-    *,
-    ctx: Any = None,
-    target_range: Any = None,
-    full_document: bool = False,
-) -> tuple[str, list[_KeptFrame]]:
+def _capture_frame_wrappers(model: Any, content: str, nonce: str, *, ctx: Any = None, target_range: Any = None, full_document: bool = False) -> tuple[str, list[_KeptFrame]]:
     """Swap unchanged text-frame, text-shape, and floating-math wrappers for markers.
 
     Runs before image-placeholder swapping so an image inside an unchanged caption frame or
@@ -1186,7 +977,7 @@ def _capture_frame_wrappers(
             tag_end = _text_box_end(swapped, match)
             if tag_end is None:
                 continue
-            inner_html = "" if inner_self_closing else swapped[match.end():tag_end]
+            inner_html = "" if inner_self_closing else swapped[match.end() : tag_end]
             end = tag_end
             tail = _FRAME_TAIL_RE.match(swapped, end)
             if tail is not None:
@@ -1195,17 +986,13 @@ def _capture_frame_wrappers(
             # is kept as its owning shape rather than its hidden frame.
             kind: FrameKind
             if raw_id in draw_shapes:
-                resolved = _resolve_unique_id(
-                    raw_id, draw_shapes, target_range=target_range, kind_label="shape",
-                )
+                resolved = _resolve_unique_id(raw_id, draw_shapes, target_range=target_range, kind_label="shape")
                 if resolved is None:
                     continue
                 real_name, obj = resolved
                 kind = "shape"
             else:
-                resolved = _resolve_unique_id(
-                    raw_id, frame_ids, container=text_frames, target_range=target_range, kind_label="frame",
-                )
+                resolved = _resolve_unique_id(raw_id, frame_ids, container=text_frames, target_range=target_range, kind_label="frame")
                 if resolved is None:
                     continue
                 real_name, obj = resolved
@@ -1213,23 +1000,12 @@ def _capture_frame_wrappers(
             anchor = uno_read(lambda: obj.getPropertyValue("AnchorType"), None)
             if anchor is None:
                 continue
-            if not _frame_inner_unchanged(
-                obj, kind, inner_html, get_exported_inner=partial(_exported_inner_for, raw_id),
-            ):
+            if not _frame_inner_unchanged(obj, kind, inner_html, get_exported_inner=partial(_exported_inner_for, raw_id)):
                 continue
-            chunks.append(swapped[pos:match.start()])
+            chunks.append(swapped[pos : match.start()])
             if anchor.value != "AT_PAGE":
                 marker = "wa%sfrm%d" % (nonce, len(pending))
-                pending.append(
-                    (
-                        marker,
-                        real_name,
-                        kind,
-                        obj,
-                        anchor,
-                        full_document or _obj_in_range_paragraphs(obj, target_range),
-                    )
-                )
+                pending.append((marker, real_name, kind, obj, anchor, full_document or _obj_in_range_paragraphs(obj, target_range)))
                 chunks.append(marker)
             pos = end
         if chunks:
@@ -1252,9 +1028,7 @@ def _capture_frame_wrappers(
 
             def _swap_math(match: re.Match[str]) -> str:
                 raw_id = html_mod.unescape(match.group(1))
-                resolved = _resolve_unique_id(
-                    raw_id, embedded_ids, container=embedded, target_range=target_range, kind_label="formula",
-                )
+                resolved = _resolve_unique_id(raw_id, embedded_ids, container=embedded, target_range=target_range, kind_label="formula")
                 if resolved is None:
                     return match.group(0)
                 real_name, obj = resolved
@@ -1266,16 +1040,7 @@ def _capture_frame_wrappers(
                 if anchor.value == "AT_PAGE":
                     return ""
                 marker = "wa%sfrm%d" % (nonce, len(pending))
-                pending.append(
-                    (
-                        marker,
-                        real_name,
-                        "embedded",
-                        obj,
-                        anchor,
-                        full_document or _obj_in_range_paragraphs(obj, target_range),
-                    )
-                )
+                pending.append((marker, real_name, "embedded", obj, anchor, full_document or _obj_in_range_paragraphs(obj, target_range)))
                 return marker
 
             swapped = _FLOATING_MATH_RE.sub(_swap_math, swapped)
@@ -1287,25 +1052,13 @@ def _capture_frame_wrappers(
     if at_para_markers:
         swapped = _move_at_paragraph_markers(swapped, at_para_markers)
 
-    transferables = _frame_transferables(
-        model, [(obj, name, kind) for _marker, name, kind, obj, _anchor, _in_range in pending]
-    )
+    transferables = _frame_transferables(model, [(obj, name, kind) for _marker, name, kind, obj, _anchor, _in_range in pending])
 
-    kept_frames = [
-        _KeptFrame(marker, name, kind, obj, anchor, xfer, in_replaced_range=in_range)
-        for (marker, name, kind, obj, anchor, in_range), xfer in zip(pending, transferables)
-    ]
+    kept_frames = [_KeptFrame(marker, name, kind, obj, anchor, xfer, in_replaced_range=in_range) for (marker, name, kind, obj, anchor, in_range), xfer in zip(pending, transferables)]
     return swapped, kept_frames
 
 
-def capture_placeholder_images(
-    model: Any,
-    content: str,
-    *,
-    ctx: Any = None,
-    target_range: Any = None,
-    full_document: bool = False,
-) -> tuple[str, list[KeptPlaceholder]]:
+def capture_placeholder_images(model: Any, content: str, *, ctx: Any = None, target_range: Any = None, full_document: bool = False) -> tuple[str, list[KeptPlaceholder]]:
     """Swap data-less image wrappers and unchanged frame wrappers in *content* for text markers.
 
     Runs BEFORE the edit deletes anything: pictures and frame transferables are captured now,
@@ -1313,16 +1066,10 @@ def capture_placeholder_images(
     Raises ToolExecutionError -- nothing changed yet -- when an image has no data and names no
     picture here, instead of losing it.
     """
-    if not content or (
-        not _EMPTY_IMG_RE.search(content)
-        and "draw:text-box" not in content
-        and "is a draw:frame." not in content
-    ):
+    if not content or (not _EMPTY_IMG_RE.search(content) and "draw:text-box" not in content and "is a draw:frame." not in content):
         return content, []
     nonce = uuid.uuid4().hex[:8]
-    swapped, kept_frames = _capture_frame_wrappers(
-        model, content, nonce, ctx=ctx, target_range=target_range, full_document=full_document,
-    )
+    swapped, kept_frames = _capture_frame_wrappers(model, content, nonce, ctx=ctx, target_range=target_range, full_document=full_document)
     kept: list[KeptPlaceholder] = list(kept_frames)
     if not _EMPTY_IMG_RE.search(swapped):
         return swapped, kept
@@ -1342,11 +1089,7 @@ def capture_placeholder_images(
             missing.append(raw_id)
             return match.group(0)
         marker = "wa%simg%d" % (nonce, len(kept_imgs))
-        kept_imgs.append(
-            _read_picture(obj, marker, real_name)._replace(
-                in_replaced_range=full_document or _obj_in_range_paragraphs(obj, target_range)
-            )
-        )
+        kept_imgs.append(_read_picture(obj, marker, real_name)._replace(in_replaced_range=full_document or _obj_in_range_paragraphs(obj, target_range)))
         return marker
 
     swapped = _IMAGE_PLACEHOLDER_RE.sub(_swap, swapped)
@@ -1396,10 +1139,7 @@ def capture_region_images(model: Any, text_obj: Any, html: str) -> tuple[str, li
         if obj is not None:
             pic_obj: Any = obj
             kept = _read_picture(pic_obj, marker, resolved_name)
-            in_region = (
-                kept.anchor.value != "AT_PAGE"
-                and uno_read(lambda: uno_same(pic_obj.getAnchor().getText(), text_obj), False) is True
-            )
+            in_region = kept.anchor.value != "AT_PAGE" and uno_read(lambda: uno_same(pic_obj.getAnchor().getText(), text_obj), False) is True
         else:
             kept = None
             in_region = False
@@ -1407,13 +1147,7 @@ def capture_region_images(model: Any, text_obj: Any, html: str) -> tuple[str, li
         if no_data:
             # StarWriter creates no graphic for <img src="">, so supply a 1x1 PNG stand-in
             # for the import and swap the original graphic back in restore_region_images.
-            img = re.sub(
-                r'\bsrc\s*=\s*(["\'])\s*\1',
-                f'src="{_1PX_PNG_DATA_URI}"',
-                img,
-                count=1,
-                flags=re.IGNORECASE,
-            )
+            img = re.sub(r'\bsrc\s*=\s*(["\'])\s*\1', f'src="{_1PX_PNG_DATA_URI}"', img, count=1, flags=re.IGNORECASE)
         # StarWriter's HTML import (HtmlOptionId::NAME -> SetFormatName in
         # sw/source/filter/html/htmlgrin.cxx) names the imported graphic from name=,
         # and border="0" stops a hyperlinked image from gaining 53/100 mm padding.
@@ -1468,24 +1202,10 @@ def restore_region_images(model: Any, images: list[_RegionImage]) -> None:
         imported.dispose()
         # Insert a new TextGraphicObject instead of setting AnchorType on the imported one:
         # re-anchoring an imported graphic leaves two logos on a single Undo.
-        _insert_copy(
-            model,
-            anchor_text,
-            cursor,
-            name=image.name,
-            graphic=graphic,
-            anchor=kept.anchor,
-            size=size,
-            props=props,
-            absorb=False,
-        )
+        _insert_copy(model, anchor_text, cursor, name=image.name, graphic=graphic, anchor=kept.anchor, size=size, props=props, absorb=False)
 
 
-_CONTAINER_GETTERS: dict[Literal["image", "frame", "embedded"], Callable[[Any], Any]] = {
-    "image": lambda m: m.getGraphicObjects(),
-    "frame": lambda m: m.getTextFrames(),
-    "embedded": lambda m: m.getEmbeddedObjects(),
-}
+_CONTAINER_GETTERS: dict[Literal["image", "frame", "embedded"], Callable[[Any], Any]] = {"image": lambda m: m.getGraphicObjects(), "frame": lambda m: m.getTextFrames(), "embedded": lambda m: m.getEmbeddedObjects()}
 
 
 def _exists_in_model(model: Any, name: str, kind: KeptKind) -> bool:
@@ -1522,15 +1242,13 @@ def _deleted_by_the_edit(model: Any, original: Any, name: str, *, kind: KeptKind
     if original.getPropertyValue("AnchorType").value != "AT_PARAGRAPH":
         return False
     # A table the edit deletes whole takes its cells' objects; no deletion covers the cell text.
-    table = uno_read(
-        lambda: anchor.getText().createTextCursorByRange(anchor.getStart()).getPropertyValue("TextTable"),
-        None,
-    )
+    table = uno_read(lambda: anchor.getText().createTextCursorByRange(anchor.getStart()).getPropertyValue("TextTable"), None)
     return table is not None and table_is_all_deleted(model, table)
 
 
 def _same_paragraph(range_a: Any, range_b: Any) -> bool:
     """True when *range_a* and *range_b* start in the same paragraph of the same XText."""
+
     def _check() -> bool:
         text_a = range_a.getText()
         text_b = range_b.getText()
@@ -1597,30 +1315,15 @@ def _restore_image_placeholders(model: Any, kept: list[KeptPlaceholder]) -> None
         kind: KeptKind = item.kind if isinstance(item, _KeptFrame) else "image"
         search.SearchString = item.marker
         found = model.findFirst(search)
-        insert = (
-            item.anchor.value != "AT_PAGE"
-            and _deleted_by_the_edit(model, item.original, item.name, kind=kind)
-        )
+        insert = item.anchor.value != "AT_PAGE" and _deleted_by_the_edit(model, item.original, item.name, kind=kind)
         # A surviving frame whose original anchor lay outside the replaced range (such as copying
         # a box to target='end', position='after', or another paragraph) pastes a copy at the
         # marker while leaving the original untouched.
-        if (
-            not insert
-            and found is not None
-            and isinstance(item, _KeptFrame)
-            and item.anchor.value != "AT_PAGE"
-            and not item.in_replaced_range
-        ):
+        if not insert and found is not None and isinstance(item, _KeptFrame) and item.anchor.value != "AT_PAGE" and not item.in_replaced_range:
             cur_anchor = uno_read(lambda: item.original.getAnchor(), None)
             if cur_anchor is not None and not _same_paragraph(cur_anchor, found):
-                if is_recording_changes(model) and "Insert" not in redline_kinds_covering(
-                    redline_spans(model), paragraph_cursor(found.getText(), found)
-                ):
-                    raise ToolExecutionError(
-                        f"Track Changes cannot record copying {kind} {item.name!r} into an existing "
-                        f"paragraph, so Reject All would keep the copy. Put the {kind} in its own new "
-                        "paragraph, or write with Track Changes off."
-                    )
+                if is_recording_changes(model) and "Insert" not in redline_kinds_covering(redline_spans(model), paragraph_cursor(found.getText(), found)):
+                    raise ToolExecutionError(f"Track Changes cannot record copying {kind} {item.name!r} into an existing paragraph, so Reject All would keep the copy. Put the {kind} in its own new paragraph, or write with Track Changes off.")
                 insert = True
         if found is None:
             if insert:
@@ -1714,17 +1417,7 @@ class keep_placeholder_images:  # Named like a function: callers write ``with ke
     _kept: list[KeptPlaceholder]
     _unshown: _UnshownFrames | None
 
-    def __init__(
-        self,
-        model: Any,
-        content: str,
-        *,
-        ctx: Any = None,
-        target_range: Any = None,
-        full_document: bool = False,
-        pre_swapped: tuple[str, list[KeptPlaceholder]] | None = None,
-        unshown_frames_range: Any = None,
-    ) -> None:
+    def __init__(self, model: Any, content: str, *, ctx: Any = None, target_range: Any = None, full_document: bool = False, pre_swapped: tuple[str, list[KeptPlaceholder]] | None = None, unshown_frames_range: Any = None) -> None:
         self._model = model
         self._content = content
         self._ctx = ctx
@@ -1736,29 +1429,15 @@ class keep_placeholder_images:  # Named like a function: callers write ``with ke
         self._unshown = None
 
     def __enter__(self) -> str:
-        swapped, self._kept = (
-            self._pre_swapped
-            if self._pre_swapped is not None
-            else capture_placeholder_images(
-                self._model,
-                self._content,
-                ctx=self._ctx,
-                target_range=self._target_range,
-                full_document=self._full_document,
-            )
-        )
+        swapped, self._kept = self._pre_swapped if self._pre_swapped is not None else capture_placeholder_images(self._model, self._content, ctx=self._ctx, target_range=self._target_range, full_document=self._full_document)
         recording = is_recording_changes(self._model)
         if recording:
             rec_range = self._unshown_frames_range if self._unshown_frames_range is not None else self._target_range
             if rec_range is not None:
-                swapped, rec_frames = _capture_recorded_unshown_frames(
-                    self._model, rec_range, self._kept, self._content, swapped,
-                )
+                swapped, rec_frames = _capture_recorded_unshown_frames(self._model, rec_range, self._kept, self._content, swapped)
                 self._kept.extend(rec_frames)
         elif self._unshown_frames_range is not None:
-            self._unshown = _capture_unshown_frames(
-                self._model, self._unshown_frames_range, self._kept, self._content,
-            )
+            self._unshown = _capture_unshown_frames(self._model, self._unshown_frames_range, self._kept, self._content)
         return swapped
 
     def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:

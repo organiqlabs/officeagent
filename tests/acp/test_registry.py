@@ -13,18 +13,7 @@ import pytest
 import yaml
 
 from plugin.acp.builtin import BuiltinBackend
-from plugin.acp.registry import (
-    AGENT_BACKEND_REGISTRY,
-    _ACP_BACKENDS,
-    AntigravityBackend,
-    ClaudeBackend,
-    GrokBackend,
-    HermesBackend,
-    OpenCodeBackend,
-    VibeBackend,
-    get_backend,
-    normalize_backend_id,
-)
+from plugin.acp.registry import AGENT_BACKEND_REGISTRY, _ACP_BACKENDS, AntigravityBackend, ClaudeBackend, GrokBackend, HermesBackend, OpenCodeBackend, VibeBackend, get_backend, normalize_backend_id
 
 _MODULE_YAML = Path(__file__).resolve().parent.parent.parent / "plugin" / "acp" / "module.yaml"
 
@@ -76,14 +65,10 @@ def test_backend_is_available_matrix(cls):
 
 
 def test_claude_env_vars():
-    with patch("plugin.acp.acp_backend.get_provider_from_endpoint", return_value="anthropic"), \
-         patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-ant"), \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.anthropic.com"):
+    with patch("plugin.acp.acp_backend.get_provider_from_endpoint", return_value="anthropic"), patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-ant"), patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.anthropic.com"):
         assert ClaudeBackend().get_env_vars() == {"ANTHROPIC_API_KEY": "sk-ant"}
 
-    with patch("plugin.acp.acp_backend.get_provider_from_endpoint", return_value="openai"), \
-         patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
+    with patch("plugin.acp.acp_backend.get_provider_from_endpoint", return_value="openai"), patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
         assert ClaudeBackend().get_env_vars() == {}
         mock_key.assert_not_called()
 
@@ -93,16 +78,13 @@ def test_claude_env_vars():
 
 
 def test_hermes_env_vars():
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-or-test"), \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://openrouter.ai/api/v1"):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-or-test"), patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://openrouter.ai/api/v1"):
         assert HermesBackend().get_env_vars() == {"OPENROUTER_API_KEY": "sk-or-test"}
 
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-oai-test"), \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-oai-test"), patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
         assert HermesBackend().get_env_vars() == {"OPENAI_API_KEY": "sk-oai-test"}
 
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.anthropic.com"):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.anthropic.com"):
         assert HermesBackend().get_env_vars() == {}
         mock_key.assert_not_called()
 
@@ -112,16 +94,13 @@ def test_hermes_env_vars():
 
 
 def test_vibe_env_vars():
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-test"), \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.mistral.ai"):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value="sk-test"), patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.mistral.ai"):
         assert VibeBackend().get_env_vars() == {"MISTRAL_API_KEY": "sk-test"}
 
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value=""), \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value=""):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint", return_value=""), patch("plugin.acp.acp_backend.get_current_endpoint", return_value=""):
         assert VibeBackend().get_env_vars() == {}
 
-    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, \
-         patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
+    with patch("plugin.acp.acp_backend.get_api_key_for_endpoint") as mock_key, patch("plugin.acp.acp_backend.get_current_endpoint", return_value="https://api.openai.com/v1"):
         assert VibeBackend().get_env_vars() == {}
         mock_key.assert_not_called()
 
@@ -137,9 +116,6 @@ def test_grok_and_opencode_env_vars():
 
 def test_antigravity_env_vars():
     assert AntigravityBackend().get_env_vars() == {}
-    with patch(
-        "plugin.acp.acp_backend.get_current_endpoint",
-        side_effect=RuntimeError("should not be called"),
-    ) as mock_endpoint:
+    with patch("plugin.acp.acp_backend.get_current_endpoint", side_effect=RuntimeError("should not be called")) as mock_endpoint:
         assert AntigravityBackend().get_env_vars() == {}
         mock_endpoint.assert_not_called()

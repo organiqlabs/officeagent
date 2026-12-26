@@ -21,11 +21,7 @@ from typing import Any, Callable
 
 from plugin.scripting.helper_registry import helper
 from plugin.scripting.venv.results import HelperError, error_result, ok_result
-from plugin.scripting.venv.trusted_dispatch import (
-    is_blank_param,
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import is_blank_param, missing_package_error, run_domain
 
 _MAX_SYMBOLIC_EXPR_CHARS = 10_000
 
@@ -34,13 +30,7 @@ _LATEX_CUES = ("=", "\\", "{", "}", "^", "_")
 
 _CALL_NAME = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 
-_SYMPY_NAMES = (
-    "Abs Add And E Eq Float Ge Gt I Integer Le Lt Mul Ne Not Or Pow Rational "
-    "Symbol binomial cos exp factorial log oo pi sin sqrt tan "
-    "asin acos atan atan2 sinh cosh tanh asinh acosh atanh "
-    "sec csc cot floor ceiling Min Max gamma erf Mod sign re im "
-    "Piecewise conjugate"
-).split()
+_SYMPY_NAMES = ("Abs Add And E Eq Float Ge Gt I Integer Le Lt Mul Ne Not Or Pow Rational Symbol binomial cos exp factorial log oo pi sin sqrt tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh sec csc cot floor ceiling Min Max gamma erf Mod sign re im Piecewise conjugate").split()
 _KNOWN_CALL_NAMES = frozenset(_SYMPY_NAMES) | {"ln", "e"}
 
 
@@ -76,19 +66,9 @@ def _parse_transformations() -> tuple[Any, ...]:
     # split_symbols would break names such as price.
     # _reject_unsafe_code must stay last because it checks the final Python
     # code that parse_expr compiles and evals.
-    from sympy.parsing.sympy_parser import (
-        convert_xor,
-        implicit_application,
-        implicit_multiplication,
-        standard_transformations,
-    )
+    from sympy.parsing.sympy_parser import convert_xor, implicit_application, implicit_multiplication, standard_transformations
 
-    return standard_transformations + (
-        convert_xor,
-        implicit_multiplication,
-        implicit_application,
-        _reject_unsafe_code,
-    )
+    return standard_transformations + (convert_xor, implicit_multiplication, implicit_application, _reject_unsafe_code)
 
 
 @functools.cache
@@ -100,34 +80,10 @@ def _sympy_name_dict(sp: Any) -> dict[str, Any]:
     Callers must not mutate the dict. ``ln`` is ``sp.log``. ``e`` is ``sp.E``
     (there is no ``sp.e``; storing None would hide Euler's number).
     """
-    return {
-        "__builtins__": {},
-        **{name: getattr(sp, name) for name in _SYMPY_NAMES},
-        "ln": sp.log,
-        "e": sp.E,
-    }
+    return {"__builtins__": {}, **{name: getattr(sp, name) for name in _SYMPY_NAMES}, "ln": sp.log, "e": sp.E}
 
 
-_MATH_AST_NODES: tuple[type[ast.AST], ...] = (
-    ast.Expression,
-    ast.BinOp,
-    ast.UnaryOp,
-    ast.Compare,
-    ast.Call,
-    ast.keyword,
-    ast.Starred,
-    ast.Name,
-    ast.Constant,
-    ast.Tuple,
-    ast.List,
-    ast.Dict,
-    ast.Set,
-    ast.Subscript,
-    ast.operator,
-    ast.unaryop,
-    ast.cmpop,
-    ast.expr_context,
-)
+_MATH_AST_NODES: tuple[type[ast.AST], ...] = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Compare, ast.Call, ast.keyword, ast.Starred, ast.Name, ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.operator, ast.unaryop, ast.cmpop, ast.expr_context)
 
 
 def _reject_unsafe_expression(text: str) -> None:
@@ -142,11 +98,7 @@ def _reject_unsafe_expression(text: str) -> None:
         raise HelperError("PARSE_ERROR", "Dunder attribute access is not allowed in expressions.")
 
 
-def _reject_unsafe_code(
-    tokens: list[tuple[int, str]],
-    _local_dict: Any,
-    _global_dict: Any,
-) -> list[tuple[int, str]]:
+def _reject_unsafe_code(tokens: list[tuple[int, str]], _local_dict: Any, _global_dict: Any) -> list[tuple[int, str]]:
     """Reject unsafe Python syntax generated from transformed sympy tokens.
 
     ``parse_expr`` compiles and evals the code built from these tokens. SymPy's
@@ -187,13 +139,7 @@ def _parse_expression(sp: Any, expr: Any, *, variable: Any | None = None) -> Any
         local_dict[var_name] = sp.Symbol(var_name)
 
     try:
-        parsed = parse_expr(
-            text,
-            local_dict=local_dict,
-            global_dict=_sympy_name_dict(sp),
-            transformations=_parse_transformations(),
-            evaluate=False,
-        )
+        parsed = parse_expr(text, local_dict=local_dict, global_dict=_sympy_name_dict(sp), transformations=_parse_transformations(), evaluate=False)
     except HelperError:
         raise
     except Exception as exc:
@@ -283,14 +229,7 @@ def differentiate(sp: Any, *, expression: Any, variable: Any = "x") -> dict[str,
 
 @helper("symbolic")
 @_symbolic_helper
-def integrate(
-    sp: Any,
-    *,
-    expression: Any,
-    variable: Any = "x",
-    lower: Any = None,
-    upper: Any = None,
-) -> dict[str, Any]:
+def integrate(sp: Any, *, expression: Any, variable: Any = "x", lower: Any = None, upper: Any = None) -> dict[str, Any]:
     """Integrate an expression. Pass both bounds for a definite integral."""
     sym = _parse_variable(sp, variable)
     expr = _parse_expression(sp, expression, variable=sym)
@@ -364,14 +303,7 @@ def solve_equation(sp: Any, *, equation: Any, variable: Any = "x") -> dict[str, 
     latex = ", ".join(str(sp.latex(expr)) for expr in exprs)
     solution_strs = [str(expr) for expr in exprs]
     text_sol = ", ".join(solution_strs)
-    return ok_result(
-        "solve_equation",
-        latex=latex,
-        text=text_sol,
-        solutions=solution_strs,
-        variable=str(sym),
-        writer_cleanup_hints=[],
-    )
+    return ok_result("solve_equation", latex=latex, text=text_sol, solutions=solution_strs, variable=str(sym), writer_cleanup_hints=[])
 
 
 @helper("symbolic")
@@ -395,10 +327,6 @@ def latex_to_math_object(sp: Any, *, latex: Any) -> dict[str, Any]:
     return ok_result("latex_to_math_object", latex=trimmed, text=trimmed, writer_cleanup_hints=[])
 
 
-def run_symbolic(
-    spec: dict[str, Any] | str,
-    data: Any = None,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_symbolic(spec: dict[str, Any] | str, data: Any = None, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher for trusted symbolic helpers."""
     return run_domain("symbolic", spec, data, context=context)

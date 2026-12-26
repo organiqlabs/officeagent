@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).parent.parent.resolve()
 DEST_DIR = REPO_ROOT / "contrib" / "vec_pack"
 WORKFLOW_NAME = "build-vec-wheels.yml"
 
+
 def strip_binary(filepath):
     """Strip debug symbols from a binary file to reduce size."""
     filepath = Path(filepath)
@@ -32,6 +33,7 @@ def strip_binary(filepath):
                 return
         except (FileNotFoundError, OSError):
             continue
+
 
 def get_repo_name():
     """Detect the repository name from git remotes."""
@@ -54,6 +56,7 @@ def get_repo_name():
     except Exception:
         pass
     return None
+
 
 def fetch_wheels(temp_dir):
     """Use GitHub CLI to download the latest successful wheels."""
@@ -91,6 +94,7 @@ def fetch_wheels(temp_dir):
         print(f"Error parsing GitHub CLI output: {e}")
         return False
 
+
 def harvest_wheels(input_dir):
     """Extract and strip binaries from the specified directory (recursive)."""
     input_dir = Path(input_dir)
@@ -98,16 +102,12 @@ def harvest_wheels(input_dir):
     print(f"Found {len(found_wheels)} wheels in {input_dir}")
 
     for wheel in found_wheels:
-
-
         print(f"Processing {wheel.name}...")
-        with zipfile.ZipFile(wheel, 'r') as zip_ref:
+        with zipfile.ZipFile(wheel, "r") as zip_ref:
             for file_info in zip_ref.infolist():
                 filename = file_info.filename
                 # Look for .so or .pyd files inside the package directory
-                if (filename.startswith("writeragent_vec/") and
-                    (filename.endswith(".so") or filename.endswith(".pyd"))):
-
+                if filename.startswith("writeragent_vec/") and (filename.endswith(".so") or filename.endswith(".pyd")):
                     target_name = os.path.basename(filename)
                     target_path = DEST_DIR / target_name
 
@@ -116,6 +116,7 @@ def harvest_wheels(input_dir):
 
                     print(f"  Extracted {target_name}")
                     strip_binary(target_path)
+
 
 def main():
     parser = argparse.ArgumentParser(description="Harvest writeragent_vec binaries from wheels.")
@@ -145,6 +146,7 @@ def main():
         return
 
     print(f"\nDone! Binaries are in {DEST_DIR}")
+
 
 if __name__ == "__main__":
     main()

@@ -14,15 +14,8 @@ import uno  # noqa: F401
 
 from plugin.testing_runner import native_test
 from plugin.writer.apply_document_content import ApplyDocumentContent
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    with_native_doc,
-)
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    insert_named_table,
-    reject_all_changes,
-)
+from plugin.tests.testing_utils import TestingFactory, with_native_doc
+from tests.writer.doc_builders import accept_all_changes, insert_named_table, reject_all_changes
 from tests.writer.roundtrip import roundtrip
 
 
@@ -40,9 +33,7 @@ def test_apply_document_content_edits_table_cell_uno(ctx, doc):
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     # plain-text content -> format-preserving path (where the bug lived).
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=["MinerU-EDIT"], old_content="MinerU", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=["MinerU-EDIT"], old_content="MinerU", target="search")
     assert res.get("status") == "ok", f"expected to edit the cell; got {res}"
     assert "MinerU-EDIT" in tbl.getCellByName("A2").getString()
 
@@ -65,9 +56,7 @@ def test_apply_document_content_refuses_host_cell_with_nested_table_uno(ctx, doc
     nested.getCellByName("A1").setString("KEEP_INNER")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=["WIPED"], old_content="HOST_CAPTION", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=["WIPED"], old_content="HOST_CAPTION", target="search")
     assert res.get("status") == "error", res
     assert "table_set_cell" in (res.get("message") or ""), res
     assert doc.getTextTables().hasByName("ApplyNested")
@@ -81,9 +70,7 @@ def test_empty_one_cell_leaves_the_table_uno(ctx, doc):
     """Clearing one cell while a sibling still has text is a text edit, not a table delete."""
     table = insert_named_table(doc, "Fee", 2, 2, {"A1": "Custas", "B1": "Honorarios"})
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=[""], old_content="Custas", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="Custas", target="search")
     assert res.get("status") == "ok", res
     assert "table_deleted" not in res
     assert "table_still_present" not in res
@@ -101,9 +88,7 @@ def test_empty_replacement_of_the_last_text_deletes_the_table_uno(ctx, doc):
     insert_named_table(doc, "Fee", 2, 2, {"A1": "ONLY_FEE"})
     text.insertString(text.getEnd(), "KEEP_OUTSIDE", False)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=[""], old_content="ONLY_FEE", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="ONLY_FEE", target="search")
     assert res.get("status") == "ok", res
     assert res.get("table_deleted") == "Fee", res
     assert doc.getTextTables().hasByName("Fee") is False
@@ -118,9 +103,7 @@ def test_substring_clear_inside_a_cell_keeps_the_table_uno(ctx, doc):
     """Deleting part of a cell is not deleting the table, even when the other cells are empty."""
     table = insert_named_table(doc, "Fee", 1, 1, {"A1": "Custas processuais"})
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=[""], old_content="Custas", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="Custas", target="search")
     assert res.get("status") == "ok", res
     assert "table_deleted" not in res
     assert doc.getTextTables().hasByName("Fee")
@@ -142,9 +125,7 @@ def test_emptying_an_inner_table_deletes_only_the_inner_table_uno(ctx, doc):
     inner.setName("Inner")
     inner.getCellByName("A1").setString("INNER_ONLY")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, content=[""], old_content="INNER_ONLY", target="search"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="INNER_ONLY", target="search")
     assert res.get("status") == "ok", res
     assert res.get("table_deleted") == "Inner", res
     assert doc.getTextTables().hasByName("Inner") is False
@@ -166,9 +147,7 @@ def test_emptied_table_stays_until_review_accept_uno(ctx, doc):
     prev = get_config(flag)
     save({flag: "record"})
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx, content=[""], old_content="ONLY_FEE", target="search"
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="ONLY_FEE", target="search")
         assert res.get("status") == "ok", res
         assert res.get("table_deleted") == "Fee", res
         assert res.get("pending_review") is True, res
@@ -195,9 +174,7 @@ def test_emptied_table_user_recording_with_review_off_reports_tracked_uno(ctx, d
     save({flag: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx, content=[""], old_content="ONLY_FEE", target="search"
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="ONLY_FEE", target="search")
         assert res.get("status") == "ok", res
         assert res.get("table_deleted") == "Fee", res
         assert res.get("tracked") is True, res
@@ -225,9 +202,7 @@ def test_rejecting_the_emptied_table_restores_it_uno(ctx, doc):
     prev = get_config(flag)
     save({flag: "record"})
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx, content=[""], old_content="ONLY_FEE", target="search"
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, content=[""], old_content="ONLY_FEE", target="search")
         assert res.get("status") == "ok" and res.get("pending_review") is True, res
         reject_all_changes(doc, ctx)
         assert doc.getTextTables().hasByName("Fee")
@@ -238,9 +213,7 @@ def test_rejecting_the_emptied_table_restores_it_uno(ctx, doc):
 
 def _apply_clear(ctx, doc, old_content, **kwargs):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    return ApplyDocumentContent().execute(
-        tool_ctx, content=[""], old_content=old_content, target="search", **kwargs
-    )
+    return ApplyDocumentContent().execute(tool_ctx, content=[""], old_content=old_content, target="search", **kwargs)
 
 
 @native_test
@@ -434,13 +407,7 @@ def test_apply_document_content_table_position_after_uno(ctx, doc):
     html = "<table><tr><td>Col A</td><td>Col B</td></tr></table>"
     assert doc.getTextTables().getCount() == 0
 
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=[html],
-        old_content="Header",
-        target="search",
-        position="after",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=[html], old_content="Header", target="search", position="after")
     assert res.get("status") == "ok", f"Expected ok, got {res}"
     assert res.get("inserted") is True
     assert doc.getTextTables().getCount() == 1, "Expected table to be created"
@@ -458,13 +425,7 @@ def test_emptying_a_table_with_a_protected_cell_is_refused_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     try:
         for all_matches in (False, True):
-            res = ApplyDocumentContent().execute_safe(
-                tool_ctx,
-                content=[""],
-                old_content="ONLY_FEE",
-                target="search",
-                all_matches=all_matches,
-            )
+            res = ApplyDocumentContent().execute_safe(tool_ctx, content=[""], old_content="ONLY_FEE", target="search", all_matches=all_matches)
             assert res["status"] == "error" and res["code"] == "CELLS_PROTECTED", res
             assert doc.getTextTables().hasByName("Fee")
             assert table.getCellByName("A1").getString() == "ONLY_FEE"
@@ -485,12 +446,7 @@ def test_refused_table_into_cell_keeps_view_cursor_uno(ctx, doc):
     vc.gotoEnd(False)
     caret = text.createTextCursorByRange(vc.getStart())
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute_safe(
-        tool_ctx,
-        target="search",
-        old_content="ee4",
-        content=["<table><tr><th>H1</th><th>H2</th></tr><tr><td>v1</td><td>v2</td></tr></table>"],
-    )
+    res = ApplyDocumentContent().execute_safe(tool_ctx, target="search", old_content="ee4", content=["<table><tr><th>H1</th><th>H2</th></tr><tr><td>v1</td><td>v2</td></tr></table>"])
     assert res["status"] == "error" and res["code"] == "TABLE_INSERT_FAILED", res
     assert vc.TextTable is None
     assert text.compareRegionStarts(caret, vc.getStart()) == 0
@@ -519,9 +475,7 @@ def test_recorded_replace_refuses_word_inserted_row_text_uno(ctx):
                 with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path)), reuse=False) as d:
                     assert not d.isReadonly()
                     tool_ctx = TestingFactory.create_context(doc=d, ctx=ctx, env="native")
-                    res = ApplyDocumentContent().execute_safe(
-                        tool_ctx, target="search", old_content="New", content=["Newer"], all_matches=all_matches
-                    )
+                    res = ApplyDocumentContent().execute_safe(tool_ctx, target="search", old_content="New", content=["Newer"], all_matches=all_matches)
                     assert res["status"] == "error" and res["code"] == "CELL_IN_PENDING_INSERTION", res
                     reject_all_changes(d, ctx)
                     table = d.getTextTables().getByIndex(0)
@@ -539,9 +493,7 @@ def test_all_matches_skips_protected_cell_match_uno(ctx, doc):
     tbl.getCellByName("A1").setPropertyValue("IsProtected", True)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     try:
-        res = ApplyDocumentContent().execute_safe(
-            tool_ctx, target="search", old_content="FEE", content=["RATE"], all_matches=True
-        )
+        res = ApplyDocumentContent().execute_safe(tool_ctx, target="search", old_content="FEE", content=["RATE"], all_matches=True)
         assert res["status"] == "ok" and res["replaced_count"] == 1, res
         assert "1 more match(es)" in res["message"], res["message"]
         assert "Open RATE here." in doc.getText().getString()

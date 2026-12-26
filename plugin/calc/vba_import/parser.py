@@ -104,9 +104,7 @@ _LEVEL = {op: level for level, ops in enumerate(_BINARY_LEVELS) for op in ops}
 _OTHER_SPELLINGS = {"=<": "<=", "=>": ">=", "><": "<>"}
 
 # Statements that are read to the end of the line but never converted.
-_OTHER_STATEMENTS = frozenset(
-    "open close print line input write get put seek lock unlock kill mkdir rmdir chdir chdrive name filecopy setattr reset width gosub return resume stop end error erase lset rset raiseevent beep".split()
-)
+_OTHER_STATEMENTS = frozenset("open close print line input write get put seek lock unlock kill mkdir rmdir chdir chdrive name filecopy setattr reset width gosub return resume stop end error erase lset rset raiseevent beep".split())
 # Words that stand before a colon at the start of a line without being a label.
 _NOT_LABELS = frozenset("beep do end loop next return stop wend else".split())
 
@@ -684,10 +682,7 @@ def _read_module_line(module: Module, parser: _Parser, is_conditional: bool) -> 
         parser.pos += 1  # Function or Sub
         module.dll_functions.add(key(split_type_suffix(parser.take_name())[0]))
     elif parser.accept("const"):
-        constants = {
-            key(constant.name): replace(constant, value=_constant_value(cast("Expr", constant.value), is_conditional))
-            for constant in parser.comma_list(parser.constant)
-        }
+        constants = {key(constant.name): replace(constant, value=_constant_value(cast("Expr", constant.value), is_conditional)) for constant in parser.comma_list(parser.constant)}
         module.constants.update(constants)
         module.private |= set() if is_public else constants.keys()
     elif is_declaration:

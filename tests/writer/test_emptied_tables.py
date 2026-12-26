@@ -3,13 +3,10 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for emptied-table detection and deletion results (plugin/writer/emptied_tables.py)."""
+
 from types import SimpleNamespace
 
-from plugin.writer.emptied_tables import (
-    table_and_name,
-    table_deletion_result,
-    writer_tables_emptied_by_matches,
-)
+from plugin.writer.emptied_tables import table_and_name, table_deletion_result, writer_tables_emptied_by_matches
 
 
 class _Cell:
@@ -56,11 +53,7 @@ def _names(ranges, content):
 
 def _single_cell_table(name, cell_text):
     cell = _Cell(cell_text)
-    table = SimpleNamespace(
-        getName=lambda: name,
-        getCellNames=lambda: ["A1"],
-        getCellByName=lambda _cell_name: cell,
-    )
+    table = SimpleNamespace(getName=lambda: name, getCellNames=lambda: ["A1"], getCellByName=lambda _cell_name: cell)
     cell.table = table
     return table, cell
 

@@ -8,6 +8,7 @@ This module owns the outer pipe protocol only: Pickle5 frames for trusted privat
 binary subprocess pipes, and newline-delimited JSON for small text protocols.
 Payload-specific envelopes such as split_grid remain in payload_codec.py.
 """
+
 from __future__ import annotations
 
 import builtins
@@ -42,6 +43,7 @@ _SELECT_WAIT_FLOOR = 0.01
 def _select_slice(remaining: float, cap: float) -> float:
     """Wait slice for a positive remainder, never zero and never above *cap*."""
     return min(cap, max(_SELECT_WAIT_FLOOR, remaining))
+
 
 PICKLE_PROTOCOL = 5
 FRAME_HEADER_SIZE = 4
@@ -145,9 +147,7 @@ def get_child_ipc_stdin() -> BinaryIO:
 # (split_grid buffers) do not go through find_class. Do not allow every
 # numpy.* name: REDUCE runs the resolved callable inside LibreOffice, so
 # numpy.ctypeslib.load_library would execute in the host process.
-_SAFE_PICKLE_BUILTINS = frozenset({
-    "complex",
-})
+_SAFE_PICKLE_BUILTINS = frozenset({"complex"})
 
 HOST_PICKLE_LEAF_TYPES = (type(None), bool, int, float, str, bytes, bytearray, complex)
 
@@ -158,19 +158,21 @@ HOST_PICKLE_LEAF_TYPES = (type(None), bool, int, float, str, bytes, bytearray, c
 # _reconstruct as the subtype. Dropping the pair breaks those frames.
 # payload_codec also requires type(obj).__module__ == "numpy", so a
 # stand-in subclass cannot replace the real class.
-_NUMPY_RECONSTRUCT_PAIRS = frozenset({
-    ("numpy._core.numeric", "_frombuffer"),
-    ("numpy.core.numeric", "_frombuffer"),
-    ("numpy._core.multiarray", "_reconstruct"),
-    ("numpy.core.multiarray", "_reconstruct"),
-    ("numpy._core.multiarray", "scalar"),
-    ("numpy.core.multiarray", "scalar"),
-    # A dtype, including a subarray dtype such as dtype(("u1", (10**9,))),
-    # records the shape and does not allocate the array; _reconstruct and a
-    # direct ndarray call are the allocations the REDUCE guards already reject.
-    ("numpy", "dtype"),
-    ("numpy", "ndarray"),
-})
+_NUMPY_RECONSTRUCT_PAIRS = frozenset(
+    {
+        ("numpy._core.numeric", "_frombuffer"),
+        ("numpy.core.numeric", "_frombuffer"),
+        ("numpy._core.multiarray", "_reconstruct"),
+        ("numpy.core.multiarray", "_reconstruct"),
+        ("numpy._core.multiarray", "scalar"),
+        ("numpy.core.multiarray", "scalar"),
+        # A dtype, including a subarray dtype such as dtype(("u1", (10**9,))),
+        # records the shape and does not allocate the array; _reconstruct and a
+        # direct ndarray call are the allocations the REDUCE guards already reject.
+        ("numpy", "dtype"),
+        ("numpy", "ndarray"),
+    }
+)
 
 
 def _numpy_reconstruct_nbytes(shape: object, dtype: object) -> int:
@@ -188,9 +190,7 @@ def _numpy_reconstruct_nbytes(shape: object, dtype: object) -> int:
         if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
             raise pickle.UnpicklingError("numpy reconstruct shape is not a tuple of sizes")
         if dim > cap or (dim != 0 and n > cap // dim):
-            raise pickle.UnpicklingError(
-                f"numpy reconstruct allocates more than {cap} bytes"
-            )
+            raise pickle.UnpicklingError(f"numpy reconstruct allocates more than {cap} bytes")
         n *= dim
     if n == 0:
         # shape (0,) is what NumPy's own view pickles pass. The bytes arrive
@@ -212,9 +212,7 @@ def _numpy_reconstruct_nbytes(shape: object, dtype: object) -> int:
         # kinds are at most one byte (void allocates nothing).
         itemsize = 4 if descr.kind == "U" else 1
     if itemsize > cap or n > cap // itemsize:
-        raise pickle.UnpicklingError(
-            f"numpy reconstruct allocates more than {cap} bytes"
-        )
+        raise pickle.UnpicklingError(f"numpy reconstruct allocates more than {cap} bytes")
     return n * itemsize
 
 
@@ -411,9 +409,7 @@ def _guarded_load_bytearray8(unpickler: pickle.Unpickler, /) -> None:
         raise pickle.UnpicklingError("BYTEARRAY8 length truncated")
     (size,) = struct.unpack("<Q", raw)
     if size > sys.maxsize:
-        raise pickle.UnpicklingError(
-            "BYTEARRAY8 exceeds system's maximum size of %d bytes" % sys.maxsize
-        )
+        raise pickle.UnpicklingError("BYTEARRAY8 exceeds system's maximum size of %d bytes" % sys.maxsize)
     unframer = getattr(unpickler, "_unframer", None)
     current = getattr(unframer, "current_frame", None)
     if isinstance(current, io.BytesIO):
@@ -487,24 +483,10 @@ class UserStopped(BaseException):
 # or it skips the bad-frame handler. A short BININT, BINFLOAT, or FRAME header
 # outside a pickle frame raises struct.error, and callers only treat ValueError
 # as a bad frame.
-PICKLE_LOAD_ERRORS = (
-    pickle.UnpicklingError,
-    EOFError,
-    AttributeError,
-    ImportError,
-    IndexError,
-    TypeError,
-    OverflowError,
-    RecursionError,
-    MemoryError,
-    KeyError,
-    struct.error,
-)
+PICKLE_LOAD_ERRORS = (pickle.UnpicklingError, EOFError, AttributeError, ImportError, IndexError, TypeError, OverflowError, RecursionError, MemoryError, KeyError, struct.error)
 
 
-def pack_pickle_frame(
-    message: Any, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES
-) -> bytes:
+def pack_pickle_frame(message: Any, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES) -> bytes:
     """Return one Pickle5 message framed with a 4-byte big-endian length prefix."""
     payload = pickle.dumps(message, protocol=PICKLE_PROTOCOL)
     if len(payload) > max_payload_bytes:
@@ -535,9 +517,7 @@ def write_all(stream: IO[Any], data: bytes | str) -> None:
     stream.flush()
 
 
-def write_pickle_frame(
-    stream: IO[bytes], message: Any, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES
-) -> None:
+def write_pickle_frame(stream: IO[bytes], message: Any, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES) -> None:
     """Write one Pickle5 length-prefixed message to a binary pipe.
 
     The cap lives on ``pack_pickle_frame``.
@@ -545,13 +525,7 @@ def write_pickle_frame(
     write_all(stream, pack_pickle_frame(message, max_payload_bytes=max_payload_bytes))
 
 
-def _write_bytes_until_joined(
-    stream: IO[bytes],
-    payload: bytes,
-    timeout_sec: float,
-    *,
-    is_alive: Callable[[], bool] | None = None,
-) -> None:
+def _write_bytes_until_joined(stream: IO[bytes], payload: bytes, timeout_sec: float, *, is_alive: Callable[[], bool] | None = None) -> None:
     """Bound a blocking write by joining a daemon thread.
 
     Windows pipes are not selectable. ``TimeoutExpired`` leaves this thread
@@ -582,13 +556,7 @@ def _write_bytes_until_joined(
         raise errors[0]
 
 
-def _write_fd_with_timeout(
-    fd: int,
-    payload: bytes,
-    timeout_sec: float,
-    *,
-    is_alive: Callable[[], bool] | None = None,
-) -> None:
+def _write_fd_with_timeout(fd: int, payload: bytes, timeout_sec: float, *, is_alive: Callable[[], bool] | None = None) -> None:
     """Write *payload* to a POSIX pipe fd, or raise ``TimeoutExpired``.
 
     A short ``os.write`` resumes in this loop (``offset += written``).
@@ -622,13 +590,7 @@ def _write_fd_with_timeout(
             offset += written
 
 
-def write_packed_frame_with_timeout(
-    stream: IO[bytes],
-    frame: bytes,
-    timeout_sec: float,
-    *,
-    is_alive: Callable[[], bool] | None = None,
-) -> None:
+def write_packed_frame_with_timeout(stream: IO[bytes], frame: bytes, timeout_sec: float, *, is_alive: Callable[[], bool] | None = None) -> None:
     """Write an already-packed frame, bounding the pipe write with *timeout_sec*.
 
     POSIX uses non-blocking ``os.write`` plus ``select``. Windows pipes are
@@ -759,14 +721,7 @@ def _peek_pipe_bytes_available(fd: int) -> int | None:
     if peek_named_pipe is None:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         peek_named_pipe = kernel32.PeekNamedPipe
-        peek_named_pipe.argtypes = [
-            wintypes.HANDLE,
-            ctypes.c_void_p,
-            wintypes.DWORD,
-            ctypes.POINTER(wintypes.DWORD),
-            ctypes.POINTER(wintypes.DWORD),
-            ctypes.POINTER(wintypes.DWORD),
-        ]
+        peek_named_pipe.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD)]
         peek_named_pipe.restype = wintypes.BOOL
         _peek_named_pipe = peek_named_pipe
 
@@ -780,9 +735,9 @@ def _peek_pipe_bytes_available(fd: int) -> int | None:
 
 
 class _PipeWait(enum.Enum):
-    READY = "ready"    # select fired, or Windows avail > 0
-    EMPTY = "empty"    # not ready, still waiting
-    DEAD = "dead"      # not ready and is_alive() is false; caller stops
+    READY = "ready"  # select fired, or Windows avail > 0
+    EMPTY = "empty"  # not ready, still waiting
+    DEAD = "dead"  # not ready and is_alive() is false; caller stops
     CLOSED = "closed"  # Windows peek returned None (broken / not connected)
 
 
@@ -790,18 +745,7 @@ def _partial_frame_timeout(cmd: str) -> IpcPartialFrameTimeout:
     return IpcPartialFrameTimeout(f"{cmd} stream desynchronized: timeout mid-frame")
 
 
-def _poll_pipe(
-    fd: int | None,
-    deadline: float,
-    *,
-    timeout_label: float,
-    cmd: str,
-    cancel: SendCancellation | None = None,
-    is_alive: Callable[[], bool] | None = None,
-    select_cap: float = 1.0,
-    partial: bool = False,
-    use_peek: bool = False,
-) -> tuple[_PipeWait, int]:
+def _poll_pipe(fd: int | None, deadline: float, *, timeout_label: float, cmd: str, cancel: SendCancellation | None = None, is_alive: Callable[[], bool] | None = None, select_cap: float = 1.0, partial: bool = False, use_peek: bool = False) -> tuple[_PipeWait, int]:
     """Wait one slice for bytes on a pipe and say what happened.
 
     Raises ``TimeoutExpired`` on Stop or deadline. With *partial* (bytes of
@@ -849,6 +793,7 @@ def _poll_pipe(
 
 def _blocking_read_exact(stream: IO[bytes]) -> Callable[..., bytes]:
     """Blocking exact reader for the child side, where one short read is not EOF."""
+
     # One short read is not EOF; a raw pipe can return part of the
     # 4-byte header. Loop until n bytes or an empty read.
     def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
@@ -859,18 +804,11 @@ def _blocking_read_exact(stream: IO[bytes]) -> Callable[..., bytes]:
                 return bytes(buf)
             buf.extend(chunk)
         return bytes(buf)
+
     return _read_exact
 
 
-def _threaded_read_exact(
-    stream: IO[bytes],
-    *,
-    cmd_name: str,
-    label: float,
-    abs_deadline: float,
-    cancel: SendCancellation | None,
-    is_alive: Callable[[], bool] | None,
-) -> Callable[..., bytes]:
+def _threaded_read_exact(stream: IO[bytes], *, cmd_name: str, label: float, abs_deadline: float, cancel: SendCancellation | None, is_alive: Callable[[], bool] | None) -> Callable[..., bytes]:
     """Daemon-thread exact reader for streams without a real fd (BytesIO, mocks)."""
 
     def _timeout_error(frame_started: bool) -> BaseException:
@@ -904,36 +842,19 @@ def _threaded_read_exact(
         if error[0] is not None:
             raise error[0]
         return result[0] or b""
+
     return _read_exact
 
 
-def _poll_read_exact(
-    stream: IO[bytes],
-    *,
-    fd: int,
-    cmd_name: str,
-    label: float,
-    abs_deadline: float,
-    cancel: SendCancellation | None,
-    is_alive: Callable[[], bool] | None,
-) -> Callable[..., bytes]:
+def _poll_read_exact(stream: IO[bytes], *, fd: int, cmd_name: str, label: float, abs_deadline: float, cancel: SendCancellation | None, is_alive: Callable[[], bool] | None) -> Callable[..., bytes]:
     """Poll-based exact reader for streams with a real pipe fd."""
+
     # PeekNamedPipe, not a daemon thread blocked in ReadFile. Closing the
     # pipe while that thread is still in ReadFile crashes the xdist worker.
     def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
         buf = bytearray()
         while len(buf) < n:
-            state, avail = _poll_pipe(
-                fd,
-                abs_deadline,
-                timeout_label=label,
-                cmd=cmd_name,
-                cancel=cancel,
-                is_alive=is_alive,
-                select_cap=0.2 if cancel is not None else 1.0,
-                partial=frame_started or len(buf) > 0,
-                use_peek=(sys.platform == "win32"),
-            )
+            state, avail = _poll_pipe(fd, abs_deadline, timeout_label=label, cmd=cmd_name, cancel=cancel, is_alive=is_alive, select_cap=0.2 if cancel is not None else 1.0, partial=frame_started or len(buf) > 0, use_peek=(sys.platform == "win32"))
             if state in (_PipeWait.DEAD, _PipeWait.CLOSED):
                 break
             if state is _PipeWait.EMPTY:
@@ -943,19 +864,12 @@ def _poll_read_exact(
                 return bytes(buf)
             buf.extend(chunk)
         return bytes(buf)
+
     return _read_exact
 
 
 def read_frame_payload(
-    stream: IO[bytes],
-    timeout_sec: float | None = None,
-    *,
-    max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
-    frame_label: str = "IPC frame",
-    is_alive: Callable[[], bool] | None = None,
-    cancel: SendCancellation | None = None,
-    deadline: float | None = None,
-    cmd: str | None = None,
+    stream: IO[bytes], timeout_sec: float | None = None, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES, frame_label: str = "IPC frame", is_alive: Callable[[], bool] | None = None, cancel: SendCancellation | None = None, deadline: float | None = None, cmd: str | None = None
 ) -> bytes | None:
     """Read one length-prefixed payload. Return None on clean EOF.
 
@@ -982,13 +896,9 @@ def read_frame_payload(
         cmd_name = frame_label if cmd is None else cmd
         fd = _stream_fileno(stream)
         if fd is None:
-            _read_exact = _threaded_read_exact(
-                stream, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive
-            )
+            _read_exact = _threaded_read_exact(stream, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive)
         else:
-            _read_exact = _poll_read_exact(
-                stream, fd=fd, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive
-            )
+            _read_exact = _poll_read_exact(stream, fd=fd, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive)
 
     header = _read_exact(FRAME_HEADER_SIZE)
     if not header:
@@ -996,9 +906,7 @@ def read_frame_payload(
     if len(header) < FRAME_HEADER_SIZE:
         # Some header bytes, then EOF: the child died mid-frame. That is not a
         # clean EOF, so raise and let the caller tear the stream down.
-        raise IpcFrameReadError(
-            f"{frame_label}: truncated header (expected {FRAME_HEADER_SIZE} bytes, got {len(header)})"
-        )
+        raise IpcFrameReadError(f"{frame_label}: truncated header (expected {FRAME_HEADER_SIZE} bytes, got {len(header)})")
     size = struct.unpack("!I", header)[0]
     if size <= 0 or size > max_payload_bytes:
         rest = _unread_pipe_bytes(stream)
@@ -1008,9 +916,7 @@ def read_frame_payload(
     payload = _read_exact(size, frame_started=True)
     if len(payload) < size:
         # The payload ended before its declared size: the pipe is out of sync.
-        raise IpcFrameReadError(
-            f"{frame_label}: truncated payload (expected {size} bytes, got {len(payload)})"
-        )
+        raise IpcFrameReadError(f"{frame_label}: truncated payload (expected {size} bytes, got {len(payload)})")
     return payload
 
 
@@ -1043,14 +949,7 @@ def read_pickle_frame(
     cancel: SendCancellation | None = None,
 ) -> Any | None:
     """Read and unpickle one length-prefixed message. Return None on clean EOF."""
-    payload = read_frame_payload(
-        stream,
-        timeout_sec,
-        max_payload_bytes=max_payload_bytes,
-        frame_label=frame_label,
-        is_alive=is_alive,
-        cancel=cancel,
-    )
+    payload = read_frame_payload(stream, timeout_sec, max_payload_bytes=max_payload_bytes, frame_label=frame_label, is_alive=is_alive, cancel=cancel)
     if payload is None:
         return None
     decode_fn = unpacker if unpacker is not None else unpack_pickle_frame
@@ -1066,12 +965,7 @@ def read_pickle_frame(
 _tool_call_lock = threading.Lock()
 
 
-def write_child_ipc_frame(
-    stream: IO[bytes],
-    message: Any,
-    *,
-    max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
-) -> None:
+def write_child_ipc_frame(stream: IO[bytes], message: Any, *, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES) -> None:
     """Write one Pickle5 length-prefixed frame to child stdout holding _tool_call_lock."""
     with _tool_call_lock:
         write_pickle_frame(stream, message, max_payload_bytes=max_payload_bytes)
@@ -1103,9 +997,7 @@ def _pause_script_alarm() -> tuple[float, float, float] | None:
 _TOOL_CALL_MISMATCH_DRAIN_SEC = 0.05
 
 
-def _drain_queued_pipe_bytes(
-    stream: IO[bytes], *, timeout_sec: float = _TOOL_CALL_MISMATCH_DRAIN_SEC
-) -> None:
+def _drain_queued_pipe_bytes(stream: IO[bytes], *, timeout_sec: float = _TOOL_CALL_MISMATCH_DRAIN_SEC) -> None:
     """Drop bytes already queued on *stream* after a tool_call id mismatch.
 
     After a tool_call id mismatch, one pickle frame has already been consumed
@@ -1206,16 +1098,9 @@ def exchange_tool_call(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
             # exchange_tool_call must write the claimed IPC stream.
             # sys.stdout.buffer lands on stderr when child stdout is dup2'd
             # to protect IPC framing from stray prints.
-            write_pickle_frame(
-                get_child_ipc_stream(),
-                request,
-            )
+            write_pickle_frame(get_child_ipc_stream(), request)
             stdin = get_child_ipc_stdin()
-            response = read_pickle_frame(
-                stdin,
-                require_dict=True,
-                frame_label="tool_call response",
-            )
+            response = read_pickle_frame(stdin, require_dict=True, frame_label="tool_call response")
             # Drain while _tool_call_lock is still held. Releasing it first
             # lets the next exchange read the tail this call already pulled.
             # A drain failure must not replace the id mismatch error.
@@ -1231,15 +1116,11 @@ def exchange_tool_call(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
     finally:
         overdue = _resume_script_alarm(paused)
     if overdue:
-        raise TimeoutError(
-            "Code execution exceeded the maximum execution time during a tool call"
-        )
+        raise TimeoutError("Code execution exceeded the maximum execution time during a tool call")
     if response is None:
         raise ConnectionError("Lost connection to LibreOffice host during tool call")
     if mismatched:
-        raise RuntimeError(
-            f"tool_call response id {response.get('id')!r} does not match request {call_id!r}"
-        )
+        raise RuntimeError(f"tool_call response id {response.get('id')!r} does not match request {call_id!r}")
     # host_rpc sends code USER_STOPPED. Raising RuntimeError lets a script
     # ``except Exception`` keep running after Stop. UserStopped is
     # BaseException, so that handler does not run and the turn ends with the
@@ -1386,13 +1267,7 @@ def _readline_with_timeout(stream: IO[str], timeout_sec: float | None, max_bytes
         if line is not None:
             return line
         try:
-            state, avail = _poll_pipe(
-                fd,
-                deadline,
-                timeout_label=timeout_sec,
-                cmd="IPC JSON line",
-                use_peek=use_peek,
-            )
+            state, avail = _poll_pipe(fd, deadline, timeout_label=timeout_sec, cmd="IPC JSON line", use_peek=use_peek)
         except subprocess.TimeoutExpired:
             _save_json_line_pending(stream, pending)
             raise
@@ -1423,12 +1298,7 @@ def _readline_with_timeout(stream: IO[str], timeout_sec: float | None, max_bytes
         pending.extend(piece)
 
 
-def read_json_line(
-    stream: IO[str],
-    *,
-    timeout_sec: float | None = None,
-    max_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
-) -> dict[str, Any] | None:
+def read_json_line(stream: IO[str], *, timeout_sec: float | None = None, max_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES) -> dict[str, Any] | None:
     """Read one newline-delimited JSON object. Return None on clean EOF.
 
     Use one mode on a stream. A timed read takes bytes with ``os.read``

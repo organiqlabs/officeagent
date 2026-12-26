@@ -1,10 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from plugin.notebook.layout import (
-    code_field_sizing,
-    insert_code_input_in_flow,
-    runtime_uid_from_doc_key,
-)
+from plugin.notebook.layout import code_field_sizing, insert_code_input_in_flow, runtime_uid_from_doc_key
 
 
 def test_runtime_uid_from_doc_key():

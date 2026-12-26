@@ -32,9 +32,11 @@ def test_run_blocking_in_thread_pump_idle_false_does_not_pump():
     ctx = MagicMock()
     with patch("plugin.framework.blocking_wait.pump_ui_idle") as pump:
         with patch("plugin.framework.blocking_wait.pump_main_thread_work_queue") as pump_queue:
+
             def slow_worker():
                 time.sleep(0.3)
                 return "ok"
+
             assert run_blocking_in_thread(ctx, slow_worker, pump_idle=False) == "ok"
     pump.assert_not_called()
     pump_queue.assert_called()
@@ -133,18 +135,8 @@ def test_run_blocking_in_thread_pump_idle_uses_get_toolkit():
     get_tk.assert_called_once_with(ctx)
 
 
-@pytest.mark.parametrize(
-    ("patch_kwargs", "expected_result", "hung_msg"),
-    [
-        ({"return_value": None}, "unblocked_result", "waiter thread hung with toolkit=None"),
-        ({"side_effect": RuntimeError("toolkit failed")}, "unblocked_from_raise", "waiter thread hung when get_toolkit raised"),
-    ],
-)
-def test_run_blocking_in_thread_pump_idle_true_toolkit_missing_or_raises_drains_marshal_queue(
-    patch_kwargs: dict[str, Any],
-    expected_result: str,
-    hung_msg: str,
-) -> None:
+@pytest.mark.parametrize(("patch_kwargs", "expected_result", "hung_msg"), [({"return_value": None}, "unblocked_result", "waiter thread hung with toolkit=None"), ({"side_effect": RuntimeError("toolkit failed")}, "unblocked_from_raise", "waiter thread hung when get_toolkit raised")])
+def test_run_blocking_in_thread_pump_idle_true_toolkit_missing_or_raises_drains_marshal_queue(patch_kwargs: dict[str, Any], expected_result: str, hung_msg: str) -> None:
     """Missing or failing toolkit when pump_idle=True must poll and call pump_main_thread_work_queue."""
     ctx = MagicMock()
     unblock_worker = threading.Event()
@@ -171,6 +163,7 @@ def test_run_blocking_in_thread_pump_idle_true_toolkit_missing_or_raises_drains_
         patch("plugin.framework.blocking_wait.pump_ui_idle") as mock_pump_ui,
         patch("plugin.framework.blocking_wait.pump_main_thread_work_queue", side_effect=fake_pump_main_thread_work_queue) as mock_pump_marshal,
     ):
+
         def waiter() -> None:
             try:
                 res = run_blocking_in_thread(ctx, worker_func, pump_idle=True)
@@ -212,6 +205,7 @@ def test_run_blocking_in_thread_pump_idle_true_toolkit_present_calls_pump_ui_idl
     with patch("plugin.framework.uno_context.get_toolkit", return_value=toolkit):
         with patch("plugin.framework.blocking_wait.pump_ui_idle", side_effect=fake_pump_ui_idle) as mock_pump_ui:
             with patch("plugin.framework.blocking_wait.pump_main_thread_work_queue") as mock_pump_marshal:
+
                 def waiter() -> None:
                     res = run_blocking_in_thread(ctx, worker_func, pump_idle=True)
                     result_holder.append(res)
@@ -224,7 +218,6 @@ def test_run_blocking_in_thread_pump_idle_true_toolkit_present_calls_pump_ui_idl
     assert result_holder == ["unblocked_by_ui_idle"]
     mock_pump_ui.assert_called()
     mock_pump_marshal.assert_not_called()
-
 
 
 # ---- automatic GC stays off while a pump_idle=False wait holds SolarMutex ----
@@ -321,9 +314,7 @@ def test_pump_idle_true_leaves_gc_alone(gc_enabled_restored):
     assert seen == [True]
 
 
-def test_automatic_gc_suspended_under_active_gc_policy_keeps_gc_disabled(
-    gc_policy_restored,
-):
+def test_automatic_gc_suspended_under_active_gc_policy_keeps_gc_disabled(gc_policy_restored):
     from plugin.framework import gc_policy
 
     gc.disable()

@@ -15,15 +15,7 @@ from benchmark import build_eval_argv  # noqa: E402
 
 
 def test_build_eval_argv_single_model() -> None:
-    argv = build_eval_argv(
-        model="openai/gpt-oss-120b:nitro",
-        api_key="sk-test",
-        endpoint="https://openrouter.ai/api/v1",
-        output="out.json",
-        examples=2,
-        parallel=1,
-        verbose=True,
-    )
+    argv = build_eval_argv(model="openai/gpt-oss-120b:nitro", api_key="sk-test", endpoint="https://openrouter.ai/api/v1", output="out.json", examples=2, parallel=1, verbose=True)
     assert "run_eval_multi.py" in argv[1]
     assert "--models" in argv and "openai/gpt-oss-120b:nitro" in argv
     assert "--api-key" in argv and "sk-test" in argv
@@ -39,10 +31,7 @@ def test_build_eval_argv_default_parallel_is_20() -> None:
 
 
 def test_build_eval_argv_passthrough_extra() -> None:
-    argv = build_eval_argv(
-        models="a,b",
-        extra=["--no-bust-cache", "--example", "table_from_mess"],
-    )
+    argv = build_eval_argv(models="a,b", extra=["--no-bust-cache", "--example", "table_from_mess"])
     assert "--no-bust-cache" in argv
     assert "--example" in argv
     assert "table_from_mess" in argv
@@ -54,11 +43,7 @@ def test_build_eval_argv_allow_unknown() -> None:
 
 
 def test_build_eval_argv_repeats_and_yes_all_models() -> None:
-    argv = build_eval_argv(
-        model="openai/gpt-oss-120b:nitro",
-        repeats=3,
-        yes_all_models=True,
-    )
+    argv = build_eval_argv(model="openai/gpt-oss-120b:nitro", repeats=3, yes_all_models=True)
     assert "--repeats" in argv and "3" in argv
     assert "--yes-all-models" in argv
     assert "--temperature" not in argv
@@ -81,21 +66,11 @@ def test_build_eval_argv_task_not_implemented() -> None:
         pytest.param("EVAL_GEMINI_API_KEY", "eval-gem-key", None, id="eval_gemini"),
     ],
 )
-def test_benchmark_main_api_key_reaches_subprocess(
-    monkeypatch: pytest.MonkeyPatch, env_var: str, env_value: str, expected_api_key: str | None
-) -> None:
+def test_benchmark_main_api_key_reaches_subprocess(monkeypatch: pytest.MonkeyPatch, env_var: str, env_value: str, expected_api_key: str | None) -> None:
     from unittest.mock import MagicMock
     import benchmark
 
-    for name in (
-        "EVAL_ANTHROPIC_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "EVAL_GEMINI_API_KEY",
-        "GEMINI_API_KEY",
-        "OPENROUTER_API_KEY",
-        "OPENAI_API_KEY",
-        "WRITERAGENT_API_KEY",
-    ):
+    for name in ("EVAL_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY", "EVAL_GEMINI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "WRITERAGENT_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(env_var, env_value)
 
@@ -108,11 +83,7 @@ def test_benchmark_main_api_key_reaches_subprocess(
         return mock_res
 
     monkeypatch.setattr("subprocess.run", mock_run)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["benchmark.py", "--model", "anthropic/claude-sonnet-4.5", "--no-judge"],
-    )
+    monkeypatch.setattr(sys, "argv", ["benchmark.py", "--model", "anthropic/claude-sonnet-4.5", "--no-judge"])
     rc = benchmark.main()
     assert rc == 0
     assert captured_cmd

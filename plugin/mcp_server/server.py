@@ -189,14 +189,7 @@ def close_after_refusal(handler: Any, *, drain: bool = True) -> None:
         drain_request_body(handler)
 
 
-def write_http_json_and_close(
-    handler: Any,
-    status: int,
-    data: Any,
-    extra_headers: Any = None,
-    *,
-    drain: bool = True,
-) -> None:
+def write_http_json_and_close(handler: Any, status: int, data: Any, extra_headers: Any = None, *, drain: bool = True) -> None:
     """Send a JSON refusal and close the connection cleanly.
 
     Writes the response with ``Connection: close`` (and sets ``close_connection``
@@ -228,6 +221,7 @@ def read_json_body(handler: Any, extra_headers: Any = None) -> Any:
     400, a bad Content-Length is 400, over the cap is 413. Length 0 is {} here;
     that reader rejects missing or <=0 as 400.
     """
+
     def _fail(status: int, message: str, *, close: bool = False, drain: bool = True, **details: Any) -> None:
         err = AgentParsingError(message, details=details)
         payload = format_error_payload(err)
@@ -240,12 +234,7 @@ def read_json_body(handler: Any, extra_headers: Any = None) -> Any:
     if _is_chunked(handler.headers):
         # A chunked body is refused with 400 because there is no chunk parser.
         log.warning("Rejecting chunked Transfer-Encoding")
-        return _fail(
-            400,
-            "Chunked transfer encoding is not supported",
-            close=True,
-            transfer_encoding=handler.headers.get("Transfer-Encoding"),
-        )
+        return _fail(400, "Chunked transfer encoding is not supported", close=True, transfer_encoding=handler.headers.get("Transfer-Encoding"))
 
     content_length = _content_length(handler.headers)
     if content_length is None:
@@ -256,13 +245,7 @@ def read_json_body(handler: Any, extra_headers: Any = None) -> Any:
         # Refuse oversized bodies before reading to avoid allocating the declared length;
         # the handler/server timeout covers a stall whose declared length is still under the cap.
         log.warning("Rejecting oversized Content-Length: %s", content_length)
-        return _fail(
-            413,
-            "HTTP body exceeds %s bytes" % MCP_HTTP_MAX_BODY_BYTES,
-            close=True,
-            length=content_length,
-            max=MCP_HTTP_MAX_BODY_BYTES,
-        )
+        return _fail(413, "HTTP body exceeds %s bytes" % MCP_HTTP_MAX_BODY_BYTES, close=True, length=content_length, max=MCP_HTTP_MAX_BODY_BYTES)
     try:
         raw_bytes = handler.rfile.read(content_length)
     # Before Python 3.10 socket.timeout is a distinct class (same rule as http_server.handle_error).
@@ -568,12 +551,7 @@ class HttpServer:
             ssl_ctx.load_cert_chain(certfile=self.ssl_cert, keyfile=self.ssl_key)
 
         # Single bind attempt; port-in-use surfaces immediately for UI guidance, no retry sleep.
-        self._server = _ThreadedHTTPServer(
-            (self.host, self.port),
-            GenericRequestHandler,
-            max_threads=32,
-            thread_name_prefix="mcp-worker",
-        )
+        self._server = _ThreadedHTTPServer((self.host, self.port), GenericRequestHandler, max_threads=32, thread_name_prefix="mcp-worker")
         self._server.route_registry = self.route_registry
         # The configured bind host (e.g. a LAN name) is an allowed Host header
         # alongside loopback and the tunnel host (DNS-rebinding check).
@@ -635,4 +613,13 @@ class HttpServer:
 
     def get_status(self) -> dict[str, Any]:
         base_url = mcp_base_url(self.host, self.port, self.use_ssl)
-        return {"running": self._running, "host": self.host, "port": self.port, "ssl": self.use_ssl, "url": base_url, "mcp_url": mcp_endpoint_url(self.host, self.port, self.use_ssl), "routes": len(self.route_registry.list_routes()), "thread_alive": (self._thread.is_alive() if self._thread else False)}
+        return {
+            "running": self._running,
+            "host": self.host,
+            "port": self.port,
+            "ssl": self.use_ssl,
+            "url": base_url,
+            "mcp_url": mcp_endpoint_url(self.host, self.port, self.use_ssl),
+            "routes": len(self.route_registry.list_routes()),
+            "thread_alive": (self._thread.is_alive() if self._thread else False),
+        }

@@ -13,12 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-from scripts.extract_strings import (
-    _find_py_files,
-    auto_translate,
-    generate_pot,
-    merge_translations,
-)
+from scripts.extract_strings import _find_py_files, auto_translate, generate_pot, merge_translations
 
 
 def test_find_py_files_includes_stub(tmp_path: Path) -> None:
@@ -35,24 +30,14 @@ def test_find_py_files_includes_stub(tmp_path: Path) -> None:
     stub.write_text("", encoding="utf-8")
 
     found = _find_py_files(plugin_dir, tmp_path)
-    assert found == [
-        "plugin/a_calc/c.py",
-        "plugin/xdl_strings.py",
-        "plugin/z_writer/b.py",
-    ]
+    assert found == ["plugin/a_calc/c.py", "plugin/xdl_strings.py", "plugin/z_writer/b.py"]
 
 
 @patch("scripts.extract_strings.merge_yaml_into_pot", return_value=0)
 @patch("scripts.extract_strings.extract_xdl_strings.main")
 @patch("shutil.which", return_value="/usr/bin/xgettext")
 @patch("subprocess.run")
-def test_generate_pot_default_mode_argv(
-    mock_run: MagicMock,
-    mock_which: MagicMock,
-    mock_extract_xdl: MagicMock,
-    mock_yaml: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_generate_pot_default_mode_argv(mock_run: MagicMock, mock_which: MagicMock, mock_extract_xdl: MagicMock, mock_yaml: MagicMock, tmp_path: Path) -> None:
     mock_run.return_value = MagicMock(returncode=0)
     (tmp_path / "plugin").mkdir(parents=True)
     (tmp_path / "locales").mkdir(parents=True)
@@ -72,11 +57,7 @@ def test_generate_pot_default_mode_argv(
 
 @patch("shutil.which", return_value=None)
 @patch("subprocess.run")
-def test_missing_xgettext_skips_in_both_modes(
-    mock_run: MagicMock,
-    mock_which: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_missing_xgettext_skips_in_both_modes(mock_run: MagicMock, mock_which: MagicMock, tmp_path: Path) -> None:
     ret_default = generate_pot(pot_only=False, root_path=tmp_path)
     assert ret_default == 0
 
@@ -89,12 +70,7 @@ def test_missing_xgettext_skips_in_both_modes(
 @patch("scripts.extract_strings.merge_yaml_into_pot", return_value=0)
 @patch("shutil.which", return_value="/usr/bin/xgettext")
 @patch("subprocess.run")
-def test_stub_unlinked_on_xgettext_failure(
-    mock_run: MagicMock,
-    mock_which: MagicMock,
-    mock_yaml: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_stub_unlinked_on_xgettext_failure(mock_run: MagicMock, mock_which: MagicMock, mock_yaml: MagicMock, tmp_path: Path) -> None:
     plugin_dir = tmp_path / "plugin"
     plugin_dir.mkdir(parents=True)
     mock_run.return_value = MagicMock(returncode=1)
@@ -111,12 +87,7 @@ def test_stub_unlinked_on_xgettext_failure(
 @patch("scripts.extract_strings.merge_yaml_into_pot", return_value=1)
 @patch("shutil.which", return_value="/usr/bin/xgettext")
 @patch("subprocess.run")
-def test_stub_unlinked_on_yaml_merge_failure(
-    mock_run: MagicMock,
-    mock_which: MagicMock,
-    mock_yaml: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_stub_unlinked_on_yaml_merge_failure(mock_run: MagicMock, mock_which: MagicMock, mock_yaml: MagicMock, tmp_path: Path) -> None:
     plugin_dir = tmp_path / "plugin"
     plugin_dir.mkdir(parents=True)
     mock_run.return_value = MagicMock(returncode=0)
@@ -130,9 +101,7 @@ def test_stub_unlinked_on_yaml_merge_failure(
         assert not (plugin_dir / "xdl_strings.py").exists()
 
 
-def test_merge_translations_argv_and_stop_on_msgmerge_failure(
-    tmp_path: Path,
-) -> None:
+def test_merge_translations_argv_and_stop_on_msgmerge_failure(tmp_path: Path) -> None:
     po_dir = tmp_path / "locales" / "de" / "LC_MESSAGES"
     po_dir.mkdir(parents=True)
     po_file = po_dir / "writeragent.po"
@@ -175,9 +144,7 @@ def test_merge_translations_replaces_with_tmp_on_success(tmp_path: Path) -> None
             assert po_file.read_text(encoding="utf-8") == "cleaned content"
 
 
-def test_missing_msgattrib_or_msgmerge_skips(
-    tmp_path: Path,
-) -> None:
+def test_missing_msgattrib_or_msgmerge_skips(tmp_path: Path) -> None:
     def fake_which(tool: str) -> str | None:
         if tool == "msgmerge":
             return "/usr/bin/msgmerge"
@@ -192,12 +159,7 @@ def test_missing_msgattrib_or_msgmerge_skips(
 
 @patch("scripts.extract_strings.run_default_pipeline")
 @patch("subprocess.run")
-def test_auto_translate_gated_by_gemini_api_key(
-    mock_run: MagicMock,
-    mock_pipeline: MagicMock,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_auto_translate_gated_by_gemini_api_key(mock_run: MagicMock, mock_pipeline: MagicMock, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     mock_run.return_value = MagicMock(returncode=0)
     mock_pipeline.return_value = 0
 
@@ -226,13 +188,7 @@ def test_auto_translate_gated_by_gemini_api_key(
 
 @patch("scripts.extract_strings.run_default_pipeline", return_value=3)
 @patch("subprocess.run")
-def test_auto_translate_stops_and_returns_pipeline_failure(
-    mock_run: MagicMock,
-    mock_pipeline: MagicMock,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_auto_translate_stops_and_returns_pipeline_failure(mock_run: MagicMock, mock_pipeline: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     mock_run.return_value = MagicMock(returncode=0)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 

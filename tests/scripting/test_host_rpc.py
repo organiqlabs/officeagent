@@ -13,12 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.ipc import read_pickle_frame
-from plugin.scripting.host_rpc import (
-    TOOL_RPC_DISABLED,
-    execute_tool,
-    handle_tool_call_frame,
-    resolve_allowed_tools,
-)
+from plugin.scripting.host_rpc import TOOL_RPC_DISABLED, execute_tool, handle_tool_call_frame, resolve_allowed_tools
 
 
 def test_resolve_allowed_tools_unrestricted():
@@ -62,11 +57,7 @@ def test_format_script_api_catalog_embeds_full_proxy_docstrings():
     import inspect
 
     import plugin.scripting.writeragent_api as api
-    from plugin.scripting.host_rpc import (
-        _proxy_methods_by_tool,
-        format_script_api_catalog,
-        inner_script_tool_domain,
-    )
+    from plugin.scripting.host_rpc import _proxy_methods_by_tool, format_script_api_catalog, inner_script_tool_domain
     from plugin.scripting.writeragent_api import DOMAIN_TOOLS
 
     catalog = format_script_api_catalog(["shapes"])
@@ -92,11 +83,7 @@ def test_format_script_api_catalog_embeds_full_proxy_docstrings():
 
 def test_format_script_api_catalog_empty_without_proxy():
     """LibrePy omits writeragent_api; the inner prompt then has no catalog."""
-    from plugin.scripting.host_rpc import (
-        _format_script_api_catalog_cached,
-        format_script_api_catalog,
-        format_script_api_help,
-    )
+    from plugin.scripting.host_rpc import _format_script_api_catalog_cached, format_script_api_catalog, format_script_api_help
 
     _format_script_api_catalog_cached.cache_clear()
     with patch("plugin.scripting.host_tool_call.writeragent_api_module", return_value=None):
@@ -177,10 +164,7 @@ def test_execute_tool_rejects_out_of_domain():
 def test_handle_tool_call_frame_writes_ok_response():
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"status": "ok"}) as mock_tool:
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "abc", "tool": "apply_content", "args": {"content": ["<p>Hi</p>"], "target": "end"}},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "abc", "tool": "apply_content", "args": {"content": ["<p>Hi</p>"], "target": "end"}}, stdin_write=written.append)
     assert handled is True
     mock_tool.assert_called_once()
     assert mock_tool.call_args[0][0] == "apply_content"
@@ -209,11 +193,7 @@ def test_execute_tool_prefers_script_session_document():
         patch("plugin.app.get_tools", return_value=registry),
         patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.DRAW),
     ):
-        execute_tool(
-            "export_presentation_project",
-            {"project_path": "/p"},
-            script_session_id="ppt_master:file:///deck-b.odp",
-        )
+        execute_tool("export_presentation_project", {"project_path": "/p"}, script_session_id="ppt_master:file:///deck-b.odp")
     mock_session.assert_called_once()
     assert mock_session.call_args.args[1] == "ppt_master:file:///deck-b.odp"
     mock_active.assert_not_called()
@@ -254,11 +234,7 @@ def test_handle_tool_call_frame_refuses_when_stopped():
     scope.cancel()
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool") as mock_tool:
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "stop1", "tool": "export_presentation_project", "args": {}},
-            stdin_write=written.append,
-            cancel=scope,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "stop1", "tool": "export_presentation_project", "args": {}}, stdin_write=written.append, cancel=scope)
     assert handled is True
     mock_tool.assert_not_called()
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
@@ -279,11 +255,7 @@ def test_handle_tool_call_frame_broken_pipe_does_not_abort_stop_or_reply():
         raise BrokenPipeError("stdin closed")
 
     with patch("plugin.scripting.host_rpc.execute_tool") as mock_tool:
-        stopped = handle_tool_call_frame(
-            {"type": "tool_call", "id": "stop1", "tool": "export_presentation_project", "args": {}},
-            stdin_write=_broken,
-            cancel=scope,
-        )
+        stopped = handle_tool_call_frame({"type": "tool_call", "id": "stop1", "tool": "export_presentation_project", "args": {}}, stdin_write=_broken, cancel=scope)
     assert stopped is True
     mock_tool.assert_not_called()
 
@@ -291,36 +263,24 @@ def test_handle_tool_call_frame_broken_pipe_does_not_abort_stop_or_reply():
         raise OSError("stdin closed")
 
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"status": "ok"}):
-        ok = handle_tool_call_frame(
-            {"type": "tool_call", "id": "ok1", "tool": "apply_content", "args": {}},
-            stdin_write=_oserror,
-        )
+        ok = handle_tool_call_frame({"type": "tool_call", "id": "ok1", "tool": "apply_content", "args": {}}, stdin_write=_oserror)
     assert ok is True
     with patch("plugin.scripting.host_rpc.execute_tool", side_effect=RuntimeError("boom")):
-        failed = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e1", "tool": "apply_content", "args": {}},
-            stdin_write=_oserror,
-        )
+        failed = handle_tool_call_frame({"type": "tool_call", "id": "e1", "tool": "apply_content", "args": {}}, stdin_write=_oserror)
     assert failed is True
 
     def _valueerror(_blob: bytes) -> None:
         raise ValueError("I/O operation on closed file")
 
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"status": "ok"}):
-        ve_ok = handle_tool_call_frame(
-            {"type": "tool_call", "id": "ok2", "tool": "apply_content", "args": {}},
-            stdin_write=_valueerror,
-        )
+        ve_ok = handle_tool_call_frame({"type": "tool_call", "id": "ok2", "tool": "apply_content", "args": {}}, stdin_write=_valueerror)
     assert ve_ok is True
 
 
 def test_handle_tool_call_frame_writes_error_response():
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", side_effect=RuntimeError("boom")):
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e1", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "e1", "tool": "apply_content", "args": {}}, stdin_write=written.append)
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
     assert resp is not None
@@ -349,10 +309,7 @@ def test_handle_tool_call_frame_uno_message_skips_str():
 
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", side_effect=HostileUno()):
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e_uno", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "e_uno", "tool": "apply_content", "args": {}}, stdin_write=written.append)
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
     assert resp is not None
@@ -376,10 +333,7 @@ def test_handle_tool_call_frame_uno_message_skips_str():
 
     written_empty: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", side_effect=HostileUnoEmptyMessage()):
-        handled_empty = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e_uno_empty", "tool": "apply_content", "args": {}},
-            stdin_write=written_empty.append,
-        )
+        handled_empty = handle_tool_call_frame({"type": "tool_call", "id": "e_uno_empty", "tool": "apply_content", "args": {}}, stdin_write=written_empty.append)
     assert handled_empty is True
     resp_empty = read_pickle_frame(io.BytesIO(written_empty[0]), require_dict=True)
     assert resp_empty is not None
@@ -393,10 +347,7 @@ def test_handle_tool_call_frame_uno_message_skips_str():
 def test_handle_tool_call_frame_blank_message_uses_type_name():
     written_blank: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", side_effect=RuntimeError("")):
-        handled_blank = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e_blank", "tool": "apply_content", "args": {}},
-            stdin_write=written_blank.append,
-        )
+        handled_blank = handle_tool_call_frame({"type": "tool_call", "id": "e_blank", "tool": "apply_content", "args": {}}, stdin_write=written_blank.append)
     assert handled_blank is True
     resp_blank = read_pickle_frame(io.BytesIO(written_blank[0]), require_dict=True)
     assert resp_blank is not None
@@ -410,14 +361,8 @@ def test_handle_tool_call_frame_includes_error_code():
     from plugin.framework.errors import ToolExecutionError
 
     written: list[bytes] = []
-    with patch(
-        "plugin.scripting.host_rpc.execute_tool",
-        side_effect=ToolExecutionError("cancelled by user", code="USER_STOPPED"),
-    ):
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e2", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-        )
+    with patch("plugin.scripting.host_rpc.execute_tool", side_effect=ToolExecutionError("cancelled by user", code="USER_STOPPED")):
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "e2", "tool": "apply_content", "args": {}}, stdin_write=written.append)
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
     assert resp is not None
@@ -425,7 +370,6 @@ def test_handle_tool_call_frame_includes_error_code():
     assert resp["id"] == "e2"
     assert resp["code"] == "USER_STOPPED"
     assert "cancelled by user" in resp["message"]
-
 
 
 def test_handle_non_tool_call_returns_false():
@@ -436,10 +380,7 @@ def test_handle_non_tool_call_returns_false():
 def test_handle_tool_call_frame_rejects_non_dict_args():
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool") as mock_tool:
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "e1", "tool": "apply_content", "args": ["not", "a", "dict"]},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "e1", "tool": "apply_content", "args": ["not", "a", "dict"]}, stdin_write=written.append)
     assert handled is True
     mock_tool.assert_not_called()
     assert len(written) == 1
@@ -457,10 +398,7 @@ def test_handle_tool_call_frame_unpicklable_result():
         return lambda x: x
 
     with patch("plugin.scripting.host_rpc.execute_tool", return_value=unpicklable()):
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "u1", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "u1", "tool": "apply_content", "args": {}}, stdin_write=written.append)
     assert handled is True
     assert len(written) == 1
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
@@ -473,22 +411,15 @@ def test_handle_tool_call_frame_unpicklable_result():
 def test_rpc_call_drops_none_kwargs():
     import plugin.scripting.writeragent_api as api
 
-    with patch.dict(os.environ, {"WRITERAGENT_IS_WORKER": "1", "WRITERAGENT_COMPUTE_WORKER": "0"}), patch(
-        "plugin.framework.ipc.exchange_tool_call", return_value={}
-    ) as mock_exchange:
+    with patch.dict(os.environ, {"WRITERAGENT_IS_WORKER": "1", "WRITERAGENT_COMPUTE_WORKER": "0"}), patch("plugin.framework.ipc.exchange_tool_call", return_value={}) as mock_exchange:
         api.call_host_tool("apply_content", content=["<p>Hi</p>"], target="end", dry_run=None, regex=None)
-    mock_exchange.assert_called_once_with(
-        "apply_content",
-        {"content": ["<p>Hi</p>"], "target": "end"},
-    )
+    mock_exchange.assert_called_once_with("apply_content", {"content": ["<p>Hi</p>"], "target": "end"})
 
 
 def test_run_code_in_user_venv_forwards_python_tool_domain():
     from plugin.scripting.venv_worker import run_code_in_user_venv
 
-    with patch("plugin.scripting.venv_worker.get_worker_manager") as mock_mgr, patch(
-        "plugin.scripting.venv_worker.get_config", return_value=""
-    ):
+    with patch("plugin.scripting.venv_worker.get_worker_manager") as mock_mgr, patch("plugin.scripting.venv_worker.get_config", return_value=""):
         manager = MagicMock()
         mock_mgr.return_value = (manager, None)
         manager.execute.return_value = {"status": "ok", "result": 1}
@@ -510,16 +441,14 @@ def test_resolve_allowed_tools_indexes_and_exempt_domains():
 
 def test_handle_tool_call_frame_invalid_tool_name_type():
     written: list[bytes] = []
-    handled = handle_tool_call_frame(
-        {"type": "tool_call", "id": "1", "tool": None},
-        stdin_write=written.append,
-    )
+    handled = handle_tool_call_frame({"type": "tool_call", "id": "1", "tool": None}, stdin_write=written.append)
 
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
     assert resp is not None
     assert resp["status"] == "error"
     assert "Invalid tool_call: None" in resp["message"]
+
 
 def test_proxy_methods_by_tool_uses_tool_methods():
     from plugin.scripting.host_rpc import _proxy_methods_by_tool
@@ -539,16 +468,11 @@ def test_writeragent_api_in_process_rpc_call_preserves_error_code():
     class StoppedError(Exception):
         code = "USER_STOPPED"
 
-    with (
-        patch.dict(os.environ, {"WRITERAGENT_IS_WORKER": "0", "WRITERAGENT_COMPUTE_WORKER": "0"}),
-    ):
+    with patch.dict(os.environ, {"WRITERAGENT_IS_WORKER": "0", "WRITERAGENT_COMPUTE_WORKER": "0"}):
         from plugin.scripting.host_tool_call import set_process_role
 
         set_process_role(None)
-        with patch(
-            "plugin.scripting.host_rpc.execute_tool",
-            side_effect=StoppedError("operation stopped"),
-        ):
+        with patch("plugin.scripting.host_rpc.execute_tool", side_effect=StoppedError("operation stopped")):
             with pytest.raises(RuntimeError, match="operation stopped") as exc_info:
                 api.call_host_tool("test_tool")
             assert getattr(exc_info.value, "code", None) == "USER_STOPPED"
@@ -584,11 +508,7 @@ def test_execute_tool_copies_stop_onto_tool_context():
         patch("plugin.app.get_tools", return_value=registry),
         patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.DRAW),
     ):
-        execute_tool(
-            "export_presentation_project",
-            {"project_path": "/p"},
-            send_cancellation=scope,
-        )
+        execute_tool("export_presentation_project", {"project_path": "/p"}, send_cancellation=scope)
     tctx = registry.execute.call_args.args[1]
     assert tctx.send_cancellation is scope
     assert tctx.doc_type == "draw"
@@ -651,11 +571,7 @@ def test_handle_tool_call_frame_forwards_cancel_to_execute_tool():
     scope = SendCancellation()
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"status": "ok"}) as mock_tool:
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "fwd1", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-            cancel=scope,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "fwd1", "tool": "apply_content", "args": {}}, stdin_write=written.append, cancel=scope)
     assert handled is True
     assert mock_tool.call_args.kwargs["send_cancellation"] is scope
 
@@ -675,10 +591,7 @@ def test_handle_tool_call_frame_oversized_result_is_error_frame(monkeypatch):
     monkeypatch.setattr("plugin.scripting.host_rpc.pack_pickle_frame", mock_pack)
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"blob": "x"}):
-        handled = handle_tool_call_frame(
-            {"type": "tool_call", "id": "over1", "tool": "apply_content", "args": {}},
-            stdin_write=written.append,
-        )
+        handled = handle_tool_call_frame({"type": "tool_call", "id": "over1", "tool": "apply_content", "args": {}}, stdin_write=written.append)
     assert handled is True
     assert len(written) == 1
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
@@ -698,10 +611,7 @@ def test_handle_tool_call_frame_second_pack_failure_propagates(monkeypatch):
     written: list[bytes] = []
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"blob": "x"}):
         with pytest.raises(IpcPayloadSizeError):
-            handle_tool_call_frame(
-                {"type": "tool_call", "id": "over2", "tool": "apply_content", "args": {}},
-                stdin_write=written.append,
-            )
+            handle_tool_call_frame({"type": "tool_call", "id": "over2", "tool": "apply_content", "args": {}}, stdin_write=written.append)
 
 
 def test_handle_tool_call_frame_write_timeout_propagates():
@@ -710,10 +620,7 @@ def test_handle_tool_call_frame_write_timeout_propagates():
 
     with patch("plugin.scripting.host_rpc.execute_tool", return_value={"status": "ok"}):
         with pytest.raises(RuntimeError, match="timed out"):
-            handle_tool_call_frame(
-                {"type": "tool_call", "id": "to1", "tool": "apply_content", "args": {}},
-                stdin_write=_timeout_write,
-            )
+            handle_tool_call_frame({"type": "tool_call", "id": "to1", "tool": "apply_content", "args": {}}, stdin_write=_timeout_write)
 
 
 def test_every_domain_tool_resolves_to_a_proxy_method():
@@ -723,12 +630,7 @@ def test_every_domain_tool_resolves_to_a_proxy_method():
     methods = _proxy_methods_by_tool(api)
     assert methods["style_import"] == ("style", api.style.import_)
     assert methods["sql_query_folder"] == ("sql", api.sql.query_folder)
-    missing_or_not_callable = [
-        tool_name
-        for tool_names in api.DOMAIN_TOOLS.values()
-        for tool_name in tool_names
-        if tool_name not in methods or not callable(methods[tool_name][1])
-    ]
+    missing_or_not_callable = [tool_name for tool_names in api.DOMAIN_TOOLS.values() for tool_name in tool_names if tool_name not in methods or not callable(methods[tool_name][1])]
     assert missing_or_not_callable == []
     assert api.TOOL_METHODS["style_import"] == ("style", "import_")
     assert api.TOOL_METHODS["sql_query_folder"] == ("sql", "query_folder")
@@ -737,10 +639,7 @@ def test_every_domain_tool_resolves_to_a_proxy_method():
 def test_format_script_api_catalog_prints_identifier_safe_calls():
     import inspect
     import plugin.scripting.writeragent_api as api
-    from plugin.scripting.host_rpc import (
-        _format_script_api_catalog_cached,
-        format_script_api_catalog,
-    )
+    from plugin.scripting.host_rpc import _format_script_api_catalog_cached, format_script_api_catalog
 
     _format_script_api_catalog_cached.cache_clear()
     catalog = format_script_api_catalog(["styles", "python/sql"])
@@ -756,10 +655,7 @@ def test_format_script_api_catalog_prints_identifier_safe_calls():
 def test_wa_help_known_name_matches_prompt_catalog():
     """wa.help('shape.upsert') returns the exact signature/docstring text from the prompt catalog."""
     import plugin.scripting.writeragent_api as api
-    from plugin.scripting.host_rpc import (
-        _format_script_api_catalog_cached,
-        format_script_api_catalog,
-    )
+    from plugin.scripting.host_rpc import _format_script_api_catalog_cached, format_script_api_catalog
 
     _format_script_api_catalog_cached.cache_clear()
     catalog = format_script_api_catalog(["shapes"])
@@ -800,10 +696,7 @@ def test_wa_help_via_worker_ipc_frame():
     from plugin.scripting.host_rpc import format_script_api_help
 
     written = io.BytesIO()
-    keep_going = handle_tool_call_frame(
-        {"type": "tool_call", "id": "h1", "tool": "writeragent_help", "args": {"name": "shape.upsert"}},
-        stdin_write=written.write,
-    )
+    keep_going = handle_tool_call_frame({"type": "tool_call", "id": "h1", "tool": "writeragent_help", "args": {"name": "shape.upsert"}}, stdin_write=written.write)
     assert keep_going is True
     written.seek(0)
     reply = read_pickle_frame(written)
@@ -852,11 +745,7 @@ def test_section_and_structural_proxies_and_allowlists(monkeypatch):
     assert api.section["Intro"].column_count == 2
     api.section.read("Intro")
 
-    assert calls == [
-        ("section_list", {}),
-        ("section_get_info", {"name": "Intro"}),
-        ("section_read", {"name": "Intro"}),
-    ]
+    assert calls == [("section_list", {}), ("section_get_info", {"name": "Intro"}), ("section_read", {"name": "Intro"})]
 
 
 def test_ranges_allowlist_spans_two_namespaces():
@@ -943,11 +832,7 @@ def test_color_namespace_in_help_catalog_and_api():
 
 def test_image_get_array_in_help_and_catalog():
     import plugin.scripting.writeragent_api as api
-    from plugin.scripting.host_rpc import (
-        _format_script_api_catalog_cached,
-        format_script_api_catalog,
-        format_script_api_help,
-    )
+    from plugin.scripting.host_rpc import _format_script_api_catalog_cached, format_script_api_catalog, format_script_api_help
 
     _format_script_api_catalog_cached.cache_clear()
     help_text = api.help("image.get_array")
@@ -968,10 +853,7 @@ def test_wa_help_shape_namespace_without_live_doc_points_to_page_get_info():
 def test_format_script_api_help_prepends_shape_header_only_for_shape_and_page():
     from plugin.scripting.host_rpc import format_script_api_help
 
-    header = (
-        "Document canvas (Writer): page style 'Letter'; paper 21590 x 27940 (portrait); "
-        "margins L/R/T/B 2540/2540/2540/2540 (1/100 mm); printable area 16510 x 22860 (1/100 mm)."
-    )
+    header = "Document canvas (Writer): page style 'Letter'; paper 21590 x 27940 (portrait); margins L/R/T/B 2540/2540/2540/2540 (1/100 mm); printable area 16510 x 22860 (1/100 mm)."
     calls = 0
 
     def _provider() -> str:
@@ -1001,21 +883,13 @@ def test_wa_help_execute_tool_wires_live_shape_header(monkeypatch):
 
     monkeypatch.setattr(host_rpc, "get_ctx", lambda: object())
     monkeypatch.setattr(host_rpc, "_script_target_doc", lambda _ctx, _sid: object())
-    monkeypatch.setattr(
-        shapes_ctx,
-        "format_shapes_canvas_context",
-        MagicMock(return_value=" Document canvas (Writer): page style 'Letter'; paper 21590 x 27940."),
-    )
+    monkeypatch.setattr(shapes_ctx, "format_shapes_canvas_context", MagicMock(return_value=" Document canvas (Writer): page style 'Letter'; paper 21590 x 27940."))
 
     res = host_rpc.execute_tool("writeragent_help", {"name": "shape.upsert"})
     assert res.startswith("Document canvas (Writer): page style 'Letter';")
     assert "wa.shape.upsert(" in res
 
-    monkeypatch.setattr(
-        shapes_ctx,
-        "format_shapes_canvas_context",
-        MagicMock(side_effect=RuntimeError("ordinary UNO read failure")),
-    )
+    monkeypatch.setattr(shapes_ctx, "format_shapes_canvas_context", MagicMock(side_effect=RuntimeError("ordinary UNO read failure")))
     fallback = host_rpc.execute_tool("writeragent_help", {"name": "shape.upsert"})
     assert fallback.startswith("wa.shape.upsert(")
 

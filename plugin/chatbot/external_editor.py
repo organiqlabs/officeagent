@@ -58,12 +58,7 @@ def _popen_detached(argv: list[str]) -> None:
     if sys.platform != "win32":
         kwargs["start_new_session"] = True
     subprocess.Popen(  # noqa: S603 — argv from resolve_editor_argv only
-        argv,
-        close_fds=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        **kwargs,
+        argv, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs
     )
 
 

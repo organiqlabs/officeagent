@@ -18,20 +18,6 @@ if system == "Linux" and (machine == "x86_64" or machine == "amd64"):
     arch = os.environ.get("WRITERAGENT_ARCH", "x86-64")
     extra_compile_args.append(f"-march={arch}")
 
-extensions = [
-    Extension(
-        "writeragent_vec.pack",
-        ["src/writeragent_vec/pack.pyx"],
-        extra_compile_args=extra_compile_args,
-    )
-]
+extensions = [Extension("writeragent_vec.pack", ["src/writeragent_vec/pack.pyx"], extra_compile_args=extra_compile_args)]
 
-setup(
-    ext_modules=cythonize(
-        extensions,
-        language_level=3,
-        compiler_directives={
-            'emit_code_comments': False,
-        }
-    ),
-)
+setup(ext_modules=cythonize(extensions, language_level=3, compiler_directives={"emit_code_comments": False}))

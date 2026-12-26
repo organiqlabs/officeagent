@@ -56,14 +56,7 @@ class NotebookCodeCell:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> NotebookCodeCell:
-        return cls(
-            cell_id=str(data["cell_id"]),
-            index=int(data["index"]),
-            code_field_name=str(data["code_field_name"]),
-            execution_count=_coerce_optional_int(data.get("execution_count")),
-            output_start_bookmark=str(data.get("output_start_bookmark") or ""),
-            last_run_status=data.get("last_run_status"),
-        )
+        return cls(cell_id=str(data["cell_id"]), index=int(data["index"]), code_field_name=str(data["code_field_name"]), execution_count=_coerce_optional_int(data.get("execution_count")), output_start_bookmark=str(data.get("output_start_bookmark") or ""), last_run_status=data.get("last_run_status"))
 
 
 @dataclass
@@ -89,12 +82,7 @@ class NotebookDocState:
         if next_ec is None:
             max_ec = max((c.execution_count for c in cells if c.execution_count is not None), default=0)
             next_ec = max_ec + 1
-        return cls(
-            version=int(data.get("version") or _REGISTRY_VERSION),
-            source_path=str(data.get("source_path") or ""),
-            code_cells=cells,
-            next_execution_count=next_ec,
-        )
+        return cls(version=int(data.get("version") or _REGISTRY_VERSION), source_path=str(data.get("source_path") or ""), code_cells=cells, next_execution_count=next_ec)
 
 
 # ---------------------------------------------------------------------------
@@ -127,13 +115,7 @@ def find_cell_by_hex(state: NotebookDocState, hex_id: str) -> NotebookCodeCell |
 def new_code_cell_entry(index: int, execution_count: int | None, code_field_name: str) -> NotebookCodeCell:
     """Create a registry entry with a new stable ``cell_id`` and output bookmark name."""
     cell_id = str(uuid.uuid4())
-    return NotebookCodeCell(
-        cell_id=cell_id,
-        index=index,
-        code_field_name=code_field_name,
-        execution_count=_coerce_optional_int(execution_count),
-        output_start_bookmark=f"nb_out_{cell_id_to_hex(cell_id)}",
-    )
+    return NotebookCodeCell(cell_id=cell_id, index=index, code_field_name=code_field_name, execution_count=_coerce_optional_int(execution_count), output_start_bookmark=f"nb_out_{cell_id_to_hex(cell_id)}")
 
 
 # ---------------------------------------------------------------------------

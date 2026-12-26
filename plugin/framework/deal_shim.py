@@ -80,12 +80,7 @@ try:
 
     deal = _deal
 except ImportError:
-    deal = SimpleNamespace(
-        pre=_noop_contract,
-        post=_noop_contract,
-        ensure=_noop_contract,
-        raises=_noop_contract,
-    )
+    deal = SimpleNamespace(pre=_noop_contract, post=_noop_contract, ensure=_noop_contract, raises=_noop_contract)
 
 
 inverse_ensure = deal.ensure

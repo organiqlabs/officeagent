@@ -9,35 +9,14 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, NamedTuple
 
-from plugin.chatbot.dialogs import (
-    TabListener,
-    close_modeless_dialog,
-    dialog_model_element_names,
-    get_optional,
-    load_writeragent_dialog_detail,
-    msgbox,
-    set_control_enabled,
-    set_control_text,
-)
-from plugin.chatbot.settings_fields import (
-    apply_field_specs_result,
-    build_module_field_specs,
-    field_specs_config_values,
-    find_module_manifest,
-    populate_settings_control,
-    read_settings_control,
-)
+from plugin.chatbot.dialogs import TabListener, close_modeless_dialog, dialog_model_element_names, get_optional, load_writeragent_dialog_detail, msgbox, set_control_enabled, set_control_text
+from plugin.chatbot.settings_fields import apply_field_specs_result, build_module_field_specs, field_specs_config_values, find_module_manifest, populate_settings_control, read_settings_control
 from plugin.framework.errors import WriterAgentException, best_effort, is_disposal, suppress_disposed
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main
 from plugin.framework.send_cancellation import SendCancellation, SendCancelled
 from plugin.framework.thread_guard import main_thread_only
-from plugin.framework.uno_listeners import (
-    BaseAdjustmentListener,
-    BaseTopWindowListener,
-    BaseWindowListener,
-    CallbackListener,
-)
+from plugin.framework.uno_listeners import BaseAdjustmentListener, BaseTopWindowListener, BaseWindowListener, CallbackListener
 from plugin.framework.worker_pool import run_in_background
 
 log = logging.getLogger(__name__)
@@ -47,16 +26,7 @@ _active_dialogs: dict[str, Any] = {}
 _POSSIZE, _POS_Y = 15, 2  # com.sun.star.awt.PosSize.POSSIZE / .Y
 _SCROLL_LINE_PX = 24
 # Fraction of the dialog's growth added to (x, y, width, height) on resize.
-_PREVIEW_ANCHORS = {
-    "preview_area": (0, 0, 1, 1),
-    "sb_preview": (1, 0, 0, 1),
-    "lbl_preview_status": (0, 1, 1, 0),
-    "btn_run": (1, 1, 0, 0),
-    "btn_preview": (1, 1, 0, 0),
-    "btn_apply": (1, 1, 0, 0),
-    "btn_ok": (1, 1, 0, 0),
-    "btn_close": (1, 1, 0, 0),
-}
+_PREVIEW_ANCHORS = {"preview_area": (0, 0, 1, 1), "sb_preview": (1, 0, 0, 1), "lbl_preview_status": (0, 1, 1, 0), "btn_run": (1, 1, 0, 0), "btn_preview": (1, 1, 0, 0), "btn_apply": (1, 1, 0, 0), "btn_ok": (1, 1, 0, 0), "btn_close": (1, 1, 0, 0)}
 
 
 class PreviewImage(NamedTuple):
@@ -223,13 +193,7 @@ class ModuleConfigDialog:
     _closed: bool
     _specs: list[dict[str, Any]]
 
-    def __init__(
-        self,
-        ctx: Any,
-        module_name: str,
-        preview_job: PreviewJob | None = None,
-        run_job: RunJob | None = None,
-    ) -> None:
+    def __init__(self, ctx: Any, module_name: str, preview_job: PreviewJob | None = None, run_job: RunJob | None = None) -> None:
         self._ctx = ctx
         self._module_name = module_name
         self._preview_job: PreviewJob | None = preview_job
@@ -244,14 +208,7 @@ class ModuleConfigDialog:
 
     @classmethod
     @main_thread_only
-    def show(
-        cls,
-        ctx: Any,
-        module_name: str,
-        *,
-        preview_job: PreviewJob | None = None,
-        run_job: RunJob | None = None,
-    ) -> ModuleConfigDialog:
+    def show(cls, ctx: Any, module_name: str, *, preview_job: PreviewJob | None = None, run_job: RunJob | None = None) -> ModuleConfigDialog:
         # Re-raising a live dialog with toFront preserves unsaved edits instead of destroying it.
         existing = _active_dialogs.get(module_name)
         if existing is not None:
@@ -363,13 +320,7 @@ class ModuleConfigDialog:
 
     def _wire_buttons(self) -> None:
         assert self._dlg is not None
-        for name, callback in (
-            ("btn_run", lambda: self._start_job(self._run_job, "run")),
-            ("btn_preview", lambda: self._start_job(self._preview_job, "preview")),
-            ("btn_apply", lambda: self._apply(close=False)),
-            ("btn_ok", lambda: self._apply(close=True)),
-            ("btn_close", self.close),
-        ):
+        for name, callback in (("btn_run", lambda: self._start_job(self._run_job, "run")), ("btn_preview", lambda: self._start_job(self._preview_job, "preview")), ("btn_apply", lambda: self._apply(close=False)), ("btn_ok", lambda: self._apply(close=True)), ("btn_close", self.close)):
             btn = get_optional(self._dlg, name)
             if btn:
                 btn.addActionListener(CallbackListener(callback))
@@ -379,11 +330,7 @@ class ModuleConfigDialog:
         for field in self._specs:
             ctrl = get_optional(self._dlg, field["name"])
             if ctrl is None:
-                log.warning(
-                    "Module config dialog %s missing control %r",
-                    self._module_name,
-                    field["name"],
-                )
+                log.warning("Module config dialog %s missing control %r", self._module_name, field["name"])
                 continue
             populate_settings_control(ctrl, field)
 
@@ -416,10 +363,7 @@ class ModuleConfigDialog:
 
     def _config_values(self) -> dict[str, Any]:
         prefix = f"{self._module_name}."
-        return {
-            k.removeprefix(prefix): v
-            for k, v in field_specs_config_values(self._extract_result(), self._specs).items()
-        }
+        return {k.removeprefix(prefix): v for k, v in field_specs_config_values(self._extract_result(), self._specs).items()}
 
     def _set_status(self, text: str) -> None:
         if self._dlg is None:

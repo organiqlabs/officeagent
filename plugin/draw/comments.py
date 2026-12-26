@@ -62,31 +62,15 @@ def _annotation_xy(ann: Any) -> tuple[Any, Any]:
 
 
 def _annotations_unavailable(page_index: int) -> dict[str, Any]:
-    return make_tool_error(
-        "Page %d does not support comments (annotations)." % page_index,
-        code="ANNOTATIONS_UNAVAILABLE",
-        page=page_index,
-    )
+    return make_tool_error("Page %d does not support comments (annotations)." % page_index, code="ANNOTATIONS_UNAVAILABLE", page=page_index)
 
 
 def _comment_row(page_index: int, index: int, ann: Any) -> dict[str, Any]:
     x_val, y_val = _annotation_xy(ann)
-    return {
-        "page": page_index,
-        "index": index,
-        "author": uno_read(lambda: ann.Author, "") or "",
-        "initials": uno_read(lambda: ann.Initials, "") or "",
-        "date": _annotation_date(uno_read(lambda: ann.DateTime, None)),
-        "text": _annotation_text(ann),
-        "x": x_val,
-        "y": y_val,
-    }
+    return {"page": page_index, "index": index, "author": uno_read(lambda: ann.Author, "") or "", "initials": uno_read(lambda: ann.Initials, "") or "", "date": _annotation_date(uno_read(lambda: ann.DateTime, None)), "text": _annotation_text(ann), "x": x_val, "y": y_val}
 
 
-def _page_targets(
-    bridge: DrawBridge,
-    page_kw: Any,
-) -> tuple[list[tuple[int, Any]], int | None]:
+def _page_targets(bridge: DrawBridge, page_kw: Any) -> tuple[list[tuple[int, Any]], int | None]:
     """Build (page_index, page) pairs for one slide or the full deck."""
     if page_kw is not None:
         page, resolved = bridge.resolve_page(page_kw)
@@ -96,9 +80,7 @@ def _page_targets(
     return [(page_index, pages.getByIndex(page_index)) for page_index in range(count)], None
 
 
-def _collect_comments(
-    page_targets: list[tuple[int, Any]],
-) -> tuple[list[tuple[int, int, Any]], dict[str, Any] | None]:
+def _collect_comments(page_targets: list[tuple[int, Any]]) -> tuple[list[tuple[int, int, Any]], dict[str, Any] | None]:
     rows: list[tuple[int, int, Any]] = []
     for page_index, page in page_targets:
         if not page_supports_annotations(page):
@@ -115,33 +97,15 @@ def _list_truncation_hint(count: int, total: int, next_offset: int, *, one_page:
 
 
 def _run_page_comment_mutation(doc: Any, mutate: Any) -> dict[str, Any] | None:
-    return commit_or_rollback_mutation(
-        doc,
-        _("OfficeAgent: Page comment"),
-        mutate,
-        what="this page comment change",
-        rollback_msg=_ROLLBACK_MSG,
-    )
+    return commit_or_rollback_mutation(doc, _("OfficeAgent: Page comment"), mutate, what="this page comment change", rollback_msg=_ROLLBACK_MSG)
 
 
 class ListPageComments(ToolDrawCommentBase):
     """List comments on one or all Draw/Impress pages."""
 
     name: str | None = "page_comment_list"
-    description: str = (
-        "List comments (annotations) on Draw or Impress pages. "
-        "Omit page to scan every page; pass page for one slide. "
-        "Use offset to paginate (up to 100 per call). "
-        "Each row includes x/y as raw RealPoint2D Position values from LibreOffice (not slide mm)."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "page": page_index_param("All pages if omitted."),
-            "offset": {"type": "integer", "default": 0, "description": "Skip this many comments in deck order."},
-        },
-        "required": [],
-    }
+    description: str = "List comments (annotations) on Draw or Impress pages. Omit page to scan every page; pass page for one slide. Use offset to paginate (up to 100 per call). Each row includes x/y as raw RealPoint2D Position values from LibreOffice (not slide mm)."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": page_index_param("All pages if omitted."), "offset": {"type": "integer", "default": 0, "description": "Skip this many comments in deck order."}}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         offset = kwargs["offset"]
@@ -160,24 +124,12 @@ class ListPageComments(ToolDrawCommentBase):
         truncated = offset + _LIST_CAP < total
 
         comments = [_comment_row(p_idx, idx, ann) for p_idx, idx, ann in window]
-        result: dict[str, Any] = {
-            "status": "ok",
-            "comments": comments,
-            "count": len(comments),
-            "total": total,
-            "truncated": truncated,
-            "offset": offset,
-        }
+        result: dict[str, Any] = {"status": "ok", "comments": comments, "count": len(comments), "total": total, "truncated": truncated, "offset": offset}
         if resolved_page is not None:
             result["page"] = resolved_page
         if truncated:
             next_offset = offset + len(comments)
-            result["hint"] = _list_truncation_hint(
-                len(comments),
-                total,
-                next_offset,
-                one_page=resolved_page is not None,
-            )
+            result["hint"] = _list_truncation_hint(len(comments), total, next_offset, one_page=resolved_page is not None)
         return result
 
 
@@ -186,15 +138,7 @@ class AddPageComment(ToolDrawCommentBase):
 
     name: str | None = "page_comment_add"
     description: str = "Add a comment (annotation) on a Draw or Impress page."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "text": {"type": "string", "description": "Comment text."},
-            "page": DRAW_PAGE_PROPERTY,
-            "author": {"type": "string", "description": "Author name (optional)."},
-        },
-        "required": ["text"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"text": {"type": "string", "description": "Comment text."}, "page": DRAW_PAGE_PROPERTY, "author": {"type": "string", "description": "Author name (optional)."}}, "required": ["text"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -226,40 +170,20 @@ class AddPageComment(ToolDrawCommentBase):
                     outcome["index"] = idx
                     outcome["author"] = uno_read(lambda: new_ann.Author, "") or ""
                     return None
-            return self._tool_error(
-                "New comment was inserted but is not visible in the page enumeration.",
-                code="ANNOTATION_NOT_LISTED",
-            )
+            return self._tool_error("New comment was inserted but is not visible in the page enumeration.", code="ANNOTATION_NOT_LISTED")
 
         err = _run_page_comment_mutation(ctx.doc, mutate)
         if err is not None:
             return err
-        return {
-            "status": "ok",
-            "page": actual_idx,
-            "index": outcome["index"],
-            "text": text,
-            "author": outcome["author"],
-        }
+        return {"status": "ok", "page": actual_idx, "index": outcome["index"], "text": text, "author": outcome["author"]}
 
 
 class DeletePageComment(ToolDrawCommentBase):
     """Delete a comment by index on a Draw or Impress page."""
 
     name: str | None = "page_comment_delete"
-    description: str = (
-        "Delete a comment on a Draw or Impress page by its 0-based index "
-        "(the index field from page_comment_list on that page). "
-        "Indices shift after a delete."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "index": {"type": "integer", "description": "0-based index on the page."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["index"],
-    }
+    description: str = "Delete a comment on a Draw or Impress page by its 0-based index (the index field from page_comment_list on that page). Indices shift after a delete."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"index": {"type": "integer", "description": "0-based index on the page."}, "page": DRAW_PAGE_PROPERTY}, "required": ["index"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -274,11 +198,7 @@ class DeletePageComment(ToolDrawCommentBase):
 
         annotations = iter_page_annotations(page)
         if index >= len(annotations):
-            return self._tool_error(
-                "No comment at index %d on page %d." % (index, actual_idx),
-                code="COMMENT_NOT_FOUND",
-                hint="Call page_comment_list with page=%d to list current indices." % actual_idx,
-            )
+            return self._tool_error("No comment at index %d on page %d." % (index, actual_idx), code="COMMENT_NOT_FOUND", hint="Call page_comment_list with page=%d to list current indices." % actual_idx)
 
         target = annotations[index]
 
@@ -289,9 +209,4 @@ class DeletePageComment(ToolDrawCommentBase):
         err = _run_page_comment_mutation(ctx.doc, mutate)
         if err is not None:
             return err
-        return {
-            "status": "ok",
-            "page": actual_idx,
-            "index": index,
-            "message": "Comment deleted.",
-        }
+        return {"status": "ok", "page": actual_idx, "index": index, "message": "Comment deleted."}

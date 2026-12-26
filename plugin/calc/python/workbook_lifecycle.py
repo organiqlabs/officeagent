@@ -32,10 +32,7 @@ from typing import Any, Callable
 
 from plugin.calc.python.collabora_formula import maybe_rewrite_collabora_py_formulas
 from plugin.calc.python.doc_settings import calc_settings_for
-from plugin.calc.python.geometric_recalc import (
-    clear_in_memory_geometric_state,
-    maybe_geometric_on_document_open,
-)
+from plugin.calc.python.geometric_recalc import clear_in_memory_geometric_state, maybe_geometric_on_document_open
 from plugin.calc.python.spill import arm_spill_registry
 from plugin.calc.python.workbook_state import WorkbookState
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, is_calc
@@ -51,13 +48,7 @@ from plugin.scripting.venv_worker import reset_python_session
 
 log = logging.getLogger(__name__)
 
-__all__ = [
-    "ensure_calc_workbook_unload_resets_python",
-    "ensure_python_session_cleared_on_unload",
-    "install_global_document_event_listener",
-    "rekey_listener",
-    "reset_for_tests",
-]
+__all__ = ["ensure_calc_workbook_unload_resets_python", "ensure_python_session_cleared_on_unload", "install_global_document_event_listener", "rekey_listener", "reset_for_tests"]
 
 # Re-entrant: ensure_* holds this lock while calling note_*, and note_* /
 # _teardown take it too. A plain Lock deadlocks that same-thread re-entry.
@@ -86,11 +77,7 @@ _SAVE_PREPARE_EVENTS = frozenset({"OnPrepareSave", "OnSave", "OnSaveAs", "OnSave
 
 
 def _should_retry(res: dict[str, Any] | None) -> bool:
-    return (
-        res is not None
-        and res.get("status") == "error"
-        and res.get("code") in ("WORKER_REENTRY", "VENV_TIMEOUT")
-    )
+    return res is not None and res.get("status") == "error" and res.get("code") in ("WORKER_REENTRY", "VENV_TIMEOUT")
 
 
 class _CalcPythonUnloadListener(BaseDocumentEventListener):
@@ -100,12 +87,7 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
     _teardown_done: bool
     _extra_session_ids: set[str]
 
-    def __init__(
-        self,
-        key: str,
-        workbook_session_id: str,
-        state: WorkbookState | None = None,
-    ) -> None:
+    def __init__(self, key: str, workbook_session_id: str, state: WorkbookState | None = None) -> None:
         super().__init__()
         self._key = key
         self._workbook_session_id = workbook_session_id
@@ -152,11 +134,7 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
     def _session_has_new_listener(self, sid: str) -> bool:
         """True when another live listener owns *sid*: the workbook was reopened, or also open as another document."""
         with _LOCK:
-            return any(
-                listener is not self
-                and (listener._workbook_session_id == sid or sid in listener._extra_session_ids)
-                for listener in _LISTENERS.values()
-            )
+            return any(listener is not self and (listener._workbook_session_id == sid or sid in listener._extra_session_ids) for listener in _LISTENERS.values())
 
     def _retry_reset(self, sid: str) -> None:
         """Retry resetting a worker session that timed out or returned WORKER_REENTRY."""
@@ -182,19 +160,11 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
             log.warning("python_workbook_lifecycle: session %s still busy or timed out after retry timeout", sid)
 
     def _reset_one(self, sid: str) -> None:
-        res = reset_python_session(
-            sid,
-            timeout_sec=_UNLOAD_RESET_TIMEOUT_SEC,
-            lease_wait_sec=_UNLOAD_RESET_TIMEOUT_SEC,
-        )
+        res = reset_python_session(sid, timeout_sec=_UNLOAD_RESET_TIMEOUT_SEC, lease_wait_sec=_UNLOAD_RESET_TIMEOUT_SEC)
         if _should_retry(res):
             # A sleeping background job uses dedicated=True (AGENTS.md).
             # The retry aborts if a new listener appears for the same session (reopen).
-            run_in_background(
-                lambda: self._retry_reset(sid),
-                name="reset_python_session_retry",
-                dedicated=True,
-            )
+            run_in_background(lambda: self._retry_reset(sid), name="reset_python_session_retry", dedicated=True)
         elif res.get("status") != "ok":
             log.debug("python_workbook_lifecycle: reset on unload failed for %s: %s", sid, res.get("message"))
 
@@ -210,10 +180,7 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
         if state is not None:
             # state.clear() drops only this workbook's matrix cache; other open workbooks keep theirs.
             best_effort(state.clear, "python_workbook_lifecycle: spill state clear")
-            best_effort(
-                lambda: clear_in_memory_geometric_state(workbook_key=state.key),
-                "python_workbook_lifecycle: geometric state clear",
-            )
+            best_effort(lambda: clear_in_memory_geometric_state(workbook_key=state.key), "python_workbook_lifecycle: geometric state clear")
         self._reset_sessions(session_ids)
 
     def _teardown(self) -> None:
@@ -233,9 +200,7 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
                 # open document (e.g. the user's window), whereas a user close or
                 # File > Reload (which registers the new document before unloading the old
                 # one) must still reset.
-                session_ids = tuple(
-                    sid for sid in all_ids if sid and not self._session_has_new_listener(sid)
-                )
+                session_ids = tuple(sid for sid in all_ids if sid and not self._session_has_new_listener(sid))
             else:
                 session_ids = tuple(sid for sid in all_ids if sid)
         if self._state is not None:
@@ -243,12 +208,7 @@ class _CalcPythonUnloadListener(BaseDocumentEventListener):
         self._release_calc_state(session_ids)
 
 
-def _register(
-    doc: Any,
-    key: str,
-    factory: Callable[[], _CalcPythonUnloadListener],
-    on_existing: Callable[[_CalcPythonUnloadListener], None],
-) -> None:
+def _register(doc: Any, key: str, factory: Callable[[], _CalcPythonUnloadListener], on_existing: Callable[[_CalcPythonUnloadListener], None]) -> None:
     """Both ensure_* paths share this lock, rollback, and warning."""
     with _LOCK:
         existing = _LISTENERS.get(key)
@@ -270,12 +230,7 @@ def ensure_calc_workbook_unload_resets_python(doc: Any, *, state: WorkbookState)
     if not HAVE_UNO or doc is None:
         return
     session_id = calc_workbook_base_session_id(doc)
-    _register(
-        doc,
-        state.key,
-        lambda: _CalcPythonUnloadListener(state.key, session_id, state),
-        lambda existing: existing.note_calc_identity(session_id),
-    )
+    _register(doc, state.key, lambda: _CalcPythonUnloadListener(state.key, session_id, state), lambda existing: existing.note_calc_identity(session_id))
 
 
 def ensure_python_session_cleared_on_unload(doc: Any, session_id: str | None) -> None:
@@ -292,12 +247,7 @@ def ensure_python_session_cleared_on_unload(doc: Any, session_id: str | None) ->
         return
     uid = get_runtime_uid(doc)
     key = f"py:{uid or session_id}"
-    _register(
-        doc,
-        key,
-        lambda: _CalcPythonUnloadListener(key, session_id),
-        lambda existing: existing.note_session(session_id),
-    )
+    _register(doc, key, lambda: _CalcPythonUnloadListener(key, session_id), lambda existing: existing.note_session(session_id))
 
 
 _global_listener: Any = None
@@ -390,10 +340,7 @@ class _GlobalDocumentEventListener(BaseDocumentEventListener):
                 log.warning("geometric recalc or settings read on open failed", exc_info=True)
         if name == "OnLoadFinished" or name in _SAVE_DONE_EVENTS:
             # Lazy: Run Python Script imports this module in Writer.
-            from plugin.calc.excel_py_convert.auto_open import (
-                maybe_convert_excel_py_document,
-                maybe_export_excel_py_on_save,
-            )
+            from plugin.calc.excel_py_convert.auto_open import maybe_convert_excel_py_document, maybe_export_excel_py_on_save
 
             if name == "OnLoadFinished":
                 # Runs inline because LibreOffice sends OnLoadFinished from inside
@@ -427,10 +374,7 @@ def install_global_document_event_listener(ctx: Any) -> None:
             return
         _global_listener = listener
     try:
-        broadcaster = ctx.getServiceManager().createInstanceWithContext(
-            "com.sun.star.frame.GlobalEventBroadcaster",
-            ctx,
-        )
+        broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
         broadcaster.addDocumentEventListener(listener)
         log.debug("python_workbook_lifecycle: global document event listener attached")
     except Exception:

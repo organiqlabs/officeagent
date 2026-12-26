@@ -48,10 +48,7 @@ class _RpcHostTool(Tool):
 class RunPptMasterScript(Tool):
     name: str = "run_ppt_master_script"
     description: str = "Run an upstream ppt-master Python script under scripts/ (e.g. scripts/project_manager.py)."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "script_relative": {"type": "string", "description": "Path under scripts/, e.g. project_manager.py or source_to_md/pdf_to_md.py"},
-        "args": {"type": "array", "description": "CLI arguments after the script path.", "nullable": True},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"script_relative": {"type": "string", "description": "Path under scripts/, e.g. project_manager.py or source_to_md/pdf_to_md.py"}, "args": {"type": "array", "description": "CLI arguments after the script path.", "nullable": True}}
     output_type: str = "object"
     skip_forward_signature_validation: bool = True
 
@@ -64,9 +61,7 @@ class RunPptMasterScript(Tool):
 class ReadPptMasterWorkflowFile(Tool):
     name: str = "read_ppt_master_workflow_file"
     description: str = "Read a file under the ppt-master data root (SKILL.md, references/, workflows/)."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "relative_path": {"type": "string", "description": "e.g. references/executor-base.md"},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"relative_path": {"type": "string", "description": "e.g. references/executor-base.md"}}
     output_type: str = "object"
     skip_forward_signature_validation: bool = True
 
@@ -84,10 +79,7 @@ class ReadPptMasterWorkflowFile(Tool):
 class ReadProjectFile(Tool):
     name: str = "read_project_file"
     description: str = "Read a file inside a ppt-master project directory."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "project_path": {"type": "string", "description": "Absolute path to project folder."},
-        "relative_path": {"type": "string", "description": "Path relative to project root."},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"project_path": {"type": "string", "description": "Absolute path to project folder."}, "relative_path": {"type": "string", "description": "Path relative to project root."}}
     output_type: str = "object"
     skip_forward_signature_validation: bool = True
 
@@ -104,11 +96,7 @@ class ReadProjectFile(Tool):
 class WriteProjectFile(Tool):
     name: str = "write_project_file"
     description: str = "Write or overwrite a file inside a ppt-master project directory."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "project_path": {"type": "string", "description": "Absolute path to project folder."},
-        "relative_path": {"type": "string", "description": "Path relative to project root."},
-        "content": {"type": "string", "description": "File contents."},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"project_path": {"type": "string", "description": "Absolute path to project folder."}, "relative_path": {"type": "string", "description": "Path relative to project root."}, "content": {"type": "string", "description": "File contents."}}
     output_type: str = "object"
     skip_forward_signature_validation: bool = True
 
@@ -124,10 +112,7 @@ class WriteProjectFile(Tool):
 class ReplyToUserTool(Tool):
     name: str = "reply_to_user"
     description: str = "Continue the PPT-Master session with an HTML message to the user."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "answer": {"type": "string", "description": "HTML reply.", "nullable": True},
-        "message": {"type": "string", "description": "HTML reply.", "nullable": True},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"answer": {"type": "string", "description": "HTML reply.", "nullable": True}, "message": {"type": "string", "description": "HTML reply.", "nullable": True}}
     output_type: str = "string"
     is_final_answer_tool: bool = True
     skip_forward_signature_validation: bool = True
@@ -143,9 +128,7 @@ class ReplyToUserTool(Tool):
 class PptMasterFinishedTool(Tool):
     name: str = "ppt_master_finished"
     description: str = "End the PPT-Master session. message must be HTML."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "message": {"type": "string", "description": "HTML handoff."},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"message": {"type": "string", "description": "HTML handoff."}}
     output_type: str = "object"
     is_final_answer_tool: bool = True
     skip_forward_signature_validation: bool = True
@@ -156,45 +139,16 @@ class PptMasterFinishedTool(Tool):
 
 def _build_tools() -> list[Tool]:
     host_tools = [
-        _RpcHostTool(
-            "validate_ppt_master_project",
-            description="Check ppt-master project folder artifacts.",
-            inputs={"project_path": {"type": "string", "description": "Project directory path."}},
-        ),
-        _RpcHostTool(
-            "export_presentation_project",
-            description="Import project exports/*.pptx into active Impress/Draw document.",
-            inputs={"project_path": {"type": "string", "description": "Project directory path."}},
-        ),
-        _RpcHostTool(
-            "apply_ppt_master_template_fill",
-            description="Apply fill_plan.json to active presentation.",
-            inputs={"fill_plan_path": {"type": "string", "description": "Path to fill_plan.json."}},
-        ),
-        _RpcHostTool(
-            "apply_ppt_master_native_enhance",
-            description="Apply native enhancement from project folder.",
-            inputs={"project_path": {"type": "string", "description": "Enhancement project path."}},
-        ),
+        _RpcHostTool("validate_ppt_master_project", description="Check ppt-master project folder artifacts.", inputs={"project_path": {"type": "string", "description": "Project directory path."}}),
+        _RpcHostTool("export_presentation_project", description="Import project exports/*.pptx into active Impress/Draw document.", inputs={"project_path": {"type": "string", "description": "Project directory path."}}),
+        _RpcHostTool("apply_ppt_master_template_fill", description="Apply fill_plan.json to active presentation.", inputs={"fill_plan_path": {"type": "string", "description": "Path to fill_plan.json."}}),
+        _RpcHostTool("apply_ppt_master_native_enhance", description="Apply native enhancement from project folder.", inputs={"project_path": {"type": "string", "description": "Enhancement project path."}}),
     ]
-    return [
-        RunPptMasterScript(),
-        ReadPptMasterWorkflowFile(),
-        ReadProjectFile(),
-        WriteProjectFile(),
-        *host_tools,
-        ReplyToUserTool(),
-        PptMasterFinishedTool(),
-    ]
+    return [RunPptMasterScript(), ReadPptMasterWorkflowFile(), ReadProjectFile(), WriteProjectFile(), *host_tools, ReplyToUserTool(), PptMasterFinishedTool()]
 
 
 def _build_instructions(*, topic: str | None, ctx_block: str) -> str:
-    parts = [
-        "PPT-MASTER MODE (venv worker):\n",
-        "Follow the loaded SKILL workflow. Use scripts and project files on disk; export via host UNO tools.\n",
-        ctx_block,
-        get_chat_response_format_instructions(),
-    ]
+    parts = ["PPT-MASTER MODE (venv worker):\n", "Follow the loaded SKILL workflow. Use scripts and project files on disk; export via host UNO tools.\n", ctx_block, get_chat_response_format_instructions()]
     if topic and topic.strip():
         parts.append(f"\n[PPT-MASTER TOPIC]\n{topic.strip()}\n")
     return "\n\n".join(parts)
@@ -233,15 +187,7 @@ def run_turn(payload: dict[str, Any]) -> dict[str, Any]:
     # ppt_master_finished.
     # stdout is dup'd onto stderr here and the host quotes the stderr tail in errors,
     # so the agent console stays off.
-    agent = ToolCallingAgent(
-        tools=tools,
-        model=smol_model,
-        max_steps=max_steps,
-        instructions=instructions,
-        final_answer_tool_name="reply_to_user",
-        system_prompt_examples=get_examples_block("ppt-master"),
-        verbosity_level=LogLevel.OFF,
-    )
+    agent = ToolCallingAgent(tools=tools, model=smol_model, max_steps=max_steps, instructions=instructions, final_answer_tool_name="reply_to_user", system_prompt_examples=get_examples_block("ppt-master"), verbosity_level=LogLevel.OFF)
 
     history_text = clip_sub_agent_history(history_text)
     task = f"### CONVERSATION HISTORY:\n{history_text or 'None'}\n\n### CURRENT QUERY:\n{query}"

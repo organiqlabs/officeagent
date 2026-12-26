@@ -35,12 +35,7 @@ def writer_ctx():
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.symbolic_math.run_domain")
 def test_symbolic_math_happy_path(mock_run, mock_main_thread, mock_insert, writer_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "symbolic_simplify",
-        "latex": "2",
-        "text": "2",
-    }
+    mock_run.return_value = {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = _tool()
@@ -60,16 +55,14 @@ def test_symbolic_math_requires_helper(writer_ctx):
 
 
 def test_symbolic_math_in_python_domain():
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=None),
-        patch("plugin.writer.review_view_attachment.get_desktop", return_value=None),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=None), patch("plugin.writer.review_view_attachment.get_desktop", return_value=None):
         registry = get_tools()
     doc = MagicMock()
     doc.supportsService.return_value = True
     names = {t.name for t in registry.get_tools(doc=doc, active_domain="python", exclude_tiers=())}
     assert "math_run_symbolic" in names
     assert "python_run_script" in names
+
 
 @patch("plugin.calc.symbolic_math.insert_symbolic_result_into_writer", return_value=False)
 @patch("plugin.framework.queue_executor.main.call")
@@ -96,11 +89,7 @@ def test_symbolic_math_keeps_ipc_off_main_thread(mock_run, mock_main_thread, moc
     mock_insert.side_effect = write
 
     tool = _tool()
-    result = tool.execute_safe(
-        writer_ctx,
-        helper="symbolic_simplify",
-        params={"expression": "x"},
-    )
+    result = tool.execute_safe(writer_ctx, helper="symbolic_simplify", params={"expression": "x"})
 
     assert result["status"] == "ok"
     mock_run.assert_called_once()
@@ -114,17 +103,9 @@ def test_symbolic_math_not_offered_on_draw():
 
     tool = _tool()
     for label in ("draw", "impress"):
-        assert not tool_supports_document(
-            tool,
-            doc_type=label,
-            uno_services_supported=uno_services_for_doc_type_label(label),
-        )
+        assert not tool_supports_document(tool, doc_type=label, uno_services_supported=uno_services_for_doc_type_label(label))
     for label in ("writer", "calc"):
-        assert tool_supports_document(
-            tool,
-            doc_type=label,
-            uno_services_supported=uno_services_for_doc_type_label(label),
-        )
+        assert tool_supports_document(tool, doc_type=label, uno_services_supported=uno_services_for_doc_type_label(label))
 
 
 @pytest.mark.parametrize("doc_type", ["draw", "impress"])
@@ -133,14 +114,7 @@ def test_run_trusted_symbolic_rejects_draw(doc_type):
     from plugin.scripting.helper_domain import run_domain
 
     with pytest.raises(ToolExecutionError) as exc_info:
-        run_domain(
-            "math",
-            MagicMock(),
-            MagicMock(),
-            helper="symbolic_simplify",
-            params={"expression": "x"},
-            doc_type=doc_type,
-        )
+        run_domain("math", MagicMock(), MagicMock(), helper="symbolic_simplify", params={"expression": "x"}, doc_type=doc_type)
     assert "Writer or Calc" in str(exc_info.value)
 
 
@@ -152,13 +126,7 @@ def test_run_trusted_symbolic_rejects_non_writer_calc_without_hint(mock_main_thr
     doc = MagicMock()
     doc.supportsService.return_value = False
     with pytest.raises(ToolExecutionError) as exc_info:
-        run_domain(
-            "math",
-            MagicMock(),
-            doc,
-            helper="symbolic_simplify",
-            params={"expression": "x"},
-        )
+        run_domain("math", MagicMock(), doc, helper="symbolic_simplify", params={"expression": "x"})
     assert "Writer or Calc" in str(exc_info.value)
 
 
@@ -166,21 +134,9 @@ def test_run_trusted_symbolic_rejects_non_writer_calc_without_hint(mock_main_thr
 def test_run_trusted_symbolic_accepts_writer_without_hint(mock_client_run):
     from plugin.scripting.helper_domain import run_domain
 
-    mock_client_run.return_value = {
-        "status": "ok",
-        "helper": "symbolic_simplify",
-        "latex": "x",
-        "text": "x",
-    }
+    mock_client_run.return_value = {"status": "ok", "helper": "symbolic_simplify", "latex": "x", "text": "x"}
     doc = MagicMock()
-    result = run_domain(
-        "math",
-        MagicMock(),
-        doc,
-        helper="symbolic_simplify",
-        params={"expression": "x"},
-        doc_type="writer",
-    )
+    result = run_domain("math", MagicMock(), doc, helper="symbolic_simplify", params={"expression": "x"}, doc_type="writer")
     assert result["status"] == "ok"
     mock_client_run.assert_called_once()
 
@@ -259,12 +215,7 @@ def test_symbolic_math_accepts_numeric_zero_param(mock_run, writer_ctx):
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.symbolic_math.run_domain")
 def test_symbolic_math_calc_does_not_claim_math_inserted(mock_run, mock_main_thread, mock_insert, writer_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "symbolic_simplify",
-        "latex": "2",
-        "text": "2",
-    }
+    mock_run.return_value = {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
     writer_ctx.doc_type = "calc"
 
@@ -345,12 +296,7 @@ def test_symbolic_math_accepted_keys_match_child_signatures(mock_run, writer_ctx
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.symbolic_math.run_domain")
 def test_symbolic_math_writer_flags_recorded_insert(mock_run, mock_main_thread, _mock_insert, writer_ctx, mode):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "symbolic_simplify",
-        "latex": "2",
-        "text": "2",
-    }
+    mock_run.return_value = {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode):
@@ -369,12 +315,7 @@ def test_symbolic_math_writer_flags_recorded_insert(mock_run, mock_main_thread, 
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.symbolic_math.run_domain")
 def test_symbolic_math_writer_unrecorded_has_no_tracked(mock_run, mock_main_thread, _mock_insert, writer_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "symbolic_simplify",
-        "latex": "2",
-        "text": "2",
-    }
+    mock_run.return_value = {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     result = _tool().execute_safe(writer_ctx, helper="symbolic_simplify", params={"expression": "1+1"})

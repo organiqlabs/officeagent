@@ -25,34 +25,9 @@ from plugin.framework.uno_context import enum_has_more, get_active_document, get
 from plugin.framework.vcl_pumping import process_events_to_idle
 from plugin.notebook import form_lookup
 from plugin.notebook.cell_registry import NotebookCodeCell, NotebookDocState, find_cell_by_hex, load_registry, save_registry
-from plugin.notebook.layout import (
-    APPEND_PARAGRAPH,
-    IMAGE_OMITTED_TEXT,
-    IN_PROMPT_RE,
-    OUTPUT_IMAGE_TITLE,
-    PARAGRAPH_BREAK,
-    STYLE_MD_H1,
-    STYLE_MD_H2,
-    STYLE_NOTEBOOK_IN,
-    STYLE_NOTEBOOK_OUT,
-    doc_key,
-    format_in_prompt,
-    prepare_display_text,
-)
-from plugin.notebook.writer_importer import (
-    collapse_cr,
-    insert_run_image,
-    output_para_style,
-    paragraph_span,
-    resolve_para_style,
-    strip_ansi,
-)
-from plugin.scripting.payload_codec import (
-    find_image_payloads,
-    host_unpack_data,
-    is_only_image_payloads,
-    strip_image_payloads,
-)
+from plugin.notebook.layout import APPEND_PARAGRAPH, IMAGE_OMITTED_TEXT, IN_PROMPT_RE, OUTPUT_IMAGE_TITLE, PARAGRAPH_BREAK, STYLE_MD_H1, STYLE_MD_H2, STYLE_NOTEBOOK_IN, STYLE_NOTEBOOK_OUT, doc_key, format_in_prompt, prepare_display_text
+from plugin.notebook.writer_importer import collapse_cr, insert_run_image, output_para_style, paragraph_span, resolve_para_style, strip_ansi
+from plugin.scripting.payload_codec import find_image_payloads, host_unpack_data, is_only_image_payloads, strip_image_payloads
 from plugin.scripting.session_manager import notebook_session_id, pin_script_document, release_script_document
 from plugin.scripting.venv_worker import run_code_in_user_venv
 
@@ -167,12 +142,7 @@ def execute_code(ctx: Any, doc: Any, code: str) -> dict[str, Any]:
             # so the per-doc Event cannot flip during the pipe wait — read it once here.
             if _is_stop_requested(busy_key):
                 return {"status": "stopped", "message": "Stopped."}
-            return run_code_in_user_venv(
-                code,
-                session_id=session_id,
-                script_session_id=script_session_id,
-                cancel=get_current_send_cancellation(),
-            )
+            return run_code_in_user_venv(code, session_id=session_id, script_session_id=script_session_id, cancel=get_current_send_cancellation())
         except Exception:
             if _is_stop_requested(busy_key):
                 return {"status": "stopped", "message": "Stopped."}
@@ -438,11 +408,7 @@ def _reanchor_output_bookmark(doc: Any, cell: NotebookCodeCell) -> Any | None:
     if insert_at is None and current is not None:
         prev = doc.getText().createTextCursorByRange(current)
         if prev.gotoPreviousParagraph(False):
-            if _is_output_bookmark_home(prev, doc, cell) or _is_next_cell_boundary(
-                _para_style_name(current),
-                _paragraph_string(current),
-                resolve_para_style(doc, STYLE_NOTEBOOK_IN),
-            ):
+            if _is_output_bookmark_home(prev, doc, cell) or _is_next_cell_boundary(_para_style_name(current), _paragraph_string(current), resolve_para_style(doc, STYLE_NOTEBOOK_IN)):
                 prev.gotoEndOfParagraph(False)
                 insert_at = prev
     if insert_at is None:
@@ -577,10 +543,7 @@ def _ensure_one_spacer_before_next_cell(text: Any, cursor: Any, notebook_in: str
     nxt_text = _paragraph_string(nxt)
     if not nxt_text.strip() and not _paragraph_has_frame(nxt):
         return
-    if not (
-        _is_next_cell_boundary(_para_style_name(nxt), nxt_text, notebook_in)
-        or _paragraph_has_foreign_frame(nxt)
-    ):
+    if not (_is_next_cell_boundary(_para_style_name(nxt), nxt_text, notebook_in) or _paragraph_has_foreign_frame(nxt)):
         return
     text.insertControlCharacter(cursor, PARAGRAPH_BREAK, False)
 
@@ -820,6 +783,7 @@ def _gutter_text_cursor(text: Any, para: Any) -> Any | None:
     cursor = _leading_text_cursor(text, para)
     if cursor is not None:
         return cursor
+
     # Fallback when portion enumeration is unavailable (unit mocks): expand only
     # as far as getString() so we do not cover AS_CHARACTER positions it omits.
     def _fallback() -> Any:
@@ -845,11 +809,7 @@ def update_in_prompt(doc: Any, cell: NotebookCodeCell, execution_count: int | No
     shape = form_lookup.find_control_shape_by_name(doc, cell.code_field_name)
     cursor = text.createTextCursorByRange(shape.getAnchor()) if shape is not None else None
     if cursor is None or not cursor.gotoPreviousParagraph(False):
-        log.warning(
-            "notebook run: could not find code field %r to update In prompt for cell %d",
-            cell.code_field_name,
-            cell.index,
-        )
+        log.warning("notebook run: could not find code field %r to update In prompt for cell %d", cell.code_field_name, cell.index)
         return
     para = paragraph_span(text, cursor)
     try:
@@ -863,10 +823,7 @@ def update_in_prompt(doc: Any, cell: NotebookCodeCell, execution_count: int | No
 
 
 def _save_view_cursor(doc: Any) -> Any | None:
-    return best_effort(
-        lambda: clone_text_range(doc.getCurrentController().getViewCursor()),
-        "notebook run: save view cursor failed",
-    )
+    return best_effort(lambda: clone_text_range(doc.getCurrentController().getViewCursor()), "notebook run: save view cursor failed")
 
 
 def _restore_view_to_cell(doc: Any, cell: NotebookCodeCell, saved: Any | None = None) -> None:
@@ -999,10 +956,7 @@ def find_run_from_here_index(doc: Any, state: NotebookDocState) -> int:
         if end is None:
             continue
         found_end = True
-        cmp = best_effort(
-            lambda: int(text.compareRegionStarts(sel, end)),
-            "notebook run from here: compareRegionStarts failed",
-        )
+        cmp = best_effort(lambda: int(text.compareRegionStarts(sel, end)), "notebook run from here: compareRegionStarts failed")
         if cmp is None:
             continue
         if cmp >= 0:

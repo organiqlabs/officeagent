@@ -16,6 +16,7 @@ Usage:
   .venv/bin/python scripts/eval_2_reverse_tenant_oracle.py path/to/final_workbook.ods
   .venv/bin/python scripts/eval_2_headed.py --task reverse-tenant --score path/to/final_workbook.ods
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,10 +36,7 @@ _MIN_SCORED_CELLS = 12
 _MIN_INSTRUMENTS = 3
 _MIN_PAY_CATEGORIES = 3
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 
 # CBA excerpt / gold-workbook aliases. Do not require the letters "CBA".
 _CBA_RE = re.compile(
@@ -126,10 +124,7 @@ def _flatten_texts(sheets: dict[str, list[list[Cell]]]) -> tuple[str, int, int]:
     return "\n".join(parts), scored, husks
 
 
-def _matched_labels(
-    corpus: str,
-    labeled: tuple[tuple[str, re.Pattern[str]], ...],
-) -> list[str]:
+def _matched_labels(corpus: str, labeled: tuple[tuple[str, re.Pattern[str]], ...]) -> list[str]:
     return [label for label, pattern in labeled if pattern.search(corpus)]
 
 
@@ -139,14 +134,9 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
     names = list(sheets)
     corpus, scored_cells, husk_cells = _flatten_texts(sheets)
     if scored_cells < _MIN_SCORED_CELLS:
-        failures.append(
-            f"workbook has {scored_cells} populated cells "
-            f"(need >= {_MIN_SCORED_CELLS})"
-        )
+        failures.append(f"workbook has {scored_cells} populated cells (need >= {_MIN_SCORED_CELLS})")
     if scored_cells and husk_cells * 2 >= scored_cells:
-        failures.append(
-            f"husk-dominated workbook ({husk_cells}/{scored_cells} scored cells)"
-        )
+        failures.append(f"husk-dominated workbook ({husk_cells}/{scored_cells} scored cells)")
     if not _CBA_RE.search(corpus):
         failures.append("missing CBA / contract / payroll / wage anchors")
     if not _THEATRE_RE.search(corpus):
@@ -155,26 +145,11 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
         failures.append("missing roster / schedule labels")
     pay_categories = _matched_labels(corpus, _PAY_CATEGORY_RES)
     if len(pay_categories) < _MIN_PAY_CATEGORIES:
-        failures.append(
-            f"payroll categories {pay_categories!r} "
-            f"< {_MIN_PAY_CATEGORIES} of audit/sound check/rehearsal/"
-            "performance/premium/doubling/vacation"
-        )
+        failures.append(f"payroll categories {pay_categories!r} < {_MIN_PAY_CATEGORIES} of audit/sound check/rehearsal/performance/premium/doubling/vacation")
     instruments = _matched_labels(corpus, _INSTRUMENT_RES)
     if len(instruments) < _MIN_INSTRUMENTS:
-        failures.append(
-            f"roster instruments {instruments!r} "
-            f"< {_MIN_INSTRUMENTS} from the sample roster"
-        )
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        sheet_names=names,
-        scored_cells=scored_cells,
-        husk_cells=husk_cells,
-        pay_categories=pay_categories,
-        instruments=instruments,
-    )
+        failures.append(f"roster instruments {instruments!r} < {_MIN_INSTRUMENTS} from the sample roster")
+    return OracleResult(passed=not failures, failures=failures, sheet_names=names, scored_cells=scored_cells, husk_cells=husk_cells, pay_categories=pay_categories, instruments=instruments)
 
 
 def _first_existing(*candidates: Path) -> Path | None:
@@ -189,57 +164,28 @@ def _first_existing(*candidates: Path) -> Path | None:
     return None
 
 
-def resolve_reverse_tenant_artifacts(
-    artifact: Path,
-    *,
-    workbook: Path | None = None,
-) -> tuple[Path | None, Path | None]:
+def resolve_reverse_tenant_artifacts(artifact: Path, *, workbook: Path | None = None) -> tuple[Path | None, Path | None]:
     """Locate the Calc deliverable and optional Writer brief sibling."""
     artifact = artifact.expanduser()
     workbook_path = workbook.expanduser() if workbook is not None else None
     parent = artifact if artifact.is_dir() else artifact.parent
     if workbook_path is None:
-        if artifact.is_file() and artifact.suffix.lower() in {
-            ".ods",
-            ".xlsx",
-            ".xlsm",
-            ".xltx",
-            ".xltm",
-        }:
+        if artifact.is_file() and artifact.suffix.lower() in {".ods", ".xlsx", ".xlsm", ".xltx", ".xltm"}:
             workbook_path = artifact
         else:
-            workbook_path = _first_existing(
-                parent / "final_workbook.ods",
-                parent / "final_workbook.xlsx",
-                parent / THEATRE_CBA_ODS_NAME,
-                parent / THEATRE_CBA_XLSX_NAME,
-                *sorted(parent.glob("*.ods")),
-                *sorted(parent.glob("*.xlsx")),
-            )
-    brief = _first_existing(
-        parent / CBA_EXCERPT_ODT_NAME,
-        parent / "CBA excerpt.docx",
-        *sorted(parent.glob("CBA excerpt.*")),
-    )
+            workbook_path = _first_existing(parent / "final_workbook.ods", parent / "final_workbook.xlsx", parent / THEATRE_CBA_ODS_NAME, parent / THEATRE_CBA_XLSX_NAME, *sorted(parent.glob("*.ods")), *sorted(parent.glob("*.xlsx")))
+    brief = _first_existing(parent / CBA_EXCERPT_ODT_NAME, parent / "CBA excerpt.docx", *sorted(parent.glob("CBA excerpt.*")))
     return workbook_path, brief
 
 
 def score_workbook(path: Path | str, *, brief_present: bool = False) -> OracleResult:
     workbook = Path(path)
     if not workbook.is_file():
-        return OracleResult(
-            passed=False,
-            failures=[f"workbook not found: {workbook}"],
-            brief_present=brief_present,
-        )
+        return OracleResult(passed=False, failures=[f"workbook not found: {workbook}"], brief_present=brief_present)
     try:
         sheets = read_workbook(workbook)
     except Exception as exc:
-        return OracleResult(
-            passed=False,
-            failures=[f"cannot read workbook: {exc}"],
-            brief_present=brief_present,
-        )
+        return OracleResult(passed=False, failures=[f"cannot read workbook: {exc}"], brief_present=brief_present)
     result = score_sheets(sheets)
     result.brief_present = brief_present
     return result
@@ -262,20 +208,12 @@ def format_result(result: OracleResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "artifact",
-        type=Path,
-        help="Saved Theatre CBA workbook (.ods/.xlsx) or trial directory",
-    )
+    parser.add_argument("artifact", type=Path, help="Saved Theatre CBA workbook (.ods/.xlsx) or trial directory")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args(argv)
     workbook, brief = resolve_reverse_tenant_artifacts(args.artifact)
     if workbook is None:
-        result = OracleResult(
-            passed=False,
-            failures=[f"need a workbook under {args.artifact}"],
-            brief_present=brief is not None,
-        )
+        result = OracleResult(passed=False, failures=[f"need a workbook under {args.artifact}"], brief_present=brief is not None)
     else:
         result = score_workbook(workbook, brief_present=brief is not None)
     if args.json:

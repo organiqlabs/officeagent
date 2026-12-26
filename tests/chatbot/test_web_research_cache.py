@@ -22,11 +22,9 @@ from plugin.chatbot.web_research_cache import (
 from plugin.embeddings.embedding_client import EmbeddingBatch
 from plugin.tests.testing_utils import DisposedException
 
-SPACE_ELEVATOR_KEY_1 = (
-    "challenges concept conclusion dynamics elevator energy engineering focusing including "
-    "introduction materials physical physicists physics principles produce references requirements "
-    "sections space strength technical urls with"
-)
+SPACE_ELEVATOR_KEY_1 = "challenges concept conclusion dynamics elevator energy engineering focusing including introduction materials physical physicists physics principles produce references requirements sections space strength technical urls with"
+
+
 @pytest.fixture(autouse=True)
 def _fresh_research_fluff_cache():
     from plugin.chatbot.web_research_cache import clear_research_fluff_words_cache
@@ -121,13 +119,7 @@ def test_stem_word_serializes_shared_pure_python_stemmer():
 
 def test_space_elevator_keys_fuzzy_match_at_40_percent():
     query_stems = stem_set_from_word_key(SPACE_ELEVATOR_KEY_2, "english")
-    match = find_fuzzy_research_match(
-        query_stems,
-        [SPACE_ELEVATOR_KEY_1],
-        snowball_lang="english",
-        jaccard_min=0.40,
-        min_overlap=8,
-    )
+    match = find_fuzzy_research_match(query_stems, [SPACE_ELEVATOR_KEY_1], snowball_lang="english", jaccard_min=0.40, min_overlap=8)
     assert match is not None
     matched_key, score = match
     assert matched_key == SPACE_ELEVATOR_KEY_1
@@ -137,13 +129,7 @@ def test_space_elevator_keys_fuzzy_match_at_40_percent():
 def test_pizza_key_does_not_fuzzy_match_space_elevator():
     pizza_key = "heights madison pizza"
     query_stems = stem_set_from_word_key(pizza_key, "english")
-    match = find_fuzzy_research_match(
-        query_stems,
-        [SPACE_ELEVATOR_KEY_1],
-        snowball_lang="english",
-        jaccard_min=0.40,
-        min_overlap=8,
-    )
+    match = find_fuzzy_research_match(query_stems, [SPACE_ELEVATOR_KEY_1], snowball_lang="english", jaccard_min=0.40, min_overlap=8)
     assert match is None
 
 
@@ -223,26 +209,14 @@ def test_deep_and_shallow_fuzzy_and_embedding_stay_in_mode(tmp_path):
     _web_cache_set(embed_db, "research", pizza_shallow, "shallow pizza", 50 * 1024 * 1024)
     _web_cache_set(embed_db, "research", pizza_deep, "deep pizza", 50 * 1024 * 1024)
     # Shallow vector is a closer match. A mode-blind search would return it for both lookups.
-    store_research_cache_embeddings(
-        embed_db,
-        [
-            (pizza_shallow, "best nearby pizza", [1.0, 0.0]),
-            (pizza_deep, "best nearby pizza", [0.9, 0.1]),
-        ],
-        embedding_model="test-model",
-    )
-    with patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True), \
-         patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"), \
-         patch(
-             "plugin.embeddings.embedding_client.embed_texts",
-             return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[1.0, 0.0]], indices=[0]),
-         ):
-        shallow_embed = lookup_research_cache(
-            embed_db, "good pizza around", "english", 30, 90, 8, embedding_percent=90, ctx=object(), embedding_text="pizza around good",
-        )
-        deep_embed = lookup_research_cache(
-            embed_db, "good pizza around", "english", 30, 90, 8, embedding_percent=90, ctx=object(), embedding_text="pizza around good", mode="deep",
-        )
+    store_research_cache_embeddings(embed_db, [(pizza_shallow, "best nearby pizza", [1.0, 0.0]), (pizza_deep, "best nearby pizza", [0.9, 0.1])], embedding_model="test-model")
+    with (
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True),
+        patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"),
+        patch("plugin.embeddings.embedding_client.embed_texts", return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[1.0, 0.0]], indices=[0])),
+    ):
+        shallow_embed = lookup_research_cache(embed_db, "good pizza around", "english", 30, 90, 8, embedding_percent=90, ctx=object(), embedding_text="pizza around good")
+        deep_embed = lookup_research_cache(embed_db, "good pizza around", "english", 30, 90, 8, embedding_percent=90, ctx=object(), embedding_text="pizza around good", mode="deep")
     assert shallow_embed is not None
     assert shallow_embed[0] == "hit_embedding"
     assert shallow_embed[1] == pizza_shallow
@@ -302,12 +276,8 @@ def test_lookup_bare_key_is_english_only(tmp_path):
     _web_cache_set(db_file, "research", "paris restaurants", "english legacy", 50 * 1024 * 1024)
     _web_cache_set(db_file, "research", "french|paris restaurants", "french row", 50 * 1024 * 1024)
 
-    french = lookup_research_cache(
-        db_file, "paris restaurants", "french", max_age_days=30, jaccard_percent=100, min_overlap=99, embedding_percent=100,
-    )
-    english = lookup_research_cache(
-        db_file, "paris restaurants", "english", max_age_days=30, jaccard_percent=100, min_overlap=99, embedding_percent=100,
-    )
+    french = lookup_research_cache(db_file, "paris restaurants", "french", max_age_days=30, jaccard_percent=100, min_overlap=99, embedding_percent=100)
+    english = lookup_research_cache(db_file, "paris restaurants", "english", max_age_days=30, jaccard_percent=100, min_overlap=99, embedding_percent=100)
     assert french is not None and french[3] == "french row"
     assert english is not None and english[3] == "english legacy"
 
@@ -316,11 +286,7 @@ def test_store_embeddings_skips_row_whose_parent_was_evicted(tmp_path):
     import sqlite3
 
     db_file = str(tmp_path / "writeragent_web_cache.db")
-    store_research_cache_embeddings(
-        db_file,
-        [("english|gone", "gone", [1.0, 0.0])],
-        embedding_model="test-model",
-    )
+    store_research_cache_embeddings(db_file, [("english|gone", "gone", [1.0, 0.0])], embedding_model="test-model")
     conn = sqlite3.connect(db_file)
     try:
         count = conn.execute("SELECT COUNT(*) FROM web_cache_embeddings").fetchone()[0]
@@ -336,33 +302,21 @@ def test_resolve_research_locale_reraises_disposed_document():
         pass
 
     doc = MagicMock()
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=DisposedException("gone")),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=DisposedException("gone")):
         with pytest.raises(DisposedException):
             resolve_research_locale(None, doc)
 
     # Thread-guard teardown raises DocumentDisposedError. That name does not
     # contain DisposedException, so a name-only check would swallow it and
     # cache the run as english.
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=DocumentDisposedError("gone")),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=DocumentDisposedError("gone")):
         with pytest.raises(DocumentDisposedError):
             resolve_research_locale(None, doc)
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=RuntimeException("uno")),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=RuntimeException("uno")):
         assert resolve_research_locale(None, doc) == ("en_US", "english")
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=[AttributeError("CharLocale"), "fr_FR"]),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=[AttributeError("CharLocale"), "fr_FR"]):
         assert resolve_research_locale(None, doc) == ("fr_FR", "french")
 
 
@@ -372,15 +326,7 @@ def test_lookup_research_cache_fuzzy_hit(tmp_path):
     db_file = str(tmp_path / "writeragent_web_cache.db")
     _web_cache_set(db_file, "research", SPACE_ELEVATOR_KEY_1, "Cached elevator report", 50 * 1024 * 1024)
 
-    hit = lookup_research_cache(
-        db_file,
-        SPACE_ELEVATOR_KEY_2,
-        "english",
-        max_age_days=30,
-        jaccard_percent=40,
-        min_overlap=8,
-        embedding_percent=40,
-    )
+    hit = lookup_research_cache(db_file, SPACE_ELEVATOR_KEY_2, "english", max_age_days=30, jaccard_percent=40, min_overlap=8, embedding_percent=40)
     assert hit is not None
     event, matched_raw_key, score, cached = hit
     assert event == "hit_fuzzy"
@@ -396,10 +342,7 @@ def test_web_cache_schema_adds_embeddings_table_to_existing_db(tmp_path):
     db_file = str(tmp_path / "writeragent_web_cache.db")
     conn = sqlite3.connect(db_file)
     try:
-        conn.execute(
-            "CREATE TABLE web_cache "
-            "(kind TEXT, key TEXT, value TEXT, size INTEGER, created_at REAL, PRIMARY KEY (kind, key))"
-        )
+        conn.execute("CREATE TABLE web_cache (kind TEXT, key TEXT, value TEXT, size INTEGER, created_at REAL, PRIMARY KEY (kind, key))")
         conn.commit()
     finally:
         conn.close()
@@ -408,9 +351,7 @@ def test_web_cache_schema_adds_embeddings_table_to_existing_db(tmp_path):
 
     conn = sqlite3.connect(db_file)
     try:
-        row = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'web_cache_embeddings'"
-        ).fetchone()
+        row = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'web_cache_embeddings'").fetchone()
         columns = {col[1] for col in conn.execute("PRAGMA table_info(web_cache_embeddings)").fetchall()}
     finally:
         conn.close()
@@ -425,32 +366,14 @@ def test_lookup_research_cache_embedding_hit(tmp_path):
     raw_key = "english|best nearby pizza"
     _web_cache_set(db_file, "research", raw_key, "Cached pizza report", 50 * 1024 * 1024)
     _web_cache_set(db_file, "research", "english|space elevator physics", "Cached space report", 50 * 1024 * 1024)
-    store_research_cache_embeddings(
-        db_file,
-        [
-            (raw_key, "best nearby pizza", [1.0, 0.0]),
-            ("english|space elevator physics", "space elevator physics", [0.0, 1.0]),
-        ],
-        embedding_model="test-model",
-    )
+    store_research_cache_embeddings(db_file, [(raw_key, "best nearby pizza", [1.0, 0.0]), ("english|space elevator physics", "space elevator physics", [0.0, 1.0])], embedding_model="test-model")
 
-    with patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True), \
-         patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"), \
-         patch(
-             "plugin.embeddings.embedding_client.embed_texts",
-             return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[1.0, 0.0]], indices=[0]),
-         ) as embed_texts:
-        hit = lookup_research_cache(
-            db_file,
-            "good pizza around",
-            "english",
-            max_age_days=30,
-            jaccard_percent=60,
-            min_overlap=8,
-            embedding_percent=60,
-            ctx=object(),
-            embedding_text="pizza around good",
-        )
+    with (
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True),
+        patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"),
+        patch("plugin.embeddings.embedding_client.embed_texts", return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[1.0, 0.0]], indices=[0])) as embed_texts,
+    ):
+        hit = lookup_research_cache(db_file, "good pizza around", "english", max_age_days=30, jaccard_percent=60, min_overlap=8, embedding_percent=60, ctx=object(), embedding_text="pizza around good")
 
     embed_texts.assert_called_once()
     assert embed_texts.call_args.args[1] == ["pizza around good"]
@@ -469,25 +392,10 @@ def test_lookup_research_cache_embedding_model_mismatch_falls_back_to_jaccard(tm
 
     db_file = str(tmp_path / "writeragent_web_cache.db")
     _web_cache_set(db_file, "research", SPACE_ELEVATOR_KEY_1, "Cached elevator report", 50 * 1024 * 1024)
-    store_research_cache_embeddings(
-        db_file,
-        [(SPACE_ELEVATOR_KEY_1, SPACE_ELEVATOR_KEY_1, [1.0, 0.0])],
-        embedding_model="old-model",
-    )
+    store_research_cache_embeddings(db_file, [(SPACE_ELEVATOR_KEY_1, SPACE_ELEVATOR_KEY_1, [1.0, 0.0])], embedding_model="old-model")
 
-    with patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True), \
-         patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="new-model"), \
-         patch("plugin.embeddings.embedding_client.embed_texts") as embed_texts:
-        hit = lookup_research_cache(
-            db_file,
-            SPACE_ELEVATOR_KEY_2,
-            "english",
-            max_age_days=30,
-            jaccard_percent=40,
-            min_overlap=8,
-            embedding_percent=40,
-            ctx=object(),
-        )
+    with patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True), patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="new-model"), patch("plugin.embeddings.embedding_client.embed_texts") as embed_texts:
+        hit = lookup_research_cache(db_file, SPACE_ELEVATOR_KEY_2, "english", max_age_days=30, jaccard_percent=40, min_overlap=8, embedding_percent=40, ctx=object())
 
     embed_texts.assert_not_called()
     assert hit is not None
@@ -511,22 +419,12 @@ def test_research_cache_embedding_backfill_worker_stores_missing_vectors(tmp_pat
     with patch("plugin.embeddings.embedding_client.embed_texts", side_effect=fake_embed_texts):
         _research_cache_embedding_backfill_worker(object(), db_file, 30, "test-model")
 
-    with patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True), \
-         patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"), \
-         patch(
-             "plugin.embeddings.embedding_client.embed_texts",
-             return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[0.0, 1.0]], indices=[0]),
-         ):
-        hit = lookup_research_cache(
-            db_file,
-            "orbital tether mechanics",
-            "english",
-            max_age_days=30,
-            jaccard_percent=60,
-            min_overlap=8,
-            embedding_percent=60,
-            ctx=object(),
-        )
+    with (
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=True),
+        patch("plugin.chatbot.web_research_cache._get_embedding_model_or_none", return_value="test-model"),
+        patch("plugin.embeddings.embedding_client.embed_texts", return_value=EmbeddingBatch(model="test-model", dim=2, vectors=[[0.0, 1.0]], indices=[0])),
+    ):
+        hit = lookup_research_cache(db_file, "orbital tether mechanics", "english", max_age_days=30, jaccard_percent=60, min_overlap=8, embedding_percent=60, ctx=object())
 
     assert hit is not None
     assert hit[0] == "hit_embedding"
@@ -567,8 +465,7 @@ def test_resolve_research_locale_uses_main_thread_for_doc():
         calls.append("main")
         return fn()
 
-    with patch("plugin.framework.queue_executor.main.call", side_effect=fake_execute), \
-         patch("plugin.chatbot.web_research_cache._read_doc_char_locale", return_value=("de_DE", "german")) as read_doc:
+    with patch("plugin.framework.queue_executor.main.call", side_effect=fake_execute), patch("plugin.chatbot.web_research_cache._read_doc_char_locale", return_value=("de_DE", "german")) as read_doc:
         result_holder: list[tuple[str, str]] = []
 
         def worker():
@@ -586,17 +483,11 @@ def test_resolve_research_locale_uses_main_thread_for_doc():
 def test_resolve_research_locale_send_cancelled_falls_back():
     from plugin.framework.send_cancellation import SendCancelled
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=SendCancelled()),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=SendCancelled()):
         assert resolve_research_locale(None, MagicMock()) == ("en_US", "english")
 
 
-@pytest.mark.parametrize(
-    "snowball_lang, normalized",
-    [("french", "chere"), ("spanish", "algun"), ("portuguese", "ate")],
-)
+@pytest.mark.parametrize("snowball_lang, normalized", [("french", "chere"), ("spanish", "algun"), ("portuguese", "ate")])
 def test_fluff_normalizes_accented_stop_words(snowball_lang, normalized):
     from plugin.chatbot.web_research_cache import get_research_fluff_words
 
@@ -674,17 +565,10 @@ def test_research_cache_embedding_backfill_worker_preserves_concurrent_row_and_r
     _web_cache_set(db_file, "research", missing_key, "Cached pizza report", 50 * 1024 * 1024)
     _web_cache_set(db_file, "research", stale_key, "Cached space report", 50 * 1024 * 1024)
     # Seed a stale-hash row for stale_key (e.g. from an older key-parser version).
-    store_research_cache_embeddings(
-        db_file,
-        [(stale_key, "old stale text", [0.1, 0.9])],
-        embedding_model="test-model",
-    )
+    store_research_cache_embeddings(db_file, [(stale_key, "old stale text", [0.1, 0.9])], embedding_model="test-model")
     conn = sqlite3.connect(db_file)
     try:
-        conn.execute(
-            "UPDATE web_cache_embeddings SET embedding_text = NULL, text_hash = ? WHERE key = ?",
-            ("stale-hash", stale_key),
-        )
+        conn.execute("UPDATE web_cache_embeddings SET embedding_text = NULL, text_hash = ? WHERE key = ?", ("stale-hash", stale_key))
         conn.commit()
     finally:
         conn.close()
@@ -696,17 +580,8 @@ def test_research_cache_embedding_backfill_worker_preserves_concurrent_row_and_r
         embed_calls += 1
         # Simulate the concurrent row worker writing order-preserving text while backfill embeds.
         if embed_calls == 1:
-            store_research_cache_embeddings(
-                db_file,
-                [(missing_key, "pizza nearby best", [1.0, 0.0])],
-                embedding_model=model,
-            )
-        return EmbeddingBatch(
-            model=model,
-            dim=2,
-            vectors=[[0.0, 1.0] for _idx in texts],
-            indices=list(range(len(texts))),
-        )
+            store_research_cache_embeddings(db_file, [(missing_key, "pizza nearby best", [1.0, 0.0])], embedding_model=model)
+        return EmbeddingBatch(model=model, dim=2, vectors=[[0.0, 1.0] for _idx in texts], indices=list(range(len(texts))))
 
     wrc._EMBEDDING_BACKFILL_IN_FLIGHT.add((db_file, "test-model"))
     with patch("plugin.embeddings.embedding_client.embed_texts", side_effect=fake_embed):
@@ -717,13 +592,7 @@ def test_research_cache_embedding_backfill_worker_preserves_concurrent_row_and_r
 
     conn = sqlite3.connect(db_file)
     try:
-        rows = {
-            k: (txt, h)
-            for k, txt, h in conn.execute(
-                "SELECT key, embedding_text, text_hash FROM web_cache_embeddings WHERE embedding_model = ?",
-                ("test-model",),
-            ).fetchall()
-        }
+        rows = {k: (txt, h) for k, txt, h in conn.execute("SELECT key, embedding_text, text_hash FROM web_cache_embeddings WHERE embedding_model = ?", ("test-model",)).fetchall()}
     finally:
         conn.close()
     assert rows[missing_key][0] == "pizza nearby best"

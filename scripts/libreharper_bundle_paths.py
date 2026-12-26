@@ -18,14 +18,7 @@ LIBREHARPER_DOC_INIT = '''\
 # OfficeAgent owns the chat sidebar. LibreHarper must never ship or register
 # ChatPanelFactory / WriterAgentDeck / ChatPanelDialog (headed Impress QA:
 # LO resolved XDL into LibreHarper.oxt which has no ChatPanelDialog.xdl).
-LIBREHARPER_FORBIDDEN_CHAT_UI_MARKERS: tuple[str, ...] = (
-    "ChatPanelFactory",
-    "WriterAgentDeck",
-    "ChatPanelDialog",
-    "plugin/chatbot/panel_factory.py",
-    "registry/org/openoffice/Office/UI/Factories.xcu",
-    "registry/org/openoffice/Office/UI/Sidebar.xcu",
-)
+LIBREHARPER_FORBIDDEN_CHAT_UI_MARKERS: tuple[str, ...] = ("ChatPanelFactory", "WriterAgentDeck", "ChatPanelDialog", "plugin/chatbot/panel_factory.py", "registry/org/openoffice/Office/UI/Factories.xcu", "registry/org/openoffice/Office/UI/Sidebar.xcu")
 
 
 def is_libreharper_forbidden_chat_ui(path: str) -> bool:
@@ -151,10 +144,7 @@ def collect_libreharper_plugin_paths(base_dir: str) -> list[str]:
 def iter_libreharper_vendor_packages(vendor_dir: str) -> list[str]:
     """Return vendor/ top-level package directory names to copy into LibreHarper plugin/lib/."""
     if not os.path.isdir(vendor_dir):
-        raise FileNotFoundError(
-            "LibreHarper vendor missing required packages under %s: %s (run: make vendor)"
-            % (vendor_dir, ", ".join(sorted(LIBREHARPER_VENDOR_PACKAGES)))
-        )
+        raise FileNotFoundError("LibreHarper vendor missing required packages under %s: %s (run: make vendor)" % (vendor_dir, ", ".join(sorted(LIBREHARPER_VENDOR_PACKAGES))))
     found: list[str] = []
     for entry in sorted(os.listdir(vendor_dir)):
         if entry.endswith(".dist-info") or entry.startswith(("_", ".")):
@@ -166,10 +156,7 @@ def iter_libreharper_vendor_packages(vendor_dir: str) -> list[str]:
             found.append(entry)
     missing = sorted(LIBREHARPER_VENDOR_PACKAGES - set(found))
     if missing:
-        raise FileNotFoundError(
-            "LibreHarper vendor missing required packages under %s: %s (run: make vendor)"
-            % (vendor_dir, ", ".join(missing))
-        )
+        raise FileNotFoundError("LibreHarper vendor missing required packages under %s: %s (run: make vendor)" % (vendor_dir, ", ".join(missing)))
     return found
 
 

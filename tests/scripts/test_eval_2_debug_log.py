@@ -101,10 +101,7 @@ def test_snapshot_debug_log_returns_dest(tmp_path: Path, capsys: pytest.CaptureF
     assert f"{len(body)} bytes" in printed
 
 
-
-def test_save_eval2_debug_log_helper_prints_source_and_size(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_save_eval2_debug_log_helper_prints_source_and_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     live = tmp_path / "profile" / DEBUG_LOG_FILENAME
     live.parent.mkdir()
     live.write_text("stall-trace\n", encoding="utf-8")
@@ -118,13 +115,8 @@ def test_save_eval2_debug_log_helper_prints_source_and_size(
     assert dest.read_text(encoding="utf-8") == "stall-trace\n"
 
 
-def test_save_eval2_debug_log_helper_exits_nonzero_when_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(
-        "eval_2_debug_log.debug_log_candidates",
-        lambda: [tmp_path / "absent.log"],
-    )
+def test_save_eval2_debug_log_helper_exits_nonzero_when_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr("eval_2_debug_log.debug_log_candidates", lambda: [tmp_path / "absent.log"])
     assert save_main([str(tmp_path / "dest")]) == 1
     err = capsys.readouterr().err
     assert "Could not find writeragent_debug.log" in err

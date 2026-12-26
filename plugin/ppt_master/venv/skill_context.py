@@ -14,11 +14,7 @@ from plugin.contrib.ppt_master.skill_paths import bundled_skill_md_path, resolve
 
 _DEFAULT_SKILL_CAP = 80_000
 
-_EXTRA_FILES = (
-    "workflows/routing.md",
-    "workflows/index.md",
-    "references/artifact-ownership.md",
-)
+_EXTRA_FILES = ("workflows/routing.md", "workflows/index.md", "references/artifact-ownership.md")
 
 
 def _read_capped(path: Path, cap: int) -> str:
@@ -46,30 +42,12 @@ def load_skill_context(*, cap: int = _DEFAULT_SKILL_CAP) -> dict[str, Any]:
     root = resolve_data_root_from_env()
     skill_path = resolve_writeragent_skill_md()
     if not skill_path.is_file():
-        return {
-            "ok": False,
-            "data_root": str(root),
-            "block": (
-                "PPT-Master SKILL.md not found (bundled fork missing).\n"
-                "Configure Settings → Python → PPT-Master data path and clone upstream ppt-master."
-            ),
-        }
+        return {"ok": False, "data_root": str(root), "block": ("PPT-Master SKILL.md not found (bundled fork missing).\nConfigure Settings → Python → PPT-Master data path and clone upstream ppt-master.")}
     if not _data_root_ready(root):
-        return {
-            "ok": False,
-            "data_root": str(root),
-            "block": (
-                f"PPT-Master data root missing or incomplete: {root}\n"
-                "Configure Settings → Python → PPT-Master data path and clone upstream ppt-master."
-            ),
-        }
+        return {"ok": False, "data_root": str(root), "block": (f"PPT-Master data root missing or incomplete: {root}\nConfigure Settings → Python → PPT-Master data path and clone upstream ppt-master.")}
 
     label = "OfficeAgent fork" if skill_path.resolve() == bundled_skill_md_path().resolve() else str(skill_path.parent)
-    parts: list[str] = [
-        f"[PPT-MASTER SKILL — {label}]\n",
-        f"[scripts/data root: {root}]\n",
-        _read_capped(skill_path, cap),
-    ]
+    parts: list[str] = [f"[PPT-MASTER SKILL — {label}]\n", f"[scripts/data root: {root}]\n", _read_capped(skill_path, cap)]
     remaining = max(0, cap - sum(len(p) for p in parts))
     for rel in _EXTRA_FILES:
         if remaining <= 0:

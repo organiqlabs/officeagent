@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """GetDocumentContent tool coverage (plugin/writer/get_document_content.py). No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -23,8 +24,7 @@ def test_truncated_flag_on_get_document_content():
     from plugin.writer.get_document_content import GetDocumentContent
 
     ctx = _clean_ctx(800)
-    with patch.object(html_export, "document_to_content",
-                      return_value="<p>short</p>\n\n[... truncated ...]"):
+    with patch.object(html_export, "document_to_content", return_value="<p>short</p>\n\n[... truncated ...]"):
         res = GetDocumentContent().execute(ctx, max_chars=10)
     assert res.get("truncated") is True
     assert res.get("hint")
@@ -46,10 +46,7 @@ def test_get_document_content_surfaces_portion_walk_warning():
     def _fake_export(*_args, **kwargs):
         dest = kwargs.get("walk_warnings")
         if dest is not None:
-            dest.append(
-                "Walk stopped after 2 text portions (cap 2). Later content was not read, "
-                "so formatting may be incomplete."
-            )
+            dest.append("Walk stopped after 2 text portions (cap 2). Later content was not read, so formatting may be incomplete.")
             dest.append("Second walk warning.")
         return "<p>partial</p>"
 
@@ -89,14 +86,10 @@ def test_get_document_content_surfaces_tracked_changes():
     ctx.doc = doc
     ctx.ctx = MagicMock()
     ctx.services.get.return_value = MagicMock()
-    with patch("plugin.writer.tracking.redline_text", side_effect=["novo", "velho"]), \
-         patch("plugin.writer.html_export.document_to_content", return_value="body"):
+    with patch("plugin.writer.tracking.redline_text", side_effect=["novo", "velho"]), patch("plugin.writer.html_export.document_to_content", return_value="body"):
         res = GetDocumentContent().execute(ctx)
     assert res["status"] == "ok"
-    assert res["tracked_changes"] == [
-        {"type": "insertion", "text": "novo"},
-        {"type": "deletion", "text": "velho"},
-    ]
+    assert res["tracked_changes"] == [{"type": "insertion", "text": "novo"}, {"type": "deletion", "text": "velho"}]
     assert res["tracked_changes_total"] == 2
     assert "tracked_changes_note" in res
     assert res["tracked_changes_note"]
@@ -157,8 +150,7 @@ def test_redline_cap_reports_truncation(monkeypatch):
     ctx = MagicMock()
     ctx.doc = doc
     ctx.services.document.get_document_length.return_value = 10
-    with patch("plugin.writer.tracking.redline_text", side_effect=["one", "two"]), \
-         patch("plugin.writer.html_export.document_to_content", return_value="<p>body</p>"):
+    with patch("plugin.writer.tracking.redline_text", side_effect=["one", "two"]), patch("plugin.writer.html_export.document_to_content", return_value="<p>body</p>"):
         res = GetDocumentContent().execute(ctx)
     assert res.get("tracked_changes_truncated") is True
 
@@ -171,8 +163,7 @@ def test_inserted_image_redline_without_text_is_not_truncated():
     ctx = MagicMock()
     ctx.doc = doc
     ctx.services.document.get_document_length.return_value = 10
-    with patch("plugin.writer.tracking.redline_text", side_effect=["", ""]), \
-         patch("plugin.writer.html_export.document_to_content", return_value="<p>body</p>"):
+    with patch("plugin.writer.tracking.redline_text", side_effect=["", ""]), patch("plugin.writer.html_export.document_to_content", return_value="<p>body</p>"):
         res = GetDocumentContent().execute(ctx)
     assert "tracked_changes_truncated" not in res
     assert "insertion/deletion change(s) are listed" not in res.get("tracked_changes_note", "")
@@ -184,12 +175,7 @@ def test_range_rejects_invalid_bounds_and_max_chars():
     ctx = MagicMock()
     tool = GetDocumentContent()
     with patch("plugin.writer.html_export.document_to_content") as mock_dtc:
-        for kwargs in [
-            {"scope": "range", "start": 5, "end": 5},
-            {"scope": "range", "start": -1, "end": 5},
-            {"max_chars": 0},
-            {"max_chars": -5},
-        ]:
+        for kwargs in [{"scope": "range", "start": 5, "end": 5}, {"scope": "range", "start": -1, "end": 5}, {"max_chars": 0}, {"max_chars": -5}]:
             res = tool.execute(ctx, **kwargs)
             assert res["status"] == "error"
             assert mock_dtc.call_count == 0
@@ -219,14 +205,7 @@ def test_range_scope_without_both_offsets_is_an_error():
     mock_dtc.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        {"scope": "whole"},
-        {"max_chars": True},
-        {"scope": "range", "start": "two", "end": 4},
-    ],
-)
+@pytest.mark.parametrize("args", [{"scope": "whole"}, {"max_chars": True}, {"scope": "range", "start": "two", "end": 4}])
 def test_get_document_content_wrong_arguments_are_rejected_before_execute(args):
     from types import SimpleNamespace
 

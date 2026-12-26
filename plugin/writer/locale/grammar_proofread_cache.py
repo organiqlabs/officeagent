@@ -18,21 +18,8 @@ from plugin.framework.grammar_rule_ids import grammar_bcp47_tags_match
 from plugin.framework.uno_context import get_active_document
 from plugin.writer.locale import grammar_settings
 from .grammar_ignore_rules import IgnoreSet
-from .grammar_persistence import (
-    DocumentPersistence,
-    SentenceCacheEntry,
-    get_persistence,
-    grammar_registry,
-    persistence_for_model,
-)
-from .grammar_proofread_locale import (
-    MAX_CACHE_SIZE,
-    MAX_RECENT_INCOMPLETE_SCAN,
-    fingerprint_for_text,
-    looks_complete_sentence,
-    normalize_for_sentence_cache,
-    sentence_identity_fp,
-)
+from .grammar_persistence import DocumentPersistence, SentenceCacheEntry, get_persistence, grammar_registry, persistence_for_model
+from .grammar_proofread_locale import MAX_CACHE_SIZE, MAX_RECENT_INCOMPLETE_SCAN, fingerprint_for_text, looks_complete_sentence, normalize_for_sentence_cache, sentence_identity_fp
 from .grammar_proofread_text import normalize_errors_for_text
 
 log = logging.getLogger("writeragent.grammar")
@@ -67,15 +54,7 @@ def _clip_errors_to_canonical_length(errors: list[dict[str, Any]], canonical_len
     for e in errors:
         start = e.get("n_error_start", 0)
         length = e.get("n_error_length", 0)
-        if (
-            isinstance(start, bool)
-            or isinstance(length, bool)
-            or not isinstance(start, int)
-            or not isinstance(length, int)
-            or start < 0
-            or length < 0
-            or start > canonical_len
-        ):
+        if isinstance(start, bool) or isinstance(length, bool) or not isinstance(start, int) or not isinstance(length, int) or start < 0 or length < 0 or start > canonical_len:
             continue
         if length == 0:
             # Only an explicit zero n_error_length is an insert; an entry with no length is dropped.
@@ -110,12 +89,7 @@ def recheck_active_document_grammar(ctx: Any) -> None:
     grammar_registry.broadcast_proofread_again()
 
 
-def _populate_memory_cache_only(
-    locale_key: str,
-    sentence: str,
-    errors: list[dict[str, Any]],
-    checker_identity: str,
-) -> SentenceCacheEntry:
+def _populate_memory_cache_only(locale_key: str, sentence: str, errors: list[dict[str, Any]], checker_identity: str) -> SentenceCacheEntry:
     """Internal: populate memory cache only, no persistence, no compaction.
 
     Used by cache_get_sentence to warm cache from persistence without side effects.
@@ -152,12 +126,7 @@ def _align_persistence_identity(p: DocumentPersistence, ident: str) -> None:
                 grammar_registry.sentence_cache.pop(k, None)
 
 
-def cache_get_sentence(
-    locale_key: str,
-    sentence: str,
-    doc_id: str | None = None,
-    checker_identity: str | None = None,
-) -> list[dict[str, Any]] | None:
+def cache_get_sentence(locale_key: str, sentence: str, doc_id: str | None = None, checker_identity: str | None = None) -> list[dict[str, Any]] | None:
     """Return cached errors for this exact sentence (relative to sentence start = 0)."""
     ident = grammar_settings.checker_identity() if checker_identity is None else checker_identity
     # The key already ends in fp; one fingerprint serves both (no double SHA-256).
@@ -190,19 +159,11 @@ def cache_get_sentence(
     return None
 
 
-def cache_put_sentence(
-    locale_key: str,
-    sentence: str,
-    errors: list[dict[str, Any]],
-    doc_id: str | None = None,
-    checker_identity: str | None = None,
-) -> None:
+def cache_put_sentence(locale_key: str, sentence: str, errors: list[dict[str, Any]], doc_id: str | None = None, checker_identity: str | None = None) -> None:
     """Cache errors for this sentence text (errors must have offsets relative to sentence start)."""
     ident = grammar_settings.checker_identity() if checker_identity is None else checker_identity
     # Tier 1 (global LRU) + Tier 2 (document persistence): always warm L1; L2 when doc_id is set.
-    entry = _populate_memory_cache_only(
-        locale_key, sentence, errors, ident
-    )
+    entry = _populate_memory_cache_only(locale_key, sentence, errors, ident)
 
     if doc_id:
         p = get_persistence(doc_id)
@@ -227,28 +188,14 @@ def cache_put_sentence(
                     continue
                 if scan_count >= MAX_RECENT_INCOMPLETE_SCAN:
                     break
-                if (
-                    not other_entry.complete
-                    and len(other_entry.canonical) < len(entry.canonical)
-                    and entry.canonical.startswith(other_entry.canonical)
-                ):
+                if not other_entry.complete and len(other_entry.canonical) < len(entry.canonical) and entry.canonical.startswith(other_entry.canonical):
                     to_remove.append(k)
                 scan_count += 1
             for k in to_remove:
                 grammar_registry.sentence_cache.pop(k, None)
 
 
-def store_sentence_result(
-    ctx: Any,
-    doc_id: str,
-    locale: str,
-    text: str,
-    raw_errors: Iterable[dict[str, Any]],
-    checker_identity: str | None = None,
-    *,
-    alt_locale: str = "",
-    ignore_set: IgnoreSet | None = None,
-) -> list[dict[str, Any]]:
+def store_sentence_result(ctx: Any, doc_id: str, locale: str, text: str, raw_errors: Iterable[dict[str, Any]], checker_identity: str | None = None, *, alt_locale: str = "", ignore_set: IgnoreSet | None = None) -> list[dict[str, Any]]:
     """Normalize raw errors, cache the sentence payload, and return active (non-ignored) errors."""
     norm_errors = normalize_errors_for_text(text, raw_errors, ctx, locale)
     if ignore_set is None:

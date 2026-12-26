@@ -31,21 +31,11 @@ def test_conditional_formatting_add_validation_errors():
 
     # 1. Unknown operator rejected by schema validator; lowercase enum coerces
     for bad_op in ("INVALID_OP", "NONE"):
-        prep = prepare_tool_call(
-            tool,
-            SimpleNamespace(doc_type="calc"),
-            "conditional_formatting_add",
-            {"range": ["A1:A10"], "operator": bad_op, "style": "Result"},
-        )
+        prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "conditional_formatting_add", {"range": ["A1:A10"], "operator": bad_op, "style": "Result"})
         assert prep.error is not None
         assert prep.error["code"] == "VALIDATION_ERROR"
 
-    coerced = prepare_tool_call(
-        tool,
-        SimpleNamespace(doc_type="calc"),
-        "conditional_formatting_add",
-        {"range": ["A1:A10"], "operator": "greater", "style": "Result"},
-    )
+    coerced = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "conditional_formatting_add", {"range": ["A1:A10"], "operator": "greater", "style": "Result"})
     assert coerced.error is None
     assert coerced.kwargs["operator"] == "GREATER"
 
@@ -166,9 +156,7 @@ def test_conditional_formatting_add_operator_path():
 
     tool = calc_tool("conditional_formatting_add")
 
-    with (
-        patch("plugin.calc.conditional.CalcBridge", return_value=bridge),
-    ):
+    with patch("plugin.calc.conditional.CalcBridge", return_value=bridge):
         # 1. Standard operator -> int code and SourcePosition top-left
         res_gt = tool.execute_safe(ctx, range=["C5:C9"], operator="GREATER", formula1="5", style="Result")
         assert res_gt["status"] == "ok"
@@ -182,12 +170,7 @@ def test_conditional_formatting_add_operator_path():
         assert prop_dict["SourcePosition"].Row == 4
 
         # 2. DUPLICATE operator -> int 10 (bare string wrapped by prepare_tool_call)
-        prep = prepare_tool_call(
-            tool,
-            SimpleNamespace(doc_type="calc"),
-            "conditional_formatting_add",
-            {"range": "C5:C9", "operator": "DUPLICATE", "style": "Result"},
-        )
+        prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "conditional_formatting_add", {"range": "C5:C9", "operator": "DUPLICATE", "style": "Result"})
         assert prep.error is None
         assert prep.kwargs["range"] == ["C5:C9"]
         res_dup = tool.execute_safe(ctx, **prep.kwargs)
@@ -223,13 +206,7 @@ def test_entry_to_dict():
     entry.getStyleName.return_value = "Result"
 
     d = _entry_to_dict(entry, 0)
-    assert d == {
-        "index": 0,
-        "operator_code": 3,
-        "operator": "GREATER",
-        "formula1": "5",
-        "style": "Result",
-    }
+    assert d == {"index": 0, "operator_code": 3, "operator": "GREATER", "formula1": "5", "style": "Result"}
 
     # BETWEEN keeps formula2 even when "0"
     entry_between = MagicMock()
@@ -264,12 +241,7 @@ def test_conditional_formatting_list_used_area_and_range_handling():
         cell_range = MagicMock()
         cell_range.getPropertyValue.return_value = formats
         bridge.resolve_range_or_address.return_value = cell_range
-        prep = prepare_tool_call(
-            tool,
-            SimpleNamespace(doc_type="calc"),
-            "conditional_formatting_list",
-            {"range": "A1:D10"},
-        )
+        prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "conditional_formatting_list", {"range": "A1:D10"})
         assert prep.error is None
         assert prep.kwargs["range"] == ["A1:D10"]
         res_str = tool.execute_safe(ctx, **prep.kwargs)
@@ -382,19 +354,8 @@ def test_inline_style_reuse_reapplies_properties():
 
     tool = calc_tool("conditional_formatting_add")
     fake_fw = SimpleNamespace(BOLD=150.0, NORMAL=100.0)
-    with (
-        patch("plugin.calc.conditional.CalcBridge", return_value=bridge),
-        patch("plugin.calc.conditional.FontWeight", fake_fw),
-    ):
-        res = tool.execute_safe(
-            ctx,
-            range=["A1:A10"],
-            operator="GREATER",
-            formula1="10",
-            bg_color="#FF0000",
-            font_color="#FFFFFF",
-            bold=True,
-        )
+    with patch("plugin.calc.conditional.CalcBridge", return_value=bridge), patch("plugin.calc.conditional.FontWeight", fake_fw):
+        res = tool.execute_safe(ctx, range=["A1:A10"], operator="GREATER", formula1="10", bg_color="#FF0000", font_color="#FFFFFF", bold=True)
 
     assert res["status"] == "ok"
     assert res["style"] == style_name
@@ -424,9 +385,7 @@ def test_conditional_formatting_protected_sheet_returns_cells_protected():
     bridge.resolve_range_or_address.return_value = cell_range
 
     with patch("plugin.calc.conditional.CalcBridge", return_value=bridge):
-        res_add = calc_tool("conditional_formatting_add").execute_safe(
-            ctx, range=["A1:A5"], operator="GREATER", formula1="10", bg_color="red"
-        )
+        res_add = calc_tool("conditional_formatting_add").execute_safe(ctx, range=["A1:A5"], operator="GREATER", formula1="10", bg_color="red")
         assert res_add["status"] == "error"
         assert res_add["code"] == "CELLS_PROTECTED"
         doc.createInstance.assert_not_called()

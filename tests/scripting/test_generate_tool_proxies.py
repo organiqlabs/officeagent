@@ -15,6 +15,7 @@ try:
 except ImportError:
     pytest.skip("scripts module not available (e.g., in bundled release builds)", allow_module_level=True)
 
+
 class MockTool:
     def __init__(self, name, description, parameters, specialized_domain=None, tier="specialized", doc_types=None):
         self.name = name
@@ -28,20 +29,9 @@ class MockTool:
 def _as_tool(tool: MockTool) -> ToolBase:
     return cast("ToolBase", tool)
 
+
 def test_schema_to_signature_positional_and_keyword():
-    tool = MockTool(
-        "calc_test",
-        "Test tool description.",
-        {
-            "type": "object",
-            "properties": {
-                "req": {"type": "string"},
-                "opt": {"type": "integer", "default": 10},
-                "opt2": {"type": "boolean"}
-            },
-            "required": ["req"]
-        }
-    )
+    tool = MockTool("calc_test", "Test tool description.", {"type": "object", "properties": {"req": {"type": "string"}, "opt": {"type": "integer", "default": 10}, "opt2": {"type": "boolean"}}, "required": ["req"]})
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == ["req: str"]
     assert kw == ["opt: int = 10", "opt2: bool | None = None"]
@@ -49,18 +39,7 @@ def test_schema_to_signature_positional_and_keyword():
 
 def test_schema_to_signature_optional_bool_without_default_is_none():
     """apply_content dry_run has no schema default; True would be a silent no-op."""
-    tool = MockTool(
-        "apply_content",
-        "Insert or replace content.",
-        {
-            "type": "object",
-            "properties": {
-                "content": {"type": "array"},
-                "dry_run": {"type": "boolean"},
-            },
-            "required": ["content"],
-        },
-    )
+    tool = MockTool("apply_content", "Insert or replace content.", {"type": "object", "properties": {"content": {"type": "array"}, "dry_run": {"type": "boolean"}}, "required": ["content"]})
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == ["content: list[Any]"]
     assert kw == ["dry_run: bool | None = None"]
@@ -72,29 +51,21 @@ def test_schema_to_signature_nested_array_item_types():
         "Check nested array item annotations.",
         {
             "type": "object",
-            "properties": {
-                "colors": {"type": "array", "items": {"type": ["string", "integer"]}},
-                "ids": {"type": "array", "items": {"type": "integer"}},
-                "matrix": {"type": "array", "items": {"type": "array"}},
-                "records": {"type": "array", "items": {"type": "object"}},
-            },
+            "properties": {"colors": {"type": "array", "items": {"type": ["string", "integer"]}}, "ids": {"type": "array", "items": {"type": "integer"}}, "matrix": {"type": "array", "items": {"type": "array"}}, "records": {"type": "array", "items": {"type": "object"}}},
             "required": ["colors", "ids", "matrix", "records"],
         },
     )
     pos, kw = schema_to_signature(_as_tool(tool))
-    assert pos == [
-        "colors: list[str | int]",
-        "ids: list[int]",
-        "matrix: list[list[Any]]",
-        "records: list[dict[str, Any]]",
-    ]
+    assert pos == ["colors: list[str | int]", "ids: list[int]", "matrix: list[list[Any]]", "records: list[dict[str, Any]]"]
     assert kw == []
+
 
 def test_schema_to_signature_empty_schema():
     tool = MockTool("calc_test", "desc", {})
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == []
     assert kw == []
+
 
 def test_group_tools_by_domain():
     tools = [
@@ -115,10 +86,9 @@ def test_group_tools_by_domain():
     assert any(name == "add" for name, _ in groups["bookmark"])
     assert any(name == "get_tree" for name, _ in groups["writer"])
 
+
 def test_generate_module_output_is_valid_python():
-    tools = [
-        _as_tool(MockTool("footnote_insert", "Insert footnote.", {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}, specialized_domain="footnotes")),
-    ]
+    tools = [_as_tool(MockTool("footnote_insert", "Insert footnote.", {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}, specialized_domain="footnotes"))]
     code = generate_module(tools)
     # Should compile without error
     compile(code, "<generated>", "exec")
@@ -132,9 +102,7 @@ def test_generate_module_output_is_valid_python():
 
 def test_generate_module_ends_with_one_newline():
     """ruff W391 strips extra trailing blank lines, so the checked-in module must match the generator."""
-    tools = [
-        _as_tool(MockTool("footnote_insert", "Insert footnote.", {"type": "object", "properties": {}}, specialized_domain="footnotes")),
-    ]
+    tools = [_as_tool(MockTool("footnote_insert", "Insert footnote.", {"type": "object", "properties": {}}, specialized_domain="footnotes"))]
     code = generate_module(tools)
     assert code.endswith(")\n")
     assert not code.endswith("\n\n")
@@ -142,9 +110,7 @@ def test_generate_module_ends_with_one_newline():
 
 def test_generate_module_domain_with_slash_is_a_valid_identifier():
     """plugin/calc/base.py registers the domain "python/sql": DOMAIN_TOOLS keeps the slash key."""
-    tools = [
-        _as_tool(MockTool("sql_query_folder", "Run SQL.", {"type": "object", "properties": {"sql": {"type": "string"}}, "required": ["sql"]}, specialized_domain="python/sql")),
-    ]
+    tools = [_as_tool(MockTool("sql_query_folder", "Run SQL.", {"type": "object", "properties": {"sql": {"type": "string"}}, "required": ["sql"]}, specialized_domain="python/sql"))]
     code = generate_module(tools)
     compile(code, "<generated>", "exec")
     assert "class _SqlProxy:" in code
@@ -169,22 +135,11 @@ def test_generator_script_runs_without_libreoffice(tmp_path):
     api_path = os.path.join(repo, "plugin", "scripting", "writeragent_api.py")
     with open(api_path, encoding="utf-8") as handle:
         expected = handle.read()
-    assert result.stdout == expected, (
-        "plugin/scripting/writeragent_api.py is out of date; run `make proxy-stubs` to regenerate."
-    )
+    assert result.stdout == expected, "plugin/scripting/writeragent_api.py is out of date; run `make proxy-stubs` to regenerate."
 
 
 def test_generate_module_escapes_python_keyword_method_names():
-    tools = [
-        _as_tool(
-            MockTool(
-                "style_import",
-                "Import styles from a file.",
-                {"type": "object", "properties": {"file_path": {"type": "string"}}, "required": ["file_path"]},
-                specialized_domain="styles",
-            )
-        ),
-    ]
+    tools = [_as_tool(MockTool("style_import", "Import styles from a file.", {"type": "object", "properties": {"file_path": {"type": "string"}}, "required": ["file_path"]}, specialized_domain="styles"))]
     code = generate_module(tools)
     compile(code, "<generated>", "exec")
     assert "def import_(self, file_path: str) -> _Item:" in code
@@ -196,38 +151,19 @@ def test_generate_module_escapes_python_keyword_method_names():
 
 
 def test_generate_module_same_tool_name_twice_does_not_raise():
-    tool = _as_tool(
-        MockTool(
-            "footnote_insert",
-            "Insert footnote.",
-            {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
-            specialized_domain="footnotes",
-        )
-    )
+    tool = _as_tool(MockTool("footnote_insert", "Insert footnote.", {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}, specialized_domain="footnotes"))
     code = generate_module([tool, tool])
     compile(code, "<generated>", "exec")
+
 
 def test_method_docstring_includes_full_description_and_schema_args():
     """shape_upsert-style schema text must survive into the proxy docstring."""
     tool = MockTool(
         "shape_upsert",
-        (
-            "Create or edit a shape on a page. When filling a paper-form blank, edit by shape Name "
-            "from get_tree — draw-page index shifts when other shapes sit between fields."
-        ),
+        ("Create or edit a shape on a page. When filling a paper-form blank, edit by shape Name from get_tree — draw-page index shifts when other shapes sit between fields."),
         {
             "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["create", "edit"],
-                    "description": "Action to perform: 'create' a new shape, or 'edit' an existing one.",
-                },
-                "index": {
-                    "type": "integer",
-                    "description": "0-based index of the shape on the page (edit: pass index or name)",
-                },
-            },
+            "properties": {"action": {"type": "string", "enum": ["create", "edit"], "description": "Action to perform: 'create' a new shape, or 'edit' an existing one."}, "index": {"type": "integer", "description": "0-based index of the shape on the page (edit: pass index or name)"}},
             "required": ["action"],
         },
         specialized_domain="shapes",
@@ -250,25 +186,14 @@ def test_method_docstring_includes_full_description_and_schema_args():
 
 
 def test_method_docstring_escapes_backslashes_and_triple_quotes():
-    tool = MockTool(
-        "weird",
-        'Keep C:\\temp and """quotes""" intact.\n\nSecond paragraph.',
-        {
-            "type": "object",
-            "properties": {
-                "note": {"type": "string", "description": 'Say """hi""" and \\n'},
-            },
-            "required": ["note"],
-        },
-        doc_types=["calc"],
-    )
+    tool = MockTool("weird", 'Keep C:\\temp and """quotes""" intact.\n\nSecond paragraph.', {"type": "object", "properties": {"note": {"type": "string", "description": 'Say """hi""" and \\n'}}, "required": ["note"]}, doc_types=["calc"])
     code = generate_module([_as_tool(tool)])
     compile(code, "<generated>", "exec")
     namespace: dict[str, Any] = {}
     exec(code, namespace)
     doc = namespace["calc"].weird.__doc__
     assert doc is not None
-    assert 'C:\\temp' in doc
+    assert "C:\\temp" in doc
     assert '"""quotes"""' in doc
     assert "Second paragraph." in doc
     assert 'Say """hi""" and \\n.' in doc
@@ -277,10 +202,7 @@ def test_method_docstring_escapes_backslashes_and_triple_quotes():
 def test_group_tools_drops_sidebar_chat_domains():
     from scripts.generate_tool_proxies import API_EXCLUDED_DOMAINS
 
-    tools = [
-        _as_tool(MockTool(f"{domain}_tool", "desc", {}, specialized_domain=domain))
-        for domain in API_EXCLUDED_DOMAINS
-    ]
+    tools = [_as_tool(MockTool(f"{domain}_tool", "desc", {}, specialized_domain=domain)) for domain in API_EXCLUDED_DOMAINS]
     tools.append(_as_tool(MockTool("footnote_insert", "Insert footnote.", {}, specialized_domain="footnotes")))
     tools.append(_as_tool(MockTool("shape_upsert", "Create or edit a shape.", {}, specialized_domain="shapes")))
     groups = group_tools(tools)
@@ -309,36 +231,8 @@ def test_group_tools_drops_llm_orchestration_tools():
     """
     from scripts.generate_tool_proxies import API_EXCLUDED_TOOLS
 
-    tools = [
-        _as_tool(
-            MockTool(
-                name,
-                "Orchestrate a specialized toolset.",
-                {
-                    "type": "object",
-                    "properties": {"task": {"type": "string"}},
-                    "required": ["task"],
-                },
-                specialized_domain=None,
-                tier="core",
-            )
-        )
-        for name in sorted(API_EXCLUDED_TOOLS)
-    ]
-    tools.append(
-        _as_tool(
-            MockTool(
-                "table_apply_filter",
-                "Hide rows. delegate_to_subagent(domain='sheets').",
-                {
-                    "type": "object",
-                    "properties": {"range": {"type": "array", "items": {"type": "string"}}},
-                    "required": ["range"],
-                },
-                specialized_domain="sheets",
-            )
-        )
-    )
+    tools = [_as_tool(MockTool(name, "Orchestrate a specialized toolset.", {"type": "object", "properties": {"task": {"type": "string"}}, "required": ["task"]}, specialized_domain=None, tier="core")) for name in sorted(API_EXCLUDED_TOOLS)]
+    tools.append(_as_tool(MockTool("table_apply_filter", "Hide rows. delegate_to_subagent(domain='sheets').", {"type": "object", "properties": {"range": {"type": "array", "items": {"type": "string"}}}, "required": ["range"]}, specialized_domain="sheets")))
     groups = group_tools(tools)
     emitted = [tool.name for entries in groups.values() for _short, tool in entries]
     for name in API_EXCLUDED_TOOLS:
@@ -398,22 +292,13 @@ def test_check_api_domains_rejects(bad_domain):
 
 
 def test_rule_collision_raises():
-    tools = [
-        _as_tool(MockTool("style_import", "desc", {}, specialized_domain="styles")),
-        _as_tool(MockTool("style_import_", "desc", {}, specialized_domain="styles")),
-    ]
-    with pytest.raises(
-        ValueError,
-        match=r"proxy method style\.import_ is produced by both",
-    ):
+    tools = [_as_tool(MockTool("style_import", "desc", {}, specialized_domain="styles")), _as_tool(MockTool("style_import_", "desc", {}, specialized_domain="styles"))]
+    with pytest.raises(ValueError, match=r"proxy method style\.import_ is produced by both"):
         generate_module(tools)
 
 
 def test_domain_tools_key_is_specialized_domain():
-    tools = [
-        _as_tool(MockTool("sort_range", "Sort.", {}, specialized_domain="ranges", doc_types=["calc"])),
-        _as_tool(MockTool("named_range_add", "Add.", {}, specialized_domain="ranges", doc_types=["calc"])),
-    ]
+    tools = [_as_tool(MockTool("sort_range", "Sort.", {}, specialized_domain="ranges", doc_types=["calc"])), _as_tool(MockTool("named_range_add", "Add.", {}, specialized_domain="ranges", doc_types=["calc"]))]
     code = generate_module(tools)
     compile(code, "<generated>", "exec")
     ns: dict[str, Any] = {}
@@ -424,19 +309,7 @@ def test_domain_tools_key_is_specialized_domain():
 
 
 def test_range_schema_becomes_range_name_python_param():
-    tool = MockTool(
-        "read_range",
-        "Read cells.",
-        {
-            "type": "object",
-            "properties": {
-                "range": {"type": "array", "items": {"type": "string"}},
-                "format": {"type": "string", "enum": ["rows", "cells"], "default": "rows"},
-            },
-            "required": ["range"],
-        },
-        doc_types=["calc"],
-    )
+    tool = MockTool("read_range", "Read cells.", {"type": "object", "properties": {"range": {"type": "array", "items": {"type": "string"}}, "format": {"type": "string", "enum": ["rows", "cells"], "default": "rows"}}, "required": ["range"]}, doc_types=["calc"])
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == ["range_name: list[str]"]
     assert kw == ["format: str = 'rows'"]
@@ -448,19 +321,7 @@ def test_range_schema_becomes_range_name_python_param():
 
 def test_schema_to_signature_parameterizes_object_and_array():
     """Bare dict/list would trip reportMissingTypeArgument; generated proxies stay parameterized."""
-    tool = MockTool(
-        "calc_test",
-        "desc",
-        {
-            "type": "object",
-            "properties": {
-                "props": {"type": "object"},
-                "names": {"type": "array", "items": {"type": "string"}},
-                "rows": {"type": "array"},
-            },
-            "required": ["props", "names", "rows"],
-        },
-    )
+    tool = MockTool("calc_test", "desc", {"type": "object", "properties": {"props": {"type": "object"}, "names": {"type": "array", "items": {"type": "string"}}, "rows": {"type": "array"}}, "required": ["props", "names", "rows"]})
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == ["props: dict[str, Any]", "names: list[str]", "rows: list[Any]"]
     assert kw == []
@@ -474,10 +335,7 @@ def test_rpc_call_logic_in_generated_code():
 
 
 def test_tool_methods_and_all_in_generated_code():
-    tools = [
-        _as_tool(MockTool("shape_upsert", "Upsert shape.", {}, specialized_domain="shapes")),
-        _as_tool(MockTool("read_range", "Read cell range.", {}, specialized_domain="ranges", doc_types=["calc"])),
-    ]
+    tools = [_as_tool(MockTool("shape_upsert", "Upsert shape.", {}, specialized_domain="shapes")), _as_tool(MockTool("read_range", "Read cell range.", {}, specialized_domain="ranges", doc_types=["calc"]))]
     code = generate_module(tools)
     ns: dict[str, Any] = {}
     exec(code, ns)
@@ -561,34 +419,13 @@ def test_method_docstring_trailing_quote_compiles():
 
 @pytest.mark.parametrize("bad_key", ["self", "foo-bar", "1x"])
 def test_invalid_parameter_name_raises(bad_key):
-    tool = MockTool(
-        "bad",
-        "desc",
-        {
-            "type": "object",
-            "properties": {bad_key: {"type": "string"}},
-            "required": [bad_key],
-        },
-        doc_types=["calc"],
-    )
+    tool = MockTool("bad", "desc", {"type": "object", "properties": {bad_key: {"type": "string"}}, "required": [bad_key]}, doc_types=["calc"])
     with pytest.raises(ValueError, match=rf"Invalid parameter name {bad_key!r} in tool 'bad'"):
         generate_module([_as_tool(tool)])
 
 
 def test_keyword_parameter_compiles_and_uses_splat():
-    tool = MockTool(
-        "keyword",
-        "desc",
-        {
-            "type": "object",
-            "properties": {
-                "class": {"type": "string"},
-                "reg": {"type": "integer"},
-            },
-            "required": ["class"],
-        },
-        doc_types=["calc"],
-    )
+    tool = MockTool("keyword", "desc", {"type": "object", "properties": {"class": {"type": "string"}, "reg": {"type": "integer"}}, "required": ["class"]}, doc_types=["calc"])
     code = generate_module([_as_tool(tool)])
     compile(code, "<generated>", "exec")
     assert "def keyword(self, class_: str, *, reg: int | None = None) -> _Item:" in code
@@ -596,17 +433,7 @@ def test_keyword_parameter_compiles_and_uses_splat():
 
 
 def test_default_none_emits_optional_annotation():
-    tool = MockTool(
-        "test",
-        "desc",
-        {
-            "type": "object",
-            "properties": {
-                "val": {"type": "string", "default": None},
-            },
-        },
-        doc_types=["calc"],
-    )
+    tool = MockTool("test", "desc", {"type": "object", "properties": {"val": {"type": "string", "default": None}}}, doc_types=["calc"])
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == []
     assert kw == ["val: str | None = None"]
@@ -616,18 +443,7 @@ def test_default_none_emits_optional_annotation():
 
 
 def test_union_array_string_type_emits_union_annotation():
-    tool = MockTool(
-        "apply_content",
-        "desc",
-        {
-            "type": "object",
-            "properties": {
-                "content": {"type": ["array", "string"], "items": {"type": "string"}},
-            },
-            "required": ["content"],
-        },
-        doc_types=["writer"],
-    )
+    tool = MockTool("apply_content", "desc", {"type": "object", "properties": {"content": {"type": ["array", "string"], "items": {"type": "string"}}}, "required": ["content"]}, doc_types=["writer"])
     pos, kw = schema_to_signature(_as_tool(tool))
     assert pos == ["content: list[str] | str"]
     code = generate_module([_as_tool(tool)])
@@ -636,33 +452,9 @@ def test_union_array_string_type_emits_union_annotation():
 
 
 def test_proxy_qualifies_list_annotation_when_list_method_present():
-    chart_upsert = MockTool(
-        "chart_upsert",
-        "Upsert chart.",
-        {
-            "type": "object",
-            "properties": {
-                "headers": {"type": "array", "items": {"type": "string"}},
-            },
-        },
-        specialized_domain="charts",
-    )
-    chart_list = MockTool(
-        "chart_list",
-        "List charts.",
-        {"type": "object", "properties": {}},
-        specialized_domain="charts",
-    )
-    no_list = MockTool(
-        "footnote_add",
-        "Add footnote.",
-        {
-            "type": "object",
-            "properties": {"tags": {"type": "array", "items": {"type": "string"}}},
-            "required": ["tags"],
-        },
-        specialized_domain="footnotes",
-    )
+    chart_upsert = MockTool("chart_upsert", "Upsert chart.", {"type": "object", "properties": {"headers": {"type": "array", "items": {"type": "string"}}}}, specialized_domain="charts")
+    chart_list = MockTool("chart_list", "List charts.", {"type": "object", "properties": {}}, specialized_domain="charts")
+    no_list = MockTool("footnote_add", "Add footnote.", {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}, "required": ["tags"]}, specialized_domain="footnotes")
     code = generate_module([_as_tool(chart_upsert), _as_tool(chart_list), _as_tool(no_list)])
     compile(code, "<generated>", "exec")
     assert "headers: builtins.list[str]" in code
@@ -687,10 +479,7 @@ def test_atomic_write_skips_rewrite_when_unchanged(tmp_path):
 
 
 def test_duplicate_tool_name_fails_generation():
-    tools = [
-        _as_tool(MockTool("get_tree", "Writer tree.", {}, doc_types=["writer"])),
-        _as_tool(MockTool("get_tree", "Draw tree.", {}, doc_types=["draw"])),
-    ]
+    tools = [_as_tool(MockTool("get_tree", "Writer tree.", {}, doc_types=["writer"])), _as_tool(MockTool("get_tree", "Draw tree.", {}, doc_types=["draw"]))]
     with pytest.raises(ValueError, match="duplicate tool name 'get_tree'"):
         generate_module(tools)
 
@@ -735,21 +524,9 @@ def test_main_exits_nonzero_when_module_load_fails_on_duplicate_name(monkeypatch
 
     real_import = importlib.import_module
     real_isdir = os.path.isdir
-    monkeypatch.setattr(
-        importlib,
-        "import_module",
-        lambda name, *a, **kw: pkg_a if name == "plugin._dup_a" else pkg_b if name == "plugin._dup_b" else real_import(name, *a, **kw),
-    )
-    monkeypatch.setattr(
-        os.path,
-        "isdir",
-        lambda p: True if p.endswith(("_dup_a", "_dup_b")) else real_isdir(p),
-    )
-    monkeypatch.setattr(
-        ModuleLoader,
-        "load_manifest",
-        staticmethod(lambda: [{"name": "_dup_a", "package": "_dup_a", "deps": []}, {"name": "_dup_b", "package": "_dup_b", "deps": []}]),
-    )
+    monkeypatch.setattr(importlib, "import_module", lambda name, *a, **kw: pkg_a if name == "plugin._dup_a" else pkg_b if name == "plugin._dup_b" else real_import(name, *a, **kw))
+    monkeypatch.setattr(os.path, "isdir", lambda p: True if p.endswith(("_dup_a", "_dup_b")) else real_isdir(p))
+    monkeypatch.setattr(ModuleLoader, "load_manifest", staticmethod(lambda: [{"name": "_dup_a", "package": "_dup_a", "deps": []}, {"name": "_dup_b", "package": "_dup_b", "deps": []}]))
     monkeypatch.setattr(ModuleLoader, "failed_modules", [])
     monkeypatch.setattr("plugin.main.bind", lambda: None)
 
@@ -788,30 +565,9 @@ def _exec_generated_proxy(tools: list[ToolBase], handler):
 def _bookmark_tools() -> list[ToolBase]:
     return [
         _as_tool(MockTool("bookmark_list", "List bookmarks.", {"type": "object", "properties": {}}, specialized_domain="bookmarks")),
-        _as_tool(
-            MockTool(
-                "bookmark_get",
-                "Get bookmark.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-                specialized_domain="bookmarks",
-            )
-        ),
-        _as_tool(
-            MockTool(
-                "bookmark_delete",
-                "Delete bookmark.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-                specialized_domain="bookmarks",
-            )
-        ),
-        _as_tool(
-            MockTool(
-                "bookmark_create",
-                "Create bookmark.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-                specialized_domain="bookmarks",
-            )
-        ),
+        _as_tool(MockTool("bookmark_get", "Get bookmark.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, specialized_domain="bookmarks")),
+        _as_tool(MockTool("bookmark_delete", "Delete bookmark.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, specialized_domain="bookmarks")),
+        _as_tool(MockTool("bookmark_create", "Create bookmark.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, specialized_domain="bookmarks")),
     ]
 
 
@@ -853,12 +609,7 @@ def test_collection_namespace_is_a_container():
     assert not hasattr(bm, "delete")
 
     assert bm.create("C") == {"name": "C"}
-    assert ns["TOOL_METHODS"] == {
-        "bookmark_list": ("bookmark", "__iter__"),
-        "bookmark_get": ("bookmark", "__getitem__"),
-        "bookmark_delete": ("bookmark", "__delitem__"),
-        "bookmark_create": ("bookmark", "create"),
-    }
+    assert ns["TOOL_METHODS"] == {"bookmark_list": ("bookmark", "__iter__"), "bookmark_get": ("bookmark", "__getitem__"), "bookmark_delete": ("bookmark", "__delitem__"), "bookmark_create": ("bookmark", "create")}
 
 
 def test_collection_error_for_present_name_raises_runtime_error_with_code():
@@ -891,17 +642,7 @@ def test_collection_error_for_present_name_raises_runtime_error_with_code():
 
 
 def test_collection_without_get_tool_reads_item_from_list():
-    tools = [
-        _as_tool(MockTool("sheet_list", "List sheets.", {"type": "object", "properties": {}}, specialized_domain="sheets")),
-        _as_tool(
-            MockTool(
-                "sheet_delete",
-                "Delete sheet.",
-                {"type": "object", "properties": {"sheet": {"type": "string"}}, "required": ["sheet"]},
-                specialized_domain="sheets",
-            )
-        ),
-    ]
+    tools = [_as_tool(MockTool("sheet_list", "List sheets.", {"type": "object", "properties": {}}, specialized_domain="sheets")), _as_tool(MockTool("sheet_delete", "Delete sheet.", {"type": "object", "properties": {"sheet": {"type": "string"}}, "required": ["sheet"]}, specialized_domain="sheets"))]
 
     def _handler(tool: str, kwargs: dict[str, object]):
         if tool == "sheet_list":
@@ -926,21 +667,7 @@ def test_collection_without_get_tool_reads_item_from_list():
 def test_collection_with_confirm_delete_emits_method_and_delitem():
     tools = [
         _as_tool(MockTool("sheet_list", "List sheets.", {"type": "object", "properties": {}}, specialized_domain="sheets")),
-        _as_tool(
-            MockTool(
-                "sheet_delete",
-                "Delete sheet.",
-                {
-                    "type": "object",
-                    "properties": {
-                        "sheet": {"type": "string"},
-                        "confirm": {"type": "boolean", "default": False},
-                    },
-                    "required": ["sheet"],
-                },
-                specialized_domain="sheets",
-            )
-        ),
+        _as_tool(MockTool("sheet_delete", "Delete sheet.", {"type": "object", "properties": {"sheet": {"type": "string"}, "confirm": {"type": "boolean", "default": False}}, "required": ["sheet"]}, specialized_domain="sheets")),
     ]
 
     def _handler(tool: str, kwargs: dict[str, object]):
@@ -966,21 +693,7 @@ def test_collection_with_confirm_delete_emits_method_and_delitem():
 def test_collection_delitem_preserves_refs_would_break_for_case_mismatched_key():
     tools = [
         _as_tool(MockTool("sheet_list", "List sheets.", {"type": "object", "properties": {}}, specialized_domain="sheets")),
-        _as_tool(
-            MockTool(
-                "sheet_delete",
-                "Delete sheet.",
-                {
-                    "type": "object",
-                    "properties": {
-                        "sheet": {"type": "string"},
-                        "confirm": {"type": "boolean", "default": False},
-                    },
-                    "required": ["sheet"],
-                },
-                specialized_domain="sheets",
-            )
-        ),
+        _as_tool(MockTool("sheet_delete", "Delete sheet.", {"type": "object", "properties": {"sheet": {"type": "string"}, "confirm": {"type": "boolean", "default": False}}, "required": ["sheet"]}, specialized_domain="sheets")),
     ]
 
     def _handler(tool: str, kwargs: dict[str, object]):
@@ -1000,26 +713,8 @@ def test_collection_delitem_preserves_refs_would_break_for_case_mismatched_key()
 
 def test_collection_drops_optional_arguments():
     tools = [
-        _as_tool(
-            MockTool(
-                "pivot_table_list",
-                "List pivots.",
-                {"type": "object", "properties": {"sheet": {"type": "string"}}},
-                specialized_domain="pivot_tables",
-            )
-        ),
-        _as_tool(
-            MockTool(
-                "pivot_table_delete",
-                "Delete pivot.",
-                {
-                    "type": "object",
-                    "properties": {"name": {"type": "string"}, "sheet": {"type": "string"}},
-                    "required": ["name"],
-                },
-                specialized_domain="pivot_tables",
-            )
-        ),
+        _as_tool(MockTool("pivot_table_list", "List pivots.", {"type": "object", "properties": {"sheet": {"type": "string"}}}, specialized_domain="pivot_tables")),
+        _as_tool(MockTool("pivot_table_delete", "Delete pivot.", {"type": "object", "properties": {"name": {"type": "string"}, "sheet": {"type": "string"}}, "required": ["name"]}, specialized_domain="pivot_tables")),
     ]
 
     def _handler(tool: str, kwargs: dict[str, object]):
@@ -1043,53 +738,16 @@ def test_collection_drops_optional_arguments():
         # No delete tool
         [MockTool("bookmark_list", "List.", {"type": "object", "properties": {}})],
         # Two required delete parameters
-        [
-            MockTool("bookmark_list", "List.", {"type": "object", "properties": {}}),
-            MockTool(
-                "bookmark_delete",
-                "Delete.",
-                {
-                    "type": "object",
-                    "properties": {"name": {"type": "string"}, "scope": {"type": "string"}},
-                    "required": ["name", "scope"],
-                },
-            ),
-        ],
+        [MockTool("bookmark_list", "List.", {"type": "object", "properties": {}}), MockTool("bookmark_delete", "Delete.", {"type": "object", "properties": {"name": {"type": "string"}, "scope": {"type": "string"}}, "required": ["name", "scope"]})],
         # Integer key
-        [
-            MockTool("bookmark_list", "List.", {"type": "object", "properties": {}}),
-            MockTool(
-                "bookmark_delete",
-                "Delete.",
-                {"type": "object", "properties": {"index": {"type": "integer"}}, "required": ["index"]},
-            ),
-        ],
+        [MockTool("bookmark_list", "List.", {"type": "object", "properties": {}}), MockTool("bookmark_delete", "Delete.", {"type": "object", "properties": {"index": {"type": "integer"}}, "required": ["index"]})],
         # Required list parameter
-        [
-            MockTool(
-                "bookmark_list",
-                "List.",
-                {"type": "object", "properties": {"scope": {"type": "string"}}, "required": ["scope"]},
-            ),
-            MockTool(
-                "bookmark_delete",
-                "Delete.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-            ),
-        ],
+        [MockTool("bookmark_list", "List.", {"type": "object", "properties": {"scope": {"type": "string"}}, "required": ["scope"]}), MockTool("bookmark_delete", "Delete.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]})],
         # Get key different from delete key
         [
             MockTool("bookmark_list", "List.", {"type": "object", "properties": {}}),
-            MockTool(
-                "bookmark_get",
-                "Get.",
-                {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
-            ),
-            MockTool(
-                "bookmark_delete",
-                "Delete.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-            ),
+            MockTool("bookmark_get", "Get.", {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
+            MockTool("bookmark_delete", "Delete.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}),
         ],
     ],
 )
@@ -1099,52 +757,19 @@ def test_collection_namespace_shape_errors(bad_tools):
 
 
 def test_collection_namespace_rejects_paging_parameter():
-    tools = [
-        _as_tool(
-            MockTool(
-                "bookmark_list",
-                "List.",
-                {"type": "object", "properties": {"start_index": {"type": "integer"}}},
-            )
-        ),
-        _as_tool(
-            MockTool(
-                "bookmark_delete",
-                "Delete.",
-                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
-            )
-        ),
-    ]
+    tools = [_as_tool(MockTool("bookmark_list", "List.", {"type": "object", "properties": {"start_index": {"type": "integer"}}})), _as_tool(MockTool("bookmark_delete", "Delete.", {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}))]
     with pytest.raises(ValueError, match="paging parameter"):
         generate_module(tools)
 
 
 def test_paging_start_param_rejects_required_parameters():
-    tools = [
-        _as_tool(
-            MockTool(
-                "comment_list",
-                "List.",
-                {
-                    "type": "object",
-                    "properties": {
-                        "scope": {"type": "string"},
-                        "start_index": {"type": "integer", "default": 0},
-                    },
-                    "required": ["scope"],
-                },
-            )
-        ),
-    ]
+    tools = [_as_tool(MockTool("comment_list", "List.", {"type": "object", "properties": {"scope": {"type": "string"}, "start_index": {"type": "integer", "default": 0}}, "required": ["scope"]}))]
     with pytest.raises(ValueError, match="must not have required parameters"):
         generate_module(tools)
 
 
 def test_collection_rejects_non_dict_list_entries():
-    ns, _calls = _exec_generated_proxy(
-        _bookmark_tools(),
-        lambda tool, kwargs: {"status": "ok", "bookmarks": ["A"], "count": 1},
-    )
+    ns, _calls = _exec_generated_proxy(_bookmark_tools(), lambda tool, kwargs: {"status": "ok", "bookmarks": ["A"], "count": 1})
     bm = ns["bookmark"]
     with pytest.raises(RuntimeError, match="Expected dict entries"):
         _ = "A" in bm
@@ -1158,18 +783,7 @@ def test_flat_method_raises_tool_error_with_code():
             return {"status": "error", "code": "LOCKED", "message": "cannot touch"}
         return "oops"
 
-    ns, _calls = _exec_generated_proxy(
-        [
-            _as_tool(
-                MockTool(
-                    "footnote_insert",
-                    "Insert.",
-                    {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
-                )
-            )
-        ],
-        _handler,
-    )
+    ns, _calls = _exec_generated_proxy([_as_tool(MockTool("footnote_insert", "Insert.", {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}))], _handler)
     fn = ns["footnote"]
     with pytest.raises(RuntimeError, match="cannot touch") as exc_info:
         fn.insert("bad")
@@ -1182,18 +796,7 @@ def test_flat_method_raises_tool_error_with_code():
 def test_flat_method_user_stopped_dict_raises_user_stopped():
     from plugin.framework.ipc import UserStopped
 
-    ns, _calls = _exec_generated_proxy(
-        [
-            _as_tool(
-                MockTool(
-                    "web_research",
-                    "Research.",
-                    {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]},
-                )
-            )
-        ],
-        lambda tool, kwargs: {"status": "error", "code": "USER_STOPPED", "message": "stopped by user"},
-    )
+    ns, _calls = _exec_generated_proxy([_as_tool(MockTool("web_research", "Research.", {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]}))], lambda tool, kwargs: {"status": "error", "code": "USER_STOPPED", "message": "stopped by user"})
     with pytest.raises(UserStopped, match="stopped by user"):
         try:
             ns["web"].research("hello")
@@ -1207,18 +810,7 @@ def test_flat_method_result_reads_as_attributes():
             return {"status": "skipped", "message": "already exists"}
         return {"status": "ok", "text": "hi"}
 
-    ns, _calls = _exec_generated_proxy(
-        [
-            _as_tool(
-                MockTool(
-                    "footnote_insert",
-                    "Insert.",
-                    {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
-                )
-            )
-        ],
-        _handler,
-    )
+    ns, _calls = _exec_generated_proxy([_as_tool(MockTool("footnote_insert", "Insert.", {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}))], _handler)
     fn = ns["footnote"]
     r = fn.insert("ok")
     assert r.text == r["text"] == "hi"
@@ -1240,29 +832,9 @@ def test_paged_list_iterates_lazily():
         page = rows[start : start + 2]
         next_idx = start + len(page)
         has_more = next_idx < len(rows)
-        return {
-            "status": "ok",
-            "comments": page,
-            "has_more": has_more,
-            "next_index": next_idx if has_more else None,
-        }
+        return {"status": "ok", "comments": page, "has_more": has_more, "next_index": next_idx if has_more else None}
 
-    tools = [
-        _as_tool(
-            MockTool(
-                "comment_list",
-                "List comments.",
-                {
-                    "type": "object",
-                    "properties": {
-                        "author_filter": {"type": "string"},
-                        "start_index": {"type": "integer", "default": 0},
-                        "max_comments": {"type": "integer"},
-                    },
-                },
-            )
-        )
-    ]
+    tools = [_as_tool(MockTool("comment_list", "List comments.", {"type": "object", "properties": {"author_filter": {"type": "string"}, "start_index": {"type": "integer", "default": 0}, "max_comments": {"type": "integer"}}}))]
     ns, calls = _exec_generated_proxy(tools, _handler)
 
     it = iter(ns["comment"])
@@ -1300,15 +872,7 @@ def test_paged_offset_list_follows_truncated():
         truncated = offset + len(page) < len(rows)
         return {"status": "ok", "comments": page, "truncated": truncated, "offset": offset, "count": len(page)}
 
-    tools = [
-        _as_tool(
-            MockTool(
-                "page_comment_list",
-                "List page comments.",
-                {"type": "object", "properties": {"page": {"type": "integer"}, "offset": {"type": "integer"}}},
-            )
-        )
-    ]
+    tools = [_as_tool(MockTool("page_comment_list", "List page comments.", {"type": "object", "properties": {"page": {"type": "integer"}, "offset": {"type": "integer"}}}))]
     ns, calls = _exec_generated_proxy(tools, _handler)
     assert [c.content for c in ns["page_comment"]] == ["p0", "p1", "p2", "p3", "p4"]
     assert [kw["offset"] for _tool, kw in calls] == [0, 2, 4]
@@ -1320,15 +884,7 @@ def test_paged_iteration_raises_on_later_page_error():
             return {"status": "ok", "comments": [{"name": "c0"}], "has_more": True, "next_index": 1}
         return {"status": "error", "code": "LIST_FAIL", "message": "page 2 failed"}
 
-    tools = [
-        _as_tool(
-            MockTool(
-                "comment_list",
-                "List comments.",
-                {"type": "object", "properties": {"start_index": {"type": "integer"}}},
-            )
-        )
-    ]
+    tools = [_as_tool(MockTool("comment_list", "List comments.", {"type": "object", "properties": {"start_index": {"type": "integer"}}}))]
     ns, _calls = _exec_generated_proxy(tools, _handler)
     it = iter(ns["comment"])
     assert next(it).name == "c0"
@@ -1354,6 +910,7 @@ def test_generated_writeragent_api_exposes_color():
 def test_image_get_array_decodes_png(monkeypatch):
     import base64
     import io
+
     np = pytest.importorskip("numpy")
     from PIL import Image
     import plugin.scripting.writeragent_api as api
@@ -1381,10 +938,6 @@ def test_image_get_array_decodes_png(monkeypatch):
 def test_image_get_array_raises_on_error(monkeypatch):
     import plugin.scripting.writeragent_api as api
 
-    monkeypatch.setattr(
-        api,
-        "call_host_tool",
-        lambda _tool, **_kw: {"status": "error", "code": "NOT_FOUND", "message": "missing"},
-    )
+    monkeypatch.setattr(api, "call_host_tool", lambda _tool, **_kw: {"status": "error", "code": "NOT_FOUND", "message": "missing"})
     with pytest.raises(RuntimeError, match="missing"):
         api.image.get_array(page=0)

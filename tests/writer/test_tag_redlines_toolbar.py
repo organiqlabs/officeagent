@@ -8,6 +8,7 @@ Streamed edit paths tag their redlines via ``tag_agent_redlines`` (not via recor
 toolbar refresh must live there too — otherwise the fast-travel toolbar never appears for those
 edits even though pending agent changes exist.
 """
+
 from unittest.mock import patch
 
 import pytest
@@ -67,6 +68,7 @@ class FakeModel:
 def _before(*ids):
     """The pre-edit snapshot of redlines *ids* (the keys ``snapshot_redline_ids`` returns)."""
     from plugin.writer.review_scan import snapshot_redline_ids
+
     return snapshot_redline_ids(FakeModel(FakeRedlines([FakeRedline(i) for i in ids])))[0]
 
 
@@ -76,7 +78,7 @@ def test_refreshes_toolbar_when_new_redline_tagged():
     with patch("plugin.writer.edit_review.refresh_review_toolbar") as refresh:
         token = tag_agent_redlines(doc, before_ids=_before("old1"), before_reliable=True)
     assert token is not None
-    assert rl_new.comment == token   # only the new redline got tagged
+    assert rl_new.comment == token  # only the new redline got tagged
     assert rl_old.comment is None
     refresh.assert_called_once_with(doc)
 
@@ -103,27 +105,22 @@ def _refusal_default_no_reliable():
 
 
 def _refusal_before_unreliable():
-    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("new1")])),
-            {"before_ids": {"old1"}, "before_reliable": False})
+    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("new1")])), {"before_ids": {"old1"}, "before_reliable": False})
 
 
 def _refusal_after_scan_incomplete():
     # getCount() reports more than the enumeration yields -> incomplete scan.
-    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("new1")], count=3)),
-            {"before_ids": {"old1"}, "before_reliable": True})
+    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("new1")], count=3)), {"before_ids": {"old1"}, "before_reliable": True})
 
 
 def _refusal_partial_tag_reverted():
     # Two new redlines; tagging the second fails -> the first is reverted (complete-or-none).
-    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("a"), FakeRedline("b", raise_set=True)])),
-            {"before_ids": {"old1"}, "before_reliable": True})
+    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("a"), FakeRedline("b", raise_set=True)])), {"before_ids": {"old1"}, "before_reliable": True})
 
 
 def _refusal_revert_leaves_orphan():
     # First tags OK but its revert fails (orphan); second's tag fails (triggers the revert).
-    return (FakeModel(FakeRedlines([FakeRedline("old1"),
-                                    FakeRedline("a", raise_revert=True), FakeRedline("b", raise_set=True)])),
-            {"before_ids": {"old1"}, "before_reliable": True})
+    return (FakeModel(FakeRedlines([FakeRedline("old1"), FakeRedline("a", raise_revert=True), FakeRedline("b", raise_set=True)])), {"before_ids": {"old1"}, "before_reliable": True})
 
 
 def _refusal_single_orphan():
@@ -137,19 +134,14 @@ def _refusal_single_orphan():
             self.comment = val
             raise RuntimeError("set wrote then threw")
 
-    return (FakeModel(FakeRedlines([FakeRedline("old1"), MutateThenThrow("a")])),
-            {"before_ids": {"old1"}, "before_reliable": True})
+    return (FakeModel(FakeRedlines([FakeRedline("old1"), MutateThenThrow("a")])), {"before_ids": {"old1"}, "before_reliable": True})
 
 
-@pytest.mark.parametrize("build", [
-    _refusal_default_no_reliable,
-    _refusal_before_unreliable,
-    _refusal_after_scan_incomplete,
-    _refusal_partial_tag_reverted,
-    _refusal_revert_leaves_orphan,
-    _refusal_single_orphan,
-], ids=["default_no_reliable", "before_unreliable", "after_scan_incomplete",
-        "partial_tag_reverted", "revert_leaves_orphan", "single_orphan"])
+@pytest.mark.parametrize(
+    "build",
+    [_refusal_default_no_reliable, _refusal_before_unreliable, _refusal_after_scan_incomplete, _refusal_partial_tag_reverted, _refusal_revert_leaves_orphan, _refusal_single_orphan],
+    ids=["default_no_reliable", "before_unreliable", "after_scan_incomplete", "partial_tag_reverted", "revert_leaves_orphan", "single_orphan"],
+)
 def test_no_refresh_on_any_refusal_path(build):
     """tag_agent_redlines returns None and never refreshes the toolbar on ANY refusal path."""
     doc, kwargs = build()

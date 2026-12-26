@@ -28,14 +28,8 @@ def test_long_multiline_py_runs_and_reloads_in_xlsx_document(ctx, doc):
     xlsx_filter = (create_property_value("FilterName", "Calc MS Excel 2007 XML"),)
     hidden = (create_property_value("Hidden", True),)
 
-    lines = [f'note_{i} = "val_{i}_\U0001F600"' for i in range(60)]
-    code = (
-        "if data > 0:\n"
-        + "".join(f"\t{line}\n" for line in lines)
-        + "\tresult = data * 10 + len(note_59)\n"
-        + "else:\n"
-        + "\tresult = 0"
-    )
+    lines = [f'note_{i} = "val_{i}_\U0001f600"' for i in range(60)]
+    code = "if data > 0:\n" + "".join(f"\t{line}\n" for line in lines) + "\tresult = data * 10 + len(note_59)\n" + "else:\n" + "\tresult = 0"
     assert utf16_units(code) > MAX_LITERAL_UNITS
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -51,14 +45,7 @@ def test_long_multiline_py_runs_and_reloads_in_xlsx_document(ctx, doc):
 
             sheet.getCellByPosition(0, 0).setValue(7)  # A1
             c1 = sheet.getCellByPosition(2, 0)
-            outcome = apply_cell_save(
-                xlsx_doc,
-                c1,
-                parsed_parts=None,
-                new_code=code,
-                save_as_plain=False,
-                data_binding_text="A1",
-            )
+            outcome = apply_cell_save(xlsx_doc, c1, parsed_parts=None, new_code=code, save_as_plain=False, data_binding_text="A1")
             assert outcome.get("ok") is True, outcome
             xlsx_doc.calculateAll()
 

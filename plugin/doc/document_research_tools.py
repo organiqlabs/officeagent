@@ -11,13 +11,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from plugin.chatbot.agent_manual import (
-    get_section,
-    list_topics,
-    manual_index,
-    normalize_topic,
-    topic_list_text,
-)
+from plugin.chatbot.agent_manual import get_section, list_topics, manual_index, normalize_topic, topic_list_text
 from plugin.framework.doc_type import doc_type_str_from_doc
 from plugin.doc.document_research import DOC_READ_STOPPED_MSG, get_open_documents, list_nearby_files
 from plugin.framework.errors import user_stopped_payload
@@ -43,14 +37,7 @@ class ListNearbyFiles(ToolBase):
     is_mutation: bool | None = False
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "filter": {"type": "string", "description": "Optional basename substring (e.g. 'budget')."},
-            "file_kind": {
-                "type": "string",
-                "enum": ["documents", "images"],
-                "description": "documents (default): office files. images: photos/diagrams in the folder.",
-            },
-        },
+        "properties": {"filter": {"type": "string", "description": "Optional basename substring (e.g. 'budget')."}, "file_kind": {"type": "string", "enum": ["documents", "images"], "description": "documents (default): office files. images: photos/diagrams in the folder."}},
         "required": [],
     }
 
@@ -60,13 +47,7 @@ class ListNearbyFiles(ToolBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         # Execute off main thread because listing directory scans can take time.
         # list_nearby_files handles marshaling UNO requests to the main thread internally.
-        return list_nearby_files(
-            ctx.ctx,
-            ctx.doc,
-            name_filter=kwargs.get("filter"),
-            file_kind=kwargs.get("file_kind", "documents"),
-            cancel=ctx.send_cancellation,
-        )
+        return list_nearby_files(ctx.ctx, ctx.doc, name_filter=kwargs.get("filter"), file_kind=kwargs.get("file_kind", "documents"), cancel=ctx.send_cancellation)
 
 
 class ListOpenDocuments(ToolBase):
@@ -85,11 +66,7 @@ class ListOpenDocuments(ToolBase):
     # Listing open documents must work when NONE is open (it should return [] / no active doc),
     # otherwise the MCP no-document gate turns "what's open?" into a confusing NO_DOCUMENT_OPEN.
     requires_document: bool = False
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {},
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         def _run() -> dict[str, Any]:
@@ -103,10 +80,7 @@ class ListOpenDocuments(ToolBase):
             return user_stopped_payload(DOC_READ_STOPPED_MSG)
 
 
-_MANUAL_READ_LEAD = (
-    "Read OfficeAgent's how-to-use manual on demand. Call with no topic to get the list of topics; "
-    "call with a topic to read just that section (so you don't load everything). "
-)
+_MANUAL_READ_LEAD = "Read OfficeAgent's how-to-use manual on demand. Call with no topic to get the list of topics; call with a topic to read just that section (so you don't load everything). "
 _MANUAL_READ_TAIL = "Use this when unsure how an edit, the review modes, search, or image ops work."
 
 
@@ -114,25 +88,14 @@ class GetGuidance(ToolBase):
     """On-demand how-to-use manual for the OfficeAgent tools (agent pulls one topic at a time)."""
 
     name: str | None = "manual_read"
-    description: str = (
-        _MANUAL_READ_LEAD
-        + f"Topics follow the open document's type (for Writer: {topic_list_text('writer')}). "
-        + f"Calc: {topic_list_text('calc')}. Draw and Impress: {topic_list_text('draw')}. "
-        + _MANUAL_READ_TAIL
-    )
+    description: str = _MANUAL_READ_LEAD + f"Topics follow the open document's type (for Writer: {topic_list_text('writer')}). " + f"Calc: {topic_list_text('calc')}. Draw and Impress: {topic_list_text('draw')}. " + _MANUAL_READ_TAIL
     # Core, not mcp-exclusive: the sidebar's HYBRID prompt keeps search/navigation/images out of
     # the ambient text and relies on pulling them from here (same single source, same topics).
     tier: str = "core"
     is_mutation: bool | None = False
     # Pure documentation — works with or without a document open (no doc -> neutral index).
     requires_document: bool = False
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "topic": {"type": "string", "description": "Topic to read (see the no-topic call for the list; topics follow the document type). Omit for the topic list."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"topic": {"type": "string", "description": "Topic to read (see the no-topic call for the list; topics follow the document type). Omit for the topic list."}}, "required": []}
 
     def get_description(self, doc_type: str | None = None) -> str:
         """Name only a known document type's topics; an unprobed type (None) lists every type's topics."""
@@ -151,12 +114,7 @@ class GetGuidance(ToolBase):
         doc_type = None if ctx.doc is None else (doc_type_str_from_doc(ctx.doc) or "writer")
         raw = (kwargs.get("topic") or "").strip()
         if not raw:
-            index: dict[str, Any] = {
-                "status": "ok",
-                "doc_type": doc_type,
-                "topics": list_topics(doc_type, include_mcp=is_mcp),
-                "index": manual_index(doc_type, include_mcp=is_mcp),
-            }
+            index: dict[str, Any] = {"status": "ok", "doc_type": doc_type, "topics": list_topics(doc_type, include_mcp=is_mcp), "index": manual_index(doc_type, include_mcp=is_mcp)}
             # WriterAgent's own LLM calls already carry today's date (response_normalizers.prepare_chat_messages);
             # MCP hosts may drop initialize.instructions, so an MCP index call carries the clock (#374 Bug 1).
             if is_mcp:
@@ -165,9 +123,5 @@ class GetGuidance(ToolBase):
         section = get_section(raw, doc_type, include_mcp=is_mcp)
         if section is None:
             available = list_topics(doc_type, include_mcp=is_mcp)
-            return self._tool_error(
-                "Unknown guidance topic '%s' for this document type. Available topics: %s." % (raw, ", ".join(available)),
-                code="UNKNOWN_TOPIC",
-                top_level={"topics": available},
-            )
+            return self._tool_error("Unknown guidance topic '%s' for this document type. Available topics: %s." % (raw, ", ".join(available)), code="UNKNOWN_TOPIC", top_level={"topics": available})
         return {"status": "ok", "doc_type": doc_type, "topic": normalize_topic(raw, doc_type, include_mcp=is_mcp), "guidance": section}

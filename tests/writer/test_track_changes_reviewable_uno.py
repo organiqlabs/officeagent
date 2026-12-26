@@ -19,17 +19,8 @@ from plugin.doc.compound_undo import undo_titles
 from plugin.doc.text_helpers import normalize_linebreaks, redline_bounds
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    native_writer_tool_context,
-    png_bytes,
-    with_native_doc,
-)
-from plugin.writer.streamed_edit import (
-    TRACKED_SELECTION_MESSAGE,
-    TrackedChangesInSelection,
-    WriterStreamedAppendSession,
-    WriterStreamedRewriteSession,
-)
+from plugin.tests.testing_utils import native_writer_tool_context, png_bytes, with_native_doc
+from plugin.writer.streamed_edit import TRACKED_SELECTION_MESSAGE, TrackedChangesInSelection, WriterStreamedAppendSession, WriterStreamedRewriteSession
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.edit_review import EditReviewSession
 from plugin.writer.recorded_edit import get_agent_edit_review_mode
@@ -37,15 +28,7 @@ from plugin.framework.config import save, get_config
 from plugin.writer import format_preserving_replace, html_import, html_insert, html_replace
 from plugin.writer.edit_review import string_skipping_redline
 from plugin.writer.inline_review import _resolve_all_agent_changes
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    body_shape,
-    body_texts,
-    list_redline_types,
-    list_redlines,
-    reject_all_changes,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, body_shape, body_texts, list_redline_types, list_redlines, reject_all_changes
 from com.sun.star.awt.FontWeight import BOLD, NORMAL
 from com.sun.star.beans import NamedValue, PropertyValue
 from com.sun.star.style import TabStop
@@ -99,6 +82,7 @@ def _para_range(doc):
 # --- replace primitives must be Track-Changes-safe: a clean Delete+Insert, not a char-by-char
 # --- mess (plain text) nor a Format redline that keeps the old text on Accept (inline markup) ---
 
+
 @native_test
 @with_native_doc("writer")
 def test_search_replace_plain_text_clean_redline_uno(ctx, doc):
@@ -132,8 +116,7 @@ def test_search_replace_inline_markup_no_format_redline_uno(ctx, doc):
     survives Accept, so the doc would keep BOTH the old and the new text."""
     _reset(doc, ctx, "This clause is important.")
     with _recording(doc):
-        html_replace.replace_single_range_with_content(
-            doc, _para_range(doc), "<span>This clause is critically important.</span>", ctx)
+        html_replace.replace_single_range_with_content(doc, _para_range(doc), "<span>This clause is critically important.</span>", ctx)
     rl = list_redline_types(doc)
     assert "Format" not in rl, "inline replace must not leave a Format redline (it keeps old text on accept), got %r" % rl
     assert "Delete" in rl and "Insert" in rl, "inline replace must be a clean Delete+Insert, got %r" % rl
@@ -149,12 +132,10 @@ def test_search_replace_inline_markup_heading_style_preserved_uno(ctx, doc):
     _reset(doc, ctx, "Engine selection")
     _para_range(doc).setPropertyValue("ParaStyleName", "Heading 3")
     with _recording(doc):
-        html_replace.replace_single_range_with_content(
-            doc, _para_range(doc), "<span>Powertrain selection</span>", ctx)
+        html_replace.replace_single_range_with_content(doc, _para_range(doc), "<span>Powertrain selection</span>", ctx)
     accept_all_changes(doc, ctx)
     assert _para_text(doc) == "Powertrain selection", "accept must keep only the new heading text, got %r" % _para_text(doc)
-    assert _para_range(doc).getPropertyValue("ParaStyleName") == "Heading 3", \
-        "heading style must be preserved, got %r" % _para_range(doc).getPropertyValue("ParaStyleName")
+    assert _para_range(doc).getPropertyValue("ParaStyleName") == "Heading 3", "heading style must be preserved, got %r" % _para_range(doc).getPropertyValue("ParaStyleName")
 
 
 @native_test
@@ -171,6 +152,7 @@ def test_full_replace_tracked_and_reject_restores_uno(ctx, doc):
 
 
 # --- streamed rewrite session (edit-selection path) --------------------------------------
+
 
 def _session_run(doc, track_reviewable, prior_recording):
     _reset(doc, None, "Sentence to rewrite.")
@@ -218,8 +200,7 @@ def test_streamed_edit_tagged_as_agent_change_uno(ctx, doc):
     session token so the review tooling recognizes it as an agent change."""
     _session_run(doc, track_reviewable=True, prior_recording=False)
     comments = [r["RedlineComment"] for r in list_redlines(doc)]
-    assert comments and all(c.startswith("wa-review:") for c in comments), \
-        "streamed edit redlines must carry a session token, got %r" % comments
+    assert comments and all(c.startswith("wa-review:") for c in comments), "streamed edit redlines must carry a session token, got %r" % comments
     assert len(set(comments)) == 1, "the streamed edit is ONE agent change (one token), got %r" % comments
     authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
     assert authors == {"OfficeAgent"}, "the streamed change is authored as the agent, got %r" % authors
@@ -227,6 +208,7 @@ def test_streamed_edit_tagged_as_agent_change_uno(ctx, doc):
 
 
 # --- attribution: insertions vs deletions get different authors (-> 2 by-author colors) ---
+
 
 @native_test
 @with_native_doc("writer")
@@ -237,8 +219,7 @@ def test_split_authors_insert_vs_delete_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         by_type = {r["type"]: r["RedlineAuthor"] for r in list_redlines(doc)}
         assert by_type.get("Insert") == "OfficeAgent", "insertions authored OfficeAgent: %r" % by_type
@@ -267,21 +248,14 @@ def test_split_authors_whole_block_on_two_colors_uno(ctx, doc):
     surgical path. Threshold 0.0 forces the whole-block path, and accept reconstructs
     the exact new text."""
     _reset(doc, ctx, "Old clause body here.")
-    with _saved_config(doc, ctx, {
-        _FLAG: "record",
-        "doc.agent_edit_split_author_colors": True,
-        "doc.agent_edit_diff_threshold": 0.0,
-    }):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
+    with _saved_config(doc, ctx, {_FLAG: "record", "doc.agent_edit_split_author_colors": True, "doc.agent_edit_diff_threshold": 0.0}):
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         by_type = {r["type"]: r["RedlineAuthor"] for r in list_redlines(doc)}
         assert by_type.get("Insert") == "OfficeAgent", "insert authored OfficeAgent: %r" % by_type
-        assert by_type.get("Delete") == "OfficeAgent (deletions)", \
-            "whole-block deletion must be authored distinctly (two colors): %r" % by_type
+        assert by_type.get("Delete") == "OfficeAgent (deletions)", "whole-block deletion must be authored distinctly (two colors): %r" % by_type
         accept_all_changes(doc, ctx)
-        assert _para_text(doc) == "New clause body here.", \
-            "accept must reconstruct exactly the new text (whole-block atomicity), got %r" % _para_text(doc)
+        assert _para_text(doc) == "New clause body here.", "accept must reconstruct exactly the new text (whole-block atomicity), got %r" % _para_text(doc)
 
 
 @native_test
@@ -290,37 +264,23 @@ def test_split_authors_whole_block_off_one_color_uno(ctx, doc):
     """Toggle OFF: a whole-block edit's Delete and Insert share ONE author (one color), and the edit
     stays atomic -- accept reconstructs exactly the new text."""
     _reset(doc, ctx, "Old clause body here.")
-    with _saved_config(doc, ctx, {
-        _FLAG: "record",
-        "doc.agent_edit_split_author_colors": False,
-        "doc.agent_edit_diff_threshold": 0.0,
-    }):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
+    with _saved_config(doc, ctx, {_FLAG: "record", "doc.agent_edit_split_author_colors": False, "doc.agent_edit_diff_threshold": 0.0}):
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
         assert authors == {"OfficeAgent"}, "toggle off -> one author / one color, got %r" % authors
         accept_all_changes(doc, ctx)
-        assert _para_text(doc) == "New clause body here.", \
-            "accept must reconstruct exactly the new text, got %r" % _para_text(doc)
+        assert _para_text(doc) == "New clause body here.", "accept must reconstruct exactly the new text, got %r" % _para_text(doc)
 
 
 @native_test
 @with_native_doc("writer")
 def test_split_authors_off_one_color_html_and_full_document_uno(ctx, doc):
     """Toggle OFF: HTML block search replace and full_document both use one author (OfficeAgent)."""
-    for target, kwargs, expected in (
-        ("search", {"old_content": "Old clause body here.", "content": ["<p>New clause body here.</p>"]}, "New clause body here."),
-        ("full_document", {"content": ["<p>Full replacement.</p>"]}, "Full replacement."),
-    ):
+    for target, kwargs, expected in (("search", {"old_content": "Old clause body here.", "content": ["<p>New clause body here.</p>"]}, "New clause body here."), ("full_document", {"content": ["<p>Full replacement.</p>"]}, "Full replacement.")):
         _reset(doc, ctx, "Old clause body here.")
-        with _saved_config(doc, ctx, {
-            _FLAG: "record",
-            "doc.agent_edit_split_author_colors": False,
-        }):
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx), target=target, **kwargs
-            )
+        with _saved_config(doc, ctx, {_FLAG: "record", "doc.agent_edit_split_author_colors": False}):
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target=target, **kwargs)
             assert res.get("status") == "ok", (target, res)
             authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
             assert authors == {"OfficeAgent"}, (target, authors)
@@ -349,10 +309,8 @@ def test_html_import_failure_rolls_back_in_review_mode_uno(ctx, doc):
             except Exception:
                 res = {"status": "error", "raised": True}
             assert res.get("status") == "error", "the failed import must surface as an error: %r" % res
-            assert _para_text(doc) == "Original body text to keep.", \
-                "document must be restored (no stranded deletion), got %r" % _para_text(doc)
-            assert list_redline_types(doc) == [], \
-                "no tracked change may survive the rolled-back edit, got %r" % list_redline_types(doc)
+            assert _para_text(doc) == "Original body text to keep.", "document must be restored (no stranded deletion), got %r" % _para_text(doc)
+            assert list_redline_types(doc) == [], "no tracked change may survive the rolled-back edit, got %r" % list_redline_types(doc)
         finally:
             html_import.insert_mixed_or_plain_html = real
 
@@ -362,12 +320,8 @@ def test_html_import_failure_rolls_back_in_review_mode_uno(ctx, doc):
 def test_split_authors_surgical_off_one_color_uno(ctx, doc):
     """Toggle OFF collapses the SURGICAL path to one author too (consistency both ways)."""
     _reset(doc, ctx, "Old clause body here.")
-    with _saved_config(doc, ctx, {
-        _FLAG: "record",
-        "doc.agent_edit_split_author_colors": False,
-    }):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
+    with _saved_config(doc, ctx, {_FLAG: "record", "doc.agent_edit_split_author_colors": False}):
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
         assert authors == {"OfficeAgent"}, "surgical toggle off -> one author, got %r" % authors
@@ -376,6 +330,7 @@ def test_split_authors_surgical_off_one_color_uno(ctx, doc):
 
 
 # --- the apply_content tool end to end (config read + session wiring) -----------
+
 
 @native_test
 @with_native_doc("writer")
@@ -454,9 +409,7 @@ def _redline_snapshot(doc):
         cur.gotoRange(end, True)
         succ = rl.getPropertyValue("RedlineSuccessorData")
         succ_dict = {pv.Name: pv.Value for pv in succ} if succ else {}
-        out.append(
-            (str(rl.getPropertyValue("RedlineType")), str(rl.getPropertyValue("RedlineAuthor")), cur.getString(), succ_dict)
-        )
+        out.append((str(rl.getPropertyValue("RedlineType")), str(rl.getPropertyValue("RedlineAuthor")), cur.getString(), succ_dict))
     return out
 
 
@@ -470,9 +423,7 @@ def test_full_document_untracked_refuses_over_pending_changes_uno(ctx, doc):
         before_redlines = _redline_snapshot(doc)
         before_undo = undo_titles(doc)
 
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content=["<p>New body.</p>"]
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content=["<p>New body.</p>"])
         assert res.get("status") == "error", res
         assert res.get("code") == "PENDING_TRACKED_CHANGES", res
         assert doc.getText().getString() == before_text
@@ -482,14 +433,10 @@ def test_full_document_untracked_refuses_over_pending_changes_uno(ctx, doc):
     # Also refuses over a lone agent-authored pending Insert left from an earlier record-mode turn.
     _reset(doc, ctx, "Plain start.")
     with _saved_config(doc, ctx, {_FLAG: "record"}):
-        seed = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="end", content=["<p>Agent added.</p>"]
-        )
+        seed = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="end", content=["<p>Agent added.</p>"])
         assert seed.get("status") == "ok", seed
         save({_FLAG: "off"})
-        res2 = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content=["<p>Wipe all.</p>"]
-        )
+        res2 = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content=["<p>Wipe all.</p>"])
         assert res2.get("status") == "error", res2
         assert res2.get("code") == "PENDING_TRACKED_CHANGES", res2
 
@@ -505,28 +452,14 @@ def test_full_document_recorded_keeps_other_authors_changes_uno(ctx, doc):
         with _saved_config(doc, ctx, {_FLAG: mode}):
             doc.setPropertyValue("RecordChanges", user_rec)
             try:
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx), target="full_document", content=["<p>New body.</p>"]
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content=["<p>New body.</p>"])
                 assert res.get("status") == "ok", res
                 snap = _redline_snapshot(doc)
-                assert any(
-                    rtype == "Delete" and author == "Alice" and rtext == "Alice deletes this."
-                    for rtype, author, rtext, _succ in snap
-                ), snap
+                assert any(rtype == "Delete" and author == "Alice" and rtext == "Alice deletes this." for rtype, author, rtext, _succ in snap), snap
 
-                assert any(
-                    rtext == " Alice inserted."
-                    and succ.get("RedlineType") == "Insert"
-                    and succ.get("RedlineAuthor") == "Alice"
-                    for _rtype, _author, rtext, succ in snap
-                ), snap
+                assert any(rtext == " Alice inserted." and succ.get("RedlineType") == "Insert" and succ.get("RedlineAuthor") == "Alice" for _rtype, _author, rtext, succ in snap), snap
 
-                expected_authors = (
-                    {review_authors.INSERT_AUTHOR, review_authors.DELETE_AUTHOR}
-                    if mode == "record"
-                    else {review_authors.office_author(ctx)}
-                )
+                expected_authors = {review_authors.INSERT_AUTHOR, review_authors.DELETE_AUTHOR} if mode == "record" else {review_authors.office_author(ctx)}
                 for _rtype, author, rtext, _succ in snap:
                     if rtext == "Alice deletes this.":
                         assert author == "Alice"
@@ -549,13 +482,11 @@ def test_apply_document_content_tool_tags_changes_with_session_tokens_uno(ctx, d
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Tag alpha", content=["Tag beta"], all_matches=True)
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Tag alpha", content=["Tag beta"], all_matches=True)
         assert res.get("status") == "ok", res
         assert res.get("replaced_count") == 2, res
         comments = [r["RedlineComment"] for r in list_redlines(doc)]
-        assert comments and all(c.startswith("wa-review:") for c in comments), \
-            "all redlines must carry session tokens, got %r" % comments
+        assert comments and all(c.startswith("wa-review:") for c in comments), "all redlines must carry session tokens, got %r" % comments
         assert len(set(comments)) == 2, "two matches -> two distinct per-change tokens, got %r" % comments
     finally:
         save({_FLAG: prev})
@@ -584,6 +515,7 @@ def test_tool_never_blocks_on_main_thread_even_with_wait_flag_uno(ctx, doc):
 
 # --- paragraph apply_style records ParagraphFormat redlines in review mode ---------------
 
+
 @native_test
 @with_native_doc("writer")
 def test_apply_style_records_in_review_mode_on_non_recording_doc_uno(ctx, doc):
@@ -598,14 +530,7 @@ def test_apply_style_records_in_review_mode_on_non_recording_doc_uno(ctx, doc):
             para = doc.getText().createEnumeration().nextElement()
             para.setPropertyValue("ParaLeftMargin", 500)
             save({_FLAG: mode})
-            res = ApplyStyle().execute(
-                native_writer_tool_context(doc, ctx),
-                style="Heading 2",
-                family="ParagraphStyles",
-                target="full_document",
-                clear_direct="none",
-                all_matches=False,
-            )
+            res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", family="ParagraphStyles", target="full_document", clear_direct="none", all_matches=False)
             assert res.get("status") == "ok", res
             assert res.get("tracked") is True, res
             assert "style_unreviewed" not in res, res
@@ -657,9 +582,9 @@ def test_whole_paragraph_char_change_over_para_redline_is_flagged_uno(ctx, doc):
         # 1. Para then whole Char: flagged, margin lost on Reject All (LibreOffice ResetAttrs).
         cur = _setup("Alpha beta.")
         _select_all(cur)
-        r1 = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family='ParagraphStyles', all_matches=False)
+        r1 = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert r1.get("status") == "ok", r1
-        r2 = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target='selection', all_matches=False)
+        r2 = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="selection", all_matches=False)
         assert r2.get("status") == "ok", r2
         assert r2.get("style_unreviewed") is True, r2
         assert "tracked paragraph change" in r2.get("warning", ""), r2
@@ -669,8 +594,8 @@ def test_whole_paragraph_char_change_over_para_redline_is_flagged_uno(ctx, doc):
         # 2. Para then character apply_style: flagged.
         cur = _setup("Alpha beta.")
         _select_all(cur)
-        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family='ParagraphStyles', all_matches=False)
-        r_char = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Emphasis", family="CharacterStyles", all_matches=False, clear_direct='style_props')
+        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family="ParagraphStyles", all_matches=False)
+        r_char = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Emphasis", family="CharacterStyles", all_matches=False, clear_direct="style_props")
         assert r_char.get("status") == "ok", r_char
         assert r_char.get("style_unreviewed") is True, r_char
         assert "tracked paragraph change" in r_char.get("warning", ""), r_char
@@ -680,8 +605,8 @@ def test_whole_paragraph_char_change_over_para_redline_is_flagged_uno(ctx, doc):
         # 3. Char then Para: not flagged, margin kept.
         cur = _setup("Alpha beta.")
         _select_all(cur)
-        StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target='selection', all_matches=False)
-        r_para = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family='ParagraphStyles', all_matches=False)
+        StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="selection", all_matches=False)
+        r_para = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert r_para.get("status") == "ok", r_para
         assert "style_unreviewed" not in r_para, r_para
         reject_all_changes(doc, ctx)
@@ -690,9 +615,9 @@ def test_whole_paragraph_char_change_over_para_redline_is_flagged_uno(ctx, doc):
         # 4. Para then one word: not flagged, margin kept.
         cur = _setup("Alpha beta.")
         _select_all(cur)
-        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family='ParagraphStyles', all_matches=False)
+        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family="ParagraphStyles", all_matches=False)
         _select_first_word(cur, 5)
-        r_word = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target='selection', all_matches=False)
+        r_word = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="selection", all_matches=False)
         assert r_word.get("status") == "ok", r_word
         assert "style_unreviewed" not in r_word, r_word
         reject_all_changes(doc, ctx)
@@ -702,8 +627,8 @@ def test_whole_paragraph_char_change_over_para_redline_is_flagged_uno(ctx, doc):
         # together covering the paragraph, so Reject All may drop the bold; flagged.
         cur = _setup("Alpha beta.", bold_first_word=True)
         _select_all(cur)
-        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family='ParagraphStyles', all_matches=False)
-        r_two = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharPosture": 2}, target='selection', all_matches=False)
+        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", clear_direct="none", family="ParagraphStyles", all_matches=False)
+        r_two = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharPosture": 2}, target="selection", all_matches=False)
         assert r_two.get("status") == "ok", r_two
         assert r_two.get("style_unreviewed") is True, r_two
         assert "tracked paragraph change" in r_two.get("warning", ""), r_two
@@ -720,7 +645,7 @@ def test_apply_style_no_unreviewed_flag_when_review_off_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "off"})
     try:
-        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct='style_props')
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 2", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
         assert res.get("status") == "ok", res
         assert "style_unreviewed" not in res, "no unreviewed flag when review mode off: %r" % res
     finally:
@@ -728,6 +653,7 @@ def test_apply_style_no_unreviewed_flag_when_review_off_uno(ctx, doc):
 
 
 # --- script/vision result insertions record through the session too ----------------------
+
 
 @native_test
 @with_native_doc("writer")
@@ -826,6 +752,7 @@ def test_domain_result_inserts_recorded_in_review_mode_uno(ctx, doc):
 # --- extend-selection: append the continuation as ONE tracked INSERTION (the original is never
 # --- struck), tagged as an agent change -- via WriterStreamedAppendSession --------------------
 
+
 def _append_run(doc, ctx, track_reviewable, prior_recording):
     _reset(doc, ctx, "Original sentence.")
     doc.setPropertyValue("RecordChanges", prior_recording)
@@ -846,11 +773,9 @@ def test_streamed_append_tracks_only_appended_text_uno(ctx, doc):
     _append_run(doc, ctx, track_reviewable=True, prior_recording=False)
     rls = list_redlines(doc)
     assert rls, "review mode must collapse the appended continuation into a redline"
-    assert all(r["type"] == "Insert" for r in rls), \
-        "extend appends -> Insert only, the original keeps no Delete redline, got %r" % [r["type"] for r in rls]
+    assert all(r["type"] == "Insert" for r in rls), "extend appends -> Insert only, the original keeps no Delete redline, got %r" % [r["type"] for r in rls]
     comments = [r["RedlineComment"] for r in rls]
-    assert comments and all(c.startswith("wa-review:") for c in comments), \
-        "appended redline must carry a session token, got %r" % comments
+    assert comments and all(c.startswith("wa-review:") for c in comments), "appended redline must carry a session token, got %r" % comments
     assert len(set(comments)) == 1, "the append is ONE agent change (one token), got %r" % comments
     assert doc.getPropertyValue("ShowChanges") is True, "review mode forces markup visible"
     assert doc.getPropertyValue("RecordChanges") is False, "recording restored to OFF"
@@ -893,9 +818,7 @@ def test_update_style_flags_unreviewed_when_review_on_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = StyleUpdate().execute(
-            native_writer_tool_context(doc, ctx), style="Standard", family="ParagraphStyles",
-            property_updates={"CharWeight": 150.0})  # 150.0 == BOLD
+        res = StyleUpdate().execute(native_writer_tool_context(doc, ctx), style="Standard", family="ParagraphStyles", property_updates={"CharWeight": 150.0})  # 150.0 == BOLD
         assert res.get("status") == "ok", res
         assert res.get("style_unreviewed") is True, "update_style must flag unreviewed under review mode: %r" % res
         assert list_redline_types(doc) == [], "a style change creates no redline"
@@ -944,8 +867,7 @@ def test_review_authors_failed_begin_leaves_split_authoring_disarmed_uno(ctx, do
     prior = review_authors.begin(_BadCtx())
     try:
         assert prior is None, "begin() on a broken ctx must return None"
-        assert getattr(review_authors._state, "ctx", None) is None, \
-            "a failed begin() must leave split authoring disarmed (deletion_author stays inert)"
+        assert getattr(review_authors._state, "ctx", None) is None, "a failed begin() must leave split authoring disarmed (deletion_author stays inert)"
     finally:
         review_authors.end(ctx, None)  # keep the thread-local clean for later tests
 
@@ -956,6 +878,7 @@ def test_apply_document_content_wait_timeout_zero_returns_pending_uno(ctx, doc):
     """Wait mode with timeout=0 on a background thread: executes edit and returns immediately
     with complete=False and pending changes."""
     import threading
+
     _reset(doc, ctx, "Initial text.")
     prev_mode = get_config(_FLAG)
     prev_timeout = get_config("doc.edit_review_timeout")
@@ -965,6 +888,7 @@ def test_apply_document_content_wait_timeout_zero_returns_pending_uno(ctx, doc):
     try:
         tool = ApplyDocumentContent()
         res = {}
+
         def _run_tool():
             # Must run on a background thread so the tool is considered async and enters wait path
             tool_ctx = native_writer_tool_context(doc, ctx)
@@ -1218,6 +1142,7 @@ def test_recorded_replace_keeps_bold_uno(ctx, doc):
         for mode_label in ("user_recording", "review_record"):
             if mode_label == "user_recording":
                 save({_FLAG: "off"})
+
                 def mode_ctx():
                     return _recording(doc)
             else:
@@ -1245,12 +1170,7 @@ def test_recorded_replace_keeps_bold_uno(ctx, doc):
             if mode_label == "review_record":
                 _seed_surgical()
                 with mode_ctx():
-                    res = tool.execute(
-                        native_writer_tool_context(doc, ctx),
-                        target="search",
-                        old_content="The quick fox ran far away",
-                        content="The slow fox ran far away",
-                    )
+                    res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="The quick fox ran far away", content="The slow fox ran far away")
                     assert res.get("status") == "ok", res
                 accept_all_changes(doc, ctx)
                 assert _runs() == [("The ", 100.0), ("slow", 150.0), (" fox ran far away", 100.0)], (mode_label, _runs())
@@ -1282,33 +1202,22 @@ def test_recording_doc_with_review_off_records_styles_and_flags_header_uno(ctx, 
     try:
         tool_ctx = native_writer_tool_context(doc, ctx)
         assert len(doc.getRedlines()) == 0
-        char_res = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="full_document",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        char_res = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="full_document", all_matches=False, clear_direct="style_props")
         assert char_res["status"] == "ok", char_res
         assert "style_unreviewed" not in char_res
         assert len(doc.getRedlines()) > 0
 
         before_hdr = len(doc.getRedlines())
-        hdr_res = PageSetHeaderFooterText().execute(
-            tool_ctx, style="Standard", region="header", content="<p>Header note</p>"
-        )
+        hdr_res = PageSetHeaderFooterText().execute(tool_ctx, style="Standard", region="header", content="<p>Header note</p>")
         assert hdr_res["status"] == "ok", hdr_res
         assert hdr_res.get("style_unreviewed") is True  # first write turned header on / auto_height
         assert len(doc.getRedlines()) > before_hdr
 
-        hdr_res2 = PageSetHeaderFooterText().execute(
-            tool_ctx, style="Standard", region="header", content="<p>Header note 2</p>"
-        )
+        hdr_res2 = PageSetHeaderFooterText().execute(tool_ctx, style="Standard", region="header", content="<p>Header note 2</p>")
         assert hdr_res2["status"] == "ok", hdr_res2
         assert "style_unreviewed" not in hdr_res2
 
-        para_res = ApplyStyle().execute(
-            tool_ctx, style="Heading 1", family="ParagraphStyles", target="full_document", clear_direct="none",
-            all_matches=False,
-        )
+        para_res = ApplyStyle().execute(tool_ctx, style="Heading 1", family="ParagraphStyles", target="full_document", clear_direct="none", all_matches=False)
         assert para_res["status"] == "ok", para_res
         assert para_res.get("tracked") is True
         assert "style_unreviewed" not in para_res
@@ -1372,12 +1281,7 @@ def test_format_of_agent_insertion_rejects_to_original_uno(ctx, doc):
         # SvtListener without SolarMutex (unoredline.cxx, listener.cxx), so dropping
         # one over URP while fetching the next can race.
         reds = [redlines.getByIndex(i) for i in range(redlines.getCount())]
-        assert any(
-            r.getPropertyValue("RedlineType") == "Insert"
-            and r.getPropertyValue("RedlineAuthor") == "OfficeAgent"
-            and str(r.getPropertyValue("RedlineComment")).startswith("wa-review:")
-            for r in reds
-        )
+        assert any(r.getPropertyValue("RedlineType") == "Insert" and r.getPropertyValue("RedlineAuthor") == "OfficeAgent" and str(r.getPropertyValue("RedlineComment")).startswith("wa-review:") for r in reds)
 
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
@@ -1385,22 +1289,10 @@ def test_format_of_agent_insertion_rejects_to_original_uno(ctx, doc):
         _reset(doc, ctx, "First words here.")
         tool_ctx = native_writer_tool_context(doc, ctx)
 
-        ins = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="words",
-            content="quick brown words",
-            preserve_format=True,
-        )
+        ins = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="words", content="quick brown words", preserve_format=True)
         assert ins["status"] == "ok", ins
 
-        fmt_res = StyleFormatText().execute(
-            tool_ctx,
-            target="search",
-            old_content="quick brown",
-            properties={"CharWeight": 150.0},
-            all_matches=False,
-        )
+        fmt_res = StyleFormatText().execute(tool_ctx, target="search", old_content="quick brown", properties={"CharWeight": 150.0}, all_matches=False)
         assert fmt_res["status"] == "ok", fmt_res
 
         _assert_agent_insert_redline()
@@ -1410,25 +1302,11 @@ def test_format_of_agent_insertion_rejects_to_original_uno(ctx, doc):
 
         # Second case: character ApplyStyle on a recording document.
         _reset(doc, ctx, "First words here.")
-        ins2 = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="words",
-            content="quick brown words",
-            preserve_format=True,
-        )
+        ins2 = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="words", content="quick brown words", preserve_format=True)
         assert ins2["status"] == "ok", ins2
         doc.setPropertyValue("RecordChanges", True)
         try:
-            sty_res = ApplyStyle().execute(
-                tool_ctx,
-                style="Strong Emphasis",
-                family="CharacterStyles",
-                target="search",
-                old_content="quick brown",
-                all_matches=False,
-                clear_direct='style_props',
-            )
+            sty_res = ApplyStyle().execute(tool_ctx, style="Strong Emphasis", family="CharacterStyles", target="search", old_content="quick brown", all_matches=False, clear_direct="style_props")
             assert sty_res["status"] == "ok", sty_res
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -1458,13 +1336,7 @@ def test_format_of_user_insertion_keeps_it_rejectable_uno(ctx, doc):
         cur.goRight(4, False)
         doc.getText().insertString(cur, "NEWTEXT ", False)
 
-        res = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="NEWTEXT",
-            properties={"CharWeight": 150.0},
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(native_writer_tool_context(doc, ctx), target="search", old_content="NEWTEXT", properties={"CharWeight": 150.0}, all_matches=False)
         assert res["status"] == "ok", res
 
         reject_all_changes(doc, ctx)
@@ -1481,13 +1353,9 @@ def test_format_redline_author_uno(ctx, doc):
     from plugin.writer.style_apply import StyleFormatText
 
     def _read_office_author():
-        provider = ctx.getServiceManager().createInstanceWithContext(
-            "com.sun.star.configuration.ConfigurationProvider", ctx
-        )
+        provider = ctx.getServiceManager().createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
         node = NamedValue(Name="nodepath", Value="/org.openoffice.UserProfile/Data")
-        access = provider.createInstanceWithArguments(
-            "com.sun.star.configuration.ConfigurationAccess", (node,)
-        )
+        access = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (node,))
         return str(access.getPropertyValue("givenname")), str(access.getPropertyValue("sn"))
 
     prev = get_config(_FLAG)
@@ -1495,13 +1363,7 @@ def test_format_redline_author_uno(ctx, doc):
     try:
         _reset(doc, ctx, "Plain text.")
         save({_FLAG: "record"})
-        res_rec = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Plain",
-            properties={"CharWeight": 150.0},
-            all_matches=False,
-        )
+        res_rec = StyleFormatText().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Plain", properties={"CharWeight": 150.0}, all_matches=False)
         assert res_rec["status"] == "ok", res_rec
         reds_rec = list_redlines(doc)
         assert len(reds_rec) == 1
@@ -1512,13 +1374,7 @@ def test_format_redline_author_uno(ctx, doc):
         _reset(doc, ctx, "Plain text.")
         save({_FLAG: "off"})
         doc.setPropertyValue("RecordChanges", True)
-        res_off = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Plain",
-            properties={"CharWeight": 150.0},
-            all_matches=False,
-        )
+        res_off = StyleFormatText().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Plain", properties={"CharWeight": 150.0}, all_matches=False)
         assert res_off["status"] == "ok", res_off
         reds_off = list_redlines(doc)
         assert len(reds_off) == 1
@@ -1643,11 +1499,7 @@ def test_apply_para_style_recording_reject_and_accept_uno(ctx, doc):
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", family="ParagraphStyles",
-            target="full_document", clear_direct="none",
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", family="ParagraphStyles", target="full_document", clear_direct="none", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -1669,11 +1521,7 @@ def test_apply_para_style_recording_reject_and_accept_uno(ctx, doc):
         assert runs == [("First", 150.0), (" bold rest.", 100.0)]
 
         # Accept All keeps the new style and leaves no redlines.
-        res2 = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", family="ParagraphStyles",
-            target="full_document", clear_direct="none",
-            all_matches=False,
-        )
+        res2 = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", family="ParagraphStyles", target="full_document", clear_direct="none", all_matches=False)
         assert res2["tracked"] is True
         accept_all_changes(doc, ctx)
         assert len(doc.getRedlines()) == 0
@@ -1712,10 +1560,7 @@ def test_apply_para_style_recording_twice_and_all_matches_uno(ctx, doc):
         assert p0.getPropertyValue("ParaLeftMargin") == 400
 
         # Two search matches in the same paragraph produce only one ParagraphFormat redline.
-        res3 = tool.execute(
-            tctx, style="Heading 1", target="search", old_content="token",
-            all_matches=True, clear_direct="none",
-        )
+        res3 = tool.execute(tctx, style="Heading 1", target="search", old_content="token", all_matches=True, clear_direct="none")
         assert res3["applied_count"] == 2
         assert list_redline_types(doc) == ["ParagraphFormat"]
         reject_all_changes(doc, ctx)
@@ -1747,11 +1592,7 @@ def test_apply_para_style_recording_table_cell_and_body_uno(ctx, doc):
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
         reject_all_changes(doc, ctx)
         assert body_paragraphs(doc.getText())[0].getPropertyValue("ParaStyleName") == "Standard"
@@ -1785,11 +1626,7 @@ def test_apply_para_style_recording_over_insert_and_delete_redlines_uno(ctx, doc
         cur.gotoEnd(False)
         doc.getText().insertString(cur, " added", False)  # tracked Insert
 
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
         assert "ParagraphFormat" in list_redline_types(doc)
 
@@ -1818,11 +1655,7 @@ def test_apply_para_style_recording_numbered_paragraph_uno(ctx, doc):
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
         assert res.get("style_unreviewed") is True
         assert "list" in res["warning"].lower()
@@ -1861,11 +1694,7 @@ def test_apply_para_style_recording_fill_tabstop_border_survive_reject_uno(ctx, 
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
         reject_all_changes(doc, ctx)
         p0 = body_paragraphs(doc.getText())[0]
@@ -1896,12 +1725,7 @@ def test_apply_para_style_recording_clear_direct_warns_without_format_redline_un
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document",
-            family='ParagraphStyles',
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", family="ParagraphStyles", all_matches=False, clear_direct="style_props")
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert res.get("style_unreviewed") is True
@@ -1930,11 +1754,7 @@ def test_apply_para_style_recording_uses_office_author_uno(ctx, doc):
         cur = doc.getText().createTextCursor()
         cur.gotoEnd(False)
         doc.getText().insertString(cur, " typed", False)
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
         authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
         assert authors == {"Test User"}
@@ -1956,11 +1776,7 @@ def test_apply_para_style_recording_empty_paragraph_uno(ctx, doc):
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="selection", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="selection", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is False
         assert res.get("style_unreviewed") is True
@@ -1988,11 +1804,7 @@ def test_apply_para_style_recording_docx_roundtrip_uno(ctx, doc):
     with tempfile.TemporaryDirectory() as tmpdir:
         reloaded = None
         try:
-            res = ApplyStyle().execute(
-                native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-                family='ParagraphStyles',
-                all_matches=False,
-            )
+            res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
             assert res["tracked"] is True
             path = os.path.join(tmpdir, "para_style.docx")
             url = uno.systemPathToFileUrl(path)
@@ -2037,12 +1849,7 @@ def test_style_format_text_para_and_char_reject_and_accept_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"ParaLeftMargin": 1200, "ParaAdjust": "center", "CharWeight": 150.0},
-            target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaLeftMargin": 1200, "ParaAdjust": "center", "CharWeight": 150.0}, target="full_document", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -2056,12 +1863,7 @@ def test_style_format_text_para_and_char_reject_and_accept_uno(ctx, doc):
             assert p.getPropertyValue("ParaAdjust") == orig_adjust[idx]
             assert p.createEnumeration().nextElement().getPropertyValue("CharWeight") == 100.0
 
-        res2 = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"ParaLeftMargin": 1200, "ParaAdjust": "center", "CharWeight": 150.0},
-            target="full_document",
-            all_matches=False,
-        )
+        res2 = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaLeftMargin": 1200, "ParaAdjust": "center", "CharWeight": 150.0}, target="full_document", all_matches=False)
         assert res2["status"] == "ok", res2
         accept_all_changes(doc, ctx)
         for p in body_paragraphs(doc.getText()):
@@ -2082,12 +1884,7 @@ def test_style_format_text_numbering_style_set_and_reject_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"NumberingStyleName": "List 1"},
-            target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"NumberingStyleName": "List 1"}, target="full_document", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "ParagraphFormat" in list_redline_types(doc)
@@ -2136,35 +1933,17 @@ def test_style_format_text_skips_list_item_and_heading_para_redline_uno(ctx, doc
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res_h2 = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"ParaLeftMargin": 900},
-            target="search",
-            old_content="Heading two",
-            all_matches=False,
-        )
+        res_h2 = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaLeftMargin": 900}, target="search", old_content="Heading two", all_matches=False)
         assert res_h2["tracked"] is False
         assert res_h2.get("style_unreviewed") is True
         assert "ParagraphFormat" not in list_redline_types(doc)
 
-        res_list = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"ParaLeftMargin": 900},
-            target="search",
-            old_content="List item",
-            all_matches=False,
-        )
+        res_list = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaLeftMargin": 900}, target="search", old_content="List item", all_matches=False)
         assert res_list["tracked"] is False
         assert res_list.get("style_unreviewed") is True
         assert "ParagraphFormat" not in list_redline_types(doc)
 
-        res_plain = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"ParaLeftMargin": 900},
-            target="search",
-            old_content="Plain body",
-            all_matches=False,
-        )
+        res_plain = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaLeftMargin": 900}, target="search", old_content="Plain body", all_matches=False)
         assert res_plain["tracked"] is True
         assert "ParagraphFormat" in list_redline_types(doc)
 
@@ -2194,15 +1973,9 @@ def test_apply_para_style_recording_uses_agent_author_in_review_mode_uno(ctx, do
         cur = doc.getText().createTextCursor()
         cur.gotoEnd(False)
         doc.getText().insertString(cur, " typed", False)
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["tracked"] is True
-        para_authors = {
-            r["RedlineAuthor"] for r in list_redlines(doc) if r["type"] == "ParagraphFormat"
-        }
+        para_authors = {r["RedlineAuthor"] for r in list_redlines(doc) if r["type"] == "ParagraphFormat"}
         assert para_authors == {review_authors.INSERT_AUTHOR}
         reject_all_changes(doc, ctx)
         assert doc.getText().getString() == "Author test."
@@ -2224,18 +1997,10 @@ def test_apply_para_style_undo_then_reapply_stale_redline_limitation_uno(ctx, do
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         doc.getUndoManager().undo()
         body_paragraphs(doc.getText())[0].setPropertyValue("ParaLeftMargin", 1300)
-        ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         reject_all_changes(doc, ctx)
         assert abs(body_paragraphs(doc.getText())[0].getPropertyValue("ParaLeftMargin") - 500) <= 2
     finally:
@@ -2259,11 +2024,7 @@ def test_apply_char_style_records_in_review_mode_on_non_recording_doc_uno(ctx, d
     save({_FLAG: "record"})
     doc.setPropertyValue("RecordChanges", False)
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Source Text", family="CharacterStyles", target="full_document",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Source Text", family="CharacterStyles", target="full_document", all_matches=False, clear_direct="style_props")
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -2346,21 +2107,14 @@ def test_para_format_reject_restores_wide_direct_properties_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res_style = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res_style = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res_style["status"] == "ok", res_style
         assert res_style["tracked"] is True
         assert "style_unreviewed" not in res_style
         reject_all_changes(doc, ctx)
         assert _snapshot(body_paragraphs(doc.getText())[0]) == before
 
-        res_fmt = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"ParaBottomMargin": 500}, target="full_document",
-            all_matches=False,
-        )
+        res_fmt = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaBottomMargin": 500}, target="full_document", all_matches=False)
         assert res_fmt["status"] == "ok", res_fmt
         assert res_fmt["tracked"] is True
         assert "style_unreviewed" not in res_fmt
@@ -2402,11 +2156,7 @@ def test_para_format_reject_restores_bitmap_fill_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -2436,11 +2186,7 @@ def test_para_format_names_unrestorable_property_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res_style = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res_style = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert res_style.get("style_unreviewed") is True
         assert "DropCapCharStyleName" in res_style.get("warning", "")
         reject_all_changes(doc, ctx)
@@ -2452,21 +2198,14 @@ def test_para_format_names_unrestorable_property_uno(ctx, doc):
         p0.setPropertyValue("DropCapFormat", dc)
         p0.setPropertyValue("DropCapCharStyleName", "Emphasis")
 
-        res_fmt = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"ParaBottomMargin": 400}, target="full_document",
-            all_matches=False,
-        )
+        res_fmt = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaBottomMargin": 400}, target="full_document", all_matches=False)
         assert res_fmt.get("style_unreviewed") is True
         assert "DropCapCharStyleName" in res_fmt.get("warning", "")
         reject_all_changes(doc, ctx)
 
         _reset(doc, ctx, "Restorable only paragraph.")
         body_paragraphs(doc.getText())[0].setPropertyValue("ParaLeftMargin", 500)
-        res_clean = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none",
-            family='ParagraphStyles',
-            all_matches=False,
-        )
+        res_clean = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
         assert "style_unreviewed" not in res_clean
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -2489,7 +2228,7 @@ def test_para_format_character_unit_indent_is_tracked_uno(ctx, doc):
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-        '</Types>'
+        "</Types>"
     )
     rels = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -2497,14 +2236,14 @@ def test_para_format_character_unit_indent_is_tracked_uno(ctx, doc):
         '<Relationship Id="rId1" '
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
         'Target="word/document.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
     document_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        '<w:body><w:p><w:pPr>'
+        "<w:body><w:p><w:pPr>"
         '<w:ind w:leftChars="200" w:left="480" w:firstLineChars="100" w:firstLine="240"/>'
-        '</w:pPr><w:r><w:t>Char unit indent.</w:t></w:r></w:p></w:body></w:document>'
+        "</w:pPr><w:r><w:t>Char unit indent.</w:t></w:r></w:p></w:body></w:document>"
     )
 
     prev = get_config(_FLAG)
@@ -2542,11 +2281,7 @@ def test_para_format_character_unit_indent_is_tracked_uno(ctx, doc):
                 if has_left_unit:
                     assert orig_left is None
 
-            res = ApplyStyle().execute(
-                native_writer_tool_context(reloaded, ctx), style="Heading 1", target="full_document", clear_direct="none",
-                family='ParagraphStyles',
-                all_matches=False,
-            )
+            res = ApplyStyle().execute(native_writer_tool_context(reloaded, ctx), style="Heading 1", target="full_document", clear_direct="none", family="ParagraphStyles", all_matches=False)
             assert res["status"] == "ok", res
             assert res["tracked"] is True
 
@@ -2572,20 +2307,14 @@ def test_style_format_text_register_mode_tracked_writing_mode_flagged_uno(ctx, d
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res_reg = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"ParaRegisterModeActive": True}, target="full_document",
-            all_matches=False,
-        )
+        res_reg = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaRegisterModeActive": True}, target="full_document", all_matches=False)
         assert res_reg["status"] == "ok", res_reg
         assert res_reg["tracked"] is True
         assert "style_unreviewed" not in res_reg
         reject_all_changes(doc, ctx)
         assert body_paragraphs(doc.getText())[0].getPropertyValue("ParaRegisterModeActive") is False
 
-        res_wm = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"WritingMode": 1}, target="full_document",
-            all_matches=False,
-        )
+        res_wm = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"WritingMode": 1}, target="full_document", all_matches=False)
         assert res_wm["status"] == "ok", res_wm
         assert res_wm["tracked"] is False
         assert res_wm.get("style_unreviewed") is True
@@ -2608,10 +2337,7 @@ def test_style_format_text_para_back_color_tracked_reject_and_accept_uno(ctx, do
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"ParaBackColor": "#FFE4C4"}, target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaBackColor": "#FFE4C4"}, target="full_document", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -2620,10 +2346,7 @@ def test_style_format_text_para_back_color_tracked_reject_and_accept_uno(ctx, do
         reject_all_changes(doc, ctx)
         assert int(body_paragraphs(doc.getText())[0].getPropertyValue("ParaBackColor")) == 0x112233
 
-        res2 = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"ParaBackColor": "#FFE4C4"}, target="full_document",
-            all_matches=False,
-        )
+        res2 = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"ParaBackColor": "#FFE4C4"}, target="full_document", all_matches=False)
         assert res2["status"] == "ok", res2
         accept_all_changes(doc, ctx)
         assert int(body_paragraphs(doc.getText())[0].getPropertyValue("ParaBackColor")) == 0xFFE4C4
@@ -2645,10 +2368,7 @@ def test_style_format_text_writing_mode_automatic_tracked_and_rejectable_uno(ctx
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"WritingModeAutomatic": False}, target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"WritingModeAutomatic": False}, target="full_document", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert "style_unreviewed" not in res
@@ -2707,31 +2427,19 @@ def test_style_format_text_caret_records_nothing_uno(ctx, doc):
     prev = get_config(_FLAG)
     save({_FLAG: "record"})
     try:
-        res_caret = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="end",
-            all_matches=False,
-        )
+        res_caret = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="end", all_matches=False)
         assert res_caret["status"] == "ok", res_caret
         assert res_caret["tracked"] is False
         assert "pending_review" not in res_caret
         assert list_redlines(doc) == []
 
-        res_reset_caret = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx), reset=["CharWeight"], target="end",
-            all_matches=False,
-        )
+        res_reset_caret = StyleFormatText().execute(native_writer_tool_context(doc, ctx), reset=["CharWeight"], target="end", all_matches=False)
         assert res_reset_caret["status"] == "ok", res_reset_caret
         assert res_reset_caret["tracked"] is False
         assert "pending_review" not in res_reset_caret
         assert list_redlines(doc) == []
 
-        res_search = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"CharWeight": 150},
-            target="search",
-            old_content="format",
-            all_matches=False,
-        )
+        res_search = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="search", old_content="format", all_matches=False)
         assert res_search["status"] == "ok", res_search
         assert res_search["pending_review"] is True
         assert [r["type"] for r in list_redlines(doc)] == ["Format"]
@@ -2750,27 +2458,13 @@ def test_user_recording_with_review_off_reports_pending_uno(ctx, doc):
     save({_FLAG: "off"})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res_fmt = StyleFormatText().execute(
-            native_writer_tool_context(doc, ctx),
-            properties={"CharWeight": 150},
-            target="search",
-            old_content="recording",
-            all_matches=False,
-        )
+        res_fmt = StyleFormatText().execute(native_writer_tool_context(doc, ctx), properties={"CharWeight": 150}, target="search", old_content="recording", all_matches=False)
         assert res_fmt["status"] == "ok", res_fmt
         assert res_fmt["pending_review"] is True
         assert "review_mode" not in res_fmt
         assert [r["type"] for r in list_redlines(doc)] == ["Format"]
 
-        res_para = ApplyStyle().execute(
-            native_writer_tool_context(doc, ctx),
-            style="Heading 1",
-            family="ParagraphStyles",
-            target="search",
-            old_content="User",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        res_para = ApplyStyle().execute(native_writer_tool_context(doc, ctx), style="Heading 1", family="ParagraphStyles", target="search", old_content="User", all_matches=False, clear_direct="style_props")
         assert res_para["status"] == "ok", res_para
         assert res_para["pending_review"] is True
         assert "review_mode" not in res_para

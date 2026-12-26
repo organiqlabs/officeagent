@@ -8,11 +8,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
-from compute_service.config import (
-    _ENV_FIELD_MAP,
-    _SECTION_FIELDS,
-    ComputeSettings,
-)
+from compute_service.config import _ENV_FIELD_MAP, _SECTION_FIELDS, ComputeSettings
 
 
 def test_descriptor_maps_cover_every_nonsecret_setting_once() -> None:

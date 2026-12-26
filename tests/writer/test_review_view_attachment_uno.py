@@ -42,16 +42,9 @@ def _runner_listener_detached(broadcaster):
 
 @native_test
 def test_review_view_attachment_skips_scratch_and_attaches_user_hidden_uno(ctx):
-    broadcaster = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.frame.GlobalEventBroadcaster", ctx
-    )
+    broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
     with _runner_listener_detached(broadcaster):
-        listener = install_view_doc_listener(
-            ctx,
-            rva._register_after_scratch_loads,
-            "test_review_view_attachment_uno",
-            on_unload=rva._on_document_unload,
-        )
+        listener = install_view_doc_listener(ctx, rva._register_after_scratch_loads, "test_review_view_attachment_uno", on_unload=rva._on_document_unload)
         assert listener is not None
         scratch = None
         user_hidden = None
@@ -74,12 +67,7 @@ def test_review_view_attachment_skips_scratch_and_attaches_user_hidden_uno(ctx):
 
 
 def _open_hidden_writer(desktop):
-    return desktop.loadComponentFromURL(
-        "private:factory/swriter",
-        "_blank",
-        0,
-        (create_property_value("Hidden", True),),
-    )
+    return desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),))
 
 
 class _UserDocFirstDesktop:
@@ -99,16 +87,9 @@ class _UserDocFirstDesktop:
 
 @native_test
 def test_user_view_opened_during_scratch_load_registers_after_it_uno(ctx):
-    broadcaster = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.frame.GlobalEventBroadcaster", ctx
-    )
+    broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
     with _runner_listener_detached(broadcaster):
-        listener = install_view_doc_listener(
-            ctx,
-            rva._register_after_scratch_loads,
-            "test_review_view_attachment_uno",
-            on_unload=rva._on_document_unload,
-        )
+        listener = install_view_doc_listener(ctx, rva._register_after_scratch_loads, "test_review_view_attachment_uno", on_unload=rva._on_document_unload)
         assert listener is not None
         nesting = _UserDocFirstDesktop(get_desktop(ctx))
         scratch = None
@@ -127,9 +108,7 @@ def test_user_view_opened_during_scratch_load_registers_after_it_uno(ctx):
 
 @native_test
 def test_install_skips_scratch_views_and_registers_user_views_uno(ctx):
-    broadcaster = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.frame.GlobalEventBroadcaster", ctx
-    )
+    broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
     with _runner_listener_detached(broadcaster):
         scratch = None
         user_hidden = None

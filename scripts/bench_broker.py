@@ -35,12 +35,7 @@ def collect_tools():
 
     tools = []
     # Scan tool packages
-    packages = [
-        "plugin.writer",
-        "plugin.common.tools",
-        "plugin.calc.tools",
-        "plugin.draw.tools",
-    ]
+    packages = ["plugin.writer", "plugin.common.tools", "plugin.calc.tools", "plugin.draw.tools"]
     for pkg_name in packages:
         try:
             pkg = importlib.import_module(pkg_name)
@@ -57,8 +52,7 @@ def collect_tools():
             except Exception:
                 continue
             for _name, obj in inspect.getmembers(mod, inspect.isclass):
-                if (issubclass(obj, ToolBase) and obj is not ToolBase
-                        and getattr(obj, "name", None)):
+                if issubclass(obj, ToolBase) and obj is not ToolBase and getattr(obj, "name", None):
                     try:
                         tools.append(obj())
                     except Exception:
@@ -74,6 +68,7 @@ def filter_for_writer(tools):
 
 def make_schemas(tools):
     from plugin.framework.tool_schema import to_openai_schema
+
     return [to_openai_schema(t) for t in tools]
 
 
@@ -124,13 +119,7 @@ def parse_stream(lines, started_at, clock=time.perf_counter):
 
 def ollama_stream(model, messages, tools, endpoint="http://localhost:11434"):
     """Send a streaming request and return (ttft_ms, total_ms, text, tool_calls_count)."""
-    body = {
-        "model": model,
-        "messages": messages,
-        "stream": True,
-        "max_tokens": 128,
-        "temperature": 0.1,
-    }
+    body = {"model": model, "messages": messages, "stream": True, "max_tokens": 128, "temperature": 0.1}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
@@ -141,10 +130,7 @@ def ollama_stream(model, messages, tools, endpoint="http://localhost:11434"):
     conn = conn_cls(host, port, timeout=300)
 
     t0 = time.perf_counter()
-    conn.request("POST", path, body=data, headers={
-        "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-    })
+    conn.request("POST", path, body=data, headers={"Content-Type": "application/json", "Accept": "text/event-stream"})
     resp = conn.getresponse()
 
     if resp.status != 200:
@@ -181,10 +167,7 @@ def run_bench(model, runs, endpoint="http://localhost:11434"):
     json_size = len(json.dumps(schemas))
     print("\nSchema payload size: %d bytes (%.1f KB)" % (json_size, json_size / 1024))
 
-    messages = [
-        {"role": "system", "content": "You are a helpful assistant for editing LibreOffice Writer documents."},
-        {"role": "user", "content": "What is the current word count of my document?"},
-    ]
+    messages = [{"role": "system", "content": "You are a helpful assistant for editing LibreOffice Writer documents."}, {"role": "user", "content": "What is the current word count of my document?"}]
 
     print("\nWarming up model...")
     try:
@@ -202,8 +185,7 @@ def run_bench(model, runs, endpoint="http://localhost:11434"):
             ttft, total, text, tc = ollama_stream(model, messages, schemas, endpoint)
             results.append({"ttft": ttft, "total": total})
             preview = text[:60].replace("\n", " ") if text else "(tool_call)"
-            print("  Run %d: TTFT=%.0fms  Total=%.0fms  [%s]"
-                  % (i + 1, ttft, total, preview))
+            print("  Run %d: TTFT=%.0fms  Total=%.0fms  [%s]" % (i + 1, ttft, total, preview))
         except Exception as e:
             print("  Run %d: ERROR — %s" % (i + 1, e))
     print()

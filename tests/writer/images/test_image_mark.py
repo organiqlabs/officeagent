@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for image_mark's pure helpers (no LibreOffice required). Baking itself was checked live."""
+
 import sys
 from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -14,11 +15,7 @@ from plugin.writer.images import image_mark
 
 @pytest.fixture(autouse=True)
 def _stub_drawing_modules(monkeypatch):
-    for mod_name in (
-        "com.sun.star.drawing",
-        "com.sun.star.drawing.FillStyle",
-        "com.sun.star.drawing.LineStyle",
-    ):
+    for mod_name in ("com.sun.star.drawing", "com.sun.star.drawing.FillStyle", "com.sun.star.drawing.LineStyle"):
         if mod_name not in sys.modules:
             m = ModuleType(mod_name)
             m.NONE = 0
@@ -67,22 +64,14 @@ def test_to_pixel_box_rejects_non_finite_percent():
         image_mark.to_pixel_box([float("nan"), 0, 10, 10], "percent", 2000, 1000)
 
 
-@pytest.mark.parametrize(
-    "match, x, width, height, units",
-    [
-        pytest.param("outside the picture", 2100, 50, 50, "px", id="outside_picture"),
-        pytest.param("units", 0, 10, 10, "mm", id="unknown_units"),
-    ],
-)
+@pytest.mark.parametrize("match, x, width, height, units", [pytest.param("outside the picture", 2100, 50, 50, "px", id="outside_picture"), pytest.param("units", 0, 10, 10, "mm", id="unknown_units")])
 def test_to_pixel_box_rejects_invalid_args(match, x, width, height, units):
     with pytest.raises(ValueError, match=match):
         image_mark.to_pixel_box([x, 0, width, height], units, 2000, 1000)
 
+
 def test_parse_marks_defaults_and_colors():
-    marks = image_mark.parse_marks(
-        [{"box": [10, 10, 100, 20]}, {"box": [10, 40, 100, 20], "style": "box", "color": "#0000ff"}],
-        "px", 2000, 1000, (0, 0, 2000, 1000),
-    )
+    marks = image_mark.parse_marks([{"box": [10, 10, 100, 20]}, {"box": [10, 40, 100, 20], "style": "box", "color": "#0000ff"}], "px", 2000, 1000, (0, 0, 2000, 1000))
     assert marks == [((10, 10, 100, 20), "highlight", 0xFFEB3B), ((10, 40, 100, 20), "box", 0x0000FF)]
 
 
@@ -172,7 +161,7 @@ def _pixel(data, x, y, bits=24, top_down=False):
     step = bits // 8
     stride = (width * step + 3) & ~3
     start = 54 + (y if top_down else rows - 1 - y) * stride + x * step
-    b, g, r = data[start:start + 3]
+    b, g, r = data[start : start + 3]
     return r, g, b
 
 
@@ -262,12 +251,7 @@ def test_bake_scratch_draw_close_error_preserves_export_failure():
     ctx, _desktop = _bake_ctx(draw)
     graphic = _graphic()
 
-    with (
-        patch("uno.invoke", return_value=False),
-        patch("tempfile.mkstemp", return_value=(999, "/tmp/test_scratch_draw.png")),
-        patch("os.close"),
-        patch("os.remove"),
-    ):
+    with patch("uno.invoke", return_value=False), patch("tempfile.mkstemp", return_value=(999, "/tmp/test_scratch_draw.png")), patch("os.close"), patch("os.remove"):
         with pytest.raises(RuntimeError, match="GraphicExportFilter returned false"):
             image_mark.bake(ctx, graphic, marks=[], region=(0, 0, 100, 100), stroke=2)
     draw.close.assert_called_once_with(True)
@@ -299,13 +283,7 @@ def test_bake_lowers_page_scale_for_wide_region():
     page = draw.getDrawPages.return_value.getByIndex.return_value
     graphic = _graphic()
 
-    with (
-        patch("uno.invoke", return_value=True),
-        patch("tempfile.mkstemp", return_value=(999, "/tmp/test_wide.png")),
-        patch("os.close"),
-        patch("os.remove"),
-        patch("plugin.writer.images.image_mark._load", return_value=MagicMock()),
-    ):
+    with patch("uno.invoke", return_value=True), patch("tempfile.mkstemp", return_value=(999, "/tmp/test_wide.png")), patch("os.close"), patch("os.remove"), patch("plugin.writer.images.image_mark._load", return_value=MagicMock()):
         result = image_mark.bake(ctx, graphic, marks=[], region=(0, 0, 40000, 900), stroke=2)
     assert result is not None
     page.setPropertyValue.assert_any_call("Width", 240000)
@@ -316,15 +294,7 @@ def test_image_mark_highlights_coerced_from_strings_and_int_color():
     from plugin.framework.tool import prepare_tool_call
     from plugin.writer.images.images import ImageCropAndHighlight
 
-    prep = prepare_tool_call(
-        ImageCropAndHighlight(),
-        SimpleNamespace(doc_type="writer"),
-        "image_crop_and_highlight",
-        {
-            "name": "Image1",
-            "highlights": [{"box": ["1", "2", "3", "4"], "style": "Highlights", "color": 255}],
-        },
-    )
+    prep = prepare_tool_call(ImageCropAndHighlight(), SimpleNamespace(doc_type="writer"), "image_crop_and_highlight", {"name": "Image1", "highlights": [{"box": ["1", "2", "3", "4"], "style": "Highlights", "color": 255}]})
     assert prep.error is None
     marks = image_mark.parse_marks(prep.kwargs["highlights"], "px", 100, 100, (0, 0, 100, 100))
     assert marks == [((1, 2, 3, 4), "highlight", 0x0000FF)]

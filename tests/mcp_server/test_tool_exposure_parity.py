@@ -14,6 +14,7 @@ The invariant tested here: every tool direct_flat lists belongs to a domain the 
 offers. Not "every declared domain is catalogued" — some are hidden from both on purpose — but
 that the two modes hide the same things.
 """
+
 import pytest
 
 from plugin.doc.specialized_catalog import get_specialized_domain_catalog
@@ -65,10 +66,7 @@ def _app_bases():
 
 
 def _sidebar_only_domains():
-    from plugin.framework.prompts import (
-        IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS,
-        WRITER_SIDEBAR_ONLY_DOMAINS,
-    )
+    from plugin.framework.prompts import IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS, WRITER_SIDEBAR_ONLY_DOMAINS
 
     # Sidebar-only flows need session orchestration the direct modes do not provide,
     # so they are absent from BOTH modes by design and are not a parity gap.
@@ -84,10 +82,7 @@ def _direct_flat_tools(label):
     """
     bases = _app_bases()
     wanted = tuple(bases.values()) if label is None else (bases[label],)
-    return {cls.name: getattr(cls, "specialized_domain", None)
-            for cls in _all_tool_classes()
-            if issubclass(cls, wanted)
-            and getattr(cls, "tier", None) not in MCP_DIRECT_FLAT_EXCLUDE_TIERS}
+    return {cls.name: getattr(cls, "specialized_domain", None) for cls in _all_tool_classes() if issubclass(cls, wanted) and getattr(cls, "tier", None) not in MCP_DIRECT_FLAT_EXCLUDE_TIERS}
 
 
 def _concrete_tools(label):
@@ -96,13 +91,7 @@ def _concrete_tools(label):
 
     base = _app_bases()[label]
     sidebar_only = _sidebar_only_domains()
-    return {
-        t.name: getattr(t, "specialized_domain", None)
-        for t in _all_tool_classes()
-        if issubclass(t, base)
-        and not issubclass(t, ToolBaseDummy)
-        and getattr(t, "specialized_domain", None) not in sidebar_only
-    }
+    return {t.name: getattr(t, "specialized_domain", None) for t in _all_tool_classes() if issubclass(t, base) and not issubclass(t, ToolBaseDummy) and getattr(t, "specialized_domain", None) not in sidebar_only}
 
 
 @pytest.mark.parametrize(
@@ -126,15 +115,11 @@ def test_every_listed_specialized_tool_has_a_catalogued_domain(label, lister, ne
 
     # Guard against the check passing because it found nothing to check.
     assert listed, "no specialized tools were found for %s" % label
-    assert any(domain for domain in listed.values()), (
-        "no listed tool reported a specialized_domain for %s — the domain lookup is broken, not "
-        "the catalog" % label)
+    assert any(domain for domain in listed.values()), "no listed tool reported a specialized_domain for %s — the domain lookup is broken, not the catalog" % label
 
     stranded = sorted(name for name, domain in listed.items() if domain and domain not in offered)
 
-    assert not stranded, (
-        "%s: lists these tools but no discovery domain mentions them, so a "
-        "direct_discovery client cannot find them: %s" % (label, stranded))
+    assert not stranded, "%s: lists these tools but no discovery domain mentions them, so a direct_discovery client cannot find them: %s" % (label, stranded)
 
 
 @pytest.mark.parametrize("label", ["Writer", "Calc"])
@@ -146,8 +131,7 @@ def test_parity_holds_when_a_domains_backend_is_not_configured(label, monkeypatc
     from plugin.vision.vision_availability import drop_unavailable_domains
 
     ctx = object()  # any non-None ctx makes the catalog consult the availability gate
-    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured",
-                        lambda: False)
+    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured", lambda: False)
 
     offered = {e["domain"] for e in prompts.get_specialized_domain_catalog(agent_label=label, ctx=ctx, for_discovery=True)}
 
@@ -160,9 +144,7 @@ def test_parity_holds_when_a_domains_backend_is_not_configured(label, monkeypatc
 
     stranded = sorted(name for name, domain in listed.items() if domain and domain not in offered)
 
-    assert not stranded, (
-        "%s: with the vision venv unconfigured, direct_flat still lists %s while the discovery "
-        "catalog hides the domain" % (label, stranded))
+    assert not stranded, "%s: with the vision venv unconfigured, direct_flat still lists %s while the discovery catalog hides the domain" % (label, stranded)
 
 
 class _FakeRegistry:
@@ -180,8 +162,7 @@ def test_an_unavailable_domains_tools_are_dropped_from_the_list(monkeypatch):
     vision venv does not resolve, while the discovery catalog hid the domain."""
     from plugin.vision.vision_availability import drop_unavailable_domains
 
-    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured",
-                        lambda: False)
+    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured", lambda: False)
     registry = _FakeRegistry({"image_extract_structure": "vision", "style_list": "styles"})
     schemas = [{"name": "image_extract_structure"}, {"name": "style_list"}]
 
@@ -201,12 +182,12 @@ def test_an_unavailable_domains_tools_are_dropped_from_the_list(monkeypatch):
 def test_a_configured_domain_stays_listed(monkeypatch, venv_configured, tool_name, domain):
     from plugin.vision.vision_availability import drop_unavailable_domains
 
-    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured",
-                        lambda: venv_configured)
+    monkeypatch.setattr("plugin.vision.vision_availability.vision_venv_configured", lambda: venv_configured)
     registry = _FakeRegistry({tool_name: domain})
     schemas = [{"name": tool_name}]
 
     assert drop_unavailable_domains(schemas, registry, object()) == schemas
+
 
 def test_no_context_means_no_filtering():
     """tools/list before a document resolves has no ctx to ask; advertising is the safe default."""
@@ -222,20 +203,12 @@ def test_calc_base_does_not_import_writer_or_draw():
     import subprocess
     import sys
 
-    cmd = [
-        sys.executable,
-        "-c",
-        "import sys, plugin.calc.base; assert 'plugin.writer' not in sys.modules; assert 'plugin.draw' not in sys.modules",
-    ]
+    cmd = [sys.executable, "-c", "import sys, plugin.calc.base; assert 'plugin.writer' not in sys.modules; assert 'plugin.draw' not in sys.modules"]
     res = subprocess.run(cmd, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
 
 
-_MARKER_ALLOWLIST = {
-    "Writer": frozenset({"document_research", "python", "vision"}),
-    "Calc": frozenset({"document_research", "vision", "images"}),
-    "Draw": frozenset({"document_research", "python", "vision"}),
-}
+_MARKER_ALLOWLIST = {"Writer": frozenset({"document_research", "python", "vision"}), "Calc": frozenset({"document_research", "vision", "images"}), "Draw": frozenset({"document_research", "python", "vision"})}
 
 
 @pytest.fixture(scope="module")
@@ -268,12 +241,7 @@ def test_catalog_domains_have_tools_or_marker_allowlist(label, _initialized_app_
     # by document support rather than issubclass(t, bases[label]).
     doc_type = label.lower()
     services = uno_services_for_doc_type_label(doc_type)
-    app_tools = [
-        t
-        for t in all_tools
-        if not issubclass(t, ToolBaseDummy)
-        and tool_supports_document(t, doc_type=doc_type, uno_services_supported=services)
-    ]
+    app_tools = [t for t in all_tools if not issubclass(t, ToolBaseDummy) and tool_supports_document(t, doc_type=doc_type, uno_services_supported=services)]
     tool_domains = {getattr(t, "specialized_domain", None) for t in app_tools}
 
     # Test-module tool classes (e.g. tests/framework/test_tool.py's styles_peer_test) stay in
@@ -281,9 +249,7 @@ def test_catalog_domains_have_tools_or_marker_allowlist(label, _initialized_app_
     fixture_domains = {getattr(t, "specialized_domain", None) for t in _subclasses_in_tests(bases[label])}
     allowlist = _MARKER_ALLOWLIST[label]
     for domain in cat_domains - fixture_domains:
-        assert domain in allowlist or domain in tool_domains, (
-            f"{label}: Catalog domain {domain!r} has no concrete tools and is not in marker allowlist"
-        )
+        assert domain in allowlist or domain in tool_domains, f"{label}: Catalog domain {domain!r} has no concrete tools and is not in marker allowlist"
 
 
 def test_sidebar_only_domain_tools_are_unlisted():
@@ -296,7 +262,5 @@ def test_sidebar_only_domain_tools_are_unlisted():
         domain = getattr(tool, "specialized_domain", None)
         if domain in sidebar_only:
             seen_domains.add(domain)
-            assert tool.tier == "unlisted", (
-                f"Sidebar-only tool {tool.name!r} (domain={domain!r}) must be tier 'unlisted'"
-            )
+            assert tool.tier == "unlisted", f"Sidebar-only tool {tool.name!r} (domain={domain!r}) must be tier 'unlisted'"
     assert seen_domains == sidebar_only

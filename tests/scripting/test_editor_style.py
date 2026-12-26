@@ -9,10 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-STYLE = (
-    Path(__file__).resolve().parents[2]
-    / "plugin/contrib/scripting/assets/editor/style.css"
-)
+STYLE = Path(__file__).resolve().parents[2] / "plugin/contrib/scripting/assets/editor/style.css"
 
 
 def _block(css: str, selector: str) -> str:
@@ -32,10 +29,7 @@ def _hex(block: str, prop: str) -> str:
 
 def _luminance(hex_color: str) -> float:
     channels = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    linear = [
-        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-        for c in channels
-    ]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
@@ -64,11 +58,7 @@ def test_every_color_token_in_declarations_is_valid_hex():
     # An invalid token such as #f6r8fa is dropped by the browser, leaving the
     # control on its fallback background instead of the intended fill.
     css = STYLE.read_text(encoding="utf-8")
-    tokens = [
-        token
-        for block in re.findall(r"\{([^}]*)\}", css)
-        for token in re.findall(r"#[0-9A-Za-z]+", block)
-    ]
+    tokens = [token for block in re.findall(r"\{([^}]*)\}", css) for token in re.findall(r"#[0-9A-Za-z]+", block)]
     assert tokens, "expected color tokens in declarations"
     for token in tokens:
         assert re.fullmatch(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", token), token

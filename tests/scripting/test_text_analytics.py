@@ -58,10 +58,7 @@ def test_loads_a_model_and_analyzes():
     # This should succeed as long as at least one model (xx_sent_ud_sm or en_*) is installed
     # in the environment running the tests.
     try:
-        result = ta.analyze_text(
-            "The quick brown fox jumps over the lazy dog. "
-            "This is a second sentence for testing multilingual spaCy pipelines."
-        )
+        result = ta.analyze_text("The quick brown fox jumps over the lazy dog. This is a second sentence for testing multilingual spaCy pipelines.")
     except RuntimeError as e:
         if "Could not load any suitable spaCy model" in str(e):
             pytest.skip("No spaCy model available for text analytics tests")
@@ -110,12 +107,8 @@ def test_text_analytics_is_result_shapes():
 
     assert ta.is_text_analytics_result({"status": "ok", "helper": "diagnostics"}) is True
     assert ta.is_text_analytics_result({"status": "error", "helper": "check"}) is True
-    assert ta.is_text_analytics_result(
-        {"status": "error", "code": "TEXT_ANALYTICS_ERROR", "helper": "sentiment"}
-    ) is True
-    assert ta.is_text_analytics_result(
-        {"status": "error", "code": "UNKNOWN_HELPER", "helper": "nope"}
-    ) is True
+    assert ta.is_text_analytics_result({"status": "error", "code": "TEXT_ANALYTICS_ERROR", "helper": "sentiment"}) is True
+    assert ta.is_text_analytics_result({"status": "error", "code": "UNKNOWN_HELPER", "helper": "nope"}) is True
 
 
 def test_run_text_analytics_unknown_helper_is_an_error():
@@ -188,11 +181,7 @@ def test_text_analytics_topics_result_shape():
 
 def test_text_analytics_topics_accepts_list_for_sections():
     # Verify the dispatcher path for list input (used for section-aware topics)
-    secs = [
-        "Section one talks about annual revenue targets and overall company growth plans.",
-        "Section two discusses project timelines, budget allocations and quarterly financial forecasting.",
-        "Third section returns to financial forecasting with detailed statistical trend predictions.",
-    ]
+    secs = ["Section one talks about annual revenue targets and overall company growth plans.", "Section two discusses project timelines, budget allocations and quarterly financial forecasting.", "Third section returns to financial forecasting with detailed statistical trend predictions."]
     try:
         out = ta.run_text_analytics("topics", secs)
     except ImportError:
@@ -265,6 +254,7 @@ def test_normalize_sentiment_label():
 def test_extract_sentiment_label_n_and_neutral_score(monkeypatch):
     vta._sentiment_pipeline.cache_clear()
     import types
+
     fake_transformers = types.ModuleType("transformers")
     recorded: dict[str, Any] = {}
 
@@ -300,6 +290,7 @@ def test_extract_sentiment_label_n_and_neutral_score(monkeypatch):
 
 def test_sentiment_pipeline_is_cached_and_single_string_has_no_section_index(monkeypatch):
     import types
+
     vta._sentiment_pipeline.cache_clear()
     fake_transformers = types.ModuleType("transformers")
     init_count = 0
@@ -336,6 +327,7 @@ def test_sentiment_pipeline_is_cached_and_single_string_has_no_section_index(mon
 
 def test_dispatch_sentiment_uses_context_model_and_params_override(monkeypatch: pytest.MonkeyPatch) -> None:
     import types
+
     vta._sentiment_pipeline.cache_clear()
     fake_transformers = types.ModuleType("transformers")
     seen_models: list[str | None] = []
@@ -418,11 +410,7 @@ def test_topics_meta_is_topic_count_not_section_count():
 
 
 def test_topics_skip_short_sections_keep_original_indexes():
-    docs = [
-        "quantum physics particles energy mechanics theory physics quantum measurement state",
-        "too short",
-        "astronomy galaxy cosmos stars telescope nebula galaxy cosmos stars universe",
-    ]
+    docs = ["quantum physics particles energy mechanics theory physics quantum measurement state", "too short", "astronomy galaxy cosmos stars telescope nebula galaxy cosmos stars universe"]
     res = vta.run_text_analytics({"helper": "topics", "params": {"n_topics": 4}}, docs)
     result = res.get("result", {})
     if result.get("error") == "MISSING_PACKAGE":
@@ -511,47 +499,22 @@ def test_topics_non_numeric_n_topics_is_topic_model_failed():
 
 
 def test_format_topics_missing_package_reads_inner_payload(monkeypatch):
-    monkeypatch.setattr(
-        vta,
-        "_extract_topics",
-        lambda text, n_topics=4: {
-            "topics": [],
-            "error": "MISSING_PACKAGE",
-            "install_hint": "scikit-learn (part of the Data Analysis / EDA stack)",
-            "install": "uv pip install scikit-learn",
-        },
-    )
+    monkeypatch.setattr(vta, "_extract_topics", lambda text, n_topics=4: {"topics": [], "error": "MISSING_PACKAGE", "install_hint": "scikit-learn (part of the Data Analysis / EDA stack)", "install": "uv pip install scikit-learn"})
     res = vta.run_text_analytics("topics", "alpha " * 40)
     assert res["status"] == "error"
     out = format_text_analytics_result_for_display("topics", res)
-    expected = (
-        "Topics: MISSING_PACKAGE\n\n"
-        "scikit-learn (part of the Data Analysis / EDA stack)\n\n"
-        "Suggested install: uv pip install scikit-learn"
-    )
+    expected = "Topics: MISSING_PACKAGE\n\nscikit-learn (part of the Data Analysis / EDA stack)\n\nSuggested install: uv pip install scikit-learn"
     assert out == expected
 
 
 def test_format_topic_model_failed_has_no_install_hint():
-    fake = {
-        "status": "ok",
-        "result": {
-            "topics": [],
-            "error": "topic_model_failed: boom",
-        },
-    }
+    fake = {"status": "ok", "result": {"topics": [], "error": "topic_model_failed: boom"}}
     out = format_text_analytics_result_for_display("topics", fake)
     assert out == "Topics: topic_model_failed: boom"
 
 
 def test_format_topics_insufficient_terms_has_no_install_hint():
-    fake = {
-        "status": "ok",
-        "result": {
-            "topics": [],
-            "note": "insufficient distinct terms",
-        },
-    }
+    fake = {"status": "ok", "result": {"topics": [], "note": "insufficient distinct terms"}}
     out = format_text_analytics_result_for_display("topics", fake)
     assert out == "Topics: insufficient distinct terms"
 
@@ -562,19 +525,10 @@ def test_format_sentiment_missing_package_and_model_load():
         "code": "TEXT_ANALYTICS_ERROR",
         "helper": "sentiment",
         "message": "MISSING_PACKAGE",
-        "result": {
-            "overall": {"score": 0.0, "label": "neutral"},
-            "error": "MISSING_PACKAGE",
-            "install_hint": "transformers (sentiment analysis)",
-            "install": "uv pip install transformers torch",
-            "detail": "ImportError: No module named 'transformers'",
-        },
+        "result": {"overall": {"score": 0.0, "label": "neutral"}, "error": "MISSING_PACKAGE", "install_hint": "transformers (sentiment analysis)", "install": "uv pip install transformers torch", "detail": "ImportError: No module named 'transformers'"},
     }
     out_missing = format_text_analytics_result_for_display("sentiment", missing_dict)
-    assert (
-        "Sentiment: MISSING_PACKAGE (the transformers package or its dependencies could not be imported)"
-        in out_missing
-    )
+    assert "Sentiment: MISSING_PACKAGE (the transformers package or its dependencies could not be imported)" in out_missing
     assert "transformers (sentiment analysis)" in out_missing
     assert "Suggested install: uv pip install transformers torch" in out_missing
     assert "Real error details from the worker process:\nImportError: No module named 'transformers'" in out_missing
@@ -585,19 +539,10 @@ def test_format_sentiment_missing_package_and_model_load():
         "code": "TEXT_ANALYTICS_ERROR",
         "helper": "sentiment",
         "message": "MODEL_LOAD_FAILED",
-        "result": {
-            "overall": {"score": 0.0, "label": "neutral"},
-            "error": "MODEL_LOAD_FAILED",
-            "install_hint": "transformers model load failed",
-            "install": "uv pip install torch",
-            "detail": "OSError: model file corrupt",
-        },
+        "result": {"overall": {"score": 0.0, "label": "neutral"}, "error": "MODEL_LOAD_FAILED", "install_hint": "transformers model load failed", "install": "uv pip install torch", "detail": "OSError: model file corrupt"},
     }
     out_load = format_text_analytics_result_for_display("sentiment", load_dict)
-    assert (
-        "Sentiment: model load failed (package is present, but loading the model/tokenizer failed)"
-        in out_load
-    )
+    assert "Sentiment: model load failed (package is present, but loading the model/tokenizer failed)" in out_load
     assert "transformers model load failed" in out_load
     assert "Suggested install: uv pip install torch" in out_load
     assert "Real error details from the worker process:\nOSError: model file corrupt" in out_load
@@ -605,55 +550,26 @@ def test_format_sentiment_missing_package_and_model_load():
 
 
 def test_format_diagnostics_inner_error_still_shows_install():
-    diag = {
-        "status": "ok",
-        "result": {
-            "status": "error",
-            "message": "no python found",
-            "python_used_by_worker": "/usr/bin/python3",
-            "text_analytics_install": "uv pip install spacy",
-        },
-    }
+    diag = {"status": "ok", "result": {"status": "error", "message": "no python found", "python_used_by_worker": "/usr/bin/python3", "text_analytics_install": "uv pip install spacy"}}
     out = format_text_analytics_result_for_display("diagnostics", diag)
     assert "Diagnostics Error" in out
     assert "uv pip install spacy" in out
 
 
 def test_format_diagnostics_reports_sklearn():
-    data_installed = {
-        "status": "ok",
-        "result": {
-            "has_sklearn": True,
-            "sklearn_version": "1.2.3",
-            "has_transformers": False,
-            "has_torch": False,
-        },
-    }
+    data_installed = {"status": "ok", "result": {"has_sklearn": True, "sklearn_version": "1.2.3", "has_transformers": False, "has_torch": False}}
     out_installed = format_text_analytics_result_for_display("diagnostics", data_installed)
     assert "scikit-learn: Installed" in out_installed
     assert "scikit-learn version: 1.2.3" in out_installed
 
-    data_missing = {
-        "status": "ok",
-        "result": {
-            "has_sklearn": False,
-            "has_transformers": False,
-            "has_torch": False,
-        },
-    }
+    data_missing = {"status": "ok", "result": {"has_sklearn": False, "has_transformers": False, "has_torch": False}}
     out_missing = format_text_analytics_result_for_display("diagnostics", data_missing)
     assert "scikit-learn: Missing" in out_missing
     assert "scikit-learn version" not in out_missing
 
 
 def test_format_readability_bool_is_not_int():
-    data = {
-        "status": "ok",
-        "result": {
-            "readability": {"flag": True, "score": 1.5},
-            "descriptive_stats": {"flag": False, "n_tokens": 3},
-        },
-    }
+    data = {"status": "ok", "result": {"readability": {"flag": True, "score": 1.5}, "descriptive_stats": {"flag": False, "n_tokens": 3}}}
     out = format_text_analytics_result_for_display("readability", data)
     assert "flag: True" in out
     assert "score: 1.50" in out
@@ -668,26 +584,11 @@ def test_format_non_dict_is_no_result():
 
 
 def test_format_display_appends_truncation_notice_when_present():
-    base_result: dict[str, Any] = {
-        "status": "ok",
-        "result": {
-            "entities": [{"text": "Alice", "label": "PERSON"}],
-        },
-    }
+    base_result: dict[str, Any] = {"status": "ok", "result": {"entities": [{"text": "Alice", "label": "PERSON"}]}}
     plain_out = format_text_analytics_result_for_display("entities", base_result)
     assert "characters" not in plain_out
 
-    truncated_result: dict[str, Any] = {
-        "status": "ok",
-        "result": {
-            "entities": [{"text": "Alice", "label": "PERSON"}],
-            "truncated": {
-                "analyzed_chars": 1000000,
-                "total_chars": 1250000,
-                "hint": "Analysis used the first analyzed_chars of total_chars.",
-            },
-        },
-    }
+    truncated_result: dict[str, Any] = {"status": "ok", "result": {"entities": [{"text": "Alice", "label": "PERSON"}], "truncated": {"analyzed_chars": 1000000, "total_chars": 1250000, "hint": "Analysis used the first analyzed_chars of total_chars."}}}
     trunc_out = format_text_analytics_result_for_display("entities", truncated_result)
     assert trunc_out.startswith(plain_out + "\n\n")
     assert "1000000" in trunc_out
@@ -746,11 +647,7 @@ def test_long_text_is_truncated_not_an_error(monkeypatch: pytest.MonkeyPatch) ->
     res = vta.run_text_analytics("entities", "x" * (vta._MAX_ANALYZED_CHARS + 10))
     assert res["status"] == "ok"
     assert len(fake.seen) == vta._MAX_ANALYZED_CHARS
-    assert res["result"]["truncated"] == {
-        "analyzed_chars": vta._MAX_ANALYZED_CHARS,
-        "total_chars": vta._MAX_ANALYZED_CHARS + 10,
-        "hint": "Analysis used the first analyzed_chars of total_chars.",
-    }
+    assert res["result"]["truncated"] == {"analyzed_chars": vta._MAX_ANALYZED_CHARS, "total_chars": vta._MAX_ANALYZED_CHARS + 10, "hint": "Analysis used the first analyzed_chars of total_chars."}
     assert res["result"]["entities"] == []
 
 
@@ -871,10 +768,7 @@ def test_extract_sentiment_passes_full_text_with_truncation(monkeypatch):
     long_text = "x" * 700
     vta._extract_sentiment([long_text], params={"model": "org/trunc"})
     vta._extract_sentiment([long_text], params={"model": "org/small"})
-    assert seen == [
-        (long_text, {"truncation": True, "max_length": 512}),
-        (long_text, {"truncation": True, "max_length": 128}),
-    ]
+    assert seen == [(long_text, {"truncation": True, "max_length": 512}), (long_text, {"truncation": True, "max_length": 128})]
 
 
 def test_load_nlp_keeps_pipeline_when_textdescriptives_setup_fails(monkeypatch):

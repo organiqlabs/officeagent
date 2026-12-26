@@ -664,10 +664,7 @@ def jis(text: Any) -> str:
     # Convert half-width ASCII (0x21-0x7E) to full-width (U+FF01-U+FF5E), space to
     # U+3000, and half-width katakana (U+FF61-U+FF9F) to full-width via NFKC.
     s = cell_text(text)
-    return _JIS_KANA_RE.sub(
-        lambda match: unicodedata.normalize("NFKC", match.group()),
-        s.translate(_JIS_TRANS),
-    )
+    return _JIS_KANA_RE.sub(lambda match: unicodedata.normalize("NFKC", match.group()), s.translate(_JIS_TRANS))
 
 
 @propagate_errors
@@ -732,12 +729,7 @@ def _regression_line(args: tuple[Any, ...], kwargs: dict[str, Any], *, log: bool
     """
     if not args:
         raise ValueError
-    y, x, with_intercept = regression_inputs(
-        args[0],
-        None if len(args) <= 1 else np.asarray(args[1], dtype=object),
-        kwargs.get("const", args[2] if len(args) > 2 else True),
-        log=log,
-    )
+    y, x, with_intercept = regression_inputs(args[0], None if len(args) <= 1 else np.asarray(args[1], dtype=object), kwargs.get("const", args[2] if len(args) > 2 else True), log=log)
     center, base, slopes = least_squares(y, x, with_intercept)
     return [float(v) for v in slopes[::-1]] + [float(base - center @ slopes)]
 
@@ -879,9 +871,7 @@ def lookup(lookup_val: Any, *args: Any) -> Any:
     else:
         result_arr = np.asarray(args[1], dtype=object)
         # A result range must be a vector. A block is IllegalParameter.
-        if result_arr.ndim > 2 or (
-            result_arr.ndim == 2 and result_arr.shape[0] > 1 and result_arr.shape[1] > 1
-        ):
+        if result_arr.ndim > 2 or (result_arr.ndim == 2 and result_arr.shape[0] > 1 and result_arr.shape[1] > 1):
             return "#VALUE!"
         result = result_arr.ravel()
     best_idx = sorted_match(lookup_val, vec)
@@ -1061,11 +1051,7 @@ def multinomial(*args: Any) -> float:
         k = min(value, rest - value)
         if k >= 2:
             try:
-                ln = (
-                    math.lgamma(rest + 1)
-                    - math.lgamma(k + 1)
-                    - math.lgamma(rest - k + 1)
-                )
+                ln = math.lgamma(rest + 1) - math.lgamma(k + 1) - math.lgamma(rest - k + 1)
             except OverflowError:
                 return float("nan")
             if not math.isfinite(ln) or ln > limit:

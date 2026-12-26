@@ -50,17 +50,17 @@ def test_list_open_documents_execute():
     # Simulate components enumeration
     elements = list(mock_components)
     mock_enum.hasMoreElements.side_effect = lambda: len(elements) > 0
+
     def next_elem():
         return elements.pop(0)
+
     mock_enum.nextElement.side_effect = next_elem
     mock_desktop.getComponents.return_value.createEnumeration.return_value = mock_enum
 
-    with patch("plugin.doc.document_research.get_desktop", return_value=mock_desktop), \
-         patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda u: u.replace("file://", "") if u else None), \
-         patch("plugin.doc.document_research.get_document_type") as mock_get_doc_type:
-
+    with patch("plugin.doc.document_research.get_desktop", return_value=mock_desktop), patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda u: u.replace("file://", "") if u else None), patch("plugin.doc.document_research.get_document_type") as mock_get_doc_type:
         # Let mock_get_doc_type identify mock_doc2 as calc
         from plugin.framework.doc_type import DocumentType
+
         mock_get_doc_type.return_value = DocumentType.CALC
 
         # Execute on main thread bypass patch
@@ -116,8 +116,7 @@ def test_get_open_documents_lists_untitled_even_when_type_lookup_fails():
     enum.nextElement.side_effect = lambda: elems.pop(0)
     desktop.getComponents.return_value.createEnumeration.return_value = enum
 
-    with patch("plugin.doc.document_research.get_desktop", return_value=desktop), \
-         patch("plugin.doc.document_research.get_document_type", side_effect=RuntimeError("boom")):
+    with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.get_document_type", side_effect=RuntimeError("boom")):
         docs = get_open_documents(MagicMock(), active_model=None)
 
     assert len(docs) == 1
@@ -147,9 +146,7 @@ def test_get_open_documents_skips_non_office_document_components():
     enum.nextElement.side_effect = lambda: elems.pop(0)
     desktop.getComponents.return_value.createEnumeration.return_value = enum
 
-    with patch("plugin.doc.document_research.get_desktop", return_value=desktop), \
-         patch("plugin.doc.document_research.system_path_from_url",
-               side_effect=lambda u: u.replace("file://", "") if u else None):
+    with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.system_path_from_url", side_effect=lambda u: u.replace("file://", "") if u else None):
         docs = get_open_documents(MagicMock(), active_model=None)
 
     assert len(docs) == 1
@@ -182,10 +179,7 @@ def test_get_open_documents_skips_registered_scratch_documents(monkeypatch):
     enum.nextElement.side_effect = lambda: elems.pop(0)
     desktop.getComponents.return_value.createEnumeration.return_value = enum
 
-    with (
-        patch("plugin.doc.document_research.get_desktop", return_value=desktop),
-        patch("plugin.doc.document_research.get_document_type", side_effect=RuntimeError("boom")),
-    ):
+    with patch("plugin.doc.document_research.get_desktop", return_value=desktop), patch("plugin.doc.document_research.get_document_type", side_effect=RuntimeError("boom")):
         docs = get_open_documents(MagicMock(), active_model=None)
 
     assert len(docs) == 1

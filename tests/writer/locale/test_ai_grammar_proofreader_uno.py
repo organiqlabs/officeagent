@@ -46,12 +46,7 @@ def test_do_proofreading_returns_cached_errors(ctx: Any) -> None:
         text = "Hello they is fine."
         from dataclasses import asdict
 
-        norms = gt.normalize_errors_for_text(
-            text,
-            [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(text, [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}], ctx=ctx, loc_key="en-US")
         gc.cache_put_sentence("en-US", text, [asdict(n) for n in norms], doc_id="doc-42")
 
         res = pr.doProofreading("doc-42", text, loc, 0, len(text), ())
@@ -76,12 +71,7 @@ def test_ignore_rule_filters_cached_error(ctx: Any) -> None:
         text = "Hello they is fine."
         from dataclasses import asdict
 
-        norms = gt.normalize_errors_for_text(
-            text,
-            [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(text, [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}], ctx=ctx, loc_key="en-US")
         assert len(norms) == 1
         rid = norms[0].rule_identifier
         gc.cache_put_sentence("en-US", text, [asdict(n) for n in norms], doc_id="doc-99")
@@ -90,6 +80,7 @@ def test_ignore_rule_filters_cached_error(ctx: Any) -> None:
 
         # Test runs headless without an active UI component. Mock the doc ID lookup.
         import unittest.mock
+
         with unittest.mock.patch.object(pr, "_resolve_doc_id_for_ignore", return_value="doc-99"):
             pr.ignoreRule(rid, loc)
         res2 = pr.doProofreading("doc-99", text, loc, 0, len(text), ())
@@ -114,12 +105,7 @@ def test_incomplete_short_sentence_skips_before_cache_lookup(ctx: Any) -> None:
         text = "Too short clause"
         from dataclasses import asdict
 
-        norms = gt.normalize_errors_for_text(
-            text,
-            [{"wrong": "short", "correct": "brief", "type": "style", "reason": "test"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(text, [{"wrong": "short", "correct": "brief", "type": "style", "reason": "test"}], ctx=ctx, loc_key="en-US")
         gc.cache_put_sentence("en-US", text, [asdict(n) for n in norms], doc_id="doc-123")
 
         res = pr.doProofreading("doc-123", text, loc, 0, len(text), ())
@@ -140,12 +126,7 @@ def test_incomplete_long_sentence_uses_cache_when_allowed(ctx: Any) -> None:
         text = "This is a long unfinished sentence with bad grammar they is here"
         from dataclasses import asdict
 
-        norms = gt.normalize_errors_for_text(
-            text,
-            [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(text, [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}], ctx=ctx, loc_key="en-US")
         gc.cache_put_sentence("en-US", text, [asdict(n) for n in norms], doc_id="doc-124")
 
         res = pr.doProofreading("doc-124", text, loc, 0, len(text), ())
@@ -170,12 +151,7 @@ def test_paragraph_two_cached_sentences_return_both_errors(ctx: Any) -> None:
         assert len(sents) >= 2
         for off, st in sents[:2]:
             wrong = "complete" if "Testing" in st else "finished"
-            norms = gt.normalize_errors_for_text(
-                st,
-                [{"wrong": wrong, "correct": "x", "type": "style", "reason": "t"}],
-                ctx=ctx,
-                loc_key="en-US",
-            )
+            norms = gt.normalize_errors_for_text(st, [{"wrong": wrong, "correct": "x", "type": "style", "reason": "t"}], ctx=ctx, loc_key="en-US")
             gc.cache_put_sentence("en-US", st, [asdict(n) for n in norms], doc_id="doc-pair")
         res = pr.doProofreading("doc-pair", text, loc, 0, len(text), ())
         assert len(tuple(res.aErrors)) == 2
@@ -198,12 +174,7 @@ def test_incremental_nonzero_start_returns_only_overlapping_sentence(ctx: Any) -
         sents = gt.split_into_sentences(ctx, "en-US", text)
         assert len(sents) >= 3
         t_off, t_txt = sents[2]
-        norms = gt.normalize_errors_for_text(
-            t_txt,
-            [{"wrong": "Complete", "correct": "complete", "type": "spelling", "reason": "t"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(t_txt, [{"wrong": "Complete", "correct": "complete", "type": "spelling", "reason": "t"}], ctx=ctx, loc_key="en-US")
         gc.cache_put_sentence("en-US", t_txt, [asdict(n) for n in norms], doc_id="doc-inc")
         res = pr.doProofreading("doc-inc", text, loc, t_off, t_off + len(t_txt), ())
         errs = tuple(res.aErrors)
@@ -237,12 +208,7 @@ def test_native_break_iterator_and_proofreader_emoji_utf16(ctx: Any) -> None:
         # doProofreading on "👋 they is fine." with cached error
         pr = WriterAgentAiGrammarProofreader(ctx)
         text = "👋 they is fine."
-        norms = gt.normalize_errors_for_text(
-            text,
-            [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}],
-            ctx=ctx,
-            loc_key="en-US",
-        )
+        norms = gt.normalize_errors_for_text(text, [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}], ctx=ctx, loc_key="en-US")
         gc.cache_put_sentence("en-US", text, [asdict(n) for n in norms], doc_id="doc-uno-emoji")
         res = pr.doProofreading("doc-uno-emoji", text, loc, 0, len(text), ())
         assert res is not None
@@ -268,10 +234,7 @@ def test_each_of_several_open_writers_binds_by_its_own_document_id(ctx: Any) -> 
     from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
     from plugin.framework.uno_context import get_desktop
     from plugin.writer.locale.ai_grammar_proofreader import IMPLEMENTATION_NAME, SERVICE_NAME
-    from plugin.writer.locale.grammar_proofread_locale import (
-        GRAMMAR_CACHE_VERSION,
-        GRAMMAR_DOC_CACHE_UDPROP,
-    )
+    from plugin.writer.locale.grammar_proofread_locale import GRAMMAR_CACHE_VERSION, GRAMMAR_DOC_CACHE_UDPROP
 
     desktop = get_desktop(ctx)
     assert desktop is not None, "no Desktop from get_desktop(ctx)"
@@ -298,12 +261,7 @@ def test_each_of_several_open_writers_binds_by_its_own_document_id(ctx: Any) -> 
                     for idx in range(3):
                         doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (hidden_pv,))
                         doc.getText().setString("The party of the first part agree.\n" * 20)
-                        payload = {
-                            "version": GRAMMAR_CACHE_VERSION,
-                            "model": "off",
-                            "locales": {},
-                            "ignored_rules": [f"rule-{idx}"],
-                        }
+                        payload = {"version": GRAMMAR_CACHE_VERSION, "model": "off", "locales": {}, "ignored_rules": [f"rule-{idx}"]}
                         set_document_property(doc, GRAMMAR_DOC_CACHE_UDPROP, json.dumps(payload))
                         url = uno.systemPathToFileUrl(str(tmp_path / f"contract-{idx}.odt"))
                         doc.storeToURL(url, ())
@@ -342,9 +300,7 @@ def test_each_of_several_open_writers_binds_by_its_own_document_id(ctx: Any) -> 
                         assert raw is not None, f"copy-{idx}.odt: no {GRAMMAR_DOC_CACHE_UDPROP} property"
                         # "{}" means this Writer was never bound; [] with another "model" means soffice's
                         # checker identity differed and _load_from_udprops dropped the loaded ignore rules.
-                        assert json.loads(raw).get("ignored_rules") == [f"rule-{idx}"], (
-                            f"copy-{idx}.odt: expected ignored_rules ['rule-{idx}'], saved payload {raw!r}"
-                        )
+                        assert json.loads(raw).get("ignored_rules") == [f"rule-{idx}"], f"copy-{idx}.odt: expected ignored_rules ['rule-{idx}'], saved payload {raw!r}"
                 finally:
                     for doc in docs_to_close:
                         TestingFactory.close_doc(doc)

@@ -78,10 +78,7 @@ def test_create_form_fat_api(ctx, doc):
 
     mock_ctx = MockCtx(doc)
 
-    fields = [
-        {"control": "text", "name": "f1", "label": "Field 1", "placeholder": "Hint"},
-        {"control": "combobox", "name": "f2", "items": ["Option A", "Option B"]}
-    ]
+    fields = [{"control": "text", "name": "f1", "label": "Field 1", "placeholder": "Hint"}, {"control": "combobox", "name": "f2", "items": ["Option A", "Option B"]}]
 
     res = tool.execute(mock_ctx, fields=fields)
     assert res["status"] == "ok", f"Fat API failed: {res}"
@@ -108,11 +105,7 @@ def test_generate_form_processing_logic(ctx, doc):
     mock_ctx = MockCtx(doc)
 
     # Test markdown snippet with multiple field types
-    content = (
-        "# Title\n"
-        "Name: {FIELD:control='text',name='nm',placeholder='Name'}\n"
-        "Agree: {FIELD:control='checkbox',name='cb',label='Yes'}"
-    )
+    content = "# Title\nName: {FIELD:control='text',name='nm',placeholder='Name'}\nAgree: {FIELD:control='checkbox',name='cb',label='Yes'}"
 
     res = tool._process_form_content(mock_ctx, content)
     assert res["status"] == "ok"
@@ -359,10 +352,7 @@ def test_form_create_recorded_accept_reject_and_record_mode_uno(ctx, doc):
     tools = get_tools()
     form_create = tools.get("form_create")
     tctx = MockCtx(doc, ctx)
-    fields = [
-        {"control": "text", "name": "f_txt", "default_value": "hi"},
-        {"control": "checkbox", "name": "f_chk", "label": "Ok"},
-    ]
+    fields = [{"control": "text", "name": "f_txt", "default_value": "hi"}, {"control": "checkbox", "name": "f_chk", "label": "Ok"}]
 
     _clear_doc(doc)
     doc.getText().setString("base")
@@ -396,13 +386,7 @@ def test_form_create_recorded_accept_reject_and_record_mode_uno(ctx, doc):
         before_count = doc.getDrawPage().getCount()
         before_tokens = agent_tokens(scan_redline_view(doc))
 
-        bad = form_create.execute(
-            tctx,
-            fields=[
-                {"control": "text", "name": "ok_field"},
-                {"control": "invalid_kind", "name": "bad_field"},
-            ],
-        )
+        bad = form_create.execute(tctx, fields=[{"control": "text", "name": "ok_field"}, {"control": "invalid_kind", "name": "bad_field"}])
         assert bad["status"] == "error"
         assert doc.getText().getString() == before_text
         assert doc.getDrawPage().getCount() == before_count
@@ -431,10 +415,7 @@ def test_form_create_uses_pinned_caret_uno(ctx, doc):
     tctx = pinned_writer_tool_context(doc, ctx)
     controller.getViewCursor().gotoEnd(False)
 
-    res = FormCreate().execute(
-        tctx,
-        fields=[{"control": "text", "name": "f1"}, {"control": "checkbox", "name": "f2"}],
-    )
+    res = FormCreate().execute(tctx, fields=[{"control": "text", "name": "f1"}, {"control": "checkbox", "name": "f2"}])
     assert res["status"] == "ok", res
 
     dp = doc.getDrawPage()
@@ -507,10 +488,7 @@ def test_form_create_in_table_cell_uno(ctx, doc):
     doc.getCurrentController().select(cell.getStart())
 
     tctx = native_writer_tool_context(doc, ctx)
-    res = FormCreate().execute(
-        tctx,
-        fields=[{"control": "text", "name": "cell_f1"}, {"control": "text", "name": "cell_f2"}],
-    )
+    res = FormCreate().execute(tctx, fields=[{"control": "text", "name": "cell_f1"}, {"control": "text", "name": "cell_f2"}])
     assert res["status"] == "ok", res
 
     dp = doc.getDrawPage()
@@ -539,10 +517,7 @@ def test_form_generate_recorded_over_selection_keeps_text_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = FormGenerate()._process_form_content(
-            tctx,
-            "<p>Name: </p>{FIELD:control='text',name='g1'}",
-        )
+        res = FormGenerate()._process_form_content(tctx, "<p>Name: </p>{FIELD:control='text',name='g1'}")
         assert res["status"] == "ok", res
         assert "Name:" in text.getString()
 
@@ -593,13 +568,7 @@ def _calc_a1(doc):
 @with_native_doc("calc", reuse=False)
 def test_calc_form_create_then_undo_restores_cell_uno(ctx, doc):
     tctx = ToolContext(doc, ctx, "calc", {}, "test")
-    res = get_tools().get("form_create").execute(
-        tctx,
-        fields=[
-            {"control": "text", "name": "ok1"},
-            {"control": "checkbox", "name": "ok2"},
-        ],
-    )
+    res = get_tools().get("form_create").execute(tctx, fields=[{"control": "text", "name": "ok1"}, {"control": "checkbox", "name": "ok2"}])
     assert res["status"] == "ok", res
     assert _calc_a1(doc) == "  "
 
@@ -618,10 +587,7 @@ def test_calc_form_create_then_undo_restores_cell_uno(ctx, doc):
 @with_native_doc("calc", reuse=False)
 def test_calc_form_generate_then_undo_restores_cell_uno(ctx, doc):
     tctx = ToolContext(doc, ctx, "calc", {}, "test")
-    content = (
-        "<p>Name:</p>{FIELD:control='text',name='nm'}"
-        "<p>Agree</p>{FIELD:control='checkbox',name='ag',label='Yes'}"
-    )
+    content = "<p>Name:</p>{FIELD:control='text',name='nm'}<p>Agree</p>{FIELD:control='checkbox',name='ag',label='Yes'}"
     res = FormGenerate()._process_form_content(tctx, content)
     assert res["status"] == "ok", res
     assert _calc_a1(doc) == "Name: Agree "
@@ -638,14 +604,7 @@ def test_calc_form_generate_then_undo_restores_cell_uno(ctx, doc):
 @with_native_doc("calc", reuse=False)
 def test_calc_form_create_field_error_leaves_sheet_unchanged_uno(ctx, doc):
     tctx = ToolContext(doc, ctx, "calc", {}, "test")
-    res = get_tools().get("form_create").execute(
-        tctx,
-        fields=[
-            {"control": "text", "name": "ok1"},
-            {"control": "checkbox", "name": "ok2"},
-            {"control": "bogus", "name": "bad"},
-        ],
-    )
+    res = get_tools().get("form_create").execute(tctx, fields=[{"control": "text", "name": "ok1"}, {"control": "checkbox", "name": "ok2"}, {"control": "bogus", "name": "bad"}])
     assert res["status"] == "error", res
     assert _calc_a1(doc) == ""
     page = doc.getCurrentController().ActiveSheet.getDrawPage()
@@ -653,10 +612,7 @@ def test_calc_form_create_field_error_leaves_sheet_unchanged_uno(ctx, doc):
     assert page.Forms.getCount() == 0
     assert doc.getUndoManager().getAllUndoActionTitles() == ()
 
-    retry = get_tools().get("form_create").execute(
-        tctx,
-        fields=[{"control": "text", "name": "ok1"}],
-    )
+    retry = get_tools().get("form_create").execute(tctx, fields=[{"control": "text", "name": "ok1"}])
     assert retry["status"] == "ok", retry
 
 
@@ -664,13 +620,7 @@ def test_calc_form_create_field_error_leaves_sheet_unchanged_uno(ctx, doc):
 @with_native_doc("calc", reuse=False)
 def test_calc_form_create_unnamed_controls_then_undo_uno(ctx, doc):
     tctx = ToolContext(doc, ctx, "calc", {}, "test")
-    res = get_tools().get("form_create").execute(
-        tctx,
-        fields=[
-            {"control": "text", "name": ""},
-            {"control": "checkbox", "name": " pad "},
-        ],
-    )
+    res = get_tools().get("form_create").execute(tctx, fields=[{"control": "text", "name": ""}, {"control": "checkbox", "name": " pad "}])
     assert res["status"] == "ok", res
     assert _calc_a1(doc) == "  "
 
@@ -712,13 +662,7 @@ def test_calc_form_create_name_used_on_other_sheet_then_undo_uno(ctx, doc):
 @with_native_doc("calc", reuse=False)
 def test_calc_form_create_unnamed_control_field_error_rolls_back_uno(ctx, doc):
     tctx = ToolContext(doc, ctx, "calc", {}, "test")
-    res = get_tools().get("form_create").execute(
-        tctx,
-        fields=[
-            {"control": "text", "name": ""},
-            {"control": "bogus", "name": "bad"},
-        ],
-    )
+    res = get_tools().get("form_create").execute(tctx, fields=[{"control": "text", "name": ""}, {"control": "bogus", "name": "bad"}])
     assert res["status"] == "error", res
     assert _calc_a1(doc) == ""
     assert doc.getCurrentController().ActiveSheet.getDrawPage().getCount() == 0

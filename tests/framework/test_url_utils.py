@@ -20,12 +20,12 @@ from plugin.framework.url_utils import (
     path_to_file_url,
 )
 
-class TestNormalizeEndpointUrl():
 
+class TestNormalizeEndpointUrl:
     def test_strips_trailing_v1(self):
-        assert normalize_endpoint_url('https://api.example.com/v1') == 'https://api.example.com'
-        assert normalize_endpoint_url('https://api.example.com/v1/') == 'https://api.example.com'
-        assert normalize_endpoint_url('https://openrouter.ai/api/v1') == 'https://openrouter.ai/api'
+        assert normalize_endpoint_url("https://api.example.com/v1") == "https://api.example.com"
+        assert normalize_endpoint_url("https://api.example.com/v1/") == "https://api.example.com"
+        assert normalize_endpoint_url("https://openrouter.ai/api/v1") == "https://openrouter.ai/api"
 
     def test_google_normalization(self):
         assert normalize_endpoint_url("https://generativelanguage.googleapis.com/v1beta/openai") == "https://generativelanguage.googleapis.com"
@@ -40,14 +40,11 @@ class TestNormalizeEndpointUrl():
         assert stored + suffix + "/models" == "https://generativelanguage.googleapis.com/v1beta/openai/models"
 
     def test_empty_and_whitespace(self):
-        assert normalize_endpoint_url('') == ''
-        assert normalize_endpoint_url('  ') == ''
+        assert normalize_endpoint_url("") == ""
+        assert normalize_endpoint_url("  ") == ""
 
     def test_lowercases_scheme_and_host(self):
-        assert (
-            normalize_endpoint_url("Https://Generativelanguage.Googleapis.com/v1beta")
-            == "https://generativelanguage.googleapis.com"
-        )
+        assert normalize_endpoint_url("Https://Generativelanguage.Googleapis.com/v1beta") == "https://generativelanguage.googleapis.com"
         assert normalize_endpoint_url("HTTP://Localhost:11434/v1") == "http://localhost:11434"
         assert normalize_endpoint_url("Https://Example.COM/CustomPath/v1") == "https://example.com/CustomPath"
 
@@ -86,21 +83,15 @@ class TestNormalizeEndpointUrl():
         assert normalize_endpoint_url("http://localhost:3000/v1", is_openwebui=True) == "http://localhost:3000"
 
     def test_openwebui_normalize_idempotent(self):
-        for raw in (
-            "http://localhost:3000",
-            "http://localhost:3000/api",
-            "http://localhost:3000/api/v1",
-            "http://localhost:3000/v1",
-            "http://localhost:3000/api/",
-        ):
+        for raw in ("http://localhost:3000", "http://localhost:3000/api", "http://localhost:3000/api/v1", "http://localhost:3000/v1", "http://localhost:3000/api/"):
             once = normalize_endpoint_url(raw, is_openwebui=True)
             twice = normalize_endpoint_url(once, is_openwebui=True)
             assert twice == once
             # Round-trip to chat URL uses /api once
             assert once + get_api_version_suffix(once, is_openwebui=True) + "/chat/completions" == "http://localhost:3000/api/chat/completions"
 
-class TestApiVersionSuffix():
 
+class TestApiVersionSuffix:
     def test_google_suffix(self):
         assert get_api_version_suffix("https://generativelanguage.googleapis.com") == "/v1beta/openai"
 
@@ -115,14 +106,15 @@ class TestApiVersionSuffix():
         assert get_api_version_suffix("http://localhost:3000", is_openwebui=True) == "/api"
         assert get_api_version_suffix("http://localhost:3000", is_openwebui=False) == "/v1"
 
+
 class TestGetUrlQueryDict:
     def test_normal_query(self):
         url = "https://example.com?a=1&b=2"
-        assert get_url_query_dict(url) == {'a': ['1'], 'b': ['2']}
+        assert get_url_query_dict(url) == {"a": ["1"], "b": ["2"]}
 
     def test_multiple_values(self):
         url = "https://example.com?a=1&a=2"
-        assert get_url_query_dict(url) == {'a': ['1', '2']}
+        assert get_url_query_dict(url) == {"a": ["1", "2"]}
 
     def test_no_query(self):
         url = "https://example.com"
@@ -130,7 +122,7 @@ class TestGetUrlQueryDict:
 
     def test_encoded_characters(self):
         url = "https://example.com?q=hello%20world"
-        assert get_url_query_dict(url) == {'q': ['hello world']}
+        assert get_url_query_dict(url) == {"q": ["hello world"]}
 
     def test_empty_input(self):
         assert get_url_query_dict("") == {}
@@ -152,38 +144,14 @@ class TestLibrePyDispatchUrl:
         assert dispatch_command_from_url(url) == "scripting.run_python_dialog"
 
     def test_matches_protocol_and_complete(self):
-        assert matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.librepy:", path="main.settings"),
-            EXTENSION_ID_LIBREPY,
-        )
-        assert matches_extension_dispatch_url(
-            self._Url(complete="org.extension.librepy:main.settings"),
-            EXTENSION_ID_LIBREPY,
-        )
-        assert not matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.writeragent:", path="main.settings"),
-            EXTENSION_ID_LIBREPY,
-        )
-        assert matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.writeragent:", path="main.settings"),
-            EXTENSION_ID_WRITERAGENT,
-        )
-        assert matches_extension_dispatch_url(
-            self._Url(complete="org.extension.writeragent:main.settings"),
-            EXTENSION_ID_WRITERAGENT,
-        )
-        assert not matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.librepy:", path="main.settings"),
-            EXTENSION_ID_WRITERAGENT,
-        )
-        assert not matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.librepy2:", path="main.settings"),
-            EXTENSION_ID_LIBREPY,
-        )
-        assert not matches_extension_dispatch_url(
-            self._Url(protocol="org.extension.writeragent2:", path="main.settings"),
-            EXTENSION_ID_WRITERAGENT,
-        )
+        assert matches_extension_dispatch_url(self._Url(protocol="org.extension.librepy:", path="main.settings"), EXTENSION_ID_LIBREPY)
+        assert matches_extension_dispatch_url(self._Url(complete="org.extension.librepy:main.settings"), EXTENSION_ID_LIBREPY)
+        assert not matches_extension_dispatch_url(self._Url(protocol="org.extension.writeragent:", path="main.settings"), EXTENSION_ID_LIBREPY)
+        assert matches_extension_dispatch_url(self._Url(protocol="org.extension.writeragent:", path="main.settings"), EXTENSION_ID_WRITERAGENT)
+        assert matches_extension_dispatch_url(self._Url(complete="org.extension.writeragent:main.settings"), EXTENSION_ID_WRITERAGENT)
+        assert not matches_extension_dispatch_url(self._Url(protocol="org.extension.librepy:", path="main.settings"), EXTENSION_ID_WRITERAGENT)
+        assert not matches_extension_dispatch_url(self._Url(protocol="org.extension.librepy2:", path="main.settings"), EXTENSION_ID_LIBREPY)
+        assert not matches_extension_dispatch_url(self._Url(protocol="org.extension.writeragent2:", path="main.settings"), EXTENSION_ID_WRITERAGENT)
 
     def test_command_from_complete_writeragent_prefix(self):
         url = self._Url(complete="org.extension.writeragent:main.settings", path="")
@@ -308,35 +276,11 @@ _urls = st.one_of(
     st.just("   "),
     st.just(None),
     st.from_regex(r"https://[a-z0-9.-]{1,20}\.com(/[a-z0-9]{0,8}){0,3}", fullmatch=True),
-    st.sampled_from(
-        [
-            "https://api.example.com/v1",
-            "https://api.example.com/v1/",
-            "https://openrouter.ai/api/v1",
-            "https://api.z.ai/v4",
-            "https://api.z.ai/api/paas/v4",
-            "http://localhost:3000/api",
-            "http://localhost:3000/api/v1",
-            "http://localhost:3000/v1",
-            "http://localhost:3000",
-        ]
-    ),
+    st.sampled_from(["https://api.example.com/v1", "https://api.example.com/v1/", "https://openrouter.ai/api/v1", "https://api.z.ai/v4", "https://api.z.ai/api/paas/v4", "http://localhost:3000/api", "http://localhost:3000/api/v1", "http://localhost:3000/v1", "http://localhost:3000"]),
 )
 
 # OpenWebUI paste shapes: bare host plus common mistaken suffixes.
-_owu_urls = st.sampled_from(
-    [
-        "http://localhost:3000",
-        "http://localhost:3000/",
-        "http://localhost:3000/api",
-        "http://localhost:3000/api/",
-        "http://localhost:3000/api/v1",
-        "http://localhost:3000/api/v1/",
-        "http://localhost:3000/v1",
-        "http://127.0.0.1:8080/api/v1",
-        "https://owu.example.com/api",
-    ]
-)
+_owu_urls = st.sampled_from(["http://localhost:3000", "http://localhost:3000/", "http://localhost:3000/api", "http://localhost:3000/api/", "http://localhost:3000/api/v1", "http://localhost:3000/api/v1/", "http://localhost:3000/v1", "http://127.0.0.1:8080/api/v1", "https://owu.example.com/api"])
 
 
 @pytest.mark.verification
@@ -374,13 +318,7 @@ def test_hypothesis_openwebui_normalize_idempotent(url: str) -> None:
 
 
 @pytest.mark.verification
-@given(
-    url=st.one_of(
-        st.just(""),
-        st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=40),
-        st.sampled_from(["https://api.z.ai", "http://x"]),
-    )
-)
+@given(url=st.one_of(st.just(""), st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=40), st.sampled_from(["https://api.z.ai", "http://x"])))
 @settings(max_examples=50)
 def test_hypothesis_api_suffix_shape(url: str) -> None:
     suffix = get_api_version_suffix(url)

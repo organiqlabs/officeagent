@@ -28,6 +28,7 @@ import zlib
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+
 # testing_runner imports tests.testing_utils while suites import
 # plugin.tests.testing_utils; alias both so keeper/pool state is shared.
 def _register_testing_utils_aliases() -> None:
@@ -86,7 +87,6 @@ def _native_teardown_progress(msg: str) -> None:
     from plugin.testing_runner import _progress_verbose as _progress
 
     _progress(msg)
-
 
 
 def _writer_doc_uid(doc) -> str:
@@ -158,10 +158,7 @@ def reactivate_harness_keeper(desktop=None) -> bool:
         _progress("html_paste_writer: keeper reactivated uid=%s" % _STATE.keeper_uid)
         return True
     except Exception as exc:
-        _progress(
-            "html_paste_writer: keeper reactivate failed uid=%s err=%s"
-            % (_STATE.keeper_uid or "-", type(exc).__name__)
-        )
+        _progress("html_paste_writer: keeper reactivate failed uid=%s err=%s" % (_STATE.keeper_uid or "-", type(exc).__name__))
         return False
 
 
@@ -184,11 +181,7 @@ def prepare_windows_writer_factory(ctx) -> int:
 
     desktop = get_desktop(ctx)
     keeper = _STATE.keeper_uid
-    pooled_uids = sorted(
-        uid
-        for uid in (_writer_doc_uid(d) for d in _NATIVE_DOC_POOL.values())
-        if uid
-    )
+    pooled_uids = sorted(uid for uid in (_writer_doc_uid(d) for d in _NATIVE_DOC_POOL.values()) if uid)
     harness_uids = set(pooled_uids)
     if keeper:
         harness_uids.add(keeper)
@@ -201,10 +194,7 @@ def prepare_windows_writer_factory(ctx) -> int:
         leftover_frames.append(_writer_frame_name(doc) or "-")
     leftover_open = len(leftover_uids)
     _set_windows_leftover_open(leftover_open)
-    _progress(
-        "html_paste_writer: leftovers open=%s uids=%s frames=%s keeper=%s pooled=%s"
-        % (leftover_open, leftover_uids, leftover_frames, keeper or "-", pooled_uids)
-    )
+    _progress("html_paste_writer: leftovers open=%s uids=%s frames=%s keeper=%s pooled=%s" % (leftover_open, leftover_uids, leftover_frames, keeper or "-", pooled_uids))
     reactivate_harness_keeper(desktop)
     return leftover_open
 
@@ -239,11 +229,7 @@ def note_windows_html_paste_leftover() -> None:
         _set_windows_leftover_open(1)
     # Do not import testing_runner here: unit tests mock sys.platform to
     # win32, and a first import of shutil then looks for _winapi.
-    print(
-        "html_paste_writer: noted leftover_open=%s" % _windows_leftover_open(),
-        file=sys.stderr,
-        flush=True,
-    )
+    print("html_paste_writer: noted leftover_open=%s" % _windows_leftover_open(), file=sys.stderr, flush=True)
 
 
 # >2 leftover Writers: a cross-app Draw/Impress factory load hangs 30s on Windows (3 hung; 4 was too loose).
@@ -272,10 +258,7 @@ def skip_windows_cross_app_factory(factory_url: str, leftover_open: int) -> None
     if not windows_cross_app_factory_unsafe(leftover_open):
         return
     app = factory_url.rsplit("/", 1)[-1]
-    _raise_windows_skip(
-        "windows leftover skip: leftover %s leftovers=%s" % (app, leftover_open),
-        "Windows leftover Draw/Impress skip (%s, leftovers=%s)" % (app, leftover_open),
-    )
+    _raise_windows_skip("windows leftover skip: leftover %s leftovers=%s" % (app, leftover_open), "Windows leftover Draw/Impress skip (%s, leftovers=%s)" % (app, leftover_open))
 
 
 def _set_windows_hidden_open_bitmap(on: bool) -> None:
@@ -297,10 +280,7 @@ def skip_windows_hidden_open_after_bitmap(reason: str) -> None:
     """Skip a later Hidden sibling open or Hidden ``_blank`` load, because the next Hidden open hangs 30s after a Windows system-bitmap failure."""
     if not _windows_hidden_open_bitmap():
         return
-    _raise_windows_skip(
-        "windows hidden skip: %s after system bitmap" % reason,
-        "Windows Hidden skip after system bitmap (%s)" % reason,
-    )
+    _raise_windows_skip("windows hidden skip: %s after system bitmap" % reason, "Windows Hidden skip after system bitmap (%s)" % reason)
 
 
 def set_uno_dialog_visible(dlg: Any, visible: bool) -> None:
@@ -338,20 +318,14 @@ def note_windows_hidden_open_bitmap(err: str | None) -> None:
     if not windows_hidden_open_bitmap_err(err):
         return
     _set_windows_hidden_open_bitmap(True)
-    print(
-        "windows hidden bitmap: later Hidden opens skip",
-        file=sys.stderr,
-        flush=True,
-    )
+    print("windows hidden bitmap: later Hidden opens skip", file=sys.stderr, flush=True)
 
 
 def _windows_notebook_host() -> bool:
     return bool(_STATE.notebook_host)
 
 
-def _reraise_native_open_failure(
-    exc: BaseException, factory_url: str, pre_open: str = "no_probe"
-) -> None:
+def _reraise_native_open_failure(exc: BaseException, factory_url: str, pre_open: str = "no_probe") -> None:
     """Re-raise factory-open failures with the previous-test breadcrumb attached.
 
     URP ``DisposedException`` on ``loadComponentFromURL`` usually means the
@@ -360,19 +334,11 @@ def _reraise_native_open_failure(
     matches and the runner aborts remaining suites. ``pre_open`` is the cheap
     getServiceManager probe taken *before* load (alive vs already disposed).
     """
-    from plugin.testing_runner import (
-        _is_uno_bridge_disposed,
-        _progress,
-        format_lifecycle_breadcrumb,
-    )
+    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, format_lifecycle_breadcrumb
 
     crumb = format_lifecycle_breadcrumb()
     if _is_uno_bridge_disposed(exc):
-        msg = (
-            "create_native_doc loadComponentFromURL(%s) DisposedException / URP dead "
-            "pre_open=%s (%s: %s) %s"
-            % (factory_url, pre_open, type(exc).__name__, exc, crumb)
-        )
+        msg = "create_native_doc loadComponentFromURL(%s) DisposedException / URP dead pre_open=%s (%s: %s) %s" % (factory_url, pre_open, type(exc).__name__, exc, crumb)
         _progress("LIFECYCLE native_doc open FAIL %s" % msg)
         raise RuntimeError("Binary URP bridge disposed during call; %s" % msg) from exc
     raise
@@ -380,19 +346,11 @@ def _reraise_native_open_failure(
 
 def _log_close_doc_failure(exc: BaseException) -> None:
     """Log (do not re-raise) a dispose during ``close_doc`` so the trail is named."""
-    from plugin.testing_runner import (
-        _is_uno_bridge_disposed,
-        _progress,
-        _soffice_pids,
-        format_lifecycle_breadcrumb,
-    )
+    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, _soffice_pids, format_lifecycle_breadcrumb
 
     if not _is_uno_bridge_disposed(exc):
         return
-    _progress(
-        "LIFECYCLE close_doc dispose pids=%s %s"
-        % (_soffice_pids(), format_lifecycle_breadcrumb())
-    )
+    _progress("LIFECYCLE close_doc dispose pids=%s %s" % (_soffice_pids(), format_lifecycle_breadcrumb()))
 
 
 def _log_office_health_after_close(ctx, doc_type: str) -> None:
@@ -402,12 +360,7 @@ def _log_office_health_after_close(ctx, doc_type: str) -> None:
     (or a delayed crash) kills URP, the next factory open is the named victim.
     This probe prints at close time. It does not restart office or skip tests.
     """
-    from plugin.testing_runner import (
-        _is_uno_bridge_disposed,
-        _progress,
-        _soffice_pids,
-        format_lifecycle_breadcrumb,
-    )
+    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, _soffice_pids, format_lifecycle_breadcrumb
 
     try:
         from plugin.framework.uno_context import get_desktop
@@ -416,10 +369,7 @@ def _log_office_health_after_close(ctx, doc_type: str) -> None:
         desktop.getComponents()
     except Exception as exc:
         if _is_uno_bridge_disposed(exc):
-            _progress(
-                "LIFECYCLE office dead after close doc_type=%s pids=%s %s"
-                % (doc_type, _soffice_pids(), format_lifecycle_breadcrumb())
-            )
+            _progress("LIFECYCLE office dead after close doc_type=%s pids=%s %s" % (doc_type, _soffice_pids(), format_lifecycle_breadcrumb()))
 
 
 def _default_native_doc_reuse(doc_type: str) -> bool:
@@ -607,16 +557,10 @@ def close_draw_family_doc(doc):
                 doc.setModified(False)
                 _progress_verbose("close_draw_family: setModified(False) ok svc=%s uid=%s" % (svc, uid))
         except Exception as exc:
-            _progress_verbose(
-                "close_draw_family: setModified skipped svc=%s uid=%s err=%s"
-                % (svc, uid, type(exc).__name__)
-            )
+            _progress_verbose("close_draw_family: setModified skipped svc=%s uid=%s err=%s" % (svc, uid, type(exc).__name__))
         gc.collect()
         step = "close"
-    _progress_verbose(
-        "close_draw_family: settle %.2fs then %s(True) start svc=%s uid=%s"
-        % (_DRAW_FAMILY_PRE_CLOSE_SETTLE_S, step, svc, uid)
-    )
+    _progress_verbose("close_draw_family: settle %.2fs then %s(True) start svc=%s uid=%s" % (_DRAW_FAMILY_PRE_CLOSE_SETTLE_S, step, svc, uid))
     # Pause automatic GC across both the pre-close settle and close(True):
     # - The settle lets refcount-dropped proxies already queued on URP TID "releasehack"
     #   (binaryurp/source/bridge.cxx:Bridge::makeReleaseCall) finish ~SvxShape / ~SdrObject
@@ -634,10 +578,7 @@ def close_draw_family_doc(doc):
                 doc.dispose()
         except Exception as exc:
             _log_close_doc_failure(exc)
-            _progress(
-                "close_draw_family: %s failed svc=%s uid=%s err=%s"
-                % (step, svc, uid, type(exc).__name__)
-            )
+            _progress("close_draw_family: %s failed svc=%s uid=%s err=%s" % (step, svc, uid, type(exc).__name__))
         else:
             _progress_verbose("close_draw_family: %s(True) done svc=%s uid=%s" % (step, svc, uid))
 
@@ -856,27 +797,8 @@ def _reset_calc_doc(doc, ctx) -> None:  # ctx unused; same signature as writer r
 # so a later test that sets that font by name would export it as Liberation Mono1.
 # Style name -> (fingerprint property names, fingerprint values, {property: (set directly, value)}).
 _WRITER_STYLE_FAMILIES = ("ParagraphStyles", "CharacterStyles")
-_WRITER_STYLE_SENTINELS: dict[str, tuple[str, ...]] = {
-    "ParagraphStyles": tuple("Heading %d" % level for level in range(1, 11))
-    + ("Title", "Subtitle", "Text Body", "Quotations", "Table Heading", "Table Contents"),
-    "CharacterStyles": ("Emphasis", "Strong Emphasis", "Internet Link"),
-}
-_WRITER_STYLE_FINGERPRINT_PROPS = (
-    "CharFontName",
-    "CharHeight",
-    "CharWeight",
-    "CharPosture",
-    "CharColor",
-    "NumberingStyleName",
-    "ParaAdjust",
-    "ParaTopMargin",
-    "ParaBottomMargin",
-    "ParaLeftMargin",
-    "ParaRightMargin",
-    "ParaFirstLineIndent",
-    "ParaBackColor",
-    "ParentStyle",
-)
+_WRITER_STYLE_SENTINELS: dict[str, tuple[str, ...]] = {"ParagraphStyles": tuple("Heading %d" % level for level in range(1, 11)) + ("Title", "Subtitle", "Text Body", "Quotations", "Table Heading", "Table Contents"), "CharacterStyles": ("Emphasis", "Strong Emphasis", "Internet Link")}
+_WRITER_STYLE_FINGERPRINT_PROPS = ("CharFontName", "CharHeight", "CharWeight", "CharPosture", "CharColor", "NumberingStyleName", "ParaAdjust", "ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaBackColor", "ParentStyle")
 _WRITER_STYLE_BASELINE: dict[str, dict[str, tuple[tuple[str, ...], tuple[Any, ...], dict[str, tuple[bool, Any]]]]] = {}
 _PROPERTY_ATTRIBUTE_READONLY = 16  # com.sun.star.beans.PropertyAttribute.READONLY
 
@@ -898,11 +820,7 @@ def _writer_style_value_or_none(style: Any, name: str) -> Any:
 def _writer_style_snapshot(style: Any) -> dict[str, tuple[bool, Any]]:
     """Writable plain-valued properties of a style as ``{name: (set directly, value)}``."""
     try:
-        names = tuple(
-            prop.Name
-            for prop in style.getPropertySetInfo().getProperties()
-            if not (prop.Attributes & _PROPERTY_ATTRIBUTE_READONLY)
-        )
+        names = tuple(prop.Name for prop in style.getPropertySetInfo().getProperties() if not (prop.Attributes & _PROPERTY_ATTRIBUTE_READONLY))
         states = style.getPropertyStates(names)
     except Exception:
         return {}
@@ -999,18 +917,7 @@ def _reset_writer_style_families(doc) -> None:
         para_styles = families.getByName("ParagraphStyles")
         if para_styles.hasByName("Standard"):
             std = para_styles.getByName("Standard")
-            for prop in (
-                "CharWeight",
-                "CharHeight",
-                "CharPosture",
-                "CharUnderline",
-                "CharOverline",
-                "CharColor",
-                "CharBackColor",
-                "CharFontName",
-                "CharFontNameAsian",
-                "CharFontNameComplex",
-            ):
+            for prop in ("CharWeight", "CharHeight", "CharPosture", "CharUnderline", "CharOverline", "CharColor", "CharBackColor", "CharFontName", "CharFontNameAsian", "CharFontNameComplex"):
                 try:
                     std.setPropertyToDefault(prop)
                 except Exception:
@@ -1019,10 +926,7 @@ def _reset_writer_style_families(doc) -> None:
         pass
 
     global _BUILTIN_PARA_STYLES, _BUILTIN_CHAR_STYLES
-    for family_name, builtin_set in (
-        ("ParagraphStyles", _BUILTIN_PARA_STYLES),
-        ("CharacterStyles", _BUILTIN_CHAR_STYLES),
-    ):
+    for family_name, builtin_set in (("ParagraphStyles", _BUILTIN_PARA_STYLES), ("CharacterStyles", _BUILTIN_CHAR_STYLES)):
         try:
             styles = families.getByName(family_name)
         except Exception:
@@ -1211,6 +1115,7 @@ def reset_native_doc(doc, doc_type: str, ctx) -> None:
     else:
         raise ValueError("reset_native_doc only supports writer and calc")
 
+
 def _exception_leaving_native_doc(exc: BaseException) -> BaseException:
     """Return the object native_doc's generator is allowed to raise.
 
@@ -1277,12 +1182,7 @@ class TestingFactory:
         if doc_type.startswith("private:") or doc_type.startswith("file://"):
             factory_url = doc_type
         else:
-            factory_url = {
-                "writer": "private:factory/swriter",
-                "calc": "private:factory/scalc",
-                "draw": "private:factory/sdraw",
-                "impress": "private:factory/simpress"
-            }.get(doc_type, "private:factory/swriter")
+            factory_url = {"writer": "private:factory/swriter", "calc": "private:factory/scalc", "draw": "private:factory/sdraw", "impress": "private:factory/simpress"}.get(doc_type, "private:factory/swriter")
 
         from plugin.testing_runner import probe_uno_bridge
 
@@ -1294,33 +1194,21 @@ class TestingFactory:
             leftover_open = prepare_windows_writer_factory(ctx)
             from plugin.testing_runner import _progress_verbose as _progress
 
-            _progress(
-                "create_native_doc: windows factory leftover_open=%s url=%s"
-                % (leftover_open, factory_url)
-            )
+            _progress("create_native_doc: windows factory leftover_open=%s url=%s" % (leftover_open, factory_url))
             skip_windows_cross_app_factory(factory_url, leftover_open)
             if leftover_open == 0:
-                skip_windows_hidden_open_after_bitmap(
-                    "create_native_doc Hidden _blank"
-                )
+                skip_windows_hidden_open_after_bitmap("create_native_doc Hidden _blank")
 
         # Distinguish "bridge already dead" (previous test) from "died during load".
         pre_open = probe_uno_bridge(ctx)
         if pre_open == "disposed":
-            _reraise_native_open_failure(
-                RuntimeError("Binary URP bridge already disposed before loadComponentFromURL"),
-                factory_url,
-                pre_open=pre_open,
-            )
+            _reraise_native_open_failure(RuntimeError("Binary URP bridge already disposed before loadComponentFromURL"), factory_url, pre_open=pre_open)
             raise
         try:
             if sys.platform == "win32" and leftover_open:
                 from plugin.testing_runner import _progress_verbose as _progress
 
-                _progress(
-                    "create_native_doc: load start url=%s"
-                    % factory_url
-                )
+                _progress("create_native_doc: load start url=%s" % factory_url)
             doc = desktop.loadComponentFromURL(factory_url, "_blank", 0, tuple(props))
             if sys.platform == "win32" and leftover_open:
                 from plugin.testing_runner import _progress_verbose as _progress
@@ -1330,10 +1218,7 @@ class TestingFactory:
                     uid = str(getattr(doc, "RuntimeUID", None) or "")
                 except Exception:
                     uid = ""
-                _progress(
-                    "create_native_doc: load done url=%s uid=%s"
-                    % (factory_url, uid or "-")
-                )
+                _progress("create_native_doc: load done url=%s uid=%s" % (factory_url, uid or "-"))
         except Exception as exc:
             _reraise_native_open_failure(exc, factory_url, pre_open=pre_open)
             raise
@@ -1357,21 +1242,10 @@ class TestingFactory:
 
                 leftover_open = _windows_leftover_open()
                 reactivate_harness_keeper()
-                _progress(
-                    "close_doc: skip math ole close (windows) uid=%s "
-                    "leftovers=%s keeper=%s pids=%s"
-                    % (
-                        uid or "-",
-                        leftover_open,
-                        _STATE.keeper_uid or "-",
-                        _soffice_pids(),
-                    )
-                )
+                _progress("close_doc: skip math ole close (windows) uid=%s leftovers=%s keeper=%s pids=%s" % (uid or "-", leftover_open, _STATE.keeper_uid or "-", _soffice_pids()))
                 return
             try:
-                is_writer = bool(
-                    doc.supportsService("com.sun.star.text.TextDocument") is True
-                )
+                is_writer = bool(doc.supportsService("com.sun.star.text.TextDocument") is True)
             except Exception:
                 is_writer = False
             if is_writer:
@@ -1409,7 +1283,6 @@ class TestingFactory:
             # log the close failure trail instead.
             _log_close_doc_failure(exc)
 
-
     @staticmethod
     @contextlib.contextmanager
     def native_doc(ctx, doc_type="writer", hidden=True, reuse=None):
@@ -1427,9 +1300,7 @@ class TestingFactory:
         pooled = False
         if use_pool:
             # Separate notebook pool on all platforms; see set_windows_notebook_host.
-            pool_kind = "notebook_host" if (
-                doc_type == "writer" and _windows_notebook_host()
-            ) else doc_type
+            pool_kind = "notebook_host" if (doc_type == "writer" and _windows_notebook_host()) else doc_type
             key = (id(ctx), pool_kind, bool(hidden))
             candidate = _NATIVE_DOC_POOL.get(key)
             if candidate is not None and _native_doc_alive(candidate):
@@ -1476,9 +1347,7 @@ class TestingFactory:
                 if pooled:
                     # Wipe before leaving the pool: tests without @with_native_doc still
                     # see this document as the desktop's current component (init scripts, charts).
-                    _native_teardown_progress(
-                        "native_doc: teardown reset start doc_type=%s" % doc_type
-                    )
+                    _native_teardown_progress("native_doc: teardown reset start doc_type=%s" % doc_type)
                     try:
                         reset_native_doc(doc, doc_type, ctx)
                         _NATIVE_DOC_POOL.mark_clean(doc, True)
@@ -1486,9 +1355,7 @@ class TestingFactory:
                         _NATIVE_DOC_POOL.mark_clean(doc, False)
                         # Do not return from finally: that swallows a failed test
                         # body and warns on 3.12+ (SyntaxWarning: return in finally).
-                        _native_teardown_progress(
-                            "native_doc: teardown reset failed; close_doc"
-                        )
+                        _native_teardown_progress("native_doc: teardown reset failed; close_doc")
                         TestingFactory.close_doc(doc)
                     else:
                         _native_teardown_progress("native_doc: teardown reset done")
@@ -1500,10 +1367,7 @@ class TestingFactory:
                         uid = str(getattr(doc, "RuntimeUID", None) or "")
                     except Exception:
                         uid = ""
-                    if (
-                        doc_type in ("impress", "draw")
-                        and not _windows_should_skip_math_ole_close(uid)
-                    ):
+                    if doc_type in ("impress", "draw") and not _windows_should_skip_math_ole_close(uid):
                         from plugin.testing_runner import _progress_verbose as _progress
 
                         leftover_open = _windows_leftover_open()
@@ -1511,26 +1375,17 @@ class TestingFactory:
                             from plugin.testing_runner import current_office
 
                             # Skip closing while leftover Writers are open; suite-end recycle tears down.
-                            _progress(
-                                "native_doc: teardown skip impress/draw close leftover_open=%s"
-                                % leftover_open
-                            )
+                            _progress("native_doc: teardown skip impress/draw close leftover_open=%s" % leftover_open)
                             doc = None
                             current_office().request_recycle("%s close skipped" % doc_type)
                             _log_office_health_after_close(ctx, doc_type)
                         else:
-                            _progress(
-                                "native_doc: teardown close_draw_family start doc_type=%s"
-                                % doc_type
-                            )
+                            _progress("native_doc: teardown close_draw_family start doc_type=%s" % doc_type)
                             close_draw_family_doc(doc)
                             doc = None
                             settle_after_draw_family_close()
                             _log_office_health_after_close(ctx, doc_type)
-                            _progress(
-                                "native_doc: teardown close_draw_family done doc_type=%s"
-                                % doc_type
-                            )
+                            _progress("native_doc: teardown close_draw_family done doc_type=%s" % doc_type)
                     else:
                         _native_teardown_progress("native_doc: teardown close_doc start")
                         TestingFactory.close_doc(doc)
@@ -1545,13 +1400,9 @@ class TestingFactory:
                     body_exc = teardown_exc
                 else:
                     _log_close_doc_failure(teardown_exc)
-                    _native_teardown_progress(
-                        "native_doc: teardown failed after body error: %s" % teardown_exc
-                    )
+                    _native_teardown_progress("native_doc: teardown failed after body error: %s" % teardown_exc)
         if body_exc is not None:
             raise body_exc
-
-
 
     @staticmethod
     def create_context(doc=None, ctx=None, env="mock", doc_type="writer", services=None, **ctx_kwargs):
@@ -1583,6 +1434,7 @@ class TestingFactory:
         if services is None:
             from plugin.doc.document_helpers import DocumentService
             from plugin.framework.event_bus import EventBus
+
             services = ServiceRegistry()
             services.register("document", DocumentService())
             services.register("events", EventBus())
@@ -1601,14 +1453,7 @@ class TestingFactory:
 
         if services is None:
             services = get_services()
-        tctx = TestingFactory.create_context(
-            doc=doc,
-            ctx=ctx,
-            env="native",
-            doc_type=doc_type,
-            services=services,
-            **ctx_kwargs,
-        )
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type=doc_type, services=services, **ctx_kwargs)
         try:
             return get_tools().execute(name, tctx, **(args or {}))
         except (KeyError, ValueError) as e:
@@ -1684,6 +1529,7 @@ def with_native_doc(doc_type="writer", hidden=True, reuse=None):
     Draw/Impress never reuse. Factory-open DisposedException is annotated with
     the previous native test (docs/framework/uno-test-lifecycle.md).
     """
+
     def decorator(func):
         import functools
         import inspect
@@ -1703,9 +1549,7 @@ def with_native_doc(doc_type="writer", hidden=True, reuse=None):
                 _LOG_NATIVE_DOC_TEARDOWN = True
                 from plugin.testing_runner import _progress_verbose as _progress
 
-                _progress(
-                    "with_native_doc: enter name=%s doc_type=%s" % (func.__name__, doc_type)
-                )
+                _progress("with_native_doc: enter name=%s doc_type=%s" % (func.__name__, doc_type))
             try:
                 with TestingFactory.native_doc(ctx, doc_type=doc_type, hidden=hidden, reuse=reuse) as doc:
                     sig = inspect.signature(func)
@@ -1724,10 +1568,7 @@ def with_native_doc(doc_type="writer", hidden=True, reuse=None):
                     if log_teardown:
                         from plugin.testing_runner import _progress_verbose as _progress
 
-                        _progress(
-                            "with_native_doc: body returned name=%s; teardown start"
-                            % func.__name__
-                        )
+                        _progress("with_native_doc: body returned name=%s; teardown start" % func.__name__)
                     return result
             finally:
                 _LOG_NATIVE_DOC_TEARDOWN = prev_teardown_log
@@ -1735,8 +1576,11 @@ def with_native_doc(doc_type="writer", hidden=True, reuse=None):
                     from plugin.testing_runner import _progress_verbose as _progress
 
                     _progress("with_native_doc: teardown done name=%s" % func.__name__)
+
         return wrapper
+
     return decorator
+
 
 def create_mock_client():
     """Creates a pre-configured MagicMock for an LlmClient."""
@@ -1745,16 +1589,8 @@ def create_mock_client():
     mock_client.config.get.return_value = False
     return mock_client
 
-def create_mock_http_response(
-    status_code=200,
-    json_data=None,
-    *,
-    reason=None,
-    body=None,
-    sse_lines=None,
-    iter_side_effect=None,
-    headers=None,
-):
+
+def create_mock_http_response(status_code=200, json_data=None, *, reason=None, body=None, sse_lines=None, iter_side_effect=None, headers=None):
     """Mock ``http.client.HTTPResponse`` for pytest (no UNO, no live HTTP).
 
     * ``json_data`` / ``body`` feed sync ``response.read()``.
@@ -1768,9 +1604,7 @@ def create_mock_http_response(
 
     mock_resp = MagicMock()
     mock_resp.status = status_code
-    mock_resp.reason = (
-        reason if reason is not None else http.client.responses.get(status_code, "")
-    )
+    mock_resp.reason = reason if reason is not None else http.client.responses.get(status_code, "")
     header_map = dict(headers or {})
 
     def _getheader(name, default=None):
@@ -1792,6 +1626,7 @@ def create_mock_http_response(
             lines.append(line)
 
     if iter_side_effect is not None:
+
         def _iter():
             yield from lines
             raise iter_side_effect
@@ -1816,10 +1651,7 @@ def agent_changes(model: Any) -> list[dict[str, Any]]:
     grouped: dict[str, dict[str, Any]] = {}
 
     def on_item(rl: Any) -> bool:
-        token = _review_scan.agent_review_token(
-            rl.getPropertyValue("RedlineAuthor"),
-            rl.getPropertyValue("RedlineComment"),
-        )
+        token = _review_scan.agent_review_token(rl.getPropertyValue("RedlineAuthor"), rl.getPropertyValue("RedlineComment"))
         if token is None:
             return True
         entry = grouped.setdefault(token, {"token": token, "old": "", "new": ""})
@@ -1852,15 +1684,7 @@ class FakeUndoManager:
     nothing was recorded.
     """
 
-    def __init__(
-        self,
-        *,
-        titles: list[str] | None = None,
-        limit: int | None = None,
-        locked: bool = False,
-        undo_error: BaseException | None = None,
-        drop_empty: bool = False,
-    ) -> None:
+    def __init__(self, *, titles: list[str] | None = None, limit: int | None = None, locked: bool = False, undo_error: BaseException | None = None, drop_empty: bool = False) -> None:
         self.titles: list[str] = list(titles or [])
         self.limit = limit
         self.locked = locked
@@ -1947,9 +1771,7 @@ def fill_five_paragraphs(text: Any) -> list[Any]:
     return para_objs
 
 
-def strike_middle_three_paragraphs(
-    doc: Any, text: Any, para_objs: list[Any] | None = None
-) -> None:
+def strike_middle_three_paragraphs(doc: Any, text: Any, para_objs: list[Any] | None = None) -> None:
     """Strike from para 1 after 'Start ' to para 3 before 'Tail' and assert 1 continuous redline."""
     if para_objs is None:
         enum = text.createEnumeration()
@@ -1975,9 +1797,7 @@ def strike_middle_three_paragraphs(
     mid_enum = para_objs[2].createEnumeration()
     while mid_enum.hasMoreElements():
         portion = mid_enum.nextElement()
-        assert portion.getPropertyValue("TextPortionType") != "Redline", (
-            "Middle paragraph unexpectedly has a Redline portion (redline was split)"
-        )
+        assert portion.getPropertyValue("TextPortionType") != "Redline", "Middle paragraph unexpectedly has a Redline portion (redline was split)"
 
 
 def strike_across_paragraphs(doc: Any, text: Any) -> None:
@@ -2161,16 +1981,7 @@ class FakeUnoPortion:
     (``lcl_FillRedlineArray`` in ``sw/source/core/unocore/unoportenum.cxx``).
     """
 
-    def __init__(
-        self,
-        ptype: str,
-        text: str = "",
-        *,
-        redline_type: str | None = None,
-        is_start: bool = False,
-        collapsed: bool = False,
-        inner: list[Any] | None = None,
-    ) -> None:
+    def __init__(self, ptype: str, text: str = "", *, redline_type: str | None = None, is_start: bool = False, collapsed: bool = False, inner: list[Any] | None = None) -> None:
         self._ptype = ptype
         self._text = text
         self._redline_type = redline_type

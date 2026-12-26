@@ -18,20 +18,8 @@ from typing import Any, cast
 import pytest
 
 from plugin.contrib.lsp.json_rpc_framing import read_exactly
-from plugin.writer.locale.harper import (
-    HarperLSClient,
-    HarperRuntimeState,
-    _harper_lsp_settings,
-    harper_try_lint,
-    lsp_range_to_offset,
-    maybe_start_harper_async,
-    shutdown_harper_runtime,
-)
-from plugin.writer.locale.harper_binary import (
-    HarperReleaseAsset,
-    _fetch_latest_release_asset,
-    _read_installed_version,
-)
+from plugin.writer.locale.harper import HarperLSClient, HarperRuntimeState, _harper_lsp_settings, harper_try_lint, lsp_range_to_offset, maybe_start_harper_async, shutdown_harper_runtime
+from plugin.writer.locale.harper_binary import HarperReleaseAsset, _fetch_latest_release_asset, _read_installed_version
 import plugin.writer.locale.harper as harper_module
 import plugin.writer.locale.harper_binary as harper_binary_module
 
@@ -113,6 +101,7 @@ def test_harper_lsp_settings_dialect_mapping() -> None:
     assert _harper_lsp_settings("en-US", "/tmp")["harper-ls"]["dialect"] == "American"
     assert _harper_lsp_settings("en-GB", "/tmp")["harper-ls"]["userDictPath"] == str(Path("/tmp") / "harper-dictionary.txt")
 
+
 def test_apply_bcp47_reopens_document_under_new_uri() -> None:
     """A dialect or language change must not let harper-ls's unversioned republish answer the next lint."""
     with patch.object(HarperLSClient, "_initialize", lambda self: None):
@@ -137,30 +126,13 @@ def test_apply_bcp47_reopens_document_under_new_uri() -> None:
 def test_harper_ls_client_and_check(mock_popen: MagicMock) -> None:
     mock_popen.return_value = _mock_harper_lsp_stream(
         [
-            _make_lsp_chunk(
-                json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")
-            ),
+            _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")),
             _make_lsp_chunk(
                 json.dumps(
                     {
                         "jsonrpc": "2.0",
                         "method": "textDocument/publishDiagnostics",
-                        "params": {
-                            "uri": "file:///tmp/writeragent_harper_lint_123.txt",
-                            "version": 0,
-                            "diagnostics": [
-                                {
-                                    "code": "SomeOldCode",
-                                    "message": "Old warning",
-                                    "range": {
-                                        "start": {"line": 0, "character": 0},
-                                        "end": {"line": 0, "character": 4},
-                                    },
-                                    "severity": 4,
-                                    "source": "Harper",
-                                }
-                            ],
-                        },
+                        "params": {"uri": "file:///tmp/writeragent_harper_lint_123.txt", "version": 0, "diagnostics": [{"code": "SomeOldCode", "message": "Old warning", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}, "severity": 4, "source": "Harper"}]},
                     }
                 ).encode("utf-8")
             ),
@@ -172,47 +144,14 @@ def test_harper_ls_client_and_check(mock_popen: MagicMock) -> None:
                         "params": {
                             "uri": "file:///tmp/writeragent_harper_lint_123.txt",
                             "version": 1,
-                            "diagnostics": [
-                                {
-                                    "code": "SentenceCapitalization",
-                                    "message": "Start with capital letter",
-                                    "range": {
-                                        "start": {"line": 0, "character": 0},
-                                        "end": {"line": 0, "character": 4},
-                                    },
-                                    "severity": 4,
-                                    "source": "Harper",
-                                }
-                            ],
+                            "diagnostics": [{"code": "SentenceCapitalization", "message": "Start with capital letter", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}, "severity": 4, "source": "Harper"}],
                         },
                     }
                 ).encode("utf-8")
             ),
             _make_lsp_chunk(
                 json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": 2,
-                        "result": [
-                            {
-                                "kind": "quickfix",
-                                "title": "Replace with: “This”",
-                                "edit": {
-                                    "changes": {
-                                        "file:///tmp/writeragent_harper_lint_123.txt": [
-                                            {
-                                                "newText": "This",
-                                                "range": {
-                                                    "start": {"line": 0, "character": 0},
-                                                    "end": {"line": 0, "character": 4},
-                                                },
-                                            }
-                                        ]
-                                    }
-                                },
-                            }
-                        ],
-                    }
+                    {"jsonrpc": "2.0", "id": 2, "result": [{"kind": "quickfix", "title": "Replace with: “This”", "edit": {"changes": {"file:///tmp/writeragent_harper_lint_123.txt": [{"newText": "This", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}}]}}}]}
                 ).encode("utf-8")
             ),
             _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 3, "result": None}).encode("utf-8")),
@@ -238,9 +177,7 @@ def test_harper_check_soft_line_break_offsets(mock_popen: MagicMock) -> None:
     """Diagnostic on line 1 maps to offset after embedded newline in one sentence."""
     mock_popen.return_value = _mock_harper_lsp_stream(
         [
-            _make_lsp_chunk(
-                json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")
-            ),
+            _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")),
             _make_lsp_chunk(
                 json.dumps(
                     {
@@ -249,47 +186,14 @@ def test_harper_check_soft_line_break_offsets(mock_popen: MagicMock) -> None:
                         "params": {
                             "uri": "file:///tmp/writeragent_harper_lint_123.txt",
                             "version": 1,
-                            "diagnostics": [
-                                {
-                                    "code": "SentenceCapitalization",
-                                    "message": "Start with capital letter",
-                                    "range": {
-                                        "start": {"line": 1, "character": 0},
-                                        "end": {"line": 1, "character": 5},
-                                    },
-                                    "severity": 4,
-                                    "source": "Harper",
-                                }
-                            ],
+                            "diagnostics": [{"code": "SentenceCapitalization", "message": "Start with capital letter", "range": {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 5}}, "severity": 4, "source": "Harper"}],
                         },
                     }
                 ).encode("utf-8")
             ),
             _make_lsp_chunk(
                 json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": 2,
-                        "result": [
-                            {
-                                "kind": "quickfix",
-                                "title": "Replace with: World",
-                                "edit": {
-                                    "changes": {
-                                        "file:///tmp/writeragent_harper_lint_123.txt": [
-                                            {
-                                                "newText": "World",
-                                                "range": {
-                                                    "start": {"line": 1, "character": 0},
-                                                    "end": {"line": 1, "character": 5},
-                                                },
-                                            }
-                                        ]
-                                    }
-                                },
-                            }
-                        ],
-                    }
+                    {"jsonrpc": "2.0", "id": 2, "result": [{"kind": "quickfix", "title": "Replace with: World", "edit": {"changes": {"file:///tmp/writeragent_harper_lint_123.txt": [{"newText": "World", "range": {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 5}}}]}}}]}
                 ).encode("utf-8")
             ),
             _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 3, "result": None}).encode("utf-8")),
@@ -310,9 +214,7 @@ def test_harper_check_soft_line_break_offsets(mock_popen: MagicMock) -> None:
 
 @patch("subprocess.Popen")
 def test_harper_ls_timeout(mock_popen: MagicMock) -> None:
-    mock_popen.return_value = _mock_harper_lsp_stream(
-        [_make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8"))]
-    )
+    mock_popen.return_value = _mock_harper_lsp_stream([_make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8"))])
 
     client = HarperLSClient("/bin/harper-ls", bcp47="en-US")
 
@@ -343,11 +245,7 @@ def _bare_harper_client() -> HarperLSClient:
 
 def _ready_runtime(client: HarperLSClient | MagicMock, binary: str = "/bin/harper-ls") -> None:
     """READY through ensure_body: *client* is what HarperLSClient() would build."""
-    with (
-        patch.object(harper_module, "get_harper_binary", return_value=binary),
-        patch.object(harper_module, "HarperLSClient", return_value=client),
-        patch.object(harper_module, "_schedule_proofread_again"),
-    ):
+    with patch.object(harper_module, "get_harper_binary", return_value=binary), patch.object(harper_module, "HarperLSClient", return_value=client), patch.object(harper_module, "_schedule_proofread_again"):
         harper_module.runtime.ensure_body("/tmp", "en-US")
     assert harper_module.runtime.is_ready()
 
@@ -383,13 +281,7 @@ def ensure_jobs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_collect_diagnostics_empty_publish_is_clean() -> None:
     """A real publish with an empty list is a clean sentence, even if EOF follows."""
     client = _bare_harper_client()
-    client.stdout_queue.put(
-        {
-            "jsonrpc": "2.0",
-            "method": "textDocument/publishDiagnostics",
-            "params": {"uri": client.uri, "version": 1, "diagnostics": []},
-        }
-    )
+    client.stdout_queue.put({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": client.uri, "version": 1, "diagnostics": []}})
     client.stdout_queue.put(None)
     assert client._collect_diagnostics(1, time.monotonic() + 1) == []
 
@@ -428,19 +320,7 @@ def test_harper_check_empty_diagnostics(mock_popen: MagicMock) -> None:
     mock_popen.return_value = _mock_harper_lsp_stream(
         [
             _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")),
-            _make_lsp_chunk(
-                json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "method": "textDocument/publishDiagnostics",
-                        "params": {
-                            "uri": "file:///tmp/writeragent_harper_lint_123.txt",
-                            "version": 1,
-                            "diagnostics": [],
-                        },
-                    }
-                ).encode("utf-8")
-            ),
+            _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": "file:///tmp/writeragent_harper_lint_123.txt", "version": 1, "diagnostics": []}}).encode("utf-8")),
         ]
     )
 
@@ -460,20 +340,7 @@ def test_harper_check_zero_width_diagnostic(mock_popen: MagicMock) -> None:
                     {
                         "jsonrpc": "2.0",
                         "method": "textDocument/publishDiagnostics",
-                        "params": {
-                            "uri": "file:///tmp/writeragent_harper_lint_123.txt",
-                            "version": 1,
-                            "diagnostics": [
-                                {
-                                    "code": "PointDiag",
-                                    "message": "Insert comma",
-                                    "range": {
-                                        "start": {"line": 0, "character": 5},
-                                        "end": {"line": 0, "character": 5},
-                                    },
-                                }
-                            ],
-                        },
+                        "params": {"uri": "file:///tmp/writeragent_harper_lint_123.txt", "version": 1, "diagnostics": [{"code": "PointDiag", "message": "Insert comma", "range": {"start": {"line": 0, "character": 5}, "end": {"line": 0, "character": 5}}}]},
                     }
                 ).encode("utf-8")
             ),
@@ -496,29 +363,8 @@ def test_harper_workspace_configuration_dialect(mock_popen: MagicMock) -> None:
     mock_proc = _mock_harper_lsp_stream(
         [
             _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")),
-            _make_lsp_chunk(
-                json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": 99,
-                        "method": "workspace/configuration",
-                        "params": {"items": [{"section": "harper-ls"}]},
-                    }
-                ).encode("utf-8")
-            ),
-            _make_lsp_chunk(
-                json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "method": "textDocument/publishDiagnostics",
-                        "params": {
-                            "uri": "file:///tmp/writeragent_harper_lint_123.txt",
-                            "version": 1,
-                            "diagnostics": [],
-                        },
-                    }
-                ).encode("utf-8")
-            ),
+            _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 99, "method": "workspace/configuration", "params": {"items": [{"section": "harper-ls"}]}}).encode("utf-8")),
+            _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": "file:///tmp/writeragent_harper_lint_123.txt", "version": 1, "diagnostics": []}}).encode("utf-8")),
         ]
     )
     mock_popen.return_value = mock_proc
@@ -553,25 +399,11 @@ def test_read_installed_version_sidecar(tmp_path: Path) -> None:
 
 
 def _sample_release(version: str = "2.6.0") -> HarperReleaseAsset:
-    return HarperReleaseAsset(
-        version=version,
-        asset_name="harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-        download_url=f"https://github.com/Automattic/harper/releases/download/v{version}/harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-        sha256="abc123",
-    )
+    return HarperReleaseAsset(version=version, asset_name="harper-ls-x86_64-unknown-linux-gnu.tar.gz", download_url=f"https://github.com/Automattic/harper/releases/download/v{version}/harper-ls-x86_64-unknown-linux-gnu.tar.gz", sha256="abc123")
 
 
 def _sample_api_payload(version: str = "2.7.0") -> dict[str, Any]:
-    return {
-        "tag_name": f"v{version}",
-        "assets": [
-            {
-                "name": "harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-                "browser_download_url": "https://example.com/harper.tar.gz",
-                "digest": "sha256:abc123",
-            }
-        ],
-    }
+    return {"tag_name": f"v{version}", "assets": [{"name": "harper-ls-x86_64-unknown-linux-gnu.tar.gz", "browser_download_url": "https://example.com/harper.tar.gz", "digest": "sha256:abc123"}]}
 
 
 def _harper_binary_name() -> str:
@@ -580,11 +412,7 @@ def _harper_binary_name() -> str:
 
 @patch("plugin.writer.locale.harper_binary._download_harper_binary")
 @patch("plugin.writer.locale.harper_binary._fetch_latest_release_asset")
-def test_get_harper_binary_redownloads_when_latest_changes(
-    mock_fetch: MagicMock,
-    mock_download: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_get_harper_binary_redownloads_when_latest_changes(mock_fetch: MagicMock, mock_download: MagicMock, tmp_path: Path) -> None:
     mock_fetch.return_value = _sample_release("2.7.0")
     harper_dir = tmp_path / "harper"
     harper_dir.mkdir()
@@ -601,11 +429,7 @@ def test_get_harper_binary_redownloads_when_latest_changes(
 
 @patch("plugin.writer.locale.harper_binary._download_harper_binary")
 @patch("plugin.writer.locale.harper_binary._fetch_latest_release_asset")
-def test_get_harper_binary_skips_download_when_up_to_date(
-    mock_fetch: MagicMock,
-    mock_download: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_get_harper_binary_skips_download_when_up_to_date(mock_fetch: MagicMock, mock_download: MagicMock, tmp_path: Path) -> None:
     mock_fetch.return_value = _sample_release("2.6.0")
     harper_dir = tmp_path / "harper"
     harper_dir.mkdir()
@@ -620,29 +444,14 @@ def test_get_harper_binary_skips_download_when_up_to_date(
     assert path == str(binary_path)
 
 
-@pytest.mark.parametrize(
-    "api_patch",
-    [
-        pytest.param({"side_effect": urllib.error.URLError("offline")}, id="network_error"),
-        pytest.param({"return_value": {"tag_name": "v2.7.0", "assets": []}}, id="unusable_api_response"),
-    ],
-)
-def test_get_harper_binary_uses_installed_when_weekly_check_fails(
-    tmp_path: Path,
-    api_patch: dict[str, Any],
-) -> None:
+@pytest.mark.parametrize("api_patch", [pytest.param({"side_effect": urllib.error.URLError("offline")}, id="network_error"), pytest.param({"return_value": {"tag_name": "v2.7.0", "assets": []}}, id="unusable_api_response")])
+def test_get_harper_binary_uses_installed_when_weekly_check_fails(tmp_path: Path, api_patch: dict[str, Any]) -> None:
     harper_dir = tmp_path / "harper"
     harper_dir.mkdir()
     binary_path = harper_dir / _harper_binary_name()
     binary_path.write_bytes(b"installed")
     (harper_dir / "harper-ls.version").write_text("2.6.0", encoding="utf-8")
-    stale_payload = {
-        "checked_at": time.time() - harper_binary_module._RELEASE_CHECK_INTERVAL_SEC - 60,
-        "version": "2.6.0",
-        "asset_name": "harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-        "download_url": "https://example.com/harper.tar.gz",
-        "sha256": "abc123",
-    }
+    stale_payload = {"checked_at": time.time() - harper_binary_module._RELEASE_CHECK_INTERVAL_SEC - 60, "version": "2.6.0", "asset_name": "harper-ls-x86_64-unknown-linux-gnu.tar.gz", "download_url": "https://example.com/harper.tar.gz", "sha256": "abc123"}
     cache_path = harper_dir / "harper-ls.release.json"
     cache_path.write_text(json.dumps(stale_payload), encoding="utf-8")
 
@@ -704,14 +513,7 @@ def test_get_harper_binary_rechecks_after_failure_backoff_expires(tmp_path: Path
         patch("plugin.writer.locale.harper_binary.shutil.which", return_value=None),
         patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"),
         patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"),
-        patch(
-            "plugin.writer.locale.harper_binary._github_api_request",
-            side_effect=[
-                urllib.error.URLError("offline"),
-                urllib.error.URLError("still offline"),
-                _sample_api_payload("2.6.0"),
-            ],
-        ) as mock_api,
+        patch("plugin.writer.locale.harper_binary._github_api_request", side_effect=[urllib.error.URLError("offline"), urllib.error.URLError("still offline"), _sample_api_payload("2.6.0")]) as mock_api,
     ):
         # Start 1: failure records last_failed_at and falls back to installed binary.
         assert harper_binary_module.get_harper_binary(str(tmp_path)) == str(binary_path)
@@ -761,47 +563,16 @@ def test_get_harper_binary_raises_when_weekly_check_fails_and_not_installed(tmp_
     assert mock_api.call_count == 2
 
 
-
 @pytest.mark.parametrize(
     ("asset_name", "download_url", "processor_attr", "extract_suffix", "dest_name", "payload"),
     [
-        pytest.param(
-            "harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-            "https://example.com/harper.tar.gz",
-            "Untar",
-            ".untar",
-            "harper-ls",
-            b"fake-binary",
-            id="tar_gz",
-        ),
-        pytest.param(
-            "harper-ls-x86_64-pc-windows-msvc.zip",
-            "https://example.com/harper.zip",
-            "Unzip",
-            ".unzip",
-            "harper-ls.exe",
-            b"fake-windows-binary",
-            id="windows_zip",
-        ),
+        pytest.param("harper-ls-x86_64-unknown-linux-gnu.tar.gz", "https://example.com/harper.tar.gz", "Untar", ".untar", "harper-ls", b"fake-binary", id="tar_gz"),
+        pytest.param("harper-ls-x86_64-pc-windows-msvc.zip", "https://example.com/harper.zip", "Unzip", ".unzip", "harper-ls.exe", b"fake-windows-binary", id="windows_zip"),
     ],
 )
 @patch("plugin.writer.locale.harper_binary.retrieve")
-def test_download_harper_binary_installs_and_cleans_up(
-    mock_retrieve: MagicMock,
-    tmp_path: Path,
-    asset_name: str,
-    download_url: str,
-    processor_attr: str,
-    extract_suffix: str,
-    dest_name: str,
-    payload: bytes,
-) -> None:
-    release = HarperReleaseAsset(
-        version="2.6.0",
-        asset_name=asset_name,
-        download_url=download_url,
-        sha256="abc123",
-    )
+def test_download_harper_binary_installs_and_cleans_up(mock_retrieve: MagicMock, tmp_path: Path, asset_name: str, download_url: str, processor_attr: str, extract_suffix: str, dest_name: str, payload: bytes) -> None:
+    release = HarperReleaseAsset(version="2.6.0", asset_name=asset_name, download_url=download_url, sha256="abc123")
     harper_dir = tmp_path / "harper"
     harper_dir.mkdir(parents=True, exist_ok=True)
     # Dest name matches platform install layout; avoid patching os.name (WindowsPath).
@@ -844,12 +615,7 @@ def test_download_harper_binary_installs_and_cleans_up(
 
 @patch("plugin.writer.locale.harper_binary.retrieve")
 def test_download_harper_binary_propagates_retrieve_failure(mock_retrieve: MagicMock, tmp_path: Path) -> None:
-    release = HarperReleaseAsset(
-        version="2.6.0",
-        asset_name="harper-ls-x86_64-unknown-linux-gnu.tar.gz",
-        download_url="https://example.com/harper.tar.gz",
-        sha256="deadbeef",
-    )
+    release = HarperReleaseAsset(version="2.6.0", asset_name="harper-ls-x86_64-unknown-linux-gnu.tar.gz", download_url="https://example.com/harper.tar.gz", sha256="deadbeef")
     mock_retrieve.side_effect = ValueError("SHA256 hash of downloaded file does not match")
 
     dest = tmp_path / "harper" / "harper-ls"
@@ -863,9 +629,7 @@ def test_download_harper_binary_propagates_retrieve_failure(mock_retrieve: Magic
 
 
 def test_fetch_latest_release_asset_uses_github_api(tmp_path: Path) -> None:
-    with patch("plugin.writer.locale.harper_binary._github_api_request", return_value=_sample_api_payload("2.7.0")), \
-         patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), \
-         patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
+    with patch("plugin.writer.locale.harper_binary._github_api_request", return_value=_sample_api_payload("2.7.0")), patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
         release = _fetch_latest_release_asset(tmp_path / "harper")
 
     assert release.version == "2.7.0"
@@ -874,11 +638,7 @@ def test_fetch_latest_release_asset_uses_github_api(tmp_path: Path) -> None:
 
 @patch("plugin.writer.locale.harper_binary._download_harper_binary")
 @patch("plugin.writer.locale.harper_binary._fetch_latest_release_asset")
-def test_get_harper_binary_emits_heartbeat_progress(
-    mock_fetch: MagicMock,
-    mock_download: MagicMock,
-    tmp_path: Path,
-) -> None:
+def test_get_harper_binary_emits_heartbeat_progress(mock_fetch: MagicMock, mock_download: MagicMock, tmp_path: Path) -> None:
     mock_fetch.return_value = _sample_release("2.6.0")
     harper_dir = tmp_path / "harper"
     harper_dir.mkdir()
@@ -895,10 +655,7 @@ def test_get_harper_binary_emits_heartbeat_progress(
         msgids.append(text)
         return f"TR:{text}"
 
-    with (
-        patch.object(harper_binary_module, "_", side_effect=fake_translate),
-        patch("plugin.writer.locale.harper_binary.shutil.which", return_value=None),
-    ):
+    with patch.object(harper_binary_module, "_", side_effect=fake_translate), patch("plugin.writer.locale.harper_binary.shutil.which", return_value=None):
         harper_binary_module.get_harper_binary(str(tmp_path), heartbeat_fn=heartbeat_fn)
 
     assert msgids == ["Resolving harper-ls binary…", "Using installed harper-ls v{version}"]
@@ -917,10 +674,7 @@ def test_harper_binary_progress_messages_are_translated(tmp_path: Path) -> None:
         msgids.append(text)
         return f"TR:{text}"
 
-    with (
-        patch.object(harper_binary_module, "_", side_effect=fake_translate),
-        patch("plugin.writer.locale.harper_binary.shutil.which", return_value="/usr/bin/harper-ls"),
-    ):
+    with patch.object(harper_binary_module, "_", side_effect=fake_translate), patch("plugin.writer.locale.harper_binary.shutil.which", return_value="/usr/bin/harper-ls"):
         harper_binary_module.get_harper_binary(str(tmp_path), heartbeat_fn=heartbeat_fn)
 
     assert msgids == ["Resolving harper-ls binary…", "Using system harper-ls"]
@@ -958,18 +712,11 @@ def test_harper_binary_progress_messages_are_translated(tmp_path: Path) -> None:
 
         return _run
 
-    with (
-        patch.object(harper_binary_module, "_", side_effect=fake_translate),
-        patch("plugin.writer.locale.harper_binary.retrieve", side_effect=fake_retrieve),
-        patch("plugin.writer.locale.harper_binary.Untar", side_effect=fake_untar),
-    ):
+    with patch.object(harper_binary_module, "_", side_effect=fake_translate), patch("plugin.writer.locale.harper_binary.retrieve", side_effect=fake_retrieve), patch("plugin.writer.locale.harper_binary.Untar", side_effect=fake_untar):
         harper_binary_module._download_harper_binary(dest, release, heartbeat_fn=heartbeat_fn)
 
     assert msgids == ["Downloading harper-ls v{version}…", "Extracting harper-ls…"]
-    assert messages == [
-        "TR:Downloading harper-ls v2.7.0…",
-        "TR:Extracting harper-ls…",
-    ]
+    assert messages == ["TR:Downloading harper-ls v2.7.0…", "TR:Extracting harper-ls…"]
 
 
 @pytest.mark.parametrize(
@@ -993,17 +740,13 @@ def test_read_persisted_release_malformed_json_is_cache_miss(tmp_path: Path, pay
 def test_fetch_latest_release_asset_raises_when_asset_missing(tmp_path: Path) -> None:
     api_payload = {"tag_name": "v2.7.0", "assets": []}
 
-    with patch("plugin.writer.locale.harper_binary._github_api_request", return_value=api_payload), \
-         patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), \
-         patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
+    with patch("plugin.writer.locale.harper_binary._github_api_request", return_value=api_payload), patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
         with pytest.raises(RuntimeError, match="not found in latest release"):
             _fetch_latest_release_asset(tmp_path / "harper")
 
 
 def test_fetch_latest_release_asset_raises_on_github_api_failure(tmp_path: Path) -> None:
-    with patch("plugin.writer.locale.harper_binary._github_api_request", side_effect=OSError("network down")), \
-         patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), \
-         patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
+    with patch("plugin.writer.locale.harper_binary._github_api_request", side_effect=OSError("network down")), patch("plugin.writer.locale.harper_binary.platform.system", return_value="Linux"), patch("plugin.writer.locale.harper_binary.platform.machine", return_value="x86_64"):
         with pytest.raises(RuntimeError, match="Harper releases API request failed"):
             _fetch_latest_release_asset(tmp_path / "harper")
 
@@ -1026,7 +769,6 @@ def test_normalize_spaces_1to1() -> None:
     assert len(normalized) == len(text_with_spaces)
 
 
-
 def test_harper_try_lint_idle_kicks_one_ensure(ensure_jobs: list[str]) -> None:
     assert harper_try_lint("Hello.", "/tmp", bcp47="en-US", ctx=object()) is None
     assert ensure_jobs == ["harper-ensure-ready"]
@@ -1038,16 +780,7 @@ def test_harper_try_lint_idle_kicks_one_ensure(ensure_jobs: list[str]) -> None:
 def test_harper_try_lint_ready_returns_errors(ensure_jobs: list[str]) -> None:
     mock_client = MagicMock()
     mock_client.is_alive.return_value = True
-    mock_client.lint.return_value = [
-        {
-            "diagnostic": {
-                "message": "Start with capital letter",
-                "code": "SentenceCapitalization",
-                "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}},
-            },
-            "suggestions": ["This"],
-        }
-    ]
+    mock_client.lint.return_value = [{"diagnostic": {"message": "Start with capital letter", "code": "SentenceCapitalization", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}}, "suggestions": ["This"]}]
     _ready_runtime(mock_client)
 
     res = harper_try_lint("this is text", "/tmp", bcp47="en-US", ctx=object())
@@ -1109,11 +842,7 @@ def test_ensure_replaces_dead_cached_client(monkeypatch: pytest.MonkeyPatch) -> 
         held.append(harper_module.runtime.lock.locked())
         return fresh
 
-    with (
-        patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"),
-        patch("plugin.writer.locale.harper.HarperLSClient", side_effect=_build),
-        patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched,
-    ):
+    with patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"), patch("plugin.writer.locale.harper.HarperLSClient", side_effect=_build), patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched:
         harper_module.runtime.ensure_body("/tmp/cfg", "en-US")
 
     dead.close.assert_called_once()
@@ -1126,10 +855,7 @@ def test_ensure_replaces_dead_cached_client(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_ensure_missing_binary_still_fails_and_cools_down(ensure_jobs: list[str]) -> None:
     mock_status = MagicMock()
-    with (
-        patch("plugin.writer.locale.harper.get_harper_binary", side_effect=OSError("harper-ls missing")),
-        patch("plugin.writer.locale.harper.get_grammar_status", return_value=mock_status),
-    ):
+    with patch("plugin.writer.locale.harper.get_harper_binary", side_effect=OSError("harper-ls missing")), patch("plugin.writer.locale.harper.get_grammar_status", return_value=mock_status):
         harper_module.runtime.ensure_body("/tmp/cfg", "en-US")
     assert harper_module.runtime.state is HarperRuntimeState.FAILED
     assert harper_module.runtime.clients == {}
@@ -1148,11 +874,7 @@ def test_ensure_failed_restart_drops_dead_client() -> None:
     _ready_runtime(dead)
     dead.is_alive.return_value = False
 
-    with (
-        patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"),
-        patch("plugin.writer.locale.harper.HarperLSClient", side_effect=OSError("binary missing")),
-        patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched,
-    ):
+    with patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"), patch("plugin.writer.locale.harper.HarperLSClient", side_effect=OSError("binary missing")), patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched:
         harper_module.runtime.ensure_body("/tmp/cfg", "en-US")
     dead.close.assert_called_once()
     assert harper_module.runtime.clients == {}
@@ -1162,11 +884,7 @@ def test_ensure_failed_restart_drops_dead_client() -> None:
 
     fresh = MagicMock()
     fresh.is_alive.return_value = True
-    with (
-        patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"),
-        patch("plugin.writer.locale.harper.HarperLSClient", return_value=fresh),
-        patch("plugin.writer.locale.harper._schedule_proofread_again"),
-    ):
+    with patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"), patch("plugin.writer.locale.harper.HarperLSClient", return_value=fresh), patch("plugin.writer.locale.harper._schedule_proofread_again"):
         harper_module.runtime.ensure_body("/tmp/cfg", "en-US")
     assert dead.close.call_count == 1
     assert harper_module.runtime.clients["/bin/harper-ls"] is fresh
@@ -1183,13 +901,7 @@ def test_ensure_failed_restart_drops_dead_client() -> None:
     ],
 )
 @patch("plugin.framework.worker_pool.run_in_background")
-def test_maybe_start_harper_async(
-    mock_bg: MagicMock,
-    is_libreharper: bool,
-    provider: str | None,
-    expected_submitted: bool,
-    expected_state: HarperRuntimeState,
-) -> None:
+def test_maybe_start_harper_async(mock_bg: MagicMock, is_libreharper: bool, provider: str | None, expected_submitted: bool, expected_state: HarperRuntimeState) -> None:
     with patch("plugin.framework.uno_context.is_libreharper", return_value=is_libreharper):
         if provider is None:
             submitted = maybe_start_harper_async("/tmp")
@@ -1213,10 +925,7 @@ def test_maybe_start_harper_async_idempotent_when_resolving(mock_bg: MagicMock) 
 
 @patch("plugin.framework.worker_pool.run_in_background")
 def test_maybe_start_harper_async_skips_empty_config_dir(mock_bg: MagicMock) -> None:
-    with (
-        patch("plugin.framework.uno_context.is_libreharper", return_value=True),
-        patch("plugin.framework.config.user_config_dir", return_value=""),
-    ):
+    with patch("plugin.framework.uno_context.is_libreharper", return_value=True), patch("plugin.framework.config.user_config_dir", return_value=""):
         submitted = maybe_start_harper_async("")
         assert submitted is False
         mock_bg.assert_not_called()
@@ -1234,11 +943,7 @@ def test_harper_ensure_ready_async_submit_failure_resets_idle(mock_bg: MagicMock
 def test_harper_ensure_ready_body_schedules_proofread_again() -> None:
     mock_client = MagicMock()
     mock_client.is_alive.return_value = True
-    with (
-        patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"),
-        patch.object(harper_module.runtime, "install_client", return_value=mock_client),
-        patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched,
-    ):
+    with patch("plugin.writer.locale.harper.get_harper_binary", return_value="/bin/harper-ls"), patch.object(harper_module.runtime, "install_client", return_value=mock_client), patch("plugin.writer.locale.harper._schedule_proofread_again") as mock_sched:
         harper_module.runtime.ensure_body("/tmp", "en-US")
     mock_sched.assert_called_once()
     assert harper_module.runtime.state is HarperRuntimeState.READY
@@ -1273,6 +978,7 @@ def test_harper_try_lint_waits_for_lint_lock_and_pumps() -> None:
     harper_module.runtime.lock.acquire()
     released = threading.Event()
     try:
+
         def _gated_release() -> None:
             released.wait(2.0)
             if harper_module.runtime.lock.locked():
@@ -1282,6 +988,7 @@ def test_harper_try_lint_waits_for_lint_lock_and_pumps() -> None:
                     pass
 
         from plugin.framework.worker_pool import run_in_background
+
         handle = run_in_background(_gated_release, name="test-gated-release", dedicated=True)
 
         def fake_wait(done: threading.Event, ctx: object, *, timeout: float) -> bool:
@@ -1306,8 +1013,7 @@ def test_harper_lock_wait_times_out_without_holding_lock(ensure_jobs: list[str])
     harper_module.runtime.lock.acquire()
     try:
         # Pytest counts as the main thread, so _DIALOG_LINT_BUDGET_SEC applies.
-        with patch("plugin.writer.locale.harper._LINT_BUDGET_SEC", 0.05), \
-             patch("plugin.writer.locale.harper._DIALOG_LINT_BUDGET_SEC", 0.05):
+        with patch("plugin.writer.locale.harper._LINT_BUDGET_SEC", 0.05), patch("plugin.writer.locale.harper._DIALOG_LINT_BUDGET_SEC", 0.05):
             assert harper_try_lint("Hello.", "/tmp", bcp47="en-US", ctx=object()) is None
             assert ensure_jobs == []
     finally:
@@ -1346,11 +1052,7 @@ def test_main_thread_state_lock_does_not_wait_out_a_held_runtime_lock() -> None:
         return mock_bg(target, *args, **kwargs)
 
     try:
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch.object(harper_module.runtime, "lint_now", side_effect=RuntimeError("simulated lint error")),
-            patch("plugin.framework.worker_pool.run_in_background", side_effect=fake_run_in_background),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch.object(harper_module.runtime, "lint_now", side_effect=RuntimeError("simulated lint error")), patch("plugin.framework.worker_pool.run_in_background", side_effect=fake_run_in_background):
             res = harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object())
             assert res is None
             mock_bg.assert_not_called()
@@ -1370,10 +1072,7 @@ def test_ensure_ready_empty_listeners_recovers_on_first_attach() -> None:
     from plugin.writer.locale.ai_grammar_proofreader import WriterAgentAiGrammarProofreader
 
     ctx = MagicMock()
-    with (
-        patch("plugin.framework.logging.init_logging"),
-        patch("plugin.writer.locale.grammar_persistence.grammar_registry.register_live_proofreader"),
-    ):
+    with patch("plugin.framework.logging.init_logging"), patch("plugin.writer.locale.grammar_persistence.grammar_registry.register_live_proofreader"):
         pr = WriterAgentAiGrammarProofreader(ctx)
     from plugin.writer.locale.grammar_settings import GrammarProfile
 
@@ -1396,11 +1095,10 @@ def test_ensure_ready_empty_listeners_recovers_on_first_attach() -> None:
             listener.processLinguServiceEvent.assert_not_called()
             pr.addLinguServiceEventListener(listener)
         listener.processLinguServiceEvent.assert_called_once()
-        assert listener.processLinguServiceEvent.call_args[0][0].nEvent == int(
-            harper_module.uno.getConstantByName("com.sun.star.linguistic2.LinguServiceEventFlags.PROOFREAD_AGAIN")
-        ) if hasattr(harper_module, "uno") else 1
+        assert listener.processLinguServiceEvent.call_args[0][0].nEvent == int(harper_module.uno.getConstantByName("com.sun.star.linguistic2.LinguServiceEventFlags.PROOFREAD_AGAIN")) if hasattr(harper_module, "uno") else 1
     finally:
         grammar_registry.live_proofreaders.discard(pr)
+
 
 def test_harper_try_lint_empty_config_dir_does_not_ensure(ensure_jobs: list[str]) -> None:
     assert harper_try_lint("Hello.", "", bcp47="en-US", ctx=object()) is None
@@ -1497,10 +1195,7 @@ def test_harper_try_lint_linguistic_thread_posts_pe2i() -> None:
                 release_lint.set()
 
         def _run() -> None:
-            with (
-                patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i),
-                patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-            ):
+            with patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i), patch("plugin.framework.queue_executor.main.post", side_effect=_post):
                 box["res"] = harper_try_lint("Hello.", "/tmp", bcp47="en-US", ctx=MagicMock())
 
         worker = threading.Thread(target=_run, name="Dummy-21")
@@ -1546,10 +1241,7 @@ def test_harper_try_lint_concurrent_threads_all_return_results() -> None:
             with results_lock:
                 results.append(res)
 
-    with (
-        patch("plugin.framework.vcl_pumping.wait_while_pumping", side_effect=_wait),
-        patch("plugin.framework.vcl_pumping.pump_secondary_idle_tick"),
-    ):
+    with patch("plugin.framework.vcl_pumping.wait_while_pumping", side_effect=_wait), patch("plugin.framework.vcl_pumping.pump_secondary_idle_tick"):
         threads = [threading.Thread(target=_run, name=f"Dummy-{i}") for i in range(8)]
         for t in threads:
             t.start()
@@ -1732,13 +1424,7 @@ def test_off_caller_timeout_cancels_worker_and_releases_lock() -> None:
     client = MagicMock()
     client.is_alive.return_value = True
 
-    def lint(
-        text: str,
-        bcp47: str = "en-US",
-        *,
-        deadline: float | None = None,
-        cancel_event: threading.Event | None = None,
-    ) -> list[object]:
+    def lint(text: str, bcp47: str = "en-US", *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> list[object]:
         del text, bcp47, deadline
         started.set()
         limit = time.monotonic() + 5.0
@@ -1769,13 +1455,7 @@ def test_harper_try_lint_main_thread_budget_cancels() -> None:
     recorded_deadline: list[float] = []
     cancel_seen = threading.Event()
 
-    def fake_lint_now(
-        text: str,
-        bcp47: str = "en-US",
-        *,
-        deadline: float | None = None,
-        cancel_event: threading.Event | None = None,
-    ) -> tuple[dict[str, Any] | None, str | None]:
+    def fake_lint_now(text: str, bcp47: str = "en-US", *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> tuple[dict[str, Any] | None, str | None]:
         del text, bcp47
         if deadline is not None:
             recorded_deadline.append(deadline)
@@ -1789,10 +1469,7 @@ def test_harper_try_lint_main_thread_budget_cancels() -> None:
 
     t0 = time.monotonic()
     # The main thread uses _DIALOG_LINT_BUDGET_SEC, not the 15 s _LINT_BUDGET_SEC.
-    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), \
-         patch("plugin.writer.locale.harper._DIALOG_LINT_BUDGET_SEC", 0.2), \
-         patch.object(harper_module.runtime, "lint_now", side_effect=fake_lint_now), \
-         patch("plugin.writer.locale.harper.harper_ensure_ready_async"):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.writer.locale.harper._DIALOG_LINT_BUDGET_SEC", 0.2), patch.object(harper_module.runtime, "lint_now", side_effect=fake_lint_now), patch("plugin.writer.locale.harper.harper_ensure_ready_async"):
         res = harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object())
     elapsed = time.monotonic() - t0
 
@@ -1811,9 +1488,7 @@ def test_harper_try_lint_off_main_keeps_lint_budget() -> None:
         recorded_timeout.append(timeout)
         return False
 
-    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), \
-         patch("plugin.framework.vcl_pumping.wait_while_pumping", side_effect=fake_wait), \
-         patch("plugin.writer.locale.harper.harper_ensure_ready_async"):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.vcl_pumping.wait_while_pumping", side_effect=fake_wait), patch("plugin.writer.locale.harper.harper_ensure_ready_async"):
         res = harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object())
 
     assert len(recorded_timeout) == 1
@@ -1877,10 +1552,7 @@ def test_run_lint_off_caller_thread_closes_client_on_cancel_timeout() -> None:
 
     _ready_runtime(client)
 
-    with (
-        patch("plugin.framework.vcl_pumping.wait_while_pumping", fake_wait),
-        patch("plugin.writer.locale.harper._HARPER_CANCEL_JOIN_SEC", 0.05),
-    ):
+    with patch("plugin.framework.vcl_pumping.wait_while_pumping", fake_wait), patch("plugin.writer.locale.harper._HARPER_CANCEL_JOIN_SEC", 0.05):
         assert harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object()) is None
 
     unblock.set()
@@ -1896,14 +1568,7 @@ def test_lint_with_client_maps_diagnostics_against_normalized_text() -> None:
     normalized_text = "foo bar teh"
     assert harper_module.normalize_spaces_1to1(raw_text) == normalized_text
 
-    mock_diagnostic = {
-        "diagnostic": {
-            "range": {"start": {"line": 0, "character": 8}, "end": {"line": 0, "character": 11}},
-            "message": "Did you mean 'the'?",
-            "code": "Typo",
-        },
-        "suggestions": ["the"],
-    }
+    mock_diagnostic = {"diagnostic": {"range": {"start": {"line": 0, "character": 8}, "end": {"line": 0, "character": 11}}, "message": "Did you mean 'the'?", "code": "Typo"}, "suggestions": ["the"]}
     client.lint.return_value = [mock_diagnostic]
 
     with patch("plugin.writer.locale.harper._diagnostics_to_errors", wraps=harper_module._diagnostics_to_errors) as mock_diag:
@@ -1945,9 +1610,7 @@ def test_ensure_failure_while_resolving_sets_failed_and_cooldown_allows_restart(
 
 
 def test_harper_initialize_spawns_through_managed_subprocess() -> None:
-    init_response = _make_lsp_chunk(
-        json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8")
-    )
+    init_response = _make_lsp_chunk(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {}}}).encode("utf-8"))
     mock_proc = _mock_harper_lsp_stream([init_response])
     with patch("plugin.framework.managed_subprocess.subprocess.Popen", return_value=mock_proc):
         client = HarperLSClient("/bin/harper-ls", bcp47="en-US")
@@ -2066,10 +1729,7 @@ def test_harper_close_kills_only_when_wait_raises() -> None:
 
     mock_proc = MagicMock()
     mock_proc.poll.return_value = None
-    mock_proc.wait.side_effect = [
-        subprocess.TimeoutExpired(cmd="harper-ls", timeout=0.5),
-        None,
-    ]
+    mock_proc.wait.side_effect = [subprocess.TimeoutExpired(cmd="harper-ls", timeout=0.5), None]
     client.proc = mock_proc
 
     client.close()
@@ -2128,11 +1788,7 @@ def test_lint_keeps_constructor_heartbeat() -> None:
     calls: list[dict[str, str]] = []
     recorder = calls.append
     client.heartbeat_fn = recorder
-    with (
-        patch.object(client, "_sync_document"),
-        patch.object(client, "_collect_diagnostics", return_value=[]),
-        patch.object(client, "_suggestions_for_diagnostic"),
-    ):
+    with patch.object(client, "_sync_document"), patch.object(client, "_collect_diagnostics", return_value=[]), patch.object(client, "_suggestions_for_diagnostic"):
         client.lint("Hi.", bcp47="en-US")
     assert calls == []
     assert client.heartbeat_fn is recorder
@@ -2143,13 +1799,7 @@ def test_lint_restart_keeps_constructor_heartbeat() -> None:
     heartbeat = MagicMock()
     client.heartbeat_fn = heartbeat
     mock_init = MagicMock()
-    with (
-        patch.object(client, "is_alive", return_value=False),
-        patch.object(client, "_initialize", mock_init),
-        patch.object(client, "_sync_document"),
-        patch.object(client, "_collect_diagnostics", return_value=[]),
-        patch.object(client, "_suggestions_for_diagnostic"),
-    ):
+    with patch.object(client, "is_alive", return_value=False), patch.object(client, "_initialize", mock_init), patch.object(client, "_sync_document"), patch.object(client, "_collect_diagnostics", return_value=[]), patch.object(client, "_suggestions_for_diagnostic"):
         client.lint("Hi.", bcp47="en-US")
     mock_init.assert_called_once()
     assert client.heartbeat_fn is heartbeat
@@ -2214,10 +1864,7 @@ def test_ensure_body_ready_ends_status_bar_indicator() -> None:
     client = MagicMock()
     client.is_alive.return_value = True
     try:
-        with (
-            patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None),
-            patch.object(grammar_obs, "resolve_status_bar_frame", return_value=MagicMock()),
-        ):
+        with patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None), patch.object(grammar_obs, "resolve_status_bar_frame", return_value=MagicMock()):
             _ready_runtime(client)
         mock_indicator.end.assert_called_once()
         assert not sink.is_active()

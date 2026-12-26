@@ -128,9 +128,7 @@ def _find_control_shape(dp: Any, index: int | None = None, name: Any = None) -> 
     return None, None, make_tool_error(f"Several form controls match '{wanted}': {', '.join(hit_details)}; pass index as well.")
 
 
-def _resolve_form_page_and_control(
-    doc: Any, kwargs: dict[str, Any]
-) -> tuple[Any, Any, Any, dict[str, Any] | None]:
+def _resolve_form_page_and_control(doc: Any, kwargs: dict[str, Any]) -> tuple[Any, Any, Any, dict[str, Any] | None]:
     try:
         dp = _resolve_form_page(doc, kwargs.get("page"))
     except ToolExecutionError as exc:
@@ -275,14 +273,7 @@ def _form_page_cursors(doc: Any) -> _PageCursors | None:
     return None
 
 
-def _commit_form_batch(
-    ctx: Any,
-    title: str,
-    mutate: Any,
-    what: str,
-    rollback_msg: str,
-    page_cursors: _PageCursors | None,
-) -> dict[str, Any] | None:
+def _commit_form_batch(ctx: Any, title: str, mutate: Any, what: str, rollback_msg: str, page_cursors: _PageCursors | None) -> dict[str, Any] | None:
     """Run *mutate* as one undo step and return its error payload, or None on success.
 
     Writer records one reviewable change and rolls back on failure. In
@@ -294,9 +285,7 @@ def _commit_form_batch(
     """
     doc = ctx.doc
     if page_cursors is None:
-        err, _recording = commit_recorded_mutation(
-            doc, ctx.ctx, title, mutate, what, rollback_msg,
-        )
+        err, _recording = commit_recorded_mutation(doc, ctx.ctx, title, mutate, what, rollback_msg)
         return err
 
     def all_or_nothing() -> dict[str, Any] | None:
@@ -365,9 +354,7 @@ def _append_text_to_calc_active_area(doc: Any, text: str) -> None:
     cell.setString(prev + (text or ""))
 
 
-def _field_failure_result(
-    results: list[Any], *, action: str, names: list[str],
-) -> dict[str, Any] | None:
+def _field_failure_result(results: list[Any], *, action: str, names: list[str]) -> dict[str, Any] | None:
     """Return an error payload when any form field failed, else None.
 
     Every app undoes the whole batch on a field error, so the message tells the
@@ -391,14 +378,8 @@ def _field_failure_result(
         retry = "call form_generate again or build the fields with form_create."
     else:
         retry = "fix the failed entries and send the full list again."
-    kept = (
-        "The whole batch was undone, so none of these fields (including those marked ok) are in "
-        f"the document; {retry}"
-    )
-    return make_tool_error(
-        f"{action}: {len(bits)} of {len(results)} fields failed. {shown}. {kept}",
-        results=results,
-    )
+    kept = f"The whole batch was undone, so none of these fields (including those marked ok) are in the document; {retry}"
+    return make_tool_error(f"{action}: {len(bits)} of {len(results)} fields failed. {shown}. {kept}", results=results)
 
 
 def _plain_text_for_calc_html_fragment(html: str) -> str:
@@ -443,13 +424,7 @@ class FormCreateControl(ToolWriterFormBase):
         "Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). "
         "Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            **_CONTROL_PROPERTIES,
-        },
-        "required": ["control", "name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {**_CONTROL_PROPERTIES}, "required": ["control", "name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         doc = ctx.doc
@@ -461,13 +436,7 @@ def _duplicate_name_error(name: str) -> dict[str, Any]:
     return make_tool_error(f"A form control named '{name}' already exists on this page.")
 
 
-def _create_control(
-    ctx: Any,
-    *,
-    page_cursors: Any = None,
-    undo_title: str | None = None,
-    **kwargs: Any,
-) -> dict[str, Any]:
+def _create_control(ctx: Any, *, page_cursors: Any = None, undo_title: str | None = None, **kwargs: Any) -> dict[str, Any]:
     doc = ctx.doc
     control_type = str(kwargs.get("control", ""))
     name = kwargs.get("name", "Field")
@@ -584,10 +553,7 @@ def _create_control(
                     renamed_on_add = True
                 else:
                     pages = doc.getDrawPages()
-                    renamed_on_add = any(
-                        name in page_shape_names(pages.getByIndex(i))
-                        for i in range(pages.getCount())
-                    )
+                    renamed_on_add = any(name in page_shape_names(pages.getByIndex(i)) for i in range(pages.getCount()))
             # Omit ``what`` so a locked undo manager still creates the control without refusing.
             with UndoStepOrRollback(doc, undo_title) if undo_title else contextlib.nullcontext() as step:
                 with UndoLock(doc) if renamed_on_add else contextlib.nullcontext():
@@ -609,12 +575,7 @@ def _create_control(
             host = anchor.getText()
             recorded = insert_recorded_content(doc, host, anchor, shape)
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Created {control_type} control '{name}'",
-            "control_name": shape.Name,
-            "group_name": group_name,
-        }
+        result: dict[str, Any] = {"status": "ok", "message": f"Created {control_type} control '{name}'", "control_name": shape.Name, "group_name": group_name}
         if recorded:
             flag_tracked(result)
         return result
@@ -632,10 +593,7 @@ class FormCreate(ToolWriterFormBase):
     """Fat API: Creates multiple form controls at once."""
 
     name: str | None = "form_create"
-    description: str = (
-        "Create several live form widgets in one call (Writer/Calc/Draw/Impress). "
-        "Use this for interactive ControlShapes, not to fill empty paper-form text boxes."
-    )
+    description: str = "Create several live form widgets in one call (Writer/Calc/Draw/Impress). Use this for interactive ControlShapes, not to fill empty paper-form text boxes."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -674,18 +632,9 @@ class FormCreate(ToolWriterFormBase):
                 if res.get("status") != "error":
                     self._insert_space(ctx)
 
-            return _field_failure_result(
-                results, action="form_create", names=names,
-            )
+            return _field_failure_result(results, action="form_create", names=names)
 
-        batch_err = _commit_form_batch(
-            ctx,
-            _("OfficeAgent: Form Create"),
-            mutate,
-            "this form creation",
-            "Could not create the form fields; the change was rolled back",
-            page_cursors,
-        )
+        batch_err = _commit_form_batch(ctx, _("OfficeAgent: Form Create"), mutate, "this form creation", "Could not create the form fields; the change was rolled back", page_cursors)
         if batch_err is not None:
             return batch_err
 
@@ -751,12 +700,7 @@ Output ONLY the HTML content. No explanations. No Markdown like # Header.
             if main.is_current():
                 return self._tool_error("FormGenerate LLM call must not run on the UI thread")
 
-            content = client.chat_completion_sync(
-                messages,
-                max_tokens=int(get_config("chat_max_tokens")),
-                cancel=ctx.send_cancellation,
-                status_callback=ctx.status_callback,
-            )
+            content = client.chat_completion_sync(messages, max_tokens=int(get_config("chat_max_tokens")), cancel=ctx.send_cancellation, status_callback=ctx.status_callback)
 
             if not content.strip():
                 return self._tool_error("The model returned no form content; nothing was inserted. Try again or shorten the description.")
@@ -805,18 +749,9 @@ Output ONLY the HTML content. No explanations. No Markdown like # Header.
                     # Errors propagate: retrying after a partial insert would insert the text twice and hide the error.
                     self._insert_text(ctx, part, page_cursors=page_cursors)
 
-            return _field_failure_result(
-                field_results, action="form_generate", names=field_names,
-            )
+            return _field_failure_result(field_results, action="form_generate", names=field_names)
 
-        batch_err = _commit_form_batch(
-            ctx,
-            _("OfficeAgent: Form Generate"),
-            mutate,
-            "this form generation",
-            "Could not generate the form; the change was rolled back",
-            page_cursors,
-        )
+        batch_err = _commit_form_batch(ctx, _("OfficeAgent: Form Generate"), mutate, "this form generation", "Could not generate the form; the change was rolled back", page_cursors)
         if batch_err is not None:
             return batch_err
 
@@ -845,9 +780,7 @@ Output ONLY the HTML content. No explanations. No Markdown like # Header.
             assert page_cursors is not None
             cursor = page_cursors.for_page(dp)
             pos = cursor.next_position(h)
-            shape = create_shape(
-                doc, dp, "com.sun.star.drawing.TextShape", Point(pos.X, pos.Y), Size(w, h), writer=False
-            )
+            shape = create_shape(doc, dp, "com.sun.star.drawing.TextShape", Point(pos.X, pos.Y), Size(w, h), writer=False)
             cursor.added.append(shape)
             shape.setString(plain)
             return
@@ -944,10 +877,7 @@ class FormEditControl(ToolWriterFormBase):
             "new_name": {"type": "string", "description": "Rename the control (use this when looking up by name)."},
             "group_name": {"type": "string", "description": "Group name for radio buttons (mutually exclusive in the same group)."},
             "label": {"type": "string", "description": "New label text."},
-            "text": {
-                "type": ["string", "integer"],
-                "description": "New text value (for text fields); the date for a date field (YYYY-MM-DD or DD.MM.YYYY); the item label or 0-based index to select for a list box.",
-            },
+            "text": {"type": ["string", "integer"], "description": "New text value (for text fields); the date for a date field (YYYY-MM-DD or DD.MM.YYYY); the item label or 0-based index to select for a list box."},
             "state": {"type": ["integer", "string", "boolean"], "description": "Checkbox/radio State: 0 unchecked, 1 checked, 2 indeterminate (yes/no/checked strings also accepted)."},
             "items": _items_property("New item list (for comboboxes or list boxes)."),
             "x": {"type": "integer"},
@@ -1046,13 +976,7 @@ class FormEditControl(ToolWriterFormBase):
                 sz = shape.getSize()
                 shape.setSize(Size(kwargs.get("width", sz.Width), kwargs.get("height", sz.Height)))
 
-        batch_err = commit_or_rollback_mutation(
-            ctx.doc,
-            _("OfficeAgent: Edit form control"),
-            mutate,
-            "this form control edit",
-            "Could not edit form control",
-        )
+        batch_err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Edit form control"), mutate, "this form control edit", "Could not edit form control")
         if batch_err is not None:
             return batch_err
 
@@ -1063,13 +987,7 @@ class FormEditControl(ToolWriterFormBase):
             # so a selected index can lie past the end of a shorter list.
             values["selected_labels"] = [snap["items"][i] for i in snap["selected"] if i < len(snap["items"])]
         ctrl_name = _preferred_control_name(shape)
-        out: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Updated form control at index {idx}",
-            "control_name": ctrl_name,
-            "index": idx,
-            **values,
-        }
+        out: dict[str, Any] = {"status": "ok", "message": f"Updated form control at index {idx}", "control_name": ctrl_name, "index": idx, **values}
         if is_radio:
             out["group_name"] = model.Name
         return out
@@ -1079,19 +997,8 @@ class FormDeleteControl(ToolWriterFormBase):
     """Delete a form control by name or draw-page index."""
 
     name: str | None = "form_delete_control"
-    description: str = (
-        "Delete a live form widget by name (preferred) or draw-page index. "
-        "Writer/Calc/Draw/Impress. Index shifts when non-controls sit between widgets."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "index": {"type": "integer", "description": "Draw-page shape index (optional if name is set)."},
-            "name": {"type": "string", "description": "Control Name from form_list_controls."},
-            "page": _PAGE_PROPERTY,
-        },
-        "required": [],
-    }
+    description: str = "Delete a live form widget by name (preferred) or draw-page index. Writer/Calc/Draw/Impress. Index shifts when non-controls sit between widgets."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"index": {"type": "integer", "description": "Draw-page shape index (optional if name is set)."}, "name": {"type": "string", "description": "Control Name from form_list_controls."}, "page": _PAGE_PROPERTY}, "required": []}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         dp, idx, shape, err = _resolve_form_page_and_control(ctx.doc, kwargs)
@@ -1101,13 +1008,7 @@ class FormDeleteControl(ToolWriterFormBase):
         def mutate() -> None:
             dp.remove(shape)
 
-        batch_err = commit_or_rollback_mutation(
-            ctx.doc,
-            _("OfficeAgent: Delete form control"),
-            mutate,
-            "this form control deletion",
-            "Could not delete form control",
-        )
+        batch_err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Delete form control"), mutate, "this form control deletion", "Could not delete form control")
         if batch_err is not None:
             return batch_err
         result: dict[str, Any] = {"status": "ok", "message": f"Deleted form control at index {idx}", "index": idx}

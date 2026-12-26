@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared in-memory Writer document fake for search, selection and apply-content unit tests."""
+
 import re
 from unittest.mock import MagicMock, patch
 
@@ -46,7 +47,7 @@ class _SampleFakeCursor:
             self.end_pos = target
 
     def getString(self):
-        return self.doc.text[self.pos:self.end_pos]
+        return self.doc.text[self.pos : self.end_pos]
 
     def goLeft(self, count=1, select=False):
         return False
@@ -72,7 +73,7 @@ class _SampleFakeRange:
         return self.start
 
     def getString(self):
-        return self.doc.text[self.start:self.end]
+        return self.doc.text[self.start : self.end]
 
     def getStart(self):
         return _SampleFakeCursor(self.doc, self.start)
@@ -173,7 +174,7 @@ def sample_apply_replace(doc, old_content, content, *, all_matches=False, case_s
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
 
     def fake_replace_preserving(model, target_range, new_text, *args, **kwargs):
-        model.text = model.text[:target_range.start] + new_text + model.text[target_range.end:]
+        model.text = model.text[: target_range.start] + new_text + model.text[target_range.end :]
 
     kwargs = {"content": [content], "target": "search", "old_content": old_content}
     if all_matches:
@@ -181,9 +182,11 @@ def sample_apply_replace(doc, old_content, content, *, all_matches=False, case_s
     if case_sensitive is not None:
         kwargs["case_sensitive"] = case_sensitive
 
-    with patch("plugin.writer.apply_document_content.get_agent_edit_review_mode", return_value="off"), \
-         patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"), \
-         patch("plugin.writer.apply_document_content.edit_review_wait_seconds", return_value=0), \
-         patch("plugin.writer.surgical_replace.replace_preserving_format", side_effect=fake_replace_preserving), \
-         patch("plugin.writer.apply_document_content.collapsed_anchor", return_value=MagicMock()):
+    with (
+        patch("plugin.writer.apply_document_content.get_agent_edit_review_mode", return_value="off"),
+        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"),
+        patch("plugin.writer.apply_document_content.edit_review_wait_seconds", return_value=0),
+        patch("plugin.writer.surgical_replace.replace_preserving_format", side_effect=fake_replace_preserving),
+        patch("plugin.writer.apply_document_content.collapsed_anchor", return_value=MagicMock()),
+    ):
         return ApplyDocumentContent().execute(ctx, **kwargs)

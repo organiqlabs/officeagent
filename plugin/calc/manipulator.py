@@ -41,18 +41,7 @@ if TYPE_CHECKING:
 
 import uno
 
-from plugin.calc.address_utils import (
-    MAX_COL,
-    MAX_ROW,
-    column_to_index,
-    format_address,
-    format_range,
-    index_to_column,
-    local_a1,
-    parse_range_string,
-    qualify_a1,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import MAX_COL, MAX_ROW, column_to_index, format_address, format_range, index_to_column, local_a1, parse_range_string, qualify_a1, split_sheet_prefix
 from plugin.calc.array_formula import CellRect, MAX_ARRAY_CELLS, nests_py_call, plan_target, returns_array
 from plugin.calc.calc_utils import CELL_CONTENT_FLAGS, CELL_FLAG_FORMULA, NumberFormatCategories, elapsed_format_key, resolve_document_locale
 from plugin.calc.error_detector import formula_error_cells
@@ -63,14 +52,7 @@ from plugin.calc.python.addin_values import accepts_returned_any, is_failed_run_
 from plugin.calc.python.diagnostics import diagnostics_workbook_key, get_diagnostics_store
 from plugin.calc.python.formula_edit import py_formula_or_none, repair_py_code_newlines
 from plugin.calc.python.geometric_recalc_core import arg_overlaps_box
-from plugin.calc.datetime_wire import (
-    coalesce_temporal_apply_rects,
-    duration_serial_from_iso,
-    is_compatible_temporal_template,
-    match_iso_duration,
-    match_iso_temporal,
-    should_preserve_temporal_format,
-)
+from plugin.calc.datetime_wire import coalesce_temporal_apply_rects, duration_serial_from_iso, is_compatible_temporal_template, match_iso_duration, match_iso_temporal, should_preserve_temporal_format
 from plugin.doc.compound_undo import UndoStepOrRollback
 from plugin.framework.errors import CalcError, Diagnostic, WriterAgentException, best_effort, is_disposal, suggest_call, uno_read
 from plugin.framework.i18n import _
@@ -168,12 +150,7 @@ def _named_range_containers(doc: Any, *, skip_sheet_idx: int | None = None) -> l
     return containers
 
 
-def _iter_matching_formula_coords(
-    doc: Any,
-    needles: Sequence[str],
-    *,
-    skip_sheet_idx: int | None = None,
-) -> Any:
+def _iter_matching_formula_coords(doc: Any, needles: Sequence[str], *, skip_sheet_idx: int | None = None) -> Any:
     """Yield ``(sheet_idx, sheet_name, col, row, sheet)`` for formula cells matching any needle.
 
     Reads formula blocks with ``getFormulaArray`` first so cells whose text cannot
@@ -224,12 +201,7 @@ def _ref_named_ranges(doc: Any) -> set[tuple[str, str]]:
     (``sc/source/ui/unoobj/nameuno.cxx``, ``ScNamedRangeObj::getContent``, ``GRAM_API``),
     so the check does not depend on the UI language.
     """
-    return {
-        (scope, str(n))
-        for scope, nrs in _named_range_containers(doc)
-        for n in nrs.getElementNames()
-        if "#REF!" in str(nrs.getByName(n).getContent())
-    }
+    return {(scope, str(n)) for scope, nrs in _named_range_containers(doc) for n in nrs.getElementNames() if "#REF!" in str(nrs.getByName(n).getContent())}
 
 
 def _ref_target_tab(ref: Any, base_tab: int) -> int | None:
@@ -242,15 +214,7 @@ def _ref_target_tab(ref: Any, base_tab: int) -> int | None:
     return int(ref.Sheet)
 
 
-def _tokens_reference_sheet(
-    tokens: Any,
-    base_tab: int,
-    target_tab: int,
-    *,
-    oc_name: int,
-    oc_db_area: int,
-    db_tokens: set[int] | frozenset[int] = frozenset(),
-) -> bool:
+def _tokens_reference_sheet(tokens: Any, base_tab: int, target_tab: int, *, oc_name: int, oc_db_area: int, db_tokens: set[int] | frozenset[int] = frozenset()) -> bool:
     """True when any token in *tokens* would break if sheet *target_tab* were deleted.
 
     Matches ``ScTokenArray::AdjustReferenceOnDeletedTab``
@@ -267,10 +231,7 @@ def _tokens_reference_sheet(
             continue
         type_name = type(data).__name__
         if type_name.endswith("ComplexReference"):
-            if (
-                _ref_target_tab(data.Reference1, base_tab) == target_tab
-                and _ref_target_tab(data.Reference2, base_tab) == target_tab
-            ):
+            if _ref_target_tab(data.Reference1, base_tab) == target_tab and _ref_target_tab(data.Reference2, base_tab) == target_tab:
                 return True
         elif type_name.endswith("SingleReference"):
             if _ref_target_tab(data, base_tab) == target_tab:
@@ -407,14 +368,7 @@ def refs_to_sheet(doc: Any, target_idx: int, sheet_name: str) -> SheetRefs:
     broken_cells: list[tuple[str, int, int]] = []
     for sheet_idx, name, col, row, sheet in _iter_matching_formula_coords(doc, needles, skip_sheet_idx=target_idx):
         oc_name, oc_db_area = _get_opcodes()
-        if _tokens_reference_sheet(
-            sheet.getCellByPosition(col, row).getTokens(),
-            sheet_idx,
-            target_idx,
-            oc_name=oc_name,
-            oc_db_area=oc_db_area,
-            db_tokens=db_tokens,
-        ):
+        if _tokens_reference_sheet(sheet.getCellByPosition(col, row).getTokens(), sheet_idx, target_idx, oc_name=oc_name, oc_db_area=oc_db_area, db_tokens=db_tokens):
             broken_cells.append((name, col, row))
 
     # Named ranges can omit the sheet name (relative to ReferencePosition.Sheet),
@@ -425,9 +379,7 @@ def refs_to_sheet(doc: Any, target_idx: int, sheet_name: str) -> SheetRefs:
             nr = nrs.getByName(nr_name)
             oc_name, oc_db_area = _get_opcodes()
             base_tab = int(nr.getReferencePosition().Sheet)
-            if _tokens_reference_sheet(
-                nr.getTokens(), base_tab, target_idx, oc_name=oc_name, oc_db_area=oc_db_area, db_tokens=db_tokens
-            ):
+            if _tokens_reference_sheet(nr.getTokens(), base_tab, target_idx, oc_name=oc_name, oc_db_area=oc_db_area, db_tokens=db_tokens):
                 broken_names.append((scope, str(nr_name)))
 
     target_cf = sheet_name.casefold()
@@ -454,9 +406,7 @@ def refs_to_sheet(doc: Any, target_idx: int, sheet_name: str) -> SheetRefs:
     return SheetRefs(broken_cells, broken_names, broken_charts, broken_pivots)
 
 
-def refs_to_named_range(
-    doc: Any, nr: Any, target_sheet_idx: int | None, self_scope: str
-) -> tuple[list[tuple[str, int, int]], list[tuple[str, str]]]:
+def refs_to_named_range(doc: Any, nr: Any, target_sheet_idx: int | None, self_scope: str) -> tuple[list[tuple[str, int, int]], list[tuple[str, str]]]:
     """Return ``(broken_cells, broken_names)`` whose formula tokens use *nr*.
 
     Inspects compiled tokens rather than evaluated error codes, so uses inside
@@ -498,58 +448,33 @@ def refs_to_named_range(
     return broken_cells, broken_names
 
 
-def _broken_refs_payload(
-    refs: SheetRefs,
-    extra_details: dict[str, Any] | None,
-) -> tuple[dict[str, Any], str]:
+def _broken_refs_payload(refs: SheetRefs, extra_details: dict[str, Any] | None) -> tuple[dict[str, Any], str]:
     """Build the ``REFS_WOULD_BREAK`` / ``REFS_BROKEN`` details dict and summary text."""
     sample = [qualify_a1(s, format_address(c, r)) for s, c, r in refs.cells[:_MAX_REPORTED_CELLS]]
     details: dict[str, Any] = dict(extra_details or {})
     details["refs_broken"] = len(refs.cells) + len(refs.names) + len(refs.charts) + len(refs.pivots)
     details["broken_cells"] = sample
     if refs.names:
-        details["broken_names"] = [
-            {"name": nm, "scope": sc} for sc, nm in refs.names[:_MAX_REPORTED_CELLS]
-        ]
+        details["broken_names"] = [{"name": nm, "scope": sc} for sc, nm in refs.names[:_MAX_REPORTED_CELLS]]
     if refs.charts:
-        details["broken_charts"] = [
-            {"name": nm, "sheet": sh} for sh, nm in refs.charts[:_MAX_REPORTED_CELLS]
-        ]
+        details["broken_charts"] = [{"name": nm, "sheet": sh} for sh, nm in refs.charts[:_MAX_REPORTED_CELLS]]
     if refs.pivots:
-        details["broken_pivots"] = [
-            {"name": nm, "sheet": sh} for sh, nm in refs.pivots[:_MAX_REPORTED_CELLS]
-        ]
+        details["broken_pivots"] = [{"name": nm, "sheet": sh} for sh, nm in refs.pivots[:_MAX_REPORTED_CELLS]]
     return details, _broken_refs_summary(refs, sample)
 
 
 def _refusal_tail(tool_name: str) -> str:
-    return (
-        f"Nothing was deleted. Tell the user what would break; "
-        f"call {tool_name} again with confirm=true only if they still want it."
-    )
+    return f"Nothing was deleted. Tell the user what would break; call {tool_name} again with confirm=true only if they still want it."
 
 
-def confirm_or_refuse_delete(
-    *,
-    tool_name: str,
-    confirm: bool,
-    mutate: Callable[[], dict[str, Any]],
-    refs: SheetRefs,
-    would_break_msg: Callable[[str], str],
-    now_broken_msg: Callable[[str], str],
-    extra_details: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def confirm_or_refuse_delete(*, tool_name: str, confirm: bool, mutate: Callable[[], dict[str, Any]], refs: SheetRefs, would_break_msg: Callable[[str], str], now_broken_msg: Callable[[str], str], extra_details: dict[str, Any] | None = None) -> dict[str, Any]:
     """Refuse with ``REFS_WOULD_BREAK`` before calling *mutate* when pre-scanned refs would break, unless *confirm* is true."""
     details: dict[str, Any] | None = None
     what = ""
     if any(refs):
         details, what = _broken_refs_payload(refs, extra_details)
         if not confirm:
-            raise CalcError(
-                f"{would_break_msg(what)} {_refusal_tail(tool_name)}",
-                code="REFS_WOULD_BREAK",
-                details=details,
-            )
+            raise CalcError(f"{would_break_msg(what)} {_refusal_tail(tool_name)}", code="REFS_WOULD_BREAK", details=details)
     result = mutate()
     if details is not None:
         result.update(details)
@@ -563,10 +488,7 @@ def _broken_refs_summary(refs: SheetRefs, cell_sample: Sequence[str]) -> str:
     if refs.cells:
         parts.append(f"{len(refs.cells)} formula cell(s) ({', '.join(cell_sample)})")
     if refs.names:
-        labels = ", ".join(
-            nm if sc == "global" else f"{nm} (sheet {sc})"
-            for sc, nm in refs.names[:_MAX_REPORTED_CELLS]
-        )
+        labels = ", ".join(nm if sc == "global" else f"{nm} (sheet {sc})" for sc, nm in refs.names[:_MAX_REPORTED_CELLS])
         parts.append(f"{len(refs.names)} named range(s) ({labels})")
     if refs.charts:
         labels = ", ".join(f"{nm} (sheet {sh})" for sh, nm in refs.charts[:_MAX_REPORTED_CELLS])
@@ -579,13 +501,7 @@ def _broken_refs_summary(refs: SheetRefs, cell_sample: Sequence[str]) -> str:
     return parts[0] if parts else ""
 
 
-def _surviving_ref_cells(
-    cells: set[tuple[str, int, int]],
-    sheet_name: str,
-    rows: bool,
-    index: int,
-    count: int,
-) -> set[tuple[str, int, int]]:
+def _surviving_ref_cells(cells: set[tuple[str, int, int]], sheet_name: str, rows: bool, index: int, count: int) -> set[tuple[str, int, int]]:
     """Map pre-delete ``#REF!`` coordinates to their post-delete positions.
 
     A ``#REF!`` that existed before the delete moves with its row or column
@@ -676,14 +592,7 @@ def first_ragged_row(values: Sequence[Any]) -> int | None:
     return None
 
 
-def grid_mismatch_message(
-    range_name: str,
-    values: Sequence[Any],
-    rows: int,
-    cols: int,
-    start: tuple[int, int],
-    bad_row: int | None,
-) -> str:
+def grid_mismatch_message(range_name: str, values: Sequence[Any], rows: int, cols: int, start: tuple[int, int], bad_row: int | None) -> str:
     """Explain a ragged or wrong-shaped 2-D write with the range name and the matching shape."""
     r = len(values)
     width = len(values[0])
@@ -749,31 +658,14 @@ def sort_done_message(range_str: str, keys: Sequence[SortKey]) -> str:
 def sort_unchanged_message(range_str: str, keys: Sequence[SortKey]) -> str:
     """Return the no-op sort message telling the caller what to check instead of repeating; shared with the string harness."""
     if len(keys) == 1:
-        return (
-            f"Range {range_str}: key column {keys[0][0]} unchanged by the sort; no rows moved. "
-            "Calling it again changes nothing; if rows should move, check range, has_header and sort_column."
-        )
+        return f"Range {range_str}: key column {keys[0][0]} unchanged by the sort; no rows moved. Calling it again changes nothing; if rows should move, check range, has_header and sort_column."
     col_list = ", ".join(str(col) for col in dict.fromkeys(col for col, _unused in keys))
-    return (
-        f"Range {range_str}: key columns {col_list} unchanged by the sort; no rows moved. "
-        "Calling it again changes nothing; if rows should move, check range, has_header, sort_column and then_by."
-    )
+    return f"Range {range_str}: key columns {col_list} unchanged by the sort; no rows moved. Calling it again changes nothing; if rows should move, check range, has_header, sort_column and then_by."
 
 
-def _write_summary(
-    range_str: str,
-    cell_metas: Sequence[_CellWrite],
-    suffix: str,
-    overwrite_warning: str | None,
-) -> str:
+def _write_summary(range_str: str, cell_metas: Sequence[_CellWrite], suffix: str, overwrite_warning: str | None) -> str:
     """The one-line summary the agent gets after a cell write: how many of each kind landed, plus any format or overwrite warning."""
-    counts = Counter(
-        (m.input_category or "temporal") if m.kind == "temporal"
-        else "text" if m.kind in ("text", "forced_text")
-        else m.kind
-        for m in cell_metas
-        if m.kind in ("temporal", "text", "forced_text", "number", "formula")
-    )
+    counts = Counter((m.input_category or "temporal") if m.kind == "temporal" else "text" if m.kind in ("text", "forced_text") else m.kind for m in cell_metas if m.kind in ("temporal", "text", "forced_text", "number", "formula"))
 
     parts = []
     for name in ("date", "time", "datetime", "duration", "number", "text", "formula"):
@@ -793,13 +685,9 @@ def _write_summary(
     return msg
 
 
-_WRITE_VALUES_CELL_ERR = (
-    "Each cell in values must be string, number, boolean, or null; got {kind}."
-)
+_WRITE_VALUES_CELL_ERR = "Each cell in values must be string, number, boolean, or null; got {kind}."
 
-_NUMBER_LIKE_RE = re.compile(
-    r"[+-]?[$€£¥]?\s?(?:\d{1,3}(?:[,.' \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d+)\s?[%€$£¥]?"
-)
+_NUMBER_LIKE_RE = re.compile(r"[+-]?[$€£¥]?\s?(?:\d{1,3}(?:[,.' \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d+)\s?[%€$£¥]?")
 _DATE_LIKE_RE = re.compile(
     r"(?:\d{1,2}|\d{4})([./-])\d{1,2}\1(?:\d{2}|\d{4})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp][Mm])?(?:Z|[+-]\d{2}:?\d{2})?)?"
     r"|\d{1,2}:\d{2}(?::\d{2})?\s?[AaPp][Mm]"
@@ -851,15 +739,7 @@ def _text_write_notes(values: Sequence[Any], cell_metas: Sequence[_CellWrite]) -
     return numeric_idx, apostrophe_idx
 
 
-def _write_report(
-    sheet: Any,
-    start: tuple[int, int],
-    end: tuple[int, int],
-    values: Sequence[Any],
-    cell_metas: Sequence[_CellWrite],
-    *,
-    scan_text: bool,
-) -> dict[str, Any]:
+def _write_report(sheet: Any, start: tuple[int, int], end: tuple[int, int], values: Sequence[Any], cell_metas: Sequence[_CellWrite], *, scan_text: bool) -> dict[str, Any]:
     """Build optional error/text-note report keys and Diagnostic warnings for a committed write.
 
     Errors are read after the whole range lands because reading ``cell.Error``
@@ -871,38 +751,16 @@ def _write_report(
     report: dict[str, Any] = {}
     warnings: list[Diagnostic] = []
 
-    if any(
-        m.kind == "formula" or (scan_text and isinstance(v, str) and (v.startswith("=") or is_array_formula_text(v)))
-        for v, m in zip(values, cell_metas)
-    ):
-        errors, total = formula_error_cells(
-            sheet,
-            sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1]),
-            limit=_MAX_REPORTED_CELLS,
-        )
+    if any(m.kind == "formula" or (scan_text and isinstance(v, str) and (v.startswith("=") or is_array_formula_text(v))) for v, m in zip(values, cell_metas)):
+        errors, total = formula_error_cells(sheet, sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1]), limit=_MAX_REPORTED_CELLS)
         if errors:
-            report["error_cells"] = [
-                {"address": e["address"], "error": e["error"]["code"], "formula": e["formula"]}
-                for e in errors
-            ]
-            warn_msg = (
-                f"{total} formula cell(s) show an error after the write "
-                f"(error_cells lists {'the first ' + str(len(errors)) if total > len(errors) else 'them'}). "
-                "A text label that starts with '=' must be written with a leading apostrophe ('=label). "
-                "Use detect_errors on a cell for the cause."
-            )
+            report["error_cells"] = [{"address": e["address"], "error": e["error"]["code"], "formula": e["formula"]} for e in errors]
+            warn_msg = f"{total} formula cell(s) show an error after the write (error_cells lists {'the first ' + str(len(errors)) if total > len(errors) else 'them'}). A text label that starts with '=' must be written with a leading apostrophe ('=label). Use detect_errors on a cell for the cause."
             # Err:539 is unsupported inline array content ({1,2;3,4}), 525 is unresolved Sheet!A1, and
             # 501/508/509 cover bad separators/brackets. FormulaDialects.to_api already translated
             # single-dialect formulas before writing, so a failure still containing ',' or '!' means a mixed formula.
-            if any(
-                e["error"]["error_code"] in (501, 508, 509, 525, 539)
-                and ("," in e["formula"] or "!" in e["formula"])
-                for e in errors
-            ):
-                warn_msg += (
-                    " Formulas use Calc syntax: ; between arguments, Sheet.A1 for other sheets,"
-                    " and {1;2|3;4} for inline arrays (e.g. =IF(A1>0; 1; 0), Orders.A1)."
-                )
+            if any(e["error"]["error_code"] in (501, 508, 509, 525, 539) and ("," in e["formula"] or "!" in e["formula"]) for e in errors):
+                warn_msg += " Formulas use Calc syntax: ; between arguments, Sheet.A1 for other sheets, and {1;2|3;4} for inline arrays (e.g. =IF(A1>0; 1; 0), Orders.A1)."
             warnings.append({"code": "FORMULA_ERROR", "message": warn_msg})
 
     if scan_text:
@@ -911,37 +769,16 @@ def _write_report(
             sheet_name = str(sheet.getName())
             num_cols = end[0] - start[0] + 1
             if numeric_idx:
-                report["text_that_looks_numeric"] = [
+                report["text_that_looks_numeric"] = [{"address": qualify_a1(sheet_name, format_address(start[0] + i % num_cols, start[1] + i // num_cols)), "value": values[i].strip()} for i in numeric_idx[:_MAX_REPORTED_CELLS]]
+                warnings.append(
                     {
-                        "address": qualify_a1(sheet_name, format_address(start[0] + i % num_cols, start[1] + i // num_cols)),
-                        "value": values[i].strip(),
+                        "code": "TEXT_LOOKS_NUMERIC",
+                        "message": (f"{len(numeric_idx)} cell(s) look like a number or date but were stored as text (text_that_looks_numeric). Only plain numbers (1.5) and ISO dates (2026-08-05) become values; resend them that way if they must calculate, or leave them if they are labels."),
                     }
-                    for i in numeric_idx[:_MAX_REPORTED_CELLS]
-                ]
-                warnings.append({
-                    "code": "TEXT_LOOKS_NUMERIC",
-                    "message": (
-                        f"{len(numeric_idx)} cell(s) look like a number or date but were stored as text "
-                        "(text_that_looks_numeric). Only plain numbers (1.5) and ISO dates (2026-08-05) "
-                        "become values; resend them that way if they must calculate, or leave them if they are labels."
-                    ),
-                })
+                )
             if apostrophe_idx:
-                report["apostrophe_removed"] = [
-                    {
-                        "address": qualify_a1(sheet_name, format_address(start[0] + i % num_cols, start[1] + i // num_cols)),
-                        "value": cell_metas[i].data,
-                    }
-                    for i in apostrophe_idx[:_MAX_REPORTED_CELLS]
-                ]
-                warnings.append({
-                    "code": "APOSTROPHE_REMOVED",
-                    "message": (
-                        f"{len(apostrophe_idx)} cell(s) started with an apostrophe, which was removed as the "
-                        "force-text marker (apostrophe_removed). To keep a leading apostrophe in the text, "
-                        "double it (''90s)."
-                    ),
-                })
+                report["apostrophe_removed"] = [{"address": qualify_a1(sheet_name, format_address(start[0] + i % num_cols, start[1] + i // num_cols)), "value": cell_metas[i].data} for i in apostrophe_idx[:_MAX_REPORTED_CELLS]]
+                warnings.append({"code": "APOSTROPHE_REMOVED", "message": (f"{len(apostrophe_idx)} cell(s) started with an apostrophe, which was removed as the force-text marker (apostrophe_removed). To keep a leading apostrophe in the text, double it (''90s).")})
 
     if warnings:
         report["warnings"] = warnings
@@ -980,10 +817,7 @@ def _requests_array_formula(formula_or_values: Any, array: bool | None) -> TypeG
     if array is True and isinstance(formula_or_values, str) and not formula_or_values.startswith("="):
         if is_array_formula_text(formula_or_values):
             unwrapped = formula_or_values.strip()[1:-1]
-            raise CalcError(
-                f"array=true needs a formula starting with '=' without '{{...}}' braces (pass {unwrapped!r}).",
-                code="INVALID_PARAM",
-            )
+            raise CalcError(f"array=true needs a formula starting with '=' without '{{...}}' braces (pass {unwrapped!r}).", code="INVALID_PARAM")
         raise CalcError("array=true needs a formula starting with '='.", code="INVALID_PARAM")
     return isinstance(formula_or_values, str) and returns_array(formula_or_values, forced=array)
 
@@ -1020,9 +854,7 @@ def _cell_unchanged(sent: Any, current: dict[str, Any]) -> bool:
             current_value = current.get("value")
             # Retry a =PY cell when it holds a Calc error (void -> None in FillMixedArray,
             # sc/source/core/tool/rangeseq.cxx:269), #SPILL!, or failed-run text.
-            if current_value is None or (
-                isinstance(current_value, str) and (current_value == "#SPILL!" or is_failed_run_text(current_value))
-            ):
+            if current_value is None or (isinstance(current_value, str) and (current_value == "#SPILL!" or is_failed_run_text(current_value))):
                 return False
         return True
 
@@ -1064,9 +896,7 @@ def _braced_formula_error(value: str) -> CalcError:
     """Refusal for ``{=...}`` text sent to a cell that does not already hold that array formula."""
     unwrapped = value.strip()[1:-1]
     return CalcError(
-        f"Cannot write {value!r} directly: array formulas cannot be entered with '{{=...}}' braces. "
-        f"Enter it in a separate write_range call over the array's range with values={unwrapped!r} "
-        "(a single formula string, not a list) and array=true, or prefix with ' to store literal text.",
+        f"Cannot write {value!r} directly: array formulas cannot be entered with '{{=...}}' braces. Enter it in a separate write_range call over the array's range with values={unwrapped!r} (a single formula string, not a list) and array=true, or prefix with ' to store literal text.",
         code="INVALID_PARAM",
     )
 
@@ -1096,10 +926,7 @@ def _annotated_cells(cell_range: Any) -> set[tuple[int, int]]:
     return coords
 
 
-def _changed_rects(
-    changed_mask: list[list[bool]],
-    bridge_mask: list[list[bool]] | None = None,
-) -> list[tuple[int, int, int, int]]:
+def _changed_rects(changed_mask: list[list[bool]], bridge_mask: list[list[bool]] | None = None) -> list[tuple[int, int, int, int]]:
     """Coalesce True cells in *changed_mask* into maximal (r0, r1, c0, c1) rectangles (inclusive, relative).
 
     Runs are built per column, bridging across True cells in *bridge_mask* (unchanged comment-free
@@ -1187,20 +1014,13 @@ def check_editable(doc: Any, *, cell_range: Any = None, allow_unlocked: bool = T
     ``sc/source/core/data/attarray.cxx:1303-1331``).
     """
     if doc.isReadonly():
-        raise CalcError(
-            "This workbook is open read-only. Ask the user to choose Edit Document first.",
-            code="READ_ONLY",
-        )
+        raise CalcError("This workbook is open read-only. Ask the user to choose Edit Document first.", code="READ_ONLY")
     if cell_range is not None:
         target_sheet = cell_range.getSpreadsheet()
         if target_sheet.isProtected() and (not allow_unlocked or range_has_locked_cell(cell_range)):
             name = target_sheet.getName()
             detail = " and the target range has locked cells" if allow_unlocked else ""
-            raise CalcError(
-                f"Sheet '{name}' is protected{detail}. "
-                "Ask the user before unprotecting it with sheet_protect.",
-                code="CELLS_PROTECTED",
-            )
+            raise CalcError(f"Sheet '{name}' is protected{detail}. Ask the user before unprotecting it with sheet_protect.", code="CELLS_PROTECTED")
 
 
 def not_editable_user_text(exc: BaseException) -> str | None:
@@ -1237,23 +1057,10 @@ def _number_format_keys(sheet: Any, start: tuple[int, int], end: tuple[int, int]
     return keys
 
 
-def _occupied_cells(
-    sheet: Any,
-    left: int,
-    top: int,
-    right: int,
-    bottom: int,
-    *,
-    skip: Sequence[tuple[int, int, int, int]] = (),
-) -> list[tuple[int, int]]:
+def _occupied_cells(sheet: Any, left: int, top: int, right: int, bottom: int, *, skip: Sequence[tuple[int, int, int, int]] = ()) -> list[tuple[int, int]]:
     """Return ``(col, row)`` coordinates of non-empty cells in the inclusive box."""
     formulas = sheet.getCellRangeByPosition(left, top, right, bottom).getFormulaArray()
-    return [
-        (left + c, top + r)
-        for r, row in enumerate(formulas)
-        for c, text in enumerate(row)
-        if text and not any(b[0] <= left + c <= b[2] and b[1] <= top + r <= b[3] for b in skip)
-    ]
+    return [(left + c, top + r) for r, row in enumerate(formulas) for c, text in enumerate(row) if text and not any(b[0] <= left + c <= b[2] and b[1] <= top + r <= b[3] for b in skip)]
 
 
 def refuse_occupied_cells(sheet: Any, left: int, top: int, right: int, bottom: int, *, skip: Sequence[tuple[int, int, int, int]] = ()) -> None:
@@ -1273,25 +1080,16 @@ def refuse_occupied_cells(sheet: Any, left: int, top: int, right: int, bottom: i
         needed = format_range(left, top, right, bottom, collapse_single=True)
         first_c, first_r = occupied[0]
         raise CalcError(
-            "The result needs %s, but %d cell(s) there are not empty (first: %s). Nothing was written; clear them or start elsewhere."
-            % (needed, len(occupied), format_address(first_c, first_r)),
+            "The result needs %s, but %d cell(s) there are not empty (first: %s). Nothing was written; clear them or start elsewhere." % (needed, len(occupied), format_address(first_c, first_r)),
             code="SPILL_BLOCKED",
-            details={
-                "needed_range": needed,
-                "blocking_cells": [format_address(c, r) for c, r in occupied[:_MAX_REPORTED_CELLS]],
-                "blocking_count": len(occupied),
-            },
+            details={"needed_range": needed, "blocking_cells": [format_address(c, r) for c, r in occupied[:_MAX_REPORTED_CELLS]], "blocking_count": len(occupied)},
         )
 
 
 # 525 is #NAME? (unknown function). 522 is a circular reference. 533 is FormulaError::NestedArray,
 # which an empty FILTER pushes (sc/source/core/tool/interpr1.cxx). Other codes get no hint because
 # they are the formula's own errors.
-_ARRAY_ERROR_HINTS: dict[int, str] = {
-    522: " — circular reference, e.g. the formula reads a cell it would fill",
-    525: " — unknown function name (this LibreOffice may lack TAKE/VSTACK etc.)",
-    533: " — e.g. FILTER with no matching row gives #CALC!",
-}
+_ARRAY_ERROR_HINTS: dict[int, str] = {522: " — circular reference, e.g. the formula reads a cell it would fill", 525: " — unknown function name (this LibreOffice may lack TAKE/VSTACK etc.)", 533: " — e.g. FILTER with no matching row gives #CALC!"}
 
 
 def _squeeze_clip(text: str, limit: int = 400) -> str:
@@ -1302,10 +1100,7 @@ def _squeeze_clip(text: str, limit: int = 400) -> str:
 def _latest_py_diagnostic(doc: Any, parts: PyFormula | None) -> DiagnosticEntry | None:
     if parts is None or parts.code_is_ref:
         return None
-    return best_effort(
-        lambda: get_diagnostics_store().latest_for_code(diagnostics_workbook_key(doc), parts.code),
-        "lookup py diagnostics",
-    )
+    return best_effort(lambda: get_diagnostics_store().latest_for_code(diagnostics_workbook_key(doc), parts.code), "lookup py diagnostics")
 
 
 def _py_run_detail(doc: Any, parts: PyFormula | None, prior: DiagnosticEntry | None) -> str:
@@ -1320,12 +1115,7 @@ def _py_run_detail(doc: Any, parts: PyFormula | None, prior: DiagnosticEntry | N
     return f" ({_squeeze_clip(latest.message)})"
 
 
-def _raise_if_array_failed(
-    doc: Any,
-    cell: Any,
-    parts: PyFormula | None,
-    prior: DiagnosticEntry | None,
-) -> None:
+def _raise_if_array_failed(doc: Any, cell: Any, parts: PyFormula | None, prior: DiagnosticEntry | None) -> None:
     """Raise CalcError when an array cell shows a Calc error or =PY failure text."""
     err = int(cell.Error)
     shown = cell.getString()
@@ -1338,14 +1128,7 @@ def _raise_if_array_failed(
         raise CalcError(f"=PY returned an error message instead of a result: {_squeeze_clip(shown)}")
 
 
-def _free_block_right_of(
-    sheet: Any,
-    sheet_name: str,
-    arg: str,
-    args: list[str],
-    rows: int = 1,
-    cols: int = 1,
-) -> str | None:
+def _free_block_right_of(sheet: Any, sheet_name: str, arg: str, args: list[str], rows: int = 1, cols: int = 1) -> str | None:
     """Find the first free (rows x cols) block right of *arg* on its top row, or None."""
     if rows * cols > MAX_ARRAY_CELLS:
         return None
@@ -1376,17 +1159,7 @@ def _free_block_right_of(
     return None
 
 
-def _refuse_circular_py(
-    sheet: Any,
-    sheet_name: str,
-    formula: str,
-    parts: PyFormula,
-    start: tuple[int, int],
-    end: tuple[int, int],
-    *,
-    suggest: bool,
-    array: bool = False,
-) -> None:
+def _refuse_circular_py(sheet: Any, sheet_name: str, formula: str, parts: PyFormula, start: tuple[int, int], end: tuple[int, int], *, suggest: bool, array: bool = False) -> None:
     """Refuse writing a =PY formula onto cells covered by its own data argument."""
     args = parts.data_args()
     box = (start[0], start[1], end[0], end[1])
@@ -1398,21 +1171,9 @@ def _refuse_circular_py(
             dest = _free_block_right_of(sheet, sheet_name, arg, args, rows, cols) if suggest else None
             details: dict[str, Any] = {"data_range": arg}
             if dest:
-                details["suggested_call"] = suggest_call(
-                    "write_range",
-                    range=[dest],
-                    values=formula,
-                    **({"array": True} if array else {}),
-                )
+                details["suggested_call"] = suggest_call("write_range", range=[dest], values=formula, **({"array": True} if array else {}))
             relation = f"includes {target} itself" if start == end else f"overlaps {target}"
-            raise CalcError(
-                f"=PY in {target} reads {arg}, which {relation}, "
-                "so Calc would show an error and the value there would be lost. "
-                f"Nothing was written; put the formula in an empty cell outside the data"
-                f"{', e.g. ' + dest if dest else ''}.",
-                code="PY_CIRCULAR",
-                details=details,
-            )
+            raise CalcError(f"=PY in {target} reads {arg}, which {relation}, so Calc would show an error and the value there would be lost. Nothing was written; put the formula in an empty cell outside the data{', e.g. ' + dest if dest else ''}.", code="PY_CIRCULAR", details=details)
 
 
 def parse_json_array_string(s: str) -> list[Any] | None:
@@ -1463,16 +1224,16 @@ def delimited_text_message(range_name: str, s: str, *, single_cell: bool) -> str
         return None
     if "\n" in s:
         return (
-            f'values for {range_name} is one text string with line breaks, and a string is written as one value. '
+            f"values for {range_name} is one text string with line breaks, and a string is written as one value. "
             'To write rows, send a 2-D array with one inner array per row, e.g. [["Name", "Age"], ["Ann", 30]]; '
             'the range may be just its top-left cell. To keep line breaks inside one cell, send [["line 1\\nline 2"]].'
         )
     if not single_cell and ("," in s or ";" in s):
         return (
-            f'values for {range_name} is one text string containing , or ;, and a string is written as one value, '
-            'not split into cells. To write one value per cell, send a 2-D array with one inner array per row, '
+            f"values for {range_name} is one text string containing , or ;, and a string is written as one value, "
+            "not split into cells. To write one value per cell, send a 2-D array with one inner array per row, "
             'e.g. [["Name", "Age", "Salary"]] for a 1×3 range. To repeat the same text in every cell, send it once '
-            'per cell in the 2-D array.'
+            "per cell in the 2-D array."
         )
     return None
 
@@ -1507,9 +1268,7 @@ class _WriteErrors:
             return None
         try:
             _cell_range, addr, sheet = self._manipulator._resolve_range_sheet(self._range_str)
-            self._manipulator._raise_if_intersects_array(
-                sheet, addr.StartColumn, addr.StartRow, addr.EndColumn, addr.EndRow, allow_contained=False
-            )
+            self._manipulator._raise_if_intersects_array(sheet, addr.StartColumn, addr.StartRow, addr.EndColumn, addr.EndRow, allow_contained=False)
         except CalcError:
             raise
         except Exception:
@@ -1523,10 +1282,7 @@ class _WriteErrors:
 
 def filtered_copy_note(filtered: int, *, cleared_first_row: bool = False) -> str:
     """Suffix explaining rows omitted by an active filter during ``copyRange``."""
-    note = (
-        f" {filtered} row(s) left out because a filter hides them; "
-        "call sheet_clear_filter on the whole filtered table (header row included) first to copy all rows."
-    )
+    note = f" {filtered} row(s) left out because a filter hides them; call sheet_clear_filter on the whole filtered table (header row included) first to copy all rows."
     if cleared_first_row:
         # ScDocument::GetClipArea (sc/source/core/data/document.cxx) returns at
         # least one row, so copyRange blanks the first destination row even when
@@ -1578,17 +1334,7 @@ class CellManipulator:
 
     # ── Internal helpers ───────────────────────────────────────────────
 
-    def _raise_if_intersects_array(
-        self,
-        sheet: Any,
-        start_col: int,
-        start_row: int,
-        end_col: int,
-        end_row: int,
-        allow_contained: bool = False,
-        *,
-        changed: set[tuple[int, int]] | None = None,
-    ) -> None:
+    def _raise_if_intersects_array(self, sheet: Any, start_col: int, start_row: int, end_col: int, end_row: int, allow_contained: bool = False, *, changed: set[tuple[int, int]] | None = None) -> None:
         """Raise CalcError if the range intersects an array formula.
 
         When *allow_contained* is True, an array formula completely inside the range is allowed
@@ -1618,32 +1364,13 @@ class CellManipulator:
                     existing = self._array_block(sheet, c, r)
                     if not existing:
                         continue
-                    ec0, er0, ec1, er1 = (
-                        existing.StartColumn,
-                        existing.StartRow,
-                        existing.EndColumn,
-                        existing.EndRow,
-                    )
+                    ec0, er0, ec1, er1 = (existing.StartColumn, existing.StartRow, existing.EndColumn, existing.EndRow)
                     if changed is not None:
-                        allowed = all(
-                            (ec, er) in changed
-                            for er in range(er0, er1 + 1)
-                            for ec in range(ec0, ec1 + 1)
-                        )
+                        allowed = all((ec, er) in changed for er in range(er0, er1 + 1) for ec in range(ec0, ec1 + 1))
                     else:
-                        allowed = (
-                            allow_contained
-                            and ec0 >= start_col
-                            and ec1 <= end_col
-                            and er0 >= start_row
-                            and er1 <= end_row
-                        )
+                        allowed = allow_contained and ec0 >= start_col and ec1 <= end_col and er0 >= start_row and er1 <= end_row
                     if allowed:
-                        covered.update(
-                            (ec, er)
-                            for er in range(er0, er1 + 1)
-                            for ec in range(ec0, ec1 + 1)
-                        )
+                        covered.update((ec, er) for er in range(er0, er1 + 1) for ec in range(ec0, ec1 + 1))
                         continue
 
                     cell_name = format_address(c, r)
@@ -1656,29 +1383,12 @@ class CellManipulator:
         # (cellsuno.cxx comment above lcl_GetCellsPropertySet), whereas TableBorder2 separates the
         # outer frame from inner grid lines (ScHelperFunctions::FillBoxItems). Setting Is*LineValid=True
         # with an empty BorderLine2 removes that line.
-        line = uno.createUnoStruct(
-            "com.sun.star.table.BorderLine2",
-            Color=color,
-            OuterLineWidth=_BORDER_LINE_WIDTH,
-            LineStyle=BorderLineStyle.SOLID,
-        )
+        line = uno.createUnoStruct("com.sun.star.table.BorderLine2", Color=color, OuterLineWidth=_BORDER_LINE_WIDTH, LineStyle=BorderLineStyle.SOLID)
         empty = uno.createUnoStruct("com.sun.star.table.BorderLine2")
         outer = line if mode in ("all", "outline") else empty
         inner = line if mode in ("all", "inner") else empty
         tb = uno.createUnoStruct(
-            "com.sun.star.table.TableBorder2",
-            TopLine=outer,
-            BottomLine=outer,
-            LeftLine=outer,
-            RightLine=outer,
-            HorizontalLine=inner,
-            VerticalLine=inner,
-            IsTopLineValid=True,
-            IsBottomLineValid=True,
-            IsLeftLineValid=True,
-            IsRightLineValid=True,
-            IsHorizontalLineValid=True,
-            IsVerticalLineValid=True,
+            "com.sun.star.table.TableBorder2", TopLine=outer, BottomLine=outer, LeftLine=outer, RightLine=outer, HorizontalLine=inner, VerticalLine=inner, IsTopLineValid=True, IsBottomLineValid=True, IsLeftLineValid=True, IsRightLineValid=True, IsHorizontalLineValid=True, IsVerticalLineValid=True
         )
         obj.setPropertyValue("TableBorder2", tb)
 
@@ -1777,10 +1487,7 @@ class CellManipulator:
             # numberformatsbuffer.cxx lclCreateFormat) so "#,##0.00" is not garbled in e.g. de-DE.
             return int(formats.addNewConverted(format_str, en_us, locale))
         except MalformedNumberFormatException:
-            raise CalcError(
-                f"Invalid number_format {format_str!r}: use currency, percent, general, or an en-US code such as '#,##0.00'.",
-                code="INVALID_PARAM",
-            ) from None
+            raise CalcError(f"Invalid number_format {format_str!r}: use currency, percent, general, or an en-US code such as '#,##0.00'.", code="INVALID_PARAM") from None
 
     # ── Range operations ───────────────────────────────────────────────
 
@@ -1815,10 +1522,7 @@ class CellManipulator:
         addr = cell_range.getRangeAddress()
         sc, sr, ec, er = int(addr.StartColumn), int(addr.StartRow), int(addr.EndColumn), int(addr.EndRow)
         if sc == ec and sr == er:
-            raise CalcError(
-                f"Cannot merge {range_str}: a merge needs at least two cells.",
-                code="INVALID_PARAM",
-            )
+            raise CalcError(f"Cannot merge {range_str}: a merge needs at least two cells.", code="INVALID_PARAM")
         sheet = cell_range.getSpreadsheet()
         occupied = _occupied_cells(sheet, sc, sr, ec, er, skip=[(sc, sr, sc, sr)])
 
@@ -1834,12 +1538,7 @@ class CellManipulator:
         cur = sheet.createCursorByRange(sheet.getCellRangeByPosition(sc, sr, sc, sr))
         cur.collapseToMergedArea()
         merged_addr = cur.getRangeAddress()
-        if (
-            int(merged_addr.StartColumn),
-            int(merged_addr.StartRow),
-            int(merged_addr.EndColumn),
-            int(merged_addr.EndRow),
-        ) != (sc, sr, ec, er):
+        if (int(merged_addr.StartColumn), int(merged_addr.StartRow), int(merged_addr.EndColumn), int(merged_addr.EndRow)) != (sc, sr, ec, er):
             return MergeOutcome(False, 0, [])
 
         log.info("Range %s merged.", range_str.upper())
@@ -1876,10 +1575,7 @@ class CellManipulator:
             # nothing can move, and getCellRangeByPosition raises when top > bottom.
             if height - first_data_row < 2:
                 return ()
-            return tuple(
-                tuple(cell_range.getCellRangeByPosition(col, first_data_row, col, height - 1).getDataArray())
-                for col in key_cols
-            )
+            return tuple(tuple(cell_range.getCellRangeByPosition(col, first_data_row, col, height - 1).getDataArray()) for col in key_cols)
 
         fields = []
         for col, asc in keys:
@@ -1926,15 +1622,7 @@ class CellManipulator:
         formatter.attachNumberFormatsSupplier(unwrap_uno(doc))
         return formatter
 
-    def _classify_write_cell(
-        self,
-        value: Any,
-        formatter: Any,
-        std_key: Any,
-        *,
-        elapsed_key: int | None = None,
-        data_text: bool = False,
-    ) -> _CellWrite:
+    def _classify_write_cell(self, value: Any, formatter: Any, std_key: Any, *, elapsed_key: int | None = None, data_text: bool = False) -> _CellWrite:
         """Classify one write input into data/formula/meta for the ISO write path."""
         if value is None or value == "":
             return _CellWrite("", "", "empty", None, None)
@@ -1995,13 +1683,7 @@ class CellManipulator:
         except ValueError:
             return _CellWrite(value, "", "text", None, None)
 
-    def _find_column_temporal_templates(
-        self,
-        sheet: Any,
-        columns_needing_templates: dict[int, str],
-        scan_start_row: int,
-        categories: NumberFormatCategories,
-    ) -> dict[int, int]:
+    def _find_column_temporal_templates(self, sheet: Any, columns_needing_templates: dict[int, str], scan_start_row: int, categories: NumberFormatCategories) -> dict[int, int]:
         """Find inherited NumberFormat keys by the upward scan that copies a column's existing number format.
 
         Args:
@@ -2059,28 +1741,14 @@ class CellManipulator:
         sheet_index = sheet.getRangeAddress().Sheet
         by_key: dict[int, list[Any]] = {}
         for col, row, key in cells:
-            addr = uno.createUnoStruct(
-                "com.sun.star.table.CellRangeAddress",
-                Sheet=sheet_index,
-                StartColumn=col,
-                EndColumn=col,
-                StartRow=row,
-                EndRow=row,
-            )
+            addr = uno.createUnoStruct("com.sun.star.table.CellRangeAddress", Sheet=sheet_index, StartColumn=col, EndColumn=col, StartRow=row, EndRow=row)
             by_key.setdefault(key, []).append(addr)
         for key, addrs in by_key.items():
             ranges = self.bridge.doc.createInstance("com.sun.star.sheet.SheetCellRanges")
             ranges.addRangeAddresses(tuple(addrs), False)
             ranges.setPropertyValue("NumberFormat", key)
 
-    def _probe_array_formula(
-        self,
-        sheet: Any,
-        formula: str,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        premeasured_array_size: tuple[int, int] | None = None,
-    ) -> tuple[int, int] | None:
+    def _probe_array_formula(self, sheet: Any, formula: str, start: tuple[int, int], end: tuple[int, int], premeasured_array_size: tuple[int, int] | None = None) -> tuple[int, int] | None:
         """Measure an array formula and check target occupancy without committing.
 
         We use a hidden undo context, not lock(), because Calc still records API edits while
@@ -2115,68 +1783,25 @@ class CellManipulator:
             if not was_modified:
                 quiet_probe_cleanup(lambda: doc.setModified(False), "setModified")
 
-    def plan_writes(
-        self,
-        values: Sequence[Any],
-        formatter: Any,
-        std_key: Any,
-        elapsed_key: int | None = None,
-        *,
-        data_text: bool = False,
-        kept: Sequence[_CellWrite | None] | None = None,
-    ) -> list[_CellWrite]:
+    def plan_writes(self, values: Sequence[Any], formatter: Any, std_key: Any, elapsed_key: int | None = None, *, data_text: bool = False, kept: Sequence[_CellWrite | None] | None = None) -> list[_CellWrite]:
         """Classify write inputs into data/formula/meta cell writes without UNO access."""
         if kept is None:
-            return [
-                self._classify_write_cell(
-                    v,
-                    formatter,
-                    std_key,
-                    elapsed_key=elapsed_key,
-                    data_text=data_text,
-                )
-                for v in values
-            ]
-        return [
-            keep
-            if keep is not None
-            else self._classify_write_cell(
-                v,
-                formatter,
-                std_key,
-                elapsed_key=elapsed_key,
-                data_text=data_text,
-            )
-            for v, keep in zip(values, kept)
-        ]
+            return [self._classify_write_cell(v, formatter, std_key, elapsed_key=elapsed_key, data_text=data_text) for v in values]
+        return [keep if keep is not None else self._classify_write_cell(v, formatter, std_key, elapsed_key=elapsed_key, data_text=data_text) for v, keep in zip(values, kept)]
 
-    def _kept_writes(
-        self, sheet: Any, start: tuple[int, int], end: tuple[int, int], values: Sequence[Any], label: str
-    ) -> list[_CellWrite | None]:
+    def _kept_writes(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], values: Sequence[Any], label: str) -> list[_CellWrite | None]:
         """One entry per value: the placeholder write when the cell already holds it, else None."""
         num_cols = end[0] - start[0] + 1
-        existing = CellInspector(self.bridge).read_cell_range(
-            sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1]),
-            include_format_info=True,
-            label=label,
-        )
-        return [
-            _kept_write(cell_info) if _cell_unchanged(values[r_idx * num_cols + c_idx], cell_info) else None
-            for r_idx, row_cells in enumerate(existing)
-            for c_idx, cell_info in enumerate(row_cells)
-        ]
+        existing = CellInspector(self.bridge).read_cell_range(sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1]), include_format_info=True, label=label)
+        return [_kept_write(cell_info) if _cell_unchanged(values[r_idx * num_cols + c_idx], cell_info) else None for r_idx, row_cells in enumerate(existing) for c_idx, cell_info in enumerate(row_cells)]
 
-    def _refuse_array_conflicts(
-        self, sheet: Any, start: tuple[int, int], end: tuple[int, int], values: Sequence[Any], label: str
-    ) -> None:
+    def _refuse_array_conflicts(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], values: Sequence[Any], label: str) -> None:
         """Refuse non-matching ``{=...}`` text and edits of part of an array while nothing has changed yet.
 
         ``commit`` repeats both checks because an earlier range of the same call may overlap this one.
         """
         formula_array = sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1]).getFormulaArray()
-        in_array = [
-            isinstance(formula, str) and formula.startswith("{=") for row in formula_array for formula in row
-        ]
+        in_array = [isinstance(formula, str) and formula.startswith("{=") for row in formula_array for formula in row]
         if not any(in_array) and not any(isinstance(v, str) and is_array_formula_text(v) for v in values):
             return
         num_cols = end[0] - start[0] + 1
@@ -2192,14 +1817,7 @@ class CellManipulator:
         if changed:
             self._raise_if_intersects_array(sheet, start[0], start[1], end[0], end[1], changed=changed)
 
-    def _clear_existing_arrays(
-        self,
-        sheet: Any,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        formula_array: Any,
-        changed_cells: Sequence[tuple[int, int, int, int]],
-    ) -> None:
+    def _clear_existing_arrays(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], formula_array: Any, changed_cells: Sequence[tuple[int, int, int, int]]) -> None:
         """Validate and clear any existing array formulas covered by *changed_cells* in one batched call.
 
         Checks partial array overlaps before clearing because ``clearContents`` on an array's
@@ -2225,31 +1843,12 @@ class CellManipulator:
             return
         self._raise_if_intersects_array(sheet, start[0], start[1], end[0], end[1], changed=array_coords)
         sheet_index = sheet.getRangeAddress().Sheet
-        addrs = tuple(
-            uno.createUnoStruct(
-                "com.sun.star.table.CellRangeAddress",
-                Sheet=sheet_index,
-                StartColumn=start[0] + c0,
-                EndColumn=start[0] + c1,
-                StartRow=start[1] + r0,
-                EndRow=start[1] + r1,
-            )
-            for r0, r1, c0, c1 in _changed_rects(array_mask)
-        )
+        addrs = tuple(uno.createUnoStruct("com.sun.star.table.CellRangeAddress", Sheet=sheet_index, StartColumn=start[0] + c0, EndColumn=start[0] + c1, StartRow=start[1] + r0, EndRow=start[1] + r1) for r0, r1, c0, c1 in _changed_rects(array_mask))
         ranges = self.bridge.doc.createInstance("com.sun.star.sheet.SheetCellRanges")
         ranges.addRangeAddresses(addrs, False)
         ranges.clearContents(CELL_CONTENT_FLAGS)
 
-    def _plan_commit_write(
-        self,
-        sheet: Any,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        cell_metas: list[_CellWrite],
-        formats: Any,
-        *,
-        data_text: bool = False,
-    ) -> _WritePlan:
+    def _plan_commit_write(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], cell_metas: list[_CellWrite], formats: Any, *, data_text: bool = False) -> _WritePlan:
         """Walk the range once, building the data array and every per-cell write decision."""
         data_array: list[list[Any]] = []
         formula_cells: list[tuple[int, int, str]] = []  # (col, row, formula)
@@ -2303,12 +1902,7 @@ class CellManipulator:
             data_array.append(data_row)
         return _WritePlan(data_array, formula_cells, forced_text_cells, s29_snapshots, dest_categories, categories, cols_needing, changed_cells)
 
-    def _write_commit_formulas(
-        self,
-        sheet: Any,
-        formula_cells: list[tuple[int, int, str]],
-        forced_text_cells: list[tuple[int, int, str]],
-    ) -> str:
+    def _write_commit_formulas(self, sheet: Any, formula_cells: list[tuple[int, int, str]], forced_text_cells: list[tuple[int, int, str]]) -> str:
         """Set each planned formula, collecting the first =PY()/#SPILL! warning; then forced text."""
         # Non-=PY formula errors are scanned post-write in _write_report so forward references evaluate first.
         # =PY() errors and #SPILL! still compare diagnostics before and after setFormula here.
@@ -2336,16 +1930,7 @@ class CellManipulator:
 
         return py_warning
 
-    def commit(
-        self,
-        sheet: Any,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        cell_metas: list[_CellWrite],
-        formats: Any,
-        *,
-        data_text: bool = False,
-    ) -> _CommitResult:
+    def commit(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], cell_metas: list[_CellWrite], formats: Any, *, data_text: bool = False) -> _CommitResult:
         """Commit changed data, formulas, and text writes to the sheet and restore number format snapshots.
 
         Unchanged cells (``kind == "keep"``) are skipped so comments, links, rich text, and
@@ -2365,7 +1950,6 @@ class CellManipulator:
         if not changed_cells:
             return _CommitResult(data_array, plan.dest_categories, plan.categories, plan.cols_needing, "")
 
-
         cell_range = sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1])
         # One getFormulaArray read locates both existing array formulas ({=...) and blank cells ("").
         formula_array = cell_range.getFormulaArray()
@@ -2373,9 +1957,7 @@ class CellManipulator:
 
         # setDataArray undo does not clear previously-empty cells.
         # Above 2000 changed cells, speed wins over that undo quirk.
-        has_blank = len(changed_cells) <= 2000 and any(
-            formula_array[r_idx][c_idx] == "" for r_idx, c_idx, _col, _row in changed_cells
-        )
+        has_blank = len(changed_cells) <= 2000 and any(formula_array[r_idx][c_idx] == "" for r_idx, c_idx, _col, _row in changed_cells)
         if has_blank:
             for r_idx, c_idx, col, row in changed_cells:
                 meta = cell_metas[r_idx * num_cols + c_idx]
@@ -2397,21 +1979,9 @@ class CellManipulator:
                     batch_mask[r_idx][c_idx] = True
             bridge_mask: list[list[bool]] | None = None
             if not protected and len(changed_cells) < num_rows * num_cols:
-                bridge_mask = [
-                    [
-                        cell_metas[r_idx * num_cols + c_idx].kind == "keep"
-                        and cell_metas[r_idx * num_cols + c_idx].input_category in ("value", "empty")
-                        and (start[0] + c_idx, start[1] + r_idx) not in annotated
-                        for c_idx in range(num_cols)
-                    ]
-                    for r_idx in range(num_rows)
-                ]
+                bridge_mask = [[cell_metas[r_idx * num_cols + c_idx].kind == "keep" and cell_metas[r_idx * num_cols + c_idx].input_category in ("value", "empty") and (start[0] + c_idx, start[1] + r_idx) not in annotated for c_idx in range(num_cols)] for r_idx in range(num_rows)]
             for r0, r1, c0, c1 in _changed_rects(batch_mask, bridge_mask):
-                sub_range = (
-                    cell_range
-                    if (r0, r1, c0, c1) == (0, num_rows - 1, 0, num_cols - 1)
-                    else sheet.getCellRangeByPosition(start[0] + c0, start[1] + r0, start[0] + c1, start[1] + r1)
-                )
+                sub_range = cell_range if (r0, r1, c0, c1) == (0, num_rows - 1, 0, num_cols - 1) else sheet.getCellRangeByPosition(start[0] + c0, start[1] + r0, start[0] + c1, start[1] + r1)
                 sub_data = tuple(tuple(data_array[r][c0 : c1 + 1]) for r in range(r0, r1 + 1))
                 sub_range.setDataArray(sub_data)
 
@@ -2420,14 +1990,7 @@ class CellManipulator:
         py_warning = self._write_commit_formulas(sheet, plan.formula_cells, plan.forced_text_cells)
         return _CommitResult(data_array, plan.dest_categories, plan.categories, plan.cols_needing, py_warning)
 
-    def apply_temporal_formats(
-        self,
-        sheet: Any,
-        start: tuple[int, int],
-        range_str: str,
-        cell_metas: list[_CellWrite],
-        committed: _CommitResult,
-    ) -> str:
+    def apply_temporal_formats(self, sheet: Any, start: tuple[int, int], range_str: str, cell_metas: list[_CellWrite], committed: _CommitResult) -> str:
         """Apply detected temporal formats with upward template inheritance and coalesced writes."""
         data_array = committed.data_array
         dest_categories = committed.dest_categories
@@ -2478,13 +2041,7 @@ class CellManipulator:
         """Shared by plan_write and commit_write so a failure in either is explained the same way."""
         return _WriteErrors(self, range_str)
 
-    def _refuse_py_inside_own_data(
-        self,
-        sheet: Any,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        values: list[Any],
-    ) -> None:
+    def _refuse_py_inside_own_data(self, sheet: Any, start: tuple[int, int], end: tuple[int, int], values: list[Any]) -> None:
         """Refuse writing a =PY formula onto a cell covered by its own data argument."""
         sheet_name = sheet.getName()
         width = end[0] - start[0] + 1
@@ -2507,12 +2064,7 @@ class CellManipulator:
         # On any version its failure text can land in any result cell, or be hidden by IFERROR,
         # so a failed run cannot be told from data.
         if nests_py_call(formula):
-            raise CalcError(
-                'An array formula with =PY must be exactly one =PY(...) call (double any quote inside the code as ""). '
-                "Nothing was written. Do the whole calculation in one =PY formula, or write =PY to its own cell "
-                "and use the cells it fills in the other formula.",
-                code="INVALID_PARAM",
-            )
+            raise CalcError('An array formula with =PY must be exactly one =PY(...) call (double any quote inside the code as ""). Nothing was written. Do the whole calculation in one =PY formula, or write =PY to its own cell and use the cells it fills in the other formula.', code="INVALID_PARAM")
         parts = py_formula_or_none(formula)
         if parts is None:
             return None
@@ -2522,22 +2074,12 @@ class CellManipulator:
         if keeps_block:
             return parts
         raise CalcError(
-            "This LibreOffice (before 26.8) shows only the first value of a =PY result in every cell of an array formula. "
-            "Write it to one cell without array=true; the result spills from there when Python auto-spill is on.",
+            "This LibreOffice (before 26.8) shows only the first value of a =PY result in every cell of an array formula. Write it to one cell without array=true; the result spills from there when Python auto-spill is on.",
             code="INVALID_PARAM",
             details={"suggested_call": suggest_call("write_range", range=[qualify_a1(sheet.getName(), format_address(*start))], values=formula)},
         )
 
-    def plan_write(
-        self,
-        range_str: str,
-        values: Any,
-        array: bool | None = None,
-        *,
-        data_text: bool = False,
-        check_cell_types: bool = False,
-        premeasured_array_size: tuple[int, int] | None = None,
-    ) -> WritePlan:
+    def plan_write(self, range_str: str, values: Any, array: bool | None = None, *, data_text: bool = False, check_cell_types: bool = False, premeasured_array_size: tuple[int, int] | None = None) -> WritePlan:
         """Resolve ``range_str`` once and decide what ``values`` means there without changing a cell.
 
         Raises ``CalcError`` for a shape or type that does not fit or an array conflict on the
@@ -2549,9 +2091,7 @@ class CellManipulator:
             # during planning before any earlier range changes.
             if values is None or values == "" or values == [] or values == "[]" or values == "{}":
                 _cell_range, addr, sheet = self._resolve_range_sheet(range_str)
-                self._raise_if_intersects_array(
-                    sheet, addr.StartColumn, addr.StartRow, addr.EndColumn, addr.EndRow, allow_contained=True
-                )
+                self._raise_if_intersects_array(sheet, addr.StartColumn, addr.StartRow, addr.EndColumn, addr.EndRow, allow_contained=True)
                 return WritePlan("clear", range_str)
 
             cell_range = self.bridge.resolve_range_or_address(range_str)
@@ -2576,25 +2116,8 @@ class CellManipulator:
                 array_size = self._probe_array_formula(sheet, values, start, end, premeasured_array_size)
                 if py_parts is not None and start == end and array_size is not None:
                     rows, cols = array_size
-                    _refuse_circular_py(
-                        sheet,
-                        sheet.getName(),
-                        values,
-                        py_parts,
-                        start,
-                        (start[0] + cols - 1, start[1] + rows - 1),
-                        suggest=True,
-                        array=True,
-                    )
-                return WritePlan(
-                    "array",
-                    range_str,
-                    sheet,
-                    start,
-                    end,
-                    values,
-                    array_size=array_size,
-                )
+                    _refuse_circular_py(sheet, sheet.getName(), values, py_parts, start, (start[0] + cols - 1, start[1] + rows - 1), suggest=True, array=True)
+                return WritePlan("array", range_str, sheet, start, end, values, array_size=array_size)
 
             notes: list[Diagnostic] = []
 
@@ -2663,30 +2186,19 @@ class CellManipulator:
                     col_letter = index_to_column(col_idx)
                     col_range = format_range(col_idx, start[1], col_idx, end[1])
                     target_range = qualify_a1(sheet_name, col_range) if isinstance(sheet_name, str) and sheet_name else col_range
-                    notes.append({
-                        "code": "REPEATED_FORMULA",
-                        "message": (
-                            f"Column {col_letter} repeated {head} on every row, so every row stayed pinned to {head}. "
-                            "If you meant fill-down, resend as a single formula string (or use $ to pin intentionally)."
-                        ),
-                        "suggested_call": suggest_call("write_range", range=[target_range], values=head),
-                    })
+                    notes.append(
+                        {
+                            "code": "REPEATED_FORMULA",
+                            "message": (f"Column {col_letter} repeated {head} on every row, so every row stayed pinned to {head}. If you meant fill-down, resend as a single formula string (or use $ to pin intentionally)."),
+                            "suggested_call": suggest_call("write_range", range=[target_range], values=head),
+                        }
+                    )
 
             if formulas_on:
                 self._refuse_py_inside_own_data(sheet, start, end, values)
                 self._refuse_array_conflicts(sheet, start, end, values, range_str)
 
-            return WritePlan(
-                "cells",
-                range_str,
-                sheet,
-                start,
-                end,
-                values,
-                expanded=expanded,
-                data_text=data_text,
-                notes=tuple(notes),
-            )
+            return WritePlan("cells", range_str, sheet, start, end, values, expanded=expanded, data_text=data_text, notes=tuple(notes))
 
     def commit_write(self, plan: WritePlan) -> dict[str, Any]:
         """Execute a ``WritePlan`` produced by ``plan_write``."""
@@ -2695,13 +2207,7 @@ class CellManipulator:
                 self.clear_range(plan.range_str)
                 return {"message": f"Range {plan.range_str} cleared."}
             if plan.kind == "array":
-                return self._write_array_formula(
-                    plan.sheet,
-                    plan.values,
-                    plan.start,
-                    plan.end,
-                    premeasured_array_size=plan.array_size,
-                )
+                return self._write_array_formula(plan.sheet, plan.values, plan.start, plan.end, premeasured_array_size=plan.array_size)
 
             range_str = plan.range_str
             sheet = plan.sheet
@@ -2726,74 +2232,25 @@ class CellManipulator:
             if not data_text:
                 kept = self._kept_writes(sheet, start, end, values, range_str)
 
-            changed_values = (
-                [v for v, keep in zip(values, kept) if keep is None]
-                if kept is not None
-                else values
-            )
+            changed_values = [v for v, keep in zip(values, kept) if keep is None] if kept is not None else values
             cands = [v.strip() for v in changed_values if isinstance(v, str) and not v.startswith(("=", "'"))]
             needs_formatter = any(match_iso_temporal(v) for v in cands)
             needs_duration = any(match_iso_duration(v) for v in cands)
             formatter = self._make_number_formatter(doc) if needs_formatter else None
             elapsed_key = elapsed_format_key(formats, locale) if needs_duration else None
 
-            cell_metas = self.plan_writes(
-                values,
-                formatter,
-                std_key,
-                elapsed_key=elapsed_key,
-                data_text=data_text,
-                kept=kept,
-            )
+            cell_metas = self.plan_writes(values, formatter, std_key, elapsed_key=elapsed_key, data_text=data_text, kept=kept)
 
-            committed = self.commit(
-                sheet,
-                start,
-                end,
-                cell_metas,
-                formats,
-                data_text=data_text,
-            )
+            committed = self.commit(sheet, start, end, cell_metas, formats, data_text=data_text)
 
-            format_warning = self.apply_temporal_formats(
-                sheet,
-                start,
-                range_str,
-                cell_metas,
-                committed,
-            )
+            format_warning = self.apply_temporal_formats(sheet, start, range_str, cell_metas, committed)
 
-            msg = _write_summary(
-                range_str,
-                cell_metas,
-                format_warning + committed.py_warning,
-                expand_overwrite_warning,
-            )
+            msg = _write_summary(range_str, cell_metas, format_warning + committed.py_warning, expand_overwrite_warning)
 
             log.info("%s", msg)
-            return _with_notes(
-                {
-                    "message": msg,
-                    **_write_report(
-                        sheet,
-                        start,
-                        end,
-                        values,
-                        cell_metas,
-                        scan_text=not data_text,
-                    ),
-                },
-                plan.notes,
-            )
+            return _with_notes({"message": msg, **_write_report(sheet, start, end, values, cell_metas, scan_text=not data_text)}, plan.notes)
 
-    def write_formula_range(
-        self,
-        range_str: str,
-        formula_or_values: Any,
-        array: bool | None = None,
-        *,
-        data_text: bool = False,
-    ) -> dict[str, Any]:
+    def write_formula_range(self, range_str: str, formula_or_values: Any, array: bool | None = None, *, data_text: bool = False) -> dict[str, Any]:
         """Write formula(s) or value(s) to a cell range.
 
         ISO date/time strings matching the wire gate become Calc serials with
@@ -2824,14 +2281,7 @@ class CellManipulator:
             ``warnings`` when applicable; an array formula adds
             ``array_range`` / ``rows`` / ``cols`` / ``preview``.
         """
-        return self.commit_write(
-            self.plan_write(
-                range_str,
-                formula_or_values,
-                array,
-                data_text=data_text,
-            )
-        )
+        return self.commit_write(self.plan_write(range_str, formula_or_values, array, data_text=data_text))
 
     @staticmethod
     def _array_probe_origin(used: Any, target: CellRect, refs: Sequence[CellRect]) -> tuple[int, int]:
@@ -2854,9 +2304,7 @@ class CellManipulator:
         for taken in ([*own, *refs], own):
             for row in rows:
                 for col in cols:
-                    if row + 1 <= MAX_ROW and not any(
-                        b.left <= col <= b.right and b.top <= row + 1 and row <= b.bottom for b in taken
-                    ):
+                    if row + 1 <= MAX_ROW and not any(b.left <= col <= b.right and b.top <= row + 1 and row <= b.bottom for b in taken):
                         return col, row
         raise CalcError("Cannot measure the array formula: no free cells below the used area in column XFD.")
 
@@ -2882,12 +2330,7 @@ class CellManipulator:
             if (target.left, target.top) != (target.right, target.bottom):
                 return None
             name = sheet.getName()
-            raise CalcError(
-                f"Sheet '{name}' is protected and the array formula's size cannot be measured "
-                "while the scratch cells outside the used area are locked. "
-                "Ask the user before unprotecting it with sheet_protect.",
-                code="CELLS_PROTECTED",
-            )
+            raise CalcError(f"Sheet '{name}' is protected and the array formula's size cannot be measured while the scratch cells outside the used area are locked. Ask the user before unprotecting it with sheet_protect.", code="CELLS_PROTECTED")
         expr = formula[1:] if formula.startswith("=") else formula
         parts = py_formula_or_none(formula)
         prior = _latest_py_diagnostic(self.bridge.doc, parts)
@@ -2953,10 +2396,7 @@ class CellManipulator:
             target, notes = plan_target(c1, r1, c2, r2, rows, cols)
         else:
             target = CellRect(c1, r1, c2, r2)
-            notes = [
-                "The result's size could not be checked because the sheet is protected, "
-                "so rows or columns may be cut or show #N/A."
-            ]
+            notes = ["The result's size could not be checked because the sheet is protected, so rows or columns may be cut or show #N/A."]
 
         block_name = format_range(target.left, target.top, target.right, target.bottom)
 
@@ -2977,14 +2417,7 @@ class CellManipulator:
                 # ScCellRangeObj::SetArrayFormula_Impl (sc/source/ui/unoobj/cellsuno.cxx) ignores it.
                 self._raise_if_intersects_array(sheet, c1, r1, c1, r1)
 
-        refuse_occupied_cells(
-            sheet,
-            target.left,
-            target.top,
-            target.right,
-            target.bottom,
-            skip=[(c1, r1, c1, r1)] + ([replaced_box] if replaced_box is not None else []),
-        )
+        refuse_occupied_cells(sheet, target.left, target.top, target.right, target.bottom, skip=[(c1, r1, c1, r1)] + ([replaced_box] if replaced_box is not None else []))
 
         if measure_only:
             return {}
@@ -3009,20 +2442,10 @@ class CellManipulator:
         preview = [list(r) for r in preview_rng.getDataArray()]
         if measured_size is not None:
             rows, cols = measured_size
-            payload: dict[str, Any] = {
-                "message": "Array formula entered on %s (%d x %d)." % (block_name, rows, cols),
-                "array_range": block_name,
-                "rows": rows,
-                "cols": cols,
-                "preview": preview,
-            }
+            payload: dict[str, Any] = {"message": "Array formula entered on %s (%d x %d)." % (block_name, rows, cols), "array_range": block_name, "rows": rows, "cols": cols, "preview": preview}
             check_rows, check_cols = rows, cols
         else:
-            payload = {
-                "message": "Array formula entered on %s." % block_name,
-                "array_range": block_name,
-                "preview": preview,
-            }
+            payload = {"message": "Array formula entered on %s." % block_name, "array_range": block_name, "preview": preview}
             check_rows = target.bottom - target.top + 1
             check_cols = target.right - target.left + 1
         if check_rows > _ARRAY_PREVIEW_ROWS or check_cols > _ARRAY_PREVIEW_COLS:
@@ -3058,9 +2481,7 @@ class CellManipulator:
                 # (sc/source/core/data/document10.cxx) before skipping filtered rows,
                 # so a filtered one-row source copies unless the clip doc has extra
                 # tables or the source is merged. Calc blanks the row before pasting.
-                dest_row = dest_sheet.getCellRangeByPosition(
-                    dest_ra.StartColumn, dest_ra.StartRow, dest_ra.StartColumn + cols - 1, dest_ra.StartRow
-                )
+                dest_row = dest_sheet.getCellRangeByPosition(dest_ra.StartColumn, dest_ra.StartRow, dest_ra.StartColumn + cols - 1, dest_ra.StartRow)
                 if any(dest_row.getFormulaArray()[0]):
                     filtered = 0
 
@@ -3081,16 +2502,7 @@ class CellManipulator:
 
     # ── Structure operations ───────────────────────────────────────────
 
-    def _structure_mutate(
-        self,
-        structure_type: str,
-        start: Any,
-        count: int,
-        *,
-        insert: bool,
-        sheet: Any | None = None,
-        index: int | None = None,
-    ) -> dict[str, Any]:
+    def _structure_mutate(self, structure_type: str, start: Any, count: int, *, insert: bool, sheet: Any | None = None, index: int | None = None) -> dict[str, Any]:
         # The tool schema and the tool's assert restrict structure_type to "rows" or "columns".
         target = sheet if sheet is not None else self.bridge.get_active_sheet()
         name = str(target.getName())
@@ -3104,10 +2516,7 @@ class CellManipulator:
             collection = target.getColumns()
         limit = int(collection.getCount())
         if resolved_index + count > limit:
-            raise CalcError(
-                f"{count} {kind}(s) starting at {kind} {where} passes the sheet's last {kind} (limit: {limit}).",
-                code="INVALID_PARAM",
-            )
+            raise CalcError(f"{count} {kind}(s) starting at {kind} {where} passes the sheet's last {kind} (limit: {limit}).", code="INVALID_PARAM")
         try:
             if insert:
                 collection.insertByIndex(resolved_index, count)
@@ -3120,27 +2529,14 @@ class CellManipulator:
             # ScTable::IsEditActionAllowed (sc/source/core/data/table7.cxx:342) refuses
             # a row or column edit on a protected sheet.
             if target.isProtected():
-                raise CalcError(
-                    f"Sheet '{name}' is protected and does not allow "
-                    f"{'inserting' if insert else 'deleting'} {structure_type} here. "
-                    "Ask the user before unprotecting it with sheet_protect.",
-                    code="CELLS_PROTECTED",
-                ) from exc
+                raise CalcError(f"Sheet '{name}' is protected and does not allow {'inserting' if insert else 'deleting'} {structure_type} here. Ask the user before unprotecting it with sheet_protect.", code="CELLS_PROTECTED") from exc
             raise
         verb = "inserted starting at" if insert else "deleted starting from"
         msg = f"{count} {kind}(s) {verb} {kind} {where} on sheet {name}."
         log.info("%s", msg)
         return {"message": msg, "sheet": name}
 
-    def delete_structure(
-        self,
-        structure_type: str,
-        start: Any,
-        count: int = 1,
-        *,
-        sheet: Any | None = None,
-        confirm: bool = False,
-    ) -> dict[str, Any]:
+    def delete_structure(self, structure_type: str, start: Any, count: int = 1, *, sheet: Any | None = None, confirm: bool = False) -> dict[str, Any]:
         """Delete rows or columns, refusing when formulas or named ranges would turn into ``#REF!`` unless *confirm* is true."""
         target = sheet if sheet is not None else self.bridge.get_active_sheet()
         name = str(target.getName())
@@ -3160,41 +2556,23 @@ class CellManipulator:
         try:
             with group:
                 result = self._structure_mutate(structure_type, start, count, insert=False, sheet=target, index=index)
-                broken = sorted(
-                    _ref_formula_cells(doc) - _surviving_ref_cells(before, name, rows, index, count),
-                    key=lambda t: (t[0], t[2], t[1]),
-                )
+                broken = sorted(_ref_formula_cells(doc) - _surviving_ref_cells(before, name, rows, index, count), key=lambda t: (t[0], t[2], t[1]))
                 broken_names = sorted(_ref_named_ranges(doc) - names_before)
                 if broken or broken_names:
                     details, what = _broken_refs_payload(SheetRefs(broken, broken_names), {"sheet": name})
                     if not confirm:
-                        raise _DeleteHeldBack(
-                            f"Deleting {count} {structure_type} on sheet {name} would turn {what} into #REF!.",
-                            details=details,
-                        )
+                        raise _DeleteHeldBack(f"Deleting {count} {structure_type} on sheet {name} would turn {what} into #REF!.", details=details)
         except _DeleteHeldBack as exc:
             held = exc
 
         if details is not None:
             if held is not None and group.rolled_back:
-                raise CalcError(
-                    f"{held.message} {_refusal_tail('delete_structure')}",
-                    code="REFS_WOULD_BREAK",
-                    details=details,
-                )
+                raise CalcError(f"{held.message} {_refusal_tail('delete_structure')}", code="REFS_WOULD_BREAK", details=details)
             result.update(details)
-            undo_note = (
-                "One Ctrl+Z undoes the deletion."
-                if group.entered
-                else "Undo was unavailable, so the deletion could not be held for confirmation."
-            )
-            result["warnings"] = [
-                Diagnostic(code="REFS_BROKEN", message=f"{what} now show #REF!. {undo_note}")
-            ]
+            undo_note = "One Ctrl+Z undoes the deletion." if group.entered else "Undo was unavailable, so the deletion could not be held for confirmation."
+            result["warnings"] = [Diagnostic(code="REFS_BROKEN", message=f"{what} now show #REF!. {undo_note}")]
         return result
 
-    def insert_structure(
-        self, structure_type: str, start: Any, count: int = 1, *, sheet: Any | None = None
-    ) -> dict[str, Any]:
+    def insert_structure(self, structure_type: str, start: Any, count: int = 1, *, sheet: Any | None = None) -> dict[str, Any]:
         """Insert empty rows or columns."""
         return self._structure_mutate(structure_type, start, count, insert=True, sheet=sheet)

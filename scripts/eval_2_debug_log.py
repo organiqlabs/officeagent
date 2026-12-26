@@ -13,6 +13,7 @@ the live log next to ``writeragent.json``). The filename matches
 filesystem candidates are enough — ``get_debug_log_path`` is only set after
 ``init_logging(ctx)``.
 """
+
 from __future__ import annotations
 
 import os
@@ -32,12 +33,7 @@ def lo_user_profile_dirs() -> list[Path]:
         return [Path(os.environ.get("APPDATA", "")) / "LibreOffice" / "4" / "user"]
     if sys.platform == "darwin":
         return [Path("~/Library/Application Support/LibreOffice/4/user").expanduser()]
-    return [
-        Path("~/.config/libreoffice/4/user/config").expanduser(),
-        Path("~/.config/libreoffice/4/user").expanduser(),
-        Path("~/.config/libreoffice/24/user/config").expanduser(),
-        Path("~/.config/libreoffice/24/user").expanduser(),
-    ]
+    return [Path("~/.config/libreoffice/4/user/config").expanduser(), Path("~/.config/libreoffice/4/user").expanduser(), Path("~/.config/libreoffice/24/user/config").expanduser(), Path("~/.config/libreoffice/24/user").expanduser()]
 
 
 def debug_log_candidates() -> list[Path]:
@@ -45,10 +41,7 @@ def debug_log_candidates() -> list[Path]:
     return [directory / DEBUG_LOG_FILENAME for directory in lo_user_profile_dirs()]
 
 
-def find_debug_log(
-    explicit: Path | None = None,
-    candidates: list[Path] | None = None,
-) -> Path | None:
+def find_debug_log(explicit: Path | None = None, candidates: list[Path] | None = None) -> Path | None:
     """Return the first existing debug log, or None if none exist."""
     if explicit is not None:
         return explicit if explicit.is_file() else None
@@ -59,12 +52,7 @@ def find_debug_log(
     return None
 
 
-def copy_debug_log(
-    dest_dir: Path,
-    *,
-    source: Path | None = None,
-    candidates: list[Path] | None = None,
-) -> tuple[Path, Path]:
+def copy_debug_log(dest_dir: Path, *, source: Path | None = None, candidates: list[Path] | None = None) -> tuple[Path, Path]:
     """Copy the live debug log into ``dest_dir/writeragent_debug.log``.
 
     Raises ``FileNotFoundError`` when no live log exists. Does not change
@@ -73,10 +61,7 @@ def copy_debug_log(
     found = find_debug_log(source, candidates)
     if found is None:
         searched = [source] if source is not None else (candidates or debug_log_candidates())
-        raise FileNotFoundError(
-            "Could not find writeragent_debug.log. Looked in: "
-            + ", ".join(str(path) for path in searched)
-        )
+        raise FileNotFoundError("Could not find writeragent_debug.log. Looked in: " + ", ".join(str(path) for path in searched))
     dest_dir = dest_dir.expanduser()
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / DEBUG_LOG_FILENAME
@@ -85,13 +70,7 @@ def copy_debug_log(
     return found, dest
 
 
-def snapshot_debug_log(
-    dest_dir: Path,
-    *,
-    source: Path | None = None,
-    candidates: list[Path] | None = None,
-    file: TextIO | None = None,
-) -> Path | None:
+def snapshot_debug_log(dest_dir: Path, *, source: Path | None = None, candidates: list[Path] | None = None, file: TextIO | None = None) -> Path | None:
     """Copy the live log for a headed trial. Warn and return None on failure.
 
     Headed ``--launch`` must not fail the restore-config path if the log

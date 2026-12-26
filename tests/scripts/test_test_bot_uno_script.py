@@ -46,11 +46,7 @@ def test_list_branch_uno_files_selects_committed_and_dirty_changes(tmp_path: Pat
     _touch(tmp_path, "plugin/base.py", "x = 2\n")
     _touch(tmp_path, "tests/chatbot/test_mock_llm_sidebar_uno.py")
     selected = tbu.list_branch_uno_files(tmp_path)
-    assert selected == [
-        "tests/writer/test_base_uno.py",
-        "tests/writer/test_dirty_uno.py",
-        "tests/writer/test_new_uno.py",
-    ]
+    assert selected == ["tests/writer/test_base_uno.py", "tests/writer/test_dirty_uno.py", "tests/writer/test_new_uno.py"]
 
 
 def test_list_branch_uno_files_omits_deleted_uno_tests(tmp_path: Path) -> None:
@@ -93,9 +89,7 @@ def test_main_skip_uno_env(tmp_path: Path, monkeypatch) -> None:
     assert printed == ["test-bot: SKIP_UNO=1 — skipping isolated UNO tests"]
 
 
-def test_list_branch_uno_files_selects_stem_only_without_importer_expansion(
-    tmp_path: Path,
-) -> None:
+def test_list_branch_uno_files_selects_stem_only_without_importer_expansion(tmp_path: Path) -> None:
     _init_repo(tmp_path)
     _touch(tmp_path, "plugin/doc/text_helpers.py", "def clean():\n    return ''\n")
     _touch(tmp_path, "plugin/writer/search.py", "from plugin.doc.text_helpers import clean\n")
@@ -114,18 +108,12 @@ def test_list_branch_uno_files_selects_stem_only_without_importer_expansion(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="requires POSIX executable probe stub")
-def test_main_scales_timeout_honours_env_and_reports_124(
-    tmp_path: Path, monkeypatch, capsys
-) -> None:
+def test_main_scales_timeout_honours_env_and_reports_124(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.delenv("SKIP_UNO", raising=False)
     monkeypatch.delenv("UNO_PROBE_TIMEOUT", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_TEST_TIMEOUT", raising=False)
     monkeypatch.setattr(tbu, "is_main_checkout", lambda repo_root, main=None: False)
-    monkeypatch.setattr(
-        tbu,
-        "list_branch_uno_files",
-        lambda repo_root: [f"tests/writer/test_f{idx}_uno.py" for idx in range(6)],
-    )
+    monkeypatch.setattr(tbu, "list_branch_uno_files", lambda repo_root: [f"tests/writer/test_f{idx}_uno.py" for idx in range(6)])
     record = tmp_path / "probe-calls.jsonl"
     probe = tmp_path / "uno-probe.py"
     probe.write_text(
@@ -171,9 +159,7 @@ def test_main_scales_timeout_honours_env_and_reports_124(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="requires POSIX executable probe stub")
-def test_main_runs_three_parallel_probes_above_six_files_and_aggregates_failure(
-    tmp_path: Path, monkeypatch, capsys
-) -> None:
+def test_main_runs_three_parallel_probes_above_six_files_and_aggregates_failure(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.delenv("SKIP_UNO", raising=False)
     monkeypatch.delenv("UNO_PROBE_TIMEOUT", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_TEST_TIMEOUT", raising=False)

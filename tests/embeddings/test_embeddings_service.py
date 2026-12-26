@@ -39,27 +39,9 @@ def test_hybrid_search_happy_path(ctx, tmp_path):
 @pytest.mark.parametrize(
     "invoke, mode_value",
     [
-        pytest.param(
-            lambda ctx, _corpus_db, _meta_json, folder: embeddings_service.maintain_folder_index(
-                ctx, folder, model=DEFAULT_EMBEDDING_MODEL
-            ),
-            "llama_index",
-            id="maintain_folder_index_llama_index",
-        ),
-        pytest.param(
-            lambda ctx, _corpus_db, _meta_json, folder: embeddings_service.maintain_folder_index(
-                ctx, folder, model=DEFAULT_EMBEDDING_MODEL
-            ),
-            "lancedb",
-            id="maintain_folder_index_lancedb",
-        ),
-        pytest.param(
-            lambda ctx, corpus_db, _meta_json, _folder: embeddings_service.hybrid_search(
-                ctx, corpus_db, "q", 5, model=DEFAULT_EMBEDDING_MODEL
-            ),
-            "llama_index",
-            id="hybrid_search_llama_index",
-        ),
+        pytest.param(lambda ctx, _corpus_db, _meta_json, folder: embeddings_service.maintain_folder_index(ctx, folder, model=DEFAULT_EMBEDDING_MODEL), "llama_index", id="maintain_folder_index_llama_index"),
+        pytest.param(lambda ctx, _corpus_db, _meta_json, folder: embeddings_service.maintain_folder_index(ctx, folder, model=DEFAULT_EMBEDDING_MODEL), "lancedb", id="maintain_folder_index_lancedb"),
+        pytest.param(lambda ctx, corpus_db, _meta_json, _folder: embeddings_service.hybrid_search(ctx, corpus_db, "q", 5, model=DEFAULT_EMBEDDING_MODEL), "llama_index", id="hybrid_search_llama_index"),
     ],
 )
 def test_actions_pass_configured_search_mode(ctx, tmp_path, invoke, mode_value):
@@ -88,18 +70,9 @@ def test_worker_error_payload_raises(ctx, tmp_path):
 
 def test_maintain_folder_index_uses_heartbeat_rpc(ctx, tmp_path):
     folder = str(tmp_path / "folder")
-    with patch(
-        "plugin.embeddings.embeddings_service.run_trusted_worker_action",
-        return_value={"mode": "cold", "indexed_paragraphs": 3},
-    ) as mock_run:
+    with patch("plugin.embeddings.embeddings_service.run_trusted_worker_action", return_value={"mode": "cold", "indexed_paragraphs": 3}) as mock_run:
         with patch("plugin.embeddings.embeddings_service.embeddings_worker_timeout_sec", return_value=120):
-            result = embeddings_service.maintain_folder_index(
-                ctx,
-                folder,
-                model=DEFAULT_EMBEDDING_MODEL,
-                mode="auto",
-                search_mode="hybrid",
-            )
+            result = embeddings_service.maintain_folder_index(ctx, folder, model=DEFAULT_EMBEDDING_MODEL, mode="auto", search_mode="hybrid")
     assert result["mode"] == "cold"
     assert mock_run.call_args.kwargs["allow_heartbeat"] is True
     assert mock_run.call_args.kwargs["worker_pool"] == WORKER_POOL_EMBEDDINGS
@@ -107,15 +80,7 @@ def test_maintain_folder_index_uses_heartbeat_rpc(ctx, tmp_path):
     assert mock_run.call_args.kwargs["params"]["search_mode"] == "hybrid"
 
 
-@pytest.mark.parametrize(
-    ("search_mode", "rerank_enabled"),
-    [
-        pytest.param("llama_index", True, id="llama-index-on"),
-        pytest.param("hybrid", True, id="hybrid-on"),
-        pytest.param("llama_index", False, id="llama-index-off"),
-        pytest.param("hybrid", False, id="hybrid-off"),
-    ],
-)
+@pytest.mark.parametrize(("search_mode", "rerank_enabled"), [pytest.param("llama_index", True, id="llama-index-on"), pytest.param("hybrid", True, id="hybrid-on"), pytest.param("llama_index", False, id="llama-index-off"), pytest.param("hybrid", False, id="hybrid-off")])
 def test_hybrid_search_rerank_params(ctx, tmp_path, search_mode, rerank_enabled):
     from plugin.embeddings.config import FOLDER_RERANK_MODEL_ENGLISH_SMALL
 
@@ -139,10 +104,7 @@ def test_hybrid_search_rerank_params(ctx, tmp_path, search_mode, rerank_enabled)
 @pytest.mark.parametrize("search_mode", ["llama_index", "hybrid", "lancedb"])
 def test_folder_search_rerank_options_enabled(ctx, search_mode):
     sentinel = "rerank-sentinel-model"
-    with (
-        patch("plugin.embeddings.embeddings_service.folder_rerank_enabled", return_value=True),
-        patch("plugin.embeddings.embeddings_service.resolve_folder_rerank_model", return_value=sentinel),
-    ):
+    with patch("plugin.embeddings.embeddings_service.folder_rerank_enabled", return_value=True), patch("plugin.embeddings.embeddings_service.resolve_folder_rerank_model", return_value=sentinel):
         opts = embeddings_service._folder_search_rerank_options(search_mode)
     assert opts == {"use_mmr": True, "rerank_model": sentinel}
 
@@ -177,12 +139,5 @@ def test_hybrid_search_explicit_cancel_overrides_ctx(ctx, tmp_path):
     with patch("plugin.embeddings.embeddings_service.run_trusted_worker_action", return_value={"hits": []}) as mock_run:
         with patch("plugin.embeddings.embeddings_service.embeddings_worker_timeout_sec", return_value=120):
             with patch("plugin.framework.config.get_config", return_value="sqlite"):
-                embeddings_service.hybrid_search(
-                    ctx,
-                    corpus_db,
-                    "q",
-                    5,
-                    model=DEFAULT_EMBEDDING_MODEL,
-                    cancel=explicit,
-                )
+                embeddings_service.hybrid_search(ctx, corpus_db, "q", 5, model=DEFAULT_EMBEDDING_MODEL, cancel=explicit)
     assert mock_run.call_args.kwargs["cancel"] is explicit

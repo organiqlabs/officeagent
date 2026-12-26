@@ -1,17 +1,6 @@
 import pytest
 
-from plugin.chatbot.send_state import (
-    CancelRecordingEffect,
-    SendButtonState,
-    SendEvent,
-    SendEventKind,
-    SendMode,
-    StartCaptureEffect,
-    StartSendEffect,
-    StopSendEffect,
-    UpdateUIEffect,
-    next_state,
-)
+from plugin.chatbot.send_state import CancelRecordingEffect, SendButtonState, SendEvent, SendEventKind, SendMode, StartCaptureEffect, StartSendEffect, StopSendEffect, UpdateUIEffect, next_state
 from tests.harness.strip_bundle import requires_asserts
 
 
@@ -143,10 +132,7 @@ def test_error_while_recording_drops_the_take():
 
 
 def test_record_clicked_clears_stale_has_audio():
-    tr1 = next_state(
-        SendButtonState(SendMode.IDLE, False, True, True),
-        SendEvent(SendEventKind.RECORD_CLICKED),
-    )
+    tr1 = next_state(SendButtonState(SendMode.IDLE, False, True, True), SendEvent(SendEventKind.RECORD_CLICKED))
     assert tr1.state.is_recording is True
     assert tr1.state.has_audio is False
     assert tr1.state.is_busy is False
@@ -155,19 +141,13 @@ def test_record_clicked_clears_stale_has_audio():
     ui1 = next(e for e in tr1_cancel.effects if isinstance(e, UpdateUIEffect))
     assert ui1.send_label == "Record"
 
-    tr2 = next_state(
-        SendButtonState(SendMode.IDLE, True, True, True),
-        SendEvent(SendEventKind.RECORD_CLICKED),
-    )
+    tr2 = next_state(SendButtonState(SendMode.IDLE, True, True, True), SendEvent(SendEventKind.RECORD_CLICKED))
     assert tr2.state.has_audio is False
     assert tr2.state.has_text is True
     ui2 = next(e for e in tr2.effects if isinstance(e, UpdateUIEffect))
     assert ui2.send_label == "Stop Rec"
 
-    for bad in (
-        SendButtonState(SendMode.BUSY, False, True, True),
-        SendButtonState(SendMode.IDLE, False, True, False),
-    ):
+    for bad in (SendButtonState(SendMode.BUSY, False, True, True), SendButtonState(SendMode.IDLE, False, True, False)):
         tr_bad = next_state(bad, SendEvent(SendEventKind.RECORD_CLICKED))
         assert tr_bad.state == bad
         assert not any(isinstance(e, StartCaptureEffect) for e in tr_bad.effects)
@@ -175,11 +155,7 @@ def test_record_clicked_clears_stale_has_audio():
 
 def test_invalid_record_does_not_emit_recording_or_send_effects():
     """Busy, already recording, or no audio support: RECORD_CLICKED is a no-op for I/O effects."""
-    for bad in (
-        SendButtonState(SendMode.BUSY, False, False, True),
-        SendButtonState(SendMode.RECORDING, False, False, True),
-        SendButtonState(SendMode.IDLE, False, False, False),
-    ):
+    for bad in (SendButtonState(SendMode.BUSY, False, False, True), SendButtonState(SendMode.RECORDING, False, False, True), SendButtonState(SendMode.IDLE, False, False, False)):
         tr = next_state(bad, SendEvent(SendEventKind.RECORD_CLICKED))
         assert tr.state == bad
         assert not any(isinstance(e, StartCaptureEffect) for e in tr.effects)
@@ -218,10 +194,7 @@ def test_send_clicked_with_audio_only_starts_send():
     assert tr.state.has_audio is True
     assert any(isinstance(e, StartSendEffect) for e in tr.effects)
 
-    tr_unsupported = next_state(
-        SendButtonState(SendMode.IDLE, False, True, False),
-        SendEvent(SendEventKind.SEND_CLICKED),
-    )
+    tr_unsupported = next_state(SendButtonState(SendMode.IDLE, False, True, False), SendEvent(SendEventKind.SEND_CLICKED))
     assert tr_unsupported.state.is_busy is True
     assert tr_unsupported.state.has_audio is True
     assert any(isinstance(e, StartSendEffect) for e in tr_unsupported.effects)
@@ -285,10 +258,7 @@ def test_cancel_rec_keeps_typed_text():
 
 
 def test_cancel_rec_when_not_recording_is_noop():
-    for state in (
-        SendButtonState(SendMode.IDLE, True, False, True),
-        SendButtonState(SendMode.BUSY, True, True, True),
-    ):
+    for state in (SendButtonState(SendMode.IDLE, True, False, True), SendButtonState(SendMode.BUSY, True, True, True)):
         tr = next_state(state, SendEvent(SendEventKind.CANCEL_REC_CLICKED))
         assert tr.state == state
         assert not tr.effects

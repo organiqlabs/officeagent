@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify eval-2 experiment trees stay aligned with checked-in GDPval gold trees."""
+
 from __future__ import annotations
 
 import json
@@ -18,9 +19,7 @@ _EVAL2 = _REPO / "docs" / "eval" / "eval-2"
 # is not a byte copy of its GDPval reference file.
 _MODIFIED_FIXTURES = {("afc-sample-83d10b06", "Population v2.xlsx")}
 
-_ORACLE_TOTALS_BY_EXP = [
-    ("writer-calc-peer-write", ("24,670.80", "1,320", "22,802.41")),
-]
+_ORACLE_TOTALS_BY_EXP = [("writer-calc-peer-write", ("24,670.80", "1,320", "22,802.41"))]
 
 
 def _discover_experiments() -> list[tuple[str, Path]]:
@@ -35,10 +34,7 @@ def _discover_parity_pairs() -> list[tuple[str, Path, Path]]:
     pairs: list[tuple[str, Path, Path]] = []
     for task_id, exp_dir in _discover_experiments():
         gold_root = _GDPVAL / task_id
-        for exp_sub, gold_sub in (
-            ("gold", "deliverable_files"),
-            ("fixtures", "reference_files"),
-        ):
+        for exp_sub, gold_sub in (("gold", "deliverable_files"), ("fixtures", "reference_files")):
             exp_folder = exp_dir / exp_sub
             gold_folder = gold_root / gold_sub
             if not exp_folder.is_dir() or not gold_folder.is_dir():
@@ -62,11 +58,7 @@ def test_discovered_eval2_experiments_non_empty() -> None:
     assert len(_PARITY_PAIRS) >= 20
 
 
-@pytest.mark.parametrize(
-    ("task_id", "exp_dir"),
-    _EXPERIMENTS,
-    ids=[exp.name for _, exp in _EXPERIMENTS],
-)
+@pytest.mark.parametrize(("task_id", "exp_dir"), _EXPERIMENTS, ids=[exp.name for _, exp in _EXPERIMENTS])
 def test_gold_prompt_is_byte_copy_of_hf_tree(task_id: str, exp_dir: Path) -> None:
     gold_dir = _GDPVAL / task_id
     gold = (gold_dir / "prompt.txt").read_bytes()
@@ -77,26 +69,14 @@ def test_gold_prompt_is_byte_copy_of_hf_tree(task_id: str, exp_dir: Path) -> Non
     assert gold.decode("utf-8").rstrip("\n") == row["prompt"]
 
 
-@pytest.mark.parametrize(
-    ("exp_name", "exp_file", "gold_file"),
-    _PARITY_PAIRS,
-    ids=[f"{name}:{exp_f.name}" for name, exp_f, _ in _PARITY_PAIRS],
-)
-def test_experiment_file_matches_gold_bytes(
-    exp_name: str, exp_file: Path, gold_file: Path
-) -> None:
+@pytest.mark.parametrize(("exp_name", "exp_file", "gold_file"), _PARITY_PAIRS, ids=[f"{name}:{exp_f.name}" for name, exp_f, _ in _PARITY_PAIRS])
+def test_experiment_file_matches_gold_bytes(exp_name: str, exp_file: Path, gold_file: Path) -> None:
     del exp_name
     assert exp_file.read_bytes() == gold_file.read_bytes()
 
 
-@pytest.mark.parametrize(
-    ("exp_name", "forbidden_totals"),
-    _ORACLE_TOTALS_BY_EXP,
-    ids=[name for name, _ in _ORACLE_TOTALS_BY_EXP],
-)
-def test_writer_prompt_does_not_leak_oracle_totals(
-    exp_name: str, forbidden_totals: tuple[str, ...]
-) -> None:
+@pytest.mark.parametrize(("exp_name", "forbidden_totals"), _ORACLE_TOTALS_BY_EXP, ids=[name for name, _ in _ORACLE_TOTALS_BY_EXP])
+def test_writer_prompt_does_not_leak_oracle_totals(exp_name: str, forbidden_totals: tuple[str, ...]) -> None:
     # Exact gold totals stay out of the product prompt (oracle cheat).
     text = (_EVAL2 / exp_name / "prompt.writeragent.txt").read_text(encoding="utf-8")
     for total in forbidden_totals:

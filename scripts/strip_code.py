@@ -85,7 +85,7 @@ PRINT_KEEP_PATTERNS: list[str] = [
 # Logger .debug/.info keep-list: container operator log.
 LOG_KEEP_PATTERNS: list[str] = [
     # Container operator log (Starting Python Compute Service, exec /v1/execute, done...)
-    "compute_service/",
+    "compute_service/"
 ]
 
 
@@ -101,10 +101,7 @@ def is_name_call_expr(node: ast.Expr, names: frozenset[str]) -> bool:
     return isinstance(func, ast.Name) and func.id in names
 
 
-def _discover_statements(
-    source: str,
-    should_remove: Callable[[ast.stmt], bool],
-) -> tuple[list[ast.stmt], dict[ast.AST, ast.AST]]:
+def _discover_statements(source: str, should_remove: Callable[[ast.stmt], bool]) -> tuple[list[ast.stmt], dict[ast.AST, ast.AST]]:
     """Parse once; return ``(matching stmt nodes, child -> parent map)``.
 
     Shared by :func:`iter_matching_statements` and
@@ -215,11 +212,7 @@ def remove_statements(source: str, should_remove: Callable[[ast.stmt], bool], *,
         line_start = starts[first_idx]
         # AST col_offset/end_col_offset are UTF-8 byte offsets; convert to str
         # character offsets before slicing lines[first_idx].
-        col_char = (
-            ast_source_offset(src, start_line, node.col_offset, line_starts=starts) - line_start
-            if start_line == end_line
-            else 0
-        )
+        col_char = ast_source_offset(src, start_line, node.col_offset, line_starts=starts) - line_start if start_line == end_line else 0
 
         # Empty non-module suite → keep ``pass`` or ``if cond:`` is a SyntaxError.
         container = _get_container(node, parent_map)
@@ -266,11 +259,7 @@ def remove_statements(source: str, should_remove: Callable[[ast.stmt], bool], *,
         else:
             to_delete.add(idx)
 
-    return "".join(
-        replacements[i] if i in replacements else line
-        for i, line in enumerate(lines)
-        if i not in to_delete or i in replacements
-    ), len(nodes_to_remove)
+    return "".join(replacements[i] if i in replacements else line for i, line in enumerate(lines) if i not in to_delete or i in replacements), len(nodes_to_remove)
 
 
 def should_skip_strip(rel_path: str) -> bool:
@@ -339,15 +328,7 @@ def _is_assert_statement(node: ast.stmt) -> bool:
     return isinstance(node, ast.Assert)
 
 
-def _walk_and_strip_statements(
-    bundle_path: str,
-    *,
-    label: str,
-    should_remove: Callable[[ast.stmt], bool],
-    pass_comment: str,
-    dry_run: bool,
-    skip_file: Callable[[str], bool] = should_skip_strip,
-) -> None:
+def _walk_and_strip_statements(bundle_path: str, *, label: str, should_remove: Callable[[ast.stmt], bool], pass_comment: str, dry_run: bool, skip_file: Callable[[str], bool] = should_skip_strip) -> None:
     """Shared walk: dry-run report or ``remove_statements`` rewrite."""
     action = "Dry run: would strip" if dry_run else "Stripping"
     print(f"  {action} {label} from {bundle_path} using AST...")
@@ -380,11 +361,7 @@ def _walk_and_strip_statements(
                         print(f"    [DryRun] {rel_path}: L{start_line}-{end_line}: {snippet}")
                     continue
 
-                new_content, removed = remove_statements(
-                    content,
-                    should_remove,
-                    pass_comment=pass_comment,
-                )
+                new_content, removed = remove_statements(content, should_remove, pass_comment=pass_comment)
                 if removed:
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(new_content)
@@ -393,32 +370,14 @@ def _walk_and_strip_statements(
                 errors.append(f"{rel_path}: {e}")
 
     if errors:
-        raise RuntimeError(
-            f"Failed stripping {label} due to parse/rewrite errors:\n"
-            + "\n".join(f"  {err}" for err in errors)
-        )
+        raise RuntimeError(f"Failed stripping {label} due to parse/rewrite errors:\n" + "\n".join(f"  {err}" for err in errors))
 
     print(f"  Done: Stripped {label} from bundle.")
 
 
-def _walk_and_strip_expr_statements(
-    bundle_path: str,
-    *,
-    label: str,
-    should_remove: Callable[[ast.Expr], bool],
-    pass_comment: str,
-    dry_run: bool,
-    skip_file: Callable[[str], bool] = should_skip_strip,
-) -> None:
+def _walk_and_strip_expr_statements(bundle_path: str, *, label: str, should_remove: Callable[[ast.Expr], bool], pass_comment: str, dry_run: bool, skip_file: Callable[[str], bool] = should_skip_strip) -> None:
     """Shared walk for expression statements."""
-    _walk_and_strip_statements(
-        bundle_path,
-        label=label,
-        should_remove=lambda node: isinstance(node, ast.Expr) and should_remove(node),
-        pass_comment=pass_comment,
-        dry_run=dry_run,
-        skip_file=skip_file,
-    )
+    _walk_and_strip_statements(bundle_path, label=label, should_remove=lambda node: isinstance(node, ast.Expr) and should_remove(node), pass_comment=pass_comment, dry_run=dry_run, skip_file=skip_file)
 
 
 def strip_assert_statements(bundle_path: str, dry_run: bool = False) -> None:
@@ -428,13 +387,7 @@ def strip_assert_statements(bundle_path: str, dry_run: bool = False) -> None:
     Stripping assert statements at build time removes debug invariants and overhead
     from production/release bundles just like ``python -O``.
     """
-    _walk_and_strip_statements(
-        bundle_path,
-        label="assert statements",
-        should_remove=_is_assert_statement,
-        pass_comment="stripped assert",
-        dry_run=dry_run,
-    )
+    _walk_and_strip_statements(bundle_path, label="assert statements", should_remove=_is_assert_statement, pass_comment="stripped assert", dry_run=dry_run)
 
 
 def strip_grammar_obs_calls(bundle_path: str, dry_run: bool = False) -> None:
@@ -443,13 +396,7 @@ def strip_grammar_obs_calls(bundle_path: str, dry_run: bool = False) -> None:
     Uses :func:`remove_statements` (AST line ranges,
     including multi-line calls; inserts ``pass`` when stripping would leave an empty block).
     """
-    _walk_and_strip_expr_statements(
-        bundle_path,
-        label="grammar_obs calls",
-        should_remove=_is_grammar_obs_call,
-        pass_comment="stripped obs call",
-        dry_run=dry_run,
-    )
+    _walk_and_strip_expr_statements(bundle_path, label="grammar_obs calls", should_remove=_is_grammar_obs_call, pass_comment="stripped obs call", dry_run=dry_run)
 
 
 def strip_log_debug_info_calls(bundle_path: str, dry_run: bool = False) -> None:
@@ -459,14 +406,7 @@ def strip_log_debug_info_calls(bundle_path: str, dry_run: bool = False) -> None:
     (excluding tests). Eager argument evaluation still runs when ``log_level`` is WARN,
     so stripping also avoids wasted JSON/UNO work in retail builds.
     """
-    _walk_and_strip_expr_statements(
-        bundle_path,
-        label="log.debug/log.info calls (~849+~292 sites / ~105 KB as of 2026-08-10)",
-        should_remove=_is_logger_debug_or_info_call,
-        pass_comment="stripped log",
-        dry_run=dry_run,
-        skip_file=should_skip_log_strip,
-    )
+    _walk_and_strip_expr_statements(bundle_path, label="log.debug/log.info calls (~849+~292 sites / ~105 KB as of 2026-08-10)", should_remove=_is_logger_debug_or_info_call, pass_comment="stripped log", dry_run=dry_run, skip_file=should_skip_log_strip)
 
 
 def strip_print_calls(bundle_path: str, dry_run: bool = False) -> None:
@@ -476,14 +416,7 @@ def strip_print_calls(bundle_path: str, dry_run: bool = False) -> None:
     but retail builds should not spam stdout; keep-list preserves logging fallbacks,
     editor stderr, venv diagnostics IPC, and CLI helpers.
     """
-    _walk_and_strip_expr_statements(
-        bundle_path,
-        label="print/pprint calls (~49 sites / ~3 KB as of 2026-08-10; keep-list excluded)",
-        should_remove=_is_print_call,
-        pass_comment="stripped print",
-        dry_run=dry_run,
-        skip_file=should_skip_print_strip,
-    )
+    _walk_and_strip_expr_statements(bundle_path, label="print/pprint calls (~49 sites / ~3 KB as of 2026-08-10; keep-list excluded)", should_remove=_is_print_call, pass_comment="stripped print", dry_run=dry_run, skip_file=should_skip_print_strip)
 
 
 def _is_deal_decorator(node: ast.expr) -> bool:
@@ -496,14 +429,7 @@ def _is_deal_decorator(node: ast.expr) -> bool:
     return isinstance(curr, ast.Name) and curr.id == "deal"
 
 
-def _strip_matching_decorators(
-    bundle_path: str,
-    *,
-    label: str,
-    needle: str,
-    should_remove: Callable[[ast.expr], bool],
-    dry_run: bool,
-) -> None:
+def _strip_matching_decorators(bundle_path: str, *, label: str, needle: str, should_remove: Callable[[ast.expr], bool], dry_run: bool) -> None:
     """Delete matching decorators from FunctionDef / AsyncFunctionDef / ClassDef lists."""
     action = "Dry run: would strip" if dry_run else "Stripping"
     print(f"  {action} {label} from {bundle_path} using AST...")
@@ -541,9 +467,7 @@ def _strip_matching_decorators(
                         self.check_decorators(node)
                         self.generic_visit(node)
 
-                    def check_decorators(
-                        self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
-                    ) -> None:
+                    def check_decorators(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> None:
                         for dec in node.decorator_list:
                             if should_remove(dec):
                                 decorators_to_remove.append(dec)
@@ -588,23 +512,14 @@ def _strip_matching_decorators(
                 errors.append(f"{rel_path}: {e}")
 
     if errors:
-        raise RuntimeError(
-            f"Failed stripping {label} due to parse/rewrite errors:\n"
-            + "\n".join(f"  {err}" for err in errors)
-        )
+        raise RuntimeError(f"Failed stripping {label} due to parse/rewrite errors:\n" + "\n".join(f"  {err}" for err in errors))
 
     print(f"  Done: Stripped {label} from bundle.")
 
 
 def strip_main_thread_only_decorators(bundle_path: str, dry_run: bool = False) -> None:
     """Remove ``@main_thread_only`` decorators from python files."""
-    _strip_matching_decorators(
-        bundle_path,
-        label="main_thread_only decorators",
-        needle="main_thread_only",
-        should_remove=lambda dec: isinstance(dec, ast.Name) and dec.id == "main_thread_only",
-        dry_run=dry_run,
-    )
+    _strip_matching_decorators(bundle_path, label="main_thread_only decorators", needle="main_thread_only", should_remove=lambda dec: isinstance(dec, ast.Name) and dec.id == "main_thread_only", dry_run=dry_run)
 
 
 def strip_deal_decorators(bundle_path: str, dry_run: bool = False) -> None:
@@ -614,16 +529,10 @@ def strip_deal_decorators(bundle_path: str, dry_run: bool = False) -> None:
     Retail already no-ops via ``deal_shim``; stripping skips def-time wrapper application
     and shrinks the OXT. Does not strip ``deal_shim.py`` or bare ``import deal``.
     """
-    _strip_matching_decorators(
-        bundle_path,
-        label="@deal.* decorators (~364 sites / ~34 KB as of 2026-08-10)",
-        needle="deal.",
-        should_remove=_is_deal_decorator,
-        dry_run=dry_run,
-    )
+    _strip_matching_decorators(bundle_path, label="@deal.* decorators (~364 sites / ~34 KB as of 2026-08-10)", needle="deal.", should_remove=_is_deal_decorator, dry_run=dry_run)
 
 
-THREAD_GUARD_RELEASE_STUB: str = '''# Minimal stubs for production/release bundles to remove runtime check overhead.
+THREAD_GUARD_RELEASE_STUB: str = """# Minimal stubs for production/release bundles to remove runtime check overhead.
 import threading
 from typing import Any
 
@@ -726,7 +635,7 @@ __all__ = [
     "GUARD_ON",
     "THREAD_VIOLATION_MARK",
 ]
-'''
+"""
 
 
 def replace_thread_guard_implementation(bundle_path: str, dry_run: bool = False) -> None:

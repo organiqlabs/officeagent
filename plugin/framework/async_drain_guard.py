@@ -88,13 +88,7 @@ def release_drain_owner() -> None:
     became_idle = False
     with _drain_lock:
         if _drain_depth > 0 and _owner_thread_ident != caller:
-            log.warning(
-                "release_drain_owner ignored: caller thread %s is not owner thread %s (owner=%r depth=%s)",
-                caller,
-                _owner_thread_ident,
-                _active_owner_name,
-                _drain_depth,
-            )
+            log.warning("release_drain_owner ignored: caller thread %s is not owner thread %s (owner=%r depth=%s)", caller, _owner_thread_ident, _active_owner_name, _drain_depth)
             return
         if _drain_depth <= 0:
             log.warning("release_drain_owner underflow (owner=%r depth=%s)", _active_owner_name, _drain_depth)

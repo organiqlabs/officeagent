@@ -89,13 +89,7 @@ def audit_plugin_roots(roots: list[str] | None = None) -> str:
         if code == "warn":
             shared_version = versioned_roots[0][1]
             paths_str = "; ".join(path for path, _unused in versioned_roots)
-            logger.warning(
-                "Dual OXT plugin roots at version %s: %s. "
-                "extend_path does not merge child packages; "
-                "the first root wins every plugin.<pkg> submodule.",
-                shared_version,
-                paths_str,
-            )
+            logger.warning("Dual OXT plugin roots at version %s: %s. extend_path does not merge child packages; the first root wins every plugin.<pkg> submodule.", shared_version, paths_str)
         else:
             pairs_str = "; ".join(f"{path}={version}" for path, version in versioned_roots)
             logger.error("Dual OXT plugin roots have different versions: %s. %s", pairs_str, _AUDIT_HINT)

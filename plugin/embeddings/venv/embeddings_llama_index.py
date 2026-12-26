@@ -8,6 +8,7 @@ Uses idiomatic LlamaIndex retrieval (QueryFusionRetriever + optional cross-encod
 over the existing SQLite corpus.db. Storage and ODF extraction stay OfficeAgent-owned; this
 module only orchestrates retrieve → rerank → tool hits.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -50,13 +51,7 @@ def _nodes_to_tool_hits(nodes: list[Any]) -> list[dict[str, Any]]:
     for n in nodes:
         metadata = n.node.metadata or {}
         node_id = str(n.node.node_id or "")
-        cand = {
-            "chunk_id": int(node_id) if node_id.isdigit() else None,
-            "doc_url": metadata.get("doc_url", ""),
-            "para_index": metadata.get("para_index", 0),
-            "snippet": n.node.text,
-            "score": n.score or 0.0,
-        }
+        cand = {"chunk_id": int(node_id) if node_id.isdigit() else None, "doc_url": metadata.get("doc_url", ""), "para_index": metadata.get("para_index", 0), "snippet": n.node.text, "score": n.score or 0.0}
         if metadata.get("parent_expanded"):
             cand["parent_expanded"] = True
         hit = public_hit_from_candidate(cand)
@@ -75,18 +70,8 @@ def _sqlite_hit_to_node(hit: dict[str, Any], *, leg: str) -> Any:
     from llama_index.core.schema import NodeWithScore, TextNode  # type: ignore
 
     raw_score = hit.get("score")
-    metadata = {
-        "doc_url": hit.get("doc_url", ""),
-        "para_index": hit.get("para_index", 0),
-        "chunk_id": hit.get("chunk_id"),
-        "raw_score": raw_score,
-        "matched_by": [leg],
-    }
-    node = TextNode(
-        text=str(hit.get("snippet") or ""),
-        id_=str(hit.get("chunk_id")),
-        metadata=metadata,
-    )
+    metadata = {"doc_url": hit.get("doc_url", ""), "para_index": hit.get("para_index", 0), "chunk_id": hit.get("chunk_id"), "raw_score": raw_score, "matched_by": [leg]}
+    node = TextNode(text=str(hit.get("snippet") or ""), id_=str(hit.get("chunk_id")), metadata=metadata)
     score = float(raw_score or 0.0)
     if leg == _FTS_LEG:
         score = -score
@@ -100,15 +85,7 @@ def _nodes_to_rerank_candidates(nodes: list[Any]) -> list[dict[str, Any]]:
         node = item.node
         metadata = node.metadata or {}
         candidates.append(
-            {
-                "doc_url": metadata.get("doc_url", ""),
-                "para_index": metadata.get("para_index", 0),
-                "chunk_id": metadata.get("chunk_id"),
-                "snippet": str(node.text or ""),
-                "score": float(item.score or 0.0),
-                "matched_by": metadata.get("matched_by"),
-                "parent_expanded": metadata.get("parent_expanded"),
-            }
+            {"doc_url": metadata.get("doc_url", ""), "para_index": metadata.get("para_index", 0), "chunk_id": metadata.get("chunk_id"), "snippet": str(node.text or ""), "score": float(item.score or 0.0), "matched_by": metadata.get("matched_by"), "parent_expanded": metadata.get("parent_expanded")}
         )
     return candidates
 
@@ -119,31 +96,15 @@ def _rerank_candidates_to_nodes(candidates: list[dict[str, Any]]) -> list[Any]:
 
     reranked: list[Any] = []
     for cand in candidates:
-        metadata = {
-            "doc_url": cand.get("doc_url", ""),
-            "para_index": cand.get("para_index", 0),
-            "chunk_id": cand.get("chunk_id"),
-            "matched_by": cand.get("matched_by"),
-        }
+        metadata = {"doc_url": cand.get("doc_url", ""), "para_index": cand.get("para_index", 0), "chunk_id": cand.get("chunk_id"), "matched_by": cand.get("matched_by")}
         if cand.get("parent_expanded"):
             metadata["parent_expanded"] = True
-        node = TextNode(
-            text=str(cand.get("snippet") or ""),
-            id_=str(cand.get("chunk_id") or ""),
-            metadata=metadata,
-        )
+        node = TextNode(text=str(cand.get("snippet") or ""), id_=str(cand.get("chunk_id") or ""), metadata=metadata)
         reranked.append(NodeWithScore(node=node, score=float(cand.get("score") or 0.0)))
     return reranked
 
 
-def _apply_llama_index_postprocessors(
-    nodes: list[Any],
-    query_text: str,
-    *,
-    final_k: int,
-    use_rerank: bool,
-    rerank_model: str = DEFAULT_RERANK_MODEL,
-) -> list[Any]:
+def _apply_llama_index_postprocessors(nodes: list[Any], query_text: str, *, final_k: int, use_rerank: bool, rerank_model: str = DEFAULT_RERANK_MODEL) -> list[Any]:
     """Rerank fused nodes with shared cross-encoder loader; fall back to RRF top-k."""
     if not nodes:
         return []
@@ -152,12 +113,7 @@ def _apply_llama_index_postprocessors(
             from plugin.embeddings.venv.embeddings_cross_encoder_rerank import cross_encoder_rerank_candidates
 
             candidates = _nodes_to_rerank_candidates(nodes)
-            reranked = cross_encoder_rerank_candidates(
-                query_text,
-                candidates,
-                model=rerank_model,
-                top_n=final_k,
-            )
+            reranked = cross_encoder_rerank_candidates(query_text, candidates, model=rerank_model, top_n=final_k)
             if reranked:
                 return _rerank_candidates_to_nodes(reranked)
         except Exception:
@@ -215,14 +171,7 @@ if llama_index_installed():
         _build_fts: bool = PrivateAttr()
         _build_vectors: bool = PrivateAttr()
 
-        def __init__(
-            self,
-            db_path: str,
-            embedding_model: str,
-            build_fts: bool = False,
-            build_vectors: bool = True,
-            **kwargs: Any,
-        ) -> None:
+        def __init__(self, db_path: str, embedding_model: str, build_fts: bool = False, build_vectors: bool = True, **kwargs: Any) -> None:
             super().__init__(**kwargs)
             self._db_path = db_path
             self._embedding_model = embedding_model
@@ -234,22 +183,12 @@ if llama_index_installed():
             return None
 
         def add(self, nodes: Sequence[TextNode], **kwargs: Any) -> list[str]:
-            from plugin.embeddings.venv.embeddings_sqlite import (
-                connect_corpus_db,
-                ensure_schema,
-                upsert_chunk_with_vector,
-            )
+            from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, ensure_schema, upsert_chunk_with_vector
 
             conn = connect_corpus_db(self._db_path)
             try:
                 dim = len(nodes[0].embedding) if nodes and nodes[0].embedding else None
-                ensure_schema(
-                    conn,
-                    dim=dim,
-                    with_fts=self._build_fts,
-                    with_vec=self._build_vectors,
-                    model=self._embedding_model,
-                )
+                ensure_schema(conn, dim=dim, with_fts=self._build_fts, with_vec=self._build_vectors, model=self._embedding_model)
                 for node in nodes:
                     meta = node.metadata or {}
                     chunk = {
@@ -261,14 +200,7 @@ if llama_index_installed():
                         "file_mtime": meta.get("file_mtime", 0.0),
                         "text": node.text,
                     }
-                    upsert_chunk_with_vector(
-                        conn,
-                        chunk,
-                        node.embedding or [],
-                        model=self._embedding_model,
-                        with_fts=self._build_fts,
-                        with_vec=self._build_vectors and bool(node.embedding),
-                    )
+                    upsert_chunk_with_vector(conn, chunk, node.embedding or [], model=self._embedding_model, with_fts=self._build_fts, with_vec=self._build_vectors and bool(node.embedding))
                 conn.commit()
             finally:
                 conn.close()
@@ -300,26 +232,10 @@ if llama_index_installed():
                             doc_filter = f.value
                             break
 
-                candidates = vec0_search(
-                    conn,
-                    query.query_embedding or [],
-                    k=query.similarity_top_k,
-                    model=self._embedding_model,
-                    doc_url_filter=doc_filter,
-                )
+                candidates = vec0_search(conn, query.query_embedding or [], k=query.similarity_top_k, model=self._embedding_model, doc_url_filter=doc_filter)
                 nodes, similarities, ids = [], [], []
                 for cand in candidates:
-                    node = TextNode(
-                        text=cand["snippet"],
-                        id_=str(cand["chunk_id"]),
-                        metadata={
-                            "doc_url": cand["doc_url"],
-                            "para_index": cand["para_index"],
-                            "chunk_id": cand["chunk_id"],
-                            "raw_score": cand["score"],
-                            "matched_by": [_VECTOR_LEG],
-                        },
-                    )
+                    node = TextNode(text=cand["snippet"], id_=str(cand["chunk_id"]), metadata={"doc_url": cand["doc_url"], "para_index": cand["para_index"], "chunk_id": cand["chunk_id"], "raw_score": cand["score"], "matched_by": [_VECTOR_LEG]})
                     nodes.append(node)
                     similarities.append(cand["score"])
                     ids.append(str(cand["chunk_id"]))
@@ -332,14 +248,7 @@ if llama_index_installed():
         _near_slop: int = PrivateAttr()
         _similarity_top_k: int = PrivateAttr()
 
-        def __init__(
-            self,
-            db_path: str,
-            near_slop: int = DEFAULT_NEAR_SLOP,
-            *,
-            similarity_top_k: int = MIN_FETCH_K,
-            **kwargs: Any,
-        ) -> None:
+        def __init__(self, db_path: str, near_slop: int = DEFAULT_NEAR_SLOP, *, similarity_top_k: int = MIN_FETCH_K, **kwargs: Any) -> None:
             super().__init__(**kwargs)
             self._db_path = db_path
             self._near_slop = near_slop
@@ -350,33 +259,16 @@ if llama_index_installed():
 
             conn = connect_corpus_db(self._db_path)
             try:
-                hits = fts_corpus_search(
-                    conn,
-                    query_bundle.query_str,
-                    k=self._similarity_top_k,
-                    near_slop=self._near_slop,
-                )
+                hits = fts_corpus_search(conn, query_bundle.query_str, k=self._similarity_top_k, near_slop=self._near_slop)
                 return [_sqlite_hit_to_node(hit, leg=_FTS_LEG) for hit in hits]
             finally:
                 conn.close()
 
 
-def _vector_retriever(
-    db_path: str,
-    model_name: str,
-    fetch_k: int,
-    doc_url_filter: str | None,
-    *,
-    build_fts: bool,
-) -> Any:
+def _vector_retriever(db_path: str, model_name: str, fetch_k: int, doc_url_filter: str | None, *, build_fts: bool) -> Any:
     from llama_index.core import VectorStoreIndex  # type: ignore
 
-    vector_store = WriterAgentVectorStore(
-        db_path=db_path,
-        embedding_model=model_name,
-        build_fts=build_fts,
-        build_vectors=True,
-    )
+    vector_store = WriterAgentVectorStore(db_path=db_path, embedding_model=model_name, build_fts=build_fts, build_vectors=True)
     embed_model = WriterAgentEmbedding(model_name=model_name)
     index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
     filters = None
@@ -396,24 +288,10 @@ def _write_meta(db_path: str, meta_path: str, model_name: str, dim: int) -> None
         count = corpus_chunk_count(conn)
     finally:
         conn.close()
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        storage_backend="llama_index",
-        embedding_model=model_name,
-        dim=dim,
-        chunk_count=count,
-        updated_at=str(time.time()),
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, storage_backend="llama_index", embedding_model=model_name, dim=dim, chunk_count=count, updated_at=str(time.time())).save(meta_path)
 
 
-def build_writer_agent_hybrid_retriever(
-    db_path: str,
-    model_name: str,
-    *,
-    fetch_k: int,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    doc_url_filter: str | None = None,
-) -> Any:
+def build_writer_agent_hybrid_retriever(db_path: str, model_name: str, *, fetch_k: int, near_slop: int = DEFAULT_NEAR_SLOP, doc_url_filter: str | None = None) -> Any:
     """Standard LlamaIndex QueryFusionRetriever over sqlite-vec + FTS5 legs."""
     _require_llama_index()
 
@@ -422,34 +300,13 @@ def build_writer_agent_hybrid_retriever(
     from llama_index.core.retrievers.fusion_retriever import FUSION_MODES  # type: ignore
 
     vector_retriever = _vector_retriever(db_path, model_name, fetch_k, doc_url_filter, build_fts=True)
-    fts_retriever = WriterAgentFTSRetriever(
-        db_path=db_path,
-        near_slop=near_slop,
-        similarity_top_k=fetch_k,
-    )
+    fts_retriever = WriterAgentFTSRetriever(db_path=db_path, near_slop=near_slop, similarity_top_k=fetch_k)
     # num_queries=1 never calls the LLM, but QueryFusionRetriever still resolves
     # Settings.llm (OpenAI) when llm is omitted — pass MockLLM for offline use.
-    return QueryFusionRetriever(
-        retrievers=[vector_retriever, fts_retriever],
-        mode=FUSION_MODES.RECIPROCAL_RANK,
-        similarity_top_k=fetch_k,
-        num_queries=1,
-        use_async=False,
-        llm=MockLLM(),
-    )
+    return QueryFusionRetriever(retrievers=[vector_retriever, fts_retriever], mode=FUSION_MODES.RECIPROCAL_RANK, similarity_top_k=fetch_k, num_queries=1, use_async=False, llm=MockLLM())
 
 
-def run_hybrid_retrieval_pipeline(
-    db_path: str,
-    query_text: str,
-    k: int,
-    *,
-    model_name: str,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    doc_url_filter: str | None = None,
-    use_mmr: bool = True,
-    rerank_model: str | None = None,
-) -> list[dict[str, Any]]:
+def run_hybrid_retrieval_pipeline(db_path: str, query_text: str, k: int, *, model_name: str, near_slop: int = DEFAULT_NEAR_SLOP, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None) -> list[dict[str, Any]]:
     """Retrieve with RRF fusion, then optional cross-encoder rerank (use_mmr=True)."""
     _require_llama_index()
     query = str(query_text or "").strip()
@@ -457,13 +314,7 @@ def run_hybrid_retrieval_pipeline(
         return []
 
     final_k, fetch_k = hybrid_retrieval_pool(k)
-    fusion_retriever = build_writer_agent_hybrid_retriever(
-        db_path,
-        model_name,
-        fetch_k=fetch_k,
-        near_slop=near_slop,
-        doc_url_filter=doc_url_filter,
-    )
+    fusion_retriever = build_writer_agent_hybrid_retriever(db_path, model_name, fetch_k=fetch_k, near_slop=near_slop, doc_url_filter=doc_url_filter)
     nodes = fusion_retriever.retrieve(query)
 
     if doc_url_filter:
@@ -474,27 +325,11 @@ def run_hybrid_retrieval_pipeline(
 
     nodes = expand_nodes_to_parent_paragraphs(db_path, nodes)
 
-    nodes = _apply_llama_index_postprocessors(
-        nodes,
-        query,
-        final_k=final_k,
-        use_rerank=use_mmr,
-        rerank_model=resolve_rerank_model(rerank_model),
-    )
+    nodes = _apply_llama_index_postprocessors(nodes, query, final_k=final_k, use_rerank=use_mmr, rerank_model=resolve_rerank_model(rerank_model))
     return _nodes_to_tool_hits(nodes)
 
 
-def llama_index_ingest(
-    db_path: str,
-    meta_path: str,
-    model_name: str,
-    rows: list[dict[str, Any]],
-    *,
-    delete_keys: list[dict[str, Any]] | None = None,
-    build_fts: bool = False,
-    build_vectors: bool = True,
-    heartbeat_fn: Any | None = None,
-) -> dict[str, Any]:
+def llama_index_ingest(db_path: str, meta_path: str, model_name: str, rows: list[dict[str, Any]], *, delete_keys: list[dict[str, Any]] | None = None, build_fts: bool = False, build_vectors: bool = True, heartbeat_fn: Any | None = None) -> dict[str, Any]:
     """Index paragraphs/chunks using LlamaIndex VectorStoreIndex."""
     _require_llama_index()
 
@@ -502,12 +337,7 @@ def llama_index_ingest(
     from llama_index.core.schema import TextNode  # type: ignore
 
     from plugin.embeddings.embeddings_cache import CorpusMeta
-    from plugin.embeddings.venv.embeddings_sqlite import (
-        connect_corpus_db,
-        delete_by_chunk_locator,
-        delete_paragraph_keys,
-        ensure_schema,
-    )
+    from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, delete_by_chunk_locator, delete_paragraph_keys, ensure_schema
 
     conn = connect_corpus_db(db_path)
     try:
@@ -520,15 +350,7 @@ def llama_index_ingest(
             deleted = delete_paragraph_keys(conn, delete_keys, with_fts=build_fts, with_vec=build_vectors)
 
         for row in rows:
-            delete_by_chunk_locator(
-                conn,
-                str(row.get("doc_url") or ""),
-                int(row.get("para_index") or 0),
-                int(row.get("char_start") or 0),
-                int(row.get("char_end") or 0),
-                with_fts=build_fts,
-                with_vec=build_vectors and dim is not None,
-            )
+            delete_by_chunk_locator(conn, str(row.get("doc_url") or ""), int(row.get("para_index") or 0), int(row.get("char_start") or 0), int(row.get("char_end") or 0), with_fts=build_fts, with_vec=build_vectors and dim is not None)
         conn.commit()
     finally:
         conn.close()
@@ -557,16 +379,8 @@ def llama_index_ingest(
 
     from plugin.framework.constants import EMBEDDINGS_INGEST_BATCH_SIZE
 
-    vector_store = WriterAgentVectorStore(
-        db_path=db_path,
-        embedding_model=model_name,
-        build_fts=build_fts,
-        build_vectors=build_vectors,
-    )
-    embed_model = WriterAgentEmbedding(
-        model_name=model_name,
-        embed_batch_size=EMBEDDINGS_INGEST_BATCH_SIZE,
-    )
+    vector_store = WriterAgentVectorStore(db_path=db_path, embedding_model=model_name, build_fts=build_fts, build_vectors=build_vectors)
+    embed_model = WriterAgentEmbedding(model_name=model_name, embed_batch_size=EMBEDDINGS_INGEST_BATCH_SIZE)
 
     index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
 
@@ -582,16 +396,7 @@ def llama_index_ingest(
     return {"indexed": len(nodes), "deleted": deleted, "dim": final_dim, "storage_backend": "llama_index"}
 
 
-def llama_index_knn_search(
-    db_path: str,
-    query_text: str,
-    k: int,
-    *,
-    model_name: str,
-    doc_url_filter: str | None = None,
-    use_mmr: bool = True,
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def llama_index_knn_search(db_path: str, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None) -> dict[str, Any]:
     """Semantic search: over-retrieve from VectorStoreIndex, then cross-encoder rerank."""
     _require_llama_index()
 
@@ -605,46 +410,14 @@ def llama_index_knn_search(
     from plugin.embeddings.venv.embeddings_parent_hits import expand_nodes_to_parent_paragraphs
 
     nodes = expand_nodes_to_parent_paragraphs(db_path, nodes)
-    nodes = _apply_llama_index_postprocessors(
-        nodes,
-        query,
-        final_k=final_k,
-        use_rerank=use_mmr,
-        rerank_model=resolve_rerank_model(rerank_model),
-    )
+    nodes = _apply_llama_index_postprocessors(nodes, query, final_k=final_k, use_rerank=use_mmr, rerank_model=resolve_rerank_model(rerank_model))
     return {"hits": _nodes_to_tool_hits(nodes)}
 
 
-def llama_index_hybrid_search(
-    db_path: str,
-    query_text: str,
-    k: int,
-    *,
-    model_name: str,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    doc_url_filter: str | None = None,
-    use_mmr: bool = True,
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def llama_index_hybrid_search(db_path: str, query_text: str, k: int, *, model_name: str, near_slop: int = DEFAULT_NEAR_SLOP, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None) -> dict[str, Any]:
     """Hybrid FTS + vector: QueryFusionRetriever RRF, then cross-encoder rerank when use_mmr."""
-    hits = run_hybrid_retrieval_pipeline(
-        db_path,
-        query_text,
-        k,
-        model_name=model_name,
-        near_slop=near_slop,
-        doc_url_filter=doc_url_filter,
-        use_mmr=use_mmr,
-        rerank_model=rerank_model,
-    )
+    hits = run_hybrid_retrieval_pipeline(db_path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
     return {"hits": hits}
 
 
-__all__ = [
-    "llama_index_installed",
-    "build_writer_agent_hybrid_retriever",
-    "llama_index_hybrid_search",
-    "llama_index_ingest",
-    "llama_index_knn_search",
-    "run_hybrid_retrieval_pipeline",
-]
+__all__ = ["llama_index_installed", "build_writer_agent_hybrid_retriever", "llama_index_hybrid_search", "llama_index_ingest", "llama_index_knn_search", "run_hybrid_retrieval_pipeline"]

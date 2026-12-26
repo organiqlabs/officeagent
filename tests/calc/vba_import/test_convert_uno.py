@@ -188,15 +188,7 @@ def test_load_basic_code_option_uno(ctx):
 def test_unsettled_named_ranges_uno(ctx, doc):
     sheet = doc.Sheets.getByIndex(0).getName()
     doc.Sheets.insertNewByName("Other", 1)
-    cases = {
-        "RelSheet": (f"{sheet}.$A$1", True),
-        "RelRow": (f"${sheet}.$A1", True),
-        "RelSheetRange": (f"{sheet}.$A$1:$A$9", True),
-        "WholeColumn": (f"${sheet}.$A:$A", True),
-        "FixedCell": (f"${sheet}.$A$1", False),
-        "PlainNumber": ("0.2", False),
-        "FormulaName": (f"${sheet}.$A$1*2", False),
-    }
+    cases = {"RelSheet": (f"{sheet}.$A$1", True), "RelRow": (f"${sheet}.$A1", True), "RelSheetRange": (f"{sheet}.$A$1:$A$9", True), "WholeColumn": (f"${sheet}.$A:$A", True), "FixedCell": (f"${sheet}.$A$1", False), "PlainNumber": ("0.2", False), "FormulaName": (f"${sheet}.$A$1*2", False)}
     try:
         for name, (content, _expected) in cases.items():
             doc.NamedRanges.addNewByName(name, content, CellAddress(), 0)

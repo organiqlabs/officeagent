@@ -16,12 +16,7 @@ from plugin.framework.queue_executor import main
 
 import pytest
 
-from plugin.framework.frame_session import (
-    FrameSession,
-    open_frame_session,
-    reset_frame_sessions,
-    session_for_frame,
-)
+from plugin.framework.frame_session import FrameSession, open_frame_session, reset_frame_sessions, session_for_frame
 from plugin.framework.uno_context import document_id_for_frame
 
 
@@ -47,11 +42,7 @@ def _fake_listeners():
     class XMouseClickHandler:
         pass
 
-    fake_awt = types.SimpleNamespace(
-        XFocusListener=XFocusListener,
-        XMouseListener=XMouseListener,
-        XMouseClickHandler=XMouseClickHandler,
-    )
+    fake_awt = types.SimpleNamespace(XFocusListener=XFocusListener, XMouseListener=XMouseListener, XMouseClickHandler=XMouseClickHandler)
     fake_unohelper = types.SimpleNamespace(Base=_Base)
     with patch.dict(sys.modules, {"unohelper": fake_unohelper, "com.sun.star.awt": fake_awt}):
         yield
@@ -105,11 +96,7 @@ def test_each_frame_gets_its_own_session():
 def test_document_id_comes_from_the_frame_not_the_current_component():
     frame = MagicMock()
     model = MagicMock()
-    with (
-        patch("plugin.framework.uno_context.get_document_from_frame", return_value=model) as from_frame,
-        patch("plugin.framework.uno_context.get_runtime_uid", return_value="uid-from-frame"),
-        patch("plugin.framework.uno_context.get_active_document", side_effect=AssertionError("current component")),
-    ):
+    with patch("plugin.framework.uno_context.get_document_from_frame", return_value=model) as from_frame, patch("plugin.framework.uno_context.get_runtime_uid", return_value="uid-from-frame"), patch("plugin.framework.uno_context.get_active_document", side_effect=AssertionError("current component")):
         assert document_id_for_frame(frame) == "uid-from-frame"
     from_frame.assert_called_once_with(frame)
 
@@ -135,18 +122,12 @@ def test_factory_opens_one_session_per_frame():
     frame_b = MagicMock(name="frame-b")
 
     def _args(frame: object) -> list[SimpleNamespace]:
-        return [
-            SimpleNamespace(Name="Frame", Value=frame),
-            SimpleNamespace(Name="ParentWindow", Value=MagicMock()),
-        ]
+        return [SimpleNamespace(Name="Frame", Value=frame), SimpleNamespace(Name="ParentWindow", Value=MagicMock())]
 
     def _doc_id(frame: object) -> str:
         return "uid-a" if frame is frame_a else "uid-b"
 
-    with (
-        patch("plugin.chatbot.panel_factory.document_id_for_frame", side_effect=_doc_id),
-        patch("plugin.framework.uno_context.get_active_document", side_effect=AssertionError("current component")),
-    ):
+    with patch("plugin.chatbot.panel_factory.document_id_for_frame", side_effect=_doc_id), patch("plugin.framework.uno_context.get_active_document", side_effect=AssertionError("current component")):
         element_a = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_a))
         element_b = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_b))
         element_a_again = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_a))
@@ -483,15 +464,7 @@ def _arrange_add_mouse_click(_frame_arg: MagicMock, _query: MagicMock) -> MagicM
     return _frame(_Boom())
 
 
-@pytest.mark.parametrize(
-    ("arrange", "expected_none_attrs"),
-    [
-        (_arrange_get_controller, ("_click_handler",)),
-        (_arrange_add_focus, ("_query_listener",)),
-        (_arrange_add_mouse_click, ("_click_handler", "_click_controller")),
-    ],
-    ids=["getController", "addFocusListener", "addMouseClickHandler"],
-)
+@pytest.mark.parametrize(("arrange", "expected_none_attrs"), [(_arrange_get_controller, ("_click_handler",)), (_arrange_add_focus, ("_query_listener",)), (_arrange_add_mouse_click, ("_click_handler", "_click_controller"))], ids=["getController", "addFocusListener", "addMouseClickHandler"])
 def test_thread_violation_on_install_is_not_a_silent_install(arrange, expected_none_attrs: tuple[str, ...]):
     """Off-thread UNO calls during install must raise, not log at debug and skip wiring."""
     query = MagicMock()
@@ -650,13 +623,16 @@ def test_frame_is_active_window_uses_uno_identity_for_new_wrappers():
 
 def test_watch_frame_returns_false_if_disposing_fires_immediately():
     frame = MagicMock()
+
     def _add_listener(listener):
         listener.disposing(None)
+
     frame.addEventListener.side_effect = _add_listener
     session = open_frame_session(frame, "doc-a")
     assert session_for_frame(frame) is None
     assert session._frame_listener is None
     assert session._closed is True
+
 
 def test_install_bails_out_if_session_closed():
     session = FrameSession(MagicMock(), "doc-a")
@@ -664,6 +640,7 @@ def test_install_bails_out_if_session_closed():
     query = MagicMock()
     _install(session, query)
     query.addFocusListener.assert_not_called()
+
 
 def test_rollback_leave_does_not_drop_unrelated_listeners_with_none_slots():
     session = FrameSession(MagicMock(), "doc-a")
@@ -679,6 +656,7 @@ def test_rollback_leave_does_not_drop_unrelated_listeners_with_none_slots():
     session._rollback_leave(control2, mouse_track2, focus_track2)
     assert len(session._leave) == 1
     assert session._leave[0][0] is control1
+
 
 def test_attach_leave_query_deduplicates_using_uno_identity():
     session = FrameSession(MagicMock(), "doc-a")
@@ -697,6 +675,7 @@ def test_attach_leave_query_deduplicates_using_uno_identity():
     # Second attach should not be called because uno_same returns True
     leave2.addMouseListener.assert_not_called()
     leave2.addFocusListener.assert_not_called()
+
 
 def test_dispose_handles_thread_violation_in_release_listeners():
     # Setup

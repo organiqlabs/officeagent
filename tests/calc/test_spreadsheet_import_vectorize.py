@@ -16,11 +16,7 @@ from plugin.scripting.calc_range import CalcRange
 
 
 def _translate_model(model: SheetModel) -> dict[str, TranslationResult | None]:
-    return {
-        addr: translate_formula(rec.formula, cell_addr=addr, functions_only=True)
-        for addr, rec in sorted(model.cells.items())
-        if rec.type in ("formula", "error") and rec.formula
-    }
+    return {addr: translate_formula(rec.formula, cell_addr=addr, functions_only=True) for addr, rec in sorted(model.cells.items()) if rec.type in ("formula", "error") and rec.formula}
 
 
 def test_detect_vectorized_columns():
@@ -149,21 +145,7 @@ def test_a_known_row_count_is_shared_like_a_written_number():
 
 
 @pytest.mark.parametrize(
-    ("formulas", "values", "expected"),
-    [
-        pytest.param(
-            ("=A1^(-ROWS($C$1:$C$2))", "=A2^(-ROWS($C$1:$C$2))"),
-            [2.0, 4.0],
-            [0.25, 0.0625],
-            id="negative_exponent_on_int64_column",
-        ),
-        pytest.param(
-            ("=A1^4", "=A2^4"),
-            [100000.0, 200000.0],
-            [1e20, 1.6e21],
-            id="large_power_on_int64_column",
-        ),
-    ],
+    ("formulas", "values", "expected"), [pytest.param(("=A1^(-ROWS($C$1:$C$2))", "=A2^(-ROWS($C$1:$C$2))"), [2.0, 4.0], [0.25, 0.0625], id="negative_exponent_on_int64_column"), pytest.param(("=A1^4", "=A2^4"), [100000.0, 200000.0], [1e20, 1.6e21], id="large_power_on_int64_column")]
 )
 def test_vectorized_power_uses_float_exponent(formulas, values, expected):
     cells = {

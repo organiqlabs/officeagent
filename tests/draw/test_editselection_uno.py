@@ -15,23 +15,10 @@ from plugin.tests.testing_utils import TestingFactory, with_native_doc
 
 
 def _config(key: str) -> object:
-    return {
-        "extend_selection_system_prompt": "extend system",
-        "edit_selection_system_prompt": "edit system",
-        "chatbot.extend_selection_max_tokens": 50,
-        "chatbot.edit_selection_max_new_tokens": 7,
-    }.get(key, 0 if "max" in key else "")
+    return {"extend_selection_system_prompt": "extend system", "edit_selection_system_prompt": "edit system", "chatbot.extend_selection_max_tokens": 50, "chatbot.edit_selection_max_new_tokens": 7}.get(key, 0 if "max" in key else "")
 
 
-def _fake_stream_completion_tasks(
-    ctx: Any,
-    client: Any,
-    tasks: list[Any],
-    prepare_task: Any,
-    on_finished: Any,
-    completion_out: dict[str, Any] | None = None,
-    **_unused: Any,
-) -> None:
+def _fake_stream_completion_tasks(ctx: Any, client: Any, tasks: list[Any], prepare_task: Any, on_finished: Any, completion_out: dict[str, Any] | None = None, **_unused: Any) -> None:
     apply_chunk, _on_error = prepare_task(tasks[0])
     apply_chunk("Rewritten", False)
     on_finished()
@@ -58,12 +45,12 @@ def test_impress_text_shape_selection_target(ctx: Any, doc: Any) -> None:
     assert targets[0][0].getString() == "Hello"
 
     title = _("OfficeAgent: Edit Selection (Draw)")
-    with patch("plugin.draw.editselection.get_config", side_effect=_config), patch(
-        "plugin.draw.editselection.create_validated_client", return_value=object()
-    ), patch(
-        "plugin.draw.editselection.stream_completion_tasks", side_effect=_fake_stream_completion_tasks
-    ), patch("plugin.draw.editselection.record_agent_turn_before"), patch(
-        "plugin.draw.editselection.record_agent_turn_after"
+    with (
+        patch("plugin.draw.editselection.get_config", side_effect=_config),
+        patch("plugin.draw.editselection.create_validated_client", return_value=object()),
+        patch("plugin.draw.editselection.stream_completion_tasks", side_effect=_fake_stream_completion_tasks),
+        patch("plugin.draw.editselection.record_agent_turn_before"),
+        patch("plugin.draw.editselection.record_agent_turn_after"),
     ):
         do_draw_extend_edit(ctx, doc, is_edit=True, preset_instruction="Rewrite.")
 
@@ -81,13 +68,7 @@ def test_impress_text_shape_selection_target(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("draw")
 def test_draw_table_selection_saw_table_no_targets(ctx: Any, doc: Any) -> None:
-    res = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "table_insert",
-        {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
-        doc_type="draw",
-    )
+    res = TestingFactory.execute_tool(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]}, doc_type="draw")
     if not isinstance(res, dict):
         import json
 

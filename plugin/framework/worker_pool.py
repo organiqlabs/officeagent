@@ -472,16 +472,7 @@ class AsyncProcess:
     _env: dict[str, str] | None
     _die_with_parent: bool
 
-    def __init__(
-        self,
-        args: list[str],
-        stdout_cb: Callable[[str], None] | None = None,
-        stderr_cb: Callable[[str], None] | None = None,
-        on_exit_cb: Callable[[int], None] | None = None,
-        *,
-        env: dict[str, str] | None = None,
-        die_with_parent: bool = False,
-    ) -> None:
+    def __init__(self, args: list[str], stdout_cb: Callable[[str], None] | None = None, stderr_cb: Callable[[str], None] | None = None, on_exit_cb: Callable[[int], None] | None = None, *, env: dict[str, str] | None = None, die_with_parent: bool = False) -> None:
         self.args = args
         self.stdout_cb = stdout_cb
         self.stderr_cb = stderr_cb
@@ -530,16 +521,7 @@ class AsyncProcess:
         # proc.stdin is None; base_env so the caller's dict is not merged again;
         # scrub stays off so the three token names (TUNNEL_TOKEN, BORE_SECRET,
         # NGROK_AUTHTOKEN) survive.
-        managed = ManagedSubprocess(
-            self.args,
-            drain_stderr=False,
-            log_start_failure=False,
-            stdin=subprocess.DEVNULL,
-            label="asyncproc",
-            inherit_env=self._env is None,
-            base_env=self._env,
-            die_with_parent=self._die_with_parent,
-        )
+        managed = ManagedSubprocess(self.args, drain_stderr=False, log_start_failure=False, stdin=subprocess.DEVNULL, label="asyncproc", inherit_env=self._env is None, base_env=self._env, die_with_parent=self._die_with_parent)
         try:
             managed.start()
         except Exception as e:
@@ -615,10 +597,7 @@ class AsyncProcess:
                     emit(line)
                 if length > _MAX_STREAM_LINE_CHARS:
                     if not warned:
-                        log.warning(
-                            "AsyncProcess line exceeded %d characters without a newline; delivering a partial line",
-                            _MAX_STREAM_LINE_CHARS,
-                        )
+                        log.warning("AsyncProcess line exceeded %d characters without a newline; delivering a partial line", _MAX_STREAM_LINE_CHARS)
                         warned = True
                     overflow_lines, parts, length = _split_overflow(parts, length, _MAX_STREAM_LINE_CHARS)
                     for slice_line in overflow_lines:

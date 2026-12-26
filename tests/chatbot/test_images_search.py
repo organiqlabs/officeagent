@@ -21,16 +21,8 @@ def _payload(*pages):
 
 
 PC_KOUBOU = _payload(
-    _page(
-        "File:Windows10 Count Down at Pasocon Kobo Higashi-Osaka1.jpg",
-        2,
-        "https://upload.wikimedia.org/wikipedia/commons/8/8f/Windows10_Count_Down_at_Pasocon_Kobo_Higashi-Osaka1.jpg?utm_source=commons.wikimedia.org",
-    ),
-    _page(
-        "File:PC Koubou Higashi-Osaka.jpg",
-        1,
-        "https://upload.wikimedia.org/wikipedia/commons/b/b8/PC_Koubou_Higashi-Osaka.jpg?utm_source=commons.wikimedia.org",
-    ),
+    _page("File:Windows10 Count Down at Pasocon Kobo Higashi-Osaka1.jpg", 2, "https://upload.wikimedia.org/wikipedia/commons/8/8f/Windows10_Count_Down_at_Pasocon_Kobo_Higashi-Osaka1.jpg?utm_source=commons.wikimedia.org"),
+    _page("File:PC Koubou Higashi-Osaka.jpg", 1, "https://upload.wikimedia.org/wikipedia/commons/b/b8/PC_Koubou_Higashi-Osaka.jpg?utm_source=commons.wikimedia.org"),
     _page("File:Some clip.webm", 3, "https://upload.wikimedia.org/wikipedia/commons/1/11/Some_clip.webm", "video/webm"),
 )
 
@@ -82,10 +74,7 @@ def test_image_search_persistent_429_returns_error_after_transport_retries():
 
 def test_image_search_retries_busy_cirrussearch():
     busy = {"error": {"code": "cirrussearch-too-busy-error", "info": "busy"}}
-    with (
-        patch("plugin.chatbot.commons_search.sync_request", side_effect=[busy, PC_KOUBOU]) as req,
-        patch("plugin.chatbot.commons_search.wait_abortable", return_value=True) as waited,
-    ):
+    with patch("plugin.chatbot.commons_search.sync_request", side_effect=[busy, PC_KOUBOU]) as req, patch("plugin.chatbot.commons_search.wait_abortable", return_value=True) as waited:
         result = search_commons_images("PC Koubou")
     assert req.call_count == 2
     waited.assert_called_once()
@@ -160,19 +149,7 @@ def test_web_research_subagent_gets_images_search():
             return "done"
 
     params = SimpleNamespace(
-        max_steps=6,
-        browser=None,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        cancel=None,
-        pages=web_research.PageStore(),
-        smol_model=MagicMock(),
-        append_thinking_callback=None,
-        chat_append_callback=None,
-        approval_callback=None,
-        status_callback=None,
-        outer_query="images of Akihabara",
+        max_steps=6, browser=None, cache_path=None, cache_max_mb=0, cache_max_age_days=30, cancel=None, pages=web_research.PageStore(), smol_model=MagicMock(), append_thinking_callback=None, chat_append_callback=None, approval_callback=None, status_callback=None, outer_query="images of Akihabara"
     )
     with patch("plugin.chatbot.smol_agent.SmolAgentExecutor", _Executor):
         web_research._run_web_agent(None, "images of Akihabara", None, params)
@@ -324,9 +301,7 @@ def test_images_search_asks_approval_with_rewritten_phrases():
         return True
 
     with patch("plugin.contrib.smolagents.default_tools.search_commons_images", side_effect=lambda q, **k: f"Image results for {q}:") as search:
-        calls, _ = _run_agent_with_steps(
-            [_step("images_search", {"query": ["site:commons.wikimedia.org Akihabara jpg", "PC Koubou"]})], approve
-        )
+        calls, _ = _run_agent_with_steps([_step("images_search", {"query": ["site:commons.wikimedia.org Akihabara jpg", "PC Koubou"]})], approve)
     assert approvals == [("Akihabara\nPC Koubou", "images_search")]
     assert search.call_count == 2
     assert calls[0][0] == "images_search"
@@ -342,9 +317,7 @@ def test_images_search_rejection_stops_before_sending():
 
 def test_images_search_edit_replaces_phrases():
     with patch("plugin.contrib.smolagents.default_tools.search_commons_images", side_effect=lambda q, **k: f"Image results for {q}:") as search:
-        calls, _ = _run_agent_with_steps(
-            [_step("images_search", {"query": ["Akihabara", "PC Koubou"]})], lambda *_a: (True, "Osaka shop\nKobe shop")
-        )
+        calls, _ = _run_agent_with_steps([_step("images_search", {"query": ["Akihabara", "PC Koubou"]})], lambda *_a: (True, "Osaka shop\nKobe shop"))
     assert [c.args[0] for c in search.call_args_list] == ["Osaka shop", "Kobe shop"]
     assert calls[0][1]["query"] == ["Osaka shop", "Kobe shop"]
 

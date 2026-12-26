@@ -4,15 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from plugin.chatbot.deep_research_session import (
-    compose_deep_research_mode_instructions,
-    DeepResearchSessionTool,
-    DeepResearchWebTool,
-)
-from plugin.chatbot.sub_agent_tools import (
-    collect_sub_agent_tools,
-    get_sub_agent_instructions,
-)
+from plugin.chatbot.deep_research_session import compose_deep_research_mode_instructions, DeepResearchSessionTool, DeepResearchWebTool
+from plugin.chatbot.sub_agent_tools import collect_sub_agent_tools, get_sub_agent_instructions
 from plugin.framework.tool import ToolBase, ToolContext, ToolRegistry
 
 
@@ -56,12 +49,7 @@ def test_collect_deep_research_tools_calc_omits_apply_document_content():
     registry.register(DeepResearchWebTool())
     registry.register(_ApplyStub())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="calc",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="calc", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "deep_research", include_document_research=False)}
     assert "deep_research_search_web" in names
     assert "apply_content" not in names
@@ -73,12 +61,7 @@ def test_collect_deep_research_tools_includes_apply_on_writer(apply_document_con
     registry.register(apply_document_content_stub)
     registry.register(_GetDocumentContentStub())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "deep_research", include_document_research=False)}
     assert "deep_research_search_web" in names
     assert "apply_content" in names
@@ -99,12 +82,7 @@ def test_deep_research_session_tool_returns_ok(mock_instr, mock_examples, mock_b
     registry.register(DeepResearchWebTool())
     registry.register(apply_document_content_stub)
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     tool = DeepResearchSessionTool()
     result = tool.execute(ctx, query="Research topic")
     assert result["status"] == "ok"

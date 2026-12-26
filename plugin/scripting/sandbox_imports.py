@@ -30,25 +30,27 @@ _HOST_BLOCKED_MODULES: tuple[str, ...] = ("plugin", "writeragent.framework")
 # wildcard matching here: a blanket `writeragent.*` would open every plugin module,
 # including `plugin.framework.config`. The two `writeragent.*` entries are aliases whose
 # plugin module stays blocked.
-PUBLIC_PLUGIN_IMPORTS: frozenset[str] = frozenset((
-    "plugin.scripting.writeragent_api",
-    "plugin.scripting.host_tool_call",
-    "plugin.scripting.writeragent_namespace",
-    "plugin.scripting.payload_codec",
-    "plugin.scripting.analysis",
-    "plugin.scripting.viz",
-    "plugin.scripting.symbolic",
-    "plugin.scripting.units",
-    "plugin.scripting.text_analytics",  # trusted text analytics (spaCy) for Run Python Script + direct imports in user scripts
-    "plugin.scripting.quant",
-    "plugin.scripting.optimize",
-    "plugin.scripting.forecast",
-    "plugin.scripting.calc_functions",
-    "plugin.scripting.vba",  # what functions translated from VBA import
-    "plugin.framework.color",  # pure stdlib, no UNO, no host state, so safe to expose as wa.color
-    "writeragent.vision",  # ``from writeragent.vision import run_vision`` (not plugin.vision.venv.vision)
-    "writeragent.scripting.duckdb_sql",  # SQL templates; ``plugin.scripting.duckdb_sql`` itself stays refused
-))
+PUBLIC_PLUGIN_IMPORTS: frozenset[str] = frozenset(
+    (
+        "plugin.scripting.writeragent_api",
+        "plugin.scripting.host_tool_call",
+        "plugin.scripting.writeragent_namespace",
+        "plugin.scripting.payload_codec",
+        "plugin.scripting.analysis",
+        "plugin.scripting.viz",
+        "plugin.scripting.symbolic",
+        "plugin.scripting.units",
+        "plugin.scripting.text_analytics",  # trusted text analytics (spaCy) for Run Python Script + direct imports in user scripts
+        "plugin.scripting.quant",
+        "plugin.scripting.optimize",
+        "plugin.scripting.forecast",
+        "plugin.scripting.calc_functions",
+        "plugin.scripting.vba",  # what functions translated from VBA import
+        "plugin.framework.color",  # pure stdlib, no UNO, no host state, so safe to expose as wa.color
+        "writeragent.vision",  # ``from writeragent.vision import run_vision`` (not plugin.vision.venv.vision)
+        "writeragent.scripting.duckdb_sql",  # SQL templates; ``plugin.scripting.duckdb_sql`` itself stays refused
+    )
+)
 
 
 def _alias_real_module(name: str) -> str | None:
@@ -56,7 +58,7 @@ def _alias_real_module(name: str) -> str | None:
     if name == "writeragent":
         return "plugin.scripting.writeragent_api"
     if name.startswith("writeragent."):
-        return "plugin" + name[len("writeragent"):]
+        return "plugin" + name[len("writeragent") :]
     return None
 
 
@@ -68,15 +70,11 @@ def _module_alias(name: str) -> str | None:
     if name == "plugin.scripting.writeragent_api":
         return "writeragent"
     if name.startswith("plugin."):
-        return "writeragent" + name[len("plugin"):]
+        return "writeragent" + name[len("plugin") :]
     return None
 
 
-def import_authorized(
-    name: str,
-    authorized_imports: Sequence[str] | None = None,
-    blocked_imports: Sequence[str] | None = None,
-) -> bool:
+def import_authorized(name: str, authorized_imports: Sequence[str] | None = None, blocked_imports: Sequence[str] | None = None) -> bool:
     """Whether *name* is allowed by the sandbox import policy.
 
     Default-allow with a short explicit blocklist. Order:
@@ -108,9 +106,9 @@ def alias_has_authorized_child(fullname: str) -> bool:
         return False
     prefix = fullname + "."
     if fullname == "writeragent" or fullname.startswith("writeragent."):
-        other = "plugin" + fullname[len("writeragent"):]
+        other = "plugin" + fullname[len("writeragent") :]
     elif fullname == "plugin" or fullname.startswith("plugin."):
-        other = "writeragent" + fullname[len("plugin"):]
+        other = "writeragent" + fullname[len("plugin") :]
     else:
         other = ""
     other_prefix = (other + ".") if other else ""
@@ -144,9 +142,7 @@ def install_alias_authorizer() -> None:
 
 
 # dir is blocked on purpose; the model only sees the error message, so name the supported way to list the wa API.
-NAME_HINTS: dict[str, str] = {
-    "dir": "Use wa.help() to list the API, or wa.help('namespace.method') for one signature.",
-}
+NAME_HINTS: dict[str, str] = {"dir": "Use wa.help() to list the API, or wa.help('namespace.method') for one signature."}
 
 # The executor package asks these on every import statement, module value, uncaught exception and undefined name.
 # Installed on import: every WriterAgent entry to the engine (venv_sandbox) imports this module first.

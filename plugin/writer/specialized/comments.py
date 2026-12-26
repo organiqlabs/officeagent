@@ -45,25 +45,13 @@ log = logging.getLogger("writeragent.writer.comments")
 # The comment tools do not run in a review session, so Record/Wait mode does not record them and
 # the result warns. A user's own Track Changes > Record still records inserting or deleting a
 # comment (not editing or resolving one), and the result then reports it as tracked.
-_COMMENT_UNTRACKED_WARNING = N_(
-    "This comment change is not a tracked change, so rejecting changes does not undo it "
-    "(Ctrl+Z does). Tell the user."
-)
-_RESOLVED_MARK_UNTRACKED_WARNING = N_(
-    "The reply is a tracked change, but the resolved mark is not: it stays after rejecting "
-    "changes (Ctrl+Z undoes it). Tell the user."
-)
-_COMMENT_ON_PENDING_INSERTION_WARNING = N_(
-    "The commented text is a pending tracked insertion. If that insertion is rejected while the "
-    "comment is kept, the comment stays in the document as a comment on an empty point."
-)
+_COMMENT_UNTRACKED_WARNING = N_("This comment change is not a tracked change, so rejecting changes does not undo it (Ctrl+Z does). Tell the user.")
+_RESOLVED_MARK_UNTRACKED_WARNING = N_("The reply is a tracked change, but the resolved mark is not: it stays after rejecting changes (Ctrl+Z undoes it). Tell the user.")
+_COMMENT_ON_PENDING_INSERTION_WARNING = N_("The commented text is a pending tracked insertion. If that insertion is rejected while the comment is kept, the comment stays in the document as a comment on an empty point.")
 # removeTextContent reaches SwTextField::DeleteTextField (sw/source/core/txtnode/atrfld.cxx), whose
 # DeleteAndJoin covers only the comment's field character, so the recorded deletion does not hold the
 # comment's text range and Reject cannot restore it.
-_RECORDED_COMMENT_DELETE_WARNING = N_(
-    "Track Changes recorded the deletion. If the user rejects it, the comment comes back without "
-    "the text range it was attached to (as a comment on one point)."
-)
+_RECORDED_COMMENT_DELETE_WARNING = N_("Track Changes recorded the deletion. If the user rejects it, the comment comes back without the text range it was attached to (as a comment on one point).")
 
 
 def _flag_comment_write(result: dict[str, Any], doc: Any, recorded: bool) -> None:
@@ -87,7 +75,7 @@ def _annotation_reader(ctx: Any, fields: Any = None) -> Callable[[Any], dict[str
     labeler = LocationLabeler(doc)
     deletions = TrackedDeletions(doc)
     names: list[str] = []
-    for field in (fields if fields is not None else iter_annotations(doc)):
+    for field in fields if fields is not None else iter_annotations(doc):
         try:
             n = _annotation_name(field)
         except Exception as exc:
@@ -97,9 +85,7 @@ def _annotation_reader(ctx: Any, fields: Any = None) -> Callable[[Any], dict[str
             names.append(n)
 
     def reader(field: Any) -> dict[str, Any]:
-        return _read_annotation(
-            field, para_ranges, text_obj, doc_svc, deletions, doc, entries, labeler, names=names
-        )
+        return _read_annotation(field, para_ranges, text_obj, doc_svc, deletions, doc, entries, labeler, names=names)
 
     return reader
 
@@ -121,25 +107,14 @@ class CommentList(ToolWriterCommentBase):
 
     name: str | None = "comment_list"
     description: str = (
-        "List all comments/annotations in the document, including author, content, date, resolved status, "
-        "and anchor preview. Use author_filter to see only a specific agent's comments. Returns at most "
-        "max_comments rows (default 100); page through the rest with start_index when has_more is true."
+        "List all comments/annotations in the document, including author, content, date, resolved status, and anchor preview. Use author_filter to see only a specific agent's comments. Returns at most max_comments rows (default 100); page through the rest with start_index when has_more is true."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "author_filter": {
-                "type": "string",
-                "description": (
-                    "Filter by author name (e.g. 'Claude', 'AI'). Case-insensitive substring match. Omit for all."
-                ),
-            },
+            "author_filter": {"type": "string", "description": ("Filter by author name (e.g. 'Claude', 'AI'). Case-insensitive substring match. Omit for all.")},
             "start_index": {"type": "integer", "default": 0, "description": "Zero-based row to start this page at."},
-            "max_comments": {
-                "type": "integer",
-                "default": 100,
-                "description": "Maximum rows to return. Values below 1 are treated as 1, like tracking_list.",
-            },
+            "max_comments": {"type": "integer", "default": 100, "description": "Maximum rows to return. Values below 1 are treated as 1, like tracking_list."},
         },
         "required": [],
     }
@@ -161,14 +136,9 @@ class CommentList(ToolWriterCommentBase):
 
                 comments.append(reader(field))
 
-        window = comments[start_index:start_index + max_comments]
+        window = comments[start_index : start_index + max_comments]
         end = start_index + len(window)
-        result: dict[str, Any] = {
-            "status": "ok",
-            "comments": window,
-            "count": len(window),
-            "has_more": end < len(comments),
-        }
+        result: dict[str, Any] = {"status": "ok", "comments": window, "count": len(window), "has_more": end < len(comments)}
         if end < len(comments):
             result["next_index"] = end
         if author_filter:
@@ -187,14 +157,18 @@ class AddComment(ToolBase):
         "parent (including other replies) and do not mark it resolved — delegate domain='comments' for "
         "reply-and-resolve. Use author to sign the comment."
     )
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {
-        "content": {"type": "string", "description": "The comment text."},
-        "search": {"type": "string", "description": "Anchor a new root comment to text matching this string. Not required when parent_name is set."},
-        "case_sensitive": {"type": "boolean", "description": f"For search: {LADDER_CASE_SENSITIVE_DESCRIPTION}"},
-        "occurrence": {"type": "integer", "default": 0, "description": "0-based match to comment on when search repeats. Ignored when parent_name is set."},
-        "author": {"type": "string", "default": "OfficeAgent", "description": "Comment author."},
-        "parent_name": {"type": "string", "description": "Reply to this comment. Pass the 'name' from a prior comment_add success, or an existing comment's 'name' as listed by the comments domain. Immediate parent — not coerced to the thread root. When set, search/occurrence are skipped."},
-    }, "required": ["content"]}
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "content": {"type": "string", "description": "The comment text."},
+            "search": {"type": "string", "description": "Anchor a new root comment to text matching this string. Not required when parent_name is set."},
+            "case_sensitive": {"type": "boolean", "description": f"For search: {LADDER_CASE_SENSITIVE_DESCRIPTION}"},
+            "occurrence": {"type": "integer", "default": 0, "description": "0-based match to comment on when search repeats. Ignored when parent_name is set."},
+            "author": {"type": "string", "default": "OfficeAgent", "description": "Comment author."},
+            "parent_name": {"type": "string", "description": "Reply to this comment. Pass the 'name' from a prior comment_add success, or an existing comment's 'name' as listed by the comments domain. Immediate parent — not coerced to the thread root. When set, search/occurrence are skipped."},
+        },
+        "required": ["content"],
+    }
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
     is_mutation: bool | None = True
 
@@ -225,25 +199,10 @@ class AddComment(ToolBase):
                     return _reply_error(str(exc), parent_name, comment_added=False)
                 return None
 
-            err = commit_or_rollback_mutation(
-                ctx.doc,
-                undo_title,
-                mutate_reply,
-                what="this comment reply",
-                rollback_msg="Failed to add reply; the change was rolled back",
-                parent_name=parent_name,
-                comment_added=False,
-            )
+            err = commit_or_rollback_mutation(ctx.doc, undo_title, mutate_reply, what="this comment reply", rollback_msg="Failed to add reply; the change was rolled back", parent_name=parent_name, comment_added=False)
             if err is not None:
                 return err
-            reply: dict[str, Any] = {
-                "status": "ok",
-                "message": "Reply added.",
-                "author": author,
-                "comment_added": True,
-                "name": reply_name,
-                "parent_name": parent_name,
-            }
+            reply: dict[str, Any] = {"status": "ok", "message": "Reply added.", "author": author, "comment_added": True, "name": reply_name, "parent_name": parent_name}
             _flag_comment_write(reply, ctx.doc, is_recording_changes(ctx.doc))
             return reply
 
@@ -256,9 +215,7 @@ class AddComment(ToolBase):
 
         # status="error" (not "not_found"): an anchor miss is a failure, so the chat FSM and
         # MCP host don't treat a no-op as success. anchor_text is returned on success only.
-        found, err, mode = occurrence_range_or_error(
-            doc, search_text, kwargs["occurrence"], case_sensitive=case_sensitive, subject="search"
-        )
+        found, err, mode = occurrence_range_or_error(doc, search_text, kwargs["occurrence"], case_sensitive=case_sensitive, subject="search")
         if found is None:
             assert err is not None
             res = err
@@ -291,41 +248,17 @@ class AddComment(ToolBase):
             match_text.insertTextContent(cursor, annotation, True)
             names_after = _annotation_field_names(doc)
             if len(names_after) <= len(names_before):
-                return self._tool_error(
-                    "Comment insert did not register an annotation.",
-                    top_level={
-                        "matched": True,
-                        "comment_added": False,
-                        "anchor_text": anchor_text or search_text,
-                    },
-                )
+                return self._tool_error("Comment insert did not register an annotation.", top_level={"matched": True, "comment_added": False, "anchor_text": anchor_text or search_text})
             return None
 
-        insert_err = commit_or_rollback_mutation(
-            doc,
-            undo_title,
-            mutate_root,
-            what="this comment insert",
-            rollback_msg="Failed to add comment; the change was rolled back",
-            matched=True,
-            comment_added=False,
-            anchor_text=anchor_text or search_text,
-        )
+        insert_err = commit_or_rollback_mutation(doc, undo_title, mutate_root, what="this comment insert", rollback_msg="Failed to add comment; the change was rolled back", matched=True, comment_added=False, anchor_text=anchor_text or search_text)
         if insert_err is not None:
             mode.apply_result_fields(insert_err)
             return insert_err
 
         prior = {n for n in names_before if n}
         new_name = next((n for n in names_after if n and n not in prior), "")
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": "Comment added.",
-            "author": author,
-            "matched": True,
-            "comment_added": True,
-            "anchor_text": anchor_text or search_text,
-            "name": _annotation_name(annotation) or new_name,
-        }
+        result: dict[str, Any] = {"status": "ok", "message": "Comment added.", "author": author, "matched": True, "comment_added": True, "anchor_text": anchor_text or search_text, "name": _annotation_name(annotation) or new_name}
         mode.apply_result_fields(result)
         _flag_comment_write(result, doc, is_recording_changes(doc))
         # LibreOffice keeps the annotation when the insertion under it is rejected.
@@ -339,7 +272,11 @@ class CommentDelete(ToolWriterCommentBase):
 
     name: str | None = "comment_delete"
     description: str = "Delete comments by name or author. Use name to delete a specific comment and its replies. Use author to delete ALL comments by that author and their replies (e.g. 'MCP-BATCH', 'MCP-WORKFLOW')."
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The 'name' field returned by comment_list."}, "author": {"type": "string", "description": ("Delete ALL comments by this author and their replies (e.g. 'MCP-BATCH', 'MCP-WORKFLOW').")}}, "required": []}
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"name": {"type": "string", "description": "The 'name' field returned by comment_list."}, "author": {"type": "string", "description": ("Delete ALL comments by this author and their replies (e.g. 'MCP-BATCH', 'MCP-WORKFLOW').")}},
+        "required": [],
+    }
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -400,11 +337,7 @@ class CommentDelete(ToolWriterCommentBase):
             details = None
             if comment_name:
                 details = _comment_miss_details(doc, comment_name)
-            return _comment_not_found(
-                "No comment matched %s. Call comment_list to see the current names and authors." % what,
-                details=details,
-                deleted=0,
-            )
+            return _comment_not_found("No comment matched %s. Call comment_list to see the current names and authors." % what, details=details, deleted=0)
 
         undo_title = next_agent_edit_undo_title()
 
@@ -414,14 +347,7 @@ class CommentDelete(ToolWriterCommentBase):
                 field.getAnchor().getText().removeTextContent(field)
             return None
 
-        err = commit_or_rollback_mutation(
-            doc,
-            undo_title,
-            mutate,
-            what="this comment deletion",
-            rollback_msg="Failed to delete comments; the change was rolled back",
-            deleted=0,
-        )
+        err = commit_or_rollback_mutation(doc, undo_title, mutate, what="this comment deletion", rollback_msg="Failed to delete comments; the change was rolled back", deleted=0)
         if err is not None:
             return err
 
@@ -429,12 +355,7 @@ class CommentDelete(ToolWriterCommentBase):
         result: dict[str, Any] = {"status": "ok", "deleted": len(to_delete)}
         if other_replies:
             own = len(direct_ids)
-            summary = "%d %s and %d %s by someone else" % (
-                own,
-                "comment" if own == 1 else "comments",
-                other_replies,
-                "reply" if other_replies == 1 else "replies",
-            )
+            summary = "%d %s and %d %s by someone else" % (own, "comment" if own == 1 else "comments", other_replies, "reply" if other_replies == 1 else "replies")
             result["replies_deleted"] = other_replies
             if is_recording_changes(doc):
                 flag_tracked_delete(result, "%s are" % summary)
@@ -490,13 +411,7 @@ class CommentResolve(ToolWriterCommentBase):
             target.setPropertyValue("Resolved", True)
             return None
 
-        err = commit_or_rollback_mutation(
-            doc,
-            undo_title,
-            mutate,
-            what="this comment resolve",
-            rollback_msg="Failed to resolve comment; the change was rolled back",
-        )
+        err = commit_or_rollback_mutation(doc, undo_title, mutate, what="this comment resolve", rollback_msg="Failed to resolve comment; the change was rolled back")
         if err is not None:
             return err
 
@@ -517,14 +432,7 @@ class CommentEdit(ToolWriterCommentBase):
 
     name: str | None = "comment_edit"
     description: str = "Change the content text of an existing comment by name. Does not change author, date, or resolved status."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "The 'name' field returned by comment_list."},
-            "content": {"type": "string", "description": "New comment text."},
-        },
-        "required": ["name", "content"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The 'name' field returned by comment_list."}, "content": {"type": "string", "description": "New comment text."}}, "required": ["name", "content"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -544,13 +452,7 @@ class CommentEdit(ToolWriterCommentBase):
             _update_annotation_content(doc, target, content)
             return None
 
-        err = commit_or_rollback_mutation(
-            doc,
-            undo_title,
-            mutate,
-            what="this comment edit",
-            rollback_msg="Failed to edit comment; the change was rolled back",
-        )
+        err = commit_or_rollback_mutation(doc, undo_title, mutate, what="this comment edit", rollback_msg="Failed to edit comment; the change was rolled back")
         if err is not None:
             return err
 
@@ -559,13 +461,7 @@ class CommentEdit(ToolWriterCommentBase):
         return result
 
 
-_ANNOTATION_PROPERTIES = (
-    ("Author", "author"),
-    ("Content", "content"),
-    ("Name", "name"),
-    ("ParentName", "parent_name"),
-    ("Resolved", "resolved"),
-)
+_ANNOTATION_PROPERTIES = (("Author", "author"), ("Content", "content"), ("Name", "name"), ("ParentName", "parent_name"), ("Resolved", "resolved"))
 
 
 def _parse_workflow_content(content: str) -> list[tuple[str | None, str]]:
@@ -585,14 +481,7 @@ def _parse_workflow_content(content: str) -> list[tuple[str | None, str]]:
 class CommentScanTasks(ToolWriterCommentBase):
     name: str | None = "comment_scan_tasks"
     description: str = f"Find workflow tasks in comments ({', '.join(WORKFLOW_TASK_PREFIXES)} prefixes)."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "unresolved_only": {"type": "boolean", "default": True, "description": "Only unresolved tasks."},
-            "prefix_filter": enum_param(list(WORKFLOW_TASK_PREFIXES), "Filter by task prefix."),
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"unresolved_only": {"type": "boolean", "default": True, "description": "Only unresolved tasks."}, "prefix_filter": enum_param(list(WORKFLOW_TASK_PREFIXES), "Filter by task prefix.")}, "required": []}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -646,13 +535,7 @@ class CommentWorkflowGet(ToolWriterCommentBase):
 class CommentWorkflowSet(ToolWriterCommentBase):
     name: str | None = "comment_set_workflow"
     description: str = "Write the MCP-WORKFLOW dashboard comment (key: value lines)."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "content": {"type": "string", "description": "Workflow status as key: value lines."},
-        },
-        "required": ["content"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"content": {"type": "string", "description": "Workflow status as key: value lines."}}, "required": ["content"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -666,13 +549,7 @@ class CommentWorkflowSet(ToolWriterCommentBase):
                 _update_annotation_content(doc, existing, content)
                 return None
 
-            err = commit_or_rollback_mutation(
-                doc,
-                undo_title,
-                mutate,
-                what="this workflow update",
-                rollback_msg="Failed to update the workflow dashboard; the change was rolled back",
-            )
+            err = commit_or_rollback_mutation(doc, undo_title, mutate, what="this workflow update", rollback_msg="Failed to update the workflow dashboard; the change was rolled back")
             if err is not None:
                 return err
         else:
@@ -721,19 +598,11 @@ def _annotation_or_error(doc: Any, comment_name: str, **top_level: Any) -> Any:
     details.hint / details.similar from _comment_miss_details. top_level fields
     (comment_added=False on the reply path) sit beside code and message."""
     if not comment_name:
-        return _comment_not_found(
-            "Comment name cannot be empty. Call comment_list to see the current names.",
-            details=_comment_miss_details(doc, comment_name),
-            **top_level,
-        )
+        return _comment_not_found("Comment name cannot be empty. Call comment_list to see the current names.", details=_comment_miss_details(doc, comment_name), **top_level)
     for field in iter_annotations(doc):
         if field.getPropertyValue("Name") == comment_name:
             return field
-    return _comment_not_found(
-        "Comment '%s' not found. Call comment_list to see the current names." % comment_name,
-        details=_comment_miss_details(doc, comment_name),
-        **top_level,
-    )
+    return _comment_not_found("Comment '%s' not found. Call comment_list to see the current names." % comment_name, details=_comment_miss_details(doc, comment_name), **top_level)
 
 
 def _annotation_name(field: Any) -> str:
@@ -864,9 +733,7 @@ def _update_annotation_content(doc: Any, target: Any, content: str) -> None:
     replacement.setPropertyValue("ParaId", post_it_id)
 
 
-def _insert_annotation_reply(
-    doc: Any, parent: Any, parent_name: str, content: str, author: str
-) -> str:
+def _insert_annotation_reply(doc: Any, parent: Any, parent_name: str, content: str, author: str) -> str:
     """Insert a threaded reply at the parent's anchor. Returns reply name or raises _ReplyNotRegistered."""
     reply = doc.createInstance("com.sun.star.text.textfield.Annotation")
     reply.setPropertyValue("ParentName", parent_name)
@@ -896,18 +763,7 @@ def _insert_annotation_reply(
     return _annotation_name(reply) or assigned_name
 
 
-def _read_annotation(
-    field: Any,
-    para_ranges: Any,
-    text_obj: Any,
-    doc_svc: Any,
-    deletions: TrackedDeletions,
-    doc: Any,
-    entries: Any,
-    labeler: Any,
-    *,
-    names: list[str] | None = None,
-) -> dict[str, Any]:
+def _read_annotation(field: Any, para_ranges: Any, text_obj: Any, doc_svc: Any, deletions: TrackedDeletions, doc: Any, entries: Any, labeler: Any, *, names: list[str] | None = None) -> dict[str, Any]:
     """Extract annotation properties into a plain dict."""
     entry: dict[str, Any] = {}
     props_read = 0

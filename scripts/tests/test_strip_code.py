@@ -8,17 +8,7 @@ from __future__ import annotations
 import ast
 import os
 
-from scripts.strip_code import (
-    should_skip_log_strip,
-    should_skip_print_strip,
-    should_skip_strip,
-    strip_assert_statements,
-    strip_deal_decorators,
-    strip_grammar_obs_calls,
-    strip_log_debug_info_calls,
-    strip_print_calls,
-    strip_production_code,
-)
+from scripts.strip_code import should_skip_log_strip, should_skip_print_strip, should_skip_strip, strip_assert_statements, strip_deal_decorators, strip_grammar_obs_calls, strip_log_debug_info_calls, strip_print_calls, strip_production_code
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -53,18 +43,7 @@ def test_should_skip_log_strip_keep_list() -> None:
 def test_strip_grammar_obs_removes_calls_keeps_imports(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
     original_code = (
-        "from .grammar_obs import grammar_obs, emit_grammar_status\n"
-        "\n"
-        "def hello():\n"
-        "    print('hello world')\n"
-        "    log.debug('debugging trace')\n"
-        "    grammar_obs('observation')\n"
-        "    _grammar_obs('internal observation')\n"
-        "    grammar_obs(\n"
-        "        'multi',\n"
-        "        a=1,\n"
-        "    )\n"
-        "    return 42\n"
+        "from .grammar_obs import grammar_obs, emit_grammar_status\n\ndef hello():\n    print('hello world')\n    log.debug('debugging trace')\n    grammar_obs('observation')\n    _grammar_obs('internal observation')\n    grammar_obs(\n        'multi',\n        a=1,\n    )\n    return 42\n"
     )
     test_file.write_text(original_code, encoding="utf-8")
 
@@ -90,10 +69,7 @@ def test_strip_production_code_alias(tmp_path: Path) -> None:
 
 def test_strip_grammar_obs_keeps_pass_when_needed(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "if True:\n"
-        "    grammar_obs('only stmt')\n"
-    )
+    original_code = "if True:\n    grammar_obs('only stmt')\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_grammar_obs_calls(str(tmp_path), dry_run=False)
@@ -120,19 +96,7 @@ def test_strip_multiline_grammar_obs_no_dangling_first_line(tmp_path: Path) -> N
     producing invalid Python. The fix uses 0-based ``first_idx``..``last_idx`` inclusive.
     """
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "def covered_span():\n"
-        "    before = 1\n"
-        "    grammar_obs(\n"
-        '        "do_proofreading_covered_span",\n'
-        '        doc_id="doc1",\n'
-        "        grammar_bcp47=\"en-US\",\n"
-        "        covered_end=42,\n"
-        "        sentence_count=2,\n"
-        "    )\n"
-        "    after = 2\n"
-        "    return after\n"
-    )
+    original_code = 'def covered_span():\n    before = 1\n    grammar_obs(\n        "do_proofreading_covered_span",\n        doc_id="doc1",\n        grammar_bcp47="en-US",\n        covered_end=42,\n        sentence_count=2,\n    )\n    after = 2\n    return after\n'
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_grammar_obs_calls(str(tmp_path), dry_run=False)
@@ -151,13 +115,7 @@ def test_strip_multiline_grammar_obs_no_dangling_first_line(tmp_path: Path) -> N
 def test_strip_grammar_obs_module_unchanged(tmp_path: Path) -> None:
     """grammar_obs-only strip leaves log.debug; production strip removes it."""
     test_file = tmp_path / "grammar_obs.py"
-    original_code = (
-        "import logging\n"
-        "log = logging.getLogger('writeragent.grammar')\n"
-        "\n"
-        "def grammar_obs(event: str, **fields):\n"
-        "    log.debug('[grammar] obs %s', event)\n"
-    )
+    original_code = "import logging\nlog = logging.getLogger('writeragent.grammar')\n\ndef grammar_obs(event: str, **fields):\n    log.debug('[grammar] obs %s', event)\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_grammar_obs_calls(str(tmp_path), dry_run=False)
@@ -208,12 +166,7 @@ def test_strip_log_debug_info_removes_levels_keeps_warning_error(tmp_path: Path)
 
 def test_strip_log_debug_info_sole_except_gets_pass(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "try:\n"
-        "    x = 1\n"
-        "except Exception:\n"
-        "    log.debug('only', exc_info=True)\n"
-    )
+    original_code = "try:\n    x = 1\nexcept Exception:\n    log.debug('only', exc_info=True)\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_log_debug_info_calls(str(tmp_path), dry_run=False)
@@ -226,13 +179,7 @@ def test_strip_log_debug_info_sole_except_gets_pass(tmp_path: Path) -> None:
 
 def test_strip_print_removes_calls(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "def hello():\n"
-        "    print('hello world')\n"
-        "    pprint(obj)\n"
-        "    log.warning('keep')\n"
-        "    return 1\n"
-    )
+    original_code = "def hello():\n    print('hello world')\n    pprint(obj)\n    log.warning('keep')\n    return 1\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_print_calls(str(tmp_path), dry_run=False)
@@ -249,13 +196,7 @@ def test_strip_print_keeps_logging_fallback_path(tmp_path: Path) -> None:
     """Keep-list: plugin/framework/logging.py prints survive print strip."""
     os.makedirs(tmp_path / "plugin" / "framework", exist_ok=True)
     test_file = tmp_path / "plugin" / "framework" / "logging.py"
-    original_code = (
-        "import sys\n"
-        "\n"
-        "def init_logging():\n"
-        "    print('OfficeAgent: init_logging failed', file=sys.stderr)\n"
-        "    log.debug('still stripped by log strip')\n"
-    )
+    original_code = "import sys\n\ndef init_logging():\n    print('OfficeAgent: init_logging failed', file=sys.stderr)\n    log.debug('still stripped by log strip')\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_print_calls(str(tmp_path), dry_run=False)
@@ -270,15 +211,7 @@ def test_strip_print_keeps_logging_fallback_path(tmp_path: Path) -> None:
 
 def test_strip_production_code_strips_debug_info_and_print(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "def f():\n"
-        "    print('p')\n"
-        "    log.debug('d')\n"
-        "    log.info('i')\n"
-        "    log.warning('w')\n"
-        "    grammar_obs('g')\n"
-        "    return 1\n"
-    )
+    original_code = "def f():\n    print('p')\n    log.debug('d')\n    log.info('i')\n    log.warning('w')\n    grammar_obs('g')\n    return 1\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_production_code(str(tmp_path), dry_run=False)
@@ -296,19 +229,9 @@ def test_strip_production_code_strips_debug_info_and_print(tmp_path: Path) -> No
 def test_strip_main_thread_only_decorators(tmp_path: Path) -> None:
     """decorators with main_thread_only are stripped successfully."""
     from scripts.strip_code import strip_main_thread_only_decorators
+
     test_file = tmp_path / "mock_context.py"
-    original_code = (
-        "from plugin.framework.thread_guard import main_thread_only\n"
-        "\n"
-        "@main_thread_only\n"
-        "def get_desktop():\n"
-        "    return 'desktop'\n"
-        "\n"
-        "@decorator_to_keep\n"
-        "@main_thread_only\n"
-        "async def get_active_document():\n"
-        "    return 'doc'\n"
-    )
+    original_code = "from plugin.framework.thread_guard import main_thread_only\n\n@main_thread_only\ndef get_desktop():\n    return 'desktop'\n\n@decorator_to_keep\n@main_thread_only\nasync def get_active_document():\n    return 'doc'\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_main_thread_only_decorators(str(tmp_path), dry_run=False)
@@ -353,13 +276,7 @@ def test_strip_deal_decorators_multiline_keeps_shim_import(tmp_path: Path) -> No
 
 def test_strip_deal_decorators_dry_run(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "from plugin.framework.deal_shim import deal\n"
-        "\n"
-        "@deal.post(lambda result: True)\n"
-        "def f():\n"
-        "    return 1\n"
-    )
+    original_code = "from plugin.framework.deal_shim import deal\n\n@deal.post(lambda result: True)\ndef f():\n    return 1\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_deal_decorators(str(tmp_path), dry_run=True)
@@ -369,14 +286,7 @@ def test_strip_deal_decorators_dry_run(tmp_path: Path) -> None:
 
 def test_strip_production_code_strips_deal(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "from plugin.framework.deal_shim import deal\n"
-        "\n"
-        "@deal.pre(lambda x: True)\n"
-        "def f(x):\n"
-        "    log.debug('d')\n"
-        "    return x\n"
-    )
+    original_code = "from plugin.framework.deal_shim import deal\n\n@deal.pre(lambda x: True)\ndef f(x):\n    log.debug('d')\n    return x\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_production_code(str(tmp_path), dry_run=False)
@@ -393,6 +303,7 @@ def test_strip_production_code_strips_deal(tmp_path: Path) -> None:
 def test_replace_thread_guard_implementation(tmp_path: Path) -> None:
     """thread_guard.py is overwritten with minimal no-op stubs."""
     from scripts.strip_code import replace_thread_guard_implementation
+
     os.makedirs(tmp_path / "plugin" / "framework", exist_ok=True)
     tg_file = tmp_path / "plugin" / "framework" / "thread_guard.py"
     tg_file.write_text("def assert_main_thread(what):\n    raise RuntimeError('heavy guard')\n", encoding="utf-8")
@@ -454,6 +365,7 @@ def test_strip_code_fails_on_syntax_error(tmp_path: Path) -> None:
     bad_file.parent.mkdir(parents=True)
     bad_file.write_text("def broken(:\n", encoding="utf-8")
     import pytest
+
     with pytest.raises(RuntimeError) as exc_info:
         strip_production_code(str(tmp_path), dry_run=False)
     assert "Failed stripping" in str(exc_info.value)
@@ -462,19 +374,7 @@ def test_strip_code_fails_on_syntax_error(tmp_path: Path) -> None:
 
 def test_strip_assert_removes_statements_and_compiles(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "assert True\n"
-        "\n"
-        "def check(x):\n"
-        "    assert x > 0, 'must be positive'\n"
-        "    y = x * 2\n"
-        "    assert y > x\n"
-        "    assert (\n"
-        "        y % 2 == 0\n"
-        "    ), 'must be even'\n"
-        "    assert 1; z = y + 1\n"
-        "    return z\n"
-    )
+    original_code = "assert True\n\ndef check(x):\n    assert x > 0, 'must be positive'\n    y = x * 2\n    assert y > x\n    assert (\n        y % 2 == 0\n    ), 'must be even'\n    assert 1; z = y + 1\n    return z\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_assert_statements(str(tmp_path), dry_run=False)
@@ -494,22 +394,7 @@ def test_strip_assert_removes_statements_and_compiles(tmp_path: Path) -> None:
 def test_strip_assert_keeps_pass_when_needed(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
     original_code = (
-        "def empty_func():\n"
-        "    assert 1 == 1\n"
-        "\n"
-        "def branch(x):\n"
-        "    if x:\n"
-        "        assert x > 0\n"
-        "    else:\n"
-        "        assert x <= 0\n"
-        "    try:\n"
-        "        assert x != 42\n"
-        "    except Exception:\n"
-        "        assert False\n"
-        "    if not x: assert True\n"
-        "    while False:\n"
-        "        assert False\n"
-        "        assert 0\n"
+        "def empty_func():\n    assert 1 == 1\n\ndef branch(x):\n    if x:\n        assert x > 0\n    else:\n        assert x <= 0\n    try:\n        assert x != 42\n    except Exception:\n        assert False\n    if not x: assert True\n    while False:\n        assert False\n        assert 0\n"
     )
     test_file.write_text(original_code, encoding="utf-8")
 
@@ -538,16 +423,7 @@ def test_strip_assert_dry_run(tmp_path: Path) -> None:
 
 def test_strip_production_code_strips_asserts(tmp_path: Path) -> None:
     test_file = tmp_path / "mock_file.py"
-    original_code = (
-        "from plugin.framework.deal_shim import deal\n"
-        "\n"
-        "@deal.pre(lambda x: x > 0)\n"
-        "def f(x):\n"
-        "    assert x > 0\n"
-        "    print('logging value', x)\n"
-        "    log.debug('debug value: %s', x)\n"
-        "    return x * 10\n"
-    )
+    original_code = "from plugin.framework.deal_shim import deal\n\n@deal.pre(lambda x: x > 0)\ndef f(x):\n    assert x > 0\n    print('logging value', x)\n    log.debug('debug value: %s', x)\n    return x * 10\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_production_code(str(tmp_path), dry_run=False)
@@ -568,16 +444,7 @@ def test_strip_production_code_compute_service_preserves_log_and_print(tmp_path:
     cs_dir = tmp_path / "compute_service"
     cs_dir.mkdir(parents=True)
     test_file = cs_dir / "server.py"
-    original_code = (
-        "from plugin.framework.deal_shim import deal\n"
-        "\n"
-        "@deal.pre(lambda x: x > 0)\n"
-        "def start_server(x):\n"
-        "    assert x > 0\n"
-        "    print('Starting CLI error fallback:', x)\n"
-        "    log.info('Starting Python Compute Service on port %d', x)\n"
-        "    return x\n"
-    )
+    original_code = "from plugin.framework.deal_shim import deal\n\n@deal.pre(lambda x: x > 0)\ndef start_server(x):\n    assert x > 0\n    print('Starting CLI error fallback:', x)\n    log.info('Starting Python Compute Service on port %d', x)\n    return x\n"
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_production_code(str(tmp_path), dry_run=False)

@@ -9,10 +9,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 
-from plugin.scripting.trusted_action_registry import (
-    TrustedActionWiring,
-    get_trusted_action_wiring,
-)
+from plugin.scripting.trusted_action_registry import TrustedActionWiring, get_trusted_action_wiring
 
 
 def test_all_trusted_action_wirings_resolve_and_match_heartbeat() -> None:
@@ -27,10 +24,7 @@ def test_all_trusted_action_wirings_resolve_and_match_heartbeat() -> None:
         assert callable(fn), f"{wiring.handler} is not callable"
         sig = inspect.signature(fn)
         has_heartbeat_param = "heartbeat_fn" in sig.parameters
-        assert has_heartbeat_param == wiring.supports_heartbeat, (
-            f"{wiring.domain} ({wiring.handler}) supports_heartbeat={wiring.supports_heartbeat} "
-            f"but heartbeat_fn in signature={has_heartbeat_param}"
-        )
+        assert has_heartbeat_param == wiring.supports_heartbeat, f"{wiring.domain} ({wiring.handler}) supports_heartbeat={wiring.supports_heartbeat} but heartbeat_fn in signature={has_heartbeat_param}"
 
 
 def test_get_trusted_action_wiring_unknown_domain() -> None:
@@ -89,14 +83,7 @@ def test_trusted_dispatch_import_does_not_load_host_worker() -> None:
         "sys.exit(0)\n"
     )
 
-    proc = subprocess.run(
-        [sys.executable, "-c", child_code],
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    proc = subprocess.run([sys.executable, "-c", child_code], cwd=repo_root, env=env, capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, f"Child failed (stdout={proc.stdout}, stderr={proc.stderr})"
 
 
@@ -159,12 +146,5 @@ def test_trusted_action_handlers_do_not_import_host_modules() -> None:
         "sys.exit(0)\n"
     )
 
-    proc = subprocess.run(
-        [sys.executable, "-c", child_code],
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    proc = subprocess.run([sys.executable, "-c", child_code], cwd=repo_root, env=env, capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, f"Child failed (stdout={proc.stdout}, stderr={proc.stderr})"

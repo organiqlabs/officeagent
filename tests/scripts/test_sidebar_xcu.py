@@ -26,16 +26,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ASSETS_DIR = _REPO_ROOT / "extension" / "assets"
 
 _SIDEBAR_XCUS = [
-    pytest.param(
-        _REPO_ROOT / "extension" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu",
-        "vnd.sun.star.extension://org.extension.writeragent/assets/",
-        id="writeragent",
-    ),
-    pytest.param(
-        _REPO_ROOT / "extension-core" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu",
-        "vnd.sun.star.extension://org.extension.librepy/assets/",
-        id="librepy",
-    ),
+    pytest.param(_REPO_ROOT / "extension" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu", "vnd.sun.star.extension://org.extension.writeragent/assets/", id="writeragent"),
+    pytest.param(_REPO_ROOT / "extension-core" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu", "vnd.sun.star.extension://org.extension.librepy/assets/", id="librepy"),
 ]
 
 

@@ -34,12 +34,7 @@ from plugin.calc.prompt_function import execute_prompt_addin  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-_PROMPT_SPEC = CalcFunctionSpec(
-    display_name="PROMPT",
-    programmatic_name="prompt",
-    description="Generates text using an LLM.",
-    arg_descriptions=("The prompt to send to the LLM.", "The system prompt to use.", "The model to use.", "The maximum number of tokens to generate."),
-)
+_PROMPT_SPEC = CalcFunctionSpec(display_name="PROMPT", programmatic_name="prompt", description="Generates text using an LLM.", arg_descriptions=("The prompt to send to the LLM.", "The system prompt to use.", "The model to use.", "The maximum number of tokens to generate."))
 
 try:
     from org.extension.writeragent.PromptFunction import (  # type: ignore

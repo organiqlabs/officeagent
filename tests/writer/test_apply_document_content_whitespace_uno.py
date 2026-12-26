@@ -24,12 +24,7 @@ def test_apply_document_content_search_matches_nbsp_uno(ctx, doc):
     cur = text.createTextCursor()
     text.insertString(cur, "Result figures)" + _NBSP + "by a judge, final.", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=["figures) BY A JUDGE"],
-        old_content="figures) by a judge",
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=["figures) BY A JUDGE"], old_content="figures) by a judge", target="search")
     assert res.get("status") == "ok", f"apply_content did not match the NBSP: {res}"
     body = doc.getText().getString()
     assert "BY A JUDGE" in body, f"replacement did not happen; text={body!r}"
@@ -44,13 +39,7 @@ def test_apply_document_content_all_matches_nbsp_uno(ctx, doc):
     cur = text.createTextCursor()
     text.insertString(cur, "foo" + _NBSP + "bar. And foo" + _NBSP + "bar again.", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=["REPLACED"],
-        old_content="foo bar",
-        target="search",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=["REPLACED"], old_content="foo bar", target="search", all_matches=True)
     assert res.get("status") == "ok", res
     assert "Replaced 2 occurrence(s)" in res.get("message", ""), res.get("message")
     body = doc.getText().getString()
@@ -66,13 +55,7 @@ def test_apply_document_content_all_matches_nbsp_preserving_uno(ctx, doc):
     cur = text.createTextCursor()
     text.insertString(cur, "alpha" + _NBSP + "beta. alpha" + _NBSP + "beta.", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=["ALPHA BETA"],
-        old_content="alpha beta",
-        target="search",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=["ALPHA BETA"], old_content="alpha beta", target="search", all_matches=True)
     assert res.get("status") == "ok", res
     assert "formatting preserved" in res.get("message", ""), res.get("message")
     body = doc.getText().getString()
@@ -89,13 +72,7 @@ def test_apply_document_content_all_matches_mixed_spaces_uno(ctx, doc):
     # Normal space in first phrase; NBSP in second — old_content matches only the NBSP one.
     text.insertString(cur, "phrase one here. phrase two" + _NBSP + "here.", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=["TWO"],
-        old_content="phrase two here",
-        target="search",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=["TWO"], old_content="phrase two here", target="search", all_matches=True)
     assert res.get("status") == "ok", res
     assert "Replaced 1 occurrence" in res.get("message", ""), res.get("message")
     body = doc.getText().getString()

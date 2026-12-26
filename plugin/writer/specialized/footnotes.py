@@ -17,41 +17,17 @@
 
 from typing import Any
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    get_string_without_tracked_deletions,
-    normalize_linebreaks,
-)
+from plugin.doc.text_helpers import TrackedDeletions, get_string_without_tracked_deletions, normalize_linebreaks
 from plugin.writer import write_report
-from plugin.writer.specialized_base import (
-    ToolWriterFootnoteBase,
-    enum_param,
-    index_error,
-)
+from plugin.writer.specialized_base import ToolWriterFootnoteBase, enum_param, index_error
 from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed
 from plugin.framework.i18n import _
 from plugin.writer.edit_review import EditReviewSession
-from plugin.writer.recorded_edit import (
-    flag_tracked,
-    flag_tracked_delete,
-    flag_unrejectable_style,
-    flag_untracked,
-    record_write,
-    review_recording_enabled,
-    run_in_undo_group,
-)
-from plugin.writer.edit_locks import (
-    clear_note_number_style_on_words,
-    plain_text_blockers,
-    refuse_form_field_in_ranges,
-)
+from plugin.writer.recorded_edit import flag_tracked, flag_tracked_delete, flag_unrejectable_style, flag_untracked, record_write, review_recording_enabled, run_in_undo_group
+from plugin.writer.edit_locks import clear_note_number_style_on_words, plain_text_blockers, refuse_form_field_in_ranges
 from plugin.writer.surgical_replace import record_preserve_replace
 from plugin.writer.record_changes import is_recording_changes
-from plugin.writer.replace_refusals import (
-    OWN_FORMAT_CHANGE_WARNING,
-    FormatChangeGuard,
-    unrecorded_replace_refusals,
-)
+from plugin.writer.replace_refusals import OWN_FORMAT_CHANGE_WARNING, FormatChangeGuard, unrecorded_replace_refusals
 from plugin.writer.search_find import occurrence_range_or_error
 from plugin.writer.search_options import LADDER_CASE_SENSITIVE_DESCRIPTION, explicit_case_sensitive
 from plugin.writer.styles import NO_CHAR_STYLE_NAME, ROOT_CHAR_STYLE, missing_style_error
@@ -60,12 +36,7 @@ from plugin.writer.target_resolver import require_selection_range
 
 NOTE_TYPES: list[str] = ["footnote", "endnote"]
 
-_NOTE_METHODS: dict[tuple[str, str], str] = {
-    ("footnote", "notes"): "getFootnotes",
-    ("endnote", "notes"): "getEndnotes",
-    ("footnote", "settings"): "getFootnoteSettings",
-    ("endnote", "settings"): "getEndnoteSettings",
-}
+_NOTE_METHODS: dict[tuple[str, str], str] = {("footnote", "notes"): "getFootnotes", ("endnote", "notes"): "getEndnotes", ("footnote", "settings"): "getFootnoteSettings", ("endnote", "settings"): "getEndnoteSettings"}
 
 
 def _note_api(doc: Any, note_type: str, kind: str) -> Any:
@@ -126,9 +97,7 @@ class FootnotesInsert(ToolWriterFootnoteBase):
 
         mode = None
         if has_search:
-            rng, err, mode = occurrence_range_or_error(
-                doc, insert_after, kwargs["occurrence"], case_sensitive=case_sensitive, subject="insert_after"
-            )
+            rng, err, mode = occurrence_range_or_error(doc, insert_after, kwargs["occurrence"], case_sensitive=case_sensitive, subject="insert_after")
             if err is not None:
                 err.update(mode.result_fields())
                 return err
@@ -174,11 +143,7 @@ def _note_text(deletions: TrackedDeletions, note: Any) -> str:
 class FootnotesList(ToolWriterFootnoteBase):
     name: str | None = "footnote_list"
     description: str = "Lists all existing footnotes or endnotes in the document, including their indices, labels (if custom), and text content. Use this index for editing or deleting. pending_deletion=true marks a note whose mark is inside a pending tracked deletion."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"note": enum_param(NOTE_TYPES, "Whether to list footnotes or endnotes.")},
-        "required": ["note"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"note": enum_param(NOTE_TYPES, "Whether to list footnotes or endnotes.")}, "required": ["note"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -214,11 +179,7 @@ _NOTE_INSERTION_REFUSAL = (
     "and only the rest is rewritten, or ask the user to turn Track Changes on so the rewrite is "
     "recorded beside it. Do not accept or reject the insertion yourself."
 )
-_NOTE_FORM_FIELD_REFUSAL = (
-    "This rewrite would strike a checkbox or drop-down in the note. Keep the shown glyph or "
-    "entry (\u2610, \u2612, or the chosen drop-down entry) and the words on each side of it "
-    "unchanged, so only the changed words are rewritten."
-)
+_NOTE_FORM_FIELD_REFUSAL = "This rewrite would strike a checkbox or drop-down in the note. Keep the shown glyph or entry (\u2610, \u2612, or the chosen drop-down entry) and the words on each side of it unchanged, so only the changed words are rewritten."
 
 
 class FootnotesEdit(ToolWriterFootnoteBase):
@@ -268,12 +229,7 @@ class FootnotesEdit(ToolWriterFootnoteBase):
                 # content it cannot rewrite in place is refused here.
                 blockers = plain_text_blockers(doc, note, include_shown_form_fields=False)
                 if blockers:
-                    return self._tool_error(
-                        "Cannot edit %s at index %d with footnote_edit because it contains more than plain text (%s). "
-                        "Report this so the text can be edited directly."
-                        % (note_type, index, ", ".join(blockers)),
-                        code="RICH_CONTENT_NOT_SUPPORTED",
-                    )
+                    return self._tool_error("Cannot edit %s at index %d with footnote_edit because it contains more than plain text (%s). Report this so the text can be edited directly." % (note_type, index, ", ".join(blockers)), code="RICH_CONTENT_NOT_SUPPORTED")
                 new_text = wanted
 
         session = EditReviewSession(doc, ctx.ctx, enabled=review_recording_enabled())
@@ -283,6 +239,7 @@ class FootnotesEdit(ToolWriterFootnoteBase):
             recording = is_recording_changes(doc)
             outcome: write_report.FormattingOutcome = write_report.FORMATTING_UNCHANGED
             if new_text is not None:
+
                 def _before_write(ranges: list[Any]) -> None:
                     if not recording:
                         for code in unrecorded_replace_refusals(doc, deletions, ranges):
@@ -295,15 +252,8 @@ class FootnotesEdit(ToolWriterFootnoteBase):
 
                 span = note.createTextCursor()
                 span.gotoEnd(True)
-                outcome = record_preserve_replace(
-                    session, doc, span, new_text, session.enabled, before_write=_before_write
-                )
-                write_report.raise_if_formatting_remapped(
-                    outcome,
-                    subject=f"{note_type} at index {index}",
-                    tool_name="footnote_edit",
-                    keep_hint="Keep the unchanged words exactly as footnote_list shows them so only the changed words are replaced,",
-                )
+                outcome = record_preserve_replace(session, doc, span, new_text, session.enabled, before_write=_before_write)
+                write_report.raise_if_formatting_remapped(outcome, subject=f"{note_type} at index {index}", tool_name="footnote_edit", keep_hint="Keep the unchanged words exactly as footnote_list shows them so only the changed words are replaced,")
                 clear_note_number_style_on_words(doc, note)
             if "label" in kwargs:
                 session.record_mutation(lambda: note.setLabel(kwargs["label"]))
@@ -314,38 +264,21 @@ class FootnotesEdit(ToolWriterFootnoteBase):
         except ToolExecutionError as e:
             return self._tool_error(str(e), code=e.code)
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Successfully edited {note_type} at index {index}.",
-        }
+        result: dict[str, Any] = {"status": "ok", "message": f"Successfully edited {note_type} at index {index}."}
         write_report.apply_formatting_outcome(result, outcome)
         if format_guard.own and outcome != write_report.FORMATTING_UNCHANGED:
             flag_unrejectable_style(result, OWN_FORMAT_CHANGE_WARNING)
         if recording and outcome != write_report.FORMATTING_UNCHANGED:
             flag_tracked(result)
         if "label" in kwargs and kwargs["label"] != old_label:
-            flag_untracked(
-                result,
-                doc,
-                _(
-                    "LibreOffice cannot record changing a note's custom mark as a tracked change, "
-                    "so the mark was changed directly and rejecting changes does not restore it (Ctrl+Z undoes it). Tell the user."
-                ),
-            )
+            flag_untracked(result, doc, _("LibreOffice cannot record changing a note's custom mark as a tracked change, so the mark was changed directly and rejecting changes does not restore it (Ctrl+Z undoes it). Tell the user."))
         return result
 
 
 class FootnotesDelete(ToolWriterFootnoteBase):
     name: str | None = "footnote_delete"
     description: str = "Deletes an existing footnote or endnote based on its index (from footnote_list)."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "note": enum_param(NOTE_TYPES, "Whether to delete a footnote or an endnote."),
-            "index": {"type": "integer", "description": "The 0-based index of the note to delete (from footnote_list)."},
-        },
-        "required": ["note", "index"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"note": enum_param(NOTE_TYPES, "Whether to delete a footnote or an endnote."), "index": {"type": "integer", "description": "The 0-based index of the note to delete (from footnote_list)."}}, "required": ["note", "index"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -364,83 +297,41 @@ class FootnotesDelete(ToolWriterFootnoteBase):
             result: dict[str, Any] = {"status": "ok"}
             flag_tracked_delete(result, f"{note_type} at index {index} is")
             return result
-        return self._tool_error(
-            f"Could not delete {note_type} at index {index}: it is still in the document.")
+        return self._tool_error(f"Could not delete {note_type} at index {index}: it is still in the document.")
 
 
 # Property sets from GetFootnoteSet() and GetEndnoteSet() in
 # sw/source/core/unocore/unosett.cxx.
-_ENDNOTE_SETTING_NAMES: tuple[str, ...] = (
-    "Prefix",
-    "Suffix",
-    "StartAt",
-    "NumberingType",
-    "CharStyleName",
-    "AnchorCharStyleName",
-    "PageStyleName",
-    "ParaStyleName",
-)
-_NOTE_SETTING_NAMES: dict[str, tuple[str, ...]] = {
-    "endnote": _ENDNOTE_SETTING_NAMES,
-    "footnote": _ENDNOTE_SETTING_NAMES
-    + ("BeginNotice", "EndNotice", "PositionEndOfDoc", "FootnoteCounting"),
-}
+_ENDNOTE_SETTING_NAMES: tuple[str, ...] = ("Prefix", "Suffix", "StartAt", "NumberingType", "CharStyleName", "AnchorCharStyleName", "PageStyleName", "ParaStyleName")
+_NOTE_SETTING_NAMES: dict[str, tuple[str, ...]] = {"endnote": _ENDNOTE_SETTING_NAMES, "footnote": _ENDNOTE_SETTING_NAMES + ("BeginNotice", "EndNotice", "PositionEndOfDoc", "FootnoteCounting")}
 _START_AT_MAX = 32768  # UNO StartAt is sal_Int16 offset 0..32767 (unosett.cxx WID_START_AT).
-_NOTE_STYLE_FAMILIES: dict[str, str] = {
-    "CharStyleName": "CharacterStyles",
-    "AnchorCharStyleName": "CharacterStyles",
-    "ParaStyleName": "ParagraphStyles",
-    "PageStyleName": "PageStyles",
-}
+_NOTE_STYLE_FAMILIES: dict[str, str] = {"CharStyleName": "CharacterStyles", "AnchorCharStyleName": "CharacterStyles", "ParaStyleName": "ParagraphStyles", "PageStyleName": "PageStyles"}
 
 
 def _root_char_style_error(prop_name: str, style_name: str) -> dict[str, Any]:
     return make_tool_error(
-        f"{prop_name} cannot use the root character style {style_name!r}; pass a named character style instead. "
-        "Call style_list with family='CharacterStyles' to see the available styles.",
+        f"{prop_name} cannot use the root character style {style_name!r}; pass a named character style instead. Call style_list with family='CharacterStyles' to see the available styles.",
         code="STYLE_NOT_FOUND",
         top_level={"updated_properties": []},
         hint="Call style_list with family=CharacterStyles.",
     )
 
 
-def _unkept_note_styles_error(
-    not_kept: list[tuple[str, str, str, Any]],
-    kept: list[str],
-) -> dict[str, Any]:
-    parts = [
-        f"LibreOffice did not keep style {requested!r} for {prop_name} (it is now {actual!r})"
-        for prop_name, _family, requested, actual in not_kept
-    ]
+def _unkept_note_styles_error(not_kept: list[tuple[str, str, str, Any]], kept: list[str]) -> dict[str, Any]:
+    parts = [f"LibreOffice did not keep style {requested!r} for {prop_name} (it is now {actual!r})" for prop_name, _family, requested, actual in not_kept]
     families = list(dict.fromkeys(family for _prop, family, _req, _act in not_kept))
     fam_hint = ", ".join(f"family='{f}'" for f in families)
-    reason = (
-        " LibreOffice lets a character style serve only one footnote or endnote setting; choose a different one."
-        if "CharacterStyles" in families
-        else ""
-    )
+    reason = " LibreOffice lets a character style serve only one footnote or endnote setting; choose a different one." if "CharacterStyles" in families else ""
     msg = f"{'; '.join(parts)}.{reason} Call style_list with {fam_hint} to see the available styles."
     if kept:
         msg = f"{msg} Updated: {', '.join(kept)}."
-    return make_tool_error(
-        msg,
-        code="STYLE_NOT_FOUND",
-        top_level={"updated_properties": kept},
-        hint=f"Call style_list with {fam_hint}.",
-    )
+    return make_tool_error(msg, code="STYLE_NOT_FOUND", top_level={"updated_properties": kept}, hint=f"Call style_list with {fam_hint}.")
 
 
 class FootnotesSettingsGet(ToolWriterFootnoteBase):
     name: str | None = "footnote_get_settings"
-    description: str = (
-        "Gets the current formatting and numbering settings for footnotes or endnotes. "
-        "These include prefix, suffix, starting number (StartAt is the 1-based number shown on the first note), and styles."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"note": enum_param(NOTE_TYPES, "Whether to get settings for footnotes or endnotes.")},
-        "required": ["note"],
-    }
+    description: str = "Gets the current formatting and numbering settings for footnotes or endnotes. These include prefix, suffix, starting number (StartAt is the 1-based number shown on the first note), and styles."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"note": enum_param(NOTE_TYPES, "Whether to get settings for footnotes or endnotes.")}, "required": ["note"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -458,22 +349,12 @@ class FootnotesSettingsGet(ToolWriterFootnoteBase):
 
 class FootnotesSettingsUpdate(ToolWriterFootnoteBase):
     name: str | None = "footnote_update_settings"
-    description: str = (
-        "Updates the formatting and numbering settings for footnotes or endnotes. "
-        "You can specify which properties to change (e.g., Prefix, Suffix, StartAt, NumberingType). "
-        "StartAt is the 1-based number shown on the first note (1 starts numbering at 1)."
-    )
+    description: str = "Updates the formatting and numbering settings for footnotes or endnotes. You can specify which properties to change (e.g., Prefix, Suffix, StartAt, NumberingType). StartAt is the 1-based number shown on the first note (1 starts numbering at 1)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "note": enum_param(NOTE_TYPES, "Whether to update settings for footnotes or endnotes."),
-            "properties": {
-                "type": "object",
-                "description": (
-                    "A dictionary of properties to update (e.g., {'Prefix': '[', 'Suffix': ']', 'StartAt': 1}). "
-                    "StartAt is 1-based (the displayed first note number)."
-                ),
-            },
+            "properties": {"type": "object", "description": ("A dictionary of properties to update (e.g., {'Prefix': '[', 'Suffix': ']', 'StartAt': 1}). StartAt is 1-based (the displayed first note number).")},
         },
         "required": ["note", "properties"],
     }
@@ -488,20 +369,12 @@ class FootnotesSettingsUpdate(ToolWriterFootnoteBase):
         if unknown:
             bad = ", ".join(repr(name) for name in unknown)
             allowed = ", ".join(valid_names)
-            return self._tool_error(
-                f"Unknown {note_type} setting(s): {bad}. Valid properties: {allowed}.",
-                code="INVALID_PARAM",
-                top_level={"updated_properties": []},
-            )
+            return self._tool_error(f"Unknown {note_type} setting(s): {bad}. Valid properties: {allowed}.", code="INVALID_PARAM", top_level={"updated_properties": []})
 
         if "StartAt" in props_to_update:
             start_at = props_to_update["StartAt"]
             if isinstance(start_at, bool) or not isinstance(start_at, int) or not (1 <= start_at <= _START_AT_MAX):
-                return self._tool_error(
-                    f"StartAt must be an integer between 1 and {_START_AT_MAX} (the displayed first note number).",
-                    code="INVALID_PARAM",
-                    top_level={"updated_properties": []},
-                )
+                return self._tool_error(f"StartAt must be an integer between 1 and {_START_AT_MAX} (the displayed first note number).", code="INVALID_PARAM", top_level={"updated_properties": []})
 
         doc = ctx.doc
         settings = _note_api(doc, note_type, "settings")
@@ -527,22 +400,13 @@ class FootnotesSettingsUpdate(ToolWriterFootnoteBase):
             # Non-string and blank names must not reach missing_style_error / close_style_names
             # (non-strings lack .lower(), and "" matches every style name as a prefix).
             if not isinstance(prop_val, str) or not prop_val.strip():
-                return make_tool_error(
-                    f"Style {prop_val!r} is not a valid {family} style for {prop_name}. "
-                    f"Call style_list with family='{family}' to see the available styles.",
-                    code="STYLE_NOT_FOUND",
-                    top_level={"updated_properties": []},
-                    hint=f"Call style_list with family={family}.",
-                )
+                return make_tool_error(f"Style {prop_val!r} is not a valid {family} style for {prop_name}. Call style_list with family='{family}' to see the available styles.", code="STYLE_NOT_FOUND", top_level={"updated_properties": []}, hint=f"Call style_list with family={family}.")
             if style_families is None:
                 style_families = doc.getStyleFamilies()
             style_family = style_families.getByName(family)
             if not style_family.hasByName(prop_val):
                 err = missing_style_error(self, prop_val, family, style_family)
-                err["message"] = (
-                    f"{prop_name}: {err['message']} "
-                    f"Call style_list with family='{family}' to see the available styles."
-                )
+                err["message"] = f"{prop_name}: {err['message']} Call style_list with family='{family}' to see the available styles."
                 err["updated_properties"] = []
                 return err
             expected_name = style_family.getByName(prop_val).getName()

@@ -17,6 +17,7 @@ backend (``set_fallback_ctx``). Each queued ``call`` activates that caller's
 document on the backend desktop so ``host_rpc`` / ``get_active_document`` see it.
 The warm-child pipe lock (``WarmChild._io_lock``) still serializes a whole script.
 """
+
 from __future__ import annotations
 
 import glob
@@ -38,11 +39,7 @@ from oracles import LO_ALT_RENDERING
 # Sentinel for "no fallback installed yet" (``None`` is a real previous value).
 _FALLBACK_UNSET: Any = object()
 
-FACTORY_URLS = {
-    "writer": "private:factory/swriter",
-    "draw": "private:factory/sdraw",
-    "calc": "private:factory/scalc",
-}
+FACTORY_URLS = {"writer": "private:factory/swriter", "draw": "private:factory/sdraw", "calc": "private:factory/scalc"}
 
 
 def _repo_root() -> str:
@@ -60,11 +57,7 @@ def ensure_plugin_manifest(root: str | None = None) -> None:
     root = root or _repo_root()
     if os.path.isfile(os.path.join(root, "plugin", "_manifest.py")):
         return
-    subprocess.run(
-        [sys.executable, os.path.join(root, "scripts", "generate_manifest.py")],
-        check=True,
-        cwd=root,
-    )
+    subprocess.run([sys.executable, os.path.join(root, "scripts", "generate_manifest.py")], check=True, cwd=root)
 
 
 def _rebind_config_schema_if_empty() -> None:
@@ -82,18 +75,13 @@ def _rebind_config_schema_if_empty() -> None:
     config_schema.set_manifest_modules(manifest.MODULES)
 
 
-
 def _ensure_lo_python_path() -> None:
-    lo_paths = [
-        "/usr/lib/python3.14/site-packages",
-        "/usr/lib/libreoffice/program",
-    ]
+    lo_paths = ["/usr/lib/python3.14/site-packages", "/usr/lib/libreoffice/program"]
     for base in ("/usr/lib/python3*/dist-packages", "/usr/lib/python3*/site-packages"):
         lo_paths.extend(glob.glob(base))
     for p in lo_paths:
         if p not in sys.path and os.path.exists(p):
             sys.path.append(p)
-
 
 
 class LOBackend:
@@ -199,21 +187,7 @@ class LOBackend:
         log_file = tempfile.NamedTemporaryFile(prefix="wa-eval-soffice-", suffix=".log", mode="wb", delete=False)
         self.log_path = log_file.name
         try:
-            proc = subprocess.Popen(
-                [
-                    soffice,
-                    "--headless",
-                    "--nologo",
-                    "--nodefault",
-                    "--norestore",
-                    "--nolockcheck",
-                    "--nofirststartwizard",
-                    f"-env:UserInstallation={user_url}",
-                    accept,
-                ],
-                stdout=log_file,
-                stderr=log_file,
-            )
+            proc = subprocess.Popen([soffice, "--headless", "--nologo", "--nodefault", "--norestore", "--nolockcheck", "--nofirststartwizard", f"-env:UserInstallation={user_url}", accept], stdout=log_file, stderr=log_file)
         finally:
             log_file.close()
         print(f"headless soffice log: {self.log_path}", flush=True)
@@ -223,9 +197,7 @@ class LOBackend:
             from com.sun.star.connection import NoConnectException
 
             local_ctx = uno.getComponentContext()
-            resolver = local_ctx.ServiceManager.createInstanceWithContext(
-                "com.sun.star.bridge.UnoUrlResolver", local_ctx
-            )
+            resolver = local_ctx.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local_ctx)
             url = f"uno:pipe,name={pipe_name};urp;StarOffice.ComponentContext"
             deadline = time.time() + 20
             while time.time() < deadline:
@@ -256,10 +228,7 @@ class LOBackend:
             try:
                 import uno  # noqa: F401
             except ImportError as exc:
-                raise ImportError(
-                    "Could not find officehelper or uno. Are you sure LibreOffice is installed? "
-                    "You may need to run make ensure-uno or install python3-uno."
-                ) from exc
+                raise ImportError("Could not find officehelper or uno. Are you sure LibreOffice is installed? You may need to run make ensure-uno or install python3-uno.") from exc
 
         root = _repo_root()
         ensure_plugin_manifest(root)
@@ -325,11 +294,7 @@ class LOBackend:
         # Shared bridge across model workers: if soffice already exited, every
         # sibling would see "Binary URP bridge already disposed". Fail clearly.
         # ``stop`` passes skip_office_check so ``_cleanup`` still queues and joins.
-        if (
-            not skip_office_check
-            and self.proc is not None
-            and self.proc.poll() is not None
-        ):
+        if not skip_office_check and self.proc is not None and self.proc.poll() is not None:
             self.retained_log = True
             log_detail = ""
             if self.log_path:
@@ -342,10 +307,7 @@ class LOBackend:
                 except OSError:
                     pass
                 log_detail = f" (log: {self.log_path}){tail}"
-            raise RuntimeError(
-                f"headless soffice exited (code={self.proc.returncode}){log_detail}; "
-                "URP bridge is gone — stop the multi-model run or restart LOBackend"
-            )
+            raise RuntimeError(f"headless soffice exited (code={self.proc.returncode}){log_detail}; URP bridge is gone — stop the multi-model run or restart LOBackend")
         if self.thread is not None and threading.get_ident() == self.thread.ident:
             return func(*args, **kwargs)
         caller_tid = threading.get_ident()
@@ -503,6 +465,7 @@ def _build_fixture(fixture: str) -> None:
     from toc_fixture import TOC_FIXTURE_ID, build_toc_fixture
 
     if fixture == TOC_FIXTURE_ID:
+
         def _do():
             doc = default_backend.acquire_document("writer")
             build_toc_fixture(doc, lambda name, args: _execute_lo_tool_impl(name, args))
@@ -561,11 +524,7 @@ def get_content_as_html() -> str:
             from plugin.app import get_tools
 
             ctx = _tool_ctx(doc, "writer")
-            res = get_tools().execute_unguarded(
-                "get_content",
-                ctx,
-                scope="full",
-            )
+            res = get_tools().execute_unguarded("get_content", ctx, scope="full")
             if isinstance(res, dict) and res.get("status") == "ok":
                 return _compact_writer_html(res.get("content", "") or "")
             return ""
@@ -608,11 +567,7 @@ def _read_sheet_cells(doc) -> tuple[list[list[Any]], dict[str, str]]:
     return grid, formulas
 
 
-def _execute_lo_tool_impl(
-    name: str,
-    args: dict[str, Any],
-    python_tool_domain: str | None = None,
-) -> str:
+def _execute_lo_tool_impl(name: str, args: dict[str, Any], python_tool_domain: str | None = None) -> str:
     """Run one production tool on the LO thread. Used by unit tests with mocks.
 
     ``python_tool_domain`` is the inner ``python_delegate_domains`` allowlist
@@ -632,13 +587,7 @@ def _execute_lo_tool_impl(
     return json.dumps(res, ensure_ascii=False)
 
 
-def execute_lo_tool(
-    name: str,
-    args: dict[str, Any],
-    *,
-    verbose: bool = False,
-    python_tool_domain: str | None = None,
-) -> str:
+def execute_lo_tool(name: str, args: dict[str, Any], *, verbose: bool = False, python_tool_domain: str | None = None) -> str:
     if verbose:
         print(f"  [Tool] {name} {args}", flush=True)
     out = default_backend.call(_execute_lo_tool_impl, name, args, python_tool_domain)
@@ -670,17 +619,7 @@ def get_calc_export() -> str:
         summary = get_tools().execute_unguarded("get_sheet_summary", ctx)
         grid, formulas = _read_sheet_cells(doc)
         headers = grid[0] if grid else []
-        payload = {
-            "status": "ok",
-            "snapshot": True,
-            "sheet": "Sheet1",
-            "summary": summary,
-            "headers": headers,
-            "grid": grid,
-            "rows": grid,
-            "formulas": formulas,
-            "row_count": len(grid),
-        }
+        payload = {"status": "ok", "snapshot": True, "sheet": "Sheet1", "summary": summary, "headers": headers, "grid": grid, "rows": grid, "formulas": formulas, "row_count": len(grid)}
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
     return default_backend.call(_do)

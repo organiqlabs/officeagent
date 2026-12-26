@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Docling backend for trusted vision helpers — unified OCR/layout/table pipeline."""
+
 from __future__ import annotations
 
 import importlib
@@ -86,13 +87,9 @@ def _installed_ocr_backend(name: str) -> tuple[OcrBackend, str]:
     """Return (row, program) for *name*; raise OcrBackendError when unknown, on the wrong platform, or when its modules/program are missing or broken."""
     row = OCR_BACKENDS.get(name)
     if row is None:
-        raise OcrBackendError(
-            f"Unknown ocr_backend {name!r}; expected one of: {', '.join(sorted(OCR_BACKENDS))}"
-        )
+        raise OcrBackendError(f"Unknown ocr_backend {name!r}; expected one of: {', '.join(sorted(OCR_BACKENDS))}")
     if row.sys_platform and sys.platform != row.sys_platform:
-        raise OcrBackendError(
-            f"OCR backend {name!r} does not run on this system (the Python venv reports {sys.platform!r}). {row.install_hint}"
-        )
+        raise OcrBackendError(f"OCR backend {name!r} does not run on this system (the Python venv reports {sys.platform!r}). {row.install_hint}")
     missing: list[str] = []
     broken: list[str] = []
     for entry in row.modules:
@@ -108,13 +105,9 @@ def _installed_ocr_backend(name: str) -> tuple[OcrBackend, str]:
     if row.programs and not program:
         missing.append(row.programs[0])
     if missing:
-        raise OcrBackendError(
-            f"OCR backend {name!r} needs {', '.join(missing)}, which is not installed for the Python venv. {row.install_hint}"
-        )
+        raise OcrBackendError(f"OCR backend {name!r} needs {', '.join(missing)}, which is not installed for the Python venv. {row.install_hint}")
     if broken:
-        raise OcrBackendError(
-            f"OCR backend {name!r} was found but cannot start: {'; '.join(broken)}. {row.install_hint}"
-        )
+        raise OcrBackendError(f"OCR backend {name!r} was found but cannot start: {'; '.join(broken)}. {row.install_hint}")
     return row, program
 
 
@@ -136,22 +129,14 @@ def _check_docling_version() -> None:
         except importlib.metadata.PackageNotFoundError:
             continue
         if docling_too_old(installed):
-            raise DoclingApiMismatchError(
-                f"Docling {installed} is installed, but OfficeAgent Vision needs Docling "
-                "%d.%d or newer. Upgrade it in the Settings → Python venv: " % DOCLING_MIN_VERSION
-                + f'pip install -U "{DOCLING_REQUIREMENT}"'
-            )
+            raise DoclingApiMismatchError(f"Docling {installed} is installed, but OfficeAgent Vision needs Docling %d.%d or newer. Upgrade it in the Settings → Python venv: " % DOCLING_MIN_VERSION + f'pip install -U "{DOCLING_REQUIREMENT}"')
         return
 
 
 _OCRMAC_RECOGNITION = ("accurate", "fast")  # OcrMacOptions.recognition values ocrmac accepts
 
 # Maps user-facing quality ("fast" | "balanced" | "accurate") to (rapidocr_model_size, ocrmac_recognition).
-_QUALITY_MAP: dict[str, tuple[str, str]] = {
-    "fast": ("tiny", "fast"),
-    "balanced": ("small", "accurate"),
-    "accurate": ("medium", "accurate"),
-}
+_QUALITY_MAP: dict[str, tuple[str, str]] = {"fast": ("tiny", "fast"), "balanced": ("small", "accurate"), "accurate": ("medium", "accurate")}
 
 _RAPIDOCR_BOX_THRESH_MIN = 0.3
 _RAPIDOCR_BOX_THRESH_MAX = 0.5
@@ -184,6 +169,7 @@ def _is_japanese_ocr_lang(lang: tuple[str, ...]) -> bool:
 @dataclass(frozen=True, slots=True)
 class DoclingPipelineParams:
     """Normalized pipeline parameters parsed once for cache key and options application."""
+
     backend: str
     lang: tuple[str, ...]
     input_format: str
@@ -193,8 +179,8 @@ class DoclingPipelineParams:
     full_page_ocr: bool
     document_timeout: float
     artifacts_path: str
-    rapidocr_model_size: str        # "tiny" | "small" | "medium"; Docling validates
-    ocrmac_recognition: str         # "accurate" | "fast"; validated in from_params
+    rapidocr_model_size: str  # "tiny" | "small" | "medium"; Docling validates
+    ocrmac_recognition: str  # "accurate" | "fast"; validated in from_params
 
     @classmethod
     def from_params(cls, params: dict[str, Any], *, input_format: str = "image") -> DoclingPipelineParams:
@@ -249,10 +235,7 @@ def _resolve_ocr_options(norm: DoclingPipelineParams) -> Any:
     row, program = _installed_ocr_backend(norm.backend)
     pipeline_options_mod = importlib.import_module("docling.datamodel.pipeline_options")
     ocr_mode = pipeline_options_mod.OcrMode
-    kwargs: dict[str, Any] = {
-        "lang": list(norm.lang),
-        "mode": ocr_mode.FULL_PAGE if norm.full_page_ocr else ocr_mode.DEFAULT,
-    }
+    kwargs: dict[str, Any] = {"lang": list(norm.lang), "mode": ocr_mode.FULL_PAGE if norm.full_page_ocr else ocr_mode.DEFAULT}
     if row.threshold_field:
         kwargs[row.threshold_field] = norm.text_score
     # Engine-only fields are added only for their own engine, because the other OcrOptions classes forbid extra fields.
@@ -340,10 +323,7 @@ def _get_docling_converter(norm: DoclingPipelineParams) -> Any:
     else:
         format_option_cls = converter_mod.ImageFormatOption
         allowed = input_format_enum.IMAGE
-    converter = document_converter_cls(
-        allowed_formats=[allowed],
-        format_options={allowed: format_option_cls(pipeline_options=pipeline_options)},
-    )
+    converter = document_converter_cls(allowed_formats=[allowed], format_options={allowed: format_option_cls(pipeline_options=pipeline_options)})
     _converter_cache.clear()
     _converter_cache[norm] = converter
     return converter
@@ -409,9 +389,7 @@ def prov_bbox_to_xywh(prov: Any, *, page_height: float | None = None) -> list[in
     return bbox_to_xywh(bbox, page_height=page_height)
 
 
-def _map_docling_document(
-    document: Any,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+def _map_docling_document(document: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     """Export document dict once and map text regions, structure blocks, tables, and text parts."""
     doc_dict: dict[str, Any] = {}
     try:
@@ -501,14 +479,7 @@ def export_docling_to_html(document: Any) -> str:
         # formula_to_mathml=True (Docling default): FormulaItem LaTeX → <math>
         # so Writer can create native Math objects. Leftover $$…$$ is converted
         # later in prepare_html_for_lo_import.
-        raw = str(
-            document.export_to_html(
-                image_mode=image_ref_mode.PLACEHOLDER,
-                formula_to_mathml=True,
-                split_page_view=False,
-            )
-            or ""
-        )
+        raw = str(document.export_to_html(image_mode=image_ref_mode.PLACEHOLDER, formula_to_mathml=True, split_page_view=False) or "")
         return prepare_html_for_lo_import(raw)
     log.warning("Docling document %r lacks export_to_html; returning empty HTML", type(document).__name__)
     return ""
@@ -523,47 +494,25 @@ def _docling_error(exc: Exception, helper: str) -> dict[str, Any]:
     # does not suit Nemotron. Reporting them as OCR_BACKEND_UNAVAILABLE keeps them out of the
     # DOCLING_UNAVAILABLE arm, so no Paddle fallback runs.
     if isinstance(exc, (ImportError, RuntimeError)):
-        backend = next(
-            (
-                bid
-                for bid, row in OCR_BACKENDS.items()
-                if row.startup_errors and str(exc).startswith(row.startup_errors)
-            ),
-            "",
-        )
+        backend = next((bid for bid, row in OCR_BACKENDS.items() if row.startup_errors and str(exc).startswith(row.startup_errors)), "")
         if backend:
             cause = exc.__cause__ or exc.__context__ or exc
             if str(exc).startswith("Apple Vision did not report any recognition language"):
                 detail = f"{exc} ({cause})" if cause is not exc else str(exc)
             else:
                 detail = f"{str(cause).rstrip('.')}. {OCR_BACKENDS[backend].install_hint}"
-            return error_result(
-                "OCR_BACKEND_UNAVAILABLE",
-                f"OCR backend {backend!r} was found but cannot start: {detail}",
-                helper=helper,
-            )
+            return error_result("OCR_BACKEND_UNAVAILABLE", f"OCR backend {backend!r} was found but cannot start: {detail}", helper=helper)
     if isinstance(exc, ImportError):
         if is_css_inline_import_error(exc):
             return css_inline_unavailable_result(helper)
         root_msg = root_exception_message(exc)
         return error_result(
-            "DOCLING_UNAVAILABLE",
-            (
-                f"Docling failed to load in the vision worker: {root_msg}. "
-                "Settings → Python → Test checks `import docling.document_converter` (not just docling). "
-                f"Install/repair in your venv: {_DOCLING_INSTALL_CMD}"
-            ),
-            helper=helper,
-            details={"import_error": root_msg},
+            "DOCLING_UNAVAILABLE", (f"Docling failed to load in the vision worker: {root_msg}. Settings → Python → Test checks `import docling.document_converter` (not just docling). Install/repair in your venv: {_DOCLING_INSTALL_CMD}"), helper=helper, details={"import_error": root_msg}
         )
     # FileNotFoundError covers absent files; RapidOCR raises rapidocr.utils.download_file.DownloadFileException
     # (a plain Exception) when a first-use download fails, and it is matched by name so RapidOCR is not imported.
     if isinstance(exc, FileNotFoundError) or type(exc).__name__ == "DownloadFileException":
-        return error_result(
-            "OCR_MODELS_MISSING",
-            f"Model files for OCR are missing: {exc}\nDownload them with docling-tools models download -o <folder>, or clear vision.artifacts_path and go online so they download on first use.",
-            helper=helper,
-        )
+        return error_result("OCR_MODELS_MISSING", f"Model files for OCR are missing: {exc}\nDownload them with docling-tools models download -o <folder>, or clear vision.artifacts_path and go online so they download on first use.", helper=helper)
     # OcrBackendError subclasses ValueError, so it is matched before the INVALID_PARAM arm.
     if isinstance(exc, OcrBackendError):
         return error_result("OCR_BACKEND_UNAVAILABLE", str(exc), helper=helper)
@@ -573,12 +522,7 @@ def _docling_error(exc: Exception, helper: str) -> dict[str, Any]:
     # has no model for a requested language; its message lists the supported iso: tags. Matched by name so
     # this module never imports Docling just to map an error; getattr keeps pyright happy on Exception.
     if type(exc).__name__ == "OcrLanguageNotSupportedError":
-        return error_result(
-            "OCR_LANGUAGE_UNSUPPORTED",
-            str(exc),
-            helper=helper,
-            details={"language": getattr(exc, "language", ""), "engine": getattr(exc, "engine", "")},
-        )
+        return error_result("OCR_LANGUAGE_UNSUPPORTED", str(exc), helper=helper, details={"language": getattr(exc, "language", ""), "engine": getattr(exc, "engine", "")})
     # RapidOCR has no PP-OCRv6 checkpoint at the chosen rapidocr_model_size for this language (tiny has no
     # Japanese model). Docling raises docling.exceptions.RapidOcrModelSizeNotSupportedError, a RuntimeError,
     # from RapidOcrModel.__init__ (_validate_rapidocr_model_size); it is a bad setting, so report INVALID_PARAM.
@@ -590,10 +534,7 @@ def _docling_error(exc: Exception, helper: str) -> dict[str, Any]:
     return error_result("VISION_ERROR", str(exc), helper=helper)
 
 
-def _run_docling_conversion(
-    image: Any,
-    params: dict[str, Any],
-) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+def _run_docling_conversion(image: Any, params: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     document = _convert_image_bytes(image, params)
     html = export_docling_to_html(document)
     regions, blocks, tables, text_parts = _map_docling_document(document)
@@ -618,15 +559,7 @@ def extract_text(image: Any, params: dict[str, Any]) -> dict[str, Any]:
     metrics = _metrics_base(params, image)
     metrics.update({"line_count": len(regions) or len(full_text.splitlines()), "table_count": len(tables)})
 
-    return ok_result(
-        helper,
-        html=html,
-        full_text=full_text,
-        regions=regions,
-        tables=tables,
-        metrics=metrics,
-        warnings=warnings,
-    )
+    return ok_result(helper, html=html, full_text=full_text, regions=regions, tables=tables, metrics=metrics, warnings=warnings)
 
 
 def extract_structure(image: Any, params: dict[str, Any]) -> dict[str, Any]:
@@ -644,15 +577,7 @@ def extract_structure(image: Any, params: dict[str, Any]) -> dict[str, Any]:
     metrics = _metrics_base(params, image)
     metrics.update({"block_count": len(blocks), "table_count": len(tables)})
 
-    return ok_result(
-        helper,
-        html=html,
-        full_text=full_text,
-        blocks=blocks,
-        tables=tables,
-        metrics=metrics,
-        warnings=warnings,
-    )
+    return ok_result(helper, html=html, full_text=full_text, blocks=blocks, tables=tables, metrics=metrics, warnings=warnings)
 
 
 def load_models(params: dict[str, Any]) -> dict[str, Any]:

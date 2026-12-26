@@ -12,15 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.sub_agent_tools import (
-    SubAgentSessionToolBase,
-    collect_sub_agent_tools,
-    get_sub_agent_instructions,
-)
-from plugin.framework.errors import (
-    DocumentDisposedError,
-    WriterAgentException,
-)
+from plugin.chatbot.sub_agent_tools import SubAgentSessionToolBase, collect_sub_agent_tools, get_sub_agent_instructions
+from plugin.framework.errors import DocumentDisposedError, WriterAgentException
 from plugin.framework.tool import ToolBase, ToolContext
 
 
@@ -235,11 +228,7 @@ class TestSubagentCollector:
 
 class TestPromptToolMatching:
     def test_sub_agent_instructions_prompt_tool_matching(self):
-        from plugin.framework.prompts import (
-            APPLY_DOCUMENT_TARGET_RULES,
-            SUB_AGENT_HTML_CONTENT_RULES,
-            WRITER_REVIEW_MODES_RULES,
-        )
+        from plugin.framework.prompts import APPLY_DOCUMENT_TARGET_RULES, SUB_AGENT_HTML_CONTENT_RULES, WRITER_REVIEW_MODES_RULES
 
         html_rules = SUB_AGENT_HTML_CONTENT_RULES.strip()
         target_rules = APPLY_DOCUMENT_TARGET_RULES.strip()
@@ -278,12 +267,7 @@ def test_collect_writing_tools_merges_doc_research_reads():
     registry.register(WriteDocumentSection())
     registry.register(ListNearbyFiles())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "writing_plan")}
     assert "writing_plan_search_web" in names
     assert "writing_plan_write_section" in names
@@ -300,12 +284,7 @@ def test_collect_writing_tools_excludes_specialized_workflow_finished():
     registry.register(WriteDocumentSection())
     registry.register(SpecializedWorkflowFinished())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "writing_plan")}
     assert "writing_plan_search_web" in names
     assert "writing_plan_write_section" in names

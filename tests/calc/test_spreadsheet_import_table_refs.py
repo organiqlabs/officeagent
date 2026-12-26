@@ -56,7 +56,7 @@ def test_a_table_formula_converts():
     model = SheetModel("Januar", "A1:D9", cells, tables=TABLES)
     output, report = build_converted_output_model(model, vectorize=False)
     assert report.converted == ["D9"]
-    assert output["D9"] == '=PY("if calc.eq(data, \'Yes\'):\n\t1\nelse:\n\t0";C9)'
+    assert output["D9"] == "=PY(\"if calc.eq(data, 'Yes'):\n\t1\nelse:\n\t0\";C9)"
 
 
 @pytest.mark.parametrize("formula", ["=SUM(T[[#Headers];[x]])", "=SUM($E$8:T[[#This Row];[x]])"])
@@ -69,12 +69,6 @@ def test_document_tables_reads_the_header_row():
     header = SimpleNamespace(getDataArray=lambda: (("Datum", 2024.0),))
     sheet = SimpleNamespace(getName=lambda: "S", getCellRangeByPosition=lambda *_args: header)
     area = SimpleNamespace(Sheet=0, StartColumn=1, StartRow=2, EndColumn=2, EndRow=9)
-    ranges = {
-        "Tab": SimpleNamespace(ContainsHeader=True, getDataArea=lambda: area),
-        "Plain": SimpleNamespace(ContainsHeader=False, getDataArea=lambda: area),
-    }
-    doc = SimpleNamespace(
-        DatabaseRanges=SimpleNamespace(getElementNames=lambda: list(ranges), getByName=ranges.__getitem__),
-        getSheets=lambda: SimpleNamespace(getByIndex=lambda _i: sheet),
-    )
+    ranges = {"Tab": SimpleNamespace(ContainsHeader=True, getDataArea=lambda: area), "Plain": SimpleNamespace(ContainsHeader=False, getDataArea=lambda: area)}
+    doc = SimpleNamespace(DatabaseRanges=SimpleNamespace(getElementNames=lambda: list(ranges), getByName=ranges.__getitem__), getSheets=lambda: SimpleNamespace(getByIndex=lambda _i: sheet))
     assert document_tables(doc) == {"TAB": TableArea("S", 1, 2, 9, ("DATUM", "2024"))}

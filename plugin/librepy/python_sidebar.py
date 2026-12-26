@@ -12,13 +12,7 @@ from typing import Any, Callable
 
 from plugin.calc.navigation import navigate_to_cell
 from plugin.calc.python.cell_discovery import PythonCellInfo, list_python_cells_in_doc
-from plugin.calc.python.diagnostics import (
-    DiagnosticEntry,
-    DiagnosticFilter,
-    diagnostics_detail_text,
-    diagnostics_workbook_key,
-    get_diagnostics_store,
-)
+from plugin.calc.python.diagnostics import DiagnosticEntry, DiagnosticFilter, diagnostics_detail_text, diagnostics_workbook_key, get_diagnostics_store
 from plugin.chatbot.dialogs import get_optional as get_optional_control, set_control_text, set_control_visible, translate_dialog
 from plugin.framework.config import configured_venv_path
 from plugin.framework.i18n import _
@@ -49,15 +43,8 @@ _RIGHT_MARGIN = 12
 _MIN_FLEX_HEIGHT = 16
 _FLEX_CONTROLS = ("status", "cells_list", "diag_list", "diag_detail")
 # Calc =PY() browser; hidden in Writer so the header + venv status remain.
-_CALC_ONLY_IDS = (
-    "btn_edit_cell", "btn_run_script", "cells_label", "cells_list",
-    "filter_label", "filter_combo", "diag_label", "diag_list",
-    "diag_detail", "btn_edit_init",
-)
-_CONTROL_IDS = (
-    *HEADER_BUTTON_IDS, "status_label", "status", "btn_refresh",
-    *_CALC_ONLY_IDS, "btn_reset", "btn_settings",
-)
+_CALC_ONLY_IDS = ("btn_edit_cell", "btn_run_script", "cells_label", "cells_list", "filter_label", "filter_combo", "diag_label", "diag_list", "diag_detail", "btn_edit_init")
+_CONTROL_IDS = (*HEADER_BUTTON_IDS, "status_label", "status", "btn_refresh", *_CALC_ONLY_IDS, "btn_reset", "btn_settings")
 
 
 def compute_python_sidebar_layout(width: int, height: int, snapshot: dict[str, tuple[int, int, int, int]]) -> dict[str, tuple[int, int, int, int]]:
@@ -297,10 +284,7 @@ class PythonSidebarController:
         self._attach_resize_listener()
         if self._calc_panel:
             self._activation_listener = _Activation(lambda: self._schedule_refresh(full=True))
-            self._with_frame_controller(
-                lambda c: c.addActivationEventListener(self._activation_listener),
-                "sidebar activation listener add failed",
-            )
+            self._with_frame_controller(lambda c: c.addActivationEventListener(self._activation_listener), "sidebar activation listener add failed")
         # Initial refresh failures log but do not abort __init__ or leak activation listeners.
         try:
             self.refresh()
@@ -333,10 +317,7 @@ class PythonSidebarController:
         activation = self._activation_listener
         self._activation_listener = None
         if activation is not None:
-            self._with_frame_controller(
-                lambda c: c.removeActivationEventListener(activation),
-                "sidebar activation listener remove failed",
-            )
+            self._with_frame_controller(lambda c: c.removeActivationEventListener(activation), "sidebar activation listener remove failed")
         self._controls.clear()
         on_torn_down = self._on_torn_down
         self._on_torn_down = None

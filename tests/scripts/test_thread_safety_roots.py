@@ -11,11 +11,7 @@ import re
 
 import pytest
 
-from scripts.thread_safety_roots import (
-    SYNC_HOST_ENTRYPOINTS,
-    sync_host_entrypoint_regex,
-    write_opengrep_rules,
-)
+from scripts.thread_safety_roots import SYNC_HOST_ENTRYPOINTS, sync_host_entrypoint_regex, write_opengrep_rules
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SEMGREP_TEMPLATE = _REPO_ROOT / "tests" / "semgrep" / "uno_thread_safety.yml"
@@ -44,12 +40,7 @@ def test_sync_host_entrypoint_regex_matching() -> None:
     for name in SYNC_HOST_ENTRYPOINTS:
         assert re.fullmatch(regex, name) is not None, f"Expected {name} to match regex"
 
-    invalid_names = [
-        "execute_python_addin_impl",
-        "python_extra",
-        "mypy",
-        "prompt2",
-    ]
+    invalid_names = ["execute_python_addin_impl", "python_extra", "mypy", "prompt2"]
     for bad_name in invalid_names:
         assert re.fullmatch(regex, bad_name) is None, f"Expected {bad_name} not to match regex"
 
@@ -76,9 +67,6 @@ def test_write_opengrep_rules(tmp_path: Path) -> None:
         write_opengrep_rules(bad_template, tmp_path / "out1.yml")
 
     bad_template2 = tmp_path / "bad_template2.yml"
-    bad_template2.write_text(
-        "__SYNC_HOST_ENTRYPOINT_REGEX__ and __SYNC_HOST_ENTRYPOINT_REGEX__",
-        encoding="utf-8",
-    )
+    bad_template2.write_text("__SYNC_HOST_ENTRYPOINT_REGEX__ and __SYNC_HOST_ENTRYPOINT_REGEX__", encoding="utf-8")
     with pytest.raises(SystemExit):
         write_opengrep_rules(bad_template2, tmp_path / "out2.yml")

@@ -9,15 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
-from plugin.doc.text_helpers import (
-    DeletionState,
-    TrackedDeletions,
-    bounds_cover,
-    enumerable_range,
-    imported_span,
-    iter_elements,
-    iter_table_paragraphs,
-)
+from plugin.doc.text_helpers import DeletionState, TrackedDeletions, bounds_cover, enumerable_range, imported_span, iter_elements, iter_table_paragraphs
 from plugin.framework.errors import best_effort, uno_read
 from plugin.framework.uno_context import supports_service, uno_same
 from . import field_restore, html_import_prep
@@ -39,10 +31,7 @@ class _SavedBookmark(NamedTuple):
     range_para_count: int = 0
 
 
-def existing_bookmark_checker(
-    model: Any,
-    replaced_names: frozenset[str] = frozenset(),
-) -> Callable[[str], bool]:
+def existing_bookmark_checker(model: Any, replaced_names: frozenset[str] = frozenset()) -> Callable[[str], bool]:
     """Predicate returning True when *name* exists in *model* outside *replaced_names*.
 
     Uses ``hasByName`` rather than ``getElementNames`` because ``SwXBookmarks::getElementNames``
@@ -59,13 +48,7 @@ def existing_bookmark_checker(
     return _check
 
 
-def _collect_para_bookmarks(
-    para: Any,
-    para_index: int,
-    open_ranges: dict[str, tuple[int, int]],
-    closed: list[tuple[str, bool, int, int, int, int]],
-    state: DeletionState | None = None,
-) -> int:
+def _collect_para_bookmarks(para: Any, para_index: int, open_ranges: dict[str, tuple[int, int]], closed: list[tuple[str, bool, int, int, int, int]], state: DeletionState | None = None) -> int:
     """Record point and range bookmarks in *para* via ``iter_paragraph_bookmarks``; return length."""
     marks, offset = iter_paragraph_bookmarks(para, state=state)
     for bm in marks:
@@ -113,35 +96,11 @@ def bookmarks_in_range(rng: Any) -> list[_SavedBookmark]:
         if name in seen:
             continue
         seen.add(name)
-        covers_para = (
-            is_range
-            and sp >= 0
-            and sp == ep
-            and so == 0
-            and eo == para_lens[sp]
-        )
+        covers_para = is_range and sp >= 0 and sp == ep and so == 0 and eo == para_lens[sp]
         # Only multi-paragraph ranges span across paragraph-count changes; a single-paragraph
         # bookmark stays attached to one paragraph instead of stretching over added paragraphs.
-        covers_range = (
-            is_range
-            and para_count > 1
-            and sp == 0
-            and so == 0
-            and ep == para_count - 1
-            and eo == para_lens[-1]
-        )
-        saved.append(
-            _SavedBookmark(
-                name=name,
-                is_range=is_range,
-                para_index=sp,
-                covers_whole_para=covers_para,
-                at_para_start=sp >= 0 and so == 0,
-                covers_whole_range=covers_range,
-                outline_level=para_levels[sp] if 0 <= sp < para_count else 0,
-                range_para_count=para_count,
-            )
-        )
+        covers_range = is_range and para_count > 1 and sp == 0 and so == 0 and ep == para_count - 1 and eo == para_lens[-1]
+        saved.append(_SavedBookmark(name=name, is_range=is_range, para_index=sp, covers_whole_para=covers_para, at_para_start=sp >= 0 and so == 0, covers_whole_range=covers_range, outline_level=para_levels[sp] if 0 <= sp < para_count else 0, range_para_count=para_count))
     return saved
 
 
@@ -162,12 +121,7 @@ class PlacedBookmarks(NamedTuple):
     markers: dict[str, Any]
 
 
-def place_bookmarks(
-    model: Any,
-    text_obj: Any,
-    targets: Sequence[html_import_prep.BookmarkRangeTarget],
-    nonce: str,
-) -> PlacedBookmarks:
+def place_bookmarks(model: Any, text_obj: Any, targets: Sequence[html_import_prep.BookmarkRangeTarget], nonce: str) -> PlacedBookmarks:
     """Replace ``[[WA-BM:<nonce>:S/E:<idx>]]`` tokens with range bookmarks and collect struck marker spans.
 
     Non-struck targets are attached as range bookmarks; failures are returned in ``unplaced``.
@@ -177,12 +131,7 @@ def place_bookmarks(
     """
     if not targets:
         return PlacedBookmarks([], {})
-    hits = field_restore.find_tokens(
-        text_obj,
-        html_import_prep.bookmark_token_prefix(nonce),
-        html_import_prep.BOOKMARK_TOKEN_RE,
-        model=model,
-    )
+    hits = field_restore.find_tokens(text_obj, html_import_prep.bookmark_token_prefix(nonce), html_import_prep.BOOKMARK_TOKEN_RE, model=model)
     entries: list[tuple[Any, Any, str, int]] = []
     for cur, m in hits:
         pos = cur.getText().createTextCursorByRange(cur.getStart())
@@ -205,12 +154,7 @@ def place_bookmarks(
         start_pos = starts.get(target.idx)
         end_pos = ends.get(target.idx)
         if target.struck:
-            if (
-                start_pos is not None
-                and end_pos is not None
-                and uno_same(start_pos.getText(), text_obj)
-                and uno_same(end_pos.getText(), text_obj)
-            ):
+            if start_pos is not None and end_pos is not None and uno_same(start_pos.getText(), text_obj) and uno_same(end_pos.getText(), text_obj):
                 span = text_obj.createTextCursorByRange(start_pos.getStart())
                 span.gotoRange(end_pos.getStart(), True)
                 markers[target.name] = span
@@ -244,13 +188,7 @@ def _pick_matching_para(new_paras: Sequence[Any], outline_level: int) -> Any:
     return new_paras[0]
 
 
-def restore_omitted_replaced_bookmarks(
-    model: Any,
-    text_obj: Any,
-    anchor: Any,
-    end_cursor: Any,
-    saved: Sequence[_SavedBookmark],
-) -> None:
+def restore_omitted_replaced_bookmarks(model: Any, text_obj: Any, anchor: Any, end_cursor: Any, saved: Sequence[_SavedBookmark]) -> None:
     """Restore whole-paragraph, paragraph-start, or whole-range bookmarks from a replaced range if omitted in the new HTML."""
     if not saved:
         return
@@ -261,10 +199,7 @@ def restore_omitted_replaced_bookmarks(
     if not missing:
         return
     span_cur = imported_span(text_obj, anchor, end_cursor)
-    new_paras = [
-        el for el in iter_elements(span_cur.createEnumeration())
-        if supports_service(el, "com.sun.star.text.Paragraph")
-    ]
+    new_paras = [el for el in iter_elements(span_cur.createEnumeration()) if supports_service(el, "com.sun.star.text.Paragraph")]
     if not new_paras:
         return
     old_para_count = saved[0].range_para_count
@@ -282,18 +217,13 @@ def restore_omitted_replaced_bookmarks(
             elif bm.at_para_start and not bm.is_range:
                 if attach_bookmark(model, text_obj, para.getStart(), None, bm.name):
                     restored += 1
-        elif (bm.covers_whole_para or (bm.at_para_start and not bm.is_range)) and (
-            old_para_count == 1 or bm.para_index == 0
-        ):
+        elif (bm.covers_whole_para or (bm.at_para_start and not bm.is_range)) and (old_para_count == 1 or bm.para_index == 0):
             para = _pick_matching_para(new_paras, bm.outline_level)
             end_rng = para.getEnd() if bm.covers_whole_para else None
             if attach_bookmark(model, text_obj, para.getStart(), end_rng, bm.name):
                 restored += 1
     if restored:
-        best_effort(
-            lambda: model.getTextFields().refresh(),
-            "restore_omitted_replaced_bookmarks: refresh text fields failed",
-        )
+        best_effort(lambda: model.getTextFields().refresh(), "restore_omitted_replaced_bookmarks: refresh text fields failed")
 
 
 class RecordedRangeBookmark(NamedTuple):
@@ -318,17 +248,12 @@ class RecordedRangeBookmark(NamedTuple):
     in_agent_insertion: bool
 
 
-def struck_bookmark_names(
-    saved: Sequence[_SavedBookmark],
-    recorded: Sequence[RecordedRangeBookmark],
-) -> frozenset[str]:
+def struck_bookmark_names(saved: Sequence[_SavedBookmark], recorded: Sequence[RecordedRangeBookmark]) -> frozenset[str]:
     """Bookmark names still sitting on struck text during a recorded replace."""
     return frozenset(b.name for b in saved) | frozenset(b.name for b in recorded)
 
 
-def recorded_range_bookmarks(
-    model: Any, rng: Any, *, full_text: Any | None = None
-) -> list[RecordedRangeBookmark]:
+def recorded_range_bookmarks(model: Any, rng: Any, *, full_text: Any | None = None) -> list[RecordedRangeBookmark]:
     """Range bookmarks overlapping *rng* (or all paragraphs of *full_text*) that need extension.
 
     Text inserted at a bookmark's start or end stays outside it (``SwTextNode::Update``,
@@ -399,10 +324,7 @@ def recorded_range_bookmarks(
                     agent_bounds = agent_insertion_bounds(model)
                 in_agent_insertion = any(bounds_cover(b, anchor, strict=False) for b in agent_bounds)
             found.append((mark.name, effective_para_idx, level, bookmark, hidden, condition, in_agent_insertion))
-    return [
-        RecordedRangeBookmark(name, para_index, level, bookmark, para_count, hidden, condition, in_agent_insertion)
-        for name, para_index, level, bookmark, hidden, condition, in_agent_insertion in found
-    ]
+    return [RecordedRangeBookmark(name, para_index, level, bookmark, para_count, hidden, condition, in_agent_insertion) for name, para_index, level, bookmark, hidden, condition, in_agent_insertion in found]
 
 
 def _ends_past_paragraph(text: Any, earlier: Any, later: Any) -> bool:
@@ -426,17 +348,7 @@ def _end_follows_only_struck_text(text: Any, end: Any, deletions: TrackedDeletio
     return deletions.visible_text(lead) == "" and (bool(lead.getString()) or deletions.state_at(lead).in_delete)
 
 
-def extend_bookmarks_over_insert(
-    model: Any,
-    text: Any,
-    recorded: Sequence[RecordedRangeBookmark],
-    added: Any | None,
-    *,
-    markers: Mapping[str, Any],
-    block: bool = False,
-    before_struck: Any | None = None,
-    partial_first: bool = False,
-) -> None:
+def extend_bookmarks_over_insert(model: Any, text: Any, recorded: Sequence[RecordedRangeBookmark], added: Any | None, *, markers: Mapping[str, Any], block: bool = False, before_struck: Any | None = None, partial_first: bool = False) -> None:
     """Re-create each bookmark in *recorded* so the inserted *added* text stays inside it.
 
     After a recorded replace the bookmark still covers the struck old text, and *added* lies beside it.
@@ -577,10 +489,7 @@ def extend_bookmarks_over_insert(
                 # split the referrer). Visible text, whitespace included, precedes the end
                 # and keeps it. Reject All of this recorded rewrite then drops the _Ref
                 # bookmark (Keith 2026-12-06, option a).
-                if (
-                    text.compareRegionStarts(target, anchor) >= 0
-                    and _ends_past_paragraph(text, target, anchor)
-                ):
+                if text.compareRegionStarts(target, anchor) >= 0 and _ends_past_paragraph(text, target, anchor):
                     if struck_ends is None:
                         struck_ends = TrackedDeletions(model)
                     if _end_follows_only_struck_text(text, anchor.getEnd(), struck_ends):
@@ -597,29 +506,9 @@ def extend_bookmarks_over_insert(
             recreated.setPropertyValue("BookmarkCondition", bm.condition)
 
 
-def extend_recorded_bookmarks(
-    model: Any,
-    text: Any,
-    recorded: Sequence[RecordedRangeBookmark],
-    anchor: Any,
-    end_cursor: Any,
-    *,
-    markers: Mapping[str, Any],
-    block: bool = False,
-    before_struck: Any | None = None,
-    partial_first: bool = False,
-) -> None:
+def extend_recorded_bookmarks(model: Any, text: Any, recorded: Sequence[RecordedRangeBookmark], anchor: Any, end_cursor: Any, *, markers: Mapping[str, Any], block: bool = False, before_struck: Any | None = None, partial_first: bool = False) -> None:
     """Build the inserted span from *anchor* to *end_cursor* and extend *recorded* bookmarks over it."""
     if not recorded:
         return
     added = imported_span(text, anchor, end_cursor)
-    extend_bookmarks_over_insert(
-        model,
-        text,
-        recorded,
-        added,
-        markers=markers,
-        block=block,
-        before_struck=before_struck,
-        partial_first=partial_first,
-    )
+    extend_bookmarks_over_insert(model, text, recorded, added, markers=markers, block=block, before_struck=before_struck, partial_first=partial_first)

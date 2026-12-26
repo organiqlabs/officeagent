@@ -17,10 +17,7 @@ from plugin.testing_runner import native_test
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.style_apply import ApplyStyle
 from plugin.writer.styles import StyleUpdate
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, with_native_doc
 
 _HOUSE_FONT = "Liberation Sans"
 _DIRECT_FONT = "Times New Roman"
@@ -40,8 +37,8 @@ def test_apply_paragraph_style_preserves_direct_char_format_uno(ctx, doc):
     # 2) apply DIRECT character formatting over the whole text
     fmt = text.createTextCursorByRange(text.getStart())
     fmt.gotoEnd(True)
-    fmt.setPropertyValue("CharColor", 0xFF0000)   # red
-    fmt.setPropertyValue("CharWeight", 150.0)     # com.sun.star.awt.FontWeight.BOLD
+    fmt.setPropertyValue("CharColor", 0xFF0000)  # red
+    fmt.setPropertyValue("CharWeight", 150.0)  # com.sun.star.awt.FontWeight.BOLD
 
     # sanity: the direct formatting was actually applied
     assert int(fmt.getPropertyValue("CharColor")) == 0xFF0000
@@ -49,20 +46,14 @@ def test_apply_paragraph_style_preserves_direct_char_format_uno(ctx, doc):
 
     # 3) apply a PARAGRAPH style via the tool (target = whole document)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles", target="full_document",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
 
     # 4) EXPECTED: the direct character formatting survives the paragraph style
     chk = text.createTextCursorByRange(text.getStart())
     chk.gotoEnd(True)
-    assert int(chk.getPropertyValue("CharColor")) == 0xFF0000, \
-        "apply_style wiped the direct character COLOR"
-    assert chk.getPropertyValue("CharWeight") == 150.0, \
-        "apply_style wiped the direct character BOLD"
+    assert int(chk.getPropertyValue("CharColor")) == 0xFF0000, "apply_style wiped the direct character COLOR"
+    assert chk.getPropertyValue("CharWeight") == 150.0, "apply_style wiped the direct character BOLD"
 
 
 @native_test
@@ -85,22 +76,15 @@ def test_apply_paragraph_style_via_search_preserves_whole_paragraph_uno(ctx, doc
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     # search matches ONLY a substring in the middle of the paragraph
-    res = ApplyStyle().execute(
-        tool_ctx, style="Quotations", family="ParagraphStyles",
-        target="search", old_content="by a judge",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Quotations", family="ParagraphStyles", target="search", old_content="by a judge", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
 
     # check a portion OUTSIDE the matched range ("Result", the first word): it must
     # keep red+bold, which fails if only the matched "by a judge" is captured.
     lead = text.createTextCursorByRange(text.getStart())
     lead.goRight(6, True)  # "Result"
-    assert int(lead.getPropertyValue("CharColor")) == 0xFF0000, \
-        "direct COLOR lost outside the matched range"
-    assert lead.getPropertyValue("CharWeight") == 150.0, \
-        "direct BOLD lost outside the matched range"
+    assert int(lead.getPropertyValue("CharColor")) == 0xFF0000, "direct COLOR lost outside the matched range"
+    assert lead.getPropertyValue("CharWeight") == 150.0, "direct BOLD lost outside the matched range"
 
 
 @native_test
@@ -117,17 +101,12 @@ def test_apply_paragraph_style_preserves_char_back_color_uno(ctx, doc):
     fmt.setPropertyValue("CharBackColor", 0xFFFF00)  # yellow highlight
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
 
     chk = text.createTextCursorByRange(text.getStart())
     chk.gotoEnd(True)
-    assert int(chk.getPropertyValue("CharBackColor")) == 0xFFFF00, \
-        "apply_style wiped the direct highlight (CharBackColor)"
+    assert int(chk.getPropertyValue("CharBackColor")) == 0xFFFF00, "apply_style wiped the direct highlight (CharBackColor)"
 
 
 @native_test
@@ -144,17 +123,12 @@ def test_apply_paragraph_style_preserves_applied_character_style_uno(ctx, doc):
     fmt.setPropertyValue("CharStyleName", "Emphasis")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Heading 2", family="ParagraphStyles", target="full_document",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Heading 2", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
 
     chk = text.createTextCursorByRange(text.getStart())
     chk.gotoEnd(True)
-    assert chk.getPropertyValue("CharStyleName") == "Emphasis", \
-        "apply_style wiped the applied character style"
+    assert chk.getPropertyValue("CharStyleName") == "Emphasis", "apply_style wiped the applied character style"
 
 
 @native_test
@@ -182,24 +156,18 @@ def test_apply_paragraph_style_multi_paragraph_selection_uno(ctx, doc):
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     # Simulate selection spanning both paragraphs via full_document (same capture path).
-    res = ApplyStyle().execute(
-        tool_ctx, style="Text body", family="ParagraphStyles", target="full_document",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Text body", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
 
     p1 = text.createTextCursor()
     p1.gotoStart(False)
     p1.goRight(5, True)
-    assert int(p1.getPropertyValue("CharColor")) == 0xFF0000, \
-        "direct COLOR lost in first paragraph"
+    assert int(p1.getPropertyValue("CharColor")) == 0xFF0000, "direct COLOR lost in first paragraph"
 
     p2 = text.createTextCursor()
     p2.gotoStart(False)
     p2.goRight(len("First paragraph here.") + 1 + 6, True)
-    assert int(p2.getPropertyValue("CharColor")) == 0xFF0000, \
-        "direct COLOR lost in second paragraph"
+    assert int(p2.getPropertyValue("CharColor")) == 0xFF0000, "direct COLOR lost in second paragraph"
 
 
 @native_test
@@ -221,29 +189,18 @@ def test_apply_style_default_shows_house_font_keeps_bold_uno(ctx, doc):
     assert fmt.getPropertyValue("CharWeight") == 150.0
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    upd = StyleUpdate().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        property_updates={"CharFontName": _HOUSE_FONT},
-    )
+    upd = StyleUpdate().execute(tool_ctx, style="Standard", family="ParagraphStyles", property_updates={"CharFontName": _HOUSE_FONT})
     assert upd.get("status") == "ok", upd
 
-    res = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        target="search", old_content="Lawyer clause in Times.",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="Lawyer clause in Times.", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", f"apply_style failed: {res}"
     assert "hint" not in res
     assert res.get("removed_char_overrides", {}).get("CharFontName") == _DIRECT_FONT
 
     chk = text.createTextCursorByRange(text.getStart())
     chk.gotoEnd(True)
-    assert chk.getPropertyValue("CharFontName") == _HOUSE_FONT, (
-        "default apply_style left the direct font standing (house font should win): %r"
-        % chk.getPropertyValue("CharFontName"))
-    assert chk.getPropertyValue("CharWeight") == 150.0, (
-        "default apply_style wiped bold; style_props must keep emphasis")
+    assert chk.getPropertyValue("CharFontName") == _HOUSE_FONT, "default apply_style left the direct font standing (house font should win): %r" % chk.getPropertyValue("CharFontName")
+    assert chk.getPropertyValue("CharWeight") == 150.0, "default apply_style wiped bold; style_props must keep emphasis"
 
 
 @native_test
@@ -261,26 +218,17 @@ def test_apply_style_explicit_none_keeps_direct_font_uno(ctx, doc):
     fmt.setPropertyValue("CharWeight", 150.0)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    upd = StyleUpdate().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        property_updates={"CharFontName": _HOUSE_FONT},
-    )
+    upd = StyleUpdate().execute(tool_ctx, style="Standard", family="ParagraphStyles", property_updates={"CharFontName": _HOUSE_FONT})
     assert upd.get("status") == "ok", upd
 
-    res = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        target="search", old_content="Keep Times on this clause.",
-        clear_direct="none",
-        all_matches=False,
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="Keep Times on this clause.", clear_direct="none", all_matches=False)
     assert res.get("status") == "ok", f"apply_style failed: {res}"
     assert "hint" not in res
     assert res.get("preserved_char_overrides", {}).get("CharFontName") == _DIRECT_FONT
 
     chk = text.createTextCursorByRange(text.getStart())
     chk.gotoEnd(True)
-    assert chk.getPropertyValue("CharFontName") == _DIRECT_FONT, (
-        "explicit none must keep the direct font, got %r" % chk.getPropertyValue("CharFontName"))
+    assert chk.getPropertyValue("CharFontName") == _DIRECT_FONT, "explicit none must keep the direct font, got %r" % chk.getPropertyValue("CharFontName")
     assert chk.getPropertyValue("CharWeight") == 150.0
 
 
@@ -294,13 +242,13 @@ def test_apply_style_returns_structured_fields_uno(ctx, doc):
     text.insertString(cur, "Mark this clause.", False)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct='style_props')
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", res
     assert res.get("applied") is True, res
     assert res.get("target") == "full_document", res
     assert "matched" not in res, res  # full_document is not a search
 
-    res2 = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="Mark this clause.", all_matches=False, clear_direct='style_props')
+    res2 = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="Mark this clause.", all_matches=False, clear_direct="style_props")
     assert res2.get("status") == "ok", res2
     assert res2.get("target") == "search", res2
     assert res2.get("matched") is True, res2
@@ -316,12 +264,7 @@ def test_apply_style_search_miss_reports_not_matched_uno(ctx, doc):
     cur = text.createTextCursor()
     text.insertString(cur, "Some clause text.", False)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        target="search", old_content="NOT-PRESENT-XYZ",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="NOT-PRESENT-XYZ", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "error", res
     assert res.get("matched") is False, res
     assert res.get("applied") is not True, res
@@ -342,12 +285,7 @@ def test_apply_style_preserve_italic_char_posture_uno(ctx, doc):
     fmt.setPropertyValue("CharPosture", slant)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        target="search", old_content="Italic contract clause.",
-        clear_direct="none",
-        all_matches=False,
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="search", old_content="Italic contract clause.", clear_direct="none", all_matches=False)
     assert res.get("status") == "ok", f"apply_style failed: {res}"
     assert res.get("preserved_char_overrides", {}).get("CharPosture") == 2
 
@@ -386,11 +324,7 @@ def test_apply_style_full_document_keeps_cell_formatting_uno(ctx, doc):
     _format_cell(nested.getCellByName("A1"), "Nested bold red mono")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res_none = ApplyStyle().execute(
-        tool_ctx, style="Quotations", family="ParagraphStyles",
-        target="full_document", clear_direct="none",
-        all_matches=False,
-    )
+    res_none = ApplyStyle().execute(tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document", clear_direct="none", all_matches=False)
     assert res_none.get("status") == "ok", res_none
     assert res_none.get("preserved_char_overrides"), res_none
 
@@ -402,11 +336,7 @@ def test_apply_style_full_document_keeps_cell_formatting_uno(ctx, doc):
         assert int(chk.getPropertyValue("CharColor")) == 0xFF0000, (idx, res_none)
         assert chk.getPropertyValue("CharFontName") == _DIRECT_FONT, (idx, res_none)
 
-    res_default = ApplyStyle().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        target="full_document", clear_direct="style_props",
-        all_matches=False,
-    )
+    res_default = ApplyStyle().execute(tool_ctx, style="Standard", family="ParagraphStyles", target="full_document", clear_direct="style_props", all_matches=False)
     assert res_default.get("status") == "ok", res_default
     style_font = doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Standard").getPropertyValue("CharFontName")
     for idx, cell in enumerate((tbl.getCellByName("A1"), nested.getCellByName("A1"))):
@@ -415,13 +345,7 @@ def test_apply_style_full_document_keeps_cell_formatting_uno(ctx, doc):
         chk.gotoEnd(True)
         assert chk.getPropertyValue("CharWeight") == 150.0, (idx, res_default)
         assert int(chk.getPropertyValue("CharColor")) == 0xFF0000, (idx, res_default)
-        assert chk.getPropertyValue("CharFontName") == style_font, (
-            idx,
-            chk.getPropertyValue("CharFontName"),
-            style_font,
-            chk.getPropertyValue("ParaStyleName"),
-            res_default,
-        )
+        assert chk.getPropertyValue("CharFontName") == style_font, (idx, chk.getPropertyValue("CharFontName"), style_font, chk.getPropertyValue("ParaStyleName"), res_default)
 
 
 @native_test
@@ -434,11 +358,7 @@ def test_apply_style_over_emphasis_char_style_no_capture_incomplete_uno(ctx, doc
     text.insertString(cur, "emphasized", False)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Text body", family="ParagraphStyles", target="full_document",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Text body", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", res
     assert not res.get("capture_incomplete"), res
     assert not res.get("warning"), res
@@ -474,10 +394,7 @@ def test_apply_style_leaves_runs_inheriting_style_colors_uno(ctx, doc):
     sel.setPropertyValue("CharBackgroundComplexColor", cc)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document",
-        all_matches=False, clear_direct="style_props",
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document", all_matches=False, clear_direct="style_props")
     assert res.get("status") == "ok", res
 
     quot = doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Quotations")
@@ -524,10 +441,7 @@ def test_full_document_write_leaves_runs_inheriting_style_colors_uno(ctx, doc):
     std.setPropertyValue("CharOverline", 1)
 
     text = doc.getText()
-    for offset, length, expect_weight in (
-        (0, len("Clause 1."), 100.0),
-        (len("Clause 1. "), len("Important"), 150.0),
-    ):
+    for offset, length, expect_weight in ((0, len("Clause 1."), 100.0), (len("Clause 1. "), len("Important"), 150.0)):
         chk = text.createTextCursor()
         chk.gotoStart(False)
         chk.goRight(offset, False)

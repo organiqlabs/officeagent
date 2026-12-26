@@ -14,26 +14,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET  # nosemgrep: use-defused-xml  # local .xlsx ZIP parts; not network XML (Bandit B314)
 
-from plugin.calc.address_utils import (
-    MAX_COL,
-    MAX_ROW,
-    canonical,
-    column_to_index,
-    index_to_column,
-    is_cell_token,
-    parse_address,
-    parse_range_string,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import MAX_COL, MAX_ROW, canonical, column_to_index, index_to_column, is_cell_token, parse_address, parse_range_string, split_sheet_prefix
 from plugin.calc.excel_py_convert.models import ExcelPyCell, ExcelWorkbookModel, SheetInfo
-from plugin.calc.excel_py_convert.ooxml_util import (
-    find_all,
-    find_child,
-    local_name,
-    parse_rels,
-    sheet_rels_path,
-    workbook_sheets,
-)
+from plugin.calc.excel_py_convert.ooxml_util import find_all, find_child, local_name, parse_rels, sheet_rels_path, workbook_sheets
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -211,11 +194,7 @@ def shift_xlws_py_dep(dep: str, delta_row: int, delta_col: int) -> str | None:
     return _shift_cell_or_range_ref(dep, delta_row, delta_col)
 
 
-def shift_xlws_py_formula(
-    formula: str,
-    delta_row: int,
-    delta_col: int,
-) -> tuple[str, list[str]] | None:
+def shift_xlws_py_formula(formula: str, delta_row: int, delta_col: int) -> tuple[str, list[str]] | None:
     """Shift _xlws.PY dependency arguments by (delta_row, delta_col).
 
     Returns (shifted_formula, shifted_deps) or None if any dep cannot be shifted.
@@ -255,11 +234,7 @@ def iter_formula_cells(ws_root: ET.Element) -> Iterator[tuple[str, ET.Element, s
         yield a1, f, body
 
 
-def expand_shared(
-    master: tuple[str, str],
-    a1: str,
-    shift_other: Callable[[str, int, int], str | None] | None = None,
-) -> str | None:
+def expand_shared(master: tuple[str, str], a1: str, shift_other: Callable[[str, int, int], str | None] | None = None) -> str | None:
     """Formula for shared-group member *a1* from its master (body, master A1).
 
     The offset is (rows, cols) from the master to *a1* (via row_col_1based). A _xlws.PY master
@@ -422,11 +397,7 @@ def _iter_py_cells(ws_root: ET.Element, sheet_title: str, issues: list[str]) -> 
         script_index, return_type, deps = parsed
         # Only t="array" is a spill ref. A shared-formula ref= must not clear those cells.
         array_ref = (f.attrib.get("ref") or "").replace("$", "") if t_attr == "array" else ""
-        cells.append(ExcelPyCell(
-            sheet=sheet_title, cell=a1, script_index=script_index, return_type=return_type,
-            deps=deps, formula_raw=body if body.startswith("=") else f"={body}",
-            array_ref=array_ref, row=row, col=col,
-        ))
+        cells.append(ExcelPyCell(sheet=sheet_title, cell=a1, script_index=script_index, return_type=return_type, deps=deps, formula_raw=body if body.startswith("=") else f"={body}", array_ref=array_ref, row=row, col=col))
     if failed_si:
         cells = [c for c in cells if cell_si.get(c.cell) not in failed_si]
     return cells

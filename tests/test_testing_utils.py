@@ -12,17 +12,7 @@ import pytest
 
 from plugin.doc.compound_undo import add_undo_action
 from plugin.framework.tool import ToolContext
-from plugin.tests.testing_utils import (
-    _clear_undo,
-    _exception_leaving_native_doc,
-    CalcDocStub,
-    FakeUnoEnum,
-    MockContext,
-    TestingFactory,
-    WriterDocStub,
-    dispose_uno_dialog,
-    set_uno_dialog_visible,
-)
+from plugin.tests.testing_utils import _clear_undo, _exception_leaving_native_doc, CalcDocStub, FakeUnoEnum, MockContext, TestingFactory, WriterDocStub, dispose_uno_dialog, set_uno_dialog_visible
 
 
 def test_calc_doc_stub_defaults():
@@ -77,12 +67,7 @@ def test_testing_factory_create_doc_calc():
 
 
 def test_calc_sheet_query_content_cells_formulas():
-    doc = CalcDocStub(
-        data=(
-            ('=PY("a")', "plain"),
-            ("=SUM(A1)", '=PY("b")'),
-        )
-    )
+    doc = CalcDocStub(data=(('=PY("a")', "plain"), ("=SUM(A1)", '=PY("b")')))
     sheet = doc.getSheets().getByName("Sheet1")
     enum = sheet.queryContentCells(16)
     assert enum.getCount() == 1
@@ -112,11 +97,7 @@ def test_testing_factory_create_doc_writer():
     assert doc.supportsService("com.sun.star.text.TextDocument")
     assert not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument")
 
-    seeded = TestingFactory.create_doc(
-        doc_type="writer",
-        content=[],
-        items={"ParagraphStyles": object()},
-    )
+    seeded = TestingFactory.create_doc(doc_type="writer", content=[], items={"ParagraphStyles": object()})
     assert isinstance(seeded, WriterDocStub)
     assert seeded.getStyleFamilies().hasByName("ParagraphStyles")
     assert seeded.getStyleFamilies().getElementNames() == ("ParagraphStyles",)
@@ -151,10 +132,7 @@ def test_clear_writeragent_udprops_skips_set_document_scripts():
     doc = MagicMock()
     doc.isReadonly = MagicMock(side_effect=AssertionError("isReadonly must not run"))
 
-    with (
-        patch("plugin.scripting.document_scripts.set_document_scripts") as set_scripts,
-        patch("plugin.doc.udprops.set_document_property") as set_prop,
-    ):
+    with patch("plugin.scripting.document_scripts.set_document_scripts") as set_scripts, patch("plugin.doc.udprops.set_document_property") as set_prop:
         tu._clear_writeragent_udprops(doc)
 
     set_scripts.assert_not_called()
@@ -248,17 +226,8 @@ def test_reraise_native_open_failure_passthrough_non_urp():
             _reraise_native_open_failure(exc, "private:factory/sdraw")
 
 
-@pytest.mark.parametrize(
-    ("has_leftover", "use_other_import", "expected_count"),
-    [
-        (True, False, 1),
-        (False, False, 0),
-        (True, True, 1),
-    ],
-)
-def test_prepare_windows_writer_factory_reactivates_keeper(
-    monkeypatch, has_leftover: bool, use_other_import: bool, expected_count: int
-):
+@pytest.mark.parametrize(("has_leftover", "use_other_import", "expected_count"), [(True, False, 1), (False, False, 0), (True, True, 1)])
+def test_prepare_windows_writer_factory_reactivates_keeper(monkeypatch, has_leftover: bool, use_other_import: bool, expected_count: int):
     from unittest.mock import MagicMock
 
     import plugin.tests.testing_utils as plugin_tu
@@ -318,9 +287,7 @@ def test_prepare_windows_writer_factory_skips_pooled_harness_writers(monkeypatch
     paste_writer.supportsService.side_effect = lambda svc: svc.endswith("TextDocument")
 
     desktop = MagicMock()
-    desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum(
-        [keeper, pooled_writer, notebook_host, paste_writer]
-    )
+    desktop.getComponents.return_value.createEnumeration.return_value = FakeUnoEnum([keeper, pooled_writer, notebook_host, paste_writer])
     monkeypatch.setattr("plugin.framework.uno_context.get_desktop", lambda _ctx: desktop)
     plugin_tu._NATIVE_DOC_POOL.clear()
     plugin_tu._NATIVE_DOC_POOL[(1, "writer", True)] = pooled_writer
@@ -362,18 +329,8 @@ def test_testing_utils_identity_when_tests_name_imported_first():
         plugin_tu.set_harness_keeper_uid("")
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "expected_url"),
-    [
-        ("writer", "private:factory/swriter"),
-        ("calc", "private:factory/scalc"),
-        ("draw", "private:factory/sdraw"),
-        ("impress", "private:factory/simpress"),
-    ],
-)
-def test_create_native_doc_windows_prepares_before_factory_load(
-    monkeypatch, doc_type: str, expected_url: str
-):
+@pytest.mark.parametrize(("doc_type", "expected_url"), [("writer", "private:factory/swriter"), ("calc", "private:factory/scalc"), ("draw", "private:factory/sdraw"), ("impress", "private:factory/simpress")])
+def test_create_native_doc_windows_prepares_before_factory_load(monkeypatch, doc_type: str, expected_url: str):
     from unittest.mock import MagicMock, patch
 
     from plugin.tests.testing_utils import TestingFactory
@@ -383,14 +340,8 @@ def test_create_native_doc_windows_prepares_before_factory_load(
     desktop.loadComponentFromURL.return_value = MagicMock()
     calls = []
     monkeypatch.setattr(tu.sys, "platform", "win32")
-    monkeypatch.setattr(
-        tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare") or 2
-    )
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("uno.createUnoStruct", return_value=MagicMock()),
-        patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"),
-    ):
+    monkeypatch.setattr(tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare") or 2)
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"):
         TestingFactory.create_native_doc(object(), doc_type)
         TestingFactory.create_native_doc(object(), doc_type)
     assert calls == ["prepare", "prepare"]
@@ -399,9 +350,7 @@ def test_create_native_doc_windows_prepares_before_factory_load(
     assert args[1:3] == ("_blank", 0)
 
 
-def test_create_native_doc_windows_skips_leftover_impress_when_leftovers_high(
-    monkeypatch,
-):
+def test_create_native_doc_windows_skips_leftover_impress_when_leftovers_high(monkeypatch):
     """GHA 34661915875 / 34672065355: a Draw/Impress factory load hangs 30s with more than two leftover Writers; Writer still loads."""
     import unittest
     from unittest.mock import MagicMock, patch
@@ -413,14 +362,8 @@ def test_create_native_doc_windows_skips_leftover_impress_when_leftovers_high(
     desktop.loadComponentFromURL.return_value = MagicMock()
     calls = []
     monkeypatch.setattr(tu.sys, "platform", "win32")
-    monkeypatch.setattr(
-        tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare") or 3
-    )
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("uno.createUnoStruct", return_value=MagicMock()),
-        patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"),
-    ):
+    monkeypatch.setattr(tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare") or 3)
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"):
         try:
             TestingFactory.create_native_doc(object(), "impress")
         except unittest.SkipTest as exc:
@@ -515,11 +458,7 @@ def test_create_native_doc_windows_skips_hidden_blank_after_bitmap(monkeypatch):
     monkeypatch.setattr(tu.sys, "platform", "win32")
     tu._set_windows_hidden_open_bitmap(True)
     try:
-        with (
-            patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-            patch("uno.createUnoStruct", return_value=MagicMock()),
-            patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"),
-        ):
+        with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"):
             monkeypatch.setattr(tu, "prepare_windows_writer_factory", lambda _ctx: 0)
             with pytest.raises(unittest.SkipTest):
                 TestingFactory.create_native_doc(object(), "writer")
@@ -543,13 +482,9 @@ def test_windows_hidden_open_bitmap_err_and_skip(monkeypatch):
     try:
         assert tu.windows_hidden_open_bitmap_err(None) is False
         assert tu.windows_hidden_open_bitmap_err("Failed to open x") is False
-        assert tu.windows_hidden_open_bitmap_err(
-            "Failed to open Budget_read.ods: Could not create system bitmap!"
-        ) is True
+        assert tu.windows_hidden_open_bitmap_err("Failed to open Budget_read.ods: Could not create system bitmap!") is True
         tu.skip_windows_hidden_open_after_bitmap("unit")
-        tu.note_windows_hidden_open_bitmap(
-            "Failed to open Budget_read.ods: Could not create system bitmap!"
-        )
+        tu.note_windows_hidden_open_bitmap("Failed to open Budget_read.ods: Could not create system bitmap!")
         assert tu._windows_hidden_open_bitmap() is True
         with pytest.raises(unittest.SkipTest):
             tu.skip_windows_hidden_open_after_bitmap("unit")
@@ -558,9 +493,7 @@ def test_windows_hidden_open_bitmap_err_and_skip(monkeypatch):
     monkeypatch.setattr(tu.sys, "platform", "linux")
     tu._set_windows_hidden_open_bitmap(False)
     try:
-        assert tu.windows_hidden_open_bitmap_err(
-            "Could not create system bitmap!"
-        ) is False
+        assert tu.windows_hidden_open_bitmap_err("Could not create system bitmap!") is False
         tu.note_windows_hidden_open_bitmap("Could not create system bitmap!")
         assert tu._windows_hidden_open_bitmap() is False
         tu.skip_windows_hidden_open_after_bitmap("unit")
@@ -661,7 +594,6 @@ def test_close_doc_posix_closes_math_ole_draw(monkeypatch):
     doc.close.assert_called_once_with(True)
 
 
-
 @pytest.mark.parametrize("platform", ["win32", "linux"])
 def test_native_doc_reuses_clean_pooled_writer(monkeypatch, platform):
     """A clean pooled Writer is reused without a second factory load."""
@@ -675,14 +607,8 @@ def test_native_doc_reuses_clean_pooled_writer(monkeypatch, platform):
     monkeypatch.setattr(tu.sys, "platform", platform)
     monkeypatch.setattr(tu, "reset_native_doc", lambda *a, **k: None)
     monkeypatch.setattr(tu, "_writer_pool_is_clean", lambda _doc: True)
-    monkeypatch.setattr(
-        TestingFactory,
-        "create_native_doc",
-        lambda *a, **k: created.append("create") or writer,
-    )
-    monkeypatch.setattr(
-        TestingFactory, "close_doc", lambda *a, **k: created.append("close")
-    )
+    monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *a, **k: created.append("create") or writer)
+    monkeypatch.setattr(TestingFactory, "close_doc", lambda *a, **k: created.append("close"))
     tu._NATIVE_DOC_POOL.clear()
     ctx = object()
     try:
@@ -749,11 +675,7 @@ def test_native_doc_windows_reuses_calc_when_leftovers_open(monkeypatch):
     saved = tu._windows_leftover_open()
     monkeypatch.setattr(tu.sys, "platform", "win32")
     monkeypatch.setattr(tu, "reset_native_doc", lambda *a, **k: None)
-    monkeypatch.setattr(
-        TestingFactory,
-        "create_native_doc",
-        lambda *a, **k: created.append("create") or calc,
-    )
+    monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *a, **k: created.append("create") or calc)
     tu._NATIVE_DOC_POOL.clear()
     tu._set_windows_leftover_open(5)
     ctx = object()
@@ -794,17 +716,9 @@ def test_native_doc_impress_teardown_uses_close_draw_family(monkeypatch, name, v
 
     monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *_a, **_k: doc)
     monkeypatch.setattr(TestingFactory, "close_doc", _fail_close_doc)
-    monkeypatch.setattr(
-        tu,
-        "close_draw_family_doc",
-        lambda closed: closed_docs.append(closed),
-    )
+    monkeypatch.setattr(tu, "close_draw_family_doc", lambda closed: closed_docs.append(closed))
     monkeypatch.setattr(tu, "settle_after_draw_family_close", lambda: settled.append(True))
-    monkeypatch.setattr(
-        tu,
-        "_log_office_health_after_close",
-        lambda _ctx, doc_type: health_docs.append(doc_type),
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda _ctx, doc_type: health_docs.append(doc_type))
     with TestingFactory.native_doc(object(), value_3) as got:
         assert got is doc
     assert closed_docs == [doc]
@@ -812,9 +726,7 @@ def test_native_doc_impress_teardown_uses_close_draw_family(monkeypatch, name, v
     assert health_docs == [value_4]
 
 
-def test_native_doc_impress_teardown_skips_close_when_windows_leftovers(
-    monkeypatch,
-):
+def test_native_doc_impress_teardown_skips_close_when_windows_leftovers(monkeypatch):
     """GHA 35450779692: leftover Writer + raw Impress close killed soffice."""
     from unittest.mock import MagicMock
 
@@ -832,20 +744,12 @@ def test_native_doc_impress_teardown_skips_close_when_windows_leftovers(
     monkeypatch.setattr(TestingFactory, "close_doc", _fail_close)
     monkeypatch.setattr(tu, "close_draw_family_doc", _fail_close)
     monkeypatch.setattr(tu, "settle_after_draw_family_close", _fail_close)
-    monkeypatch.setattr(
-        tu,
-        "_log_office_health_after_close",
-        lambda _ctx, doc_type: health_docs.append(doc_type),
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda _ctx, doc_type: health_docs.append(doc_type))
     import plugin.testing_runner as tr
 
     recycle_calls = []
     monkeypatch.setattr(tu.sys, "platform", "win32")
-    monkeypatch.setattr(
-        tr.current_office(),
-        "request_recycle",
-        lambda reason: recycle_calls.append(reason),
-    )
+    monkeypatch.setattr(tr.current_office(), "request_recycle", lambda reason: recycle_calls.append(reason))
     saved = tu._windows_leftover_open()
     tu._set_windows_leftover_open(1)
     try:
@@ -857,9 +761,7 @@ def test_native_doc_impress_teardown_skips_close_when_windows_leftovers(
         tu._set_windows_leftover_open(saved)
 
 
-def test_native_doc_draw_teardown_skips_close_when_windows_leftovers(
-    monkeypatch,
-):
+def test_native_doc_draw_teardown_skips_close_when_windows_leftovers(monkeypatch):
     """Same leftover skip for @with_native_doc('draw') on win32."""
     from unittest.mock import MagicMock
 
@@ -877,20 +779,12 @@ def test_native_doc_draw_teardown_skips_close_when_windows_leftovers(
     monkeypatch.setattr(TestingFactory, "close_doc", _fail_close)
     monkeypatch.setattr(tu, "close_draw_family_doc", _fail_close)
     monkeypatch.setattr(tu, "settle_after_draw_family_close", _fail_close)
-    monkeypatch.setattr(
-        tu,
-        "_log_office_health_after_close",
-        lambda _ctx, doc_type: health_docs.append(doc_type),
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda _ctx, doc_type: health_docs.append(doc_type))
     import plugin.testing_runner as tr
 
     recycle_calls = []
     monkeypatch.setattr(tu.sys, "platform", "win32")
-    monkeypatch.setattr(
-        tr.current_office(),
-        "request_recycle",
-        lambda reason: recycle_calls.append(reason),
-    )
+    monkeypatch.setattr(tr.current_office(), "request_recycle", lambda reason: recycle_calls.append(reason))
     saved = tu._windows_leftover_open()
     tu._set_windows_leftover_open(2)
     try:
@@ -928,17 +822,9 @@ def test_native_doc_impress_teardown_closes_on_windows_without_leftovers(monkeyp
 
     monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *_a, **_k: doc)
     monkeypatch.setattr(TestingFactory, "close_doc", _fail_close_doc)
-    monkeypatch.setattr(
-        tu,
-        "close_draw_family_doc",
-        lambda closed: closed_docs.append(closed),
-    )
+    monkeypatch.setattr(tu, "close_draw_family_doc", lambda closed: closed_docs.append(closed))
     monkeypatch.setattr(tu, "settle_after_draw_family_close", lambda: settled.append(True))
-    monkeypatch.setattr(
-        tu,
-        "_log_office_health_after_close",
-        lambda _ctx, doc_type: health_docs.append(doc_type),
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda _ctx, doc_type: health_docs.append(doc_type))
     monkeypatch.setattr(tu.sys, "platform", value)
     saved = tu._windows_leftover_open()
     tu._set_windows_leftover_open(value_2)
@@ -950,6 +836,7 @@ def test_native_doc_impress_teardown_closes_on_windows_without_leftovers(monkeyp
         assert health_docs == ["impress"]
     finally:
         tu._set_windows_leftover_open(saved)
+
 
 def test_native_doc_writer_teardown_still_uses_close_doc(monkeypatch):
     """Writer is not Draw-family; keep close_doc."""
@@ -969,14 +856,10 @@ def test_native_doc_writer_teardown_still_uses_close_doc(monkeypatch):
         raise AssertionError("Writer teardown must not call settle_after_draw_family_close")
 
     monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *_a, **_k: doc)
-    monkeypatch.setattr(
-        TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed)
-    )
+    monkeypatch.setattr(TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed))
     monkeypatch.setattr(tu, "close_draw_family_doc", _fail_draw_family)
     monkeypatch.setattr(tu, "settle_after_draw_family_close", _fail_settle)
-    monkeypatch.setattr(
-        tu, "_log_office_health_after_close", lambda *_a, **_k: health_called.append("health")
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda *_a, **_k: health_called.append("health"))
     with TestingFactory.native_doc(object(), "writer", reuse=False) as got:
         assert got is doc
     assert closed_docs == [doc]
@@ -1007,14 +890,10 @@ def test_native_doc_draw_math_ole_teardown_keeps_close_doc_skip(monkeypatch):
     saved = tu._windows_leftover_open()
     tu._set_windows_leftover_open(1)
     monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *_a, **_k: doc)
-    monkeypatch.setattr(
-        TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed)
-    )
+    monkeypatch.setattr(TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed))
     monkeypatch.setattr(tu, "close_draw_family_doc", _fail_draw_family)
     monkeypatch.setattr(tu, "settle_after_draw_family_close", _fail_settle)
-    monkeypatch.setattr(
-        tu, "_log_office_health_after_close", lambda *_a, **_k: health_called.append("health")
-    )
+    monkeypatch.setattr(tu, "_log_office_health_after_close", lambda *_a, **_k: health_called.append("health"))
     try:
         with TestingFactory.native_doc(object(), "draw") as got:
             assert got is doc
@@ -1040,9 +919,7 @@ def test_native_doc_teardown_reset_failure_closes_without_session_clear(monkeypa
 
     monkeypatch.setattr(tu, "reset_native_doc", reset_fail)
     monkeypatch.setattr(TestingFactory, "create_native_doc", lambda *_a, **_k: doc)
-    monkeypatch.setattr(
-        TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed)
-    )
+    monkeypatch.setattr(TestingFactory, "close_doc", lambda closed, *_a, **_k: closed_docs.append(closed))
     tu._NATIVE_DOC_POOL.clear()
     ctx = object()
     try:
@@ -1063,14 +940,8 @@ def test_create_native_doc_posix_does_not_prepare_writer_factory(monkeypatch):
     desktop.loadComponentFromURL.return_value = MagicMock()
     calls = []
     monkeypatch.setattr(tu.sys, "platform", "linux")
-    monkeypatch.setattr(
-        tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare")
-    )
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("uno.createUnoStruct", return_value=MagicMock()),
-        patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"),
-    ):
+    monkeypatch.setattr(tu, "prepare_windows_writer_factory", lambda _ctx: calls.append("prepare"))
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), patch("plugin.testing_runner.probe_uno_bridge", return_value="alive"):
         TestingFactory.create_native_doc(object(), "writer")
     assert calls == []
 
@@ -1090,11 +961,7 @@ def test_create_native_doc_skips_load_when_bridge_already_dead(monkeypatch):
             raise RuntimeError("Binary URP bridge disposed during call")
 
     desktop = MagicMock()
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("uno.createUnoStruct", return_value=MagicMock()),
-        pytest.raises(RuntimeError, match="pre_open=disposed") as caught,
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), pytest.raises(RuntimeError, match="pre_open=disposed") as caught:
         TestingFactory.create_native_doc(_DeadCtx(), "draw")
     assert "already disposed before loadComponentFromURL" in str(caught.value)
     assert "previous=draw.test_draw_uno.test_duplicate_slide_copies_shapes" in str(caught.value)
@@ -1114,11 +981,7 @@ def test_create_native_doc_wraps_disposed_exception(monkeypatch):
 
     desktop = MagicMock()
     desktop.loadComponentFromURL.side_effect = RuntimeError("Binary URP bridge disposed during call")
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("uno.createUnoStruct", return_value=MagicMock()),
-        pytest.raises(RuntimeError, match="previous=draw.test_draw_uno.test_get_draw_tree"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("uno.createUnoStruct", return_value=MagicMock()), pytest.raises(RuntimeError, match="previous=draw.test_draw_uno.test_get_draw_tree"):
         TestingFactory.create_native_doc(object(), "draw")
     tr.current_office().reset_lifecycle_breadcrumb()
 
@@ -1187,13 +1050,8 @@ def test_close_doc_windows_writer_reactivates_keeper(monkeypatch, leftover_open)
 
 
 @pytest.mark.parametrize("platform", ["win32", "linux"])
-@pytest.mark.parametrize(
-    ("doc_type", "reset_raises"),
-    [("writer", False), ("writer", True), ("calc", True)],
-)
-def test_native_doc_replaces_dirty_or_failed_pool_doc(
-    monkeypatch, platform, doc_type, reset_raises
-):
+@pytest.mark.parametrize(("doc_type", "reset_raises"), [("writer", False), ("writer", True), ("calc", True)])
+def test_native_doc_replaces_dirty_or_failed_pool_doc(monkeypatch, platform, doc_type, reset_raises):
     from unittest.mock import MagicMock
 
     from plugin.tests import testing_utils as tu
@@ -1246,10 +1104,7 @@ def test_close_draw_family_doc_windows_raw_close_skips_gc_and_settles(monkeypatc
 
     monkeypatch.setattr("gc.collect", _check_gc)
     monkeypatch.setattr("time.sleep", _record_sleep)
-    monkeypatch.setattr(
-        "plugin.tests.testing_utils._draw_family_raw_close",
-        lambda: True,
-    )
+    monkeypatch.setattr("plugin.tests.testing_utils._draw_family_raw_close", lambda: True)
     doc = MagicMock()
     doc.supportsService.side_effect = lambda svc: svc.endswith("PresentationDocument")
     doc.RuntimeUID = "impress-uid"
@@ -1323,10 +1178,7 @@ def test_testing_factory_execute_tool_unknown_name():
     ctx = MockContext()
     fake_tools = MagicMock()
     fake_tools.execute.side_effect = KeyError("bad_tool")
-    with (
-        patch("plugin.app.get_tools", return_value=fake_tools),
-        patch("plugin.app.get_services", return_value={}),
-    ):
+    with patch("plugin.app.get_tools", return_value=fake_tools), patch("plugin.app.get_services", return_value={}):
         res = TestingFactory.execute_tool(doc, ctx, "bad_tool", {}, doc_type="calc")
     assert res["status"] == "error"
     assert "bad_tool" in res["error"]
@@ -1517,13 +1369,7 @@ def test_dispose_uno_dialog_disposes_children_before_frame_peer():
 
     dispose_uno_dialog(dlg)
 
-    assert events == [
-        "peer.setVisible(False)",
-        "child1.dispose",
-        "child2.dispose",
-        "peer.dispose",
-        "dlg.dispose",
-    ]
+    assert events == ["peer.setVisible(False)", "child1.dispose", "child2.dispose", "peer.dispose", "dlg.dispose"]
     dlg.setVisible.assert_not_called()
 
 
@@ -1545,10 +1391,7 @@ def test_agent_changes_surfaces_redline_errors(monkeypatch):
     from tests.testing_utils import agent_changes
 
     rl = MagicMock()
-    rl.getPropertyValue.side_effect = lambda name: {
-        "RedlineAuthor": "OfficeAgent",
-        "RedlineComment": "wa:tok-1",
-    }[name]
+    rl.getPropertyValue.side_effect = lambda name: {"RedlineAuthor": "OfficeAgent", "RedlineComment": "wa:tok-1"}[name]
 
     def fake_scan(_model, on_item):
         on_item(rl)
@@ -1563,6 +1406,7 @@ def test_agent_changes_surfaces_redline_errors(monkeypatch):
 
 def test_clear_undo_releases_tracked_undo_actions():
     """Clearing undo in the test harness must also release tracked compound_undo actions."""
+
     class _HeldObject:
         pass
 
@@ -1593,16 +1437,7 @@ def test_clear_undo_releases_tracked_undo_actions():
             doc.addCloseListener.call_args.args[0].notifyClosing(doc)
 
 
-@pytest.mark.parametrize(
-    ("stat_text", "exc", "expected"),
-    [
-        ("1234 (my (worker) proc) S 1 2 3", None, True),
-        ("1234 (my (worker) proc) Z 1 2 3", None, False),
-        ("", FileNotFoundError("gone"), False),
-        ("", ProcessLookupError("gone"), False),
-        ("", PermissionError("denied"), True),
-    ],
-)
+@pytest.mark.parametrize(("stat_text", "exc", "expected"), [("1234 (my (worker) proc) S 1 2 3", None, True), ("1234 (my (worker) proc) Z 1 2 3", None, False), ("", FileNotFoundError("gone"), False), ("", ProcessLookupError("gone"), False), ("", PermissionError("denied"), True)])
 def test_pid_is_running_handles_linux_proc_stat(monkeypatch, stat_text, exc, expected):
     import plugin.tests.testing_utils as tu
 

@@ -42,27 +42,15 @@ if TYPE_CHECKING:
 
 # Tools whose result is a plain value, a container or an iterator over its arguments. A direct call
 # needs no guard: items are checked when the script takes them out.
-_DIRECT_TOOLS = frozenset({
-    "abs", "all", "any", "bool", "callable", "chr", "complex", "divmod", "enumerate", "filter", "float",
-    "hasattr", "int", "isinstance", "issubclass", "len", "list", "map", "ord", "print", "range", "repr",
-    "round", "set", "sorted", "str", "tuple", "zip",
-})
+_DIRECT_TOOLS = frozenset({"abs", "all", "any", "bool", "callable", "chr", "complex", "divmod", "enumerate", "filter", "float", "hasattr", "int", "isinstance", "issubclass", "len", "list", "map", "ord", "print", "range", "repr", "round", "set", "sorted", "str", "tuple", "zip"})
 # The ones that call nothing they are given, so C code may call them with items that no guard has seen.
 _PLAIN_FUNCTION_IDS = frozenset(id(_gates.BASE_PYTHON_TOOLS[name]) for name in _DIRECT_TOOLS - {"filter", "map", "sorted"})
 
-_SAFE_TYPES = frozenset({
-    type(None), bool, int, float, complex, str, bytes, range, tuple, set, frozenset, slice,
-    type(Ellipsis), type(NotImplemented),
-})
+_SAFE_TYPES = frozenset({type(None), bool, int, float, complex, str, bytes, range, tuple, set, frozenset, slice, type(Ellipsis), type(NotImplemented)})
 _PLAIN_OWNERS = (str, list, dict, set, frozenset, tuple, int, float, bytes, bool, complex)
 _FORMAT_NAMES = ("format", "format_map")
 # (owner type, method name) pairs that need no further check when called.
-_PLAIN_METHODS = frozenset(
-    (owner, name)
-    for owner in _PLAIN_OWNERS
-    for name in dir(owner)
-    if not name.startswith("__") and not (owner is str and name in _FORMAT_NAMES)
-)
+_PLAIN_METHODS = frozenset((owner, name) for owner in _PLAIN_OWNERS for name in dir(owner) if not name.startswith("__") and not (owner is str and name in _FORMAT_NAMES))
 
 # Changing the alarm or its handler would switch off the script's own time limit.
 _ALARM_FUNCTIONS = frozenset({"alarm", "pthread_kill", "pthread_sigmask", "raise_signal", "setitimer", "siginterrupt", "signal"})
@@ -221,10 +209,7 @@ class _Guards:
         self.table = self._make_guards()
         self.tool_names = frozenset(static_tools)
         self.direct = frozenset(name for name in _DIRECT_TOOLS if static_tools.get(name) is _gates.BASE_PYTHON_TOOLS[name]) | {"super"}
-        self.tools = {
-            name: tool if name in self.direct or isinstance(tool, type) else self._checked_tool(tool)
-            for name, tool in static_tools.items()
-        }
+        self.tools = {name: tool if name in self.direct or isinstance(tool, type) else self._checked_tool(tool) for name, tool in static_tools.items()}
         if "map" in self.direct:
             self.tools["map"] = self.table["map"]
         self.builtins: dict[str, Any] = {
@@ -275,6 +260,7 @@ class _Guards:
                 return func(*args)
             with applied(policy):
                 return func(*args)
+
         safe_types: set[type] = set(_SAFE_TYPES)
         methods: set[tuple[Any, ...]] = set(_PLAIN_METHODS)
         # The pairs for which reading the name from an instance always gives that same method: the type
@@ -301,9 +287,7 @@ class _Guards:
                 run.note_verdict(functools.partial(verdicts.pop, id(value), None))
             verdicts[id(value)] = (value, result)
 
-        def remember_callable(
-            verdicts: dict[int, tuple[Any, Any]], live: weakref.WeakValueDictionary[int, Any], value: Any, result: Any
-        ) -> None:
+        def remember_callable(verdicts: dict[int, tuple[Any, Any]], live: weakref.WeakValueDictionary[int, Any], value: Any, result: Any) -> None:
             if result is value and not _is_module_level(value):
                 try:
                     live[id(value)] = value
@@ -330,11 +314,7 @@ class _Guards:
             type, such as a module or a loader, is still checked.
             """
             call = getattr(type(value), "__call__", None)
-            return (
-                type(call) is function_type
-                and is_script_function(call)
-                and not isinstance(value, (type, types.ModuleType, dict, importlib.machinery.ModuleSpec, importlib.abc.Loader))
-            )
+            return type(call) is function_type and is_script_function(call) and not isinstance(value, (type, types.ModuleType, dict, importlib.machinery.ModuleSpec, importlib.abc.Loader))
 
         def check(value: Any) -> Any:
             """The value the script may hold for *value*; raises InterpreterError when there is none."""
@@ -507,19 +487,9 @@ class _Guards:
                 return result
             kind: Any = type(func)
             name = getattr(func, "__name__", None)
-            if (
-                kind is builtin_method
-                and func.__module__ == "builtins"
-                and not any(func is tool for tool in static_tools.values())
-            ):
+            if kind is builtin_method and func.__module__ == "builtins" and not any(func is tool for tool in static_tools.values()):
                 _refuse(f"Invoking a builtin function that has not been explicitly added as a tool is not allowed ({name}).")
-            if (
-                isinstance(name, str)
-                and name.startswith("__")
-                and name.endswith("__")
-                and name not in static_tools
-                and name not in _gates.ALLOWED_DUNDER_METHODS
-            ):
+            if isinstance(name, str) and name.startswith("__") and name.endswith("__") and name not in static_tools and name not in _gates.ALLOWED_DUNDER_METHODS:
                 _refuse(f"Forbidden call to dunder function: {name}")
             result = check(func)
             if isinstance(func, functools.partial):
@@ -560,14 +530,7 @@ class _Guards:
             if kind is types.ModuleType:
                 # The module holds this object, as ``random`` holds a method of its shared generator.
                 remember(called, func, result)
-            elif (
-                func.__name__ == name
-                and (kind, name) in methods
-                and kind.__dictoffset__ == 0
-                and kind.__getattribute__ is object.__getattribute__
-                and _is_module_level(kind)
-                and type(getattr(kind, name, None)) is types.MethodDescriptorType
-            ):
+            elif func.__name__ == name and (kind, name) in methods and kind.__dictoffset__ == 0 and kind.__getattribute__ is object.__getattribute__ and _is_module_level(kind) and type(getattr(kind, name, None)) is types.MethodDescriptorType:
                 fixed_methods.add((kind, name))
             return result
 
@@ -639,12 +602,7 @@ class _Guards:
         def format_map_text(template: str, mapping: Any, /) -> str:
             return TextFormatter().vformat(template, (), mapping)
 
-        def update_wrapper(
-            wrapper: Any,
-            wrapped: Any,
-            assigned: Any = functools.WRAPPER_ASSIGNMENTS,
-            updated: Any = functools.WRAPPER_UPDATES,
-        ) -> Any:
+        def update_wrapper(wrapper: Any, wrapped: Any, assigned: Any = functools.WRAPPER_ASSIGNMENTS, updated: Any = functools.WRAPPER_UPDATES) -> Any:
             if type(wrapper) is not function_type or not is_script_function(wrapper):
                 _refuse(f"Forbidden target for functools.update_wrapper: {type(wrapper).__name__}")
             assigned_names = tuple(assigned)
@@ -679,11 +637,7 @@ class _Guards:
             setattr(wrapper, "__wrapped__", check(wrapped))
             return wrapper
 
-        def wraps(
-            wrapped: Any,
-            assigned: Any = functools.WRAPPER_ASSIGNMENTS,
-            updated: Any = functools.WRAPPER_UPDATES,
-        ) -> Any:
+        def wraps(wrapped: Any, assigned: Any = functools.WRAPPER_ASSIGNMENTS, updated: Any = functools.WRAPPER_UPDATES) -> Any:
             return functools.partial(update_wrapper, wrapped=wrapped, assigned=assigned, updated=updated)
 
         for replaced, stand_in in ((functools.update_wrapper, update_wrapper), (functools.wraps, wraps)):
@@ -777,15 +731,12 @@ class _Guards:
                 if end < len(before):
                     return parts
                 if middle:
-                    slice_parts = parts[len(before):end]
+                    slice_parts = parts[len(before) : end]
                     updated = unpack(slice_parts, middle)
                     if updated is not slice_parts:
                         out = list(parts)
-                        out[len(before):end] = updated
-                indexed: Iterable[tuple[int, Any]] = [
-                    *enumerate(before),
-                    *((end + offset, inner) for offset, inner in enumerate(after)),
-                ]
+                        out[len(before) : end] = updated
+                indexed: Iterable[tuple[int, Any]] = [*enumerate(before), *((end + offset, inner) for offset, inner in enumerate(after))]
             else:
                 if len(parts) != len(shape):
                     return parts

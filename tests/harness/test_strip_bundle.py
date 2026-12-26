@@ -10,12 +10,7 @@ from tests.harness.strip_bundle import _decorator_header, deal_pre_present
 
 
 def test_decorator_header_ignores_body_comment() -> None:
-    src = (
-        "@deal.post(lambda result: True)\n"
-        "def foo() -> None:\n"
-        "    # @deal.pre mentioned in a comment must not count\n"
-        "    return None\n"
-    )
+    src = "@deal.post(lambda result: True)\ndef foo() -> None:\n    # @deal.pre mentioned in a comment must not count\n    return None\n"
     header = _decorator_header(src)
     assert "@deal.post" in header
     assert "@deal.pre" not in header

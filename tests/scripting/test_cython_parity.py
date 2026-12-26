@@ -20,30 +20,15 @@ from hypothesis import given, settings, example, assume, HealthCheck
 
 from plugin.scripting.payload_codec import load_cython_accelerator
 from tests.scripting.payload_codec_test_support import MIXED_WITH_ZIP
-from tests.scripting.serialization_ab_support import (
-    VENV_CODE_ECHO,
-    VENV_CODE_SUM,
-    AbGridCase,
-    VenvTransformCase,
-    all_codec_ab_cases,
-    assert_cython_vs_python_parity,
-    cython_accelerator_context,
-    prepare_grid,
-    venv_transform_cases,
-    rectangular_grid,
-    numeric_rectangular_grid,
-    hypothesis_grid_ok,
-)
+from tests.scripting.serialization_ab_support import VENV_CODE_ECHO, VENV_CODE_SUM, AbGridCase, VenvTransformCase, all_codec_ab_cases, assert_cython_vs_python_parity, cython_accelerator_context, prepare_grid, venv_transform_cases, rectangular_grid, numeric_rectangular_grid, hypothesis_grid_ok
 
 # payload_codec does not load Cython at import (compute workers import its unpack
 # helpers). Parity tests need the host accelerator bound before skipif.
 load_cython_accelerator()
 from plugin.scripting.payload_codec import fast_flatten_grid_2d  # noqa: E402
 
-pytestmark = pytest.mark.skipif(
-    fast_flatten_grid_2d is None,
-    reason="Cython accelerator not available"
-)
+pytestmark = pytest.mark.skipif(fast_flatten_grid_2d is None, reason="Cython accelerator not available")
+
 
 def _case_id(case: AbGridCase) -> str:
     return case.id
@@ -63,11 +48,7 @@ def test_cython_echo_parity(case: AbGridCase) -> None:
 @pytest.mark.parametrize("case", venv_transform_cases(), ids=lambda c: c.id)
 def test_cython_transform_parity(case: VenvTransformCase) -> None:
     """Cython vs Pure Python: worker transforms must agree."""
-    assert_cython_vs_python_parity(
-        case.grid,
-        case.code,
-        label=case.id,
-    )
+    assert_cython_vs_python_parity(case.grid, case.code, label=case.id)
 
 
 @given(grid=rectangular_grid())
@@ -102,14 +83,7 @@ def test_huge_int_and_complex_scalar_pack_parity() -> None:
     from plugin.scripting.payload_codec import host_pack_split_grid, host_unpack_split_grid
 
     huge = 10**400
-    grids: list[list[Any] | list[list[Any]]] = [
-        [[huge, -huge]],
-        [["02138", huge]],
-        [huge, 1, -huge],
-        ["x", -huge],
-        [[np.complex64(1 + 2j), np.complex128(1 + 2j), np.clongdouble(1 + 2j)]],
-        [["z", np.complex64(1 + 2j)]],
-    ]
+    grids: list[list[Any] | list[list[Any]]] = [[[huge, -huge]], [["02138", huge]], [huge, 1, -huge], ["x", -huge], [[np.complex64(1 + 2j), np.complex128(1 + 2j), np.clongdouble(1 + 2j)]], [["z", np.complex64(1 + 2j)]]]
     for grid in grids:
         with cython_accelerator_context(enabled=False):
             py_wire = host_pack_split_grid(grid)
@@ -123,6 +97,7 @@ def test_huge_int_and_complex_scalar_pack_parity() -> None:
 
 def test_custom_object_parity():
     """Ensure that custom objects that fail float coercion behave identically in Python vs Cython."""
+
     class CustomObject:
         def __str__(self):
             return "custom_str"
@@ -138,11 +113,7 @@ def test_int_subclass_after_text_cell_parity() -> None:
     the Cython accelerator. This verifies that classes named float16 or boolish
     that inherit from int preserve int semantics regardless of earlier text cells.
     """
-    from plugin.scripting.payload_codec import (
-        _flatten_grid_to_components,
-        host_pack_split_grid,
-        host_unpack_split_grid,
-    )
+    from plugin.scripting.payload_codec import _flatten_grid_to_components, host_pack_split_grid, host_unpack_split_grid
 
     class Widget(int):
         pass
@@ -153,12 +124,7 @@ def test_int_subclass_after_text_cell_parity() -> None:
     class boolish(int):
         pass
 
-    grids: list[list[Any] | list[list[Any]]] = [
-        [["x", Widget(7)]],
-        [["x", float16(7)]],
-        [["x", boolish(7)]],
-        ["x", float16(7)],
-    ]
+    grids: list[list[Any] | list[list[Any]]] = [[["x", Widget(7)]], [["x", float16(7)]], [["x", boolish(7)]], ["x", float16(7)]]
     for grid in grids:
         with cython_accelerator_context(enabled=True):
             cy_kinds = _flatten_grid_to_components(grid)[2]

@@ -12,12 +12,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from plugin.framework.deal_shim import DEAL_MAX_TOKEN
-from plugin.framework.openrouter_model_id import (
-    openrouter_model_ids_equivalent,
-)
-from plugin.framework.constants import (
-    now_aware,
-)
+from plugin.framework.openrouter_model_id import openrouter_model_ids_equivalent
+from plugin.framework.constants import now_aware
 
 
 @given(id_a=st.text(max_size=DEAL_MAX_TOKEN), id_b=st.text(max_size=DEAL_MAX_TOKEN))

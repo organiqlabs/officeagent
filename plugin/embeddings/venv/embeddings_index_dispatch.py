@@ -40,13 +40,7 @@ def dispatch_trusted(data: dict[str, Any], *, heartbeat_fn: Callable[[dict[str, 
 
         mode = str(params.get("mode") or "auto")
         resolved_mode = cast("MaintainMode", mode if mode in get_args(MaintainMode) else "auto")
-        return maintain_folder_index(
-            str(params.get("listing_root") or ""),
-            embedding_model=str(params.get("model") or ""),
-            mode=resolved_mode,
-            search_mode=str(params.get("search_mode") or "hybrid"),
-            heartbeat_fn=heartbeat_fn,
-        )
+        return maintain_folder_index(str(params.get("listing_root") or ""), embedding_model=str(params.get("model") or ""), mode=resolved_mode, search_mode=str(params.get("search_mode") or "hybrid"), heartbeat_fn=heartbeat_fn)
     if helper == "warm_embedder":
         from plugin.embeddings.venv.embeddings_index import get_embedder
 

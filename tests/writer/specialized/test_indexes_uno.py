@@ -4,29 +4,8 @@ from plugin.framework.config import get_config, save
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import native_writer_tool_context, with_native_doc
-from plugin.writer.specialized.indexes import (
-    _CLONED_CHAR_PROPS,
-    IndexesAddMark,
-    IndexesCreate,
-    IndexesDeleteTocEntry,
-    IndexesInsertTocEntry,
-    IndexesList,
-    IndexesListCites,
-    IndexesListTocEntries,
-    IndexesRefreshTocEntry,
-    IndexesUpdateAll,
-)
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_texts,
-    find_first,
-    list_redline_types,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    review_mode,
-    strike_substring,
-)
+from plugin.writer.specialized.indexes import _CLONED_CHAR_PROPS, IndexesAddMark, IndexesCreate, IndexesDeleteTocEntry, IndexesInsertTocEntry, IndexesList, IndexesListCites, IndexesListTocEntries, IndexesRefreshTocEntry, IndexesUpdateAll
+from tests.writer.doc_builders import accept_all_changes, body_texts, find_first, list_redline_types, list_redlines, recording_as, reject_all_changes, review_mode, strike_substring
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 
 
@@ -37,17 +16,7 @@ def test_indexes_cite_insert_list_and_table(ctx, doc):
     doc.getText().setString("See the climate review. ")
     tctx = native_writer_tool_context(doc, ctx)
 
-    inserted = IndexesAddMark().execute(
-        tctx,
-        text="Smith2024",
-        kind="bibliography",
-        author="Smith, J.",
-        title="Climate Notes",
-        year="2024",
-        pages="12-15",
-        bibliographic_type="book",
-        target="end",
-    )
+    inserted = IndexesAddMark().execute(tctx, text="Smith2024", kind="bibliography", author="Smith, J.", title="Climate Notes", year="2024", pages="12-15", bibliographic_type="book", target="end")
     assert inserted.get("status") == "ok", inserted
     assert inserted.get("identifier") == "Smith2024"
     assert inserted["fields"]["BibiliographicType"] == 1
@@ -65,9 +34,7 @@ def test_indexes_cite_insert_list_and_table(ctx, doc):
     assert cite["presentation"] == "[Smith2024]"
     assert cite["location"]
 
-    created = IndexesCreate().execute(
-        tctx, kind="bibliography", title="References", target="end", create_from_outline=True
-    )
+    created = IndexesCreate().execute(tctx, kind="bibliography", title="References", target="end", create_from_outline=True)
     assert created.get("status") == "ok", created
 
     indexes = IndexesList().execute(tctx)
@@ -217,8 +184,7 @@ def test_refresh_toc_entry_keeps_color_page_and_body_uno(ctx, doc):
     beta_before = beta.getString()
     page = alpha.getString().split("\t", 1)[1]
 
-    preview = IndexesRefreshTocEntry().execute(
-        tctx, old_content="Alpha title", content="Alpha renamed", dry_run=True)
+    preview = IndexesRefreshTocEntry().execute(tctx, old_content="Alpha title", content="Alpha renamed", dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("dry_run") is True, preview
     assert "Alpha title" in preview.get("text", ""), preview
@@ -228,8 +194,7 @@ def test_refresh_toc_entry_keeps_color_page_and_body_uno(ctx, doc):
     assert preview["hyperlinks"][0]["hyperlink_url_after"] == "#1.Alpha renamed|outline", preview
     assert "Alpha renamed" not in doc.getText().getString()
 
-    edited = IndexesRefreshTocEntry().execute(
-        tctx, old_content="Alpha title", content="Alpha renamed")
+    edited = IndexesRefreshTocEntry().execute(tctx, old_content="Alpha title", content="Alpha renamed")
     assert edited.get("status") == "ok", edited
     assert edited["hyperlinks"][0]["hyperlink_url_after"] == "#1.Alpha renamed|outline", edited
     assert "Alpha title" in edited.get("text", ""), edited
@@ -350,12 +315,10 @@ def test_refresh_toc_entry_keeps_black_and_no_underline_uno(ctx, doc):
     page = alpha.getString().split("\t", 1)[1]
     before_looks = _paragraph_looks(alpha)
     assert before_looks, before_looks
-    assert all(color == 0 and underline == 0 for _chunk, _url, color, underline in before_looks), (
-        before_looks)
+    assert all(color == 0 and underline == 0 for _chunk, _url, color, underline in before_looks), before_looks
 
     renamed = "Alpha renamed much longer"
-    edited = IndexesRefreshTocEntry().execute(
-        tctx, old_content="Alpha title", content=renamed)
+    edited = IndexesRefreshTocEntry().execute(tctx, old_content="Alpha title", content=renamed)
     assert edited.get("status") == "ok", edited
     assert edited["hyperlinks"][0]["hyperlink_url_after"] == "#1." + renamed + "|outline", edited
     assert page.strip() in edited.get("text_after", ""), edited
@@ -372,16 +335,12 @@ def test_refresh_toc_entry_keeps_black_and_no_underline_uno(ctx, doc):
     joined = "".join(chunk for chunk, _url, _color, _underline in looks)
     assert renamed in joined, looks
     assert page.strip() in joined, looks
-    title_rows = [
-        row for row in looks
-        if renamed in row[0] or (row[0] and row[0] in renamed)
-    ]
+    title_rows = [row for row in looks if renamed in row[0] or (row[0] and row[0] in renamed)]
     assert title_rows, looks
     for chunk, url, color, underline in looks:
         assert color == 0, (chunk, color, looks)
         assert underline == 0, (chunk, underline, looks)
-    assert any(url == "#1." + renamed + "|outline" for _chunk, url, _color, _underline in title_rows), (
-        looks)
+    assert any(url == "#1." + renamed + "|outline" for _chunk, url, _color, _underline in title_rows), looks
     assert bool(toc.getPropertyValue("IsProtected")) is protected
 
 
@@ -391,7 +350,7 @@ def _select_page_digits(text, para):
     tab_at = full.rfind("\t")
     if tab_at < 0 or tab_at + 1 >= len(full):
         raise AssertionError("TOC entry has no page number: %r" % full)
-    page = full[tab_at + 1:]
+    page = full[tab_at + 1 :]
     cur = text.createTextCursorByRange(para.getStart())
     if not cur.goRight(tab_at + 1, False):
         raise AssertionError("could not reach the page number in %r" % full)
@@ -435,15 +394,10 @@ def test_refresh_toc_entry_page_digits_keep_look(ctx, doc):
     beta_before = beta.getString()
     before_looks = _paragraph_looks(alpha)
     assert before_looks, before_looks
-    assert all(color == 0 and underline == 0 for _chunk, _url, color, underline in before_looks), (
-        before_looks)
-    assert any(
-        "278" in chunk and url == outline
-        for chunk, url, _color, _underline in before_looks
-    ), before_looks
+    assert all(color == 0 and underline == 0 for _chunk, _url, color, underline in before_looks), before_looks
+    assert any("278" in chunk and url == outline for chunk, url, _color, _underline in before_looks), before_looks
 
-    edited = IndexesRefreshTocEntry().execute(
-        tctx, old_content="278", content="247")
+    edited = IndexesRefreshTocEntry().execute(tctx, old_content="278", content="247")
     assert edited.get("status") == "ok", edited
     assert edited["hyperlinks"][0]["hyperlink_updated"] is False, edited
     assert edited["hyperlinks"][0]["hyperlink_url"] == outline, edited
@@ -496,11 +450,7 @@ def _set_direct_tabs(para, position):
         stop.FillChar = src.FillChar
         stop.DecimalChar = src.DecimalChar
     stop.Position = position
-    uno.invoke(
-        cursor,
-        "setPropertyValue",
-        ("ParaTabStops", uno.Any("[]com.sun.star.style.TabStop", (stop,))),
-    )
+    uno.invoke(cursor, "setPropertyValue", ("ParaTabStops", uno.Any("[]com.sun.star.style.TabStop", (stop,))))
 
 
 @native_test
@@ -612,8 +562,7 @@ def test_insert_toc_entry_adds_one_row_uno(ctx, doc):
     mgr = doc.getUndoManager()
     titles_before = list(mgr.getAllUndoActionTitles())
 
-    preview = IndexesInsertTocEntry().execute(
-        tctx, content="Gamma title", position="after", old_content="Alpha title", dry_run=True)
+    preview = IndexesInsertTocEntry().execute(tctx, content="Gamma title", position="after", old_content="Alpha title", dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("dry_run") is True, preview
     assert preview.get("text_after", "").startswith("Gamma title\t"), preview
@@ -623,14 +572,7 @@ def test_insert_toc_entry_adds_one_row_uno(ctx, doc):
     assert list(mgr.getAllUndoActionTitles()) == titles_before
 
     gamma_url = "#1.Gamma title|outline"
-    inserted = IndexesInsertTocEntry().execute(
-        tctx,
-        content="Gamma title",
-        page="4",
-        position="after",
-        old_content="Alpha title",
-        hyperlink_url=gamma_url,
-    )
+    inserted = IndexesInsertTocEntry().execute(tctx, content="Gamma title", page="4", position="after", old_content="Alpha title", hyperlink_url=gamma_url)
     assert inserted.get("status") == "ok", inserted
     assert inserted.get("dry_run") is False, inserted
     assert inserted.get("text_after", "").startswith("Gamma title\t4"), inserted
@@ -662,15 +604,7 @@ def test_insert_toc_entry_adds_one_row_uno(ctx, doc):
     assert any(row.startswith("Alpha title") for row in undone), undone
     assert any(row.startswith("Beta title") for row in undone), undone
 
-    before = IndexesInsertTocEntry().execute(
-        tctx,
-        content="Gamma title",
-        page="2",
-        position="before",
-        old_content="Beta title",
-        level=2,
-        hyperlink_url=gamma_url,
-    )
+    before = IndexesInsertTocEntry().execute(tctx, content="Gamma title", page="2", position="before", old_content="Beta title", level=2, hyperlink_url=gamma_url)
     assert before.get("status") == "ok", before
     assert before.get("para_style") == "Contents 2", before
     rows = _entry_strings(doc)
@@ -712,14 +646,7 @@ def test_insert_toc_entry_keeps_inherited_look_uno(ctx, doc):
         toc.IsProtected = True
 
     gamma_url = "#1.Gamma title|outline"
-    inserted = IndexesInsertTocEntry().execute(
-        tctx,
-        content="Gamma title",
-        page="4",
-        position="after",
-        old_content="Alpha title",
-        hyperlink_url=gamma_url,
-    )
+    inserted = IndexesInsertTocEntry().execute(tctx, content="Gamma title", page="4", position="after", old_content="Alpha title", hyperlink_url=gamma_url)
     assert inserted.get("status") == "ok", inserted
     gamma = next(para for para in _tab_paragraphs(doc) if "Gamma title" in (para.getString() or ""))
     gamma_portions = gamma.createEnumeration()
@@ -749,14 +676,7 @@ def test_insert_toc_entry_keeps_inherited_look_uno(ctx, doc):
         toc.IsProtected = True
 
     delta_url = "#1.Delta title|outline"
-    ins_delta = IndexesInsertTocEntry().execute(
-        tctx,
-        content="Delta title",
-        page="2",
-        position="before",
-        old_content="Beta title",
-        hyperlink_url=delta_url,
-    )
+    ins_delta = IndexesInsertTocEntry().execute(tctx, content="Delta title", page="2", position="before", old_content="Beta title", hyperlink_url=delta_url)
     assert ins_delta.get("status") == "ok", ins_delta
     delta = next(para for para in _tab_paragraphs(doc) if "Delta title" in (para.getString() or ""))
     delta_portions = delta.createEnumeration()
@@ -813,8 +733,7 @@ def test_list_toc_entries_reads_linked_rows_without_export_uno(ctx, doc):
     def _refuse_export(*_args, **_kwargs):
         raise AssertionError("full document export")
 
-    with patch("plugin.writer.html_export._export_xhtml", side_effect=_refuse_export), \
-         patch("plugin.writer.html_export.document_to_content", side_effect=_refuse_export):
+    with patch("plugin.writer.html_export._export_xhtml", side_effect=_refuse_export), patch("plugin.writer.html_export.document_to_content", side_effect=_refuse_export):
         listed = IndexesListTocEntries().execute(tctx, include_links=True)
 
     assert listed.get("status") == "ok", listed
@@ -867,14 +786,7 @@ def test_insert_toc_entry_links_a_text_table_uno(ctx, doc):
     alpha_before = alpha.getString()
 
     table_url = "#Taula69|table"
-    inserted = IndexesInsertTocEntry().execute(
-        tctx,
-        content="Annex cover",
-        page="9",
-        position="after",
-        old_content="Alpha title",
-        hyperlink_url=table_url,
-    )
+    inserted = IndexesInsertTocEntry().execute(tctx, content="Annex cover", page="9", position="after", old_content="Alpha title", hyperlink_url=table_url)
     assert inserted.get("status") == "ok", inserted
     assert inserted.get("hyperlink_url") == table_url, inserted
     assert inserted.get("text_after", "").startswith("Annex cover\t9"), inserted
@@ -919,9 +831,7 @@ def test_list_toc_entries_with_a_paragraph_before_the_toc_uno(ctx, doc):
     _add_heading(text, "Beta title", False)
     _add_body_paragraph(text, "After paragraph")
     tctx = native_writer_tool_context(doc, ctx)
-    created = IndexesCreate().execute(
-        tctx, kind="toc", title="Contents", target="search", old_content="TOC_PLACEHOLDER", create_from_outline=True
-    )
+    created = IndexesCreate().execute(tctx, kind="toc", title="Contents", target="search", old_content="TOC_PLACEHOLDER", create_from_outline=True)
     assert created.get("status") == "ok", created
     body = text.getString()
     assert body.index("Intro paragraph") < body.index("Contents") < body.index("After paragraph"), body
@@ -965,13 +875,7 @@ def test_indexes_add_mark_search_keeps_the_matched_text(ctx, doc):
     """index_add_mark on target='search' places mark at start and keeps matched text."""
     doc.getText().setString("alpha TARGET omega")
     tctx = native_writer_tool_context(doc, ctx)
-    res = IndexesAddMark().execute(
-        tctx,
-        text="mark",
-        kind="alphabetical",
-        target="search",
-        old_content="TARGET",
-    )
+    res = IndexesAddMark().execute(tctx, text="mark", kind="alphabetical", target="search", old_content="TARGET")
     assert res.get("status") == "ok", res
     assert doc.getText().getString() == "alpha TARGET omega"
 
@@ -1094,9 +998,7 @@ def test_index_create_recorded_search_and_pending_change_guard_uno(ctx, doc):
     text.setString("hello MATCH world")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-        )
+        res = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
         assert res["status"] == "ok", res
         assert res["tracked"] is False and "warning" in res
         assert res["pending_review"] is True
@@ -1109,9 +1011,7 @@ def test_index_create_recorded_search_and_pending_change_guard_uno(ctx, doc):
     text.setString("hello MATCH world")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res2 = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-        )
+        res2 = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
         assert res2["status"] == "ok", res2
         accept_all_changes(doc, ctx)
         body_acc = text.getString()
@@ -1129,9 +1029,7 @@ def test_index_create_recorded_search_and_pending_change_guard_uno(ctx, doc):
     text.insertString(cur2, "head MATCH", False)
     text.insertControlCharacter(cur2, PARAGRAPH_BREAK, False)
     text.insertString(cur2, "b", False)
-    res3 = IndexesCreate().execute(
-        tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-    )
+    res3 = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
     assert res3["status"] == "ok", res3
     paras = [p.getString() for p in iter_elements(text.createEnumeration()) if hasattr(p, "getString")]
     assert "a" in paras and any(p.startswith("head") for p in paras) and "b" in paras, paras
@@ -1147,9 +1045,7 @@ def test_index_create_recorded_search_and_pending_change_guard_uno(ctx, doc):
         text.insertString(cur, "INS ", False)
         rl_before = doc.getRedlines().getCount()
         text_before = text.getString()
-        refused = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="world"
-        )
+        refused = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="world")
         assert refused["status"] == "error"
         assert refused["code"] == "INDEX_IN_TRACKED_CHANGE"
         assert doc.getRedlines().getCount() == rl_before
@@ -1174,9 +1070,7 @@ def test_index_create_search_in_record_mode_accept_and_reject_uno(ctx, doc):
 
     with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"):
         text.setString("hello MATCH world")
-        res = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-        )
+        res = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
         assert res["status"] == "ok", res
         assert res["tracked"] is False and "warning" in res
         assert res["pending_review"] is True
@@ -1191,9 +1085,7 @@ def test_index_create_search_in_record_mode_accept_and_reject_uno(ctx, doc):
 
         _clear_indexes(doc)
         text.setString("hello MATCH world")
-        res2 = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-        )
+        res2 = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
         assert res2["status"] == "ok", res2
         reject_all_changes(doc, ctx)
         assert body_texts(text) == ["hello ", "TOC", "MATCH world"]
@@ -1206,9 +1098,7 @@ def test_index_create_search_in_record_mode_accept_and_reject_uno(ctx, doc):
         text.insertString(cur, "MATCH", False)
         text.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
         text.insertString(cur, "b", False)
-        res3 = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH"
-        )
+        res3 = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="MATCH")
         assert res3["status"] == "ok", res3
         accept_all_changes(doc, ctx)
         paras3 = body_texts(text)
@@ -1228,9 +1118,7 @@ def test_index_create_search_in_record_mode_accept_and_reject_uno(ctx, doc):
             doc.setPropertyValue("RecordChanges", False)
         rl_before = doc.getRedlines().getCount()
         text_before = text.getString()
-        refused = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="world"
-        )
+        refused = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="world")
         assert refused["status"] == "error", refused
         assert refused["code"] == "INDEX_IN_TRACKED_CHANGE", refused
         assert text.getString() == text_before
@@ -1250,12 +1138,7 @@ def test_index_add_mark_in_record_mode_accept_and_reject_uno(ctx, doc):
     cases = [
         ("alphabetical", {"kind": "alphabetical", "text": "Key"}, "DocumentIndexMark", "Key\t1"),
         ("user", {"kind": "user", "text": "Key", "index_name": "MyUserIndex"}, "DocumentIndexMark", None),
-        (
-            "bibliography",
-            {"kind": "bibliography", "text": "Key", "author": "", "title": "", "year": ""},
-            "TextField",
-            "Key: , , ",
-        ),
+        ("bibliography", {"kind": "bibliography", "text": "Key", "author": "", "title": "", "year": ""}, "TextField", "Key: , , "),
     ]
 
     with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"):
@@ -1299,9 +1182,7 @@ def test_index_add_mark_in_record_mode_accept_and_reject_uno(ctx, doc):
                 text.insertString(cur, "after", False)
                 res3 = IndexesAddMark().execute(tctx, target="search", old_content="MATCH", **extra)
                 assert res3["status"] == "ok", (kind, res3)
-                created = IndexesCreate().execute(
-                    tctx, kind=kind, title="Idx", target="end", create_from_outline=True
-                )
+                created = IndexesCreate().execute(tctx, kind=kind, title="Idx", target="end", create_from_outline=True)
                 assert created["status"] == "ok", (kind, created)
                 assert expected_entry in text.getString(), (kind, text.getString())
                 reject_all_changes(doc, ctx)
@@ -1326,18 +1207,14 @@ def test_index_create_after_pending_agent_mark_is_refused_uno(ctx, doc):
         rl_before = doc.getRedlines().getCount()
         text_before = text.getString()
 
-        refused = IndexesCreate().execute(
-            tctx, kind="alphabetical", target="end", create_from_outline=True
-        )
+        refused = IndexesCreate().execute(tctx, kind="alphabetical", target="end", create_from_outline=True)
         assert refused["status"] == "error", refused
         assert refused["code"] == "INDEX_IN_TRACKED_CHANGE", refused
         assert text.getString() == text_before
         assert doc.getRedlines().getCount() == rl_before
 
     accept_all_changes(doc, ctx)
-    created = IndexesCreate().execute(
-        tctx, kind="alphabetical", target="end", create_from_outline=True
-    )
+    created = IndexesCreate().execute(tctx, kind="alphabetical", target="end", create_from_outline=True)
     assert created["status"] == "ok", created
     assert doc.getDocumentIndexes().getCount() == 1
 
@@ -1357,9 +1234,7 @@ def test_index_create_search_on_own_pending_insertion_omits_pending_review_uno(c
         save({flag: "record"})
         ins_res = ApplyDocumentContent().execute(tctx, target="beginning", content="TOC_HERE ")
         assert ins_res["status"] == "ok", ins_res
-        res = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="TOC_HERE"
-        )
+        res = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="TOC_HERE")
         assert res["status"] == "ok", res
         assert "pending_review" not in res, res
         assert res["tracked"] is False, res
@@ -1389,9 +1264,7 @@ def test_indexes_refuse_crossing_deletion_uno(ctx, doc):
     finally:
         doc.setPropertyValue("RecordChanges", False)
 
-    res_create = IndexesCreate().execute(
-        tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="Word here"
-    )
+    res_create = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="Word here")
     assert res_create["status"] == "error" and res_create["code"] == "MATCH_CROSSES_DELETION", res_create
     assert visible_range_text(doc, text) == "Word here"
     assert doc.getRedlines().getCount() == 1
@@ -1399,9 +1272,7 @@ def test_indexes_refuse_crossing_deletion_uno(ctx, doc):
     # index_create still refuses while recording because striking after insert shifts the deletion boundary.
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res_create_rec = IndexesCreate().execute(
-            tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="Word here"
-        )
+        res_create_rec = IndexesCreate().execute(tctx, kind="toc", title="TOC", create_from_outline=True, target="search", old_content="Word here")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res_create_rec["status"] == "error" and res_create_rec["code"] == "MATCH_CROSSES_DELETION", res_create_rec

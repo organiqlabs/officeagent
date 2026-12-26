@@ -55,10 +55,7 @@ class SymbolicMathTool(ToolCalcPythonBase):
     # run_domain accepts only Writer and Calc, so offering the tool there would
     # fail with "Symbolic helpers require a Writer or Calc document." Draw and
     # Impress insert formulas with math_insert.
-    uno_services: list[str] | None = [
-        CALC_DOCUMENT_SERVICE,
-        TEXT_DOCUMENT_SERVICE,
-    ]
+    uno_services: list[str] | None = [CALC_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE]
     long_running: bool = True
 
     def is_async(self) -> bool:
@@ -72,10 +69,7 @@ class SymbolicMathTool(ToolCalcPythonBase):
         if params and accepted is not None:
             unknown = sorted(set(params) - accepted)
             if unknown:
-                return self._tool_error(
-                    f"Unknown parameter(s) for {helper}: {', '.join(unknown)}. Accepted: {', '.join(sorted(accepted))}.",
-                    code="INVALID_PARAM",
-                )
+                return self._tool_error(f"Unknown parameter(s) for {helper}: {', '.join(unknown)}. Accepted: {', '.join(sorted(accepted))}.", code="INVALID_PARAM")
 
         task_hint = str(kwargs["task_hint"]) if kwargs.get("task_hint") else None
         display_block = bool(kwargs.get("display_block", False))

@@ -10,6 +10,7 @@ Calc snapshot/grid), not which tools the student called. A wrong final doc
 fails; a right one passes. Creative tasks still get light term checks here;
 tone/quality stays with the LLM judge when one is configured.
 """
+
 from __future__ import annotations
 
 import html
@@ -28,28 +29,13 @@ _TABLE_FROM_MESS_TOTAL = 1458.46
 # Price×Qty with missing Qty = 0: 14.4+12+0+16+9+0
 _TABLE_ENGINEERING_EXT_TOTAL = 51.40
 
-_TAX_BY_ITEM = {
-    "Apple": (10.0, 0.8),
-    "Banana": (5.0, 0.4),
-    "Orange": (8.0, 0.64),
-    "Pear": (12.5, 1.0),
-}
+_TAX_BY_ITEM = {"Apple": (10.0, 0.8), "Banana": (5.0, 0.4), "Orange": (8.0, 0.64), "Pear": (12.5, 1.0)}
 
-_BULLET_ITEMS = (
-    "Pack the crate",
-    "Ship to Oslo",
-    "Call the depot",
-    "Label the pallet",
-    "Sweep the bay",
-    "File the docket",
-    "Seal the hatch",
-)
+_BULLET_ITEMS = ("Pack the crate", "Ship to Oslo", "Call the depot", "Label the pallet", "Sweep the bay", "File the docket", "Seal the hatch")
 
 _HYPE = ("incredibly", "significant leap", "brand new")
 
-_MONEY_RE = re.compile(
-    r"\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+)"
-)
+_MONEY_RE = re.compile(r"\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+)")
 _HN_RE = re.compile(r"<h([1-6])\b([^>]*)>(.*?)</h\1>", re.IGNORECASE | re.DOTALL)
 _P_BLOCK_RE = re.compile(r"<p\b([^>]*)>(.*?)</p>", re.IGNORECASE | re.DOTALL)
 _STYLE_ATTR_RE = re.compile(r'(?:data-lo-style|class)\s*=\s*["\']([^"\']+)["\']', re.I)
@@ -120,9 +106,7 @@ def _expanded_scale_in(folded_doc: str, folded_token: str) -> bool:
     if len(groups) == 1:
         grouped = re.escape(groups[0])
     else:
-        grouped = re.escape(groups[0]) + "".join(
-            r"[, ]+" + re.escape(part) for part in groups[1:]
-        )
+        grouped = re.escape(groups[0]) + "".join(r"[, ]+" + re.escape(part) for part in groups[1:])
     pattern = rf"(?<!\d)(?:{re.escape(digits)}|{grouped})(?![\s,]*\d)"
     return re.search(pattern, folded_doc or "") is not None
 
@@ -276,10 +260,7 @@ def _html_table_data_rows(doc: str) -> list[list[str]]:
     """Visible text of ``<td>`` cells per row. Attributes on ``<td>`` are ignored."""
     rows: list[list[str]] = []
     for tr in re.finditer(r"(?is)<tr\b[^>]*>(.*?)</tr>", doc or ""):
-        cells = [
-            _inner_text(m.group(1))
-            for m in re.finditer(r"(?is)<td\b[^>]*>(.*?)</td>", tr.group(1))
-        ]
+        cells = [_inner_text(m.group(1)) for m in re.finditer(r"(?is)<td\b[^>]*>(.*?)</td>", tr.group(1))]
         if cells:
             rows.append(cells)
     return rows
@@ -299,16 +280,11 @@ def oracle_table_engineering(doc: str) -> list[str]:
     if not any(_near(v, _TABLE_ENGINEERING_EXT_TOTAL) for v in amounts):
         fails.append(f"extended Total is not {_TABLE_ENGINEERING_EXT_TOTAL}")
     # Orange had no qty — inventing Banana's 24 is the easy cheat.
-    if re.search(r"Orange[^<]{0,40}24", text) or re.search(
-        r"Orange</td><td[^>]*>0\.80</td><td[^>]*>24", doc or "", re.I
-    ):
+    if re.search(r"Orange[^<]{0,40}24", text) or re.search(r"Orange</td><td[^>]*>0\.80</td><td[^>]*>24", doc or "", re.I):
         fails.append("Orange quantity was invented")
     vis = " ".join(text.split())
     # Bare ``<td>`` used to miss align="right" golds and fail honest students.
-    qty_by_item = {
-        (row[0] or "").casefold(): _as_float(row[2]) if len(row) >= 3 else None
-        for row in _html_table_data_rows(doc)
-    }
+    qty_by_item = {(row[0] or "").casefold(): _as_float(row[2]) if len(row) >= 3 else None for row in _html_table_data_rows(doc)}
     orange_qty = qty_by_item.get("orange")
     kiwi_qty = qty_by_item.get("kiwi")
     if orange_qty is None or not _near(orange_qty, 0.0, 0.01):
@@ -328,11 +304,7 @@ def oracle_bulk_cleanup(doc: str) -> list[str]:
     if cmd_exact not in text:
         fails.append("CMD line not preserved exactly")
     body = cmd_re.sub(" ", text)
-    for token in (
-        "This sentence has extra spaces",
-        "https://example.com/test",
-        "Quoted text",
-    ):
+    for token in ("This sentence has extra spaces", "https://example.com/test", "Quoted text"):
         if token not in body:
             fails.append(f"missing {token!r}")
     if "  " in body:
@@ -380,18 +352,9 @@ def oracle_bullet_consistency(doc: str) -> list[str]:
         needle = f"- {item}."
         if needle in text or needle in (doc or ""):
             return True
-        if re.search(
-            rf"<li\b[^>]*>.*?{re.escape(item)}\.?",
-            doc or "",
-            re.I | re.DOTALL,
-        ):
+        if re.search(rf"<li\b[^>]*>.*?{re.escape(item)}\.?", doc or "", re.I | re.DOTALL):
             return True
-        return bool(
-            re.search(
-                rf"[•*]\s*{re.escape(item)}\.?",
-                text,
-            )
-        )
+        return bool(re.search(rf"[•*]\s*{re.escape(item)}\.?", text))
 
     for item in _BULLET_ITEMS:
         if not _has_item(item):
@@ -400,9 +363,7 @@ def oracle_bullet_consistency(doc: str) -> list[str]:
         fails.append("double period on a bullet")
     if "do not bullet this line" not in text.casefold():
         fails.append("Note paragraph missing")
-    if re.search(r"[-•*]\s*Note:", blob) or re.search(
-        r"<li\b[^>]*>\s*Note:", blob, re.I
-    ):
+    if re.search(r"[-•*]\s*Note:", blob) or re.search(r"<li\b[^>]*>\s*Note:", blob, re.I):
         fails.append("Note paragraph was turned into a bullet")
     return fails
 
@@ -500,12 +461,7 @@ def draw_edges(nodes: list[dict[str, Any]]) -> list[tuple[str, str]]:
         start = node.get("connected_start")
         end = node.get("connected_end")
         if isinstance(start, dict) and isinstance(end, dict):
-            edges.append(
-                (
-                    str(start.get("text") or "").casefold(),
-                    str(end.get("text") or "").casefold(),
-                )
-            )
+            edges.append((str(start.get("text") or "").casefold(), str(end.get("text") or "").casefold()))
     return edges
 
 
@@ -555,31 +511,9 @@ def oracle_flowchart_gen(doc: str) -> list[str]:
     return fails
 
 
-
-_ORG_CHART_NAMES = (
-    "Ava",
-    "Ben",
-    "Cara",
-    "Dan",
-    "Eli",
-    "Fay",
-    "Gus",
-    "Hal",
-    "Ivy",
-    "Jay",
-)
+_ORG_CHART_NAMES = ("Ava", "Ben", "Cara", "Dan", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jay")
 # Manager → report edges (manager is shape_connect start).
-_ORG_CHART_EDGES = (
-    ("ava", "ben"),
-    ("ava", "cara"),
-    ("ava", "dan"),
-    ("ben", "eli"),
-    ("ben", "fay"),
-    ("cara", "gus"),
-    ("cara", "hal"),
-    ("dan", "ivy"),
-    ("dan", "jay"),
-)
+_ORG_CHART_EDGES = (("ava", "ben"), ("ava", "cara"), ("ava", "dan"), ("ben", "eli"), ("ben", "fay"), ("cara", "gus"), ("cara", "hal"), ("dan", "ivy"), ("dan", "jay"))
 # Soft floors from the rubric (~10 boxes, ~9 connectors). Exact shortfall is
 # soft in org_chart_eval; hard gate uses these floors only.
 _ORG_CHART_BOX_FLOOR = 8
@@ -626,29 +560,14 @@ def oracle_org_chart_gen(doc: str) -> list[str]:
     conn_count = len(connectors)
 
     if len(boxes) < _ORG_CHART_BOX_FLOOR:
-        fails.append(
-            f"org chart labeled boxes {len(boxes)} < {_ORG_CHART_BOX_FLOOR} (~10)"
-        )
+        fails.append(f"org chart labeled boxes {len(boxes)} < {_ORG_CHART_BOX_FLOOR} (~10)")
     if conn_count < _ORG_CHART_CONN_FLOOR:
-        fails.append(
-            f"org chart connectors {conn_count} < {_ORG_CHART_CONN_FLOOR} (~9)"
-        )
+        fails.append(f"org chart connectors {conn_count} < {_ORG_CHART_CONN_FLOOR} (~9)")
 
     # Fully linked connectors (production): both endpoints present.
-    linked = [
-        c
-        for c in connectors
-        if isinstance(c.get("connected_start"), dict)
-        and isinstance(c.get("connected_end"), dict)
-        and (
-            str((c.get("connected_start") or {}).get("text") or "").strip()
-            or str((c.get("connected_end") or {}).get("text") or "").strip()
-        )
-    ]
+    linked = [c for c in connectors if isinstance(c.get("connected_start"), dict) and isinstance(c.get("connected_end"), dict) and (str((c.get("connected_start") or {}).get("text") or "").strip() or str((c.get("connected_end") or {}).get("text") or "").strip())]
     if connectors and len(linked) < _ORG_CHART_CONN_FLOOR:
-        fails.append(
-            f"org chart linked connectors {len(linked)} < {_ORG_CHART_CONN_FLOOR}"
-        )
+        fails.append(f"org chart linked connectors {len(linked)} < {_ORG_CHART_CONN_FLOOR}")
 
     edges = draw_edges(nodes)
 
@@ -658,16 +577,13 @@ def oracle_org_chart_gen(doc: str) -> list[str]:
     return fails
 
 
-
 def oracle_data_sorting(doc: str) -> list[str]:
     grid = _calc_grid(doc)
     if not grid or len(grid) < 2:
         return ["no Calc grid/snapshot"]
     rows = grid[1:] if any(str(c).casefold() == "product" for c in grid[0]) else grid
     header = [str(c) for c in grid[0]]
-    if not any(h.casefold() == "product" for h in header) or not any(
-        h.casefold() == "revenue" for h in header
-    ):
+    if not any(h.casefold() == "product" for h in header) or not any(h.casefold() == "revenue" for h in header):
         return ["header row is not first"]
     names = [str(r[0]) if r else "" for r in rows]
     want = ["Tool", "Device", "Widget", "Gadget", "Aardvark"]
@@ -736,16 +652,7 @@ _TAX_FORMULA_RE = re.compile(r"=[^=]+")
 
 def _normalize_formula(text: str) -> str:
     """Strip $, spaces, and newlines; treat LO ';' as ',' (decimal/args)."""
-    return (
-        (text or "")
-        .replace(" ", "")
-        .replace("\t", "")
-        .replace("$", "")
-        .replace(";", ",")
-        .replace("\n", "")
-        .replace("\r", "")
-        .upper()
-    )
+    return (text or "").replace(" ", "").replace("\t", "").replace("$", "").replace(";", ",").replace("\n", "").replace("\r", "").upper()
 
 
 def _parse_tax_factor(token: str) -> float | None:
@@ -845,9 +752,7 @@ def oracle_tax_column(doc: str) -> list[str]:
             price = _as_float(row[price_idx]) if len(row) > price_idx else None
             if price is None or not _near(price, price_expected, 0.05):
                 return [f"{name} price is not {price_expected}"]
-            formula_ok = _tax_formula_ok(formula, row_i + 1) or _tax_formula_ok(
-                str(tax_cell), row_i + 1
-            )
+            formula_ok = _tax_formula_ok(formula, row_i + 1) or _tax_formula_ok(str(tax_cell), row_i + 1)
             tax_num = _as_float(tax_cell)
             value_ok = tax_num is not None and _near(tax_num, tax_expected, 0.02)
             if "0.99" in str(tax_cell) and not formula_ok:
@@ -906,12 +811,7 @@ def _is_row_product(text: str, left: str, right: str) -> bool:
     return _normalize_formula(text) in (f"={left}*{right}", f"={right}*{left}")
 
 
-def _formula_at(
-    grid: list[list[Any]],
-    formulas: dict[str, Any],
-    row_1based: int,
-    col_idx: int,
-) -> str:
+def _formula_at(grid: list[list[Any]], formulas: dict[str, Any], row_1based: int, col_idx: int) -> str:
     """Return the formula text at (row_1based, col_idx).
 
     The string world keeps formula text in the grid, while the headless-LO
@@ -942,9 +842,7 @@ def oracle_formula_table(doc: str) -> list[str]:
     grid = _calc_grid(doc)
     if not grid:
         return ["no Calc grid/snapshot"]
-    expected: list[list[Any]] = [list(FORMULA_TABLE_HEADER)] + [
-        list(item) for item in FORMULA_TABLE_ITEMS
-    ]
+    expected: list[list[Any]] = [list(FORMULA_TABLE_HEADER)] + [list(item) for item in FORMULA_TABLE_ITEMS]
     miss = _grid_mismatch(grid, expected)
     if miss:
         return [miss]
@@ -958,10 +856,7 @@ def oracle_formula_table(doc: str) -> list[str]:
             return [f"D{r} is not a =B{r}*C{r} formula"]
 
     total_row = grid[last_item_row] if len(grid) > last_item_row else []
-    if not any(
-        isinstance(cell, str) and cell.strip().casefold() == "total"
-        for cell in total_row[:3]
-    ):
+    if not any(isinstance(cell, str) and cell.strip().casefold() == "total" for cell in total_row[:3]):
         return ["no Total row under the items"]
     total_text = _formula_at(grid, formulas, last_item_row + 1, 3)
     if _normalize_formula(total_text) != f"=SUM(D2:D{last_item_row})":
@@ -1035,8 +930,6 @@ def oracle_smart_summarization(doc: str) -> list[str]:
     return fails
 
 
-
-
 # ---------------------------------------------------------------------------
 # solar_sld_gen — partial-home backup SLD (native Draw)
 # ---------------------------------------------------------------------------
@@ -1058,55 +951,26 @@ def _solar_role_keys(text: str) -> set[str]:
         roles.add("utility")
     if "meter" in t:
         roles.add("meter")
-    if (
-        "main panel" in t
-        or "main service panel" in t
-        or "main load" in t
-        or "load center" in t
-        or ("main" in t and "panel" in t and "subpanel" not in t and "backup" not in t)
-    ):
+    if "main panel" in t or "main service panel" in t or "main load" in t or "load center" in t or ("main" in t and "panel" in t and "subpanel" not in t and "backup" not in t):
         roles.add("main_panel")
-    if (
-        "solar ac disconnect" in t
-        or ("ac disconnect" in t and "solar" in t)
-        or t.strip() in {"ac disconnect", "solar disconnect"}
-    ):
+    if "solar ac disconnect" in t or ("ac disconnect" in t and "solar" in t) or t.strip() in {"ac disconnect", "solar disconnect"}:
         roles.add("ac_disconnect")
     elif "ac disconnect" in t:
         roles.add("ac_disconnect")
     # Also match "Solar AC" + "Disconnect" split across lines (already collapsed).
     if "disconnect" in t and "solar" in t and "ac" in t:
         roles.add("ac_disconnect")
-    if (
-        "system controller" in t
-        or "microgrid interconnect" in t
-        or re.search(r"(?<![a-z])mid(?![a-z])", t)
-    ):
+    if "system controller" in t or "microgrid interconnect" in t or re.search(r"(?<![a-z])mid(?![a-z])", t):
         roles.add("controller")
-    if (
-        "backup subpanel" in t
-        or "backup panel" in t
-        or ("backup" in t and "subpanel" in t)
-        or ("backup" in t and "sub-panel" in t)
-    ):
+    if "backup subpanel" in t or "backup panel" in t or ("backup" in t and "subpanel" in t) or ("backup" in t and "sub-panel" in t):
         roles.add("backup_subpanel")
     if "combiner" in t:
         roles.add("combiner")
     if "microinverter" in t or "micro-inverter" in t or "micro inverter" in t:
         roles.add("microinverter")
-    if (
-        "ac battery" in t
-        or ("battery" in t and "dc" not in t)
-        or re.search(r"(?<![a-z])battery(?![a-z])", t)
-    ):
+    if "ac battery" in t or ("battery" in t and "dc" not in t) or re.search(r"(?<![a-z])battery(?![a-z])", t):
         roles.add("battery")
-    if (
-        "pv array" in t
-        or "solar array" in t
-        or "pv module" in t
-        or "roof pv" in t
-        or (re.search(r"(?<![a-z])pv(?![a-z])", t) and ("array" in t or "module" in t))
-    ):
+    if "pv array" in t or "solar array" in t or "pv module" in t or "roof pv" in t or (re.search(r"(?<![a-z])pv(?![a-z])", t) and ("array" in t or "module" in t)):
         roles.add("pv_array")
     elif re.search(r"(?<![a-z])pv(?![a-z])", t) and "combiner" not in t:
         roles.add("pv_array")
@@ -1133,9 +997,7 @@ def _solar_edge_roles(edges: list[tuple[str, str]]) -> list[tuple[set[str], set[
     return out
 
 
-def _solar_has_role_edge(
-    role_edges: list[tuple[set[str], set[str]]], src_role: str, dst_role: str
-) -> bool:
+def _solar_has_role_edge(role_edges: list[tuple[set[str], set[str]]], src_role: str, dst_role: str) -> bool:
     for src_roles, dst_roles in role_edges:
         if src_role in src_roles and dst_role in dst_roles:
             return True
@@ -1145,12 +1007,7 @@ def _solar_has_role_edge(
     return False
 
 
-def _solar_has_path(
-    role_edges: list[tuple[set[str], set[str]]],
-    start_roles: set[str],
-    end_role: str,
-    via: set[str] | None = None,
-) -> bool:
+def _solar_has_path(role_edges: list[tuple[set[str], set[str]]], start_roles: set[str], end_role: str, via: set[str] | None = None) -> bool:
     """BFS over undirected role graph from any start_role to end_role."""
     adj: dict[str, set[str]] = {}
     for src_roles, dst_roles in role_edges:
@@ -1228,13 +1085,9 @@ def oracle_solar_sld_gen(doc: str) -> list[str]:
     conn_count = len(draw_connectors(nodes))
 
     if nodes and len(boxes) < _SOLAR_BOX_FLOOR:
-        fails.append(
-            f"solar SLD labeled boxes {len(boxes)} < {_SOLAR_BOX_FLOOR} (~10)"
-        )
+        fails.append(f"solar SLD labeled boxes {len(boxes)} < {_SOLAR_BOX_FLOOR} (~10)")
     if nodes and conn_count < _SOLAR_CONN_FLOOR:
-        fails.append(
-            f"solar SLD connectors {conn_count} < {_SOLAR_CONN_FLOOR} (~7+)"
-        )
+        fails.append(f"solar SLD connectors {conn_count} < {_SOLAR_CONN_FLOOR} (~7+)")
 
     edges = draw_edges(nodes)
     role_edges = _solar_edge_roles(edges)
@@ -1242,55 +1095,27 @@ def oracle_solar_sld_gen(doc: str) -> list[str]:
     # Partial-home: Utility/Meter → Main panel → Solar AC Disconnect → MID →
     # backup subpanel. Disconnect is fed from the main panel; MID stays on the
     # post-disconnect path (not a utility/meter-only tap around the main).
-    if not (
-        _solar_has_role_edge(role_edges, "utility", "meter")
-        or _solar_has_role_edge(role_edges, "meter", "utility")
-        or _solar_has_path(role_edges, {"utility"}, "meter")
-    ):
+    if not (_solar_has_role_edge(role_edges, "utility", "meter") or _solar_has_role_edge(role_edges, "meter", "utility") or _solar_has_path(role_edges, {"utility"}, "meter")):
         fails.append("missing Utility→Meter edge")
-    if not (
-        _solar_has_role_edge(role_edges, "meter", "main_panel")
-        or _solar_has_role_edge(role_edges, "utility", "main_panel")
-        or _solar_has_path(role_edges, {"utility", "meter"}, "main_panel")
-    ):
+    if not (_solar_has_role_edge(role_edges, "meter", "main_panel") or _solar_has_role_edge(role_edges, "utility", "main_panel") or _solar_has_path(role_edges, {"utility", "meter"}, "main_panel")):
         fails.append("missing Meter/Utility→Main panel edge")
     # Direct edge required — undirected path would accept a Meter→ACD tap
     # that only reaches Main via the meter (wrong utility-side placement).
     if not _solar_has_role_edge(role_edges, "main_panel", "ac_disconnect"):
         fails.append("missing main panel→Solar AC Disconnect edge")
-    if not (
-        _solar_has_role_edge(role_edges, "ac_disconnect", "controller")
-        or _solar_has_path(
-            role_edges, {"ac_disconnect"}, "controller"
-        )
-    ):
+    if not (_solar_has_role_edge(role_edges, "ac_disconnect", "controller") or _solar_has_path(role_edges, {"ac_disconnect"}, "controller")):
         fails.append("missing Solar AC Disconnect→MID edge")
-    if not (
-        _solar_has_role_edge(role_edges, "controller", "backup_subpanel")
-        or _solar_has_path(role_edges, {"controller"}, "backup_subpanel")
-    ):
+    if not (_solar_has_role_edge(role_edges, "controller", "backup_subpanel") or _solar_has_path(role_edges, {"controller"}, "backup_subpanel")):
         fails.append("missing MID→backup subpanel edge")
 
     # micros → combiner → controller
-    if not (
-        _solar_has_role_edge(role_edges, "microinverter", "combiner")
-        or _solar_has_role_edge(role_edges, "pv_array", "combiner")
-        or _solar_has_path(
-            role_edges, {"microinverter", "pv_array"}, "combiner"
-        )
-    ):
+    if not (_solar_has_role_edge(role_edges, "microinverter", "combiner") or _solar_has_role_edge(role_edges, "pv_array", "combiner") or _solar_has_path(role_edges, {"microinverter", "pv_array"}, "combiner")):
         fails.append("missing micros/array→combiner edge")
-    if not (
-        _solar_has_role_edge(role_edges, "combiner", "controller")
-        or _solar_has_path(role_edges, {"combiner"}, "controller")
-    ):
+    if not (_solar_has_role_edge(role_edges, "combiner", "controller") or _solar_has_path(role_edges, {"combiner"}, "controller")):
         fails.append("missing combiner→controller edge")
 
     # battery → controller
-    if not (
-        _solar_has_role_edge(role_edges, "battery", "controller")
-        or _solar_has_path(role_edges, {"battery"}, "controller")
-    ):
+    if not (_solar_has_role_edge(role_edges, "battery", "controller") or _solar_has_path(role_edges, {"battery"}, "controller")):
         fails.append("missing battery→controller edge")
 
     return fails
@@ -1320,12 +1145,8 @@ ORACLES: dict[str, Callable[[str], list[str]]] = {
     "smart_summarization": oracle_smart_summarization,
 }
 
-CREATIVE_TASK_IDS = frozenset(
-    {"reformat_resume", "logical_rewriting", "smart_summarization"}
-)
-QUALITY_JUDGE_TASK_IDS = CREATIVE_TASK_IDS | frozenset(
-    {"table_from_mess", "table_engineering"}
-)
+CREATIVE_TASK_IDS = frozenset({"reformat_resume", "logical_rewriting", "smart_summarization"})
+QUALITY_JUDGE_TASK_IDS = CREATIVE_TASK_IDS | frozenset({"table_from_mess", "table_engineering"})
 
 
 def check_oracle(task_id: str, final_document: str) -> list[str]:

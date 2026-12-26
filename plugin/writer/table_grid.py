@@ -8,6 +8,7 @@ Tables by name, cell names from ``getCellNames()``, direct-parent nesting, and t
 of a row or column band. The table tools (``specialized/tables.py``) and the protection
 guard (``table_protection.py``) share these.
 """
+
 from typing import Any
 
 from plugin.doc.text_helpers import FAILED
@@ -53,9 +54,7 @@ def not_nested() -> dict[str, Any]:
     return {"is_nested": False, "parent_table": None, "parent_cell": None}
 
 
-def writer_nesting(
-    doc: Any,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, list[str]]], dict[str, int]]:
+def writer_nesting(doc: Any) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, list[str]]], dict[str, int]]:
     """One pass: child nesting, parent hosted-in-cells, and ``len(getCellNames())``.
 
     Direct parent only — a grandchild reports the mid table, not the outer.
@@ -84,11 +83,7 @@ def writer_nesting(
             for child_name in children:
                 if child_name == parent_name:
                     continue
-                child_nesting[child_name] = {
-                    "is_nested": True,
-                    "parent_table": parent_name,
-                    "parent_cell": cell_name,
-                }
+                child_nesting[child_name] = {"is_nested": True, "parent_table": parent_name, "parent_cell": cell_name}
 
     for name in names:
         child_nesting.setdefault(name, not_nested())
@@ -106,10 +101,7 @@ def _table_parent(table: Any) -> dict[str, Any] | None:
     parent = table_parent_text(table)
     if parent is None:
         return None
-    return uno_read(
-        lambda: None if parent.getImplementationName() == "SwXCell" else not_nested(),
-        None,
-    )
+    return uno_read(lambda: None if parent.getImplementationName() == "SwXCell" else not_nested(), None)
 
 
 def nesting_for(doc: Any, table: Any, name: str) -> dict[str, Any]:
@@ -136,22 +128,9 @@ def column_grid(table: Any) -> list[list[_Box]]:
     names = writer_named_cells(table)
     if any("." in name for name in names):
         # Untracked removeByIndex refuses too: unotbl.cxx:SwXTableColumns::removeByIndex / lcl_EnsureTableNotComplex.
-        raise ValueError(
-            "LibreOffice cannot delete a column from this table because it has split cells; "
-            "empty that column's cells with table_set_cell instead (addresses from table_get_cells)."
-        )
-    by_pos = {
-        pos: name
-        for name in names
-        if (pos := writer_cell_position(name)) is not None
-    }
-    return [
-        [
-            (by_pos.get((c_idx, r_idx)), row_edges[c_idx], row_edges[c_idx + 1])
-            for c_idx in range(len(row_edges) - 1)
-        ]
-        for r_idx, row_edges in enumerate(_column_edges(table))
-    ]
+        raise ValueError("LibreOffice cannot delete a column from this table because it has split cells; empty that column's cells with table_set_cell instead (addresses from table_get_cells).")
+    by_pos = {pos: name for name in names if (pos := writer_cell_position(name)) is not None}
+    return [[(by_pos.get((c_idx, r_idx)), row_edges[c_idx], row_edges[c_idx + 1]) for c_idx in range(len(row_edges) - 1)] for r_idx, row_edges in enumerate(_column_edges(table))]
 
 
 def _column_band(grid: list[list[_Box]], idx: int) -> list[tuple[int, int]]:
@@ -166,11 +145,7 @@ def _column_band(grid: list[list[_Box]], idx: int) -> list[tuple[int, int]]:
         for c_idx, (_box_name, left, right) in enumerate(row):
             if right <= lo:
                 continue
-            hit = (
-                (left >= lo or right >= mid or right - lo > lo - left)
-                if right <= hi
-                else (left <= mid or right - hi < hi - left)
-            )
+            hit = (left >= lo or right >= mid or right - lo > lo - left) if right <= hi else (left <= mid or right - hi < hi - left)
             if hit:
                 picked.add((r_idx, c_idx))
                 first = min(first, left)
@@ -188,22 +163,14 @@ def _column_band(grid: list[list[_Box]], idx: int) -> list[tuple[int, int]]:
 def _column_band_cells(table: Any, idx: int) -> list[str]:
     """Cell names in column *idx*."""
     grid = column_grid(table)
-    return [
-        name
-        for row, col in _column_band(grid, idx)
-        if (name := grid[row][col][0]) is not None
-    ]
+    return [name for row, col in _column_band(grid, idx) if (name := grid[row][col][0]) is not None]
 
 
 def band_cell_names(table: Any, axis: str, idx: int) -> list[str]:
     """Cell names in row or column *idx* of *table*."""
     if axis == "column":
         return _column_band_cells(table, idx)
-    positions = {
-        name: pos
-        for name in writer_named_cells(table)
-        if (pos := writer_cell_position(name)) is not None
-    }
+    positions = {name: pos for name in writer_named_cells(table) if (pos := writer_cell_position(name)) is not None}
     in_row = [(pos[0], name) for name, pos in positions.items() if pos[1] == idx]
     in_row.sort()
     return [name for _col, name in in_row]
@@ -211,10 +178,7 @@ def band_cell_names(table: Any, axis: str, idx: int) -> list[str]:
 
 def row_spanning_cells(table: Any, idx: int) -> list[tuple[str, int]]:
     """Cells starting in row *idx* whose RowSpan exceeds 1, left to right, with that span."""
-    spans = [
-        (name, int(table.getCellByName(name).getPropertyValue("RowSpan")))
-        for name in band_cell_names(table, "row", idx)
-    ]
+    spans = [(name, int(table.getCellByName(name).getPropertyValue("RowSpan"))) for name in band_cell_names(table, "row", idx)]
     return [(name, span) for name, span in spans if span > 1]
 
 
@@ -247,10 +211,7 @@ def wide_box(grid: list[list[_Box]], idx: int) -> tuple[int, int, int, int] | No
     if len(set(rows)) == len(rows):
         return None
     named = [(row, col) for row, col in band if grid[row][col][0] is not None]
-    spans = [
-        (_column_span(grid, grid[row][col][1], grid[row][col][2]), row, col)
-        for row, col in named
-    ]
+    spans = [(_column_span(grid, grid[row][col][1], grid[row][col][2]), row, col) for row, col in named]
     span, row, col = max(spans, key=lambda item: item[0])
     left_min = min(grid[r][c][1] for r, c in band)
     right_max = max(grid[r][c][2] for r, c in band)

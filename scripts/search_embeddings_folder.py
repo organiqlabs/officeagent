@@ -15,6 +15,7 @@ Example:
   .venv/bin/python scripts/search_embeddings_folder.py "topic" --json
   .venv/bin/python scripts/search_embeddings_folder.py "topic" --doc-url file:///path/to/doc.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,17 +61,7 @@ def _resolve_model(meta_path: Path, model_override: str | None) -> str:
     return model or DEFAULT_MODEL
 
 
-def search_folder(
-    folder: Path,
-    query: str,
-    *,
-    k: int = DEFAULT_K,
-    model: str | None = None,
-    doc_url: str | None = None,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    use_mmr: bool = True,
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def search_folder(folder: Path, query: str, *, k: int = DEFAULT_K, model: str | None = None, doc_url: str | None = None, near_slop: int = DEFAULT_NEAR_SLOP, use_mmr: bool = True, rerank_model: str | None = None) -> dict[str, Any]:
     """Hybrid FTS + semantic search over an existing per-folder corpus.db cache."""
     listing_root = folder.expanduser().resolve()
     if not listing_root.is_dir():
@@ -84,50 +75,21 @@ def search_folder(
     meta_path = corpus_meta_path(str(listing_root), create_parent=False)
 
     if not db_path.is_file() or index_is_empty(meta_path, db_path):
-        raise SearchFolderError(
-            f"No indexed embeddings cache under {listing_root / 'writeragent_embeddings'}. "
-            f"Build one with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}"
-        )
+        raise SearchFolderError(f"No indexed embeddings cache under {listing_root / 'writeragent_embeddings'}. Build one with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}")
 
     model_name = _resolve_model(meta_path, model)
     k_clamped = _clamp_k(k)
 
     try:
-        result = hybrid_search(
-            str(db_path),
-            query_text,
-            k_clamped,
-            model_name=model_name,
-            near_slop=max(0, int(near_slop)),
-            doc_url_filter=doc_url,
-            use_mmr=use_mmr,
-            rerank_model=rerank_model,
-        )
+        result = hybrid_search(str(db_path), query_text, k_clamped, model_name=model_name, near_slop=max(0, int(near_slop)), doc_url_filter=doc_url, use_mmr=use_mmr, rerank_model=rerank_model)
     except ImportError as exc:
-        raise SearchFolderError(
-            f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-        ) from exc
+        raise SearchFolderError(f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}") from exc
 
     hits = result.get("hits") or []
-    return {
-        "status": "ok",
-        "backend": "hybrid",
-        "folder": str(listing_root),
-        "query": query_text,
-        "k": k_clamped,
-        "model": model_name,
-        "hits": hits,
-    }
+    return {"status": "ok", "backend": "hybrid", "folder": str(listing_root), "query": query_text, "k": k_clamped, "model": model_name, "hits": hits}
 
 
-def search_folder_vec(
-    folder: Path,
-    query: str,
-    *,
-    k: int = DEFAULT_K,
-    model: str | None = None,
-    doc_url: str | None = None,
-) -> dict[str, Any]:
+def search_folder_vec(folder: Path, query: str, *, k: int = DEFAULT_K, model: str | None = None, doc_url: str | None = None) -> dict[str, Any]:
     """Semantic-only search (dev/debug)."""
     listing_root = folder.expanduser().resolve()
     if not listing_root.is_dir():
@@ -141,46 +103,21 @@ def search_folder_vec(
     meta_path = corpus_meta_path(str(listing_root), create_parent=False)
 
     if not db_path.is_file() or index_is_empty(meta_path, db_path):
-        raise SearchFolderError(
-            f"No indexed embeddings cache under {listing_root / 'writeragent_embeddings'}. "
-            f"Build one with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}"
-        )
+        raise SearchFolderError(f"No indexed embeddings cache under {listing_root / 'writeragent_embeddings'}. Build one with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}")
 
     model_name = _resolve_model(meta_path, model)
     k_clamped = _clamp_k(k)
 
     try:
-        result = knn_search(
-            str(db_path),
-            query_text,
-            k_clamped,
-            model_name=model_name,
-            doc_url_filter=doc_url,
-        )
+        result = knn_search(str(db_path), query_text, k_clamped, model_name=model_name, doc_url_filter=doc_url)
     except ImportError as exc:
-        raise SearchFolderError(
-            f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-        ) from exc
+        raise SearchFolderError(f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}") from exc
 
     hits = result.get("hits") or []
-    return {
-        "status": "ok",
-        "backend": "embeddings",
-        "folder": str(listing_root),
-        "query": query_text,
-        "k": k_clamped,
-        "model": model_name,
-        "hits": hits,
-    }
+    return {"status": "ok", "backend": "embeddings", "folder": str(listing_root), "query": query_text, "k": k_clamped, "model": model_name, "hits": hits}
 
 
-def search_folder_fts_cli(
-    folder: Path,
-    query: str,
-    *,
-    k: int = DEFAULT_K,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-) -> dict[str, Any]:
+def search_folder_fts_cli(folder: Path, query: str, *, k: int = DEFAULT_K, near_slop: int = DEFAULT_NEAR_SLOP) -> dict[str, Any]:
     """Lexical FTS5 search over corpus.db passages in writeragent_embeddings/."""
     listing_root = folder.expanduser().resolve()
     if not listing_root.is_dir():
@@ -195,10 +132,7 @@ def search_folder_fts_cli(
 
     if index_is_empty(meta_path, db_path):
         raise SearchFolderError(
-            f"No FTS index under {listing_root / 'writeragent_embeddings'}. "
-            f"Enable folder FTS in OfficeAgent or build with: "
-            f".venv/bin/python -c \"from plugin.embeddings.venv.embeddings_folder_maintain import maintain_folder_corpus; "
-            f"maintain_folder_corpus({listing_root!r}, search_mode='fts')\""
+            f"No FTS index under {listing_root / 'writeragent_embeddings'}. Enable folder FTS in OfficeAgent or build with: .venv/bin/python -c \"from plugin.embeddings.venv.embeddings_folder_maintain import maintain_folder_corpus; maintain_folder_corpus({listing_root!r}, search_mode='fts')\""
         )
 
     k_clamped = _clamp_k(k)
@@ -210,16 +144,7 @@ def search_folder_fts_cli(
     finally:
         conn.close()
 
-    return {
-        "status": "ok",
-        "backend": "fts",
-        "folder": str(listing_root),
-        "query": query_text,
-        "k": k_clamped,
-        "near_slop": slop,
-        "match": match_expr,
-        "hits": hits,
-    }
+    return {"status": "ok", "backend": "fts", "folder": str(listing_root), "query": query_text, "k": k_clamped, "near_slop": slop, "match": match_expr, "hits": hits}
 
 
 def format_hits(result: dict[str, Any]) -> str:
@@ -264,120 +189,36 @@ def format_hits(result: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Search a OfficeAgent per-folder cache (hybrid FTS+embeddings default; --fts or --vec for single leg)",
-    )
-    parser.add_argument(
-        "--fts",
-        action="store_true",
-        help="FTS keyword leg only (debug)",
-    )
-    parser.add_argument(
-        "--vec",
-        action="store_true",
-        help="Vector semantic leg only (debug)",
-    )
-    parser.add_argument(
-        "--backend",
-        choices=("hybrid", "llama_index"),
-        default="hybrid",
-        help="Backend to use for hybrid search (default hybrid).",
-    )
+    parser = argparse.ArgumentParser(description="Search a OfficeAgent per-folder cache (hybrid FTS+embeddings default; --fts or --vec for single leg)")
+    parser.add_argument("--fts", action="store_true", help="FTS keyword leg only (debug)")
+    parser.add_argument("--vec", action="store_true", help="Vector semantic leg only (debug)")
+    parser.add_argument("--backend", choices=("hybrid", "llama_index"), default="hybrid", help="Backend to use for hybrid search (default hybrid).")
     parser.add_argument("query", help="Natural-language or keyword query")
-    parser.add_argument(
-        "--folder",
-        type=Path,
-        default=DEFAULT_FOLDER,
-        help=f"Document directory (default: {DEFAULT_FOLDER})",
-    )
-    parser.add_argument(
-        "--k",
-        type=int,
-        default=DEFAULT_K,
-        help=f"Maximum hits to return (default: {DEFAULT_K}, max: {MAX_K})",
-    )
-    parser.add_argument(
-        "--near-slop",
-        type=int,
-        default=DEFAULT_NEAR_SLOP,
-        help=f"FTS NEAR token gap (--fts only; default: {DEFAULT_NEAR_SLOP})",
-    )
-    parser.add_argument(
-        "--model",
-        help=f"SentenceTransformer model id (embeddings only; default: corpus_meta.json or {DEFAULT_MODEL})",
-    )
-    parser.add_argument(
-        "--doc-url",
-        help="Only return hits from this doc_url (embeddings only; exact file:///… match)",
-    )
-    parser.add_argument(
-        "--no-mmr",
-        action="store_true",
-        help="Hybrid/LlamaIndex backend: disable cross-encoder rerank (RRF-only)",
-    )
-    parser.add_argument(
-        "--rerank-model",
-        help="Hybrid/LlamaIndex backend: HuggingFace cross-encoder model id (default: cross-encoder/ms-marco-MiniLM-L-6-v2 when rerank on)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Print JSON result (hits list) for scripting",
-    )
+    parser.add_argument("--folder", type=Path, default=DEFAULT_FOLDER, help=f"Document directory (default: {DEFAULT_FOLDER})")
+    parser.add_argument("--k", type=int, default=DEFAULT_K, help=f"Maximum hits to return (default: {DEFAULT_K}, max: {MAX_K})")
+    parser.add_argument("--near-slop", type=int, default=DEFAULT_NEAR_SLOP, help=f"FTS NEAR token gap (--fts only; default: {DEFAULT_NEAR_SLOP})")
+    parser.add_argument("--model", help=f"SentenceTransformer model id (embeddings only; default: corpus_meta.json or {DEFAULT_MODEL})")
+    parser.add_argument("--doc-url", help="Only return hits from this doc_url (embeddings only; exact file:///… match)")
+    parser.add_argument("--no-mmr", action="store_true", help="Hybrid/LlamaIndex backend: disable cross-encoder rerank (RRF-only)")
+    parser.add_argument("--rerank-model", help="Hybrid/LlamaIndex backend: HuggingFace cross-encoder model id (default: cross-encoder/ms-marco-MiniLM-L-6-v2 when rerank on)")
+    parser.add_argument("--json", action="store_true", help="Print JSON result (hits list) for scripting")
     args = parser.parse_args(argv)
 
     try:
         if args.fts:
-            result = search_folder_fts_cli(
-                args.folder,
-                args.query,
-                k=args.k,
-                near_slop=args.near_slop,
-            )
+            result = search_folder_fts_cli(args.folder, args.query, k=args.k, near_slop=args.near_slop)
         elif args.vec:
-            result = search_folder_vec(
-                args.folder,
-                args.query,
-                k=args.k,
-                model=args.model,
-                doc_url=args.doc_url,
-            )
+            result = search_folder_vec(args.folder, args.query, k=args.k, model=args.model, doc_url=args.doc_url)
         else:
             use_mmr = not args.no_mmr
             rerank_model = None
             if use_mmr:
                 rerank_model = (args.rerank_model or "").strip() or "cross-encoder/ms-marco-MiniLM-L-6-v2"
             if args.backend == "llama_index":
-                result = llama_index_hybrid_search(
-                    str(corpus_db_path(str(args.folder.expanduser().resolve()), create_parent=False)),
-                    args.query,
-                    args.k,
-                    model_name=args.model,
-                    near_slop=args.near_slop,
-                    doc_url_filter=args.doc_url,
-                    use_mmr=use_mmr,
-                    rerank_model=rerank_model,
-                )
-                result = {
-                    "status": "ok",
-                    "backend": "llama_index",
-                    "folder": str(args.folder.expanduser().resolve()),
-                    "query": args.query,
-                    "k": _clamp_k(args.k),
-                    "model": args.model,
-                    "hits": result.get("hits") or [],
-                }
+                result = llama_index_hybrid_search(str(corpus_db_path(str(args.folder.expanduser().resolve()), create_parent=False)), args.query, args.k, model_name=args.model, near_slop=args.near_slop, doc_url_filter=args.doc_url, use_mmr=use_mmr, rerank_model=rerank_model)
+                result = {"status": "ok", "backend": "llama_index", "folder": str(args.folder.expanduser().resolve()), "query": args.query, "k": _clamp_k(args.k), "model": args.model, "hits": result.get("hits") or []}
             else:
-                result = search_folder(
-                    args.folder,
-                    args.query,
-                    k=args.k,
-                    model=args.model,
-                    doc_url=args.doc_url,
-                    near_slop=args.near_slop,
-                    use_mmr=use_mmr,
-                    rerank_model=rerank_model,
-                )
+                result = search_folder(args.folder, args.query, k=args.k, model=args.model, doc_url=args.doc_url, near_slop=args.near_slop, use_mmr=use_mmr, rerank_model=rerank_model)
     except SearchFolderError as exc:
         print(str(exc), file=sys.stderr)
         return 2 if "query is required" in str(exc) else 1

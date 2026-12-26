@@ -32,26 +32,13 @@ def test_rewrite_noop():
 def test_rewrite_import_from_exclusive():
     # Keep this fixture on document_helpers so the rewriter has something to move.
     src = "from plugin.doc.document_helpers import is_calc, is_writer\n"
-    out = rewrite_import_from(
-        src,
-        "plugin.doc.document_helpers",
-        "plugin.framework.doc_type",
-        frozenset({"is_calc", "is_writer", "is_draw"}),
-    )
+    out = rewrite_import_from(src, "plugin.doc.document_helpers", "plugin.framework.doc_type", frozenset({"is_calc", "is_writer", "is_draw"}))
     assert out == "from plugin.framework.doc_type import is_calc, is_writer\n"
 
 
 def test_rewrite_import_from_mixed_split():
-    src = (
-        "from plugin.doc.document_helpers import get_document_property, is_calc, is_writer\n"
-        "x = 1\n"
-    )
-    out = rewrite_import_from(
-        src,
-        "plugin.doc.document_helpers",
-        "plugin.framework.doc_type",
-        frozenset({"is_calc", "is_writer"}),
-    )
+    src = "from plugin.doc.document_helpers import get_document_property, is_calc, is_writer\nx = 1\n"
+    out = rewrite_import_from(src, "plugin.doc.document_helpers", "plugin.framework.doc_type", frozenset({"is_calc", "is_writer"}))
     assert out is not None
     assert "from plugin.framework.doc_type import is_calc, is_writer\n" in out
     assert "from plugin.doc.document_helpers import get_document_property\n" in out
@@ -60,34 +47,16 @@ def test_rewrite_import_from_mixed_split():
 
 def test_rewrite_import_from_preserves_alias():
     src = "from plugin.doc.document_helpers import is_calc as _is_calc\n"
-    out = rewrite_import_from(
-        src,
-        "plugin.doc.document_helpers",
-        "plugin.framework.doc_type",
-        frozenset({"is_calc"}),
-    )
+    out = rewrite_import_from(src, "plugin.doc.document_helpers", "plugin.framework.doc_type", frozenset({"is_calc"}))
     assert out == "from plugin.framework.doc_type import is_calc as _is_calc\n"
 
 
 def test_rewrite_import_from_noop_when_no_matching_names():
     src = "from plugin.doc.document_helpers import get_string_without_tracked_deletions\n"
-    assert (
-        rewrite_import_from(
-            src,
-            "plugin.doc.document_helpers",
-            "plugin.framework.doc_type",
-            frozenset({"is_calc"}),
-        )
-        is None
-    )
+    assert rewrite_import_from(src, "plugin.doc.document_helpers", "plugin.framework.doc_type", frozenset({"is_calc"})) is None
 
 
 def test_rewrite_import_from_string_literal():
     src = '    "from plugin.doc.document_helpers import is_calc, is_writer, is_draw",\n'
-    out = rewrite_import_from(
-        src,
-        "plugin.doc.document_helpers",
-        "plugin.framework.doc_type",
-        frozenset({"is_calc", "is_writer", "is_draw"}),
-    )
+    out = rewrite_import_from(src, "plugin.doc.document_helpers", "plugin.framework.doc_type", frozenset({"is_calc", "is_writer", "is_draw"}))
     assert out == '    "from plugin.framework.doc_type import is_calc, is_writer, is_draw",\n'

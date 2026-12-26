@@ -74,12 +74,7 @@ def _acquire_gate(gate: threading.Lock, timeout: float, cancel: SendCancellation
 
 
 @contextmanager
-def document_mutation_gate(
-    doc_key: str,
-    *,
-    timeout: float = 30.0,
-    cancel: SendCancellation | None = None,
-) -> Generator[None, None, None]:
+def document_mutation_gate(doc_key: str, *, timeout: float = 30.0, cancel: SendCancellation | None = None) -> Generator[None, None, None]:
     gate = get_document_mutation_gate(doc_key)
     if not _acquire_gate(gate, timeout, cancel):
         log.warning("MCP document_mutation_gate timed out after %.2fs waiting for %s", timeout, doc_key)

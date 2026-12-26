@@ -36,15 +36,7 @@ _WRITERAGENT_NAMESPACE = "plugin.scripting.writeragent_namespace"
 
 _ABSENT = object()
 _SAVED_ATTRS_KEY = "_writeragent_alias_saved_attrs"
-_ATTRS_TO_PRESERVE = (
-    "__spec__",
-    "__loader__",
-    "__name__",
-    "__package__",
-    "__file__",
-    "__cached__",
-    "__path__",
-)
+_ATTRS_TO_PRESERVE = ("__spec__", "__loader__", "__name__", "__package__", "__file__", "__cached__", "__path__")
 
 
 class _WriteragentNamespaceLoader(importlib.abc.Loader):
@@ -118,9 +110,7 @@ def _writeragent_namespace_spec(fullname: str) -> Any:
     except Exception:
         _log_find_spec_failure(_WRITERAGENT_NAMESPACE)
         real_spec = None
-    loader: importlib.abc.Loader = (
-        AliasLoader(_WRITERAGENT_NAMESPACE, fullname) if real_spec is not None else _WriteragentNamespaceLoader()
-    )
+    loader: importlib.abc.Loader = AliasLoader(_WRITERAGENT_NAMESPACE, fullname) if real_spec is not None else _WriteragentNamespaceLoader()
     try:
         spec = importlib.machinery.ModuleSpec(fullname, loader)
         spec.submodule_search_locations = []
@@ -134,10 +124,7 @@ _alias_authorizer: Callable[[str, tuple[str, ...]], bool] | None = None
 _alias_has_child: Callable[[str], bool] | None = None
 
 
-def set_alias_authorizer(
-    authorized: Callable[[str, tuple[str, ...]], bool],
-    has_child: Callable[[str], bool],
-) -> None:
+def set_alias_authorizer(authorized: Callable[[str, tuple[str, ...]], bool], has_child: Callable[[str], bool]) -> None:
     """Register sandbox import checks for AliasImporter (LibrePy must import sandbox_imports first)."""
     global _alias_authorizer, _alias_has_child
     _alias_authorizer = authorized
@@ -155,10 +142,7 @@ class AliasImporter:
         # Calling import_authorized(fullname, ()) takes the extras from the active sandbox policy.
         authorized, has_child = _alias_authorizer, _alias_has_child
         if authorized is None or has_child is None:
-            log.error(
-                "AliasImporter: alias authorizer is not registered (writeragent import %s)",
-                fullname,
-            )
+            log.error("AliasImporter: alias authorizer is not registered (writeragent import %s)", fullname)
             return None
         if not authorized(fullname, ()):
             # Import walks parent packages before submodules ('writeragent.scripting'
@@ -271,12 +255,7 @@ def ensure_plugin_on_path(module_file: str, levels_up: int = 3, also_add_lib: bo
     # framework importable. Do not reorder these inserts.
     if ext_root not in sys.path:
         sys.path.insert(0, ext_root)
-    for enabled, parts in (
-        (also_add_plugin_dir, ("plugin",)),
-        (also_add_lib, ("plugin", "lib")),
-        (also_add_contrib, ("plugin", "contrib")),
-        (also_add_vendor, ("vendor",)),
-    ):
+    for enabled, parts in ((also_add_plugin_dir, ("plugin",)), (also_add_lib, ("plugin", "lib")), (also_add_contrib, ("plugin", "contrib")), (also_add_vendor, ("vendor",))):
         if not enabled:
             continue
         entry = os.path.join(ext_root, *parts)

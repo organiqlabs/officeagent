@@ -11,17 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.vision.venv.vision_html_export import (
-    augment_lo_body_paragraph_styles,
-    augment_lo_heading_styles,
-    augment_lo_table_styles,
-    blocks_from_vision_result,
-    convert_latex_delimiters_to_mathml,
-    finalize_fragment,
-    prepare_html_for_lo_import,
-    promote_table_header_rows,
-    tables_to_html,
-)
+from plugin.vision.venv.vision_html_export import augment_lo_body_paragraph_styles, augment_lo_heading_styles, augment_lo_table_styles, blocks_from_vision_result, convert_latex_delimiters_to_mathml, finalize_fragment, prepare_html_for_lo_import, promote_table_header_rows, tables_to_html
 
 
 def test_prepare_html_for_lo_import_inlines():
@@ -87,11 +77,7 @@ def test_prepare_html_for_lo_import_applies_heading_and_body_augment():
 def test_html_table_from_columns_rows_emits_spans():
     from plugin.vision.venv.vision_html_export import _html_table_from_columns_rows
 
-    html = _html_table_from_columns_rows(
-        ["", "2025", "2024"],
-        [["ASSETS:", "", ""], ["Cash", "1", "2"]],
-        [{"row": 1, "col": 0, "rowspan": 1, "colspan": 3}],
-    )
+    html = _html_table_from_columns_rows(["", "2025", "2024"], [["ASSETS:", "", ""], ["Cash", "1", "2"]], [{"row": 1, "col": 0, "rowspan": 1, "colspan": 3}])
     assert 'colspan="3"' in html
     assert html.count("ASSETS:") == 1
     assert len(re.findall(r"<t[dh]\b", html)) == 7  # 3 header + 1 spanned + 3 cash row
@@ -104,15 +90,7 @@ def test_html_table_from_columns_rows_emits_spans():
 def test_html_table_from_columns_rows_clamps_huge_spans():
     from plugin.vision.venv.vision_html_export import _html_table_from_columns_rows
 
-    html = _html_table_from_columns_rows(
-        ["A", "B"],
-        [["1", "2"], ["3", "4"]],
-        [
-            {"row": 0, "col": 0, "rowspan": 99999, "colspan": 99999},
-            {"row": "junk", "col": 0, "rowspan": 1, "colspan": 1},
-            {"row": -1, "col": 0, "rowspan": 2, "colspan": 2},
-        ],
-    )
+    html = _html_table_from_columns_rows(["A", "B"], [["1", "2"], ["3", "4"]], [{"row": 0, "col": 0, "rowspan": 99999, "colspan": 99999}, {"row": "junk", "col": 0, "rowspan": 1, "colspan": 1}, {"row": -1, "col": 0, "rowspan": 2, "colspan": 2}])
     # 3 total rows (1 header + 2 body) and 2 cols: rowspan clamped to 3, colspan to 2
     assert 'rowspan="3"' in html
     assert 'colspan="2"' in html
@@ -151,26 +129,16 @@ def test_convert_latex_uses_vendored_latex2mathml_when_not_installed(tmp_path, m
     vendor_pkg = ext / "vendor" / "latex2mathml"
     vendor_pkg.mkdir(parents=True)
     (vendor_pkg / "__init__.py").write_text("")
-    (vendor_pkg / "converter.py").write_text(
-        "def convert(latex, display='inline'):\n"
-        "    return '<math display=\"%s\"><mi>x</mi></math>' % display\n"
-    )
+    (vendor_pkg / "converter.py").write_text("def convert(latex, display='inline'):\n    return '<math display=\"%s\"><mi>x</mi></math>' % display\n")
     parent_pkg = tmp_path / "vendor" / "latex2mathml"
     parent_pkg.mkdir(parents=True)
     (parent_pkg / "__init__.py").write_text("")
-    (parent_pkg / "converter.py").write_text(
-        "def convert(latex, display='inline'):\n"
-        "    raise AssertionError('parent-of-repo latex2mathml must not be used')\n"
-    )
+    (parent_pkg / "converter.py").write_text("def convert(latex, display='inline'):\n    raise AssertionError('parent-of-repo latex2mathml must not be used')\n")
     fake = ext / "plugin" / "vision" / "venv" / "vision_html_export.py"
     fake.parent.mkdir(parents=True)
     monkeypatch.setattr(html_export, "__file__", str(fake))
 
-    removed = {
-        name: sys.modules.pop(name)
-        for name in list(sys.modules)
-        if name == "latex2mathml" or name.startswith("latex2mathml.")
-    }
+    removed = {name: sys.modules.pop(name) for name in list(sys.modules) if name == "latex2mathml" or name.startswith("latex2mathml.")}
     vendor = str(ext / "vendor")
     real_import = builtins.__import__
 
@@ -271,11 +239,7 @@ def test_augment_lo_table_styles_adds_border_and_header_chrome():
 
 
 def test_augment_lo_table_styles_skips_layout_tables():
-    raw = (
-        '<table style="width:100%;border:none;border-collapse:collapse;">'
-        '<tr><td style="border:none;">Left</td>'
-        '<td style="border:none;">Right</td></tr></table>'
-    )
+    raw = '<table style="width:100%;border:none;border-collapse:collapse;"><tr><td style="border:none;">Left</td><td style="border:none;">Right</td></tr></table>'
     out = augment_lo_table_styles(raw)
     assert 'border="1"' not in out
     assert "background-color: #f0f0f0" not in out
@@ -283,13 +247,7 @@ def test_augment_lo_table_styles_skips_layout_tables():
 
 
 def test_promote_table_header_rows_wraps_first_th_row_only():
-    raw = (
-        "<table><tbody>"
-        "<tr><td></td><th>2025</th><th>2024</th></tr>"
-        '<tr><th colspan="3">ASSETS:</th></tr>'
-        "<tr><th>Cash</th><td>1</td><td>2</td></tr>"
-        "</tbody></table>"
-    )
+    raw = '<table><tbody><tr><td></td><th>2025</th><th>2024</th></tr><tr><th colspan="3">ASSETS:</th></tr><tr><th>Cash</th><td>1</td><td>2</td></tr></tbody></table>'
     out = promote_table_header_rows(raw)
     assert "<thead>" in out
     header = out[out.index("<thead>") : out.index("</thead>")]
@@ -301,15 +259,7 @@ def test_promote_table_header_rows_wraps_first_th_row_only():
 
 
 def test_promote_table_header_rows_caption_and_colgroup():
-    raw = (
-        "<table>"
-        "<caption>Inventory Summary</caption>"
-        '<colgroup><col style="width:50%"><col style="width:50%"></colgroup>'
-        "<tbody>"
-        "<tr><th>Item</th><th>Qty</th></tr>"
-        "<tr><td>Pen</td><td>5</td></tr>"
-        "</tbody></table>"
-    )
+    raw = '<table><caption>Inventory Summary</caption><colgroup><col style="width:50%"><col style="width:50%"></colgroup><tbody><tr><th>Item</th><th>Qty</th></tr><tr><td>Pen</td><td>5</td></tr></tbody></table>'
     out = promote_table_header_rows(raw)
     assert "<caption>Inventory Summary</caption>" in out
     assert "<colgroup>" in out
@@ -325,12 +275,7 @@ def test_promote_table_header_rows_caption_and_colgroup():
 
 def test_promote_table_header_rows_skips_complex_tbody_or_tfoot():
     # When tfoot or multiple tbodys are present, table must not be rewritten into broken markup
-    raw = (
-        "<table><tbody>"
-        "<tr><th>Item</th></tr>"
-        "<tr><td>Pen</td></tr>"
-        "</tbody><tfoot><tr><td>Total</td></tr></tfoot></table>"
-    )
+    raw = "<table><tbody><tr><th>Item</th></tr><tr><td>Pen</td></tr></tbody><tfoot><tr><td>Total</td></tr></tfoot></table>"
     out = promote_table_header_rows(raw)
     assert out == raw
 
@@ -357,9 +302,7 @@ def test_prepare_html_for_lo_import_applies_table_and_math_augment():
 
 
 def test_public_fragment_and_table_helpers():
-    assert blocks_from_vision_result({"regions": [{"text": "Hello", "box": [1, 2, 3, 4]}, {"text": "  "}]}) == [
-        {"type": "text", "text": "Hello", "box": [1, 2, 3, 4]},
-    ]
+    assert blocks_from_vision_result({"regions": [{"text": "Hello", "box": [1, 2, 3, 4]}, {"text": "  "}]}) == [{"type": "text", "text": "Hello", "box": [1, 2, 3, 4]}]
     tables = tables_to_html([{"columns": ["A"], "rows": [["1"]]}])
     assert len(tables) == 1
     assert "<th>A</th>" in tables[0]

@@ -25,13 +25,7 @@ def test_worker_call_sends_plain_python_for_numpy_args() -> None:
     set_process_role(ROLE_WORKER)
     try:
         with patch("plugin.framework.ipc.exchange_tool_call", side_effect=_fake_exchange):
-            call_host_tool(
-                "write_range",
-                range=["A1"],
-                values=np.array([[1, 2.5], [3, 4]]),
-                extra=[np.float64(1.5), {"k": np.int64(2)}],
-                obj=np.array([np.int64(3), "x"], dtype=object),
-            )
+            call_host_tool("write_range", range=["A1"], values=np.array([[1, 2.5], [3, 4]]), extra=[np.float64(1.5), {"k": np.int64(2)}], obj=np.array([np.int64(3), "x"], dtype=object))
     finally:
         set_process_role(None)
 
@@ -58,9 +52,7 @@ def test_plain_args_when_optional_modules_missing() -> None:
 
     set_process_role(ROLE_WORKER)
     try:
-        with patch("plugin.scripting.venv.optional_import.optional_module", return_value=None), patch(
-            "plugin.framework.ipc.exchange_tool_call", side_effect=_fake_exchange
-        ):
+        with patch("plugin.scripting.venv.optional_import.optional_module", return_value=None), patch("plugin.framework.ipc.exchange_tool_call", side_effect=_fake_exchange):
             call_host_tool("read_range", range="A1:B2", count=3)
     finally:
         set_process_role(None)
@@ -73,10 +65,7 @@ def test_plain_args_when_optional_modules_missing() -> None:
     [
         (lambda _np, pd, _cr: pd.DataFrame({"a": [1, 2], "b": ["x", None]}), [["a", "b"], [1, "x"], [2, None]]),
         (lambda _np, pd, _cr: pd.DataFrame([[1, 2], [3, 4]]), [[1, 2], [3, 4]]),
-        (
-            lambda _np, pd, _cr: pd.DataFrame({"d": [pd.Timestamp("2026-01-15")]}),
-            [["d"], ["2026-01-15T00:00:00"]],
-        ),
+        (lambda _np, pd, _cr: pd.DataFrame({"d": [pd.Timestamp("2026-01-15")]}), [["d"], ["2026-01-15T00:00:00"]]),
         (lambda _np, pd, _cr: pd.Series([10, 20], name="s"), [["s"], [10], [20]]),
         (lambda _np, pd, _cr: pd.Series([10, 20]), [10, 20]),
         (lambda _np, _pd, cr: cr([[1, 2], [3, 4]]), [[1, 2], [3, 4]]),

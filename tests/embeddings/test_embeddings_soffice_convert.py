@@ -36,10 +36,7 @@ def test_convert_legacy_to_odf_success(tmp_path: Path):
         return type("Proc", (), {"returncode": 0, "stdout": "", "stderr": ""})()
 
     with patch.object(convert, "resolve_soffice_executable", return_value="/usr/bin/soffice"):
-        with patch(
-            "plugin.embeddings.embeddings_soffice_convert.ManagedSubprocess.run",
-            side_effect=fake_run,
-        ):
+        with patch("plugin.embeddings.embeddings_soffice_convert.ManagedSubprocess.run", side_effect=fake_run):
             result = convert.convert_legacy_to_odf(str(source))
     assert result is not None
     assert result.is_file()
@@ -60,10 +57,7 @@ def test_convert_legacy_wraps_flatpak_with_watch_bus(tmp_path: Path):
 
     with patch.object(convert, "resolve_soffice_executable", return_value="/usr/bin/soffice"):
         with patch("plugin.scripting.sandbox.detect_sandbox", return_value="flatpak"):
-            with patch(
-                "plugin.embeddings.embeddings_soffice_convert.ManagedSubprocess.run",
-                side_effect=fake_run,
-            ):
+            with patch("plugin.embeddings.embeddings_soffice_convert.ManagedSubprocess.run", side_effect=fake_run):
                 convert.convert_legacy_to_odf(str(source))
     assert captured, "ManagedSubprocess.run was not called"
     assert "--watch-bus" in captured[0]

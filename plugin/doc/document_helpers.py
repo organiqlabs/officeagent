@@ -26,6 +26,7 @@ edits live in ``plugin.writer.streamed_edit``. Calc chat context lives in
 re-export of ``get_calc_context_for_chat`` would pull ``SheetAnalyzer`` at
 import time and break LibrePy.
 """
+
 from __future__ import annotations
 
 import logging
@@ -39,29 +40,15 @@ if TYPE_CHECKING:
 
 from plugin.framework import doc_type as _doc_type
 from plugin.doc import text_helpers as _text_helpers
-from plugin.doc.paragraph_search import (
-    paragraph_index_for_anchor as _paragraph_index_for_anchor,
-    get_paragraph_ranges as _get_paragraph_ranges,
-)
+from plugin.doc.paragraph_search import paragraph_index_for_anchor as _paragraph_index_for_anchor, get_paragraph_ranges as _get_paragraph_ranges
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS
-from plugin.framework.errors import (
-    ToolExecutionError,
-    UnoObjectError,
-    best_effort, is_disposal, uno_call, uno_read,
-)
+from plugin.framework.errors import ToolExecutionError, UnoObjectError, best_effort, is_disposal, uno_call, uno_read
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.scratch_writer import run_after_scratch_loads
 from plugin.framework.service import ServiceBase
 from plugin.framework.thread_guard import main_thread_only
-from plugin.framework.uno_context import (
-    get_active_document,
-    get_ctx,
-    get_desktop,
-    get_runtime_uid,
-    iter_open_models,
-    normalize_doc_url,
-    resolve_document_by_url as _resolve_document_by_url,
-)
+from plugin.framework.uno_context import get_active_document, get_ctx, get_desktop, get_runtime_uid, iter_open_models, normalize_doc_url, resolve_document_by_url as _resolve_document_by_url
+
 log = logging.getLogger("writeragent.document")
 
 # Cache key when RuntimeUID and URL are both missing. Must not collide across
@@ -153,6 +140,7 @@ def _writer_anchor_note(shape: Any, deletions: _text_helpers.TrackedDeletions) -
 
 def _writer_objects_section(model: Any) -> str:
     """List Writer draw-page objects (index, kind, name, anchor) for the chat snapshot."""
+
     def build() -> str:
         from plugin.draw.tree import iter_shape_addresses, shape_summary_line
 
@@ -160,10 +148,7 @@ def _writer_objects_section(model: Any) -> str:
         if not rows:
             return ""
         deletions = _text_helpers.TrackedDeletions(model)
-        lines = [
-            shape_summary_line(a, s, deletions) + _writer_anchor_note(s, deletions)
-            for a, s, _p in rows[:_WRITER_SNAPSHOT_MAX_OBJECTS]
-        ]
+        lines = [shape_summary_line(a, s, deletions) + _writer_anchor_note(s, deletions) for a, s, _p in rows[:_WRITER_SNAPSHOT_MAX_OBJECTS]]
         if len(rows) > _WRITER_SNAPSHOT_MAX_OBJECTS:
             lines.append("[... more objects not listed; page_get_objects lists the objects on one page]")
         return "\n\nObjects (index, kind, name, anchor):\n" + "\n".join(lines)
@@ -184,24 +169,11 @@ def _with_math_ole_chat_hint(model: Any, body: str) -> str:
     """Plain-text excerpts skip Math OLE; point the model at get_content."""
     if not _writer_has_math_ole(model):
         return body
-    return (
-        body
-        + "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the "
-        "excerpt above, so Document length may omit them. Call get_content to "
-        "read them as TeX."
-    )
+    return body + "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the excerpt above, so Document length may omit them. Call get_content to read them as TeX."
 
 
 @main_thread_only
-def get_document_context_for_chat(
-    model: Any,
-    max_context: int = CHAT_DOCUMENT_CONTEXT_MAX_CHARS,
-    include_end: bool = True,
-    include_selection: bool = True,
-    ctx: Any | None = None,
-    *,
-    selection: Any | None = None,
-) -> str:
+def get_document_context_for_chat(model: Any, max_context: int = CHAT_DOCUMENT_CONTEXT_MAX_CHARS, include_end: bool = True, include_selection: bool = True, ctx: Any | None = None, *, selection: Any | None = None) -> str:
     """Build a single context string for chat. Handles Writer, Calc and Draw.
     ctx: component context (required for Calc documents).
     selection: optional Writer text range to mark instead of reading the live view."""
@@ -258,29 +230,17 @@ def get_document_context_for_chat(
                 end_chars = max_context - start_chars
                 tail_start = total - end_chars
                 # A selection across the omitted middle opens in the head and closes in the tail.
-                spans_gap = (
-                    sel_start is not None and sel_end is not None and sel_start < start_chars and sel_end > tail_start
-                )
-                start_excerpt = _inject_markers(
-                    text[:start_chars], 0, sel_start, None if spans_gap else sel_end, "[DOCUMENT START]\n", "\n[DOCUMENT END]", struck
-                )
+                spans_gap = sel_start is not None and sel_end is not None and sel_start < start_chars and sel_end > tail_start
+                start_excerpt = _inject_markers(text[:start_chars], 0, sel_start, None if spans_gap else sel_end, "[DOCUMENT START]\n", "\n[DOCUMENT END]", struck)
                 # snapshot_text adds the one [END DOCUMENT] closer, so this excerpt has no trailing closer.
-                end_excerpt = _inject_markers(
-                    text[tail_start:], tail_start, None if spans_gap else sel_start, sel_end, "[DOCUMENT CONTINUE]\n", "", struck
-                )
+                end_excerpt = _inject_markers(text[tail_start:], tail_start, None if spans_gap else sel_start, sel_end, "[DOCUMENT CONTINUE]\n", "", struck)
                 middle_note = "\n\n[... middle of document omitted ...]\n\n"
-                return _writer_snapshot(
-                    model,
-                    "Document length: %d characters.\n\n%s%s%s" % (total, start_excerpt, middle_note, end_excerpt),
-                )
+                return _writer_snapshot(model, "Document length: %d characters.\n\n%s%s%s" % (total, start_excerpt, middle_note, end_excerpt))
 
             note = "\n\n[... document truncated ...]" if total > max_context else ""
             # snapshot_text adds the one [END DOCUMENT] closer, so this excerpt has no trailing closer.
             excerpt = _inject_markers(text[:max_context], 0, sel_start, sel_end, "[DOCUMENT START]\n", note, struck)
-            return _writer_snapshot(
-                model,
-                "Document length: %d characters.\n\n%s" % (total, excerpt),
-            )
+            return _writer_snapshot(model, "Document length: %d characters.\n\n%s" % (total, excerpt))
 
         return ""
     except Exception as exc:
@@ -298,15 +258,7 @@ def get_document_context_for_chat(
         return "[Document content unavailable]"
 
 
-def _inject_markers(
-    excerpt_text: str,
-    excerpt_start: int,
-    sel_start: int | None,
-    sel_end: int | None,
-    prefix: str,
-    suffix: str,
-    struck: Sequence[int] = (),
-) -> str:
+def _inject_markers(excerpt_text: str, excerpt_start: int, sel_start: int | None, sel_end: int | None, prefix: str, suffix: str, struck: Sequence[int] = ()) -> str:
     """Insert selection and tracked-deletion markers at visible offsets in *excerpt_text*.
 
     A None end is not marked here: it is in another window, or there is no selection.
@@ -352,11 +304,7 @@ _FALLBACK_WRITER_TREE: Any = None
 
 def _unresolved_locator(locator: str) -> ToolExecutionError:
     """Locator string that is not ``type:value``."""
-    return ToolExecutionError(
-        "Cannot resolve locator '%s'. Use type:value such as paragraph:N, "
-        "heading:1.2, chapter_number:3.1, bookmark:NAME, heading_text:Title, "
-        "section:NAME, or page:N (0-based: the user's page 2 is page:1)." % locator
-    )
+    return ToolExecutionError("Cannot resolve locator '%s'. Use type:value such as paragraph:N, heading:1.2, chapter_number:3.1, bookmark:NAME, heading_text:Title, section:NAME, or page:N (0-based: the user's page 2 is page:1)." % locator)
 
 
 def _writer_tree_service() -> Any:
@@ -393,13 +341,7 @@ def _writer_tree_service() -> Any:
         def get_mcp_bookmark_map(self, _doc: Any) -> dict[Any, Any]:
             return {}
 
-    _FALLBACK_WRITER_TREE = TreeService(
-        SimpleNamespace(
-            document=DocumentService(),
-            writer_bookmarks=_Bookmarks(),
-            events=_Events(),
-        )
-    )
+    _FALLBACK_WRITER_TREE = TreeService(SimpleNamespace(document=DocumentService(), writer_bookmarks=_Bookmarks(), events=_Events()))
     return _FALLBACK_WRITER_TREE
 
 
@@ -699,12 +641,7 @@ class DocumentService(ServiceBase):
         def _report(_source: Any) -> None:
             run_after_scratch_loads(_report_types)
 
-        _OPEN_DOC_TYPES_LISTENER = install_view_doc_listener(
-            get_ctx(),
-            _report,
-            "open_doc_types",
-            on_unload=_report,
-        )
+        _OPEN_DOC_TYPES_LISTENER = install_view_doc_listener(get_ctx(), _report, "open_doc_types", on_unload=_report)
         if _OPEN_DOC_TYPES_LISTENER is not None:
             on_change(self.open_doc_types())
 
@@ -744,9 +681,7 @@ class DocumentService(ServiceBase):
                     if was_locked:
                         uno_call(model.lockControllers, "Lock controllers")
             if page == 0:
-                raise ToolExecutionError(
-                    "Cannot resolve page for paragraph %d: getPage returned 0" % para_index
-                )
+                raise ToolExecutionError("Cannot resolve page for paragraph %d: getPage returned 0" % para_index)
             return page
 
         return _text_helpers.with_view_cursor_left_body_locked(model, vc, _resolve_page)
@@ -819,13 +754,7 @@ class DocumentService(ServiceBase):
         """Return list of top-level paragraph elements."""
         return _get_paragraph_ranges(doc)
 
-    def find_paragraph_for_range(
-        self,
-        anchor: Any,
-        para_ranges: list[Any],
-        text_obj: Any = None,
-        entries: list[tuple[int, Any]] | None = None,
-    ) -> int | None:
+    def find_paragraph_for_range(self, anchor: Any, para_ranges: list[Any], text_obj: Any = None, entries: list[tuple[int, Any]] | None = None) -> int | None:
         """Return the 0-based paragraph index that contains anchor, or None when it cannot be placed."""
         return _paragraph_index_for_anchor(anchor, para_ranges, text_obj, entries=entries)
 

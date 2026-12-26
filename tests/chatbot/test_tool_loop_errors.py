@@ -8,27 +8,14 @@ from unittest.mock import MagicMock, patch
 from plugin.framework.stream_batch import BatchingStreamQueue, StreamQueueKind
 from plugin.chatbot.chat_session import ChatSession
 from plugin.chatbot.compaction import messages_for_llm
-from plugin.chatbot.tool_loop_actions import (
-    assign_send_outcome,
-    begin_send_turn,
-    build_tool_execute_fn,
-    current_turn,
-    send_outcome_is_error,
-    send_outcome_terminal_display,
-    take_stop_partial,
-)
+from plugin.chatbot.tool_loop_actions import assign_send_outcome, begin_send_turn, build_tool_execute_fn, current_turn, send_outcome_is_error, send_outcome_terminal_display, take_stop_partial
 from plugin.framework.errors import NetworkError, format_error_payload
-from plugin.chatbot.tool_loop import (
-    StreamErrorOutcome,
-    SttFallbackResult,
-    ToolCallingMixin,
-    finish_native_audio_stt_fallback,
-    stream_error_keeps_drain,
-)
+from plugin.chatbot.tool_loop import StreamErrorOutcome, SttFallbackResult, ToolCallingMixin, finish_native_audio_stt_fallback, stream_error_keeps_drain
 from plugin.chatbot.tool_loop_state import ToolLoopState
 from plugin.chatbot.send_state import SendButtonState, SendMode
 from plugin.chatbot.sidebar_state import SidebarCompositeState
 from plugin.tests.testing_utils import DisposedException
+
 
 class MockSession:
     def __init__(self):
@@ -56,15 +43,13 @@ class MockSession:
     def add_assistant_message(self, content=None, tool_calls=None, reasoning_replay=None):
         pass
 
+
 class MockDummyToolCallingClass(ToolCallingMixin):
     def __init__(self):
         self._tool_calling = self  # fake panel plays the composed ToolCallingMixin role
         self.ctx = MagicMock()
         self.session = MockSession()
-        self.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.IDLE, False, False, False),
-            tool_loop=None,
-        )
+        self.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, False), tool_loop=None)
         self.model_selector = None
         self.image_model_selector = None
         self.client = MagicMock()
@@ -80,7 +65,6 @@ class MockDummyToolCallingClass(ToolCallingMixin):
         self.cached_doc_type = None
         self.cached_uno_services = None
 
-
     def _append_response(self, text, is_thinking=False, role="assistant"):
         self.responses.append(text)
 
@@ -93,6 +77,7 @@ class MockDummyToolCallingClass(ToolCallingMixin):
     def _run_rich_ui(self, fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
+
 @pytest.fixture
 def mock_get_tools(monkeypatch):
     with patch("plugin.app.get_tools", create=True) as mock_gt:
@@ -100,15 +85,13 @@ def mock_get_tools(monkeypatch):
         mock_gt.return_value = registry
         yield registry
 
+
 @pytest.fixture
 def test_instance():
     instance = MockDummyToolCallingClass()
 
     # Mock some configs used in the main logic to avoid full system dependency
-    with patch("plugin.chatbot.tool_loop.get_config") as mock_get_config, \
-         patch("plugin.chatbot.tool_loop.get_api_config") as mock_get_api_config, \
-         patch("plugin.chatbot.tool_loop.validate_api_config") as mock_validate_api_config:
-
+    with patch("plugin.chatbot.tool_loop.get_config") as mock_get_config, patch("plugin.chatbot.tool_loop.get_api_config") as mock_get_api_config, patch("plugin.chatbot.tool_loop.validate_api_config") as mock_validate_api_config:
         mock_get_config.side_effect = lambda key: 10 if "tokens" in key or "context" in key else "test"
         mock_get_api_config.return_value = {"endpoint": "http://localhost:11434", "chat_max_tool_rounds": 1}
         mock_validate_api_config.return_value = (True, "")
@@ -116,6 +99,7 @@ def test_instance():
         turn = begin_send_turn(instance)
         turn.model = MagicMock()
         yield instance
+
 
 def test_tool_execution_error_handling(test_instance, mock_get_tools):
     # Setup mock to simulate a tool returning error dicts when execute is called
@@ -129,6 +113,7 @@ def test_tool_execution_error_handling(test_instance, mock_get_tools):
     res = execute_fn("test_tool", {"arg": "val"}, None, test_instance.ctx)
 
     assert json.loads(res) == err_payload
+
 
 def test_document_context_error_handling(test_instance, mock_get_tools):
     """Send fails closed when refreshing the live document snapshot fails.
@@ -161,6 +146,7 @@ def test_document_context_error_handling(test_instance, mock_get_tools):
 
         class MockRuntimeException(Exception):
             pass
+
         MockRuntimeException.__name__ = "RuntimeException"
 
         class LiveDoc:
@@ -190,11 +176,11 @@ def test_document_context_error_handling(test_instance, mock_get_tools):
         assert send_outcome_terminal_display(test_instance) == "Error"
         assert any("[Error reading document: bridge broke]" in r for r in test_instance.responses)
 
+
 def test_audio_handling_error(test_instance, mock_get_tools):
     mock_get_tools.get_schemas.return_value = [{"name": "test_tool"}]
 
     with patch("plugin.chatbot.tool_loop.agent_log"):
-
         begin_send_turn(test_instance)
         test_instance.audio_wav_path = "/fake/path/audio.wav"
 
@@ -205,7 +191,7 @@ def test_audio_handling_error(test_instance, mock_get_tools):
             # The error shouldn't crash the loop
             assert test_instance.audio_wav_path is None
             assert any("test" in r for r in test_instance.responses)
-            assert not send_outcome_is_error(test_instance) # Should not terminate on audio error
+            assert not send_outcome_is_error(test_instance)  # Should not terminate on audio error
 
         # The first send's drain aborted its turn. This call is a new send.
         begin_send_turn(test_instance)
@@ -232,10 +218,7 @@ def test_stream_error_stt_fallback_does_not_reenter_send(test_instance):
     live.active_tools = []
     live.model = MagicMock()
     test_instance.session.messages.append({"role": "user", "content": [{"type": "input_audio"}]})
-    test_instance.sidebar_state = dataclasses.replace(
-        test_instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    test_instance.sidebar_state = dataclasses.replace(test_instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
     test_instance.spawn_llm_worker = MagicMock()
     test_instance._do_send_chat_with_tools = MagicMock()
     test_instance._start_tool_calling_async = MagicMock()
@@ -292,10 +275,7 @@ def test_stream_error_empty_stt_ends_the_drain(test_instance):
     live.active_max_tokens = 128
     live.active_tools = []
     test_instance.spawn_llm_worker = MagicMock()
-    test_instance.sidebar_state = dataclasses.replace(
-        test_instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    test_instance.sidebar_state = dataclasses.replace(test_instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
 
     recovered = test_instance._handle_stream_error(SttFallbackResult("   ", None))
 
@@ -324,10 +304,7 @@ def test_stream_error_empty_stt_persists_assistant_row(test_instance):
     # Simulate _append_response folding into _open_transcript before empty STT completes.
     assert live.fold_chunk(test_instance, "[Model does not support audio. Falling back to STT...]")
     test_instance.spawn_llm_worker = MagicMock()
-    test_instance.sidebar_state = dataclasses.replace(
-        test_instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    test_instance.sidebar_state = dataclasses.replace(test_instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
 
     recovered = test_instance._handle_stream_error(SttFallbackResult("   ", None))
 
@@ -337,10 +314,7 @@ def test_stream_error_empty_stt_persists_assistant_row(test_instance):
     assert len(assistant_rows) == 1
     assert assistant_rows[0]["content"] == expected
     assert "_open_transcript" not in assistant_rows[0]
-    assert any(
-        m.get("role") == "assistant" and m.get("content") == expected
-        for m in messages_for_llm(session)
-    )
+    assert any(m.get("role") == "assistant" and m.get("content") == expected for m in messages_for_llm(session))
     session.db.add_message.assert_called_once_with("assistant", expected)
 
 
@@ -378,13 +352,7 @@ def test_stt_fallback_start_refused_ends_drain(test_instance):
     test_instance.spawn_llm_worker.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("transcript", "expect_done", "expect_spawn"),
-    [
-        pytest.param("spoken words", False, True, id="transcript_keeps_drain_and_respawns"),
-        pytest.param("  ", True, False, id="empty_transcript_ends_drain"),
-    ],
-)
+@pytest.mark.parametrize(("transcript", "expect_done", "expect_spawn"), [pytest.param("spoken words", False, True, id="transcript_keeps_drain_and_respawns"), pytest.param("  ", True, False, id="empty_transcript_ends_drain")])
 def test_event_drain_stt_fallback_through_slice(test_instance, transcript, expect_done, expect_spawn):
     import dataclasses
     from plugin.framework.async_stream import DrainOutcome, run_stream_drain_loop
@@ -399,10 +367,7 @@ def test_event_drain_stt_fallback_through_slice(test_instance, transcript, expec
     live.active_max_tokens = 128
     live.active_tools = []
     test_instance.session.messages.append({"role": "user", "content": [{"type": "input_audio"}]})
-    test_instance.sidebar_state = dataclasses.replace(
-        test_instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    test_instance.sidebar_state = dataclasses.replace(test_instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
     test_instance.spawn_llm_worker = MagicMock()
     captured_cb: list[Any] = []
 
@@ -416,16 +381,7 @@ def test_event_drain_stt_fallback_through_slice(test_instance, transcript, expec
     rearm = _RecordingRearm()
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            live.queue,
-            DummyToolkit(),
-            outcome,
-            lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=test_instance._on_stream_error_keeps_drain,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(live.queue, DummyToolkit(), outcome, lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=test_instance._on_stream_error_keeps_drain, rearm=rearm)
         live.queue.put((StreamQueueKind.ERROR, {"message": "unsupported modality: audio"}))
         with (
             patch("plugin.chatbot.tool_loop.get_text_model", return_value="chat-model"),
@@ -468,10 +424,7 @@ def test_event_drain_stt_fallback_stop_ends_drain_before_delivery(test_instance)
     live.active_max_tokens = 128
     live.active_tools = []
     test_instance.session.messages.append({"role": "user", "content": [{"type": "input_audio"}]})
-    test_instance.sidebar_state = dataclasses.replace(
-        test_instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    test_instance.sidebar_state = dataclasses.replace(test_instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
     test_instance.spawn_llm_worker = MagicMock()
     captured_cb: list[Any] = []
 
@@ -487,17 +440,7 @@ def test_event_drain_stt_fallback_stop_ends_drain_before_delivery(test_instance)
     rearm = _RecordingRearm()
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            live.queue,
-            DummyToolkit(),
-            outcome,
-            lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=on_stopped,
-            on_error=test_instance._on_stream_error_keeps_drain,
-            cancel=scope,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(live.queue, DummyToolkit(), outcome, lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=on_stopped, on_error=test_instance._on_stream_error_keeps_drain, cancel=scope, rearm=rearm)
         live.queue.put((StreamQueueKind.ERROR, {"message": "unsupported modality: audio"}))
         with (
             patch("plugin.chatbot.tool_loop.get_text_model", return_value="chat-model"),
@@ -564,12 +507,7 @@ def test_send_setup_does_not_pump_vcl_or_run_queued_work(test_instance, mock_get
     test_instance._start_tool_calling_async = MagicMock()
     toolkit = MagicMock()
 
-    with (
-        patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit),
-        patch.object(queue_executor.main, "process_queue") as pq,
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
-        patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
-    ):
+    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit), patch.object(queue_executor.main, "process_queue") as pq, patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None), patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
 
     toolkit.processEventsToIdle.assert_not_called()
@@ -579,11 +517,7 @@ def test_send_setup_does_not_pump_vcl_or_run_queued_work(test_instance, mock_get
 
 def test_handle_stream_error_payload_dict(test_instance):
     """Drain ERROR items are format_error_payload dicts, not Exception."""
-    payload = {
-        "status": "error",
-        "code": "HTTP_ERROR",
-        "message": "HTTP Error 500 from AI Provider: Internal Server Error. mock LLM soak failure",
-    }
+    payload = {"status": "error", "code": "HTTP_ERROR", "message": "HTTP Error 500 from AI Provider: Internal Server Error. mock LLM soak failure"}
     recovered = test_instance._handle_stream_error(payload)
     assert recovered is StreamErrorOutcome.END
     joined = "".join(test_instance.responses)
@@ -607,15 +541,7 @@ def test_handle_stream_error_llama_overflow_plain_sentence(test_instance):
     """Issue #570: do not dump the HTTP 500 payload dict into the sidebar."""
     from plugin.framework.client.errors import local_model_overflow_message
 
-    payload = {
-        "status": "error",
-        "code": "HTTP_ERROR",
-        "message": (
-            "HTTP Error 500 from AI Provider: Internal Server Error. "
-            "llama-server process has terminated: exit status 0xc0000005"
-        ),
-        "details": {"url": "/v1/chat/completions", "status": 500},
-    }
+    payload = {"status": "error", "code": "HTTP_ERROR", "message": ("HTTP Error 500 from AI Provider: Internal Server Error. llama-server process has terminated: exit status 0xc0000005"), "details": {"url": "/v1/chat/completions", "status": 500}}
     recovered = test_instance._handle_stream_error(payload)
     assert recovered is StreamErrorOutcome.END
     joined = "".join(test_instance.responses)
@@ -627,10 +553,7 @@ def test_handle_stream_error_llama_overflow_plain_sentence(test_instance):
 
 
 def test_handle_stream_error_keeps_named_window_sentence(test_instance):
-    named = (
-        "The local Ollama/llama.cpp process crashed because the prompt "
-        "overflowed a 4K context window."
-    )
+    named = "The local Ollama/llama.cpp process crashed because the prompt overflowed a 4K context window."
     payload = {"status": "error", "code": "HTTP_ERROR", "message": named}
     test_instance._handle_stream_error(payload)
     joined = "".join(test_instance.responses)
@@ -652,10 +575,7 @@ def _prime_active_tool_loop(instance):
     live.active_max_tokens = 128
     live.active_tools = []
     live.active_query_text = "hello"
-    instance.sidebar_state = dataclasses.replace(
-        instance.sidebar_state,
-        tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8),
-    )
+    instance.sidebar_state = dataclasses.replace(instance.sidebar_state, tool_loop=ToolLoopState(round_num=0, pending_tools=[], max_rounds=8))
 
 
 def _overflow_payload(message="prompt is too long"):
@@ -670,10 +590,7 @@ def _handle_stream_error(instance, payload, compaction_enabled=True):
 def test_overflow_respawns_worker_with_force_compact(test_instance):
     """Prompt-too-large respawns the worker; drain thread never calls compact_session."""
     _prime_active_tool_loop(test_instance)
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background") as mock_bg,
-        patch("plugin.chatbot.tool_loop.compact_session") as mock_compact,
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background") as mock_bg, patch("plugin.chatbot.tool_loop.compact_session") as mock_compact:
         recovered = _handle_stream_error(test_instance, _overflow_payload())
 
     assert recovered is StreamErrorOutcome.SPAWNED
@@ -706,14 +623,7 @@ def test_overflow_attempt_3_falls_through(test_instance):
 def test_process_death_does_not_retry_overflow(test_instance):
     _prime_active_tool_loop(test_instance)
     test_instance.spawn_llm_worker = MagicMock()
-    payload = {
-        "status": "error",
-        "code": "HTTP_ERROR",
-        "message": (
-            "HTTP Error 500 from AI Provider: Internal Server Error. "
-            "llama-server process has terminated: exit status 0xc0000005"
-        ),
-    }
+    payload = {"status": "error", "code": "HTTP_ERROR", "message": ("HTTP Error 500 from AI Provider: Internal Server Error. llama-server process has terminated: exit status 0xc0000005")}
 
     recovered = _handle_stream_error(test_instance, payload)
 
@@ -737,9 +647,7 @@ def test_process_death_does_not_retry_overflow(test_instance):
         ("ok", 1000, 951),
     ],
 )
-def test_overflow_does_not_retry_after_failed_or_tiny_shrink(
-    test_instance, reason, tokens_before, tokens_after
-):
+def test_overflow_does_not_retry_after_failed_or_tiny_shrink(test_instance, reason, tokens_before, tokens_after):
     _prime_active_tool_loop(test_instance)
     current_turn(test_instance).last_compact_reason = reason
     current_turn(test_instance).last_compact_tokens_before = tokens_before
@@ -757,14 +665,7 @@ def test_compaction_flag_false_does_not_respawn(test_instance):
     _prime_active_tool_loop(test_instance)
     test_instance.spawn_llm_worker = MagicMock()
 
-    recovered = _handle_stream_error(
-        test_instance,
-        _overflow_payload(
-            "HTTP Error 500 from AI Provider: Internal Server Error. "
-            "truncating input prompt"
-        ),
-        compaction_enabled=False,
-    )
+    recovered = _handle_stream_error(test_instance, _overflow_payload("HTTP Error 500 from AI Provider: Internal Server Error. truncating input prompt"), compaction_enabled=False)
 
     assert recovered is StreamErrorOutcome.END
     test_instance.spawn_llm_worker.assert_not_called()
@@ -776,16 +677,12 @@ def test_compaction_flag_false_does_not_respawn(test_instance):
 
 def test_force_compact_skips_host_thinking_status(test_instance):
     with patch("plugin.chatbot.tool_loop.run_in_background"):
-        test_instance.spawn_llm_worker(
-            MagicMock(), MagicMock(), 128, [], 0, force_compact=True
-        )
+        test_instance.spawn_llm_worker(MagicMock(), MagicMock(), 128, [], 0, force_compact=True)
     assert not any(str(s).startswith("Thinking") for s in test_instance.statuses)
 
     test_instance.statuses.clear()
     with patch("plugin.chatbot.tool_loop.run_in_background"):
-        test_instance.spawn_llm_worker(
-            MagicMock(), MagicMock(), 128, [], 0, force_compact=False
-        )
+        test_instance.spawn_llm_worker(MagicMock(), MagicMock(), 128, [], 0, force_compact=False)
     assert any(str(s).startswith("Thinking") for s in test_instance.statuses)
 
 
@@ -801,13 +698,7 @@ class _NoopLane:
 
 
 @contextmanager
-def _worker_env(
-    *,
-    auto_compact: bool | None = True,
-    compact_result: Any = None,
-    compact_side_effect: Any = None,
-    lane_side_effect: Any = _NoopLane,
-):
+def _worker_env(*, auto_compact: bool | None = True, compact_result: Any = None, compact_side_effect: Any = None, lane_side_effect: Any = _NoopLane):
     """Patch worker background/lane/compaction deps; auto_compact=None leaves get_config unpatched."""
     from plugin.chatbot.compaction import CompactResult
 
@@ -886,16 +777,8 @@ def test_llm_worker_run_compacts_inside_lane_and_sends_view(test_instance):
 @pytest.mark.parametrize(
     "spawn_fn, get_stream_fn",
     [
-        pytest.param(
-            lambda inst, q, client: inst.spawn_llm_worker(q, client, 128, [{"name": "t"}], 0),
-            lambda client: client.stream_request_with_tools,
-            id="llm_worker",
-        ),
-        pytest.param(
-            lambda inst, q, client: inst.spawn_final_stream(q, client, 256),
-            lambda client: client.stream_chat_response,
-            id="final_stream",
-        ),
+        pytest.param(lambda inst, q, client: inst.spawn_llm_worker(q, client, 128, [{"name": "t"}], 0), lambda client: client.stream_request_with_tools, id="llm_worker"),
+        pytest.param(lambda inst, q, client: inst.spawn_final_stream(q, client, 256), lambda client: client.stream_chat_response, id="final_stream"),
     ],
 )
 def test_worker_spawn_passes_session_id_cache_routing_key(test_instance, spawn_fn, get_stream_fn):
@@ -1066,20 +949,10 @@ def test_stream_error_on_dead_turn_still_deletes_wav(test_instance, tmp_path):
 
 def test_stream_error_cleans_failed_image_from_history(test_instance):
     """When an image request fails with image-unsupported error, the image is stripped from history."""
-    test_instance.session.messages.append({
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "describe the image"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
-        ],
-    })
+    test_instance.session.messages.append({"role": "user", "content": [{"type": "text", "text": "describe the image"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]})
     test_instance.session.db = MagicMock()
 
-    with (
-        patch("plugin.chatbot.tool_loop.get_text_model", return_value="gpt-oss-20b:nitro"),
-        patch("plugin.chatbot.tool_loop.get_current_endpoint", return_value="https://openrouter.ai/api"),
-        patch("plugin.chatbot.tool_loop.set_native_vision_support") as mock_set_vision,
-    ):
+    with patch("plugin.chatbot.tool_loop.get_text_model", return_value="gpt-oss-20b:nitro"), patch("plugin.chatbot.tool_loop.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.chatbot.tool_loop.set_native_vision_support") as mock_set_vision:
         payload = {"message": "No endpoints found that support image input"}
         recovered = test_instance._handle_stream_error(payload)
 
@@ -1104,12 +977,7 @@ def test_text_send_without_wav_stamps_turn_model(test_instance, mock_get_tools):
     mock_get_tools.get_schemas.return_value = []
     test_instance._start_tool_calling_async = MagicMock()
     test_instance.client.endpoint.return_value = "https://openrouter.ai/api"
-    api_config = {
-        "endpoint": "https://openrouter.ai/api",
-        "model": "google/gemini-3.8-flash",
-        "api_key": "test-key",
-        "chat_max_tool_rounds": 1,
-    }
+    api_config = {"endpoint": "https://openrouter.ai/api", "model": "google/gemini-3.8-flash", "api_key": "test-key", "chat_max_tool_rounds": 1}
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
@@ -1131,12 +999,7 @@ def test_text_only_model_does_not_attach_image(test_instance, mock_get_tools):
     mock_get_tools.get_schemas.return_value = []
     test_instance._start_tool_calling_async = MagicMock()
 
-    api_config = {
-        "endpoint": "https://openrouter.ai/api",
-        "model": "gpt-oss-20b:nitro",
-        "api_key": "test-key",
-        "chat_max_tool_rounds": 1,
-    }
+    api_config = {"endpoint": "https://openrouter.ai/api", "model": "gpt-oss-20b:nitro", "api_key": "test-key", "chat_max_tool_rounds": 1}
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
@@ -1158,12 +1021,7 @@ def test_ui_thread_send_never_calls_fetch_for_cold_model(test_instance, mock_get
     mock_get_tools.get_schemas.return_value = []
     test_instance._start_tool_calling_async = MagicMock()
 
-    api_config = {
-        "endpoint": "https://openrouter.ai/api",
-        "model": "google/gemini-3.8-flash",
-        "api_key": "test-key",
-        "chat_max_tool_rounds": 1,
-    }
+    api_config = {"endpoint": "https://openrouter.ai/api", "model": "google/gemini-3.8-flash", "api_key": "test-key", "chat_max_tool_rounds": 1}
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=True),
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
@@ -1203,9 +1061,14 @@ def test_first_send_cold_model_real_lookup_sends_image(test_instance, mock_get_t
     catalog = {"data": [{"id": model_id, "architecture": {"input_modalities": ["text", "image"]}}]}
 
     class _Lane:
-        def __init__(self, *args, **kwargs): pass
-        def __enter__(self): return self
-        def __exit__(self, *exc): return False
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
 
     captured = {}
 
@@ -1216,11 +1079,7 @@ def test_first_send_cold_model_real_lookup_sends_image(test_instance, mock_get_t
     client.stream_request_with_tools.return_value = {"content": "ok"}
     client.stopped.return_value = False
     client.config = {"api_key": ""}
-    with (
-        patch("plugin.framework.client.model_fetcher.get_config", return_value={}),
-        patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
-        patch("plugin.framework.client.requests.sync_request", return_value=catalog) as mock_sync,
-    ):
+    with patch("plugin.framework.client.model_fetcher.get_config", return_value={}), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), patch("plugin.framework.client.requests.sync_request", return_value=catalog) as mock_sync:
         # UI thread: cold model, no HTTP, the selection is captured.
         with (
             patch("plugin.framework.queue_executor.main.is_current", return_value=True),
@@ -1254,29 +1113,14 @@ def test_first_send_cold_model_real_lookup_sends_image(test_instance, mock_get_t
     assert any(isinstance(p, dict) and p.get("type") == "image_url" for p in user_payload["content"])
 
 
-@pytest.mark.parametrize(
-    ("vision_result", "expect_image"),
-    [
-        (True, True),
-        (False, False),
-        (None, False),
-    ],
-)
+@pytest.mark.parametrize(("vision_result", "expect_image"), [(True, True), (False, False), (None, False)])
 def test_first_send_cold_model_worker_vision_image_handling(test_instance, vision_result, expect_image):
     """When worker resolves has_native_vision, image_url is kept iff True while text and audio survive."""
     q = MagicMock()
-    test_instance.session.messages = [{
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "describe the image"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
-            {"type": "input_audio", "input_audio": {"data": "wav_data", "format": "wav"}},
-        ],
-    }]
+    test_instance.session.messages = [{"role": "user", "content": [{"type": "text", "text": "describe the image"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}, {"type": "input_audio", "input_audio": {"data": "wav_data", "format": "wav"}}]}]
     test_instance.session.db = MagicMock()
 
-    with _worker_env(auto_compact=None) as (captured, client, _mock_compact), \
-         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=vision_result) as mock_vision:
+    with _worker_env(auto_compact=None) as (captured, client, _mock_compact), patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=vision_result) as mock_vision:
         test_instance.spawn_llm_worker(q, client, 128, [], 0)
         captured["fn"]()
 
@@ -1325,16 +1169,7 @@ def _audio_fallback_patches(cfg_model="chat-model", cfg_endpoint="https://exampl
 
 @pytest.mark.parametrize(
     ("turn_model", "turn_ep", "cfg_model", "cfg_ep"),
-    [
-        pytest.param("chat-model", "https://example", "chat-model", "https://example", id="same_model_replaces_db_row"),
-        pytest.param(
-            "turn-captured-model",
-            "https://captured-endpoint",
-            "newly-selected-model",
-            "https://new-endpoint",
-            id="mid_turn_model_change",
-        ),
-    ],
+    [pytest.param("chat-model", "https://example", "chat-model", "https://example", id="same_model_replaces_db_row"), pytest.param("turn-captured-model", "https://captured-endpoint", "newly-selected-model", "https://new-endpoint", id="mid_turn_model_change")],
 )
 def test_native_audio_stt_fallback_replaces_db_row_and_uses_turn_model(turn_model, turn_ep, cfg_model, cfg_ep):
     """Fallback STT marks the turn's model unsupported on start, and replaces the audio DB row on completion."""
@@ -1344,10 +1179,7 @@ def test_native_audio_stt_fallback_replaces_db_row_and_uses_turn_model(turn_mode
     audio_msg = {"role": "user", "content": [{"type": "text", "text": "typed query"}, {"type": "input_audio"}]}
     host.session.messages = [audio_msg]
     host.session.db = MagicMock()
-    host.session.db.get_messages.return_value = [
-        {"role": "system", "content": "hello"},
-        {"role": "user", "content": "[Voice message]"},
-    ]
+    host.session.db.get_messages.return_value = [{"role": "system", "content": "hello"}, {"role": "user", "content": "[Voice message]"}]
     host._voice.start_stt_worker.return_value = True
 
     with _audio_fallback_patches(cfg_model=cfg_model, cfg_endpoint=cfg_ep) as mock_set_support:
@@ -1480,34 +1312,18 @@ def test_finish_native_audio_stt_fallback_exits_when_live_turn_cannot_write(test
 
 def test_stream_error_image_strip_uses_turn_session(test_instance):
     old_session = test_instance.session
-    old_image_msg = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "describe the image"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
-        ],
-    }
+    old_image_msg = {"role": "user", "content": [{"type": "text", "text": "describe the image"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}
     old_session.messages.append(old_image_msg)
     old_session.db = MagicMock()
 
     new_session = MockSession()
-    new_image_msg = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "new describe the image"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,BBBB"}},
-        ],
-    }
+    new_image_msg = {"role": "user", "content": [{"type": "text", "text": "new describe the image"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,BBBB"}}]}
     new_session.messages.append(new_image_msg)
     new_session.db = MagicMock()
 
     test_instance.session = new_session
 
-    with (
-        patch("plugin.chatbot.tool_loop.get_text_model", return_value="gpt-oss-20b:nitro"),
-        patch("plugin.chatbot.tool_loop.get_current_endpoint", return_value="https://openrouter.ai/api"),
-        patch("plugin.chatbot.tool_loop.set_native_vision_support") as mock_set_vision,
-    ):
+    with patch("plugin.chatbot.tool_loop.get_text_model", return_value="gpt-oss-20b:nitro"), patch("plugin.chatbot.tool_loop.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.chatbot.tool_loop.set_native_vision_support") as mock_set_vision:
         payload = {"message": "No endpoints found that support image input"}
         recovered = test_instance._handle_stream_error(payload)
 
@@ -1550,10 +1366,7 @@ def test_slash_sidebar_only_sends_empty_tool_list(test_instance, mock_get_tools)
     def capture_spawn(_q, _client, _max_tokens, tools, _round_num):
         captured.append(tools)
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain),
-        patch.object(test_instance, "spawn_llm_worker", side_effect=capture_spawn),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain), patch.object(test_instance, "spawn_llm_worker", side_effect=capture_spawn):
         test_instance._do_send_chat_with_tools("translate", MagicMock(), "writer")
 
     mock_get_tools.get_schemas.assert_not_called()
@@ -1575,19 +1388,10 @@ def test_do_send_computes_tool_schemas_once_at_start(test_instance, mock_get_too
     def capture_spawn(_q, _client, _max_tokens, tools, _round_num):
         captured.append(tools)
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain),
-        patch.object(test_instance, "spawn_llm_worker", side_effect=capture_spawn),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain), patch.object(test_instance, "spawn_llm_worker", side_effect=capture_spawn):
         test_instance._do_send_chat_with_tools("hello", turn.model, "writer")
 
-    mock_get_tools.get_schemas.assert_called_once_with(
-        "openai",
-        doc_type="writer",
-        uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}),
-        ctx=test_instance.ctx,
-        doc=turn.model,
-    )
+    mock_get_tools.get_schemas.assert_called_once_with("openai", doc_type="writer", uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}), ctx=test_instance.ctx, doc=turn.model)
     assert captured == [schemas]
 
 
@@ -1597,10 +1401,7 @@ def test_do_send_aborts_when_initial_schema_fetch_fails(test_instance, mock_get_
     assert turn is not None
     msgs_before = list(test_instance.session.messages)
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_stream_drain_loop") as mock_drain,
-        patch.object(test_instance, "spawn_llm_worker") as mock_spawn,
-    ):
+    with patch("plugin.chatbot.tool_loop.run_stream_drain_loop") as mock_drain, patch.object(test_instance, "spawn_llm_worker") as mock_spawn:
         test_instance._do_send_chat_with_tools("hello", turn.model, "writer")
 
     mock_drain.assert_not_called()
@@ -1700,24 +1501,16 @@ def test_production_loop_zero_tool_edit_reply_ends_turn(test_instance):
     turn = current_turn(test_instance)
     turn.active_tools = [{"type": "function", "function": {"name": "apply_content"}}]
     turn.active_query_text = query
-    test_instance._sm_state = ToolLoopState(
-        round_num=0,
-        pending_tools=[],
-        max_rounds=8,
-    )
+    test_instance._sm_state = ToolLoopState(round_num=0, pending_tools=[], max_rounds=8)
     test_instance._tool_calling.spawn_llm_worker = MagicMock()
     test_instance._tool_calling.refresh_active_tools_for_session = MagicMock()
 
-    exit_loop = test_instance._tool_calling._handle_stream_completion(
-        (StreamQueueKind.STREAM_DONE, {"content": "<p>Concise text.</p>", "tool_calls": None})
-    )
+    exit_loop = test_instance._tool_calling._handle_stream_completion((StreamQueueKind.STREAM_DONE, {"content": "<p>Concise text.</p>", "tool_calls": None}))
 
     assert exit_loop is True
     test_instance._tool_calling.spawn_llm_worker.assert_not_called()
     assert test_instance._sm_state.round_num == 0
-    assert [
-        (m["role"], m.get("content")) for m in session.messages if m["role"] != "system"
-    ] == [("user", query), ("assistant", "<p>Concise text.</p>")]
+    assert [(m["role"], m.get("content")) for m in session.messages if m["role"] != "system"] == [("user", query), ("assistant", "<p>Concise text.</p>")]
 
 
 def test_do_send_pins_writer_selection(test_instance, mock_get_tools):
@@ -1725,12 +1518,7 @@ def test_do_send_pins_writer_selection(test_instance, mock_get_tools):
 
     mock_get_tools.get_schemas.return_value = []
     test_instance._start_tool_calling_async = MagicMock()
-    api_config = {
-        "endpoint": "https://openrouter.ai/api",
-        "model": "google/gemini-3.8-flash",
-        "api_key": "test-key",
-        "chat_max_tool_rounds": 1,
-    }
+    api_config = {"endpoint": "https://openrouter.ai/api", "model": "google/gemini-3.8-flash", "api_key": "test-key", "chat_max_tool_rounds": 1}
     snap = MagicMock()
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
@@ -1750,12 +1538,7 @@ def test_do_send_pins_writer_selection(test_instance, mock_get_tools):
 def test_do_send_calc_has_no_pin(test_instance, mock_get_tools):
     mock_get_tools.get_schemas.return_value = []
     test_instance._start_tool_calling_async = MagicMock()
-    api_config = {
-        "endpoint": "https://openrouter.ai/api",
-        "model": "google/gemini-3.8-flash",
-        "api_key": "test-key",
-        "chat_max_tool_rounds": 1,
-    }
+    api_config = {"endpoint": "https://openrouter.ai/api", "model": "google/gemini-3.8-flash", "api_key": "test-key", "chat_max_tool_rounds": 1}
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),

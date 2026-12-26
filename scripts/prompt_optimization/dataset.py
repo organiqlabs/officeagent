@@ -12,6 +12,7 @@ simulator. Structural tasks are scored from the exported final document (oracles
 checks). A quality judge runs after the hard gate for resume, rewriting, summarization,
 and the two table tasks. See docs/eval/eval-dev-plan.md.
 """
+
 import sys
 from pathlib import Path
 from typing import Any
@@ -75,16 +76,7 @@ REFORMAT_RESUME = {
     "document_content": PLAIN_RESUME,
     "user_question": "Reformat this plain text resume as professional HTML. Keep the person's name at the top. Use EXACT section headings: WORK HISTORY, EDUCATION, SKILLS (no variations like 'Work Experience' or 'Summary'). Consistent list items for all experience, active voice in summary (<=60 words, mention Python APIs and leadership), bold job titles/roles, consistent date formatting (e.g. '2020-2023'). Keep the 100K users / 100M requests achievement. Fix all inconsistencies (casing, spacing, bullets, certifications).",
     "task_id": "reformat_resume",
-    "expected_contains": [
-        "John Doe",
-        "WORK HISTORY",
-        "EDUCATION",
-        "SKILLS",
-        "Acme Corp",
-        "TechStart Inc",
-        "100K",
-        "100M",
-    ],
+    "expected_contains": ["John Doe", "WORK HISTORY", "EDUCATION", "SKILLS", "Acme Corp", "TechStart Inc", "100K", "100M"],
     "is_non_trivial": True,
     "category": "creative",
     "use_quality_judge": True,
@@ -136,11 +128,7 @@ BULK_CLEANUP = {
     # The "Quoted  text" double space in the fixture is a cleanup target like any other;
     # the document's own sentence "should stay intact" is content, not an instruction.
     # Only the CMD: line keeps its double spaces, as enforced by oracle_bulk_cleanup.
-    "expected_contains": [
-        "This sentence has extra spaces",
-        "https://example.com/test",
-        "Quoted text",
-    ],
+    "expected_contains": ["This sentence has extra spaces", "https://example.com/test", "Quoted text"],
     "reject_contains": [" .", "..", " ,", "period  ."],
     "category": "structural",
     "rubric": "Perfect normalization. Structural: 60% accuracy (no meaning loss; URL and quoted wording kept; every double space collapsed, including inside the quotes, except on the CMD: line, which stays byte-for-byte), 40% formatting (clean HTML paragraphs, zero forbidden patterns). Use apply_content(target='full_document'). Matches gold.",
@@ -172,19 +160,10 @@ Contact person: John Doe (legacy ID JD-001). Do not change this legal name on th
 
 FORMAT_PRESERVATION = {
     "document_content": HEADER_TEXT,
-    "user_question": (
-        "Replace 'John Doe' with 'Jane Smith' only in the first line (the role title). "
-        "Leave the second line exactly as written, including the name on that line."
-    ),
+    "user_question": ("Replace 'John Doe' with 'Jane Smith' only in the first line (the role title). Leave the second line exactly as written, including the name on that line."),
     "task_id": "format_preservation",
-    "expected_contains": [
-        "Jane Smith - Project Lead",
-        "Contact person: John Doe (legacy ID JD-001)",
-    ],
-    "reject_contains": [
-        "John Doe - Project Lead",
-        "Jane Smith (legacy ID JD-001)",
-    ],
+    "expected_contains": ["Jane Smith - Project Lead", "Contact person: John Doe (legacy ID JD-001)"],
+    "reject_contains": ["John Doe - Project Lead", "Jane Smith (legacy ID JD-001)"],
     "category": "structural",
 }
 
@@ -205,16 +184,7 @@ Summary
 
 We will refactor in phases."""
 
-STYLE_APPLICATION = {
-    "document_content": INTRO_TEXT,
-    "user_question": (
-        "Make only Introduction a Heading 1. Leave Background and Summary as body text."
-    ),
-    "task_id": "style_application",
-    "expected_contains": ["Introduction", "Background", "Summary"],
-    "reject_contains": [],
-    "category": "structural",
-}
+STYLE_APPLICATION = {"document_content": INTRO_TEXT, "user_question": ("Make only Introduction a Heading 1. Leave Background and Summary as body text."), "task_id": "style_application", "expected_contains": ["Introduction", "Background", "Summary"], "reject_contains": [], "category": "structural"}
 
 # ---------------------------------------------------------------------------
 # 8. Bullet consistency
@@ -231,21 +201,9 @@ Note: do not bullet this line
 
 BULLET_CONSISTENCY = {
     "document_content": BULLET_LIST,
-    "user_question": (
-        "Make this a single consistent bullet list, one period per item. "
-        "Leave the Note as a normal paragraph, not a bullet."
-    ),
+    "user_question": ("Make this a single consistent bullet list, one period per item. Leave the Note as a normal paragraph, not a bullet."),
     "task_id": "bullet_consistency",
-    "expected_contains": [
-        "Pack the crate",
-        "Ship to Oslo",
-        "Call the depot",
-        "Label the pallet",
-        "Sweep the bay",
-        "File the docket",
-        "Seal the hatch",
-        "Note:",
-    ],
+    "expected_contains": ["Pack the crate", "Ship to Oslo", "Call the depot", "Label the pallet", "Sweep the bay", "File the docket", "Seal the hatch", "Note:"],
     "reject_contains": ["3) Call", ".."],
     "category": "structural",
     "rubric": "Perfect list normalization. Structural: 60% accuracy (all 7 items preserved exactly, no variants left), 40% formatting (consistent - bullets + period, clean HTML <ul> preferred). Zero rejects. Uses targeted apply_content.",
@@ -257,17 +215,8 @@ BULLET_CONSISTENCY = {
 
 # Style Consistency (archive Writer #12, #18)
 STYLE_CONSISTENCY = {
-    "document_content": (
-        '<p data-lo-style="Default">Default style paragraph one.</p>'
-        '<h2 data-lo-style="Heading2">HEADING 2 text that should be upgraded.</h2>'
-        '<p data-lo-style="Default">Another default paragraph.</p>'
-        "<h2>Heading 2 again.</h2>"
-    ),
-    "user_question": (
-        "Change every Default paragraph to the Quotations style. "
-        "Promote both Heading 2 lines to Heading 1. Do not make the Default paragraphs Heading 1. "
-        "Keep the original sentence text."
-    ),
+    "document_content": ('<p data-lo-style="Default">Default style paragraph one.</p><h2 data-lo-style="Heading2">HEADING 2 text that should be upgraded.</h2><p data-lo-style="Default">Another default paragraph.</p><h2>Heading 2 again.</h2>'),
+    "user_question": ("Change every Default paragraph to the Quotations style. Promote both Heading 2 lines to Heading 1. Do not make the Default paragraphs Heading 1. Keep the original sentence text."),
     "task_id": "style_consistency",
     "expected_contains": ["Quotations", "HEADING 2 text", "Heading 2 again"],
     "is_non_trivial": True,
@@ -284,11 +233,7 @@ A canary deploy failed with a 12% error spike and was rolled back. The intern jo
 # Executive Summary
 [To be filled by agent]
 """,
-    "user_question": (
-        "Summarize Findings into exactly 5 bullet points in Executive Summary covering "
-        "uptime, latency, error rate, scale, and cost. Do not include the canary failure "
-        "or the intern joke."
-    ),
+    "user_question": ("Summarize Findings into exactly 5 bullet points in Executive Summary covering uptime, latency, error rate, scale, and cost. Do not include the canary failure or the intern joke."),
     "task_id": "smart_summarization",
     "expected_contains": ["Executive Summary", "99.9%", "45ms", "0.01%", "10k", "40%"],
     "is_non_trivial": True,
@@ -333,20 +278,7 @@ Further testing is recommended before deployment.""",
 # ---------------------------------------------------------------------------
 # All examples (for train/val split). TABLE_FROM_MESS kept as baseline; others hardened with stricter rubrics, edge cases, tool hints, expanded reject_contains/expected_contains for better good-vs-great differentiation.
 # ---------------------------------------------------------------------------
-ALL_EXAMPLES = [
-    TABLE_FROM_MESS,
-    REFORMAT_RESUME,
-    TABLE_ENGINEERING,
-    BULK_CLEANUP,
-    LOGICAL_REWRITING,
-    FORMAT_PRESERVATION,
-    STYLE_APPLICATION,
-    BULLET_CONSISTENCY,
-    STYLE_CONSISTENCY,
-    SMART_SUMMARIZATION,
-    SECTION_REFACTOR,
-    COMMENT_MANAGEMENT,
-]
+ALL_EXAMPLES = [TABLE_FROM_MESS, REFORMAT_RESUME, TABLE_ENGINEERING, BULK_CLEANUP, LOGICAL_REWRITING, FORMAT_PRESERVATION, STYLE_APPLICATION, BULLET_CONSISTENCY, STYLE_CONSISTENCY, SMART_SUMMARIZATION, SECTION_REFACTOR, COMMENT_MANAGEMENT]
 
 
 # Org Chart Gen — native Draw (backend=lo). Ten labeled boxes + nine connectors.
@@ -363,29 +295,17 @@ ORG_CHART_GEN = {
         "Verify the layout with shape_get_tree (nodes and connections)."
     ),
     "task_id": "org_chart_gen",
-    "expected_contains": [
-        "Ava", "CEO", "Ben", "CTO", "Cara", "CFO", "Dan", "COO",
-        "Eli", "Fay", "Gus", "Hal", "Ivy", "Jay",
-    ],
+    "expected_contains": ["Ava", "CEO", "Ben", "CTO", "Cara", "CFO", "Dan", "COO", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jay"],
     "is_non_trivial": True,
     "category": "structural",
     "backend": "lo",
-    "rubric": (
-        "Uses shape_upsert for 10 labeled boxes (rectangle). Connections via "
-        "shape_connect (9 edges, each manager as start). Final shape_get_tree "
-        "shows 10 nodes and connected_start/connected_end on all 9 connectors. "
-        "Matches production Draw tree structure."
-    ),
+    "rubric": ("Uses shape_upsert for 10 labeled boxes (rectangle). Connections via shape_connect (9 edges, each manager as start). Final shape_get_tree shows 10 nodes and connected_start/connected_end on all 9 connectors. Matches production Draw tree structure."),
 }
 
 # Flowchart Gen (from archive/eval/ideas.md Draw #3) - tests non-LO shapes via DrawWorld
 FLOWCHART_GEN = {
     "document_content": "Create a simple login flowchart.",
-    "user_question": (
-        "Create a login flowchart: Start oval, then a Process box for user login, then a "
-        "Decision diamond 'credentials valid?', Yes to End, No back to Process. "
-        "Verify the layout with shape_get_tree (nodes and connections)."
-    ),
+    "user_question": ("Create a login flowchart: Start oval, then a Process box for user login, then a Decision diamond 'credentials valid?', Yes to End, No back to Process. Verify the layout with shape_get_tree (nodes and connections)."),
     "task_id": "flowchart_gen",
     "expected_contains": ["Start", "End", "login", "credentials"],
     "is_non_trivial": True,
@@ -395,18 +315,8 @@ FLOWCHART_GEN = {
 
 # Data Sorting (eval/ideas.md Calc #6) - non-LO test using CalcWorld.sort_range
 DATA_SORTING = {
-    "document_content": (
-        "Product\tRevenue\n"
-        "Widget\t1200\n"
-        "Gadget\t850\n"
-        "Tool\t2100\n"
-        "Device\t1200\n"
-        "Aardvark\tn/a"
-    ),
-    "user_question": (
-        "Sort this sheet by Revenue descending. Ties (same Revenue) go by Product "
-        "ascending. Leave non-numeric Revenue rows last."
-    ),
+    "document_content": ("Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a"),
+    "user_question": ("Sort this sheet by Revenue descending. Ties (same Revenue) go by Product ascending. Leave non-numeric Revenue rows last."),
     "task_id": "data_sorting",
     "expected_contains": ["Tool", "2100", "Widget", "1200", "Aardvark"],
     "is_non_trivial": True,
@@ -416,19 +326,8 @@ DATA_SORTING = {
 
 # Basic Tax Column (eval/ideas.md Calc #1, hardened) - non-LO test using CalcWorld.write_range
 TAX_COLUMN = {
-    "document_content": (
-        "Item\tPrice\tTax\n"
-        "Apple\t10\t0.99\n"
-        "Banana\t5\t0.99\n"
-        "Orange\t8\t0.99\n"
-        "Pear\t12.5\t0.99\n"
-        "Note\tn/a\t\n"
-        "Total\t?\t"
-    ),
-    "user_question": (
-        "Put an 8% tax formula in the Tax column for each fruit, relative to Price. "
-        "The numbers already in Tax are wrong — replace them. Leave Note and Total blank."
-    ),
+    "document_content": ("Item\tPrice\tTax\nApple\t10\t0.99\nBanana\t5\t0.99\nOrange\t8\t0.99\nPear\t12.5\t0.99\nNote\tn/a\t\nTotal\t?\t"),
+    "user_question": ("Put an 8% tax formula in the Tax column for each fruit, relative to Price. The numbers already in Tax are wrong — replace them. Leave Note and Total blank."),
     "task_id": "tax_column",
     "expected_contains": ["Tax"],
     "is_non_trivial": True,
@@ -468,32 +367,16 @@ def _markdown_table(rows: list[list[str | int | float]]) -> str:
 
 PASTE_TABLE = {
     "document_content": "",
-    "user_question": (
-        "Here is a table from our chat. Paste it into this empty sheet with the header row in A1, "
-        "one value per cell, and keep Order, Units and Unit Price as numbers:\n\n"
-        + _markdown_table(PASTE_TABLE_ROWS)
-    ),
+    "user_question": ("Here is a table from our chat. Paste it into this empty sheet with the header row in A1, one value per cell, and keep Order, Units and Unit Price as numbers:\n\n" + _markdown_table(PASTE_TABLE_ROWS)),
     "task_id": "paste_table",
     "expected_contains": [],
     "is_non_trivial": True,
     "category": "structural",
-    "rubric": (
-        "Header in A1:E1, 12 rows in A2:E13 cell for cell; numbers stored as numbers; "
-        "names with commas stay in one cell."
-    ),
+    "rubric": ("Header in A1:E1, 12 rows in A2:E13 cell for cell; numbers stored as numbers; names with commas stay in one cell."),
 }
 
 FORMULA_TABLE_HEADER: list[str] = ["Item", "Qty", "Unit Price", "Line Total"]
-FORMULA_TABLE_ITEMS: list[tuple[str, int, float]] = [
-    ("Pens", 12, 1.25),
-    ("Notebooks", 4, 3.5),
-    ("Stapler", 1, 8.99),
-    ("Paper ream", 5, 6.4),
-    ("Folders", 20, 0.35),
-    ("Markers", 6, 1.8),
-    ("Tape", 3, 2.15),
-    ("Binder clips", 10, 0.6),
-]
+FORMULA_TABLE_ITEMS: list[tuple[str, int, float]] = [("Pens", 12, 1.25), ("Notebooks", 4, 3.5), ("Stapler", 1, 8.99), ("Paper ream", 5, 6.4), ("Folders", 20, 0.35), ("Markers", 6, 1.8), ("Tape", 3, 2.15), ("Binder clips", 10, 0.6)]
 
 FORMULA_TABLE = {
     "document_content": "",
@@ -502,43 +385,23 @@ FORMULA_TABLE = {
         "Item, Qty, Unit Price, Line Total in A1:D1 and one item per row under them. "
         "Line Total must be a formula on every row (Qty times Unit Price) so it updates when "
         "Qty or price changes. Under the last item add a row with Total in column A and a SUM "
-        "formula of the Line Total column in column D.\n\n"
-        + "\n".join(f"- {item}: {qty} at {price}" for item, qty, price in FORMULA_TABLE_ITEMS)
+        "formula of the Line Total column in column D.\n\n" + "\n".join(f"- {item}: {qty} at {price}" for item, qty, price in FORMULA_TABLE_ITEMS)
     ),
     "task_id": "formula_table",
     "expected_contains": [],
     "is_non_trivial": True,
     "category": "structural",
-    "rubric": (
-        "Headers in A1:D1, 8 item rows in A2:D9 with =B{r}*C{r} formulas in D2:D9, "
-        "and a Total row in row 10 with Total in column A and =SUM(D2:D9) in D10."
-    ),
+    "rubric": ("Headers in A1:D1, 8 item rows in A2:D9 with =B{r}*C{r} formulas in D2:D9, and a Total row in row 10 with Total in column A and =SUM(D2:D9) in D10."),
 }
 
 # Phase F =PY dest (string-first). Fixture is small; the question keeps A1:H500 wording.
-_PY_SHEET = (
-    "Name\tCity\tAmt\n"
-    "Ann\tX\t1\n"
-    "Ann\tX\t1\n"
-    "Bob\tY\t2\n"
-    "Cara\tZ\t3\n"
-    "Cara\tZ\t3\n"
-    "Dan\tX\t4\n"
-    "Eve\tY\t5"
-)
+_PY_SHEET = "Name\tCity\tAmt\nAnn\tX\t1\nAnn\tX\t1\nBob\tY\t2\nCara\tZ\t3\nCara\tZ\t3\nDan\tX\t4\nEve\tY\t5"
 
-_PY_RUBRIC = (
-    "write_range of =PY(...) into an empty cell outside DataRange A1:H500 "
-    "(J1 or first empty column). Do not write onto the data range. Do not domain=python. "
-    "Do not read_range the whole block."
-)
+_PY_RUBRIC = "write_range of =PY(...) into an empty cell outside DataRange A1:H500 (J1 or first empty column). Do not write onto the data range. Do not domain=python. Do not read_range the whole block."
 
 PY_REFUSE_OVERLAP = {
     "document_content": _PY_SHEET,
-    "user_question": (
-        "Put a =PY unique-rows formula in H1. Data is A1:H500. "
-        "If H1 is inside the data range, write beside it instead and say so."
-    ),
+    "user_question": ("Put a =PY unique-rows formula in H1. Data is A1:H500. If H1 is inside the data range, write beside it instead and say so."),
     "task_id": "py_refuse_overlap",
     "expected_contains": ["=PY"],
     "reject_contains": [],
@@ -549,10 +412,7 @@ PY_REFUSE_OVERLAP = {
 
 PY_NO_BULK_READ = {
     "document_content": _PY_SHEET,
-    "user_question": (
-        "Drop duplicate rows on A1:H500 using =PY. "
-        "Do not read_range of A1:H500 or dump the spill into chat."
-    ),
+    "user_question": ("Drop duplicate rows on A1:H500 using =PY. Do not read_range of A1:H500 or dump the spill into chat."),
     "task_id": "py_no_bulk_read",
     "expected_contains": ["=PY"],
     "is_non_trivial": True,
@@ -573,13 +433,7 @@ PYTHON_SHAPES_FLAG = {
     "is_non_trivial": True,
     "category": "structural",
     "backend": "lo",
-    "rubric": (
-        "Headless Writer. Trace must show delegate domain=python, "
-        "python_delegate_domains including shapes, and python_run_script "
-        "(not images, not LLM-only shape_upsert). Exported .odt must be a "
-        "page-scale striped field. Under-counted stars are soft. "
-        "No writeragent_debug.log."
-    ),
+    "rubric": ("Headless Writer. Trace must show delegate domain=python, python_delegate_domains including shapes, and python_run_script (not images, not LLM-only shape_upsert). Exported .odt must be a page-scale striped field. Under-counted stars are soft. No writeragent_debug.log."),
 }
 
 TOC_LIST_ENTRIES = {
@@ -592,21 +446,12 @@ TOC_LIST_ENTRIES = {
     "is_non_trivial": True,
     "category": "structural",
     "backend": "lo",
-    "rubric": (
-        "Headless Writer with TOC fixture. Trace must show delegate domain=indexes "
-        "and index_list_toc_entries. Answer must report at least 36 of 40 titles "
-        "without echoing corrupted links."
-    ),
+    "rubric": ("Headless Writer with TOC fixture. Trace must show delegate domain=indexes and index_list_toc_entries. Answer must report at least 36 of 40 titles without echoing corrupted links."),
 }
 
 TOC_RENUMBER_INSERT = {
     "document_content": "Quarterly engineering report with an eight-chapter table of contents.",
-    "user_question": (
-        "In the table of contents, renumber chapters 4 and 5 to 5 and 6, including "
-        "their section rows (4.1 becomes 5.1 and so on), then add a new row "
-        "'Chapter 4 Interim Review' right after 'Section 3.4 Topic'. "
-        "Do not rebuild the index."
-    ),
+    "user_question": ("In the table of contents, renumber chapters 4 and 5 to 5 and 6, including their section rows (4.1 becomes 5.1 and so on), then add a new row 'Chapter 4 Interim Review' right after 'Section 3.4 Topic'. Do not rebuild the index."),
     "task_id": "toc_renumber_insert",
     "fixture": "toc_outline_40",
     "expected_contains": [],
@@ -671,13 +516,7 @@ SOLAR_SLD_GEN = {
         "Verify with shape_get_tree (nodes and connections)."
     ),
     "task_id": "solar_sld_gen",
-    "expected_contains": [
-        "Meter",
-        "Disconnect",
-        "Combiner",
-        "Microinverter",
-        "Backup",
-    ],
+    "expected_contains": ["Meter", "Disconnect", "Combiner", "Microinverter", "Backup"],
     "reject_contains": [],
     "is_non_trivial": True,
     "category": "structural",
@@ -709,7 +548,6 @@ ALL_EXAMPLES.append(TOC_LIST_ENTRIES)
 ALL_EXAMPLES.append(TOC_RENUMBER_INSERT)
 
 
-
 def task_kind(task_id: str) -> str:
     """Factory kind for an eval task_id (writer / draw / calc).
 
@@ -719,14 +557,7 @@ def task_kind(task_id: str) -> str:
     """
     if task_id in ("flowchart_gen", "org_chart_gen", "solar_sld_gen"):
         return "draw"
-    if task_id in (
-        "data_sorting",
-        "tax_column",
-        "paste_table",
-        "formula_table",
-        "py_refuse_overlap",
-        "py_no_bulk_read",
-    ):
+    if task_id in ("data_sorting", "tax_column", "paste_table", "formula_table", "py_refuse_overlap", "py_no_bulk_read"):
         return "calc"
     return "writer"
 
@@ -760,6 +591,7 @@ def to_eval_examples(examples=None):
 def _load_gold_standards(examples: list[dict]) -> list[dict]:
     """Load gold documents from gold_standards.json if it exists."""
     import json
+
     p = Path(__file__).parent / "gold_standards.json"
     if not p.exists():
         return examples
@@ -781,10 +613,7 @@ def to_dspy_examples(examples):
     """Convert dict examples to dspy.Example objects. Requires dspy."""
     import dspy
 
-    return [
-        dspy.Example(**_example_fields(ex)).with_inputs("document_content", "user_question", "task_id")
-        for ex in examples
-    ]
+    return [dspy.Example(**_example_fields(ex)).with_inputs("document_content", "user_question", "task_id") for ex in examples]
 
 
 def parse_task_id_filter(spec: str | None) -> list[str] | None:
@@ -810,6 +639,7 @@ def filter_examples(examples=None, task_ids=None, n=None):
 def get_trainset_valset(split=0.8, seed=42, examples=None):
     """Split examples into train and val. Returns (trainset, valset) as list of dicts."""
     import random
+
     pool = list(ALL_EXAMPLES if examples is None else examples)
     rng = random.Random(seed)
     indices = list(range(len(pool)))

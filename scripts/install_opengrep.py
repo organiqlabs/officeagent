@@ -28,39 +28,16 @@ _DEFAULT_BASE_URL = "https://github.com/opengrep/opengrep/releases/download"
 
 # Change version and digests together; digests come from the GitHub release assets.
 OPENGREP_ASSETS: dict[tuple[str, str], tuple[str, str]] = {
-    ("Linux", "x86_64"): (
-        "opengrep_linux_x86",
-        "37e93f4da5fd04a18c5c1febbdd12f7e98dfccd4d0c9cf2593bcb25eeb462da0",
-    ),
-    ("Linux", "arm64"): (
-        "opengrep_linux_aarch64",
-        "6257b65423a744b704af2ff9beeb8f222c2f6925236af386b56b031d4c06d6d8",
-    ),
-    ("Darwin", "arm64"): (
-        "opengrep_osx_arm64",
-        "b51b3d83f165a2e0934497b8f1b08abb1c3041ef20ef911c97e04cb39af1ad55",
-    ),
-    ("Darwin", "x86_64"): (
-        "opengrep_osx_x86",
-        "51d2f918d7aad0afc1426bb4fbf56e32fc70c3ffd5ddb78e32e7d61e51c029a2",
-    ),
-    ("Windows", "x86_64"): (
-        "opengrep_windows_x86.zip",
-        "899a17e2b15863367cfd15032c93cdf482fd4e7ec8719c69de46f4f38b227864",
-    ),
+    ("Linux", "x86_64"): ("opengrep_linux_x86", "37e93f4da5fd04a18c5c1febbdd12f7e98dfccd4d0c9cf2593bcb25eeb462da0"),
+    ("Linux", "arm64"): ("opengrep_linux_aarch64", "6257b65423a744b704af2ff9beeb8f222c2f6925236af386b56b031d4c06d6d8"),
+    ("Darwin", "arm64"): ("opengrep_osx_arm64", "b51b3d83f165a2e0934497b8f1b08abb1c3041ef20ef911c97e04cb39af1ad55"),
+    ("Darwin", "x86_64"): ("opengrep_osx_x86", "51d2f918d7aad0afc1426bb4fbf56e32fc70c3ffd5ddb78e32e7d61e51c029a2"),
+    ("Windows", "x86_64"): ("opengrep_windows_x86.zip", "899a17e2b15863367cfd15032c93cdf482fd4e7ec8719c69de46f4f38b227864"),
     # Upstream ships only x86_64 for Windows; it runs under emulation on ARM64.
-    ("Windows", "arm64"): (
-        "opengrep_windows_x86.zip",
-        "899a17e2b15863367cfd15032c93cdf482fd4e7ec8719c69de46f4f38b227864",
-    ),
+    ("Windows", "arm64"): ("opengrep_windows_x86.zip", "899a17e2b15863367cfd15032c93cdf482fd4e7ec8719c69de46f4f38b227864"),
 }
 
-_ARCH_ALIASES = {
-    "x86_64": "x86_64",
-    "amd64": "x86_64",
-    "aarch64": "arm64",
-    "arm64": "arm64",
-}
+_ARCH_ALIASES = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}
 
 _MAX_ATTEMPTS = 6
 _DOWNLOAD_TIMEOUT_S = 30
@@ -72,12 +49,7 @@ _CHUNK_SIZE = 64 * 1024
 _RETRYABLE_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
 
 
-def resolve_asset(
-    system: str | None = None,
-    machine: str | None = None,
-    *,
-    assets: dict[tuple[str, str], tuple[str, str]] | None = None,
-) -> tuple[str, str]:
+def resolve_asset(system: str | None = None, machine: str | None = None, *, assets: dict[tuple[str, str], tuple[str, str]] | None = None) -> tuple[str, str]:
     """Return ``(asset_filename, sha256)`` for the host OS and architecture."""
     os_name = system or platform.system()
     raw_arch = (machine or platform.machine()).lower()
@@ -89,13 +61,7 @@ def resolve_asset(
     return table[key]
 
 
-def _download_with_sha256(
-    url: str,
-    dest: Path,
-    *,
-    speed_limit_bps: int = _SPEED_LIMIT_BPS,
-    speed_time_s: float = _SPEED_TIME_S,
-) -> str:
+def _download_with_sha256(url: str, dest: Path, *, speed_limit_bps: int = _SPEED_LIMIT_BPS, speed_time_s: float = _SPEED_TIME_S) -> str:
     """Stream *url* into *dest* and return its lowercase hex SHA-256 digest."""
     hasher = hashlib.sha256()
     req = urllib.request.Request(url, headers={"User-Agent": "writeragent-ci"})
@@ -116,9 +82,7 @@ def _download_with_sha256(
             elapsed = time.monotonic() - window_start
             if speed_limit_bps > 0 and elapsed >= speed_time_s:
                 if window_bytes / elapsed < speed_limit_bps:
-                    raise TimeoutError(
-                        f"Download below {speed_limit_bps} B/s for {speed_time_s}s"
-                    )
+                    raise TimeoutError(f"Download below {speed_limit_bps} B/s for {speed_time_s}s")
                 window_start = time.monotonic()
                 window_bytes = 0
     # HTTPResponse.read() returns b"" on a mid-stream disconnect instead of raising.
@@ -142,15 +106,7 @@ def _extract_windows_zip(archive_path: Path, bin_dir: Path) -> None:
 
 
 def install_opengrep(
-    *,
-    system: str | None = None,
-    machine: str | None = None,
-    home: Path | None = None,
-    version: str = OPENGREP_VERSION,
-    base_url: str = _DEFAULT_BASE_URL,
-    assets: dict[tuple[str, str], tuple[str, str]] | None = None,
-    speed_limit_bps: int = _SPEED_LIMIT_BPS,
-    speed_time_s: float = _SPEED_TIME_S,
+    *, system: str | None = None, machine: str | None = None, home: Path | None = None, version: str = OPENGREP_VERSION, base_url: str = _DEFAULT_BASE_URL, assets: dict[tuple[str, str], tuple[str, str]] | None = None, speed_limit_bps: int = _SPEED_LIMIT_BPS, speed_time_s: float = _SPEED_TIME_S
 ) -> Path:
     """Download, verify, and install Opengrep, returning the executable path.
 
@@ -171,16 +127,9 @@ def install_opengrep(
         os.close(fd)
         tmp_path = Path(raw_tmp)
         try:
-            actual_sha256 = _download_with_sha256(
-                url,
-                tmp_path,
-                speed_limit_bps=speed_limit_bps,
-                speed_time_s=speed_time_s,
-            )
+            actual_sha256 = _download_with_sha256(url, tmp_path, speed_limit_bps=speed_limit_bps, speed_time_s=speed_time_s)
             if actual_sha256 != expected_sha256:
-                raise RuntimeError(
-                    f"SHA-256 mismatch for {asset}: expected {expected_sha256}, got {actual_sha256}"
-                )
+                raise RuntimeError(f"SHA-256 mismatch for {asset}: expected {expected_sha256}, got {actual_sha256}")
             if asset.endswith(".zip"):
                 _extract_windows_zip(tmp_path, bin_dir)
                 tmp_path.unlink(missing_ok=True)

@@ -143,13 +143,7 @@ def sanitize_error(text: str) -> str:
 def secret_spellings(secret: str) -> list[str]:
     """*secret* as written and as JSON or repr() escapes it: a server may echo it inside a JSON error body."""
     json_escaped = json.dumps(secret)[1:-1]
-    return [
-        secret,
-        json_escaped,
-        json_escaped.replace("/", r"\/"),
-        json.dumps(secret, ensure_ascii=False)[1:-1],
-        repr(secret)[1:-1],
-    ]
+    return [secret, json_escaped, json_escaped.replace("/", r"\/"), json.dumps(secret, ensure_ascii=False)[1:-1], repr(secret)[1:-1]]
 
 
 def timeout_seconds(value: Any, default: float) -> float:
@@ -191,6 +185,7 @@ def strip_bearer_prefix(token: str) -> str:
 
 def validate_remote_url(server_name: str, url: Any) -> str:
     """Return the stripped URL if valid http(s) with a host; else raise ValueError."""
+
     def _bad(detail: str) -> ValueError:
         return ValueError(f"Invalid MCP URL for '{server_name}': {detail}")
 
@@ -297,10 +292,7 @@ def content_dual_emits_structured(result: dict[str, Any], structured: Any) -> bo
 
 def escape_invisible(text: str) -> str:
     """Escape Cc/Cf control and format characters (except ``\\n``) as valid JSON escapes."""
-    return "".join(
-        json.dumps(ch)[1:-1] if ch != "\n" and unicodedata.category(ch) in ("Cc", "Cf") else ch
-        for ch in text
-    )
+    return "".join(json.dumps(ch)[1:-1] if ch != "\n" and unicodedata.category(ch) in ("Cc", "Cf") else ch for ch in text)
 
 
 def format_approval_arguments(args: dict[str, Any]) -> str:
@@ -320,10 +312,7 @@ def restore_masked(edited: Any, original: Any, shown: Any) -> Any:
     if edited == shown:
         return original
     if isinstance(edited, dict) and isinstance(original, dict) and isinstance(shown, dict):
-        return {
-            k: restore_masked(v, original[k], shown[k]) if k in original and k in shown else v
-            for k, v in edited.items()
-        }
+        return {k: restore_masked(v, original[k], shown[k]) if k in original and k in shown else v for k, v in edited.items()}
     if isinstance(edited, list) and isinstance(original, list) and isinstance(shown, list) and len(edited) == len(original) == len(shown):
         return [restore_masked(e, o, s) for e, o, s in zip(edited, original, shown)]
     return edited

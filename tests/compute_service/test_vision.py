@@ -261,37 +261,14 @@ class TestVisionPoolSupervisor:
         img.write_bytes(b"x" * 2049)
 
         with patch("plugin.vision.venv.vision.run_vision", return_value={"status": "ok", "text": "ok"}) as run:
-            too_big = _handle_request(
-                {
-                    "id": "cap",
-                    "helper": "extract_text",
-                    "file_path": str(img),
-                    "allow_paths": [str(allowed)],
-                    "max_body_bytes": 2048,
-                }
-            )
+            too_big = _handle_request({"id": "cap", "helper": "extract_text", "file_path": str(img), "allow_paths": [str(allowed)], "max_body_bytes": 2048})
             assert too_big["status"] == "error"
             assert too_big["code"] == "FILE_TOO_LARGE"
             assert "2048" in too_big["error"]
             assert run.call_count == 0
 
-            at_cap = _handle_request(
-                {
-                    "id": "fit",
-                    "helper": "extract_text",
-                    "file_path": str(img),
-                    "allow_paths": [str(allowed)],
-                    "max_body_bytes": 2049,
-                }
-            )
-            default_cap = _handle_request(
-                {
-                    "id": "default",
-                    "helper": "extract_text",
-                    "file_path": str(img),
-                    "allow_paths": [str(allowed)],
-                }
-            )
+            at_cap = _handle_request({"id": "fit", "helper": "extract_text", "file_path": str(img), "allow_paths": [str(allowed)], "max_body_bytes": 2049})
+            default_cap = _handle_request({"id": "default", "helper": "extract_text", "file_path": str(img), "allow_paths": [str(allowed)]})
         assert at_cap["status"] == "ok"
         assert default_cap["status"] == "ok"
         assert run.call_count == 2
@@ -449,15 +426,7 @@ class TestVisionHttpEndpoint:
     @contextlib.contextmanager
     def _running_server(**setting_overrides):
         port = get_free_port()
-        settings = ComputeSettings(
-            **{
-                "host": "127.0.0.1",
-                "port": port,
-                "api_key": "vision-secret",
-                "ocr_workers": 1,
-                **setting_overrides,
-            }
-        )
+        settings = ComputeSettings(**{"host": "127.0.0.1", "port": port, "api_key": "vision-secret", "ocr_workers": 1, **setting_overrides})
         app = create_wsgi_app(settings)
         server = WSGIDualStackServer("127.0.0.1", port, listener_threads=8)
         server.set_app(app)
@@ -510,20 +479,11 @@ class TestVisionHttpEndpoint:
             pool.shutdown()
 
         with self._running_server(ocr_allow_paths=(str(tmp_path),)) as url:
-            status, body = self._post(
-                url,
-                {"id": "test-ocr-1", "helper": "extract_text"},
-                image=img,
-                headers={"Authorization": "Bearer vision-secret"},
-            )
+            status, body = self._post(url, {"id": "test-ocr-1", "helper": "extract_text"}, image=img, headers={"Authorization": "Bearer vision-secret"})
             assert status == 200
             assert body == {"status": "ok", "text": f"extract_text:{len(img)}", "id": "test-ocr-1"}
 
-            status_file, body_file = self._post(
-                url,
-                {"id": "test-ocr-file-ok", "helper": "extract_text", "file_path": str(img_path)},
-                headers={"Authorization": "Bearer vision-secret"},
-            )
+            status_file, body_file = self._post(url, {"id": "test-ocr-file-ok", "helper": "extract_text", "file_path": str(img_path)}, headers={"Authorization": "Bearer vision-secret"})
             assert status_file == 200
             assert body_file == {"status": "ok", "text": f"extract_text:{len(img)}", "id": "test-ocr-file-ok"}
 
@@ -538,31 +498,18 @@ class TestVisionHttpEndpoint:
         headers = {"Authorization": "Bearer vision-secret"}
 
         with self._running_server(max_body_bytes=2048, ocr_allow_paths=(str(tmp_path),)) as url:
-            body_status, body_err = self._post(
-                url,
-                {"id": "body-too-big", "helper": "extract_text"},
-                image=b"b" * 2049,
-                headers=headers,
-            )
+            body_status, body_err = self._post(url, {"id": "body-too-big", "helper": "extract_text"}, image=b"b" * 2049, headers=headers)
             assert body_status == 413
             assert body_err["status"] == "error"
             assert body_err["code"] == "PAYLOAD_TOO_LARGE"
 
-            file_status, file_err = self._post(
-                url,
-                {"id": "file-too-big", "helper": "extract_text", "file_path": str(oversized)},
-                headers=headers,
-            )
+            file_status, file_err = self._post(url, {"id": "file-too-big", "helper": "extract_text", "file_path": str(oversized)}, headers=headers)
             assert file_status == body_status == 413
             assert file_err["status"] == "error"
             assert file_err["code"] == "FILE_TOO_LARGE"
             assert "2048" in file_err["error"]
 
-            ok_status, ok_body = self._post(
-                url,
-                {"id": "file-ok", "helper": "extract_text", "file_path": str(small)},
-                headers=headers,
-            )
+            ok_status, ok_body = self._post(url, {"id": "file-ok", "helper": "extract_text", "file_path": str(small)}, headers=headers)
             assert ok_status == 200
             assert ok_body == {"status": "ok", "text": "extract_text:1024", "id": "file-ok"}
 

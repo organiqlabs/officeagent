@@ -25,32 +25,13 @@ import shutil
 import sys
 
 # Directories safe to drop for client-only CDP + WebDriver BiDi use.
-_PRUNE_DIRS = (
-    "legacy",
-    "trio",
-)
+_PRUNE_DIRS = ("legacy", "trio")
 
 # Files safe to drop (paths relative to the websockets package root).
-_PRUNE_FILES = (
-    "asyncio/server.py",
-    "asyncio/router.py",
-    "sync/server.py",
-    "sync/router.py",
-    "server.py",
-    "cli.py",
-    "__main__.py",
-    "auth.py",
-    "http.py",
-    "connection.py",
-    "speedups.c",
-    "speedups.pyi",
-)
+_PRUNE_FILES = ("asyncio/server.py", "asyncio/router.py", "sync/server.py", "sync/router.py", "server.py", "cli.py", "__main__.py", "auth.py", "http.py", "connection.py", "speedups.c", "speedups.pyi")
 
 # Glob patterns for optional native speedups (platform-specific wheels).
-_PRUNE_GLOBS = (
-    "speedups.cpython-*.so",
-    "speedups.cpython-*.pyd",
-)
+_PRUNE_GLOBS = ("speedups.cpython-*.so", "speedups.cpython-*.pyd")
 
 
 def prune_vendored_websockets(websockets_root: str) -> list[str]:
@@ -83,10 +64,7 @@ def prune_vendored_websockets(websockets_root: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prune vendored websockets for OXT (CDP client-only).")
-    parser.add_argument(
-        "websockets_root",
-        help="Path to plugin/lib/websockets (or a temp copy for tests)",
-    )
+    parser.add_argument("websockets_root", help="Path to plugin/lib/websockets (or a temp copy for tests)")
     args = parser.parse_args(argv)
 
     removed = prune_vendored_websockets(os.path.abspath(args.websockets_root))

@@ -5,12 +5,7 @@
 
 import pytest
 
-from plugin.chatbot.grammar_status import (
-    _clip_grammar_status_preview,
-    _grammar_status_area,
-    format_grammar_status,
-    is_grammar_status,
-)
+from plugin.chatbot.grammar_status import _clip_grammar_status_preview, _grammar_status_area, format_grammar_status, is_grammar_status
 
 
 def test_clip_grammar_status_preview_empty():
@@ -39,19 +34,12 @@ def test_format_grammar_status_lifecycle():
 
 
 def test_format_grammar_status_multiline_result_collapsed() -> None:
-    assert (
-        format_grammar_status(
-            {"phase": "failed", "preview": "x", "length": 1, "result": "line1\n\nline2\tend"}
-        )
-        == "Grammar: failed 'x' len 1: line1 line2 end"
-    )
+    assert format_grammar_status({"phase": "failed", "preview": "x", "length": 1, "result": "line1\n\nline2\tend"}) == "Grammar: failed 'x' len 1: line1 line2 end"
 
 
 def test_format_grammar_status_long_result_clipped() -> None:
     long_res = "a" * 200
-    res = format_grammar_status(
-        {"phase": "failed", "preview": "x", "length": 1, "result": long_res}
-    )
+    res = format_grammar_status({"phase": "failed", "preview": "x", "length": 1, "result": long_res})
     result_part = res.rsplit(": ", 1)[1]
     assert res.endswith("…")
     assert len(result_part) == 121
@@ -60,45 +48,19 @@ def test_format_grammar_status_long_result_clipped() -> None:
 
 def test_format_grammar_status_done_matches_complete_line() -> None:
     """Worker batch completion uses phase ``done``; sidebar should show result suffix like ``complete``."""
-    text = format_grammar_status(
-        {
-            "phase": "done",
-            "preview": "The quick brown fox jumps.",
-            "length": 120,
-            "result": "2 issues, 2 sentences",
-            "elapsed_ms": 400,
-        }
-    )
+    text = format_grammar_status({"phase": "done", "preview": "The quick brown fox jumps.", "length": 120, "result": "2 issues, 2 sentences", "elapsed_ms": 400})
     assert text == "Grammar: done 'The quick …' len 120: 2 issues, 2 sentences, 400ms"
 
 
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [
-        (
-            {"phase": "request", "preview": "Hello world", "length": 11, "result": "Detecting language"},
-            "Language: detecting 'Hello worl…' len 11",
-        ),
-        (
-            {"phase": "request", "preview": "Hello world", "length": 11, "result": "LLM request"},
-            "Grammar: checking 'Hello worl…' len 11",
-        ),
-        (
-            {"phase": "request", "preview": "They is here.", "length": 13, "result": "Downloading harper-ls v2.7.0…"},
-            "Grammar: Downloading harper-ls v2.7.0…",
-        ),
-        (
-            {"phase": "ready", "preview": "Harper", "length": 6, "result": "Harper ready"},
-            "Grammar: Harper ready",
-        ),
-        (
-            {"phase": "failed", "preview": "Language detection", "length": 19, "result": "TimeoutError"},
-            "Language: failed 'Language d…' len 19: TimeoutError",
-        ),
-        (
-            {"phase": "failed", "preview": "Grammar check", "length": 13, "result": "ValueError"},
-            "Grammar: failed 'Grammar ch…' len 13: ValueError",
-        ),
+        ({"phase": "request", "preview": "Hello world", "length": 11, "result": "Detecting language"}, "Language: detecting 'Hello worl…' len 11"),
+        ({"phase": "request", "preview": "Hello world", "length": 11, "result": "LLM request"}, "Grammar: checking 'Hello worl…' len 11"),
+        ({"phase": "request", "preview": "They is here.", "length": 13, "result": "Downloading harper-ls v2.7.0…"}, "Grammar: Downloading harper-ls v2.7.0…"),
+        ({"phase": "ready", "preview": "Harper", "length": 6, "result": "Harper ready"}, "Grammar: Harper ready"),
+        ({"phase": "failed", "preview": "Language detection", "length": 19, "result": "TimeoutError"}, "Language: failed 'Language d…' len 19: TimeoutError"),
+        ({"phase": "failed", "preview": "Grammar check", "length": 13, "result": "ValueError"}, "Grammar: failed 'Grammar ch…' len 13: ValueError"),
     ],
 )
 def test_format_grammar_status_request_and_failed(payload: dict, expected: str) -> None:
@@ -107,8 +69,6 @@ def test_format_grammar_status_request_and_failed(payload: dict, expected: str) 
 
 def test_is_grammar_status() -> None:
     assert is_grammar_status(format_grammar_status({"phase": "request", "preview": "hi", "length": 2}))
-    assert is_grammar_status(
-        format_grammar_status({"phase": "request", "preview": "hi", "length": 2, "result": "Detecting language"})
-    )
+    assert is_grammar_status(format_grammar_status({"phase": "request", "preview": "hi", "length": 2, "result": "Detecting language"}))
     assert not is_grammar_status("Ready")
     assert not is_grammar_status("")

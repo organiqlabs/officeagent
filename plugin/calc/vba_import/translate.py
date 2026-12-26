@@ -22,39 +22,7 @@ from typing import TYPE_CHECKING, NamedTuple, final
 from plugin.calc.spreadsheet_import.input_names import free_name
 from plugin.calc.vba_import.flow import Return, assigned_name, changed_names, loop_problems, names_in, read_before_set, read_expressions, variable_key, with_returns
 from plugin.calc.vba_import.kinds import BUILTINS, CONSTANTS, CONVERSIONS, DECLARED, EMPTY_VALUE, NUMBERS, TYPED_RESULTS, Kind
-from plugin.calc.vba_import.nodes import (
-    Assign,
-    Binary,
-    Call,
-    CaseIs,
-    Cell,
-    Comment,
-    DateLiteral,
-    Declare,
-    Do,
-    Exit,
-    Expr,
-    For,
-    ForEach,
-    If,
-    LoopTest,
-    Member,
-    Name,
-    NamedArg,
-    Number,
-    ObjectExpr,
-    Omitted,
-    OnError,
-    Procedure,
-    Select,
-    Size,
-    Span,
-    Text,
-    Unary,
-    key,
-    statements,
-    walk,
-)
+from plugin.calc.vba_import.nodes import Assign, Binary, Call, CaseIs, Cell, Comment, DateLiteral, Declare, Do, Exit, Expr, For, ForEach, If, LoopTest, Member, Name, NamedArg, Number, ObjectExpr, Omitted, OnError, Procedure, Select, Size, Span, Text, Unary, key, statements, walk
 from plugin.calc.vba_import.parser import split_type_suffix
 from plugin.calc.vba_import.ranges import MAY_BE_RANGE, RANGE_TYPES, range_parameters, with_cells
 from plugin.calc.vba_import.scope import Blocker, Reason, blockers, function_name
@@ -208,7 +176,6 @@ class _FunctionAnalysis:
         # Analysis state (kinds/held/elements) is frozen from here on: settle
         # only runs inside find_kinds above. Code generation may memoize.
         self._memo_ready = True
-
 
     def declare(self, name: str, declared: str | None, *, is_array: bool = False) -> None:
         """Give *name* a type and a Python name."""
@@ -438,7 +405,7 @@ class _FunctionAnalysis:
         return Kind.ANY if kind is Kind.NUMBER and self.is_untyped(name) and self.writes_numbers else kind
 
     def uses(self, name: str) -> list[str]:
-        """"number", "text", "either" or "other" for each place that reads the parameter *name*."""
+        """ "number", "text", "either" or "other" for each place that reads the parameter *name*."""
         found: list[str] = []
 
         def use(node: Expr | None, kind: Kind | None) -> None:
@@ -637,7 +604,6 @@ class _FunctionAnalysis:
             return _merged({self.kind(item) for item in node.args})
         return Kind.ANY
 
-
     def empty_callee(self, node: Expr, seen: set[str] | None = None) -> str | None:
         """The VBA name of a called function whose answer may be 0 where VBA has Empty."""
         if isinstance(node, Call) and function_name(node.target) == "iif" and len(node.args) == 3:
@@ -653,7 +619,6 @@ class _FunctionAnalysis:
             callee = self.translator.prepared(name)
             return callee.procedure.name if callee is not None and callee.zero_for_empty else None
         return None
-
 
 
 @final
@@ -815,12 +780,7 @@ class _Function:
         """The code of *node* where it is made a number: Empty and the 0 that a called function gives for it are the same there."""
         call = Call(node, ()) if isinstance(node, Name) and names_in(node)[0] not in CONSTANTS and self.constant(names_in(node)[0]) is None else node
         name = function_name(call.target) if isinstance(call, Call) else None
-        if (
-            isinstance(call, Call)
-            and name is not None
-            and self.translator.project.sees(name, self.module)
-            and (name not in self.names or (name == self.me and call is node and self.kinds.get(name) is not Kind.ARRAY))
-        ):
+        if isinstance(call, Call) and name is not None and self.translator.project.sees(name, self.module) and (name not in self.names or (name == self.me and call is node and self.kinds.get(name) is not Kind.ARRAY)):
             return self.user_call(name, call.args, counts=True)
         return self.code(node)
 
@@ -897,10 +857,7 @@ class _Function:
                 return Code(f"vba.add({self.code(left).text}, {self.code(right).text})")
         if op in ("+", "-", "*", "/"):
             # Singles are rounded once, at the end; a can_be_empty callee counts as 0 with + only beside a number.
-            first, second = (
-                self.binary_code(s) if isinstance(s, Binary) and self.kind(s) is Kind.SINGLE and self.kind(node) is Kind.SINGLE else self.number(s, counts=op != "+" or self.kind(other) in NUMBERS)
-                for s, other in ((left, right), (right, left))
-            )
+            first, second = (self.binary_code(s) if isinstance(s, Binary) and self.kind(s) is Kind.SINGLE and self.kind(node) is Kind.SINGLE else self.number(s, counts=op != "+" or self.kind(other) in NUMBERS) for s, other in ((left, right), (right, left)))
             if op in ("+", "-"):
                 return Code(f"{first.at(_ADD)} {op} {second.at(_MULTIPLY)}", _ADD)
             return Code(f"{first.at(_MULTIPLY)} {op} {second.at(_NEGATE)}", _MULTIPLY)
@@ -1397,7 +1354,6 @@ class _Function:
                 default = "=" + EMPTY_VALUE[DECLARED[parameter.type].kind]
             parameters.append(self.names[name] + default)
         return parameters
-
 
 
 @final

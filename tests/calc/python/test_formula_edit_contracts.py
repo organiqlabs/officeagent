@@ -6,13 +6,7 @@
 
 from __future__ import annotations
 
-from plugin.calc.python.formula_edit import (
-    PyFormula,
-    _deal_data_args_ok,
-    _deal_range_addr_ok,
-    _parts_result_ok,
-    _quoted_parse_result_ok,
-)
+from plugin.calc.python.formula_edit import PyFormula, _deal_data_args_ok, _deal_range_addr_ok, _parts_result_ok, _quoted_parse_result_ok
 from plugin.framework.deal_shim import DEAL_MAX_CELL_REF, DEAL_MAX_SHAPE_DIM
 
 

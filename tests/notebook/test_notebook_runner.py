@@ -9,11 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.notebook.cell_registry import (
-    NotebookDocState,
-    cell_id_to_hex,
-    new_code_cell_entry,
-)
+from plugin.notebook.cell_registry import NotebookDocState, cell_id_to_hex, new_code_cell_entry
 from plugin.notebook import form_lookup
 from plugin.notebook.layout import OUTPUT_IMAGE_TITLE
 from plugin.notebook.notebook_runner import (
@@ -39,56 +35,25 @@ from plugin.tests.testing_utils import DisposedException
 
 
 def _code_for_field(_doc: object, field_name: str) -> str:
-    return {
-        "nb_cell_0_code": "x = 1",
-        "nb_cell_1_code": "y = x + 1",
-        "nb_cell_2_code": "z = y + 1",
-    }.get(field_name, "pass")
+    return {"nb_cell_0_code": "x = 1", "nb_cell_1_code": "y = x + 1", "nb_cell_2_code": "z = y + 1"}.get(field_name, "pass")
 
 
 @contextmanager
-def _patch_notebook_run(
-    state: NotebookDocState,
-    *,
-    read_code: Any = "print(1)",
-    patch_read_code: bool = True,
-    execute: Any = None,
-    clear: Any = None,
-    apply: Any = None,
-    flush: Any = None,
-):
+def _patch_notebook_run(state: NotebookDocState, *, read_code: Any = "print(1)", patch_read_code: bool = True, execute: Any = None, clear: Any = None, apply: Any = None, flush: Any = None):
     with ExitStack() as stack:
         stack.enter_context(patch("plugin.notebook.notebook_runner.load_registry", return_value=state))
         if patch_read_code:
             kw = {"side_effect": read_code} if callable(read_code) else {"return_value": read_code}
             stack.enter_context(patch("plugin.notebook.form_lookup.read_code_from_field", **kw))
-        exec_kw = (
-            {"side_effect": execute}
-            if callable(execute)
-            else ({"return_value": execute} if execute is not None else {})
-        )
+        exec_kw = {"side_effect": execute} if callable(execute) else ({"return_value": execute} if execute is not None else {})
         exec_mock = stack.enter_context(patch("plugin.notebook.notebook_runner.execute_code", **exec_kw))
-        clear_mock = stack.enter_context(
-            patch("plugin.notebook.notebook_runner.clear_cell_output", side_effect=clear)
-        )
-        apply_mock = stack.enter_context(
-            patch("plugin.notebook.notebook_runner.apply_run_result", side_effect=apply)
-        )
+        clear_mock = stack.enter_context(patch("plugin.notebook.notebook_runner.clear_cell_output", side_effect=clear))
+        apply_mock = stack.enter_context(patch("plugin.notebook.notebook_runner.apply_run_result", side_effect=apply))
         update_prompt = stack.enter_context(patch("plugin.notebook.notebook_runner.update_in_prompt"))
         save_reg = stack.enter_context(patch("plugin.notebook.notebook_runner.save_registry"))
-        flush_mock = stack.enter_context(
-            patch("plugin.notebook.notebook_runner.flush_ui_idle", side_effect=flush)
-        )
+        flush_mock = stack.enter_context(patch("plugin.notebook.notebook_runner.flush_ui_idle", side_effect=flush))
         boxed = stack.enter_context(patch("plugin.notebook.notebook_runner.msgbox"))
-        yield SimpleNamespace(
-            execute=exec_mock,
-            clear=clear_mock,
-            apply=apply_mock,
-            update_prompt=update_prompt,
-            save_reg=save_reg,
-            flush_idle=flush_mock,
-            msgbox=boxed,
-        )
+        yield SimpleNamespace(execute=exec_mock, clear=clear_mock, apply=apply_mock, update_prompt=update_prompt, save_reg=save_reg, flush_idle=flush_mock, msgbox=boxed)
 
 
 def test_format_run_output_text_stdout_and_result():
@@ -106,9 +71,7 @@ def test_format_run_output_text_stdout_has_no_out_prompt():
 
 
 def test_format_run_output_text_error_traceback():
-    text = format_run_output_text(
-        {"status": "error", "traceback": "\x1b[31mValueError\x1b[0m: bad", "stdout": ""}
-    )
+    text = format_run_output_text({"status": "error", "traceback": "\x1b[31mValueError\x1b[0m: bad", "stdout": ""})
     assert "ValueError" in text
     assert "\x1b" not in text
 
@@ -189,10 +152,7 @@ def test_execute_code_latched_stop_skips_venv():
     doc = MagicMock()
     with (
         patch("plugin.notebook.notebook_runner.notebook_session_id", return_value="notebook:test"),
-        patch(
-            "plugin.notebook.notebook_runner.run_blocking_in_thread",
-            side_effect=lambda ctx, func, **kw: func(),
-        ),
+        patch("plugin.notebook.notebook_runner.run_blocking_in_thread", side_effect=lambda ctx, func, **kw: func()),
         patch("plugin.notebook.notebook_runner.run_code_in_user_venv") as run_venv,
         patch("plugin.notebook.notebook_runner._is_stop_requested", return_value=True),
         patch("plugin.notebook.notebook_runner.pin_script_document", return_value="doc:test"),
@@ -212,10 +172,7 @@ def test_execute_code_passes_current_send_scope():
     doc = MagicMock()
     with (
         patch("plugin.notebook.notebook_runner.notebook_session_id", return_value="notebook:test"),
-        patch(
-            "plugin.notebook.notebook_runner.run_blocking_in_thread",
-            side_effect=lambda ctx, func, **kw: func(),
-        ),
+        patch("plugin.notebook.notebook_runner.run_blocking_in_thread", side_effect=lambda ctx, func, **kw: func()),
         patch("plugin.notebook.notebook_runner.run_code_in_user_venv", return_value={"status": "ok"}) as run_venv,
         patch("plugin.notebook.notebook_runner._is_stop_requested", return_value=False),
         patch("plugin.notebook.notebook_runner.pin_script_document", return_value="doc:test"),
@@ -232,10 +189,7 @@ def test_run_cell_updates_registry_and_execution_count():
     state = NotebookDocState(code_cells=[cell], next_execution_count=5)
     doc = MagicMock()
 
-    with _patch_notebook_run(
-        state,
-        execute={"status": "ok", "result": None, "stdout": "1\n"},
-    ) as mocks:
+    with _patch_notebook_run(state, execute={"status": "ok", "result": None, "stdout": "1\n"}) as mocks:
         result = run_cell(ctx, doc, cell.cell_id)
 
     assert result.status == "ok"
@@ -301,10 +255,7 @@ def test_run_cell_empty_code():
     state = NotebookDocState(code_cells=[cell])
     doc = MagicMock()
 
-    with (
-        patch("plugin.notebook.notebook_runner.load_registry", return_value=state),
-        patch("plugin.notebook.form_lookup.read_code_from_field", return_value="   "),
-    ):
+    with patch("plugin.notebook.notebook_runner.load_registry", return_value=state), patch("plugin.notebook.form_lookup.read_code_from_field", return_value="   "):
         result = run_cell(ctx, doc, cell.cell_id)
     assert result.status == "error"
     assert "empty" in result.message.lower()
@@ -316,10 +267,7 @@ def test_run_cell_missing_code_field():
     state = NotebookDocState(code_cells=[cell])
     doc = MagicMock()
 
-    with (
-        patch("plugin.notebook.notebook_runner.load_registry", return_value=state),
-        patch("plugin.notebook.form_lookup.read_code_from_field", return_value=None),
-    ):
+    with patch("plugin.notebook.notebook_runner.load_registry", return_value=state), patch("plugin.notebook.form_lookup.read_code_from_field", return_value=None):
         result = run_cell(ctx, doc, cell.cell_id)
     assert result.status == "error"
     assert "missing" in result.message.lower()
@@ -490,36 +438,11 @@ def _walker_scenario(paragraphs: list[tuple[str, str]], *, collapsed: bool = Fal
 @pytest.mark.parametrize(
     "paragraphs,expected_remaining,collapsed",
     [
-        pytest.param(
-            [("Preformatted Text", "old stdout"), ("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")],
-            [("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")],
-            False,
-            id="uses_set_string_not_delete_contents",
-        ),
-        pytest.param(
-            [("Preformatted Text", "Array: [10 20 30]"), ("Quotations", "A blockquote")],
-            [("Quotations", "A blockquote")],
-            False,
-            id="stops_at_markdown_blockquote",
-        ),
-        pytest.param(
-            [("Preformatted Text", "Array: [10 20 30]"), ("Heading 3", "Cell 3: Markdown")],
-            [("Heading 3", "Cell 3: Markdown")],
-            False,
-            id="stops_at_markdown_cell_heading",
-        ),
-        pytest.param(
-            [("Preformatted Text", "old stdout"), ("Heading 3", "Cell 3: Markdown")],
-            [("Heading 3", "Cell 3: Markdown")],
-            True,
-            id="collapsed_cursor_stops_at_markdown",
-        ),
-        pytest.param(
-            [("Text Body", ""), ("Preformatted Text", "old stdout"), ("Heading 2", "Reshape and transpose")],
-            [("Text Body", ""), ("Heading 2", "Reshape and transpose")],
-            False,
-            id="skips_control_row_then_clears_stdout",
-        ),
+        pytest.param([("Preformatted Text", "old stdout"), ("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")], [("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")], False, id="uses_set_string_not_delete_contents"),
+        pytest.param([("Preformatted Text", "Array: [10 20 30]"), ("Quotations", "A blockquote")], [("Quotations", "A blockquote")], False, id="stops_at_markdown_blockquote"),
+        pytest.param([("Preformatted Text", "Array: [10 20 30]"), ("Heading 3", "Cell 3: Markdown")], [("Heading 3", "Cell 3: Markdown")], False, id="stops_at_markdown_cell_heading"),
+        pytest.param([("Preformatted Text", "old stdout"), ("Heading 3", "Cell 3: Markdown")], [("Heading 3", "Cell 3: Markdown")], True, id="collapsed_cursor_stops_at_markdown"),
+        pytest.param([("Text Body", ""), ("Preformatted Text", "old stdout"), ("Heading 2", "Reshape and transpose")], [("Text Body", ""), ("Heading 2", "Reshape and transpose")], False, id="skips_control_row_then_clears_stdout"),
     ],
 )
 def test_clear_cell_output_stops_at_boundaries(paragraphs, expected_remaining, collapsed):
@@ -567,10 +490,7 @@ def test_is_output_bookmark_home_empty_text_body_not_heading():
     nxt = MagicMock()
     nxt.ParaStyleName = "OfficeAgent Notebook In"
     nxt.getString.return_value = "In [3]:"
-    with (
-        patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=MagicMock()),
-        patch("plugin.notebook.notebook_runner._same_paragraph", return_value=False),
-    ):
+    with patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=MagicMock()), patch("plugin.notebook.notebook_runner._same_paragraph", return_value=False):
         assert _is_output_bookmark_home(nxt, MagicMock(), cell) is False
 
 
@@ -587,12 +507,7 @@ def test_run_cell_rerun_clears_then_applies():
     def rec_apply(*_a, **_k):
         order.append("apply")
 
-    with _patch_notebook_run(
-        state,
-        execute={"status": "ok", "result": None, "stdout": "1\n"},
-        clear=rec_clear,
-        apply=rec_apply,
-    ):
+    with _patch_notebook_run(state, execute={"status": "ok", "result": None, "stdout": "1\n"}, clear=rec_clear, apply=rec_apply):
         assert run_cell(ctx, doc, cell.cell_id).status == "ok"
         assert run_cell(ctx, doc, cell.cell_id).status == "ok"
 
@@ -610,10 +525,7 @@ def test_apply_run_result_replaces_via_clear_then_insert():
     doc = MagicMock()
     doc.getText.return_value = text
 
-    with (
-        patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor),
-        patch("plugin.notebook.notebook_runner.resolve_para_style", side_effect=lambda _doc, name: name),
-    ):
+    with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor), patch("plugin.notebook.notebook_runner.resolve_para_style", side_effect=lambda _doc, name: name):
         apply_run_result(doc, cell, {"status": "ok", "stdout": "first\n", "result": None})
         apply_run_result(doc, cell, {"status": "ok", "stdout": "second\n", "result": None})
 
@@ -645,10 +557,7 @@ def test_insert_stdout_paragraph_splits_before_next_cell_chrome():
     with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor):
         _insert_stdout_paragraph(doc, cell, cursor, "hello", "Preformatted Text", "OfficeAgent Notebook In")
 
-    assert [call.args[1] for call in text.insertControlCharacter.call_args_list] == [
-        PARAGRAPH_BREAK,
-        PARAGRAPH_BREAK,
-    ]
+    assert [call.args[1] for call in text.insertControlCharacter.call_args_list] == [PARAGRAPH_BREAK, PARAGRAPH_BREAK]
     text.insertString.assert_called_once_with(cursor, "hello", False)
     cursor.setString.assert_not_called()
     cursor.goRight.assert_called()
@@ -665,11 +574,7 @@ def test_insert_stdout_paragraph_does_not_split_long_stdout_in_empty_paragraph()
     doc = MagicMock()
     doc.getText.return_value = text
 
-    with (
-        patch("plugin.notebook.notebook_runner._split_if_stdout_mashed_onto_chrome") as split,
-        patch("plugin.notebook.notebook_runner._reanchor_output_bookmark"),
-        patch("plugin.notebook.notebook_runner._collapse_leading_empty_paragraphs"),
-    ):
+    with patch("plugin.notebook.notebook_runner._split_if_stdout_mashed_onto_chrome") as split, patch("plugin.notebook.notebook_runner._reanchor_output_bookmark"), patch("plugin.notebook.notebook_runner._collapse_leading_empty_paragraphs"):
         _insert_stdout_paragraph(doc, cell, cursor, "x" * 40_000, "Preformatted Text", "OfficeAgent Notebook In")
 
     split.assert_not_called()
@@ -771,6 +676,7 @@ def test_paragraph_has_frame_reads_portion_not_paragraph():
 
 def test_paragraph_has_foreign_frame_ignores_output_images():
     """Only frames titled OUTPUT_IMAGE_TITLE are cell outputs; controls, markdown images, and empty enumerations are foreign."""
+
     def _cursor_with_frame_portions(portions: list[MagicMock]) -> MagicMock:
         paragraph = MagicMock()
         paragraph.createEnumeration.return_value = _enum_of(portions)
@@ -832,11 +738,7 @@ def test_run_cell_error_still_increments_execution_count():
     state = NotebookDocState(code_cells=[cell], next_execution_count=1)
     doc = MagicMock()
 
-    with _patch_notebook_run(
-        state,
-        read_code="raise ValueError(1)",
-        execute={"status": "error", "message": "ValueError", "stdout": ""},
-    ):
+    with _patch_notebook_run(state, read_code="raise ValueError(1)", execute={"status": "error", "message": "ValueError", "stdout": ""}):
         result = run_cell(ctx, doc, cell.cell_id)
 
     assert result.status == "error"
@@ -860,9 +762,7 @@ def test_insert_stdout_paragraph_no_break_when_para_empty():
     doc.getText.return_value = text
 
     with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor):
-        _insert_stdout_paragraph(
-            doc, cell, cursor, "NumPy Version: 2.5.2", "Preformatted Text", "OfficeAgent Notebook In"
-        )
+        _insert_stdout_paragraph(doc, cell, cursor, "NumPy Version: 2.5.2", "Preformatted Text", "OfficeAgent Notebook In")
 
     text.insertControlCharacter.assert_not_called()
     text.insertString.assert_called_once_with(cursor, "NumPy Version: 2.5.2", False)
@@ -873,11 +773,7 @@ def test_apply_run_result_missing_bookmark_does_not_append_at_end():
     doc = MagicMock()
     text = MagicMock()
     doc.getText.return_value = text
-    with (
-        patch("plugin.notebook.notebook_runner._reanchor_output_bookmark", return_value=None),
-        patch("plugin.notebook.notebook_runner._cell_end_range", return_value=None),
-        patch("plugin.notebook.notebook_runner._insert_stdout_paragraph") as insert,
-    ):
+    with patch("plugin.notebook.notebook_runner._reanchor_output_bookmark", return_value=None), patch("plugin.notebook.notebook_runner._cell_end_range", return_value=None), patch("plugin.notebook.notebook_runner._insert_stdout_paragraph") as insert:
         apply_run_result(doc, cell, {"status": "ok", "stdout": "dumped\n", "result": None})
     insert.assert_not_called()
     text.insertString.assert_not_called()
@@ -898,24 +794,14 @@ def test_run_cell_for_doc_hex_execution_error_does_not_msgbox():
 
     with (
         patch("plugin.notebook.notebook_runner.is_writer", return_value=True),
-        _patch_notebook_run(
-            state,
-            read_code="car[:,:,:3].shape",
-            execute={
-                "status": "error",
-                "message": "InterpreterError: name 'car' is not defined",
-                "stdout": "",
-                "traceback": "InterpreterError: name 'car' is not defined",
-            },
-            apply=rec_apply,
-
-        ) as mocks,
+        _patch_notebook_run(state, read_code="car[:,:,:3].shape", execute={"status": "error", "message": "InterpreterError: name 'car' is not defined", "stdout": "", "traceback": "InterpreterError: name 'car' is not defined"}, apply=rec_apply) as mocks,
     ):
         run_cell_for_doc_hex(ctx, doc, hex_id)
 
     mocks.msgbox.assert_not_called()
     assert apply_calls
     assert isinstance(apply_calls, list) and len(apply_calls) > 0 and isinstance(apply_calls[0], dict) and apply_calls[0].get("status") == "error"
+
 
 def test_run_cell_for_doc_hex_setup_error_shows_msgbox():
     """Empty code or missing field surfaces a msgbox, as there's no result inline."""
@@ -925,27 +811,20 @@ def test_run_cell_for_doc_hex_setup_error_shows_msgbox():
     ctx = MagicMock()
     hex_id = cell_id_to_hex(cell.cell_id)
 
-    with (
-        patch("plugin.notebook.notebook_runner.is_writer", return_value=True),
-        _patch_notebook_run(state, read_code="   ") as mocks,
-    ):
-            run_cell_for_doc_hex(ctx, doc, hex_id)
-            mocks.execute.assert_not_called()
-            mocks.msgbox.assert_called_once_with(ctx, "OfficeAgent", "Code cell is empty.")
+    with patch("plugin.notebook.notebook_runner.is_writer", return_value=True), _patch_notebook_run(state, read_code="   ") as mocks:
+        run_cell_for_doc_hex(ctx, doc, hex_id)
+        mocks.execute.assert_not_called()
+        mocks.msgbox.assert_called_once_with(ctx, "OfficeAgent", "Code cell is empty.")
+
+
 def test_clear_cell_output_preserves_spacer_before_next_heading():
     """Delete stdout but not the empty paragraph immediately before the next cell."""
-    remaining = _walker_scenario(
-        [("Preformatted Text", "old stdout"), ("Text Body", ""), ("Heading 2", "1. Creating Arrays")]
-    )
+    remaining = _walker_scenario([("Preformatted Text", "old stdout"), ("Text Body", ""), ("Heading 2", "1. Creating Arrays")])
     assert remaining == [("Text Body", ""), ("Heading 2", "1. Creating Arrays")]
 
 
 def _three_cells():
-    return [
-        new_code_cell_entry(0, None, "nb_cell_0_code"),
-        new_code_cell_entry(1, None, "nb_cell_1_code"),
-        new_code_cell_entry(2, None, "nb_cell_2_code"),
-    ]
+    return [new_code_cell_entry(0, None, "nb_cell_0_code"), new_code_cell_entry(1, None, "nb_cell_1_code"), new_code_cell_entry(2, None, "nb_cell_2_code")]
 
 
 def test_run_cells_sequence_in_registry_order():
@@ -959,9 +838,7 @@ def test_run_cells_sequence_in_registry_order():
         order.append(code)
         return {"status": "ok", "result": None, "stdout": code}
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "ok"
@@ -982,9 +859,7 @@ def test_run_from_here_start_index():
         ran.append(code)
         return {"status": "ok", "result": None, "stdout": ""}
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec
-    ):
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec):
         result = run_cells(ctx, doc, start_index=1)
 
     assert result.status == "ok"
@@ -1003,10 +878,7 @@ def test_find_run_from_here_index_before_first_is_zero():
     text.compareRegionStarts.return_value = 1
     doc.getText.return_value = text
     ends = [MagicMock(name=f"end{i}") for i in range(3)]
-    with (
-        patch("plugin.notebook.notebook_runner._selection_start_range", return_value=MagicMock()),
-        patch("plugin.notebook.notebook_runner._cell_end_range", side_effect=ends),
-    ):
+    with patch("plugin.notebook.notebook_runner._selection_start_range", return_value=MagicMock()), patch("plugin.notebook.notebook_runner._cell_end_range", side_effect=ends):
         assert find_run_from_here_index(doc, state) == 0
 
 
@@ -1019,10 +891,7 @@ def test_find_run_from_here_index_skips_cells_before_selection():
     text.compareRegionStarts.side_effect = [-1, -1, 1]
     doc.getText.return_value = text
     ends = [MagicMock(name=f"end{i}") for i in range(3)]
-    with (
-        patch("plugin.notebook.notebook_runner._selection_start_range", return_value=MagicMock()),
-        patch("plugin.notebook.notebook_runner._cell_end_range", side_effect=ends),
-    ):
+    with patch("plugin.notebook.notebook_runner._selection_start_range", return_value=MagicMock()), patch("plugin.notebook.notebook_runner._cell_end_range", side_effect=ends):
         assert find_run_from_here_index(doc, state) == 2
 
 
@@ -1039,9 +908,7 @@ def test_run_cells_stop_skips_remainder():
             request_stop()
         return {"status": "ok", "result": None, "stdout": ""}
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "stopped"
@@ -1067,9 +934,7 @@ def test_run_cells_stop_during_between_cell_drain_skips_next():
     def _flush(*_a, **_k):
         request_stop()
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec, flush=_flush
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, flush=_flush) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "stopped"
@@ -1097,9 +962,7 @@ def test_run_cells_stop_from_menu_without_active_doc_skips_remainder():
         with patch("plugin.framework.uno_context.get_active_document", return_value=None):
             stop_from_menu(ctx, frame=None)
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec, flush=_flush
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, flush=_flush) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "stopped"
@@ -1133,9 +996,7 @@ def test_run_cells_stop_from_menu_distinct_wrapper_skips_remainder():
     def _flush(*_a, **_k):
         stop_from_menu(ctx, frame=frame)
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_exec, flush=_flush
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, flush=_flush) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "stopped"
@@ -1148,13 +1009,7 @@ def test_run_cells_stop_from_menu_distinct_wrapper_skips_remainder():
 def _patch_run_cells(state, exec_side_effect, flush, pump):
     @contextmanager
     def _ctx():
-        with (
-            _patch_notebook_run(
-                state, read_code=_code_for_field, execute=exec_side_effect, flush=flush
-            ),
-            patch("plugin.framework.queue_executor.pump_ui_idle", new=pump),
-            patch("plugin.notebook.notebook_runner.get_toolkit", return_value=object()),
-        ):
+        with _patch_notebook_run(state, read_code=_code_for_field, execute=exec_side_effect, flush=flush), patch("plugin.framework.queue_executor.pump_ui_idle", new=pump), patch("plugin.notebook.notebook_runner.get_toolkit", return_value=object()):
             yield
 
     return _ctx()
@@ -1232,9 +1087,7 @@ def test_run_cells_busy_guard_skips_play_but_stop_works():
         request_stop()
         return {"status": "ok", "result": None, "stdout": "1\n"}
 
-    with _patch_notebook_run(
-        state, read_code=_code_for_field, execute=_reenter
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_reenter) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "stopped"
@@ -1262,9 +1115,7 @@ def test_run_cells_skips_empty_and_continues(cell_1_value):
         ran.append(code)
         return {"status": "ok", "result": None, "stdout": ""}
 
-    with _patch_notebook_run(
-        state, read_code=_read, execute=_exec
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_read, execute=_exec) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     assert result.status == "ok"
@@ -1289,14 +1140,7 @@ def test_run_cells_error_continues_unless_stopped():
     def _apply(_doc, _cell, result, *, ctx=None):
         apply_status.append(str(result.get("status")))
 
-    with _patch_notebook_run(
-        state,
-        read_code=_code_for_field,
-        execute=_exec,
-        apply=_apply,
-
-
-    ) as mocks:
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, apply=_apply) as mocks:
         result = run_cells(ctx, doc, start_index=0)
 
     mocks.msgbox.assert_not_called()
@@ -1318,14 +1162,7 @@ def _run_cells_with(exec_fn, apply_fn=None, doc=None):
         if apply_fn is not None:
             apply_fn(result)
 
-    with _patch_notebook_run(
-        state,
-        read_code=_code_for_field,
-        execute=exec_fn,
-        apply=_apply,
-
-
-    ):
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=exec_fn, apply=_apply):
         result = run_cells(ctx, doc, start_index=0)
     return result, applied, state
 
@@ -1360,11 +1197,7 @@ def test_run_cells_worker_timeout_aborts_the_batch_with_its_message():
 def test_run_cells_child_timeout_continues_batch():
     def _exec(_ctx, _doc, code):
         if code == "y = x + 1":
-            return {
-                "status": "error",
-                "code": "EXECUTION_TIMEOUT",
-                "message": "Code execution exceeded the maximum execution time of 1 seconds",
-            }
+            return {"status": "error", "code": "EXECUTION_TIMEOUT", "message": "Code execution exceeded the maximum execution time of 1 seconds"}
         return {"status": "ok", "result": None, "stdout": ""}
 
     result, applied, state = _run_cells_with(_exec)
@@ -1438,13 +1271,7 @@ def test_run_cells_does_not_pump_idle_during_execute():
     def _flush(*_a, **_k):
         pumps.append("flush")
 
-    with (
-        _patch_notebook_run(
-            state, read_code=_code_for_field, execute=_exec
-        ) as mocks,
-        patch("plugin.framework.queue_executor.pump_main_thread_work_queue", side_effect=_flush),
-        patch("plugin.framework.queue_executor.pump_ui_idle"),
-    ):
+    with _patch_notebook_run(state, read_code=_code_for_field, execute=_exec) as mocks, patch("plugin.framework.queue_executor.pump_main_thread_work_queue", side_effect=_flush), patch("plugin.framework.queue_executor.pump_ui_idle"):
         run_cells(ctx, doc, start_index=0)
 
     assert pumps == ["execute", "flush", "execute"]
@@ -1502,11 +1329,7 @@ def test_run_cells_between_cell_pump_disposal_stops_execution():
     def _flush(*_a, **_k):
         pumps.append("flush")
 
-    with (
-        patch("plugin.framework.async_drain_guard.get_drain_owner", return_value=None),
-        _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, flush=_flush),
-        patch("plugin.notebook.notebook_runner.document_is_disposed", side_effect=[False, True]),
-    ):
+    with patch("plugin.framework.async_drain_guard.get_drain_owner", return_value=None), _patch_notebook_run(state, read_code=_code_for_field, execute=_exec, flush=_flush), patch("plugin.notebook.notebook_runner.document_is_disposed", side_effect=[False, True]):
         result = run_cells(ctx, doc, start_index=0)
 
     # Second cell skipped because document was disposed after first cell
@@ -1519,11 +1342,7 @@ def test_run_all_for_doc_hex_setup_msgbox_only():
 
     ctx = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.notebook.notebook_runner.is_writer", return_value=False),
-        patch("plugin.notebook.notebook_runner.msgbox") as boxed,
-        patch("plugin.notebook.notebook_runner.run_cells") as run,
-    ):
+    with patch("plugin.notebook.notebook_runner.is_writer", return_value=False), patch("plugin.notebook.notebook_runner.msgbox") as boxed, patch("plugin.notebook.notebook_runner.run_cells") as run:
         assert run_all_for_doc(ctx, doc) is None
     boxed.assert_called_once()
     run.assert_not_called()
@@ -1545,11 +1364,7 @@ def test_run_cells_reuses_single_draw_page_walk_and_matches_unscoped():
         shape.Control = model
         return shape
 
-    shapes = [
-        make_shape("nb_cell_0_code", "print('hello 0')"),
-        make_shape("nb_cell_1_code", "print('hello 1')"),
-        make_shape("nb_cell_2_code", "print('hello 2')"),
-    ]
+    shapes = [make_shape("nb_cell_0_code", "print('hello 0')"), make_shape("nb_cell_1_code", "print('hello 1')"), make_shape("nb_cell_2_code", "print('hello 2')")]
 
     dp = MagicMock()
     dp.getCount.return_value = len(shapes)
@@ -1573,13 +1388,7 @@ def test_run_cells_reuses_single_draw_page_walk_and_matches_unscoped():
     def _exec(_ctx, _doc, code):
         return {"status": "ok", "result": None, "stdout": f"out: {code}"}
 
-    with _patch_notebook_run(
-        state,
-        patch_read_code=False,
-        execute=_exec,
-        apply=_apply_scoped,
-
-    ):
+    with _patch_notebook_run(state, patch_read_code=False, execute=_exec, apply=_apply_scoped):
         result = run_cells(ctx, doc)
 
     assert result.status == "ok"
@@ -1592,11 +1401,7 @@ def test_run_cells_reuses_single_draw_page_walk_and_matches_unscoped():
         outputs_unscoped.append(res.get("stdout"))
 
     assert outputs_scoped == outputs_unscoped
-    assert outputs_scoped == [
-        "out: print('hello 0')",
-        "out: print('hello 1')",
-        "out: print('hello 2')",
-    ]
+    assert outputs_scoped == ["out: print('hello 0')", "out: print('hello 1')", "out: print('hello 2')"]
 
 
 def test_request_stop_while_idle_creates_no_state():
@@ -1616,9 +1421,7 @@ def test_run_cell_leaves_no_stop_state():
     doc = MagicMock()
     doc.getURL.return_value = ""
     notebook_runner._stop_flags.clear()
-    with _patch_notebook_run(
-        state, execute={"status": "ok", "result": None, "stdout": "1\n"}
-    ):
+    with _patch_notebook_run(state, execute={"status": "ok", "result": None, "stdout": "1\n"}):
         assert run_cell(ctx, doc, cell.cell_id).status == "ok"
     assert notebook_runner._stop_flags == {}
 
@@ -1651,11 +1454,7 @@ def test_execute_code_releases_pin_when_run_blocking_raises():
 def test_execute_code_does_not_pin_if_doc_key_raises():
     ctx = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.notebook.notebook_runner.notebook_session_id", return_value="notebook:test"),
-        patch("plugin.notebook.notebook_runner.doc_key", side_effect=RuntimeError("no key")),
-        patch("plugin.notebook.notebook_runner.pin_script_document") as pin,
-    ):
+    with patch("plugin.notebook.notebook_runner.notebook_session_id", return_value="notebook:test"), patch("plugin.notebook.notebook_runner.doc_key", side_effect=RuntimeError("no key")), patch("plugin.notebook.notebook_runner.pin_script_document") as pin:
         with pytest.raises(RuntimeError, match="no key"):
             execute_code(ctx, doc, "x = 1")
     pin.assert_not_called()
@@ -1667,11 +1466,7 @@ def test_reanchor_output_bookmark_propagates_disposal():
     cell = new_code_cell_entry(0, None, "nb_cell_0_code")
     doc = MagicMock()
     doc.getBookmarks.side_effect = DisposedException("closed")
-    with (
-        patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=None),
-        patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=MagicMock()),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=None), patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=MagicMock()), pytest.raises(DocumentDisposedError):
         _reanchor_output_bookmark(doc, cell)
 
 
@@ -1694,11 +1489,7 @@ def test_clear_cell_output_propagates_disposal():
     start.getString.return_value = ""
     start.createContentEnumeration.side_effect = lambda *_: _enum_of([])
     start.createEnumeration.side_effect = lambda *_: _enum_of([])
-    with (
-        patch("plugin.notebook.notebook_runner._reanchor_output_bookmark"),
-        patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=start),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch("plugin.notebook.notebook_runner._reanchor_output_bookmark"), patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=start), pytest.raises(DocumentDisposedError):
         clear_cell_output(doc, cell)
 
 

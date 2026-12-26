@@ -42,9 +42,7 @@ from plugin.framework.tool import ToolSpecialBase
 # and never activate the target sheet. The note shows only the Calc form because
 # model-facing text teaches Calc syntax only. insert_html is excluded because
 # ScTabViewObj::select switches tabs when the target is on another sheet.
-CALC_SHEET_PREFIX_NOTE: str = (
-    "A sheet prefix (Sheet2.A1, 'Data Sheet'.B2) targets that sheet without switching the active sheet."
-)
+CALC_SHEET_PREFIX_NOTE: str = "A sheet prefix (Sheet2.A1, 'Data Sheet'.B2) targets that sheet without switching the active sheet."
 CALC_RANGE_LIST_NOTE: str = f"One entry per area: A1, A1:D10 or a named range. {CALC_SHEET_PREFIX_NOTE}"
 
 
@@ -66,17 +64,12 @@ class ToolCalcSpecialBase(ToolSpecialBase):
 
 class ToolCalcImageBase(ToolCalcSpecialBase):
     specialized_domain: ClassVar[str | None] = "images"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Image manipulation and insertion in spreadsheets; image_list_nearby_files for folder discovery, "
-        "image_list for in-sheet graphics; generate or edit images."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Image manipulation and insertion in spreadsheets; image_list_nearby_files for folder discovery, image_list for in-sheet graphics; generate or edit images."
 
 
 class ToolCalcVisionBase(ToolCalcSpecialBase):
     specialized_domain: ClassVar[str | None] = "vision"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Runs OCR on the currently selected image and inserts the recognized text, with its layout and tables, below it in the sheet. Use this call for OCR."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Runs OCR on the currently selected image and inserts the recognized text, with its layout and tables, below it in the sheet. Use this call for OCR."
     required_core_tools: ClassVar[frozenset[str] | None] = frozenset()
 
 
@@ -100,9 +93,7 @@ class ToolCalcCommentBase(ToolCalcSpecialBase):
 class ToolCalcConditionalBase(ToolCalcSpecialBase):
     specialized_domain: ClassVar[str | None] = "conditional_formatting"
     specialized_domain_description: ClassVar[str | None] = "Apply rules to format cells based on their values."
-    required_core_tools: ClassVar[frozenset[str] | None] = frozenset(
-        {"get_sheet_summary", "read_range", "style_list"}
-    )
+    required_core_tools: ClassVar[frozenset[str] | None] = frozenset({"get_sheet_summary", "read_range", "style_list"})
 
 
 class ToolCalcSheetBase(ToolCalcSpecialBase):
@@ -113,12 +104,8 @@ class ToolCalcSheetBase(ToolCalcSpecialBase):
     """
 
     specialized_domain: ClassVar[str | None] = "sheets"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Create, list, switch, copy, move, hide, protect, rename, and delete sheets; apply/clear AutoFilter operations."
-    )
-    required_core_tools: ClassVar[frozenset[str] | None] = frozenset(
-        {"get_sheet_summary", "read_range", "write_range"}
-    )
+    specialized_domain_description: ClassVar[str | None] = "Create, list, switch, copy, move, hide, protect, rename, and delete sheets; apply/clear AutoFilter operations."
+    required_core_tools: ClassVar[frozenset[str] | None] = frozenset({"get_sheet_summary", "read_range", "write_range"})
 
 
 class ToolCalcPivotBase(ToolCalcSpecialBase):
@@ -138,9 +125,7 @@ class ToolCalcShapeBase(ToolCalcSpecialBase):
     """Delegate catalog row only; the tools are the ``plugin.draw.shapes`` classes, which take this class's ``required_core_tools``."""
 
     specialized_domain: ClassVar[str | None] = "shapes"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Create and edit drawing shapes, connectors, groups, align/distribute layouts, and diagrams."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Create and edit drawing shapes, connectors, groups, align/distribute layouts, and diagrams."
 
 
 class ToolCalcRangeBase(ToolCalcSpecialBase):
@@ -155,9 +140,7 @@ class ToolCalcSearchBase(ToolCalcSpecialBase):
 
 class ToolCalcErrorBase(ToolCalcSpecialBase):
     specialized_domain: ClassVar[str | None] = "errors"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Check a sheet for mistakes: find and explain formula errors (e.g. #REF!, #DIV/0!) and cells that look wrong."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Check a sheet for mistakes: find and explain formula errors (e.g. #REF!, #DIV/0!) and cells that look wrong."
 
 
 class ToolCalcSpecialTracking(ToolCalcSpecialBase):
@@ -177,9 +160,7 @@ class ToolCalcPythonSqlBase(ToolCalcSpecialBase):
     """
 
     specialized_domain: ClassVar[str | None] = "python/sql"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Run read-only SQL (DuckDB) against folder files and live Calc ranges; sql_query_folder."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Run read-only SQL (DuckDB) against folder files and live Calc ranges; sql_query_folder."
     required_core_tools: ClassVar[frozenset[str] | None] = frozenset(["get_sheet_summary"])
 
 

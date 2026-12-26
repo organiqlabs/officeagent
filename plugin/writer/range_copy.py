@@ -5,6 +5,7 @@
 Clones paragraphs, tables, fields, and direct formatting into scratch documents
 without clipboard transferables or XHTML filter roundtrips.
 """
+
 from __future__ import annotations
 
 import logging
@@ -16,28 +17,11 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 
 from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import lo_version_below, supports_service, uno_any
-from plugin.doc.text_helpers import (
-    FAILED,
-    DeletionState,
-    TrackedDeletions,
-    get_string_without_tracked_deletions,
-    go_right,
-    iter_elements,
-    iter_portions,
-    textfield_service_name,
-    visible_portions,
-)
-from plugin.writer.math.math_mml_export import (
-    OBJECT_REPLACEMENT,
-    has_visible_non_math_text,
-    is_display_formula_paragraph,
-    portion_math_embed,
-    read_starmath,
-)
+from plugin.doc.text_helpers import FAILED, DeletionState, TrackedDeletions, get_string_without_tracked_deletions, go_right, iter_elements, iter_portions, textfield_service_name, visible_portions
+from plugin.writer.math.math_mml_export import OBJECT_REPLACEMENT, has_visible_non_math_text, is_display_formula_paragraph, portion_math_embed, read_starmath
 from .xhtml_style_postprocess import DELETED_MARK, encode_xhtml_id
 
 log = logging.getLogger("writeragent.writer")
-
 
 
 def record_math_placeholder(records: list[tuple[str, str, bool]], emb: Any, *, display_block: bool) -> str:
@@ -78,22 +62,11 @@ def _copy_para_properties_to_end(dest_text: Any, cursor: Any, el: Any) -> None:
     cursor.gotoRange(para_cursor.getEnd(), False)
 
 
-def _copy_math_or_text(
-    portion: Any,
-    dest_text: Any,
-    dest_cursor: Any,
-    math_records: list[Any] | None,
-    *,
-    display_block: bool = False,
-) -> str:
+def _copy_math_or_text(portion: Any, dest_text: Any, dest_cursor: Any, math_records: list[Any] | None, *, display_block: bool = False) -> str:
     if math_records is not None:
         emb = portion_math_embed(portion)
         if emb is not None:
-            ph = record_math_placeholder(
-                math_records,
-                emb,
-                display_block=display_block,
-            )
+            ph = record_math_placeholder(math_records, emb, display_block=display_block)
             dest_text.insertString(dest_cursor, ph, False)
             return ph
     chunk = uno_read(lambda: portion.getString(), "")
@@ -115,10 +88,23 @@ def _copy_math_or_text(
 # ruby on the temp doc would still glue in XHTML (no text:ruby rule). Range
 # export instead rewrites HTML from source spans (inject_ruby_into_html).
 _COPIED_CHAR_PROPERTIES = (
-    "CharStyleName", "CharFontName", "CharHeight", "CharWeight", "CharPosture",
-    "CharUnderline", "CharStrikeout", "CharColor", "CharBackColor", "CharHighlight",
-    "CharCaseMap", "CharEscapement", "CharEscapementHeight", "CharHidden",
-    "HyperLinkURL", "HyperLinkName", "HyperLinkTarget",
+    "CharStyleName",
+    "CharFontName",
+    "CharHeight",
+    "CharWeight",
+    "CharPosture",
+    "CharUnderline",
+    "CharStrikeout",
+    "CharColor",
+    "CharBackColor",
+    "CharHighlight",
+    "CharCaseMap",
+    "CharEscapement",
+    "CharEscapementHeight",
+    "CharHidden",
+    "HyperLinkURL",
+    "HyperLinkName",
+    "HyperLinkTarget",
 )
 # Every UNO property that html_import_styles._para_writers() sets must be listed
 # in _COPIED_PARA_PROPERTIES or _PARA_LEVEL_CHAR_PROPERTIES so range, selection,
@@ -128,11 +114,7 @@ _COPIED_CHAR_PROPERTIES = (
 # an inherited line spacing equal to the style's value is still skipped by
 # _copy_properties. OutlineLevel carries direct paragraph outline levels so range
 # and selection reads emit the same heading tag as full reads.
-_COPIED_PARA_PROPERTIES = (
-    "ParaLeftMargin", "ParaRightMargin", "ParaTopMargin", "ParaBottomMargin",
-    "ParaFirstLineIndent", "ParaAdjust", "ParaBackColor",
-    "ParaLineSpacing", "OutlineLevel",
-)
+_COPIED_PARA_PROPERTIES = ("ParaLeftMargin", "ParaRightMargin", "ParaTopMargin", "ParaBottomMargin", "ParaFirstLineIndent", "ParaAdjust", "ParaBackColor", "ParaLineSpacing", "OutlineLevel")
 # UNO names behind the paragraph-level character properties that
 # xhtml_style_postprocess._FODT_TEXT_OVERRIDE_ATTRS reports in data-lo-para. Range and
 # selection reads paint them on the scratch paragraph before any run exists so
@@ -141,13 +123,8 @@ _COPIED_PARA_PROPERTIES = (
 # attributes on the paragraph when the range covers the whole paragraph text and
 # there are no CharFormat hints. Other Char* stay per run because the full read
 # does not report them on the paragraph.
-_PARA_LEVEL_CHAR_PROPERTIES: tuple[str, ...] = (
-    "CharFontName", "CharHeight", "CharWeight", "CharPosture", "CharColor",
-    "CharBackColor", "CharHighlight",
-)
-_RUN_ONLY_CHAR_PROPERTIES: tuple[str, ...] = tuple(
-    n for n in _COPIED_CHAR_PROPERTIES if n not in _PARA_LEVEL_CHAR_PROPERTIES
-)
+_PARA_LEVEL_CHAR_PROPERTIES: tuple[str, ...] = ("CharFontName", "CharHeight", "CharWeight", "CharPosture", "CharColor", "CharBackColor", "CharHighlight")
+_RUN_ONLY_CHAR_PROPERTIES: tuple[str, ...] = tuple(n for n in _COPIED_CHAR_PROPERTIES if n not in _PARA_LEVEL_CHAR_PROPERTIES)
 
 
 def _copy_properties(src: Any, dst: Any, names: tuple[str, ...], style: Any = None) -> None:
@@ -238,13 +215,10 @@ def copy_numbering_rules(src_rules: Any, dest_rules: Any) -> None:
         reraise_if_disposed(exc)
         return
     for lvl in range(count):
+
         def _copy_level(index: int = lvl) -> None:
             props = tuple(src_rules.getByIndex(index))
-            uno.invoke(
-                dest_rules,
-                "replaceByIndex",
-                cast("Any", (index, uno_any("[]com.sun.star.beans.PropertyValue", props))),
-            )
+            uno.invoke(dest_rules, "replaceByIndex", cast("Any", (index, uno_any("[]com.sun.star.beans.PropertyValue", props))))
 
         best_effort(_copy_level, f"copy_numbering_rules: level {lvl} failed")
 
@@ -282,13 +256,7 @@ def _sync_style_list(src_doc: Any, dest_doc: Any, source: Any) -> None:
         sync_numbering_style(src_doc, dest_doc, para_num)
 
 
-def _clone_missing_paragraph_style(
-    src_doc: Any,
-    dest_doc: Any,
-    dest_family: Any,
-    name: str,
-    _chain: tuple[str, ...] = (),
-) -> bool:
+def _clone_missing_paragraph_style(src_doc: Any, dest_doc: Any, dest_family: Any, name: str, _chain: tuple[str, ...] = ()) -> bool:
     """Clone paragraph style *name* and missing ancestors from *src_doc* into *dest_doc*.
 
     Returns True when *name* already exists in *dest_family* or was successfully cloned and
@@ -397,13 +365,7 @@ _PAINTED_PARA_PROPERTIES: tuple[str, ...] = _COPIED_PARA_PROPERTIES + _PARA_LEVE
 _SYNCED_STYLE_PROPERTIES: tuple[str, ...] = ("NumberingStyleName",) + _PAINTED_PARA_PROPERTIES
 
 
-def _sync_existing_paragraph_style(
-    src_doc: Any,
-    dest_doc: Any,
-    dest_family: Any,
-    name: str,
-    _chain: tuple[str, ...] = (),
-) -> None:
+def _sync_existing_paragraph_style(src_doc: Any, dest_doc: Any, dest_family: Any, name: str, _chain: tuple[str, ...] = ()) -> None:
     """Copy source definitions onto built-in styles that already exist in *dest_doc*.
 
     A blank scratch document carries factory values for built-in names like
@@ -468,12 +430,7 @@ def _sync_existing_paragraph_style(
             log.debug("range export: could not sync %s on scratch style %r: %s", prop, name, exc)
 
 
-def apply_temp_para_style(
-    temp_doc: Any,
-    temp_cursor: Any,
-    style: str,
-    src_doc: Any = None,
-) -> bool:
+def apply_temp_para_style(temp_doc: Any, temp_cursor: Any, style: str, src_doc: Any = None) -> bool:
     """Apply *style* on the scratch paragraph, cloning or syncing it from *src_doc*.
 
     A paragraph style missing from the scratch document is copied from the source
@@ -490,10 +447,7 @@ def apply_temp_para_style(
         para_styles = families.getByName("ParagraphStyles")
         if not para_styles.hasByName(style):
             if not _clone_missing_paragraph_style(src_doc, temp_doc, para_styles, style):
-                log.debug(
-                    "range export: paragraph style %r could not be cloned into the scratch document; keeping the default",
-                    style,
-                )
+                log.debug("range export: paragraph style %r could not be cloned into the scratch document; keeping the default", style)
                 return False
         if src_doc is not None:
             _sync_existing_paragraph_style(src_doc, temp_doc, para_styles, style)
@@ -501,24 +455,11 @@ def apply_temp_para_style(
         return True
     except Exception as exc:
         reraise_if_disposed(exc)
-        log.debug(
-            "range export: skipped paragraph style %r on the scratch document",
-            style,
-            exc_info=True,
-        )
+        log.debug("range export: skipped paragraph style %r on the scratch document", style, exc_info=True)
         return False
 
 
-def paint_direct_formatting(
-    para: Any,
-    portions: list[tuple[Any, str]],
-    temp_text: Any,
-    trim_start: int,
-    trim_end: int,
-    style: Any = None,
-    *,
-    base_range: Any = None,
-) -> None:
+def paint_direct_formatting(para: Any, portions: list[tuple[Any, str]], temp_text: Any, trim_start: int, trim_end: int, style: Any = None, *, base_range: Any = None) -> None:
     """Re-apply the source paragraph's direct formatting to the copy just written.
 
     setString copies plain text only; this second pass repaints direct Para* and paragraph-level
@@ -534,6 +475,7 @@ def paint_direct_formatting(
         para_start = base_range
         char_base = None
     else:
+
         def paragraph_start() -> tuple[Any, Any]:
             # The copy always appends, so the paragraph just written is the one at the document end.
             para_cursor = temp_text.createTextCursor()
@@ -555,11 +497,7 @@ def paint_direct_formatting(
         # and stores paragraph-level Char* as run hints instead of paragraph attributes. Para*
         # refusal is logged and the Char* loop still runs against *style* so direct character
         # formatting is not dropped for the entire copied range.
-        char_base = (
-            para
-            if best_effort(paint_paragraph, "paint_direct_formatting: paragraph properties skipped")
-            else style
-        )
+        char_base = para if best_effort(paint_paragraph, "paint_direct_formatting: paragraph properties skipped") else style
 
     offset = 0  # position within the visible (tracked-deletions removed) paragraph text
     for portion, chunk in portions:
@@ -595,18 +533,10 @@ def _live_scratch_field_services() -> frozenset[str]:
     return _live_scratch_field_services_cache
 
 
-_FIELD_MASTER_BY_SERVICE: dict[str, str] = {
-    "com.sun.star.text.textfield.User": "com.sun.star.text.fieldmaster.User",
-}
+_FIELD_MASTER_BY_SERVICE: dict[str, str] = {"com.sun.star.text.textfield.User": "com.sun.star.text.fieldmaster.User"}
 # Services whose UNO SwXTextField::attach rejects insertion without a TextFieldMaster.
-_MASTER_REQUIRED_SERVICES = frozenset({
-    "com.sun.star.text.textfield.User",
-    "com.sun.star.text.textfield.InputUser",
-    "com.sun.star.text.textfield.SetExpression",
-    "com.sun.star.text.textfield.GetExpression",
-    "com.sun.star.text.textfield.DDE",
-    "com.sun.star.text.textfield.Database",
-})
+_MASTER_REQUIRED_SERVICES = frozenset({"com.sun.star.text.textfield.User", "com.sun.star.text.textfield.InputUser", "com.sun.star.text.textfield.SetExpression", "com.sun.star.text.textfield.GetExpression", "com.sun.star.text.textfield.DDE", "com.sun.star.text.textfield.Database"})
+
 
 def _xref_href(source_name: str, source_kind: int, sequence_number: int) -> str:
     """Map a GetReference field to the ``#...`` href matching full-read output.
@@ -637,10 +567,7 @@ def _apply_getref_link(cursor: Any, field: Any) -> None:
     sequence_number = uno_read(lambda: field.getPropertyValue("SequenceNumber"), 0)
     href = _xref_href(source_name, source_kind, sequence_number)
     if href:
-        best_effort(
-            lambda: cursor.setPropertyValue("HyperLinkURL", href),
-            "_apply_getref_link: set GetReference hyperlink failed",
-        )
+        best_effort(lambda: cursor.setPropertyValue("HyperLinkURL", href), "_apply_getref_link: set GetReference hyperlink failed")
 
 
 @dataclass
@@ -670,15 +597,9 @@ class ScratchFieldBatch:
             new_pres = uno_read(lambda: new_field.getPresentation(False), "")
             if new_pres != src_pres:
                 if src_pres:
-                    best_effort(
-                        lambda: field_text.insertString(new_field.getAnchor(), src_pres, True),
-                        "ScratchFieldBatch.finish: restore presentation failed",
-                    )
+                    best_effort(lambda: field_text.insertString(new_field.getAnchor(), src_pres, True), "ScratchFieldBatch.finish: restore presentation failed")
                 else:
-                    best_effort(
-                        lambda: field_text.removeTextContent(new_field),
-                        "ScratchFieldBatch.finish: remove mismatched field failed",
-                    )
+                    best_effort(lambda: field_text.removeTextContent(new_field), "ScratchFieldBatch.finish: remove mismatched field failed")
                 replaced += 1
         return replaced
 
@@ -734,13 +655,7 @@ def _sync_doc_properties(src_doc: Any, dest_doc: Any) -> None:
         log.debug("_sync_doc_properties: user-defined properties skipped: %s", exc)
 
 
-def _attach_field_master(
-    src_doc: Any,
-    dest_doc: Any,
-    svc: str,
-    src_field: Any,
-    new_field: Any,
-) -> bool:
+def _attach_field_master(src_doc: Any, dest_doc: Any, svc: str, src_field: Any, new_field: Any) -> bool:
     """Attach the matching TextFieldMaster onto *new_field* when *svc* requires one."""
     if svc not in _MASTER_REQUIRED_SERVICES:
         return True
@@ -789,17 +704,7 @@ def field_presentation(src_field: Any, fallback: str = "") -> str:
     return pres if pres else fallback
 
 
-def copy_field_into(
-    dest_doc: Any,
-    dest_text: Any,
-    dest_cursor: Any,
-    src_field: Any,
-    *,
-    src_doc: Any = None,
-    absorb: bool = False,
-    scratch_batch: ScratchFieldBatch | None = None,
-    created_out: list[Any] | None = None,
-) -> bool:
+def copy_field_into(dest_doc: Any, dest_text: Any, dest_cursor: Any, src_field: Any, *, src_doc: Any = None, absorb: bool = False, scratch_batch: ScratchFieldBatch | None = None, created_out: list[Any] | None = None) -> bool:
     """Recreate *src_field* in *dest_doc* (used for scratch reads, cells, and page-style clones).
 
     In a scratch document (``src_doc is not None and dest_doc is not src_doc``),
@@ -828,23 +733,8 @@ def copy_field_into(
     # in this tuple: without it a NEXT page-number field with Offset 1 is cloned
     # as Offset 0. Properties the service does not have fail the try/except below
     # and are skipped.
-    props: tuple[str, ...] = (
-        "NumberingType",
-        "SubType",
-        "Offset",
-        "IsDate",
-        "IsFixed",
-        "Format",
-        "FileFormat",
-        "ChapterFormat",
-        "Level",
-        "FullName",
-    )
-    if svc in (
-        "com.sun.star.text.textfield.Input",
-        "com.sun.star.text.textfield.SetExpression",
-        "com.sun.star.text.textfield.GetExpression",
-    ):
+    props: tuple[str, ...] = ("NumberingType", "SubType", "Offset", "IsDate", "IsFixed", "Format", "FileFormat", "ChapterFormat", "Level", "FullName")
+    if svc in ("com.sun.star.text.textfield.Input", "com.sun.star.text.textfield.SetExpression", "com.sun.star.text.textfield.GetExpression"):
         # Input, SetExpression, and GetExpression store their displayed text, formula,
         # or variable name in Content (and prompt in Hint); other services such as
         # TableFormula use Content for formulas that are deliberately left alone.
@@ -864,9 +754,7 @@ def copy_field_into(
         props += ("Name",)
 
     if uno_read(lambda: bool(src_field.getPropertyValue("IsFixed")), False):
-        if svc == "com.sun.star.text.textfield.DateTime" or (
-            svc.startswith("com.sun.star.text.textfield.docinfo.") and svc.endswith("DateTime")
-        ):
+        if svc == "com.sun.star.text.textfield.DateTime" or (svc.startswith("com.sun.star.text.textfield.docinfo.") and svc.endswith("DateTime")):
             props += ("DateTimeValue",)
         elif svc == "com.sun.star.text.textfield.Author":
             # Author Content and CurrentPresentation both map to FIELD_PROP_PAR1 (unomap.cxx:830-832).
@@ -896,10 +784,7 @@ def copy_field_into(
         # Apply IsVisible post-attach via SwUserField::PutValue (usrfld.cxx:144-149), avoiding
         # the pre-attach bBool1 inversion in SwXTextField::attach (unofield.cxx:1614-1615).
         if uno_read(lambda: src_field.getPropertyValue("IsVisible"), True) is False:
-            best_effort(
-                lambda: new_field.setPropertyValue("IsVisible", False),
-                "copy_field_into: set User IsVisible failed",
-            )
+            best_effort(lambda: new_field.setPropertyValue("IsVisible", False), "copy_field_into: set User IsVisible failed")
 
     if is_scratch:
         if scratch_batch is None:
@@ -913,16 +798,7 @@ def copy_field_into(
     return True
 
 
-def _copy_footnote_into(
-    dest_doc: Any,
-    dest_text: Any,
-    cursor: Any,
-    portion: Any,
-    chunk: str,
-    deletions: TrackedDeletions,
-    *,
-    absorb: bool = False,
-) -> bool:
+def _copy_footnote_into(dest_doc: Any, dest_text: Any, cursor: Any, portion: Any, chunk: str, deletions: TrackedDeletions, *, absorb: bool = False) -> bool:
     """Clone a Footnote or Endnote portion into *dest_doc* keeping its source label and visible body.
 
     The note body is copied as plain text on purpose: range and selection reads only
@@ -932,11 +808,7 @@ def _copy_footnote_into(
     src_note = uno_read(lambda: portion.getPropertyValue("Footnote"), None)
     if src_note is None:
         return False
-    svc = (
-        "com.sun.star.text.Endnote"
-        if supports_service(src_note, "com.sun.star.text.Endnote")
-        else "com.sun.star.text.Footnote"
-    )
+    svc = "com.sun.star.text.Endnote" if supports_service(src_note, "com.sun.star.text.Endnote") else "com.sun.star.text.Footnote"
     new_note = uno_read(lambda: dest_doc.createInstance(svc), FAILED)
     if new_note is FAILED:
         return False
@@ -949,23 +821,13 @@ def _copy_footnote_into(
 
     if not best_effort(insert, "_copy_footnote_into: insert failed", False):
         return False
-    note_text = (
-        deletions.visible_text(src_note)
-        if deletions
-        else uno_read(lambda: src_note.getString(), "")
-    )
+    note_text = deletions.visible_text(src_note) if deletions else uno_read(lambda: src_note.getString(), "")
     if note_text:
         best_effort(lambda: new_note.setString(note_text), "_copy_footnote_into: setString failed")
     return True
 
 
-def clone_graphics(
-    host: Any,
-    dest_doc: Any,
-    dest_text: Any,
-    cursor: Any,
-    deletions: TrackedDeletions | None = None,
-) -> int:
+def clone_graphics(host: Any, dest_doc: Any, dest_text: Any, cursor: Any, deletions: TrackedDeletions | None = None) -> int:
     """Clone the graphics anchored at *host* (a paragraph or a Frame portion) at *cursor*.
 
     A paragraph lists its AT_PARAGRAPH graphics, a Frame portion its AT_CHARACTER and
@@ -1001,19 +863,7 @@ def clone_graphics(
     return steps
 
 
-def clone_window_objects(
-    src_doc: Any,
-    para: Any,
-    portions: list[tuple[Any, str]],
-    dest_doc: Any,
-    dest_text: Any,
-    trim_start: int,
-    trim_end: int,
-    deletions: TrackedDeletions,
-    *,
-    base_range: Any = None,
-    scratch_batch: ScratchFieldBatch,
-) -> None:
+def clone_window_objects(src_doc: Any, para: Any, portions: list[tuple[Any, str]], dest_doc: Any, dest_text: Any, trim_start: int, trim_end: int, deletions: TrackedDeletions, *, base_range: Any = None, scratch_batch: ScratchFieldBatch) -> None:
     """Clone graphics, footnotes/endnotes, and fields in *para* fully inside ``[trim_start, trim_end]``.
 
     Runs after ``paint_direct_formatting`` so offset painting sees the plain visible
@@ -1062,15 +912,7 @@ def clone_window_objects(
                 if hi > lo:
                     _apply_getref_link(cursor, field)
             else:
-                copy_field_into(
-                    dest_doc,
-                    dest_text,
-                    cursor,
-                    field,
-                    src_doc=src_doc,
-                    absorb=hi > lo,
-                    scratch_batch=scratch_batch,
-                )
+                copy_field_into(dest_doc, dest_text, cursor, field, src_doc=src_doc, absorb=hi > lo, scratch_batch=scratch_batch)
 
     if trim_start == 0:
         clone_graphics(para, dest_doc, dest_text, _base_cursor(), deletions)
@@ -1094,12 +936,7 @@ def bookmark_portion_kind(portion: Any) -> BookmarkPortionKind:
     return "start" if uno_read(lambda: portion.getPropertyValue("IsStart"), True) else "end"
 
 
-def iter_paragraph_bookmarks(
-    para: Any,
-    *,
-    state: DeletionState | None = None,
-    skip_deleted: bool = True,
-) -> tuple[list[BookmarkPortion], int]:
+def iter_paragraph_bookmarks(para: Any, *, state: DeletionState | None = None, skip_deleted: bool = True) -> tuple[list[BookmarkPortion], int]:
     """Collect ``Bookmark`` portions in *para* with their visible character offsets and paragraph length.
 
     When *skip_deleted* is True, tracked deletions are skipped using *state* (or a fresh
@@ -1132,13 +969,7 @@ def iter_paragraph_bookmarks(
     return marks, offset
 
 
-def attach_bookmark(
-    model: Any,
-    bm_text: Any,
-    start_range: Any,
-    end_range: Any | None,
-    name: str,
-) -> bool:
+def attach_bookmark(model: Any, bm_text: Any, start_range: Any, end_range: Any | None, name: str) -> bool:
     """Create and attach a bookmark named *name* at *start_range* (or spanning to *end_range*).
 
     ``SwXBookmark::attachToRangeEx`` (``sw/source/core/unocore/unobkm.cxx:210-220``) upgrades
@@ -1163,17 +994,7 @@ def attach_bookmark(
         return False
 
 
-def clone_paragraph_bookmarks(
-    para: Any,
-    dest_doc: Any,
-    dest_text: Any,
-    trim_start: int,
-    trim_end: int,
-    *,
-    opened_in_delete: bool = False,
-    open_bookmarks: dict[str, Any] | None = None,
-    base_range: Any = None,
-) -> None:
+def clone_paragraph_bookmarks(para: Any, dest_doc: Any, dest_text: Any, trim_start: int, trim_end: int, *, opened_in_delete: bool = False, open_bookmarks: dict[str, Any] | None = None, base_range: Any = None) -> None:
     """Clone bookmarks in *para* whose start and end fall inside ``[trim_start, trim_end]``.
 
     Runs on the plain copied paragraph text before ``clone_window_objects`` replaces field or
@@ -1247,19 +1068,7 @@ def iter_nested_texts(doc: Any, text_obj: Any, state: DeletionState) -> Iterator
 
 
 def _copy_visible_portions(
-    para: Any,
-    dest_doc: Any,
-    dest_text: Any,
-    cursor: Any,
-    math_records: list[tuple[str, str, bool]] | None,
-    *,
-    in_cell: bool,
-    state: DeletionState,
-    deletions: TrackedDeletions,
-    src_doc: Any = None,
-    link_getref: bool = True,
-    scratch_batch: ScratchFieldBatch | None = None,
-    allow_display: bool = True,
+    para: Any, dest_doc: Any, dest_text: Any, cursor: Any, math_records: list[tuple[str, str, bool]] | None, *, in_cell: bool, state: DeletionState, deletions: TrackedDeletions, src_doc: Any = None, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None, allow_display: bool = True
 ) -> list[tuple[Any, str]]:
     """Copy visible portions of *para* at *cursor*.
 
@@ -1277,14 +1086,7 @@ def _copy_visible_portions(
             if field is None:
                 continue
             # A field is one cursor step in the destination text regardless of its rendered text.
-            if copy_field_into(
-                dest_doc,
-                dest_text,
-                cursor,
-                field,
-                src_doc=src_doc,
-                scratch_batch=scratch_batch,
-            ):
+            if copy_field_into(dest_doc, dest_text, cursor, field, src_doc=src_doc, scratch_batch=scratch_batch):
                 copied.append((portion, OBJECT_REPLACEMENT))
             else:
                 pres = field_presentation(field, chunk)
@@ -1294,13 +1096,7 @@ def _copy_visible_portions(
                         copy_text_run(portion, dest_text, cursor, pres)
                     else:
                         dest_text.insertString(cursor, pres, False)
-                    if (
-                        link_getref
-                        and start is not None
-                        and src_doc is not None
-                        and dest_doc is not src_doc
-                        and uno_read(lambda: textfield_service_name(field), "") == "com.sun.star.text.textfield.GetReference"
-                    ):
+                    if link_getref and start is not None and src_doc is not None and dest_doc is not src_doc and uno_read(lambda: textfield_service_name(field), "") == "com.sun.star.text.textfield.GetReference":
                         run = dest_text.createTextCursorByRange(start)
                         run.gotoRange(cursor.getEnd(), True)
                         _apply_getref_link(run, field)
@@ -1321,9 +1117,7 @@ def _copy_visible_portions(
                 dest_text.insertString(cursor, chunk, False)
             copied.append((portion, chunk))
         else:
-            text = _copy_math_or_text(
-                portion, dest_text, cursor, math_records, display_block=para_display
-            )
+            text = _copy_math_or_text(portion, dest_text, cursor, math_records, display_block=para_display)
             if not text and kind == "Frame":
                 text = OBJECT_REPLACEMENT * clone_graphics(portion, dest_doc, dest_text, cursor, deletions)
             if text:
@@ -1331,18 +1125,7 @@ def _copy_visible_portions(
     return copied
 
 
-def _copy_cell_xtext(
-    src_doc: Any,
-    src_cell: Any,
-    dest_doc: Any,
-    dest_cell: Any,
-    deletions: TrackedDeletions,
-    math_records: list[tuple[str, str, bool]] | None = None,
-    *,
-    mark_struck: bool = False,
-    link_getref: bool = True,
-    scratch_batch: ScratchFieldBatch | None = None,
-) -> None:
+def _copy_cell_xtext(src_doc: Any, src_cell: Any, dest_doc: Any, dest_cell: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool]] | None = None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
     """Copy one table cell: text, fields, and graphics.
 
     Only the HTML export scratch copy sets *mark_struck*: page-style clones use
@@ -1373,51 +1156,21 @@ def _copy_cell_xtext(
             begin_next_paragraph(dest_cell, dest_cursor)
             if prev_outline:
                 # A paragraph break copies the previous paragraph's direct OutlineLevel.
-                best_effort(
-                    lambda: dest_cursor.setPropertyValue("OutlineLevel", 0),
-                    "_copy_cell_xtext: clear OutlineLevel failed",
-                )
+                best_effort(lambda: dest_cursor.setPropertyValue("OutlineLevel", 0), "_copy_cell_xtext: clear OutlineLevel failed")
                 prev_outline = False
         fresh = is_table
         if fresh:
             # Recreate the nested table inside dest_cell (same walk as body copy_table).
-            copy_table(
-                src_doc,
-                para,
-                dest_doc,
-                dest_cell,
-                dest_cursor,
-                deletions,
-                math_records,
-                mark_struck=mark_struck,
-                link_getref=link_getref,
-                scratch_batch=scratch_batch,
-            )
+            copy_table(src_doc, para, dest_doc, dest_cell, dest_cursor, deletions, math_records, mark_struck=mark_struck, link_getref=link_getref, scratch_batch=scratch_batch)
             continue
         # Scratch export only (see docstring): page-style clones write into live documents.
         if mark_struck and not merged:
             level = uno_read(lambda: para.getPropertyValue("OutlineLevel"), 0)
             if level > 0 and not is_list_rule(uno_read(lambda: para.getPropertyValue("NumberingStyleName"), "")):
                 # Preserve cell outline level so scratch-copy XHTML emits <hN> matching full reads.
-                best_effort(
-                    lambda: dest_cursor.setPropertyValue("OutlineLevel", level),
-                    "_copy_cell_xtext: set OutlineLevel failed",
-                )
+                best_effort(lambda: dest_cursor.setPropertyValue("OutlineLevel", level), "_copy_cell_xtext: set OutlineLevel failed")
                 prev_outline = True
-        part_copied = _copy_visible_portions(
-            para,
-            dest_doc,
-            dest_cell,
-            dest_cursor,
-            math_records,
-            in_cell=True,
-            state=state,
-            deletions=deletions,
-            src_doc=src_doc,
-            link_getref=link_getref,
-            scratch_batch=scratch_batch,
-            allow_display=not merged,
-        )
+        part_copied = _copy_visible_portions(para, dest_doc, dest_cell, dest_cursor, math_records, in_cell=True, state=state, deletions=deletions, src_doc=src_doc, link_getref=link_getref, scratch_batch=scratch_batch, allow_display=not merged)
         state.end_paragraph(merged)
         if merged and math_records is not None and has_visible_non_math_text(part_copied):
             demote_display(math_records, host_math_start)
@@ -1519,11 +1272,7 @@ _COLFUZZY_HMM = 20 * 2540 / 1440
 _DEFAULT_TABLE_WIDTH_HMM = 16510
 
 
-def _table_merge_plan(
-    table: Any,
-    n_rows: int,
-    names: list[str],
-) -> tuple[int, list[int], int, list[tuple[int, int, int, int]]] | None:
+def _table_merge_plan(table: Any, n_rows: int, names: list[str]) -> tuple[int, list[int], int, list[tuple[int, int, int, int]]] | None:
     """Compute ``(n_grid_cols, x_grid, rel_sum, merges)`` for *table*, or None when no merge replay applies.
 
     Each merge is ``(r0, c0, r1, c1)`` in inclusive atomic-grid coordinates derived from
@@ -1588,16 +1337,10 @@ def _table_merge_plan(
     return n_grid_cols, x_grid, rel_sum, merges
 
 
-def _apply_table_merges(
-    dest_table: Any,
-    n_rows: int,
-    n_grid_cols: int,
-    x_grid: list[int],
-    rel_sum: int,
-    merges: list[tuple[int, int, int, int]],
-) -> None:
+def _apply_table_merges(dest_table: Any, n_rows: int, n_grid_cols: int, x_grid: list[int], rel_sum: int, merges: list[tuple[int, int, int, int]]) -> None:
     """Apply grid column widths and replay *merges* onto *dest_table*."""
     if n_grid_cols > 1:
+
         def _set_seps() -> None:
             dest_rel = int(dest_table.getPropertyValue("TableColumnRelativeSum"))
             if dest_rel <= 0:
@@ -1628,19 +1371,7 @@ def _apply_table_merges(
             log.debug("copy_table: merge (%d,%d)-(%d,%d) skipped: %s", r0, c0, r1, c1, exc)
 
 
-def copy_table(
-    src_doc: Any,
-    src_table: Any,
-    dest_doc: Any,
-    dest_text: Any,
-    dest_cursor: Any,
-    deletions: TrackedDeletions,
-    math_records: list[tuple[str, str, bool]] | None,
-    *,
-    mark_struck: bool = False,
-    link_getref: bool = True,
-    scratch_batch: ScratchFieldBatch | None = None,
-) -> None:
+def copy_table(src_doc: Any, src_table: Any, dest_doc: Any, dest_text: Any, dest_cursor: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool]] | None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
     """Recreate *src_table* before *dest_cursor* in *dest_text*.
 
     *dest_cursor* must sit in an empty paragraph: Writer puts the table before
@@ -1675,17 +1406,7 @@ def copy_table(
             except Exception as exc:
                 log.debug("copy_table: cell %s unreadable: %s", cell_name, exc)
                 continue
-            _copy_cell_xtext(
-                src_doc,
-                src_cell,
-                dest_doc,
-                dest_cell,
-                deletions,
-                math_records=math_records,
-                mark_struck=mark_struck,
-                link_getref=link_getref,
-                scratch_batch=scratch_batch,
-            )
+            _copy_cell_xtext(src_doc, src_cell, dest_doc, dest_cell, deletions, math_records=math_records, mark_struck=mark_struck, link_getref=link_getref, scratch_batch=scratch_batch)
     else:
         # No name list: walk by position, bounded by the first row's column count.
         for row in range(dest_rows):
@@ -1696,17 +1417,7 @@ def copy_table(
                 except Exception as exc:
                     log.debug("copy_table: cell (%s,%s) unreadable: %s", col, row, exc)
                     continue
-                _copy_cell_xtext(
-                    src_doc,
-                    src_cell,
-                    dest_doc,
-                    dest_cell,
-                    deletions,
-                    math_records=math_records,
-                    mark_struck=mark_struck,
-                    link_getref=link_getref,
-                    scratch_batch=scratch_batch,
-                )
+                _copy_cell_xtext(src_doc, src_cell, dest_doc, dest_cell, deletions, math_records=math_records, mark_struck=mark_struck, link_getref=link_getref, scratch_batch=scratch_batch)
 
 
 def begin_next_paragraph(dest_text: Any, cursor: Any) -> None:
@@ -1770,12 +1481,7 @@ def _accepted_blocks(doc: Any, text: Any, deletions: TrackedDeletions) -> list[_
     return blocks
 
 
-def copy_xtext_into_doc(
-    src_doc: Any,
-    src_text: Any,
-    dest_doc: Any,
-    math_records: list[tuple[str, str, bool]] | None = None,
-) -> None:
+def copy_xtext_into_doc(src_doc: Any, src_text: Any, dest_doc: Any, math_records: list[tuple[str, str, bool]] | None = None) -> None:
     """Copy *src_text* (body, header, footer, cell) into *dest_doc*'s body without
     using a view transferable, leaving out tracked deletions.
 
@@ -1812,17 +1518,7 @@ def copy_xtext_into_doc(
         if fresh:
             # Header/footer reads write HTML back through page_set_header_footer_text,
             # so GetReference stays plain text instead of turning into a hyperlink.
-            copy_table(
-                src_doc,
-                el,
-                dest_doc,
-                dest_text,
-                dest_cursor,
-                deletions,
-                math_records,
-                link_getref=False,
-                scratch_batch=scratch_batch,
-            )
+            copy_table(src_doc, el, dest_doc, dest_text, dest_cursor, deletions, math_records, link_getref=False, scratch_batch=scratch_batch)
             continue
         style = None
         style_name = uno_read(lambda: el.getPropertyValue("ParaStyleName"), "")
@@ -1980,18 +1676,9 @@ def table_is_struck(doc: Any, table: Any, state: DeletionState) -> bool:
     return table_is_all_deleted(doc, table)
 
 
-GRAPHIC_LAYOUT_PROPS = (
-    "HoriOrient", "HoriOrientPosition", "HoriOrientRelation",
-    "VertOrient", "VertOrientPosition", "VertOrientRelation",
-    "TextWrap", "SurroundContour", "SurroundAnchorOnly",
-    "LeftMargin", "RightMargin", "TopMargin", "BottomMargin",
-    "Title", "Description", "GraphicCrop", "Opaque",
-)
+GRAPHIC_LAYOUT_PROPS = ("HoriOrient", "HoriOrientPosition", "HoriOrientRelation", "VertOrient", "VertOrientPosition", "VertOrientRelation", "TextWrap", "SurroundContour", "SurroundAnchorOnly", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "Title", "Description", "GraphicCrop", "Opaque")
 
 # TextGraphicObject property list (shared with image_placeholders).
 # The temp Writer does not offer every orient property; the per-property except
 # is that miss, not a missing Graphic.
-ANCHORED_GRAPHIC_PROPS = (
-    "AnchorType", "Graphic", "Width", "Height",
-    "HyperLinkURL", "HyperLinkName", "HyperLinkTarget",
-) + GRAPHIC_LAYOUT_PROPS
+ANCHORED_GRAPHIC_PROPS = ("AnchorType", "Graphic", "Width", "Height", "HyperLinkURL", "HyperLinkName", "HyperLinkTarget") + GRAPHIC_LAYOUT_PROPS

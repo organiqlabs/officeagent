@@ -25,15 +25,7 @@ from plugin.calc.address_utils import format_address
 from plugin.calc.calc_utils import FORMULA
 from plugin.calc.python.diagnostics import diagnostics_workbook_key, get_diagnostics_store
 from plugin.calc.python.editor_context_menu import install_calc_cell_context_menu
-from plugin.calc.python.formula_edit import (
-    CALC_PYTHON_FN,
-    PyFormula,
-    build_data_suffix,
-    build_editor_formula_save,
-    data_args_from_binding_text,
-    format_data_binding_display,
-    format_data_binding_text,
-)
+from plugin.calc.python.formula_edit import CALC_PYTHON_FN, PyFormula, build_data_suffix, build_editor_formula_save, data_args_from_binding_text, format_data_binding_display, format_data_binding_text
 from plugin.calc.python.formula_locator_cache import resolve_code_ref_cell
 from plugin.calc.python.geometric_recalc import after_py_cell_save
 from plugin.calc.python.xl_static_rewrite import apply_xl_static_rewrite
@@ -189,11 +181,7 @@ def _maybe_apply_xl_static_rewrite(new_code: str, data_binding_text: str | None,
 
 
 def _apply_formula_save(cell: Any, *, parsed_parts: PyFormula | None, new_code: str, data_binding_text: str | None = None) -> dict[str, Any]:
-    new_formula = build_editor_formula_save(
-        parsed_parts=parsed_parts,
-        new_code=new_code,
-        data_binding_text=data_binding_text,
-    )
+    new_formula = build_editor_formula_save(parsed_parts=parsed_parts, new_code=new_code, data_binding_text=data_binding_text)
     cell.setFormula(new_formula)
     return {"type": "saved", "ok": True, "save_as_plain": False}
 
@@ -277,16 +265,7 @@ def _launch_editor_with_code(ctx: Any, doc: Any, cell: Any, *, initial_code: str
 
     def on_save(code: str, save_as_plain: bool, data_binding: str | None = None, _action: str = "cell_save") -> dict[str, Any]:
         nonlocal parsed_parts
-        outcome = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=parsed_parts,
-            new_code=code,
-            save_as_plain=save_as_plain,
-            data_binding_text=data_binding,
-            code_cell=code_cell if follow else None,
-            code_ref=code_ref if follow else None,
-        )
+        outcome = apply_cell_save(doc, cell, parsed_parts=parsed_parts, new_code=code, save_as_plain=save_as_plain, data_binding_text=data_binding, code_cell=code_cell if follow else None, code_ref=code_ref if follow else None)
         parsed_parts = parts_after_save(parsed_parts, outcome, data_binding)
         return outcome
 

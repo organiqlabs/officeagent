@@ -6,12 +6,7 @@ from unittest.mock import patch
 from plugin.framework.event_bus import get_event_bus
 import pytest
 
-from plugin.chatbot.settings_fields import (
-    apply_field_specs_result,
-    build_module_field_specs,
-    populate_settings_control,
-    read_settings_control,
-)
+from plugin.chatbot.settings_fields import apply_field_specs_result, build_module_field_specs, populate_settings_control, read_settings_control
 
 
 def test_default_settings_stay_unchanged_when_strict_coerce_sees_bounds() -> None:
@@ -22,16 +17,8 @@ def test_default_settings_stay_unchanged_when_strict_coerce_sees_bounds() -> Non
     """
     from plugin.chatbot.settings_fields import changed_config_values
 
-    defaults = {
-        "temperature": -1.0,
-        "chat_max_tokens": 16384,
-        "request_timeout": 120,
-    }
-    pending = {
-        "temperature": "-1.0",
-        "chat_max_tokens": "16384",
-        "request_timeout": "120",
-    }
+    defaults = {"temperature": -1.0, "chat_max_tokens": 16384, "request_timeout": 120}
+    pending = {"temperature": "-1.0", "chat_max_tokens": "16384", "request_timeout": "120"}
     assert changed_config_values(pending, lambda key: defaults[key]) == {}
     assert changed_config_values({"temperature": 1.0}, lambda key: 1.0) == {}
     assert changed_config_values({"chat_max_tokens": 0}, lambda key: 0) == {}
@@ -40,9 +27,7 @@ def test_default_settings_stay_unchanged_when_strict_coerce_sees_bounds() -> Non
     assert changed_config_values({"chat_max_tokens": -1}, lambda key: -1) == {"chat_max_tokens": -1}
     assert changed_config_values({"request_timeout": 0}, lambda key: 0) == {"request_timeout": 0}
     assert changed_config_values({"api_keys_by_endpoint": {"a": "k"}}, lambda key: {"a": "k"}) == {}
-    assert changed_config_values({"api_keys_by_endpoint": {"a": "k2"}}, lambda key: {"a": "k"}) == {
-        "api_keys_by_endpoint": {"a": "k2"}
-    }
+    assert changed_config_values({"api_keys_by_endpoint": {"a": "k2"}}, lambda key: {"a": "k"}) == {"api_keys_by_endpoint": {"a": "k2"}}
 
 
 def test_ocr_backend_label_keeps_the_comma():
@@ -56,20 +41,8 @@ def test_ocr_backend_label_keeps_the_comma():
 
 
 def test_build_module_field_specs_prefixed_and_flat():
-    manifest = {
-        "name": "scripting",
-        "config": {
-            "python_venv_path": {"type": "string", "widget": "text"},
-            "python_exec_timeout": {"type": "int", "widget": "spin"},
-        },
-    }
-    with (
-        patch("plugin._manifest.MODULES", [manifest]),
-        patch(
-            "plugin.chatbot.settings_fields.get_config",
-            side_effect=lambda key: {"scripting.python_venv_path": "/venv", "scripting.python_exec_timeout": 30}.get(key, ""),
-        ),
-    ):
+    manifest = {"name": "scripting", "config": {"python_venv_path": {"type": "string", "widget": "text"}, "python_exec_timeout": {"type": "int", "widget": "spin"}}}
+    with patch("plugin._manifest.MODULES", [manifest]), patch("plugin.chatbot.settings_fields.get_config", side_effect=lambda key: {"scripting.python_venv_path": "/venv", "scripting.python_exec_timeout": 30}.get(key, "")):
         prefixed = build_module_field_specs("scripting", control_ids="prefixed")
         flat = build_module_field_specs("scripting", control_ids="flat")
 
@@ -82,32 +55,16 @@ def test_build_module_field_specs_prefixed_and_flat():
 
 
 def test_build_module_field_specs_skip_librepy_exclude():
-    manifest = {
-        "name": "scripting",
-        "config": {
-            "python_venv_path": {"type": "string"},
-            "ppt_master_data_path": {"type": "string", "librepy_exclude": True},
-            "test_venv": {"settings_persist": False},
-        },
-    }
-    with (
-        patch("plugin._manifest.MODULES", [manifest]),
-        patch("plugin.chatbot.settings_fields.get_config", return_value=""),
-    ):
+    manifest = {"name": "scripting", "config": {"python_venv_path": {"type": "string"}, "ppt_master_data_path": {"type": "string", "librepy_exclude": True}, "test_venv": {"settings_persist": False}}}
+    with patch("plugin._manifest.MODULES", [manifest]), patch("plugin.chatbot.settings_fields.get_config", return_value=""):
         specs = build_module_field_specs("scripting", control_ids="prefixed", skip_librepy_exclude=True)
 
     assert {s["name"] for s in specs} == {"scripting__python_venv_path"}
 
 
 def test_apply_field_specs_result_uses_config_key():
-    specs = [
-        {"name": "scripting__python_venv_path", "config_key": "scripting.python_venv_path"},
-        {"name": "ignored", "config_key": "scripting.ignored"},
-    ]
-    with (
-        patch("plugin.chatbot.settings_fields.save") as mock_set,
-        patch.object(get_event_bus(), "emit") as mock_emit,
-    ):
+    specs = [{"name": "scripting__python_venv_path", "config_key": "scripting.python_venv_path"}, {"name": "ignored", "config_key": "scripting.ignored"}]
+    with patch("plugin.chatbot.settings_fields.save") as mock_set, patch.object(get_event_bus(), "emit") as mock_emit:
         apply_field_specs_result({"scripting__python_venv_path": "/opt/venv"}, specs)
 
     mock_set.assert_called_once_with({"scripting.python_venv_path": "/opt/venv"})
@@ -116,22 +73,12 @@ def test_apply_field_specs_result_uses_config_key():
 
 
 def test_apply_field_specs_result_maps_translated_label_to_value():
-    specs = [{
-        "name": "scripting__python_session_mode",
-        "config_key": "scripting.python_session_mode",
-        "options": [
-            {"value": "isolated", "label": "Isolated (default)"},
-            {"value": "shared", "label": "Shared kernel"},
-        ],
-    }]
+    specs = [{"name": "scripting__python_session_mode", "config_key": "scripting.python_session_mode", "options": [{"value": "isolated", "label": "Isolated (default)"}, {"value": "shared", "label": "Shared kernel"}]}]
 
     def _fake_gettext(text: str) -> str:
         return {"Shared kernel": "Gedeelde kernel"}.get(text, text)
 
-    with (
-        patch("plugin.chatbot.settings_fields.save") as mock_set,
-        patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext),
-    ):
+    with patch("plugin.chatbot.settings_fields.save") as mock_set, patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext):
         apply_field_specs_result({"scripting__python_session_mode": "Gedeelde kernel"}, specs)
         apply_field_specs_result({"scripting__python_session_mode": "Shared kernel"}, specs)
         apply_field_specs_result({"scripting__python_session_mode": "shared"}, specs)
@@ -147,14 +94,7 @@ def test_apply_field_specs_result_skips_unchanged_and_default_values():
 
     path = get_config_file_path()
     assert path
-    specs = [{
-        "name": "scripting__python_session_mode",
-        "config_key": "scripting.python_session_mode",
-        "options": [
-            {"value": "isolated", "label": "Isolated (default)"},
-            {"value": "shared", "label": "Shared kernel"},
-        ],
-    }]
+    specs = [{"name": "scripting__python_session_mode", "config_key": "scripting.python_session_mode", "options": [{"value": "isolated", "label": "Isolated (default)"}, {"value": "shared", "label": "Shared kernel"}]}]
 
     def _fake_gettext(text: str) -> str:
         return {"Isolated (default)": "Geïsoleerd", "Shared kernel": "Gedeelde kernel"}.get(text, text)
@@ -168,22 +108,13 @@ def test_apply_field_specs_result_skips_unchanged_and_default_values():
     import os
 
     before = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
-    with (
-        patch("plugin.chatbot.settings_fields.save", side_effect=_spy),
-        patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext),
-    ):
-        apply_field_specs_result(
-            {"scripting__python_session_mode": "Geïsoleerd"},
-            specs,
-        )
+    with patch("plugin.chatbot.settings_fields.save", side_effect=_spy), patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext):
+        apply_field_specs_result({"scripting__python_session_mode": "Geïsoleerd"}, specs)
         assert seen == []
         after = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
         assert after == before
 
-        apply_field_specs_result(
-            {"scripting__python_session_mode": "Gedeelde kernel"},
-            specs,
-        )
+        apply_field_specs_result({"scripting__python_session_mode": "Gedeelde kernel"}, specs)
     assert seen == [{"scripting.python_session_mode": "shared"}]
 
 
@@ -270,15 +201,7 @@ def test_populate_settings_control_sets_string_item_list_and_numeric_value():
             self.text = text
 
     ctrl = _Ctrl()
-    populate_settings_control(
-        ctrl,
-        {
-            "name": "count",
-            "type": "int",
-            "value": "7",
-            "options": [{"value": "7", "label": "Seven"}],
-        },
-    )
+    populate_settings_control(ctrl, {"name": "count", "type": "int", "value": "7", "options": [{"value": "7", "label": "Seven"}]})
     assert ctrl.items == ["Seven"]
     assert ctrl.value == 7.0
     assert ctrl.text is None
@@ -307,24 +230,10 @@ def test_call_options_provider_skips_services_when_app_get_services_missing():
 
 def test_build_module_field_specs_voice_options_come_from_catalog():
     """Settings voice options follow the catalog, not the short yaml stub."""
-    manifest = {
-        "name": "audio",
-        "config": {
-            "tts_voice": {
-                "type": "string",
-                "widget": "select",
-                "options_provider": "plugin.audio.tts_voices:settings_voice_options",
-                "options": [{"value": "alloy", "label": "alloy (OpenAI Neutral)"}],
-            }
-        },
-    }
+    manifest = {"name": "audio", "config": {"tts_voice": {"type": "string", "widget": "select", "options_provider": "plugin.audio.tts_voices:settings_voice_options", "options": [{"value": "alloy", "label": "alloy (OpenAI Neutral)"}]}}}
 
     def _cfg(key, default=None):
-        values = {
-            "audio.tts_voice": "de_DE-thorsten-medium",
-            "audio.tts_provider": "piper",
-            "audio.tts_model": "",
-        }
+        values = {"audio.tts_voice": "de_DE-thorsten-medium", "audio.tts_provider": "piper", "audio.tts_model": ""}
         return values.get(key, default if default is not None else "")
 
     with (
@@ -345,21 +254,8 @@ def test_build_module_field_specs_voice_options_come_from_catalog():
 
 
 def test_build_module_field_specs_options_provider_falls_back_to_yaml():
-    manifest = {
-        "name": "audio",
-        "config": {
-            "tts_voice": {
-                "type": "string",
-                "options_provider": "plugin.audio.tts_voices:missing_voice_options",
-                "options": [{"value": "default", "label": "default (System Default)"}],
-            }
-        },
-    }
-    with (
-        patch("plugin._manifest.MODULES", [manifest]),
-        patch("plugin.chatbot.settings_fields.get_config", return_value="default"),
-        patch("plugin.app.get_services", return_value=None),
-    ):
+    manifest = {"name": "audio", "config": {"tts_voice": {"type": "string", "options_provider": "plugin.audio.tts_voices:missing_voice_options", "options": [{"value": "default", "label": "default (System Default)"}]}}}
+    with patch("plugin._manifest.MODULES", [manifest]), patch("plugin.chatbot.settings_fields.get_config", return_value="default"), patch("plugin.app.get_services", return_value=None):
         specs = build_module_field_specs("audio", ctx=object(), control_ids="flat")
 
     voice = specs[0]
@@ -368,27 +264,9 @@ def test_build_module_field_specs_options_provider_falls_back_to_yaml():
 
 
 def test_build_module_field_specs_omits_internal_and_non_persisting():
-    manifest_agent = {
-        "name": "agent_backend",
-        "config": {
-            "backend_id": {"type": "string", "widget": "select"},
-            "path": {"type": "string", "internal": True},
-            "args": {"type": "string", "internal": True},
-            "acp_agent_name": {"type": "string", "internal": True},
-        },
-    }
-    manifest_mcp = {
-        "name": "mcp",
-        "config": {
-            "mcp_enabled": {"type": "boolean", "widget": "checkbox"},
-            "client_config_snippet": {"type": "string", "widget": "textarea", "settings_persist": False},
-            "copy_config": {"type": "string", "widget": "button", "settings_persist": False},
-        },
-    }
-    with (
-        patch("plugin._manifest.MODULES", [manifest_agent, manifest_mcp]),
-        patch("plugin.chatbot.settings_fields.get_config", return_value=""),
-    ):
+    manifest_agent = {"name": "agent_backend", "config": {"backend_id": {"type": "string", "widget": "select"}, "path": {"type": "string", "internal": True}, "args": {"type": "string", "internal": True}, "acp_agent_name": {"type": "string", "internal": True}}}
+    manifest_mcp = {"name": "mcp", "config": {"mcp_enabled": {"type": "boolean", "widget": "checkbox"}, "client_config_snippet": {"type": "string", "widget": "textarea", "settings_persist": False}, "copy_config": {"type": "string", "widget": "button", "settings_persist": False}}}
+    with patch("plugin._manifest.MODULES", [manifest_agent, manifest_mcp]), patch("plugin.chatbot.settings_fields.get_config", return_value=""):
         agent_specs = build_module_field_specs("agent_backend", control_ids="prefixed")
         mcp_specs = build_module_field_specs("mcp", control_ids="prefixed")
 
@@ -398,16 +276,8 @@ def test_build_module_field_specs_omits_internal_and_non_persisting():
 
 def test_get_module_config_field_specs_skips_internal_and_non_persisted():
     ctx = object()
-    manifest = {
-        "name": "vision",
-        "config": {
-            "quality": {"type": "string", "default": "balanced", "widget": "select", "page": "general"},
-            "open_settings": {"type": "string", "widget": "button", "settings_persist": False},
-            "_internal": {"type": "string", "internal": True},
-        },
-    }
-    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), \
-         patch("plugin.chatbot.settings_fields.get_config", return_value="balanced"):
+    manifest = {"name": "vision", "config": {"quality": {"type": "string", "default": "balanced", "widget": "select", "page": "general"}, "open_settings": {"type": "string", "widget": "button", "settings_persist": False}, "_internal": {"type": "string", "internal": True}}}
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", return_value="balanced"):
         specs = build_module_field_specs("vision", ctx=ctx, control_ids="flat")
 
     assert len(specs) == 1
@@ -434,14 +304,7 @@ def test_populate_settings_control_sets_translated_option_labels():
 
     ctrl = DummyCtrl()
 
-    field = {
-        "name": "quality",
-        "options": [
-            {"value": "balanced", "label": "Balanced"},
-            {"value": "accurate", "label": "Accurate"},
-        ],
-        "value": "balanced",
-    }
+    field = {"name": "quality", "options": [{"value": "balanced", "label": "Balanced"}, {"value": "accurate", "label": "Accurate"}], "value": "balanced"}
     populate_settings_control(ctrl, field)
     assert ctrl.items[0]
     assert "Balanced" in ctrl.items[0]
@@ -454,22 +317,9 @@ def test_apply_module_config_result_stores_select_option_values():
     stored mode is different, the caption ``Fast Mode`` is still saved as ``fast``.
     """
     ctx = object()
-    manifest = {
-        "name": "demo",
-        "config": {
-            "count": {"type": "int", "default": 1, "widget": "number"},
-            "mode": {
-                "type": "string",
-                "default": "fast",
-                "widget": "select",
-                "options": [{"value": "fast", "label": "Fast Mode"}],
-            },
-        },
-    }
+    manifest = {"name": "demo", "config": {"count": {"type": "int", "default": 1, "widget": "number"}, "mode": {"type": "string", "default": "fast", "widget": "select", "options": [{"value": "fast", "label": "Fast Mode"}]}}}
     disk = {"demo.count": 1, "demo.mode": "fast"}
-    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), \
-         patch("plugin.chatbot.settings_fields.get_config", side_effect=lambda key: disk[key]), \
-         patch("plugin.chatbot.settings_fields.save") as mock_save:
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", side_effect=lambda key: disk[key]), patch("plugin.chatbot.settings_fields.save") as mock_save:
         specs = build_module_field_specs("demo", ctx=ctx, control_ids="flat")
         apply_field_specs_result({"count": "42", "mode": "Fast Mode"}, specs)
         mock_save.assert_called_once_with({"demo.count": "42"})
@@ -516,21 +366,8 @@ def test_password_field_shows_ref_when_locked(fake_keystore):
 def test_field_specs_config_values_maps_select_caption_to_option_value():
     from plugin.chatbot.settings_fields import field_specs_config_values
 
-    specs = [
-        {
-            "name": "ocr_backend",
-            "config_key": "vision.ocr_backend",
-            "options": [
-                {"value": "rapidocr", "label": "RapidOCR (default)"},
-                {"value": "easyocr", "label": "EasyOCR"},
-            ],
-        },
-        {"name": "images_scale", "config_key": "vision.images_scale"},
-    ]
-    mapped = field_specs_config_values(
-        {"ocr_backend": "RapidOCR (default)", "images_scale": 2.0, "unknown": "ignored"},
-        specs,
-    )
+    specs = [{"name": "ocr_backend", "config_key": "vision.ocr_backend", "options": [{"value": "rapidocr", "label": "RapidOCR (default)"}, {"value": "easyocr", "label": "EasyOCR"}]}, {"name": "images_scale", "config_key": "vision.images_scale"}]
+    mapped = field_specs_config_values({"ocr_backend": "RapidOCR (default)", "images_scale": 2.0, "unknown": "ignored"}, specs)
     assert mapped == {"vision.ocr_backend": "rapidocr", "vision.images_scale": 2.0}
 
 
@@ -544,13 +381,7 @@ def test_read_secret_in_background_repaints_on_match(monkeypatch):
     ctrl = MagicMock()
     ctrl.getText.return_value = "keystore:11111111"
     done_calls: list[str] = []
-    settings_fields.read_secret_in_background(
-        ctrl,
-        "keystore:11111111",
-        read=lambda: "ok",
-        on_done=lambda: done_calls.append("matched"),
-        is_closed=lambda: False,
-    )
+    settings_fields.read_secret_in_background(ctrl, "keystore:11111111", read=lambda: "ok", on_done=lambda: done_calls.append("matched"), is_closed=lambda: False)
     assert done_calls == ["matched"]
 
 
@@ -564,13 +395,7 @@ def test_read_secret_in_background_drops_when_text_changed(monkeypatch):
     ctrl = MagicMock()
     ctrl.getText.return_value = "user-typed"
     done_calls: list[str] = []
-    settings_fields.read_secret_in_background(
-        ctrl,
-        "keystore:11111111",
-        read=lambda: "ok",
-        on_done=lambda: done_calls.append("changed"),
-        is_closed=lambda: False,
-    )
+    settings_fields.read_secret_in_background(ctrl, "keystore:11111111", read=lambda: "ok", on_done=lambda: done_calls.append("changed"), is_closed=lambda: False)
     assert done_calls == []
 
 
@@ -584,13 +409,7 @@ def test_read_secret_in_background_drops_when_closed(monkeypatch):
     ctrl = MagicMock()
     ctrl.getText.return_value = "keystore:11111111"
     done_calls: list[str] = []
-    settings_fields.read_secret_in_background(
-        ctrl,
-        "keystore:11111111",
-        read=lambda: "ok",
-        on_done=lambda: done_calls.append("closed"),
-        is_closed=lambda: True,
-    )
+    settings_fields.read_secret_in_background(ctrl, "keystore:11111111", read=lambda: "ok", on_done=lambda: done_calls.append("closed"), is_closed=lambda: True)
     assert done_calls == []
 
 
@@ -609,13 +428,7 @@ def test_read_secret_in_background_calls_on_done_when_read_raises(monkeypatch):
         raise RuntimeError("boom")
 
     with pytest.raises(RuntimeError, match="boom"):
-        settings_fields.read_secret_in_background(
-            ctrl,
-            "keystore:11111111",
-            read=boom,
-            on_done=lambda: done_calls.append("after_error"),
-            is_closed=lambda: False,
-        )
+        settings_fields.read_secret_in_background(ctrl, "keystore:11111111", read=boom, on_done=lambda: done_calls.append("after_error"), is_closed=lambda: False)
     assert done_calls == ["after_error"]
 
 
@@ -624,34 +437,14 @@ def test_build_module_field_specs_filters_options_by_platform_and_keeps_saved():
 
     manifest = {
         "name": "demo",
-        "config": {
-            "engine": {
-                "type": "string",
-                "default": "any_os",
-                "widget": "select",
-                "options": [
-                    {"value": "any_os", "label": "Any OS"},
-                    {"value": "mac_only", "label": "Mac Only", "platforms": ["darwin"]},
-                    {"value": "linux_only", "label": "Linux Only", "platforms": ["linux"]},
-                ],
-            }
-        },
+        "config": {"engine": {"type": "string", "default": "any_os", "widget": "select", "options": [{"value": "any_os", "label": "Any OS"}, {"value": "mac_only", "label": "Mac Only", "platforms": ["darwin"]}, {"value": "linux_only", "label": "Linux Only", "platforms": ["linux"]}]}},
     }
-    with (
-        patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest),
-        patch.object(sys, "platform", "win32"),
-        patch("plugin.chatbot.settings_fields.get_config", return_value="any_os"),
-    ):
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch.object(sys, "platform", "win32"), patch("plugin.chatbot.settings_fields.get_config", return_value="any_os"):
         specs = build_module_field_specs("demo", control_ids="flat")
         assert [o["value"] for o in specs[0]["options"]] == ["any_os"]
 
     # Saved hidden value stays visible so the user can see and change it, and saves back cleanly.
-    with (
-        patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest),
-        patch.object(sys, "platform", "linux"),
-        patch("plugin.chatbot.settings_fields.get_config", return_value="mac_only"),
-        patch("plugin.chatbot.settings_fields.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch.object(sys, "platform", "linux"), patch("plugin.chatbot.settings_fields.get_config", return_value="mac_only"), patch("plugin.chatbot.settings_fields.save") as mock_save:
         specs = build_module_field_specs("demo", control_ids="flat")
         assert [o["value"] for o in specs[0]["options"]] == ["any_os", "mac_only", "linux_only"]
         assert specs[0]["value"] == "Mac Only"
@@ -662,25 +455,13 @@ def test_build_module_field_specs_filters_options_by_platform_and_keeps_saved():
 def test_secret_location_label_falls_back_when_backend_label_missing():
     from plugin.chatbot.settings_fields import secret_location_label
 
-    with (
-        patch("plugin.chatbot.settings_fields.keystore.is_ref", return_value=False),
-        patch("plugin.chatbot.settings_fields.keystore.can_store", return_value=True),
-        patch("plugin.chatbot.settings_fields.keystore.backend_label", return_value=None),
-    ):
+    with patch("plugin.chatbot.settings_fields.keystore.is_ref", return_value=False), patch("plugin.chatbot.settings_fields.keystore.can_store", return_value=True), patch("plugin.chatbot.settings_fields.keystore.backend_label", return_value=None):
         assert secret_location_label("plain") == "system keyring"
 
 
 def test_build_module_field_specs_does_not_stringify_none_value():
-    manifest = {
-        "name": "demo",
-        "config": {
-            "note": {"type": "string", "default": "", "widget": "text"},
-        },
-    }
-    with (
-        patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest),
-        patch("plugin.chatbot.settings_fields.get_config", return_value=None),
-    ):
+    manifest = {"name": "demo", "config": {"note": {"type": "string", "default": "", "widget": "text"}}}
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", return_value=None):
         specs = build_module_field_specs("demo", control_ids="flat")
 
     assert specs[0]["value"] == ""
@@ -695,10 +476,7 @@ def test_build_module_field_specs_grammar_model_reads_current_endpoint_slot(tmp_
     ep_b = "https://api.together.xyz"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
         reset_config_for_tests()
-        save({
-            "endpoint": ep_a,
-            "doc.grammar_proofreader_model": {ep_a: "or/grammar", ep_b: "tg/grammar"},
-        })
+        save({"endpoint": ep_a, "doc.grammar_proofreader_model": {ep_a: "or/grammar", ep_b: "tg/grammar"}})
         specs = build_module_field_specs("doc", control_ids="prefixed")
         grammar_spec = next(s for s in specs if s["name"] == "doc__grammar_proofreader_model")
         assert grammar_spec["value"] == "or/grammar"

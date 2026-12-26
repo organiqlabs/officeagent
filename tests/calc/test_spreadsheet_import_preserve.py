@@ -24,39 +24,20 @@ _GEN_PATH = Path(__file__).resolve().parents[2] / "scripts" / "generate_serializ
 
 
 def test_build_output_leaves_out_what_does_not_change():
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[10.0, 20.0]],
-        formula_array=[['=SUM("3";A1)', ""]],
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[10.0, 20.0]], formula_array=[['=SUM("3";A1)', ""]])
     output, _report = build_converted_output_model(model, vectorize=False)
     assert output == {}
 
 
 def test_build_output_normalizes_py_formula():
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[1.0, 2.0]],
-        formula_array=[["", '=PYTHON("np.sum(data)",A1)']],
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[1.0, 2.0]], formula_array=[["", '=PYTHON("np.sum(data)",A1)']])
     output, _report = build_converted_output_model(model, vectorize=False)
     assert output["B1"].startswith("=PY(")
     assert ";" in output["B1"]
 
 
 def test_build_output_leaves_out_prompt_and_array():
-    model = SheetModel(
-        sheet_name="S",
-        used_range="A1:B1",
-        cells={
-            "A1": CellRecord("A1", "prompt", "x", '=PROMPT("hi")'),
-            "B1": CellRecord("B1", "array_formula", 6.0, "{=SUM(A1:A2)}"),
-        },
-    )
+    model = SheetModel(sheet_name="S", used_range="A1:B1", cells={"A1": CellRecord("A1", "prompt", "x", '=PROMPT("hi")'), "B1": CellRecord("B1", "array_formula", 6.0, "{=SUM(A1:A2)}")})
     output, _report = build_converted_output_model(model, vectorize=False)
     assert output == {}
 
@@ -91,11 +72,7 @@ def test_normalize_to_canonical_py_prefix(raw, expected):
 
 @pytest.mark.parametrize(
     "value",
-    [
-        pytest.param('=PYTHON("np.sum(data)"; Sheet1.A1:B2; C3)', id="test_normalize_preserves_code_and_data_args"),
-        pytest.param('=PYTHON("x = ""hi""")', id="test_normalize_escapes_quotes_in_code"),
-        pytest.param('=PY("np.sum(data)"; A1:B2)', id="test_normalize_already_canonical_semantics_unchanged"),
-    ],
+    [pytest.param('=PYTHON("np.sum(data)"; Sheet1.A1:B2; C3)', id="test_normalize_preserves_code_and_data_args"), pytest.param('=PYTHON("x = ""hi""")', id="test_normalize_escapes_quotes_in_code"), pytest.param('=PY("np.sum(data)"; A1:B2)', id="test_normalize_already_canonical_semantics_unchanged")],
 )
 def test_normalize_preserves_code_and_data_args(value):
     formula = value

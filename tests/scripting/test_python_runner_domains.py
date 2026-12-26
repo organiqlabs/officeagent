@@ -20,82 +20,25 @@ _SAMPLE_IMAGE = {"__wa_payload__": "image", "format": "png", "data": b"abc"}
 @pytest.mark.parametrize(
     ("domain", "helper", "insert_target", "is_calc_doc", "data_range", "venv_result", "expected_status", "expected_bindings", "check_doc_ctx_order"),
     [
-        (
-            "text",
-            "full",
-            "plugin.writer.text_analytics_egress.insert_text_analytics_result_into_doc",
-            False,
-            None,
-            {"status": "ok", "result": {"readability": {"flesch_reading_ease": 60}, "entities": []}},
-            "Text analytics",
-            {"text": "Sample document text.", "document_context": {}},
-            False,
-        ),
-        (
-            "units",
-            "convert_quantity",
-            "plugin.scripting.units.insert_units_result_into_doc",
-            False,
-            None,
-            {"status": "ok", "helper": "convert_quantity", "formatted": "36 kilometer / hour", "text": "36 kilometer / hour", "magnitude": 36.0},
-            "convert_quantity",
-            None,
-            False,
-        ),
-        (
-            "viz",
-            "quick_plot",
-            "plugin.scripting.viz.insert_viz_result_into_doc",
-            True,
-            "Sheet1.A1:B5",
-            {"status": "ok", "helper": "quick_plot", "title": "Quick plot: Sales", "image": _SAMPLE_IMAGE},
-            "Plot inserted",
-            None,
-            False,
-        ),
-        (
-            "analysis",
-            "describe_data",
-            "plugin.calc.analysis_egress.insert_analysis_result_into_calc",
-            True,
-            "Sheet1.A1:B2",
-            {"status": "ok", "helper": "describe_data", "metrics": {"row_count": 1}},
-            "describe_data",
-            None,
-            True,
-        ),
+        ("text", "full", "plugin.writer.text_analytics_egress.insert_text_analytics_result_into_doc", False, None, {"status": "ok", "result": {"readability": {"flesch_reading_ease": 60}, "entities": []}}, "Text analytics", {"text": "Sample document text.", "document_context": {}}, False),
+        ("units", "convert_quantity", "plugin.scripting.units.insert_units_result_into_doc", False, None, {"status": "ok", "helper": "convert_quantity", "formatted": "36 kilometer / hour", "text": "36 kilometer / hour", "magnitude": 36.0}, "convert_quantity", None, False),
+        ("viz", "quick_plot", "plugin.scripting.viz.insert_viz_result_into_doc", True, "Sheet1.A1:B5", {"status": "ok", "helper": "quick_plot", "title": "Quick plot: Sales", "image": _SAMPLE_IMAGE}, "Plot inserted", None, False),
+        ("analysis", "describe_data", "plugin.calc.analysis_egress.insert_analysis_result_into_calc", True, "Sheet1.A1:B2", {"status": "ok", "helper": "describe_data", "metrics": {"row_count": 1}}, "describe_data", None, True),
         (
             "forecast",
             "forecast_time_series",
             "plugin.scripting.forecast.insert_forecast_result_into_calc",
             True,
             "Sheet1.A1:B37",
-            {
-                "status": "ok",
-                "helper": "forecast_time_series",
-                "metrics": {"periods": 6},
-                "tables": [{"name": "forecast", "columns": ["date", "forecast"], "rows": [[1, 2]]}],
-            },
+            {"status": "ok", "helper": "forecast_time_series", "metrics": {"periods": 6}, "tables": [{"name": "forecast", "columns": ["date", "forecast"], "rows": [[1, 2]]}]},
             "forecast_time_series",
             None,
             True,
         ),
-        (
-            "math",
-            "solve_equation",
-            "plugin.scripting.symbolic.insert_symbolic_result_into_doc",
-            False,
-            None,
-            {"status": "ok", "helper": "solve_equation", "latex": "2,-2", "text": "-2, 2"},
-            "solve_equation",
-            None,
-            False,
-        ),
+        ("math", "solve_equation", "plugin.scripting.symbolic.insert_symbolic_result_into_doc", False, None, {"status": "ok", "helper": "solve_equation", "latex": "2,-2", "text": "-2, 2"}, "solve_equation", None, False),
     ],
 )
-def test_execute_and_insert_domain_skips_fast_path(
-    domain, helper, insert_target, is_calc_doc, data_range, venv_result, expected_status, expected_bindings, check_doc_ctx_order
-):
+def test_execute_and_insert_domain_skips_fast_path(domain, helper, insert_target, is_calc_doc, data_range, venv_result, expected_status, expected_bindings, check_doc_ctx_order):
     ctx = MagicMock()
     doc = MagicMock()
     doc.getCurrentController.return_value = MagicMock()
@@ -135,56 +78,14 @@ def test_execute_and_insert_domain_skips_fast_path(
             "Text analytics",
             False,
         ),
-        (
-            "plugin.scripting.units.insert_units_result_into_doc",
-            False,
-            "from plugin.scripting.units import run_units\nresult = ...",
-            {"status": "ok", "helper": "parse_quantity", "formatted": "10 meter / second", "text": "10 meter / second", "magnitude": 10.0},
-            "parse_quantity",
-            False,
-        ),
-        (
-            "plugin.scripting.viz.insert_viz_result_into_doc",
-            True,
-            "from plugin.scripting.viz import run_viz\nresult = run_viz(...)",
-            {"status": "ok", "helper": "plot_data", "title": "Scatter", "image": _SAMPLE_IMAGE},
-            "plot_data",
-            False,
-        ),
-        (
-            "plugin.calc.analysis_egress.insert_analysis_result_into_calc",
-            True,
-            "result = {'status': 'ok', 'helper': 'quick_stats', 'metrics': {}}",
-            {"status": "ok", "helper": "quick_stats", "metrics": {"rows": 3}},
-            "quick_stats",
-            True,
-        ),
-        (
-            "plugin.scripting.forecast.insert_forecast_result_into_calc",
-            True,
-            "print('x')",
-            {
-                "status": "ok",
-                "helper": "decompose_time_series",
-                "metrics": {"period": 12},
-                "tables": [{"name": "decomposition", "columns": ["date"], "rows": [[1]]}],
-            },
-            "decompose_time_series",
-            False,
-        ),
-        (
-            "plugin.scripting.symbolic.insert_symbolic_result_into_doc",
-            False,
-            "from plugin.scripting.symbolic import run_symbolic\nresult = ...",
-            {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"},
-            "symbolic_simplify",
-            False,
-        ),
+        ("plugin.scripting.units.insert_units_result_into_doc", False, "from plugin.scripting.units import run_units\nresult = ...", {"status": "ok", "helper": "parse_quantity", "formatted": "10 meter / second", "text": "10 meter / second", "magnitude": 10.0}, "parse_quantity", False),
+        ("plugin.scripting.viz.insert_viz_result_into_doc", True, "from plugin.scripting.viz import run_viz\nresult = run_viz(...)", {"status": "ok", "helper": "plot_data", "title": "Scatter", "image": _SAMPLE_IMAGE}, "plot_data", False),
+        ("plugin.calc.analysis_egress.insert_analysis_result_into_calc", True, "result = {'status': 'ok', 'helper': 'quick_stats', 'metrics': {}}", {"status": "ok", "helper": "quick_stats", "metrics": {"rows": 3}}, "quick_stats", True),
+        ("plugin.scripting.forecast.insert_forecast_result_into_calc", True, "print('x')", {"status": "ok", "helper": "decompose_time_series", "metrics": {"period": 12}, "tables": [{"name": "decomposition", "columns": ["date"], "rows": [[1]]}]}, "decompose_time_series", False),
+        ("plugin.scripting.symbolic.insert_symbolic_result_into_doc", False, "from plugin.scripting.symbolic import run_symbolic\nresult = ...", {"status": "ok", "helper": "symbolic_simplify", "latex": "2", "text": "2"}, "symbolic_simplify", False),
     ],
 )
-def test_execute_and_insert_detects_domain_result_from_venv(
-    insert_target, is_calc_doc, code, venv_result, expected_status, check_doc_ctx_order
-):
+def test_execute_and_insert_detects_domain_result_from_venv(insert_target, is_calc_doc, code, venv_result, expected_status, check_doc_ctx_order):
     ctx = MagicMock()
     doc = MagicMock()
 
@@ -211,27 +112,15 @@ def test_topics_and_sentiment_bind_section_list(mock_venv, mock_insert):
     ctx = MagicMock()
     doc = MagicMock()
     sections = ["Section one about revenue.", "Section two about budgets."]
-    mock_venv.return_value = {
-        "status": "ok",
-        "result": {"status": "ok", "result": {"topics": [], "sentiment": {}}},
-    }
+    mock_venv.return_value = {"status": "ok", "result": {"status": "ok", "result": {"topics": [], "sentiment": {}}}}
     for helper in ("topics", "sentiment"):
         mock_venv.reset_mock()
         code = get_domain_wiring("text").templates()[helper]
-        with (
-            patch("plugin.scripting.python_runner.is_writer", return_value=True),
-            patch(
-                "plugin.scripting.python_runner.resolve_text_analytics_document_inputs",
-                return_value=(sections, {"lang": "en"}),
-            ),
-        ):
+        with patch("plugin.scripting.python_runner.is_writer", return_value=True), patch("plugin.scripting.python_runner.resolve_text_analytics_document_inputs", return_value=(sections, {"lang": "en"})):
             outcome = execute_and_insert_result(ctx, doc, code)
         assert outcome["ok"] is True
         assert mock_venv.call_args.args[0] == code
-        assert mock_venv.call_args.kwargs["bindings"] == {
-            "text": sections,
-            "document_context": {"lang": "en"},
-        }
+        assert mock_venv.call_args.kwargs["bindings"] == {"text": sections, "document_context": {"lang": "en"}}
 
 
 @patch("plugin.scripting.units.insert_units_result_into_doc")
@@ -240,15 +129,9 @@ def test_execute_and_insert_units_passes_output_style_from_body(mock_venv, mock_
     ctx = MagicMock()
     doc = MagicMock()
 
-    code = (
-        "from writeragent.scripting.units import run_units\n"
-        'result = run_units({"helper": "convert_quantity", "params": {"value":"10","from_unit":"m/s","to_unit":"km/h","output_style":"detailed"}}, None, {})\n'
-    )
+    code = 'from writeragent.scripting.units import run_units\nresult = run_units({"helper": "convert_quantity", "params": {"value":"10","from_unit":"m/s","to_unit":"km/h","output_style":"detailed"}}, None, {})\n'
     with patch("plugin.scripting.python_runner.is_writer", return_value=True):
-        mock_venv.return_value = {
-            "status": "ok",
-            "result": {"status": "ok", "helper": "convert_quantity", "formatted": "36 km/h", "text": "36 km/h"},
-        }
+        mock_venv.return_value = {"status": "ok", "result": {"status": "ok", "helper": "convert_quantity", "formatted": "36 km/h", "text": "36 km/h"}}
         outcome = execute_and_insert_result(ctx, doc, code)
 
     assert outcome["ok"] is True
@@ -262,15 +145,9 @@ def test_execute_and_insert_units_uses_body_params_not_header(mock_venv, mock_in
     ctx = MagicMock()
     doc = MagicMock()
 
-    code = (
-        "from writeragent.scripting.units import run_units\n"
-        'result = run_units({"helper": "convert_quantity", "params": {"value":"20","from_unit":"m/s","to_unit":"mm/h"}}, None, {})\n'
-    )
+    code = 'from writeragent.scripting.units import run_units\nresult = run_units({"helper": "convert_quantity", "params": {"value":"20","from_unit":"m/s","to_unit":"mm/h"}}, None, {})\n'
     with patch("plugin.scripting.python_runner.is_writer", return_value=True):
-        mock_venv.return_value = {
-            "status": "ok",
-            "result": {"status": "ok", "helper": "convert_quantity", "formatted": "72000000 millimeter / hour", "text": "72000000 millimeter / hour"},
-        }
+        mock_venv.return_value = {"status": "ok", "result": {"status": "ok", "helper": "convert_quantity", "formatted": "72000000 millimeter / hour", "text": "72000000 millimeter / hour"}}
         outcome = execute_and_insert_result(ctx, doc, code)
 
     assert outcome["ok"] is True
@@ -278,10 +155,7 @@ def test_execute_and_insert_units_uses_body_params_not_header(mock_venv, mock_in
     assert "millimeter" in mock_insert.call_args.args[2].get("formatted", "")
 
 
-@pytest.mark.parametrize(
-    ("folder", "expected"),
-    [("/docs/q", {"scoped_dir": "/docs/q"}), (None, None)],
-)
+@pytest.mark.parametrize(("folder", "expected"), [("/docs/q", {"scoped_dir": "/docs/q"}), (None, None)])
 def test_prepare_rps_calc_binds_document_folder(folder, expected):
     ctx = MagicMock()
     doc = MagicMock()

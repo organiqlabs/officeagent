@@ -15,28 +15,13 @@ from com.sun.star.text.TextContentAnchorType import AT_PARAGRAPH  # type: ignore
 from plugin.app import get_tools
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import pinned_writer_tool_context, with_native_doc
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    body_shape,
-    body_texts,
-    insert_named_table,
-    reject_all_changes,
-    reloaded_as,
-    review_mode,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, body_shape, body_texts, insert_named_table, reject_all_changes, reloaded_as, review_mode, seed_styled_body
 
 _FRAME_NAME = "Kept"
 _FRAME_TEXT = "Frame body"
 
 
-def _seed_list_with_frame(
-    doc: Any,
-    frame_slot: int,
-    *,
-    texts: Sequence[str] = ("One", "Two", "Three"),
-) -> None:
+def _seed_list_with_frame(doc: Any, frame_slot: int, *, texts: Sequence[str] = ("One", "Two", "Three")) -> None:
     seed_styled_body(doc, [("Standard", text) for text in texts])
     paras = body_paragraphs(doc.getText())
     for para in paras:
@@ -121,12 +106,7 @@ def test_selection_rewrite_to_fewer_paragraphs_keeps_frame_on_first(ctx: Any, do
     _seed_list_with_frame(doc, frame_slot=1)
     _select_all_list_items(doc, inset=0)
     tool_ctx = pinned_writer_tool_context(doc, ctx)
-    wrote = get_tools().execute(
-        "apply_content",
-        tool_ctx,
-        target="selection",
-        content="<p>Alpha</p><p>Beta</p>",
-    )
+    wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content="<p>Alpha</p><p>Beta</p>")
     assert wrote.get("status") == "ok", wrote
 
     _assert_kept_frame(doc, "Alpha")
@@ -229,12 +209,7 @@ def test_recorded_selection_and_range_writes_keep_at_para_frame_uno(ctx: Any, do
 
         _select_all_list_items(doc, inset=1)
         tool_ctx = pinned_writer_tool_context(doc, ctx)
-        wrote2 = get_tools().execute(
-            "apply_content",
-            tool_ctx,
-            target="selection",
-            content=read["content"].replace("Two", "Deux"),
-        )
+        wrote2 = get_tools().execute("apply_content", tool_ctx, target="selection", content=read["content"].replace("Two", "Deux"))
         assert wrote2.get("status") == "ok", wrote2
         accept_all_changes(doc, ctx)
         _assert_single_frame_text(doc, "Deux")
@@ -246,13 +221,7 @@ def test_recorded_selection_and_range_writes_keep_at_para_frame_uno(ctx: Any, do
     doc.setPropertyValue("RecordChanges", True)
     try:
         tool_ctx = pinned_writer_tool_context(doc, ctx)
-        wrote = get_tools().execute(
-            "apply_content",
-            tool_ctx,
-            target="search",
-            old_content="Two",
-            content='<p data-lo-style="Standard">Deux</p>',
-        )
+        wrote = get_tools().execute("apply_content", tool_ctx, target="search", old_content="Two", content='<p data-lo-style="Standard">Deux</p>')
         assert wrote.get("status") == "ok", wrote
         accept_all_changes(doc, ctx)
         _assert_single_frame_text(doc, "Deux")
@@ -265,12 +234,7 @@ def test_recorded_selection_and_range_writes_keep_at_para_frame_uno(ctx: Any, do
     try:
         _select_all_list_items(doc, inset=0)
         tool_ctx = pinned_writer_tool_context(doc, ctx)
-        wrote = get_tools().execute(
-            "apply_content",
-            tool_ctx,
-            target="selection",
-            content="<p>Alpha</p><p>Beta</p>",
-        )
+        wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content="<p>Alpha</p><p>Beta</p>")
         assert wrote.get("status") == "ok", wrote
         accept_all_changes(doc, ctx)
         _assert_single_frame_text(doc, "Beta")
@@ -283,12 +247,7 @@ def test_recorded_selection_and_range_writes_keep_at_para_frame_uno(ctx: Any, do
     try:
         _select_all_list_items(doc, inset=0)
         tool_ctx = pinned_writer_tool_context(doc, ctx)
-        wrote = get_tools().execute(
-            "apply_content",
-            tool_ctx,
-            target="selection",
-            content="Un\n\nDeux\n\nTrois",
-        )
+        wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content="Un\n\nDeux\n\nTrois")
         assert wrote.get("status") == "ok", wrote
         accept_all_changes(doc, ctx)
         _assert_single_frame_text(doc, "Deux")
@@ -300,10 +259,7 @@ def test_recorded_selection_and_range_writes_keep_at_para_frame_uno(ctx: Any, do
 @with_native_doc("writer", reuse=False)
 def test_recorded_selection_with_leading_table_keeps_frame_on_same_paragraph_uno(ctx: Any, doc: Any) -> None:
     """A table before a framed paragraph in a recorded selection must not shift the carried frame onto the next paragraph."""
-    seed_styled_body(
-        doc,
-        [("Standard", "Intro"), ("Standard", "Framed"), ("Standard", "Tail")],
-    )
+    seed_styled_body(doc, [("Standard", "Intro"), ("Standard", "Framed"), ("Standard", "Tail")])
     text = doc.getText()
     paras = body_paragraphs(text)
     insert_named_table(doc, "MidTbl", 1, 1, {"A1": "Cell"}, at=paras[1].getStart())
@@ -319,12 +275,7 @@ def test_recorded_selection_with_leading_table_keeps_frame_on_same_paragraph_uno
     try:
         _select(doc, 0, 0, 2, len("Tail"))
         tool_ctx = pinned_writer_tool_context(doc, ctx)
-        wrote = get_tools().execute(
-            "apply_content",
-            tool_ctx,
-            target="selection",
-            content="<p>Intro2</p><table><tr><td>Cell</td></tr></table><p>Framed2</p><p>Tail2</p>",
-        )
+        wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content="<p>Intro2</p><table><tr><td>Cell</td></tr></table><p>Framed2</p><p>Tail2</p>")
         assert wrote.get("status") == "ok", wrote
         accept_all_changes(doc, ctx)
         _assert_single_frame_text(doc, "Framed2")
@@ -333,10 +284,7 @@ def test_recorded_selection_with_leading_table_keeps_frame_on_same_paragraph_uno
 
 
 def _apply_recorded_table_over_framed_para(ctx: Any, doc: Any) -> None:
-    seed_styled_body(
-        doc,
-        [("Standard", "Pred"), ("Standard", "Framed"), ("Standard", "End")],
-    )
+    seed_styled_body(doc, [("Standard", "Pred"), ("Standard", "Framed"), ("Standard", "End")])
     text = doc.getText()
     paras = body_paragraphs(text)
     frame = doc.createInstance("com.sun.star.text.TextFrame")
@@ -349,12 +297,7 @@ def _apply_recorded_table_over_framed_para(ctx: Any, doc: Any) -> None:
     doc.setPropertyValue("RecordChanges", True)
     _select(doc, 1, 0, 1, len("Framed"))
     tool_ctx = pinned_writer_tool_context(doc, ctx)
-    wrote = get_tools().execute(
-        "apply_content",
-        tool_ctx,
-        target="selection",
-        content="<table><tr><td><p>Cell</p></td><td><p>B</p></td></tr></table>",
-    )
+    wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content="<table><tr><td><p>Cell</p></td><td><p>B</p></td></tr></table>")
     assert wrote.get("status") == "ok", wrote
 
 
@@ -389,22 +332,11 @@ def test_recorded_table_only_selection_restores_frame_on_reject_uno(ctx: Any, do
         doc.setPropertyValue("RecordChanges", False)
 
 
-_FRAMED_MIDDLE = [
-    ("Standard", "Pred"),
-    ("Standard", "Framed"),
-    ("Heading 2", "Middle"),
-    ("Standard", "End"),
-]
-_FRAMED_LAST = [
-    ("Standard", "Pred"),
-    ("Standard", "Framed"),
-    ("Heading 2", "Last"),
-]
+_FRAMED_MIDDLE = [("Standard", "Pred"), ("Standard", "Framed"), ("Heading 2", "Middle"), ("Standard", "End")]
+_FRAMED_LAST = [("Standard", "Pred"), ("Standard", "Framed"), ("Heading 2", "Last")]
 
 
-def _rewrite_after_carried_frame(
-    ctx: Any, doc: Any, paragraphs: Sequence[tuple[str, str]], next_html: str,
-) -> None:
+def _rewrite_after_carried_frame(ctx: Any, doc: Any, paragraphs: Sequence[tuple[str, str]], next_html: str) -> None:
     """Record a rewrite of the framed paragraph, then of the following one, with review Off."""
     seed_styled_body(doc, paragraphs)
     text = doc.getText()
@@ -422,12 +354,7 @@ def _rewrite_after_carried_frame(
             cur = text.createTextCursorByRange(anchors[idx][0])
             cur.gotoRange(anchors[idx][1], True)
             doc.getCurrentController().select(cur)
-            wrote = get_tools().execute(
-                "apply_content",
-                pinned_writer_tool_context(doc, ctx),
-                target="selection",
-                content=replacement,
-            )
+            wrote = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="selection", content=replacement)
             assert wrote.get("status") == "ok", wrote
 
 

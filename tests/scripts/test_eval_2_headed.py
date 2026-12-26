@@ -93,9 +93,7 @@ from eval_2_headed import (  # noqa: E402
 )
 
 
-def test_eval_env_overrides_apply_to_all_readers_without_touching_config(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_eval_env_overrides_apply_to_all_readers_without_touching_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.chatbot.smol_agent as smol_agent
     import plugin.chatbot.tool_loop as tool_loop
     import plugin.framework.config as config_mod
@@ -130,9 +128,7 @@ def test_eval_env_overrides_apply_to_all_readers_without_touching_config(
     assert config.stat().st_mtime_ns == before_mtime
 
 
-def test_eval_env_overrides_ignore_invalid_values(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_eval_env_overrides_ignore_invalid_values(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     import plugin.framework.config as config_mod
     import plugin.framework.eval_config_overrides as overrides_mod
 
@@ -153,9 +149,7 @@ def test_eval_env_overrides_ignore_invalid_values(
     assert len(caplog.records) == 2
 
 
-def test_config_runs_when_eval_config_overrides_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_runs_when_eval_config_overrides_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib
     import plugin.framework.config as config_mod
 
@@ -175,9 +169,7 @@ def test_config_runs_when_eval_config_overrides_missing(
         importlib.reload(config_mod)
 
 
-def test_build_eval_subprocess_env_preserves_caller_environ(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_build_eval_subprocess_env_preserves_caller_environ(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ENV_MAX_TOOL_ROUNDS, raising=False)
     monkeypatch.delenv(ENV_CHAT_MAX_TOKENS, raising=False)
     env = build_eval_subprocess_env(EVAL_2_GMP_MAX_TOOL_ROUNDS)
@@ -187,9 +179,7 @@ def test_build_eval_subprocess_env_preserves_caller_environ(
     assert ENV_CHAT_MAX_TOKENS not in os.environ
 
 
-def test_headed_main_passes_eval_env_to_soffice_without_touching_profile_config(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_headed_main_passes_eval_env_to_soffice_without_touching_profile_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     populated_profile = tmp_path / "lo_populated" / "user"
     empty_profile = tmp_path / "lo_empty" / "user"
     populated_profile.mkdir(parents=True)
@@ -208,27 +198,11 @@ def test_headed_main_passes_eval_env_to_soffice_without_touching_profile_config(
     monkeypatch.delenv(ENV_MAX_TOOL_ROUNDS, raising=False)
     monkeypatch.delenv(ENV_CHAT_MAX_TOKENS, raising=False)
     monkeypatch.setattr("eval_2_headed._soffice_is_running", lambda: False)
-    monkeypatch.setattr(
-        "eval_2_debug_log.lo_user_profile_dirs",
-        lambda: [populated_profile, empty_profile],
-    )
+    monkeypatch.setattr("eval_2_debug_log.lo_user_profile_dirs", lambda: [populated_profile, empty_profile])
     monkeypatch.setattr("eval_2_headed.launch_office_documents", _fake_launch_docs)
     monkeypatch.setattr("eval_2_headed._wait_for_finish", lambda rounds=50: None)
 
-    assert (
-        headed_main(
-            [
-                "--task",
-                TASK_REVERSE,
-                "--launch",
-                "--trial-dir",
-                str(trial_dir),
-                "--run-dir",
-                str(run_dir),
-            ]
-        )
-        == 0
-    )
+    assert headed_main(["--task", TASK_REVERSE, "--launch", "--trial-dir", str(trial_dir), "--run-dir", str(run_dir)]) == 0
     assert captured_env[ENV_MAX_TOOL_ROUNDS] == str(EVAL_2_GMP_MAX_TOOL_ROUNDS)
     assert captured_env[ENV_CHAT_MAX_TOKENS] == str(EVAL_2_CHAT_MAX_TOKENS)
     assert ENV_MAX_TOOL_ROUNDS not in os.environ
@@ -242,39 +216,28 @@ def test_headed_main_passes_eval_env_to_soffice_without_touching_profile_config(
     assert "until you quit it" in out
 
 
-def test_headed_main_refuses_launch_when_soffice_already_running(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_headed_main_refuses_launch_when_soffice_already_running(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr("eval_2_headed._soffice_is_running", lambda: True)
     assert headed_main(["--launch"]) == 1
     err = capsys.readouterr().err
     assert "close LibreOffice first" in err
 
 
-def test_headed_main_command_refuses_when_soffice_already_running(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_headed_main_command_refuses_when_soffice_already_running(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr("eval_2_headed._soffice_is_running", lambda: True)
     assert headed_main(["--", "soffice", "--calc", "workbook.ods"]) == 1
     assert "close LibreOffice first" in capsys.readouterr().err
 
 
-def test_headed_main_no_launch_prints_env_command(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_headed_main_no_launch_prints_env_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert headed_main(["--task", TASK_REVERSE]) == 0
     out = capsys.readouterr().out
     assert "quit LibreOffice first" in out
-    assert (
-        f"env {ENV_MAX_TOOL_ROUNDS}={EVAL_2_GMP_MAX_TOOL_ROUNDS} "
-        f"{ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS} soffice"
-    ) in out
+    assert (f"env {ENV_MAX_TOOL_ROUNDS}={EVAL_2_GMP_MAX_TOOL_ROUNDS} {ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS} soffice") in out
     assert "active in soffice" not in out
 
 
-def test_headed_main_launch_error_leaves_profile_config_untouched(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_headed_main_launch_error_leaves_profile_config_untouched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     profile = tmp_path / "lo_profile" / "user"
     profile.mkdir(parents=True)
     config = profile / "writeragent.json"
@@ -283,10 +246,7 @@ def test_headed_main_launch_error_leaves_profile_config_untouched(
     before_mtime = config.stat().st_mtime_ns
     monkeypatch.setattr("eval_2_headed._soffice_is_running", lambda: False)
     monkeypatch.setattr("eval_2_debug_log.lo_user_profile_dirs", lambda: [profile])
-    monkeypatch.setattr(
-        "eval_2_headed.find_afc_population_ods",
-        lambda: (_ for _ in ()).throw(FileNotFoundError("missing fixture")),
-    )
+    monkeypatch.setattr("eval_2_headed.find_afc_population_ods", lambda: (_ for _ in ()).throw(FileNotFoundError("missing fixture")))
     assert headed_main(["--launch"]) == 1
     assert "missing fixture" in capsys.readouterr().err
     assert config.read_bytes() == before_bytes
@@ -355,17 +315,7 @@ def test_default_eval2_trial_dir_is_tmp_subdir() -> None:
     assert default_dir.name == "writeragent-eval2-afc"
     assert default_dir.parent == tmp_root
 
-    tasks = (
-        TASK_TENANT,
-        TASK_CADAVER,
-        TASK_GMP,
-        TASK_WRITER_CALC,
-        TASK_CALC_PRIMARY,
-        TASK_REVERSE,
-        TASK_LONG,
-        TASK_DRAW,
-        TASK_PYTHON_SHAPES,
-    )
+    tasks = (TASK_TENANT, TASK_CADAVER, TASK_GMP, TASK_WRITER_CALC, TASK_CALC_PRIMARY, TASK_REVERSE, TASK_LONG, TASK_DRAW, TASK_PYTHON_SHAPES)
     dirs = [default_dir, *(default_eval2_trial_dir(task) for task in tasks)]
     assert all(path.parent == tmp_root for path in dirs)
     assert all(path.name.startswith("writeragent-eval2-") for path in dirs)
@@ -387,91 +337,20 @@ def test_task_max_tool_rounds_routes_by_task() -> None:
 _StageTrialFn = Callable[[Path], Path | tuple[Path, ...]]
 
 _STAGE_TRIAL_CASES: list[tuple[str, _StageTrialFn, Path, list[str], list[str]]] = [
-    (
-        "tenant",
-        stage_tenant_trial,
-        _TENANT_DIR,
-        [LETTER_ODT_NAME, SURVEY_XLSX_NAME, TENANT_MEMO_NAME],
-        [TENANT_MEMO_NAME],
-    ),
-    (
-        "cadaver",
-        stage_cadaver_trial,
-        _CADAVER_DIR,
-        [CADAVER_BUDGET_XLSX_NAME, CADAVER_PROPOSAL_NAME],
-        [CADAVER_PROPOSAL_NAME],
-    ),
-    (
-        "gmp",
-        stage_gmp_trial,
-        _GMP_DIR,
-        [GMP_COA_PDF_NAME, GMP_SPEC_ODT_NAME, GMP_FORM_ODG_NAME, GMP_MEMO_NAME],
-        [GMP_MEMO_NAME, GMP_FORM_ODG_NAME],
-    ),
-    (
-        "floorstand",
-        stage_floorstand_trial,
-        _FLOORSTAND_DIR,
-        [
-            FLOORSTAND_EMAIL_TRAIL_ODT_NAME,
-            FLOORSTAND_ORIG_ODS_NAME,
-            FLOORSTAND_MATRIX_ODS_NAME,
-            FLOORSTAND_BUDGET_ODS_NAME,
-            FLOORSTAND_EMAIL_NAME,
-        ],
-        [FLOORSTAND_EMAIL_NAME, FLOORSTAND_BUDGET_ODS_NAME],
-    ),
-    (
-        "calc_primary",
-        stage_calc_primary_trial,
-        _CALC_PRIMARY_DIR,
-        [RAW_DATA_ODS_NAME],
-        [RAW_DATA_ODS_NAME],
-    ),
-    (
-        "reverse_tenant",
-        stage_reverse_tenant_trial,
-        _REVERSE_DIR,
-        [CBA_EXCERPT_ODT_NAME, ROSTER_XLSX_NAME, THEATRE_CBA_ODS_NAME],
-        [THEATRE_CBA_ODS_NAME, CBA_EXCERPT_ODT_NAME],
-    ),
-    (
-        "long_writer",
-        stage_long_writer_trial,
-        _LONG_DIR,
-        [LONG_FACTS_ODT_NAME, LONG_DECISIONS_ODT_NAME, LONG_PACK_NAME],
-        [LONG_PACK_NAME],
-    ),
-    (
-        "draw_primary",
-        stage_draw_primary_trial,
-        _DRAW_DIR,
-        [DRAW_PRIMARY_ODG_NAME],
-        [DRAW_PRIMARY_ODG_NAME],
-    ),
-    (
-        "python_shapes_flag",
-        stage_python_shapes_flag_trial,
-        _PYTHON_SHAPES_DIR,
-        [PYTHON_SHAPES_ODT_NAME],
-        [PYTHON_SHAPES_ODT_NAME],
-    ),
+    ("tenant", stage_tenant_trial, _TENANT_DIR, [LETTER_ODT_NAME, SURVEY_XLSX_NAME, TENANT_MEMO_NAME], [TENANT_MEMO_NAME]),
+    ("cadaver", stage_cadaver_trial, _CADAVER_DIR, [CADAVER_BUDGET_XLSX_NAME, CADAVER_PROPOSAL_NAME], [CADAVER_PROPOSAL_NAME]),
+    ("gmp", stage_gmp_trial, _GMP_DIR, [GMP_COA_PDF_NAME, GMP_SPEC_ODT_NAME, GMP_FORM_ODG_NAME, GMP_MEMO_NAME], [GMP_MEMO_NAME, GMP_FORM_ODG_NAME]),
+    ("floorstand", stage_floorstand_trial, _FLOORSTAND_DIR, [FLOORSTAND_EMAIL_TRAIL_ODT_NAME, FLOORSTAND_ORIG_ODS_NAME, FLOORSTAND_MATRIX_ODS_NAME, FLOORSTAND_BUDGET_ODS_NAME, FLOORSTAND_EMAIL_NAME], [FLOORSTAND_EMAIL_NAME, FLOORSTAND_BUDGET_ODS_NAME]),
+    ("calc_primary", stage_calc_primary_trial, _CALC_PRIMARY_DIR, [RAW_DATA_ODS_NAME], [RAW_DATA_ODS_NAME]),
+    ("reverse_tenant", stage_reverse_tenant_trial, _REVERSE_DIR, [CBA_EXCERPT_ODT_NAME, ROSTER_XLSX_NAME, THEATRE_CBA_ODS_NAME], [THEATRE_CBA_ODS_NAME, CBA_EXCERPT_ODT_NAME]),
+    ("long_writer", stage_long_writer_trial, _LONG_DIR, [LONG_FACTS_ODT_NAME, LONG_DECISIONS_ODT_NAME, LONG_PACK_NAME], [LONG_PACK_NAME]),
+    ("draw_primary", stage_draw_primary_trial, _DRAW_DIR, [DRAW_PRIMARY_ODG_NAME], [DRAW_PRIMARY_ODG_NAME]),
+    ("python_shapes_flag", stage_python_shapes_flag_trial, _PYTHON_SHAPES_DIR, [PYTHON_SHAPES_ODT_NAME], [PYTHON_SHAPES_ODT_NAME]),
 ]
 
 
-@pytest.mark.parametrize(
-    ("stage_fn", "expected_names", "expected_returns"),
-    [
-        pytest.param(fn, names, returns, id=case_id)
-        for case_id, fn, _task_dir, names, returns in _STAGE_TRIAL_CASES
-    ],
-)
-def test_stage_trial_contains_only_expected_files(
-    tmp_path: Path,
-    stage_fn: _StageTrialFn,
-    expected_names: list[str],
-    expected_returns: list[str],
-) -> None:
+@pytest.mark.parametrize(("stage_fn", "expected_names", "expected_returns"), [pytest.param(fn, names, returns, id=case_id) for case_id, fn, _task_dir, names, returns in _STAGE_TRIAL_CASES])
+def test_stage_trial_contains_only_expected_files(tmp_path: Path, stage_fn: _StageTrialFn, expected_names: list[str], expected_returns: list[str]) -> None:
     dest = tmp_path / "trial"
     dest.mkdir()
     (dest / "prompt.writeragent.txt").write_text("PROMPT-LEAK", encoding="utf-8")
@@ -484,13 +363,7 @@ def test_stage_trial_contains_only_expected_files(
     assert all(p.is_file() for p in returned)
 
 
-@pytest.mark.parametrize(
-    ("stage_fn", "task_dir"),
-    [
-        pytest.param(fn, task_dir, id=case_id)
-        for case_id, fn, task_dir, _names, _returns in _STAGE_TRIAL_CASES
-    ],
-)
+@pytest.mark.parametrize(("stage_fn", "task_dir"), [pytest.param(fn, task_dir, id=case_id) for case_id, fn, task_dir, _names, _returns in _STAGE_TRIAL_CASES])
 def test_stage_trial_refuses_real_task_dir(stage_fn: _StageTrialFn, task_dir: Path) -> None:
     with pytest.raises(ValueError, match="protected"):
         stage_fn(task_dir)
@@ -506,9 +379,7 @@ def test_default_eval2_run_dir_uses_task_runs_stamp() -> None:
     assert task_doc_dir(TASK_AFC) == _AFC_DIR
 
 
-def test_launch_exit_snapshots_debug_log_into_run_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_launch_exit_snapshots_debug_log_into_run_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     live = tmp_path / "profile" / DEBUG_LOG_FILENAME
     live.parent.mkdir()
     live.write_text("Tool loop round 1: sending\n", encoding="utf-8")
@@ -518,37 +389,21 @@ def test_launch_exit_snapshots_debug_log_into_run_dir(
     monkeypatch.setattr("eval_2_debug_log.debug_log_candidates", lambda: [live])
     monkeypatch.setattr("eval_2_headed.launch_calc", lambda fixture, **_kw: None)
     monkeypatch.setattr("eval_2_headed._wait_for_finish", lambda rounds=50: None)
-    assert headed_main([
-        "--launch",
-        "--trial-dir",
-        str(trial_dir),
-        "--run-dir",
-        str(run_dir),
-    ]) == 0
+    assert headed_main(["--launch", "--trial-dir", str(trial_dir), "--run-dir", str(run_dir)]) == 0
     dest = run_dir / DEBUG_LOG_FILENAME
     assert dest.is_file()
     assert dest.read_text(encoding="utf-8") == "Tool loop round 1: sending\n"
     assert "Eval env overrides for soffice:" in capsys.readouterr().out
 
 
-def test_python_shapes_launch_copies_odt_into_stamp(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_python_shapes_launch_copies_odt_into_stamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     run_dir = tmp_path / "runs" / "stamp"
     trial_dir = tmp_path / "trial"
     monkeypatch.setattr("eval_2_headed._soffice_is_running", lambda: False)
     monkeypatch.setattr("eval_2_debug_log.debug_log_candidates", lambda: [tmp_path / "absent.log"])
     monkeypatch.setattr("eval_2_headed.launch_office", lambda mode, fixture, **_kw: None)
     monkeypatch.setattr("eval_2_headed._wait_for_finish", lambda rounds=50: None)
-    assert headed_main([
-        "--task",
-        TASK_PYTHON_SHAPES,
-        "--launch",
-        "--trial-dir",
-        str(trial_dir),
-        "--run-dir",
-        str(run_dir),
-    ]) == 0
+    assert headed_main(["--task", TASK_PYTHON_SHAPES, "--launch", "--trial-dir", str(trial_dir), "--run-dir", str(run_dir)]) == 0
     staged = trial_dir / PYTHON_SHAPES_ODT_NAME
     stamped = run_dir / PYTHON_SHAPES_STAMP_ODT
     assert staged.is_file()
@@ -557,9 +412,7 @@ def test_python_shapes_launch_copies_odt_into_stamp(
     assert f"Saved {PYTHON_SHAPES_ODT_NAME}" in capsys.readouterr().out
 
 
-def test_launch_exit_warns_when_debug_log_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_launch_exit_warns_when_debug_log_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     missing = tmp_path / "absent.log"
     run_dir = tmp_path / "runs" / "stamp"
     trial_dir = tmp_path / "trial"
@@ -567,46 +420,26 @@ def test_launch_exit_warns_when_debug_log_missing(
     monkeypatch.setattr("eval_2_debug_log.debug_log_candidates", lambda: [missing])
     monkeypatch.setattr("eval_2_headed.launch_calc", lambda fixture, **_kw: None)
     monkeypatch.setattr("eval_2_headed._wait_for_finish", lambda rounds=50: None)
-    assert headed_main([
-        "--launch",
-        "--trial-dir",
-        str(trial_dir),
-        "--run-dir",
-        str(run_dir),
-    ]) == 0
+    assert headed_main(["--launch", "--trial-dir", str(trial_dir), "--run-dir", str(run_dir)]) == 0
     assert not (run_dir / DEBUG_LOG_FILENAME).exists()
     captured = capsys.readouterr()
     assert "Warning:" in captured.err
     assert "Eval env overrides for soffice:" in captured.out
 
 
-def test_headed_main_fails_when_soffice_missing_on_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_headed_main_fails_when_soffice_missing_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     waited: list[int] = []
     monkeypatch.setattr(eval_2_headed, "_soffice_is_running", lambda: False)
     monkeypatch.setattr(eval_2_headed.shutil, "which", lambda _name: None)
     monkeypatch.setattr(eval_2_headed, "_wait_for_finish", lambda rounds=50: waited.append(rounds))
-    rc = headed_main([
-        "--launch",
-        "--trial-dir",
-        str(tmp_path / "trial"),
-        "--run-dir",
-        str(tmp_path / "run"),
-    ])
+    rc = headed_main(["--launch", "--trial-dir", str(tmp_path / "trial"), "--run-dir", str(tmp_path / "run")])
     assert rc == 1
     assert waited == []
     assert "soffice not on PATH" in capsys.readouterr().err
 
 
-def test_soffice_is_running_detects_macos_process_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        lo_kill,
-        "_processes",
-        lambda: [(4242, "soffice", ["/Applications/LibreOffice.app/Contents/MacOS/soffice"])],
-    )
+def test_soffice_is_running_detects_macos_process_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lo_kill, "_processes", lambda: [(4242, "soffice", ["/Applications/LibreOffice.app/Contents/MacOS/soffice"])])
     assert eval_2_headed._soffice_is_running() is True
     monkeypatch.setattr(lo_kill, "_processes", lambda: [])
     assert eval_2_headed._soffice_is_running() is False

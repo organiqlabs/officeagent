@@ -53,13 +53,7 @@ def test_calc_reuse_next_test_sees_empty_sheet(ctx, doc):
 def test_writer_reuse_writes_then_leaves_dirt(ctx, doc):
     from plugin.writer.html_insert import insert_content_at_position
 
-    insert_content_at_position(
-        doc,
-        ctx,
-        '<h2 style="font-size: 14pt; font-weight: bold;">SECTION HEADING</h2>'
-        '<p>Body paragraph text.</p>',
-        "end",
-    )
+    insert_content_at_position(doc, ctx, '<h2 style="font-size: 14pt; font-weight: bold;">SECTION HEADING</h2><p>Body paragraph text.</p>', "end")
     _writer_uids.append(_runtime_uid(doc))
 
 
@@ -148,13 +142,7 @@ def test_writer_pool_reset_builds_no_fixed_pitch_font_styles(ctx, doc):
 def test_writer_default_reuse_writes_then_leaves_dirt(ctx, doc):
     from plugin.writer.html_insert import insert_content_at_position
 
-    insert_content_at_position(
-        doc,
-        ctx,
-        '<h2 style="font-size: 14pt; font-weight: bold;">SECTION HEADING</h2>'
-        '<p>Body paragraph text.</p>',
-        "end",
-    )
+    insert_content_at_position(doc, ctx, '<h2 style="font-size: 14pt; font-weight: bold;">SECTION HEADING</h2><p>Body paragraph text.</p>', "end")
     _writer_uids.append(_runtime_uid(doc))
 
 

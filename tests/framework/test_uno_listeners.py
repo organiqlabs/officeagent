@@ -32,8 +32,10 @@ from plugin.framework.uno_listeners import (
 )
 from plugin.tests.testing_utils import DisposedException
 
+
 def test_catch_and_log_decorator(caplog):
     """Verify that @_catch_and_log swallows and logs unhandled exceptions."""
+
     class DummyListener:
         @_catch_and_log
         def someMethod(self, ev):
@@ -97,11 +99,7 @@ def test_base_close_listener_dispatches_query_closing_and_reraises_veto():
 def test_base_listener_dispatches_callback(base_cls, uno_method: str, hook_name: str):
     """Verify UNO listener methods invoke the matching subclass hook with the event."""
     received = []
-    sub_cls = type(
-        f"My{base_cls.__name__}",
-        (base_cls,),
-        {hook_name: lambda self, ev: received.append(ev)},
-    )
+    sub_cls = type(f"My{base_cls.__name__}", (base_cls,), {hook_name: lambda self, ev: received.append(ev)})
     listener = sub_cls()
     ev = MagicMock()
     getattr(listener, uno_method)(ev)
@@ -234,14 +232,7 @@ def test_listener_boundary_is_not_an_exception():
     assert not issubclass(ListenerBoundary, Exception)
 
 
-@pytest.mark.parametrize(
-    ("base_cls", "uno_method", "hook_name"),
-    [
-        (BaseActionListener, "actionPerformed", "on_action_performed"),
-        (BaseMouseClickHandler, "mousePressed", "on_mouse_pressed"),
-        (BaseKeyHandler, "keyPressed", "on_key_pressed"),
-    ],
-)
+@pytest.mark.parametrize(("base_cls", "uno_method", "hook_name"), [(BaseActionListener, "actionPerformed", "on_action_performed"), (BaseMouseClickHandler, "mousePressed", "on_mouse_pressed"), (BaseKeyHandler, "keyPressed", "on_key_pressed")])
 def test_thread_violation_raises_listener_boundary(base_cls, uno_method: str, hook_name: str) -> None:
     def boom(self, ev):
         raise _thread_violation()
@@ -375,25 +366,12 @@ def test_veto_valueerror_is_the_original_type():
     raise AssertionError("CloseVetoException(ValueError) was swallowed")
 
 
-@pytest.mark.parametrize(
-    ("base_cls", "uno_methods", "expected"),
-    [
-        (BaseMouseClickHandler, ("mousePressed", "mouseReleased"), False),
-        (BaseKeyHandler, ("keyPressed", "keyReleased"), False),
-        (BaseMouseListener, ("mousePressed",), None),
-    ],
-)
-def test_unannotated_override_returns_fallback(
-    base_cls, uno_methods: tuple[str, ...], expected: object
-) -> None:
+@pytest.mark.parametrize(("base_cls", "uno_methods", "expected"), [(BaseMouseClickHandler, ("mousePressed", "mouseReleased"), False), (BaseKeyHandler, ("keyPressed", "keyReleased"), False), (BaseMouseListener, ("mousePressed",), None)])
+def test_unannotated_override_returns_fallback(base_cls, uno_methods: tuple[str, ...], expected: object) -> None:
     def boom(self, e):
         raise RuntimeError("override failed")
 
-    sub_cls = type(
-        f"Unannotated{base_cls.__name__}",
-        (base_cls,),
-        {name: boom for name in uno_methods},
-    )
+    sub_cls = type(f"Unannotated{base_cls.__name__}", (base_cls,), {name: boom for name in uno_methods})
     instance = sub_cls()
     for method in uno_methods:
         assert getattr(instance, method)(MagicMock()) is expected
@@ -416,6 +394,7 @@ def test_key_handler_failure_returns_false() -> None:
 
 def test_new_wrapped_callback_is_applied_to_overrides():
     """Subclass overriding a custom @_catch_and_log method is dynamically wrapped."""
+
     class BaseExtra(BaseListener):
         @_catch_and_log
         def extraPing(self, ev):
@@ -443,9 +422,7 @@ def test_install_view_doc_listener() -> None:
     registered: list[Any] = []
     listener = install_view_doc_listener(ctx, registered.append, "test_listener")
     assert listener is not None
-    smgr.createInstanceWithContext.assert_called_once_with(
-        "com.sun.star.frame.GlobalEventBroadcaster", ctx
-    )
+    smgr.createInstanceWithContext.assert_called_once_with("com.sun.star.frame.GlobalEventBroadcaster", ctx)
     broadcaster.addDocumentEventListener.assert_called_once_with(listener)
 
     # Irrelevant event is ignored
@@ -488,12 +465,7 @@ def test_install_view_doc_listener_on_unload() -> None:
     ctx.getServiceManager.return_value.createInstanceWithContext.return_value = broadcaster
 
     unloaded: list[Any] = []
-    listener = install_view_doc_listener(
-        ctx,
-        lambda c: None,
-        "test_unload",
-        on_unload=unloaded.append,
-    )
+    listener = install_view_doc_listener(ctx, lambda c: None, "test_unload", on_unload=unloaded.append)
     assert listener is not None
 
     # Callback receives Event.Source when ViewController is absent
@@ -580,14 +552,12 @@ def test_listener_parent_table_covers_every_stub() -> None:
     assert ul._dummy_parent_name("_XEventListenerParent") == "_DummyEventListener"
     assert ul._dummy_parent_name("_XMouseClickHandlerParent") == "_DummyMouseClickHandler"
     if not ul.HAVE_UNO:
-        assert all(
-            stub.__name__ == ul._dummy_parent_name(name)
-            for stub, name in zip(stubs, ul._LISTENER_PARENTS, strict=True)
-        )
+        assert all(stub.__name__ == ul._dummy_parent_name(name) for stub, name in zip(stubs, ul._LISTENER_PARENTS, strict=True))
 
 
 def test_base_modify_listener():
     """Verify modify listener invokes the correct subclass callback and catches exceptions."""
+
     class MyModifyListener(BaseModifyListener):
         def __init__(self):
             super().__init__()
@@ -615,6 +585,7 @@ def test_base_modify_listener():
 
 def test_base_terminate_listener():
     """Verify terminate listener invokes callbacks and preserves veto exceptions."""
+
     class MyTerminateListener(BaseTerminateListener):
         def __init__(self):
             super().__init__()

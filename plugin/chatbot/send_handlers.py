@@ -16,15 +16,7 @@ from typing import Any, Callable
 from plugin.framework.i18n import _
 from plugin.framework.stream_batch import StreamQueueKind
 from plugin.framework.async_stream import StreamQueue, defer_until_drain_done, run_async_worker_with_drain
-from plugin.framework.errors import (
-    AgentParsingError,
-    BlockingWaitStopped,
-    best_effort,
-    format_error_for_display,
-    format_error_payload,
-    is_disposal,
-    suppress_disposed,
-)
+from plugin.framework.errors import AgentParsingError, BlockingWaitStopped, best_effort, format_error_for_display, format_error_payload, is_disposal, suppress_disposed
 from plugin.framework.config import get_config
 from plugin.framework.config_schema import DEFAULT_IMAGE_BASE_SIZE, as_bool
 from plugin.framework.prompts import get_core_directives_for_type
@@ -49,11 +41,7 @@ from plugin.chatbot.tool_loop_actions import (
     finalize_sidebar_assistant_response,
     show_inline_approval,
 )
-from plugin.chatbot.chat_sidebar_mode import (
-    CHAT_MODE_WEB_RESEARCH,
-    require_sidebar_mode,
-    sidebar_mode,
-)
+from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_WEB_RESEARCH, require_sidebar_mode, sidebar_mode
 from plugin.chatbot.dialogs import show_approval_dialog
 from plugin.framework.model_lru import update_lru_history
 from plugin.framework.tool import ToolContext
@@ -84,13 +72,7 @@ def _tool_result_dict(res: Any, tool_label: str = "web search", doc_type: str = 
     return format_error_payload(parsed_err)
 
 
-def dispatch_sidebar_send(
-    panel: Any,
-    sidebar_mode_key: str,
-    query_text: str,
-    model: Any,
-    doc_type_label: str,
-) -> bool:
+def dispatch_sidebar_send(panel: Any, sidebar_mode_key: str, query_text: str, model: Any, doc_type_label: str) -> bool:
     mode = sidebar_mode(sidebar_mode_key)
     if mode is None or mode.kind == "chat":
         return False
@@ -147,15 +129,7 @@ class SendHandlersMixin:
         if panel is not None:
             self._panel = panel
 
-    def _run_unified_worker_drain_loop(
-        self,
-        q: StreamQueue,
-        worker_fn: Callable[[], None],
-        handler_type: str,
-        show_thinking: bool = True,
-        on_approval_callback: Callable[[Any], None] | None = None,
-        on_finished: Callable[[], None] | None = None,
-    ) -> None:
+    def _run_unified_worker_drain_loop(self, q: StreamQueue, worker_fn: Callable[[], None], handler_type: str, show_thinking: bool = True, on_approval_callback: Callable[[Any], None] | None = None, on_finished: Callable[[], None] | None = None) -> None:
         status = "starting"
         agent_parts: list[str] = []
 
@@ -239,20 +213,9 @@ class SendHandlersMixin:
         try:
             # worker_fn closes over StreamQueue. Putting on a different object
             # would miss terminal items and drain would queue a second STREAM_DONE.
-            run_async_worker_with_drain(
-                self._panel.ctx,
-                lambda _q: worker_fn(),
-                apply_chunk,
-                on_stream_done,
-                on_error,
-                on_status_fn=self._panel._set_status,
-                cancel=self._panel._send_cancellation,
-                on_stopped_fn=on_stopped,
-                name="chatbot-send-handler",
-                q=q,
-                on_approval_required=on_approval_callback,
-            )
+            run_async_worker_with_drain(self._panel.ctx, lambda _q: worker_fn(), apply_chunk, on_stream_done, on_error, on_status_fn=self._panel._set_status, cancel=self._panel._send_cancellation, on_stopped_fn=on_stopped, name="chatbot-send-handler", q=q, on_approval_required=on_approval_callback)
         finally:
+
             def _drain_epilogue() -> None:
                 # Workers that outlive the drain must not enqueue. The send
                 # drain drops ``_turn`` after it has read the reply to speak.
@@ -457,13 +420,7 @@ class SendHandlersMixin:
                 # ACP session/new cannot attach per-request headers; when MCP is off or down the
                 # model still gets full_manual but has no in-chat hint that edits require the server.
                 if mcp_url is None:
-                    turn.put((
-                        StreamQueueKind.STATUS,
-                        _(
-                            "MCP server is off: LibreOffice edits from this agent require the MCP server. "
-                            "Enable it in Settings → MCP → Enable MCP Server."
-                        ),
-                    ))
+                    turn.put((StreamQueueKind.STATUS, _("MCP server is off: LibreOffice edits from this agent require the MCP server. Enable it in Settings → MCP → Enable MCP Server.")))
 
                 mcp_instructions = ""
                 if mcp_url:
@@ -563,6 +520,7 @@ class SendHandlersMixin:
 
         def run_search() -> None:
             try:
+
                 def status_cb(msg: str) -> None:
                     turn.put((StreamQueueKind.STATUS, msg))
 
@@ -577,21 +535,26 @@ class SendHandlersMixin:
                 # run_search runs on the chatbot-send-handler worker;
                 # get_ctx() is main-thread-only. Panel bootstrap ctx matches
                 # tool_loop.execute_fn (async tools marshal UNO reads themselves).
-                tctx = ToolContext(doc=model, ctx=self._panel.ctx, doc_type=doc_type, services=get_tools().services, caller="chat", status_callback=status_cb, append_thinking_callback=thinking_cb, approval_callback=inline_approval_callback(turn, cancel_scope) if as_bool(get_config("chatbot.prompt_for_web_research")) else None, chat_append_callback=chat_append_cb, send_cancellation=cancel_scope, uno_services_supported=self._panel.cached_uno_services)
+                tctx = ToolContext(
+                    doc=model,
+                    ctx=self._panel.ctx,
+                    doc_type=doc_type,
+                    services=get_tools().services,
+                    caller="chat",
+                    status_callback=status_cb,
+                    append_thinking_callback=thinking_cb,
+                    approval_callback=inline_approval_callback(turn, cancel_scope) if as_bool(get_config("chatbot.prompt_for_web_research")) else None,
+                    chat_append_callback=chat_append_cb,
+                    send_cancellation=cancel_scope,
+                    uno_services_supported=self._panel.cached_uno_services,
+                )
 
                 extra_args: dict[str, Any] = {}
                 if spec.extra_kwarg and spec.extra_attr:
                     val = getattr(self._panel, spec.extra_attr, None)
                     extra_args[spec.extra_kwarg] = (val or "") if spec.extra_attr == "_mode_topic" else val
 
-                res = get_tools().execute(
-                    spec.tool_name,
-                    tctx,
-                    bypass_thread_guard=False,
-                    query=query_text,
-                    history_text=history_text,
-                    **extra_args,
-                )
+                res = get_tools().execute(spec.tool_name, tctx, bypass_thread_guard=False, query=query_text, history_text=history_text, **extra_args)
 
                 data = _tool_result_dict(res, spec.tool_label, doc_type)
 
@@ -611,11 +574,7 @@ class SendHandlersMixin:
                     raw = data.get("result") or _(spec.finish_msgid)
                     if not isinstance(raw, str):
                         raw = str(raw)
-                    done_payload: dict[str, Any] = {
-                        "mode_finished": spec.key,
-                        "spec_saved": bool(data.get("spec_saved", False)) if spec.tracks_spec_saved else False,
-                        "assistant_content": raw,
-                    }
+                    done_payload: dict[str, Any] = {"mode_finished": spec.key, "spec_saved": bool(data.get("spec_saved", False)) if spec.tracks_spec_saved else False, "assistant_content": raw}
                     turn.put((StreamQueueKind.CHUNK, raw + "\n"))
                     turn.put((StreamQueueKind.STREAM_DONE, done_payload))
                 else:

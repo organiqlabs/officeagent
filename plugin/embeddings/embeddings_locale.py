@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Document and run-level BCP-47 locale for embeddings prose sentence breaking (no UNO)."""
+
 from __future__ import annotations
 
 import logging
@@ -344,27 +345,14 @@ def _locale_runs_from_merged_pieces(merged: list[tuple[str, str | None]], fallba
             continue
         if not full_text[start:end].strip():
             continue
-        runs.append(
-            LocaleTextRun(
-                char_start=start - lead,
-                char_end=end - lead,
-                locale_bcp47=locale or fallback,
-            )
-        )
+        runs.append(LocaleTextRun(char_start=start - lead, char_end=end - lead, locale_bcp47=locale or fallback))
 
     if not runs:
         return [LocaleTextRun(char_start=0, char_end=len(passage), locale_bcp47=fallback)]
     return runs
 
 
-def _odf_collect_text_and_locale(
-    el: Element,
-    *,
-    style_map: dict[str, str],
-    paragraph_style: str | None,
-    doc_default: str | None,
-    inherited_locale: str | None,
-) -> list[tuple[str, str | None]]:
+def _odf_collect_text_and_locale(el: Element, *, style_map: dict[str, str], paragraph_style: str | None, doc_default: str | None, inherited_locale: str | None) -> list[tuple[str, str | None]]:
     """Return ``(text, locale)`` pieces from one ODF subtree (may recurse into spans)."""
     tag = el.tag
     if tag == f"{TEXT_NS}note-body":
@@ -387,15 +375,7 @@ def _odf_collect_text_and_locale(
 
     pieces: list[tuple[str, str | None]] = [(el.text, current_locale)] if el.text and tag not in _ODF_PARAGRAPH_TAGS else []
     for child in el:
-        pieces.extend(
-            _odf_collect_text_and_locale(
-                child,
-                style_map=style_map,
-                paragraph_style=paragraph_style,
-                doc_default=doc_default,
-                inherited_locale=current_locale,
-            )
-        )
+        pieces.extend(_odf_collect_text_and_locale(child, style_map=style_map, paragraph_style=paragraph_style, doc_default=doc_default, inherited_locale=current_locale))
         if child.tail:
             pieces.append((child.tail, current_locale))
     return pieces
@@ -409,27 +389,14 @@ def _odf_paragraph_to_passage_and_runs(p_el: Element, *, style_map: dict[str, st
     if p_el.text:
         pieces.append((p_el.text, para_locale))
     for child in p_el:
-        pieces.extend(
-            _odf_collect_text_and_locale(
-                child,
-                style_map=style_map,
-                paragraph_style=paragraph_style,
-                doc_default=doc_default,
-                inherited_locale=para_locale,
-            )
-        )
+        pieces.extend(_odf_collect_text_and_locale(child, style_map=style_map, paragraph_style=paragraph_style, doc_default=doc_default, inherited_locale=para_locale))
         if child.tail:
             pieces.append((child.tail, para_locale))
 
     return _passage_and_runs_from_merged_pieces(_merge_locale_text_pieces(pieces), para_locale or doc_default)
 
 
-def _odf_paragraph_runs_from_roots(
-    content_root: Element,
-    *,
-    styles_root: Element | None,
-    doc_default: str | None,
-) -> list[tuple[str, list[LocaleTextRun]]]:
+def _odf_paragraph_runs_from_roots(content_root: Element, *, styles_root: Element | None, doc_default: str | None) -> list[tuple[str, list[LocaleTextRun]]]:
     style_map = load_odf_style_locale_map(styles_root, content_root)
     paragraphs: list[tuple[str, list[LocaleTextRun]]] = []
     for p_el in _odf_body_paragraphs(content_root):
@@ -520,12 +487,7 @@ def _docx_current_runs(el: Element) -> Iterator[Element]:
             yield from _docx_current_runs(child)
 
 
-def _docx_paragraph_runs_from_document(
-    document_root: Element,
-    *,
-    style_map: dict[str, str],
-    doc_default: str | None,
-) -> list[tuple[str, list[LocaleTextRun]]]:
+def _docx_paragraph_runs_from_document(document_root: Element, *, style_map: dict[str, str], doc_default: str | None) -> list[tuple[str, list[LocaleTextRun]]]:
     paragraphs: list[tuple[str, list[LocaleTextRun]]] = []
     for p_el in _docx_current_paragraphs(document_root):
         p_pr = p_el.find(f"{W_NS}pPr")
@@ -569,12 +531,4 @@ def extract_docx_paragraph_runs(path: str) -> list[tuple[str, list[LocaleTextRun
     return []
 
 
-__all__ = [
-    "LocaleTextRun",
-    "extract_docx_paragraph_runs",
-    "extract_odf_paragraph_runs",
-    "load_docx_style_locale_map",
-    "load_odf_style_locale_map",
-    "locale_runs_for_plain_passage",
-    "resolve_document_locale_bcp47",
-]
+__all__ = ["LocaleTextRun", "extract_docx_paragraph_runs", "extract_odf_paragraph_runs", "load_docx_style_locale_map", "load_odf_style_locale_map", "locale_runs_for_plain_passage", "resolve_document_locale_bcp47"]

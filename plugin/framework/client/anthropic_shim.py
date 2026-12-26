@@ -14,13 +14,7 @@ from plugin.framework.errors import NetworkError
 from plugin.framework.i18n import _
 from plugin.framework.url_utils import is_http_url
 from .shim_helpers import dict_parts, is_snapshot_block, normalize_usage, system_text, annotate_anthropic_cache, fold_trailing_user_message, split_snapshot_text, tool_call_delta
-from .base_provider_shim import (
-    OUR_EFFORTS,
-    BaseProviderShim,
-    coerce_raw_b64,
-    effort_payload,
-    inline_image_mime,
-)
+from .base_provider_shim import OUR_EFFORTS, BaseProviderShim, coerce_raw_b64, effort_payload, inline_image_mime
 
 log = logging.getLogger(__name__)
 
@@ -255,30 +249,14 @@ def _convert_messages(messages: list[dict[str, Any]]) -> tuple[str, list[dict[st
 
 # OpenAI-style finish_reason values the tool loop already understands.
 # Unknown Anthropic reasons pass through so a new API value is not hidden.
-_ANTHROPIC_FINISH_REASONS = {
-    "end_turn": "stop",
-    "stop_sequence": "stop",
-    "tool_use": "tool_calls",
-    "max_tokens": "length",
-    "refusal": "content_filter",
-}
+_ANTHROPIC_FINISH_REASONS = {"end_turn": "stop", "stop_sequence": "stop", "tool_use": "tool_calls", "max_tokens": "length", "refusal": "content_filter"}
 
 # Older models that reject thinking {"type": "adaptive"} with HTTP 400 ("adaptive thinking is
 # not supported on this model"). Exists only for these legacy models and can be deleted once
 # they are dropped; every model after Claude Opus 4.5 accepts adaptive.
 # https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting
 # IDs: https://platform.claude.com/docs/en/about-claude/model-deprecations
-_NO_ADAPTIVE_THINKING = (
-    "claude-3-",
-    "claude-opus-4-0",
-    "claude-opus-4-2025",
-    "claude-sonnet-4-0",
-    "claude-sonnet-4-2025",
-    "claude-opus-4-1",
-    "claude-opus-4-5",
-    "claude-sonnet-4-5",
-    "claude-haiku-4-5",
-)
+_NO_ADAPTIVE_THINKING = ("claude-3-", "claude-opus-4-0", "claude-opus-4-2025", "claude-sonnet-4-0", "claude-sonnet-4-2025", "claude-opus-4-1", "claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5")
 
 
 def _map_anthropic_finish_reason(reason: Any) -> str | None:

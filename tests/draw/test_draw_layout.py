@@ -3,11 +3,7 @@
 
 import pytest
 
-from plugin.draw.layout import (
-    align_boxes,
-    diagram_node_boxes,
-    distribute_boxes,
-)
+from plugin.draw.layout import align_boxes, diagram_node_boxes, distribute_boxes
 
 
 @pytest.mark.parametrize(

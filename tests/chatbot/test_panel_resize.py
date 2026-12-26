@@ -12,12 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.panel_resize import (
-    PanelResizeListener,
-    column_right_margin,
-    compute_chat_panel_layout,
-    fit_snapshot_min_heights,
-)
+from plugin.chatbot.panel_resize import PanelResizeListener, column_right_margin, compute_chat_panel_layout, fit_snapshot_min_heights
 from tests.harness.strip_bundle import skip_if_release_build
 
 
@@ -136,17 +131,15 @@ class TestComputeChatPanelLayout:
         for name, rect in layouts.items():
             assert rect.x + rect.width <= right, name
 
-
     def test_hidpi_mapped_positions_do_not_overflow(self):
         # 3x AppFont mapping: Clear X sits past a 400px column unless we move X.
-        snapshot = {
-            name: (x * 3, y * 3, w * 3, h * 3) for name, (x, y, w, h) in _xdl_snapshot().items()
-        }
+        snapshot = {name: (x * 3, y * 3, w * 3, h * 3) for name, (x, y, w, h) in _xdl_snapshot().items()}
         layouts = compute_chat_panel_layout(400, 900, snapshot)
         right = 400 - 4
         for name, rect in layouts.items():
             assert rect.x >= 0, name
             assert rect.x + rect.width <= right, name
+
 
 class TestPanelResizeListenerIntegration:
     def test_disposing_runs_callback_without_removing_listener(self):
@@ -184,10 +177,7 @@ class TestPanelResizeListenerIntegration:
 
     @pytest.mark.parametrize("text_len", [0, 10])
     def test_listener_applies_layout_and_syncs_rich_control(self, text_len):
-        controls = {
-            name: _mock_control(x, y, w, h)
-            for name, (x, y, w, h) in _xdl_snapshot().items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in _xdl_snapshot().items()}
         rich = _mock_control(12, 24, 120, 90)
         controls["response_rich"] = rich
         root = MagicMock()
@@ -211,13 +201,7 @@ class TestPanelResizeListenerIntegration:
         assert rh == expected["response"].height
         assert rich.getPosSize().Height == rh - 16
 
-    @pytest.mark.parametrize(
-        ("control_id", "bounds"),
-        [
-            ("slash_popup", (4, 80, 142, 60)),
-            ("response_rich", (12, 24, 100, 80)),
-        ],
-    )
+    @pytest.mark.parametrize(("control_id", "bounds"), [("slash_popup", (4, 80, 142, 60)), ("response_rich", (12, 24, 100, 80))])
     def test_overlay_controls_are_not_laid_out(self, control_id, bounds):
         snapshot = _xdl_snapshot()
         snapshot[control_id] = bounds
@@ -227,12 +211,8 @@ class TestPanelResizeListenerIntegration:
 
     def test_create_time_overflow_is_clamped_before_negotiation(self):
         # Keith: FIRST LAYOUT root=320 max_child_right=1087 overflow=YES
-        snapshot = {
-            name: (x * 3, y * 3, w * 3, h * 3) for name, (x, y, w, h) in _xdl_snapshot().items()
-        }
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        snapshot = {name: (x * 3, y * 3, w * 3, h * 3) for name, (x, y, w, h) in _xdl_snapshot().items()}
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         parent = MagicMock()
         parent.getPosSize.return_value = SimpleNamespace(Width=1115, Height=1684)
         root = MagicMock()
@@ -250,9 +230,7 @@ class TestPanelResizeListenerIntegration:
         # 1x H8 log: FIRST LAYOUT 320 then windowResized 383 before hfw.
         # Filling 383 is how the default H-bar gets its extra width.
         snapshot = _xdl_snapshot()
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=320, Height=400)
         listener = PanelResizeListener(controls)
@@ -269,9 +247,7 @@ class TestPanelResizeListenerIntegration:
         # Keith 2026-08-28: query_text then windowResized 995→1019, no hfw.
         # Do not setPosSize the dialog (that fights a widen drag). Layout to 995.
         snapshot = _xdl_snapshot()
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=1019, Height=2488)
         listener = PanelResizeListener(controls)
@@ -285,9 +261,7 @@ class TestPanelResizeListenerIntegration:
 
     def test_window_resized_shrink_trusts_the_window(self):
         snapshot = _xdl_snapshot()
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=800, Height=500)
         listener = PanelResizeListener(controls)
@@ -301,9 +275,7 @@ class TestPanelResizeListenerIntegration:
     def test_relayout_caps_height_against_parent_window(self):
         # Calc infinite resize loop fix: cap height against parent window height
         snapshot = _xdl_snapshot()
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         parent = MagicMock()
         parent.getPosSize.return_value = SimpleNamespace(Width=320, Height=600)
         root = MagicMock()
@@ -317,9 +289,7 @@ class TestPanelResizeListenerIntegration:
     def test_relayout_caps_height_at_maximum_limit(self):
         # Unbounded resize loop ceiling: cap at 3000px max
         snapshot = _xdl_snapshot()
-        controls = {
-            name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()
-        }
+        controls = {name: _mock_control(x, y, w, h) for name, (x, y, w, h) in snapshot.items()}
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=320, Height=5000)
         listener = PanelResizeListener(controls)
@@ -341,12 +311,7 @@ class TestSidebarHeaderButtonListeners:
     def test_action_handler_button_listener(self):
         from plugin.chatbot.panel import ActionHandlerButtonListener
 
-        for handler_id in (
-            "scripting.run_python_dialog",
-            "writer.insert_latex_dialog",
-            "embeddings.search_dialog",
-            "scripting.edit_python_cell",
-        ):
+        for handler_id in ("scripting.run_python_dialog", "writer.insert_latex_dialog", "embeddings.search_dialog", "scripting.edit_python_cell"):
             mock_handler = MagicMock()
             with patch("plugin.framework.main_shared.get_action_handler", return_value=mock_handler):
                 listener = ActionHandlerButtonListener(handler_id)
@@ -381,22 +346,50 @@ def test_image_mode_bottom_row_fits_at_1x():
 # Snapshots captured from the real sidebar (LibreOffice 25.2, gen VCL) at
 # SAL_FORCEDPI=96 and 192: ChatPanelDialog.xdl after AppFont mapping.
 _SNAPSHOT_1X = {
-    "btn_settings": (7, 3, 28, 20), "btn_python": (39, 3, 28, 20), "btn_latex": (71, 3, 28, 20),
-    "btn_search": (103, 3, 28, 20), "btn_hamburger": (135, 3, 28, 20), "backend_indicator": (213, 7, 99, 16),
-    "response": (7, 26, 252, 179), "status": (7, 208, 252, 16), "query_label": (7, 228, 252, 16),
-    "query": (7, 247, 252, 49), "send": (7, 302, 89, 24), "stop": (99, 302, 89, 24), "clear": (192, 302, 78, 24),
-    "chk_voice": (273, 226, 39, 20), "chat_mode_selector": (7, 330, 252, 23), "model_label": (7, 353, 252, 16),
-    "model_selector": (7, 372, 252, 23), "image_model_selector": (7, 353, 252, 23),
-    "base_size_label": (7, 379, 36, 16), "base_size_input": (44, 375, 71, 23), "aspect_ratio_selector": (124, 375, 181, 23),
+    "btn_settings": (7, 3, 28, 20),
+    "btn_python": (39, 3, 28, 20),
+    "btn_latex": (71, 3, 28, 20),
+    "btn_search": (103, 3, 28, 20),
+    "btn_hamburger": (135, 3, 28, 20),
+    "backend_indicator": (213, 7, 99, 16),
+    "response": (7, 26, 252, 179),
+    "status": (7, 208, 252, 16),
+    "query_label": (7, 228, 252, 16),
+    "query": (7, 247, 252, 49),
+    "send": (7, 302, 89, 24),
+    "stop": (99, 302, 89, 24),
+    "clear": (192, 302, 78, 24),
+    "chk_voice": (273, 226, 39, 20),
+    "chat_mode_selector": (7, 330, 252, 23),
+    "model_label": (7, 353, 252, 16),
+    "model_selector": (7, 372, 252, 23),
+    "image_model_selector": (7, 353, 252, 23),
+    "base_size_label": (7, 379, 36, 16),
+    "base_size_input": (44, 375, 71, 23),
+    "aspect_ratio_selector": (124, 375, 181, 23),
 }
 _SNAPSHOT_2X = {
-    "btn_settings": (13, 6, 52, 38), "btn_python": (72, 6, 52, 38), "btn_latex": (131, 6, 52, 38),
-    "btn_search": (190, 6, 52, 38), "btn_hamburger": (249, 6, 52, 38), "backend_indicator": (393, 13, 183, 31),
-    "response": (13, 50, 465, 344), "status": (13, 400, 465, 31), "query_label": (13, 438, 465, 31),
-    "query": (13, 475, 465, 94), "send": (13, 581, 164, 47), "stop": (183, 581, 164, 47), "clear": (354, 581, 144, 47),
-    "chk_voice": (504, 434, 72, 38), "chat_mode_selector": (13, 634, 465, 44), "model_label": (13, 678, 465, 31),
-    "model_selector": (13, 716, 465, 44), "image_model_selector": (13, 678, 465, 44),
-    "base_size_label": (13, 728, 66, 31), "base_size_input": (82, 722, 131, 44), "aspect_ratio_selector": (229, 722, 334, 44),
+    "btn_settings": (13, 6, 52, 38),
+    "btn_python": (72, 6, 52, 38),
+    "btn_latex": (131, 6, 52, 38),
+    "btn_search": (190, 6, 52, 38),
+    "btn_hamburger": (249, 6, 52, 38),
+    "backend_indicator": (393, 13, 183, 31),
+    "response": (13, 50, 465, 344),
+    "status": (13, 400, 465, 31),
+    "query_label": (13, 438, 465, 31),
+    "query": (13, 475, 465, 94),
+    "send": (13, 581, 164, 47),
+    "stop": (183, 581, 164, 47),
+    "clear": (354, 581, 144, 47),
+    "chk_voice": (504, 434, 72, 38),
+    "chat_mode_selector": (13, 634, 465, 44),
+    "model_label": (13, 678, 465, 31),
+    "model_selector": (13, 716, 465, 44),
+    "image_model_selector": (13, 678, 465, 44),
+    "base_size_label": (13, 728, 66, 31),
+    "base_size_input": (82, 722, 131, 44),
+    "aspect_ratio_selector": (229, 722, 334, 44),
 }
 
 
@@ -488,9 +481,7 @@ class TestColumnFitsAtBothScales:
         controls = {name: _mock_control(*rect) for name, rect in snapshot.items()}
         controls["status"].getMinimumSize.return_value = SimpleNamespace(Width=38, Height=21)
         controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=13, Height=13)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(
-            Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16))
-        )
+        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
         listener = PanelResizeListener(controls)
@@ -509,9 +500,7 @@ class TestColumnFitsAtBothScales:
         snapshot["query"] = (7, 241, 252, 49)
         controls = {name: _mock_control(*rect) for name, rect in snapshot.items()}
         controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=22, Height=22)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(
-            Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16))
-        )
+        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
         listener = PanelResizeListener(controls)
@@ -525,9 +514,7 @@ class TestColumnFitsAtBothScales:
     def test_listener_keeps_chk_voice_snapshot_height_when_already_tall_enough(self):
         controls = {name: _mock_control(*rect) for name, rect in _SNAPSHOT_1X.items()}
         controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=13, Height=13)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(
-            Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16))
-        )
+        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
         listener = PanelResizeListener(controls)
@@ -623,31 +610,13 @@ def test_xdl_all_ids_classified():
     skip_if_release_build("extension/Dialogs/*.xdl not in stripped release tree")
     import xml.etree.ElementTree as ET
     from pathlib import Path
-    from plugin.chatbot.panel_resize import (
-        _BOTTOM_CLUSTER,
-        _BUTTON_ROW,
-        _OVERLAY_CONTROLS,
-        _STRETCH_CONTROLS,
-    )
+    from plugin.chatbot.panel_resize import _BOTTOM_CLUSTER, _BUTTON_ROW, _OVERLAY_CONTROLS, _STRETCH_CONTROLS
 
     xdl_path = Path(__file__).resolve().parents[2] / "extension" / "Dialogs" / "ChatPanelDialog.xdl"
     tree = ET.parse(xdl_path)
     root = tree.getroot()
 
-    all_classified = (
-        _STRETCH_CONTROLS
-        | _OVERLAY_CONTROLS
-        | _BOTTOM_CLUSTER
-        | set(_BUTTON_ROW)
-        | {
-            "btn_settings",
-            "btn_python",
-            "btn_latex",
-            "btn_search",
-            "btn_hamburger",
-            "backend_indicator",
-        }
-    )
+    all_classified = _STRETCH_CONTROLS | _OVERLAY_CONTROLS | _BOTTOM_CLUSTER | set(_BUTTON_ROW) | {"btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "backend_indicator"}
 
     ns = {"dlg": "http://openoffice.org/2000/dialog"}
     for elem in root.iter():

@@ -18,13 +18,7 @@ from plugin.framework.doc_type import is_calc, is_writer
 from plugin.framework.errors import best_effort
 from plugin.framework.i18n import _
 from plugin.framework.main_shared import get_action_handler, get_menu_label
-from plugin.framework.menu_icon_dpi import (
-    STOCK_ICON_MATH,
-    STOCK_ICON_SETTINGS,
-    load_menu_graphic,
-    menu_icon_asset_url,
-    menu_icon_filename,
-)
+from plugin.framework.menu_icon_dpi import STOCK_ICON_MATH, STOCK_ICON_SETTINGS, load_menu_graphic, menu_icon_asset_url, menu_icon_filename
 from plugin.framework.thread_guard import main_thread_only
 from plugin.framework.uno_listeners import BaseActionListener
 
@@ -156,13 +150,7 @@ def show_librepy_hamburger_menu(ctx: Any, frame: Any, button_ctrl: Any) -> None:
 
         prefix = resolve_package_extension_id(ctx) + ":"
         item_actions: dict[int, str] = {}
-        for pos, (label, action, icon) in enumerate(
-            librepy_hamburger_actions(
-                is_calc_doc=is_calc(model),
-                is_writer_doc=is_writer(model),
-                doc=model,
-            )
-        ):
+        for pos, (label, action, icon) in enumerate(librepy_hamburger_actions(is_calc_doc=is_calc(model), is_writer_doc=is_writer(model), doc=model)):
             n_id = pos + 1
             popup.insertItem(n_id, label, 0, pos)
             item_actions[n_id] = action

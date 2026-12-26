@@ -129,12 +129,7 @@ class _DocIndex:
 
 
 def _index_counts(idx: _DocIndex, cached: bool) -> dict[str, Any]:
-    return {
-        "paragraphs": len(idx.para_texts),
-        "unique_stems": len(idx.terms),
-        "build_ms": idx.build_ms,
-        "cached": cached,
-    }
+    return {"paragraphs": len(idx.para_texts), "unique_stems": len(idx.terms), "build_ms": idx.build_ms, "cached": cached}
 
 
 def _stem_query_tokens(text: str, stemmer: Any, stop_words: frozenset[str], dropped_stops: list[str]) -> list[str]:
@@ -306,13 +301,7 @@ class IndexService(ServiceBase):
         if not target_stems:
             fail("No search terms after stop-word filtering")
 
-        return (
-            "or" if has_or else "and",
-            target_stems,
-            not_stems,
-            None,
-            dropped_stops,
-        )
+        return ("or" if has_or else "and", target_stems, not_stems, None, dropped_stops)
 
     # ── Query Execution & Formatting ──────────────────────────────
 
@@ -363,17 +352,7 @@ class IndexService(ServiceBase):
 
         results = [self._build_result_entry(idx, para_i, context_paragraphs, positive, bookmark_map) for para_i in selected]
 
-        resp: dict[str, Any] = {
-            "query": query,
-            "mode": mode,
-            "language": idx.language,
-            "detected_language": idx.detected_language,
-            "stem_fallback": idx.stem_fallback,
-            "total_found": total,
-            "returned": len(results),
-            "matches": results,
-            "index": _index_counts(idx, was_cached),
-        }
+        resp: dict[str, Any] = {"query": query, "mode": mode, "language": idx.language, "detected_language": idx.detected_language, "stem_fallback": idx.stem_fallback, "total_found": total, "returned": len(results), "matches": results, "index": _index_counts(idx, was_cached)}
         if near:
             resp["near"] = {"left": near[0], "right": near[1], "distance": near[2]}
         if dropped:
@@ -386,10 +365,4 @@ class IndexService(ServiceBase):
 
         top = sorted(idx.terms.items(), key=lambda x: len(x[1]), reverse=True)[:20]
 
-        return {
-            "language": idx.language,
-            "detected_language": idx.detected_language,
-            "stem_fallback": idx.stem_fallback,
-            **_index_counts(idx, was_cached),
-            "top_stems": [{"stem": t, "paragraphs": len(s)} for t, s in top],
-        }
+        return {"language": idx.language, "detected_language": idx.detected_language, "stem_fallback": idx.stem_fallback, **_index_counts(idx, was_cached), "top_stems": [{"stem": t, "paragraphs": len(s)} for t, s in top]}

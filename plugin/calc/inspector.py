@@ -21,20 +21,8 @@ import logging
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 from plugin.calc.address_utils import format_address, index_to_column
-from plugin.calc.datetime_wire import (
-    iso8601_from_serial,
-    iso_duration_from_serial,
-    is_elapsed_format_string,
-    match_iso_duration,
-    match_iso_temporal,
-)
-from plugin.calc.calc_utils import (
-    CELL_FLAG_DATETIME,
-    CELL_FLAG_FORMULA,
-    FORMULA,
-    NumberFormatCategories,
-    classify_array_cell,
-)
+from plugin.calc.datetime_wire import iso8601_from_serial, iso_duration_from_serial, is_elapsed_format_string, match_iso_duration, match_iso_temporal
+from plugin.calc.calc_utils import CELL_FLAG_DATETIME, CELL_FLAG_FORMULA, FORMULA, NumberFormatCategories, classify_array_cell
 from plugin.framework.errors import CalcError, is_disposal
 from plugin.scripting.config_limits import configured_python_max_data_cells
 
@@ -54,11 +42,7 @@ def _formula_cells(cell_range: Any, formula_array: Any) -> set[tuple[int, int]]:
     ``CELLTYPE_FORMULA``). Plain value ranges with no ``=`` or ``{=`` entry skip
     the UNO query and stay at two array reads.
     """
-    if not any(
-        isinstance(entry, str) and entry.startswith(("=", "{="))
-        for row in formula_array
-        for entry in row
-    ):
+    if not any(isinstance(entry, str) and entry.startswith(("=", "{=")) for row in formula_array for entry in row):
         return set()
     coords: set[tuple[int, int]] = set()
     for addr in cell_range.queryContentCells(CELL_FLAG_FORMULA).getRangeAddresses():
@@ -98,17 +82,11 @@ class CellInspector:
         return category, format_code
 
     @staticmethod
-    def _temporal_fields(
-        value: Any, category: str, format_code: str | None, null_date: Any
-    ) -> dict[str, Any] | None:
+    def _temporal_fields(value: Any, category: str, format_code: str | None, null_date: Any) -> dict[str, Any] | None:
         """ISO wire fields for one serial, or None when the value is out of contract."""
         # Negative duration serials are out of the wire contract, so one such cell must not fail the read.
         try:
-            iso = (
-                iso_duration_from_serial(float(value))
-                if category == "duration"
-                else iso8601_from_serial(float(value), category, null_date)
-            )
+            iso = iso_duration_from_serial(float(value)) if category == "duration" else iso8601_from_serial(float(value), category, null_date)
         except (TypeError, ValueError, AttributeError):
             log.debug("Temporal enrichment skipped for serial %r", value)
             return None
@@ -155,11 +133,7 @@ class CellInspector:
                 raise
             log.debug("queryContentCells(DATETIME) preflight failed", exc_info=True)
         if not date_addresses:
-            has_formula = any(
-                isinstance(formula, str) and formula.startswith(("=", "{="))
-                for row in formula_array
-                for formula in row
-            )
+            has_formula = any(isinstance(formula, str) and formula.startswith(("=", "{=")) for row in formula_array for formula in row)
             if not has_formula:
                 return {}, None
 
@@ -212,9 +186,7 @@ class CellInspector:
         return self._single_cell(self.bridge.resolve_range_or_address(address), address)
 
     def _read_resolved_cell(self, cell: Any, bare_address: str, address_label: str, *, include_format_info: bool) -> dict[str, Any]:
-        value, type_name, formula = classify_array_cell(
-            cell.getDataArray()[0][0], cell.getFormulaArray()[0][0], cell.getType() == FORMULA
-        )
+        value, type_name, formula = classify_array_cell(cell.getDataArray()[0][0], cell.getFormulaArray()[0][0], cell.getType() == FORMULA)
 
         info = {"address": bare_address.upper(), "value": value, "formula": formula, "type": type_name}
         if include_format_info:
@@ -268,13 +240,7 @@ class CellInspector:
             raise CalcError(f"Data range has {n} cells; maximum is {limit}.")
         return self.read_cell_range(cell_range, include_format_info=include_format_info, label=range_name)
 
-    def read_cell_range(
-        self,
-        cell_range: Any,
-        *,
-        include_format_info: bool = False,
-        label: str = "",
-    ) -> list[list[dict[str, Any]]]:
+    def read_cell_range(self, cell_range: Any, *, include_format_info: bool = False, label: str = "") -> list[list[dict[str, Any]]]:
         """Read an already-resolved Calc cell range object with the same semantics as ``read_range``.
 
         Callers are responsible for bounding the range size (``read_range`` enforces
@@ -306,11 +272,7 @@ class CellInspector:
             row_data = []
             row_formats = format_rows.get(row)
             for col_idx, col in enumerate(range(addr.StartColumn, addr.EndColumn + 1)):
-                value, cell_type, formula = classify_array_cell(
-                    data_array[row_idx][col_idx],
-                    formula_array[row_idx][col_idx],
-                    (col, row) in formula_cells,
-                )
+                value, cell_type, formula = classify_array_cell(data_array[row_idx][col_idx], formula_array[row_idx][col_idx], (col, row) in formula_cells)
 
                 cell_address = f"{col_letters[col_idx]}{row + 1}"
 
@@ -339,12 +301,7 @@ def is_array_formula_text(text: str) -> bool:
 
 def text_needs_write_apostrophe(text: str) -> bool:
     """True when ``write_range`` would parse or refuse *text* as a formula, date/time, duration, or force-text marker."""
-    return (
-        text.startswith(("=", "'"))
-        or is_array_formula_text(text)
-        or match_iso_temporal(text) is not None
-        or match_iso_duration(text)
-    )
+    return text.startswith(("=", "'")) or is_array_formula_text(text) or match_iso_temporal(text) is not None or match_iso_duration(text)
 
 
 def _wire_cell_value(cell: dict[str, Any]) -> Any:
@@ -362,11 +319,7 @@ def grid_to_cells(grid: list[list[dict[str, Any]]]) -> list[list[dict[str, Any]]
     return [[{**cell, "value": _wire_cell_value(cell)} for cell in row] for row in grid]
 
 
-def grid_to_rows(
-    grid: list[list[dict[str, Any]]],
-    *,
-    range_name: str | None = None,
-) -> dict[str, Any]:
+def grid_to_rows(grid: list[list[dict[str, Any]]], *, range_name: str | None = None) -> dict[str, Any]:
     """Project an enriched ``read_range`` grid into the compact chat/MCP wire shape.
 
     Per-cell address/formula/type objects are about 10× the values alone; keep

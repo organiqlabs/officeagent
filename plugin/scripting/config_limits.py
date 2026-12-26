@@ -61,6 +61,7 @@ def long_trusted_worker_timeout_sec() -> int:
     """Wall-clock seconds for helpers that opt into the long trusted budget."""
     return LONG_TRUSTED_WORKER_TIMEOUT_SEC
 
+
 # Settings → Python Test: per-package sandbox import probe (independent of scripting.python_exec_timeout).
 SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC = 30
 
@@ -147,10 +148,4 @@ def embeddings_worker_timeout_sec() -> int:
 
 def configured_python_max_data_cells() -> int:
     """Read Settings value for scripting.python_max_data_cells and clamp to schema bounds."""
-    return _clamp(
-        "python_max_data_cells",
-        _configured_int(
-            _DATA_CELLS_CONFIG_KEY,
-            lambda: _schema_int("python_max_data_cells", "default", fallback=_DATA_CELLS_FALLBACK_DEFAULT),
-        ),
-    )
+    return _clamp("python_max_data_cells", _configured_int(_DATA_CELLS_CONFIG_KEY, lambda: _schema_int("python_max_data_cells", "default", fallback=_DATA_CELLS_FALLBACK_DEFAULT)))

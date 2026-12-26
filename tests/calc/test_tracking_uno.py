@@ -20,9 +20,7 @@ def test_calc_track_changes_record_toggle(ctx, doc):
     from plugin.writer.tracking import TrackChangesStart, TrackChangesStop
 
     before = bool(doc.getPropertyValue("RecordChanges"))
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services())
     try:
         assert TrackChangesStart().execute(tctx).get("status") == "ok"
         assert doc.getPropertyValue("RecordChanges") is True
@@ -38,9 +36,7 @@ def test_calc_track_changes_list_unsupported(ctx, doc):
     from plugin.app import get_services
     from plugin.writer.tracking import TrackChangesList
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services())
     res = TrackChangesList().execute(tctx, start_index=0, max_changes=100)
     assert res.get("status") == "ok"
     assert "count" not in res
@@ -55,9 +51,7 @@ def test_calc_manage_tracked_changes_bulk_unsupported(ctx, doc):
     from plugin.app import get_services
     from plugin.writer.tracking import ManageTrackedChanges
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services())
     res = ManageTrackedChanges().execute(tctx, action="accept_all")
     assert res.get("status") == "error"
     assert res.get("code") == "UNSUPPORTED"
@@ -71,9 +65,7 @@ def test_calc_track_changes_show_returns_stub(ctx, doc):
     from plugin.app import get_services
     from plugin.writer.tracking import TrackChangesShow
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="calc", services=get_services())
     rec_before = doc.getPropertyValue("RecordChanges")
     try:
         rdt_before = doc.getPropertyValue("RedlineDisplayType")

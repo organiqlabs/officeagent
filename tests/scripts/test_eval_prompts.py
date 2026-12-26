@@ -4,19 +4,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Eval system prompt is the production chat builder plus the eval note."""
 
-from plugin.framework.prompts import (
-    get_chat_system_prompt_for_document,
-    get_chat_system_prompt_for_kind,
-)
-from scripts.prompt_optimization.eval_prompts import (
-    EVAL_HARNESS_NOTE,
-    FLAG_HARNESS_NOTE,
-    _stub_calc,
-    _stub_draw,
-    _stub_writer,
-    get_eval_system_prompt,
-    replace_prompt_slice,
-)
+from plugin.framework.prompts import get_chat_system_prompt_for_document, get_chat_system_prompt_for_kind
+from scripts.prompt_optimization.eval_prompts import EVAL_HARNESS_NOTE, FLAG_HARNESS_NOTE, _stub_calc, _stub_draw, _stub_writer, get_eval_system_prompt, replace_prompt_slice
 
 
 def test_writer_eval_prompt_equals_production_plus_note() -> None:
@@ -36,12 +25,8 @@ def test_flag_prompt_requires_python_domain() -> None:
 
 
 def test_calc_draw_eval_prompts_use_production_builder() -> None:
-    assert get_eval_system_prompt("data_sorting") == get_chat_system_prompt_for_document(
-        _stub_calc(), EVAL_HARNESS_NOTE, ctx=None
-    )
-    assert get_eval_system_prompt("flowchart_gen") == get_chat_system_prompt_for_document(
-        _stub_draw(), EVAL_HARNESS_NOTE, ctx=None
-    )
+    assert get_eval_system_prompt("data_sorting") == get_chat_system_prompt_for_document(_stub_calc(), EVAL_HARNESS_NOTE, ctx=None)
+    assert get_eval_system_prompt("flowchart_gen") == get_chat_system_prompt_for_document(_stub_draw(), EVAL_HARNESS_NOTE, ctx=None)
 
 
 def test_calc_eval_sort_line_omits_formula_tools() -> None:
@@ -61,15 +46,9 @@ def test_replace_prompt_slice_swaps_once_and_ignores_missing() -> None:
 
 def test_eval_prompts_match_kind_builder_without_document_model() -> None:
     """Eval assembly must not need a MagicMock document (LoLane is off UNO thread)."""
-    assert get_eval_system_prompt("table_from_mess") == get_chat_system_prompt_for_kind(
-        "writer", EVAL_HARNESS_NOTE
-    )
-    assert get_eval_system_prompt("data_sorting") == get_chat_system_prompt_for_kind(
-        "calc", EVAL_HARNESS_NOTE
-    )
-    assert get_eval_system_prompt("flowchart_gen") == get_chat_system_prompt_for_kind(
-        "draw", EVAL_HARNESS_NOTE
-    )
+    assert get_eval_system_prompt("table_from_mess") == get_chat_system_prompt_for_kind("writer", EVAL_HARNESS_NOTE)
+    assert get_eval_system_prompt("data_sorting") == get_chat_system_prompt_for_kind("calc", EVAL_HARNESS_NOTE)
+    assert get_eval_system_prompt("flowchart_gen") == get_chat_system_prompt_for_kind("draw", EVAL_HARNESS_NOTE)
 
 
 def test_flag_prompt_safe_off_designated_thread_with_guard_on(monkeypatch) -> None:

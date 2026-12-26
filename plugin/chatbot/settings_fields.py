@@ -14,14 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 from plugin import _manifest
-from plugin.chatbot.dialogs import (
-    get_checkbox_state,
-    get_control_text,
-    is_checkbox_control,
-    set_checkbox_state,
-    set_combo_items,
-    set_control_text,
-)
+from plugin.chatbot.dialogs import get_checkbox_state, get_control_text, is_checkbox_control, set_checkbox_state, set_combo_items, set_control_text
 from plugin.framework import keystore
 from plugin.framework.config import get_config, get_stored_grammar_model, save, secret_config_field_text
 from plugin.framework.config_schema import as_bool, validate
@@ -118,13 +111,7 @@ def secret_location_label(raw: object) -> str:
     return _("plain text")
 
 
-def read_secret_in_background(
-    ctrl: Any,
-    ref: str,
-    read: Callable[[], object],
-    on_done: Callable[[], None],
-    is_closed: Callable[[], bool],
-) -> None:
+def read_secret_in_background(ctrl: Any, ref: str, read: Callable[[], object], on_done: Callable[[], None], is_closed: Callable[[], bool]) -> None:
     """Read a keystore secret on a dedicated worker, then repaint on the UI thread if *ctrl* still holds *ref*.
 
     Each ref is a random token per slot, so comparing the live text to *ref*
@@ -147,13 +134,7 @@ def read_secret_in_background(
     run_in_background(_worker, name="settings-secret-read", dedicated=True)
 
 
-def build_module_field_specs(
-    module_name: str,
-    *,
-    ctx: Any | None = None,
-    control_ids: ControlIdStyle = "flat",
-    skip_librepy_exclude: bool = False,
-) -> list[dict[str, Any]]:
+def build_module_field_specs(module_name: str, *, ctx: Any | None = None, control_ids: ControlIdStyle = "flat", skip_librepy_exclude: bool = False) -> list[dict[str, Any]]:
     """Build load/save field specs for one module's ``config`` block in module.yaml."""
     manifest = find_module_manifest(module_name)
     if not manifest:
@@ -195,9 +176,7 @@ def build_module_field_specs(
 
         field: dict[str, Any] = {"name": ctrl_id, "config_key": config_key, "value": "" if val is None else str(val)}
         if is_password:
-            field["help"] = _("Stored in: {where}").format(
-                where=secret_location_label(get_config(config_key))
-            )
+            field["help"] = _("Stored in: {where}").format(where=secret_location_label(get_config(config_key)))
         if resolved_opts:
             field["options"] = resolved_opts
 
@@ -264,7 +243,6 @@ def populate_settings_control(ctrl: Any, field: dict[str, Any]) -> None:
         ctrl.setText(str(field.get("value", "")))
         return
     set_control_text(ctrl, str(field.get("value", "")))
-
 
 
 def _commit_spin_peer_value(ctrl: Any) -> float | None:
@@ -374,11 +352,7 @@ def changed_config_values(pending: dict[str, Any], read: Callable[[str], Any]) -
     return changed
 
 
-def _config_assignment_matches(
-    key: str,
-    proposed: Any,
-    current: Any,
-) -> bool:
+def _config_assignment_matches(key: str, proposed: Any, current: Any) -> bool:
     """True when *proposed* would not change *current* after the same coerce OK uses.
 
     An invalid value does not match, so ``save`` still raises it.

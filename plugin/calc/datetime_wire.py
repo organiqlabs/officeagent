@@ -183,18 +183,14 @@ def datetime_serial(dt: datetime.date | datetime.datetime, null_dt: datetime.dat
         return float(days) + time_day_fraction(dt)
     return float((dt - null_dt).days)
 
+
 _PRESERVE_TEMPORAL_DESTS: dict[str, tuple[str, ...]] = {
     "date": ("date", "datetime"),
     "time": ("time",),
     "duration": ("time",),  # S16: elapsed FormatString is still Type TIME
     "datetime": ("datetime",),
 }
-_COMPATIBLE_TEMPORAL_DESTS: dict[str, tuple[str, ...]] = {
-    "date": ("date",),
-    "time": ("time",),
-    "duration": ("time",),
-    "datetime": ("datetime", "date"),
-}
+_COMPATIBLE_TEMPORAL_DESTS: dict[str, tuple[str, ...]] = {"date": ("date",), "time": ("time",), "duration": ("time",), "datetime": ("datetime", "date")}
 
 
 def should_preserve_temporal_format(input_category: str, serial: float, dest_category: str | None) -> bool:
@@ -214,9 +210,7 @@ def is_compatible_temporal_template(input_category: str, template_category: str 
     ``PT…``). Duration inputs still accept any TIME template including elapsed.
     """
     # Elapsed FormatString is still UNO Type TIME; clock writes must not inherit it.
-    return template_category in _COMPATIBLE_TEMPORAL_DESTS.get(input_category, ()) and not (
-        input_category == "time" and is_elapsed_format_string(format_code)
-    )
+    return template_category in _COMPATIBLE_TEMPORAL_DESTS.get(input_category, ()) and not (input_category == "time" and is_elapsed_format_string(format_code))
 
 
 def resolve_s25_row_empties(row: list[FormatDecision]) -> list[FormatDecision]:

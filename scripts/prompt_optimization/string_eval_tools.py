@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dispatch string-harness tools onto Writer/Draw/Calc worlds (no LibreOffice)."""
+
 from __future__ import annotations
 
 import json
@@ -37,38 +38,9 @@ def _finish(_state: World, *, answer: Any) -> dict[str, Any]:
 # Per world type: document kind, then production tool name -> world method. A method gets the
 # arguments prepare_tool_call accepted, so it does not repeat that function's checks.
 _IMPL: dict[type, tuple[str, dict[str, Callable[..., dict[str, Any]]]]] = {
-    WriterWorld: (
-        "writer",
-        {
-            "get_content": WriterWorld.get_content,
-            "apply_content": WriterWorld.apply_content,
-            "search": WriterWorld.search,
-            "comment_add": WriterWorld.comment_add,
-            "apply_style": WriterWorld.apply_style,
-            "workflow_finished": _finish,
-        },
-    ),
-    DrawWorld: (
-        "draw",
-        {
-            "shape_upsert": DrawWorld.shape_upsert,
-            "shape_connect": DrawWorld.shape_connect,
-            "shape_group": DrawWorld.shape_group,
-            "shape_get_tree": DrawWorld.get_tree,
-            "shape_get_summary": DrawWorld.get_draw_summary,
-            "workflow_finished": _finish,
-        },
-    ),
-    CalcWorld: (
-        "calc",
-        {
-            "sort_range": CalcWorld.sort_range,
-            "write_range": CalcWorld.write_range,
-            "get_sheet_summary": CalcWorld.get_sheet_summary,
-            "read_range": CalcWorld.read_range,
-            "workflow_finished": _finish,
-        },
-    ),
+    WriterWorld: ("writer", {"get_content": WriterWorld.get_content, "apply_content": WriterWorld.apply_content, "search": WriterWorld.search, "comment_add": WriterWorld.comment_add, "apply_style": WriterWorld.apply_style, "workflow_finished": _finish}),
+    DrawWorld: ("draw", {"shape_upsert": DrawWorld.shape_upsert, "shape_connect": DrawWorld.shape_connect, "shape_group": DrawWorld.shape_group, "shape_get_tree": DrawWorld.get_tree, "shape_get_summary": DrawWorld.get_draw_summary, "workflow_finished": _finish}),
+    CalcWorld: ("calc", {"sort_range": CalcWorld.sort_range, "write_range": CalcWorld.write_range, "get_sheet_summary": CalcWorld.get_sheet_summary, "read_range": CalcWorld.read_range, "workflow_finished": _finish}),
 }
 
 

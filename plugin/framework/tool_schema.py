@@ -101,10 +101,7 @@ def lone_surrogate_error(value: Any, *, subject: str = "Input") -> str | None:
         return None
     path, cp = hit
     location = f"Parameter '{path}'" if path else subject
-    return (
-        f"{location} contains an unpaired Unicode surrogate (U+{cp:04X}), "
-        "which is not valid UTF-8. Remove or fix the malformed character and retry."
-    )
+    return f"{location} contains an unpaired Unicode surrogate (U+{cp:04X}), which is not valid UTF-8. Remove or fix the malformed character and retry."
 
 
 def page_index_param(detail: str = "", *, name: str = "page") -> dict[str, Any]:
@@ -204,10 +201,7 @@ def _parameter_schema(tool: Any) -> tuple[str, dict[str, Any]] | None:
     name = src.get("name")
     if not isinstance(name, str) or not name:
         return None
-    params: dict[str, Any] = next(
-        (src[key] for key in ("parameters", "input_schema", "inputSchema") if isinstance(src.get(key), dict)),
-        {},
-    )
+    params: dict[str, Any] = next((src[key] for key in ("parameters", "input_schema", "inputSchema") if isinstance(src.get(key), dict)), {})
     return name, params
 
 
@@ -421,11 +415,7 @@ def _match_enum(value: str, enum: list[Any]) -> str:
 def accepts_null(spec: dict[str, Any]) -> bool:
     """Return True when a property schema explicitly or implicitly allows ``None``."""
     enum = spec.get("enum")
-    return (
-        spec.get("nullable") is True
-        or (isinstance(enum, list) and None in enum)
-        or value_matches_type(None, spec.get("type"))
-    )
+    return spec.get("nullable") is True or (isinstance(enum, list) and None in enum) or value_matches_type(None, spec.get("type"))
 
 
 def without_optional_nulls(schema: dict[str, Any], value: dict[str, Any]) -> dict[str, Any]:
@@ -645,10 +635,7 @@ def to_mcp_schema(tool: Any, *, doc_type: str | None = None) -> dict[str, Any]:
     input_schema = copy.deepcopy(tool.get_parameters(doc_type) or {})
     input_schema.setdefault("type", "object")
     props = input_schema.setdefault("properties", {})
-    props.setdefault("document_url", {
-        "type": "string",
-        "description": "Optional URL or RuntimeUID of the target document (both come from document_list_open). If not provided, the active document is used. A RuntimeUID also targets unsaved/untitled documents that have no file URL yet.",
-    })
+    props.setdefault("document_url", {"type": "string", "description": "Optional URL or RuntimeUID of the target document (both come from document_list_open). If not provided, the active document is used. A RuntimeUID also targets unsaved/untitled documents that have no file URL yet."})
     desc = tool.get_description(doc_type)
 
     agent_label_for = getattr(tool, "agent_label_for", None)
@@ -663,9 +650,7 @@ def to_mcp_schema(tool: Any, *, doc_type: str | None = None) -> dict[str, Any]:
         props["domain"]["description"] = format_specialized_domains_description(agent_label=label)
         # get_parameters keeps chat-tier domains so execute() can refuse them by name; MCP lists omit them.
         # With no doc_type, agent_label_for answers "Writer" while the enum must merge all apps.
-        props["domain"]["enum"] = [
-            e["domain"] for e in get_specialized_domain_catalog(agent_label=label if doc_type else None, for_mcp=True)
-        ]
+        props["domain"]["enum"] = [e["domain"] for e in get_specialized_domain_catalog(agent_label=label if doc_type else None, for_mcp=True)]
 
     input_schema = normalize_schema_for_strict_providers(input_schema, for_mcp=True)
     props = input_schema["properties"]

@@ -7,13 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import (
-    MathConversionResult,
-    _with_mathml_namespace,
-    collapse_starmath_newline_tokens_for_writer_embed,
-    convert_latex_to_starmath,
-    insert_writer_math_formula,
-)
+from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -40,21 +34,24 @@ def test_exception_message_non_empty_for_empty_str_uno_style() -> None:
 def test_math_root_extraction() -> None:
     from plugin.writer.math.math_mml_convert import math_root
 
-    assert math_root('<?xml version="1.0"?><math><mi>x</mi></math>') == '<math><mi>x</mi></math>'
+    assert math_root('<?xml version="1.0"?><math><mi>x</mi></math>') == "<math><mi>x</mi></math>"
     assert math_root('prefix <math display="block"><mi>y</mi></math> suffix') == '<math display="block"><mi>y</mi></math>'
-    assert math_root('not a math root') is None
-    assert math_root('') is None
+    assert math_root("not a math root") is None
+    assert math_root("") is None
 
 
-@pytest.mark.parametrize("raw", [
-    "<math><mi>x</mi></math>",
-    "<math xmlns=''><mi>x</mi></math>",
-    '<math xmlns="https://www.w3.org/1998/Math/MathML"><mi>x</mi></math>',
-    '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>',
-    '<math xmlns:xlink="http://www.w3.org/1999/xlink"><mi>x</mi></math>',
-    '<math alttext="a>b"><mi>x</mi></math>',
-    '<math\n display="block"><mi>x</mi></math>',
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "<math><mi>x</mi></math>",
+        "<math xmlns=''><mi>x</mi></math>",
+        '<math xmlns="https://www.w3.org/1998/Math/MathML"><mi>x</mi></math>',
+        '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>',
+        '<math xmlns:xlink="http://www.w3.org/1999/xlink"><mi>x</mi></math>',
+        '<math alttext="a>b"><mi>x</mi></math>',
+        '<math\n display="block"><mi>x</mi></math>',
+    ],
+)
 def test_with_mathml_namespace(raw: str) -> None:
     out = _with_mathml_namespace(raw)
     assert out.count('xmlns="http://www.w3.org/1998/Math/MathML"') == 1
@@ -80,9 +77,7 @@ def test_convert_mathml_to_starmath_closes_doc_on_property_error() -> None:
     from plugin.writer.math.math_mml_convert import convert_mathml_to_starmath
 
     mock_doc = MagicMock()
-    mock_doc.getPropertyValue.side_effect = PyUnoSimulatedException(
-        "UnknownPropertyException: Formula"
-    )
+    mock_doc.getPropertyValue.side_effect = PyUnoSimulatedException("UnknownPropertyException: Formula")
     mock_desktop = MagicMock()
     mock_desktop.loadComponentFromURL.return_value = mock_doc
 
@@ -96,19 +91,13 @@ def test_convert_mathml_to_starmath_closes_doc_on_property_error() -> None:
     mock_doc.close.assert_called_once_with(True)
 
 
-
-
-
 class TestCollapseStarmathNewline:
     def test_collapses_spaced_newline_operators(self):
         raw = "a newline x ^ 2 newline + newline b"
         assert collapse_starmath_newline_tokens_for_writer_embed(raw) == "a x ^ 2 + b"
 
     def test_formula_like_lo_quadratic(self):
-        raw = (
-            "x newline = newline { frac { { - b +- sqrt { b ^ 2 - 4 a c } } } "
-            "{ { 2 a } } }"
-        )
+        raw = "x newline = newline { frac { { - b +- sqrt { b ^ 2 - 4 a c } } } { { 2 a } } }"
         out = collapse_starmath_newline_tokens_for_writer_embed(raw)
         assert "newline" not in out
         assert "x =" in out
@@ -122,9 +111,7 @@ class TestCollapseStarmathNewline:
 class TestConvertLatexToStarmath:
     def test_delegates_to_mathml_path(self):
         fake_ctx = object()
-        with patch(
-            "plugin.writer.math.math_mml_convert.convert_mathml_to_starmath"
-        ) as mock_mml:
+        with patch("plugin.writer.math.math_mml_convert.convert_mathml_to_starmath") as mock_mml:
             mock_mml.return_value = MathConversionResult(True, "a + b", None)
             res = convert_latex_to_starmath(fake_ctx, "a+b", display_block=False)
             assert res.ok

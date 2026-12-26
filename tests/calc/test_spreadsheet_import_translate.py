@@ -49,13 +49,8 @@ import pytest
 def test_preprocess_semicolon_to_comma(value, expected):
     assert normalize_lo_formula_for_parse(value) == expected
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param('=SUM("3";A1:A10)', "UNSUPPORTED_FUNCTION", id="test_translate_sum_text_argument"),
-        pytest.param("not a formula", "PARSE_ERROR", id="test_translate_parse_error"),
-    ],
-)
+
+@pytest.mark.parametrize("value, expected", [pytest.param('=SUM("3";A1:A10)', "UNSUPPORTED_FUNCTION", id="test_translate_sum_text_argument"), pytest.param("not a formula", "PARSE_ERROR", id="test_translate_parse_error")])
 def test_translate_sum_range(value, expected):
     result = translate_formula(value, "A1")
     assert not result.ok
@@ -96,6 +91,7 @@ def test_translate_unsupported_function():
     assert not result.ok
     assert result.reason in ("UNSUPPORTED_FUNCTION", "PARSE_ERROR", "CROSS_SHEET_REF")
 
+
 def test_translate_row_column_origin():
     assert exec_result(translate_formula("=ROW()", "B5"), []) == 5
     assert exec_result(translate_formula("=COLUMN()", "B5"), []) == 2
@@ -109,12 +105,7 @@ def test_translate_cross_sheet_references():
 
 @pytest.mark.parametrize(
     ("formula", "expected_ranges", "expected_code"),
-    [
-        ("=Sheet2.A1+SHEET2.A1", ["Sheet2.A1"], "(data + data)"),
-        ("=SHEET2.A1+Sheet2.A1", ["SHEET2.A1"], "(data + data)"),
-        ("='My Sheet'.A1+'my sheet'.A1+'MY SHEET'.A1", ["'My Sheet'.A1"], "((data + data) + data)"),
-        ("='my sheet'.A1+'My Sheet'.A1", ["'my sheet'.A1"], "(data + data)"),
-    ],
+    [("=Sheet2.A1+SHEET2.A1", ["Sheet2.A1"], "(data + data)"), ("=SHEET2.A1+Sheet2.A1", ["SHEET2.A1"], "(data + data)"), ("='My Sheet'.A1+'my sheet'.A1+'MY SHEET'.A1", ["'My Sheet'.A1"], "((data + data) + data)"), ("='my sheet'.A1+'My Sheet'.A1", ["'my sheet'.A1"], "(data + data)")],
 )
 def test_translate_cross_sheet_case_insensitive_dedupe(formula, expected_ranges, expected_code):
     res = translate_formula(formula, "A1")
@@ -127,14 +118,14 @@ def test_translate_and_exec_new_functions():
     base_locs = {"np": np, "calc": calc, "math": math, "dt": dt}
 
     # 1. SUMIF
-    res = translate_formula("=SUMIF(A1:A5; \">10\"; B1:B5)", "A1")
+    res = translate_formula('=SUMIF(A1:A5; ">10"; B1:B5)', "A1")
     assert res.ok
     locs = {**base_locs, "data": [[5.0, 12.0, 3.0, 15.0, 8.0], [1.0, 2.0, 3.0, 4.0, 5.0]]}
     exec(f"result = {res.code}", locs)
     assert locs["result"] == 6.0
 
     # 2. SUMIFS
-    res = translate_formula("=SUMIFS(B1:B5; A1:A5; \">5\"; A1:A5; \"<=12\")", "A1")
+    res = translate_formula('=SUMIFS(B1:B5; A1:A5; ">5"; A1:A5; "<=12")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [[1.0, 2.0, 3.0, 4.0, 5.0], [5.0, 12.0, 3.0, 15.0, 8.0]]}
     exec(f"result = {res.code}", locs)
@@ -145,7 +136,7 @@ def test_translate_and_exec_new_functions():
     assert locs["result"] == 7.0
 
     # 3. COUNTIF
-    res = translate_formula("=COUNTIF(A1:A5; \"<=5\")", "A1")
+    res = translate_formula('=COUNTIF(A1:A5; "<=5")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [5.0, 12.0, 3.0, 15.0, 8.0]}
     exec(f"result = {res.code}", locs)
@@ -153,7 +144,7 @@ def test_translate_and_exec_new_functions():
     assert locs["result"] == 2.0
 
     # 4. COUNTIFS
-    res = translate_formula("=COUNTIFS(A1:A5; \">5\"; B1:B5; \"<10\")", "A1")
+    res = translate_formula('=COUNTIFS(A1:A5; ">5"; B1:B5; "<10")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [[5.0, 12.0, 3.0, 15.0, 8.0], [1.0, 2.0, 3.0, 4.0, 5.0]]}
     exec(f"result = {res.code}", locs)
@@ -162,7 +153,7 @@ def test_translate_and_exec_new_functions():
     assert locs["result"] == 3.0
 
     # 5. AVERAGEIF
-    res = translate_formula("=AVERAGEIF(A1:A5; \">5\"; B1:B5)", "A1")
+    res = translate_formula('=AVERAGEIF(A1:A5; ">5"; B1:B5)', "A1")
     assert res.ok
     locs = {**base_locs, "data": [[5.0, 12.0, 3.0, 15.0, 8.0], [1.0, 2.0, 3.0, 4.0, 5.0]]}
     exec(f"result = {res.code}", locs)
@@ -171,34 +162,34 @@ def test_translate_and_exec_new_functions():
     assert abs(locs["result"] - 11.0 / 3.0) < 1e-9
 
     # 6. AVERAGEIFS
-    res = translate_formula("=AVERAGEIFS(B1:B5; A1:A5; \">5\")", "A1")
+    res = translate_formula('=AVERAGEIFS(B1:B5; A1:A5; ">5")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [[1.0, 2.0, 3.0, 4.0, 5.0], [5.0, 12.0, 3.0, 15.0, 8.0]]}
     exec(f"result = {res.code}", locs)
     assert abs(locs["result"] - 11.0 / 3.0) < 1e-9
 
     # 7. XLOOKUP
-    res = translate_formula("=XLOOKUP(\"apple\"; A1:A3; B1:B3; \"Not Found\")", "A1")
+    res = translate_formula('=XLOOKUP("apple"; A1:A3; B1:B3; "Not Found")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [["pear", "apple", "banana"], [10.0, 20.0, 30.0]]}
     exec(f"result = {res.code}", locs)
     assert locs["result"] == 20.0
 
-    res = translate_formula("=XLOOKUP(\"orange\"; A1:A3; B1:B3; \"Not Found\")", "A1")
+    res = translate_formula('=XLOOKUP("orange"; A1:A3; B1:B3; "Not Found")', "A1")
     assert res.ok
     locs = {**base_locs, "data": [["pear", "apple", "banana"], [10.0, 20.0, 30.0]]}
     exec(f"result = {res.code}", locs)
     assert locs["result"] == "Not Found"
 
     # 8. TEXTJOIN
-    res = translate_formula("=TEXTJOIN(\", \"; TRUE; A1:A3)", "A1")
+    res = translate_formula('=TEXTJOIN(", "; TRUE; A1:A3)', "A1")
     assert res.ok
     locs = {**base_locs, "data": ["apple", "", "banana"]}
     exec(f"result = {res.code}", locs)
     assert locs["result"] == "apple, banana"
 
     # 9. REGEX
-    res = translate_formula("=REGEX(\"123-456\"; \"[0-9]+\"; \"XXX\"; \"g\")", "A1")
+    res = translate_formula('=REGEX("123-456"; "[0-9]+"; "XXX"; "g")', "A1")
     assert res.ok
     locs = dict(base_locs)
     exec(f"result = {res.code}", locs)
@@ -235,7 +226,6 @@ def test_translate_maxifs_minifs():
 
 
 def test_translate_tier_abc_functions():
-
     # Tier A
     # One empty cell reaches =PY() as 0, so these stay native on a single cell; A1:A1 sends a blank as None.
     res = translate_formula("=ISBLANK(A1:A1)", "A1")
@@ -248,7 +238,7 @@ def test_translate_tier_abc_functions():
     assert exec_result(res, CalcRange([[5.0]])) is True
     assert exec_result(res, CalcRange([["x"]])) is False
 
-    res = translate_formula("=IFS(A1>10; \"big\"; A1>5; \"mid\"; TRUE; \"small\")", "A1")
+    res = translate_formula('=IFS(A1>10; "big"; A1>5; "mid"; TRUE; "small")', "A1")
     assert res.ok
     assert exec_result(res, 12.0) == "big"
     assert exec_result(res, 7.0) == "mid"
@@ -278,7 +268,7 @@ def test_translate_tier_abc_functions():
     assert res.ok
     assert exec_result(res, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]) == 32.0
 
-    res = translate_formula("=DATEDIF(46181; 46185; \"D\")", "A1")
+    res = translate_formula('=DATEDIF(46181; 46185; "D")', "A1")
     assert res.ok
     assert exec_result(res, []) == 4.0
 
@@ -303,7 +293,7 @@ def test_translate_tier_abc_functions():
     assert res.ok
     assert exec_result(res, 3.0) == 4.0
 
-    res = translate_formula("=XMATCH(\"b\"; A1:A3)", "A1")
+    res = translate_formula('=XMATCH("b"; A1:A3)', "A1")
     assert res.ok
     assert exec_result(res, [["a", "b", "c"]]) == 2.0
 
@@ -399,15 +389,7 @@ def test_translate_tier_d_functions():
     assert exec_result(res, [[1.0, 2.0, 3.0, 4.0, 5.0], [1.0, 2.0, 3.0, 4.0, 5.0]]) == 6.0
 
 
-_DB_ROWS = [
-    ["Tree", "Height", "Age", "Yield", "Profit"],
-    ["Apple", 18.0, 20.0, 14.0, 105.0],
-    ["Pear", 12.0, 12.0, 10.0, 96.0],
-    ["Cherry", 13.0, 7.0, 8.0, 105.0],
-    ["Apple", 14.0, 15.0, 10.0, 75.0],
-    ["Pear", 9.0, 8.0, 8.0, 77.0],
-    ["Apple", 8.0, 9.0, 6.0, 45.0],
-]
+_DB_ROWS = [["Tree", "Height", "Age", "Yield", "Profit"], ["Apple", 18.0, 20.0, 14.0, 105.0], ["Pear", 12.0, 12.0, 10.0, 96.0], ["Cherry", 13.0, 7.0, 8.0, 105.0], ["Apple", 14.0, 15.0, 10.0, 75.0], ["Pear", 9.0, 8.0, 8.0, 77.0], ["Apple", 8.0, 9.0, 6.0, 45.0]]
 _DB_CRIT = [["Tree", "Height"], ["Apple", ">10"]]
 _DB_CRIT_SINGLE = [["Tree", "Height"], ["Apple", ">15"]]
 
@@ -661,14 +643,7 @@ def test_translate_and_exec_functions(formula, data, expected):
 
 
 @pytest.mark.parametrize(
-    "formula",
-    [
-        pytest.param("=BAHTTEXT(A1)", id="bahttext"),
-        pytest.param("=YIELD(A1, B1, C1, D1, E1, F1)", id="yield"),
-        pytest.param("=ISFORMULA(A1)", id="isformula"),
-        pytest.param("=ISREF(A1)", id="isref"),
-        pytest.param("=AGGREGATE(14, 4, A1:A3, 1)", id="aggregate_unsupported_fn"),
-    ],
+    "formula", [pytest.param("=BAHTTEXT(A1)", id="bahttext"), pytest.param("=YIELD(A1, B1, C1, D1, E1, F1)", id="yield"), pytest.param("=ISFORMULA(A1)", id="isformula"), pytest.param("=ISREF(A1)", id="isref"), pytest.param("=AGGREGATE(14, 4, A1:A3, 1)", id="aggregate_unsupported_fn")]
 )
 def test_translate_unsupported_group_d_functions(formula):
     res = translate_formula(formula, "A1")
@@ -822,7 +797,7 @@ def test_translate_row_column():
     assert not res.ok
     assert res.reason == "UNSUPPORTED_FUNCTION"
 
-    res = translate_formula("=ROW(\"abc\")", "A1")
+    res = translate_formula('=ROW("abc")', "A1")
     assert not res.ok
     assert res.reason == "UNSUPPORTED_FUNCTION"
 
@@ -966,11 +941,7 @@ def _free_names(code: str) -> set[str]:
     return names
 
 
-def _sandbox_name_violations(
-    code: str,
-    allowed_names: frozenset[str],
-    state: Mapping[Any, Any],
-) -> list[str]:
+def _sandbox_name_violations(code: str, allowed_names: frozenset[str], state: Mapping[Any, Any]) -> list[str]:
     """Return violations when *code* references a name or module attribute absent from the =PY() sandbox."""
     free = _free_names(code)
     violations = [f"name {name!r}" for name in sorted(free - allowed_names)]
@@ -1012,20 +983,11 @@ def test_emitted_formulas_use_only_sandbox_names():
     ns = CellNamespace.fresh(build_sandbox_policy())
     ns.bind(code="", data=None)
     executor = ns.executor
-    allowed_names = frozenset(
-        {k for k in executor.state if isinstance(k, str) and not k.startswith("_")}
-        | set(executor.static_tools)
-        | set(executor.custom_tools)
-        | set(ERRORS)
-    )
+    allowed_names = frozenset({k for k in executor.state if isinstance(k, str) and not k.startswith("_")} | set(executor.static_tools) | set(executor.custom_tools) | set(ERRORS))
 
     # Confirm the checker rejects both a non-sandbox builtin and a missing module helper.
-    assert _sandbox_name_violations(
-        "np.asarray(calc.trimrange(data, 2, 2), dtype=object)", allowed_names, executor.state
-    ) == ["name 'object'"]
-    assert _sandbox_name_violations(
-        "calc.no_such_helper(data)", allowed_names, executor.state
-    ) == ["attribute 'calc.no_such_helper'"]
+    assert _sandbox_name_violations("np.asarray(calc.trimrange(data, 2, 2), dtype=object)", allowed_names, executor.state) == ["name 'object'"]
+    assert _sandbox_name_violations("calc.no_such_helper(data)", allowed_names, executor.state) == ["attribute 'calc.no_such_helper'"]
 
     violations: list[str] = []
     for fn_name, args, code in _iter_function_emitter_samples():
@@ -1415,12 +1377,7 @@ def test_switch_lazy_cases_error_text_and_compare_token(monkeypatch):
     # and keeps #REF! (not #VALUE!) when FALSE(), 0, "", or arithmetic surfaces the error.
     two_cells = CalcRange([[1.0], [2.0]])
     assert _eval('=SWITCH(1;INDEX(A1:A2;9)="x";10;20)', two_cells) == 20
-    for ref_formula in (
-        '=SWITCH(FALSE();INDEX(A1:A2;9)="x";10;20)',
-        '=SWITCH(0;INDEX(A1:A2;9)="x";10;20)',
-        '=SWITCH("";INDEX(A1:A2;9)="x";10;20)',
-        '=(INDEX(A1:A2;9)="x")+1',
-    ):
+    for ref_formula in ('=SWITCH(FALSE();INDEX(A1:A2;9)="x";10;20)', '=SWITCH(0;INDEX(A1:A2;9)="x";10;20)', '=SWITCH("";INDEX(A1:A2;9)="x";10;20)', '=(INDEX(A1:A2;9)="x")+1'):
         with pytest.raises(CalcErrorValue) as ref_exc:
             _eval(ref_formula, two_cells)
         assert ref_exc.value.token == "#REF!"
@@ -1494,10 +1451,7 @@ def test_duration_api_vs_addin_dispatch():
     pd_res = translate_formula("=DURATION(0.025; 2000; 2200)", "B1")
     assert pd_res.ok and pd_res.code == "calc.pduration(0.025, 2000, 2200)"
 
-    addin_res = translate_formula(
-        "=COM.SUN.STAR.SHEET.ADDIN.ANALYSIS.GETDURATION(43831; 45657; 0.08; 0.09; 2)",
-        "B1",
-    )
+    addin_res = translate_formula("=COM.SUN.STAR.SHEET.ADDIN.ANALYSIS.GETDURATION(43831; 45657; 0.08; 0.09; 2)", "B1")
     assert addin_res.ok and addin_res.code == "calc.duration(43831, 45657, 0.08, 0.09, 2)"
 
     bare_5 = translate_formula("=DURATION(43831; 45657; 0.08; 0.09; 2)", "B1")
@@ -1680,15 +1634,7 @@ _ANALYSIS_ADDIN_PREFIX = "COM.SUN.STAR.SHEET.ADDIN.ANALYSIS.GET"
 
 
 def test_translate_analysis_addin_prefix_stripped():
-    for plain, args in [
-        ("EDATE", "43831;2"),
-        ("EOMONTH", "43831;1"),
-        ("WORKDAY", "43831;5"),
-        ("QUOTIENT", "-7;2"),
-        ("BIN2DEC", '"1010"'),
-        ("IMABS", '"3+4i"'),
-        ("BESSELI", "1.5;1"),
-    ]:
+    for plain, args in [("EDATE", "43831;2"), ("EOMONTH", "43831;1"), ("WORKDAY", "43831;5"), ("QUOTIENT", "-7;2"), ("BIN2DEC", '"1010"'), ("IMABS", '"3+4i"'), ("BESSELI", "1.5;1")]:
         prefixed_res = translate_formula(f"={_ANALYSIS_ADDIN_PREFIX}{plain}({args})", "A1")
         plain_res = translate_formula(f"={plain}({args})", "A1")
         assert prefixed_res.ok, f"{_ANALYSIS_ADDIN_PREFIX}{plain} failed: {prefixed_res.reason}"
@@ -1723,125 +1669,23 @@ def test_translate_numbers_agg_rejects_string_literal():
 @pytest.mark.parametrize(
     ("formula", "expected_code", "expected_ranges", "expected_has_function"),
     [
-        pytest.param(
-            "=AVERAGE(A1:.A10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))",
-            ["A1:A10"],
-            True,
-            id="trailing",
-        ),
-        pytest.param(
-            "=AVERAGE(a1.:A10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 1, 1), dtype='object')))",
-            ["A1:A10"],
-            True,
-            id="leading_lowercase",
-        ),
-        pytest.param(
-            "=AVERAGE(a1.:.A10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))",
-            ["A1:A10"],
-            True,
-            id="both_lowercase",
-        ),
-        pytest.param(
-            "=AVERAGE(a:.a)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))",
-            ["A:A"],
-            True,
-            id="whole_col",
-        ),
-        pytest.param(
-            "=AVERAGE(1.:.3)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))",
-            ["1:3"],
-            True,
-            id="whole_row",
-        ),
-        pytest.param(
-            "=COUNT(b1.:.B20)",
-            "calc.count(np.asarray(calc.trimrange(data, 3, 3), dtype='object'))",
-            ["B1:B20"],
-            True,
-            id="count_both",
-        ),
-        pytest.param(
-            "=ROUND(A1:.A10;1)",
-            "calc.round_(calc.num(np.asarray(calc.trimrange(data, 2, 2), dtype='object')), 1)",
-            ["A1:A10"],
-            True,
-            id="round",
-        ),
-        pytest.param(
-            "=A1:.A10",
-            "np.asarray(calc.trimrange(data, 2, 2), dtype='object')",
-            ["A1:A10"],
-            False,
-            id="bare_ref",
-        ),
-        pytest.param(
-            "=VSTACK(A1:.A5;B1:B5)",
-            "calc.vstack(np.asarray(calc.trimrange(data[0], 2, 2), dtype='object'), data[1])",
-            ["A1:A5", "B1:B5"],
-            True,
-            id="vstack_order",
-        ),
-        pytest.param(
-            "=IF(A1:.A10>1;1;0)",
-            "(1 if calc.gt(np.asarray(calc.trimrange(data, 2, 2), dtype='object'), 1) else 0)",
-            ["A1:A10"],
-            True,
-            id="if_cond",
-        ),
-        pytest.param(
-            "=_xlfn.trimrange(A1:.A10)",
-            "calc.trimrange(np.asarray(calc.trimrange(data, 2, 2), dtype='object'))",
-            ["A1:A10"],
-            True,
-            id="nested_trimrange",
-        ),
-        pytest.param(
-            "=AVERAGE($Sheet1.A1:.A10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))",
-            ["Sheet1.A1:A10"],
-            True,
-            id="dollar_sheet",
-        ),
-        pytest.param(
-            "=AVERAGE('My Sheet'.A1.:.A10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))",
-            ["'My Sheet'.A1:A10"],
-            True,
-            id="quoted_sheet",
-        ),
-        pytest.param(
-            "=AVERAGE($A$1:.$A$10)",
-            "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))",
-            ["$A$1:$A$10"],
-            True,
-            id="dollar_cell",
-        ),
-        pytest.param(
-            "=ROWS(A1:.A10)",
-            "np.float64(np.asarray(np.asarray(calc.trimrange(data, 2, 2), dtype='object')).shape[0])",
-            ["A1:A10"],
-            True,
-            id="rows_dynamic",
-        ),
-        pytest.param(
-            "=COLUMNS(A1.:C10)",
-            "np.float64(np.asarray(np.asarray(calc.trimrange(data, 1, 1), dtype='object')).shape[1])",
-            ["A1:C10"],
-            True,
-            id="columns_dynamic",
-        ),
-        pytest.param(
-            "=AVERAGE(A1:.A10)+AVERAGE(A1:A10)",
-            "(np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object'))) + np.mean(calc.numbers(data)))",
-            ["A1:A10"],
-            True,
-            id="dedupe_with_plain",
-        ),
+        pytest.param("=AVERAGE(A1:.A10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))", ["A1:A10"], True, id="trailing"),
+        pytest.param("=AVERAGE(a1.:A10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 1, 1), dtype='object')))", ["A1:A10"], True, id="leading_lowercase"),
+        pytest.param("=AVERAGE(a1.:.A10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))", ["A1:A10"], True, id="both_lowercase"),
+        pytest.param("=AVERAGE(a:.a)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))", ["A:A"], True, id="whole_col"),
+        pytest.param("=AVERAGE(1.:.3)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))", ["1:3"], True, id="whole_row"),
+        pytest.param("=COUNT(b1.:.B20)", "calc.count(np.asarray(calc.trimrange(data, 3, 3), dtype='object'))", ["B1:B20"], True, id="count_both"),
+        pytest.param("=ROUND(A1:.A10;1)", "calc.round_(calc.num(np.asarray(calc.trimrange(data, 2, 2), dtype='object')), 1)", ["A1:A10"], True, id="round"),
+        pytest.param("=A1:.A10", "np.asarray(calc.trimrange(data, 2, 2), dtype='object')", ["A1:A10"], False, id="bare_ref"),
+        pytest.param("=VSTACK(A1:.A5;B1:B5)", "calc.vstack(np.asarray(calc.trimrange(data[0], 2, 2), dtype='object'), data[1])", ["A1:A5", "B1:B5"], True, id="vstack_order"),
+        pytest.param("=IF(A1:.A10>1;1;0)", "(1 if calc.gt(np.asarray(calc.trimrange(data, 2, 2), dtype='object'), 1) else 0)", ["A1:A10"], True, id="if_cond"),
+        pytest.param("=_xlfn.trimrange(A1:.A10)", "calc.trimrange(np.asarray(calc.trimrange(data, 2, 2), dtype='object'))", ["A1:A10"], True, id="nested_trimrange"),
+        pytest.param("=AVERAGE($Sheet1.A1:.A10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))", ["Sheet1.A1:A10"], True, id="dollar_sheet"),
+        pytest.param("=AVERAGE('My Sheet'.A1.:.A10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))", ["'My Sheet'.A1:A10"], True, id="quoted_sheet"),
+        pytest.param("=AVERAGE($A$1:.$A$10)", "np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))", ["$A$1:$A$10"], True, id="dollar_cell"),
+        pytest.param("=ROWS(A1:.A10)", "np.float64(np.asarray(np.asarray(calc.trimrange(data, 2, 2), dtype='object')).shape[0])", ["A1:A10"], True, id="rows_dynamic"),
+        pytest.param("=COLUMNS(A1.:C10)", "np.float64(np.asarray(np.asarray(calc.trimrange(data, 1, 1), dtype='object')).shape[1])", ["A1:C10"], True, id="columns_dynamic"),
+        pytest.param("=AVERAGE(A1:.A10)+AVERAGE(A1:A10)", "(np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object'))) + np.mean(calc.numbers(data)))", ["A1:A10"], True, id="dedupe_with_plain"),
     ],
 )
 def test_translate_trim_references(formula, expected_code, expected_ranges, expected_has_function):
@@ -1894,18 +1738,7 @@ def test_translate_trim_reference_exec():
     assert exec_result(res_header_bare, [["Sales"], [10], [20], [None], [None]]).tolist() == [["Sales"], [10], [20]]
 
 
-@pytest.mark.parametrize(
-    "formula",
-    [
-        "=AVERAGE(A1:..A10)",
-        "=AVERAGE(.A1:.A10)",
-        "=AVERAGE(A1.:.A10.)",
-        "=AVERAGE(A1:.Sheet2.A10)",
-        "=AVERAGE(Sheet1.A1:.Sheet1.A10)",
-        "=ROW(A1:.A10)",
-        "=COLUMN(A1:.A10)",
-    ],
-)
+@pytest.mark.parametrize("formula", ["=AVERAGE(A1:..A10)", "=AVERAGE(.A1:.A10)", "=AVERAGE(A1.:.A10.)", "=AVERAGE(A1:.Sheet2.A10)", "=AVERAGE(Sheet1.A1:.Sheet1.A10)", "=ROW(A1:.A10)", "=COLUMN(A1:.A10)"])
 def test_translate_trim_reference_odd_forms_stay_native(formula):
     res = translate_formula(formula, "B1")
     assert not res.ok
@@ -1918,15 +1751,11 @@ def test_translate_trim_reference_whole_axis_clips():
     bounds = {"SHEET1": (2, 9)}
     res_col = translate_formula("=AVERAGE(a:.a)", "B1")
     assert res_col.ok
-    assert emit_py_formula(res_col.code, res_col.data_ranges, sheet_bounds=bounds, current_sheet="Sheet1") == (
-        '=PY("np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype=\'object\')))";A$1:A$10)'
-    )
+    assert emit_py_formula(res_col.code, res_col.data_ranges, sheet_bounds=bounds, current_sheet="Sheet1") == ("=PY(\"np.mean(calc.numbers(np.asarray(calc.trimrange(data, 2, 2), dtype='object')))\";A$1:A$10)")
 
     res_row = translate_formula("=AVERAGE(1.:.3)", "B1")
     assert res_row.ok
-    assert emit_py_formula(res_row.code, res_row.data_ranges, sheet_bounds=bounds, current_sheet="Sheet1") == (
-        '=PY("np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype=\'object\')))";$A1:$C3)'
-    )
+    assert emit_py_formula(res_row.code, res_row.data_ranges, sheet_bounds=bounds, current_sheet="Sheet1") == ("=PY(\"np.mean(calc.numbers(np.asarray(calc.trimrange(data, 3, 3), dtype='object')))\";$A1:$C3)")
 
 
 def test_translate_added_comparisons_count_true_conditions():
@@ -1992,14 +1821,7 @@ def test_translate_logical_error_keeps_its_error_code():
     assert excinfo.value.token == "#DIV/0!"
 
 
-@pytest.mark.parametrize(
-    "formula",
-    [
-        "=ISTEXT(Company_Name)",
-        '="x"&Company_Name',
-        '=IF(Company_Name="";"Company not specified";Company_Name)&" | CHF m"',
-    ],
-)
+@pytest.mark.parametrize("formula", ["=ISTEXT(Company_Name)", '="x"&Company_Name', '=IF(Company_Name="";"Company not specified";Company_Name)&" | CHF m"'])
 def test_translate_single_cell_blank_tests_stay_native(formula):
     # A name may cover one cell or a range, so a blank test on it keeps the native formula.
     res = translate_formula(formula, "B1")
@@ -2050,7 +1872,7 @@ def test_translate_single_cell_blank_tests(formula, expected):
         ("=SUM($Sheet2.$A$1:B2)", ["Sheet2.$A$1:B2"]),
         ("=ABS(A1)+ABS($A$1)", ["A1", "$A$1"]),  # they part when the formula is copied
         ("=ABS($A$1)+ROUND($A$1;0)", ["$A$1"]),
-        ('=IF(ISBLANK($A$1);0;B1)', ["B1", "ISBLANK($A$1)"]),
+        ("=IF(ISBLANK($A$1);0;B1)", ["B1", "ISBLANK($A$1)"]),
     ],
 )
 def test_translate_keeps_the_dollar_signs(formula, expected):
@@ -2214,14 +2036,7 @@ def test_translate_numeric_function_leaves_number_arguments_alone():
     assert translate_formula("=ABS(A1*2)", "Z1").code == "np.abs((data * 2))"
 
 
-@pytest.mark.parametrize(
-    ("formula", "expected"),
-    [
-        pytest.param('=FALSE()>"TRUE"', False, id="logical_vs_text_text_is_greater"),
-        pytest.param('=1<"a"', True, id="number_vs_text_number_is_smaller"),
-        pytest.param('="a"="A"', True, id="text_compare_ignores_case"),
-    ],
-)
+@pytest.mark.parametrize(("formula", "expected"), [pytest.param('=FALSE()>"TRUE"', False, id="logical_vs_text_text_is_greater"), pytest.param('=1<"a"', True, id="number_vs_text_number_is_smaller"), pytest.param('="a"="A"', True, id="text_compare_ignores_case")])
 def test_translate_comparison_with_text_literal_uses_calc_ordering(formula, expected):
     assert bool(_run(formula, None)) is expected
 
@@ -2268,10 +2083,7 @@ def test_translate_numeric_function_of_an_intersected_cell_uses_its_value():
     assert float(exec_result(res, CalcRange([[-4.0]]))) == 4.0
 
 
-@pytest.mark.parametrize(
-    "formula",
-    ["=ISERROR(A62)", "=ISERR(A1)", "=NOT(ISNA(A1))", "=IFERROR(J8;K8)", "=IFNA(J9;K9)", "=SUMPRODUCT(--ISERROR(A1:A3))"],
-)
+@pytest.mark.parametrize("formula", ["=ISERROR(A62)", "=ISERR(A1)", "=NOT(ISNA(A1))", "=IFERROR(J8;K8)", "=IFNA(J9;K9)", "=SUMPRODUCT(--ISERROR(A1:A3))"])
 def test_translate_error_test_of_a_reference_stays_native(formula):
     # An error in a referenced cell makes =PY() return it before ISERROR or IFERROR runs.
     res = translate_formula(formula, "Z1")
@@ -2540,11 +2352,7 @@ def test_arithmetic_on_text_that_is_no_number_is_an_error():
 
 @pytest.mark.parametrize(
     ("formula", "expected"),
-    [
-        ("=ISNUMBER(A1*1)", False), ("=ISNUMBER(--A1)", False), ("=IF(ISNUMBER(A1*1);A1*1;0)", 0),
-        ("=ISTEXT(A1*1)", False), ("=ISNONTEXT(A1*1)", True), ("=ISLOGICAL(A1*1)", False), ("=TYPE(A1*1)", 16),
-        ("=ISLOGICAL(A1+1<2)", False), ("=TYPE(2>A1+1)", 16), ("=ISNUMBER(A1+1=2)", False),
-    ],
+    [("=ISNUMBER(A1*1)", False), ("=ISNUMBER(--A1)", False), ("=IF(ISNUMBER(A1*1);A1*1;0)", 0), ("=ISTEXT(A1*1)", False), ("=ISNONTEXT(A1*1)", True), ("=ISLOGICAL(A1*1)", False), ("=TYPE(A1*1)", 16), ("=ISLOGICAL(A1+1<2)", False), ("=TYPE(2>A1+1)", 16), ("=ISNUMBER(A1+1=2)", False)],
 )
 def test_type_test_of_arithmetic_on_text(formula, expected):
     # The usual test for a typed number, with "abc" in A1. Each result is LibreOffice 26.8's.

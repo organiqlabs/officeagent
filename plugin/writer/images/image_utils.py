@@ -73,12 +73,7 @@ def validated_image_suffix(data: bytes) -> str:
     return suffix
 
 
-def fetch_image_url(
-    url: str,
-    *,
-    cancel: SendCancellation | None = None,
-    status_callback: Any = None,
-) -> tuple[bytes, str]:
+def fetch_image_url(url: str, *, cancel: SendCancellation | None = None, status_callback: Any = None) -> tuple[bytes, str]:
     """GET an image URL; return (body, sniffed suffix such as ".png").
 
     sync_request owns TLS verification, Stop, retries, redirects and the
@@ -91,16 +86,7 @@ def fetch_image_url(
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https"):
         raise ValueError("Unsupported URL scheme '%s': only http and https are allowed" % parsed.scheme)
-    result = sync_request(
-        url,
-        parse_json=False,
-        include_meta=True,
-        timeout=get_config("request_timeout"),
-        max_bytes=IMAGE_DOWNLOAD_MAX_BYTES,
-        cancel=cancel,
-        status_callback=status_callback,
-        shared=False,
-    )
+    result = sync_request(url, parse_json=False, include_meta=True, timeout=get_config("request_timeout"), max_bytes=IMAGE_DOWNLOAD_MAX_BYTES, cancel=cancel, status_callback=status_callback, shared=False)
     content_type = (result.content_type or "").split(";")[0].strip().lower()
     if content_type in IMAGE_CONTENT_TYPE_DENYLIST:
         raise RuntimeError("Invalid Content-Type '%s' for image download" % content_type)
@@ -138,9 +124,7 @@ def unlink_temp_paths(paths: list[str]) -> None:
             pass
 
 
-def _abandon_image_paths(
-    paths: list[str], cancel: SendCancellation | None, exc: Exception, log_message: str
-) -> tuple[list[str], str]:
+def _abandon_image_paths(paths: list[str], cancel: SendCancellation | None, exc: Exception, log_message: str) -> tuple[list[str], str]:
     unlink_temp_paths(paths)
     if (isinstance(exc, NetworkError) and exc.code == "STOPPED") or is_cancelled(cancel):
         log.debug("Image generation cancelled by Stop: %s", exc)
@@ -177,15 +161,7 @@ class EndpointImageProvider:
         body, suffix = fetch_image_url(url, cancel=cancel, status_callback=status_callback)
         return write_temp_image(body, suffix)
 
-    def _save_image_ref(
-        self,
-        ref: str,
-        *,
-        cancel: SendCancellation | None,
-        status_callback: Any,
-        http_text: str,
-        fetch_http_if_data_failed: bool,
-    ) -> str | None:
+    def _save_image_ref(self, ref: str, *, cancel: SendCancellation | None, status_callback: Any, http_text: str, fetch_http_if_data_failed: bool) -> str | None:
         if "data:image" in ref:
             b64 = _extract_b64(ref)
             if b64:
@@ -196,39 +172,15 @@ class EndpointImageProvider:
             return self._save_url(http_text, cancel=cancel, status_callback=status_callback)
         return None
 
-    def _run_image_completion(
-        self,
-        prompt: str,
-        model: str,
-        width: int,
-        height: int,
-        steps: int | None,
-        source_image: str | None,
-        cancel: SendCancellation | None,
-        status_callback: Any,
-        log_message: str,
-    ) -> tuple[list[str], str]:
+    def _run_image_completion(self, prompt: str, model: str, width: int, height: int, steps: int | None, source_image: str | None, cancel: SendCancellation | None, status_callback: Any, log_message: str) -> tuple[list[str], str]:
         paths: list[str] = []
         try:
-            refs = self.client.image_completion(
-                prompt,
-                model=model,
-                width=width,
-                height=height,
-                steps=steps,
-                source_image=source_image,
-                cancel=cancel,
-                status_callback=status_callback,
-            )
+            refs = self.client.image_completion(prompt, model=model, width=width, height=height, steps=steps, source_image=source_image, cancel=cancel, status_callback=status_callback)
             for ref in refs:
                 # Base64 never contains ":", so any scheme:// URL (including non-http
                 # schemes like file:// or ftp://) routes to _save_url, where
                 # fetch_image_url enforces the http/https scheme check.
-                paths.append(
-                    self._save_url(ref, cancel=cancel, status_callback=status_callback)
-                    if "://" in ref
-                    else self._save_b64(ref)
-                )
+                paths.append(self._save_url(ref, cancel=cancel, status_callback=status_callback) if "://" in ref else self._save_b64(ref))
             if paths:
                 return paths, ""
             return [], "No image data returned from provider"
@@ -236,16 +188,7 @@ class EndpointImageProvider:
             return _abandon_image_paths(paths, cancel, e, log_message)
 
     def generate(
-        self,
-        prompt: str,
-        width: int = DEFAULT_IMAGE_BASE_SIZE,
-        height: int = DEFAULT_IMAGE_BASE_SIZE,
-        steps: int | None = None,
-        status_callback: Any = None,
-        cancel: SendCancellation | None = None,
-        image_model: str | None = None,
-        source_image: str | None = None,
-        aspect_ratio: str | None = None,
+        self, prompt: str, width: int = DEFAULT_IMAGE_BASE_SIZE, height: int = DEFAULT_IMAGE_BASE_SIZE, steps: int | None = None, status_callback: Any = None, cancel: SendCancellation | None = None, image_model: str | None = None, source_image: str | None = None, aspect_ratio: str | None = None
     ) -> tuple[list[str], str]:
         """Request image via the configured endpoint (modalities=['image'] where supported)."""
         try:
@@ -261,10 +204,7 @@ class EndpointImageProvider:
                 if is_image_only_model(self.client.endpoint(), model):
                     completion_log = "OpenRouter dedicated image generation failed"
             if completion_log:
-                return self._run_image_completion(
-                    prompt, model, width, height, steps, source_image, cancel, status_callback,
-                    completion_log,
-                )
+                return self._run_image_completion(prompt, model, width, height, steps, source_image, cancel, status_callback, completion_log)
 
             content: Any
             if source_image:
@@ -298,13 +238,7 @@ class EndpointImageProvider:
             paths = []
             log_message = "OpenRouter image processing failed"
             try:
-                chat_resp = self.client.request_with_tools(
-                    messages,
-                    body_override=json.dumps(body_dict),
-                    model=model,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                )
+                chat_resp = self.client.request_with_tools(messages, body_override=json.dumps(body_dict), model=model, cancel=cancel, status_callback=status_callback)
                 raw_content = chat_resp.get("content")
 
                 # Parse response: OpenRouter etc. may put image in message.images[].image_url.url
@@ -320,13 +254,7 @@ class EndpointImageProvider:
                     if not url:
                         continue
 
-                    path = self._save_image_ref(
-                        url,
-                        cancel=cancel,
-                        status_callback=status_callback,
-                        http_text=url,
-                        fetch_http_if_data_failed=False,
-                    )
+                    path = self._save_image_ref(url, cancel=cancel, status_callback=status_callback, http_text=url, fetch_http_if_data_failed=False)
                     if path:
                         paths.append(path)
 
@@ -336,13 +264,7 @@ class EndpointImageProvider:
                 # Fallback: image in content string (some endpoints)
                 if isinstance(raw_content, str) and raw_content:
                     log_message = "Image fallback content processing failed"
-                    path = self._save_image_ref(
-                        raw_content,
-                        cancel=cancel,
-                        status_callback=status_callback,
-                        http_text=raw_content.strip(),
-                        fetch_http_if_data_failed=True,
-                    )
+                    path = self._save_image_ref(raw_content, cancel=cancel, status_callback=status_callback, http_text=raw_content.strip(), fetch_http_if_data_failed=True)
                     if path:
                         paths.append(path)
                         return paths, ""
@@ -360,9 +282,7 @@ class ImageService:
     def __init__(self, ctx: Any) -> None:
         self.ctx = ctx
 
-    def generate_image(
-        self, prompt: str, status_callback: Any = None, cancel: SendCancellation | None = None, **kwargs: Any
-    ) -> tuple[list[str], str]:
+    def generate_image(self, prompt: str, status_callback: Any = None, cancel: SendCancellation | None = None, **kwargs: Any) -> tuple[list[str], str]:
         api_config = get_api_config().copy()
         api_config["model"] = get_image_model()
         provider = EndpointImageProvider(api_config, self.ctx)

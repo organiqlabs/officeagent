@@ -23,55 +23,15 @@ from plugin.framework.uno_context import enum_has_more, uno_same
 from plugin.tests.testing_utils import TestingFactory
 from plugin.writer.page import PAGE_STYLE_UNDO_CLEARED_WARNING
 from tests.edit_checks.core import Action, App, Call
-from tests.edit_checks.writer_actions import (
-    ACTIONS_BY_NAME,
-    Allowed,
-    NO_CHANGE,
-    WriterSnap,
-    all_searchable_texts,
-    comparable_block,
-)
+from tests.edit_checks.writer_actions import ACTIONS_BY_NAME, Allowed, NO_CHANGE, WriterSnap, all_searchable_texts, comparable_block
 from tests.testing_utils import logo_32_path
-from tests.writer.doc_builders import (
-    add_comment,
-    add_range_bookmark,
-    body_elements,
-    body_paragraphs,
-    clear_bookmarks,
-    insert_named_table,
-    reloaded_as,
-    reloaded_as_docx,
-    seed_styled_body,
-)
-from tests.writer.roundtrip import (
-    comment_tuple,
-    differences as roundtrip_differences,
-    snapshot,
-    visible,
-    visible_elements,
-)
+from tests.writer.doc_builders import add_comment, add_range_bookmark, body_elements, body_paragraphs, clear_bookmarks, insert_named_table, reloaded_as, reloaded_as_docx, seed_styled_body
+from tests.writer.roundtrip import comment_tuple, differences as roundtrip_differences, snapshot, visible, visible_elements
 
 # Fields whose rendered presentation depends on layout, pagination, headings, document counts, file path, or wall-clock time.
-_DYNAMIC_FIELDS = frozenset({
-    "Chapter",
-    "PageNumber",
-    "PageCount",
-    "PageCountRange",
-    "DateTime",
-    "ChangeDateTime",
-    "CreateDateTime",
-    "PrintDateTime",
-    "EditTime",
-    "GetReference",
-    "ReferencePageGet",
-    "CharacterCount",
-    "WordCount",
-    "ParagraphCount",
-    "TableCount",
-    "GraphicObjectCount",
-    "EmbeddedObjectCount",
-    "FileName",
-})
+_DYNAMIC_FIELDS = frozenset(
+    {"Chapter", "PageNumber", "PageCount", "PageCountRange", "DateTime", "ChangeDateTime", "CreateDateTime", "PrintDateTime", "EditTime", "GetReference", "ReferencePageGet", "CharacterCount", "WordCount", "ParagraphCount", "TableCount", "GraphicObjectCount", "EmbeddedObjectCount", "FileName"}
+)
 _COMMENT_PORTIONS = frozenset({"Annotation", "AnnotationEnd"})
 _LAYOUT_PAGE_PROPS = ("Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin")
 _HEADER_TEXT_PROPS = ("HeaderText", "HeaderTextFirst", "HeaderTextLeft")
@@ -150,10 +110,7 @@ def _rebuilt_para_text(raw_runs: Sequence[tuple[Any, ...]]) -> str:
     return "".join(chunks).replace("\xa0", " ").rstrip(" \t")
 
 
-def _norm_runs(
-    vis_runs: Sequence[tuple[Any, ...]],
-    raw_runs: Sequence[tuple[Any, ...]],
-) -> list[tuple[Any, ...]]:
+def _norm_runs(vis_runs: Sequence[tuple[Any, ...]], raw_runs: Sequence[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
     """Normalise visible runs: attach raw field properties, mask dynamic field text, drop footnote labels and comments."""
     raw_fields = iter(r for r in raw_runs if r[0] == "TextField")
     out: list[tuple[Any, ...]] = []
@@ -183,13 +140,7 @@ def _clean_page_desc(pdesc: Any, poffset: Any = None) -> tuple[str | None, int |
     return name, offset
 
 
-def _norm_elements(
-    raw_els: Sequence[dict[str, Any]],
-    vis_els: Sequence[dict[str, Any]],
-    *,
-    is_body_root: bool = False,
-    dedup_anchored: bool = False,
-) -> tuple[list[dict[str, Any]], tuple[str | None, int | None]]:
+def _norm_elements(raw_els: Sequence[dict[str, Any]], vis_els: Sequence[dict[str, Any]], *, is_body_root: bool = False, dedup_anchored: bool = False) -> tuple[list[dict[str, Any]], tuple[str | None, int | None]]:
     out: list[dict[str, Any]] = []
     first_desc: tuple[str | None, int | None] = (None, None)
     for idx, (raw_item, vis_item) in enumerate(zip(raw_els, vis_els)):
@@ -201,14 +152,7 @@ def _norm_elements(
                 first_desc = (pdesc, None)
                 pdesc = None
             tbl["PageDescName"] = pdesc
-            tbl["cells"] = [
-                (
-                    cname,
-                    cprops,
-                    _norm_elements(r_cell_els, v_cell_els, dedup_anchored=dedup_anchored)[0],
-                )
-                for (_rn, _rt, _rc, r_cell_els), (cname, cprops, v_cell_els) in zip(raw_item["cells"], vis_item["cells"])
-            ]
+            tbl["cells"] = [(cname, cprops, _norm_elements(r_cell_els, v_cell_els, dedup_anchored=dedup_anchored)[0]) for (_rn, _rt, _rc, r_cell_els), (cname, cprops, v_cell_els) in zip(raw_item["cells"], vis_item["cells"])]
             out.append(tbl)
             continue
 
@@ -258,10 +202,7 @@ def _split_doc_objects(doc: Any, raw: dict[str, Any]) -> DocObjectSplit:
         sname = style.getName()
         if sname not in raw["page_styles"] and not style.isInUse():
             continue
-        for part_name, on_prop, props in (
-            ("header", "HeaderIsOn", _HEADER_TEXT_PROPS),
-            ("footer", "FooterIsOn", _FOOTER_TEXT_PROPS),
-        ):
+        for part_name, on_prop, props in (("header", "HeaderIsOn", _HEADER_TEXT_PROPS), ("footer", "FooterIsOn", _FOOTER_TEXT_PROPS)):
             if _prop_or_none(style, on_prop) is not True:
                 continue
             for prop in props:
@@ -300,11 +241,7 @@ def _split_doc_objects(doc: Any, raw: dict[str, Any]) -> DocObjectSplit:
         return None
 
     def locate_named(coll: Any, items: Sequence[tuple[Any, ...]]) -> dict[str, tuple[str, str]]:
-        return {
-            item[0]: loc
-            for item in items
-            if (loc := locate(coll.getByName(item[0]).getAnchor())) is not None
-        }
+        return {item[0]: loc for item in items if (loc := locate(coll.getByName(item[0]).getAnchor())) is not None}
 
     page = doc.getDrawPage()
     body_shapes_list: list[tuple[str, Any, str]] = []
@@ -351,11 +288,7 @@ def _split_doc_objects(doc: Any, raw: dict[str, Any]) -> DocObjectSplit:
         hf_shapes.setdefault((part_name, region_key), []).append(entry)
 
     return DocObjectSplit(
-        frame_locs=locate_named(doc.getTextFrames(), raw["frames"]),
-        graphic_locs=locate_named(doc.getGraphicObjects(), raw["graphics"]),
-        embedded_locs=locate_named(doc.getEmbeddedObjects(), raw["embedded"]),
-        body_shapes=tuple(sorted(body_shapes_list, key=repr)),
-        hf_shapes=hf_shapes,
+        frame_locs=locate_named(doc.getTextFrames(), raw["frames"]), graphic_locs=locate_named(doc.getGraphicObjects(), raw["graphics"]), embedded_locs=locate_named(doc.getEmbeddedObjects(), raw["embedded"]), body_shapes=tuple(sorted(body_shapes_list, key=repr)), hf_shapes=hf_shapes
     )
 
 
@@ -372,9 +305,7 @@ def _collect_anchor_blocks(doc: Any, raw: dict[str, Any]) -> AnchorBlocks:
     body_text = doc.getText()
     body_els = body_elements(body_text)
     block_count = len(body_els)
-    para_items = [
-        (idx, el) for idx, el in enumerate(body_els) if not el.supportsService("com.sun.star.text.TextTable")
-    ]
+    para_items = [(idx, el) for idx, el in enumerate(body_els) if not el.supportsService("com.sun.star.text.TextTable")]
 
     def point_block(point: Any, *, is_start: bool) -> int | None:
         pt_text = point.getText()
@@ -428,9 +359,7 @@ def _collect_anchor_blocks(doc: Any, raw: dict[str, Any]) -> AnchorBlocks:
         return None
 
     bm_coll = doc.getBookmarks()
-    bm_spans: dict[str, tuple[int, int] | None] = {
-        name: anchor_span(bm_coll.getByName(name).getAnchor()) for name in raw["bookmarks"]
-    }
+    bm_spans: dict[str, tuple[int, int] | None] = {name: anchor_span(bm_coll.getByName(name).getAnchor()) for name in raw["bookmarks"]}
 
     comment_entries: list[tuple[tuple[Any, Any, bool, str, bool], tuple[int, int] | None]] = []
     if raw["comments"]:
@@ -442,10 +371,7 @@ def _collect_anchor_blocks(doc: Any, raw: dict[str, Any]) -> AnchorBlocks:
             comment_entries.append((comment_tuple(fld), anchor_span(fld.getAnchor())))
         comment_entries.sort(key=lambda pair: repr(pair[0]))
 
-    return AnchorBlocks(
-        bookmarks=bm_spans,
-        comments=[span for _entry, span in comment_entries],
-    )
+    return AnchorBlocks(bookmarks=bm_spans, comments=[span for _entry, span in comment_entries])
 
 
 def _collect_region_heights(doc: Any, raw: dict[str, Any]) -> dict[str, tuple[int, int]]:
@@ -462,14 +388,7 @@ def _collect_region_heights(doc: Any, raw: dict[str, Any]) -> dict[str, tuple[in
     return heights
 
 
-def normalise_raw_snapshot(
-    raw: dict[str, Any],
-    vis: dict[str, Any],
-    doc_objects: DocObjectSplit,
-    *,
-    anchor_blocks: AnchorBlocks = EMPTY_ANCHORS,
-    region_heights: dict[str, tuple[int, int]] | None = None,
-) -> WriterSnap:
+def normalise_raw_snapshot(raw: dict[str, Any], vis: dict[str, Any], doc_objects: DocObjectSplit, *, anchor_blocks: AnchorBlocks = EMPTY_ANCHORS, region_heights: dict[str, tuple[int, int]] | None = None) -> WriterSnap:
     """Build a Writer edit-check snapshot from ``roundtrip.snapshot`` and ``roundtrip.visible``."""
     body, first_block_desc = _norm_elements(raw["body"], vis["body"], is_body_root=True)
     first_style = first_block_desc[0] or raw["first_page_style"] or "Standard"
@@ -485,18 +404,11 @@ def normalise_raw_snapshot(
         else:
             footer_regions[region_key] = norm_reg
 
-    notes = [
-        (kind, label, _norm_elements(r_els, v_els)[0])
-        for (kind, label, r_els), (_vk, _vl, v_els) in zip(raw["notes"], vis["notes"])
-    ]
+    notes = [(kind, label, _norm_elements(r_els, v_els)[0]) for (kind, label, r_els), (_vk, _vl, v_els) in zip(raw["notes"], vis["notes"])]
 
     hf_objs: dict[str, dict[str, list[Any]]] = {"header": {}, "footer": {}}
 
-    def _partition(
-        items: Sequence[tuple[str, Any]],
-        locs: dict[str, tuple[str, str]],
-        kind: str,
-    ) -> list[Any]:
+    def _partition(items: Sequence[tuple[str, Any]], locs: dict[str, tuple[str, str]], kind: str) -> list[Any]:
         body_out: list[Any] = []
         for name, val in items:
             loc = locs.get(name)
@@ -507,10 +419,7 @@ def normalise_raw_snapshot(
         return sorted(body_out, key=repr)
 
     # Project each frame directly from its own raw elements because visible() sorts frames by content.
-    frame_pairs = [
-        (name, (anchor, _norm_elements(r_els, visible_elements(r_els))[0]))
-        for name, anchor, r_els in raw["frames"]
-    ]
+    frame_pairs = [(name, (anchor, _norm_elements(r_els, visible_elements(r_els))[0])) for name, anchor, r_els in raw["frames"]]
     frames = _partition(frame_pairs, doc_objects.frame_locs, "frame")
     graphics = _partition([(g[0], g[1:]) for g in raw["graphics"]], doc_objects.graphic_locs, "graphic")
     embedded = _partition([(e[0], e[1:]) for e in raw["embedded"]], doc_objects.embedded_locs, "embedded")
@@ -522,20 +431,9 @@ def normalise_raw_snapshot(
     footer_objects = {k: tuple(sorted(v, key=repr)) for k, v in hf_objs["footer"].items() if v}
 
     parts: dict[str, Any] = {
-        "header": {
-            "on": {s: ps["HeaderIsOn"] for s, ps in page_styles.items()},
-            "regions": header_regions,
-            "objects": header_objects,
-        },
-        "footer": {
-            "on": {s: ps["FooterIsOn"] for s, ps in page_styles.items()},
-            "regions": footer_regions,
-            "objects": footer_objects,
-        },
-        "page": {
-            "first": (first_style, first_offset),
-            "styles": {s: {p: ps[p] for p in _LAYOUT_PAGE_PROPS} for s, ps in page_styles.items()},
-        },
+        "header": {"on": {s: ps["HeaderIsOn"] for s, ps in page_styles.items()}, "regions": header_regions, "objects": header_objects},
+        "footer": {"on": {s: ps["FooterIsOn"] for s, ps in page_styles.items()}, "regions": footer_regions, "objects": footer_objects},
+        "page": {"first": (first_style, first_offset), "styles": {s: {p: ps[p] for p in _LAYOUT_PAGE_PROPS} for s, ps in page_styles.items()}},
         "notes": notes,
         "comments": raw["comments"],
         "bookmarks": raw["bookmarks"],
@@ -547,25 +445,13 @@ def normalise_raw_snapshot(
         "indexes": vis["indexes"],
         "redlines": raw["redlines"],
     }
-    return {
-        "body": body,
-        "first_page_style": first_style,
-        "parts": parts,
-        "anchor_blocks": anchor_blocks,
-        "region_heights": {} if region_heights is None else region_heights,
-    }
+    return {"body": body, "first_page_style": first_style, "parts": parts, "anchor_blocks": anchor_blocks, "region_heights": {} if region_heights is None else region_heights}
 
 
 def writer_snapshot(doc: Any) -> WriterSnap:
     """Take a Writer snapshot normalised against layout, numbering, and multi-page header false alarms."""
     raw = snapshot(doc)
-    return normalise_raw_snapshot(
-        raw,
-        visible(raw),
-        _split_doc_objects(doc, raw),
-        anchor_blocks=_collect_anchor_blocks(doc, raw),
-        region_heights=_collect_region_heights(doc, raw),
-    )
+    return normalise_raw_snapshot(raw, visible(raw), _split_doc_objects(doc, raw), anchor_blocks=_collect_anchor_blocks(doc, raw), region_heights=_collect_region_heights(doc, raw))
 
 
 def writer_prepare_view(ctx: Any, doc: Any, snap: WriterSnap) -> WriterSnap:
@@ -620,12 +506,7 @@ def _body_fits(before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]
     return False
 
 
-def _span_touches_change(
-    span: tuple[int, int] | None,
-    own_changed: Sequence[int],
-    other_changed: Sequence[int],
-    idx_map: dict[int, int],
-) -> bool:
+def _span_touches_change(span: tuple[int, int] | None, own_changed: Sequence[int], other_changed: Sequence[int], idx_map: dict[int, int]) -> bool:
     """True when *span* overlaps a changed block on its own side or strictly straddles one on the other side."""
     if span is None:
         return False
@@ -640,37 +521,15 @@ def _span_touches_change(
     return False
 
 
-def _mark_overlaps_change(
-    b_span: tuple[int, int] | None,
-    a_span: tuple[int, int] | None,
-    after_is_range: bool,
-    changed_b: Sequence[int],
-    changed_a: Sequence[int],
-    b_to_a: dict[int, int],
-    a_to_b: dict[int, int],
-) -> bool:
+def _mark_overlaps_change(b_span: tuple[int, int] | None, a_span: tuple[int, int] | None, after_is_range: bool, changed_b: Sequence[int], changed_a: Sequence[int], b_to_a: dict[int, int], a_to_b: dict[int, int]) -> bool:
     """True when a bookmark or comment legitimately overlaps a changed body block."""
     b_hit = _span_touches_change(b_span, changed_b, changed_a, b_to_a)
     a_hit = _span_touches_change(a_span, changed_a, changed_b, a_to_b)
-    shares_kept = (
-        b_span is not None
-        and a_span is not None
-        and any(
-            idx in b_to_a and a_span[0] <= b_to_a[idx] <= a_span[1]
-            for idx in range(b_span[0], b_span[1] + 1)
-        )
-    )
+    shares_kept = b_span is not None and a_span is not None and any(idx in b_to_a and a_span[0] <= b_to_a[idx] <= a_span[1] for idx in range(b_span[0], b_span[1] + 1))
     return (b_hit and (a_hit or shares_kept or not after_is_range)) or (a_hit and shares_kept)
 
 
-def _bookmark_diffs(
-    before: WriterSnap,
-    after: WriterSnap,
-    changed_b: Sequence[int],
-    changed_a: Sequence[int],
-    b_to_a: dict[int, int],
-    a_to_b: dict[int, int],
-) -> list[str]:
+def _bookmark_diffs(before: WriterSnap, after: WriterSnap, changed_b: Sequence[int], changed_a: Sequence[int], b_to_a: dict[int, int], a_to_b: dict[int, int]) -> list[str]:
     """Compare bookmarks by name and count, omitting marked text only when the bookmark overlaps a changed block."""
     b_bms: dict[str, tuple[bool, str]] = before["parts"]["bookmarks"]
     a_bms: dict[str, tuple[bool, str]] = after["parts"]["bookmarks"]
@@ -682,23 +541,14 @@ def _bookmark_diffs(
     for name in b_bms.keys() & a_bms.keys():
         if b_bms[name] == a_bms[name]:
             continue
-        if _mark_overlaps_change(
-            b_spans.get(name), a_spans.get(name), a_bms[name][0], changed_b, changed_a, b_to_a, a_to_b
-        ):
+        if _mark_overlaps_change(b_spans.get(name), a_spans.get(name), a_bms[name][0], changed_b, changed_a, b_to_a, a_to_b):
             b_cmp[name] = None
             a_cmp[name] = None
 
     return [] if b_cmp == a_cmp else roundtrip_differences({"bookmarks": b_cmp}, {"bookmarks": a_cmp})
 
 
-def _comment_diffs(
-    before: WriterSnap,
-    after: WriterSnap,
-    changed_b: Sequence[int],
-    changed_a: Sequence[int],
-    b_to_a: dict[int, int],
-    a_to_b: dict[int, int],
-) -> list[str]:
+def _comment_diffs(before: WriterSnap, after: WriterSnap, changed_b: Sequence[int], changed_a: Sequence[int], b_to_a: dict[int, int], a_to_b: dict[int, int]) -> list[str]:
     """Compare comments by author, text and count, omitting marked text only when a comment overlaps a changed block."""
     b_comms: Sequence[tuple[Any, ...]] = before["parts"]["comments"]
     a_comms: Sequence[tuple[Any, ...]] = after["parts"]["comments"]
@@ -768,12 +618,7 @@ def writer_differences(before: WriterSnap, after: WriterSnap, allowed: Allowed |
             pairs = _lcs_pairs(b_body, a_body)
             kept_b = {i for i, _j in pairs}
             kept_a = {j for _i, j in pairs}
-            body_change_map = (
-                [i for i in range(len(b_body)) if i not in kept_b],
-                [j for j in range(len(a_body)) if j not in kept_a],
-                dict(pairs),
-                {j: i for i, j in pairs},
-            )
+            body_change_map = ([i for i in range(len(b_body)) if i not in kept_b], [j for j in range(len(a_body)) if j not in kept_a], dict(pairs), {j: i for i, j in pairs})
         return body_change_map
 
     for part_name, b_val in before["parts"].items():
@@ -840,9 +685,7 @@ def writer_save_snapshots(ctx: Any, doc: Any) -> dict[str, WriterSnap]:
     return out
 
 
-def _body_delta(
-    before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]
-) -> tuple[list[Any], list[Any], list[Any]]:
+def _body_delta(before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]) -> tuple[list[Any], list[Any], list[Any]]:
     """Removed texts, added texts, and nearest preceding kept-block anchor text for each added block."""
     b_cmp = [comparable_block(b, for_save=True) for b in before]
     a_cmp = [comparable_block(b, for_save=True) for b in after]
@@ -910,13 +753,7 @@ def _unit_words(counts: Counter[Any]) -> Counter[str]:
     return words
 
 
-def _save_delta_diffs(
-    label: str,
-    o_rem: list[Any],
-    o_add: list[Any],
-    s_rem: list[Any],
-    s_add: list[Any],
-) -> list[str]:
+def _save_delta_diffs(label: str, o_rem: list[Any], o_add: list[Any], s_rem: list[Any], s_add: list[Any]) -> list[str]:
     """Compare open vs saved deltas: exact when removed texts match, otherwise removed-unit count and net new words."""
     if o_rem == s_rem:
         if o_add == s_add:
@@ -924,10 +761,7 @@ def _save_delta_diffs(
         return roundtrip_differences({f"{label}.added": o_add}, {f"{label}.added": s_add})
 
     if not o_rem and not o_add:
-        return roundtrip_differences(
-            {f"{label}.removed": o_rem, f"{label}.added": o_add},
-            {f"{label}.removed": s_rem, f"{label}.added": s_add},
-        )
+        return roundtrip_differences({f"{label}.removed": o_rem, f"{label}.added": o_add}, {f"{label}.removed": s_rem, f"{label}.added": s_add})
 
     def shape(rem: list[Any], add: list[Any]) -> tuple[int, Counter[str]]:
         r_units = Counter(_delta_units(rem, label))
@@ -957,16 +791,10 @@ def _region_text_set(part: dict[str, Any]) -> set[tuple[Any, ...]]:
 
 def _note_key(note: tuple[str, str, Sequence[dict[str, Any]]]) -> tuple[str, tuple[Any, ...]]:
     kind, _lbl, els = note
-    return (
-        kind,
-        tuple(t.lstrip(" \t") if isinstance(t := _block_text(b), str) else t for b in els),
-    )
+    return (kind, tuple(t.lstrip(" \t") if isinstance(t := _block_text(b), str) else t for b in els))
 
 
-def _notes_delta(
-    before: Sequence[tuple[str, str, Sequence[dict[str, Any]]]],
-    after: Sequence[tuple[str, str, Sequence[dict[str, Any]]]],
-) -> tuple[list[tuple[str, tuple[Any, ...]]], list[tuple[str, tuple[Any, ...]]]]:
+def _notes_delta(before: Sequence[tuple[str, str, Sequence[dict[str, Any]]]], after: Sequence[tuple[str, str, Sequence[dict[str, Any]]]]) -> tuple[list[tuple[str, tuple[Any, ...]]], list[tuple[str, tuple[Any, ...]]]]:
     b_cmp = [(kind, [comparable_block(b, for_save=True) for b in els]) for kind, _lbl, els in before]
     a_cmp = [(kind, [comparable_block(b, for_save=True) for b in els]) for kind, _lbl, els in after]
     pairs = _lcs_pairs(b_cmp, a_cmp)
@@ -995,10 +823,7 @@ def _save_bookmarks(bookmarks: dict[str, tuple[bool, str]]) -> dict[str, tuple[b
 
 
 def _save_comments(comments: Sequence[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
-    return [
-        (auth, content, is_reply, _strip_line_end_ws(marked), is_range)
-        for auth, content, is_reply, marked, is_range in comments
-    ]
+    return [(auth, content, is_reply, _strip_line_end_ws(marked), is_range) for auth, content, is_reply, marked, is_range in comments]
 
 
 def _is_empty_region(els: Sequence[dict[str, Any]]) -> bool:
@@ -1043,24 +868,13 @@ def _save_normalised_region_part(part: dict[str, Any]) -> tuple[dict[str, Any], 
     return {"on": on, "regions": regions, "objects": {k: v for k, v in objects.items() if v}}, collapsed
 
 
-def _pair_folded(
-    a_norm: tuple[dict[str, Any], set[str]],
-    b_norm: tuple[dict[str, Any], set[str]],
-) -> tuple[set[str], set[str]]:
+def _pair_folded(a_norm: tuple[dict[str, Any], set[str]], b_norm: tuple[dict[str, Any], set[str]]) -> tuple[set[str], set[str]]:
     """Styles whose header/footer counts as off on both sides of a compared pair."""
-    both_off = {
-        sname
-        for sname in a_norm[0]["on"].keys() | b_norm[0]["on"].keys()
-        if not a_norm[0]["on"].get(sname) and not b_norm[0]["on"].get(sname)
-    }
+    both_off = {sname for sname in a_norm[0]["on"].keys() | b_norm[0]["on"].keys() if not a_norm[0]["on"].get(sname) and not b_norm[0]["on"].get(sname)}
     return a_norm[1] & both_off, b_norm[1] & both_off
 
 
-def _save_normalised_page(
-    snap: WriterSnap,
-    collapsed_hdr: set[str],
-    collapsed_ftr: set[str],
-) -> dict[str, Any]:
+def _save_normalised_page(snap: WriterSnap, collapsed_hdr: set[str], collapsed_ftr: set[str]) -> dict[str, Any]:
     """Restore body TopMargin/BottomMargin for page styles whose on-and-empty header/footer was folded to off.
 
     When .docx export emits an empty header/footer on another section to prevent Word's
@@ -1089,11 +903,7 @@ def _save_normalised_page(
     return {"first": page["first"], "styles": styles}
 
 
-def writer_save_differences(
-    history: list[WriterSnap],
-    initial_saved: WriterSnap,
-    final_saved: WriterSnap,
-) -> list[str]:
+def writer_save_differences(history: list[WriterSnap], initial_saved: WriterSnap, final_saved: WriterSnap) -> list[str]:
     """Compare the saved-file delta (initial -> final) against the open-document delta (history[0] -> history[-1])."""
     open_0 = history[0]
     open_final = history[-1]
@@ -1155,9 +965,7 @@ def writer_save_differences(
                 diffs.extend(_save_delta_diffs(part_name, o_rem, o_add, s_rem, s_add))
             if o0_objs == o1_objs:
                 if s0_objs != s1_objs:
-                    diffs.extend(
-                        roundtrip_differences({f"{part_name}.objects": s0_objs}, {f"{part_name}.objects": s1_objs})
-                    )
+                    diffs.extend(roundtrip_differences({f"{part_name}.objects": s0_objs}, {f"{part_name}.objects": s1_objs}))
             # A smaller saved count means export had already dropped a header/footer object (e.g. a chart in .docx).
             elif s0_objs == s1_objs and len(s0_objs) >= len(o0_objs):
                 diffs.append(f"{part_name}.objects: open document changed but saved file matched unedited baseline")
@@ -1187,15 +995,7 @@ def writer_undo_cleared(result: dict[str, Any]) -> bool:
     return result.get("warning") == _(PAGE_STYLE_UNDO_CLEARED_WARNING)
 
 
-WRITER_APP: App[WriterSnap, Allowed] = App(
-    doc_type="writer",
-    snapshot=writer_snapshot,
-    differences=writer_differences,
-    save_snapshots=writer_save_snapshots,
-    save_differences=writer_save_differences,
-    undo_cleared=writer_undo_cleared,
-    prepare_view=writer_prepare_view,
-)
+WRITER_APP: App[WriterSnap, Allowed] = App(doc_type="writer", snapshot=writer_snapshot, differences=writer_differences, save_snapshots=writer_save_snapshots, save_differences=writer_save_differences, undo_cleared=writer_undo_cleared, prepare_view=writer_prepare_view)
 
 
 # --- Basic Writer document fixture ------------------------------------------
@@ -1237,16 +1037,7 @@ def wipe_writer_doc(doc: Any) -> None:
     cur.gotoEnd(True)
     cur.setString("")
     cur.setPropertyValue("NumberingStyleName", "")
-    for prop in (
-        "ParaBottomMargin",
-        "CharWeight",
-        "CharHeight",
-        "CharColor",
-        "HyperLinkURL",
-        "BreakType",
-        "PageDescName",
-        "PageNumberOffset",
-    ):
+    for prop in ("ParaBottomMargin", "CharWeight", "CharHeight", "CharColor", "HyperLinkURL", "BreakType", "PageDescName", "PageNumberOffset"):
         cur.setPropertyToDefault(prop)
 
 
@@ -1323,22 +1114,8 @@ def basic_document(doc: Any) -> None:
         list_para.setPropertyValue("NumberingStyleName", "Numbering 123")
 
     # Two 2x2 tables with paragraph 14 between them.
-    insert_named_table(
-        doc,
-        "ScheduleTable",
-        2,
-        2,
-        {"A1": "Task", "B1": "Owner", "A2": "Design", "B2": "Nora"},
-        at=paras[14].getStart(),
-    )
-    insert_named_table(
-        doc,
-        "BudgetTable",
-        2,
-        2,
-        {"A1": "Item", "B1": "Cost", "A2": "Hosting", "B2": "Fifty"},
-        at=paras[15].getStart(),
-    )
+    insert_named_table(doc, "ScheduleTable", 2, 2, {"A1": "Task", "B1": "Owner", "A2": "Design", "B2": "Nora"}, at=paras[14].getStart())
+    insert_named_table(doc, "BudgetTable", 2, 2, {"A1": "Item", "B1": "Cost", "A2": "Hosting", "B2": "Fifty"}, at=paras[15].getStart())
 
     page_style = doc.getStyleFamilies().getByName("PageStyles").getByName("Standard")
     if page_style.getPropertyValue("HeaderIsOn") is not True:
@@ -1363,12 +1140,7 @@ def _make_refused_call(view: WriterSnap, rng: random.Random) -> Call[WriterSnap,
     missing = f"missing_needle_{rng.randrange(10000, 99999)}"
     while missing in all_texts:
         missing = f"missing_needle_{rng.randrange(10000, 99999)}"
-    return Call(
-        args={"target": "search", "old_content": missing, "content": "unused"},
-        allowed=NO_CHANGE,
-        landed=lambda _before, _after: False,
-        expect_refused=True,
-    )
+    return Call(args={"target": "search", "old_content": missing, "content": "unused"}, allowed=NO_CHANGE, landed=lambda _before, _after: False, expect_refused=True)
 
 
 REPLACE_WORD = ACTIONS_BY_NAME["replace a word"]
@@ -1378,14 +1150,7 @@ SET_HEADER_TEXT = ACTIONS_BY_NAME["set the header text"]
 ADD_COMMENT = ACTIONS_BY_NAME["add a comment"]
 REFUSED_CALL = Action("refused_missing_search", "apply_content", "text", _make_refused_call)
 
-WRITER_ACTIONS: tuple[Action[WriterSnap, Allowed], ...] = (
-    REPLACE_WORD,
-    ADD_PARAGRAPH,
-    SET_TABLE_CELL,
-    SET_HEADER_TEXT,
-    ADD_COMMENT,
-    REFUSED_CALL,
-)
+WRITER_ACTIONS: tuple[Action[WriterSnap, Allowed], ...] = (REPLACE_WORD, ADD_PARAGRAPH, SET_TABLE_CELL, SET_HEADER_TEXT, ADD_COMMENT, REFUSED_CALL)
 
 
 def sample_writer_snapshot() -> WriterSnap:
@@ -1443,16 +1208,8 @@ def sample_writer_snapshot() -> WriterSnap:
         "first_page_style": "Standard",
         "get_content": lambda: {"status": "ok", "content": content_html},
         "parts": {
-            "header": {
-                "on": {"Standard": True},
-                "regions": {"Standard/HeaderText": [para("Charter Header Banner", "Header")]},
-                "objects": {},
-            },
-            "footer": {
-                "on": {"Standard": True},
-                "regions": {"Standard/FooterText": [para("Charter Footer Notice", "Footer")]},
-                "objects": {},
-            },
+            "header": {"on": {"Standard": True}, "regions": {"Standard/HeaderText": [para("Charter Header Banner", "Header")]}, "objects": {}},
+            "footer": {"on": {"Standard": True}, "regions": {"Standard/FooterText": [para("Charter Footer Notice", "Footer")]}, "objects": {}},
             "page": {"first": ("Standard", None), "styles": {"Standard": {"LeftMargin": 2000}}},
             "notes": [("Footnotes", "1", [para("Net thirty days from invoice.", "Footnote")])],
             "comments": [("Alice", "Check duration", False, "survives termination", True)],

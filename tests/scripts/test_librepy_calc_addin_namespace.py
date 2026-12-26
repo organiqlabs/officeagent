@@ -21,11 +21,7 @@ _OOR_NAME = "{%s}name" % _OOR_NS
 
 def test_librepy_calcaddins_uses_writeragent_pythonfunction_node():
     root = ET.parse(_CALC_ADDINS).getroot()
-    nodes = [
-        node.get(_OOR_NAME)
-        for node in root.iter("node")
-        if node.get(_OOR_NAME) and "PythonFunction" in (node.get(_OOR_NAME) or "")
-    ]
+    nodes = [node.get(_OOR_NAME) for node in root.iter("node") if node.get(_OOR_NAME) and "PythonFunction" in (node.get(_OOR_NAME) or "")]
     assert _WRITERAGENT_ADDIN in nodes
     assert _LIBREPY_ADDIN not in nodes
 

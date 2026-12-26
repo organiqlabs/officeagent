@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 
 from plugin.doc.text_helpers import build_heading_tree, get_string_without_tracked_deletions
@@ -17,7 +16,7 @@ def _populate_doc_helpers(doc):
     # H1
     text.insertString(cursor, "H1", False)
     cursor.setPropertyValue("ParaStyleName", "Heading 1")
-    text.insertControlCharacter(cursor, 0, False) # PARAGRAPH_BREAK
+    text.insertControlCharacter(cursor, 0, False)  # PARAGRAPH_BREAK
 
     # P1
     text.insertString(cursor, "P1", False)
@@ -135,14 +134,15 @@ def test_resolve_locator(ctx, doc):
     res1 = resolve_locator(doc, "paragraph:1")
     assert res1 and res1["para_index"] == 1, f"resolve_locator paragraph:1 failed: {res1}"
 
-    res2 = resolve_locator(doc, "heading:2") # should be index 4 (H2)
+    res2 = resolve_locator(doc, "heading:2")  # should be index 4 (H2)
     assert res2 and res2["para_index"] == 4, f"resolve_locator heading:2 failed: {res2}"
 
-    res3 = resolve_locator(doc, "heading:1.1") # should be index 2 (H1.1)
+    res3 = resolve_locator(doc, "heading:1.1")  # should be index 2 (H1.1)
     assert res3 and res3["para_index"] == 2, f"resolve_locator heading:1.1 failed: {res3}"
 
 
 # --- proximity (from test_proximity_uno.py) ---
+
 
 @native_test
 @with_native_doc("writer")
@@ -164,12 +164,16 @@ def test_proximity_service(ctx, doc):
     class DocSvcAdapter:
         def doc_key(self, doc):
             return id(doc)
+
         def get_document_length(self, model):
             return get_document_length(model)
+
         def resolve_locator(self, doc, locator):
             return resolve_locator(doc, locator)
+
         def get_paragraph_ranges(self, doc):
             return get_paragraph_ranges(doc)
+
         def find_paragraph_for_range(self, anchor, para_ranges, text_obj):
             return find_paragraph_for_range(anchor, para_ranges, text_obj)
 

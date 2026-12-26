@@ -14,59 +14,15 @@ import pytest
 
 from plugin.calc.excel_py_convert.auto_open import has_excel_python_xlsx
 from plugin.calc.excel_py_convert.convert import convert_to_dag, convert_to_excel
-from plugin.calc.excel_py_convert.models import (
-    ConvertedCell,
-    ConversionReport,
-    DagCellMeta,
-    DagFormulaItem,
-    ExcelPyCell,
-    ExcelWorkbookModel,
-    SheetInfo,
-    find_sheet_ci,
-)
-from plugin.calc.excel_py_convert.ooxml_util import (
-    SSML_NS,
-    find_child,
-    local_name,
-    parse_and_extract_namespaces,
-    serialize_xml_preserving_namespaces,
-)
+from plugin.calc.excel_py_convert.models import ConvertedCell, ConversionReport, DagCellMeta, DagFormulaItem, ExcelPyCell, ExcelWorkbookModel, SheetInfo, find_sheet_ci
+from plugin.calc.excel_py_convert.ooxml_util import SSML_NS, find_child, local_name, parse_and_extract_namespaces, serialize_xml_preserving_namespaces
 from plugin.calc.excel_py_convert.parse_dag_formulas import _shift_py_formula_args
-from plugin.calc.excel_py_convert.parse_excel_ooxml import (
-    a1_span_bounds,
-    expand_shared,
-    iter_formula_cells,
-    load_excel_model,
-    parse_xlws_py_formula,
-    shift_xlws_py_dep,
-    split_top_level_args,
-)
+from plugin.calc.excel_py_convert.parse_excel_ooxml import a1_span_bounds, expand_shared, iter_formula_cells, load_excel_model, parse_xlws_py_formula, shift_xlws_py_dep, split_top_level_args
 from plugin.calc.excel_py_convert.resolve_refs import resolve_dep
-from plugin.calc.excel_py_convert.to_dag import (
-    OBJECT_SUPPRESS,
-    _prefer_excel_dep_token,
-    _skip_string,
-    analyze_xl_calls,
-    apply_rewrite,
-    convert_cell_to_dag,
-    convert_model_to_dag,
-)
-from plugin.calc.excel_py_convert.to_excel import (
-    assign_script_bank,
-    convert_dag_cells_to_excel,
-    convert_dag_formula_to_excel,
-    rewrite_dag_code_to_excel,
-    xlws_py_formula,
-)
-from plugin.calc.excel_py_convert.xlsx_write import (
-    python_scripts_xml,
-    write_dag_formulas_xlsx,
-    write_excel_python_xlsx,
-)
-from plugin.calc.python.formula_edit import (
-    PyFormula,
-    escape_code_for_formula,
-)
+from plugin.calc.excel_py_convert.to_dag import OBJECT_SUPPRESS, _prefer_excel_dep_token, _skip_string, analyze_xl_calls, apply_rewrite, convert_cell_to_dag, convert_model_to_dag
+from plugin.calc.excel_py_convert.to_excel import assign_script_bank, convert_dag_cells_to_excel, convert_dag_formula_to_excel, rewrite_dag_code_to_excel, xlws_py_formula
+from plugin.calc.excel_py_convert.xlsx_write import python_scripts_xml, write_dag_formulas_xlsx, write_excel_python_xlsx
+from plugin.calc.python.formula_edit import PyFormula, escape_code_for_formula
 
 
 def _excel_rewrite(code: str, *, num_deps: int) -> tuple[str, object]:
@@ -77,27 +33,8 @@ def _excel_rewrite(code: str, *, num_deps: int) -> tuple[str, object]:
     return apply_rewrite(src, analysis.calls, index_map={}), analysis
 
 
-def _cell(
-    sheet: str,
-    cell: str,
-    script_index: int,
-    *,
-    return_type: int = 0,
-    deps: list[str] | None = None,
-    array_ref: str = "",
-    row: int = 0,
-    col: int = 0,
-) -> ExcelPyCell:
-    return ExcelPyCell(
-        sheet=sheet,
-        cell=cell,
-        script_index=script_index,
-        return_type=return_type,
-        deps=list(deps or []),
-        array_ref=array_ref or cell,
-        row=row,
-        col=col,
-    )
+def _cell(sheet: str, cell: str, script_index: int, *, return_type: int = 0, deps: list[str] | None = None, array_ref: str = "", row: int = 0, col: int = 0) -> ExcelPyCell:
+    return ExcelPyCell(sheet=sheet, cell=cell, script_index=script_index, return_type=return_type, deps=list(deps or []), array_ref=array_ref or cell, row=row, col=col)
 
 
 def _sheet(title: str, order: int = 0) -> SheetInfo:
@@ -107,14 +44,7 @@ def _sheet(title: str, order: int = 0) -> SheetInfo:
 def demo1_fillna() -> ExcelWorkbookModel:
     """Demo 1: two setup DataFrames, merge, fillna, spill outputs."""
     return ExcelWorkbookModel(
-        scripts=[
-            "df_tsx = xl(%P2%, headers=True)",
-            "df_nyse = xl(%P2%, headers=True)",
-            "merged = df_tsx.merge(df_nyse, how='outer', on='Date', suffixes=('_TSX','_NYSE'))",
-            "merged_fixed = merged.sort_values('Date').fillna(method='ffill')",
-            "merged.sort_values('Date')",
-            "merged_fixed",
-        ],
+        scripts=["df_tsx = xl(%P2%, headers=True)", "df_nyse = xl(%P2%, headers=True)", "merged = df_tsx.merge(df_nyse, how='outer', on='Date', suffixes=('_TSX','_NYSE'))", "merged_fixed = merged.sort_values('Date').fillna(method='ffill')", "merged.sort_values('Date')", "merged_fixed"],
         cells=[
             _cell("Sheet1", "H4", 0, return_type=1, deps=["_xlfn.ANCHORARRAY(A6)"], row=4, col=8),
             _cell("Sheet1", "H5", 1, return_type=1, deps=["_xlfn.ANCHORARRAY(D6)"], row=5, col=8),
@@ -162,14 +92,8 @@ def demo3_groupby() -> ExcelWorkbookModel:
 def demo5_melted() -> ExcelWorkbookModel:
     """Demo 5: table [#All] → melt."""
     return ExcelWorkbookModel(
-        scripts=[
-            "df=xl(%P2%, headers=True)",
-            "df_melt =pd.melt(df,id_vars=['Category','Expense'],value_vars=['Q1','Q2','Q3','Q4'],var_name='Quarter', value_name='Amount')",
-        ],
-        cells=[
-            _cell("Data", "H1", 0, return_type=1, deps=["Table1[#All]"], row=1, col=8),
-            _cell("Data", "H3", 1, array_ref="H3:K83", row=3, col=8),
-        ],
+        scripts=["df=xl(%P2%, headers=True)", "df_melt =pd.melt(df,id_vars=['Category','Expense'],value_vars=['Q1','Q2','Q3','Q4'],var_name='Quarter', value_name='Amount')"],
+        cells=[_cell("Data", "H1", 0, return_type=1, deps=["Table1[#All]"], row=1, col=8), _cell("Data", "H3", 1, array_ref="H3:K83", row=3, col=8)],
         sheets=[_sheet("Data")],
         tables={"Table1": "Data!A3:F23"},
         anchor_snapshots={"H3": "H3:K83"},
@@ -202,12 +126,7 @@ def demo6_correlation() -> ExcelWorkbookModel:
     )
 
 
-INLINE_MODELS = [
-    ("demo1_fillna", demo1_fillna),
-    ("demo3_groupby", demo3_groupby),
-    ("demo5_melted", demo5_melted),
-    ("demo6_correlation", demo6_correlation),
-]
+INLINE_MODELS = [("demo1_fillna", demo1_fillna), ("demo3_groupby", demo3_groupby), ("demo5_melted", demo5_melted), ("demo6_correlation", demo6_correlation)]
 
 
 def test_split_top_level_args_nested():
@@ -238,20 +157,11 @@ def test_rewrite_headers_false_preserved_in_mode():
 
 
 def test_rewrite_multi_and_scalar():
-    code, _ = _excel_rewrite(
-        "filterDF.groupby(xl(%P2%))[[xl(%P3%)]].agg(xl(%P4%))",
-        num_deps=3,
-    )
+    code, _ = _excel_rewrite("filterDF.groupby(xl(%P2%))[[xl(%P3%)]].agg(xl(%P4%))", num_deps=3)
     assert 'xl("%P2%")' in code and 'xl("%P3%")' in code and 'xl("%P4%")' in code
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        pytest.param('df = xl(f"A1:A{n}")', id="test_rewrite_rejects_dynamic"),
-        pytest.param('x = xl("A1")', id="test_rewrite_assignment_literal_xl_still_dynamic"),
-    ],
-)
+@pytest.mark.parametrize("value", [pytest.param('df = xl(f"A1:A{n}")', id="test_rewrite_rejects_dynamic"), pytest.param('x = xl("A1")', id="test_rewrite_assignment_literal_xl_still_dynamic")])
 def test_rewrite_rejects_dynamic(value):
     code, analysis = _excel_rewrite(value, num_deps=0)
     assert any("dynamic" in i for i in analysis.issues)
@@ -262,9 +172,7 @@ def test_rewrite_rejects_dynamic(value):
     "value, value_2, value_3, value_4",
     [
         pytest.param("a = 'xl(%P2%)'\n# xl(%P3%)\nb = xl(%P2%)\n", "a = 'xl(%P2%)'", "# xl(%P3%)", 'b = xl("%P2%")', id="test_rewrite_ignores_xl_in_strings_and_comments"),
-        pytest.param('a = "say \\"xl(%P3%)\\" please"\n'
-        'b = """xl(%P4%)\nstill string"""\n'
-        "c = xl(%P2%)\n", 'xl(%P3%)', 'xl(%P4%)', 'c = xl("%P2%")', id="test_rewrite_ignores_xl_in_escaped_and_triple_quoted_strings"),
+        pytest.param('a = "say \\"xl(%P3%)\\" please"\nb = """xl(%P4%)\nstill string"""\nc = xl(%P2%)\n', "xl(%P3%)", "xl(%P4%)", 'c = xl("%P2%")', id="test_rewrite_ignores_xl_in_escaped_and_triple_quoted_strings"),
     ],
 )
 def test_rewrite_ignores_xl_in_strings_and_comments(value, value_2, value_3, value_4):
@@ -353,11 +261,7 @@ def test_rewrite_multiline_xl_statement_quoted():
 
 
 def test_convert_xl_statement_cell_keeps_binding():
-    model = ExcelWorkbookModel(
-        scripts=["if True:\n    xl(%P2%)\n"],
-        cells=[_cell("S", "A1", 0, deps=["B1"], row=1, col=1)],
-        sheets=[_sheet("S")],
-    )
+    model = ExcelWorkbookModel(scripts=["if True:\n    xl(%P2%)\n"], cells=[_cell("S", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("S")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert cell.converted
@@ -366,15 +270,12 @@ def test_convert_xl_statement_cell_keeps_binding():
 
 
 def test_convert_literal_xl_statement_fail_closed():
-    model = ExcelWorkbookModel(
-        scripts=['if True:\n    xl("A1")\n'],
-        cells=[_cell("S", "A1", 0, deps=[], row=1, col=1)],
-        sheets=[_sheet("S")],
-    )
+    model = ExcelWorkbookModel(scripts=['if True:\n    xl("A1")\n'], cells=[_cell("S", "A1", 0, deps=[], row=1, col=1)], sheets=[_sheet("S")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
     assert any("dynamic" in i for i in cell.issues)
+
 
 def test_rewrite_syntax_error_with_placeholder_fail_closed():
     """Malformed scripts fail closed even when they contain ``%Pn%`` (no regex guess)."""
@@ -384,11 +285,7 @@ def test_rewrite_syntax_error_with_placeholder_fail_closed():
 
 
 def test_convert_syntax_error_fail_closed():
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%, headers=True"],
-        cells=[_cell("S", "A1", 0, deps=["B1"], row=1, col=1)],
-        sheets=[_sheet("S")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%, headers=True"], cells=[_cell("S", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("S")])
     report = convert_model_to_dag(model)
     assert not report.cells[0].converted
     assert report.cells[0].dag_formula == ""
@@ -396,10 +293,7 @@ def test_convert_syntax_error_fail_closed():
 
 
 def test_resolve_table_and_anchor():
-    model = ExcelWorkbookModel(
-        tables={"Table1": "Data!A3:F23"},
-        anchor_snapshots={"A6": "A6:B20", "Sheet1!A6": "Sheet1!A6:B20"},
-    )
+    model = ExcelWorkbookModel(tables={"Table1": "Data!A3:F23"}, anchor_snapshots={"A6": "A6:B20", "Sheet1!A6": "Sheet1!A6:B20"})
     t = resolve_dep("Table1[#All]", model)
     assert t.a1 == "Data!A3:F23" and t.kind == "table_snapshot"
     assert resolve_dep("TABLE1[#All]", model).a1 == "Data!A3:F23"
@@ -440,11 +334,7 @@ def test_inline_models_convert_to_dag(name: str, factory):
         assert cell.dag_formula.startswith("=PY("), cell
         # Runnable DAG keeps xl("%Pn%") bindings (sandbox resolves them).
         if "xl(" in (cell.original_code or ""):
-            assert 'xl("%P' in cell.converted_code or "xl('%P" in cell.converted_code, (
-                name,
-                cell.cell,
-                cell.converted_code,
-            )
+            assert 'xl("%P' in cell.converted_code or "xl('%P" in cell.converted_code, (name, cell.cell, cell.converted_code)
 
 
 def test_demo1_fillna_specifics():
@@ -463,6 +353,7 @@ def test_demo1_fillna_specifics():
     assert "merge" in h6.converted_code
     assert "H5" not in (h6.dag_formula or "")
     assert any("does not add order edges" in i for i in h6.issues)
+
 
 def test_demo3_table_and_scalar_groupby():
     report = convert_model_to_dag(demo3_groupby())
@@ -503,6 +394,7 @@ def test_excel_deps_roundtrip_on_xlws_export():
     assert deps_for_xlws_export(c1) == ["tradeData[#All]"]
     assert "tradeData[#All]" in c1.excel_formula
 
+
 def test_demo6_multi_range_and_headers_false():
     report = convert_model_to_dag(demo6_correlation())
     by_cell = {c.cell: c for c in report.cells}
@@ -516,11 +408,7 @@ def test_demo6_multi_range_and_headers_false():
 
 
 def test_dedup_duplicate_range_bindings():
-    model = ExcelWorkbookModel(
-        scripts=["x = xl(%P2%) + xl(%P3%)"],
-        cells=[_cell("S", "A1", 0, deps=["B1", "B1"], row=1, col=1)],
-        sheets=[_sheet("S")],
-    )
+    model = ExcelWorkbookModel(scripts=["x = xl(%P2%) + xl(%P3%)"], cells=[_cell("S", "A1", 0, deps=["B1", "B1"], row=1, col=1)], sheets=[_sheet("S")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert cell.converted
@@ -531,11 +419,7 @@ def test_dedup_duplicate_range_bindings():
 
 
 def test_fail_closed_unresolved_dep():
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%, headers=True)"],
-        cells=[_cell("S", "A1", 0, deps=["MissingTable[#All]"], row=1, col=1)],
-        sheets=[_sheet("S")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%, headers=True)"], cells=[_cell("S", "A1", 0, deps=["MissingTable[#All]"], row=1, col=1)], sheets=[_sheet("S")])
     report = convert_model_to_dag(model)
     assert not report.ok
     assert not report.cells[0].converted
@@ -559,9 +443,7 @@ def test_roundtrip_multi_dep_data_and_ranges():
     """``data[i]`` / ``ranges[i]`` reverse to ``xl(%Pn%)``; re-import keeps ``xl("%Pn%")``."""
     dag_code = "a = data[0]\nb = ranges[1]\nc = data[2].to_pandas()\n"
     deps = ["A1:A2", "B1:B2", "C1:C2"]
-    excel_code, out_deps, issues, fatal = rewrite_dag_code_to_excel(
-        dag_code, deps, header_modes=["omit", "omit", "true"]
-    )
+    excel_code, out_deps, issues, fatal = rewrite_dag_code_to_excel(dag_code, deps, header_modes=["omit", "omit", "true"])
     assert not fatal
     assert out_deps == deps
     assert "xl(%P2%)" in excel_code
@@ -577,9 +459,7 @@ def test_roundtrip_multi_dep_data_and_ranges():
 def test_export_passthrough_quoted_xl_bindings():
     """DAG code that already has ``xl("%Pn%")`` unquotes for the Excel package."""
     dag_code = 'df = xl("%P2%",headers=True)\nx = xl("%P3%")\n'
-    excel_code, deps, issues, fatal = rewrite_dag_code_to_excel(
-        dag_code, ["A1:B2", "C1"], header_modes=["true", "omit"]
-    )
+    excel_code, deps, issues, fatal = rewrite_dag_code_to_excel(dag_code, ["A1:B2", "C1"], header_modes=["true", "omit"])
     assert not fatal
     assert deps == ["A1:B2", "C1"]
     assert "xl(%P2%,headers=True)" in excel_code
@@ -602,15 +482,7 @@ def test_reverse_non_ascii_prefix_offsets():
 
 
 def test_export_legacy_patterns_in_strings_and_comments():
-    dag_code = (
-        's1 = "data.to_pandas()"\n'
-        "s2 = 'data[0]'\n"
-        's3 = """pd.DataFrame(data[1:], columns=data[0])"""\n'
-        "# data.to_pandas()\n"
-        "# data[0]\n"
-        "x = data[0]\n"
-        "y = data.to_pandas()\n"
-    )
+    dag_code = 's1 = "data.to_pandas()"\ns2 = \'data[0]\'\ns3 = """pd.DataFrame(data[1:], columns=data[0])"""\n# data.to_pandas()\n# data[0]\nx = data[0]\ny = data.to_pandas()\n'
     res, deps, issues, fatal = rewrite_dag_code_to_excel(dag_code, ["A1:B2"])
     assert not fatal
     assert 's1 = "data.to_pandas()"' in res
@@ -623,15 +495,10 @@ def test_export_legacy_patterns_in_strings_and_comments():
 
 
 def test_export_quoted_xl_tokens_in_strings_and_comments():
-    dag_code = (
-        's1 = \'xl("%P2%")\'\n'
-        's2 = """xl("%P2%")"""\n'
-        '# xl("%P2%")\n'
-        'x = xl("%P2%", headers=True)\n'
-    )
+    dag_code = 's1 = \'xl("%P2%")\'\ns2 = """xl("%P2%")"""\n# xl("%P2%")\nx = xl("%P2%", headers=True)\n'
     res, deps, issues, fatal = rewrite_dag_code_to_excel(dag_code, ["A1"])
     assert not fatal
-    assert 's1 = \'xl("%P2%")\'' in res
+    assert "s1 = 'xl(\"%P2%\")'" in res
     assert 's2 = """xl("%P2%")"""' in res
     assert '# xl("%P2%")' in res
     assert "x = xl(%P2%,headers=True)" in res
@@ -673,20 +540,9 @@ def test_export_object_suppress_exact_trailer_only():
     assert res2 == inside_str
 
 
-
-
 def test_reverse_preserves_headers_false_and_return_type():
     formula = PyFormula.compose("x = data", ["A1:A2"])
-    cell = convert_dag_formula_to_excel(
-        formula,
-        cell="Z1",
-        meta=DagCellMeta.from_dict({
-            "return_type": 1,
-            "data_args": ["A1:A2"],
-            "ordering_args": ["Y1"],
-            "bindings": [{"a1": "A1:A2", "header_mode": "false", "role": "data", "original_indices": [0]}],
-        }),
-    )
+    cell = convert_dag_formula_to_excel(formula, cell="Z1", meta=DagCellMeta.from_dict({"return_type": 1, "data_args": ["A1:A2"], "ordering_args": ["Y1"], "bindings": [{"a1": "A1:A2", "header_mode": "false", "role": "data", "original_indices": [0]}]}))
     assert "headers=False" in cell.converted_code
     assert cell.return_type == 1
     assert not any("ordering" in i for i in cell.issues)
@@ -734,31 +590,9 @@ def test_dag_meta_payload_roundtrip():
     from plugin.calc.excel_py_convert.uno_snapshot import load_dag_meta_from_doc, store_dag_meta_on_doc
     from unittest.mock import MagicMock, patch
 
-    report = ConversionReport(
-        direction="dag",
-        cells=[
-            ConvertedCell(
-                sheet="S",
-                cell="A1",
-                direction="dag",
-                original_code="",
-                converted_code="data",
-                data_args=["B1"],
-                return_type=1,
-                converted=True,
-            )
-        ],
-    )
+    report = ConversionReport(direction="dag", cells=[ConvertedCell(sheet="S", cell="A1", direction="dag", original_code="", converted_code="data", data_args=["B1"], return_type=1, converted=True)])
     payload = dag_report_to_meta_payload(report)
-    assert payload == {
-        cell_meta_key("S", "A1"): {
-            "return_type": 1,
-            "data_args": ["B1"],
-            "excel_deps": [],
-            "array_ref": "",
-            "bindings": [],
-        }
-    }
+    assert payload == {cell_meta_key("S", "A1"): {"return_type": 1, "data_args": ["B1"], "excel_deps": [], "array_ref": "", "bindings": []}}
     assert DagCellMeta.from_dict(payload[cell_meta_key("S", "A1")]) == DagCellMeta(return_type=1, data_args=["B1"])
 
     doc = MagicMock()
@@ -785,10 +619,7 @@ def test_excel_escape_skips_calc_sanitizer():
 
 
 def test_roundtrip_via_formula_string():
-    formula = PyFormula.compose(
-        "df = pd.DataFrame(data[1:], columns=data[0])",
-        ["A3:F23"],
-    )
+    formula = PyFormula.compose("df = pd.DataFrame(data[1:], columns=data[0])", ["A3:F23"])
     cell = convert_dag_formula_to_excel(formula, cell="H1")
     assert "xl(" in cell.converted_code
     assert cell.excel_formula.startswith("=_xlfn._xlws.PY(")
@@ -897,11 +728,7 @@ def test_write_xlsx_artifact_commas_spill_and_sheets(tmp_path: Path):
 
     # Spill cleanup + long script stays inline.
     long_script = "df = data\n" + ("# pad\n" * 250)
-    spill_model = ExcelWorkbookModel(
-        scripts=[long_script],
-        cells=[_cell("Sheet1", "H37", 0, array_ref="H37:I38", row=37, col=8)],
-        sheets=[_sheet("Sheet1")],
-    )
+    spill_model = ExcelWorkbookModel(scripts=[long_script], cells=[_cell("Sheet1", "H37", 0, array_ref="H37:I38", row=37, col=8)], sheets=[_sheet("Sheet1")])
     spill_report = convert_model_to_dag(spill_model)
     assert spill_report.ok
     assert len(spill_report.cells[0].converted_code) > 1000
@@ -1057,7 +884,10 @@ def test_parse_ooxml_malformed_xml_parts_recorded_in_issues(tmp_path: Path):
     path_corrupt_sheet = tmp_path / "corrupt_sheet2.xlsx"
     with zipfile.ZipFile(path_corrupt_sheet, "w") as zf:
         zf.writestr("[Content_Types].xml", content_types)
-        zf.writestr("_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+        zf.writestr(
+            "_rels/.rels",
+            """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+        )
         zf.writestr("xl/workbook.xml", wb_xml)
         zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
         zf.writestr("xl/worksheets/sheet1.xml", sheet1)
@@ -1072,12 +902,7 @@ def test_parse_ooxml_malformed_xml_parts_recorded_in_issues(tmp_path: Path):
 
     # (b) malformed scripts_xml yields model.scripts == [] plus xl/pythonScripts.xml: issue
     path_corrupt_scripts = tmp_path / "corrupt_scripts.xlsx"
-    path_corrupt_scripts.write_bytes(_minimal_xlsx_bytes(
-        sheet_xml="""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>""",
-        workbook_xml=wb_xml,
-        rels_xml=wb_rels,
-        scripts_xml="<pythonScripts",
-    ))
+    path_corrupt_scripts.write_bytes(_minimal_xlsx_bytes(sheet_xml="""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>""", workbook_xml=wb_xml, rels_xml=wb_rels, scripts_xml="<pythonScripts"))
     model2 = load_excel_model(path_corrupt_scripts)
     assert model2.scripts == []
     assert any("xl/pythonScripts.xml:" in iss for iss in model2.issues)
@@ -1086,7 +911,10 @@ def test_parse_ooxml_malformed_xml_parts_recorded_in_issues(tmp_path: Path):
     path_corrupt_table = tmp_path / "corrupt_table.xlsx"
     with zipfile.ZipFile(path_corrupt_table, "w") as zf:
         zf.writestr("[Content_Types].xml", content_types)
-        zf.writestr("_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+        zf.writestr(
+            "_rels/.rels",
+            """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+        )
         zf.writestr("xl/workbook.xml", wb_xml)
         zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
         zf.writestr("xl/worksheets/sheet1.xml", sheet1)
@@ -1115,18 +943,7 @@ def test_libreoffice_import_smoke(tmp_path: Path):
     write_dag_formulas_xlsx(src, report, out)
     profile = tmp_path / "lo-profile"
     profile.mkdir()
-    cmd = [
-        "soffice",
-        "--headless",
-        "--norestore",
-        "--nofirststartwizard",
-        f"-env:UserInstallation={profile.as_uri()}",
-        "--convert-to",
-        "csv",
-        "--outdir",
-        str(tmp_path),
-        str(out),
-    ]
+    cmd = ["soffice", "--headless", "--norestore", "--nofirststartwizard", f"-env:UserInstallation={profile.as_uri()}", "--convert-to", "csv", "--outdir", str(tmp_path), str(out)]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
     assert proc.returncode == 0, proc.stderr
     assert any(tmp_path.glob("*.csv"))
@@ -1153,15 +970,9 @@ def test_python_scripts_xml_escapes_text_nodes():
 
 
 def test_assign_script_bank_dedupes():
-    a = ConvertedCell(
-        sheet="S", cell="A1", direction="excel", original_code="", converted_code="x = data", data_args=["A1"], converted=True
-    )
-    b = ConvertedCell(
-        sheet="S", cell="B1", direction="excel", original_code="", converted_code="x = data", data_args=["B1"], converted=True
-    )
-    c = ConvertedCell(
-        sheet="S", cell="C1", direction="excel", original_code="", converted_code="y = data", data_args=["C1"], converted=True
-    )
+    a = ConvertedCell(sheet="S", cell="A1", direction="excel", original_code="", converted_code="x = data", data_args=["A1"], converted=True)
+    b = ConvertedCell(sheet="S", cell="B1", direction="excel", original_code="", converted_code="x = data", data_args=["B1"], converted=True)
+    c = ConvertedCell(sheet="S", cell="C1", direction="excel", original_code="", converted_code="y = data", data_args=["C1"], converted=True)
     scripts = assign_script_bank([a, b, c])
     assert scripts == ["x = data", "y = data"]
     assert a.script_index == b.script_index == 0
@@ -1235,39 +1046,27 @@ def test_write_excel_python_xlsx_single_line_content_types(tmp_path: Path):
         f'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
         f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         f'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        f'</Types>'
+        f"</Types>"
     )
     wb_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets>'
+        "<sheets>"
         '<sheet name="Sheet1" sheetId="1" r:id="rId1"/>'
         '<sheet name="Notes" sheetId="2" r:id="rId2"/>'
-        '</sheets>'
-        '</workbook>'
+        "</sheets>"
+        "</workbook>"
     )
     wb_rels = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
         '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
-    ws1 = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData><row r="1"><c r="A1"><f>PY("x = 1")</f></c></row></sheetData>'
-        '</worksheet>'
-    )
-    ws2 = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData>'
-        '<row r="1"><c r="A1"><is><t>notes</t></is></c></row>'
-        '</sheetData>'
-        '</worksheet>'
-    )
+    ws1 = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f>PY("x = 1")</f></c></row></sheetData></worksheet>'
+    ws2 = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><is><t>notes</t></is></c></row></sheetData></worksheet>'
 
     src = tmp_path / "single_line_in.xlsx"
     with zipfile.ZipFile(src, "w") as zf:
@@ -1277,16 +1076,7 @@ def test_write_excel_python_xlsx_single_line_content_types(tmp_path: Path):
         zf.writestr("xl/worksheets/sheet1.xml", ws1)
         zf.writestr("xl/worksheets/sheet2.xml", ws2)
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="A1",
-        direction="excel",
-        original_code="x = 1",
-        converted_code="x = 1",
-        data_args=[],
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="x = 1", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "single_line_out.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -1295,11 +1085,7 @@ def test_write_excel_python_xlsx_single_line_content_types(tmp_path: Path):
         ct_raw = zf.read("[Content_Types].xml").decode("utf-8")
         assert "ns0:" not in ct_raw
         ct_root = ET.fromstring(ct_raw)
-        overrides = {
-            c.attrib.get("PartName"): c.attrib.get("ContentType")
-            for c in ct_root
-            if c.tag.endswith("Override")
-        }
+        overrides = {c.attrib.get("PartName"): c.attrib.get("ContentType") for c in ct_root if c.tag.endswith("Override")}
         assert "/xl/workbook.xml" in overrides
         assert "/xl/worksheets/sheet1.xml" in overrides
         assert "/xl/pythonScripts.xml" in overrides
@@ -1332,16 +1118,7 @@ def test_no_double_xml_unescape():
     # ET automatically unescapes &lt; to < and &amp; to &
     # If code contained a string literal with '&lt;', in OOXML it is written as '&amp;lt;'
     # which ET decodes to '&lt;'. Double unescape would corrupt '&lt;' to '<'.
-    ws_xml = (
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData>'
-        '<row r="1">'
-        '<c r="A1"><f>_xlfn._xlws.PY(0,0,&quot;&amp;lt;tag&amp;gt;&quot;)</f></c>'
-        '<c r="A2"><f>PY(&quot;x = 1 &lt; 2 and s == &apos;&amp;lt;&apos;&quot;)</f></c>'
-        '</row>'
-        '</sheetData>'
-        '</worksheet>'
-    )
+    ws_xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f>_xlfn._xlws.PY(0,0,&quot;&amp;lt;tag&amp;gt;&quot;)</f></c><c r="A2"><f>PY(&quot;x = 1 &lt; 2 and s == &apos;&amp;lt;&apos;&quot;)</f></c></row></sheetData></worksheet>'
     ws_root = ET.fromstring(ws_xml)
 
     cells = _iter_py_cells(ws_root, "Sheet1", [])
@@ -1360,11 +1137,7 @@ def test_resolve_refs_lookup_anchor_sheet_qualified_priority():
     """_lookup_anchor must prefer Sheet!A1 over bare A1 when sheet_hint is given."""
     from plugin.calc.excel_py_convert.resolve_refs import _lookup_anchor
 
-    snaps = {
-        "A1": "Sheet1!A1:B10",
-        "Sheet1!A1": "Sheet1!A1:B10",
-        "Sheet2!A1": "Sheet2!A1:C20",
-    }
+    snaps = {"A1": "Sheet1!A1:B10", "Sheet1!A1": "Sheet1!A1:B10", "Sheet2!A1": "Sheet2!A1:C20"}
     model = ExcelWorkbookModel(anchor_snapshots=snaps)
 
     # Looking up bare A1 with Sheet2 hint must resolve Sheet2's anchor, not Sheet1's
@@ -1374,37 +1147,23 @@ def test_resolve_refs_lookup_anchor_sheet_qualified_priority():
     assert _lookup_anchor(model, "A1", sheet_hint="") == "Sheet1!A1:B10"
 
     # Multi-sheet model: hint for a sheet with no snapshot must NOT leak another sheet's bare key
-    model_multi = ExcelWorkbookModel(
-        sheets=[SheetInfo("Sheet1", 0, ""), SheetInfo("Sheet2", 1, "")],
-        anchor_snapshots={"Sheet1!A6": "Sheet1!A6:B10", "A6": "A6:B10", "Sheet2!A6": "Sheet2!A6:B12"},
-    )
+    model_multi = ExcelWorkbookModel(sheets=[SheetInfo("Sheet1", 0, ""), SheetInfo("Sheet2", 1, "")], anchor_snapshots={"Sheet1!A6": "Sheet1!A6:B10", "A6": "A6:B10", "Sheet2!A6": "Sheet2!A6:B12"})
     assert _lookup_anchor(model_multi, "A6", sheet_hint="Sheet3") is None
 
     # Hint with apostrophe (e.g. O'Brien) resolves "'O''Brien'!A6"
-    model_obrien = ExcelWorkbookModel(
-        sheets=[SheetInfo("O'Brien", 0, "")],
-        anchor_snapshots={"'O''Brien'!A6": "O'Brien!A6:C20"},
-    )
+    model_obrien = ExcelWorkbookModel(sheets=[SheetInfo("O'Brien", 0, "")], anchor_snapshots={"'O''Brien'!A6": "O'Brien!A6:C20"})
     assert _lookup_anchor(model_obrien, "A6", sheet_hint="O'Brien") == "O'Brien!A6:C20"
 
     # Hint with hyphen (e.g. My-Sheet) resolves "'My-Sheet'!A6"
-    model_hyphen = ExcelWorkbookModel(
-        sheets=[SheetInfo("My-Sheet", 0, "")],
-        anchor_snapshots={"'My-Sheet'!A6": "My-Sheet!A6:C20"},
-    )
+    model_hyphen = ExcelWorkbookModel(sheets=[SheetInfo("My-Sheet", 0, "")], anchor_snapshots={"'My-Sheet'!A6": "My-Sheet!A6:C20"})
     assert _lookup_anchor(model_hyphen, "A6", sheet_hint="My-Sheet") == "My-Sheet!A6:C20"
 
     # Explicit sheet with literal '$' in sheet name
-    model_dollar = ExcelWorkbookModel(
-        anchor_snapshots={"'A$B'!A6": "'A$B'!A6:D30"},
-    )
+    model_dollar = ExcelWorkbookModel(anchor_snapshots={"'A$B'!A6": "'A$B'!A6:D30"})
     assert _lookup_anchor(model_dollar, "'A$B'!A6") == "'A$B'!A6:D30"
 
     # Single-sheet model with only bare key still resolves with a hint
-    model_single = ExcelWorkbookModel(
-        sheets=[SheetInfo("Sheet1", 0, "")],
-        anchor_snapshots={"A6": "A6:B10"},
-    )
+    model_single = ExcelWorkbookModel(sheets=[SheetInfo("Sheet1", 0, "")], anchor_snapshots={"A6": "A6:B10"})
     assert _lookup_anchor(model_single, "A6", sheet_hint="Sheet1") == "A6:B10"
 
 
@@ -1416,33 +1175,23 @@ def test_parse_excel_xlsx_bare_anchor_first_wins(tmp_path: Path):
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets>'
+        "<sheets>"
         '<sheet name="Sheet1" sheetId="1" r:id="rId1"/>'
         '<sheet name="Sheet2" sheetId="2" r:id="rId2"/>'
-        '</sheets>'
-        '</workbook>'
+        "</sheets>"
+        "</workbook>"
     )
     wb_rels = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
         '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
     # Sheet1 has A1 with array ref A1:B10
-    ws1 = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B10">_xlfn._xlws.PY(0,0)</f></c></row></sheetData>'
-        '</worksheet>'
-    )
+    ws1 = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B10">_xlfn._xlws.PY(0,0)</f></c></row></sheetData></worksheet>'
     # Sheet2 has A1 with array ref A1:C20
-    ws2 = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData><row r="1"><c r="A1"><f t="array" ref="A1:C20">_xlfn._xlws.PY(0,0)</f></c></row></sheetData>'
-        '</worksheet>'
-    )
+    ws2 = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:C20">_xlfn._xlws.PY(0,0)</f></c></row></sheetData></worksheet>'
 
     xlsx = tmp_path / "multi_sheet_anchors.xlsx"
     with zipfile.ZipFile(xlsx, "w") as zf:
@@ -1481,15 +1230,7 @@ def test_temp_files_cleaned_up_on_exception(tmp_path: Path, monkeypatch):
     def fail_writestr(*_args, **_kwargs):
         raise RuntimeError("simulated write error")
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="A1",
-        direction="excel",
-        original_code="x = 1",
-        converted_code="x = 1",
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="x = 1", converted_code="x = 1", converted=True, script_index=0)
     rep = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "temp_clean_out.xlsx"
 
@@ -1509,24 +1250,8 @@ def test_write_excel_python_xlsx_patched_empty_element(tmp_path: Path):
     src.write_bytes(_dag_xlsx_bytes())
 
     # Two cells on the same sheet
-    cell1 = ConvertedCell(
-        sheet="Sheet1",
-        cell="A1",
-        direction="excel",
-        original_code="x = 1",
-        converted_code="x = 1",
-        converted=True,
-        script_index=0,
-    )
-    cell2 = ConvertedCell(
-        sheet="Sheet1",
-        cell="A2",
-        direction="excel",
-        original_code="y = 2",
-        converted_code="y = 2",
-        converted=True,
-        script_index=1,
-    )
+    cell1 = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="x = 1", converted_code="x = 1", converted=True, script_index=0)
+    cell2 = ConvertedCell(sheet="Sheet1", cell="A2", direction="excel", original_code="y = 2", converted_code="y = 2", converted=True, script_index=1)
     report = ConversionReport(direction="excel", cells=[cell1, cell2])
     out = tmp_path / "empty_el_out.xlsx"
 
@@ -1560,7 +1285,7 @@ def test_single_line_content_types_with_mc_ignorable():
         b'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         b'<Override PartName="/xl/pythonScripts.xml" ContentType="application/xml"/>'
         b'<Override PartName="/xl/pythonScripts/script1.py" ContentType="application/xml"/>'
-        b'</Types>'
+        b"</Types>"
     )
     from plugin.calc.excel_py_convert.xlsx_write import _patch_content_types
 
@@ -1586,14 +1311,7 @@ def test_ensure_cell_missing_row_ordering():
     from plugin.calc.excel_py_convert.xlsx_write import _WorksheetCellIndex
 
     # Worksheet with row 1 and row 5
-    xml = (
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData>'
-        '<row r="1"><c r="A1"/><c r="C1"/></row>'
-        '<row r="5"><c r="B5"/></row>'
-        '</sheetData>'
-        '</worksheet>'
-    )
+    xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"/><c r="C1"/></row><row r="5"><c r="B5"/></row></sheetData></worksheet>'
     ws = ET.fromstring(xml)
 
     # Insert B1 in row 1: must be inserted between A1 and C1
@@ -1614,39 +1332,22 @@ def test_shared_formula_vs_array_formula(tmp_path: Path):
     """parse_excel_xlsx must only set array_ref for t='array', never for t='shared'."""
     from plugin.calc.excel_py_convert.parse_excel_ooxml import parse_excel_xlsx
 
-    wb_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>'
-        '</workbook>'
-    )
-    wb_rels = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        '</Relationships>'
-    )
+    wb_xml = '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    wb_rels = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
     # A1 is a shared-formula master with ref="A1:A5"
     # B1 is an array-formula master with t="array" and ref="B1:B5"
     ws_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData>'
+        "<sheetData>"
         '<row r="1">'
         '<c r="A1"><f t="shared" ref="A1:A5" si="0">_xlfn._xlws.PY(0,0)</f></c>'
         '<c r="B1"><f t="array" ref="B1:B5">_xlfn._xlws.PY(1,0)</f></c>'
-        '</row>'
-        '</sheetData>'
-        '</worksheet>'
+        "</row>"
+        "</sheetData>"
+        "</worksheet>"
     )
-    scripts_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<pythonScripts xmlns="http://schemas.microsoft.com/office/spreadsheetml/2022/pythonscript">'
-        '<pythonScript><code>x = 1</code></pythonScript>'
-        '<pythonScript><code>y = 2</code></pythonScript>'
-        '</pythonScripts>'
-    )
+    scripts_xml = '<?xml version="1.0" encoding="UTF-8"?><pythonScripts xmlns="http://schemas.microsoft.com/office/spreadsheetml/2022/pythonscript"><pythonScript><code>x = 1</code></pythonScript><pythonScript><code>y = 2</code></pythonScript></pythonScripts>'
 
     xlsx = tmp_path / "shared_vs_array.xlsx"
     with zipfile.ZipFile(xlsx, "w") as zf:
@@ -1672,11 +1373,7 @@ def test_shared_formula_vs_array_formula(tmp_path: Path):
 
 def test_convert_cell_no_deps_with_xl_reference_fails_closed():
     """Bug 1: Cell with no deps and xl(%P2%) in script must fail closed as fatal error."""
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%, headers=True)"],
-        cells=[_cell("Sheet1", "A1", 0, deps=[], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%, headers=True)"], cells=[_cell("Sheet1", "A1", 0, deps=[], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
@@ -1687,11 +1384,7 @@ def test_convert_cell_no_deps_with_xl_reference_fails_closed():
 def test_convert_cell_invalid_placeholder_indices_fail_closed():
     """Bug 2: Invalid placeholders %P0%, %P1%, %P99% must fail closed without raising exceptions."""
     for bad_tok, bad_p in [("%P0%", 0), ("%P1%", 1), ("%P99%", 99)]:
-        model = ExcelWorkbookModel(
-            scripts=[f"df = xl({bad_tok})"],
-            cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)],
-            sheets=[_sheet("Sheet1")],
-        )
+        model = ExcelWorkbookModel(scripts=[f"df = xl({bad_tok})"], cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
         report = convert_model_to_dag(model)
         cell = report.cells[0]
         assert not cell.converted
@@ -1701,18 +1394,9 @@ def test_convert_cell_invalid_placeholder_indices_fail_closed():
 
 def test_convert_cell_extra_args_and_bad_headers_fail_closed():
     """Bug 3: Extra positional args, non-constant headers, extra kwargs, and **kw must fail closed."""
-    cases = [
-        ("xl(%P2%, True)", "does not accept positional arguments beyond the first"),
-        ("xl(%P2%, headers=flag)", "headers argument must be a True or False constant"),
-        ("xl(%P2%, extra='val')", "unsupported keyword argument 'extra'"),
-        ("xl(%P2%, **kw)", "unsupported **kwargs"),
-    ]
+    cases = [("xl(%P2%, True)", "does not accept positional arguments beyond the first"), ("xl(%P2%, headers=flag)", "headers argument must be a True or False constant"), ("xl(%P2%, extra='val')", "unsupported keyword argument 'extra'"), ("xl(%P2%, **kw)", "unsupported **kwargs")]
     for script, expected_issue in cases:
-        model = ExcelWorkbookModel(
-            scripts=[f"df = {script}"],
-            cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)],
-            sheets=[_sheet("Sheet1")],
-        )
+        model = ExcelWorkbookModel(scripts=[f"df = {script}"], cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
         report = convert_model_to_dag(model)
         cell = report.cells[0]
         assert not cell.converted
@@ -1722,11 +1406,7 @@ def test_convert_cell_extra_args_and_bad_headers_fail_closed():
 
 def test_convert_cell_nested_overlapping_xl_calls_fail_closed():
     """Bug 4: Overlapping / nested xl() calls must fail closed."""
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%, headers=xl(%P3%))"],
-        cells=[_cell("Sheet1", "A1", 0, deps=["B1", "C1"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%, headers=xl(%P3%))"], cells=[_cell("Sheet1", "A1", 0, deps=["B1", "C1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
@@ -1751,12 +1431,12 @@ def test_ast_source_offset_with_form_feed_and_u2028():
     assert 's = "hello\u2028world"' in code_u2028
 
     # Test 3: \x0c and \u2028 inside comments
-    src_comm_ff = '# note \x0c here\ny = xl(%P2%)\n'
+    src_comm_ff = "# note \x0c here\ny = xl(%P2%)\n"
     code_comm_ff, analysis_comm_ff = _excel_rewrite(src_comm_ff, num_deps=1)
     assert not analysis_comm_ff.fatal
     assert 'y = xl("%P2%")' in code_comm_ff
 
-    src_comm_u2028 = '# note \u2028 here\ny = xl(%P2%)\n'
+    src_comm_u2028 = "# note \u2028 here\ny = xl(%P2%)\n"
     code_comm_u2028, analysis_comm_u2028 = _excel_rewrite(src_comm_u2028, num_deps=1)
     assert not analysis_comm_u2028.fatal
     assert 'y = xl("%P2%")' in code_comm_u2028
@@ -1764,11 +1444,7 @@ def test_ast_source_offset_with_form_feed_and_u2028():
 
 def test_convert_cell_best_effort_message_accurately_reports_skip():
     """Bug 6: best_effort=True must state that placeholder remapping was skipped."""
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%)"],
-        cells=[_cell("Sheet1", "A1", 0, deps=["UnknownRef"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%)"], cells=[_cell("Sheet1", "A1", 0, deps=["UnknownRef"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     # In best_effort mode, placeholder remapping is skipped
     report_be = convert_model_to_dag(model, best_effort=True)
     cell_be = report_be.cells[0]
@@ -1784,11 +1460,7 @@ def test_convert_cell_best_effort_message_accurately_reports_skip():
 
 def test_convert_cell_unresolved_deps_and_syntax_error_both_reported():
     """Bug 6: Unresolved deps plus a syntax error must report both issues."""
-    model = ExcelWorkbookModel(
-        scripts=["df = xl(%P2%, headers=True"],
-        cells=[_cell("Sheet1", "A1", 0, deps=["UnknownRef"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["df = xl(%P2%, headers=True"], cells=[_cell("Sheet1", "A1", 0, deps=["UnknownRef"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
@@ -1799,11 +1471,7 @@ def test_convert_cell_unresolved_deps_and_syntax_error_both_reported():
 def test_convert_cell_bare_placeholder_outside_xl_fails_closed():
     """Bare %P2% outside xl() must fail closed."""
     for script in ["df = %P2%", "df = %P2% + 1"]:
-        model = ExcelWorkbookModel(
-            scripts=[script],
-            cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)],
-            sheets=[_sheet("Sheet1")],
-        )
+        model = ExcelWorkbookModel(scripts=[script], cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
         report = convert_model_to_dag(model)
         cell = report.cells[0]
         assert not cell.converted
@@ -1813,11 +1481,7 @@ def test_convert_cell_bare_placeholder_outside_xl_fails_closed():
 
 def test_convert_cell_real_sentinel_identifier_fails_closed():
     """Real user identifier _P2_ passed to xl() must fail closed."""
-    model = ExcelWorkbookModel(
-        scripts=["_P2_ = 5\ndf = xl(_P2_)"],
-        cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["_P2_ = 5\ndf = xl(_P2_)"], cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
@@ -1827,11 +1491,7 @@ def test_convert_cell_real_sentinel_identifier_fails_closed():
 
 def test_convert_cell_bare_placeholder_in_fstring_fails_closed():
     """Placeholder inside f-string produces syntax error and fails closed."""
-    model = ExcelWorkbookModel(
-        scripts=['x = f"{%P2%}"'],
-        cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=['x = f"{%P2%}"'], cells=[_cell("Sheet1", "A1", 0, deps=["B1"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert not cell.converted
@@ -1842,11 +1502,7 @@ def test_convert_cell_bare_placeholder_in_fstring_fails_closed():
 def test_convert_cell_long_script_stays_inline():
     """A 1,320-char script on Sheet1!H4 converts inline, including joined literals."""
     long_script = "x = 1\n" * 220  # 1320 chars
-    model = ExcelWorkbookModel(
-        scripts=[long_script],
-        cells=[_cell("Sheet1", "H4", 0, deps=[], row=4, col=8)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=[long_script], cells=[_cell("Sheet1", "H4", 0, deps=[], row=4, col=8)], sheets=[_sheet("Sheet1")])
     res = convert_cell_to_dag(model, model.cells[0])
     assert res.converted
     parsed = PyFormula.parse(res.dag_formula)
@@ -1857,11 +1513,7 @@ def test_convert_cell_long_script_stays_inline():
 
 def test_dedup_merge_rules_header_mode_true_wins():
     """Dedup merge: when two deps snap to the same A1, headers=True wins over False/omit."""
-    model = ExcelWorkbookModel(
-        scripts=["a = xl(%P2%, headers=False)\nb = xl(%P3%, headers=True)"],
-        cells=[_cell("Sheet1", "A1", 0, deps=["B2", "B2"], row=1, col=1)],
-        sheets=[_sheet("Sheet1")],
-    )
+    model = ExcelWorkbookModel(scripts=["a = xl(%P2%, headers=False)\nb = xl(%P3%, headers=True)"], cells=[_cell("Sheet1", "A1", 0, deps=["B2", "B2"], row=1, col=1)], sheets=[_sheet("Sheet1")])
     report = convert_model_to_dag(model)
     cell = report.cells[0]
     assert cell.converted
@@ -1947,9 +1599,7 @@ def test_shared_xlws_py_group_shifts_dependencies(tmp_path: Path):
   <pythonScript><code>x = xl(%P2%)</code></pythonScript>
 </pythonScripts>"""
     src = tmp_path / "shared_py.xlsx"
-    src.write_bytes(_minimal_xlsx_bytes(
-        sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml
-    ))
+    src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml))
 
     model = load_excel_model(src)
     assert len(model.cells) == 3
@@ -1985,9 +1635,7 @@ def test_shared_xlws_py_group_invalid_dep_refused(tmp_path: Path):
   <pythonScript><code>x = 1</code></pythonScript>
 </pythonScripts>"""
     src = tmp_path / "invalid_shared_py.xlsx"
-    src.write_bytes(_minimal_xlsx_bytes(
-        sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml
-    ))
+    src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml))
 
     model = load_excel_model(src)
     assert any("si=0" in i and "A2" in i for i in model.issues)
@@ -2017,16 +1665,7 @@ def test_write_excel_python_xlsx_unshares_and_preserves_non_py_sibling(tmp_path:
     src = tmp_path / "shared_sibling.xlsx"
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="A1",
-        direction="excel",
-        original_code="",
-        converted_code="x = 42",
-        data_args=[],
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 42", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "unshared_out.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -2036,10 +1675,7 @@ def test_write_excel_python_xlsx_unshares_and_preserves_non_py_sibling(tmp_path:
         assert 'si="0"' not in ws_xml
         assert 't="shared"' not in ws_xml
         ws_root = ET.fromstring(ws_xml)
-        cells = {
-            c.attrib.get("r"): c
-            for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")
-        }
+        cells = {c.attrib.get("r"): c for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")}
         a1_f = cells["A1"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         a2_f = cells["A2"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         assert a1_f is not None and "_xlws.PY" in (a1_f.text or "")
@@ -2069,27 +1705,13 @@ def test_shared_formula_roundtrip_deps_match(tmp_path: Path):
   <pythonScript><code>y = xl(%P2%)</code></pythonScript>
 </pythonScripts>"""
     src = tmp_path / "roundtrip_shared.xlsx"
-    src.write_bytes(_minimal_xlsx_bytes(
-        sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml
-    ))
+    src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml))
 
     model1 = load_excel_model(src)
     dag_rep = convert_model_to_dag(model1)
     assert dag_rep.ok
 
-    excel_cells = [
-        ConvertedCell(
-            sheet=c.sheet,
-            cell=c.cell,
-            direction="excel",
-            original_code=c.converted_code,
-            converted_code=c.converted_code,
-            data_args=c.data_args,
-            converted=True,
-            script_index=0,
-        )
-        for c in dag_rep.cells
-    ]
+    excel_cells = [ConvertedCell(sheet=c.sheet, cell=c.cell, direction="excel", original_code=c.converted_code, converted_code=c.converted_code, data_args=c.data_args, converted=True, script_index=0) for c in dag_rep.cells]
     excel_rep = ConversionReport(direction="excel", cells=excel_cells)
     out = tmp_path / "roundtrip_out.xlsx"
     write_excel_python_xlsx(src, excel_rep, out)
@@ -2128,16 +1750,16 @@ def test_write_excel_python_xlsx_package_guards_calc_chain_and_drawing(tmp_path:
     src = tmp_path / "with_calc_chain.xlsx"
     with zipfile.ZipFile(src, "w") as zf:
         zf.writestr("[Content_Types].xml", ct_xml)
-        zf.writestr("_rels/.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+        zf.writestr(
+            "_rels/.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""
+        )
         zf.writestr("xl/workbook.xml", wb_xml)
         zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
         zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
         zf.writestr("xl/calcChain.xml", "<calcChain xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><c r='A1'/></calcChain>")
         zf.writestr("xl/drawings/drawing1.xml", "<xdr:wsDr xmlns:xdr='http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing'/>")
 
-    cell = ConvertedCell(
-        sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "cleared_chain.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -2185,9 +1807,7 @@ def test_write_excel_python_xlsx_unwritten_xlws_raises(tmp_path: Path):
     src = tmp_path / "extra_py.xlsx"
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml, scripts_xml=scripts_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "never_written.xlsx"
     out.write_text("sentinel")
@@ -2233,15 +1853,15 @@ def test_write_excel_python_xlsx_keeps_legacy_bank_sheet(tmp_path: Path):
     src = tmp_path / "user_notes.xlsx"
     with zipfile.ZipFile(src, "w") as zf:
         zf.writestr("[Content_Types].xml", ct_xml)
-        zf.writestr("_rels/.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+        zf.writestr(
+            "_rels/.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""
+        )
         zf.writestr("xl/workbook.xml", wb_xml)
         zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
         zf.writestr("xl/worksheets/sheet1.xml", ws1)
         zf.writestr("xl/worksheets/sheet2.xml", ws2)
 
-    cell = ConvertedCell(
-        sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "user_notes_out.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -2257,15 +1877,7 @@ def test_dag_write_rejects_xml_noncharacter_in_formula(tmp_path: Path):
     src = tmp_path / "src.xlsx"
     out = tmp_path / "out.xlsx"
     src.write_bytes(_dag_xlsx_bytes())
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="A1",
-        direction="dag",
-        original_code="",
-        converted_code="x = '\uffff'",
-        data_args=[],
-        converted=True,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="dag", original_code="", converted_code="x = '\uffff'", data_args=[], converted=True)
     report = ConversionReport(direction="dag", cells=[cell])
     with pytest.raises(ValueError, match="illegal XML character in formula"):
         write_dag_formulas_xlsx(src, report, out)
@@ -2279,12 +1891,11 @@ def test_write_dag_formulas_atomic_save_failure_leaves_dest(tmp_path: Path):
     out = tmp_path / "atomic_target.xlsx"
     out.write_text("original content")
 
-    cell = ConvertedCell(
-        sheet="Sheet1", cell="A1", direction="dag", original_code="", converted_code="x = 1", data_args=[], converted=True
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="dag", original_code="", converted_code="x = 1", data_args=[], converted=True)
     report = ConversionReport(direction="dag", cells=[cell])
 
     from unittest.mock import patch
+
     with patch.object(Path, "replace", side_effect=OSError("disk full")):
         with pytest.raises(OSError, match="disk full"):
             write_dag_formulas_xlsx(src, report, out)
@@ -2326,17 +1937,7 @@ def test_clear_spill_uno_single_range_clear():
 
     sheet.getCellRangeByName.side_effect = get_range
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="C1",
-        direction="dag",
-        original_code="",
-        converted_code="x = 1",
-        data_args=[],
-        dag_formula='=PY("x = 1")',
-        converted=True,
-        array_ref="C1:D2",
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="C1", direction="dag", original_code="", converted_code="x = 1", data_args=[], dag_formula='=PY("x = 1")', converted=True, array_ref="C1:D2")
     report = ConversionReport(direction="dag", cells=[cell])
     errors = apply_dag_formulas_to_calc_doc(doc, report)
     assert errors == []
@@ -2406,11 +2007,7 @@ def test_worksheet_cell_index_no_r_attribute():
     assert len(list(sd[0])) == 2
 
     # Rows with omitted 'r' attribute: ensure_cell("A2") matches implicit row 2.
-    ws_no_r = ET.fromstring(
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        "<sheetData><row><c><v>10</v></c></row><row><c><v>20</v></c></row></sheetData>"
-        "</worksheet>"
-    )
+    ws_no_r = ET.fromstring('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c><v>10</v></c></row><row><c><v>20</v></c></row></sheetData></worksheet>')
     idx_no_r = _WorksheetCellIndex(ws_no_r)
     c_a2 = idx_no_r.ensure_cell("A2")
     v_a2 = c_a2.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v")
@@ -2489,16 +2086,7 @@ def test_write_excel_python_xlsx_leaves_untouched_shared_group_intact(tmp_path: 
     src = tmp_path / "shared_untouched.xlsx"
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="D1",
-        direction="excel",
-        original_code="",
-        converted_code="x = 1",
-        data_args=[],
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="D1", direction="excel", original_code="", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "shared_untouched_out.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -2506,10 +2094,7 @@ def test_write_excel_python_xlsx_leaves_untouched_shared_group_intact(tmp_path: 
     with zipfile.ZipFile(out, "r") as zf:
         ws_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
         ws_root = ET.fromstring(ws_xml)
-        cells = {
-            c.attrib.get("r"): c
-            for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")
-        }
+        cells = {c.attrib.get("r"): c for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")}
         b1_f = cells["B1"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         b2_f = cells["B2"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         b3_f = cells["B3"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
@@ -2540,16 +2125,7 @@ def test_write_excel_python_xlsx_unshares_partial_group_non_py_master(tmp_path: 
     src = tmp_path / "shared_c1_c2.xlsx"
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="C1",
-        direction="excel",
-        original_code="",
-        converted_code="x = 99",
-        data_args=[],
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="C1", direction="excel", original_code="", converted_code="x = 99", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
     out = tmp_path / "shared_c1_c2_out.xlsx"
     write_excel_python_xlsx(src, report, out)
@@ -2558,10 +2134,7 @@ def test_write_excel_python_xlsx_unshares_partial_group_non_py_master(tmp_path: 
         ws_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
         assert 'si="0"' not in ws_xml
         ws_root = ET.fromstring(ws_xml)
-        cells = {
-            c.attrib.get("r"): c
-            for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")
-        }
+        cells = {c.attrib.get("r"): c for c in ws_root.findall(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")}
         c1_f = cells["C1"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         c2_f = cells["C2"].find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}f")
         assert c1_f is not None and "_xlws.PY" in (c1_f.text or "")
@@ -2758,20 +2331,11 @@ def test_write_dag_formulas_xlsx_direction_guard(tmp_path: Path):
         write_dag_formulas_xlsx(src, report, out)
 
 
-@pytest.mark.parametrize(
-    ("row_inner", "expected_tags"),
-    [
-        ('<c r="A1"/><extLst/>', ["c", "c", "extLst"]),
-        ('<c r="A1"/><extLst/><c r="C1"/>', ["c", "c", "extLst", "c"]),
-    ],
-)
+@pytest.mark.parametrize(("row_inner", "expected_tags"), [('<c r="A1"/><extLst/>', ["c", "c", "extLst"]), ('<c r="A1"/><extLst/><c r="C1"/>', ["c", "c", "extLst", "c"])])
 def test_ensure_cell_child_order_extlst(row_inner, expected_tags):
     from plugin.calc.excel_py_convert.xlsx_write import _WorksheetCellIndex
 
-    ws_root = ET.fromstring(
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData><row r="1">{row_inner}</row></sheetData></worksheet>'
-    )
+    ws_root = ET.fromstring(f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">{row_inner}</row></sheetData></worksheet>')
     index = _WorksheetCellIndex(ws_root)
     index.ensure_cell("B1")
     row = index.rows[1]
@@ -2782,10 +2346,7 @@ def test_ensure_cell_child_order_extlst(row_inner, expected_tags):
 def test_ensure_cell_ascending_large_sequence():
     from plugin.calc.excel_py_convert.xlsx_write import _WorksheetCellIndex
 
-    ws_root = ET.fromstring(
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData/></worksheet>'
-    )
+    ws_root = ET.fromstring('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>')
     index = _WorksheetCellIndex(ws_root)
     for i in range(1, 5001):
         index.ensure_cell(f"H{i}")
@@ -2793,20 +2354,11 @@ def test_ensure_cell_ascending_large_sequence():
     assert row_nums == list(range(1, 5001))
 
 
-@pytest.mark.parametrize(
-    "cell_inner",
-    [
-        "<v>123</v><extLst/>",
-        "<f>OLD()</f><extLst/>",
-    ],
-)
+@pytest.mark.parametrize("cell_inner", ["<v>123</v><extLst/>", "<f>OLD()</f><extLst/>"])
 def test_set_cell_xlws_formula_child_order_extlst(cell_inner):
     from plugin.calc.excel_py_convert.xlsx_write import _WorksheetCellIndex, _set_cell_xlws_formula
 
-    ws_root = ET.fromstring(
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData><row r="1"><c r="A1">{cell_inner}</c></row></sheetData></worksheet>'
-    )
+    ws_root = ET.fromstring(f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1">{cell_inner}</c></row></sheetData></worksheet>')
     _set_cell_xlws_formula("A1", "_xlws.PY(0,0)", index=_WorksheetCellIndex(ws_root))
     cell = ws_root.find(".//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c")
     assert cell is not None
@@ -2836,13 +2388,7 @@ def test_write_excel_python_xlsx_duplicate_cell_raises(tmp_path: Path):
 def test_write_excel_python_xlsx_shared_group_ref_shift_prevented_by_combined_write_set(tmp_path: Path):
     src = tmp_path / "shared_input.xlsx"
     out = tmp_path / "shared_output.xlsx"
-    ws_xml = (
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData>'
-        '<row r="1"><c r="A1"><f t="shared" si="0"/></c></row>'
-        '<row r="2"><c r="A2"><f t="shared" ref="A1:A2" si="0">A1</f></c></row>'
-        '</sheetData></worksheet>'
-    )
+    ws_xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f t="shared" si="0"/></c></row><row r="2"><c r="A2"><f t="shared" ref="A1:A2" si="0">A1</f></c></row></sheetData></worksheet>'
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
@@ -2895,7 +2441,7 @@ def test_parse_and_extract_namespaces_single_pass():
         b'xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" '
         b'mc:Ignorable="x14ac">'
         b'<sheetData><row r="1" x14ac:dyDescent="0.25"><c r="A1"><v>1</v></c></row></sheetData>'
-        b'</worksheet>'
+        b"</worksheet>"
     )
     root, ns_map = parse_and_extract_namespaces(xml_data)
     assert "" in ns_map
@@ -2979,13 +2525,10 @@ def test_write_dag_formulas_preserves_drawings_and_vba(tmp_path: Path):
         b'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         b'<sheetData><row r="1"><c r="A1"><v>old</v></c><c r="B1"><v>keep</v></c></row></sheetData>'
         b'<drawing r:id="rIdDrawing1"/>'
-        b'</worksheet>'
+        b"</worksheet>"
     )
     sheet_rels = (
-        b'<?xml version="1.0" encoding="UTF-8"?>'
-        b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        b'<Relationship Id="rIdDrawing1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
-        b'</Relationships>'
+        b'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdDrawing1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>'
     )
 
     buf = io.BytesIO()
@@ -3067,21 +2610,21 @@ def test_write_dag_formulas_shared_formula_unsharing(tmp_path: Path):
     sheet_xml = (
         b'<?xml version="1.0" encoding="UTF-8"?>'
         b'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        b'<sheetData>'
+        b"<sheetData>"
         b'<row r="1">'
         b'<c r="A1"><f t="shared" ref="A1:A2" si="0">B1+1</f><v>2</v></c>'
         b'<c r="B1"><v>1</v></c>'
         b'<c r="C1"><f t="shared" ref="C1:C2" si="1">D1+1</f><v>3</v></c>'
         b'<c r="D1"><v>2</v></c>'
-        b'</row>'
+        b"</row>"
         b'<row r="2">'
         b'<c r="A2"><f t="shared" si="0"/><v>3</v></c>'
         b'<c r="B2"><v>2</v></c>'
         b'<c r="C2"><f t="shared" si="1"/><v>4</v></c>'
         b'<c r="D2"><v>3</v></c>'
-        b'</row>'
-        b'</sheetData>'
-        b'</worksheet>'
+        b"</row>"
+        b"</sheetData>"
+        b"</worksheet>"
     )
     wb_xml = '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
     rels_xml = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
@@ -3201,23 +2744,9 @@ def test_write_dag_formulas_drops_calc_chain_and_python_parts(tmp_path: Path):
 def test_write_dag_formulas_places_calc_pr_before_extlst(tmp_path: Path):
     src = tmp_path / "src_extlst.xlsx"
     out = tmp_path / "out_extlst.xlsx"
-    sheet_xml = (
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetData><row r="1"><c r="A1"><f>_xlfn._xlws.PY(0,0)</f></c></row></sheetData>'
-        '</worksheet>'
-    )
-    wb_xml = (
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>'
-        '<extLst><ext uri="{0000}"/></extLst>'
-        '</workbook>'
-    )
-    rels_xml = (
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        '</Relationships>'
-    )
+    sheet_xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f>_xlfn._xlws.PY(0,0)</f></c></row></sheetData></worksheet>'
+    wb_xml = '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets><extLst><ext uri="{0000}"/></extLst></workbook>'
+    rels_xml = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
     cell = ConvertedCell(sheet="Sheet1", cell="A1", direction="dag", original_code="x = 1", converted_code="x = 1", data_args=[], converted=True)
@@ -3238,13 +2767,7 @@ def test_shared_strings_helper(tmp_path: Path):
     from plugin.calc.excel_py_convert.ooxml_util import shared_strings
 
     zip_path = tmp_path / "test_sst.zip"
-    sst_xml = (
-        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<si><t>Alpha</t></si>'
-        '<si><r><t>Beta</t></r><r><t>Gamma</t></r></si>'
-        '<si><other>Ignored</other></si>'
-        '</sst>'
-    )
+    sst_xml = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Alpha</t></si><si><r><t>Beta</t></r><r><t>Gamma</t></r></si><si><other>Ignored</other></si></sst>'
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr("xl/sharedStrings.xml", sst_xml)
 
@@ -3260,17 +2783,7 @@ def test_shared_strings_helper(tmp_path: Path):
 
 
 def test_iter_formula_cells_yields_only_cells_with_r_and_f():
-    ws_root = ET.fromstring(
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        "<sheetData>"
-        '<row r="1">'
-        '<c r="A1"><f> X </f></c>'
-        "<c><f>Y</f></c>"
-        '<c r="B1"><v>1</v></c>'
-        "</row>"
-        "</sheetData>"
-        "</worksheet>"
-    )
+    ws_root = ET.fromstring('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f> X </f></c><c><f>Y</f></c><c r="B1"><v>1</v></c></row></sheetData></worksheet>')
     items = list(iter_formula_cells(ws_root))
     assert len(items) == 1
     a1, f_el, body = items[0]
@@ -3297,109 +2810,33 @@ def test_expand_shared_shifts_xlws_py_and_defers_other_masters():
 def test_write_excel_python_xlsx_unshare_ref_error_raises_unwrapped(tmp_path: Path):
     src = tmp_path / "src_ref.xlsx"
     out = tmp_path / "out_ref.xlsx"
-    sheet_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        "<sheetData>"
-        '<row r="1">'
-        '<c r="A1"><f t="shared" si="0"/></c>'
-        '<c r="B1"><f t="shared" ref="A1:B1" si="0">A1+1</f></c>'
-        "</row>"
-        "</sheetData>"
-        "</worksheet>"
-    )
-    wb_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>'
-        "</workbook>"
-    )
-    rels_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        "</Relationships>"
-    )
+    sheet_xml = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f t="shared" si="0"/></c><c r="B1"><f t="shared" ref="A1:B1" si="0">A1+1</f></c></row></sheetData></worksheet>'
+    wb_xml = '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    rels_xml = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell="B1",
-        direction="excel",
-        original_code="x = 1",
-        converted_code="x = 1",
-        data_args=[],
-        converted=True,
-        script_index=0,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell="B1", direction="excel", original_code="x = 1", converted_code="x = 1", data_args=[], converted=True, script_index=0)
     report = ConversionReport(direction="excel", cells=[cell])
-    with pytest.raises(
-        ValueError,
-        match=r"^Cannot unshare formula for Sheet1!A1 in si=0: out-of-bounds shift produced #REF!$",
-    ):
+    with pytest.raises(ValueError, match=r"^Cannot unshare formula for Sheet1!A1 in si=0: out-of-bounds shift produced #REF!$"):
         write_excel_python_xlsx(src, report, out)
 
 
 @pytest.mark.parametrize(
     ("sheet_xml", "cell_addr", "expected_msg"),
     [
-        (
-            '<row r="1">'
-            '<c r="A1"><f t="shared" si="0"/></c>'
-            '<c r="B1"><f t="shared" ref="A1:B1" si="0">A1+1</f></c>'
-            "</row>",
-            "B1",
-            "write_dag_formulas_xlsx failed:\n"
-            "Sheet1: Cannot unshare formula for Sheet1!A1 in si=0: out-of-bounds shift produced #REF!",
-        ),
-        (
-            '<row r="1"><c r="B1"><f t="shared" si="0"/></c></row>'
-            '<row r="2"><c r="B2"><f t="shared" ref="B1:B2" si="0">_xlfn._xlws.PY(0,1,A1)</f></c></row>',
-            "B2",
-            "write_dag_formulas_xlsx failed:\n"
-            "Sheet1: Cannot unshare formula for Sheet1!B1 in si=0: shifter refused '_xlfn._xlws.PY(0,1,A1)'",
-        ),
+        ('<row r="1"><c r="A1"><f t="shared" si="0"/></c><c r="B1"><f t="shared" ref="A1:B1" si="0">A1+1</f></c></row>', "B1", "write_dag_formulas_xlsx failed:\nSheet1: Cannot unshare formula for Sheet1!A1 in si=0: out-of-bounds shift produced #REF!"),
+        ('<row r="1"><c r="B1"><f t="shared" si="0"/></c></row><row r="2"><c r="B2"><f t="shared" ref="B1:B2" si="0">_xlfn._xlws.PY(0,1,A1)</f></c></row>', "B2", "write_dag_formulas_xlsx failed:\nSheet1: Cannot unshare formula for Sheet1!B1 in si=0: shifter refused '_xlfn._xlws.PY(0,1,A1)'"),
     ],
 )
-def test_write_dag_formulas_unshare_errors_are_collected(
-    tmp_path: Path,
-    sheet_xml: str,
-    cell_addr: str,
-    expected_msg: str,
-):
+def test_write_dag_formulas_unshare_errors_are_collected(tmp_path: Path, sheet_xml: str, cell_addr: str, expected_msg: str):
     src = tmp_path / "src_dag_err.xlsx"
     out = tmp_path / "out_dag_err.xlsx"
-    full_sheet_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f"<sheetData>{sheet_xml}</sheetData>"
-        "</worksheet>"
-    )
-    wb_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>'
-        "</workbook>"
-    )
-    rels_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        "</Relationships>"
-    )
+    full_sheet_xml = f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{sheet_xml}</sheetData></worksheet>'
+    wb_xml = '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    rels_xml = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
     src.write_bytes(_minimal_xlsx_bytes(sheet_xml=full_sheet_xml, workbook_xml=wb_xml, rels_xml=rels_xml))
 
-    cell = ConvertedCell(
-        sheet="Sheet1",
-        cell=cell_addr,
-        direction="dag",
-        original_code="x = 1",
-        converted_code="x = 1",
-        data_args=[],
-        converted=True,
-    )
+    cell = ConvertedCell(sheet="Sheet1", cell=cell_addr, direction="dag", original_code="x = 1", converted_code="x = 1", data_args=[], converted=True)
     report = ConversionReport(direction="dag", cells=[cell])
     with pytest.raises(ValueError, match=re.escape(expected_msg)):
         write_dag_formulas_xlsx(src, report, out)
@@ -3409,24 +2846,14 @@ def test_convert_to_dag_puts_sandbox_warnings_on_cell_issues(tmp_path: Path):
     import json
 
     fixture = tmp_path / "model.json"
-    fixture.write_text(
-        json.dumps(
-            {
-                "scripts": ["import requests\nx = 1"],
-                "cells": [{"sheet": "Sheet1", "cell": "A1", "script_index": 0, "return_type": 0, "deps": []}],
-            }
-        ),
-        encoding="utf-8",
-    )
+    fixture.write_text(json.dumps({"scripts": ["import requests\nx = 1"], "cells": [{"sheet": "Sheet1", "cell": "A1", "script_index": 0, "return_type": 0, "deps": []}]}), encoding="utf-8")
     report = convert_to_dag(fixture)
     assert report.ok
     assert "import is blocked by the Python sandbox: requests" in report.to_dict()["cells"][0]["issues"]
 
 
 def test_dag_formula_item_without_data_args_uses_formula_ranges():
-    report = convert_dag_cells_to_excel(
-        [DagFormulaItem("S", "A1", '=PY("x = data";B1:B3)', DagCellMeta.from_dict({"return_type": 2}))]
-    )
+    report = convert_dag_cells_to_excel([DagFormulaItem("S", "A1", '=PY("x = data";B1:B3)', DagCellMeta.from_dict({"return_type": 2}))])
     c = report.cells[0]
     assert c.data_args == ["B1:B3"]
     assert c.return_type == 2

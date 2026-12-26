@@ -12,16 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.draw.designs import (
-    ApplyDesign,
-    ClonedMaster,
-    _blank_master_signal,
-    _match_listed_design,
-    _split_pathsettings_value,
-    apply_design_to_current_doc,
-    enumerate_impress_designs,
-    open_design_source_hidden,
-)
+from plugin.draw.designs import ApplyDesign, ClonedMaster, _blank_master_signal, _match_listed_design, _split_pathsettings_value, apply_design_to_current_doc, enumerate_impress_designs, open_design_source_hidden
 from plugin.draw.pages import AddSlide, inherit_master_from_neighbor
 from plugin.framework.doc_type import DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE
 from plugin.draw.shape_clone import ClonedShape
@@ -29,13 +20,7 @@ from plugin.framework.errors import DocumentDisposedError
 from plugin.framework.url_utils import path_to_file_url
 from plugin.tests.testing_utils import DisposedException
 
-_STUB_CLONED_SHAPE = ClonedShape(
-    shape=MagicMock(),
-    shape_type="rect",
-    graphic_shapes=0,
-    graphic_reimports=0,
-    empty_group_message=None,
-)
+_STUB_CLONED_SHAPE = ClonedShape(shape=MagicMock(), shape_type="rect", graphic_shapes=0, graphic_reimports=0, empty_group_message=None)
 
 
 def test_split_pathsettings_space_separated_file_urls():
@@ -77,9 +62,11 @@ def _rgb_png(color: tuple[int, int, int], width: int = 8, height: int = 8) -> by
     raw = b""
     for unused_y in range(height):
         raw += b"\x00" + bytes(color) * width
+
     def chunk(tag: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(tag + data) & 0xFFFFFFFF
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
 
@@ -105,12 +92,7 @@ def test_enumerate_includes_derived_look(tmp_path):
 
 
 def test_match_listed_design_by_id_and_name(tmp_path):
-    d = {
-        "id": "metropolis",
-        "name": "Metropolis",
-        "path": str(tmp_path / "Metropolis.otp"),
-        "url": "file:///tmp/Metropolis.otp",
-    }
+    d = {"id": "metropolis", "name": "Metropolis", "path": str(tmp_path / "Metropolis.otp"), "url": "file:///tmp/Metropolis.otp"}
     m1 = _match_listed_design([d], "Metropolis")
     assert m1 is not None and m1["id"] == "metropolis"
     m2 = _match_listed_design([d], "metropolis")
@@ -122,17 +104,8 @@ def test_apply_design_current_doc_calls_import_path():
     ctx = MagicMock()
     ctx.doc.supportsService.side_effect = lambda s: s == "com.sun.star.presentation.PresentationDocument"
     entry = {"id": "metropolis", "name": "Metropolis", "path": "/tmp/Metropolis.otp"}
-    payload = {
-        "status": "ok",
-        "applied_master": "Metropolis",
-        "blank_master": False,
-        "slides_updated": 2,
-        "applied_master_shape_count": 6,
-    }
-    with (
-        patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]),
-        patch("plugin.draw.designs.apply_design_to_current_doc", return_value=payload),
-    ):
+    payload = {"status": "ok", "applied_master": "Metropolis", "blank_master": False, "slides_updated": 2, "applied_master_shape_count": 6}
+    with patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]), patch("plugin.draw.designs.apply_design_to_current_doc", return_value=payload):
         # Deliberate whitespace padding: LLM tool args often arrive padded and must still resolve.
         out = ApplyDesign().execute(ctx, design="  Metropolis  ")
     assert out["status"] == "ok"
@@ -142,13 +115,7 @@ def test_apply_design_current_doc_import_failure():
     ctx = MagicMock()
     ctx.doc.supportsService.side_effect = lambda s: s == "com.sun.star.presentation.PresentationDocument"
     entry = {"id": "metropolis", "name": "Metropolis", "path": "/tmp/Metropolis.otp"}
-    with (
-        patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]),
-        patch(
-            "plugin.draw.designs.apply_design_to_current_doc",
-            side_effect=RuntimeError("paste failed"),
-        ),
-    ):
+    with patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]), patch("plugin.draw.designs.apply_design_to_current_doc", side_effect=RuntimeError("paste failed")):
         out = ApplyDesign().execute(ctx, design="Metropolis")
     assert out["status"] == "error"
     assert out.get("code") != "LO_WALL"
@@ -162,10 +129,7 @@ def test_apply_design_ignores_legacy_new_document_kwarg():
     ctx.doc.supportsService.side_effect = lambda s: s == "com.sun.star.presentation.PresentationDocument"
     entry = {"id": "metropolis", "name": "Metropolis", "path": "/tmp/Metropolis.otp"}
     payload = {"status": "ok", "applied_master": "Metropolis", "import_method": "clone_master"}
-    with (
-        patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]),
-        patch("plugin.draw.designs.apply_design_to_current_doc", return_value=payload) as apply_cur,
-    ):
+    with patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]), patch("plugin.draw.designs.apply_design_to_current_doc", return_value=payload) as apply_cur:
         out = ApplyDesign().execute(ctx, design="Metropolis", new_document=True)
     assert out["status"] == "ok"
     apply_cur.assert_called_once()
@@ -181,14 +145,9 @@ def test_apply_design_to_current_doc_uses_clone_not_clipboard():
         patch("plugin.draw.designs.clone_master_into_doc", return_value=ClonedMaster(master, "Metropolis", 6)),
         patch("plugin.draw.designs.close_scratch_document") as closer,
         patch("plugin.draw.designs.assign_master_to_all_slides", return_value=2),
-        patch(
-            "plugin.draw.designs._master_entries",
-            return_value=[{"name": "Metropolis", "shape_count": 6}],
-        ),
+        patch("plugin.draw.designs._master_entries", return_value=[{"name": "Metropolis", "shape_count": 6}]),
     ):
-        out = apply_design_to_current_doc(
-            MagicMock(), dest, {"id": "metropolis", "name": "Metropolis"}
-        )
+        out = apply_design_to_current_doc(MagicMock(), dest, {"id": "metropolis", "name": "Metropolis"})
     assert out["status"] == "ok"
     assert out["import_method"] == "clone_master"
     assert out["applied_master"] == "Metropolis"
@@ -211,14 +170,7 @@ def test_blank_master_signal():
     assert _blank_master_signal([{"name": "Metropolis", "shape_count": 6}]) is False
 
 
-@pytest.mark.parametrize(
-    ("neighbor_index", "insert_at"),
-    [
-        pytest.param(0, 0, id="at_zero_skips_new_page"),
-        pytest.param(1, 0, id="at_zero_uses_following_slide"),
-        pytest.param(0, 1, id="copies_previous"),
-    ],
-)
+@pytest.mark.parametrize(("neighbor_index", "insert_at"), [pytest.param(0, 0, id="at_zero_skips_new_page"), pytest.param(1, 0, id="at_zero_uses_following_slide"), pytest.param(0, 1, id="copies_previous")])
 def test_inherit_master_from_neighbor(neighbor_index: int, insert_at: int):
     """Copy the master from the adjacent non-new page for both insert_at=0 and >0."""
     designed = MagicMock()
@@ -245,10 +197,7 @@ def test_add_slide_reports_inherited_master():
     bridge.create_slide.return_value = (page, 1)
     bridge.get_active_page_index.return_value = 1
     bridge.get_pages.return_value = pages
-    with (
-        patch("plugin.draw.pages.DrawBridge", return_value=bridge),
-        patch("plugin.draw.pages.inherit_master_from_neighbor", return_value="Metropolis") as inherit,
-    ):
+    with patch("plugin.draw.pages.DrawBridge", return_value=bridge), patch("plugin.draw.pages.inherit_master_from_neighbor", return_value="Metropolis") as inherit:
         out = AddSlide().execute(ctx, page=0, activate=True)
     assert out["status"] == "ok"
     assert out["master"] == "Metropolis"
@@ -295,10 +244,7 @@ def test_enumerate_skip_look_does_not_open_zip(tmp_path):
     settings.getPropertyValue.side_effect = lambda name: path_to_file_url(str(presnt)) if name == "Template" else ""
     ctx = MagicMock()
     ctx.getValueByName.side_effect = lambda name: settings if name == "/singletons/com.sun.star.util.thePathSettings" else None
-    with (
-        patch("plugin.draw.designs.resolve_lo_directory_path", return_value=str(presnt)),
-        patch("plugin.draw.designs.derive_otp_look") as look,
-    ):
+    with patch("plugin.draw.designs.resolve_lo_directory_path", return_value=str(presnt)), patch("plugin.draw.designs.derive_otp_look") as look:
         designs = enumerate_impress_designs(ctx, include_look=False)
     look.assert_not_called()
     assert designs[0]["look"] == ""
@@ -376,8 +322,8 @@ def test_synthetic_zip_master_image_extracts_named_href(tmp_path):
         b'xmlns:xlink="http://www.w3.org/1999/xlink">'
         b'<style:master-page style:name="Multi_20_Master">'
         b'<draw:image xlink:href="Pictures/c.png"/>'
-        b'</style:master-page>'
-        b'</office:document-styles>'
+        b"</style:master-page>"
+        b"</office:document-styles>"
     )
     with zipfile.ZipFile(otp, "w") as zf:
         zf.writestr("styles.xml", styles_xml)
@@ -466,17 +412,8 @@ def test_clone_fill_gradient_produces_warning_token_and_status_ok(tmp_path):
     src_masters.getByIndex.return_value = src_master
     src_doc.getMasterPages.return_value = src_masters
 
-    with (
-        patch("plugin.draw.designs.open_design_source_hidden", return_value=src_doc),
-        patch("plugin.draw.designs.close_scratch_document"),
-        patch("plugin.draw.designs.assign_master_to_all_slides", return_value=1),
-        patch("plugin.draw.designs._master_entries", return_value=[]),
-    ):
-        out = apply_design_to_current_doc(
-            MagicMock(),
-            dest,
-            {"id": "grad", "name": "GradientMaster", "path": str(tmp_path / "grad.otp")},
-        )
+    with patch("plugin.draw.designs.open_design_source_hidden", return_value=src_doc), patch("plugin.draw.designs.close_scratch_document"), patch("plugin.draw.designs.assign_master_to_all_slides", return_value=1), patch("plugin.draw.designs._master_entries", return_value=[]):
+        out = apply_design_to_current_doc(MagicMock(), dest, {"id": "grad", "name": "GradientMaster", "path": str(tmp_path / "grad.otp")})
 
     assert out["status"] == "ok"
     assert "fill gradient not copied on shape 0" in out["clone_warnings"]
@@ -484,17 +421,8 @@ def test_clone_fill_gradient_produces_warning_token_and_status_ok(tmp_path):
 
     # Int-2 case still produces the warning when FillGradient is rejected
     grad_enum.value = 2
-    with (
-        patch("plugin.draw.designs.open_design_source_hidden", return_value=src_doc),
-        patch("plugin.draw.designs.close_scratch_document"),
-        patch("plugin.draw.designs.assign_master_to_all_slides", return_value=1),
-        patch("plugin.draw.designs._master_entries", return_value=[]),
-    ):
-        out2 = apply_design_to_current_doc(
-            MagicMock(),
-            dest,
-            {"id": "grad", "name": "GradientMaster", "path": str(tmp_path / "grad.otp")},
-        )
+    with patch("plugin.draw.designs.open_design_source_hidden", return_value=src_doc), patch("plugin.draw.designs.close_scratch_document"), patch("plugin.draw.designs.assign_master_to_all_slides", return_value=1), patch("plugin.draw.designs._master_entries", return_value=[]):
+        out2 = apply_design_to_current_doc(MagicMock(), dest, {"id": "grad", "name": "GradientMaster", "path": str(tmp_path / "grad.otp")})
     assert "fill gradient not copied on shape 0" in out2["clone_warnings"]
 
 
@@ -531,11 +459,7 @@ def test_open_design_source_hidden_closes_doc_when_guard_uno_raises():
     mock_desktop.loadComponentFromURL.return_value = mock_model
 
     ctx = MagicMock()
-    with (
-        patch("plugin.draw.designs.get_desktop", return_value=mock_desktop),
-        patch("plugin.draw.designs.guard_uno", side_effect=RuntimeError("guard failed")),
-        patch("plugin.draw.designs.close_scratch_document") as mock_close,
-    ):
+    with patch("plugin.draw.designs.get_desktop", return_value=mock_desktop), patch("plugin.draw.designs.guard_uno", side_effect=RuntimeError("guard failed")), patch("plugin.draw.designs.close_scratch_document") as mock_close:
         with pytest.raises(RuntimeError, match="guard failed"):
             open_design_source_hidden(ctx, {"id": "test", "path": "/path/to/test.otp"})
 
@@ -562,17 +486,8 @@ def test_apply_design_chrome_missing_when_zero_reimports(tmp_path):
     src_masters.getByIndex.return_value = src_master
     src.getMasterPages.return_value = src_masters
 
-    with (
-        patch("plugin.draw.designs.open_design_source_hidden", return_value=src),
-        patch("plugin.draw.designs.close_scratch_document"),
-        patch("plugin.draw.shape_clone.reimport_graphic", return_value=False),
-        patch("plugin.draw.designs.assign_master_to_all_slides") as mock_assign,
-    ):
-        out = apply_design_to_current_doc(
-            MagicMock(),
-            dest,
-            {"id": "metropolis", "name": "Metropolis", "path": str(tmp_path / "m.otp")},
-        )
+    with patch("plugin.draw.designs.open_design_source_hidden", return_value=src), patch("plugin.draw.designs.close_scratch_document"), patch("plugin.draw.shape_clone.reimport_graphic", return_value=False), patch("plugin.draw.designs.assign_master_to_all_slides") as mock_assign:
+        out = apply_design_to_current_doc(MagicMock(), dest, {"id": "metropolis", "name": "Metropolis", "path": str(tmp_path / "m.otp")})
 
     assert out["status"] == "error"
     assert out["code"] == "DESIGN_CHROME_MISSING"
@@ -848,8 +763,8 @@ def test_master_image_href_count_mismatch_and_multi_image(tmp_path):
         b'<style:master-page style:name="Multi Master">'
         b'<draw:image xlink:href="Pictures/p1.png"/>'
         b'<draw:image xlink:href="Pictures/p2.png"/>'
-        b'</style:master-page>'
-        b'</office:document-styles>'
+        b"</style:master-page>"
+        b"</office:document-styles>"
     )
     with zipfile.ZipFile(otp, "w") as zf:
         zf.writestr("styles.xml", styles_xml)
@@ -898,8 +813,8 @@ def test_master_image_href_count_mismatch_and_multi_image(tmp_path):
         b'xmlns:xlink="http://www.w3.org/1999/xlink">'
         b'<style:master-page style:name="Single Master">'
         b'<draw:image xlink:href="Pictures/p1.png"/>'
-        b'</style:master-page>'
-        b'</office:document-styles>'
+        b"</style:master-page>"
+        b"</office:document-styles>"
     )
     with zipfile.ZipFile(single_otp, "w") as zf:
         zf.writestr("styles.xml", single_styles)
@@ -943,14 +858,14 @@ def test_grouped_images_extract_in_document_order(tmp_path):
         b'xmlns:xlink="http://www.w3.org/1999/xlink">'
         b'<style:master-page style:name="Grouped Master">'
         b'<draw:image xlink:href="Pictures/a.png"/>'
-        b'<draw:rect/>'
-        b'<draw:g>'
-        b'<draw:frame>'
+        b"<draw:rect/>"
+        b"<draw:g>"
+        b"<draw:frame>"
         b'<draw:image xlink:href="Pictures/b.png"/>'
-        b'</draw:frame>'
-        b'</draw:g>'
-        b'</style:master-page>'
-        b'</office:document-styles>'
+        b"</draw:frame>"
+        b"</draw:g>"
+        b"</style:master-page>"
+        b"</office:document-styles>"
     )
     with zipfile.ZipFile(otp, "w") as zf:
         zf.writestr("styles.xml", styles_xml)
@@ -1000,9 +915,7 @@ def test_grouped_images_extract_in_document_order(tmp_path):
         return False
 
     with patch("plugin.draw.shape_clone.reimport_graphic", side_effect=record_files):
-        cloned = clone_master_into_doc(
-            dest_doc, src_doc, {"id": "grouped", "name": "Grouped Master", "path": str(otp)}
-        )
+        cloned = clone_master_into_doc(dest_doc, src_doc, {"id": "grouped", "name": "Grouped Master", "path": str(otp)})
     assert reimport_files == [b"a", b"b"]
     assert cloned.graphic_shapes == 2
     assert cloned.graphic_reimports == 2
@@ -1021,9 +934,7 @@ def test_grouped_images_extract_in_document_order(tmp_path):
         return True
 
     with patch("plugin.draw.shape_clone.reimport_graphic", side_effect=record_calls):
-        cloned2 = clone_master_into_doc(
-            dest_doc, src_doc, {"id": "grouped", "name": "Grouped Master", "path": str(otp)}
-        )
+        cloned2 = clone_master_into_doc(dest_doc, src_doc, {"id": "grouped", "name": "Grouped Master", "path": str(otp)})
     assert reimport_calls == [None]
     assert cloned2.graphic_shapes == 1
     assert cloned2.graphic_reimports == 1
@@ -1056,18 +967,12 @@ def test_apply_design_runtime_exception_vs_disposed():
     ctx.doc.supportsService.side_effect = lambda s: s == "com.sun.star.presentation.PresentationDocument"
     entry = {"id": "metropolis", "name": "Metropolis", "path": "/tmp/Metropolis.otp"}
 
-    with (
-        patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]),
-        patch("plugin.draw.designs.apply_design_to_current_doc", side_effect=RuntimeException("import error")),
-    ):
+    with patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]), patch("plugin.draw.designs.apply_design_to_current_doc", side_effect=RuntimeException("import error")):
         out = ApplyDesign().execute(ctx, design="Metropolis")
     assert out["status"] == "error"
     assert (out.get("details") or {}).get("reason") == "current_doc_import_failed"
 
-    with (
-        patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]),
-        patch("plugin.draw.designs.apply_design_to_current_doc", side_effect=DisposedException("doc closed")),
-    ):
+    with patch("plugin.draw.designs.enumerate_impress_designs", return_value=[entry]), patch("plugin.draw.designs.apply_design_to_current_doc", side_effect=DisposedException("doc closed")):
         with pytest.raises(DisposedException):
             ApplyDesign().execute(ctx, design="Metropolis")
 
@@ -1125,10 +1030,7 @@ def test_apply_design_close_hidden_source_uses_close_scratch_document_only():
     src_fail.setModified.assert_not_called()
     src_fail.dispose.assert_not_called()
 
-    with (
-        patch("plugin.draw.designs.open_design_source_hidden", side_effect=RuntimeError("open failed")),
-        patch("plugin.draw.designs.close_scratch_document") as mock_close,
-    ):
+    with patch("plugin.draw.designs.open_design_source_hidden", side_effect=RuntimeError("open failed")), patch("plugin.draw.designs.close_scratch_document") as mock_close:
         with pytest.raises(RuntimeError, match="open failed"):
             apply_design_to_current_doc(MagicMock(), dest, {"id": "metropolis", "name": "Metropolis"})
     mock_close.assert_not_called()
@@ -1136,11 +1038,7 @@ def test_apply_design_close_hidden_source_uses_close_scratch_document_only():
     mock_model = MagicMock()
     mock_desktop = MagicMock()
     mock_desktop.loadComponentFromURL.return_value = mock_model
-    with (
-        patch("plugin.draw.designs.get_desktop", return_value=mock_desktop),
-        patch("plugin.draw.designs.guard_uno", side_effect=RuntimeError("guard failed")),
-        patch("plugin.draw.designs.close_scratch_document", side_effect=RuntimeError("close failed")) as mock_close,
-    ):
+    with patch("plugin.draw.designs.get_desktop", return_value=mock_desktop), patch("plugin.draw.designs.guard_uno", side_effect=RuntimeError("guard failed")), patch("plugin.draw.designs.close_scratch_document", side_effect=RuntimeError("close failed")) as mock_close:
         with pytest.raises(RuntimeError, match="guard failed"):
             open_design_source_hidden(MagicMock(), {"id": "test", "path": "/path/to/test.otp"})
     mock_close.assert_called_once_with(mock_model)
@@ -1150,11 +1048,7 @@ def test_apply_design_close_hidden_source_uses_close_scratch_document_only():
 
 @pytest.mark.parametrize(
     ("fill_style", "prop_name", "prop_value", "warn_fragment"),
-    [
-        pytest.param("SOLID", "FillColor", 12345, None, id="solid"),
-        pytest.param("GRADIENT", "FillGradient", MagicMock(), "fill gradient not copied", id="gradient"),
-        pytest.param("HATCH", "FillHatch", MagicMock(), "fill hatch not copied", id="hatch"),
-    ],
+    [pytest.param("SOLID", "FillColor", 12345, None, id="solid"), pytest.param("GRADIENT", "FillGradient", MagicMock(), "fill gradient not copied", id="gradient"), pytest.param("HATCH", "FillHatch", MagicMock(), "fill hatch not copied", id="hatch")],
 )
 def test_clone_master_background_fill_style(fill_style, prop_name, prop_value, warn_fragment):
     from plugin.draw.designs import _clone_master_background
@@ -1164,9 +1058,7 @@ def test_clone_master_background_fill_style(fill_style, prop_name, prop_value, w
 
     src_bg = MagicMock()
     style_enum = MagicMock(value=fill_style)
-    src_bg.getPropertyValue.side_effect = (
-        lambda n: style_enum if n == "FillStyle" else (prop_value if n == prop_name else None)
-    )
+    src_bg.getPropertyValue.side_effect = lambda n: style_enum if n == "FillStyle" else (prop_value if n == prop_name else None)
     src_master = SimpleNamespace(Background=src_bg)
 
     warnings: list[str] = []
@@ -1275,82 +1167,15 @@ def _aspect_master_mock(name: str, *, width: int | None = 28000, height: int | N
 @pytest.mark.parametrize(
     ("p0_factory", "master_specs", "design_meta", "expected_idx", "unpicked_idx"),
     [
-        pytest.param(
-            lambda: MagicMock(Width=28000, Height=21000),
-            [
-                ("Beehive_20_16_3a_9", 28000, 15750),
-                ("Beehive_20_4_3a_3", 28000, 15750),
-                ("Beehive1_20_16_3a_9", 28000, 15750),
-            ],
-            {"id": "beehive", "name": "Beehive"},
-            1,
-            0,
-            id="name_token_4_3_beats_geometry",
-        ),
-        pytest.param(
-            lambda: MagicMock(spec=["MasterPage"], MasterPage=MagicMock(Width=28000, Height=21000)),
-            [
-                ("Beehive_20_16_3a_9", 28000, 15750),
-                ("Beehive_20_4_3a_3", 28000, 15750),
-            ],
-            {"id": "beehive", "name": "Beehive"},
-            1,
-            0,
-            id="p0_masterpage_size_fallback",
-        ),
-        pytest.param(
-            lambda: MagicMock(Width=28000, Height=21000),
-            [
-                ("Beehive_16_9", None, None),
-                ("Beehive_4_3", None, None),
-            ],
-            {"id": "beehive", "name": "Beehive"},
-            1,
-            0,
-            id="candidate_ratio_from_name_without_geom",
-        ),
-        pytest.param(
-            lambda: MagicMock(Width=28000, Height=21000),
-            [
-                ("PlainDesign", 28000, 15750),
-                ("PlainDesign", 28000, 21000),
-            ],
-            {"id": "plaindesign", "name": "PlainDesign"},
-            1,
-            0,
-            id="width_height_fallback_without_token",
-        ),
-        pytest.param(
-            lambda: MagicMock(Width=28000, Height=15750),
-            [
-                ("Beehive_20_16_3a_9", 28000, 15750),
-                ("Beehive_20_4_3a_3", 28000, 15750),
-            ],
-            {"id": "beehive", "name": "Beehive"},
-            0,
-            1,
-            id="widescreen_16_9_picks_16_9",
-        ),
-        pytest.param(
-            lambda: MagicMock(Width=28000, Height=15750),
-            [
-                ("Theme_4_3", 28000, 21000),
-                ("Theme_5f_16_3a_9", 28000, 21000),
-            ],
-            {"id": "theme", "name": "Theme"},
-            1,
-            0,
-            id="odf_encoded_underscore_ratio_16_9",
-        ),
+        pytest.param(lambda: MagicMock(Width=28000, Height=21000), [("Beehive_20_16_3a_9", 28000, 15750), ("Beehive_20_4_3a_3", 28000, 15750), ("Beehive1_20_16_3a_9", 28000, 15750)], {"id": "beehive", "name": "Beehive"}, 1, 0, id="name_token_4_3_beats_geometry"),
+        pytest.param(lambda: MagicMock(spec=["MasterPage"], MasterPage=MagicMock(Width=28000, Height=21000)), [("Beehive_20_16_3a_9", 28000, 15750), ("Beehive_20_4_3a_3", 28000, 15750)], {"id": "beehive", "name": "Beehive"}, 1, 0, id="p0_masterpage_size_fallback"),
+        pytest.param(lambda: MagicMock(Width=28000, Height=21000), [("Beehive_16_9", None, None), ("Beehive_4_3", None, None)], {"id": "beehive", "name": "Beehive"}, 1, 0, id="candidate_ratio_from_name_without_geom"),
+        pytest.param(lambda: MagicMock(Width=28000, Height=21000), [("PlainDesign", 28000, 15750), ("PlainDesign", 28000, 21000)], {"id": "plaindesign", "name": "PlainDesign"}, 1, 0, id="width_height_fallback_without_token"),
+        pytest.param(lambda: MagicMock(Width=28000, Height=15750), [("Beehive_20_16_3a_9", 28000, 15750), ("Beehive_20_4_3a_3", 28000, 15750)], {"id": "beehive", "name": "Beehive"}, 0, 1, id="widescreen_16_9_picks_16_9"),
+        pytest.param(lambda: MagicMock(Width=28000, Height=15750), [("Theme_4_3", 28000, 21000), ("Theme_5f_16_3a_9", 28000, 21000)], {"id": "theme", "name": "Theme"}, 1, 0, id="odf_encoded_underscore_ratio_16_9"),
     ],
 )
-def test_clone_master_aspect_ratio_selection(
-    p0_factory,
-    master_specs,
-    design_meta,
-    expected_idx,
-    unpicked_idx,
-):
+def test_clone_master_aspect_ratio_selection(p0_factory, master_specs, design_meta, expected_idx, unpicked_idx):
     from plugin.draw.designs import clone_master_into_doc
 
     dest_doc = MagicMock()
@@ -1456,9 +1281,7 @@ def test_clone_master_aspect_mismatch_warning():
 
 
 def test_match_listed_design_with_otp_extension():
-    designs = [
-        {"id": "metropolis", "name": "Metropolis", "path": "/path/Metropolis.otp", "url": "file:///path/Metropolis.otp"}
-    ]
+    designs = [{"id": "metropolis", "name": "Metropolis", "path": "/path/Metropolis.otp", "url": "file:///path/Metropolis.otp"}]
     matched = _match_listed_design(designs, "Metropolis.otp")
     assert matched is not None
     assert matched["id"] == "metropolis"
@@ -1574,10 +1397,7 @@ def test_clone_master_runtime_exception_on_rename_succeeds():
     dest_doc = MagicMock()
     dest_master = MagicMock()
     dest_master.getCount.return_value = 1
-    type(dest_master).Name = property(
-        lambda self: "Original",
-        lambda self, val: (_ for _ in ()).throw(RuntimeError("com.sun.star.uno.RuntimeException: rename failed")),
-    )
+    type(dest_master).Name = property(lambda self: "Original", lambda self, val: (_ for _ in ()).throw(RuntimeError("com.sun.star.uno.RuntimeException: rename failed")))
     dest_masters = MagicMock()
     dest_masters.insertNewByIndex.return_value = dest_master
     dest_doc.getMasterPages.return_value = dest_masters
@@ -1595,10 +1415,7 @@ def test_clone_master_runtime_exception_on_rename_succeeds():
 
 
 def _disposed_setter_prop(getter_value=None):
-    return property(
-        lambda self: getter_value,
-        lambda self, val: (_ for _ in ()).throw(DisposedException("disposed")),
-    )
+    return property(lambda self: getter_value, lambda self, val: (_ for _ in ()).throw(DisposedException("disposed")))
 
 
 def test_clone_master_disposed_exception_on_rename_propagates():
@@ -1647,10 +1464,7 @@ def test_assign_master_runtime_exception_skips_and_rolls_back():
     doc = MagicMock()
     p0 = MagicMock()
     p1 = MagicMock()
-    type(p0).MasterPage = property(
-        lambda self: None,
-        lambda self, val: (_ for _ in ()).throw(RuntimeError("com.sun.star.uno.RuntimeException: cannot assign")),
-    )
+    type(p0).MasterPage = property(lambda self: None, lambda self, val: (_ for _ in ()).throw(RuntimeError("com.sun.star.uno.RuntimeException: cannot assign")))
     pages = MagicMock()
     pages.getCount.return_value = 2
     pages.getByIndex.side_effect = lambda i: p0 if i == 0 else p1

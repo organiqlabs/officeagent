@@ -277,9 +277,7 @@ def _delete_inserted_image(ctx: Any, doc: Any, image_name: str | None, graphic: 
     return True
 
 
-def insert_vision_result_into_writer(
-    ctx: Any, doc: Any, result: dict[str, Any], *, params: dict[str, Any] | None = None
-) -> tuple[VisionInsertOutcome, bool]:
+def insert_vision_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any], *, params: dict[str, Any] | None = None) -> tuple[VisionInsertOutcome, bool]:
     """Insert formatted vision HTML immediately after the selected graphic anchor."""
     html = vision_html_from_result(result)
     # Log lengths and tag counts only. The document HTML is user content.
@@ -314,14 +312,7 @@ def insert_vision_result_into_writer(
     return html_import.run_writer_mutation_with_optional_review(doc, ctx, _apply_insert)
 
 
-def insert_vision_result(
-    ctx: Any,
-    doc: Any,
-    result: dict[str, Any],
-    *,
-    params: dict[str, Any] | None = None,
-    graphic: Any | None = None,
-) -> tuple[VisionInsertOutcome, bool]:
+def insert_vision_result(ctx: Any, doc: Any, result: dict[str, Any], *, params: dict[str, Any] | None = None, graphic: Any | None = None) -> tuple[VisionInsertOutcome, bool]:
     """Insert vision output into Writer or Calc and return ``(outcome, recorded)``."""
     # Docling returns skeleton HTML for a blank image; inserting it only adds an empty paragraph or cell,
     # and the image-delete below must never run for an empty result.
@@ -352,13 +343,7 @@ def insert_vision_result(
     return outcome, False
 
 
-def insert_vision_item(
-    ctx: Any,
-    doc: Any,
-    result: dict[str, Any],
-    params: dict[str, Any] | None,
-    graphics: Sequence[tuple[str, Any | None]],
-) -> VisionInsertOutcome:
+def insert_vision_item(ctx: Any, doc: Any, result: dict[str, Any], params: dict[str, Any] | None, graphics: Sequence[tuple[str, Any | None]]) -> VisionInsertOutcome:
     """Insert one OCR result by its ``image_name`` (so a collapsed selection never replaces text) and, outside Writer, by its kept shape in *graphics*.
 
     Uses ``discovered_index`` because names may be empty or repeat, and failed

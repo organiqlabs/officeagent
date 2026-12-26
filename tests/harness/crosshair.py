@@ -21,10 +21,7 @@ CROSSHAIR_ERROR_RE = re.compile(r": error:")
 # CrossHair exits 0 with both messages. The first means that nothing in the target was checkable.
 # The second is per contract: no generated input passed its ``@deal.pre``, so that contract was
 # never evaluated, even if others in the target were.
-_VACUOUS_MESSAGES = (
-    NO_CHECKABLE_FUNCTIONS,
-    "Unable to meet precondition",
-)
+_VACUOUS_MESSAGES = (NO_CHECKABLE_FUNCTIONS, "Unable to meet precondition")
 
 
 def find_crosshair() -> str | None:
@@ -44,12 +41,7 @@ def assert_crosshair_clean(target: str, *, timeout: int = 300) -> None:
     crosshair_path = find_crosshair()
     if not crosshair_path:
         pytest.skip("CrossHair concolic execution engine is not installed.")
-    result = subprocess.run(
-        [crosshair_path, "check", "-v", "--report_all", target],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-    )
+    result = subprocess.run([crosshair_path, "check", "-v", "--report_all", target], capture_output=True, text=True, timeout=timeout)
     combined = f"{result.stdout}\n{result.stderr}".strip()
     print(f"CrossHair output ({target}):\n{combined}")
     errors = [line for line in combined.splitlines() if CROSSHAIR_ERROR_RE.search(line)]

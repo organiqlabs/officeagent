@@ -12,14 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.doc.document_research_grep import (
-    _grep_text_in_calc,
-    _grep_text_in_draw,
-    _grep_text_in_writer,
-    _search_one_file,
-    grep_nearby_files,
-    resolve_grep_candidates,
-)
+from plugin.doc.document_research_grep import _grep_text_in_calc, _grep_text_in_draw, _grep_text_in_writer, _search_one_file, grep_nearby_files, resolve_grep_candidates
 from plugin.doc.document_research import file_entry_for_path
 from plugin.framework.url_utils import path_to_file_url
 from tests.harness.strip_bundle import skip_if_release_build
@@ -126,9 +119,7 @@ def test_resolve_grep_candidates_expands_home(tmp_path, monkeypatch):
     budget.write_bytes(b"")
 
     with patch("plugin.doc.document_research_grep.scan_nearby_files") as mock_scan:
-        candidates, truncated, err = resolve_grep_candidates(
-            MagicMock(), MagicMock(), file_subset="~/Budget.ods"
-        )
+        candidates, truncated, err = resolve_grep_candidates(MagicMock(), MagicMock(), file_subset="~/Budget.ods")
 
     mock_scan.assert_not_called()
     assert err is None
@@ -146,17 +137,7 @@ def test_resolve_grep_candidates_listing_truncated_flag():
             p = os.path.join(tmp, f"Budget_{i}.ods")
             with open(p, "wb"):
                 pass
-            files.append(
-                {
-                    "path": p,
-                    "name": os.path.basename(p),
-                    "url": f"file:///{i}",
-                    "modified": float(i),
-                    "size_bytes": 0,
-                    "doc_type_guess": "calc",
-                    "is_open": False,
-                }
-            )
+            files.append({"path": p, "name": os.path.basename(p), "url": f"file:///{i}", "modified": float(i), "size_bytes": 0, "doc_type_guess": "calc", "is_open": False})
 
         with patch("plugin.doc.document_research_grep.scan_nearby_files") as mock_list:
             mock_list.return_value = {"status": "ok", "files": files, "truncated": True}
@@ -171,11 +152,7 @@ def test_resolve_grep_candidates_open_files_first():
     closed_entry = file_entry_for_path("/tmp/closed.ods")
     open_entry = file_entry_for_path("/tmp/open.ods") | {"is_open": True}
     with patch("plugin.doc.document_research_grep.scan_nearby_files") as mock_list:
-        mock_list.return_value = {
-            "status": "ok",
-            "files": [closed_entry, open_entry],
-            "truncated": False,
-        }
+        mock_list.return_value = {"status": "ok", "files": [closed_entry, open_entry], "truncated": False}
         candidates, _, _ = resolve_grep_candidates(MagicMock(), MagicMock())
 
     assert candidates[0]["path"] == open_entry["path"]
@@ -186,16 +163,9 @@ def test_resolve_grep_candidates_open_files_first():
 @patch("plugin.doc.document_research_grep._grep_text_in_calc")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
 def test_grep_nearby_files_aggregates_hits(mock_resolve, mock_search, mock_open, mock_close):
-    mock_resolve.return_value = (
-        [file_entry_for_path("/tmp/Budget.ods")],
-        False,
-        None,
-    )
+    mock_resolve.return_value = ([file_entry_for_path("/tmp/Budget.ods")], False, None)
     mock_open.return_value = (MagicMock(), "calc", None, True)
-    mock_search.return_value = (
-        [{"sheet": "Sheet1", "cell": "A1", "value": "Q4 revenue"}],
-        False,
-    )
+    mock_search.return_value = ([{"sheet": "Sheet1", "cell": "A1", "value": "Q4 revenue"}], False)
 
     result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), "Q4", file_subset="budget")
 
@@ -214,57 +184,23 @@ def test_grep_nearby_files_aggregates_hits(mock_resolve, mock_search, mock_open,
 @patch("plugin.doc.document_research_grep._grep_text_in_calc")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
 def test_grep_nearby_files_stopped_early_on_total_cap(mock_resolve, mock_search, mock_open, mock_close):
-    mock_resolve.return_value = (
-        [
-            file_entry_for_path("/tmp/a.ods"),
-            file_entry_for_path("/tmp/b.ods"),
-        ],
-        False,
-        None,
-    )
+    mock_resolve.return_value = ([file_entry_for_path("/tmp/a.ods"), file_entry_for_path("/tmp/b.ods")], False, None)
     mock_open.return_value = (MagicMock(), "calc", None, True)
-    mock_search.return_value = (
-        [{"sheet": "S", "cell": "A1", "value": "x"}],
-        False,
-    )
+    mock_search.return_value = ([{"sheet": "S", "cell": "A1", "value": "x"}], False)
 
     with patch("plugin.doc.document_research_grep.DEFAULT_GREP_MAX_TOTAL_RESULTS", 1):
-        result = grep_nearby_files(
-            MagicMock(),
-            MagicMock(),
-            MagicMock(),
-            "x",
-        )
+        result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), "x")
 
     assert result["stopped_early"] is True
     assert result["files_scanned"] == 1
 
 
-@pytest.mark.parametrize(
-    ("candidates", "stopped_early"),
-    [
-        pytest.param(
-            [
-                file_entry_for_path("/tmp/a.ods"),
-                file_entry_for_path("/tmp/b.ods"),
-            ],
-            False,
-            id="between_files",
-        ),
-        pytest.param(
-            [file_entry_for_path("/tmp/a.ods")],
-            True,
-            id="during_last_file",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("candidates", "stopped_early"), [pytest.param([file_entry_for_path("/tmp/a.ods"), file_entry_for_path("/tmp/b.ods")], False, id="between_files"), pytest.param([file_entry_for_path("/tmp/a.ods")], True, id="during_last_file")])
 @patch("plugin.doc.document_research_grep.close_document_research_document")
 @patch("plugin.doc.document_research_grep.open_document_for_read")
 @patch("plugin.doc.document_research_grep._grep_text_in_calc")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
-def test_grep_nearby_files_stop_checker(
-    mock_resolve, mock_search, mock_open, mock_close, candidates, stopped_early
-):
+def test_grep_nearby_files_stop_checker(mock_resolve, mock_search, mock_open, mock_close, candidates, stopped_early):
     mock_resolve.return_value = (candidates, False, None)
     mock_open.return_value = (MagicMock(), "calc", None, True)
     mock_search.return_value = ([{"sheet": "S", "cell": "A1", "value": "x"}], stopped_early)
@@ -282,11 +218,7 @@ def test_grep_nearby_files_stop_checker(
 @patch("plugin.doc.document_research_grep.open_document_for_read")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
 def test_grep_nearby_files_open_error_continues(mock_resolve, mock_open, mock_close):
-    mock_resolve.return_value = (
-        [file_entry_for_path("/tmp/bad.ods")],
-        False,
-        None,
-    )
+    mock_resolve.return_value = ([file_entry_for_path("/tmp/bad.ods")], False, None)
     mock_open.return_value = (None, None, "Permission denied", False)
 
     result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), "Q4")
@@ -319,9 +251,7 @@ def _draw_page(shapes: list[MagicMock]) -> MagicMock:
 def test_grep_text_in_draw_match_count_uses_remaining_page_budget():
     """A later page must not search with the original max_results."""
     page0 = _draw_page([_draw_text_shape("alpha one"), _draw_text_shape("alpha two"), _draw_text_shape("nope")])
-    page1 = _draw_page(
-        [_draw_text_shape("alpha three"), _draw_text_shape("alpha four"), _draw_text_shape("alpha five")]
-    )
+    page1 = _draw_page([_draw_text_shape("alpha three"), _draw_text_shape("alpha four"), _draw_text_shape("alpha five")])
     pages = MagicMock()
     pages.getCount.return_value = 2
     pages.getByIndex.side_effect = lambda index: (page0, page1)[index]
@@ -340,11 +270,7 @@ def test_grep_text_in_draw_match_count_uses_remaining_page_budget():
 def test_grep_text_in_draw_count_matches_sliced_return_when_page_overshoots():
     def overshoot(*args: object, **kwargs: object) -> tuple[list[dict[str, str]], int, bool]:
         assert kwargs["max_results"] == 3
-        return (
-            [{"page_index": 0, "shape_index": str(i), "text": "x"} for i in range(4)],
-            4,
-            False,
-        )
+        return ([{"page_index": 0, "shape_index": str(i), "text": "x"} for i in range(4)], 4, False)
 
     pages = MagicMock()
     pages.getCount.return_value = 1
@@ -372,6 +298,7 @@ def test_grep_text_in_draw_extra_shape_read_no_match_partial_false():
     assert partial is False
     assert page0.getByIndex.call_count == 2
 
+
 def test_grep_text_in_writer_includes_table_text():
     model = MagicMock()
     services = MagicMock()
@@ -396,22 +323,17 @@ def test_grep_text_in_writer_includes_table_text():
     cellB1.createEnumeration.side_effect = RuntimeError("no enum")
 
     def get_cell_by_name(name):
-        if name == "A1": return cellA1
-        elif name == "B1": return cellB1
+        if name == "A1":
+            return cellA1
+        elif name == "B1":
+            return cellB1
         raise Exception()
 
     table.getCellByName.side_effect = get_cell_by_name
 
     services.document.get_paragraph_ranges.return_value = [para1, table]
 
-    matches, partial = _grep_text_in_writer(
-        model,
-        services,
-        pattern="keyword",
-        regex=False,
-        case_sensitive=False,
-        max_results=5,
-    )
+    matches, partial = _grep_text_in_writer(model, services, pattern="keyword", regex=False, case_sensitive=False, max_results=5)
 
     assert len(matches) == 1
     assert partial is False
@@ -435,14 +357,7 @@ def test_grep_text_in_writer_caps_match_count_and_sets_partial():
 
     services.document.get_paragraph_ranges.return_value = [para1, para2]
 
-    matches, partial = _grep_text_in_writer(
-        model,
-        services,
-        pattern="keyword",
-        regex=False,
-        case_sensitive=False,
-        max_results=1,
-    )
+    matches, partial = _grep_text_in_writer(model, services, pattern="keyword", regex=False, case_sensitive=False, max_results=1)
 
     assert len(matches) == 1
     assert partial is True
@@ -474,15 +389,7 @@ def test_grep_text_in_writer_stop_checker_skips_later_paragraphs():
     scope = SendCancellation()
     scope.cancel()
 
-    _, partial = _grep_text_in_writer(
-        model,
-        services,
-        pattern="first",
-        regex=False,
-        case_sensitive=False,
-        max_results=5,
-        cancel=scope,
-    )
+    _, partial = _grep_text_in_writer(model, services, pattern="first", regex=False, case_sensitive=False, max_results=5, cancel=scope)
 
     para2.getString.assert_not_called()
     para3.getString.assert_not_called()
@@ -490,7 +397,6 @@ def test_grep_text_in_writer_stop_checker_skips_later_paragraphs():
 
 
 def test_grep_text_in_writer_uses_visible_text():
-
     model = MagicMock()
     services = MagicMock()
 
@@ -503,26 +409,12 @@ def test_grep_text_in_writer_uses_visible_text():
     with patch("plugin.doc.document_research_grep.get_string_without_tracked_deletions") as mock_helper:
         mock_helper.return_value = "visible keyword"
 
-        matches, partial = _grep_text_in_writer(
-            model,
-            services,
-            pattern="visible",
-            regex=False,
-            case_sensitive=False,
-            max_results=5,
-        )
+        matches, partial = _grep_text_in_writer(model, services, pattern="visible", regex=False, case_sensitive=False, max_results=5)
         assert len(matches) == 1
         assert partial is False
         assert mock_helper.call_args.args[0] is para
 
-        matches_del, _ = _grep_text_in_writer(
-            model,
-            services,
-            pattern="deleted",
-            regex=False,
-            case_sensitive=False,
-            max_results=5,
-        )
+        matches_del, _ = _grep_text_in_writer(model, services, pattern="deleted", regex=False, case_sensitive=False, max_results=5)
         assert len(matches_del) == 0
 
     # Table cell test
@@ -537,34 +429,17 @@ def test_grep_text_in_writer_uses_visible_text():
     with patch("plugin.doc.document_research_grep.get_string_without_tracked_deletions") as mock_helper:
         mock_helper.return_value = "visible cell keyword"
 
-        matches, partial = _grep_text_in_writer(
-            model,
-            services,
-            pattern="visible",
-            regex=False,
-            case_sensitive=False,
-            max_results=5,
-        )
+        matches, partial = _grep_text_in_writer(model, services, pattern="visible", regex=False, case_sensitive=False, max_results=5)
         assert len(matches) == 1
         assert partial is False
         mock_helper.assert_called_with(cell)
 
-        matches_del, _ = _grep_text_in_writer(
-            model,
-            services,
-            pattern="deleted",
-            regex=False,
-            case_sensitive=False,
-            max_results=5,
-        )
+        matches_del, _ = _grep_text_in_writer(model, services, pattern="deleted", regex=False, case_sensitive=False, max_results=5)
         assert len(matches_del) == 0
 
 
 def test_grep_text_in_calc_partial_when_more_hits_exist():
-    hits = [
-        {"sheet": "Sheet1", "cell": "A1", "value": "val1"},
-        {"sheet": "Sheet1", "cell": "A2", "value": "val2"},
-    ]
+    hits = [{"sheet": "Sheet1", "cell": "A1", "value": "val1"}, {"sheet": "Sheet1", "cell": "A2", "value": "val2"}]
     with patch("plugin.doc.document_research_grep.search_spreadsheet_cells") as mock_search:
         mock_search.return_value = hits
         matches, partial = _grep_text_in_calc(MagicMock(), "val", regex=False, case_sensitive=False, max_results=1)
@@ -590,20 +465,9 @@ def test_grep_text_in_calc_not_partial_when_results_fit():
 @patch("plugin.doc.document_research_grep.search_spreadsheet_cells")
 def test_search_opened_document_calc_forwards_partial(mock_search, mock_open, mock_close):
     mock_open.return_value = (MagicMock(), "calc", None, True)
-    hits = [
-        {"sheet": "Sheet1", "cell": "A1", "value": "val1"},
-        {"sheet": "Sheet1", "cell": "A2", "value": "val2"},
-    ]
+    hits = [{"sheet": "Sheet1", "cell": "A1", "value": "val1"}, {"sheet": "Sheet1", "cell": "A2", "value": "val2"}]
     mock_search.return_value = hits
-    matches, doc_type, partial, err = _search_one_file(
-        MagicMock(),
-        "/tmp/test.ods",
-        MagicMock(),
-        "val",
-        regex=False,
-        case_sensitive=False,
-        max_results=1,
-    )
+    matches, doc_type, partial, err = _search_one_file(MagicMock(), "/tmp/test.ods", MagicMock(), "val", regex=False, case_sensitive=False, max_results=1)
     assert err is None
     assert partial is True
     assert doc_type == "calc"
@@ -614,13 +478,7 @@ def test_search_opened_document_calc_forwards_partial(mock_search, mock_open, mo
 @patch("plugin.doc.document_research_grep.open_document_for_read")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
 def test_grep_nearby_files_invalid_regex_does_not_open_files(mock_resolve, mock_open):
-    result = grep_nearby_files(
-        MagicMock(),
-        MagicMock(),
-        MagicMock(),
-        pattern="(",
-        regex=True,
-    )
+    result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), pattern="(", regex=True)
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
     assert "Invalid regex:" in result["message"]
@@ -638,11 +496,7 @@ def test_grep_nearby_files_runs_uno_only_when_current(mock_resolve, mock_search,
     from plugin.framework.worker_pool import run_in_background
     from tests.framework.thread_safety import start_uno_thread_safety_session
 
-    mock_resolve.return_value = (
-        [file_entry_for_path("/tmp/Budget.ods")],
-        False,
-        None,
-    )
+    mock_resolve.return_value = ([file_entry_for_path("/tmp/Budget.ods")], False, None)
 
     session = start_uno_thread_safety_session()
     was_guard = tg.GUARD_ON
@@ -679,6 +533,7 @@ def test_grep_nearby_files_runs_uno_only_when_current(mock_resolve, mock_search,
     assert result is not None and result["status"] == "ok"
     assert result["hits"][0]["matches"][0]["value"] == "Q4 revenue"
 
+
 @patch("plugin.doc.document_research.os.listdir")
 @patch("plugin.doc.document_research.resolve_listing_directory")
 @patch("plugin.framework.queue_executor.main.is_current", return_value=True)
@@ -689,13 +544,7 @@ def test_grep_nearby_files_stop_checker_aborts_during_directory_scan(mock_omt, m
 
     cancel = _SequentialCancel([False, True])
 
-    result = grep_nearby_files(
-        MagicMock(),
-        MagicMock(),
-        MagicMock(),
-        "Q4",
-        cancel=cancel,
-    )
+    result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), "Q4", cancel=cancel)
 
     assert result["status"] == "error"
     assert result["code"] == "USER_STOPPED"
@@ -705,21 +554,12 @@ def test_grep_nearby_files_stop_checker_aborts_during_directory_scan(mock_omt, m
 @patch("plugin.doc.document_research_grep.open_document_for_read")
 @patch("plugin.doc.document_research_grep._grep_text_in_calc")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
-def test_grep_nearby_files_marshal_timeout_records_error_and_continues(
-    mock_resolve, mock_search, mock_open, mock_close
-):
+def test_grep_nearby_files_marshal_timeout_records_error_and_continues(mock_resolve, mock_search, mock_open, mock_close):
     entry_a = file_entry_for_path("/tmp/a.ods")
     entry_b = file_entry_for_path("/tmp/b.ods")
-    mock_resolve.return_value = (
-        [entry_a, entry_b],
-        False,
-        None,
-    )
+    mock_resolve.return_value = ([entry_a, entry_b], False, None)
     mock_open.return_value = (MagicMock(), "calc", None, True)
-    mock_search.return_value = (
-        [{"sheet": "Sheet1", "cell": "A1", "value": "hit"}],
-        False,
-    )
+    mock_search.return_value = ([{"sheet": "Sheet1", "cell": "A1", "value": "hit"}], False)
 
     first = True
 
@@ -744,21 +584,12 @@ def test_grep_nearby_files_marshal_timeout_records_error_and_continues(
 @patch("plugin.doc.document_research_grep.open_document_for_read")
 @patch("plugin.doc.document_research_grep._grep_text_in_calc")
 @patch("plugin.doc.document_research_grep.resolve_grep_candidates")
-def test_grep_nearby_files_closes_when_search_raises(
-    mock_resolve, mock_search, mock_open, mock_close
-):
-    mock_resolve.return_value = (
-        [file_entry_for_path("/tmp/a.ods")],
-        False,
-        None,
-    )
+def test_grep_nearby_files_closes_when_search_raises(mock_resolve, mock_search, mock_open, mock_close):
+    mock_resolve.return_value = ([file_entry_for_path("/tmp/a.ods")], False, None)
     mock_open.return_value = (MagicMock(), "calc", None, True)
     mock_search.side_effect = RuntimeError("boom")
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ):
+    with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)):
         result = grep_nearby_files(MagicMock(), MagicMock(), MagicMock(), "query")
 
     assert result["status"] == "ok"
@@ -810,10 +641,7 @@ def test_grep_text_in_draw_partial_stays_true_across_pages():
     model = MagicMock()
     model.getDrawPages.return_value = pages
 
-    side_effect = [
-        ([{"page_index": 0, "shape_index": "0", "text": "alpha"}], 1, True),
-        ([{"page_index": 1, "shape_index": "0", "text": "alpha"}], 2, False),
-    ]
+    side_effect = [([{"page_index": 0, "shape_index": "0", "text": "alpha"}], 1, True), ([{"page_index": 1, "shape_index": "0", "text": "alpha"}], 2, False)]
     with patch("plugin.doc.document_research_grep._grep_shapes_on_page", side_effect=side_effect):
         matches, partial = _grep_text_in_draw(model, "alpha", regex=False, case_sensitive=False, max_results=2)
     assert partial is True
@@ -862,15 +690,11 @@ def test_grep_text_in_writer_table_cells_do_not_join_across_cells():
     table.getCellByName.side_effect = lambda name: {"A1": cellA1, "B1": cellB1}[name]
     services.document.get_paragraph_ranges.return_value = [table]
 
-    matches_across, _ = _grep_text_in_writer(
-        model, services, "foo bar", regex=False, case_sensitive=False, max_results=5
-    )
+    matches_across, _ = _grep_text_in_writer(model, services, "foo bar", regex=False, case_sensitive=False, max_results=5)
     assert matches_across == []
     assert len(matches_across) == 0
 
-    matches_single, _ = _grep_text_in_writer(
-        model, services, "foo", regex=False, case_sensitive=False, max_results=5
-    )
+    matches_single, _ = _grep_text_in_writer(model, services, "foo", regex=False, case_sensitive=False, max_results=5)
     assert len(matches_single) == 1
 
 

@@ -52,15 +52,7 @@ from plugin.framework.json_utils import safe_json_loads
 from plugin.framework.config import get_config
 from plugin.framework.constants import DELEGATE_SUBAGENT_TOOL
 from plugin.framework.url_utils import get_url_hostname
-from plugin.framework.errors import (
-    DocumentDisposedError,
-    ToolExecutionError,
-    best_effort,
-    format_error_payload,
-    is_disposal,
-    resolve_exception_message,
-    suppress_disposed,
-)
+from plugin.framework.errors import DocumentDisposedError, ToolExecutionError, best_effort, format_error_payload, is_disposal, resolve_exception_message, suppress_disposed
 from plugin.framework.logging import agent_log, update_activity_state
 from plugin.framework.queue_executor import main
 from plugin.framework.send_cancellation import ApprovalCallback, SendCancellation, is_cancelled, wait_for_approval
@@ -105,12 +97,7 @@ def format_empty_model_response_debug(round_num: int, response: Mapping[str, Any
     """Compact API summary for sidebar when STREAM_DONE has no content and no tools."""
     # crosshair: off
     calls_note = _describe_empty_response_tool_calls(response.get("tool_calls"))
-    parts = [
-        f"round={round_num}",
-        f"finish_reason={response.get('finish_reason')!r}",
-        f"content={_describe_empty_response_content(response.get('content'))}",
-        f"tool_calls={calls_note}",
-    ]
+    parts = [f"round={round_num}", f"finish_reason={response.get('finish_reason')!r}", f"content={_describe_empty_response_content(response.get('content'))}", f"tool_calls={calls_note}"]
     usage = response.get("usage")
     if isinstance(usage, dict) and usage:
         parts.append(f"usage={json.dumps(usage, separators=(',', ':'), default=str)}")
@@ -143,13 +130,7 @@ def web_research_needs_approval(turn: TurnController | None) -> bool:
 
 # Suffixes for local-network hostnames that is_local_host intentionally excludes
 # (it also gates redirects and TLS handling).
-_LOCAL_NETWORK_SUFFIXES: tuple[str, ...] = (
-    ".lan",
-    ".home",
-    ".home.arpa",
-    ".internal",
-    ".localdomain",
-)
+_LOCAL_NETWORK_SUFFIXES: tuple[str, ...] = (".lan", ".home", ".home.arpa", ".internal", ".localdomain")
 
 
 _research_group_cap_override: Callable[[str], int] | None = None
@@ -171,9 +152,7 @@ def research_group_cap(endpoint: str) -> int:
         return _research_group_cap_override(endpoint)
     host = get_url_hostname(endpoint).rstrip(".")
     # Exclude IPv6 literals (contain ":") so a global IPv6 address is not treated as a bare hostname.
-    if is_local_host(host) or (
-        host and (("." not in host and ":" not in host) or host.endswith(_LOCAL_NETWORK_SUFFIXES))
-    ):
+    if is_local_host(host) or (host and (("." not in host and ":" not in host) or host.endswith(_LOCAL_NETWORK_SUFFIXES))):
         return 1
     return int(get_config("chatbot.deep_research_concurrency"))
 
@@ -287,12 +266,7 @@ def is_replaced_zero_result(result_data: Mapping[str, Any]) -> bool:
     # Plain dict/str only — isinstance(str) is true for CrossHair LazyIntSymbolicStr.
     # Only a real int zero counts. ``replaced_count == 0`` is also true
     # for False, which would append the debug params line.
-    return (
-        type(result_data) is dict
-        and result_data.get("status") != "ok"
-        and type(result_data.get("replaced_count")) is int
-        and result_data.get("replaced_count") == 0
-    )
+    return type(result_data) is dict and result_data.get("status") != "ok" and type(result_data.get("replaced_count")) is int and result_data.get("replaced_count") == 0
 
 
 # Stop writes this as an ordinary assistant row. It is not matched by text
@@ -345,11 +319,7 @@ class TurnController:
     external_mcp_result_seen: bool
     selection_pin: SelectionPin | None
 
-    def __init__(
-        self,
-        session: ChatSession | None,
-        model: Any = None,
-    ) -> None:
+    def __init__(self, session: ChatSession | None, model: Any = None) -> None:
         self.session = session
         self.messages = session.messages if session is not None else []
         self.send_start_msg_count = len(self.messages)
@@ -389,10 +359,7 @@ class TurnController:
         """
         if not self.same_messages():
             return False
-        return any(
-            msg.get("role") == "user"
-            for msg in self.messages[self.send_start_msg_count :]
-        )
+        return any(msg.get("role") == "user" for msg in self.messages[self.send_start_msg_count :])
 
     def abort(self) -> None:
         """Refuse later callbacks. Idempotent."""
@@ -587,6 +554,7 @@ def finalize_sidebar_assistant_response(listener: ToolLoopActionHost, *, allow_r
         action = "finalize_sidebar_assistant_response: append STOP_LINE"
         widget = listener.rich_text_widget
         if widget is not None:
+
             def _append_stop_line() -> None:
                 with suppress_disposed(action, logger=log):
                     widget.append_chunk(STOP_LINE)
@@ -726,19 +694,12 @@ def _append_cancelled_tool_rows(messages: list[Any]) -> int:
             continue
 
         tools, insert_at = tool_rows_after(messages, index + 1)
-        answered = {
-            t.get("tool_call_id")
-            for t in tools
-            if isinstance(t.get("tool_call_id"), str) and t.get("tool_call_id")
-        }
+        answered = {t.get("tool_call_id") for t in tools if isinstance(t.get("tool_call_id"), str) and t.get("tool_call_id")}
         for call in calls:
             call_id = call.get("id") if isinstance(call, dict) else None
             if not isinstance(call_id, str) or not call_id or call_id in answered:
                 continue
-            messages.insert(
-                insert_at,
-                {"role": "tool", "tool_call_id": call_id, "content": _CANCELLED_TOOL},
-            )
+            messages.insert(insert_at, {"role": "tool", "tool_call_id": call_id, "content": _CANCELLED_TOOL})
             answered.add(call_id)
             insert_at += 1
             added += 1
@@ -797,12 +758,7 @@ def show_inline_approval(host: Any, item: Any) -> None:
     log.info("inline approval required: tool=%s (Accept/Change/Reject)", item[2])
 
 
-def persist_assistant_on_turn(
-    host: Any,
-    content: Any = None,
-    tool_calls: Any = None,
-    reasoning_replay: Any = None,
-) -> None:
+def persist_assistant_on_turn(host: Any, content: Any = None, tool_calls: Any = None, reasoning_replay: Any = None) -> None:
     session = session_for_turn(host)
     if session is not None:
         session.add_assistant_message(content=content, tool_calls=tool_calls, reasoning_replay=reasoning_replay)
@@ -897,30 +853,15 @@ class ToolLoopActionHost(Protocol):
     def get_document_model(self) -> Any: ...
 
 
-def openai_tool_schemas(
-    *,
-    doc_type: str | None,
-    uno_services_supported: frozenset[str] | None,
-    ctx: Any,
-    doc: Any,
-) -> list[dict[str, Any]]:
+def openai_tool_schemas(*, doc_type: str | None, uno_services_supported: frozenset[str] | None, ctx: Any, doc: Any) -> list[dict[str, Any]]:
     """Return OpenAI-format tool schemas for the sidebar tool loop and slash commands."""
     # Lazy: bootstrap boundary (plugin.app.get_tools).
     from plugin.app import get_tools
 
-    return get_tools().get_schemas(
-        "openai",
-        doc_type=doc_type,
-        uno_services_supported=uno_services_supported,
-        ctx=ctx,
-        doc=doc,
-    )
+    return get_tools().get_schemas("openai", doc_type=doc_type, uno_services_supported=uno_services_supported, ctx=ctx, doc=doc)
 
 
-def build_tool_execute_fn(
-    host: ToolLoopActionHost,
-    doc_type_str: str,
-) -> Callable[..., str]:
+def build_tool_execute_fn(host: ToolLoopActionHost, doc_type_str: str) -> Callable[..., str]:
     """Build the tool executor used by SpawnToolWorkerEffect.
 
     The returned callable is intentionally independent from the send setup code
@@ -966,10 +907,7 @@ def build_tool_execute_fn(
                 # error skips Accept/Change/Reject: web_research prompts when
                 # the callback is set, so the search would run without approval.
                 log.warning("tool_loop: web_research approval setup failed: %s", ex)
-                err = ToolExecutionError(
-                    "Web research approval could not be shown. The search was not started.",
-                    code="WEB_RESEARCH_APPROVAL_UNAVAILABLE",
-                )
+                err = ToolExecutionError("Web research approval could not be shown. The search was not started.", code="WEB_RESEARCH_APPROVAL_UNAVAILABLE")
                 return json.dumps(format_error_payload(err), default=str)
 
         # Remote MCP tools decide from server trust and readOnlyHint whether to ask,
@@ -984,10 +922,7 @@ def build_tool_execute_fn(
 
             # Async gateways (delegate_to_subagent) run
             # execute_fn on the worker; hasattr(doc, "getDrawPages") is UNO.
-            active_page_idx = best_effort(
-                lambda: main.call(lambda: DrawBridge(doc).get_active_page_index()),
-                f"execute_fn: failed to get active page index for {doc_type_str}",
-            )
+            active_page_idx = best_effort(lambda: main.call(lambda: DrawBridge(doc).get_active_page_index()), f"execute_fn: failed to get active page index for {doc_type_str}")
 
         tctx = ToolContext(
             doc=doc,
@@ -1060,9 +995,7 @@ class ToolLoopEffectInterpreter:
             if target is None:
                 return True
             turn, q = target
-            host._tool_calling.spawn_final_stream(
-                q, turn.active_client, turn.active_max_tokens, tools=turn.active_tools
-            )
+            host._tool_calling.spawn_final_stream(q, turn.active_client, turn.active_max_tokens, tools=turn.active_tools)
         elif isinstance(effect, UpdateDocumentContextEffect):
             return self._refresh_document_context()
         elif isinstance(effect, ToolLoopUIEffect):
@@ -1117,9 +1050,7 @@ class ToolLoopEffectInterpreter:
                 log.debug("Tool loop: document disposed during context refresh")
                 return _fail("\n" + _("[Document closed or unavailable.]") + "\n")
             pin = turn.selection_pin
-            turn.session.refresh_document_context(
-                doc, host.ctx, selection=pin.range if pin is not None and pin.applies_to(doc) else None
-            )
+            turn.session.refresh_document_context(doc, host.ctx, selection=pin.range if pin is not None and pin.applies_to(doc) else None)
             return False
         except Exception as exc:
             if is_disposal(exc):
@@ -1163,12 +1094,7 @@ class ToolLoopEffectInterpreter:
             content = NO_TEXT_FROM_MODEL_BANNER + "\n" + debug
 
         if effect.role == MessageRole.ASSISTANT:
-            persist_assistant_on_turn(
-                self.host,
-                content=content,
-                tool_calls=effect.tool_calls,
-                reasoning_replay=effect.reasoning_replay,
-            )
+            persist_assistant_on_turn(self.host, content=content, tool_calls=effect.tool_calls, reasoning_replay=effect.reasoning_replay)
         elif effect.role == MessageRole.TOOL:
             session = session_for_turn(self.host)
             if session is not None:
@@ -1223,10 +1149,7 @@ class ToolLoopEffectInterpreter:
         # image_generate alone reads the image model combobox; getText failures must not
         # abort unrelated tool workers or become stream errors.
         if effect.func_name == "image_generate" and host.image_model_selector:
-            image_model_override = best_effort(
-                lambda: main.call(lambda: host.image_model_selector.getText()),
-                "image model selector unusable; image_generate keeps its arguments",
-            )
+            image_model_override = best_effort(lambda: main.call(lambda: host.image_model_selector.getText()), "image model selector unusable; image_generate keeps its arguments")
             if image_model_override:
                 # Execution uses the sidebar override; func_args_str stays the
                 # model arguments so TOOL_DONE and history do not record the UI
@@ -1248,10 +1171,7 @@ class ToolLoopEffectInterpreter:
                     turn.put((StreamQueueKind.STOPPED,))
                     return
 
-                call_kwargs: dict[str, Any] = {
-                    "send_cancellation": bound_scope,
-                    "captured_turn": turn,
-                }
+                call_kwargs: dict[str, Any] = {"send_cancellation": bound_scope, "captured_turn": turn}
                 call_kwargs["status_callback"] = tool_status_callback
                 if effect.stream_thinking:
 

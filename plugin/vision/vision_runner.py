@@ -20,12 +20,7 @@ from plugin.framework.send_cancellation import SendCancellation, SendCancelled, 
 from plugin.scripting.client import run_vision
 from plugin.scripting.helper_domain import ScriptFacts
 from plugin.vision import vision_egress
-from plugin.vision.vision_common import (
-    HELPER_NAMES,
-    VISION_IMAGE_MAX_BYTES,
-    error_result,
-    merge_vision_params,
-)
+from plugin.vision.vision_common import HELPER_NAMES, VISION_IMAGE_MAX_BYTES, error_result, merge_vision_params
 from plugin.writer.images.image_tools import export_graphic_object_to_bytes
 
 log = logging.getLogger(__name__)
@@ -81,11 +76,7 @@ def resolve_vision_image(ctx: Any, doc: Any, image_name: str, graphic: Any | Non
         uno_read(doc.getURL, "")
         if not image_name:
             raise visual_helpers.no_image_selected_error(doc)
-        raise ToolExecutionError(
-            _("Image '{name}' could not be exported.").format(name=image_name),
-            code="IMAGE_NOT_FOUND",
-            details={"image_name": image_name},
-        )
+        raise ToolExecutionError(_("Image '{name}' could not be exported.").format(name=image_name), code="IMAGE_NOT_FOUND", details={"image_name": image_name})
     return graphic_obj, png_bytes
 
 
@@ -142,25 +133,9 @@ def _locale_prop_for_text(text: str) -> str:
         if not ch.isalpha():
             continue
         cp = ord(ch)
-        if (
-            0x1100 <= cp <= 0x11FF
-            or 0x3040 <= cp <= 0x318F
-            or 0x3400 <= cp <= 0x4DBF
-            or 0x4E00 <= cp <= 0x9FFF
-            or 0xAC00 <= cp <= 0xD7AF
-            or 0xF900 <= cp <= 0xFAFF
-            or 0xFF00 <= cp <= 0xFFEF
-            or 0x20000 <= cp <= 0x2FA1F
-        ):
+        if 0x1100 <= cp <= 0x11FF or 0x3040 <= cp <= 0x318F or 0x3400 <= cp <= 0x4DBF or 0x4E00 <= cp <= 0x9FFF or 0xAC00 <= cp <= 0xD7AF or 0xF900 <= cp <= 0xFAFF or 0xFF00 <= cp <= 0xFFEF or 0x20000 <= cp <= 0x2FA1F:
             asian += 1
-        elif (
-            0x0590 <= cp <= 0x0EFF
-            or 0x0F00 <= cp <= 0x109F
-            or 0x1200 <= cp <= 0x139F
-            or 0x1780 <= cp <= 0x18AF
-            or 0xFB1D <= cp <= 0xFDFF
-            or 0xFE70 <= cp <= 0xFEFF
-        ):
+        elif 0x0590 <= cp <= 0x0EFF or 0x0F00 <= cp <= 0x109F or 0x1200 <= cp <= 0x139F or 0x1780 <= cp <= 0x18AF or 0xFB1D <= cp <= 0xFDFF or 0xFE70 <= cp <= 0xFEFF:
             complex_cnt += 1
         else:
             western += 1
@@ -292,10 +267,7 @@ def _resolve_locale_candidates(ctx: Any, doc: Any, graphic_obj: Any) -> list[str
 
     Keeps the region (e.g. ``zh-TW``) so Traditional Chinese reaches Docling and Paddle.
     """
-    raw_candidates: list[str | None] = [
-        _nearby_locale(doc, graphic_obj),
-        _read_uno_locale(graphic_obj),
-    ]
+    raw_candidates: list[str | None] = [_nearby_locale(doc, graphic_obj), _read_uno_locale(graphic_obj)]
     lo_locale = get_lo_locale(ctx)
     if lo_locale:
         raw_candidates.append(lo_locale.replace("_", "-"))
@@ -313,16 +285,7 @@ def _resolve_locale_candidates(ctx: Any, doc: Any, graphic_obj: Any) -> list[str
     return candidates
 
 
-def run_trusted_vision(
-    ctx: Any,
-    doc: Any,
-    *,
-    helper: str,
-    params: dict[str, Any] | None = None,
-    cancel: SendCancellation | None = None,
-    on_exported: Callable[[dict[str, Any], bytes], None] | None = None,
-    graphic: Any | None = None,
-) -> dict[str, Any]:
+def run_trusted_vision(ctx: Any, doc: Any, *, helper: str, params: dict[str, Any] | None = None, cancel: SendCancellation | None = None, on_exported: Callable[[dict[str, Any], bytes], None] | None = None, graphic: Any | None = None) -> dict[str, Any]:
     """Export graphic bytes and run a trusted vision helper in the user venv.
 
     *cancel* aborts the venv OCR mid-run. Callers pass it explicitly: *ctx* is
@@ -351,13 +314,7 @@ def run_trusted_vision(
         reraise_if_disposed(exc)
         raise
     if len(png_bytes) > VISION_IMAGE_MAX_BYTES:
-        raise ToolExecutionError(
-            _("Image is too large to send to the vision worker ({size} bytes; limit {limit}).").format(
-                size=len(png_bytes), limit=VISION_IMAGE_MAX_BYTES
-            ),
-            code="IMAGE_TOO_LARGE",
-            details={"size": len(png_bytes), "limit": VISION_IMAGE_MAX_BYTES},
-        )
+        raise ToolExecutionError(_("Image is too large to send to the vision worker ({size} bytes; limit {limit}).").format(size=len(png_bytes), limit=VISION_IMAGE_MAX_BYTES), code="IMAGE_TOO_LARGE", details={"size": len(png_bytes), "limit": VISION_IMAGE_MAX_BYTES})
     base_params = {k: v for k, v in params_out.items() if k != "image_name"}
     dropped_langs: list[str] = []
     used_lang = lang_candidates[0]
@@ -377,10 +334,7 @@ def run_trusted_vision(
         dropped_langs.append(lang)
     if dropped_langs and result.get("status") == "ok":
         result = dict(result)
-        note = _("OCR engine does not support {unsupported}; used {used} instead.").format(
-            unsupported=", ".join(dropped_langs),
-            used=used_lang,
-        )
+        note = _("OCR engine does not support {unsupported}; used {used} instead.").format(unsupported=", ".join(dropped_langs), used=used_lang)
         existing_warnings = result.get("warnings")
         warnings = list(existing_warnings) if isinstance(existing_warnings, list) else []
         warnings.append(note)
@@ -392,9 +346,7 @@ def run_trusted_vision(
 
 def result_notes(results: list[dict[str, Any]]) -> str:
     """Distinct non-empty per-image ``message`` values (the OCR language-fallback note), space-joined."""
-    notes = dict.fromkeys(
-        note.strip() for r in results if isinstance(note := r.get("message"), str) and note.strip()
-    )
+    notes = dict.fromkeys(note.strip() for r in results if isinstance(note := r.get("message"), str) and note.strip())
     return " ".join(notes)
 
 
@@ -452,12 +404,7 @@ class VisionBatch:
             if self.recorded:
                 failed["recorded"] = True
             if len(self.target_names) > 1:
-                failed["message"] = _("OCR failed for {failed} ({error}); {count} of {total} images completed.").format(
-                    failed=", ".join(failed_names),
-                    error=str(first.get("message") or "error"),
-                    count=len(self.results),
-                    total=len(self.target_names),
-                )
+                failed["message"] = _("OCR failed for {failed} ({error}); {count} of {total} images completed.").format(failed=", ".join(failed_names), error=str(first.get("message") or "error"), count=len(self.results), total=len(self.target_names))
             return failed
 
         full_parts = [str(r.get("full_text") or "") for r in self.results]
@@ -512,15 +459,7 @@ class VisionBatch:
 
 
 def run_and_insert_vision_for_selection(
-    ctx: Any,
-    doc: Any,
-    *,
-    helper: str,
-    params: dict[str, Any] | None = None,
-    insert_into_document: bool = True,
-    cancel: SendCancellation | None = None,
-    on_exported: Callable[[dict[str, Any], bytes], None] | None = None,
-    on_discovered: Callable[[list[tuple[str, Any | None]]], None] | None = None,
+    ctx: Any, doc: Any, *, helper: str, params: dict[str, Any] | None = None, insert_into_document: bool = True, cancel: SendCancellation | None = None, on_exported: Callable[[dict[str, Any], bytes], None] | None = None, on_discovered: Callable[[list[tuple[str, Any | None]]], None] | None = None
 ) -> dict[str, Any]:
     """OCR each graphic in the selection (or one named image) and optionally insert.
 

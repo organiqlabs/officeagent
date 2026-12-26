@@ -20,26 +20,12 @@ import threading
 from typing import TYPE_CHECKING, Any, Mapping, final
 
 from plugin.calc.address_utils import local_a1, parse_local
-from plugin.calc.python.cell_discovery import (
-    MAX_PYTHON_CELLS_FOUND,
-    discover_python_cells_on_sheet,
-    sheet_name_of,
-)
+from plugin.calc.python.cell_discovery import MAX_PYTHON_CELLS_FOUND, discover_python_cells_on_sheet, sheet_name_of
 from plugin.calc.python.formula_edit import PyFormula
 from plugin.calc.python.formula_locator_cache import resolve_code_ref_cell
 from plugin.calc.python.sheet_modify import ensure_sheet_modify_listener, reset_sheet_modify_runtime_for_tests
 from plugin.calc.python.workbook_state import WorkbookState
-from plugin.calc.python.geometric_recalc_core import (
-    CONFIG_KEY,
-    FEATURE_TITLE,
-    GEOMETRIC_REGISTRY_PROP,
-    EvalIndexKey,
-    GeometricCell,
-    GeometricPatch,
-    GeometricRecord,
-    compute_eval_index,
-    compute_sheet_repair,
-)
+from plugin.calc.python.geometric_recalc_core import CONFIG_KEY, FEATURE_TITLE, GEOMETRIC_REGISTRY_PROP, EvalIndexKey, GeometricCell, GeometricPatch, GeometricRecord, compute_eval_index, compute_sheet_repair
 from plugin.doc import udprops
 from plugin.doc.compound_undo import UndoLock
 from plugin.doc.udprops import read_json_dict_property, set_document_property
@@ -114,11 +100,7 @@ def replace_geometric_strip_safe(workbook_key: str, safe: frozenset[EvalIndexKey
 
 def records_for_sheet(workbook_key: str, sheet_name: str) -> dict[str, GeometricRecord]:
     with _RUNTIME.lock:
-        return {
-            addr: rec
-            for (wk, sheet, addr), rec in _RUNTIME.records.items()
-            if wk == workbook_key and sheet == sheet_name
-        }
+        return {addr: rec for (wk, sheet, addr), rec in _RUNTIME.records.items() if wk == workbook_key and sheet == sheet_name}
 
 
 def replace_records_for_sheet(workbook_key: str, sheet_name: str, records: Mapping[str, GeometricRecord]) -> None:
@@ -200,9 +182,7 @@ def notify_geometric_cap_hit(ctx: Any, sheet_name: str, *, session_id: str = "")
         if persist_key in _RUNTIME.cap_hit_notified:
             return False
 
-    message = _(
-        "Geometric Recalc Order skipped sheet '%(sheet)s': found %(cap)s or more Python cells (discovery cap). The sheet was left unchained so a partial list is not treated as complete."
-    ) % {"sheet": sheet_name, "cap": MAX_PYTHON_CELLS_FOUND}
+    message = _("Geometric Recalc Order skipped sheet '%(sheet)s': found %(cap)s or more Python cells (discovery cap). The sheet was left unchained so a partial list is not treated as complete.") % {"sheet": sheet_name, "cap": MAX_PYTHON_CELLS_FOUND}
     log.error("Geometric Recalc Order: %s", message)
 
     if not main.is_current():
@@ -219,11 +199,7 @@ def notify_geometric_cap_hit(ctx: Any, sheet_name: str, *, session_id: str = "")
     return True
 
 
-def maybe_strip_geometric_eval_args(
-    resolved_code: str,
-    args: list[Any],
-    cell: CellContext,
-) -> list[Any]:
+def maybe_strip_geometric_eval_args(resolved_code: str, args: list[Any], cell: CellContext) -> list[Any]:
     """Drop the last split arg when the triple is strip-safe.
 
     Must run after ``split_python_addin_data_args`` and before
@@ -267,14 +243,7 @@ def geometric_cells_on_sheet(doc: Any, sheet: Any) -> tuple[list[GeometricCell],
     """
     discovery = discover_python_cells_on_sheet(sheet)
     name = sheet_name_of(sheet)
-    cells = [
-        GeometricCell(
-            address=local_a1(info.address),
-            formula=info.formula,
-            resolved_code=_resolved_code_for_discovered(doc, sheet, info.formula),
-        )
-        for info in discovery.cells
-    ]
+    cells = [GeometricCell(address=local_a1(info.address), formula=info.formula, resolved_code=_resolved_code_for_discovered(doc, sheet, info.formula)) for info in discovery.cells]
     return cells, name, discovery.truncated
 
 
@@ -337,13 +306,7 @@ def _apply_patches_to_sheet(sheet: Any, patches: tuple[GeometricPatch, ...]) -> 
     return applied
 
 
-def _rebuild_strip_safe_from_doc(
-    ctx: Any,
-    doc: Any,
-    workbook_key: str,
-    *,
-    known_sheets: Mapping[str, list[GeometricCell]] | None = None,
-) -> None:
+def _rebuild_strip_safe_from_doc(ctx: Any, doc: Any, workbook_key: str, *, known_sheets: Mapping[str, list[GeometricCell]] | None = None) -> None:
     """Workbook-wide unanimous-ours. Cap-hit sheets are omitted (cannot prove)."""
     all_cells: list[GeometricCell] = []
     all_records: dict[str, GeometricRecord] = {}
@@ -368,12 +331,7 @@ def _rebuild_strip_safe_from_doc(
     replace_geometric_strip_safe(workbook_key, compute_eval_index(all_cells, all_records, workbook_key))
 
 
-def _repair_one_sheet(
-    ctx: Any,
-    doc: Any,
-    sheet: Any,
-    workbook_key: str,
-) -> tuple[str, list[GeometricCell]] | None:
+def _repair_one_sheet(ctx: Any, doc: Any, sheet: Any, workbook_key: str) -> tuple[str, list[GeometricCell]] | None:
     cells, name, truncated = geometric_cells_on_sheet(doc, sheet)
     if not name:
         # A closed document's sheets have no name and are skipped, not filed under an invented one.
@@ -403,25 +361,14 @@ def _repair_one_sheet(
             else:
                 final_records.pop(key, None)
 
-        applied_formulas = {
-            patch.address: patch.new_formula
-            for patch in patches
-            if local_a1(patch.address) in applied_addrs
-        }
-        actual_cells = [
-            replace(cell, formula=applied_formulas.get(cell.address, cell.formula))
-            for cell in cells
-        ]
+        applied_formulas = {patch.address: patch.new_formula for patch in patches if local_a1(patch.address) in applied_addrs}
+        actual_cells = [replace(cell, formula=applied_formulas.get(cell.address, cell.formula)) for cell in cells]
 
     replace_records_for_sheet(workbook_key, name, final_records)
     return name, actual_cells
 
 
-def reconcile(
-    ctx: Any,
-    doc: Any,
-    sheet: Any = None,
-) -> None:
+def reconcile(ctx: Any, doc: Any, sheet: Any = None) -> None:
     """UI thread only. Flag-on / doc-open / save-path attach: repair sheets in one locked undo unit."""
     if doc is None or _RUNTIME.repairing:
         return

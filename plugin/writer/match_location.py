@@ -54,9 +54,13 @@ def _cell_name(cur: Any, text: Any) -> str:
 # text when their *IsShared flag is on (sw/source/core/unocore/unostyle.cxx:
 # lcl_makeHeaderFooter / SwXHeadFootText::CreateXHeadFootText).
 _HEADER_FOOTER_TEXT_PROPS: tuple[tuple[str, str], ...] = (
-    ("HeaderText", "header"), ("HeaderTextLeft", "header"), ("HeaderTextRight", "header"),
+    ("HeaderText", "header"),
+    ("HeaderTextLeft", "header"),
+    ("HeaderTextRight", "header"),
     ("HeaderTextFirst", "first-page header"),
-    ("FooterText", "footer"), ("FooterTextLeft", "footer"), ("FooterTextRight", "footer"),
+    ("FooterText", "footer"),
+    ("FooterTextLeft", "footer"),
+    ("FooterTextRight", "footer"),
     ("FooterTextFirst", "first-page footer"),
 )
 
@@ -95,9 +99,7 @@ def _find_page_style_label(doc: Any, text_obj: Any) -> str | None:
     return None
 
 
-def _header_footer_label(
-    text_obj: Any, doc: Any, label_cache: dict[int, tuple[Any, str]] | None = None,
-) -> str | None:
+def _header_footer_label(text_obj: Any, doc: Any, label_cache: dict[int, tuple[Any, str]] | None = None) -> str | None:
     """ImplementationName == "SwXHeadFootText" is the discriminator because header/footer text
     is its own XText and there is no header/footer service to query. Body, cells, and frames use
     other implementation names.
@@ -128,9 +130,7 @@ def document_has_indexes(doc: Any) -> bool:
     return uno_read(lambda: doc.getDocumentIndexes().hasElements() is True, False)
 
 
-def describe_match_location(
-    found: Any, doc: Any, label_cache: dict[int, tuple[Any, str]] | None = None, *, has_indexes: bool | None = None,
-) -> str:
+def describe_match_location(found: Any, doc: Any, label_cache: dict[int, tuple[Any, str]] | None = None, *, has_indexes: bool | None = None) -> str:
     """Where *found* sits: a table cell, text box, index, footnote or endnote, header or footer, or body.
 
     *has_indexes* is ``document_has_indexes(doc)``, passed by ``LocationLabeler`` so a long hit
@@ -199,9 +199,7 @@ def enclosing_paragraph_text(found: Any, deletions: TrackedDeletions) -> str:
         cur.gotoStartOfParagraph(False)
         end_cur.gotoEndOfParagraph(False)
         cur.gotoRange(end_cur.getEnd(), True)
-        return get_string_without_tracked_deletions(
-            cur, deletions.state_at(cur), merge_deleted_breaks=True
-        )
+        return get_string_without_tracked_deletions(cur, deletions.state_at(cur), merge_deleted_breaks=True)
 
     para = uno_read(paragraph, FAILED)
     if para is not FAILED:

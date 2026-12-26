@@ -2,15 +2,7 @@ from contextlib import contextmanager
 import threading
 from unittest.mock import MagicMock, patch
 
-from plugin.chatbot.chat_sidebar_mode import (
-    CHAT_MODE_BRAINSTORMING,
-    CHAT_MODE_CHAT,
-    CHAT_MODE_LIBRARIAN,
-    CHAT_MODE_PPT_MASTER,
-    CHAT_MODE_WRITING_PLAN,
-    SidebarModeController,
-    SidebarModeFlags,
-)
+from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_BRAINSTORMING, CHAT_MODE_CHAT, CHAT_MODE_LIBRARIAN, CHAT_MODE_PPT_MASTER, CHAT_MODE_WRITING_PLAN, SidebarModeController, SidebarModeFlags
 from plugin.framework.stream_batch import StreamQueueKind
 from plugin.framework.async_stream import StreamQueue
 from plugin.framework.send_cancellation import SendCancellation
@@ -18,8 +10,10 @@ from plugin.chatbot.send_handlers import SendHandlersMixin
 from plugin.chatbot.tool_loop_actions import abort_turn, assign_send_outcome, send_outcome_terminal_display
 from plugin.tests.testing_utils import MockContext, MockDocument
 import pytest
+
 pytest.importorskip("requests")
 from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
+
 
 class DummyChatbotPanel(SendHandlersMixin):
     def __init__(self):
@@ -43,6 +37,7 @@ class DummyChatbotPanel(SendHandlersMixin):
         self._panel_teardown = False
         self._turn = None
         from plugin.chatbot.panel_voice import PanelVoiceController
+
         self._voice = PanelVoiceController(self)
         self.audio_wav_path = None
         self._stt_inflight = False
@@ -63,7 +58,6 @@ class DummyChatbotPanel(SendHandlersMixin):
 
         self.base_size_input = MagicMock()
         self.base_size_input.getText.return_value = "1024"
-
 
     def _append_response(self, text, is_thinking=False, role="assistant"):
         self.responses.append(text)
@@ -91,6 +85,7 @@ def test_get_mcp_url_uses_schema_keys_only():
         url = panel._get_mcp_url()  # type: ignore
     mock_cfg.assert_any_call("mcp.mcp_port")
     assert url == "http://localhost:18765/mcp"
+
 
 def test_get_mcp_url_returns_none_when_disabled():
     panel = DummyChatbotPanel()
@@ -206,7 +201,6 @@ def test_agent_backend_prompt_includes_mcp_when_server_running():
     assert status_texts == []
 
 
-
 def _collecting_drain(kinds=None, stop_on_terminal=False):
     def _drain(q, toolkit, outcome, apply_chunk, on_stream_done, on_stopped, on_error, on_status_fn=None, cancel=None, **kwargs):
         if kwargs.get("on_drain_started"):
@@ -270,18 +264,12 @@ def _run_specialized_with(registry, mode="web_research", query="What is X?", pan
 @contextmanager
 def _patch_web_research(panel, registry, *, config: bool = False, kinds: list | None = None, run_worker=None):
     """Patch tool registry, config, and either the drain loop or worker runner for web research."""
-    with (
-        patch("plugin.app.get_tools", return_value=registry),
-        patch("plugin.chatbot.send_handlers.get_config", return_value=config),
-    ):
+    with patch("plugin.app.get_tools", return_value=registry), patch("plugin.chatbot.send_handlers.get_config", return_value=config):
         if run_worker is not None:
             with patch.object(panel, "_run_unified_worker_drain_loop", side_effect=run_worker):
                 yield
         else:
-            with (
-                patch("plugin.framework.async_stream.run_in_background", side_effect=lambda f, **kw: f()),
-                patch("plugin.framework.async_stream.run_stream_drain_loop", side_effect=_collecting_drain(kinds)),
-            ):
+            with patch("plugin.framework.async_stream.run_in_background", side_effect=lambda f, **kw: f()), patch("plugin.framework.async_stream.run_stream_drain_loop", side_effect=_collecting_drain(kinds)):
                 yield
 
 
@@ -293,9 +281,7 @@ def test_run_web_research_stores_raw_answer_and_rerenders():
 
     _run_specialized_with(mock_registry, mode="web_research", query="What is X?", panel=panel)
 
-    panel.session.add_assistant_message.assert_called_once_with(
-        content="<p>HTML answer</p>", tool_calls=None, reasoning_replay=None
-    )
+    panel.session.add_assistant_message.assert_called_once_with(content="<p>HTML answer</p>", tool_calls=None, reasoning_replay=None)
     panel.rerender_rich_text_session.assert_called_once()
     assert "<p>HTML answer</p>\n" in panel.responses
     assert "AI (research):" not in "".join(panel.responses)
@@ -313,10 +299,7 @@ def test_run_web_research_tool_context_uses_panel_ctx_not_get_ctx():
         return '{"status": "ok", "result": "answer"}'
 
     mock_registry = _make_tool_registry(execute_side_effect=capture_execute)
-    with patch(
-        "plugin.framework.uno_context.get_ctx",
-        side_effect=AssertionError("get_ctx must not run on background thread"),
-    ):
+    with patch("plugin.framework.uno_context.get_ctx", side_effect=AssertionError("get_ctx must not run on background thread")):
         _run_specialized_with(mock_registry, mode="web_research", query="What is X?", panel=panel)
 
     assert len(captured_tool_ctx) == 1
@@ -334,10 +317,7 @@ def test_do_send_direct_image_tool_context_uses_panel_ctx_not_get_ctx():
         return {"status": "done", "message": "Image generated successfully"}
 
     mock_registry = _make_tool_registry(execute_side_effect=capture_execute)
-    with patch(
-        "plugin.framework.uno_context.get_ctx",
-        side_effect=AssertionError("get_ctx must not run on background thread"),
-    ):
+    with patch("plugin.framework.uno_context.get_ctx", side_effect=AssertionError("get_ctx must not run on background thread")):
         _run_direct_image_send(panel, model, None, query="A cute dog", registry=mock_registry)
 
     assert len(captured_tool_ctx) == 1
@@ -347,9 +327,7 @@ def test_do_send_direct_image_tool_context_uses_panel_ctx_not_get_ctx():
 def test_do_send_direct_image():
     panel = DummyChatbotPanel()
     model = MockDocument()
-    mock_registry = _run_direct_image_send(
-        panel, model, {"status": "done", "message": "Image generated successfully"}, query="A cute dog"
-    )
+    mock_registry = _run_direct_image_send(panel, model, {"status": "done", "message": "Image generated successfully"}, query="A cute dog")
 
     panel.session.add_user_message.assert_called_with("A cute dog")
     assert "A cute dog" in panel.responses
@@ -363,14 +341,7 @@ def test_do_send_direct_image():
     assert "source_image" not in kwargs
 
 
-def _run_direct_image_send(
-    panel,
-    model,
-    execute_return,
-    selected_graphic=None,
-    query="make it look like a wizard",
-    registry=None,
-):
+def _run_direct_image_send(panel, model, execute_return, selected_graphic=None, query="make it look like a wizard", registry=None):
     """Drive ``_do_send_direct_image`` with mocked tools and drain loop."""
     mock_registry = registry if registry is not None else _make_tool_registry(execute_return)
     smgr = getattr(panel.ctx, "getServiceManager")()
@@ -379,10 +350,7 @@ def _run_direct_image_send(
     with patch("plugin.app.get_tools", return_value=mock_registry):
         with patch("plugin.framework.async_stream.run_in_background", side_effect=lambda f, **kw: f()):
             with patch("plugin.framework.async_stream.run_stream_drain_loop", side_effect=_collecting_drain()):
-                with patch(
-                    "plugin.chatbot.send_handlers.selected_graphic_object",
-                    return_value=selected_graphic,
-                ):
+                with patch("plugin.chatbot.send_handlers.selected_graphic_object", return_value=selected_graphic):
                     panel._do_send_direct_image(query, model)  # type: ignore
 
     return mock_registry
@@ -422,12 +390,7 @@ def test_direct_image_source_arg_selection_when_graphic_selected():
 def test_do_send_direct_image_with_selection_passes_source_image():
     panel = DummyChatbotPanel()
     model = MockDocument()
-    mock_registry = _run_direct_image_send(
-        panel,
-        model,
-        {"status": "done", "message": "Image edited successfully"},
-        selected_graphic=object(),
-    )
+    mock_registry = _run_direct_image_send(panel, model, {"status": "done", "message": "Image edited successfully"}, selected_graphic=object())
 
     mock_registry.execute.assert_called_once()
     args, kwargs = mock_registry.execute.call_args
@@ -439,16 +402,8 @@ def test_do_send_direct_image_with_selection_passes_source_image():
 def test_direct_image_success_persists_assistant_note():
     """The [image_generate: …] note is the assistant row, not display-only."""
     panel = DummyChatbotPanel()
-    _run_direct_image_send(
-        panel,
-        MockDocument(),
-        {"status": "done", "message": "Image generated successfully"},
-    )
-    panel.session.add_assistant_message.assert_called_once_with(
-        content="[image_generate: Image generated successfully]",
-        tool_calls=None,
-        reasoning_replay=None,
-    )
+    _run_direct_image_send(panel, MockDocument(), {"status": "done", "message": "Image generated successfully"})
+    panel.session.add_assistant_message.assert_called_once_with(content="[image_generate: Image generated successfully]", tool_calls=None, reasoning_replay=None)
     assert send_outcome_terminal_display(panel) == "Ready"
     assert any("image_generate: Image generated successfully" in text for text in panel.responses)
 
@@ -456,16 +411,8 @@ def test_direct_image_success_persists_assistant_note():
 def test_direct_image_tool_error_persists_assistant_note():
     """A tool status=error is not the exception path. The note still has to be stored."""
     panel = DummyChatbotPanel()
-    _run_direct_image_send(
-        panel,
-        MockDocument(),
-        {"status": "error", "message": "Failed to generate image"},
-    )
-    panel.session.add_assistant_message.assert_called_once_with(
-        content="[image_generate: Failed to generate image]",
-        tool_calls=None,
-        reasoning_replay=None,
-    )
+    _run_direct_image_send(panel, MockDocument(), {"status": "error", "message": "Failed to generate image"})
+    panel.session.add_assistant_message.assert_called_once_with(content="[image_generate: Failed to generate image]", tool_calls=None, reasoning_replay=None)
     assert "[image_generate: Failed to generate image]\n" in panel.responses
 
 
@@ -485,9 +432,7 @@ def test_direct_image_stop_keeps_stopped_status():
 def test_do_send_direct_image_error():
     panel = DummyChatbotPanel()
     model = MockDocument()
-    mock_registry = _run_direct_image_send(
-        panel, model, {"status": "error", "message": "Failed to generate image"}, query="A cute dog"
-    )
+    mock_registry = _run_direct_image_send(panel, model, {"status": "error", "message": "Failed to generate image"}, query="A cute dog")
 
     assert "[image_generate: Failed to generate image]\n" in panel.responses
     mock_registry.execute.assert_called_once()
@@ -509,10 +454,7 @@ def _drive_unified_drain(panel, worker_fn, handler_type: str) -> None:
     q: StreamQueue = StreamQueue()
 
     with patch("plugin.framework.async_stream.run_in_background", side_effect=lambda f, **kw: f()):
-        with patch(
-            "plugin.framework.async_stream.run_stream_drain_loop",
-            side_effect=_collecting_drain(stop_on_terminal=True),
-        ):
+        with patch("plugin.framework.async_stream.run_stream_drain_loop", side_effect=_collecting_drain(stop_on_terminal=True)):
             panel._run_unified_worker_drain_loop(q, lambda: worker_fn(q), handler_type)
 
 
@@ -526,9 +468,7 @@ def test_agent_stream_persists_visible_text_once_on_done():
         q.put((StreamQueueKind.STREAM_DONE, {}))
 
     _drive_unified_drain(panel, worker, "agent")
-    panel.session.add_assistant_message.assert_called_once_with(
-        content="Hello world", tool_calls=None, reasoning_replay=None
-    )
+    panel.session.add_assistant_message.assert_called_once_with(content="Hello world", tool_calls=None, reasoning_replay=None)
 
 
 def test_agent_stop_stores_partial_or_placeholder():
@@ -539,13 +479,8 @@ def test_agent_stop_stores_partial_or_placeholder():
         q.put((StreamQueueKind.STOPPED, None))
 
     _drive_unified_drain(panel, worker, "agent")
-    panel.session.add_assistant_message.assert_any_call(
-        content="partial", tool_calls=None, reasoning_replay=None
-    )
-    assert any(
-        "[Stopped by user]" in str(call.kwargs.get("content") or "")
-        for call in panel.session.add_assistant_message.call_args_list
-    )
+    panel.session.add_assistant_message.assert_any_call(content="partial", tool_calls=None, reasoning_replay=None)
+    assert any("[Stopped by user]" in str(call.kwargs.get("content") or "") for call in panel.session.add_assistant_message.call_args_list)
 
 
 def test_agent_stop_with_no_chunks_stores_placeholder():
@@ -555,13 +490,8 @@ def test_agent_stop_with_no_chunks_stores_placeholder():
         q.put((StreamQueueKind.STOPPED, None))
 
     _drive_unified_drain(panel, worker, "agent")
-    panel.session.add_assistant_message.assert_any_call(
-        content="No response.", tool_calls=None, reasoning_replay=None
-    )
-    assert any(
-        "[Stopped by user]" in str(call.kwargs.get("content") or "")
-        for call in panel.session.add_assistant_message.call_args_list
-    )
+    panel.session.add_assistant_message.assert_any_call(content="No response.", tool_calls=None, reasoning_replay=None)
+    assert any("[Stopped by user]" in str(call.kwargs.get("content") or "") for call in panel.session.add_assistant_message.call_args_list)
 
 
 def test_brainstorm_finish_runs_on_stream_done():
@@ -572,9 +502,7 @@ def test_brainstorm_finish_runs_on_stream_done():
         q.put((StreamQueueKind.STREAM_DONE, {"mode_finished": CHAT_MODE_BRAINSTORMING, "spec_saved": True}))
 
     _drive_unified_drain(panel, worker, "web")
-    panel._sidebar_mode.on_mode_finished.assert_called_once_with(
-        CHAT_MODE_BRAINSTORMING, {"mode_finished": CHAT_MODE_BRAINSTORMING, "spec_saved": True}
-    )
+    panel._sidebar_mode.on_mode_finished.assert_called_once_with(CHAT_MODE_BRAINSTORMING, {"mode_finished": CHAT_MODE_BRAINSTORMING, "spec_saved": True})
 
 
 def test_old_finish_key_does_not_finish_mode():
@@ -587,7 +515,6 @@ def test_old_finish_key_does_not_finish_mode():
     _drive_unified_drain(panel, worker, "web")
     assert panel._active_mode == CHAT_MODE_BRAINSTORMING
     panel._sidebar_mode.on_mode_finished.assert_not_called()
-
 
 
 def test_acp_approval_default_and_dead_turn():
@@ -604,8 +531,10 @@ def test_acp_approval_default_and_dead_turn():
             self._acp_backend_id = None
             self.ctx = mock.MagicMock()
             self.frame = mock.MagicMock()
+
         def _append_response(self, *args, **kwargs):
             pass
+
         def _set_status(self, text):
             pass
 
@@ -613,10 +542,7 @@ def test_acp_approval_default_and_dead_turn():
     adapter = mock.MagicMock()
     turn_session = mock.MagicMock()
 
-    with mock.patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), \
-         mock.patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=turn_session), \
-         mock.patch.object(host, "_run_unified_worker_drain_loop") as mock_loop:
-
+    with mock.patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), mock.patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=turn_session), mock.patch.object(host, "_run_unified_worker_drain_loop") as mock_loop:
         with mock.patch("plugin.chatbot.send_handlers.show_approval_dialog") as mock_dialog:
             mock_dialog.return_value = True
 
@@ -653,8 +579,10 @@ def test_acp_approval_auto_approve_when_configured():
             self._acp_backend_id = None
             self.ctx = mock.MagicMock()
             self.frame = mock.MagicMock()
+
         def _append_response(self, *args, **kwargs):
             pass
+
         def _set_status(self, text):
             pass
 
@@ -662,12 +590,8 @@ def test_acp_approval_auto_approve_when_configured():
     adapter = mock.MagicMock()
     turn_session = mock.MagicMock()
 
-    with mock.patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), \
-         mock.patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=turn_session), \
-         mock.patch.object(host, "_run_unified_worker_drain_loop") as mock_loop:
-
+    with mock.patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), mock.patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=turn_session), mock.patch.object(host, "_run_unified_worker_drain_loop") as mock_loop:
         with mock.patch("plugin.chatbot.send_handlers.show_approval_dialog") as mock_dialog:
-
             save({"agent_backend.prompt_for_permission": False})
 
             host._do_send_via_agent_backend("hello", mock.MagicMock(), "writer")
@@ -677,6 +601,7 @@ def test_acp_approval_auto_approve_when_configured():
 
             mock_dialog.assert_not_called()
             adapter.submit_approval.assert_called_once_with(999, True)
+
 
 def test_unavailable_agent_backend_does_not_store_user_row():
     panel = DummyChatbotPanel()
@@ -737,14 +662,7 @@ def test_web_research_tool():
 
         if call_count[0] == 1:
             # Call web_search tool
-            tc = ChatMessageToolCall(
-                id="call_1",
-                type="function",
-                function=ChatMessageToolCallFunction(
-                    name="web_search",
-                    arguments='{"query": "Latest Python release"}'
-                )
-            )
+            tc = ChatMessageToolCall(id="call_1", type="function", function=ChatMessageToolCallFunction(name="web_search", arguments='{"query": "Latest Python release"}'))
             return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[tc])
 
         elif call_count[0] == 2:
@@ -756,24 +674,12 @@ def test_web_research_tool():
             assert tool_responses[-1].role == MessageRole.TOOL_RESPONSE
 
             # Call visit_webpage tool
-            tc = ChatMessageToolCall(
-                id="call_2",
-                type="function",
-                function=ChatMessageToolCallFunction(
-                    name="visit_webpage",
-                    arguments='{"urls": ["https://python.org/downloads"]}'
-                )
-            )
+            tc = ChatMessageToolCall(id="call_2", type="function", function=ChatMessageToolCallFunction(name="visit_webpage", arguments='{"urls": ["https://python.org/downloads"]}'))
             return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[tc])
 
         else:
             # Return final answer
-            return ChatMessage(
-                role=MessageRole.ASSISTANT,
-                content="The latest Python release is 3.12.3",
-                tool_calls=[]
-            )
-
+            return ChatMessage(role=MessageRole.ASSISTANT, content="The latest Python release is 3.12.3", tool_calls=[])
 
     with patch("plugin.chatbot.smol_agent.WriterAgentSmolModel.generate", new=mock_generate):
         # We also need to mock requests.get/post that the default tools use under the hood
@@ -798,11 +704,12 @@ def test_web_research_tool():
                 mock_get.return_value = mock_get_resp
 
                 from plugin.doc.specialized_base import DelegateToSubagent
+
                 tool = DelegateToSubagent()
 
                 with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get()):
-                        with patch("plugin.framework.config.get_api_config", return_value={}):
-                            result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
+                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                        result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "ok"
                 assert "3.12.3" in result["result"]
@@ -810,8 +717,8 @@ def test_web_research_tool():
                 assert ctx.status_callback.called
                 assert ctx.append_thinking_callback.called
 
-def test_web_research_tool_stop():
 
+def test_web_research_tool_stop():
     ctx = MagicMock()
     ctx.ctx = MockContext()
     setattr(ctx.ctx, "getServiceManager", MagicMock())  # for config
@@ -823,11 +730,12 @@ def test_web_research_tool_stop():
         with patch("urllib.request.urlopen"):
             with patch("requests.get"):
                 from plugin.doc.specialized_base import DelegateToSubagent
+
                 tool = DelegateToSubagent()
 
                 with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get()):
-                        with patch("plugin.framework.config.get_api_config", return_value={}):
-                            result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
+                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                        result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "error"
                 assert result["message"] == "Web search stopped by user."
@@ -844,23 +752,19 @@ def test_web_research_tool_approval():
 
     # We will provide an approval_callback
     approval_called = []
+
     def mock_approval(query, tool, args):
         approval_called.append((query, tool))
         return True, None
+
     ctx.approval_callback = mock_approval
 
     call_count = [0]
+
     def mock_generate(self, messages, stop_sequences=None, tools_to_call_from=None, **kwargs):
         call_count[0] += 1
         if call_count[0] == 1:
-            tc = ChatMessageToolCall(
-                id="call_1",
-                type="function",
-                function=ChatMessageToolCallFunction(
-                    name="web_search",
-                    arguments='{"query": "Latest Python release"}'
-                )
-            )
+            tc = ChatMessageToolCall(id="call_1", type="function", function=ChatMessageToolCallFunction(name="web_search", arguments='{"query": "Latest Python release"}'))
             return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[tc])
         else:
             return ChatMessage(role=MessageRole.ASSISTANT, content="Done!")
@@ -872,18 +776,11 @@ def test_web_research_tool_approval():
             mock_url.return_value.__enter__.return_value = mock_resp
             with patch("requests.get"):
                 from plugin.doc.specialized_base import DelegateToSubagent
+
                 tool = DelegateToSubagent()
-                with patch(
-                    "plugin.framework.config.get_config",
-                    side_effect=_web_research_cfg_get(
-                        **{
-                            "chatbot.prompt_for_web_research": "true",
-                            "agent_backend.prompt_for_permission": "true",
-                        }
-                    ),
-                ):
-                        with patch("plugin.framework.config.get_api_config", return_value={}):
-                            result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
+                with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get(**{"chatbot.prompt_for_web_research": "true", "agent_backend.prompt_for_permission": "true"})):
+                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                        result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "ok"
                 assert "Done!" in result["result"]
@@ -896,9 +793,7 @@ def test_run_web_research_invalid_json():
     setattr(panel, "response_control", MagicMock())
     mock_registry = _make_tool_registry("This is not valid JSON.")
 
-    _run_specialized_with(
-        mock_registry, mode="web_research", query="What is the speed of light?", panel=panel
-    )
+    _run_specialized_with(mock_registry, mode="web_research", query="What is the speed of light?", panel=panel)
 
     assert "What is the speed of light?" in panel.responses
     assert "\n[Research error: Invalid JSON from web search tool.]\n" in panel.responses
@@ -915,15 +810,11 @@ def test_run_web_research_uses_session_history_not_response_control():
     panel.session = session
     panel.response_control.getModel.return_value = MagicMock()
 
-    stale_greeting = (
-        "AI: I can edit or translate your document instantly with professional formatting and color. Try me!"
-    )
+    stale_greeting = "AI: I can edit or translate your document instantly with professional formatting and color. Try me!"
     mock_registry = _make_tool_registry('{"status": "ok", "result": "follows up"}')
 
     with patch("plugin.chatbot.dialogs.get_control_text", return_value=stale_greeting) as mock_get_text:
-        _run_specialized_with(
-            mock_registry, mode="web_research", query="you said that earlier", panel=panel
-        )
+        _run_specialized_with(mock_registry, mode="web_research", query="you said that earlier", panel=panel)
 
     mock_get_text.assert_not_called()
     mock_registry.execute.assert_called_once()
@@ -989,12 +880,7 @@ def test_agent_backend_worker_does_not_call_get_document_type():
             return False
         return None
 
-    with (
-        patch("plugin.chatbot.send_handlers.get_config", side_effect=cfg),
-        patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter),
-        patch.object(panel, "_run_unified_worker_drain_loop", side_effect=run_worker),
-        patch("plugin.framework.doc_type.get_document_type") as mock_gdt,
-    ):
+    with patch("plugin.chatbot.send_handlers.get_config", side_effect=cfg), patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), patch.object(panel, "_run_unified_worker_drain_loop", side_effect=run_worker), patch("plugin.framework.doc_type.get_document_type") as mock_gdt:
         panel._execute_agent_backend_effect("hi", model, "writer")
 
     adapter.send.assert_called_once()
@@ -1053,25 +939,13 @@ def test_web_stop_without_emitted_text_stores_placeholder():
         q.put((StreamQueueKind.STOPPED, None))
 
     _drive_unified_drain(panel, worker, "web")
-    panel.session.add_assistant_message.assert_any_call(
-        content="No response.", tool_calls=None, reasoning_replay=None
-    )
-    assert any(
-        "[Stopped by user]" in str(call.kwargs.get("content") or "")
-        for call in panel.session.add_assistant_message.call_args_list
-    )
+    panel.session.add_assistant_message.assert_any_call(content="No response.", tool_calls=None, reasoning_replay=None)
+    assert any("[Stopped by user]" in str(call.kwargs.get("content") or "") for call in panel.session.add_assistant_message.call_args_list)
 
 
 def test_specialized_tool_errors_persist_assistant_row():
     """status=error must store the painted note so the user turn is not left open."""
-    cases = (
-        ("librarian", "[Librarian error: nope]"),
-        ("brainstorming", "[Brainstorming error: nope]"),
-        ("writing_plan", "[Writing plan error: nope]"),
-        ("ppt-master", "[PPT-Master error: nope]"),
-        ("deep_research", "[Deep research error: nope]"),
-        ("", "[Research error: nope]"),
-    )
+    cases = (("librarian", "[Librarian error: nope]"), ("brainstorming", "[Brainstorming error: nope]"), ("writing_plan", "[Writing plan error: nope]"), ("ppt-master", "[PPT-Master error: nope]"), ("deep_research", "[Deep research error: nope]"), ("", "[Research error: nope]"))
     for mode, needle in cases:
         panel = DummyChatbotPanel()
         panel.session.messages = []
@@ -1089,10 +963,7 @@ def test_specialized_tool_errors_persist_assistant_row():
 
 
 def test_handler_errors_persist_assistant_banner():
-    expected = {
-        "web": "Research Chat error",
-        "agent": "Operation failed",
-        "image": "Operation failed"}
+    expected = {"web": "Research Chat error", "agent": "Operation failed", "image": "Operation failed"}
     for handler_type, needle in expected.items():
         panel = DummyChatbotPanel()
 
@@ -1259,14 +1130,12 @@ def test_agent_backend_drops_output_after_abort():
 
 
 def _arm_spawn_scope(panel):
-
     old = SendCancellation()
     panel._send_cancellation = old
     return old
 
 
 def _swap_scope_and_run(panel, old, worker_fn):
-
     new = SendCancellation()
     old.cancel()
     panel._send_cancellation = new
@@ -1405,11 +1274,7 @@ def test_transcribe_keeps_spawn_stop_after_next_send(tmp_path):
         assert not second.is_cancelled()
         return "hello"
 
-    with (
-        patch("plugin.chatbot.panel_voice.run_blocking_in_thread", side_effect=_run_blocking_now),
-        patch("plugin.audio.stt_service.transcribe", side_effect=fake_transcribe),
-        patch("plugin.audio.stt_service.status_for_transcription", return_value="Transcribing"),
-    ):
+    with patch("plugin.chatbot.panel_voice.run_blocking_in_thread", side_effect=_run_blocking_now), patch("plugin.audio.stt_service.transcribe", side_effect=fake_transcribe), patch("plugin.audio.stt_service.status_for_transcription", return_value="Transcribing"):
         result = panel._voice.transcribe_audio(str(wav), "base")
 
     assert result == "hello"
@@ -1438,11 +1303,7 @@ def test_reentrant_transcribe_keeps_the_first_wav(tmp_path):
         nested["inner_exists"] = inner.exists()
         return "hello"
 
-    with (
-        patch("plugin.chatbot.panel_voice.run_blocking_in_thread", side_effect=_run_blocking_now),
-        patch("plugin.audio.stt_service.transcribe", side_effect=fake_transcribe),
-        patch("plugin.audio.stt_service.status_for_transcription", return_value="Transcribing"),
-    ):
+    with patch("plugin.chatbot.panel_voice.run_blocking_in_thread", side_effect=_run_blocking_now), patch("plugin.audio.stt_service.transcribe", side_effect=fake_transcribe), patch("plugin.audio.stt_service.status_for_transcription", return_value="Transcribing"):
         text = panel._voice.transcribe_audio(str(outer), "base")
 
     assert text == "hello"
@@ -1452,9 +1313,9 @@ def test_reentrant_transcribe_keeps_the_first_wav(tmp_path):
     assert not outer.exists()
     assert panel._stt_inflight is False
 
+
 class TestSTTClientReset:
     def test_transcribe_cancelling_send_scope_does_not_stop_stt_client(self) -> None:
-
         panel = DummyChatbotPanel()
         scope = SendCancellation()
         panel._send_cancellation = scope
@@ -1465,7 +1326,7 @@ class TestSTTClientReset:
             patch("plugin.chatbot.panel_voice.get_api_config", return_value={"model": "fake", "provider": "openai"}),
             patch("plugin.framework.client.llm_client.LlmClient.stop") as mock_stop,
             patch("plugin.audio.stt_service.status_for_transcription", return_value="Transcribing..."),
-            patch("plugin.chatbot.panel_voice.run_blocking_in_thread", return_value="hello world")
+            patch("plugin.chatbot.panel_voice.run_blocking_in_thread", return_value="hello world"),
         ):
             panel._voice.transcribe_audio("fake.wav", "stt-model")
 
@@ -1473,17 +1334,12 @@ class TestSTTClientReset:
         scope.cancel()
         mock_stop.assert_not_called()
 
-
     def test_transcribe_builds_fresh_client(self) -> None:
         host = DummyChatbotPanel()
         host.client = MagicMock()
         host.client.api_key = "old-key"
 
-        with (
-            patch("plugin.chatbot.panel_voice.get_api_config"),
-            patch("plugin.chatbot.panel_voice.LlmClient") as mock_llm_client,
-            patch("plugin.chatbot.panel_voice.run_blocking_in_thread"),
-        ):
+        with patch("plugin.chatbot.panel_voice.get_api_config"), patch("plugin.chatbot.panel_voice.LlmClient") as mock_llm_client, patch("plugin.chatbot.panel_voice.run_blocking_in_thread"):
             host._voice.transcribe_audio("fake.wav", "stt-model")
             assert mock_llm_client.called
 
@@ -1546,14 +1402,10 @@ def test_direct_image_teardown_skips_finalize_on_stop():
         panel._execute_direct_image_effect("a cat", MagicMock())
     fin.assert_not_called()
 
+
 def test_start_event_mode_determines_executed_tool():
     """The mode on StartEvent is the tool name execute is called with."""
-    from plugin.chatbot.chat_sidebar_mode import (
-        CHAT_MODE_LIBRARIAN,
-        CHAT_MODE_BRAINSTORMING,
-        CHAT_MODE_DEEP_RESEARCH,
-        CHAT_MODE_WEB_RESEARCH,
-    )
+    from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_LIBRARIAN, CHAT_MODE_BRAINSTORMING, CHAT_MODE_DEEP_RESEARCH, CHAT_MODE_WEB_RESEARCH
 
     expected_tools = {
         CHAT_MODE_LIBRARIAN: "librarian_onboarding",
@@ -1562,7 +1414,8 @@ def test_start_event_mode_determines_executed_tool():
         CHAT_MODE_PPT_MASTER: "ppt_master_session",
         CHAT_MODE_DEEP_RESEARCH: "deep_research_session",
         CHAT_MODE_WEB_RESEARCH: "web_research",
-        "": "web_research"}
+        "": "web_research",
+    }
     for mode, expected_tool in expected_tools.items():
         panel = DummyChatbotPanel()
         mock_registry = MagicMock()
@@ -1593,12 +1446,12 @@ def test_mode_flags_stuck_fix():
         panel._run_specialized("query", MagicMock(), mode="ppt-master")
         assert panel._active_mode == ""
 
+
 def test_execute_agent_backend_effect_errors():
     panel = DummyChatbotPanel()
     mock_turn = MagicMock()
     mock_turn.refresh_document_context.side_effect = Exception("Doc ctx error")
-    with patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=mock_turn), \
-         patch("plugin.chatbot.send_handlers.defer_until_drain_done") as mock_defer:
+    with patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=mock_turn), patch("plugin.chatbot.send_handlers.defer_until_drain_done") as mock_defer:
         panel._execute_agent_backend_effect("query", MagicMock(), "writer")
     assert send_outcome_terminal_display(panel) == "Error"
     mock_defer.assert_called_once()
@@ -1610,31 +1463,24 @@ def test_approval_dialog_submit_false_on_error():
 
     # We will grab the on_approval_required function by mocking _run_unified_worker_drain_loop
     cb_capture = []
+
     def capture_drain(q, run_agent, handler_type, status="starting", on_approval_callback=None, **kwargs):
         cb_capture.append(on_approval_callback)
 
     panel._run_unified_worker_drain_loop = capture_drain
 
-    with patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=MagicMock()), \
-         patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), \
-         patch("plugin.chatbot.send_handlers.get_config", return_value="some_backend"):
-         panel._execute_agent_backend_effect("query", MagicMock(), "writer")
+    with patch("plugin.chatbot.send_handlers.turn_session_or_stop", return_value=MagicMock()), patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter), patch("plugin.chatbot.send_handlers.get_config", return_value="some_backend"):
+        panel._execute_agent_backend_effect("query", MagicMock(), "writer")
 
     cb = cb_capture[0]
-    with patch("plugin.chatbot.send_handlers.show_approval_dialog", side_effect=Exception("UI Error")), \
-         patch("plugin.chatbot.send_handlers.as_bool", return_value=True):
+    with patch("plugin.chatbot.send_handlers.show_approval_dialog", side_effect=Exception("UI Error")), patch("plugin.chatbot.send_handlers.as_bool", return_value=True):
         cb(("approval_required", "desc", "tool", {}, "req_id"))
 
     adapter.submit_approval.assert_called_once_with("req_id", False)
 
 
 def test_tool_error_clearing_mode_flag_runs_session_finished_callback():
-    for mode_val in (
-        CHAT_MODE_LIBRARIAN,
-        CHAT_MODE_BRAINSTORMING,
-        CHAT_MODE_WRITING_PLAN,
-        CHAT_MODE_PPT_MASTER,
-    ):
+    for mode_val in (CHAT_MODE_LIBRARIAN, CHAT_MODE_BRAINSTORMING, CHAT_MODE_WRITING_PLAN, CHAT_MODE_PPT_MASTER):
         panel = DummyChatbotPanel()
         panel._active_mode = mode_val
         panel.sidebar_mode_flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True, include_ppt_master=True)
@@ -1682,8 +1528,7 @@ def test_brainstorming_send_replaces_writing_plan_topic():
     send._mode_topic = "Old Writing Plan Topic"
     send._send_handlers._run_specialized = MagicMock()
 
-    with patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_BRAINSTORMING), \
-         patch("plugin.chatbot.dialogs.get_control_text", return_value="New Brainstorming Query"):
+    with patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_BRAINSTORMING), patch("plugin.chatbot.dialogs.get_control_text", return_value="New Brainstorming Query"):
         send._do_send()
 
     assert send._mode_topic == "New Brainstorming Query"

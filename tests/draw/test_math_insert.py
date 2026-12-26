@@ -7,14 +7,7 @@ from typing import Any
 
 import pytest
 
-from plugin.draw.math_insert import (
-    _DISPLAY_BLOCK_RE,
-    _MAP_ONE_CM,
-    _MAP_ONE_MM,
-    InsertMathDraw,
-    _content_size_hmm,
-    _try_ole_shape_content_size_hmm,
-)
+from plugin.draw.math_insert import _DISPLAY_BLOCK_RE, _MAP_ONE_CM, _MAP_ONE_MM, InsertMathDraw, _content_size_hmm, _try_ole_shape_content_size_hmm
 from plugin.framework.errors import DocumentDisposedError
 from plugin.tests.testing_utils import DisposedException
 from plugin.writer.math.math_mml_convert import MathConversionResult
@@ -80,30 +73,12 @@ def test_positive_awt_size() -> None:
     assert _content_size_hmm(_AwtSize(100, 200)) == (100, 200)
 
 
-@pytest.mark.parametrize(
-    ("width", "height", "map_unit", "expected"),
-    [
-        (1, 2, _MAP_ONE_MM, (100, 200)),
-        (1, 2, _MAP_ONE_CM, (1000, 2000)),
-        (1, 2, 9999, None),
-    ],
-)
+@pytest.mark.parametrize(("width", "height", "map_unit", "expected"), [(1, 2, _MAP_ONE_MM, (100, 200)), (1, 2, _MAP_ONE_CM, (1000, 2000)), (1, 2, 9999, None)])
 def test_content_size_hmm_map_units(width: int, height: int, map_unit: int, expected: tuple[int, int] | None) -> None:
     assert _content_size_hmm(_AwtSize(width, height), map_unit) == expected
 
 
-@pytest.mark.parametrize(
-    ("latex", "expected"),
-    [
-        (r"\intercal", False),
-        (r"x^2", False),
-        (r"\frac{a}{b}", False),
-        (r"\int_0^1", True),
-        (r"\iint", True),
-        (r"\oint", True),
-        (r"\displaystyle x", True),
-    ],
-)
+@pytest.mark.parametrize(("latex", "expected"), [(r"\intercal", False), (r"x^2", False), (r"\frac{a}{b}", False), (r"\int_0^1", True), (r"\iint", True), (r"\oint", True), (r"\displaystyle x", True)])
 def test_latex_is_display_block(latex: str, expected: bool) -> None:
     assert bool(_DISPLAY_BLOCK_RE.search(latex)) is expected
 
@@ -130,20 +105,14 @@ class _FakeDoc:
 def test_insert_math_invalid_page_returns_error(monkeypatch: pytest.MonkeyPatch) -> None:
     from plugin.framework.errors import ToolExecutionError
 
-    monkeypatch.setattr(
-        "plugin.draw.math_insert.convert_latex_to_starmath",
-        lambda *args, **kwargs: MathConversionResult(True, "x", None),
-    )
+    monkeypatch.setattr("plugin.draw.math_insert.convert_latex_to_starmath", lambda *args, **kwargs: MathConversionResult(True, "x", None))
     ctx = SimpleNamespace(doc=_FakeDoc([]), active_page_index=0, ctx=None)
     with pytest.raises(ToolExecutionError, match="Page index 5 out of range."):
         InsertMathDraw().execute(ctx, formula_type="latex", formula="x^2", page=5, x=0, y=0)
 
 
 def test_insert_math_disposal_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "plugin.draw.math_insert.convert_latex_to_starmath",
-        lambda *args, **kwargs: MathConversionResult(True, "x", None),
-    )
+    monkeypatch.setattr("plugin.draw.math_insert.convert_latex_to_starmath", lambda *args, **kwargs: MathConversionResult(True, "x", None))
 
     class _DisposedPages:
         def getCount(self) -> int:

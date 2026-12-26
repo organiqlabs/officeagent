@@ -6,6 +6,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 """Single wire serialization walker for the LibreOffice pickle boundary."""
+
 from __future__ import annotations
 
 import datetime
@@ -19,14 +20,7 @@ from typing import Any
 
 from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, HOST_PICKLE_LEAF_TYPES
 from plugin.scripting.calc_range import CalcRange
-from plugin.scripting.payload_codec import (
-    ForceBinary,
-    child_pack_result,
-    is_numeric_wire_kind,
-    pack_dataframe_envelope,
-    pack_image_envelope,
-    wire_str_key,
-)
+from plugin.scripting.payload_codec import ForceBinary, child_pack_result, is_numeric_wire_kind, pack_dataframe_envelope, pack_image_envelope, wire_str_key
 from plugin.scripting.venv import optional_import
 from plugin.scripting.venv.coerce import EmptyCell, dedupe_column_names, flat_label
 
@@ -96,16 +90,12 @@ def _timedelta64_to_stdlib(value: Any) -> datetime.timedelta | None:
 
     scale = _TD64_US_PER_COUNT.get(unit)
     if scale is None or not isinstance(item, int):
-        raise ValueError(
-            f"numpy.timedelta64 value {value!r} cannot cross the LibreOffice pickle boundary"
-        )
+        raise ValueError(f"numpy.timedelta64 value {value!r} cannot cross the LibreOffice pickle boundary")
     try:
         us = float(item * scale)
         return datetime.timedelta(microseconds=us)
     except OverflowError as err:
-        raise ValueError(
-            f"numpy.timedelta64 value {value!r} cannot cross the LibreOffice pickle boundary"
-        ) from err
+        raise ValueError(f"numpy.timedelta64 value {value!r} cannot cross the LibreOffice pickle boundary") from err
 
 
 def _temporal_cell_to_stdlib(value: Any, pd_mod: Any) -> Any:
@@ -317,12 +307,7 @@ class UnsupportedResultTypeError(ValueError):
     """The result holds a value of a type that has no wire form (an instance, a module, a matplotlib artist)."""
 
 
-def to_wire(
-    obj: Any,
-    *,
-    force: ForceBinary = "auto",
-    image_formats: tuple[str, ...] | None = None,
-) -> Any:
+def to_wire(obj: Any, *, force: ForceBinary = "auto", image_formats: tuple[str, ...] | None = None) -> Any:
     """Convert a Python value to wire-safe format for the LibreOffice pickle boundary.
 
     One recursion, depth-capped at 64, with cycle detection.
@@ -411,10 +396,7 @@ def to_wire(
         if isinstance(val, (dict, list, tuple, set, frozenset)):
             oid = id(val)
             if oid in seen:
-                raise ValueError(
-                    "Result contains a self-referential container and cannot cross "
-                    "the LibreOffice pickle boundary"
-                )
+                raise ValueError("Result contains a self-referential container and cannot cross the LibreOffice pickle boundary")
             seen.add(oid)
             try:
                 if isinstance(val, dict):
@@ -433,9 +415,7 @@ def to_wire(
                         return child_pack_result(rebuilt_list, force=force)
                     return rebuilt_list
                 if isinstance(val, tuple):
-                    rebuilt_tuple = tuple(
-                        _walk(item, depth + 1, is_packing_root=False) for item in val
-                    )
+                    rebuilt_tuple = tuple(_walk(item, depth + 1, is_packing_root=False) for item in val)
                     if is_packing_root and not _tree_blocks_grid_pack(rebuilt_tuple):
                         return child_pack_result(rebuilt_tuple, force=force)
                     return rebuilt_tuple
@@ -485,14 +465,8 @@ def to_wire(
                 return _walk(plain, depth, is_packing_root)
 
         if type(val).__name__ == "clongdouble":
-            raise ValueError(
-                "numpy.clongdouble cannot cross the LibreOffice pickle boundary: "
-                ".item() returns another clongdouble, not a builtin complex"
-            )
-        raise UnsupportedResultTypeError(
-            f"Result type {type(val).__module__}.{type(val).__name__} "
-            "cannot cross the LibreOffice pickle boundary"
-        )
+            raise ValueError("numpy.clongdouble cannot cross the LibreOffice pickle boundary: .item() returns another clongdouble, not a builtin complex")
+        raise UnsupportedResultTypeError(f"Result type {type(val).__module__}.{type(val).__name__} cannot cross the LibreOffice pickle boundary")
 
     def _frame_body(val: Any, depth: int) -> Any:
         """Data of a non-empty DataFrame or Series: packed array when numeric, else an object grid."""
@@ -506,10 +480,7 @@ def to_wire(
             # An extension dtype whose to_numpy or pack fails takes the object grid below.
             log.debug("Fast numeric frame packing failed, falling back to object grid: %s", exc)
         if isinstance(val, pd_mod.DataFrame):
-            grid: list[Any] = [
-                [_temporal_cell_to_stdlib(c, pd_mod) for c in row]
-                for row in val.itertuples(index=False, name=None)
-            ]
+            grid: list[Any] = [[_temporal_cell_to_stdlib(c, pd_mod) for c in row] for row in val.itertuples(index=False, name=None)]
         else:
             grid = [_temporal_cell_to_stdlib(v, pd_mod) for v in val.tolist()]
         return _walk(grid, depth + 1, is_packing_root=True)

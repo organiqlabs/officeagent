@@ -3,13 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-from plugin.doc.compound_undo import (
-    UndoContextLeakError,
-    UndoStepOrRollback,
-    WriterCompoundUndo,
-    commit_or_rollback,
-    undo_titles,
-)
+from plugin.doc.compound_undo import UndoContextLeakError, UndoStepOrRollback, WriterCompoundUndo, commit_or_rollback, undo_titles
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from com.sun.star.beans import PropertyValue
@@ -49,6 +43,7 @@ def test_nested_failure_after_write_defers_to_outer_uno(ctx, doc):
     outer = WriterCompoundUndo(doc, "Outer")
     assert outer.entered
     try:
+
         def insert_and_fail():
             text.insertString(text.getEnd(), "PARTIAL", False)
             raise RuntimeError("boom")
@@ -60,9 +55,7 @@ def test_nested_failure_after_write_defers_to_outer_uno(ctx, doc):
     finally:
         outer.close()
 
-    outcome_outer = commit_or_rollback(
-        doc, "EmptyOutermost", lambda: (_ for _ in ()).throw(RuntimeError("refused"))
-    )
+    outcome_outer = commit_or_rollback(doc, "EmptyOutermost", lambda: (_ for _ in ()).throw(RuntimeError("refused")))
     assert outcome_outer.rolled_back is False
     assert outcome_outer.rollback_failure is None
 
@@ -151,12 +144,8 @@ def _set_undo_steps(ctx, steps):
     pv = PropertyValue()
     pv.Name = "nodepath"
     pv.Value = "/org.openoffice.Office.Common/Undo"
-    prov = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.configuration.ConfigurationProvider", ctx
-    )
-    acc = prov.createInstanceWithArguments(
-        "com.sun.star.configuration.ConfigurationUpdateAccess", (pv,)
-    )
+    prov = ctx.getServiceManager().createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
+    acc = prov.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (pv,))
     old = acc.getPropertyValue("Steps")
     acc.setPropertyValue("Steps", steps)
     acc.commitChanges()

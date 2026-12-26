@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Comment helper tests (list/read paths). No LibreOffice required."""
+
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, call, patch
@@ -20,11 +21,7 @@ def test_read_annotation_falls_back_to_paragraph_context():
     anchor.getString.return_value = ""
     field = MagicMock()
     field.getAnchor.return_value = anchor
-    field.getPropertyValue.side_effect = lambda p: {
-        "Author": "Rev",
-        "Content": "note",
-        "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4),
-    }.get(p, "")
+    field.getPropertyValue.side_effect = lambda p: {"Author": "Rev", "Content": "note", "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4)}.get(p, "")
     doc_svc = MagicMock()
     doc_svc.find_paragraph_for_range.return_value = 7
     labeler = MagicMock()
@@ -41,12 +38,7 @@ def test_comment_scan_tasks_with_prefixes():
     def make_field(content: str, resolved: bool = False):
         f = MagicMock()
         f.supportsService.return_value = True
-        f.getPropertyValue.side_effect = lambda prop: {
-            "Content": content,
-            "Resolved": resolved,
-            "Author": "Reviewer",
-            "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4),
-        }.get(prop, "")
+        f.getPropertyValue.side_effect = lambda prop: {"Content": content, "Resolved": resolved, "Author": "Reviewer", "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4)}.get(prop, "")
         anchor = MagicMock()
         anchor.getString.return_value = "Selected text"
         f.getAnchor.return_value = anchor
@@ -152,6 +144,7 @@ def test_add_comment_errors_when_annotation_does_not_register():
 
 # ---- 4) delete_comment miss is an error ---------------------------------------
 
+
 def test_delete_comment_not_found_is_error():
     from plugin.writer.specialized.comments import CommentDelete
 
@@ -168,11 +161,7 @@ def test_delete_comment_not_found_is_error():
 def _make_comment_field(name: str, parent: str = "", author: str = "", host: Any = None):
     field = MagicMock()
     field.supportsService.return_value = True
-    field.getPropertyValue.side_effect = lambda prop: {
-        "Name": name,
-        "ParentName": parent,
-        "Author": author,
-    }.get(prop, "")
+    field.getPropertyValue.side_effect = lambda prop: {"Name": name, "ParentName": parent, "Author": author}.get(prop, "")
     if host is not None:
         field.getAnchor.return_value.getText.return_value = host
     return field
@@ -191,63 +180,21 @@ def _setup_mock_undo_manager(doc: Any) -> MagicMock:
 @pytest.mark.parametrize(
     "specs, kwargs, removed_indices, expected_extra",
     [
+        pytest.param([("A", "", "AuthorA"), ("B", "A", "AuthorB"), ("C", "B", "AuthorC"), ("D", "", "AuthorD")], {"name": "A"}, [0, 1, 2], {}, id="by_name_removes_thread_chain"),
+        pytest.param([("A", "", "AuthorA"), ("B", "A", "AuthorB"), ("C", "B", "AuthorC"), ("D", "", "AuthorD")], {"name": "B"}, [1, 2], {}, id="by_name_removes_subthread_only"),
+        pytest.param([("A", "", "AuthorA"), ("", "A", "AuthorBlank"), ("E", "", "AuthorE")], {"name": "A"}, [0, 1], {}, id="blank_name_reply_removed_and_other_root_stays"),
+        pytest.param([("Root", "", "Z"), ("Reply", "Root", "Other")], {"author": "Z"}, [0, 1], {"replies_deleted": 1, "message": "Deleted 1 comment and 1 reply by someone else."}, id="by_author_cascades_other_author_replies"),
         pytest.param(
-            [("A", "", "AuthorA"), ("B", "A", "AuthorB"), ("C", "B", "AuthorC"), ("D", "", "AuthorD")],
-            {"name": "A"},
-            [0, 1, 2],
-            {},
-            id="by_name_removes_thread_chain",
-        ),
-        pytest.param(
-            [("A", "", "AuthorA"), ("B", "A", "AuthorB"), ("C", "B", "AuthorC"), ("D", "", "AuthorD")],
-            {"name": "B"},
-            [1, 2],
-            {},
-            id="by_name_removes_subthread_only",
-        ),
-        pytest.param(
-            [("A", "", "AuthorA"), ("", "A", "AuthorBlank"), ("E", "", "AuthorE")],
-            {"name": "A"},
-            [0, 1],
-            {},
-            id="blank_name_reply_removed_and_other_root_stays",
-        ),
-        pytest.param(
-            [("Root", "", "Z"), ("Reply", "Root", "Other")],
-            {"author": "Z"},
-            [0, 1],
-            {"replies_deleted": 1, "message": "Deleted 1 comment and 1 reply by someone else."},
-            id="by_author_cascades_other_author_replies",
-        ),
-        pytest.param(
-            [
-                ("OtherRoot", "", "Other"),
-                ("ZReply", "OtherRoot", "Z"),
-                ("NestedOther", "ZReply", "Bob"),
-                ("ZRoot", "", "Z"),
-                ("ZOwnReply", "ZRoot", "Z"),
-                ("CarolReply", "ZOwnReply", "Carol"),
-            ],
+            [("OtherRoot", "", "Other"), ("ZReply", "OtherRoot", "Z"), ("NestedOther", "ZReply", "Bob"), ("ZRoot", "", "Z"), ("ZOwnReply", "ZRoot", "Z"), ("CarolReply", "ZOwnReply", "Carol")],
             {"author": "Z"},
             [1, 2, 3, 4, 5],
             {"replies_deleted": 2, "message": "Deleted 3 comments and 2 replies by someone else."},
             id="by_author_cascades_nested_replies_keeps_parent_root",
         ),
-        pytest.param(
-            [("A", "", "Other"), ("B", "A", "Z"), ("OtherZ", "", "Z"), ("D", "", "Other")],
-            {"name": "A", "author": "Z"},
-            [0, 1, 2],
-            {},
-            id="name_and_author_union_each_field_once",
-        ),
+        pytest.param([("A", "", "Other"), ("B", "A", "Z"), ("OtherZ", "", "Z"), ("D", "", "Other")], {"name": "A", "author": "Z"}, [0, 1, 2], {}, id="name_and_author_union_each_field_once"),
     ],
 )
-def test_delete_comment_thread_selection(
-    specs: list[tuple[str, str, str]],
-    kwargs: dict[str, str],
-    removed_indices: list[int],
-    expected_extra: dict[str, Any],
-) -> None:
+def test_delete_comment_thread_selection(specs: list[tuple[str, str, str]], kwargs: dict[str, str], removed_indices: list[int], expected_extra: dict[str, Any]) -> None:
     from plugin.writer.specialized.comments import CommentDelete
 
     doc = MagicMock()
@@ -297,9 +244,7 @@ def test_comment_resolve_reply_insert_uses_anchor_host():
     reply_field.getPropertyValue.side_effect = lambda p: reply_text if p == "TextRange" else "ReplyName"
     doc.createInstance.return_value = reply_field
 
-    doc.getTextFields.return_value.createEnumeration.side_effect = (
-        lambda: FakeUnoEnum([field, reply_field]) if inserted[0] else FakeUnoEnum([field])
-    )
+    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([field, reply_field]) if inserted[0] else FakeUnoEnum([field])
 
     ctx = MagicMock(doc=doc)
     with patch("plugin.writer.specialized.comments._set_annotation_date"):
@@ -332,8 +277,7 @@ def test_add_comment_case_sensitive_distinguishes_cased_occurrences():
             return range_insensitive, MatchMode(False, False)
         return (range_exact, MatchMode(True, False)) if text == "the board approved" else (None, MatchMode(False, False))
 
-    with patch("plugin.writer.search_find.find_occurrence_range", side_effect=fake_find), \
-         patch("plugin.writer.specialized.comments._set_annotation_date"):
+    with patch("plugin.writer.search_find.find_occurrence_range", side_effect=fake_find), patch("plugin.writer.specialized.comments._set_annotation_date"):
         doc.getTextFields.return_value = _fields_that_grow()
         res_default = AddComment().execute(ctx, content="note", search="the board approved", author="OfficeAgent", occurrence=0)
         assert res_default["status"] == "ok"
@@ -395,14 +339,7 @@ def test_comments_none_author_and_content_do_not_raise():
 
     field = MagicMock()
     field.supportsService.return_value = True
-    field.getPropertyValue.side_effect = lambda p: {
-        "Author": None,
-        "Content": None,
-        "Name": "c1",
-        "ParentName": None,
-        "Resolved": False,
-        "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4),
-    }.get(p, None)
+    field.getPropertyValue.side_effect = lambda p: {"Author": None, "Content": None, "Name": "c1", "ParentName": None, "Resolved": False, "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4)}.get(p, None)
     anchor = MagicMock()
     anchor.getString.return_value = ""
     anchor.getText.return_value = MagicMock()
@@ -447,43 +384,31 @@ def test_comment_check_stop_whole_value():
     def make_field(author: str, content: str, resolved: bool = False):
         f = MagicMock()
         f.supportsService.return_value = True
-        f.getPropertyValue.side_effect = lambda prop: {
-            "Content": content,
-            "Resolved": resolved,
-            "Author": author,
-        }.get(prop, "")
+        f.getPropertyValue.side_effect = lambda prop: {"Content": content, "Resolved": resolved, "Author": author}.get(prop, "")
         return f
 
     # 1. Nonstop and Stop logging do not trip stop
     doc = MagicMock()
-    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([
-        make_field("MCP-WORKFLOW", "Status: nonstop\nTask: Stop logging"),
-    ])
+    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([make_field("MCP-WORKFLOW", "Status: nonstop\nTask: Stop logging")])
     ctx = MagicMock(doc=doc)
     res = CommentCheckStop().execute(ctx)
     assert res["should_stop"] is False
     assert res["workflow_stop"] is False
 
     # 2. Status: pause trips stop
-    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([
-        make_field("MCP-WORKFLOW", "Status: pause"),
-    ])
+    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([make_field("MCP-WORKFLOW", "Status: pause")])
     res = CommentCheckStop().execute(ctx)
     assert res["should_stop"] is True
     assert res["workflow_stop"] is True
 
     # 3. Bare stop line trips stop
-    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([
-        make_field("MCP-WORKFLOW", "step: 1\nstop"),
-    ])
+    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([make_field("MCP-WORKFLOW", "step: 1\nstop")])
     res = CommentCheckStop().execute(ctx)
     assert res["should_stop"] is True
     assert res["workflow_stop"] is True
 
     # 4. Unresolved STOP now comment sets stop_signals
-    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([
-        make_field("Reviewer", "STOP now please", resolved=False),
-    ])
+    doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum([make_field("Reviewer", "STOP now please", resolved=False)])
     res = CommentCheckStop().execute(ctx)
     assert res["should_stop"] is True
     assert res["workflow_stop"] is False
@@ -500,11 +425,7 @@ def test_read_annotation_unconfirmed_zero_omits_paragraph_index():
     anchor.getText.return_value = text_obj
     field = MagicMock()
     field.getAnchor.return_value = anchor
-    field.getPropertyValue.side_effect = lambda p: {
-        "Author": "User",
-        "Content": "Comment",
-        "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4),
-    }.get(p, "")
+    field.getPropertyValue.side_effect = lambda p: {"Author": "User", "Content": "Comment", "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4)}.get(p, "")
     doc_svc = MagicMock()
     doc_svc.find_paragraph_for_range.return_value = None
 
@@ -519,12 +440,7 @@ def test_read_annotation_unconfirmed_zero_omits_paragraph_index():
 def test_comment_list_isolates_bad_comment():
     field_good = MagicMock()
     field_good.supportsService.return_value = True
-    field_good.getPropertyValue.side_effect = lambda p: {
-        "Author": "Alice",
-        "Content": "Looks good",
-        "Name": "c1",
-        "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4),
-    }.get(p, "")
+    field_good.getPropertyValue.side_effect = lambda p: {"Author": "Alice", "Content": "Looks good", "Name": "c1", "DateTimeValue": SimpleNamespace(Year=2026, Month=1, Day=2, Hours=3, Minutes=4)}.get(p, "")
     anchor_good = MagicMock()
     anchor_good.getString.return_value = "good"
     field_good.getAnchor.return_value = anchor_good
@@ -773,20 +689,13 @@ def test_comment_scan_tasks_reraises_disposal():
 def test_comment_list_paging_and_author_filter_order():
     from plugin.writer.specialized import comments as comments_mod
 
-    fields = [
-        _make_comment_field("n0", author="Bot"),
-        _make_comment_field("n1", author="Other"),
-        _make_comment_field("n2", author="Other"),
-    ]
+    fields = [_make_comment_field("n0", author="Bot"), _make_comment_field("n1", author="Other"), _make_comment_field("n2", author="Other")]
     doc = MagicMock()
     doc.getTextFields.return_value.createEnumeration.side_effect = lambda: FakeUnoEnum(fields)
     ctx = MagicMock(doc=doc)
 
     def _reader(field: Any) -> dict[str, Any]:
-        return {
-            "name": field.getPropertyValue("Name"),
-            "author": field.getPropertyValue("Author"),
-        }
+        return {"name": field.getPropertyValue("Name"), "author": field.getPropertyValue("Author")}
 
     with patch.object(comments_mod, "_annotation_reader", lambda _ctx, *_args: _reader):
         page1 = CommentList().execute(ctx, start_index=0, max_comments=2)

@@ -8,6 +8,7 @@ from com.sun.star.awt import Point, Size
 def _exec_tool(doc, ctx, name, args):
     from plugin.app import get_tools
     from plugin.framework.tool import ToolContext
+
     tctx = ToolContext(doc, ctx, "draw", {}, "test")
     res = get_tools().execute(name, tctx, **args)
     return res
@@ -53,9 +54,7 @@ def test_form_edit_by_name_and_checkbox_state(ctx, doc):
     from plugin.draw.shapes import create_shape
 
     page = bridge.get_active_page()
-    deco = create_shape(
-        doc, page, "com.sun.star.drawing.RectangleShape", Point(200, 200), Size(800, 800), writer=False
-    )
+    deco = create_shape(doc, page, "com.sun.star.drawing.RectangleShape", Point(200, 200), Size(800, 800), writer=False)
     deco.Name = "decoration"
 
     res = _exec_tool(doc, ctx, "form_create_control", {"control": "checkbox", "name": "MyCheck", "label": "Agree"})
@@ -100,33 +99,13 @@ def test_fill_draw_fields_happy_and_miss(ctx, doc):
         page_idx = 0
 
     page = doc.getDrawPages().getByIndex(page_idx)
-    _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "text",
-        "x": 500, "y": 3000, "width": 3500, "height": 800,
-        "text": "Lot:",
-        "name": "lbl_lot",
-        "page": page_idx,
-    })
-    created_lot = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "text",
-        "x": 4500, "y": 3000, "width": 5000, "height": 800,
-        "text": "",
-        "name": "fld_lot",
-        "page": page_idx,
-    })
+    _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "text", "x": 500, "y": 3000, "width": 3500, "height": 800, "text": "Lot:", "name": "lbl_lot", "page": page_idx})
+    created_lot = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "text", "x": 4500, "y": 3000, "width": 5000, "height": 800, "text": "", "name": "fld_lot", "page": page_idx})
     assert created_lot["status"] == "ok", f"create fld_lot: {created_lot!r}"
     # Keep the target shape wrapper alive across shape_fill_fields so SdrObject::getUnoShape reuses it.
     lot_shape = settled_shape(page, created_lot["index"])
 
-    res = _exec_tool(doc, ctx, "shape_fill_fields", {
-        "page": page_idx,
-        "fields": [
-            {"name": "fld_lot", "value": "LOT-42"},
-            {"name": "no_such_field", "value": "x"},
-        ],
-    })
+    res = _exec_tool(doc, ctx, "shape_fill_fields", {"page": page_idx, "fields": [{"name": "fld_lot", "value": "LOT-42"}, {"name": "no_such_field", "value": "x"}]})
     assert res["status"] == "partial", f"expected partial: {res}"
     assert res["ok_count"] == 1
     assert res["fail_count"] == 1
@@ -143,12 +122,7 @@ def test_fill_draw_fields_happy_and_miss(ctx, doc):
 def test_form_create_unknown_control_removes_whole_batch(ctx, doc):
     """A failed Draw batch removes added controls and undoes the form insert."""
     undo_before = doc.getUndoManager().getAllUndoActionTitles()
-    res = _exec_tool(doc, ctx, "form_create", {
-        "fields": [
-            {"control": "text", "name": "ok1"},
-            {"control": "bogus", "name": "bad"},
-        ],
-    })
+    res = _exec_tool(doc, ctx, "form_create", {"fields": [{"control": "text", "name": "ok1"}, {"control": "bogus", "name": "bad"}]})
     assert res["status"] == "error", res
     assert "whole batch was undone" in res["message"], res["message"]
 
@@ -161,12 +135,7 @@ def test_form_create_unknown_control_removes_whole_batch(ctx, doc):
     assert page.Forms.getCount() == 0
     assert doc.getUndoManager().getAllUndoActionTitles() == undo_before
 
-    retry = _exec_tool(doc, ctx, "form_create", {
-        "fields": [
-            {"control": "text", "name": "ok1"},
-            {"control": "text", "name": "ok2"},
-        ],
-    })
+    retry = _exec_tool(doc, ctx, "form_create", {"fields": [{"control": "text", "name": "ok1"}, {"control": "text", "name": "ok2"}]})
     assert retry["status"] == "ok", retry
     listed_after = _exec_tool(doc, ctx, "form_list_controls", {})
     assert listed_after["status"] == "ok", listed_after
@@ -181,10 +150,7 @@ def test_form_generate_field_error_removes_labels(ctx, doc):
     from plugin.writer.specialized.forms import FormGenerate
 
     tctx = ToolContext(doc, ctx, "draw", {}, "test")
-    res = FormGenerate()._process_form_content(
-        tctx,
-        "<p>Name:</p>{FIELD:control='text',name='nm'}{FIELD:control='nope',name='x'}",
-    )
+    res = FormGenerate()._process_form_content(tctx, "<p>Name:</p>{FIELD:control='text',name='nm'}{FIELD:control='nope',name='x'}")
     assert res["status"] == "error", res
 
     page = doc.getDrawPages().getByIndex(0)

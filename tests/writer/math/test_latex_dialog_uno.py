@@ -37,9 +37,7 @@ def _first_math_formula(doc: Any) -> str:
 @with_native_doc("writer")
 def test_insert_latex_math_dialog_success(ctx: Any, doc: Any) -> None:
     latex_input = r"a^2 + b^2 = c^2"
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(latex_input, True)):
+    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(latex_input, True)):
         # Call the dialog insertion entry point
         insert_latex_math_dialog(ctx)
 
@@ -63,9 +61,7 @@ def test_insert_latex_math_dialog_success(ctx: Any, doc: Any) -> None:
 @with_native_doc("writer")
 def test_insert_latex_math_dialog_cancelled(ctx: Any, doc: Any) -> None:
     initial_count = _embed_count(doc)
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=None):
+    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=None):
         insert_latex_math_dialog(ctx)
         # Verify no new formula was embedded
         assert _embed_count(doc) == initial_count
@@ -75,10 +71,7 @@ def test_insert_latex_math_dialog_cancelled(ctx: Any, doc: Any) -> None:
 @with_native_doc("writer")
 def test_insert_latex_math_dialog_non_writer_fails(ctx: Any, doc: Any) -> None:
     # Patch is_writer to return False, simulating a spreadsheet or drawing document
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.is_writer", return_value=False), \
-         patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
-
+    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), patch("plugin.writer.math.latex_dialog.is_writer", return_value=False), patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
         insert_latex_math_dialog(ctx)
 
         # Verify an error msgbox was shown
@@ -91,11 +84,12 @@ def test_insert_latex_math_dialog_monaco_success(ctx: Any, doc: Any) -> None:
     mock_exe = "mock_python"
     latex_input = r"E = m c^2"
 
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(mock_exe, True)), \
-         patch("plugin.writer.math.latex_dialog.launch_monaco_editor") as mock_launch, \
-         patch("plugin.writer.math.latex_dialog.save") as mock_set_config:
-
+    with (
+        patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc),
+        patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(mock_exe, True)),
+        patch("plugin.writer.math.latex_dialog.launch_monaco_editor") as mock_launch,
+        patch("plugin.writer.math.latex_dialog.save") as mock_set_config,
+    ):
         insert_latex_math_dialog(ctx)
 
         # Verify launch_monaco_editor was called with the correct options
@@ -124,11 +118,13 @@ def test_insert_latex_math_dialog_monaco_success(ctx: Any, doc: Any) -> None:
 @with_native_doc("writer")
 def test_insert_latex_math_dialog_multi_select_refuses(ctx: Any, doc: Any) -> None:
     initial_count = _embed_count(doc)
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[object(), object()]), \
-         patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox, \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog") as mock_dlg, \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)):
+    with (
+        patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc),
+        patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[object(), object()]),
+        patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox,
+        patch("plugin.writer.math.latex_dialog.show_latex_input_dialog") as mock_dlg,
+        patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)),
+    ):
         insert_latex_math_dialog(ctx)
         mock_dlg.assert_not_called()
         mock_msgbox.assert_called_once()
@@ -169,10 +165,12 @@ def test_insert_latex_dialog_update_path_does_not_add_embed(ctx: Any, doc: Any) 
     embed = eo.getByName(name)
 
     latex_input = r"x + y"
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), \
-         patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]), \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(latex_input, False)):
+    with (
+        patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc),
+        patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)),
+        patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]),
+        patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(latex_input, False)),
+    ):
         insert_latex_math_dialog(ctx)
 
     assert _embed_count(doc) == 1
@@ -197,12 +195,14 @@ def test_prefill_failed_export_cancels_without_corrupting_formula(ctx: Any, doc:
 
     save({"last_latex_input": "previous_session_latex"})
     save({"last_latex_display_block": False})  # earlier tests can leave True
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), \
-         patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]), \
-         patch("plugin.writer.math.math_mml_export.convert_starmath_to_latex", return_value=MathExportResult(False, None, "err")), \
-         patch("plugin.writer.math.latex_dialog.msgbox"), \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=None) as mock_dlg:
+    with (
+        patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc),
+        patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)),
+        patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]),
+        patch("plugin.writer.math.math_mml_export.convert_starmath_to_latex", return_value=MathExportResult(False, None, "err")),
+        patch("plugin.writer.math.latex_dialog.msgbox"),
+        patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=None) as mock_dlg,
+    ):
         insert_latex_math_dialog(ctx)
         mock_dlg.assert_called_once_with(ctx, initial_text="", initial_display=False, update=True)
 
@@ -225,10 +225,12 @@ def test_update_formula_with_display_block_leaves_config_unchanged(ctx: Any, doc
     embed = eo.getByName(name)
 
     save({"last_latex_display_block": False})
-    with patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc), \
-         patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)), \
-         patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]), \
-         patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(r"x + y", True)):
+    with (
+        patch("plugin.writer.math.latex_dialog.get_active_document", return_value=doc),
+        patch("plugin.writer.math.latex_dialog.monaco_editor_available", return_value=(None, False)),
+        patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]),
+        patch("plugin.writer.math.latex_dialog.show_latex_input_dialog", return_value=(r"x + y", True)),
+    ):
         insert_latex_math_dialog(ctx)
 
     assert _embed_count(doc) == 1

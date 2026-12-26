@@ -12,10 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from plugin.calc.spreadsheet_import.ingest import (
-    classify_cell,
-    ingest_from_arrays,
-)
+from plugin.calc.spreadsheet_import.ingest import classify_cell, ingest_from_arrays
+
 _FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "spreadsheet_import_corpus" / "simple_budget_snapshot.json"
 
 
@@ -26,18 +24,13 @@ def test_classify_empty():
     assert formula is None
 
 
-@pytest.mark.parametrize(
-    "value_2, expected",
-    [
-        pytest.param(42.0, 42.0, id="test_classify_constant_number"),
-        pytest.param("hello", "hello", id="test_classify_constant_text"),
-    ],
-)
+@pytest.mark.parametrize("value_2, expected", [pytest.param(42.0, 42.0, id="test_classify_constant_number"), pytest.param("hello", "hello", id="test_classify_constant_text")])
 def test_classify_constant_number(value_2, expected):
     cell_type, value, formula = classify_cell(value_2, "")
     assert cell_type == "constant"
     assert value == expected
     assert formula is None
+
 
 def test_classify_text_that_starts_with_equals_is_a_constant():
     # A text cell "=SUM(1;2)" reads the same in getFormulaArray and getDataArray (LibreOffice 26.8);
@@ -74,6 +67,7 @@ def test_classify_py_formula(value, value_2, expected, expected_2):
     assert cell_type == expected
     assert formula == expected_2
 
+
 def test_classify_error_display():
     cell_type, value, formula = classify_cell("#DIV/0!", "=A1/0")
     assert cell_type == "error"
@@ -92,54 +86,20 @@ def test_classify_error_display():
 
 
 def test_ingest_precedents_extraction_and_scope():
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[1.0, 2.0, 3.0, 0.0]],
-        formula_array=[["", "", "", "=SUM($A$1:B1)+C1"]],
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[1.0, 2.0, 3.0, 0.0]], formula_array=[["", "", "", "=SUM($A$1:B1)+C1"]])
     assert model.cells["D1"].precedents == ["A1", "B1", "C1"]
 
-    model2 = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[1.0, 2.0, 0.0]],
-        formula_array=[["", "", "=A1+B1+Z9+A1"]],
-    )
+    model2 = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[1.0, 2.0, 0.0]], formula_array=[["", "", "=A1+B1+Z9+A1"]])
     assert model2.cells["C1"].precedents == ["A1", "B1"]
 
-    model3 = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[0.0]],
-        formula_array=[["=A1+1"]],
-    )
+    model3 = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[0.0]], formula_array=[["=A1+1"]])
     assert model3.cells["A1"].precedents == []
 
 
 def test_ingest_golden_budget_grid():
-    data = [
-        ["Item", "Amount", "Tax", "Total"],
-        ["Rent", 1000.0, 0.1, 1100.0],
-        ["Food", 300.0, 0.1, 330.0],
-        ["", 1300.0, "", 1430.0],
-    ]
-    formulas = [
-        ["", "", "", ""],
-        ["", "", "=B2*0.1", "=B2+C2"],
-        ["", "", "=B3*0.1", "=B3+C3"],
-        ["", "=SUM(B2:B3)", "", "=SUM(D2:D3)"],
-    ]
-    model = ingest_from_arrays(
-        sheet_name="Budget",
-        start_col=0,
-        start_row=0,
-        data_array=data,
-        formula_array=formulas,
-    )
+    data = [["Item", "Amount", "Tax", "Total"], ["Rent", 1000.0, 0.1, 1100.0], ["Food", 300.0, 0.1, 330.0], ["", 1300.0, "", 1430.0]]
+    formulas = [["", "", "", ""], ["", "", "=B2*0.1", "=B2+C2"], ["", "", "=B3*0.1", "=B3+C3"], ["", "=SUM(B2:B3)", "", "=SUM(D2:D3)"]]
+    model = ingest_from_arrays(sheet_name="Budget", start_col=0, start_row=0, data_array=data, formula_array=formulas)
     assert model.used_range == "A1:D4"
     assert model.cells["B2"].type == "constant"
     assert model.cells["C2"].type == "formula"
@@ -150,53 +110,21 @@ def test_ingest_golden_budget_grid():
 def test_ingest_precedents_exclude_out_of_scope():
     data = [[1.0, 2.0]]
     formulas = [["=Z99+A1", ""]]
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=data,
-        formula_array=formulas,
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=data, formula_array=formulas)
     assert model.cells["A1"].precedents == []
 
 
 def test_fixture_simple_budget_snapshot():
     raw = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
-    model = ingest_from_arrays(
-        sheet_name=raw["sheet_name"],
-        start_col=raw["start_col"],
-        start_row=raw["start_row"],
-        data_array=raw["data_array"],
-        formula_array=raw["formula_array"],
-    )
+    model = ingest_from_arrays(sheet_name=raw["sheet_name"], start_col=raw["start_col"], start_row=raw["start_row"], data_array=raw["data_array"], formula_array=raw["formula_array"])
     for addr, expected_type in raw["expected_types"].items():
         assert model.cells[addr].type == expected_type
 
 
 def test_ingest_precedents_skip_other_sheets_and_text():
-    formulas = [
-        [
-            "=Sheet2.A1+B1",
-            "='My Sheet'.A1:B2+C1",
-            "=$S.A1",
-            "=S.A1:B2",
-            '=IF(A1>0;"B1";"")',
-            '="say ""C3"""&D1',
-            "=NETWORKDAYS.INTL(A1;B1)",
-            "=F.DIST(A1;2;3)",
-            "=SUM(Sheet2.A1:Sheet2.B3)+E1",
-            "=Données.A1+B1",
-            "=$'O''Brien'.A1+A1",
-        ]
-    ]
+    formulas = [["=Sheet2.A1+B1", "='My Sheet'.A1:B2+C1", "=$S.A1", "=S.A1:B2", '=IF(A1>0;"B1";"")', '="say ""C3"""&D1', "=NETWORKDAYS.INTL(A1;B1)", "=F.DIST(A1;2;3)", "=SUM(Sheet2.A1:Sheet2.B3)+E1", "=Données.A1+B1", "=$'O''Brien'.A1+A1"]]
     data = [[0.0] * len(formulas[0])]
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=data,
-        formula_array=formulas,
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=data, formula_array=formulas)
     assert model.cells["A1"].precedents == ["B1"]
     assert model.cells["B1"].precedents == ["C1"]
     assert model.cells["C1"].precedents == ["A1"]
@@ -210,13 +138,7 @@ def test_ingest_precedents_skip_other_sheets_and_text():
     assert model.cells["K1"].precedents == ["A1"]
 
     # Two cells pointing at each other's addresses on another sheet must not form a circular group.
-    model_cross = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[0.0, 0.0]],
-        formula_array=[["=Sheet2.B1", "=Sheet2.A1"]],
-    )
+    model_cross = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[0.0, 0.0]], formula_array=[["=Sheet2.B1", "=Sheet2.A1"]])
     assert model_cross.circular_groups == []
 
 
@@ -227,13 +149,7 @@ def test_ingest_performance_100k_cells():
     formulas = [["" for _ in range(cols)] for _ in range(rows)]
     formulas[0][0] = "=SUM(A2:A5000)"
     t0 = time.perf_counter()
-    model = ingest_from_arrays(
-        sheet_name="Perf",
-        start_col=0,
-        start_row=0,
-        data_array=data,
-        formula_array=formulas,
-    )
+    model = ingest_from_arrays(sheet_name="Perf", start_col=0, start_row=0, data_array=data, formula_array=formulas)
     elapsed = time.perf_counter() - t0
     assert len(model.cells) == rows * cols
     assert elapsed < 2.0, f"ingest took {elapsed:.2f}s"

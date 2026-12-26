@@ -41,12 +41,7 @@ def test_format_error_result():
 def test_tabular_egress_shared_forecast_label():
     from plugin.calc.tabular_egress import format_tabular_helper_for_calc
 
-    grid = format_tabular_helper_for_calc(
-        {"status": "error", "code": "X", "message": "bad"},
-        domain_label="Forecast",
-        default_helper="forecast",
-        failed_message="Forecast failed.",
-    )
+    grid = format_tabular_helper_for_calc({"status": "error", "code": "X", "message": "bad"}, domain_label="Forecast", default_helper="forecast", failed_message="Forecast failed.")
     assert grid[0][0].startswith("Forecast error")
 
 
@@ -57,15 +52,7 @@ def test_format_describe_data_shape():
         "context": {"range_a1": "Sheet1.A1:C10"},
         "metrics": {"row_count": 10, "column_count": 3},
         "flags": ["missing_values_in_A"],
-        "tables": [
-            {
-                "name": "columns",
-                "columns": ["col", "dtype"],
-                "rows": [["Sales", "float64"], ["Region", "object"]],
-                "truncated": False,
-                "total_rows": 2,
-            }
-        ],
+        "tables": [{"name": "columns", "columns": ["col", "dtype"], "rows": [["Sales", "float64"], ["Region", "object"]], "truncated": False, "total_rows": 2}],
         "metadata": {"n_rows": 10, "numeric_cols": ["Sales"]},
     }
     grid = format_analysis_for_calc(result)

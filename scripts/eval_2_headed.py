@@ -96,6 +96,7 @@ Usage:
   .venv/bin/python scripts/eval_2_headed.py --task draw-primary --score path/to/final_drawing.odg
   .venv/bin/python scripts/eval_2_headed.py --task python-shapes-flag --score path/to/runs/<stamp>/
 """
+
 from __future__ import annotations
 
 import argparse
@@ -181,10 +182,7 @@ GMP_FILLABLE_FIELDS: tuple[tuple[str, str], ...] = (
     ("fld_risk_comments", "Risk Assessment Comments"),
 )
 _FIXTURE_ODS = _AFC_DIR / "fixtures" / POPULATION_ODS_NAME
-_FIXTURE_CANDIDATES = (
-    _FIXTURE_ODS,
-    _AFC_DIR / "fixtures" / "Population v2.xlsx",
-)
+_FIXTURE_CANDIDATES = (_FIXTURE_ODS, _AFC_DIR / "fixtures" / "Population v2.xlsx")
 _TENANT_LETTER_ODT = _TENANT_DIR / "fixtures" / LETTER_ODT_NAME
 _TENANT_SURVEY_XLSX = _TENANT_DIR / "fixtures" / SURVEY_XLSX_NAME
 _CADAVER_BUDGET_XLSX = _CADAVER_DIR / "fixtures" / CADAVER_BUDGET_XLSX_NAME
@@ -221,25 +219,10 @@ TASK_REVERSE = "reverse-tenant"
 TASK_LONG = "long-writer-pack"
 TASK_DRAW = "draw-primary"
 TASK_PYTHON_SHAPES = "python-shapes-flag"
-TASK_CHOICES = (
-    TASK_AFC,
-    TASK_TENANT,
-    TASK_CADAVER,
-    TASK_GMP,
-    TASK_WRITER_CALC,
-    TASK_CALC_PRIMARY,
-    TASK_REVERSE,
-    TASK_LONG,
-    TASK_DRAW,
-    TASK_PYTHON_SHAPES,
-)
+TASK_CHOICES = (TASK_AFC, TASK_TENANT, TASK_CADAVER, TASK_GMP, TASK_WRITER_CALC, TASK_CALC_PRIMARY, TASK_REVERSE, TASK_LONG, TASK_DRAW, TASK_PYTHON_SHAPES)
 
 
-def build_eval_subprocess_env(
-    rounds: int,
-    max_tokens: int = EVAL_2_CHAT_MAX_TOKENS,
-    base_env: Mapping[str, str] | None = None,
-) -> dict[str, str]:
+def build_eval_subprocess_env(rounds: int, max_tokens: int = EVAL_2_CHAT_MAX_TOKENS, base_env: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return a copy of the environment with eval-2 overrides for soffice."""
     env = dict(os.environ if base_env is None else base_env)
     env[ENV_MAX_TOOL_ROUNDS] = str(rounds)
@@ -258,10 +241,7 @@ def find_afc_population_ods() -> Path:
     """Population ODS only. XLSX stay in fixtures/ (sibling, researchable)."""
     if _FIXTURE_ODS.is_file():
         return _FIXTURE_ODS
-    raise FileNotFoundError(
-        f"Missing {_FIXTURE_ODS}. Convert the xlsx fixture with "
-        "soffice --convert-to ods; do not open fixtures/ (siblings leak)."
-    )
+    raise FileNotFoundError(f"Missing {_FIXTURE_ODS}. Convert the xlsx fixture with soffice --convert-to ods; do not open fixtures/ (siblings leak).")
 
 
 def task_max_tool_rounds(task: str) -> int:
@@ -275,18 +255,7 @@ def task_max_tool_rounds(task: str) -> int:
 
 def task_doc_dir(task: str) -> Path:
     """Task folder under docs/eval/eval-2/ (holds fixtures/ + runs/)."""
-    return {
-        TASK_AFC: _AFC_DIR,
-        TASK_TENANT: _TENANT_DIR,
-        TASK_CADAVER: _CADAVER_DIR,
-        TASK_GMP: _GMP_DIR,
-        TASK_WRITER_CALC: _FLOORSTAND_DIR,
-        TASK_CALC_PRIMARY: _CALC_PRIMARY_DIR,
-        TASK_REVERSE: _REVERSE_DIR,
-        TASK_LONG: _LONG_DIR,
-        TASK_DRAW: _DRAW_DIR,
-        TASK_PYTHON_SHAPES: _PYTHON_SHAPES_DIR,
-    }[task]
+    return {TASK_AFC: _AFC_DIR, TASK_TENANT: _TENANT_DIR, TASK_CADAVER: _CADAVER_DIR, TASK_GMP: _GMP_DIR, TASK_WRITER_CALC: _FLOORSTAND_DIR, TASK_CALC_PRIMARY: _CALC_PRIMARY_DIR, TASK_REVERSE: _REVERSE_DIR, TASK_LONG: _LONG_DIR, TASK_DRAW: _DRAW_DIR, TASK_PYTHON_SHAPES: _PYTHON_SHAPES_DIR}[task]
 
 
 def default_eval2_run_dir(task: str, *, now: datetime | None = None) -> Path:
@@ -318,18 +287,7 @@ def default_eval2_trial_dir(task: str = TASK_AFC) -> Path:
 
 
 def _task_dirs() -> tuple[Path, ...]:
-    return (
-        _AFC_DIR.resolve(),
-        _TENANT_DIR.resolve(),
-        _CADAVER_DIR.resolve(),
-        _GMP_DIR.resolve(),
-        _FLOORSTAND_DIR.resolve(),
-        _CALC_PRIMARY_DIR.resolve(),
-        _REVERSE_DIR.resolve(),
-        _LONG_DIR.resolve(),
-        _DRAW_DIR.resolve(),
-        _PYTHON_SHAPES_DIR.resolve(),
-    )
+    return (_AFC_DIR.resolve(), _TENANT_DIR.resolve(), _CADAVER_DIR.resolve(), _GMP_DIR.resolve(), _FLOORSTAND_DIR.resolve(), _CALC_PRIMARY_DIR.resolve(), _REVERSE_DIR.resolve(), _LONG_DIR.resolve(), _DRAW_DIR.resolve(), _PYTHON_SHAPES_DIR.resolve())
 
 
 def _is_protected_trial_dest(dest_dir: Path, source: Path) -> bool:
@@ -398,23 +356,14 @@ def write_blank_calc_ods(path: Path) -> Path:
 """
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.spreadsheet",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet", compress_type=zipfile.ZIP_STORED)
         zf.writestr("META-INF/manifest.xml", manifest)
         zf.writestr("content.xml", content)
     return path
 
 
 def _xml_escape(text: str) -> str:
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def write_gmp_change_control_odg(path: Path) -> Path:
@@ -423,31 +372,12 @@ def write_gmp_change_control_odg(path: Path) -> Path:
     Not the gold PDF. Empty ``fld_*`` frames are shape_fill_fields targets.
     """
     frames: list[str] = []
-    frames.append(
-        '<draw:frame draw:name="lbl_form_header" svg:x="1cm" svg:y="0.4cm" '
-        'svg:width="19cm" svg:height="1.1cm"><draw:text-box>'
-        "<text:p>Change Control Tracking Form (Form-920 stand-in)</text:p>"
-        "</draw:text-box></draw:frame>"
-    )
+    frames.append('<draw:frame draw:name="lbl_form_header" svg:x="1cm" svg:y="0.4cm" svg:width="19cm" svg:height="1.1cm"><draw:text-box><text:p>Change Control Tracking Form (Form-920 stand-in)</text:p></draw:text-box></draw:frame>')
     y = 1.8
     for name, label in GMP_FILLABLE_FIELDS:
-        tall = 2.2 if name in {
-            "fld_current_situation",
-            "fld_proposed_situation",
-            "fld_justification",
-            "fld_risk_comments",
-        } else 1.1
-        frames.append(
-            f'<draw:frame draw:name="lbl_{name}" svg:x="1cm" svg:y="{y:.1f}cm" '
-            f'svg:width="6.4cm" svg:height="{tall:.1f}cm"><draw:text-box>'
-            f"<text:p>{_xml_escape(label)}</text:p>"
-            "</draw:text-box></draw:frame>"
-        )
-        frames.append(
-            f'<draw:frame draw:name="{_xml_escape(name)}" svg:x="7.6cm" '
-            f'svg:y="{y:.1f}cm" svg:width="12.4cm" svg:height="{tall:.1f}cm">'
-            "<draw:text-box><text:p/></draw:text-box></draw:frame>"
-        )
+        tall = 2.2 if name in {"fld_current_situation", "fld_proposed_situation", "fld_justification", "fld_risk_comments"} else 1.1
+        frames.append(f'<draw:frame draw:name="lbl_{name}" svg:x="1cm" svg:y="{y:.1f}cm" svg:width="6.4cm" svg:height="{tall:.1f}cm"><draw:text-box><text:p>{_xml_escape(label)}</text:p></draw:text-box></draw:frame>')
+        frames.append(f'<draw:frame draw:name="{_xml_escape(name)}" svg:x="7.6cm" svg:y="{y:.1f}cm" svg:width="12.4cm" svg:height="{tall:.1f}cm"><draw:text-box><text:p/></draw:text-box></draw:frame>')
         y += tall + 0.25
     content = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -458,9 +388,7 @@ def write_gmp_change_control_odg(path: Path) -> Path:
         'office:version="1.2">\n'
         " <office:automatic-styles/>\n"
         " <office:body><office:drawing>"
-        '<draw:page draw:name="ChangeControl" draw:master-page-name="Standard">'
-        + "".join(frames)
-        + "</draw:page></office:drawing></office:body>\n"
+        '<draw:page draw:name="ChangeControl" draw:master-page-name="Standard">' + "".join(frames) + "</draw:page></office:drawing></office:body>\n"
         "</office:document-content>\n"
     )
     styles = (
@@ -486,11 +414,7 @@ def write_gmp_change_control_odg(path: Path) -> Path:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.graphics",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.graphics", compress_type=zipfile.ZIP_STORED)
         zf.writestr("META-INF/manifest.xml", manifest)
         zf.writestr("styles.xml", styles)
         zf.writestr("content.xml", content)
@@ -508,9 +432,7 @@ def _write_odg_zip(path: Path, *, page_name: str, body_inner: str) -> Path:
         'office:version="1.2">\n'
         " <office:automatic-styles/>\n"
         " <office:body><office:drawing>"
-        f'<draw:page draw:name="{_xml_escape(page_name)}" draw:master-page-name="Standard">'
-        + body_inner
-        + "</draw:page></office:drawing></office:body>\n"
+        f'<draw:page draw:name="{_xml_escape(page_name)}" draw:master-page-name="Standard">' + body_inner + "</draw:page></office:drawing></office:body>\n"
         "</office:document-content>\n"
     )
     styles = (
@@ -536,11 +458,7 @@ def _write_odg_zip(path: Path, *, page_name: str, body_inner: str) -> Path:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.graphics",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.graphics", compress_type=zipfile.ZIP_STORED)
         zf.writestr("META-INF/manifest.xml", manifest)
         zf.writestr("styles.xml", styles)
         zf.writestr("content.xml", content)
@@ -553,12 +471,7 @@ def write_draw_primary_odg(path: Path) -> Path:
     Title-only husk so headed fill/build starts from a real ``.odg``.
     Process steps stay empty — the model builds labeled shapes here.
     """
-    title = (
-        '<draw:frame draw:name="title" svg:x="1cm" svg:y="0.4cm" '
-        'svg:width="26cm" svg:height="1.2cm"><draw:text-box>'
-        "<text:p>Process Flow Map</text:p>"
-        "</draw:text-box></draw:frame>"
-    )
+    title = '<draw:frame draw:name="title" svg:x="1cm" svg:y="0.4cm" svg:width="26cm" svg:height="1.2cm"><draw:text-box><text:p>Process Flow Map</text:p></draw:text-box></draw:frame>'
     return _write_odg_zip(path, page_name="ProcessFlow", body_inner=title)
 
 
@@ -597,11 +510,7 @@ def write_floorstand_budget_ods(path: Path) -> Path:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.spreadsheet",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet", compress_type=zipfile.ZIP_STORED)
         zf.writestr("META-INF/manifest.xml", manifest)
         zf.writestr("content.xml", content)
     return path
@@ -616,10 +525,7 @@ def stage_clean_trial_files(sources: list[Path], dest_dir: Path, *, label: str) 
         if not source.is_file():
             raise FileNotFoundError(f"{label} fixture not found: {source}")
         if _is_protected_trial_dest(dest_dir, source):
-            raise ValueError(
-                f"refusing to stage into protected path {dest_dir} "
-                "(task tree, fixture folder, or filesystem/temp root)"
-            )
+            raise ValueError(f"refusing to stage into protected path {dest_dir} (task tree, fixture folder, or filesystem/temp root)")
         resolved.append(source)
     _wipe_dir(dest_dir)
     copied: list[Path] = []
@@ -642,10 +548,7 @@ def stage_clean_trial_ods(source: Path, dest_dir: Path) -> Path:
 
 def find_tenant_fixtures() -> tuple[Path, Path]:
     if not _TENANT_LETTER_ODT.is_file():
-        raise FileNotFoundError(
-            f"Missing {_TENANT_LETTER_ODT}. Convert the letter fixture; "
-            "do not open fixtures/ (siblings leak)."
-        )
+        raise FileNotFoundError(f"Missing {_TENANT_LETTER_ODT}. Convert the letter fixture; do not open fixtures/ (siblings leak).")
     if not _TENANT_SURVEY_XLSX.is_file():
         raise FileNotFoundError(f"Missing {_TENANT_SURVEY_XLSX}")
     return _TENANT_LETTER_ODT, _TENANT_SURVEY_XLSX
@@ -660,10 +563,7 @@ def stage_tenant_trial(dest_dir: Path) -> Path:
 
 def find_cadaver_budget() -> Path:
     if not _CADAVER_BUDGET_XLSX.is_file():
-        raise FileNotFoundError(
-            f"Missing {_CADAVER_BUDGET_XLSX}. Convert the budget fixture; "
-            "do not open fixtures/ (siblings leak)."
-        )
+        raise FileNotFoundError(f"Missing {_CADAVER_BUDGET_XLSX}. Convert the budget fixture; do not open fixtures/ (siblings leak).")
     return _CADAVER_BUDGET_XLSX
 
 
@@ -679,14 +579,9 @@ def find_gmp_fixtures() -> tuple[Path, Path, Path]:
     if not _GMP_COA_PDF.is_file():
         raise FileNotFoundError(f"Missing {_GMP_COA_PDF}")
     if not _GMP_SPEC_ODT.is_file():
-        raise FileNotFoundError(
-            f"Missing {_GMP_SPEC_ODT}. Convert the spec fixture; "
-            "do not open fixtures/ (siblings leak)."
-        )
+        raise FileNotFoundError(f"Missing {_GMP_SPEC_ODT}. Convert the spec fixture; do not open fixtures/ (siblings leak).")
     if not _GMP_FORM_ODG.is_file():
-        raise FileNotFoundError(
-            f"Missing {_GMP_FORM_ODG}. Rebuild with write_gmp_change_control_odg."
-        )
+        raise FileNotFoundError(f"Missing {_GMP_FORM_ODG}. Rebuild with write_gmp_change_control_odg.")
     return _GMP_COA_PDF, _GMP_SPEC_ODT, _GMP_FORM_ODG
 
 
@@ -701,24 +596,14 @@ def stage_gmp_trial(dest_dir: Path) -> tuple[Path, Path]:
 def find_floorstand_fixtures() -> tuple[Path, Path, Path, Path]:
     """Email trail + two store lists + budget scaffold. Gold xlsx is not staged."""
     if not _FLOORSTAND_EMAIL_TRAIL_ODT.is_file():
-        raise FileNotFoundError(
-            f"Missing {_FLOORSTAND_EMAIL_TRAIL_ODT}. Convert the email trail; "
-            "do not open fixtures/ (siblings leak)."
-        )
+        raise FileNotFoundError(f"Missing {_FLOORSTAND_EMAIL_TRAIL_ODT}. Convert the email trail; do not open fixtures/ (siblings leak).")
     if not _FLOORSTAND_ORIG_ODS.is_file():
         raise FileNotFoundError(f"Missing {_FLOORSTAND_ORIG_ODS}")
     if not _FLOORSTAND_MATRIX_ODS.is_file():
         raise FileNotFoundError(f"Missing {_FLOORSTAND_MATRIX_ODS}")
     if not _FLOORSTAND_BUDGET_ODS.is_file():
-        raise FileNotFoundError(
-            f"Missing {_FLOORSTAND_BUDGET_ODS}. Rebuild with write_floorstand_budget_ods."
-        )
-    return (
-        _FLOORSTAND_EMAIL_TRAIL_ODT,
-        _FLOORSTAND_ORIG_ODS,
-        _FLOORSTAND_MATRIX_ODS,
-        _FLOORSTAND_BUDGET_ODS,
-    )
+        raise FileNotFoundError(f"Missing {_FLOORSTAND_BUDGET_ODS}. Rebuild with write_floorstand_budget_ods.")
+    return (_FLOORSTAND_EMAIL_TRAIL_ODT, _FLOORSTAND_ORIG_ODS, _FLOORSTAND_MATRIX_ODS, _FLOORSTAND_BUDGET_ODS)
 
 
 def stage_floorstand_trial(dest_dir: Path) -> tuple[Path, Path]:
@@ -733,10 +618,7 @@ def find_calc_primary_ods() -> Path:
     """Raw Data ODS only. XLSX stays in fixtures/ (sibling, researchable)."""
     if _CALC_PRIMARY_ODS.is_file():
         return _CALC_PRIMARY_ODS
-    raise FileNotFoundError(
-        f"Missing {_CALC_PRIMARY_ODS}. Convert the xlsx fixture with "
-        "soffice --convert-to ods; do not open fixtures/ (siblings leak)."
-    )
+    raise FileNotFoundError(f"Missing {_CALC_PRIMARY_ODS}. Convert the xlsx fixture with soffice --convert-to ods; do not open fixtures/ (siblings leak).")
 
 
 def stage_calc_primary_trial(dest_dir: Path) -> Path:
@@ -747,10 +629,7 @@ def stage_calc_primary_trial(dest_dir: Path) -> Path:
 def find_reverse_tenant_fixtures() -> tuple[Path, Path]:
     """CBA excerpt ODT + sample roster XLSX. Writer brief is research-only."""
     if not _REVERSE_CBA_ODT.is_file():
-        raise FileNotFoundError(
-            f"Missing {_REVERSE_CBA_ODT}. Convert the CBA excerpt fixture; "
-            "do not open fixtures/ (siblings leak)."
-        )
+        raise FileNotFoundError(f"Missing {_REVERSE_CBA_ODT}. Convert the CBA excerpt fixture; do not open fixtures/ (siblings leak).")
     if not _REVERSE_ROSTER_XLSX.is_file():
         raise FileNotFoundError(f"Missing {_REVERSE_ROSTER_XLSX}")
     return _REVERSE_CBA_ODT, _REVERSE_ROSTER_XLSX
@@ -783,9 +662,7 @@ def stage_long_writer_trial(dest_dir: Path) -> Path:
 def find_draw_primary_fixture() -> Path:
     """Editable Draw canvas. Gold Process Flow Map.pdf is not a write target."""
     if not _DRAW_PRIMARY_ODG.is_file():
-        raise FileNotFoundError(
-            f"Missing {_DRAW_PRIMARY_ODG}. Rebuild with write_draw_primary_odg."
-        )
+        raise FileNotFoundError(f"Missing {_DRAW_PRIMARY_ODG}. Rebuild with write_draw_primary_odg.")
     return _DRAW_PRIMARY_ODG
 
 
@@ -805,10 +682,7 @@ def stage_python_shapes_flag_trial(dest_dir: Path) -> Path:
     dest_dir = dest_dir.resolve()
     marker = _PYTHON_SHAPES_DIR / "prompt.writeragent.txt"
     if _is_protected_trial_dest(dest_dir, marker):
-        raise ValueError(
-            f"refusing to stage into protected path {dest_dir} "
-            "(task tree, fixture folder, or filesystem/temp root)"
-        )
+        raise ValueError(f"refusing to stage into protected path {dest_dir} (task tree, fixture folder, or filesystem/temp root)")
     _wipe_dir(dest_dir)
     return write_blank_writer_odt(dest_dir / PYTHON_SHAPES_ODT_NAME)
 
@@ -848,10 +722,7 @@ def _soffice_is_running() -> bool:
 def _refuse_if_soffice_running() -> bool:
     if not _soffice_is_running():
         return False
-    print(
-        "close LibreOffice first (eval overrides only reach a fresh soffice)",
-        file=sys.stderr,
-    )
+    print("close LibreOffice first (eval overrides only reach a fresh soffice)", file=sys.stderr)
     return True
 
 
@@ -863,12 +734,7 @@ def _popen_soffice(args: list[str], *, env: Mapping[str, str]) -> None:
     subprocess.Popen([soffice, *args], env=env)
 
 
-def launch_office(
-    mode: str,
-    fixture: Path | None,
-    *,
-    env: Mapping[str, str],
-) -> None:
+def launch_office(mode: str, fixture: Path | None, *, env: Mapping[str, str]) -> None:
     flags = {"writer": "--writer", "calc": "--calc", "draw": "--draw"}
     flag = flags.get(mode, "--calc")
     args = [flag]
@@ -877,29 +743,17 @@ def launch_office(
     _popen_soffice(args, env=env)
 
 
-def launch_calc(
-    fixture: Path | None,
-    *,
-    env: Mapping[str, str],
-) -> None:
+def launch_calc(fixture: Path | None, *, env: Mapping[str, str]) -> None:
     launch_office("calc", fixture, env=env)
 
 
-def launch_office_documents(
-    paths: list[Path],
-    *,
-    env: Mapping[str, str],
-) -> None:
+def launch_office_documents(paths: list[Path], *, env: Mapping[str, str]) -> None:
     """Open several files in one soffice process (Writer + Draw pre-open)."""
     _popen_soffice([str(path) for path in paths], env=env)
 
 
 def _wait_for_finish(rounds: int = EVAL_2_MAX_TOOL_ROUNDS) -> None:
-    prompt = (
-        f"Eval overrides active in soffice ({ENV_MAX_TOOL_ROUNDS}={rounds}, "
-        f"{ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}); "
-        "Ctrl-C / Enter to finish.\n"
-    )
+    prompt = f"Eval overrides active in soffice ({ENV_MAX_TOOL_ROUNDS}={rounds}, {ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}); Ctrl-C / Enter to finish.\n"
     try:
         input(prompt)
     except (EOFError, KeyboardInterrupt):
@@ -951,27 +805,9 @@ def main(argv: list[str] | None = None) -> int:
             f"$TMP/{DEFAULT_PYTHON_SHAPES_TRIAL_DIR_NAME})"
         ),
     )
-    parser.add_argument(
-        "--run-dir",
-        type=Path,
-        default=None,
-        help=(
-            "Durable stamp dir that receives writeragent_debug.log on "
-            "--launch exit (typically docs/eval/eval-2/<task>/runs/<stamp>). "
-            "Default: auto-stamp YYYYMMDD-HHMM under that task's runs/"
-        ),
-    )
-    parser.add_argument(
-        "--score",
-        type=Path,
-        default=None,
-        help="Score a saved trial artifact. Ignores chat Ready; does not write config.",
-    )
-    parser.add_argument(
-        "command",
-        nargs=argparse.REMAINDER,
-        help="Optional command to run as the session (prefix with --)",
-    )
+    parser.add_argument("--run-dir", type=Path, default=None, help=("Durable stamp dir that receives writeragent_debug.log on --launch exit (typically docs/eval/eval-2/<task>/runs/<stamp>). Default: auto-stamp YYYYMMDD-HHMM under that task's runs/"))
+    parser.add_argument("--score", type=Path, default=None, help="Score a saved trial artifact. Ignores chat Ready; does not write config.")
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="Optional command to run as the session (prefix with --)")
     args = parser.parse_args(argv)
     if args.score is not None:
         suffix = args.score.suffix.lower()
@@ -1007,18 +843,12 @@ def main(argv: list[str] | None = None) -> int:
     if command:
         if Path(command[0]).name.startswith("soffice") and _refuse_if_soffice_running():
             return 1
-        print(
-            f"Eval env overrides for soffice: {ENV_MAX_TOOL_ROUNDS}={rounds}, "
-            f"{ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}"
-        )
+        print(f"Eval env overrides for soffice: {ENV_MAX_TOOL_ROUNDS}={rounds}, {ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}")
         exit_code = subprocess.call(command, env=child_env)
     elif args.launch:
         if _refuse_if_soffice_running():
             return 1
-        print(
-            f"Eval env overrides for soffice: {ENV_MAX_TOOL_ROUNDS}={rounds}, "
-            f"{ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}"
-        )
+        print(f"Eval env overrides for soffice: {ENV_MAX_TOOL_ROUNDS}={rounds}, {ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS}")
         trial_dir = args.trial_dir or default_eval2_trial_dir(args.task)
         preview_src: Path | None = None
         try:
@@ -1036,22 +866,14 @@ def main(argv: list[str] | None = None) -> int:
                 memo, form = stage_gmp_trial(trial_dir)
                 staged = ", ".join(sorted(p.name for p in memo.parent.iterdir()))
                 print(f"Staged clean trial dir {memo.parent} ({staged})")
-                print(
-                    "Pre-open: Draw form then Writer memo. "
-                    "The first peer send opens the Draw sidebar. "
-                    "Gold PDF is not the write target."
-                )
+                print("Pre-open: Draw form then Writer memo. The first peer send opens the Draw sidebar. Gold PDF is not the write target.")
                 # Form first, memo last so Writer is the focused chat doc.
                 launch_office_documents([form, memo], env=child_env)
             elif args.task == TASK_WRITER_CALC:
                 email, budget = stage_floorstand_trial(trial_dir)
                 staged = ", ".join(sorted(p.name for p in email.parent.iterdir()))
                 print(f"Staged clean trial dir {email.parent} ({staged})")
-                print(
-                    "Pre-open: Calc budget then Writer email. "
-                    "The first peer send opens the Calc sidebar. "
-                    "Gold xlsx is not the write target."
-                )
+                print("Pre-open: Calc budget then Writer email. The first peer send opens the Calc sidebar. Gold xlsx is not the write target.")
                 # Workbook first, email last so Writer is the focused chat doc.
                 launch_office_documents([budget, email], env=child_env)
             elif args.task == TASK_CALC_PRIMARY:
@@ -1062,11 +884,7 @@ def main(argv: list[str] | None = None) -> int:
                 workbook, brief = stage_reverse_tenant_trial(trial_dir)
                 staged = ", ".join(sorted(p.name for p in workbook.parent.iterdir()))
                 print(f"Staged clean trial dir {workbook.parent} ({staged})")
-                print(
-                    "Pre-open: Writer CBA excerpt then Calc Theatre CBA. "
-                    "Paste the prompt in the Calc sidebar. "
-                    "The Writer excerpt is research / read-only."
-                )
+                print("Pre-open: Writer CBA excerpt then Calc Theatre CBA. Paste the prompt in the Calc sidebar. The Writer excerpt is research / read-only.")
                 # Brief first, workbook last so Calc is the focused chat doc.
                 launch_office_documents([brief, workbook], env=child_env)
             elif args.task == TASK_LONG:
@@ -1078,27 +896,17 @@ def main(argv: list[str] | None = None) -> int:
                 trial_doc = stage_draw_primary_trial(trial_dir)
                 staged = ", ".join(sorted(p.name for p in trial_doc.parent.iterdir()))
                 print(f"Staged clean trial dir {trial_doc.parent} ({staged})")
-                print(
-                    "Pre-open: Draw canvas only. Open the Draw sidebar. "
-                    "Gold PDF is not the write target. Writer is optional/absent."
-                )
+                print("Pre-open: Draw canvas only. Open the Draw sidebar. Gold PDF is not the write target. Writer is optional/absent.")
                 launch_office("draw", trial_doc, env=child_env)
             elif args.task == TASK_PYTHON_SHAPES:
                 trial_doc = stage_python_shapes_flag_trial(trial_dir)
                 preview_src = trial_doc
                 staged = ", ".join(sorted(p.name for p in trial_doc.parent.iterdir()))
                 print(f"Staged clean trial dir {trial_doc.parent} ({staged})")
-                print(
-                    "Pre-open: blank Writer. Paste the Ask in the Writer sidebar. "
-                    "Shapes go on this document's draw page. "
-                    "Save in Writer before Enter so the stamp keeps final_flag.odt."
-                )
+                print("Pre-open: blank Writer. Paste the Ask in the Writer sidebar. Shapes go on this document's draw page. Save in Writer before Enter so the stamp keeps final_flag.odt.")
                 launch_office("writer", trial_doc, env=child_env)
             else:
-                trial_ods = stage_clean_trial_ods(
-                    find_afc_population_ods(),
-                    trial_dir,
-                )
+                trial_ods = stage_clean_trial_ods(find_afc_population_ods(), trial_dir)
                 print(f"Staged clean trial dir {trial_ods.parent} ({trial_ods.name} only)")
                 launch_calc(trial_ods, env=child_env)
         except (FileNotFoundError, ValueError) as exc:
@@ -1112,11 +920,7 @@ def main(argv: list[str] | None = None) -> int:
             snapshot_trial_document(preview_src, run_dir, PYTHON_SHAPES_STAMP_ODT)
         print("Eval overrides stay in effect in the launched LibreOffice until you quit it")
     else:
-        print(
-            "Start LibreOffice with (quit LibreOffice first):\n"
-            f"  env {ENV_MAX_TOOL_ROUNDS}={rounds} "
-            f"{ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS} soffice"
-        )
+        print(f"Start LibreOffice with (quit LibreOffice first):\n  env {ENV_MAX_TOOL_ROUNDS}={rounds} {ENV_CHAT_MAX_TOKENS}={EVAL_2_CHAT_MAX_TOKENS} soffice")
     return exit_code
 
 

@@ -11,13 +11,7 @@ import pytest
 
 from plugin.framework.ipc import HOST_PICKLE_LEAF_TYPES
 from plugin.scripting.calc_range import CalcRange
-from plugin.scripting.payload_codec import (
-    BINARY_MIN_CELLS,
-    PAYLOAD_CALC_RANGE,
-    PAYLOAD_DATAFRAME,
-    host_unpack_data,
-    is_split_grid,
-)
+from plugin.scripting.payload_codec import BINARY_MIN_CELLS, PAYLOAD_CALC_RANGE, PAYLOAD_DATAFRAME, host_unpack_data, is_split_grid
 from plugin.scripting.venv.to_wire import to_wire
 
 
@@ -45,14 +39,7 @@ def test_pickle_numpy_scalar_subclasses_become_builtins():
     import pickle
 
     np = pytest.importorskip("numpy")
-    samples = [
-        np.str_("hello"),
-        [np.str_("nested")],
-        {np.str_("in_set")},
-        {"k": np.str_("val")},
-        np.bytes_(b"raw"),
-        np.complex128(1 + 2j),
-    ]
+    samples = [np.str_("hello"), [np.str_("nested")], {np.str_("in_set")}, {"k": np.str_("val")}, np.bytes_(b"raw"), np.complex128(1 + 2j)]
     for sample in samples:
         wired = to_wire(sample)
         assert b"numpy" not in pickle.dumps(wired, protocol=5)
@@ -105,13 +92,7 @@ def test_leaf_assertion_on_pickle_result():
     pd = pytest.importorskip("pandas")
     sample_df = pd.DataFrame({"val": [1, 2]})
 
-    data = {
-        "date": datetime.date(2026, 8, 13),
-        "dec": decimal.Decimal("2.5"),
-        "df": sample_df,
-        "set": {10, 20},
-        "bytes": b"xyz",
-    }
+    data = {"date": datetime.date(2026, 8, 13), "dec": decimal.Decimal("2.5"), "df": sample_df, "set": {10, 20}, "bytes": b"xyz"}
 
     result = to_wire(data)
 
@@ -131,6 +112,7 @@ def test_leaf_assertion_on_pickle_result():
 
 def test_errors_and_depth_limits():
     """Depth caps, cycle detection, clongdouble, and unknown class raise ValueError."""
+
     class Unknown:
         pass
 
@@ -178,31 +160,17 @@ def test_frame_and_series_fallback_grids():
         def to_numpy(self, *args, **kwargs):
             raise RuntimeError("to_numpy failed")
 
-    df_raising = RaisingDataFrame(
-        {"a": [1, 2], "b": [pd.Timestamp("2024-01-02"), None]}
-    )
+    df_raising = RaisingDataFrame({"a": [1, 2], "b": [pd.Timestamp("2024-01-02"), None]})
     wire_df = to_wire(df_raising)
-    assert wire_df == {
-        "__wa_payload__": "dataframe",
-        "columns": ["a", "b"],
-        "data": [[1, "2024-01-02T00:00:00"], [2, None]],
-    }
+    assert wire_df == {"__wa_payload__": "dataframe", "columns": ["a", "b"], "data": [[1, "2024-01-02T00:00:00"], [2, None]]}
 
     df_obj = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     wire_obj = to_wire(df_obj)
-    assert wire_obj == {
-        "__wa_payload__": "dataframe",
-        "columns": ["a", "b"],
-        "data": [[1, "x"], [2, "y"]],
-    }
+    assert wire_obj == {"__wa_payload__": "dataframe", "columns": ["a", "b"], "data": [[1, "x"], [2, "y"]]}
 
     s_raising = RaisingSeries([1.5, 2.5], name="s")
     wire_s = to_wire(s_raising)
-    assert wire_s == {
-        "__wa_payload__": "dataframe",
-        "columns": ["s"],
-        "data": [1.5, 2.5],
-    }
+    assert wire_s == {"__wa_payload__": "dataframe", "columns": ["s"], "data": [1.5, 2.5]}
 
     s_unnamed = pd.Series([1.5, 2.5])
     wire_unnamed = to_wire(s_unnamed)
@@ -243,6 +211,7 @@ def test_dense_plot_svg_falls_back_to_png():
     mpl = pytest.importorskip("matplotlib")
     mpl.use("Agg")
     import matplotlib.pyplot as plt
+
     np = pytest.importorskip("numpy")
     from plugin.scripting.venv.to_wire import figure_to_image_payload, plot_image_payload
 
@@ -299,6 +268,7 @@ def test_svg_only_list_does_not_fall_back_to_png():
     mpl = pytest.importorskip("matplotlib")
     mpl.use("Agg")
     import matplotlib.pyplot as plt
+
     np = pytest.importorskip("numpy")
     from plugin.scripting.venv.to_wire import plot_image_payload
 
@@ -411,14 +381,7 @@ def test_large_object_array_converts_like_small():
     pd = pytest.importorskip("pandas")
     from plugin.scripting.payload_codec import host_unpack_data, is_split_grid
 
-    cells = [
-        pd.NA,
-        pd.NaT,
-        pd.Timestamp("2024-01-02"),
-        datetime.datetime(2024, 1, 3, 4, 5, 6),
-        datetime.timedelta(hours=12),
-        np.datetime64("2024-01-04"),
-    ]
+    cells = [pd.NA, pd.NaT, pd.Timestamp("2024-01-02"), datetime.datetime(2024, 1, 3, 4, 5, 6), datetime.timedelta(hours=12), np.datetime64("2024-01-04")]
     arr_1d = np.empty(102, dtype=object)
     for i in range(102):
         arr_1d[i] = cells[i % len(cells)]
@@ -447,21 +410,13 @@ def test_large_object_array_converts_like_small():
 
 def test_calc_range_dict_is_walked_like_any_dict() -> None:
     """A calc_range-shaped dict returned by a script goes through normal dict walking."""
-    cyclic: dict[str, Any] = {
-        "__wa_payload__": PAYLOAD_CALC_RANGE,
-        "shape": [1, 1],
-        "data": [],
-    }
+    cyclic: dict[str, Any] = {"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [1, 1], "data": []}
     cyclic["data"] = [[cyclic]]
     with pytest.raises(ValueError, match="self-referential"):
         to_wire(cyclic)
 
     pd = pytest.importorskip("pandas")
-    env = {
-        "__wa_payload__": PAYLOAD_CALC_RANGE,
-        "shape": [1, 1],
-        "data": [[pd.Timestamp("2020-01-01")]],
-    }
+    env = {"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [1, 1], "data": [[pd.Timestamp("2020-01-01")]]}
     wire = to_wire(env)
     assert wire["data"] == [["2020-01-01T00:00:00"]]
 
@@ -498,15 +453,7 @@ def test_numeric_looking_bytes_stay_bytes_at_any_list_size() -> None:
     assert host_unpack_data(wire_grid) == grid
 
 
-_ADDIN_ALLOWED_PNG_CHUNKS = frozenset({
-    b"IHDR",
-    b"PLTE",
-    b"tRNS",
-    b"pHYs",
-    b"tEXt",
-    b"IDAT",
-    b"IEND",
-})
+_ADDIN_ALLOWED_PNG_CHUNKS = frozenset({b"IHDR", b"PLTE", b"tRNS", b"pHYs", b"tEXt", b"IDAT", b"IEND"})
 
 
 def _png_chunk_types(data: bytes) -> set[bytes]:
@@ -556,14 +503,7 @@ def test_matplotlib_png_chunks_stay_in_addin_allowlist() -> None:
     assert _png_chunk_types(payload["data"]) <= _ADDIN_ALLOWED_PNG_CHUNKS
 
 
-@pytest.mark.parametrize(
-    ("sample", "elem_type"),
-    [
-        ({1, 2}, set),
-        (frozenset({1, 2}), frozenset),
-        (1 + 2j, complex),
-    ],
-)
+@pytest.mark.parametrize(("sample", "elem_type"), [({1, 2}, set), (frozenset({1, 2}), frozenset), (1 + 2j, complex)])
 def test_large_lists_of_sets_and_complex_keep_element_types(sample: Any, elem_type: type[Any]) -> None:
     small = host_unpack_data(to_wire([sample] * 5))
     large_wire = to_wire([sample] * 120)
@@ -578,7 +518,7 @@ def test_fraction_overflow_matches_decimal_inf() -> None:
     import fractions
 
     pos = to_wire(fractions.Fraction(10**400, 1))
-    neg = to_wire(fractions.Fraction(-10**400, 1))
+    neg = to_wire(fractions.Fraction(-(10**400), 1))
     assert isinstance(pos, float) and math.isinf(pos) and pos > 0
     assert isinstance(neg, float) and math.isinf(neg) and neg < 0
     assert to_wire(fractions.Fraction(3, 2)) == 1.5

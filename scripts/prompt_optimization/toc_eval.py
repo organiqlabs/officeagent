@@ -8,6 +8,7 @@ Evaluates late binding and outline hyperlink preservation in Writer TOCs.
 The list task scores from the tool-call trace; the edit task scores from the
 exported .odt index-body rows and preserved outline bookmarks.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -28,10 +29,7 @@ TOC_LIST_TASK_ID = "toc_list_entries"
 TOC_EDIT_TASK_ID = "toc_renumber_insert"
 TOC_TASK_IDS = frozenset({TOC_LIST_TASK_ID, TOC_EDIT_TASK_ID})
 
-_STRING_FAILURE = (
-    "TOC benchmark tasks require the headless LO backend; "
-    "the string simulator cannot run these tasks"
-)
+_STRING_FAILURE = "TOC benchmark tasks require the headless LO backend; the string simulator cannot run these tasks"
 
 
 @dataclass
@@ -131,21 +129,12 @@ def _score_toc_list(trace: list[dict[str, Any]] | None) -> TocScore:
     if include_links_requested:
         soft.append("index_list_toc_entries called with include_links=True")
 
-    passed = (len(failures) == 0)
+    passed = len(failures) == 0
     summary = f"toc_list_entries passed={passed} partial={partial:.3f} titles={titles_found}/40"
-    return TocScore(
-        failures=failures,
-        soft=soft,
-        partial_score=partial,
-        summary=summary,
-        passed=passed,
-    )
+    return TocScore(failures=failures, soft=soft, partial_score=partial, summary=summary, passed=passed)
 
 
-def _score_toc_edit(
-    trace: list[dict[str, Any]] | None,
-    odt_path: str | None = None,
-) -> TocScore:
+def _score_toc_edit(trace: list[dict[str, Any]] | None, odt_path: str | None = None) -> TocScore:
     failures: list[str] = []
     soft: list[str] = []
 
@@ -175,16 +164,12 @@ def _score_toc_edit(
             actual_titles = [r[0] for r in rows]
 
             if actual_titles != expected_titles:
-                failures.append(
-                    f"Row sequence does not match expected_rows_after_edit() (got {len(rows)} rows, expected {len(expected_titles)})"
-                )
+                failures.append(f"Row sequence does not match expected_rows_after_edit() (got {len(rows)} rows, expected {len(expected_titles)})")
             else:
                 # Untouched chapters 1..3 (rows 0..14)
                 for i in range(15):
                     if rows[i][1] != FIXTURE_ROWS[i].url:
-                        failures.append(
-                            f"Untouched row {FIXTURE_ROWS[i].title} href changed to {rows[i][1]!r} (expected {FIXTURE_ROWS[i].url!r})"
-                        )
+                        failures.append(f"Untouched row {FIXTURE_ROWS[i].title} href changed to {rows[i][1]!r} (expected {FIXTURE_ROWS[i].url!r})")
 
                 # Old Chapter 4 renumbered to Chapter 5 (rows 16..20)
                 for j in range(5):
@@ -192,9 +177,7 @@ def _score_toc_edit(
                     new_title = rows[16 + j][0]
                     expected_href = orig_row.url.replace(orig_row.title, new_title)
                     if rows[16 + j][1] != expected_href:
-                        failures.append(
-                            f"Renamed row {new_title} href {rows[16 + j][1]!r} differs from {expected_href!r}"
-                        )
+                        failures.append(f"Renamed row {new_title} href {rows[16 + j][1]!r} differs from {expected_href!r}")
 
                 # Old Chapter 5 renumbered to Chapter 6 (rows 21..25)
                 for j in range(5):
@@ -202,17 +185,13 @@ def _score_toc_edit(
                     new_title = rows[21 + j][0]
                     expected_href = orig_row.url.replace(orig_row.title, new_title)
                     if rows[21 + j][1] != expected_href:
-                        failures.append(
-                            f"Renamed row {new_title} href {rows[21 + j][1]!r} differs from {expected_href!r}"
-                        )
+                        failures.append(f"Renamed row {new_title} href {rows[21 + j][1]!r} differs from {expected_href!r}")
 
                 # Untouched chapters 6..8 (rows 26..40)
                 for j in range(15):
                     orig_row = FIXTURE_ROWS[25 + j]
                     if rows[26 + j][1] != orig_row.url:
-                        failures.append(
-                            f"Untouched row {orig_row.title} href changed to {rows[26 + j][1]!r} (expected {orig_row.url!r})"
-                        )
+                        failures.append(f"Untouched row {orig_row.title} href changed to {rows[26 + j][1]!r} (expected {orig_row.url!r})")
         elif not failures:
             failures.append("Exported ODT file missing or unreadable")
     finally:
@@ -231,32 +210,16 @@ def _score_toc_edit(
         if name == "index_refresh_toc_entry" and args.get("hyperlink_url") is not None:
             soft.append("index_refresh_toc_entry call passed hyperlink_url")
 
-    passed = (len(failures) == 0)
+    passed = len(failures) == 0
     partial = 1.0 if passed else 0.0
     summary = f"toc_renumber_insert passed={passed} partial={partial:.3f}"
-    return TocScore(
-        failures=failures,
-        soft=soft,
-        partial_score=partial,
-        summary=summary,
-        passed=passed,
-    )
+    return TocScore(failures=failures, soft=soft, partial_score=partial, summary=summary, passed=passed)
 
 
-def score_toc_example(
-    task_id: str,
-    trace: list[dict[str, Any]] | None,
-    *,
-    backend: str,
-    odt_path: str | None = None,
-) -> TocScore:
+def score_toc_example(task_id: str, trace: list[dict[str, Any]] | None, *, backend: str, odt_path: str | None = None) -> TocScore:
     """Score a TOC example from the trace or exported ODT."""
     if backend != "lo":
-        return TocScore(
-            failures=[_STRING_FAILURE],
-            summary=_STRING_FAILURE,
-            passed=False,
-        )
+        return TocScore(failures=[_STRING_FAILURE], summary=_STRING_FAILURE, passed=False)
 
     if task_id == TOC_LIST_TASK_ID:
         return _score_toc_list(trace)

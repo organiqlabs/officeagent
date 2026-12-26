@@ -57,11 +57,7 @@ class _DownloadVecPackListener(BaseActionListener):
             main.call(bind_downloaded_vec_on_main)
             return True, ""
 
-        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(
-            probe,
-            title=N_("Cython Accelerator Download"),
-            append_log=True,
-        )
+        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(probe, title=N_("Cython Accelerator Download"), append_log=True)
 
 
 def _configure_librepy_settings_chrome(dlg: Any) -> None:
@@ -96,13 +92,7 @@ def open_librepy_settings(ctx: Any) -> None:
         _configure_librepy_settings_chrome(dlg)
         dlg.getModel().Title = _("Python Settings")
 
-        button_listeners = [
-            (
-                "scripting__test_venv",
-                lambda: ScriptingVenvTestListener(ctx, dlg, include_vector_search=False, include_audio=False),
-            ),
-            ("scripting__download_audio_binaries", lambda: _DownloadVecPackListener(ctx, dlg)),
-        ]
+        button_listeners = [("scripting__test_venv", lambda: ScriptingVenvTestListener(ctx, dlg, include_vector_search=False, include_audio=False)), ("scripting__download_audio_binaries", lambda: _DownloadVecPackListener(ctx, dlg))]
         for ctrl_id, factory in button_listeners:
             btn = get_optional(dlg, ctrl_id)
             if btn is not None:

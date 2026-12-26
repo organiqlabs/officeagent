@@ -30,12 +30,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-from plugin.framework.doc_type import (
-    DOCUMENT_SERVICES,
-    DocumentType,
-    doc_type_label_for_enum,
-    get_document_type,
-)
+from plugin.framework.doc_type import DOCUMENT_SERVICES, DocumentType, doc_type_label_for_enum, get_document_type
 from plugin.framework.errors import best_effort, is_disposal
 
 # Module import, not a name import: tests patch plugin.doc.document_research.get_open_documents
@@ -92,11 +87,7 @@ _RESULT_DESCRIPTION = (
 )
 
 # Reinforces the prompt: specialized agents must exit after accepted.
-PEER_ACCEPTED_FINISH_HINT = (
-    "Queued. You MUST call workflow_finished immediately. "
-    "Why: the reply arrives later as a follow-up user turn on the caller sidebar; "
-    "waiting in this loop blocks the peer."
-)
+PEER_ACCEPTED_FINISH_HINT = "Queued. You MUST call workflow_finished immediately. Why: the reply arrives later as a follow-up user turn on the caller sidebar; waiting in this loop blocks the peer."
 
 
 @dataclass(eq=False)
@@ -203,7 +194,7 @@ def identity_from_doc(doc: Any) -> dict[str, str]:
 # is a short list/read ask and Ready with a chat-only answer — the asker never
 # gets a peer result. Result envelopes must stay body-only (no delivery footer).
 PEER_WORK_DELIVERY_FOOTER = (
-    "When the local work is done, you MUST Do domain=\"document_research\" to deliver "
+    'When the local work is done, you MUST Do domain="document_research" to deliver '
     "via peer_send_result(document_url=<uid or url from this envelope header>, "
     "message=<one HTML/result string>). "
     "Why: finishing a nested task is not peer delivery; a chat-only answer in this "
@@ -213,20 +204,10 @@ PEER_WORK_DELIVERY_FOOTER = (
 
 def _sanitize_peer_field(value: str) -> str:
     """Flatten one name/uid/url field so it cannot forge the header line or a catalog row."""
-    return "".join(
-        " " if (ch in "|[]\u2028\u2029" or unicodedata.category(ch) == "Cc") else ch
-        for ch in str(value or "")
-    )
+    return "".join(" " if (ch in "|[]\u2028\u2029" or unicodedata.category(ch) == "Cc") else ch for ch in str(value or ""))
 
 
-def format_peer_envelope(
-    *,
-    name: str,
-    uid: str,
-    url: str,
-    message: str,
-    kind: str,
-) -> str:
+def format_peer_envelope(*, name: str, uid: str, url: str, message: str, kind: str) -> str:
     """Code-inserted wrapper. ``message`` is the body only.
 
     ``kind`` is which tool was called: ``"work"`` for ``peer_send_work``,
@@ -234,10 +215,7 @@ def format_peer_envelope(
     Work envelopes append ``PEER_WORK_DELIVERY_FOOTER``; result envelopes do not.
     """
     label = "Peer result from" if kind == "result" else "Peer work from"
-    header = (
-        f"[{label}: {_sanitize_peer_field(name)[:PEER_NAME_MAX_CHARS]} | "
-        f"uid={_sanitize_peer_field(uid)} | url={_sanitize_peer_field(url)}]"
-    )
+    header = f"[{label}: {_sanitize_peer_field(name)[:PEER_NAME_MAX_CHARS]} | uid={_sanitize_peer_field(uid)} | url={_sanitize_peer_field(url)}]"
     body = message.rstrip("\n")
     if kind == "result":
         return f"{header}\n\n{body}"
@@ -250,12 +228,7 @@ def format_peer_catalog(peers: list[dict[str, str]]) -> str:
         return ""
     parts = []
     for p in peers:
-        parts.append(
-            f"{_sanitize_peer_field(p['name'])[:PEER_NAME_MAX_CHARS]} "
-            f"(uid={_sanitize_peer_field(p['uid'])}, "
-            f"url={_sanitize_peer_field(p['url'])}, "
-            f"type={_sanitize_peer_field(p['type'])})"
-        )
+        parts.append(f"{_sanitize_peer_field(p['name'])[:PEER_NAME_MAX_CHARS]} (uid={_sanitize_peer_field(p['uid'])}, url={_sanitize_peer_field(p['url'])}, type={_sanitize_peer_field(p['type'])})")
     return "Open peers: " + "; ".join(parts) + "."
 
 
@@ -296,22 +269,11 @@ def list_v1_peers(uno_ctx: Any, self_doc: Any) -> list[dict[str, str]]:
         if not self_uid and self_doc is not None and uno_same(self_doc, model):
             continue
         seen.add(uid)
-        peers.append(
-            {
-                "name": rec["name"],
-                "uid": uid,
-                "url": url,
-                "type": label,
-            }
-        )
+        peers.append({"name": rec["name"], "uid": uid, "url": url, "type": label})
     return peers
 
 
-def resolve_peer_target(
-    uno_ctx: Any,
-    self_doc: Any,
-    document_url: str,
-) -> tuple[Any, None, str] | tuple[None, str, str]:
+def resolve_peer_target(uno_ctx: Any, self_doc: Any, document_url: str) -> tuple[Any, None, str] | tuple[None, str, str]:
     """Resolve *document_url* as file URL, RuntimeUID, or unique display name.
 
     Returns ``(model, error_code, error_message)``. Success: ``(model, None, "")``.
@@ -324,11 +286,7 @@ def resolve_peer_target(
         peers = list_v1_peers(uno_ctx, self_doc)
         name_hits = [p for p in peers if p["name"] == document_url]
         if len(name_hits) > 1:
-            return (
-                None,
-                "PEER_AMBIGUOUS",
-                f"document_url {document_url!r} matches more than one open peer; use a uid or file URL.",
-            )
+            return (None, "PEER_AMBIGUOUS", f"document_url {document_url!r} matches more than one open peer; use a uid or file URL.")
         if len(name_hits) == 1:
             model = _resolve_open_model(uno_ctx, name_hits[0]["uid"])
 
@@ -388,9 +346,7 @@ def kick_pending_peer_starts() -> None:
         # user message unanswered. start_extracted_peer_send has no side effects
         # on False, so put the turn back like the busy case above.
         try:
-            res = listener.start_extracted_peer_send(
-                turn.wrapped_text, already_appended=turn.already_appended
-            )
+            res = listener.start_extracted_peer_send(turn.wrapped_text, already_appended=turn.already_appended)
         except Exception:
             log.exception("kick_pending_peer_starts: start_extracted_peer_send raised")
             # If the send took the turn (listener busy or live drain owner),
@@ -475,15 +431,8 @@ def summarize_peer_tool_on_wire(schemas: list[dict[str, Any]]) -> tuple[bool, in
 def log_peer_tool_on_wire(schemas: list[dict[str, Any]]) -> None:
     """Headed dig: prove peer tools were on the chat wire (vs the model not calling them)."""
     on_wire, peer_count = summarize_peer_tool_on_wire(schemas)
-    names = sorted(
-        n for n in (_schema_function_name(s) for s in schemas) if n in PEER_TOOL_NAMES
-    )
-    log.info(
-        "peer tools: on_wire=%s names=%s peer_count=%d",
-        on_wire,
-        ",".join(names) or "-",
-        peer_count,
-    )
+    names = sorted(n for n in (_schema_function_name(s) for s in schemas) if n in PEER_TOOL_NAMES)
+    log.info("peer tools: on_wire=%s names=%s peer_count=%d", on_wire, ",".join(names) or "-", peer_count)
 
 
 def _document_research_domain(active_domain: str | None) -> bool:
@@ -530,12 +479,7 @@ def filter_peer_tools_for_specialized(tools: list[ToolBase], uno_ctx: Any, doc: 
     return tools
 
 
-def filter_peer_message_schemas(
-    schemas: list[dict[str, Any]],
-    ctx: Any,
-    doc: Any = None,
-    active_domain: str | None = None,
-) -> list[dict[str, Any]]:
+def filter_peer_message_schemas(schemas: list[dict[str, Any]], ctx: Any, doc: Any = None, active_domain: str | None = None) -> list[dict[str, Any]]:
     """Hide peer send tools on the outer chat wire.
 
     Peer send tools are shown only on ``document_research`` schemas, and only when a
@@ -631,22 +575,8 @@ def _peer_in_chat_mode(listener: PeerListener) -> bool:
 _PEER_PARAMETERS = {
     "type": "object",
     "properties": {
-        "document_url": {
-            "type": "string",
-            "description": (
-                "The one target argument: file URL, RuntimeUID, or a display name "
-                "that matches exactly one open peer. Required on every call. "
-                "Never omit it; never put your own identity here."
-            ),
-        },
-        "message": {
-            "type": "string",
-            "description": (
-                "One string: natural-language task or reply body (an HTML table is one string, "
-                "not a JSON array). Do not paste your own path, uid, or URL — "
-                "the gateway inserts the [Peer work from: …] or [Peer result from: …] envelope."
-            ),
-        },
+        "document_url": {"type": "string", "description": ("The one target argument: file URL, RuntimeUID, or a display name that matches exactly one open peer. Required on every call. Never omit it; never put your own identity here.")},
+        "message": {"type": "string", "description": ("One string: natural-language task or reply body (an HTML table is one string, not a JSON array). Do not paste your own path, uid, or URL — the gateway inserts the [Peer work from: …] or [Peer result from: …] envelope.")},
     },
     "required": ["document_url", "message"],
 }
@@ -674,10 +604,7 @@ class _SendPeerBase(ToolBase):
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         if not peer_send_caller_allowed(ctx):
-            return self._tool_error(
-                f"{self.name} is sidebar chat / document_research only.",
-                code="PEER_CHAT_ONLY",
-            )
+            return self._tool_error(f"{self.name} is sidebar chat / document_research only.", code="PEER_CHAT_ONLY")
         document_url = str(kwargs.get("document_url") or "").strip()
         message = str(kwargs.get("message") or "")
         if not document_url:
@@ -691,52 +618,25 @@ class _SendPeerBase(ToolBase):
 
         uid = get_runtime_uid(model)
         if not uid:
-            return self._tool_error(
-                "Peer document has no RuntimeUID.",
-                code="PEER_NOT_FOUND",
-            )
+            return self._tool_error("Peer document has no RuntimeUID.", code="PEER_NOT_FOUND")
         panel = get_live_panel(uid)
         if panel is None:
             panel = _try_open_peer_sidebar(ctx.ctx, model, uid)
         listener: PeerListener | None = panel.send_listener if panel is not None else None
         if listener is None:
-            return self._tool_error(
-                "Open the peer sidebar once so a live chat panel exists. "
-                "Peer messaging cannot start a second agent loop.",
-                code="PEER_SIDEBAR_NOT_OPEN",
-            )
+            return self._tool_error("Open the peer sidebar once so a live chat panel exists. Peer messaging cannot start a second agent loop.", code="PEER_SIDEBAR_NOT_OPEN")
         if not _peer_in_chat_mode(listener):
-            return self._tool_error(
-                "The peer sidebar must be in Chat mode (not Librarian, Image, or a sub-agent).",
-                code="PEER_NOT_CHAT_MODE",
-            )
+            return self._tool_error("The peer sidebar must be in Chat mode (not Librarian, Image, or a sub-agent).", code="PEER_NOT_CHAT_MODE")
 
         sender = identity_from_doc(ctx.doc)
-        wrapped = format_peer_envelope(
-            name=sender["name"],
-            uid=sender["uid"],
-            url=sender["url"],
-            message=message,
-            kind=self.envelope_kind,
-        )
+        wrapped = format_peer_envelope(name=sender["name"], uid=sender["uid"], url=sender["url"], message=message, kind=self.envelope_kind)
 
         # The slot is reserved inside schedule_peer_turn before the transcript write.
-        turn = PeerPendingTurn(
-            wrapped_text=wrapped,
-            already_appended=False,
-        )
+        turn = PeerPendingTurn(wrapped_text=wrapped, already_appended=False)
         overflow = schedule_peer_turn(listener, turn)
         if overflow:
-            return self._tool_error(
-                f"Peer sidebar queue is full (max {PEER_QUEUE_CAP} pending turns).",
-                code="PEER_QUEUE_FULL",
-            )
-        return {
-            "status": "ok",
-            "accepted": True,
-            "envelope_kind": self.envelope_kind,
-            "message": PEER_ACCEPTED_FINISH_HINT,
-        }
+            return self._tool_error(f"Peer sidebar queue is full (max {PEER_QUEUE_CAP} pending turns).", code="PEER_QUEUE_FULL")
+        return {"status": "ok", "accepted": True, "envelope_kind": self.envelope_kind, "message": PEER_ACCEPTED_FINISH_HINT}
 
 
 class SendPeerWork(_SendPeerBase):

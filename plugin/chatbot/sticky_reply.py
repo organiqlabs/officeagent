@@ -68,30 +68,12 @@ class StickyReplyToUserTool(ToolBase):
         self.mode = mode
         self.description = mode.reply_description
         self.spec_saved = False
-        properties: dict[str, Any] = {
-            "answer": {
-                "type": "string",
-                "description": "Message shown in the chat sidebar (HTML where the mode requires it).",
-            },
-        }
+        properties: dict[str, Any] = {"answer": {"type": "string", "description": "Message shown in the chat sidebar (HTML where the mode requires it)."}}
         if mode.leave_flag:
-            properties[mode.leave_flag] = {
-                "type": "boolean",
-                "description": (
-                    f"Set true to end this mode ({mode.leave_flag}) and return to Chat. "
-                    "Omit or false to keep talking."
-                ),
-            }
+            properties[mode.leave_flag] = {"type": "boolean", "description": (f"Set true to end this mode ({mode.leave_flag}) and return to Chat. Omit or false to keep talking.")}
         if mode.tracks_spec_saved:
-            properties["spec_saved"] = {
-                "type": "boolean",
-                "description": "Recorded from a successful brainstorming_save_design_spec this turn.",
-            }
-        self.parameters = {
-            "type": "object",
-            "properties": properties,
-            "required": ["answer"],
-        }
+            properties["spec_saved"] = {"type": "boolean", "description": "Recorded from a successful brainstorming_save_design_spec this turn."}
+        self.parameters = {"type": "object", "properties": properties, "required": ["answer"]}
 
     def is_async(self) -> bool:
         return True
@@ -107,11 +89,7 @@ class StickyReplyToUserTool(ToolBase):
         answer_text = "" if answer is None else str(answer)
         # SmolToolAdapter runs prepare_tool_call first, so the flag is a bool or absent here.
         if self.mode.leave_flag and kwargs.get(self.mode.leave_flag):
-            payload: dict[str, Any] = {
-                "status": self.mode.leave_status,
-                "result": answer_text,
-                "message": answer_text,
-            }
+            payload: dict[str, Any] = {"status": self.mode.leave_status, "result": answer_text, "message": answer_text}
             if self.mode.tracks_spec_saved:
                 payload["spec_saved"] = self.spec_saved
             return payload

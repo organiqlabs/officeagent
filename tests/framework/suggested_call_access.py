@@ -31,11 +31,7 @@ def get_test_tool_registry() -> ToolRegistry:
     return _TEST_TOOL_REGISTRY
 
 
-def validate_suggested_call(
-    suggested_call: Any,
-    *,
-    registry: ToolRegistry | None = None,
-) -> tuple[bool, str | None]:
+def validate_suggested_call(suggested_call: Any, *, registry: ToolRegistry | None = None) -> tuple[bool, str | None]:
     """Validate a suggested_call structure against a tool's parameter schema.
 
     Verifies that the suggestion dict provides valid 'tool' and 'arguments' keys,
@@ -64,11 +60,7 @@ def validate_suggested_call(
     return True, None
 
 
-def assert_valid_suggested_call(
-    suggested_call: Any,
-    *,
-    registry: ToolRegistry | None = None,
-) -> None:
+def assert_valid_suggested_call(suggested_call: Any, *, registry: ToolRegistry | None = None) -> None:
     """Assert that a suggested_call payload strictly conforms to its tool schema."""
     ok, err = validate_suggested_call(suggested_call, registry=registry)
     assert ok, f"suggested_call failed schema validation: {err}"

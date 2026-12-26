@@ -47,19 +47,13 @@ def _spreadsheet_clsid(uno_ctx: Any) -> str:
     smgr = uno_ctx.getServiceManager()
     config_provider = smgr.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", uno_ctx)
     node_names = create_property_value("nodepath", "/org.openoffice.Office.Embedding/ObjectNames")
-    names_access = config_provider.createInstanceWithArguments(
-        "com.sun.star.configuration.ConfigurationAccess",
-        (node_names,),
-    )
+    names_access = config_provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (node_names,))
     class_id = str(names_access.getByName("Calc").ClassID)
     if not class_id:
         raise ValueError(_NOT_REGISTERED)
 
     node_objects = create_property_value("nodepath", "/org.openoffice.Office.Embedding/Objects")
-    objects_access = config_provider.createInstanceWithArguments(
-        "com.sun.star.configuration.ConfigurationAccess",
-        (node_objects,),
-    )
+    objects_access = config_provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (node_objects,))
     class_key = class_id.lower()
     match_name: str | None = None
     for element_name in objects_access.getElementNames():
@@ -168,26 +162,15 @@ def _validate_embed_args(kwargs: Mapping[str, Any]) -> _EmbedRequest | dict[str,
     data = kwargs["data"]
     for row_idx, row in enumerate(data):
         if not isinstance(row, list):
-            return make_tool_error(
-                f"data row {row_idx} must be an array.",
-                code="INVALID_PARAM",
-                parameter="data",
-            )
+            return make_tool_error(f"data row {row_idx} must be an array.", code="INVALID_PARAM", parameter="data")
         for col_idx, cell in enumerate(row):
             if isinstance(cell, bool):
-                return make_tool_error(
-                    f"data[{row_idx}][{col_idx}] cannot be a boolean.",
-                    code="INVALID_PARAM",
-                    parameter="data",
-                )
+                return make_tool_error(f"data[{row_idx}][{col_idx}] cannot be a boolean.", code="INVALID_PARAM", parameter="data")
 
     width = kwargs.get("width")
     height = kwargs.get("height")
     if (width is None) ^ (height is None):
-        return make_tool_error(
-            "width and height must both be set or both omitted.",
-            code="INVALID_PARAM",
-        )
+        return make_tool_error("width and height must both be set or both omitted.", code="INVALID_PARAM")
     if width is not None and width <= 0:
         return make_tool_error("width must be a positive integer.", code="INVALID_PARAM", parameter="width")
     if height is not None and height <= 0:
@@ -274,15 +257,7 @@ class EmbeddedInsert(ToolWriterEmbeddedBase):
         "type": "object",
         "properties": {
             "object_type": enum_param(["spreadsheet"], "Embedded object type (Calc spreadsheet only)."),
-            "data": {
-                "type": "array",
-                "default": [],
-                "description": "Optional rows of cell values (string, number, or null).",
-                "items": {
-                    "type": "array",
-                    "items": {"type": ["string", "number", "null"]},
-                },
-            },
+            "data": {"type": "array", "default": [], "description": "Optional rows of cell values (string, number, or null).", "items": {"type": "array", "items": {"type": ["string", "number", "null"]}}},
             "name": {"type": "string", "description": "Optional container name in getEmbeddedObjects()."},
             "width": {"type": "integer", "description": "Frame width, 1/100 mm (requires height)."},
             "height": {"type": "integer", "description": "Frame height, 1/100 mm (requires width)."},
@@ -328,16 +303,7 @@ class EmbeddedInsert(ToolWriterEmbeddedBase):
         if error is not None:
             return error
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "name": container_name,
-            "object_type": "spreadsheet",
-            "rows": req.rows,
-            "cols": req.cols,
-            "width": req.size.width if req.size else None,
-            "height": req.size.height if req.size else None,
-            "message": f"Inserted spreadsheet OLE {container_name!r}.",
-        }
+        result: dict[str, Any] = {"status": "ok", "name": container_name, "object_type": "spreadsheet", "rows": req.rows, "cols": req.cols, "width": req.size.width if req.size else None, "height": req.size.height if req.size else None, "message": f"Inserted spreadsheet OLE {container_name!r}."}
         if recorded:
             flag_tracked(result)
         return result

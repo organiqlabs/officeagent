@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pass-criteria checks for the headless N-document proof. No soffice, no API."""
+
 from __future__ import annotations
 
 import sys
@@ -28,51 +29,30 @@ from prove_lo_multi_doc import (  # noqa: E402
 
 
 def test_sleeps_overlap_only_when_every_start_is_before_every_other_end() -> None:
-    overlapped = [
-        Span("a", 0.0, 0.5, 1),
-        Span("b", 0.1, 0.6, 2),
-    ]
+    overlapped = [Span("a", 0.0, 0.5, 1), Span("b", 0.1, 0.6, 2)]
     assert sleep_overlap_failures(overlapped) == []
     # Touching at the endpoint is not an overlap (start is not before the other end).
-    serial = [
-        Span("a", 0.0, 0.5, 1),
-        Span("b", 0.5, 1.0, 2),
-    ]
+    serial = [Span("a", 0.0, 0.5, 1), Span("b", 0.5, 1.0, 2)]
     assert sleep_overlap_failures(serial)
     assert sleep_overlap_failures([Span("only", 0.0, 0.5, 1)])
 
 
 def test_uno_sections_must_be_serial_on_the_lo_thread() -> None:
     lo_ident = 7
-    serial = [
-        Span("write-a", 0.0, 1.0, lo_ident),
-        Span("write-b", 1.0, 1.4, lo_ident),
-    ]
+    serial = [Span("write-a", 0.0, 1.0, lo_ident), Span("write-b", 1.0, 1.4, lo_ident)]
     assert uno_serial_failures(serial, lo_ident) == []
-    overlapped = [
-        Span("write-a", 0.0, 1.0, lo_ident),
-        Span("write-b", 0.4, 1.2, lo_ident),
-    ]
+    overlapped = [Span("write-a", 0.0, 1.0, lo_ident), Span("write-b", 0.4, 1.2, lo_ident)]
     assert any("overlap" in msg for msg in uno_serial_failures(overlapped, lo_ident))
-    off_thread = [
-        Span("write-a", 0.0, 1.0, 3),
-        Span("write-b", 1.0, 1.4, 3),
-    ]
+    off_thread = [Span("write-a", 0.0, 1.0, 3), Span("write-b", 1.0, 1.4, 3)]
     assert any("backend worker thread" in msg for msg in uno_serial_failures(off_thread, lo_ident))
 
 
 def test_documents_keep_only_their_own_tokens() -> None:
     token_a = _tokens(0)
     token_b = _tokens(1)
-    clean = [
-        WorkerResult(0, 10, token_a[0], token_a[1], token_a[0] + "\n" + token_a[1]),
-        WorkerResult(1, 11, token_b[0], token_b[1], token_b[0] + "\n" + token_b[1] + "\n"),
-    ]
+    clean = [WorkerResult(0, 10, token_a[0], token_a[1], token_a[0] + "\n" + token_a[1]), WorkerResult(1, 11, token_b[0], token_b[1], token_b[0] + "\n" + token_b[1] + "\n")]
     assert document_isolation_failures(clean) == []
-    crossed = [
-        WorkerResult(0, 10, token_a[0], token_a[1], token_a[0] + "\n" + token_b[0]),
-        WorkerResult(1, 11, token_b[0], token_b[1], token_b[0] + "\n" + token_b[1]),
-    ]
+    crossed = [WorkerResult(0, 10, token_a[0], token_a[1], token_a[0] + "\n" + token_b[0]), WorkerResult(1, 11, token_b[0], token_b[1], token_b[0] + "\n" + token_b[1])]
     messages = document_isolation_failures(crossed)
     assert messages
     assert any("cross-talk" in msg or "!=" in msg for msg in messages)

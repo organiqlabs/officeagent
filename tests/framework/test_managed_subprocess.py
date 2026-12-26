@@ -16,13 +16,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.framework.managed_subprocess import (
-    ManagedSubprocess,
-    _instances,
-    optimize_pipe,
-    optimize_popen_pipes,
-    shutdown_all,
-)
+from plugin.framework.managed_subprocess import ManagedSubprocess, _instances, optimize_pipe, optimize_popen_pipes, shutdown_all
 from plugin.tests.testing_utils import pid_is_alive, pid_is_running
 
 
@@ -221,11 +215,7 @@ def test_managed_subprocess_env_and_wrapper(monkeypatch):
 
     # 1. base_env dict + env overlay
     monkeypatch.setenv("SENTINEL_VAR", "should_not_appear")
-    managed1 = ms.ManagedSubprocess(
-        ["echo", "1"],
-        base_env={"A": "1", "B": "base"},
-        env={"B": "over", "C": "3"},
-    )
+    managed1 = ms.ManagedSubprocess(["echo", "1"], base_env={"A": "1", "B": "base"}, env={"B": "over", "C": "3"})
     managed1.start()
     _reap_for_test(managed1)
     env1 = captured_kw["env"]
@@ -233,11 +223,7 @@ def test_managed_subprocess_env_and_wrapper(monkeypatch):
     assert "SENTINEL_VAR" not in env1
 
     # 2. base_env is None -> os.environ + env overlay (ACP)
-    managed2 = ms.ManagedSubprocess(
-        ["echo", "2"],
-        base_env=None,
-        env={"TEST_VAR": "hello"},
-    )
+    managed2 = ms.ManagedSubprocess(["echo", "2"], base_env=None, env={"TEST_VAR": "hello"})
     managed2.start()
     _reap_for_test(managed2)
     env2 = captured_kw["env"]
@@ -246,34 +232,21 @@ def test_managed_subprocess_env_and_wrapper(monkeypatch):
     assert env2.get("SENTINEL_VAR") == "should_not_appear"
 
     # 3. base_env is {} -> only {} + env overlay (Kokoro)
-    managed3 = ms.ManagedSubprocess(
-        ["echo", "3"],
-        base_env={},
-        env={"ONLY": "1"},
-    )
+    managed3 = ms.ManagedSubprocess(["echo", "3"], base_env={}, env={"ONLY": "1"})
     managed3.start()
     _reap_for_test(managed3)
     env3 = captured_kw["env"]
     assert env3 == {"ONLY": "1"}
 
     # 4. command_wrapper
-    managed4 = ms.ManagedSubprocess(
-        ["orig", "arg"],
-        command_wrapper=lambda cmd, **_kwargs: ["wrapped", *cmd],
-    )
+    managed4 = ms.ManagedSubprocess(["orig", "arg"], command_wrapper=lambda cmd, **_kwargs: ["wrapped", *cmd])
     managed4.start()
     _reap_for_test(managed4)
     assert captured_cmd[:3] == ["wrapped", "orig", "arg"]
 
     # 5. command_wrapper is None -> no wrapping and does not call wrap_command_for_sandbox
-    monkeypatch.setattr(
-        "plugin.scripting.sandbox.wrap_command_for_sandbox",
-        MagicMock(side_effect=RuntimeError("must not be called")),
-    )
-    managed5 = ms.ManagedSubprocess(
-        ["orig", "arg2"],
-        command_wrapper=None,
-    )
+    monkeypatch.setattr("plugin.scripting.sandbox.wrap_command_for_sandbox", MagicMock(side_effect=RuntimeError("must not be called")))
+    managed5 = ms.ManagedSubprocess(["orig", "arg2"], command_wrapper=None)
     managed5.start()
     _reap_for_test(managed5)
     assert captured_cmd == ["orig", "arg2"]
@@ -297,13 +270,7 @@ def test_command_wrapper_receives_env_and_cwd(monkeypatch):
     monkeypatch.setattr(ms.subprocess, "Popen", popen)
     monkeypatch.setattr(ms, "start_stderr_drain", lambda *a, **k: None)
 
-    managed = ms.ManagedSubprocess(
-        ["orig", "arg"],
-        command_wrapper=mock_wrapper,
-        env={"ONLY": "1"},
-        base_env={},
-        cwd="/tmp",
-    )
+    managed = ms.ManagedSubprocess(["orig", "arg"], command_wrapper=mock_wrapper, env={"ONLY": "1"}, base_env={}, cwd="/tmp")
     managed.start()
     _reap_for_test(managed)
 
@@ -399,23 +366,8 @@ def test_kill_process_tree_reaps_grandchild_after_leader_exits():
     """Real session: leader exit must not leave the grandchild running."""
     import plugin.framework.managed_subprocess as managed_subprocess
 
-    code = (
-        "import os, sys, time\n"
-        "pid = os.fork()\n"
-        "if pid == 0:\n"
-        "    time.sleep(120)\n"
-        "    os._exit(0)\n"
-        "sys.stderr.write('GRANDCHILD %s\\n' % pid)\n"
-        "sys.stderr.flush()\n"
-        "os._exit(0)\n"
-    )
-    proc = subprocess.Popen(
-        [sys.executable, "-c", code],
-        start_new_session=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
+    code = "import os, sys, time\npid = os.fork()\nif pid == 0:\n    time.sleep(120)\n    os._exit(0)\nsys.stderr.write('GRANDCHILD %s\\n' % pid)\nsys.stderr.flush()\nos._exit(0)\n"
+    proc = subprocess.Popen([sys.executable, "-c", code], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     gpid = None
     try:
         assert proc.stderr is not None
@@ -680,10 +632,7 @@ def test_optimize_popen_pipes_skips_none_streams() -> None:
     import fcntl
 
     get_cmd, _set_cmd = _linux_pipe_size_cmds()
-    proc = subprocess.Popen(
-        [sys.executable, "-c", "pass"],
-        stdout=subprocess.PIPE,
-    )
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], stdout=subprocess.PIPE)
     try:
         assert proc.stdin is None
         assert proc.stderr is None
@@ -752,9 +701,7 @@ def test_abandoned_reaper_pauses_before_requeue(monkeypatch: pytest.MonkeyPatch)
     assert enqueued == [managed]
 
 
-def test_reaper_stops_after_max_passes(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_reaper_stops_after_max_passes(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     import logging
     import plugin.framework.managed_subprocess as ms
 
@@ -819,14 +766,7 @@ def test_abandoned_reaper_thread_is_a_daemon(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_inherit_env_rejects_conflicts() -> None:
-    for kwargs in (
-        {"env": {"A": "b"}},
-        {"env": {}},
-        {"base_env": {}},
-        {"base_env": {"A": "b"}},
-        {"scrub_env": True},
-        {"env": {"A": "b"}, "base_env": {"A": "b"}, "scrub_env": True},
-    ):
+    for kwargs in ({"env": {"A": "b"}}, {"env": {}}, {"base_env": {}}, {"base_env": {"A": "b"}}, {"scrub_env": True}, {"env": {"A": "b"}, "base_env": {"A": "b"}, "scrub_env": True}):
         with pytest.raises(ValueError):
             ManagedSubprocess(["x"], inherit_env=True, **kwargs)
 
@@ -864,15 +804,7 @@ def test_inherit_env_popen_and_wrapper_see_none(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(ms.subprocess, "Popen", fake_popen)
 
-    sub = ms.ManagedSubprocess(
-        ["/bin/harper-ls", "--stdio"],
-        command_wrapper=recording_wrapper,
-        inherit_env=True,
-        new_session=False,
-        stderr=subprocess.DEVNULL,
-        register=False,
-        log_start_failure=False,
-    )
+    sub = ms.ManagedSubprocess(["/bin/harper-ls", "--stdio"], command_wrapper=recording_wrapper, inherit_env=True, new_session=False, stderr=subprocess.DEVNULL, register=False, log_start_failure=False)
     sub.start()
 
     assert len(wrapper_calls) == 1
@@ -893,15 +825,7 @@ def test_inherit_env_popen_and_wrapper_see_none(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(sandbox_mod, "detect_sandbox", lambda: "flatpak")
     popen_calls.clear()
-    sub2 = ms.ManagedSubprocess(
-        ["/bin/harper-ls", "--stdio"],
-        command_wrapper=recording_wrapper,
-        inherit_env=True,
-        new_session=False,
-        stderr=subprocess.DEVNULL,
-        register=False,
-        log_start_failure=False,
-    )
+    sub2 = ms.ManagedSubprocess(["/bin/harper-ls", "--stdio"], command_wrapper=recording_wrapper, inherit_env=True, new_session=False, stderr=subprocess.DEVNULL, register=False, log_start_failure=False)
     sub2.start()
     assert len(popen_calls) == 1
     cmd2, _kwargs2 = popen_calls[0]
@@ -932,16 +856,8 @@ def test_inherit_env_popen_and_wrapper_see_none(monkeypatch: pytest.MonkeyPatch)
                 _reap_for_test(sub_win)
 
 
-@pytest.mark.parametrize(
-    ("ctor_kwargs", "stub_drain"),
-    [
-        pytest.param({"stderr": subprocess.DEVNULL}, False, id="devnull"),
-        pytest.param({}, True, id="default_stderr"),
-    ],
-)
-def test_register_false_skipped_by_shutdown_all(
-    monkeypatch: pytest.MonkeyPatch, ctor_kwargs: dict[str, Any], stub_drain: bool
-) -> None:
+@pytest.mark.parametrize(("ctor_kwargs", "stub_drain"), [pytest.param({"stderr": subprocess.DEVNULL}, False, id="devnull"), pytest.param({}, True, id="default_stderr")])
+def test_register_false_skipped_by_shutdown_all(monkeypatch: pytest.MonkeyPatch, ctor_kwargs: dict[str, Any], stub_drain: bool) -> None:
     import plugin.framework.managed_subprocess as ms
 
     def _make_mock_proc(pid: int) -> MagicMock:
@@ -982,14 +898,7 @@ def test_register_false_skipped_by_shutdown_all(
         pytest.param(["dummy"], {}, FileNotFoundError, (2, "No such file", "missing"), id="default_stderr_file_not_found"),
     ],
 )
-def test_log_start_failure_false_reraises_original(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    cmd: list[str],
-    ctor_kwargs: dict[str, Any],
-    exc_cls: type[OSError],
-    exc_args: tuple[Any, ...],
-) -> None:
+def test_log_start_failure_false_reraises_original(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, cmd: list[str], ctor_kwargs: dict[str, Any], exc_cls: type[OSError], exc_args: tuple[Any, ...]) -> None:
     import re
     import plugin.framework.managed_subprocess as ms
 
@@ -1039,41 +948,11 @@ def test_log_start_failure_false_reraises_original(
 @pytest.mark.parametrize(
     "cmd, text, encoding, errors, stdin, stdout, stderr, env",
     [
-        pytest.param(
-            ["ffplay", "clip.wav"],
-            False,
-            None,
-            None,
-            None,
-            subprocess.DEVNULL,
-            subprocess.DEVNULL,
-            {"WA_AUDIO_PATH": "clip.wav", "PATH": "/bin"},
-            id="binary_devnull",
-        ),
-        pytest.param(
-            ["piper", "--model", "m"],
-            True,
-            "utf-8",
-            "replace",
-            subprocess.PIPE,
-            subprocess.PIPE,
-            subprocess.PIPE,
-            None,
-            id="text_pipes",
-        ),
+        pytest.param(["ffplay", "clip.wav"], False, None, None, None, subprocess.DEVNULL, subprocess.DEVNULL, {"WA_AUDIO_PATH": "clip.wav", "PATH": "/bin"}, id="binary_devnull"),
+        pytest.param(["piper", "--model", "m"], True, "utf-8", "replace", subprocess.PIPE, subprocess.PIPE, subprocess.PIPE, None, id="text_pipes"),
     ],
 )
-def test_raw_spawn_forwards_contract_and_skips_worker_defaults(
-    monkeypatch: pytest.MonkeyPatch,
-    cmd: list[str],
-    text: bool,
-    encoding: str | None,
-    errors: str | None,
-    stdin: Any,
-    stdout: Any,
-    stderr: Any,
-    env: dict[str, str] | None,
-) -> None:
+def test_raw_spawn_forwards_contract_and_skips_worker_defaults(monkeypatch: pytest.MonkeyPatch, cmd: list[str], text: bool, encoding: str | None, errors: str | None, stdin: Any, stdout: Any, stderr: Any, env: dict[str, str] | None) -> None:
     import plugin.framework.managed_subprocess as ms
 
     captured_cmds: list[list[str]] = []
@@ -1088,21 +967,9 @@ def test_raw_spawn_forwards_contract_and_skips_worker_defaults(
         return fake_proc
 
     monkeypatch.setattr(ms.subprocess, "Popen", fake_popen)
-    monkeypatch.setattr(
-        ms, "start_stderr_drain", lambda *args, **kwargs: pytest.fail("drain should not be called")
-    )
+    monkeypatch.setattr(ms, "start_stderr_drain", lambda *args, **kwargs: pytest.fail("drain should not be called"))
 
-    subp = ms.ManagedSubprocess(
-        cmd,
-        raw_spawn=True,
-        stdin=stdin,
-        stdout=stdout,
-        stderr=stderr,
-        text=text,
-        encoding=encoding,
-        errors=errors,
-        env=env,
-    )
+    subp = ms.ManagedSubprocess(cmd, raw_spawn=True, stdin=stdin, stdout=stdout, stderr=stderr, text=text, encoding=encoding, errors=errors, env=env)
     subp.start()
 
     assert captured_cmds[0] == cmd
@@ -1124,9 +991,7 @@ def test_raw_spawn_forwards_contract_and_skips_worker_defaults(
     assert subp.popen is fake_proc
 
 
-def test_raw_spawn_popen_oserror_propagates_and_is_reusable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_raw_spawn_popen_oserror_propagates_and_is_reusable(monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.managed_subprocess as ms
 
     fake_proc = MagicMock()
@@ -1155,9 +1020,7 @@ def test_raw_spawn_popen_oserror_propagates_and_is_reusable(
     assert subp.popen is fake_proc
 
 
-def test_raw_spawn_single_use_after_success(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_raw_spawn_single_use_after_success(monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.managed_subprocess as ms
 
     fake_proc = MagicMock()
@@ -1180,9 +1043,7 @@ def test_raw_spawn_single_use_after_success(
     assert popen_calls == 1
 
 
-def test_raw_spawn_rejects_worker_options(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_raw_spawn_rejects_worker_options(monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.managed_subprocess as ms
 
     def fail_popen(*args: Any, **kwargs: Any) -> Any:
@@ -1190,15 +1051,7 @@ def test_raw_spawn_rejects_worker_options(
 
     monkeypatch.setattr(ms.subprocess, "Popen", fail_popen)
 
-    bad_cases: list[dict[str, Any]] = [
-        {"command_wrapper": lambda cmd, **_k: cmd},
-        {"scrub_env": True},
-        {"optimize_pipes": True},
-        {"base_env": {}},
-        {"stderr_tail_chars": 100},
-        {"stderr_name": "x"},
-        {"stderr_name_with_pid": True},
-    ]
+    bad_cases: list[dict[str, Any]] = [{"command_wrapper": lambda cmd, **_k: cmd}, {"scrub_env": True}, {"optimize_pipes": True}, {"base_env": {}}, {"stderr_tail_chars": 100}, {"stderr_name": "x"}, {"stderr_name_with_pid": True}]
 
     for extra_kwargs in bad_cases:
         subp = ms.ManagedSubprocess(["echo"], raw_spawn=True, **extra_kwargs)
@@ -1227,56 +1080,19 @@ def test_raw_spawn_drain_stderr_false_starts(monkeypatch: pytest.MonkeyPatch) ->
 @pytest.mark.parametrize(
     ("ctor_kwargs", "expect_drain", "expect_registered", "expected_kwargs"),
     [
+        pytest.param({"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}, True, True, {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "bufsize": 0}, id="honours_stdin_ignores_stdout"),
+        pytest.param({}, True, True, {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": None}, id="default_binary"),
+        pytest.param({"text": True, "register": False}, True, False, {"text": True, "bufsize": 1}, id="text_line_buffered_unregistered"),
         pytest.param(
-            {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL},
-            True,
-            True,
-            {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "bufsize": 0},
-            id="honours_stdin_ignores_stdout",
-        ),
-        pytest.param(
-            {},
-            True,
-            True,
-            {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": None},
-            id="default_binary",
-        ),
-        pytest.param(
-            {"text": True, "register": False},
-            True,
-            False,
-            {"text": True, "bufsize": 1},
-            id="text_line_buffered_unregistered",
-        ),
-        pytest.param(
-            {
-                "base_env": {"PATH": "/bin", "LD_LIBRARY_PATH": "/lo"},
-                "drain_stderr": False,
-                "register": False,
-                "log_start_failure": False,
-                "label": "monaco-editor",
-            },
+            {"base_env": {"PATH": "/bin", "LD_LIBRARY_PATH": "/lo"}, "drain_stderr": False, "register": False, "log_start_failure": False, "label": "monaco-editor"},
             False,
             False,
-            {
-                "stdin": subprocess.PIPE,
-                "stdout": subprocess.PIPE,
-                "stderr": subprocess.PIPE,
-                "bufsize": 0,
-                "cwd": None,
-                "env": {"PATH": "/bin", "LD_LIBRARY_PATH": "/lo"},
-            },
+            {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "bufsize": 0, "cwd": None, "env": {"PATH": "/bin", "LD_LIBRARY_PATH": "/lo"}},
             id="drain_stderr_false_skips_drain_and_register",
         ),
     ],
 )
-def test_worker_start_popen_kwargs_and_registration(
-    monkeypatch: pytest.MonkeyPatch,
-    ctor_kwargs: dict[str, Any],
-    expect_drain: bool,
-    expect_registered: bool,
-    expected_kwargs: dict[str, Any],
-) -> None:
+def test_worker_start_popen_kwargs_and_registration(monkeypatch: pytest.MonkeyPatch, ctor_kwargs: dict[str, Any], expect_drain: bool, expect_registered: bool, expected_kwargs: dict[str, Any]) -> None:
     import plugin.framework.managed_subprocess as ms
 
     captured_kwargs: list[dict[str, Any]] = []
@@ -1324,9 +1140,7 @@ def test_worker_start_copies_base_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert captured_kwargs[0]["env"] is not base_env
 
 
-def test_managed_subprocess_run_forwards_contract(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_managed_subprocess_run_forwards_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.managed_subprocess as ms
     from plugin.framework.subprocess_env import get_subprocess_creationflags
 
@@ -1340,13 +1154,7 @@ def test_managed_subprocess_run_forwards_contract(
 
     monkeypatch.setattr(ms.subprocess, "run", fake_run)
 
-    res = ms.ManagedSubprocess.run(
-        ["spd-say", "-S"],
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=2,
-    )
+    res = ms.ManagedSubprocess.run(["spd-say", "-S"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
     assert res.returncode == 0
     assert captured_args[0] == (["spd-say", "-S"],)
     kwargs = captured_kwargs[0]
@@ -1359,9 +1167,7 @@ def test_managed_subprocess_run_forwards_contract(
     assert "start_new_session" not in kwargs
 
 
-def test_log_start_failure_false_after_popen_reraises_original(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_log_start_failure_false_after_popen_reraises_original(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     import logging
     import plugin.framework.managed_subprocess as ms
 
@@ -1402,25 +1208,13 @@ def test_stderr_name_with_pid_appends_pid(monkeypatch: pytest.MonkeyPatch) -> No
 
     drain_calls: list[dict[str, Any]] = []
     monkeypatch.setattr(ms.subprocess, "Popen", lambda *a, **kw: mock_proc)
-    monkeypatch.setattr(
-        ms, "start_stderr_drain", lambda stream, **kw: drain_calls.append(dict(kw)) or MagicMock()
-    )
+    monkeypatch.setattr(ms, "start_stderr_drain", lambda stream, **kw: drain_calls.append(dict(kw)) or MagicMock())
 
-    inst1 = ms.ManagedSubprocess(
-        ["dummy"],
-        stderr_name="audio-rec-stderr",
-        stderr_name_with_pid=True,
-        register=False,
-    )
+    inst1 = ms.ManagedSubprocess(["dummy"], stderr_name="audio-rec-stderr", stderr_name_with_pid=True, register=False)
     inst1.start()
     assert drain_calls[0]["name"] == "audio-rec-stderr-99"
 
-    inst2 = ms.ManagedSubprocess(
-        ["dummy"],
-        stderr_name="fixed",
-        stderr_name_with_pid=False,
-        register=False,
-    )
+    inst2 = ms.ManagedSubprocess(["dummy"], stderr_name="fixed", stderr_name_with_pid=False, register=False)
     inst2.start()
     assert drain_calls[1]["name"] == "fixed"
 
@@ -1430,11 +1224,7 @@ def test_drain_stderr_false_rejects_tail_settings(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(ms.subprocess, "Popen", MagicMock(side_effect=AssertionError("Popen called")))
 
-    settings_to_test = [
-        {"stderr_tail_chars": 100},
-        {"stderr_name": "editor-stderr"},
-        {"stderr_tail_chars": 100, "stderr_name": "editor-stderr"},
-    ]
+    settings_to_test = [{"stderr_tail_chars": 100}, {"stderr_name": "editor-stderr"}, {"stderr_tail_chars": 100, "stderr_name": "editor-stderr"}]
     for kwargs in settings_to_test:
         with pytest.raises(ValueError):
             ms.ManagedSubprocess(["echo"], drain_stderr=False, **kwargs)
@@ -1459,13 +1249,7 @@ def test_managed_subprocess_run_capture_output(monkeypatch: pytest.MonkeyPatch) 
 
     env = {"PATH": "/bin"}
     cmd = ["/venv/bin/python", "-c", "import webview"]
-    res = ms.ManagedSubprocess.run(
-        cmd,
-        capture_output=True,
-        timeout=30,
-        env=env,
-        text=True,
-    )
+    res = ms.ManagedSubprocess.run(cmd, capture_output=True, timeout=30, env=env, text=True)
     assert res.returncode == 0
     assert res.stdout == "ok"
     assert recorded_args == [(cmd,)]
@@ -1485,11 +1269,7 @@ def test_managed_subprocess_run_capture_output(monkeypatch: pytest.MonkeyPatch) 
 
     # A second call whose patched subprocess.run raises subprocess.TimeoutExpired(cmd=["x"], timeout=30)
     # propagates that type (not RuntimeError).
-    monkeypatch.setattr(
-        ms.subprocess,
-        "run",
-        MagicMock(side_effect=subprocess.TimeoutExpired(cmd=["x"], timeout=30)),
-    )
+    monkeypatch.setattr(ms.subprocess, "run", MagicMock(side_effect=subprocess.TimeoutExpired(cmd=["x"], timeout=30)))
     with pytest.raises(subprocess.TimeoutExpired) as exc_info:
         ms.ManagedSubprocess.run(["x"], timeout=30)
     assert not isinstance(exc_info.value, RuntimeError)
@@ -1547,11 +1327,7 @@ def test_managed_subprocess_run_capture_output_passes_stdin(monkeypatch: pytest.
     monkeypatch.setattr(ms.subprocess, "run", fake_run)
 
     cmd = ["/venv/bin/python", "-c", "import sys"]
-    res = ms.ManagedSubprocess.run(
-        cmd,
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-    )
+    res = ms.ManagedSubprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL)
     assert res.returncode == 0
     assert recorded_kwargs["capture_output"] is True
     assert recorded_kwargs["stdin"] is subprocess.DEVNULL
@@ -1582,10 +1358,7 @@ def test_managed_subprocess_run_kill_tree_timeout_calls_kill_process_tree(monkey
     killed: list[object] = []
     monkeypatch.setattr(ms.subprocess, "Popen", lambda *a, **k: proc)
     monkeypatch.setattr(ms, "kill_process_tree", lambda p: killed.append(p))
-    proc.communicate.side_effect = [
-        subprocess.TimeoutExpired(cmd=["x"], timeout=1.0),
-        ("", ""),
-    ]
+    proc.communicate.side_effect = [subprocess.TimeoutExpired(cmd=["x"], timeout=1.0), ("", "")]
 
     with pytest.raises(subprocess.TimeoutExpired):
         ms.ManagedSubprocess.run(["x"], capture_output=True, timeout=1.0, kill_tree=True)
@@ -1600,29 +1373,11 @@ def test_managed_subprocess_run_kill_tree_timeout_reaps_grandchild(tmp_path):
     import plugin.framework.managed_subprocess as ms
 
     pidfile = tmp_path / "grandchild.pid"
-    code = (
-        "import os, sys, time\n"
-        f"pidfile = {str(pidfile)!r}\n"
-        "pid = os.fork()\n"
-        "if pid == 0:\n"
-        "    time.sleep(300)\n"
-        "    os._exit(0)\n"
-        "with open(pidfile, 'w') as f:\n"
-        "    f.write(str(pid))\n"
-        "sys.stdout.write(str(pid) + '\\n')\n"
-        "sys.stdout.flush()\n"
-        "time.sleep(300)\n"
-    )
+    code = f"import os, sys, time\npidfile = {str(pidfile)!r}\npid = os.fork()\nif pid == 0:\n    time.sleep(300)\n    os._exit(0)\nwith open(pidfile, 'w') as f:\n    f.write(str(pid))\nsys.stdout.write(str(pid) + '\\n')\nsys.stdout.flush()\ntime.sleep(300)\n"
     gpid: int | None = None
     try:
         with pytest.raises(subprocess.TimeoutExpired) as exc_info:
-            ms.ManagedSubprocess.run(
-                [sys.executable, "-c", code],
-                capture_output=True,
-                text=True,
-                timeout=3.0,
-                kill_tree=True,
-            )
+            ms.ManagedSubprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=3.0, kill_tree=True)
         out = exc_info.value.output or ""
         assert out.strip(), f"expected grandchild pid on stdout before timeout, got {out!r}"
         gpid = int(out.strip().splitlines()[0])
@@ -1679,12 +1434,7 @@ def test_managed_subprocess_die_with_parent(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(cr, "_prctl", lambda *unused_args: 0)
 
     monkeypatch.setattr(supervisor, "spawn", tracked_spawn)
-    proc_routed = ManagedSubprocess(
-        [sys.executable, "-c", "pass"],
-        die_with_parent=True,
-        drain_stderr=False,
-        register=False,
-    )
+    proc_routed = ManagedSubprocess([sys.executable, "-c", "pass"], die_with_parent=True, drain_stderr=False, register=False)
     proc_routed.start()
     assert len(spawn_calls) == 1
     assert proc_routed.is_alive() is False

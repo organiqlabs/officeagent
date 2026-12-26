@@ -20,21 +20,15 @@ from com.sun.star.beans import PropertyValue
 
 def _ipynb_fixture_url() -> str:
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    fixture_path = os.path.join(
-        repo_root, "tests", "fixtures", "introduction-to-numpy-small.ipynb"
-    )
+    fixture_path = os.path.join(repo_root, "tests", "fixtures", "introduction-to-numpy-small.ipynb")
     assert os.path.exists(fixture_path), f"Fixture not found: {fixture_path}"
     return uno.systemPathToFileUrl(fixture_path)
 
 
 def _has_notebook_filter(ctx) -> bool:
     try:
-        filter_factory = ctx.getServiceManager().createInstanceWithContext(
-            "com.sun.star.document.FilterFactory", ctx
-        )
-        return filter_factory is not None and filter_factory.hasByName(
-            "writer_WriterAgent_Jupyter_Notebook"
-        )
+        filter_factory = ctx.getServiceManager().createInstanceWithContext("com.sun.star.document.FilterFactory", ctx)
+        return filter_factory is not None and filter_factory.hasByName("writer_WriterAgent_Jupyter_Notebook")
     except Exception:
         return False
 
@@ -55,9 +49,7 @@ def _load_ipynb(ctx, *, filter_name: str | None = None):
     prop_hidden.Value = True
     props.append(prop_hidden)
     _progress("import_filter_uno: load start filter=%s" % (filter_name or "-"))
-    doc = desktop.loadComponentFromURL(
-        _ipynb_fixture_url(), "_blank", 0, tuple(props)
-    )
+    doc = desktop.loadComponentFromURL(_ipynb_fixture_url(), "_blank", 0, tuple(props))
     uid = ""
     try:
         uid = str(getattr(doc, "RuntimeUID", None) or "")

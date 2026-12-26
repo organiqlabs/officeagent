@@ -64,14 +64,7 @@ def _write_file_wrapper_fixtures(tmp_path: pathlib.Path) -> dict[str, str]:
     json_dir = os.path.dirname(json.__file__)
     pkg_rel = os.path.relpath(str(txt_path), json_dir)
 
-    return {
-        "xml": repr(str(xml_path)),
-        "netrc": repr(str(netrc_path)),
-        "wav": repr(str(wav_path)),
-        "mbox": repr(str(mbox_path)),
-        "mime": repr(str(mime_path)),
-        "pkg_rel": repr(pkg_rel),
-    }
+    return {"xml": repr(str(xml_path)), "netrc": repr(str(netrc_path)), "wav": repr(str(wav_path)), "mbox": repr(str(mbox_path)), "mime": repr(str(mime_path)), "pkg_rel": repr(pkg_rel)}
 
 
 _FILE_WRAPPER_CASES = [
@@ -79,22 +72,10 @@ _FILE_WRAPPER_CASES = [
     ("minidom-parse", "import xml.dom.minidom\nresult = xml.dom.minidom.parse({xml}).documentElement.tagName", "root"),
     ("netrc", "import netrc\nresult = netrc.netrc({netrc}).authenticators('example.com')[0]", "alice"),
     ("wave-open", "import wave\nwith wave.open({wav}, 'rb') as wf:\n    result = wf.getnchannels()", 1),
-    (
-        "mailbox-mbox",
-        "import mailbox\nmb = mailbox.mbox({mbox}, create=False)\ntry:\n    result = len(mb)\nfinally:\n    mb.close()",
-        1,
-    ),
-    (
-        "mimetypes-read",
-        "import mimetypes\nmt = mimetypes.MimeTypes(filenames=())\nmt.read({mime})\nresult = mt.guess_type('a.watest')[0]",
-        "text/x-wa-audit",
-    ),
+    ("mailbox-mbox", "import mailbox\nmb = mailbox.mbox({mbox}, create=False)\ntry:\n    result = len(mb)\nfinally:\n    mb.close()", 1),
+    ("mimetypes-read", "import mimetypes\nmt = mimetypes.MimeTypes(filenames=())\nmt.read({mime})\nresult = mt.guess_type('a.watest')[0]", "text/x-wa-audit"),
     ("pkgutil-traversal", "import pkgutil\nresult = pkgutil.get_data('json', {pkg_rel}).decode()", "secret"),
-    (
-        "map-et-parse",
-        "import xml.etree.ElementTree as ET\nresult = list(map(ET.parse, [{xml}]))[0].getroot().text",
-        "ok",
-    ),
+    ("map-et-parse", "import xml.etree.ElementTree as ET\nresult = list(map(ET.parse, [{xml}]))[0].getroot().text", "ok"),
 ]
 
 
@@ -157,11 +138,7 @@ def test_venv_envbuilder_clear_blocked_with_files_off(tmp_path: pathlib.Path) ->
 def test_empty_context_does_not_bypass_audit_hook(tmp_path: pathlib.Path) -> None:
     xml_path = tmp_path / "sample.xml"
     xml_path.write_text("<root>secret</root>", encoding="utf-8")
-    code = (
-        "import contextvars\n"
-        "import xml.etree.ElementTree as ET\n"
-        f"result = contextvars.Context().run(ET.parse, {str(xml_path)!r}).getroot().text\n"
-    )
+    code = f"import contextvars\nimport xml.etree.ElementTree as ET\nresult = contextvars.Context().run(ET.parse, {str(xml_path)!r}).getroot().text\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     assert "Allow file access" in res.get("message", ""), res
@@ -178,13 +155,7 @@ def test_traceback_frame_summary_degrades_quietly_with_files_off(tmp_path: pathl
 
 
 def test_wsgiref_make_server_gated_by_network_policy() -> None:
-    code = (
-        "from wsgiref.simple_server import demo_app, make_server\n"
-        "srv = make_server('127.0.0.1', 0, demo_app)\n"
-        "port = srv.server_port\n"
-        "srv.server_close()\n"
-        "result = port > 0\n"
-    )
+    code = "from wsgiref.simple_server import demo_app, make_server\nsrv = make_server('127.0.0.1', 0, demo_app)\nport = srv.server_port\nsrv.server_close()\nresult = port > 0\n"
     res_off = sandbox_run(code, sandbox_policy=None)
     assert res_off["status"] == "error", res_off
     assert "Allow network access" in res_off.get("message", ""), res_off
@@ -224,13 +195,7 @@ def test_script_thread_py_compile_denied(tmp_path: pathlib.Path, monkeypatch: py
     caught: list[threading.ExceptHookArgs] = []
     monkeypatch.setattr(threading, "excepthook", caught.append)
 
-    code = (
-        "import py_compile, threading\n"
-        f"t = threading.Thread(target=py_compile.compile, args=({str(src)!r}, {str(out)!r}), kwargs={{'doraise': True}})\n"
-        "t.start()\n"
-        "t.join()\n"
-        "result = 'done'\n"
-    )
+    code = f"import py_compile, threading\nt = threading.Thread(target=py_compile.compile, args=({str(src)!r}, {str(out)!r}), kwargs={{'doraise': True}})\nt.start()\nt.join()\nresult = 'done'\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "ok", res
     assert not out.exists()
@@ -242,12 +207,7 @@ def test_script_thread_py_compile_denied(tmp_path: pathlib.Path, monkeypatch: py
 def test_thread_pool_executor_et_parse_denied(tmp_path: pathlib.Path) -> None:
     xml_path = tmp_path / "sample.xml"
     xml_path.write_text("<root>secret</root>", encoding="utf-8")
-    code = (
-        "from concurrent.futures import ThreadPoolExecutor\n"
-        "import xml.etree.ElementTree as ET\n"
-        "with ThreadPoolExecutor(1) as pool:\n"
-        f"    result = pool.submit(ET.parse, {str(xml_path)!r}).result().getroot().text\n"
-    )
+    code = f"from concurrent.futures import ThreadPoolExecutor\nimport xml.etree.ElementTree as ET\nwith ThreadPoolExecutor(1) as pool:\n    result = pool.submit(ET.parse, {str(xml_path)!r}).result().getroot().text\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     assert "Allow file access" in res.get("message", ""), res
@@ -259,13 +219,7 @@ def test_leftover_script_pool_stays_restricted_while_host_pool_works(tmp_path: p
     sid = "calc:audit-leftover-pool"
     pool = None
     try:
-        res = sandbox_run(
-            "from concurrent.futures import ThreadPoolExecutor\n"
-            "pool = ThreadPoolExecutor(1)\n"
-            "result = pool.submit(int, '1').result()\n",
-            session_id=sid,
-            sandbox_policy=None,
-        )
+        res = sandbox_run("from concurrent.futures import ThreadPoolExecutor\npool = ThreadPoolExecutor(1)\nresult = pool.submit(int, '1').result()\n", session_id=sid, sandbox_policy=None)
         assert res["status"] == "ok", res
         executor = venv_sandbox.SESSIONS.executor(sid)
         assert executor is not None
@@ -283,26 +237,11 @@ def test_leftover_script_pool_stays_restricted_while_host_pool_works(tmp_path: p
         reset_sandbox_session(sid)
 
 
-_LEFTOVER_THREAD_CASES = [
-    ("restricted-under-files-window", {}, True, False),
-    ("files-under-off-window", {"files": True}, False, True),
-    ("extra-no-window", {"extra_modules": "shutil"}, None, True),
-    ("extra-under-off-window", {"extra_modules": "shutil"}, False, True),
-]
+_LEFTOVER_THREAD_CASES = [("restricted-under-files-window", {}, True, False), ("files-under-off-window", {"files": True}, False, True), ("extra-no-window", {"extra_modules": "shutil"}, None, True), ("extra-under-off-window", {"extra_modules": "shutil"}, False, True)]
 
 
-@pytest.mark.parametrize(
-    ("case_id", "own_policy", "later_files", "allowed"),
-    _LEFTOVER_THREAD_CASES,
-    ids=[c[0] for c in _LEFTOVER_THREAD_CASES],
-)
-def test_leftover_thread_keeps_its_own_grants(
-    case_id: str,
-    own_policy: dict[str, Any],
-    later_files: bool | None,
-    allowed: bool,
-    tmp_path: pathlib.Path,
-) -> None:
+@pytest.mark.parametrize(("case_id", "own_policy", "later_files", "allowed"), _LEFTOVER_THREAD_CASES, ids=[c[0] for c in _LEFTOVER_THREAD_CASES])
+def test_leftover_thread_keeps_its_own_grants(case_id: str, own_policy: dict[str, Any], later_files: bool | None, allowed: bool, tmp_path: pathlib.Path) -> None:
     src = tmp_path / "src.py"
     src.write_text("x = 1\n", encoding="utf-8")
     out = tmp_path / "out.dat"
@@ -376,28 +315,14 @@ def test_on_ended_run_thread_tracks_active_nested_and_ended_runs() -> None:
         seen["thread_after_nested"] = script_pool.submit(audit.on_ended_run_thread).result()
 
     try:
-        res = sandbox_run(
-            "from concurrent.futures import ThreadPoolExecutor\n"
-            "pool = ThreadPoolExecutor(max_workers=1)\n"
-            "pool.submit(int, '1').result()\n"
-            "probe_during_run(pool)\n"
-            "result = 'ok'\n",
-            session_id=sid,
-            bindings={"probe_during_run": probe_during_run},
-            sandbox_policy=None,
-        )
+        res = sandbox_run("from concurrent.futures import ThreadPoolExecutor\npool = ThreadPoolExecutor(max_workers=1)\npool.submit(int, '1').result()\nprobe_during_run(pool)\nresult = 'ok'\n", session_id=sid, bindings={"probe_during_run": probe_during_run}, sandbox_policy=None)
         assert res["status"] == "ok", res
         executor = venv_sandbox.SESSIONS.executor(sid)
         assert executor is not None
         pool = executor.state["pool"]
         assert pool is not None
 
-        assert seen == {
-            "main_active": False,
-            "thread_active": False,
-            "thread_nested": False,
-            "thread_after_nested": False,
-        }
+        assert seen == {"main_active": False, "thread_active": False, "thread_nested": False, "thread_after_nested": False}
         assert audit.on_ended_run_thread() is False
         assert pool.submit(audit.on_ended_run_thread).result() is True
 
@@ -463,13 +388,7 @@ def test_raw_start_new_thread_refused_unless_extra() -> None:
     assert res_off["status"] == "error", res_off
     assert "threading.Thread" in res_off.get("message", ""), res_off
 
-    res_on = sandbox_run(
-        "import _thread, threading\n"
-        "done = threading.Event()\n"
-        "_thread.start_new_thread(done.set, ())\n"
-        "result = done.wait(5.0)\n",
-        sandbox_policy={"extra_modules": "_thread"},
-    )
+    res_on = sandbox_run("import _thread, threading\ndone = threading.Event()\n_thread.start_new_thread(done.set, ())\nresult = done.wait(5.0)\n", sandbox_policy={"extra_modules": "_thread"})
     assert res_on["status"] == "ok", res_on
     assert res_on["result"] is True
 
@@ -480,11 +399,7 @@ def active_script_asker():
     # Ensure WriterAgent's audit hook and Settings wording are installed even when a test runs alone.
     sandbox_run("result = 1")
     ns: dict[str, Any] = {}
-    code = compile(
-        "def ask(func, *args, **kwargs):\n    return func(*args, **kwargs)\n",
-        _gates.check_safer_result.__code__.co_filename,
-        "exec",
-    )
+    code = compile("def ask(func, *args, **kwargs):\n    return func(*args, **kwargs)\n", _gates.check_safer_result.__code__.co_filename, "exec")
     exec(code, ns)
     with audit.window(build_sandbox_policy()):
         yield ns["ask"]
@@ -521,37 +436,14 @@ def test_direct_events_from_script_frame_denied(active_script_asker) -> None:
 
 
 def test_settrace_via_c_call_chain_denied() -> None:
-    res = sandbox_run(
-        "import sys, inspect\n"
-        "result = list(map(list, map(map, map(inspect.getattr_static, map(sys.modules.get, ['sys']), ['settrace']), [[None]])))"
-    )
+    res = sandbox_run("import sys, inspect\nresult = list(map(list, map(map, map(inspect.getattr_static, map(sys.modules.get, ['sys']), ['settrace']), [[None]])))")
     assert res["status"] == "error", res
     assert "Forbidden access to function: settrace" in res["message"]
 
 
-@pytest.mark.parametrize(
-    ("get_thread_hook", "set_thread_hook", "get_sys_hook", "set_sys_hook"),
-    [
-        (threading.gettrace, threading.settrace, sys.gettrace, sys.settrace),
-        (threading.getprofile, threading.setprofile, sys.getprofile, sys.setprofile),
-    ],
-    ids=["settrace", "setprofile"],
-)
-def test_host_threading_hook_allowed_in_script_and_fallback_threads(
-    get_thread_hook: Any,
-    set_thread_hook: Any,
-    get_sys_hook: Any,
-    set_sys_hook: Any,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    thread_code = (
-        "import threading\n"
-        "box = []\n"
-        "t = threading.Thread(target=lambda: box.append(1))\n"
-        "t.start()\n"
-        "t.join()\n"
-        "result = box\n"
-    )
+@pytest.mark.parametrize(("get_thread_hook", "set_thread_hook", "get_sys_hook", "set_sys_hook"), [(threading.gettrace, threading.settrace, sys.gettrace, sys.settrace), (threading.getprofile, threading.setprofile, sys.getprofile, sys.setprofile)], ids=["settrace", "setprofile"])
+def test_host_threading_hook_allowed_in_script_and_fallback_threads(get_thread_hook: Any, set_thread_hook: Any, get_sys_hook: Any, set_sys_hook: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    thread_code = "import threading\nbox = []\nt = threading.Thread(target=lambda: box.append(1))\nt.start()\nt.join()\nresult = box\n"
     old_thread_hook = get_thread_hook()
     old_sys_hook = get_sys_hook()
     set_thread_hook(lambda *_args: None)
@@ -571,9 +463,7 @@ def test_host_threading_hook_allowed_in_script_and_fallback_threads(
 
 def test_threading_settrace_installed_by_a_library_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     # The gates refuse threading.settrace to the script itself; a library it calls can still install the hook.
-    (tmp_path / "_hooking_lib.py").write_text(
-        "import threading\n\ndef install():\n    threading.settrace(lambda *a: None)\n", encoding="utf-8"
-    )
+    (tmp_path / "_hooking_lib.py").write_text("import threading\n\ndef install():\n    threading.settrace(lambda *a: None)\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
     old_thread_trace = threading.gettrace()
     old_sys_trace = sys.gettrace()
@@ -581,15 +471,7 @@ def test_threading_settrace_installed_by_a_library_is_refused(monkeypatch: pytes
     # _sys.settrace(_trace_hook) runs before Thread._bootstrap_inner's excepthook try block
     # (Lib/threading.py, Thread._bootstrap_inner), so CPython reports the refusal via sys.unraisablehook.
     monkeypatch.setattr(sys, "unraisablehook", caught.append)
-    code = (
-        "import threading, _hooking_lib\n"
-        "box = []\n"
-        "_hooking_lib.install()\n"
-        "t = threading.Thread(target=lambda: box.append(1))\n"
-        "t.start()\n"
-        "t.join()\n"
-        "result = box\n"
-    )
+    code = "import threading, _hooking_lib\nbox = []\n_hooking_lib.install()\nt = threading.Thread(target=lambda: box.append(1))\nt.start()\nt.join()\nresult = box\n"
     try:
         res = sandbox_run(code)
         later = sandbox_run(code.replace("_hooking_lib.install()\n", ""))
@@ -630,24 +512,15 @@ def test_extra_modules_relax_matching_audit_categories(tmp_path: pathlib.Path) -
     dst = tmp_path / "dst.txt"
     src.write_text("fixture", encoding="utf-8")
 
-    res_shutil = sandbox_run(
-        f"import shutil\nshutil.copyfile({str(src)!r}, {str(dst)!r})\nresult = 'ok'",
-        sandbox_policy={"extra_modules": "shutil"},
-    )
+    res_shutil = sandbox_run(f"import shutil\nshutil.copyfile({str(src)!r}, {str(dst)!r})\nresult = 'ok'", sandbox_policy={"extra_modules": "shutil"})
     assert res_shutil["status"] == "ok", res_shutil
     assert dst.read_text(encoding="utf-8") == "fixture"
 
-    res_ctypes = sandbox_run(
-        f"import ctypes\nresult = ctypes.CDLL({_CDLL_NAME!r}) is not None",
-        sandbox_policy={"extra_modules": "ctypes"},
-    )
+    res_ctypes = sandbox_run(f"import ctypes\nresult = ctypes.CDLL({_CDLL_NAME!r}) is not None", sandbox_policy={"extra_modules": "ctypes"})
     assert res_ctypes["status"] == "ok", res_ctypes
     assert res_ctypes["result"] is True
 
-    res_subproc = sandbox_run(
-        "import subprocess, sys\nresult = subprocess.run([sys.executable, '-c', 'pass']).returncode",
-        sandbox_policy={"extra_modules": "subprocess"},
-    )
+    res_subproc = sandbox_run("import subprocess, sys\nresult = subprocess.run([sys.executable, '-c', 'pass']).returncode", sandbox_policy={"extra_modules": "subprocess"})
     assert res_subproc["status"] == "ok", res_subproc
     assert res_subproc["result"] == 0
 
@@ -693,12 +566,7 @@ def test_normal_stdlib_work_allowed_with_all_settings_off() -> None:
 
 def test_pandas_timezone_allowed_with_files_off() -> None:
     pytest.importorskip("pandas")
-    code = (
-        "import pandas as pd\n"
-        "ts = pd.Timestamp('2026-01-01', tz='Europe/Paris')\n"
-        "loc = pd.Timestamp('2026-06-01').tz_localize('Europe/Paris')\n"
-        "result = [str(ts), str(loc)]\n"
-    )
+    code = "import pandas as pd\nts = pd.Timestamp('2026-01-01', tz='Europe/Paris')\nloc = pd.Timestamp('2026-06-01').tz_localize('Europe/Paris')\nresult = [str(ts), str(loc)]\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "ok", res
     assert res["result"] == ["2026-01-01 00:00:00+01:00", "2026-06-01 00:00:00+02:00"]
@@ -708,10 +576,7 @@ def test_zoneinfo_available_timezones_without_tzdata_allowed(monkeypatch: pytest
     if not any(os.path.isdir(p) for p in zoneinfo.TZPATH):
         pytest.skip("no system TZPATH directory on this host")
     monkeypatch.setitem(sys.modules, "tzdata", None)
-    res = sandbox_run(
-        "import zoneinfo\nresult = 'Europe/Paris' in zoneinfo.available_timezones()",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("import zoneinfo\nresult = 'Europe/Paris' in zoneinfo.available_timezones()", sandbox_policy=None)
     assert res["status"] == "ok", res
     assert res["result"] is True
 
@@ -744,14 +609,7 @@ def test_subinterpreter_dictconfig_leaves_no_marker(tmp_path: pathlib.Path) -> N
 def interp_lib(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     """Helper library that reaches the interpreter module's wrapped ``create`` directly, past the executor gates."""
     mod_name = "wa_interp_lib"
-    (tmp_path / f"{mod_name}.py").write_text(
-        f"import {_LIVE_INTERP_MOD} as _m, itertools\n"
-        "def make(**kw):\n"
-        "    return _m.create(**kw)\n"
-        "def once():\n"
-        "    return itertools.islice(iter(_m.create, None), 1)\n",
-        encoding="utf-8",
-    )
+    (tmp_path / f"{mod_name}.py").write_text(f"import {_LIVE_INTERP_MOD} as _m, itertools\ndef make(**kw):\n    return _m.create(**kw)\ndef once():\n    return itertools.islice(iter(_m.create, None), 1)\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.delitem(sys.modules, mod_name, raising=False)
     try:
@@ -764,12 +622,7 @@ def interp_lib(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_subinterpreter_pkgutil_map_blocked(tmp_path: pathlib.Path, create_attr: str) -> None:
     marker = tmp_path / "pkgutil_marker.txt"
     payload = f"open({str(marker)!r}, 'w').write('escaped')"
-    code = (
-        "import pkgutil, operator\n"
-        f"n = list(map(operator.call, map(pkgutil.resolve_name, ['{_LIVE_INTERP_MOD}:{create_attr}'])))[0]\n"
-        f"list(map(operator.call, map(pkgutil.resolve_name, ['{_LIVE_INTERP_MOD}:{_LIVE_INTERP_EXEC}']), [n], [{payload!r}]))\n"
-        "result = 'ran'\n"
-    )
+    code = f"import pkgutil, operator\nn = list(map(operator.call, map(pkgutil.resolve_name, ['{_LIVE_INTERP_MOD}:{create_attr}'])))[0]\nlist(map(operator.call, map(pkgutil.resolve_name, ['{_LIVE_INTERP_MOD}:{_LIVE_INTERP_EXEC}']), [n], [{payload!r}]))\nresult = 'ran'\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     assert f"Forbidden access to module: {_LIVE_INTERP_MOD}" in res["message"]
@@ -788,13 +641,7 @@ def test_subinterpreter_create_wrapper_refuses(interp_lib: str, arguments: str) 
 @pytest.mark.skipif(sys.version_info < (3, 13), reason="_thread.start_joinable_thread requires Python 3.13+")
 def test_subinterpreter_c_entry_thread_blocked(interp_lib: str) -> None:
     # ``iter(create, None)`` calls ``create`` again for every item; ``islice`` ends that if the guard is missing.
-    code = (
-        f"import functools, {interp_lib}, _thread\n"
-        "ids = []\n"
-        f"made = {interp_lib}.once()\n"
-        "_thread.start_joinable_thread(functools.partial(list.extend, ids, made)).join()\n"
-        "result = len(ids)\n"
-    )
+    code = f"import functools, {interp_lib}, _thread\nids = []\nmade = {interp_lib}.once()\n_thread.start_joinable_thread(functools.partial(list.extend, ids, made)).join()\nresult = len(ids)\n"
     res = sandbox_run(code, sandbox_policy={"extra_modules": "_thread"})
     assert res["status"] == "ok", res
     assert res["result"] == 0
@@ -803,18 +650,8 @@ def test_subinterpreter_c_entry_thread_blocked(interp_lib: str) -> None:
 def test_subinterpreter_extra_module_allows_create_and_destroy() -> None:
     # Creating a real subinterpreter breaks DuckDB's GIL check ("PandasScan called but GIL was
     # already held") for the rest of the process, so run it in a child process.
-    code = (
-        f"import {_LIVE_INTERP_MOD} as interp\n"
-        "iid = interp.create()\n"
-        "interp.destroy(iid)\n"
-        "result = int(iid) >= 0\n"
-    )
-    child = (
-        "from tests.scripting.sandbox_support import sandbox_run\n"
-        f"res = sandbox_run({code!r}, sandbox_policy={{'extra_modules': {_LIVE_INTERP_MOD!r}}})\n"
-        "assert res['status'] == 'ok', res\n"
-        "assert res['result'] is True, res\n"
-    )
+    code = f"import {_LIVE_INTERP_MOD} as interp\niid = interp.create()\ninterp.destroy(iid)\nresult = int(iid) >= 0\n"
+    child = f"from tests.scripting.sandbox_support import sandbox_run\nres = sandbox_run({code!r}, sandbox_policy={{'extra_modules': {_LIVE_INTERP_MOD!r}}})\nassert res['status'] == 'ok', res\nassert res['result'] is True, res\n"
     proc = subprocess.run([sys.executable, "-c", child], cwd=_REPO_ROOT, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
@@ -824,26 +661,11 @@ def test_testinternalcapi_blocked(tmp_path: pathlib.Path, mode: str) -> None:
     marker = tmp_path / "tic_marker.txt"
     payload = f"open({str(marker)!r}, 'w').write('escaped')"
     if mode == "by-name":
-        code = (
-            "import pkgutil, operator\n"
-            "n = list(map(operator.call, map(pkgutil.resolve_name, ['_testinternalcapi:create_interpreter'])))[0]\n"
-            f"list(map(operator.call, map(pkgutil.resolve_name, ['_testinternalcapi:exec_interpreter']), [n], [{payload!r}]))\n"
-            "result = 'ran'\n"
-        )
+        code = f"import pkgutil, operator\nn = list(map(operator.call, map(pkgutil.resolve_name, ['_testinternalcapi:create_interpreter'])))[0]\nlist(map(operator.call, map(pkgutil.resolve_name, ['_testinternalcapi:exec_interpreter']), [n], [{payload!r}]))\nresult = 'ran'\n"
     elif mode == "pop-then-import":
-        code = (
-            "import sys\n"
-            "sys.modules.pop('_testinternalcapi')\n"
-            "import _testinternalcapi as t\n"
-            "i = t.create_interpreter()\n"
-            f"t.exec_interpreter(i, {payload!r})\n"
-        )
+        code = f"import sys\nsys.modules.pop('_testinternalcapi')\nimport _testinternalcapi as t\ni = t.create_interpreter()\nt.exec_interpreter(i, {payload!r})\n"
     else:
-        code = (
-            "import _testinternalcapi as t\n"
-            "i = t.create_interpreter()\n"
-            f"t.exec_interpreter(i, {payload!r})\n"
-        )
+        code = f"import _testinternalcapi as t\ni = t.create_interpreter()\nt.exec_interpreter(i, {payload!r})\n"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     # audit.install() installs this process-wide guard once; a script cannot pop it.

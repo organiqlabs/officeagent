@@ -4,13 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from plugin.notebook.form_lookup import (
-    build_control_index,
-    control_lookup_scope,
-    find_control_shape_by_name,
-    find_form_control_model_by_name,
-    read_code_from_field,
-)
+from plugin.notebook.form_lookup import build_control_index, control_lookup_scope, find_control_shape_by_name, find_form_control_model_by_name, read_code_from_field
 
 
 def test_index_form_control_models_from_draw_page():

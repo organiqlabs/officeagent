@@ -5,25 +5,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import plugin.app as app
-from plugin.doc.document_helpers import (
-    DocumentService,
-    _inject_markers,
-    get_document_context_for_chat,
-    resolve_locator,
-)
+from plugin.doc.document_helpers import DocumentService, _inject_markers, get_document_context_for_chat, resolve_locator
 from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
 from plugin.tests.testing_utils import DisposedException, ElementStub, FakeUnoEnum, WriterDocStub
 
 
 def _outline_doc():
-    return WriterDocStub(
-        [
-            ElementStub("Preamble"),
-            ElementStub("Alpha", outline_level=1),
-            ElementStub("body"),
-            ElementStub("Beta", outline_level=1),
-        ]
-    )
+    return WriterDocStub([ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body"), ElementStub("Beta", outline_level=1)])
 
 
 class _Bookmarks:
@@ -153,10 +141,7 @@ def test_section_locator_dispatches_to_writer_resolver(monkeypatch):
 
 
 def test_page_locator_dispatches_and_bad_page_errors(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.doc.document_helpers._paragraph_index_for_anchor",
-        lambda *_args, **_kwargs: 6,
-    )
+    monkeypatch.setattr("plugin.doc.document_helpers._paragraph_index_for_anchor", lambda *_args, **_kwargs: 6)
     doc = _PageDoc()
     doc.vc.getPage.return_value = 4
     hit = resolve_locator(doc, "page:3")
@@ -174,10 +159,7 @@ def test_page_locator_dispatches_and_bad_page_errors(monkeypatch):
 
 
 def test_page_locator_when_clone_fails_skips_body_move(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.doc.document_helpers._paragraph_index_for_anchor",
-        lambda *_args, **_kwargs: 6,
-    )
+    monkeypatch.setattr("plugin.doc.document_helpers._paragraph_index_for_anchor", lambda *_args, **_kwargs: 6)
     doc = _PageDoc()
     doc.vc.getPage.return_value = 4
     # When clone fails (e.g. view cursor in an exotic context that cannot clone),
@@ -357,15 +339,12 @@ def test_stale_bookmark_anchor_is_not_paragraph_zero():
         def getElementNames(self):
             return ["_mcp_stale"]
 
-    doc = _BookmarkDoc(
-        [ElementStub("Alpha", outline_level=1), ElementStub("Beta", outline_level=1)],
-        _Marks(),
-    )
+    doc = _BookmarkDoc([ElementStub("Alpha", outline_level=1), ElementStub("Beta", outline_level=1)], _Marks())
     with pytest.raises(ToolExecutionError, match="Bookmark '_mcp_stale' anchor is not in the document"):
         resolve_locator(doc, "bookmark:_mcp_stale")
 
 
-@patch.object(DocumentService, 'find_paragraph_element')
+@patch.object(DocumentService, "find_paragraph_element")
 def test_get_page_for_paragraph_uses_find_element(mock_find):
     """Verify get_page_for_paragraph looks up the enumeration element instead of gotoNextParagraph."""
 
@@ -394,7 +373,7 @@ def test_get_page_for_paragraph_uses_find_element(mock_find):
     mock_vc.gotoRange.assert_any_call(mock_anchor, False)
 
 
-@patch.object(DocumentService, 'find_paragraph_element')
+@patch.object(DocumentService, "find_paragraph_element")
 def test_get_page_for_paragraph_handles_zero_page(mock_find):
     """Verify get_page_for_paragraph temporarily unlocks if getPage() returns 0 (table stall)."""
 
@@ -430,7 +409,7 @@ def test_get_page_for_paragraph_handles_zero_page(mock_find):
     assert mock_doc.unlockControllers.call_count == 2
 
 
-@patch.object(DocumentService, 'find_paragraph_element')
+@patch.object(DocumentService, "find_paragraph_element")
 def test_get_page_for_paragraph_missing_element_raises(mock_find):
     """Verify get_page_for_paragraph raises ToolExecutionError when paragraph not found."""
 
@@ -442,16 +421,14 @@ def test_get_page_for_paragraph_missing_element_raises(mock_find):
         ds.get_page_for_paragraph(mock_doc, 999)
 
 
-@patch.object(DocumentService, 'find_paragraph_element')
+@patch.object(DocumentService, "find_paragraph_element")
 def test_get_page_for_paragraph_handles_nested_xtext_cursor(mock_find):
     """Verify get_page_for_paragraph succeeds when body createTextCursorByRange would fail."""
 
     mock_doc = MagicMock()
     mock_body = MagicMock()
     # Body XText raises RuntimeException on nested cell range (#1422)
-    mock_body.createTextCursorByRange.side_effect = RuntimeError(
-        "End of content node doesn't have the proper start node"
-    )
+    mock_body.createTextCursorByRange.side_effect = RuntimeError("End of content node doesn't have the proper start node")
     mock_doc.getText.return_value = mock_body
 
     mock_controller = MagicMock()
@@ -481,7 +458,7 @@ def test_get_page_for_paragraph_handles_nested_xtext_cursor(mock_find):
     mock_cell_text.createTextCursorByRange.assert_called_once_with(mock_vc)
 
 
-@patch.object(DocumentService, 'find_paragraph_element')
+@patch.object(DocumentService, "find_paragraph_element")
 def test_get_page_for_paragraph_persistent_zero_raises(mock_find):
     """Verify get_page_for_paragraph raises ToolExecutionError if getPage remains 0 after retry."""
 
@@ -506,9 +483,7 @@ def test_get_page_count_handles_nested_xtext_cursor():
 
     mock_doc = MagicMock()
     mock_body = MagicMock()
-    mock_body.createTextCursorByRange.side_effect = RuntimeError(
-        "End of content node doesn't have the proper start node"
-    )
+    mock_body.createTextCursorByRange.side_effect = RuntimeError("End of content node doesn't have the proper start node")
     mock_doc.getText.return_value = mock_body
 
     mock_controller = MagicMock()
@@ -535,15 +510,11 @@ def test_get_page_count_without_view_cursor_uses_statistics():
     mock_doc.getCurrentController.return_value = SimpleNamespace()  # no getViewCursor
     mock_doc.isModified.return_value = False
     mock_doc.WordCount = 42
-    mock_doc.getDocumentProperties.return_value = SimpleNamespace(
-        DocumentStatistics=[
-            SimpleNamespace(Name="WordCount", Value=42),
-            SimpleNamespace(Name="PageCount", Value=3),
-        ]
-    )
+    mock_doc.getDocumentProperties.return_value = SimpleNamespace(DocumentStatistics=[SimpleNamespace(Name="WordCount", Value=42), SimpleNamespace(Name="PageCount", Value=3)])
 
     assert DocumentService().get_page_count(mock_doc) == 3
     assert [c.args for c in mock_doc.setModified.call_args_list] == [(True,), (False,)]
+
 
 def test_get_document_context_for_chat_writer_disposed():
     model = MagicMock()
@@ -568,10 +539,7 @@ def test_get_document_context_for_chat_writer_raw_disposed_propagates_without_fa
     model = MagicMock()
     model.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextDocument"
 
-    with (
-        patch("plugin.doc.text_helpers.read_visible_body", side_effect=DisposedException("stale")),
-        patch("plugin.doc.text_helpers.get_selection_text") as fallback,
-    ):
+    with patch("plugin.doc.text_helpers.read_visible_body", side_effect=DisposedException("stale")), patch("plugin.doc.text_helpers.get_selection_text") as fallback:
         with pytest.raises(DisposedException):
             get_document_context_for_chat(model, 1000, ctx=MagicMock())
     fallback.assert_not_called()
@@ -581,10 +549,7 @@ def test_get_document_context_for_chat_fallback_raw_disposed_returns_unavailable
     model = MagicMock()
     model.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextDocument"
 
-    with (
-        patch("plugin.doc.text_helpers.read_visible_body", side_effect=RuntimeError("boom")),
-        patch("plugin.doc.text_helpers.get_selection_text", side_effect=DisposedException("stale")),
-    ):
+    with patch("plugin.doc.text_helpers.read_visible_body", side_effect=RuntimeError("boom")), patch("plugin.doc.text_helpers.get_selection_text", side_effect=DisposedException("stale")):
         assert get_document_context_for_chat(model, 1000, ctx=MagicMock()) == "[Document content unavailable]"
 
 
@@ -607,13 +572,9 @@ def test_inject_markers_struck_paragraphs():
     # Single struck slot
     assert _inject_markers("aa\n\nbb", 0, None, None, "", "", struck=[3]) == "aa\n[tracked deletion]\nbb"
     # Run of consecutive struck slots collapsed to N paragraphs
-    assert _inject_markers("aa\n\n\n\nbb", 0, None, None, "", "", struck=[3, 4, 5]) == (
-        "aa\n[tracked deletion, 3 paragraphs]\n\n\nbb"
-    )
+    assert _inject_markers("aa\n\n\n\nbb", 0, None, None, "", "", struck=[3, 4, 5]) == ("aa\n[tracked deletion, 3 paragraphs]\n\n\nbb")
     # Combined with selection
-    assert _inject_markers("aa\n\nbb", 0, 4, 6, "", "", struck=[3]) == (
-        "aa\n[tracked deletion]\n[SELECTION_START]bb[SELECTION_END]"
-    )
+    assert _inject_markers("aa\n\nbb", 0, 4, 6, "", "", struck=[3]) == ("aa\n[tracked deletion]\n[SELECTION_START]bb[SELECTION_END]")
 
 
 @pytest.mark.parametrize(
@@ -906,19 +867,13 @@ def test_document_context_end_document_markers():
     from plugin.framework.doc_type import DocumentType
 
     model = MagicMock()
-    with (
-        patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER),
-        patch("plugin.doc.text_helpers.read_visible_body", return_value=("short body", [], [])),
-    ):
+    with patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER), patch("plugin.doc.text_helpers.read_visible_body", return_value=("short body", [], [])):
         ctx_fitting = get_document_context_for_chat(model, max_context=8000, include_end=True, include_selection=False)
 
     assert ctx_fitting.count("[END DOCUMENT]") == 0
     assert snapshot_text(ctx_fitting).count("[END DOCUMENT]") == 1
 
-    with (
-        patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER),
-        patch("plugin.doc.text_helpers.read_visible_body", return_value=("x" * 20000, [], [])),
-    ):
+    with patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER), patch("plugin.doc.text_helpers.read_visible_body", return_value=("x" * 20000, [], [])):
         ctx_head_tail = get_document_context_for_chat(model, max_context=8000, include_end=True, include_selection=False)
 
     assert ctx_head_tail.count("[END DOCUMENT]") == 0
@@ -945,16 +900,7 @@ def test_document_context_uses_given_selection():
     assert mock_read.call_args[0][1] == (pos_start, pos_end)
 
 
-def _fake_writer_shape(
-    shape_type: str,
-    *,
-    name: str,
-    services: set[str] | None = None,
-    clsid: str | None = None,
-    anchor_type: str = "AS_CHARACTER",
-    anchor_page: int = 0,
-    anchor_paragraph: str = "",
-):
+def _fake_writer_shape(shape_type: str, *, name: str, services: set[str] | None = None, clsid: str | None = None, anchor_type: str = "AS_CHARACTER", anchor_page: int = 0, anchor_paragraph: str = ""):
     shape = MagicMock()
     shape.getShapeType.return_value = shape_type
     shape.Name = name
@@ -1005,27 +951,13 @@ def _writer_ctx_with_page(page=None, *, draw_page_error=None):
     else:
         model.getDrawPage.return_value = page
 
-    with (
-        patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER),
-        patch("plugin.doc.text_helpers.read_visible_body", return_value=("Intro paragraph here.", [], [])),
-        patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=False),
-    ):
+    with patch("plugin.framework.doc_type.get_document_type", return_value=DocumentType.WRITER), patch("plugin.doc.text_helpers.read_visible_body", return_value=("Intro paragraph here.", [], [])), patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=False):
         return get_document_context_for_chat(model, max_context=8000, include_end=True, include_selection=False)
 
 
 def test_writer_context_lists_embedded_object_names():
-    chart = _fake_writer_shape(
-        "FrameShape",
-        name="Chart_0",
-        services={"com.sun.star.text.TextEmbeddedObject"},
-        clsid="12DCAE26-281F-416F-a234-c3086127382e",
-        anchor_paragraph="Intro paragraph here.",
-    )
-    image = _fake_writer_shape(
-        "FrameShape",
-        name="Image1",
-        services={"com.sun.star.text.TextGraphicObject"},
-    )
+    chart = _fake_writer_shape("FrameShape", name="Chart_0", services={"com.sun.star.text.TextEmbeddedObject"}, clsid="12DCAE26-281F-416F-a234-c3086127382e", anchor_paragraph="Intro paragraph here.")
+    image = _fake_writer_shape("FrameShape", name="Image1", services={"com.sun.star.text.TextGraphicObject"})
     out = _writer_ctx_with_page(_fake_draw_page([chart, image]))
     lines = out.splitlines()
     assert any("Chart_0" in line and "Chart" in line for line in lines)
@@ -1040,14 +972,7 @@ def test_writer_context_without_objects_matches_text_only():
 
 
 def test_writer_context_caps_object_list():
-    shapes = [
-        _fake_writer_shape(
-            "FrameShape",
-            name=f"Image{i}",
-            services={"com.sun.star.text.TextGraphicObject"},
-        )
-        for i in range(25)
-    ]
+    shapes = [_fake_writer_shape("FrameShape", name=f"Image{i}", services={"com.sun.star.text.TextGraphicObject"}) for i in range(25)]
     out = _writer_ctx_with_page(_fake_draw_page(shapes))
     obj_lines = [line for line in out.splitlines() if line.startswith("- [")]
     assert len(obj_lines) == 20
@@ -1063,12 +988,7 @@ def test_writer_context_object_list_failure_keeps_text():
 def test_writer_anchor_note_reports_at_page_number():
     from plugin.doc.document_helpers import _writer_anchor_note
 
-    shape = _fake_writer_shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Shape1",
-        anchor_type="AT_PAGE",
-        anchor_page=3,
-    )
+    shape = _fake_writer_shape("com.sun.star.drawing.RectangleShape", name="Shape1", anchor_type="AT_PAGE", anchor_page=3)
     assert "page 2" in _writer_anchor_note(shape, MagicMock())
 
 

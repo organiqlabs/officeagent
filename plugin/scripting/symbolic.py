@@ -57,11 +57,7 @@ def insert_symbolic_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any
 
     latex = str(result.get("latex") or "").strip()
     if not latex:
-        raise ToolExecutionError(
-            _("Symbolic helper returned no LaTeX."),
-            code="SYMBOLIC_ERROR",
-            details={"symbolic_result": result},
-        )
+        raise ToolExecutionError(_("Symbolic helper returned no LaTeX."), code="SYMBOLIC_ERROR", details={"symbolic_result": result})
 
     # host only: not in the compute bundle
     from plugin.writer.html_import import run_writer_mutation_with_optional_review
@@ -70,11 +66,7 @@ def insert_symbolic_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any
     conv = convert_latex_to_starmath(ctx, latex, display_block=display_block)
     if not conv.ok or not conv.starmath:
         err = conv.error_message or "conversion_failed"
-        raise ToolExecutionError(
-            _("Failed to convert LaTeX to Writer Math: {error}").format(error=err),
-            code="SYMBOLIC_ERROR",
-            details={"latex": latex},
-        )
+        raise ToolExecutionError(_("Failed to convert LaTeX to Writer Math: {error}").format(error=err), code="SYMBOLIC_ERROR", details={"latex": latex})
 
     controller = doc.getCurrentController()
     if controller is None:
@@ -82,11 +74,7 @@ def insert_symbolic_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any
     view_cursor = controller.getViewCursor()
     # Bound to a local: the lambda below would not keep the None check made on conv.starmath above.
     starmath = conv.starmath
-    _unused, recording = run_writer_mutation_with_optional_review(
-        doc,
-        ctx,
-        lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block),
-    )
+    _unused, recording = run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block))
     return recording
 
 

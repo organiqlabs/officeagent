@@ -22,19 +22,7 @@ import html as html_lib
 import re
 from typing import Any, Iterator, NamedTuple, Sequence
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    enumerable_range,
-    go_right,
-    held_redlines,
-    is_whole_text,
-    iter_elements,
-    iter_portions,
-    iter_xtext_paragraphs,
-    nested_portions,
-    redline_bounds,
-    visible_portions,
-)
+from plugin.doc.text_helpers import TrackedDeletions, enumerable_range, go_right, held_redlines, is_whole_text, iter_elements, iter_portions, iter_xtext_paragraphs, nested_portions, redline_bounds, visible_portions
 from plugin.framework.errors import ToolExecutionError, make_tool_error, uno_read
 from plugin.framework.uno_context import supports_service, uno_same
 from . import field_restore, html_import_prep, html_import_styles, html_ruby, image_placeholders, record_changes
@@ -114,10 +102,7 @@ def raise_if_hidden_section(model: Any) -> None:
     section starts the body and is deleted (reproduces in pure UNO: paragraph before
     the section, select all, ``setString("")``).
     """
-    hidden_names = [
-        name for name, sec in _iter_body_sections(model)
-        if not sec.getPropertyValue("IsVisible")
-    ]
+    hidden_names = [name for name, sec in _iter_body_sections(model) if not sec.getPropertyValue("IsVisible")]
     if hidden_names:
         names = ", ".join(repr(n) for n in hidden_names)
         raise ToolExecutionError(
@@ -136,16 +121,12 @@ def raise_if_protected_sections(model: Any) -> None:
     refuses the same edit by hand (``SwPaM::HasReadonlySel``,
     ``sw/source/core/crsr/pam.cxx``).
     """
-    names = [
-        name for name, section in _iter_body_sections(model)
-        if section.getPropertyValue("IsProtected") and section.getPropertyValue("DocumentIndex") is None
-    ]
+    names = [name for name, section in _iter_body_sections(model) if section.getPropertyValue("IsProtected") and section.getPropertyValue("DocumentIndex") is None]
     if names:
         raise ToolExecutionError(
             "Document has protected section(s) %s and target='full_document' would replace them without their protection; "
             "nothing was changed. Edit the text outside them with target='search' (old_content, or anchors that do not span a protected section). "
-            "Only if the user wants the protected text replaced, unprotect it first with section_set_protection."
-            % ", ".join(repr(n) for n in names),
+            "Only if the user wants the protected text replaced, unprotect it first with section_set_protection." % ", ".join(repr(n) for n in names),
             code="PROTECTED_SECTION",
         )
 
@@ -241,28 +222,11 @@ def is_exempt_bookmark_name(name: str) -> bool:
     references it.
     """
     return is_mcp_bookmark_name(name) or name in _EXEMPT_BOOKMARK_NAMES
-BLOCKING_BREAK_TYPES = frozenset((
-    "PAGE_BEFORE",
-    "PAGE_AFTER",
-    "PAGE_BOTH",
-    "COLUMN_BEFORE",
-    "COLUMN_AFTER",
-    "COLUMN_BOTH",
-))
+
+
+BLOCKING_BREAK_TYPES = frozenset(("PAGE_BEFORE", "PAGE_AFTER", "PAGE_BOTH", "COLUMN_BEFORE", "COLUMN_AFTER", "COLUMN_BOTH"))
 BREAK_CHECK_PROPS = ("BreakType", "PageDescName", "PageNumberOffset")
-_SECTION_LOCK_KINDS = frozenset((
-    "index",
-    "replace_index",
-    "protected_section",
-    "hidden_section",
-    "linked_section",
-    "enclosed_linked_section",
-    "section_boundary",
-    "nested_section",
-    "formatted_section",
-    "enclosed_formatted_section",
-    "enclosed_section",
-))
+_SECTION_LOCK_KINDS = frozenset(("index", "replace_index", "protected_section", "hidden_section", "linked_section", "enclosed_linked_section", "section_boundary", "nested_section", "formatted_section", "enclosed_formatted_section", "enclosed_section"))
 
 
 _HORI_LEFT = 3  # text::HoriOrientation::LEFT (StarWriter HTML import default)
@@ -288,18 +252,12 @@ def direct_page_break(elem: Any) -> tuple[str, str] | None:
     no ``XPropertyState`` and no style-inherited break, so its values are always direct.
     """
     has_state = not supports_service(elem, "com.sun.star.text.TextTable")
-    bt_direct = (
-        not has_state
-        or uno_read(lambda: elem.getPropertyState("BreakType").value, "") == "DIRECT_VALUE"
-    )
+    bt_direct = not has_state or uno_read(lambda: elem.getPropertyState("BreakType").value, "") == "DIRECT_VALUE"
     if bt_direct:
         bt = uno_read(lambda: elem.getPropertyValue("BreakType").value, "")
         if isinstance(bt, str) and bt in BLOCKING_BREAK_TYPES:
             return ("break", bt)
-    pd_direct = (
-        not has_state
-        or uno_read(lambda: elem.getPropertyState("PageDescName").value, "") == "DIRECT_VALUE"
-    )
+    pd_direct = not has_state or uno_read(lambda: elem.getPropertyState("PageDescName").value, "") == "DIRECT_VALUE"
     if pd_direct:
         pd = uno_read(lambda: elem.getPropertyValue("PageDescName"), "")
         if isinstance(pd, str) and pd:
@@ -312,9 +270,7 @@ def _has_border_line(line: Any) -> bool:
         return False
     outer = uno_read(lambda: line.OuterLineWidth, 0)
     inner = uno_read(lambda: line.InnerLineWidth, 0)
-    return (isinstance(outer, int) and outer > _IMPORT_DEFAULT_BORDER) or (
-        isinstance(inner, int) and inner > 0
-    )
+    return (isinstance(outer, int) and outer > _IMPORT_DEFAULT_BORDER) or (isinstance(inner, int) and inner > 0)
 
 
 def _uno_prop(obj: Any, prop: str, default: Any) -> Any:
@@ -330,10 +286,7 @@ def _cell_has_formatting(tbl: Any, cell_name: str) -> bool:
     cell_bc = _uno_prop(cell, "BackColor", -1)
     if isinstance(cell_bc, int) and cell_bc != -1:
         return True
-    if any(
-        _has_border_line(_uno_prop(cell, bp, None))
-        for bp in ("TopBorder", "BottomBorder", "LeftBorder", "RightBorder")
-    ):
+    if any(_has_border_line(_uno_prop(cell, bp, None)) for bp in ("TopBorder", "BottomBorder", "LeftBorder", "RightBorder")):
         return True
     for para in iter_elements(uno_read(lambda: cell.createEnumeration(), None)):
         if supports_service(para, "com.sun.star.text.TextTable"):
@@ -380,10 +333,7 @@ def _table_has_formatting(tbl: Any) -> bool:
     tb = uno_read(lambda: tbl.getPropertyValue("TableBorder2"), None)
     if tb is not None:
         default_lines: tuple[Any, ...] = ()
-        lines = uno_read(
-            lambda: (tb.TopLine, tb.BottomLine, tb.LeftLine, tb.RightLine, tb.HorizontalLine, tb.VerticalLine),
-            default_lines,
-        )
+        lines = uno_read(lambda: (tb.TopLine, tb.BottomLine, tb.LeftLine, tb.RightLine, tb.HorizontalLine, tb.VerticalLine), default_lines)
         if any(_has_border_line(line) for line in lines):
             return True
     cell_names: list[Any] = uno_read(lambda: list(tbl.getCellNames()), [])
@@ -527,10 +477,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
             out.append(obj)
 
     def _is_linked(sec: Any) -> bool:
-        return bool(
-            uno_read(lambda: sec.getPropertyValue("FileLink").FileURL, "")
-            or uno_read(lambda: sec.getPropertyValue("DDECommandType"), "")
-        )
+        return bool(uno_read(lambda: sec.getPropertyValue("FileLink").FileURL, "") or uno_read(lambda: sec.getPropertyValue("DDECommandType"), ""))
 
     def _index_name(doc_idx: Any, fallback: str) -> str:
         return uno_read(lambda: str(doc_idx.getName() or ""), "") or fallback
@@ -539,13 +486,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
         cols = uno_read(lambda: sec.getPropertyValue("TextColumns").getColumnCount(), 0)
         if isinstance(cols, int) and cols > 1:
             return True
-        return any(
-            isinstance(val, int) and val != 0
-            for val in (
-                _uno_prop(sec, prop, 0)
-                for prop in ("SectionLeftMargin", "SectionRightMargin")
-            )
-        )
+        return any(isinstance(val, int) and val != 0 for val in (_uno_prop(sec, prop, 0) for prop in ("SectionLeftMargin", "SectionRightMargin")))
 
     start_secs = sections_at(start)
     end_secs = sections_at(end)
@@ -586,11 +527,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
         anchor = uno_read(lambda: section.getAnchor(), None)
         if anchor is None:
             continue
-        if not (
-            uno_same(anchor.getText(), text)
-            and uno_read(lambda: text.compareRegionStarts(start, anchor) >= 0, False)
-            and uno_read(lambda: text.compareRegionEnds(end, anchor) <= 0, False)
-        ):
+        if not (uno_same(anchor.getText(), text) and uno_read(lambda: text.compareRegionStarts(start, anchor) >= 0, False) and uno_read(lambda: text.compareRegionEnds(end, anchor) <= 0, False)):
             continue
         doc_idx = uno_read(lambda: section.getPropertyValue("DocumentIndex"), None)
         is_prot = bool(uno_read(lambda: section.getPropertyValue("IsProtected"), False))
@@ -614,9 +551,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
             # replacement still succeeds. Keep layout independent of nested_section so
             # nested_section continues to block search/selection replaces.
             parent = uno_read(lambda: section.getParentSection(), None)
-            if parent is not None and uno_read(
-                lambda: parent.getName() in start_names and parent.getName() in end_names, False
-            ):
+            if parent is not None and uno_read(lambda: parent.getName() in start_names and parent.getName() in end_names, False):
                 _add(RangeObject("nested_section", f"nested section {name!r}", name, "SECTION_BOUNDARY"))
             else:
                 _add(RangeObject("enclosed_section", f"section {name!r}", name, "SECTION_BOUNDARY"))
@@ -624,9 +559,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
                 _add(RangeObject("enclosed_formatted_section", f"section {name!r}", name, "SECTION_BOUNDARY"))
 
     if start_names != end_names:
-        reported_names = {
-            obj.name for obj in out if obj.kind not in ("formatted_section", "enclosed_formatted_section")
-        }
+        reported_names = {obj.name for obj in out if obj.kind not in ("formatted_section", "enclosed_formatted_section")}
         for sec_name in dict.fromkeys((*start_names, *end_names)):
             if (sec_name in start_names) != (sec_name in end_names) and sec_name not in reported_names:
                 _add(RangeObject("section_boundary", f"section {sec_name!r}", sec_name, "SECTION_BOUNDARY"))
@@ -636,10 +569,7 @@ def _inventory_range_sections(doc: Any, text_range: Any) -> list[RangeObject]:
 def range_elements(text_range: Any) -> list[Any]:
     """Return the top-level paragraph/table elements enclosed by *text_range*."""
     # A whole text is never treated as collapsed, because an empty cell has start == end.
-    if not is_whole_text(text_range) and uno_read(
-        lambda: text_range.getText().compareRegionStarts(text_range.getStart(), text_range.getEnd()) == 0,
-        False,
-    ):
+    if not is_whole_text(text_range) and uno_read(lambda: text_range.getText().compareRegionStarts(text_range.getStart(), text_range.getEnd()) == 0, False):
         return []
     # A range that cannot be rebound (SwXBodyText::createXTextCursorByRangeImpl, unotext.cxx,
     # raises when the point lies outside the body) enumerates itself.
@@ -650,17 +580,7 @@ def range_elements(text_range: Any) -> list[Any]:
     return [] if enum is None else list(iter_elements(enum))
 
 
-
-
-def _inventory_range_portions(
-    text_range: Any,
-    *,
-    recurse_tables: bool = False,
-    include_paragraph_anchored: bool = False,
-    check_table_formatting: bool = False,
-    include_paragraph_breaks: bool = False,
-    expected_block_count: int | None = None,
-) -> list[RangeObject]:
+def _inventory_range_portions(text_range: Any, *, recurse_tables: bool = False, include_paragraph_anchored: bool = False, check_table_formatting: bool = False, include_paragraph_breaks: bool = False, expected_block_count: int | None = None) -> list[RangeObject]:
     """List non-text portions (and optionally paragraph-anchored objects) inside *text_range*."""
     elems = range_elements(text_range)
     if not elems:
@@ -677,9 +597,7 @@ def _inventory_range_portions(
                 brk = direct_page_break(elem)
                 if brk is not None:
                     kind_tag, val = brk
-                    out.append(
-                        RangeObject("page_break", direct_break_label(kind_tag, val), val, "OBJECT_IN_REPLACE_RANGE")
-                    )
+                    out.append(RangeObject("page_break", direct_break_label(kind_tag, val), val, "OBJECT_IN_REPLACE_RANGE"))
             if check_table_formatting:
                 tbl_obj = _table_formatting_object(elem)
                 if tbl_obj is not None:
@@ -689,13 +607,7 @@ def _inventory_range_portions(
                 for cell_name in cell_names:
                     cell = uno_read(lambda: elem.getCellByName(cell_name), None)
                     if cell is not None:
-                        out.extend(
-                            _inventory_range_portions(
-                                cell,
-                                recurse_tables=True,
-                                include_paragraph_anchored=include_paragraph_anchored,
-                            )
-                        )
+                        out.extend(_inventory_range_portions(cell, recurse_tables=True, include_paragraph_anchored=include_paragraph_anchored))
             continue
         if idx > 0 and (include_paragraph_breaks or count_mismatch):
             # Inline replacements join every covered paragraph into paragraph 0, and a block
@@ -710,9 +622,7 @@ def _inventory_range_portions(
                 brk = direct_page_break(elem)
                 if brk is not None:
                     kind_tag, val = brk
-                    out.append(
-                        RangeObject("page_break", direct_break_label(kind_tag, val), val, "OBJECT_IN_REPLACE_RANGE")
-                    )
+                    out.append(RangeObject("page_break", direct_break_label(kind_tag, val), val, "OBJECT_IN_REPLACE_RANGE"))
         p_enum = uno_read(lambda: elem.createEnumeration(), None)
         for portion in iter_elements(p_enum):
             kind = str(uno_read(lambda: portion.getPropertyValue("TextPortionType"), "") or "")
@@ -724,10 +634,7 @@ def _inventory_range_portions(
                         if inner_kind and inner_kind not in _TEXT_AND_MARKER_PORTIONS:
                             out.extend(classify_portion(inner, inner_kind, single_paragraph=single_para))
         if include_paragraph_anchored:
-            contents = uno_read(
-                lambda: elem.createContentEnumeration("com.sun.star.text.TextContent"),
-                None,
-            )
+            contents = uno_read(lambda: elem.createContentEnumeration("com.sun.star.text.TextContent"), None)
             for obj in iter_elements(contents):
                 if obj is not None:
                     out.append(_classify_frame_content(obj))
@@ -735,16 +642,7 @@ def _inventory_range_portions(
 
 
 def inventory_range_objects(
-    doc: Any,
-    text_range: Any,
-    *,
-    check_sections: bool = True,
-    check_portions: bool = True,
-    recurse_tables: bool = False,
-    include_paragraph_anchored: bool = False,
-    check_table_formatting: bool = False,
-    include_paragraph_breaks: bool = False,
-    expected_block_count: int | None = None,
+    doc: Any, text_range: Any, *, check_sections: bool = True, check_portions: bool = True, recurse_tables: bool = False, include_paragraph_anchored: bool = False, check_table_formatting: bool = False, include_paragraph_breaks: bool = False, expected_block_count: int | None = None
 ) -> list[RangeObject]:
     """Return every non-text object and section hazard held by *text_range* in order.
 
@@ -769,16 +667,7 @@ def inventory_range_objects(
     if check_sections:
         items.extend(_inventory_range_sections(doc, text_range))
     if check_portions:
-        items.extend(
-            _inventory_range_portions(
-                text_range,
-                recurse_tables=recurse_tables,
-                include_paragraph_anchored=include_paragraph_anchored,
-                check_table_formatting=check_table_formatting,
-                include_paragraph_breaks=include_paragraph_breaks,
-                expected_block_count=expected_block_count,
-            )
-        )
+        items.extend(_inventory_range_portions(text_range, recurse_tables=recurse_tables, include_paragraph_anchored=include_paragraph_anchored, check_table_formatting=check_table_formatting, include_paragraph_breaks=include_paragraph_breaks, expected_block_count=expected_block_count))
     return items
 
 
@@ -792,20 +681,10 @@ def note_labels_in(doc: Any, text_range: Any) -> list[str]:
     """
     if doc.getFootnotes().getCount() == 0 and doc.getEndnotes().getCount() == 0:
         return []
-    return [
-        obj.name
-        for obj in inventory_range_objects(doc, text_range, check_sections=False, recurse_tables=True)
-        if obj.kind == "footnote"
-    ]
+    return [obj.name for obj in inventory_range_objects(doc, text_range, check_sections=False, recurse_tables=True) if obj.kind == "footnote"]
 
 
-def _section_lock_from_objects(
-    objects: Sequence[RangeObject],
-    *,
-    replacing: bool,
-    full_document: bool = False,
-    check_enclosed_formatted_sections: bool = False,
-) -> EditLock | None:
+def _section_lock_from_objects(objects: Sequence[RangeObject], *, replacing: bool, full_document: bool = False, check_enclosed_formatted_sections: bool = False) -> EditLock | None:
     """Turn the first blocking section or index hazard in *objects* into an ``EditLock``.
 
     When *replacing* is False (formatting, style changes, or non-replace inserts), enclosed
@@ -823,69 +702,46 @@ def _section_lock_from_objects(
     """
     for obj in objects:
         if obj.kind == "index":
-            return EditLock("PROTECTED_SECTION", obj.name, (
-                f"The edit falls inside the index {obj.name!r} (such as a table of contents), whose rows "
-                "the next index update rebuilds from the headings; nothing was changed. Edit the "
-                "heading itself, or change one row with index_refresh_toc_entry, "
-                "index_insert_toc_entry or index_delete_toc_entry."))
+            return EditLock(
+                "PROTECTED_SECTION",
+                obj.name,
+                (
+                    f"The edit falls inside the index {obj.name!r} (such as a table of contents), whose rows "
+                    "the next index update rebuilds from the headings; nothing was changed. Edit the "
+                    "heading itself, or change one row with index_refresh_toc_entry, "
+                    "index_insert_toc_entry or index_delete_toc_entry."
+                ),
+            )
         if replacing and obj.kind == "replace_index":
-            return EditLock("DOCUMENT_INDEX", obj.name, (
-                f"The edit spans or encloses the index {obj.name!r} (such as a table of contents), which "
-                "replacing would delete or turn into plain text; nothing was changed. Edit text on one "
-                "side of the index, or refresh entries with index_refresh_toc_entry or index_update_all."))
+            return EditLock(
+                "DOCUMENT_INDEX",
+                obj.name,
+                (f"The edit spans or encloses the index {obj.name!r} (such as a table of contents), which replacing would delete or turn into plain text; nothing was changed. Edit text on one side of the index, or refresh entries with index_refresh_toc_entry or index_update_all."),
+            )
         if obj.kind == "protected_section":
-            return EditLock("PROTECTED_SECTION", obj.name, (
-                f"The edit touches or encloses the protected section {obj.name!r}; nothing was changed. "
-                "Only if the user wants that text edited, unprotect it first with section_set_protection."))
+            return EditLock("PROTECTED_SECTION", obj.name, (f"The edit touches or encloses the protected section {obj.name!r}; nothing was changed. Only if the user wants that text edited, unprotect it first with section_set_protection."))
         if replacing and obj.kind == "hidden_section":
-            return EditLock("HIDDEN_SECTION", obj.name, (
-                f"The edit touches or spans the hidden or conditional section {obj.name!r}, which replacing "
-                "would delete or reveal; nothing was changed. Narrow the edit so it stays outside that "
-                "section, or make it unconditionally visible first with section_set_visibility."))
+            return EditLock(
+                "HIDDEN_SECTION",
+                obj.name,
+                (f"The edit touches or spans the hidden or conditional section {obj.name!r}, which replacing would delete or reveal; nothing was changed. Narrow the edit so it stays outside that section, or make it unconditionally visible first with section_set_visibility."),
+            )
         if obj.kind == "linked_section" or (replacing and obj.kind == "enclosed_linked_section"):
-            return EditLock("LINKED_SECTION", obj.name, (
-                f"The edit touches or encloses the section {obj.name!r}, which is linked to another source "
-                "and is overwritten from it when the link updates; nothing was changed. Edit text outside "
-                "it or tell the user to edit the source."))
+            return EditLock("LINKED_SECTION", obj.name, (f"The edit touches or encloses the section {obj.name!r}, which is linked to another source and is overwritten from it when the link updates; nothing was changed. Edit text outside it or tell the user to edit the source."))
         if replacing and not full_document and obj.kind in ("section_boundary", "nested_section"):
             if obj.kind == "nested_section":
-                msg = (
-                    f"The edit encloses the nested section {obj.name!r}, which replacing would delete; "
-                    "nothing was changed. Edit text inside and outside the nested section separately."
-                )
+                msg = f"The edit encloses the nested section {obj.name!r}, which replacing would delete; nothing was changed. Edit text inside and outside the nested section separately."
             else:
-                msg = (
-                    f"The edit crosses the boundary of section {obj.name!r}, which replacing would move "
-                    "paragraphs into or out of; nothing was changed. Edit text inside and outside the "
-                    "section separately."
-                )
+                msg = f"The edit crosses the boundary of section {obj.name!r}, which replacing would move paragraphs into or out of; nothing was changed. Edit text inside and outside the section separately."
             return EditLock("SECTION_BOUNDARY", obj.name, msg)
         if full_document and obj.kind in ("formatted_section", "enclosed_formatted_section"):
-            return EditLock("SECTION_BOUNDARY", obj.name, (
-                f"The document contains section {obj.name!r} with columns or indents, which "
-                "target='full_document' cannot rebuild; nothing was changed. Edit text inside or "
-                "around the section with target='search' instead."
-            ))
-        if (
-            replacing
-            and not full_document
-            and check_enclosed_formatted_sections
-            and obj.kind == "enclosed_formatted_section"
-        ):
-            return EditLock("SECTION_BOUNDARY", obj.name, (
-                f"The edit encloses section {obj.name!r} with columns or indents, which replacing "
-                "would delete; nothing was changed. Edit text inside and outside the section separately."
-            ))
+            return EditLock("SECTION_BOUNDARY", obj.name, (f"The document contains section {obj.name!r} with columns or indents, which target='full_document' cannot rebuild; nothing was changed. Edit text inside or around the section with target='search' instead."))
+        if replacing and not full_document and check_enclosed_formatted_sections and obj.kind == "enclosed_formatted_section":
+            return EditLock("SECTION_BOUNDARY", obj.name, (f"The edit encloses section {obj.name!r} with columns or indents, which replacing would delete; nothing was changed. Edit text inside and outside the section separately."))
     return None
 
 
-def section_lock(
-    doc: Any,
-    text_range: Any,
-    *,
-    replacing: bool = False,
-    check_enclosed_formatted_sections: bool = False,
-) -> EditLock | None:
+def section_lock(doc: Any, text_range: Any, *, replacing: bool = False, check_enclosed_formatted_sections: bool = False) -> EditLock | None:
     """The lock when *text_range* touches, crosses, or encloses a guarded section or index, else None.
 
     UNO writes ignore section protection, so an edit there would change text the user locked,
@@ -904,11 +760,7 @@ def section_lock(
     protected section inside a table cell or frame wholly inside a body selection is not
     caught here.
     """
-    return _section_lock_from_objects(
-        inventory_range_objects(doc, text_range, check_sections=True, check_portions=False),
-        replacing=replacing,
-        check_enclosed_formatted_sections=check_enclosed_formatted_sections,
-    )
+    return _section_lock_from_objects(inventory_range_objects(doc, text_range, check_sections=True, check_portions=False), replacing=replacing, check_enclosed_formatted_sections=check_enclosed_formatted_sections)
 
 
 _ANCHOR_ID_RE = re.compile(r'<a\b[^>]*?\s(?:id|name)\s*=\s*["\']([^"\']+)["\']', re.IGNORECASE)
@@ -941,36 +793,13 @@ def _carried_anchor_ids(content: str) -> frozenset[str]:
     return frozenset(html_lib.unescape(m.group(1)) for m in _ANCHOR_ID_RE.finditer(content))
 
 
-def object_lock_message(
-    subject: str,
-    *,
-    code: str,
-    full_document: bool = False,
-    has_footnote: bool = False,
-) -> str:
-    tail = (
-        ", or edit the note with footnote_edit or delete it with footnote_delete; "
-        "a search replace that does not cover the note anchor also works."
-        if has_footnote
-        else ", or ask the user to turn on Track Changes."
-    )
+def object_lock_message(subject: str, *, code: str, full_document: bool = False, has_footnote: bool = False) -> str:
+    tail = ", or edit the note with footnote_edit or delete it with footnote_delete; a search replace that does not cover the note anchor also works." if has_footnote else ", or ask the user to turn on Track Changes."
     if code == "OBJECT_IN_ANCHOR_RANGE":
-        return (
-            f"The range from start_anchor through end_anchor contains {subject}; "
-            "with Track Changes off, replacing the range would delete it. "
-            f"Choose anchors that leave that object outside the range, use its dedicated tool{tail}"
-        )
+        return f"The range from start_anchor through end_anchor contains {subject}; with Track Changes off, replacing the range would delete it. Choose anchors that leave that object outside the range, use its dedicated tool{tail}"
     if full_document:
-        return (
-            f"Cannot replace the document with target='full_document' because it contains {subject}, "
-            "which full_document would delete or corrupt; nothing was changed. Edit the surrounding "
-            f"text with target='search', use the dedicated tool{tail}"
-        )
-    return (
-        f"Cannot replace this range because it contains {subject}, which replacing would "
-        "delete or corrupt; nothing was changed. Narrow the edit so it stays on one side "
-        f"of that object, use the dedicated tool{tail}"
-    )
+        return f"Cannot replace the document with target='full_document' because it contains {subject}, which full_document would delete or corrupt; nothing was changed. Edit the surrounding text with target='search', use the dedicated tool{tail}"
+    return f"Cannot replace this range because it contains {subject}, which replacing would delete or corrupt; nothing was changed. Narrow the edit so it stays on one side of that object, use the dedicated tool{tail}"
 
 
 def field_text_lock(doc: Any, found: Any, content: str, deletions: TrackedDeletions) -> EditLock | None:
@@ -979,12 +808,7 @@ def field_text_lock(doc: Any, found: Any, content: str, deletions: TrackedDeleti
         return None
     # A read leaves out fields inside a tracked deletion, so only visible ones can stand for a span.
     rng = enumerable_range(found)
-    fields = [
-        portion.getPropertyValue("TextField")
-        for para, state in iter_xtext_paragraphs(rng, deletions.state_at(rng))
-        for portion, _text in visible_portions(para, state=state)
-        if portion.getPropertyValue("TextPortionType") == "TextField"
-    ]
+    fields = [portion.getPropertyValue("TextField") for para, state in iter_xtext_paragraphs(rng, deletions.state_at(rng)) for portion, _text in visible_portions(para, state=state) if portion.getPropertyValue("TextPortionType") == "TextField"]
     edited = field_restore.edited_field_text(doc, fields, content)
     if edited is None:
         return None
@@ -1035,9 +859,7 @@ def range_replace_lock(
     link markup (``ftnN`` / ``body_ftnN`` in ``id``/``href``), which import would flatten into
     body text.
     """
-    include_paragraph_breaks = _content_collapses_paragraphs(
-        content, newlines_make_blocks=newlines_make_blocks,
-    )
+    include_paragraph_breaks = _content_collapses_paragraphs(content, newlines_make_blocks=newlines_make_blocks)
     objects: list[RangeObject] = []
     for rng in ranges:
         objects.extend(
@@ -1060,22 +882,14 @@ def range_replace_lock(
     if not objects:
         return None
     if check_sections:
-        sec_lock = _section_lock_from_objects(
-            objects,
-            replacing=replacing,
-            full_document=full_document,
-        )
+        sec_lock = _section_lock_from_objects(objects, replacing=replacing, full_document=full_document)
         if sec_lock is not None:
             return sec_lock
     carried_images = image_placeholders.carried_image_names(content, doc)
     carried_frames = image_placeholders.carried_frame_ids(content)
     carried_fields = field_restore.carried_field_counts(content)
     carried_bookmarks = _carried_anchor_ids(content)
-    carried_range_bookmarks = (
-        frozenset(r.name for r in html_import_prep.prepare_bookmarks_for_import(content, "").ranges)
-        if content and "data-lo-bookmark-end" in content.lower()
-        else frozenset()
-    )
+    carried_range_bookmarks = frozenset(r.name for r in html_import_prep.prepare_bookmarks_for_import(content, "").ranges) if content and "data-lo-bookmark-end" in content.lower() else frozenset()
     carried_math = len(math_placeholders(content, "")[1]) if content else 0
     has_ruby = bool(content) and bool(html_ruby.ruby_placeholders(content, "")[1])
     drop_notes = _notes_deletable(content, delete_notes)
@@ -1109,23 +923,10 @@ def range_replace_lock(
     labels = list(dict.fromkeys(obj.label for obj in blocked))
     subject = ", ".join(labels)
     has_footnote = any(obj.kind == "footnote" for obj in blocked)
-    return EditLock(
-        code,
-        subject,
-        object_lock_message(subject, code=code, full_document=full_document, has_footnote=has_footnote),
-    )
+    return EditLock(code, subject, object_lock_message(subject, code=code, full_document=full_document, has_footnote=has_footnote))
 
 
-def recorded_replace_lock(
-    doc: Any,
-    ranges: Sequence[Any],
-    *,
-    content: str = "",
-    full_document: bool = False,
-    code: str = "OBJECT_IN_REPLACE_RANGE",
-    delete_notes: bool = False,
-    check_frames: bool,
-) -> EditLock | None:
+def recorded_replace_lock(doc: Any, ranges: Sequence[Any], *, content: str = "", full_document: bool = False, code: str = "OBJECT_IN_REPLACE_RANGE", delete_notes: bool = False, check_frames: bool) -> EditLock | None:
     """Refuse a recorded replace of a range holding a locked footnote/endnote or an uncarried inline/character-anchored frame.
 
     Notes refuse when the write cannot strike them cleanly: always for ``full_document`` and
@@ -1140,11 +941,7 @@ def recorded_replace_lock(
     check_notes = not _notes_deletable(content, delete_notes)
     if not check_notes and not check_frames:
         return None
-    objects = [
-        obj
-        for rng in ranges
-        for obj in inventory_range_objects(doc, rng, check_sections=False, recurse_tables=True)
-    ]
+    objects = [obj for rng in ranges for obj in inventory_range_objects(doc, rng, check_sections=False, recurse_tables=True)]
     if check_notes:
         note_labels = [obj.label for obj in objects if obj.kind == "footnote"]
         if note_labels:
@@ -1161,12 +958,7 @@ def recorded_replace_lock(
     if not check_frames:
         return None
     carried_frames = image_placeholders.carried_frame_ids(content)
-    frame_labels = [
-        obj.label
-        for obj in objects
-        if obj.kind == "frame"
-        and not image_placeholders.carries_frame_object(carried_frames, obj.name)
-    ]
+    frame_labels = [obj.label for obj in objects if obj.kind == "frame" and not image_placeholders.carries_frame_object(carried_frames, obj.name)]
     if not frame_labels:
         return None
     subject = ", ".join(dict.fromkeys(frame_labels))
@@ -1185,13 +977,7 @@ def is_value_or_formula_cell(text_obj: Any) -> bool:
     return uno_read(lambda: text_obj.getType().value, None) in ("VALUE", "FORMULA")
 
 
-def guard_value_or_formula_cell(
-    doc: Any,
-    cell: Any,
-    *,
-    recording: bool,
-    cell_label: str = "This cell",
-) -> None:
+def guard_value_or_formula_cell(doc: Any, cell: Any, *, recording: bool, cell_label: str = "This cell") -> None:
     """Refuse tracked or object-destroying writes to a VALUE/FORMULA cell before any mutation.
 
     SwXCell::setString clears RES_BOXATR_VALUE and RES_BOXATR_FORMULA (sw_setString, unotbl.cxx),
@@ -1200,10 +986,7 @@ def guard_value_or_formula_cell(
     """
     if recording:
         raise ToolExecutionError(
-            f"{cell_label} holds a formula or a number value. Writer cannot record replacing it as a "
-            "tracked change: rejecting the change would bring back its text as plain text, not the "
-            "formula or value, so the cell was not changed. Tell the user; they can edit the cell "
-            "themselves.",
+            f"{cell_label} holds a formula or a number value. Writer cannot record replacing it as a tracked change: rejecting the change would bring back its text as plain text, not the formula or value, so the cell was not changed. Tell the user; they can edit the cell themselves.",
             code="CELL_VALUE_NOT_TRACKABLE",
         )
     if (obj_lock := range_replace_lock(doc, [cell], check_sections=False)) is not None:
@@ -1216,9 +999,7 @@ def guard_value_or_formula_cell(
 # .docx export writes rStyle FootnoteCharacters / EndnoteCharacters on the number run
 # (sw/source/filter/ww8/docxattributeoutput.cxx, DocxAttributeOutput::FootnoteEndnoteRefTag),
 # which reload as the user styles "Footnote Characters" / "Endnote Characters".
-NOTE_NUMBER_CHAR_STYLES: frozenset[str] = frozenset(
-    ("Footnote Symbol", "Footnote Characters", "Endnote Symbol", "Endnote Characters")
-)
+NOTE_NUMBER_CHAR_STYLES: frozenset[str] = frozenset(("Footnote Symbol", "Footnote Characters", "Endnote Symbol", "Endnote Characters"))
 
 
 def _paragraph_styled_note_words(para: Any) -> list[tuple[Any, str]]:
@@ -1252,11 +1033,7 @@ def has_styled_note_words(note: Any) -> bool:
     paragraph's styled word into paragraph 1, where ``clear_note_number_style_on_words`` would
     then strip its style.
     """
-    return any(
-        _paragraph_styled_note_words(el)
-        for el in iter_elements(note.createEnumeration())
-        if supports_service(el, "com.sun.star.text.Paragraph")
-    )
+    return any(_paragraph_styled_note_words(el) for el in iter_elements(note.createEnumeration()) if supports_service(el, "com.sun.star.text.Paragraph"))
 
 
 def clear_note_number_style_on_words(doc: Any, note: Any) -> None:
@@ -1283,14 +1060,7 @@ def clear_note_number_style_on_words(doc: Any, note: Any) -> None:
                 cur.setPropertyToDefault("CharStyleName")
 
 
-def plain_text_blockers(
-    doc: Any,
-    text_obj: Any,
-    *,
-    check_paragraphs: bool = True,
-    include_paragraph_anchored: bool = True,
-    include_shown_form_fields: bool = True,
-) -> list[str]:
+def plain_text_blockers(doc: Any, text_obj: Any, *, check_paragraphs: bool = True, include_paragraph_anchored: bool = True, include_shown_form_fields: bool = True) -> list[str]:
     """Return human-readable labels for content in *text_obj* that is more than plain text.
 
     *include_paragraph_anchored* also lists AT_PARAGRAPH objects (default); pass False when the caller's write keeps them.
@@ -1298,18 +1068,7 @@ def plain_text_blockers(
     In a footnote or endnote, whitespace-only text before the first word that carries a note-number
     character style does not count: Word puts the space after the number in that style.
     """
-    blockers: list[str] = [
-        obj.label
-        for obj in inventory_range_objects(
-            doc,
-            text_obj,
-            check_sections=False,
-            check_portions=True,
-            include_paragraph_anchored=include_paragraph_anchored,
-        )
-        if include_shown_form_fields
-        or not (obj.kind == "form_field" and obj.name in ZERO_RANGE_TEXT_PORTIONS)
-    ]
+    blockers: list[str] = [obj.label for obj in inventory_range_objects(doc, text_obj, check_sections=False, check_portions=True, include_paragraph_anchored=include_paragraph_anchored) if include_shown_form_fields or not (obj.kind == "form_field" and obj.name in ZERO_RANGE_TEXT_PORTIONS)]
     enum = uno_read(lambda: text_obj.createEnumeration(), None)
     if enum is None:
         return list(dict.fromkeys(blockers))
@@ -1368,19 +1127,10 @@ def pending_change_authors(model: Any, region: Any | None = None) -> list[str]:
     return authors
 
 
-_FULL_DOCUMENT_ADVICE = (
-    "Edit the text around them with target='search' (old_content, or start_anchor/end_anchor that do not span a tracked change). "
-    "To replace the whole document, ask the user to turn on Track Changes or the record/wait review mode first, or to resolve those changes."
-)
+_FULL_DOCUMENT_ADVICE = "Edit the text around them with target='search' (old_content, or start_anchor/end_anchor that do not span a tracked change). To replace the whole document, ask the user to turn on Track Changes or the record/wait review mode first, or to resolve those changes."
 
 
-def raise_if_pending_changes_untracked(
-    model: Any,
-    region: Any | None = None,
-    *,
-    rewrite: str = "target='full_document'",
-    advice: str = _FULL_DOCUMENT_ADVICE,
-) -> None:
+def raise_if_pending_changes_untracked(model: Any, region: Any | None = None, *, rewrite: str = "target='full_document'", advice: str = _FULL_DOCUMENT_ADVICE) -> None:
     """Refuse an unrecorded whole-text rewrite over pending Insert/Delete redlines.
 
     Without recording, clearing the text with ``setString("")`` removes every redline in that
@@ -1399,12 +1149,7 @@ def raise_if_pending_changes_untracked(
     if authors:
         names = ", ".join(repr(a) for a in authors)
         subject = "Document" if region is None else "The text"
-        raise ToolExecutionError(
-            f"{subject} has pending tracked insertions or deletions (by {names}) and Track Changes is off, "
-            f"so {rewrite} would remove them without review; nothing was changed. {advice}",
-            code="PENDING_TRACKED_CHANGES",
-        )
-
+        raise ToolExecutionError(f"{subject} has pending tracked insertions or deletions (by {names}) and Track Changes is off, so {rewrite} would remove them without review; nothing was changed. {advice}", code="PENDING_TRACKED_CHANGES")
 
 
 def range_paragraph_edges(text_range: Any) -> tuple[bool, bool]:

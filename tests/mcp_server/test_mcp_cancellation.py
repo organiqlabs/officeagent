@@ -42,9 +42,7 @@ def test_cancel_before_request_does_not_stick():
 
     with patch.object(protocol, "_run_tool", return_value={"status": "ok"}) as mock_run:
         with patch.object(protocol, "_tool_exposure_mode", return_value="direct_flat"):
-            protocol._process_jsonrpc(
-                {"jsonrpc": "2.0", "id": "123", "method": "tools/call", "params": {"name": "some_tool", "arguments": {}}},
-            )
+            protocol._process_jsonrpc({"jsonrpc": "2.0", "id": "123", "method": "tools/call", "params": {"name": "some_tool", "arguments": {}}})
         assert mock_run.call_args.kwargs["cancel"].is_cancelled() is False
     assert protocol._request_scopes == {}
 
@@ -123,11 +121,7 @@ def test_cancel_after_store_before_prepare():
     scope = SendCancellation()
     protocol._request_scopes[(session, req_id)] = [scope]
 
-    cancel_item = {
-        "jsonrpc": "2.0",
-        "method": "notifications/cancelled",
-        "params": {"requestId": req_id},
-    }
+    cancel_item = {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": req_id}}
     protocol._process_jsonrpc(cancel_item, session=session)
 
     prepared = protocol._prepare_mcp_execution("tool", {}, req_id=req_id, session=session, cancel=scope)
@@ -165,14 +159,7 @@ def test_tools_call_uses_fresh_cancellation_under_agent_session():
     with patch.object(protocol, "_run_tool", return_value={"status": "ok"}) as mock_run:
         with patch.object(protocol, "_tool_exposure_mode", return_value="direct_flat"):
             with agent_session(existing):
-                protocol._process_jsonrpc(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": "ambient",
-                        "method": "tools/call",
-                        "params": {"name": "some_tool", "arguments": {}},
-                    },
-                )
+                protocol._process_jsonrpc({"jsonrpc": "2.0", "id": "ambient", "method": "tools/call", "params": {"name": "some_tool", "arguments": {}}})
         cancel = mock_run.call_args.kwargs["cancel"]
         assert cancel is not existing
         assert isinstance(cancel, SendCancellation)
@@ -189,14 +176,7 @@ def test_invoke_prepared_short_circuits_when_stop_checker_is_latched():
     scope.cancel()
     ctx_mock.send_cancellation = scope
 
-    prepared = _PreparedMcpCall(
-        tool=MagicMock(),
-        context=ctx_mock,
-        doc=MagicMock(),
-        doc_key=MagicMock(),
-        needs_gate=False,
-        echo=None,
-    )
+    prepared = _PreparedMcpCall(tool=MagicMock(), context=ctx_mock, doc=MagicMock(), doc_key=MagicMock(), needs_gate=False, echo=None)
 
     result = protocol._invoke_prepared_mcp_tool(prepared, "test_tool", {"a": 1})
     assert result == {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user"}
@@ -217,14 +197,7 @@ def test_invoke_prepared_does_not_treat_truthy_non_bool_as_stopped():
 
     ctx_mock.send_cancellation = _TruthyScope()
 
-    prepared = _PreparedMcpCall(
-        tool=MagicMock(),
-        context=ctx_mock,
-        doc=MagicMock(),
-        doc_key=MagicMock(),
-        needs_gate=False,
-        echo=None,
-    )
+    prepared = _PreparedMcpCall(tool=MagicMock(), context=ctx_mock, doc=MagicMock(), doc_key=MagicMock(), needs_gate=False, echo=None)
 
     result = protocol._invoke_prepared_mcp_tool(prepared, "test_tool", {"a": 1})
     assert result.get("status") == "ok"
@@ -265,9 +238,7 @@ def test_mcp_tools_call_send_cancelled_returns_user_stopped_without_traceback(ca
 
     with caplog.at_level(logging.ERROR, logger="plugin.mcp_server.mcp_protocol"):
         with patch.object(protocol, "_run_tool", side_effect=SendCancelled()):
-            status, body = protocol._process_jsonrpc(
-                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "apply_content", "arguments": {}}},
-            )
+            status, body = protocol._process_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "apply_content", "arguments": {}}})
 
     assert status == 200
     assert body["result"]["isError"] is True

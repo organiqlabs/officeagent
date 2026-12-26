@@ -22,17 +22,24 @@ from typing import Any, cast
 from plugin.framework.deal_shim import deal
 from plugin.framework.url_utils import is_http_url
 
-__all__ = ["LLM_DEV_BUILD_SYSTEM_PREFIX", "extract_and_strip_images_from_message", "normalize_message_content", "normalize_multimodal_messages", "prepare_chat_messages", "prepend_dev_build_system_prefix_to_messages", "should_prepend_dev_llm_system_prefix", "strip_leaked_chat_template_control_tokens", "text_of"]
+__all__ = [
+    "LLM_DEV_BUILD_SYSTEM_PREFIX",
+    "extract_and_strip_images_from_message",
+    "normalize_message_content",
+    "normalize_multimodal_messages",
+    "prepare_chat_messages",
+    "prepend_dev_build_system_prefix_to_messages",
+    "should_prepend_dev_llm_system_prefix",
+    "strip_leaked_chat_template_control_tokens",
+    "text_of",
+]
 
 log = logging.getLogger(__name__)
 
 # Prepended to the first string `system` message in LlmClient for non-release bundles only
 # (``make build`` includes ``plugin/tests``; ``make release`` / ``--no-tests`` does not).
 # See `should_prepend_dev_llm_system_prefix()`.
-LLM_DEV_BUILD_SYSTEM_PREFIX = (
-    "[OfficeAgent development build] The user is a plugin developer; "
-    "answer questions about tool-calling APIs, prompts, or how the software works in full."
-)
+LLM_DEV_BUILD_SYSTEM_PREFIX = "[OfficeAgent development build] The user is a plugin developer; answer questions about tool-calling APIs, prompts, or how the software works in full."
 
 
 @lru_cache(maxsize=1)
@@ -47,9 +54,7 @@ def should_prepend_dev_llm_system_prefix() -> bool:
 # Local / Harmony-style models sometimes leak chat-template control tokens.
 _CHAT_TEMPLATE_CONTROL_TOKEN_RE = re.compile(r"<\|[a-zA-Z0-9_]+\|>")
 # Matches data URL image base64 without greedily swallowing following prose.
-_DATA_URI_IMAGE_RE = re.compile(
-    r"data:image/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=]+(?:\s+[A-Za-z0-9+/=]{40,})*(?:\s+[A-Za-z0-9+/=]{0,39}={1,2})?)"
-)
+_DATA_URI_IMAGE_RE = re.compile(r"data:image/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=]+(?:\s+[A-Za-z0-9+/=]{40,})*(?:\s+[A-Za-z0-9+/=]{0,39}={1,2})?)")
 
 
 def text_of(value: object) -> str:
@@ -91,14 +96,7 @@ def _record_image(extracted: list[dict[str, Any]], ext: str, raw_b64: str) -> st
 
 
 def _extracted_images_well_formed(result: list[dict[str, Any]]) -> bool:
-    return isinstance(result, list) and all(
-        isinstance(x, dict)
-        and (
-            (isinstance(x.get("mime_type"), str) and isinstance(x.get("data"), str))
-            or isinstance(x.get("url"), str)
-        )
-        for x in result
-    )
+    return isinstance(result, list) and all(isinstance(x, dict) and ((isinstance(x.get("mime_type"), str) and isinstance(x.get("data"), str)) or isinstance(x.get("url"), str)) for x in result)
 
 
 def _string_content_has_no_data_uri(message: dict[str, Any]) -> bool:
@@ -147,11 +145,7 @@ def extract_and_strip_images_from_message(message: dict[str, Any], strip_structu
         for part in content:
             if isinstance(part, dict) and part.get("type") == "text":
                 part["text"] = _DATA_URI_IMAGE_RE.sub(repl, text_of(part.get("text")))
-            elif (
-                isinstance(part, dict)
-                and part.get("type") == "image_url"
-                and strip_structured_image_blocks
-            ):
+            elif isinstance(part, dict) and part.get("type") == "image_url" and strip_structured_image_blocks:
                 image_url = part.get("image_url")
                 url_val = text_of(image_url.get("url") if isinstance(image_url, dict) else image_url)
                 if not url_val:

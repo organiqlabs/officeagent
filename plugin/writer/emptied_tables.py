@@ -18,20 +18,12 @@ def table_deletion_result(names: list[str], tracked: bool) -> dict[str, Any]:
     """Result fields when an empty replacement removed the table, not just its text."""
     label = ", ".join("'%s'" % name for name in names)
     if tracked:
-        message = (
-            "Table %s marked for deletion as a tracked change: it stays in the document, "
-            "struck through, until the user accepts the change."
-            % label
-        )
+        message = "Table %s marked for deletion as a tracked change: it stays in the document, struck through, until the user accepts the change." % label
     elif len(names) == 1:
         message = "Table %s deleted." % label
     else:
         message = "Tables deleted: %s." % label
-    return {
-        "status": "ok",
-        "message": message,
-        "table_deleted": names[0] if len(names) == 1 else names,
-    }
+    return {"status": "ok", "message": message, "table_deleted": names[0] if len(names) == 1 else names}
 
 
 def table_and_name(found: Any) -> tuple[Any, str | None]:
@@ -81,9 +73,7 @@ def _empty_replacement_clears_table(table: Any, matches: list[Any]) -> bool:
         cell = uno_read(lambda: table.getCellByName(cell_name), None)
         if cell is None or cell_hosted_table_names(cell):
             return False
-        if edit_locks.inventory_range_objects(
-            None, cell, check_sections=False, include_paragraph_anchored=True
-        ):
+        if edit_locks.inventory_range_objects(None, cell, check_sections=False, include_paragraph_anchored=True):
             return False
         # Raw text, pending deletions included: a cell that still holds a pending change is
         # not an empty shell, so an empty replacement must not delete the whole table.

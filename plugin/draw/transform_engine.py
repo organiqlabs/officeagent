@@ -15,18 +15,7 @@ from typing import TYPE_CHECKING, Any
 from plugin.doc.text_helpers import iter_elements, normalize_linebreaks
 from plugin.draw.bridge import DrawBridge, SlideMoveUnsupportedError
 from plugin.draw.layouts import layout_id
-from plugin.draw.transform_schema import (
-    EDIT_TEXT_RE,
-    MOVE_SLIDE_RE,
-    SET_TEXT_RE,
-    coerce_int,
-    get_slide_commands,
-    is_deferred_command_key,
-    parse_slide_index_token,
-    split_uno_command,
-    validate_slide_commands,
-    validate_top_level_uno,
-)
+from plugin.draw.transform_schema import EDIT_TEXT_RE, MOVE_SLIDE_RE, SET_TEXT_RE, coerce_int, get_slide_commands, is_deferred_command_key, parse_slide_index_token, split_uno_command, validate_slide_commands, validate_top_level_uno
 from plugin.framework.errors import best_effort, is_disposal
 from plugin.framework.uno_context import execute_dispatch
 from plugin.doc.compound_undo import WriterCompoundUndo
@@ -47,7 +36,6 @@ def _clear_empty_pres_obj(shape: Any) -> None:
             shape.setPropertyValue("IsEmptyPresentationObject", False)
 
     best_effort(_apply, "clear empty presentation object")
-
 
 
 def _set_shape_text(shape: Any, text: str) -> bool:
@@ -289,12 +277,7 @@ def _set_text_prop(cursor: Any, name: str, value: Any) -> bool:
     return True
 
 
-def _apply_cursor_uno_format(
-    cursor: Any,
-    uno_name: str,
-    arguments: dict[str, Any],
-    warnings: list[str] | None = None,
-) -> bool:
+def _apply_cursor_uno_format(cursor: Any, uno_name: str, arguments: dict[str, Any], warnings: list[str] | None = None) -> bool:
     """Write a formatting ``.uno`` command onto *cursor*'s selection.
 
     Moving an independent ``XTextCursor`` and then only ``select``ing
@@ -366,7 +349,6 @@ def _calculate_text_selection_span(text: str, int_spec: list[int]) -> tuple[int,
     return start, end, "range"
 
 
-
 class SlideCommandEngine:
     """Execute SlideCommands array against a Draw/Impress document."""
 
@@ -381,11 +363,7 @@ class SlideCommandEngine:
         self.doc = tctx.doc
         self.bridge = DrawBridge(self.doc, ctx=self.tctx.ctx)
         self.pages = self.bridge.get_pages()
-        raw_current = (
-            tctx.active_page_index
-            if getattr(tctx, "active_page_index", None) is not None
-            else self.bridge.get_active_page_index()
-        )
+        raw_current = tctx.active_page_index if getattr(tctx, "active_page_index", None) is not None else self.bridge.get_active_page_index()
         try:
             count = int(self._page_count())
         except (TypeError, ValueError):
@@ -399,21 +377,10 @@ class SlideCommandEngine:
         self.warnings: list[str] = []
 
     def _ok_result(self) -> dict[str, Any]:
-        return {
-            "status": "ok",
-            "current_slide": self.current_slide,
-            "applied": self.applied,
-            "warnings": self.warnings,
-        }
+        return {"status": "ok", "current_slide": self.current_slide, "applied": self.applied, "warnings": self.warnings}
 
     def _error_result(self, message: str, failed_at: int | None = None) -> dict[str, Any]:
-        res: dict[str, Any] = {
-            "status": "error",
-            "message": message,
-            "applied": self.applied,
-            "warnings": self.warnings,
-            "current_slide": self.current_slide,
-        }
+        res: dict[str, Any] = {"status": "error", "message": message, "applied": self.applied, "warnings": self.warnings, "current_slide": self.current_slide}
         if failed_at is not None:
             res["failed_at"] = failed_at
         return res
@@ -475,7 +442,7 @@ class SlideCommandEngine:
         return self.pages.getByIndex(self.current_slide)
 
     def _apply_command(self, cmd: dict[str, Any]) -> str | None:
-        (key, value), = cmd.items()
+        ((key, value),) = cmd.items()
         if is_deferred_command_key(key):
             return self._fail("%s is not supported in OfficeAgent V1; use image_generate or atomic draw tools." % key)
         if key == "JumpToSlide":
@@ -558,12 +525,7 @@ class SlideCommandEngine:
 
     def _insert_master(self, master_index: int | None = None, master_name: str | None = None) -> str | None:
         try:
-            _unused, new_idx = self.bridge.insert_slide_from_master(
-                master_index=master_index,
-                master_name=master_name,
-                after_index=self.current_slide,
-                switch=True,
-            )
+            _unused, new_idx = self.bridge.insert_slide_from_master(master_index=master_index, master_name=master_name, after_index=self.current_slide, switch=True)
             self.current_slide = new_idx
             self.pages = self.bridge.get_pages()
             self.applied.append("InsertMasterSlide:%d" % new_idx)

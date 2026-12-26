@@ -187,14 +187,7 @@ def test_insert_output_start_bookmark_runtime_error_returns_false():
 
 
 def test_notebook_code_cell_from_dict():
-    d = {
-        "cell_id": "a",
-        "index": 1,
-        "code_field_name": "nb_cell_1_code",
-        "execution_count": "3",
-        "output_start_bookmark": "nb_out_a",
-        "last_run_status": "ok",
-    }
+    d = {"cell_id": "a", "index": 1, "code_field_name": "nb_cell_1_code", "execution_count": "3", "output_start_bookmark": "nb_out_a", "last_run_status": "ok"}
     cell = NotebookCodeCell.from_dict(d)
     assert cell is not None
     assert cell.last_run_status == "ok"

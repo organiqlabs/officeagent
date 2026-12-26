@@ -6,10 +6,7 @@
 
 from __future__ import annotations
 
-from plugin.calc.spreadsheet_import.graph import (
-    build_dependency_graph,
-    find_circular_groups,
-)
+from plugin.calc.spreadsheet_import.graph import build_dependency_graph, find_circular_groups
 from plugin.calc.spreadsheet_import.ingest import ingest_from_arrays
 
 
@@ -21,13 +18,7 @@ def test_topological_two_cell_cycle():
 
 
 def test_build_dependency_graph_from_model():
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=0,
-        start_row=0,
-        data_array=[[1.0, 2.0], [3.0, 4.0]],
-        formula_array=[["", "=A1+1"], ["=A1*2", ""]],
-    )
+    model = ingest_from_arrays(sheet_name="S", start_col=0, start_row=0, data_array=[[1.0, 2.0], [3.0, 4.0]], formula_array=[["", "=A1+1"], ["=A1*2", ""]])
     graph = build_dependency_graph(model)
     assert graph["B1"] == ["A1"]
     assert graph["A2"] == ["A1"]
@@ -59,7 +50,7 @@ def test_self_loop_is_a_cycle():
 
 
 def test_deep_cycle_does_not_recurse():
-    graph = {f"A{i}": [f"A{i-1}"] for i in range(1, 2000)}
+    graph = {f"A{i}": [f"A{i - 1}"] for i in range(1, 2000)}
     graph["A0"] = ["A1999"]
     cycles = find_circular_groups(graph)
     assert len(cycles) == 1

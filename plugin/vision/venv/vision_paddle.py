@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """PaddleOCR / PP-Structure backend for trusted vision helpers."""
+
 from __future__ import annotations
 
 import importlib
@@ -12,23 +13,8 @@ from collections.abc import Iterator
 from html.parser import HTMLParser
 from typing import Any
 
-from plugin.vision.venv.vision_html_export import (
-    block_to_html,
-    blocks_from_vision_result,
-    finalize_fragment,
-    tables_to_html,
-)
-from plugin.vision.vision_common import (
-    MAX_TABLE_ROWS,
-    bbox_to_xywh,
-    css_inline_unavailable_result,
-    error_result,
-    is_css_inline_import_error,
-    ok_result,
-    root_exception_message,
-    table_from_span_cells,
-    table_to_tsv_lines,
-)
+from plugin.vision.venv.vision_html_export import block_to_html, blocks_from_vision_result, finalize_fragment, tables_to_html
+from plugin.vision.vision_common import MAX_TABLE_ROWS, bbox_to_xywh, css_inline_unavailable_result, error_result, is_css_inline_import_error, ok_result, root_exception_message, table_from_span_cells, table_to_tsv_lines
 
 log = logging.getLogger(__name__)
 
@@ -89,12 +75,7 @@ def paddle_lang_code(raw: Any) -> str | None:
 
 
 def _language_unsupported(requested: str, helper: str) -> dict[str, Any]:
-    return error_result(
-        "OCR_LANGUAGE_UNSUPPORTED",
-        f"PaddleOCR has no model for the OCR language {requested!r}. Choose a Docling OCR engine in Settings, or check the document text language near the image.",
-        helper=helper,
-        details={"language": requested, "engine": "paddle"},
-    )
+    return error_result("OCR_LANGUAGE_UNSUPPORTED", f"PaddleOCR has no model for the OCR language {requested!r}. Choose a Docling OCR engine in Settings, or check the document text language near the image.", helper=helper, details={"language": requested, "engine": "paddle"})
 
 
 def _get_paddle_ocr(lang: str) -> Any:
@@ -224,13 +205,7 @@ def _parse_ocr_v3(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], list[s
         except (TypeError, ValueError):
             confidence = 0.0
         box_raw = _seq_item(boxes, index)
-        regions.append(
-            {
-                "box": bbox_to_xywh(box_raw) if box_raw is not None else [0, 0, 0, 0],
-                "text": text,
-                "confidence": confidence,
-            }
-        )
+        regions.append({"box": bbox_to_xywh(box_raw) if box_raw is not None else [0, 0, 0, 0], "text": text, "confidence": confidence})
         texts.append(text)
     return regions, texts
 
@@ -256,13 +231,7 @@ def _parse_ocr_v2_lines(raw_lines: list[Any]) -> tuple[list[dict[str, Any]], lis
             continue
         if not text:
             continue
-        regions.append(
-            {
-                "box": bbox_to_xywh(box_raw),
-                "text": text,
-                "confidence": confidence,
-            }
-        )
+        regions.append({"box": bbox_to_xywh(box_raw), "text": text, "confidence": confidence})
         texts.append(text)
     return regions, texts
 
@@ -318,10 +287,7 @@ def decode_image_bytes(image: Any, *, scale: float = 1.0) -> Any:
             rgb = img.convert("RGB")
         if scale > 0 and scale != 1.0:
             width, height = rgb.size
-            rgb = rgb.resize(
-                (max(1, round(width * scale)), max(1, round(height * scale))),
-                Image.Resampling.LANCZOS,
-            )
+            rgb = rgb.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.Resampling.LANCZOS)
         return np.array(rgb)
 
 
@@ -345,15 +311,7 @@ def _engine_or_error(factory: Any, params: dict[str, Any], helper: str, fail_log
     except ImportError as exc:
         log.exception("PaddleOCR %s import failed", helper)
         root_msg = root_exception_message(exc)
-        return None, error_result(
-            "PADDLEOCR_UNAVAILABLE",
-            (
-                f"PaddleOCR failed to load in the vision worker: {root_msg}. "
-                "Install paddleocr and paddlepaddle in your venv (Settings → Python): pip install paddleocr paddlepaddle numpy"
-            ),
-            helper=helper,
-            details={"import_error": root_msg},
-        )
+        return None, error_result("PADDLEOCR_UNAVAILABLE", (f"PaddleOCR failed to load in the vision worker: {root_msg}. Install paddleocr and paddlepaddle in your venv (Settings → Python): pip install paddleocr paddlepaddle numpy"), helper=helper, details={"import_error": root_msg})
     except Exception as exc:
         if isinstance(exc, ValueError) and str(exc).startswith(_PADDLE_NO_MODEL_PREFIX):
             return None, _language_unsupported(requested or lang, helper)
@@ -388,19 +346,7 @@ def extract_text(image: Any, params: dict[str, Any]) -> dict[str, Any]:
 
     mean_confidence = sum(r["confidence"] for r in regions) / len(regions) if regions else 0.0
 
-    return ok_result(
-        helper,
-        html=html,
-        full_text=full_text,
-        regions=regions,
-        metrics={
-            "line_count": len(texts),
-            "mean_confidence": mean_confidence,
-            "engine": "paddle",
-            "ocr_backend": "paddleocr",
-        },
-        warnings=warnings,
-    )
+    return ok_result(helper, html=html, full_text=full_text, regions=regions, metrics={"line_count": len(texts), "mean_confidence": mean_confidence, "engine": "paddle", "ocr_backend": "paddleocr"}, warnings=warnings)
 
 
 def _positive_span(value: str | None) -> int:
@@ -446,15 +392,7 @@ class _HtmlTableParser(HTMLParser):
         rowspan = self._pending_rowspan
         colspan = self._pending_colspan
         origin = (self._row, self._col)
-        self.cells.append(
-            {
-                "text": " ".join("".join(self._cell_parts).replace("\xa0", " ").split()),
-                "start_row_offset_idx": self._row,
-                "start_col_offset_idx": self._col,
-                "row_span": rowspan,
-                "col_span": colspan,
-            }
-        )
+        self.cells.append({"text": " ".join("".join(self._cell_parts).replace("\xa0", " ").split()), "start_row_offset_idx": self._row, "start_col_offset_idx": self._col, "row_span": rowspan, "col_span": colspan})
         for row_idx in range(self._row, self._row + rowspan):
             for col_idx in range(self._col, self._col + colspan):
                 if (row_idx, col_idx) != origin:
@@ -575,13 +513,7 @@ def _table_from_structure_res(res: Any, *, name: str) -> dict[str, Any] | None:
             if rows:
                 columns = rows[0]
                 data = rows[1:] if len(rows) > 1 else []
-                return {
-                    "name": name,
-                    "columns": columns,
-                    "rows": data[:MAX_TABLE_ROWS],
-                    "truncated": len(data) > MAX_TABLE_ROWS,
-                    "total_rows": len(data),
-                }
+                return {"name": name, "columns": columns, "rows": data[:MAX_TABLE_ROWS], "truncated": len(data) > MAX_TABLE_ROWS, "total_rows": len(data)}
     return None
 
 
@@ -643,11 +575,7 @@ def _v3_structure_payload(obj: Any) -> dict[str, Any] | None:
     return None
 
 
-def _parse_v3_structure_page(
-    payload: dict[str, Any],
-    *,
-    table_index: int,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], int]:
+def _parse_v3_structure_page(payload: dict[str, Any], *, table_index: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], int]:
     """One PPStructureV3 page: layout blocks plus ``table_res_list`` HTML."""
     htmls = [_v3_table_html(item) for item in _seq(payload.get("table_res_list"))]
     # Keep empty HTML slots. Dropping them with `if html` shifts indices, so
@@ -784,20 +712,12 @@ def _get_pp_structure(lang: str = "en") -> Any:
     # extract_structure never starts on 3.x.
     # Pass lang and cache one engine per lang. Callers turn constructor
     # exceptions into error_result.
-    _pp_structure_engine = structure_cls(
-        use_doc_orientation_classify=False,
-        use_doc_unwarping=False,
-        use_table_recognition=True,
-        lang=lang,
-    )
+    _pp_structure_engine = structure_cls(use_doc_orientation_classify=False, use_doc_unwarping=False, use_table_recognition=True, lang=lang)
     _pp_structure_lang = lang
     return _pp_structure_engine
 
 
-def html_from_paddle_structure(
-    blocks: list[dict[str, Any]],
-    tables: list[dict[str, Any]],
-) -> str:
+def html_from_paddle_structure(blocks: list[dict[str, Any]], tables: list[dict[str, Any]]) -> str:
     """Build HTML from Paddle PP-Structure blocks and parsed tables, css-inlined for LO."""
     parts: list[str] = []
     for block in blocks:
@@ -843,17 +763,4 @@ def extract_structure(image: Any, params: dict[str, Any]) -> dict[str, Any]:
     if not full_text and not tables and not blocks:
         warnings.append("No structure detected.")
 
-    return ok_result(
-        helper,
-        html=html,
-        full_text=full_text,
-        blocks=blocks,
-        tables=tables,
-        metrics={
-            "block_count": len(blocks),
-            "table_count": len(tables),
-            "engine": "paddle",
-            "ocr_backend": "ppstructure",
-        },
-        warnings=warnings,
-    )
+    return ok_result(helper, html=html, full_text=full_text, blocks=blocks, tables=tables, metrics={"block_count": len(blocks), "table_count": len(tables), "engine": "paddle", "ocr_backend": "ppstructure"}, warnings=warnings)

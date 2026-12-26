@@ -69,24 +69,13 @@ def find_suspicious(detector: ErrorDetector, ranges: Sequence[str]) -> dict[str,
             formulas = block.getFormulaArray()
             for cell in suspicious_cells(formulas, block.getDataArray(), name, used.StartRow, used.StartColumn):
                 if any(left <= cell.column <= right and top <= cell.row <= bottom for left, top, right, bottom in boxes):
-                    found.append({
-                        "address": qualify_a1(name, format_address(cell.column, cell.row)),
-                        "formula": formulas[cell.row - used.StartRow][cell.column - used.StartColumn],
-                        "kind": cell.kind,
-                        "confidence": cell.confidence,
-                        "reason": cell.reason,
-                    })
+                    found.append({"address": qualify_a1(name, format_address(cell.column, cell.row)), "formula": formulas[cell.row - used.StartRow][cell.column - used.StartColumn], "kind": cell.kind, "confidence": cell.confidence, "reason": cell.reason})
     except Exception as e:
         reraise_if_disposed(e)
         log.exception("Suspicious cell check failed")
         found, notes = [], ["The check for suspicious cells failed; only formula errors are reported."]
     found.sort(key=lambda item: item["confidence"] != "likely")
-    return {
-        "suspicious_count": len(found),
-        "suspicious": found[:MAX_EXPLAINED_ERRORS],
-        "suspicious_truncated": len(found) > MAX_EXPLAINED_ERRORS,
-        **({"suspicious_note": " ".join(notes)} if notes else {}),
-    }
+    return {"suspicious_count": len(found), "suspicious": found[:MAX_EXPLAINED_ERRORS], "suspicious_truncated": len(found) > MAX_EXPLAINED_ERRORS, **({"suspicious_note": " ".join(notes)} if notes else {})}
 
 
 class DetectErrors(ToolCalcErrorBase):
@@ -125,18 +114,10 @@ class DetectErrors(ToolCalcErrorBase):
             return make_tool_ok(result=result)
 
         results = [error_detector.detect_and_explain(range_str=r) for r in ranges]
-        combined_errors: list[dict[str, Any]] = [
-            err for res in results for err in res["errors"]
-        ]
+        combined_errors: list[dict[str, Any]] = [err for res in results for err in res["errors"]]
         total = sum(res["total_error_count"] for res in results)
         truncated = any(res["truncated"] for res in results)
-        combined: dict[str, Any] = {
-            "ranges": ranges,
-            "total_error_count": total,
-            "error_count": len(combined_errors),
-            "truncated": truncated,
-            "errors": combined_errors,
-        }
+        combined: dict[str, Any] = {"ranges": ranges, "total_error_count": total, "error_count": len(combined_errors), "truncated": truncated, "errors": combined_errors}
         if truncated:
             combined["hint"] = truncation_hint(len(combined_errors), total)
         combined.update(find_suspicious(error_detector, ranges))

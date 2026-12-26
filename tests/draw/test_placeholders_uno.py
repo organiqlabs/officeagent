@@ -32,13 +32,9 @@ def test_add_slide_default_text_layout_placeholders_and_roles(ctx, doc):
     assert listed.get("status") == "ok", listed
     assert listed.get("count") >= 2, listed
 
-    title = exec_tool(
-        doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "title", "text": "Probe Title"}
-    )
+    title = exec_tool(doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "title", "text": "Probe Title"})
     assert title.get("status") == "ok", title
-    body = exec_tool(
-        doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "body", "text": "Probe Body"}
-    )
+    body = exec_tool(doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "body", "text": "Probe Body"})
     assert body.get("status") == "ok", body
     assert title.get("index") != body.get("index")
 
@@ -65,18 +61,13 @@ def test_add_slide_blank_and_none_escape_empty(ctx, doc):
         listed = exec_tool(doc, ctx, "placeholder_list", {"page": page_idx})
         assert listed.get("status") == "ok", listed
         assert listed.get("count") == 0, listed
-        miss = exec_tool(
-            doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "title", "text": "nope"}
-        )
+        miss = exec_tool(doc, ctx, "placeholder_set_text", {"page": page_idx, "role": "title", "text": "nope"})
         assert miss.get("status") == "error", miss
         details = miss.get("details") or {}
         assert details.get("available") == [], miss
         assert details.get("suggest_layout") == "text", miss
         assert details.get("shape_text_count") == 0, miss
-        assert miss.get("suggested_call") == {
-            "tool": "delegate_to_subagent",
-            "arguments": {"domain": "slide_layouts", "task": f"set layout 'text' on page {page_idx}"},
-        }, miss
+        assert miss.get("suggested_call") == {"tool": "delegate_to_subagent", "arguments": {"domain": "slide_layouts", "task": f"set layout 'text' on page {page_idx}"}}, miss
 
 
 @native_test

@@ -16,38 +16,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from plugin.chatbot.audio_recorder_state import (
-    AudioRecorderState,
-    AudioStatus,
-    ErrorOccurredEvent,
-    ReportErrorEffect,
-    next_state as audio_next_state,
-)
-from plugin.chatbot.send_state import (
-    SendButtonState,
-    SendEvent,
-    _send_ui_invariants,
-    next_state as send_next_state,
-)
-from plugin.chatbot.tool_loop_state import (
-    EventKind,
-    ExitLoopEffect,
-    ToolLoopEvent,
-    ToolLoopState,
-    _transition_invariants,
-    next_state as tool_loop_next_state,
-    stopped_effects_exclude_tool_spawns,
-)
+from plugin.chatbot.audio_recorder_state import AudioRecorderState, AudioStatus, ErrorOccurredEvent, ReportErrorEffect, next_state as audio_next_state
+from plugin.chatbot.send_state import SendButtonState, SendEvent, _send_ui_invariants, next_state as send_next_state
+from plugin.chatbot.tool_loop_state import EventKind, ExitLoopEffect, ToolLoopEvent, ToolLoopState, _transition_invariants, next_state as tool_loop_next_state, stopped_effects_exclude_tool_spawns
 from tests.harness.crosshair import assert_crosshair_clean
-from tests.chatbot.fsm_hyp_support import (
-    audio_recorder_events,
-    audio_recorder_states,
-    fsm_hypothesis_max_examples,
-    send_button_states,
-    send_events,
-    tool_loop_events,
-    tool_loop_states,
-)
+from tests.chatbot.fsm_hyp_support import audio_recorder_events, audio_recorder_states, fsm_hypothesis_max_examples, send_button_states, send_events, tool_loop_events, tool_loop_states
+
 
 def test_audio_error_always_reports_error_status() -> None:
     for status in ("idle", "initializing", "recording", "error"):
@@ -57,12 +31,7 @@ def test_audio_error_always_reports_error_status() -> None:
 
 
 def test_tool_loop_stop_emits_exit_loop() -> None:
-    state = ToolLoopState(
-        round_num=0,
-        pending_tools=[],
-        max_rounds=5,
-        is_stopped=False,
-    )
+    state = ToolLoopState(round_num=0, pending_tools=[], max_rounds=5, is_stopped=False)
     tr = tool_loop_next_state(state, ToolLoopEvent(EventKind.STOP_REQUESTED, {}))
     assert any(isinstance(e, ExitLoopEffect) for e in tr.effects)
     assert tr.state.is_stopped

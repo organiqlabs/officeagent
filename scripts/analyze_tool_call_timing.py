@@ -91,10 +91,7 @@ def analyze(log_path: str | Path) -> int:
 
     if not sends:
         size_mb = path.stat().st_size / (1024 * 1024)
-        print(
-            f"No 'Tool loop round N: sending ... to API' lines found in {path} ({size_mb:.1f} MB, {lines} lines)",
-            file=sys.stderr,
-        )
+        print(f"No 'Tool loop round N: sending ... to API' lines found in {path} ({size_mb:.1f} MB, {lines} lines)", file=sys.stderr)
         print("Set log_level to DEBUG in writeragent.json; the send line is log.debug.", file=sys.stderr)
         return 1
 
@@ -124,9 +121,7 @@ def analyze(log_path: str | Path) -> int:
                 print(f"        stream end -> next round send at {next_send_str}  =>  T2 = {t2:.2f} s (our code)")
         print()
 
-    print(
-        "Interpretation: If T1 is large (e.g. 5-25s), delay is model/network. T2 should be <1s; if negative or huge, events are from an unpaired or restarted round."
-    )
+    print("Interpretation: If T1 is large (e.g. 5-25s), delay is model/network. T2 should be <1s; if negative or huge, events are from an unpaired or restarted round.")
     return 0
 
 

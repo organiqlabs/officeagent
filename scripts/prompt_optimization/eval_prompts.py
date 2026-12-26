@@ -7,17 +7,14 @@
 Does not query the tool registry. Schemas live in ``eval_catalog``.
 Kind-keyed assembly via ``get_chat_system_prompt_for_kind`` — no live document / ``get_document_type``. MagicMock stubs remain for tests that compare against the document-model builder.
 """
+
 from __future__ import annotations
 
 from typing import Any
 from unittest.mock import MagicMock
 
 # The only eval-specific addendum. Production already appends additional_instructions.
-EVAL_HARNESS_NOTE = (
-    "[Eval harness] Core tools match chat. Tools the string harness does not "
-    "implement return status=error code=unsupported_in_eval — recover or finish "
-    "without them. Do not call domain=python."
-)
+EVAL_HARNESS_NOTE = "[Eval harness] Core tools match chat. Tools the string harness does not implement return status=error code=unsupported_in_eval — recover or finish without them. Do not call domain=python."
 
 
 def _stub_doc(service: str) -> Any:
@@ -56,9 +53,7 @@ def _prompt_for_kind(kind: str, note: str | None = None) -> str:
     ensure_eval_prompt_hooks()
     from plugin.framework.prompts import get_chat_system_prompt_for_kind
 
-    return get_chat_system_prompt_for_kind(
-        kind, note if note is not None else EVAL_HARNESS_NOTE
-    )
+    return get_chat_system_prompt_for_kind(kind, note if note is not None else EVAL_HARNESS_NOTE)
 
 
 # The string-harness note forbids domain=python (=PY rows). The flag is the

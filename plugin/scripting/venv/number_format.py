@@ -1108,11 +1108,7 @@ class _Scanner:
                 return ch
             if ch in " ./":
                 group = " " if loc.group_sep in _NO_BREAK_SPACES else loc.group_sep
-                special = {
-                    "date": (loc.date_sep,),
-                    "datetime": (loc.date_sep, loc.time_sep, loc.second_sep),
-                    "time": (group, loc.decimal_sep, loc.time_sep, loc.second_sep),
-                }.get(self.kind, (group, loc.decimal_sep))
+                special = {"date": (loc.date_sep,), "datetime": (loc.date_sep, loc.time_sep, loc.second_sep), "time": (group, loc.decimal_sep, loc.time_sep, loc.second_sep)}.get(self.kind, (group, loc.decimal_sep))
                 return text if ch in special or self.kind == "fraction" else ch
         return text
 
@@ -1179,14 +1175,7 @@ _LCID = re.compile(r"\$-([0-9A-Fa-f]{1,8})")
 _NATIVE_DIGITS = re.compile(r"(NATNUM|DBNUM)\d", re.IGNORECASE)
 
 # Width in blanks of the character after "_", for the ASCII characters from the space on (cCharWidths).
-_BLANK_WIDTHS = (
-    "1112232111121111"
-    "2222222222112222"
-    "3222222321222333"
-    "2322222322211122"
-    "1222221221121322"
-    "2212122222211121"
-)
+_BLANK_WIDTHS = "111223211112111122222222221122223222222321222333232222232221112212222212211213222212122222211121"
 
 
 def _blanks(symbol: str) -> str:

@@ -110,37 +110,9 @@ def test_pooled_writer_wipe_leaves_next_document_clean(ctx):
 def test_pooled_calc_wipe_drops_pivot_tables(ctx):
     with TestingFactory.native_doc(ctx, doc_type="calc") as doc:
         sn = doc.getSheets().getByIndex(0).getName()
-        res_write = execute_calc_tool(
-            doc,
-            ctx,
-            "write_range",
-            {
-                "range": "A1:B4",
-                "values": [
-                    ["Month", "Sales"],
-                    ["Jan", "100"],
-                    ["Feb", "150"],
-                    ["Mar", "200"],
-                ],
-            },
-        )
+        res_write = execute_calc_tool(doc, ctx, "write_range", {"range": "A1:B4", "values": [["Month", "Sales"], ["Jan", "100"], ["Feb", "150"], ["Mar", "200"]]})
         assert res_write.get("status") == "ok", f"write_range failed: {res_write}"
-        res_pivot = execute_calc_tool(
-            doc,
-            ctx,
-            "pivot_table_create",
-            {
-                "name": "WA_WipePivot",
-                "source_range": "A1:B4",
-                "source_sheet": sn,
-                "destination_sheet": sn,
-                "destination_cell": "D1",
-                "row_fields": ["Month"],
-                "column_fields": [],
-                "data_fields": ["Sales"],
-                "page_fields": [],
-            },
-        )
+        res_pivot = execute_calc_tool(doc, ctx, "pivot_table_create", {"name": "WA_WipePivot", "source_range": "A1:B4", "source_sheet": sn, "destination_sheet": sn, "destination_cell": "D1", "row_fields": ["Month"], "column_fields": [], "data_fields": ["Sales"], "page_fields": []})
         assert res_pivot.get("status") == "ok", f"pivot_table_create failed: {res_pivot}"
 
     with TestingFactory.native_doc(ctx, doc_type="calc") as reused:

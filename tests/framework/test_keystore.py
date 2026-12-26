@@ -175,10 +175,7 @@ def test_live_backend_roundtrip():
         backend.delete(name)
 
 
-@pytest.mark.skipif(
-    os.environ.get("CI") != "true" or sys.platform != "darwin",
-    reason="Live macOS Keychain test runs on macOS CI runners only",
-)
+@pytest.mark.skipif(os.environ.get("CI") != "true" or sys.platform != "darwin", reason="Live macOS Keychain test runs on macOS CI runners only")
 def test_mac_keychain_live_roundtrip_releases_cf_refs():
     try:
         backend = keystore._MacKeychain()
@@ -199,12 +196,7 @@ def test_mac_keychain_live_roundtrip_releases_cf_refs():
     name = f"ci_cf_release_{uuid.uuid4().hex}"
     secret = f"sk-é-ü-{'x' * 80}-{uuid.uuid4().hex}"
 
-    q = backend._create_query(
-        kSecClass=backend._k("kSecClassGenericPassword"),
-        kSecAttrService=keystore.SERVICE,
-        kSecAttrAccount=name,
-        kSecValueData=secret,
-    )
+    q = backend._create_query(kSecClass=backend._k("kSecClassGenericPassword"), kSecAttrService=keystore.SERVICE, kSecAttrAccount=name, kSecValueData=secret)
     try:
         assert q
         val_ref = cf_dict_get_value(q, backend._k("kSecValueData"))
@@ -278,21 +270,19 @@ def test_mac_keychain_create_query_releases_owned_cf_refs(monkeypatch):
             for k, v in mapping.items():
                 setattr(self, k, v)
 
-    fake_sec = _FakeLib({
-        "SecItemAdd": lambda _q, _res: 0,
-        "SecItemCopyMatching": lambda _q, _data: -25300,
-        "SecItemDelete": lambda _q: 0,
-    })
-    fake_cf = _FakeLib({
-        "CFDictionaryCreate": _cf_dict_create,
-        "CFStringCreateWithCString": _cf_str_create,
-        "CFNumberCreate": _cf_num_create,
-        "CFDataGetBytePtr": _noop,
-        "CFDataGetLength": _noop,
-        "CFRelease": _cf_release,
-        "kCFTypeDictionaryKeyCallBacks": ctypes.c_void_p(0xA001),
-        "kCFTypeDictionaryValueCallBacks": ctypes.c_void_p(0xA002),
-    })
+    fake_sec = _FakeLib({"SecItemAdd": lambda _q, _res: 0, "SecItemCopyMatching": lambda _q, _data: -25300, "SecItemDelete": lambda _q: 0})
+    fake_cf = _FakeLib(
+        {
+            "CFDictionaryCreate": _cf_dict_create,
+            "CFStringCreateWithCString": _cf_str_create,
+            "CFNumberCreate": _cf_num_create,
+            "CFDataGetBytePtr": _noop,
+            "CFDataGetLength": _noop,
+            "CFRelease": _cf_release,
+            "kCFTypeDictionaryKeyCallBacks": ctypes.c_void_p(0xA001),
+            "kCFTypeDictionaryValueCallBacks": ctypes.c_void_p(0xA002),
+        }
+    )
 
     def _cdll(path: str):
         if "Security" in path:
@@ -322,12 +312,7 @@ def test_mac_keychain_create_query_releases_owned_cf_refs(monkeypatch):
     assert refcounts and all(rc == 0 for rc in refcounts.values())
 
     # 2. While the query dict is still live, each created value ref has retain count 1.
-    q = backend._create_query(
-        kSecClass=backend._k("kSecClassGenericPassword"),
-        kSecAttrService=keystore.SERVICE,
-        kSecAttrAccount="acct",
-        kSecReturnData=True,
-    )
+    q = backend._create_query(kSecClass=backend._k("kSecClassGenericPassword"), kSecAttrService=keystore.SERVICE, kSecAttrAccount="acct", kSecReturnData=True)
     assert q in dict_values
     assert len(dict_values[q]) == 3  # SERVICE, acct, True (not borrowed kSecClass)
     assert all(refcounts[v] == 1 for v in dict_values[q])
@@ -337,20 +322,13 @@ def test_mac_keychain_create_query_releases_owned_cf_refs(monkeypatch):
     # 3. CFDictionaryCreate raising releases all created refs in finally.
     fail_dict_create = True
     with pytest.raises(RuntimeError, match="CFDictionaryCreate failed"):
-        backend._create_query(
-            kSecClass=backend._k("kSecClassGenericPassword"),
-            kSecAttrService=keystore.SERVICE,
-            kSecReturnData=True,
-        )
+        backend._create_query(kSecClass=backend._k("kSecClassGenericPassword"), kSecAttrService=keystore.SERVICE, kSecReturnData=True)
     assert all(rc == 0 for rc in refcounts.values())
     fail_dict_create = False
 
     # 4. Mid-loop OverflowError releases refs created for earlier values.
     with pytest.raises(OverflowError):
-        backend._create_query(
-            kSecAttrService=keystore.SERVICE,
-            kSecReturnData=1 << 40,
-        )
+        backend._create_query(kSecAttrService=keystore.SERVICE, kSecReturnData=1 << 40)
     assert all(rc == 0 for rc in refcounts.values())
 
 
@@ -512,26 +490,9 @@ def test_libsecret_cancelled_lookup_raises_locked_and_retries_after_window(monke
             for k, v in mapping.items():
                 setattr(self, k, v)
 
-    fake_libsecret = _FakeLib({
-        "secret_password_lookupv_sync": _lookupv_sync,
-        "secret_password_storev_sync": _noop,
-        "secret_password_clearv_sync": _noop,
-        "secret_password_free": _noop,
-    })
-    fake_glib = _FakeLib({
-        "g_str_hash": _noop,
-        "g_str_equal": _noop,
-        "g_hash_table_new": lambda *_a: 0x1,
-        "g_hash_table_insert": lambda *_a: 1,
-        "g_hash_table_unref": _noop,
-        "g_error_free": _g_error_free,
-        "g_list_free_full": _noop,
-    })
-    fake_gio = _FakeLib({
-        "g_cancellable_new": _g_cancellable_new,
-        "g_cancellable_cancel": _g_cancellable_cancel,
-        "g_cancellable_is_cancelled": _g_cancellable_is_cancelled,
-    })
+    fake_libsecret = _FakeLib({"secret_password_lookupv_sync": _lookupv_sync, "secret_password_storev_sync": _noop, "secret_password_clearv_sync": _noop, "secret_password_free": _noop})
+    fake_glib = _FakeLib({"g_str_hash": _noop, "g_str_equal": _noop, "g_hash_table_new": lambda *_a: 0x1, "g_hash_table_insert": lambda *_a: 1, "g_hash_table_unref": _noop, "g_error_free": _g_error_free, "g_list_free_full": _noop})
+    fake_gio = _FakeLib({"g_cancellable_new": _g_cancellable_new, "g_cancellable_cancel": _g_cancellable_cancel, "g_cancellable_is_cancelled": _g_cancellable_is_cancelled})
     fake_gobject = _FakeLib({"g_object_unref": _g_object_unref})
 
     def _cdll(name):

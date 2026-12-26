@@ -28,17 +28,10 @@ _DEFAULT_MAX_ENTRIES = 256
 _MAX_CACHED_SOURCE_CHARS = 65536
 
 # The syntax nodes that are neither a statement nor an expression and hold nothing an engine would miss.
-_HELPER_NODES = (
-    ast.mod, ast.expr_context, ast.boolop, ast.operator, ast.unaryop, ast.cmpop, ast.comprehension,
-    ast.excepthandler, ast.arguments, ast.arg, ast.keyword, ast.alias, ast.withitem,
-)
+_HELPER_NODES = (ast.mod, ast.expr_context, ast.boolop, ast.operator, ast.unaryop, ast.cmpop, ast.comprehension, ast.excepthandler, ast.arguments, ast.arg, ast.keyword, ast.alias, ast.withitem)
 
 
-def validate_sandbox_ast(
-    module: ast.Module,
-    authorized_imports: Sequence[str],
-    extra_syntax: frozenset[type[ast.stmt]] = frozenset(),
-) -> tuple[str, int | None] | None:
+def validate_sandbox_ast(module: ast.Module, authorized_imports: Sequence[str], extra_syntax: frozenset[type[ast.stmt]] = frozenset()) -> tuple[str, int | None] | None:
     """Return ``(error_message, lineno)`` if *module* violates sandbox policy, else ``None``.
 
     *extra_syntax* is what the calling engine runs beyond ``BASE_SYNTAX``.
@@ -117,21 +110,9 @@ def _fingerprint(names: tuple[str, ...]) -> str:
     return "\n".join(sorted(set(names)))
 
 
-def _cache_key(
-    code: str,
-    authorized_imports: Sequence[str],
-    extra_syntax: frozenset[type[ast.stmt]] = frozenset(),
-) -> tuple[str, Policy | None]:
+def _cache_key(code: str, authorized_imports: Sequence[str], extra_syntax: frozenset[type[ast.stmt]] = frozenset()) -> tuple[str, Policy | None]:
     policy = active_policy()
-    material = (
-        code
-        + "\0"
-        + _fingerprint(tuple(authorized_imports))
-        + "\0"
-        + _fingerprint(tuple(policy.blocked))
-        + "\0"
-        + _fingerprint(tuple(node_type.__name__ for node_type in extra_syntax))
-    )
+    material = code + "\0" + _fingerprint(tuple(authorized_imports)) + "\0" + _fingerprint(tuple(policy.blocked)) + "\0" + _fingerprint(tuple(node_type.__name__ for node_type in extra_syntax))
     return hashlib.sha256(material.encode("utf-8")).hexdigest(), policy if isinstance(policy, Policy) else None
 
 
@@ -174,11 +155,7 @@ def _format_syntax_error(exc: SyntaxError) -> str:
     return _format_line_context(header, exc.text or "", exc.offset or 0)
 
 
-def _build_entry(
-    code: str,
-    authorized_imports: Sequence[str],
-    extra_syntax: frozenset[type[ast.stmt]],
-) -> HotEntry:
+def _build_entry(code: str, authorized_imports: Sequence[str], extra_syntax: frozenset[type[ast.stmt]]) -> HotEntry:
     # A long 1+1+... chain makes ast.parse or validate_sandbox_ast raise
     # RecursionError. That is bad user source, not an internal fault: return
     # a HotEntry error (the except below) so execute_with_return does not log
@@ -188,10 +165,7 @@ def _build_entry(
             module = ast.parse(code)
         except ValueError as exc:
             # ValueError from ast.parse on NUL bytes (pre-3.12) is cached as a parse error so LibreOffice 3.9 runtimes behave like newer CPython.
-            return HotEntry(
-                module=None,
-                error=f"Code parsing failed due to: {type(exc).__name__}: {exc}",
-            )
+            return HotEntry(module=None, error=f"Code parsing failed due to: {type(exc).__name__}: {exc}")
         compile(module, "<sandbox>", "exec", dont_inherit=True)
         rejection = validate_sandbox_ast(module, authorized_imports, extra_syntax)
         if rejection is None:
@@ -209,11 +183,7 @@ def _build_entry(
         return HotEntry(module=None, error=TOO_DEEPLY_NESTED)
 
 
-def get_hot_entry(
-    code: str,
-    authorized_imports: Sequence[str],
-    extra_syntax: frozenset[type[ast.stmt]] = frozenset(),
-) -> HotEntry:
+def get_hot_entry(code: str, authorized_imports: Sequence[str], extra_syntax: frozenset[type[ast.stmt]] = frozenset()) -> HotEntry:
     """Return cached or freshly built parse + static validation for *code*."""
     if len(code) > _MAX_CACHED_SOURCE_CHARS:
         return _build_entry(code, authorized_imports, extra_syntax)

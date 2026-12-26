@@ -19,14 +19,7 @@ from typing import Any
 
 from plugin.doc.text_helpers import normalize_linebreaks
 
-__all__ = [
-    "set_cell_string",
-    "check_grid",
-    "check_table_band",
-    "edit_table_band",
-    "fill_table_cells",
-    "table_dims",
-]
+__all__ = ["set_cell_string", "check_grid", "check_table_band", "edit_table_band", "fill_table_cells", "table_dims"]
 
 
 def set_cell_string(cell: Any, text: str) -> None:
@@ -91,10 +84,7 @@ def check_table_band(band: Any, action: str, idx: int, axis_label: str) -> None:
         if idx >= count:
             raise ValueError("index %d out of range (table has %d %s; use 0..%d)." % (idx, count, axis, count - 1))
         if count <= 1:
-            raise ValueError(
-                "Cannot remove the last %s of a table; to remove the whole table, use table_delete."
-                % axis_label
-            )
+            raise ValueError("Cannot remove the last %s of a table; to remove the whole table, use table_delete." % axis_label)
 
 
 def edit_table_band(band: Any, action: str, idx: int, axis_label: str) -> None:

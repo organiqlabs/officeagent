@@ -7,6 +7,7 @@ Resolve API endpoint, key, and judge model from CLI flags and environment.
 Used by benchmark CLI and run_eval_multi so eval runs are pure command-line
 parameters fed into LlmClient via llm_chat_eval._build_api_config.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -114,22 +115,8 @@ class NativeRoute:
 
 
 _NATIVE_ROUTES: tuple[NativeRoute, ...] = (
-    NativeRoute(
-        provider="anthropic",
-        label="Anthropic",
-        base=ANTHROPIC_API_BASE,
-        matches=is_anthropic_model_id,
-        native_id=native_anthropic_model_id,
-        env_vars=("EVAL_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
-    ),
-    NativeRoute(
-        provider="google",
-        label="Gemini",
-        base=GEMINI_API_BASE,
-        matches=is_gemini_model_id,
-        native_id=native_gemini_model_id,
-        env_vars=("EVAL_GEMINI_API_KEY", "GEMINI_API_KEY"),
-    ),
+    NativeRoute(provider="anthropic", label="Anthropic", base=ANTHROPIC_API_BASE, matches=is_anthropic_model_id, native_id=native_anthropic_model_id, env_vars=("EVAL_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")),
+    NativeRoute(provider="google", label="Gemini", base=GEMINI_API_BASE, matches=is_gemini_model_id, native_id=native_gemini_model_id, env_vars=("EVAL_GEMINI_API_KEY", "GEMINI_API_KEY")),
 )
 
 
@@ -155,10 +142,7 @@ def route_eval_llm(endpoint: str, api_key: str, model: str) -> tuple[str, str, s
     if route is None:
         return endpoint, api_key, model
 
-    env_key = next(
-        (val for name in route.env_vars if (val := os.environ.get(name, "").strip())),
-        "",
-    )
+    env_key = next((val for name in route.env_vars if (val := os.environ.get(name, "").strip())), "")
     provider = get_provider_from_endpoint(endpoint)
 
     if provider == "openrouter":
@@ -208,11 +192,7 @@ def require_api_key(api_key: str, endpoint: str) -> None:
     from plugin.framework.client.auth import AuthError, resolve_auth_for_config
     from plugin.framework.client.provider_detection import get_provider_from_endpoint
 
-    cfg: dict[str, Any] = {
-        "endpoint": endpoint,
-        "api_key": api_key,
-        "is_openrouter": is_openrouter_endpoint(endpoint),
-    }
+    cfg: dict[str, Any] = {"endpoint": endpoint, "api_key": api_key, "is_openrouter": is_openrouter_endpoint(endpoint)}
     try:
         resolve_auth_for_config(cfg)
     except AuthError as exc:
@@ -221,19 +201,11 @@ def require_api_key(api_key: str, endpoint: str) -> None:
         base_vars = ("WRITERAGENT_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")
         env_names = (*route.env_vars, *base_vars) if route else base_vars
         hint = f"Set --api-key / -k or export {', '.join(env_names[:-1])}, or {env_names[-1]}."
-        print(
-            f"Error: {exc}\n{hint}",
-            file=sys.stderr,
-        )
+        print(f"Error: {exc}\n{hint}", file=sys.stderr)
         raise SystemExit(1) from exc
 
 
-def resolve_judge_model(
-    *,
-    cli_judge: str | None,
-    endpoint: str,
-    model_ids: Sequence[str],
-) -> str | None:
+def resolve_judge_model(*, cli_judge: str | None, endpoint: str, model_ids: Sequence[str]) -> str | None:
     """
     CLI --judge > WRITERAGENT_JUDGE_MODEL > OpenRouter default > first --models id.
 
@@ -248,28 +220,12 @@ def resolve_judge_model(
         return OPENROUTER_DEFAULT_JUDGE
     if model_ids:
         return model_ids[0]
-    print(
-        "Error: non-OpenRouter endpoint requires --judge or --models for the judge model.",
-        file=sys.stderr,
-    )
+    print("Error: non-OpenRouter endpoint requires --judge or --models for the judge model.", file=sys.stderr)
     raise SystemExit(1)
 
 
-def build_eval_api_config(
-    *,
-    endpoint: str,
-    api_key: str,
-    model: str,
-    max_tool_rounds: int = 25,
-    request_timeout: int = 120,
-) -> dict[str, Any]:
+def build_eval_api_config(*, endpoint: str, api_key: str, model: str, max_tool_rounds: int = 25, request_timeout: int = 120) -> dict[str, Any]:
     """CLI params -> LlmClient config (same shape as llm_chat_eval)."""
     from llm_chat_eval import _build_api_config
 
-    return _build_api_config(
-        endpoint=endpoint,
-        api_key=api_key,
-        model=model,
-        max_tool_rounds=max_tool_rounds,
-        request_timeout=request_timeout,
-    )
+    return _build_api_config(endpoint=endpoint, api_key=api_key, model=model, max_tool_rounds=max_tool_rounds, request_timeout=request_timeout)

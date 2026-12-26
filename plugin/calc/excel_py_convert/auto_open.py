@@ -96,12 +96,7 @@ class _busy_path:
             self._acquired = True
             return True
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         if self._acquired:
             with _lock:
                 _busy_paths.discard(self._path_str)
@@ -166,10 +161,7 @@ def _show_save_failure(ctx: Any, path: Path, detail: str) -> None:
     # Cross-app (chat UI), failure path only.
     from plugin.chatbot.dialogs import msgbox
 
-    msg = _(
-        "Could not write Microsoft Excel Python package parts for:\n{0}\n\n"
-        "The file was saved with LibreOffice =PY formulas. Excel will not see pythonScripts.xml / _xlws.PY until export succeeds.\n\n{1}"
-    ).format(path, detail)
+    msg = _("Could not write Microsoft Excel Python package parts for:\n{0}\n\nThe file was saved with LibreOffice =PY formulas. Excel will not see pythonScripts.xml / _xlws.PY until export succeeds.\n\n{1}").format(path, detail)
     msgbox(ctx, product_display_name(ctx), msg, box_type=2)
 
 

@@ -28,30 +28,11 @@ from plugin.framework.stream_batch import BatchingStreamQueue, StreamQueueKind
 from plugin.framework.async_stream import DrainOutcome, StreamQueue, defer_until_drain_done, run_stream_drain_loop
 from plugin.framework.logging import agent_log, update_activity_state
 from plugin.framework.errors import BlockingWaitStopped, best_effort, format_error_payload, is_disposal, resolve_exception_message, suppress_disposed, UnoObjectError
-from plugin.framework.client.errors import (
-    is_local_model_server_crash,
-    local_model_overflow_message,
-    is_400_input_validation,
-    is_audio_unsupported_error,
-    is_image_unsupported_error,
-)
-from plugin.framework.config import (
-    fill_api_key,
-    get_api_config,
-    get_config,
-    validate_api_config,
-    get_current_endpoint,
-)
+from plugin.framework.client.errors import is_local_model_server_crash, local_model_overflow_message, is_400_input_validation, is_audio_unsupported_error, is_image_unsupported_error
+from plugin.framework.config import fill_api_key, get_api_config, get_config, validate_api_config, get_current_endpoint
 from plugin.framework.client.auth import resolve_auth_for_config
 from plugin.framework.client import model_fetcher
-from plugin.framework.client.model_fetcher import (
-    resolve_context_window,
-    set_image_model,
-    get_stt_model,
-    set_native_audio_support,
-    get_text_model,
-    set_native_vision_support,
-)
+from plugin.framework.client.model_fetcher import resolve_context_window, set_image_model, get_stt_model, set_native_audio_support, get_text_model, set_native_vision_support
 from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS
 from plugin.framework.i18n import _
@@ -89,20 +70,8 @@ from plugin.chatbot.tool_loop_actions import (
     web_research_needs_approval,
 )
 
-from plugin.chatbot.tool_loop_state import (
-    ToolLoopState,
-    ToolLoopEvent,
-    EventKind,
-    as_dict,
-    next_state,
-    object_dict_or_empty,
-    pending_tool_call_fields,
-)
-from plugin.chatbot.compaction import (
-    compact_session,
-    is_context_overflow_error,
-    should_retry_overflow,
-)
+from plugin.chatbot.tool_loop_state import ToolLoopState, ToolLoopEvent, EventKind, as_dict, next_state, object_dict_or_empty, pending_tool_call_fields
+from plugin.chatbot.compaction import compact_session, is_context_overflow_error, should_retry_overflow
 
 log = logging.getLogger(__name__)
 
@@ -184,12 +153,7 @@ def _live_text(turn: TurnController | None, callback: Callable[[str], None]) -> 
     return wrapped
 
 
-def _chunk_callbacks(
-    turn: TurnController | None,
-    batched: BatchingStreamQueue,
-    emit: Callable[[Any], None],
-    resume_status: str,
-) -> tuple[Callable[[str], None], Callable[[str], None], Callable[[str], None]]:
+def _chunk_callbacks(turn: TurnController | None, batched: BatchingStreamQueue, emit: Callable[[Any], None], resume_status: str) -> tuple[Callable[[str], None], Callable[[str], None], Callable[[str], None]]:
     retry_shown = False
 
     def status_cb(t: str) -> None:
@@ -211,33 +175,14 @@ def _chunk_callbacks(
     return status_cb, content_cb, thinking_cb
 
 
-def _compact_bound_session(
-    session: ChatSession,
-    client: Any,
-    turn: TurnController | None,
-    *,
-    tools: Any,
-    max_tokens: int | None,
-    cancel: SendCancellation | None,
-    force: bool,
-    status_cb: Callable[[str], None],
-) -> bool:
+def _compact_bound_session(session: ChatSession, client: Any, turn: TurnController | None, *, tools: Any, max_tokens: int | None, cancel: SendCancellation | None, force: bool, status_cb: Callable[[str], None]) -> bool:
     """True when the caller should stream. False when the turn was aborted.
 
     Disabled compaction returns True without writing the turn fields.
     """
     if not get_config("chat_compaction_enabled"):
         return True
-    result = compact_session(
-        session,
-        client,
-        window=resolve_context_window(client),
-        tools=tools,
-        max_tokens=max_tokens,
-        cancel=cancel,
-        force=force,
-        status_callback=status_cb,
-    )
+    result = compact_session(session, client, window=resolve_context_window(client), tools=tools, max_tokens=max_tokens, cancel=cancel, force=force, status_callback=status_cb)
     # bind_spawn's current_turn can be None (no live turn); only a real
     # TurnController carries the _last_compact_* fields.
     if turn is not None:
@@ -288,11 +233,7 @@ def try_native_audio_stt_fallback(host: Any, error: Any) -> StreamErrorOutcome:
         def _deliver(_scope: Any, transcript: str, err: Exception | None) -> None:
             put_for_turn(turn, (StreamQueueKind.ERROR, SttFallbackResult(transcript, err)))
 
-        return (
-            StreamErrorOutcome.SPAWNED
-            if host._voice.start_stt_worker(host.audio_wav_path, stt_model, _deliver)
-            else StreamErrorOutcome.END
-        )
+        return StreamErrorOutcome.SPAWNED if host._voice.start_stt_worker(host.audio_wav_path, stt_model, _deliver) else StreamErrorOutcome.END
     return StreamErrorOutcome.NOT_HANDLED
 
 
@@ -343,13 +284,7 @@ def finish_native_audio_stt_fallback(host: Any, result: SttFallbackResult) -> St
     else:
         turn_session.add_user_message(combined)
     turn.active_query_text = combined
-    host._tool_calling.spawn_llm_worker(
-        retry_q,
-        turn.active_client,
-        turn.active_max_tokens,
-        turn.active_tools or [],
-        host._tool_calling._sm_state.round_num,
-    )
+    host._tool_calling.spawn_llm_worker(retry_q, turn.active_client, turn.active_max_tokens, turn.active_tools or [], host._tool_calling._sm_state.round_num)
     return StreamErrorOutcome.SPAWNED
 
 
@@ -374,14 +309,7 @@ def _ensure_llm_client(panel: Any, api_config: dict[str, Any]) -> LlmClient:
     return client
 
 
-def _append_user_message_for_send(
-    turn_session: ChatSession,
-    query_text: str,
-    b64_image: str | None,
-    panel: Any,
-    *,
-    user_transcript_text: str | None = None,
-) -> None:
+def _append_user_message_for_send(turn_session: ChatSession, query_text: str, b64_image: str | None, panel: Any, *, user_transcript_text: str | None = None) -> None:
     display_line = user_transcript_text if user_transcript_text else query_text
 
     def _tag_transcript(msg: dict[str, Any]) -> None:
@@ -395,10 +323,7 @@ def _append_user_message_for_send(
 
         attachments = []
         if b64_image:
-            content_list.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:image/png;base64,{b64_image}"}
-            })
+            content_list.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64_image}"}})
             attachments.append("Image")
 
         audio_content: list[dict[str, Any]] | None = None
@@ -489,15 +414,7 @@ class ToolCallingMixin:
     def _sm_state(self, value: ToolLoopState | None) -> None:  # pyright: ignore[reportPropertyTypeMismatch]  # clear session with None
         self._panel.sidebar_state = dataclasses.replace(self._panel.sidebar_state, tool_loop=value)
 
-    def _do_send_chat_with_tools(
-        self,
-        query_text: str,
-        model: Any,
-        doc_type_str: str,
-        skip_append_user: bool = False,
-        *,
-        user_transcript_text: str | None = None,
-    ) -> None:
+    def _do_send_chat_with_tools(self, query_text: str, model: Any, doc_type_str: str, skip_append_user: bool = False, *, user_transcript_text: str | None = None) -> None:
         # Send called begin_send_turn at click time, and this body runs later
         # from a posted drain. A Stop, Clear or mode click in between aborts
         # that turn (a mode click also swaps the session). Do not start another
@@ -570,9 +487,7 @@ class ToolCallingMixin:
 
                 pin = SelectionPin(selection_cursor_snapshot(model), doc=model)
             started.selection_pin = pin
-            turn_session.refresh_document_context(
-                model, self._panel.ctx, selection=pin.range if pin is not None else None
-            )
+            turn_session.refresh_document_context(model, self._panel.ctx, selection=pin.range if pin is not None else None)
             doc_text = turn_session.document_context
             log.debug("_do_send: document context length=%d" % len(doc_text))
             agent_log("tool_loop.py:doc_context", "Document context for AI", data={"doc_length": len(doc_text), "doc_prefix_first_200": (doc_text or "")[:200], "max_context": CHAT_DOCUMENT_CONTEXT_MAX_CHARS})
@@ -616,17 +531,12 @@ class ToolCallingMixin:
                 if doc:
                     try:
                         from plugin.writer.images.image_tools import get_selected_image_base64
+
                         b64_image = get_selected_image_base64(doc, self._panel.ctx)
                     except Exception:
                         log.exception("Failed to get selected image base64")
 
-            _append_user_message_for_send(
-                turn_session,
-                query_text,
-                b64_image,
-                self._panel,
-                user_transcript_text=user_transcript_text,
-            )
+            _append_user_message_for_send(turn_session, query_text, b64_image, self._panel, user_transcript_text=user_transcript_text)
 
         log.info("_do_send: using chat model")
 
@@ -634,9 +544,7 @@ class ToolCallingMixin:
         log.debug("_do_send: calling AI, use_tools=True, messages=%d" % len(turn_session.messages))
 
         max_tool_rounds = cast("int", api_config["chat_max_tool_rounds"])
-        self._start_tool_calling_async(
-            client, model, max_tokens, execute_fn, max_tool_rounds, query_text=query_text
-        )
+        self._start_tool_calling_async(client, model, max_tokens, execute_fn, max_tool_rounds, query_text=query_text)
 
         log.debug("=== _do_send END (async started, level=logging.INFO) ===")
 
@@ -657,12 +565,7 @@ class ToolCallingMixin:
             refresh_doc = turn.model
             if refresh_doc is None:
                 refresh_doc = self._panel.get_document_model()
-            turn.active_tools = openai_tool_schemas(
-                doc_type=self._panel.cached_doc_type,
-                uno_services_supported=self._panel.cached_uno_services,
-                ctx=self._panel.ctx,
-                doc=refresh_doc,
-            )
+            turn.active_tools = openai_tool_schemas(doc_type=self._panel.cached_doc_type, uno_services_supported=self._panel.cached_uno_services, ctx=self._panel.ctx, doc=refresh_doc)
             log_peer_tool_on_wire(turn.active_tools)
         except Exception as e:
             log.warning("Failed to refresh active tools: %s", e, exc_info=True)
@@ -737,16 +640,7 @@ class ToolCallingMixin:
             with llm_request_lane(status_callback=status_cb, resume_status=resume_status, endpoint=client.endpoint()):
                 # Compact + stream share one lane hold. compaction.py must
                 # not take the non-reentrant lock itself.
-                if not _compact_bound_session(
-                    session,
-                    client,
-                    turn,
-                    tools=tools,
-                    max_tokens=max_tokens,
-                    cancel=bound_scope,
-                    force=force,
-                    status_cb=status_cb,
-                ):
+                if not _compact_bound_session(session, client, turn, tools=tools, max_tokens=max_tokens, cancel=bound_scope, force=force, status_cb=status_cb):
                     emit((StreamQueueKind.STOPPED,))
                     return
                 response = stream_call(session, content_cb, thinking_cb, status_cb, bound_scope)
@@ -784,14 +678,7 @@ class ToolCallingMixin:
 
         def stream_call(sess: ChatSession, content_cb: Any, thinking_cb: Any, status_cb: Any, scope: Any) -> Any:
             payload = sess.messages_for_request()
-            return client.stream_request_with_tools(
-                payload, max_tokens, tools=tools,
-                append_callback=content_cb,
-                append_thinking_callback=thinking_cb,
-                cancel=scope,
-                status_callback=status_cb,
-                cache_session_id=sess.session_id,
-            )
+            return client.stream_request_with_tools(payload, max_tokens, tools=tools, append_callback=content_cb, append_thinking_callback=thinking_cb, cancel=scope, status_callback=status_cb, cache_session_id=sess.session_id)
 
         def run() -> None:
             self._run_stream_worker(
@@ -811,13 +698,7 @@ class ToolCallingMixin:
 
         run_in_background(run, name=f"llm-worker-{round_num}", dedicated=True)
 
-    def spawn_final_stream(
-        self,
-        batched: BatchingStreamQueue,
-        client: LlmClient,
-        max_tokens: int,
-        tools: list[dict[str, Any]] | None = None,
-    ) -> None:
+    def spawn_final_stream(self, batched: BatchingStreamQueue, client: LlmClient, max_tokens: int, tools: list[dict[str, Any]] | None = None) -> None:
         """Spawn a background thread for a final stream into the batcher."""
         update_activity_state("exhausted_rounds")
         finishing = _("Finishing...")
@@ -833,31 +714,11 @@ class ToolCallingMixin:
                 content_cb(c)
                 last_streamed.append(c)
 
-            client.stream_chat_response(
-                sess.messages_for_request(),
-                max_tokens,
-                append_c,
-                thinking_cb,
-                tools=tools,
-                tool_choice="none",
-                cancel=scope,
-                status_callback=status_cb,
-                cache_session_id=sess.session_id,
-            )
+            client.stream_chat_response(sess.messages_for_request(), max_tokens, append_c, thinking_cb, tools=tools, tool_choice="none", cancel=scope, status_callback=status_cb, cache_session_id=sess.session_id)
             return "".join(last_streamed)
 
         def run_final() -> None:
-            self._run_stream_worker(
-                bound_spawn,
-                batched=batched,
-                client=client,
-                max_tokens=max_tokens,
-                tools=tools,
-                resume_status=finishing,
-                stream_call=stream_call,
-                done_kind=StreamQueueKind.FINAL_DONE,
-                error_log_msg="Final stream failed",
-            )
+            self._run_stream_worker(bound_spawn, batched=batched, client=client, max_tokens=max_tokens, tools=tools, resume_status=finishing, stream_call=stream_call, done_kind=StreamQueueKind.FINAL_DONE, error_log_msg="Final stream failed")
 
         run_in_background(run_final, name="llm-worker-final", dedicated=True)
 
@@ -871,19 +732,8 @@ class ToolCallingMixin:
             tool_calls = response.get("tool_calls") if isinstance(response, dict) else None
             calls = tool_calls if isinstance(tool_calls, list) else []
             parsed_tool_args = [_parsed_tool_call_args(tc) for tc in calls]
-            concurrent_ok = [
-                is_web_research_call(pending_tool_call_fields(tc)[0], args)
-                for tc, args in zip(calls, parsed_tool_args)
-            ]
-            return ToolLoopEvent(
-                kind=EventKind.STREAM_DONE,
-                data={
-                    "response": response,
-                    "parsed_tool_args": parsed_tool_args,
-                    "concurrent_ok": concurrent_ok,
-                    "has_audio": bool(self._panel.audio_wav_path),
-                },
-            )
+            concurrent_ok = [is_web_research_call(pending_tool_call_fields(tc)[0], args) for tc, args in zip(calls, parsed_tool_args)]
+            return ToolLoopEvent(kind=EventKind.STREAM_DONE, data={"response": response, "parsed_tool_args": parsed_tool_args, "concurrent_ok": concurrent_ok, "has_audio": bool(self._panel.audio_wav_path)})
         elif raw_kind == StreamQueueKind.NEXT_TOOL:
             return ToolLoopEvent(kind=EventKind.NEXT_TOOL)
         elif raw_kind == StreamQueueKind.TOOL_DONE:
@@ -898,16 +748,7 @@ class ToolCallingMixin:
                 if tool and tool.detects_mutation(item[3]):
                     mutates = True
             return ToolLoopEvent(
-                kind=EventKind.TOOL_RESULT,
-                data={
-                    "call_id": item[1],
-                    "func_name": item[2],
-                    "func_args_str": item[3],
-                    "func_args": object_dict_or_empty(safe_json_loads(item[3])),
-                    "result": item[4],
-                    "result_data": object_dict_or_empty(safe_json_loads(item[4])),
-                    "mutates_document": mutates,
-                },
+                kind=EventKind.TOOL_RESULT, data={"call_id": item[1], "func_name": item[2], "func_args_str": item[3], "func_args": object_dict_or_empty(safe_json_loads(item[3])), "result": item[4], "result_data": object_dict_or_empty(safe_json_loads(item[4])), "mutates_document": mutates}
             )
         elif raw_kind == StreamQueueKind.FINAL_DONE:
             return ToolLoopEvent(kind=EventKind.FINAL_DONE, data={"content": data})
@@ -944,11 +785,7 @@ class ToolCallingMixin:
             # group of 1; mcp delegations are never concurrent_ok and set
             # external_mcp_result_seen (tool_loop_actions.py:968-969) before
             # TOOL_DONE, so the next dispatch already sees approval as needed.
-            self._sm_state = dataclasses.replace(
-                self._sm_state,
-                is_stopped=self._sm_state.is_stopped or bool(self._panel.stop_requested),
-                group_cap=1 if web_research_needs_approval(live) else research_group_cap(get_current_endpoint()),
-            )
+            self._sm_state = dataclasses.replace(self._sm_state, is_stopped=self._sm_state.is_stopped or bool(self._panel.stop_requested), group_cap=1 if web_research_needs_approval(live) else research_group_cap(get_current_endpoint()))
 
         return self._apply(event)
 
@@ -1019,33 +856,17 @@ class ToolCallingMixin:
                 and live_turn is not None
                 and live_turn.active_client is not None
                 and is_context_overflow_error(crash_blob)
-                and should_retry_overflow(
-                    live_turn.overflow_compact_attempts,
-                    live_turn.last_compact_reason,
-                    live_turn.last_compact_tokens_before,
-                    live_turn.last_compact_tokens_after,
-                )
+                and should_retry_overflow(live_turn.overflow_compact_attempts, live_turn.last_compact_reason, live_turn.last_compact_tokens_before, live_turn.last_compact_tokens_after)
             ):
                 live_turn.overflow_compact_attempts += 1
                 self._panel._set_status(_("Compacting conversation..."))
-                self.spawn_llm_worker(
-                    retry_q,
-                    live_turn.active_client,
-                    live_turn.active_max_tokens,
-                    live_turn.active_tools or [],
-                    self._sm_state.round_num,
-                    force_compact=True,
-                )
+                self.spawn_llm_worker(retry_q, live_turn.active_client, live_turn.active_max_tokens, live_turn.active_tools or [], self._sm_state.round_num, force_compact=True)
                 return StreamErrorOutcome.SPAWNED
         # Issue #570: llama-server died / prompt overflow. Plain sentence only —
         # never dump the format_error_payload dict into the sidebar.
         if is_local_model_server_crash(crash_blob):
             display = err_msg
-            if (
-                display.lstrip()[:1] in "{["
-                or "HTTP Error" in display
-                or not is_local_model_server_crash(display)
-            ):
+            if display.lstrip()[:1] in "{[" or "HTTP Error" in display or not is_local_model_server_crash(display):
                 display = local_model_overflow_message()
             banner = "\n%s\n" % display
         else:
@@ -1087,21 +908,12 @@ class ToolCallingMixin:
             from plugin.app import get_tools as _get_tools_registry
 
             registry = _get_tools_registry()
-            return frozenset(
-                tool.name
-                for tool in registry.get_tools(filter_doc_type=False, exclude_tiers=())
-                if tool.name is not None and tool.is_async()
-            )
+            return frozenset(tool.name for tool in registry.get_tools(filter_doc_type=False, exclude_tiers=()) if tool.name is not None and tool.is_async())
 
         async_tool_default = frozenset({"web_research", "image_generate"})
         async_tools = best_effort(_get_async_tools, "Failed to get async tools list, falling back to defaults", default=async_tool_default)
 
-        self._sm_state = ToolLoopState(
-            round_num=0,
-            pending_tools=[],
-            max_rounds=max_tool_rounds,
-            async_tools=async_tools,
-        )
+        self._sm_state = ToolLoopState(round_num=0, pending_tools=[], max_rounds=max_tool_rounds, async_tools=async_tools)
 
         turn = running_turn(self._panel)
         if turn is None:
@@ -1141,13 +953,7 @@ class ToolCallingMixin:
                 show_search_thinking=show_search_thinking,
                 on_approval_required=lambda item: show_inline_approval(self._panel, item),
                 flush_pending=turn.batcher.flush,
-                on_drain_started=lambda: self.spawn_llm_worker(
-                    spawn_queue(turn),
-                    client,
-                    turn.active_max_tokens,
-                    turn.active_tools or [],
-                    self._sm_state.round_num,
-                ),
+                on_drain_started=lambda: self.spawn_llm_worker(spawn_queue(turn), client, turn.active_max_tokens, turn.active_tools or [], self._sm_state.round_num),
             )
 
             # Blocking drain: this runs before we return. Event-driven
@@ -1155,6 +961,7 @@ class ToolCallingMixin:
             # the terminal slice, still before abort_turn below.
             defer_until_drain_done(lambda: finalize_sidebar_assistant_response(self._panel, allow_rerender=not self._panel.stop_requested))
         finally:
+
             def _end_tool_drain() -> None:
                 # The drain has finished. Abort so a timer or a late tool cannot
                 # enqueue. The outer send drain still holds ``_turn`` for the

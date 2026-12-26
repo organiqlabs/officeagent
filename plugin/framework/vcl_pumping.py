@@ -61,13 +61,7 @@ class focus_preserved:  # Named like a function: callers write ``with focus_pres
     _restore_focus: Callable[[], None] | None
     _saved: Any
 
-    def __init__(
-        self,
-        ctx: Any,
-        restore: Any = None,
-        *,
-        restore_focus: Callable[[], None] | None = None,
-    ) -> None:
+    def __init__(self, ctx: Any, restore: Any = None, *, restore_focus: Callable[[], None] | None = None) -> None:
         self._ctx = ctx
         self._restore = restore
         self._restore_focus = restore_focus

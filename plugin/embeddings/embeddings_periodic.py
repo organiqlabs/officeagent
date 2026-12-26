@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Periodic background embeddings folder indexer."""
+
 from __future__ import annotations
 
 import logging

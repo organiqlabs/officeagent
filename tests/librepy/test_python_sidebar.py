@@ -10,13 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from plugin.librepy.python_sidebar import (
-    _CALC_ONLY_IDS,
-    _CONTROL_IDS,
-    _PanelResizeListener,
-    compute_python_sidebar_layout,
-    format_runtime_status,
-)
+from plugin.librepy.python_sidebar import _CALC_ONLY_IDS, _CONTROL_IDS, _PanelResizeListener, compute_python_sidebar_layout, format_runtime_status
 
 
 def _xdl_snapshot():
@@ -57,25 +51,17 @@ def _mock_control(x, y, width, height):
 
 
 def test_format_runtime_status_isolated_embedded():
-    with (
-        patch("plugin.librepy.python_sidebar.python_session_mode", return_value="isolated"),
-        patch("plugin.librepy.python_sidebar.configured_venv_path", return_value=""),
-    ):
+    with patch("plugin.librepy.python_sidebar.python_session_mode", return_value="isolated"), patch("plugin.librepy.python_sidebar.configured_venv_path", return_value=""):
         text = format_runtime_status()
     assert "Isolated" in text
     assert "embedded" in text.lower() or "LibreOffice" in text
 
 
 def test_format_runtime_status_shared_with_venv():
-    with (
-        patch("plugin.librepy.python_sidebar.python_session_mode", return_value="shared"),
-        patch("plugin.librepy.python_sidebar.configured_venv_path", return_value="/tmp/myvenv"),
-        patch("plugin.librepy.python_sidebar.resolve_venv_python", return_value="/tmp/myvenv/bin/python"),
-    ):
+    with patch("plugin.librepy.python_sidebar.python_session_mode", return_value="shared"), patch("plugin.librepy.python_sidebar.configured_venv_path", return_value="/tmp/myvenv"), patch("plugin.librepy.python_sidebar.resolve_venv_python", return_value="/tmp/myvenv/bin/python"):
         text = format_runtime_status()
     assert "Shared" in text
     assert "/tmp/myvenv" in text
-
 
 
 def _sidebar_xdl_path():
@@ -83,10 +69,7 @@ def _sidebar_xdl_path():
 
     root = Path(__file__).resolve().parents[2]
     # Repo: extension/Dialogs/; make release bundle: Dialogs/ at OXT root.
-    candidates = (
-        root / "extension" / "Dialogs" / "PythonSidebarDialog.xdl",
-        root / "Dialogs" / "PythonSidebarDialog.xdl",
-    )
+    candidates = (root / "extension" / "Dialogs" / "PythonSidebarDialog.xdl", root / "Dialogs" / "PythonSidebarDialog.xdl")
     xdl = next((p for p in candidates if p.is_file()), None)
     assert xdl is not None, f"PythonSidebarDialog.xdl not found under {root} (tried {[str(p) for p in candidates]})"
     return xdl
@@ -125,10 +108,7 @@ def test_sidebar_prefers_frame_document_over_desktop():
     ctrl = PythonSidebarController.__new__(PythonSidebarController)
     ctrl.ctx = MagicMock()
     ctrl.frame = frame
-    with (
-        patch("plugin.librepy.python_sidebar.is_calc", return_value=True),
-        patch("plugin.librepy.python_sidebar.guard_uno", side_effect=lambda m: m),
-    ):
+    with patch("plugin.librepy.python_sidebar.is_calc", return_value=True), patch("plugin.librepy.python_sidebar.guard_uno", side_effect=lambda m: m):
         assert ctrl._calc_document() is model
     frame.getController.return_value.getModel.assert_called_once()
 
@@ -450,10 +430,7 @@ def test_hide_calc_only_controls_calls_set_visible():
         return name
 
     ctrl._ctrl = fake_ctrl  # type: ignore[method-assign]
-    with patch(
-        "plugin.librepy.python_sidebar.set_control_visible",
-        side_effect=lambda c, vis: hidden.append(c) if not vis else None,
-    ):
+    with patch("plugin.librepy.python_sidebar.set_control_visible", side_effect=lambda c, vis: hidden.append(c) if not vis else None):
         ctrl._hide_calc_only_controls()
     assert set(hidden) == set(_CALC_ONLY_IDS)
 
@@ -600,13 +577,7 @@ def test_refresh_keeps_selected_diagnostic():
     status_ctrl = MagicMock()
     cells_list = MagicMock()
 
-    controls = {
-        "status": status_ctrl,
-        "cells_list": cells_list,
-        "diag_list": diag_ctrl,
-        "diag_detail": detail_ctrl,
-        "filter_combo": filter_combo,
-    }
+    controls = {"status": status_ctrl, "cells_list": cells_list, "diag_list": diag_ctrl, "diag_detail": detail_ctrl, "filter_combo": filter_combo}
     ctrl._ctrl = lambda name: controls.get(name, MagicMock())
 
     ctrl._store = MagicMock()
@@ -616,12 +587,10 @@ def test_refresh_keeps_selected_diagnostic():
     # Verify navigation does not run during selectItemPos
     def on_select_item(pos, sel):
         assert ctrl._suppress_diag_nav is True
+
     diag_ctrl.selectItemPos.side_effect = on_select_item
 
-    with (
-        patch("plugin.librepy.python_sidebar.list_python_cells_in_doc", return_value=[]),
-        patch("plugin.librepy.python_sidebar.format_runtime_status", return_value="status_txt"),
-    ):
+    with patch("plugin.librepy.python_sidebar.list_python_cells_in_doc", return_value=[]), patch("plugin.librepy.python_sidebar.format_runtime_status", return_value="status_txt"):
         ctrl.refresh()
 
     assert ctrl._suppress_diag_nav is False
@@ -726,11 +695,7 @@ def test_diag_event_matching_key_does_not_scan_cells():
     entry = DiagnosticEntry(workbook_key="calc:test", code="x=1", status="ok")
 
     posted = []
-    with (
-        patch("plugin.framework.queue_executor.main.post", side_effect=posted.append),
-        patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:test"),
-        patch("plugin.librepy.python_sidebar.list_python_cells_in_doc") as mock_scan,
-    ):
+    with patch("plugin.framework.queue_executor.main.post", side_effect=posted.append), patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:test"), patch("plugin.librepy.python_sidebar.list_python_cells_in_doc") as mock_scan:
         ctrl._on_diag(entry)
         assert len(posted) == 1
         posted[0]()
@@ -770,10 +735,7 @@ def test_diag_event_foreign_key_drops_early():
     entry = DiagnosticEntry(workbook_key="calc:other", code="x=1", status="ok")
 
     posted = []
-    with (
-        patch("plugin.framework.queue_executor.main.post", side_effect=posted.append),
-        patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:current"),
-    ):
+    with patch("plugin.framework.queue_executor.main.post", side_effect=posted.append), patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:current"):
         ctrl._on_diag(entry)
         assert len(posted) == 0
         ctrl._refresh_diagnostics.assert_not_called()
@@ -794,10 +756,7 @@ def test_schedule_refresh_diag_then_full_coalesces_to_full():
     entry = DiagnosticEntry(workbook_key="calc:test", code="x=1", status="ok")
 
     posted = []
-    with (
-        patch("plugin.framework.queue_executor.main.post", side_effect=posted.append),
-        patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:test"),
-    ):
+    with patch("plugin.framework.queue_executor.main.post", side_effect=posted.append), patch("plugin.librepy.python_sidebar.diagnostics_workbook_key", return_value="calc:test"):
         ctrl._schedule_refresh(entry, full=False)
         assert ctrl._refresh_pending is True
         assert ctrl._pending_full is False
@@ -842,10 +801,7 @@ def test_refresh_caches_cell_lines_and_restores_selection():
     cells = [cell1, cell2, cell3]
     ctrl._cells = list(cells)
 
-    with (
-        patch("plugin.librepy.python_sidebar.format_runtime_status", return_value="status"),
-        patch("plugin.librepy.python_sidebar.list_python_cells_in_doc", return_value=cells),
-    ):
+    with patch("plugin.librepy.python_sidebar.format_runtime_status", return_value="status"), patch("plugin.librepy.python_sidebar.list_python_cells_in_doc", return_value=cells):
         ctrl.refresh()
         assert len(assigned_items) == 1
         cells_list.selectItemPos.assert_called_with(2, True)
@@ -950,17 +906,7 @@ def test_control_ids_match_xdl_controls():
     xdl_control_ids = all_ids[1:]
 
     assert sorted(_CONTROL_IDS) == sorted(xdl_control_ids)
-    assert set(_CONTROL_IDS) - set(_CALC_ONLY_IDS) == {
-        "btn_hdr_settings",
-        "btn_python",
-        "btn_latex",
-        "btn_hamburger",
-        "status_label",
-        "status",
-        "btn_refresh",
-        "btn_reset",
-        "btn_settings",
-    }
+    assert set(_CONTROL_IDS) - set(_CALC_ONLY_IDS) == {"btn_hdr_settings", "btn_python", "btn_latex", "btn_hamburger", "status_label", "status", "btn_refresh", "btn_reset", "btn_settings"}
     assert set(_xdl_snapshot()) == set(_CONTROL_IDS)
 
 
@@ -972,10 +918,7 @@ def test_diag_enrichment_with_duplicate_code_different_sheets():
     ctrl: Any = PythonSidebarController.__new__(PythonSidebarController)
     ctrl._disposed = False
     ctrl._diags = []
-    ctrl._cells = [
-        PythonCellInfo(sheet="Sheet1", row=0, column=0, address="Sheet1.A1", code="x = 10", formula="=PY()"),
-        PythonCellInfo(sheet="Sheet2", row=5, column=2, address="Sheet2.C6", code="x = 10", formula="=PY()"),
-    ]
+    ctrl._cells = [PythonCellInfo(sheet="Sheet1", row=0, column=0, address="Sheet1.A1", code="x = 10", formula="=PY()"), PythonCellInfo(sheet="Sheet2", row=5, column=2, address="Sheet2.C6", code="x = 10", formula="=PY()")]
     diag_with_sheet = DiagnosticEntry(workbook_key="calc:test", code="x = 10", status="error", message="fail", sheet="Sheet2", address="")
     diag_ambiguous = DiagnosticEntry(workbook_key="calc:test", code="x = 10", status="error", message="fail", sheet="", address="")
     ctrl._store = MagicMock()
@@ -1019,10 +962,7 @@ def test_cell_selection_matches_cell_diagnostic():
     ctrl._ctrl = lambda name: mock_cells_list if name == "cells_list" else (mock_detail if name == "diag_detail" else MagicMock())
     ctrl._last_diag_detail_text = None
 
-    with (
-        patch("plugin.librepy.python_sidebar.navigate_to_cell"),
-        patch("plugin.librepy.python_sidebar.set_control_text") as mock_set_text,
-    ):
+    with patch("plugin.librepy.python_sidebar.navigate_to_cell"), patch("plugin.librepy.python_sidebar.set_control_text") as mock_set_text:
         ctrl._on_cell_selected()
 
     mock_set_text.assert_called_once()

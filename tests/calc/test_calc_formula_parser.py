@@ -8,13 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from plugin.contrib.calc_formula_parser import (
-    FormulaParser,
-    OperandNode,
-    OperatorNode,
-    RangeNode,
-    parse_formula,
-)
+from plugin.contrib.calc_formula_parser import FormulaParser, OperandNode, OperatorNode, RangeNode, parse_formula
 from plugin.contrib.calc_formula_parser.tokenizer import ExcelParser, f_token
 
 

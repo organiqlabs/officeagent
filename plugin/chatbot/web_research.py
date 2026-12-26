@@ -50,26 +50,8 @@ from plugin.contrib.smolagents.agents import ToolCallingAgent
 from plugin.contrib.smolagents.tools import Tool
 from plugin.chatbot import web_research_firefox
 from plugin.chatbot.tool_loop_state import as_dict, format_running_tool_line
-from plugin.chatbot.web_pages import (
-    BROWSER_VISIT_ERROR_PREFIX,
-    FALLBACK_CONTEXT_TOKENS,
-    PAGE_TEXT_MAX_CHARS,
-    RECOMMENDED_CONTEXT_TOKENS,
-    FindInPageTool,
-    PageStore,
-    PagedVisitTool,
-    ReadPageTool,
-    page_budget_chars,
-)
-from plugin.chatbot.web_research_cache import (
-    RESEARCH_CACHE_KIND,
-    ordered_unique_query_words,
-    format_research_cache_key,
-    enqueue_research_cache_embedding_backfill,
-    enqueue_research_cache_embedding_for_row,
-    resolve_research_locale,
-    lookup_research_cache,
-)
+from plugin.chatbot.web_pages import BROWSER_VISIT_ERROR_PREFIX, FALLBACK_CONTEXT_TOKENS, PAGE_TEXT_MAX_CHARS, RECOMMENDED_CONTEXT_TOKENS, FindInPageTool, PageStore, PagedVisitTool, ReadPageTool, page_budget_chars
+from plugin.chatbot.web_research_cache import RESEARCH_CACHE_KIND, ordered_unique_query_words, format_research_cache_key, enqueue_research_cache_embedding_backfill, enqueue_research_cache_embedding_for_row, resolve_research_locale, lookup_research_cache
 from plugin.chatbot.web_research_chat import web_search_engine_step_chat_text, clip_sub_agent_history
 
 log = logging.getLogger(__name__)
@@ -111,12 +93,7 @@ class WebResearchToolCallingAgent(ToolCallingAgent):
     def execute_tool_call(self, tool_name: str, arguments: dict[str, str] | str) -> Any:
         # When PARALLEL_WEB_FETCH is False, visit_webpage advertises `url` only,
         # but cached or legacy calls may still pass `urls`; route them without failing schema validation.
-        if (
-            tool_name == "visit_webpage"
-            and isinstance(arguments, dict)
-            and "urls" in arguments
-            and set(arguments).issubset({"url", "urls"})
-        ):
+        if tool_name == "visit_webpage" and isinstance(arguments, dict) and "urls" in arguments and set(arguments).issubset({"url", "urls"}):
             visit_tool = self.tools.get("visit_webpage")
             if visit_tool is not None and "urls" not in visit_tool.inputs:
                 from plugin.chatbot.smol_agent import call_tool_unvalidated
@@ -161,18 +138,8 @@ def _cache_key_inputs(query: str, snowball_lang: str = "english") -> tuple[str, 
     return " ".join(sorted(words)), " ".join(words)
 
 
-def _research_cache_result_fields(
-    event: str,
-    cache_key: str,
-    *,
-    stem_lang: str | None = None,
-    matched_key: str | None = None,
-    score: float | None = None,
-) -> dict[str, Any]:
-    fields: dict[str, Any] = {
-        "research_cache_event": event,
-        "research_cache_key": cache_key,
-    }
+def _research_cache_result_fields(event: str, cache_key: str, *, stem_lang: str | None = None, matched_key: str | None = None, score: float | None = None) -> dict[str, Any]:
+    fields: dict[str, Any] = {"research_cache_event": event, "research_cache_key": cache_key}
     if stem_lang:
         fields["research_cache_lang"] = stem_lang
     if event in ("hit_fuzzy", "hit_embedding"):
@@ -186,17 +153,7 @@ def _research_cache_result_fields(
     return fields
 
 
-def _write_research_cache(
-    ctx: Any,
-    cache_path: str,
-    unique_key: str,
-    result_text: str,
-    cache_max_mb: int,
-    max_age_days: int,
-    stem_lang: str,
-    embedding_text: str | None = None,
-    mode: str = "",
-) -> dict[str, Any]:
+def _write_research_cache(ctx: Any, cache_path: str, unique_key: str, result_text: str, cache_max_mb: int, max_age_days: int, stem_lang: str, embedding_text: str | None = None, mode: str = "") -> dict[str, Any]:
     from plugin.contrib.smolagents.default_tools import _web_cache_set
 
     storage_key = format_research_cache_key(stem_lang, unique_key, mode=mode)
@@ -363,12 +320,7 @@ class CdpPageDriver:
     """Chromium-family page driver; each method is one stateless browser_cdp call to the endpoint found when the run began."""
 
     @staticmethod
-    def _call(
-        method: str,
-        params: dict[str, Any],
-        fail_prefix: str,
-        target_id: str | None = None,
-    ) -> dict[str, Any]:
+    def _call(method: str, params: dict[str, Any], fail_prefix: str, target_id: str | None = None) -> dict[str, Any]:
         data = json.loads(browser_cdp_tool.browser_cdp(method, params, target_id=target_id))
         if not data.get("success"):
             raise RuntimeError(f"{fail_prefix}: {data.get('error')}")
@@ -385,12 +337,7 @@ class CdpPageDriver:
         self._call("Page.navigate", {"url": url}, f"Failed to navigate to {url}", tab)
 
     def page_text(self, tab: str) -> str:
-        eval_res = self._call(
-            "Runtime.evaluate",
-            {"expression": "document.body.innerText", "returnByValue": True},
-            "Failed to retrieve page text content",
-            tab,
-        )
+        eval_res = self._call("Runtime.evaluate", {"expression": "document.body.innerText", "returnByValue": True}, "Failed to retrieve page text content", tab)
         inner = eval_res.get("result", {}).get("result", {})
         return str(inner.get("value") or inner.get("description") or "")
 
@@ -442,19 +389,13 @@ class VisitWebpageBrowserTool(Tool):
             if text is None:
                 return f"{BROWSER_VISIT_ERROR_PREFIX} stopped by user."
             if len(text) > PAGE_TEXT_MAX_CHARS:
-                return (
-                    text[:PAGE_TEXT_MAX_CHARS]
-                    + f"\n..._This content has been truncated to stay below {PAGE_TEXT_MAX_CHARS} characters_...\n"
-                )
+                return text[:PAGE_TEXT_MAX_CHARS] + f"\n..._This content has been truncated to stay below {PAGE_TEXT_MAX_CHARS} characters_...\n"
             return text
         except Exception as e:
             return f"{BROWSER_VISIT_ERROR_PREFIX} {e}"
         finally:
             if tab:
-                best_effort(
-                    lambda: self.driver.close_tab(tab),
-                    f"visit_webpage: close_tab failed for {tab}",
-                )
+                best_effort(lambda: self.driver.close_tab(tab), f"visit_webpage: close_tab failed for {tab}")
             _browser_refcount.visit_leave()
 
     def _wait_for_page_text(self, tab: str) -> str | None:
@@ -490,14 +431,7 @@ def _resolve_web_research_window(client: Any) -> int:
     if raw is not None:
         return raw
     config = client.config
-    is_ollama = (
-        isinstance(config, dict)
-        and best_effort(
-            lambda: resolve_auth_for_config(config).get("provider"),
-            "web_research: provider",
-        )
-        == "ollama"
-    )
+    is_ollama = isinstance(config, dict) and best_effort(lambda: resolve_auth_for_config(config).get("provider"), "web_research: provider") == "ollama"
     assumed = RECOMMENDED_CONTEXT_TOKENS if is_ollama else FALLBACK_CONTEXT_TOKENS
     log.info("Web research: context window not reported, assuming %d tokens.", assumed)
     return assumed
@@ -510,14 +444,7 @@ def web_search_stopped_payload() -> dict[str, Any]:
     return user_stopped_payload(WEB_SEARCH_STOPPED_MSG)
 
 
-def _run_web_agent(
-    ctx: Any,
-    query: str,
-    history_text: str | None,
-    params: WebAgentRunParams,
-    *,
-    research_goal: str | None = None,
-) -> str | dict[str, Any]:
+def _run_web_agent(ctx: Any, query: str, history_text: str | None, params: WebAgentRunParams, *, research_goal: str | None = None) -> str | dict[str, Any]:
     """Run one shallow ReAct web-research sub-agent; returns report text or error payload dict."""
     from plugin.chatbot.smol_agent import SmolAgentExecutor, StepConsoleLogger
     from plugin.chatbot.smol_examples import get_examples_block
@@ -552,41 +479,16 @@ def _run_web_agent(
         )
     # Quick lookups only: deep-research workers pass research_goal and are meant to dig.
     if not research_goal:
-        budget_text += (
-            "\n\nThe user is waiting. Web searches are cached but can be rate limited, so use as few "
-            "searches as you can to answer quickly for simple questions."
-        )
-    instructions = (
-        f"{base_intro}\n\n{budget_text}\n\n{WEB_RESEARCH_PLAIN_TEXT_FORMAT}\n"
-        "Return the full research report as plain text in final_answer; the main agent receives it in the delegate tool result."
-    )
+        budget_text += "\n\nThe user is waiting. Web searches are cached but can be rate limited, so use as few searches as you can to answer quickly for simple questions."
+    instructions = f"{base_intro}\n\n{budget_text}\n\n{WEB_RESEARCH_PLAIN_TEXT_FORMAT}\nReturn the full research report as plain text in final_answer; the main agent receives it in the delegate tool result."
 
     stop_checker = _stop_checker_from_cancel(params.cancel)
-    visit_inner = (
-        VisitWebpageBrowserTool(params.browser, stop_checker=stop_checker)
-        if params.browser
-        else VisitWebpageTool(
-            cache_path=params.cache_path,
-            cache_max_mb=params.cache_max_mb,
-            cache_max_age_days=params.cache_max_age_days,
-            max_output_length=PAGE_TEXT_MAX_CHARS,
-        )
-    )
+    visit_inner = VisitWebpageBrowserTool(params.browser, stop_checker=stop_checker) if params.browser else VisitWebpageTool(cache_path=params.cache_path, cache_max_mb=params.cache_max_mb, cache_max_age_days=params.cache_max_age_days, max_output_length=PAGE_TEXT_MAX_CHARS)
     visit_tool = PagedVisitTool(visit_inner, params.pages, stop_checker=stop_checker)
     agent = WebResearchToolCallingAgent(
         tools=[
-            DuckDuckGoSearchTool(
-                cache_path=params.cache_path,
-                cache_max_mb=params.cache_max_mb,
-                cache_max_age_days=params.cache_max_age_days,
-                cancel=params.cancel,
-            ),
-            ImagesSearchTool(
-                cache_path=params.cache_path,
-                cache_max_mb=params.cache_max_mb,
-                cache_max_age_days=params.cache_max_age_days,
-                cancel=params.cancel,
-            ),
+            DuckDuckGoSearchTool(cache_path=params.cache_path, cache_max_mb=params.cache_max_mb, cache_max_age_days=params.cache_max_age_days, cancel=params.cancel),
+            ImagesSearchTool(cache_path=params.cache_path, cache_max_mb=params.cache_max_mb, cache_max_age_days=params.cache_max_age_days, cancel=params.cancel),
             visit_tool,
             ReadPageTool(params.pages),
             FindInPageTool(params.pages),
@@ -612,6 +514,7 @@ def _run_web_agent(
             safe_args = format_tool_args_for_thinking(step.arguments, full_urls=step.name == "visit_webpage")
             params.append_thinking_callback(format_running_tool_line(step.name, safe_args))
         if step.name == "web_search":
+
             def echo(q: str) -> None:
                 if params.chat_append_callback:
                     params.chat_append_callback(web_search_engine_step_chat_text(q))
@@ -652,10 +555,7 @@ def _run_web_agent(
 
                 def echo_images(text: str) -> None:
                     if params.chat_append_callback:
-                        params.chat_append_callback(
-                            "\n" + _("Tool: %s") % "images_search" + "\n"
-                            + _("This search query '%s' will be sent to Wikimedia Commons.") % (text,) + "\n\n"
-                        )
+                        params.chat_append_callback("\n" + _("Tool: %s") % "images_search" + "\n" + _("This search query '%s' will be sent to Wikimedia Commons.") % (text,) + "\n\n")
 
                 echo_images(preview)
                 proceed, query_override = unpack_approval(params.approval_callback(preview, "images_search", step.arguments))
@@ -693,11 +593,7 @@ def _run_web_agent(
     return executor.execute_safe(agent, task, tool_call_handler=tool_call_handler, stop_message=WEB_SEARCH_STOPPED_MSG, error_prefix="Web search failed")
 
 
-def _run_deep_web_research(
-    ctx: Any,
-    query_str: str,
-    agent_params: WebAgentRunParams,
-) -> tuple[str | dict[str, Any], str]:
+def _run_deep_web_research(ctx: Any, query_str: str, agent_params: WebAgentRunParams) -> tuple[str | dict[str, Any], str]:
     """Breadth/depth research loop; each sub-query reuses the shallow ReAct sub-agent.
 
     Returns the answer and the query that was actually researched. Change
@@ -717,12 +613,7 @@ def _run_deep_web_research(
         # chat_completion_sync raises USER_STOPPED when the checker fires; an
         # USER_STOPPED must not become an empty cached plan string.
         def chat(messages: list[dict[str, str]], max_tok: int) -> str:
-            return client.chat_completion_sync(
-                messages,
-                max_tokens=max_tok,
-                prepend_dev_build_system_prefix=False,
-                cancel=agent_params.cancel,
-            )
+            return client.chat_completion_sync(messages, max_tokens=max_tok, prepend_dev_build_system_prefix=False, cancel=agent_params.cancel)
 
         return chat
 
@@ -736,27 +627,15 @@ def _run_deep_web_research(
     # replace keeps the shared PageStore and cancellation scope by reference, so every
     # deep-research worker reads and adds to one store. A fresh WebAgentRunParams would
     # copy the field list and drop any new field the next time one is added.
-    deep_params = replace(
-        agent_params,
-        max_steps=run_max_steps,
-    )
+    deep_params = replace(agent_params, max_steps=run_max_steps)
 
     def worker_factory() -> tuple[Any, Any, Any]:
         # One LlmClient owns one HTTP connection and is not safe on two threads.
         # Each deep worker gets its own LlmClient and explicit cancel scope; the parent socket is not shared.
-        worker_client = LlmClient(
-            parent_client.config,
-            parent_client.ctx,
-            cancel=agent_params.cancel,
-        )
+        worker_client = LlmClient(parent_client.config, parent_client.ctx, cancel=agent_params.cancel)
         from plugin.chatbot.smol_agent import create_smol_model
 
-        worker_model = create_smol_model(
-            client=worker_client,
-            max_tokens=agent_params.smol_model.max_tokens,
-            status_callback=agent_params.status_callback,
-            cancel=agent_params.cancel,
-        )
+        worker_model = create_smol_model(client=worker_client, max_tokens=agent_params.smol_model.max_tokens, status_callback=agent_params.status_callback, cancel=agent_params.cancel)
         worker_params = replace(deep_params, smol_model=worker_model)
 
         def run_sub_agent(sub_query: str, research_goal: str) -> str | dict[str, Any]:
@@ -771,28 +650,17 @@ def _run_deep_web_research(
         proceed, query_override = unpack_approval(approval_result)
         if not proceed:
             # Reject at planning time returns the same stop payload as a rejected shallow search.
-            return (
-                web_search_stopped_payload(),
-                query_str,
-            )
+            return (web_search_stopped_payload(), query_str)
         if query_override is not None:
             query_str = str(query_override)
         # The sidebar has one approval slot. A second web_search prompt from a
         # parallel sub-agent is rejected as USER_STOPPED and aborts the pool.
         # This preview consumed that slot; later searches run without it.
-        deep_params = replace(
-            deep_params,
-            approval_callback=None,
-        )
+        deep_params = replace(deep_params, approval_callback=None)
 
     initial_snippet = ""
     try:
-        preview = DuckDuckGoSearchTool(
-            cache_path=agent_params.cache_path,
-            cache_max_mb=agent_params.cache_max_mb,
-            cache_max_age_days=agent_params.cache_max_age_days,
-            cancel=agent_params.cancel,
-        )
+        preview = DuckDuckGoSearchTool(cache_path=agent_params.cache_path, cache_max_mb=agent_params.cache_max_mb, cache_max_age_days=agent_params.cache_max_age_days, cancel=agent_params.cancel)
         preview_text = str(preview.forward(query_str))
         # Do not leak tool-level error/stop instructions into the deep planner prompt.
         if not preview_text.startswith(SEARCH_ERROR_PREFIX):
@@ -837,14 +705,7 @@ class WebResearchTool(ToolBase):
     # treated as an edit, and the sidebar would re-read the live selection into
     # the context after every result.
     is_mutation: bool | None = False
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "The research query or question."},
-            "history_text": {"type": "string", "description": "Recent conversation history for context."},
-        },
-        "required": ["query"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"query": {"type": "string", "description": "The research query or question."}, "history_text": {"type": "string", "description": "Recent conversation history for context."}}, "required": ["query"]}
 
     def is_async(self) -> bool:
         return True
@@ -857,6 +718,7 @@ class WebResearchTool(ToolBase):
         unique_key, embedding_text = _cache_key_inputs(query_str, stem_lang)
 
         from plugin.framework.config import get_config, user_config_dir
+
         cache_enabled = get_config("chatbot.web_research_cache_enabled")
         udir = user_config_dir()
         raw_mb = get_config("chatbot.web_cache_max_mb")
@@ -880,34 +742,11 @@ class WebResearchTool(ToolBase):
                 embedding_percent = get_config("chatbot.web_research_cache_embedding_percent")
                 min_overlap = get_config("chatbot.web_research_cache_min_overlap")
                 enqueue_research_cache_embedding_backfill(ctx.ctx, cache_path, cache_max_age_days)
-                hit = lookup_research_cache(
-                    cache_path,
-                    unique_key,
-                    stem_lang,
-                    cache_max_age_days,
-                    jaccard_percent,
-                    min_overlap,
-                    ctx=ctx.ctx,
-                    embedding_percent=embedding_percent,
-                    embedding_text=embedding_text,
-                    mode=cache_mode,
-                )
+                hit = lookup_research_cache(cache_path, unique_key, stem_lang, cache_max_age_days, jaccard_percent, min_overlap, ctx=ctx.ctx, embedding_percent=embedding_percent, embedding_text=embedding_text, mode=cache_mode)
                 if hit is not None:
                     event, matched_raw_key, score, cached = hit
                     log.debug("web_cache: research %s for cache_entry: %s", event, unique_key)
-                    return {
-                        "status": "ok",
-                        "message": _("Web research completed."),
-                        "result": cached,
-                        "instruction": instruction,
-                        **_research_cache_result_fields(
-                            event,
-                            unique_key,
-                            stem_lang=stem_lang,
-                            matched_key=matched_raw_key,
-                            score=score,
-                        ),
-                    }
+                    return {"status": "ok", "message": _("Web research completed."), "result": cached, "instruction": instruction, **_research_cache_result_fields(event, unique_key, stem_lang=stem_lang, matched_key=matched_raw_key, score=score)}
             except Exception as e:
                 log.warning("Failed to lookup web research cache: %s", e)
 
@@ -938,12 +777,7 @@ class WebResearchTool(ToolBase):
             if small_window:
                 log.warning("Web research: context window of %d tokens is small (recommended: %d).", window_tokens, RECOMMENDED_CONTEXT_TOKENS)
                 if ctx.chat_append_callback:
-                    ctx.chat_append_callback(
-                        _(
-                            "Warning: the model's context window ({0} tokens) is small for web research, so the answer may be "
-                            "incomplete. Use a model or setting with at least {1} tokens for better results.\n"
-                        ).format(window_tokens, RECOMMENDED_CONTEXT_TOKENS)
-                    )
+                    ctx.chat_append_callback(_("Warning: the model's context window ({0} tokens) is small for web research, so the answer may be incomplete. Use a model or setting with at least {1} tokens for better results.\n").format(window_tokens, RECOMMENDED_CONTEXT_TOKENS))
             pages = PageStore(budget_chars=page_budget_chars(window_tokens))
 
             if browser_enabled:
@@ -954,12 +788,7 @@ class WebResearchTool(ToolBase):
                 except Exception as e:
                     log.warning("Failed to launch or connect to local %s browser: %s. Falling back to static HTTP.", browser_type, e)
                     if isinstance(e, ImportError) and browser_type == BIDI_BROWSER_TYPE and ctx.chat_append_callback:
-                        ctx.chat_append_callback(
-                            _(
-                                "Warning: Firefox web research unavailable ({0}; run `make vendor` if deploying from source). "
-                                "Falling back to static HTTP.\n"
-                            ).format(e)
-                        )
+                        ctx.chat_append_callback(_("Warning: Firefox web research unavailable ({0}; run `make vendor` if deploying from source). Falling back to static HTTP.\n").format(e))
 
             scope = ctx.send_cancellation
 
@@ -979,11 +808,7 @@ class WebResearchTool(ToolBase):
                 pages=pages,
             )
             if deep:
-                final_ans, researched_query = _run_deep_web_research(
-                    ctx,
-                    query_str,
-                    agent_params,
-                )
+                final_ans, researched_query = _run_deep_web_research(ctx, query_str, agent_params)
                 if researched_query != query_str:
                     # Change edits the query after the original cache lookup.
                     # Store under the query that was actually researched.
@@ -1005,9 +830,7 @@ class WebResearchTool(ToolBase):
                 # would return status: ok and cache a blank result.
                 result_str = str(final_ans or "")
                 if not result_str.strip():
-                    return format_error_payload(
-                        ToolExecutionError("Web research finished without a result.", code="WEB_RESEARCH_EMPTY_RESULT")
-                    )
+                    return format_error_payload(ToolExecutionError("Web research finished without a result.", code="WEB_RESEARCH_EMPTY_RESULT"))
                 final_ans = {"status": "ok", "message": _("Web research completed."), "result": result_str, "instruction": instruction}
                 cacheable = True
 

@@ -14,14 +14,9 @@ import sys
 from unittest.mock import patch
 import pytest
 
-from plugin.scripting.sandbox import (
-    configured_venv_python,
-    detect_sandbox,
-    resolve_libreoffice_python,
-    resolve_venv_python,
-    wrap_command_for_sandbox,
-)
+from plugin.scripting.sandbox import configured_venv_python, detect_sandbox, resolve_libreoffice_python, resolve_venv_python, wrap_command_for_sandbox
 import plugin.scripting.sandbox as sandbox
+
 
 def test_resolve_venv_python_finds_posix_python(tmp_path):
     venv = tmp_path / "venv"
@@ -114,7 +109,7 @@ def test_resolve_venv_python_accepts_uppercase_file_url(tmp_path):
     venv = tmp_path / "José Doe (work)" / ".venv"
     py = _make_posix_venv(venv)
     uri = venv.as_uri()
-    assert resolve_venv_python("FILE:" + uri[len("file:"):]) == str(py)
+    assert resolve_venv_python("FILE:" + uri[len("file:") :]) == str(py)
 
 
 def test_normalize_venv_path_input_uppercase_file_scheme():
@@ -334,6 +329,7 @@ def test_resolve_libreoffice_python_preserves_system_python3(tmp_path, monkeypat
 
 # --- Subprocess spawn helper tests (relocated from test_subprocess_helpers.py) ---
 
+
 def test_detect_flatpak_via_file():
     detect_sandbox.cache_clear()
     try:
@@ -345,13 +341,7 @@ def test_detect_flatpak_via_file():
         detect_sandbox.cache_clear()
 
 
-@pytest.mark.parametrize(
-    "value, value_2, expected",
-    [
-        pytest.param("FLATPAK_ID", "org.libreoffice.LibreOffice", "flatpak", id="test_detect_flatpak_via_env"),
-        pytest.param("SNAP_NAME", "libreoffice", "snap", id="test_detect_snap"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, expected", [pytest.param("FLATPAK_ID", "org.libreoffice.LibreOffice", "flatpak", id="test_detect_flatpak_via_env"), pytest.param("SNAP_NAME", "libreoffice", "snap", id="test_detect_snap")])
 def test_detect_flatpak_via_env(value, value_2, expected):
     detect_sandbox.cache_clear()
     try:
@@ -360,6 +350,7 @@ def test_detect_flatpak_via_env(value, value_2, expected):
                 assert detect_sandbox() == expected
     finally:
         detect_sandbox.cache_clear()
+
 
 def test_detect_none():
     detect_sandbox.cache_clear()
@@ -426,25 +417,10 @@ def test_wrap_flatpak_forwards_env_and_cwd():
         with patch("plugin.scripting.sandbox.os.path.exists", return_value=True):
             with patch.dict("os.environ", {}, clear=True):
                 res = wrap_command_for_sandbox(cmd, env={"PATH": "/usr/bin", "A": "b=c"}, cwd="/work")
-                assert res == [
-                    "flatpak-spawn",
-                    "--host",
-                    "--clear-env",
-                    "--directory=/work",
-                    "--env=PATH=/usr/bin",
-                    "--env=A=b=c",
-                    "/py",
-                    "a",
-                ]
+                assert res == ["flatpak-spawn", "--host", "--clear-env", "--directory=/work", "--env=PATH=/usr/bin", "--env=A=b=c", "/py", "a"]
 
                 res_empty_env = wrap_command_for_sandbox(cmd, env={})
-                assert res_empty_env == [
-                    "flatpak-spawn",
-                    "--host",
-                    "--clear-env",
-                    "/py",
-                    "a",
-                ]
+                assert res_empty_env == ["flatpak-spawn", "--host", "--clear-env", "/py", "a"]
 
         # Outside Flatpak
         with patch("plugin.scripting.sandbox.os.path.exists", return_value=False):
@@ -470,27 +446,10 @@ def test_wrap_flatpak_watch_bus():
         with patch("plugin.scripting.sandbox.os.path.exists", return_value=True):
             with patch.dict("os.environ", {}, clear=True):
                 res_bus = wrap_command_for_sandbox(cmd, env={"A": "b"}, cwd="/work", watch_bus=True)
-                assert res_bus == [
-                    "flatpak-spawn",
-                    "--host",
-                    "--watch-bus",
-                    "--clear-env",
-                    "--directory=/work",
-                    "--env=A=b",
-                    "/py",
-                    "a",
-                ]
+                assert res_bus == ["flatpak-spawn", "--host", "--watch-bus", "--clear-env", "--directory=/work", "--env=A=b", "/py", "a"]
                 res_no_bus = wrap_command_for_sandbox(cmd, env={"A": "b"}, cwd="/work", watch_bus=False)
                 assert "--watch-bus" not in res_no_bus
-                assert res_no_bus == [
-                    "flatpak-spawn",
-                    "--host",
-                    "--clear-env",
-                    "--directory=/work",
-                    "--env=A=b",
-                    "/py",
-                    "a",
-                ]
+                assert res_no_bus == ["flatpak-spawn", "--host", "--clear-env", "--directory=/work", "--env=A=b", "/py", "a"]
 
         with patch("plugin.scripting.sandbox.os.path.exists", return_value=False):
             with patch.dict("os.environ", {}, clear=True):

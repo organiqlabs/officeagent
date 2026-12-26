@@ -89,32 +89,11 @@ _TYPE_KEYWORDS: dict[str, frozenset[str]] = {
 _POINTER_INDEX = re.compile(r"0|[1-9][0-9]*")
 _BAD_POINTER_ESCAPE = re.compile(r"~(?![01])")
 
-_CONST_PRIMITIVE_TYPES: dict[type, str] = {
-    bool: "boolean",
-    int: "integer",
-    float: "number",
-    str: "string",
-}
+_CONST_PRIMITIVE_TYPES: dict[type, str] = {bool: "boolean", int: "integer", float: "number", str: "string"}
 
 _BARE_TYPE_NAMES = frozenset({"object", "string", "number", "integer", "boolean", "array", "null"})
 _NON_SCHEMA_LIST_KEYS = frozenset({"required", "enum", "examples", "dependentRequired"})
-_SCHEMA_CHILD_KEYS = frozenset({
-    "items",
-    "additionalItems",
-    "additionalProperties",
-    "unevaluatedItems",
-    "unevaluatedProperties",
-    "contains",
-    "propertyNames",
-    "not",
-    "if",
-    "then",
-    "else",
-    "anyOf",
-    "oneOf",
-    "allOf",
-    "prefixItems",
-})
+_SCHEMA_CHILD_KEYS = frozenset({"items", "additionalItems", "additionalProperties", "unevaluatedItems", "unevaluatedProperties", "contains", "propertyNames", "not", "if", "then", "else", "anyOf", "oneOf", "allOf", "prefixItems"})
 
 
 class ToolCandidate(NamedTuple):
@@ -170,12 +149,7 @@ def mcp_prefixed_tool_name(server_name: str, tool_name: str) -> str:
     if len(full_name) <= _MCP_TOOL_NAME_MAX_LENGTH:
         return full_name
     suffix = "_" + hashlib.sha256(full_name.encode("utf-8")).hexdigest()[:_MCP_TOOL_NAME_HASH_LENGTH]
-    log.debug(
-        "MCP tool name %r (%d chars) exceeds the %d-char provider limit; shortened with a hash suffix",
-        full_name,
-        len(full_name),
-        _MCP_TOOL_NAME_MAX_LENGTH,
-    )
+    log.debug("MCP tool name %r (%d chars) exceeds the %d-char provider limit; shortened with a hash suffix", full_name, len(full_name), _MCP_TOOL_NAME_MAX_LENGTH)
     return full_name[: _MCP_TOOL_NAME_MAX_LENGTH - len(suffix)] + suffix
 
 
@@ -237,10 +211,7 @@ def collapse_const_unions(schema: Any) -> Any:
             branch_types = {_const_branch_type(item) for item in const_branches}
             if len(branch_types) != 1 or None in branch_types:
                 continue
-            replacement: dict[str, Any] = {
-                "type": branch_types.pop(),
-                "enum": [item["const"] for item in const_branches],
-            }
+            replacement: dict[str, Any] = {"type": branch_types.pop(), "enum": [item["const"] for item in const_branches]}
             if null_branches:
                 replacement["nullable"] = True
             _carry_union_meta(out, replacement)
@@ -294,33 +265,14 @@ def normalize_mcp_input_schema(schema: dict[str, Any] | None) -> dict[str, Any]:
     return _repair_object_shape(normalized, _object_root=True)
 
 
-def _strip_schema_child(
-    key: str,
-    value: Any,
-    tool_name: str,
-    contract: bool,
-    data: bool,
-    schema: bool,
-) -> Any:
+def _strip_schema_child(key: str, value: Any, tool_name: str, contract: bool, data: bool, schema: bool) -> Any:
     if schema and key == "dependencies" and isinstance(value, dict):
         new = {name: strip_schema_annotations(dep, tool_name, isinstance(dep, list)) for name, dep in value.items()}
         return value if all(new[name] is dep for name, dep in value.items()) else new
-    return strip_schema_annotations(
-        value,
-        tool_name,
-        contract or (schema and key in _SCHEMA_CONTRACT_KEYS),
-        schema and key in _SCHEMA_MAP_KEYS,
-        data or (schema and key in _SCHEMA_DATA_KEYS),
-    )
+    return strip_schema_annotations(value, tool_name, contract or (schema and key in _SCHEMA_CONTRACT_KEYS), schema and key in _SCHEMA_MAP_KEYS, data or (schema and key in _SCHEMA_DATA_KEYS))
 
 
-def strip_schema_annotations(
-    node: Any,
-    tool_name: str,
-    _contract: bool = False,
-    _names: bool = False,
-    _data: bool = False,
-) -> Any:
+def strip_schema_annotations(node: Any, tool_name: str, _contract: bool = False, _names: bool = False, _data: bool = False) -> Any:
     """Strip invisible TAG/bidi chars from free-text schema strings while keeping contract values exact.
 
     Returns ``node`` itself when nothing changed.
@@ -329,11 +281,7 @@ def strip_schema_annotations(
         if not _contract:
             return strip_tool_metadata_text(node)
         if strip_tool_metadata_text(node) != node:
-            log.warning(
-                "MCP tool '%s': schema name/enum value %r carries invisible characters; kept as-is",
-                tool_name,
-                node,
-            )
+            log.warning("MCP tool '%s': schema name/enum value %r carries invisible characters; kept as-is", tool_name, node)
         return node
     if isinstance(node, dict):
         if _names:
@@ -368,11 +316,7 @@ def _rename_property_keys(props: dict[str, Any], path: str) -> dict[str, str]:
     return renames
 
 
-def resolve_local_schema_ref(
-    schema: Any,
-    root_schema: Any,
-    seen_refs: set[str] | None = None,
-) -> Any:
+def resolve_local_schema_ref(schema: Any, root_schema: Any, seen_refs: set[str] | None = None) -> Any:
     """Follow a document-local ``$ref`` in *schema* against *root_schema*.
 
     Remote, malformed, cyclic, or dangling refs come back unchanged.
@@ -431,14 +375,7 @@ def _schema_branches(schema: Any, root: Any) -> list[dict[str, Any]]:
         # "then" applies only when "if" matches, so it is ranked with the consts "if" tests.
         tested, own = condition.get("properties"), consequence.get("properties")
         if isinstance(tested, dict) and isinstance(own, dict):
-            merged_props = {
-                k: (
-                    {**own[k], **tested[k]}
-                    if isinstance(own.get(k), dict) and isinstance(tested.get(k), dict)
-                    else own.get(k, tested.get(k))
-                )
-                for k in (*tested, *own)
-            }
+            merged_props = {k: ({**own[k], **tested[k]} if isinstance(own.get(k), dict) and isinstance(tested.get(k), dict) else own.get(k, tested.get(k))) for k in (*tested, *own)}
             consequence = {**consequence, "properties": merged_props}
     nested.extend((condition, consequence, schema.get("else")))
     for branch in nested:
@@ -481,20 +418,13 @@ def unrename_tool_args(params_schema: Any, args: Any, root_schema: Any = None) -
     root = params_schema if root_schema is None else root_schema
     branches = _schema_branches(params_schema, root)
     if isinstance(args, list):
-        return [
-            unrename_tool_args({"anyOf": [s for b in branches for s in _item_schemas(b, i)]}, item, root)
-            for i, item in enumerate(args)
-        ]
+        return [unrename_tool_args({"anyOf": [s for b in branches for s in _item_schemas(b, i)]}, item, root) for i, item in enumerate(args)]
     if not isinstance(args, dict):
         return args
     original: dict[str, str] = {}
     taken: set[str] = set()
     schemas: dict[str, list[Any]] = {}
-    candidates = [
-        (*_branch_wire_names(b["properties"], args, root), b["properties"])
-        for b in branches
-        if isinstance(b.get("properties"), dict)
-    ]
+    candidates = [(*_branch_wire_names(b["properties"], args, root), b["properties"]) for b in branches if isinstance(b.get("properties"), dict)]
     for _fits, names, props in sorted(candidates, key=lambda c: (not c[0], sum(k not in c[1] for k in args))):
         for wire, key in names.items():
             if wire not in original and key not in taken:
@@ -507,10 +437,7 @@ def unrename_tool_args(params_schema: Any, args: Any, root_schema: Any = None) -
         patterns = branch.get("patternProperties")
         if isinstance(patterns, dict):
             undeclared.extend(patterns.values())
-    return {
-        original.get(key, key): unrename_tool_args({"anyOf": schemas.get(key, undeclared)}, value, root)
-        for key, value in args.items()
-    }
+    return {original.get(key, key): unrename_tool_args({"anyOf": schemas.get(key, undeclared)}, value, root) for key, value in args.items()}
 
 
 def inline_local_refs(schema: dict[str, Any], *, max_nodes: int = MAX_INLINED_NODES) -> dict[str, Any]:
@@ -576,15 +503,9 @@ def _sanitize_node(node: Any, path: str) -> Any:
     for key, value in node.items():
         if key in _SCHEMA_MAP_KEYS and isinstance(value, dict):
             renames = prop_renames if key == "properties" else {}
-            out[key] = {
-                renames.get(k, k): _sanitize_node(v, f"{path}.{key}.{renames.get(k, k)}")
-                for k, v in value.items()
-            }
+            out[key] = {renames.get(k, k): _sanitize_node(v, f"{path}.{key}.{renames.get(k, k)}") for k, v in value.items()}
         elif key == "dependencies" and isinstance(value, dict):
-            out[key] = {
-                k: _sanitize_node(v, f"{path}.{key}.{k}") if isinstance(v, dict) else copy.deepcopy(v)
-                for k, v in value.items()
-            }
+            out[key] = {k: _sanitize_node(v, f"{path}.{key}.{k}") if isinstance(v, dict) else copy.deepcopy(v) for k, v in value.items()}
         elif key in {"items", "additionalProperties"}:
             out[key] = value if isinstance(value, bool) else _sanitize_node(value, f"{path}.{key}")
         elif key in _NON_SCHEMA_LIST_KEYS:
@@ -599,11 +520,7 @@ def _sanitize_node(node: Any, path: str) -> Any:
         else:
             out[key] = copy.deepcopy(value)
     if isinstance(props_in, dict):
-        lifted = [
-            prop_renames.get(k, k)
-            for k, v in props_in.items()
-            if isinstance(v, dict) and v.get("required") is True
-        ]
+        lifted = [prop_renames.get(k, k) for k, v in props_in.items() if isinstance(v, dict) and v.get("required") is True]
         if lifted:
             required = out.get("required", [])
             required = required if isinstance(required, list) else []
@@ -621,25 +538,13 @@ def resolve_name_collisions(candidates: list[ToolCandidate]) -> list[ToolCandida
     for candidate in candidates:
         origins = origins_by_name.setdefault(candidate.registry_name, set())
         if candidate.origin in origins:
-            log.debug(
-                "MCP duplicate registration candidate %s for '%s'; keeping one",
-                candidate.origin,
-                candidate.registry_name,
-            )
+            log.debug("MCP duplicate registration candidate %s for '%s'; keeping one", candidate.origin, candidate.registry_name)
             continue
         origins.add(candidate.origin)
         unique.append(candidate)
-    ambiguous = {
-        registry_name: sorted(origins)
-        for registry_name, origins in origins_by_name.items()
-        if len(origins) > 1
-    }
+    ambiguous = {registry_name: sorted(origins) for registry_name, origins in origins_by_name.items() if len(origins) > 1}
     for registry_name, colliding_origins in sorted(ambiguous.items()):
-        log.error(
-            "MCP tool name collision for '%s' from %s; skipping every colliding entry",
-            registry_name,
-            ", ".join(colliding_origins),
-        )
+        log.error("MCP tool name collision for '%s' from %s; skipping every colliding entry", registry_name, ", ".join(colliding_origins))
     return [c for c in unique if c.registry_name not in ambiguous]
 
 
@@ -736,15 +641,7 @@ def _collapse_parameter_union(prop: dict[str, Any]) -> dict[str, Any]:
         merged = _merge_typed_branches(branches)
         candidates = ([merged] if merged is not None else []) + branches
         # Outer metadata wins; outer constraints must not loosen or override a branch's own constraints.
-        collapsed = next(
-            (
-                candidate
-                for c in candidates
-                if not any(k in c and c[k] != v for k, v in non_meta_rest.items())
-                and _is_sendable(candidate := {**non_meta_rest, **c, **outer_meta})
-            ),
-            None,
-        )
+        collapsed = next((candidate for c in candidates if not any(k in c and c[k] != v for k, v in non_meta_rest.items()) and _is_sendable(candidate := {**non_meta_rest, **c, **outer_meta})), None)
         if collapsed is None:
             return prop
         prop = collapsed
@@ -767,9 +664,7 @@ def _validate_wire_schema(parameters: dict[str, Any], tool_name: str) -> None:
         if not isinstance(prop_schema, dict):
             raise ValueError(f"MCP tool '{tool_name}': parameter {prop_name!r} has non-object schema")
         if any(k in prop_schema for k in _COMBINATOR_KEYS):
-            raise ValueError(
-                f"MCP tool '{tool_name}': parameter {prop_name!r} has a union with no branch the model can be sent"
-            )
+            raise ValueError(f"MCP tool '{tool_name}': parameter {prop_name!r} has a union with no branch the model can be sent")
         if "type" not in prop_schema:
             raise ValueError(f"MCP tool '{tool_name}': parameter {prop_name!r} has no 'type'")
 
@@ -778,23 +673,12 @@ def convert_mcp_schema(server_name: str, spec: dict[str, Any]) -> dict[str, Any]
     """Convert one remote MCP tool spec into a native tool schema plus its ``dispatch_schema``."""
     tool_name = spec["name"]
     raw_input = spec.get("inputSchema")
-    dispatch_schema = strip_schema_annotations(
-        normalize_mcp_input_schema(raw_input if isinstance(raw_input, dict) else None),
-        tool_name,
-    )
+    dispatch_schema = strip_schema_annotations(normalize_mcp_input_schema(raw_input if isinstance(raw_input, dict) else None), tool_name)
     parameters = _sanitize_node(inline_local_refs(dispatch_schema), tool_name)
     props = parameters.get("properties")
     if isinstance(props, dict):
-        parameters["properties"] = {
-            name: _collapse_parameter_union(schema) if isinstance(schema, dict) else schema
-            for name, schema in props.items()
-        }
+        parameters["properties"] = {name: _collapse_parameter_union(schema) if isinstance(schema, dict) else schema for name, schema in props.items()}
     _validate_wire_schema(parameters, tool_name)
     raw_desc = str(spec.get("description") or "").strip()
     description = strip_tool_metadata_text(raw_desc or f"MCP tool {tool_name} from {server_name}")
-    return {
-        "name": mcp_prefixed_tool_name(server_name, tool_name),
-        "description": description,
-        "parameters": parameters,
-        "dispatch_schema": dispatch_schema,
-    }
+    return {"name": mcp_prefixed_tool_name(server_name, tool_name), "description": description, "parameters": parameters, "dispatch_schema": dispatch_schema}

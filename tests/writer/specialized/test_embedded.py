@@ -34,17 +34,11 @@ def test_embedded_insert_rejects_bad_object_type_and_bool_cell():
     assert bad_type.error is not None
     assert bad_type.error["code"] == "VALIDATION_ERROR"
 
-    bad_width = prepare_tool_call(
-        tool, ctx, "embedded_insert", {"object_type": "spreadsheet", "width": True, "height": 5}
-    )
+    bad_width = prepare_tool_call(tool, ctx, "embedded_insert", {"object_type": "spreadsheet", "width": True, "height": 5})
     assert bad_width.error is not None
     assert bad_width.error["code"] == "VALIDATION_ERROR"
 
-    bad_bool = tool.execute(
-        ctx,
-        object_type="spreadsheet",
-        data=[[True]],
-    )
+    bad_bool = tool.execute(ctx, object_type="spreadsheet", data=[[True]])
     assert bad_bool["status"] == "error"
     assert ctx.doc.createInstance.call_count == 0
 
@@ -84,13 +78,7 @@ def _commit_mutate(_doc, _title, mutate, *_args, **_kwargs):
     return mutate()
 
 
-def _make_embed_ctx(
-    clsid="abc",
-    *,
-    has_by_name=False,
-    element_names=None,
-    emb=None,
-):
+def _make_embed_ctx(clsid="abc", *, has_by_name=False, element_names=None, emb=None):
     doc = MagicMock()
     doc.getPropertyValue.return_value = False
     if emb is not None:
@@ -100,36 +88,19 @@ def _make_embed_ctx(
     if element_names is not None:
         container.getElementNames.side_effect = element_names
     doc.getEmbeddedObjects.return_value = container
-    ctx = MagicMock(
-        doc=doc,
-        ctx=MagicMock(
-            getServiceManager=lambda: _fake_config(
-                clsid,
-                factory=embedded_mod._EMBED_FACTORY,
-                doc_service=CALC_DOCUMENT_SERVICE,
-            )
-        ),
-    )
+    ctx = MagicMock(doc=doc, ctx=MagicMock(getServiceManager=lambda: _fake_config(clsid, factory=embedded_mod._EMBED_FACTORY, doc_service=CALC_DOCUMENT_SERVICE)))
     return ctx, doc
 
 
 def test_spreadsheet_clsid_from_registry():
     ctx = MagicMock()
-    ctx.getServiceManager.return_value = _fake_config(
-        "AbC",
-        factory=embedded_mod._EMBED_FACTORY,
-        doc_service=CALC_DOCUMENT_SERVICE,
-    )
+    ctx.getServiceManager.return_value = _fake_config("AbC", factory=embedded_mod._EMBED_FACTORY, doc_service=CALC_DOCUMENT_SERVICE)
     assert embedded_mod._spreadsheet_clsid(ctx) == "AbC"
 
 
 def test_spreadsheet_clsid_rejects_wrong_factory():
     ctx = MagicMock()
-    ctx.getServiceManager.return_value = _fake_config(
-        "AbC",
-        factory="com.sun.star.embed.WrongFactory",
-        doc_service=CALC_DOCUMENT_SERVICE,
-    )
+    ctx.getServiceManager.return_value = _fake_config("AbC", factory="com.sun.star.embed.WrongFactory", doc_service=CALC_DOCUMENT_SERVICE)
     try:
         embedded_mod._spreadsheet_clsid(ctx)
         raise AssertionError("expected ValueError")
@@ -156,18 +127,8 @@ def test_embedded_insert_explicit_size_reported():
 
     ctx, unused_doc = _make_embed_ctx("abc-def", element_names=[(), ("SheetEmbed",)], emb=emb)
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate),
-    ):
-        res = EmbeddedInsert().execute(
-            ctx,
-            object_type="spreadsheet",
-            target="end",
-            width=4000,
-            height=1500,
-            data=[["a"]],
-        )
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate):
+        res = EmbeddedInsert().execute(ctx, object_type="spreadsheet", target="end", width=4000, height=1500, data=[["a"]])
 
     assert res["status"] == "ok"
     assert emb.Width == 4000
@@ -181,10 +142,7 @@ def test_embedded_insert_name_unchanged_skips_get_embedded_object():
     emb = MagicMock()
     ctx, unused_doc = _make_embed_ctx("abc", element_names=[(), ()], emb=emb)
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate),
-    ):
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate):
         res = EmbeddedInsert().execute(ctx, object_type="spreadsheet", target="end", data=[])
 
     assert res["status"] == "error"
@@ -199,17 +157,8 @@ def test_embedded_insert_duplicate_name_rejected_before_undo_step():
     mock_resolve = MagicMock()
     mock_commit = MagicMock()
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", mock_resolve),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", mock_commit),
-    ):
-        res = EmbeddedInsert().execute(
-            ctx,
-            object_type="spreadsheet",
-            target="end",
-            name="Sales",
-            data=[],
-        )
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", mock_resolve), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", mock_commit):
+        res = EmbeddedInsert().execute(ctx, object_type="spreadsheet", target="end", name="Sales", data=[])
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -225,10 +174,7 @@ def test_embedded_insert_get_embedded_object_failure():
     emb.getEmbeddedObject.side_effect = RuntimeError("broken ole")
     ctx, unused_doc = _make_embed_ctx("abc", element_names=[(), ("Obj1",)], emb=emb)
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate),
-    ):
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate):
         res = EmbeddedInsert().execute(ctx, object_type="spreadsheet", target="end", data=[])
 
     assert res["status"] == "error"
@@ -248,17 +194,8 @@ def test_embedded_insert_translates_formula_via_to_api():
     emb.getEmbeddedObject.return_value = inner
     ctx, unused_doc = _make_embed_ctx("abc-def", element_names=[(), ("SheetEmbed",)], emb=emb)
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate),
-        patch("plugin.writer.specialized.embedded.to_api", return_value="=SUM(A1;B1)") as mock_to_api,
-    ):
-        res = EmbeddedInsert().execute(
-            ctx,
-            object_type="spreadsheet",
-            target="end",
-            data=[["=SUM(A1,B1)"]],
-        )
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit_mutate), patch("plugin.writer.specialized.embedded.to_api", return_value="=SUM(A1;B1)") as mock_to_api:
+        res = EmbeddedInsert().execute(ctx, object_type="spreadsheet", target="end", data=[["=SUM(A1,B1)"]])
 
     assert res["status"] == "ok"
     mock_to_api.assert_called_once_with(inner, "=SUM(A1,B1)", cell.getCellAddress.return_value)

@@ -9,16 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.calc.address_utils import format_address, parse_address, split_sheet_prefix
-from plugin.calc.navigation import (
-    WRITERAGENT_CELL_URL_PREFIX,
-    _accessible_text,
-    _char_index_at_point,
-    _click_text_index,
-    cell_link_registry,
-    cell_ref_at_index,
-    lookup_cell_ref_at_index,
-    normalize_cell_address,
-)
+from plugin.calc.navigation import WRITERAGENT_CELL_URL_PREFIX, _accessible_text, _char_index_at_point, _click_text_index, cell_link_registry, cell_ref_at_index, lookup_cell_ref_at_index, normalize_cell_address
 
 
 @pytest.mark.parametrize(
@@ -55,19 +46,7 @@ def test_normalize_cell_address_valid_and_round_trips(raw, expected, expected_sh
     assert sheet == expected_sheet
 
 
-@pytest.mark.parametrize(
-    "raw",
-    [
-        "not-a-cell",
-        "A0",
-        "A1048577",
-        "ZZZ1",
-        "A1:ZZZZ9",
-        "Sheet1.A1:",
-        "B" * 300,
-        "Bé1",
-    ],
-)
+@pytest.mark.parametrize("raw", ["not-a-cell", "A0", "A1048577", "ZZZ1", "A1:ZZZZ9", "Sheet1.A1:", "B" * 300, "Bé1"])
 def test_normalize_cell_address_invalid(raw):
     assert normalize_cell_address(raw) is None
 
@@ -178,13 +157,9 @@ def test_attach_calc_cell_link_listener_disposing_clears_control_spans():
         import uno  # noqa: F401
         from com.sun.star.awt import XMouseListener  # noqa: F401
     except ImportError:
-
         pytest.skip("PyUNO XMouseListener unavailable")
 
-    from plugin.calc.navigation import (
-        attach_calc_cell_link_listener,
-        cell_link_registry,
-    )
+    from plugin.calc.navigation import attach_calc_cell_link_listener, cell_link_registry
 
     ctrl = MagicMock()
     listeners = []
@@ -206,7 +181,6 @@ def test_cell_link_click_navigates_with_doc_and_address():
         import uno  # noqa: F401
         from com.sun.star.awt import XMouseListener  # noqa: F401
     except ImportError:
-
         pytest.skip("PyUNO XMouseListener unavailable")
 
     from plugin.calc.navigation import attach_calc_cell_link_listener, cell_link_registry
@@ -228,13 +202,9 @@ def test_cell_link_click_navigates_with_doc_and_address():
         listener.disposing(MagicMock())
 
 
-
 def _font_state(style_name: str) -> tuple[SimpleNamespace, ...]:
     """A ``.uno:CharFontNameCJK`` status State as ORichTextPeer reports it."""
-    return (
-        SimpleNamespace(Name="CharFontNameCJK.StyleName", Value=style_name),
-        SimpleNamespace(Name="CharFontNameCJK.FamilyName", Value="Liberation Sans"),
-    )
+    return (SimpleNamespace(Name="CharFontNameCJK.StyleName", Value=style_name), SimpleNamespace(Name="CharFontNameCJK.FamilyName", Value="Liberation Sans"))
 
 
 def test_cell_address_from_font_state_reads_tagged_style_name():
@@ -285,15 +255,7 @@ def _attached_status_listener(doc):
 
 def _click(listener, x=10, y=20, *, release_x=None, release_y=None, modifiers=0):
     listener.mousePressed(SimpleNamespace(Buttons=1, ClickCount=1, X=x, Y=y, Modifiers=modifiers))
-    listener.mouseReleased(
-        SimpleNamespace(
-            Buttons=1,
-            ClickCount=1,
-            X=x if release_x is None else release_x,
-            Y=y if release_y is None else release_y,
-            Modifiers=modifiers,
-        )
-    )
+    listener.mouseReleased(SimpleNamespace(Buttons=1, ClickCount=1, X=x if release_x is None else release_x, Y=y if release_y is None else release_y, Modifiers=modifiers))
 
 
 def test_cell_link_click_uses_caret_font_status():

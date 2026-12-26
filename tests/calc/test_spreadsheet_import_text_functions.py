@@ -33,22 +33,7 @@ def err(value) -> int | None:
     return nan_error_code(value) if isinstance(value, float) and math.isnan(value) else None
 
 
-@pytest.mark.parametrize(
-    ("value", "text"),
-    [
-        (2.0, "2"),
-        (1.1, "1.1"),
-        (1 / 3, "0.333333333333333"),
-        (1e15, "1000000000000000"),
-        (2.0**53, "9.00719925474099E+015"),
-        (1e20, "1E+020"),
-        (1e-7, "0.0000001"),
-        (1e-15, "1E-015"),
-        (0.1 + 0.2, "0.3"),
-        (True, "TRUE"),
-        (None, ""),
-    ],
-)
+@pytest.mark.parametrize(("value", "text"), [(2.0, "2"), (1.1, "1.1"), (1 / 3, "0.333333333333333"), (1e15, "1000000000000000"), (2.0**53, "9.00719925474099E+015"), (1e20, "1E+020"), (1e-7, "0.0000001"), (1e-15, "1E-015"), (0.1 + 0.2, "0.3"), (True, "TRUE"), (None, "")])
 def test_py_str_writes_values_as_calc(value, text):
     assert py_str(value) == text
 
@@ -83,10 +68,7 @@ def test_text_functions_match_calc(formula, data, expected):
         assert result == expected
 
 
-@pytest.mark.parametrize(
-    "formula",
-    ['=REPLACE("ABCDEF";-3;4;"xx")', '=REPLACE("ABCDEF";0;1;"x")', '=REPLACE("ABCDEF";2;-1;"x")'],
-)
+@pytest.mark.parametrize("formula", ['=REPLACE("ABCDEF";-3;4;"xx")', '=REPLACE("ABCDEF";0;1;"x")', '=REPLACE("ABCDEF";2;-1;"x")'])
 def test_replace_bad_position_is_err502(formula):
     assert err(run(formula)) == 502
 
@@ -113,17 +95,7 @@ def test_joins_of_single_cells_tell_blank_from_zero():
 
 
 @pytest.mark.parametrize(
-    ("formula", "expected"),
-    [
-        ('="#N/A"&"x"', "#N/Ax"),
-        ('="x"&" #N/A"', "x #N/A"),
-        ('="err:502"&"x"', "err:502x"),
-        ('=CONCATENATE("#N/A";"x")', "#N/Ax"),
-        ('=CONCAT("#N/A";"x")', "#N/Ax"),
-        ('=REPLACE("#N/A";2;1;"x")', "#x/A"),
-        ('=LEN("#DIV/0!")', 7.0),
-        ('=EXACT("#N/A";"#N/A")', True),
-    ],
+    ("formula", "expected"), [('="#N/A"&"x"', "#N/Ax"), ('="x"&" #N/A"', "x #N/A"), ('="err:502"&"x"', "err:502x"), ('=CONCATENATE("#N/A";"x")', "#N/Ax"), ('=CONCAT("#N/A";"x")', "#N/Ax"), ('=REPLACE("#N/A";2;1;"x")', "#x/A"), ('=LEN("#DIV/0!")', 7.0), ('=EXACT("#N/A";"#N/A")', True)]
 )
 def test_quoted_error_text_is_text(formula, expected):
     assert run(formula) == expected
@@ -137,18 +109,8 @@ def test_quoted_error_text_is_text(formula, expected):
         pytest.param("=LEN(A1)", CalcRange([["#N/A"]]), 4.0, id="cell_error_text_in_len"),
         pytest.param('=A1&" #N/A"', CalcRange([["ok"]]), "ok #N/A", id="leading_space_error_text_in_join"),
         pytest.param('="err:502"&A1', CalcRange([["ok"]]), "err:502ok", id="lowercase_err_text_in_join"),
-        pytest.param(
-            '=IFERROR(VLOOKUP("missing";A1:B2;2;0);"#N/A")&" (missing)"',
-            CalcRange([["k", 1], ["m", 2]]),
-            "#N/A (missing)",
-            id="iferror_fallback_literal_in_join",
-        ),
-        pytest.param(
-            '=LEN(IFERROR(VLOOKUP("missing";A1:B2;2;0);"#N/A"))',
-            CalcRange([["k", 1], ["m", 2]]),
-            4.0,
-            id="iferror_fallback_literal_in_len",
-        ),
+        pytest.param('=IFERROR(VLOOKUP("missing";A1:B2;2;0);"#N/A")&" (missing)"', CalcRange([["k", 1], ["m", 2]]), "#N/A (missing)", id="iferror_fallback_literal_in_join"),
+        pytest.param('=LEN(IFERROR(VLOOKUP("missing";A1:B2;2;0);"#N/A"))', CalcRange([["k", 1], ["m", 2]]), 4.0, id="iferror_fallback_literal_in_len"),
         pytest.param('=IF(A1>0;"#N/A";"ok")&"!"', 1.0, "#N/A!", id="if_branch_literal_in_join"),
         pytest.param('=LEN(IF(A1>0;"#N/A";"ok"))', 1.0, 4.0, id="if_branch_literal_in_len"),
     ],

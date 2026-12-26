@@ -11,13 +11,7 @@ from typing import TYPE_CHECKING
 
 from plugin.calc.python.formula_edit import PyFormula
 from plugin.calc.spreadsheet_import.input_names import sheet_input_names
-from plugin.calc.spreadsheet_import.models import (
-    ConversionReport,
-    ReportCode,
-    SheetModel,
-    TodoCell,
-    TranslationResult,
-)
+from plugin.calc.spreadsheet_import.models import ConversionReport, ReportCode, SheetModel, TodoCell, TranslationResult
 from plugin.calc.spreadsheet_import.pretty import named_code, readable_code
 from plugin.calc.spreadsheet_import.preserve import normalized_py_formula
 from plugin.calc.spreadsheet_import.range_clip import clip_workbook_data_ranges
@@ -33,15 +27,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-def emit_py_formula(
-    code: str,
-    data_ranges: list[str],
-    *,
-    names: Sequence[str | None] = (),
-    statements: bool = True,
-    sheet_bounds: dict[str, tuple[int, int]] | None = None,
-    current_sheet: str | None = None,
-) -> str:
+def emit_py_formula(code: str, data_ranges: list[str], *, names: Sequence[str | None] = (), statements: bool = True, sheet_bounds: dict[str, tuple[int, int]] | None = None, current_sheet: str | None = None) -> str:
     """Build canonical ``=PY("…"; ranges…)``, laid out to read and with *names* on the first line.
 
     An IF that gives the cell its value is written as an if block unless *statements* is false.
@@ -54,9 +40,7 @@ def emit_py_formula(
 def _translate_or_none(addr: str, formula: str, model: SheetModel, text_cells: set[str]) -> TranslationResult | None:
     try:
         formula = resolve_this_row(formula, addr, model.sheet_name, model.tables)
-        return translate_formula(
-            formula, cell_addr=addr, functions_only=True, search_mode=model.search_mode, names=model.names, text_cells=text_cells
-        )
+        return translate_formula(formula, cell_addr=addr, functions_only=True, search_mode=model.search_mode, names=model.names, text_cells=text_cells)
     except Exception:
         # parse/_emit recurse the AST; RecursionError escapes translate_formula
         # (it catches only ValueError/TypeError/IndexError/TranslationError).
@@ -65,32 +49,18 @@ def _translate_or_none(addr: str, formula: str, model: SheetModel, text_cells: s
         return None
 
 
-def build_converted_output_model(
-    model: SheetModel,
-    *,
-    vectorize: bool,
-    sheet_bounds: dict[str, tuple[int, int]] | None = None,
-    read_labels: LabelReader | None = None,
-    statements: bool = True,
-) -> tuple[dict[str, str], ConversionReport]:
+def build_converted_output_model(model: SheetModel, *, vectorize: bool, sheet_bounds: dict[str, tuple[int, int]] | None = None, read_labels: LabelReader | None = None, statements: bool = True) -> tuple[dict[str, str], ConversionReport]:
     """The new formula of each cell that changes (translated, or an existing ``=PY()`` normalized), and the report."""
     report = ConversionReport()
     circular = {addr for group in model.circular_groups for addr in group}
 
     text_cells = {addr for addr, rec in model.cells.items() if rec.type != "error" and isinstance(rec.value, str) and rec.value}
-    translations = {
-        addr: _translate_or_none(addr, rec.formula, model, text_cells)
-        for addr, rec in sorted(model.cells.items())
-        if rec.type in ("formula", "error") and rec.formula and addr not in circular
-    }
+    translations = {addr: _translate_or_none(addr, rec.formula, model, text_cells) for addr, rec in sorted(model.cells.items()) if rec.type in ("formula", "error") and rec.formula and addr not in circular}
     formulas: dict[str, str] = {}
 
-    for run in (detect_vectorized_columns(model, translations) if vectorize else []):
+    for run in detect_vectorized_columns(model, translations) if vectorize else []:
         try:
-            group_formulas = {
-                addr: emit_py_formula(run.code, [run.column, str(idx)], sheet_bounds=sheet_bounds, current_sheet=model.sheet_name)
-                for idx, addr in enumerate(run.cells)
-            }
+            group_formulas = {addr: emit_py_formula(run.code, [run.column, str(idx)], sheet_bounds=sheet_bounds, current_sheet=model.sheet_name) for idx, addr in enumerate(run.cells)}
         except Exception:
             log.exception("build_converted_output_model: vector group at %s failed", run.cells[0])
             continue
@@ -100,11 +70,7 @@ def build_converted_output_model(
     # Names come after the shared columns, so which columns share one piece of code does not depend on them.
     names: dict[str, list[str | None]] = {}
     if read_labels is not None:
-        inputs = {
-            addr: (t.code, t.data_ranges)
-            for addr, t in translations.items()
-            if addr not in formulas and t is not None and t.ok and t.code and t.data_ranges and len(t.data_ranges) > 1
-        }
+        inputs = {addr: (t.code, t.data_ranges) for addr, t in translations.items() if addr not in formulas and t is not None and t.ok and t.code and t.data_ranges and len(t.data_ranges) > 1}
         names = sheet_input_names(inputs, model.sheet_name, read_labels, sheet_bounds)
 
     def _pass_through(addr: str, reason: ReportCode | None, function: str = "") -> None:
@@ -141,14 +107,7 @@ def build_converted_output_model(
                 # A formula with no function call (=A1*2, =B3) stays native Calc; it is not a skip.
                 _pass_through(addr, None)
             elif translation.ok and translation.code and translation.data_ranges is not None:
-                formulas[addr] = emit_py_formula(
-                    translation.code,
-                    translation.data_ranges,
-                    names=names.get(addr, ()),
-                    statements=statements,
-                    sheet_bounds=sheet_bounds,
-                    current_sheet=model.sheet_name,
-                )
+                formulas[addr] = emit_py_formula(translation.code, translation.data_ranges, names=names.get(addr, ()), statements=statements, sheet_bounds=sheet_bounds, current_sheet=model.sheet_name)
                 report.converted.append(addr)
             else:
                 _pass_through(addr, translation.reason or "UNSUPPORTED_FUNCTION", translation.function)

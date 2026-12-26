@@ -16,11 +16,7 @@ from plugin.mcp_server import wire_types
 
 
 def test_initialize_result_required_keys():
-    result = wire_types.initialize_result(
-        protocol_version="2024-11-05",
-        server_version="1.0.0",
-        instructions="test instructions",
-    )
+    result = wire_types.initialize_result(protocol_version="2024-11-05", server_version="1.0.0", instructions="test instructions")
     assert result["protocolVersion"] == "2024-11-05"
     assert result["capabilities"]["tools"]["listChanged"] is True
     assert result["serverInfo"]["name"] == "OfficeAgent MCP"
@@ -107,16 +103,7 @@ def test_is_jsonrpc_notification():
     assert wire_types.is_jsonrpc_notification({"jsonrpc": "2.0", "method": "ping", "id": 1}) is False
 
 
-@pytest.mark.parametrize(
-    "msg",
-    [
-        {"jsonrpc": "2.0"},
-        {"jsonrpc": "2.0", "method": 123},
-        {"jsonrpc": "2.0", "method": ""},
-        {"jsonrpc": "2.0", "id": None, "method": 5},
-        {"jsonrpc": "2.0", "method": "notifications/x", "params": []},
-    ],
-)
+@pytest.mark.parametrize("msg", [{"jsonrpc": "2.0"}, {"jsonrpc": "2.0", "method": 123}, {"jsonrpc": "2.0", "method": ""}, {"jsonrpc": "2.0", "id": None, "method": 5}, {"jsonrpc": "2.0", "method": "notifications/x", "params": []}])
 def test_malformed_notification_is_not_a_notification(msg):
     assert wire_types.is_jsonrpc_notification(msg) is False
     assert wire_types.parse_jsonrpc_request(msg) is None
@@ -158,9 +145,7 @@ def test_wire_ingest_accepts_long_image_and_odd_tool_args():
 
     payload = wire_types.call_tool_result_image("A" * (DEAL_MAX_SOURCE + 8), mime_type="image/png")
     assert payload["content"][0]["data"].startswith("A")
-    params = wire_types.CallToolRequestParams.from_params(
-        {"name": "get_content", "arguments": {"n": 1, "items": [1, 2], "text": "é" * 100}, "timeout": 3}
-    )
+    params = wire_types.CallToolRequestParams.from_params({"name": "get_content", "arguments": {"n": 1, "items": [1, 2], "text": "é" * 100}, "timeout": 3})
     assert params.arguments["n"] == 1
     wide = {"jsonrpc": "2.0", "id": 1, "method": "ping", **{f"k{i}": i for i in range(40)}}
     parsed = wire_types.parse_jsonrpc_request(wide)

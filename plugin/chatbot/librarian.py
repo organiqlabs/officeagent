@@ -25,16 +25,7 @@ MAX_SUGGESTED_NAME_LEN = 60
 _USER_PROFILE_NODE = "/org.openoffice.UserProfile/Data"
 
 # Login / profile placeholders that are not useful as a greeting name.
-_GENERIC_NAMES = frozenset(
-    {
-        "administrator",
-        "guest",
-        "nobody",
-        "root",
-        "unknown",
-        "user",
-    }
-)
+_GENERIC_NAMES = frozenset({"administrator", "guest", "nobody", "root", "unknown", "user"})
 
 
 def _normalize_suggested_name(raw: str) -> str | None:
@@ -82,13 +73,7 @@ def get_suggested_user_name(ctx: Any) -> str | None:
     return get_libreoffice_user_display_name(ctx) or get_os_login_name()
 
 
-def _run_librarian_agent(
-    ctx: ToolContext,
-    *,
-    query: str = "",
-    history_text: str | None = None,
-    suggested_user_name: str | None = None,
-) -> dict[str, Any]:
+def _run_librarian_agent(ctx: ToolContext, *, query: str = "", history_text: str | None = None, suggested_user_name: str | None = None) -> dict[str, Any]:
     """Run one turn of the Librarian onboarding smol sub-agent."""
     # Weight: smol_agent pulls in smolagents and LlmClient, which chatbot tool
     # discovery would otherwise load at startup.
@@ -160,11 +145,7 @@ TOOLS FOR COMPLETION:
 
 """
 
-    instructions += (
-        "\n\n"
-        + get_chat_response_format_instructions()
-        + "\nFormat reply_to_user answer with this style; that text is shown in the chat sidebar."
-    )
+    instructions += "\n\n" + get_chat_response_format_instructions() + "\nFormat reply_to_user answer with this style; that text is shown in the chat sidebar."
     # format_user_memory_prompt_block caps USER.md so a raw profile cannot crowd out the librarian instructions.
     instructions += format_user_memory_prompt_block()
 
@@ -203,10 +184,6 @@ class LibrarianOnboardingTool(SubAgentSessionToolBase):
     runner: Callable[..., dict[str, Any]] | None = staticmethod(_run_librarian_agent)
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "User message"},
-            "history_text": {"type": "string", "description": "Previous conversation text"},
-            "suggested_user_name": {"type": "string", "description": "OS/LO suggested name for confirmation (internal)."},
-        },
+        "properties": {"query": {"type": "string", "description": "User message"}, "history_text": {"type": "string", "description": "Previous conversation text"}, "suggested_user_name": {"type": "string", "description": "OS/LO suggested name for confirmation (internal)."}},
         "required": ["query"],
     }

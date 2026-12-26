@@ -32,34 +32,15 @@ from plugin.framework.model_lru import update_lru_history
 from plugin.framework.errors import format_error_message
 from plugin.framework.i18n import _
 from plugin.chatbot.dialogs import msgbox
-from plugin.chatbot.selection import (
-    bind_selection_cancel,
-    create_validated_client,
-    end_selection_cancel,
-    prompt_for_edit_instructions,
-    stream_completion,
-)
+from plugin.chatbot.selection import bind_selection_cancel, create_validated_client, end_selection_cancel, prompt_for_edit_instructions, stream_completion
 from plugin.chatbot.selection_prompts import build_rewrite_prompt
 from plugin.doc.agent_undo import record_agent_turn_after, record_agent_turn_before
 from plugin.doc.text_helpers import normalize_linebreaks, selected_text_range, visible_range_text
 from plugin.writer.recorded_edit import review_recording_enabled
-from plugin.writer.streamed_edit import (
-    StreamedSelectionRefused,
-    TableInSelection,
-    WHOLE_DOCUMENT_TABLE_MESSAGE,
-    WriterStreamedAppendSession,
-    WriterStreamedRewriteSession,
-    refuse_streamed_selection,
-)
+from plugin.writer.streamed_edit import StreamedSelectionRefused, TableInSelection, WHOLE_DOCUMENT_TABLE_MESSAGE, WriterStreamedAppendSession, WriterStreamedRewriteSession, refuse_streamed_selection
 
 
-def _selection_target(
-    ctx: Any,
-    model: Any,
-    title: str,
-    *,
-    silent_empty: bool = False,
-) -> tuple[Any, str] | None:
+def _selection_target(ctx: Any, model: Any, title: str, *, silent_empty: bool = False) -> tuple[Any, str] | None:
     """Return (range, text without tracked deletions), or None after telling the user why not."""
     text_range = selected_text_range(model.CurrentController)
     if text_range is None:
@@ -87,19 +68,7 @@ def _selection_target(
     return text_range, original_text
 
 
-def _stream_into_session(
-    ctx: Any,
-    title: str,
-    client: Any,
-    prompt: str,
-    system_prompt: str,
-    max_tokens: int,
-    session: Any,
-    *,
-    preset_instruction: str | None = None,
-    sidebar_notify: Callable[[str], None] | None = None,
-    host: Any | None = None,
-) -> None:
+def _stream_into_session(ctx: Any, title: str, client: Any, prompt: str, system_prompt: str, max_tokens: int, session: Any, *, preset_instruction: str | None = None, sidebar_notify: Callable[[str], None] | None = None, host: Any | None = None) -> None:
     completion_meta: dict[str, Any] = {}
 
     # Chunks already in hand are document writes and land (session.append_chunk).
@@ -116,15 +85,8 @@ def _stream_into_session(
             warning = session.finish()
             if warning:
                 msgbox(ctx, title, warning)
-            elif (
-                preset_instruction is not None
-                and sidebar_notify is not None
-                and completion_meta.get("finish_reason") == "length"
-                and not session.generated_text.strip()
-            ):
-                sidebar_notify(
-                    _("The rewrite ran out of tokens before producing text. Try again or shorten the selection.")
-                )
+            elif preset_instruction is not None and sidebar_notify is not None and completion_meta.get("finish_reason") == "length" and not session.generated_text.strip():
+                sidebar_notify(_("The rewrite ran out of tokens before producing text. Try again or shorten the selection."))
         finally:
             try:
                 record_agent_turn_after(session.doc)
@@ -143,30 +105,13 @@ def _stream_into_session(
 
     arm = bind_selection_cancel(host, session.doc)
     try:
-        stream_completion(
-            ctx,
-            client,
-            prompt,
-            system_prompt,
-            max_tokens,
-            apply_chunk,
-            on_done,
-            on_error,
-            cancel=arm.scope,
-            on_stopped_fn=on_done,
-            completion_out=completion_meta,
-        )
+        stream_completion(ctx, client, prompt, system_prompt, max_tokens, apply_chunk, on_done, on_error, cancel=arm.scope, on_stopped_fn=on_done, completion_out=completion_meta)
     except BaseException:
         end_selection_cancel(arm)
         raise
 
 
-def do_extend_selection(
-    ctx: Any,
-    model: Any,
-    *,
-    host: Any | None = None,
-) -> None:
+def do_extend_selection(ctx: Any, model: Any, *, host: Any | None = None) -> None:
     title = _("OfficeAgent: Extend Selection")
     target = _selection_target(ctx, model, title)
     if target is None:
@@ -182,20 +127,8 @@ def do_extend_selection(
     max_tokens = get_config("chatbot.extend_selection_max_tokens")
 
     record_agent_turn_before(model)
-    session = WriterStreamedAppendSession(
-        model, text_range, original_text,
-        track_reviewable=review_recording_enabled(),
-    )
-    _stream_into_session(
-        ctx,
-        title,
-        client,
-        original_text,
-        system_prompt,
-        max_tokens,
-        session,
-        host=host,
-    )
+    session = WriterStreamedAppendSession(model, text_range, original_text, track_reviewable=review_recording_enabled())
+    _stream_into_session(ctx, title, client, original_text, system_prompt, max_tokens, session, host=host)
 
 
 def _whole_body_target(ctx: Any, model: Any, title: str) -> tuple[Any, str] | None:
@@ -220,15 +153,7 @@ def _whole_body_target(ctx: Any, model: Any, title: str) -> tuple[Any, str] | No
     return cursor, original_text
 
 
-def do_edit_selection(
-    ctx: Any,
-    model: Any,
-    *,
-    preset_instruction: str | None = None,
-    allow_whole_document: bool = False,
-    sidebar_notify: Callable[[str], None] | None = None,
-    host: Any | None = None,
-) -> None:
+def do_edit_selection(ctx: Any, model: Any, *, preset_instruction: str | None = None, allow_whole_document: bool = False, sidebar_notify: Callable[[str], None] | None = None, host: Any | None = None) -> None:
     title = _("OfficeAgent: Edit Selection")
     extra_instructions = ""
     client: Any | None = None
@@ -252,22 +177,13 @@ def do_edit_selection(
     if target is None:
         return
     text_range, original_text = target
-    preserve_paragraph_breaks = bool(
-        allow_whole_document and preset_instruction is not None and "\n" in original_text
-    )
+    preserve_paragraph_breaks = bool(allow_whole_document and preset_instruction is not None and "\n" in original_text)
     keep_blank_paragraphs = preserve_paragraph_breaks and "" in original_text.split("\n")
     if preserve_paragraph_breaks:
         if keep_blank_paragraphs:
-            user_input = (
-                user_input
-                + " Preserve paragraph breaks and empty paragraphs: separate paragraphs with a single"
-                + " newline character, and keep each empty paragraph as a blank line (two newline characters)."
-            )
+            user_input = user_input + " Preserve paragraph breaks and empty paragraphs: separate paragraphs with a single" + " newline character, and keep each empty paragraph as a blank line (two newline characters)."
         else:
-            user_input = (
-                user_input
-                + " Preserve paragraph breaks; separate paragraphs with a single newline character."
-            )
+            user_input = user_input + " Preserve paragraph breaks; separate paragraphs with a single newline character."
 
     if preset_instruction is not None:
         client = create_validated_client(ctx, title)
@@ -280,24 +196,6 @@ def do_edit_selection(
     max_tokens = len(original_text) + get_config("chatbot.edit_selection_max_new_tokens")
 
     record_agent_turn_before(model)
-    session = WriterStreamedRewriteSession(
-        model,
-        text_range,
-        original_text,
-        track_reviewable=review_recording_enabled(),
-        preserve_paragraph_breaks=preserve_paragraph_breaks,
-        keep_blank_paragraphs=keep_blank_paragraphs,
-    )
+    session = WriterStreamedRewriteSession(model, text_range, original_text, track_reviewable=review_recording_enabled(), preserve_paragraph_breaks=preserve_paragraph_breaks, keep_blank_paragraphs=keep_blank_paragraphs)
     assert client is not None
-    _stream_into_session(
-        ctx,
-        title,
-        client,
-        prompt,
-        system_prompt,
-        max_tokens,
-        session,
-        preset_instruction=preset_instruction,
-        sidebar_notify=sidebar_notify,
-        host=host,
-    )
+    _stream_into_session(ctx, title, client, prompt, system_prompt, max_tokens, session, preset_instruction=preset_instruction, sidebar_notify=sidebar_notify, host=host)

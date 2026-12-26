@@ -46,14 +46,7 @@ def _parse_errors(raw: list[Any]) -> list[dict[str, Any]]:
         if typ not in ("grammar", "style", "spelling"):
             typ = "grammar"
         reason = mapped.get("reason")
-        out.append(
-            {
-                "wrong": wrong,
-                "correct": correct,
-                "type": typ,
-                "reason": reason.strip() if isinstance(reason, str) else "",
-            }
-        )
+        out.append({"wrong": wrong, "correct": correct, "type": typ, "reason": reason.strip() if isinstance(reason, str) else ""})
     return out
 
 

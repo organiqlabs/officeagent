@@ -16,24 +16,7 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from scripts.generate_ci_status import (
-    GITHUB_GET_ATTEMPTS,
-    StatusRow,
-    SuiteSpec,
-    collect_status,
-    github_get,
-    github_retry_delay,
-    is_expired,
-    job_matches,
-    main,
-    parse_cached_rows,
-    parse_retry_after_seconds,
-    render_html,
-    render_json,
-    render_svg,
-    short_sha,
-    suite_specs,
-)
+from scripts.generate_ci_status import GITHUB_GET_ATTEMPTS, StatusRow, SuiteSpec, collect_status, github_get, github_retry_delay, is_expired, job_matches, main, parse_cached_rows, parse_retry_after_seconds, render_html, render_json, render_svg, short_sha, suite_specs
 
 
 def _spec(*needles: str, suite: str = "x", os: str = "", workflow: str = "pr-ci.yml") -> SuiteSpec:
@@ -86,21 +69,8 @@ def _job(name: str, conclusion: str, when: str) -> dict[str, Any]:
     return {"name": name, "conclusion": conclusion, "completed_at": when, "status": "completed"}
 
 
-def _run_with_event(
-    run_id: int,
-    sha: str,
-    html_url: str,
-    *,
-    created_at: str = "2026-09-09T10:00:00Z",
-    event: str = "workflow_dispatch",
-) -> dict[str, Any]:
-    return {
-        "id": run_id,
-        "head_sha": sha,
-        "html_url": html_url,
-        "created_at": created_at,
-        "event": event,
-    }
+def _run_with_event(run_id: int, sha: str, html_url: str, *, created_at: str = "2026-09-09T10:00:00Z", event: str = "workflow_dispatch") -> dict[str, Any]:
+    return {"id": run_id, "head_sha": sha, "html_url": html_url, "created_at": created_at, "event": event}
 
 
 def _release_verify_runs_empty(url: str) -> dict[str, Any] | None:
@@ -112,57 +82,21 @@ def _release_verify_runs_empty(url: str) -> dict[str, Any] | None:
 def test_collect_status_picks_newest_matching_jobs() -> None:
     """Fixtures use real KeithCu/writeragent run ids / SHAs / URLs."""
     runs = {
-        "crosshair-deep.yml": [
-            _run(
-                33689813185,
-                "6045c1b0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                "https://github.com/KeithCu/writeragent/actions/runs/33689813185",
-            ),
-            _run(
-                33677574062,
-                "ce0da960bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                "https://github.com/KeithCu/writeragent/actions/runs/33677574062",
-            ),
-        ],
+        "crosshair-deep.yml": [_run(33689813185, "6045c1b0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "https://github.com/KeithCu/writeragent/actions/runs/33689813185"), _run(33677574062, "ce0da960bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "https://github.com/KeithCu/writeragent/actions/runs/33677574062")],
         "pr-ci.yml": [
-            _run(
-                33789965142,
-                "a5957240cccccccccccccccccccccccccccccccc",
-                "https://github.com/KeithCu/writeragent/actions/runs/33789965142",
-            ),
-            _run(
-                33788378302,
-                "96912c40dddddddddddddddddddddddddddddddd",
-                "https://github.com/KeithCu/writeragent/actions/runs/33788378302",
-            ),
-            _run(
-                33780513241,
-                "589df340eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-                "https://github.com/KeithCu/writeragent/actions/runs/33780513241",
-            ),
-            _run(
-                33772067046,
-                "85f7a76fffffffffffffffffffffffffffffffff",
-                "https://github.com/KeithCu/writeragent/actions/runs/33772067046",
-            ),
+            _run(33789965142, "a5957240cccccccccccccccccccccccccccccccc", "https://github.com/KeithCu/writeragent/actions/runs/33789965142"),
+            _run(33788378302, "96912c40dddddddddddddddddddddddddddddddd", "https://github.com/KeithCu/writeragent/actions/runs/33788378302"),
+            _run(33780513241, "589df340eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "https://github.com/KeithCu/writeragent/actions/runs/33780513241"),
+            _run(33772067046, "85f7a76fffffffffffffffffffffffffffffffff", "https://github.com/KeithCu/writeragent/actions/runs/33772067046"),
         ],
     }
     jobs = {
         33689813185: [_job("CrossHair (cover-all, ubuntu-latest)", "cancelled", "2026-09-03T04:19:58Z")],
-        33677574062: [
-            _job("CrossHair (check-all, ubuntu-latest)", "failure", "2026-09-02T21:21:27Z"),
-            _job("CrossHair (cover-all, ubuntu-latest)", "success", "2026-09-02T21:21:27Z"),
-        ],
-        33789965142: [
-            {"name": "Test & Typecheck (ubuntu-latest)", "conclusion": None, "status": "in_progress", "started_at": "2026-09-03T18:21:10Z"}
-        ],
+        33677574062: [_job("CrossHair (check-all, ubuntu-latest)", "failure", "2026-09-02T21:21:27Z"), _job("CrossHair (cover-all, ubuntu-latest)", "success", "2026-09-02T21:21:27Z")],
+        33789965142: [{"name": "Test & Typecheck (ubuntu-latest)", "conclusion": None, "status": "in_progress", "started_at": "2026-09-03T18:21:10Z"}],
         33788378302: [_job("Test & Typecheck (windows-latest)", "success", "2026-09-03T18:15:33Z")],
         33780513241: [_job("Test & Typecheck (macos-latest)", "success", "2026-09-03T16:54:58Z")],
-        33772067046: [
-            _job("Mock LLM Sidebar (ubuntu-latest)", "success", "2026-09-03T15:28:00Z"),
-            _job("Mock LLM Sidebar (macos-latest)", "success", "2026-09-03T15:29:00Z"),
-            _job("Mock LLM Sidebar (windows-latest)", "success", "2026-09-03T15:30:00Z"),
-        ],
+        33772067046: [_job("Mock LLM Sidebar (ubuntu-latest)", "success", "2026-09-03T15:28:00Z"), _job("Mock LLM Sidebar (macos-latest)", "success", "2026-09-03T15:29:00Z"), _job("Mock LLM Sidebar (windows-latest)", "success", "2026-09-03T15:30:00Z")],
     }
 
     def fetch(url: str) -> dict[str, Any]:
@@ -235,16 +169,7 @@ def test_render_svg_produces_valid_svg(rows_factory: Callable[[], list[StatusRow
 
 
 def test_render_svg_escapes_xml() -> None:
-    rows = [
-        StatusRow(
-            suite="<script>alert(1)</script>",
-            os="ubuntu-latest",
-            conclusion="success",
-            sha="96912c4",
-            when="2026-09-03T18:15:33Z",
-            run_url="",
-        )
-    ]
+    rows = [StatusRow(suite="<script>alert(1)</script>", os="ubuntu-latest", conclusion="success", sha="96912c4", when="2026-09-03T18:15:33Z", run_url="")]
     svg = render_svg(rows, repo="KeithCu/writeragent", generated_at="2026-09-03T18:30:00Z")
     assert "<script>alert(1)</script>" not in svg
     assert "&lt;script&gt;" in svg
@@ -270,16 +195,7 @@ def test_render_svg_desc_carries_every_row_status() -> None:
 
 
 def test_render_html_escapes_and_omits_token() -> None:
-    rows = [
-        StatusRow(
-            suite="<script>alert(1)</script>",
-            os="ubuntu-latest",
-            conclusion="success",
-            sha="96912c4",
-            when="2026-09-03T18:15:33Z",
-            run_url="https://github.com/KeithCu/writeragent/actions/runs/33788378302",
-        )
-    ]
+    rows = [StatusRow(suite="<script>alert(1)</script>", os="ubuntu-latest", conclusion="success", sha="96912c4", when="2026-09-03T18:15:33Z", run_url="https://github.com/KeithCu/writeragent/actions/runs/33788378302")]
     page = render_html(rows, repo="KeithCu/writeragent", generated_at="2026-09-03T18:30:00Z")
     assert "<script>alert(1)</script>" not in page
     assert "&lt;script&gt;" in page
@@ -298,23 +214,11 @@ def test_main_writes_index_and_never_embeds_token(tmp_path: Path, monkeypatch: p
         if empty_rv is not None:
             return empty_rv
         if "crosshair-deep.yml" in url:
-            return {
-                "workflow_runs": [
-                    {
-                        "id": 33677574062,
-                        "head_sha": "ce0da960bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                        "html_url": "https://github.com/KeithCu/writeragent/actions/runs/33677574062",
-                    }
-                ]
-            }
+            return {"workflow_runs": [{"id": 33677574062, "head_sha": "ce0da960bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "html_url": "https://github.com/KeithCu/writeragent/actions/runs/33677574062"}]}
         if "pr-ci.yml" in url and "/jobs" not in url:
             return {"workflow_runs": []}
         if "/33677574062/jobs" in url:
-            return {
-                "jobs": [
-                    _job("CrossHair (check-all, ubuntu-latest)", "failure", "2026-09-02T21:21:27Z"),
-                ]
-            }
+            return {"jobs": [_job("CrossHair (check-all, ubuntu-latest)", "failure", "2026-09-02T21:21:27Z")]}
         return {"workflow_runs": []}
 
     monkeypatch.setattr("scripts.generate_ci_status.make_fetcher", lambda token: fetch)
@@ -354,15 +258,7 @@ def test_parse_cached_rows_filters_expired_and_no_run() -> None:
     now = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
     cached = {
         "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "success",
-                "sha": "589df34",
-                "when": "2026-09-03T16:54:58Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33780513241",
-                "run_id": 33780513241,
-            },
+            {"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "success", "sha": "589df34", "when": "2026-09-03T16:54:58Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33780513241", "run_id": 33780513241},
             {
                 "suite": "Test & Typecheck",
                 "os": "windows-latest",
@@ -397,52 +293,11 @@ def test_parse_cached_rows_filters_non_terminal_conclusions() -> None:
     now = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
     cached = {
         "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "in_progress",
-                "sha": "3dc07b3",
-                "when": "2026-09-08T12:00:00Z",
-                "run_url": "url1",
-                "run_id": 101,
-            },
-            {
-                "suite": "Test & Typecheck",
-                "os": "windows-latest",
-                "conclusion": "queued",
-                "sha": "cdf42af",
-                "when": "2026-09-08T12:00:00Z",
-                "run_url": "url2",
-                "run_id": 102,
-            },
-            {
-                "suite": "Test & Typecheck",
-                "os": "ubuntu-26.04",
-                "conclusion": "success",
-                "sha": "9ebaad2",
-                "when": "2026-09-08T12:00:00Z",
-                "run_url": "url3",
-                "run_id": 103,
-                "run_attempt": 2,
-            },
-            {
-                "suite": "Mock LLM Sidebar",
-                "os": "ubuntu-26.04",
-                "conclusion": "unknown",
-                "sha": "1234567",
-                "when": "2026-09-08T12:00:00Z",
-                "run_url": "url4",
-                "run_id": 104,
-            },
-            {
-                "suite": "CrossHair cover-all",
-                "os": "ubuntu-latest",
-                "conclusion": "cancelled",
-                "sha": "5555555",
-                "when": "2026-09-08T12:00:00Z",
-                "run_url": "url5",
-                "run_id": 105,
-            },
+            {"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "in_progress", "sha": "3dc07b3", "when": "2026-09-08T12:00:00Z", "run_url": "url1", "run_id": 101},
+            {"suite": "Test & Typecheck", "os": "windows-latest", "conclusion": "queued", "sha": "cdf42af", "when": "2026-09-08T12:00:00Z", "run_url": "url2", "run_id": 102},
+            {"suite": "Test & Typecheck", "os": "ubuntu-26.04", "conclusion": "success", "sha": "9ebaad2", "when": "2026-09-08T12:00:00Z", "run_url": "url3", "run_id": 103, "run_attempt": 2},
+            {"suite": "Mock LLM Sidebar", "os": "ubuntu-26.04", "conclusion": "unknown", "sha": "1234567", "when": "2026-09-08T12:00:00Z", "run_url": "url4", "run_id": 104},
+            {"suite": "CrossHair cover-all", "os": "ubuntu-latest", "conclusion": "cancelled", "sha": "5555555", "when": "2026-09-08T12:00:00Z", "run_url": "url5", "run_id": 105},
         ]
     }
     rows = parse_cached_rows(cached, specs, max_age_days=60, now=now)
@@ -461,51 +316,11 @@ def test_collect_status_uses_cached_hints_and_stops_early() -> None:
     now = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
     cached_data = {
         "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "success",
-                "sha": "589df34",
-                "when": "2026-09-03T16:54:58Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33780513241",
-                "run_id": 33780513241,
-            },
-            {
-                "suite": "Test & Typecheck",
-                "os": "windows-latest",
-                "conclusion": "success",
-                "sha": "96912c4",
-                "when": "2026-09-03T18:15:33Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33788378302",
-                "run_id": 33788378302,
-            },
-            {
-                "suite": "Mock LLM Sidebar",
-                "os": "ubuntu-26.04",
-                "conclusion": "success",
-                "sha": "85f7a76",
-                "when": "2026-09-03T15:28:00Z",
-                "run_url": "url",
-                "run_id": 33788378302,
-            },
-            {
-                "suite": "Mock LLM Sidebar",
-                "os": "macos-latest",
-                "conclusion": "success",
-                "sha": "85f7a76",
-                "when": "2026-09-03T15:29:00Z",
-                "run_url": "url",
-                "run_id": 33788378302,
-            },
-            {
-                "suite": "Mock LLM Sidebar",
-                "os": "windows-latest",
-                "conclusion": "success",
-                "sha": "85f7a76",
-                "when": "2026-09-03T15:30:00Z",
-                "run_url": "url",
-                "run_id": 33788378302,
-            },
+            {"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "success", "sha": "589df34", "when": "2026-09-03T16:54:58Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33780513241", "run_id": 33780513241},
+            {"suite": "Test & Typecheck", "os": "windows-latest", "conclusion": "success", "sha": "96912c4", "when": "2026-09-03T18:15:33Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/33788378302", "run_id": 33788378302},
+            {"suite": "Mock LLM Sidebar", "os": "ubuntu-26.04", "conclusion": "success", "sha": "85f7a76", "when": "2026-09-03T15:28:00Z", "run_url": "url", "run_id": 33788378302},
+            {"suite": "Mock LLM Sidebar", "os": "macos-latest", "conclusion": "success", "sha": "85f7a76", "when": "2026-09-03T15:29:00Z", "run_url": "url", "run_id": 33788378302},
+            {"suite": "Mock LLM Sidebar", "os": "windows-latest", "conclusion": "success", "sha": "85f7a76", "when": "2026-09-03T15:30:00Z", "run_url": "url", "run_id": 33788378302},
         ]
     }
     # Run 4000 is a newer run that has ubuntu-latest
@@ -551,25 +366,8 @@ def test_collect_status_uses_cached_hints_and_stops_early() -> None:
 
 def test_collect_status_supersedes_cached_hint_when_newer_run_exists() -> None:
     now = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
-    cached_data = {
-        "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "failure",
-                "sha": "old_sha",
-                "when": "2026-09-01T00:00:00Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/100",
-                "run_id": 100,
-            }
-        ]
-    }
-    runs = {
-        "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            {"id": 200, "head_sha": "new_mac_sha", "html_url": "https://github.com/KeithCu/writeragent/actions/runs/200", "created_at": "2026-09-08T00:00:00Z", "event": "workflow_dispatch"},
-        ],
-    }
+    cached_data = {"rows": [{"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "failure", "sha": "old_sha", "when": "2026-09-01T00:00:00Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/100", "run_id": 100}]}
+    runs = {"crosshair-deep.yml": [], "pr-ci.yml": [{"id": 200, "head_sha": "new_mac_sha", "html_url": "https://github.com/KeithCu/writeragent/actions/runs/200", "created_at": "2026-09-08T00:00:00Z", "event": "workflow_dispatch"}]}
 
     def fetch(url: str) -> dict[str, Any]:
         empty_rv = _release_verify_runs_empty(url)
@@ -632,22 +430,7 @@ def test_collect_status_ignores_cancelled_job_and_shows_previous_green_job() -> 
     # Scenario 1: Live runs where Run 200 is cancelled and Run 100 is green.
     runs = {
         "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            {
-                "id": 200,
-                "head_sha": "sha_cancelled_200",
-                "html_url": "url200",
-                "created_at": "2026-09-20T10:00:00Z",
-                "event": "workflow_dispatch",
-            },
-            {
-                "id": 100,
-                "head_sha": "sha_green_100",
-                "html_url": "url100",
-                "created_at": "2026-09-19T10:00:00Z",
-                "event": "workflow_dispatch",
-            },
-        ],
+        "pr-ci.yml": [{"id": 200, "head_sha": "sha_cancelled_200", "html_url": "url200", "created_at": "2026-09-20T10:00:00Z", "event": "workflow_dispatch"}, {"id": 100, "head_sha": "sha_green_100", "html_url": "url100", "created_at": "2026-09-19T10:00:00Z", "event": "workflow_dispatch"}],
     }
 
     def fetch(url: str) -> dict[str, Any]:
@@ -672,19 +455,7 @@ def test_collect_status_ignores_cancelled_job_and_shows_previous_green_job() -> 
     assert ubuntu_row.run_id == 100
 
     # Scenario 2: Cached hint has Run 100 as green, and a new live Run 200 is started and cancelled.
-    cached_data = {
-        "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "ubuntu-26.04",
-                "conclusion": "success",
-                "sha": "sha_gre",
-                "when": "2026-09-19T10:05:00Z",
-                "run_url": "url100",
-                "run_id": 100,
-            }
-        ]
-    }
+    cached_data = {"rows": [{"suite": "Test & Typecheck", "os": "ubuntu-26.04", "conclusion": "success", "sha": "sha_gre", "when": "2026-09-19T10:05:00Z", "run_url": "url100", "run_id": 100}]}
     rows_cached = collect_status(fetch, "KeithCu/writeragent", cached_data=cached_data, max_age_days=60, now=now)
     by_key_cached = {(r.suite, r.os): r for r in rows_cached}
     ubuntu_cached_row = by_key_cached[("Test & Typecheck", "ubuntu-26.04")]
@@ -693,17 +464,7 @@ def test_collect_status_ignores_cancelled_job_and_shows_previous_green_job() -> 
     assert ubuntu_cached_row.run_id == 100
 
     # Scenario 3: All runs are cancelled -> resolves to "no run".
-    runs_all_cancelled = {
-        "pr-ci.yml": [
-            {
-                "id": 200,
-                "head_sha": "sha_cancelled_200",
-                "html_url": "url200",
-                "created_at": "2026-09-20T10:00:00Z",
-                "event": "workflow_dispatch",
-            },
-        ],
-    }
+    runs_all_cancelled = {"pr-ci.yml": [{"id": 200, "head_sha": "sha_cancelled_200", "html_url": "url200", "created_at": "2026-09-20T10:00:00Z", "event": "workflow_dispatch"}]}
 
     def fetch_all_cancelled(url: str) -> dict[str, Any]:
         empty_rv = _release_verify_runs_empty(url)
@@ -723,11 +484,10 @@ def test_collect_status_ignores_cancelled_job_and_shows_previous_green_job() -> 
 
 
 def test_render_json_includes_run_ids() -> None:
-    rows = [
-        StatusRow("Test & Typecheck", "macos-latest", "success", "589df34", "2026-09-03T16:54:58Z", "url", run_id=33780513241, run_attempt=2),
-    ]
+    rows = [StatusRow("Test & Typecheck", "macos-latest", "success", "589df34", "2026-09-03T16:54:58Z", "url", run_id=33780513241, run_attempt=2)]
     raw = render_json(rows, repo="KeithCu/writeragent", generated_at="2026-09-09T12:00:00Z", max_age_days=60)
     import json
+
     data = json.loads(raw)
     assert data["max_age_days"] == 60
     assert data["rows"][0]["suite"] == "Test & Typecheck"
@@ -738,19 +498,7 @@ def test_render_json_includes_run_ids() -> None:
 def test_parse_cached_rows_accepts_rows_without_source_field() -> None:
     specs = suite_specs()
     now = datetime(2026, 9, 9, 12, 0, 0, tzinfo=timezone.utc)
-    cached = {
-        "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "windows-latest",
-                "conclusion": "success",
-                "sha": "96912c4",
-                "when": "2026-09-03T18:15:33Z",
-                "run_url": "url",
-                "run_id": 33788378302,
-            },
-        ]
-    }
+    cached = {"rows": [{"suite": "Test & Typecheck", "os": "windows-latest", "conclusion": "success", "sha": "96912c4", "when": "2026-09-03T18:15:33Z", "run_url": "url", "run_id": 33788378302}]}
     rows = parse_cached_rows(cached, specs, max_age_days=60, now=now)
     win = [r for r in rows.values() if r.suite == "Test & Typecheck" and r.os == "windows-latest"][0]
     assert win.source == ""
@@ -760,22 +508,8 @@ def test_collect_status_release_verify_beats_older_pr_ci_windows() -> None:
     now = datetime(2026, 9, 20, 12, 0, 0, tzinfo=timezone.utc)
     runs = {
         "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            _run_with_event(
-                500,
-                "sha_pr_fail",
-                "https://github.com/KeithCu/writeragent/actions/runs/500",
-                created_at="2026-09-19T10:00:00Z",
-            ),
-        ],
-        "release-verify.yml": [
-            _run_with_event(
-                600,
-                "sha_rv_ok",
-                "https://github.com/KeithCu/writeragent/actions/runs/600",
-                created_at="2026-09-20T10:00:00Z",
-            ),
-        ],
+        "pr-ci.yml": [_run_with_event(500, "sha_pr_fail", "https://github.com/KeithCu/writeragent/actions/runs/500", created_at="2026-09-19T10:00:00Z")],
+        "release-verify.yml": [_run_with_event(600, "sha_rv_ok", "https://github.com/KeithCu/writeragent/actions/runs/600", created_at="2026-09-20T10:00:00Z")],
     }
 
     def fetch(url: str) -> dict[str, Any]:
@@ -803,22 +537,8 @@ def test_collect_status_pr_ci_beats_older_release_verify_windows() -> None:
     now = datetime(2026, 9, 20, 12, 0, 0, tzinfo=timezone.utc)
     runs = {
         "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            _run_with_event(
-                700,
-                "sha_pr_ok",
-                "https://github.com/KeithCu/writeragent/actions/runs/700",
-                created_at="2026-09-20T11:00:00Z",
-            ),
-        ],
-        "release-verify.yml": [
-            _run_with_event(
-                600,
-                "sha_rv_fail",
-                "https://github.com/KeithCu/writeragent/actions/runs/600",
-                created_at="2026-09-19T10:00:00Z",
-            ),
-        ],
+        "pr-ci.yml": [_run_with_event(700, "sha_pr_ok", "https://github.com/KeithCu/writeragent/actions/runs/700", created_at="2026-09-20T11:00:00Z")],
+        "release-verify.yml": [_run_with_event(600, "sha_rv_fail", "https://github.com/KeithCu/writeragent/actions/runs/600", created_at="2026-09-19T10:00:00Z")],
     }
 
     def fetch(url: str) -> dict[str, Any]:
@@ -848,32 +568,8 @@ def test_collect_status_re_evaluates_in_progress_cached_hint() -> None:
     Instead, collect_status must re-evaluate the run and pick up its final success conclusion.
     """
     now = datetime(2026, 9, 20, 12, 0, 0, tzinfo=timezone.utc)
-    cached_data = {
-        "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "in_progress",
-                "sha": "3dc07b3",
-                "when": "2026-09-20T00:24:31Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597",
-                "run_id": 35478652597,
-            }
-        ]
-    }
-    runs = {
-        "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            {
-                "id": 35478652597,
-                "head_sha": "3dc07b30000",
-                "html_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597",
-                "created_at": "2026-09-20T00:23:38Z",
-                "event": "workflow_dispatch",
-                "run_attempt": 1,
-            },
-        ],
-    }
+    cached_data = {"rows": [{"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "in_progress", "sha": "3dc07b3", "when": "2026-09-20T00:24:31Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597", "run_id": 35478652597}]}
+    runs = {"crosshair-deep.yml": [], "pr-ci.yml": [{"id": 35478652597, "head_sha": "3dc07b30000", "html_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597", "created_at": "2026-09-20T00:23:38Z", "event": "workflow_dispatch", "run_attempt": 1}]}
 
     def fetch(url: str) -> dict[str, Any]:
         empty_rv = _release_verify_runs_empty(url)
@@ -884,11 +580,7 @@ def test_collect_status_re_evaluates_in_progress_cached_hint() -> None:
         if "pr-ci.yml" in url and "/jobs" not in url:
             return {"workflow_runs": runs["pr-ci.yml"]}
         if "/35478652597/jobs" in url:
-            return {
-                "jobs": [
-                    _job("Test & Typecheck (macos-latest)", "success", "2026-09-20T00:37:50Z")
-                ]
-            }
+            return {"jobs": [_job("Test & Typecheck (macos-latest)", "success", "2026-09-20T00:37:50Z")]}
         raise AssertionError(f"unexpected URL: {url}")
 
     rows = collect_status(fetch, "KeithCu/writeragent", cached_data=cached_data, max_age_days=60, now=now)
@@ -902,33 +594,8 @@ def test_collect_status_re_evaluates_in_progress_cached_hint() -> None:
 def test_collect_status_re_evaluates_on_higher_run_attempt() -> None:
     """When a workflow run was re-run (run_attempt incremented), it must not be discarded."""
     now = datetime(2026, 9, 20, 12, 0, 0, tzinfo=timezone.utc)
-    cached_data = {
-        "rows": [
-            {
-                "suite": "Test & Typecheck",
-                "os": "macos-latest",
-                "conclusion": "failure",
-                "sha": "3dc07b3",
-                "when": "2026-09-20T00:24:31Z",
-                "run_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597",
-                "run_id": 35478652597,
-                "run_attempt": 1,
-            }
-        ]
-    }
-    runs = {
-        "crosshair-deep.yml": [],
-        "pr-ci.yml": [
-            {
-                "id": 35478652597,
-                "head_sha": "3dc07b30000",
-                "html_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597",
-                "created_at": "2026-09-20T00:23:38Z",
-                "event": "workflow_dispatch",
-                "run_attempt": 2,
-            },
-        ],
-    }
+    cached_data = {"rows": [{"suite": "Test & Typecheck", "os": "macos-latest", "conclusion": "failure", "sha": "3dc07b3", "when": "2026-09-20T00:24:31Z", "run_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597", "run_id": 35478652597, "run_attempt": 1}]}
+    runs = {"crosshair-deep.yml": [], "pr-ci.yml": [{"id": 35478652597, "head_sha": "3dc07b30000", "html_url": "https://github.com/KeithCu/writeragent/actions/runs/35478652597", "created_at": "2026-09-20T00:23:38Z", "event": "workflow_dispatch", "run_attempt": 2}]}
 
     def fetch(url: str) -> dict[str, Any]:
         empty_rv = _release_verify_runs_empty(url)
@@ -939,11 +606,7 @@ def test_collect_status_re_evaluates_on_higher_run_attempt() -> None:
         if "pr-ci.yml" in url and "/jobs" not in url:
             return {"workflow_runs": runs["pr-ci.yml"]}
         if "/35478652597/jobs" in url:
-            return {
-                "jobs": [
-                    _job("Test & Typecheck (macos-latest)", "success", "2026-09-20T01:00:00Z")
-                ]
-            }
+            return {"jobs": [_job("Test & Typecheck (macos-latest)", "success", "2026-09-20T01:00:00Z")]}
         raise AssertionError(f"unexpected URL: {url}")
 
     rows = collect_status(fetch, "KeithCu/writeragent", cached_data=cached_data, max_age_days=60, now=now)
@@ -966,12 +629,7 @@ class _FakeHTTPResponse:
         return None
 
 
-def _http_error(
-    url: str,
-    code: int,
-    body: bytes = b'{"message": "Server Error"}',
-    headers: dict[str, str] | None = None,
-) -> HTTPError:
+def _http_error(url: str, code: int, body: bytes = b'{"message": "Server Error"}', headers: dict[str, str] | None = None) -> HTTPError:
     return HTTPError(url, code, "Server Error", headers or {}, BytesIO(body))
 
 
@@ -1035,12 +693,7 @@ def test_github_get_respects_retry_after_on_429(monkeypatch: pytest.MonkeyPatch)
     def fake_urlopen(request: object, timeout: int = 30) -> _FakeHTTPResponse:
         calls["n"] += 1
         if calls["n"] == 1:
-            raise _http_error(
-                url,
-                429,
-                b'{"message": "API rate limit exceeded"}',
-                {"Retry-After": "5"},
-            )
+            raise _http_error(url, 429, b'{"message": "API rate limit exceeded"}', {"Retry-After": "5"})
         return _FakeHTTPResponse(b'{"workflow_runs": []}')
 
     monkeypatch.setattr("scripts.generate_ci_status.urllib.request.urlopen", fake_urlopen)
@@ -1107,10 +760,7 @@ def test_conclusion_style_light_text_meets_aa_contrast() -> None:
 
 def test_render_html_styles_no_run_and_in_progress_cells() -> None:
     """HTML cells tint no-run/in-progress like the SVG (same status model, both outputs)."""
-    rows = [
-        StatusRow("Suite", "ubuntu-latest", "no run", "abc1234", "2026-09-03T00:00:00Z", ""),
-        StatusRow("Suite", "ubuntu-latest", "in-progress", "def5678", "2026-09-03T00:00:00Z", ""),
-    ]
+    rows = [StatusRow("Suite", "ubuntu-latest", "no run", "abc1234", "2026-09-03T00:00:00Z", ""), StatusRow("Suite", "ubuntu-latest", "in-progress", "def5678", "2026-09-03T00:00:00Z", "")]
     html = render_html(rows, repo="KeithCu/writeragent", generated_at="2026-09-03T00:00:00Z")
     assert 'class="no-run"' in html
     assert 'class="in-progress"' in html

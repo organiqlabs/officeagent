@@ -126,10 +126,7 @@ def _collect_models_from_text(doc: Any, by_name: dict[str, Any]) -> None:
     while enum_has_more(enum):
         block = enum.nextElement()
         # TextTable blocks have no portion enumeration. Skip the block.
-        portion_enum = best_effort(
-            lambda: block.createEnumeration(),
-            "notebook form lookup: text block has no portion enumeration",
-        )
+        portion_enum = best_effort(lambda: block.createEnumeration(), "notebook form lookup: text block has no portion enumeration")
         if portion_enum is None:
             continue
         while enum_has_more(portion_enum):

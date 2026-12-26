@@ -60,11 +60,7 @@ def test_sync_request_http_error_redacts_authorization_key(caplog):
     secret = "sk-catalog-secret"
     with caplog.at_level(logging.DEBUG), _patch_https(_response(401, f"rejected {secret}".encode(), "Unauthorized")):
         with pytest.raises(NetworkError) as raised:
-            sync_request(
-                "https://api.example/v1/models",
-                headers={"Authorization": f"Bearer {secret}"},
-                timeout=1,
-            )
+            sync_request("https://api.example/v1/models", headers={"Authorization": f"Bearer {secret}"}, timeout=1)
     assert secret not in caplog.text
     assert secret not in str(raised.value)
     assert "<redacted>" in str(raised.value)
@@ -73,11 +69,7 @@ def test_sync_request_http_error_redacts_authorization_key(caplog):
 def test_sync_request_retries_429_then_succeeds():
     busy = _response(429, b"busy", "Too Many Requests")
     ok = _response(200, b'{"data":[]}', "OK")
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.remember_host_gap") as remember,
-        _patch_https([busy, ok]),
-    ):
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.remember_host_gap") as remember, _patch_https([busy, ok]):
         result = sync_request("https://api.example/v1/models", timeout=1)
     assert result == {"data": []}
     remember.assert_called()
@@ -95,11 +87,7 @@ def test_sync_request_connection_retry_remembers_host_gap():
     def _factory(*_args, **_kwargs):
         return conns.pop(0)
 
-    with (
-        patch("http.client.HTTPSConnection", side_effect=_factory),
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.remember_host_gap") as remember,
-    ):
+    with patch("http.client.HTTPSConnection", side_effect=_factory), patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
         result = sync_request("https://api.example/v1/models", timeout=1)
     assert result == {"data": []}
     remember.assert_called()
@@ -111,11 +99,7 @@ def test_sync_request_redacts_x_goog_api_key(caplog):
     body = f'{{"error":{{"message":"bad {secret}"}}}}'.encode()
     with caplog.at_level(logging.DEBUG), _patch_https(_response(401, body, "Unauthorized")):
         with pytest.raises(NetworkError) as raised:
-            sync_request(
-                "https://generativelanguage.googleapis.com/v1",
-                headers={"x-goog-api-key": secret},
-                timeout=1,
-            )
+            sync_request("https://generativelanguage.googleapis.com/v1", headers={"x-goog-api-key": secret}, timeout=1)
     assert secret not in caplog.text
     assert secret not in str(raised.value)
     assert "<redacted>" in str(raised.value)
@@ -129,9 +113,7 @@ def test_sync_request_follows_redirect_and_drops_cross_origin_auth():
     """
     seen = []
     redir = _response(302, b"", "Found")
-    redir.getheader.side_effect = lambda name, default=None: (
-        "https://cdn.example/file.bin" if str(name).lower() == "location" else default
-    )
+    redir.getheader.side_effect = lambda name, default=None: ("https://cdn.example/file.bin" if str(name).lower() == "location" else default)
     ok = _response(200, b"file-bytes", "OK")
     conns = []
 
@@ -147,13 +129,7 @@ def test_sync_request_follows_redirect_and_drops_cross_origin_auth():
         return conn
 
     with patch("http.client.HTTPSConnection", side_effect=_factory):
-        body = sync_request(
-            "https://example.invalid/img",
-            data=b'{"prompt":"x"}',
-            headers={"Authorization": "Bearer sk-live-secret-value"},
-            timeout=1,
-            parse_json=False,
-        )
+        body = sync_request("https://example.invalid/img", data=b'{"prompt":"x"}', headers={"Authorization": "Bearer sk-live-secret-value"}, timeout=1, parse_json=False)
     assert body == b"file-bytes"
     assert seen[0][0] == "example.invalid"
     assert seen[0][1] == "POST"
@@ -168,9 +144,7 @@ def test_sync_request_follows_redirect_and_drops_cross_origin_auth():
 def test_sync_request_307_keeps_method_and_body():
     seen = []
     redir = _response(307, b"", "Temporary Redirect")
-    redir.getheader.side_effect = lambda name, default=None: (
-        "https://cdn.example/upload" if str(name).lower() == "location" else default
-    )
+    redir.getheader.side_effect = lambda name, default=None: ("https://cdn.example/upload" if str(name).lower() == "location" else default)
     ok = _response(200, b"ok", "OK")
     conns: list[str] = []
 
@@ -415,13 +389,7 @@ def test_sync_request_stop_aborts_blocked_getresponse(shared: bool):
     t0 = time.monotonic()
     try:
         with pytest.raises(NetworkError) as raised:
-            sync_request(
-                f"http://127.0.0.1:{port}/x",
-                parse_json=False,
-                timeout=30,
-                cancel=cancel,
-                shared=shared,
-            )
+            sync_request(f"http://127.0.0.1:{port}/x", parse_json=False, timeout=30, cancel=cancel, shared=shared)
         elapsed = time.monotonic() - t0
     finally:
         timer.cancel()
@@ -437,13 +405,7 @@ def test_sync_request_stop_aborts_blocked_getresponse(shared: bool):
 def test_sync_request_ok_statuses_returns_result_without_raising():
     url = "https://lite.duckduckgo.com/lite/"
     with _patch_https(_response(202, b"<html>challenge</html>", "Accepted")):
-        result = sync_request(
-            url,
-            parse_json=False,
-            timeout=1,
-            include_meta=True,
-            ok_statuses=frozenset({200, 202}),
-        )
+        result = sync_request(url, parse_json=False, timeout=1, include_meta=True, ok_statuses=frozenset({200, 202}))
     assert result.status == 202
     assert result.body == b"<html>challenge</html>"
 

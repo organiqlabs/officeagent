@@ -11,12 +11,7 @@
 import unittest
 
 from plugin.testing_runner import current_office, native_test
-from plugin.tests.testing_utils import (
-    execute_calc_tool as _execute_calc_tool,
-    pinned_writer_tool_context,
-    TestingFactory,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import execute_calc_tool as _execute_calc_tool, pinned_writer_tool_context, TestingFactory, with_native_doc
 from com.sun.star.awt import Size
 from com.sun.star.table import CellAddress
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_PAGE
@@ -28,14 +23,7 @@ def test_charts_creation_and_listing(ctx, doc):
     active_sheet = doc.getCurrentController().getActiveSheet()
 
     # 1. Populate sample data
-    data = [
-        "Month", "Sales",
-        "Jan", "100",
-        "Feb", "150",
-        "Mar", "200",
-        "Apr", "250",
-        "May", "300"
-    ]
+    data = ["Month", "Sales", "Jan", "100", "Feb", "150", "Mar", "200", "Apr", "250", "May", "300"]
     res_write = _execute_calc_tool(doc, ctx, "write_range", {"range": "A1:B6", "values": data})
     assert res_write.get("status") == "ok", f"write_range failed: {res_write}"
 
@@ -89,11 +77,7 @@ def test_charts_creation_and_listing(ctx, doc):
 def test_charts_validation_and_writer_arrays(ctx, doc):
     # 1. Calc validation checks
     # Create chart with headers/rows should fail in Calc
-    res = _execute_calc_tool(doc, ctx, "chart_upsert", {
-        "chart_type": "bar",
-        "headers": ["Month", "Sales"],
-        "rows": [["Jan", 100], ["Feb", 150]]
-    })
+    res = _execute_calc_tool(doc, ctx, "chart_upsert", {"chart_type": "bar", "headers": ["Month", "Sales"], "rows": [["Jan", 100], ["Feb", 150]]})
     # Schema strips the other doc type's fields before validation (docs/calc/charts.md).
     assert res.get("status") == "error"
     assert res.get("code") == "VALIDATION_ERROR"
@@ -101,9 +85,7 @@ def test_charts_validation_and_writer_arrays(ctx, doc):
     assert res["details"]["ignored_parameters"] == ["headers", "rows"]
 
     # Create chart without data_range should fail in Calc
-    res = _execute_calc_tool(doc, ctx, "chart_upsert", {
-        "chart_type": "bar"
-    })
+    res = _execute_calc_tool(doc, ctx, "chart_upsert", {"chart_type": "bar"})
     assert res.get("status") == "error"
     assert "data_range" in res.get("message", "")
 
@@ -112,9 +94,7 @@ def test_charts_validation_and_writer_arrays(ctx, doc):
     try:
         from plugin.app import get_tools, get_services
 
-        writer_ctx = TestingFactory.create_context(
-            doc=writer_doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-        )
+        writer_ctx = TestingFactory.create_context(doc=writer_doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
 
         # Create chart with data_range should fail in Writer due to missing headers/rows
         res_fail = get_tools().execute("chart_upsert", writer_ctx, chart_type="bar", data_range="A1:B6")
@@ -132,14 +112,7 @@ def test_charts_validation_and_writer_arrays(ctx, doc):
         # Create chart with headers and rows should succeed in Writer
         headers = ["Month", "Sales", "Expenses"]
         rows = [["Jan", 100, 80], ["Feb", 150, 110], ["Mar", 200, 130]]
-        res_ok = get_tools().execute(
-            "chart_upsert", writer_ctx,
-            chart_type="bar",
-            headers=headers,
-            rows=rows,
-            title="Writer Chart",
-            colors=["#FF0000"],
-        )
+        res_ok = get_tools().execute("chart_upsert", writer_ctx, chart_type="bar", headers=headers, rows=rows, title="Writer Chart", colors=["#FF0000"])
         assert res_ok.get("status") == "ok", f"Writer chart creation failed: {res_ok}"
         chart_name = res_ok.get("name")
         assert chart_name is not None
@@ -189,13 +162,7 @@ def test_charts_validation_and_writer_arrays(ctx, doc):
         # Test edit in Writer
         new_headers = ["Period", "Revenue"]
         new_rows = [["Q1", 500], ["Q2", 600]]
-        res_edit = get_tools().execute(
-            "chart_upsert", writer_ctx,
-            name=chart_name,
-            headers=new_headers,
-            rows=new_rows,
-            title="Edited Writer Chart"
-        )
+        res_edit = get_tools().execute("chart_upsert", writer_ctx, name=chart_name, headers=new_headers, rows=new_rows, title="Edited Writer Chart")
         assert res_edit.get("status") == "ok", f"Writer chart_upsert edit failed: {res_edit}"
 
         # Delete by name, assert hasByName is false and draw-page OLE shape is gone
@@ -218,14 +185,7 @@ def test_charts_validation_and_writer_arrays(ctx, doc):
 @with_native_doc("calc")
 def test_chart_from_named_data_range(ctx, doc):
     active_sheet = doc.getCurrentController().getActiveSheet()
-    data = [
-        "Month", "Sales",
-        "Jan", "100",
-        "Feb", "150",
-        "Mar", "200",
-        "Apr", "250",
-        "May", "300",
-    ]
+    data = ["Month", "Sales", "Jan", "100", "Feb", "150", "Mar", "200", "Apr", "250", "May", "300"]
     res_write = _execute_calc_tool(doc, ctx, "write_range", {"range": "A1:B6", "values": data})
     assert res_write.get("status") == "ok", f"write_range failed: {res_write}"
 
@@ -273,12 +233,7 @@ def test_writer_chart_while_recording_reject_removes_uno(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ChartUpsert().execute(
-            tctx,
-            chart_type="bar",
-            headers=["A", "B"],
-            rows=[["X", 10], ["Y", 20]],
-        )
+        res = ChartUpsert().execute(tctx, chart_type="bar", headers=["A", "B"], rows=[["X", 10], ["Y", 20]])
         assert res["status"] == "ok"
         assert res["tracked"] is True and res["pending_review"] is True
         assert len(doc.getEmbeddedObjects().getElementNames()) == 1
@@ -311,11 +266,7 @@ def test_chart_delete_writer_anchors_uno(ctx, doc):
     frame_cur = frame_text.createTextCursor()
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer")
-    hosts = [
-        ("PageChart", text, cur, AT_PAGE, 1),
-        ("CellChart", cell_text, cell_cur, AS_CHARACTER, None),
-        ("FrameChart", frame_text, frame_cur, AS_CHARACTER, None),
-    ]
+    hosts = [("PageChart", text, cur, AT_PAGE, 1), ("CellChart", cell_text, cell_cur, AS_CHARACTER, None), ("FrameChart", frame_text, frame_cur, AS_CHARACTER, None)]
     for name, host_text, host_cur, anchor_type, page_no in hosts:
         embed = doc.createInstance("com.sun.star.text.TextEmbeddedObject")
         embed.CLSID = CHART_CLSID_DRAW_OLE.upper()
@@ -359,13 +310,7 @@ def test_writer_chart_position_cursor_uses_pinned_caret_uno(ctx, doc):
     tool_ctx = pinned_writer_tool_context(doc, ctx)
     controller.getViewCursor().gotoEnd(False)
 
-    res = ChartUpsert().execute_safe(
-        tool_ctx,
-        headers=["A", "B"],
-        rows=[["X", 1], ["Y", 2]],
-        chart_type="bar",
-        position="cursor",
-    )
+    res = ChartUpsert().execute_safe(tool_ctx, headers=["A", "B"], rows=[["X", 1], ["Y", 2]], chart_type="bar", position="cursor")
     assert res.get("status") == "ok", res
     embeds = doc.getEmbeddedObjects()
     assert embeds.getCount() == 1

@@ -18,14 +18,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-from plugin.calc.address_utils import (
-    canonical_key,
-    format_range,
-    is_cell_token,
-    parse_range_string,
-    qualify_a1,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import canonical_key, format_range, is_cell_token, parse_range_string, qualify_a1, split_sheet_prefix
 from plugin.framework.ast_stmt_edit import line_starts_exact, node_span
 from plugin.framework.deal_shim import DEAL_MAX_SHAPE_DIM, DEAL_MAX_SOURCE, str_bounded, deal
 
@@ -111,12 +104,7 @@ def _bare_data_load_spans(src: str, tree: ast.AST, line_starts: list[int]) -> li
     return hits
 
 
-def iter_xl_calls(
-    tree: ast.AST,
-    src: str,
-    line_starts: list[int],
-    issues: list[str],
-) -> Iterator[tuple[ast.Call, int, int]]:
+def iter_xl_calls(tree: ast.AST, src: str, line_starts: list[int], issues: list[str]) -> Iterator[tuple[ast.Call, int, int]]:
     """Yield direct ``xl(...)`` Call nodes and their start/end offsets in *src*."""
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -222,10 +210,7 @@ def apply_xl_static_rewrite(code: str, existing_data_args: list[str] | None = No
 
     n_bindings = len(data_args)
     header_suffix = {"true": ".to_pandas()", "false": ".to_pandas(header_row=None)"}
-    replacements = [
-        (c.start, c.end, ("data" if n_bindings <= 1 else f"data[{key_to_index[c.key]}]") + header_suffix.get(c.header_mode, ""))
-        for c in calls
-    ]
+    replacements = [(c.start, c.end, ("data" if n_bindings <= 1 else f"data[{key_to_index[c.key]}]") + header_suffix.get(c.header_mode, "")) for c in calls]
 
     # Growing 1→N on this save: prior sugar left bare ``data``. Only the injected
     # global is migrated; a shadowed name is skipped in _find_static_xl_literals.

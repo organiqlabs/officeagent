@@ -20,15 +20,7 @@ def test_collect_strings_includes_button_text(tmp_path) -> None:
     from scripts.merge_module_yaml_into_pot import _collect_strings_from_module_yaml
 
     yaml_path = tmp_path / "module.yaml"
-    yaml_path.write_text(
-        "name: demo\n"
-        "config:\n"
-        "  go:\n"
-        "    widget: button\n"
-        "    label: Do the thing\n"
-        "    button_text: Recheck\n",
-        encoding="utf-8",
-    )
+    yaml_path.write_text("name: demo\nconfig:\n  go:\n    widget: button\n    label: Do the thing\n    button_text: Recheck\n", encoding="utf-8")
     got = _collect_strings_from_module_yaml(str(yaml_path))
     assert "Recheck" in got
     assert "Do the thing" in got

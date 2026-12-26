@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for images.py helpers (no LibreOffice required)."""
+
 import base64
 from contextlib import ExitStack, contextmanager
 import os
@@ -25,24 +26,10 @@ from plugin.framework.client.http_transport import HttpResult
 from plugin.framework.errors import DocumentDisposedError, NetworkError
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.framework.tool import ToolRegistry, prepare_tool_call
-from plugin.writer.images.images import (
-    ImageCropAndHighlight,
-    ImageDelete,
-    ImageDownload,
-    ImageGenerate,
-    ImageGetInfo,
-    ImageInsert,
-    ImageList,
-    ImageListNearbyFiles,
-    ImageReplace,
-    ImageSetProperties,
-    _download_image_to_cache,
-    _replacement_size_units,
-    _resolve_crop_edges,
-    _resolve_orient,
-)
+from plugin.writer.images.images import ImageCropAndHighlight, ImageDelete, ImageDownload, ImageGenerate, ImageGetInfo, ImageInsert, ImageList, ImageListNearbyFiles, ImageReplace, ImageSetProperties, _download_image_to_cache, _replacement_size_units, _resolve_crop_edges, _resolve_orient
 from plugin.writer.specialized_base import SpecializedWorkflowFinished
 from tests.doc.test_specialized_base import DummyCalcSpecialTool
+
 
 def _image_tool_config_side_effect(int_value: int = 1024):
     """Replicate separate typed-getter mocks (last nested patch won for get_config)."""
@@ -65,30 +52,10 @@ def _image_tool_config_all_false(_key: str) -> bool:
     return False
 
 
-_ORIENT_CONSTANTS = {
-    "com.sun.star.text.HoriOrientation.LEFT": 3,
-    "com.sun.star.text.HoriOrientation.CENTER": 2,
-    "com.sun.star.text.HoriOrientation.RIGHT": 1,
-    "com.sun.star.text.VertOrientation.TOP": 1,
-    "com.sun.star.text.VertOrientation.CENTER": 2,
-    "com.sun.star.text.VertOrientation.BOTTOM": 3,
-}
+_ORIENT_CONSTANTS = {"com.sun.star.text.HoriOrientation.LEFT": 3, "com.sun.star.text.HoriOrientation.CENTER": 2, "com.sun.star.text.HoriOrientation.RIGHT": 1, "com.sun.star.text.VertOrientation.TOP": 1, "com.sun.star.text.VertOrientation.CENTER": 2, "com.sun.star.text.VertOrientation.BOTTOM": 3}
 
 
-@pytest.mark.parametrize(
-    ("name", "axis", "expected"),
-    [
-        ("left", "hori", 3),
-        ("LEFT", "hori", 3),
-        ("center", "hori", 2),
-        ("centre", "hori", 2),
-        ("right", "hori", 1),
-        ("Right", "hori", 1),
-        ("top", "vert", 1),
-        ("center", "vert", 2),
-        ("bottom", "vert", 3),
-    ],
-)
+@pytest.mark.parametrize(("name", "axis", "expected"), [("left", "hori", 3), ("LEFT", "hori", 3), ("center", "hori", 2), ("centre", "hori", 2), ("right", "hori", 1), ("Right", "hori", 1), ("top", "vert", 1), ("center", "vert", 2), ("bottom", "vert", 3)])
 def test_resolve_orient_named_positions(name: str, axis: str, expected: int) -> None:
     with patch("uno.getConstantByName", side_effect=_ORIENT_CONSTANTS.__getitem__):
         assert _resolve_orient(name, axis) == (expected, None)
@@ -223,15 +190,7 @@ def test_image_generate_rejects_non_integer_base_size():
 
 
 @contextmanager
-def _patch_image_generate(
-    svc,
-    *,
-    selected=None,
-    graphic_model=None,
-    config_side_effect=None,
-    units_px=None,
-    patch_image_model=True,
-):
+def _patch_image_generate(svc, *, selected=None, graphic_model=None, config_side_effect=None, units_px=None, patch_image_model=True):
     def _run(fn, *args, timeout=60.0, bound_scope=None, **kwargs):
         return fn(*args, **kwargs)
 
@@ -263,9 +222,7 @@ def test_resolve_image_generate_is_edit_defaults_to_selection():
     target_obj = MagicMock()
     target_obj.getSize.return_value = MagicMock(Width=6400, Height=4800)
     graphic_model = MagicMock()
-    graphic_model.getPropertyValue.side_effect = (
-        lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
-    )
+    graphic_model.getPropertyValue.side_effect = lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
 
     for raw in ("", "  "):
         with _patch_image_generate(svc, selected=target_obj, graphic_model=graphic_model) as (replace, insert):
@@ -296,9 +253,7 @@ def test_image_generate_generic_provider_refuses_edit_without_replacing_graphic(
     target_obj = MagicMock()
     target_obj.getSize.return_value = MagicMock(Width=6400, Height=4800)
     graphic_model = MagicMock()
-    graphic_model.getPropertyValue.side_effect = (
-        lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
-    )
+    graphic_model.getPropertyValue.side_effect = lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
 
     real_svc = ImageService(ctx.ctx)
     api_cfg = {"endpoint": "https://api.example.com", "model": "test-model", "is_openrouter": False}
@@ -344,16 +299,7 @@ def test_image_generate_omitted_source_edits_when_selected():
     assert svc.generate_image.call_args.kwargs.get("height") == 512
     assert svc.generate_image.call_args.kwargs.get("aspect_ratio") == "1:1"
 
-    replace.assert_called_once_with(
-        ctx.ctx,
-        ctx.doc,
-        target_obj,
-        "/tmp/edited.png",
-        6400,
-        4800,
-        title="make it look like a wizard",
-        description="Edited by endpoint",
-    )
+    replace.assert_called_once_with(ctx.ctx, ctx.doc, target_obj, "/tmp/edited.png", 6400, 4800, title="make it look like a wizard", description="Edited by endpoint")
     insert.assert_not_called()
 
 
@@ -377,16 +323,7 @@ def test_image_generate_omitted_source_edits_when_selected_fallback_to_display_s
     assert svc.generate_image.call_args.kwargs.get("height") == 384
     assert svc.generate_image.call_args.kwargs.get("aspect_ratio") == "4:3"
 
-    replace.assert_called_once_with(
-        ctx.ctx,
-        ctx.doc,
-        target_obj,
-        "/tmp/edited.png",
-        6400,
-        4800,
-        title="make it look like a wizard",
-        description="Edited by endpoint",
-    )
+    replace.assert_called_once_with(ctx.ctx, ctx.doc, target_obj, "/tmp/edited.png", 6400, 4800, title="make it look like a wizard", description="Edited by endpoint")
     insert.assert_not_called()
 
 
@@ -399,9 +336,7 @@ def test_image_generate_edit_scales_single_sided_dimension():
     target_obj = MagicMock()
     target_obj.getSize.return_value = MagicMock(Width=6400, Height=4800)
     graphic_model = MagicMock()
-    graphic_model.getPropertyValue.side_effect = (
-        lambda prop: SimpleNamespace(Width=1024, Height=768) if prop == "SizePixel" else None
-    )
+    graphic_model.getPropertyValue.side_effect = lambda prop: SimpleNamespace(Width=1024, Height=768) if prop == "SizePixel" else None
 
     with _patch_image_generate(svc, selected=target_obj, graphic_model=graphic_model):
         res = ImageGenerate().execute(ctx, prompt="make it look like a wizard", width=512)
@@ -430,12 +365,7 @@ def test_image_generate_omitted_source_creates_when_no_selection():
     ("kwargs", "current", "expected"),
     [
         pytest.param({"crop_top_mm": 5}, (0, 200, 300, 400), (500, 200, 300, 400), id="only_top_overrides"),
-        pytest.param(
-            {"crop_top_mm": 1, "crop_bottom_mm": 2, "crop_left_mm": 3, "crop_right_mm": 4.5},
-            (0, 0, 0, 0),
-            (100, 200, 300, 450),
-            id="all_edges_mm_to_hundredths",
-        ),
+        pytest.param({"crop_top_mm": 1, "crop_bottom_mm": 2, "crop_left_mm": 3, "crop_right_mm": 4.5}, (0, 0, 0, 0), (100, 200, 300, 450), id="all_edges_mm_to_hundredths"),
         pytest.param({}, (10, 20, 30, 40), (10, 20, 30, 40), id="none_keeps_current"),
         pytest.param({"crop_left_mm": 1.234}, (0, 0, 0, 0), (0, 0, 123, 0), id="rounding"),
     ],
@@ -501,10 +431,7 @@ def test_download_image_to_cache_unlinks_stale_partials(tmp_path, monkeypatch):
     os.utime(str(old_partial), (now - 1000, now - 1000))
     os.utime(str(young_partial), (now - 10, now - 10))
 
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, b"\x89PNG\r\n\x1a\nfake", "image/png"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, b"\x89PNG\r\n\x1a\nfake", "image/png")):
         path = _download_image_to_cache("https://example.com/logo.png")
     assert not old_partial.exists()
     assert young_partial.exists()
@@ -545,13 +472,7 @@ def _graphic_for_info(extra: dict[str, Any] | None = None) -> MagicMock:
     size = MagicMock()
     size.Width = 700
     size.Height = 390
-    props: dict[str, Any] = {
-        "Size": size,
-        "GraphicURL": "",
-        "Title": "",
-        "Description": "",
-        "Graphic": None,
-    }
+    props: dict[str, Any] = {"Size": size, "GraphicURL": "", "Title": "", "Description": "", "Graphic": None}
     if extra:
         props.update(extra)
     graphic = MagicMock()
@@ -581,27 +502,17 @@ def test_image_replace_one_side_scales():
     size.Width = 2000
     size.Height = 1000
     graphic.getSize.return_value = size
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.writer.images.images.replace_graphic_source", return_value=True) as mock_replace,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("os.path.isfile", return_value=True), patch("plugin.writer.images.images.replace_graphic_source", return_value=True) as mock_replace:
         res = ImageReplace().execute(ctx, name="Graphic1", path="/tmp/new.png", width_mm=40)
     assert res["status"] == "ok"
-    mock_replace.assert_called_once_with(
-        ctx.ctx, ctx.doc, graphic, "/tmp/new.png", width_units=4000, height_units=2000
-    )
+    mock_replace.assert_called_once_with(ctx.ctx, ctx.doc, graphic, "/tmp/new.png", width_units=4000, height_units=2000)
 
 
 def test_image_replace_size_read_failure_is_tool_execution_error():
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
     graphic.getSize.side_effect = RuntimeError("cannot read size")
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.writer.images.images.replace_graphic_source") as mock_replace,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("os.path.isfile", return_value=True), patch("plugin.writer.images.images.replace_graphic_source") as mock_replace:
         res = ImageReplace().execute_safe(ctx, name="Graphic1", path="/tmp/new.png", width_mm=40)
     assert res["status"] != "ok"
     assert res.get("code") == "TOOL_EXECUTION_ERROR"
@@ -611,42 +522,25 @@ def test_image_replace_size_read_failure_is_tool_execution_error():
 
 @pytest.mark.parametrize(
     ("tool_cls", "url_kw", "extra_kwargs"),
-    [
-        pytest.param(ImageReplace, "path", {"name": "Graphic1"}, id="image_replace"),
-        pytest.param(ImageInsert, "path", {"target": "body", "style": "Standard", "auto_height": True}, id="image_insert"),
-        pytest.param(ImageDownload, "url", {"force": False}, id="image_download"),
-    ],
+    [pytest.param(ImageReplace, "path", {"name": "Graphic1"}, id="image_replace"), pytest.param(ImageInsert, "path", {"target": "body", "style": "Standard", "auto_height": True}, id="image_insert"), pytest.param(ImageDownload, "url", {"force": False}, id="image_download")],
 )
 def test_image_download_failure_is_tool_error(tool_cls, url_kw, extra_kwargs):
     import urllib.error
 
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.writer.images.images._download_image_to_cache", side_effect=urllib.error.URLError("timed out")),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images._download_image_to_cache", side_effect=urllib.error.URLError("timed out")):
         res = tool_cls().execute(ctx, **{url_kw: "https://example.com/pic.png"}, **extra_kwargs)
     assert res["status"] != "ok"
     assert res.get("code") == "DOWNLOAD_FAILED"
     assert res.get("message", "").startswith("Could not download image:")
 
 
-@pytest.mark.parametrize(
-    ("tool_cls", "extra_kwargs"),
-    [
-        pytest.param(ImageReplace, {"name": "Graphic1"}, id="image_replace"),
-        pytest.param(ImageInsert, {"target": "body", "style": "Standard", "auto_height": True}, id="image_insert"),
-    ],
-)
+@pytest.mark.parametrize(("tool_cls", "extra_kwargs"), [pytest.param(ImageReplace, {"name": "Graphic1"}, id="image_replace"), pytest.param(ImageInsert, {"target": "body", "style": "Standard", "auto_height": True}, id="image_insert")])
 def test_image_local_missing_file_returns_file_not_found(tool_cls, extra_kwargs):
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.writer.images.images._download_image_to_cache") as mock_download,
-        patch("os.path.isfile", return_value=False),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images._download_image_to_cache") as mock_download, patch("os.path.isfile", return_value=False):
         res_local = tool_cls().execute(ctx, path="/nonexistent/pic.png", **extra_kwargs)
     assert res_local["status"] != "ok"
     assert res_local.get("code") == "FILE_NOT_FOUND"
@@ -675,10 +569,7 @@ def test_image_generate_export_failure_is_tool_execution_error():
 def test_image_delete_tracked_vs_untracked(tracked):
     ctx = MagicMock()
     graphic = MagicMock()
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.doc.visual_helpers.delete_graphic", return_value=tracked) as mock_del,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.doc.visual_helpers.delete_graphic", return_value=tracked) as mock_del:
         res = ImageDelete().execute(ctx, name="Pic")
 
     mock_del.assert_called_once_with(ctx.ctx, ctx.doc, graphic)
@@ -697,37 +588,21 @@ def test_download_cache_hit_skips_second_request(tmp_path, monkeypatch):
     monkeypatch.setattr("plugin.writer.images.image_tools.image_cache_dir", lambda: str(tmp_path))
     png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4"
 
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, png_bytes, "image/png"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, png_bytes, "image/png")):
         path1 = _download_image_to_cache("https://example.com/logo.png")
     assert os.path.isfile(path1)
 
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        side_effect=AssertionError("sync_request called on cache hit"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", side_effect=AssertionError("sync_request called on cache hit")):
         path2 = _download_image_to_cache("https://example.com/logo.png")
     assert path1 == path2
 
 
 @pytest.mark.parametrize(
-    ("sync_outcome", "raised"),
-    [
-        (NetworkError("HTTP response exceeded 33554432 bytes", code="HTTP_ERROR"), NetworkError),
-        (TimeoutError("HTTP read timed out"), TimeoutError),
-        (HttpResult(200, b"", "image/png"), RuntimeError),
-        (HttpResult(200, b"not-an-image", "image/png"), RuntimeError),
-    ],
+    ("sync_outcome", "raised"), [(NetworkError("HTTP response exceeded 33554432 bytes", code="HTTP_ERROR"), NetworkError), (TimeoutError("HTTP read timed out"), TimeoutError), (HttpResult(200, b"", "image/png"), RuntimeError), (HttpResult(200, b"not-an-image", "image/png"), RuntimeError)]
 )
 def test_download_failure_leaves_no_cache_file(tmp_path, monkeypatch, sync_outcome, raised):
     monkeypatch.setattr("plugin.writer.images.image_tools.image_cache_dir", lambda: str(tmp_path))
-    patch_kwargs = (
-        {"side_effect": sync_outcome}
-        if isinstance(sync_outcome, Exception)
-        else {"return_value": sync_outcome}
-    )
+    patch_kwargs = {"side_effect": sync_outcome} if isinstance(sync_outcome, Exception) else {"return_value": sync_outcome}
     with patch("plugin.writer.images.image_utils.sync_request", **patch_kwargs):
         with pytest.raises(raised):
             _download_image_to_cache("https://example.com/sample.png")
@@ -923,11 +798,7 @@ def test_image_replace_url_existence_scoped_apply_unscoped():
 
 def test_image_get_info_anchor_type_from_enum_name():
     ctx = TestingFactory.create_context(doc_type="writer")
-    extra = {
-        "AnchorType": SimpleNamespace(value="AT_PAGE"),
-        "HoriOrient": 0,
-        "VertOrient": 3,
-    }
+    extra = {"AnchorType": SimpleNamespace(value="AT_PAGE"), "HoriOrient": 0, "VertOrient": 3}
     graphic = _graphic_for_info(extra)
     with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
         res = ImageGetInfo().execute(ctx, name="Pic")
@@ -936,11 +807,7 @@ def test_image_get_info_anchor_type_from_enum_name():
     assert res["hori_orient"] == 0
     assert res["vert_orient"] == 3
 
-    extra2 = {
-        "AnchorType": SimpleNamespace(value="NO_SUCH"),
-        "HoriOrient": 0,
-        "VertOrient": 3,
-    }
+    extra2 = {"AnchorType": SimpleNamespace(value="NO_SUCH"), "HoriOrient": 0, "VertOrient": 3}
     graphic2 = _graphic_for_info(extra2)
     with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic2):
         res2 = ImageGetInfo().execute(ctx, name="Pic")
@@ -969,11 +836,7 @@ def test_image_get_info_disposal_propagates():
     size = MagicMock()
     size.Width = 700
     size.Height = 390
-    props: dict[str, Any] = {
-        "Size": size,
-        "GraphicURL": "",
-        "Graphic": None,
-    }
+    props: dict[str, Any] = {"Size": size, "GraphicURL": "", "Graphic": None}
     graphic = MagicMock()
     graphic.Graphic = None
 
@@ -1010,10 +873,7 @@ def test_image_list_reports_unreadable_image():
     good.getSize.return_value = good_size
     bad.getSize.side_effect = RuntimeError("boom")
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Good", good)), GraphicEntry(("Bad", bad))]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Good", good)), GraphicEntry(("Bad", bad))]):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1041,10 +901,7 @@ def test_image_list_writer_entry_copies_shape_index():
     indexed.shape_index = 3
     plain = GraphicEntry(("Plain", _make_graphic()))
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[indexed, plain]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[indexed, plain]):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1063,10 +920,7 @@ def test_image_list_disposal_is_not_a_short_list():
     good.getPropertyValue.side_effect = Exception("no Title")
     good.getAnchor.side_effect = Exception("no anchor")
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Good", good))]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Good", good))]):
         with pytest.raises(DocumentDisposedError):
             ImageList().execute(ctx)
 
@@ -1095,11 +949,7 @@ def test_image_replace_size_disposal_propagates():
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
     graphic.getSize.side_effect = DocumentDisposedError("closed")
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.writer.images.images.replace_graphic_source") as mock_replace,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("os.path.isfile", return_value=True), patch("plugin.writer.images.images.replace_graphic_source") as mock_replace:
         with pytest.raises(DocumentDisposedError):
             ImageReplace().execute(ctx, name="Graphic1", path="/tmp/new.png", width_mm=40)
     mock_replace.assert_not_called()
@@ -1127,9 +977,7 @@ def test_image_set_properties_size_read_failure_is_tool_execution_error():
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
     graphic.getSize.side_effect = RuntimeError("cannot read size")
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
         res = ImageSetProperties().execute_safe(ctx, name="G", width_mm=10)
     assert res["status"] != "ok"
     assert res.get("code") == "TOOL_EXECUTION_ERROR"
@@ -1139,10 +987,7 @@ def test_image_set_properties_size_read_failure_is_tool_execution_error():
 
 def test_image_insert_header_failure_is_tool_execution_error():
     ctx = TestingFactory.create_context(doc_type="writer")
-    with (
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.writer.images.images.insert_image_into_header_footer", side_effect=RuntimeError("header insert")),
-    ):
+    with patch("os.path.isfile", return_value=True), patch("plugin.writer.images.images.insert_image_into_header_footer", side_effect=RuntimeError("header insert")):
         res = ImageInsert().execute_safe(ctx, path="/tmp/logo.png", target="header", style="Standard", auto_height=True)
     assert res["status"] != "ok"
     assert res.get("code") == "TOOL_EXECUTION_ERROR"
@@ -1247,9 +1092,7 @@ def test_image_crop_rejects_non_positive_width_mm():
         # 3. width_mm = True (bool) is rejected by schema validation
         from plugin.framework.tool import prepare_tool_call
 
-        prep = prepare_tool_call(
-            ImageCropAndHighlight(), ctx, "image_crop_and_highlight", {"name": "Pic", "crop_box": [0, 0, 10, 10], "width_mm": True}
-        )
+        prep = prepare_tool_call(ImageCropAndHighlight(), ctx, "image_crop_and_highlight", {"name": "Pic", "crop_box": [0, 0, 10, 10], "width_mm": True})
         assert prep.error is not None
         assert prep.error["code"] == "VALIDATION_ERROR"
         assert "width_mm" in prep.error["message"]
@@ -1291,10 +1134,7 @@ def test_image_crop_reports_frame_failures():
         mock_bake.reset_mock()
         undo_mgr.reset_mock()
         titles.clear()
-        with (
-            patch("plugin.writer.images.images.visual_helpers.has_uno_property", return_value=True),
-            patch("plugin.writer.images.images.visual_helpers.safe_set_property", return_value=False),
-        ):
+        with patch("plugin.writer.images.images.visual_helpers.has_uno_property", return_value=True), patch("plugin.writer.images.images.visual_helpers.safe_set_property", return_value=False):
             res = ImageCropAndHighlight().execute(ctx, name="Pic", crop_box=[0, 0, 10, 10], units="px")
             assert res["status"] != "ok"
             assert res.get("code") == "SET_CROP_FAILED"
@@ -1349,11 +1189,7 @@ def test_image_crop_and_info_unmeasurable_graphic():
     # Unmeasurable graphic has no SizePixel or Size100thMM
     graphic = SimpleNamespace(getPropertyValue=lambda prop: None)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=obj),
-        patch("plugin.writer.images.images.visual_helpers.graphic_from_object", return_value=graphic),
-        patch("plugin.writer.images.images.image_mark.bake") as mock_bake,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=obj), patch("plugin.writer.images.images.visual_helpers.graphic_from_object", return_value=graphic), patch("plugin.writer.images.images.image_mark.bake") as mock_bake:
         res = ImageCropAndHighlight().execute(ctx, name="Pic", crop_box=[0, 0, 10, 10], units="px")
         assert res["status"] != "ok"
         assert res.get("code") == "INVALID_PARAM"
@@ -1381,10 +1217,7 @@ def test_image_list_disposed_anchor_type_raises_document_disposed():
 
     graphic.getPropertyValue.side_effect = _get_prop
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]):
         with pytest.raises(DocumentDisposedError):
             ImageList().execute(ctx)
 
@@ -1430,10 +1263,7 @@ def test_image_list_at_page_never_calls_gotorange():
     controller.getViewCursor.return_value = vc
     ctx.doc.getCurrentController = MagicMock(return_value=controller)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1456,10 +1286,7 @@ def test_image_list_at_page_zero_not_reported_as_page():
     controller.getViewCursor.return_value = vc
     ctx.doc.getCurrentController = MagicMock(return_value=controller)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("PagePic", graphic))]):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1469,7 +1296,6 @@ def test_image_list_at_page_zero_not_reported_as_page():
 
 
 def test_image_list_paragraph_anchor_restores_cloned_cursor():
-
     ctx = TestingFactory.create_context(doc_type="writer")
     ctx.services.document = MagicMock()
     ctx.doc.getGraphicObjects = MagicMock()
@@ -1489,11 +1315,7 @@ def test_image_list_paragraph_anchor_restores_cloned_cursor():
     controller.getViewCursor.return_value = vc
     ctx.doc.getCurrentController = MagicMock(return_value=controller)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("ParaPic", graphic))]),
-        patch("plugin.writer.images.images.cursor_for_writer_view", return_value=(MagicMock(), saved_cursor)),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("ParaPic", graphic))]), patch("plugin.writer.images.images.cursor_for_writer_view", return_value=(MagicMock(), saved_cursor)):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1518,11 +1340,7 @@ def test_image_list_cursor_save_fails_skips_gotorange_and_page():
     controller.getViewCursor.return_value = vc
     ctx.doc.getCurrentController = MagicMock(return_value=controller)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Pic", graphic))]),
-        patch("plugin.writer.images.images.cursor_for_writer_view", side_effect=RuntimeError("cannot clone")),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Pic", graphic))]), patch("plugin.writer.images.images.cursor_for_writer_view", side_effect=RuntimeError("cannot clone")):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1549,11 +1367,7 @@ def test_image_list_page_zero_omitted():
     controller.getViewCursor.return_value = vc
     ctx.doc.getCurrentController = MagicMock(return_value=controller)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"),
-        patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Pic", graphic))]),
-        patch("plugin.writer.images.images.cursor_for_writer_view", return_value=(MagicMock(), saved_cursor)),
-    ):
+    with patch("plugin.doc.visual_helpers.get_visual_doc_type", return_value="writer"), patch("plugin.doc.visual_helpers.list_graphic_objects", return_value=[GraphicEntry(("Pic", graphic))]), patch("plugin.writer.images.images.cursor_for_writer_view", return_value=(MagicMock(), saved_cursor)):
         res = ImageList().execute(ctx)
 
     assert res["status"] == "ok"
@@ -1596,9 +1410,7 @@ def test_image_set_properties_rollback_on_failure():
     graphic.setPropertyValue.side_effect = _set_prop
     graphic.getSize.return_value = MagicMock(Width=100, Height=100)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
         res = ImageSetProperties().execute(ctx, name="Pic", title="New Title", description="New Desc")
 
     assert res["status"] != "ok"
@@ -1620,9 +1432,7 @@ def test_image_set_properties_success_does_not_undo():
     undo_mgr.getAllUndoActionTitles.return_value = titles
     ctx.doc.getUndoManager = MagicMock(return_value=undo_mgr)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
         res = ImageSetProperties().execute(ctx, name="Pic", title="New Title")
 
     assert res["status"] == "ok"
@@ -1645,9 +1455,7 @@ def test_image_set_properties_enter_fails_is_undo_unavailable():
 
     graphic.setPropertyValue.side_effect = RuntimeError("set failed")
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
         res = ImageSetProperties().execute(ctx, name="Pic", title="New Title")
 
     assert res["status"] != "ok"
@@ -1689,10 +1497,7 @@ def test_image_set_properties_draw_shape_unsupported_properties_rejected():
     def _has_prop(obj, name):
         return name not in ("AnchorType", "GraphicCrop")
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.writer.images.images.visual_helpers.has_uno_property", side_effect=_has_prop),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images.visual_helpers.has_uno_property", side_effect=_has_prop):
         res = ImageSetProperties().execute(ctx, name="DrawShape", anchor_type=0, width_mm=20)
         assert res["status"] != "ok"
         assert res.get("code") == "UNSUPPORTED_DOC_TYPE"
@@ -1753,11 +1558,7 @@ def test_image_set_properties_tiny_width_mm_clamps_to_one_unit():
 
     graphic.getSize.return_value = MagicMock(Width=100, Height=100)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.writer.images.images.visual_helpers.safe_set_property", side_effect=_record_size),
-        patch("plugin.writer.images.images.Size", MagicMock),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images.visual_helpers.safe_set_property", side_effect=_record_size), patch("plugin.writer.images.images.Size", MagicMock):
         res = ImageSetProperties().execute(ctx, name="Pic", width_mm=0.001)
         assert res["status"] == "ok"
         assert len(recorded_sizes) == 1
@@ -1835,10 +1636,7 @@ def test_download_image_to_cache_rejects_non_http_schemes(tmp_path, monkeypatch)
 def test_download_image_to_cache_html_body_not_cached(tmp_path, monkeypatch):
     monkeypatch.setattr("plugin.writer.images.image_tools.image_cache_dir", lambda: str(tmp_path))
 
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, b"<!DOCTYPE html><html><body>Error</body></html>", "text/html; charset=utf-8"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, b"<!DOCTYPE html><html><body>Error</body></html>", "text/html; charset=utf-8")):
         with pytest.raises(RuntimeError) as exc_info:
             _download_image_to_cache("https://example.com/fake.png")
         assert "Invalid Content-Type" in str(exc_info.value)
@@ -1885,27 +1683,18 @@ def test_image_generate_preserves_large_frame_units_without_capping():
 
         with (
             patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=_run),
+            patch("plugin.framework.queue_executor.main.call", side_effect=_run),
             patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=target_obj),
             patch("plugin.writer.images.images.export_graphic_object_to_bytes", return_value=b"pngdata"),
             patch("plugin.doc.visual_helpers.graphic_from_object", return_value=None),
             patch("plugin.writer.images.images.ImageService", return_value=svc),
             patch("plugin.writer.images.images.replace_graphic_source", return_value=True) as replace,
             patch("plugin.writer.images.images.insert_image") as insert,
-        patch("plugin.writer.images.images.get_config", side_effect=_image_tool_config_all_false),
+            patch("plugin.writer.images.images.get_config", side_effect=_image_tool_config_all_false),
         ):
             res = ImageGenerate().execute(ctx, prompt="test")
         assert res["status"] == "ok"
-        replace.assert_called_once_with(
-            ctx.ctx,
-            ctx.doc,
-            target_obj,
-            "/tmp/edited.png",
-            w_units,
-            h_units,
-            title="test",
-            description="Edited by endpoint",
-        )
+        replace.assert_called_once_with(ctx.ctx, ctx.doc, target_obj, "/tmp/edited.png", w_units, h_units, title="test", description="Edited by endpoint")
         insert.assert_not_called()
 
 
@@ -1960,12 +1749,7 @@ def test_image_insert_sizing_rules():
         inserted_sizes.append((width_mm, height_mm))
         return MagicMock()
 
-    with (
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=_run),
-        patch("plugin.writer.images.images.insert_image_at_locator", side_effect=_mock_insert),
-    ):
+    with patch("os.path.isfile", return_value=True), patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=_run), patch("plugin.writer.images.images.insert_image_at_locator", side_effect=_mock_insert):
         # 1. 200x100 PNG with both sizes omitted lands at 80 x 40 mm
         with patch("plugin.writer.images.image_tools.graphic_pixel_size_from_path", return_value=(200, 100)):
             inserted_sizes.clear()
@@ -2002,10 +1786,7 @@ def test_image_insert_sizing_rules():
             assert inserted_sizes == [(80.0, 80.0)]
 
         # 6. Header insert uses derived size
-        with (
-            patch("plugin.writer.images.image_tools.graphic_pixel_size_from_path", return_value=(200, 100)),
-            patch("plugin.writer.images.images.insert_image_into_header_footer") as mock_hf,
-        ):
+        with patch("plugin.writer.images.image_tools.graphic_pixel_size_from_path", return_value=(200, 100)), patch("plugin.writer.images.images.insert_image_into_header_footer") as mock_hf:
             res = ImageInsert().execute(ctx, path="/tmp/test.png", target="header", style="Standard", auto_height=True)
             assert res["status"] == "ok"
             assert mock_hf.call_args.kwargs["width_mm"] == 80.0
@@ -2053,24 +1834,13 @@ def test_image_insert_vector_proportional_fallback_from_100th_mm():
         return fn(*args, **kwargs)
 
     provider_graphic = MagicMock()
-    provider_graphic.getPropertyValue.side_effect = lambda prop: (
-        SimpleNamespace(Width=0, Height=0)
-        if prop == "SizePixel"
-        else SimpleNamespace(Width=2540, Height=5080)
-        if prop == "Size100thMM"
-        else None
-    )
+    provider_graphic.getPropertyValue.side_effect = lambda prop: (SimpleNamespace(Width=0, Height=0) if prop == "SizePixel" else SimpleNamespace(Width=2540, Height=5080) if prop == "Size100thMM" else None)
     gp_mock = MagicMock()
     gp_mock.queryGraphic.return_value = provider_graphic
     ctx.ctx.ServiceManager = MagicMock()
     ctx.ctx.ServiceManager.createInstanceWithContext.return_value = gp_mock
 
-    with (
-        patch("os.path.isfile", return_value=True),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=_run),
-        patch("plugin.writer.images.images.insert_image_at_locator", side_effect=_mock_insert),
-    ):
+    with patch("os.path.isfile", return_value=True), patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=_run), patch("plugin.writer.images.images.insert_image_at_locator", side_effect=_mock_insert):
         res = ImageInsert().execute(ctx, path="/tmp/vector.svg", target="body", style="Standard", auto_height=True)
         assert res["status"] == "ok"
         # 2540x5080 1/100mm -> 96x192 px -> height 80mm, width 40mm
@@ -2083,13 +1853,7 @@ def test_image_tools_calc_sheet_index_and_ambiguity():
     ctx = TestingFactory.create_context(doc_type="calc")
     ambig_err = AmbiguousGraphicNameError("Several shapes named 'Pic' found on sheets [0, 1]", sheet_indices=[0, 1])
 
-    for tool_cls, kwargs in (
-        (ImageGetInfo, {"name": "Pic"}),
-        (ImageSetProperties, {"name": "Pic", "width_mm": 20}),
-        (ImageCropAndHighlight, {"name": "Pic", "crop_box": [0, 0, 10, 10]}),
-        (ImageDelete, {"name": "Pic"}),
-        (ImageReplace, {"name": "Pic", "path": "/tmp/pic.png"}),
-    ):
+    for tool_cls, kwargs in ((ImageGetInfo, {"name": "Pic"}), (ImageSetProperties, {"name": "Pic", "width_mm": 20}), (ImageCropAndHighlight, {"name": "Pic", "crop_box": [0, 0, 10, 10]}), (ImageDelete, {"name": "Pic"}), (ImageReplace, {"name": "Pic", "path": "/tmp/pic.png"})):
         with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=ambig_err):
             res = tool_cls().execute(ctx, **kwargs)
             assert res["status"] != "ok"
@@ -2110,10 +1874,7 @@ def test_image_tools_calc_sheet_index_and_ambiguity():
     undo_mgr.getAllUndoActionTitles.return_value = []
     ctx.doc.getUndoManager = MagicMock(return_value=undo_mgr)
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=_mock_get),
-        patch("plugin.doc.visual_helpers.safe_set_property", return_value=True),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=_mock_get), patch("plugin.doc.visual_helpers.safe_set_property", return_value=True):
         res = ImageSetProperties().execute(ctx, name="Pic", width_mm=20, sheet_index=1)
         assert res["status"] == "ok"
         assert calls == [("Pic", 1)]
@@ -2130,13 +1891,7 @@ def test_image_get_info_draw_skips_paragraph_lookup():
     ctx.services.document.get_paragraph_ranges.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "sync_outcome,cancel_first",
-    [
-        (NetworkError("LLM request aborted by Stop", code="STOPPED"), False),
-        (TimeoutError("timed out"), True),
-    ],
-)
+@pytest.mark.parametrize("sync_outcome,cancel_first", [(NetworkError("LLM request aborted by Stop", code="STOPPED"), False), (TimeoutError("timed out"), True)])
 def test_download_for_tool_stop_returns_user_stopped(tmp_path, monkeypatch, sync_outcome, cancel_first):
     monkeypatch.setattr("plugin.writer.images.image_tools.image_cache_dir", lambda: str(tmp_path))
     scope = SendCancellation()
@@ -2182,10 +1937,7 @@ def test_download_image_to_cache_loopback_end_to_end(tmp_path, monkeypatch):
     import threading
 
     monkeypatch.setattr("plugin.writer.images.image_tools.image_cache_dir", lambda: str(tmp_path))
-    monkeypatch.setattr(
-        "plugin.writer.images.image_utils.get_config",
-        lambda key: 15 if key == "request_timeout" else 1024,
-    )
+    monkeypatch.setattr("plugin.writer.images.image_utils.get_config", lambda key: 15 if key == "request_timeout" else 1024)
 
     png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4"
     redirect_hits = 0
@@ -2238,10 +1990,7 @@ def test_download_image_to_cache_loopback_end_to_end(tmp_path, monkeypatch):
 def test_image_delete_draw_miss_has_list_hint():
     ctx = TestingFactory.create_context(doc_type="draw")
     graphic = MagicMock()
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic),
-        patch("plugin.doc.visual_helpers.remove_graphic_from_draw_pages", return_value=False),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.doc.visual_helpers.remove_graphic_from_draw_pages", return_value=False):
         res = ImageDelete().execute(ctx, name="MissingPic")
     assert res["status"] == "error"
     assert res["code"] == "IMAGE_NOT_FOUND"
@@ -2272,13 +2021,8 @@ def test_image_generate_pending_review_only_on_writer_insert():
     ctx_insert = TestingFactory.create_context(doc_type="writer")
     rec_state = [False]
     ctx_insert.doc.getPropertyValue = lambda prop: rec_state[0] if prop == "RecordChanges" else None
-    ctx_insert.doc.setPropertyValue = (
-        lambda prop, val: rec_state.__setitem__(0, bool(val)) if prop == "RecordChanges" else None
-    )
-    with (
-        _patch_image_generate(svc),
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"),
-    ):
+    ctx_insert.doc.setPropertyValue = lambda prop, val: rec_state.__setitem__(0, bool(val)) if prop == "RecordChanges" else None
+    with _patch_image_generate(svc), patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"):
         res_insert = ImageGenerate().execute(ctx_insert, prompt="a cat")
     assert res_insert["status"] == "ok"
     assert res_insert["pending_review"] is True
@@ -2286,10 +2030,7 @@ def test_image_generate_pending_review_only_on_writer_insert():
     ctx_unrecorded = TestingFactory.create_context(doc_type="writer")
     ctx_unrecorded.doc.getPropertyValue = lambda prop: False if prop == "RecordChanges" else None
     ctx_unrecorded.doc.setPropertyValue = lambda _prop, _val: None
-    with (
-        _patch_image_generate(svc),
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"),
-    ):
+    with _patch_image_generate(svc), patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"):
         res_unrecorded = ImageGenerate().execute(ctx_unrecorded, prompt="a bird")
     assert res_unrecorded["status"] == "ok"
     assert "pending_review" not in res_unrecorded
@@ -2298,13 +2039,8 @@ def test_image_generate_pending_review_only_on_writer_insert():
     target_obj = MagicMock()
     target_obj.getSize.return_value = MagicMock(Width=6400, Height=4800)
     graphic_model = MagicMock()
-    graphic_model.getPropertyValue.side_effect = (
-        lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
-    )
-    with (
-        _patch_image_generate(svc, selected=target_obj, graphic_model=graphic_model),
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"),
-    ):
+    graphic_model.getPropertyValue.side_effect = lambda prop: SimpleNamespace(Width=1024, Height=1024) if prop == "SizePixel" else None
+    with _patch_image_generate(svc, selected=target_obj, graphic_model=graphic_model), patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="record"):
         res_edit = ImageGenerate().execute(ctx_edit, prompt="a dog")
     assert res_edit["status"] == "ok"
     assert "pending_review" not in res_edit
@@ -2320,11 +2056,7 @@ def test_image_replace_warns_untracked_only_when_recording(tmp_path):
     for rec, expect_warn in ((True, True), (False, False)):
         ctx = TestingFactory.create_context(doc_type="writer")
         ctx.doc.getPropertyValue = lambda key, _r=rec: _r if key == "RecordChanges" else None
-        with (
-            patch("plugin.writer.images.images._resolve_graphic", return_value=(graphic, None)),
-            patch("plugin.writer.images.images.replace_graphic_source", return_value=True),
-            patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"),
-        ):
+        with patch("plugin.writer.images.images._resolve_graphic", return_value=(graphic, None)), patch("plugin.writer.images.images.replace_graphic_source", return_value=True), patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"):
             res = ImageReplace().execute(ctx, name="Image1", path=str(img_file))
         assert res["status"] == "ok"
         if expect_warn:
@@ -2345,10 +2077,7 @@ def test_image_download_logs_hide_signed_query(tmp_path, monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.DEBUG, logger="writeragent")
 
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, png_bytes, "image/png"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, png_bytes, "image/png")):
         _download_image_to_cache(url)
     download_records = [r.getMessage() for r in caplog.records if "downloading" in r.getMessage()]
     assert any("example.com" in msg for msg in download_records)
@@ -2356,10 +2085,7 @@ def test_image_download_logs_hide_signed_query(tmp_path, monkeypatch, caplog):
     assert "SignedSecret123" not in caplog.text
 
     caplog.clear()
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        side_effect=AssertionError("sync_request called on cache hit"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", side_effect=AssertionError("sync_request called on cache hit")):
         _download_image_to_cache(url)
     hit_records = [r.getMessage() for r in caplog.records if "cache hit" in r.getMessage()]
     assert any("example.com" in msg for msg in hit_records)
@@ -2375,10 +2101,7 @@ def test_image_set_properties_and_crop_clean_rollback_messages():
     obj.getSize.return_value = MagicMock(Width=1000, Height=500)
     clean_rollback = UndoOutcome(rolled_back=True, mutate_error=RuntimeError("boom"))
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=obj),
-        patch("plugin.doc.undo.commit_or_rollback", return_value=clean_rollback),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=obj), patch("plugin.doc.undo.commit_or_rollback", return_value=clean_rollback):
         res_props = ImageSetProperties().execute_safe(ctx, name="Pic", title="New")
     assert res_props["status"] != "ok"
     assert "the change was rolled back" in res_props["message"]

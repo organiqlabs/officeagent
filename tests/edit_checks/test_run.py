@@ -17,22 +17,7 @@ import pytest
 
 from scripts import lo_kill
 from scripts.uno_parallel import WorkerResult, WorkerSpec
-from tests.edit_checks.run import (
-    SequenceRecord,
-    format_record_line,
-    format_summary,
-    group_failures,
-    load_jsonl,
-    main,
-    parse_action_names,
-    partition_sequences,
-    plan_sequences,
-    reconcile_worker_results,
-    replay_command,
-    run_sequences,
-    select_actions,
-    write_jsonl,
-)
+from tests.edit_checks.run import SequenceRecord, format_record_line, format_summary, group_failures, load_jsonl, main, parse_action_names, partition_sequences, plan_sequences, reconcile_worker_results, replay_command, run_sequences, select_actions, write_jsonl
 from tests.edit_checks.writer_actions import ACTIONS
 
 
@@ -81,20 +66,8 @@ def test_partition_sequences_round_robin_and_bounds() -> None:
 def test_jsonl_roundtrip_and_skipped_not_run_formatting(tmp_path: Path) -> None:
     records = [
         SequenceRecord(names=["set a cell", "insert a row"], failures=[], seconds=1.2345, skipped=[], seed=0),
-        SequenceRecord(
-            names=["delete the table", "set a cell"],
-            failures=[],
-            seconds=0.5,
-            skipped=["set a cell"],
-            seed=3,
-        ),
-        SequenceRecord(
-            names=["add a comment"],
-            failures=[{"check": "undo", "action": "add a comment", "details": "expected 1 undo step, got 2\nextra"}],
-            seconds=0.9,
-            skipped=[],
-            seed=7,
-        ),
+        SequenceRecord(names=["delete the table", "set a cell"], failures=[], seconds=0.5, skipped=["set a cell"], seed=3),
+        SequenceRecord(names=["add a comment"], failures=[{"check": "undo", "action": "add a comment", "details": "expected 1 undo step, got 2\nextra"}], seconds=0.9, skipped=[], seed=7),
         SequenceRecord(names=["delete a row"], failures=[], seconds=0.0, skipped=[], seed=0, not_run=True),
     ]
     out_file = tmp_path / "results.jsonl"
@@ -118,9 +91,7 @@ def test_jsonl_roundtrip_and_skipped_not_run_formatting(tmp_path: Path) -> None:
     assert format_record_line(loaded[3]) == "NOT_RUN  delete a row"
 
 
-def test_load_jsonl_stops_at_unterminated_last_line_and_rejects_bad_terminated_line(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_load_jsonl_stops_at_unterminated_last_line_and_rejects_bad_terminated_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     rec = SequenceRecord(names=["set a cell"], failures=[], seconds=0.5, skipped=[], seed=1)
     good_line = (rec.to_json_line() + "\n").encode("utf-8")
 
@@ -167,15 +138,7 @@ def test_dead_worker_reconcile_and_interrupt_preserves_out_file(tmp_path: Path) 
 
     # Timeout or worker error already recorded on the last sequence: everything after it is not_run (no second blame).
     for check_kind, rc in (("timeout", 124), ("worker", 1)):
-        stopped = [
-            SequenceRecord(
-                names=["set a cell"],
-                failures=[{"check": check_kind, "action": "set a cell", "details": f"{check_kind} detail"}],
-                seconds=1.0,
-                skipped=[],
-                seed=2,
-            )
-        ]
+        stopped = [SequenceRecord(names=["set a cell"], failures=[{"check": check_kind, "action": "set a cell", "details": f"{check_kind} detail"}], seconds=1.0, skipped=[], seed=2)]
         after_stop = reconcile_worker_results(seqs, buckets, [stopped], [rc], seed=2, interrupted=False)
         assert len(after_stop) == 3
         assert after_stop[0].failures == [{"check": check_kind, "action": "set a cell", "details": f"{check_kind} detail"}]
@@ -198,12 +161,7 @@ def test_dead_worker_reconcile_and_interrupt_preserves_out_file(tmp_path: Path) 
                 if spec.cleanup is not None:
                     spec.cleanup()
 
-    with (
-        patch("tests.edit_checks.run.uno_parallel.reap_stale_worker_dirs"),
-        patch("tests.edit_checks.run.lo_paths.build_child_env", return_value={}),
-        patch("tests.edit_checks.run.uno_parallel.run_workers", side_effect=fake_run_workers),
-        pytest.raises(KeyboardInterrupt),
-    ):
+    with patch("tests.edit_checks.run.uno_parallel.reap_stale_worker_dirs"), patch("tests.edit_checks.run.lo_paths.build_child_env", return_value={}), patch("tests.edit_checks.run.uno_parallel.run_workers", side_effect=fake_run_workers), pytest.raises(KeyboardInterrupt):
         run_sequences(seqs, seed=2, workers=1, out_file=out_file, lo_python="/fake/python")
 
     assert out_file.is_file()
@@ -227,24 +185,9 @@ def test_signal_killed_worker_keeps_log_dir_and_reports_nonzero_rc(tmp_path: Pat
             # Worker 1 finishes cleanly; worker 2 dies with SIGSEGV (-11) after its first record.
             w1_out = Path(specs[0].cmd[specs[0].cmd.index("--worker-out") + 1])
             w2_out = Path(specs[1].cmd[specs[1].cmd.index("--worker-out") + 1])
-            write_jsonl(
-                w1_out,
-                [
-                    SequenceRecord(names=["set a cell"], failures=[], seconds=0.4, skipped=[], seed=0),
-                    SequenceRecord(names=["delete a row"], failures=[], seconds=0.4, skipped=[], seed=0),
-                ],
-            )
-            write_jsonl(
-                w2_out,
-                [SequenceRecord(names=["insert a row"], failures=[], seconds=0.4, skipped=[], seed=0)],
-            )
-            return (
-                [
-                    WorkerResult(index=1, files=[], returncode=0, log_path=log_dir / "worker-1.log"),
-                    WorkerResult(index=2, files=[], returncode=-11, log_path=worker2_log),
-                ],
-                log_dir,
-            )
+            write_jsonl(w1_out, [SequenceRecord(names=["set a cell"], failures=[], seconds=0.4, skipped=[], seed=0), SequenceRecord(names=["delete a row"], failures=[], seconds=0.4, skipped=[], seed=0)])
+            write_jsonl(w2_out, [SequenceRecord(names=["insert a row"], failures=[], seconds=0.4, skipped=[], seed=0)])
+            return ([WorkerResult(index=1, files=[], returncode=0, log_path=log_dir / "worker-1.log"), WorkerResult(index=2, files=[], returncode=-11, log_path=worker2_log)], log_dir)
         finally:
             for spec in specs:
                 if spec.cleanup is not None:
@@ -267,9 +210,7 @@ def test_signal_killed_worker_keeps_log_dir_and_reports_nonzero_rc(tmp_path: Pat
     assert "-11" in records[3].failures[0]["details"]
 
 
-def test_run_sequences_reaps_stale_worker_dirs_and_uses_shared_worker_prefix(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_sequences_reaps_stale_worker_dirs_and_uses_shared_worker_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(lo_kill, "office_pids_under", lambda _path: [])
 
@@ -288,13 +229,7 @@ def test_run_sequences_reaps_stale_worker_dirs_and_uses_shared_worker_prefix(
                 plan_parents.append(plan_path.parent)
                 out_parents.append(out_path.parent)
                 plan = json.loads(plan_path.read_text(encoding="utf-8"))
-                write_jsonl(
-                    out_path,
-                    [
-                        SequenceRecord(names=seq, failures=[], seconds=0.1, skipped=[], seed=0)
-                        for seq in plan["sequences"]
-                    ],
-                )
+                write_jsonl(out_path, [SequenceRecord(names=seq, failures=[], seconds=0.1, skipped=[], seed=0) for seq in plan["sequences"]])
                 results.append(WorkerResult(index=spec.index, files=[], returncode=0))
             return results, None
         finally:
@@ -302,16 +237,8 @@ def test_run_sequences_reaps_stale_worker_dirs_and_uses_shared_worker_prefix(
                 if spec.cleanup is not None:
                     spec.cleanup()
 
-    with (
-        patch("tests.edit_checks.run.lo_paths.build_child_env", return_value={}),
-        patch("tests.edit_checks.run.uno_parallel.run_workers", side_effect=fake_run_workers),
-    ):
-        records, worker_rc = run_sequences(
-            [["set a cell"], ["insert a row"]],
-            seed=0,
-            workers=2,
-            lo_python="/fake/python",
-        )
+    with patch("tests.edit_checks.run.lo_paths.build_child_env", return_value={}), patch("tests.edit_checks.run.uno_parallel.run_workers", side_effect=fake_run_workers):
+        records, worker_rc = run_sequences([["set a cell"], ["insert a row"]], seed=0, workers=2, lo_python="/fake/python")
 
     assert worker_rc == 0
     assert len(records) == 2
@@ -323,31 +250,11 @@ def test_run_sequences_reaps_stale_worker_dirs_and_uses_shared_worker_prefix(
     assert all(parent.name.startswith(f"{pid_prefix}0-") for parent in out_parents)
 
 
-def test_group_failures_picks_shortest_replay_and_summary_cli(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_group_failures_picks_shortest_replay_and_summary_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     records = [
-        SequenceRecord(
-            names=["set a cell", "add a comment"],
-            failures=[{"check": "undo", "action": "add a comment", "details": "two steps"}],
-            seconds=1.0,
-            skipped=[],
-            seed=0,
-        ),
-        SequenceRecord(
-            names=["add a comment"],
-            failures=[{"check": "undo", "action": "add a comment", "details": "two steps"}],
-            seconds=0.5,
-            skipped=[],
-            seed=0,
-        ),
-        SequenceRecord(
-            names=["insert a row", "delete a row"],
-            failures=[{"check": "save", "action": "delete a row", "details": ".docx diff"}],
-            seconds=0.8,
-            skipped=[],
-            seed=42,
-        ),
+        SequenceRecord(names=["set a cell", "add a comment"], failures=[{"check": "undo", "action": "add a comment", "details": "two steps"}], seconds=1.0, skipped=[], seed=0),
+        SequenceRecord(names=["add a comment"], failures=[{"check": "undo", "action": "add a comment", "details": "two steps"}], seconds=0.5, skipped=[], seed=0),
+        SequenceRecord(names=["insert a row", "delete a row"], failures=[{"check": "save", "action": "delete a row", "details": ".docx diff"}], seconds=0.8, skipped=[], seed=42),
     ]
     groups = group_failures(records)
     assert len(groups) == 2
@@ -359,12 +266,8 @@ def test_group_failures_picks_shortest_replay_and_summary_cli(
     assert groups[1].shortest_names == ("insert a row", "delete a row")
     assert groups[1].shortest_seed == 42
 
-    assert replay_command(["set a cell", "insert a row"]) == (
-        'python tests/edit_checks/run.py --actions "set a cell,insert a row"'
-    )
-    assert replay_command(["insert a row", "delete a row"], seed=42) == (
-        'python tests/edit_checks/run.py --actions "insert a row,delete a row" --seed 42'
-    )
+    assert replay_command(["set a cell", "insert a row"]) == ('python tests/edit_checks/run.py --actions "set a cell,insert a row"')
+    assert replay_command(["insert a row", "delete a row"], seed=42) == ('python tests/edit_checks/run.py --actions "insert a row,delete a row" --seed 42')
 
     jsonl_path = tmp_path / "run.jsonl"
     write_jsonl(jsonl_path, records)
@@ -372,15 +275,8 @@ def test_group_failures_picks_shortest_replay_and_summary_cli(
     assert rc == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 2
-    assert lines[0] == (
-        'undo | add a comment | 2x | python tests/edit_checks/run.py --actions "add a comment"'
-    )
-    assert lines[1] == (
-        'save | delete a row | 1x | python tests/edit_checks/run.py --actions "insert a row,delete a row" --seed 42'
-    )
+    assert lines[0] == ('undo | add a comment | 2x | python tests/edit_checks/run.py --actions "add a comment"')
+    assert lines[1] == ('save | delete a row | 1x | python tests/edit_checks/run.py --actions "insert a row,delete a row" --seed 42')
 
-    clean_summary = format_summary([
-        SequenceRecord(names=["set a cell"], failures=[], seconds=0.4, skipped=[]),
-        SequenceRecord(names=["delete the table", "set a cell"], failures=[], seconds=0.4, skipped=["set a cell"]),
-    ])
+    clean_summary = format_summary([SequenceRecord(names=["set a cell"], failures=[], seconds=0.4, skipped=[]), SequenceRecord(names=["delete the table", "set a cell"], failures=[], seconds=0.4, skipped=["set a cell"])])
     assert clean_summary == "No failures (2 sequence(s), 1 skipped by rule)."

@@ -11,15 +11,7 @@ import pytest
 from plugin.writer.locale.grammar_settings import detect_language_mode, engine_settings_changed
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param(True, "llm", id="legacy_bool_true"),
-        pytest.param(False, "off", id="legacy_bool_false"),
-        pytest.param("langdetect", "langdetect", id="string_langdetect"),
-        pytest.param("off", "off", id="string_off"),
-    ],
-)
+@pytest.mark.parametrize("value, expected", [pytest.param(True, "llm", id="legacy_bool_true"), pytest.param(False, "off", id="legacy_bool_false"), pytest.param("langdetect", "langdetect", id="string_langdetect"), pytest.param("off", "off", id="string_off")])
 def test_detect_language_mode(value: object, expected: str) -> None:
     from plugin.framework import config
 
@@ -50,9 +42,7 @@ def test_detect_language_mode(value: object, expected: str) -> None:
         pytest.param(set(), "llm", {}, "https://api.openai.com", False, id="empty_keys"),
     ],
 )
-def test_engine_settings_changed(
-    keys: set[str], active_provider: str, grammar_map: dict[str, str], endpoint: str, expected: bool
-) -> None:
+def test_engine_settings_changed(keys: set[str], active_provider: str, grammar_map: dict[str, str], endpoint: str, expected: bool) -> None:
     from plugin.framework import config
     from plugin.writer.locale import grammar_settings
 

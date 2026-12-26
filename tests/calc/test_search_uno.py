@@ -16,10 +16,7 @@ from plugin.tests.testing_utils import execute_calc_tool as _execute_calc_tool, 
 @with_native_doc("calc")
 def test_calc_search_and_replace(ctx, doc):
     # Write some data
-    _execute_calc_tool(doc, ctx, "write_range", {"range": "A20:B21", "values": [
-        ["AppleUnique", "BananaUnique"],
-        ["CherryUnique", "DateUnique"]
-    ]})
+    _execute_calc_tool(doc, ctx, "write_range", {"range": "A20:B21", "values": [["AppleUnique", "BananaUnique"], ["CherryUnique", "DateUnique"]]})
 
     # 1. Search for "BananaUnique"
     res_search = _execute_calc_tool(doc, ctx, "search_cells", {"pattern": "BananaUnique"})
@@ -40,6 +37,7 @@ def test_calc_search_and_replace(ctx, doc):
     assert len(matches_after) == 1, f"Expected 1 match for BlueberryUnique, found {len(matches_after)}"
     assert matches_after[0].get("cell") == "B20", f"Expected BlueberryUnique at B20, got {matches_after[0].get('cell')}"
 
+
 @native_test
 @with_native_doc("calc")
 def test_calc_search_replace_hidden_sheets(ctx, doc):
@@ -54,6 +52,7 @@ def test_calc_search_replace_hidden_sheets(ctx, doc):
     res_replace = _execute_calc_tool(doc, ctx, "replace_cells", {"search": "HiddenData", "replace": "ExposedData", "all_sheets": True})
     assert res_replace.get("status") == "ok"
     assert res_replace.get("replacements") == 0, f"Expected 0 replacements on hidden sheet, got {res_replace.get('replacements')}"
+
 
 @native_test
 @with_native_doc("calc")

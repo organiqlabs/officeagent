@@ -63,10 +63,7 @@ def _setup(ctx):
     from plugin.framework.url_utils import normalize_endpoint_url
 
     ep_key = normalize_endpoint_url(get_current_endpoint())
-    save({
-        "doc.grammar_proofreader_enabled": "llm",
-        "doc.grammar_proofreader_model": {ep_key: ""},
-    })
+    save({"doc.grammar_proofreader_enabled": "llm", "doc.grammar_proofreader_model": {ep_key: ""}})
     # Open every document now, before any chat deck is shown. Loading a component
     # over URP after a deck exists can block the bridge (see open_calc_document in
     # sidebar_test_hooks); scenes then only switch windows.
@@ -297,12 +294,7 @@ def test_scene5_web_research(ctx):
 
     save({"text_model": CHAT_MODEL})
     doc = _open(ctx, REPORT)
-    _ask(
-        ctx,
-        doc,
-        "Search the web and add two sentences of market context on office electronics demand to the Outlook section, with sources.",
-        timeout=360.0,
-    )
+    _ask(ctx, doc, "Search the web and add two sentences of market context on office electronics demand to the Outlook section, with sources.", timeout=360.0)
 
 
 @native_test
@@ -335,12 +327,7 @@ def test_scene8_peer_chat(ctx):
     _chat(ctx, calc, "calc")  # the peer needs a live sidebar to receive the request
     time.sleep(1.0)
     doc = _open(ctx, REPORT)
-    controls = _ask(
-        ctx,
-        doc,
-        "Ask the open Sales_Data spreadsheet for total revenue by customer type, then add a sentence with the top segment to the Outlook section.",
-        timeout=240.0,
-    )
+    controls = _ask(ctx, doc, "Ask the open Sales_Data spreadsheet for total revenue by customer type, then add a sentence with the top segment to the Outlook section.", timeout=240.0)
     # The reply is a follow-up turn once Calc's agent finishes (docs/chat/peer-messaging.md).
     _say("waiting for the spreadsheet agent's reply")
     assert _wait_for_text(controls, "[Peer result from:", timeout=300.0), "no peer reply arrived"
@@ -356,13 +343,7 @@ def test_scene9_python_formula(ctx):
 
     save({"text_model": CHAT_MODEL})
     calc = _open(ctx, CALC)
-    _ask(
-        ctx,
-        calc,
-        "On the Sales_Analytics sheet, in the first empty row below the metrics, add a labeled =PY() formula that returns total revenue by region, largest first.",
-        doc_type="calc",
-        timeout=240.0,
-    )
+    _ask(ctx, calc, "On the Sales_Analytics sheet, in the first empty row below the metrics, add a labeled =PY() formula that returns total revenue by region, largest first.", doc_type="calc", timeout=240.0)
 
 
 @native_test

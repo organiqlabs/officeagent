@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for image_get tool-list gating by text model vision capability."""
+
 from typing import Any
 from unittest.mock import patch
 
@@ -47,21 +48,10 @@ def _openai_names() -> list[str]:
 
 
 def _patch(vision):
-    return (
-        patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=vision),
-        patch("plugin.framework.client.model_fetcher.get_text_model", return_value="m"),
-        patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="e"),
-    )
+    return (patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=vision), patch("plugin.framework.client.model_fetcher.get_text_model", return_value="m"), patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="e"))
 
 
-@pytest.mark.parametrize(
-    ("vision", "expect_get_image"),
-    [
-        pytest.param(True, True, id="vision_supported"),
-        pytest.param(None, True, id="vision_unknown"),
-        pytest.param(False, False, id="text_only"),
-    ],
-)
+@pytest.mark.parametrize(("vision", "expect_get_image"), [pytest.param(True, True, id="vision_supported"), pytest.param(None, True, id="vision_unknown"), pytest.param(False, False, id="text_only")])
 def test_get_image_gating_by_vision_support(vision: bool | None, expect_get_image: bool) -> None:
     p1, p2, p3 = _patch(vision)
     with p1, p2, p3:
@@ -71,9 +61,7 @@ def test_get_image_gating_by_vision_support(vision: bool | None, expect_get_imag
 
 
 def test_exceptions_not_swallowed():
-    with patch("plugin.framework.client.model_fetcher.has_native_vision", side_effect=RuntimeError("boom")), \
-         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="m"), \
-         patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="e"):
+    with patch("plugin.framework.client.model_fetcher.has_native_vision", side_effect=RuntimeError("boom")), patch("plugin.framework.client.model_fetcher.get_text_model", return_value="m"), patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="e"):
         with pytest.raises(RuntimeError, match="boom"):
             _openai_names()
 
@@ -86,14 +74,16 @@ def test_uncatalogued_gemini_flash_keeps_get_image_without_catalog_get():
     for key in list(mf._catalog_memos):
         if "openrouter.ai" in key:
             mf._catalog_memos.pop(key, None)
-    with patch("plugin.framework.client.requests.sync_request") as sync, \
-         patch("plugin.framework.client.model_fetcher.get_config", return_value={}), \
-         patch("plugin.framework.client.model_fetcher.save"), \
-         patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="google/gemini-3.8-flash"), \
-         patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.queue_executor.main.is_current", return_value=True), \
-         patch("plugin.framework.client.model_fetcher.run_in_background") as bg:
+    with (
+        patch("plugin.framework.client.requests.sync_request") as sync,
+        patch("plugin.framework.client.model_fetcher.get_config", return_value={}),
+        patch("plugin.framework.client.model_fetcher.save"),
+        patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+        patch("plugin.framework.client.model_fetcher.get_text_model", return_value="google/gemini-3.8-flash"),
+        patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+        patch("plugin.framework.client.model_fetcher.run_in_background") as bg,
+    ):
         names = _openai_names()
         sync.assert_not_called()
         bg.assert_called_once()
@@ -105,13 +95,15 @@ def test_catalogued_text_only_model_drops_get_image_without_fetch():
 
     # Groq has no live vision API, so the catalog row is the answer.
     mf._catalog_memos.clear()
-    with patch("plugin.framework.client.model_fetcher.fetch_available_models") as fetch, \
-         patch("plugin.framework.client.model_fetcher.get_config", return_value={}), \
-         patch("plugin.framework.client.model_fetcher.get_model_capability", return_value=ModelCapability.CHAT | ModelCapability.TOOLS), \
-         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="synthetic/text-only"), \
-         patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://api.groq.com/openai"), \
-         patch("plugin.framework.queue_executor.main.is_current", return_value=True), \
-         patch("plugin.framework.client.model_fetcher.run_in_background"):
+    with (
+        patch("plugin.framework.client.model_fetcher.fetch_available_models") as fetch,
+        patch("plugin.framework.client.model_fetcher.get_config", return_value={}),
+        patch("plugin.framework.client.model_fetcher.get_model_capability", return_value=ModelCapability.CHAT | ModelCapability.TOOLS),
+        patch("plugin.framework.client.model_fetcher.get_text_model", return_value="synthetic/text-only"),
+        patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://api.groq.com/openai"),
+        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+        patch("plugin.framework.client.model_fetcher.run_in_background"),
+    ):
         names = _openai_names()
         fetch.assert_not_called()
     assert "image_get" not in names
@@ -128,10 +120,12 @@ def test_stored_vision_false_drops_get_image_without_fetch():
         return {}
 
     mf._catalog_memos.clear()
-    with patch("plugin.framework.client.model_fetcher.fetch_available_models") as fetch, \
-         patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config), \
-         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="google/gemini-3.8-flash"), \
-         patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"):
+    with (
+        patch("plugin.framework.client.model_fetcher.fetch_available_models") as fetch,
+        patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config),
+        patch("plugin.framework.client.model_fetcher.get_text_model", return_value="google/gemini-3.8-flash"),
+        patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"),
+    ):
         names = _openai_names()
         fetch.assert_not_called()
     assert "image_get" not in names

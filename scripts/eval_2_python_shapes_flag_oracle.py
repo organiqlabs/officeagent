@@ -49,6 +49,7 @@ Usage:
   .venv/bin/python scripts/eval_2_python_shapes_flag_oracle.py path/to/runs/<stamp>/
   .venv/bin/python scripts/eval_2_headed.py --task python-shapes-flag --score path/to/runs/<stamp>/
 """
+
 from __future__ import annotations
 
 import argparse
@@ -72,14 +73,7 @@ _DRAW_POINTS = f"{{{_DRAW_NS}}}points"
 
 # Drawing pieces that can be stripes or stars. Frames / lines / connectors
 # are text boxes and rules, not flag geometry.
-_SHAPE_LOCALS = frozenset({
-    "rect",
-    "custom-shape",
-    "ellipse",
-    "circle",
-    "polygon",
-    "regular-polygon",
-})
+_SHAPE_LOCALS = frozenset({"rect", "custom-shape", "ellipse", "circle", "polygon", "regular-polygon"})
 _RECT_TYPES = frozenset({"rectangle", "rect", "round-rectangle", "roundrect"})
 
 # Hard geometry: a page-scale striped field. An earlier headed pass was
@@ -105,80 +99,34 @@ _ODF_THUMBNAIL = "Thumbnails/thumbnail.png"
 PREVIEW_PNG_NAME = "preview.png"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
-_PREFERRED_ODT = (
-    PYTHON_SHAPES_STAMP_ODT,
-    PYTHON_SHAPES_ODT_NAME,
-)
+_PREFERRED_ODT = (PYTHON_SHAPES_STAMP_ODT, PYTHON_SHAPES_ODT_NAME)
 
-_LENGTH_RE = re.compile(
-    r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(cm|mm|in|pt|pc|px)?$",
-    re.IGNORECASE,
-)
+_LENGTH_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(cm|mm|in|pt|pc|px)?$", re.IGNORECASE)
 # HMM is 1/100 mm. Unitless values are already HMM (UNO Size). Writer
 # saves usually carry a unit; inches are what storeToURL wrote in probe.
-_HMM_PER_UNIT = {
-    "mm": 100.0,
-    "cm": 1000.0,
-    "in": 2540.0,
-    "pt": 2540.0 / 72.0,
-    "pc": 2540.0 / 6.0,
-    "px": 2540.0 / 96.0,
-    "": 1.0,
-}
+_HMM_PER_UNIT = {"mm": 100.0, "cm": 1000.0, "in": 2540.0, "pt": 2540.0 / 72.0, "pc": 2540.0 / 6.0, "px": 2540.0 / 96.0, "": 1.0}
 
 _LOOP_START_RE = re.compile(r"Tool-calling loop START \(max (\d+) rounds\)")
 # plugin/chatbot/tool_loop.py log.debug — 0-based outer chat rounds.
 _LOOP_ROUND_RE = re.compile(r"Tool loop round (\d+):")
 _TOOL_CALL_RE = re.compile(r"Tool call:\s*([A-Za-z_][\w]*)\((.*)\)\s*$")
-_ACCUM_CALL_RE = re.compile(
-    r'"name"\s*:\s*"([^"]+)"\s*,\s*"arguments"\s*:\s*"((?:\\.|[^"\\])*)"',
-)
-_SMOL_EXEC_RE = re.compile(
-    r"SmolToolAdapter executing (?:async|sync) tool '([^']+)'",
-)
+_ACCUM_CALL_RE = re.compile(r'"name"\s*:\s*"([^"]+)"\s*,\s*"arguments"\s*:\s*"((?:\\.|[^"\\])*)"')
+_SMOL_EXEC_RE = re.compile(r"SmolToolAdapter executing (?:async|sync) tool '([^']+)'")
 _TOOL_ASYNC_RE = re.compile(r"tool-async-([A-Za-z_][\w]*)")
 _SYNC_RESPONSE_MARK = "=== Sync response:"
 # Request few-shot lives on logged ``"content"`` lines. Reasoning is the
 # model's prose, not the call. An arguments line in a sync response does
 # not carry those keys (indent=2 puts them on their own lines). Skipping
 # them keeps the shapes example from counting.
-_PROSE_KEY_RE = re.compile(
-    r"""["'](?:content|reasoning|reasoning_details|refusal)["']\s*:""",
-)
-_SHAPES_DOMAIN_RE = re.compile(
-    r"""["']domains["']\s*:\s*\[[^\]]*["']shapes["']""",
-    re.IGNORECASE,
-)
-_DOMAINS_LIST_RE = re.compile(
-    r"""["']domains["']\s*:\s*\[[^\]]*\]""",
-    re.IGNORECASE,
-)
-_SYNC_SKIP_KEYS = frozenset({
-    "content",
-    "reasoning",
-    "reasoning_details",
-    "refusal",
-})
-_PYTHON_DOMAIN_RE = re.compile(
-    r"""["']domain["']\s*:\s*["']python["']""",
-    re.IGNORECASE,
-)
-_IMAGES_DOMAIN_RE = re.compile(
-    r"""["']domain["']\s*:\s*["']images["']""",
-    re.IGNORECASE,
-)
+_PROSE_KEY_RE = re.compile(r"""["'](?:content|reasoning|reasoning_details|refusal)["']\s*:""")
+_SHAPES_DOMAIN_RE = re.compile(r"""["']domains["']\s*:\s*\[[^\]]*["']shapes["']""", re.IGNORECASE)
+_DOMAINS_LIST_RE = re.compile(r"""["']domains["']\s*:\s*\[[^\]]*\]""", re.IGNORECASE)
+_SYNC_SKIP_KEYS = frozenset({"content", "reasoning", "reasoning_details", "refusal"})
+_PYTHON_DOMAIN_RE = re.compile(r"""["']domain["']\s*:\s*["']python["']""", re.IGNORECASE)
+_IMAGES_DOMAIN_RE = re.compile(r"""["']domain["']\s*:\s*["']images["']""", re.IGNORECASE)
 _STAR_TYPE_RE = re.compile(r"star[-_]?\d*", re.IGNORECASE)
-_IMAGE_TOOL_NAMES = frozenset({
-    "image_generate",
-    "image_insert",
-    "image_download",
-    "image_replace",
-})
-_CREATE_SHAPE_MARKERS = (
-    "create_shape snapshot",
-    "create_shape safe_create",
-    "shape_upsert (create) branch",
-)
+_IMAGE_TOOL_NAMES = frozenset({"image_generate", "image_insert", "image_download", "image_replace"})
+_CREATE_SHAPE_MARKERS = ("create_shape snapshot", "create_shape safe_create", "shape_upsert (create) branch")
 
 
 @dataclass
@@ -359,14 +307,7 @@ def read_writer_flag(path: Path) -> FlagGeometry:
             continue
         if _is_star(local, geom, name, _polygon_points(node)):
             star_shapes += 1
-    return FlagGeometry(
-        shape_count=shape_count,
-        stripe_rects=stripe_rects,
-        star_shapes=star_shapes,
-        max_width_hmm=max_width,
-        grouped=grouped,
-        canton_rects=canton_rects,
-    )
+    return FlagGeometry(shape_count=shape_count, stripe_rects=stripe_rects, star_shapes=star_shapes, max_width_hmm=max_width, grouped=grouped, canton_rects=canton_rects)
 
 
 def _extract_json_object(text: str, start: int) -> tuple[str, int] | None:
@@ -394,7 +335,7 @@ def _extract_json_object(text: str, start: int) -> tuple[str, int] | None:
         elif ch == "}":
             depth -= 1
             if depth == 0:
-                return text[begin:index + 1], begin
+                return text[begin : index + 1], begin
     return None
 
 
@@ -560,7 +501,7 @@ def _upsert_after_dtd(log_text: str, dtd_pos: int) -> bool:
         return False
     saw_venv = False
     saw_upsert = False
-    for line in tail[newline + 1:].splitlines():
+    for line in tail[newline + 1 :].splitlines():
         if _PROSE_KEY_RE.search(line):
             continue
         decoded = _unescape_args(line)
@@ -596,9 +537,7 @@ def _empty_dtd_counts_as_shapes(log_text: str, calls: list[_LoggedCall]) -> bool
     (footnotes-only) does not, even if the prompt few-shot mentions both.
     """
     dtd_pos = _dtd_exec_pos(log_text)
-    has_empty = dtd_pos is not None or any(
-        call.name == "python_delegate_domains" and not call.args.strip() for call in calls
-    )
+    has_empty = dtd_pos is not None or any(call.name == "python_delegate_domains" and not call.args.strip() for call in calls)
     if not has_empty:
         return False
     # Captured arguments win over a nearby shapes mention. Footnotes-only
@@ -639,10 +578,7 @@ def _is_python_delegate(name: str, args: str) -> bool:
     return _PYTHON_DOMAIN_RE.search(_unescape_args(args)) is not None
 
 
-_IMAGES_DOMAINS_RE = re.compile(
-    r"""["']domains["']\s*:\s*\[[^\]]*["']images["']""",
-    re.IGNORECASE,
-)
+_IMAGES_DOMAINS_RE = re.compile(r"""["']domains["']\s*:\s*\[[^\]]*["']images["']""", re.IGNORECASE)
 
 
 def _is_images_path(name: str, args: str) -> bool:
@@ -692,15 +628,7 @@ def parse_path_evidence(log_text: str) -> PathEvidence:
         delegate_shapes = True
     if any(marker in text for marker in _CREATE_SHAPE_MARKERS):
         script_placement = True
-    return PathEvidence(
-        python_domain=python_domain,
-        delegate_shapes=delegate_shapes,
-        run_venv=run_venv,
-        llm_shape_upsert=llm_shape_upsert,
-        images_path=images_path,
-        script_placement=script_placement,
-        shape_group_call=shape_group_call,
-    )
+    return PathEvidence(python_domain=python_domain, delegate_shapes=delegate_shapes, run_venv=run_venv, llm_shape_upsert=llm_shape_upsert, images_path=images_path, script_placement=script_placement, shape_group_call=shape_group_call)
 
 
 def evidence_from_eval_trace(trace: list[dict[str, object]] | None) -> PathEvidence:
@@ -737,15 +665,7 @@ def evidence_from_eval_trace(trace: list[dict[str, object]] | None) -> PathEvide
             images_path = True
         if name == "shape_group" or "wa.shape.group" in decoded:
             shape_group_call = True
-    return PathEvidence(
-        python_domain=python_domain,
-        delegate_shapes=delegate_shapes,
-        run_venv=run_venv,
-        llm_shape_upsert=llm_shape_upsert,
-        images_path=images_path,
-        script_placement=script_placement,
-        shape_group_call=shape_group_call,
-    )
+    return PathEvidence(python_domain=python_domain, delegate_shapes=delegate_shapes, run_venv=run_venv, llm_shape_upsert=llm_shape_upsert, images_path=images_path, script_placement=script_placement, shape_group_call=shape_group_call)
 
 
 def parse_tool_rounds(log_text: str) -> tuple[int | None, int | None]:
@@ -764,7 +684,7 @@ def parse_tool_rounds(log_text: str) -> tuple[int | None, int | None]:
         return used, None
     last = starts[-1]
     budget = int(last.group(1))
-    indexes = [int(match.group(1)) for match in _LOOP_ROUND_RE.finditer(log_text[last.end():])]
+    indexes = [int(match.group(1)) for match in _LOOP_ROUND_RE.finditer(log_text[last.end() :])]
     used = (max(indexes) + 1) if indexes else None
     return used, budget
 
@@ -778,10 +698,7 @@ def extract_preview_png(doc: Path) -> Path | None:
     """
     try:
         with zipfile.ZipFile(doc) as zf:
-            match = next(
-                (name for name in zf.namelist() if name.replace("\\", "/").lower() == _ODF_THUMBNAIL.lower()),
-                None,
-            )
+            match = next((name for name in zf.namelist() if name.replace("\\", "/").lower() == _ODF_THUMBNAIL.lower()), None)
             if match is None:
                 return None
             data = zf.read(match)
@@ -805,13 +722,7 @@ def quality_partial(failures: list[str], soft: list[str]) -> float:
     return round(max(0.0, 1.0 - used / denom), 4)
 
 
-def score_flag(
-    geometry: FlagGeometry | None,
-    evidence: PathEvidence,
-    *,
-    geometry_error: str | None = None,
-    log_missing: bool = False,
-) -> OracleResult:
+def score_flag(geometry: FlagGeometry | None, evidence: PathEvidence, *, geometry_error: str | None = None, log_missing: bool = False) -> OracleResult:
     """Hard gate: path + page-scale stripes. Stars are soft, not a fail."""
     failures: list[str] = []
     geom = geometry or FlagGeometry(0, 0, 0, 0, False)
@@ -841,32 +752,18 @@ def score_flag(
         if geom.shape_count == 0:
             failures.append("blank page (no drawing shapes)")
         elif geom.stripe_rects < MIN_STRIPE_RECTS:
-            failures.append(
-                f"stripe-like rects {geom.stripe_rects} < {MIN_STRIPE_RECTS} "
-                f"(width/height >= {STRIPE_MIN_ASPECT:g}; need a page-scale striped field)"
-            )
+            failures.append(f"stripe-like rects {geom.stripe_rects} < {MIN_STRIPE_RECTS} (width/height >= {STRIPE_MIN_ASPECT:g}; need a page-scale striped field)")
         if geom.max_width_hmm < MIN_MAX_WIDTH_HMM:
-            failures.append(
-                f"max width {geom.max_width_hmm} HMM < {MIN_MAX_WIDTH_HMM} "
-                "(speck; page-scale flag is about 10000–20000 HMM, not ~1900)"
-            )
+            failures.append(f"max width {geom.max_width_hmm} HMM < {MIN_MAX_WIDTH_HMM} (speck; page-scale flag is about 10000–20000 HMM, not ~1900)")
     # Soft only when the flag is actually attempted at page scale. A blank
     # or speck already failed; do not also ding its stars.
     soft: list[str] = []
-    page_scale_stripes = (
-        geometry_error is None
-        and geom.stripe_rects >= MIN_STRIPE_RECTS
-        and geom.max_width_hmm >= MIN_MAX_WIDTH_HMM
-    )
+    page_scale_stripes = geometry_error is None and geom.stripe_rects >= MIN_STRIPE_RECTS and geom.max_width_hmm >= MIN_MAX_WIDTH_HMM
     if page_scale_stripes and geom.star_shapes < SOFT_STAR_FIELD:
         canton = ""
         if geom.canton_rects:
             canton = f"; canton-like rects {geom.canton_rects}"
-        soft.append(
-            f"star-like shapes {geom.star_shapes} < {SOFT_STAR_FIELD}{canton} "
-            "(soft: messy or under-counted stars still pass; "
-            "gpt-oss-20b almost-flag is the matrix floor, not a 50-star canton)"
-        )
+        soft.append(f"star-like shapes {geom.star_shapes} < {SOFT_STAR_FIELD}{canton} (soft: messy or under-counted stars still pass; gpt-oss-20b almost-flag is the matrix floor, not a 50-star canton)")
     bonuses: list[str] = []
     grouped = geom.grouped or evidence.shape_group_call
     if grouped:
@@ -911,14 +808,8 @@ def resolve_flag_artifact(artifact: Path) -> tuple[Path | None, Path | None]:
     """Pick the Writer ``.odt`` and sibling debug log from a file or run dir."""
     artifact = artifact.expanduser()
     if artifact.is_dir():
-        untitled = sorted(
-            path for path in artifact.glob("*.odt") if path.name.lower().startswith("untitled")
-        )
-        doc = _first_existing(
-            *[artifact / name for name in _PREFERRED_ODT],
-            *untitled,
-            *sorted(artifact.glob("*.odt")),
-        )
+        untitled = sorted(path for path in artifact.glob("*.odt") if path.name.lower().startswith("untitled"))
+        doc = _first_existing(*[artifact / name for name in _PREFERRED_ODT], *untitled, *sorted(artifact.glob("*.odt")))
         log_path = artifact / DEBUG_LOG_FILENAME
         return doc, (log_path if log_path.is_file() else None)
     if artifact.name == DEBUG_LOG_FILENAME:
@@ -953,12 +844,7 @@ def score_artifact(path: Path | str) -> OracleResult:
             log_missing = True
             log_text = ""
     evidence = parse_path_evidence(log_text)
-    result = score_flag(
-        geometry,
-        evidence,
-        geometry_error=geometry_error,
-        log_missing=log_missing,
-    )
+    result = score_flag(geometry, evidence, geometry_error=geometry_error, log_missing=log_missing)
     # Recorded after the hard gate so a round count cannot add a failure.
     used, budget = parse_tool_rounds(log_text)
     result.tool_rounds_used = used
@@ -973,24 +859,9 @@ def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
     lines = [
         status,
-        (
-            f"  shapes: {result.shape_count}  stripes: {result.stripe_rects}  "
-            f"stars: {result.star_shapes}  canton_rects: {result.canton_rects}  "
-            f"max_width_hmm: {result.max_width_hmm}  "
-            f"grouped: {'yes' if result.grouped else 'no'}"
-        ),
-        (
-            f"  path: python={_yn(result.python_domain)}  "
-            f"delegate_shapes={_yn(result.delegate_shapes)}  "
-            f"run_venv={_yn(result.run_venv)}  "
-            f"hard: {len(result.failures)}/{result.checks} failed  "
-            f"partial: {result.partial_score:.3f}"
-        ),
-        (
-            "  tool_rounds: "
-            f"{_rounds_label(result.tool_rounds_used, result.tool_rounds_budget)} "
-            "(recorded, not scored)"
-        ),
+        (f"  shapes: {result.shape_count}  stripes: {result.stripe_rects}  stars: {result.star_shapes}  canton_rects: {result.canton_rects}  max_width_hmm: {result.max_width_hmm}  grouped: {'yes' if result.grouped else 'no'}"),
+        (f"  path: python={_yn(result.python_domain)}  delegate_shapes={_yn(result.delegate_shapes)}  run_venv={_yn(result.run_venv)}  hard: {len(result.failures)}/{result.checks} failed  partial: {result.partial_score:.3f}"),
+        (f"  tool_rounds: {_rounds_label(result.tool_rounds_used, result.tool_rounds_budget)} (recorded, not scored)"),
         f"  preview: {result.preview_png or 'none'}",
     ]
     for item in result.bonuses:
@@ -1016,11 +887,7 @@ def _rounds_label(used: int | None, budget: int | None) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "artifact",
-        type=Path,
-        help="Saved Writer .odt, writeragent_debug.log, or run directory",
-    )
+    parser.add_argument("artifact", type=Path, help="Saved Writer .odt, writeragent_debug.log, or run directory")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args(argv)
     result = score_artifact(args.artifact)

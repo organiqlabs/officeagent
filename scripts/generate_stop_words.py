@@ -4,6 +4,7 @@
 Usage (repo root):
   python scripts/generate_stop_words.py
 """
+
 from __future__ import annotations
 
 import json
@@ -101,17 +102,7 @@ def main() -> None:
     for lang in langs:
         chunk = ", ".join(repr(w) for w in data[lang])
         lines.append(f'    "{lang}": frozenset({{{chunk}}}),')
-    lines.extend([
-        "}",
-        "",
-        "_EMPTY: frozenset[str] = frozenset()",
-        "",
-        "",
-        "def stop_words_for_snowball(snowball_lang: str) -> frozenset[str]:",
-        '    """Return stop words for a Snowball algorithm name, or empty."""',
-        "    return STOP_WORDS.get(snowball_lang, _EMPTY)",
-        "",
-    ])
+    lines.extend(["}", "", "_EMPTY: frozenset[str] = frozenset()", "", "", "def stop_words_for_snowball(snowball_lang: str) -> frozenset[str]:", '    """Return stop words for a Snowball algorithm name, or empty."""', "    return STOP_WORDS.get(snowball_lang, _EMPTY)", ""])
 
     out_path = os.path.join(_repo_root(), "plugin", "writer", "locale", "stop_words.py")
     with open(out_path, "w", encoding="utf-8") as f:

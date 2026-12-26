@@ -47,13 +47,7 @@ from typing import Any, TypedDict
 
 from plugin.framework.errors import ConfigError, format_error_payload
 from plugin.framework.json_utils import safe_json_loads
-from plugin.framework.log_redaction import (
-    LOG_REDACT_SECRET_PLACEHOLDER,
-    RedactingFormatter,
-    is_secret_key,
-    redact_url_credentials_in_text,
-    strip_url_credentials,
-)
+from plugin.framework.log_redaction import LOG_REDACT_SECRET_PLACEHOLDER, RedactingFormatter, is_secret_key, redact_url_credentials_in_text, strip_url_credentials
 from plugin.framework.process_global import process_global
 from plugin.framework import config
 
@@ -73,14 +67,7 @@ def _create_logging_shared() -> _LoggingShared:
         "debug_log_path": None,
         "enable_agent_log": False,
         "init_lock": threading.Lock(),
-        "activity": {
-            "phase": "",
-            "round_num": -1,
-            "tool_name": None,
-            "last_activity": 0.0,
-            "waiting_for_user": False,
-            "status_control": None,
-        },
+        "activity": {"phase": "", "round_num": -1, "tool_name": None, "last_activity": 0.0, "waiting_for_user": False, "status_control": None},
         "activity_lock": threading.Lock(),
         "hung_shown": False,
         "stacks_dumped": False,
@@ -477,6 +464,7 @@ def init_logging(ctx: Any | None = None) -> None:
 
 def _install_global_exception_hooks() -> None:
     """Install sys.excepthook and threading.excepthook to log unhandled exceptions."""
+
     def _install() -> bool:
         _original_excepthook = sys.excepthook
 
@@ -503,11 +491,7 @@ def _install_global_exception_hooks() -> None:
 
         def _writeragent_threading_excepthook(args: Any) -> None:
             try:
-                msg = "Unhandled exception in thread %s: %s\n%s" % (
-                    args.thread,
-                    args.exc_type,
-                    "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)),
-                )
+                msg = "Unhandled exception in thread %s: %s\n%s" % (args.thread, args.exc_type, "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
                 try:
                     payload = format_error_payload(args.exc_value)
                     msg += f"\nPayload context: {payload.get('details', {})}"

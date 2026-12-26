@@ -8,6 +8,7 @@ from plugin.framework.client.anthropic_shim import AnthropicShim, _parse_tool_in
 from plugin.framework.client.shim_helpers import snapshot_text
 from plugin.framework.errors import NetworkError
 
+
 def test_anthropic_shim_tool_parsing():
     # Empty/whitespace args become {}
     assert _parse_tool_input("") == {}
@@ -15,7 +16,8 @@ def test_anthropic_shim_tool_parsing():
 
     # Bad JSON is omitted. {} would look like a successful no-arg call.
     assert _parse_tool_input("{bad json") is None
-    assert _parse_tool_input("[\"not an object\"]") is None
+    assert _parse_tool_input('["not an object"]') is None
+
 
 class _DummyClientBase:
     config: dict[str, Any] = {}
@@ -39,26 +41,18 @@ def test_anthropic_shim_build_chat():
 
     # temperature clamping & output_config
     messages = [{"role": "user", "content": "hi"}]
-    method, path, body, headers = shim.build_chat_request(
-        messages, 100, 1.5, None, False, "claude-3-7-sonnet-20250219", None,
-        {"reasoning": {"effort": "minimal"}}
-    )
+    method, path, body, headers = shim.build_chat_request(messages, 100, 1.5, None, False, "claude-3-7-sonnet-20250219", None, {"reasoning": {"effort": "minimal"}})
     data = json.loads(body)
     assert data["temperature"] == 1.0  # clamped from 1.5
     assert data["output_config"] == {"effort": "low"}
 
     # dropped tools and orphan result
     messages2 = [
-        {"role": "assistant", "content": "", "tool_calls": [
-            {"id": "good1", "function": {"name": "f1", "arguments": "{}"}},
-            {"id": "bad1", "function": {"name": "f2", "arguments": "{bad"}},
-        ]},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "good1", "function": {"name": "f1", "arguments": "{}"}}, {"id": "bad1", "function": {"name": "f2", "arguments": "{bad"}}]},
         {"role": "tool", "tool_call_id": "good1", "content": "good result"},
-        {"role": "tool", "tool_call_id": "bad1", "content": "orphan result"}
+        {"role": "tool", "tool_call_id": "bad1", "content": "orphan result"},
     ]
-    method, path, body, headers = shim.build_chat_request(
-        messages2, 100, None, None, False, "claude-3-5-sonnet", None, None
-    )
+    method, path, body, headers = shim.build_chat_request(messages2, 100, None, None, False, "claude-3-5-sonnet", None, None)
     data = json.loads(body)
     msg_list = data["messages"]
 
@@ -73,6 +67,7 @@ def test_anthropic_shim_build_chat():
     assert user_msg["role"] == "user"
     assert len(user_msg["content"]) == 1
     assert user_msg["content"][0]["tool_use_id"] == "good1"
+
 
 def test_anthropic_shim_stream_state():
     shim = AnthropicShim(_DummyClientBase())
@@ -98,41 +93,31 @@ def test_anthropic_shim_skipped_tool_calls():
     shim = AnthropicShim(_DummyClientBase())
 
     messages = [
-        {"role": "assistant", "content": "", "tool_calls": [
-            {"id": "good1", "function": {"name": "func_good", "arguments": '{"x": 1}'}},
-            {"id": "bad_no_args", "function": {"name": "func_no_args"}},
-            {"id": "bad_json", "function": {"name": "func_bad_json", "arguments": "{invalid json"}},
-            {"id": "bad_name_none", "function": {"name": None, "arguments": "{}"}},
-            {"id": "bad_name_empty", "function": {"name": "", "arguments": "{}"}},
-            {"id": "", "function": {"name": "func_empty_id", "arguments": "{}"}},
-            "not-a-dict",
-        ]},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {"id": "good1", "function": {"name": "func_good", "arguments": '{"x": 1}'}},
+                {"id": "bad_no_args", "function": {"name": "func_no_args"}},
+                {"id": "bad_json", "function": {"name": "func_bad_json", "arguments": "{invalid json"}},
+                {"id": "bad_name_none", "function": {"name": None, "arguments": "{}"}},
+                {"id": "bad_name_empty", "function": {"name": "", "arguments": "{}"}},
+                {"id": "", "function": {"name": "func_empty_id", "arguments": "{}"}},
+                "not-a-dict",
+            ],
+        },
         {"role": "tool", "tool_call_id": "good1", "content": "result good"},
         {"role": "tool", "tool_call_id": "bad_no_args", "content": "result no args"},
         {"role": "tool", "tool_call_id": "bad_json", "content": "result bad json"},
         {"role": "tool", "tool_call_id": "bad_name_none", "content": "result name none"},
         {"role": "tool", "tool_call_id": "bad_name_empty", "content": "result name empty"},
     ]
-    _, _, body, _ = shim.build_chat_request(
-        messages, 100, None, None, False, "claude-3-5-sonnet", None, None
-    )
+    _, _, body, _ = shim.build_chat_request(messages, 100, None, None, False, "claude-3-5-sonnet", None, None)
     data = json.loads(body)
     msg_list = data["messages"]
 
-    emitted_tool_use_ids = {
-        block["id"]
-        for msg in msg_list
-        if msg.get("role") == "assistant"
-        for block in msg.get("content", [])
-        if isinstance(block, dict) and block.get("type") == "tool_use"
-    }
-    emitted_tool_result_ids = [
-        block["tool_use_id"]
-        for msg in msg_list
-        if msg.get("role") == "user"
-        for block in msg.get("content", [])
-        if isinstance(block, dict) and block.get("type") == "tool_result"
-    ]
+    emitted_tool_use_ids = {block["id"] for msg in msg_list if msg.get("role") == "assistant" for block in msg.get("content", []) if isinstance(block, dict) and block.get("type") == "tool_use"}
+    emitted_tool_result_ids = [block["tool_use_id"] for msg in msg_list if msg.get("role") == "user" for block in msg.get("content", []) if isinstance(block, dict) and block.get("type") == "tool_result"]
 
     # Only valid tool call is emitted
     assert emitted_tool_use_ids == {"good1"}
@@ -160,40 +145,22 @@ def test_tool_result_name_is_not_a_tool_use_id():
     """A tool name used to be sent as tool_use_id and Anthropic returned 400."""
     shim = _shim()
     messages = [
-        {"role": "assistant", "content": "", "tool_calls": [
-            {"function": {"name": "search", "arguments": "{}"}},
-            {"id": "good1", "function": {"name": "f1", "arguments": "{}"}},
-        ]},
+        {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "search", "arguments": "{}"}}, {"id": "good1", "function": {"name": "f1", "arguments": "{}"}}]},
         {"role": "tool", "name": "search", "content": "named result"},
         {"role": "tool", "content": "no id"},
         {"role": "tool", "tool_call_id": "good1", "content": "ok"},
     ]
-    _method, _path, body, _headers = shim.build_chat_request(
-        messages, 100, None, None, False, "claude-sonnet-4-5", None, None
-    )
+    _method, _path, body, _headers = shim.build_chat_request(messages, 100, None, None, False, "claude-sonnet-4-5", None, None)
     msg_list = _message_blocks(body)
-    result_ids = [
-        block["tool_use_id"]
-        for msg in msg_list
-        if msg.get("role") == "user"
-        for block in msg.get("content", [])
-        if isinstance(block, dict) and block.get("type") == "tool_result"
-    ]
+    result_ids = [block["tool_use_id"] for msg in msg_list if msg.get("role") == "user" for block in msg.get("content", []) if isinstance(block, dict) and block.get("type") == "tool_result"]
     assert result_ids == ["good1"]
     assert "search" not in result_ids
 
 
 def test_developer_joins_system_and_unknown_role_is_skipped():
     shim = _shim()
-    messages = [
-        {"role": "system", "content": "sys"},
-        {"role": "developer", "content": "dev line"},
-        {"role": "user", "content": "hi"},
-        {"role": "function", "name": "old", "content": "do not send"},
-    ]
-    _method, _path, body, _headers = shim.build_chat_request(
-        messages, 20, None, None, False, "claude-sonnet-4-5", None, None
-    )
+    messages = [{"role": "system", "content": "sys"}, {"role": "developer", "content": "dev line"}, {"role": "user", "content": "hi"}, {"role": "function", "name": "old", "content": "do not send"}]
+    _method, _path, body, _headers = shim.build_chat_request(messages, 20, None, None, False, "claude-sonnet-4-5", None, None)
     data = json.loads(body)
     assert data["system"] == [{"type": "text", "text": "sys\n\ndev line", "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
     assert data["diagnostics"] == {"previous_message_id": None}
@@ -205,17 +172,18 @@ def test_developer_joins_system_and_unknown_role_is_skipped():
 def test_https_image_url_becomes_anthropic_url_source():
     shim = _shim()
     messages = [
-        {"role": "user", "content": [
-            {"type": "text", "text": "look"},
-            {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}},
-            {"type": "image_url", "image_url": "http://example.com/b.png"},
-            {"type": "image_url", "image_url": {"url": "HTTPS://example.com/c.png"}},
-            {"type": "image_url", "image_url": {"url": "httpx://example.com/d.png"}},
-        ]},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "look"},
+                {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}},
+                {"type": "image_url", "image_url": "http://example.com/b.png"},
+                {"type": "image_url", "image_url": {"url": "HTTPS://example.com/c.png"}},
+                {"type": "image_url", "image_url": {"url": "httpx://example.com/d.png"}},
+            ],
+        }
     ]
-    _method, _path, body, _headers = shim.build_chat_request(
-        messages, 20, None, None, False, "claude-sonnet-4-5", None, None
-    )
+    _method, _path, body, _headers = shim.build_chat_request(messages, 20, None, None, False, "claude-sonnet-4-5", None, None)
     content = _message_blocks(body)[0]["content"]
     assert content == [
         {"type": "text", "text": "look"},
@@ -228,13 +196,9 @@ def test_https_image_url_becomes_anthropic_url_source():
 def test_blank_anthropic_model_raises():
     shim = _shim()
     with pytest.raises(NetworkError, match="model is not set"):
-        shim.build_chat_request(
-            [{"role": "user", "content": "hi"}], 20, None, None, False, "", None, None
-        )
+        shim.build_chat_request([{"role": "user", "content": "hi"}], 20, None, None, False, "", None, None)
     with pytest.raises(NetworkError, match="model is not set"):
-        shim.build_chat_request(
-            [{"role": "user", "content": "hi"}], 20, None, None, False, "   ", None, None
-        )
+        shim.build_chat_request([{"role": "user", "content": "hi"}], 20, None, None, False, "   ", None, None)
 
 
 def test_sync_tool_use_skips_empty_id_and_non_object_input():
@@ -272,18 +236,12 @@ def test_stream_usage_is_normalized_without_summing():
     """message_start nests input tokens. message_delta output_tokens replaces, it does not add."""
     shim = _shim()
     state: dict[str, Any] = {}
-    _content, _reason, _thinking, start = shim.parse_response_chunk(
-        {"type": "message_start", "message": {"usage": {"input_tokens": 25, "output_tokens": 1, "cache_read_input_tokens": 3}}},
-        state,
-    )
+    _content, _reason, _thinking, start = shim.parse_response_chunk({"type": "message_start", "message": {"usage": {"input_tokens": 25, "output_tokens": 1, "cache_read_input_tokens": 3}}}, state)
     assert start["usage"]["prompt_tokens"] == 25
     assert start["usage"]["completion_tokens"] == 1
     assert start["usage"]["cache_read_input_tokens"] == 3
 
-    _content, finish, _thinking, end = shim.parse_response_chunk(
-        {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 15}},
-        state,
-    )
+    _content, finish, _thinking, end = shim.parse_response_chunk({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 15}}, state)
     assert finish == "stop"
     assert end["usage"]["output_tokens"] == 15
     assert end["usage"]["completion_tokens"] == 15
@@ -295,16 +253,10 @@ def test_anthropic_passes_xhigh_and_omits_unknown() -> None:
         pass
 
     shim = AnthropicShim(DummyClientNoConfig())
-    _m, _p, body1, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None,
-        chat_extra={"reasoning": {"effort": "xhigh"}}
-    )
+    _m, _p, body1, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None, chat_extra={"reasoning": {"effort": "xhigh"}})
     assert json.loads(body1).get("output_config") == {"effort": "xhigh"}
 
-    _m, _p, body2, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None,
-        chat_extra={"reasoning": {"effort": "turbo"}}
-    )
+    _m, _p, body2, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None, chat_extra={"reasoning": {"effort": "turbo"}})
     assert "output_config" not in json.loads(body2)
 
 
@@ -313,9 +265,7 @@ def test_anthropic_setting_when_chat_extra_absent() -> None:
         config = {"reasoning_effort": "high"}
 
     shim = AnthropicShim(DummyClientWithConfig())
-    _m, _p, body, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None
-    )
+    _m, _p, body, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None)
     assert json.loads(body).get("output_config") == {"effort": "high"}
 
 
@@ -324,10 +274,7 @@ def test_anthropic_grammar_beats_setting() -> None:
         config = {"reasoning_effort": "high"}
 
     shim = AnthropicShim(DummyClientWithConfig())
-    _m, _p, body, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None,
-        chat_extra={"reasoning": {"effort": "minimal"}}
-    )
+    _m, _p, body, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None, chat_extra={"reasoning": {"effort": "minimal"}})
     assert json.loads(body).get("output_config") == {"effort": "low"}
 
 
@@ -336,9 +283,7 @@ def test_anthropic_unset_omits_output_config() -> None:
         config = {}
 
     shim = AnthropicShim(DummyClientUnset())
-    _m, _p, body, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None
-    )
+    _m, _p, body, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None)
     assert "output_config" not in json.loads(body)
 
 
@@ -348,9 +293,7 @@ def test_anthropic_none_effort_is_logged_not_sent(caplog: pytest.LogCaptureFixtu
 
     shim = AnthropicShim(DummyClientNone())
     with caplog.at_level(logging.WARNING, logger="plugin.framework.client.base_provider_shim"):
-        _m, _p, body, _h = shim.build_chat_request(
-            [{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None
-        )
+        _m, _p, body, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "claude-3-7-sonnet-20250219", None)
     assert "output_config" not in json.loads(body)
     assert len(caplog.records) == 1
     msg = caplog.records[0].getMessage()
@@ -359,9 +302,7 @@ def test_anthropic_none_effort_is_logged_not_sent(caplog: pytest.LogCaptureFixtu
 
 
 def _build_chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    _m, _p, body, _h = _shim().build_chat_request(
-        messages, 100, None, tools, False, "claude-3-5-sonnet", None
-    )
+    _m, _p, body, _h = _shim().build_chat_request(messages, 100, None, tools, False, "claude-3-5-sonnet", None)
     return json.loads(body)
 
 
@@ -371,19 +312,13 @@ def _tool_def(name: str, description: str = "tool") -> dict[str, Any]:
 
 def test_anthropic_tool_loop_prompt_caching_and_merge():
     snap = snapshot_text("Current doc context")
-    data = _build_chat([
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "t1", "function": {"name": "func1", "arguments": "{}"}},
-                {"id": "t2", "function": {"name": "func2", "arguments": "{}"}},
-            ],
-            "reasoning_content": "thinking text that must not become a block",
-        },
-        {"role": "tool", "tool_call_id": "t1", "content": "res1"},
-        {"role": "tool", "tool_call_id": "t2", "content": f"res2\n\n{snap}"},
-    ])
+    data = _build_chat(
+        [
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1", "function": {"name": "func1", "arguments": "{}"}}, {"id": "t2", "function": {"name": "func2", "arguments": "{}"}}], "reasoning_content": "thinking text that must not become a block"},
+            {"role": "tool", "tool_call_id": "t1", "content": "res1"},
+            {"role": "tool", "tool_call_id": "t2", "content": f"res2\n\n{snap}"},
+        ]
+    )
     assert "cache_control" not in data  # No top-level cache_control
 
     converted_messages = data["messages"]
@@ -410,20 +345,14 @@ def test_anthropic_tool_loop_prompt_caching_and_merge():
 def test_anthropic_multi_tool_snapshot_on_first_result_stays_one_user_message():
     """A snapshot on an earlier tool result must not split later tool_results into a second user message."""
     snap = snapshot_text("Current doc context")
-    data = _build_chat([
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "t1", "function": {"name": "func1", "arguments": "{}"}},
-                {"id": "t2", "function": {"name": "func2", "arguments": "{}"}},
-                {"id": "t3", "function": {"name": "func3", "arguments": "{}"}},
-            ],
-        },
-        {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"},
-        {"role": "tool", "tool_call_id": "t2", "content": "res2"},
-        {"role": "tool", "tool_call_id": "t3", "content": "res3"},
-    ])
+    data = _build_chat(
+        [
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1", "function": {"name": "func1", "arguments": "{}"}}, {"id": "t2", "function": {"name": "func2", "arguments": "{}"}}, {"id": "t3", "function": {"name": "func3", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"},
+            {"role": "tool", "tool_call_id": "t2", "content": "res2"},
+            {"role": "tool", "tool_call_id": "t3", "content": "res3"},
+        ]
+    )
     converted = data["messages"]
     assert len(converted) == 2
     assert converted[0]["role"] == "assistant"
@@ -443,22 +372,17 @@ def test_anthropic_multi_tool_snapshot_on_first_result_stays_one_user_message():
 
     # A normal user message after tool results still starts its own user message,
     # and a tool result does not merge into an ordinary user text message.
-    data_follow_up = _build_chat([
-        {"role": "user", "content": [{"type": "text", "text": "Hi"}, {"type": "text", "text": snap}]},
-        {"role": "tool", "tool_call_id": "t0", "content": "res0"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "t1", "function": {"name": "func1", "arguments": "{}"}},
-                {"id": "t2", "function": {"name": "func2", "arguments": "{}"}},
-            ],
-        },
-        {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"},
-        {"role": "tool", "tool_call_id": "t2", "content": "res2"},
-        {"role": "assistant", "content": "Done."},
-        {"role": "user", "content": "Next question"},
-    ])
+    data_follow_up = _build_chat(
+        [
+            {"role": "user", "content": [{"type": "text", "text": "Hi"}, {"type": "text", "text": snap}]},
+            {"role": "tool", "tool_call_id": "t0", "content": "res0"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1", "function": {"name": "func1", "arguments": "{}"}}, {"id": "t2", "function": {"name": "func2", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"},
+            {"role": "tool", "tool_call_id": "t2", "content": "res2"},
+            {"role": "assistant", "content": "Done."},
+            {"role": "user", "content": "Next question"},
+        ]
+    )
     msgs = data_follow_up["messages"]
     assert [m["role"] for m in msgs] == ["user", "user", "assistant", "user", "assistant", "user"]
     assert msgs[0]["content"] == [{"type": "text", "text": "Hi"}, {"type": "text", "text": snap}]
@@ -469,15 +393,7 @@ def test_anthropic_multi_tool_snapshot_on_first_result_stays_one_user_message():
 
 def test_anthropic_user_send_prompt_caching():
     snap = snapshot_text("Document snapshot")
-    data = _build_chat([
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "Please summarize this document."},
-                {"type": "text", "text": snap},
-            ],
-        }
-    ])
+    data = _build_chat([{"role": "user", "content": [{"type": "text", "text": "Please summarize this document."}, {"type": "text", "text": snap}]}])
     assert "cache_control" not in data
 
     parts = data["messages"][0]["content"]
@@ -488,10 +404,7 @@ def test_anthropic_user_send_prompt_caching():
     assert "cache_control" not in parts[1]
 
     # The same user string on a later message list, with no tail, is that same first block without cache_control and without the tail.
-    data_later = _build_chat([
-        {"role": "user", "content": "Please summarize this document."},
-        {"role": "assistant", "content": "Summary"},
-    ])
+    data_later = _build_chat([{"role": "user", "content": "Please summarize this document."}, {"role": "assistant", "content": "Summary"}])
     asst_turn_messages = data_later["messages"]
     assert asst_turn_messages[0]["content"] == [{"type": "text", "text": "Please summarize this document."}]
     assert "cache_control" not in asst_turn_messages[0]["content"][0]
@@ -503,17 +416,13 @@ def test_anthropic_tool_choice():
     messages = [{"role": "user", "content": "hi"}]
 
     # With tools and tool_choice=None, tool_choice is absent, matching today
-    _m, _p, body1, _h = shim.build_chat_request(
-        messages, 100, None, tools, False, "claude-3-5-sonnet", None, tool_choice=None
-    )
+    _m, _p, body1, _h = shim.build_chat_request(messages, 100, None, tools, False, "claude-3-5-sonnet", None, tool_choice=None)
     data1 = json.loads(body1)
     assert "tools" in data1
     assert "tool_choice" not in data1
 
     # With tools and tool_choice="none", body has tools and tool_choice == {"type": "none"}
-    _m, _p, body2, _h = shim.build_chat_request(
-        messages, 100, None, tools, False, "claude-3-5-sonnet", None, tool_choice="none"
-    )
+    _m, _p, body2, _h = shim.build_chat_request(messages, 100, None, tools, False, "claude-3-5-sonnet", None, tool_choice="none")
     data2 = json.loads(body2)
     assert "tools" in data2
     assert data2["tool_choice"] == {"type": "none"}
@@ -526,54 +435,37 @@ def test_parallel_tool_calls_off_sets_disable_parallel_tool_use():
     shim_false = AnthropicShim(_DummyClientBase(config={"parallel_tool_calls": False}))
 
     # Thinking model (claude-sonnet-5-5, default effort) sends disable_parallel_tool_use inside auto tool_choice
-    _m, _p, body_thinking, _h = shim_false.build_chat_request(
-        messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice=None
-    )
+    _m, _p, body_thinking, _h = shim_false.build_chat_request(messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice=None)
     data_thinking = json.loads(body_thinking)
     assert data_thinking["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
     assert "thinking" in data_thinking
 
     # tool_choice="none" wins over disable_parallel_tool_use
-    _m, _p, body_none, _h = shim_false.build_chat_request(
-        messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice="none"
-    )
+    _m, _p, body_none, _h = shim_false.build_chat_request(messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice="none")
     data_none = json.loads(body_none)
     assert data_none["tool_choice"] == {"type": "none"}
 
     # tools=None sends no tool_choice
-    _m, _p, body_no_tools, _h = shim_false.build_chat_request(
-        messages, 100, None, None, False, "claude-sonnet-5-5", None, tool_choice=None
-    )
+    _m, _p, body_no_tools, _h = shim_false.build_chat_request(messages, 100, None, None, False, "claude-sonnet-5-5", None, tool_choice=None)
     data_no_tools = json.loads(body_no_tools)
     assert "tool_choice" not in data_no_tools
 
     # Legacy model (no thinking) also sends disable_parallel_tool_use
-    _m, _p, body_legacy, _h = shim_false.build_chat_request(
-        messages, 100, None, tools, False, "claude-haiku-4-5", None, tool_choice=None
-    )
+    _m, _p, body_legacy, _h = shim_false.build_chat_request(messages, 100, None, tools, False, "claude-haiku-4-5", None, tool_choice=None)
     data_legacy = json.loads(body_legacy)
     assert "thinking" not in data_legacy
     assert data_legacy["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
 
     # parallel_tool_calls=True sends no tool_choice
     shim_true = AnthropicShim(_DummyClientBase(config={"parallel_tool_calls": True}))
-    _m, _p, body_true, _h = shim_true.build_chat_request(
-        messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice=None
-    )
+    _m, _p, body_true, _h = shim_true.build_chat_request(messages, 100, None, tools, False, "claude-sonnet-5-5", None, tool_choice=None)
     data_true = json.loads(body_true)
     assert "tool_choice" not in data_true
 
 
 def test_anthropic_single_tool_round_cache_breakpoint():
     snap = snapshot_text("Document text")
-    data = _build_chat([
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{"id": "t1", "function": {"name": "f1", "arguments": "{}"}}],
-        },
-        {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"},
-    ])
+    data = _build_chat([{"role": "assistant", "content": "", "tool_calls": [{"id": "t1", "function": {"name": "f1", "arguments": "{}"}}]}, {"role": "tool", "tool_call_id": "t1", "content": f"res1\n\n{snap}"}])
     assert "cache_control" not in data
     converted = data["messages"]
     assert len(converted) == 2
@@ -596,23 +488,14 @@ def test_anthropic_omits_cache_session_id():
 
     shim = AnthropicShim(DummyClient())
     messages = [{"role": "user", "content": "hi"}]
-    _method, _path, body, headers = shim.build_chat_request(
-        messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id="conv-1"
-    )
+    _method, _path, body, headers = shim.build_chat_request(messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id="conv-1")
     data = json.loads(body)
     assert "session_id" not in data
     assert "prompt_cache_key" not in data
     assert "x-grok-conv-id" not in headers
 
 
-@pytest.mark.parametrize(
-    ("has_system", "tool_count", "multi_turn"),
-    [
-        pytest.param(True, 2, False, id="system-tools-snapshot"),
-        pytest.param(False, 2, False, id="no-system-two-tools-snapshot"),
-        pytest.param(True, 1, True, id="long-transcript"),
-    ],
-)
+@pytest.mark.parametrize(("has_system", "tool_count", "multi_turn"), [pytest.param(True, 2, False, id="system-tools-snapshot"), pytest.param(False, 2, False, id="no-system-two-tools-snapshot"), pytest.param(True, 1, True, id="long-transcript")])
 def test_anthropic_cache_breakpoints(has_system: bool, tool_count: int, multi_turn: bool):
     snap = snapshot_text("doc text")
     sys_text = "You are a writing assistant."
@@ -620,12 +503,7 @@ def test_anthropic_cache_breakpoints(has_system: bool, tool_count: int, multi_tu
     if has_system:
         messages.append({"role": "system", "content": sys_text})
     if multi_turn:
-        messages.extend([
-            {"role": "user", "content": "turn 1"},
-            {"role": "assistant", "content": "response 1"},
-            {"role": "user", "content": "turn 2"},
-            {"role": "assistant", "content": "response 2"},
-        ])
+        messages.extend([{"role": "user", "content": "turn 1"}, {"role": "assistant", "content": "response 1"}, {"role": "user", "content": "turn 2"}, {"role": "assistant", "content": "response 2"}])
     messages.append({"role": "user", "content": [{"type": "text", "text": "turn 3" if multi_turn else "hello"}, {"type": "text", "text": snap}]})
     tools = [_tool_def(f"t{i}", f"tool {i}") for i in range(1, tool_count + 1)]
 
@@ -655,17 +533,13 @@ def test_anthropic_diagnostics_previous_message_id_passthrough():
 
     shim = AnthropicShim(DummyClient())
     messages = [{"role": "user", "content": "hi"}]
-    _method, _path, body, _headers = shim.build_chat_request(
-        messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id="conv-1"
-    )
+    _method, _path, body, _headers = shim.build_chat_request(messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id="conv-1")
     data = json.loads(body)
     assert data["diagnostics"] == {"previous_message_id": "msg_abc"}
     assert "session_id" not in data
     assert "prompt_cache_key" not in data
 
-    _method2, _path2, body2, _headers2 = shim.build_chat_request(
-        messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id=None
-    )
+    _method2, _path2, body2, _headers2 = shim.build_chat_request(messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id=None)
     assert json.loads(body2)["diagnostics"] == {"previous_message_id": None}
 
 
@@ -686,9 +560,7 @@ def test_default_effort_requests_adaptive_thinking_except_legacy_models():
     ]
     for model, effort, temperature, expected_thinking, expected_temp, expected_output_config in cases:
         chat_extra = {"reasoning": {"effort": effort}} if effort is not None else None
-        _method, _path, body, _headers = shim.build_chat_request(
-            messages, 100, temperature, None, False, model, None, chat_extra
-        )
+        _method, _path, body, _headers = shim.build_chat_request(messages, 100, temperature, None, False, model, None, chat_extra)
         data = json.loads(body)
         assert data.get("thinking") == expected_thinking, (model, effort, data)
         assert data.get("temperature") == expected_temp, (model, effort, data)

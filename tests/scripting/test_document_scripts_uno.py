@@ -11,11 +11,7 @@ import tempfile
 
 import uno
 
-from plugin.scripting.document_scripts import (
-    DOCUMENT_SCRIPTS_UDPROP,
-    save_document_script,
-    get_document_scripts,
-)
+from plugin.scripting.document_scripts import DOCUMENT_SCRIPTS_UDPROP, save_document_script, get_document_scripts
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 

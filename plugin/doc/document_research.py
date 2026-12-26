@@ -22,19 +22,10 @@ from plugin.doc.text_helpers import get_document_directory, get_document_path
 from plugin.embeddings.embeddings_fs import ALL_INDEXABLE_EXTENSIONS
 from plugin.framework.errors import best_effort, make_tool_error, uno_read, user_stopped_payload
 from plugin.framework.queue_executor import main
-from plugin.framework.scratch_writer import (
-    close_scratch_document,
-    load_scratch_document,
-)
+from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.send_cancellation import SendCancellation, SendCancelled, is_cancelled
 from plugin.framework.thread_guard import assert_main_thread, guard_uno
-from plugin.framework.uno_context import (
-    create_property_value,
-    get_desktop,
-    get_runtime_uid,
-    iter_open_models,
-    resolve_document_by_url,
-)
+from plugin.framework.uno_context import create_property_value, get_desktop, get_runtime_uid, iter_open_models, resolve_document_by_url
 from plugin.framework.uno_listeners import reraise_listener_boundary
 from plugin.framework.url_utils import normalize_file_url, path_to_file_url
 
@@ -45,26 +36,9 @@ log = logging.getLogger(__name__)
 
 DOC_READ_STOPPED_MSG = "Document read stopped by user."
 
-DOC_RESEARCH_DISCOVERY_TOOL_NAMES = frozenset(
-    {
-        "research_list_nearby_files",
-        "research_grep_nearby_files",
-        READ_DELEGATE_TOOL_NAME,
-        "research_search_nearby_files",
-    }
-)
+DOC_RESEARCH_DISCOVERY_TOOL_NAMES = frozenset({"research_list_nearby_files", "research_grep_nearby_files", READ_DELEGATE_TOOL_NAME, "research_search_nearby_files"})
 
-NEARBY_IMAGE_EXTENSIONS = frozenset(
-    {
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".gif",
-        ".webp",
-        ".bmp",
-        ".svg",
-    }
-)
+NEARBY_IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"})
 
 FileKind = Literal["documents", "images"]
 DocTypeGuess = Literal["writer", "calc", "draw", "image", "unknown"]
@@ -182,11 +156,7 @@ def resolve_lo_directory_path(ctx: Any, raw: str) -> str | None:
     text = str(raw).strip()
     if text:
         subst = ctx.getValueByName("/singletons/com.sun.star.util.thePathSubstitution")
-        text = best_effort(
-            lambda: str(subst.substituteVariables(text, True)).strip(),
-            "PathSubstitution.substituteVariables failed",
-            text,
-        )
+        text = best_effort(lambda: str(subst.substituteVariables(text, True)).strip(), "PathSubstitution.substituteVariables failed", text)
     if not text:
         return None
     if text.startswith("file://"):
@@ -217,12 +187,7 @@ def resolve_listing_directory(ctx: Any, active_model: Any) -> str | None:
     return get_work_directory(ctx)
 
 
-def _collect_open_file_urls(
-    ctx: Any,
-    *,
-    exclude_path: str | None,
-    extensions: frozenset[str],
-) -> dict[str, str]:
+def _collect_open_file_urls(ctx: Any, *, exclude_path: str | None, extensions: frozenset[str]) -> dict[str, str]:
     """Map normalized path -> file URL for open LO components matching *extensions*."""
     out: dict[str, str] = {}
     try:
@@ -242,10 +207,7 @@ def _collect_open_file_urls(
             except Exception as exc:
                 # One leftover or broken component can raise through getURL;
                 # skip it so the whole nearby listing does not abort.
-                log.debug(
-                    "_collect_open_file_urls: skip component (%s)",
-                    type(exc).__name__,
-                )
+                log.debug("_collect_open_file_urls: skip component (%s)", type(exc).__name__)
                 continue
     except Exception as exc:
         # log.debug, not log.exception: formatting a UNO traceback can raise.
@@ -253,15 +215,7 @@ def _collect_open_file_urls(
     return out
 
 
-def _scan_directory(
-    directory: str,
-    *,
-    extensions: frozenset[str],
-    filter_substring: str | None,
-    exclude_path: str | None,
-    open_paths: dict[str, str],
-    cancel: SendCancellation | None = None,
-) -> tuple[list[FileEntry], bool]:
+def _scan_directory(directory: str, *, extensions: frozenset[str], filter_substring: str | None, exclude_path: str | None, open_paths: dict[str, str], cancel: SendCancellation | None = None) -> tuple[list[FileEntry], bool]:
     filter_lower = filter_substring.lower() if filter_substring else None
 
     try:
@@ -290,25 +244,12 @@ def _scan_directory(
             st = os.stat(full)
         except OSError:
             continue
-        entries.append(
-            _make_entry(
-                norm,
-                name,
-                open_paths.get(norm) or path_to_file_url(norm),
-                st.st_mtime,
-                st.st_size,
-                is_open=norm in open_paths,
-            )
-        )
+        entries.append(_make_entry(norm, name, open_paths.get(norm) or path_to_file_url(norm), st.st_mtime, st.st_size, is_open=norm in open_paths))
 
     return _cap_newest(entries)
 
 
-def _entries_from_open_only(
-    open_paths: dict[str, str],
-    *,
-    filter_substring: str | None,
-) -> tuple[list[FileEntry], bool]:
+def _entries_from_open_only(open_paths: dict[str, str], *, filter_substring: str | None) -> tuple[list[FileEntry], bool]:
     filter_lower = filter_substring.lower() if filter_substring else None
     entries: list[FileEntry] = []
     for norm, url in open_paths.items():
@@ -337,38 +278,15 @@ def _cap_newest(entries: list[FileEntry]) -> tuple[list[FileEntry], bool]:
     return entries[:_DEFAULT_MAX_ENTRIES], len(entries) > _DEFAULT_MAX_ENTRIES
 
 
-def _make_entry(
-    path: str,
-    name: str,
-    url: str,
-    modified: float,
-    size_bytes: int,
-    *,
-    is_open: bool,
-) -> FileEntry:
-    return FileEntry(
-        path=path,
-        name=name,
-        url=url,
-        modified=modified,
-        size_bytes=size_bytes,
-        doc_type_guess=guess_doc_type_from_path(path),
-        is_open=is_open,
-    )
+def _make_entry(path: str, name: str, url: str, modified: float, size_bytes: int, *, is_open: bool) -> FileEntry:
+    return FileEntry(path=path, name=name, url=url, modified=modified, size_bytes=size_bytes, doc_type_guess=guess_doc_type_from_path(path), is_open=is_open)
 
 
 def file_entry_for_path(path: str) -> FileEntry:
     """Build a FileEntry dict for a single file on disk."""
     norm = _normalize_path(path)
     modified, size_bytes = _mtime_size_or_zero(norm)
-    return _make_entry(
-        norm,
-        os.path.basename(norm),
-        path_to_file_url(norm),
-        modified,
-        size_bytes,
-        is_open=False,
-    )
+    return _make_entry(norm, os.path.basename(norm), path_to_file_url(norm), modified, size_bytes, is_open=False)
 
 
 class ListingState(NamedTuple):
@@ -385,47 +303,28 @@ class ListingState(NamedTuple):
     listing_root: str | None
 
 
-def resolve_listing_state(
-    ctx: Any,
-    active_model: Any,
-    extensions: frozenset[str] = ALL_INDEXABLE_EXTENSIONS,
-) -> ListingState:
+def resolve_listing_state(ctx: Any, active_model: Any, extensions: frozenset[str] = ALL_INDEXABLE_EXTENSIONS) -> ListingState:
     """Read the listing's UNO state in one main-thread hop (inline when already on main).
 
     Raises SendCancelled when the user stops the send before the hop runs.
     """
+
     def _read_listing_state() -> ListingState:
         active_path = get_document_path(active_model) if active_model is not None else None
         exclude_path = _normalize_path(active_path) if active_path else None
-        return ListingState(
-            exclude_path=exclude_path,
-            open_paths=_collect_open_file_urls(ctx, exclude_path=exclude_path, extensions=extensions),
-            listing_root=resolve_listing_directory(ctx, active_model),
-        )
+        return ListingState(exclude_path=exclude_path, open_paths=_collect_open_file_urls(ctx, exclude_path=exclude_path, extensions=extensions), listing_root=resolve_listing_directory(ctx, active_model))
 
     return main.run(_read_listing_state)
 
 
 def _listing_result(files: list[FileEntry], truncated: bool, listing_root: str | None) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "status": "ok",
-        "files": files,
-        "truncated": truncated,
-        "listing_root": listing_root,
-    }
+    result: dict[str, Any] = {"status": "ok", "files": files, "truncated": truncated, "listing_root": listing_root}
     if truncated:
         result["hint"] = f"Listing stopped at {_DEFAULT_MAX_ENTRIES}. Pass filter to narrow the name."
     return result
 
 
-def list_nearby_files(
-    ctx: Any,
-    active_model: Any,
-    *,
-    name_filter: str | None = None,
-    file_kind: FileKind = "documents",
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def list_nearby_files(ctx: Any, active_model: Any, *, name_filter: str | None = None, file_kind: FileKind = "documents", cancel: SendCancellation | None = None) -> dict[str, Any]:
     """List nearby files for a tool result: scan_nearby_files, with Stop as the USER_STOPPED payload."""
     try:
         return scan_nearby_files(ctx, active_model, name_filter=name_filter, file_kind=file_kind, cancel=cancel)
@@ -433,15 +332,7 @@ def list_nearby_files(
         return user_stopped_payload(DOC_READ_STOPPED_MSG)
 
 
-def scan_nearby_files(
-    ctx: Any,
-    active_model: Any,
-    *,
-    name_filter: str | None = None,
-    file_kind: FileKind = "documents",
-    state: ListingState | None = None,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def scan_nearby_files(ctx: Any, active_model: Any, *, name_filter: str | None = None, file_kind: FileKind = "documents", state: ListingState | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """List nearby files; raises SendCancelled when the user stops.
 
     Tool entry points call ``list_nearby_files``; helpers that already handle Stop call this.
@@ -459,14 +350,7 @@ def scan_nearby_files(
     listing_root = state.listing_root
     if listing_root:
         try:
-            files, truncated = _scan_directory(
-                listing_root,
-                extensions=extensions,
-                filter_substring=name_filter,
-                exclude_path=state.exclude_path,
-                open_paths=state.open_paths,
-                cancel=cancel,
-            )
+            files, truncated = _scan_directory(listing_root, extensions=extensions, filter_substring=name_filter, exclude_path=state.exclude_path, open_paths=state.open_paths, cancel=cancel)
         except OSError as e:
             return make_tool_error(str(e), path=listing_root)
         return _listing_result(files, truncated, listing_root)
@@ -474,17 +358,11 @@ def scan_nearby_files(
     # No directory: list other open documents only
     files, truncated = _entries_from_open_only(state.open_paths, filter_substring=name_filter)
     if not files:
-        return make_tool_error(
-            "No nearby files found. Save the document or open sibling files in LibreOffice."
-        )
+        return make_tool_error("No nearby files found. Save the document or open sibling files in LibreOffice.")
     return _listing_result(files, truncated, None)
 
 
-def resolve_path_or_name(
-    ctx: Any,
-    active_model: Any,
-    path_or_name: str,
-) -> tuple[str | None, str | None]:
+def resolve_path_or_name(ctx: Any, active_model: Any, path_or_name: str) -> tuple[str | None, str | None]:
     """Resolve a path, file URL, or basename to an absolute path and file URL.
 
     Raises SendCancelled when the user stops during the listing.
@@ -552,12 +430,7 @@ def open_document_for_read(ctx: Any, path_or_url: str) -> tuple[Any | None, str 
     existing, existing_type = resolve_document_by_url(ctx, url)
     if existing is not None:
         if existing_type == "unknown":
-            return (
-                None,
-                None,
-                f"{path} is already open as a document type these tools cannot read; close that window first.",
-                False,
-            )
+            return (None, None, f"{path} is already open as a document type these tools cannot read; close that window first.", False)
         return existing, existing_type, None, False
 
     # Every load that is not handed back is closed here, so repeated reads
@@ -566,9 +439,7 @@ def open_document_for_read(ctx: Any, path_or_url: str) -> tuple[Any | None, str 
     model: Any = None
     try:
         desktop = get_desktop(ctx)
-        load_props: list[Any] = [
-            create_property_value("ReadOnly", True),
-        ]
+        load_props: list[Any] = [create_property_value("ReadOnly", True)]
         if os.path.splitext(path)[1].lower() in _HTML_EXTENSIONS:
             # Without FilterName, LibreOffice loads Writer/Web, which get_document_type reports as UNKNOWN.
             load_props.append(create_property_value("FilterName", HTML_WRITER_FILTER))
@@ -639,10 +510,7 @@ def document_entry(model: Any) -> dict[str, Any]:
     # str, not DocTypeGuess: the enum fallback below yields any doc_type label.
     doc_type_guess: str = "unknown" if untitled or not path else guess_doc_type_from_path(path)
     if doc_type_guess == "unknown":
-        doc_type_guess = uno_read(
-            lambda: doc_type_family_label(get_document_type(model)),
-            "unknown",
-        )
+        doc_type_guess = uno_read(lambda: doc_type_family_label(get_document_type(model)), "unknown")
     name = os.path.basename(path) if path else "Untitled"
     return {
         "name": name,
@@ -672,10 +540,7 @@ def get_open_documents(uno_ctx: Any, active_model: Any = None) -> list[dict[str,
             model: Any = guard_uno(raw_model)
             # Same filter as MCP's _real_active_document: the Start Center is a live component but
             # not an OfficeDocument, so skip it — listing it would confuse multi-document targeting.
-            if not uno_read(
-                lambda: model.supportsService("com.sun.star.document.OfficeDocument"),
-                True,
-            ):
+            if not uno_read(lambda: model.supportsService("com.sun.star.document.OfficeDocument"), True):
                 continue
             entry = document_entry(model)
             entry["is_active"] = _is_same_document(model, active_model)

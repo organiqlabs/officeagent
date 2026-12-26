@@ -87,7 +87,7 @@ def parse_marks(highlights: Any, units: str, width_px: int, height_px: int, regi
     rx, ry, rw, rh = region
     for item in highlights:
         if not isinstance(item, dict):
-            raise ValueError("Each highlight is an object like {\"box\": [x, y, width, height], \"style\": \"highlight\"}.")
+            raise ValueError('Each highlight is an object like {"box": [x, y, width, height], "style": "highlight"}.')
         style = item.get("style") or "highlight"
         if style not in STYLES:
             raise ValueError("Unknown highlight style %r. Use one of: %s." % (style, ", ".join(STYLES)))
@@ -159,9 +159,7 @@ def bake(ctx: Any, graphic: Any, region: Box, marks: list[tuple[Box, str, int]],
     width_px, height_px = visual_helpers.pixel_size(graphic)
     rx, ry, rw, rh = region
     if rw * rh > MAX_BAKE_PIXELS:
-        raise ValueError(
-            f"Region ({rw}x{rh} = {rw * rh} pixels) exceeds maximum bake limit of {MAX_BAKE_PIXELS} pixels."
-        )
+        raise ValueError(f"Region ({rw}x{rh} = {rw * rh} pixels) exceeds maximum bake limit of {MAX_BAKE_PIXELS} pixels.")
     # A very wide or tall region would make a page over Draw's 3000 mm maximum, which LO clamps
     # (silently clipping the far side); lower the scale instead, everything below scales by u.
     u = min(_UNITS_PER_PX, _MAX_PAGE_UNITS // max(rw, rh))
@@ -212,15 +210,8 @@ def bake(ctx: Any, graphic: Any, region: Box, marks: list[tuple[Box, str, int]],
         # FilterData must travel as a typed Any through uno.invoke; a plain tuple of
         # PropertyValue is dropped and the page comes out at 96 DPI instead of rw x rh px.
         # (The BMP export ignores PixelWidth even then, so the page always goes out as PNG.)
-        filter_data = uno_any(
-            "[]com.sun.star.beans.PropertyValue",
-            (create_property_value("PixelWidth", rw), create_property_value("PixelHeight", rh)),
-        )
-        args = (
-            create_property_value("URL", uno.systemPathToFileUrl(tmp_path)),
-            create_property_value("MediaType", "image/png"),
-            create_property_value("FilterData", filter_data),
-        )
+        filter_data = uno_any("[]com.sun.star.beans.PropertyValue", (create_property_value("PixelWidth", rw), create_property_value("PixelHeight", rh)))
+        args = (create_property_value("URL", uno.systemPathToFileUrl(tmp_path)), create_property_value("MediaType", "image/png"), create_property_value("FilterData", filter_data))
         if not uno.invoke(export, "filter", cast("Any", (args,))):
             raise RuntimeError("LibreOffice could not render the marked picture (GraphicExportFilter returned false).")
         provider = smgr.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
@@ -250,10 +241,7 @@ def _load(provider: Any, path: str) -> Any:
 
 
 def _store(provider: Any, graphic: Any, path: str, mime: str) -> None:
-    provider.storeGraphic(
-        graphic,
-        (create_property_value("URL", uno.systemPathToFileUrl(path)), create_property_value("MimeType", mime)),
-    )
+    provider.storeGraphic(graphic, (create_property_value("URL", uno.systemPathToFileUrl(path)), create_property_value("MimeType", mime)))
 
 
 def _paint_highlights(provider: Any, graphic: Any, highlights: list[tuple[Box, str, int]], png_path: str) -> Any:

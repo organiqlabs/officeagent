@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Eval tool catalog is live ToolRegistry.get_schemas (same as sidebar)."""
+
 from __future__ import annotations
 
 import json
@@ -17,18 +18,7 @@ if str(_PO) not in sys.path:
 import pytest
 
 import eval_catalog
-from eval_catalog import (
-    TOOL_PRESETS,
-    apply_schema_density,
-    apply_schema_patches,
-    headless_registry,
-    build_eval_tool_schemas,
-    filter_eval_tool_schemas,
-    parse_tools_spec,
-    prepare_eval_tool_schemas,
-    resolve_tool_allowlist,
-    schema_tool_name,
-)
+from eval_catalog import TOOL_PRESETS, apply_schema_density, apply_schema_patches, headless_registry, build_eval_tool_schemas, filter_eval_tool_schemas, parse_tools_spec, prepare_eval_tool_schemas, resolve_tool_allowlist, schema_tool_name
 from eval_worlds import CalcWorld, DrawWorld, WriterWorld
 from string_eval_tools import dispatch_string_tool
 
@@ -47,11 +37,7 @@ def _names(kind: str) -> set[str]:
 def test_eval_catalog_matches_registry_get_schemas() -> None:
     registry = headless_registry()
     for kind in ("writer", "calc", "draw"):
-        live = {
-            _schema_name(s)
-            for s in registry.get_schemas("openai", doc_type=kind, filter_doc_type=True)
-            if _schema_name(s)
-        }
+        live = {_schema_name(s) for s in registry.get_schemas("openai", doc_type=kind, filter_doc_type=True) if _schema_name(s)}
         assert _names(kind) == live
 
 
@@ -114,9 +100,7 @@ def test_eval_schemas_match_sidebar_bootstrap(monkeypatch: pytest.MonkeyPatch, t
             eval_rows = eval_reg.get_schemas("openai", **kwargs)
             assert sidebar_rows == eval_rows
             delegate_name = "delegate_to_subagent"
-            assert _delegate_domain_enum(sidebar_rows, delegate_name) == _delegate_domain_enum(
-                eval_rows, delegate_name
-            )
+            assert _delegate_domain_enum(sidebar_rows, delegate_name) == _delegate_domain_enum(eval_rows, delegate_name)
             assert _delegate_domain_enum(eval_rows, delegate_name) is not None
     finally:
         eval_catalog._registry = None
@@ -137,9 +121,7 @@ def test_calc_ranges_domain_advertises_sort() -> None:
 
 def test_apply_schema_patches_rewrites_sort_range_description() -> None:
     schemas = build_eval_tool_schemas(kind="calc", active_domain="ranges")
-    patched = apply_schema_patches(
-        schemas, {"sort_range": {"description": "PATCHED_SORT_DESC"}}
-    )
+    patched = apply_schema_patches(schemas, {"sort_range": {"description": "PATCHED_SORT_DESC"}})
     found = False
     for row in patched:
         fn = row.get("function") if isinstance(row.get("function"), dict) else row
@@ -148,26 +130,15 @@ def test_apply_schema_patches_rewrites_sort_range_description() -> None:
             found = True
     assert found
     # Original catalog object is not mutated (deepcopy).
-    original = next(
-        row
-        for row in schemas
-        if (row.get("function") or row).get("name") == "sort_range"
-    )
+    original = next(row for row in schemas if (row.get("function") or row).get("name") == "sort_range")
     orig_fn = original.get("function") or original
     assert orig_fn["description"] != "PATCHED_SORT_DESC"
 
 
 def test_apply_schema_patches_rewrites_values_param() -> None:
     schemas = build_eval_tool_schemas(kind="calc")
-    patched = apply_schema_patches(
-        schemas,
-        {"write_range": {"parameters": {"values": "PATCHED_VALUES_DESC"}}},
-    )
-    fn = next(
-        (row.get("function") or row)
-        for row in patched
-        if (row.get("function") or row).get("name") == "write_range"
-    )
+    patched = apply_schema_patches(schemas, {"write_range": {"parameters": {"values": "PATCHED_VALUES_DESC"}}})
+    fn = next((row.get("function") or row) for row in patched if (row.get("function") or row).get("name") == "write_range")
     assert fn["parameters"]["properties"]["values"]["description"] == "PATCHED_VALUES_DESC"
 
 
@@ -176,10 +147,7 @@ def test_parse_tools_spec_presets_and_names() -> None:
     assert parse_tools_spec("") == ("full", None)
     assert parse_tools_spec("full") == ("full", None)
     assert parse_tools_spec("calc_minimal") == ("calc_minimal", None)
-    assert parse_tools_spec("write_range, get_sheet_summary") == (
-        None,
-        ["write_range", "get_sheet_summary"],
-    )
+    assert parse_tools_spec("write_range, get_sheet_summary") == (None, ["write_range", "get_sheet_summary"])
 
 
 def test_resolve_allowlist_kind_and_specialized() -> None:
@@ -187,18 +155,11 @@ def test_resolve_allowlist_kind_and_specialized() -> None:
     assert resolve_tool_allowlist("calc_minimal", kind="calc") == calc_min
     # Writer tasks keep the full catalog when the preset is Calc-only.
     assert resolve_tool_allowlist("calc_minimal", kind="writer") is None
-    assert resolve_tool_allowlist("writer_minimal", kind="writer") == list(
-        TOOL_PRESETS["writer_minimal"][1] or ()
-    )
+    assert resolve_tool_allowlist("writer_minimal", kind="writer") == list(TOOL_PRESETS["writer_minimal"][1] or ())
     assert resolve_tool_allowlist("full", kind="calc") is None
     # Inner specialized catalogs are never name-filtered.
-    assert (
-        resolve_tool_allowlist("calc_minimal", kind="calc", active_domain="ranges")
-        is None
-    )
-    assert resolve_tool_allowlist(
-        "write_range,get_sheet_summary", kind="calc"
-    ) == ["write_range", "get_sheet_summary"]
+    assert resolve_tool_allowlist("calc_minimal", kind="calc", active_domain="ranges") is None
+    assert resolve_tool_allowlist("write_range,get_sheet_summary", kind="calc") == ["write_range", "get_sheet_summary"]
 
 
 def test_filter_eval_tool_schemas_preserves_order_and_errors() -> None:
@@ -219,40 +180,25 @@ def test_calc_minimal_and_writer_minimal_are_production_subsets() -> None:
     assert set(TOOL_PRESETS["calc_core"][1] or ()) <= calc
     assert set(TOOL_PRESETS["writer_minimal"][1] or ()) <= writer
     prepared = prepare_eval_tool_schemas(kind="calc", tools_spec="calc_minimal")
-    assert [schema_tool_name(s) for s in prepared] == list(
-        TOOL_PRESETS["calc_minimal"][1] or ()
-    )
+    assert [schema_tool_name(s) for s in prepared] == list(TOOL_PRESETS["calc_minimal"][1] or ())
     # Writer kind + calc preset: no filter.
     writer_full = [schema_tool_name(s) for s in build_eval_tool_schemas(kind="writer")]
-    writer_kept = [
-        schema_tool_name(s)
-        for s in prepare_eval_tool_schemas(kind="writer", tools_spec="calc_minimal")
-    ]
+    writer_kept = [schema_tool_name(s) for s in prepare_eval_tool_schemas(kind="writer", tools_spec="calc_minimal")]
     assert writer_kept == writer_full
 
 
 def test_apply_schema_density_skinny_blanks_descriptions() -> None:
     schemas = build_eval_tool_schemas(kind="calc")
-    fat = next(
-        row
-        for row in schemas
-        if schema_tool_name(row) == "write_range"
-    )
+    fat = next(row for row in schemas if schema_tool_name(row) == "write_range")
     fat_fn = fat.get("function") or fat
     assert len(str(fat_fn.get("description") or "")) > 20
     skinny = apply_schema_density(schemas, "skinny")
-    sk_fn = next(
-        (row.get("function") or row)
-        for row in skinny
-        if schema_tool_name(row) == "write_range"
-    )
+    sk_fn = next((row.get("function") or row) for row in skinny if schema_tool_name(row) == "write_range")
     assert sk_fn["name"] == "write_range"
     assert sk_fn["description"] == ""
     props = (sk_fn.get("parameters") or {}).get("properties") or {}
     assert "range" in props
-    assert props["range"].get("type") == (fat_fn.get("parameters") or {}).get(
-        "properties", {}
-    ).get("range", {}).get("type")
+    assert props["range"].get("type") == (fat_fn.get("parameters") or {}).get("properties", {}).get("range", {}).get("type")
     assert props["range"].get("description") == ""
     # Original catalog is not mutated.
     assert len(str(fat_fn.get("description") or "")) > 20
@@ -264,19 +210,10 @@ def test_apply_schema_density_skinny_blanks_descriptions() -> None:
 def test_prepare_keeps_specialized_inner_schemas() -> None:
     outer = prepare_eval_tool_schemas(kind="calc", tools_spec="calc_minimal")
     assert "sort_range" not in {schema_tool_name(s) for s in outer}
-    inner = prepare_eval_tool_schemas(
-        kind="calc",
-        active_domain="ranges",
-        tools_spec="calc_minimal",
-        schema_density="skinny",
-    )
+    inner = prepare_eval_tool_schemas(kind="calc", active_domain="ranges", tools_spec="calc_minimal", schema_density="skinny")
     names = {schema_tool_name(s) for s in inner}
     assert {"sort_range", "workflow_finished"} <= names
-    sort_fn = next(
-        (row.get("function") or row)
-        for row in inner
-        if schema_tool_name(row) == "sort_range"
-    )
+    sort_fn = next((row.get("function") or row) for row in inner if schema_tool_name(row) == "sort_range")
     assert sort_fn["description"] == ""
 
 
@@ -284,11 +221,7 @@ def test_unsupported_core_names() -> None:
     writer = WriterWorld("hi")
     draw = DrawWorld()
     calc = CalcWorld("A\t1")
-    for state, name in (
-        (writer, "manual_read"),
-        (draw, "shape_delete"),
-        (calc, "sheet_list"),
-    ):
+    for state, name in ((writer, "manual_read"), (draw, "shape_delete"), (calc, "sheet_list")):
         data = json.loads(dispatch_string_tool(state, name, "{}"))
         assert data["status"] == "error"
         assert data["code"] == "unsupported_in_eval"

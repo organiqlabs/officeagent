@@ -45,17 +45,9 @@ def test_get_embedding_model_override(ctx):
 
 
 def test_embed_texts_happy_path(ctx, config_data):
-    worker_result = {
-        "model": DEFAULT_EMBEDDING_MODEL,
-        "dim": 384,
-        "vectors": [[0.1, 0.2], [0.3, 0.4]],
-        "indices": [0, 2],
-    }
+    worker_result = {"model": DEFAULT_EMBEDDING_MODEL, "dim": 384, "vectors": [[0.1, 0.2], [0.3, 0.4]], "indices": [0, 2]}
 
-    with (
-        patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)),
-        patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)), patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         batch = embed_texts(ctx, ["hello", "", "world"])
 
     assert isinstance(batch, EmbeddingBatch)
@@ -72,10 +64,7 @@ def test_embed_texts_happy_path(ctx, config_data):
 def test_embed_texts_custom_model_session_slug(ctx, config_data):
     worker_result = {"model": "BAAI/bge-small-en-v1.5", "dim": 384, "vectors": [], "indices": []}
 
-    with (
-        patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)),
-        patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)), patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         embed_texts(ctx, [], model="BAAI/bge-small-en-v1.5")
 
     assert mock_run.call_args.kwargs["session_id"] == f"{SessionKind.EMBEDDINGS.value}:BAAI_bge-small-en-v1.5"
@@ -84,33 +73,21 @@ def test_embed_texts_custom_model_session_slug(ctx, config_data):
 def test_embed_texts_uses_timeout_override(ctx, config_data):
     worker_result = {"model": DEFAULT_EMBEDDING_MODEL, "dim": 384, "vectors": [], "indices": []}
 
-    with (
-        patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)),
-        patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)), patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         embed_texts(ctx, ["hello"], timeout_sec=5)
 
     assert mock_run.call_args.kwargs["timeout_sec"] == 5
 
 
 def test_embed_texts_worker_error(ctx, config_data):
-    with (
-        patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)),
-        patch(
-            "plugin.embeddings.embedding_client.run_trusted_worker_action",
-            side_effect=ToolExecutionError("sentence_transformers not installed", code="EMBEDDING_ERROR"),
-        ),
-    ):
+    with patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)), patch("plugin.embeddings.embedding_client.run_trusted_worker_action", side_effect=ToolExecutionError("sentence_transformers not installed", code="EMBEDDING_ERROR")):
         with pytest.raises(ToolExecutionError, match="sentence_transformers") as exc_info:
             embed_texts(ctx, ["hello"])
     assert exc_info.value.code == "EMBEDDING_ERROR"
 
 
 def test_embed_texts_malformed_worker_result(ctx, config_data):
-    with (
-        patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)),
-        patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value={"vectors": 1}),
-    ):
+    with patch("plugin.embeddings.embedding_client.get_config", side_effect=_mock_get_config(config_data)), patch("plugin.embeddings.embedding_client.run_trusted_worker_action", return_value={"vectors": 1}):
         with pytest.raises(ToolExecutionError, match="malformed") as exc_info:
             embed_texts(ctx, ["hello"])
     assert exc_info.value.code == "EMBEDDING_ERROR"

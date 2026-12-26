@@ -23,18 +23,7 @@ from plugin.framework.deal_shim import deal
 from plugin.scripting.calc_range import CalcRange, ensure_rectangular_2d
 from plugin.scripting.venv.results import HelperError
 
-LO_ERROR_TOKENS = frozenset(
-    {
-        "#N/A",
-        "#DIV/0!",
-        "#VALUE!",
-        "#REF!",
-        "#NAME?",
-        "#NUM!",
-        "#NULL!",
-        "#N/A N/A",
-    }
-)
+LO_ERROR_TOKENS = frozenset({"#N/A", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#NULL!", "#N/A N/A"})
 # IGNORECASE is required because is_missing_value passes upper-cased text ("ERR:502").
 _ERR_NUMBER_RE = re.compile(r"Err:[0-9]{3}", re.IGNORECASE)
 
@@ -47,9 +36,11 @@ _NUMERIC_RE = re.compile(rf"^\s*{_SIGN}\s*{_CURRENCY_CHARS}*\s*{_SIGN}\s*{_NUMBE
 
 # --- Coercion & CoerceResult ---
 
+
 @dataclass(frozen=True)
 class CoerceResult:
     """DataFrame plus structural metadata for analysis helpers."""
+
     df: Any
     metadata: dict[str, Any]
 
@@ -224,21 +215,7 @@ def _normalize_input_grid(data: Any) -> list[list[Any]]:
     raise ValueError(f"Cannot normalize input of type {type(data).__name__} to 2D grid")
 
 
-_DATE_NAME_TOKENS = frozenset({
-    "date",
-    "time",
-    "timestamp",
-    "datetime",
-    "day",
-    "month",
-    "year",
-    "created",
-    "updated",
-    "expires",
-    "dob",
-    "start",
-    "end",
-})
+_DATE_NAME_TOKENS = frozenset({"date", "time", "timestamp", "datetime", "day", "month", "year", "created", "updated", "expires", "dob", "start", "end"})
 _CAMEL_CASE_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
 
@@ -260,10 +237,7 @@ def _is_date_like_column_name(name: str) -> bool:
 
 def date_column(df: Any) -> Any:
     """Find the first column in *df* whose name looks like a date/time token."""
-    return next(
-        (col for col in df.columns if _is_date_like_column_name(str(col))),
-        None,
-    )
+    return next((col for col in df.columns if _is_date_like_column_name(str(col))), None)
 
 
 def flat_label(col: Any) -> str:
@@ -274,13 +248,7 @@ def flat_label(col: Any) -> str:
     return str(col)
 
 
-def _coerce_column_types(
-    df: Any,
-    *,
-    parse_strings: bool,
-    date_cols: list[str | int] | bool = False,
-    date_origin: str = "1899-12-30",
-) -> Any:
+def _coerce_column_types(df: Any, *, parse_strings: bool, date_cols: list[str | int] | bool = False, date_origin: str = "1899-12-30") -> Any:
     """Optional string→numeric/datetime inference and explicit date_cols conversion."""
     if date_cols is True:
         items = None
@@ -294,6 +262,7 @@ def _coerce_column_types(
         return df
     import numpy as np
     import pandas as pd
+
     out = df.copy()
 
     # 1. Explicit date_cols handling (by column position so duplicate labels work)
@@ -340,9 +309,7 @@ def _coerce_column_types(
                     if v is not None and not (isinstance(v, float) and math.isnan(v)):
                         non_null += 1
                         # bool is an int subclass; True/False/None would become 1.0/0.0/NaN.
-                        if isinstance(v, (bool, np.bool_)) or not isinstance(
-                            v, (int, float, np.integer, np.floating)
-                        ):
+                        if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
                             all_numeric = False
                 if non_null > 0 and all_numeric:
                     out.isetitem(idx, pd.to_numeric(coerced, errors="coerce"))
@@ -382,26 +349,13 @@ def _build_metadata(df: Any, *, sheet_hint: str | None, dropped_rows: int) -> di
         else:
             categorical_cols.append(label)
 
-    meta: dict[str, Any] = {
-        "n_rows": int(len(df)),
-        "n_cols": int(len(df.columns)),
-        "numeric_cols": numeric_cols,
-        "categorical_cols": categorical_cols,
-        "datetime_cols": datetime_cols,
-        "dropped_rows": dropped_rows,
-    }
+    meta: dict[str, Any] = {"n_rows": int(len(df)), "n_cols": int(len(df.columns)), "numeric_cols": numeric_cols, "categorical_cols": categorical_cols, "datetime_cols": datetime_cols, "dropped_rows": dropped_rows}
     if sheet_hint:
         meta["sheet_hint"] = sheet_hint
     return meta
 
 
-def resolve_df(
-    data: Any,
-    *,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> CoerceResult:
+def resolve_df(data: Any, *, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> CoerceResult:
     """Coerce *data* to a DataFrame without treating an existing frame's columns as a header row."""
     if isinstance(data, CoerceResult):
         return data
@@ -413,12 +367,7 @@ def resolve_df(
         return CoerceResult(df=df, metadata=_build_metadata(df, sheet_hint=sheet_hint, dropped_rows=0))
     hint = (sheet_hint or data.address) if isinstance(data, CalcRange) else sheet_hint
     resolved_header: int | None = header_row if headers else None
-    return grid_to_dataframe(
-        data,
-        header_row=resolved_header,
-        parse_strings=True,
-        sheet_hint=hint,
-    )
+    return grid_to_dataframe(data, header_row=resolved_header, parse_strings=True, sheet_hint=hint)
 
 
 def _as_datetime64_ns(series: Any) -> Any:
@@ -430,10 +379,7 @@ def _as_datetime64_ns(series: Any) -> Any:
         # pandas 3 parses dates past 2262 at s/us resolution and raises
         # OutOfBoundsDatetime on .astype("datetime64[ns]"); coerce out-of-range
         # values to NaT like pandas 2 did.
-        bounded = series.where(
-            series.isna() | ((series >= pd.Timestamp.min) & (series <= pd.Timestamp.max)),
-            pd.NaT,
-        )
+        bounded = series.where(series.isna() | ((series >= pd.Timestamp.min) & (series <= pd.Timestamp.max)), pd.NaT)
         return bounded.astype("datetime64[ns]")
 
 
@@ -465,11 +411,7 @@ def parse_date_column(series: Any, *, date_origin: str = "1899-12-30") -> Any:
         return _parse_numeric_date_series(series, date_origin=date_origin)
 
     # Object or string dtype
-    is_num_cell: Any = series.map(
-        lambda x: isinstance(x, (int, float, np.integer, np.floating))
-        and not isinstance(x, bool)
-        and not bool(pd.isna(x))
-    )
+    is_num_cell: Any = series.map(lambda x: isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(x, bool) and not bool(pd.isna(x)))
 
     result = pd.Series(pd.NaT, index=series.index, name=series.name, dtype="datetime64[ns]")
 
@@ -518,7 +460,7 @@ def _parse_numeric_date_series(series: Any, *, date_origin: str = "1899-12-30") 
         try:
             arr = non_null.to_numpy(dtype=float)
             if np.isfinite(arr).all():
-                is_int = (arr % 1 == 0)
+                is_int = arr % 1 == 0
                 in_range = (arr >= 1900) & (arr <= 2200)
                 if is_int.all() and in_range.all():
                     is_year = True
@@ -526,11 +468,7 @@ def _parse_numeric_date_series(series: Any, *, date_origin: str = "1899-12-30") 
             pass
 
     if is_year:
-        year_strs = series.map(
-            lambda v: f"{int(v):04d}-01-01"
-            if pd.notna(v) and np.isfinite(float(v))
-            else pd.NaT
-        )
+        year_strs = series.map(lambda v: f"{int(v):04d}-01-01" if pd.notna(v) and np.isfinite(float(v)) else pd.NaT)
         return _as_datetime64_ns(pd.to_datetime(year_strs, errors="coerce"))
 
     def to_serial(v: Any) -> float:
@@ -705,11 +643,7 @@ def _id_like(series: Any) -> bool:
     return False
 
 
-def auto_numeric(
-    df: Any,
-    requested: list[str] | None,
-    flags: list[str] | None = None,
-) -> list[Any]:
+def auto_numeric(df: Any, requested: list[str] | None, flags: list[str] | None = None) -> list[Any]:
     if requested is not None:
         return resolve_columns(df, requested, numeric=False)
     # Labels are returned as-is (int column 0 stays int) because df[str(0)] raises KeyError.
@@ -746,12 +680,7 @@ def column_by_label(df: Any, name: Any) -> Any:
     return None
 
 
-def resolve_columns(
-    df: Any,
-    requested: Any = None,
-    *,
-    numeric: bool = False,
-) -> list[Any]:
+def resolve_columns(df: Any, requested: Any = None, *, numeric: bool = False) -> list[Any]:
     """Resolve requested column names against *df*.
 
     Matches by exact label first, then by str(col) == str(name).
@@ -805,16 +734,7 @@ def _apply_index_col(df: Any, index_col: int | None) -> Any:
     return df.set_index(df.columns[idx])
 
 
-def grid_to_dataframe(
-    data: Any,
-    *,
-    header_row: int | None = 0,
-    index_col: int | None = None,
-    parse_strings: bool = False,
-    date_cols: list[str | int] | bool = False,
-    date_origin: str = "1899-12-30",
-    sheet_hint: str | None = None,
-) -> CoerceResult:
+def grid_to_dataframe(data: Any, *, header_row: int | None = 0, index_col: int | None = None, parse_strings: bool = False, date_cols: list[str | int] | bool = False, date_origin: str = "1899-12-30", sheet_hint: str | None = None) -> CoerceResult:
     """Convert a rectangular grid / CalcRange into a typed DataFrame.
 
     A DataFrame input is copied, keeps its columns, and ignores header_row.
@@ -886,10 +806,4 @@ def df_rows(df: Any) -> list[list[Any]]:
 
 def table_from_df(df: Any, *, name: str, max_rows: int = 50) -> dict[str, Any]:
     limited = df.head(max_rows)
-    return {
-        "name": name,
-        "columns": [str(c) for c in limited.columns],
-        "rows": df_rows(limited),
-        "truncated": len(df) > max_rows,
-        "total_rows": int(len(df)),
-    }
+    return {"name": name, "columns": [str(c) for c in limited.columns], "rows": df_rows(limited), "truncated": len(df) > max_rows, "total_rows": int(len(df))}

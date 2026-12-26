@@ -83,12 +83,7 @@ class automatic_gc_suspended:
                 gc.disable()
             _gc_suspend_depth += 1
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         global _gc_suspend_depth
         with _gc_suspend_lock:
             _gc_suspend_depth -= 1
@@ -142,7 +137,7 @@ def run_blocking_in_thread(ctx: Any, func: Callable[..., Any], *args: Any, pump_
     pump_vcl = pump_idle and toolkit is not None
     pump = (lambda: pump_ui_idle(toolkit)) if pump_vcl else pump_main_thread_work_queue
     # GC off before the worker starts when this wait will not return to VCL.
-    with (automatic_gc_suspended() if not pump_vcl else contextlib.nullcontext()):
+    with automatic_gc_suspended() if not pump_vcl else contextlib.nullcontext():
         run_in_background(worker, name="blocking-thread", dedicated=True)
         # Do not take drain_owner_scope here: this helper may run under an active stream
         # drain. pump_ui_idle remains the owner-safe VCL pump path.

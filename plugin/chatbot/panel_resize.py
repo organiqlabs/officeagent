@@ -8,15 +8,7 @@ from plugin.framework.uno_listeners import BaseWindowListener
 
 log = logging.getLogger(__name__)
 
-_STRETCH_CONTROLS = frozenset({
-    "response",
-    "query",
-    "status",
-    "chat_mode_selector",
-    "model_selector",
-    "image_model_selector",
-    "aspect_ratio_selector",
-})
+_STRETCH_CONTROLS = frozenset({"response", "query", "status", "chat_mode_selector", "model_selector", "image_model_selector", "aspect_ratio_selector"})
 
 # Completion menu overlays the transcript; do not park it in the bottom band.
 _OVERLAY_CONTROLS = frozenset({"slash_popup", "response_rich"})
@@ -38,23 +30,7 @@ _RIGHT_MARGIN = 4
 _BUTTON_ROW = ("send", "stop", "clear")
 
 # Controls below the chat transcript — anchored as one block toward the panel bottom.
-_BOTTOM_CLUSTER = frozenset({
-    "status",
-    "query_label",
-    "query",
-    "send",
-    "stop",
-    "clear",
-    "chk_voice",
-    "chat_mode_selector",
-    "model_label",
-    "model_selector",
-    "reasoning_effort_selector",
-    "image_model_selector",
-    "base_size_label",
-    "base_size_input",
-    "aspect_ratio_selector",
-})
+_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
 
 
 @dataclass(frozen=True)
@@ -88,13 +64,7 @@ def column_right_margin(snapshot: dict[str, tuple[int, int, int, int]]) -> int:
     return max(_RIGHT_MARGIN, left + max(1, left // 4))
 
 
-def compute_chat_panel_layout(
-    width: int,
-    height: int,
-    snapshot: dict[str, tuple[int, int, int, int]],
-    *,
-    preferred: dict[str, tuple[int, int]] | None = None,
-) -> dict[str, ControlRect]:
+def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple[int, int, int, int]], *, preferred: dict[str, tuple[int, int]] | None = None) -> dict[str, ControlRect]:
     """Pure layout: bottom band anchored near the bottom, transcript fills the rest.
 
     *preferred* holds measured (width, height) of controls whose text sets their
@@ -146,18 +116,11 @@ def compute_chat_panel_layout(
     _fit_base_size_row(layouts, snapshot, width, right_margin, (preferred or {}).get("base_size_input"))
     _fit_model_selector_row(layouts, snapshot, width, right_margin)
     label_pref = (preferred or {}).get("query_label")
-    _place_voice_checkbox_after_label(
-        layouts, snapshot, width, right_margin, label_pref[0] if label_pref else 0
-    )
+    _place_voice_checkbox_after_label(layouts, snapshot, width, right_margin, label_pref[0] if label_pref else 0)
     return layouts
 
 
-def _share_button_row(
-    layouts: dict[str, ControlRect],
-    snapshot: dict[str, tuple[int, int, int, int]],
-    width: int,
-    right_margin: int,
-) -> None:
+def _share_button_row(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int) -> None:
     """Split the row from Send's left edge to the column edge between the buttons.
 
     Equal shares with the XDL gap fill the column at any DPI, so every
@@ -169,10 +132,7 @@ def _share_button_row(
     if len(names) < 2:
         return
     x0 = snapshot[names[0]][0]
-    gaps = [
-        snapshot[b][0] - (snapshot[a][0] + snapshot[a][2])
-        for a, b in zip(names, names[1:])
-    ]
+    gaps = [snapshot[b][0] - (snapshot[a][0] + snapshot[a][2]) for a, b in zip(names, names[1:])]
     gap = max(1, min(gaps))
     avail = width - right_margin - x0
     each = (avail - gap * (len(names) - 1)) // len(names)
@@ -186,13 +146,7 @@ def _share_button_row(
         x += w + gap
 
 
-def _fit_base_size_row(
-    layouts: dict[str, ControlRect],
-    snapshot: dict[str, tuple[int, int, int, int]],
-    width: int,
-    right_margin: int,
-    base_pref: tuple[int, int] | None,
-) -> None:
+def _fit_base_size_row(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int, base_pref: tuple[int, int] | None) -> None:
     """Image mode: size box at its measured width, aspect box takes the rest.
 
     The peer's preferred width covers the text and the dropdown button
@@ -216,12 +170,7 @@ def _fit_base_size_row(
         layouts["aspect_ratio_selector"] = ControlRect(ax, aspect.y, aw, aspect.height)
 
 
-def _fit_model_selector_row(
-    layouts: dict[str, ControlRect],
-    snapshot: dict[str, tuple[int, int, int, int]],
-    width: int,
-    right_margin: int,
-) -> None:
+def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int) -> None:
     """Split the model row between model_selector and reasoning_effort dropdown."""
     ms = layouts.get("model_selector")
     re_name = "reasoning_effort_selector"
@@ -244,13 +193,7 @@ def _fit_model_selector_row(
     layouts[re_name] = ControlRect(re_x, ms.y, re_w, ms.height)
 
 
-def _place_voice_checkbox_after_label(
-    layouts: dict[str, ControlRect],
-    snapshot: dict[str, tuple[int, int, int, int]],
-    width: int,
-    right_margin: int,
-    label_text_w: int,
-) -> None:
+def _place_voice_checkbox_after_label(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int, label_text_w: int) -> None:
     """Put the TTS checkbox right after the Ask label's measured text.
 
     The label keeps its text width (measured from the peer, so DPI and
@@ -274,10 +217,7 @@ def _place_voice_checkbox_after_label(
     layouts["chk_voice"] = ControlRect(x, voice.y, voice_w, voice.height)
 
 
-def fit_snapshot_min_heights(
-    snapshot: dict[str, tuple[int, int, int, int]],
-    min_heights: dict[str, int],
-) -> dict[str, tuple[int, int, int, int]]:
+def fit_snapshot_min_heights(snapshot: dict[str, tuple[int, int, int, int]], min_heights: dict[str, int]) -> dict[str, tuple[int, int, int, int]]:
     """Grow controls to their measured minimum height; push the band below down.
 
     Take the peer's minimum height and move the rows under it down by
@@ -301,12 +241,7 @@ def fit_snapshot_min_heights(
     return out
 
 
-def _center_voice_checkbox(
-    layouts: dict[str, ControlRect],
-    snapshot: dict[str, tuple[int, int, int, int]],
-    width: int,
-    right_margin: int,
-) -> None:
+def _center_voice_checkbox(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int) -> None:
     """Center the TTS checkbox horizontally. Leave its Y and the label's X alone.
 
     The label keeps the left edge from the snapshot and is cut off just before
@@ -492,10 +427,7 @@ class PanelResizeListener(BaseWindowListener):
         voice = self._c.get("chk_voice")
         voice_min = _measure(voice, "getMinimumSize")
         voice_graphic_h = _measure_graphic_height(voice)
-        voice_h = max(
-            voice_min[1] if voice_min is not None else 0,
-            voice_graphic_h + 2 if voice_graphic_h > 0 else 0,
-        )
+        voice_h = max(voice_min[1] if voice_min is not None else 0, voice_graphic_h + 2 if voice_graphic_h > 0 else 0)
         if voice_h > 0:
             min_heights["chk_voice"] = voice_h
         for name in ("query_label", "base_size_input"):
@@ -546,18 +478,13 @@ class PanelResizeListener(BaseWindowListener):
         self.last_response_rect = (response.x, response.y, response.width, response.height)
         rich = self._c.get("response_rich")
         if rich is not None:
+
             def _sync_rich() -> None:
                 # Lazy: UNO-free boundary (rich_text_control imports UNO).
                 from plugin.chatbot.rich_text_control import log_rich_scroll, sync_rich_control_bounds
 
                 log_rich_scroll("relayout", root_w=w, root_h=h)
-                new_rich = sync_rich_control_bounds(
-                    rich,
-                    win,
-                    self._c.get("response"),
-                    placeholder_rect=self.last_response_rect,
-                    restore_focus=self._restore_focus,
-                )
+                new_rich = sync_rich_control_bounds(rich, win, self._c.get("response"), placeholder_rect=self.last_response_rect, restore_focus=self._restore_focus)
                 if new_rich is not rich:
                     self.set_control("response_rich", new_rich)
                     if self.on_control_replaced is not None:

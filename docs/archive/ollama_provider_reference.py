@@ -82,8 +82,7 @@ class OllamaProvider(OpenAICompatProvider):
         if not model:
             return (True, "")
         try:
-            status, raw = self._ollama_request(
-                "POST", "/api/show", body={"name": model}, timeout=5)
+            status, raw = self._ollama_request("POST", "/api/show", body={"name": model}, timeout=5)
             if status != 200:
                 return (False, "Model '%s' not found in Ollama" % model)
         except Exception as e:
@@ -102,11 +101,11 @@ class OllamaProvider(OpenAICompatProvider):
 
         if scheme == "https":
             import ssl
+
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
-            conn = http.client.HTTPSConnection(
-                host, port, context=ctx, timeout=timeout)
+            conn = http.client.HTTPSConnection(host, port, context=ctx, timeout=timeout)
         else:
             conn = http.client.HTTPConnection(host, port, timeout=timeout)
 
@@ -136,11 +135,7 @@ class OllamaProvider(OpenAICompatProvider):
 
         log.info("warmup: loading model %s", model)
         try:
-            status, raw = self._ollama_request(
-                "POST", "/api/generate",
-                body={"model": model, "keep_alive": "5m"},
-                timeout=300,
-            )
+            status, raw = self._ollama_request("POST", "/api/generate", body={"model": model, "keep_alive": "5m"}, timeout=300)
             if status == 200:
                 with self._status_lock:
                     self._status = "ready"
@@ -187,8 +182,7 @@ class OllamaProvider(OpenAICompatProvider):
                 data = json.loads(raw)
                 models = data.get("models") or []
                 for m in models:
-                    if m.get("name", "").startswith(model) or \
-                       m.get("model", "").startswith(model):
+                    if m.get("name", "").startswith(model) or m.get("model", "").startswith(model):
                         with self._status_lock:
                             self._status = "ready"
                             self._status_message = "Ready"
@@ -200,8 +194,4 @@ class OllamaProvider(OpenAICompatProvider):
     def get_status(self):
         model = self._config.get("model") or ""
         with self._status_lock:
-            return {
-                "ready": self._status == "ready",
-                "message": self._status_message or self._status,
-                "model": model,
-            }
+            return {"ready": self._status == "ready", "message": self._status_message or self._status, "model": model}

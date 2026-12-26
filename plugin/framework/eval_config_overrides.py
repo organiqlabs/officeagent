@@ -21,10 +21,7 @@ log = logging.getLogger(__name__)
 ENV_MAX_TOOL_ROUNDS = "WRITERAGENT_EVAL_MAX_TOOL_ROUNDS"
 ENV_CHAT_MAX_TOKENS = "WRITERAGENT_EVAL_CHAT_MAX_TOKENS"
 
-_ENV_BY_KEY = {
-    "chatbot.max_tool_rounds": ENV_MAX_TOOL_ROUNDS,
-    "chat_max_tokens": ENV_CHAT_MAX_TOKENS,
-}
+_ENV_BY_KEY = {"chatbot.max_tool_rounds": ENV_MAX_TOOL_ROUNDS, "chat_max_tokens": ENV_CHAT_MAX_TOKENS}
 _WARNED_INVALID: set[tuple[str, str]] = set()
 
 

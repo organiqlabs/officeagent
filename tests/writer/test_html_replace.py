@@ -16,12 +16,7 @@ import plugin.writer.html_block_replace as html_block_replace
 import plugin.writer.html_import as html_import_mod
 import plugin.writer.html_replace as html_replace
 import plugin.writer.html_ruby as html_ruby
-from tests.writer.test_html_import import (
-    HTML_PREP_CORPUS,
-    _HTML_SHELL,
-    _PREP_FIXED_UUID_STR,
-    make_finish_capture,
-)
+from tests.writer.test_html_import import HTML_PREP_CORPUS, _HTML_SHELL, _PREP_FIXED_UUID_STR, make_finish_capture
 
 
 def test_replace_single_range_block_html_in_cell_raises_coded_error():
@@ -36,17 +31,14 @@ def test_replace_single_range_block_html_in_cell_raises_coded_error():
     text_obj.createTextCursorByRange.return_value = cell_cursor
     text_range.getText.return_value = text_obj
 
-    with patch.object(html_import, "insert_mixed_or_plain_html", side_effect=RuntimeError("nested xtext failure")), \
-         patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
+    with patch.object(html_import, "insert_mixed_or_plain_html", side_effect=RuntimeError("nested xtext failure")), patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
         with pytest.raises(ToolExecutionError) as exc_info:
             html_replace.replace_single_range_with_content(model, text_range, "<p>block</p>", MagicMock())
         assert exc_info.value.code == "TABLE_BLOCK_IN_CELL"
         assert "Rich/block HTML can't be inserted inside a table cell" in str(exc_info.value)
 
 
-_FRAME = ('<div data-lo-style="Standard"><div style="float:left" class="graphic-fr1" id="Assinatura">'
-          '<img style="height:1cm" alt="" src=""/></div><div style="clear:both; line-height:0;">&nbsp;</div>'
-          'Pelotas.</div>')
+_FRAME = '<div data-lo-style="Standard"><div style="float:left" class="graphic-fr1" id="Assinatura"><img style="height:1cm" alt="" src=""/></div><div style="clear:both; line-height:0;">&nbsp;</div>Pelotas.</div>'
 
 
 def test_full_document_refuses_before_deleting_anything():
@@ -73,24 +65,16 @@ def test_replace_single_range_returns_failures_and_inline_skipped():
 
     # Block replacement returns failures from insert_mixed_or_plain_html
     fake_report = write_report.WriteReport(unapplied_para=["font-size"])
-    with patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"), \
-         patch.object(html_import, "insert_mixed_or_plain_html", return_value=fake_report) as mock_ins, \
-         patch.object(html_block_replace, "lo_style_for_replaced_range", return_value=(True, None)):
-        rep = html_replace.replace_single_range_with_content(
-            model, text_range, '<p data-lo-para="font-size:12pt">text</p>', ctx
-        )
+    with patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"), patch.object(html_import, "insert_mixed_or_plain_html", return_value=fake_report) as mock_ins, patch.object(html_block_replace, "lo_style_for_replaced_range", return_value=(True, None)):
+        rep = html_replace.replace_single_range_with_content(model, text_range, '<p data-lo-para="font-size:12pt">text</p>', ctx)
     assert rep.unapplied_para == ["font-size"]
     assert rep.style_skips == []
     mock_ins.assert_called_once()
 
     # Inline replacement returns property names from skipped inline tags
     cursor.getPropertyValue.return_value = "Standard"
-    with patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"), \
-         patch.object(html_import, "insert_html_fragment_at_cursor"), \
-         patch("plugin.writer.record_changes.is_recording_changes", return_value=False):
-        rep_inline = html_replace.replace_single_range_with_content(
-            model, text_range, '<span data-lo-para="text-align:center; font-size:10pt">inline</span>', ctx
-        )
+    with patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"), patch.object(html_import, "insert_html_fragment_at_cursor"), patch("plugin.writer.record_changes.is_recording_changes", return_value=False):
+        rep_inline = html_replace.replace_single_range_with_content(model, text_range, '<span data-lo-para="text-align:center; font-size:10pt">inline</span>', ctx)
     assert rep_inline.unapplied_para == ["text-align"]
     assert rep_inline.style_skips == []
 
@@ -113,10 +97,7 @@ def test_replace_single_range_in_cell_preserves_markup_in_control():
         patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"),
         patch("plugin.writer.html_import.range_covers_whole_paragraphs", return_value=False),
         patch("plugin.writer.html_block_replace.lo_style_for_replaced_range", return_value=(False, None)),
-        patch(
-            "plugin.writer.html_import.insert_mixed_or_plain_html",
-            side_effect=ToolExecutionError("cannot insert inside control", code="MARKUP_IN_CONTROL"),
-        ),
+        patch("plugin.writer.html_import.insert_mixed_or_plain_html", side_effect=ToolExecutionError("cannot insert inside control", code="MARKUP_IN_CONTROL")),
     ):
         keep_imgs.return_value.__enter__.return_value = "<p>block</p>"
         with pytest.raises(ToolExecutionError) as exc_info:
@@ -139,16 +120,8 @@ def test_replace_xtext_with_html_applies_and_reports_data_lo_attrs():
     text = MagicMock()
     text.getString.return_value = ""
     imported: list[str] = []
-    html = (
-        '<p data-lo-style="Header" data-lo-para="margin-left:1cm; font-weight:bold">H</p>'
-        '<table><tr><td><p data-lo-para="margin-top:1cm">c</p></td></tr></table>'
-    )
-    with patch(
-        "plugin.writer.html_import.insert_html_fragment_at_cursor",
-        side_effect=lambda cursor, prepared, **kw: imported.append(prepared),
-    ), patch(
-        "plugin.writer.html_import_styles.apply_block_lo_styles", return_value=["font-weight"],
-    ) as apply_styles:
+    html = '<p data-lo-style="Header" data-lo-para="margin-left:1cm; font-weight:bold">H</p><table><tr><td><p data-lo-para="margin-top:1cm">c</p></td></tr></table>'
+    with patch("plugin.writer.html_import.insert_html_fragment_at_cursor", side_effect=lambda cursor, prepared, **kw: imported.append(prepared)), patch("plugin.writer.html_import_styles.apply_block_lo_styles", return_value=["font-weight"]) as apply_styles:
         failed = html_replace.replace_xtext_with_html(text, html, model=_undo_model())
 
     assert "data-lo-" not in imported[0]
@@ -165,10 +138,7 @@ def test_replace_xtext_with_html_preserves_tex_backslashes_and_expands_prose():
     text.getString.return_value = ""
     imported: list[str] = []
     html = r"<p>Rate $\nu$ \(\tau\) a\nb</p>"
-    with patch(
-        "plugin.writer.html_import.insert_html_fragment_at_cursor",
-        side_effect=lambda cursor, prepared, **kw: imported.append(prepared),
-    ):
+    with patch("plugin.writer.html_import.insert_html_fragment_at_cursor", side_effect=lambda cursor, prepared, **kw: imported.append(prepared)):
         html_replace.replace_xtext_with_html(text, html, model=_undo_model())
 
     assert len(imported) == 1
@@ -190,8 +160,7 @@ def test_replace_xtext_with_html_leave_failure_raises_undo_context_leak():
     undo_mgr.leaveUndoContext.side_effect = RuntimeError("leave failed")
     model.getUndoManager.return_value = undo_mgr
 
-    with patch("plugin.writer.html_import.insert_html_fragment_at_cursor"), \
-         patch("plugin.writer.field_restore.restore_field_placeholders"):
+    with patch("plugin.writer.html_import.insert_html_fragment_at_cursor"), patch("plugin.writer.field_restore.restore_field_placeholders"):
         with pytest.raises(UndoContextLeakError) as exc_info:
             html_replace.replace_xtext_with_html(text, "<p>New</p>", model=model)
 
@@ -426,17 +395,11 @@ _REPLACE_XTEXT_GOLDENS: dict[str, str] = {
     "plain_paragraphs": _HTML_SHELL.format(body="<p>First</p><p>Second</p>"),
     "plain_text_newlines": _HTML_SHELL.format(body="<p>Line 1<br>\nLine 2</p>"),
     "empty_paragraph": _HTML_SHELL.format(body="<p>[[WA-EMPTY:11223344]]</p>"),
-    "field_span": _HTML_SHELL.format(
-        body="<p>Page [[WA-FIELD:11223344:page-number]] of [[WA-FIELD:11223344:page-count|numbering_type=ROMAN_UPPER]]</p>"
-    ),
+    "field_span": _HTML_SHELL.format(body="<p>Page [[WA-FIELD:11223344:page-number]] of [[WA-FIELD:11223344:page-count|numbering_type=ROMAN_UPPER]]</p>"),
     "ruby": _HTML_SHELL.format(body="<p>前[[WA-RUBY:11223344:0]]漢字後</p>"),
-    "tab_br_escape": _HTML_SHELL.format(
-        body="<p>a[[WA-TAB:11223344]]b</p><p>a<br/>b</p><p>a<br/>[[WA-EMPTY:11223344]]</p><p>a\nb</p>"
-    ),
+    "tab_br_escape": _HTML_SHELL.format(body="<p>a[[WA-TAB:11223344]]b</p><p>a<br/>b</p><p>a<br/>[[WA-EMPTY:11223344]]</p><p>a\nb</p>"),
     "astral": _HTML_SHELL.format(body="<p>char [[WA-CHR:11223344:2000b]] end</p>"),
-    "bookmarks": _HTML_SHELL.format(
-        body='<p><a id="Pt1"/>point [[WA-BM:11223344:S:0]]span[[WA-BM:11223344:E:0]]</p>'
-    ),
+    "bookmarks": _HTML_SHELL.format(body='<p><a id="Pt1"/>point [[WA-BM:11223344:S:0]]span[[WA-BM:11223344:E:0]]</p>'),
     "list_auto_id": _HTML_SHELL.format(body="<ul><li>Item 1</li><li>Item 2</li></ul>"),
     "table": _HTML_SHELL.format(body="<table><tr><td>Cell</td></tr></table>"),
     "data_lo_blocks": _HTML_SHELL.format(body="<p>Title</p>"),
@@ -488,15 +451,10 @@ def test_replace_xtext_with_html_prepared_html_unchanged(case_id: str, html: str
     assert imported == _REPLACE_XTEXT_GOLDENS[case_id]
 
 
-_NON_TEX_AND_RUBY_TAB: list[tuple[str, str]] = [
-    *(item for item in HTML_PREP_CORPUS if item[0] != "tex"),
-    ("ruby_with_tab", "<p><ruby>漢\t字<rt>かんじ</rt></ruby></p>"),
-]
+_NON_TEX_AND_RUBY_TAB: list[tuple[str, str]] = [*(item for item in HTML_PREP_CORPUS if item[0] != "tex"), ("ruby_with_tab", "<p><ruby>漢\t字<rt>かんじ</rt></ruby></p>")]
 
 
-@pytest.mark.parametrize(
-    ("case_id", "html"), _NON_TEX_AND_RUBY_TAB, ids=[c[0] for c in _NON_TEX_AND_RUBY_TAB]
-)
+@pytest.mark.parametrize(("case_id", "html"), _NON_TEX_AND_RUBY_TAB, ids=[c[0] for c in _NON_TEX_AND_RUBY_TAB])
 def test_header_and_insert_paths_prepare_identically(case_id: str, html: str) -> None:
     header_imported, header_ruby = _capture_replace_xtext(html)
     body_imported, body_ruby = _capture_insert_mixed(html)

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Native UNO tests for Writer table grid and parent-nesting helpers."""
+
 from plugin.doc.text_helpers import normalize_linebreaks
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
@@ -42,11 +43,7 @@ def test_table_parent_reads_parent_text_uno(ctx, doc):
     inner.initialize(1, 1)
     b2.insertTextContent(b2.createTextCursor(), inner, False)
     assert _table_parent(inner) is None
-    assert nesting_for(doc, inner, "Inner") == {
-        "is_nested": True,
-        "parent_table": "Outer",
-        "parent_cell": "B2",
-    }
+    assert nesting_for(doc, inner, "Inner") == {"is_nested": True, "parent_table": "Outer", "parent_cell": "B2"}
 
     frame = doc.createInstance("com.sun.star.text.TextFrame")
     body.insertTextContent(body.getEnd(), frame, False)

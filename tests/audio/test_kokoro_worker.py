@@ -24,28 +24,12 @@ def _reset_kokoro_loaded(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _job(out_path, **overrides: Any) -> dict[str, Any]:
-    job: dict[str, Any] = {
-        "text": "Hi.",
-        "voice": "af_sky",
-        "speed": 1.0,
-        "lang": "en-us",
-        "model_path": "/models/kokoro.onnx",
-        "voices_path": "/models/voices.bin",
-        "out_path": str(out_path),
-    }
+    job: dict[str, Any] = {"text": "Hi.", "voice": "af_sky", "speed": 1.0, "lang": "en-us", "model_path": "/models/kokoro.onnx", "voices_path": "/models/voices.bin", "out_path": str(out_path)}
     job.update(overrides)
     return job
 
 
-def _install_fake_kokoro(
-    monkeypatch: pytest.MonkeyPatch,
-    voices: Any,
-    *,
-    seen: list[dict] | None = None,
-    inits: list[tuple[str, str]] | None = None,
-    speeds: list[float] | None = None,
-    samples: list[float] | None = None,
-) -> None:
+def _install_fake_kokoro(monkeypatch: pytest.MonkeyPatch, voices: Any, *, seen: list[dict] | None = None, inits: list[tuple[str, str]] | None = None, speeds: list[float] | None = None, samples: list[float] | None = None) -> None:
     class Kokoro:
         def __init__(self, model_path: str, voices_path: str) -> None:
             if inits is not None:
@@ -101,76 +85,18 @@ def test_handle_kokoro_job_loads_model_once(tmp_path, monkeypatch):
     [
         # Bella is listed first so a first-voice fallback would pick it. Sky is
         # the preferred substitute when the requested id is missing from the pack.
-        pytest.param(
-            ["af_bella", "af_sky", "am_adam"],
-            "Hi.",
-            "not_a_voice",
-            "en-us",
-            None,
-            {"text": "Hi.", "voice": "af_sky", "lang": "en-us", "is_phonemes": False},
-            ("not_a_voice", "af_sky"),
-            id="substitutes_missing_voice",
-        ),
-        pytest.param(
-            ["af_bella", "af_sky"],
-            "非常に",
-            "jf_alpha",
-            "ja",
-            "WRONG_JA",
-            {"text": "非常に", "voice": "af_sky", "lang": "en-us", "is_phonemes": False},
-            (),
-            id="cross_language_recomputes_lang",
-        ),
-        pytest.param(
-            ["af_sky", "jf_gong"],
-            "非常に",
-            "jf_alpha",
-            "ja",
-            "PH",
-            {"text": "PH:ja:非常に", "voice": "jf_gong", "lang": "ja", "is_phonemes": True},
-            (),
-            id="prefers_same_family",
-        ),
-        pytest.param(
-            ["ef_dora"],
-            "Bonjour",
-            "ff_siwis",
-            "fr-fr",
-            "PH",
-            {"text": "PH:es:Bonjour", "voice": "ef_dora", "lang": "es", "is_phonemes": True},
-            (),
-            id="first_archive_voice_recomputes_lang",
-        ),
-        pytest.param(
-            ["ef_dora", "fm_siwis"],
-            "Bonjour",
-            "ff_siwis",
-            "fr-fr",
-            "PH",
-            {"text": "PH:fr-fr:Bonjour", "voice": "fm_siwis", "lang": "fr-fr", "is_phonemes": True},
-            (),
-            id="french_same_family",
-        ),
+        pytest.param(["af_bella", "af_sky", "am_adam"], "Hi.", "not_a_voice", "en-us", None, {"text": "Hi.", "voice": "af_sky", "lang": "en-us", "is_phonemes": False}, ("not_a_voice", "af_sky"), id="substitutes_missing_voice"),
+        pytest.param(["af_bella", "af_sky"], "非常に", "jf_alpha", "ja", "WRONG_JA", {"text": "非常に", "voice": "af_sky", "lang": "en-us", "is_phonemes": False}, (), id="cross_language_recomputes_lang"),
+        pytest.param(["af_sky", "jf_gong"], "非常に", "jf_alpha", "ja", "PH", {"text": "PH:ja:非常に", "voice": "jf_gong", "lang": "ja", "is_phonemes": True}, (), id="prefers_same_family"),
+        pytest.param(["ef_dora"], "Bonjour", "ff_siwis", "fr-fr", "PH", {"text": "PH:es:Bonjour", "voice": "ef_dora", "lang": "es", "is_phonemes": True}, (), id="first_archive_voice_recomputes_lang"),
+        pytest.param(["ef_dora", "fm_siwis"], "Bonjour", "ff_siwis", "fr-fr", "PH", {"text": "PH:fr-fr:Bonjour", "voice": "fm_siwis", "lang": "fr-fr", "is_phonemes": True}, (), id="french_same_family"),
     ],
 )
-def test_handle_kokoro_job_missing_voice(
-    tmp_path,
-    monkeypatch,
-    voices: list[str],
-    text: str,
-    voice: str,
-    lang: str,
-    misaki_prefix: str | None,
-    expected_call: dict,
-    warning_substrings: tuple[str, ...],
-):
+def test_handle_kokoro_job_missing_voice(tmp_path, monkeypatch, voices: list[str], text: str, voice: str, lang: str, misaki_prefix: str | None, expected_call: dict, warning_substrings: tuple[str, ...]):
     seen: list[dict] = []
     _install_fake_kokoro(monkeypatch, voices, seen=seen)
     if misaki_prefix is not None:
-        monkeypatch.setattr(
-            "plugin.audio.kokoro_g2p._get_misaki_g2p",
-            lambda g2p_lang: (lambda src: (f"{misaki_prefix}:{g2p_lang}:{src}", None)),
-        )
+        monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda g2p_lang: (lambda src: (f"{misaki_prefix}:{g2p_lang}:{src}", None)))
     out = tmp_path / "out.wav"
     result = kokoro_worker.handle_kokoro_job(_job(out, text=text, voice=voice, lang=lang))
     assert result["status"] == "ok"
@@ -221,18 +147,13 @@ def test_handle_kokoro_job_rejects_missing_path():
 def test_handle_kokoro_job_japanese_uses_misaki(tmp_path, monkeypatch):
     seen: list[dict] = []
     _install_fake_kokoro(monkeypatch, ["jf_alpha", "af_bella"], seen=seen)
-    monkeypatch.setattr(
-        "plugin.audio.kokoro_g2p._get_misaki_g2p",
-        lambda lang: (lambda text: (f"PH:{lang}:{text}", None)),
-    )
+    monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda lang: (lambda text: (f"PH:{lang}:{text}", None)))
     out = tmp_path / "ja.wav"
     result = kokoro_worker.handle_kokoro_job(_job(out, text="非常に", voice="jf_alpha", lang="ja"))
     assert result["status"] == "ok"
     assert result["g2p"] == "misaki"
     assert "warning" not in result
-    assert seen == [
-        {"text": "PH:ja:非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": True}
-    ]
+    assert seen == [{"text": "PH:ja:非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": True}]
     assert out.read_bytes() == b"RIFF"
 
 
@@ -245,9 +166,7 @@ def test_handle_kokoro_job_empty_misaki_falls_back_to_espeak(tmp_path, monkeypat
     assert result["status"] == "ok"
     assert result["g2p"] == "espeak"
     assert "fell back to espeak-ng" in result["warning"]
-    assert seen == [
-        {"text": "非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": False}
-    ]
+    assert seen == [{"text": "非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": False}]
 
 
 def test_handle_kokoro_job_misaki_exception_falls_back_to_espeak(tmp_path, monkeypatch):
@@ -265,9 +184,7 @@ def test_handle_kokoro_job_misaki_exception_falls_back_to_espeak(tmp_path, monke
     from plugin.audio.kokoro_g2p import G2P_FAILED_MARK
 
     assert G2P_FAILED_MARK in result["warning"]
-    assert seen == [
-        {"text": "非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": False}
-    ]
+    assert seen == [{"text": "非常に", "voice": "jf_alpha", "lang": "ja", "is_phonemes": False}]
 
 
 def test_kokoro_worker_once_subprocess(tmp_path):
@@ -277,45 +194,15 @@ def test_kokoro_worker_once_subprocess(tmp_path):
     worker_script = os.path.join(repo_root, "plugin", "audio", "kokoro_worker.py")
 
     fake_onnx = tmp_path / "kokoro_onnx.py"
-    fake_onnx.write_text(
-        "class Kokoro:\n"
-        "    voices = ['af_sky']\n"
-        "    def __init__(self, model_path, voices_path):\n"
-        "        pass\n"
-        "    def create(self, text, voice='af_sky', speed=1.0, lang='en-us', is_phonemes=False):\n"
-        "        return [0.0], 24000\n"
-    )
+    fake_onnx.write_text("class Kokoro:\n    voices = ['af_sky']\n    def __init__(self, model_path, voices_path):\n        pass\n    def create(self, text, voice='af_sky', speed=1.0, lang='en-us', is_phonemes=False):\n        return [0.0], 24000\n")
     fake_sf = tmp_path / "soundfile.py"
-    fake_sf.write_text(
-        "def write(path, samples, rate):\n"
-        "    with open(path, 'wb') as f:\n"
-        "        f.write(b'RIFFdata')\n"
-    )
+    fake_sf.write_text("def write(path, samples, rate):\n    with open(path, 'wb') as f:\n        f.write(b'RIFFdata')\n")
     out_wav = tmp_path / "out.wav"
     env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(tmp_path), repo_root, env.get("PYTHONPATH", "")]
-    ).strip(os.pathsep)
+    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), repo_root, env.get("PYTHONPATH", "")]).strip(os.pathsep)
 
-    cmd = [
-        sys.executable,
-        worker_script,
-        "--once",
-        "-",
-        "af_sky",
-        "1.0",
-        str(out_wav),
-        "m.onnx",
-        "v.bin",
-    ]
-    proc = subprocess.run(
-        cmd,
-        input="Hello",
-        text=True,
-        capture_output=True,
-        timeout=30,
-        env=env,
-    )
+    cmd = [sys.executable, worker_script, "--once", "-", "af_sky", "1.0", str(out_wav), "m.onnx", "v.bin"]
+    proc = subprocess.run(cmd, input="Hello", text=True, capture_output=True, timeout=30, env=env)
     assert proc.returncode == 0
     assert out_wav.read_bytes().startswith(b"RIFF")
     res = json.loads(proc.stdout)
@@ -376,12 +263,7 @@ def test_stdio_loop_exits_on_bad_length_prefix(tmp_path):
         "raise SystemExit(run_kokoro_stdio_loop(handler))\n",
         encoding="utf-8",
     )
-    proc = subprocess.Popen(
-        [sys.executable, str(script)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    proc = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert proc.stdout is not None
     assert proc.stdin is not None
     ready = read_pickle_frame(proc.stdout)
@@ -413,12 +295,7 @@ def test_stdio_loop_continues_after_handler_error(tmp_path):
         "raise SystemExit(run_kokoro_stdio_loop(handler))\n",
         encoding="utf-8",
     )
-    proc = subprocess.Popen(
-        [sys.executable, str(script)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    proc = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert proc.stdout is not None
     assert proc.stdin is not None
     ready = read_pickle_frame(proc.stdout)
@@ -445,20 +322,9 @@ def test_stdio_loop_claim_keeps_fd1_off_the_frame(tmp_path):
     script = tmp_path / "worker_noise.py"
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     script.write_text(
-        f"import os, sys\nsys.path.insert(0, {root!r})\n"
-        "from plugin.audio.kokoro_worker import run_kokoro_stdio_loop\n"
-        "def handler(req):\n"
-        "    os.write(1, b'NOISE')\n"
-        "    return {'status': 'ok', 'echo': req.get('msg')}\n"
-        "raise SystemExit(run_kokoro_stdio_loop(handler))\n",
-        encoding="utf-8",
+        f"import os, sys\nsys.path.insert(0, {root!r})\nfrom plugin.audio.kokoro_worker import run_kokoro_stdio_loop\ndef handler(req):\n    os.write(1, b'NOISE')\n    return {{'status': 'ok', 'echo': req.get('msg')}}\nraise SystemExit(run_kokoro_stdio_loop(handler))\n", encoding="utf-8"
     )
-    proc = subprocess.Popen(
-        [sys.executable, str(script)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    proc = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert proc.stdout is not None
     assert proc.stdin is not None
     ready = read_pickle_frame(proc.stdout)

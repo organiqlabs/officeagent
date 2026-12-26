@@ -92,10 +92,7 @@ def test_forecast_moving_average_fallback():
         result = forecast_time_series(data, periods=4, model="auto")
     assert result["status"] == "ok"
     assert result["metrics"]["model"] == "moving_average"
-    assert result["flags"] == [
-        "statsmodels missing; used moving_average fallback",
-        "moving_average has no prediction interval",
-    ]
+    assert result["flags"] == ["statsmodels missing; used moving_average fallback", "moving_average has no prediction interval"]
 
 
 def test_run_forecast_unknown_helper():
@@ -211,13 +208,8 @@ def test_forecast_periods_are_capped():
 
 
 def test_yearly_horizon_past_timestamp_max_is_invalid_param():
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2000-01-01", periods=13, freq="YS"),
-        "Value": [float(i) for i in range(13)],
-    })
-    res = forecast_time_series(
-        frame, periods=venv_forecast._MAX_FORECAST_PERIODS, model="moving_average"
-    )
+    frame = pd.DataFrame({"Date": pd.date_range("2000-01-01", periods=13, freq="YS"), "Value": [float(i) for i in range(13)]})
+    res = forecast_time_series(frame, periods=venv_forecast._MAX_FORECAST_PERIODS, model="moving_average")
     assert res["status"] == "error", res
     assert res["code"] == "INVALID_PARAM"
     assert "past the supported date range" in res["message"]
@@ -225,12 +217,7 @@ def test_yearly_horizon_past_timestamp_max_is_invalid_param():
 
 def test_holt_winters_intervals_use_simulate_not_get_prediction():
     _require_statsmodels_installed()
-    result = forecast_time_series(
-        _seasonal_series(),
-        periods=4,
-        model="holt_winters",
-        seasonal_periods=12,
-    )
+    result = forecast_time_series(_seasonal_series(), periods=4, model="holt_winters", seasonal_periods=12)
     assert result["status"] == "ok", result
     table = result["tables"][0]
     assert table["columns"] == ["date", "forecast", "lower", "upper"]
@@ -245,12 +232,7 @@ def test_holt_winters_intervals_use_simulate_not_get_prediction():
 def test_holt_winters_interval_failure_is_a_structured_note(monkeypatch):
     _require_statsmodels_installed()
     monkeypatch.setattr(venv_forecast, "_holt_winters_intervals", lambda fit, periods: None)
-    result = forecast_time_series(
-        _seasonal_series(),
-        periods=3,
-        model="holt_winters",
-        seasonal_periods=12,
-    )
+    result = forecast_time_series(_seasonal_series(), periods=3, model="holt_winters", seasonal_periods=12)
     assert result["status"] == "ok", result
     assert "lower" not in result["tables"][0]["columns"]
     note = result["metrics"]["interval_note"]
@@ -428,10 +410,7 @@ def test_anomaly_tables_use_200_rows():
 
 
 def test_periods_below_one_is_invalid_param():
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=10, freq="D"),
-        "Value": [float(i) for i in range(10)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=10, freq="D"), "Value": [float(i) for i in range(10)]})
     for p in (0, -3, "0"):
         res = forecast_time_series(frame, periods=p, model="moving_average")
         assert res["status"] == "error"
@@ -450,10 +429,7 @@ def test_periods_below_one_is_invalid_param():
 
 def test_period_below_two_is_invalid_param():
     _require_statsmodels_installed()
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=20, freq="D"),
-        "Value": [float(i) for i in range(20)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=20, freq="D"), "Value": [float(i) for i in range(20)]})
     for p in (1, 0, -5):
         dec = decompose_time_series(frame, period=p)
         assert dec["status"] == "error"
@@ -465,10 +441,7 @@ def test_period_below_two_is_invalid_param():
         assert anom["code"] == "INVALID_PARAM"
         assert anom["message"] == "period must be an integer greater than 1"
 
-    weekly_frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-07", periods=30, freq="W"),
-        "Value": [float(i) for i in range(30)],
-    })
+    weekly_frame = pd.DataFrame({"Date": pd.date_range("2024-01-07", periods=30, freq="W"), "Value": [float(i) for i in range(30)]})
     dec_omitted = decompose_time_series(weekly_frame)
     assert dec_omitted["status"] == "error"
     assert dec_omitted["code"] == "INSUFFICIENT_DATA"
@@ -481,10 +454,7 @@ def test_same_date_and_value_column_is_invalid_param():
     assert res["code"] == "INVALID_PARAM"
     assert res["message"] == "date_col and value_col must be different columns, got 'Date'"
 
-    run_res = run_forecast(
-        {"helper": "forecast_time_series", "params": {"date_col": "Date", "value_col": "Date", "periods": 2}},
-        data=frame,
-    )
+    run_res = run_forecast({"helper": "forecast_time_series", "params": {"date_col": "Date", "value_col": "Date", "periods": 2}}, data=frame)
     assert run_res["status"] == "error"
     assert run_res["code"] == "INVALID_PARAM"
     assert run_res["message"] == "date_col and value_col must be different columns, got 'Date'"
@@ -503,9 +473,7 @@ def test_same_date_and_value_column_is_invalid_param():
 def test_prepare_does_not_mutate_caller_metadata():
     from plugin.scripting.venv.coerce import resolve_df
 
-    rows: list[dict[str, Any]] = [
-        {"Date": f"2024-01-{day:02d}", "Value": float(day)} for day in range(1, 11)
-    ]
+    rows: list[dict[str, Any]] = [{"Date": f"2024-01-{day:02d}", "Value": float(day)} for day in range(1, 11)]
     rows.append({"Date": "not-a-date", "Value": 1.0})
     rows.append({"Date": "2024-01-01", "Value": 99.0})
     frame = pd.DataFrame(rows)
@@ -530,10 +498,7 @@ def test_known_nonseasonal_frequency_is_named():
 
     # 8 rows is _MIN_FORECAST_POINTS (the forecast floor); length does not affect the frequency label.
     # Yearly
-    yearly_frame = pd.DataFrame({
-        "Date": pd.date_range("2000-01-01", periods=8, freq="YS"),
-        "Value": [float(i) for i in range(8)],
-    })
+    yearly_frame = pd.DataFrame({"Date": pd.date_range("2000-01-01", periods=8, freq="YS"), "Value": [float(i) for i in range(8)]})
     res_yearly = forecast_time_series(yearly_frame, periods=2, model="auto")
     assert res_yearly["status"] == "ok"
     expected_yearly = f"frequency {pd.infer_freq(yearly_frame['Date'])} has no seasonal period to infer; used trend-only"
@@ -541,10 +506,7 @@ def test_known_nonseasonal_frequency_is_named():
     assert not any("could not infer a seasonal period from the dates" in flag for flag in res_yearly["flags"])
 
     # Minutes
-    min_frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=8, freq="min"),
-        "Value": [float(i) for i in range(8)],
-    })
+    min_frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=8, freq="min"), "Value": [float(i) for i in range(8)]})
     res_min = forecast_time_series(min_frame, periods=2, model="auto")
     assert res_min["status"] == "ok"
     expected_min = f"frequency {pd.infer_freq(min_frame['Date'])} has no seasonal period to infer; used trend-only"
@@ -552,20 +514,8 @@ def test_known_nonseasonal_frequency_is_named():
     assert not any("could not infer a seasonal period from the dates" in flag for flag in res_min["flags"])
 
     # No frequency
-    no_freq_dates = [
-        "2024-01-01",
-        "2024-01-04",
-        "2024-01-09",
-        "2024-01-16",
-        "2024-01-25",
-        "2024-02-06",
-        "2024-02-20",
-        "2024-03-10",
-    ]
-    no_freq_frame = pd.DataFrame({
-        "Date": pd.to_datetime(no_freq_dates),
-        "Value": [float(i) for i in range(8)],
-    })
+    no_freq_dates = ["2024-01-01", "2024-01-04", "2024-01-09", "2024-01-16", "2024-01-25", "2024-02-06", "2024-02-20", "2024-03-10"]
+    no_freq_frame = pd.DataFrame({"Date": pd.to_datetime(no_freq_dates), "Value": [float(i) for i in range(8)]})
     res_no_freq = forecast_time_series(no_freq_frame, periods=2, model="auto")
     assert res_no_freq["status"] == "ok"
     exact_sentence = "could not infer a seasonal period from the dates; used trend-only"
@@ -575,10 +525,7 @@ def test_known_nonseasonal_frequency_is_named():
 
 def test_cycle_threshold_follows_min_decompose_cycles(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(venv_forecast, "_MIN_DECOMPOSE_CYCLES", 3)
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=20, freq="D"),
-        "Value": [float(i) for i in range(20)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=20, freq="D"), "Value": [float(i) for i in range(20)]})
     res_auto = forecast_time_series(frame, periods=2, model="auto", seasonal_periods=7)
     assert res_auto["status"] == "ok"
     assert any("needs at least 21" in flag and "got 20" in flag for flag in res_auto["flags"])
@@ -690,19 +637,13 @@ def test_gapped_quarter_end_stays_on_quarter_end():
 
 
 def test_nonpositive_anomaly_threshold_is_invalid_param():
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=20, freq="D"),
-        "Value": [float(i) for i in range(20)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=20, freq="D"), "Value": [float(i) for i in range(20)]})
     for val in (0, -1, 0.0, "0", "-1.5"):
         res = anomaly_detection_time_series(frame, period=7, threshold=val)
         assert res["status"] == "error"
         assert res["code"] == "INVALID_PARAM"
         assert res["message"] == "threshold must be a number greater than 0"
-    res_run = run_forecast(
-        {"helper": "anomaly_detection_time_series", "params": {"period": 7, "threshold": 0}},
-        data=frame,
-    )
+    res_run = run_forecast({"helper": "anomaly_detection_time_series", "params": {"period": 7, "threshold": 0}}, data=frame)
     assert res_run["status"] == "error"
     assert res_run["code"] == "INVALID_PARAM"
     assert res_run["message"] == "threshold must be a number greater than 0"
@@ -728,10 +669,7 @@ def test_decompose_truncation_is_flagged():
 
 
 def test_moving_average_ignores_seasonal_periods():
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=20, freq="D"),
-        "Value": [float(i) for i in range(20)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=20, freq="D"), "Value": [float(i) for i in range(20)]})
     result = forecast_time_series(frame, periods=3, model="moving_average", seasonal_periods=4)
     assert result["status"] == "ok", result
     flags = result["flags"]
@@ -744,10 +682,7 @@ def test_moving_average_ignores_seasonal_periods():
 
 def test_arima_ignores_seasonal_periods():
     _require_statsmodels_installed()
-    frame = pd.DataFrame({
-        "Date": pd.date_range("2024-01-01", periods=20, freq="D"),
-        "Value": [float(i) for i in range(20)],
-    })
+    frame = pd.DataFrame({"Date": pd.date_range("2024-01-01", periods=20, freq="D"), "Value": [float(i) for i in range(20)]})
     result = forecast_time_series(frame, periods=3, model="arima", seasonal_periods=4)
     assert result["status"] == "ok", result
     assert result["metrics"]["model"] == "arima"
@@ -763,9 +698,7 @@ def test_default_params_match_venv_signatures():
         sig = inspect.signature(fn)
         for param_name, expected_default in spec.defaults:
             assert param_name in sig.parameters, f"{param_name} not in {spec.name} signature"
-            assert sig.parameters[param_name].default == expected_default, (
-                f"{spec.name}.{param_name} default {sig.parameters[param_name].default!r} != {expected_default!r}"
-            )
+            assert sig.parameters[param_name].default == expected_default, f"{spec.name}.{param_name} default {sig.parameters[param_name].default!r} != {expected_default!r}"
 
 
 _PIN_TS = [["Date", "Value"]] + [[f"2024-{m:02d}-01", float(m)] for m in range(1, 13)]
@@ -774,48 +707,18 @@ _PIN_TS = [["Date", "Value"]] + [[f"2024-{m:02d}-01", float(m)] for m in range(1
 @pytest.mark.parametrize(
     ("call", "expected_code", "expected_message", "expected_helper"),
     [
-        (
-            lambda: forecast_time_series(_PIN_TS, periods="x"),
-            "INVALID_PARAM",
-            "periods must be an integer, got 'x'",
-            "forecast_time_series",
-        ),
-        (
-            lambda: forecast_time_series(_PIN_TS, value_col="Nope"),
-            "UNKNOWN_COLUMN",
-            "Column 'Nope' not found",
-            "forecast_time_series",
-        ),
-        (
-            lambda: anomaly_detection_time_series(_PIN_TS, include_all="maybe"),
-            "INVALID_PARAM",
-            "include_all must be a boolean, got 'maybe'",
-            "anomaly_detection_time_series",
-        ),
+        (lambda: forecast_time_series(_PIN_TS, periods="x"), "INVALID_PARAM", "periods must be an integer, got 'x'", "forecast_time_series"),
+        (lambda: forecast_time_series(_PIN_TS, value_col="Nope"), "UNKNOWN_COLUMN", "Column 'Nope' not found", "forecast_time_series"),
+        (lambda: anomaly_detection_time_series(_PIN_TS, include_all="maybe"), "INVALID_PARAM", "include_all must be a boolean, got 'maybe'", "anomaly_detection_time_series"),
     ],
 )
-def test_forecast_helper_errors_keep_code_message_helper(
-    call,
-    expected_code: str,
-    expected_message: str,
-    expected_helper: str,
-):
-    assert call() == {
-        "status": "error",
-        "code": expected_code,
-        "message": expected_message,
-        "helper": expected_helper,
-    }
+def test_forecast_helper_errors_keep_code_message_helper(call, expected_code: str, expected_message: str, expected_helper: str):
+    assert call() == {"status": "error", "code": expected_code, "message": expected_message, "helper": expected_helper}
 
 
 def test_decompose_helper_error_keeps_code_message_helper():
     _require_statsmodels_installed()
-    assert decompose_time_series(_PIN_TS, period=1) == {
-        "status": "error",
-        "code": "INVALID_PARAM",
-        "message": "period must be an integer greater than 1",
-        "helper": "decompose_time_series",
-    }
+    assert decompose_time_series(_PIN_TS, period=1) == {"status": "error", "code": "INVALID_PARAM", "message": "period must be an integer greater than 1", "helper": "decompose_time_series"}
 
 
 def _boom(message: str):
@@ -841,10 +744,7 @@ def test_auto_moving_average_fallback_names_the_first_failure(monkeypatch):
     result = forecast_time_series(_seasonal_series(), periods=3, model="auto")
     assert result["status"] == "ok", result
     assert result["metrics"]["model"] == "moving_average"
-    assert result["flags"] == [
-        "statsmodels forecast failed (hw-boom); used moving_average",
-        "moving_average has no prediction interval",
-    ]
+    assert result["flags"] == ["statsmodels forecast failed (hw-boom); used moving_average", "moving_average has no prediction interval"]
 
 
 def test_trend_only_arima_failure_falls_back_to_moving_average(monkeypatch):
@@ -854,10 +754,7 @@ def test_trend_only_arima_failure_falls_back_to_moving_average(monkeypatch):
     assert result["status"] == "ok", result
     assert result["metrics"]["model"] == "moving_average"
     assert result["flags"][0].startswith("not enough cycles")
-    assert result["flags"][-2:] == [
-        "statsmodels forecast failed (arima-boom); used moving_average",
-        "moving_average has no prediction interval",
-    ]
+    assert result["flags"][-2:] == ["statsmodels forecast failed (arima-boom); used moving_average", "moving_average has no prediction interval"]
 
 
 def test_auto_every_model_failing_is_forecast_failed(monkeypatch):

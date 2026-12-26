@@ -8,6 +8,7 @@ Pure control-flow tests with fakes (no LibreOffice). The UNO behavior itself (fi
 header/footer text, comments being invisible to it) was verified live; what is testable here is
 the labeling logic of _header_footer_label / describe_match_location and the matching plus
 defensiveness of iter_comment_hits."""
+
 from unittest.mock import MagicMock
 
 
@@ -17,6 +18,7 @@ from plugin.tests.testing_utils import FakeUnoEnum
 
 
 # ---- fakes ----------------------------------------------------------------
+
 
 class FakeHeadFootText:
     ImplementationName = "SwXHeadFootText"
@@ -35,8 +37,7 @@ class FakeCursor:
 
 
 class FakePageStyle:
-    def __init__(self, name, header=None, footer=None, in_use=True,
-                 header_first=None, footer_first=None):
+    def __init__(self, name, header=None, footer=None, in_use=True, header_first=None, footer_first=None):
         self._name = name
         self.HeaderText = header
         self.FooterText = footer
@@ -76,6 +77,7 @@ class FakeDoc:
             def getByName(self, name):
                 assert name == "PageStyles"
                 return outer._styles
+
         return Fam()
 
     def getTextFields(self):
@@ -84,6 +86,7 @@ class FakeDoc:
         class Fields:
             def createEnumeration(self):
                 return FakeUnoEnum(outer._fields)
+
         return Fields()
 
 
@@ -102,6 +105,7 @@ class FakeOtherField:
 
 
 # ---- _header_footer_label --------------------------------------------------
+
 
 def test_non_headfoot_text_returns_none():
     assert _header_footer_label(FakeBodyText(), FakeDoc()) is None
@@ -135,6 +139,7 @@ def test_unused_styles_are_skipped():
 
 def test_header_label_when_style_text_is_a_distinct_wrapper():
     """Page-style HeaderText can be a different PyUNO wrapper than the match's XText."""
+
     class DistinctHeadFoot:
         ImplementationName = "SwXHeadFootText"
 
@@ -183,6 +188,7 @@ def test_cell_name_ignores_non_string():
 
 # ---- iter_comment_hits ------------------------------------------------------
 
+
 def test_comment_match_yields_hit_author_content():
     doc = FakeDoc(fields=[FakeAnnotation("please FIX this paragraph", author="Ana")])
     got = list(iter_comment_hits(doc, "fix", use_regex=False, case_sensitive=False))
@@ -216,4 +222,5 @@ def test_enumeration_failure_is_silent():
     class BrokenDoc:
         def getTextFields(self):
             raise RuntimeError("no fields")
+
     assert list(iter_comment_hits(BrokenDoc(), "x", False, False)) == []

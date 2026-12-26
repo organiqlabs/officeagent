@@ -46,36 +46,9 @@ from typing import Any, Sequence, cast
 
 from plugin.chatbot.chat_session import ChatSession, session_history_items
 
-from plugin.chatbot.rich_text import (
-    CHAT_FONT_HEIGHT,
-    ChatTheme,
-    normalize_portion_font,
-    append_rich_text_with_span,
-    body_end_anchor,
-    role_prefix,
-    apply_chat_char_props,
-    apply_rich_control_para_margins,
-    render_calc_cell_refs,
-    span_after,
-    span_matches_message,
-    strip_legacy_ai_label,
-)
-from plugin.chatbot.rich_text_control import (
-    apply_rich_control_style_defaults,
-    force_rich_full_reformat,
-    insert_string_at_rich_cursor,
-    is_automatic_char_color,
-    rollback_rich_insert,
-    scroll_rich_to_tail,
-    clear_control,
-    get_control_text_length,
-    log_rich_scroll,
-)
-from plugin.calc.navigation import (
-    cell_link_registry,
-    mark_cell_link_range,
-    normalize_cell_address,
-)
+from plugin.chatbot.rich_text import CHAT_FONT_HEIGHT, ChatTheme, normalize_portion_font, append_rich_text_with_span, body_end_anchor, role_prefix, apply_chat_char_props, apply_rich_control_para_margins, render_calc_cell_refs, span_after, span_matches_message, strip_legacy_ai_label
+from plugin.chatbot.rich_text_control import apply_rich_control_style_defaults, force_rich_full_reformat, insert_string_at_rich_cursor, is_automatic_char_color, rollback_rich_insert, scroll_rich_to_tail, clear_control, get_control_text_length, log_rich_scroll
+from plugin.calc.navigation import cell_link_registry, mark_cell_link_range, normalize_cell_address
 from plugin.framework.errors import best_effort, uno_read
 from plugin.framework.html_stripper import HTML_TAG_RE, strip_html_tags, text_has_real_html_tag
 from plugin.framework.i18n import _
@@ -86,10 +59,7 @@ from plugin.framework.vcl_pumping import focus_preserved, process_events_to_idle
 
 log = logging.getLogger(__name__)
 
-_CELL_LINK_ANCHOR_RE = re.compile(
-    r"""<a\s+[^>]*href\s*=\s*(["'])(?:cell://|writeragent-cell://)([^"']+)\1[^>]*>(.*?)</a>""",
-    re.IGNORECASE | re.DOTALL,
-)
+_CELL_LINK_ANCHOR_RE = re.compile(r"""<a\s+[^>]*href\s*=\s*(["'])(?:cell://|writeragent-cell://)([^"']+)\1[^>]*>(.*?)</a>""", re.IGNORECASE | re.DOTALL)
 
 
 def extract_cell_links_from_html(html: str) -> list[tuple[str, str]]:
@@ -183,13 +153,7 @@ def _text_table_cell_rows(table: Any) -> list[list[str]]:
     n_cols = int(table.getColumns().getCount())
     rows: list[list[str]] = []
     for row_idx in range(n_rows):
-        cells: list[str] = [
-            _CELL_BREAK_RE.sub(
-                " ",
-                uno_read(lambda: table.getCellByPosition(col_idx, row_idx).getString(), ""),
-            ).strip()
-            for col_idx in range(n_cols)
-        ]
+        cells: list[str] = [_CELL_BREAK_RE.sub(" ", uno_read(lambda: table.getCellByPosition(col_idx, row_idx).getString(), "")).strip() for col_idx in range(n_cols)]
         rows.append(cells)
     return rows
 
@@ -205,16 +169,101 @@ _BOLD_EM = 1.07
 _FALLBACK_EM = 0.55
 # ASCII 32-126, advance / em (Liberation Sans Regular, UPM 2048).
 _LIBERATION_SANS_EM = (
-    0.2778, 0.2778, 0.3550, 0.5562, 0.5562, 0.8892, 0.6670, 0.1909, 0.3330, 0.3330,
-    0.3892, 0.5840, 0.2778, 0.3330, 0.2778, 0.2778, 0.5562, 0.5562, 0.5562, 0.5562,
-    0.5562, 0.5562, 0.5562, 0.5562, 0.5562, 0.5562, 0.2778, 0.2778, 0.5840, 0.5840,
-    0.5840, 0.5562, 1.0151, 0.6670, 0.6670, 0.7222, 0.7222, 0.6670, 0.6108, 0.7778,
-    0.7222, 0.2778, 0.5000, 0.6670, 0.5562, 0.8330, 0.7222, 0.7778, 0.6670, 0.7778,
-    0.7222, 0.6670, 0.6108, 0.7222, 0.6670, 0.9438, 0.6670, 0.6670, 0.6108, 0.2778,
-    0.2778, 0.2778, 0.4692, 0.5562, 0.3330, 0.5562, 0.5562, 0.5000, 0.5562, 0.5562,
-    0.2778, 0.5562, 0.5562, 0.2222, 0.2222, 0.5000, 0.2222, 0.8330, 0.5562, 0.5562,
-    0.5562, 0.5562, 0.3330, 0.5000, 0.2778, 0.5562, 0.5000, 0.7222, 0.5000, 0.5000,
-    0.5000, 0.3340, 0.2598, 0.3340, 0.5840,
+    0.2778,
+    0.2778,
+    0.3550,
+    0.5562,
+    0.5562,
+    0.8892,
+    0.6670,
+    0.1909,
+    0.3330,
+    0.3330,
+    0.3892,
+    0.5840,
+    0.2778,
+    0.3330,
+    0.2778,
+    0.2778,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.2778,
+    0.2778,
+    0.5840,
+    0.5840,
+    0.5840,
+    0.5562,
+    1.0151,
+    0.6670,
+    0.6670,
+    0.7222,
+    0.7222,
+    0.6670,
+    0.6108,
+    0.7778,
+    0.7222,
+    0.2778,
+    0.5000,
+    0.6670,
+    0.5562,
+    0.8330,
+    0.7222,
+    0.7778,
+    0.6670,
+    0.7778,
+    0.7222,
+    0.6670,
+    0.6108,
+    0.7222,
+    0.6670,
+    0.9438,
+    0.6670,
+    0.6670,
+    0.6108,
+    0.2778,
+    0.2778,
+    0.2778,
+    0.4692,
+    0.5562,
+    0.3330,
+    0.5562,
+    0.5562,
+    0.5000,
+    0.5562,
+    0.5562,
+    0.2778,
+    0.5562,
+    0.5562,
+    0.2222,
+    0.2222,
+    0.5000,
+    0.2222,
+    0.8330,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.5562,
+    0.3330,
+    0.5000,
+    0.2778,
+    0.5562,
+    0.5000,
+    0.7222,
+    0.5000,
+    0.5000,
+    0.5000,
+    0.3340,
+    0.2598,
+    0.3340,
+    0.5840,
 )
 
 
@@ -380,14 +429,7 @@ def _rich_control_bg_color(model: Any, fallback_color: int) -> int:
 
 def _apply_cursor_char_props(dest_cursor: Any, src_portion: Any, char_color: int, bg_color: int | None = None) -> None:
     """Copy character formatting from a Writer text portion onto a RichText cursor."""
-    for prop in (
-        "CharWeight",
-        "CharPosture",
-        "CharUnderline",
-        "CharHeight",
-        "CharFontName",
-        "CharUnderlineColor",
-    ):
+    for prop in ("CharWeight", "CharPosture", "CharUnderline", "CharHeight", "CharFontName", "CharUnderlineColor"):
 
         def _copy(p: str = prop) -> None:
             setattr(dest_cursor, p, getattr(src_portion, p))
@@ -421,24 +463,10 @@ def _clear_and_retheme(control: Any, style_window: Any) -> None:
     apply_rich_control_style_defaults(control, style_window=style_window)
 
 
-def _replace_control_with_plain(
-    control: Any,
-    items: Sequence[tuple[str, str]],
-    ctx: Any,
-    style_window: Any,
-    *,
-    restore_focus: Any = None,
-) -> None:
+def _replace_control_with_plain(control: Any, items: Sequence[tuple[str, str]], ctx: Any, style_window: Any, *, restore_focus: Any = None) -> None:
     """Wipe the control, re-theme it, and write every row. The text is the message list."""
     _clear_and_retheme(control, style_window)
-    plain_append_messages(
-        control,
-        items,
-        ctx,
-        style_window,
-        auto_scroll=True,
-        restore_focus=restore_focus,
-    )
+    plain_append_messages(control, items, ctx, style_window, auto_scroll=True, restore_focus=restore_focus)
 
 
 def rows_need_hidden_writer(rows: Sequence[tuple[str, str]]) -> bool:
@@ -489,15 +517,7 @@ def _tag_cell_link(model: Any, link_start: Any, dest_cursor: Any, addr: str) -> 
     mark_cell_link_range(sel, addr)
 
 
-def paint_message_items(
-    ctx: Any,
-    control: Any,
-    items: Sequence[tuple[str, str]],
-    style_window: Any = None,
-    *,
-    restore: Any = None,
-    restore_focus: Any = None,
-) -> bool:
+def paint_message_items(ctx: Any, control: Any, items: Sequence[tuple[str, str]], style_window: Any = None, *, restore: Any = None, restore_focus: Any = None) -> bool:
     """Replace the control with a paint of *items*.
 
     The hidden Writer is created empty and filled from the list. It is copied
@@ -543,16 +563,7 @@ def paint_message_items(
         links = cell_links_for_rows(rows)
         # Replace, do not append. A previous splice is not part of this paint.
         _clear_and_retheme(control, style_window)
-        copy_reason = _copy_formatted_from_hidden_doc_to_control(
-            doc,
-            control,
-            ctx,
-            role="assistant",
-            style_window=style_window,
-            cell_link_targets=links,
-            restore=restore,
-            restore_focus=restore_focus,
-        )
+        copy_reason = _copy_formatted_from_hidden_doc_to_control(doc, control, ctx, role="assistant", style_window=style_window, cell_link_targets=links, restore=restore, restore_focus=restore_focus)
         if copy_reason is None:
             return _finish_paint()
         log.warning("paint_message_items: formatted copy failed reason=%s; plain paint", copy_reason)
@@ -574,17 +585,7 @@ def _close_hidden_doc(doc: Any, context: str) -> None:
             log.debug("%s: hidden writer close failed", context, exc_info=True)
 
 
-def _copy_formatted_from_hidden_doc_to_control(
-    src_doc: Any,
-    control: Any,
-    ctx: Any,
-    role: str = "assistant",
-    style_window: Any = None,
-    cell_link_targets: list[tuple[str, str]] | None = None,
-    *,
-    restore: Any = None,
-    restore_focus: Any = None,
-) -> str | None:
+def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: Any, role: str = "assistant", style_window: Any = None, cell_link_targets: list[tuple[str, str]] | None = None, *, restore: Any = None, restore_focus: Any = None) -> str | None:
     """Copy formatted Writer body text into the sidebar RichText control (safe — no clipboard/frame paste).
 
     Returns None on success, or a short failure reason tag.
@@ -609,13 +610,7 @@ def _copy_formatted_from_hidden_doc_to_control(
             # re-reading per portion walks the full control text.
             control_len = get_control_text_length(control)
 
-            def _put(
-                text: str,
-                color: Any = None,
-                *,
-                bold: bool | None = None,
-                underline: bool | None = None,
-            ) -> None:
+            def _put(text: str, color: Any = None, *, bold: bool | None = None, underline: bool | None = None) -> None:
                 nonlocal control_len
                 insert_string_at_rich_cursor(model, dest_cursor, text, color, bold=bold, underline=underline)
                 if control_len is not None:
@@ -650,22 +645,13 @@ def _copy_formatted_from_hidden_doc_to_control(
                                 apply_rich_control_para_margins(dest_cursor)
                             _apply_table_tab_stops(dest_cursor, tab_stops)
                             last = i == len(cell_rows) - 1
-                            _apply_table_row_vpad(
-                                dest_cursor,
-                                top=_TABLE_V_PAD_MM100 if i == 0 else 0,
-                                bottom=_TABLE_V_PAD_MM100 if last else 0,
-                            )
+                            _apply_table_row_vpad(dest_cursor, top=_TABLE_V_PAD_MM100 if i == 0 else 0, bottom=_TABLE_V_PAD_MM100 if last else 0)
                             # First row stands in for <th>: no grid, so bold+underline.
                             # Body rows pass False so the inserted range is forced normal
                             # (EditEngine otherwise keeps the header run's attributes).
                             is_header = i == 0
                             table_text = "\t".join(cells)
-                            _put(
-                                table_text,
-                                default_color,
-                                bold=is_header,
-                                underline=is_header,
-                            )
+                            _put(table_text, default_color, bold=is_header, underline=is_header)
                             dest_cursor.gotoEnd(False)
                             inserted = True
                             element_inserted = True
@@ -690,9 +676,7 @@ def _copy_formatted_from_hidden_doc_to_control(
                             dest_cursor.gotoEnd(False)
                             prefix_inserted = True
                             element_inserted = True
-                        portion_color = _resolve_portion_char_color(
-                            portion, txt, theme, current_role
-                        )
+                        portion_color = _resolve_portion_char_color(portion, txt, theme, current_role)
                         normalize_portion_font(portion)
                         _apply_cursor_char_props(dest_cursor, portion, char_color=portion_color, bg_color=fill_color)
                         href = portion_cell_href(portion)
@@ -732,17 +716,10 @@ def _copy_formatted_from_hidden_doc_to_control(
                     if element_inserted:
                         # A partly copied element means the formatted copy is not
                         # complete; reporting success would make rerender drop the plain tail.
-                        log.exception(
-                            "_copy_formatted_from_hidden_doc_to_control: skip element role=%s",
-                            role,
-                        )
+                        log.exception("_copy_formatted_from_hidden_doc_to_control: skip element role=%s", role)
                         return "element_skipped"
                     else:
-                        log.warning(
-                            "_copy_formatted_from_hidden_doc_to_control: element failed before insert, trying visible text role=%s: %s",
-                            role,
-                            exc,
-                        )
+                        log.warning("_copy_formatted_from_hidden_doc_to_control: element failed before insert, trying visible text role=%s: %s", role, exc)
                         try:
                             if _is_writer_text_table(para):
                                 fallback_text = "\n".join("\t".join(r) for r in _text_table_cell_rows(para))
@@ -754,10 +731,7 @@ def _copy_formatted_from_hidden_doc_to_control(
                                 inserted = True
                         except Exception:
                             control_len = get_control_text_length(control)
-                            log.exception(
-                                "_copy_formatted_from_hidden_doc_to_control: fallback element string failed role=%s",
-                                role,
-                            )
+                            log.exception("_copy_formatted_from_hidden_doc_to_control: fallback element string failed role=%s", role)
                             return "element_skipped"
 
             if not inserted:
@@ -849,28 +823,13 @@ def _finish_append_rows(control: Any, rows: Sequence[tuple[str, str]], restore_f
     scroll_rich_to_tail(control, restore_focus=restore_focus)
 
 
-def _rollback_then_plain(
-    control: Any,
-    rows: list[tuple[str, str]],
-    before: int,
-    ctx: Any,
-    style_window: Any,
-    restore_focus: Any,
-) -> None:
+def _rollback_then_plain(control: Any, rows: list[tuple[str, str]], before: int, ctx: Any, style_window: Any, restore_focus: Any) -> None:
     rollback_rich_insert(control, before)
     if plain_append_messages(control, rows, ctx, style_window, restore_focus=restore_focus):
         _finish_append_rows(control, rows, restore_focus=restore_focus)
 
 
-def append_formatted_rows(
-    ctx: Any,
-    control: Any,
-    items: Sequence[tuple[str, str]],
-    style_window: Any = None,
-    *,
-    restore: Any = None,
-    restore_focus: Any = None,
-) -> None:
+def append_formatted_rows(ctx: Any, control: Any, items: Sequence[tuple[str, str]], style_window: Any = None, *, restore: Any = None, restore_focus: Any = None) -> None:
     """Render many chat messages with minimal UI updates (hidden Writer + direct copy)."""
     if not control or not items:
         return
@@ -901,37 +860,20 @@ def append_formatted_rows(
         batch_links = cell_links_for_rows(rows)
 
         render_messages_to_hidden_doc(doc, rows, style_window=style_window)
-        log.debug(
-            "append_formatted_rows: hidden doc ready messages=%d total_chars=%d",
-            len(rows),
-            sum(len(c) for _unused, c in rows),
-        )
+        log.debug("append_formatted_rows: hidden doc ready messages=%d total_chars=%d", len(rows), sum(len(c) for _unused, c in rows))
         doc_text = doc.getText().getString()
         if text_has_real_html_tag(doc_text):
             log.warning("append_formatted_rows: hidden doc still has tags; plain append")
             _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
             return
 
-        copy_reason = _copy_formatted_from_hidden_doc_to_control(
-            doc,
-            control,
-            ctx,
-            role="assistant",
-            style_window=style_window,
-            cell_link_targets=batch_links,
-            restore=restore,
-            restore_focus=restore_focus,
-        )
+        copy_reason = _copy_formatted_from_hidden_doc_to_control(doc, control, ctx, role="assistant", style_window=style_window, cell_link_targets=batch_links, restore=restore, restore_focus=restore_focus)
         if copy_reason is None:
             inserted = True
             _finish_append_rows(control, rows, restore_focus=restore_focus)
         else:
             # Tip: history has no second copy, so the rollback must not lose the rows.
-            log.warning(
-                "append_formatted_rows: insert into control failed messages=%d reason=%s",
-                len(rows),
-                copy_reason,
-            )
+            log.warning("append_formatted_rows: insert into control failed messages=%d reason=%s", len(rows), copy_reason)
             _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
     except Exception:
         log.exception("append_formatted_rows failed")
@@ -965,17 +907,7 @@ def ensure_blank_line_after_tail(control: Any) -> None:
     best_effort(_do_append, "ensure_blank_line_after_tail")
 
 
-def append_formatted_row(
-    ctx: Any,
-    control: Any,
-    text: str,
-    role: str = "assistant",
-    style_window: Any = None,
-    auto_scroll: bool = True,
-    *,
-    restore: Any = None,
-    restore_focus: Any = None,
-) -> bool:
+def append_formatted_row(ctx: Any, control: Any, text: str, role: str = "assistant", style_window: Any = None, auto_scroll: bool = True, *, restore: Any = None, restore_focus: Any = None) -> bool:
     """Import HTML in a hidden Writer doc and copy formatted content directly into the RichText control.
 
     Returns True for a full formatted insert, or for the plain-text fallback
@@ -1000,9 +932,7 @@ def append_formatted_row(
 
     if not rows_need_hidden_writer([(role, text)]):
         ensure_blank_line_after_tail(control)
-        plain_append_messages(
-            control, [(role, text)], ctx, style_window, auto_scroll=False, restore_focus=restore_focus,
-        )
+        plain_append_messages(control, [(role, text)], ctx, style_window, auto_scroll=False, restore_focus=restore_focus)
         _finish_append_row()
         return True
 
@@ -1010,17 +940,13 @@ def append_formatted_row(
     before = get_control_text_length(control)
     if before is None:
         log.warning("append_formatted_row: control length unavailable")
-        plain_append_messages(
-            control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus,
-        )
+        plain_append_messages(control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus)
         return True
     ensure_blank_line_after_tail(control)
 
     def _rollback_and_plain() -> None:
         rollback_rich_insert(control, before)
-        plain_append_messages(
-            control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus,
-        )
+        plain_append_messages(control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus)
 
     doc = None
     inserted = False
@@ -1039,24 +965,11 @@ def append_formatted_row(
             _rollback_and_plain()
             return True
         log.debug("append_formatted_row: hidden doc ready len=%d role=%s", len(text), role)
-        direct_reason = _copy_formatted_from_hidden_doc_to_control(
-            doc,
-            control,
-            ctx,
-            role=role,
-            style_window=style_window,
-            cell_link_targets=cell_link_targets,
-            restore=restore,
-            restore_focus=restore_focus,
-        )
+        direct_reason = _copy_formatted_from_hidden_doc_to_control(doc, control, ctx, role=role, style_window=style_window, cell_link_targets=cell_link_targets, restore=restore, restore_focus=restore_focus)
         if direct_reason is None:
             inserted = True
         else:
-            log.warning(
-                "append_formatted_row: formatted copy failed direct_copy_reason=%s role=%s",
-                direct_reason,
-                role,
-            )
+            log.warning("append_formatted_row: formatted copy failed direct_copy_reason=%s role=%s", direct_reason, role)
             rollback_rich_insert(control, before)
         if inserted:
             _finish_append_row()

@@ -19,16 +19,7 @@ from plugin.framework.doc_type import DRAW_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError
 
 
-from plugin.writer.specialized.forms import (
-    FormCreate,
-    FormEditControl,
-    FormDeleteControl,
-    FormGenerate,
-    FormListControls,
-    _append_text_to_calc_active_area,
-    _create_control,
-    _resolve_form_page,
-)
+from plugin.writer.specialized.forms import FormCreate, FormEditControl, FormDeleteControl, FormGenerate, FormListControls, _append_text_to_calc_active_area, _create_control, _resolve_form_page
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -227,8 +218,7 @@ def test_form_generate_blocks_llm_wait_off_ui_thread(monkeypatch):
 
     ctx = MagicMock()
 
-    with patch("plugin.writer.specialized.forms.get_api_config"), \
-         patch("plugin.framework.client.llm_client.LlmClient"):
+    with patch("plugin.writer.specialized.forms.get_api_config"), patch("plugin.framework.client.llm_client.LlmClient"):
         res = tool.execute(ctx, description="test form")
 
         assert res["status"] == "error"
@@ -304,6 +294,7 @@ def test_forms_edit_invalid_state_leaves_model_untouched():
 
 def test_forms_coerce_items_string():
     from plugin.writer.specialized.forms import _coerce_items
+
     assert _coerce_items("a, b, c") == ["a", "b", "c"]
     assert _coerce_items(["x", "y"]) == ["x", "y"]
     assert _coerce_items(123) is None
@@ -345,14 +336,7 @@ def test_commit_form_batch_rollback_failed_returns_owner_payload(monkeypatch):
     def mutate():
         raise ValueError("field failed")
 
-    res = forms._commit_form_batch(
-        SimpleNamespace(doc=doc, ctx=MagicMock()),
-        "OfficeAgent: Form Create",
-        mutate,
-        "this form creation",
-        "Could not create the form fields; the change was rolled back",
-        None,
-    )
+    res = forms._commit_form_batch(SimpleNamespace(doc=doc, ctx=MagicMock()), "OfficeAgent: Form Create", mutate, "this form creation", "Could not create the form fields; the change was rolled back", None)
     assert res is not None
     assert res.get("code") == "ROLLBACK_FAILED"
     assert "undo failed" in res["message"]
@@ -361,10 +345,7 @@ def test_commit_form_batch_rollback_failed_returns_owner_payload(monkeypatch):
 
 def test_form_create_raised_insert_is_rolled_back_and_reported(monkeypatch):
     tool = FormCreate()
-    monkeypatch.setattr(
-        "plugin.writer.specialized.forms._create_control",
-        lambda *a, **k: {"status": "ok", "message": "created"},
-    )
+    monkeypatch.setattr("plugin.writer.specialized.forms._create_control", lambda *a, **k: {"status": "ok", "message": "created"})
 
     def boom(self, ctx):
         raise RuntimeError("no cursor")
@@ -401,39 +382,18 @@ def test_form_create_field_failure_reports_whole_batch_undone(monkeypatch):
     doc = MagicMock()
     mgr = _undo_mgr(doc)
 
-    res = tool.execute(
-        SimpleNamespace(doc=doc, ctx=MagicMock()),
-        fields=[{"control": "text", "name": "ok1"}, {"control": "text", "name": "bad"}],
-    )
+    res = tool.execute(SimpleNamespace(doc=doc, ctx=MagicMock()), fields=[{"control": "text", "name": "ok1"}, {"control": "text", "name": "bad"}])
 
     assert res["status"] == "error"
     mgr.undo.assert_called_once()
     assert "whole batch was undone" in res["message"]
 
 
-@pytest.mark.parametrize(
-    ("action", "expected_clause", "unexpected_clause"),
-    [
-        (
-            "form_generate",
-            "call form_generate again or build the fields with form_create.",
-            "send the full list again",
-        ),
-        (
-            "form_create",
-            "fix the failed entries and send the full list again.",
-            "call form_generate again",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("action", "expected_clause", "unexpected_clause"), [("form_generate", "call form_generate again or build the fields with form_create.", "send the full list again"), ("form_create", "fix the failed entries and send the full list again.", "call form_generate again")])
 def test_field_failure_result_retry_clause_by_action(action, expected_clause, unexpected_clause):
     from plugin.writer.specialized.forms import _field_failure_result
 
-    res = _field_failure_result(
-        [{"status": "ok"}, {"status": "error", "message": "boom"}],
-        action=action,
-        names=["ok1", "bad"],
-    )
+    res = _field_failure_result([{"status": "ok"}, {"status": "error", "message": "boom"}], action=action, names=["ok1", "bad"])
 
     assert res is not None
     assert expected_clause in res["message"]
@@ -471,10 +431,7 @@ def test_form_create_draw_field_failure_removes_the_batch(monkeypatch):
     doc, mgr, page = _make_draw_batch_setup()
     monkeypatch.setattr("plugin.writer.specialized.forms._resolve_form_page", lambda *_a, **_k: page)
 
-    res = tool.execute(
-        SimpleNamespace(doc=doc, ctx=MagicMock()),
-        fields=[{"control": "text", "name": "ok1"}, {"control": "bogus", "name": "bad"}],
-    )
+    res = tool.execute(SimpleNamespace(doc=doc, ctx=MagicMock()), fields=[{"control": "text", "name": "ok1"}, {"control": "bogus", "name": "bad"}])
 
     assert res["status"] == "error"
     assert page.shapes == []
@@ -492,10 +449,7 @@ def test_form_create_draw_raised_insert_removes_added_controls(monkeypatch):
 
     monkeypatch.setattr(FormCreate, "_insert_space", boom)
 
-    res = tool.execute(
-        SimpleNamespace(doc=doc, ctx=MagicMock()),
-        fields=[{"control": "text", "name": "ok1"}],
-    )
+    res = tool.execute(SimpleNamespace(doc=doc, ctx=MagicMock()), fields=[{"control": "text", "name": "ok1"}])
 
     assert res["status"] == "error"
     assert page.shapes == []
@@ -541,8 +495,7 @@ def test_form_generate_passes_stop_checker_and_handles_user_stopped(monkeypatch)
     ctx.send_cancellation = scope
     ctx.status_callback = status_callback
 
-    with patch("plugin.writer.specialized.forms.get_api_config"), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client):
+    with patch("plugin.writer.specialized.forms.get_api_config"), patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client):
         res = tool.execute(ctx, description="test form")
 
         assert res["status"] == "error"
@@ -567,9 +520,7 @@ def test_form_generate_empty_reply_is_an_error(monkeypatch, reply):
     ctx.send_cancellation = None
     ctx.status_callback = None
 
-    with patch("plugin.writer.specialized.forms.get_api_config"), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client), \
-         patch.object(tool, "_insert_text") as mock_insert:
+    with patch("plugin.writer.specialized.forms.get_api_config"), patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client), patch.object(tool, "_insert_text") as mock_insert:
         res = tool.execute(ctx, description="test form")
 
     assert res["status"] == "error"
@@ -589,8 +540,7 @@ def test_form_generate_uses_chat_max_tokens(monkeypatch):
     ctx.send_cancellation = None
     ctx.status_callback = None
 
-    with patch("plugin.writer.specialized.forms.get_api_config"), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client):
+    with patch("plugin.writer.specialized.forms.get_api_config"), patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client):
         res = tool.execute(ctx, description="test form")
 
     assert res["status"] == "ok"
@@ -658,11 +608,7 @@ def test_draw_page_stacked_cursor_single_scan_and_y_positions(monkeypatch):
     monkeypatch.setattr("plugin.writer.specialized.forms._resolve_form_page", lambda d, p: dp)
 
     tool = FormCreate()
-    fields = [
-        {"control": "text", "name": "t1", "height": 600},
-        {"control": "text", "name": "t2", "height": 600},
-        {"control": "text", "name": "t3", "height": 600},
-    ]
+    fields = [{"control": "text", "name": "t1", "height": 600}, {"control": "text", "name": "t2", "height": 600}, {"control": "text", "name": "t3", "height": 600}]
     res = tool.execute(SimpleNamespace(doc=doc, ctx=MagicMock()), fields=fields)
     assert res["status"] == "ok"
 
@@ -734,12 +680,7 @@ def test_draw_form_create_stacks_per_page(monkeypatch):
     monkeypatch.setattr("plugin.writer.specialized.forms._resolve_form_page", fake_resolve_form_page)
 
     tool = FormCreate()
-    fields = [
-        {"control": "text", "name": "f1", "height": 600},
-        {"control": "text", "name": "f2", "page": 1, "height": 600},
-        {"control": "text", "name": "f3", "page": 1, "height": 600},
-        {"control": "text", "name": "f4", "page": 0, "height": 600},
-    ]
+    fields = [{"control": "text", "name": "f1", "height": 600}, {"control": "text", "name": "f2", "page": 1, "height": 600}, {"control": "text", "name": "f3", "page": 1, "height": 600}, {"control": "text", "name": "f4", "page": 0, "height": 600}]
     res = tool.execute(SimpleNamespace(doc=doc, ctx=MagicMock()), fields=fields)
     assert res["status"] == "ok"
 
@@ -970,7 +911,7 @@ def test_parse_field_tag_quotes_and_empty_items():
     assert p1 is not None
     assert p1["label"] == "It's"
 
-    p2 = tool._parse_field_tag('{FIELD:control=\'text\' name=\'f2\' label=\'say "hi"\'}')
+    p2 = tool._parse_field_tag("{FIELD:control='text' name='f2' label='say \"hi\"'}")
     assert p2 is not None
     assert p2["label"] == 'say "hi"'
 
@@ -986,14 +927,7 @@ def test_form_tools_registered_for_all_doc_types():
     from plugin.app import get_tools
 
     registry = get_tools()
-    form_tools = [
-        "form_create",
-        "form_create_control",
-        "form_generate",
-        "form_list_controls",
-        "form_edit_control",
-        "form_delete_control",
-    ]
+    form_tools = ["form_create", "form_create_control", "form_generate", "form_list_controls", "form_edit_control", "form_delete_control"]
 
     for doc_type in ("writer", "calc", "draw", "impress"):
         tools = registry.get_tools(doc_type=doc_type, filter_doc_type=True, exclude_tiers=None)
@@ -1016,13 +950,7 @@ def test_form_create_control_items_comma_and_json_array():
         assert items == ["a", "b"]
 
 
-@pytest.mark.parametrize(
-    ("code", "detail"),
-    [
-        ("HTML_IMPORT_FAILED", "LibreOffice could not import the content (x)."),
-        ("MARKUP_IN_CONTROL", "Cannot insert HTML inside a form control."),
-    ],
-)
+@pytest.mark.parametrize(("code", "detail"), [("HTML_IMPORT_FAILED", "LibreOffice could not import the content (x)."), ("MARKUP_IN_CONTROL", "Cannot insert HTML inside a form control.")])
 def test_form_generate_keeps_coded_import_error(code, detail):
     tool = FormGenerate()
 

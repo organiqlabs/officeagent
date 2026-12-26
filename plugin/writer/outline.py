@@ -66,22 +66,11 @@ class GetDocumentTree(ToolBase):
         tree_svc = ctx.services.writer_tree
         result = tree_svc.get_document_tree(ctx.doc, content_strategy=kwargs["strategy"], depth=kwargs["depth"])
         heading_tree = tree_svc.build_heading_tree(ctx.doc)
-        stats = collect_document_stats(
-            ctx.doc,
-            heading_tree=heading_tree,
-            paragraph_count=result.get("total_paragraphs"),
-            page_count=result.get("page_count"),
-        )
+        stats = collect_document_stats(ctx.doc, heading_tree=heading_tree, paragraph_count=result.get("total_paragraphs"), page_count=result.get("page_count"))
         return {**result, "stats": stats}
 
 
-def collect_document_stats(
-    doc: Any,
-    *,
-    heading_tree: Any,
-    paragraph_count: int,
-    page_count: int,
-) -> dict[str, Any]:
+def collect_document_stats(doc: Any, *, heading_tree: Any, paragraph_count: int, page_count: int) -> dict[str, Any]:
     """Character/word/paragraph/page/heading counts for a Writer document."""
     text_obj = doc.getText()
     cursor = text_obj.createTextCursor()
@@ -91,10 +80,4 @@ def collect_document_stats(
 
     heading_count = sum(1 for _unused in iter_heading_nodes(heading_tree))
 
-    return {
-        "character_count": len(full_text),
-        "word_count": len(full_text.split()),
-        "paragraph_count": paragraph_count,
-        "page_count": page_count,
-        "heading_count": heading_count,
-    }
+    return {"character_count": len(full_text), "word_count": len(full_text.split()), "paragraph_count": paragraph_count, "page_count": page_count, "heading_count": heading_count}

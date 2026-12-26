@@ -4,11 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from plugin.scripting.session_manager import (
-    notebook_session_id,
-    reset_notebook_python_session,
-    reset_workbook_python_session,
-)
+from plugin.scripting.session_manager import notebook_session_id, reset_notebook_python_session, reset_workbook_python_session
 
 
 def _writer_doc(url: str = "file:///tmp/nb.odt"):
@@ -26,20 +22,14 @@ def test_notebook_session_id_with_url():
 
 def test_notebook_session_id_untitled_uses_property():
     doc = _writer_doc("")
-    with (
-        patch("plugin.scripting.session_manager.is_writer", return_value=True),
-        patch("plugin.scripting.session_manager.get_document_property", return_value="uuid-1"),
-    ):
+    with patch("plugin.scripting.session_manager.is_writer", return_value=True), patch("plugin.scripting.session_manager.get_document_property", return_value="uuid-1"):
         sid = notebook_session_id(doc)
     assert sid == "notebook:uuid-1"
 
+
 def test_notebook_session_id_save_as_follows_url():
     doc = _writer_doc("file:///tmp/new.odt")
-    with (
-        patch("plugin.scripting.session_manager.is_writer", return_value=True),
-        patch("plugin.scripting.session_manager.get_document_property", return_value="uuid-1"),
-        patch("plugin.scripting.session_manager.remove_document_property") as rm,
-    ):
+    with patch("plugin.scripting.session_manager.is_writer", return_value=True), patch("plugin.scripting.session_manager.get_document_property", return_value="uuid-1"), patch("plugin.scripting.session_manager.remove_document_property") as rm:
         sid = notebook_session_id(doc)
     assert sid == "notebook:file:///tmp/new.odt"
     rm.assert_called_once()
@@ -54,11 +44,7 @@ def test_notebook_session_id_non_writer_returns_none():
 def test_reset_notebook_python_session_calls_worker():
     ctx = MagicMock()
     doc = _writer_doc()
-    with (
-        patch("plugin.scripting.session_manager.has_notebook_registry", return_value=True),
-        patch("plugin.scripting.venv_worker.reset_python_session", return_value={"status": "ok"}) as mock_reset,
-        patch("plugin.scripting.session_manager._msgbox"),
-    ):
+    with patch("plugin.scripting.session_manager.has_notebook_registry", return_value=True), patch("plugin.scripting.venv_worker.reset_python_session", return_value={"status": "ok"}) as mock_reset, patch("plugin.scripting.session_manager._msgbox"):
         reset_notebook_python_session(ctx, doc)
     mock_reset.assert_called_once_with("notebook:file:///tmp/nb.odt")
 

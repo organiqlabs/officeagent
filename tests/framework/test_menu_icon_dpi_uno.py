@@ -3,24 +3,8 @@ import sys
 from unittest.mock import patch
 
 from plugin.framework import menu_icon_dpi as m
-from plugin.framework.menu_icon_dpi import (
-    _AVAILABLE_PX,
-    _DECK_ICONS,
-    _DECK_LIST_PATH,
-    STOCK_ICON_MATH,
-    STOCK_ICON_PLAY,
-    STOCK_ICON_SEARCH,
-    STOCK_ICON_SETTINGS,
-    apply_deck_icons,
-    load_menu_graphic,
-    menu_icon_asset_url,
-    reset_menu_icon_dpi_cache,
-)
-from plugin.framework.uno_context import (
-    create_property_value,
-    get_service_manager,
-    resolve_package_extension_id,
-)
+from plugin.framework.menu_icon_dpi import _AVAILABLE_PX, _DECK_ICONS, _DECK_LIST_PATH, STOCK_ICON_MATH, STOCK_ICON_PLAY, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, apply_deck_icons, load_menu_graphic, menu_icon_asset_url, reset_menu_icon_dpi_cache
+from plugin.framework.uno_context import create_property_value, get_service_manager, resolve_package_extension_id
 from plugin.testing_runner import native_test
 
 
@@ -53,10 +37,7 @@ def test_stock_icons_load_with_origin_url(ctx):
 def test_button_model_keeps_stock_origin_url(ctx):
     """Button and checkbox models with a stock ImageURL expose Graphic.OriginURL."""
     smgr = ctx.getServiceManager()
-    for service, stock_url in (
-        ("com.sun.star.awt.UnoControlButtonModel", STOCK_ICON_SETTINGS),
-        ("com.sun.star.awt.UnoControlCheckBoxModel", STOCK_ICON_PLAY),
-    ):
+    for service, stock_url in (("com.sun.star.awt.UnoControlButtonModel", STOCK_ICON_SETTINGS), ("com.sun.star.awt.UnoControlCheckBoxModel", STOCK_ICON_PLAY)):
         ctrl_model = smgr.createInstanceWithContext(service, ctx)
         ctrl_model.ImageURL = menu_icon_asset_url("vnd.sun.star.extension://x", stock_url)
         assert ctrl_model.Graphic is not None
@@ -75,10 +56,7 @@ def test_apply_deck_icons_updates_live_deck_list(ctx):
     for menu_px, deck_px in ((32, 48), (16, 24)):
         with patch.object(m, "resolve_menu_icon_pixel_size", return_value=menu_px):
             apply_deck_icons(ctx)
-        access = prov.createInstanceWithArguments(
-            "com.sun.star.configuration.ConfigurationAccess",
-            (create_property_value("nodepath", _DECK_LIST_PATH),),
-        )
+        access = prov.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (create_property_value("nodepath", _DECK_LIST_PATH),))
         found = 0
         for deck, assets in _DECK_ICONS.items():
             if not access.hasByName(deck):

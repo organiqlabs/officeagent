@@ -1,10 +1,7 @@
-
 import pytest
 
 from plugin.chatbot.config_ui_helpers import _is_incompatible_model_for_provider
-from plugin.framework.client.auth import (
-    provider_requires_slug_model_id,
-)
+from plugin.framework.client.auth import provider_requires_slug_model_id
 from plugin.framework.client.model_fetcher import ENDPOINT_PRESETS
 from plugin.framework.client.provider_detection import get_provider_from_endpoint, is_openrouter_endpoint, is_openwebui_endpoint
 from plugin.framework.url_utils import normalize_endpoint_url
@@ -68,7 +65,6 @@ def test_is_incompatible_model_for_provider_matrix(provider, model_id, compatibl
 
 
 class TestProviderSlugPolicy:
-
     def test_provider_requires_slug_model_id(self):
         assert provider_requires_slug_model_id("openrouter")
         assert provider_requires_slug_model_id("together")
@@ -79,7 +75,6 @@ class TestProviderSlugPolicy:
 
 
 class TestPresetProviderDetection:
-
     def test_every_endpoint_preset_resolves_expected_provider(self):
         for _label, url in ENDPOINT_PRESETS:
             normalized = normalize_endpoint_url(url)
@@ -109,14 +104,7 @@ def test_malformed_port_is_config_error_not_value_error():
     """``:1a34``, an out-of-range port, and an unmatched bracket must not escape as ValueError."""
     from plugin.framework.errors import ConfigError
 
-    for url in (
-        "http://localhost:1a34",
-        "http://localhost:99999/v1",
-        "http://[::1]:70000",
-        "http://[::1",
-        "http://[::1]extra",
-        "http://[]/v1",
-    ):
+    for url in ("http://localhost:1a34", "http://localhost:99999/v1", "http://[::1]:70000", "http://[::1", "http://[::1]extra", "http://[]/v1"):
         with pytest.raises(ConfigError) as raised:
             get_provider_from_endpoint(url)
         assert raised.value.code == "CONFIG_INVALID_URL"

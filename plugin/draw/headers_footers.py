@@ -76,6 +76,7 @@ _FIELDS = (
     ("date_time_fixed", "IsDateTimeFixed", None, "fixed"),
 )
 
+
 def _iter_shapes_on_page(page: Any) -> Iterator[Any]:
     n = uno_read(lambda: int(page.getCount()), None)
     if n is None:

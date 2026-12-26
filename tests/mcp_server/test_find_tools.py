@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for the tool_find discovery meta-tool + its tools/list gating."""
+
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -25,9 +26,7 @@ def _domain_ids(catalog):
 
 def test_get_domain_guidance_unknown_and_app_neutral_branch():
     assert get_domain_guidance("totally_unknown_domain") == ""
-    assert get_domain_guidance("python", agent_label=None) != get_domain_guidance(
-        "python", agent_label="Calc"
-    )
+    assert get_domain_guidance("python", agent_label=None) != get_domain_guidance("python", agent_label="Calc")
 
 
 def test_specialized_domain_catalog_writer_has_footnotes():
@@ -62,6 +61,7 @@ def test_specialized_domain_catalog_excludes_vision_without_venv():
 # execute() with a mocked registry
 # --------------------------------------------------------------------------- #
 
+
 def _ctx(registry, doc_type="writer", doc=None):
     ctx = MagicMock()
     ctx.services.get.side_effect = lambda name: registry if name == "tools" else None
@@ -77,13 +77,8 @@ def _schema(name, desc="a tool"):
 
 def test_execute_domain_returns_domain_schemas_without_finish_tool():
     registry = MagicMock()
-    registry.get_schemas.return_value = [
-        _schema("footnote_insert"), _schema("footnote_list"),
-        _schema("workflow_finished", "finish"),
-    ]
-    registry.get_tools.return_value = [
-        MagicMock(specialized_domain="footnotes"), MagicMock(specialized_domain=None),
-    ]
+    registry.get_schemas.return_value = [_schema("footnote_insert"), _schema("footnote_list"), _schema("workflow_finished", "finish")]
+    registry.get_tools.return_value = [MagicMock(specialized_domain="footnotes"), MagicMock(specialized_domain=None)]
     ctx = _ctx(registry)
 
     result = FindTools().execute(ctx, domain="footnotes")
@@ -113,6 +108,7 @@ def test_execute_no_args_returns_catalog_only():
 # tools/list gating: tool_find only in direct_discovery
 # --------------------------------------------------------------------------- #
 
+
 def _handler(mode, schemas):
     services = MagicMock()
     services.tools.get_schemas.return_value = list(schemas)
@@ -130,11 +126,7 @@ def _handler(mode, schemas):
 
 
 def _list_names(mode):
-    schemas = [
-        {"name": "tool_find", "description": "discovery", "inputSchema": {}},
-        {"name": "insert_footnote", "description": "footnote", "inputSchema": {}},
-        {"name": "apply_content", "description": "core", "inputSchema": {}},
-    ]
+    schemas = [{"name": "tool_find", "description": "discovery", "inputSchema": {}}, {"name": "insert_footnote", "description": "footnote", "inputSchema": {}}, {"name": "apply_content", "description": "core", "inputSchema": {}}]
     handler = _handler(mode, schemas)
     return {t["name"] for t in handler._mcp_tools_list({})["tools"]}
 
@@ -185,6 +177,7 @@ def test_tools_list_filters_is_current():
 # --------------------------------------------------------------------------- #
 # real-registry tests
 # --------------------------------------------------------------------------- #
+
 
 class _FtBase(ToolWriterSpecialBase):
     specialized_domain = "footnotes"
@@ -369,7 +362,6 @@ def test_specialized_tool_allowed_in_direct_discovery():
         assert "not available in the current exposure mode" not in res_disc["content"][0]["text"]
 
 
-
 def _prepare_and_invoke(handler, tool_name, arguments=None):
     arguments = {} if arguments is None else arguments
     prepared = handler._prepare_mcp_execution(tool_name, arguments, None, cancel=SendCancellation())
@@ -416,19 +408,12 @@ def test_no_document_domain_listing_uses_broad_catalog():
     registry.get_tools.return_value = []
     ctx = _ctx_real(registry)
     result = FindTools().execute(ctx, domain="charts")
-    registry.get_schemas.assert_called_once_with(
-        "mcp", doc=None, active_domain="charts", filter_doc_type=False)
+    registry.get_schemas.assert_called_once_with("mcp", doc=None, active_domain="charts", filter_doc_type=False)
     assert "create_chart" in {t["name"] for t in result["tools"]}
     assert "note" in result
 
 
-@pytest.mark.parametrize(
-    "domain, expect_note",
-    [
-        pytest.param("brainstorming", False, id="brainstorming"),
-        pytest.param("ppt_master", True, id="ppt_master"),
-    ],
-)
+@pytest.mark.parametrize("domain, expect_note", [pytest.param("brainstorming", False, id="brainstorming"), pytest.param("ppt_master", True, id="ppt_master")])
 def test_explicit_sidebar_domain_returns_no_tools(domain, expect_note):
     result = FindTools().execute(_ctx_real(_real_registry()), domain=domain)
     assert result["tools"] == []
@@ -448,20 +433,10 @@ def test_find_tools_suppresses_ppt_master_when_draw_or_impress_doc_is_open():
     """tool_find refuses ppt-master; the unlisted tier keeps those tools off direct_flat."""
     from plugin.framework.doc_type import uno_services_for_doc_type_label
     from plugin.framework.tool import ToolContext
-    from plugin.ppt_master.tools import (
-        ApplyPptMasterNativeEnhance,
-        ApplyPptMasterTemplateFill,
-        ExportPresentationProject,
-        ValidatePptMasterProject,
-    )
+    from plugin.ppt_master.tools import ApplyPptMasterNativeEnhance, ApplyPptMasterTemplateFill, ExportPresentationProject, ValidatePptMasterProject
 
     reg = ToolRegistry(MagicMock())
-    for cls in (
-        ExportPresentationProject,
-        ValidatePptMasterProject,
-        ApplyPptMasterTemplateFill,
-        ApplyPptMasterNativeEnhance,
-    ):
+    for cls in (ExportPresentationProject, ValidatePptMasterProject, ApplyPptMasterTemplateFill, ApplyPptMasterNativeEnhance):
         reg.register(cls())
 
     no_doc = ToolContext(doc=None, ctx=MagicMock(), doc_type="", services={"tools": reg}, caller="mcp")
@@ -470,14 +445,7 @@ def test_find_tools_suppresses_ppt_master_when_draw_or_impress_doc_is_open():
 
     for doc_type in ("draw", "impress"):
         doc = MagicMock()
-        ctx = ToolContext(
-            doc=doc,
-            ctx=MagicMock(),
-            doc_type=doc_type,
-            services={"tools": reg},
-            caller="mcp",
-            uno_services_supported=uno_services_for_doc_type_label(doc_type),
-        )
+        ctx = ToolContext(doc=doc, ctx=MagicMock(), doc_type=doc_type, services={"tools": reg}, caller="mcp", uno_services_supported=uno_services_for_doc_type_label(doc_type))
         raw_names = {s["name"] for s in reg.get_schemas("mcp", doc=doc, active_domain="ppt-master")}
         assert "export_presentation_project" in raw_names
         assert "validate_ppt_master_project" in raw_names
@@ -576,6 +544,7 @@ def test_direct_flat_treats_start_center_as_no_document():
 # document: a spreadsheet in front hid the Writer tools, and focus on the Start
 # Center (or another app) meant no active document at all.
 
+
 def test_gate_falls_back_to_the_single_open_document():
     handler = _handler_real("direct_discovery", _real_registry())
     handler.services.document.get_active_document.return_value = None
@@ -628,12 +597,8 @@ def test_gate_still_says_no_document_when_nothing_is_open():
 def test_catalog_covers_a_writer_open_behind_the_active_calc():
     handler = _handler_real("direct_flat", _real_registry())
     writer_doc = MagicMock()
-    handler.services.document.open_documents_by_type.return_value = {
-        "calc": MagicMock(), "writer": writer_doc,
-    }
-    schemas = handler._add_other_open_doc_schemas(
-        [_schema("read_range")], "calc", frozenset()
-    )
+    handler.services.document.open_documents_by_type.return_value = {"calc": MagicMock(), "writer": writer_doc}
+    schemas = handler._add_other_open_doc_schemas([_schema("read_range")], "calc", frozenset())
 
     names = {s["name"] for s in schemas}
     assert "read_range" in names, "the active document's own tools must stay"
@@ -658,6 +623,7 @@ def test_catalog_broaden_propagates_schema_failure():
 
 def test_broaden_does_not_smuggle_sidebar_only_flows_into_the_flat_list():
     """Writer's sidebar-only tools stay out of direct_flat when reached by broadening (tier unlisted)."""
+
     class _WriterCoreTool(ToolBase):
         name = "writer_only_core"
         description = "a writer-only core tool"
@@ -678,14 +644,12 @@ def test_broaden_does_not_smuggle_sidebar_only_flows_into_the_flat_list():
     writer_doc.supportsService = lambda svc: svc == "com.sun.star.text.TextDocument"
     handler.services.document.get_active_document.return_value = calc_doc
     handler.services.document.detect_doc_type.return_value = "calc"
-    handler.services.document.open_documents_by_type.return_value = {
-        "calc": calc_doc,
-        "writer": writer_doc,
-    }
+    handler.services.document.open_documents_by_type.return_value = {"calc": calc_doc, "writer": writer_doc}
 
     names = {t["name"] for t in handler._mcp_tools_list({})["tools"]}
     assert "writer_only_core" in names
     assert "brainstorming_search_web" not in names
+
 
 def test_tools_list_does_not_swallow_get_ctx(monkeypatch):
     handler = _handler_real("delegate", _real_registry())
@@ -715,25 +679,9 @@ def _unlisted_tool_classes():
     from plugin.chatbot.deep_research_session import DeepResearchWebTool
     from plugin.chatbot.web_research import WebResearchTool
     from plugin.chatbot.writing import WriteDocumentSection, WritingResearchWeb
-    from plugin.ppt_master.tools import (
-        ApplyPptMasterNativeEnhance,
-        ApplyPptMasterTemplateFill,
-        ExportPresentationProject,
-        ValidatePptMasterProject,
-    )
+    from plugin.ppt_master.tools import ApplyPptMasterNativeEnhance, ApplyPptMasterTemplateFill, ExportPresentationProject, ValidatePptMasterProject
 
-    return [
-        WebResearchTool,
-        DeepResearchWebTool,
-        BrainstormResearchWeb,
-        SaveDesignSpec,
-        WritingResearchWeb,
-        WriteDocumentSection,
-        ExportPresentationProject,
-        ValidatePptMasterProject,
-        ApplyPptMasterTemplateFill,
-        ApplyPptMasterNativeEnhance,
-    ]
+    return [WebResearchTool, DeepResearchWebTool, BrainstormResearchWeb, SaveDesignSpec, WritingResearchWeb, WriteDocumentSection, ExportPresentationProject, ValidatePptMasterProject, ApplyPptMasterTemplateFill, ApplyPptMasterNativeEnhance]
 
 
 @pytest.mark.parametrize("mode", ["direct_flat", "direct_discovery"])
@@ -745,9 +693,6 @@ def test_unlisted_tool_call_rejected_in_direct_modes(mode: str, tool_cls):
     reg = ToolRegistry(MagicMock())
     reg.register(tool)
     handler = _handler_real(mode, reg)
-    res = handler._mcp_tools_call(
-        {"name": tool.name, "arguments": {}},
-        cancel=SendCancellation(),
-    )
+    res = handler._mcp_tools_call({"name": tool.name, "arguments": {}}, cancel=SendCancellation())
     assert res["isError"] is True
     assert json.loads(res["content"][0]["text"])["code"] == "UNKNOWN_TOOL"

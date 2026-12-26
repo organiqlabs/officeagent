@@ -31,28 +31,14 @@ import uno
 from com.sun.star.awt import Size
 from com.sun.star.text import GraphicCrop
 
-from plugin.framework.errors import (
-    NetworkError,
-    ToolExecutionError,
-    best_effort,
-    make_tool_error,
-    name_miss_details,
-    reraise_if_disposed,
-    resolve_exception_message,
-    uno_read,
-)
+from plugin.framework.errors import NetworkError, ToolExecutionError, best_effort, make_tool_error, name_miss_details, reraise_if_disposed, resolve_exception_message, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 from plugin.framework.tool_schema import page_index_param
 from ..specialized_base import ToolWriterImageBase, enum_param
 
-from .image_utils import (
-    IMAGE_DOWNLOAD_MAX_BYTES,
-    ImageService,
-    fetch_image_url,
-    unlink_temp_paths,
-)
+from .image_utils import IMAGE_DOWNLOAD_MAX_BYTES, ImageService, fetch_image_url, unlink_temp_paths
 from . import image_mark, image_tools
 from plugin.framework.config import get_config
 from plugin.framework.config_schema import DEFAULT_IMAGE_BASE_SIZE
@@ -67,15 +53,7 @@ from plugin.writer.recorded_edit import flag_style_unreviewed, flag_tracked, fla
 from plugin.writer.page import PAGE_STYLE_UNDO_CLEARED_WARNING
 from plugin.writer.specialized.textframes import text_content_anchor
 from plugin.writer.target_resolver import request_selection_range
-from .image_tools import (
-    add_image_to_gallery,
-    cursor_for_writer_view,
-    export_graphic_object_to_bytes,
-    insert_image,
-    insert_image_at_locator,
-    insert_image_into_header_footer,
-    replace_graphic_source,
-)
+from .image_tools import add_image_to_gallery, cursor_for_writer_view, export_graphic_object_to_bytes, insert_image, insert_image_at_locator, insert_image_into_header_footer, replace_graphic_source
 
 # Queue pickup bound for document mutations when bytes are already in hand.
 # Independent of the HTTP read budget so a short network timeout doesn't drop an insert.
@@ -85,11 +63,7 @@ log = logging.getLogger("writeragent.writer")
 
 
 def _flag_untracked_replace(result: dict[str, Any], doc: Any) -> None:
-    flag_untracked(
-        result,
-        doc,
-        _("LibreOffice cannot record replacing a picture in place as a tracked change, so it was replaced directly and cannot be rejected (Ctrl+Z undoes it). Tell the user."),
-    )
+    flag_untracked(result, doc, _("LibreOffice cannot record replacing a picture in place as a tracked change, so it was replaced directly and cannot be rejected (Ctrl+Z undoes it). Tell the user."))
 
 
 def _pinned_writer_cursor(ctx: Any) -> Any:
@@ -121,15 +95,7 @@ def _orient_number(raw: Any) -> int | None:
     return int(raw)
 
 
-def _fill_missing_dimension(
-    width: Any,
-    height: Any,
-    base_width: Any,
-    base_height: Any,
-    *,
-    ndigits: int | None = None,
-    minimum: int | None = None,
-) -> tuple[Any, Any]:
+def _fill_missing_dimension(width: Any, height: Any, base_width: Any, base_height: Any, *, ndigits: int | None = None, minimum: int | None = None) -> tuple[Any, Any]:
     """Fill the one missing side from base_width:base_height. Both or neither given are returned as-is."""
     if width is not None and height is not None:
         return width, height
@@ -145,22 +111,12 @@ def _fill_missing_dimension(
     return base_width, base_height
 
 
-def _explicit_generation_size(
-    width: int | None,
-    height: int | None,
-    base_w: int,
-    base_h: int,
-) -> tuple[int, int, str | None]:
+def _explicit_generation_size(width: int | None, height: int | None, base_w: int, base_h: int) -> tuple[int, int, str | None]:
     final_w, final_h = _fill_missing_dimension(width, height, base_w, base_h)
     return final_w, final_h, canonical_aspect_ratio(final_w, final_h)
 
 
-def resolve_generation_size(
-    base_size: int,
-    aspect: str | None,
-    width: int | None = None,
-    height: int | None = None,
-) -> tuple[int, int, str | None]:
+def resolve_generation_size(base_size: int, aspect: str | None, width: int | None = None, height: int | None = None) -> tuple[int, int, str | None]:
     """Resolve pixel dimensions and wire aspect ratio for image generation."""
     normalized = (canonical_aspect_ratio(named=aspect) if aspect else None) or "1:1"
 
@@ -295,30 +251,14 @@ class ImageGenerate(ToolWriterImageBase):
     """Generate a new image from a prompt, or edit an existing image (Img2Img)."""
 
     name: str | None = "image_generate"
-    description: str = (
-        "Generate an image from a text prompt using the Settings endpoint and insert it. "
-        "To edit an existing image, pass source_image='selection' (or omit it while a graphic is selected)."
-    )
+    description: str = "Generate an image from a text prompt using the Settings endpoint and insert it. To edit an existing image, pass source_image='selection' (or omit it while a graphic is selected)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "prompt": {"type": "string", "description": "Descriptive prompt for image generation or editing"},
-            "source_image": {"type": "string", "description": (
-                "Optional. Use 'selection' to edit the currently selected image (Img2Img). "
-                "Omit while a graphic is selected to edit in place; omit with no selection to create a new image."
-            )},
-            "aspect_ratio": {
-                "type": "string",
-                "enum": ["square", "landscape_16_9", "portrait_9_16", "landscape_3_2", "portrait_2_3", "1:1", "4:3", "3:4", "16:9", "9:16"],
-                "description": "Omit to use the aspect ratio set in Settings.",
-            },
-            "base_size": {
-                "type": "integer",
-                "description": (
-                    "Generate resolution in pixels (> 0). Omit to use the size set in Settings. "
-                    "On-page display is capped independently (~135mm longer edge)."
-                ),
-            },
+            "source_image": {"type": "string", "description": ("Optional. Use 'selection' to edit the currently selected image (Img2Img). Omit while a graphic is selected to edit in place; omit with no selection to create a new image.")},
+            "aspect_ratio": {"type": "string", "enum": ["square", "landscape_16_9", "portrait_9_16", "landscape_3_2", "portrait_2_3", "1:1", "4:3", "3:4", "16:9", "9:16"], "description": "Omit to use the aspect ratio set in Settings."},
+            "base_size": {"type": "integer", "description": ("Generate resolution in pixels (> 0). Omit to use the size set in Settings. On-page display is capped independently (~135mm longer edge).")},
             "width": {"type": "integer", "description": "Optional width in pixels (> 0). Overrides base_size / aspect_ratio resolution."},
             "height": {"type": "integer", "description": "Optional height in pixels (> 0). Overrides base_size / aspect_ratio resolution."},
             "image_model": {"type": "string", "description": "Override Settings image model for this request (endpoint / OpenRouter)."},
@@ -350,11 +290,7 @@ class ImageGenerate(ToolWriterImageBase):
             source_image = source_image.strip() or None
 
         if source_image is not None and source_image.lower() != "selection":
-            return self._tool_error(
-                "Invalid source_image: only 'selection' or omitted is supported.",
-                code="INVALID_PARAM",
-                parameter="source_image",
-            )
+            return self._tool_error("Invalid source_image: only 'selection' or omitted is supported.", code="INVALID_PARAM", parameter="source_image")
 
         # Peek selection when the caller asked to edit, or omitted source_image
         # (omitted + selected graphic -> img2img; omitted + no selection -> create).
@@ -365,12 +301,7 @@ class ImageGenerate(ToolWriterImageBase):
 
         source, pinned_cursor = main.run(_prepare_writer_and_source, timeout=mt_timeout)
         if source is not None and len(source.png) > IMAGE_DOWNLOAD_MAX_BYTES:
-            return self._tool_error(
-                "Selected image is larger than %d MB; crop it or choose a smaller image to edit."
-                % (IMAGE_DOWNLOAD_MAX_BYTES // (1024 * 1024)),
-                code="INVALID_PARAM",
-                parameter="source_image",
-            )
+            return self._tool_error("Selected image is larger than %d MB; crop it or choose a smaller image to edit." % (IMAGE_DOWNLOAD_MAX_BYTES // (1024 * 1024)), code="INVALID_PARAM", parameter="source_image")
         if source_image is not None and source is None:
             return self._tool_error("No image selected. Please select an image in the document first.", code="NO_SELECTION", action="edit_image")
 
@@ -389,30 +320,15 @@ class ImageGenerate(ToolWriterImageBase):
             if args.get("width") is None and args.get("height") is None:
                 width, height, wire_ratio = resolve_edit_generation_size(base_size, source.width_px, source.height_px)
             else:
-                width, height, wire_ratio = _explicit_generation_size(
-                    args.get("width"), args.get("height"), source.width_px, source.height_px
-                )
+                width, height, wire_ratio = _explicit_generation_size(args.get("width"), args.get("height"), source.width_px, source.height_px)
         else:
             aspect = args.get("aspect_ratio") or get_config("image_default_aspect")
-            width, height, wire_ratio = resolve_generation_size(
-                base_size,
-                aspect,
-                width=args.get("width"),
-                height=args.get("height"),
-            )
+            width, height, wire_ratio = resolve_generation_size(base_size, aspect, width=args.get("width"), height=args.get("height"))
 
         image_svc = ImageService(ctx.ctx)
 
         try:
-            paths, error_msg = image_svc.generate_image(
-                prompt,
-                width=width,
-                height=height,
-                aspect_ratio=wire_ratio,
-                status_callback=status_callback,
-                cancel=cancel,
-                **gen_kwargs,
-            )
+            paths, error_msg = image_svc.generate_image(prompt, width=width, height=height, aspect_ratio=wire_ratio, status_callback=status_callback, cancel=cancel, **gen_kwargs)
         except ToolExecutionError as exc:
             if exc.code == "USER_STOPPED":
                 return self._tool_error(str(exc), code="USER_STOPPED")
@@ -430,16 +346,7 @@ class ImageGenerate(ToolWriterImageBase):
             if source is not None:
                 replaced = False
                 try:
-                    replaced = replace_graphic_source(
-                        ctx.ctx,
-                        ctx.doc,
-                        source.obj,
-                        img_path,
-                        source.frame_w,
-                        source.frame_h,
-                        title=prompt,
-                        description="Edited by endpoint",
-                    )
+                    replaced = replace_graphic_source(ctx.ctx, ctx.doc, source.obj, img_path, source.frame_w, source.frame_h, title=prompt, description="Edited by endpoint")
                     if replaced and add_to_gallery:
                         add_image_to_gallery(ctx.ctx, img_path)
                 except Exception as ex:
@@ -449,44 +356,13 @@ class ImageGenerate(ToolWriterImageBase):
                 res = {"status": "ok", "message": "Image edited and inserted from endpoint."}
                 if not replaced:
                     size_units = (source.frame_w, source.frame_h)
-                    _res, recorded = record_write(
-                        ctx.doc,
-                        ctx.ctx,
-                        lambda: insert_image(
-                            ctx.ctx,
-                            ctx.doc,
-                            img_path,
-                            width,
-                            height,
-                            title=prompt,
-                            description="Edited by endpoint",
-                            add_to_gallery=add_to_gallery,
-                            add_frame=add_frame,
-                            size_units=size_units,
-                            text_cursor=insert_cursor,
-                        ),
-                    )
+                    _res, recorded = record_write(ctx.doc, ctx.ctx, lambda: insert_image(ctx.ctx, ctx.doc, img_path, width, height, title=prompt, description="Edited by endpoint", add_to_gallery=add_to_gallery, add_frame=add_frame, size_units=size_units, text_cursor=insert_cursor))
                     if recorded:
                         flag_tracked(res)
                     return res
                 _flag_untracked_replace(res, ctx.doc)
                 return res
-            _res, recorded = record_write(
-                ctx.doc,
-                ctx.ctx,
-                lambda: insert_image(
-                    ctx.ctx,
-                    ctx.doc,
-                    img_path,
-                    width,
-                    height,
-                    title=prompt,
-                    description="Generated by endpoint",
-                    add_to_gallery=add_to_gallery,
-                    add_frame=add_frame,
-                    text_cursor=insert_cursor,
-                ),
-            )
+            _res, recorded = record_write(ctx.doc, ctx.ctx, lambda: insert_image(ctx.ctx, ctx.doc, img_path, width, height, title=prompt, description="Generated by endpoint", add_to_gallery=add_to_gallery, add_frame=add_frame, text_cursor=insert_cursor))
             res = {"status": "ok", "message": "Image generated and inserted from endpoint."}
             if recorded:
                 flag_tracked(res)
@@ -508,12 +384,7 @@ class ImageGenerate(ToolWriterImageBase):
         return result
 
 
-def _download_for_tool(
-    url: str,
-    *,
-    force: bool = False,
-    cancel: SendCancellation | None = None,
-) -> str | dict[str, Any]:
+def _download_for_tool(url: str, *, force: bool = False, cancel: SendCancellation | None = None) -> str | dict[str, Any]:
     try:
         return _download_image_to_cache(url, force=force, cancel=cancel)
     except Exception as exc:
@@ -526,19 +397,12 @@ def _download_for_tool(
 # When only width_mm or height_mm is given, the other dimension scales proportionally
 # from the current graphic size so aspect ratio is preserved instead of pinning one
 # side at an absolute size.
-def _replacement_size_units(
-    current_width: int,
-    current_height: int,
-    width_mm: int | float | None,
-    height_mm: int | float | None,
-) -> tuple[int, int]:
+def _replacement_size_units(current_width: int, current_height: int, width_mm: int | float | None, height_mm: int | float | None) -> tuple[int, int]:
     if width_mm is None and height_mm is None:
         return int(current_width), int(current_height)
     width_units = visual_helpers.mm_to_unit(width_mm) if width_mm is not None else None
     height_units = visual_helpers.mm_to_unit(height_mm) if height_mm is not None else None
-    width_units, height_units = _fill_missing_dimension(
-        width_units, height_units, current_width, current_height, minimum=1
-    )
+    width_units, height_units = _fill_missing_dimension(width_units, height_units, current_width, current_height, minimum=1)
     return int(width_units), int(height_units)
 
 
@@ -551,18 +415,8 @@ class ImageListNearbyFiles(ToolWriterImageBase):
     """List image files in the active document's directory (images delegate only)."""
 
     name: str | None = "image_list_nearby_files"
-    description: str = (
-        "List image files (.png, .jpg, .jpeg, .gif, .webp, .bmp, .svg) in the same folder as the active document "
-        "(newest first). Excludes the active file. Use returned path with image_insert or image_replace. "
-        "Optional filter is a case-insensitive substring on the basename."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "filter": {"type": "string", "description": "Optional basename substring (e.g. 'logo')."},
-        },
-        "required": [],
-    }
+    description: str = "List image files (.png, .jpg, .jpeg, .gif, .webp, .bmp, .svg) in the same folder as the active document (newest first). Excludes the active file. Use returned path with image_insert or image_replace. Optional filter is a case-insensitive substring on the basename."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"filter": {"type": "string", "description": "Optional basename substring (e.g. 'logo')."}}, "required": []}
 
     is_mutation: bool | None = False
 
@@ -588,13 +442,7 @@ def _is_at_page(graphic: Any) -> bool:
     return visual_helpers.anchor_type_index(visual_helpers.safe_get_property(graphic, "AnchorType")) == 2
 
 
-def _paragraph_index_for(
-    doc_svc: Any,
-    anchor: Any,
-    para_ranges: Any,
-    text_obj: Any,
-    entries: Any = None,
-) -> int:
+def _paragraph_index_for(doc_svc: Any, anchor: Any, para_ranges: Any, text_obj: Any, entries: Any = None) -> int:
     placed = doc_svc.find_paragraph_for_range(anchor, para_ranges, text_obj, entries=entries)
     return placed if placed is not None else -1
 
@@ -610,7 +458,6 @@ class ImageList(ToolWriterImageBase):
         " Writer also lists pictures that are draw shapes (rotated or effect pictures from Word files)."
     )
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
-
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         doc = ctx.doc
@@ -657,16 +504,7 @@ class ImageList(ToolWriterImageBase):
                         except Exception as exc:
                             reraise_if_disposed(exc)
 
-                    entry = {
-                        "name": name,
-                        "width_mm": size.Width / 100.0,
-                        "height_mm": size.Height / 100.0,
-                        "width_100mm": size.Width,
-                        "height_100mm": size.Height,
-                        "title": title,
-                        "description": description,
-                        "paragraph_index": paragraph_index,
-                    }
+                    entry = {"name": name, "width_mm": size.Width / 100.0, "height_mm": size.Height / 100.0, "width_100mm": size.Width, "height_100mm": size.Height, "title": title, "description": description, "paragraph_index": paragraph_index}
                     if is_draw:
                         try:
                             pos = graphic.getPosition()
@@ -711,11 +549,7 @@ class ImageList(ToolWriterImageBase):
                             except Exception as exc:
                                 reraise_if_disposed(exc)
 
-                    for attr, val in (
-                        ("sheet_index", item.sheet_index),
-                        ("sheet_name", item.sheet_name),
-                        ("shape_index", item.shape_index),
-                    ):
+                    for attr, val in (("sheet_index", item.sheet_index), ("sheet_name", item.sheet_name), ("shape_index", item.shape_index)):
                         if val is not None:
                             entry[attr] = val
                     images.append(entry)
@@ -740,12 +574,7 @@ class ImageList(ToolWriterImageBase):
 
 
 def _image_not_found(image_name: str) -> dict[str, Any]:
-    return make_tool_error(
-        "Image '%s' not found or document does not support graphic objects." % image_name,
-        code="IMAGE_NOT_FOUND",
-        image_name=image_name,
-        **name_miss_details(image_name, [], "image_list"),
-    )
+    return make_tool_error("Image '%s' not found or document does not support graphic objects." % image_name, code="IMAGE_NOT_FOUND", image_name=image_name, **name_miss_details(image_name, [], "image_list"))
 
 
 def _resolve_graphic(ctx: Any, image_name: str, sheet_index: int | None = None) -> tuple[Any, dict[str, Any] | None]:
@@ -763,9 +592,7 @@ def _resolve_graphic(ctx: Any, image_name: str, sheet_index: int | None = None) 
     return graphic, None
 
 
-def _validate_dimensions(
-    kwargs: dict[str, Any], keys: tuple[str, ...] = ("width_mm", "height_mm")
-) -> dict[str, Any] | None:
+def _validate_dimensions(kwargs: dict[str, Any], keys: tuple[str, ...] = ("width_mm", "height_mm")) -> dict[str, Any] | None:
     for key in keys:
         val = kwargs.get(key)
         if val is not None and val <= 0:
@@ -778,15 +605,7 @@ class ImageGetInfo(ToolWriterImageBase):
 
     name: str | None = "image_get_info"
     description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), and paragraph index."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Name of the image (from image_list)."},
-            "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."},
-        },
-        "required": ["name"],
-    }
-
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the image (from image_list)."}, "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."}}, "required": ["name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         image_name = kwargs["name"]
@@ -909,14 +728,12 @@ def _resolve_crop_edges(kwargs: Any, current: Any) -> tuple[int, int, int, int]:
     """Return (top, bottom, left, right) in 1/100 mm for the GraphicCrop struct. Each crop_*_mm
     given (in mm) overrides that edge; edges not passed keep their current value. `current` is the
     existing crop as a 4-tuple (top, bottom, left, right) in 1/100 mm. Pure — unit-testable."""
+
     def _edge(key: str, cur: Any) -> int:
         mm = kwargs.get(key)
         return int(round(mm * 100)) if mm is not None else int(cur)
 
-    return cast(
-        "tuple[int, int, int, int]",
-        tuple(_edge(k, c) for k, c in zip(_CROP_KEYS, current)),
-    )
+    return cast("tuple[int, int, int, int]", tuple(_edge(k, c) for k, c in zip(_CROP_KEYS, current)))
 
 
 class ImageSetProperties(ToolWriterImageBase):
@@ -932,11 +749,7 @@ class ImageSetProperties(ToolWriterImageBase):
             "height_mm": {"type": "number", "description": "New height in millimetres (> 0)."},
             "title": {"type": "string", "description": "Image title (tooltip text)."},
             "description": {"type": "string", "description": "Image alternative text (alt-text)."},
-            "anchor_type": {
-                "type": "integer",
-                "enum": [0, 1, 2, 3, 4],
-                "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER.",
-            },
+            "anchor_type": {"type": "integer", "enum": [0, 1, 2, 3, 4], "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER."},
             "hori_orient": {"type": "string", "description": "Horizontal position: 'left', 'center', or 'right'. (A raw UNO HoriOrientation integer is also accepted.)"},
             "vert_orient": {"type": "string", "description": "Vertical position: 'top', 'center', or 'bottom'. (A raw UNO VertOrientation integer is also accepted.)"},
             "crop_top_mm": {"type": "number", "description": "Millimetres to crop off the TOP edge (0 = no crop). Only edges you pass change."},
@@ -992,14 +805,7 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error("Graphic does not support setting size.", code="UNSUPPORTED_DOC_TYPE")
 
         has_crop = any(kwargs.get(k) is not None for k in _CROP_KEYS)
-        for prop, requested in (
-            ("AnchorType", anchor_type is not None),
-            ("HoriOrient", "HoriOrient" in resolved_orient),
-            ("VertOrient", "VertOrient" in resolved_orient),
-            ("GraphicCrop", has_crop),
-            ("Title", kwargs.get("title") is not None),
-            ("Description", kwargs.get("description") is not None),
-        ):
+        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None)):
             if requested and not visual_helpers.has_uno_property(graphic, prop):
                 return self._tool_error("Graphic does not support %s." % prop, code="UNSUPPORTED_DOC_TYPE")
 
@@ -1066,13 +872,7 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error(str(exc), code="SET_PROPERTIES_FAILED")
             return None
 
-        mutation_err = commit_or_rollback_mutation(
-            ctx.doc,
-            _("OfficeAgent: Set image properties"),
-            _mutate,
-            "this image property change",
-            "Failed to set image properties; the change was rolled back",
-        )
+        mutation_err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Set image properties"), _mutate, "this image property change", "Failed to set image properties; the change was rolled back")
         if mutation_err is not None:
             return mutation_err
 
@@ -1115,10 +915,7 @@ class ImageCropAndHighlight(ToolWriterImageBase):
                     "type": "object",
                     "properties": {
                         "box": {**_BOX_SCHEMA, "description": "Area to mark, [x, y, width, height], same frame as crop_box."},
-                        "style": enum_param(
-                            list(image_mark.STYLES),
-                            "highlight = translucent yellow over the text (default); box = red outline around it; underline = red line under it.",
-                        ),
+                        "style": enum_param(list(image_mark.STYLES), "highlight = translucent yellow over the text (default); box = red outline around it; underline = red line under it."),
                         "color": visual_helpers.color_param("Optional '#RRGGBB' or color name instead of the style's color."),
                     },
                     "required": ["box"],
@@ -1197,24 +994,10 @@ class ImageCropAndHighlight(ToolWriterImageBase):
                 return self._tool_error("Failed to set image size.", code="SET_SIZE_FAILED")
             return None
 
-        err = commit_or_rollback_mutation(
-            ctx.doc,
-            _("OfficeAgent: Crop and highlight image"),
-            _mutate,
-            "this image crop and highlight",
-            "Failed to crop or highlight image; the change was rolled back",
-        )
+        err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Crop and highlight image"), _mutate, "this image crop and highlight", "Failed to crop or highlight image; the change was rolled back")
         if err is not None:
             return err
-        result: dict[str, Any] = {
-            "status": "ok",
-            "image_name": image_name,
-            "width_px": region_w,
-            "height_px": region_h,
-            "width_mm": width_100mm / 100.0,
-            "height_mm": height_100mm / 100.0,
-            "highlights": len(marks),
-        }
+        result: dict[str, Any] = {"status": "ok", "image_name": image_name, "width_px": region_w, "height_px": region_h, "width_mm": width_100mm / 100.0, "height_mm": height_100mm / 100.0, "highlights": len(marks)}
         _flag_untracked_replace(result, ctx.doc)
         return result
 
@@ -1231,14 +1014,7 @@ class ImageDownload(ToolWriterImageBase):
     # Only fills the local image cache, so MCP does not hold the document gate or refuse it on a read-only target.
     is_mutation: bool | None = False
     description: str = "Download an image from URL to local cache. Returns local path for image_insert/image_replace."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "url": {"type": "string", "description": "URL of the image to download."},
-            "force": {"type": "boolean", "default": False, "description": "Force re-download even if cached."},
-        },
-        "required": ["url"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"url": {"type": "string", "description": "URL of the image to download."}, "force": {"type": "boolean", "default": False, "description": "Force re-download even if cached."}}, "required": ["url"]}
 
     def is_async(self) -> bool:
         """HTTP runs on the tool worker. This tool does not touch the document."""
@@ -1306,28 +1082,11 @@ class ImageInsert(ToolWriterImageBase):
             "height_mm": {"type": "number", "description": "Height in millimetres (must be positive; omitted derives from aspect ratio)."},
             "target": enum_param(
                 ["body", "header", "footer", "header_first", "footer_first"],
-                (
-                    "Writer insertion target. header/footer write the shared "
-                    "page-style region. header_first/footer_first write the first-page letterhead "
-                    "(set the header or footer on and first_is_shared=false together via the "
-                    "page domain first, or the insert is refused)."
-                ),
+                ("Writer insertion target. header/footer write the shared page-style region. header_first/footer_first write the first-page letterhead (set the header or footer on and first_is_shared=false together via the page domain first, or the insert is refused)."),
                 default="body",
             ),
-            "style": {
-                "type": "string",
-                "default": "Standard",
-                "description": "Page style for header/footer target.",
-            },
-            "auto_height": {
-                "type": "boolean",
-                "default": True,
-                "description": (
-                    "When target is a header/footer region, grow the region with the image "
-                    "so a taller logo does not overlap the body. "
-                    "Set false to keep a fixed header/footer height."
-                ),
-            },
+            "style": {"type": "string", "default": "Standard", "description": "Page style for header/footer target."},
+            "auto_height": {"type": "boolean", "default": True, "description": ("When target is a header/footer region, grow the region with the image so a taller logo does not overlap the body. Set false to keep a fixed header/footer height.")},
         },
         "required": ["path"],
     }
@@ -1389,36 +1148,12 @@ class ImageInsert(ToolWriterImageBase):
 
             if target in ("header", "footer", "header_first", "footer_first"):
                 if not visual_helpers.is_writer_like(doc_type):
-                    return self._tool_error(
-                        "target='%s' is only supported for Writer documents." % target,
-                        code="UNSUPPORTED_DOC_TYPE",
-                    )
+                    return self._tool_error("target='%s' is only supported for Writer documents." % target, code="UNSUPPORTED_DOC_TYPE")
                 # Insert failures propagate. execute_safe reports them, including disposal.
-                placed, recorded = record_write(
-                    doc,
-                    ctx.ctx,
-                    lambda: insert_image_into_header_footer(
-                        doc,
-                        image_path,
-                        target,
-                        width_mm=width_mm,
-                        height_mm=height_mm,
-                        style_name=style_name,
-                        auto_height=kwargs["auto_height"],
-                        ctx=ctx.ctx,
-                    ),
-                )
+                placed, recorded = record_write(doc, ctx.ctx, lambda: insert_image_into_header_footer(doc, image_path, target, width_mm=width_mm, height_mm=height_mm, style_name=style_name, auto_height=kwargs["auto_height"], ctx=ctx.ctx))
                 graphic = placed["graphic"]
                 image_name = graphic.getName()
-                result: dict[str, Any] = {
-                    "status": "ok",
-                    "image_name": image_name,
-                    "width_mm": width_mm,
-                    "height_mm": height_mm,
-                    "target": target,
-                    "style_name": placed["style_name"],
-                    "auto_height": placed["auto_height"],
-                }
+                result: dict[str, Any] = {"status": "ok", "image_name": image_name, "width_mm": width_mm, "height_mm": height_mm, "target": target, "style_name": placed["style_name"], "auto_height": placed["auto_height"]}
                 if placed["layout_changed"]:
                     flag_style_unreviewed(result, doc)
                 if placed["undo_cleared"]:
@@ -1428,10 +1163,7 @@ class ImageInsert(ToolWriterImageBase):
                 return result
 
             if (locator is not None or paragraph_index is not None) and not visual_helpers.is_writer_like(doc_type):
-                return self._tool_error(
-                    "locator and paragraph parameters are only supported for Writer documents.",
-                    code="UNSUPPORTED_DOC_TYPE",
-                )
+                return self._tool_error("locator and paragraph parameters are only supported for Writer documents.", code="UNSUPPORTED_DOC_TYPE")
 
             text_cursor = None
             doc_svc = ctx.services.document
@@ -1448,21 +1180,7 @@ class ImageInsert(ToolWriterImageBase):
                 text_cursor = _live_or_none_cursor(pinned_cursor) if pinned_cursor is not None else _pinned_writer_cursor(ctx)
 
             try:
-                graphic, recorded = record_write(
-                    doc,
-                    ctx.ctx,
-                    lambda: insert_image_at_locator(
-                        ctx.ctx,
-                        doc,
-                        image_path,
-                        width_mm=width_mm,
-                        height_mm=height_mm,
-                        text_cursor=text_cursor,
-                        page_index=kwargs.get("page"),
-                        x_mm=kwargs.get("x_mm"),
-                        y_mm=kwargs.get("y_mm"),
-                    ),
-                )
+                graphic, recorded = record_write(doc, ctx.ctx, lambda: insert_image_at_locator(ctx.ctx, doc, image_path, width_mm=width_mm, height_mm=height_mm, text_cursor=text_cursor, page_index=kwargs.get("page"), x_mm=kwargs.get("x_mm"), y_mm=kwargs.get("y_mm")))
             except IndexError as exc:
                 return self._tool_error(str(exc), code="INVALID_PARAM", parameter="page")
 
@@ -1490,14 +1208,7 @@ class ImageDelete(ToolWriterImageBase):
         "When several objects share the name, the error lists their draw-page indexes; "
         "report those indexes in your answer so the duplicate can be renamed or deleted."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Name of the image to delete (from image_list)."},
-            "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."},
-        },
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the image to delete (from image_list)."}, "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."}}, "required": ["name"]}
 
     is_mutation: bool | None = True
 
@@ -1511,11 +1222,7 @@ class ImageDelete(ToolWriterImageBase):
 
         try:
             # delete_graphic reports whether the delete was tracked; the session's own flag is not used for deletes.
-            tracked, _recording = record_write(
-                ctx.doc,
-                ctx.ctx,
-                lambda: visual_helpers.delete_graphic(ctx.ctx, ctx.doc, graphic),
-            )
+            tracked, _recording = record_write(ctx.doc, ctx.ctx, lambda: visual_helpers.delete_graphic(ctx.ctx, ctx.doc, graphic))
         except ToolExecutionError as exc:
             if exc.code == "IMAGE_NOT_FOUND":
                 return _image_not_found(image_name)
@@ -1679,11 +1386,7 @@ def _prune_image_cache(cache_dir: str, keep_path: str) -> None:
                 pass
 
 
-def _download_image_to_cache(
-    url: str,
-    force: bool = False,
-    cancel: SendCancellation | None = None,
-) -> str:
+def _download_image_to_cache(url: str, force: bool = False, cancel: SendCancellation | None = None) -> str:
     """Download an image URL to the local cache directory.
 
     Returns the local file path. Uses a URL-based hash for caching.

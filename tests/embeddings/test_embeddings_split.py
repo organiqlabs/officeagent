@@ -20,12 +20,7 @@ def _chunk_texts(text: str, *, prose: bool = True) -> list[str]:
 
 def test_merge_small_sentences_glue_to_floor(monkeypatch: pytest.MonkeyPatch):
     passage = "Yes. No. Why? OK."
-    sentences = [
-        (0, 4, "Yes."),
-        (5, 8, "No."),
-        (9, 14, "Why?"),
-        (15, 19, "OK."),
-    ]
+    sentences = [(0, 4, "Yes."), (5, 8, "No."), (9, 14, "Why?"), (15, 19, "OK.")]
     monkeypatch.setattr(split_mod, "split_passage_to_sentences", lambda _text, locale=None: sentences)
     rows = split_mod.split_passage_to_chunk_meta(passage, {"doc_url": "file:///" + "a" * 200}, prose=True)
     chunks = [str(row["text"]) for row in rows]
@@ -37,10 +32,7 @@ def test_long_sentence_with_trailing_short_folds_tail(monkeypatch: pytest.Monkey
     long_sent = "A" * split_mod.MIN_CHUNK
     short = "Hi."
     passage = f"{long_sent} {short}"
-    sentences = [
-        (0, len(long_sent), long_sent),
-        (len(long_sent) + 1, len(long_sent) + 1 + len(short), short),
-    ]
+    sentences = [(0, len(long_sent), long_sent), (len(long_sent) + 1, len(long_sent) + 1 + len(short), short)]
     monkeypatch.setattr(split_mod, "split_passage_to_sentences", lambda _text, locale=None: sentences)
     chunks = _chunk_texts(passage)
     assert len(chunks) == 1
@@ -53,10 +45,7 @@ def test_trailing_small_remainder_folds_into_previous(monkeypatch: pytest.Monkey
     passage = f"{first} {tail}"
     first_end = len(first)
     tail_start = first_end + 1
-    sentences = [
-        (0, first_end, first),
-        (tail_start, tail_start + len(tail), tail),
-    ]
+    sentences = [(0, first_end, first), (tail_start, tail_start + len(tail), tail)]
     monkeypatch.setattr(split_mod, "split_passage_to_sentences", lambda _text, locale=None: sentences)
     chunks = _chunk_texts(passage)
     assert len(chunks) == 1
@@ -125,17 +114,9 @@ def test_whitespace_locale_uses_grammar_split(monkeypatch: pytest.MonkeyPatch):
         called = True
         return [(0, 5, "word "), (5, 9, "one "), (9, 14, "two "), (14, 19, "three")]
 
-    monkeypatch.setattr(
-        "plugin.framework.grammar_rule_ids.normalize_detected_bcp47",
-        lambda tag: "th-TH" if tag else None,
-    )
+    monkeypatch.setattr("plugin.framework.grammar_rule_ids.normalize_detected_bcp47", lambda tag: "th-TH" if tag else None)
     monkeypatch.setattr(split_mod, "_split_passage_whitespace_to_sentences", _fake_whitespace)
-    split_mod.split_passage_to_chunk_meta(
-        passage,
-        {"doc_url": "file:///x"},
-        prose=True,
-        locale_bcp47="th-TH",
-    )
+    split_mod.split_passage_to_chunk_meta(passage, {"doc_url": "file:///x"}, prose=True, locale_bcp47="th-TH")
     assert called
 
 
@@ -143,10 +124,7 @@ def test_locale_runs_use_different_icu_locales(monkeypatch: pytest.MonkeyPatch):
     from plugin.embeddings.embeddings_fs import LocaleTextRun
 
     passage = "Hello. Guten Tag."
-    runs = [
-        LocaleTextRun(char_start=0, char_end=7, locale_bcp47="en-US"),
-        LocaleTextRun(char_start=7, char_end=len(passage), locale_bcp47="de-DE"),
-    ]
+    runs = [LocaleTextRun(char_start=0, char_end=7, locale_bcp47="en-US"), LocaleTextRun(char_start=7, char_end=len(passage), locale_bcp47="de-DE")]
     seen: list[str | None] = []
 
     def _fake_split(_text: str, locale: str = split_mod.DEFAULT_SENTENCE_LOCALE) -> list[tuple[int, int, str]]:
@@ -154,11 +132,7 @@ def test_locale_runs_use_different_icu_locales(monkeypatch: pytest.MonkeyPatch):
         return [(0, len(_text), _text)]
 
     monkeypatch.setattr(split_mod, "split_passage_to_sentences", _fake_split)
-    split_mod.split_passage_locale_runs_to_chunk_meta(
-        passage,
-        runs,
-        {"doc_url": "file:///x"},
-    )
+    split_mod.split_passage_locale_runs_to_chunk_meta(passage, runs, {"doc_url": "file:///x"})
     assert seen == ["en@ss=standard", "de_DE@ss=standard"]
 
 
@@ -166,10 +140,7 @@ def test_locale_runs_do_not_glue_across_boundaries(monkeypatch: pytest.MonkeyPat
     from plugin.embeddings.embeddings_fs import LocaleTextRun
 
     passage = "Yes. No."
-    runs = [
-        LocaleTextRun(char_start=0, char_end=4, locale_bcp47="en-US"),
-        LocaleTextRun(char_start=5, char_end=len(passage), locale_bcp47="de-DE"),
-    ]
+    runs = [LocaleTextRun(char_start=0, char_end=4, locale_bcp47="en-US"), LocaleTextRun(char_start=5, char_end=len(passage), locale_bcp47="de-DE")]
 
     def _fake_split(_text: str, locale: str = split_mod.DEFAULT_SENTENCE_LOCALE) -> list[tuple[int, int, str]]:
         if _text.strip() == "Yes.":
@@ -177,11 +148,7 @@ def test_locale_runs_do_not_glue_across_boundaries(monkeypatch: pytest.MonkeyPat
         return [(0, 4, "No.")]
 
     monkeypatch.setattr(split_mod, "split_passage_to_sentences", _fake_split)
-    rows = split_mod.split_passage_locale_runs_to_chunk_meta(
-        passage,
-        runs,
-        {"doc_url": "file:///x"},
-    )
+    rows = split_mod.split_passage_locale_runs_to_chunk_meta(passage, runs, {"doc_url": "file:///x"})
     assert len(rows) == 2
     assert rows[0]["text"] == "Yes."
     assert rows[1]["text"] == "No."

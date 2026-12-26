@@ -43,10 +43,7 @@ class ThreadAffineMock:
         if current is self._main_thread:
             return
         task = tg.get_background_task_name() or current.name
-        raise AssertionError(
-            "UNO mock %r.%s touched from background task %r; marshal via main.call()."
-            % (self._name, what, task)
-        )
+        raise AssertionError("UNO mock %r.%s touched from background task %r; marshal via main.call()." % (self._name, what, task))
 
     def __getattr__(self, name: str) -> Any:
         self._check(name)
@@ -78,12 +75,7 @@ class ThreadAffineMock:
         return f"<ThreadAffineMock {self._name!r} for {self._target!r}>"
 
 
-def make_thread_affine_mock(
-    target: Any,
-    *,
-    main_thread: threading.Thread | None = None,
-    name: str = "uno",
-) -> ThreadAffineMock:
+def make_thread_affine_mock(target: Any, *, main_thread: threading.Thread | None = None, name: str = "uno") -> ThreadAffineMock:
     """Stamp *target* so only *main_thread* (or designated main) may touch it."""
     if isinstance(target, ThreadAffineMock):
         return target
@@ -132,11 +124,7 @@ class UnoThreadSafetySession:
 
     def __init__(self) -> None:
         self.pump = TestMainPump(qe.main)
-        qe.main.install(
-            qe.Policy.test_marshal,
-            designated=self.pump.main_thread,
-            poke=self.pump.poke,
-        )
+        qe.main.install(qe.Policy.test_marshal, designated=self.pump.main_thread, poke=self.pump.poke)
 
     def close(self) -> None:
         qe.main.install(qe.Policy.production, designated=None, poke=None)

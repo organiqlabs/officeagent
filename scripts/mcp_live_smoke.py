@@ -33,14 +33,7 @@ def _base_url(host: str, port: int, use_ssl: bool) -> str:
     return f"{scheme}://{host}:{port}"
 
 
-def _request(
-    method: str,
-    url: str,
-    *,
-    body: dict | None = None,
-    extra_headers: dict[str, str] | None = None,
-    timeout: float,
-) -> tuple[int, Any]:
+def _request(method: str, url: str, *, body: dict | None = None, extra_headers: dict[str, str] | None = None, timeout: float) -> tuple[int, Any]:
     """HTTP request; returns (status_code, parsed JSON or raw text)."""
     headers = {"Expect": ""}
     if body is not None:
@@ -69,15 +62,7 @@ def _request(
         return status, raw
 
 
-def _mcp_post(
-    mcp_url: str,
-    method: str,
-    params: dict,
-    req_id: int,
-    *,
-    document_url: str | None,
-    timeout: float,
-) -> dict:
+def _mcp_post(mcp_url: str, method: str, params: dict, req_id: int, *, document_url: str | None, timeout: float) -> dict:
     extra = {"X-Document-URL": document_url} if document_url else None
     payload = {"jsonrpc": "2.0", "id": req_id, "method": method, "params": params}
     status, data = _request("POST", mcp_url, body=payload, extra_headers=extra, timeout=timeout)
@@ -111,10 +96,7 @@ def _debug_token_path() -> Path:
         if appdata:
             candidates.append(Path(appdata) / "LibreOffice" / "4" / "user" / "config")
     else:
-        candidates.extend([
-            Path("~/.config/libreoffice/4/user/config").expanduser(),
-            Path("~/.config/libreoffice/24/user/config").expanduser(),
-        ])
+        candidates.extend([Path("~/.config/libreoffice/4/user/config").expanduser(), Path("~/.config/libreoffice/24/user/config").expanduser()])
     for d in candidates:
         p = d / "writeragent_mcp_debug_token"
         if p.is_file():
@@ -134,17 +116,7 @@ def _read_debug_token() -> str:
         sys.exit(1)
 
 
-def run_smoke(
-    host: str,
-    port: int,
-    use_ssl: bool,
-    target: str,
-    document_url: str | None,
-    use_debug: bool,
-    timeout: float,
-    skip_apply: bool,
-    insert_text: str,
-) -> None:
+def run_smoke(host: str, port: int, use_ssl: bool, target: str, document_url: str | None, use_debug: bool, timeout: float, skip_apply: bool, insert_text: str) -> None:
     base = _base_url(host, port, use_ssl)
     mcp_url = f"{base}/mcp"
     health_url = f"{base}/health"
@@ -203,27 +175,14 @@ def run_smoke(
         extra_headers = {"X-OfficeAgent-Debug-Token": debug_token}
         if document_url:
             extra_headers["X-Document-URL"] = document_url
-        status, data = _request(
-            "POST",
-            debug_url,
-            body={"action": "call_tool", "tool": "apply_content", "args": args},
-            extra_headers=extra_headers,
-            timeout=timeout,
-        )
+        status, data = _request("POST", debug_url, body={"action": "call_tool", "tool": "apply_content", "args": args}, extra_headers=extra_headers, timeout=timeout)
         print(f"HTTP {status}")
         print(json.dumps(data, indent=2) if isinstance(data, dict) else data)
         if status != 200 or not isinstance(data, dict) or not data.get("ok"):
             sys.exit(1)
         result = data.get("result")
     else:
-        called = _mcp_post(
-            mcp_url,
-            "tools/call",
-            {"name": "apply_content", "arguments": args},
-            2,
-            document_url=document_url,
-            timeout=timeout,
-        )
+        called = _mcp_post(mcp_url, "tools/call", {"name": "apply_content", "arguments": args}, 2, document_url=document_url, timeout=timeout)
         print(json.dumps(called, indent=2))
         result_block = called.get("result", {})
         content_blocks = result_block.get("content") if isinstance(result_block, dict) else None
@@ -252,25 +211,12 @@ def run_smoke(
 def main() -> None:
     parser = argparse.ArgumentParser(description="MCP live smoke test (running LibreOffice required).")
     parser.add_argument("--host", default="localhost", help="MCP host (default: localhost)")
-    parser.add_argument(
-        "--text",
-        default=None,
-        help="Plain text to insert (default: timestamped MCP smoke message)",
-    )
+    parser.add_argument("--text", default=None, help="Plain text to insert (default: timestamped MCP smoke message)")
     parser.add_argument("--port", type=int, default=18765, help="MCP port (default: 18765)")
     parser.add_argument("--ssl", action="store_true", help="Use https://")
-    parser.add_argument(
-        "--target",
-        choices=("beginning", "end", "selection", "full_document", "search"),
-        default="end",
-        help="apply_content target (default: end)",
-    )
+    parser.add_argument("--target", choices=("beginning", "end", "selection", "full_document", "search"), default="end", help="apply_content target (default: end)")
     parser.add_argument("--document-url", default=None, help="X-Document-URL for a specific open document")
-    parser.add_argument(
-        "--use-debug",
-        action="store_true",
-        help="Use POST /debug call_tool instead of JSON-RPC tools/call (localhost only)",
-    )
+    parser.add_argument("--use-debug", action="store_true", help="Use POST /debug call_tool instead of JSON-RPC tools/call (localhost only)")
     parser.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout seconds (default: 60)")
     parser.add_argument("--skip-apply", action="store_true", help="Only health + tools/list")
     args = parser.parse_args()
@@ -281,17 +227,7 @@ def main() -> None:
 
     insert_text = args.text if args.text is not None else _default_smoke_text()
 
-    run_smoke(
-        host=args.host,
-        port=args.port,
-        use_ssl=args.ssl,
-        target=args.target,
-        document_url=args.document_url,
-        use_debug=args.use_debug,
-        timeout=args.timeout,
-        skip_apply=args.skip_apply,
-        insert_text=insert_text,
-    )
+    run_smoke(host=args.host, port=args.port, use_ssl=args.ssl, target=args.target, document_url=args.document_url, use_debug=args.use_debug, timeout=args.timeout, skip_apply=args.skip_apply, insert_text=insert_text)
 
 
 if __name__ == "__main__":

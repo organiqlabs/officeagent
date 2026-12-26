@@ -7,36 +7,20 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import zipfile
 
-from plugin.calc.excel_py_convert.parse_dag_formulas import (
-    _sheet_formulas,
-    iter_dag_py_formulas_xlsx,
-)
+from plugin.calc.excel_py_convert.parse_dag_formulas import _sheet_formulas, iter_dag_py_formulas_xlsx
 from plugin.calc.excel_py_convert.to_excel import convert_dag_cells_to_excel
 
 
 def _ws(body: str) -> str:
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f"<sheetData>{body}</sheetData></worksheet>"
-    )
+    return f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{body}</sheetData></worksheet>'
 
 
 def _write_xlsx(tmp_path: Path, sheets: dict[str, str]) -> Path:
-    wb = [
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
-    ]
-    rels = [
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-    ]
+    wb = ['<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>']
+    rels = ['<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">']
     for i, title in enumerate(sheets, start=1):
         wb.append(f'<sheet name="{title}" sheetId="{i}" r:id="rId{i}"/>')
-        rels.append(
-            f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>'
-        )
+        rels.append(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>')
     wb.append("</sheets></workbook>")
     rels.append("</Relationships>")
     path = tmp_path / "book.xlsx"
@@ -49,30 +33,21 @@ def _write_xlsx(tmp_path: Path, sheets: dict[str, str]) -> Path:
 
 
 def test_shared_plain_py_group_expands() -> None:
-    ws = _ws(
-        '<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">PY("x = xl(A1) + 1";B1)</f></c></row>'
-        '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>'
-    )
+    ws = _ws('<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">PY("x = xl(A1) + 1";B1)</f></c></row><row r="2"><c r="A2"><f t="shared" si="0"/></c></row>')
     formulas = _sheet_formulas(ET.fromstring(ws))
     assert formulas["A1"] == '=PY("x = xl(A1) + 1";B1)'
     assert formulas["A2"] == '=PY("x = xl(A1) + 1";B2)'
 
 
 def test_shared_python_alias_keeps_prefix() -> None:
-    ws = _ws(
-        '<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">PYTHON("x=1";B1)</f></c></row>'
-        '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>'
-    )
+    ws = _ws('<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">PYTHON("x=1";B1)</f></c></row><row r="2"><c r="A2"><f t="shared" si="0"/></c></row>')
     formulas = _sheet_formulas(ET.fromstring(ws))
     assert formulas["A2"].startswith("=PYTHON(")
     assert formulas["A2"].endswith(";B2)")
 
 
 def test_shared_non_py_master_produces_no_formula_for_followers() -> None:
-    ws = _ws(
-        '<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">B1</f></c></row>'
-        '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>'
-    )
+    ws = _ws('<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">B1</f></c></row><row r="2"><c r="A2"><f t="shared" si="0"/></c></row>')
     formulas = _sheet_formulas(ET.fromstring(ws))
     assert formulas["A1"] == "=B1"
     assert "A2" not in formulas
@@ -80,16 +55,10 @@ def test_shared_non_py_master_produces_no_formula_for_followers() -> None:
 
 def test_legacy_bank_sheet_is_an_ordinary_sheet(tmp_path: Path) -> None:
     host_ws = _ws('<row r="1"><c r="A1"><f>PY(py_code_Data.A1)</f></c></row>')
-    bank_ws = _ws(
-        '<row r="1"><c r="A1" t="inlineStr"><is><t>print(1)</t></is></c>'
-        '<c r="B1"><f>PY("x = 1")</f></c></row>'
-    )
+    bank_ws = _ws('<row r="1"><c r="A1" t="inlineStr"><is><t>print(1)</t></is></c><c r="B1"><f>PY("x = 1")</f></c></row>')
     path = _write_xlsx(tmp_path, {"Data": host_ws, "py_code_Data": bank_ws})
     items = iter_dag_py_formulas_xlsx(path)
-    assert [(item.sheet, item.cell, item.formula) for item in items] == [
-        ("Data", "A1", "=PY(py_code_Data.A1)"),
-        ("py_code_Data", "B1", '=PY("x = 1")'),
-    ]
+    assert [(item.sheet, item.cell, item.formula) for item in items] == [("Data", "A1", "=PY(py_code_Data.A1)"), ("py_code_Data", "B1", '=PY("x = 1")')]
     report = convert_dag_cells_to_excel(items)
     assert not report.ok
     data_cell = next(cell for cell in report.cells if cell.sheet == "Data" and cell.cell == "A1")

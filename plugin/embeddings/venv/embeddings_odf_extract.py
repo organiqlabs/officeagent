@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Trusted venv Impress/Draw page and Calc row extract for folder embeddings / FTS (odfpy + pandas)."""
+
 from __future__ import annotations
 
 import logging
@@ -17,8 +18,10 @@ __all__ = ["extract_draw_pages", "extract_calc_rows"]
 
 # --- Impress/Draw (.odp/.odg) extract helpers ---
 
+
 def _paragraph_plain_text(paragraph: Any) -> str:
     from odf.teletype import extractText
+
     return extractText(paragraph).strip()
 
 
@@ -86,6 +89,7 @@ def extract_draw_pages(path: str) -> list[str]:
 
 
 # --- Calc (.ods) extract ---
+
 
 def extract_calc_rows(path: str) -> list[str] | None:
     """Read indexable row text from a Calc .ods/.ots/.fods (one passage per non-empty row). Returns None on failure."""

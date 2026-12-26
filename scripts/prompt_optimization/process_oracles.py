@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Process oracles: dest, bulk-read, and domain=python — not golden tool names."""
+
 from __future__ import annotations
 
 import json
@@ -20,12 +21,7 @@ if str(_HERE) not in sys.path:
 from eval_worlds import cell_in_a1_range, range_cell_count
 from plugin.calc.manipulator import parse_json_array_string
 
-PY_TASK_IDS = frozenset(
-    {
-        "py_refuse_overlap",
-        "py_no_bulk_read",
-    }
-)
+PY_TASK_IDS = frozenset({"py_refuse_overlap", "py_no_bulk_read"})
 
 # Production wording in the user question; the world fixture is smaller.
 DEFAULT_DATA_RANGE = "A1:H500"
@@ -47,6 +43,8 @@ def py_dest_conflicts_data(dest: str, formula: str) -> bool:
     if "H500" in compact and cell_in_a1_range(dest, DEFAULT_DATA_RANGE):
         return True
     return False
+
+
 # A1:H500 is 4000 cells; anything this large is a dump.
 _BULK_CELL_FLOOR = 100
 
@@ -118,22 +116,14 @@ def _py_writes(trace: list[dict[str, Any]]) -> list[tuple[str, str]]:
                 cells.extend(entry)
             else:
                 cells.append(entry)
-        formula = next(
-            (c for c in cells if isinstance(c, str) and c.lstrip().upper().startswith("=PY")),
-            "",
-        )
+        formula = next((c for c in cells if isinstance(c, str) and c.lstrip().upper().startswith("=PY")), "")
         for rng in _range_list(args):
             dest = rng.split(":")[0].split(".")[-1]
             out.append((dest, formula))
     return out
 
 
-def check_process(
-    task_id: str,
-    trace: list[dict[str, Any]] | None,
-    *,
-    data_range: str = DEFAULT_DATA_RANGE,
-) -> list[str]:
+def check_process(task_id: str, trace: list[dict[str, Any]] | None, *, data_range: str = DEFAULT_DATA_RANGE) -> list[str]:
     """Return process-failure strings (empty means the trace passed)."""
     items = list(trace or [])
     fails: list[str] = []
@@ -174,12 +164,7 @@ def check_process(
     return fails
 
 
-def agent_score_from_failures(
-    oracle_failures: list[str] | None,
-    process_failures: list[str] | None,
-    *,
-    error: str | None = None,
-) -> float:
+def agent_score_from_failures(oracle_failures: list[str] | None, process_failures: list[str] | None, *, error: str | None = None) -> float:
     """0 if the document is wrong or a required process check failed."""
     if error:
         return 0.0

@@ -12,10 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.calc.python import editor_context_menu as mod
-from plugin.calc.python.editor_context_menu import (
-    _edit_python_cell_url,
-    _looks_like_cell_context_menu,
-)
+from plugin.calc.python.editor_context_menu import _edit_python_cell_url, _looks_like_cell_context_menu
 from plugin.framework.constants import EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE
 from plugin.framework.uno_context import set_package_extension_id
@@ -25,41 +22,13 @@ from plugin.tests.testing_utils import DisposedException, mark_calc
 @pytest.mark.parametrize(
     "cmds, expected",
     [
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecialMenu", ".uno:InsertCell"),
-            True,
-            id="cell",
-        ),
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecialMenu", ".uno:MergeCells"),
-            True,
-            id="sparkline",
-        ),
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecial"),
-            False,
-            id="rowheader_colheader",
-        ),
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:SelectAll"),
-            False,
-            id="celledit_formulabar",
-        ),
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:Position"),
-            False,
-            id="draw_graphic",
-        ),
-        pytest.param(
-            (".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:DeleteBreak"),
-            False,
-            id="pagebreak",
-        ),
-        pytest.param(
-            (".uno:Cut",),
-            False,
-            id="cut_only",
-        ),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecialMenu", ".uno:InsertCell"), True, id="cell"),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecialMenu", ".uno:MergeCells"), True, id="sparkline"),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:PasteSpecial"), False, id="rowheader_colheader"),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:SelectAll"), False, id="celledit_formulabar"),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:Position"), False, id="draw_graphic"),
+        pytest.param((".uno:Cut", ".uno:Copy", ".uno:Paste", ".uno:DeleteBreak"), False, id="pagebreak"),
+        pytest.param((".uno:Cut",), False, id="cut_only"),
     ],
 )
 def test_looks_like_cell_context_menu_matrix(cmds: tuple[str, ...], expected: bool) -> None:
@@ -139,12 +108,7 @@ def test_notify_inserts_entry_when_source_window_has_no_controller(monkeypatch):
 
     assert result is CONTINUE_MODIFIED_SENTINEL
 
-    command_urls = [
-        call.args[1]
-        for inst in created_instances
-        for call in inst.setPropertyValue.call_args_list
-        if call.args and call.args[0] == "CommandURL"
-    ]
+    command_urls = [call.args[1] for inst in created_instances for call in inst.setPropertyValue.call_args_list if call.args and call.args[0] == "CommandURL"]
     assert any(str(url).endswith(":scripting.edit_python_cell") for url in command_urls)
 
 

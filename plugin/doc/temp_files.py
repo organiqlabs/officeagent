@@ -17,13 +17,7 @@ from plugin.framework.url_utils import path_to_file_url
 
 def _resolve_temp_dir() -> str:
     if "crosshair" in sys.modules:
-        return (
-            os.environ.get("TMPDIR")
-            or os.environ.get("TEMP")
-            or os.environ.get("TMP")
-            or tempfile.tempdir
-            or os.curdir
-        )
+        return os.environ.get("TMPDIR") or os.environ.get("TEMP") or os.environ.get("TMP") or tempfile.tempdir or os.curdir
     return tempfile.gettempdir()
 
 
@@ -57,12 +51,7 @@ class with_temp_buffer:
         self._path = path
         return (path, path_to_file_url(path))
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> Literal[False]:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> Literal[False]:
         path = self._path
         if path is not None:
             best_effort(lambda: os.unlink(path), "temp buffer unlink failed")

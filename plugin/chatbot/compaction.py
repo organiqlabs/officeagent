@@ -69,6 +69,7 @@ def auth_line_for_client(client: LlmClient) -> str | None:
         return _auth_error_line(exc)
     return None
 
+
 CHARS_PER_TOKEN = 4
 # Tier constants. COMPACTION_RATIO_SMALL is the llama.cpp product number.
 # 75% / 50% / 512k from Hermes _SMALL_CTX_* + _effective_threshold_percent
@@ -98,10 +99,7 @@ _SUMMARIZER_TURN_TRUNCATION_MARKER = "\n[turn truncated to fit summarizer]"
 
 # Process death is display-only (issue #570). Compact-and-retry on a dead
 # llama-server is worse than today's overflow sentence.
-_PROCESS_DEATH_MARKERS = (
-    "llama-server process has terminated",
-    "0xc0000005",
-)
+_PROCESS_DEATH_MARKERS = ("llama-server process has terminated", "0xc0000005")
 
 # Case-insensitive substrings from OpenClaw ASSISTANT_OVERFLOW_PATTERNS
 # (packages/ai/src/utils/overflow.ts:44-72). Groq TPM-413 is excluded via
@@ -137,11 +135,7 @@ _OVERFLOW_MARKERS = (
     "too many tokens",
 )
 
-_NON_OVERFLOW_MARKERS = (
-    "rate limit",
-    "too many requests",
-    "tokens per minute",
-)
+_NON_OVERFLOW_MARKERS = ("rate limit", "too many requests", "tokens per minute")
 _TPM_WORD = re.compile(r"\btpm\b")
 
 # Adapted from Nous Research Hermes Agent 0.21.1 (MIT).
@@ -151,15 +145,10 @@ _TPM_WORD = re.compile(r"\btpm\b")
 # Byte-counting (not chars) is the corrective for non-CJK, non-ASCII text:
 # Cyrillic/Greek/Arabic are 2 bytes/char so count ~chars/2, matching real BPE
 # cost where chars/4 under-counted ~2x (Hermes docstring :1970-1975).
-_CJK_DENSE_RE = re.compile(
-    "[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]"
-)
+_CJK_DENSE_RE = re.compile("[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
 
 SUMMARIZATION_SYSTEM_PROMPT = (
-    "You are a conversation compaction assistant for LibreOffice Writer, "
-    "Calc, and Draw. Produce a structured summary the next model turn can "
-    "continue from. Do not invent facts, dates, sheet names, or cell ranges. "
-    "Do not include the live document snapshot — it is rebuilt every send."
+    "You are a conversation compaction assistant for LibreOffice Writer, Calc, and Draw. Produce a structured summary the next model turn can continue from. Do not invent facts, dates, sheet names, or cell ranges. Do not include the live document snapshot — it is rebuilt every send."
 )
 
 # OpenClaw SUMMARIZATION_PROMPT headings (compaction.ts:498-529), office-flavored.
@@ -313,14 +302,7 @@ def should_compact(tokens: int, window: int | None) -> bool:
     return tokens >= int(window * compaction_ratio(window))
 
 
-def keep_recent_tokens(
-    window: int,
-    system_tokens: int,
-    tool_tokens: int,
-    force: bool = False,
-    *,
-    snapshot_tokens: int = 0,
-) -> int | None:
+def keep_recent_tokens(window: int, system_tokens: int, tool_tokens: int, force: bool = False, *, snapshot_tokens: int = 0) -> int | None:
     reserve = gen_reserve(window)
     remainder = window - system_tokens - snapshot_tokens - tool_tokens - _summary_budget(window) - reserve
     if remainder < MIN_TAIL_TOKENS:
@@ -725,13 +707,7 @@ def should_retry_overflow(attempts: int, compact_reason: str | None, tokens_befo
         return False
     if compact_reason in ("nothing_to_compact", "no_window", "failed", "aborted"):
         return False
-    if (
-        compact_reason != "below_threshold"
-        and tokens_before is not None
-        and tokens_after is not None
-        and tokens_before > 0
-        and tokens_after >= tokens_before * MIN_SHRINK_RATIO
-    ):
+    if compact_reason != "below_threshold" and tokens_before is not None and tokens_after is not None and tokens_before > 0 and tokens_after >= tokens_before * MIN_SHRINK_RATIO:
         return False  # Hermes compress_scored_by_tokens :203 is after < before * 0.95
     return True
 
@@ -749,8 +725,8 @@ def _temporal_anchoring_rule() -> str:
         "\nTEMPORAL ANCHORING: The current date is %s. When an "
         "action has already been carried out, phrase it as a completed, "
         "dated, past-tense fact rather than an open instruction. For "
-        "example, rewrite \"email John about the proposal\" as \"Sent the "
-        "proposal email to John on %s.\" Never leave a finished "
+        'example, rewrite "email John about the proposal" as "Sent the '
+        'proposal email to John on %s." Never leave a finished '
         "action worded as if it still needs doing, and never invent a date "
         "for work that has not happened yet.\n" % (today, today)
     )
@@ -761,6 +737,7 @@ def _choose_cut(messages: list[dict[str, Any]], keep: int, prev_kept: int) -> tu
 
     Returns ``(new_cut, stubbed_ids)`` or ``(None, stubbed_ids)``.
     """
+
     def cut_for(msgs: list[dict[str, Any]]) -> int | None:
         cut = find_cut_index(msgs, keep, start_index=prev_kept)
         if cut is not None:
@@ -778,61 +755,36 @@ def _choose_cut(messages: list[dict[str, Any]], keep: int, prev_kept: int) -> tu
     return cut_for(work), stubbed_ids
 
 
-def _summarizer_user_body(
-    conversation_text: str,
-    previous_summary: str,
-    *,
-    focus: str | None = None,
-) -> str:
+def _summarizer_user_body(conversation_text: str, previous_summary: str, *, focus: str | None = None) -> str:
     temporal = _temporal_anchoring_rule()
     if previous_summary:
-        body = (
-            "<previous-summary>\n" + previous_summary + "\n</previous-summary>\n\n"
-            + "<conversation>\n" + conversation_text + "\n</conversation>\n\n"
-            + UPDATE_SUMMARIZATION_PROMPT + temporal
-        )
+        body = "<previous-summary>\n" + previous_summary + "\n</previous-summary>\n\n" + "<conversation>\n" + conversation_text + "\n</conversation>\n\n" + UPDATE_SUMMARIZATION_PROMPT + temporal
     else:
-        body = (
-            "<conversation>\n" + conversation_text + "\n</conversation>\n\n"
-            + SUMMARIZATION_PROMPT + temporal
-        )
+        body = "<conversation>\n" + conversation_text + "\n</conversation>\n\n" + SUMMARIZATION_PROMPT + temporal
     focus_text = (focus or "").strip()
     if focus_text:
         body += "\n\nKeep details about: " + focus_text
     return body
 
 
-def _next_summary_chunk(
-    lines: list[str],
-    start: int,
-    *,
-    window: int,
-    max_out: int,
-    previous_summary: str,
-    focus: str | None = None,
-) -> tuple[str, int] | None:
+def _next_summary_chunk(lines: list[str], start: int, *, window: int, max_out: int, previous_summary: str, focus: str | None = None) -> tuple[str, int] | None:
     def fits(text: str) -> bool:
         body = _summarizer_user_body(text, previous_summary, focus=focus)
-        tokens = (
-            estimate_message_tokens({"role": "system", "content": SUMMARIZATION_SYSTEM_PROMPT})
-            + estimate_tokens_rough(body)
-            + max_out
-            + gen_reserve(window)
-        )
+        tokens = estimate_message_tokens({"role": "system", "content": SUMMARIZATION_SYSTEM_PROMPT}) + estimate_tokens_rough(body) + max_out + gen_reserve(window)
         return tokens <= window
 
     first_line = lines[start]
     if not fits(first_line):
         cur = first_line
         while len(cur) > 32:
-            cur = cur[:max(32, len(cur) * 3 // 4)]
+            cur = cur[: max(32, len(cur) * 3 // 4)]
             candidate = cur + _SUMMARIZER_TURN_TRUNCATION_MARKER
             if fits(candidate):
                 return candidate, start + 1
         return None
 
     end = start + 1
-    while end < len(lines) and fits("\n".join(lines[start:end + 1])):
+    while end < len(lines) and fits("\n".join(lines[start : end + 1])):
         end += 1
 
     return "\n".join(lines[start:end]), end
@@ -844,23 +796,13 @@ def _cap_running_summary(summary: str, window: int) -> str:
     marker = _SUMMARY_TRUNCATION_MARKER
     while True:
         if len(summary) > limit:
-            summary = summary[:max(0, limit - len(marker))] + marker
+            summary = summary[: max(0, limit - len(marker))] + marker
         if estimate_tokens(summary_pair(summary)) <= budget or len(summary) <= 32:
             return summary
         limit = max(32, len(summary) * 3 // 4)
 
 
-def _summarize_bounded(
-    client: LlmClient,
-    slice_messages: list[dict[str, Any]],
-    *,
-    window: int,
-    max_out: int,
-    previous_summary: str,
-    cancel: SendCancellation | None,
-    stale: Callable[[], bool],
-    focus: str | None = None,
-) -> tuple[str | None, str]:
+def _summarize_bounded(client: LlmClient, slice_messages: list[dict[str, Any]], *, window: int, max_out: int, previous_summary: str, cancel: SendCancellation | None, stale: Callable[[], bool], focus: str | None = None) -> tuple[str | None, str]:
     lines = _summary_lines(slice_messages)
 
     running = previous_summary
@@ -868,47 +810,17 @@ def _summarize_bounded(
     summarizer_extra = {"reasoning": {"effort": "low"}}
 
     def _request_summary(user_body: str, max_tokens_out: int) -> dict[str, Any]:
-        return client.request_with_tools(
-            [
-                {"role": "system", "content": SUMMARIZATION_SYSTEM_PROMPT},
-                {"role": "user", "content": user_body},
-            ],
-            max_tokens=max_tokens_out,
-            tools=None,
-            stream=False,
-            cancel=cancel,
-            prepend_dev_build_system_prefix=False,
-            chat_extra=summarizer_extra,
-        )
+        return client.request_with_tools([{"role": "system", "content": SUMMARIZATION_SYSTEM_PROMPT}, {"role": "user", "content": user_body}], max_tokens=max_tokens_out, tools=None, stream=False, cancel=cancel, prepend_dev_build_system_prefix=False, chat_extra=summarizer_extra)
 
     while idx < len(lines):
         cancelled = is_cancelled(cancel)
         if cancelled or stale():
-            log.info(
-                "Compaction aborted before chunk at line %d/%d: %s",
-                idx,
-                len(lines),
-                "stop requested" if cancelled else "session messages replaced",
-            )
+            log.info("Compaction aborted before chunk at line %d/%d: %s", idx, len(lines), "stop requested" if cancelled else "session messages replaced")
             return None, "aborted"
 
-        next_chunk = _next_summary_chunk(
-            lines,
-            idx,
-            window=window,
-            max_out=max_out,
-            previous_summary=running,
-            focus=focus,
-        )
+        next_chunk = _next_summary_chunk(lines, idx, window=window, max_out=max_out, previous_summary=running, focus=focus)
         if next_chunk is None:
-            log.warning(
-                "Compaction failed: turn %d of %d cannot fit the summarizer window (window=%s max_out=%s line_chars=%d)",
-                idx + 1,
-                len(lines),
-                window,
-                max_out,
-                len(lines[idx]),
-            )
+            log.warning("Compaction failed: turn %d of %d cannot fit the summarizer window (window=%s max_out=%s line_chars=%d)", idx + 1, len(lines), window, max_out, len(lines[idx]))
             return None, "failed"
 
         chunk_text, next_idx = next_chunk
@@ -926,11 +838,7 @@ def _summarize_bounded(
             except Exception as exc:
                 if auth_line_for_error(exc) is not None:
                     raise
-                log.exception(
-                    "Compaction failed: summarizer request raised (window=%s max_out=%s)",
-                    window,
-                    max_tokens_out,
-                )
+                log.exception("Compaction failed: summarizer request raised (window=%s max_out=%s)", window, max_tokens_out)
                 return None, "failed"
             if is_cancelled(cancel):
                 log.info("Compaction aborted: stop requested after summarizer reply")
@@ -940,19 +848,9 @@ def _summarize_bounded(
             if content.strip():
                 break
             if attempt_idx + 1 >= len(attempt_outs):
-                log.warning(
-                    "Compaction failed: summarizer still empty after retry (finish_reason=%s, max_out=%s, tool_calls=%s)",
-                    finish_reason,
-                    max_tokens_out,
-                    bool(result.get("tool_calls")),
-                )
+                log.warning("Compaction failed: summarizer still empty after retry (finish_reason=%s, max_out=%s, tool_calls=%s)", finish_reason, max_tokens_out, bool(result.get("tool_calls")))
                 return None, "failed"
-            log.warning(
-                "Compaction summarizer empty (finish_reason=%s, max_out=%s); retrying with max_out=%s",
-                finish_reason,
-                max_tokens_out,
-                attempt_outs[attempt_idx + 1],
-            )
+            log.warning("Compaction summarizer empty (finish_reason=%s, max_out=%s); retrying with max_out=%s", finish_reason, max_tokens_out, attempt_outs[attempt_idx + 1])
 
         running = _cap_running_summary(content, window)
         idx = next_idx
@@ -960,18 +858,7 @@ def _summarize_bounded(
     return running, "ok"
 
 
-def compact_session(
-    session: ChatSession,
-    client: LlmClient,
-    *,
-    window: int | None,
-    tools: Any = None,
-    max_tokens: int | None = None,
-    cancel: SendCancellation | None = None,
-    force: bool = False,
-    status_callback: Callable[[str], None] | None = None,
-    focus: str | None = None,
-) -> CompactResult:
+def compact_session(session: ChatSession, client: LlmClient, *, window: int | None, tools: Any = None, max_tokens: int | None = None, cancel: SendCancellation | None = None, force: bool = False, status_callback: Callable[[str], None] | None = None, focus: str | None = None) -> CompactResult:
     """May call LlmClient (blocking). Must run off the UI thread.
 
     Must already be inside ``llm_request_lane``; must not take the lane itself.
@@ -989,11 +876,7 @@ def compact_session(
     # count the request, not just the transcript.
     gate_tokens = estimate_tokens(view) + tool_tokens
     tail = request_tail(session)
-    tail_tokens = (
-        estimate_message_tokens({"role": "user", "content": tail})
-        if tail
-        else 0
-    )
+    tail_tokens = estimate_message_tokens({"role": "user", "content": tail}) if tail else 0
     before = gate_tokens + tail_tokens
     if window is None or window <= 0:
         # No denominator → no remaining-budget clamp. Skip proactive *and* force.
@@ -1011,13 +894,7 @@ def compact_session(
     prev_kept = state.first_kept_index if state is not None else 1
     new_cut, stubbed_ids = _choose_cut(messages, keep, prev_kept)
     if new_cut is None:
-        log.debug(
-            "Compaction skipped: no cut (window=%s keep=%s prev_kept=%s n_messages=%d)",
-            window,
-            keep,
-            prev_kept,
-            len(messages),
-        )
+        log.debug("Compaction skipped: no cut (window=%s keep=%s prev_kept=%s n_messages=%d)", window, keep, prev_kept, len(messages))
         return CompactResult(False, "nothing_to_compact", before, before)
 
     # NEVER messages[0]; originals (stubs are view-only / serialize-only).
@@ -1032,16 +909,7 @@ def compact_session(
 
     previous = state.summary if state else ""
     # Summarize in bounded chunks so the summarizer prompt stays inside window - gen_reserve.
-    summary, reason = _summarize_bounded(
-        client,
-        slice_to_summarize,
-        window=window,
-        max_out=max_out,
-        previous_summary=previous,
-        cancel=cancel,
-        stale=lambda: session.messages is not messages,
-        focus=focus,
-    )
+    summary, reason = _summarize_bounded(client, slice_to_summarize, window=window, max_out=max_out, previous_summary=previous, cancel=cancel, stale=lambda: session.messages is not messages, focus=focus)
     if summary is None:
         return CompactResult(False, reason, before, before)
 
@@ -1062,24 +930,9 @@ def compact_session(
     reserve = gen_reserve(window)
     if after > window - reserve:
         session.compaction = state  # revert; do not ship a too-large view
-        log.warning(
-            "Compaction failed: compacted view over budget window=%s reserve=%s tokens_before=%s tokens_after=%s cut=%s prev_kept=%s",
-            window,
-            reserve,
-            before,
-            after,
-            new_cut,
-            prev_kept,
-        )
+        log.warning("Compaction failed: compacted view over budget window=%s reserve=%s tokens_before=%s tokens_after=%s cut=%s prev_kept=%s", window, reserve, before, after, new_cut, prev_kept)
         return CompactResult(False, "failed", before, after)
-    log.info(
-        "Compaction ok window=%s tokens_before=%s tokens_after=%s cut=%s prev_kept=%s",
-        window,
-        before,
-        after,
-        new_cut,
-        prev_kept,
-    )
+    log.info("Compaction ok window=%s tokens_before=%s tokens_after=%s cut=%s prev_kept=%s", window, before, after, new_cut, prev_kept)
     if status_callback:
         status_callback(_("Thinking..."))
     return CompactResult(True, "ok", before, after)

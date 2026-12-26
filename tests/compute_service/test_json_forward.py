@@ -965,18 +965,7 @@ def test_validate_session_id_rejects_padded_init_suffix() -> None:
         ("\\\ud83d", "\\\ufffd"),
         ("\ud7ff\ue000", "\ud7ff\ue000"),
     ],
-    ids=[
-        "trailing-high",
-        "leading-low",
-        "two-high",
-        "reversed-pair",
-        "high-then-pair",
-        "surrogate-pair",
-        "astral-char",
-        "literal-escape",
-        "backslash-then-high",
-        "adjacent-non-surrogates",
-    ],
+    ids=["trailing-high", "leading-low", "two-high", "reversed-pair", "high-then-pair", "surrogate-pair", "astral-char", "literal-escape", "backslash-then-high", "adjacent-non-surrogates"],
 )
 def test_dumps_response_replaces_only_lone_surrogates(text: str, sent: str) -> None:
     assert json.loads(dumps_response({"k": [text]})) == {"k": [sent]}

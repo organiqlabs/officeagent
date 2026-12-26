@@ -41,36 +41,15 @@ from typing import Any, Callable
 from plugin.framework import model_lru
 from plugin.framework.client import auth, requests as http_requests
 from plugin.framework.constants import ModelCapability
-from plugin.framework.default_models import (
-    DEFAULT_MODELS,
-    PROVIDER_VISION,
-    get_model_capability,
-    get_provider_defaults,
-    resolve_model_id,
-)
+from plugin.framework.default_models import DEFAULT_MODELS, PROVIDER_VISION, get_model_capability, get_provider_defaults, resolve_model_id
 from plugin.framework.url_utils import normalize_endpoint_url, get_api_version_suffix
 from plugin.framework.client.http_security import log_target
-from plugin.framework.client.provider_detection import (
-    canonical_model_id,
-    get_provider_from_endpoint,
-    is_openrouter_endpoint,
-    is_openwebui_endpoint,
-)
+from plugin.framework.client.provider_detection import canonical_model_id, get_provider_from_endpoint, is_openrouter_endpoint, is_openwebui_endpoint
 from plugin.framework.errors import NetworkError, best_effort
 from plugin.framework.openrouter_model_id import openrouter_model_ids_equivalent, resolve_openrouter_catalog_id
 from plugin.framework.queue_executor import main
 from plugin.framework.worker_pool import run_in_background
-from plugin.framework.config import (
-    api_key_locked_for_endpoint,
-    api_key_needs_keystore_read,
-    get_api_key_for_endpoint,
-    get_config,
-    get_current_endpoint,
-    get_stored_grammar_model,
-    has_api_key_for_endpoint,
-    save,
-    update_config_mapping,
-)
+from plugin.framework.config import api_key_locked_for_endpoint, api_key_needs_keystore_read, get_api_key_for_endpoint, get_config, get_current_endpoint, get_stored_grammar_model, has_api_key_for_endpoint, save, update_config_mapping
 from plugin.framework.config_schema import as_bool
 
 log = logging.getLogger(__name__)
@@ -220,9 +199,7 @@ def _image_output_model_ids_from_v1_entries(entries: list[Any]) -> list[str]:
 # together-python src/together/types/models.py ModelType: chat, language and code
 # produce text; these values do not. Other hosts' "type" values (Anthropic "model",
 # Mistral "base") are not in this set, so their rows stay in the text list.
-_NON_TEXT_MODEL_TYPES = frozenset({
-    "image", "audio", "transcribe", "video", "embedding", "moderation", "rerank",
-})
+_NON_TEXT_MODEL_TYPES = frozenset({"image", "audio", "transcribe", "video", "embedding", "moderation", "rerank"})
 
 
 def _row_declares_non_text_output(row: dict[str, Any]) -> bool:
@@ -483,15 +460,7 @@ def endpoint_url_suitable_for_v1_models_fetch(endpoint: str) -> bool:
         return False
 
 
-def fetch_catalog_json(
-    endpoint: str,
-    url: str,
-    api_key_override: str | None,
-    *,
-    timeout: float = _MODEL_FETCH_TIMEOUT,
-    connect_timeout: float | None = None,
-    shared: bool = True,
-) -> Any:
+def fetch_catalog_json(endpoint: str, url: str, api_key_override: str | None, *, timeout: float = _MODEL_FETCH_TIMEOUT, connect_timeout: float | None = None, shared: bool = True) -> Any:
     """GET a model-list *url* for *endpoint* with the auth headers chat sends; return the parsed JSON.
 
     The key is *api_key_override* when given (including ""), else the saved key for the endpoint.
@@ -518,15 +487,7 @@ def fetch_catalog_json(
             raise
         log.debug("catalog GET unauthenticated for %s: %s", url, e)
         headers = {}
-    return http_requests.sync_request(
-        url,
-        parse_json=True,
-        headers=headers,
-        timeout=timeout,
-        connect_timeout=connect_timeout,
-        max_bytes=CATALOG_MAX_BYTES,
-        shared=shared,
-    )
+    return http_requests.sync_request(url, parse_json=True, headers=headers, timeout=timeout, connect_timeout=connect_timeout, max_bytes=CATALOG_MAX_BYTES, shared=shared)
 
 
 def fetch_available_models(endpoint: str, api_key_override: str | None = None) -> list[str] | None:
@@ -554,11 +515,7 @@ def fetch_available_models(endpoint: str, api_key_override: str | None = None) -
         if entries is not None:
             provider = get_provider_from_endpoint(key_slot)
             if provider == "google":
-                entries = [
-                    {**row, "id": canonical_model_id(row["id"], key_slot)}
-                    for row in entries
-                    if isinstance(row, dict) and isinstance(row.get("id"), str)
-                ]
+                entries = [{**row, "id": canonical_model_id(row["id"], key_slot)} for row in entries if isinstance(row, dict) and isinstance(row.get("id"), str)]
             models = _model_ids_from_v1_entries(entries)
             # Ollama, LM Studio, and other non-Together hosts usually omit
             # architecture/type image ids, so a memo of only those ids is []
@@ -590,12 +547,7 @@ def fetch_available_models(endpoint: str, api_key_override: str | None = None) -
     return None
 
 
-def _fetch_openrouter_entries(
-    endpoint: str,
-    api_key_override: str | None,
-    url: str,
-    log_label: str,
-) -> list[Any] | None:
+def _fetch_openrouter_entries(endpoint: str, api_key_override: str | None, url: str, log_label: str) -> list[Any] | None:
     try:
         return _v1_models_entries_from_body(fetch_catalog_json(endpoint, url, api_key_override))
     except Exception as e:
@@ -624,9 +576,7 @@ def fetch_available_image_models(endpoint: str, api_key_override: str | None = N
             return list(memo.image_ids)
 
         url = _v1_url(endpoint, "/images/models")
-        entries = _fetch_openrouter_entries(
-            endpoint, api_key_override, url, "fetch_available_image_models openrouter"
-        )
+        entries = _fetch_openrouter_entries(endpoint, api_key_override, url, "fetch_available_image_models openrouter")
         if entries is not None:
             image_models = []
             for m in entries:
@@ -720,9 +670,7 @@ def _fetch_openrouter_modality_models(endpoint: str, modality: str, api_key_over
     if not url:
         return None
 
-    entries = _fetch_openrouter_entries(
-        endpoint, api_key_override, url, f"fetch openrouter {modality} models"
-    )
+    entries = _fetch_openrouter_entries(endpoint, api_key_override, url, f"fetch openrouter {modality} models")
     if entries is not None:
         model_ids, voices = _modality_ids_from_entries(entries, modality)
         if modality == "speech":
@@ -760,11 +708,7 @@ def cached_text_models(endpoint: str, api_key_override: str | None = None) -> li
     return list(memo.ids) if isinstance(memo.ids, list) else None
 
 
-def drop_non_text_models(
-    endpoint: str,
-    ids: list[str],
-    api_key_override: str | None = None,
-) -> list[str]:
+def drop_non_text_models(endpoint: str, ids: list[str], api_key_override: str | None = None) -> list[str]:
     """Filter *ids* using memoized ``non_text_ids``. No HTTP; on a memo miss the ids come back unchanged."""
     # Use .get rather than _get_catalog_memo so a lookup never creates an empty memo.
     memo = _catalog_memos.get(_catalog_memo_key(endpoint, api_key_override))
@@ -773,13 +717,7 @@ def drop_non_text_models(
     return [m for m in ids if m not in memo.non_text_ids]
 
 
-def _memo_models_or_fetch(
-    endpoint: str,
-    on_fetched: Callable[[list[str]], None],
-    *,
-    kind: str,
-    task_name: str,
-) -> list[str] | None:
+def _memo_models_or_fetch(endpoint: str, on_fetched: Callable[[list[str]], None], *, kind: str, task_name: str) -> list[str] | None:
     """Return memoized catalog ids, or fetch once off-thread and post to UI.
 
     Called on the main thread; never performs HTTP or OS keystore reads there.
@@ -859,8 +797,10 @@ def _memo_models_or_fetch(
                 deliveries.append((cb, payload))
 
         if deliveries:
+
             def _deliver() -> None:
                 for cb, payload in deliveries:
+
                     def _call(fn: Callable[[list[str]], None] = cb, data: list[str] = payload) -> None:
                         fn(data)
 
@@ -877,34 +817,14 @@ def _memo_models_or_fetch(
     return None
 
 
-def memo_text_models_or_fetch(
-    endpoint: str,
-    on_fetched: Callable[[list[str]], None],
-    *,
-    task_name: str,
-) -> list[str] | None:
+def memo_text_models_or_fetch(endpoint: str, on_fetched: Callable[[list[str]], None], *, task_name: str) -> list[str] | None:
     """Return memoized text-output ``/v1/models`` ids, or fetch once off-thread and post to UI."""
-    return _memo_models_or_fetch(
-        endpoint,
-        on_fetched,
-        kind="text",
-        task_name=task_name,
-    )
+    return _memo_models_or_fetch(endpoint, on_fetched, kind="text", task_name=task_name)
 
 
-def memo_image_models_or_fetch(
-    endpoint: str,
-    on_fetched: Callable[[list[str]], None],
-    *,
-    task_name: str,
-) -> list[str] | None:
+def memo_image_models_or_fetch(endpoint: str, on_fetched: Callable[[list[str]], None], *, task_name: str) -> list[str] | None:
     """Return memoized image-output ids, or fetch once off-thread and post to UI."""
-    return _memo_models_or_fetch(
-        endpoint,
-        on_fetched,
-        kind="image",
-        task_name=task_name,
-    )
+    return _memo_models_or_fetch(endpoint, on_fetched, kind="image", task_name=task_name)
 
 
 def cached_image_models(endpoint: str, api_key_override: str | None = None) -> list[str] | None:
@@ -1145,26 +1065,13 @@ def preferred_openrouter_tts_model_id(model_id: str) -> str:
 
 
 # Specific non-chat names to exclude from text model listings.
-_TEXT_MODEL_EXCLUDES = frozenset({
-    "embedding", "embed", "aqa", "attribution", "retrieval", "rerank",
-    "classifier", "moderation", "whisper", "speech", "audio",
-    "stable-diffusion", "sdxl", "dall", "aurora", "imagen", "codellama",
-    "codegemma", "starcoder", "deepseek-coder",
-})
+_TEXT_MODEL_EXCLUDES = frozenset({"embedding", "embed", "aqa", "attribution", "retrieval", "rerank", "classifier", "moderation", "whisper", "speech", "audio", "stable-diffusion", "sdxl", "dall", "aurora", "imagen", "codellama", "codegemma", "starcoder", "deepseek-coder"})
 
-_INCLUDE_MODEL_KEYWORDS: dict[str, frozenset[str]] = {
-    "image": frozenset({
-        "flux", "stable-diffusion", "sdxl", "dall-e", "aurora", "imagen",
-        "dreamshaper", "playground", "juggernaut", "-image",
-    }),
-    "tts": frozenset({"tts", "kokoro", "sonic", "speech"}),
-}
+_INCLUDE_MODEL_KEYWORDS: dict[str, frozenset[str]] = {"image": frozenset({"flux", "stable-diffusion", "sdxl", "dall-e", "aurora", "imagen", "dreamshaper", "playground", "juggernaut", "-image"}), "tts": frozenset({"tts", "kokoro", "sonic", "speech"})}
 
 # Audio/STT heuristics for local /v1/models, and the fallback for any other req_cap.
 # OpenRouter STT uses fetch_available_stt_models. Together's type enum has no transcription value.
-_AUDIO_MODEL_KEYWORDS = frozenset({
-    "whisper", "voxtral", "parakeet", "transcribe", "speech", "asr",
-})
+_AUDIO_MODEL_KEYWORDS = frozenset({"whisper", "voxtral", "parakeet", "transcribe", "speech", "asr"})
 
 
 def filter_fetched_models(models: list[str], req_cap: str) -> list[str]:
@@ -1230,6 +1137,7 @@ def has_native_audio(model_id: Any, endpoint: Any) -> bool | None:
 
 def _update_support_map(config_key: str, map_key: str, supported: bool) -> None:
     """Read-modify-write one support map under the config write lock."""
+
     def _mutate(data: dict[str, Any]) -> None:
         data[map_key] = bool(supported)
 
@@ -1598,14 +1506,7 @@ def query_ollama_show(endpoint: str, model_id: str) -> dict[str, Any] | None:
         mini = {"endpoint": endpoint, "api_key": api_key}
         headers = auth.build_auth_headers(auth.resolve_auth_for_config(mini))
         headers["Content-Type"] = "application/json"
-        res = http_requests.sync_request(
-            url,
-            data=json.dumps(req_body).encode("utf-8"),
-            headers=headers,
-            parse_json=True,
-            timeout=_MODEL_FETCH_TIMEOUT,
-            max_bytes=CATALOG_MAX_BYTES,
-        )
+        res = http_requests.sync_request(url, data=json.dumps(req_body).encode("utf-8"), headers=headers, parse_json=True, timeout=_MODEL_FETCH_TIMEOUT, max_bytes=CATALOG_MAX_BYTES)
         if isinstance(res, dict):
             caps = res.get("capabilities") or []
             if not isinstance(caps, list):
@@ -1714,12 +1615,7 @@ def resolve_context_window(client: Any, model_id: str | None = None) -> int | No
     for row in DEFAULT_MODELS:
         rid = resolve_model_id(row, provider)
         matched = rid == model_id
-        if (
-            not matched
-            and provider == "openrouter"
-            and rid
-            and openrouter_model_ids_equivalent(rid, model_id)
-        ):
+        if not matched and provider == "openrouter" and rid and openrouter_model_ids_equivalent(rid, model_id):
             matched = True
         if not matched:
             continue

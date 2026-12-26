@@ -79,10 +79,7 @@ class TestI18n:
         assert holder["catalog"] is None
         assert i18n_module._translation is None
 
-        with (
-            patch.object(i18n_module, "get_lo_locale", return_value="fr_FR"),
-            patch.object(i18n_module, "load_translation", return_value=NullTranslations()) as load,
-        ):
+        with patch.object(i18n_module, "get_lo_locale", return_value="fr_FR"), patch.object(i18n_module, "load_translation", return_value=NullTranslations()) as load:
             i18n_module.init_i18n(object())
         load.assert_called_once()
         assert i18n_module._active_locale == "fr_FR"
@@ -108,10 +105,7 @@ class TestI18n:
         assert holder["text"] == "Hello"
         assert i18n_module._translation is None
 
-        with (
-            patch.object(i18n_module, "get_lo_locale", return_value="de_DE"),
-            patch.object(i18n_module, "load_translation", return_value=NullTranslations()) as load,
-        ):
+        with patch.object(i18n_module, "get_lo_locale", return_value="de_DE"), patch.object(i18n_module, "load_translation", return_value=NullTranslations()) as load:
             i18n_module.init_i18n(MagicMock())
         load.assert_called_once()
         assert i18n_module._active_locale == "de_DE"
@@ -151,16 +145,10 @@ class TestI18n:
         config_provider.createInstanceWithArguments.return_value = ca
 
         mock_uno = MagicMock()
-        mock_uno.getComponentContext.side_effect = AssertionError(
-            "uno.getComponentContext must not be used; call get_ctx()"
-        )
+        mock_uno.getComponentContext.side_effect = AssertionError("uno.getComponentContext must not be used; call get_ctx()")
         mock_uno.createUnoStruct.return_value = MagicMock()
 
-        with (
-            patch.object(main, "is_current", return_value=True),
-            patch("plugin.framework.uno_context.get_ctx", return_value=guarded_ctx) as mock_get_ctx,
-            patch.dict(sys.modules, {"uno": mock_uno}),
-        ):
+        with patch.object(main, "is_current", return_value=True), patch("plugin.framework.uno_context.get_ctx", return_value=guarded_ctx) as mock_get_ctx, patch.dict(sys.modules, {"uno": mock_uno}):
             locale = get_lo_locale(None)
         mock_get_ctx.assert_called_once()
         assert locale == "de_DE"
@@ -168,10 +156,7 @@ class TestI18n:
     def test_get_lo_locale_none_ctx_off_main_returns_default(self):
         from plugin.framework.queue_executor import main
 
-        with (
-            patch.object(main, "is_current", return_value=False),
-            patch("plugin.framework.uno_context.get_ctx") as mock_get_ctx,
-        ):
+        with patch.object(main, "is_current", return_value=False), patch("plugin.framework.uno_context.get_ctx") as mock_get_ctx:
             locale = get_lo_locale(None)
         assert locale == "en_US"
         mock_get_ctx.assert_not_called()

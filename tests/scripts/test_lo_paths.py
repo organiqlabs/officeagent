@@ -140,25 +140,19 @@ def _fake_linux_pythons(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, works: 
     return probed
 
 
-def test_linux_usr_bin_python3_wins_and_path_not_consulted(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_linux_usr_bin_python3_wins_and_path_not_consulted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     probed = _fake_linux_pythons(monkeypatch, tmp_path, {"usr_bin_python3", "python3"})
     assert lo_paths.find_lo_python() == tmp_path / "usr_bin_python3"
     assert probed == ["usr_bin_python3"]
 
 
-def test_linux_skips_usr_bin_on_failure_and_probes_path(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_linux_skips_usr_bin_on_failure_and_probes_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     probed = _fake_linux_pythons(monkeypatch, tmp_path, {"python"})
     assert lo_paths.find_lo_python() == tmp_path / "bin" / "python"
     assert probed == ["usr_bin_python3", "python3", "python"]
 
 
-def test_linux_returns_nothing_when_every_probe_fails(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_linux_returns_nothing_when_every_probe_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "linux")
     monkeypatch.setattr(lo_paths, "_LINUX_SYSTEM_PYTHON", str(tmp_path / "nonexistent"))
     monkeypatch.setenv("PATH", "")
@@ -172,9 +166,7 @@ def test_linux_returns_nothing_when_every_probe_fails(
     assert "not found" in err
 
 
-def test_darwin_prefers_resources_python_and_caskroom(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_darwin_prefers_resources_python_and_caskroom(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "darwin")
     apps_dir = tmp_path / "Applications"
     cask_dir = tmp_path / "Caskroom"
@@ -184,16 +176,7 @@ def test_darwin_prefers_resources_python_and_caskroom(
 
     app = apps_dir / "LibreOffice.app"
     res_py = _touch(app / "Contents" / "Resources" / "python")
-    fw_py = _touch(
-        app
-        / "Contents"
-        / "Frameworks"
-        / "LibreOfficePython.framework"
-        / "Versions"
-        / "Current"
-        / "bin"
-        / "python3"
-    )
+    fw_py = _touch(app / "Contents" / "Frameworks" / "LibreOfficePython.framework" / "Versions" / "Current" / "bin" / "python3")
     assert lo_paths.find_lo_python() == res_py
 
     res_py.unlink()
@@ -220,9 +203,7 @@ def test_darwin_prefers_resources_python_and_caskroom(
     assert lo_paths.find_lo_python() is None
 
 
-def test_darwin_framework_python_fallback(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_darwin_framework_python_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "darwin")
     apps_dir = tmp_path / "Applications"
     monkeypatch.setattr(lo_paths, "_DARWIN_APPLICATIONS_DIR", apps_dir)
@@ -230,22 +211,11 @@ def test_darwin_framework_python_fallback(
     monkeypatch.setattr(lo_paths.Path, "home", lambda: tmp_path / "home")
 
     app = apps_dir / "LibreOffice.app"
-    fw_py = _touch(
-        app
-        / "Contents"
-        / "Frameworks"
-        / "LibreOfficePython.framework"
-        / "Versions"
-        / "Current"
-        / "bin"
-        / "python3"
-    )
+    fw_py = _touch(app / "Contents" / "Frameworks" / "LibreOfficePython.framework" / "Versions" / "Current" / "bin" / "python3")
     assert lo_paths.find_lo_python() == fw_py
 
 
-def test_windows_bundled_python_wins_without_import_probe(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_windows_bundled_python_wins_without_import_probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "win32")
     monkeypatch.setattr(lo_paths, "_registry_install_path", lambda: None)
     monkeypatch.setenv("ProgramFiles", str(tmp_path / "PF"))
@@ -257,9 +227,7 @@ def test_windows_bundled_python_wins_without_import_probe(
     assert lo_paths.find_lo_python() == python
 
 
-def test_lo_python_env_darwin_and_non_darwin(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_lo_python_env_darwin_and_non_darwin(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "linux")
     assert lo_paths.lo_python_env(tmp_path / "python") == {}
 
@@ -281,14 +249,7 @@ def test_lo_python_env_darwin_and_non_darwin(
 
 
 def test_child_env_drops_venv_keys_leaves_home_intact(tmp_path: Path) -> None:
-    base_env = {
-        "PYTHONPATH": "/path/to/checkout",
-        "VIRTUAL_ENV": "/path/to/venv",
-        "__PYVENV_LAUNCHER__": "/path/to/bin/python",
-        "PYTHONHOME": "/path/to/home",
-        "HOME": "/home/user",
-        "CUSTOM_KEY": "keep_me",
-    }
+    base_env = {"PYTHONPATH": "/path/to/checkout", "VIRTUAL_ENV": "/path/to/venv", "__PYVENV_LAUNCHER__": "/path/to/bin/python", "PYTHONHOME": "/path/to/home", "HOME": "/home/user", "CUSTOM_KEY": "keep_me"}
     child = lo_paths.build_child_env(tmp_path / "python", base_env=base_env)
     assert "PYTHONPATH" not in child
     assert "VIRTUAL_ENV" not in child
@@ -300,17 +261,13 @@ def test_child_env_drops_venv_keys_leaves_home_intact(tmp_path: Path) -> None:
     assert "WRITERAGENT_PROJECT_ROOT" in child
 
 
-def test_child_env_lo_python_env_override(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_child_env_lo_python_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "darwin")
     app = tmp_path / "LibreOffice.app"
     interp = _touch(app / "Contents" / "Resources" / "python")
     _touch(app / "Contents" / "Resources" / "fundamentalrc")
 
-    base_env = {
-        "LO_PYTHON_ENV": 'CUSTOM_UNO=custom_val URE_BOOTSTRAP="vnd.sun.star.pathname:/custom/rc"',
-    }
+    base_env = {"LO_PYTHON_ENV": 'CUSTOM_UNO=custom_val URE_BOOTSTRAP="vnd.sun.star.pathname:/custom/rc"'}
     child = lo_paths.build_child_env(interp, base_env=base_env)
     assert child["CUSTOM_UNO"] == "custom_val"
     assert child["URE_BOOTSTRAP"] == "vnd.sun.star.pathname:/custom/rc"
@@ -323,39 +280,23 @@ def test_child_env_lo_python_env_override(
     assert "URE_BOOTSTRAP" not in child_empty
 
 
-def test_child_env_pythonpath_handling(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_child_env_pythonpath_handling(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(lo_paths.sys, "platform", "linux")
-    child_linux = lo_paths.build_child_env(
-        tmp_path / "python", base_env={"PYTHONPATH": "."}
-    )
+    child_linux = lo_paths.build_child_env(tmp_path / "python", base_env={"PYTHONPATH": "."})
     assert "PYTHONPATH" not in child_linux
 
-    child_override = lo_paths.build_child_env(
-        tmp_path / "python",
-        base_env={"PYTHONPATH": ".", "LO_PYTHON_ENV": "PYTHONPATH=/from/lo_env"},
-    )
+    child_override = lo_paths.build_child_env(tmp_path / "python", base_env={"PYTHONPATH": ".", "LO_PYTHON_ENV": "PYTHONPATH=/from/lo_env"})
     assert child_override["PYTHONPATH"] == "/from/lo_env"
 
-    child_set = lo_paths.build_child_env(
-        tmp_path / "python",
-        base_env={"PYTHONPATH": "."},
-        set_vars={"PYTHONPATH": "/explicit"},
-    )
+    child_set = lo_paths.build_child_env(tmp_path / "python", base_env={"PYTHONPATH": "."}, set_vars={"PYTHONPATH": "/explicit"})
     assert child_set["PYTHONPATH"] == "/explicit"
 
     monkeypatch.setattr(lo_paths.sys, "platform", "darwin")
     app = tmp_path / "LibreOffice.app"
     interp = _touch(app / "Contents" / "Resources" / "python")
     _touch(app / "Contents" / "Resources" / "fundamentalrc")
-    child_darwin = lo_paths.build_child_env(
-        interp, base_env={"PYTHONPATH": "."}
-    )
-    assert (
-        child_darwin["PYTHONPATH"]
-        == f"{app / 'Contents' / 'Resources'}{os.pathsep}{app / 'Contents' / 'Frameworks'}"
-    )
+    child_darwin = lo_paths.build_child_env(interp, base_env={"PYTHONPATH": "."})
+    assert child_darwin["PYTHONPATH"] == f"{app / 'Contents' / 'Resources'}{os.pathsep}{app / 'Contents' / 'Frameworks'}"
 
 
 def test_probe_uno_strips_venv_keys(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -379,9 +320,7 @@ def test_probe_uno_strips_venv_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "__PYVENV_LAUNCHER__" not in captured
 
 
-def test_check_lo_python_empty_and_failed_import(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_check_lo_python_empty_and_failed_import(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert lo_paths.check_lo_python(["--python", ""]) == 1
     out, err = capsys.readouterr()
     assert out == ""
@@ -401,28 +340,9 @@ def test_check_lo_python_empty_and_failed_import(
 
 def test_run_lo_python_execs_with_env_and_set(tmp_path: Path) -> None:
     script = tmp_path / "recorder.py"
-    script.write_text(
-        "import os, sys\n"
-        "out = sys.argv[1]\n"
-        "with open(out, 'w') as f:\n"
-        "    f.write(os.environ.get('TEST_VAR', '') + '\\n')\n"
-        "    f.write(os.environ.get('PYTHONUNBUFFERED', '') + '\\n')\n"
-        "    f.write(' '.join(sys.argv[2:]) + '\\n')\n"
-        "sys.exit(7)\n",
-        encoding="utf-8",
-    )
+    script.write_text("import os, sys\nout = sys.argv[1]\nwith open(out, 'w') as f:\n    f.write(os.environ.get('TEST_VAR', '') + '\\n')\n    f.write(os.environ.get('PYTHONUNBUFFERED', '') + '\\n')\n    f.write(' '.join(sys.argv[2:]) + '\\n')\nsys.exit(7)\n", encoding="utf-8")
     out_file = tmp_path / "out.txt"
-    code = lo_paths.run_lo_python([
-        "--python",
-        sys.executable,
-        "--set",
-        "TEST_VAR=injected",
-        "--",
-        str(script),
-        str(out_file),
-        "arg1",
-        "arg2",
-    ])
+    code = lo_paths.run_lo_python(["--python", sys.executable, "--set", "TEST_VAR=injected", "--", str(script), str(out_file), "arg1", "arg2"])
     assert code == 7
     lines = out_file.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "injected"

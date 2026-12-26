@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optional dependency import without pulling venv_sandbox (breaks to_wire cycle)."""
+
 from __future__ import annotations
 
 import importlib

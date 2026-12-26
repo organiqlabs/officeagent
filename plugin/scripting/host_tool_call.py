@@ -34,6 +34,7 @@ def writeragent_api_module() -> ModuleType | None:
         return None
     return api
 
+
 _process_role: str | None = None
 
 

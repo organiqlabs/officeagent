@@ -445,10 +445,7 @@ def test_evaluate_formula_repairs_py_literal_newlines():
 
 
 def test_evaluate_formula_writes_calc_grammar(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.calc.formulas.to_api",
-        lambda _doc, text, _pos=None: "=SUM(A1;B1)" if text == "=SUM(A1,B1)" else text,
-    )
+    monkeypatch.setattr("plugin.calc.formulas.to_api", lambda _doc, text, _pos=None: "=SUM(A1;B1)" if text == "=SUM(A1,B1)" else text)
     doc = _EvalDoc()
     res = EvaluateFormula().execute(_eval_ctx(doc), formula="=SUM(A1,B1)", cell="A1")
     assert res["status"] == "ok"

@@ -34,25 +34,52 @@ CLDR_SEGMENTS_BASE = f"https://raw.githubusercontent.com/unicode-org/cldr/{CLDR_
 
 # Locales that actually ship SentenceBreak <suppression> lists in CLDR
 # (el/ja/zh segment files exist but only tailor break rules, not abbrevs).
-CLDR_SEGMENT_FILES: tuple[str, ...] = (
-    "en.xml",
-    "de.xml",
-    "es.xml",
-    "fr.xml",
-    "it.xml",
-    "pt.xml",
-    "ru.xml",
-)
+CLDR_SEGMENT_FILES: tuple[str, ...] = ("en.xml", "de.xml", "es.xml", "fr.xml", "it.xml", "pt.xml", "ru.xml")
 
 # Raw CLDR English suppressions include ordinary sentence-final words (To., By., …).
 # Matching those as abbreviations over-merges real sentence ends.
-_AMBIGUOUS_DENYLIST: frozenset[str] = frozenset({
-    # Function / pronoun / light verbs that can end a sentence
-    "to", "by", "on", "go", "is", "do", "as", "or", "in", "at", "up", "all", "for",
-    "so", "an", "be", "if", "it", "me", "my", "we", "he", "she", "of", "ok",
-    # Truncated English words that appear in ULI data but are not safe as global abbrevs
-    "job", "long", "link", "hat", "act", "var", "jam", "card", "joe", "lev", "mart",
-})
+_AMBIGUOUS_DENYLIST: frozenset[str] = frozenset(
+    {
+        # Function / pronoun / light verbs that can end a sentence
+        "to",
+        "by",
+        "on",
+        "go",
+        "is",
+        "do",
+        "as",
+        "or",
+        "in",
+        "at",
+        "up",
+        "all",
+        "for",
+        "so",
+        "an",
+        "be",
+        "if",
+        "it",
+        "me",
+        "my",
+        "we",
+        "he",
+        "she",
+        "of",
+        "ok",
+        # Truncated English words that appear in ULI data but are not safe as global abbrevs
+        "job",
+        "long",
+        "link",
+        "hat",
+        "act",
+        "var",
+        "jam",
+        "card",
+        "joe",
+        "lev",
+        "mart",
+    }
+)
 
 _VOWELS = set("aeiouyаеёиоуыэюяαεηιουωàáâãäåèéêëìíîïòóôõöùúûüýÿæøœ")
 
@@ -182,15 +209,8 @@ def generate_module(abbrevs: set[str]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--from-dir",
-        help="Read CLDR segment XML files from a local common/segments directory instead of GitHub",
-    )
-    parser.add_argument(
-        "--output",
-        default=os.path.join(REPO_ROOT, "plugin", "writer", "locale", "locale_abbrev.py"),
-        help="Output path for locale_abbrev.py",
-    )
+    parser.add_argument("--from-dir", help="Read CLDR segment XML files from a local common/segments directory instead of GitHub")
+    parser.add_argument("--output", default=os.path.join(REPO_ROOT, "plugin", "writer", "locale", "locale_abbrev.py"), help="Output path for locale_abbrev.py")
     args = parser.parse_args()
 
     print(f"CLDR SentenceBreak suppressions → locale_abbrev.py (tag {CLDR_TAG})")

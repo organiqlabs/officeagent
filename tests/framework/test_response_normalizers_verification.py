@@ -10,13 +10,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from plugin.framework.client.response_normalizers import (
-    _CHAT_TEMPLATE_CONTROL_TOKEN_RE,
-    _DATA_URI_IMAGE_RE,
-    extract_and_strip_images_from_message,
-    normalize_multimodal_messages,
-    strip_leaked_chat_template_control_tokens,
-)
+from plugin.framework.client.response_normalizers import _CHAT_TEMPLATE_CONTROL_TOKEN_RE, _DATA_URI_IMAGE_RE, extract_and_strip_images_from_message, normalize_multimodal_messages, strip_leaked_chat_template_control_tokens
 from tests.harness.vhs_budget import vhs_max_examples
 
 
@@ -58,19 +52,12 @@ def _image_url_count(messages: list) -> int:
     return n
 
 
-@given(
-    ext=st.sampled_from(["png", "jpeg"]),
-    b64=st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", min_size=4, max_size=24),
-    tool_images_in_place=st.booleans(),
-)
+@given(ext=st.sampled_from(["png", "jpeg"]), b64=st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", min_size=4, max_size=24), tool_images_in_place=st.booleans())
 @settings(max_examples=vhs_max_examples(30, 300), deadline=None)
 def test_hypothesis_normalize_multimodal_preserves_images(ext: str, b64: str, tool_images_in_place: bool) -> None:
     # Trailing "!" is outside the URI alphabet so the greedy base64 group stops (same as extract oracle).
     uri = f"data:image/{ext};base64,{b64}"
-    messages = [
-        {"role": "user", "content": "look"},
-        {"role": "assistant", "content": f"here {uri}!"},
-    ]
+    messages = [{"role": "user", "content": "look"}, {"role": "assistant", "content": f"here {uri}!"}]
     normalize_multimodal_messages(messages, tool_images_in_place=tool_images_in_place)
     assert _image_url_count(messages) >= 1
     for m in messages:

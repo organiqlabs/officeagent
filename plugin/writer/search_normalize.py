@@ -81,23 +81,12 @@ DASH_CLASS = _char_class(_DASH_CODEPOINTS)
 _SINGLE_QUOTE_RE = re_mod.compile(SINGLE_QUOTE_CLASS)
 _DOUBLE_QUOTE_RE = re_mod.compile(DOUBLE_QUOTE_CLASS)
 _DASH_RE = re_mod.compile(DASH_CLASS)
-_FOLDABLE_RE = re_mod.compile(
-    _char_class(_SINGLE_QUOTE_CODEPOINTS + _DOUBLE_QUOTE_CODEPOINTS + _DASH_CODEPOINTS)
-)
+_FOLDABLE_RE = re_mod.compile(_char_class(_SINGLE_QUOTE_CODEPOINTS + _DOUBLE_QUOTE_CODEPOINTS + _DASH_CODEPOINTS))
 
-QUOTE_FOLD_MAP = {
-    **{cp: "'" for cp in _SINGLE_QUOTE_CODEPOINTS if cp != 0x0027},
-    **{cp: '"' for cp in _DOUBLE_QUOTE_CODEPOINTS if cp != 0x0022},
-}
-_PUNCT_FOLD_MAP = {
-    **QUOTE_FOLD_MAP,
-    **{cp: "-" for cp in _DASH_CODEPOINTS if cp != 0x002D},
-}
+QUOTE_FOLD_MAP = {**{cp: "'" for cp in _SINGLE_QUOTE_CODEPOINTS if cp != 0x0027}, **{cp: '"' for cp in _DOUBLE_QUOTE_CODEPOINTS if cp != 0x0022}}
+_PUNCT_FOLD_MAP = {**QUOTE_FOLD_MAP, **{cp: "-" for cp in _DASH_CODEPOINTS if cp != 0x002D}}
 
-_FOLD_NORMALIZE_MAP = {
-    **SPACE_NORMALIZE_MAP,
-    **_PUNCT_FOLD_MAP,
-}
+_FOLD_NORMALIZE_MAP = {**SPACE_NORMALIZE_MAP, **_PUNCT_FOLD_MAP}
 
 
 @dataclass(frozen=True)
@@ -118,10 +107,7 @@ class MatchMode:
     skipped_index_matches: int = field(default=0, compare=False)
 
     def result_fields(self) -> dict[str, bool]:
-        return {
-            "matched_case_sensitive": self.case_sensitive,
-            "matched_folded": self.folded,
-        }
+        return {"matched_case_sensitive": self.case_sensitive, "matched_folded": self.folded}
 
     def apply_result_fields(self, res: dict[str, Any]) -> None:
         """Write match-mode fields into *res* and note skipped index matches on success."""
@@ -143,11 +129,7 @@ def match_modes(search_string: str, case_sensitive: bool | None) -> list[MatchMo
     Each case level tries exact quotes/dashes first, then folded quotes/dashes
     when the needle has both a foldable character and at least one letter or digit.
     """
-    folds: tuple[bool, ...] = (
-        (False, True)
-        if _FOLDABLE_RE.search(search_string) and any(ch.isalnum() for ch in search_string)
-        else (False,)
-    )
+    folds: tuple[bool, ...] = (False, True) if _FOLDABLE_RE.search(search_string) and any(ch.isalnum() for ch in search_string) else (False,)
     return [MatchMode(cs, f) for cs in case_ladder(case_sensitive) for f in folds]
 
 
@@ -162,9 +144,7 @@ def _fold_cluster(cluster: str, *, case_sensitive: bool, folded: bool) -> str:
     return norm if case_sensitive else norm.lower().replace("ς", "σ")
 
 
-def fold_with_spans(
-    s: str, *, case_sensitive: bool, folded: bool
-) -> tuple[str, list[tuple[int, int]]]:
+def fold_with_spans(s: str, *, case_sensitive: bool, folded: bool) -> tuple[str, list[tuple[int, int]]]:
     """Fold *s* with the shared search-folding rules and map each char to ``(start, end)`` in *s*.
 
     Collapses runs of horizontal whitespace (including tabs and exotic spaces) to one ASCII space,
@@ -285,9 +265,7 @@ def _canonical_token(tok: str) -> str:
 
 
 def _tokens_align(doc_tokens: list[str], old_tokens: list[str]) -> bool:
-    return len(doc_tokens) == len(old_tokens) and all(
-        _canonical_token(dt) == _canonical_token(ot) for dt, ot in zip(doc_tokens, old_tokens)
-    )
+    return len(doc_tokens) == len(old_tokens) and all(_canonical_token(dt) == _canonical_token(ot) for dt, ot in zip(doc_tokens, old_tokens))
 
 
 def project_lenient_replacement(doc_text: str, old_text: str, new_text: str) -> str:
@@ -363,7 +341,7 @@ def project_lenient_replacement(doc_text: str, old_text: str, new_text: str) -> 
     return "".join(out)
 
 
-_REGEX_META_RE = re_mod.compile(r'([\\^$.|?*+()\[\]{}])')
+_REGEX_META_RE = re_mod.compile(r"([\\^$.|?*+()\[\]{}])")
 
 
 def _expand_nfd_alternations(escaped: str) -> str:
@@ -372,7 +350,7 @@ def _expand_nfd_alternations(escaped: str) -> str:
     for ch in escaped:
         nfd = unicodedata.normalize("NFD", ch)
         if nfd != ch:
-            nfd_escaped = _REGEX_META_RE.sub(r'\\\1', nfd)
+            nfd_escaped = _REGEX_META_RE.sub(r"\\\1", nfd)
             out.append(f"(?:{ch}|{nfd_escaped})")
         else:
             out.append(ch)
@@ -390,7 +368,7 @@ def escape_for_lo_regex(s: str, *, fold: bool, allow_nfd: bool = False) -> str:
     horizontal spaces beside it, but a space never stands in for the break itself.
     """
     s = s.translate(SPACE_NORMALIZE_MAP)
-    escaped = _REGEX_META_RE.sub(r'\\\1', s)
+    escaped = _REGEX_META_RE.sub(r"\\\1", s)
     if allow_nfd:
         escaped = _expand_nfd_alternations(escaped)
     if fold:
@@ -403,11 +381,5 @@ def escape_for_lo_regex(s: str, *, fold: bool, allow_nfd: bool = False) -> str:
     # optional-space class per gap, so no two quantifiers compete for the same spaces (adjacent
     # quantifiers would backtrack exponentially on a near miss). The class has no literal spaces,
     # so the space expansion below leaves the inserted pattern alone.
-    escaped = re_mod.sub(
-        r"(?: *\n)+ *",
-        lambda match: HORIZONTAL_SPACE_CLASS
-        + "*"
-        + ("\n" + HORIZONTAL_SPACE_CLASS + "*") * match.group().count("\n"),
-        escaped,
-    )
-    return re_mod.sub(r' +', lambda match: HORIZONTAL_SPACE_CLASS + '+', escaped)
+    escaped = re_mod.sub(r"(?: *\n)+ *", lambda match: HORIZONTAL_SPACE_CLASS + "*" + ("\n" + HORIZONTAL_SPACE_CLASS + "*") * match.group().count("\n"), escaped)
+    return re_mod.sub(r" +", lambda match: HORIZONTAL_SPACE_CLASS + "+", escaped)

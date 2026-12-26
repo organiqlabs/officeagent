@@ -15,10 +15,7 @@ import pytest
 
 from plugin.writer.locale import grammar_obs as go
 from plugin.writer.locale.grammar_obs import slice_preview_debug
-from plugin.writer.locale.grammar_work_queue import (
-    GrammarWorkItem,
-    GrammarWorkQueue,
-)
+from plugin.writer.locale.grammar_work_queue import GrammarWorkItem, GrammarWorkQueue
 
 
 @pytest.fixture(autouse=True)
@@ -30,15 +27,7 @@ def _reset_status_indicator():
 
 
 def _item(*, doc_id: str = "d1", key: str = "k1", seq: int = 1, text: str = "Hello.") -> GrammarWorkItem:
-    return GrammarWorkItem(
-        ctx=MagicMock(),
-        text=text,
-        grammar_bcp47="en-US",
-        partial_sentence=False,
-        doc_id=doc_id,
-        inflight_key=key,
-        enqueue_seq=seq,
-    )
+    return GrammarWorkItem(ctx=MagicMock(), text=text, grammar_bcp47="en-US", partial_sentence=False, doc_id=doc_id, inflight_key=key, enqueue_seq=seq)
 
 
 def test_slice_preview_debug_collapses_whitespace_and_truncates() -> None:
@@ -63,23 +52,13 @@ def test_sidebar_grammar_status_emits_event_bus_payload() -> None:
     sink = go.SidebarGrammarStatus()
     with patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus):
         sink.start("Hello world.", result="queued")
-    mock_bus.emit.assert_called_once_with(
-        "grammar:status",
-        phase="start",
-        preview="Hello worl\u2026",
-        length=12,
-        result="queued",
-        elapsed_ms=None,
-    )
+    mock_bus.emit.assert_called_once_with("grammar:status", phase="start", preview="Hello worl\u2026", length=12, result="queued", elapsed_ms=None)
 
 
 def test_sidebar_grammar_status_swallows_event_bus_failure() -> None:
     mock_bus = MagicMock()
     sink = go.SidebarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus),
-        patch.object(go.log, "debug") as mock_debug,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus), patch.object(go.log, "debug") as mock_debug:
         mock_bus.emit.side_effect = RuntimeError("bus unavailable")
         sink.failed("Hi.")
     mock_debug.assert_called_once()
@@ -90,14 +69,7 @@ def test_sidebar_grammar_status_harper_worker_emits_request_payload() -> None:
     sink = go.SidebarGrammarStatus()
     with patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus):
         sink.request("They is here.", result="Downloading harper-ls v2.7.0…", preview_source="They is here.")
-    mock_bus.emit.assert_called_once_with(
-        "grammar:status",
-        phase="request",
-        preview="They is he\u2026",
-        length=13,
-        result="Downloading harper-ls v2.7.0…",
-        elapsed_ms=None,
-    )
+    mock_bus.emit.assert_called_once_with("grammar:status", phase="request", preview="They is he\u2026", length=13, result="Downloading harper-ls v2.7.0…", elapsed_ms=None)
 
 
 def test_status_bar_grammar_status_done_routes_to_status_bar() -> None:
@@ -139,20 +111,12 @@ def test_status_bar_grammar_status_always_posts_to_main_thread() -> None:
 def test_status_bar_grammar_status_skips_routine_libreharper_paints() -> None:
     sink = go.StatusBarGrammarStatus()
     for result in ("steady-state", "another-routine", "enqueue-marker"):
-        with (
-            patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-            patch.object(sink, "_paint") as mock_paint,
-            patch("plugin.framework.queue_executor.main.post") as mock_post,
-        ):
+        with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch.object(sink, "_paint") as mock_paint, patch("plugin.framework.queue_executor.main.post") as mock_post:
             sink.start("Hello world.", result=result, routine=True)
         mock_paint.assert_not_called()
         mock_post.assert_not_called()
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch.object(sink, "_paint") as mock_paint,
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch.object(sink, "_paint") as mock_paint, patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.done("Hello world.", result="terminal routine summary", routine=True)
     mock_paint.assert_not_called()
     mock_post.assert_not_called()
@@ -163,11 +127,7 @@ def test_status_bar_grammar_status_posts_routine_done_when_indicator_active() ->
     mock_indicator = MagicMock()
     sink._indicator = mock_indicator
     mock_frame = MagicMock()
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None) as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame), patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None) as mock_post:
         sink.done("Hello world.", result="routine terminal", routine=True)
     assert mock_post.called
     mock_indicator.end.assert_called_once()
@@ -176,10 +136,7 @@ def test_status_bar_grammar_status_posts_routine_done_when_indicator_active() ->
 
 def test_status_bar_routine_flag_ignores_result_text() -> None:
     sink = go.StatusBarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.done("Hello world.", result="0 issues")
     assert mock_post.call_count >= 1
 
@@ -189,10 +146,7 @@ def test_status_bar_routine_flag_ignores_result_text() -> None:
 
     mock_indicator = MagicMock()
     sink._indicator = mock_indicator
-    with patch(
-        "plugin.framework.queue_executor.main.post",
-        side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-    ):
+    with patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None):
         sink.done("Hello world.", result="0 issues", routine=True)
     mock_indicator.end.assert_called_once()
     mock_indicator.setText.assert_not_called()
@@ -206,20 +160,13 @@ def test_status_bar_routine_flag_ignores_result_text() -> None:
         sink.request("Hi.", result="")
     assert mock_post.call_count >= 1
 
-    with patch(
-        "plugin.framework.queue_executor.main.post",
-        side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-    ) as mock_post:
+    with patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None) as mock_post:
         sink.failed("Hi.", result="")
     mock_post.assert_called()
 
 
 def test_status_bar_grammar_status_paints_progress_and_failure() -> None:
-    cases = (
-        ("request", "Downloading harper-ls v2.7.0…"),
-        ("request", "Starting harper-ls…"),
-        ("failed", "timed out"),
-    )
+    cases = (("request", "Downloading harper-ls v2.7.0…"), ("request", "Starting harper-ls…"), ("failed", "timed out"))
     for phase, result in cases:
         sink = go.StatusBarGrammarStatus()
         mock_indicator = MagicMock()
@@ -242,11 +189,7 @@ def test_status_bar_grammar_status_paints_progress_and_failure() -> None:
 def test_status_bar_grammar_status_skips_post_on_no_vcl_helper() -> None:
     sink = go.StatusBarGrammarStatus()
     go.set_grammar_status(sink)
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch.object(go, "desktop_create_is_unsafe", return_value=True),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch.object(go, "desktop_create_is_unsafe", return_value=True), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.request("Hello world.", result="Starting Harper…")
     mock_post.assert_not_called()
 
@@ -254,24 +197,14 @@ def test_status_bar_grammar_status_skips_post_on_no_vcl_helper() -> None:
 def test_resolve_status_bar_frame_skips_desktop_create_when_helper_or_missing() -> None:
     mock_ctx = MagicMock()
     mock_ctx.getValueByName.return_value = None
-    with (
-        patch.object(go, "_frame_from_bound_grammar_docs", return_value=None),
-        patch.object(go, "desktop_create_is_unsafe", return_value=True),
-        patch("plugin.framework.uno_context.get_desktop") as mock_desktop,
-        patch("plugin.framework.uno_context.get_active_document") as mock_doc,
-    ):
+    with patch.object(go, "_frame_from_bound_grammar_docs", return_value=None), patch.object(go, "desktop_create_is_unsafe", return_value=True), patch("plugin.framework.uno_context.get_desktop") as mock_desktop, patch("plugin.framework.uno_context.get_active_document") as mock_doc:
         assert go.resolve_status_bar_frame(mock_ctx) is None
         mock_ctx.getValueByName.assert_not_called()
         mock_desktop.assert_not_called()
         mock_doc.assert_not_called()
 
     mock_ctx.reset_mock()
-    with (
-        patch.object(go, "_frame_from_bound_grammar_docs", return_value=None),
-        patch.object(go, "desktop_create_is_unsafe", return_value=False),
-        patch("plugin.framework.uno_context.get_desktop") as mock_desktop,
-        patch("plugin.framework.uno_context.get_active_document") as mock_doc,
-    ):
+    with patch.object(go, "_frame_from_bound_grammar_docs", return_value=None), patch.object(go, "desktop_create_is_unsafe", return_value=False), patch("plugin.framework.uno_context.get_desktop") as mock_desktop, patch("plugin.framework.uno_context.get_active_document") as mock_doc:
         assert go.resolve_status_bar_frame(mock_ctx) is None
         mock_ctx.getValueByName.assert_called_once_with("/singletons/com.sun.star.frame.theDesktop")
         mock_desktop.assert_not_called()
@@ -296,11 +229,7 @@ def test_frame_from_bound_grammar_docs_reads_registry_model() -> None:
 def test_resolve_status_bar_frame_uses_bound_document_without_desktop() -> None:
     mock_frame = MagicMock(name="bound_frame")
     mock_ctx = MagicMock()
-    with (
-        patch.object(go, "_frame_from_bound_grammar_docs", return_value=mock_frame),
-        patch("plugin.framework.uno_context.get_desktop") as mock_desktop,
-        patch("plugin.framework.uno_context.get_active_document") as mock_doc,
-    ):
+    with patch.object(go, "_frame_from_bound_grammar_docs", return_value=mock_frame), patch("plugin.framework.uno_context.get_desktop") as mock_desktop, patch("plugin.framework.uno_context.get_active_document") as mock_doc:
         assert go.resolve_status_bar_frame(mock_ctx) is mock_frame
         mock_ctx.getValueByName.assert_not_called()
         mock_desktop.assert_not_called()
@@ -313,12 +242,7 @@ def test_resolve_status_bar_frame_uses_existing_desktop_singleton() -> None:
     mock_desktop.getCurrentFrame.return_value = mock_frame
     mock_ctx = MagicMock()
     mock_ctx.getValueByName.return_value = mock_desktop
-    with (
-        patch.object(go, "_frame_from_bound_grammar_docs", return_value=None),
-        patch.object(go, "desktop_create_is_unsafe", return_value=False),
-        patch("plugin.framework.uno_context.get_desktop") as mock_create,
-        patch("plugin.framework.uno_context.get_active_document") as mock_doc,
-    ):
+    with patch.object(go, "_frame_from_bound_grammar_docs", return_value=None), patch.object(go, "desktop_create_is_unsafe", return_value=False), patch("plugin.framework.uno_context.get_desktop") as mock_create, patch("plugin.framework.uno_context.get_active_document") as mock_doc:
         assert go.resolve_status_bar_frame(mock_ctx) is mock_frame
         mock_ctx.getValueByName.assert_called_once_with("/singletons/com.sun.star.frame.theDesktop")
         mock_create.assert_not_called()
@@ -328,12 +252,7 @@ def test_resolve_status_bar_frame_uses_existing_desktop_singleton() -> None:
 def test_status_bar_paint_skips_paint_when_frame_missing() -> None:
     sink = go.StatusBarGrammarStatus()
     go.set_grammar_status(sink)
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=None),
-        patch("plugin.framework.uno_context.get_desktop") as mock_desktop,
-        patch("plugin.framework.uno_context.get_active_document") as mock_doc,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=None), patch("plugin.framework.uno_context.get_desktop") as mock_desktop, patch("plugin.framework.uno_context.get_active_document") as mock_doc:
         sink._paint("request", "Downloading harper-ls v2.7.0…", False)
         mock_desktop.assert_not_called()
         mock_doc.assert_not_called()
@@ -347,10 +266,7 @@ def test_status_bar_paint_ends_indicator_on_routine_done() -> None:
     mock_frame = MagicMock()
     mock_frame.createStatusIndicator.return_value = mock_indicator
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         sink._paint("start", "Downloading harper-ls v2.7.0…", False)
         assert sink._indicator is mock_indicator
         mock_indicator.setText.reset_mock()
@@ -370,11 +286,7 @@ def test_status_bar_paint_routine_done_without_indicator_does_nothing() -> None:
         mock_frame.createStatusIndicator.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "result_text",
-    ["timed out", ""],
-    ids=["with_reason", "empty_reason"],
-)
+@pytest.mark.parametrize("result_text", ["timed out", ""], ids=["with_reason", "empty_reason"])
 def test_status_bar_paint_shows_failure_without_indicator(result_text: str) -> None:
     sink = go.StatusBarGrammarStatus()
     go.set_grammar_status(sink)
@@ -382,10 +294,7 @@ def test_status_bar_paint_shows_failure_without_indicator(result_text: str) -> N
     mock_frame = MagicMock()
     mock_frame.createStatusIndicator.return_value = mock_indicator
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         sink._paint("failed", result_text, False)
         mock_indicator.start.assert_called_once()
         assert sink._indicator is mock_indicator
@@ -399,10 +308,7 @@ def test_status_bar_paint_failure_updates_active_indicator_without_ending() -> N
     go.set_grammar_status(sink)
     mock_frame = MagicMock()
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         sink._paint("failed", "timed out", False)
         mock_indicator.setText.assert_called_once()
         mock_indicator.setValue.assert_called_once_with(100)
@@ -416,10 +322,7 @@ def test_status_bar_paint_lifecycle() -> None:
     mock_frame = MagicMock()
     mock_frame.createStatusIndicator.return_value = mock_indicator
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         # 1. Start phase (progress, not the per-keystroke "queued" string)
         sink._paint("start", "Downloading harper-ls v2.7.0…", False)
         mock_frame.createStatusIndicator.assert_called_once()
@@ -447,10 +350,7 @@ def test_status_bar_paint_drops_dead_indicator() -> None:
     frame.createStatusIndicator.return_value = fresh
     sink._indicator = dead
     go.set_grammar_status(sink)
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=frame):
         sink._paint("request", "Starting harper-ls…", False)
         assert sink._indicator is None
         sink._paint("start", "Downloading harper-ls v2.7.0…", False)
@@ -460,21 +360,14 @@ def test_status_bar_paint_drops_dead_indicator() -> None:
 
 def test_routine_libreharper_status_does_not_call_slice_preview_debug() -> None:
     sink = go.StatusBarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.writer.locale.grammar_obs.slice_preview_debug") as mock_preview,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.writer.locale.grammar_obs.slice_preview_debug") as mock_preview:
         sink.request("Some text.", result="harper check", routine=True)
     mock_preview.assert_not_called()
 
 
 def test_status_bar_grammar_status_posts_paint_and_repaint() -> None:
     sink = go.StatusBarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-        patch("plugin.framework.queue_executor.main.call") as mock_execute,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.framework.queue_executor.main.post") as mock_post, patch("plugin.framework.queue_executor.main.call") as mock_execute:
         sink.request("Some text.", result="Downloading harper-ls v2.7.0…")
 
     # Second post is the VCL idle _pump so setText paints while worker is blocked in harper-ls.
@@ -486,19 +379,12 @@ def test_status_bar_grammar_status_posts_paint_and_repaint() -> None:
 def test_status_bar_grammar_status_skips_post_when_routine_or_unsafe() -> None:
     sink = go.StatusBarGrammarStatus()
     # Routine status with no indicator active
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.request("Some text.", result="harper check", routine=True)
     assert mock_post.call_count == 0
 
     # Unsafe desktop create
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch.object(go, "desktop_create_is_unsafe", return_value=True),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch.object(go, "desktop_create_is_unsafe", return_value=True), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.request("Some text.", result="Downloading harper-ls v2.7.0…")
     assert mock_post.call_count == 0
 
@@ -530,10 +416,7 @@ def test_writer_agent_request_skips_status_bar_when_subscriber_present() -> None
     mock_bus = MagicMock()
     mock_bus.has_subscribers.return_value = True
     sink = go.WriterAgentGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.request("Hello.", result="checking", routine=False)
     mock_post.assert_not_called()
 
@@ -556,10 +439,7 @@ def test_writer_agent_routine_request_does_not_paint_status_bar() -> None:
     mock_bus = MagicMock()
     mock_bus.has_subscribers.return_value = False
     sink = go.WriterAgentGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus),
-        patch("plugin.framework.queue_executor.main.post") as mock_post,
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_event_bus", return_value=mock_bus), patch("plugin.framework.queue_executor.main.post") as mock_post:
         sink.request("Hello.", result="checking", routine=True)
     mock_post.assert_not_called()
 
@@ -623,10 +503,7 @@ def test_writer_agent_record_done_then_failed_keeps_failure_on_status_bar_and_bu
 
 def test_status_bar_grammar_status_swallows_post_errors() -> None:
     sink = go.StatusBarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.framework.queue_executor.main.post", side_effect=RuntimeError("no AsyncCallback")),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.framework.queue_executor.main.post", side_effect=RuntimeError("no AsyncCallback")):
         sink.request("Some text.", result="Downloading harper-ls v2.7.0…")  # must not raise
 
 
@@ -696,10 +573,7 @@ def test_status_bar_paint_nested_request_during_start_keeps_one_indicator() -> N
     mock_frame.createStatusIndicator.side_effect = factory.create
     factory.nested.append(lambda: sink._paint("request", "Harper ready", False))
 
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         sink._paint("request", "Starting Harper…", False)
         sink._paint("done", "1 issue", True)
 
@@ -731,10 +605,7 @@ def test_status_bar_ready_ends_indicator_without_further_lint() -> None:
 def test_status_bar_ready_without_indicator_creates_none() -> None:
     sink = go.StatusBarGrammarStatus()
     mock_frame = MagicMock()
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame):
         sink._paint("ready", "Harper ready", False)
 
     mock_frame.createStatusIndicator.assert_not_called()
@@ -744,10 +615,7 @@ def test_status_bar_paint_done_ends_indicator_when_frame_unresolvable() -> None:
     sink = go.StatusBarGrammarStatus()
     mock_indicator = MagicMock()
     sink._indicator = mock_indicator
-    with (
-        patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=None),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=None):
         sink._paint("done", "", False)
 
     mock_indicator.end.assert_called_once()
@@ -779,10 +647,7 @@ def test_status_bar_routine_done_ends_queued_opening_paint() -> None:
         patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: queued.append((fn, args)),
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: queued.append((fn, args))),
     ):
         sink.request("Harper", result="Starting Harper…")
         sink.done("Hello.", result="1 issue", routine=True)
@@ -796,10 +661,7 @@ def test_status_bar_routine_done_ends_queued_opening_paint() -> None:
 
 def test_status_bar_failed_post_does_not_leave_bar_active() -> None:
     sink = go.StatusBarGrammarStatus()
-    with (
-        patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True),
-        patch("plugin.framework.queue_executor.main.post", side_effect=TimeoutError("queue full")),
-    ):
+    with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=True), patch("plugin.framework.queue_executor.main.post", side_effect=TimeoutError("queue full")):
         sink.request("Harper", result="Starting Harper…")
 
     assert not sink.is_active()
@@ -820,10 +682,7 @@ def test_writer_agent_done_ends_failure_whose_paint_is_queued() -> None:
         patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: queued.append((fn, args)),
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: queued.append((fn, args))),
     ):
         sink.failed("Grammar check", result="HTTP 502")
         sink.done("Hello.", result="0 issues", routine=False)
@@ -835,10 +694,7 @@ def test_writer_agent_done_ends_failure_whose_paint_is_queued() -> None:
     assert not sink._status_bar.is_active()
 
 
-@pytest.mark.parametrize(
-    "changed_key",
-    ["doc.grammar_proofreader_enabled", "doc.grammar_proofreader_model"],
-)
+@pytest.mark.parametrize("changed_key", ["doc.grammar_proofreader_enabled", "doc.grammar_proofreader_model"])
 def test_writer_agent_engine_setting_change_ends_failed_bar(changed_key: str) -> None:
     from plugin.framework.event_bus import get_event_bus
 
@@ -853,10 +709,7 @@ def test_writer_agent_engine_setting_change_ends_failed_bar(changed_key: str) ->
         patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None),
     ):
         sink.failed("Grammar check", result="HTTP 502")
         assert factory.shown() is not None
@@ -884,10 +737,7 @@ def test_writer_agent_late_failure_after_grammar_off_not_shown() -> None:
         patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=False),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None),
     ):
         sink.failed("Grammar check", result="HTTP 502")
 
@@ -915,10 +765,7 @@ def test_writer_agent_chat_model_or_endpoint_change_ends_failed_llm_bar(changed_
         patch.object(config, "get_config", return_value=""),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None),
     ):
         sink.failed("Grammar check", result="HTTP 502")
         assert factory.shown() is not None
@@ -944,10 +791,7 @@ def test_writer_agent_chat_model_or_endpoint_change_keeps_failed_harper_bar() ->
         patch.object(grammar_settings, "provider", return_value="harper"),
         patch("plugin.writer.locale.grammar_obs.pump_main_thread_work_queue"),
         patch("plugin.writer.locale.grammar_obs.process_events_to_idle"),
-        patch(
-            "plugin.framework.queue_executor.main.post",
-            side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None,
-        ),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **_kw: fn(*args) if callable(fn) else None),
     ):
         sink.failed("Grammar check", result="Harper crashed")
         assert factory.shown() is not None
@@ -979,10 +823,7 @@ def test_get_grammar_status_creates_one_sink_for_concurrent_callers() -> None:
         results.append(go.get_grammar_status())
 
     try:
-        with (
-            patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=False),
-            patch.object(go, "WriterAgentGrammarStatus", _SlowSink),
-        ):
+        with patch("plugin.writer.locale.grammar_obs.is_libreharper", return_value=False), patch.object(go, "WriterAgentGrammarStatus", _SlowSink):
             t1 = threading.Thread(target=_caller)
             t2 = threading.Thread(target=_caller)
             t1.start()
@@ -1029,12 +870,7 @@ def test_status_bar_paint_translates_status_texts() -> None:
         msgids.append(text)
         return f"TR:{text}"
 
-    with (
-        patch.object(go, "_", side_effect=fake_translate),
-        patch.object(go, "get_ctx", return_value=MagicMock()),
-        patch.object(go, "resolve_status_bar_frame", return_value=mock_frame),
-        patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=True),
-    ):
+    with patch.object(go, "_", side_effect=fake_translate), patch.object(go, "get_ctx", return_value=MagicMock()), patch.object(go, "resolve_status_bar_frame", return_value=mock_frame), patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=True):
         sink._paint("request", "", False)
         mock_indicator.start.assert_called_with("LibreHarper: TR:Checking…", 100)
 
@@ -1047,9 +883,4 @@ def test_status_bar_paint_translates_status_texts() -> None:
         sink._paint("done", "", False)
         mock_indicator.setText.assert_called_with("LibreHarper: TR:Grammar check complete")
 
-    assert msgids == [
-        "Checking…",
-        "Failed ({result})",
-        "Grammar check failed",
-        "Grammar check complete",
-    ]
+    assert msgids == ["Checking…", "Failed ({result})", "Grammar check failed", "Grammar check complete"]

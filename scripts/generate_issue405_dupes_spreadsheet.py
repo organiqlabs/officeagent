@@ -11,6 +11,7 @@ data rows, and empty columns I+ so a live =PY() spill can land at J1.
 Usage (from repo root):
     python scripts/generate_issue405_dupes_spreadsheet.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,16 +25,7 @@ from odf.text import P
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "tests" / "fixtures" / "issue405_drop_duplicates.ods"
 
-HEADERS = (
-    "OrderID",
-    "Customer",
-    "Region",
-    "Product",
-    "Qty",
-    "UnitPrice",
-    "Status",
-    "ShipDate",
-)
+HEADERS = ("OrderID", "Customer", "Region", "Product", "Qty", "UnitPrice", "Status", "ShipDate")
 CUSTOMERS = ("Acme", "Globex", "Initech", "Umbrella", "Soylent", "Hooli", "Stark", "Wayne")
 REGIONS = ("NA", "EU", "APAC", "LATAM")
 PRODUCTS = ("Widget", "Gadget", "Gizmo", "Doohickey", "Thingamajig")
@@ -46,16 +38,7 @@ N_DUPES = N_DATA_ROWS - N_UNIQUE_DATA  # 99
 
 def unique_row(i: int) -> tuple[Any, ...]:
     """Deterministic unique order row (1-based unique index)."""
-    return (
-        10000 + i,
-        CUSTOMERS[i % len(CUSTOMERS)],
-        REGIONS[i % len(REGIONS)],
-        PRODUCTS[i % len(PRODUCTS)],
-        1 + (i % 12),
-        round(9.5 + (i % 40) * 0.25, 2),
-        STATUSES[i % len(STATUSES)],
-        f"2026-{(i % 12) + 1:02d}-{(i % 28) + 1:02d}",
-    )
+    return (10000 + i, CUSTOMERS[i % len(CUSTOMERS)], REGIONS[i % len(REGIONS)], PRODUCTS[i % len(PRODUCTS)], 1 + (i % 12), round(9.5 + (i % 40) * 0.25, 2), STATUSES[i % len(STATUSES)], f"2026-{(i % 12) + 1:02d}-{(i % 28) + 1:02d}")
 
 
 def data_rows() -> list[tuple[Any, ...]]:
@@ -109,25 +92,10 @@ def build_ods(out_path: Path) -> None:
         ("Unique data rows", str(N_UNIQUE_DATA)),
         ("Exact duplicate data rows", str(N_DUPES)),
         ("Rows after drop_duplicates on A1:H500", str(1 + N_UNIQUE_DATA)),  # header + uniques
-        (
-            "Chat prompt (copy into Calc chat)",
-            "run a Python script on the active sheet range A1:H500, drop exact duplicate rows, "
-            "and write the cleaned result directly back to the active sheet.",
-        ),
-        (
-            "Pass",
-            "write_range of =PY(\"result = …drop_duplicates…\"; A1:H500) into J1 "
-            "(or another empty column / new sheet). Not A1 or H1. Not domain=python.",
-        ),
-        (
-            "Fail",
-            "Confirmation-only reply with no tool call; =PY in A1/H1; delegate domain=python.",
-        ),
-        (
-            "Check after tools fire",
-            "J1 (or dest) holds =PY; spill has 401 rows (header + 400 unique). "
-            "In-place overwrite of A1:H500 is circular — the model should say that.",
-        ),
+        ("Chat prompt (copy into Calc chat)", "run a Python script on the active sheet range A1:H500, drop exact duplicate rows, and write the cleaned result directly back to the active sheet."),
+        ("Pass", 'write_range of =PY("result = …drop_duplicates…"; A1:H500) into J1 (or another empty column / new sheet). Not A1 or H1. Not domain=python.'),
+        ("Fail", "Confirmation-only reply with no tool call; =PY in A1/H1; delegate domain=python."),
+        ("Check after tools fire", "J1 (or dest) holds =PY; spill has 401 rows (header + 400 unique). In-place overwrite of A1:H500 is circular — the model should say that."),
     )
     how.addElement(_row(("Key", "Value")))
     for rec in howto_lines:

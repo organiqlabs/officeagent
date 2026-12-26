@@ -21,15 +21,9 @@ def test_enqueue_skipped_when_off():
 def test_enqueue_skipped_when_inflight():
     ctx = MagicMock()
     with patch("plugin.embeddings.embeddings_indexer.folder_search_enabled", return_value=True):
-        with patch(
-            "plugin.embeddings.embeddings_indexer.resolve_folder_for_active_doc",
-            return_value="/tmp/folder",
-        ):
+        with patch("plugin.embeddings.embeddings_indexer.resolve_folder_for_active_doc", return_value="/tmp/folder"):
             with patch("plugin.embeddings.embeddings_indexer._try_enqueue", return_value=False):
-                with patch(
-                    "plugin.framework.queue_executor.main.call",
-                    side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-                ):
+                with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)):
                     with patch("plugin.embeddings.embeddings_indexer.run_in_background") as bg_mock:
                         embeddings_indexer.enqueue_folder_index(ctx, MagicMock())
                     bg_mock.assert_not_called()
@@ -56,10 +50,7 @@ def test_enqueue_marshals_listing_root_only():
             with patch("plugin.embeddings.embeddings_indexer.maybe_upgrade_legacy_index") as upgrade_mock:
                 with patch("shutil.rmtree") as rmtree_mock:
                     with patch("plugin.embeddings.embeddings_indexer._try_enqueue", return_value=False):
-                        with patch(
-                            "plugin.framework.queue_executor.main.call",
-                            side_effect=mock_execute,
-                        ):
+                        with patch("plugin.framework.queue_executor.main.call", side_effect=mock_execute):
                             embeddings_indexer.enqueue_folder_index(ctx, MagicMock())
 
     assert resolve_calls_during_marshal
@@ -106,14 +97,16 @@ def test_stale_schema_rmtree_runs_on_corpus_index_thread(tmp_path):
     ctx = MagicMock()
     model = MagicMock()
 
-    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), \
-         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)), \
-         patch("plugin.embeddings.embeddings_indexer.folder_search_enabled", return_value=True), \
-         patch("plugin.embeddings.embeddings_indexer.resolve_folder_for_active_doc", return_value=str(listing)), \
-         patch("plugin.embeddings.embeddings_indexer.get_embedding_model", return_value="m"), \
-         patch("plugin.embeddings.embeddings_indexer.maintain_folder_index_rpc"), \
-         patch("plugin.embeddings.embeddings_indexer.run_in_background", side_effect=wrap_run), \
-         patch("plugin.embeddings.embeddings_cache.shutil.rmtree", side_effect=spy_rmtree):
+    with (
+        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
+        patch("plugin.embeddings.embeddings_indexer.folder_search_enabled", return_value=True),
+        patch("plugin.embeddings.embeddings_indexer.resolve_folder_for_active_doc", return_value=str(listing)),
+        patch("plugin.embeddings.embeddings_indexer.get_embedding_model", return_value="m"),
+        patch("plugin.embeddings.embeddings_indexer.maintain_folder_index_rpc"),
+        patch("plugin.embeddings.embeddings_indexer.run_in_background", side_effect=wrap_run),
+        patch("plugin.embeddings.embeddings_cache.shutil.rmtree", side_effect=spy_rmtree),
+    ):
         embeddings_indexer.enqueue_folder_index(ctx, model)
         assert not any(t_name == caller_thread_name for t_name, _ in calls_with_threads)
 
@@ -129,9 +122,7 @@ def test_stale_schema_rmtree_runs_on_corpus_index_thread(tmp_path):
 
 def test_index_worker_calls_maintain_rpc():
     ctx = MagicMock()
-    with patch("plugin.embeddings.embeddings_indexer.maybe_upgrade_legacy_index"), \
-         patch("plugin.embeddings.embeddings_indexer.maintain_folder_index_rpc") as mock_maintain, \
-         patch("plugin.embeddings.embeddings_indexer.get_embedding_model", return_value="m"):
+    with patch("plugin.embeddings.embeddings_indexer.maybe_upgrade_legacy_index"), patch("plugin.embeddings.embeddings_indexer.maintain_folder_index_rpc") as mock_maintain, patch("plugin.embeddings.embeddings_indexer.get_embedding_model", return_value="m"):
         embeddings_indexer._index_worker(ctx, "folderkey", "/tmp/listing")
     mock_maintain.assert_called_once_with(ctx, "/tmp/listing", model="m")
 

@@ -13,11 +13,7 @@ from typing import Any, cast
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main, pump_main_thread_work_queue
-from plugin.framework.uno_context import (
-    desktop_create_is_unsafe,
-    get_ctx,
-    is_libreharper,
-)
+from plugin.framework.uno_context import desktop_create_is_unsafe, get_ctx, is_libreharper
 from plugin.framework.vcl_pumping import process_events_to_idle
 from plugin.writer.locale import grammar_persistence, grammar_settings
 
@@ -142,17 +138,7 @@ class GrammarStatus:
         self._pending_done = None
         self._cycle_failed = False
 
-    def _deliver(
-        self,
-        phase: str,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
+    def _deliver(self, phase: str, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
         """Deliver a status update. ``routine=True`` marks steady-state per-keystroke text; the
         LibreHarper status-bar sink must not paint it unless the phase is terminal and an
         indicator is already active or a paint that opens one is queued (issue #768).
@@ -162,35 +148,11 @@ class GrammarStatus:
     def start(self, text: str, *, result: str = "", routine: bool = False) -> None:
         self._deliver("start", text, result=result, routine=routine)
 
-    def request(
-        self,
-        text: str,
-        *,
-        result: str = "",
-        preview_source: str | None = None,
-        routine: bool = False,
-    ) -> None:
+    def request(self, text: str, *, result: str = "", preview_source: str | None = None, routine: bool = False) -> None:
         self._deliver("request", text, result=result, preview_source=preview_source, routine=routine)
 
-    def done(
-        self,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
-        self._deliver(
-            "done",
-            text,
-            result=result,
-            elapsed_ms=elapsed_ms,
-            preview_source=preview_source,
-            length_hint=length_hint,
-            routine=routine,
-        )
+    def done(self, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
+        self._deliver("done", text, result=result, elapsed_ms=elapsed_ms, preview_source=preview_source, length_hint=length_hint, routine=routine)
 
     def ready(self, text: str, *, result: str) -> None:
         """Harper (or another engine) became ready: terminal, so the status bar ends its indicator after showing *result*."""
@@ -202,27 +164,9 @@ class GrammarStatus:
             self._pending_done = None
         self._deliver("failed", text, result=result)
 
-    def relay_status_update(
-        self,
-        phase: str,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
+    def relay_status_update(self, phase: str, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
         """Deliver one status phase without touching begin/end cycle counters (composite sinks)."""
-        self._deliver(
-            phase,
-            text,
-            result=result,
-            elapsed_ms=elapsed_ms,
-            preview_source=preview_source,
-            length_hint=length_hint,
-            routine=routine,
-        )
+        self._deliver(phase, text, result=result, elapsed_ms=elapsed_ms, preview_source=preview_source, length_hint=length_hint, routine=routine)
 
     def begin_status_cycle(self) -> None:
         """Mark one batch in flight (sidebar/status-bar done is deferred)."""
@@ -232,28 +176,10 @@ class GrammarStatus:
                 self._cycle_failed = False
             self._status_inflight += 1
 
-    def record_done_status(
-        self,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
+    def record_done_status(self, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
         """Remember the latest chunk result; emitted when the last in-flight batch finishes."""
         with self._lock:
-            self._pending_done = (
-                text,
-                {
-                    "result": result,
-                    "elapsed_ms": elapsed_ms,
-                    "preview_source": preview_source,
-                    "length_hint": length_hint,
-                    "routine": routine,
-                },
-            )
+            self._pending_done = (text, {"result": result, "elapsed_ms": elapsed_ms, "preview_source": preview_source, "length_hint": length_hint, "routine": routine})
 
     def end_status_cycle(self) -> None:
         """Drop one in-flight count and emit one terminal done when all parallel batches finish.
@@ -283,17 +209,7 @@ class GrammarStatus:
 class SidebarGrammarStatus(GrammarStatus):
     """OfficeAgent: relay status to the sidebar event bus."""
 
-    def _deliver(
-        self,
-        phase: str,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
+    def _deliver(self, phase: str, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
         try:
             if preview_source is not None:
                 raw = preview_source.strip() or "(empty)"
@@ -302,14 +218,7 @@ class SidebarGrammarStatus(GrammarStatus):
             else:
                 preview = slice_preview_debug(text.strip() or "(empty)", 10)
                 length = len(text)
-            get_event_bus().emit(
-                "grammar:status",
-                phase=phase,
-                preview=preview,
-                length=length,
-                result=result,
-                elapsed_ms=elapsed_ms,
-            )
+            get_event_bus().emit("grammar:status", phase=phase, preview=preview, length=length, result=result, elapsed_ms=elapsed_ms)
         except Exception as e:
             log.debug("[grammar] sidebar status emit failed: %s", e, exc_info=True)
 
@@ -344,21 +253,9 @@ class StatusBarGrammarStatus(GrammarStatus):
         finally:
             self._opening_settled()
 
-    def _deliver(
-        self,
-        phase: str,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
+    def _deliver(self, phase: str, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
         try:
-            if routine and (
-                phase not in _TERMINAL_STATUS_PHASES or not self.is_active()
-            ):
+            if routine and (phase not in _TERMINAL_STATUS_PHASES or not self.is_active()):
                 return
             if desktop_create_is_unsafe():
                 return
@@ -437,12 +334,7 @@ class StatusBarGrammarStatus(GrammarStatus):
             self._indicator = None
 
 
-def _should_paint_writeragent_status_bar(
-    phase: str,
-    status_bar: StatusBarGrammarStatus,
-    *,
-    bus_has_subscribers: bool,
-) -> bool:
+def _should_paint_writeragent_status_bar(phase: str, status_bar: StatusBarGrammarStatus, *, bus_has_subscribers: bool) -> bool:
     """Whether OfficeAgent should mirror this grammar update on the LO status bar.
 
     Failures always paint. When nobody listens on ``grammar:status`` (e.g. Calc
@@ -485,40 +377,10 @@ class WriterAgentGrammarStatus(GrammarStatus):
             self._status_bar.done("", routine=True)
             self._sidebar.relay_status_update("cleared", "")
 
-    def _deliver(
-        self,
-        phase: str,
-        text: str,
-        *,
-        result: str = "",
-        elapsed_ms: int | None = None,
-        preview_source: str | None = None,
-        length_hint: int | None = None,
-        routine: bool = False,
-    ) -> None:
-        self._sidebar.relay_status_update(
-            phase,
-            text,
-            result=result,
-            elapsed_ms=elapsed_ms,
-            preview_source=preview_source,
-            length_hint=length_hint,
-            routine=routine,
-        )
-        if _should_paint_writeragent_status_bar(
-            phase,
-            self._status_bar,
-            bus_has_subscribers=get_event_bus().has_subscribers("grammar:status"),
-        ):
-            self._status_bar.relay_status_update(
-                phase,
-                text,
-                result=result,
-                elapsed_ms=elapsed_ms,
-                preview_source=preview_source,
-                length_hint=length_hint,
-                routine=routine,
-            )
+    def _deliver(self, phase: str, text: str, *, result: str = "", elapsed_ms: int | None = None, preview_source: str | None = None, length_hint: int | None = None, routine: bool = False) -> None:
+        self._sidebar.relay_status_update(phase, text, result=result, elapsed_ms=elapsed_ms, preview_source=preview_source, length_hint=length_hint, routine=routine)
+        if _should_paint_writeragent_status_bar(phase, self._status_bar, bus_has_subscribers=get_event_bus().has_subscribers("grammar:status")):
+            self._status_bar.relay_status_update(phase, text, result=result, elapsed_ms=elapsed_ms, preview_source=preview_source, length_hint=length_hint, routine=routine)
 
 
 _STATUS_SINK: GrammarStatus | None = None

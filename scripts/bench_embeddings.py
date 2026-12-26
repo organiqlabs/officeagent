@@ -9,6 +9,7 @@ Run outside LibreOffice:
   .venv/bin/python scripts/bench_embeddings.py
   .venv/bin/python scripts/bench_embeddings.py --models all-MiniLM-L6-v2,BAAI/bge-small-en-v1.5
 """
+
 from __future__ import annotations
 
 import argparse
@@ -84,17 +85,13 @@ def extract_odt_paragraphs(odt_path: Path) -> list[str]:
 
 
 def write_paragraphs_json(odt_path: Path, texts: list[str]) -> None:
-    payload = {
-        "doc_path": str(odt_path.resolve()),
-        "paragraph_count": len(texts),
-        "texts": texts,
-    }
+    payload = {"doc_path": str(odt_path.resolve()), "paragraph_count": len(texts), "texts": texts}
     with open(PARAGRAPHS_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
 
 
 def encode_corpus_code(model_name: str) -> str:
-    return f'''
+    return f"""
 import time
 from plugin.embeddings.venv.embeddings_ingest_graph import ingest_paragraphs
 
@@ -134,11 +131,11 @@ result = {{
     "dim": int(dim),
     "encode_corpus_sec": encode_corpus_sec,
 }}
-'''
+"""
 
 
 def search_corpus_code(query: str, k: int, search_iters: int) -> str:
-    return f'''
+    return f"""
 import time
 from plugin.embeddings.venv.embeddings_search_graph import search_embeddings_graph
 
@@ -165,7 +162,7 @@ result = {{
     "query_total_median_ms": _median(search_times) * 1000.0,
     "top_k": [{{"para_index": h["para_index"], "score": h["score"]}} for h in hits],
 }}
-'''
+"""
 
 
 def _require_ok(response: dict, phase: str) -> dict:
@@ -178,49 +175,15 @@ def _require_ok(response: dict, phase: str) -> dict:
     return result
 
 
-def bench_model(
-    mgr: PythonWorkerManager,
-    *,
-    texts: list[str],
-    model_name: str,
-    query: str,
-    k: int,
-    search_iters: int,
-    timeout_sec: int,
-) -> dict:
+def bench_model(mgr: PythonWorkerManager, *, texts: list[str], model_name: str, query: str, k: int, search_iters: int, timeout_sec: int) -> dict:
     session_id = f"{SESSION_PREFIX}:{model_name.replace('/', '_')}"
     print(f"Model {model_name!r}: encoding corpus (first run may download weights)...", flush=True)
-    encode = _require_ok(
-        mgr.execute(
-            ExecRequest(
-                code=encode_corpus_code(model_name),
-                bindings={"texts": texts},
-                timeout_sec=timeout_sec,
-                session_id=session_id,
-            ),
-        ),
-        "encode",
-    )
+    encode = _require_ok(mgr.execute(ExecRequest(code=encode_corpus_code(model_name), bindings={"texts": texts}, timeout_sec=timeout_sec, session_id=session_id)), "encode")
     # Set model_name in worker namespace for search bench
-    mgr.execute(
-        ExecRequest(
-            code=f"model_name = {model_name!r}",
-            timeout_sec=timeout_sec,
-            session_id=session_id,
-        )
-    )
+    mgr.execute(ExecRequest(code=f"model_name = {model_name!r}", timeout_sec=timeout_sec, session_id=session_id))
 
     print(f"Model {model_name!r}: search bench ({search_iters} iterations)...", flush=True)
-    search = _require_ok(
-        mgr.execute(
-            ExecRequest(
-                code=search_corpus_code(query, k, search_iters),
-                timeout_sec=timeout_sec,
-                session_id=session_id,
-            ),
-        ),
-        "search",
-    )
+    search = _require_ok(mgr.execute(ExecRequest(code=search_corpus_code(query, k, search_iters), timeout_sec=timeout_sec, session_id=session_id)), "search")
     return {**encode, **search}
 
 
@@ -228,9 +191,7 @@ def print_row(model: str, stats: dict) -> None:
     print(f"Model: {model}")
     print(f"  paragraphs: {stats['n']}  dim: {stats['dim']}")
     print(f"  ingest corpus: {stats['encode_corpus_sec']:.3f}s")
-    print(
-        f"  query total median: {stats['query_total_median_ms']:.3f} ms"
-    )
+    print(f"  query total median: {stats['query_total_median_ms']:.3f} ms")
     print("  top hits:")
     for hit in stats.get("top_k", []):
         print(f"    para {hit['para_index']:4d}  score {hit['score']:.4f}")
@@ -274,21 +235,14 @@ def main() -> int:
     print()
 
     import shutil
+
     shutil.rmtree("/tmp/writeragent_embed_bench", ignore_errors=True)
     Path("/tmp/writeragent_embed_bench").mkdir(parents=True, exist_ok=True)
 
     mgr = PythonWorkerManager.get(exe, scrub_subprocess_env(dict(os.environ)))
     try:
         for model in models:
-            stats = bench_model(
-                mgr,
-                texts=texts,
-                model_name=model,
-                query=args.query,
-                k=args.k,
-                search_iters=args.search_iters,
-                timeout_sec=args.timeout,
-            )
+            stats = bench_model(mgr, texts=texts, model_name=model, query=args.query, k=args.k, search_iters=args.search_iters, timeout_sec=args.timeout)
             print_row(model, stats)
     finally:
         from plugin.framework.warm_child import supervisor

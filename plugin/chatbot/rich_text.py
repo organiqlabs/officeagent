@@ -88,17 +88,7 @@ def _set_props(obj: Any, pairs: tuple[tuple[str, Any], ...]) -> None:
 
 def apply_chat_char_props(target: Any, *, bg_color: int | None = None) -> None:
     """Apply sidebar chat Liberation Sans 10pt Char* props to a cursor, portion, or style object."""
-    _set_props(
-        target,
-        (
-            ("CharFontName", CHAT_FONT_NAME),
-            ("CharFontNameAsian", CHAT_FONT_NAME),
-            ("CharFontNameComplex", CHAT_FONT_NAME),
-            ("CharHeight", CHAT_FONT_HEIGHT),
-            ("CharWeight", CHAT_FONT_WEIGHT),
-            ("CharPosture", 0),
-        ),
-    )
+    _set_props(target, (("CharFontName", CHAT_FONT_NAME), ("CharFontNameAsian", CHAT_FONT_NAME), ("CharFontNameComplex", CHAT_FONT_NAME), ("CharHeight", CHAT_FONT_HEIGHT), ("CharWeight", CHAT_FONT_WEIGHT), ("CharPosture", 0)))
     if bg_color is not None:
         _set_props(target, (("CharBackColor", bg_color),))
 
@@ -131,17 +121,7 @@ def apply_rich_control_para_margins(cursor: Any) -> None:
     table's tab stops and bottom padding. Table rows apply their own stops and
     vertical padding after this call.
     """
-    _set_props(
-        cursor,
-        (
-            ("ParaLeftMargin", CHAT_PARA_SIDE_MARGIN),
-            ("ParaRightMargin", CHAT_PARA_SIDE_MARGIN),
-            ("ParaFirstLineIndent", 0),
-            ("ParaTopMargin", 0),
-            ("ParaBottomMargin", 0),
-            ("ParaTabStops", ()),
-        ),
-    )
+    _set_props(cursor, (("ParaLeftMargin", CHAT_PARA_SIDE_MARGIN), ("ParaRightMargin", CHAT_PARA_SIDE_MARGIN), ("ParaFirstLineIndent", 0), ("ParaTopMargin", 0), ("ParaBottomMargin", 0), ("ParaTabStops", ())))
 
 
 def strip_legacy_ai_label(text: str) -> str:
@@ -238,7 +218,7 @@ def link_plain_cell_refs(html: str, sheet_names: Collection[str]) -> str:
     pos = 0
     skip_depth = 0
     for tag_match in _AUTOLINK_TAG_RE.finditer(html):
-        segment = html[pos:tag_match.start()]
+        segment = html[pos : tag_match.start()]
         if segment:
             out.append(segment if skip_depth else _PLAIN_CELL_REF_RE.sub(_link, segment))
         tag = tag_match.group(0)
@@ -340,7 +320,7 @@ def span_matches_message(added: str, role: str, content: str) -> bool:
             break
     if matched_label is None:
         return False
-    remainder = remainder[len(matched_label):]
+    remainder = remainder[len(matched_label) :]
 
     def _word_counts(s: str) -> Counter[str]:
         return Counter(tok.casefold() for tok in re.findall(r"\w+", s))
@@ -362,12 +342,7 @@ def _sidebar_import_html(text: str) -> str:
     would stay in the import. The Writer import wrapper stays as it is.
     """
     lowered = text.lower()
-    if (
-        "<html" in lowered
-        and "</html>" in lowered
-        and "<body" in lowered
-        and "</body>" in lowered
-    ):
+    if "<html" in lowered and "</html>" in lowered and "<body" in lowered and "</body>" in lowered:
         from plugin.writer.html_export import strip_html_boilerplate
 
         return strip_html_boilerplate(text)
@@ -393,12 +368,7 @@ def span_after(text_obj: Any, anchor: Any) -> Any:
     return imported_span(text_obj, anchor, end)
 
 
-def append_rich_text_with_span(
-    doc: Any,
-    text: str,
-    role: str = "assistant",
-    style_window: Any = None,
-) -> tuple[bool, str]:
+def append_rich_text_with_span(doc: Any, text: str, role: str = "assistant", style_window: Any = None) -> tuple[bool, str]:
     """Append one message returning ``(ok, added)``."""
     added = ""
     try:

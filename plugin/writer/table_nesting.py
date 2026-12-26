@@ -11,20 +11,12 @@ paragraph children only. Tracked deletions are hidden on read
 the write cannot clear it. Nested tables are still discovered through frame
 portions. Callers run on the UI thread: the read helper is @main_thread_only.
 """
+
 from typing import Any, Iterator, final
 
 from com.sun.star.style.BreakType import NONE as BREAK_NONE
 
-from plugin.doc.text_helpers import (
-    FAILED,
-    DeletionState,
-    get_string_without_tracked_deletions,
-    held_redlines,
-    is_text_table,
-    iter_elements,
-    iter_portions,
-    redline_endpoints,
-)
+from plugin.doc.text_helpers import FAILED, DeletionState, get_string_without_tracked_deletions, held_redlines, is_text_table, iter_elements, iter_portions, redline_endpoints
 from plugin.framework.errors import ToolExecutionError, uno_read
 from plugin.framework.uno_context import create_property_value, supports_service
 from . import record_changes
@@ -275,13 +267,7 @@ def raise_if_range_hosts_nested_table(text_range: Any) -> None:
     if not hosted:
         return
 
-    raise ToolExecutionError(
-        "This range is in a table cell that contains nested table(s) %s. "
-        "Use table_set_cell for the host cell's own paragraphs, or "
-        "edit those tables by name."
-        % ", ".join(hosted),
-        code="NESTED_TABLE_IN_CELL",
-    )
+    raise ToolExecutionError("This range is in a table cell that contains nested table(s) %s. Use table_set_cell for the host cell's own paragraphs, or edit those tables by name." % ", ".join(hosted), code="NESTED_TABLE_IN_CELL")
 
 
 def cell_plain_siblings(cell: Any, state: DeletionState) -> str:

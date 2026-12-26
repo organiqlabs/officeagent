@@ -26,10 +26,7 @@ _P_TOKEN_RE = re.compile(r"^%P(\d+)%$", re.IGNORECASE)
 _HEADERS_OMIT = object()
 
 
-@deal.pre(
-    lambda ranges: ranges is None
-    or (isinstance(ranges, (list, tuple)) and len(ranges) <= DEAL_MAX_SHAPE_DIM)
-)
+@deal.pre(lambda ranges: ranges is None or (isinstance(ranges, (list, tuple)) and len(ranges) <= DEAL_MAX_SHAPE_DIM))
 def make_xl(ranges: tuple[Any, ...] | list[Any] | None) -> Any:
     """Return an Excel-shaped ``xl(ref, headers=…)`` closed over *ranges*."""
     # Avoid `ranges or ()` — CrossHair returns SymbolicBool from __bool__ on empty tuples.
@@ -37,34 +34,22 @@ def make_xl(ranges: tuple[Any, ...] | list[Any] | None) -> Any:
 
     def xl(ref: Any, headers: Any = _HEADERS_OMIT) -> Any:
         if not isinstance(ref, str):
-            raise ValueError(
-                "xl() only accepts %Pn% binding strings (e.g. '%P2%'); "
-                f"got {type(ref).__name__}"
-            )
+            raise ValueError(f"xl() only accepts %Pn% binding strings (e.g. '%P2%'); got {type(ref).__name__}")
         m = _P_TOKEN_RE.match(ref.strip())
         if not m:
-            raise ValueError(
-                "xl() only resolves formula bindings like '%P2%'; "
-                f"got {ref!r} (no live sheet reads)"
-            )
+            raise ValueError(f"xl() only resolves formula bindings like '%P2%'; got {ref!r} (no live sheet reads)")
         ref_num = int(m.group(1))
         # %P2% is the first binding (%P1% is reserved / formula).
         idx = ref_num - 2
         if idx < 0 or idx >= len(bound):
-            raise ValueError(
-                f"xl({ref!r}) has no matching data binding "
-                f"(ref {ref_num}, have {len(bound)} ranges)"
-            )
+            raise ValueError(f"xl({ref!r}) has no matching data binding (ref {ref_num}, have {len(bound)} ranges)")
         rng = bound[idx]
         if headers is _HEADERS_OMIT:
             return rng
         if headers is not True and headers is not False:
             raise ValueError(f"xl() headers must be True or False; got {headers!r}")
         if not isinstance(rng, CalcRange):
-            raise ValueError(
-                f"xl({ref!r}, headers={headers!r}) requires a CalcRange binding; "
-                f"got {type(rng).__name__}"
-            )
+            raise ValueError(f"xl({ref!r}, headers={headers!r}) requires a CalcRange binding; got {type(rng).__name__}")
         return rng.to_pandas(header_row=0 if headers else None)
 
     return xl

@@ -55,15 +55,9 @@ from plugin.framework.constants import SCRIPT_ORIGIN_DOCUMENT, SCRIPT_ORIGIN_USE
 from plugin.framework.i18n import _
 from plugin.framework.uno_bootstrap import register_alias_importer
 import plugin.scripting.writeragent_api as writeragent_api
-from plugin.scripting.domain_registry import (
-    parse_picker_display_name,
-)
+from plugin.scripting.domain_registry import parse_picker_display_name
 from plugin.scripting.named_scripts import script_body_hash
-from plugin.scripting.sample_scripts import (
-    SAMPLE_FILES,
-    get_sample_script_templates,
-    supports_samples_manual,
-)
+from plugin.scripting.sample_scripts import SAMPLE_FILES, get_sample_script_templates, supports_samples_manual
 from plugin.scripting.venv.sandbox_request import SandboxRequest
 from plugin.scripting.venv.venv_sandbox import run_sandboxed_code
 from tests.doc.udprops_fakes import DocWithUserDefinedProperties, UserDefinedProperties
@@ -311,42 +305,23 @@ def test_scripts_list_reports_unreadable_envelope():
     props.values[DOCUMENT_SCRIPTS_UDPROP] = raw
     doc = DocWithUserDefinedProperties(props)
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        msg = build_scripts_list_message(
-            session_doc=doc,
-            session_doc_url=None,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     assert msg["document_available"] is True
     doc_section = [s for s in msg["sections"] if s["id"] == "document"][0]
     assert doc_section["scripts"] == {}
     assert "99" in (msg.get("status_error_text") or "")
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        msg_ok = build_scripts_list_message(
-            session_doc=doc,
-            session_doc_url=None,
-            status_ok_text="All good",
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        msg_ok = build_scripts_list_message(session_doc=doc, session_doc_url=None, status_ok_text="All good")
     assert msg_ok.get("status_ok_text") == "All good"
     assert "status_error_text" not in msg_ok
 
     props_corrupt = UserDefinedProperties()
     props_corrupt.values[DOCUMENT_SCRIPTS_UDPROP] = "not-json"
     doc_corrupt = DocWithUserDefinedProperties(props_corrupt)
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        msg_corrupt = build_scripts_list_message(
-            session_doc=doc_corrupt,
-            session_doc_url=None,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        msg_corrupt = build_scripts_list_message(session_doc=doc_corrupt, session_doc_url=None)
     corrupt_section = [s for s in msg_corrupt["sections"] if s["id"] == "document"][0]
     assert corrupt_section["scripts"] == {}
     assert "unreadable" in msg_corrupt.get("status_error_text", "").lower()
@@ -404,10 +379,7 @@ def test_new_script_name_error_matches_attach_and_allows_user_init():
     assert err_attach.code == DocumentScriptErrorCode.RESERVED_NAME
     assert "workbook init" in err_attach
 
-    with (
-        patch("plugin.framework.config.get_config", return_value={}),
-        patch("plugin.framework.config.save") as mock_set,
-    ):
+    with patch("plugin.framework.config.get_config", return_value={}), patch("plugin.framework.config.save") as mock_set:
         assert save_user_script("INIT", "x = 1") is None
         mock_set.assert_called_once()
         cfg_patch = mock_set.call_args[0][0]
@@ -472,10 +444,7 @@ def test_build_xdl_script_picker_state():
     doc = DocWithUserDefinedProperties(props)
     save_document_script(doc, "DocScript", "result = 2")
     with patch("plugin.vision.vision_runner.supports_vision_manual", return_value=True):
-        items, merged, origin_map = build_xdl_script_picker_state(
-            doc,
-            {"UserScript": "result = 1"},
-        )
+        items, merged, origin_map = build_xdl_script_picker_state(doc, {"UserScript": "result = 1"})
     assert "Sample" not in items
     assert "UserScript" in items
     assert "[Doc] DocScript" in items
@@ -511,30 +480,17 @@ def test_resolve_run_script_name_config_key():
 
 def test_resolve_run_script_selection_uses_config_default():
     doc = MagicMock()
-    saved = {
-        "Hello OfficeAgent": "result = 'hello'",
-        "Prime Numbers": "result = 'gaps'",
-    }
-    with patch("plugin.framework.config.get_config", return_value="Prime Numbers"), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
-        name, code = resolve_run_script_selection(
-            doc, build_xdl_script_picker_state(doc, saved)
-        )
+    saved = {"Hello OfficeAgent": "result = 'hello'", "Prime Numbers": "result = 'gaps'"}
+    with patch("plugin.framework.config.get_config", return_value="Prime Numbers"), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
+        name, code = resolve_run_script_selection(doc, build_xdl_script_picker_state(doc, saved))
     assert name == "Prime Numbers"
     assert code == "result = 'gaps'"
 
 
 def test_resolve_run_script_selection_falls_back_to_first_name():
     saved = {"Alpha": "a = 1", "Beta": "b = 2"}
-    with patch("plugin.framework.config.get_config", return_value="Missing"), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ), patch("plugin.framework.config.save") as mock_set:
-        name, code = resolve_run_script_selection(
-            None, build_xdl_script_picker_state(None, saved)
-        )
+    with patch("plugin.framework.config.get_config", return_value="Missing"), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"), patch("plugin.framework.config.save") as mock_set:
+        name, code = resolve_run_script_selection(None, build_xdl_script_picker_state(None, saved))
     assert name == "Alpha"
     assert code == "a = 1"
     mock_set.assert_called_once_with({"last_python_script_name_writer": "Alpha"})
@@ -551,9 +507,7 @@ def test_build_scripts_list_message_sections():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/test.odt")
     save_document_script(doc, "Regional", "result = 3")
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"Prime": "result = 2"} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"Prime": "result = 2"} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/test.odt")
     assert msg["document_available"] is True
     assert msg["document_stale"] is False
@@ -571,10 +525,10 @@ def test_build_scripts_list_section_order_local_doc_vision_math_units_analysis()
     doc.getURL = MagicMock(return_value="file:///tmp/test.ods")
     doc.supportsService = MagicMock(side_effect=lambda s: s == "com.sun.star.sheet.SpreadsheetDocument")
     save_document_script(doc, "SheetHelper", "result = 1")
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"MyLocal": "result = 0"} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_calc"
-    ), patch(
-        "plugin.vision.vision_runner.supports_vision_manual", return_value=True
+    with (
+        patch("plugin.framework.config.get_config", side_effect=lambda k: {"MyLocal": "result = 0"} if k == "saved_python_scripts" else ""),
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_calc"),
+        patch("plugin.vision.vision_runner.supports_vision_manual", return_value=True),
     ):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/test.ods")
     section_ids = [s["id"] for s in msg["sections"]]
@@ -584,11 +538,11 @@ def test_build_scripts_list_section_order_local_doc_vision_math_units_analysis()
 
 def test_build_scripts_list_message_includes_selected_script():
     doc = MagicMock()
+
     def _cfg_selected(k):
         return {"Prime": "print('primes')"} if k == "saved_python_scripts" else "Prime"
-    with patch("plugin.framework.config.get_config", side_effect=_cfg_selected) as mock_get, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"
-    ) as mock_key:
+
+    with patch("plugin.framework.config.get_config", side_effect=_cfg_selected) as mock_get, patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer") as mock_key:
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     mock_key.assert_called_once_with(doc)
     mock_get.assert_any_call("last_python_script_name_writer")
@@ -597,10 +551,7 @@ def test_build_scripts_list_message_includes_selected_script():
 
 def test_build_scripts_list_message_includes_selected_script_name_when_empty():
     doc = MagicMock()
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"Alpha": "a = 1"} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"Alpha": "a = 1"} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     assert msg["selected_script_name"] == "[Samples] Penguin E-Bike"
 
@@ -610,9 +561,7 @@ def test_build_scripts_list_message_stale_when_url_changes():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/other.odt")
     save_document_script(doc, "A", "x")
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/original.odt")
     assert msg["document_stale"] is True
     sections = {s["id"]: s["scripts"] for s in msg["sections"]}
@@ -624,10 +573,7 @@ def test_build_scripts_list_untitled_save_is_not_stale():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/saved.odt")
     save_document_script(doc, "A", "x")
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url="")
     assert msg["document_stale"] is False
     sections = {s["id"]: s["scripts"] for s in msg["sections"]}
@@ -636,11 +582,7 @@ def test_build_scripts_list_untitled_save_is_not_stale():
 
 def test_build_scripts_list_includes_analysis_section_for_calc():
     doc = MagicMock()
-    with patch("plugin.framework.config.get_config", return_value={}), patch(
-        "plugin.framework.doc_type.is_calc", return_value=True
-    ), patch(
-        "plugin.scripting.document_scripts.is_calc", return_value=True
-    ):
+    with patch("plugin.framework.config.get_config", return_value={}), patch("plugin.framework.doc_type.is_calc", return_value=True), patch("plugin.scripting.document_scripts.is_calc", return_value=True):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     section_ids = [s["id"] for s in msg["sections"]]
     assert "analysis" in section_ids
@@ -657,9 +599,7 @@ def test_resolve_analysis_script_picker_entry():
 
 def test_build_scripts_list_includes_vision_section_for_writer():
     doc = MagicMock()
-    with patch("plugin.framework.config.get_config", return_value={}), patch(
-        "plugin.vision.vision_runner.supports_vision_manual", return_value=True
-    ):
+    with patch("plugin.framework.config.get_config", return_value={}), patch("plugin.vision.vision_runner.supports_vision_manual", return_value=True):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     section_ids = [s["id"] for s in msg["sections"]]
     assert "vision" in section_ids
@@ -670,11 +610,7 @@ def test_build_scripts_list_includes_vision_section_for_writer():
 
 def test_build_scripts_list_includes_vision_section_for_calc():
     doc = MagicMock()
-    with patch("plugin.framework.config.get_config", return_value={}), patch(
-        "plugin.scripting.document_scripts.is_calc", return_value=True
-    ), patch("plugin.scripting.document_scripts.is_writer", return_value=False), patch(
-        "plugin.vision.vision_runner.supports_vision_manual", return_value=True
-    ):
+    with patch("plugin.framework.config.get_config", return_value={}), patch("plugin.scripting.document_scripts.is_calc", return_value=True), patch("plugin.scripting.document_scripts.is_writer", return_value=False), patch("plugin.vision.vision_runner.supports_vision_manual", return_value=True):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     section_ids = [s["id"] for s in msg["sections"]]
     assert "vision" in section_ids
@@ -684,11 +620,13 @@ def test_build_scripts_list_includes_vision_section_for_calc():
 
 def test_build_scripts_list_excludes_vision_section_for_draw():
     doc = MagicMock()
-    with patch("plugin.framework.config.get_config", return_value={}), patch(
-        "plugin.scripting.document_scripts.is_draw", return_value=True
-    ), patch("plugin.scripting.document_scripts.is_calc", return_value=False), patch(
-        "plugin.scripting.document_scripts.is_writer", return_value=False
-    ), patch("plugin.vision.vision_runner.supports_vision_manual", return_value=False):
+    with (
+        patch("plugin.framework.config.get_config", return_value={}),
+        patch("plugin.scripting.document_scripts.is_draw", return_value=True),
+        patch("plugin.scripting.document_scripts.is_calc", return_value=False),
+        patch("plugin.scripting.document_scripts.is_writer", return_value=False),
+        patch("plugin.vision.vision_runner.supports_vision_manual", return_value=False),
+    ):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
     section_ids = [s["id"] for s in msg["sections"]]
     assert "vision" not in section_ids
@@ -730,9 +668,7 @@ def test_build_xdl_script_picker_excludes_text_analytics_for_writer():
 
 def test_save_and_delete_user_script():
     store = {"Mine": "a = 1"}
-    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else None), patch(
-        "plugin.framework.config.save"
-    ) as mock_set:
+    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else None), patch("plugin.framework.config.save") as mock_set:
         save_user_script("New", "b = 2")
         mock_set.assert_called_with({"saved_python_scripts": {"Mine": "a = 1", "New": "b = 2"}})
         store["New"] = "b = 2"
@@ -766,40 +702,21 @@ def test_handle_editor_script_message_export_and_import(tmp_path):
     dest = tmp_path / "mine.py"
     src = tmp_path / "Other.py"
     src.write_text("z = 3", encoding="utf-8")
-    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else "Mine"), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
+    with (
+        patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else "Mine"),
+        patch("plugin.framework.config.save") as mock_set,
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"),
     ):
-        assert handle_editor_script_message(
-            "export_script",
-            {"name": "Mine", "origin": "user", "path": str(dest)},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("export_script", {"name": "Mine", "origin": "user", "path": str(dest)}, session_doc=None, session_doc_url=None, send=sent.append)
         assert dest.read_text(encoding="utf-8") == "a = 1"
         assert sent[-1]["status_ok_text"]
 
         sent.clear()
-        assert handle_editor_script_message(
-            "export_script",
-            {"name": "[Doc] Report", "origin": "document", "path": str(tmp_path / "doc.py")},
-            session_doc=MagicMock(),
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("export_script", {"name": "[Doc] Report", "origin": "document", "path": str(tmp_path / "doc.py")}, session_doc=MagicMock(), session_doc_url=None, send=sent.append)
         assert "Only My Scripts" in sent[-1]["status_error_text"]
 
         sent.clear()
-        assert handle_editor_script_message(
-            "import_script",
-            {"path": str(src)},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("import_script", {"path": str(src)}, session_doc=None, session_doc_url=None, send=sent.append)
         mock_set.assert_any_call({"saved_python_scripts": {"Mine": "a = 1", "Other": "z = 3"}})
         mock_set.assert_any_call({"last_python_script_name_writer": "Other"})
         assert sent[-1]["status_ok_text"]
@@ -814,32 +731,19 @@ def test_handle_editor_script_message_unknown_kind():
 def test_handle_editor_script_message_save_user_and_empty_name():
     sent: list = []
     store = {"Mine": "a = 1"}
-    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else "Mine"), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
+    with (
+        patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else "Mine"),
+        patch("plugin.framework.config.save") as mock_set,
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"),
     ):
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "New", "code": "x = 1", "origin": "user"},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("save_script", {"name": "New", "code": "x = 1", "origin": "user"}, session_doc=None, session_doc_url=None, send=sent.append)
         mock_set.assert_any_call({"saved_python_scripts": {"Mine": "a = 1", "New": "x = 1"}})
         mock_set.assert_any_call({"last_python_script_name_writer": "New"})
         assert sent[-1]["type"] == "scripts_list"
         assert sent[-1]["status_ok_text"]
 
         sent.clear()
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "  ", "code": "x = 1"},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("save_script", {"name": "  ", "code": "x = 1"}, session_doc=None, session_doc_url=None, send=sent.append)
         assert sent[-1]["status_error_text"]
 
 
@@ -847,19 +751,8 @@ def test_handle_editor_script_message_save_document_script_updates_config():
     props = UserDefinedProperties()
     doc = DocWithUserDefinedProperties(props)
     sent: list = []
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "DocReport", "code": "y = 2", "origin": "document"},
-            session_doc=doc,
-            session_doc_url=None,
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save") as mock_set, patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
+        assert handle_editor_script_message("save_script", {"name": "DocReport", "code": "y = 2", "origin": "document"}, session_doc=doc, session_doc_url=None, send=sent.append)
         mock_set.assert_called_with({"last_python_script_name_writer": "[Doc] DocReport"})
         assert sent[-1]["type"] == "scripts_list"
         assert sent[-1]["status_ok_text"]
@@ -873,10 +766,7 @@ def test_readonly_document_every_saver_fails():
     assert set_document_scripts(doc, {"Report": "old"}) is None
     doc.isReadonly.return_value = True
 
-    config_store = {
-        "saved_python_scripts": {"Report": "keep-me"},
-        "last_python_script_name_writer": "[Doc] Report",
-    }
+    config_store = {"saved_python_scripts": {"Report": "keep-me"}, "last_python_script_name_writer": "[Doc] Report"}
 
     def _get_config(key: str, default=None):
         if key == "saved_python_scripts":
@@ -890,19 +780,10 @@ def test_readonly_document_every_saver_fails():
     with (
         patch("plugin.framework.config.get_config", side_effect=_get_config),
         patch("plugin.framework.config.save", side_effect=_save),
-        patch(
-            "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-            return_value="last_python_script_name_writer",
-        ),
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"),
         patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
     ):
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "[Doc] Report", "code": "e1", "origin": "document"},
-            session_doc=doc,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("save_script", {"name": "[Doc] Report", "code": "e1", "origin": "document"}, session_doc=doc, session_doc_url=None, send=sent.append)
         msg = sent[-1]
         readonly_sentence = "Document is read-only or properties cannot be written."
         assert msg["status_error_text"] == readonly_sentence
@@ -931,10 +812,7 @@ def test_save_script_to_origin_routes_by_origin():
     def _save(patch_dict, *, event_key=None):
         store.update(patch_dict)
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=_get_config),
-        patch("plugin.framework.config.save", side_effect=_save),
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=_get_config), patch("plugin.framework.config.save", side_effect=_save):
         assert save_script_to_origin(doc, "doc_s", SCRIPT_ORIGIN_DOCUMENT, "x = 1") is None
         assert get_document_scripts(doc) == {"doc_s": "x = 1"}
 
@@ -965,13 +843,7 @@ def test_picker_delete_document_script_success_text():
     assert set_document_scripts(doc, {"A": "x"}) is None
 
     sent: list = []
-    assert handle_editor_script_message(
-        "delete_script",
-        {"name": "[Doc] A", "origin": "document"},
-        session_doc=doc,
-        session_doc_url=None,
-        send=sent.append,
-    )
+    assert handle_editor_script_message("delete_script", {"name": "[Doc] A", "origin": "document"}, session_doc=doc, session_doc_url=None, send=sent.append)
     assert sent[-1]["type"] == "scripts_list"
     assert sent[-1].get("status_ok_text")
     assert get_document_scripts(doc) == {}
@@ -981,17 +853,8 @@ def test_attach_script_stores_display_name_as_property_key():
     props = UserDefinedProperties()
     doc = DocWithUserDefinedProperties(props)
     sent: list = []
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "[Doc] Regional", "code": "doc-code", "origin": "document"},
-            session_doc=doc,
-            session_doc_url=None,
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
+        assert handle_editor_script_message("save_script", {"name": "[Doc] Regional", "code": "doc-code", "origin": "document"}, session_doc=doc, session_doc_url=None, send=sent.append)
     stored = get_document_scripts(doc)
     assert stored["Regional"] == "doc-code"
     assert "[Doc] Regional" not in stored
@@ -1003,23 +866,12 @@ def test_handle_editor_script_message_disposed_document_returns_list_error():
     from plugin.framework.errors import DocumentDisposedError
 
     sent: list = []
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ), patch(
-        "plugin.scripting.document_scripts.save_document_script",
-        side_effect=DocumentDisposedError("gone"),
+    with (
+        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"),
+        patch("plugin.scripting.document_scripts.save_document_script", side_effect=DocumentDisposedError("gone")),
     ):
-        assert (
-            handle_editor_script_message(
-                "save_script",
-                {"name": "A", "code": "x = 1", "origin": "document"},
-                session_doc=MagicMock(),
-                session_doc_url="",
-                send=sent.append,
-            )
-            is True
-        )
+        assert handle_editor_script_message("save_script", {"name": "A", "code": "x = 1", "origin": "document"}, session_doc=MagicMock(), session_doc_url="", send=sent.append) is True
     assert sent[-1]["type"] == "scripts_list"
     assert "closed" in sent[-1]["status_error_text"].lower()
 
@@ -1043,35 +895,17 @@ def test_handle_editor_script_message_raw_disposed_on_save_returns_list_error():
     sent: list = []
     with (
         patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch(
-            "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-            return_value="last_python_script_name_writer",
-        ),
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"),
         patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
     ):
-        assert (
-            handle_editor_script_message(
-                "save_script",
-                {"name": "A", "code": "x = 1", "origin": "document"},
-                session_doc=doc,
-                session_doc_url="",
-                send=sent.append,
-            )
-            is True
-        )
+        assert handle_editor_script_message("save_script", {"name": "A", "code": "x = 1", "origin": "document"}, session_doc=doc, session_doc_url="", send=sent.append) is True
     assert sent[-1]["type"] == "scripts_list"
     assert "closed" in sent[-1]["status_error_text"].lower()
 
 
 def test_scripts_list_without_session_doc_is_not_writable():
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        msg = build_scripts_list_message(
-            session_doc=None,
-            session_doc_url=None,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        msg = build_scripts_list_message(session_doc=None, session_doc_url=None)
     assert msg["document_available"] is False
     assert msg["document_readonly"] is True
     assert msg["document_stale"] is False
@@ -1079,36 +913,16 @@ def test_scripts_list_without_session_doc_is_not_writable():
     assert doc_section["scripts"] == {}
 
     sent: list = []
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.scripting.document_scripts.save_document_script") as mock_save,
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        handle_editor_script_message(
-            "save_script",
-            {"name": "A", "code": "x", "origin": "document"},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.save_document_script") as mock_save, patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        handle_editor_script_message("save_script", {"name": "A", "code": "x", "origin": "document"}, session_doc=None, session_doc_url=None, send=sent.append)
     assert "No document is open" in sent[-1]["status_error_text"]
     mock_save.assert_not_called()
 
 
 def test_save_script_reserved_prefix_is_status_error():
     sent: list = []
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.framework.config.save") as mock_set,
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", ()),
-    ):
-        handled = handle_editor_script_message(
-            "save_script",
-            {"name": "[Doc] foo", "code": "print(1)", "origin": "user"},
-            session_doc=None,
-            session_doc_url=None,
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save") as mock_set, patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
+        handled = handle_editor_script_message("save_script", {"name": "[Doc] foo", "code": "print(1)", "origin": "user"}, session_doc=None, session_doc_url=None, send=sent.append)
     assert handled is True
     assert "reserved prefix" in sent[-1]["status_error_text"]
     for call in mock_set.call_args_list:
@@ -1142,13 +956,7 @@ def test_second_disposal_sends_user_scripts():
         patch("plugin.scripting.document_scripts.save_document_script", side_effect=DocumentDisposedError("gone")),
         patch("plugin.scripting.document_scripts.build_scripts_list_message", side_effect=DocumentDisposedError("gone again")),
     ):
-        handled = handle_editor_script_message(
-            "save_script",
-            {"name": "A", "code": "x = 1", "origin": "document"},
-            session_doc=MagicMock(),
-            session_doc_url="",
-            send=sent.append,
-        )
+        handled = handle_editor_script_message("save_script", {"name": "A", "code": "x = 1", "origin": "document"}, session_doc=MagicMock(), session_doc_url="", send=sent.append)
     assert handled is True
     assert len(sent) == 1
     user_sec = [s for s in sent[0]["sections"] if s["id"] == "user"][0]
@@ -1158,42 +966,21 @@ def test_second_disposal_sends_user_scripts():
 def test_builtin_origin_delete_does_not_touch_user_scripts():
     sent: list[dict] = []
     with patch("plugin.scripting.document_scripts.delete_user_script") as mock_del:
-        handle_editor_script_message(
-            "delete_script",
-            {"name": "Plot", "origin": "viz"},
-            session_doc=MagicMock(),
-            session_doc_url="file:///a",
-            send=sent.append,
-        )
+        handle_editor_script_message("delete_script", {"name": "Plot", "origin": "viz"}, session_doc=MagicMock(), session_doc_url="file:///a", send=sent.append)
     mock_del.assert_not_called()
     assert sent[-1]["status_error_text"]
 
 
 def test_stale_document_save_does_not_write():
     sent: list[dict] = []
-    with (
-        patch("plugin.scripting.document_scripts.document_scripts_identity", return_value="file:///other"),
-        patch("plugin.scripting.document_scripts.save_document_script") as mock_save,
-    ):
-        handle_editor_script_message(
-            "save_script",
-            {"name": "A", "code": "x = 1", "origin": "document"},
-            session_doc=MagicMock(),
-            session_doc_url="file:///original",
-            send=sent.append,
-        )
+    with patch("plugin.scripting.document_scripts.document_scripts_identity", return_value="file:///other"), patch("plugin.scripting.document_scripts.save_document_script") as mock_save:
+        handle_editor_script_message("save_script", {"name": "A", "code": "x = 1", "origin": "document"}, session_doc=MagicMock(), session_doc_url="file:///original", send=sent.append)
     mock_save.assert_not_called()
     assert sent[-1]["status_error_text"]
 
 
 def test_init_script_omitted_from_picker():
-    with patch(
-        "plugin.scripting.document_scripts.get_document_scripts",
-        return_value={"INIT": "x = 1", "Hello": "y = 1"},
-    ), patch(
-        "plugin.scripting.domain_registry.PICKER_WIRING",
-        (),
-    ):
+    with patch("plugin.scripting.document_scripts.get_document_scripts", return_value={"INIT": "x = 1", "Hello": "y = 1"}), patch("plugin.scripting.domain_registry.PICKER_WIRING", ()):
         items, merged, _origins = build_xdl_script_picker_state(MagicMock(), {})
     assert document_script_display_name("Hello") in items
     assert document_script_display_name("INIT") not in items
@@ -1206,10 +993,7 @@ def test_document_script_reopen_after_select_and_save_uses_display_key():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/test.odt")
     save_document_script(doc, "Regional", "doc-code")
-    config: dict[str, object] = {
-        "saved_python_scripts": {"Regional": "user-code"},
-        "last_python_script_name_writer": "",
-    }
+    config: dict[str, object] = {"saved_python_scripts": {"Regional": "user-code"}, "last_python_script_name_writer": ""}
 
     def _get_config(key: str):
         value = config.get(key)
@@ -1218,12 +1002,7 @@ def test_document_script_reopen_after_select_and_save_uses_display_key():
     def _save(patch_dict: dict) -> None:
         config.update(patch_dict)
 
-    with patch("plugin.framework.config.get_config", side_effect=_get_config), patch(
-        "plugin.framework.config.save", side_effect=_save
-    ), patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_writer",
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=_get_config), patch("plugin.framework.config.save", side_effect=_save), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         listed = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/test.odt")
         sections = {section["id"]: section["scripts"] for section in listed["sections"]}
         assert sections["user"]["Regional"] == "user-code"
@@ -1231,25 +1010,13 @@ def test_document_script_reopen_after_select_and_save_uses_display_key():
         assert "Regional" not in sections["document"]
 
         sent: list[dict] = []
-        assert handle_editor_script_message(
-            "select_script",
-            {"name": "[Doc] Regional"},
-            session_doc=doc,
-            session_doc_url="file:///tmp/test.odt",
-            send=sent.append,
-        )
+        assert handle_editor_script_message("select_script", {"name": "[Doc] Regional"}, session_doc=doc, session_doc_url="file:///tmp/test.odt", send=sent.append)
         reopened = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/test.odt")
         assert reopened["selected_script_name"] == "[Doc] Regional"
         re_sections = {section["id"]: section["scripts"] for section in reopened["sections"]}
         assert re_sections["document"][reopened["selected_script_name"]] == "doc-code"
 
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "[Doc] Regional", "code": "doc-new", "origin": "document"},
-            session_doc=doc,
-            session_doc_url="file:///tmp/test.odt",
-            send=sent.append,
-        )
+        assert handle_editor_script_message("save_script", {"name": "[Doc] Regional", "code": "doc-new", "origin": "document"}, session_doc=doc, session_doc_url="file:///tmp/test.odt", send=sent.append)
     stored = get_document_scripts(doc)
     assert stored["Regional"] == "doc-new"
     assert "[Doc] Regional" not in stored
@@ -1266,13 +1033,7 @@ def test_scripts_list_keys_document_by_display_name_and_user_by_raw_name():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/test.odt")
     save_document_script(doc, "Regional", "result = 3")
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {"Regional": "user-code"} if k == "saved_python_scripts" else ""),
-        patch(
-            "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-            return_value="last_python_script_name_writer",
-        ),
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"Regional": "user-code"} if k == "saved_python_scripts" else ""), patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_writer"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/test.odt")
     by_id = {section["id"]: section["scripts"] for section in msg["sections"]}
     assert "Regional" not in by_id["document"]
@@ -1348,21 +1109,13 @@ def test_build_scripts_list_message_loads_once_when_the_document_is_current():
         patch("plugin.scripting.document_scripts._load_document_script_map", side_effect=counting_load),
         patch("plugin.scripting.document_scripts.domain_template_entries", side_effect=counting_domain),
     ):
-        msg = build_scripts_list_message(
-            session_doc=doc,
-            session_doc_url=None,
-        )
+        msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
 
     assert load_counts == 1
     assert domain_counts == 1
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.framework.config.save"),
-    ):
-        expected_selected, _ = resolve_run_script_selection(
-            doc, build_xdl_script_picker_state(doc, get_user_scripts())
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save"):
+        expected_selected, _ = resolve_run_script_selection(doc, build_xdl_script_picker_state(doc, get_user_scripts()))
 
     assert msg["selected_script_name"] == expected_selected
 
@@ -1379,15 +1132,8 @@ def test_stale_list_selection_ignores_templates_of_the_stale_document():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/current.odt")
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
-        patch("plugin.framework.config.save") as mock_set_config,
-        patch("plugin.scripting.domain_registry.PICKER_WIRING", (domain,)),
-    ):
-        msg = build_scripts_list_message(
-            session_doc=doc,
-            session_doc_url="file:///tmp/stale.odt",
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save") as mock_set_config, patch("plugin.scripting.domain_registry.PICKER_WIRING", (domain,)):
+        msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/stale.odt")
 
     assert any(s["id"] == "viz" for s in msg["sections"])
     assert msg["selected_script_name"] == ""
@@ -1400,17 +1146,13 @@ def test_build_scripts_list_message_stale_doc_does_not_select_doc_script():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/opened.ods")
     save_document_script(doc, "SecretDocScript", "secret = 1")
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {"UserScript": "x = 1"} if k == "saved_python_scripts" else "[Doc] SecretDocScript"), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_calc",
+    with (
+        patch("plugin.framework.config.get_config", side_effect=lambda k: {"UserScript": "x = 1"} if k == "saved_python_scripts" else "[Doc] SecretDocScript"),
+        patch("plugin.framework.config.save") as mock_set,
+        patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_calc"),
     ):
         # session_doc_url is different from doc.getURL(), marking document_stale = True
-        msg = build_scripts_list_message(
-            session_doc=doc,
-            session_doc_url="file:///tmp/other.ods",
-        )
+        msg = build_scripts_list_message(session_doc=doc, session_doc_url="file:///tmp/other.ods")
     assert msg["document_stale"] is True
     assert msg["selected_script_name"] != "[Doc] SecretDocScript"
     assert not msg["selected_script_name"].startswith("[Doc] ")
@@ -1425,19 +1167,8 @@ def test_save_script_reserved_name_init_does_not_fallback_to_my_scripts():
     doc = DocWithUserDefinedProperties(props)
     doc.getURL = MagicMock(return_value="file:///tmp/doc.ods")
     sent: list = []
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_calc",
-    ):
-        handled = handle_editor_script_message(
-            "save_script",
-            {"name": "INIT", "code": "malicious = 1", "origin": "document"},
-            session_doc=doc,
-            session_doc_url="file:///tmp/doc.ods",
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save") as mock_set, patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_calc"):
+        handled = handle_editor_script_message("save_script", {"name": "INIT", "code": "malicious = 1", "origin": "document"}, session_doc=doc, session_doc_url="file:///tmp/doc.ods", send=sent.append)
     assert handled is True
     assert len(sent) == 1
     assert "status_ok_text" not in sent[0]
@@ -1454,19 +1185,8 @@ def test_save_script_too_large_does_not_fallback_to_my_scripts():
     doc.getURL = MagicMock(return_value="file:///tmp/doc.ods")
     sent: list = []
     huge_code = "x = 1\n" * 200_000
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.framework.config.save"
-    ) as mock_set, patch(
-        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
-        return_value="last_python_script_name_calc",
-    ):
-        handled = handle_editor_script_message(
-            "save_script",
-            {"name": "TooLarge", "code": huge_code, "origin": "document"},
-            session_doc=doc,
-            session_doc_url="file:///tmp/doc.ods",
-            send=sent.append,
-        )
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save") as mock_set, patch("plugin.scripting.document_scripts.resolve_run_script_name_config_key", return_value="last_python_script_name_calc"):
+        handled = handle_editor_script_message("save_script", {"name": "TooLarge", "code": huge_code, "origin": "document"}, session_doc=doc, session_doc_url="file:///tmp/doc.ods", send=sent.append)
     assert handled is True
     assert len(sent) == 1
     assert "status_ok_text" not in sent[0]
@@ -1487,9 +1207,7 @@ def test_delete_document_script_missing_returns_error_and_does_not_write():
 
 def test_delete_user_script_missing_returns_error_and_does_not_write():
     """Bug 4: deleting a missing user script returns an error and does not rewrite config."""
-    with patch("plugin.framework.config.get_config", return_value={}), patch(
-        "plugin.framework.config.save"
-    ) as mock_set:
+    with patch("plugin.framework.config.get_config", return_value={}), patch("plugin.framework.config.save") as mock_set:
         err = delete_user_script("NonExistent")
     assert err is not None
     assert err.code == DocumentScriptErrorCode.NOT_FOUND
@@ -1504,26 +1222,14 @@ def test_picker_delete_missing_script_returns_error():
 
     # Document delete missing
     sent_doc: list = []
-    handle_editor_script_message(
-        "delete_script",
-        {"name": "NonExistentDoc", "origin": "document"},
-        session_doc=doc,
-        session_doc_url="file:///tmp/doc.ods",
-        send=sent_doc.append,
-    )
+    handle_editor_script_message("delete_script", {"name": "NonExistentDoc", "origin": "document"}, session_doc=doc, session_doc_url="file:///tmp/doc.ods", send=sent_doc.append)
     assert "status_ok_text" not in sent_doc[-1]
     assert sent_doc[-1].get("status_error_text")
 
     # User delete missing
     sent_user: list = []
     with patch("plugin.framework.config.get_config", return_value={}):
-        handle_editor_script_message(
-            "delete_script",
-            {"name": "NonExistentUser", "origin": "user"},
-            session_doc=doc,
-            session_doc_url="file:///tmp/doc.ods",
-            send=sent_user.append,
-        )
+        handle_editor_script_message("delete_script", {"name": "NonExistentUser", "origin": "user"}, session_doc=doc, session_doc_url="file:///tmp/doc.ods", send=sent_user.append)
     assert "status_ok_text" not in sent_user[-1]
     assert "does not exist" in sent_user[-1].get("status_error_text", "")
 
@@ -1534,13 +1240,11 @@ def test_shared_save_selected_script_user_and_doc_and_builtin():
     doc = DocWithUserDefinedProperties(props)
     save_document_script(doc, "DocScript", "x = 1")
 
-    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"UserScript": "u = 1"}), patch(
-        "plugin.scripting.document_scripts.save_user_script",
-        return_value=None,
-    ) as mock_user_save, patch(
-        "plugin.scripting.document_scripts.save_document_script",
-        return_value=None,
-    ) as mock_doc_save:
+    with (
+        patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"UserScript": "u = 1"}),
+        patch("plugin.scripting.document_scripts.save_user_script", return_value=None) as mock_user_save,
+        patch("plugin.scripting.document_scripts.save_document_script", return_value=None) as mock_doc_save,
+    ):
         # Save to user script
         err = save_selected_script(doc, "UserScript", "u = 2")
         assert err is None
@@ -1573,10 +1277,7 @@ def test_save_selected_script_builtin_skips_closed_document():
     from plugin.framework.errors import DocumentDisposedError
 
     doc = object()
-    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={}), patch(
-        "plugin.scripting.document_scripts.get_document_property",
-        side_effect=DocumentDisposedError("gone"),
-    ):
+    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={}), patch("plugin.scripting.document_scripts.get_document_property", side_effect=DocumentDisposedError("gone")):
         assert save_selected_script(doc, "[Vision] extract_text", "x", allow_builtin_skip=True) is None
         assert save_selected_script(doc, "[Vision] extract_text", "x", allow_builtin_skip=False) == read_only_helper_message()
         with pytest.raises(DocumentDisposedError):
@@ -1590,27 +1291,14 @@ def _mock_doc_for_service(service_name: str) -> MagicMock:
     return doc
 
 
-@pytest.mark.parametrize(
-    "service_name",
-    [
-        "com.sun.star.text.TextDocument",
-        "com.sun.star.sheet.SpreadsheetDocument",
-        "com.sun.star.drawing.DrawingDocument",
-        "com.sun.star.presentation.PresentationDocument",
-    ],
-)
+@pytest.mark.parametrize("service_name", ["com.sun.star.text.TextDocument", "com.sun.star.sheet.SpreadsheetDocument", "com.sun.star.drawing.DrawingDocument", "com.sun.star.presentation.PresentationDocument"])
 def test_build_scripts_list_includes_samples_section_and_matches_disk(service_name: str):
     repo_root = Path(__file__).resolve().parents[2]
     samples_dir = repo_root / "plugin" / "scripting" / "samples"
-    expected_bodies = {
-        f"[Samples] {display_name}": (samples_dir / filename).read_text(encoding="utf-8")
-        for display_name, filename in SAMPLE_FILES
-    }
+    expected_bodies = {f"[Samples] {display_name}": (samples_dir / filename).read_text(encoding="utf-8") for display_name, filename in SAMPLE_FILES}
 
     doc = _mock_doc_for_service(service_name)
-    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch(
-        "plugin.framework.config.save"
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save"):
         msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
         items, merged, origin_map = build_xdl_script_picker_state(doc, {})
 
@@ -1641,13 +1329,7 @@ def test_save_sample_roundtrip_and_domain_helper_readonly(tmp_path: Path):
         patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""),
         patch("plugin.framework.config.save") as mock_cfg_save,
     ):
-        assert handle_editor_script_message(
-            "save_script",
-            {"name": "[Samples] LowPolySunset", "origin": "samples", "code": "edited_sunset = 1"},
-            session_doc=doc,
-            session_doc_url=None,
-            send=sent.append,
-        )
+        assert handle_editor_script_message("save_script", {"name": "[Samples] LowPolySunset", "origin": "samples", "code": "edited_sunset = 1"}, session_doc=doc, session_doc_url=None, send=sent.append)
         assert (samples_copy / "low_poly_sunset.py").read_text(encoding="utf-8") == "edited_sunset = 1"
         assert sent[-1]["status_ok_text"]
         sections = cast("list[dict[str, Any]]", sent[-1]["sections"])
@@ -1657,13 +1339,7 @@ def test_save_sample_roundtrip_and_domain_helper_readonly(tmp_path: Path):
 
         # Generated domain helpers stay read-only and write no files.
         with patch("plugin.framework.config.atomic_write_text") as mock_write:
-            assert handle_editor_script_message(
-                "save_script",
-                {"name": "[Math] solve_equation", "origin": "math", "code": "edited_math = 2"},
-                session_doc=doc,
-                session_doc_url=None,
-                send=sent.append,
-            )
+            assert handle_editor_script_message("save_script", {"name": "[Math] solve_equation", "origin": "math", "code": "edited_math = 2"}, session_doc=doc, session_doc_url=None, send=sent.append)
             mock_write.assert_not_called()
         assert sent[-1]["status_error_text"] == read_only_helper_message()
 
@@ -1685,10 +1361,7 @@ def test_save_sample_script_preserves_original_on_replace_failure(tmp_path: Path
     target = tmp_path / "low_poly_sunset.py"
     target.write_text("ORIGINAL", encoding="utf-8")
 
-    with (
-        patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(tmp_path)),
-        patch("plugin.framework.config.os.replace", side_effect=OSError("disk full")),
-    ):
+    with patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(tmp_path)), patch("plugin.framework.config.os.replace", side_effect=OSError("disk full")):
         err = save_sample_script("LowPolySunset", "new text")
 
     assert isinstance(err, DocumentScriptError)
@@ -1700,15 +1373,9 @@ def test_save_sample_script_preserves_original_on_replace_failure(tmp_path: Path
 def test_samples_section_excluded_for_none_and_librepy():
     assert supports_samples_manual(None) is False
 
-    for service_name in (
-        "com.sun.star.text.TextDocument",
-        "com.sun.star.sheet.SpreadsheetDocument",
-        "com.sun.star.drawing.DrawingDocument",
-    ):
+    for service_name in ("com.sun.star.text.TextDocument", "com.sun.star.sheet.SpreadsheetDocument", "com.sun.star.drawing.DrawingDocument"):
         doc = _mock_doc_for_service(service_name)
-        with patch("plugin.scripting.host_tool_call.writeragent_api_module", return_value=None), patch(
-            "plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""
-        ), patch("plugin.framework.config.save"):
+        with patch("plugin.scripting.host_tool_call.writeragent_api_module", return_value=None), patch("plugin.framework.config.get_config", side_effect=lambda k: {} if k == "saved_python_scripts" else ""), patch("plugin.framework.config.save"):
             assert supports_samples_manual(doc) is False
             msg = build_scripts_list_message(session_doc=doc, session_doc_url=None)
         assert all(s["id"] != "samples" for s in msg["sections"])
@@ -1716,22 +1383,13 @@ def test_samples_section_excluded_for_none_and_librepy():
 
 @pytest.mark.parametrize(
     ("service_name", "expected_default"),
-    [
-        ("com.sun.star.text.TextDocument", "[Samples] Penguin E-Bike"),
-        ("com.sun.star.sheet.SpreadsheetDocument", "[Samples] LowPolySunset"),
-        ("com.sun.star.drawing.DrawingDocument", "[Samples] LowPolySunset"),
-        ("com.sun.star.presentation.PresentationDocument", "[Samples] LowPolySunset"),
-    ],
+    [("com.sun.star.text.TextDocument", "[Samples] Penguin E-Bike"), ("com.sun.star.sheet.SpreadsheetDocument", "[Samples] LowPolySunset"), ("com.sun.star.drawing.DrawingDocument", "[Samples] LowPolySunset"), ("com.sun.star.presentation.PresentationDocument", "[Samples] LowPolySunset")],
 )
 def test_resolve_run_script_selection_first_run_default_by_doc_type(service_name: str, expected_default: str):
     doc = _mock_doc_for_service(service_name)
     saved = {"Alpha": "a = 1"}
-    with patch("plugin.framework.config.get_config", return_value=""), patch(
-        "plugin.framework.config.save"
-    ) as mock_save:
-        name, code = resolve_run_script_selection(
-            doc, build_xdl_script_picker_state(doc, saved)
-        )
+    with patch("plugin.framework.config.get_config", return_value=""), patch("plugin.framework.config.save") as mock_save:
+        name, code = resolve_run_script_selection(doc, build_xdl_script_picker_state(doc, saved))
     assert name == expected_default
     assert code == get_sample_script_templates()[expected_default.removeprefix("[Samples] ")]
     mock_save.assert_called_once()
@@ -1749,9 +1407,7 @@ def test_resolve_run_script_selection_saved_wins_and_missing_falls_back_to_defau
 
     calc_doc = _mock_doc_for_service("com.sun.star.sheet.SpreadsheetDocument")
     calc_picker_state = build_xdl_script_picker_state(calc_doc, saved)
-    with patch("plugin.framework.config.get_config", return_value="Missing"), patch(
-        "plugin.framework.config.save"
-    ) as mock_save:
+    with patch("plugin.framework.config.get_config", return_value="Missing"), patch("plugin.framework.config.save") as mock_save:
         name, code = resolve_run_script_selection(calc_doc, calc_picker_state)
     assert name == "[Samples] LowPolySunset"
     assert code == get_sample_script_templates()["LowPolySunset"]
@@ -1987,10 +1643,7 @@ def test_low_poly_sunset_draws_all_layers_and_groups():
 def test_missing_sample_files_skipped_and_handled_in_save_selected_script(tmp_path: Path):
     empty_samples = tmp_path / "missing_samples"
     doc = _mock_doc_for_service("com.sun.star.text.TextDocument")
-    with (
-        patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(empty_samples)),
-        patch("plugin.framework.config.get_config", return_value={}),
-    ):
+    with patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(empty_samples)), patch("plugin.framework.config.get_config", return_value={}):
         assert get_sample_script_templates() == {}
         assert save_selected_script(doc, "[Samples] Penguin E-Bike", "x = 1", allow_builtin_skip=True, only_if_changed=True) is None
         err = save_selected_script(doc, "[Samples] Penguin E-Bike", "x = 1", allow_builtin_skip=False)
@@ -1999,10 +1652,7 @@ def test_missing_sample_files_skipped_and_handled_in_save_selected_script(tmp_pa
 
 
 def test_save_user_script_strips_and_validates_reserved_or_empty_names():
-    with (
-        patch("plugin.scripting.document_scripts.get_user_scripts", return_value={}),
-        patch("plugin.framework.config.save") as mock_save,
-    ):
+    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={}), patch("plugin.framework.config.save") as mock_save:
         for bad_name in ("", "   ", " [Doc] foo", "[Samples] bar"):
             err = save_user_script(bad_name, "x = 1")
             assert isinstance(err, DocumentScriptError)
@@ -2014,39 +1664,21 @@ def test_save_user_script_strips_and_validates_reserved_or_empty_names():
 
 
 def test_host_list_omits_workbook_init_script():
-    listed = host_list_named_python_scripts(
-        user_scripts={"Mine": "a = 1"},
-        document_scripts={"INIT": "b = 1", "Init": "c = 1", "Hello": "d = 1"},
-    )
+    listed = host_list_named_python_scripts(user_scripts={"Mine": "a = 1"}, document_scripts={"INIT": "b = 1", "Init": "c = 1", "Hello": "d = 1"})
     assert listed["document"] == ["Hello"]
     with pytest.raises(RuntimeError, match="INIT"):
-        host_get_named_python_script(
-            name="INIT",
-            origin="document",
-            known_hash=None,
-            user_scripts={},
-            document_scripts={"INIT": "b = 1"},
-        )
+        host_get_named_python_script(name="INIT", origin="document", known_hash=None, user_scripts={}, document_scripts={"INIT": "b = 1"})
 
 
 def test_host_get_named_python_script_hash_short_circuit():
     code = "def add(a, b):\n    return a + b\n"
     digest = script_body_hash(code)
-    out = host_get_named_python_script(
-        name="Helpers",
-        origin=SCRIPT_ORIGIN_USER,
-        known_hash=digest,
-        user_scripts={"Helpers": code},
-        document_scripts={},
-    )
+    out = host_get_named_python_script(name="Helpers", origin=SCRIPT_ORIGIN_USER, known_hash=digest, user_scripts={"Helpers": code}, document_scripts={})
     assert out["unchanged"] is True
     assert "code" not in out
 
 
 def test_host_list_named_python_scripts_splits_origins():
-    listing = host_list_named_python_scripts(
-        user_scripts={"B": "1", "A": "2"},
-        document_scripts={"Doc": "3"},
-    )
+    listing = host_list_named_python_scripts(user_scripts={"B": "1", "A": "2"}, document_scripts={"Doc": "3"})
     assert listing[SCRIPT_ORIGIN_USER] == ["A", "B"]
     assert listing["document"] == ["Doc"]

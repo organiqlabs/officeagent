@@ -61,12 +61,7 @@ def test_measure_send_width_restores_label_when_pos_size_fails() -> None:
     aux.setPosSize.assert_not_called()
 
 
-def _run_wire_controls(
-    *,
-    frame_session: Any = None,
-    wire_model_selectors: Any = None,
-    wire_chat_mode_ui: Any = None,
-) -> Any:
+def _run_wire_controls(*, frame_session: Any = None, wire_model_selectors: Any = None, wire_chat_mode_ui: Any = None) -> Any:
     """Invoke ``wire_chatpanel_controls`` on a minimal host with mocked UNO controls and logging."""
     from unittest.mock import patch
 
@@ -176,10 +171,7 @@ def test_model_selector_failure_still_wires_chat_mode_ui() -> None:
         mode_ui_called = True
         return ("web", custom_flags)
 
-    host = _run_wire_controls(
-        wire_model_selectors=_fail_model_selectors,
-        wire_chat_mode_ui=_mode_ui,
-    )
+    host = _run_wire_controls(wire_model_selectors=_fail_model_selectors, wire_chat_mode_ui=_mode_ui)
     _controls, _model, initial_mode, mode_flags = host.captured
     assert mode_ui_called is True
     assert initial_mode == "web"
@@ -197,15 +189,7 @@ def test_make_toggle_image_ui_swaps_visibility_and_relayouts() -> None:
     rl = MagicMock()
     panel.toolpanel.resize_listener = rl
 
-    controls = {
-        "model_label": MagicMock(),
-        "model_selector": MagicMock(),
-        "reasoning_effort_selector": MagicMock(),
-        "image_model_selector": MagicMock(),
-        "aspect_ratio_selector": MagicMock(),
-        "base_size_input": MagicMock(),
-        "base_size_label": MagicMock(),
-    }
+    controls = {"model_label": MagicMock(), "model_selector": MagicMock(), "reasoning_effort_selector": MagicMock(), "image_model_selector": MagicMock(), "aspect_ratio_selector": MagicMock(), "base_size_input": MagicMock(), "base_size_label": MagicMock()}
     root.getControl.side_effect = lambda n: controls.get(n)
 
     # Image mode = True

@@ -109,10 +109,7 @@ def test_search_returns_one_row_per_adjacent_cell() -> None:
 
 
 def test_search_respects_max_results() -> None:
-    sheet = _FakeSheet(
-        "Sheet1",
-        [_FakeCell(0, 0, "1"), _FakeCell(0, 1, "2"), _FakeCell(0, 2, "3")],
-    )
+    sheet = _FakeSheet("Sheet1", [_FakeCell(0, 0, "1"), _FakeCell(0, 1, "2"), _FakeCell(0, 2, "3")])
     doc = _FakeDoc([sheet])
 
     matches = search_spreadsheet_cells(doc, "pattern", max_results=2)
@@ -121,10 +118,7 @@ def test_search_respects_max_results() -> None:
 
 
 def test_search_stops_between_hits() -> None:
-    sheet = _FakeSheet(
-        "Sheet1",
-        [_FakeCell(0, 0, "first"), _FakeCell(0, 1, "second")],
-    )
+    sheet = _FakeSheet("Sheet1", [_FakeCell(0, 0, "first"), _FakeCell(0, 1, "second")])
     doc = _FakeDoc([sheet])
 
     # Stop after the first hit has been found and advanced
@@ -165,14 +159,7 @@ def test_blank_pattern_returns_empty() -> None:
     assert matches == []
 
 
-@pytest.mark.parametrize(
-    ("cell_val", "query", "expected_val"),
-    [
-        ("x" * 201, "x", "x" * 200 + "…"),
-        ("x" * 200, "x", "x" * 200),
-        ("apple", "apple", "apple"),
-    ],
-)
+@pytest.mark.parametrize(("cell_val", "query", "expected_val"), [("x" * 201, "x", "x" * 200 + "…"), ("x" * 200, "x", "x" * 200), ("apple", "apple", "apple")])
 def test_search_hit_value_truncation(cell_val: str, query: str, expected_val: str) -> None:
     sheet = _FakeSheet("Sheet1", [_FakeCell(0, 0, cell_val)])
     doc = _FakeDoc([sheet])

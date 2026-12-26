@@ -8,16 +8,8 @@ from pathlib import Path
 from xml.etree import ElementTree as ET  # nosemgrep: use-defused-xml  # local .xlsx ZIP parts
 
 from plugin.calc.excel_py_convert.models import DagFormulaItem
-from plugin.calc.excel_py_convert.ooxml_util import (
-    find_all,
-    find_child,
-    workbook_sheets,
-)
-from plugin.calc.excel_py_convert.parse_excel_ooxml import (
-    shared_formula_map,
-    expand_shared,
-    shift_xlws_py_dep,
-)
+from plugin.calc.excel_py_convert.ooxml_util import find_all, find_child, workbook_sheets
+from plugin.calc.excel_py_convert.parse_excel_ooxml import shared_formula_map, expand_shared, shift_xlws_py_dep
 from plugin.calc.python.formula_edit import PyFormula
 
 

@@ -30,23 +30,9 @@ import uno
 from plugin.writer.locale import grammar_settings
 from . import grammar_proofread_cache, grammar_proofread_json, grammar_proofread_locale, grammar_persistence
 from .grammar_ignore_rules import IgnoreSet, collect_ignored_reasons
-from .grammar_obs import (
-    get_grammar_status,
-    grammar_obs,
-    slice_preview_debug,
-)
-from plugin.framework.grammar_rule_ids import (
-    bcp47_to_uno_lang_country,
-    grammar_bcp47_tags_match,
-    grammar_english_name_for_bcp47,
-    normalize_detected_bcp47,
-)
-from .grammar_work_queue import (
-    GrammarWorkItem,
-    GrammarWorkQueue,
-    grammar_inflight_key,
-    next_enqueue_seq,
-)
+from .grammar_obs import get_grammar_status, grammar_obs, slice_preview_debug
+from plugin.framework.grammar_rule_ids import bcp47_to_uno_lang_country, grammar_bcp47_tags_match, grammar_english_name_for_bcp47, normalize_detected_bcp47
+from .grammar_work_queue import GrammarWorkItem, GrammarWorkQueue, grammar_inflight_key, next_enqueue_seq
 
 from plugin.framework import config, llm_lanes, queue_executor, send_cancellation
 from plugin.framework.errors import best_effort
@@ -67,19 +53,11 @@ def _client_module(name: str) -> Any:
 
 def _get_or_create_thread_llm_client(api_cfg: dict[str, Any], ctx: Any) -> Any:
     """Return a thread-local LlmClient, reused across batches unless endpoint/key/timeout change or client stopped."""
-    cache_key = (
-        api_cfg.get("endpoint"),
-        api_cfg.get("api_key"),
-        api_cfg.get("request_timeout"),
-    )
+    cache_key = (api_cfg.get("endpoint"), api_cfg.get("api_key"), api_cfg.get("request_timeout"))
     cached_client = getattr(_grammar_worker_tls, "client", None)
     cached_key = getattr(_grammar_worker_tls, "cache_key", None)
 
-    if (
-        cached_client is not None
-        and cached_key == cache_key
-        and not cached_client.stopped()
-    ):
+    if cached_client is not None and cached_key == cache_key and not cached_client.stopped():
         return cached_client
 
     if cached_client is not None:
@@ -129,9 +107,7 @@ def cache_lookup_text(item: GrammarWorkItem) -> str:
     """Return cache lookup text: checked prefix for LLM, full text otherwise."""
     cache_ident = _item_cache_identity(item) or ""
     if cache_ident.startswith("llm:"):
-        return grammar_proofread_locale.checked_grammar_text(
-            item.text, grammar_proofread_locale.grammar_max_chars()
-        )
+        return grammar_proofread_locale.checked_grammar_text(item.text, grammar_proofread_locale.grammar_max_chars())
     return item.text
 
 
@@ -150,6 +126,7 @@ class _ProviderSpec:
 @dataclass(frozen=True)
 class GrammarWorkerContext:
     """Shared I/O context for grammar worker phases (LLM, queue, document)."""
+
     ctx: Any
     client: Any
     gq: GrammarWorkQueue
@@ -160,14 +137,7 @@ class GrammarWorkerContext:
     spec: _ProviderSpec | None
 
 
-def process_grammar_results(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    results: list[Any],
-    bcp47: str,
-    original_bcp47: str,
-    elapsed_ms: int,
-    ec: GrammarWorkerContext,
-) -> None:
+def process_grammar_results(chunk: list[tuple[GrammarWorkItem, str]], results: list[Any], bcp47: str, original_bcp47: str, elapsed_ms: int, ec: GrammarWorkerContext) -> None:
     """Normalize errors, write sentence cache, emit done status."""
     summary = _BatchResultSummary()
     doc_id = chunk[0][0].doc_id
@@ -176,41 +146,19 @@ def process_grammar_results(
         if ec.gq.inflight_superseded(item.inflight_key, item.enqueue_seq):
             continue
         checker_ident = _item_cache_identity(item)
-        active_errors = grammar_proofread_cache.store_sentence_result(
-            ec.ctx,
-            item.doc_id,
-            bcp47,
-            text,
-            errors,
-            checker_ident,
-            alt_locale=original_bcp47,
-            ignore_set=ignore_set,
-        )
+        active_errors = grammar_proofread_cache.store_sentence_result(ec.ctx, item.doc_id, bcp47, text, errors, checker_ident, alt_locale=original_bcp47, ignore_set=ignore_set)
         summary.record(text, len(active_errors))
 
     if summary.n_written:
         preview_src = summary.preview_source()
         iw = "issue" if summary.total_issues == 1 else "issues"
         sw = "sentence" if summary.n_written == 1 else "sentences"
-        get_grammar_status().record_done_status(
-            preview_src,
-            result=f"{summary.total_issues} {iw}, {summary.n_written} {sw}",
-            elapsed_ms=elapsed_ms,
-            preview_source=preview_src,
-            length_hint=summary.chars_checked,
-        )
+        get_grammar_status().record_done_status(preview_src, result=f"{summary.total_issues} {iw}, {summary.n_written} {sw}", elapsed_ms=elapsed_ms, preview_source=preview_src, length_hint=summary.chars_checked)
     else:
         get_grammar_status().record_done_status("batch", result="skipped (superseded)", elapsed_ms=elapsed_ms)
 
 
-def run_single_sentence_provider(
-    spec: _ProviderSpec,
-    chunk: list[tuple[GrammarWorkItem, str]],
-    bcp47: str,
-    original_bcp47: str,
-    cfg_dir: str,
-    ec: GrammarWorkerContext,
-) -> None:
+def run_single_sentence_provider(spec: _ProviderSpec, chunk: list[tuple[GrammarWorkItem, str]], bcp47: str, original_bcp47: str, cfg_dir: str, ec: GrammarWorkerContext) -> None:
     """Execute a single-sentence local checker (LanguageTool, Vale), record metrics, and cache results."""
     for item, text in chunk:
         try:
@@ -240,10 +188,7 @@ def _run_vale(ctx: Any, text: str, _bcp47: str, cfg_dir: str) -> Any:
     return run_vale_check(ctx, text, cfg_dir, "Microsoft,Google,write-good")
 
 
-_SINGLE_SENTENCE_PROVIDERS: dict[str, _ProviderSpec] = {
-    "languagetool": _ProviderSpec("LanguageTool", "worker_grammar_done", _run_languagetool),
-    "vale": _ProviderSpec("Vale", "worker_style_done", _run_vale),
-}
+_SINGLE_SENTENCE_PROVIDERS: dict[str, _ProviderSpec] = {"languagetool": _ProviderSpec("LanguageTool", "worker_grammar_done", _run_languagetool), "vale": _ProviderSpec("Vale", "worker_style_done", _run_vale)}
 
 
 def _get_paragraph_text_for_range(rng: Any) -> str | None:
@@ -260,13 +205,7 @@ def _get_paragraph_text_for_range(rng: Any) -> str | None:
     return None
 
 
-def apply_language_change(
-    doc_id: str,
-    sentence_text: str,
-    detected_bcp47: str,
-    start_pos: int,
-    paragraph_text: str,
-) -> bool:
+def apply_language_change(doc_id: str, sentence_text: str, detected_bcp47: str, start_pos: int, paragraph_text: str) -> bool:
     """Update CharLocale on the sentence text span inside the document when language mismatch occurs."""
 
     def _do_update() -> bool:
@@ -274,9 +213,7 @@ def apply_language_change(
         if not model:
             return False
 
-        lang, country = bcp47_to_uno_lang_country(
-            normalize_detected_bcp47(detected_bcp47) or detected_bcp47
-        )
+        lang, country = bcp47_to_uno_lang_country(normalize_detected_bcp47(detected_bcp47) or detected_bcp47)
 
         new_locale = uno.createUnoStruct("com.sun.star.lang.Locale", Language=lang, Country=country)
 
@@ -360,67 +297,32 @@ def _set_locale_unrecorded(model: Any, rng: Any, locale: Any) -> None:
             model.setPropertyValue("RecordChanges", True)
 
 
-def _apply_language_retag(
-    item: GrammarWorkItem,
-    target_bcp47: str,
-) -> None:
-    applied = apply_language_change(
-        item.doc_id,
-        item.text,
-        target_bcp47,
-        start_pos=item.n_start,
-        paragraph_text=item.paragraph_text,
-    )
+def _apply_language_retag(item: GrammarWorkItem, target_bcp47: str) -> None:
+    applied = apply_language_change(item.doc_id, item.text, target_bcp47, start_pos=item.n_start, paragraph_text=item.paragraph_text)
     if not applied:
         grammar_obs("apply_language_change_skip", doc_id=item.doc_id, sentence=item.text, bcp47=target_bcp47)
 
 
-def run_grammar_check(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    bcp47: str,
-    original_bcp47: str,
-    ec: GrammarWorkerContext,
-) -> None:
+def run_grammar_check(chunk: list[tuple[GrammarWorkItem, str]], bcp47: str, original_bcp47: str, ec: GrammarWorkerContext) -> None:
     """Grammar check dispatcher: executes LLM, LanguageTool, or Vale, then caches results."""
     try:
         if ec.spec is not None:
             cfg_dir = config.user_config_dir() or ""
-            run_single_sentence_provider(
-                ec.spec,
-                chunk,
-                bcp47,
-                original_bcp47,
-                cfg_dir,
-                ec,
-            )
+            run_single_sentence_provider(ec.spec, chunk, bcp47, original_bcp47, cfg_dir, ec)
             return
 
         # Default path: AI (LLM)
         results, elapsed_ms = call_grammar_llm(chunk, bcp47, ec)
-        grammar_obs(
-            "batch_stats",
-            sentences_llm_requested=len(chunk),
-            llm_request_duration_ms=elapsed_ms,
-            bcp47=bcp47,
-        )
+        grammar_obs("batch_stats", sentences_llm_requested=len(chunk), llm_request_duration_ms=elapsed_ms, bcp47=bcp47)
         if len(results) != len(chunk):
             if len(results) == 0:
-                log.warning(
-                    "[grammar] LLM returned no parseable results for chunk of %s (model=%s)",
-                    len(chunk),
-                    ec.model,
-                )
+                log.warning("[grammar] LLM returned no parseable results for chunk of %s (model=%s)", len(chunk), ec.model)
                 get_grammar_status().failed("Grammar check", result="Empty LLM response")
                 return
             # Single-sentence calls always yield one result (call_grammar_llm), so only
             # batches reach here; the guard also stops the per-item retry from recursing.
             if len(chunk) > 1:
-                log.warning(
-                    "[grammar] LLM batch result count mismatch for chunk: "
-                    "expected %s, got %s. Retrying items individually.",
-                    len(chunk),
-                    len(results),
-                )
+                log.warning("[grammar] LLM batch result count mismatch for chunk: expected %s, got %s. Retrying items individually.", len(chunk), len(results))
                 for item, text in chunk:
                     _worker_process_chunk([(item, text)], ec, bcp47, original_bcp47=original_bcp47)
             return
@@ -430,17 +332,12 @@ def run_grammar_check(
             for item, _text in chunk:
                 _apply_language_retag(item, bcp47)
 
-
     except Exception as e:
         log.exception("[grammar] Grammar check failed")
         get_grammar_status().failed("Grammar check", result=str(e))
 
 
-def persisted_grammar_skip_lang_detect(
-    doc_id: str,
-    text: str,
-    locale: str,
-) -> bool:
+def persisted_grammar_skip_lang_detect(doc_id: str, text: str, locale: str) -> bool:
     """True if persistence already stores grammar for this sentence in ``locale``.
 
     Heuristic to skip redundant language-detect LLM on reopen: a stored row (including
@@ -456,13 +353,7 @@ def persisted_grammar_skip_lang_detect(
     return p is not None and p.get(fp, locale, adopt_legacy=False) is not None
 
 
-def build_grammar_system_prompt(
-    bcp47: str,
-    ignored_reasons: set[str],
-    *,
-    batch: bool,
-    any_partial: bool,
-) -> str:
+def build_grammar_system_prompt(bcp47: str, ignored_reasons: set[str], *, batch: bool, any_partial: bool) -> str:
     lang_name = grammar_english_name_for_bcp47(bcp47)
     if batch:
         sys_prompt = grammar_proofread_locale.GRAMMAR_BATCH_SYSTEM_PROMPT_TEMPLATE.format(lang_name=lang_name, bcp47=bcp47)
@@ -485,34 +376,19 @@ def language_detect_llm_sync(ec: GrammarWorkerContext, messages: list[dict[str, 
     caps = (max_tokens, max(max_tokens * 2, grammar_proofread_locale.GRAMMAR_LANGUAGE_DETECT_MAX_TOKENS_SINGLE))
     content = ""
     for idx, cap in enumerate(caps):
-        content = ec.client.chat_completion_sync(
-            messages,
-            max_tokens=cap,
-            model=model,
-            response_format={"type": "json_object"},
-            prepend_dev_build_system_prefix=False,
-            chat_extra=_GRAMMAR_CHAT_EXTRA,
-        )
+        content = ec.client.chat_completion_sync(messages, max_tokens=cap, model=model, response_format={"type": "json_object"}, prepend_dev_build_system_prefix=False, chat_extra=_GRAMMAR_CHAT_EXTRA)
         if content.strip():
             return content
         if idx == 0:
             grammar_obs("lang_detect_empty_response", model=model or "", max_tokens=cap)
-            log.warning(
-                "[grammar] language detect returned empty content (max_tokens=%s model=%s); retrying with higher cap",
-                cap,
-                model,
-            )
+            log.warning("[grammar] language detect returned empty content (max_tokens=%s model=%s); retrying with higher cap", cap, model)
         else:
             grammar_obs("lang_detect_empty_response", model=model or "", max_tokens=cap, retry=True)
             log.warning("[grammar] language detect still empty after retry (max_tokens=%s)", cap)
     return content
 
 
-def call_grammar_llm(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    bcp47: str,
-    ec: GrammarWorkerContext,
-) -> tuple[list[Any], int]:
+def call_grammar_llm(chunk: list[tuple[GrammarWorkItem, str]], bcp47: str, ec: GrammarWorkerContext) -> tuple[list[Any], int]:
     """Run grammar LLM for one sentence or a batch; return parsed results and elapsed ms."""
     batch = len(chunk) > 1
     doc_id = chunk[0][0].doc_id
@@ -522,7 +398,7 @@ def call_grammar_llm(
     max_tokens = ec.max_tok
 
     if batch:
-        user_content = "\n".join(f"{idx+1}. {text}" for idx, (_it, text) in enumerate(chunk))
+        user_content = "\n".join(f"{idx + 1}. {text}" for idx, (_it, text) in enumerate(chunk))
         messages = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_content}]
         grammar_obs("worker_llm_batch_request", item_count=len(chunk), total_len=len(user_content))
         get_grammar_status().request(f"Batch of {len(chunk)}", result="LLM batch request")
@@ -535,14 +411,7 @@ def call_grammar_llm(
     request_start = time.monotonic()
     with llm_lanes.grammar_llm_request_gate(grammar_proofread_locale.grammar_max_in_flight()):
         model = ec.model or None
-        content = ec.client.chat_completion_sync(
-            messages,
-            max_tokens=max_tokens,
-            model=model,
-            response_format={"type": "json_object"},
-            prepend_dev_build_system_prefix=False,
-            chat_extra=_GRAMMAR_CHAT_EXTRA,
-        )
+        content = ec.client.chat_completion_sync(messages, max_tokens=max_tokens, model=model, response_format={"type": "json_object"}, prepend_dev_build_system_prefix=False, chat_extra=_GRAMMAR_CHAT_EXTRA)
         if not content.strip():
             # Some reasoning models (e.g. Inception Mercury) return content: null with stop;
             # parse_grammar_json reads the empty reply as a clean sentence.
@@ -557,14 +426,7 @@ def call_grammar_llm(
 
 
 def _obs_lang_detect_item(idx: int, source: str, raw: str | None, canon: str | None, text: str) -> None:
-    grammar_obs(
-        "lang_detect_item",
-        idx=idx,
-        source=source,
-        raw=raw,
-        canon=canon,
-        text_preview=slice_preview_debug(text, 48),
-    )
+    grammar_obs("lang_detect_item", idx=idx, source=source, raw=raw, canon=canon, text_preview=slice_preview_debug(text, 48))
 
 
 def _remember_language(text: str, raw: str) -> str:
@@ -573,10 +435,7 @@ def _remember_language(text: str, raw: str) -> str:
     return canon
 
 
-def _fill_from_cache_and_persistence(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    ec: GrammarWorkerContext,
-) -> list[str | None]:
+def _fill_from_cache_and_persistence(chunk: list[tuple[GrammarWorkItem, str]], ec: GrammarWorkerContext) -> list[str | None]:
     """Fill detected languages from LRU cache or persisted grammar heuristic; return list with None for misses."""
     detected_langs: list[str | None] = []
     for idx, (item, text) in enumerate(chunk):
@@ -595,11 +454,7 @@ def _fill_from_cache_and_persistence(
     return detected_langs
 
 
-def _detect_languages_via_langdetect(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    detected_langs: list[str | None],
-    ec: GrammarWorkerContext,
-) -> None:
+def _detect_languages_via_langdetect(chunk: list[tuple[GrammarWorkItem, str]], detected_langs: list[str | None], ec: GrammarWorkerContext) -> None:
     """Fill pending slots via PyPI langdetect in the embeddings venv worker."""
     # not shipped in the LibreHarper OXT (scripts/libreharper_bundle_paths.py); this module is.
     from plugin.writer.locale.langdetect_service import detect_languages
@@ -628,16 +483,10 @@ def _detect_languages_via_langdetect(
             _obs_lang_detect_item(idx, "none", None, None, text)
 
 
-def _detect_via_llm_batch(
-    texts: list[str],
-    detect_lang_instruction: str,
-    ec: GrammarWorkerContext,
-) -> list[str | None]:
+def _detect_via_llm_batch(texts: list[str], detect_lang_instruction: str, ec: GrammarWorkerContext) -> list[str | None]:
     """Run batch language detection via LLM and return canonical BCP47 or None per item."""
-    user_content = "\n".join(f"{idx+1}. {text}" for idx, text in enumerate(texts))
-    detect_prompt = grammar_proofread_locale.LANGUAGE_DETECT_BATCH_SYSTEM_PROMPT.format(
-        detect_lang_instruction=detect_lang_instruction
-    )
+    user_content = "\n".join(f"{idx + 1}. {text}" for idx, text in enumerate(texts))
+    detect_prompt = grammar_proofread_locale.LANGUAGE_DETECT_BATCH_SYSTEM_PROMPT.format(detect_lang_instruction=detect_lang_instruction)
     detect_messages = [{"role": "system", "content": detect_prompt}, {"role": "user", "content": user_content}]
     detect_max_tok = grammar_proofread_locale.GRAMMAR_LANGUAGE_DETECT_MAX_TOKENS_PER_BATCH_ITEM * len(texts)
 
@@ -664,24 +513,14 @@ def _detect_via_llm_batch(
     return results
 
 
-def _detect_via_llm_single(
-    text: str,
-    detect_lang_instruction: str,
-    ec: GrammarWorkerContext,
-) -> str | None:
+def _detect_via_llm_single(text: str, detect_lang_instruction: str, ec: GrammarWorkerContext) -> str | None:
     """Run single-sentence language detection via LLM and return canonical BCP47 or None."""
-    detect_prompt = grammar_proofread_locale.LANGUAGE_DETECT_SYSTEM_PROMPT.format(
-        detect_lang_instruction=detect_lang_instruction
-    )
+    detect_prompt = grammar_proofread_locale.LANGUAGE_DETECT_SYSTEM_PROMPT.format(detect_lang_instruction=detect_lang_instruction)
     detect_messages = [{"role": "system", "content": detect_prompt}, {"role": "user", "content": text}]
 
     get_grammar_status().request(text, result="Detecting language")
     with llm_lanes.grammar_llm_request_gate(grammar_proofread_locale.grammar_max_in_flight()):
-        detect_content = language_detect_llm_sync(
-            ec,
-            detect_messages,
-            grammar_proofread_locale.GRAMMAR_LANGUAGE_DETECT_MAX_TOKENS_SINGLE,
-        )
+        detect_content = language_detect_llm_sync(ec, detect_messages, grammar_proofread_locale.GRAMMAR_LANGUAGE_DETECT_MAX_TOKENS_SINGLE)
 
     parsed_lang = grammar_proofread_json.parse_language_detect_json(detect_content)
     grammar_obs("lang_detect_single_parse", parsed=bool(parsed_lang), text_preview=slice_preview_debug(text, 48))
@@ -695,11 +534,7 @@ def _detect_via_llm_single(
     return None
 
 
-def detect_languages_for_chunk(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    detect_lang_instruction: str,
-    ec: GrammarWorkerContext,
-) -> list[str | None]:
+def detect_languages_for_chunk(chunk: list[tuple[GrammarWorkItem, str]], detect_lang_instruction: str, ec: GrammarWorkerContext) -> list[str | None]:
     """Resolve BCP47 per sentence (cache, optional persistence heuristic, LLM, or langdetect)."""
     detected_langs = _fill_from_cache_and_persistence(chunk, ec)
     if all(lang is not None for lang in detected_langs):
@@ -741,19 +576,13 @@ def _worker_batch_gates(items: list[GrammarWorkItem], provider_name: str) -> boo
     return True
 
 
-def _worker_ready_items(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    gq: GrammarWorkQueue,
-    grammar_bcp47: str,
-) -> list[tuple[GrammarWorkItem, str]]:
+def _worker_ready_items(chunk: list[tuple[GrammarWorkItem, str]], gq: GrammarWorkQueue, grammar_bcp47: str) -> list[tuple[GrammarWorkItem, str]]:
     ready: list[tuple[GrammarWorkItem, str]] = []
     for item, text in chunk:
         if gq.inflight_superseded(item.inflight_key, item.enqueue_seq):
             grammar_obs("worker_skip", reason="superseded_before_process", enqueue_seq=item.enqueue_seq, inflight_key=item.inflight_key)
             continue
-        cached = grammar_proofread_cache.cache_get_sentence(
-            grammar_bcp47, text, doc_id=item.doc_id, checker_identity=_item_cache_identity(item)
-        )
+        cached = grammar_proofread_cache.cache_get_sentence(grammar_bcp47, text, doc_id=item.doc_id, checker_identity=_item_cache_identity(item))
         if cached is None:
             ready.append((item, text))
         else:
@@ -770,40 +599,16 @@ def _detect_lang_instruction(detect_items: list[tuple[GrammarWorkItem, str]]) ->
     return f" Choose from the following locales currently used in the document, or provide a new one if none match: {', '.join(locales_in_use)}."
 
 
-def _retarget_item_locale(
-    item: GrammarWorkItem,
-    text: str,
-    target_bcp47: str,
-    ec: GrammarWorkerContext,
-) -> GrammarWorkItem | None:
-    new_key = grammar_inflight_key(
-        item.doc_id, target_bcp47, text, _item_is_complete(item, text)
-    )
+def _retarget_item_locale(item: GrammarWorkItem, text: str, target_bcp47: str, ec: GrammarWorkerContext) -> GrammarWorkItem | None:
+    new_key = grammar_inflight_key(item.doc_id, target_bcp47, text, _item_is_complete(item, text))
     new_seq = next_enqueue_seq()
     if ec.gq.note_inflight_generation(new_key, new_seq, item.checker_identity):
-        grammar_obs(
-            "worker_skip",
-            reason="superseded_before_process",
-            enqueue_seq=new_seq,
-            inflight_key=new_key,
-        )
+        grammar_obs("worker_skip", reason="superseded_before_process", enqueue_seq=new_seq, inflight_key=new_key)
         return None
-    return replace(
-        item,
-        grammar_bcp47=target_bcp47,
-        enqueue_seq=new_seq,
-        inflight_key=new_key,
-        original_bcp47=item.original_bcp47 or ec.grammar_bcp47,
-    )
+    return replace(item, grammar_bcp47=target_bcp47, enqueue_seq=new_seq, inflight_key=new_key, original_bcp47=item.original_bcp47 or ec.grammar_bcp47)
 
 
-def _worker_process_chunk(
-    chunk: list[tuple[GrammarWorkItem, str]],
-    ec: GrammarWorkerContext,
-    grammar_bcp47: str,
-    *,
-    original_bcp47: str,
-) -> None:
+def _worker_process_chunk(chunk: list[tuple[GrammarWorkItem, str]], ec: GrammarWorkerContext, grammar_bcp47: str, *, original_bcp47: str) -> None:
     """Run the grammar LLM for one chunk of ready items."""
     # Chunks run one after another and each earlier chunk's HTTP call can take
     # seconds, so check again here: since the batch was filtered, an item may
@@ -815,11 +620,7 @@ def _worker_process_chunk(
     run_grammar_check(current_chunk, grammar_bcp47, original_bcp47, ec)
 
 
-def run_llm_and_cache_batch(
-    items: list[GrammarWorkItem],
-    *,
-    grammar_queue_instance: GrammarWorkQueue,
-) -> None:
+def run_llm_and_cache_batch(items: list[GrammarWorkItem], *, grammar_queue_instance: GrammarWorkQueue) -> None:
     """Process a batch of items (ideally from one paragraph): LLM requests + multi-sentence cache writes."""
     if not items:
         return
@@ -841,11 +642,7 @@ def run_llm_and_cache_batch(
         if not _worker_batch_gates(items, provider_name):
             return
 
-        valid_items = _worker_ready_items(
-            [(item, cache_lookup_text(item)) for item in items],
-            grammar_queue_instance,
-            grammar_bcp47,
-        )
+        valid_items = _worker_ready_items([(item, cache_lookup_text(item)) for item in items], grammar_queue_instance, grammar_bcp47)
         if not valid_items:
             grammar_obs("worker_batch_skip", reason="all_cached_or_superseded", item_count=len(items))
             return
@@ -874,16 +671,7 @@ def run_llm_and_cache_batch(
         detect_lang_mode = "off" if local_provider else grammar_settings.detect_language_mode()
         detect_lang_enabled = detect_lang_mode != "off"
 
-        ec = GrammarWorkerContext(
-            ctx=ctx,
-            client=client,
-            gq=grammar_queue_instance,
-            model=model,
-            grammar_bcp47=grammar_bcp47,
-            max_tok=max_tok,
-            detect_lang_mode=detect_lang_mode,
-            spec=spec,
-        )
+        ec = GrammarWorkerContext(ctx=ctx, client=client, gq=grammar_queue_instance, model=model, grammar_bcp47=grammar_bcp47, max_tok=max_tok, detect_lang_mode=detect_lang_mode, spec=spec)
 
         def _chunkify(items_list: list[tuple[GrammarWorkItem, str]]) -> list[list[tuple[GrammarWorkItem, str]]]:
             return [items_list[i : i + batch_size] for i in range(0, len(items_list), batch_size)]

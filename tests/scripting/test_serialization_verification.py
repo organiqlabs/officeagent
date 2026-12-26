@@ -24,34 +24,13 @@ pytestmark = pytest.mark.slow
 
 from hypothesis import given, strategies as st
 
-from plugin.scripting.payload_codec import (
-    BINARY_MIN_CELLS,
-    _flatten_grid_to_components,
-    child_unpack_split_grid,
-    host_pack_data,
-    host_pack_split_grid,
-    host_unpack_data,
-    host_unpack_split_grid,
-    should_use_binary_envelope,
-)
+from plugin.scripting.payload_codec import BINARY_MIN_CELLS, _flatten_grid_to_components, child_unpack_split_grid, host_pack_data, host_pack_split_grid, host_unpack_data, host_unpack_split_grid, should_use_binary_envelope
 from tests.scripting.serialization_ab_support import flatten_semantic_cells
 
 CROSSHAIR_MODULE = "plugin/scripting/payload_codec.py"
 
 
-@given(
-    st.lists(
-        st.one_of(
-            st.none(),
-            st.booleans(),
-            st.integers(min_value=-1000, max_value=1000),
-            st.floats(min_value=-1000.0, max_value=1000.0, allow_nan=False),
-            st.text(max_size=20),
-        ),
-        min_size=0,
-        max_size=30,
-    )
-)
+@given(st.lists(st.one_of(st.none(), st.booleans(), st.integers(min_value=-1000, max_value=1000), st.floats(min_value=-1000.0, max_value=1000.0, allow_nan=False), st.text(max_size=20)), min_size=0, max_size=30))
 def test_hypothesis_split_grid_roundtrip_invariant(grid: list) -> None:
     """Hypothesis property test proving host_unpack(host_pack(grid)) preserves flatten_semantic_cells."""
     envelope = host_pack_split_grid(grid)

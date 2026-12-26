@@ -21,16 +21,7 @@ from plugin.framework.uno_context import create_property_value, enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory
 from plugin.writer import review_authors
-from tests.writer.corpus_fixture import (
-    CONTRACT,
-    LETTER,
-    NOTES,
-    REDLINED_ODF,
-    ROW_CHANGES,
-    SECTIONS,
-    CorpusDoc,
-    write_contract,
-)
+from tests.writer.corpus_fixture import CONTRACT, LETTER, NOTES, REDLINED_ODF, ROW_CHANGES, SECTIONS, CorpusDoc, write_contract
 from tests.writer.doc_builders import list_redlines, reject_all_changes
 
 if TYPE_CHECKING:
@@ -85,12 +76,7 @@ def _body(doc: Any) -> list[tuple[Any, ...]]:
         if item.supportsService("com.sun.star.text.TextTable"):
             out.append(("table", *((name, item.getCellByName(name).getString()) for name in item.getCellNames())))
         else:
-            out.append((
-                item.getPropertyValue("ParaStyleName"),
-                item.getPropertyValue("ListLabelString"),
-                int(item.getPropertyValue("ParaAdjust")),
-                item.getString(),
-            ))
+            out.append((item.getPropertyValue("ParaStyleName"), item.getPropertyValue("ListLabelString"), int(item.getPropertyValue("ParaAdjust")), item.getString()))
     return out
 
 
@@ -129,12 +115,7 @@ def _counts(ctx: Any, doc: Any) -> dict[str, Any]:
 
 def _state(ctx: Any, doc: Any) -> dict[str, Any]:
     # Bookmarks are omitted: get_tree adds _mcp_* heading bookmarks by design.
-    return {
-        **_counts(ctx, doc),
-        "body": _body(doc),
-        "sections": doc.getTextSections().getElementNames(),
-        "record_changes": bool(doc.getPropertyValue("RecordChanges")),
-    }
+    return {**_counts(ctx, doc), "body": _body(doc), "sections": doc.getTextSections().getElementNames(), "record_changes": bool(doc.getPropertyValue("RecordChanges"))}
 
 
 def _assert_same(label: str, before: dict[str, Any], after: dict[str, Any]) -> None:
@@ -250,10 +231,7 @@ def _check_recorded_edit(ctx: Any, case: CorpusDoc, path: Path) -> None:
     from plugin.framework.config import get_config, save
 
     def _redline_counts(doc: Any) -> Counter[tuple[str, str, str]]:
-        return Counter(
-            (r["type"], r["RedlineAuthor"], r["RedlineComment"])
-            for r in list_redlines(doc)
-        )
+        return Counter((r["type"], r["RedlineAuthor"], r["RedlineComment"]) for r in list_redlines(doc))
 
     flag = "doc.agent_edit_review_mode"
     prev = get_config(flag)
@@ -371,9 +349,5 @@ def test_corpus_read_keeps_struck_clause_before_heading_uno(ctx):
             assert before[idx + 1][:2] == ("Heading 1", "3.") and before[idx + 1][3] == "Fees"
             _ok(ctx, doc, "get_content")
             after = _body(doc)
-            diffs = [
-                (before[i] if i < len(before) else None, after[i] if i < len(after) else None)
-                for i in range(max(len(before), len(after)))
-                if i >= len(before) or i >= len(after) or before[i] != after[i]
-            ]
+            diffs = [(before[i] if i < len(before) else None, after[i] if i < len(after) else None) for i in range(max(len(before), len(after))) if i >= len(before) or i >= len(after) or before[i] != after[i]]
             assert after == before, f"unexpected body change: {diffs}"

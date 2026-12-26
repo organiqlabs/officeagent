@@ -2,14 +2,7 @@ import pytest
 from unittest.mock import MagicMock
 
 from plugin.tests.testing_utils import FakeUnoEnum, TestingFactory
-from plugin.writer.specialized.bookmarks import (
-    BookmarkCreate,
-    BookmarkDelete,
-    BookmarkRename,
-    BookmarkGet,
-    BookmarkList,
-    _BookmarkSaveListener,
-)
+from plugin.writer.specialized.bookmarks import BookmarkCreate, BookmarkDelete, BookmarkRename, BookmarkGet, BookmarkList, _BookmarkSaveListener
 from tests.writer.doc_builders import bookmark_service
 
 
@@ -39,6 +32,7 @@ def test_rename_bookmark(mock_ctx):
     # old_name exists, new_name does not
     def has_by_name(name):
         return name == "OldName"
+
     mock_bookmarks.hasByName.side_effect = has_by_name
 
     mock_bm = MagicMock()
@@ -112,7 +106,9 @@ def test_untracked_restores_modified_and_unlocks_on_error():
     um.unlock.assert_called_once()
     doc.setModified.assert_called_with(False)
 
+
 # ---- 1) reads never doc.store() ----------------------------------------------
+
 
 def test_ensure_heading_bookmarks_never_stores():
     doc = MagicMock()
@@ -221,19 +217,7 @@ def test_ensure_removes_mcp_bookmark_when_heading_is_demoted(monkeypatch):
         return anchor.para
 
     monkeypatch.setattr("plugin.writer.specialized.bookmarks.paragraph_index_for_anchor", fake_find)
-    doc = _HeadingDoc(
-        [
-            _Para("Preamble", 0),
-            _Para("Title", 1),
-            _Para("Demoted", 0),
-            _Para("Next", 1),
-        ],
-        {
-            "_mcp_keep": _Mark("_mcp_keep", para=1),
-            "_mcp_old": _Mark("_mcp_old", para=2),
-            "Mine": _Mark("Mine", para=2),
-        },
-    )
+    doc = _HeadingDoc([_Para("Preamble", 0), _Para("Title", 1), _Para("Demoted", 0), _Para("Next", 1)], {"_mcp_keep": _Mark("_mcp_keep", para=1), "_mcp_old": _Mark("_mcp_old", para=2), "Mine": _Mark("Mine", para=2)})
     result = bookmark_service().ensure_heading_bookmarks(doc, [1, 3])
     assert result[1] == "_mcp_keep"
     assert result[3].startswith("_mcp_")
@@ -246,10 +230,7 @@ def test_ensure_removes_mcp_bookmark_when_heading_is_demoted(monkeypatch):
 
 
 def test_ensure_drops_unplaced_mcp_bookmark_instead_of_paragraph_zero(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.specialized.bookmarks.paragraph_index_for_anchor",
-        lambda *_args, **_kwargs: None,
-    )
+    monkeypatch.setattr("plugin.writer.specialized.bookmarks.paragraph_index_for_anchor", lambda *_args, **_kwargs: None)
 
     class _Broken:
         def getStart(self):
@@ -258,10 +239,7 @@ def test_ensure_drops_unplaced_mcp_bookmark_instead_of_paragraph_zero(monkeypatc
         def getString(self):
             return ""
 
-    doc = _HeadingDoc(
-        [_Para("Title", 1)],
-        {"_mcp_stale": _Mark("_mcp_stale", anchor=_Broken())},
-    )
+    doc = _HeadingDoc([_Para("Title", 1)], {"_mcp_stale": _Mark("_mcp_stale", anchor=_Broken())})
     result = bookmark_service().ensure_heading_bookmarks(doc, [0])
     assert result[0].startswith("_mcp_")
     assert result[0] != "_mcp_stale"
@@ -275,13 +253,7 @@ def test_ensure_keeps_demoted_bookmark_during_save_hook(monkeypatch):
         return anchor.para
 
     monkeypatch.setattr("plugin.writer.specialized.bookmarks.paragraph_index_for_anchor", fake_find)
-    doc = _HeadingDoc(
-        [_Para("Preamble", 0), _Para("Title", 1), _Para("Demoted", 0)],
-        {
-            "_mcp_keep": _Mark("_mcp_keep", para=1),
-            "_mcp_old": _Mark("_mcp_old", para=2),
-        },
-    )
+    doc = _HeadingDoc([_Para("Preamble", 0), _Para("Title", 1), _Para("Demoted", 0)], {"_mcp_keep": _Mark("_mcp_keep", para=1), "_mcp_old": _Mark("_mcp_old", para=2)})
     svc = bookmark_service()
     doc_key = svc._doc_key(doc)
     with _in_save_hook(doc_key):
@@ -308,10 +280,7 @@ def test_bookmark_resolve_rejects_unplaced_anchor():
 
 
 def test_ensure_heading_bookmarks_raising_map_read(monkeypatch):
-    doc = _HeadingDoc(
-        [_Para("Title", 1)],
-        {"_mcp_existing": _Mark("_mcp_existing", para=0)},
-    )
+    doc = _HeadingDoc([_Para("Title", 1)], {"_mcp_existing": _Mark("_mcp_existing", para=0)})
     svc = bookmark_service()
 
     def raise_map(*args, **kwargs):
@@ -326,10 +295,7 @@ def test_ensure_heading_bookmarks_raising_map_read(monkeypatch):
 def test_restore_after_save_failure_leaves_pending(monkeypatch):
     from plugin.writer.specialized.bookmarks import _PendingStrip, _PENDING_STRIPS
 
-    doc = _HeadingDoc(
-        [_Para("Title", 1)],
-        {},
-    )
+    doc = _HeadingDoc([_Para("Title", 1)], {})
     svc = bookmark_service()
     doc_key = "test_restore_key"
     monkeypatch.setattr(svc, "_doc_key", lambda d: doc_key)
@@ -371,10 +337,7 @@ def test_bookmark_create_and_rename_reject_mcp(mock_ctx):
 
 
 def test_ensure_heading_bookmarks_skips_when_name_collides():
-    doc = _HeadingDoc(
-        [_Para("Title", 1)],
-        {},
-    )
+    doc = _HeadingDoc([_Para("Title", 1)], {})
     svc = bookmark_service()
     inserted = []
     doc.insertTextContent = lambda cursor, bookmark, absorb: inserted.append(bookmark)
@@ -384,10 +347,7 @@ def test_ensure_heading_bookmarks_skips_when_name_collides():
     assert 0 not in result
     assert not inserted
 
-    doc2 = _HeadingDoc(
-        [_Para("Title", 1)],
-        {},
-    )
+    doc2 = _HeadingDoc([_Para("Title", 1)], {})
     result2 = svc.ensure_heading_bookmarks(doc2, [0])
     assert 0 in result2
     assert result2[0].startswith("_mcp_")
@@ -401,14 +361,8 @@ def test_save_hook_key_doc_a_does_not_suppress_doc_b(monkeypatch):
 
     monkeypatch.setattr("plugin.writer.specialized.bookmarks.paragraph_index_for_anchor", fake_find)
 
-    doc_a = _HeadingDoc(
-        [_Para("Title A", 1), _Para("Demoted A", 0)],
-        {"_mcp_a_keep": _Mark("_mcp_a_keep", para=0), "_mcp_a_old": _Mark("_mcp_a_old", para=1)},
-    )
-    doc_b = _HeadingDoc(
-        [_Para("Title B", 1), _Para("Demoted B", 0)],
-        {"_mcp_b_keep": _Mark("_mcp_b_keep", para=0), "_mcp_b_old": _Mark("_mcp_b_old", para=1)},
-    )
+    doc_a = _HeadingDoc([_Para("Title A", 1), _Para("Demoted A", 0)], {"_mcp_a_keep": _Mark("_mcp_a_keep", para=0), "_mcp_a_old": _Mark("_mcp_a_old", para=1)})
+    doc_b = _HeadingDoc([_Para("Title B", 1), _Para("Demoted B", 0)], {"_mcp_b_keep": _Mark("_mcp_b_keep", para=0), "_mcp_b_old": _Mark("_mcp_b_old", para=1)})
     svc = bookmark_service()
     key_a = "doc_key_a"
     key_b = "doc_key_b"

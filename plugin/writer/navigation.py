@@ -46,16 +46,10 @@ def _nav_result(call: Callable[[], dict[str, Any]]) -> dict[str, Any]:
 class NavHeading(ToolWriterStructuralBase):
     name: str | None = "nav_get_heading"
     is_mutation: bool | None = False
-    description: str = (
-        "Navigate from a locator to a related heading. Directions: next, previous, parent, first_child, next_sibling, previous_sibling. "
-        "Returns the target heading with bookmark for stable addressing."
-    )
+    description: str = "Navigate from a locator to a related heading. Directions: next, previous, parent, first_child, next_sibling, previous_sibling. Returns the target heading with bookmark for stable addressing."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "locator": {"type": "string", "description": ("Starting position (e.g. 'bookmark:_mcp_xxx', 'paragraph:42', 'heading_text:Introduction')")},
-            "direction": enum_param(["next", "previous", "parent", "first_child", "next_sibling", "previous_sibling"], "Navigation direction"),
-        },
+        "properties": {"locator": {"type": "string", "description": ("Starting position (e.g. 'bookmark:_mcp_xxx', 'paragraph:42', 'heading_text:Introduction')")}, "direction": enum_param(["next", "previous", "parent", "first_child", "next_sibling", "previous_sibling"], "Navigation direction")},
         "required": ["locator", "direction"],
     }
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
@@ -68,9 +62,7 @@ class NavHeading(ToolWriterStructuralBase):
 class NavSurroundings(ToolWriterStructuralBase):
     name: str | None = "nav_get_surroundings"
     is_mutation: bool | None = False
-    description: str = (
-        "Discover objects within a radius of paragraphs around a locator. Returns nearby paragraphs, heading chain, images, tables, frames, and comments."
-    )
+    description: str = "Discover objects within a radius of paragraphs around a locator. Returns nearby paragraphs, heading chain, images, tables, frames, and comments."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -90,9 +82,7 @@ class NavSurroundings(ToolWriterStructuralBase):
 class NavHeadingChildren(ToolWriterStructuralBase):
     name: str | None = "nav_list_heading_children"
     is_mutation: bool | None = False
-    description: str = (
-        "Drill into a heading's children — body paragraphs and sub-headings. Identify the heading by locator (e.g. 'bookmark:_mcp_xxx', sibling-ordinal 'heading:1.2', or chapter-label 'chapter_number:3.1' when present), para_index, or bookmark (exactly one). heading: is ordinal path among siblings, not Writer's chapter number."
-    )
+    description: str = "Drill into a heading's children — body paragraphs and sub-headings. Identify the heading by locator (e.g. 'bookmark:_mcp_xxx', sibling-ordinal 'heading:1.2', or chapter-label 'chapter_number:3.1' when present), para_index, or bookmark (exactly one). heading: is ordinal path among siblings, not Writer's chapter number."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {

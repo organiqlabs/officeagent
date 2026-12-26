@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Where a search match sits. No LibreOffice."""
+
 from unittest.mock import MagicMock
 
 import pytest

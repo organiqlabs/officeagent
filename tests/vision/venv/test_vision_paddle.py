@@ -16,11 +16,7 @@ from PIL import Image
 from pytest import MonkeyPatch
 
 from plugin.vision.venv import vision_paddle as paddle_mod
-from plugin.vision.venv.vision_paddle import (
-    html_from_paddle_regions,
-    html_from_paddle_structure,
-    paddle_lang_code,
-)
+from plugin.vision.venv.vision_paddle import html_from_paddle_regions, html_from_paddle_structure, paddle_lang_code
 from plugin.vision.vision_common import MAX_TABLE_ROWS
 
 _TABLE_HTML = "<html><body><table><tr><th>Item</th><th>Qty</th></tr><tr><td>Widget</td><td>2</td></tr></table></body></html>"
@@ -70,18 +66,11 @@ def _quad(x: int, y: int, w: int, h: int) -> list[list[int]]:
 
 
 def _v2_ocr_page() -> list:
-    return [
-        [[[10, 10], [50, 10], [50, 30], [10, 30]], ("Hello", 0.98)],
-        [[[10, 40], [60, 40], [60, 60], [10, 60]], ("World", 0.91)],
-    ]
+    return [[[[10, 10], [50, 10], [50, 30], [10, 30]], ("Hello", 0.98)], [[[10, 40], [60, 40], [60, 60], [10, 60]], ("World", 0.91)]]
 
 
 def _v3_ocr_payload() -> dict:
-    return {
-        "rec_texts": ["Hello", "", "World"],
-        "rec_scores": [0.98, 0.10, 0.91],
-        "rec_polys": [_quad(10, 10, 40, 20), _quad(1, 1, 2, 2), _quad(10, 40, 50, 20)],
-    }
+    return {"rec_texts": ["Hello", "", "World"], "rec_scores": [0.98, 0.10, 0.91], "rec_polys": [_quad(10, 10, 40, 20), _quad(1, 1, 2, 2), _quad(10, 40, 50, 20)]}
 
 
 def _v3_structure_payload() -> dict:
@@ -189,12 +178,7 @@ class _V3PPStructure:
     instances: list[_V3PPStructure] = []
 
     def __init__(self, **kwargs: object) -> None:
-        unknown = set(kwargs) - {
-            "use_doc_orientation_classify",
-            "use_doc_unwarping",
-            "use_table_recognition",
-            "lang",
-        }
+        unknown = set(kwargs) - {"use_doc_orientation_classify", "use_doc_unwarping", "use_table_recognition", "lang"}
         if unknown:
             name = sorted(unknown)[0]
             raise ValueError(f"Unknown argument: {name}")
@@ -276,24 +260,12 @@ def test_extract_structure_v3_constructs_without_show_log(monkeypatch: MonkeyPat
     assert result["status"] == "ok"
     assert "Invoice" in result["full_text"]
     assert result["metrics"]["table_count"] == 1
-    assert engine.kwargs == {
-        "use_doc_orientation_classify": False,
-        "use_doc_unwarping": False,
-        "use_table_recognition": True,
-        "lang": "en",
-    }
+    assert engine.kwargs == {"use_doc_orientation_classify": False, "use_doc_unwarping": False, "use_table_recognition": True, "lang": "en"}
     assert engine.predict_images == ["decoded"]
 
 
 def test_parse_structure_v2_regions_and_v3_page():
-    v2_page = [
-        {"type": "text", "bbox": [10, 10, 100, 30], "res": [{"text": "Invoice"}]},
-        {
-            "type": "table",
-            "bbox": [10, 40, 200, 120],
-            "res": {"html": "<table><tr><th>Item</th><th>Qty</th></tr><tr><td>Widget</td><td>2</td></tr></table>"},
-        },
-    ]
+    v2_page = [{"type": "text", "bbox": [10, 10, 100, 30], "res": [{"text": "Invoice"}]}, {"type": "table", "bbox": [10, 40, 200, 120], "res": {"html": "<table><tr><th>Item</th><th>Qty</th></tr><tr><td>Widget</td><td>2</td></tr></table>"}}]
     blocks, tables, text_parts = paddle_mod._parse_structure_output(paddle_mod._normalize_structure_pages([v2_page]))
     assert "Invoice" in text_parts
     assert tables[0]["columns"] == ["Item", "Qty"]
@@ -350,10 +322,7 @@ def test_parse_v3_structure_page_preserves_table_html_positions_when_first_empty
             {"pred_html": ""},  # empty HTML for table 1
             {"pred_html": "<table><tr><th>T2</th></tr><tr><td>Val2</td></tr></table>"},
         ],
-        "parsing_res_list": [
-            {"block_label": "table", "block_content": "<table><tr><th>T1</th></tr><tr><td>Val1</td></tr></table>", "block_bbox": [0, 0, 10, 10]},
-            {"block_label": "table", "block_content": "", "block_bbox": [0, 10, 10, 20]},
-        ],
+        "parsing_res_list": [{"block_label": "table", "block_content": "<table><tr><th>T1</th></tr><tr><td>Val1</td></tr></table>", "block_bbox": [0, 0, 10, 10]}, {"block_label": "table", "block_content": "", "block_bbox": [0, 10, 10, 20]}],
     }
     blocks, tables, text_parts, _ = paddle_mod._parse_v3_structure_page(payload, table_index=0)
     assert len(tables) == 2
@@ -392,10 +361,7 @@ def test_get_paddle_ocr_constructor_error(monkeypatch: MonkeyPatch):
 
 
 def test_html_from_paddle_regions_escapes_and_wraps():
-    with patch(
-        "plugin.vision.venv.vision_html_export.prepare_html_for_lo_import",
-        side_effect=lambda html: html,
-    ):
+    with patch("plugin.vision.venv.vision_html_export.prepare_html_for_lo_import", side_effect=lambda html: html):
         html = html_from_paddle_regions([{"text": "Line & one"}, {"text": "Line two"}])
     assert "<p>Line &amp; one</p>" in html
     assert "<p>Line two</p>" in html
@@ -403,14 +369,8 @@ def test_html_from_paddle_regions_escapes_and_wraps():
 
 
 def test_html_from_paddle_structure_table_and_heading():
-    with patch(
-        "plugin.vision.venv.vision_html_export.prepare_html_for_lo_import",
-        side_effect=lambda html: html,
-    ):
-        html = html_from_paddle_structure(
-            [{"type": "section_header", "text": "Title", "box": [0, 0, 0, 0]}],
-            [{"columns": ["A", "B"], "rows": [["1", "2"]]}],
-        )
+    with patch("plugin.vision.venv.vision_html_export.prepare_html_for_lo_import", side_effect=lambda html: html):
+        html = html_from_paddle_structure([{"type": "section_header", "text": "Title", "box": [0, 0, 0, 0]}], [{"columns": ["A", "B"], "rows": [["1", "2"]]}])
     assert "<h2>Title</h2>" in html
     assert "<table" in html
     assert "<thead>" in html
@@ -422,17 +382,8 @@ def test_html_from_paddle_structure_table_and_heading():
 def test_html_from_paddle_structure_skips_escaped_table_paragraph():
     """Raw PP-Structure ``<table>`` block text must not sit beside the real table."""
     raw_table = "<table><tr><td>Widget</td><td>2</td></tr></table>"
-    with patch(
-        "plugin.vision.venv.vision_html_export.prepare_html_for_lo_import",
-        side_effect=lambda html: html,
-    ):
-        html = html_from_paddle_structure(
-            [
-                {"type": "text", "text": "Invoice"},
-                {"type": "table", "text": raw_table, "box": [0, 0, 10, 10]},
-            ],
-            [{"columns": ["Item", "Qty"], "rows": [["Widget", "2"]]}],
-        )
+    with patch("plugin.vision.venv.vision_html_export.prepare_html_for_lo_import", side_effect=lambda html: html):
+        html = html_from_paddle_structure([{"type": "text", "text": "Invoice"}, {"type": "table", "text": raw_table, "box": [0, 0, 10, 10]}], [{"columns": ["Item", "Qty"], "rows": [["Widget", "2"]]}])
     assert "Invoice" in html
     assert html.lower().count("<table") == 1
     assert "&lt;table" not in html.lower()
@@ -440,14 +391,8 @@ def test_html_from_paddle_structure_skips_escaped_table_paragraph():
 
 
 def test_html_from_paddle_structure_keeps_plain_table_text():
-    with patch(
-        "plugin.vision.venv.vision_html_export.prepare_html_for_lo_import",
-        side_effect=lambda html: html,
-    ):
-        html = html_from_paddle_structure(
-            [{"type": "table", "text": "See totals"}],
-            [{"columns": ["A"], "rows": [["1"]]}],
-        )
+    with patch("plugin.vision.venv.vision_html_export.prepare_html_for_lo_import", side_effect=lambda html: html):
+        html = html_from_paddle_structure([{"type": "table", "text": "See totals"}], [{"columns": ["A"], "rows": [["1"]]}])
     assert "See totals" in html
     assert html.lower().count("<table") == 1
     assert "&lt;table" not in html.lower()
@@ -465,17 +410,12 @@ def test_decode_image_bytes_composites_transparent_image_onto_white():
 def test_normalize_structure_pages_keeps_all_region_pages():
     page1 = [{"type": "text", "bbox": [10, 10, 100, 30], "res": [{"text": "One"}]}]
     page2 = [{"type": "text", "bbox": [10, 40, 100, 60], "res": [{"text": "Two"}]}]
-    blocks, tables, text_parts = paddle_mod._parse_structure_output(
-        paddle_mod._normalize_structure_pages([page1, page2])
-    )
+    blocks, tables, text_parts = paddle_mod._parse_structure_output(paddle_mod._normalize_structure_pages([page1, page2]))
     assert text_parts == ["One", "Two"]
 
 
 def test_parse_structure_decodes_v3_payload_once():
-    with patch(
-        "plugin.vision.venv.vision_paddle._paddle_payload",
-        wraps=paddle_mod._paddle_payload,
-    ) as mock_payload:
+    with patch("plugin.vision.venv.vision_paddle._paddle_payload", wraps=paddle_mod._paddle_payload) as mock_payload:
         paddle_mod._parse_structure_output([_Result(_v3_structure_payload())])
         assert mock_payload.call_count == 1
 
@@ -538,41 +478,20 @@ def test_html_table_parser_omitted_end_tags():
     assert table["columns"] == ["A", "B"]
     assert table["rows"] == [["1", "2"]]
 
-    spanned = paddle_mod._table_from_html(
-        '<table><tr><th colspan="2">Group<th>Note<tr><td rowspan="2">A<td>B<td>C<tr><td>D<td>E</table>',
-        name="s",
-    )
+    spanned = paddle_mod._table_from_html('<table><tr><th colspan="2">Group<th>Note<tr><td rowspan="2">A<td>B<td>C<tr><td>D<td>E</table>', name="s")
     assert spanned is not None
     assert spanned["columns"] == ["Group", "", "Note"]
     assert spanned["rows"] == [["A", "B", "C"], ["", "D", "E"]]
-    assert spanned["spans"] == [
-        {"row": 0, "col": 0, "rowspan": 1, "colspan": 2},
-        {"row": 1, "col": 0, "rowspan": 2, "colspan": 1},
-    ]
+    assert spanned["spans"] == [{"row": 0, "col": 0, "rowspan": 1, "colspan": 2}, {"row": 1, "col": 0, "rowspan": 2, "colspan": 1}]
 
-    nested = paddle_mod._table_from_html(
-        "<table><tr><td>outer<table><tr><td>inner</table>tail<td>b</table>",
-        name="n",
-    )
+    nested = paddle_mod._table_from_html("<table><tr><td>outer<table><tr><td>inner</table>tail<td>b</table>", name="n")
     assert nested is not None
     assert nested["columns"] == ["outer tail", "b"]
     assert nested["rows"] == []
 
 
-@pytest.mark.parametrize(
-    ("helper_name", "factory_attr", "wrapper_msg"),
-    [
-        ("extract_text", "_get_paddle_ocr", "paddleocr is not installed"),
-        ("extract_structure", "_get_pp_structure", "PPStructureV3 is not available"),
-    ],
-)
-def test_engine_or_error_logs_and_reports_root_import_error(
-    monkeypatch: MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    helper_name: str,
-    factory_attr: str,
-    wrapper_msg: str,
-):
+@pytest.mark.parametrize(("helper_name", "factory_attr", "wrapper_msg"), [("extract_text", "_get_paddle_ocr", "paddleocr is not installed"), ("extract_structure", "_get_pp_structure", "PPStructureV3 is not available")])
+def test_engine_or_error_logs_and_reports_root_import_error(monkeypatch: MonkeyPatch, caplog: pytest.LogCaptureFixture, helper_name: str, factory_attr: str, wrapper_msg: str):
     root_error = "libGL.so.1: cannot open shared object file"
 
     def _broken_factory(_lang: str) -> SimpleNamespace:
@@ -626,10 +545,7 @@ def test_extract_structure_passes_images_scale(mock_get_engine, mock_decode):
 
 
 def test_parse_ocr_v2_bad_confidence_does_not_abort():
-    regions, texts = paddle_mod._parse_ocr_v2_lines([
-        [_quad(1, 1, 4, 2), ("Hello", "N/A")],
-        [_quad(1, 5, 4, 2), ("World", None)],
-    ])
+    regions, texts = paddle_mod._parse_ocr_v2_lines([[_quad(1, 1, 4, 2), ("Hello", "N/A")], [_quad(1, 5, 4, 2), ("World", None)]])
     assert texts == ["Hello", "World"]
     assert [region["confidence"] for region in regions] == [0.0, 0.0]
 
@@ -699,11 +615,7 @@ def test_unsupported_language_errors(monkeypatch: MonkeyPatch, helper_name, cls_
     def _exploding(**_kwargs):
         raise ValueError(message)
 
-    _install_fake_paddleocr(
-        monkeypatch,
-        SimpleNamespace(**{cls_name: _exploding}),
-        structure=(helper_name == "extract_structure"),
-    )
+    _install_fake_paddleocr(monkeypatch, SimpleNamespace(**{cls_name: _exploding}), structure=(helper_name == "extract_structure"))
 
     result = getattr(paddle_mod, helper_name)(b"png-bytes", {"lang": "he"})
     assert result["status"] == "error"

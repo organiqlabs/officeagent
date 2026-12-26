@@ -42,10 +42,7 @@ def _gc_policy_tests_no_ticker_thread(request, monkeypatch):
     def _record_run_in_background(fn, *args, **kwargs):
         return None
 
-    monkeypatch.setattr(
-        "plugin.framework.gc_policy.run_in_background",
-        _record_run_in_background,
-    )
+    monkeypatch.setattr("plugin.framework.gc_policy.run_in_background", _record_run_in_background)
     yield
 
 

@@ -51,33 +51,15 @@ def test_resolve_api_base_defaults() -> None:
 
 
 def test_resolve_judge_openrouter_default() -> None:
-    assert (
-        resolve_judge_model(
-            cli_judge=None,
-            endpoint="https://openrouter.ai/api/v1",
-            model_ids=["qwen/qwen3.8-flash"],
-        )
-        == OPENROUTER_DEFAULT_JUDGE
-    )
+    assert resolve_judge_model(cli_judge=None, endpoint="https://openrouter.ai/api/v1", model_ids=["qwen/qwen3.8-flash"]) == OPENROUTER_DEFAULT_JUDGE
 
 
 def test_resolve_judge_local_first_model() -> None:
-    assert (
-        resolve_judge_model(
-            cli_judge=None,
-            endpoint="http://127.0.0.1:11434/v1",
-            model_ids=["llama3.2", "mistral"],
-        )
-        == "llama3.2"
-    )
+    assert resolve_judge_model(cli_judge=None, endpoint="http://127.0.0.1:11434/v1", model_ids=["llama3.2", "mistral"]) == "llama3.2"
 
 
 def test_build_eval_api_config_openrouter_flag() -> None:
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="k",
-        model="openai/gpt-4o-mini",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="k", model="openai/gpt-4o-mini")
     assert cfg["is_openrouter"] is True
     assert cfg["model"] == "openai/gpt-4o-mini"
     assert "temperature" not in cfg
@@ -119,11 +101,7 @@ def test_build_eval_api_config_claude_routes_to_anthropic(monkeypatch: pytest.Mo
     from plugin.framework.client.openai_shim import AnthropicShim, get_provider_shim_class
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key-123")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="anthropic/claude-sonnet-4.5:nitro")
     assert "api.anthropic.com" in cfg["endpoint"]
     assert cfg["api_key"] == "ant-key-123"
     assert cfg["is_openrouter"] is False
@@ -137,11 +115,7 @@ def test_build_eval_api_config_claude_routes_to_anthropic(monkeypatch: pytest.Mo
 def test_build_eval_api_config_eval_anthropic_api_key_wins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EVAL_ANTHROPIC_API_KEY", "eval-ant-key")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fallback-ant-key")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="anthropic/claude-sonnet-4.5:nitro")
     assert "api.anthropic.com" in cfg["endpoint"]
     assert cfg["api_key"] == "eval-ant-key"
     assert cfg["is_openrouter"] is False
@@ -151,11 +125,7 @@ def test_build_eval_api_config_eval_anthropic_api_key_wins(monkeypatch: pytest.M
 def test_build_eval_api_config_eval_anthropic_empty_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EVAL_ANTHROPIC_API_KEY", "   ")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fallback-ant-key")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="anthropic/claude-sonnet-4.5:nitro")
     assert "api.anthropic.com" in cfg["endpoint"]
     assert cfg["api_key"] == "fallback-ant-key"
     assert cfg["is_openrouter"] is False
@@ -164,29 +134,17 @@ def test_build_eval_api_config_eval_anthropic_empty_falls_back(monkeypatch: pyte
 
 def test_build_eval_api_config_variants(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key-123")
-    cfg1 = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="claude-haiku-4-5:nitro:online",
-    )
+    cfg1 = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="claude-haiku-4-5:nitro:online")
     assert cfg1["model"] == "claude-haiku-4-5"
 
-    cfg2 = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="openrouter/anthropic/claude-opus-4:exacto",
-    )
+    cfg2 = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="openrouter/anthropic/claude-opus-4:exacto")
     assert cfg2["model"] == "claude-opus-4"
 
 
 def test_build_eval_api_config_env_deleted_stays_openrouter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("EVAL_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="anthropic/claude-sonnet-4.5:nitro")
     assert "openrouter.ai" in cfg["endpoint"]
     assert cfg["api_key"] == "or-key"
     assert cfg["model"] == "anthropic/claude-sonnet-4.5:nitro"
@@ -195,11 +153,7 @@ def test_build_eval_api_config_env_deleted_stays_openrouter(monkeypatch: pytest.
 
 def test_build_eval_api_config_non_anthropic_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key-123")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="openai/gpt-oss-120b:nitro",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="openai/gpt-oss-120b:nitro")
     assert "openrouter.ai" in cfg["endpoint"]
     assert cfg["api_key"] == "or-key"
     assert cfg["model"] == "openai/gpt-oss-120b:nitro"
@@ -207,11 +161,7 @@ def test_build_eval_api_config_non_anthropic_model(monkeypatch: pytest.MonkeyPat
 
 def test_build_eval_api_config_local_endpoint_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key-123")
-    cfg = build_eval_api_config(
-        endpoint="http://127.0.0.1:8080/v1",
-        api_key="loc-key",
-        model="claude-sonnet-4-5",
-    )
+    cfg = build_eval_api_config(endpoint="http://127.0.0.1:8080/v1", api_key="loc-key", model="claude-sonnet-4-5")
     assert cfg["endpoint"] == "http://127.0.0.1:8080"
     assert cfg["api_key"] == "loc-key"
     assert cfg["model"] == "claude-sonnet-4-5"
@@ -219,65 +169,37 @@ def test_build_eval_api_config_local_endpoint_unchanged(monkeypatch: pytest.Monk
 
 def test_build_eval_api_config_already_anthropic_base(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "env-key")
-    cfg1 = build_eval_api_config(
-        endpoint="https://api.anthropic.com/v1",
-        api_key="cli-key",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg1 = build_eval_api_config(endpoint="https://api.anthropic.com/v1", api_key="cli-key", model="anthropic/claude-sonnet-4.5:nitro")
     assert cfg1["api_key"] == "cli-key"
     assert cfg1["model"] == "claude-sonnet-4-5"
 
-    cfg2 = build_eval_api_config(
-        endpoint="https://api.anthropic.com/v1",
-        api_key="",
-        model="anthropic/claude-sonnet-4.5:nitro",
-    )
+    cfg2 = build_eval_api_config(endpoint="https://api.anthropic.com/v1", api_key="", model="anthropic/claude-sonnet-4.5:nitro")
     assert cfg2["api_key"] == "env-key"
     assert cfg2["model"] == "claude-sonnet-4-5"
 
 
 def test_require_eval_keys_all_claude_no_openrouter_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key")
-    require_eval_keys(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        models=["anthropic/claude-sonnet-4.5"],
-    )
+    require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["anthropic/claude-sonnet-4.5"])
 
     # Without the Anthropic env key the Claude model stays on OpenRouter with an empty key, so the pass above came from native-Anthropic routing.
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     with pytest.raises(SystemExit):
-        require_eval_keys(
-            endpoint="https://openrouter.ai/api/v1",
-            api_key="",
-            models=["anthropic/claude-sonnet-4.5"],
-        )
+        require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["anthropic/claude-sonnet-4.5"])
 
 
 def test_require_eval_keys_claude_and_openrouter_judge_missing_key_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key")
     with pytest.raises(SystemExit):
-        require_eval_keys(
-            endpoint="https://openrouter.ai/api/v1",
-            api_key="",
-            models=["anthropic/claude-sonnet-4.5", "openai/gpt-oss-120b:nitro"],
-        )
+        require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["anthropic/claude-sonnet-4.5", "openai/gpt-oss-120b:nitro"])
 
 
 def test_require_eval_keys_mixed_models(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-key")
     with pytest.raises(SystemExit):
-        require_eval_keys(
-            endpoint="https://openrouter.ai/api/v1",
-            api_key="",
-            models=["anthropic/claude-sonnet-4.5", "openai/gpt-4o"],
-        )
+        require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["anthropic/claude-sonnet-4.5", "openai/gpt-4o"])
 
-    require_eval_keys(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        models=["anthropic/claude-sonnet-4.5", "openai/gpt-4o"],
-    )
+    require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="or-key", models=["anthropic/claude-sonnet-4.5", "openai/gpt-4o"])
 
 
 def test_require_api_key_anthropic_hint(capsys: pytest.CaptureFixture[str]) -> None:
@@ -315,11 +237,7 @@ def test_build_eval_api_config_gemini_routes_to_google(monkeypatch: pytest.Monke
     from plugin.framework.client.openai_shim import get_provider_shim_class
 
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key-123")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="google/gemini-2.5-flash:free",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="google/gemini-2.5-flash:free")
     assert "generativelanguage.googleapis.com" in cfg["endpoint"]
     assert cfg["api_key"] == "gem-key-123"
     assert cfg["is_openrouter"] is False
@@ -333,11 +251,7 @@ def test_build_eval_api_config_gemini_routes_to_google(monkeypatch: pytest.Monke
 def test_build_eval_api_config_eval_gemini_api_key_wins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EVAL_GEMINI_API_KEY", "eval-gem-key")
     monkeypatch.setenv("GEMINI_API_KEY", "fallback-gem-key")
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="google/gemini-2.5-flash:free",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="google/gemini-2.5-flash:free")
     assert "generativelanguage.googleapis.com" in cfg["endpoint"]
     assert cfg["api_key"] == "eval-gem-key"
     assert cfg["is_openrouter"] is False
@@ -346,28 +260,16 @@ def test_build_eval_api_config_eval_gemini_api_key_wins(monkeypatch: pytest.Monk
 
 def test_build_eval_api_config_gemini_variants(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key-123")
-    cfg1 = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="gemini-2.5-flash:thinking",
-    )
+    cfg1 = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="gemini-2.5-flash:thinking")
     assert cfg1["model"] == "gemini-2.5-flash"
 
-    cfg2 = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="openrouter/google/gemini-2.5-pro:free",
-    )
+    cfg2 = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="openrouter/google/gemini-2.5-pro:free")
     assert cfg2["model"] == "gemini-2.5-pro"
 
 
 def test_build_eval_api_config_gemini_env_deleted_stays_openrouter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    cfg = build_eval_api_config(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="or-key",
-        model="google/gemini-2.5-flash:free",
-    )
+    cfg = build_eval_api_config(endpoint="https://openrouter.ai/api/v1", api_key="or-key", model="google/gemini-2.5-flash:free")
     assert "openrouter.ai" in cfg["endpoint"]
     assert cfg["api_key"] == "or-key"
     assert cfg["model"] == "google/gemini-2.5-flash:free"
@@ -376,11 +278,7 @@ def test_build_eval_api_config_gemini_env_deleted_stays_openrouter(monkeypatch: 
 
 def test_build_eval_api_config_gemini_local_endpoint_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key-123")
-    cfg = build_eval_api_config(
-        endpoint="http://127.0.0.1:8080/v1",
-        api_key="loc-key",
-        model="gemini-2.5-flash",
-    )
+    cfg = build_eval_api_config(endpoint="http://127.0.0.1:8080/v1", api_key="loc-key", model="gemini-2.5-flash")
     assert cfg["endpoint"] == "http://127.0.0.1:8080"
     assert cfg["api_key"] == "loc-key"
     assert cfg["model"] == "gemini-2.5-flash"
@@ -388,48 +286,28 @@ def test_build_eval_api_config_gemini_local_endpoint_unchanged(monkeypatch: pyte
 
 def test_build_eval_api_config_already_google_base(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "env-key")
-    cfg1 = build_eval_api_config(
-        endpoint="https://generativelanguage.googleapis.com/v1beta/openai",
-        api_key="cli-key",
-        model="google/gemini-2.5-flash:free",
-    )
+    cfg1 = build_eval_api_config(endpoint="https://generativelanguage.googleapis.com/v1beta/openai", api_key="cli-key", model="google/gemini-2.5-flash:free")
     assert cfg1["api_key"] == "cli-key"
     assert cfg1["model"] == "gemini-2.5-flash"
 
-    cfg2 = build_eval_api_config(
-        endpoint="https://generativelanguage.googleapis.com/v1beta/openai",
-        api_key="",
-        model="google/gemini-2.5-flash:free",
-    )
+    cfg2 = build_eval_api_config(endpoint="https://generativelanguage.googleapis.com/v1beta/openai", api_key="", model="google/gemini-2.5-flash:free")
     assert cfg2["api_key"] == "env-key"
     assert cfg2["model"] == "gemini-2.5-flash"
 
 
 def test_require_eval_keys_all_gemini_no_openrouter_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
-    require_eval_keys(
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        models=["google/gemini-2.5-flash"],
-    )
+    require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["google/gemini-2.5-flash"])
 
     monkeypatch.delenv("GEMINI_API_KEY")
     with pytest.raises(SystemExit):
-        require_eval_keys(
-            endpoint="https://openrouter.ai/api/v1",
-            api_key="",
-            models=["google/gemini-2.5-flash"],
-        )
+        require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["google/gemini-2.5-flash"])
 
 
 def test_require_eval_keys_gemini_and_openrouter_judge_missing_key_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "gem-key")
     with pytest.raises(SystemExit):
-        require_eval_keys(
-            endpoint="https://openrouter.ai/api/v1",
-            api_key="",
-            models=["google/gemini-2.5-flash", "openai/gpt-oss-120b:nitro"],
-        )
+        require_eval_keys(endpoint="https://openrouter.ai/api/v1", api_key="", models=["google/gemini-2.5-flash", "openai/gpt-oss-120b:nitro"])
 
 
 def test_require_api_key_google_hint(capsys: pytest.CaptureFixture[str]) -> None:

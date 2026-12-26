@@ -29,14 +29,7 @@ def _parse_elements(html: str) -> list[dict[str, Any]]:
                 if out[idx]["tag"] == tag:
                     break
             continue
-        out.append({
-            "tag": tag,
-            "start": m.start(),
-            "end": m.end(),
-            "open": m.group(0),
-            "depth": len(stack),
-            "parent": stack[-1] if stack else None,
-        })
+        out.append({"tag": tag, "start": m.start(), "end": m.end(), "open": m.group(0), "depth": len(stack), "parent": stack[-1] if stack else None})
         if not selfclose and tag not in _VOID_TAGS:
             stack.append(len(out) - 1)
     return out
@@ -50,17 +43,11 @@ def _find_in_text(html: str, needle: str, start: int, end: int) -> int:
     return pos
 
 
-def block_span_for(
-    html: str, needle: str, *, search_from: int = 0, search_to: int | None = None
-) -> tuple[int, int, str] | None:
+def block_span_for(html: str, needle: str, *, search_from: int = 0, search_to: int | None = None) -> tuple[int, int, str] | None:
     """Return ``(start, end, block_html)`` for the outermost block holding *needle* (wrapping ``<li>`` in its list tag)."""
     hi = len(html) if search_to is None else search_to
     els = _parse_elements(html)
-    candidates = [
-        e for e in els
-        if e["start"] >= search_from and e["end"] <= hi
-        and (e["tag"] == "p" or re.fullmatch(r"h[1-6]", e["tag"]) or (e["tag"] == "div" and "data-lo-style=" in e["open"]))
-    ]
+    candidates = [e for e in els if e["start"] >= search_from and e["end"] <= hi and (e["tag"] == "p" or re.fullmatch(r"h[1-6]", e["tag"]) or (e["tag"] == "div" and "data-lo-style=" in e["open"]))]
     norm_needle = needle.replace("\xa0", " ")
     chosen: dict[str, Any] | None = None
     pos = _find_in_text(html, needle, search_from, hi)
@@ -75,7 +62,7 @@ def block_span_for(
         # when inline markup splits *needle* or HTML normalises leading/tab spaces.
         norm_ws = re.sub(r"[ \t]+", " ", norm_needle).strip()
         for el in candidates:
-            chunk = re.sub(r"<(?:rt|rp)\b[^>]*>.*?</(?:rt|rp)>", "", html[el["start"]:el["end"]], flags=re.S)
+            chunk = re.sub(r"<(?:rt|rp)\b[^>]*>.*?</(?:rt|rp)>", "", html[el["start"] : el["end"]], flags=re.S)
             plain = html_mod.unescape(re.sub(r"<[^>]+>", "", chunk)).replace("\xa0", " ")
             if norm_needle in plain or (norm_ws and norm_ws in re.sub(r"[ \t]+", " ", plain).strip()):
                 chosen = el
@@ -85,7 +72,7 @@ def block_span_for(
         stripped = norm_needle.strip()
         head, tail = stripped[:5], stripped[-5:]
         for el in candidates:
-            plain = html_mod.unescape(re.sub(r"<[^>]+>", "", html[el["start"]:el["end"]])).replace("\xa0", " ")
+            plain = html_mod.unescape(re.sub(r"<[^>]+>", "", html[el["start"] : el["end"]])).replace("\xa0", " ")
             hpos = plain.find(head)
             if hpos >= 0 and plain.find(tail, hpos + len(head)) >= 0:
                 chosen = el
@@ -95,13 +82,13 @@ def block_span_for(
     parent = els[chosen["parent"]] if chosen["parent"] is not None else None
     if parent is not None and parent["tag"] == "li" and parent["parent"] is not None:
         lst = els[parent["parent"]]
-        wrapped = f"{lst['open']}{html[parent['start']:parent['end']]}</{lst['tag']}>"
+        wrapped = f"{lst['open']}{html[parent['start'] : parent['end']]}</{lst['tag']}>"
         return parent["start"], parent["end"], wrapped
     start = chosen["start"]
     lead = html[:start].rstrip()
     if lead.endswith(_PDIV):
         start = len(lead) - len(_PDIV)
-    return start, chosen["end"], html[start:chosen["end"]]
+    return start, chosen["end"], html[start : chosen["end"]]
 
 
 def replace_in_html_text(fragment: str, old: str, new: str) -> str | None:

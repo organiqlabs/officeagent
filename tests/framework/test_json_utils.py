@@ -7,15 +7,9 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    ("payload", "expected_val", "stage"),
-    [
-        pytest.param("{'key': 'secret-literal'}", "secret-literal", "literal_eval", id="literal_eval_logs_stage_name_not_payload"),
-        pytest.param('{"key": "secret-repaired"', "secret-repaired", "json_repair", id="repaired_json_logs_stage_name_not_payload"),
-    ],
+    ("payload", "expected_val", "stage"), [pytest.param("{'key': 'secret-literal'}", "secret-literal", "literal_eval", id="literal_eval_logs_stage_name_not_payload"), pytest.param('{"key": "secret-repaired"', "secret-repaired", "json_repair", id="repaired_json_logs_stage_name_not_payload")]
 )
-def test_fallback_stage_logs_stage_name_not_payload(
-    monkeypatch: pytest.MonkeyPatch, payload: str, expected_val: str, stage: str
-) -> None:
+def test_fallback_stage_logs_stage_name_not_payload(monkeypatch: pytest.MonkeyPatch, payload: str, expected_val: str, stage: str) -> None:
     # Release bundles strip log.debug; skip this assertion there.
     from tests.harness.strip_bundle import skip_if_release_build
 
@@ -31,6 +25,7 @@ def test_fallback_stage_logs_stage_name_not_payload(
     joined = " ".join(str(part) for part in args)
     assert expected_val not in joined
     assert payload not in joined
+
 
 def test_strict_json_does_not_log_a_stage(monkeypatch) -> None:
     import plugin.framework.json_utils as json_utils
@@ -164,15 +159,7 @@ class TestSafeJsonLoads:
         assert repaired == {"content": "\\nabla \\times \\frac{1}{c}"}
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("True", True),
-        ("None", None),
-        ("'hi'", "hi"),
-        ("{'a': 0x10}", {"a": 16}),
-    ],
-)
+@pytest.mark.parametrize(("text", "expected"), [("True", True), ("None", None), ("'hi'", "hi"), ("{'a': 0x10}", {"a": 16})])
 def test_python_literals_parse_in_the_literal_eval_stage(text: str, expected: object) -> None:
     assert safe_json_loads(text, default="D") == expected
 
@@ -183,48 +170,47 @@ def test_literal_eval_stage_rejects_non_json_types() -> None:
 
 
 class TestSecurityFix:
-
     def test_nested_structures_no_crash(self):
         depth = 5000
-        nested_list_str = (('[' * depth) + (']' * depth))
+        nested_list_str = ("[" * depth) + ("]" * depth)
         try:
-            result = safe_python_literal_eval(nested_list_str, default='fallback')
-            assert isinstance(result, list) or (result == 'fallback')
+            result = safe_python_literal_eval(nested_list_str, default="fallback")
+            assert isinstance(result, list) or (result == "fallback")
         except Exception as e:
-            pytest.fail(f'safe_python_literal_eval crashed with {type(e).__name__}: {e}')
+            pytest.fail(f"safe_python_literal_eval crashed with {type(e).__name__}: {e}")
 
     def test_large_input_no_crash(self):
-        large_input = (('[' + ('1,' * 1000000)) + '1]')
+        large_input = ("[" + ("1," * 1000000)) + "1]"
         try:
-            result = safe_python_literal_eval(large_input, default='fallback')
-            assert isinstance(result, list) or (result == 'fallback')
+            result = safe_python_literal_eval(large_input, default="fallback")
+            assert isinstance(result, list) or (result == "fallback")
         except Exception as e:
-            pytest.fail(f'safe_python_literal_eval crashed with {type(e).__name__}: {e}')
+            pytest.fail(f"safe_python_literal_eval crashed with {type(e).__name__}: {e}")
 
     def test_common_literals(self):
-        assert safe_python_literal_eval('True') is True
-        assert safe_python_literal_eval('true') is True
-        assert safe_python_literal_eval('False') is False
-        assert safe_python_literal_eval('false') is False
-        assert safe_python_literal_eval('None') is None
-        assert safe_python_literal_eval('none') is None
-        assert safe_python_literal_eval('null') is None
-        assert safe_python_literal_eval('NULL') is None
-        assert safe_python_literal_eval('123') == 123
-        assert safe_python_literal_eval('"hello"') == 'hello'
-        assert safe_python_literal_eval("'hello'") == 'hello'
+        assert safe_python_literal_eval("True") is True
+        assert safe_python_literal_eval("true") is True
+        assert safe_python_literal_eval("False") is False
+        assert safe_python_literal_eval("false") is False
+        assert safe_python_literal_eval("None") is None
+        assert safe_python_literal_eval("none") is None
+        assert safe_python_literal_eval("null") is None
+        assert safe_python_literal_eval("NULL") is None
+        assert safe_python_literal_eval("123") == 123
+        assert safe_python_literal_eval('"hello"') == "hello"
+        assert safe_python_literal_eval("'hello'") == "hello"
 
     def test_json_structures(self):
-        assert safe_python_literal_eval('[1, 2, 3]') == [1, 2, 3]
-        assert safe_python_literal_eval('{"a": 1}') == {'a': 1}
+        assert safe_python_literal_eval("[1, 2, 3]") == [1, 2, 3]
+        assert safe_python_literal_eval('{"a": 1}') == {"a": 1}
 
     def test_single_quoted_strings_restricted(self):
-        assert safe_python_literal_eval("'safe'") == 'safe'
-        assert safe_python_literal_eval("'it\\'s unsafe'", default='fallback') == 'fallback'
+        assert safe_python_literal_eval("'safe'") == "safe"
+        assert safe_python_literal_eval("'it\\'s unsafe'", default="fallback") == "fallback"
 
     def test_non_json_python_literals_fallback(self):
-        assert safe_python_literal_eval('(1, 2)', default='(1, 2)') == '(1, 2)'
-        assert safe_python_literal_eval("{'a': 1}", default='fallback') == 'fallback'
+        assert safe_python_literal_eval("(1, 2)", default="(1, 2)") == "(1, 2)"
+        assert safe_python_literal_eval("{'a': 1}", default="fallback") == "fallback"
 
     def test_smolagents_deserializer(self):
-        assert safe_python_literal_eval('{"type": "string"}') == {'type': 'string'}
+        assert safe_python_literal_eval('{"type": "string"}') == {"type": "string"}

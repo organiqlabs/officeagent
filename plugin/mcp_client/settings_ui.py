@@ -16,14 +16,7 @@ import copy
 import logging
 from typing import Any, Callable
 
-from plugin.chatbot.dialogs import (
-    get_checkbox_state,
-    get_control_text,
-    get_optional,
-    set_checkbox_state,
-    set_combo_items,
-    set_control_text,
-)
+from plugin.chatbot.dialogs import get_checkbox_state, get_control_text, get_optional, set_checkbox_state, set_combo_items, set_control_text
 from plugin.chatbot.settings_fields import read_secret_in_background
 from plugin.framework import config, keystore
 from plugin.framework.config import entry_secret_field_text, get_config, resolve_entry_secret
@@ -39,17 +32,7 @@ log = logging.getLogger("writeragent.mcp_client.settings_ui")
 
 _RENAME_LOCKED_MSG = N_("Unlock the keyring or clear the Token field before renaming this server.")
 
-_CONTROL_KEYS = (
-    "server",
-    "add_server",
-    "remove_server",
-    "enabled",
-    "trusted",
-    "name",
-    "url",
-    "token",
-    "status",
-)
+_CONTROL_KEYS = ("server", "add_server", "remove_server", "enabled", "trusted", "name", "url", "token", "status")
 
 
 class _ServerItemListener(BaseItemListener):
@@ -141,10 +124,7 @@ class McpServersEditor:
         token_text = entry_secret_field_text(SERVERS_KEY, name, "token", raw_token)
         if keystore.is_ref(token_text):
             if not self._status.get(name) and not get_control_text(self._controls["status"]).strip():
-                set_control_text(
-                    self._controls["status"],
-                    _("The token is in the keyring but could not be read. Unlock the keyring to see it, or clear the Token field to remove it."),
-                )
+                set_control_text(self._controls["status"], _("The token is in the keyring but could not be read. Unlock the keyring to see it, or clear the Token field to remove it."))
             return
         set_control_text(self._controls["token"], token_text)
         self._snapshot[name] = (self._snapshot[name][0], token_text.strip())
@@ -153,13 +133,7 @@ class McpServersEditor:
             set_control_text(self._controls["status"], "")
 
     def _start_token_read(self, name: str, raw_token: Any, token_ref: str) -> None:
-        read_secret_in_background(
-            self._controls["token"],
-            token_ref,
-            read=lambda: resolve_entry_secret(SERVERS_KEY, name, "token", raw_token),
-            on_done=lambda: self._on_token_read(name, raw_token),
-            is_closed=lambda: self._closed or self._current != name,
-        )
+        read_secret_in_background(self._controls["token"], token_ref, read=lambda: resolve_entry_secret(SERVERS_KEY, name, "token", raw_token), on_done=lambda: self._on_token_read(name, raw_token), is_closed=lambda: self._closed or self._current != name)
 
     def _load(self, name: str | None) -> None:
         """Populate editor controls for *name* (or a blank form when *name* is None)."""
@@ -191,10 +165,7 @@ class McpServersEditor:
         # set_combo_items keeps the previous text when the list is non-empty and selected is "".
         set_control_text(self._controls["server"], self._current or "")
         if self._current is not None:
-            self._snapshot[self._current] = (
-                get_control_text(self._controls["url"]).strip(),
-                get_control_text(self._controls["token"]).strip(),
-            )
+            self._snapshot[self._current] = (get_control_text(self._controls["url"]).strip(), get_control_text(self._controls["token"]).strip())
             if keystore.is_ref(token_text):
                 self._start_token_read(self._current, raw_token, token_text)
 
@@ -333,14 +304,7 @@ class McpServersEditor:
         finally:
             main.post(lambda: self._apply_probe(name, gen, entry, conn, text))
 
-    def _apply_probe(
-        self,
-        name: str,
-        gen: int,
-        entry: dict[str, Any],
-        conn: McpServerConnection | None,
-        text: str,
-    ) -> None:
+    def _apply_probe(self, name: str, gen: int, entry: dict[str, Any], conn: McpServerConnection | None, text: str) -> None:
         if self._closed:
             return
         inflight = self._inflight.get(name)
@@ -358,11 +322,7 @@ class McpServersEditor:
         self._commit()
         if self._servers != get_config(SERVERS_KEY):
             config.save({SERVERS_KEY: self._servers})
-        return [
-            conn
-            for name, (entry, conn) in self._probed.items()
-            if isinstance(self._servers.get(name), dict) and {**self._servers[name], "name": name} == entry
-        ]
+        return [conn for name, (entry, conn) in self._probed.items() if isinstance(self._servers.get(name), dict) and {**self._servers[name], "name": name} == entry]
 
     def close(self) -> None:
         """Mark the editor closed and cancel any in-flight probe requests."""

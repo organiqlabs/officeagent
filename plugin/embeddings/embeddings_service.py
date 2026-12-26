@@ -8,11 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable
 
-from plugin.embeddings.config import (
-    configured_folder_search_mode,
-    folder_rerank_enabled,
-    resolve_folder_rerank_model,
-)
+from plugin.embeddings.config import configured_folder_search_mode, folder_rerank_enabled, resolve_folder_rerank_model
 from plugin.embeddings.embedding_client import embedding_session_id
 from plugin.embeddings.embeddings_cache import parse_search_mode
 from plugin.framework.constants import WORKER_POOL_EMBEDDINGS
@@ -40,16 +36,7 @@ def _model_or_raise(model: str) -> str:
     return model_name
 
 
-def _run_embeddings_action(
-    ctx: Any,
-    helper: str,
-    params: dict[str, Any],
-    *,
-    model: str,
-    allow_heartbeat: bool = False,
-    heartbeat_fn: Callable[[dict[str, Any]], None] | None = None,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def _run_embeddings_action(ctx: Any, helper: str, params: dict[str, Any], *, model: str, allow_heartbeat: bool = False, heartbeat_fn: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
     timeout_sec = embeddings_worker_timeout_sec()
     res = run_trusted_worker_action(
         ctx,
@@ -70,62 +57,20 @@ def _run_embeddings_action(
     return res
 
 
-def maintain_folder_index(
-    ctx: Any,
-    listing_root: str,
-    *,
-    model: str,
-    mode: str = "auto",
-    search_mode: str | None = None,
-    heartbeat_fn: Callable[[dict[str, Any]], None] | None = None,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def maintain_folder_index(ctx: Any, listing_root: str, *, model: str, mode: str = "auto", search_mode: str | None = None, heartbeat_fn: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """Run full folder corpus maintenance in the embeddings venv.
     Optional heartbeat_fn will receive per‑file progress dicts.
     """
     model_name = _model_or_raise(model)
     resolved_mode = parse_search_mode(search_mode or configured_folder_search_mode())
-    return _run_embeddings_action(
-        ctx,
-        "maintain_folder_index",
-        {"listing_root": str(listing_root), "model": model_name, "mode": mode, "search_mode": resolved_mode},
-        model=model_name,
-        allow_heartbeat=True,
-        heartbeat_fn=heartbeat_fn,
-        cancel=cancel,
-    )
+    return _run_embeddings_action(ctx, "maintain_folder_index", {"listing_root": str(listing_root), "model": model_name, "mode": mode, "search_mode": resolved_mode}, model=model_name, allow_heartbeat=True, heartbeat_fn=heartbeat_fn, cancel=cancel)
 
 
-def hybrid_search(
-    ctx: Any,
-    db_path: str,
-    query: str,
-    k: int,
-    *,
-    model: str,
-    near_slop: int = 10,
-    doc_url_filter: str | None = None,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def hybrid_search(ctx: Any, db_path: str, query: str, k: int, *, model: str, near_slop: int = 10, doc_url_filter: str | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """Hybrid FTS + semantic search over corpus.db via the warm venv worker."""
     search_mode = configured_folder_search_mode()
     model_name = _model_or_raise(model)
-    return _run_embeddings_action(
-        ctx,
-        "hybrid_search",
-        {
-            "db_path": str(db_path),
-            "query": query,
-            "k": k,
-            "model": model_name,
-            "near_slop": int(near_slop),
-            "doc_url_filter": doc_url_filter,
-            "search_mode": search_mode,
-            **_folder_search_rerank_options(search_mode),
-        },
-        model=model_name,
-        cancel=cancel,
-    )
+    return _run_embeddings_action(ctx, "hybrid_search", {"db_path": str(db_path), "query": query, "k": k, "model": model_name, "near_slop": int(near_slop), "doc_url_filter": doc_url_filter, "search_mode": search_mode, **_folder_search_rerank_options(search_mode)}, model=model_name, cancel=cancel)
 
 
 __all__ = ["hybrid_search", "maintain_folder_index"]

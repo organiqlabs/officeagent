@@ -23,16 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import unohelper
 from com.sun.star.document import XUndoAction
 
-from plugin.framework.errors import (
-    ToolExecutionError,
-    WriterAgentException,
-    best_effort,
-    format_error_payload,
-    is_disposal,
-    reraise_if_disposed,
-    resolve_exception_message,
-    uno_read,
-)
+from plugin.framework.errors import ToolExecutionError, WriterAgentException, best_effort, format_error_payload, is_disposal, reraise_if_disposed, resolve_exception_message, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.thread_guard import unwrap_uno
 from plugin.framework.uno_context import get_runtime_uid
@@ -153,12 +144,7 @@ class ControllerLock:
         self._locked = True
         return self
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         if not self._locked:
             return
         self._locked = False
@@ -493,23 +479,14 @@ class RollbackFailedError(ToolExecutionError):
 
     def __init__(self, reason: object, cause: object) -> None:
         details = cause.details if isinstance(cause, WriterAgentException) else None
-        super().__init__(
-            f"Rollback failed; the document may be only partly edited ({reason}). Cause: {cause}",
-            code="ROLLBACK_FAILED",
-            details=details or None,
-        )
+        super().__init__(f"Rollback failed; the document may be only partly edited ({reason}). Cause: {cause}", code="ROLLBACK_FAILED", details=details or None)
 
 
 class UndoContextLeakError(ToolExecutionError):
     """The edit is in the document, but its undo group could not be closed."""
 
     def __init__(self, reason: BaseException) -> None:
-        super().__init__(
-            f"The edit was applied, but its undo step could not be closed "
-            f"({resolve_exception_message(reason)}). Do not repeat the call. Undo may stay "
-            "unavailable in this document until it is closed and reopened.",
-            code="UNDO_CONTEXT_LEAK",
-        )
+        super().__init__(f"The edit was applied, but its undo step could not be closed ({resolve_exception_message(reason)}). Do not repeat the call. Undo may stay unavailable in this document until it is closed and reopened.", code="UNDO_CONTEXT_LEAK")
 
 
 _NOT_NEWEST_UNDO_STEP = "the edit was not the newest undo step, so it was not undone"
@@ -585,11 +562,7 @@ def undo_unavailable_message(what: str = "this content edit") -> str:
 
 def undo_unavailable_user_message() -> str:
     """User-facing UNDO_UNAVAILABLE message for dialogs (no agent instructions)."""
-    return _(
-        "LibreOffice is not recording undo for this document, so nothing was changed. "
-        "Save, close, and reopen the document; if it still fails, set Undo/Steps in "
-        "LibreOffice's Expert Configuration to at least 1."
-    )
+    return _("LibreOffice is not recording undo for this document, so nothing was changed. Save, close, and reopen the document; if it still fails, set Undo/Steps in LibreOffice's Expert Configuration to at least 1.")
 
 
 def undo_unavailable_user_text(exc: BaseException) -> str | None:
@@ -643,14 +616,7 @@ class UndoOutcome:
             raise self.mutate_error
 
 
-def commit_or_rollback(
-    doc: Any,
-    title: str,
-    mutate: Any,
-    *,
-    what: str = "this content edit",
-    session: Any | None = None,
-) -> UndoOutcome:
+def commit_or_rollback(doc: Any, title: str, mutate: Any, *, what: str = "this content edit", session: Any | None = None) -> UndoOutcome:
     """Run mutate inside an undo context with title.
 
     A locked undo manager, or one whose enterUndoContext raises, raises
@@ -721,18 +687,5 @@ def commit_or_rollback(
 
     if exc_cause is not None:
         reraise_if_disposed(exc_cause)
-        return UndoOutcome(
-            error=error,
-            rolled_back=rolled_back,
-            mutate_error=exc_cause,
-            rollback_failure=rollback_failure,
-            leak_failure=leak_failure,
-            deferred=group.deferred_to_outer,
-        )
-    return UndoOutcome(
-        error=error,
-        rolled_back=rolled_back,
-        rollback_failure=rollback_failure,
-        leak_failure=leak_failure,
-        deferred=group.deferred_to_outer,
-    )
+        return UndoOutcome(error=error, rolled_back=rolled_back, mutate_error=exc_cause, rollback_failure=rollback_failure, leak_failure=leak_failure, deferred=group.deferred_to_outer)
+    return UndoOutcome(error=error, rolled_back=rolled_back, rollback_failure=rollback_failure, leak_failure=leak_failure, deferred=group.deferred_to_outer)

@@ -27,12 +27,7 @@ def normalized_py_formula(formula: str) -> str:
     if parsed is None:
         return formula
     if not parsed.code_was_quoted and not parsed.code_is_ref:
-        return assemble_python_formula(
-            f"={CALC_PYTHON_FN}(",
-            parsed.code,
-            build_data_suffix(parsed.data_args()),
-            quoted=False,
-        )
+        return assemble_python_formula(f"={CALC_PYTHON_FN}(", parsed.code, build_data_suffix(parsed.data_args()), quoted=False)
     return PyFormula.compose(parsed.code, parsed.data_args(), code_is_ref=parsed.code_is_ref)
 
 

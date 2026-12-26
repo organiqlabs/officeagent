@@ -62,14 +62,7 @@ def generate_pot(pot_only: bool = False, root_path: Path = PROJECT_ROOT) -> int:
             list_path = tf.name
 
         cmd = ["xgettext", "--add-location=file", "--keyword=N_"]
-        cmd.extend([
-            "-d",
-            "writeragent",
-            "-o",
-            "locales/writeragent.pot",
-            "-f",
-            list_path,
-        ])
+        cmd.extend(["-d", "writeragent", "-o", "locales/writeragent.pot", "-f", list_path])
         proc = subprocess.run(cmd, cwd=str(root_path))
         if proc.returncode != 0:
             return proc.returncode
@@ -102,14 +95,7 @@ def merge_translations(root_path: Path = PROJECT_ROOT) -> int:
     any_failed = False
 
     for po_path in po_files:
-        merge_cmd = [
-            "msgmerge",
-            "--add-location=file",
-            "--update",
-            "--backup=none",
-            str(po_path),
-            "locales/writeragent.pot",
-        ]
+        merge_cmd = ["msgmerge", "--add-location=file", "--update", "--backup=none", str(po_path), "locales/writeragent.pot"]
         merge_proc = subprocess.run(merge_cmd, cwd=str(root_path))
         if merge_proc.returncode != 0:
             any_failed = True
@@ -117,13 +103,7 @@ def merge_translations(root_path: Path = PROJECT_ROOT) -> int:
 
         # Drop obsolete (#~) entries so removed strings do not pile up; msgattrib works where msgmerge lacks --no-obsolete.
         tmp_po = f"{po_path}.tmp"
-        attrib_cmd = [
-            "msgattrib",
-            "--no-obsolete",
-            "-o",
-            tmp_po,
-            str(po_path),
-        ]
+        attrib_cmd = ["msgattrib", "--no-obsolete", "-o", tmp_po, str(po_path)]
         attrib_proc = subprocess.run(attrib_cmd, cwd=str(root_path))
         if attrib_proc.returncode != 0:
             any_failed = True
@@ -148,22 +128,11 @@ def auto_translate(root_path: Path = PROJECT_ROOT) -> int:
         print(f"error: string extraction or .po merge failed (exit {pipeline_ret}); not translating.", file=sys.stderr)
         return pipeline_ret
 
-    preview_proc = subprocess.run(
-        [sys.executable, str(SCRIPTS_DIR / "translate_missing.py"), "--preview"],
-        cwd=str(root_path),
-    )
+    preview_proc = subprocess.run([sys.executable, str(SCRIPTS_DIR / "translate_missing.py"), "--preview"], cwd=str(root_path))
 
     if os.environ.get("GEMINI_API_KEY"):
         print("Auto-translating missing strings with AI...")
-        exec_proc = subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPTS_DIR / "translate_missing.py"),
-                "--execute",
-                "--skip-initial-status",
-            ],
-            cwd=str(root_path),
-        )
+        exec_proc = subprocess.run([sys.executable, str(SCRIPTS_DIR / "translate_missing.py"), "--execute", "--skip-initial-status"], cwd=str(root_path))
         return exec_proc.returncode
 
     print("GEMINI_API_KEY not set; skipping AI translation fill.")
@@ -186,21 +155,9 @@ def run_default_pipeline(root_path: Path = PROJECT_ROOT) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--pot-only",
-        action="store_true",
-        help="Regenerate .pot without updating .po catalogs",
-    )
-    group.add_argument(
-        "--merge-only",
-        action="store_true",
-        help="Merge existing .pot into .po catalogs without regenerating .pot",
-    )
-    group.add_argument(
-        "--auto-translate",
-        action="store_true",
-        help="Regenerate templates, preview, and auto-translate missing strings",
-    )
+    group.add_argument("--pot-only", action="store_true", help="Regenerate .pot without updating .po catalogs")
+    group.add_argument("--merge-only", action="store_true", help="Merge existing .pot into .po catalogs without regenerating .pot")
+    group.add_argument("--auto-translate", action="store_true", help="Regenerate templates, preview, and auto-translate missing strings")
 
     args = parser.parse_args(argv)
 

@@ -22,9 +22,7 @@ from scripts import release_verify
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_missing_lo_python_exits_1(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_missing_lo_python_exits_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("LO_PYTHON", raising=False)
     subproc_mock = MagicMock()
@@ -37,9 +35,7 @@ def test_missing_lo_python_exits_1(
     subproc_mock.assert_not_called()
 
 
-def test_probe_failure_exits_1_without_build_oxt(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_probe_failure_exits_1_without_build_oxt(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     run_mock = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=1, stderr="fail"))
     monkeypatch.setattr(subprocess, "run", run_mock)
@@ -63,13 +59,7 @@ class _VerifyRun(NamedTuple):
     rmtree_mock: MagicMock
 
 
-def _run_verify_with_mocks(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    *,
-    platform: str,
-    lo_python: str,
-) -> _VerifyRun:
+def _run_verify_with_mocks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, platform: str, lo_python: str) -> _VerifyRun:
     monkeypatch.setattr(sys, "platform", platform)
     bundle_root = tmp_path / "bundle"
     monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(bundle_root))
@@ -99,21 +89,11 @@ def _run_verify_with_mocks(
     ("platform", "lo_python", "profile_parts"),
     [
         ("linux", "/usr/bin/python3", ("home", ".config", "libreoffice", "4")),
-        (
-            "darwin",
-            "/Applications/LibreOffice.app/Contents/Resources/python",
-            ("home", "Library", "Application Support", "LibreOffice", "4"),
-        ),
+        ("darwin", "/Applications/LibreOffice.app/Contents/Resources/python", ("home", "Library", "Application Support", "LibreOffice", "4")),
         ("win32", r"C:\Program Files\LibreOffice\program\python.exe", ("h", "LibreOffice", "4")),
     ],
 )
-def test_platform_profile_and_seed(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    platform: str,
-    lo_python: str,
-    profile_parts: tuple[str, ...],
-) -> None:
+def test_platform_profile_and_seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str, lo_python: str, profile_parts: tuple[str, ...]) -> None:
     if platform == "darwin":
         # The UNO vars come from lo_paths (derived from the .app), not from the caller's env.
         monkeypatch.delenv("LO_PYTHON_ENV", raising=False)
@@ -178,9 +158,7 @@ def test_uno_env_isolation_and_pytest_bundle_target(monkeypatch: pytest.MonkeyPa
     assert uno_env["XDG_CONFIG_HOME"] == str(tmp_path / "bundle.seed" / "home" / ".config")
 
 
-def test_pytest_failure_aborts_uno_and_cleans_up(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_pytest_failure_aborts_uno_and_cleans_up(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     bundle_root = tmp_path / "bundle"
     monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(bundle_root))
@@ -207,9 +185,7 @@ def test_pytest_failure_aborts_uno_and_cleans_up(
     assert {c.args[0] for c in rmtree_mock.call_args_list} == {bundle_root, tmp_path / "bundle.seed"}
 
 
-def test_uno_failure_returns_code_and_cleans_up(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_uno_failure_returns_code_and_cleans_up(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     bundle_root = tmp_path / "bundle"
     monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(bundle_root))
@@ -235,9 +211,7 @@ def test_uno_failure_returns_code_and_cleans_up(
     assert {c.args[0] for c in rmtree_mock.call_args_list} == {bundle_root, tmp_path / "bundle.seed"}
 
 
-def test_seed_runtime_error_returns_1_and_cleans_up(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_seed_runtime_error_returns_1_and_cleans_up(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     bundle_root = tmp_path / "bundle"
     monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(bundle_root))

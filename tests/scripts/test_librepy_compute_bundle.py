@@ -89,12 +89,7 @@ def assembled_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _run_in_bundle(bundle: Path, body: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-c", _HERMETIC_PREAMBLE + "\n" + body, str(bundle), str(_REPO_ROOT)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return subprocess.run([sys.executable, "-c", _HERMETIC_PREAMBLE + "\n" + body, str(bundle), str(_REPO_ROOT)], capture_output=True, text=True, check=False)
 
 
 def test_compute_plugin_files_cover_compute_service_imports() -> None:
@@ -345,9 +340,7 @@ def _rel_path_to_module(rel: str) -> str:
     return ".".join(parts)
 
 
-def test_compute_bundle_imports_all_plugin_files_and_gettext_without_queue_executor(
-    assembled_bundle: Path,
-) -> None:
+def test_compute_bundle_imports_all_plugin_files_and_gettext_without_queue_executor(assembled_bundle: Path) -> None:
     """Every Python module in COMPUTE_PLUGIN_FILES imports and _() works without queue_executor."""
     bundle_modules = sorted({_rel_path_to_module(rel) for rel in COMPUTE_PLUGIN_FILES if rel.endswith(".py")})
     modules_literal = repr(bundle_modules)

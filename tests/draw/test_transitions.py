@@ -6,12 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.draw.layouts import LAYOUT_TABLE, apply_slide_layout, layout_id, layout_name
-from plugin.draw.transitions import (
-    GetSlideLayout,
-    GetSlideTransition,
-    SetSlideLayout,
-    SetSlideTransition,
-)
+from plugin.draw.transitions import GetSlideLayout, GetSlideTransition, SetSlideLayout, SetSlideTransition
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -123,15 +118,7 @@ def test_get_slide_transition_defaults_when_properties_missing():
     with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GetSlideTransition().execute(ctx, page=0)
-    assert out == {
-        "status": "ok",
-        "page": 0,
-        "effect": "none",
-        "speed": "medium",
-        "duration": 0,
-        "transition_duration": None,
-        "advance": "on_click",
-    }
+    assert out == {"status": "ok", "page": 0, "effect": "none", "speed": "medium", "duration": 0, "transition_duration": None, "advance": "on_click"}
 
 
 def test_get_slide_transition_defaults_only_the_failed_property():
@@ -159,23 +146,14 @@ def test_get_slide_transition_defaults_only_the_failed_property():
     with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 1)
         out = GetSlideTransition().execute(ctx, page=1)
-    assert out == {
-        "status": "ok",
-        "page": 1,
-        "effect": "dissolve",
-        "speed": "slow",
-        "duration": 3,
-        "transition_duration": None,
-        "advance": "semi_auto",
-    }
+    assert out == {"status": "ok", "page": 1, "effect": "dissolve", "speed": "slow", "duration": 3, "transition_duration": None, "advance": "semi_auto"}
 
 
 def test_set_slide_transition_effect_and_speed():
     ctx = MagicMock()
     page = MagicMock()
 
-    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, \
-         patch("plugin.draw.transitions._pres_enum", side_effect=lambda type_name, member: (type_name, member)):
+    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, patch("plugin.draw.transitions._pres_enum", side_effect=lambda type_name, member: (type_name, member)):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = SetSlideTransition().execute(ctx, page=0, effect="dissolve", speed="fast", duration=5, advance="auto")
 
@@ -216,8 +194,7 @@ def test_set_slide_transition_schema_rejects_invalid_args(kwargs):
 def test_set_slide_transition_enum_import_error_is_a_tool_error():
     ctx = MagicMock()
     page = MagicMock()
-    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, \
-         patch("plugin.draw.transitions._pres_enum", side_effect=ImportError("no uno")):
+    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, patch("plugin.draw.transitions._pres_enum", side_effect=ImportError("no uno")):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = SetSlideTransition().execute(ctx, page=0, effect="dissolve")
 
@@ -228,8 +205,7 @@ def test_set_slide_transition_enum_import_error_is_a_tool_error():
 def test_set_slide_transition_unknown_effect_never_looks_up_enum():
     ctx = MagicMock()
     page = MagicMock()
-    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, \
-         patch("plugin.draw.transitions._pres_enum", side_effect=AssertionError("enum lookup")):
+    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls, patch("plugin.draw.transitions._pres_enum", side_effect=AssertionError("enum lookup")):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = SetSlideTransition().execute(ctx, page=0, effect="bogus")
 
@@ -247,13 +223,7 @@ def test_set_slide_transition_accepts_semi_auto():
     page.setPropertyValue.assert_any_call("Change", 2)
 
 
-@pytest.mark.parametrize(
-    ("page_arg", "resolved_page"),
-    [
-        pytest.param(None, 2, id="uses-active-page"),
-        pytest.param(0, 0, id="explicit-page-wins"),
-    ],
-)
+@pytest.mark.parametrize(("page_arg", "resolved_page"), [pytest.param(None, 2, id="uses-active-page"), pytest.param(0, 0, id="explicit-page-wins")])
 def test_get_slide_transition_page_resolution(page_arg, resolved_page):
     ctx = MagicMock()
     ctx.active_page_index = 2

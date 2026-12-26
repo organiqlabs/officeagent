@@ -10,6 +10,7 @@ _render_page_png: Writer no-view / page-not-found (jumpToPage clamps; the messag
 real total) and view-cursor restore; Draw/Impress page-not-found from getDrawPages().getCount()
 (no silent empty image). The happy path (storeToURL / GraphicExportFilter + PNG bytes) is
 validated live."""
+
 import base64
 from unittest.mock import MagicMock, patch
 
@@ -179,10 +180,7 @@ def test_execute_rejects_negative_page():
 def test_execute_named_image_uses_visual_helpers_not_graphic_objects():
     doc = FakeDrawDoc()
     raw = b"\x89PNG\r\n\x1a\nimg"
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=object()) as lookup,
-        patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=raw),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=object()) as lookup, patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=raw):
         res = GetImage().execute(_tctx(doc), image="Logo")
     lookup.assert_called_once_with(doc, "Logo")
     assert res["status"] == "ok"
@@ -190,10 +188,7 @@ def test_execute_named_image_uses_visual_helpers_not_graphic_objects():
     assert base64.b64decode(res["_mcp_image"]["data"]) == raw
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "expected_source"),
-    [("draw", "shape_get_tree"), ("writer", "get_content"), ("calc", "image_list")],
-)
+@pytest.mark.parametrize(("doc_type", "expected_source"), [("draw", "shape_get_tree"), ("writer", "get_content"), ("calc", "image_list")])
 def test_execute_named_image_missing_is_clear_error(doc_type, expected_source):
     with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=None):
         res = GetImage().execute(_tctx(FakeDrawDoc(), doc_type=doc_type), image="Missing")
@@ -213,10 +208,7 @@ def test_execute_selection_none_is_clear_error():
     assert "image_list" in res["message"]
 
     fake_obj = object()
-    with (
-        patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=fake_obj),
-        patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=None),
-    ):
+    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=fake_obj), patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=None):
         res = GetImage().execute(_tctx(FakeDrawDoc()), selection=True)
     assert res["status"] == "error"
     assert "No image selected" in res["message"]
@@ -242,15 +234,7 @@ def test_draw_page_filter_disposal_propagates():
         _render_page_png(FakeExportCtx(filt), FakeDrawDoc(page_count=2), 0)
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        {"page": "two"},
-        {"page": True},
-        {"image": True},
-        {"selection": "maybe"},
-    ],
-)
+@pytest.mark.parametrize("args", [{"page": "two"}, {"page": True}, {"image": True}, {"selection": "maybe"}])
 def test_wrong_argument_types_are_rejected_before_execute(args):
     # The registry and the smolagents adapter both run prepare_tool_call before execute,
     # so a wrong type never reaches GetImage.execute.
@@ -260,34 +244,19 @@ def test_wrong_argument_types_are_rejected_before_execute(args):
 
 
 def test_calc_sheet_index_wrong_type_rejected():
-    prep = prepare_tool_call(
-        GetImage(),
-        _tctx(FakeDrawDoc(), doc_type="calc"),
-        "image_get",
-        {"image": "Logo", "sheet_index": "one"},
-    )
+    prep = prepare_tool_call(GetImage(), _tctx(FakeDrawDoc(), doc_type="calc"), "image_get", {"image": "Logo", "sheet_index": "one"})
     assert prep.error is not None
     assert prep.error["code"] == "VALIDATION_ERROR"
 
 
 def test_sheet_index_only_reaches_calc():
     tool = GetImage()
-    writer_prep = prepare_tool_call(
-        tool,
-        _tctx(FakeDrawDoc(), doc_type="writer"),
-        "image_get",
-        {"image": "Logo", "sheet_index": 1},
-    )
+    writer_prep = prepare_tool_call(tool, _tctx(FakeDrawDoc(), doc_type="writer"), "image_get", {"image": "Logo", "sheet_index": 1})
     assert writer_prep.error is None
     assert writer_prep.ignored == ["sheet_index"]
     assert writer_prep.kwargs == {"image": "Logo"}
 
-    calc_prep = prepare_tool_call(
-        tool,
-        _tctx(FakeDrawDoc(), doc_type="calc"),
-        "image_get",
-        {"image": "Logo", "sheet_index": 1},
-    )
+    calc_prep = prepare_tool_call(tool, _tctx(FakeDrawDoc(), doc_type="calc"), "image_get", {"image": "Logo", "sheet_index": 1})
     assert calc_prep.error is None
     assert calc_prep.ignored == []
     assert calc_prep.kwargs == {"image": "Logo", "sheet_index": 1}
@@ -339,10 +308,7 @@ def test_execute_empty_args_defaults_to_selection_path():
 def test_execute_named_image_with_selection_false_uses_named_path():
     doc = FakeDrawDoc()
     raw = b"\x89PNG\r\n\x1a\nnamed"
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=object()),
-        patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=raw),
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=object()), patch("plugin.writer.get_image.export_graphic_object_to_bytes", return_value=raw):
         res = GetImage().execute(_tctx(doc), image="Logo", selection=False)
     assert res["status"] == "ok"
     assert res["source"] == "Logo"
@@ -350,22 +316,12 @@ def test_execute_named_image_with_selection_false_uses_named_path():
 
 def test_page_only_reaches_off_calc():
     tool = GetImage()
-    calc_prep = prepare_tool_call(
-        tool,
-        _tctx(FakeDrawDoc(), doc_type="calc"),
-        "image_get",
-        {"page": 0},
-    )
+    calc_prep = prepare_tool_call(tool, _tctx(FakeDrawDoc(), doc_type="calc"), "image_get", {"page": 0})
     assert calc_prep.error is None
     assert calc_prep.ignored == ["page"]
     assert calc_prep.kwargs == {}
 
-    draw_prep = prepare_tool_call(
-        tool,
-        _tctx(FakeDrawDoc(), doc_type="draw"),
-        "image_get",
-        {"page": 0},
-    )
+    draw_prep = prepare_tool_call(tool, _tctx(FakeDrawDoc(), doc_type="draw"), "image_get", {"page": 0})
     assert draw_prep.error is None
     assert draw_prep.ignored == []
     assert draw_prep.kwargs == {"page": 0}

@@ -1,17 +1,8 @@
-
-from plugin.framework.client.errors import (
-    format_http_error_response,
-    append_zai_unknown_model_hint,
-    format_context_window_label,
-    is_local_model_server_crash,
-    local_model_overflow_message,
-    stream_error_message,
-)
+from plugin.framework.client.errors import format_http_error_response, append_zai_unknown_model_hint, format_context_window_label, is_local_model_server_crash, local_model_overflow_message, stream_error_message
 import pytest
 
 
 class TestZaiUnknownModelHint:
-
     def test_hint_on_general_endpoint_unknown_model(self):
         msg = "HTTP Error 400 from AI Provider: Bad Request. Unknown Model"
         err_body = '{"error":{"code":"1211","message":"Unknown Model, please check the model code."}}'
@@ -20,31 +11,21 @@ class TestZaiUnknownModelHint:
         assert out.startswith(msg)
         assert "glm-5.2" in out
 
-    @pytest.mark.parametrize(
-        "value, value_2, value_3",
-        [
-            pytest.param("/api/coding/paas/v4/chat/completions", "zai", "glm-5.2", id="test_no_hint_on_coding_endpoint"),
-            pytest.param("/api/paas/v4/chat/completions", "openai", "gpt-4o", id="test_no_hint_for_other_providers"),
-        ],
-    )
+    @pytest.mark.parametrize("value, value_2, value_3", [pytest.param("/api/coding/paas/v4/chat/completions", "zai", "glm-5.2", id="test_no_hint_on_coding_endpoint"), pytest.param("/api/paas/v4/chat/completions", "openai", "gpt-4o", id="test_no_hint_for_other_providers")])
     def test_no_hint_on_coding_endpoint(self, value, value_2, value_3):
         msg = "HTTP Error 400"
         err_body = '{"error":{"code":"1211","message":"Unknown Model"}}'
         out = append_zai_unknown_model_hint(msg, err_body, value, value_2, value_3)
         assert out == msg
 
+
 class TestLlamaServerOverflowSentence:
     """Issue #570: sidebar sentence names overflow; no raw HTTP 500 dict."""
 
-    _CRASH_BODY = (
-        '{"error":{"message":"llama-server process has terminated: '
-        'exit status 0xc0000005: The instruction at 0xp referenced memory."}}'
-    )
+    _CRASH_BODY = '{"error":{"message":"llama-server process has terminated: exit status 0xc0000005: The instruction at 0xp referenced memory."}}'
 
     def test_format_names_4k_when_window_known(self):
-        msg = format_http_error_response(
-            500, "Internal Server Error", self._CRASH_BODY, context_window=4096
-        )
+        msg = format_http_error_response(500, "Internal Server Error", self._CRASH_BODY, context_window=4096)
         assert "4K" in msg
         assert "HTTP Error 500" not in msg
         assert "0xc0000005" not in msg
@@ -119,25 +100,13 @@ class TestStreamErrorMessage:
 def test_is_400_input_validation_uses_status():
     from plugin.framework.client.errors import is_400_input_validation
 
-    assert is_400_input_validation({
-        "code": "HTTP_ERROR",
-        "message": "HTTP Error 400 from AI Provider: Bad Request",
-        "details": {"status": 400},
-    }) is True
+    assert is_400_input_validation({"code": "HTTP_ERROR", "message": "HTTP Error 400 from AI Provider: Bad Request", "details": {"status": 400}}) is True
 
-    assert is_400_input_validation({
-        "code": "HTTP_ERROR",
-        "message": "HTTP Error 400 from AI Provider: Bad Request input validation",
-        "details": {"status": 500},
-    }) is False
+    assert is_400_input_validation({"code": "HTTP_ERROR", "message": "HTTP Error 400 from AI Provider: Bad Request input validation", "details": {"status": 500}}) is False
 
     assert is_400_input_validation("HTTP Error 400 bad request input validation") is False
 
-    assert is_400_input_validation({
-        "code": "HTTP_ERROR",
-        "message": "HTTP Error 400 from AI Provider: Bad Request",
-        "details": {"status": True},
-    }) is False
+    assert is_400_input_validation({"code": "HTTP_ERROR", "message": "HTTP Error 400 from AI Provider: Bad Request", "details": {"status": True}}) is False
 
 
 def test_529_empty_reason_joins_message():
@@ -179,10 +148,7 @@ def test_full_url_for_request_path_redacts_userinfo_and_path_secret():
     from plugin.framework.client.errors import _full_url_for_request_path
 
     secret_uuid = "123e4567-e89b-12d3-a456-426614174000"
-    out = _full_url_for_request_path(
-        "https://user:topsecret@proxy.example",
-        f"/s/{secret_uuid}/v1/models/gemini-3.1-pro-preview:generateContent?key=k",
-    )
+    out = _full_url_for_request_path("https://user:topsecret@proxy.example", f"/s/{secret_uuid}/v1/models/gemini-3.1-pro-preview:generateContent?key=k")
     assert out == "https://proxy.example/s/<redacted>/v1/models/gemini-3.1-pro-preview:generateContent"
 
 
@@ -190,10 +156,7 @@ def test_full_url_for_request_path_redacts_path_without_leading_slash():
     from plugin.framework.client.errors import _full_url_for_request_path
 
     secret_uuid = "123e4567-e89b-12d3-a456-426614174000"
-    out = _full_url_for_request_path(
-        f"u:topsecret@h.example/s/{secret_uuid}",
-        f"topsecret@h.example/s/{secret_uuid}/v1/chat/completions?key=k",
-    )
+    out = _full_url_for_request_path(f"u:topsecret@h.example/s/{secret_uuid}", f"topsecret@h.example/s/{secret_uuid}/v1/chat/completions?key=k")
     assert out == "h.example/s/<redacted>/v1/chat/completions"
 
 
@@ -203,10 +166,6 @@ def test_parse_provider_envelope_redacts_path_secret():
 
     secret_uuid = "123e4567-e89b-12d3-a456-426614174000"
     with pytest.raises(NetworkError) as exc_info:
-        parse_provider_envelope(
-            f'{{"error": {{"message": "no route /s/{secret_uuid}/v1/x"}}}}'.encode("utf-8"),
-            f"/s/{secret_uuid}/v1/x",
-            api_key="",
-        )
+        parse_provider_envelope(f'{{"error": {{"message": "no route /s/{secret_uuid}/v1/x"}}}}'.encode("utf-8"), f"/s/{secret_uuid}/v1/x", api_key="")
     assert exc_info.value.code == "STREAM_ERROR"
     assert secret_uuid not in str(exc_info.value)

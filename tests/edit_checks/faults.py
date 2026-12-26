@@ -79,9 +79,7 @@ def fault_other_para_space_below(doc: Any) -> None:
 def fault_other_para_loses_style(doc: Any) -> None:
     """Another paragraph loses its paragraph style."""
     with UndoLock(doc, hide=True):
-        para = next(
-            p for p in _untouched_paragraphs(doc) if str(p.getPropertyValue("ParaStyleName")) != "Standard"
-        )
+        para = next(p for p in _untouched_paragraphs(doc) if str(p.getPropertyValue("ParaStyleName")) != "Standard")
         para.setPropertyValue("ParaStyleName", "Standard")
 
 
@@ -160,11 +158,7 @@ def fault_other_para_loses_bold(doc: Any) -> None:
             while enum_has_more(portions):
                 portion = portions.nextElement()
                 text = portion.getString()
-                if (
-                    str(portion.getPropertyValue("TextPortionType")) == "Text"
-                    and text
-                    and float(portion.getPropertyValue("CharWeight") or 100.0) > 100.0
-                ):
+                if str(portion.getPropertyValue("TextPortionType")) == "Text" and text and float(portion.getPropertyValue("CharWeight") or 100.0) > 100.0:
                     cur = doc.getText().createTextCursorByRange(para.getStart())
                     if offset:
                         cur.goRight(offset, False)
@@ -236,11 +230,7 @@ def fault_table_column_width_changes(doc: Any) -> None:
         table = doc.getTextTables().getByIndex(0)
         seps = list(table.getPropertyValue("TableColumnSeparators"))
         seps[0].Position = seps[0].Position + 1500 if seps[0].Position < 7000 else seps[0].Position - 1500
-        uno.invoke(
-            table,
-            "setPropertyValue",
-            ("TableColumnSeparators", uno_any("[]com.sun.star.text.TableColumnSeparator", tuple(seps))),
-        )
+        uno.invoke(table, "setPropertyValue", ("TableColumnSeparators", uno_any("[]com.sun.star.text.TableColumnSeparator", tuple(seps))))
 
 
 def fault_page_margin_changes(doc: Any) -> None:
@@ -291,9 +281,7 @@ def fault_refused_changed_document(doc: Any) -> None:
 
 
 FAULT_BOOKMARK_LOST = PlantedFault("bookmark_lost", frozenset({"neighbours"}), REPLACE_WORD, fault_bookmark_lost)
-FAULT_HEADER_PICTURE_LOST = PlantedFault(
-    "header_picture_lost", frozenset({"neighbours"}), REPLACE_WORD, fault_header_picture_lost
-)
+FAULT_HEADER_PICTURE_LOST = PlantedFault("header_picture_lost", frozenset({"neighbours"}), REPLACE_WORD, fault_header_picture_lost)
 
 PLANTED_FAULTS: tuple[PlantedFault[WriterSnap, Allowed], ...] = (
     PlantedFault("edit_taken_back", frozenset({"landed"}), REPLACE_WORD, fault_revert_edit),
@@ -302,12 +290,7 @@ PLANTED_FAULTS: tuple[PlantedFault[WriterSnap, Allowed], ...] = (
     PlantedFault("other_para_font_size", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_font_size),
     PlantedFault("other_para_space_below", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_space_below),
     PlantedFault("other_para_loses_style", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_loses_style),
-    PlantedFault(
-        "other_para_list_type_changes",
-        frozenset({"neighbours"}),
-        SET_TABLE_CELL,
-        fault_other_para_list_type_changes,
-    ),
+    PlantedFault("other_para_list_type_changes", frozenset({"neighbours"}), SET_TABLE_CELL, fault_other_para_list_type_changes),
     PlantedFault("other_para_text_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_text_changes),
     PlantedFault("other_para_lost", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_lost),
     PlantedFault("other_para_duplicated", frozenset({"neighbours"}), REPLACE_WORD, fault_other_para_duplicated),
@@ -315,18 +298,9 @@ PLANTED_FAULTS: tuple[PlantedFault[WriterSnap, Allowed], ...] = (
     PlantedFault("header_text_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_header_text_changes),
     PlantedFault("comment_lost", frozenset({"neighbours"}), REPLACE_WORD, fault_comment_lost),
     PlantedFault("footnote_text_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_footnote_text_changes),
-    PlantedFault(
-        "table_column_width_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_table_column_width_changes
-    ),
+    PlantedFault("table_column_width_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_table_column_width_changes),
     PlantedFault("page_margin_changes", frozenset({"neighbours"}), REPLACE_WORD, fault_page_margin_changes),
-    PlantedFault(
-        "saved_file_only",
-        frozenset({"save"}),
-        REPLACE_WORD,
-        fault_paragraph_changed_only_in_saved_file,
-        on_save_only=True,
-        restore=_restore_saved_only_paragraph,
-    ),
+    PlantedFault("saved_file_only", frozenset({"save"}), REPLACE_WORD, fault_paragraph_changed_only_in_saved_file, on_save_only=True, restore=_restore_saved_only_paragraph),
     PlantedFault("undo_cleared", frozenset({"undo"}), REPLACE_WORD, fault_undo_cleared),
     PlantedFault("two_undo_steps", frozenset({"undo"}), REPLACE_WORD, fault_two_undo_steps),
     PlantedFault("refused_changed_doc", frozenset({"refused"}), REFUSED_CALL, fault_refused_changed_document),

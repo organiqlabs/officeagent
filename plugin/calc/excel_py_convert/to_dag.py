@@ -47,28 +47,12 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from plugin.calc.excel_py_convert.models import (
-    BindingInfo,
-    ConvertedCell,
-    ConversionReport,
-    ExcelPyCell,
-    ExcelWorkbookModel,
-    HeaderMode,
-)
+from plugin.calc.excel_py_convert.models import BindingInfo, ConvertedCell, ConversionReport, ExcelPyCell, ExcelWorkbookModel, HeaderMode
 from plugin.calc.excel_py_convert.resolve_refs import ResolvedDep, resolve_dep
 from plugin.calc.python.formula_edit import PyFormula
 from plugin.calc.python.xl_static_rewrite import P_TOKEN_RE, iter_xl_calls
 from plugin.framework.ast_stmt_edit import ast_source_offset, line_starts_exact
-from plugin.framework.deal_shim import (
-    DEAL_MAX_CMD_ARGS,
-    DEAL_MAX_PLACEHOLDER_INDEX,
-    DEAL_MAX_SOURCE,
-    DEAL_MAX_XL_EXPR,
-    ascii_bounded,
-    deal,
-    inverse_ensure,
-    str_bounded,
-)
+from plugin.framework.deal_shim import DEAL_MAX_CMD_ARGS, DEAL_MAX_PLACEHOLDER_INDEX, DEAL_MAX_SOURCE, DEAL_MAX_XL_EXPR, ascii_bounded, deal, inverse_ensure, str_bounded
 
 # Bare Excel placeholder in source (not anchored); same length as ``_Pn_`` sentinel.
 _P_BARE_RE = re.compile(r"%P(\d+)%", re.IGNORECASE)
@@ -349,10 +333,7 @@ def _excel_execution_order(model: ExcelWorkbookModel) -> list[ExcelPyCell]:
     """Workbook sheet order, then row, then column (Excel's documented PY order)."""
     order_map = model.sheet_order_map()
     # Unknown sheets sort after known ones, stable by first appearance in model.cells.
-    unknown = {
-        title: len(order_map) + i
-        for i, title in enumerate(dict.fromkeys(c.sheet for c in model.cells if c.sheet not in order_map))
-    }
+    unknown = {title: len(order_map) + i for i, title in enumerate(dict.fromkeys(c.sheet for c in model.cells if c.sheet not in order_map))}
     return sorted(model.cells, key=lambda c: (order_map[c.sheet] if c.sheet in order_map else unknown[c.sheet], c.row or 10**9, c.col or 10**9, c.cell))
 
 
@@ -424,22 +405,9 @@ def _normalize_bindings(resolved: list[ResolvedDep], header_modes: dict[int, str
 def convert_cell_to_dag(model: ExcelWorkbookModel, cell: ExcelPyCell, *, has_prior: bool = False, best_effort: bool = False) -> ConvertedCell:
     # crosshair: off
     """Convert one Excel PY cell: rewrite ``xl`` in code + attach ranges on ``=PY``."""
-    base: dict[str, Any] = {
-        "sheet": cell.sheet,
-        "cell": cell.cell,
-        "direction": "dag",
-        "return_type": cell.return_type,
-        "array_ref": cell.array_ref,
-        "script_index": cell.script_index,
-    }
+    base: dict[str, Any] = {"sheet": cell.sheet, "cell": cell.cell, "direction": "dag", "return_type": cell.return_type, "array_ref": cell.array_ref, "script_index": cell.script_index}
     if cell.script_index < 0 or cell.script_index >= len(model.scripts):
-        return ConvertedCell(
-            **base,
-            original_code="",
-            converted_code="",
-            converted=False,
-            issues=[f"script_index {cell.script_index} out of range ({len(model.scripts)} scripts)"],
-        )
+        return ConvertedCell(**base, original_code="", converted_code="", converted=False, issues=[f"script_index {cell.script_index} out of range ({len(model.scripts)} scripts)"])
 
     original = model.scripts[cell.script_index]
     resolved = [resolve_dep(d, model, sheet_hint=cell.sheet) for d in cell.deps]
@@ -481,18 +449,7 @@ def convert_cell_to_dag(model: ExcelWorkbookModel, cell: ExcelPyCell, *, has_pri
         issues.append("returnType=1 (Object): suppressed cell value egress (shared object kept in script)")
 
     failed = fatal and not best_effort
-    out = ConvertedCell(
-        **base,
-        original_code=original,
-        converted_code=original if failed else new_code,
-        converted=not failed,
-        data_args=data_args,
-        excel_deps=excel_deps,
-        bindings=bindings,
-        issues=issues,
-        shared_kernel=shared_kernel,
-        snapshot_deps=snapshot_notes,
-    )
+    out = ConvertedCell(**base, original_code=original, converted_code=original if failed else new_code, converted=not failed, data_args=data_args, excel_deps=excel_deps, bindings=bindings, issues=issues, shared_kernel=shared_kernel, snapshot_deps=snapshot_notes)
     if not failed:
         out.dag_formula = PyFormula.compose(out.converted_code, out.data_args)
     out.issues = list(dict.fromkeys(out.issues))

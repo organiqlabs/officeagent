@@ -15,33 +15,16 @@ from unittest.mock import MagicMock, patch
 from tests.scripting.sandbox_support import sandbox_run
 from plugin.scripting.venv.worker_harness import _handle_request
 
-_SEARCH_PARAMS = {
-    "db_path": "/tmp/corpus.db",
-    "query": "hi",
-    "k": 5,
-    "model": "all-MiniLM-L6-v2",
-}
+_SEARCH_PARAMS = {"db_path": "/tmp/corpus.db", "query": "hi", "k": 5, "model": "all-MiniLM-L6-v2"}
 
 
 def test_trusted_embeddings_stub_bypasses_local_executor():
     fake_result = {"hits": []}
 
-    with patch(
-        "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-        return_value=fake_result,
-    ) as mock_run:
+    with patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted", return_value=fake_result) as mock_run:
         with patch("plugin.scripting.venv.venv_sandbox._run_on_executor") as mock_exec:
             with patch("plugin.scripting.venv.venv_sandbox.run_sandboxed_code") as mock_sandbox:
-                response = _handle_request(
-                    {
-                        "action": "run_trusted_action",
-                        "data": {
-                            "domain": "embeddings_index",
-                            "helper": "hybrid_search",
-                            "params": _SEARCH_PARAMS,
-                        },
-                    }
-                )
+                response = _handle_request({"action": "run_trusted_action", "data": {"domain": "embeddings_index", "helper": "hybrid_search", "params": _SEARCH_PARAMS}})
 
     assert response is not None
     assert response["status"] == "ok"
@@ -52,13 +35,8 @@ def test_trusted_embeddings_stub_bypasses_local_executor():
 
 
 def test_user_code_still_uses_sandbox():
-    with patch(
-        "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-    ) as mock_trusted:
-        with patch(
-            "plugin.scripting.venv.venv_sandbox._run_on_executor",
-            return_value={"status": "ok", "result": 2},
-        ) as mock_run:
+    with patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted") as mock_trusted:
+        with patch("plugin.scripting.venv.venv_sandbox._run_on_executor", return_value={"status": "ok", "result": 2}) as mock_run:
             with patch("plugin.scripting.venv.venv_sandbox._new_executor", return_value=MagicMock()):
                 response = sandbox_run("result = 1 + 1")
 

@@ -119,15 +119,7 @@ class CGenerator:
         # If the left operator is weaker binding than the current, then
         # parentheses are necessary:
         # e.g., `(a+b) * c` is NOT equivalent to `a+b * c`.
-        lval_str = self._parenthesize_if(
-            n.left,
-            lambda d: not (
-                self._is_simple_node(d)
-                or self.reduce_parentheses
-                and isinstance(d, c_ast.BinaryOp)
-                and self.precedence_map[d.op] >= self.precedence_map[n.op]
-            ),
-        )
+        lval_str = self._parenthesize_if(n.left, lambda d: not (self._is_simple_node(d) or self.reduce_parentheses and isinstance(d, c_ast.BinaryOp) and self.precedence_map[d.op] >= self.precedence_map[n.op]))
         # If `n.right.op` has a stronger -but not equal- binding precedence,
         # parenthesis can be omitted on the right:
         # e.g., `a + (b*c)` is equivalent to `a + b*c`.
@@ -135,21 +127,11 @@ class CGenerator:
         # are necessary:
         # e.g., `a * (b+c)` is NOT equivalent to `a * b+c` and
         #       `a - (b+c)` is NOT equivalent to `a - b+c` (same precedence).
-        rval_str = self._parenthesize_if(
-            n.right,
-            lambda d: not (
-                self._is_simple_node(d)
-                or self.reduce_parentheses
-                and isinstance(d, c_ast.BinaryOp)
-                and self.precedence_map[d.op] > self.precedence_map[n.op]
-            ),
-        )
+        rval_str = self._parenthesize_if(n.right, lambda d: not (self._is_simple_node(d) or self.reduce_parentheses and isinstance(d, c_ast.BinaryOp) and self.precedence_map[d.op] > self.precedence_map[n.op]))
         return f"{lval_str} {n.op} {rval_str}"
 
     def visit_Assignment(self, n: c_ast.Assignment) -> str:
-        rval_str = self._parenthesize_if(
-            n.rvalue, lambda n: isinstance(n, c_ast.Assignment)
-        )
+        rval_str = self._parenthesize_if(n.rvalue, lambda n: isinstance(n, c_ast.Assignment))
         return f"{self.visit(n.lvalue)} {n.op} {rval_str}"
 
     def visit_IdentifierType(self, n: c_ast.IdentifierType) -> str:
@@ -178,9 +160,7 @@ class CGenerator:
     def visit_DeclList(self, n: c_ast.DeclList) -> str:
         s = self.visit(n.decls[0])
         if len(n.decls) > 1:
-            s += ", " + ", ".join(
-                self.visit_Decl(decl, no_type=True) for decl in n.decls[1:]
-            )
+            s += ", " + ", ".join(self.visit_Decl(decl, no_type=True) for decl in n.decls[1:])
         return s
 
     def visit_Typedef(self, n: c_ast.Typedef) -> str:
@@ -214,16 +194,9 @@ class CGenerator:
 
     def visit_Enumerator(self, n: c_ast.Enumerator) -> str:
         if not n.value:
-            return "{indent}{name},\n".format(
-                indent=self._make_indent(),
-                name=n.name,
-            )
+            return "{indent}{name},\n".format(indent=self._make_indent(), name=n.name)
         else:
-            return "{indent}{name} = {value},\n".format(
-                indent=self._make_indent(),
-                name=n.name,
-                value=self.visit(n.value),
-            )
+            return "{indent}{name} = {value},\n".format(indent=self._make_indent(), name=n.name, value=self.visit(n.value))
 
     def visit_FuncDef(self, n: c_ast.FuncDef) -> str:
         decl = self.visit(n.decl)
@@ -391,9 +364,7 @@ class CGenerator:
     def visit_PtrDecl(self, n: c_ast.PtrDecl) -> str:
         return self._generate_type(n, emit_declname=False)
 
-    def _generate_struct_union_enum(
-        self, n: c_ast.Struct | c_ast.Union | c_ast.Enum, name: str
-    ) -> str:
+    def _generate_struct_union_enum(self, n: c_ast.Struct | c_ast.Union | c_ast.Enum, name: str) -> str:
         """Generates code for structs, unions, and enums. name should be
         'struct', 'union', or 'enum'.
         """
@@ -438,21 +409,7 @@ class CGenerator:
             self.indent_level -= 2
 
         match n:
-            case (
-                c_ast.Decl()
-                | c_ast.Assignment()
-                | c_ast.Cast()
-                | c_ast.UnaryOp()
-                | c_ast.BinaryOp()
-                | c_ast.TernaryOp()
-                | c_ast.FuncCall()
-                | c_ast.ArrayRef()
-                | c_ast.StructRef()
-                | c_ast.Constant()
-                | c_ast.ID()
-                | c_ast.Typedef()
-                | c_ast.ExprList()
-            ):
+            case c_ast.Decl() | c_ast.Assignment() | c_ast.Cast() | c_ast.UnaryOp() | c_ast.BinaryOp() | c_ast.TernaryOp() | c_ast.FuncCall() | c_ast.ArrayRef() | c_ast.StructRef() | c_ast.Constant() | c_ast.ID() | c_ast.Typedef() | c_ast.ExprList():
                 # These can also appear in an expression context so no semicolon
                 # is added to them automatically
                 #
@@ -480,12 +437,7 @@ class CGenerator:
         s += self._generate_type(n.type)
         return s
 
-    def _generate_type(
-        self,
-        n: c_ast.Node,
-        modifiers: List[c_ast.Node] = [],
-        emit_declname: bool = True,
-    ) -> str:
+    def _generate_type(self, n: c_ast.Node, modifiers: List[c_ast.Node] = [], emit_declname: bool = True) -> str:
         """Recursive generation from a type node. n is the type node.
         modifiers collects the PtrDecl, ArrayDecl and FuncDecl modifiers
         encountered on the way down to a TypeDecl, to allow proper
@@ -518,11 +470,7 @@ class CGenerator:
                         case c_ast.FuncDecl():
                             if i != 0 and isinstance(modifiers[i - 1], c_ast.PtrDecl):
                                 nstr = "(" + nstr + ")"
-                            args = (
-                                self.visit(modifier.args)
-                                if modifier.args is not None
-                                else ""
-                            )
+                            args = self.visit(modifier.args) if modifier.args is not None else ""
                             nstr += "(" + args + ")"
                         case c_ast.PtrDecl():
                             if modifier.quals:
@@ -541,15 +489,11 @@ class CGenerator:
             case c_ast.IdentifierType():
                 return " ".join(n.names) + " "
             case c_ast.ArrayDecl() | c_ast.PtrDecl() | c_ast.FuncDecl():
-                return self._generate_type(
-                    n.type, modifiers + [n], emit_declname=emit_declname
-                )
+                return self._generate_type(n.type, modifiers + [n], emit_declname=emit_declname)
             case _:
                 return self.visit(n)
 
-    def _parenthesize_if(
-        self, n: c_ast.Node, condition: Callable[[c_ast.Node], bool]
-    ) -> str:
+    def _parenthesize_if(self, n: c_ast.Node, condition: Callable[[c_ast.Node], bool]) -> str:
         """Visits 'n' and returns its string representation, parenthesized
         if the condition function applied to the node returns True.
         """
@@ -567,7 +511,4 @@ class CGenerator:
         """Returns True for nodes that are "simple" - i.e. nodes that always
         have higher precedence than operators.
         """
-        return isinstance(
-            n,
-            (c_ast.Constant, c_ast.ID, c_ast.ArrayRef, c_ast.StructRef, c_ast.FuncCall),
-        )
+        return isinstance(n, (c_ast.Constant, c_ast.ID, c_ast.ArrayRef, c_ast.StructRef, c_ast.FuncCall))

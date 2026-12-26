@@ -43,14 +43,7 @@ def test_monaco_cell_open_delegates_unsaved_guard_to_launch():
     cell = MagicMock()
     cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0)
     with patch.object(ed, "launch_monaco_editor") as launch:
-        ed._launch_editor_with_code(
-            MagicMock(),
-            MagicMock(),
-            cell,
-            initial_code="x",
-            parsed_parts=None,
-            exe="/bin/python",
-        )
+        ed._launch_editor_with_code(MagicMock(), MagicMock(), cell, initial_code="x", parsed_parts=None, exe="/bin/python")
     launch.assert_called_once()
     load = launch.call_args.kwargs["load_message"]
     assert load["mode"] == "calc_cell"
@@ -95,16 +88,7 @@ def test_monaco_follow_ref_load_shows_code_cell_and_keeps_data():
         return True
 
     with patch.object(ed, "launch_monaco_editor", side_effect=fake_launch):
-        ed._launch_editor_with_code(
-            MagicMock(),
-            MagicMock(),
-            formula_cell,
-            initial_code="result = 42",
-            parsed_parts=parts,
-            exe="/bin/python",
-            code_cell=code_cell,
-            code_ref="$A$1",
-        )
+        ed._launch_editor_with_code(MagicMock(), MagicMock(), formula_cell, initial_code="result = 42", parsed_parts=parts, exe="/bin/python", code_cell=code_cell, code_ref="$A$1")
     load_msg = captured["load_message"]
     assert load_msg["follow_code_ref"] is True
     assert load_msg["save_as_plain"] is True
@@ -137,17 +121,14 @@ def test_open_unquoted_ref_loads_followed_cell_text():
         captured["load_message"] = load_message
         return True
 
-    with patch.object(
-        ed, "_get_active_calc_cell", return_value=(doc, formula_cell)
-    ), patch.object(
-        ed, "_load_cell_editor_code", return_value=("$A$1", parts, "=PY($A$1; C1:C10)")
-    ), patch.object(
-        ed, "resolve_code_ref_cell", return_value=code_cell
-    ), patch.object(
-        ed, "monaco_editor_available", return_value=("/venv/bin/python", True)
-    ), patch.object(
-        ed, "launch_monaco_editor", side_effect=fake_launch
-    ), patch("plugin.calc.python.editor.install_calc_cell_context_menu"):
+    with (
+        patch.object(ed, "_get_active_calc_cell", return_value=(doc, formula_cell)),
+        patch.object(ed, "_load_cell_editor_code", return_value=("$A$1", parts, "=PY($A$1; C1:C10)")),
+        patch.object(ed, "resolve_code_ref_cell", return_value=code_cell),
+        patch.object(ed, "monaco_editor_available", return_value=("/venv/bin/python", True)),
+        patch.object(ed, "launch_monaco_editor", side_effect=fake_launch),
+        patch("plugin.calc.python.editor.install_calc_cell_context_menu"),
+    ):
         ed.open_python_cell_editor(ctx)
 
     load_msg = captured["load_message"]
@@ -170,17 +151,14 @@ def test_open_quoted_a1_does_not_follow_code_cell():
         captured["load_message"] = load_message
         return True
 
-    with patch.object(
-        ed, "_get_active_calc_cell", return_value=(doc, cell)
-    ), patch.object(
-        ed, "_load_cell_editor_code", return_value=("A1", parts, '=PY("A1")')
-    ), patch.object(
-        ed, "resolve_code_ref_cell"
-    ) as resolve, patch.object(
-        ed, "monaco_editor_available", return_value=("/venv/bin/python", True)
-    ), patch.object(
-        ed, "launch_monaco_editor", side_effect=fake_launch
-    ), patch("plugin.calc.python.editor.install_calc_cell_context_menu"):
+    with (
+        patch.object(ed, "_get_active_calc_cell", return_value=(doc, cell)),
+        patch.object(ed, "_load_cell_editor_code", return_value=("A1", parts, '=PY("A1")')),
+        patch.object(ed, "resolve_code_ref_cell") as resolve,
+        patch.object(ed, "monaco_editor_available", return_value=("/venv/bin/python", True)),
+        patch.object(ed, "launch_monaco_editor", side_effect=fake_launch),
+        patch("plugin.calc.python.editor.install_calc_cell_context_menu"),
+    ):
         ed.open_python_cell_editor(ctx)
 
     resolve.assert_not_called()
@@ -205,19 +183,15 @@ def _open_with_formula(formula, *, resolve_cell=None, initial_code=None):
         return True
 
     resolve_target = resolve_cell if resolve_cell is not None else MagicMock()
-    with patch.object(
-        ed, "_get_active_calc_cell", return_value=(doc, cell)
-    ), patch.object(
-        ed, "_load_cell_editor_code", return_value=(code, parts, formula)
-    ), patch.object(
-        ed, "resolve_code_ref_cell", return_value=resolve_target
-    ) as resolve, patch.object(
-        ed, "monaco_editor_available", return_value=("/venv/bin/python", True)
-    ), patch.object(
-        ed, "launch_monaco_editor", side_effect=fake_launch
-    ), patch.object(
-        ed, "msgbox"
-    ) as boxed, patch("plugin.calc.python.editor.install_calc_cell_context_menu"):
+    with (
+        patch.object(ed, "_get_active_calc_cell", return_value=(doc, cell)),
+        patch.object(ed, "_load_cell_editor_code", return_value=(code, parts, formula)),
+        patch.object(ed, "resolve_code_ref_cell", return_value=resolve_target) as resolve,
+        patch.object(ed, "monaco_editor_available", return_value=("/venv/bin/python", True)),
+        patch.object(ed, "launch_monaco_editor", side_effect=fake_launch),
+        patch.object(ed, "msgbox") as boxed,
+        patch("plugin.calc.python.editor.install_calc_cell_context_menu"),
+    ):
         ed.open_python_cell_editor(ctx)
     captured["resolve"] = resolve
     captured["msgbox"] = boxed
@@ -227,12 +201,7 @@ def _open_with_formula(formula, *, resolve_cell=None, initial_code=None):
 
 
 @pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param("=PY(A1:A10)", "A1:A10", id="test_open_range_code_arg_does_not_follow"),
-        pytest.param("=PY(A1+B1)", "A1+B1", id="test_open_a1_plus_b1_does_not_follow"),
-        pytest.param("=PY(sp.prime(100))", "sp.prime(100)", id="test_open_sp_prime_does_not_follow"),
-    ],
+    "value, expected", [pytest.param("=PY(A1:A10)", "A1:A10", id="test_open_range_code_arg_does_not_follow"), pytest.param("=PY(A1+B1)", "A1+B1", id="test_open_a1_plus_b1_does_not_follow"), pytest.param("=PY(sp.prime(100))", "sp.prime(100)", id="test_open_sp_prime_does_not_follow")]
 )
 def test_open_range_code_arg_does_not_follow(value, expected):
     captured = _open_with_formula(value)
@@ -253,20 +222,13 @@ def test_open_relative_a1_follows_code_cell():
 
 @pytest.mark.parametrize(
     "Sheet, value, value_2, initial_code, expected",
-    [
-        pytest.param(1, "result = 7", "=PY(Sheet2.A1; C1:C2)", "Sheet2.A1", "result = 7", id="test_open_sheet2_follows_code_cell"),
-        pytest.param(0, "result = 5", "=PYTHON($A$1; C1:C2)", "$A$1", "result = 5", id="test_open_python_alias_follows_code_cell"),
-    ],
+    [pytest.param(1, "result = 7", "=PY(Sheet2.A1; C1:C2)", "Sheet2.A1", "result = 7", id="test_open_sheet2_follows_code_cell"), pytest.param(0, "result = 5", "=PYTHON($A$1; C1:C2)", "$A$1", "result = 5", id="test_open_python_alias_follows_code_cell")],
 )
 def test_open_sheet2_follows_code_cell(Sheet, value, value_2, initial_code, expected):
     code_cell = MagicMock()
     code_cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0, Sheet=Sheet)
     code_cell.getString.return_value = value
-    captured = _open_with_formula(
-        value_2,
-        resolve_cell=code_cell,
-        initial_code=initial_code,
-    )
+    captured = _open_with_formula(value_2, resolve_cell=code_cell, initial_code=initial_code)
     captured["resolve"].assert_called_once()
     assert captured["load_message"]["code"] == expected
     assert captured["load_message"]["follow_code_ref"] is True
@@ -286,15 +248,13 @@ def test_open_follows_ref_on_the_formula_cells_sheet_not_the_active_sheet():
     cell.getCellAddress.return_value = SimpleNamespace(Column=1, Row=0, Sheet=0)
     cell.getSpreadsheet.return_value = sheet_with_code(0, "own sheet")
     formula = "=PY($A$1)"
-    with patch.object(
-        ed, "_get_active_calc_cell", return_value=(doc, cell)
-    ), patch.object(
-        ed, "_load_cell_editor_code", return_value=("$A$1", PyFormula.parse(formula), formula)
-    ), patch.object(
-        ed, "monaco_editor_available", return_value=("/venv/bin/python", True)
-    ), patch.object(
-        ed, "launch_monaco_editor", return_value=True
-    ) as launch, patch("plugin.calc.python.editor.install_calc_cell_context_menu"):
+    with (
+        patch.object(ed, "_get_active_calc_cell", return_value=(doc, cell)),
+        patch.object(ed, "_load_cell_editor_code", return_value=("$A$1", PyFormula.parse(formula), formula)),
+        patch.object(ed, "monaco_editor_available", return_value=("/venv/bin/python", True)),
+        patch.object(ed, "launch_monaco_editor", return_value=True) as launch,
+        patch("plugin.calc.python.editor.install_calc_cell_context_menu"),
+    ):
         ed.open_python_cell_editor(MagicMock())
     assert launch.call_args.kwargs["load_message"]["code"] == "own sheet"
 
@@ -306,17 +266,14 @@ def test_open_missing_code_cell_shows_error():
     formula = "=PY(Missing.A1)"
     parts = PyFormula.parse(formula)
     assert parts is not None
-    with patch.object(
-        ed, "_get_active_calc_cell", return_value=(doc, cell)
-    ), patch.object(
-        ed, "_load_cell_editor_code", return_value=("Missing.A1", parts, formula)
-    ), patch.object(
-        ed, "resolve_code_ref_cell", side_effect=ValueError("no such sheet")
-    ), patch.object(
-        ed, "launch_monaco_editor"
-    ) as launch, patch.object(
-        ed, "msgbox"
-    ) as boxed, patch("plugin.calc.python.editor.install_calc_cell_context_menu"):
+    with (
+        patch.object(ed, "_get_active_calc_cell", return_value=(doc, cell)),
+        patch.object(ed, "_load_cell_editor_code", return_value=("Missing.A1", parts, formula)),
+        patch.object(ed, "resolve_code_ref_cell", side_effect=ValueError("no such sheet")),
+        patch.object(ed, "launch_monaco_editor") as launch,
+        patch.object(ed, "msgbox") as boxed,
+        patch("plugin.calc.python.editor.install_calc_cell_context_menu"),
+    ):
         ed.open_python_cell_editor(ctx)
     launch.assert_not_called()
     boxed.assert_called_once()
@@ -339,16 +296,7 @@ def _setup_follow_doc(formula: str = "=PY($A$1)", code: str = "result = 42"):
 def test_follow_save_lifts_xl_into_formula_cell_args(save_as_plain):
     doc, code_cell, formula_cell, parts = _setup_follow_doc("=PY($A$1)")
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            formula_cell,
-            parsed_parts=parts,
-            new_code='result = xl("C1")',
-            save_as_plain=save_as_plain,
-            data_binding_text="",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code='result = xl("C1")', save_as_plain=save_as_plain, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert result["code"] == code_cell.getString() == "result = data"
     assert result["data_binding"] == "C1"
@@ -363,16 +311,7 @@ def test_follow_save_lifts_xl_into_formula_cell_args(save_as_plain):
 def test_follow_save_appends_xl_after_existing_data_args():
     doc, code_cell, formula_cell, parts = _setup_follow_doc("=PY($A$1; A1:A5)")
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            formula_cell,
-            parsed_parts=parts,
-            new_code='y = data\nz = xl("C1")',
-            save_as_plain=True,
-            data_binding_text="A1:A5",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code='y = data\nz = xl("C1")', save_as_plain=True, data_binding_text="A1:A5", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == "y = data[0]\nz = data[1]"
     reparsed = PyFormula.parse(formula_cell.getFormula())
@@ -383,16 +322,7 @@ def test_follow_save_appends_xl_after_existing_data_args():
 def test_follow_save_bad_xl_errors_and_writes_nothing():
     doc, code_cell, formula_cell, parts = _setup_follow_doc("=PY($A$1)", code="result = 42")
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            formula_cell,
-            parsed_parts=parts,
-            new_code="x = xl(name)",
-            save_as_plain=True,
-            data_binding_text="",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="x = xl(name)", save_as_plain=True, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result["type"] == "error"
     assert code_cell.getString() == "result = 42"
     assert formula_cell.getFormula() == "=PY($A$1)"
@@ -402,16 +332,7 @@ def test_follow_save_bad_xl_errors_and_writes_nothing():
 def test_follow_save_flag_off_keeps_code_as_typed():
     doc, code_cell, formula_cell, parts = _setup_follow_doc("=PY($A$1)")
     with patch("plugin.calc.python.editor.get_config", return_value=False):
-        result = apply_cell_save(
-            doc,
-            formula_cell,
-            parsed_parts=parts,
-            new_code='result = xl("C1")',
-            save_as_plain=True,
-            data_binding_text="",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code='result = xl("C1")', save_as_plain=True, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == 'result = xl("C1")'
     assert formula_cell.getFormula() == "=PY($A$1)"
@@ -421,14 +342,7 @@ def test_plain_save_keeps_xl_text_when_flag_on():
     doc = CalcDocStub()
     cell = doc.getSheets().getByIndex(0).getCellByPosition(0, 0)
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=None,
-            new_code='x = xl("C1")',
-            save_as_plain=True,
-            data_binding_text="",
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=None, new_code='x = xl("C1")', save_as_plain=True, data_binding_text="")
     assert result["ok"] is True
     assert cell.getString() == 'x = xl("C1")'
 
@@ -437,14 +351,7 @@ def test_formula_save_xl_rewrite_returns_saved_code_and_binding():
     doc = CalcDocStub()
     cell = doc.getSheets().getByIndex(0).getCellByPosition(0, 0)
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=None,
-            new_code='result = xl("B1:B3")',
-            save_as_plain=False,
-            data_binding_text="",
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=None, new_code='result = xl("B1:B3")', save_as_plain=False, data_binding_text="")
     assert result["type"] == "saved"
     assert result["ok"] is True
     assert result["code"] == "result = data"
@@ -459,14 +366,7 @@ def test_save_without_rewrite_omits_code_and_binding():
     doc = CalcDocStub()
     cell = doc.getSheets().getByIndex(0).getCellByPosition(0, 0)
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=None,
-            new_code="result = 42",
-            save_as_plain=False,
-            data_binding_text="",
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=None, new_code="result = 42", save_as_plain=False, data_binding_text="")
     assert result["type"] == "saved"
     assert result["ok"] is True
     assert "code" not in result

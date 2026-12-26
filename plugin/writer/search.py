@@ -28,30 +28,11 @@ from plugin.framework.tool import ToolBase, ToolBaseDummy
 from plugin.writer import edit_locks
 from plugin.writer.match_location import LocationLabeler, enclosing_paragraph_text
 from plugin.writer.review_scan import document_has_tracked_deletions
-from plugin.writer.search_find import (
-    find_replaceable_ranges,
-    find_text_ranges,
-    iter_descriptor_hits_with_text,
-    same_range,
-    search_descriptor,
-)
+from plugin.writer.search_find import find_replaceable_ranges, find_text_ranges, iter_descriptor_hits_with_text, same_range, search_descriptor
 from plugin.writer.search_miss import TRACKED_DELETION_HINT
 from plugin.writer.search_normalize import prepare_old_content
-from plugin.writer.search_options import (
-    DEFAULT_SEARCH_RESULTS,
-    MAX_SEARCH_HITS,
-    MAX_SEARCH_REPLACEMENTS,
-    case_sensitive_param,
-    invalid_regex_tool_message,
-    resolve_case_sensitive,
-    search_results_cap_hint,
-    validate_icu_regex,
-)
-from plugin.writer.shape_text_search import (
-    iter_comment_hits,
-    iter_shape_hits,
-    shape_sweep_skip_reason,
-)
+from plugin.writer.search_options import DEFAULT_SEARCH_RESULTS, MAX_SEARCH_HITS, MAX_SEARCH_REPLACEMENTS, case_sensitive_param, invalid_regex_tool_message, resolve_case_sensitive, search_results_cap_hint, validate_icu_regex
+from plugin.writer.shape_text_search import iter_comment_hits, iter_shape_hits, shape_sweep_skip_reason
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -79,13 +60,7 @@ def _is_index_match(found: Any, labeler: LocationLabeler) -> bool:
     return labeler.has_indexes and edit_locks.enclosing_index(found) is not None
 
 
-def _build_text_model_matches(
-    doc: Any,
-    hits: list[tuple[Any, str, str, str]],
-    *,
-    use_regex: bool,
-    labeler: LocationLabeler,
-) -> list[dict[str, Any]]:
+def _build_text_model_matches(doc: Any, hits: list[tuple[Any, str, str, str]], *, use_regex: bool, labeler: LocationLabeler) -> list[dict[str, Any]]:
     """Attach apply_content edit_args (or edit_via) to returned text-model hits."""
     # Compute apply_content's replaceable range list once per distinct normalized literal text.
     replaceable_by_key: dict[str, list[Any]] = {}
@@ -103,24 +78,14 @@ def _build_text_model_matches(
             if search_key:
                 if search_key not in replaceable_by_key:
                     try:
-                        replaceable_by_key[search_key] = find_replaceable_ranges(
-                            doc,
-                            search_key,
-                            False,
-                            True,
-                            limit=MAX_SEARCH_REPLACEMENTS,
-                        )[0]
+                        replaceable_by_key[search_key] = find_replaceable_ranges(doc, search_key, False, True, limit=MAX_SEARCH_REPLACEMENTS)[0]
                     except Exception as exc:
                         reraise_if_disposed(exc)
                         log.exception("search: find_replaceable_ranges failed for edit_args")
                         replaceable_by_key[search_key] = []
                 occ = _match_occurrence(found, replaceable_by_key[search_key])
             if occ is not None:
-                entry["edit_args"] = {
-                    "old_content": shown,
-                    "occurrence": occ,
-                    "case_sensitive": True,
-                }
+                entry["edit_args"] = {"old_content": shown, "occurrence": occ, "case_sensitive": True}
             else:
                 entry["edit_args"] = None
                 entry["edit_via"] = _EDIT_VIA_UNADDRESSABLE
@@ -138,7 +103,7 @@ class SearchInDocument(ToolBase):
         "Search for text ANYWHERE in the document using LibreOffice native search — body paragraphs "
         "and headings, table cells, text boxes / frames, floating drawing shapes, page headers/footers, "
         "AND comments (annotations) are all covered. Each match reports WHERE it was found (location, "
-        "e.g. \"body\", \"table 'Table1' cell B2\", \"text box 'Frame1'\", \"shape 'Shape 1'\", "
+        'e.g. "body", "table \'Table1\' cell B2", "text box \'Frame1\'", "shape \'Shape 1\'", '
         "\"header (page style 'Standard')\", \"comment by 'Ana'\") plus the surrounding paragraph (or "
         "shape/comment text) for context. "
         "With regex=true, body/table/frame hits use LibreOffice/ICU regex; patterns use ICU syntax "
@@ -151,14 +116,8 @@ class SearchInDocument(ToolBase):
             "pattern": {"type": "string", "description": "Search string or regex pattern."},
             "regex": {"type": "boolean", "default": False, "description": "Use regular expression (ICU syntax)."},
             "case_sensitive": case_sensitive_param(),
-            "max_results": {
-                "type": "integer",
-                "default": DEFAULT_SEARCH_RESULTS,
-                "description": "Maximum results to return. Must be a positive integer.",
-            },
-            "return_offsets": {"type": "boolean", "default": False, "description": (
-                "If true, returns {start, end, text} offsets in get_content's document_length "
-                "space, for body paragraphs only (no tables, regex, shapes or comments).")},
+            "max_results": {"type": "integer", "default": DEFAULT_SEARCH_RESULTS, "description": "Maximum results to return. Must be a positive integer."},
+            "return_offsets": {"type": "boolean", "default": False, "description": ("If true, returns {start, end, text} offsets in get_content's document_length space, for body paragraphs only (no tables, regex, shapes or comments).")},
         },
         "required": ["pattern"],
     }
@@ -179,17 +138,10 @@ class SearchInDocument(ToolBase):
         return_offsets = kwargs["return_offsets"]
 
         if return_offsets and use_regex:
-            return self._tool_error(
-                "return_offsets does not support regex=true; use regex=false or omit return_offsets.",
-                code="INVALID_PARAM")
+            return self._tool_error("return_offsets does not support regex=true; use regex=false or omit return_offsets.", code="INVALID_PARAM")
         if return_offsets:
-            ranges = find_text_ranges(
-                ctx.doc, pattern, limit=max_results, case_sensitive=case_sensitive)
-            offsets_result: dict[str, Any] = {
-                "status": "ok",
-                "ranges": ranges,
-                "matched_case_sensitive": case_sensitive,
-            }
+            ranges = find_text_ranges(ctx.doc, pattern, limit=max_results, case_sensitive=case_sensitive)
+            offsets_result: dict[str, Any] = {"status": "ok", "ranges": ranges, "matched_case_sensitive": case_sensitive}
             if not ranges and document_has_tracked_deletions(ctx.doc):
                 offsets_result["note"] = TRACKED_DELETION_HINT.strip()
             return offsets_result
@@ -209,11 +161,7 @@ class SearchInDocument(ToolBase):
         except Exception as exc:
             reraise_if_disposed(exc)
             log.exception("search: createSearchDescriptor / findFirst failed")
-            return self._tool_error(
-                "search failed: %s" % exc,
-                code="SEARCH_FAILED",
-                top_level={"matched_case_sensitive": case_sensitive},
-            )
+            return self._tool_error("search failed: %s" % exc, code="SEARCH_FAILED", top_level={"matched_case_sensitive": case_sensitive})
 
         text_hits: list[tuple[Any, str, str, str]] = []
 
@@ -234,12 +182,7 @@ class SearchInDocument(ToolBase):
                 break
             total_count += 1
             if len(text_hits) < max_results:
-                text_hits.append((
-                    found,
-                    shown,
-                    labeler.describe(found),
-                    enclosing_paragraph_text(found, deletions),
-                ))
+                text_hits.append((found, shown, labeler.describe(found), enclosing_paragraph_text(found, deletions)))
             try:
                 found, pre_shown = next(hits, (None, None))
             except Exception as exc:
@@ -255,35 +198,20 @@ class SearchInDocument(ToolBase):
             # Floating shapes stay edit_args=None: apply_content's shape fallback
             # (_finish_search_miss) only edits the first shape when nothing in the body
             # matches and review mode is off, ignoring occurrence.
-            for extra, edit_via in (
-                (iter_shape_hits(doc, pattern, use_regex, case_sensitive), "shape"),
-                (iter_comment_hits(doc, pattern, use_regex, case_sensitive), "comment"),
-            ):
+            for extra, edit_via in ((iter_shape_hits(doc, pattern, use_regex, case_sensitive), "shape"), (iter_comment_hits(doc, pattern, use_regex, case_sensitive), "comment")):
                 for hit, location, context in extra:
                     if total_count >= MAX_SEARCH_HITS:
                         break
                     total_count += 1
                     if len(matches) < max_results:
-                        matches.append({
-                            "text": hit,
-                            "location": location,
-                            "context": context,
-                            "edit_args": None,
-                            "edit_via": edit_via,
-                        })
+                        matches.append({"text": hit, "location": location, "context": context, "edit_args": None, "edit_via": edit_via})
                 if total_count >= MAX_SEARCH_HITS:
                     break
 
         if warning is None and total_count >= MAX_SEARCH_HITS:
             warning = "Search stopped after %d matches; count may be incomplete." % MAX_SEARCH_HITS
 
-        result = {
-            "status": "ok",
-            "matches": matches,
-            "count": total_count,
-            "returned": len(matches),
-            "matched_case_sensitive": case_sensitive,
-        }
+        result = {"status": "ok", "matches": matches, "count": total_count, "returned": len(matches), "matched_case_sensitive": case_sensitive}
         if total_count == 0 and document_has_tracked_deletions(doc):
             result["note"] = TRACKED_DELETION_HINT.strip()
 

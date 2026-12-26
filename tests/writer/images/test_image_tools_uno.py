@@ -16,12 +16,7 @@ from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import linked_logo_for_test, logo_32_path, TestingFactory, with_native_doc
 from plugin.doc.visual_helpers import GENERATED_IMAGE_MAX_DISPLAY_MM, px_to_units
 from plugin.framework.errors import ToolExecutionError
-from plugin.writer.images.image_tools import (
-    _should_link_image_path,
-    insert_image,
-    insert_image_at_locator,
-    insert_image_into_header_footer,
-)
+from plugin.writer.images.image_tools import _should_link_image_path, insert_image, insert_image_at_locator, insert_image_into_header_footer
 from plugin.writer.page import _scan_region_content
 
 
@@ -39,9 +34,7 @@ def _assert_graphic_in_first_not_shared(doc, style, first_prop, shared_prop, gra
     first_scan = _scan_region_content(doc, first)
     shared_scan = _scan_region_content(doc, shared)
     assert first_scan["images"], "expected graphic in %s, scan=%r" % (first_prop, first_scan)
-    assert not shared_scan["images"], (
-        "graphic leaked into shared %s: first=%r shared=%r" % (shared_prop, first_scan, shared_scan)
-    )
+    assert not shared_scan["images"], "graphic leaked into shared %s: first=%r shared=%r" % (shared_prop, first_scan, shared_scan)
     assert graphic.getPropertyValue("AnchorType") == AS_CHARACTER
 
 
@@ -57,16 +50,12 @@ def test_insert_image_header_first_not_shared_header(ctx, doc):
     style = _standard_style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     style.setPropertyValue("FirstIsShared", False)
-    placed = insert_image_into_header_footer(
-        doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx,
-    )
+    placed = insert_image_into_header_footer(doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx)
     assert placed["graphic"] is not None
     assert placed["region"] == "header_first"
     assert placed["auto_height"] is True
     assert style.getPropertyValue("HeaderIsDynamicHeight") is True
-    _assert_graphic_in_first_not_shared(
-        doc, style, "HeaderTextFirst", "HeaderText", placed["graphic"],
-    )
+    _assert_graphic_in_first_not_shared(doc, style, "HeaderTextFirst", "HeaderText", placed["graphic"])
 
 
 @native_test
@@ -76,15 +65,11 @@ def test_insert_image_footer_first_not_shared_footer(ctx, doc):
     style = _standard_style(doc)
     style.setPropertyValue("FooterIsOn", True)
     style.setPropertyValue("FirstIsShared", False)
-    placed = insert_image_into_header_footer(
-        doc, logo, "footer_first", width_mm=20, height_mm=20, ctx=ctx,
-    )
+    placed = insert_image_into_header_footer(doc, logo, "footer_first", width_mm=20, height_mm=20, ctx=ctx)
     assert placed["graphic"] is not None
     assert placed["region"] == "footer_first"
     assert style.getPropertyValue("FooterIsDynamicHeight") is True
-    _assert_graphic_in_first_not_shared(
-        doc, style, "FooterTextFirst", "FooterText", placed["graphic"],
-    )
+    _assert_graphic_in_first_not_shared(doc, style, "FooterTextFirst", "FooterText", placed["graphic"])
 
 
 @native_test
@@ -97,9 +82,7 @@ def test_insert_image_header_first_refused_when_shared(ctx, doc):
     style.setPropertyValue("FooterIsOn", False)
     style.setPropertyValue("FirstIsShared", True)
     try:
-        insert_image_into_header_footer(
-            doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx,
-        )
+        insert_image_into_header_footer(doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx)
     except ToolExecutionError as err:
         assert err.code == "INVALID_PARAM"
     else:
@@ -118,9 +101,7 @@ def test_insert_image_header_first_refused_when_header_off(ctx, doc):
     style.setPropertyValue("FooterIsOn", False)
     style.setPropertyValue("FirstIsShared", False)
     try:
-        insert_image_into_header_footer(
-            doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx,
-        )
+        insert_image_into_header_footer(doc, logo, "header_first", width_mm=20, height_mm=20, ctx=ctx)
     except ToolExecutionError as err:
         assert err.code == "INVALID_PARAM"
     else:
@@ -264,17 +245,13 @@ def test_calc_insert_image_anchors_to_selection_top_left_uno(ctx, doc):
         # a new wrapper and make ScShapeObj::getPropertyValue("Anchor") (shapeuno.cxx) return None.
         shape = insert_image_at_locator(ctx, doc, tmp_png, width_mm=30, height_mm=20)
         assert shape is not None, "sheet0 embedded insert_image_at_locator returned None"
-        assert draw_page0.getCount() == before + 1, (
-            f"sheet0 draw_page count after insert: expected {before + 1}, got {draw_page0.getCount()}"
-        )
+        assert draw_page0.getCount() == before + 1, f"sheet0 draw_page count after insert: expected {before + 1}, got {draw_page0.getCount()}"
 
         c5 = sheet0.getCellByPosition(2, 4)
         anchor_obj = shape.getPropertyValue("Anchor")
         assert anchor_obj is not None, f"sheet0 embedded shape Anchor is None (name={shape.getName()!r})"
         anchor = anchor_obj.getCellAddress()
-        assert (anchor.Column, anchor.Row) == (2, 4), (
-            f"sheet0 embedded shape anchor: expected (2, 4), got ({anchor.Column}, {anchor.Row})"
-        )
+        assert (anchor.Column, anchor.Row) == (2, 4), f"sheet0 embedded shape anchor: expected (2, 4), got ({anchor.Column}, {anchor.Row})"
         assert (shape.getPosition().X, shape.getPosition().Y) == (c5.Position.X, c5.Position.Y)
         assert (shape.getSize().Width, shape.getSize().Height) == (3000, 2000)
         assert shape.getPropertyValue("ResizeWithCell") is False
@@ -292,15 +269,11 @@ def test_calc_insert_image_anchors_to_selection_top_left_uno(ctx, doc):
         draw_page1 = sheet1.getDrawPage()
         shape1 = insert_image_at_locator(ctx, doc, tmp_png, width_mm=30, height_mm=20, page_index=1)
         assert shape1 is not None, "SecondSheet embedded insert_image_at_locator returned None"
-        assert draw_page1.getCount() == 1, (
-            f"SecondSheet draw_page count after insert: expected 1, got {draw_page1.getCount()}"
-        )
+        assert draw_page1.getCount() == 1, f"SecondSheet draw_page count after insert: expected 1, got {draw_page1.getCount()}"
         anchor1_obj = shape1.getPropertyValue("Anchor")
         assert anchor1_obj is not None, f"SecondSheet embedded shape Anchor is None (name={shape1.getName()!r})"
         anchor1 = anchor1_obj.getCellAddress()
-        assert (anchor1.Sheet, anchor1.Column, anchor1.Row) == (1, 0, 0), (
-            f"SecondSheet embedded shape anchor: expected (1, 0, 0), got ({anchor1.Sheet}, {anchor1.Column}, {anchor1.Row})"
-        )
+        assert (anchor1.Sheet, anchor1.Column, anchor1.Row) == (1, 0, 0), f"SecondSheet embedded shape anchor: expected (1, 0, 0), got ({anchor1.Sheet}, {anchor1.Column}, {anchor1.Row})"
         assert shape1.getName().startswith("Picture ")
         assert shape1.getName() != shape.getName()
     finally:
@@ -332,15 +305,11 @@ def test_calc_insert_linked_image_is_one_anchored_picture_uno(ctx, doc):
     try:
         shape = insert_image_at_locator(ctx, doc, linked_logo, width_mm=30, height_mm=20)
         assert shape is not None, "linked Calc insert_image_at_locator returned None"
-        assert draw_page.getCount() == before + 1, (
-            f"linked Calc draw_page count after insert: expected {before + 1}, got {draw_page.getCount()}"
-        )
+        assert draw_page.getCount() == before + 1, f"linked Calc draw_page count after insert: expected {before + 1}, got {draw_page.getCount()}"
         anchor_obj = shape.getPropertyValue("Anchor")
         assert anchor_obj is not None, f"linked Calc shape Anchor is None (name={shape.getName()!r})"
         anchor = anchor_obj.getCellAddress()
-        assert (anchor.Column, anchor.Row) == (2, 4), (
-            f"linked Calc shape anchor: expected (2, 4), got ({anchor.Column}, {anchor.Row})"
-        )
+        assert (anchor.Column, anchor.Row) == (2, 4), f"linked Calc shape anchor: expected (2, 4), got ({anchor.Column}, {anchor.Row})"
         assert (shape.getSize().Width, shape.getSize().Height) == (3000, 2000)
         expected_url = uno.systemPathToFileUrl(os.path.abspath(linked_logo))
         assert shape.getPropertyValue("Graphic").OriginURL == expected_url
@@ -371,14 +340,10 @@ def test_calc_insert_image_rtl_right_edge_on_cell_uno(ctx, doc):
         controller.select(c5)
         shape = insert_image_at_locator(ctx, doc, tmp_png, width_mm=30, height_mm=20)
         assert shape is not None, "RTL Calc insert_image_at_locator returned None"
-        assert draw_page.getCount() == before + 1, (
-            f"RTL Calc draw_page count after insert: expected {before + 1}, got {draw_page.getCount()}"
-        )
+        assert draw_page.getCount() == before + 1, f"RTL Calc draw_page count after insert: expected {before + 1}, got {draw_page.getCount()}"
         pos = shape.getPosition()
         width = shape.getSize().Width
-        assert pos.X + width == c5.Position.X + c5.Size.Width, (
-            f"RTL right edge mismatch: shape right={pos.X + width}, cell right={c5.Position.X + c5.Size.Width}"
-        )
+        assert pos.X + width == c5.Position.X + c5.Size.Width, f"RTL right edge mismatch: shape right={pos.X + width}, cell right={c5.Position.X + c5.Size.Width}"
     finally:
         sheet.TableLayout = orig_layout
         while draw_page.getCount() > before:
@@ -404,10 +369,7 @@ def test_linked_insert_while_recording_puts_the_caret_back_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        res = ImageInsert().execute(
-            TestingFactory.create_context(doc=doc, ctx=ctx, env="native"),
-            path=linked_logo, target="body", style="Standard", width_mm=10, height_mm=10,
-        )
+        res = ImageInsert().execute(TestingFactory.create_context(doc=doc, ctx=ctx, env="native"), path=linked_logo, target="body", style="Standard", width_mm=10, height_mm=10)
     finally:
         save({"doc.agent_edit_review_mode": prev})
         if cleanup_dir is not None:

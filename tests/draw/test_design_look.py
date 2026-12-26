@@ -10,13 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from plugin.draw.design_look import (
-    _MAX_SAMPLED_PIXELS,
-    _MAX_XML_SVG_MEMBERS,
-    _xml_color_samples,
-    decode_png_rgb,
-    derive_otp_look,
-)
+from plugin.draw.design_look import _MAX_SAMPLED_PIXELS, _MAX_XML_SVG_MEMBERS, _xml_color_samples, decode_png_rgb, derive_otp_look
 from plugin.draw.otp_zip import MAX_MEMBER_BYTES as _MAX_MEMBER_BYTES
 
 
@@ -32,12 +26,7 @@ def _rgb_png(pixels: list[tuple[int, int, int]], width: int, height: int) -> byt
         for x in range(width):
             raw += bytes(pixels[y * width + x])
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", ihdr)
-        + _chunk(b"IDAT", zlib.compress(raw, 9))
-        + _chunk(b"IEND", b"")
-    )
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 9)) + _chunk(b"IEND", b"")
 
 
 def _rgba_png(pixels: list[tuple[int, int, int, int]], width: int, height: int) -> bytes:
@@ -47,22 +36,10 @@ def _rgba_png(pixels: list[tuple[int, int, int, int]], width: int, height: int) 
         for x in range(width):
             raw += bytes(pixels[y * width + x])
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", ihdr)
-        + _chunk(b"IDAT", zlib.compress(raw, 9))
-        + _chunk(b"IEND", b"")
-    )
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 9)) + _chunk(b"IEND", b"")
 
 
-def _write_otp(
-    tmp_path: Path,
-    *,
-    name: str = "Demo.otp",
-    thumb: bytes | None = None,
-    pictures: dict[str, bytes] | None = None,
-    styles: bytes | None = None,
-) -> str:
+def _write_otp(tmp_path: Path, *, name: str = "Demo.otp", thumb: bytes | None = None, pictures: dict[str, bytes] | None = None, styles: bytes | None = None) -> str:
     path = tmp_path / name
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("mimetype", "application/vnd.oasis.opendocument.presentation-template")
@@ -221,31 +198,20 @@ def test_deflated_light_thumbnail_still_reads(tmp_path):
 def test_dark_blue_thumb_and_single_svg_is_graphic_chrome(tmp_path):
     # Solid navy — Metropolis-like: dark + blue + one decorative graphic.
     pix = [(20, 40, 120)] * (8 * 8)
-    path = _write_otp(
-        tmp_path,
-        thumb=_rgb_png(pix, 8, 8),
-        pictures={"chrome.svg": b'<svg xmlns="http://www.w3.org/2000/svg"/>'},
-    )
+    path = _write_otp(tmp_path, thumb=_rgb_png(pix, 8, 8), pictures={"chrome.svg": b'<svg xmlns="http://www.w3.org/2000/svg"/>'})
     look = derive_otp_look(path)
     assert look == "dark background; blue accents; graphic chrome"
 
 
 def test_several_pictures_appends_illustrated(tmp_path):
     pix = [(250, 240, 230)] * (4 * 4)
-    path = _write_otp(
-        tmp_path,
-        thumb=_rgb_png(pix, 4, 4),
-        pictures={"a.png": b"x", "b.jpg": b"y"},
-    )
+    path = _write_otp(tmp_path, thumb=_rgb_png(pix, 4, 4), pictures={"a.png": b"x", "b.jpg": b"y"})
     look = derive_otp_look(path)
     assert look == "light background; illustrated"
 
 
 def test_styles_xml_fallback_when_no_thumbnail(tmp_path):
-    path = _write_otp(
-        tmp_path,
-        styles=b'<style draw:fill-color="#0a1a3a" fo:color="#3a7bd5"/>',
-    )
+    path = _write_otp(tmp_path, styles=b'<style draw:fill-color="#0a1a3a" fo:color="#3a7bd5"/>')
     look = derive_otp_look(path)
     assert "dark background" in look
     assert "blue accents" in look
@@ -316,11 +282,7 @@ def test_corrupt_otp_does_not_raise(tmp_path):
 
 def _shipped_metropolis() -> Path | None:
     # Tests may search well-known install dirs; plugin code must not.
-    for candidate in (
-        Path("/usr/lib/libreoffice/share/template/common/presnt/Metropolis.otp"),
-        Path("/usr/share/libreoffice/share/template/common/presnt/Metropolis.otp"),
-        Path("/usr/lib64/libreoffice/share/template/common/presnt/Metropolis.otp"),
-    ):
+    for candidate in (Path("/usr/lib/libreoffice/share/template/common/presnt/Metropolis.otp"), Path("/usr/share/libreoffice/share/template/common/presnt/Metropolis.otp"), Path("/usr/lib64/libreoffice/share/template/common/presnt/Metropolis.otp")):
         if candidate.is_file():
             return candidate
     return None
@@ -341,11 +303,7 @@ def test_derive_otp_look_caches_and_invalidates_on_mtime(tmp_path):
     import os
 
     pix = [(20, 40, 120)] * (8 * 8)
-    path = _write_otp(
-        tmp_path,
-        name="Cached.otp",
-        thumb=_rgb_png(pix, 8, 8),
-    )
+    path = _write_otp(tmp_path, name="Cached.otp", thumb=_rgb_png(pix, 8, 8))
     look1 = derive_otp_look(path)
     assert "dark background" in look1
 
@@ -368,12 +326,7 @@ def test_derive_otp_look_caches_and_invalidates_on_mtime(tmp_path):
 def test_decode_png_rgb_rejects_illegal_bit_depth_for_color_types():
     for ct in (2, 4, 6):
         ihdr = struct.pack(">IIBBBBB", 8, 8, 1, ct, 0, 0, 0)
-        png = (
-            b"\x89PNG\r\n\x1a\n"
-            + _chunk(b"IHDR", ihdr)
-            + _chunk(b"IDAT", zlib.compress(b"\x00" * 64, 9))
-            + _chunk(b"IEND", b"")
-        )
+        png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(b"\x00" * 64, 9)) + _chunk(b"IEND", b"")
         assert decode_png_rgb(png) is None
 
 
@@ -393,6 +346,7 @@ def test_decode_png_rgb_sampling_matches_downsample_oracle(tmp_path):
     path = _write_otp(tmp_path, thumb=png)
     look = derive_otp_look(path)
     from plugin.draw.design_look import _mood_and_accents
+
     expected_mood, expected_accents = _mood_and_accents(expected)
     if expected_mood:
         assert expected_mood in look
@@ -407,12 +361,7 @@ def test_decode_png_rgb_256x256_tracemalloc_stays_bounded():
     raw_row = b"\x00" + (bytes((20, 40, 120)) * width)
     raw_data = raw_row * height
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    png = (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", ihdr)
-        + _chunk(b"IDAT", zlib.compress(raw_data, 1))
-        + _chunk(b"IEND", b"")
-    )
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw_data, 1)) + _chunk(b"IEND", b"")
 
     import tracemalloc
 

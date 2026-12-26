@@ -25,23 +25,11 @@ from typing import TYPE_CHECKING, Any, cast, final
 from plugin.framework.errors import best_effort
 from plugin.framework.uno_listeners import BaseWindowListener, BaseFocusListener, BaseMouseListener
 from plugin.doc.text_helpers import go_right
+
 # rich_text already loads navigation at import.
-from plugin.calc.navigation import (
-    CELL_LINK_FONT_PREFIX,
-    CELL_LINK_FONT_PROPERTY,
-    cell_link_registry,
-    mark_cell_link_range,
-)
+from plugin.calc.navigation import CELL_LINK_FONT_PREFIX, CELL_LINK_FONT_PROPERTY, cell_link_registry, mark_cell_link_range
 from plugin.chatbot.dialogs import set_prop, set_control_text
-from plugin.chatbot.rich_text import (
-    CHAT_FONT_HEIGHT,
-    CHAT_FONT_NAME,
-    CHAT_FONT_WEIGHT,
-    ChatTheme,
-    apply_chat_char_props,
-    apply_rich_control_para_margins,
-    link_plain_cell_refs,
-)
+from plugin.chatbot.rich_text import CHAT_FONT_HEIGHT, CHAT_FONT_NAME, CHAT_FONT_WEIGHT, ChatTheme, apply_chat_char_props, apply_rich_control_para_margins, link_plain_cell_refs
 from plugin.framework.vcl_pumping import focus_preserved, process_events_to_idle
 
 if TYPE_CHECKING:
@@ -107,16 +95,7 @@ class RichTextChatWidget:
     restore_focus: Any
     cell_link_sheet_names: Callable[[], Collection[str]] | None
 
-    def __init__(
-        self,
-        ctx: Any,
-        control: Any,
-        style_window: Any = None,
-        query: Any = None,
-        restore_focus: Any = None,
-        *,
-        cell_link_sheet_names: Callable[[], Collection[str]] | None = None,
-    ) -> None:
+    def __init__(self, ctx: Any, control: Any, style_window: Any = None, query: Any = None, restore_focus: Any = None, *, cell_link_sheet_names: Callable[[], Collection[str]] | None = None) -> None:
         self.ctx = ctx
         self.control = control
         self.style_window = style_window
@@ -186,10 +165,7 @@ class RichTextChatWidget:
         # Lazy: cycle (rich_text_paste imports rich_text_control).
         from plugin.chatbot.rich_text_paste import plain_append_messages
 
-        plain_append_messages(
-            self.control, rows, self.ctx, self.style_window,
-            auto_scroll=True, restore_focus=self.restore_focus,
-        )
+        plain_append_messages(self.control, rows, self.ctx, self.style_window, auto_scroll=True, restore_focus=self.restore_focus)
 
     def reveal_caret(self, reason: str = "widget") -> None:
         """Ask EditView to show its caret (AUTOSCROLL); does not move the caret."""
@@ -203,13 +179,7 @@ class RichTextChatWidget:
         # control (same stale-layout case as the greeting above).
         if self._shown is not None:
             self._shown = self._shown + [("assistant", text)]
-        append_text_chunk(
-            self.control,
-            text,
-            style_window=self.style_window,
-            ctx=self.ctx,
-            restore_focus=self.restore_focus,
-        )
+        append_text_chunk(self.control, text, style_window=self.style_window, ctx=self.ctx, restore_focus=self.restore_focus)
 
     def paint_session(self, session: ChatSession, greeting: str | None = None) -> None:
         """Draw the control from ``session.messages``. The hidden doc is that paint.
@@ -242,14 +212,7 @@ class RichTextChatWidget:
         # Lazy: cycle (rich_text_paste imports rich_text_control).
         from plugin.chatbot.rich_text_paste import paint_message_items
 
-        paint_message_items(
-            self.ctx,
-            self.control,
-            self._with_cell_links(items),
-            style_window=self.style_window,
-            restore=self.query,
-            restore_focus=self.restore_focus,
-        )
+        paint_message_items(self.ctx, self.control, self._with_cell_links(items), style_window=self.style_window, restore=self.query, restore_focus=self.restore_focus)
         self._set_formatted_state(items)
 
     def _formatted_prefix_ok(self, items: list[tuple[str, str]]) -> bool:
@@ -305,6 +268,7 @@ class RichTextChatWidget:
         self._debug_stream_session_count += 1
         # Deferred: panel_factory imports this module at registration (unopkg).
         from plugin.chatbot.chat_session import OPEN_TRANSCRIPT, session_history_items
+
         # Lazy: cycle (rich_text_paste imports rich_text_control).
         from plugin.chatbot.rich_text_paste import append_formatted_row
 
@@ -321,10 +285,7 @@ class RichTextChatWidget:
         # User rows that open the turn join the formatted prefix. A failed
         # formatted copy rolls itself back; the row then goes in the plain tail.
         while not old_tail and new_tail and new_tail[0][0] == "user":
-            if not append_formatted_row(
-                self.ctx, self.control, new_tail[0][1], role="user", style_window=self.style_window,
-                auto_scroll=True, restore=self.query, restore_focus=self.restore_focus,
-            ):
+            if not append_formatted_row(self.ctx, self.control, new_tail[0][1], role="user", style_window=self.style_window, auto_scroll=True, restore=self.query, restore_focus=self.restore_focus):
                 break
             length = get_control_text_length(self.control)
             if length is None:
@@ -336,11 +297,7 @@ class RichTextChatWidget:
             self._formatted_len = length
             new_tail = items[k:]
         last = session.messages[-1] if session.messages else None
-        open_content = (
-            last.get("content")
-            if last and last.get(OPEN_TRANSCRIPT)
-            else None
-        )
+        open_content = last.get("content") if last and last.get(OPEN_TRANSCRIPT) else None
         if not self._append_to_plain_tail(old_tail, new_tail, open_content=open_content):
             # Not an append: cut the plain tail at the end of the prefix and
             # write it again. The prefix is not cleared.
@@ -348,12 +305,7 @@ class RichTextChatWidget:
             self._append_plain(new_tail)
         self._shown = list(items)
 
-    def _append_to_plain_tail(
-        self,
-        old_tail: list[tuple[str, str]],
-        new_tail: list[tuple[str, str]],
-        open_content: str | None = None,
-    ) -> bool:
+    def _append_to_plain_tail(self, old_tail: list[tuple[str, str]], new_tail: list[tuple[str, str]], open_content: str | None = None) -> bool:
         """Write what *new_tail* adds to the plain rows *old_tail* already shown.
 
         False, with nothing written, when *new_tail* is not *old_tail* plus
@@ -370,10 +322,7 @@ class RichTextChatWidget:
             new_role, new_content = new_tail[m - 1]
             if old_role != new_role:
                 return False
-            is_open = (
-                open_content is not None
-                and new_content == open_content
-            )
+            is_open = open_content is not None and new_content == open_content
             old_s = old_content if is_open else plain_fallback_text(old_content)
             new_s = new_content if is_open else plain_fallback_text(new_content)
             if not new_s.startswith(old_s):
@@ -384,12 +333,7 @@ class RichTextChatWidget:
                 self._append_plain([(new_role, new_content)])
             elif len(new_s) > len(old_s):
                 theme = ChatTheme.resolve(style_window=self.style_window)
-                append_text_chunk(
-                    self.control, new_s[len(old_s):], style_window=self.style_window,
-                    ctx=self.ctx,
-                    char_color=theme.role_color(new_role),
-                    restore_focus=self.restore_focus,
-                )
+                append_text_chunk(self.control, new_s[len(old_s) :], style_window=self.style_window, ctx=self.ctx, char_color=theme.role_color(new_role), restore_focus=self.restore_focus)
         if len(new_tail) > m:
             self._append_plain(new_tail[m:])
         return True
@@ -408,15 +352,9 @@ class RichTextChatWidget:
         """
         # Deferred: panel_factory imports this module at registration (unopkg).
         from plugin.chatbot.chat_session import session_history_items
-        from plugin.chatbot.rich_text_paste import (
-            ensure_blank_line_after_tail,
-            append_formatted_rows,
-        )
+        from plugin.chatbot.rich_text_paste import ensure_blank_line_after_tail, append_formatted_rows
 
-        final_msg = next(
-            (msg for msg in reversed(session.messages) if msg.get("role") == "assistant" and msg.get("content")),
-            None,
-        )
+        final_msg = next((msg for msg in reversed(session.messages) if msg.get("role") == "assistant" and msg.get("content")), None)
         if not final_msg:
             log.debug("rerender_last_assistant_if_html: no final assistant message — skip")
             return False
@@ -427,17 +365,14 @@ class RichTextChatWidget:
             log_rich_scroll("turn_end_full_paint", rows=len(items))
             self.paint_session(session)
             return True
-        tail = items[self._formatted_rows:]
+        tail = items[self._formatted_rows :]
         log_rich_scroll("turn_end_tail", rows=len(items), tail_rows=len(tail), cut=self._formatted_len)
         # Cut the plain tail and append the same rows formatted. The
         # transcript above the cut is not wiped and refilled.
         rollback_rich_insert(self.control, self._formatted_len)
         if tail:
             ensure_blank_line_after_tail(self.control)
-            append_formatted_rows(
-                self.ctx, self.control, self._with_cell_links(tail), style_window=self.style_window,
-                restore=self.query, restore_focus=self.restore_focus,
-            )
+            append_formatted_rows(self.ctx, self.control, self._with_cell_links(tail), style_window=self.style_window, restore=self.query, restore_focus=self.restore_focus)
         # A long cut (two turns after a Stop: partial answer, banner, the next
         # turn) then a formatted refill leaves the same stale layout as a full
         # repaint: an 80px gap under the reply at Ready. One reformat per turn,
@@ -475,12 +410,7 @@ def _content_bounds_for_rich_control(placeholder_ctrl: Any, placeholder_rect: An
         ps = placeholder_ctrl.getPosSize()
         px, py, pw, ph = ps.X, ps.Y, ps.Width, ps.Height
 
-    return (
-        px + inset,
-        py + inset,
-        max(20, pw - 2 * inset),
-        max(20, ph - 2 * inset),
-    )
+    return (px + inset, py + inset, max(20, pw - 2 * inset), max(20, ph - 2 * inset))
 
 
 def _apply_rich_control_geometry(rich_control: Any, bx: int, by: int, bw: int, bh: int) -> bool:
@@ -504,12 +434,7 @@ def _apply_rich_control_geometry(rich_control: Any, bx: int, by: int, bw: int, b
 
 def _rich_control_needs_bounds(rich_control: Any, bx: int, by: int, bw: int, bh: int) -> bool:
     cur = rich_control.getPosSize()
-    return (
-        abs(cur.X - bx) > 2
-        or abs(cur.Y - by) > 2
-        or abs(cur.Width - bw) > 2
-        or abs(cur.Height - bh) > 2
-    )
+    return abs(cur.X - bx) > 2 or abs(cur.Y - by) > 2 or abs(cur.Width - bw) > 2 or abs(cur.Height - bh) > 2
 
 
 def _invalidate_peer(control: Any) -> None:
@@ -527,9 +452,7 @@ def sync_rich_control_bounds(rich_control: Any, root_window: Any, placeholder_ct
     if rich_control is None or placeholder_ctrl is None:
         return rich_control
     try:
-        bx, by, bw, bh = _content_bounds_for_rich_control(
-            placeholder_ctrl, placeholder_rect=placeholder_rect,
-        )
+        bx, by, bw, bh = _content_bounds_for_rich_control(placeholder_ctrl, placeholder_rect=placeholder_rect)
         bounds_changed = _apply_rich_control_geometry(rich_control, bx, by, bw, bh)
         if bounds_changed:
             log_rich_scroll("sync_bounds", rect=f"{bx},{by},{bw},{bh}")
@@ -547,30 +470,13 @@ def sync_rich_control_bounds(rich_control: Any, root_window: Any, placeholder_ct
                 if new_ctrl is not None:
                     rich_control = new_ctrl
                     new_ctrl.setVisible(True)
-                    log_rich_scroll(
-                        "reinsert_dialog_control",
-                        w=bw,
-                        h=bh,
-                        x=bx,
-                        y=by,
-                    )
+                    log_rich_scroll("reinsert_dialog_control", w=bw, h=bh, x=bx, y=by)
             else:
-                log.warning(
-                    "[RICH-CONTROL] bounds mismatch but transcript non-empty (h=%s want=%s); peer path preferred",
-                    rich_control.getPosSize().Height,
-                    bh,
-                )
+                log.warning("[RICH-CONTROL] bounds mismatch but transcript non-empty (h=%s want=%s); peer path preferred", rich_control.getPosSize().Height, bh)
         # Gate here so retail skips the getPosSize UNO read.
         if RICH_SCROLL_VERBOSE_DEBUG and placeholder_rect is not None:
             cur = rich_control.getPosSize()
-            log_rich_scroll(
-                "sync_bounds_final",
-                placeholder_rect=placeholder_rect,
-                w=cur.Width,
-                h=cur.Height,
-                x=cur.X,
-                y=cur.Y,
-            )
+            log_rich_scroll("sync_bounds_final", placeholder_rect=placeholder_rect, w=cur.Width, h=cur.Height, x=cur.X, y=cur.Y)
         return rich_control
     except Exception as e:
         log.debug("sync_rich_control_bounds failed: %s", e)
@@ -609,11 +515,7 @@ def force_rich_full_reformat(control: Any) -> None:
         control.setPosSize(ps.X, ps.Y, ps.Width, ps.Height, 4)
 
 
-def _apply_rich_control_style_defaults_on_model(
-    model: Any,
-    *,
-    theme: ChatTheme,
-) -> None:
+def _apply_rich_control_style_defaults_on_model(model: Any, *, theme: ChatTheme) -> None:
     """Set default character properties on the form TextField model (before peer creation).
 
     Do not set model TextColor/CharColor here — control-level text color homogenizes every
@@ -680,10 +582,7 @@ def _apply_control_surface_colors(control: Any, bg_color: int) -> None:
     """
     # We stop at the first property that sets, not set both, because
     # BackgroundColor and BackColor are alternative names for one color.
-    for name in (
-        "BackgroundColor",
-        "BackColor",
-    ):
+    for name in ("BackgroundColor", "BackColor"):
         try:
             control.setPropertyValue(name, bg_color)
             return
@@ -737,11 +636,7 @@ def _create_rich_control_peer(smgr: Any, ctx: Any, toolkit: Any, field_model: An
     """Create a VCL peer for a form RichText TextField model."""
     parent_peer = parent_window.getPeer()
 
-    for service in (
-        "com.sun.star.form.control.RichTextControl",
-        "com.sun.star.form.control.TextField",
-        "com.sun.star.awt.UnoControlEdit",
-    ):
+    for service in ("com.sun.star.form.control.RichTextControl", "com.sun.star.form.control.TextField", "com.sun.star.awt.UnoControlEdit"):
         try:
             control = smgr.createInstanceWithContext(service, ctx)
             if control is None:
@@ -771,21 +666,14 @@ def _try_dialog_embedded_rich_control(root_window: Any, placeholder_ctrl: Any, p
     """Insert field model via UnoControlDialogModel.createInstance (has PositionX)."""
     try:
         dlg_model = root_window.getModel()
-        bx, by, bw, bh = _content_bounds_for_rich_control(
-            placeholder_ctrl, placeholder_rect=placeholder_rect,
-        )
+        bx, by, bw, bh = _content_bounds_for_rich_control(placeholder_ctrl, placeholder_rect=placeholder_rect)
         embedded = dlg_model.createInstance("com.sun.star.form.component.TextField")
         if embedded is None:
             log.debug("create_sidebar_rich_text_control: dialog createInstance(TextField) returned None")
             return None
 
         embedded.Name = RICH_CONTROL_NAME
-        for prop, val in (
-            ("PositionX", bx),
-            ("PositionY", by),
-            ("Width", bw),
-            ("Height", bh),
-        ):
+        for prop, val in (("PositionX", bx), ("PositionY", by), ("Width", bw), ("Height", bh)):
             set_prop(embedded, prop, val)
 
         _apply_rich_control_style_defaults_on_model(embedded, theme=ChatTheme.resolve(style_window=root_window))
@@ -848,13 +736,7 @@ class RichTextControlListener(BaseWindowListener):
         if self._disposed or not self.rich_control or not self.placeholder_ctrl:
             return
         prev_ctrl = self.rich_control
-        self.rich_control = sync_rich_control_bounds(
-            self.rich_control,
-            self.root_window,
-            self.placeholder_ctrl,
-            placeholder_rect=self._resolved_placeholder_rect(),
-            restore_focus=self.restore_focus,
-        )
+        self.rich_control = sync_rich_control_bounds(self.rich_control, self.root_window, self.placeholder_ctrl, placeholder_rect=self._resolved_placeholder_rect(), restore_focus=self.restore_focus)
         if self.rich_control is not prev_ctrl and self.on_replaced is not None:
             self.on_replaced(self.rich_control)
         refresh_rich_control_peer_layout(self.ctx, self.rich_control)
@@ -881,11 +763,7 @@ class RichTextControlListener(BaseWindowListener):
         take the same path when the peer exists.
         """
         if self._disposed or self.initialized:
-            log_rich_control_context(
-                "eager_init",
-                skipped=1,
-                reason="disposed" if self._disposed else "initialized",
-            )
+            log_rich_control_context("eager_init", skipped=1, reason="disposed" if self._disposed else "initialized")
             return
         peer = self.root_peer()
         log_rich_control_context("eager_init", peer=int(bool(peer)))
@@ -906,12 +784,7 @@ class RichTextControlListener(BaseWindowListener):
             log_rich_control_context("window_shown", skipped=1, reason="initialized")
             return
         peer = self.root_peer()
-        log_rich_control_context(
-            "window_shown",
-            peer=int(bool(peer)),
-            initialized=int(self.initialized),
-            init_started=int(id(self.root_window) in _CONTROL_INIT_STARTED),
-        )
+        log_rich_control_context("window_shown", peer=int(bool(peer)), initialized=int(self.initialized), init_started=int(id(self.root_window) in _CONTROL_INIT_STARTED))
         if not peer:
             log.warning("[RICH-CONTROL] phase=window_shown peer=0 (eager_init should have run at wiring time)")
             return
@@ -940,12 +813,7 @@ class RichTextControlListener(BaseWindowListener):
         if self._disposed:
             return
         try:
-            control = create_sidebar_rich_text_control(
-                self.ctx,
-                self.root_window,
-                self.placeholder_ctrl,
-                placeholder_rect=self._resolved_placeholder_rect(),
-            )
+            control = create_sidebar_rich_text_control(self.ctx, self.root_window, self.placeholder_ctrl, placeholder_rect=self._resolved_placeholder_rect())
             if not control:
                 self.initialized = False
                 _CONTROL_INIT_STARTED.discard(id(self.root_window))
@@ -953,22 +821,14 @@ class RichTextControlListener(BaseWindowListener):
                 log.error("RichTextControlListener: failed to create sidebar RichText control")
 
                 if self.placeholder_ctrl:
-                    set_control_text(
-                        self.placeholder_ctrl,
-                        "[RichTextControl init failed — see writeragent_debug.log]\n",
-                    )
+                    set_control_text(self.placeholder_ctrl, "[RichTextControl init failed — see writeragent_debug.log]\n")
                 return
             self.rich_control = control
             self.sync_bounds()
             visible = control.isVisible()
             pos = control.getPosSize()
             bounds = "%sx%s@%s,%s" % (pos.Width, pos.Height, pos.X, pos.Y)
-            log_rich_control_context(
-                "deferred_init",
-                result="control_ok",
-                visible=visible,
-                bounds=bounds,
-            )
+            log_rich_control_context("deferred_init", result="control_ok", visible=visible, bounds=bounds)
             self.on_ready_callback(self.rich_control)
         except Exception:
             self.initialized = False
@@ -987,14 +847,7 @@ def create_sidebar_rich_text_control(ctx: Any, root_window: Any, placeholder_ctr
             return None
 
         ps = placeholder_ctrl.getPosSize()
-        log.info(
-            "create_sidebar_rich_text_control: placeholder at x=%s y=%s w=%s h=%s layout_rect=%s",
-            ps.X,
-            ps.Y,
-            ps.Width,
-            ps.Height,
-            placeholder_rect,
-        )
+        log.info("create_sidebar_rich_text_control: placeholder at x=%s y=%s w=%s h=%s layout_rect=%s", ps.X, ps.Y, ps.Width, ps.Height, placeholder_rect)
 
         field_model = smgr.createInstanceWithContext("com.sun.star.form.component.TextField", ctx)
         if field_model is None:
@@ -1006,15 +859,9 @@ def create_sidebar_rich_text_control(ctx: Any, root_window: Any, placeholder_ctr
         _apply_rich_control_style_defaults_on_model(field_model, theme=ChatTheme.resolve(style_window=root_window))
 
         rich_flag = field_model.getPropertyValue("RichText")
-        log.info(
-            "create_sidebar_rich_text_control: field model impl=%s RichText=%s",
-            impl,
-            rich_flag,
-        )
+        log.info("create_sidebar_rich_text_control: field model impl=%s RichText=%s", impl, rich_flag)
 
-        bx, by, bw, bh = _content_bounds_for_rich_control(
-            placeholder_ctrl, placeholder_rect=placeholder_rect,
-        )
+        bx, by, bw, bh = _content_bounds_for_rich_control(placeholder_ctrl, placeholder_rect=placeholder_rect)
 
         # Peer controls resize via setPosSize on later relayout; dialog-embedded only at insert.
         control = _create_rich_control_peer(smgr, ctx, toolkit, field_model, root_window)
@@ -1028,14 +875,7 @@ def create_sidebar_rich_text_control(ctx: Any, root_window: Any, placeholder_ctr
         control.setVisible(True)
         apply_rich_control_style_defaults(control, style_window=root_window)
         cur = control.getPosSize()
-        log.info(
-            "create_sidebar_rich_text_control: ready visible=%s bounds=%dx%d@%d,%d",
-            control.isVisible(),
-            cur.Width,
-            cur.Height,
-            cur.X,
-            cur.Y,
-        )
+        log.info("create_sidebar_rich_text_control: ready visible=%s bounds=%dx%d@%d,%d", control.isVisible(), cur.Width, cur.Height, cur.X, cur.Y)
         return control
     except Exception:
         log.exception("create_sidebar_rich_text_control failed")
@@ -1056,9 +896,7 @@ def _follows_cell_link(model: Any, pos: Any) -> bool:
     return best_effort(_check, "_follows_cell_link", False)
 
 
-def insert_string_at_rich_cursor(
-    model: Any, cursor: Any, text: str, char_color: Any = None, *, bold: bool | None = None, underline: bool | None = None
-) -> None:
+def insert_string_at_rich_cursor(model: Any, cursor: Any, text: str, char_color: Any = None, *, bold: bool | None = None, underline: bool | None = None) -> None:
     """Insert *text* at *cursor* on a form RichText model.
 
     *bold* / *underline* are tri-state. True paints the inserted range after

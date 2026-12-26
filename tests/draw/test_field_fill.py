@@ -16,19 +16,8 @@ from plugin.draw.field_fill import FillDrawFields, apply_fill_value, resolve_fie
 def _tree():
     return [
         {"type": "TextShape", "index": 0, "name": "lbl_product", "text": "Product:"},
-        {
-            "type": "TextShape",
-            "index": 1,
-            "name": "fld_product",
-            "fillable": True,
-            "label_hint": "Product:",
-        },
-        {
-            "type": "ControlShape",
-            "index": 3,
-            "name": "AgreeBox",
-            "control": {"type": "checkbox", "name": "AgreeBox", "state": 0},
-        },
+        {"type": "TextShape", "index": 1, "name": "fld_product", "fillable": True, "label_hint": "Product:"},
+        {"type": "ControlShape", "index": 3, "name": "AgreeBox", "control": {"type": "checkbox", "name": "AgreeBox", "state": 0}},
     ]
 
 
@@ -130,13 +119,7 @@ def test_fill_draw_fields_happy_and_miss_on_mock_page():
 
     with patch("plugin.draw.field_fill.DrawBridge") as bridge_cls, patch("plugin.draw.field_fill.build_shape_tree", return_value=tree):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = FillDrawFields().execute(
-            ctx,
-            fields=[
-                {"name": "fld_product", "value": "Widget-7"},
-                {"name": "no_such_field", "value": "x"},
-            ],
-        )
+        out = FillDrawFields().execute(ctx, fields=[{"name": "fld_product", "value": "Widget-7"}, {"name": "no_such_field", "value": "x"}])
     assert out["status"] == "partial"
     assert out["ok_count"] == 1
     assert out["fail_count"] == 1
@@ -146,10 +129,7 @@ def test_fill_draw_fields_happy_and_miss_on_mock_page():
 
 
 def test_resolve_field_node_disambiguation_and_path_index():
-    tree_totals = [
-        {"type": "TextShape", "index": 2, "name": "Total"},
-        {"type": "TextShape", "index": 3, "name": "Total"},
-    ]
+    tree_totals = [{"type": "TextShape", "index": 2, "name": "Total"}, {"type": "TextShape", "index": 3, "name": "Total"}]
     node, err = resolve_field_node(tree_totals, name="Total", index=3)
     assert err is None
     assert node is not None
@@ -162,13 +142,7 @@ def test_resolve_field_node_disambiguation_and_path_index():
     assert "2" in err
     assert "3" in err
 
-    tree_group = [
-        {
-            "type": "GroupShape",
-            "index": 1,
-            "children": [{"type": "TextShape", "path_index": "1.0", "fillable": True}],
-        }
-    ]
+    tree_group = [{"type": "GroupShape", "index": 1, "children": [{"type": "TextShape", "path_index": "1.0", "fillable": True}]}]
     node, err = resolve_field_node(tree_group, path_index="1.0")
     assert err is None
     assert node is not None
@@ -234,20 +208,7 @@ def test_fill_draw_fields_group_child_path_index():
     page.getCount.return_value = 1
     page.getByIndex.side_effect = lambda i: group if i == 0 else None
 
-    tree = [
-        {
-            "type": "GroupShape",
-            "index": 0,
-            "children": [
-                {
-                    "type": "TextShape",
-                    "path_index": "0.0",
-                    "fillable": True,
-                    "label_hint": "Lot",
-                }
-            ],
-        }
-    ]
+    tree = [{"type": "GroupShape", "index": 0, "children": [{"type": "TextShape", "path_index": "0.0", "fillable": True, "label_hint": "Lot"}]}]
 
     ctx = MagicMock()
     ctx.active_page_index = 0
@@ -255,10 +216,7 @@ def test_fill_draw_fields_group_child_path_index():
 
     with patch("plugin.draw.field_fill.DrawBridge") as bridge_cls, patch("plugin.draw.field_fill.build_shape_tree", return_value=tree):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = FillDrawFields().execute(
-            ctx,
-            fields=[{"label_hint": "Lot", "value": "LOT-1"}],
-        )
+        out = FillDrawFields().execute(ctx, fields=[{"label_hint": "Lot", "value": "LOT-1"}])
 
     assert out["status"] == "ok"
     assert out["ok_count"] == 1
@@ -283,10 +241,7 @@ def test_fill_draw_fields_missing_value_does_not_clear():
 
     with patch("plugin.draw.field_fill.DrawBridge") as bridge_cls, patch("plugin.draw.field_fill.build_shape_tree", return_value=tree):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = FillDrawFields().execute(
-            ctx,
-            fields=[{"name": "fld_product"}],
-        )
+        out = FillDrawFields().execute(ctx, fields=[{"name": "fld_product"}])
 
     assert out["status"] == "error"
     assert out["ok_count"] == 0

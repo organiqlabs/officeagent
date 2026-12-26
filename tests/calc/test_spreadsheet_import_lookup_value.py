@@ -58,14 +58,7 @@ class _Names:
 
 
 def test_document_range_names_keeps_absolute_ranges_not_hidden_by_the_sheet():
-    doc = SimpleNamespace(NamedRanges=_Names({
-        "column1": "$Sheet1.$AE$2:$AE$9",
-        "Spaced": "$'My Sheet'.$B$2",
-        "relative": "$Sheet1.A1:A9",
-        "relative_sheet": "Sheet1.$A$1:$A$9",
-        "formula": "SUM($Sheet1.$A$1:$A$3)",
-        "local": "$Sheet1.$A$1:$A$3",
-    }))
+    doc = SimpleNamespace(NamedRanges=_Names({"column1": "$Sheet1.$AE$2:$AE$9", "Spaced": "$'My Sheet'.$B$2", "relative": "$Sheet1.A1:A9", "relative_sheet": "Sheet1.$A$1:$A$9", "formula": "SUM($Sheet1.$A$1:$A$3)", "local": "$Sheet1.$A$1:$A$3"}))
     sheet = SimpleNamespace(NamedRanges=_Names({"local": "$Sheet1.$B$1"}))
     assert document_range_names(doc, sheet) == {"COLUMN1": "$Sheet1.$AE$2:$AE$9", "SPACED": "$'My Sheet'.$B$2"}
 
@@ -85,13 +78,7 @@ def test_an_empty_lookup_cell_finds_nothing():
     table = CalcRange([[0, "zero"], [5, "five"], [None, "blank"], [9, "nine"]])
     keys = CalcRange([[0], [5], [None], [9]])
     empty = CalcRange([[None]])
-    for formula, data in [
-        ("=VLOOKUP(D1;A1:B4;2;1)", [empty, table]),
-        ("=VLOOKUP(D1;A1:B4;2;0)", [empty, table]),
-        ("=MATCH(D1;A1:A4;0)", [empty, keys]),
-        ("=MATCH(D1;A1:A4)", [empty, keys]),
-        ("=XMATCH(D1;A1:A4)", [empty, keys]),
-    ]:
+    for formula, data in [("=VLOOKUP(D1;A1:B4;2;1)", [empty, table]), ("=VLOOKUP(D1;A1:B4;2;0)", [empty, table]), ("=MATCH(D1;A1:A4;0)", [empty, keys]), ("=MATCH(D1;A1:A4)", [empty, keys]), ("=XMATCH(D1;A1:A4)", [empty, keys])]:
         res = translate_formula(formula, "K1")
         assert res.ok and res.data_ranges[0] == "D1:D1", formula
         got = eval(res.code, {"calc": calc, "np": np, "math": math, "data": data})

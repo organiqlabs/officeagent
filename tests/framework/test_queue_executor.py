@@ -14,6 +14,7 @@ from unittest.mock import patch, MagicMock
 from plugin.framework.worker_pool import run_in_background
 from plugin.framework.queue_executor import _WorkItem, main
 
+
 def test_agent_session_marks_active_with_nesting() -> None:
     assert sc.is_agent_active() is False
     with sc.agent_session():
@@ -25,38 +26,41 @@ def test_agent_session_marks_active_with_nesting() -> None:
 
 
 def test_work_item():
-
     def func(x):
-        return (x * 2)
+        return x * 2
+
     item = _WorkItem(func, (5,), {})
     assert item.fn is func
     assert item.args == (5,)
     assert not item.event.is_set()
 
-def test_call_direct():
 
+def test_call_direct():
     def func():
         return 42
+
     assert threading.current_thread() is threading.main_thread()
     res = main.call(func)
     assert res == 42
 
-@patch.object(mt.MainThread, '_get_async_callback')
-@patch.object(mt.MainThread, '_poke_main_thread')
+
+@patch.object(mt.MainThread, "_get_async_callback")
+@patch.object(mt.MainThread, "_poke_main_thread")
 def test_call_background(mock_poke, mock_get_async):
-    '''
+    """
     Test where caller is not threading.main_thread(), mock _get_async_callback
     to force AsyncCallback path, and validate results/exceptions are returned.
-    '''
+    """
     mock_get_async.return_value = MagicMock()
 
     def func_to_run(x):
-        if (x == 0):
-            raise ValueError('Zero not allowed')
-        return (x * 10)
+        if x == 0:
+            raise ValueError("Zero not allowed")
+        return x * 10
 
     def mock_poke_main_thread():
         main.process_queue()
+
     mock_poke.side_effect = mock_poke_main_thread
     results = {}
     exceptions = {}
@@ -67,26 +71,29 @@ def test_call_background(mock_poke, mock_get_async):
             results[val] = res
         except Exception as e:
             exceptions[val] = e
+
     t1 = run_in_background(bg_thread, 5, dedicated=True)
     t2 = run_in_background(bg_thread, 0, dedicated=True)
     t1.join(timeout=2.0)
     t2.join(timeout=2.0)
     assert results.get(5) == 50
     assert isinstance(exceptions.get(0), ValueError)
-    assert str(exceptions[0]) == 'Zero not allowed'
+    assert str(exceptions[0]) == "Zero not allowed"
 
-@patch.object(mt.MainThread, '_get_async_callback')
-@patch.object(mt.MainThread, '_poke_main_thread')
+
+@patch.object(mt.MainThread, "_get_async_callback")
+@patch.object(mt.MainThread, "_poke_main_thread")
 def test_call_timeout(mock_poke, mock_get_async):
-    '''
+    """
     Test that forces item.event.wait(timeout) to time out and asserts
     the raised TimeoutError message includes the function name.
-    '''
+    """
     skip_if_release_build("release bundles stub thread_guard")
     mock_get_async.return_value = MagicMock()
 
     def slow_func():
         pass
+
     exc_caught = None
 
     def bg_thread():
@@ -95,23 +102,26 @@ def test_call_timeout(mock_poke, mock_get_async):
             main.call(slow_func, timeout=0.1)
         except Exception as e:
             exc_caught = e
+
     t = run_in_background(bg_thread, dedicated=True)
     t.join(timeout=1.0)
     assert isinstance(exc_caught, TimeoutError)
-    assert 'slow_func' in str(exc_caught)
-    assert 'timed out after 0.1s' in str(exc_caught)
+    assert "slow_func" in str(exc_caught)
+    assert "timed out after 0.1s" in str(exc_caught)
 
-@patch.object(mt.MainThread, '_get_async_callback')
-@patch.object(mt.MainThread, '_poke_main_thread')
+
+@patch.object(mt.MainThread, "_get_async_callback")
+@patch.object(mt.MainThread, "_poke_main_thread")
 def test_post_fire_and_forget(mock_poke, mock_get_async):
-    '''
+    """
     Test for main.post() that ensures it enqueues the work item
     without blocking (and still calls _poke_main_thread()).
-    '''
+    """
     mock_get_async.return_value = MagicMock()
 
     def my_func():
         pass
+
     main.post(my_func)
     item = main._work_queue.get_nowait()
     assert item.fn is my_func
@@ -144,7 +154,7 @@ def test_get_async_callback_success(monkeypatch):
     mock_service = MagicMock()
     mock_smgr.createInstanceWithContext.return_value = mock_service
     main._ctx = mock_ctx
-    with patch.object(main, '_make_callback_instance') as mock_make:
+    with patch.object(main, "_make_callback_instance") as mock_make:
         mock_instance = MagicMock()
         mock_make.return_value = mock_instance
         res = main._get_async_callback()
@@ -152,6 +162,7 @@ def test_get_async_callback_success(monkeypatch):
     assert main._initialized
     assert main._async_callback_service == mock_service
     assert main._callback_instance == mock_instance
+
 
 def test_get_async_callback_with_explicit_ctx():
     mock_ctx = MagicMock()
@@ -161,7 +172,7 @@ def test_get_async_callback_with_explicit_ctx():
     mock_smgr.createInstanceWithContext.return_value = mock_service
 
     qe = lc.MainThread(ctx=mock_ctx)
-    with patch.object(qe, '_make_callback_instance') as mock_make:
+    with patch.object(qe, "_make_callback_instance") as mock_make:
         mock_instance = MagicMock()
         mock_make.return_value = mock_instance
         res = qe._get_async_callback()
@@ -171,11 +182,13 @@ def test_get_async_callback_with_explicit_ctx():
     assert qe._async_callback_service == mock_service
     mock_smgr.createInstanceWithContext.assert_called_once_with("com.sun.star.awt.AsyncCallback", mock_ctx)
 
+
 def test_get_async_callback_explicit_ctx_does_not_call_uno_getComponentContext(monkeypatch):
     import sys
+
     mock_uno = MagicMock()
     mock_uno.getComponentContext.side_effect = AssertionError("uno.getComponentContext should not be called when ctx is provided")
-    monkeypatch.setitem(sys.modules, 'uno', mock_uno)
+    monkeypatch.setitem(sys.modules, "uno", mock_uno)
 
     mock_ctx = MagicMock()
     mock_smgr = MagicMock()
@@ -184,13 +197,14 @@ def test_get_async_callback_explicit_ctx_does_not_call_uno_getComponentContext(m
     mock_smgr.createInstanceWithContext.return_value = mock_service
 
     qe = lc.MainThread(ctx=mock_ctx)
-    with patch.object(qe, '_make_callback_instance') as mock_make:
+    with patch.object(qe, "_make_callback_instance") as mock_make:
         mock_instance = MagicMock()
         mock_make.return_value = mock_instance
         res = qe._get_async_callback()
 
     assert res == mock_service
     assert mock_uno.getComponentContext.call_count == 0
+
 
 def test_get_async_callback_unwraps_layer_a_proxy():
     """Creating AsyncCallback from a worker must not getattr() a guard proxy.
@@ -228,6 +242,7 @@ def test_set_context_unwraps_and_dedupes_proxies():
     assert qe._ctx is raw
     assert qe._initialized is True
 
+
 def test_queue_executor_set_context_invalidates():
     mock_ctx1 = MagicMock()
     mock_ctx2 = MagicMock()
@@ -247,8 +262,10 @@ def test_queue_executor_set_context_invalidates():
     assert qe._async_callback_service is None
     assert qe._callback_instance is None
 
+
 def test_init_config_sets_main_context(monkeypatch, tmp_path):
     from plugin.framework.config import init_config, reset_config_for_tests
+
     reset_config_for_tests()
     mock_ctx = MagicMock()
     mock_cfg = str(tmp_path / "mock_config.json")
@@ -265,10 +282,12 @@ def test_get_async_callback_already_init():
     main._async_callback_service = mock_svc
     assert main._get_async_callback() == mock_svc
 
+
 @pytest.mark.parametrize("mode", ["ctx_raises", "service_none"])
 def test_get_async_callback_unavailable(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
     if mode == "ctx_raises":
         import sys
+
         mock_uno = MagicMock()
         mock_uno.getComponentContext.side_effect = Exception("No UNO")
         monkeypatch.setitem(sys.modules, "uno", mock_uno)
@@ -289,6 +308,7 @@ def test_get_async_callback_unavailable(monkeypatch: pytest.MonkeyPatch, mode: s
     assert main._async_callback_service is None
     mock_warn.assert_called_once()
 
+
 @pytest.fixture
 def _mock_xcallback_modules(monkeypatch):
     import sys
@@ -305,13 +325,7 @@ def _mock_xcallback_modules(monkeypatch):
     mock_unohelper.Base = MockBase
     awt_mod = MagicMock()
     awt_mod.XCallback = MockXCallback
-    monkeypatch_modules = {
-        "unohelper": mock_unohelper,
-        "com": MagicMock(),
-        "com.sun": MagicMock(),
-        "com.sun.star": MagicMock(),
-        "com.sun.star.awt": awt_mod,
-    }
+    monkeypatch_modules = {"unohelper": mock_unohelper, "com": MagicMock(), "com.sun": MagicMock(), "com.sun.star": MagicMock(), "com.sun.star.awt": awt_mod}
     with patch.dict(sys.modules, monkeypatch_modules):
         yield
 
@@ -337,10 +351,11 @@ def test_make_callback_instance_notify(_mock_xcallback_modules):
     instance.notify(None)
 
     def dummy_fn(x):
-        return (x * 2)
+        return x * 2
+
     item = _WorkItem(dummy_fn, (10,), {})
     main._work_queue.put(item)
-    with patch.object(main, '_poke_main_thread') as mock_poke:
+    with patch.object(main, "_poke_main_thread") as mock_poke:
         instance.notify(None)
         assert item.result == 20
         assert item.exception is None
@@ -348,12 +363,13 @@ def test_make_callback_instance_notify(_mock_xcallback_modules):
         mock_poke.assert_not_called()
 
     def dummy_fn_exc():
-        raise ValueError('test error')
+        raise ValueError("test error")
+
     item2 = _WorkItem(dummy_fn_exc, (), {})
     main._work_queue.put(item2)
-    item3 = _WorkItem((lambda : 1), (), {})
+    item3 = _WorkItem((lambda: 1), (), {})
     main._work_queue.put(item3)
-    with patch.object(main, '_poke_main_thread') as mock_poke:
+    with patch.object(main, "_poke_main_thread") as mock_poke:
         instance.notify(None)
         assert item2.result is None
         assert isinstance(item2.exception, ValueError)
@@ -361,43 +377,47 @@ def test_make_callback_instance_notify(_mock_xcallback_modules):
         mock_poke.assert_called_once()
     main._work_queue.get_nowait()
 
+
 def test_poke_vcl():
     main._async_callback_service = MagicMock()
     main._callback_instance = MagicMock()
     main._poke_main_thread()
     main._async_callback_service.addCallback.assert_called_with(main._callback_instance, None)
     main._async_callback_service.addCallback.reset_mock()
-    main._async_callback_service.addCallback.side_effect = Exception('error')
-    with patch('plugin.framework.queue_executor.log.log') as mock_warn:
+    main._async_callback_service.addCallback.side_effect = Exception("error")
+    with patch("plugin.framework.queue_executor.log.log") as mock_warn:
         main._poke_main_thread()
         mock_warn.assert_called_once()
     main._async_callback_service.addCallback.assert_called_once_with(main._callback_instance, None)
     main._async_callback_service = None
     main._poke_main_thread()
 
+
 def test_call_no_service():
     main._async_callback_service = None
     main._initialized = True
-    with patch.object(main, '_get_async_callback') as mock_get:
+    with patch.object(main, "_get_async_callback") as mock_get:
         mock_get.return_value = None
-        with patch('threading.current_thread') as mock_thread, patch('threading.main_thread') as mock_main:
+        with patch("threading.current_thread") as mock_thread, patch("threading.main_thread") as mock_main:
             mock_cur = MagicMock()
-            mock_cur.name = 'Thread-1'
+            mock_cur.name = "Thread-1"
             mock_main_cur = MagicMock()
-            mock_main_cur.name = 'Thread-2'
+            mock_main_cur.name = "Thread-2"
             mock_thread.return_value = mock_cur
             mock_main.return_value = mock_main_cur
             with pytest.raises(RuntimeError, match="AsyncCallback unavailable"):
                 mt.main.call((lambda x: (x * 2)), 5)
 
+
 def test_post_no_service():
-    with patch.object(main, '_get_async_callback') as mock_get:
+    with patch.object(main, "_get_async_callback") as mock_get:
         mock_get.return_value = None
         called = False
 
         def fn():
             nonlocal called
             called = True
+
         mt.main.post(fn)
         assert called
 
@@ -417,9 +437,7 @@ def test_post_drops_when_no_async_from_background():
         nonlocal called
         called = True
 
-    with patch.object(executor, "_get_async_callback", return_value=None), patch(
-        "plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"
-    ):
+    with patch.object(executor, "_get_async_callback", return_value=None), patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"):
         executor.post(fn)
     assert not called
     assert len(executor._pending_posts) == 1
@@ -437,11 +455,7 @@ def test_post_tagged_worker_under_testing_enqueues_not_inline():
         ran_on.append(threading.current_thread().name)
 
     def run_on_worker() -> None:
-        with (
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-            patch.object(executor, "_get_async_callback", return_value=MagicMock()),
-            patch.object(executor, "_poke_main_thread", lambda: None),
-        ):
+        with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=MagicMock()), patch.object(executor, "_poke_main_thread", lambda: None):
             executor.post(fn)
 
     worker = threading.Thread(target=run_on_worker, name="bg-worker")
@@ -463,10 +477,7 @@ def test_post_pending_full_waits_until_a_slot_opens(monkeypatch: pytest.MonkeyPa
 
     def run_on_worker() -> None:
         try:
-            with (
-                patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-                patch.object(executor, "_get_async_callback", return_value=None),
-            ):
+            with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=None):
                 executor.post(lambda: None)
         except BaseException as exc:
             errors.append(exc)
@@ -501,10 +512,7 @@ def test_post_pending_full_raises_when_callback_never_arrives(monkeypatch: pytes
         executor._pending_posts.append((lambda: None, (), {}, None))
     started = time.monotonic()
     with pytest.raises(TimeoutError, match="pending list is full"):
-        with (
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-            patch.object(executor, "_get_async_callback", return_value=None),
-        ):
+        with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=None):
             executor.post(lambda: None)
     assert time.monotonic() - started < 1.0
     assert len(executor._pending_posts) == mt._PENDING_POST_CAP
@@ -516,10 +524,7 @@ def test_post_tagged_worker_under_testing_drops_without_async():
     called: list[int] = []
 
     def run_on_worker() -> None:
-        with (
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-            patch.object(executor, "_get_async_callback", return_value=None),
-        ):
+        with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=None):
             executor.post(lambda: called.append(1))
 
     worker = threading.Thread(target=run_on_worker, name="bg-worker")
@@ -565,10 +570,7 @@ def test_call_tagged_worker_under_test_inline_refuses_inline():
     errors: list[BaseException] = []
 
     def run_on_worker() -> None:
-        with (
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="bg-task"),
-            patch.object(executor, "_get_async_callback", return_value=None),
-        ):
+        with patch("plugin.framework.thread_guard.get_background_task_name", return_value="bg-task"), patch.object(executor, "_get_async_callback", return_value=None):
             try:
                 executor.call(lambda: "should-fail")
             except RuntimeError as exc:
@@ -583,20 +585,22 @@ def test_call_tagged_worker_under_test_inline_refuses_inline():
 
 
 def test_call_success():
-    with patch('threading.current_thread') as mock_thread, patch('threading.main_thread') as mock_main, patch.object(main, '_get_async_callback') as mock_get, patch.object(main, '_poke_main_thread') as mock_poke:
+    with patch("threading.current_thread") as mock_thread, patch("threading.main_thread") as mock_main, patch.object(main, "_get_async_callback") as mock_get, patch.object(main, "_poke_main_thread") as mock_poke:
         mock_cur = MagicMock()
-        mock_cur.name = 'Thread-1'
+        mock_cur.name = "Thread-1"
         mock_main_cur = MagicMock()
-        mock_main_cur.name = 'Thread-2'
+        mock_main_cur.name = "Thread-2"
         mock_thread.return_value = mock_cur
         mock_main.return_value = mock_main_cur
         mock_get.return_value = MagicMock()
 
         def mock_vcl():
             main.process_queue()
+
         mock_poke.side_effect = mock_vcl
         res = mt.main.call((lambda x: (x * 2)), 5)
         assert res == 10
+
 
 def test_execute_background_task_on_logical_main_enqueues():
     """worker_pool tags bg threads; inline marshal on logical main must not run UNO there."""
@@ -612,14 +616,11 @@ def test_execute_background_task_on_logical_main_enqueues():
     def mock_vcl() -> None:
         main.process_queue()
 
-    with (
-        patch.object(main, "is_current", return_value=True),
-        patch("plugin.framework.thread_guard.get_background_task_name", return_value="tool-async-test"),
-        patch.object(main, "_poke_main_thread", side_effect=mock_vcl),
-    ):
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value="tool-async-test"), patch.object(main, "_poke_main_thread", side_effect=mock_vcl):
         res = main.call(fn)
     assert res == "ok"
     assert ran_on == ["MainThread"]
+
 
 def test_execute_logical_main_without_py_main_enqueues():
     """main.is_current() alone must not inline UNO when caller is not Python MainThread."""
@@ -634,11 +635,7 @@ def test_execute_logical_main_without_py_main_enqueues():
         main.process_queue()
 
     def run_on_worker() -> None:
-        with (
-            patch.object(main, "is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-            patch.object(main, "_poke_main_thread", side_effect=mock_vcl),
-        ):
+        with patch.object(main, "is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None), patch.object(main, "_poke_main_thread", side_effect=mock_vcl):
             res_holder.append(main.call(lambda: "ok"))
 
     t = threading.Thread(target=run_on_worker)
@@ -646,6 +643,7 @@ def test_execute_logical_main_without_py_main_enqueues():
     t.join()
     assert res_holder == ["ok"]
     assert poke_called
+
 
 @pytest.mark.parametrize("reason", ["agent_session", "background_task"])
 def test_execute_refuses_fallback_from_background(reason: str) -> None:
@@ -661,12 +659,7 @@ def test_execute_refuses_fallback_from_background(reason: str) -> None:
         try:
             task_name = None if reason == "agent_session" else "worker-test"
             session_ctx = sc.agent_session() if reason == "agent_session" else contextlib.nullcontext()
-            with (
-                patch.object(main, "_get_async_callback", return_value=None),
-                patch("plugin.framework.thread_guard.get_background_task_name", return_value=task_name),
-                session_ctx,
-                pytest.raises(RuntimeError, match="AsyncCallback unavailable from background thread"),
-            ):
+            with patch.object(main, "_get_async_callback", return_value=None), patch("plugin.framework.thread_guard.get_background_task_name", return_value=task_name), session_ctx, pytest.raises(RuntimeError, match="AsyncCallback unavailable from background thread"):
                 main.call(lambda: res_holder.append(1))
         except BaseException as exc:
             worker_exc.append(exc)
@@ -683,11 +676,7 @@ def test_execute_refusal_log_has_no_synthetic_traceback(caplog: pytest.LogCaptur
     import logging
 
     def run_on_worker() -> None:
-        with (
-            patch.object(main, "_get_async_callback", return_value=None),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-            pytest.raises(RuntimeError, match="AsyncCallback unavailable from background thread"),
-        ):
+        with patch.object(main, "_get_async_callback", return_value=None), patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), pytest.raises(RuntimeError, match="AsyncCallback unavailable from background thread"):
             main.call(lambda: None)
 
     with caplog.at_level(logging.ERROR, logger="writeragent.framework.queue_executor"):
@@ -703,8 +692,7 @@ def test_get_async_callback_already_init_with_lock():
     mock_svc = MagicMock()
     real_lock = main._init_lock
 
-    class FakeLock():
-
+    class FakeLock:
         def __enter__(self):
             main._initialized = True
             main._async_callback_service = mock_svc
@@ -712,6 +700,7 @@ def test_get_async_callback_already_init_with_lock():
 
         def __exit__(self, exc_type, exc_val, exc_tb):
             pass
+
     main._init_lock = FakeLock()
     try:
         assert main._get_async_callback() == mock_svc
@@ -1283,10 +1272,7 @@ def test_pending_post_drops_cancelled_scope_and_binds_live_scope(monkeypatch: py
     live_to_run = sc.SendCancellation()
     ran: list[str] = []
 
-    with (
-        patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-        patch.object(qe, "_get_async_callback", return_value=None),
-    ):
+    with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(qe, "_get_async_callback", return_value=None):
         # Already cancelled scope is dropped instead of stored in _pending_posts.
         qe.post(ran.append, "cancelled-empty", bound_scope=cancelled)
         assert qe._pending_posts == []
@@ -1311,11 +1297,7 @@ def test_pending_post_drops_cancelled_scope_and_binds_live_scope(monkeypatch: py
     mock_ctx = MagicMock()
     mock_smgr = MagicMock()
     mock_smgr.createInstanceWithContext.return_value = MagicMock()
-    with (
-        patch("plugin.framework.uno_context.get_service_manager", return_value=mock_smgr),
-        patch.object(qe, "_make_callback_instance", return_value=MagicMock()),
-        patch.object(qe, "_poke_main_thread", lambda: None),
-    ):
+    with patch("plugin.framework.uno_context.get_service_manager", return_value=mock_smgr), patch.object(qe, "_make_callback_instance", return_value=MagicMock()), patch.object(qe, "_poke_main_thread", lambda: None):
         qe.set_context(mock_ctx)
     assert qe._pending_posts == []
     assert qe.pending_work_count() == 1
@@ -1478,8 +1460,7 @@ def test_execute_post_and_set_context_proceed_when_pending_flush_fails():
         return item
 
     qe_exec._enqueue_work = flaky_exec  # type: ignore[method-assign]
-    with patch.object(qe_exec, "_get_async_callback", return_value=object()), \
-         patch.object(qe_exec, "_wait_for_result", return_value="mine"):
+    with patch.object(qe_exec, "_get_async_callback", return_value=object()), patch.object(qe_exec, "_wait_for_result", return_value="mine"):
         res = qe_exec.call(execute_target)
         assert res == "mine"
     assert [row[0] for row in qe_exec._pending_posts] == [old]
@@ -1538,6 +1519,7 @@ def test_wait_for_result_timeout_uses_qualname():
     def outer():
         def nested_target():
             pass
+
         return nested_target
 
     fn = outer()
@@ -1557,6 +1539,7 @@ def test_wait_for_result_timeout_uses_qualname():
     assert ".<locals>." in msg
     assert "timed out after 0.01s" in msg
 
+
 def test_execute_accepts_and_passes_bound_scope() -> None:
     executor = mt.MainThread()
     mt.MainThread.install(mt.Policy.test_marshal)
@@ -1570,8 +1553,7 @@ def test_execute_accepts_and_passes_bound_scope() -> None:
     def dummy_fn(*_args: Any) -> None:
         pass
 
-    with patch.object(executor, "_get_async_callback", return_value=MagicMock()), \
-         patch.object(executor, "_wait_for_result", side_effect=fake_wait):
+    with patch.object(executor, "_get_async_callback", return_value=MagicMock()), patch.object(executor, "_wait_for_result", side_effect=fake_wait):
         result = executor.call(dummy_fn, 1, 2, bound_scope=scope, timeout=5.0)
 
     assert result == "dummy_result"
@@ -1582,6 +1564,7 @@ def test_execute_accepts_and_passes_bound_scope() -> None:
     assert item.fn is dummy_fn
     assert item.args == (1, 2)
     assert timeout == 5.0
+
 
 def test_flush_pending_posts_order_concurrent_enqueue():
     """A direct enqueue overlapping with flush must not jump ahead of pending posts."""
@@ -1604,7 +1587,7 @@ def test_flush_pending_posts_order_concurrent_enqueue():
     qe._work_queue.put = slow_put
 
     def direct_enqueue():
-        time.sleep(0.01) # let flush start
+        time.sleep(0.01)  # let flush start
         qe._enqueue_work(lambda: "direct", (), {}, blocking=False)
 
     t = threading.Thread(target=direct_enqueue)
@@ -1617,6 +1600,7 @@ def test_flush_pending_posts_order_concurrent_enqueue():
     assert enqueued_items[0].fn() == "pending1"
     assert enqueued_items[1].fn() == "pending2"
     assert enqueued_items[2].fn() == "direct"
+
 
 def test_set_context_resets_diagnostic_log_flags():
     """A new context object logs marshal failures again; the same object does not."""
@@ -1647,10 +1631,7 @@ def test_set_context_wakes_pending_posts():
 
     mock_smgr.createInstanceWithContext.return_value = mock_callback_service
 
-    with patch("plugin.framework.uno_context.get_service_manager", return_value=mock_smgr), \
-         patch.object(qe, "_make_callback_instance", return_value=MagicMock()), \
-         patch.object(qe, "_enqueue_work") as mock_enqueue:
-
+    with patch("plugin.framework.uno_context.get_service_manager", return_value=mock_smgr), patch.object(qe, "_make_callback_instance", return_value=MagicMock()), patch.object(qe, "_enqueue_work") as mock_enqueue:
         qe.set_context(mock_ctx)
 
         # Verify that AsyncCallback was created
@@ -1660,13 +1641,14 @@ def test_set_context_wakes_pending_posts():
         assert mock_enqueue.call_args.args[0]() == "pending"
 
 
-
-
 def test_process_queue_claim_gap_raises():
     """An exception between claim and fn() must not leave the waiter blocked forever."""
     from plugin.framework.queue_executor import MainThread, _WorkItem
+
     qe = MainThread()
-    def my_fn(): pass
+
+    def my_fn():
+        pass
 
     item = _WorkItem(my_fn, (), {}, blocking=True)
     qe._work_queue.put(item)
@@ -1684,12 +1666,11 @@ def test_wait_for_result_shutting_down_raises():
 
     qe = MainThread()
     item = _WorkItem(lambda: None, (), {}, blocking=True)
-    item._claimed = True # Simulate that process_queue claimed it
+    item._claimed = True  # Simulate that process_queue claimed it
 
     # Initially, wait for timeout fails, entering keep_waiting.
     # Then item.event.wait(5.0) returns False, and sys.is_finalizing() is true.
-    with patch("sys.is_finalizing", return_value=True), \
-         patch("plugin.framework.queue_executor._UNTIMED_WAIT_SLICE_SEC", 0.01):
+    with patch("sys.is_finalizing", return_value=True), patch("plugin.framework.queue_executor._UNTIMED_WAIT_SLICE_SEC", 0.01):
         try:
             qe._wait_for_result(item, timeout=0.01)
             assert False, "Should have raised RuntimeError"
@@ -1824,33 +1805,25 @@ def test_pump_main_thread_work_queue_runs_in_sync_host_on_main() -> None:
 
 
 def test_main_run_inlines_when_current() -> None:
-    with patch.object(main, "is_current", return_value=True), \
-         patch.object(main, "call") as mock_call:
+    with patch.object(main, "is_current", return_value=True), patch.object(main, "call") as mock_call:
         result = main.run(lambda x: x * 2, 21)
         assert result == 42
         mock_call.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("timeout_kw", "expected_timeout"),
-    [({}, 30.0), ({"timeout": 10.0}, 10.0)],
-    ids=["default_timeout", "explicit_timeout"],
-)
+@pytest.mark.parametrize(("timeout_kw", "expected_timeout"), [({}, 30.0), ({"timeout": 10.0}, 10.0)], ids=["default_timeout", "explicit_timeout"])
 def test_main_run_marshals_when_off_main(timeout_kw: dict[str, float], expected_timeout: float) -> None:
     def fn() -> str:
         return "marshaled"
 
-    with patch.object(main, "is_current", return_value=False), \
-         patch.object(main, "call", return_value="marshaled") as mock_call:
+    with patch.object(main, "is_current", return_value=False), patch.object(main, "call", return_value="marshaled") as mock_call:
         result = main.run(fn, **timeout_kw)
         assert result == "marshaled"
         mock_call.assert_called_once_with(fn, timeout=expected_timeout)
 
 
 def test_main_post_or_run_inlines_on_main() -> None:
-    with patch.object(main, "is_current", return_value=True), \
-         patch("plugin.framework.thread_guard.get_background_task_name", return_value=None), \
-         patch.object(main, "post") as mock_post:
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None), patch.object(main, "post") as mock_post:
         assert main.post_or_run(lambda x: x + 10, 5) == 15
         mock_post.assert_not_called()
 
@@ -1860,26 +1833,10 @@ _SCOPE_SENTINEL = object()
 
 @pytest.mark.parametrize(
     ("is_current", "bg_task", "bound_scope", "args", "kwargs"),
-    [
-        (False, None, mt.SCOPE_UNSET, ("hello",), {}),
-        (True, "mcp_worker", mt.SCOPE_UNSET, (), {}),
-        (False, None, mt.SCOPE_UNSET, ("arg1",), {"kw": "val"}),
-        (False, None, _SCOPE_SENTINEL, (), {}),
-    ],
-    ids=[
-        "posts_off_main",
-        "posts_when_bg_task_set",
-        "posts_with_args_and_kwargs",
-        "forwards_bound_scope",
-    ],
+    [(False, None, mt.SCOPE_UNSET, ("hello",), {}), (True, "mcp_worker", mt.SCOPE_UNSET, (), {}), (False, None, mt.SCOPE_UNSET, ("arg1",), {"kw": "val"}), (False, None, _SCOPE_SENTINEL, (), {})],
+    ids=["posts_off_main", "posts_when_bg_task_set", "posts_with_args_and_kwargs", "forwards_bound_scope"],
 )
-def test_main_post_or_run_posts(
-    is_current: bool,
-    bg_task: str | None,
-    bound_scope: object,
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> None:
+def test_main_post_or_run_posts(is_current: bool, bg_task: str | None, bound_scope: object, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
     def fn(*_args: Any, **_kwargs: Any) -> None:
         pass
 
@@ -1887,9 +1844,7 @@ def test_main_post_or_run_posts(
     if bound_scope is not mt.SCOPE_UNSET:
         call_kwargs["bound_scope"] = bound_scope
 
-    with patch.object(main, "is_current", return_value=is_current), \
-         patch("plugin.framework.thread_guard.get_background_task_name", return_value=bg_task), \
-         patch.object(main, "post") as mock_post:
+    with patch.object(main, "is_current", return_value=is_current), patch("plugin.framework.thread_guard.get_background_task_name", return_value=bg_task), patch.object(main, "post") as mock_post:
         assert main.post_or_run(fn, *args, **call_kwargs) is None
         mock_post.assert_called_once_with(fn, *args, bound_scope=bound_scope, **kwargs)
 
@@ -1932,11 +1887,7 @@ def test_on_python_main_thread_is_designated_or_python_main() -> None:
         worker.start()
         try:
             assert worker_done.wait(timeout=5.0)
-            assert worker_results == {
-                "on_python_main_thread": True,
-                "is_current": True,
-                "_is_marshal_thread": True,
-            }
+            assert worker_results == {"on_python_main_thread": True, "is_current": True, "_is_marshal_thread": True}
             assert MainThread.on_python_main_thread() is False
             assert main.is_current() is False
             assert main._is_marshal_thread() is False
@@ -1989,10 +1940,7 @@ def test_eval_harness_disables_async_callback(monkeypatch: pytest.MonkeyPatch) -
 
 def test_unscoped_post_executes_when_scope_is_cancelled() -> None:
     from plugin.framework.queue_executor import MainThread
-    from plugin.framework.send_cancellation import (
-        SendCancellation,
-        _current_send_cancellation,
-    )
+    from plugin.framework.send_cancellation import SendCancellation, _current_send_cancellation
 
     executor = MainThread()
     scope = SendCancellation()
@@ -2005,11 +1953,7 @@ def test_unscoped_post_executes_when_scope_is_cancelled() -> None:
 
     token = _current_send_cancellation.set(scope)
     try:
-        with (
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"),
-            patch.object(executor, "_get_async_callback", return_value=MagicMock()),
-            patch.object(executor, "_poke_main_thread", lambda: None),
-        ):
+        with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=MagicMock()), patch.object(executor, "_poke_main_thread", lambda: None):
             # Default post uses the current cancelled scope and is dropped when posted.
             dropped = []
             executor.post(lambda: dropped.append(True))

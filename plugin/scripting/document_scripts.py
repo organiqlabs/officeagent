@@ -27,11 +27,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable
 
-from plugin.framework.constants import (
-    SCRIPT_ORIGIN_DOCUMENT,
-    SCRIPT_ORIGIN_SAMPLES,
-    SCRIPT_ORIGIN_USER,
-)
+from plugin.framework.constants import SCRIPT_ORIGIN_DOCUMENT, SCRIPT_ORIGIN_SAMPLES, SCRIPT_ORIGIN_USER
 from plugin.framework.doc_type import is_calc, is_draw, is_writer
 from plugin.framework.thread_guard import guard_uno
 from plugin.doc.udprops import get_document_property, set_document_property
@@ -39,22 +35,9 @@ from plugin.framework import config
 from plugin.framework.errors import DocumentDisposedError, is_disposal
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import get_desktop, normalize_doc_url
-from plugin.scripting.domain_registry import (
-    DOC_SCRIPT_DISPLAY_PREFIX,
-    PICKER_WIRING,
-    PickerWiring,
-    domain_template_entries,
-    is_reserved_script_name,
-    parse_picker_display_name,
-    picker_display_name,
-)
+from plugin.scripting.domain_registry import DOC_SCRIPT_DISPLAY_PREFIX, PICKER_WIRING, PickerWiring, domain_template_entries, is_reserved_script_name, parse_picker_display_name, picker_display_name
 from plugin.scripting.named_scripts import script_body_hash
-from plugin.scripting.sample_scripts import (
-    SAMPLES_DISPLAY_PREFIX,
-    default_sample_script_name,
-    get_sample_script_templates,
-    sample_script_path,
-)
+from plugin.scripting.sample_scripts import SAMPLES_DISPLAY_PREFIX, default_sample_script_name, get_sample_script_templates, sample_script_path
 from plugin.scripting.session_manager import calc_init_session_id, only_open_calc_document
 
 log = logging.getLogger(__name__)
@@ -113,10 +96,7 @@ def is_document_readonly_for_scripts(doc: Any) -> bool:
 
 def _fail_unreadable(message: str, *args: object, exc_info: bool = False) -> tuple[dict[str, str], DocumentScriptError]:
     log.warning(message, *args, exc_info=exc_info)
-    return {}, DocumentScriptError(
-        _("Stored document scripts are unreadable, so they were left unchanged."),
-        DocumentScriptErrorCode.UNREADABLE,
-    )
+    return {}, DocumentScriptError(_("Stored document scripts are unreadable, so they were left unchanged."), DocumentScriptErrorCode.UNREADABLE)
 
 
 def _readonly_document_error() -> DocumentScriptError:
@@ -126,10 +106,7 @@ def _readonly_document_error() -> DocumentScriptError:
     the Monaco picker and Monaco Run / Save show this sentence and write
     nothing (see save_script_to_origin).
     """
-    return DocumentScriptError(
-        _("Document is read-only or properties cannot be written."),
-        DocumentScriptErrorCode.READONLY,
-    )
+    return DocumentScriptError(_("Document is read-only or properties cannot be written."), DocumentScriptErrorCode.READONLY)
 
 
 def _load_document_script_map(doc: Any) -> tuple[dict[str, str], DocumentScriptError | None]:
@@ -152,12 +129,7 @@ def _load_document_script_map(doc: Any) -> tuple[dict[str, str], DocumentScriptE
     if parsed.get("version") != _ENVELOPE_VERSION:
         version = parsed.get("version")
         log.warning("document_scripts: unsupported version %r", version)
-        return {}, DocumentScriptError(
-            _("Stored document scripts are in an unsupported format (version {0}), so they were left unchanged.").format(
-                version
-            ),
-            DocumentScriptErrorCode.UNREADABLE,
-        )
+        return {}, DocumentScriptError(_("Stored document scripts are in an unsupported format (version {0}), so they were left unchanged.").format(version), DocumentScriptErrorCode.UNREADABLE)
     scripts_raw = parsed.get("scripts")
     if not isinstance(scripts_raw, dict):
         return _fail_unreadable("document_scripts: missing scripts map")
@@ -173,21 +145,11 @@ def get_document_scripts(doc: Any) -> dict[str, str]:
 
 def set_document_scripts(doc: Any, scripts: dict[str, str]) -> DocumentScriptError | None:
     if doc is None:
-        return DocumentScriptError(
-            _("No document is open to save scripts."),
-            DocumentScriptErrorCode.NO_DOCUMENT,
-        )
-    payload = json.dumps(
-        {"version": _ENVELOPE_VERSION, "scripts": scripts},
-        separators=(",", ":"),
-        ensure_ascii=False,
-    )
+        return DocumentScriptError(_("No document is open to save scripts."), DocumentScriptErrorCode.NO_DOCUMENT)
+    payload = json.dumps({"version": _ENVELOPE_VERSION, "scripts": scripts}, separators=(",", ":"), ensure_ascii=False)
     nbytes = len(payload.encode("utf-8"))
     if nbytes > _MAX_DOCUMENT_SCRIPTS_BYTES:
-        return DocumentScriptError(
-            _("Document scripts are too large to store in the document ({0} bytes).").format(nbytes),
-            DocumentScriptErrorCode.TOO_LARGE,
-        )
+        return DocumentScriptError(_("Document scripts are too large to store in the document ({0} bytes).").format(nbytes), DocumentScriptErrorCode.TOO_LARGE)
     if is_document_readonly_for_scripts(doc):
         # No saver falls back to My Scripts on this error; every saver reports it and writes nothing.
         return _readonly_document_error()
@@ -207,10 +169,7 @@ def set_document_scripts(doc: Any, scripts: dict[str, str]) -> DocumentScriptErr
     stored = get_document_property(doc, DOCUMENT_SCRIPTS_UDPROP, default=None)
     if stored != payload:
         log.error("document_scripts: persist did not store %s", DOCUMENT_SCRIPTS_UDPROP)
-        return DocumentScriptError(
-            _("Document properties cannot be written (missing or unwriteable UserDefinedProperties)."),
-            DocumentScriptErrorCode.READONLY,
-        )
+        return DocumentScriptError(_("Document properties cannot be written (missing or unwriteable UserDefinedProperties)."), DocumentScriptErrorCode.READONLY)
     return None
 
 
@@ -271,11 +230,7 @@ def build_python_eval_init_kwargs(doc: Any, *, shared_session: bool = False) -> 
     init_code = _init_script_from_map(scripts).strip()
     if not init_code:
         return {"init_session_id": calc_init_session_id(doc)} if shared_session else {}
-    return {
-        "init_script": init_code,
-        "init_session_id": calc_init_session_id(doc),
-        "init_script_hash": script_body_hash(init_code),
-    }
+    return {"init_script": init_code, "init_session_id": calc_init_session_id(doc), "init_script_hash": script_body_hash(init_code)}
 
 
 def new_script_name_error(name: str, *, attach: bool) -> DocumentScriptError | None:
@@ -322,10 +277,7 @@ def delete_document_script(doc: Any, name: str) -> DocumentScriptError | None:
     # Deleting a script that is not there must not report success or rewrite
     # document properties. Return NOT_FOUND and skip set_document_scripts.
     if name not in scripts:
-        return DocumentScriptError(
-            _("Script '{0}' does not exist in this document.").format(name),
-            DocumentScriptErrorCode.NOT_FOUND,
-        )
+        return DocumentScriptError(_("Script '{0}' does not exist in this document.").format(name), DocumentScriptErrorCode.NOT_FOUND)
     del scripts[name]
     return set_document_scripts(doc, scripts)
 
@@ -385,11 +337,7 @@ def resolve_script_picker_entry(display_name: str, origin_map: dict[str, str]) -
     return (display_name, SCRIPT_ORIGIN_USER)
 
 
-def _picker_state_from_parts(
-    user_scripts: dict[str, str],
-    doc_scripts: dict[str, str],
-    domain_entries: list[tuple[PickerWiring, dict[str, str]]],
-) -> tuple[list[str], dict[str, str], dict[str, str]]:
+def _picker_state_from_parts(user_scripts: dict[str, str], doc_scripts: dict[str, str], domain_entries: list[tuple[PickerWiring, dict[str, str]]]) -> tuple[list[str], dict[str, str], dict[str, str]]:
     origin_map: dict[str, str] = {}
     merged: dict[str, str] = {}
     items: list[str] = []
@@ -414,10 +362,7 @@ def _picker_state_from_parts(
     return items, merged, origin_map
 
 
-def build_xdl_script_picker_state(
-    doc: Any | None,
-    saved_scripts: dict[str, str],
-) -> tuple[list[str], dict[str, str], dict[str, str]]:
+def build_xdl_script_picker_state(doc: Any | None, saved_scripts: dict[str, str]) -> tuple[list[str], dict[str, str], dict[str, str]]:
     """Return (dropdown_items, merged_scripts_by_display_key, origin_map)."""
     doc_scripts = get_document_scripts(doc)
     domain_entries = domain_template_entries(doc)
@@ -434,10 +379,7 @@ def resolve_run_script_name_config_key(doc: Any) -> str:
     return "last_python_script_name_writer"
 
 
-def resolve_run_script_selection(
-    doc: Any | None,
-    picker_state: tuple[list[str], dict[str, str], dict[str, str]],
-) -> tuple[str, str]:
+def resolve_run_script_selection(doc: Any | None, picker_state: tuple[list[str], dict[str, str], dict[str, str]]) -> tuple[str, str]:
     """Return (selected_name, selected_code) for Run Python Script."""
     name_config_key = resolve_run_script_name_config_key(doc)
     last_name = config.get_config(name_config_key)
@@ -457,13 +399,7 @@ def resolve_run_script_selection(
     return last_name, selected_code
 
 
-def build_scripts_list_message(
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    status_ok_text: str | None = None,
-    status_error_text: str | None = None,
-) -> dict[str, Any]:
+def build_scripts_list_message(*, session_doc: Any | None, session_doc_url: str | None, status_ok_text: str | None = None, status_error_text: str | None = None) -> dict[str, Any]:
     user_scripts = get_user_scripts()
 
     doc = session_doc
@@ -487,25 +423,15 @@ def build_scripts_list_message(
         # the New / Save As overwrite check. The typed name is not a key.
         loaded, load_err = _load_document_script_map(doc)
         if load_err is None:
-            doc_scripts = {
-                document_script_display_name(name): code
-                for name, code in picker_document_scripts(loaded).items()
-            }
+            doc_scripts = {document_script_display_name(name): code for name, code in picker_document_scripts(loaded).items()}
         elif not status_ok_text and not status_error_text:
             status_error_text = str(load_err)
 
-    sections: list[dict[str, Any]] = [
-        {"id": SCRIPT_ORIGIN_USER, "title": _("My Scripts"), "scripts": user_scripts},
-        {"id": SCRIPT_ORIGIN_DOCUMENT, "title": _("This Document"), "scripts": doc_scripts},
-    ]
+    sections: list[dict[str, Any]] = [{"id": SCRIPT_ORIGIN_USER, "title": _("My Scripts"), "scripts": user_scripts}, {"id": SCRIPT_ORIGIN_DOCUMENT, "title": _("This Document"), "scripts": doc_scripts}]
 
     domain_entries = domain_template_entries(doc)
     for domain, display_scripts in domain_entries:
-        sections.append({
-            "id": domain.origin,
-            "title": _(domain.title),
-            "scripts": display_scripts,
-        })
+        sections.append({"id": domain.origin, "title": _(domain.title), "scripts": display_scripts})
 
     # A stale document is not passed to resolve_run_script_selection: its '[Doc] X' rows are not in sections, and the selection config must not be written for it.
     selection_doc = None if document_stale else doc
@@ -514,22 +440,11 @@ def build_scripts_list_message(
         picker_state = _picker_state_from_parts(user_scripts, {}, [])
     else:
         # Reuse the already-loaded document scripts and template entries so Monaco does not double-read properties.
-        picker_state = _picker_state_from_parts(
-            user_scripts, loaded, domain_entries
-        )
+        picker_state = _picker_state_from_parts(user_scripts, loaded, domain_entries)
 
-    selected_name, _selected_code = resolve_run_script_selection(
-        selection_doc, picker_state
-    )
+    selected_name, _selected_code = resolve_run_script_selection(selection_doc, picker_state)
 
-    msg: dict[str, Any] = {
-        "type": "scripts_list",
-        "sections": sections,
-        "document_available": document_available,
-        "document_readonly": document_readonly,
-        "document_stale": document_stale,
-        "selected_script_name": selected_name,
-    }
+    msg: dict[str, Any] = {"type": "scripts_list", "sections": sections, "document_available": document_available, "document_readonly": document_readonly, "document_stale": document_stale, "selected_script_name": selected_name}
     if status_ok_text:
         msg["status_ok_text"] = status_ok_text
     if status_error_text:
@@ -560,18 +475,12 @@ def save_sample_script(name: str, code: str) -> DocumentScriptError | None:
     """
     path = sample_script_path(name)
     if path is None or not os.path.isfile(path):
-        return DocumentScriptError(
-            _("Script '{0}' does not exist in Samples.").format(name),
-            DocumentScriptErrorCode.NOT_FOUND,
-        )
+        return DocumentScriptError(_("Script '{0}' does not exist in Samples.").format(name), DocumentScriptErrorCode.NOT_FOUND)
     try:
         config.atomic_write_text(path, code, prefix=".script-")
     except OSError as exc:
         log.warning("save_sample_script(%s) failed: %s", name, exc)
-        return DocumentScriptError(
-            _("Could not save script '{0}': {1}").format(name, exc),
-            DocumentScriptErrorCode.READONLY,
-        )
+        return DocumentScriptError(_("Could not save script '{0}': {1}").format(name, exc), DocumentScriptErrorCode.READONLY)
     return None
 
 
@@ -592,10 +501,7 @@ def delete_user_script(name: str) -> DocumentScriptError | None:
     # Deleting a user script that is not there must not report success or
     # rewrite config. Return NOT_FOUND and skip save.
     if name not in scripts:
-        return DocumentScriptError(
-            _("Script '{0}' does not exist in My Scripts.").format(name),
-            DocumentScriptErrorCode.NOT_FOUND,
-        )
+        return DocumentScriptError(_("Script '{0}' does not exist in My Scripts.").format(name), DocumentScriptErrorCode.NOT_FOUND)
     del scripts[name]
     config.save({"saved_python_scripts": scripts})
     return None
@@ -605,18 +511,12 @@ def export_user_script(name: str, dest_path: str) -> DocumentScriptError | None:
     """Write the stored My Scripts *name* verbatim to *dest_path* (a user-picked .py file)."""
     code = get_user_scripts().get(name)
     if code is None:
-        return DocumentScriptError(
-            _("Script '{0}' does not exist in My Scripts.").format(name),
-            DocumentScriptErrorCode.NOT_FOUND,
-        )
+        return DocumentScriptError(_("Script '{0}' does not exist in My Scripts.").format(name), DocumentScriptErrorCode.NOT_FOUND)
     try:
         config.atomic_write_text(dest_path, code, prefix=".script-")
     except OSError as exc:
         log.warning("export_user_script(%s) failed: %s", name, exc)
-        return DocumentScriptError(
-            _("Could not export script '{0}': {1}").format(name, exc),
-            DocumentScriptErrorCode.READONLY,
-        )
+        return DocumentScriptError(_("Could not export script '{0}': {1}").format(name, exc), DocumentScriptErrorCode.READONLY)
     return None
 
 
@@ -628,24 +528,15 @@ def import_user_script(src_path: str) -> tuple[str, DocumentScriptError | None]:
     ``("", error)`` when the file is missing, unreadable, or too large.
     """
     if not os.path.isfile(src_path):
-        return "", DocumentScriptError(
-            _("Could not import script: '{0}' does not exist.").format(src_path),
-            DocumentScriptErrorCode.NOT_FOUND,
-        )
+        return "", DocumentScriptError(_("Could not import script: '{0}' does not exist.").format(src_path), DocumentScriptErrorCode.NOT_FOUND)
     try:
         with open(src_path, encoding="utf-8") as f:
             code = f.read()
     except (OSError, UnicodeDecodeError) as exc:
         log.warning("import_user_script(%s) failed: %s", src_path, exc)
-        return "", DocumentScriptError(
-            _("Could not import script '{0}': {1}").format(src_path, exc),
-            DocumentScriptErrorCode.UNREADABLE,
-        )
+        return "", DocumentScriptError(_("Could not import script '{0}': {1}").format(src_path, exc), DocumentScriptErrorCode.UNREADABLE)
     if len(code.encode("utf-8")) > _NAMED_SCRIPT_MAX_BYTES:
-        return "", DocumentScriptError(
-            _("Script '{0}' is too large to import.").format(src_path),
-            DocumentScriptErrorCode.TOO_LARGE,
-        )
+        return "", DocumentScriptError(_("Script '{0}' is too large to import.").format(src_path), DocumentScriptErrorCode.TOO_LARGE)
     name = Path(src_path).stem
     err = save_user_script(name, code)
     return ("" if err is not None else name), err
@@ -703,10 +594,7 @@ def delete_script_from_origin(doc: Any, name: str, origin: str) -> DocumentScrip
 
 def is_picker_template_name(name: str) -> bool:
     """True for a read-only built-in picker label such as ``[Vision] …``."""
-    return any(
-        not script_origin_is_writable(domain.origin) and parse_picker_display_name(domain.display_prefix, name)
-        for domain in PICKER_WIRING
-    )
+    return any(not script_origin_is_writable(domain.origin) and parse_picker_display_name(domain.display_prefix, name) for domain in PICKER_WIRING)
 
 
 def run_skips_script_save(display_name: str) -> bool:
@@ -721,15 +609,7 @@ def run_skips_script_save(display_name: str) -> bool:
     return is_picker_template_name(display_name)
 
 
-def save_selected_script(
-    doc: Any | None,
-    display_name: str,
-    code: str,
-    *,
-    allow_builtin_skip: bool = False,
-    only_if_changed: bool = False,
-    session_doc_url: str | None = None,
-) -> str | None:
+def save_selected_script(doc: Any | None, display_name: str, code: str, *, allow_builtin_skip: bool = False, only_if_changed: bool = False, session_doc_url: str | None = None) -> str | None:
     """Save *code* to user scripts, sample scripts, or *doc* matching *display_name*.
 
     Returns None on success or when *display_name* is skipped by
@@ -751,7 +631,7 @@ def save_selected_script(
         return save_user_script(display_name, code)
     if allow_builtin_skip and run_skips_script_save(display_name):
         return None
-    if (sample_name := parse_picker_display_name(SAMPLES_DISPLAY_PREFIX, display_name)):
+    if sample_name := parse_picker_display_name(SAMPLES_DISPLAY_PREFIX, display_name):
         template = get_sample_script_templates().get(sample_name)
         if only_if_changed and script_code_is_unchanged(template, code):
             return None
@@ -778,10 +658,7 @@ def _closed_document_scripts_list(status_error_text: str) -> dict[str, Any]:
     # closed document, so they are omitted.
     return {
         "type": "scripts_list",
-        "sections": [
-            {"id": SCRIPT_ORIGIN_USER, "title": _("My Scripts"), "scripts": get_user_scripts()},
-            {"id": SCRIPT_ORIGIN_DOCUMENT, "title": _("This Document"), "scripts": {}},
-        ],
+        "sections": [{"id": SCRIPT_ORIGIN_USER, "title": _("My Scripts"), "scripts": get_user_scripts()}, {"id": SCRIPT_ORIGIN_DOCUMENT, "title": _("This Document"), "scripts": {}}],
         "document_available": False,
         "document_readonly": True,
         "document_stale": True,
@@ -790,38 +667,19 @@ def _closed_document_scripts_list(status_error_text: str) -> dict[str, Any]:
     }
 
 
-def _on_request_scripts(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
+def _on_request_scripts(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
     log.info("scripts picker: request_scripts")
     send_list()
     return True
 
 
-def _on_select_script(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
+def _on_select_script(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
     name = str(msg.get("name") or "").strip()
     config.save({resolve_run_script_name_config_key(session_doc): name})
     return True
 
 
-def _validate_script_target(
-    msg: dict[str, Any],
-    send_list: Callable[..., None],
-    *,
-    session_doc: Any | None = None,
-    session_doc_url: str | None = None,
-    saving: bool = False,
-) -> tuple[str, str] | None:
+def _validate_script_target(msg: dict[str, Any], send_list: Callable[..., None], *, session_doc: Any | None = None, session_doc_url: str | None = None, saving: bool = False) -> tuple[str, str] | None:
     name = str(msg.get("name") or "").strip()
     origin = str(msg.get("origin") or "").strip()
     if not name:
@@ -846,20 +704,8 @@ def _validate_script_target(
     return origin, storage_name
 
 
-def _on_save_script(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
-    target = _validate_script_target(
-        msg,
-        send_list,
-        session_doc=session_doc,
-        session_doc_url=session_doc_url,
-        saving=True,
-    )
+def _on_save_script(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
+    target = _validate_script_target(msg, send_list, session_doc=session_doc, session_doc_url=session_doc_url, saving=True)
     if target is None:
         return True
     origin, storage_name = target
@@ -883,13 +729,7 @@ def _on_save_script(
     return True
 
 
-def _on_delete_script(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
+def _on_delete_script(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
     target = _validate_script_target(msg, send_list, session_doc=session_doc, session_doc_url=session_doc_url)
     if target is None:
         return True
@@ -903,13 +743,7 @@ def _on_delete_script(
     return True
 
 
-def _on_export_script(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
+def _on_export_script(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
     target = _validate_script_target(msg, send_list, session_doc=session_doc, session_doc_url=session_doc_url)
     if target is None:
         return True
@@ -930,13 +764,7 @@ def _on_export_script(
     return True
 
 
-def _on_import_script(
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send_list: Callable[..., None],
-) -> bool:
+def _on_import_script(msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send_list: Callable[..., None]) -> bool:
     src_path = str(msg.get("path") or "").strip()
     if not src_path:
         send_list(status_error_text=_("Import path cannot be empty."))
@@ -951,50 +779,24 @@ def _on_import_script(
     return True
 
 
-_PICKER_HANDLERS: dict[str, Callable[..., bool]] = {
-    "request_scripts": _on_request_scripts,
-    "select_script": _on_select_script,
-    "save_script": _on_save_script,
-    "delete_script": _on_delete_script,
-    "export_script": _on_export_script,
-    "import_script": _on_import_script,
-}
+_PICKER_HANDLERS: dict[str, Callable[..., bool]] = {"request_scripts": _on_request_scripts, "select_script": _on_select_script, "save_script": _on_save_script, "delete_script": _on_delete_script, "export_script": _on_export_script, "import_script": _on_import_script}
 
 # editor_host._dispatch_incoming routes on this set. It is the handler
 # map's keys so a new picker message cannot be handled here and dropped there.
 SCRIPT_PICKER_MESSAGE_TYPES = frozenset(_PICKER_HANDLERS)
 
 
-def handle_editor_script_message(
-    kind: str,
-    msg: dict[str, Any],
-    *,
-    session_doc: Any | None,
-    session_doc_url: str | None,
-    send: Callable[[dict[str, Any]], None],
-) -> bool:
+def handle_editor_script_message(kind: str, msg: dict[str, Any], *, session_doc: Any | None, session_doc_url: str | None, send: Callable[[dict[str, Any]], None]) -> bool:
     """Apply a Monaco script-picker IPC message. Return True if *kind* was handled."""
 
     def _send_list(*, status_ok_text: str | None = None, status_error_text: str | None = None) -> None:
-        send(
-            build_scripts_list_message(
-                session_doc=session_doc,
-                session_doc_url=session_doc_url,
-                status_ok_text=status_ok_text,
-                status_error_text=status_error_text,
-            )
-        )
+        send(build_scripts_list_message(session_doc=session_doc, session_doc_url=session_doc_url, status_ok_text=status_ok_text, status_error_text=status_error_text))
 
     handler = _PICKER_HANDLERS.get(kind)
     if handler is None:
         return False
     try:
-        return handler(
-            msg,
-            session_doc=session_doc,
-            session_doc_url=session_doc_url,
-            send_list=_send_list,
-        )
+        return handler(msg, session_doc=session_doc, session_doc_url=session_doc_url, send_list=_send_list)
     except DocumentDisposedError:
         # Known handlers and set_document_scripts re-raise DocumentDisposedError.
         # An unknown kind never enters this except because the handler lookup
@@ -1013,20 +815,10 @@ def handle_editor_script_message(
 # The wa.scripts / wa.doc host side lives here rather than in named_scripts
 # because named_scripts ships to the venv/compute bundle and must not load udprops.
 def host_list_named_python_scripts(*, user_scripts: dict[str, str], document_scripts: dict[str, str]) -> dict[str, list[str]]:
-    return {
-        SCRIPT_ORIGIN_USER: sorted(user_scripts.keys()),
-        SCRIPT_ORIGIN_DOCUMENT: sorted(picker_document_scripts(document_scripts)),
-    }
+    return {SCRIPT_ORIGIN_USER: sorted(user_scripts.keys()), SCRIPT_ORIGIN_DOCUMENT: sorted(picker_document_scripts(document_scripts))}
 
 
-def host_get_named_python_script(
-    *,
-    name: str,
-    origin: str,
-    known_hash: str | None,
-    user_scripts: dict[str, str],
-    document_scripts: dict[str, str],
-) -> dict[str, Any]:
+def host_get_named_python_script(*, name: str, origin: str, known_hash: str | None, user_scripts: dict[str, str], document_scripts: dict[str, str]) -> dict[str, Any]:
     if origin not in (SCRIPT_ORIGIN_USER, SCRIPT_ORIGIN_DOCUMENT):
         raise RuntimeError(f"Unknown named-script origin {origin!r}")
     if origin == SCRIPT_ORIGIN_DOCUMENT and is_calc_init_script_name(name):

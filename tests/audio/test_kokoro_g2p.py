@@ -12,17 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
-from plugin.audio.kokoro_g2p import (
-    KOKORO_VOICE_PREFIX_TO_LANG,
-    _kokoro_lang_for_voice,
-    clear_kokoro_misaki_probe_cache,
-    ensure_kokoro_misaki,
-    kokoro_g2p_lang,
-    kokoro_lang_uses_misaki,
-    kokoro_misaki_install_hint,
-    kokoro_misaki_probe_code,
-    misaki_frontend,
-)
+from plugin.audio.kokoro_g2p import KOKORO_VOICE_PREFIX_TO_LANG, _kokoro_lang_for_voice, clear_kokoro_misaki_probe_cache, ensure_kokoro_misaki, kokoro_g2p_lang, kokoro_lang_uses_misaki, kokoro_misaki_install_hint, kokoro_misaki_probe_code, misaki_frontend
 from plugin.audio.voice_catalog import KOKORO_CATALOG_ITEMS
 from plugin.framework.send_cancellation import SendCancellation
 
@@ -36,20 +26,7 @@ def _reset_probe_cache():
         clear_kokoro_misaki_probe_cache()
 
 
-@pytest.mark.parametrize(
-    ("lang", "uses_misaki"),
-    [
-        ("ja", True),
-        ("zh", True),
-        ("es", True),
-        ("fr-fr", True),
-        ("it", True),
-        ("hi", True),
-        ("pt-br", True),
-        ("en-us", False),
-        ("en-gb", False),
-    ],
-)
+@pytest.mark.parametrize(("lang", "uses_misaki"), [("ja", True), ("zh", True), ("es", True), ("fr-fr", True), ("it", True), ("hi", True), ("pt-br", True), ("en-us", False), ("en-gb", False)])
 def test_misaki_lang_properties(lang: str, uses_misaki: bool):
     assert kokoro_lang_uses_misaki(lang) is uses_misaki
 
@@ -73,10 +50,7 @@ def test_misaki_lang_properties(lang: str, uses_misaki: bool):
         fake_zh.ZHG2P = FakeG2P
         fake_espeak: Any = types.ModuleType("misaki.espeak")
         fake_espeak.EspeakG2P = FakeG2P
-        with patch.dict(
-            sys.modules,
-            {"misaki.ja": fake_ja, "misaki.zh": fake_zh, "misaki.espeak": fake_espeak},
-        ):
+        with patch.dict(sys.modules, {"misaki.ja": fake_ja, "misaki.zh": fake_zh, "misaki.espeak": fake_espeak}):
             with pytest.raises(SystemExit) as excinfo:
                 exec(compile(code, "<probe>", "exec"), {})
             assert excinfo.value.code == 0
@@ -120,33 +94,18 @@ def test_kokoro_unknown_voice_prefix_logs_once(caplog):
 
     caplog.set_level(logging.WARNING, logger="plugin.audio.kokoro_g2p")
     assert kokoro_g2p_lang("hi", "qf_nobody") == "en-us"
-    records = [
-        r for r in caplog.records
-        if r.name == "plugin.audio.kokoro_g2p" and "no G2P prefix" in r.getMessage()
-    ]
+    records = [r for r in caplog.records if r.name == "plugin.audio.kokoro_g2p" and "no G2P prefix" in r.getMessage()]
     assert len(records) == 1
     assert "qf_nobody" in records[0].getMessage()
 
     assert kokoro_g2p_lang("hi", "qf_nobody") == "en-us"
-    records = [
-        r for r in caplog.records
-        if r.name == "plugin.audio.kokoro_g2p" and "no G2P prefix" in r.getMessage()
-    ]
+    records = [r for r in caplog.records if r.name == "plugin.audio.kokoro_g2p" and "no G2P prefix" in r.getMessage()]
     assert len(records) == 1
 
 
 def test_kokoro_catalog_prefixes_match_g2p():
     pattern = re.compile(r"^[abefhijpz][fm]_")
-    lang_map = {
-        "en": {"en-us", "en-gb"},
-        "es": {"es"},
-        "fr": {"fr-fr"},
-        "it": {"it"},
-        "ja": {"ja"},
-        "zh": {"zh"},
-        "hi": {"hi"},
-        "pt": {"pt-br"},
-    }
+    lang_map = {"en": {"en-us", "en-gb"}, "es": {"es"}, "fr": {"fr-fr"}, "it": {"it"}, "ja": {"ja"}, "zh": {"zh"}, "hi": {"hi"}, "pt": {"pt-br"}}
     for item in KOKORO_CATALOG_ITEMS:
         voice_id = item["value"]
         prefix = voice_id[:1]
@@ -211,9 +170,7 @@ def test_ensure_kokoro_misaki_cached_success_cancelled():
 
     cancel = SendCancellation()
     cancel.cancel()
-    res = ensure_kokoro_misaki(
-        "/venv/bin/python", "ja", cancel=cancel, run_cmd=fake_run
-    )
+    res = ensure_kokoro_misaki("/venv/bin/python", "ja", cancel=cancel, run_cmd=fake_run)
     assert res is None
     assert len(calls) == 1
 
@@ -316,6 +273,7 @@ def test_get_misaki_g2p_does_not_cache_a_failed_construct(monkeypatch):
 
     _g2p_cache.clear()
     try:
+
         class BrokenJAG2P:
             def __init__(self) -> None:
                 raise RuntimeError("no dict")
@@ -352,9 +310,7 @@ def test_ensure_kokoro_misaki_installs_ja_when_probe_fails():
 
     messages: list[str] = []
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value=None):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "ja", on_status=messages.append, run_cmd=fake_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "ja", on_status=messages.append, run_cmd=fake_run)
 
     assert ready is True
     assert calls[1] == ["/venv/bin/python", "-m", "pip", "install", "misaki[ja]"]
@@ -376,14 +332,10 @@ def test_ensure_kokoro_misaki_downloads_unidic_when_ja_still_unusable():
 
     messages: list[str] = []
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value="/usr/bin/uv"):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "ja", on_status=messages.append, run_cmd=fake_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "ja", on_status=messages.append, run_cmd=fake_run)
 
     assert ready is True
-    assert calls[1] == [
-        "/usr/bin/uv", "pip", "install", "--python", "/venv/bin/python", "misaki[ja]",
-    ]
+    assert calls[1] == ["/usr/bin/uv", "pip", "install", "--python", "/venv/bin/python", "misaki[ja]"]
     assert calls[3] == ["/venv/bin/python", "-m", "unidic", "download"]
     assert len(messages) >= 2
 
@@ -404,9 +356,7 @@ def test_ensure_kokoro_misaki_espeak_langs_skip_torch_and_unidic():
         ready = ensure_kokoro_misaki("/venv/bin/python", "fr-fr", run_cmd=fake_run)
 
     assert ready is True
-    assert calls[1] == [
-        "/venv/bin/python", "-m", "pip", "install", "misaki", "phonemizer-fork", "espeakng-loader",
-    ]
+    assert calls[1] == ["/venv/bin/python", "-m", "pip", "install", "misaki", "phonemizer-fork", "espeakng-loader"]
 
 
 def test_ensure_kokoro_misaki_reports_install_failure_and_does_not_raise():
@@ -417,9 +367,7 @@ def test_ensure_kokoro_misaki_reports_install_failure_and_does_not_raise():
 
     messages: list[str] = []
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value=None):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "es", on_status=messages.append, run_cmd=fake_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "es", on_status=messages.append, run_cmd=fake_run)
 
     assert ready is False
     assert len(messages) == 2
@@ -436,9 +384,7 @@ def test_ensure_kokoro_misaki_survives_a_raising_status_callback():
         raise RuntimeError("sidebar gone")
 
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value=None):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "es", on_status=on_status, run_cmd=_failing_install_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "es", on_status=on_status, run_cmd=_failing_install_run)
 
     assert ready is False
 
@@ -483,9 +429,7 @@ def test_ensure_kokoro_misaki_cancelled_during_pip_install_returns_none():
         return None
 
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value=None):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "es", on_status=_Status(), cancel=cancel, run_cmd=fake_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "es", on_status=_Status(), cancel=cancel, run_cmd=fake_run)
 
     assert ready is None
     assert [kind for kind, _msg in events] == ["progress"]
@@ -511,9 +455,7 @@ def test_ensure_kokoro_misaki_cancelled_during_unidic_returns_none():
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     with patch("plugin.audio.kokoro_g2p.shutil.which", return_value=None):
-        ready = ensure_kokoro_misaki(
-            "/venv/bin/python", "ja", on_status=_Status(), cancel=cancel, run_cmd=fake_run
-        )
+        ready = ensure_kokoro_misaki("/venv/bin/python", "ja", on_status=_Status(), cancel=cancel, run_cmd=fake_run)
 
     assert ready is None
     assert [kind for kind, _msg in events] == ["progress", "progress"]
@@ -540,9 +482,7 @@ def test_ensure_kokoro_misaki_cancelled_skips_install():
 
     cancel = SendCancellation()
     cancel.cancel()
-    ready = ensure_kokoro_misaki(
-        "/venv/bin/python", "ja", cancel=cancel, run_cmd=fake_run
-    )
+    ready = ensure_kokoro_misaki("/venv/bin/python", "ja", cancel=cancel, run_cmd=fake_run)
     assert ready is None
     assert calls == []
 
@@ -610,19 +550,5 @@ def test_misaki_frontend_exception_warning():
 
 def test_kokoro_g2p_import_does_not_load_tts_models_or_voice_catalog():
     repo_root = Path(__file__).resolve().parents[2]
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            (
-                "import sys; import plugin.audio.kokoro_g2p; "
-                "print('plugin.audio.tts_models' in sys.modules, 'plugin.audio.voice_catalog' in sys.modules)"
-            ),
-        ],
-        cwd=repo_root,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    proc = subprocess.run([sys.executable, "-c", ("import sys; import plugin.audio.kokoro_g2p; print('plugin.audio.tts_models' in sys.modules, 'plugin.audio.voice_catalog' in sys.modules)")], cwd=repo_root, check=True, capture_output=True, text=True, timeout=60)
     assert proc.stdout.strip() == "False False"

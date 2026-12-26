@@ -15,11 +15,7 @@ _SCRIPTS_MANAGER_JS = Path(__file__).resolve().parents[2] / "plugin" / "contrib"
 
 
 def _run_shell_scenario(script_body: str, *, include_scripts_manager: bool = False) -> dict:
-    load_scripts_manager = (
-        f'vm.runInContext(fs.readFileSync({json.dumps(str(_SCRIPTS_MANAGER_JS))}, "utf8"), ctx);'
-        if include_scripts_manager
-        else ""
-    )
+    load_scripts_manager = f'vm.runInContext(fs.readFileSync({json.dumps(str(_SCRIPTS_MANAGER_JS))}, "utf8"), ctx);' if include_scripts_manager else ""
     driver = f"""
 const fs = require("fs");
 const vm = require("vm");
@@ -166,25 +162,12 @@ function snap(name) {{
   }}));
 }})();
 """
-    proc = subprocess.run(
-        ["node", "-e", driver],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    proc = subprocess.run(["node", "-e", driver], capture_output=True, text=True, check=True)
     return json.loads(proc.stdout.strip())
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize(
-    "edit_during_save",
-    [
-        'text = "abc"; onCh();',
-        'el("data-binding-input").value = "D1"; el("data-binding-input").trigger("input");',
-        'el("chk-plain-text").checked = true; el("chk-plain-text").trigger("change");',
-    ],
-    ids=["code", "data-binding", "plain-checkbox"],
-)
+@pytest.mark.parametrize("edit_during_save", ['text = "abc"; onCh();', 'el("data-binding-input").value = "D1"; el("data-binding-input").trigger("input");', 'el("chk-plain-text").checked = true; el("chk-plain-text").trigger("change");'], ids=["code", "data-binding", "plain-checkbox"])
 def test_editor_shell_stays_dirty_when_edited_during_save(edit_during_save: str) -> None:
     out = _run_shell_scenario(
         f"""
@@ -277,12 +260,7 @@ def test_editor_shell_request_save_locks_until_load() -> None:
         type("next_edited");
         """
     )
-    expected_locked = {
-        "text": "ab",
-        "readOnly": True,
-        "dataDisabled": True,
-        "plainDisabled": True,
-    }
+    expected_locked = {"text": "ab", "readOnly": True, "dataDisabled": True, "plainDisabled": True}
     assert out["snaps"]["after_request_save"] == expected_locked
     assert out["snaps"]["after_saved"] == expected_locked
     assert out["text"] == "next_edited"
@@ -423,10 +401,7 @@ def test_editor_shell_requested_named_save_locks_until_load_and_updates_dropdown
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_editor_shell_saved_load_follows_ignores_stale_session_and_save_targets_active_script() -> None:
     sections_a = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a0", "B": "b0", "R": "r_user"}}]
-    sections_doc = [
-        {"id": "user", "title": "My Scripts", "scripts": {"A": "a0", "B": "b0", "R": "r_user"}},
-        {"id": "document", "title": "This Document", "scripts": {"[Doc] X": "x0"}},
-    ]
+    sections_doc = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a0", "B": "b0", "R": "r_user"}}, {"id": "document", "title": "This Document", "scripts": {"[Doc] X": "x0"}}]
 
     # 1. saved with load_follows followed by load in one batch: no notify_dirty carries ended session s1.
     batch_out = _run_shell_scenario(
@@ -440,7 +415,7 @@ def test_editor_shell_saved_load_follows_ignores_stale_session_and_save_targets_
           {type: "saved", session_id: "s1", code: "a1", load_follows: true},
           {type: "load", mode: "calc_cell", code: "b0", session_id: "s2"},
         ]);
-        """,
+        """
     )
     assert [(m["dirty"], m["sid"]) for m in batch_out["sent"] if isinstance(m, dict) and m.get("type") == "dirty"] == [(True, "s1"), (False, "s2")]
 
@@ -462,17 +437,11 @@ def test_editor_shell_saved_load_follows_ignores_stale_session_and_save_targets_
         include_scripts_manager=True,
     )
     saves = [m for m in load_save_out["sent"] if isinstance(m, dict) and m.get("type") in ("save_script", "save_script_plain")]
-    assert saves == [
-        {"type": "save_script", "name": "B", "code": "b0", "origin": "user", "requested": False},
-        {"type": "save_script", "name": "[Doc] X", "code": "x0", "origin": "document", "requested": False},
-        {"type": "save_script_plain", "code": "anon"},
-    ]
+    assert saves == [{"type": "save_script", "name": "B", "code": "b0", "origin": "user", "requested": False}, {"type": "save_script", "name": "[Doc] X", "code": "x0", "origin": "document", "requested": False}, {"type": "save_script_plain", "code": "anon"}]
 
     # 3. New "R" attached to document while My Scripts has "R": after scripts_list confirms it,
     #    typing and Save targets ("[Doc] R", "document").
-    sections_doc_r = sections_a + [
-        {"id": "document", "title": "This Document", "scripts": {"[Doc] R": '# A simple script\nresult = "Hello from Python!"\n'}}
-    ]
+    sections_doc_r = sections_a + [{"id": "document", "title": "This Document", "scripts": {"[Doc] R": '# A simple script\nresult = "Hello from Python!"\n'}}]
     new_doc_out = _run_shell_scenario(
         f"""
         backend.focus = () => {{}};
@@ -553,10 +522,7 @@ def _save_script_calls(out: dict) -> list:
 
 def _js_load_list_a(sections: list) -> str:
     """Standard open-script-A preamble: load a0 selected as A, then the list that selects A."""
-    return (
-        'await deliver({type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"});\n'
-        f'await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections)}, selected_script_name: "A"}});\n'
-    )
+    return f'await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});\nawait deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections)}, selected_script_name: "A"}});\n'
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -671,9 +637,7 @@ def test_new_script_save_timeout_clears_pending_new() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(save_timeout_out, "modal_after_save") == [
-        {"type": "modal_after_save", "hidden": True}
-    ]
+    assert _sent(save_timeout_out, "modal_after_save") == [{"type": "modal_after_save", "hidden": True}]
     assert len(_sent(save_timeout_out, "ask_unsaved")) == 2
 
 
@@ -757,15 +721,9 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(cancel_out, "ask_unsaved") == [
-        {"type": "ask_unsaved", "name": "A"}
-    ]
-    assert _sent(cancel_out, "modal_before") == [
-        {"type": "modal_before", "hidden": True}
-    ]
-    assert _sent(cancel_out, "modal_after") == [
-        {"type": "modal_after", "hidden": True}
-    ]
+    assert _sent(cancel_out, "ask_unsaved") == [{"type": "ask_unsaved", "name": "A"}]
+    assert _sent(cancel_out, "modal_before") == [{"type": "modal_before", "hidden": True}]
+    assert _sent(cancel_out, "modal_after") == [{"type": "modal_after", "hidden": True}]
     assert cancel_out["dirty"] is True
     assert cancel_out["text"] == "a_edit"
 
@@ -793,12 +751,8 @@ def test_new_script_dirty_save_opens_modal_then_creates() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(save_out, "modal_while_saving") == [
-        {"type": "modal_while_saving", "hidden": True}
-    ]
-    assert _sent(save_out, "modal_after_save") == [
-        {"type": "modal_after_save", "hidden": False}
-    ]
+    assert _sent(save_out, "modal_while_saving") == [{"type": "modal_while_saving", "hidden": True}]
+    assert _sent(save_out, "modal_after_save") == [{"type": "modal_after_save", "hidden": False}]
     saves = _save_script_calls(save_out)
     assert saves == [("A", "a_edit"), ("B", template)]
     assert save_out["text"] == template
@@ -822,9 +776,7 @@ def test_new_script_dirty_failed_save_keeps_modal_closed() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(fail_save_out, "modal_after_fail") == [
-        {"type": "modal_after_fail", "hidden": True}
-    ]
+    assert _sent(fail_save_out, "modal_after_fail") == [{"type": "modal_after_fail", "hidden": True}]
     assert fail_save_out["dirty"] is True
     assert fail_save_out["text"] == "a_edit"
 
@@ -846,12 +798,8 @@ def test_new_script_discard_then_cancel_keeps_edits() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(discard_cancel_out, "modal_open") == [
-        {"type": "modal_open", "hidden": False}
-    ]
-    assert _sent(discard_cancel_out, "modal_closed") == [
-        {"type": "modal_closed", "hidden": True}
-    ]
+    assert _sent(discard_cancel_out, "modal_open") == [{"type": "modal_open", "hidden": False}]
+    assert _sent(discard_cancel_out, "modal_closed") == [{"type": "modal_closed", "hidden": True}]
     assert discard_cancel_out["dirty"] is True
     assert discard_cancel_out["text"] == "a_edit"
 
@@ -870,14 +818,11 @@ def test_new_script_clean_opens_modal_directly() -> None:
         include_scripts_manager=True,
     )
     assert _sent(clean_out, "ask_unsaved") == []
-    assert _sent(clean_out, "modal_clean") == [
-        {"type": "modal_clean", "hidden": False}
-    ]
+    assert _sent(clean_out, "modal_clean") == [{"type": "modal_clean", "hidden": False}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_new_script_empty_yes_sets_error_status() -> None:
-
     # 6. Yes with no selected script sets an error status, keeps modal closed, and leaves New usable.
     empty_yes_out = _run_shell_scenario(
         """
@@ -897,9 +842,7 @@ def test_new_script_empty_yes_sets_error_status() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _sent(empty_yes_out, "after_empty_yes") == [
-        {"type": "after_empty_yes", "hidden": True, "isError": True}
-    ]
+    assert _sent(empty_yes_out, "after_empty_yes") == [{"type": "after_empty_yes", "hidden": True, "isError": True}]
     assert _sent(empty_yes_out, "save_script") == []
     assert len(_sent(empty_yes_out, "ask_unsaved")) == 2
 
@@ -922,12 +865,8 @@ def test_new_script_error_while_prompt_open_keeps_pending() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert _save_script_calls(open_box_error_out) == [
-        ("A", "a_edit")
-    ]
-    assert _sent(open_box_error_out, "modal_after_err") == [
-        {"type": "modal_after_err", "hidden": False}
-    ]
+    assert _save_script_calls(open_box_error_out) == [("A", "a_edit")]
+    assert _sent(open_box_error_out, "modal_after_err") == [{"type": "modal_after_err", "hidden": False}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -989,9 +928,7 @@ def test_switch_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "during_prompt"] == [
-        {"type": "during_prompt", "value": "a_edit", "selected": "A"}
-    ]
+    assert [m for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "during_prompt"] == [{"type": "during_prompt", "value": "a_edit", "selected": "A"}]
     saves = [(m["name"], m["code"]) for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "save_script"]
     assert saves == [("B", template), ("A", "a_edit")]
     assert save_out["selectValue"] == "C"
@@ -1000,14 +937,7 @@ def test_switch_script_prompts_when_dirty() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize(
-    "reply_frame",
-    [
-        '{type: "error", session_id: "s1", message: "Script stopped."}',
-        '{type: "saved", session_id: "s1"}',
-    ],
-    ids=["error", "saved"],
-)
+@pytest.mark.parametrize("reply_frame", ['{type: "error", session_id: "s1", message: "Script stopped."}', '{type: "saved", session_id: "s1"}'], ids=["error", "saved"])
 def test_editor_shell_run_button_is_stop_until_reply_and_stop_sends_stop_run(reply_frame: str) -> None:
     out = _run_shell_scenario(
         f"""
@@ -1019,24 +949,12 @@ def test_editor_shell_run_button_is_stop_until_reply_and_stop_sends_stop_run(rep
         await deliver({reply_frame});
         """
     )
-    assert out["sent"][:4] == [
-        {"label": "Run"},
-        "run",
-        {"label": "Stop"},
-        "stop_run",
-    ]
+    assert out["sent"][:4] == [{"label": "Run"}, "run", {"label": "Stop"}, "stop_run"]
     assert out["runLabel"] == "Run"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize(
-    "save_reply",
-    [
-        '{type: "saved", action: "save", session_id: "s1", status_ok_text: "Script saved."}',
-        '{type: "error", action: "save", session_id: "s1", message: "No script is selected."}',
-    ],
-    ids=["save-ok", "save-error"],
-)
+@pytest.mark.parametrize("save_reply", ['{type: "saved", action: "save", session_id: "s1", status_ok_text: "Script saved."}', '{type: "error", action: "save", session_id: "s1", message: "No script is selected."}'], ids=["save-ok", "save-error"])
 def test_editor_shell_save_during_run_keeps_stop_button_until_run_reply(save_reply: str) -> None:
     out = _run_shell_scenario(
         f"""
@@ -1049,21 +967,11 @@ def test_editor_shell_save_during_run_keeps_stop_button_until_run_reply(save_rep
         sent.push({{labelAfterRun: el("btn-run").textContent, statusAfterRun: el("status").value}});
         """
     )
-    assert out["sent"][-2:] == [
-        {"labelAfterSave": "Stop"},
-        {"labelAfterRun": "Run", "statusAfterRun": "Status: Script executed successfully."},
-    ]
+    assert out["sent"][-2:] == [{"labelAfterSave": "Stop"}, {"labelAfterRun": "Run", "statusAfterRun": "Status: Script executed successfully."}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize(
-    "run_reply",
-    [
-        '{type: "saved", action: "run", session_id: "s1"}',
-        '{type: "error", action: "run", session_id: "s1", message: "boom"}',
-    ],
-    ids=["run-saved", "run-error"],
-)
+@pytest.mark.parametrize("run_reply", ['{type: "saved", action: "run", session_id: "s1"}', '{type: "error", action: "run", session_id: "s1", message: "boom"}'], ids=["run-saved", "run-error"])
 def test_editor_shell_run_reply_does_not_release_requested_save_lock(run_reply: str) -> None:
     out = _run_shell_scenario(
         f"""
@@ -1207,11 +1115,7 @@ def test_editor_shell_load_keeps_stop_when_run_in_flight() -> None:
         sent.push({labelAfterRun: el("btn-run").textContent});
         """
     )
-    assert out["sent"] == [
-        {"labelAfterLoad": "Stop", "statusAfterLoad": "Status: Running…"},
-        "stop_run",
-        {"labelAfterRun": "Run"},
-    ]
+    assert out["sent"] == [{"labelAfterLoad": "Stop", "statusAfterLoad": "Status: Running…"}, "stop_run", {"labelAfterRun": "Run"}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -1253,10 +1157,7 @@ def test_editor_shell_jedi_hint_does_not_replace_running_status() -> None:
         sent.push(el("status").value);
         """
     )
-    assert out["sent"] == [
-        "Status: Running…",
-        "Status: Install jedi in the Python venv for completions.",
-    ]
+    assert out["sent"] == ["Status: Running…", "Status: Install jedi in the Python venv for completions."]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

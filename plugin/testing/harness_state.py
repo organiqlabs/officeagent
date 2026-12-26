@@ -47,14 +47,7 @@ class HarnessState:
     Leftover paste Writers are never closed because ``close(True)`` hangs 30s on Windows.
     """
 
-    __slots__ = (
-        "keeper_uid",
-        "keeper_doc",
-        "leftover_open",
-        "hidden_open_bitmap",
-        "notebook_host",
-        "math_ole_uids",
-    )
+    __slots__ = ("keeper_uid", "keeper_doc", "leftover_open", "hidden_open_bitmap", "notebook_host", "math_ole_uids")
 
     def __init__(self) -> None:
         self.keeper_uid = ""
@@ -122,13 +115,4 @@ def set_windows_notebook_host(on: bool) -> None:
     STATE.notebook_host = bool(on)
 
 
-__all__ = [
-    "NATIVE_DOC_POOL",
-    "STATE",
-    "HarnessState",
-    "NativeDocPool",
-    "forget_office_documents",
-    "reinstall_office_hooks_for_tests",
-    "set_harness_keeper_uid",
-    "set_windows_notebook_host",
-]
+__all__ = ["NATIVE_DOC_POOL", "STATE", "HarnessState", "NativeDocPool", "forget_office_documents", "reinstall_office_hooks_for_tests", "set_harness_keeper_uid", "set_windows_notebook_host"]

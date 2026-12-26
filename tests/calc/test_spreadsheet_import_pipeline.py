@@ -12,20 +12,13 @@ from unittest.mock import MagicMock
 import pytest
 
 from plugin.calc.python.formula_edit import PyFormula
-from plugin.calc.spreadsheet_import.pipeline import (
-    _unique_sheet_name,
-    fetch_actual_values,
-    run_sheet_conversion,
-    selection_range_address,
-)
+from plugin.calc.spreadsheet_import.pipeline import _unique_sheet_name, fetch_actual_values, run_sheet_conversion, selection_range_address
 from tests.doc_stubs import CalcDocStub, CalcSheetStub, CalcSheetsStub
 
 
 def test_fetch_actual_values_bulk_read():
     sheet = MagicMock()
-    sheet.getCellRangeByPosition.return_value.getDataArray.return_value = (
-        ("Q1 2026", 0.0, "", None),
-    )
+    sheet.getCellRangeByPosition.return_value.getDataArray.return_value = (("Q1 2026", 0.0, "", None),)
     addresses = ["A1", "B1", "C1", "D1"]
 
     res = fetch_actual_values(sheet, addresses)
@@ -84,15 +77,7 @@ def _verify_sheet_and_doc(monkeypatch, c1_formula: str):
     sheet1.getCellByPosition(1, 0).setFormula("=ABS(A1)")
     sheet1.getCellByPosition(2, 0).setFormula(c1_formula)
     orig_range = sheet1.getCellRangeByPosition(0, 0, 2, 0)
-    monkeypatch.setattr(
-        sheet1,
-        "getCellRangeByPosition",
-        lambda *_args: SimpleNamespace(
-            getDataArray=lambda: ((10.0, 999.0, 10.0),),
-            getFormulaArray=orig_range.getFormulaArray,
-            getRangeAddress=orig_range.getRangeAddress,
-        ),
-    )
+    monkeypatch.setattr(sheet1, "getCellRangeByPosition", lambda *_args: SimpleNamespace(getDataArray=lambda: ((10.0, 999.0, 10.0),), getFormulaArray=orig_range.getFormulaArray, getRangeAddress=orig_range.getRangeAddress))
     doc = CalcDocStub(sheets=[sheet1], active_sheet="Sheet1", selection="A1:C1")
     doc.calculateAll = MagicMock()
     return sheet1, doc
@@ -101,10 +86,7 @@ def _verify_sheet_and_doc(monkeypatch, c1_formula: str):
 def test_run_sheet_conversion_restores_formula_on_verification_failure(monkeypatch):
     # A1=10.0, B1="=ABS(A1)" (cached 999.0 -> fails), C1="=ABS(A1)" (cached 10.0 -> passes).
     sheet1, doc = _verify_sheet_and_doc(monkeypatch, "=ABS(A1)")
-    monkeypatch.setattr(
-        "plugin.calc.spreadsheet_import.pipeline.fetch_actual_values",
-        lambda _sheet, addrs: {a: 10.0 for a in addrs},
-    )
+    monkeypatch.setattr("plugin.calc.spreadsheet_import.pipeline.fetch_actual_values", lambda _sheet, addrs: {a: 10.0 for a in addrs})
 
     res = run_sheet_conversion(doc, sheet1, scope="selection", output_mode="new_sheet", vectorize=False, verify=True)
 
@@ -157,11 +139,7 @@ def _labeled_sheet_and_doc(monkeypatch, *, selection: str = "A1:C2", formula: st
     def _range(c1: int, r1: int, c2: int, r2: int):
         orig = orig_range_fn(c1, r1, c2, r2)
         sub = tuple(tuple(grid[r][c] for c in range(c1, c2 + 1)) for r in range(r1, r2 + 1))
-        return SimpleNamespace(
-            getDataArray=lambda: sub,
-            getFormulaArray=orig.getFormulaArray,
-            getRangeAddress=orig.getRangeAddress,
-        )
+        return SimpleNamespace(getDataArray=lambda: sub, getFormulaArray=orig.getFormulaArray, getRangeAddress=orig.getRangeAddress)
 
     monkeypatch.setattr(sheet1, "getCellRangeByPosition", _range)
     doc = CalcDocStub(sheets=[sheet1], active_sheet="Sheet1", selection=selection)
@@ -204,27 +182,14 @@ def test_run_sheet_conversion_shared_mode_writes_if_block_without_names(monkeypa
     target = doc.getSheets().getByName("PythonImport")
     parsed = PyFormula.parse(target.getCellByPosition(2, 1).getFormula())
     assert parsed is not None
-    assert parsed.code == (
-        "if data[0] > data[1]:\n"
-        "\tnp.abs(calc.num(data[0], 1))\n"
-        "else:\n"
-        "\tdata[1]"
-    )
+    assert parsed.code == ("if data[0] > data[1]:\n\tnp.abs(calc.num(data[0], 1))\nelse:\n\tdata[1]")
 
 
 def test_run_sheet_conversion_statements_false_keeps_one_expression(monkeypatch):
     monkeypatch.setattr("plugin.calc.spreadsheet_import.pipeline.python_session_mode", lambda: "shared")
     sheet1, doc = _labeled_sheet_and_doc(monkeypatch, formula="=IF(A2>B2;ABS(A2);B2)")
 
-    res = run_sheet_conversion(
-        doc,
-        sheet1,
-        scope="sheet",
-        output_mode="new_sheet",
-        vectorize=False,
-        verify=False,
-        statements=False,
-    )
+    res = run_sheet_conversion(doc, sheet1, scope="sheet", output_mode="new_sheet", vectorize=False, verify=False, statements=False)
 
     assert res["status"] == "ok"
     target = doc.getSheets().getByName("PythonImport")

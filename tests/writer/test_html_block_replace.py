@@ -52,9 +52,7 @@ def make_paragraph_edge_range(is_start: bool, is_end: bool) -> MagicMock:
 def test_lo_style_for_replaced_range(content, start_edge, end_edge, expected_apply, expected_note):
     from plugin.writer.html_block_replace import lo_style_for_replaced_range
 
-    apply, note = lo_style_for_replaced_range(
-        content, make_paragraph_edge_range(start_edge, end_edge)
-    )
+    apply, note = lo_style_for_replaced_range(content, make_paragraph_edge_range(start_edge, end_edge))
     assert apply is expected_apply
     assert note == expected_note
 
@@ -71,15 +69,13 @@ def test_lo_style_for_replaced_range_non_block_tokens():
     rng.getText.assert_not_called()
 
     # Body-text mention -> (False, None)
-    apply, note = lo_style_for_replaced_range('<p>The attribute data-lo-style is cool</p>', rng)
+    apply, note = lo_style_for_replaced_range("<p>The attribute data-lo-style is cool</p>", rng)
     assert apply is False
     assert note is None
     rng.getText.assert_not_called()
 
     # Table-only token -> (False, None)
-    apply, note = lo_style_for_replaced_range(
-        '<table><tr><td data-lo-style="Heading2">cell</td></tr></table>', rng
-    )
+    apply, note = lo_style_for_replaced_range('<table><tr><td data-lo-style="Heading2">cell</td></tr></table>', rng)
     assert apply is False
     assert note is None
     rng.getText.assert_not_called()
@@ -93,9 +89,7 @@ def test_lo_style_for_replaced_range_non_block_tokens():
 
     # Table-only para -> (False, None)
     rng.reset_mock()
-    apply, note = lo_style_for_replaced_range(
-        '<table><tr><td data-lo-para="text-align:center">cell</td></tr></table>', rng
-    )
+    apply, note = lo_style_for_replaced_range('<table><tr><td data-lo-para="text-align:center">cell</td></tr></table>', rng)
     assert apply is False
     assert note is None
     rng.getText.assert_not_called()
@@ -110,44 +104,23 @@ def test_lo_style_for_replaced_range_multiblock_partial():
         return rng
 
     # Multi-paragraph partial: middle-only attrs apply cleanly without warning.
-    assert lo_style_for_replaced_range(
-        '<p>a</p><p data-lo-style="Heading2">b</p><p>c</p>',
-        make_range(False, False, same_para=False),
-    ) == (True, None)
+    assert lo_style_for_replaced_range('<p>a</p><p data-lo-style="Heading2">b</p><p>c</p>', make_range(False, False, same_para=False)) == (True, None)
 
     # Multi-paragraph partial: styled edge + styled middle applies middle and warns.
-    assert lo_style_for_replaced_range(
-        '<p data-lo-style="Standard">a</p><p data-lo-style="Heading2">b</p><p data-lo-style="Standard">c</p>',
-        make_range(False, False, same_para=False),
-    ) == (True, "STYLE_IGNORED_PARTIAL_MATCH")
+    assert lo_style_for_replaced_range('<p data-lo-style="Standard">a</p><p data-lo-style="Heading2">b</p><p data-lo-style="Standard">c</p>', make_range(False, False, same_para=False)) == (True, "STYLE_IGNORED_PARTIAL_MATCH")
 
     # Multi-paragraph partial: styled edges only skips all and warns.
-    assert lo_style_for_replaced_range(
-        '<p data-lo-style="Standard">a</p><p>b</p><p data-lo-style="Standard">c</p>',
-        make_range(False, False, same_para=False),
-    ) == (False, "STYLE_IGNORED_PARTIAL_MATCH")
+    assert lo_style_for_replaced_range('<p data-lo-style="Standard">a</p><p>b</p><p data-lo-style="Standard">c</p>', make_range(False, False, same_para=False)) == (False, "STYLE_IGNORED_PARTIAL_MATCH")
 
     # Multi-paragraph whole-start + partial-end: styled first block applies without warning.
-    assert lo_style_for_replaced_range(
-        '<p data-lo-style="Heading1">a</p><p>b</p>',
-        make_range(True, False, same_para=False),
-    ) == (True, None)
+    assert lo_style_for_replaced_range('<p data-lo-style="Heading1">a</p><p>b</p>', make_range(True, False, same_para=False)) == (True, None)
 
     # Single-paragraph partial: even multi-block HTML skips all block styles and warns.
-    assert lo_style_for_replaced_range(
-        '<p data-lo-style="Caption">CAPX</p><p data-lo-style="Heading2">HEADX</p>',
-        make_range(True, False, same_para=True),
-    ) == (False, "STYLE_IGNORED_PARTIAL_MATCH")
+    assert lo_style_for_replaced_range('<p data-lo-style="Caption">CAPX</p><p data-lo-style="Heading2">HEADX</p>', make_range(True, False, same_para=True)) == (False, "STYLE_IGNORED_PARTIAL_MATCH")
 
     # Partial edge carrying only align= never emits a data-lo-* skip warning.
-    assert lo_style_for_replaced_range(
-        '<p align="center">a</p><p data-lo-style="Heading2">b</p>',
-        make_range(False, True, same_para=False),
-    ) == (True, None)
-    assert lo_style_for_replaced_range(
-        '<p align="center">a</p>',
-        make_range(True, False, same_para=True),
-    ) == (False, None)
+    assert lo_style_for_replaced_range('<p align="center">a</p><p data-lo-style="Heading2">b</p>', make_range(False, True, same_para=False)) == (True, None)
+    assert lo_style_for_replaced_range('<p align="center">a</p>', make_range(True, False, same_para=True)) == (False, None)
 
 
 @pytest.mark.parametrize("recording", [False, True])
@@ -173,9 +146,7 @@ def test_replace_whole_paragraphs_works_without_style_helper_modules(recording):
         patch.object(record_changes, "redline_spans", return_value=[]),
         patch.object(html_import, "import_and_drop_leftover", return_value=MagicMock()) as imp,
     ):
-        html_block_replace._replace_whole_paragraphs(
-            model, MagicMock(), rng, "<p>new</p>", hosts=(None,)
-        )
+        html_block_replace._replace_whole_paragraphs(model, MagicMock(), rng, "<p>new</p>", hosts=(None,))
 
     imp.assert_called_once()
 
@@ -206,12 +177,7 @@ def test_restore_struck_paragraphs_leaves_complex_colors_off_portions():
         patch.object(html_import, "restore_paragraph_format"),
         patch.object(html_block_replace, "_apply_char_items") as apply_char_items,
     ):
-        html_block_replace._restore_struck_paragraphs(
-            MagicMock(),
-            text_obj,
-            MagicMock(),
-            [(para, snapshot)],
-        )
+        html_block_replace._restore_struck_paragraphs(MagicMock(), text_obj, MagicMock(), [(para, snapshot)])
 
     apply_char_items.assert_called_once()
     assert apply_char_items.call_args.args[1] == [("CharWeight", 150.0)]

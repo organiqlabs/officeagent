@@ -11,35 +11,23 @@ from __future__ import annotations
 
 import pytest
 
+
 def test_strip_export_heading_numbers():
     from plugin.writer.html_import_prep import strip_export_heading_numbers
 
     stripped_cases = [
-        ('<h1 data-lo-style="Heading1"><a id="a_1__Definitions"><span class="heading_numbering">1.</span></a>Definitions</h1>',
-         '<h1 data-lo-style="Heading1">Definitions</h1>'),
-        ('<h2><a id="a_1_1__Section_Alpha"><span>1.1.</span></a>Section Alpha</h2>',
-         '<h2>Section Alpha</h2>'),
-        ('<h1><a id="a__Plain_Heading"><span/></a>Plain Heading</h1>',
-         '<h1>Plain Heading</h1>'),
-        ('<h1><a id="a__0123abcd"><span/></a>Long Heading</h1>',
-         '<h1>Long Heading</h1>'),
-        ('<h3><a id="a__0123abcd"><span class="heading_numbering">(b)</span></a>Long Heading</h3>',
-         '<h3>Long Heading</h3>'),
-        ('<h1><a id="a_Article_I__Title"><span class="heading_numbering">Article I.</span></a>Title</h1>',
-         '<h1>Title</h1>'),
-        ('<h2><a id="a_1_1_Section"><span>1.1</span></a>Section</h2>',
-         '<h2>Section</h2>'),
+        ('<h1 data-lo-style="Heading1"><a id="a_1__Definitions"><span class="heading_numbering">1.</span></a>Definitions</h1>', '<h1 data-lo-style="Heading1">Definitions</h1>'),
+        ('<h2><a id="a_1_1__Section_Alpha"><span>1.1.</span></a>Section Alpha</h2>', "<h2>Section Alpha</h2>"),
+        ('<h1><a id="a__Plain_Heading"><span/></a>Plain Heading</h1>', "<h1>Plain Heading</h1>"),
+        ('<h1><a id="a__0123abcd"><span/></a>Long Heading</h1>', "<h1>Long Heading</h1>"),
+        ('<h3><a id="a__0123abcd"><span class="heading_numbering">(b)</span></a>Long Heading</h3>', "<h3>Long Heading</h3>"),
+        ('<h1><a id="a_Article_I__Title"><span class="heading_numbering">Article I.</span></a>Title</h1>', "<h1>Title</h1>"),
+        ('<h2><a id="a_1_1_Section"><span>1.1</span></a>Section</h2>', "<h2>Section</h2>"),
     ]
     for raw, expected in stripped_cases:
         assert strip_export_heading_numbers(raw) == expected
 
-    kept_cases = [
-        '<h1><a id="a_1__X"><span>2.</span></a>X</h1>',
-        '<h1><a id="intro">Intro</a></h1>',
-        '<p><a id="a_1__X"><span>1.</span></a>text</p>',
-        '<h1>lead <a id="a_1__X"><span>1.</span></a>text</h1>',
-        '<h3><a id="a__0123abcd"><span>Budget</span></a></h3>',
-    ]
+    kept_cases = ['<h1><a id="a_1__X"><span>2.</span></a>X</h1>', '<h1><a id="intro">Intro</a></h1>', '<p><a id="a_1__X"><span>1.</span></a>text</p>', '<h1>lead <a id="a_1__X"><span>1.</span></a>text</h1>', '<h3><a id="a__0123abcd"><span>Budget</span></a></h3>']
     for raw in kept_cases:
         assert strip_export_heading_numbers(raw) == raw
 
@@ -48,54 +36,20 @@ def test_strip_export_list_labels():
     from plugin.writer.html_import_prep import strip_export_list_labels
 
     stripped_cases = [
-        (
-            '<ol><li><p><span class="Numbering_20_Symbols" style="display:block;float:left;min-width:0.7cm;">1.</span>'
-            'Item one<span class="odfLiEnd"/>\xa0</p></li></ol>',
-            "<ol><li><p>Item one</p></li></ol>",
-        ),
-        (
-            '<ol><li><p><b>Item</b><span class="odfLiEnd"></span>&#160;</p></li></ol>',
-            "<ol><li><p><b>Item</b></p></li></ol>",
-        ),
-        (
-            '<ol><li><p>Item\xa0<span class="odfLiEnd"/>\xa0</p></li></ol>',
-            "<ol><li><p>Item\xa0</p></li></ol>",
-        ),
-        (
-            '<ol><li><p class="P2"><span class="Numbering_20_Symbols" style="display:block;float:left;min-width:0.7cm;">2.</span>'
-            '<span class="odfLiEnd"/>\xa0</p></li></ol>',
-            '<ol><li><p class="P2">\xa0</p></li></ol>',
-        ),
-        (
-            '<ul><li><p><span class="Bullet_20_Symbols" style="display:block;float:left;min-width:0.7cm;">•</span>'
-            'Bullet one<span class="odfLiEnd"></span></p></li></ul>',
-            "<ul><li><p>Bullet one</p></li></ul>",
-        ),
-        (
-            '<ol><li><p><span class="ListLabel_20_1" style="display:block;float:left;min-width:0.7cm;">1.</span>'
-            "Contract clause</p></li></ol>",
-            "<ol><li><p>Contract clause</p></li></ol>",
-        ),
-        (
-            '<ol><li><p><span style="display:block;float:right;min-width:0cm;">a)</span>Alpha</p></li></ol>',
-            "<ol><li><p>Alpha</p></li></ol>",
-        ),
-        (
-            '<ol><li><p><span style="display:block;float:left;min-width:0cm;"><!-- \xa0 --></span>Empty</p></li></ol>',
-            "<ol><li><p>Empty</p></li></ol>",
-        ),
-        (
-            '<ol><li><p><span style="font-weight:bold">Item one<span class="odfLiEnd"/> keep me</span></p></li></ol>',
-            '<ol><li><p><span style="font-weight:bold">Item one keep me</span></p></li></ol>',
-        ),
+        ('<ol><li><p><span class="Numbering_20_Symbols" style="display:block;float:left;min-width:0.7cm;">1.</span>Item one<span class="odfLiEnd"/>\xa0</p></li></ol>', "<ol><li><p>Item one</p></li></ol>"),
+        ('<ol><li><p><b>Item</b><span class="odfLiEnd"></span>&#160;</p></li></ol>', "<ol><li><p><b>Item</b></p></li></ol>"),
+        ('<ol><li><p>Item\xa0<span class="odfLiEnd"/>\xa0</p></li></ol>', "<ol><li><p>Item\xa0</p></li></ol>"),
+        ('<ol><li><p class="P2"><span class="Numbering_20_Symbols" style="display:block;float:left;min-width:0.7cm;">2.</span><span class="odfLiEnd"/>\xa0</p></li></ol>', '<ol><li><p class="P2">\xa0</p></li></ol>'),
+        ('<ul><li><p><span class="Bullet_20_Symbols" style="display:block;float:left;min-width:0.7cm;">•</span>Bullet one<span class="odfLiEnd"></span></p></li></ul>', "<ul><li><p>Bullet one</p></li></ul>"),
+        ('<ol><li><p><span class="ListLabel_20_1" style="display:block;float:left;min-width:0.7cm;">1.</span>Contract clause</p></li></ol>', "<ol><li><p>Contract clause</p></li></ol>"),
+        ('<ol><li><p><span style="display:block;float:right;min-width:0cm;">a)</span>Alpha</p></li></ol>', "<ol><li><p>Alpha</p></li></ol>"),
+        ('<ol><li><p><span style="display:block;float:left;min-width:0cm;"><!-- \xa0 --></span>Empty</p></li></ol>', "<ol><li><p>Empty</p></li></ol>"),
+        ('<ol><li><p><span style="font-weight:bold">Item one<span class="odfLiEnd"/> keep me</span></p></li></ol>', '<ol><li><p><span style="font-weight:bold">Item one keep me</span></p></li></ol>'),
     ]
     for raw, expected in stripped_cases:
         assert strip_export_list_labels(raw) == expected
 
-    kept_cases = [
-        '<p><span style="display:block;float:right;color:red">Sidebar note</span>Body</p>',
-        '<ol><li><p><span style="font-weight:bold;">Important</span> point</p></li></ol>',
-    ]
+    kept_cases = ['<p><span style="display:block;float:right;color:red">Sidebar note</span>Body</p>', '<ol><li><p><span style="font-weight:bold;">Important</span> point</p></li></ol>']
     for raw in kept_cases:
         assert strip_export_list_labels(raw) == raw
 
@@ -104,33 +58,11 @@ def test_mark_empty_paragraphs():
     from plugin.writer.html_import_prep import empty_paragraph_token, mark_empty_paragraphs
 
     tok = empty_paragraph_token("n1")
-    out, marked = mark_empty_paragraphs(
-        '<p data-lo-style="Standard">\xa0</p>'
-        '<h1 data-lo-style="Heading1">\xa0</h1>'
-        '<h3>\xa0</h3>'
-        '<ul><li>\xa0</li><li class="x">\xa0</li></ul>'
-        '<table><tr><td><p>\xa0</p></td></tr></table>',
-        "n1",
-    )
+    out, marked = mark_empty_paragraphs('<p data-lo-style="Standard">\xa0</p><h1 data-lo-style="Heading1">\xa0</h1><h3>\xa0</h3><ul><li>\xa0</li><li class="x">\xa0</li></ul><table><tr><td><p>\xa0</p></td></tr></table>', "n1")
     assert marked is True
-    assert out == (
-        f'<p data-lo-style="Standard">{tok}</p>'
-        f'<h1 data-lo-style="Heading1">{tok}</h1>'
-        f'<h3>{tok}</h3>'
-        f'<ul><li>{tok}</li><li class="x">{tok}</li></ul>'
-        f'<table><tr><td><p>{tok}</p></td></tr></table>'
-    )
+    assert out == (f'<p data-lo-style="Standard">{tok}</p><h1 data-lo-style="Heading1">{tok}</h1><h3>{tok}</h3><ul><li>{tok}</li><li class="x">{tok}</li></ul><table><tr><td><p>{tok}</p></td></tr></table>')
 
-    for raw in (
-        '<p>Keep\xa0nbsp</p>',
-        '<p>\xa0Lead</p>',
-        '<h1>\xa0Lead</h1>',
-        '<li>\xa0Lead</li>',
-        '<p>\xa0\xa0</p>',
-        '<li>\xa0\xa0</li>',
-        '<pre>\xa0</pre>',
-        '<p>\xa0</h1>',
-    ):
+    for raw in ("<p>Keep\xa0nbsp</p>", "<p>\xa0Lead</p>", "<h1>\xa0Lead</h1>", "<li>\xa0Lead</li>", "<p>\xa0\xa0</p>", "<li>\xa0\xa0</li>", "<pre>\xa0</pre>", "<p>\xa0</h1>"):
         unchanged, any_marked = mark_empty_paragraphs(raw, "n1")
         assert any_marked is False
         assert unchanged == raw
@@ -140,31 +72,14 @@ def test_mark_inline_tabs_marks_text_tabs_and_skips_html_indentation():
     from plugin.writer.html_import_prep import mark_inline_tabs, tab_token
 
     tok = tab_token("t1")
-    marked, any_marked = mark_inline_tabs(
-        '<p>Name:\tAlice</p><p>Two\t\ttabs</p><p>\tLead</p>'
-        '<p><span>A</span>\t<span>B</span></p>',
-        "t1",
-    )
+    marked, any_marked = mark_inline_tabs("<p>Name:\tAlice</p><p>Two\t\ttabs</p><p>\tLead</p><p><span>A</span>\t<span>B</span></p>", "t1")
     assert any_marked is True
-    assert marked == (
-        f'<p>Name:{tok}Alice</p><p>Two{tok}{tok}tabs</p><p>{tok}Lead</p>'
-        f'<p><span>A</span>{tok}<span>B</span></p>'
-    )
+    assert marked == (f"<p>Name:{tok}Alice</p><p>Two{tok}{tok}tabs</p><p>{tok}Lead</p><p><span>A</span>{tok}<span>B</span></p>")
     bare_marked, bare_hit = mark_inline_tabs("Name:\tAlice", "t1")
     assert bare_hit is True
     assert bare_marked == f"Name:{tok}Alice"
 
-    for raw in (
-        "<ul>\n\t<li>Indented</li>\n</ul>",
-        "<ul>\t<li>Between tags</li></ul>",
-        "<p>a</p>\t<p>b</p>",
-        "<body><p>a</p>\t<p>b</p></body>",
-        "<p>   \n\t </p>",
-        "<p>line1\t\nline2</p>",
-        '<p\tclass="x">Attr tab</p>',
-        "<pre>keep\ttab</pre>",
-        "<style>.a {\tcolor:red;}</style>",
-    ):
+    for raw in ("<ul>\n\t<li>Indented</li>\n</ul>", "<ul>\t<li>Between tags</li></ul>", "<p>a</p>\t<p>b</p>", "<body><p>a</p>\t<p>b</p></body>", "<p>   \n\t </p>", "<p>line1\t\nline2</p>", '<p\tclass="x">Attr tab</p>', "<pre>keep\ttab</pre>", "<style>.a {\tcolor:red;}</style>"):
         unchanged, hit = mark_inline_tabs(raw, "t1")
         assert hit is False, (raw, unchanged)
         assert unchanged == raw
@@ -174,37 +89,23 @@ def test_strip_export_heading_numbers_unwraps_list_numbered_headings():
     from plugin.writer.html_import_prep import strip_export_heading_numbers
 
     # HEADINGS-17: body.xsl:2636-2685 wraps list-numbered heading titles in <a id="a_<label>_<title>">.
-    word_list_heading = (
-        '<h1 class="P1" style="margin-left:0cm;" data-lo-style="Heading1" data-lo-list="WWNum1">'
-        '<span class="ListLabel_20_1" style="display:block;float:left;min-width:0.762cm;">2.</span>'
-        '<a id="a_2__Services">Services</a><span class="odfLiEnd"/>\xa0</h1>'
-    )
+    word_list_heading = '<h1 class="P1" style="margin-left:0cm;" data-lo-style="Heading1" data-lo-list="WWNum1"><span class="ListLabel_20_1" style="display:block;float:left;min-width:0.762cm;">2.</span><a id="a_2__Services">Services</a><span class="odfLiEnd"/>\xa0</h1>'
     stripped = strip_export_heading_numbers(word_list_heading)
     assert 'id="a_' not in stripped
-    assert ">2.</span>Services<span class=\"odfLiEnd\"/>" in stripped
+    assert '>2.</span>Services<span class="odfLiEnd"/>' in stripped
 
     # Nested user bookmark and inline formatting inside the list-heading anchor survive unwrapping.
-    with_bookmark = (
-        '<h2 data-lo-style="Heading2" data-lo-list="WWNum1">'
-        '<span style="display:block;float:left;min-width:0.762cm;">1.1</span>'
-        '<a id="a_1_1_Meaning_of_terms"><a id="_Ref1"/><b>Meaning</b> of terms</a>'
-        '<span data-lo-bookmark-end="_Ref1"/><span class="odfLiEnd"/>\xa0</h2>'
-    )
+    with_bookmark = '<h2 data-lo-style="Heading2" data-lo-list="WWNum1"><span style="display:block;float:left;min-width:0.762cm;">1.1</span><a id="a_1_1_Meaning_of_terms"><a id="_Ref1"/><b>Meaning</b> of terms</a><span data-lo-bookmark-end="_Ref1"/><span class="odfLiEnd"/>\xa0</h2>'
     stripped_bm = strip_export_heading_numbers(with_bookmark)
     assert 'id="a_' not in stripped_bm
     assert '<a id="_Ref1"/><b>Meaning</b> of terms<span data-lo-bookmark-end="_Ref1"/>' in stripped_bm
 
     # Edited title or label-less list heading with data-lo-list still unwraps the export anchor.
     edited = '<h1 data-lo-style="Heading1" data-lo-list="WWNum1"><a id="a_2__Services">Deliverables</a></h1>'
-    assert strip_export_heading_numbers(edited) == (
-        '<h1 data-lo-style="Heading1" data-lo-list="WWNum1">Deliverables</h1>'
-    )
+    assert strip_export_heading_numbers(edited) == ('<h1 data-lo-style="Heading1" data-lo-list="WWNum1">Deliverables</h1>')
 
     # Automatic list style (no data-lo-list) with list label span still unwraps.
-    auto_list = (
-        '<h1><span style="display:block;float:left;min-width:0.7cm;">1.</span>'
-        '<a id="a_1__Chapter_One">Chapter One</a><span class="odfLiEnd"/>\xa0</h1>'
-    )
+    auto_list = '<h1><span style="display:block;float:left;min-width:0.7cm;">1.</span><a id="a_1__Chapter_One">Chapter One</a><span class="odfLiEnd"/>\xa0</h1>'
     assert 'id="a_' not in strip_export_heading_numbers(auto_list)
     assert "Chapter One" in strip_export_heading_numbers(auto_list)
 
@@ -215,55 +116,24 @@ def test_strip_export_heading_numbers_unwraps_list_numbered_headings():
     assert strip_export_heading_numbers(plain_custom) == plain_custom
 
     mixed = '<h1><a id="a_custom">Custom</a></h1><h1 data-lo-list="WWNum1"><a id="a_2__Services">Services</a></h1>'
-    assert strip_export_heading_numbers(mixed) == (
-        '<h1><a id="a_custom">Custom</a></h1><h1 data-lo-list="WWNum1">Services</h1>'
-    )
+    assert strip_export_heading_numbers(mixed) == ('<h1><a id="a_custom">Custom</a></h1><h1 data-lo-list="WWNum1">Services</h1>')
 
 
 def test_prepare_bookmarks_for_import_ranges_and_duplicates():
-    from plugin.writer.html_import_prep import (
-        BookmarkRangeTarget,
-        bookmark_end_token,
-        bookmark_start_token,
-        prepare_bookmarks_for_import,
-    )
+    from plugin.writer.html_import_prep import BookmarkRangeTarget, bookmark_end_token, bookmark_start_token, prepare_bookmarks_for_import
     from plugin.writer.write_report import WriteReport, attach_write_report
 
     # Range bookmark pair (self-closing and open/close forms) becomes start/end tokens.
-    html = (
-        '<p><a id="_Ref500"/>Third paragraph here.<span data-lo-bookmark-end="_Ref500"/></p>'
-        '<p><a id="OpenClose"></a>Text<span data-lo-bookmark-end="OpenClose"></span></p>'
-        '<p><a id="PointOnly"/>Stay point.</p>'
-        '<p>Orphan<span data-lo-bookmark-end="Missing"/> end.</p>'
-    )
+    html = '<p><a id="_Ref500"/>Third paragraph here.<span data-lo-bookmark-end="_Ref500"/></p><p><a id="OpenClose"></a>Text<span data-lo-bookmark-end="OpenClose"></span></p><p><a id="PointOnly"/>Stay point.</p><p>Orphan<span data-lo-bookmark-end="Missing"/> end.</p>'
     prep = prepare_bookmarks_for_import(html, "n1")
-    assert prep.html == (
-        f"<p>{bookmark_start_token('n1', 0)}Third paragraph here.{bookmark_end_token('n1', 0)}</p>"
-        f"<p>{bookmark_start_token('n1', 1)}Text{bookmark_end_token('n1', 1)}</p>"
-        '<p><a id="PointOnly"/>Stay point.</p>'
-        "<p>Orphan end.</p>"
-    )
+    assert prep.html == (f'<p>{bookmark_start_token("n1", 0)}Third paragraph here.{bookmark_end_token("n1", 0)}</p><p>{bookmark_start_token("n1", 1)}Text{bookmark_end_token("n1", 1)}</p><p><a id="PointOnly"/>Stay point.</p><p>Orphan end.</p>')
     assert [(r.idx, r.name) for r in prep.ranges] == [(0, "_Ref500"), (1, "OpenClose")]
     assert prep.dropped_duplicates == []
 
     # NOTES-16: bookmark ids already existing outside the replaced range are dropped with a warning.
-    dup_html = (
-        '<p>New <a id="Existing"/>text ends.</p>'
-        '<p>Range <a id="ExistingRange"/>span<span data-lo-bookmark-end="ExistingRange"/>.</p>'
-        '<p id="Existing">Para id.</p>'
-        '<p><a id="Existing" href="https://example.com">Keep link</a></p>'
-    )
-    dup_prep = prepare_bookmarks_for_import(
-        dup_html,
-        "n2",
-        is_existing_bookmark=lambda name: name in {"Existing", "ExistingRange"},
-    )
-    assert dup_prep.html == (
-        "<p>New text ends.</p>"
-        "<p>Range span.</p>"
-        "<p>Para id.</p>"
-        '<p><a href="https://example.com">Keep link</a></p>'
-    )
+    dup_html = '<p>New <a id="Existing"/>text ends.</p><p>Range <a id="ExistingRange"/>span<span data-lo-bookmark-end="ExistingRange"/>.</p><p id="Existing">Para id.</p><p><a id="Existing" href="https://example.com">Keep link</a></p>'
+    dup_prep = prepare_bookmarks_for_import(dup_html, "n2", is_existing_bookmark=lambda name: name in {"Existing", "ExistingRange"})
+    assert dup_prep.html == ('<p>New text ends.</p><p>Range span.</p><p>Para id.</p><p><a href="https://example.com">Keep link</a></p>')
     assert dup_prep.ranges == []
     assert dup_prep.dropped_duplicates == ["Existing", "ExistingRange"]
 
@@ -271,91 +141,45 @@ def test_prepare_bookmarks_for_import_ranges_and_duplicates():
     assert any(w["code"] == "BOOKMARK_DUPLICATE_IGNORED" and "Existing" in w["message"] for w in res["warnings"])
 
     # Repeated bookmark id within a single write payload keeps the first and strips the second.
-    repeat_html = (
-        '<p><a id="SameRange"/>first<span data-lo-bookmark-end="SameRange"/></p>'
-        '<p><a id="SameRange"/>second</p>'
-        '<p><a id="SamePoint"/>one</p>'
-        '<p><a id="SamePoint"/>two</p>'
-    )
+    repeat_html = '<p><a id="SameRange"/>first<span data-lo-bookmark-end="SameRange"/></p><p><a id="SameRange"/>second</p><p><a id="SamePoint"/>one</p><p><a id="SamePoint"/>two</p>'
     repeat_prep = prepare_bookmarks_for_import(repeat_html, "n3")
-    assert repeat_prep.html == (
-        f"<p>{bookmark_start_token('n3', 0)}first{bookmark_end_token('n3', 0)}</p>"
-        "<p>second</p>"
-        '<p><a id="SamePoint"/>one</p>'
-        "<p>two</p>"
-    )
+    assert repeat_prep.html == (f'<p>{bookmark_start_token("n3", 0)}first{bookmark_end_token("n3", 0)}</p><p>second</p><p><a id="SamePoint"/>one</p><p>two</p>')
     assert [(r.idx, r.name) for r in repeat_prep.ranges] == [(0, "SameRange")]
     assert repeat_prep.dropped_duplicates == ["SameRange", "SamePoint"]
 
     # Track Changes on: a complete marker pair for a bookmark still on struck text is tokenized
     # with struck=True so the recorded write can place it on the marker span.
-    struck_prep = prepare_bookmarks_for_import(
-        '<p><a id="StruckRef"/>Clause<span data-lo-bookmark-end="StruckRef"/> and <a id="Elsewhere"/>x</p>',
-        "n4",
-        is_existing_bookmark=lambda name: name in {"StruckRef", "Elsewhere"},
-        struck_bookmarks=frozenset({"StruckRef"}),
-    )
-    assert struck_prep.html == (
-        f"<p>{bookmark_start_token('n4', 0)}Clause{bookmark_end_token('n4', 0)} and x</p>"
-    )
+    struck_prep = prepare_bookmarks_for_import('<p><a id="StruckRef"/>Clause<span data-lo-bookmark-end="StruckRef"/> and <a id="Elsewhere"/>x</p>', "n4", is_existing_bookmark=lambda name: name in {"StruckRef", "Elsewhere"}, struck_bookmarks=frozenset({"StruckRef"}))
+    assert struck_prep.html == (f"<p>{bookmark_start_token('n4', 0)}Clause{bookmark_end_token('n4', 0)} and x</p>")
     assert struck_prep.ranges == [BookmarkRangeTarget(0, "StruckRef", True)]
     assert struck_prep.dropped_duplicates == ["Elsewhere"]
 
     # Paired open/close form for a struck bookmark also yields a struck range target.
-    struck_paired = prepare_bookmarks_for_import(
-        '<p><a id="StruckRef"></a>x<span data-lo-bookmark-end="StruckRef"/></p>',
-        "n4p",
-        is_existing_bookmark=lambda name: name == "StruckRef",
-        struck_bookmarks=frozenset({"StruckRef"}),
-    )
+    struck_paired = prepare_bookmarks_for_import('<p><a id="StruckRef"></a>x<span data-lo-bookmark-end="StruckRef"/></p>', "n4p", is_existing_bookmark=lambda name: name == "StruckRef", struck_bookmarks=frozenset({"StruckRef"}))
     assert struck_paired.html == f"<p>{bookmark_start_token('n4p', 0)}x{bookmark_end_token('n4p', 0)}</p>"
     assert struck_paired.ranges == [BookmarkRangeTarget(0, "StruckRef", True)]
     assert struck_paired.dropped_duplicates == []
 
     # Lone struck start with no end is stripped silently (no range, no duplicate warning).
-    struck_lone = prepare_bookmarks_for_import(
-        '<p><a id="StruckPoint"/>x</p>',
-        "n4l",
-        is_existing_bookmark=lambda name: name == "StruckPoint",
-        struck_bookmarks=frozenset({"StruckPoint"}),
-    )
+    struck_lone = prepare_bookmarks_for_import('<p><a id="StruckPoint"/>x</p>', "n4l", is_existing_bookmark=lambda name: name == "StruckPoint", struck_bookmarks=frozenset({"StruckPoint"}))
     assert struck_lone.html == "<p>x</p>"
     assert struck_lone.ranges == []
     assert struck_lone.dropped_duplicates == []
 
     # A second struck pair for the same name is stripped, its end span dropped, and warned as duplicate.
-    struck_repeat = prepare_bookmarks_for_import(
-        '<p><a id="StruckRef"/>first<span data-lo-bookmark-end="StruckRef"/></p>'
-        '<p><a id="StruckRef"/>second<span data-lo-bookmark-end="StruckRef"/></p>',
-        "n4r",
-        is_existing_bookmark=lambda name: name == "StruckRef",
-        struck_bookmarks=frozenset({"StruckRef"}),
-    )
-    assert struck_repeat.html == (
-        f"<p>{bookmark_start_token('n4r', 0)}first{bookmark_end_token('n4r', 0)}</p>"
-        "<p>second</p>"
-    )
+    struck_repeat = prepare_bookmarks_for_import('<p><a id="StruckRef"/>first<span data-lo-bookmark-end="StruckRef"/></p><p><a id="StruckRef"/>second<span data-lo-bookmark-end="StruckRef"/></p>', "n4r", is_existing_bookmark=lambda name: name == "StruckRef", struck_bookmarks=frozenset({"StruckRef"}))
+    assert struck_repeat.html == (f"<p>{bookmark_start_token('n4r', 0)}first{bookmark_end_token('n4r', 0)}</p><p>second</p>")
     assert struck_repeat.ranges == [BookmarkRangeTarget(0, "StruckRef", True)]
     assert struck_repeat.dropped_duplicates == ["StruckRef"]
 
     # End span before start produces no range and strips the struck start silently.
-    struck_rev = prepare_bookmarks_for_import(
-        '<p><span data-lo-bookmark-end="StruckRef"/>x<a id="StruckRef"/>y</p>',
-        "n4v",
-        is_existing_bookmark=lambda name: name == "StruckRef",
-        struck_bookmarks=frozenset({"StruckRef"}),
-    )
+    struck_rev = prepare_bookmarks_for_import('<p><span data-lo-bookmark-end="StruckRef"/>x<a id="StruckRef"/>y</p>', "n4v", is_existing_bookmark=lambda name: name == "StruckRef", struck_bookmarks=frozenset({"StruckRef"}))
     assert struck_rev.html == "<p>xy</p>"
     assert struck_rev.ranges == []
     assert struck_rev.dropped_duplicates == []
 
     # Struck bookmark whose original was already removed (e.g. pending agent insertion cleared) is imported.
-    reimported_prep = prepare_bookmarks_for_import(
-        '<p><a id="Gone"/>x<span data-lo-bookmark-end="Gone"/></p>',
-        "n4a",
-        is_existing_bookmark=lambda name: False,
-        struck_bookmarks=frozenset({"Gone"}),
-    )
+    reimported_prep = prepare_bookmarks_for_import('<p><a id="Gone"/>x<span data-lo-bookmark-end="Gone"/></p>', "n4a", is_existing_bookmark=lambda name: False, struck_bookmarks=frozenset({"Gone"}))
     assert reimported_prep.ranges == [BookmarkRangeTarget(0, "Gone", False)]
 
     # Unplaced range bookmarks produce a BOOKMARK_RANGE_LOST diagnostic warning.
@@ -367,9 +191,7 @@ def test_prepare_bookmarks_for_import_ranges_and_duplicates():
     assert [r.name for r in spaced.ranges] == ["R"]
     commented = prepare_bookmarks_for_import('<p><a id="R"/>t<!-- <span data-lo-bookmark-end="R"/> --></p>', "n5")
     assert commented.ranges == [] and '<a id="R"/>' in commented.html
-    spaced_id = prepare_bookmarks_for_import(
-        '<p>New <a id ="Existing"/>text</p>', "n6", is_existing_bookmark=lambda n: n == "Existing"
-    )
+    spaced_id = prepare_bookmarks_for_import('<p>New <a id ="Existing"/>text</p>', "n6", is_existing_bookmark=lambda n: n == "Existing")
     assert spaced_id.dropped_duplicates == ["Existing"]
     upper_end = prepare_bookmarks_for_import('<p><a id="R"/>x<span DATA-LO-BOOKMARK-END="R"/></p>', "n7")
     assert [r.name for r in upper_end.ranges] == ["R"]
@@ -394,7 +216,7 @@ def test_mark_astral_control_chars_preserves_low_control_planes_only():
     marked, changed = mark_astral_control_chars(html, "n1")
     assert changed is True
     pfx = astral_token_prefix("n1")
-    assert f"<p data-lo-style=\"Standard\">A\U0001f600B {pfx}2000b]] {pfx}10000]]</p>" in marked
+    assert f'<p data-lo-style="Standard">A\U0001f600B {pfx}2000b]] {pfx}10000]]</p>' in marked
     assert '<style>.x{content:"\U0002000b";}</style>' in marked
 
     plain, plain_changed = mark_astral_control_chars("<p>A\U0001f600B</p>", "n1")
@@ -420,13 +242,7 @@ def test_hold_line_breaks_marks_breaks_starwriter_drops():
         assert changed is True, raw
         assert out == expected, raw
 
-    unchanged_cases = [
-        "<p>a<br/>b</p>",
-        "<p>a<br>\nb</p>",
-        "<p>a<br/>\n</p>",
-        "<p>a<br/>&#160;b</p>",
-        "<p>no breaks</p>",
-    ]
+    unchanged_cases = ["<p>a<br/>b</p>", "<p>a<br>\nb</p>", "<p>a<br/>\n</p>", "<p>a<br/>&#160;b</p>", "<p>no breaks</p>"]
     for raw in unchanged_cases:
         out, changed = hold_line_breaks(raw, "n1")
         assert changed is False, raw
@@ -489,15 +305,8 @@ def test_parse_plain_string_list(text: str, expected: list[str] | None) -> None:
 def test_tag_superscripts_wraps_only_raised_and_lowered_spans():
     from plugin.writer.html_import_prep import tag_superscripts
 
-    raw = (
-        '<p>10<span style="vertical-align:super; font-size:58%">t<span style="color:red">h</span></span> R&D &amp;<br/>'
-        '<span style="font-size:8pt; vertical-align: sub">2</span><span class="x"/><span>plain</span></p>'
-    )
-    assert tag_superscripts(raw, "n1") == (
-        '<p>10<sup><span style="vertical-align:super; font-size:58%">t<span style="color:red">h</span></span>[[WA-ESC:n1:58:2]]</sup> R&D &amp;<br/>'
-        '<sub><span style="font-size:8pt; vertical-align: sub">2</span></sub><span class="x"/><span>plain</span></p>',
-        True,
-    )
+    raw = '<p>10<span style="vertical-align:super; font-size:58%">t<span style="color:red">h</span></span> R&D &amp;<br/><span style="font-size:8pt; vertical-align: sub">2</span><span class="x"/><span>plain</span></p>'
+    assert tag_superscripts(raw, "n1") == ('<p>10<sup><span style="vertical-align:super; font-size:58%">t<span style="color:red">h</span></span>[[WA-ESC:n1:58:2]]</sup> R&D &amp;<br/><sub><span style="font-size:8pt; vertical-align: sub">2</span></sub><span class="x"/><span>plain</span></p>', True)
     baseline = '<p><span style="vertical-align:baseline">x</span></p>'
     assert tag_superscripts(baseline, "n1") == (baseline, False)
 
@@ -519,20 +328,13 @@ def test_hold_run_starts_marks_only_formatted_runs_that_start_with_a_space_or_pu
     from plugin.writer.html_import_prep import empty_paragraph_token, hold_run_starts
 
     tok = empty_paragraph_token("n1")
-    out, held = hold_run_starts(
-        '<p>\u201cA\u201d <b>\u201cB</b> <span style="color:red"> \u2013 C</span><span style="x">D\u201d</span><i> E</i></p>', "n1"
-    )
+    out, held = hold_run_starts('<p>\u201cA\u201d <b>\u201cB</b> <span style="color:red"> \u2013 C</span><span style="x">D\u201d</span><i> E</i></p>', "n1")
     assert held
-    assert out == (
-        f'<p>\u201cA\u201d <b>{tok}\u201cB</b> <span style="color:red"> {tok}\u2013 C</span><span style="x">D\u201d</span><i>{tok} E</i></p>'
-    )
-    for dropped_space in ('<p style="x"> A</p>', '<p>A <b> B</b></p>', '<p><b> </b></p>', '<li style="x"> <p>A</p></li>'):
+    assert out == (f'<p>\u201cA\u201d <b>{tok}\u201cB</b> <span style="color:red"> {tok}\u2013 C</span><span style="x">D\u201d</span><i>{tok} E</i></p>')
+    for dropped_space in ('<p style="x"> A</p>', "<p>A <b> B</b></p>", "<p><b> </b></p>", '<li style="x"> <p>A</p></li>'):
         assert hold_run_starts(dropped_space, "n1") == (dropped_space, False)
     for behind_bookmark in ('<p>x<a id="m"/><b>\u201cB</b></p>', '<p>x<a id="m"></a><i><b>\u201cB</b></i></p>'):
         assert hold_run_starts(behind_bookmark, "n1") == (behind_bookmark, False)
-    assert hold_run_starts('<p><span style="font-family:Segoe UI Symbol">\u2610</span> Yes</p>', "n1") == (
-        f'<p><span style="font-family:Segoe UI Symbol">{tok}\u2610</span> Yes</p>',
-        True,
-    )
+    assert hold_run_starts('<p><span style="font-family:Segoe UI Symbol">\u2610</span> Yes</p>', "n1") == (f'<p><span style="font-family:Segoe UI Symbol">{tok}\u2610</span> Yes</p>', True)
     for ch in "\u20ac\u2122\u2116":
         assert hold_run_starts(f"<b>{ch}5</b>", "n1") == (f"<b>{tok}{ch}5</b>", True), ch

@@ -3,12 +3,8 @@ import shutil
 from pathlib import Path
 
 # Paths to try (based on common LibreOffice locations and find result)
-PATHS = [
-    Path("~/.config/libreoffice/4/user/config/writeragent.json").expanduser(),
-    Path("~/.config/libreoffice/4/user/writeragent.json").expanduser(),
-    Path("~/.config/libreoffice/24/user/config/writeragent.json").expanduser(),
-    Path("~/.config/libreoffice/24/user/writeragent.json").expanduser(),
-]
+PATHS = [Path("~/.config/libreoffice/4/user/config/writeragent.json").expanduser(), Path("~/.config/libreoffice/4/user/writeragent.json").expanduser(), Path("~/.config/libreoffice/24/user/config/writeragent.json").expanduser(), Path("~/.config/libreoffice/24/user/writeragent.json").expanduser()]
+
 
 def clear_lru():
     config_file = None
@@ -58,6 +54,7 @@ def clear_lru():
         json.dump(config, f, indent=4)
 
     print("Successfully stripped LRU lists.")
+
 
 if __name__ == "__main__":
     clear_lru()

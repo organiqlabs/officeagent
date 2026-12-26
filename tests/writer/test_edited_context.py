@@ -7,17 +7,13 @@
 The echo must be right or absent, never wrong: paragraph_window_text returns None whenever the
 paragraph walk fails, and attach_edited_context only adds the field when a snippet came back.
 No LibreOffice required — fakes implement the minimal XText/XParagraphCursor protocol."""
+
 import pytest
 from unittest.mock import MagicMock, patch
 
 
 from plugin.writer import html_insert
-from plugin.writer.surgical_replace import (
-    _EDITED_CONTEXT_MAX_CHARS,
-    attach_edited_context,
-    collapsed_anchor,
-    paragraph_window_text,
-)
+from plugin.writer.surgical_replace import _EDITED_CONTEXT_MAX_CHARS, attach_edited_context, collapsed_anchor, paragraph_window_text
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -26,9 +22,9 @@ class FakeCursor:
 
     def __init__(self, text, para, at_end=False):
         self.text = text
-        self.para = para          # paragraph index of the position
-        self.at_end = at_end      # False -> at paragraph start
-        self.span_from = None     # set by gotoRange(expand=True)
+        self.para = para  # paragraph index of the position
+        self.at_end = at_end  # False -> at paragraph start
+        self.span_from = None  # set by gotoRange(expand=True)
 
     # --- XTextRange-ish ---
     def getText(self):
@@ -77,7 +73,7 @@ class FakeCursor:
     def getString(self):
         if self.span_from is None:
             return self.text.paragraphs[self.para]
-        return "\n".join(self.text.paragraphs[self.para:self.span_to + 1])
+        return "\n".join(self.text.paragraphs[self.para : self.span_to + 1])
 
 
 class FakeText:

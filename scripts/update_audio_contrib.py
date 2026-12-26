@@ -24,13 +24,7 @@ PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14"]
 MACOS_PLATFORMS = ["macosx_11_0_arm64"]
 
 # Platforms to fetch for cffi backend binaries (and sounddevice on non-macOS).
-PLATFORMS = [
-    "win_amd64",
-    "win_arm64",
-    *MACOS_PLATFORMS,
-    "manylinux2014_x86_64",
-    "manylinux2014_aarch64",
-]
+PLATFORMS = ["win_amd64", "win_arm64", *MACOS_PLATFORMS, "manylinux2014_x86_64", "manylinux2014_aarch64"]
 
 # Mach-O constants for assert_macos_arm64 (used at harvest time and in tests).
 MH_MAGIC_64 = 0xFEEDFACF
@@ -81,6 +75,7 @@ def ensure_macos_arm64_only(path: Path) -> None:
         data = arm64_slice
     _check_macos_arm64(data, path)
 
+
 def run_command(cmd, cwd=None):
     print(f"Running: {' '.join(cmd)}")
     result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
@@ -124,12 +119,7 @@ def strip_binary(filepath):
 
     for stripper in strippers:
         try:
-            result = subprocess.run(
-                [stripper, str(filepath)],
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
+            result = subprocess.run([stripper, str(filepath)], capture_output=True, text=True, timeout=30)
             if result.returncode == 0:
                 print(f"  Stripped {filepath.name} ({filepath.stat().st_size} bytes)")
                 return
@@ -138,6 +128,7 @@ def strip_binary(filepath):
 
     # If we get here, stripping failed - not a fatal error
     print(f"  Warning: Could not strip {filepath.name} (no strip tool available)")
+
 
 def main():
     if not CONTRIB_AUDIO_DIR.exists():
@@ -162,49 +153,28 @@ def main():
 
         # 1. Download sounddevice wheels for PortAudio binaries
         for platform_tag in ["win_amd64", "win_arm64", *MACOS_PLATFORMS]:
-            cmd = base_cmd + [
-                "download", "sounddevice",
-                "--platform", platform_tag,
-                "--python-version", "3.12",
-                "--only-binary=:all:",
-                "--dest", str(download_dir)
-            ]
+            cmd = base_cmd + ["download", "sounddevice", "--platform", platform_tag, "--python-version", "3.12", "--only-binary=:all:", "--dest", str(download_dir)]
             run_command(cmd)
 
         # 2. Download cffi wheels for all platforms and python versions
         for py_ver in PYTHON_VERSIONS:
             for platform_tag in PLATFORMS:
-                cmd = base_cmd + [
-                    "download", "cffi",
-                    "--platform", platform_tag,
-                    "--python-version", py_ver,
-                    "--only-binary=:all:",
-                    "--dest", str(download_dir)
-                ]
+                cmd = base_cmd + ["download", "cffi", "--platform", platform_tag, "--python-version", py_ver, "--only-binary=:all:", "--dest", str(download_dir)]
                 run_command(cmd)
 
         # 3. Download pycparser (dependency of cffi, pure python)
-        cmd = base_cmd + [
-            "download", "pycparser",
-            "--platform", "any",
-            "--only-binary=:all:",
-            "--dest", str(download_dir)
-        ]
+        cmd = base_cmd + ["download", "pycparser", "--platform", "any", "--only-binary=:all:", "--dest", str(download_dir)]
         run_command(cmd)
 
         # 4. Extract wheels and update files
         print("Extracting wheels and updating files...")
 
-        pure_python_updated = {
-            "sounddevice": False,
-            "cffi": False,
-            "pycparser": False
-        }
+        pure_python_updated = {"sounddevice": False, "cffi": False, "pycparser": False}
 
         for wheel in download_dir.glob("*.whl"):
             wheel_extract_dir = tmp_dir / "extract" / wheel.name
             wheel_extract_dir.mkdir(parents=True)
-            with zipfile.ZipFile(wheel, 'r') as zip_ref:
+            with zipfile.ZipFile(wheel, "r") as zip_ref:
                 zip_ref.extractall(wheel_extract_dir)
 
             wheel_name = wheel.name.lower()
@@ -257,6 +227,7 @@ def main():
 
     # Create audio_source.zip
     import os
+
     zip_path = REPO_ROOT / "contrib" / "audio_source.zip"
     print(f"Creating {zip_path}...")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -276,6 +247,7 @@ def main():
 
     print("\nUpdate successful!")
     print(f"Updated files in {CONTRIB_AUDIO_DIR}")
+
 
 if __name__ == "__main__":
     main()

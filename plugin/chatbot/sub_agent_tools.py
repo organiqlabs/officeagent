@@ -12,24 +12,9 @@ import logging
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Sequence
 
 from plugin.chatbot.skills import format_humanizer_guidance_prompt_block
-from plugin.doc.document_research import (
-    DOC_RESEARCH_DISCOVERY_TOOL_NAMES,
-    filter_document_research_discovery_tools,
-)
-from plugin.framework.errors import (
-    ToolExecutionError,
-    WriterAgentException,
-    format_error_payload,
-    is_disposal,
-    resolve_exception_message,
-)
-from plugin.framework.prompts import (
-    APPLY_DOCUMENT_TARGET_RULES,
-    HTML_MATH_AND_LINK_EXAMPLES,
-    SUB_AGENT_HTML_CONTENT_RULES,
-    WRITER_REVIEW_MODES_RULES,
-    get_chat_response_format_instructions,
-)
+from plugin.doc.document_research import DOC_RESEARCH_DISCOVERY_TOOL_NAMES, filter_document_research_discovery_tools
+from plugin.framework.errors import ToolExecutionError, WriterAgentException, format_error_payload, is_disposal, resolve_exception_message
+from plugin.framework.prompts import APPLY_DOCUMENT_TARGET_RULES, HTML_MATH_AND_LINK_EXAMPLES, SUB_AGENT_HTML_CONTENT_RULES, WRITER_REVIEW_MODES_RULES, get_chat_response_format_instructions
 from plugin.framework.tool import ToolBase
 from plugin.writer.specialized_base import ToolWriterSpecialBase
 
@@ -44,16 +29,8 @@ HTML_CONTENT_TARGETS: tuple[str, ...] = ("beginning", "end", "full_document")
 HTML_CONTENT_PARAMETERS: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "content": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "List of HTML fragments (e.g. <h1>, <p>, <ul>). No Markdown.",
-        },
-        "target": {
-            "type": "string",
-            "enum": list(HTML_CONTENT_TARGETS),
-            "description": "Where to insert. Default end. Use full_document only when the doc is empty.",
-        },
+        "content": {"type": "array", "items": {"type": "string"}, "description": "List of HTML fragments (e.g. <h1>, <p>, <ul>). No Markdown."},
+        "target": {"type": "string", "enum": list(HTML_CONTENT_TARGETS), "description": "Where to insert. Default end. Use full_document only when the doc is empty."},
     },
     "required": ["content"],
 }
@@ -94,10 +71,7 @@ class HtmlContentToolBase(ToolWriterSpecialBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         content = normalize_html_content_array(kwargs.get("content"))
         if not content:
-            return self._tool_error(
-                "content must be a non-empty array of HTML strings.",
-                code="INVALID_CONTENT",
-            )
+            return self._tool_error("content must be a non-empty array of HTML strings.", code="INVALID_CONTENT")
 
         target = kwargs.get("target") or "end"
         if target not in HTML_CONTENT_TARGETS:
@@ -119,13 +93,7 @@ class SubAgentResearchWebBase(ToolBase):
     is_mutation: bool | None = False
     long_running: bool = True
     deep_research: ClassVar[bool] = False
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "Research question or topic."},
-        },
-        "required": ["query"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"query": {"type": "string", "description": "Research question or topic."}}, "required": ["query"]}
 
     def is_async(self) -> bool:
         return True
@@ -174,21 +142,8 @@ class SubAgentSessionToolBase(ToolBase):
             return format_error_payload(err)
 
 
-def session_tool_parameters(
-    topic_description: str,
-    *,
-    query_description: str = "User message or initial task.",
-    history_description: str = "Previous conversation text.",
-) -> dict[str, Any]:
-    return {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": query_description},
-            "history_text": {"type": "string", "description": history_description},
-            "topic": {"type": "string", "description": topic_description},
-        },
-        "required": ["query"],
-    }
+def session_tool_parameters(topic_description: str, *, query_description: str = "User message or initial task.", history_description: str = "Previous conversation text.") -> dict[str, Any]:
+    return {"type": "object", "properties": {"query": {"type": "string", "description": query_description}, "history_text": {"type": "string", "description": history_description}, "topic": {"type": "string", "description": topic_description}}, "required": ["query"]}
 
 
 def get_sub_agent_instructions(mode_instructions: str, *, tool_names: Sequence[str] = ()) -> str:
@@ -210,28 +165,13 @@ def get_sub_agent_instructions(mode_instructions: str, *, tool_names: Sequence[s
     return "\n\n".join(parts)
 
 
-def collect_sub_agent_tools(
-    ctx: ToolContext,
-    active_domain: str,
-    *,
-    include_document_research: bool = True,
-) -> list[ToolBase]:
+def collect_sub_agent_tools(ctx: ToolContext, active_domain: str, *, include_document_research: bool = True) -> list[ToolBase]:
     """Tools for a specialized sub-agent (mode domain + optional doc research discovery reads)."""
     registry = ctx.services.get("tools")
-    primary = registry.get_tools(
-        doc_type=ctx.doc_type,
-        uno_services_supported=ctx.uno_services_supported,
-        active_domain=active_domain,
-        exclude_tiers=(),
-    )
+    primary = registry.get_tools(doc_type=ctx.doc_type, uno_services_supported=ctx.uno_services_supported, active_domain=active_domain, exclude_tiers=())
     by_name = {t.name: t for t in primary if t.name}
     if include_document_research:
-        doc_res = registry.get_tools(
-            doc_type=ctx.doc_type,
-            uno_services_supported=ctx.uno_services_supported,
-            active_domain="document_research",
-            exclude_tiers=(),
-        )
+        doc_res = registry.get_tools(doc_type=ctx.doc_type, uno_services_supported=ctx.uno_services_supported, active_domain="document_research", exclude_tiers=())
         doc_res = filter_document_research_discovery_tools(doc_res)
         allow = set(DOC_RESEARCH_DISCOVERY_TOOL_NAMES)
         for t in doc_res:
@@ -240,18 +180,7 @@ def collect_sub_agent_tools(
     return list(by_name.values())
 
 
-def run_domain_sub_agent(
-    ctx: ToolContext,
-    *,
-    activity_label: str,
-    domain: str,
-    base_instructions: str,
-    mode: SidebarMode | None = None,
-    topic_header: str,
-    query: str = "",
-    history_text: str | None = None,
-    topic: str | None = None,
-) -> dict[str, Any]:
+def run_domain_sub_agent(ctx: ToolContext, *, activity_label: str, domain: str, base_instructions: str, mode: SidebarMode | None = None, topic_header: str, query: str = "", history_text: str | None = None, topic: str | None = None) -> dict[str, Any]:
     from plugin.chatbot.smol_agent import document_open_tool_handler, run_smol_side_turn
 
     tools = collect_sub_agent_tools(ctx, domain)

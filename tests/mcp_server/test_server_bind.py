@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """HTTP/MCP bind: single attempt, clear failure — no LibreOffice required."""
+
 import errno
 import socket
 import threading
@@ -43,9 +44,7 @@ def test_start_binds_on_free_port():
             last_error = exc
         finally:
             srv.stop()
-    pytest.fail(
-        f"Failed to start HttpServer after {attempt + 1} attempts due to port in use: {last_error}"
-    )
+    pytest.fail(f"Failed to start HttpServer after {attempt + 1} attempts due to port in use: {last_error}")
 
 
 def test_start_raises_immediately_when_port_busy(monkeypatch):
@@ -65,6 +64,7 @@ def test_start_raises_immediately_when_port_busy(monkeypatch):
         assert sleeps["n"] == 0
     finally:
         occupier.close()
+
 
 def test_is_port_in_use_error_by_errno():
     assert is_port_in_use_error(OSError(98, "Address already in use"))
@@ -98,17 +98,7 @@ def test_start_server_stashes_last_start_error(monkeypatch):
     monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
 
     services = MagicMock()
-    monkeypatch.setattr(
-        mcp_mod,
-        "get_config",
-        lambda k: {
-            "mcp.mcp_port": 18765,
-            "mcp.host": "localhost",
-            "mcp.use_ssl": False,
-            "mcp.ssl_cert": "",
-            "mcp.ssl_key": "",
-        }.get(k),
-    )
+    monkeypatch.setattr(mcp_mod, "get_config", lambda k: {"mcp.mcp_port": 18765, "mcp.host": "localhost", "mcp.use_ssl": False, "mcp.ssl_cert": "", "mcp.ssl_key": ""}.get(k))
     services.events = None
 
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
@@ -140,7 +130,6 @@ def test_start_server_stashes_last_start_error(monkeypatch):
     assert mod._start_failure_reportable() is False
 
 
-
 def test_mcp_module_registers_health_route(monkeypatch):
     """McpModule.initialize() registers the /health route on an HttpRouteRegistry."""
     from unittest.mock import MagicMock
@@ -154,12 +143,7 @@ def test_mcp_module_registers_health_route(monkeypatch):
     monkeypatch.setattr(mcp_mod, "_current_module", None)
 
     services = MagicMock()
-    services.config.proxy_for.return_value = {
-        "mcp_enabled": False,
-        "mcp_port": 18765,
-        "host": "127.0.0.1",
-        "use_ssl": False,
-    }
+    services.config.proxy_for.return_value = {"mcp_enabled": False, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False}
     services.events = MagicMock()
     services.get.side_effect = lambda name: getattr(services, name, None)
 
@@ -250,11 +234,7 @@ def test_mcp_port_only_change_rebinds_running_server(monkeypatch):
     """Settings port-only save emits key=mcp.mcp_port, not bulk \"\"."""
     old = _Listener(18765)
     old.running = True
-    mod, cfg, created, dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, cfg, created, dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     mod._on_config_changed(key="mcp.mcp_port", value=19000)
     assert old.stop_count == 1
     assert old.is_running() is False
@@ -271,18 +251,7 @@ def test_mcp_port_change_in_bulk_save_rebinds_running_server(monkeypatch):
     """Settings OK that changes the port plus other keys emits key=\"\"."""
     old = _Listener(18765)
     old.running = True
-    mod, _cfg, created, dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {
-            "mcp_enabled": True,
-            "mcp_port": 20000,
-            "host": "127.0.0.1",
-            "use_ssl": False,
-            "tunnel_enabled": True,
-            "tunnel_provider": "cloudflare",
-        },
-    )
+    mod, _cfg, created, dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 20000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": True, "tunnel_provider": "cloudflare"})
     mod._on_config_changed(key="", keys=("mcp.mcp_port", "mcp.tunnel_provider"))
     assert old.stop_count == 1
     assert len(created) == 1
@@ -294,11 +263,7 @@ def test_mcp_port_change_in_bulk_save_rebinds_running_server(monkeypatch):
 def test_mcp_port_unchanged_does_not_restart_listener(monkeypatch):
     old = _Listener(18765)
     old.running = True
-    mod, _cfg, created, _dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, created, _dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     mod._on_config_changed(key="mcp.mcp_port", value=18765)
     assert old.stop_count == 0
     assert old.is_running()
@@ -308,11 +273,7 @@ def test_mcp_port_unchanged_does_not_restart_listener(monkeypatch):
 def test_unrelated_config_key_does_not_rebind_mcp_port(monkeypatch):
     old = _Listener(18765)
     old.running = True
-    mod, _cfg, created, _dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, created, _dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     # Port in config already differs, but this key is not a lifecycle key.
     mod._on_config_changed(key="mcp.host", value="127.0.0.1")
     mod._on_config_changed(key="chatbot.max_tool_rounds", value=15)
@@ -322,11 +283,7 @@ def test_unrelated_config_key_does_not_rebind_mcp_port(monkeypatch):
 
 
 def test_mcp_port_change_while_disabled_does_not_start(monkeypatch):
-    mod, _cfg, created, dialogs = _module_with_listener(
-        monkeypatch,
-        None,
-        {"mcp_enabled": False, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, created, dialogs = _module_with_listener(monkeypatch, None, {"mcp_enabled": False, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     mod._on_config_changed(key="mcp.mcp_port", value=19000)
     assert created == []
     assert dialogs == []
@@ -335,11 +292,7 @@ def test_mcp_port_change_while_disabled_does_not_start(monkeypatch):
 
 
 def test_mcp_port_change_starts_when_enabled_but_stopped(monkeypatch):
-    mod, _cfg, created, dialogs = _module_with_listener(
-        monkeypatch,
-        None,
-        {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, created, dialogs = _module_with_listener(monkeypatch, None, {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     mod._on_config_changed(key="mcp.mcp_port", value=19000)
     assert len(created) == 1
     assert created[0].port == 19000
@@ -351,12 +304,7 @@ def test_mcp_port_rebind_failure_stops_old_listener_and_reports(monkeypatch):
     old = _Listener(18765)
     old.running = True
     boom = OSError(98, "Address already in use")
-    mod, _cfg, created, dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-        fail_start=boom,
-    )
+    mod, _cfg, created, dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 19000, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False}, fail_start=boom)
     mod._on_config_changed(key="mcp.mcp_port", value=19000, ctx="settings-ctx")
     assert old.stop_count == 1
     assert old.is_running() is False
@@ -489,11 +437,7 @@ def test_tool_exposure_mode_change_advances_catalog_without_rebind(monkeypatch):
 
     old = _Listener(18765)
     old.running = True
-    mod, _cfg, created, _dialogs = _module_with_listener(
-        monkeypatch,
-        old,
-        {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, created, _dialogs = _module_with_listener(monkeypatch, old, {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     mcp_session.reset_tool_catalog_for_tests()
     try:
         assert mcp_session.tool_catalog_generation() == 0
@@ -514,11 +458,7 @@ def test_tool_exposure_mode_change_advances_catalog_without_rebind(monkeypatch):
 def test_start_server_emits_events_after_assign_and_outside_lock(monkeypatch):
     import plugin.mcp_server as mcp_mod
 
-    mod, _cfg, _created, _dialogs = _module_with_listener(
-        monkeypatch,
-        None,
-        {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False},
-    )
+    mod, _cfg, _created, _dialogs = _module_with_listener(monkeypatch, None, {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": False})
     seen: list[tuple[str, bool, bool]] = []
 
     def _on_emit(event: str, **_kwargs):
@@ -529,18 +469,11 @@ def test_start_server_emits_events_after_assign_and_outside_lock(monkeypatch):
 
     mod._services.events.emit.side_effect = _on_emit
     assert mod._start_server(mod._services) is True
-    assert seen == [
-        ("http:server_started", True, True),
-        ("menu:update", True, True),
-    ]
+    assert seen == [("http:server_started", True, True), ("menu:update", True, True)]
 
 
 def test_on_config_changed_enable_syncs_tunnel_once(monkeypatch):
-    mod, _cfg, _created, _dialogs = _module_with_listener(
-        monkeypatch,
-        None,
-        {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": True},
-    )
+    mod, _cfg, _created, _dialogs = _module_with_listener(monkeypatch, None, {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": True})
     sync_calls = 0
 
     def _count_sync():
@@ -553,12 +486,7 @@ def test_on_config_changed_enable_syncs_tunnel_once(monkeypatch):
 
 
 def test_on_config_changed_failed_enable_still_syncs_tunnel_to_stop(monkeypatch):
-    mod, _cfg, _created, _dialogs = _module_with_listener(
-        monkeypatch,
-        None,
-        {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": True},
-        fail_start=OSError(errno.EADDRINUSE, "Address already in use"),
-    )
+    mod, _cfg, _created, _dialogs = _module_with_listener(monkeypatch, None, {"mcp_enabled": True, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False, "tunnel_enabled": True}, fail_start=OSError(errno.EADDRINUSE, "Address already in use"))
     sync_calls = 0
 
     def _count_sync():

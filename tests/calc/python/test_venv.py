@@ -49,10 +49,7 @@ def test_execute_passes_data(mock_run):
     tool = RunVenvPythonScript()
     ctx = TestingFactory.create_context(doc_type="calc")
     packed = {"__wa_payload__": "calc_range", "shape": [1, 1], "data": [[10]]}
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", return_value=(packed, None)),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", return_value=(packed, None)):
         out = tool.execute(ctx, code="result = float(np.sum(data))")
     assert out["status"] == "ok"
     mock_run.assert_called_once()
@@ -111,10 +108,7 @@ def test_execute_pins_ctx_doc_for_script_tools(mock_run):
     mock_run.return_value = {"status": "ok", "result": 1}
     tool = RunVenvPythonScript()
     ctx = TestingFactory.create_context(doc_type="draw")
-    with (
-        patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck") as mock_pin,
-        patch("plugin.calc.python.venv.release_script_document") as mock_release,
-    ):
+    with patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck") as mock_pin, patch("plugin.calc.python.venv.release_script_document") as mock_release:
         out = tool.execute(ctx, code="import writeragent as wa")
     assert out["status"] == "ok"
     mock_pin.assert_called_once_with(ctx.doc)
@@ -128,11 +122,7 @@ def test_execute_releases_doc_pin_when_script_raises(mock_run):
     mock_run.side_effect = RuntimeError("worker down")
     tool = RunVenvPythonScript()
     ctx = TestingFactory.create_context(doc_type="draw")
-    with (
-        patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck"),
-        patch("plugin.calc.python.venv.release_script_document") as mock_release,
-        pytest.raises(RuntimeError, match="worker down"),
-    ):
+    with patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck"), patch("plugin.calc.python.venv.release_script_document") as mock_release, pytest.raises(RuntimeError, match="worker down"):
         tool.execute(ctx, code="import writeragent as wa")
     mock_release.assert_called_once_with("doc:deck")
 
@@ -161,10 +151,7 @@ def test_strip_image_payloads():
 def test_execute_data_resolution_error_has_tool_error_code():
     tool = RunVenvPythonScript()
     ctx = TestingFactory.create_context(doc_type="calc")
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", return_value=(None, "no such sheet")),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", return_value=(None, "no such sheet")):
         out = tool.execute(ctx, code="result = 1", data_range="Nope.A1")
     assert out["status"] == "error"
     assert out["code"] == "DATA_RESOLUTION_ERROR"

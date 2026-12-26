@@ -17,15 +17,7 @@ from plugin.writer import format_preserving_replace, review_authors
 from plugin.writer.apply_document_content import FOLDED_EDIT_NOTE, ApplyDocumentContent
 from plugin.writer.edit_review import EditReviewSession
 from plugin.writer.inline_review import ResolveStatus, resolve_agent_change
-from tests.writer.doc_builders import (
-    body_paragraphs,
-    body_texts,
-    find_first,
-    list_redlines,
-    reject_all_changes,
-    reset_body,
-    review_mode,
-)
+from tests.writer.doc_builders import body_paragraphs, body_texts, find_first, list_redlines, reject_all_changes, reset_body, review_mode
 
 
 @native_test
@@ -101,9 +93,7 @@ def test_edit_inside_own_pending_paragraph_rejects_to_original_styles_uno(ctx: A
     original = _styles(doc)
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("record"):
-        first = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Heading Title", content="<p>Inserted clause text.</p>", position="before"
-        )
+        first = ApplyDocumentContent().execute(tctx, target="search", old_content="Heading Title", content="<p>Inserted clause text.</p>", position="before")
         assert first.get("status") == "ok", first
         second = ApplyDocumentContent().execute(tctx, target="search", old_content="clause", content="section")
         assert second.get("status") == "ok", second
@@ -120,22 +110,15 @@ def test_clear_own_pending_list_item_rejects_into_original_list_uno(ctx: Any, do
     """Emptying a list item the agent inserted earlier leaves the original item in its own list on Reject All."""
     reset_body(doc, ctx, "Start.")
     tctx = native_writer_tool_context(doc, ctx)
-    seeded = ApplyDocumentContent().execute(
-        tctx, target="full_document", content="<ol><li>Apple</li><li>Banana</li><li>Cherry</li><li>Damson</li></ol>"
-    )
+    seeded = ApplyDocumentContent().execute(tctx, target="full_document", content="<ol><li>Apple</li><li>Banana</li><li>Cherry</li><li>Damson</li></ol>")
     assert seeded.get("status") == "ok", seeded
 
     def lists() -> list[tuple[str, str, str]]:
-        return [
-            (p.getString(), str(p.getPropertyValue("ListId")), str(p.getPropertyValue("ListLabelString")))
-            for p in body_paragraphs(doc.getText())
-        ]
+        return [(p.getString(), str(p.getPropertyValue("ListId")), str(p.getPropertyValue("ListLabelString"))) for p in body_paragraphs(doc.getText())]
 
     original = lists()
     with review_mode("record"):
-        first = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Banana", content=["<ol><li>B-one</li><li>B-two</li></ol>"]
-        )
+        first = ApplyDocumentContent().execute(tctx, target="search", old_content="Banana", content=["<ol><li>B-one</li><li>B-two</li></ol>"])
         assert first.get("status") == "ok", first
         second = ApplyDocumentContent().execute(tctx, target="search", old_content="B-two", content="")
         assert second.get("status") == "ok", second
@@ -150,16 +133,11 @@ def test_replace_inside_own_pending_insertion_registers_no_change_uno(ctx: Any, 
     nothing to report instead of a Delete-only change whose outcome reads wrong either way."""
     reset_body(doc, ctx, "Beta two.")
     with review_mode("record"):
-        first = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search", old_content="two", content=" inserted agent words", position="after",
-        )
+        first = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="two", content=" inserted agent words", position="after")
         assert first.get("status") == "ok", first
         session = EditReviewSession(doc, ctx, enabled=True)
         with session:
-            session.record_mutation(
-                lambda: format_preserving_replace.replace_preserving_format(doc, find_first(doc, "agent"), "AGENT", in_undo_context=True)
-            )
+            session.record_mutation(lambda: format_preserving_replace.replace_preserving_format(doc, find_first(doc, "agent"), "AGENT", in_undo_context=True))
     assert session.changes == []
     assert "Beta two inserted AGENT words." in body_texts(doc.getText())
     reject_all_changes(doc, ctx)
@@ -174,9 +152,7 @@ def test_replace_last_word_of_own_pending_insertion_stays_rejectable_uno(ctx: An
     reset_body(doc, ctx, "Beta two.")
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("record"):
-        first = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="two", content=" inserted agent words", position="after"
-        )
+        first = ApplyDocumentContent().execute(tctx, target="search", old_content="two", content=" inserted agent words", position="after")
         assert first.get("status") == "ok", first
         tokens = {r["RedlineComment"] for r in list_redlines(doc)}
         second = ApplyDocumentContent().execute(tctx, target="search", old_content="words", content="terms")
@@ -205,9 +181,7 @@ def test_markup_replace_of_first_word_in_own_pending_paragraph_strikes_it_uno(ct
         reset_body(doc, ctx, "Intro.", "Heading Title", "Body text.")
         find_first(doc, "Heading Title").setPropertyValue("ParaStyleName", "Heading 1")
         with review_mode("record"):
-            first = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Heading Title", content="<p>Inserted clause text.</p>", position="before"
-            )
+            first = ApplyDocumentContent().execute(tctx, target="search", old_content="Heading Title", content="<p>Inserted clause text.</p>", position="before")
             assert first.get("status") == "ok", first
             tokens = {r["RedlineComment"] for r in list_redlines(doc)}
             second = ApplyDocumentContent().execute(tctx, target="search", old_content="Inserted", content="<b>Opening</b>")

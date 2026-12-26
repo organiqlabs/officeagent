@@ -63,13 +63,7 @@ def _find_function_level_uno_imports(base: Path, pattern: str = "*.py") -> tuple
     return css_found, mod_found
 
 
-def _visit(
-    node: ast.AST,
-    rel: str,
-    scope: list[tuple[str, bool]],
-    css_found: set[str],
-    mod_found: set[str],
-) -> None:
+def _visit(node: ast.AST, rel: str, scope: list[tuple[str, bool]], css_found: set[str], mod_found: set[str]) -> None:
     for child in ast.iter_child_nodes(node):
         if isinstance(child, ast.ClassDef):
             _visit(child, rel, [*scope, (child.name, False)], css_found, mod_found)
@@ -98,25 +92,12 @@ def test_uno_tests_css_imports_at_module_top() -> None:
     assert css_found == set()
 
 
-def _find_bare_close(
-    node: ast.AST,
-    rel: str,
-    scope: list[str],
-    found: list[str],
-) -> None:
+def _find_bare_close(node: ast.AST, rel: str, scope: list[str], found: list[str]) -> None:
     for child in ast.iter_child_nodes(node):
         if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             _find_bare_close(child, rel, [*scope, child.name], found)
         else:
-            if (
-                isinstance(child, ast.Call)
-                and isinstance(child.func, ast.Attribute)
-                and child.func.attr == "close"
-                and len(child.args) == 1
-                and not child.keywords
-                and isinstance(child.args[0], ast.Constant)
-                and child.args[0].value is True
-            ):
+            if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute) and child.func.attr == "close" and len(child.args) == 1 and not child.keywords and isinstance(child.args[0], ast.Constant) and child.args[0].value is True:
                 qual = f"{rel}::{'.'.join(scope)}" if scope else rel
                 if qual not in ALLOWED_BARE_CLOSE:
                     found.append(f"{rel}:{child.lineno}")

@@ -22,9 +22,7 @@ def _make_send_listener():
     send.rich_text_widget = MagicMock()
     send.queue_executor = MagicMock()
     send.queue_executor.is_current.side_effect = lambda: main.is_current()
-    send.queue_executor.post_or_run.side_effect = (
-        lambda fn, *a, **k: MainThread.post_or_run(send.queue_executor, fn, *a, **k)
-    )
+    send.queue_executor.post_or_run.side_effect = lambda fn, *a, **k: MainThread.post_or_run(send.queue_executor, fn, *a, **k)
     send.session.messages = []
     begin_send_turn(send)
     return send
@@ -33,10 +31,7 @@ def _make_send_listener():
 class TestRichAppendResponse:
     def test_chunk_updates_the_message_list_then_paints(self):
         send = _make_send_listener()
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
             send._append_response("<p>Report</p>", role="assistant")
 
         assert send.session.messages[-1]["content"] == "Report"
@@ -46,25 +41,17 @@ class TestRichAppendResponse:
     def test_second_chunk_grows_the_open_row(self):
         send = _make_send_listener()
         send.session.messages.append({"role": "assistant", "content": "Hello", "_open_transcript": True})
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
             send._append_response(" world", role="assistant")
 
-        assert send.session.messages == [
-            {"role": "assistant", "content": "Hello world", "_open_transcript": True},
-        ]
+        assert send.session.messages == [{"role": "assistant", "content": "Hello world", "_open_transcript": True}]
         send.rich_text_widget.stream_session.assert_called_once_with(send.session)
 
     def test_bare_ai_chunk_reaches_the_session(self):
         """A 250 ms batch of just " AI" is model text, not the legacy label."""
         send = _make_send_listener()
         send.session.messages.append({"role": "assistant", "content": "Ask the", "_open_transcript": True})
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
             send._append_response(" AI", role="assistant")
 
         assert send.session.messages[-1]["content"] == "Ask the AI"
@@ -72,10 +59,7 @@ class TestRichAppendResponse:
 
     def test_main_thread_calls_widget_directly(self):
         send = _make_send_listener()
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
             send._append_response("search step", role="assistant")
 
         send.queue_executor.post.assert_not_called()
@@ -92,10 +76,7 @@ class TestRichAppendResponse:
 
     def test_background_task_name_posts_even_when_current(self):
         send = _make_send_listener()
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value="record-hold"),
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value="record-hold"):
             send._append_response("search step", role="assistant")
 
         send.queue_executor.post.assert_called_once()

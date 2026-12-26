@@ -120,13 +120,7 @@ class TestBatchingStreamQueueTimerRace:
     ``is_first=True`` and reset the burst deadline.
     """
 
-    @pytest.mark.parametrize(
-        ("kind", "payload"),
-        [
-            pytest.param(StreamQueueKind.CHUNK, "x", id="chunk"),
-            pytest.param(StreamQueueKind.THINKING, "t", id="thinking"),
-        ],
-    )
+    @pytest.mark.parametrize(("kind", "payload"), [pytest.param(StreamQueueKind.CHUNK, "x", id="chunk"), pytest.param(StreamQueueKind.THINKING, "t", id="thinking")])
     def test_timer_armed_exactly_once_for_concurrent_producers(self, kind: StreamQueueKind, payload: str) -> None:
         # Two threads simultaneously put the first item into an empty batcher.
         # A second _schedule_timer must not cancel and replace the timer, which
@@ -159,10 +153,7 @@ class TestBatchingStreamQueueTimerRace:
         # Flush to clean up the timer thread
         batcher.flush()
 
-        assert len(timer_calls) == 1, (
-            f"arm was called {len(timer_calls)} times on {kind.name} path; expected exactly 1. "
-            "The timer deadline was reset by a concurrent producer."
-        )
+        assert len(timer_calls) == 1, f"arm was called {len(timer_calls)} times on {kind.name} path; expected exactly 1. The timer deadline was reset by a concurrent producer."
 
 
 def test_emit_pending_join_error_does_not_duplicate_earlier_run():

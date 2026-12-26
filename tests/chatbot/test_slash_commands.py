@@ -159,11 +159,7 @@ def test_record_slash_lru_uses_existing_config_helper():
 
 
 def test_run_mock_echoes_and_records_lru():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru") as record:
         assert run_slash_command(_cmd("mock-alpha"), host) is SlashResult.HANDLED
     record.assert_called_once_with("mock-alpha")
@@ -175,12 +171,7 @@ def test_run_mock_echoes_and_records_lru():
 
 
 def test_run_help_prints_static_list():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-        cached_doc_type=None,
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock(), cached_doc_type=None)
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("help"), host) is SlashResult.HANDLED
     body = host.append_output.call_args[0][0]
@@ -189,11 +180,7 @@ def test_run_help_prints_static_list():
 
 
 def test_run_clear_calls_existing_clear_listener():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        clear_chat=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), clear_chat=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("clear"), host) is SlashResult.HANDLED
     host.clear_ask.assert_called_once()
@@ -201,11 +188,7 @@ def test_run_clear_calls_existing_clear_listener():
 
 
 def test_run_stop_uses_stop_button_and_clears_ask():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        stop_in_flight=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), stop_in_flight=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("stop"), host) is SlashResult.HANDLED
     host.stop_in_flight.assert_called_once()
@@ -213,12 +196,7 @@ def test_run_stop_uses_stop_button_and_clears_ask():
 
 
 def test_set_config_raising_still_runs_help():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-        cached_doc_type=None,
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock(), cached_doc_type=None)
     with patch("plugin.framework.model_lru.save", side_effect=OSError("write failed")):
         assert run_slash_command(_cmd("help"), host) is SlashResult.HANDLED
     host.append_output.assert_called_once()
@@ -260,10 +238,7 @@ def test_run_stop_during_inline_approval_opens_change_dialog_and_clears_ask():
     from plugin.framework.i18n import _
 
     stop_model = SimpleNamespace(Label=_("Change"), Enabled=True)
-    events_mock = SimpleNamespace(
-        open_web_search_change_dialog=MagicMock(),
-        finish_inline_web_approval=MagicMock(),
-    )
+    events_mock = SimpleNamespace(open_web_search_change_dialog=MagicMock(), finish_inline_web_approval=MagicMock())
     host = SimpleNamespace(
         slash_popup=None,
         query_control=SimpleNamespace(text="keep me"),
@@ -357,10 +332,7 @@ def test_build_slash_answer_explain_writer_adds_selection_block():
     model = MagicMock()
     with patch("plugin.chatbot.slash_commands.get_document_type", return_value=DocumentType.WRITER):
         with patch("plugin.chatbot.slash_commands._writer_has_selection", return_value=True):
-            with patch(
-                "plugin.chatbot.slash_commands._writer_selection_explain_block",
-                return_value="Selected text:\nHello world",
-            ):
+            with patch("plugin.chatbot.slash_commands._writer_selection_explain_block", return_value="Selected text:\nHello world"):
                 text = build_slash_answer_query(explain, "", model)
     assert "Selected text:" in text
     assert "Hello world" in text
@@ -385,11 +357,7 @@ def test_try_dispatch_undo_before_send_busy():
 
     undo = next(c for c in SLASH_COMMANDS if c.name == "undo")
     send = SimpleNamespace(is_busy=False)
-    host = SimpleNamespace(
-        query_control=MagicMock(),
-        sidebar_state=SimpleNamespace(send=send),
-        slash_document_model=lambda: None,
-    )
+    host = SimpleNamespace(query_control=MagicMock(), sidebar_state=SimpleNamespace(send=send), slash_document_model=lambda: None)
     host.query_control.getModel.return_value = True
     with patch("plugin.chatbot.slash_commands._peek_slash_from_ask", return_value=(undo, "")):
         with patch("plugin.chatbot.slash_commands.run_slash_command", return_value=SlashResult.HANDLED) as run_cmd:
@@ -402,11 +370,7 @@ def test_try_dispatch_remember_while_busy():
 
     remember = next(c for c in SLASH_COMMANDS if c.name == "remember")
     send = SimpleNamespace(is_busy=True)
-    host = SimpleNamespace(
-        query_control=MagicMock(),
-        sidebar_state=SimpleNamespace(send=send),
-        slash_document_model=lambda: None,
-    )
+    host = SimpleNamespace(query_control=MagicMock(), sidebar_state=SimpleNamespace(send=send), slash_document_model=lambda: None)
     with patch("plugin.chatbot.slash_commands._peek_slash_from_ask", return_value=(remember, "Denali")):
         with patch("plugin.chatbot.slash_commands.run_slash_command", return_value=SlashResult.HANDLED) as run_cmd:
             assert try_dispatch_slash_on_send_click(host) is True
@@ -418,11 +382,7 @@ def test_try_dispatch_refuses_undo_while_busy():
 
     undo = next(c for c in SLASH_COMMANDS if c.name == "undo")
     send = SimpleNamespace(is_busy=True)
-    host = SimpleNamespace(
-        query_control=MagicMock(),
-        sidebar_state=SimpleNamespace(send=send),
-        slash_document_model=lambda: None,
-    )
+    host = SimpleNamespace(query_control=MagicMock(), sidebar_state=SimpleNamespace(send=send), slash_document_model=lambda: None)
     with patch("plugin.chatbot.slash_commands._peek_slash_from_ask", return_value=(undo, "")):
         with patch("plugin.chatbot.slash_commands.run_slash_command") as run_cmd:
             assert try_dispatch_slash_on_send_click(host) is False
@@ -430,12 +390,7 @@ def test_try_dispatch_refuses_undo_while_busy():
 
 
 def test_run_rewrite_passes_instruction_text():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        slash_document_model=lambda: object(),
-        slash_run_rewrite=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), slash_document_model=lambda: object(), slash_run_rewrite=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("proofread"), host) is SlashResult.HANDLED
     instruction = host.slash_run_rewrite.call_args[0][0]
@@ -443,11 +398,7 @@ def test_run_rewrite_passes_instruction_text():
 
 
 def test_run_answer_returns_continue_for_send():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        slash_document_model=lambda: object(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), slash_document_model=lambda: object())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("summarize"), host, "budget") is SlashResult.CONTINUE_SEND
 
@@ -466,10 +417,7 @@ def test_effective_slash_run_for_send_turn_commands():
 
 def test_slash_continues_send_proofread_without_host_is_false():
     proofread = next(c for c in SLASH_COMMANDS if c.name == "proofread")
-    host = SimpleNamespace(
-        slash_document_model=lambda: object(),
-        sidebar_state=SimpleNamespace(send=SimpleNamespace(is_busy=False)),
-    )
+    host = SimpleNamespace(slash_document_model=lambda: object(), sidebar_state=SimpleNamespace(send=SimpleNamespace(is_busy=False)))
     assert slash_continues_send(proofread, host) is False
 
 
@@ -484,12 +432,7 @@ def test_run_translate_writer_no_selection_continues_send():
     from plugin.framework.doc_type import DocumentType
 
     model = MagicMock()
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        slash_document_model=lambda: model,
-        slash_run_rewrite=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), slash_document_model=lambda: model, slash_run_rewrite=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         with patch("plugin.chatbot.slash_commands._writer_has_selection", return_value=False):
             with patch("plugin.chatbot.slash_commands.get_document_type", return_value=DocumentType.WRITER):
@@ -498,11 +441,7 @@ def test_run_translate_writer_no_selection_continues_send():
 
 
 def test_slash_compact_returns_continue_for_send():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        slash_document_model=lambda: None,
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), slash_document_model=lambda: None)
     with patch("plugin.chatbot.slash_commands.record_slash_lru") as record_lru:
         assert run_slash_command(_cmd("compact"), host, "budget") is SlashResult.CONTINUE_SEND
     record_lru.assert_not_called()
@@ -537,13 +476,7 @@ def test_slash_compact_sync_passes_tool_schema_list():
                 with patch("plugin.framework.llm_lanes.llm_request_lane"):
                     from plugin.chatbot.slash_commands import run_slash_compact_sync
 
-                    run_slash_compact_sync(
-                        focus="",
-                        session=session,
-                        cancel=cancel,
-                        client=client,
-                        tools=schema_list,
-                    )
+                    run_slash_compact_sync(focus="", session=session, cancel=cancel, client=client, tools=schema_list)
     assert compact_mod.call_args.kwargs.get("cancel") is cancel
     assert compact_mod.call_args.kwargs.get("tools") == schema_list
 
@@ -574,13 +507,7 @@ def test_slash_compact_lane_status_callback_is_lane_safe() -> None:
             compact_mod.return_value = MagicMock(compacted=True, reason="ok")
             with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=4096):
                 with patch("plugin.framework.llm_lanes.llm_request_lane", fake_lane):
-                    run_slash_compact_sync(
-                        focus="",
-                        session=session,
-                        cancel=cancel,
-                        client=client,
-                        tools=[],
-                    )
+                    run_slash_compact_sync(focus="", session=session, cancel=cancel, client=client, tools=[])
 
     assert len(saved_callback) == 1
     assert_lane_callback_safe(saved_callback[0], "lane-probe")
@@ -621,10 +548,7 @@ def test_run_slash_compact_resolves_document_on_main_thread_only():
                 with patch("plugin.chatbot.compaction.compact_session") as compact_mod:
                     compact_mod.return_value = MagicMock(compacted=True, reason="ok")
                     with patch("plugin.app.get_tools", return_value=registry):
-                        with patch(
-                            "plugin.framework.client.model_fetcher.resolve_context_window",
-                            return_value=4096,
-                        ):
+                        with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=4096):
                             with patch("plugin.framework.llm_lanes.llm_request_lane"):
                                 run_slash_compact(listener, "focus", cancel=cancel)
 
@@ -679,11 +603,7 @@ def test_run_slash_compact_stop_cancels_after_ui_thread_client():
     from plugin.framework.send_cancellation import SendCancellation, agent_session
 
     cancel = SendCancellation()
-    host = SimpleNamespace(
-        slash_document_model=MagicMock(return_value=object()),
-        cached_doc_type="writer",
-        cached_uno_services=None,
-    )
+    host = SimpleNamespace(slash_document_model=MagicMock(return_value=object()), cached_doc_type="writer", cached_uno_services=None)
     ctx = object()
     session = MagicMock()
     session.messages = [{"role": "user", "content": "hi"}]
@@ -704,18 +624,9 @@ def test_run_slash_compact_stop_cancels_after_ui_thread_client():
                         assert client is not None
                         cancel.cancel()
                         with patch("plugin.framework.config.get_config", return_value=True):
-                            with patch(
-                                "plugin.framework.client.model_fetcher.resolve_context_window",
-                                return_value=4096,
-                            ):
+                            with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=4096):
                                 with patch("plugin.framework.llm_lanes.llm_request_lane"):
-                                    line, outcome = run_slash_compact_sync(
-                                        focus="",
-                                        session=session,
-                                        cancel=cancel,
-                                        client=client,
-                                        tools=tools,
-                                    )
+                                    line, outcome = run_slash_compact_sync(focus="", session=session, cancel=cancel, client=client, tools=tools)
 
     assert stopped_clients
     assert "cancelled" in line.lower()
@@ -745,18 +656,11 @@ def test_compact_reads_key_on_worker(fake_keystore, stop_in_prompt: bool) -> Non
 
     fake_keystore.on_get = _on_get
 
-    host = SimpleNamespace(
-        slash_document_model=MagicMock(return_value=object()),
-        cached_doc_type="writer",
-        cached_uno_services=None,
-    )
+    host = SimpleNamespace(slash_document_model=MagicMock(return_value=object()), cached_doc_type="writer", cached_uno_services=None)
     session = MagicMock()
     session.messages = [{"role": "user", "content": "hi"}]
 
-    with (
-        patch("plugin.app.get_tools", return_value=MagicMock(get_schemas=MagicMock(return_value=[]))),
-        agent_session(cancel),
-    ):
+    with patch("plugin.app.get_tools", return_value=MagicMock(get_schemas=MagicMock(return_value=[]))), agent_session(cancel):
         client, tools = prepare_slash_compact_on_ui_thread(host, object())
     assert client is not None
     assert reads == []
@@ -764,13 +668,7 @@ def test_compact_reads_key_on_worker(fake_keystore, stop_in_prompt: bool) -> Non
     out: dict[str, str] = {}
 
     def _run() -> None:
-        out["line"], _outcome = run_slash_compact_sync(
-            focus="",
-            session=session,
-            cancel=cancel,
-            client=client,
-            tools=tools,
-        )
+        out["line"], _outcome = run_slash_compact_sync(focus="", session=session, cancel=cancel, client=client, tools=tools)
 
     real_get_config = fw_config.get_config
 
@@ -779,10 +677,7 @@ def test_compact_reads_key_on_worker(fake_keystore, stop_in_prompt: bool) -> Non
             return True
         return real_get_config(key)
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=_get_config),
-        patch("plugin.chatbot.compaction.compact_session") as mock_compact,
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=_get_config), patch("plugin.chatbot.compaction.compact_session") as mock_compact:
         t = threading.Thread(target=_run)
         t.start()
         t.join(timeout=5)
@@ -804,13 +699,7 @@ def test_run_slash_compact_sync_without_api_key_still_compacts():
     with patch("plugin.framework.config.get_config", return_value=True):
         with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=8192):
             with patch("plugin.chatbot.compaction.compact_session", return_value=compact_result):
-                line, outcome = run_slash_compact_sync(
-                    focus="",
-                    session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]),
-                    cancel=SendCancellation(),
-                    client=client,
-                    tools=[],
-                )
+                line, outcome = run_slash_compact_sync(focus="", session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]), cancel=SendCancellation(), client=client, tools=[])
     assert "Configure an API key" not in line
     assert "compacted" in line.lower()
     assert outcome == "ready"
@@ -818,13 +707,7 @@ def test_run_slash_compact_sync_without_api_key_still_compacts():
 
 @pytest.mark.parametrize(
     ("compact_result", "expected"),
-    [
-        (CompactResult(True, "ok", 10, 5), "ready"),
-        (CompactResult(False, "nothing_to_compact", 10, 10), "ready"),
-        (CompactResult(False, "no_window", 10, 10), "error"),
-        (CompactResult(False, "failed", 10, 20), "error"),
-        (CompactResult(False, "aborted", 10, 10), "error"),
-    ],
+    [(CompactResult(True, "ok", 10, 5), "ready"), (CompactResult(False, "nothing_to_compact", 10, 10), "ready"), (CompactResult(False, "no_window", 10, 10), "error"), (CompactResult(False, "failed", 10, 20), "error"), (CompactResult(False, "aborted", 10, 10), "error")],
 )
 def test_run_slash_compact_sync_outcome_follows_result(compact_result, expected):
     from plugin.chatbot.slash_commands import run_slash_compact_sync
@@ -834,13 +717,7 @@ def test_run_slash_compact_sync_outcome_follows_result(compact_result, expected)
     with patch("plugin.framework.config.get_config", return_value=True):
         with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=8192):
             with patch("plugin.chatbot.compaction.compact_session", return_value=compact_result):
-                _line, outcome = run_slash_compact_sync(
-                    focus="",
-                    session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]),
-                    cancel=SendCancellation(),
-                    client=client,
-                    tools=[],
-                )
+                _line, outcome = run_slash_compact_sync(focus="", session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]), cancel=SendCancellation(), client=client, tools=[])
     assert outcome == expected
 
 
@@ -848,18 +725,10 @@ def test_run_slash_compact_sync_empty_api_key():
     from plugin.chatbot.slash_commands import run_slash_compact_sync
     from plugin.framework.send_cancellation import SendCancellation
 
-    client = SimpleNamespace(
-        config={"api_key": "", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"},
-    )
+    client = SimpleNamespace(config={"api_key": "", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"})
     with patch("plugin.framework.config.get_config", return_value=True):
         with patch("plugin.chatbot.compaction.compact_session") as compact_mod:
-            line, outcome = run_slash_compact_sync(
-                focus="",
-                session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]),
-                cancel=SendCancellation(),
-                client=client,
-                tools=[],
-            )
+            line, outcome = run_slash_compact_sync(focus="", session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]), cancel=SendCancellation(), client=client, tools=[])
     compact_mod.assert_not_called()
     assert "Configure an API key" in line
     assert "not available for this model" not in line
@@ -872,31 +741,11 @@ def test_run_slash_compact_sync_invalid_api_key_401():
     from plugin.chatbot.slash_commands import run_slash_compact_sync
     from plugin.framework.send_cancellation import SendCancellation
 
-    client = SimpleNamespace(
-        config={"api_key": "junk", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"},
-    )
+    client = SimpleNamespace(config={"api_key": "junk", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"})
     with patch("plugin.framework.config.get_config", return_value=True):
-        with patch(
-            "plugin.framework.client.model_fetcher.resolve_context_window",
-            return_value=8192,
-        ):
-            with patch(
-                "plugin.chatbot.compaction.compact_session",
-                side_effect=urllib.error.HTTPError(
-                    url="https://api.openai.com/v1/chat/completions",
-                    code=401,
-                    msg="Unauthorized",
-                    hdrs=None,
-                    fp=None,
-                ),
-            ):
-                line, outcome = run_slash_compact_sync(
-                    focus="",
-                    session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]),
-                    cancel=SendCancellation(),
-                    client=client,
-                    tools=[],
-                )
+        with patch("plugin.framework.client.model_fetcher.resolve_context_window", return_value=8192):
+            with patch("plugin.chatbot.compaction.compact_session", side_effect=urllib.error.HTTPError(url="https://api.openai.com/v1/chat/completions", code=401, msg="Unauthorized", hdrs=None, fp=None)):
+                line, outcome = run_slash_compact_sync(focus="", session=SimpleNamespace(messages=[{"role": "user", "content": "hi"}]), cancel=SendCancellation(), client=client, tools=[])
     assert "Invalid API Key" in line
     assert line.strip() != "Compaction failed."
     assert outcome == "error"
@@ -916,11 +765,7 @@ def test_run_remember_writes_user_md(tmp_path, monkeypatch):
         return store
 
     monkeypatch.setattr("plugin.chatbot.memory.MemoryStore", fake_store)
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("remember"), host, "British spelling") is SlashResult.HANDLED
     saved = json.loads(user_md.read_text(encoding="utf-8"))
@@ -942,11 +787,7 @@ def test_run_remember_migrates_prose_user_md(tmp_path, monkeypatch):
         return store
 
     monkeypatch.setattr("plugin.chatbot.memory.MemoryStore", fake_store)
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("remember"), host, "Denali") is SlashResult.HANDLED
     saved = json.loads(user_md.read_text(encoding="utf-8"))
@@ -993,11 +834,7 @@ def test_format_instruction_appends_optional_arg_cleanly():
 
 
 def test_missing_required_arg_prints_usage():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("tone"), host, "") is SlashResult.HANDLED
     assert "Usage:" in host.append_output.call_args[0][0]
@@ -1005,13 +842,7 @@ def test_missing_required_arg_prints_usage():
 
 
 def test_popup_accept_completes_draft_for_preset():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-        query_control=SimpleNamespace(),
-        dispatch=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock(), query_control=SimpleNamespace(), dispatch=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         with patch("plugin.chatbot.dialogs.set_control_text") as set_text:
             assert run_slash_command(_cmd("tone"), host, from_popup=True) is SlashResult.HANDLED
@@ -1057,13 +888,7 @@ def test_run_undo_refuses_while_in_flight():
 
 
 def test_popup_accept_runs_undo_immediately():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        append_output=MagicMock(),
-        slash_agent_edit_in_flight=lambda: False,
-        slash_document_model=lambda: None,
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), append_output=MagicMock(), slash_agent_edit_in_flight=lambda: False, slash_document_model=lambda: None)
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         with patch("plugin.doc.agent_undo.undo_last_agent_edit", return_value="There is no agent edit to undo."):
             assert run_slash_command(_cmd("undo"), host, from_popup=True) is SlashResult.HANDLED
@@ -1095,26 +920,13 @@ def test_format_slash_popup_item_omits_usage_hint():
 def test_slash_answer_send_keeps_typed_transcript_line():
     from plugin.chatbot.chat_session import session_history_items
 
-    session = SimpleNamespace(
-        messages=[
-            {
-                "role": "user",
-                "content": "Summarize the selected text, or the whole document if nothing is selected. in 400 words",
-                "_transcript_text": "/summarize in 400 words",
-            }
-        ],
-        history_notice="",
-    )
+    session = SimpleNamespace(messages=[{"role": "user", "content": "Summarize the selected text, or the whole document if nothing is selected. in 400 words", "_transcript_text": "/summarize in 400 words"}], history_notice="")
     items = session_history_items(session)
     assert items == [("user", "/summarize in 400 words")]
 
 
 def test_run_stop_from_popup_clears_partial_draft():
-    host = SimpleNamespace(
-        hide_popup=MagicMock(),
-        clear_ask=MagicMock(),
-        stop_in_flight=MagicMock(),
-    )
+    host = SimpleNamespace(hide_popup=MagicMock(), clear_ask=MagicMock(), stop_in_flight=MagicMock())
     with patch("plugin.chatbot.slash_commands.record_slash_lru"):
         assert run_slash_command(_cmd("stop"), host, from_popup=True) is SlashResult.HANDLED
     host.clear_ask.assert_called_once()
@@ -1151,14 +963,7 @@ def test_slash_local_messages_omitted_from_llm_view():
     from plugin.chatbot.compaction import messages_for_llm
     from plugin.chatbot.chat_session import SLASH_LOCAL
 
-    session = SimpleNamespace(
-        compaction=None,
-        messages=[
-            {"role": "system", "content": "sys"},
-            {"role": "user", "content": "hi"},
-            {"role": "assistant", "content": "help text", SLASH_LOCAL: True},
-        ],
-    )
+    session = SimpleNamespace(compaction=None, messages=[{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}, {"role": "assistant", "content": "help text", SLASH_LOCAL: True}])
     view = messages_for_llm(session)
     assert all(not m.get(SLASH_LOCAL) for m in view)
     assert len(view) == 2
@@ -1173,18 +978,8 @@ def test_slash_local_survives_next_user_message_in_session():
     assert any(m.get(SLASH_LOCAL) for m in session.messages)
 
 
-@pytest.mark.parametrize(
-    ("run", "requires_arg", "expected"),
-    [
-        (SlashRun.LOCAL, False, True),
-        (SlashRun.LOCAL, True, False),
-        (SlashRun.ANSWER, False, False),
-        (SlashRun.COMPACT, False, False),
-    ],
-)
-def test_popup_runs_now_only_for_local_commands_without_arg(
-    run: SlashRun, requires_arg: bool, expected: bool
-) -> None:
+@pytest.mark.parametrize(("run", "requires_arg", "expected"), [(SlashRun.LOCAL, False, True), (SlashRun.LOCAL, True, False), (SlashRun.ANSWER, False, False), (SlashRun.COMPACT, False, False)])
+def test_popup_runs_now_only_for_local_commands_without_arg(run: SlashRun, requires_arg: bool, expected: bool) -> None:
     cmd = SlashCommand("x", "d", run=run, requires_arg=requires_arg)
     assert slash_popup_runs_now(cmd) is expected
 
@@ -1269,17 +1064,7 @@ def test_display_name_follows_alias_and_usage_arg_is_translated(monkeypatch):
 
     help_cmd = next(cmd for cmd in SLASH_COMMANDS if cmd.name == "help")
     tone = next(cmd for cmd in SLASH_COMMANDS if cmd.name == "tone")
-    _use_catalog(
-        monkeypatch,
-        _Catalog(
-            {"help": "ヘルプ", "tone": "文体"},
-            {
-                "Print the command list": "コマンド一覧を表示",
-                "Rewrite the selection to match a described tone": "選択範囲を指定した文体に書き換える",
-                "<description>": "<説明>",
-            },
-        ),
-    )
+    _use_catalog(monkeypatch, _Catalog({"help": "ヘルプ", "tone": "文体"}, {"Print the command list": "コマンド一覧を表示", "Rewrite the selection to match a described tone": "選択範囲を指定した文体に書き換える", "<description>": "<説明>"}))
     assert format_slash_item(help_cmd) == "/ヘルプ — コマンド一覧を表示"
     assert format_slash_popup_item(tone).startswith("/文体 — ")
     assert "<説明>" in format_slash_item(tone)
@@ -1413,17 +1198,7 @@ def test_run_slash_compact_records_error_outcome_when_client_missing():
     from plugin.chatbot.tool_loop_actions import send_outcome_is_error
     from plugin.framework.send_cancellation import SendCancellation
 
-    listener = SimpleNamespace(
-        sidebar_state=SimpleNamespace(tool_loop=None),
-        session=MagicMock(),
-        ctx=object(),
-        _set_status=MagicMock(),
-        append_output=MagicMock(),
-        cached_doc_type="writer",
-        cached_uno_services=None,
-        slash_document_model=lambda: None,
-        _orphan_send_outcome=None,
-    )
+    listener = SimpleNamespace(sidebar_state=SimpleNamespace(tool_loop=None), session=MagicMock(), ctx=object(), _set_status=MagicMock(), append_output=MagicMock(), cached_doc_type="writer", cached_uno_services=None, slash_document_model=lambda: None, _orphan_send_outcome=None)
     with patch("plugin.chatbot.slash_commands.prepare_slash_compact_on_ui_thread", return_value=(None, [])):
         run_slash_compact(listener, "", cancel=SendCancellation())
     assert send_outcome_is_error(listener)

@@ -38,46 +38,24 @@ def test_structured_content_and_meta_rendering():
     assert render_call_result({"content": [{"type": "text", "text": "hello"}]}) == {"result": "hello"}
 
     # None structured falls back to text
-    assert render_call_result({"content": [{"type": "text", "text": "hello"}], "structuredContent": None}) == {
-        "result": "hello"
-    }
+    assert render_call_result({"content": [{"type": "text", "text": "hello"}], "structuredContent": None}) == {"result": "hello"}
 
     # Empty text plus structured promotes structuredContent to result
     assert render_call_result({"content": [], "structuredContent": {"a": 1}}) == {"result": '{"a": 1}'}
 
     # Vendor _meta passes, reserved _meta dropped, all-reserved omits _meta
-    res_vendor = render_call_result(
-        {
-            "content": [{"type": "text", "text": "ok"}],
-            "_meta": {"com.example/trace": "123", "modelcontextprotocol.org/token": "drop", "mcp.dev/y": "drop"},
-        }
-    )
+    res_vendor = render_call_result({"content": [{"type": "text", "text": "ok"}], "_meta": {"com.example/trace": "123", "modelcontextprotocol.org/token": "drop", "mcp.dev/y": "drop"}})
     assert res_vendor["_meta"] == {"com.example/trace": "123"}
 
-    res_all_reserved = render_call_result(
-        {
-            "content": [{"type": "text", "text": "ok"}],
-            "_meta": {"modelcontextprotocol.org/foo": 1, "mcp.dev/bar": 2},
-        }
-    )
+    res_all_reserved = render_call_result({"content": [{"type": "text", "text": "ok"}], "_meta": {"modelcontextprotocol.org/foo": 1, "mcp.dev/bar": 2}})
     assert "_meta" not in res_all_reserved
 
     # Dual-emit suppresses structuredContent
-    dual = render_call_result(
-        {
-            "content": [{"type": "text", "text": '{"b": 2, "a": 1}'}],
-            "structuredContent": {"a": 1, "b": 2},
-        }
-    )
+    dual = render_call_result({"content": [{"type": "text", "text": '{"b": 2, "a": 1}'}], "structuredContent": {"a": 1, "b": 2}})
     assert "structuredContent" not in dual
 
     # Summary plus data keeps structuredContent
-    summary = render_call_result(
-        {
-            "content": [{"type": "text", "text": "Found 2 items."}],
-            "structuredContent": {"a": 1, "b": 2},
-        }
-    )
+    summary = render_call_result({"content": [{"type": "text", "text": "Found 2 items."}], "structuredContent": {"a": 1, "b": 2}})
     assert summary["result"] == "Found 2 items."
     assert summary["structuredContent"] == {"a": 1, "b": 2}
 
@@ -165,11 +143,11 @@ def test_sanitize_error_redacts_credentials():
 
 
 def test_strip_unicode_tags_and_bidi():
-    scotland_flag = "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F"
-    smuggled = "\U000E0069\U000E0067\U000E006E"
+    scotland_flag = "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"
+    smuggled = "\U000e0069\U000e0067\U000e006e"
     assert strip_unicode_tags(f"hi {scotland_flag} {smuggled}!") == f"hi {scotland_flag} !"
-    assert strip_tool_metadata_text("a\u202eb\u2066c\U000E0041") == "abc"
-    assert strip_unicode_tags_deep({"k\U000E0041": ["v\U000E0042", 1]}) == {"k": ["v", 1]}
+    assert strip_tool_metadata_text("a\u202eb\u2066c\U000e0041") == "abc"
+    assert strip_unicode_tags_deep({"k\U000e0041": ["v\U000e0042", 1]}) == {"k": ["v", 1]}
 
 
 def test_name_filters():
@@ -196,10 +174,7 @@ def test_strip_bearer_prefix():
 
 
 def test_unresolved_env_refs():
-    assert unresolved_env_refs({"url": "https://${HOST}/mcp", "headers": {"Authorization": "Bearer ${env:TOKEN}"}}) == [
-        "HOST",
-        "env:TOKEN",
-    ]
+    assert unresolved_env_refs({"url": "https://${HOST}/mcp", "headers": {"Authorization": "Bearer ${env:TOKEN}"}}) == ["HOST", "env:TOKEN"]
 
 
 def test_format_approval_arguments():
@@ -246,23 +221,11 @@ def test_restore_masked_puts_real_values_back_only_where_unchanged():
     from plugin.framework.logging import redact_sensitive_payload_for_log
     from plugin.mcp_client.client_helpers import restore_masked
 
-    original = {
-        "apiKey": "real-key",
-        "nested": {"password": "real-pw", "keep": "x"},
-        "items": [{"token": "t-1"}, {"token": "t-2"}],
-    }
+    original = {"apiKey": "real-key", "nested": {"password": "real-pw", "keep": "x"}, "items": [{"token": "t-1"}, {"token": "t-2"}]}
     shown = redact_sensitive_payload_for_log(original)
-    edited = {
-        "apiKey": "<redacted>",
-        "nested": {"password": "user-new-pw", "keep": "y"},
-        "items": [{"token": "<redacted>"}, {"token": "user-t-2"}],
-    }
+    edited = {"apiKey": "<redacted>", "nested": {"password": "user-new-pw", "keep": "y"}, "items": [{"token": "<redacted>"}, {"token": "user-t-2"}]}
     restored = restore_masked(edited, original, shown)
-    assert restored == {
-        "apiKey": "real-key",
-        "nested": {"password": "user-new-pw", "keep": "y"},
-        "items": [{"token": "t-1"}, {"token": "user-t-2"}],
-    }
+    assert restored == {"apiKey": "real-key", "nested": {"password": "user-new-pw", "keep": "y"}, "items": [{"token": "t-1"}, {"token": "user-t-2"}]}
 
 
 def test_secret_spellings_cover_escaped_forms():

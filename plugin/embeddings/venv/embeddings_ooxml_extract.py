@@ -7,6 +7,7 @@
 Requires pip packages in the embeddings venv: python-docx, openpyxl, xlrd (see
 ``EMBEDDINGS_VENV_PIP_INSTALL``). PDF is intentionally out of scope.
 """
+
 from __future__ import annotations
 
 import csv
@@ -22,14 +23,7 @@ import defusedxml.ElementTree as ET
 
 log = logging.getLogger(__name__)
 
-__all__ = [
-    "extract_csv_rows",
-    "extract_docx_paragraphs",
-    "extract_plaintext_paragraphs",
-    "extract_pptx_passages",
-    "extract_rtf_paragraphs",
-    "extract_spreadsheet_rows",
-]
+__all__ = ["extract_csv_rows", "extract_docx_paragraphs", "extract_plaintext_paragraphs", "extract_pptx_passages", "extract_rtf_paragraphs", "extract_spreadsheet_rows"]
 
 _DRAWML_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _PRESENTATIONML_NS = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
@@ -224,13 +218,12 @@ def extract_pptx_passages(path: str) -> list[str]:
                     slide_names.append(rid_to_slide[rid])
 
             if not slide_names:
+
                 def _slide_num(n: str) -> int:
-                    m = re.search(r'slide(\d+)\.xml$', n)
+                    m = re.search(r"slide(\d+)\.xml$", n)
                     return int(m.group(1)) if m else 999999
-                slide_names = sorted(
-                    (name for name in namelist if name.startswith("ppt/slides/slide") and name.endswith(".xml")),
-                    key=_slide_num
-                )
+
+                slide_names = sorted((name for name in namelist if name.startswith("ppt/slides/slide") and name.endswith(".xml")), key=_slide_num)
 
             for index, name in enumerate(slide_names, start=1):
                 body = _texts_from_ooxml_slide_xml(zf.read(name))

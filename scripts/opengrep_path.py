@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Resolve the Opengrep executable across local and upstream install layouts."""
+
 from __future__ import annotations
 
 import os
@@ -59,10 +60,7 @@ def _home_candidates(env: dict[str, str], *, is_windows: bool) -> list[Path]:
     candidates: list[Path] = []
     seen: set[Path] = set()
     for home in homes:
-        for directory in (
-            install_dir(home, is_windows=is_windows),
-            home / ".opengrep" / "cli" / "latest",
-        ):
+        for directory in (install_dir(home, is_windows=is_windows), home / ".opengrep" / "cli" / "latest"):
             for name in _executable_names(is_windows):
                 candidate = directory / name
                 if candidate not in seen:
@@ -71,21 +69,13 @@ def _home_candidates(env: dict[str, str], *, is_windows: bool) -> list[Path]:
     return candidates
 
 
-def resolve_opengrep(
-    *,
-    repo_root: str | Path | None = None,
-    env: dict[str, str] | None = None,
-    platform_name: str | None = None,
-) -> Path | None:
+def resolve_opengrep(*, repo_root: str | Path | None = None, env: dict[str, str] | None = None, platform_name: str | None = None) -> Path | None:
     """Return the best Opengrep executable path, if one is installed."""
     env = env or os.environ
     is_windows = _is_windows(platform_name, env)
     root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[1]
 
-    for candidate in (
-        _from_env(env, is_windows=is_windows),
-        _from_path(env, is_windows=is_windows),
-    ):
+    for candidate in (_from_env(env, is_windows=is_windows), _from_path(env, is_windows=is_windows)):
         if candidate is not None:
             return candidate
 

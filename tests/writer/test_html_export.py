@@ -6,12 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
-from plugin.writer.html_export import (
-    _apply_image_export_options,
-    _inject_header_field_attributes,
-    _range_to_content_via_temp_doc,
-    strip_embedded_image_data,
-)
+from plugin.writer.html_export import _apply_image_export_options, _inject_header_field_attributes, _range_to_content_via_temp_doc, strip_embedded_image_data
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
@@ -39,19 +34,7 @@ def _para(style: str):
     return element
 
 
-def _run_range_export(
-    elements=None,
-    *,
-    temp_doc=None,
-    has_style: bool = True,
-    set_style_raises: bool = False,
-    portions_fn=None,
-    xhtml: str = "<p>Hello</p><p>Hello</p>",
-    export_side_effect=None,
-    autostyle_return=None,
-    passthrough_semantic: bool = True,
-    walk_warnings: list[str] | None = None,
-):
+def _run_range_export(elements=None, *, temp_doc=None, has_style: bool = True, set_style_raises: bool = False, portions_fn=None, xhtml: str = "<p>Hello</p><p>Hello</p>", export_side_effect=None, autostyle_return=None, passthrough_semantic: bool = True, walk_warnings: list[str] | None = None):
     """Run _range_to_content_via_temp_doc with standard mocked collaborators."""
     from contextlib import ExitStack
     from plugin.writer.html_export import _AutostyleMaps
@@ -67,19 +50,11 @@ def _run_range_export(
     styles = MagicMock()
     styles.hasByName.return_value = has_style
     elems = list(elements) if elements is not None else [_para("Standard"), _para("Standard")]
-    style_names = list(
-        dict.fromkeys(
-            ["Standard", "Text body"]
-            + [
-                el.getPropertyValue("ParaStyleName")
-                for el in elems
-                if not el.supportsService("com.sun.star.text.TextTable")
-            ]
-        )
-    )
+    style_names = list(dict.fromkeys(["Standard", "Text body"] + [el.getPropertyValue("ParaStyleName") for el in elems if not el.supportsService("com.sun.star.text.TextTable")]))
     styles.getElementNames.return_value = style_names
     temp_doc.getStyleFamilies.return_value.getByName.return_value = styles
     if set_style_raises:
+
         def _set(name: str, value: object) -> None:
             if name == "ParaStyleName":
                 raise RuntimeError("style missing from scratch document")
@@ -97,6 +72,7 @@ def _run_range_export(
     model.getStyleFamilies.return_value.getByName.return_value = styles
 
     if portions_fn is None:
+
         def portions_fn(element, truncated_out=None, state=None):
             yield (_Portion(), "Hello")
 
@@ -106,40 +82,23 @@ def _run_range_export(
         stack.enter_context(patch("plugin.writer.html_export.new_blank_writer", return_value=temp_doc))
         stack.enter_context(patch("plugin.writer.html_export._visible_portions", side_effect=portions_fn))
         stack.enter_context(patch("plugin.writer.html_export._element_overlaps", return_value=True))
-        stack.enter_context(
-            patch("plugin.writer.html_export._trim_to_source", side_effect=lambda t, el, para_text, src, opened: (0, len(para_text)))
-        )
+        stack.enter_context(patch("plugin.writer.html_export._trim_to_source", side_effect=lambda t, el, para_text, src, opened: (0, len(para_text))))
         stack.enter_context(patch("plugin.writer.html_export.starts_at_or_after", return_value=False))
         stack.enter_context(patch("plugin.writer.range_copy.paint_direct_formatting"))
         stack.enter_context(patch("plugin.writer.html_export._hyperlink_urls", return_value=[]))
         stack.enter_context(patch("plugin.writer.html_ruby.ruby_spans_in_window", return_value=[]))
         stack.enter_context(patch("plugin.writer.html_export._export_xhtml", **export_kwargs))
-        autostyle_mock = stack.enter_context(
-            patch("plugin.writer.html_export._autostyle_maps", return_value=autostyle_return)
-        )
-        stack.enter_context(
-            patch("plugin.writer.html_export.inject_exported_math_tex", side_effect=lambda model, ctx, content: content)
-        )
+        autostyle_mock = stack.enter_context(patch("plugin.writer.html_export._autostyle_maps", return_value=autostyle_return))
+        stack.enter_context(patch("plugin.writer.html_export.inject_exported_math_tex", side_effect=lambda model, ctx, content: content))
         if passthrough_semantic:
-            stack.enter_context(
-                patch(
-                    "plugin.writer.html_export.xhtml_post.xhtml_to_semantic_html",
-                    side_effect=lambda xhtml_arg, *args, **kwargs: xhtml_arg,
-                )
-            )
-        html = _range_to_content_via_temp_doc(
-            model, MagicMock(), 0, 0, None, walk_warnings=walk_warnings, source_range=source,
-        )
+            stack.enter_context(patch("plugin.writer.html_export.xhtml_post.xhtml_to_semantic_html", side_effect=lambda xhtml_arg, *args, **kwargs: xhtml_arg))
+        html = _range_to_content_via_temp_doc(model, MagicMock(), 0, 0, None, walk_warnings=walk_warnings, source_range=source)
     return html, temp_cursor, temp_doc, autostyle_mock
 
 
 def _range_export(style: str, *, has_style: bool, set_style_raises: bool = False) -> tuple[str, MagicMock]:
     """Run a two-paragraph selection export against a mocked scratch document."""
-    html, temp_cursor, _temp_doc, _autostyle_mock = _run_range_export(
-        [_para(style), _para(style)],
-        has_style=has_style,
-        set_style_raises=set_style_raises,
-    )
+    html, temp_cursor, _temp_doc, _autostyle_mock = _run_range_export([_para(style), _para(style)], has_style=has_style, set_style_raises=set_style_raises)
     return html, temp_cursor
 
 
@@ -173,9 +132,7 @@ def test_document_to_content_fails_loudly_when_both_exports_fail():
     from plugin.writer import html_export
 
     model = _content_doc()
-    with patch.object(html_export, "_read_filter_text", side_effect=PermissionError("Permission denied")), \
-         patch.object(html_export, "_export_starwriter_html", side_effect=OSError("No space left on device")), \
-         pytest.raises(ToolExecutionError) as err:
+    with patch.object(html_export, "_read_filter_text", side_effect=PermissionError("Permission denied")), patch.object(html_export, "_export_starwriter_html", side_effect=OSError("No space left on device")), pytest.raises(ToolExecutionError) as err:
         html_export.document_to_content(model, None)
     message = str(err.value)
     assert "Permission denied" in message and "No space left on device" in message
@@ -184,10 +141,7 @@ def test_document_to_content_fails_loudly_when_both_exports_fail():
 def test_empty_xhtml_export_of_a_document_with_text_falls_back():
     from plugin.writer import html_export
 
-    with patch.object(html_export, "_export_xhtml", return_value=""), \
-         patch.object(html_export, "_autostyle_maps", return_value=html_export._AutostyleMaps()), \
-         patch("plugin.writer.html_export.with_temp_buffer") as buf, \
-         patch("builtins.open") as opener:
+    with patch.object(html_export, "_export_xhtml", return_value=""), patch.object(html_export, "_autostyle_maps", return_value=html_export._AutostyleMaps()), patch("plugin.writer.html_export.with_temp_buffer") as buf, patch("builtins.open") as opener:
         buf.return_value.__enter__.return_value = ("/tmp/x.html", "file:///tmp/x.html")
         opener.return_value.__enter__.return_value.read.return_value = "<p>Texto do documento</p>"
         out = html_export.document_to_content(_content_doc(), None)
@@ -197,9 +151,10 @@ def test_empty_xhtml_export_of_a_document_with_text_falls_back():
 def test_an_empty_document_still_reads_as_empty():
     from plugin.writer import html_export
 
-    with patch.object(html_export, "_export_xhtml", return_value=""), \
-         patch.object(html_export, "_autostyle_maps", return_value=html_export._AutostyleMaps()):
+    with patch.object(html_export, "_export_xhtml", return_value=""), patch.object(html_export, "_autostyle_maps", return_value=html_export._AutostyleMaps()):
         assert html_export.document_to_content(_content_doc(""), None) == ""
+
+
 def test_shorten_outline_anchor_ids_replaces_picture_data_in_heading_anchor():
     from plugin.writer.html_export import shorten_outline_anchor_ids
 
@@ -239,11 +194,7 @@ def test_xtext_to_content_propagates_export_error_and_closes():
     with (
         patch.object(html_export, "new_blank_writer", return_value=temp),
         patch.object(html_export.range_copy, "copy_xtext_into_doc"),
-        patch.object(
-            html_export,
-            "document_to_content",
-            side_effect=ToolExecutionError("Could not read the document: boom"),
-        ),
+        patch.object(html_export, "document_to_content", side_effect=ToolExecutionError("Could not read the document: boom")),
         pytest.raises(ToolExecutionError, match="boom"),
     ):
         html_export.xtext_to_content(MagicMock(), MagicMock(), MagicMock())
@@ -253,18 +204,12 @@ def test_xtext_to_content_propagates_export_error_and_closes():
 def test_xtext_to_content_raises_when_scratch_missing():
     from plugin.writer import html_export
 
-    with (
-        patch.object(html_export, "new_blank_writer", return_value=None),
-        pytest.raises(ToolExecutionError, match="no scratch document"),
-    ):
+    with patch.object(html_export, "new_blank_writer", return_value=None), pytest.raises(ToolExecutionError, match="no scratch document"):
         html_export.xtext_to_content(MagicMock(), MagicMock(), MagicMock())
 
 
 def test_range_export_raises_when_scratch_missing():
-    with (
-        patch("plugin.writer.html_export.new_blank_writer", return_value=None),
-        pytest.raises(ToolExecutionError, match="no scratch document"),
-    ):
+    with patch("plugin.writer.html_export.new_blank_writer", return_value=None), pytest.raises(ToolExecutionError, match="no scratch document"):
         _range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 5, None)
 
 
@@ -272,11 +217,7 @@ def test_full_export_disposal_does_not_fall_back():
     from plugin.writer import html_export
 
     model = _content_doc()
-    with (
-        patch.object(html_export, "_read_filter_text", side_effect=DisposedException("disposed")),
-        patch.object(html_export, "_export_starwriter_html") as starwriter,
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch.object(html_export, "_read_filter_text", side_effect=DisposedException("disposed")), patch.object(html_export, "_export_starwriter_html") as starwriter, pytest.raises(DocumentDisposedError):
         html_export.document_to_content(model, None)
     starwriter.assert_not_called()
 
@@ -286,36 +227,22 @@ def test_starwriter_disposal_is_not_wrapped():
 
     model = _content_doc()
     model.storeToURL.side_effect = DisposedException("disposed")
-    with (
-        patch.object(html_export, "_export_xhtml", side_effect=PermissionError("Permission denied")),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch.object(html_export, "_export_xhtml", side_effect=PermissionError("Permission denied")), pytest.raises(DocumentDisposedError):
         html_export.document_to_content(model, None)
 
 
 def test_range_xhtml_disposal_does_not_fall_back():
     temp_doc = MagicMock()
     with pytest.raises(DocumentDisposedError):
-        _run_range_export(
-            [_para("Standard")],
-            temp_doc=temp_doc,
-            export_side_effect=DisposedException("disposed"),
-            passthrough_semantic=False,
-        )
+        _run_range_export([_para("Standard")], temp_doc=temp_doc, export_side_effect=DisposedException("disposed"), passthrough_semantic=False)
     temp_doc.storeToURL.assert_not_called()
 
 
 def test_range_starwriter_fallback_strips_deleted_mark():
     from plugin.writer import html_export, xhtml_style_postprocess as xhtml_post
 
-    with patch.object(
-        html_export, "_export_starwriter_html", return_value=f"<p>{xhtml_post.DELETED_MARK}</p>"
-    ):
-        out = _run_range_export(
-            [_para("Standard")],
-            export_side_effect=RuntimeError("xhtml failed"),
-            passthrough_semantic=False,
-        )
+    with patch.object(html_export, "_export_starwriter_html", return_value=f"<p>{xhtml_post.DELETED_MARK}</p>"):
+        out = _run_range_export([_para("Standard")], export_side_effect=RuntimeError("xhtml failed"), passthrough_semantic=False)
     assert xhtml_post.DELETED_MARK not in out
 
 
@@ -323,15 +250,8 @@ def test_range_starwriter_fallback_appends_warning():
     from plugin.writer import html_export
 
     warnings: list[str] = []
-    with patch.object(
-        html_export, "_export_starwriter_html", return_value='<p data-lo-fallback="1">Body</p>'
-    ):
-        out, *_ = _run_range_export(
-            [_para("Standard")],
-            export_side_effect=RuntimeError("xhtml failed"),
-            passthrough_semantic=False,
-            walk_warnings=warnings,
-        )
+    with patch.object(html_export, "_export_starwriter_html", return_value='<p data-lo-fallback="1">Body</p>'):
+        out, *_ = _run_range_export([_para("Standard")], export_side_effect=RuntimeError("xhtml failed"), passthrough_semantic=False, walk_warnings=warnings)
     assert "Body" in out
     assert len(warnings) == 1
 
@@ -384,13 +304,7 @@ def test_offset_window_empty_and_struck_tables():
         assert window(MagicMock(), "B", [struck_t], True, None) == ([], (0, 1))
 
 
-@pytest.mark.parametrize(
-    "exc, expected, match",
-    [
-        (RuntimeError("IllegalArgumentException"), ToolExecutionError, "Could not read that part"),
-        (DisposedException("disposed"), DocumentDisposedError, None),
-    ],
-)
+@pytest.mark.parametrize("exc, expected, match", [(RuntimeError("IllegalArgumentException"), ToolExecutionError, "Could not read that part"), (DisposedException("disposed"), DocumentDisposedError, None)])
 def test_selection_compare_failure_is_not_a_silent_skip(exc, expected, match):
     temp_doc = MagicMock()
     temp_text = MagicMock()
@@ -416,9 +330,7 @@ def test_selection_compare_failure_is_not_a_silent_skip(exc, expected, match):
         patch("plugin.writer.html_ruby.ruby_spans_in_window", return_value=[]),
         pytest.raises(expected, match=match),
     ):
-        _range_to_content_via_temp_doc(
-            MagicMock(), MagicMock(), 0, 0, None, source_range=source,
-        )
+        _range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 0, None, source_range=source)
 
 
 def test_trim_to_source_does_not_swallow_get_start():
@@ -452,10 +364,7 @@ def test_document_to_content_max_chars_does_not_split_a_tag():
         patch.object(html_export, "_autostyle_maps", return_value=html_export._AutostyleMaps(has_ruby=False)),
         patch.object(html_export, "inject_exported_math_tex", side_effect=lambda model, ctx, content: content),
         patch.object(html_ruby, "inject_ruby_from_model", side_effect=lambda model, content, fodt_has_ruby=None: content),
-        patch(
-            "plugin.writer.html_export.xhtml_post.xhtml_to_semantic_html",
-            side_effect=lambda xhtml, *args, **kwargs: xhtml,
-        ),
+        patch("plugin.writer.html_export.xhtml_post.xhtml_to_semantic_html", side_effect=lambda xhtml, *args, **kwargs: xhtml),
     ):
         out = html_export.document_to_content(_content_doc(), None, max_chars=12)
     body = out.split("[... truncated ...]", 1)[0]
@@ -475,9 +384,7 @@ def test_extract_header_fields_reads_properties():
     para.createEnumeration.return_value = FakeUnoEnum([portion])
     text = MagicMock()
     text.createEnumeration.return_value = FakeUnoEnum([para])
-    assert extract_header_fields(MagicMock(), text) == [
-        {"title": "page-number", "SubType": 2, "Offset": 1, "NumberingType": 3}
-    ]
+    assert extract_header_fields(MagicMock(), text) == [{"title": "page-number", "SubType": 2, "Offset": 1, "NumberingType": 3}]
 
 
 def test_extract_header_fields_no_field_returns_empty():
@@ -516,10 +423,7 @@ def test_extract_header_fields_unreadable_date_keeps_roman_page_number():
     text.createEnumeration.return_value = FakeUnoEnum([para])
 
     fields = extract_header_fields(MagicMock(), text)
-    assert fields == [
-        {"title": "date"},
-        {"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 3},
-    ]
+    assert fields == [{"title": "date"}, {"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 3}]
     out = _inject_header_field_attributes('<p><span title="date"/> <span title="page-number"/></p>', fields)
     assert out == '<p><span title="date"/> <span title="page-number" data-numbering-type="ROMAN_LOWER"/></p>'
 
@@ -546,10 +450,7 @@ def test_inject_header_field_attributes_self_closing_tag():
 
 def test_inject_header_field_attributes_page_count():
     inp = '<p>Page <span title="page-number"/> of <span title="page-count"/></p>'
-    fields = [
-        {"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 4},
-        {"title": "page-count", "NumberingType": 2},
-    ]
+    fields = [{"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 4}, {"title": "page-count", "NumberingType": 2}]
     out = _inject_header_field_attributes(inp, fields)
     assert out == '<p>Page <span title="page-number"/> of <span title="page-count" data-numbering-type="ROMAN_UPPER"/></p>'
     assert _inject_header_field_attributes(inp, list(reversed(fields))) == inp
@@ -561,10 +462,7 @@ def test_inject_header_field_attributes_count_mismatch_returns_unchanged():
     assert _inject_header_field_attributes(two_spans, one_field) == two_spans
 
     one_span = '<p><span title="page-number"></span></p>'
-    two_fields = [
-        {"title": "page-number", "SubType": 2, "Offset": 1, "NumberingType": 3},
-        {"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 4},
-    ]
+    two_fields = [{"title": "page-number", "SubType": 2, "Offset": 1, "NumberingType": 3}, {"title": "page-number", "SubType": 1, "Offset": 0, "NumberingType": 4}]
     assert _inject_header_field_attributes(one_span, two_fields) == one_span
 
 
@@ -574,16 +472,8 @@ def test_inject_header_field_attributes_empty_fields_returns_unchanged():
 
 
 def test_inject_header_field_attributes_header_fields():
-    inp = (
-        '<p><span title="file-name"/> | <span title="date">1/2/20</span> | '
-        '<span title="author-name">Other Person</span> | <span title="chapter"/></p>'
-    )
-    fields = [
-        {"title": "file-name", "FileFormat": 2, "IsFixed": False},
-        {"title": "date", "IsFixed": True, "DateTimeValue": "2020-01-02T00:00:00"},
-        {"title": "author-name", "IsFixed": True, "Content": "Other Person"},
-        {"title": "chapter", "ChapterFormat": 2, "Level": 1},
-    ]
+    inp = '<p><span title="file-name"/> | <span title="date">1/2/20</span> | <span title="author-name">Other Person</span> | <span title="chapter"/></p>'
+    fields = [{"title": "file-name", "FileFormat": 2, "IsFixed": False}, {"title": "date", "IsFixed": True, "DateTimeValue": "2020-01-02T00:00:00"}, {"title": "author-name", "IsFixed": True, "Content": "Other Person"}, {"title": "chapter", "ChapterFormat": 2, "Level": 1}]
     out = _inject_header_field_attributes(inp, fields)
     assert '<span title="file-name" data-file-format="NAME"/>' in out
     assert '<span title="date" data-fixed="true" data-datetime="2020-01-02T00:00:00">' in out
@@ -606,12 +496,7 @@ def test_extract_header_fields_number_format_failure_keeps_fixed_datetime():
     dt.Year, dt.Month, dt.Day, dt.Hours, dt.Minutes, dt.Seconds = 2020, 1, 2, 0, 0, 0
     date_f = MagicMock()
     date_f.supportsService.side_effect = lambda svc: svc == "com.sun.star.text.textfield.DateTime"
-    date_f.getPropertyValue.side_effect = lambda name: {
-        "IsDate": True,
-        "IsFixed": True,
-        "DateTimeValue": dt,
-        "NumberFormat": 10041,
-    }[name]
+    date_f.getPropertyValue.side_effect = lambda name: {"IsDate": True, "IsFixed": True, "DateTimeValue": dt, "NumberFormat": 10041}[name]
     p_date = MagicMock()
     p_date.getPropertyValue.side_effect = lambda name: "TextField" if name == "TextPortionType" else date_f
 
@@ -630,12 +515,7 @@ def test_extract_header_fields_number_format_failure_keeps_fixed_datetime():
 def test_page_field_converters():
     from types import SimpleNamespace
 
-    from plugin.writer.html_export import (
-        _PAGE_NUMBER_SUBTYPE_NAMES,
-        PAGE_NUMBER_NUMBERING_TYPE_NAMES,
-        PAGE_NUMBER_NUMBERING_TYPE_VALS,
-        _enum_token,
-    )
+    from plugin.writer.html_export import _PAGE_NUMBER_SUBTYPE_NAMES, PAGE_NUMBER_NUMBERING_TYPE_NAMES, PAGE_NUMBER_NUMBERING_TYPE_VALS, _enum_token
 
     def _subtype(v):
         return _enum_token(v, _PAGE_NUMBER_SUBTYPE_NAMES, ("PREV", "CURRENT", "NEXT"), "CURRENT", "PageNumber SubType")
@@ -683,11 +563,7 @@ def test_substitute_math_placeholders_entities_and_fallback():
     p3 = chr(0xE002)
 
     html = f"<p>{p1} and &#xe001; and &#57346;</p>"
-    records = [
-        (p1, "a + b", False),
-        (p2, "x", True),
-        (p3, "bad starmath", False),
-    ]
+    records = [(p1, "a + b", False), (p2, "x", True), (p3, "bad starmath", False)]
 
     def fake_convert(self: object, starmath: str | None = None) -> exp.MathExportResult:
         expr = self if starmath is None else starmath
@@ -731,23 +607,20 @@ def test_stripping():
 
     # Full HTML document stripping
     inp = '<html><head><style>body { color: red; }</style></head><body lang="en-US"><h1>Hello</h1><p>World</p></body></html>'
-    expected = '<h1>Hello</h1><p>World</p>'
+    expected = "<h1>Hello</h1><p>World</p>"
     result = strip_html_boilerplate(inp)
     assert result == expected
 
     # Upper case tags
-    inp = '<BODY>Upper Case</BODY>'
-    expected = 'Upper Case'
+    inp = "<BODY>Upper Case</BODY>"
+    expected = "Upper Case"
     result = strip_html_boilerplate(inp)
     assert result == expected
 
 
 def test_strip_embedded_image_data_removes_base64_keeps_external_url():
     b64 = base64.b64encode(b"png-bytes").decode("ascii")
-    html = (
-        f'<p><img src="data:image/png;base64,{b64}" alt="chart"/>'
-        f'<img src="image001.png" alt="linked"/></p>'
-    )
+    html = f'<p><img src="data:image/png;base64,{b64}" alt="chart"/><img src="image001.png" alt="linked"/></p>'
     out = strip_embedded_image_data(html)
     assert "data:image" not in out
     assert b64 not in out
@@ -796,10 +669,7 @@ def _para_of(portions):
 def test_visible_portions_ignores_non_delete_redlines():
     from plugin.writer import html_export as hx
 
-    para = _para_of([
-        _text_portion("", "Redline", RedlineType="Insert"),
-        _text_portion("inserted text"),
-    ])
+    para = _para_of([_text_portion("", "Redline", RedlineType="Insert"), _text_portion("inserted text")])
 
     assert "".join(chunk for _p, chunk in hx._visible_portions(para)) == "inserted text"
 
@@ -830,20 +700,10 @@ def test_visible_portions_does_not_warn_when_enum_is_exhausted():
 def test_put_outline_urls_rewrites_only_a_anchors_and_escapes_html():
     from plugin.writer.html_export import _put_outline_urls
 
-    content = (
-        '<p><a href="#ftn0" id="body_ftn0">1</a> '
-        '<a href="#a_one">one</a> '
-        '<a href="https://x/">ext</a> '
-        '<a href="#a_two">two</a></p>'
-    )
+    content = '<p><a href="#ftn0" id="body_ftn0">1</a> <a href="#a_one">one</a> <a href="https://x/">ext</a> <a href="#a_two">two</a></p>'
     urls = ["#A & B|outline", "https://x/", "#C%7Coutline"]
     out = _put_outline_urls(content, urls, {})
-    assert out == (
-        '<p><a href="#ftn0" id="body_ftn0">1</a> '
-        '<a href="#A &amp; B|outline">one</a> '
-        '<a href="https://x/">ext</a> '
-        '<a href="#C%7Coutline">two</a></p>'
-    )
+    assert out == ('<p><a href="#ftn0" id="body_ftn0">1</a> <a href="#A &amp; B|outline">one</a> <a href="https://x/">ext</a> <a href="#C%7Coutline">two</a></p>')
 
 
 def test_put_outline_urls_leaves_content_unchanged_on_count_mismatch():
@@ -865,23 +725,16 @@ def test_put_outline_urls_restores_picture_by_name_even_on_text_mismatch():
     from plugin.writer.html_export import _put_outline_urls
 
     pic_only = '<p><a href="#a_base64"><span id="Pic1"><img src=""/></span></a> <a href="#a_one">one</a></p>'
-    assert _put_outline_urls(pic_only, ["#One|outline"], {"Pic1": "#PicTarget|outline"}) == (
-        '<p><a href="#PicTarget|outline"><span id="Pic1"><img src=""/></span></a> <a href="#One|outline">one</a></p>'
-    )
+    assert _put_outline_urls(pic_only, ["#One|outline"], {"Pic1": "#PicTarget|outline"}) == ('<p><a href="#PicTarget|outline"><span id="Pic1"><img src=""/></span></a> <a href="#One|outline">one</a></p>')
     mismatch = '<p><a href="#a_base64"><span id="Pic1"><img src=""/></span></a> <a href="#a_one">one</a> <a href="#a_two">two</a></p>'
-    assert _put_outline_urls(mismatch, ["#One|outline"], {"Pic1": "#PicTarget|outline"}) == (
-        '<p><a href="#PicTarget|outline"><span id="Pic1"><img src=""/></span></a> <a href="#a_one">one</a> <a href="#a_two">two</a></p>'
-    )
+    assert _put_outline_urls(mismatch, ["#One|outline"], {"Pic1": "#PicTarget|outline"}) == ('<p><a href="#PicTarget|outline"><span id="Pic1"><img src=""/></span></a> <a href="#a_one">one</a> <a href="#a_two">two</a></p>')
 
 
 def test_put_outline_urls_restores_outline_link_sharing_bookmark_name():
     from plugin.writer.html_export import _put_outline_urls
     from plugin.writer.xhtml_style_postprocess import xhtml_to_semantic_html
 
-    semantic = xhtml_to_semantic_html(
-        '<html><body><p><a href="#a_1_Intro">1 Intro</a> and <a href="#a_9Lead">Lead</a></p></body></html>',
-        bookmark_names=["1 Intro", "9Lead"],
-    )
+    semantic = xhtml_to_semantic_html('<html><body><p><a href="#a_1_Intro">1 Intro</a> and <a href="#a_9Lead">Lead</a></p></body></html>', bookmark_names=["1 Intro", "9Lead"])
     out = _put_outline_urls(semantic, ["#1 Intro|outline"], {})
     assert 'href="#1 Intro|outline"' in out, out
     assert 'href="#9Lead"' in out, out
@@ -891,19 +744,13 @@ def test_restore_anchor_hrefs_pairs_unlinked_picture_at_start_of_text_link_as_te
     from plugin.writer.html_export import _ANCHOR_HREF_RE, _restore_anchor_hrefs
 
     content = '<p><a href="https://wrong"><span id="Pic1"><img src=""/></span> link</a></p>'
-    assert _restore_anchor_hrefs(content, ["https://text/l"], _ANCHOR_HREF_RE, {}) == (
-        '<p><a href="https://text/l"><span id="Pic1"><img src=""/></span> link</a></p>'
-    )
+    assert _restore_anchor_hrefs(content, ["https://text/l"], _ANCHOR_HREF_RE, {}) == ('<p><a href="https://text/l"><span id="Pic1"><img src=""/></span> link</a></p>')
 
 
 def test_restore_anchor_hrefs_skips_footnote_and_endnote_internal_links():
     from plugin.writer.html_export import _ANCHOR_HREF_RE, _restore_anchor_hrefs
 
-    content = (
-        '<div>Before<span class="Footnote_20_anchor"><a href="#ftn0" id="body_ftn0">1</a></span> '
-        '<a href="#a_Heading">Heading</a></div>'
-        '<p><span class="footnodeNumber"><a id="ftn0" href="#body_ftn0">1</a></span>Note.</p>'
-    )
+    content = '<div>Before<span class="Footnote_20_anchor"><a href="#ftn0" id="body_ftn0">1</a></span> <a href="#a_Heading">Heading</a></div><p><span class="footnodeNumber"><a id="ftn0" href="#body_ftn0">1</a></span>Note.</p>'
     restored = _restore_anchor_hrefs(content, ["#Heading|outline"], _ANCHOR_HREF_RE, {})
     assert 'href="#ftn0"' in restored
     assert 'href="#body_ftn0"' in restored
@@ -913,10 +760,7 @@ def test_restore_anchor_hrefs_skips_footnote_and_endnote_internal_links():
 def test_restore_anchor_hrefs_keeps_plain_link_to_ftn_fragment():
     from plugin.writer.html_export import _ANCHOR_HREF_RE, _restore_anchor_hrefs
 
-    content = (
-        '<p><a href="#ftn0">Jump</a> <span class="fn"><a href="#ftn1" id="body_ftn1">1</a></span> '
-        '<a href="#x">site</a></p><p><span class="footnodeNumber"><a id="ftn1" href="#body_ftn1">1</a></span>n</p>'
-    )
+    content = '<p><a href="#ftn0">Jump</a> <span class="fn"><a href="#ftn1" id="body_ftn1">1</a></span> <a href="#x">site</a></p><p><span class="footnodeNumber"><a id="ftn1" href="#body_ftn1">1</a></span>n</p>'
     restored = _restore_anchor_hrefs(content, ["#ftn0", "https://real/"], _ANCHOR_HREF_RE, {})
     assert 'href="https://real/"' in restored
     assert 'href="#ftn1" id="body_ftn1"' in restored
@@ -932,19 +776,11 @@ def test_hyperlink_urls_handles_frame_portion_splitting_a_link():
         return (p, chunk)
 
     # Frame with a different URL splits the surrounding link into two runs.
-    split_urls = _hyperlink_urls([
-        _portion("before ", "https://text/l"),
-        _portion("", "https://pic/l", "Frame"),
-        _portion("after", "https://text/l"),
-    ])
+    split_urls = _hyperlink_urls([_portion("before ", "https://text/l"), _portion("", "https://pic/l", "Frame"), _portion("after", "https://text/l")])
     assert split_urls == ["https://text/l", "https://text/l"]
 
     # Frame carrying the same URL as the surrounding link keeps one run.
-    same_urls = _hyperlink_urls([
-        _portion("before ", "https://text/l"),
-        _portion("", "https://text/l", "Frame"),
-        _portion("after", "https://text/l"),
-    ])
+    same_urls = _hyperlink_urls([_portion("before ", "https://text/l"), _portion("", "https://text/l", "Frame"), _portion("after", "https://text/l")])
     assert same_urls == ["https://text/l"]
 
 
@@ -959,21 +795,21 @@ def test_full_export_of_split_copy_reads_its_own_flat_odf():
         '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
         'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
-        '<office:automatic-styles>'
+        "<office:automatic-styles>"
         '<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard">'
         '<style:text-properties fo:color="#111111"/>'
-        '</style:style>'
-        '</office:automatic-styles></office:document>'
+        "</style:style>"
+        "</office:automatic-styles></office:document>"
     )
     copy_fodt = (
         '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
         'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
-        '<office:automatic-styles>'
+        "<office:automatic-styles>"
         '<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard">'
         '<style:text-properties fo:font-weight="bold"/>'
-        '</style:style>'
-        '</office:automatic-styles></office:document>'
+        "</style:style>"
+        "</office:automatic-styles></office:document>"
     )
     source_doc = MagicMock()
     copy_doc = MagicMock()
@@ -984,10 +820,12 @@ def test_full_export_of_split_copy_reads_its_own_flat_odf():
             return source_fodt if doc is source_doc else copy_fodt
         return xhtml
 
-    with patch("plugin.writer.xhtml_style_postprocess.expand_tracked_deletions", return_value="<split/>"), \
-         patch("plugin.writer.html_export.load_scratch_document", return_value=copy_doc), \
-         patch("plugin.writer.html_export.close_scratch_document"), \
-         patch("plugin.writer.html_export._read_filter_text", side_effect=fake_read):
+    with (
+        patch("plugin.writer.xhtml_style_postprocess.expand_tracked_deletions", return_value="<split/>"),
+        patch("plugin.writer.html_export.load_scratch_document", return_value=copy_doc),
+        patch("plugin.writer.html_export.close_scratch_document"),
+        patch("plugin.writer.html_export._read_filter_text", side_effect=fake_read),
+    ):
         html, _has_ruby = hx._export_full(source_doc, MagicMock(), deletions=True)
 
     assert 'data-lo-para="font-weight:bold"' in html
@@ -1023,12 +861,14 @@ def test_full_fallback_with_deletions_raises_when_no_scratch_copy():
     def fake_hidden_copy(_model, _ctx):
         yield copy_a
 
-    with patch("plugin.writer.html_export._export_full", side_effect=RuntimeError("boom")), \
-         patch("plugin.writer.html_export.TrackedDeletions", return_value=True), \
-         patch("plugin.writer.html_export._hidden_copy_showing_changes", side_effect=fake_hidden_copy), \
-         patch("plugin.writer.html_export._read_filter_text", return_value="<office:document/>"), \
-         patch("plugin.writer.html_export.with_temp_buffer", return_value=MagicMock(__enter__=lambda s: ("/tmp/x.fodt", "file:///tmp/x.fodt"), __exit__=lambda *a: None)), \
-         patch("plugin.writer.html_export.load_scratch_document", return_value=None):
+    with (
+        patch("plugin.writer.html_export._export_full", side_effect=RuntimeError("boom")),
+        patch("plugin.writer.html_export.TrackedDeletions", return_value=True),
+        patch("plugin.writer.html_export._hidden_copy_showing_changes", side_effect=fake_hidden_copy),
+        patch("plugin.writer.html_export._read_filter_text", return_value="<office:document/>"),
+        patch("plugin.writer.html_export.with_temp_buffer", return_value=MagicMock(__enter__=lambda s: ("/tmp/x.fodt", "file:///tmp/x.fodt"), __exit__=lambda *a: None)),
+        patch("plugin.writer.html_export.load_scratch_document", return_value=None),
+    ):
         with pytest.raises(ToolExecutionError, match="no scratch document"):
             hx.document_to_content(MagicMock(), MagicMock(), scope="full")
 
@@ -1038,10 +878,10 @@ def test_export_full_simplifies_drawings_before_expanding_tracked_deletions():
     from plugin.writer.xhtml_style_postprocess import DELETED_MARK
 
     struck_shape_fodt = (
-        '<office:body><office:text>'
+        "<office:body><office:text>"
         '<text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><text:p/></text:deletion></text:changed-region></text:tracked-changes>'
         '<text:p><text:change text:change-id="ct1"/><draw:rect draw:name="R2"><text:p> </text:p></draw:rect></text:p>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     source_doc = MagicMock()
     source_doc.getTextTables.return_value.getElementNames.return_value = []
@@ -1051,11 +891,13 @@ def test_export_full_simplifies_drawings_before_expanding_tracked_deletions():
         written.append(content)
         return MagicMock(__enter__=lambda s: ("/tmp/x.fodt", "file:///tmp/x.fodt"), __exit__=lambda *a: None)
 
-    with patch("plugin.writer.html_export._read_filter_text", return_value=struck_shape_fodt), \
-         patch("plugin.writer.html_export.with_temp_buffer", side_effect=fake_write), \
-         patch("plugin.writer.html_export.load_scratch_document", return_value=MagicMock()), \
-         patch("plugin.writer.html_export.close_scratch_document"), \
-         patch("plugin.writer.html_export._export_semantic", return_value=("<p>ok</p>", False)):
+    with (
+        patch("plugin.writer.html_export._read_filter_text", return_value=struck_shape_fodt),
+        patch("plugin.writer.html_export.with_temp_buffer", side_effect=fake_write),
+        patch("plugin.writer.html_export.load_scratch_document", return_value=MagicMock()),
+        patch("plugin.writer.html_export.close_scratch_document"),
+        patch("plugin.writer.html_export._export_semantic", return_value=("<p>ok</p>", False)),
+    ):
         hx._export_full(source_doc, MagicMock(), deletions=True)
 
     assert len(written) == 1
@@ -1086,23 +928,14 @@ def test_list_paragraph_ids_skips_outline_and_reports_named_and_auto_lists():
     families = MagicMock()
     families.getByName.side_effect = lambda name: num_styles if name == "NumberingStyles" else None
     text = MagicMock()
-    text.createEnumeration.return_value = FakeUnoEnum([
-        _body_para("", ""),
-        _body_para("Outline", "outlineList"),
-        table,
-        _body_para("WWNum1", "listDefault", level=0, is_number=False),
-        _body_para("WWNum1", "listCustom", level=2, is_number=True),
-        _body_para("5012235381", "listAuto1", level=1, is_number=True),
-    ])
+    text.createEnumeration.return_value = FakeUnoEnum(
+        [_body_para("", ""), _body_para("Outline", "outlineList"), table, _body_para("WWNum1", "listDefault", level=0, is_number=False), _body_para("WWNum1", "listCustom", level=2, is_number=True), _body_para("5012235381", "listAuto1", level=1, is_number=True)]
+    )
     model = MagicMock()
     model.getText.return_value = text
     model.getStyleFamilies.return_value = families
 
-    assert _list_paragraph_ids(model) == [
-        ListParagraphMeta("WWNum1", None, 0, False),
-        ListParagraphMeta("WWNum1", "listCustom", 2, True),
-        ListParagraphMeta("", "listAuto1", 1, True),
-    ]
+    assert _list_paragraph_ids(model) == [ListParagraphMeta("WWNum1", None, 0, False), ListParagraphMeta("WWNum1", "listCustom", 2, True), ListParagraphMeta("", "listAuto1", 1, True)]
     families.getByName.assert_called_once_with("NumberingStyles")
 
 
@@ -1128,11 +961,7 @@ def test_range_export_merged_astral_continuation_steps_left_by_code_points():
                 state.para_live = True
             yield (_Portion(), continuation)
 
-    _html, cursor, _temp_doc, _autostyle = _run_range_export(
-        [p1, p2],
-        portions_fn=_portions,
-        xhtml=f"<p>Intro{continuation}</p>",
-    )
+    _html, cursor, _temp_doc, _autostyle = _run_range_export([p1, p2], portions_fn=_portions, xhtml=f"<p>Intro{continuation}</p>")
     cursor.goLeft.assert_called_once_with(len(continuation), False)
 
 
@@ -1158,13 +987,12 @@ def test_full_read_copy_failure_raises_without_falling_back_to_live_store():
     from plugin.writer import html_export as hx
 
     model = MagicMock()
-    with patch("plugin.writer.html_export.TrackedDeletions", return_value=True), \
-         patch(
-             "plugin.writer.html_export._store_flat_odf_showing_changes",
-             side_effect=ToolExecutionError("Could not read the document (copy failed)."),
-         ), \
-         patch("plugin.writer.html_export._read_filter_text") as read_filter, \
-         patch("plugin.writer.html_export._export_starwriter_html") as sw:
+    with (
+        patch("plugin.writer.html_export.TrackedDeletions", return_value=True),
+        patch("plugin.writer.html_export._store_flat_odf_showing_changes", side_effect=ToolExecutionError("Could not read the document (copy failed).")),
+        patch("plugin.writer.html_export._read_filter_text") as read_filter,
+        patch("plugin.writer.html_export._export_starwriter_html") as sw,
+    ):
         with pytest.raises(ToolExecutionError, match="copy failed"):
             hx.document_to_content(model, MagicMock(), scope="full")
 
@@ -1186,11 +1014,13 @@ def test_hidden_copy_showing_changes_closes_copy_and_preserves_pyuno_like_except
     temp_buf.__enter__.return_value = ("/tmp/x.fodt", "file:///tmp/x.fodt")
     exc = PyUnoLikeException("uno error")
 
-    with patch("plugin.writer.html_export.with_temp_buffer", return_value=temp_buf), \
-         patch("plugin.writer.html_export._store_flat_odf_showing_changes"), \
-         patch("plugin.writer.html_export.get_desktop", return_value=MagicMock()), \
-         patch("plugin.writer.html_export.load_scratch_document", return_value=copy_doc), \
-         patch("plugin.writer.html_export.close_scratch_document") as close_copy:
+    with (
+        patch("plugin.writer.html_export.with_temp_buffer", return_value=temp_buf),
+        patch("plugin.writer.html_export._store_flat_odf_showing_changes"),
+        patch("plugin.writer.html_export.get_desktop", return_value=MagicMock()),
+        patch("plugin.writer.html_export.load_scratch_document", return_value=copy_doc),
+        patch("plugin.writer.html_export.close_scratch_document") as close_copy,
+    ):
         with pytest.raises(PyUnoLikeException) as exc_info:
             with hx._hidden_copy_showing_changes(MagicMock(), MagicMock()) as source:
                 assert source is copy_doc
@@ -1207,10 +1037,12 @@ def test_hidden_copy_showing_changes_cleans_temp_buffer_when_load_fails():
     temp_buf = MagicMock()
     temp_buf.__enter__.return_value = ("/tmp/x.fodt", "file:///tmp/x.fodt")
 
-    with patch("plugin.writer.html_export.with_temp_buffer", return_value=temp_buf), \
-         patch("plugin.writer.html_export._store_flat_odf_showing_changes"), \
-         patch("plugin.writer.html_export.get_desktop", return_value=MagicMock()), \
-         patch("plugin.writer.html_export.load_scratch_document", return_value=None):
+    with (
+        patch("plugin.writer.html_export.with_temp_buffer", return_value=temp_buf),
+        patch("plugin.writer.html_export._store_flat_odf_showing_changes"),
+        patch("plugin.writer.html_export.get_desktop", return_value=MagicMock()),
+        patch("plugin.writer.html_export.load_scratch_document", return_value=None),
+    ):
         with pytest.raises(ToolExecutionError, match="no scratch document"):
             with hx._hidden_copy_showing_changes(MagicMock(), MagicMock()):
                 pass
@@ -1239,11 +1071,7 @@ def test_store_with_hidden_deletions_toggles_display_below_25_8():
     with patch("plugin.writer.html_export.lo_version_below", return_value=True):
         hx._store_with_hidden_deletions(doc, "file:///tmp/x.fodt", ())
 
-    assert events == [
-        ("set", "RedlineDisplayType", 1),
-        ("store", "file:///tmp/x.fodt"),
-        ("set", "RedlineDisplayType", 2),
-    ]
+    assert events == [("set", "RedlineDisplayType", 1), ("store", "file:///tmp/x.fodt"), ("set", "RedlineDisplayType", 2)]
     doc.disableSetModified.assert_called_once()
     doc.enableSetModified.assert_called_once()
 
@@ -1272,7 +1100,7 @@ def test_is_legacy_fallback_html_detects_markers_and_signatures():
     from plugin.writer import html_export as hx
 
     assert hx.is_legacy_fallback_html('<p data-lo-fallback="1">Body</p>') is True
-    assert hx.is_legacy_fallback_html('<p>Page <sdfield type=PAGE>1</sdfield></p>') is True
+    assert hx.is_legacy_fallback_html("<p>Page <sdfield type=PAGE>1</sdfield></p>") is True
     assert hx.is_legacy_fallback_html('<p>Note<a class="sdfootnoteanc" href="#x">1</a></p>') is True
     assert hx.is_legacy_fallback_html('<h1 class="western">Title</h1>') is True
     assert hx.is_legacy_fallback_html('<p class="clause-western">Clause</p>') is True
@@ -1377,13 +1205,7 @@ def test_para_char_bg_kinds_distinguishes_direct_highlight_from_shading_and_skip
     table_el = _el(False, 0x112233, -1, "DIRECT_VALUE", "DEFAULT_VALUE")
 
     doc = MagicMock()
-    doc.getText.return_value.createEnumeration.return_value = FakeUnoEnum([
-        hl_para,
-        inherited_para,
-        table_el,
-        plain_para,
-        bg_para,
-    ])
+    doc.getText.return_value.createEnumeration.return_value = FakeUnoEnum([hl_para, inherited_para, table_el, plain_para, bg_para])
 
     assert hx._para_char_bg_kinds(doc) == [(True, "#ffff00"), (False, "#d9d9d9")]
     inherited_para.getPropertyStates.assert_called_once_with(("CharHighlight", "CharBackColor"))

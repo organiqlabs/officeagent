@@ -27,11 +27,7 @@ from scripts.librepy_bundle_paths import (  # noqa: E402
 from scripts.strip_code import strip_production_code  # noqa: E402
 
 COMPUTE_BUNDLE_DIR = "build/bundle-compute"
-COMPUTE_PLUGIN_EXTRAS = (
-    "plugin/framework/http_server.py",
-    "plugin/framework/process_worker.py",
-    "plugin/framework/warm_child.py",
-)
+COMPUTE_PLUGIN_EXTRAS = ("plugin/framework/http_server.py", "plugin/framework/process_worker.py", "plugin/framework/warm_child.py")
 
 # Traced closure of import server+formula_pool+vision and execute_code
 # (result=1, numpy/pandas, matplotlib svg, init_script, shared session),
@@ -139,12 +135,7 @@ def collect_compute_plugin_paths(base_dir: str = PROJECT_ROOT) -> list[str]:
     return sorted(COMPUTE_PLUGIN_FILES)
 
 
-def assemble_compute_bundle(
-    base_dir: str,
-    dest: str,
-    *,
-    strip: bool = True,
-) -> int:
+def assemble_compute_bundle(base_dir: str, dest: str, *, strip: bool = True) -> int:
     """Assemble the isolated compute_service bundle into dest."""
     dest_path = os.path.join(base_dir, dest) if not os.path.isabs(dest) else dest
     if os.path.exists(dest_path):
@@ -169,10 +160,7 @@ def assemble_compute_bundle(
         if fname.endswith(".py"):
             shutil.copy2(os.path.join(cs_dir, fname), os.path.join(cs_dst, fname))
             count += 1
-    shutil.copy2(
-        os.path.join(cs_dir, "docker-entrypoint.sh"),
-        os.path.join(cs_dst, "docker-entrypoint.sh"),
-    )
+    shutil.copy2(os.path.join(cs_dir, "docker-entrypoint.sh"), os.path.join(cs_dst, "docker-entrypoint.sh"))
     count += 1
 
     # Production code strip (asserts, deal decorators, thread_guard stub, etc.)
@@ -192,16 +180,8 @@ def assemble_compute_bundle(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build compute_service bundle")
-    parser.add_argument(
-        "--output",
-        default=COMPUTE_BUNDLE_DIR,
-        help="Destination directory (default: build/bundle-compute)",
-    )
-    parser.add_argument(
-        "--no-strip",
-        action="store_true",
-        help="Do not strip assertions and debug logs",
-    )
+    parser.add_argument("--output", default=COMPUTE_BUNDLE_DIR, help="Destination directory (default: build/bundle-compute)")
+    parser.add_argument("--no-strip", action="store_true", help="Do not strip assertions and debug logs")
     args = parser.parse_args()
 
     assemble_compute_bundle(PROJECT_ROOT, args.output, strip=not args.no_strip)

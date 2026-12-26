@@ -13,14 +13,7 @@ from plugin.framework.uno_context import get_ctx, get_service_manager
 from plugin.menu_state import MenuIcons
 from plugin.testing_runner import native_test
 
-_DOC_MODULES = (
-    "com.sun.star.text.TextDocument",
-    "com.sun.star.text.WebDocument",
-    "com.sun.star.text.GlobalDocument",
-    "com.sun.star.sheet.SpreadsheetDocument",
-    "com.sun.star.presentation.PresentationDocument",
-    "com.sun.star.drawing.DrawingDocument",
-)
+_DOC_MODULES = ("com.sun.star.text.TextDocument", "com.sun.star.text.WebDocument", "com.sun.star.text.GlobalDocument", "com.sun.star.sheet.SpreadsheetDocument", "com.sun.star.presentation.PresentationDocument", "com.sun.star.drawing.DrawingDocument")
 
 
 @native_test

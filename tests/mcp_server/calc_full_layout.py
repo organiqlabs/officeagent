@@ -17,25 +17,12 @@ from plugin.calc import CalcModule
 from plugin.framework.service import ServiceRegistry
 from plugin.framework.tool import ToolBase, ToolRegistry
 from plugin.framework.tool_schema import to_mcp_schema
-from tests.mcp_server.writer_full_layout import (
-    _ensure_headless_config,
-    generate_random_tool_arguments,
-    run_randomized_mcp_fuzz,
-    validate_mcp_schema,
-)
+from tests.mcp_server.writer_full_layout import _ensure_headless_config, generate_random_tool_arguments, run_randomized_mcp_fuzz, validate_mcp_schema
 
-__all__ = [
-    "extract_full_calc_layout",
-    "generate_random_tool_arguments",
-    "get_calc_tool_registry",
-    "run_randomized_mcp_fuzz",
-    "validate_mcp_schema",
-]
+__all__ = ["extract_full_calc_layout", "generate_random_tool_arguments", "get_calc_tool_registry", "run_randomized_mcp_fuzz", "validate_mcp_schema"]
 
 
-def get_calc_tool_registry(
-    services: ServiceRegistry | None = None,
-) -> Tuple[ServiceRegistry, ToolRegistry]:
+def get_calc_tool_registry(services: ServiceRegistry | None = None) -> Tuple[ServiceRegistry, ToolRegistry]:
     """Create and initialize an isolated ServiceRegistry and ToolRegistry loaded with Calc tools."""
     _ensure_headless_config()
 
@@ -61,9 +48,7 @@ def get_calc_tool_registry(
     return services, tools
 
 
-def extract_full_calc_layout(
-    tools: ToolRegistry | None = None,
-) -> Dict[str, Any]:
+def extract_full_calc_layout(tools: ToolRegistry | None = None) -> Dict[str, Any]:
     """Extract the complete categorized layout of Calc tools.
 
     Returns a dictionary containing:
@@ -78,10 +63,7 @@ def extract_full_calc_layout(
     if tools is None:
         _services, tools = get_calc_tool_registry()
 
-    all_tools: List[ToolBase] = tools.get_tools(
-        doc_type="calc",
-        exclude_tiers=frozenset(),
-    )
+    all_tools: List[ToolBase] = tools.get_tools(doc_type="calc", exclude_tiers=frozenset())
 
     core_tools: List[ToolBase] = [t for t in all_tools if getattr(t, "tier", None) == "core"]
     specialized_tools: List[ToolBase] = [t for t in all_tools if getattr(t, "tier", None) == "specialized"]
@@ -96,12 +78,4 @@ def extract_full_calc_layout(
     for t in all_tools:
         mcp_schemas[t.name] = to_mcp_schema(t, doc_type="calc")
 
-    return {
-        "total_count": len(all_tools),
-        "core_tools": core_tools,
-        "specialized_tools": specialized_tools,
-        "control_tools": control_tools,
-        "domain_map": domain_map,
-        "all_tools": all_tools,
-        "mcp_schemas": mcp_schemas,
-    }
+    return {"total_count": len(all_tools), "core_tools": core_tools, "specialized_tools": specialized_tools, "control_tools": control_tools, "domain_map": domain_map, "all_tools": all_tools, "mcp_schemas": mcp_schemas}

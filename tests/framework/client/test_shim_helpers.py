@@ -11,15 +11,7 @@ from plugin.framework.client.shim_helpers import annotate_anthropic_cache, snaps
 
 def test_cache_marker_lands_before_blank_line_snapshot_block() -> None:
     """A leading blank line on the user-turn snapshot block must still be recognized as the tail block."""
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "hi"},
-                {"type": "text", "text": "\n\n" + snapshot_text("d")},
-            ],
-        }
-    ]
+    messages = [{"role": "user", "content": [{"type": "text", "text": "hi"}, {"type": "text", "text": "\n\n" + snapshot_text("d")}]}]
 
     annotated = annotate_anthropic_cache(messages)
     parts = annotated[0]["content"]

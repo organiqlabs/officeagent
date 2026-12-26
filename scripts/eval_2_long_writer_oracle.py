@@ -13,6 +13,7 @@ Usage:
   .venv/bin/python scripts/eval_2_long_writer_oracle.py path/to/final_pack.odt
   .venv/bin/python scripts/eval_2_headed.py --task long-writer-pack --score path/to/final_pack.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,10 +37,7 @@ _WORD_MAX = 4000
 _MIN_HEADINGS = 3
 _MIN_COMMENT_CHARS = 8
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _NORTHHAVEN_RE = re.compile(r"northhaven", re.I)
 _LIBRARY_RE = re.compile(r"civic\s+library", re.I)
 _PROJECT_RE = re.compile(r"cl[\s\-]*2026[\s\-]*annex", re.I)
@@ -51,24 +49,12 @@ _ANNEX_COST_RE = re.compile(
 )
 _START_RE = re.compile(r"april\s+2027", re.I)
 _END_RE = re.compile(r"october\s+2028", re.I)
-_PURPOSE_RE = re.compile(
-    r"\bpurpose\b|\bprogram\s+overview\b|\bintroduction\b|\bscope\s+of\s+work\b",
-    re.I,
-)
+_PURPOSE_RE = re.compile(r"\bpurpose\b|\bprogram\s+overview\b|\bintroduction\b|\bscope\s+of\s+work\b", re.I)
 _BUDGET_RE = re.compile(r"\bbudget\b|\bschedule\b|construction\s+window", re.I)
-_HOURS_RE = re.compile(
-    r"public[\s\-]*access|\bweekend\b|\bsaturday\b|\bhours\b",
-    re.I,
-)
-_DECISION_RE = re.compile(
-    r"open\s+decisions?|annex\s+(?:option|siting)|funding\s+split|weekend\s+staff",
-    re.I,
-)
+_HOURS_RE = re.compile(r"public[\s\-]*access|\bweekend\b|\bsaturday\b|\bhours\b", re.I)
+_DECISION_RE = re.compile(r"open\s+decisions?|annex\s+(?:option|siting)|funding\s+split|weekend\s+staff", re.I)
 _CONTENTS_HEAD_RE = re.compile(r"^(?:table\s+of\s+)?contents?\b", re.I)
-_HEADING_STYLE_RE = re.compile(
-    r"^(?:Heading(?:_20_)?\d+|Title|Heading)$",
-    re.I,
-)
+_HEADING_STYLE_RE = re.compile(r"^(?:Heading(?:_20_)?\d+|Title|Heading)$", re.I)
 _TOC_STYLE_RE = re.compile(r"Contents_20_|TOC", re.I)
 
 
@@ -123,12 +109,7 @@ def _odt_blocks(root: ET.Element) -> list[str]:
     that *contains* an annotation is kept (``itertext`` includes the
     comment, which is fine for identity / husk checks).
     """
-    inner_ids = {
-        id(child)
-        for ann in root.iter(_OFFICE_ANNOTATION)
-        for child in ann.iter()
-        if child.tag in (_TEXT_P, _TEXT_H)
-    }
+    inner_ids = {id(child) for ann in root.iter(_OFFICE_ANNOTATION) for child in ann.iter() if child.tag in (_TEXT_P, _TEXT_H)}
     blocks: list[str] = []
     for node in root.iter():
         if node.tag in (_TEXT_P, _TEXT_H) and id(node) not in inner_ids:
@@ -302,14 +283,7 @@ def _nonempty_comments(comments: list[str]) -> list[str]:
     return kept
 
 
-def score_text(
-    text: str,
-    *,
-    para_count: int,
-    heading_count: int,
-    comment_count: int,
-    has_toc: bool,
-) -> OracleResult:
+def score_text(text: str, *, para_count: int, heading_count: int, comment_count: int, has_toc: bool) -> OracleResult:
     """Apply fail-closed checks to extracted pack text + structure."""
     failures: list[str] = []
     words = _word_count(text)
@@ -346,21 +320,10 @@ def score_text(
     if not has_toc:
         failures.append("missing table of contents / equivalent index at the start")
     if heading_count < _MIN_HEADINGS:
-        failures.append(
-            f"named heading styles {heading_count} < {_MIN_HEADINGS} "
-            "(bold Default is not enough)"
-        )
+        failures.append(f"named heading styles {heading_count} < {_MIN_HEADINGS} (bold Default is not enough)")
     if comment_count < 1:
         failures.append("missing review comment on a real span")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        word_count=words,
-        para_count=para_count,
-        heading_count=heading_count,
-        comment_count=comment_count,
-        has_toc=has_toc,
-    )
+    return OracleResult(passed=not failures, failures=failures, word_count=words, para_count=para_count, heading_count=heading_count, comment_count=comment_count, has_toc=has_toc)
 
 
 def score_pack(path: Path | str) -> OracleResult:
@@ -376,25 +339,12 @@ def score_pack(path: Path | str) -> OracleResult:
         return OracleResult(passed=False, failures=[f"cannot read pack: {exc}"])
     text = "\n".join(paras)
     nonempty = sum(1 for para in paras if para.strip())
-    return score_text(
-        text,
-        para_count=nonempty,
-        heading_count=heading_count,
-        comment_count=len(comments),
-        has_toc=has_toc,
-    )
+    return score_text(text, para_count=nonempty, heading_count=heading_count, comment_count=len(comments), has_toc=has_toc)
 
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        (
-            f"  words: {result.word_count}  paras: {result.para_count}  "
-            f"headings: {result.heading_count}  comments: {result.comment_count}  "
-            f"toc: {result.has_toc}"
-        ),
-    ]
+    lines = [status, (f"  words: {result.word_count}  paras: {result.para_count}  headings: {result.heading_count}  comments: {result.comment_count}  toc: {result.has_toc}")]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)

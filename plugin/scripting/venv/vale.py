@@ -58,16 +58,7 @@ def _atomic_write(path: Path, content: str) -> None:
 
 def _run_vale(cmd: list[str], timeout: int, timeout_label: str, fail_label: str, input_text: str | None = None, ok_codes: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
     try:
-        proc = subprocess.run(
-            _wrap_vale_command(cmd),
-            input=input_text,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            **get_subprocess_creationflags(),
-        )
+        proc = subprocess.run(_wrap_vale_command(cmd), input=input_text, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, **get_subprocess_creationflags())
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"{timeout_label} timed out after {timeout}s") from exc
     if proc.returncode not in ok_codes:
@@ -119,14 +110,7 @@ def _map_alert(text: str, alert: Any) -> dict[str, Any] | None:
         if not isinstance(match, str) or not match:
             raise TypeError
         span = alert.get("Span")
-        if not (
-            isinstance(span, list)
-            and len(span) >= 2
-            and type(span[0]) is int
-            and type(span[1]) is int
-            and span[0] >= 1
-            and span[1] >= span[0]
-        ):
+        if not (isinstance(span, list) and len(span) >= 2 and type(span[0]) is int and type(span[1]) is int and span[0] >= 1 and span[1] >= span[0]):
             raise TypeError
         line = alert.get("Line")
         if type(line) is not int:
@@ -187,13 +171,7 @@ def run_vale_check(text: str, user_config_dir: str, styles: str) -> dict[str, An
     _ensure_vale_config(vale_bin, ini_path, styles_path, styles_list)
 
     # 2. Execute Vale check via stdin
-    cmd = [
-        vale_bin,
-        "--config", str(ini_path),
-        "--output=JSON",
-        "--ext=.txt",
-        "--no-global",
-    ]
+    cmd = [vale_bin, "--config", str(ini_path), "--output=JSON", "--ext=.txt", "--no-global"]
     # Vale returns status code 1 if it flags style alerts, which is normal.
     proc = _run_vale(cmd, _CHECK_TIMEOUT_SEC, "Vale linter", "Vale linter process failed", input_text=text, ok_codes=(0, 1))
 

@@ -19,11 +19,7 @@ def test_dispatch_worker_event_only():
 
     events: list[dict] = []
 
-    handled = dispatch_worker_response(
-        {"type": "worker_event", "event": {"kind": "thinking", "text": "step"}},
-        stdin_write=MagicMock(),
-        on_worker_event=events.append,
-    )
+    handled = dispatch_worker_response({"type": "worker_event", "event": {"kind": "thinking", "text": "step"}}, stdin_write=MagicMock(), on_worker_event=events.append)
     assert handled is True
     assert events == [{"kind": "thinking", "text": "step"}]
 
@@ -34,11 +30,7 @@ def test_dispatch_worker_event_callback_raise_is_ignored() -> None:
     def boom(event: dict) -> None:
         raise KeyError("ui blew up")
 
-    handled = dispatch_worker_response(
-        {"type": "worker_event", "event": {"kind": "thinking"}},
-        stdin_write=MagicMock(),
-        on_worker_event=boom,
-    )
+    handled = dispatch_worker_response({"type": "worker_event", "event": {"kind": "thinking"}}, stdin_write=MagicMock(), on_worker_event=boom)
     assert handled is True
 
 
@@ -54,10 +46,7 @@ def test_dispatch_tool_call_not_handled_here():
     from plugin.ppt_master.venv.host_rpc import dispatch_worker_response
 
     with patch("plugin.scripting.host_rpc.execute_tool") as mock_tool:
-        handled = dispatch_worker_response(
-            {"type": "tool_call", "id": "abc", "tool": "validate_ppt_master_project", "args": {"project_path": "/tmp/p"}},
-            stdin_write=MagicMock(),
-        )
+        handled = dispatch_worker_response({"type": "tool_call", "id": "abc", "tool": "validate_ppt_master_project", "args": {"project_path": "/tmp/p"}}, stdin_write=MagicMock())
 
     assert handled is False
     mock_tool.assert_not_called()
@@ -67,17 +56,10 @@ def test_dispatch_llm_request_forwards_to_handler():
     from plugin.ppt_master.venv.host_rpc import dispatch_worker_response
 
     written: list[bytes] = []
-    llm_result = {
-        "status": "ok",
-        "result": {"role": "assistant", "content": "hi", "tool_calls": None},
-    }
+    llm_result = {"status": "ok", "result": {"role": "assistant", "content": "hi", "tool_calls": None}}
 
     with patch("plugin.ppt_master.venv.host_rpc.handle_llm_request", return_value=llm_result) as mock_llm:
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "1", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-            cancel=lambda: False,
-        )
+        handled = dispatch_worker_response({"type": "llm_request", "id": "1", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append, cancel=lambda: False)
 
     assert handled is True
     mock_llm.assert_called_once()
@@ -104,11 +86,7 @@ def test_dispatch_llm_request_threads_cancel_on_the_host():
     scope = SendCancellation()
     written: list[bytes] = []
     with patch("plugin.ppt_master.venv.host_rpc.handle_llm_request", return_value={"status": "ok", "result": {"content": "hi"}}) as mock_llm:
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "1", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-            cancel=scope,
-        )
+        handled = dispatch_worker_response({"type": "llm_request", "id": "1", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append, cancel=scope)
 
     assert handled is True
     payload = mock_llm.call_args[0][0]
@@ -131,13 +109,7 @@ def test_handle_llm_request_uses_host_cancel():
         patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client) as mock_llm,
     ):
-        out = handle_llm_request(
-            {
-                "messages": [{"role": "user", "content": "x"}],
-                "max_tokens": 16,
-                "_cancel": scope,
-            }
-        )
+        out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16, "_cancel": scope})
 
     assert out["status"] == "ok"
     assert mock_llm.call_args.kwargs["cancel"] is scope
@@ -147,16 +119,8 @@ def test_intermediate_llm_frame_forwards_cancel():
     from plugin.scripting.venv_worker import _maybe_dispatch_intermediate_response
 
     scope = SendCancellation()
-    with patch(
-        "plugin.ppt_master.venv.host_rpc.handle_llm_request",
-        return_value={"status": "ok", "result": {"content": "hi"}},
-    ) as mock_llm:
-        handled = _maybe_dispatch_intermediate_response(
-            {"type": "llm_request", "id": "9", "messages": []},
-            stdin_write=lambda blob: None,
-            cancel=scope,
-            caller="ppt_master_venv",
-        )
+    with patch("plugin.ppt_master.venv.host_rpc.handle_llm_request", return_value={"status": "ok", "result": {"content": "hi"}}) as mock_llm:
+        handled = _maybe_dispatch_intermediate_response({"type": "llm_request", "id": "9", "messages": []}, stdin_write=lambda blob: None, cancel=scope, caller="ppt_master_venv")
 
     assert handled is True
     assert mock_llm.call_args[0][0]["_cancel"] is scope
@@ -169,9 +133,7 @@ def test_dispatch_llm_request_keeps_user_stopped_code():
     from plugin.ppt_master.venv.ipc import UserStopped, _raise_if_stopped
 
     client = MagicMock()
-    client.request_with_tools.side_effect = ToolExecutionError(
-        "LLM request stopped by user.", code="USER_STOPPED"
-    )
+    client.request_with_tools.side_effect = ToolExecutionError("LLM request stopped by user.", code="USER_STOPPED")
     written: list[bytes] = []
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
@@ -179,10 +141,7 @@ def test_dispatch_llm_request_keeps_user_stopped_code():
         patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "stop-1", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-        )
+        handled = dispatch_worker_response({"type": "llm_request", "id": "stop-1", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append)
 
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
@@ -199,14 +158,8 @@ def test_dispatch_llm_request_omits_code_when_handler_has_none():
     from plugin.ppt_master.venv.host_rpc import dispatch_worker_response
 
     written: list[bytes] = []
-    with patch(
-        "plugin.ppt_master.venv.host_rpc.handle_llm_request",
-        return_value={"status": "error", "message": "LLM request failed"},
-    ):
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "err-1", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-        )
+    with patch("plugin.ppt_master.venv.host_rpc.handle_llm_request", return_value={"status": "error", "message": "LLM request failed"}):
+        handled = dispatch_worker_response({"type": "llm_request", "id": "err-1", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append)
 
     assert handled is True
     resp = read_pickle_frame(io.BytesIO(written[0]), require_dict=True)
@@ -244,14 +197,8 @@ def test_execute_ppt_master_turn_passes_frame_session_id():
         del args, kwargs
         yield object()
 
-    with (
-        patch.object(manager, "_io_session", fake_io),
-        patch.object(manager, "_execute_ipc_unlocked", return_value={"status": "ok", "result": {"status": "ok"}}) as mock_ipc,
-    ):
-        manager.execute_ppt_master_turn(
-            {"query": "q", "session_id": "ppt_master:file:///deck-b.odp"},
-            timeout_sec=5,
-        )
+    with patch.object(manager, "_io_session", fake_io), patch.object(manager, "_execute_ipc_unlocked", return_value={"status": "ok", "result": {"status": "ok"}}) as mock_ipc:
+        manager.execute_ppt_master_turn({"query": "q", "session_id": "ppt_master:file:///deck-b.odp"}, timeout_sec=5)
     req = mock_ipc.call_args.args[0]
     assert req.session_id == "ppt_master:file:///deck-b.odp"
     assert req.data["session_id"] == "ppt_master:file:///deck-b.odp"
@@ -273,10 +220,7 @@ def test_execute_ppt_master_turn_does_not_pickle_cancel():
         del args, kwargs
         yield object()
 
-    with (
-        patch.object(manager, "_io_session", fake_io),
-        patch.object(manager, "_execute_ipc_unlocked", return_value={"status": "ok", "result": {"status": "ok"}}) as mock_ipc,
-    ):
+    with patch.object(manager, "_io_session", fake_io), patch.object(manager, "_execute_ipc_unlocked", return_value={"status": "ok", "result": {"status": "ok"}}) as mock_ipc:
         manager.execute_ppt_master_turn({"query": "q"}, timeout_sec=5, cancel=scope)
 
     req = mock_ipc.call_args.args[0]
@@ -298,15 +242,11 @@ def test_handle_llm_request_returns_user_stopped_via_client_stopped():
         patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
-        out = handle_llm_request(
-            {
-                "messages": [{"role": "user", "content": "x"}],
-                "max_tokens": 16,
-            }
-        )
+        out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16})
 
     assert out["status"] == "error"
     assert out["code"] == "USER_STOPPED"
+
 
 def test_handle_llm_request_returns_user_stopped_via_cancel():
     from plugin.ppt_master.venv.host_rpc import handle_llm_request
@@ -322,13 +262,7 @@ def test_handle_llm_request_returns_user_stopped_via_cancel():
         patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
-        out = handle_llm_request(
-            {
-                "messages": [{"role": "user", "content": "x"}],
-                "max_tokens": 16,
-                "_cancel": scope,
-            }
-        )
+        out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16, "_cancel": scope})
 
     assert out["status"] == "error"
     assert out["code"] == "USER_STOPPED"
@@ -338,16 +272,8 @@ def test_handle_llm_request_catches_call_on_main_failure():
     """Failure during main.call(get_ctx) must be caught and returned as an error."""
     from plugin.ppt_master.venv.host_rpc import handle_llm_request
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=RuntimeError("main thread queue failure"),
-    ):
-        out = handle_llm_request(
-            {
-                "messages": [{"role": "user", "content": "hello"}],
-                "max_tokens": 16,
-            }
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=RuntimeError("main thread queue failure")):
+        out = handle_llm_request({"messages": [{"role": "user", "content": "hello"}], "max_tokens": 16})
 
     assert out["status"] == "error"
     assert out["code"] == "TOOL_EXECUTION_ERROR"
@@ -359,14 +285,8 @@ def test_dispatch_llm_request_handles_get_ctx_failure():
     from plugin.ppt_master.venv.host_rpc import dispatch_worker_response
 
     written: list[bytes] = []
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=RuntimeError("main thread queue failure"),
-    ):
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "err-ctx", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=RuntimeError("main thread queue failure")):
+        handled = dispatch_worker_response({"type": "llm_request", "id": "err-ctx", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append)
 
     assert handled is True
     assert len(written) == 1
@@ -398,14 +318,8 @@ def test_handle_llm_request_uno_frame_skips_str():
             raise AssertionError("repr() called on hostile UNO exception")
 
     written: list[bytes] = []
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=HostileUno(),
-    ):
-        handled = dispatch_worker_response(
-            {"type": "llm_request", "id": "err-uno", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written.append,
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=HostileUno()):
+        handled = dispatch_worker_response({"type": "llm_request", "id": "err-uno", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append)
 
     assert handled is True
     assert len(written) == 1
@@ -430,14 +344,8 @@ def test_handle_llm_request_uno_frame_skips_str():
             raise AssertionError("repr() called on hostile UNO exception with empty message")
 
     written_empty: list[bytes] = []
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=HostileUnoEmpty(),
-    ):
-        handled_empty = dispatch_worker_response(
-            {"type": "llm_request", "id": "err-uno-empty", "messages": [{"role": "user", "content": "x"}]},
-            stdin_write=written_empty.append,
-        )
+    with patch("plugin.framework.queue_executor.main.call", side_effect=HostileUnoEmpty()):
+        handled_empty = dispatch_worker_response({"type": "llm_request", "id": "err-uno-empty", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written_empty.append)
 
     assert handled_empty is True
     assert len(written_empty) == 1

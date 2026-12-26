@@ -44,17 +44,10 @@ IGNORED_TESTS = (
 )
 
 # The stripped tree has no debug logs.
-DESELECTED_TESTS = (
-    "tests/framework/client/test_llm_client.py::test_stream_debug_log_redacts_split_tool_call_arguments",
-)
+DESELECTED_TESTS = ("tests/framework/client/test_llm_client.py::test_stream_debug_log_redacts_split_tool_call_arguments",)
 
 
-def _make_uno_env(
-    lo_python: str,
-    base_dir: Path,
-    home: Path | None = None,
-    profile: Path | None = None,
-) -> dict[str, str]:
+def _make_uno_env(lo_python: str, base_dir: Path, home: Path | None = None, profile: Path | None = None) -> dict[str, str]:
     # Same env as make test-uno (venv vars dropped, macOS UNO vars added), plus the tree to test.
     env = lo_paths.build_child_env(lo_python)
     lo_pythonpath = env.get("PYTHONPATH", "")
@@ -105,11 +98,7 @@ def _print_office_logs(diag_dir: Path, max_lines: int = 60) -> None:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Verify release bundle in a clean temporary tree.")
-    parser.add_argument(
-        "--lo-python",
-        default=os.environ.get("LO_PYTHON", ""),
-        help="Path to LibreOffice python",
-    )
+    parser.add_argument("--lo-python", default=os.environ.get("LO_PYTHON", ""), help="Path to LibreOffice python")
     args = parser.parse_args(argv)
 
     lo_python = args.lo_python.strip()
@@ -135,17 +124,11 @@ def main(argv: list[str]) -> int:
         build_script = str(PROJECT_ROOT / "scripts" / "build_oxt.py")
         oxt_path = seed_dir / "OfficeAgent.oxt"
 
-        proc = subprocess.run(
-            [sys.executable, build_script, "--strip", "--bundle-dir", str(root), "--skip-zip"],
-            check=False,
-        )
+        proc = subprocess.run([sys.executable, build_script, "--strip", "--bundle-dir", str(root), "--skip-zip"], check=False)
         if proc.returncode != 0:
             return proc.returncode
 
-        proc = subprocess.run(
-            [sys.executable, build_script, "--repack", "--bundle-dir", str(root), "--output", str(oxt_path)],
-            check=False,
-        )
+        proc = subprocess.run([sys.executable, build_script, "--repack", "--bundle-dir", str(root), "--output", str(oxt_path)], check=False)
         if proc.returncode != 0:
             return proc.returncode
 

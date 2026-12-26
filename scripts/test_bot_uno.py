@@ -88,11 +88,7 @@ def _probe_timeout_for(file_count: int, user_timeout: str | None) -> tuple[list[
 def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
     """CLI entry point for ``make test-bot``'s isolated UNO step."""
     parser = argparse.ArgumentParser(description="Run the branch's selected UNO tests via uno-probe.sh.")
-    parser.add_argument(
-        "--print-files",
-        action="store_true",
-        help="Print selected UNO test paths, one per line, and exit without running them.",
-    )
+    parser.add_argument("--print-files", action="store_true", help="Print selected UNO test paths, one per line, and exit without running them.")
     args = parser.parse_args(argv)
 
     if os.environ.get("SKIP_UNO") == "1":
@@ -100,10 +96,7 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
         return 0
 
     if is_main_checkout(repo_root):
-        print(
-            "test-bot: skipping isolated UNO tests in the main checkout; use a worktree",
-            flush=True,
-        )
+        print("test-bot: skipping isolated UNO tests in the main checkout; use a worktree", flush=True)
         return 0
 
     files = list_branch_uno_files(repo_root)
@@ -113,18 +106,12 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
         return 0
 
     if not files:
-        print(
-            "test-bot: no matching UNO tests vs merge-base; skipping isolated UNO tests",
-            flush=True,
-        )
+        print("test-bot: no matching UNO tests vs merge-base; skipping isolated UNO tests", flush=True)
         return 0
 
     probe = resolve_probe()
     if not probe.is_file() or not os.access(probe, os.X_OK):
-        print(
-            f"test-bot: uno-probe.sh not found at {probe}; skipping isolated UNO tests",
-            flush=True,
-        )
+        print(f"test-bot: uno-probe.sh not found at {probe}; skipping isolated UNO tests", flush=True)
         return 0
 
     user_timeout = os.environ.get("UNO_PROBE_TIMEOUT")
@@ -136,16 +123,7 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
     for idx, chunk in enumerate(chunks, start=1):
         timeout_args, timeout_sec_msg = _probe_timeout_for(len(chunk), user_timeout)
         cmd = [str(probe), *timeout_args, *[str(repo_root / rel) for rel in chunk]]
-        specs.append(
-            WorkerSpec(
-                index=idx,
-                files=chunk,
-                cmd=cmd,
-                env=env.copy(),
-                cwd=repo_root,
-                timeout_label=timeout_sec_msg,
-            )
-        )
+        specs.append(WorkerSpec(index=idx, files=chunk, cmd=cmd, env=env.copy(), cwd=repo_root, timeout_label=timeout_sec_msg))
     results, log_dir = run_workers(specs, label="test-bot")
     return report_worker_results(results, label="test-bot", log_dir=log_dir)
 

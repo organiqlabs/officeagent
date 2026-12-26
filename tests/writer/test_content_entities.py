@@ -3,13 +3,11 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """HTML entities on apply_content's format-preserving (plain text) path."""
+
 from unittest.mock import MagicMock, patch
 
 from plugin.writer.apply_document_content import ApplyDocumentContent
-from plugin.writer.html_import_styles import (
-    decode_complete_character_references,
-    normalize_character_references,
-)
+from plugin.writer.html_import_styles import decode_complete_character_references, normalize_character_references
 
 
 class TestPlainTextEntityGuard:
@@ -39,11 +37,7 @@ class TestOnlyCompleteReferencesAreDecoded:
         return decode_complete_character_references(text)
 
     def test_semicolon_less_names_are_left_alone(self):
-        for text, want in (
-            ("Valor R&#36;5,00 conforme &sect 2o", "Valor R$5,00 conforme &sect 2o"),
-            ("R&#36;10,00 &para cada parcela", "R$10,00 &para cada parcela"),
-            ("R&#36;1.000,00 &not incluidos", "R$1.000,00 &not incluidos"),
-        ):
+        for text, want in (("Valor R&#36;5,00 conforme &sect 2o", "Valor R$5,00 conforme &sect 2o"), ("R&#36;10,00 &para cada parcela", "R$10,00 &para cada parcela"), ("R&#36;1.000,00 &not incluidos", "R$1.000,00 &not incluidos")):
             assert self._decode(text) == want
 
     def test_complete_references_still_decode(self):
@@ -53,10 +47,7 @@ class TestOnlyCompleteReferencesAreDecoded:
 def test_plain_path_params_decode_entities_and_expand_escapes():
     with patch("plugin.writer.apply_document_content.review_recording_enabled", return_value=False):
         tool = ApplyDocumentContent()
-        params = tool._parse_edit_params(
-            MagicMock(),
-            {"content": "Valor R&#36;5,00 &sect 2o, Banco & Cia\\tok", "target": "end"},
-        )
+        params = tool._parse_edit_params(MagicMock(), {"content": "Valor R&#36;5,00 &sect 2o, Banco & Cia\\tok", "target": "end"})
     assert params.use_preserve is True
     assert params.content == "Valor R$5,00 &sect 2o, Banco & Cia\tok"
 
@@ -72,14 +63,8 @@ def test_parse_edit_params_escaped_table_by_target():
     with patch("plugin.writer.apply_document_content.review_recording_enabled", return_value=False):
         tool = ApplyDocumentContent()
         end_params = tool._parse_edit_params(MagicMock(), {"content": "&lt;table&gt;", "target": "end"})
-        after_params = tool._parse_edit_params(
-            MagicMock(),
-            {"content": "&lt;table&gt;", "target": "search", "old_content": "x", "position": "after"},
-        )
-        replace_params = tool._parse_edit_params(
-            MagicMock(),
-            {"content": "&lt;table&gt;", "target": "search", "old_content": "x", "position": "replace"},
-        )
+        after_params = tool._parse_edit_params(MagicMock(), {"content": "&lt;table&gt;", "target": "search", "old_content": "x", "position": "after"})
+        replace_params = tool._parse_edit_params(MagicMock(), {"content": "&lt;table&gt;", "target": "search", "old_content": "x", "position": "replace"})
     assert end_params.content == "&lt;table&gt;"
     assert end_params.has_table is False
     assert after_params.content == "&lt;table&gt;"
@@ -93,10 +78,7 @@ def test_insert_next_to_match_allows_entity_encoded_math():
 
     with patch("plugin.writer.apply_document_content.review_recording_enabled", return_value=False):
         tool = ApplyDocumentContent()
-        params = tool._parse_edit_params(
-            MagicMock(),
-            {"content": "<p>&#36;x+1&#36;</p>", "target": "search", "old_content": "x", "position": "after"},
-        )
+        params = tool._parse_edit_params(MagicMock(), {"content": "<p>&#36;x+1&#36;</p>", "target": "search", "old_content": "x", "position": "after"})
     assert params.content == "<p>&#36;x+1&#36;</p>"
 
     cursor = MagicMock()
@@ -108,13 +90,7 @@ def test_insert_next_to_match_allows_entity_encoded_math():
     ctx = MagicMock()
     session = MagicMock()
     session.record_mutation.side_effect = lambda fn, **kw: fn()
-    with (
-        patch("plugin.writer.apply_document_content.paragraph_boundary_cursor", return_value=(cursor, True)),
-        patch(
-            "plugin.writer.apply_document_content.html_insert.insert_html_after_paragraph",
-            return_value=WriteReport(),
-        ) as mock_insert,
-    ):
+    with patch("plugin.writer.apply_document_content.paragraph_boundary_cursor", return_value=(cursor, True)), patch("plugin.writer.apply_document_content.html_insert.insert_html_after_paragraph", return_value=WriteReport()) as mock_insert:
         res = tool._edit_insert_next_to_match(ctx, session, params, found)
     assert res["status"] == "ok"
     assert res["inserted"] is True

@@ -28,11 +28,7 @@ from plugin.framework.config import get_config
 from plugin.framework.errors import reraise_if_disposed
 from plugin.framework.i18n import _
 from plugin.chatbot.dialogs import msgbox, msgbox_with_report
-from plugin.scripting.editor_errors import (
-    editor_error_markers,
-    exception_traceback,
-    failure_message,
-)
+from plugin.scripting.editor_errors import editor_error_markers, exception_traceback, failure_message
 from plugin.scripting.editor_host import DeferredEditorResult, launch_monaco_editor, monaco_editor_available
 from plugin.scripting.venv_worker import run_code_in_user_venv
 from plugin.framework.worker_pool import run_in_background
@@ -51,40 +47,13 @@ from plugin.calc.python.workbook_lifecycle import ensure_python_session_cleared_
 from plugin.calc.rich_html import insert_cell_html_rich
 from plugin.scripting.domain_registry import DomainWiring, get_post_venv_domains
 from plugin.scripting.payload_codec import is_dataframe_payload
-from plugin.scripting.session_manager import (
-    pin_script_document,
-    release_script_document,
-    rps_session_id,
-)
+from plugin.scripting.session_manager import pin_script_document, release_script_document, rps_session_id
 from plugin.writer.text_analytics_egress import resolve_text_analytics_document_inputs
 from plugin.scripting.viz import try_insert_plot_result
-from plugin.scripting.document_scripts import (
-    build_xdl_script_picker_state,
-    document_scripts_identity,
-    get_user_scripts,
-    resolve_run_script_name_config_key,
-    resolve_run_script_selection,
-    run_skips_script_save,
-    save_selected_script,
-)
-from plugin.scripting.helper_domain import (
-    ScriptFacts,
-    escape_for_html_insert,
-    format_elapsed_time,
-    plot_insert_ok_outcome,
-    rps_error_outcome,
-    rps_insert_failed_outcome,
-    rps_ok_outcome,
-    rps_stopped_outcome,
-)
+from plugin.scripting.document_scripts import build_xdl_script_picker_state, document_scripts_identity, get_user_scripts, resolve_run_script_name_config_key, resolve_run_script_selection, run_skips_script_save, save_selected_script
+from plugin.scripting.helper_domain import ScriptFacts, escape_for_html_insert, format_elapsed_time, plot_insert_ok_outcome, rps_error_outcome, rps_insert_failed_outcome, rps_ok_outcome, rps_stopped_outcome
 from plugin.vision.vision_common import merge_vision_params
-from plugin.vision.vision_egress import (
-    VisionInsertOutcome,
-    insert_vision_item,
-    ocr_found_content,
-    source_image_note,
-    vision_dialog_error_message,
-)
+from plugin.vision.vision_egress import VisionInsertOutcome, insert_vision_item, ocr_found_content, source_image_note, vision_dialog_error_message
 from plugin.vision.vision_runner import run_and_insert_vision_for_selection, supports_vision_manual
 
 log = logging.getLogger("writeragent.scripting")
@@ -175,10 +144,7 @@ def _format_list_to_table(data: list[Any], *, headers: list[Any] | None = None) 
                 rowmap: dict[str, Any] = {}
                 for k, v in row.items():
                     rowmap.setdefault(str(k), v)
-                cells = [
-                    row[orig] if orig in row else rowmap.get(key, "")
-                    for key, orig in seen_keys.items()
-                ]
+                cells = [row[orig] if orig in row else rowmap.get(key, "") for key, orig in seen_keys.items()]
                 body.append(_html_row(cells))
             else:
                 body.append(_html_row([row, *[""] * (len(keys) - 1)]))
@@ -290,26 +256,16 @@ def _prepare_vision(ctx: Any, doc: Any, facts: ScriptFacts, t0: float) -> Prepar
         return None
 
     if not supports_vision_manual(doc):
-        return EarlyOutcome(
-            outcome=rps_error_outcome(_("Vision helpers require a Writer, Calc, Draw, or Impress document."), t0=None)
-        )
+        return EarlyOutcome(outcome=rps_error_outcome(_("Vision helpers require a Writer, Calc, Draw, or Impress document."), t0=None))
     call_spec = facts.first_run_spec("run_vision") or {}
     raw_params = call_spec.get("params") if isinstance(call_spec.get("params"), dict) else None
     params = merge_vision_params(raw_params)
     helper_name = str(call_spec.get("helper") or "extract_text").strip() or "extract_text"
 
-    return PreparedVision(
-        ctx=ctx,
-        doc=doc,
-        t0=t0,
-        helper_name=helper_name,
-        params=params,
-    )
+    return PreparedVision(ctx=ctx, doc=doc, t0=t0, helper_name=helper_name, params=params)
 
 
-def _prepare_rps_execution(
-    ctx: Any, doc: Any, code: str, *, data_range: str | None = None, pin_token: str | None = None
-) -> PreparedRun | EarlyOutcome:
+def _prepare_rps_execution(ctx: Any, doc: Any, code: str, *, data_range: str | None = None, pin_token: str | None = None) -> PreparedRun | EarlyOutcome:
     """Main-thread document reads before the venv wait.
 
     Returns ``EarlyOutcome`` when the script should not start. Otherwise the
@@ -346,10 +302,7 @@ def _prepare_rps_execution(
     # A substring search matches comments and docstrings. Check the import
     # with ScriptFacts (AST), or document bindings get prepended
     # for a mention that is not an import.
-    if is_writer(doc) and (
-        facts.calls("run_text_analytics")
-        or facts.imports_module("writeragent.scripting.text_analytics")
-    ):
+    if is_writer(doc) and (facts.calls("run_text_analytics") or facts.imports_module("writeragent.scripting.text_analytics")):
         call_spec = facts.first_run_spec("run_text_analytics") or {}
         # topics/sentiment return list[str]. Do not str() that list.
         text, document_context = resolve_text_analytics_document_inputs(doc, call_spec.get("helper"))
@@ -362,23 +315,10 @@ def _prepare_rps_execution(
         log.exception("prepare Run Python Script failed")
         return EarlyOutcome(outcome=rps_error_outcome(str(e), t0=t0, traceback=exception_traceback(e)))
 
-    return PreparedScript(
-        ctx=ctx,
-        doc=doc,
-        code=code,
-        t0=t0,
-        bindings=bindings,
-        py_data=py_data,
-        session_id=rps_sid,
-        script_session_id=pin_token,
-    )
+    return PreparedScript(ctx=ctx, doc=doc, code=code, t0=t0, bindings=bindings, py_data=py_data, session_id=rps_sid, script_session_id=pin_token)
 
 
-def _run_prepared_rps(
-    prepared: PreparedRun,
-    *,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def _run_prepared_rps(prepared: PreparedRun, *, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """Blocking venv IPC. Callers must not touch the document model here.
 
     *cancel* is the dialog's Stop scope; the worker read loop maps a triggered
@@ -388,26 +328,11 @@ def _run_prepared_rps(
         # run_and_insert_vision_for_selection safely marshals document operations to the main thread
         # while keeping the OCR wait, which can take minutes, on this background thread.
         found: list[tuple[str, Any | None]] = []
-        result = run_and_insert_vision_for_selection(
-            prepared.ctx,
-            prepared.doc,
-            helper=prepared.helper_name,
-            params=prepared.params,
-            insert_into_document=False,
-            cancel=cancel,
-            on_discovered=found.extend,
-        )
+        result = run_and_insert_vision_for_selection(prepared.ctx, prepared.doc, helper=prepared.helper_name, params=prepared.params, insert_into_document=False, cancel=cancel, on_discovered=found.extend)
 
         return {"status": "ok", "vision_selection_result": result, "vision_graphics": found}
 
-    return run_code_in_user_venv(
-        prepared.code,
-        data=prepared.py_data,
-        bindings=prepared.bindings,
-        session_id=prepared.session_id,
-        script_session_id=prepared.script_session_id,
-        cancel=cancel,
-    )
+    return run_code_in_user_venv(prepared.code, data=prepared.py_data, bindings=prepared.bindings, session_id=prepared.session_id, script_session_id=prepared.script_session_id, cancel=cancel)
 
 
 def _finish_vision_execution(prepared: PreparedVision, response: dict[str, Any]) -> dict[str, Any]:
@@ -445,44 +370,23 @@ def _finish_vision_execution(prepared: PreparedVision, response: dict[str, Any])
     has_text = any(ocr_found_content(r) for r in result.get("individual_results", []))
     if count > 1:
         if inserted:
-            status_ok = _("Vision '{helper}' completed. Inserted formatted HTML for {count} images. (took {time})").format(
-                helper=helper_name, count=count, time=formatted_time
-            )
+            status_ok = _("Vision '{helper}' completed. Inserted formatted HTML for {count} images. (took {time})").format(helper=helper_name, count=count, time=formatted_time)
         elif has_text:
-            status_ok = _(
-                "Vision '{helper}' completed for {count} images. Text returned only (not inserted). (took {time})"
-            ).format(helper=helper_name, count=count, time=formatted_time)
+            status_ok = _("Vision '{helper}' completed for {count} images. Text returned only (not inserted). (took {time})").format(helper=helper_name, count=count, time=formatted_time)
         else:
-            status_ok = _(
-                "Vision '{helper}' completed for {count} images. No text detected. (took {time})"
-            ).format(helper=helper_name, count=count, time=formatted_time)
+            status_ok = _("Vision '{helper}' completed for {count} images. No text detected. (took {time})").format(helper=helper_name, count=count, time=formatted_time)
     elif inserted:
-        status_ok = _("Vision '{helper}' completed. Inserted formatted HTML. (took {time})").format(
-            helper=helper_name, time=formatted_time
-        )
+        status_ok = _("Vision '{helper}' completed. Inserted formatted HTML. (took {time})").format(helper=helper_name, time=formatted_time)
     elif has_text:
-        status_ok = _("Vision '{helper}' completed. Text returned only (not inserted). (took {time})").format(
-            helper=helper_name, time=formatted_time
-        )
+        status_ok = _("Vision '{helper}' completed. Text returned only (not inserted). (took {time})").format(helper=helper_name, time=formatted_time)
     else:
-        status_ok = _("Vision '{helper}' completed. No text detected. (took {time})").format(
-            helper=helper_name, time=formatted_time
-        )
+        status_ok = _("Vision '{helper}' completed. No text detected. (took {time})").format(helper=helper_name, time=formatted_time)
     if inserted and note:
         status_ok += " " + note
     return rps_ok_outcome(status_ok, result=result, stdout=None)
 
 
-def try_rps_post_venv(
-    spec: DomainWiring,
-    *,
-    ctx: Any,
-    doc: Any,
-    result_data: Any,
-    t0: float,
-    stdout: str | None,
-    code: str | None = None,
-) -> dict[str, Any] | None:
+def try_rps_post_venv(spec: DomainWiring, *, ctx: Any, doc: Any, result_data: Any, t0: float, stdout: str | None, code: str | None = None) -> dict[str, Any] | None:
     """Route a generic venv result through domain is_result + insert, or None."""
     if spec.post_venv_calc_only and not is_calc(doc):
         return None
@@ -521,12 +425,7 @@ def _finish_script_execution(prepared: PreparedScript, response: dict[str, Any])
     stdout = response.get("stdout")
 
     if result_data is None and not stdout:
-        return rps_ok_outcome(
-            _("Script executed successfully, but returned no result and produced no output. (took {time})").format(time=formatted_time),
-            result=result_data,
-            stdout=stdout,
-            no_output=True,
-        )
+        return rps_ok_outcome(_("Script executed successfully, but returned no result and produced no output. (took {time})").format(time=formatted_time), result=result_data, stdout=stdout, no_output=True)
 
     # A stdout-only run (result_data is None) has nothing to insert and reports through the ok outcome below.
     if doc and result_data is not None:
@@ -560,11 +459,7 @@ def _finish_script_execution(prepared: PreparedScript, response: dict[str, Any])
     if stdout:
         log.info("Python script stdout: %s", stdout)
 
-    return rps_ok_outcome(
-        _("Script executed successfully. (took {time})").format(time=formatted_time),
-        result=result_data,
-        stdout=stdout,
-    )
+    return rps_ok_outcome(_("Script executed successfully. (took {time})").format(time=formatted_time), result=result_data, stdout=stdout)
 
 
 def _finish_rps_execution(prepared: PreparedRun, response: dict[str, Any]) -> dict[str, Any]:
@@ -574,15 +469,7 @@ def _finish_rps_execution(prepared: PreparedRun, response: dict[str, Any]) -> di
     return _finish_script_execution(prepared, response)
 
 
-def start_native_script_run(
-    ctx: Any,
-    doc: Any,
-    code: str,
-    *,
-    on_complete: Callable[[dict[str, Any]], None],
-    data_range: str | None = None,
-    cancel: SendCancellation | None = None,
-) -> None:
+def start_native_script_run(ctx: Any, doc: Any, code: str, *, on_complete: Callable[[dict[str, Any]], None], data_range: str | None = None, cancel: SendCancellation | None = None) -> None:
     """Run a script without blocking the UNO event thread.
 
     The native Run button and Monaco Run both call this. The venv wait
@@ -598,13 +485,12 @@ def start_native_script_run(
     lease decides whether the run ends ``CANCELLED`` or with its result, and
     ``on_complete`` still fires exactly once.
     """
+
     def _native_script_run_worker() -> None:
         pin_token = pin_script_document(doc)
         try:
             try:
-                prepared = main.call(
-                    _prepare_rps_execution, ctx, doc, code, data_range=data_range, pin_token=pin_token
-                )
+                prepared = main.call(_prepare_rps_execution, ctx, doc, code, data_range=data_range, pin_token=pin_token)
                 if isinstance(prepared, EarlyOutcome):
                     main.post(on_complete, prepared.outcome)
                     return
@@ -612,9 +498,7 @@ def start_native_script_run(
                     response = _run_prepared_rps(prepared, cancel=cancel)
                 except Exception as exc:
                     log.exception("native script run failed")
-                    main.post(
-                        on_complete, rps_error_outcome(str(exc), t0=prepared.t0, traceback=exception_traceback(exc))
-                    )
+                    main.post(on_complete, rps_error_outcome(str(exc), t0=prepared.t0, traceback=exception_traceback(exc)))
                     return
                 outcome = main.call(_finish_rps_execution, prepared, response)
                 main.post(on_complete, outcome)
@@ -627,9 +511,7 @@ def start_native_script_run(
     run_in_background(_native_script_run_worker, name="native-run-python-script", dedicated=True)
 
 
-def _monaco_editor_run_payload(
-    outcome: dict[str, Any], run_ok_text: str, code: str = "", *, persisted: bool = True
-) -> dict[str, Any]:
+def _monaco_editor_run_payload(outcome: dict[str, Any], run_ok_text: str, code: str = "", *, persisted: bool = True) -> dict[str, Any]:
     """Map a native-run outcome to the Monaco saved or error frame.
 
     When *persisted* is False (unnamed script, read-only template, or missing sample — see
@@ -640,11 +522,7 @@ def _monaco_editor_run_payload(
     if not outcome.get("ok"):
         message = outcome.get("message") or _("Unknown error")
         traceback_text = outcome.get("traceback") or None
-        payload: dict[str, Any] = {
-            "type": "error",
-            "message": message,
-            "markers": editor_error_markers(message, traceback_text or "", code),
-        }
+        payload: dict[str, Any] = {"type": "error", "message": message, "markers": editor_error_markers(message, traceback_text or "", code)}
         if traceback_text:
             payload["traceback"] = traceback_text
         return payload
@@ -686,14 +564,7 @@ def _run_python_monaco(ctx: Any, doc: Any, *, initial_code: str, selected_script
                 # Save with no selected script returns an error so dirty buffer is not cleared without writing a file.
                 return {"type": "error", "message": _("No script is selected. Use New or Save As to keep this code.")}
         else:
-            err = save_selected_script(
-                doc,
-                last_name,
-                code,
-                allow_builtin_skip=(action != "save"),
-                only_if_changed=(action != "save"),
-                session_doc_url=session_doc_url,
-            )
+            err = save_selected_script(doc, last_name, code, allow_builtin_skip=(action != "save"), only_if_changed=(action != "save"), session_doc_url=session_doc_url)
             if err:
                 return {"type": "error", "message": err}
             # Run reports persisted=False when it skipped the write (read-only template
@@ -716,9 +587,7 @@ def _run_python_monaco(ctx: Any, doc: Any, *, initial_code: str, selected_script
                 deliver(_monaco_editor_run_payload(outcome, run_ok_text, code, persisted=persisted))
 
             try:
-                start_native_script_run(
-                    ctx, doc, code, data_range=data_binding, on_complete=_on_complete, cancel=cancel
-                )
+                start_native_script_run(ctx, doc, code, data_range=data_binding, on_complete=_on_complete, cancel=cancel)
             except Exception:
                 _monaco_run_in_flight.discard(doc_uid)
                 raise
@@ -766,9 +635,7 @@ def run_python_dialog(uno_ctx: Any = None) -> None:
         desktop = get_desktop(uno_ctx)
         doc = desktop.getCurrentComponent()
 
-        last_name, initial_code = resolve_run_script_selection(
-            doc, build_xdl_script_picker_state(doc, get_user_scripts())
-        )
+        last_name, initial_code = resolve_run_script_selection(doc, build_xdl_script_picker_state(doc, get_user_scripts()))
 
         user_alerted = False
         if monaco_expected and exe:

@@ -33,13 +33,52 @@ except ImportError:
         from analyze_thread_deadlocks import GENERIC_METHOD_NAMES  # type: ignore
     except ImportError:
         GENERIC_METHOD_NAMES = {
-            "get", "set", "put", "append", "extend", "emit", "cancel", "flush",
-            "pop", "add", "clear", "read", "write", "update", "values", "items",
-            "keys", "start", "join", "close", "send", "group", "groups", "match",
-            "search", "sub", "split", "format", "strip", "replace", "lower",
-            "upper", "startswith", "endswith", "encode", "decode", "execute",
-            "dispatch", "forward", "handle", "step", "exception", "info", "debug",
-            "warning", "error",
+            "get",
+            "set",
+            "put",
+            "append",
+            "extend",
+            "emit",
+            "cancel",
+            "flush",
+            "pop",
+            "add",
+            "clear",
+            "read",
+            "write",
+            "update",
+            "values",
+            "items",
+            "keys",
+            "start",
+            "join",
+            "close",
+            "send",
+            "group",
+            "groups",
+            "match",
+            "search",
+            "sub",
+            "split",
+            "format",
+            "strip",
+            "replace",
+            "lower",
+            "upper",
+            "startswith",
+            "endswith",
+            "encode",
+            "decode",
+            "execute",
+            "dispatch",
+            "forward",
+            "handle",
+            "step",
+            "exception",
+            "info",
+            "debug",
+            "warning",
+            "error",
         }
 
 try:
@@ -47,15 +86,7 @@ try:
 except ImportError:
     from thread_safety_roots import SYNC_HOST_ENTRYPOINTS  # type: ignore
 
-RED_UNO_FACTORY_GETTERS = {
-    "get_desktop",
-    "get_ctx",
-    "get_active_document",
-    "get_toolkit",
-    "get_package_info",
-    "get_calc_document_from_ctx",
-    "get_active_document_for_scripts",
-}
+RED_UNO_FACTORY_GETTERS = {"get_desktop", "get_ctx", "get_active_document", "get_toolkit", "get_package_info", "get_calc_document_from_ctx", "get_active_document_for_scripts"}
 
 RED_UNO_SOURCES = RED_UNO_FACTORY_GETTERS  # Backward-compatible alias
 
@@ -113,9 +144,7 @@ def _dotted_name(node: ast.AST) -> str:
 
 MARSHAL_METHOD_NAMES = {"call", "post", "run", "post_or_run"}
 MARSHAL_RECEIVERS = {"main", "queue_executor", "qe"}
-MARSHAL_SANITIZERS = {
-    f"{r}.{m}" for r in MARSHAL_RECEIVERS for m in MARSHAL_METHOD_NAMES
-}
+MARSHAL_SANITIZERS = {f"{r}.{m}" for r in MARSHAL_RECEIVERS for m in MARSHAL_METHOD_NAMES}
 
 
 def is_marshal_call(node: ast.Call) -> bool:
@@ -147,32 +176,9 @@ def _has_on_main_guard(cond_str: str) -> bool:
     return False
 
 
-REGISTRATION_FUNCS = {
-    "register_action_handler",
-    "register_action_listener",
-    "subscribe",
-    "addStatusListener",
-}
+REGISTRATION_FUNCS = {"register_action_handler", "register_action_listener", "subscribe", "addStatusListener"}
 
-GENERIC_FN_NAMES = {
-    "worker",
-    "worker_wrapper",
-    "target",
-    "fn",
-    "cb",
-    "callback",
-    "func",
-    "handler",
-    "action",
-    "run",
-    "work",
-    "_run",
-    "on_error",
-    "on_success",
-    "on_complete",
-    "on_auto_stopped",
-    "on_silence_progress",
-}
+GENERIC_FN_NAMES = {"worker", "worker_wrapper", "target", "fn", "cb", "callback", "func", "handler", "action", "run", "work", "_run", "on_error", "on_success", "on_complete", "on_auto_stopped", "on_silence_progress"}
 
 
 class Finding(NamedTuple):
@@ -218,9 +224,7 @@ class ThreadSafetyASTVisitor(ast.NodeVisitor):
                 has_on_main = _has_on_main_guard(cond_str)
                 # Case 1: if not is_current(): ... return / raise
                 if has_on_main and (cond_str.startswith("not ") or " not " in cond_str):
-                    exits_early = bool(stmt.body) and isinstance(
-                        stmt.body[-1], (ast.Return, ast.Raise)
-                    )
+                    exits_early = bool(stmt.body) and isinstance(stmt.body[-1], (ast.Return, ast.Raise))
                     if exits_early and not stmt.orelse:
                         self.guarded_scopes.append(False)
                         self._visit_statements(stmt.body)
@@ -289,11 +293,7 @@ class ThreadSafetyASTVisitor(ast.NodeVisitor):
             self._visit_statements(node.orelse)
 
     def _check_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
-        is_main_thread_only = any(
-            (isinstance(d, ast.Name) and d.id == "main_thread_only")
-            or (isinstance(d, ast.Attribute) and d.attr == "main_thread_only")
-            for d in node.decorator_list
-        )
+        is_main_thread_only = any((isinstance(d, ast.Name) and d.id == "main_thread_only") or (isinstance(d, ast.Attribute) and d.attr == "main_thread_only") for d in node.decorator_list)
         self.function_stack.append(node)
         self.guarded_scopes.append(is_main_thread_only)
         self._visit_statements(node.body)
@@ -313,27 +313,13 @@ class ThreadSafetyASTVisitor(ast.NodeVisitor):
         # Rule 1: Unguarded UNO access in addin/scripting files
         if func_name in RED_UNO_FACTORY_GETTERS and not is_guarded:
             if current_fn in SYNC_HOST_ENTRYPOINTS or "calc/python" in str(self.file_path):
-                self.findings.append(
-                    Finding(
-                        file=self.file_path,
-                        line=node.lineno,
-                        col=node.col_offset,
-                        rule_id="unguarded-uno-access",
-                        message=f"Call to UNO source '{func_name}' is not guarded by main.is_current() check or @main_thread_only.",
-                    )
-                )
+                self.findings.append(Finding(file=self.file_path, line=node.lineno, col=node.col_offset, rule_id="unguarded-uno-access", message=f"Call to UNO source '{func_name}' is not guarded by main.is_current() check or @main_thread_only."))
 
         # Rule 2: Blocking marshal in synchronous dispatch
         if is_blocking_marshal(node):
             if current_fn in SYNC_HOST_ENTRYPOINTS:
                 self.findings.append(
-                    Finding(
-                        file=self.file_path,
-                        line=node.lineno,
-                        col=node.col_offset,
-                        rule_id="blocking-marshal-in-sync-dispatch",
-                        message=f"Blocking '{func_name}' inside synchronous dispatch function '{current_fn}' is a deadlock hazard (#402). Use main.post or compute without UI marshaling.",
-                    )
+                    Finding(file=self.file_path, line=node.lineno, col=node.col_offset, rule_id="blocking-marshal-in-sync-dispatch", message=f"Blocking '{func_name}' inside synchronous dispatch function '{current_fn}' is a deadlock hazard (#402). Use main.post or compute without UI marshaling.")
                 )
 
         self.generic_visit(node)
@@ -391,9 +377,7 @@ class CrossFileCallGraphBuilder(ast.NodeVisitor):
                 has_on_main = _has_on_main_guard(cond_str)
                 # Case 1: if not is_current(): ... return / raise
                 if has_on_main and (cond_str.startswith("not ") or " not " in cond_str):
-                    exits_early = bool(stmt.body) and isinstance(
-                        stmt.body[-1], (ast.Return, ast.Raise)
-                    )
+                    exits_early = bool(stmt.body) and isinstance(stmt.body[-1], (ast.Return, ast.Raise))
                     if exits_early and not stmt.orelse:
                         self.guarded_scopes.append(False)
                         self._visit_statements(stmt.body)
@@ -469,21 +453,13 @@ class CrossFileCallGraphBuilder(ast.NodeVisitor):
         self.defined_functions.add(fn_name)
         self.defined_functions.add(qualified_name)
 
-        is_bg = any(
-            (isinstance(d, ast.Name) and d.id == "background")
-            or (isinstance(d, ast.Attribute) and d.attr == "background")
-            for d in node.decorator_list
-        )
+        is_bg = any((isinstance(d, ast.Name) and d.id == "background") or (isinstance(d, ast.Attribute) and d.attr == "background") for d in node.decorator_list)
         if is_bg:
             if not self.class_stack and not fn_name.startswith("_") and fn_name not in GENERIC_FN_NAMES:
                 self.background_entrypoints.add(fn_name)
             self.background_entrypoints.add(qualified_name)
 
-        is_main_thread_only = any(
-            (isinstance(d, ast.Name) and d.id == "main_thread_only")
-            or (isinstance(d, ast.Attribute) and d.attr == "main_thread_only")
-            for d in node.decorator_list
-        )
+        is_main_thread_only = any((isinstance(d, ast.Name) and d.id == "main_thread_only") or (isinstance(d, ast.Attribute) and d.attr == "main_thread_only") for d in node.decorator_list)
 
         prev = self.current_function
         self.current_function = qualified_name
@@ -557,15 +533,7 @@ def scan_file(file_path: Path) -> list[Finding]:
         source = file_path.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(file_path))
     except Exception as exc:
-        return [
-            Finding(
-                file=file_path,
-                line=1,
-                col=0,
-                rule_id="syntax-error",
-                message=f"Failed to parse AST: {exc}",
-            )
-        ]
+        return [Finding(file=file_path, line=1, col=0, rule_id="syntax-error", message=f"Failed to parse AST: {exc}")]
 
     visitor = ThreadSafetyASTVisitor(file_path)
     visitor.visit(tree)
@@ -613,8 +581,7 @@ def scan_cross_file_callgraph(root_dir: Path) -> list[Finding]:
     for b in builders:
         for caller, callee, lineno, is_guarded in b.call_edges:
             bare_callee = callee.split(".")[-1]
-            if (callee in all_sinks_and_sanitizers or bare_callee in all_sinks_and_sanitizers or
-                callee in all_defined or bare_callee in all_defined):
+            if callee in all_sinks_and_sanitizers or bare_callee in all_sinks_and_sanitizers or callee in all_defined or bare_callee in all_defined:
                 graph[caller].append((callee, b.file_path, lineno, is_guarded))
 
     findings: list[Finding] = []
@@ -645,15 +612,7 @@ def scan_cross_file_callgraph(root_dir: Path) -> list[Finding]:
 
                 if callee in RED_UNO_SINKS or bare_callee in RED_UNO_SINKS:
                     chain = " -> ".join(path + [callee])
-                    findings.append(
-                        Finding(
-                            file=file_path or Path("unknown"),
-                            line=lineno,
-                            col=0,
-                            rule_id="uno-off-main-thread-callgraph",
-                            message=f"Background entrypoint '{entry}' reaches UNO sink '{callee}' without main-thread marshaling: {chain}",
-                        )
-                    )
+                    findings.append(Finding(file=file_path or Path("unknown"), line=lineno, col=0, rule_id="uno-off-main-thread-callgraph", message=f"Background entrypoint '{entry}' reaches UNO sink '{callee}' without main-thread marshaling: {chain}"))
                 else:
                     if callee in graph:
                         target = callee

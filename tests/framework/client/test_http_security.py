@@ -32,16 +32,7 @@ def test_is_credential_name(name: str, expected: bool):
     assert is_credential_name(name) is expected
 
 
-@pytest.mark.parametrize(
-    ("param", "collected"),
-    [
-        ("code", True),
-        ("sig", True),
-        ("X-Amz-Signature", True),
-        ("X-Goog-Signature", True),
-        ("error_code", False),
-    ],
-)
+@pytest.mark.parametrize(("param", "collected"), [("code", True), ("sig", True), ("X-Amz-Signature", True), ("X-Goog-Signature", True), ("error_code", False)])
 def test_secrets_from_target_collects_signed_query_params(param: str, collected: bool):
     url = f"https://example.com/mcp?{param}=SignedSecret123"
     secrets = secrets_from_target(url)
@@ -79,13 +70,7 @@ def test_secrets_from_target_gives_raw_and_decoded_values():
 
 def test_secret_header_names_strips_cookie_and_proxy_authorization_on_redirect():
     """apply_redirect must strip credential headers on cross-origin hops."""
-    headers = {
-        "Authorization": "Bearer secret-token",
-        "Cookie": "session=abc123xyz",
-        "Proxy-Authorization": "Basic proxycreds",
-        "Ocp-Apim-Subscription-Key": "sub-secret",
-        "X-Custom-Header": "keep-me",
-    }
+    headers = {"Authorization": "Bearer secret-token", "Cookie": "session=abc123xyz", "Proxy-Authorization": "Basic proxycreds", "Ocp-Apim-Subscription-Key": "sub-secret", "X-Custom-Header": "keep-me"}
     # Cross-origin redirect
     result = apply_redirect("POST", b"{}", headers, "https://source.com/api", 302, "https://target.com/api")
     assert result is not None
@@ -111,51 +96,15 @@ def test_secret_header_names_strips_cookie_and_proxy_authorization_on_redirect()
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        pytest.param(
-            "/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?key=secret",
-            "/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent",
-            id="rel-gemini-model-kept",
-        ),
-        pytest.param(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?key=secret",
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent",
-            id="abs-gemini-model-kept",
-        ),
-        pytest.param(
-            "/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions",
-            "/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions",
-            id="rel-azure-deployment-kept",
-        ),
-        pytest.param(
-            "https://my.openai.azure.com/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions",
-            "https://my.openai.azure.com/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions",
-            id="abs-azure-deployment-kept",
-        ),
-        pytest.param(
-            "/api/v1/models/anthropic/claude-sonnet-4-20250514/endpoints",
-            "/api/v1/models/anthropic/claude-sonnet-4-20250514/endpoints",
-            id="rel-openrouter-model-kept",
-        ),
-        pytest.param(
-            "/s/123e4567-e89b-12d3-a456-426614174000/v1/models",
-            "/s/<redacted>/v1/models",
-            id="rel-uuid-redacted",
-        ),
-        pytest.param(
-            "https://proxy.example/s/123e4567-e89b-12d3-a456-426614174000/v1/models",
-            "https://proxy.example/s/<redacted>/v1/models",
-            id="abs-uuid-redacted",
-        ),
-        pytest.param(
-            "/s/AbCdEfGhIjKlMnOpQr%3D%3D/v1/chat/completions",
-            "/s/<redacted>/v1/chat/completions",
-            id="rel-base64-redacted",
-        ),
-        pytest.param(
-            "https://user:pass@proxy.example/s/AbCdEfGhIjKlMnOpQr%3D%3D/v1/chat/completions",
-            "https://proxy.example/s/<redacted>/v1/chat/completions",
-            id="abs-base64-redacted",
-        ),
+        pytest.param("/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?key=secret", "/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent", id="rel-gemini-model-kept"),
+        pytest.param("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?key=secret", "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent", id="abs-gemini-model-kept"),
+        pytest.param("/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions", "/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions", id="rel-azure-deployment-kept"),
+        pytest.param("https://my.openai.azure.com/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions", "https://my.openai.azure.com/openai/deployments/gpt-4o-mini-2024-07-18/chat/completions", id="abs-azure-deployment-kept"),
+        pytest.param("/api/v1/models/anthropic/claude-sonnet-4-20250514/endpoints", "/api/v1/models/anthropic/claude-sonnet-4-20250514/endpoints", id="rel-openrouter-model-kept"),
+        pytest.param("/s/123e4567-e89b-12d3-a456-426614174000/v1/models", "/s/<redacted>/v1/models", id="rel-uuid-redacted"),
+        pytest.param("https://proxy.example/s/123e4567-e89b-12d3-a456-426614174000/v1/models", "https://proxy.example/s/<redacted>/v1/models", id="abs-uuid-redacted"),
+        pytest.param("/s/AbCdEfGhIjKlMnOpQr%3D%3D/v1/chat/completions", "/s/<redacted>/v1/chat/completions", id="rel-base64-redacted"),
+        pytest.param("https://user:pass@proxy.example/s/AbCdEfGhIjKlMnOpQr%3D%3D/v1/chat/completions", "https://proxy.example/s/<redacted>/v1/chat/completions", id="abs-base64-redacted"),
     ],
 )
 def test_public_target_redacts_path_secrets_and_keeps_model_names(raw, expected):
@@ -171,13 +120,7 @@ def test_secrets_from_target_collects_path_secret_before_models():
     assert "claude-sonnet-4-20250514" not in secrets
 
 
-@pytest.mark.parametrize(
-    "bad_url",
-    [
-        "https://proxy.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1/models",
-        "https://[::1/s/123e4567-e89b-12d3-a456-426614174000/v1/models",
-    ],
-)
+@pytest.mark.parametrize("bad_url", ["https://proxy.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1/models", "https://[::1/s/123e4567-e89b-12d3-a456-426614174000/v1/models"])
 def test_invalid_url_details_redact_path_secret(bad_url):
     from plugin.framework.client.http_security import public_target
     from plugin.framework.errors import NetworkError
@@ -244,10 +187,7 @@ def test_log_target():
 
     valid = "https://u:pw@h.example/v1/models?k=secret"
     assert log_target(valid) == public_target(valid)
-    assert (
-        log_target("http://u:pw@h.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1")
-        == "http://h.example/s/<redacted>/v1"
-    )
+    assert log_target("http://u:pw@h.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1") == "http://h.example/s/<redacted>/v1"
     assert log_target("http://[::1]:1234/v1") == "http://[::1]:1234/v1"
 
 
@@ -311,11 +251,7 @@ def test_apply_redirect_blocks_public_to_local(current_url: str, location: str):
         ("http://m\u00fcller.example/a", "/b", "http://m\u00fcller.example"),
     ],
 )
-def test_apply_redirect_allows_local_to_local_and_public_to_public(
-    current_url: str,
-    location: str,
-    expected_origin: str,
-):
+def test_apply_redirect_allows_local_to_local_and_public_to_public(current_url: str, location: str, expected_origin: str):
     result = apply_redirect("GET", None, {}, current_url, 302, location)
     assert result is not None
     assert result[3] == expected_origin

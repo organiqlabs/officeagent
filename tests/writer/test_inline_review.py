@@ -8,18 +8,10 @@ The mixed-redlines loop must process EVERY agent change -- resolving what it can
 ones blocked by a user redline -- and terminate without a fixed iteration cap, so a document with
 many changes is never truncated (which would make the feedback misattribute unprocessed changes).
 """
+
 from unittest.mock import MagicMock, patch
 
-from plugin.writer.inline_review import (
-    RedlineRow,
-    RedlineView,
-    ResolveAllResult,
-    ResolvePolicy,
-    ResolveResult,
-    ResolveStatus,
-    _resolve_all_agent_changes,
-    resolve_all_with_feedback,
-)
+from plugin.writer.inline_review import RedlineRow, RedlineView, ResolveAllResult, ResolvePolicy, ResolveResult, ResolveStatus, _resolve_all_agent_changes, resolve_all_with_feedback
 
 
 _DUMMY = object()
@@ -39,10 +31,7 @@ def _run_loop(tokens, blocked):
     state = {"tokens": list(tokens)}
 
     def fake_view(model):
-        rows = tuple(
-            RedlineRow(token=t, start=_DUMMY, end=_DUMMY)
-            for t in state["tokens"]
-        )
+        rows = tuple(RedlineRow(token=t, start=_DUMMY, end=_DUMMY) for t in state["tokens"])
         return RedlineView(reliable=True, total=len(rows), rows=rows)
 
     def fake_resolve(model, ctx, token, accept, policy=ResolvePolicy.EXACT_THEN_PARAGRAPH, before=None):
@@ -52,9 +41,7 @@ def _run_loop(tokens, blocked):
             state["tokens"].remove(token)
         return ResolveResult(ResolveStatus.RESOLVED, 1), fake_view(model)
 
-    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=fake_view), \
-         patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=fake_view), patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
         n = _resolve_all_agent_changes(_shown_model(), MagicMock(), True).resolved
     return n, state["tokens"]
 
@@ -73,23 +60,19 @@ def test_loop_handles_many_changes_without_cap():
 
 
 def test_feedback_message_partial_vs_all_vs_none():
-    with patch("plugin.writer.inline_review._resolve_all_agent_changes",
-               return_value=ResolveAllResult(ResolveStatus.RESOLVED, 2, 2)):
+    with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=ResolveAllResult(ResolveStatus.RESOLVED, 2, 2)):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
-        assert n == 2 and msg == ""           # everything resolved -> no message
-    with patch("plugin.writer.inline_review._resolve_all_agent_changes",
-               return_value=ResolveAllResult(ResolveStatus.REFUSED_FOREIGN, 1, 2)):
+        assert n == 2 and msg == ""  # everything resolved -> no message
+    with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=ResolveAllResult(ResolveStatus.REFUSED_FOREIGN, 1, 2)):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
         assert n == 1 and "Resolved 1 of 2" in msg
-    with patch("plugin.writer.inline_review._resolve_all_agent_changes",
-               return_value=ResolveAllResult(ResolveStatus.REFUSED_FOREIGN, 0, 1)):
+    with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=ResolveAllResult(ResolveStatus.REFUSED_FOREIGN, 0, 1)):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
         assert n == 0 and "None could be resolved" in msg
 
 
 def test_resolve_all_aborts_when_before_snapshot_unreliable():
-    with patch("plugin.writer.inline_review.scan_redline_view",
-               return_value=RedlineView(reliable=False, total=0, rows=())):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=RedlineView(reliable=False, total=0, rows=())):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
     assert res.status == ResolveStatus.UNRELIABLE
     assert res.resolved == 0
@@ -100,30 +83,24 @@ def test_resolve_all_aborts_when_snapshot_unreliable_mid_loop():
     entry_view = RedlineView(reliable=True, total=1, rows=rows)
     unreliable_view = RedlineView(reliable=False, total=1, rows=rows)
 
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=entry_view), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.REFUSED_FOREIGN), unreliable_view)), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", return_value=entry_view),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.REFUSED_FOREIGN), unreliable_view)),
+        patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False),
+    ):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
     assert res.status == ResolveStatus.UNRELIABLE
     assert res.resolved == 0
 
 
 def test_feedback_unreliable_snapshot_reports_try_again():
-    with patch("plugin.writer.inline_review._resolve_all_agent_changes",
-               return_value=ResolveAllResult(ResolveStatus.UNRELIABLE, 0, 0)):
+    with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=ResolveAllResult(ResolveStatus.UNRELIABLE, 0, 0)):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
     assert n == 0 and "try again" in msg.lower()
 
 
 def test_resolve_all_global_unconfirmed_after_dispatch():
-    views = [
-        RedlineView(reliable=True, total=2, rows=(
-            RedlineRow(token="A", start=MagicMock(), end=MagicMock()),
-            RedlineRow(token="B", start=MagicMock(), end=MagicMock()),
-        )),
-        RedlineView(reliable=False, total=0, rows=()),
-    ]
+    views = [RedlineView(reliable=True, total=2, rows=(RedlineRow(token="A", start=MagicMock(), end=MagicMock()), RedlineRow(token="B", start=MagicMock(), end=MagicMock()))), RedlineView(reliable=False, total=0, rows=())]
     calls = {"n": 0}
 
     def next_view(m):
@@ -131,8 +108,7 @@ def test_resolve_all_global_unconfirmed_after_dispatch():
         calls["n"] += 1
         return views[idx]
 
-    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=next_view), \
-         patch("plugin.writer.inline_review.execute_dispatch"):
+    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=next_view), patch("plugin.writer.inline_review.execute_dispatch"):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
     assert res.status == ResolveStatus.PARTIAL
     assert res.resolved == 0
@@ -147,18 +123,18 @@ def test_resolve_all_unconfirmed_when_unreliable_after_a_resolve():
         rows = (RedlineRow(token="A", start=MagicMock(), end=MagicMock()),)
         return RedlineView(reliable=reliable, total=1, rows=rows)
 
-    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=flaky_view), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.RESOLVED, 1), RedlineView(reliable=False, total=1, rows=()))), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", side_effect=flaky_view),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.RESOLVED, 1), RedlineView(reliable=False, total=1, rows=()))),
+        patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False),
+    ):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
     assert res.status == ResolveStatus.PARTIAL
     assert res.resolved == 0
 
 
 def test_feedback_unconfirmed_reports_partial_not_nothing():
-    with patch("plugin.writer.inline_review._resolve_all_agent_changes",
-               return_value=ResolveAllResult(ResolveStatus.PARTIAL, 0, 2)):
+    with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=ResolveAllResult(ResolveStatus.PARTIAL, 0, 2)):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
     assert n == 0
     assert "nothing was changed" not in msg.lower()
@@ -166,13 +142,9 @@ def test_feedback_unconfirmed_reports_partial_not_nothing():
 
 
 def test_fast_path_noop_message_no_user_tracked_changes():
-    rows = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
+    rows = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
     view = RedlineView(reliable=True, total=2, rows=rows)
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), \
-         patch("plugin.writer.inline_review.execute_dispatch"):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), patch("plugin.writer.inline_review.execute_dispatch"):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
         assert res.status == ResolveStatus.NO_OP
         assert res.resolved == 0
@@ -183,17 +155,9 @@ def test_fast_path_noop_message_no_user_tracked_changes():
 
 
 def test_fast_path_partial_clear_message_no_user_tracked_changes():
-    before_rows = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
-    after_rows = (
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
-    views = [
-        RedlineView(reliable=True, total=2, rows=before_rows),
-        RedlineView(reliable=True, total=1, rows=after_rows),
-    ]
+    before_rows = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
+    after_rows = (RedlineRow(token="B", start=_DUMMY, end=_DUMMY),)
+    views = [RedlineView(reliable=True, total=2, rows=before_rows), RedlineView(reliable=True, total=1, rows=after_rows)]
     calls = {"n": 0}
 
     def next_view(m):
@@ -201,8 +165,7 @@ def test_fast_path_partial_clear_message_no_user_tracked_changes():
         calls["n"] += 1
         return views[idx]
 
-    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=next_view), \
-         patch("plugin.writer.inline_review.execute_dispatch"):
+    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=next_view), patch("plugin.writer.inline_review.execute_dispatch"):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
         assert res.status == ResolveStatus.PARTIAL
         assert res.resolved == 1
@@ -214,10 +177,7 @@ def test_fast_path_partial_clear_message_no_user_tracked_changes():
 
 
 def test_resolve_all_mixed_foreign_and_predispatch_failure_summary_not_shares_paragraph():
-    rows = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
+    rows = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
     view = RedlineView(reliable=True, total=2, rows=rows)
 
     def fake_resolve(model, ctx, token, accept, policy=ResolvePolicy.EXACT_THEN_PARAGRAPH, before=None):
@@ -225,9 +185,7 @@ def test_resolve_all_mixed_foreign_and_predispatch_failure_summary_not_shares_pa
             return ResolveResult(ResolveStatus.REFUSED_FOREIGN), view
         return ResolveResult(ResolveStatus.UNRELIABLE), view
 
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), \
-         patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
         assert res.status == ResolveStatus.PARTIAL
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
@@ -237,10 +195,7 @@ def test_resolve_all_mixed_foreign_and_predispatch_failure_summary_not_shares_pa
 
 
 def test_resolve_all_exact_retry_and_noop_suppression():
-    rows = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
+    rows = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
     view = RedlineView(reliable=True, total=2, rows=rows)
     calls = []
 
@@ -254,18 +209,12 @@ def test_resolve_all_exact_retry_and_noop_suppression():
             return ResolveResult(ResolveStatus.REFUSED_FOREIGN), view
         return ResolveResult(ResolveStatus.UNRELIABLE), view
 
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), \
-         patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view), patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
 
     assert res.status == ResolveStatus.REFUSED_FOREIGN
     assert res.resolved == 0
-    assert calls == [
-        ("A", ResolvePolicy.PARAGRAPH_ONLY),
-        ("A", ResolvePolicy.EXACT_ONLY),
-        ("B", ResolvePolicy.PARAGRAPH_ONLY),
-    ]
+    assert calls == [("A", ResolvePolicy.PARAGRAPH_ONLY), ("A", ResolvePolicy.EXACT_ONLY), ("B", ResolvePolicy.PARAGRAPH_ONLY)]
     with patch("plugin.writer.inline_review._resolve_all_agent_changes", return_value=res):
         n, msg = resolve_all_with_feedback(_shown_model(), MagicMock(), True)
     assert n == 0
@@ -273,10 +222,7 @@ def test_resolve_all_exact_retry_and_noop_suppression():
 
 
 def test_resolve_all_exact_retry_removes_strict_sibling_included_in_bulk_count():
-    rows_before = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
+    rows_before = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
     view_before = RedlineView(reliable=True, total=2, rows=rows_before)
     view_after = RedlineView(reliable=True, total=0, rows=())
 
@@ -285,9 +231,7 @@ def test_resolve_all_exact_retry_removes_strict_sibling_included_in_bulk_count()
             return ResolveResult(ResolveStatus.REFUSED_FOREIGN), view_before
         return ResolveResult(ResolveStatus.RESOLVED, 2), view_after
 
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view_before), \
-         patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view_before), patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
 
     assert res.status == ResolveStatus.RESOLVED
@@ -295,10 +239,7 @@ def test_resolve_all_exact_retry_removes_strict_sibling_included_in_bulk_count()
 
 
 def test_resolve_all_exact_retry_removed_outside_set_stays_partial():
-    rows_before = (
-        RedlineRow(token="A", start=_DUMMY, end=_DUMMY),
-        RedlineRow(token="B", start=_DUMMY, end=_DUMMY),
-    )
+    rows_before = (RedlineRow(token="A", start=_DUMMY, end=_DUMMY), RedlineRow(token="B", start=_DUMMY, end=_DUMMY))
     view_before = RedlineView(reliable=True, total=2, rows=rows_before)
     view_after = RedlineView(reliable=True, total=1, rows=(rows_before[1],))
 
@@ -307,9 +248,7 @@ def test_resolve_all_exact_retry_removed_outside_set_stays_partial():
             return ResolveResult(ResolveStatus.REFUSED_FOREIGN), view_before
         return ResolveResult(ResolveStatus.PARTIAL), view_after
 
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view_before), \
-         patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=view_before), patch("plugin.writer.inline_review.resolve_agent_change", side_effect=fake_resolve), patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
         res = _resolve_all_agent_changes(_shown_model(), MagicMock(), True)
 
     assert res.status == ResolveStatus.PARTIAL

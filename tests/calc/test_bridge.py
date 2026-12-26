@@ -7,12 +7,7 @@
 
 from unittest.mock import MagicMock
 
-from plugin.calc.bridge import (
-    CalcBridge,
-    calc_selection_to_a1,
-    filter_agent_sheet_names,
-    is_agent_visible_sheet,
-)
+from plugin.calc.bridge import CalcBridge, calc_selection_to_a1, filter_agent_sheet_names, is_agent_visible_sheet
 from plugin.framework.errors import CalcError, UnoObjectError, is_disposal
 import pytest
 from plugin.tests.testing_utils import DisposedException, mark_calc
@@ -40,13 +35,7 @@ def test_resolve_prefix_wins_over_sheet_name():
     assert address == "D4:D6"
 
 
-@pytest.mark.parametrize(
-    "value, sheet_name, value_2",
-    [
-        pytest.param("Summary.A1", "Other", "Other", id="test_resolve_conflict_raises"),
-        pytest.param("Summary.B4:B6", "Sources", "Sources", id="test_resolve_disagreeing_prefix_and_sheet_name_raises"),
-    ],
-)
+@pytest.mark.parametrize("value, sheet_name, value_2", [pytest.param("Summary.A1", "Other", "Other", id="test_resolve_conflict_raises"), pytest.param("Summary.B4:B6", "Sources", "Sources", id="test_resolve_disagreeing_prefix_and_sheet_name_raises")])
 def test_resolve_conflict_raises(value, sheet_name, value_2):
     doc = MagicMock()
     bridge = CalcBridge(doc)
@@ -72,6 +61,7 @@ def test_get_cell_range_honours_sheet_prefix():
     bridge.get_cell_range(active, "Data.A1:B2")
     data.getCellRangeByPosition.assert_called_once_with(0, 0, 1, 1)
     active.getCellRangeByPosition.assert_not_called()
+
 
 def test_get_sheet_error_lists_available_sheets():
     doc = MagicMock()
@@ -118,12 +108,7 @@ def test_get_sheet_error_omits_leading_underscore_sheets():
     doc = MagicMock()
     sheets = MagicMock()
     sheets.hasByName.return_value = False
-    sheets.getElementNames.return_value = (
-        "Summary",
-        "_foo",
-        "__Anonymous_Sheet_DB__0",
-        "Data",
-    )
+    sheets.getElementNames.return_value = ("Summary", "_foo", "__Anonymous_Sheet_DB__0", "Data")
     doc.getSheets.return_value = sheets
 
     bridge = CalcBridge(doc)

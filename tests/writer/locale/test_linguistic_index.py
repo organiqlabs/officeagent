@@ -5,61 +5,52 @@ from unittest.mock import MagicMock, patch
 pytest.importorskip("snowballstemmer")
 
 from plugin.framework.errors import ToolExecutionError
-from plugin.writer.locale.linguistic_index import (
-    _DocIndex,
-    IndexService,
-    _normalized_stop_words,
-)
+from plugin.writer.locale.linguistic_index import _DocIndex, IndexService, _normalized_stop_words
+
 
 def test_doc_index_query_near_basic():
     idx = _DocIndex()
     # Para 1 has 'apple', Para 3 has 'pie'
-    idx.terms = {
-        'appl': {1, 10},
-        'pie': {3, 15}
-    }
+    idx.terms = {"appl": {1, 10}, "pie": {3, 15}}
 
     # Distance 2: 3-1 = 2 <= 2. Should find them.
-    res = idx.query_near(['appl'], ['pie'], 2)
+    res = idx.query_near(["appl"], ["pie"], 2)
     assert res == {1, 3}
 
     # Distance 1: 3-1 = 2 > 1. Should not find them.
-    res = idx.query_near(['appl'], ['pie'], 1)
+    res = idx.query_near(["appl"], ["pie"], 1)
     assert res == set()
+
 
 def test_doc_index_query_near_multiple_stems():
     idx = _DocIndex()
-    idx.terms = {
-        'appl': {1},
-        'orang': {5},
-        'pie': {3, 7}
-    }
+    idx.terms = {"appl": {1}, "orang": {5}, "pie": {3, 7}}
 
     # (appl OR orang) NEAR/2 pie
     # appl(1) NEAR/2 pie(3) -> {1, 3}
     # orang(5) NEAR/2 pie(3) -> {3, 5}
     # orang(5) NEAR/2 pie(7) -> {5, 7}
-    res = idx.query_near(['appl', 'orang'], ['pie'], 2)
+    res = idx.query_near(["appl", "orang"], ["pie"], 2)
     assert res == {1, 3, 5, 7}
+
 
 def test_doc_index_query_near_boundary():
     idx = _DocIndex()
-    idx.terms = {
-        'a': {10},
-        'b': {20}
-    }
+    idx.terms = {"a": {10}, "b": {20}}
     # Distance 10: 20-10 = 10 <= 10. Success.
-    assert idx.query_near(['a'], ['b'], 10) == {10, 20}
+    assert idx.query_near(["a"], ["b"], 10) == {10, 20}
     # Distance 9: 20-10 = 10 > 9. Failure.
-    assert idx.query_near(['a'], ['b'], 9) == set()
+    assert idx.query_near(["a"], ["b"], 9) == set()
+
 
 def test_doc_index_query_near_empty():
     idx = _DocIndex()
-    idx.terms = {'a': {1}}
+    idx.terms = {"a": {1}}
     # b is missing
-    assert idx.query_near(['a'], ['b'], 10) == set()
+    assert idx.query_near(["a"], ["b"], 10) == set()
     # a is missing (passed as c)
-    assert idx.query_near(['c'], ['a'], 10) == set()
+    assert idx.query_near(["c"], ["a"], 10) == set()
+
 
 @pytest.fixture
 def mock_services():
@@ -100,6 +91,7 @@ def _search_doc(items, *, key="doc-a", char_count=1, doc_locale=None):
     doc.getText.return_value.createEnumeration.side_effect = make_enum
     return doc
 
+
 @pytest.fixture
 def identity_stemmer():
     mock_stemmer = MagicMock()
@@ -111,11 +103,7 @@ def identity_stemmer():
 def test_index_service_search_boolean_near_integration(mock_services, identity_stemmer):
     svc = IndexService(mock_services)
     mock_services.document.doc_key.return_value = "test_doc"
-    doc = _search_doc([
-        ("The apple is here.", "en"),
-        ("Some filler text.", ""),
-        ("The pie is delicious.", ""),
-    ])
+    doc = _search_doc([("The apple is here.", "en"), ("Some filler text.", ""), ("The pie is delicious.", "")])
 
     # First call builds index
     # apple is in para 0, pie is in para 2. Distance is 2.
@@ -132,9 +120,7 @@ def test_index_service_search_boolean_near_integration(mock_services, identity_s
 def test_index_service_search_boolean_near_too_far(mock_services, identity_stemmer):
     svc = IndexService(mock_services)
     mock_services.document.doc_key.return_value = "test_doc_far"
-    doc = _search_doc(
-        [("apple", "en")] + [("filler", "")] * 3 + [("pie", "")]
-    )
+    doc = _search_doc([("apple", "en")] + [("filler", "")] * 3 + [("pie", "")])
 
     # apple(0) NEAR/2 pie(4) -> 4-0 = 4 > 2. Should find nothing.
     res = svc.search_boolean(doc, "apple NEAR/2 pie")
@@ -285,17 +271,9 @@ def test_index_hides_multi_paragraph_tracked_deletions(mock_services, identity_s
     loc = MagicMock()
     loc.Language = "en"
     paras = [
-        FakeUnoPara([
-            FakeUnoPortion("Text", "alpha "),
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-            FakeUnoPortion("Text", "goneone"),
-        ], CharLocale=loc),
+        FakeUnoPara([FakeUnoPortion("Text", "alpha "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "goneone")], CharLocale=loc),
         FakeUnoPara([FakeUnoPortion("Text", "gonetwo")], CharLocale=loc),
-        FakeUnoPara([
-            FakeUnoPortion("Text", "gonethree "),
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-            FakeUnoPortion("Text", "omega"),
-        ], CharLocale=loc),
+        FakeUnoPara([FakeUnoPortion("Text", "gonethree "), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "omega")], CharLocale=loc),
     ]
 
     doc = MagicMock()

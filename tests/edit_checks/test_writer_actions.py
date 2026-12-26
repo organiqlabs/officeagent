@@ -13,25 +13,10 @@ from typing import Any
 
 import pytest
 
-from tests.edit_checks.writer_actions import (
-    ACTIONS,
-    ACTIONS_BY_NAME,
-    AREAS,
-    Allowed,
-    unique_word_candidates,
-)
+from tests.edit_checks.writer_actions import ACTIONS, ACTIONS_BY_NAME, AREAS, Allowed, unique_word_candidates
 
 
-def _para(
-    text: str,
-    *,
-    style: str = "Text body",
-    list_label: str = "",
-    numbering_style: str = "",
-    runs: list[tuple[Any, ...]] | None = None,
-    break_type: str = "NONE",
-    anchored: list[Any] | None = None,
-) -> dict[str, Any]:
+def _para(text: str, *, style: str = "Text body", list_label: str = "", numbering_style: str = "", runs: list[tuple[Any, ...]] | None = None, break_type: str = "NONE", anchored: list[Any] | None = None) -> dict[str, Any]:
     return {
         "text": text,
         "ParaStyleName": style,
@@ -46,24 +31,9 @@ def _para(
     }
 
 
-def _table(
-    name: str,
-    rows: int,
-    cols: int,
-    cells: Sequence[tuple[str, list[dict[str, Any]]]],
-    *,
-    cell_props: Mapping[str, dict[str, Any]] | None = None,
-    **extra: Any,
-) -> dict[str, Any]:
+def _table(name: str, rows: int, cols: int, cells: Sequence[tuple[str, list[dict[str, Any]]]], *, cell_props: Mapping[str, dict[str, Any]] | None = None, **extra: Any) -> dict[str, Any]:
     props_by_name = cell_props or {}
-    return {
-        "table_name": name,
-        "rows": rows,
-        "cols": cols,
-        "cell_names": tuple(cname for cname, _els in cells),
-        "cells": [(cname, dict(props_by_name.get(cname, {})), els) for cname, els in cells],
-        **extra,
-    }
+    return {"table_name": name, "rows": rows, "cols": cols, "cell_names": tuple(cname for cname, _els in cells), "cells": [(cname, dict(props_by_name.get(cname, {})), els) for cname, els in cells], **extra}
 
 
 def _snap(body: list[dict[str, Any]], **part_overrides: Any) -> dict[str, Any]:
@@ -94,10 +64,7 @@ def test_actions_registry_names_and_areas_are_unique() -> None:
 
 
 def test_targetless_actions_return_none() -> None:
-    empty_doc = _snap(
-        [],
-        footer={"on": {"Standard": False}, "regions": {}},
-    )
+    empty_doc = _snap([], footer={"on": {"Standard": False}, "regions": {}})
     rng = random.Random(0)
     for name in (
         "replace a word",
@@ -134,35 +101,14 @@ def test_targetless_actions_return_none() -> None:
 
     # A 2x2 table where every row and column holds a nested table cannot delete any row or column.
     nested = _table("Sub", 1, 1, [("A1", [_para("In")])])
-    blocked_tbl = _snap([
-        _table(
-            "T2",
-            2,
-            2,
-            [
-                ("A1", [_para("x"), nested]),
-                ("B1", [_para("y")]),
-                ("A2", [_para("z")]),
-                ("B2", [_para("w"), nested]),
-            ],
-        )
-    ])
+    blocked_tbl = _snap([_table("T2", 2, 2, [("A1", [_para("x"), nested]), ("B1", [_para("y")]), ("A2", [_para("z")]), ("B2", [_para("w"), nested])])])
     assert ACTIONS_BY_NAME["delete a row"].make(blocked_tbl, random.Random(0)) is None
     assert ACTIONS_BY_NAME["delete a column"].make(blocked_tbl, random.Random(0)) is None
 
 
 def test_change_word_in_footer_skips_dynamic_field_markers_across_seeds() -> None:
-    footer_para = _para(
-        "Charter Footer Notice — Page \x00field:PageNumber,PageNumber\x00",
-        runs=[
-            ("text", (), "Charter Footer Notice — Page "),
-            ("TextField", ("PageNumber", "PageNumber"), None, ()),
-        ],
-    )
-    doc = _snap(
-        [_para("Body text.")],
-        footer={"on": {"Standard": True}, "regions": {"Standard/FooterText": [footer_para]}},
-    )
+    footer_para = _para("Charter Footer Notice — Page \x00field:PageNumber,PageNumber\x00", runs=[("text", (), "Charter Footer Notice — Page "), ("TextField", ("PageNumber", "PageNumber"), None, ())])
+    doc = _snap([_para("Body text.")], footer={"on": {"Standard": True}, "regions": {"Standard/FooterText": [footer_para]}})
     picked = {
         ACTIONS_BY_NAME["change one word in the footer"].make(doc, random.Random(seed)).args["old_content"]  # type: ignore[union-attr]
         for seed in range(200)
@@ -182,12 +128,7 @@ def test_add_table_on_last_paragraph_allows_and_requires_trailing_empty_paragrap
     import re
 
     cells = re.findall(r"<td>([^<]+)</td>", call.args["content"])
-    new_tbl = _table(
-        "Table1",
-        2,
-        2,
-        [("A1", [_para(cells[0])]), ("B1", [_para(cells[1])]), ("A2", [_para(cells[2])]), ("B2", [_para(cells[3])])],
-    )
+    new_tbl = _table("Table1", 2, 2, [("A1", [_para(cells[0])]), ("B1", [_para(cells[1])]), ("A2", [_para(cells[2])]), ("B2", [_para(cells[3])])])
     ok_after = _snap([_para("Only closing paragraph."), new_tbl, _para("")])
     assert call.landed(doc, ok_after)
     assert not call.landed(doc, _snap([_para("Only closing paragraph."), new_tbl]))
@@ -199,25 +140,13 @@ def test_add_table_on_last_paragraph_allows_and_requires_trailing_empty_paragrap
 
 
 def test_protected_spans_check_character_ranges_not_substrings() -> None:
-    doc = _snap(
-        [_para("Confidentiality survives termination today")],
-        comments=[("Alice", "note", False, "survives term", True)],
-    )
+    doc = _snap([_para("Confidentiality survives termination today")], comments=[("Alice", "note", False, "survives term", True)])
     words = [word for _idx, word in unique_word_candidates(doc)]
     assert words == ["Confidentiality", "today"]
 
     # A comment spanning two paragraphs protects words inside it and both paragraphs from rewrite/delete.
-    multi_doc = _snap(
-        [
-            _para("Standard widget billing applies each quarter."),
-            _para("Secondary inspection follows delivery."),
-        ],
-        comments=[("Al", "note", False, "widget billing applies each quarter.\nSecondary", True)],
-    )
-    multi_doc["get_content"] = lambda: {
-        "status": "ok",
-        "content": "<p>Standard widget billing applies each quarter.</p><p>Secondary inspection follows delivery.</p>",
-    }
+    multi_doc = _snap([_para("Standard widget billing applies each quarter."), _para("Secondary inspection follows delivery.")], comments=[("Al", "note", False, "widget billing applies each quarter.\nSecondary", True)])
+    multi_doc["get_content"] = lambda: {"status": "ok", "content": "<p>Standard widget billing applies each quarter.</p><p>Secondary inspection follows delivery.</p>"}
     multi_words = [word for _idx, word in unique_word_candidates(multi_doc)]
     assert multi_words == ["Standard", "inspection", "follows", "delivery"]
     assert ACTIONS_BY_NAME["rewrite one paragraph"].make(multi_doc, random.Random(0)) is None
@@ -237,73 +166,41 @@ def test_merged_table_skips_row_column_actions_but_allows_cell_and_delete() -> N
 
 def test_rewrite_paragraph_handles_bold_picture_bookmark_comments_and_errors() -> None:
     # Bold word preserved on rewrite; dropping bold fails landed.
-    bold_runs = [
-        ("text", (), "The studio delivers "),
-        ("text", (("CharWeight", 150.0),), "crimson"),
-        ("text", (), " hardware on schedule."),
-    ]
+    bold_runs = [("text", (), "The studio delivers "), ("text", (("CharWeight", 150.0),), "crimson"), ("text", (), " hardware on schedule.")]
     view = _snap([_para("The studio delivers crimson hardware on schedule.", runs=bold_runs)])
-    view["get_content"] = lambda: {
-        "status": "ok",
-        "content": '<p data-lo-style="Text body">The studio delivers <b>crimson</b> hardware on schedule.</p>',
-    }
+    view["get_content"] = lambda: {"status": "ok", "content": '<p data-lo-style="Text body">The studio delivers <b>crimson</b> hardware on schedule.</p>'}
     call = ACTIONS_BY_NAME["rewrite one paragraph"].make(view, random.Random(0))
     assert call is not None
     assert "<b>crimson</b>" in call.args["content"] or "crimsonRewritten" in call.args["content"]
     # Feed an "after" that drops bold on "crimson" when another word was rewritten (pick word="studio").
-    studio_runs = [
-        ("text", (), "Alpha "),
-        ("text", (("CharWeight", 150.0),), "bravo"),
-        ("text", (), " end."),
-    ]
+    studio_runs = [("text", (), "Alpha "), ("text", (("CharWeight", 150.0),), "bravo"), ("text", (), " end.")]
     view2 = _snap([_para("Alpha bravo end.", runs=studio_runs)])
-    view2["get_content"] = lambda: {
-        "status": "ok",
-        "content": '<p data-lo-style="Text body">Alpha <b>bravo</b> end.</p>',
-    }
+    view2["get_content"] = lambda: {"status": "ok", "content": '<p data-lo-style="Text body">Alpha <b>bravo</b> end.</p>'}
     call2 = ACTIONS_BY_NAME["rewrite one paragraph"].make(view2, random.Random(0))
     assert call2 is not None
     # Rewrite picked "Alpha" (first 4+ word); losing bold on "bravo" must fail landed.
     new_alpha = re_match_rewritten(call2.args["content"], "Alpha")
     lost_bold = _snap([_para(f"{new_alpha} bravo end.", runs=[("text", (), f"{new_alpha} bravo end.")])])
     assert not call2.landed(view2, lost_bold)
-    kept_bold = _snap([
-        _para(
-            f"{new_alpha} bravo end.",
-            runs=[
-                ("text", (), f"{new_alpha} "),
-                ("text", (("CharWeight", 150.0),), "bravo"),
-                ("text", (), " end."),
-            ],
-        )
-    ])
+    kept_bold = _snap([_para(f"{new_alpha} bravo end.", runs=[("text", (), f"{new_alpha} "), ("text", (("CharWeight", 150.0),), "bravo"), ("text", (), " end.")])])
     assert call2.landed(view2, kept_bold)
 
     # Picture paragraph wrapped in <div data-lo-style=...> is accepted.
     pic_view = _snap([_para("Diagram preview accompanies this section.", anchored=[("TextGraphicObject", "AT_PARAGRAPH")])])
-    pic_view["get_content"] = lambda: {
-        "status": "ok",
-        "content": '<div data-lo-style="Text body"><div id="CharterLogo"><img src=""/></div>Diagram preview accompanies this section.</div>',
-    }
+    pic_view["get_content"] = lambda: {"status": "ok", "content": '<div data-lo-style="Text body"><div id="CharterLogo"><img src=""/></div>Diagram preview accompanies this section.</div>'}
     pic_call = ACTIONS_BY_NAME["rewrite one paragraph"].make(pic_view, random.Random(0))
     assert pic_call is not None
     assert 'id="CharterLogo"' in pic_call.args["content"]
 
     # Bookmark paragraph is allowed, while words inside the bookmark anchor are not rewritten.
     bm_view = _snap([_para("Archive marker anchor stays intact.")], bookmarks={"M": (True, "marker anchor")})
-    bm_view["get_content"] = lambda: {
-        "status": "ok",
-        "content": '<p data-lo-style="Text body">Archive <a id="M">marker anchor</a> stays intact.</p>',
-    }
+    bm_view["get_content"] = lambda: {"status": "ok", "content": '<p data-lo-style="Text body">Archive <a id="M">marker anchor</a> stays intact.</p>'}
     bm_call = ACTIONS_BY_NAME["rewrite one paragraph"].make(bm_view, random.Random(0))
     assert bm_call is not None
     assert "marker anchor" in bm_call.args["content"]
 
     # Comment paragraph is skipped (OBJECT_IN_REPLACE_RANGE by design).
-    cmt_only = _snap(
-        [_para("Confidentiality survives termination here.")],
-        comments=[("Alice", "note", False, "survives termination", True)],
-    )
+    cmt_only = _snap([_para("Confidentiality survives termination here.")], comments=[("Alice", "note", False, "survives termination", True)])
     assert ACTIONS_BY_NAME["rewrite one paragraph"].make(cmt_only, random.Random(0)) is None
 
     # Failing get_content raises instead of returning None (so core records a landed failure, not SKIP).
@@ -322,12 +219,7 @@ def re_match_rewritten(html_text: str, prefix: str) -> str:
 
 
 def test_table_row_column_landed_rejects_wrong_index_and_blanked_cells() -> None:
-    tbl = _table(
-        "T1",
-        2,
-        2,
-        [("A1", [_para("R0C0")]), ("B1", [_para("R0C1")]), ("A2", [_para("R1C0")]), ("B2", [_para("R1C1")])],
-    )
+    tbl = _table("T1", 2, 2, [("A1", [_para("R0C0")]), ("B1", [_para("R0C1")]), ("A2", [_para("R1C0")]), ("B2", [_para("R1C1")])])
     doc = _snap([tbl])
 
     # delete a row: deleting the wrong row fails landed.
@@ -335,12 +227,8 @@ def test_table_row_column_landed_rejects_wrong_index_and_blanked_cells() -> None
     assert del_row is not None
     idx = del_row.args["index"]
     kept_row = 1 - idx
-    right_after = _snap([
-        _table("T1", 1, 2, [("A1", [_para(f"R{kept_row}C0")]), ("B1", [_para(f"R{kept_row}C1")])])
-    ])
-    wrong_after = _snap([
-        _table("T1", 1, 2, [("A1", [_para(f"R{idx}C0")]), ("B1", [_para(f"R{idx}C1")])])
-    ])
+    right_after = _snap([_table("T1", 1, 2, [("A1", [_para(f"R{kept_row}C0")]), ("B1", [_para(f"R{kept_row}C1")])])])
+    wrong_after = _snap([_table("T1", 1, 2, [("A1", [_para(f"R{idx}C0")]), ("B1", [_para(f"R{idx}C1")])])])
     blank_after = _snap([_table("T1", 1, 2, [("A1", [_para("")]), ("B1", [_para("")])])])
     assert del_row.landed(doc, right_after)
     assert not del_row.landed(doc, wrong_after)
@@ -371,12 +259,8 @@ def test_table_row_column_landed_rejects_wrong_index_and_blanked_cells() -> None
     assert del_col is not None
     c_idx = del_col.args["index"]
     kept_c = 1 - c_idx
-    assert del_col.landed(
-        doc, _snap([_table("T1", 2, 1, [("A1", [_para(f"R0C{kept_c}")]), ("A2", [_para(f"R1C{kept_c}")])])])
-    )
-    assert not del_col.landed(
-        doc, _snap([_table("T1", 2, 1, [("A1", [_para(f"R0C{c_idx}")]), ("A2", [_para(f"R1C{c_idx}")])])])
-    )
+    assert del_col.landed(doc, _snap([_table("T1", 2, 1, [("A1", [_para(f"R0C{kept_c}")]), ("A2", [_para(f"R1C{kept_c}")])])]))
+    assert not del_col.landed(doc, _snap([_table("T1", 2, 1, [("A1", [_para(f"R0C{c_idx}")]), ("A2", [_para(f"R1C{c_idx}")])])]))
 
 
 @pytest.mark.parametrize("action_name", ["insert a row", "delete a row", "insert a column", "delete a column"])
@@ -384,12 +268,7 @@ def test_table_row_column_landed_checks_cell_look_and_table_settings(action_name
     def _cell_look(tag: int) -> dict[str, Any]:
         return {"BackColor": 0x101010 + tag, "VertOrient": tag % 3, "TopBorder": (0, 0, 10, 0, 0, 10)}
 
-    def _from_styled_grid(
-        grid: list[list[tuple[dict[str, Any], list[dict[str, Any]]]]],
-        *,
-        width: int = 10000,
-        seps: tuple[tuple[int, bool], ...] = ((5000, True),),
-    ) -> dict[str, Any]:
+    def _from_styled_grid(grid: list[list[tuple[dict[str, Any], list[dict[str, Any]]]]], *, width: int = 10000, seps: tuple[tuple[int, bool], ...] = ((5000, True),)) -> dict[str, Any]:
         cells: list[tuple[str, list[dict[str, Any]]]] = []
         cell_props: dict[str, dict[str, Any]] = {}
         for r, row in enumerate(grid, start=1):
@@ -399,10 +278,7 @@ def test_table_row_column_landed_checks_cell_look_and_table_settings(action_name
                 cell_props[cname] = props
         return _snap([_table("T1", len(grid), len(grid[0]), cells, cell_props=cell_props, Width=width, TableColumnSeparators=seps)])
 
-    base_grid = [
-        [(_cell_look(0), [_para("R0C0")]), (_cell_look(1), [_para("R0C1")])],
-        [(_cell_look(2), [_para("R1C0")]), (_cell_look(3), [_para("R1C1")])],
-    ]
+    base_grid = [[(_cell_look(0), [_para("R0C0")]), (_cell_look(1), [_para("R0C1")])], [(_cell_look(2), [_para("R1C0")]), (_cell_look(3), [_para("R1C1")])]]
     doc = _from_styled_grid(base_grid)
     call = ACTIONS_BY_NAME[action_name].make(doc, random.Random(0))
     assert call is not None
@@ -450,9 +326,7 @@ def test_table_row_column_landed_checks_cell_look_and_table_settings(action_name
 
 def test_table_row_landed_clamps_header_row_count() -> None:
     # 2 -> 1 header rows on a 2-row -> 1-row delete lands (SwTable::GetRowsToRepeat clamps to row count).
-    two_row = _snap([
-        _table("T1", 2, 1, [("A1", [_para("R0")]), ("A2", [_para("R1")])], HeaderRowCount=2)
-    ])
+    two_row = _snap([_table("T1", 2, 1, [("A1", [_para("R0")]), ("A2", [_para("R1")])], HeaderRowCount=2)])
     del_call = ACTIONS_BY_NAME["delete a row"].make(two_row, random.Random(0))
     assert del_call is not None
     kept = 1 - del_call.args["index"]
@@ -466,71 +340,31 @@ def test_table_row_landed_clamps_header_row_count() -> None:
     ins_idx = ins_call.args["index"]
     ins_rows = [_para("R0")]
     ins_rows.insert(ins_idx, _para(""))
-    two_row_after = _snap([
-        _table("T1", 2, 1, [(f"A{r}", [p]) for r, p in enumerate(ins_rows, start=1)], HeaderRowCount=2)
-    ])
+    two_row_after = _snap([_table("T1", 2, 1, [(f"A{r}", [p]) for r, p in enumerate(ins_rows, start=1)], HeaderRowCount=2)])
     assert ins_call.landed(one_row, two_row_after)
 
     # Dropping HeaderRowCount 1 -> 0 with rows to spare does not land.
-    three_row = _snap([
-        _table(
-            "T1",
-            3,
-            1,
-            [("A1", [_para("R0")]), ("A2", [_para("R1")]), ("A3", [_para("R2")])],
-            HeaderRowCount=1,
-        )
-    ])
+    three_row = _snap([_table("T1", 3, 1, [("A1", [_para("R0")]), ("A2", [_para("R1")]), ("A3", [_para("R2")])], HeaderRowCount=1)])
     del3 = ACTIONS_BY_NAME["delete a row"].make(three_row, random.Random(0))
     assert del3 is not None
     del_idx = del3.args["index"]
     kept_paras = [_para(f"R{r}") for r in range(3) if r != del_idx]
-    dropped_hdr = _snap([
-        _table("T1", 2, 1, [(f"A{r}", [p]) for r, p in enumerate(kept_paras, start=1)], HeaderRowCount=0)
-    ])
+    dropped_hdr = _snap([_table("T1", 2, 1, [(f"A{r}", [p]) for r, p in enumerate(kept_paras, start=1)], HeaderRowCount=0)])
     assert not del3.landed(three_row, dropped_hdr)
 
 
 def test_insert_table_in_cell_landed_checks_order_host_cell_and_outer_table() -> None:
-    cell_props = {
-        "A1": {"BackColor": 0xEEEEEE, "VertOrient": 0, "TopBorder": (0, 0, 10, 0, 0, 10)},
-        "B1": {"BackColor": 0xDDDDDD, "VertOrient": 1, "TopBorder": (0, 0, 10, 0, 0, 10)},
-    }
-    doc = _snap([
-        _table(
-            "T1",
-            1,
-            2,
-            [("A1", [_para("Host text")]), ("B1", [_para("Other cell")])],
-            cell_props=cell_props,
-            Width=10000,
-        )
-    ])
+    cell_props = {"A1": {"BackColor": 0xEEEEEE, "VertOrient": 0, "TopBorder": (0, 0, 10, 0, 0, 10)}, "B1": {"BackColor": 0xDDDDDD, "VertOrient": 1, "TopBorder": (0, 0, 10, 0, 0, 10)}}
+    doc = _snap([_table("T1", 1, 2, [("A1", [_para("Host text")]), ("B1", [_para("Other cell")])], cell_props=cell_props, Width=10000)])
     call = ACTIONS_BY_NAME["insert a table in a cell"].make(doc, random.Random(0))
     assert call is not None
     cell_name = call.args["cell"]
     data = call.args["data"]
-    nested = _table(
-        "Sub",
-        2,
-        2,
-        [
-            ("A1", [_para(data[0][0])]),
-            ("B1", [_para(data[0][1])]),
-            ("A2", [_para(data[1][0])]),
-            ("B2", [_para(data[1][1])]),
-        ],
-    )
+    nested = _table("Sub", 2, 2, [("A1", [_para(data[0][0])]), ("B1", [_para(data[0][1])]), ("A2", [_para(data[1][0])]), ("B2", [_para(data[1][1])])])
     host_els = next(els for cname, _cprops, els in doc["body"][0]["cells"] if cname == cell_name)
     host = copy.deepcopy(host_els[0])
 
-    def _after_with(
-        new_els: list[dict[str, Any]],
-        *,
-        host_back_color: int | None = None,
-        width: int = 10000,
-        other_text: str | None = None,
-    ) -> dict[str, Any]:
+    def _after_with(new_els: list[dict[str, Any]], *, host_back_color: int | None = None, width: int = 10000, other_text: str | None = None) -> dict[str, Any]:
         snap = copy.deepcopy(doc)
         tbl = snap["body"][0]
         tbl["Width"] = width
@@ -560,12 +394,7 @@ def test_insert_table_in_cell_landed_checks_order_host_cell_and_outer_table() ->
 
 
 def test_format_word_directly_rejects_whole_paragraph_formatting() -> None:
-    already = _snap([
-        _para(
-            "Crimson",
-            runs=[("text", (("CharColor", 0xC00000), ("CharWeight", 150.0)), "Crimson")],
-        )
-    ])
+    already = _snap([_para("Crimson", runs=[("text", (("CharColor", 0xC00000), ("CharWeight", 150.0)), "Crimson")])])
     assert ACTIONS_BY_NAME["format a word directly"].make(already, random.Random(0)) is None
 
     plain = _snap([_para("Crimson banner here")])
@@ -590,13 +419,7 @@ def test_format_word_directly_rejects_whole_paragraph_formatting() -> None:
 
 
 def test_replace_all_matches_counts_only_clean_repeated_body_words() -> None:
-    doc = _snap(
-        [
-            _para("First widget alpha."),
-            _para("Second widget bravo."),
-            _para("Unique third gamma."),
-        ]
-    )
+    doc = _snap([_para("First widget alpha."), _para("Second widget bravo."), _para("Unique third gamma.")])
     call = ACTIONS_BY_NAME["replace all matches"].make(doc, random.Random(0))
     assert call is not None
     assert call.args["old_content"] == "widget"
@@ -604,28 +427,16 @@ def test_replace_all_matches_counts_only_clean_repeated_body_words() -> None:
     assert call.allowed == Allowed(replaced=2)
 
     # A word that also appears in a table is skipped so Allowed(replaced=k) stays exact.
-    with_table = _snap(
-        [
-            _para("First widget alpha."),
-            _para("Second widget bravo."),
-            _table("T1", 1, 1, [("A1", [_para("widget cell")])]),
-        ]
-    )
+    with_table = _snap([_para("First widget alpha."), _para("Second widget bravo."), _table("T1", 1, 1, [("A1", [_para("widget cell")])])])
     assert ACTIONS_BY_NAME["replace all matches"].make(with_table, random.Random(0)) is None
 
 
 def test_delete_paragraph_allows_formatted_prev_and_skips_lists() -> None:
-    only_lists = _snap([
-        _para("Bullet one", numbering_style="List 1"),
-        _para("Bullet two", numbering_style="List 1"),
-    ])
+    only_lists = _snap([_para("Bullet one", numbering_style="List 1"), _para("Bullet two", numbering_style="List 1")])
     assert ACTIONS_BY_NAME["delete a paragraph"].make(only_lists, random.Random(0)) is None
 
     # Preceding paragraph may have mixed bold runs.
-    bold_prev = _para(
-        "Has bold word.",
-        runs=[("text", (), "Has "), ("text", (("CharWeight", 150.0),), "bold"), ("text", (), " word.")],
-    )
+    bold_prev = _para("Has bold word.", runs=[("text", (), "Has "), ("text", (("CharWeight", 150.0),), "bold"), ("text", (), " word.")])
     doc = _snap([bold_prev, _para("Second plain line.")])
     call = ACTIONS_BY_NAME["delete a paragraph"].make(doc, random.Random(0))
     assert call is not None

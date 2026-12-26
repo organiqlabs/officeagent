@@ -173,20 +173,7 @@ def _safe_attr(obj: Any, name: str) -> str:
 # Shape types whose Position and Size are already the snap rectangle (the turn is
 # baked into the outline): svx_needLogicRectHack (svx/source/unodraw/unoshape.cxx)
 # and the UNO name map (svx/source/unodraw/unoprov.cxx).
-SNAP_RECT_SHAPES: frozenset[str] = frozenset({
-    "GroupShape",
-    "LineShape",
-    "PolyPolygonShape",
-    "PolyLineShape",
-    "OpenBezierShape",
-    "ClosedBezierShape",
-    "OpenFreeHandShape",
-    "ClosedFreeHandShape",
-    "PolyPolygonPathShape",
-    "PolyLinePathShape",
-    "ConnectorShape",
-    "MeasureShape",
-})
+SNAP_RECT_SHAPES: frozenset[str] = frozenset({"GroupShape", "LineShape", "PolyPolygonShape", "PolyLineShape", "OpenBezierShape", "ClosedBezierShape", "OpenFreeHandShape", "ClosedFreeHandShape", "PolyPolygonPathShape", "PolyLinePathShape", "ConnectorShape", "MeasureShape"})
 
 
 def shape_is_as_character(shape: Any) -> bool:
@@ -197,11 +184,7 @@ def shape_is_as_character(shape: Any) -> bool:
 
 
 # Tool-description sentence for what shape_geometry returns on a rotated shape.
-ROTATED_GEOMETRY_NOTE = (
-    "For a rotated shape, x, y, width and height are its unrotated box and rotation_angle "
-    "turns that box counter-clockwise about its centre; polygons, lines and groups report "
-    "the box around their outline instead."
-)
+ROTATED_GEOMETRY_NOTE = "For a rotated shape, x, y, width and height are its unrotated box and rotation_angle turns that box counter-clockwise about its centre; polygons, lines and groups report the box around their outline instead."
 
 
 def shape_geometry(shape: Any) -> dict[str, Any] | None:
@@ -228,13 +211,7 @@ def shape_geometry(shape: Any) -> dict[str, Any] | None:
         return plain
     cx = m.Line1.Column3 + (m.Line1.Column1 + m.Line1.Column2) / 2
     cy = m.Line2.Column3 + (m.Line2.Column1 + m.Line2.Column2) / 2
-    return {
-        "x": round(cx - w / 2),
-        "y": round(cy - h / 2),
-        "width": w,
-        "height": h,
-        "rotation_angle": angle / 100,
-    }
+    return {"x": round(cx - w / 2), "y": round(cy - h / 2), "width": w, "height": h, "rotation_angle": angle / 100}
 
 
 def custom_shape_geometry(shape: Any) -> dict[str, Any]:
@@ -267,6 +244,7 @@ def shape_bbox(shape: Any, *, writer: bool) -> dict[str, int] | None:
     orientation frame. Subtracting ``FrameRect.TL - Position`` maps
     ``BoundRect`` back into ``getPosition()``'s frame.
     """
+
     def _read_bound() -> tuple[int, int, int, int]:
         bound = shape.getPropertyValue("BoundRect")
         return int(bound.X), int(bound.Y), int(bound.Width), int(bound.Height)
@@ -278,6 +256,7 @@ def shape_bbox(shape: Any, *, writer: bool) -> dict[str, int] | None:
     if bw <= 0 and bh <= 0:
         return None
     if writer:
+
         def _read_offset() -> tuple[int, int]:
             frame = shape.getPropertyValue("FrameRect")
             pos = shape.getPosition()
@@ -403,7 +382,7 @@ def attach_label_hints(nodes: list[dict[str, Any]]) -> None:
 
 
 def shape_path(base: str | None, i: int) -> str:
-    """"0" at page level, "2.0.1" under groups. The only path grammar."""
+    """ "0" at page level, "2.0.1" under groups. The only path grammar."""
     return str(i) if base is None else f"{base}.{i}"
 
 
@@ -480,7 +459,7 @@ def ensure_shape_name(page: Any, shape: Any, *, names: Iterable[str] | None = No
     if current:
         return current
     highest = 0
-    for name in (page_shape_names(page) if names is None else names):
+    for name in page_shape_names(page) if names is None else names:
         if name.startswith("Shape"):
             suffix = name[5:]
             if suffix.isascii() and suffix.isdigit():
@@ -501,12 +480,7 @@ def normalize_negative_span(x: int, y: int, width: int, height: int) -> tuple[in
     return x, y, width, height
 
 
-def find_shape_on_page(
-    page: Any,
-    *,
-    index: int | str | None = None,
-    name: str | None = None,
-) -> tuple[int | str | None, Any | None, Any | None, str | None]:
+def find_shape_on_page(page: Any, *, index: int | str | None = None, name: str | None = None) -> tuple[int | str | None, Any | None, Any | None, str | None]:
     """(address, shape, parent, error).
 
     index: int page index, or dotted string "2.0.1" (also "2" for page level). No separate path_index parameter.
@@ -568,10 +542,7 @@ def find_shape_on_page(
         return hits[0][0], hits[0][1], hits[0][2], None
     if not hits:
         return None, None, None, "No shape named %r on this page." % wanted
-    return None, None, None, "Several shapes named %r at %s; pass index instead." % (
-        wanted,
-        ", ".join(str(h[0]) for h in hits),
-    )
+    return None, None, None, "Several shapes named %r at %s; pass index instead." % (wanted, ", ".join(str(h[0]) for h in hits))
 
 
 def is_index_ref(text: str) -> bool:
@@ -580,10 +551,7 @@ def is_index_ref(text: str) -> bool:
     return bool(stripped) and all(part.isdigit() for part in stripped.split("."))
 
 
-def resolve_shape_ref(
-    page: Any,
-    ref: Any,
-) -> tuple[int | str | None, Any | None, Any | None, str | None]:
+def resolve_shape_ref(page: Any, ref: Any) -> tuple[int | str | None, Any | None, Any | None, str | None]:
     """Resolve *ref* as a page index, dotted index path, or shape Name.
 
     ``int`` (not ``bool``) and digit / dotted-digit strings use index lookup.
@@ -655,17 +623,7 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                     node[key] = {"name": _safe_attr(linked, "Name"), "text": (shape_text(linked) or "").strip()}
 
         style: dict[str, Any] = {}
-        for prop in [
-            "FillColor",
-            "FillStyle",
-            "LineColor",
-            "LineStyle",
-            "ZOrder",
-            "RotateAngle",
-            "LineWidth",
-            "LineStartName",
-            "LineEndName",
-        ]:
+        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName"]:
             val: Any = uno_read(lambda: shape.getPropertyValue(prop), None)
             if val is not None:
                 if prop in ("FillStyle", "LineStyle"):

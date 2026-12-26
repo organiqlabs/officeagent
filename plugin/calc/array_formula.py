@@ -34,38 +34,40 @@ class CellRect(NamedTuple):
 
 # Functions whose result is an array when they are what the formula returns.
 # Matching uses .upper(); names are the canonical English uppercase forms.
-ARRAY_FUNCTIONS = frozenset({
-    # Dynamic array functions
-    "FILTER",
-    "SORT",
-    "SORTBY",
-    "UNIQUE",
-    "SEQUENCE",
-    "RANDARRAY",
-    # Matrix functions
-    "TRANSPOSE",
-    "MMULT",
-    "MINVERSE",
-    "FREQUENCY",
-    "LINEST",
-    "LOGEST",
-    "TREND",
-    "GROWTH",
-    "MUNIT",
-    # Shape / manipulation functions
-    "CHOOSECOLS",
-    "CHOOSEROWS",
-    "HSTACK",
-    "VSTACK",
-    "TAKE",
-    "DROP",
-    "EXPAND",
-    "WRAPROWS",
-    "WRAPCOLS",
-    "TOCOL",
-    "TOROW",
-    "TEXTSPLIT",
-})
+ARRAY_FUNCTIONS = frozenset(
+    {
+        # Dynamic array functions
+        "FILTER",
+        "SORT",
+        "SORTBY",
+        "UNIQUE",
+        "SEQUENCE",
+        "RANDARRAY",
+        # Matrix functions
+        "TRANSPOSE",
+        "MMULT",
+        "MINVERSE",
+        "FREQUENCY",
+        "LINEST",
+        "LOGEST",
+        "TREND",
+        "GROWTH",
+        "MUNIT",
+        # Shape / manipulation functions
+        "CHOOSECOLS",
+        "CHOOSEROWS",
+        "HSTACK",
+        "VSTACK",
+        "TAKE",
+        "DROP",
+        "EXPAND",
+        "WRAPROWS",
+        "WRAPCOLS",
+        "TOCOL",
+        "TOROW",
+        "TEXTSPLIT",
+    }
+)
 
 _ARRAY_PASSTHROUGH = frozenset({"IF", "IFS", "IFERROR", "IFNA", "LET", "CHOOSE", "SWITCH"})
 
@@ -153,9 +155,7 @@ def returns_array(formula: str, forced: bool | None = None) -> bool:
     calls = list(_scan_calls(formula))
     top = {name for name, depth in calls if depth == 0}
     names = {name for name, _depth in calls}
-    return bool(top & ARRAY_FUNCTIONS) or (
-        bool(top & _ARRAY_PASSTHROUGH) and bool(names & ARRAY_FUNCTIONS)
-    )
+    return bool(top & ARRAY_FUNCTIONS) or (bool(top & _ARRAY_PASSTHROUGH) and bool(names & ARRAY_FUNCTIONS))
 
 
 def plan_target(c1: int, r1: int, c2: int, r2: int, rows: int, cols: int) -> tuple[CellRect, list[str]]:

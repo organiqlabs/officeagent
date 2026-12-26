@@ -36,12 +36,7 @@ def test_optimize_data_keeps_ipc_off_main_thread(mock_run_trusted, mock_main_thr
     mock_insert.side_effect = write
 
     tool = OptimizeDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="linear_programming",
-        data_range="Sheet1.A1:D20",
-        output_range="Sheet1.F1",
-    )
+    result = tool.execute(calc_ctx, helper="linear_programming", data_range="Sheet1.A1:D20", output_range="Sheet1.F1")
 
     assert result["status"] == "ok"
     mock_run_trusted.assert_called_once()
@@ -50,6 +45,7 @@ def test_optimize_data_keeps_ipc_off_main_thread(mock_run_trusted, mock_main_thr
     assert mock_insert.call_args.kwargs["start_col"] == 5
     assert mock_insert.call_args.kwargs["start_row"] == 0
     mock_main_thread.assert_called_once()
+
 
 @patch("plugin.calc.optimize.insert_optimize_result_into_calc")
 @patch("plugin.framework.queue_executor.main.call")
@@ -61,36 +57,21 @@ def test_optimize_data_handles_complex_output_range(mock_run_trusted, mock_main_
     tool = OptimizeDataTool()
 
     # Test quoted dotted sheet
-    result = tool.execute(
-        calc_ctx,
-        helper="linear_programming",
-        data_range="Sheet1.A1:D20",
-        output_range="'Q1.Sales'!B2",
-    )
+    result = tool.execute(calc_ctx, helper="linear_programming", data_range="Sheet1.A1:D20", output_range="'Q1.Sales'!B2")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] == "Q1.Sales"
     assert mock_insert.call_args.kwargs["start_col"] == 1
     assert mock_insert.call_args.kwargs["start_row"] == 1
 
     # Test full range string
-    result = tool.execute(
-        calc_ctx,
-        helper="linear_programming",
-        data_range="Sheet1.A1:D20",
-        output_range="Sheet1.A1:Sheet1.C10",
-    )
+    result = tool.execute(calc_ctx, helper="linear_programming", data_range="Sheet1.A1:D20", output_range="Sheet1.A1:Sheet1.C10")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] == "Sheet1"
     assert mock_insert.call_args.kwargs["start_col"] == 0
     assert mock_insert.call_args.kwargs["start_row"] == 0
 
     # Test absolute address (no sheet: active sheet)
-    result = tool.execute(
-        calc_ctx,
-        helper="linear_programming",
-        data_range="Sheet1.A1:D20",
-        output_range="$A$1",
-    )
+    result = tool.execute(calc_ctx, helper="linear_programming", data_range="Sheet1.A1:D20", output_range="$A$1")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] is None
     assert mock_insert.call_args.kwargs["start_col"] == 0
@@ -100,23 +81,12 @@ def test_optimize_data_handles_complex_output_range(mock_run_trusted, mock_main_
 @patch("plugin.calc.optimize.insert_optimize_result_into_calc", side_effect=RuntimeError("disk full"))
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
-def test_optimize_sheet_write_failure_keeps_the_result(
-    mock_run_trusted, mock_main_thread, mock_insert, calc_ctx
-):
-    mock_run_trusted.return_value = {
-        "status": "ok",
-        "helper": "linear_programming",
-        "metrics": {"objective_value": 42.0},
-    }
+def test_optimize_sheet_write_failure_keeps_the_result(mock_run_trusted, mock_main_thread, mock_insert, calc_ctx):
+    mock_run_trusted.return_value = {"status": "ok", "helper": "linear_programming", "metrics": {"objective_value": 42.0}}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = OptimizeDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="linear_programming",
-        data_range="Sheet1.A1:D20",
-        output_range="Sheet1.F1",
-    )
+    result = tool.execute(calc_ctx, helper="linear_programming", data_range="Sheet1.A1:D20", output_range="Sheet1.F1")
 
     assert result["status"] == "ok"
     assert result["sheet_write_error"] == "disk full"

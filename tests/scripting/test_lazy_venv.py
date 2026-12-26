@@ -154,12 +154,7 @@ def test_extra_loads_the_other_venv_module(monkeypatch: pytest.MonkeyPatch) -> N
         raise ImportError(name)
 
     monkeypatch.setattr("plugin.scripting._lazy_venv.importlib.import_module", fake_import)
-    install_lazy_exports(
-        mod.__dict__,
-        "example",
-        frozenset({"PRIMARY"}),
-        extra={"coerce": frozenset({"CoerceResult"})},
-    )
+    install_lazy_exports(mod.__dict__, "example", frozenset({"PRIMARY"}), extra={"coerce": frozenset({"CoerceResult"})})
 
     assert mod.CoerceResult == "coerce_val"
     assert calls == ["plugin.scripting.venv.coerce"]
@@ -170,9 +165,7 @@ def test_extra_loads_the_other_venv_module(monkeypatch: pytest.MonkeyPatch) -> N
 def test_missing_venv_attribute_is_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     mod = types.ModuleType("plugin.scripting._lazy_probe")
     fake_venv = types.ModuleType("plugin.scripting.venv.example")
-    monkeypatch.setattr(
-        "plugin.scripting._lazy_venv.importlib.import_module", lambda name: fake_venv
-    )
+    monkeypatch.setattr("plugin.scripting._lazy_venv.importlib.import_module", lambda name: fake_venv)
     install_lazy_exports(mod.__dict__, "example", frozenset({"ANSWER"}))
 
     with pytest.raises(AttributeError):
@@ -184,23 +177,13 @@ def test_missing_venv_attribute_is_not_cached(monkeypatch: pytest.MonkeyPatch) -
 def test_overlapping_export_names_raise() -> None:
     mod = types.ModuleType("plugin.scripting._lazy_probe")
     with pytest.raises(ValueError, match="ANSWER"):
-        install_lazy_exports(
-            mod.__dict__,
-            "example",
-            frozenset({"ANSWER"}),
-            extra={"coerce": frozenset({"ANSWER"})},
-        )
+        install_lazy_exports(mod.__dict__, "example", frozenset({"ANSWER"}), extra={"coerce": frozenset({"ANSWER"})})
 
 
 def test_host_facades_have_no_toplevel_venv_import() -> None:
     from tests.harness.import_guards import assert_no_toplevel_import
 
-    forbidden = (
-        "plugin.scripting.venv",
-        "plugin.scripting.venv_worker",
-        "plugin.scripting.venv_probe_ui",
-        "plugin.scripting.venv_diagnostics",
-    )
+    forbidden = ("plugin.scripting.venv", "plugin.scripting.venv_worker", "plugin.scripting.venv_probe_ui", "plugin.scripting.venv_diagnostics")
     for rel_path in _HOST_FACADE_PATHS:
         assert_no_toplevel_import(_REPO_ROOT / rel_path, forbidden)
 
@@ -221,35 +204,15 @@ assert "uno" not in sys.modules
 """
     env = os.environ.copy()
     env["PYTHONPATH"] = str(_REPO_ROOT)
-    result = subprocess.run(
-        [sys.executable, "-c", snippet],
-        cwd=str(_REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "-c", snippet], cwd=str(_REPO_ROOT), env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr + result.stdout
 
 
-@pytest.mark.parametrize(
-    "snippet",
-    [
-        pytest.param(_DUCKDB_SNIPPET, id="duckdb_sql"),
-        pytest.param(_ANALYSIS_SNIPPET, id="analysis"),
-    ],
-)
+@pytest.mark.parametrize("snippet", [pytest.param(_DUCKDB_SNIPPET, id="duckdb_sql"), pytest.param(_ANALYSIS_SNIPPET, id="analysis")])
 def test_host_facade_import_does_not_load_venv(snippet: str) -> None:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(_REPO_ROOT)
-    result = subprocess.run(
-        [sys.executable, "-c", snippet],
-        cwd=str(_REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "-c", snippet], cwd=str(_REPO_ROOT), env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
 
 

@@ -96,10 +96,7 @@ def test_update_style_para_adjust_and_missing_font_uno(ctx, doc):
     created = doc.createInstance("com.sun.star.style.ParagraphStyle")
     para_styles.insertByName(style_name, created)
 
-    res = StyleUpdate().execute(
-        tool_ctx, style=style_name, family="ParagraphStyles",
-        property_updates={"ParaAdjust": "center", "CharFontName": "DefinitelyMissingFontXYZ"},
-    )
+    res = StyleUpdate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"ParaAdjust": "center", "CharFontName": "DefinitelyMissingFontXYZ"})
     assert res["status"] == "ok", f"Tool failed: {res.get('message') or res}"
     style = para_styles.getByName(style_name)
     assert int(style.getPropertyValue("ParaAdjust")) == 3
@@ -176,9 +173,7 @@ def test_clone_character_style_uno(ctx, doc):
     src.setPropertyValue("CharWeight", 150.0)
     parent = src.getParentStyle()
 
-    res = StyleClone().execute(
-        tool_ctx, style="CloneSrcChar", new_style="CloneDstChar", family="CharacterStyles",
-    )
+    res = StyleClone().execute(tool_ctx, style="CloneSrcChar", new_style="CloneDstChar", family="CharacterStyles")
 
     assert res["status"] == "ok", res
     dst = fam.getByName("CloneDstChar")
@@ -199,9 +194,7 @@ def test_clone_page_style_uno(ctx, doc):
     pages.insertByName("ClonePageSrc", src)
     src.setPropertyValue("LeftMargin", 1234)
 
-    res = StyleClone().execute(
-        tool_ctx, style="ClonePageSrc", new_style="ClonePageDst", family="PageStyles",
-    )
+    res = StyleClone().execute(tool_ctx, style="ClonePageSrc", new_style="ClonePageDst", family="PageStyles")
 
     assert res["status"] == "ok", res
     dst = pages.getByName("ClonePageDst")
@@ -219,18 +212,12 @@ def test_para_back_color_hex_uno(ctx, doc):
     fam = doc.getStyleFamilies().getByName("ParagraphStyles")
     _drop_style(fam, style_name)
 
-    res = StyleCreate().execute(
-        tool_ctx, style=style_name, family="ParagraphStyles",
-        property_updates={"ParaBackColor": "#00FF00"},
-    )
+    res = StyleCreate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"ParaBackColor": "#00FF00"})
     assert res["status"] == "ok", f"Tool failed: {res}"
     style = fam.getByName(style_name)
     assert int(style.getPropertyValue("ParaBackColor")) == 0x00FF00
 
-    res2 = StyleUpdate().execute(
-        tool_ctx, style=style_name, family="ParagraphStyles",
-        property_updates={"ParaBackColor": -1},
-    )
+    res2 = StyleUpdate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"ParaBackColor": -1})
     assert res2["status"] == "ok", f"Tool failed: {res2}"
     assert int(style.getPropertyValue("ParaBackColor")) == -1
 
@@ -244,10 +231,7 @@ def test_char_posture_roundtrip_uno(ctx, doc):
     fam = doc.getStyleFamilies().getByName("ParagraphStyles")
     _drop_style(fam, style_name)
 
-    res = StyleCreate().execute(
-        tool_ctx, style=style_name, family="ParagraphStyles",
-        property_updates={"CharPosture": 2},
-    )
+    res = StyleCreate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"CharPosture": 2})
     assert res["status"] == "ok", f"Tool failed: {res}"
 
     info = StyleGetInfo().execute(tool_ctx, style=style_name, family="ParagraphStyles")
@@ -272,23 +256,13 @@ def test_style_update_char_color_int_and_minus_one_uno(ctx, doc):
     tool = StyleUpdate()
     style = doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Standard")
 
-    prep_blue = prepare_tool_call(
-        tool,
-        tool_ctx,
-        "style_update",
-        {"style": "Standard", "property_updates": {"CharColor": 255}},
-    )
+    prep_blue = prepare_tool_call(tool, tool_ctx, "style_update", {"style": "Standard", "property_updates": {"CharColor": 255}})
     assert prep_blue.error is None, prep_blue.error
     res_blue = tool.execute(tool_ctx, **prep_blue.kwargs)
     assert res_blue.get("status") == "ok", res_blue
     assert int(style.getPropertyValue("CharColor")) == 255
 
-    prep_auto = prepare_tool_call(
-        tool,
-        tool_ctx,
-        "style_update",
-        {"style": "Standard", "property_updates": {"CharColor": -1}},
-    )
+    prep_auto = prepare_tool_call(tool, tool_ctx, "style_update", {"style": "Standard", "property_updates": {"CharColor": -1}})
     assert prep_auto.error is None, prep_auto.error
     res_auto = tool.execute(tool_ctx, **prep_auto.kwargs)
     assert res_auto.get("status") == "ok", res_auto
@@ -304,12 +278,7 @@ def test_tab_stop_words_reach_the_document_uno(ctx, doc):
     text.setString("Paragraph with tab stops")
 
     style_name = "AgentTabStopStyle"
-    res_create = StyleCreate().execute(
-        tool_ctx,
-        style=style_name,
-        family="ParagraphStyles",
-        property_updates={"ParaTabStops": [{"Position": 2000, "Alignment": "right", "FillChar": "."}]},
-    )
+    res_create = StyleCreate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"ParaTabStops": [{"Position": 2000, "Alignment": "right", "FillChar": "."}]})
     assert res_create["status"] == "ok", res_create
 
     para_styles = doc.getStyleFamilies().getByName("ParagraphStyles")
@@ -320,12 +289,7 @@ def test_tab_stop_words_reach_the_document_uno(ctx, doc):
     assert stops[0].Alignment.value == "RIGHT"
     assert stops[0].FillChar.value == "."
 
-    res_fmt = StyleFormatText().execute(
-        tool_ctx,
-        target="full_document",
-        properties={"ParaTabStops": [{"Position": 3000, "Alignment": "center", "FillChar": "_"}]},
-        all_matches=False,
-    )
+    res_fmt = StyleFormatText().execute(tool_ctx, target="full_document", properties={"ParaTabStops": [{"Position": 3000, "Alignment": "center", "FillChar": "_"}]}, all_matches=False)
     assert res_fmt["status"] == "ok", res_fmt
     para = text.createEnumeration().nextElement()
     para_stops = para.getPropertyValue("ParaTabStops")
@@ -334,12 +298,7 @@ def test_tab_stop_words_reach_the_document_uno(ctx, doc):
     assert para_stops[0].Alignment.value == "CENTER"
     assert para_stops[0].FillChar.value == "_"
 
-    res_bad = StyleUpdate().execute(
-        tool_ctx,
-        style=style_name,
-        family="ParagraphStyles",
-        property_updates={"ParaTabStops": [{"Position": 1000, "Alignment": "SIDEWAYS"}]},
-    )
+    res_bad = StyleUpdate().execute(tool_ctx, style=style_name, family="ParagraphStyles", property_updates={"ParaTabStops": [{"Position": 1000, "Alignment": "SIDEWAYS"}]})
     assert res_bad["status"] == "error", res_bad
     assert res_bad["code"] == "INVALID_PARAM"
     stops_after = style.getPropertyValue("ParaTabStops")
@@ -357,12 +316,7 @@ def test_style_import_loads_template_styles_uno(ctx, doc):
     fd, path = tempfile.mkstemp(suffix=".odt")
     os.close(fd)
     try:
-        src = desktop.loadComponentFromURL(
-            "private:factory/swriter",
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        src = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),))
         try:
             src_para_styles = src.getStyleFamilies().getByName("ParagraphStyles")
             imported_style = src.createInstance("com.sun.star.style.ParagraphStyle")
@@ -392,6 +346,7 @@ def test_style_import_loads_template_styles_uno(ctx, doc):
     finally:
         os.remove(path)
 
+
 @native_test
 @with_native_doc("writer", reuse=False)
 def test_style_update_after_get_info_preserves_inherited_properties_uno(ctx, doc):
@@ -406,12 +361,7 @@ def test_style_update_after_get_info_preserves_inherited_properties_uno(ctx, doc
     skip = {"status", "name", "family", "is_user_defined", "is_in_use", "ParentStyle"}
     updates = {k: v for k, v in info.items() if k not in skip}
 
-    res = StyleUpdate().execute(
-        tool_ctx,
-        style="Heading 1",
-        family="ParagraphStyles",
-        property_updates=updates,
-    )
+    res = StyleUpdate().execute(tool_ctx, style="Heading 1", family="ParagraphStyles", property_updates=updates)
     assert res["status"] == "ok", res
     assert "CharFontName" in res.get("unchanged_inherited", []), res
     assert h1.getPropertyState("CharFontName").value == "DEFAULT_VALUE"

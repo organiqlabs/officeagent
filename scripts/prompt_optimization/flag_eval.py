@@ -8,6 +8,7 @@ Headed eval-2 still reads ``writeragent_debug.log``. This path does not.
 The string simulator cannot produce an honest trace (no ``run_venv``), so a
 string-backend attempt fails closed before any geometry check.
 """
+
 from __future__ import annotations
 
 import sys
@@ -28,10 +29,7 @@ FLAG_TASK_ID = "python_shapes_flag"
 # Headed helper writes chatbot.max_tool_rounds=50 for this Ask. The eval
 # harness default is 25; bump only this row. Everyday chat stays 15.
 FLAG_MAX_TOOL_ROUNDS = 50
-_STRING_FAILURE = (
-    "python_shapes_flag requires the headless LO backend; "
-    "the string simulator has no python_run_script"
-)
+_STRING_FAILURE = "python_shapes_flag requires the headless LO backend; the string simulator has no python_run_script"
 
 
 @dataclass
@@ -43,22 +41,14 @@ class FlagScore:
     passed: bool = False
 
 
-def score_flag_example(
-    trace: list[dict] | None,
-    *,
-    backend: str,
-    odt_path: str | None = None,
-) -> FlagScore:
+def score_flag_example(trace: list[dict] | None, *, backend: str, odt_path: str | None = None) -> FlagScore:
     """Hard path + page-scale stripes. Under-counted stars stay in ``soft``.
 
     ``odt_path`` is for tests. A live LO run leaves it unset and exports
     the current Writer document.
     """
     if backend != "lo":
-        return FlagScore(
-            failures=[_STRING_FAILURE],
-            summary=_STRING_FAILURE,
-        )
+        return FlagScore(failures=[_STRING_FAILURE], summary=_STRING_FAILURE)
     geometry = None
     geometry_error: str | None = None
     exported: str | None = odt_path
@@ -80,31 +70,16 @@ def score_flag_example(
                 geometry_error = str(exc)
         evidence = evidence_from_eval_trace(trace)
         # log_missing stays false: the harness trace is the process record.
-        result = score_flag(
-            geometry,
-            evidence,
-            geometry_error=geometry_error,
-            log_missing=False,
-        )
+        result = score_flag(geometry, evidence, geometry_error=geometry_error, log_missing=False)
     finally:
         if cleanup and exported:
             try:
                 Path(exported).unlink(missing_ok=True)
             except OSError:
                 pass
-    summary = (
-        f"python_shapes_flag passed={result.passed} partial={result.partial_score:.3f} "
-        f"stripes={result.stripe_rects} stars={result.star_shapes} "
-        f"max_width_hmm={result.max_width_hmm}"
-    )
+    summary = f"python_shapes_flag passed={result.passed} partial={result.partial_score:.3f} stripes={result.stripe_rects} stars={result.star_shapes} max_width_hmm={result.max_width_hmm}"
     if result.soft:
         summary += " soft=" + "; ".join(result.soft)
     if result.failures:
         summary += " failures=" + "; ".join(result.failures)
-    return FlagScore(
-        failures=list(result.failures),
-        soft=list(result.soft),
-        partial_score=float(result.partial_score),
-        summary=summary,
-        passed=bool(result.passed),
-    )
+    return FlagScore(failures=list(result.failures), soft=list(result.soft), partial_score=float(result.partial_score), summary=summary, passed=bool(result.passed))

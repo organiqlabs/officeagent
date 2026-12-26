@@ -20,6 +20,7 @@ def _add_page_text(page: Page, *, body: str, notes: str = "", spans: list[str] |
     p = P(text=body)
     if spans:
         from odf.text import Span
+
         for span_text in spans:
             p.addElement(Span(text=span_text))
     body_box.addElement(p)

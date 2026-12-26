@@ -8,6 +8,7 @@ MIPROv2 mutates a dummy predictor's ``instructions`` (the named slice).
 ``forward`` never calls that predictor — ReAct stays offline. The live
 path is ``apply_named_slice`` + ``run_llm_chat_eval`` (same as run_eval).
 """
+
 from __future__ import annotations
 
 import sys
@@ -22,11 +23,7 @@ for _p in (REPO_ROOT, SCRIPT_DIR):
 
 import dspy
 
-from optimize_slices import (
-    DEFAULT_LLM_SLICE,
-    apply_named_slice,
-    get_slice_baseline,
-)
+from optimize_slices import DEFAULT_LLM_SLICE, apply_named_slice, get_slice_baseline
 from llm_chat_eval import run_llm_chat_eval
 
 
@@ -51,9 +48,7 @@ class LiveEvalStudent(dspy.Module):
     ) -> None:
         super().__init__()
         self.slice_name = slice_name
-        baseline = slice_text if slice_text is not None else get_slice_baseline(
-            slice_name, prompt_task_id=prompt_task_id
-        )
+        baseline = slice_text if slice_text is not None else get_slice_baseline(slice_name, prompt_task_id=prompt_task_id)
         self.baseline_slice_text = baseline
         self.baseline_slice_len = len(baseline)
         self.endpoint = endpoint
@@ -68,10 +63,7 @@ class LiveEvalStudent(dspy.Module):
         self.schema_density = schema_density
         # Dummy predictor: MIPROv2 instruction-only search rewrites this text.
         # Do not call ``propose`` — that would be a second (DSPy) student.
-        sig = dspy.Signature(
-            "document_content, user_question, task_id -> result",
-            instructions=baseline,
-        )
+        sig = dspy.Signature("document_content, user_question, task_id -> result", instructions=baseline)
         self.propose = dspy.Predict(sig)
 
     def get_slice_text(self) -> str:
@@ -83,12 +75,7 @@ class LiveEvalStudent(dspy.Module):
 
     def forward(self, document_content: str, user_question: str, task_id: str = ""):
         slice_text = self.get_slice_text()
-        system_prompt, schema_patches = apply_named_slice(
-            task_id,
-            self.slice_name,
-            slice_text,
-            prompt_task_id=self.prompt_task_id,
-        )
+        system_prompt, schema_patches = apply_named_slice(task_id, self.slice_name, slice_text, prompt_task_id=self.prompt_task_id)
         final, usage, error, _trace = run_llm_chat_eval(
             system_prompt=system_prompt,
             document_content=document_content,
@@ -112,23 +99,8 @@ class LiveEvalStudent(dspy.Module):
         if total_tok == 0 and (prompt_tok or completion_tok):
             total_tok = prompt_tok + completion_tok
         # get_lm_usage shape matches metric._get_total_tokens.
-        usage_payload = {
-            self.model or "llm_chat_eval": {
-                "prompt_tokens": prompt_tok,
-                "completion_tokens": completion_tok,
-                "total_tokens": total_tok,
-            }
-        }
-        pred = dspy.Prediction(
-            result=final,
-            final_document=final,
-            total_tokens=total_tok,
-            prompt_tokens=prompt_tok,
-            completion_tokens=completion_tok,
-            slice_text=slice_text,
-            baseline_slice_len=self.baseline_slice_len,
-            error=error,
-        )
+        usage_payload = {self.model or "llm_chat_eval": {"prompt_tokens": prompt_tok, "completion_tokens": completion_tok, "total_tokens": total_tok}}
+        pred = dspy.Prediction(result=final, final_document=final, total_tokens=total_tok, prompt_tokens=prompt_tok, completion_tokens=completion_tok, slice_text=slice_text, baseline_slice_len=self.baseline_slice_len, error=error)
         pred.get_lm_usage = lambda: usage_payload  # type: ignore[method-assign]
         return pred
 

@@ -14,15 +14,7 @@ import threading
 import time
 from typing import Any
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.debug_hooks.common import (
-    _fake_child_python,
-    _fresh_or_update_fake_state,
-    _read_json_dict,
-    _remove_quiet,
-    _restore_saved_config,
-    _tmp_state_path,
-    write_json_state,
-)
+from plugin.chatbot.debug_hooks.common import _fake_child_python, _fresh_or_update_fake_state, _read_json_dict, _remove_quiet, _restore_saved_config, _tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -35,6 +27,7 @@ _FAKE_STT_PROCS: dict[int, subprocess.Popen[Any]] = {}
 _FAKE_STT_STATE: dict[str, Any] = {}
 _FAKE_STT_DELAY = 0.0
 
+
 def set_fake_stt_delay(delay: float) -> None:
     global _FAKE_STT_DELAY
     with _FAKE_STT_LOCK:
@@ -43,6 +36,8 @@ def set_fake_stt_delay(delay: float) -> None:
 
 def read_fake_stt_delay() -> float:
     return _FAKE_STT_DELAY
+
+
 def read_fake_stt_state() -> dict[str, Any]:
     return _read_json_dict(_tmp_state_path(_FAKE_STT_NAME), retry=True)
 
@@ -171,14 +166,8 @@ def _fake_recorder_script(mode: str, output_path: str) -> str:
 
 
 def _apply_fake_stt(mode: str) -> None:
-    from plugin.chatbot.sidebar_test_hooks import (
-        _STUB_RECORDER_FLAGS,
-        _is_recorder_cmd,
-        _live_audio_recorder,
-        _popen_requested_cmd,
-        _require_debug,
-        clear_stub_recorder_control,
-    )
+    from plugin.chatbot.sidebar_test_hooks import _STUB_RECORDER_FLAGS, _is_recorder_cmd, _live_audio_recorder, _popen_requested_cmd, _require_debug, clear_stub_recorder_control
+
     _require_debug()
     if mode == "off":
         _clear_fake_stt_in_process()
@@ -200,9 +189,7 @@ def _apply_fake_stt(mode: str) -> None:
 
     with _FAKE_STT_LOCK:
         if _FAKE_STT_SAVED is None:
-            _FAKE_STT_SAVED = {
-                "audio.stt_provider": get_config("audio.stt_provider"),
-            }
+            _FAKE_STT_SAVED = {"audio.stt_provider": get_config("audio.stt_provider")}
 
         # Keep existing config for STT provider to allow testing both local and endpoint.
 
@@ -210,12 +197,7 @@ def _apply_fake_stt(mode: str) -> None:
         _FAKE_STT_STATE = _fresh_or_update_fake_state(_FAKE_STT_STATE, mode, _FAKE_STT_SAVED)
 
         if _FAKE_STT_ORIG is None:
-            _FAKE_STT_ORIG = {
-                "Popen": subprocess.Popen,
-                "run_cmd": stt_service.run_cmd,
-                "resolve_recording_python": audio_recorder.resolve_recording_python,
-                "transcribe": stt_service.transcribe,
-            }
+            _FAKE_STT_ORIG = {"Popen": subprocess.Popen, "run_cmd": stt_service.run_cmd, "resolve_recording_python": audio_recorder.resolve_recording_python, "transcribe": stt_service.transcribe}
 
         orig_popen = _FAKE_STT_ORIG["Popen"]
         orig_run_cmd = _FAKE_STT_ORIG["run_cmd"]
@@ -292,6 +274,7 @@ def _apply_fake_stt(mode: str) -> None:
 
 def install_fake_stt(mode: str) -> None:
     from plugin.chatbot.sidebar_test_hooks import _local_or_op, _require_debug
+
     _require_debug()
     if mode not in ("hold", "crash", "missing", "silence", "noisy"):
         raise ValueError(f"Invalid fake STT mode: {mode}")
@@ -300,9 +283,9 @@ def install_fake_stt(mode: str) -> None:
 
 def clear_fake_stt() -> None:
     from plugin.chatbot.sidebar_test_hooks import _clear_fake, _require_debug
+
     _require_debug()
     _clear_fake("FAKE_STT_OFF", _apply_fake_stt, read_fake_stt_state, _tmp_state_path(_FAKE_STT_NAME))
-
 
 
 @register_op_handler

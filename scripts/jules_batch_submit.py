@@ -12,15 +12,13 @@ import time
 from pathlib import Path
 
 # Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 log = logging.getLogger("jules_submitter")
 
 TASK_DIR = Path("mail_merge_tasks")
 TASK_INDEX = TASK_DIR / "task_index.json"
 STATUS_FILE = TASK_DIR / "jules_status.json"
+
 
 def load_status():
     if STATUS_FILE.exists():
@@ -32,12 +30,14 @@ def load_status():
             return {}
     return {}
 
+
 def save_status(status):
     try:
         with open(STATUS_FILE, "w") as f:
             json.dump(status, f, indent=2)
     except Exception as e:
         log.error(f"Failed to save status file: {e}")
+
 
 def run_jules_task(task_id, document_path, dry_run=False):
     """Submits a single task to Jules."""
@@ -57,11 +57,11 @@ def run_jules_task(task_id, document_path, dry_run=False):
 
     if dry_run:
         print(f"\n[DRY RUN] Task {task_id}: {document_path.name}")
-        print(f"Command: {' '.join(cmd[:6])} \"[INSTRUCTIONS]\"")
+        print(f'Command: {" ".join(cmd[:6])} "[INSTRUCTIONS]"')
         return True
 
     print(f"\n>>> Submitting task {task_id} to Jules...")
-    print(f"Executing: {' '.join(cmd[:6])} \"{document_path.name} contents\"")
+    print(f'Executing: {" ".join(cmd[:6])} "{document_path.name} contents"')
 
     try:
         # Run the command and capture output
@@ -89,6 +89,7 @@ def run_jules_task(task_id, document_path, dry_run=False):
     except Exception as e:
         print(f"💥 Unexpected error submitting task {task_id}: {str(e)}")
         return False
+
 
 def main():
     parser = argparse.ArgumentParser(description="Submit OfficeAgent tasks to Google Jules in batches.")
@@ -125,11 +126,7 @@ def main():
 
         if run_jules_task(task_id, doc_path, dry_run=args.dry_run):
             if not args.dry_run:
-                status[task_id] = {
-                    "document": doc_name,
-                    "submitted_at": subprocess.check_output(["date"]).decode().strip(),
-                    "status": "submitted"
-                }
+                status[task_id] = {"document": doc_name, "submitted_at": subprocess.check_output(["date"]).decode().strip(), "status": "submitted"}
                 save_status(status)
 
                 # Sleep between requests to be friendly to the API
@@ -143,6 +140,7 @@ def main():
         print("\n✨ No new tasks to submit.")
     else:
         print(f"\n🚀 Batch completed. Successfully submitted {submitted_count} tasks.")
+
 
 if __name__ == "__main__":
     main()

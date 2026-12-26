@@ -11,18 +11,7 @@ from plugin.tests.testing_utils import native_writer_tool_context, with_native_d
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.page import REGION_PROPS, PageSetHeaderFooterText
 from plugin.writer.specialized.tables import TableInsert
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_elements,
-    body_paragraphs,
-    body_structure,
-    insert_named_table,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reloaded_as_docx,
-    review_mode,
-)
+from tests.writer.doc_builders import accept_all_changes, body_elements, body_paragraphs, body_structure, insert_named_table, list_redlines, recording_as, reject_all_changes, reloaded_as_docx, review_mode
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 
 _TWO_APART = ["TextTable", "Paragraph:", "TextTable", "Paragraph:"]
@@ -99,10 +88,7 @@ def test_table_insert_after_table_stays_apart_in_docx_uno(ctx: Any, doc: Any) ->
 def _rows(table: Any) -> list[tuple[str, bool]]:
     """Text and ``HasTextChangesOnly`` (False for a row that is itself a tracked change) of each one-cell row."""
     rows = table.getRows()
-    return [
-        (table.getCellByPosition(0, idx).getString(), rows.getByIndex(idx).getPropertyValue("HasTextChangesOnly"))
-        for idx in range(rows.getCount())
-    ]
+    return [(table.getCellByPosition(0, idx).getString(), rows.getByIndex(idx).getPropertyValue("HasTextChangesOnly")) for idx in range(rows.getCount())]
 
 
 @native_test
@@ -141,9 +127,7 @@ def test_recorded_insert_after_older_table_undoes_and_rejects_cleanly_uno(ctx: A
         assert TableInsert().execute(tctx, rows=1, columns=1, parent="Host", cell="A1")["status"] == "ok"
 
     def apply_before(content: str) -> None:
-        res = ApplyDocumentContent().execute(
-            tctx, content=[content], target="search", old_content="Tail", position="before"
-        )
+        res = ApplyDocumentContent().execute(tctx, content=[content], target="search", old_content="Tail", position="before")
         assert res.get("status") == "ok", res
 
     head, tail = before[0][:2], before[0][2:]
@@ -165,7 +149,7 @@ def test_recorded_insert_after_older_table_undoes_and_rejects_cleanly_uno(ctx: A
                 assert body_structure(cell) == ["Paragraph:a", *_TWO_APART], (mode, name)
             else:
                 assert body_structure(text) == [*head, *inserted, *tail], (mode, name)
-            new = list_redlines(doc)[len(before[4]):]
+            new = list_redlines(doc)[len(before[4]) :]
             assert new and all(rl["type"] == "Insert" and rl["RedlineAuthor"] != "Alice" for rl in new), (mode, name, new)
             assert (_rows(host)[1:], _rows(nested)) == (before[2][1:], before[3]), (mode, name)
             doc.getUndoManager().undo()
@@ -262,9 +246,7 @@ def test_insert_after_struck_table_keeps_the_deletion_whole_uno(ctx: Any, doc: A
         return body_structure(text), _rows(doc.getTextTables().getByName("Struck")), list_redlines(doc)
 
     def insert_before_mid() -> dict[str, Any]:
-        return ApplyDocumentContent().execute(
-            tctx, content=[_table("n")], target="search", old_content="Mid", position="before"
-        )
+        return ApplyDocumentContent().execute(tctx, content=[_table("n")], target="search", old_content="Mid", position="before")
 
     def insert_at_struck_mid() -> dict[str, Any]:
         controller = doc.getCurrentController()
@@ -318,9 +300,7 @@ def test_adjacent_header_footer_tables_stay_apart_in_docx_uno(ctx: Any, doc: Any
         return style.getPropertyValue(REGION_PROPS[region][1])
 
     for region in ("header", "footer"):
-        res = PageSetHeaderFooterText().execute(
-            writer_services_tool_context(doc, ctx), style="Standard", region=region, content=_table("a") + _table("b")
-        )
+        res = PageSetHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style="Standard", region=region, content=_table("a") + _table("b"))
         assert res.get("status") == "ok", res
         assert body_structure(region_text(doc, region)) == _TWO_APART
     with reloaded_as_docx(ctx, doc) as reloaded:

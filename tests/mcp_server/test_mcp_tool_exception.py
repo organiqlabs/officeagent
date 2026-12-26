@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unexpected MCP tool exceptions must not become opaque INTERNAL_ERROR."""
+
 import json
 from unittest.mock import MagicMock, patch
 
@@ -21,11 +22,7 @@ def test_unexpected_tool_exception_is_tool_execution_error_with_full_message():
     handler = _handler()
     boom = RuntimeError("max index out of range in table cell")
     with patch.object(handler, "_run_tool", side_effect=boom):
-        result = handler._mcp_tools_call(
-            {"name": "apply_style", "arguments": {"style": "Heading 1"}},
-            document_url=None,
-            cancel=SendCancellation(),
-        )
+        result = handler._mcp_tools_call({"name": "apply_style", "arguments": {"style": "Heading 1"}}, document_url=None, cancel=SendCancellation())
     assert result is not None
     assert result["isError"] is True
     payload = json.loads(result["content"][0]["text"])
@@ -42,12 +39,7 @@ def test_writeragent_exception_is_tool_result_not_jsonrpc_internal():
     handler = _handler()
     boom = ToolExecutionError("max index out of range in table cell")
     with patch.object(handler, "_run_tool", side_effect=boom):
-        status, body = handler._process_jsonrpc({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "apply_style", "arguments": {"style": "Heading 1"}},
-        })
+        status, body = handler._process_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "apply_style", "arguments": {"style": "Heading 1"}}})
     assert status == 200
     result = body["result"]
     assert result["isError"] is True
@@ -58,12 +50,7 @@ def test_writeragent_exception_is_tool_result_not_jsonrpc_internal():
 
 
 def _tools_call(handler):
-    return handler._process_jsonrpc({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "apply_style", "arguments": {"style": "Heading 1"}},
-    })
+    return handler._process_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "apply_style", "arguments": {"style": "Heading 1"}}})
 
 
 def test_busy_error_stays_http_429():

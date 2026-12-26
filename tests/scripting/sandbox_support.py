@@ -36,22 +36,12 @@ def refuse_sigalrm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(signal, "signal", _signal)
 
 
-def sandbox_run(
-    code: str,
-    data: Any = None,
-    *,
-    force: ForceBinary = "auto",
-    timeout_sec: int = 10,
-    **fields: Any,
-) -> dict[str, Any]:
+def sandbox_run(code: str, data: Any = None, *, force: ForceBinary = "auto", timeout_sec: int = 10, **fields: Any) -> dict[str, Any]:
     """Build a ``SandboxRequest`` and run it in ``run_sandboxed_code``, then drain the runner as a worker loop does.
 
     A worker process exits when a script is still running after the drain. The test process cannot, and the shared
     runner would refuse the scripts of later tests, so a blocking call has to end within the drain's grace.
     """
-    reply = run_sandboxed_code(
-        SandboxRequest(code=code, data=data, timeout_sec=timeout_sec, **fields),
-        force=force,
-    )
+    reply = run_sandboxed_code(SandboxRequest(code=code, data=data, timeout_sec=timeout_sec, **fields), force=force)
     assert not RUNNER.drain(), "the timed-out script is still running; shorten its blocking call"
     return reply

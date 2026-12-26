@@ -9,10 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from plugin.calc.excel_py_convert.resolve_refs import (
-    ResolvedDep,
-    resolve_dep,
-)
+from plugin.calc.excel_py_convert.resolve_refs import ResolvedDep, resolve_dep
 
 pytestmark = pytest.mark.verification
 

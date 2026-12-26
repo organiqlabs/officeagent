@@ -10,10 +10,7 @@ from pathlib import Path
 import re
 
 from plugin.framework.i18n import _
-from plugin.scripting.editor_ui_strings import (
-    build_monaco_ui_strings,
-    enrich_monaco_load_message,
-)
+from plugin.scripting.editor_ui_strings import build_monaco_ui_strings, enrich_monaco_load_message
 
 # Keys read in JS but not expected in the UI catalog. Stays empty because
 # saved_ok_text and status_ok_text are msg fields.
@@ -21,15 +18,7 @@ _JS_UI_KEYS_NOT_IN_CATALOG: frozenset[str] = frozenset()
 
 
 def test_enrich_monaco_load_message_adds_ui_and_merges_overrides():
-    msg = enrich_monaco_load_message(
-        {
-            "type": "load",
-            "mode": "calc_cell",
-            "title": _("Python cell editor"),
-            "save_label": _("Save"),
-            "data_binding_title": _("Custom tooltip"),
-        }
-    )
+    msg = enrich_monaco_load_message({"type": "load", "mode": "calc_cell", "title": _("Python cell editor"), "save_label": _("Save"), "data_binding_title": _("Custom tooltip")})
     assert "ui" in msg
     assert "title" not in msg["ui"]
     assert msg["ui"]["save_label"] == _("Save")
@@ -38,14 +27,7 @@ def test_enrich_monaco_load_message_adds_ui_and_merges_overrides():
 
 
 def test_enrich_leaves_status_ok_text_at_top_level():
-    msg = enrich_monaco_load_message(
-        {
-            "type": "load",
-            "mode": "calc_cell",
-            "title": "Python cell editor",
-            "status_ok_text": "Saved code.",
-        }
-    )
+    msg = enrich_monaco_load_message({"type": "load", "mode": "calc_cell", "title": "Python cell editor", "status_ok_text": "Saved code."})
     assert msg["title"] == "Python cell editor"
     assert msg["status_ok_text"] == "Saved code."
     assert "title" not in msg["ui"]
@@ -53,13 +35,7 @@ def test_enrich_leaves_status_ok_text_at_top_level():
 
 
 def test_enrich_does_not_copy_saved_ok_text_into_ui():
-    msg = enrich_monaco_load_message(
-        {
-            "type": "load",
-            "mode": "calc_cell",
-            "saved_ok_text": "Custom",
-        }
-    )
+    msg = enrich_monaco_load_message({"type": "load", "mode": "calc_cell", "saved_ok_text": "Custom"})
     assert msg["saved_ok_text"] == "Custom"
     assert "saved_default" in msg["ui"]
     assert "saved_ok_text" not in msg["ui"]

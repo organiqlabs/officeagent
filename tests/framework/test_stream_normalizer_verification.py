@@ -64,17 +64,8 @@ def _raw_json_line(content: str) -> bytes:
     return _chat_delta_json(content).encode("utf-8")
 
 
-_SSE_CONTENT = st.text(
-    alphabet=st.characters(blacklist_categories=("Cs",), min_codepoint=32),
-    max_size=20,
-)
-_SSE_LINE = st.one_of(
-    st.just(b": ping"),
-    st.just(b""),
-    st.just(b"data: [DONE]"),
-    _SSE_CONTENT.map(_data_json_line),
-    _SSE_CONTENT.map(_raw_json_line),
-)
+_SSE_CONTENT = st.text(alphabet=st.characters(blacklist_categories=("Cs",), min_codepoint=32), max_size=20)
+_SSE_LINE = st.one_of(st.just(b": ping"), st.just(b""), st.just(b"data: [DONE]"), _SSE_CONTENT.map(_data_json_line), _SSE_CONTENT.map(_raw_json_line))
 _SSE_LINES = st.lists(_SSE_LINE, min_size=1, max_size=12)
 
 
@@ -88,21 +79,11 @@ def _split_seq(seq: list[bytes], cuts: list[int]) -> list[list[bytes]]:
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_thinking_text_prefers_reasoning_content(parts: list[str]) -> None:
     """reasoning_content wins over other string thinking fields."""
-    delta = {
-        "reasoning_content": "".join(parts),
-        "reasoning": "ignored",
-        "thinking": "also-ignored",
-    }
+    delta = {"reasoning_content": "".join(parts), "reasoning": "ignored", "thinking": "also-ignored"}
     assert _thinking_text_from_delta(delta) == "".join(parts)
 
 
-@given(
-    chunks=st.lists(
-        st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=10),
-        min_size=1,
-        max_size=6,
-    )
-)
+@given(chunks=st.lists(st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=10), min_size=1, max_size=6))
 @settings(max_examples=vhs_max_examples(50, 500), deadline=None)
 def test_hypothesis_accumulate_thinking_concat(chunks: list[str]) -> None:
     text_parts: list[str] = []
@@ -113,20 +94,10 @@ def test_hypothesis_accumulate_thinking_concat(chunks: list[str]) -> None:
     assert meta["source"] in (None, "reasoning")
 
 
-@given(
-    a=st.text(max_size=20),
-    b=st.text(max_size=20),
-    idx=st.one_of(st.none(), st.integers(min_value=0, max_value=5)),
-)
+@given(a=st.text(max_size=20), b=st.text(max_size=20), idx=st.one_of(st.none(), st.integers(min_value=0, max_value=5)))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_merge_reasoning_details_chunked_equals_full(a: str, b: str, idx: int | None) -> None:
-    chunked = _merge_reasoning_details(
-        [
-            {"type": "reasoning.text", "text": a, "index": idx},
-            {"type": "reasoning.text", "text": b, "index": idx},
-        ],
-        join_unindexed=True,
-    )
+    chunked = _merge_reasoning_details([{"type": "reasoning.text", "text": a, "index": idx}, {"type": "reasoning.text", "text": b, "index": idx}], join_unindexed=True)
     full = _merge_reasoning_details([{"type": "reasoning.text", "text": a + b, "index": idx}], join_unindexed=True)
     assert chunked == full
     assert len(chunked) == 1
@@ -140,10 +111,7 @@ def test_hypothesis_iterate_sse_concat_homomorphism(left: list[bytes], right: li
     assert list(iterate_sse(left)) + list(iterate_sse(right)) == list(iterate_sse(left + right))
 
 
-@given(
-    lines=_SSE_LINES,
-    cuts=st.lists(st.integers(min_value=0, max_value=12), max_size=6),
-)
+@given(lines=_SSE_LINES, cuts=st.lists(st.integers(min_value=0, max_value=12), max_size=6))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_iterate_sse_line_partition(lines: list[bytes], cuts: list[int]) -> None:
     got: list[str] = []
@@ -152,10 +120,7 @@ def test_hypothesis_iterate_sse_line_partition(lines: list[bytes], cuts: list[in
     assert got == list(iterate_sse(lines))
 
 
-@given(
-    lines=_SSE_LINES,
-    cuts=st.lists(st.integers(min_value=0, max_value=800), min_size=0, max_size=8),
-)
+@given(lines=_SSE_LINES, cuts=st.lists(st.integers(min_value=0, max_value=800), min_size=0, max_size=8))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_iterate_sse_readline_fragments_match_whole(lines: list[bytes], cuts: list[int]) -> None:
     """TCP-style byte cuts + readline == unsplit line list / BytesIO of the joined blob."""
@@ -198,10 +163,7 @@ def test_accumulate_streaming_thinking_rejects_invalid_source() -> None:
 
 
 def test_normalize_delta_repairs_mistral_nulls() -> None:
-    delta = {
-        "role": None,
-        "tool_calls": [{"type": None, "function": {"name": "f", "arguments": None}}],
-    }
+    delta = {"role": None, "tool_calls": [{"type": None, "function": {"name": "f", "arguments": None}}]}
     normalize_delta(delta)
     assert delta["role"] == "assistant"
     assert delta["tool_calls"][0]["type"] == "function"
@@ -239,9 +201,7 @@ def test_merge_reasoning_details_over_shape_dim_merges_same_index() -> None:
 
 
 def test_merge_reasoning_details_skips_non_dicts() -> None:
-    merged = _merge_reasoning_details(
-        [None, "x", {"type": "reasoning.text", "text": "a", "index": 0}, {"type": "reasoning.text", "text": "b", "index": 0}]
-    )
+    merged = _merge_reasoning_details([None, "x", {"type": "reasoning.text", "text": "a", "index": 0}, {"type": "reasoning.text", "text": "b", "index": 0}])
     assert merged == [{"type": "reasoning.text", "text": "ab", "index": 0}]
 
 
@@ -284,11 +244,7 @@ def _joined_splitter(chunks: list[str]) -> tuple[str, str | None]:
     return "".join(content).strip(), extracted
 
 
-@given(
-    body=st.text(max_size=40).filter(lambda t: "<think>" not in t and "</think>" not in t),
-    thought=st.text(max_size=40).filter(lambda t: "<think>" not in t and "</think>" not in t),
-    cuts=st.lists(st.integers(min_value=0, max_value=80), min_size=0, max_size=6),
-)
+@given(body=st.text(max_size=40).filter(lambda t: "<think>" not in t and "</think>" not in t), thought=st.text(max_size=40).filter(lambda t: "<think>" not in t and "</think>" not in t), cuts=st.lists(st.integers(min_value=0, max_value=80), min_size=0, max_size=6))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_think_tag_chunks_match_strip(body: str, thought: str, cuts: list[int]) -> None:
     full = f"{body}<think>{thought}</think>{body}"
@@ -315,11 +271,7 @@ _REPLAY_KEYS = frozenset({"reasoning", "reasoning_content", "reasoning_details"}
 def test_hypothesis_streaming_text_ignores_snapshot(text: str, snap_reason: str) -> None:
     meta = new_streaming_thinking_meta()
     meta["source"] = "reasoning"
-    replay = extract_reasoning_replay_from_response(
-        sync_message={"reasoning": snap_reason},
-        streaming_text=text,
-        streaming_meta=meta,
-    )
+    replay = extract_reasoning_replay_from_response(sync_message={"reasoning": snap_reason}, streaming_text=text, streaming_meta=meta)
     assert set(replay.keys()) <= _REPLAY_KEYS
     if text:
         assert replay == {"reasoning": text}
@@ -328,8 +280,6 @@ def test_hypothesis_streaming_text_ignores_snapshot(text: str, snap_reason: str)
 
 
 def test_replay_keys_subset_on_details_path() -> None:
-    replay = extract_reasoning_replay_from_response(
-        sync_message={"reasoning_details": [{"type": "reasoning.text", "text": "a", "index": 0}]}
-    )
+    replay = extract_reasoning_replay_from_response(sync_message={"reasoning_details": [{"type": "reasoning.text", "text": "a", "index": 0}]})
     assert set(replay.keys()) <= _REPLAY_KEYS
     assert isinstance(replay["reasoning_details"], list)

@@ -42,12 +42,7 @@ _FRAME_INFO_MAX_CHARS = 4000
 
 
 def _frame_size_fields(size: Any) -> dict[str, Any]:
-    return {
-        "width_mm": size.Width / 100.0,
-        "height_mm": size.Height / 100.0,
-        "width_100mm": size.Width,
-        "height_100mm": size.Height,
-    }
+    return {"width_mm": size.Width / 100.0, "height_mm": size.Height / 100.0, "width_100mm": size.Width, "height_100mm": size.Height}
 
 
 def _frame_text(frame: Any, deletions: TrackedDeletions, limit: int | None = None) -> str:
@@ -61,14 +56,7 @@ def _frame_text(frame: Any, deletions: TrackedDeletions, limit: int | None = Non
 def _frame_or_error(tool: Any, ctx: Any, name: str | None) -> Any:
     if not name:
         return make_tool_error("name is required.")
-    return tool.get_item(
-        ctx.doc,
-        "getTextFrames",
-        name,
-        not_found_msg="Text frame '%s' not found." % name,
-        list_tool="frame_list",
-        extra_names=lambda: [box_name for _idx, _shape, box_name in text_box_shapes(ctx.doc)],
-    )
+    return tool.get_item(ctx.doc, "getTextFrames", name, not_found_msg="Text frame '%s' not found." % name, list_tool="frame_list", extra_names=lambda: [box_name for _idx, _shape, box_name in text_box_shapes(ctx.doc)])
 
 
 def _text_box_owner(doc: Any, frame_name: str) -> tuple[int | str, Any] | None:
@@ -79,21 +67,13 @@ def _text_box_owner(doc: Any, frame_name: str) -> tuple[int | str, Any] | None:
 def _validate_frame_mm(param_name: str, val: Any) -> dict[str, Any] | None:
     if math.isfinite(val) and val > 0:
         return None
-    return make_tool_error(
-        f"{param_name} must be a positive finite number.",
-        code="INVALID_PARAM",
-        parameter=param_name,
-    )
+    return make_tool_error(f"{param_name} must be a positive finite number.", code="INVALID_PARAM", parameter=param_name)
 
 
 def _validate_frame_anchor_type(val: Any) -> dict[str, Any] | None:
     if 0 <= val <= 4:
         return None
-    return make_tool_error(
-        "anchor_type must be an integer between 0 and 4.",
-        code="INVALID_PARAM",
-        parameter="anchor_type",
-    )
+    return make_tool_error("anchor_type must be an integer between 0 and 4.", code="INVALID_PARAM", parameter="anchor_type")
 
 
 def _validate_frame_measurement(param_name: str, val: Any) -> dict[str, Any] | None:
@@ -135,9 +115,7 @@ class FrameList(ToolWriterTextFramesBase):
 
 class FrameGetInfo(ToolWriterTextFramesBase):
     name: str | None = "frame_get_info"
-    description: str = (
-        "Get detailed info about a text frame. content is capped at 4000 chars; content_length is the full visible length."
-    )
+    description: str = "Get detailed info about a text frame. content is capped at 4000 chars; content_length is the full visible length."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the text frame (from frame_list)."}}, "required": ["name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -178,17 +156,7 @@ class FrameGetInfo(ToolWriterTextFramesBase):
             "content_length": content_length,
             "truncated": truncated,
             "paragraph_index": paragraph_index,
-            **(
-                {
-                    "hint": (
-                        "content is the first 4000 of %d characters. This tool has no offset. "
-                        "Read the body with get_content scope='range'."
-                        % content_length
-                    )
-                }
-                if truncated
-                else {}
-            ),
+            **({"hint": ("content is the first 4000 of %d characters. This tool has no offset. Read the body with get_content scope='range'." % content_length)} if truncated else {}),
         }
         if owner is not None:
             result["shape_index"] = owner[0]
@@ -200,10 +168,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
     """Resize, re-anchor, or set the orientation of a text frame."""
 
     name: str | None = "frame_set_properties"
-    description: str = (
-        "Resize, re-anchor, or set the orientation of a text frame. "
-        "Not for Word text boxes (frame_list entries with shape_index): resize those with shape_upsert."
-    )
+    description: str = "Resize, re-anchor, or set the orientation of a text frame. Not for Word text boxes (frame_list entries with shape_index): resize those with shape_upsert."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -246,11 +211,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
         hori_orient = kwargs.get("hori_orient")
         vert_orient = kwargs.get("vert_orient")
 
-        for param_name, val in (
-            ("width_mm", width_mm),
-            ("height_mm", height_mm),
-            ("anchor_type", anchor_type),
-        ):
+        for param_name, val in (("width_mm", width_mm), ("height_mm", height_mm), ("anchor_type", anchor_type)):
             err = _validate_frame_measurement(param_name, val)
             if err is not None:
                 return err
@@ -277,14 +238,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
             for prop, val in pending.values():
                 frame.setPropertyValue(prop, val)
 
-        err = commit_or_rollback_mutation(
-            ctx.doc,
-            _("OfficeAgent: Set text frame properties"),
-            _apply,
-            "this text frame change",
-            "Failed to set text frame properties; the change was rolled back",
-            code="SET_PROPERTIES_FAILED",
-        )
+        err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Set text frame properties"), _apply, "this text frame change", "Failed to set text frame properties; the change was rolled back", code="SET_PROPERTIES_FAILED")
         if err is not None:
             return err
 
@@ -304,11 +258,7 @@ class FrameInsert(ToolWriterTextFramesBase):
             "text": {"type": "string", "description": "Initial text placed inside the frame."},
             "width_mm": {"type": "number", "default": 80.0, "description": "Frame width in millimetres."},
             "height_mm": {"type": "number", "default": 30.0, "description": "Frame height in millimetres."},
-            "anchor_type": {
-                "type": "integer",
-                "default": 0,
-                "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER.",
-            },
+            "anchor_type": {"type": "integer", "default": 0, "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER."},
         },
         "required": [],
     }
@@ -331,11 +281,7 @@ class FrameInsert(ToolWriterTextFramesBase):
         if frame_name:
             text_frames = doc.getTextFrames()
             if text_frames.hasByName(frame_name):
-                return self._tool_error(
-                    "Text frame %r already exists." % frame_name,
-                    code="INVALID_PARAM",
-                    parameter="name",
-                )
+                return self._tool_error("Text frame %r already exists." % frame_name, code="INVALID_PARAM", parameter="name")
 
         frame = doc.createInstance("com.sun.star.text.TextFrame")
         size = Size()
@@ -373,14 +319,7 @@ class FrameInsert(ToolWriterTextFramesBase):
                     frame_text.insertString(frame_cursor, text, False)
             return None
 
-        err, recording = insert_at_target(
-            ctx,
-            kwargs,
-            mutate,
-            what="the text frame",
-            undo_title=_("OfficeAgent: Insert text frame"),
-            code="INSERT_FRAME_FAILED",
-        )
+        err, recording = insert_at_target(ctx, kwargs, mutate, what="the text frame", undo_title=_("OfficeAgent: Insert text frame"), code="INSERT_FRAME_FAILED")
         if err is not None:
             return err
 
@@ -391,22 +330,9 @@ class FrameInsert(ToolWriterTextFramesBase):
         if anchor_type == 1 and recording:
             flag_tracked(result)
         elif replaced_pending:
-            flag_untracked(
-                result,
-                doc,
-                _(
-                    "This text frame was inserted directly and is not tracked, but the text it replaced is "
-                    "a tracked deletion pending the user's review, so that text is still in the document "
-                    "(Ctrl+Z undoes both)."
-                ),
-                replaced_pending=True,
-            )
+            flag_untracked(result, doc, _("This text frame was inserted directly and is not tracked, but the text it replaced is a tracked deletion pending the user's review, so that text is still in the document (Ctrl+Z undoes both)."), replaced_pending=True)
         else:
-            flag_untracked(
-                result,
-                doc,
-                _("This text frame was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."),
-            )
+            flag_untracked(result, doc, _("This text frame was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."))
         return result
 
 
@@ -415,13 +341,7 @@ class FrameDelete(ToolWriterTextFramesBase):
 
     name: str | None = "frame_delete"
     description: str = "Delete a text frame by name (see frame_list). A Word text box is removed together with its shape. A text box inside a group cannot be deleted alone."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Name of the text frame (from frame_list)."},
-        },
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the text frame (from frame_list)."}}, "required": ["name"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -446,14 +366,7 @@ class FrameDelete(ToolWriterTextFramesBase):
                 frame.dispose()
             return None
 
-        err = commit_or_rollback_mutation(
-            doc,
-            _("OfficeAgent: Delete text frame"),
-            mutate,
-            "this text frame deletion",
-            "Failed to delete text frame; the change was rolled back",
-            code="DELETE_FRAME_FAILED",
-        )
+        err = commit_or_rollback_mutation(doc, _("OfficeAgent: Delete text frame"), mutate, "this text frame deletion", "Failed to delete text frame; the change was rolled back", code="DELETE_FRAME_FAILED")
         if err is not None:
             return err
 

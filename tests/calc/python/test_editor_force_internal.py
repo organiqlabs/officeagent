@@ -25,21 +25,12 @@ def _open_editor(*, monaco, native=(True, None), code=("print(1)", None, None)):
         launch = stack.enter_context(patch.object(pe, "launch_monaco_editor", return_value=True))
         msgbox = stack.enter_context(patch.object(pe, "msgbox"))
         stack.enter_context(patch("plugin.calc.python.editor.install_calc_cell_context_menu"))
-        native_mock = stack.enter_context(
-            patch(
-                "plugin.calc.python.cell_editor_ui.show_native_python_cell_editor",
-                return_value=native,
-            )
-        )
+        native_mock = stack.enter_context(patch("plugin.calc.python.cell_editor_ui.show_native_python_cell_editor", return_value=native))
         pe.open_python_cell_editor(MagicMock())
     return SimpleNamespace(native=native_mock, launch=launch, msgbox=msgbox)
 
 
-@pytest.mark.parametrize(
-    "monaco",
-    [(None, False), ("/venv/bin/python", False)],
-    ids=["no_exe", "no_webview"],
-)
+@pytest.mark.parametrize("monaco", [(None, False), ("/venv/bin/python", False)], ids=["no_exe", "no_webview"])
 def test_open_python_cell_editor_falls_back_to_native(monaco):
     res = _open_editor(monaco=monaco)
     res.native.assert_called_once()

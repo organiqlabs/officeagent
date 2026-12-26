@@ -65,6 +65,7 @@ REFERENCE_XHTML = """<?xml version="1.0" encoding="UTF-8"?>
 
 # --- small helpers ---------------------------------------------------------
 
+
 def test_encode_odf_style_name_and_css_suffix():
     assert encode_odf_style_name("Heading 1") == "Heading_20_1"
     assert encode_odf_style_name("Text body") == "Text_20_body"
@@ -129,6 +130,7 @@ def test_parse_style_block_extracts_class_declarations():
 
 # --- full pipeline ---------------------------------------------------------
 
+
 def test_named_styles_become_compact_data_lo_style():
     out = xhtml_to_semantic_html(REFERENCE_XHTML, paragraph_styles=_REF_STYLES)
     assert 'data-lo-style="Heading1"' in out, out
@@ -158,6 +160,7 @@ def test_autostyle_paragraphs_omit_data_lo_style():
 
 def test_trailing_empty_paragraph_dropped():
     import re
+
     out = xhtml_to_semantic_html(REFERENCE_XHTML, paragraph_styles=_REF_STYLES)
     # The trailing ghost <p ...> </p> LO appends is gone; the last real block is the table.
     assert out.rstrip().endswith("</table>"), out
@@ -240,9 +243,7 @@ def test_extract_autostyle_overrides_reads_only_the_direct_values():
 def test_whole_paragraph_override_is_reported_from_the_fodt_map():
     """The paragraph geometry AND its hand-set font reach the agent via data-lo-para --
     without it an indented block quote is indistinguishable from body text."""
-    out = xhtml_to_semantic_html(
-        REFERENCE_XHTML, None, parse_fodt_autostyles(_FODT_OVERRIDES)[1], paragraph_styles=_REF_STYLES
-    )
+    out = xhtml_to_semantic_html(REFERENCE_XHTML, None, parse_fodt_autostyles(_FODT_OVERRIDES)[1], paragraph_styles=_REF_STYLES)
     line = next(ln for ln in out.splitlines() if "centered red whole paragraph" in ln)
     assert 'data-lo-para="margin-left:3.25cm; text-indent:0cm; text-align:left"' in line, line
     body = next(ln for ln in out.splitlines() if "normal " in ln and "BOLD" in ln)
@@ -314,13 +315,11 @@ def test_quoted_font_name_emits_well_formed_data_lo_para():
 
 
 def test_quoted_style_name_emits_well_formed_data_lo_style():
-    inp = (
-        "<html><head><style>.paragraph-A_22_B_22_{font-style:italic;}</style></head>"
-        '<body><p class="paragraph-A_22_B_22_">x</p></body></html>'
-    )
+    inp = '<html><head><style>.paragraph-A_22_B_22_{font-style:italic;}</style></head><body><p class="paragraph-A_22_B_22_">x</p></body></html>'
     out = xhtml_to_semantic_html(inp, paragraph_styles=['A"B"'])
     assert 'data-lo-style="A&quot;B&quot;"' in out
     from plugin.writer.html_import_styles import extract_block_lo_styles
+
     assert [r.style for r in extract_block_lo_styles(out).records] == ['A"B"']
 
 
@@ -339,12 +338,12 @@ def test_div_is_a_transparent_container_on_read():
     """`<div>` is not a styleable block (symmetric with the write path): a wrapper passes
     through and the inner <p> still gets its token. Guards the read/write div symmetry."""
     from plugin.writer.xhtml_style_postprocess import BLOCK_TAGS
+
     assert "div" not in BLOCK_TAGS
-    xhtml = ('<html><head><style>.paragraph-Caption{ font-style:italic; }</style></head>'
-             '<body><div><p class="paragraph-Caption">x</p></div></body></html>')
+    xhtml = '<html><head><style>.paragraph-Caption{ font-style:italic; }</style></head><body><div><p class="paragraph-Caption">x</p></div></body></html>'
     out = xhtml_to_semantic_html(xhtml, paragraph_styles=["Caption"])
-    assert '<div>' in out, out                       # wrapper preserved verbatim
-    assert 'data-lo-style="Caption"' in out, out      # token landed on the <p>, not the <div>
+    assert "<div>" in out, out  # wrapper preserved verbatim
+    assert 'data-lo-style="Caption"' in out, out  # token landed on the <p>, not the <div>
     assert "data-lo-style" not in out.split("<p", 1)[0], out  # nothing on the <div> itself
     assert "paragraph-" not in out, out
 
@@ -358,23 +357,14 @@ def test_colliding_tokens_emit_exact_names_on_read():
     assert "paragraph-" not in out, out
 
     # Unused colliding style in the document's ParagraphStyles still forces exact name on Heading 1.
-    only_h1 = (
-        '<html><head><style>.paragraph-Heading_20_1{ font-weight:bold; }</style></head>'
-        '<body><h1 class="paragraph-Heading_20_1">Definitions</h1></body></html>'
-    )
+    only_h1 = '<html><head><style>.paragraph-Heading_20_1{ font-weight:bold; }</style></head><body><h1 class="paragraph-Heading_20_1">Definitions</h1></body></html>'
     out_unused = xhtml_to_semantic_html(only_h1, paragraph_styles=["Heading 1", "Heading1"])
     assert '<h1 data-lo-style="Heading 1">Definitions</h1>' in out_unused, out_unused
 
 
 # --- FODT autostyle-parent recovery (fixes the write->read round-trip wall) -----
 
-_FODT = (
-    "<office:automatic-styles>"
-    '<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Caption"/>'
-    '<style:style style:name="P2" style:family="paragraph" style:parent-style-name="Text_20_body"/>'
-    '<style:style style:name="T1" style:family="text"/>'
-    "</office:automatic-styles>"
-)
+_FODT = '<office:automatic-styles><style:style style:name="P1" style:family="paragraph" style:parent-style-name="Caption"/><style:style style:name="P2" style:family="paragraph" style:parent-style-name="Text_20_body"/><style:style style:name="T1" style:family="text"/></office:automatic-styles>'
 
 
 def test_extract_autostyle_parents_from_fodt():
@@ -393,30 +383,22 @@ _AUTOSTYLE_NO_NAMED_MATCH_XHTML = """<html><head><style>
 
 def test_fodt_parent_recovers_name_when_fingerprint_fails():
     # Without the FODT map: the autostyle resolves to nothing (the round-trip wall).
-    assert "data-lo-style" not in xhtml_to_semantic_html(
-        _AUTOSTYLE_NO_NAMED_MATCH_XHTML, paragraph_styles=["Standard", "Caption"]
-    )
+    assert "data-lo-style" not in xhtml_to_semantic_html(_AUTOSTYLE_NO_NAMED_MATCH_XHTML, paragraph_styles=["Standard", "Caption"])
     # With the FODT parent map: the real name is recovered as a compact token.
-    out = xhtml_to_semantic_html(
-        _AUTOSTYLE_NO_NAMED_MATCH_XHTML, {"P1": "Caption"}, paragraph_styles=["Standard", "Caption"]
-    )
+    out = xhtml_to_semantic_html(_AUTOSTYLE_NO_NAMED_MATCH_XHTML, {"P1": "Caption"}, paragraph_styles=["Standard", "Caption"])
     assert 'data-lo-style="Caption"' in out, out
     assert "paragraph-P1" not in out, out
 
 
 def test_fodt_parent_encoded_name_is_decoded_and_compacted():
-    out = xhtml_to_semantic_html(
-        _AUTOSTYLE_NO_NAMED_MATCH_XHTML, {"P1": "Text_20_body"}, paragraph_styles=["Standard", "Text body"]
-    )
+    out = xhtml_to_semantic_html(_AUTOSTYLE_NO_NAMED_MATCH_XHTML, {"P1": "Text_20_body"}, paragraph_styles=["Standard", "Text body"])
     assert 'data-lo-style="Textbody"' in out, out
 
 
 def test_paragraph_div_holding_a_frame_gets_its_style():
     """LibreOffice exports a paragraph that holds a frame (an image) as <div class="paragraph-X">.
     It is one Writer paragraph, so it gets data-lo-style like a <p>; the frame's own <div> stays."""
-    xhtml = ('<html><head><style>.paragraph-Standard { }</style></head><body>'
-             '<div class="paragraph-Standard"><div class="graphic-fr1" id="Assinatura">'
-             '<img src=""/></div>Pelotas.</div><div style="margin:0">x</div></body></html>')
+    xhtml = '<html><head><style>.paragraph-Standard { }</style></head><body><div class="paragraph-Standard"><div class="graphic-fr1" id="Assinatura"><img src=""/></div>Pelotas.</div><div style="margin:0">x</div></body></html>'
     out = xhtml_to_semantic_html(xhtml, paragraph_styles=["Standard"])
     assert '<div data-lo-style="Standard">' in out, out
     assert 'class="graphic-fr1" id="Assinatura"' in out, out
@@ -439,14 +421,7 @@ def test_xhtml_has_paragraph_autostyle():
 
 def test_parse_fodt_autostyles_text_align_depends_on_generator_version():
     def make_fodt(generator_xml: str) -> str:
-        return (
-            f'<office:document>{generator_xml}'
-            '<office:automatic-styles>'
-            '<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard">'
-            '<style:paragraph-properties fo:text-align="start"/>'
-            '</style:style>'
-            '</office:automatic-styles></office:document>'
-        )
+        return f'<office:document>{generator_xml}<office:automatic-styles><style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="start"/></style:style></office:automatic-styles></office:document>'
 
     _p, ov_268 = parse_fodt_autostyles(make_fodt("<meta:generator>LibreOffice/26.8.0.0</meta:generator>"))
     assert ov_268["P1"] == "text-align:start"
@@ -475,9 +450,7 @@ def test_xhtml_to_semantic_html_drops_image_title_text():
         assert "two\nlines</span>" not in out
         assert '"q"</span>' not in out
 
-    kept = xhtml_to_semantic_html(
-        '<html><body><p><span id="Image1"><img alt="ti" src="data:image/png;base64,AA=="/>other</span></p></body></html>'
-    )
+    kept = xhtml_to_semantic_html('<html><body><p><span id="Image1"><img alt="ti" src="data:image/png;base64,AA=="/>other</span></p></body></html>')
     assert "other</span>" in kept
 
 
@@ -486,12 +459,7 @@ def test_expand_tracked_deletions_no_deletions_or_single_block():
 
     assert expand_tracked_deletions("<office:body><office:text><text:p>a</text:p></office:text></office:body>") is None
 
-    single = (
-        '<office:body><office:text><text:tracked-changes>'
-        '<text:changed-region text:id="ct1"><text:deletion><text:p>x</text:p></text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
-        '<text:p>a<text:change text:change-id="ct1"/>b</text:p></office:text></office:body>'
-    )
+    single = '<office:body><office:text><text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><text:p>x</text:p></text:deletion></text:changed-region></text:tracked-changes><text:p>a<text:change text:change-id="ct1"/>b</text:p></office:text></office:body>'
     assert expand_tracked_deletions(single) is None
 
 
@@ -500,37 +468,28 @@ def test_expand_tracked_deletions_ignores_change_comment():
 
     # A tracked deletion with a comment, as WriterAgent's review edits write it.
     commented = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:deletion><office:change-info>'
-        '<dc:creator>OfficeAgent</dc:creator><dc:date>2026-11-27T10:00:00</dc:date>'
-        '<text:p>wa-review:s1:0</text:p></office:change-info>'
-        '<text:p>one two</text:p></text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "<dc:creator>OfficeAgent</dc:creator><dc:date>2026-11-27T10:00:00</dc:date>"
+        "<text:p>wa-review:s1:0</text:p></office:change-info>"
+        "<text:p>one two</text:p></text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:p>Alpha <text:change text:change-id="ct1"/>uno dos three.</text:p></office:text></office:body>'
     )
     assert expand_tracked_deletions(commented) is None
 
 
-@pytest.mark.parametrize("nested_xml", [
-    '<office:annotation><text:p>comment</text:p></office:annotation>',
-    '<text:note text:note-class="footnote"><text:note-body><text:p>fn</text:p></text:note-body></text:note>',
-    '<draw:frame><draw:text-box><text:p>box</text:p></draw:text-box></draw:frame>',
-])
+@pytest.mark.parametrize("nested_xml", ["<office:annotation><text:p>comment</text:p></office:annotation>", '<text:note text:note-class="footnote"><text:note-body><text:p>fn</text:p></text:note-body></text:note>', "<draw:frame><draw:text-box><text:p>box</text:p></draw:text-box></draw:frame>"])
 def test_expand_tracked_deletions_ignores_nested_paragraphs(nested_xml: str):
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
-    single = (
-        '<office:body><office:text><text:tracked-changes>'
-        f'<text:changed-region text:id="ct1"><text:deletion><text:p>struck{nested_xml}</text:p></text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
-        '<text:p>Keep <text:change text:change-id="ct1"/>rest</text:p></office:text></office:body>'
-    )
+    single = f'<office:body><office:text><text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><text:p>struck{nested_xml}</text:p></text:deletion></text:changed-region></text:tracked-changes><text:p>Keep <text:change text:change-id="ct1"/>rest</text:p></office:text></office:body>'
     assert expand_tracked_deletions(single) is None
 
     two = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         f'<text:changed-region text:id="ct1"><text:deletion><text:p>a{nested_xml}</text:p><text:p>b</text:p></text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "</text:tracked-changes>"
         '<text:p><text:change text:change-id="ct1"/>rest</text:p></office:text></office:body>'
     )
     out = expand_tracked_deletions(two)
@@ -542,23 +501,20 @@ def test_expand_tracked_deletions_three_blocks_reopens_span():
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
     three = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:deletion>'
         '<text:p text:style-name="P1">d1</text:p>'
         '<text:h text:style-name="H1">d2</text:h>'
         '<text:p text:style-name="P2">d3</text:p>'
-        '</text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "</text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:p text:style-name="P1"><text:span text:style-name="T1"><text:change text:change-id="ct1"/>Tail</text:span></text:p>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     out = expand_tracked_deletions(three)
     assert out is not None
     assert out.split("</text:tracked-changes>", 1)[1] == (
-        '<text:p text:style-name="P1">\ufdd0<text:span text:style-name="T1"></text:span></text:p>'
-        '<text:h text:style-name="H1">\ufdd0<text:span text:style-name="T1"></text:span></text:h>'
-        '<text:p text:style-name="P2"><text:span text:style-name="T1">Tail</text:span></text:p>'
-        '</office:text></office:body>'
+        '<text:p text:style-name="P1">\ufdd0<text:span text:style-name="T1"></text:span></text:p><text:h text:style-name="H1">\ufdd0<text:span text:style-name="T1"></text:span></text:h><text:p text:style-name="P2"><text:span text:style-name="T1">Tail</text:span></text:p></office:text></office:body>'
     )
 
 
@@ -566,72 +522,63 @@ def test_expand_tracked_deletions_list_item_drops_start_value_and_xml_id():
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
     list_fodt = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:deletion>'
         '<text:p>d1</text:p><text:p xml:id="p2">d2</text:p>'
-        '</text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "</text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:list><text:list-item text:start-value="3" xml:id="li1"><text:p><text:change text:change-id="ct1"/>Two</text:p></text:list-item></text:list>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     out = expand_tracked_deletions(list_fodt)
     assert out is not None
-    assert out.split("</text:tracked-changes>", 1)[1] == (
-        '<text:list><text:list-item text:start-value="3" xml:id="li1"><text:p>\ufdd0</text:p></text:list-item>'
-        '<text:list-item><text:p>Two</text:p></text:list-item></text:list></office:text></office:body>'
-    )
+    assert out.split("</text:tracked-changes>", 1)[1] == ('<text:list><text:list-item text:start-value="3" xml:id="li1"><text:p>\ufdd0</text:p></text:list-item><text:list-item><text:p>Two</text:p></text:list-item></text:list></office:text></office:body>')
 
 
 def test_expand_tracked_deletions_deleted_heading_keeps_start_value():
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
     fodt = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:deletion>'
         '<text:p>d1</text:p><text:h text:style-name="H1" text:start-value="5" xml:id="h5">d2</text:h>'
-        '</text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "</text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:p><text:change text:change-id="ct1"/>Heading</text:p>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     out = expand_tracked_deletions(fodt)
     assert out is not None
-    assert out.split("</text:tracked-changes>", 1)[1] == (
-        '<text:p>\ufdd0</text:p>'
-        '<text:h text:style-name="H1" text:start-value="5">Heading</text:h>'
-        '</office:text></office:body>'
-    )
+    assert out.split("</text:tracked-changes>", 1)[1] == ('<text:p>\ufdd0</text:p><text:h text:style-name="H1" text:start-value="5">Heading</text:h></office:text></office:body>')
 
 
 def test_expand_tracked_deletions_table_ignored_and_live_lead_stays_joined():
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
     fodt = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:format-change/><text:deletion>'
-        '<text:p>d1</text:p><table:table><table:table-row><table:table-cell><text:p>cell</text:p></table:table-cell></table:table-row></table:table><text:p>d2</text:p>'
-        '</text:deletion></text:changed-region>'
+        "<text:p>d1</text:p><table:table><table:table-row><table:table-cell><text:p>cell</text:p></table:table-cell></table:table-row></table:table><text:p>d2</text:p>"
+        "</text:deletion></text:changed-region>"
         '<text:changed-region text:id="ct2"><text:deletion>'
-        '<text:p>e1</text:p><text:p>e2</text:p>'
-        '</text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "<text:p>e1</text:p><text:p>e2</text:p>"
+        "</text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:p><text:change text:change-id="ct1"/>B<text:change text:change-id="ct2"/>C</text:p>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     out = expand_tracked_deletions(fodt)
     assert out is not None
-    assert out.split("</text:tracked-changes>", 1)[1] == (
-        '<text:p>\ufdd0</text:p><text:p>B<text:change text:change-id="ct2"/>C</text:p></office:text></office:body>'
-    )
+    assert out.split("</text:tracked-changes>", 1)[1] == ('<text:p>\ufdd0</text:p><text:p>B<text:change text:change-id="ct2"/>C</text:p></office:text></office:body>')
 
     cross_list = (
-        '<office:body><office:text><text:tracked-changes>'
+        "<office:body><office:text><text:tracked-changes>"
         '<text:changed-region text:id="ct1"><text:deletion>'
-        '<text:p>tailA</text:p><text:p>headB</text:p>'
-        '</text:deletion></text:changed-region>'
-        '</text:tracked-changes>'
+        "<text:p>tailA</text:p><text:p>headB</text:p>"
+        "</text:deletion></text:changed-region>"
+        "</text:tracked-changes>"
         '<text:list><text:list-item><text:p>Alpha crossA<text:change text:change-id="ct1"/>Alpha crossB</text:p></text:list-item></text:list>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     assert expand_tracked_deletions(cross_list) is None
 
@@ -639,42 +586,17 @@ def test_expand_tracked_deletions_table_ignored_and_live_lead_stays_joined():
 @pytest.mark.parametrize(
     "deletion, body, expected_body",
     [
-        pytest.param(
-            "<text:p>BB</text:p>",
-            '<text:p><text:change text:change-id="ct1"/></text:p>',
-            '<text:p>\ufdd0<text:change text:change-id="ct1"/></text:p>',
-            id="single_block_whole_paragraph",
-        ),
-        pytest.param(
-            "<text:p>BB</text:p><text:p/>",
-            '<text:p><text:change text:change-id="ct1"/></text:p>',
-            "<text:p>\ufdd0</text:p><text:p></text:p>",
-            id="struck_then_real_blank",
-        ),
-        pytest.param(
-            "<text:p/><text:p/>",
-            '<text:p>BB<text:change text:change-id="ct1"/></text:p>',
-            None,
-            id="backspace_on_blank",
-        ),
-        pytest.param(
-            "<text:p>BB</text:p>",
-            '<text:p><text:change text:change-id="ct1"/><draw:frame/></text:p>',
-            None,
-            id="live_draw_frame_unmarked",
-        ),
+        pytest.param("<text:p>BB</text:p>", '<text:p><text:change text:change-id="ct1"/></text:p>', '<text:p>\ufdd0<text:change text:change-id="ct1"/></text:p>', id="single_block_whole_paragraph"),
+        pytest.param("<text:p>BB</text:p><text:p/>", '<text:p><text:change text:change-id="ct1"/></text:p>', "<text:p>\ufdd0</text:p><text:p></text:p>", id="struck_then_real_blank"),
+        pytest.param("<text:p/><text:p/>", '<text:p>BB<text:change text:change-id="ct1"/></text:p>', None, id="backspace_on_blank"),
+        pytest.param("<text:p>BB</text:p>", '<text:p><text:change text:change-id="ct1"/><draw:frame/></text:p>', None, id="live_draw_frame_unmarked"),
         pytest.param(
             "<text:p>cell</text:p>",
             '<table:table><table:table-row><table:table-cell><text:p><text:change text:change-id="ct1"/></text:p></table:table-cell></table:table-row></table:table>',
             '<table:table><table:table-row><table:table-cell><text:p>\ufdd0<text:change text:change-id="ct1"/></text:p></table:table-cell></table:table-row></table:table>',
             id="struck_table_cell_paragraph",
         ),
-        pytest.param(
-            "<text:h>H1</text:h>",
-            '<text:h><text:change text:change-id="ct1"/></text:h>',
-            '<text:h>\ufdd0<text:change text:change-id="ct1"/></text:h>',
-            id="whole_heading",
-        ),
+        pytest.param("<text:h>H1</text:h>", '<text:h><text:change text:change-id="ct1"/></text:h>', '<text:h>\ufdd0<text:change text:change-id="ct1"/></text:h>', id="whole_heading"),
         pytest.param(
             '<text:p>S1</text:p><text:p><text:a xlink:href="#H|outline">S2</text:a></text:p><text:p>E</text:p>',
             '<text:p><text:a xlink:href="#H|outline"><text:change text:change-id="ct1"/>Live</text:a></text:p>',
@@ -686,11 +608,7 @@ def test_expand_tracked_deletions_table_ignored_and_live_lead_stays_joined():
 def test_expand_tracked_deletions_marks_wholly_struck_blocks(deletion: str, body: str, expected_body: str | None):
     from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
 
-    fodt = (
-        "<office:body><office:text><text:tracked-changes>"
-        f'<text:changed-region text:id="ct1"><text:deletion>{deletion}</text:deletion></text:changed-region>'
-        f"</text:tracked-changes>{body}</office:text></office:body>"
-    )
+    fodt = f'<office:body><office:text><text:tracked-changes><text:changed-region text:id="ct1"><text:deletion>{deletion}</text:deletion></text:changed-region></text:tracked-changes>{body}</office:text></office:body>'
     out = expand_tracked_deletions(fodt)
     if expected_body is None:
         assert out is None
@@ -714,11 +632,7 @@ def test_expand_tracked_deletions_partial_deletion_in_live_link_keeps_single_anc
     out = expand_tracked_deletions(fodt)
     assert out is not None
     body = out.split("</text:tracked-changes>", 1)[1]
-    assert body == (
-        '<text:p>\ufdd0<text:change text:change-id="ct1"/></text:p>'
-        '<text:p><text:a xlink:href="#H|outline">Click <text:change text:change-id="ct2"/>here</text:a></text:p>'
-        "</office:text></office:body>"
-    )
+    assert body == ('<text:p>\ufdd0<text:change text:change-id="ct1"/></text:p><text:p><text:a xlink:href="#H|outline">Click <text:change text:change-id="ct2"/>here</text:a></text:p></office:text></office:body>')
 
 
 def test_xhtml_to_semantic_html_deleted_mark():
@@ -739,11 +653,7 @@ def test_xhtml_to_semantic_html_deleted_mark():
     out = xhtml_to_semantic_html(raw_xhtml, paragraph_styles=["Standard", "Heading 1"])
     assert DELETED_MARK not in out
     assert "data-lo-deleted" not in out
-    assert out == (
-        '<p data-lo-style="Standard">Live</p>'
-        '<ul><li><p data-lo-style="Standard">KeptItem</p></li></ul>'
-        '<table><tr><td></td></tr></table>'
-    )
+    assert out == ('<p data-lo-style="Standard">Live</p><ul><li><p data-lo-style="Standard">KeptItem</p></li></ul><table><tr><td></td></tr></table>')
 
 
 def test_xhtml_to_semantic_html_drops_frame_titles_and_keeps_following_text():
@@ -773,19 +683,12 @@ def test_xhtml_to_semantic_html_drops_frame_titles_and_keeps_following_text():
 
 
 def test_xhtml_to_semantic_html_para_div_keeps_text_and_self_closing_box_drops_title():
-    para_div = (
-        '<div class="paragraph-P1"><div id="F" class="frame">'
-        "<!--Next 'div' was a 'draw:text-box'.-->"
-        "<div>box</div>TITLE</div>real text</div>"
-    )
+    para_div = '<div class="paragraph-P1"><div id="F" class="frame"><!--Next \'div\' was a \'draw:text-box\'.--><div>box</div>TITLE</div>real text</div>'
     out1 = xhtml_to_semantic_html(para_div)
     assert "TITLE" not in out1
     assert "real text" in out1
 
-    self_closing = (
-        '<div id="F"><!--Next \'div\' was a \'draw:text-box\'.--><div/>TITLE</div>'
-        '<p>After <span class="text-T1">kept</span></p>'
-    )
+    self_closing = "<div id=\"F\"><!--Next 'div' was a 'draw:text-box'.--><div/>TITLE</div><p>After <span class=\"text-T1\">kept</span></p>"
     out2 = xhtml_to_semantic_html(self_closing)
     assert "TITLE" not in out2
     assert "kept" in out2
@@ -794,13 +697,7 @@ def test_xhtml_to_semantic_html_para_div_keeps_text_and_self_closing_box_drops_t
 def test_show_hidden_sections_strips_display_none_and_condition():
     from plugin.writer.xhtml_style_postprocess import show_hidden_sections
 
-    fodt = (
-        '<office:body><office:text>'
-        '<text:section text:name="S1" text:display="none"><text:p>a</text:p></text:section>'
-        '<text:section text:display="condition" text:name="S2"><text:p>b</text:p></text:section>'
-        '<text:p text:display="none">keep</text:p>'
-        '</office:text></office:body>'
-    )
+    fodt = '<office:body><office:text><text:section text:name="S1" text:display="none"><text:p>a</text:p></text:section><text:section text:display="condition" text:name="S2"><text:p>b</text:p></text:section><text:p text:display="none">keep</text:p></office:text></office:body>'
     out = show_hidden_sections(fodt)
     assert '<text:section text:name="S1"><text:p>a</text:p></text:section>' in out
     assert '<text:section text:name="S2"><text:p>b</text:p></text:section>' in out
@@ -813,23 +710,23 @@ def test_show_hidden_sections_strips_display_none_and_condition():
 def test_simplify_drawings_rewrites_shapes_and_drops_empty_or_ole():
     from plugin.writer.xhtml_style_postprocess import DELETED_MARK, expand_tracked_deletions, simplify_drawings
 
-    plain = '<office:body><text:p>Hi</text:p></office:body>'
+    plain = "<office:body><text:p>Hi</text:p></office:body>"
     assert simplify_drawings(plain) is plain
 
     fodt = (
-        '<office:body><office:text>'
+        "<office:body><office:text>"
         '<text:p><draw:rect draw:name="R1"><svg:title>T1</svg:title><svg:desc>D1</svg:desc>'
-        '<text:p>Body</text:p></draw:rect>'
+        "<text:p>Body</text:p></draw:rect>"
         '<draw:ellipse draw:name="E1"><svg:title>Empty</svg:title><text:p> </text:p></draw:ellipse>'
         '<draw:a xlink:href="https://x"><draw:line draw:name="L1"/></draw:a>'
-        '</text:p>'
+        "</text:p>"
         '<text:p><draw:frame draw:name="Object1">'
-        '<draw:object><office:document><office:body><draw:object/></office:body></office:document></draw:object>'
+        "<draw:object><office:document><office:body><draw:object/></office:body></office:document></draw:object>"
         '<draw:image xlink:href="data:;base64,AAA"/></draw:frame>'
         '<draw:frame draw:name="Math1"><draw:object><math xmlns="http://www.w3.org/1998/Math/MathML"/></draw:object></draw:frame>'
         '<draw:frame draw:name="Link1"><draw:object xlink:href="https://obj.example"/></draw:frame>'
-        '</text:p>'
-        '</office:text></office:body>'
+        "</text:p>"
+        "</office:text></office:body>"
     )
     out = simplify_drawings(fodt)
     assert '<draw:frame draw:name="R1"><draw:text-box><text:p>Body</text:p></draw:text-box></draw:frame>' in out
@@ -842,29 +739,20 @@ def test_simplify_drawings_rewrites_shapes_and_drops_empty_or_ole():
 
     # A struck paragraph holding only an empty shape gets DELETED_MARK when simplify_drawings runs first.
     struck = (
-        '<office:body><office:text>'
+        "<office:body><office:text>"
         '<text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><text:p/></text:deletion></text:changed-region></text:tracked-changes>'
         '<text:p><text:change text:change-id="ct1"/><draw:rect draw:name="R2"><text:p> </text:p></draw:rect></text:p>'
-        '</office:text></office:body>'
+        "</office:text></office:body>"
     )
     expanded = expand_tracked_deletions(simplify_drawings(struck))
     assert expanded is not None and DELETED_MARK in expanded
 
 
 def test_xhtml_to_semantic_html_drops_field_breaks_and_normalizes_following_nbsp():
-    xhtml = (
-        '<html><body>'
-        '<p>Page <span title="page-number">1</span>\n\xa0of <span title="page-count">3</span>\n/'
-        '<span title="date">today</span>\n\xa0<span title="time">now</span>\n\xa0</p>'
-        '<p><span class="text-T1">plain</span>\nkept</p>'
-        '</body></html>'
-    )
+    xhtml = '<html><body><p>Page <span title="page-number">1</span>\n\xa0of <span title="page-count">3</span>\n/<span title="date">today</span>\n\xa0<span title="time">now</span>\n\xa0</p><p><span class="text-T1">plain</span>\nkept</p></body></html>'
     out = xhtml_to_semantic_html(xhtml)
-    assert (
-        '<p>Page <span title="page-number">1</span> of <span title="page-count">3</span>/'
-        '<span title="date">today</span> <span title="time">now</span>\xa0</p>'
-    ) in out
-    assert '<span>plain</span>\nkept' in out
+    assert ('<p>Page <span title="page-number">1</span> of <span title="page-count">3</span>/<span title="date">today</span> <span title="time">now</span>\xa0</p>') in out
+    assert "<span>plain</span>\nkept" in out
 
 
 def test_drop_tracked_changes_keeps_body_markers_and_insertions():
@@ -903,26 +791,16 @@ def test_drop_tracked_changes_keeps_body_markers_and_insertions():
 def test_space_after_inline_frame_is_plain_space():
     from plugin.writer.xhtml_style_postprocess import xhtml_to_semantic_html
 
-    out = xhtml_to_semantic_html(
-        '<html><body><p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0Acme</p></body></html>'
-    )
+    out = xhtml_to_semantic_html('<html><body><p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0Acme</p></body></html>')
     assert "</span> Acme</p>" in out
 
-    mid = xhtml_to_semantic_html(
-        '<html><body><p>text <span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0x</p></body></html>'
-    )
+    mid = xhtml_to_semantic_html('<html><body><p>text <span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0x</p></body></html>')
     assert "</span> x</p>" in mid
 
-    math_mid = xhtml_to_semantic_html(
-        '<html><body><p>word <span id="Obj1"><math><mi>x</mi></math> </span>\xa0tail.</p></body></html>'
-    )
+    math_mid = xhtml_to_semantic_html('<html><body><p>word <span id="Obj1"><math><mi>x</mi></math> </span>\xa0tail.</p></body></html>')
     assert "</math> </span> tail.</p>" in math_mid
 
-    for body in (
-        '<p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0&amp; Co</p>',
-        '<p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0 two</p>',
-        '<div id="Logo"><img src="data:image/png;base64,AA=="/></div>\xa0X',
-    ):
+    for body in ('<p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0&amp; Co</p>', '<p><span id="Logo"><img src="data:image/png;base64,AA=="/></span>\xa0 two</p>', '<div id="Logo"><img src="data:image/png;base64,AA=="/></div>\xa0X'):
         kept = xhtml_to_semantic_html(f"<html><body>{body}</body></html>")
         assert "\xa0" in kept, kept
 
@@ -932,19 +810,19 @@ def test_xhtml_to_semantic_html_maps_exported_tab_run_to_tab():
 
     tab8 = "\xa0 " * 4
     raw = (
-        f'<html><body>'
-        f'<p><span>Name:{tab8}Alice</span></p>'
-        f'<p><span>Col1{tab8}{tab8}Col3</span></p>'
-        f'<p><span>TabSpace{tab8} end</span></p>'
-        f'<p>Nine spaces: a {tab8}b</p>'
-        f'<p>Span boundary: a <b>{tab8}b</b></p>'
-        f'<p>Odd nine: a{tab8}\xa0b</p>'
-        f'<p>{tab8}Leading eight</p>'
-        f'<p>Term{tab8}3</p>'
-        f'<h1>{tab8}Heading tab</h1>'
-        f'<ul><li><p>{tab8}List tab</p></li></ul>'
+        f"<html><body>"
+        f"<p><span>Name:{tab8}Alice</span></p>"
+        f"<p><span>Col1{tab8}{tab8}Col3</span></p>"
+        f"<p><span>TabSpace{tab8} end</span></p>"
+        f"<p>Nine spaces: a {tab8}b</p>"
+        f"<p>Span boundary: a <b>{tab8}b</b></p>"
+        f"<p>Odd nine: a{tab8}\xa0b</p>"
+        f"<p>{tab8}Leading eight</p>"
+        f"<p>Term{tab8}3</p>"
+        f"<h1>{tab8}Heading tab</h1>"
+        f"<ul><li><p>{tab8}List tab</p></li></ul>"
         f'<p title="{tab8}">Attr untouched</p>'
-        f'</body></html>'
+        f"</body></html>"
     )
     out = xhtml_to_semantic_html(raw)
     assert "<p><span>Name:\tAlice</span></p>" in out
@@ -961,10 +839,7 @@ def test_xhtml_to_semantic_html_maps_exported_tab_run_to_tab():
     assert f'title="{tab8}"' in out
 
     # When has_tabs=False, 8 leading spaces in headings, spans, and lists also stay spaces.
-    no_tabs = xhtml_to_semantic_html(
-        f"<html><body><h1>{tab8}Leading</h1><p><span>{tab8}Span</span></p></body></html>",
-        has_tabs=False,
-    )
+    no_tabs = xhtml_to_semantic_html(f"<html><body><h1>{tab8}Leading</h1><p><span>{tab8}Span</span></p></body></html>", has_tabs=False)
     assert no_tabs == f"<h1>{tab8}Leading</h1><p><span>{tab8}Span</span></p>"
 
 
@@ -997,20 +872,8 @@ def test_parse_fodt_list_restarts_tracks_continue_vs_restart():
     restarts = parse_fodt_list_restarts(fodt)
     assert restarts == {3: 1, 4: 1}
 
-    xhtml = (
-        "<html><body>"
-        '<ol><li><p class="P1">a</p></li><li><p class="P1">b</p></li></ol>'
-        "<p>Sep</p>"
-        '<ol><li><p class="P1">c</p></li></ol>'
-        "<p>Sep2</p>"
-        '<ol><li><p class="P1">restart</p></li></ol>'
-        "<p>Sep3</p>"
-        '<ol><li><p class="P1">separate</p></li></ol>'
-        "</body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_restarts=restarts, paragraph_styles=["Standard"]
-    )
+    xhtml = '<html><body><ol><li><p class="P1">a</p></li><li><p class="P1">b</p></li></ol><p>Sep</p><ol><li><p class="P1">c</p></li></ol><p>Sep2</p><ol><li><p class="P1">restart</p></li></ol><p>Sep3</p><ol><li><p class="P1">separate</p></li></ol></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_restarts=restarts, paragraph_styles=["Standard"])
     assert '<ol><li><p data-lo-list="WWNum1">c</p></li></ol>' in out
     assert '<ol><li data-lo-list-restart="1"><p data-lo-list="WWNum1">restart</p></li></ol>' in out
     assert '<ol><li data-lo-list-restart="1"><p data-lo-list="WWNum1">separate</p></li></ol>' in out
@@ -1047,17 +910,13 @@ def test_parse_fodt_list_styles_and_emit_data_lo_list():
     out = xhtml_to_semantic_html(xhtml, autostyle_list_styles=list_map, paragraph_styles=["Standard"])
     assert '<p data-lo-list="WWNum1">Alpha</p>' in out
     assert '<p data-lo-list="List 1">Bullet</p>' in out
-    assert '<p>Auto</p>' in out
+    assert "<p>Auto</p>" in out
     assert '<p class="P1">Not in list</p>' in out
     assert '<p class="P1">In table</p>' in out
 
 
 def test_list_paragraph_ids_emit_data_lo_list_id():
-    from plugin.writer.xhtml_style_postprocess import (
-        ListParagraphMeta,
-        parse_fodt_list_restarts,
-        xhtml_to_semantic_html,
-    )
+    from plugin.writer.xhtml_style_postprocess import ListParagraphMeta, parse_fodt_list_restarts, xhtml_to_semantic_html
 
     fodt = (
         "<office:document><office:body><office:text>"
@@ -1068,43 +927,17 @@ def test_list_paragraph_ids_emit_data_lo_list_id():
         '<text:list text:style-name="WWNum1">'
         "<text:list-item><text:p>B1</text:p><text:p>B1b</text:p></text:list-item>"
         "<text:list-item><text:p>B2</text:p>"
-        '<text:list><text:list-item><text:p>B2.1</text:p></text:list-item></text:list>'
+        "<text:list><text:list-item><text:p>B2.1</text:p></text:list-item></text:list>"
         "</text:list-item>"
         "</text:list>"
         "</office:text></office:body></office:document>"
     )
     restarts = parse_fodt_list_restarts(fodt)
-    xhtml = (
-        "<html><body>"
-        '<ol><li><p class="P1">A1</p></li></ol>'
-        "<p>Sep</p>"
-        '<ol>'
-        '<li><p class="P1">B1</p><p class="P1">B1b</p></li>'
-        '<li><p class="P1">B2</p><ol><li><p class="P1">B2.1</p></li></ol></li>'
-        "</ol>"
-        '<table><tr><td><ol><li><p class="P1">Table item</p></li></ol></td></tr></table>'
-        "</body></html>"
-    )
-    list_paragraphs = [
-        ListParagraphMeta("WWNum1", None, 0, True),
-        ListParagraphMeta("WWNum1", "listB", 0, True),
-        ListParagraphMeta("WWNum1", "listB", 0, False),
-        ListParagraphMeta("WWNum1", "listB", 0, True),
-        ListParagraphMeta("WWNum1", "listB", 1, True),
-    ]
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_restarts=restarts,
-        list_paragraphs=list_paragraphs,
-        paragraph_styles=["Standard"],
-    )
+    xhtml = '<html><body><ol><li><p class="P1">A1</p></li></ol><p>Sep</p><ol><li><p class="P1">B1</p><p class="P1">B1b</p></li><li><p class="P1">B2</p><ol><li><p class="P1">B2.1</p></li></ol></li></ol><table><tr><td><ol><li><p class="P1">Table item</p></li></ol></td></tr></table></body></html>'
+    list_paragraphs = [ListParagraphMeta("WWNum1", None, 0, True), ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("WWNum1", "listB", 0, False), ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("WWNum1", "listB", 1, True)]
+    out = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_restarts=restarts, list_paragraphs=list_paragraphs, paragraph_styles=["Standard"])
     assert '<ol><li><p data-lo-list="WWNum1">A1</p></li></ol>' in out
-    assert (
-        '<ol><li data-lo-list-restart="1">'
-        '<p data-lo-list="WWNum1" data-lo-list-id="listB">B1</p>'
-        '<p data-lo-list="WWNum1" data-lo-list-id="listB" data-lo-list-unnumbered="true">B1b</p></li>'
-    ) in out
+    assert ('<ol><li data-lo-list-restart="1"><p data-lo-list="WWNum1" data-lo-list-id="listB">B1</p><p data-lo-list="WWNum1" data-lo-list-id="listB" data-lo-list-unnumbered="true">B1b</p></li>') in out
     assert '<p data-lo-list="WWNum1" data-lo-list-id="listB">B2</p>' in out
     assert '<p data-lo-list="WWNum1" data-lo-list-id="listB" data-lo-list-level="1">B2.1</p>' in out
     assert '<p class="P1">Table item</p>' in out
@@ -1113,68 +946,27 @@ def test_list_paragraph_ids_emit_data_lo_list_id():
 def test_list_paragraph_ids_dropped_when_misaligned():
     from plugin.writer.xhtml_style_postprocess import ListParagraphMeta, xhtml_to_semantic_html
 
-    xhtml = (
-        "<html><body>"
-        '<ol><li><p class="P1">One</p></li><li><p class="P1">Two</p></li></ol>'
-        "</body></html>"
-    )
+    xhtml = '<html><body><ol><li><p class="P1">One</p></li><li><p class="P1">Two</p></li></ol></body></html>'
     baseline = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"})
     assert "data-lo-list-id" not in baseline
 
-    too_few = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 1, True)],
-    )
+    too_few = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 1, True)])
     assert too_few == baseline
 
-    style_mismatch = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_paragraphs=[
-            ListParagraphMeta("WWNum1", "listB", 0, True),
-            ListParagraphMeta("WWNum2", "listB", 1, True),
-        ],
-    )
+    style_mismatch = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("WWNum2", "listB", 1, True)])
     assert style_mismatch == baseline
 
-    auto_vs_named_mismatch = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_paragraphs=[
-            ListParagraphMeta("WWNum1", "listB", 0, True),
-            ListParagraphMeta("", "listAuto", 0, True),
-        ],
-    )
+    auto_vs_named_mismatch = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("", "listAuto", 0, True)])
     assert auto_vs_named_mismatch == baseline
 
     # Unmapped sidecar style (list_style is None) accepts a live named style not seen in the
     # sidecar map so level/id metadata are not dropped across the whole document, while a
     # known sidecar style in an unmapped slot still trips alignment.
-    unmapped_xhtml = (
-        "<html><body>"
-        '<ol><li><p class="P1">Mapped</p></li>'
-        '<li><p class="P2">Unmapped</p></li></ol>'
-        "</body></html>"
-    )
-    kept = xhtml_to_semantic_html(
-        unmapped_xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_paragraphs=[
-            ListParagraphMeta("WWNum1", "listB", 0, True),
-            ListParagraphMeta("WWNumUnmapped", "listU", 1, True),
-        ],
-    )
+    unmapped_xhtml = '<html><body><ol><li><p class="P1">Mapped</p></li><li><p class="P2">Unmapped</p></li></ol></body></html>'
+    kept = xhtml_to_semantic_html(unmapped_xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("WWNumUnmapped", "listU", 1, True)])
     assert 'data-lo-list="WWNumUnmapped" data-lo-list-id="listU" data-lo-list-level="1">Unmapped</p>' in kept
 
-    known_in_unmapped = xhtml_to_semantic_html(
-        unmapped_xhtml,
-        autostyle_list_styles={"P1": "WWNum1"},
-        list_paragraphs=[
-            ListParagraphMeta("WWNum1", "listB", 0, True),
-            ListParagraphMeta("WWNum1", "listB", 1, True),
-        ],
-    )
+    known_in_unmapped = xhtml_to_semantic_html(unmapped_xhtml, autostyle_list_styles={"P1": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", "listB", 0, True), ListParagraphMeta("WWNum1", "listB", 1, True)])
     assert "data-lo-list-id" not in known_in_unmapped
     assert "data-lo-list-level" not in known_in_unmapped
 
@@ -1192,16 +984,7 @@ def test_misaligned_list_fallback_keeps_unnumbered_markers_on_named_lists():
         '<ol><li><p class="P2" style="margin-left:0.6cm;">Footnote item</p></li></ol>'
         "</body></html>"
     )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "WWNum1", "P2": "WWNum1"},
-        list_paragraphs=[
-            ListParagraphMeta("WWNum1", None, 0, False),
-            ListParagraphMeta("WWNum1", None, 0, True),
-            ListParagraphMeta("WWNum1", None, 0, False),
-            ListParagraphMeta("WWNum1", None, 0, True),
-        ],
-    )
+    out = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "WWNum1", "P2": "WWNum1"}, list_paragraphs=[ListParagraphMeta("WWNum1", None, 0, False), ListParagraphMeta("WWNum1", None, 0, True), ListParagraphMeta("WWNum1", None, 0, False), ListParagraphMeta("WWNum1", None, 0, True)])
     assert '<p data-lo-list="WWNum1" data-lo-list-unnumbered="true">Lead unnum</p>' in out, out
     assert '<p data-lo-list="WWNum1">One</p>' in out, out
     assert '<p data-lo-list="WWNum1" data-lo-list-unnumbered="true">Mid unnum</p>' in out, out
@@ -1210,36 +993,16 @@ def test_misaligned_list_fallback_keeps_unnumbered_markers_on_named_lists():
 
     # Automatic lists (no data-lo-list) stay free of bare data-lo-list-unnumbered when misaligned
     # so a bare <p> write-back does not strip their automatic numbering rule.
-    auto_out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles={"P1": "", "P2": ""},
-        list_paragraphs=[ListParagraphMeta("", "listAuto", 0, True)],
-    )
+    auto_out = xhtml_to_semantic_html(xhtml, autostyle_list_styles={"P1": "", "P2": ""}, list_paragraphs=[ListParagraphMeta("", "listAuto", 0, True)])
     assert "data-lo-list-unnumbered" not in auto_out, auto_out
 
 
 def test_automatic_list_emits_id_level_unnumbered_and_strips_list_indent():
     from plugin.writer.xhtml_style_postprocess import ListParagraphMeta, xhtml_to_semantic_html
 
-    xhtml = (
-        "<html><body>"
-        "<ol>"
-        '<li><p class="P1" style="margin-left:0.7521cm;">Lead-in</p></li>'
-        '<li><p class="P1" style="margin-left:0.7521cm;">Top</p>'
-        '<ol><li><p class="P1" style="margin-right:1.25cm;">Sub</p></li></ol></li>'
-        "</ol>"
-        "</body></html>"
-    )
+    xhtml = '<html><body><ol><li><p class="P1" style="margin-left:0.7521cm;">Lead-in</p></li><li><p class="P1" style="margin-left:0.7521cm;">Top</p><ol><li><p class="P1" style="margin-right:1.25cm;">Sub</p></li></ol></li></ol></body></html>'
     out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P1": "Text_20_body"},
-        autostyle_list_styles={"P1": ""},
-        list_paragraphs=[
-            ListParagraphMeta("", "listAuto9", 0, False),
-            ListParagraphMeta("", "listAuto9", 0, True),
-            ListParagraphMeta("", "listAuto9", 1, True),
-        ],
-        paragraph_styles=["Text body"],
+        xhtml, autostyle_parents={"P1": "Text_20_body"}, autostyle_list_styles={"P1": ""}, list_paragraphs=[ListParagraphMeta("", "listAuto9", 0, False), ListParagraphMeta("", "listAuto9", 0, True), ListParagraphMeta("", "listAuto9", 1, True)], paragraph_styles=["Text body"]
     )
     assert " style=" not in out
     assert "data-lo-list=" not in out
@@ -1251,21 +1014,8 @@ def test_automatic_list_emits_id_level_unnumbered_and_strips_list_indent():
 def test_list_item_paragraph_gets_style_and_para_tokens():
     from plugin.writer.xhtml_style_postprocess import xhtml_to_semantic_html
 
-    xhtml = (
-        "<html><body>"
-        '<ol>'
-        '<li><p class="P2">Autostyle item</p></li>'
-        '<li><p class="Clause_20_Num">Named item</p></li>'
-        "</ol>"
-        '<table><tr><td><ol><li><p class="P2">Table item</p></li></ol></td></tr></table>'
-        "</body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P2": "List_20_Paragraph"},
-        autostyle_overrides={"P2": "text-align:justify"},
-        paragraph_styles=["List Paragraph", "Clause Num"],
-    )
+    xhtml = '<html><body><ol><li><p class="P2">Autostyle item</p></li><li><p class="Clause_20_Num">Named item</p></li></ol><table><tr><td><ol><li><p class="P2">Table item</p></li></ol></td></tr></table></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_parents={"P2": "List_20_Paragraph"}, autostyle_overrides={"P2": "text-align:justify"}, paragraph_styles=["List Paragraph", "Clause Num"])
     assert '<p data-lo-style="ListParagraph" data-lo-para="text-align:justify">Autostyle item</p>' in out
     assert '<p data-lo-style="ClauseNum">Named item</p>' in out
     assert '<p class="P2">Table item</p>' in out
@@ -1301,18 +1051,8 @@ def test_css_class_suffix_dot_and_unicode_escapes():
 def test_autostyle_list_paragraph_inherits_parent_list_style():
     from plugin.writer.xhtml_style_postprocess import ListParagraphMeta
 
-    xhtml = (
-        "<html><body>"
-        '<ol><li><p class="P1">Inherited</p></li></ol>'
-        "</body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P1": "Clause.Num"},
-        autostyle_list_styles={"Clause.Num": "Numbering 123"},
-        list_paragraphs=[ListParagraphMeta("Numbering 123", "listA")],
-        paragraph_styles=["Clause.Num"],
-    )
+    xhtml = '<html><body><ol><li><p class="P1">Inherited</p></li></ol></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_parents={"P1": "Clause.Num"}, autostyle_list_styles={"Clause.Num": "Numbering 123"}, list_paragraphs=[ListParagraphMeta("Numbering 123", "listA")], paragraph_styles=["Clause.Num"])
     assert 'data-lo-style="Clause.Num"' in out
     assert 'data-lo-list="Numbering 123"' in out
     assert 'data-lo-list-id="listA"' in out
@@ -1333,12 +1073,7 @@ def test_autostyle_with_own_automatic_list_does_not_inherit_parent_list_style():
         "</office:document>"
     )
     list_map = parse_fodt_list_styles(fodt, numbering_styles=["Numbering 123"])
-    out = xhtml_to_semantic_html(
-        '<html><body><ul><li><p class="P1">Direct bullets</p></li></ul></body></html>',
-        autostyle_parents={"P1": "Clause.Num"},
-        autostyle_list_styles=list_map,
-        paragraph_styles=["Clause.Num"],
-    )
+    out = xhtml_to_semantic_html('<html><body><ul><li><p class="P1">Direct bullets</p></li></ul></body></html>', autostyle_parents={"P1": "Clause.Num"}, autostyle_list_styles=list_map, paragraph_styles=["Clause.Num"])
     assert 'data-lo-style="Clause.Num"' in out
     assert "data-lo-list" not in out
 
@@ -1359,12 +1094,7 @@ def test_non_list_autostyle_suppressing_numbered_parent_emits_unnumbered():
         "</office:document>"
     )
     list_map = parse_fodt_list_styles(fodt, numbering_styles=["Numbering 123"])
-    out = xhtml_to_semantic_html(
-        '<html><body><p class="paragraph-P1">Off</p><p class="paragraph-P2">Plain</p></body></html>',
-        autostyle_parents={"P1": "Clause.Num", "P2": "Standard"},
-        autostyle_list_styles=list_map,
-        paragraph_styles=["Clause.Num", "Standard"],
-    )
+    out = xhtml_to_semantic_html('<html><body><p class="paragraph-P1">Off</p><p class="paragraph-P2">Plain</p></body></html>', autostyle_parents={"P1": "Clause.Num", "P2": "Standard"}, autostyle_list_styles=list_map, paragraph_styles=["Clause.Num", "Standard"])
     assert '<p data-lo-style="Clause.Num" data-lo-list-unnumbered="true">Off</p>' in out
     assert '<p data-lo-style="Standard">Plain</p>' in out
 
@@ -1398,7 +1128,7 @@ def test_outline_numbered_parent_unnumbered_heading_emits_unnumbered():
     parents, _overrides = parse_fodt_autostyles(fodt)
     list_map = parse_fodt_list_styles(fodt, numbering_styles=[])
     out = xhtml_to_semantic_html(
-        '<html><body>'
+        "<html><body>"
         '<h1 class="paragraph-P2"><a id="a__Off"><span class="heading_numbering"/></a>Off</h1>'
         '<h2 class="paragraph-P1"><a id="a__Plain"><span class="heading_numbering"/></a>Plain</h2>'
         '<h2 class="paragraph-P3"><a id="a__Clause"><span class="heading_numbering"/></a>Clause</h2>'
@@ -1419,22 +1149,9 @@ def test_outline_numbered_parent_unnumbered_heading_emits_unnumbered():
 def test_list_paragraph_meta_restart_fallback_avoids_duplicates():
     from plugin.writer.xhtml_style_postprocess import ListParagraphMeta, xhtml_to_semantic_html
 
-    xhtml = (
-        "<html><body><ol>"
-        '<li><p class="P1">First</p></li>'
-        '<li><p class="P1">Second</p></li>'
-        "</ol></body></html>"
-    )
+    xhtml = '<html><body><ol><li><p class="P1">First</p></li><li><p class="P1">Second</p></li></ol></body></html>'
     out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P1": "Standard"},
-        autostyle_list_styles={"P1": "Numbering 123"},
-        list_restarts={1: 5},
-        list_paragraphs=[
-            ListParagraphMeta("Numbering 123", None, 0, True, restart=1),
-            ListParagraphMeta("Numbering 123", None, 0, True, restart=1),
-        ],
-        paragraph_styles=["Standard"],
+        xhtml, autostyle_parents={"P1": "Standard"}, autostyle_list_styles={"P1": "Numbering 123"}, list_restarts={1: 5}, list_paragraphs=[ListParagraphMeta("Numbering 123", None, 0, True, restart=1), ListParagraphMeta("Numbering 123", None, 0, True, restart=1)], paragraph_styles=["Standard"]
     )
     assert '<p data-lo-style="Standard" data-lo-list="Numbering 123" data-lo-list-restart="1">First</p>' in out
     assert '<li data-lo-list-restart="5"><p data-lo-style="Standard" data-lo-list="Numbering 123">Second</p></li>' in out
@@ -1443,28 +1160,8 @@ def test_list_paragraph_meta_restart_fallback_avoids_duplicates():
 def test_list_div_direct_child_of_li_counted_not_frame_wrapper():
     from plugin.writer.xhtml_style_postprocess import ListParagraphMeta
 
-    xhtml = (
-        "<html><head><style>"
-        ".paragraph-Framecontents{ font-size:10pt; }"
-        "</style></head><body>"
-        "<ol>"
-        '<li><div class="P2"><div class="graphic-fr1">'
-        '<div class="box"><p class="paragraph-Framecontents">Box</p></div>'
-        "</div>Item with image</div></li>"
-        '<li><p class="P2">Second item</p></li>'
-        "</ol>"
-        "</body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P2": "Standard"},
-        autostyle_list_styles={"P2": "Numbering 123"},
-        list_paragraphs=[
-            ListParagraphMeta("Numbering 123", "listA"),
-            ListParagraphMeta("Numbering 123", "listA"),
-        ],
-        paragraph_styles=["Standard", "Framecontents"],
-    )
+    xhtml = '<html><head><style>.paragraph-Framecontents{ font-size:10pt; }</style></head><body><ol><li><div class="P2"><div class="graphic-fr1"><div class="box"><p class="paragraph-Framecontents">Box</p></div></div>Item with image</div></li><li><p class="P2">Second item</p></li></ol></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_parents={"P2": "Standard"}, autostyle_list_styles={"P2": "Numbering 123"}, list_paragraphs=[ListParagraphMeta("Numbering 123", "listA"), ListParagraphMeta("Numbering 123", "listA")], paragraph_styles=["Standard", "Framecontents"])
     assert '<div data-lo-style="Standard" data-lo-list="Numbering 123" data-lo-list-id="listA">' in out
     assert '<p data-lo-style="Framecontents">Box</p>' in out
     assert '<p data-lo-style="Standard" data-lo-list="Numbering 123" data-lo-list-id="listA">Second item</p>' in out
@@ -1494,12 +1191,7 @@ def test_xhtml_to_semantic_html_astral_style_name_emits_valid_utf8_token():
 
 
 def test_parse_fodt_bookmark_ranges_and_semantic_emission():
-    from plugin.writer.xhtml_style_postprocess import (
-        BookmarkRangeSpec,
-        parse_fodt_bookmark_ranges,
-        xhtml_has_user_bookmark,
-        xhtml_to_semantic_html,
-    )
+    from plugin.writer.xhtml_style_postprocess import BookmarkRangeSpec, parse_fodt_bookmark_ranges, xhtml_has_user_bookmark, xhtml_to_semantic_html
 
     fodt = (
         "<office:document><office:body><office:text>"
@@ -1523,14 +1215,7 @@ def test_parse_fodt_bookmark_ranges_and_semantic_emission():
         "</office:text></office:body></office:document>"
     )
     ranges = parse_fodt_bookmark_ranges(fodt)
-    assert ranges == {
-        "__RefHeading___Toc1": BookmarkRangeSpec(0, 13, True),
-        "_Ref777": BookmarkRangeSpec(0, 13, True),
-        "RangeMark": BookmarkRangeSpec(0, 10, False),
-        "MultiPara": BookmarkRangeSpec(1, 8, False),
-        "A & B": BookmarkRangeSpec(0, 7, False),
-        "Overlap": BookmarkRangeSpec(0, 9, True),
-    }
+    assert ranges == {"__RefHeading___Toc1": BookmarkRangeSpec(0, 13, True), "_Ref777": BookmarkRangeSpec(0, 13, True), "RangeMark": BookmarkRangeSpec(0, 10, False), "MultiPara": BookmarkRangeSpec(1, 8, False), "A & B": BookmarkRangeSpec(0, 7, False), "Overlap": BookmarkRangeSpec(0, 9, True)}
 
     xhtml = (
         "<html><body>"
@@ -1547,58 +1232,25 @@ def test_parse_fodt_bookmark_ranges_and_semantic_emission():
     assert xhtml_has_user_bookmark('<html><body><h1><a id="a__Title"><span/></a>Title</h1></body></html>') is False
 
     out = xhtml_to_semantic_html(xhtml, bookmark_ranges=ranges)
-    assert (
-        '<a id="__RefHeading___Toc1"/><a id="_Ref777"/>Payment terms'
-        '<span data-lo-bookmark-end="_Ref777"/><span data-lo-bookmark-end="__RefHeading___Toc1"/></h1>'
-    ) in out, out
-    assert (
-        '<p>Alpha <a id="RangeMark"/>beta <span style="font-weight:bold;">gamma'
-        '<span data-lo-bookmark-end="RangeMark"/></span> delta.</p>'
-    ) in out, out
+    assert ('<a id="__RefHeading___Toc1"/><a id="_Ref777"/>Payment terms<span data-lo-bookmark-end="_Ref777"/><span data-lo-bookmark-end="__RefHeading___Toc1"/></h1>') in out, out
+    assert ('<p>Alpha <a id="RangeMark"/>beta <span style="font-weight:bold;">gamma<span data-lo-bookmark-end="RangeMark"/></span> delta.</p>') in out, out
     assert '<p><a id="PointOnly"/>Point para.</p>' in out, out
     assert 'data-lo-bookmark-end="PointOnly"' not in out, out
-    assert (
-        '<p>Start <a id="MultiPara"/>line one</p>'
-        '<p>line two<span data-lo-bookmark-end="MultiPara"/> tail.</p>'
-    ) in out, out
-    assert (
-        '<p><a id="A &amp; B"/>one <a id="Overlap"/>two'
-        '<span data-lo-bookmark-end="A &amp; B"/> three'
-        '<span data-lo-bookmark-end="Overlap"/></p>'
-    ) in out, out
+    assert ('<p>Start <a id="MultiPara"/>line one</p><p>line two<span data-lo-bookmark-end="MultiPara"/> tail.</p>') in out, out
+    assert ('<p><a id="A &amp; B"/>one <a id="Overlap"/>two<span data-lo-bookmark-end="A &amp; B"/> three<span data-lo-bookmark-end="Overlap"/></p>') in out, out
 
 
 def test_bookmark_ranges_skip_list_labels_and_place_end_before_odf_li_end():
-    from plugin.writer.xhtml_style_postprocess import (
-        parse_fodt_bookmark_ranges,
-        xhtml_to_semantic_html,
-    )
+    from plugin.writer.xhtml_style_postprocess import parse_fodt_bookmark_ranges, xhtml_to_semantic_html
 
-    fodt = (
-        "<office:document><office:body><office:text>"
-        '<text:list><text:list-item><text:h text:outline-level="1">'
-        '<text:bookmark-start text:name="_RefList"/>Services'
-        '<text:bookmark-end text:name="_RefList"/></text:h>'
-        "</text:list-item></text:list>"
-        "</office:text></office:body></office:document>"
-    )
-    xhtml = (
-        "<html><body><ol><li>"
-        '<h1 class="P1"><span style="display:block;float:left;min-width:0.7cm;">2.</span>'
-        '<a id="a_2__Services"><a id="_RefList"/>Services</a>'
-        '<span class="odfLiEnd"/>\xa0</h1>'
-        "</li></ol></body></html>"
-    )
+    fodt = '<office:document><office:body><office:text><text:list><text:list-item><text:h text:outline-level="1"><text:bookmark-start text:name="_RefList"/>Services<text:bookmark-end text:name="_RefList"/></text:h></text:list-item></text:list></office:text></office:body></office:document>'
+    xhtml = '<html><body><ol><li><h1 class="P1"><span style="display:block;float:left;min-width:0.7cm;">2.</span><a id="a_2__Services"><a id="_RefList"/>Services</a><span class="odfLiEnd"/>\xa0</h1></li></ol></body></html>'
     out = xhtml_to_semantic_html(xhtml, bookmark_ranges=parse_fodt_bookmark_ranges(fodt))
     assert '<span data-lo-bookmark-end="_RefList"/><span class="odfLiEnd"/>' in out, out
 
 
 def test_bookmark_ranges_across_and_ending_in_deleted_paragraphs():
-    from plugin.writer.xhtml_style_postprocess import (
-        DELETED_MARK,
-        parse_fodt_bookmark_ranges,
-        xhtml_to_semantic_html,
-    )
+    from plugin.writer.xhtml_style_postprocess import DELETED_MARK, parse_fodt_bookmark_ranges, xhtml_to_semantic_html
 
     # A range bookmark spanning a struck middle paragraph must end on the third paragraph
     # (not spill onto the fourth), and one ending inside a struck paragraph rescues its end
@@ -1618,43 +1270,17 @@ def test_bookmark_ranges_across_and_ending_in_deleted_paragraphs():
         "</text:list>"
         "</office:text></office:body></office:document>"
     )
-    xhtml = (
-        "<html><body>"
-        '<p><a id="Across"/>Clause one.</p>'
-        f"<p>{DELETED_MARK}</p>"
-        "<p>Clause three.</p>"
-        "<p>Next clause.</p>"
-        '<p><a id="EndsInDel"/>Live lead.</p>'
-        f"<p>{DELETED_MARK}</p>"
-        "<p>After deleted.</p>"
-        "<ol>"
-        '<li><p><a id="EndsInDelLi"/>Item one.</p></li>'
-        f"<li><p>{DELETED_MARK}</p></li>"
-        "</ol>"
-        "</body></html>"
-    )
+    xhtml = f'<html><body><p><a id="Across"/>Clause one.</p><p>{DELETED_MARK}</p><p>Clause three.</p><p>Next clause.</p><p><a id="EndsInDel"/>Live lead.</p><p>{DELETED_MARK}</p><p>After deleted.</p><ol><li><p><a id="EndsInDelLi"/>Item one.</p></li><li><p>{DELETED_MARK}</p></li></ol></body></html>'
     out = xhtml_to_semantic_html(xhtml, bookmark_ranges=parse_fodt_bookmark_ranges(fodt))
-    assert (
-        '<p><a id="Across"/>Clause one.</p>'
-        '<p>Clause three.<span data-lo-bookmark-end="Across"/></p>'
-        "<p>Next clause.</p>"
-    ) in out, out
-    assert (
-        '<p><a id="EndsInDel"/>Live lead.<span data-lo-bookmark-end="EndsInDel"/></p>'
-        "<p>After deleted.</p>"
-    ) in out, out
+    assert ('<p><a id="Across"/>Clause one.</p><p>Clause three.<span data-lo-bookmark-end="Across"/></p><p>Next clause.</p>') in out, out
+    assert ('<p><a id="EndsInDel"/>Live lead.<span data-lo-bookmark-end="EndsInDel"/></p><p>After deleted.</p>') in out, out
     # Ending inside a wholly struck list item rescues the end marker onto the prior item's
     # paragraph AND still drops the emptied <li> without leaving an empty <li></li>.
-    assert (
-        '<ol><li><p><a id="EndsInDelLi"/>Item one.<span data-lo-bookmark-end="EndsInDelLi"/></p></li></ol>'
-    ) in out, out
+    assert ('<ol><li><p><a id="EndsInDelLi"/>Item one.<span data-lo-bookmark-end="EndsInDelLi"/></p></li></ol>') in out, out
 
 
 def test_bookmark_ranges_mid_paragraph_with_tabs_and_line_breaks():
-    from plugin.writer.xhtml_style_postprocess import (
-        parse_fodt_bookmark_ranges,
-        xhtml_to_semantic_html,
-    )
+    from plugin.writer.xhtml_style_postprocess import parse_fodt_bookmark_ranges, xhtml_to_semantic_html
 
     fodt = (
         "<office:document><office:body><office:text>"
@@ -1680,18 +1306,10 @@ def test_bookmark_ranges_mid_paragraph_with_tabs_and_line_breaks():
         "</body></html>"
     )
     out = xhtml_to_semantic_html(xhtml, bookmark_ranges=parse_fodt_bookmark_ranges(fodt))
-    assert (
-        '<a id="TabPos"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabPos"/> the Goods.'
-    ) in out, out
-    assert (
-        '<a id="TabNbsp"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabNbsp"/> the Goods.'
-    ) in out, out
-    assert (
-        '<a id="TabZero"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabZero"/> the Goods.'
-    ) in out, out
-    assert (
-        '<a id="BrMark"/>Line 1<br/>\nLine 2<span data-lo-bookmark-end="BrMark"/> tail.'
-    ) in out, out
+    assert ('<a id="TabPos"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabPos"/> the Goods.') in out, out
+    assert ('<a id="TabNbsp"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabNbsp"/> the Goods.') in out, out
+    assert ('<a id="TabZero"/>Supplier\tshall deliver<span data-lo-bookmark-end="TabZero"/> the Goods.') in out, out
+    assert ('<a id="BrMark"/>Line 1<br/>\nLine 2<span data-lo-bookmark-end="BrMark"/> tail.') in out, out
 
 
 def test_xhtml_to_semantic_html_restores_tab_handling_shapes_b_and_c():
@@ -1724,12 +1342,7 @@ def test_xhtml_to_semantic_html_restores_tab_handling_shapes_b_and_c():
 
 
 def test_xhtml_to_semantic_html_does_not_treat_non_tab_position_absolute_span_as_tab():
-    xhtml = (
-        "<html><body>"
-        '<p class="paragraph-Standard">Lead'
-        '<span style="position:absolute;left:3cm;font-weight:bold">bold</span></p>'
-        "</body></html>"
-    )
+    xhtml = '<html><body><p class="paragraph-Standard">Lead<span style="position:absolute;left:3cm;font-weight:bold">bold</span></p></body></html>'
     out = xhtml_to_semantic_html(xhtml, paragraph_styles=["Standard"])
     assert "\t" not in out, out
     assert "Lead" in out and "bold" in out, out
@@ -1753,31 +1366,13 @@ def test_xhtml_to_semantic_html_escapes_literal_backslashes_and_keeps_trailing_e
 
     # A blank document (sole empty <p>) still returns empty string; a tab-only paragraph stays.
     assert xhtml_to_semantic_html('<html><body><p class="paragraph-Standard">\xa0</p></body></html>') == ""
-    assert (
-        xhtml_to_semantic_html(
-            '<html><body><p class="paragraph-Standard"><span>\xa0</span>\n</p></body></html>',
-            paragraph_styles=["Standard"],
-        )
-        == '<p data-lo-style="Standard">\t</p>'
-    )
+    assert xhtml_to_semantic_html('<html><body><p class="paragraph-Standard"><span>\xa0</span>\n</p></body></html>', paragraph_styles=["Standard"]) == '<p data-lo-style="Standard">\t</p>'
 
 
 def test_merged_border_classes_resolve_named_and_auto_styles():
     # PARAGRAPH-05: adjacent bordered paragraphs use bare <style>_borderStart/Sides/End.
-    xhtml = (
-        "<html><body>"
-        '<p class="Boxed_20_Note_borderStart">One</p>'
-        '<p class="Boxed_20_Note_borderSides">Two</p>'
-        '<p class="P1_borderEnd">Three</p>'
-        '<table><tr><td><p class="Boxed_20_Note_borderStart">Cell</p></td></tr></table>'
-        "</body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P1": "Boxed_20_Note"},
-        autostyle_overrides={"P1": "margin-left:0.5in"},
-        paragraph_styles=["Boxed Note", "Standard"],
-    )
+    xhtml = '<html><body><p class="Boxed_20_Note_borderStart">One</p><p class="Boxed_20_Note_borderSides">Two</p><p class="P1_borderEnd">Three</p><table><tr><td><p class="Boxed_20_Note_borderStart">Cell</p></td></tr></table></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_parents={"P1": "Boxed_20_Note"}, autostyle_overrides={"P1": "margin-left:0.5in"}, paragraph_styles=["Boxed Note", "Standard"])
     assert '<p data-lo-style="BoxedNote">One</p>' in out, out
     assert '<p data-lo-style="BoxedNote">Two</p>' in out, out
     assert '<p data-lo-style="BoxedNote" data-lo-para="margin-left:0.5in">Three</p>' in out, out
@@ -1822,15 +1417,9 @@ def test_non_ascii_paragraph_and_char_styles_resolve_and_inline_css():
 
 def test_hex_lookalike_style_names_and_fodt_disambiguation():
     # PARAGRAPH-08: Art.25.Text and Sec.2B.x resolve directly; colliding Art.25.Text + Art%Text disambiguates via FODT.
-    from plugin.writer.xhtml_style_postprocess import (
-        ambiguous_css_style_odf_names,
-        parse_fodt_ambiguous_para_styles,
-    )
+    from plugin.writer.xhtml_style_postprocess import ambiguous_css_style_odf_names, parse_fodt_ambiguous_para_styles
 
-    xhtml_single = (
-        '<html><body><p class="paragraph-Art_25_Text">A</p>'
-        '<p class="paragraph-Sec_2B_x">B</p></body></html>'
-    )
+    xhtml_single = '<html><body><p class="paragraph-Art_25_Text">A</p><p class="paragraph-Sec_2B_x">B</p></body></html>'
     out_single = xhtml_to_semantic_html(xhtml_single, paragraph_styles=["Art.25.Text", "Sec.2B.x"])
     assert '<p data-lo-style="Art.25.Text">A</p>' in out_single, out_single
     assert '<p data-lo-style="Sec.2B.x">B</p>' in out_single, out_single
@@ -1838,17 +1427,9 @@ def test_hex_lookalike_style_names_and_fodt_disambiguation():
     pair = ["Art.25.Text", "Art%Text"]
     ambig = ambiguous_css_style_odf_names(pair)
     assert ambig == {"Art_25_Text": {"Art.25.Text", "Art_25_Text"}}
-    fodt = (
-        "<office:document><office:body><office:text>"
-        '<text:p text:style-name="Art.25.Text">One</text:p>'
-        '<text:p text:style-name="Art_25_Text">Two</text:p>'
-        "</office:text></office:body></office:document>"
-    )
+    fodt = '<office:document><office:body><office:text><text:p text:style-name="Art.25.Text">One</text:p><text:p text:style-name="Art_25_Text">Two</text:p></office:text></office:body></office:document>'
     fodt_ambig = parse_fodt_ambiguous_para_styles(fodt, ambig)
-    xhtml_pair = (
-        '<html><body><p class="paragraph-Art_25_Text">One</p>'
-        '<p class="paragraph-Art_25_Text">Two</p></body></html>'
-    )
+    xhtml_pair = '<html><body><p class="paragraph-Art_25_Text">One</p><p class="paragraph-Art_25_Text">Two</p></body></html>'
     out_pair = xhtml_to_semantic_html(xhtml_pair, paragraph_styles=pair, fodt_ambiguous_styles=fodt_ambig)
     assert '<p data-lo-style="Art.25.Text">One</p>' in out_pair, out_pair
     assert '<p data-lo-style="Art%Text">Two</p>' in out_pair, out_pair
@@ -1856,11 +1437,7 @@ def test_hex_lookalike_style_names_and_fodt_disambiguation():
 
 @pytest.mark.parametrize("art_pct_first", [False, True])
 def test_colliding_css_styles_keep_own_list_style_in_both_fodt_orders(art_pct_first: bool):
-    from plugin.writer.xhtml_style_postprocess import (
-        ambiguous_css_style_odf_names,
-        parse_fodt_ambiguous_para_styles,
-        parse_fodt_list_styles,
-    )
+    from plugin.writer.xhtml_style_postprocess import ambiguous_css_style_odf_names, parse_fodt_ambiguous_para_styles, parse_fodt_list_styles
 
     pair = ["Art.25.Text", "Art%Text"]
     style_dot = '<style:style style:name="Art.25.Text" style:family="paragraph" style:list-style-name="ListA"/>'
@@ -1873,20 +1450,8 @@ def test_colliding_css_styles_keep_own_list_style_in_both_fodt_orders(art_pct_fi
         '<text:list-item><text:p text:style-name="Art.25.Text">Two</text:p></text:list-item>'
         "</text:list></office:text></office:body></office:document>"
     )
-    xhtml = (
-        "<html><body><ol>"
-        '<li><p class="paragraph-Art_25_Text">One</p></li>'
-        '<li><p class="paragraph-Art_25_Text">Two</p></li>'
-        "</ol></body></html>"
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_list_styles=parse_fodt_list_styles(fodt, numbering_styles=["ListA", "ListB"]),
-        paragraph_styles=pair,
-        fodt_ambiguous_styles=parse_fodt_ambiguous_para_styles(
-            fodt, ambiguous_css_style_odf_names(pair)
-        ),
-    )
+    xhtml = '<html><body><ol><li><p class="paragraph-Art_25_Text">One</p></li><li><p class="paragraph-Art_25_Text">Two</p></li></ol></body></html>'
+    out = xhtml_to_semantic_html(xhtml, autostyle_list_styles=parse_fodt_list_styles(fodt, numbering_styles=["ListA", "ListB"]), paragraph_styles=pair, fodt_ambiguous_styles=parse_fodt_ambiguous_para_styles(fodt, ambiguous_css_style_odf_names(pair)))
     assert '<p data-lo-style="Art%Text" data-lo-list="ListB">One</p>' in out, out
     assert '<p data-lo-style="Art.25.Text" data-lo-list="ListA">Two</p>' in out, out
 
@@ -1912,13 +1477,8 @@ def test_named_style_p1_not_mistaken_for_autostyle():
     assert parents == {"P2": "Text_20_body"}
     assert overrides == {"P2": "margin-left:0.2756in"}
 
-    xhtml = (
-        '<html><body><p class="paragraph-P1">Named P1</p>'
-        '<p class="paragraph-P2">Auto P2</p></body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml, parents, overrides, paragraph_styles=["Standard", "Text body", "P1"]
-    )
+    xhtml = '<html><body><p class="paragraph-P1">Named P1</p><p class="paragraph-P2">Auto P2</p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, parents, overrides, paragraph_styles=["Standard", "Text body", "P1"])
     assert '<p data-lo-style="P1">Named P1</p>' in out, out
     assert '<p data-lo-style="Textbody" data-lo-para="margin-left:0.2756in">Auto P2</p>' in out, out
 
@@ -1941,12 +1501,7 @@ def test_section_div_ids_and_bookmark_hrefs_restored_from_name_maps():
         "</p>"
         "</body></html>"
     )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        paragraph_styles=["Standard"],
-        section_names=["Sec.One", "Sec (2)", "Sec & Co", "6Sec", "Séc7"],
-        bookmark_names=["Signature Block", "Clause.4(a)", "9Lead"],
-    )
+    out = xhtml_to_semantic_html(xhtml, paragraph_styles=["Standard"], section_names=["Sec.One", "Sec (2)", "Sec & Co", "6Sec", "Séc7"], bookmark_names=["Signature Block", "Clause.4(a)", "9Lead"])
     assert '<div class="section-Sect1" id="Sec.One">' in out, out
     assert '<div class="section-Sect2" id="Sec (2)">' in out, out
     assert '<div class="section-Sect3" id="Sec &amp; Co">' in out, out
@@ -1957,42 +1512,22 @@ def test_section_div_ids_and_bookmark_hrefs_restored_from_name_maps():
     assert '<a href="#9Lead">Lead</a>' in out, out
 
     # Colliding section ids (Sec.One beside Sec_One) disambiguate via FODT section sequence.
-    fodt_sec = (
-        "<office:document><office:body><office:text>"
-        '<text:section text:name="Sec.One"><text:p>1</text:p></text:section>'
-        '<text:section text:name="Sec_One"><text:p>2</text:p></text:section>'
-        "</office:text></office:body></office:document>"
-    )
-    xhtml_sec = (
-        '<html><body>'
-        '<div class="section-Sect1" id="Sec_One"><p>1</p></div>'
-        '<div class="section-Sect2" id="Sec_One"><p>2</p></div>'
-        "</body></html>"
-    )
-    out_sec = xhtml_to_semantic_html(
-        xhtml_sec,
-        section_names=["Sec.One", "Sec_One"],
-        fodt_sections=parse_fodt_section_names(fodt_sec),
-    )
+    fodt_sec = '<office:document><office:body><office:text><text:section text:name="Sec.One"><text:p>1</text:p></text:section><text:section text:name="Sec_One"><text:p>2</text:p></text:section></office:text></office:body></office:document>'
+    xhtml_sec = '<html><body><div class="section-Sect1" id="Sec_One"><p>1</p></div><div class="section-Sect2" id="Sec_One"><p>2</p></div></body></html>'
+    out_sec = xhtml_to_semantic_html(xhtml_sec, section_names=["Sec.One", "Sec_One"], fodt_sections=parse_fodt_section_names(fodt_sec))
     assert '<div class="section-Sect1" id="Sec.One">' in out_sec, out_sec
     assert '<div class="section-Sect2" id="Sec_One">' in out_sec, out_sec
 
 
 def test_outline_link_a_prefix_not_rewritten_to_bookmark():
-    out = xhtml_to_semantic_html(
-        '<html><body><p><a href="#a_1_Intro">1 Intro</a> and <a href="#a_9Lead">Lead</a></p></body></html>',
-        bookmark_names=["1 Intro", "9Lead"],
-    )
+    out = xhtml_to_semantic_html('<html><body><p><a href="#a_1_Intro">1 Intro</a> and <a href="#a_9Lead">Lead</a></p></body></html>', bookmark_names=["1 Intro", "9Lead"])
     assert 'href="#a_1_Intro"' in out, out
     assert 'href="#9Lead"' in out, out
 
 
 def test_missing_paragraph_styles_does_not_guess_tokens():
     """Without a UNO ParagraphStyles list, no paragraph class is guessed as a named style."""
-    xhtml = (
-        "<html><head><style>.paragraph-P1{ font-size:12pt; }.paragraph-Standard{ font-size:12pt; }</style></head>"
-        '<body><p class="paragraph-P1">auto</p><p class="paragraph-Standard">std</p></body></html>'
-    )
+    xhtml = '<html><head><style>.paragraph-P1{ font-size:12pt; }.paragraph-Standard{ font-size:12pt; }</style></head><body><p class="paragraph-P1">auto</p><p class="paragraph-Standard">std</p></body></html>'
     out = xhtml_to_semantic_html(xhtml)
     assert "data-lo-style" not in out, out
     assert "paragraph-" not in out, out
@@ -2015,16 +1550,7 @@ def test_fodt_text_line_through_inlined_across_css_variants():
     lt = parse_fodt_text_line_through_sets(fodt)[0]
     assert lt == {"T1", "T2"}
 
-    xhtml = (
-        "<html><head><style>"
-        ".text-T1{ }"
-        ".text-T2{ text-decoration:underline; color:#ff0000; }"
-        ".text-T4{ text-decoration:none ! important; }"
-        "</style></head>"
-        '<body><p><span class="text-T1">a</span>'
-        '<span class="text-T2">b</span>'
-        '<span class="text-T4">c</span></p></body></html>'
-    )
+    xhtml = '<html><head><style>.text-T1{ }.text-T2{ text-decoration:underline; color:#ff0000; }.text-T4{ text-decoration:none ! important; }</style></head><body><p><span class="text-T1">a</span><span class="text-T2">b</span><span class="text-T4">c</span></p></body></html>'
     assert xhtml_has_text_autostyle(xhtml) is True
     assert xhtml_has_text_autostyle("<p>plain</p>") is False
     out = xhtml_to_semantic_html(xhtml, text_line_through=lt | {"T4"})
@@ -2055,14 +1581,7 @@ def test_fodt_named_character_style_line_through_inlined():
     assert {"Strike_20_Char", "Strike_Dot", "Child_20_Strike", "T1"} <= lt
     assert "Unstruck_20_Child" not in lt
 
-    xhtml = (
-        "<html><head><style></style></head>"
-        '<body><p><span class="text-Strike_20_Char">a</span>'
-        '<span class="text-Strike_Dot">b</span>'
-        '<span class="text-Child_20_Strike">c</span>'
-        '<span class="text-Unstruck_20_Child">d</span>'
-        '<span class="text-T1">e</span></p></body></html>'
-    )
+    xhtml = '<html><head><style></style></head><body><p><span class="text-Strike_20_Char">a</span><span class="text-Strike_Dot">b</span><span class="text-Child_20_Strike">c</span><span class="text-Unstruck_20_Child">d</span><span class="text-T1">e</span></p></body></html>'
     assert xhtml_has_text_autostyle(xhtml) is True
     assert xhtml_has_text_autostyle('<p style="text-align:center">plain</p>') is False
     out = xhtml_to_semantic_html(xhtml, text_line_through=lt)
@@ -2091,29 +1610,14 @@ def test_fodt_inherited_no_line_through_on_character_style():
     assert "Child" in text_no_lt
     para_lt = parse_fodt_para_line_through(fodt)
 
-    xhtml = (
-        "<html><head><style></style></head>"
-        '<body><p class="paragraph-P1">a <span class="text-Child">kid</span></p></body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        text_line_through=text_lt,
-        text_no_line_through=text_no_lt,
-        para_line_through=para_lt,
-    )
+    xhtml = '<html><head><style></style></head><body><p class="paragraph-P1">a <span class="text-Child">kid</span></p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, text_line_through=text_lt, text_no_line_through=text_no_lt, para_line_through=para_lt)
     assert '<span style="text-decoration:none">kid</span>' in out, out
 
 
 def test_fodt_no_line_through_preserves_other_decoration():
-    xhtml = (
-        "<html><head><style>.text-T1 { text-decoration:underline; }</style></head>"
-        '<body><p class="paragraph-P1">a <span class="text-T1">ul</span></p></body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        text_no_line_through={"T1"},
-        para_line_through={"P1"},
-    )
+    xhtml = '<html><head><style>.text-T1 { text-decoration:underline; }</style></head><body><p class="paragraph-P1">a <span class="text-T1">ul</span></p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, text_no_line_through={"T1"}, para_line_through={"P1"})
     assert '<span style="text-decoration:none; text-decoration:underline">ul</span>' in out, out
 
 
@@ -2151,18 +1655,8 @@ def test_fodt_para_autostyle_line_through_inlined():
         '<p class="paragraph-P3">live <span class="text-T2">plain</span></p>'
         "</body></html>"
     )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        autostyle_parents={"P1": "Standard", "P2": "StrikePara", "P3": "StrikePara"},
-        text_line_through=text_lt,
-        text_no_line_through=text_no_lt,
-        para_line_through=plt,
-        paragraph_styles=["Standard", "StrikePara"],
-    )
-    assert (
-        '<p style="text-decoration:line-through" data-lo-style="Standard">'
-        'whole <span style="text-decoration:none">live</span> struck</p>'
-    ) in out, out
+    out = xhtml_to_semantic_html(xhtml, autostyle_parents={"P1": "Standard", "P2": "StrikePara", "P3": "StrikePara"}, text_line_through=text_lt, text_no_line_through=text_no_lt, para_line_through=plt, paragraph_styles=["Standard", "StrikePara"])
+    assert ('<p style="text-decoration:line-through" data-lo-style="Standard">whole <span style="text-decoration:none">live</span> struck</p>') in out, out
     assert '<p style="text-decoration:line-through" data-lo-style="StrikePara">list</p>' in out, out
     assert '<p style="text-decoration:line-through">cell</p>' in out, out
     assert '<p data-lo-style="StrikePara">live <span>plain</span></p>' in out, out
@@ -2183,17 +1677,8 @@ def test_fodt_named_para_line_through_resets_child_span():
 </office:document>"""
     plt = parse_fodt_para_line_through(fodt)
     text_lt, text_no_lt = parse_fodt_text_line_through_sets(fodt)
-    xhtml = (
-        "<html><head><style></style></head>"
-        '<body><p class="paragraph-StrikePara">b <span class="text-T2">kid</span></p></body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        text_line_through=text_lt,
-        text_no_line_through=text_no_lt,
-        para_line_through=plt,
-        paragraph_styles=["Standard", "StrikePara"],
-    )
+    xhtml = '<html><head><style></style></head><body><p class="paragraph-StrikePara">b <span class="text-T2">kid</span></p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, text_line_through=text_lt, text_no_line_through=text_no_lt, para_line_through=plt, paragraph_styles=["Standard", "StrikePara"])
     assert '<p data-lo-style="StrikePara">b <span style="text-decoration:none">kid</span></p>' in out, out
 
 
@@ -2212,63 +1697,35 @@ def test_fodt_paragraph_background_vs_text_highlight():
     assert overrides["P1"] == "char-background:#ffff00"
     assert overrides["P2"] == "background-color:#ffffcc"
 
-    xhtml = (
-        '<html><body>'
-        '<p class="paragraph-P1">Highlighted</p>'
-        '<p class="paragraph-P1">Shaded</p>'
-        '<p class="paragraph-P2">ParaFill</p>'
-        '</body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        parents,
-        overrides,
-        paragraph_styles=["Standard"],
-        para_char_bg_kinds=[(True, "#ffff00"), (False, "#ffff00")],
-    )
+    xhtml = '<html><body><p class="paragraph-P1">Highlighted</p><p class="paragraph-P1">Shaded</p><p class="paragraph-P2">ParaFill</p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, parents, overrides, paragraph_styles=["Standard"], para_char_bg_kinds=[(True, "#ffff00"), (False, "#ffff00")])
     assert 'data-lo-para="highlight:#ffff00">Highlighted</p>' in out, out
     assert 'data-lo-para="char-background:#ffff00">Shaded</p>' in out, out
     assert 'data-lo-para="background-color:#ffffcc">ParaFill</p>' in out, out
 
 
 def test_fodt_text_frame_paragraph_does_not_consume_body_highlight():
-    xhtml = (
-        '<html><body>'
-        '<p class="paragraph-P3">Before <span id="Frame1" class="frame">'
-        '<!--Next \'div\' was a \'draw:text-box\'.-->'
-        '<div id="Frame1_box"><p class="paragraph-P2">Frame shaded</p></div>'
-        '</span></p>'
-        '<p class="paragraph-P1">Body highlighted</p>'
-        '</body></html>'
-    )
-    out = xhtml_to_semantic_html(
-        xhtml,
-        {"P1": "Standard", "P2": "Framecontents"},
-        {"P1": "char-background:#ffff00", "P2": "char-background:#ffff00"},
-        paragraph_styles=["Standard", "Framecontents"],
-        para_char_bg_kinds=[(True, "#ffff00")],
-    )
+    xhtml = '<html><body><p class="paragraph-P3">Before <span id="Frame1" class="frame"><!--Next \'div\' was a \'draw:text-box\'.--><div id="Frame1_box"><p class="paragraph-P2">Frame shaded</p></div></span></p><p class="paragraph-P1">Body highlighted</p></body></html>'
+    out = xhtml_to_semantic_html(xhtml, {"P1": "Standard", "P2": "Framecontents"}, {"P1": "char-background:#ffff00", "P2": "char-background:#ffff00"}, paragraph_styles=["Standard", "Framecontents"], para_char_bg_kinds=[(True, "#ffff00")])
     assert 'data-lo-para="highlight:#ffff00">Body highlighted</p>' in out, out
     assert 'data-lo-para="char-background:#ffff00">Frame shaded</p>' in out, out
 
 
 def test_relabel_export_heading_numbers_takes_live_labels():
-    from plugin.writer.xhtml_style_postprocess import (
-        EXPORT_HEADING_ANCHOR_RE,
-        HeadingLabel,
-        relabel_export_heading_numbers,
-    )
+    from plugin.writer.xhtml_style_postprocess import EXPORT_HEADING_ANCHOR_RE, HeadingLabel, relabel_export_heading_numbers
 
-    xhtml = "".join((
-        '<h3><a id="a_1_0_1_Subsection_One"><span>1.0.1</span></a>Subsection One</h3>',
-        '<h2><a id="a__Section_Alpha"><span/></a>Section Alpha</h2>',
-        '<h1><a id="a_2_Chapter_Two"><span>2</span></a>Chapter Two</h1>',
-        '<h2><a id="a_I_1_Interpretation_rules"><span>I.1</span></a>Interpretation rules</h2>',
-        '<h2 data-lo-style="Standard"><a id="a_2_2_Plain_outline"><span>2.2</span></a>Plain outline</h2>',
-        '<h2><a id="a__Range_Heading"><span/></a>Range Heading</h2>',
-        '<h1><a id="a_4_Tabinside"><span class="heading_numbering">4</span></a>Tab\tinside</h1>',
-        '<h1><a id="a_2_Fees1note_body"><span class="heading_numbering">2</span></a>Fees</h1>',
-    ))
+    xhtml = "".join(
+        (
+            '<h3><a id="a_1_0_1_Subsection_One"><span>1.0.1</span></a>Subsection One</h3>',
+            '<h2><a id="a__Section_Alpha"><span/></a>Section Alpha</h2>',
+            '<h1><a id="a_2_Chapter_Two"><span>2</span></a>Chapter Two</h1>',
+            '<h2><a id="a_I_1_Interpretation_rules"><span>I.1</span></a>Interpretation rules</h2>',
+            '<h2 data-lo-style="Standard"><a id="a_2_2_Plain_outline"><span>2.2</span></a>Plain outline</h2>',
+            '<h2><a id="a__Range_Heading"><span/></a>Range Heading</h2>',
+            '<h1><a id="a_4_Tabinside"><span class="heading_numbering">4</span></a>Tab\tinside</h1>',
+            '<h1><a id="a_2_Fees1note_body"><span class="heading_numbering">2</span></a>Fees</h1>',
+        )
+    )
     live = [
         HeadingLabel(3, "1.1.1", "Subsection One"),
         HeadingLabel(2, "", "Section Alpha"),
@@ -2300,45 +1757,21 @@ def test_relabel_export_heading_numbers_takes_live_labels():
 
 
 def test_relabel_export_heading_numbers_matches_non_ascii_visible_text():
-    from plugin.writer.xhtml_style_postprocess import (
-        HeadingLabel,
-        relabel_export_heading_numbers,
-    )
+    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
 
-    xhtml = (
-        '<h1 class="P1"><a id="a_2_________"><span>2</span></a>Введение</h1>'
-        '<h1 class="P1"><a id="a_3_________________"><span>3</span></a>Ελληνικά — τέλος</h1>'
-    )
-    live = [
-        HeadingLabel(1, "7", "Введение"),
-        HeadingLabel(1, "8", "Ελληνικά — τέλος"),
-    ]
+    xhtml = '<h1 class="P1"><a id="a_2_________"><span>2</span></a>Введение</h1><h1 class="P1"><a id="a_3_________________"><span>3</span></a>Ελληνικά — τέλος</h1>'
+    live = [HeadingLabel(1, "7", "Введение"), HeadingLabel(1, "8", "Ελληνικά — τέλος")]
     out = relabel_export_heading_numbers(xhtml, live)
-    assert out == (
-        '<h1 class="P1"><a id="a_7_________"><span>7</span></a>Введение</h1>'
-        '<h1 class="P1"><a id="a_8_________________"><span>8</span></a>Ελληνικά — τέλος</h1>'
-    )
+    assert out == ('<h1 class="P1"><a id="a_7_________"><span>7</span></a>Введение</h1><h1 class="P1"><a id="a_8_________________"><span>8</span></a>Ελληνικά — τέλος</h1>')
 
 
 def test_relabel_export_heading_numbers_never_shows_an_unmatched_number():
-    from plugin.writer.xhtml_style_postprocess import (
-        HeadingLabel,
-        relabel_export_heading_numbers,
-    )
+    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
 
     # Frame heading anchor with no live counterpart gets an empty span without shifting later headings;
     # a live tab-only heading is excluded without shifting.
-    xhtml = (
-        '<h1><a id="a_1_Frame_headingChapter_One"><span>1</span></a>'
-        '<span class="frame"><div><h2><a id="a_0_1_Frame_heading"><span>0.1</span></a>Frame heading</h2></div></span>'
-        'Chapter One</h1>'
-        '<h1><a id="a_4_After_Tab"><span>4</span></a>After Tab</h1>'
-    )
-    live = [
-        HeadingLabel(1, "1", "Chapter One"),
-        HeadingLabel(1, "8", "\t"),
-        HeadingLabel(1, "9", "After Tab"),
-    ]
+    xhtml = '<h1><a id="a_1_Frame_headingChapter_One"><span>1</span></a><span class="frame"><div><h2><a id="a_0_1_Frame_heading"><span>0.1</span></a>Frame heading</h2></div></span>Chapter One</h1><h1><a id="a_4_After_Tab"><span>4</span></a>After Tab</h1>'
+    live = [HeadingLabel(1, "1", "Chapter One"), HeadingLabel(1, "8", "\t"), HeadingLabel(1, "9", "After Tab")]
     out = relabel_export_heading_numbers(xhtml, live)
     assert '<a id="a_1_Frame_headingChapter_One"><span>1</span></a>' in out
     assert '<a id="a__Frame_heading"><span/></a>' in out
@@ -2346,40 +1779,17 @@ def test_relabel_export_heading_numbers_never_shows_an_unmatched_number():
 
     # A stray live heading matching no remaining anchor is skipped so later headings stay labelled,
     # and an unmatched live label is never placed on an unrelated anchor.
-    shifted_xhtml = (
-        '<h1><a id="a_1_Alpha"><span>1</span></a>Alpha</h1>'
-        '<h1><a id="a_2_Beta"><span>2</span></a>Beta</h1>'
-    )
-    resynced_out = relabel_export_heading_numbers(
-        shifted_xhtml,
-        [HeadingLabel(1, "99", "Ghost"), HeadingLabel(1, "1", "Alpha"), HeadingLabel(1, "2", "Beta")],
-    )
-    assert resynced_out == (
-        '<h1><a id="a_1_Alpha"><span>1</span></a>Alpha</h1>'
-        '<h1><a id="a_2_Beta"><span>2</span></a>Beta</h1>'
-    )
+    shifted_xhtml = '<h1><a id="a_1_Alpha"><span>1</span></a>Alpha</h1><h1><a id="a_2_Beta"><span>2</span></a>Beta</h1>'
+    resynced_out = relabel_export_heading_numbers(shifted_xhtml, [HeadingLabel(1, "99", "Ghost"), HeadingLabel(1, "1", "Alpha"), HeadingLabel(1, "2", "Beta")])
+    assert resynced_out == ('<h1><a id="a_1_Alpha"><span>1</span></a>Alpha</h1><h1><a id="a_2_Beta"><span>2</span></a>Beta</h1>')
     unmatched_out = relabel_export_heading_numbers(shifted_xhtml, [HeadingLabel(1, "99", "Ghost")])
-    assert unmatched_out == (
-        '<h1><a id="a__Alpha"><span/></a>Alpha</h1>'
-        '<h1><a id="a__Beta"><span/></a>Beta</h1>'
-    )
+    assert unmatched_out == ('<h1><a id="a__Alpha"><span/></a>Alpha</h1><h1><a id="a__Beta"><span/></a>Beta</h1>')
 
     # Look-ahead pauses when live[idx] matches a later anchor: a frame heading whose text
     # contains a later heading's word ("Heading" in "Frame heading") does not steal that label.
-    frame_collision_xhtml = (
-        '<h2><a id="a_0_1_Frame_heading"><span>0.1</span></a>Frame heading</h2>'
-        '<h2><a id="a_1_1_Section_Alpha"><span>1.1</span></a>Section Alpha</h2>'
-        '<h2><a id="a_1_2_Heading"><span>1.2</span></a>Heading</h2>'
-    )
-    frame_collision_out = relabel_export_heading_numbers(
-        frame_collision_xhtml,
-        [HeadingLabel(2, "1.1", "Section Alpha"), HeadingLabel(2, "1.2", "Heading")],
-    )
-    assert frame_collision_out == (
-        '<h2><a id="a__Frame_heading"><span/></a>Frame heading</h2>'
-        '<h2><a id="a_1_1_Section_Alpha"><span>1.1</span></a>Section Alpha</h2>'
-        '<h2><a id="a_1_2_Heading"><span>1.2</span></a>Heading</h2>'
-    )
+    frame_collision_xhtml = '<h2><a id="a_0_1_Frame_heading"><span>0.1</span></a>Frame heading</h2><h2><a id="a_1_1_Section_Alpha"><span>1.1</span></a>Section Alpha</h2><h2><a id="a_1_2_Heading"><span>1.2</span></a>Heading</h2>'
+    frame_collision_out = relabel_export_heading_numbers(frame_collision_xhtml, [HeadingLabel(2, "1.1", "Section Alpha"), HeadingLabel(2, "1.2", "Heading")])
+    assert frame_collision_out == ('<h2><a id="a__Frame_heading"><span/></a>Frame heading</h2><h2><a id="a_1_1_Section_Alpha"><span>1.1</span></a>Section Alpha</h2><h2><a id="a_1_2_Heading"><span>1.2</span></a>Heading</h2>')
 
     # A list-heading look-alike whose span text does not match the anchor id prefix stays untouched.
     lookalike = '<h1><a id="a_2__Services"><span class="T1">Services</span></a></h1>'
@@ -2387,75 +1797,46 @@ def test_relabel_export_heading_numbers_never_shows_an_unmatched_number():
 
     # A substring-only match yields to a later exact match at the same level
     # (e.g. a frame/footnote heading "Payment Terms Table" before body "Payment Terms").
-    substring_yield_xhtml = (
-        '<h2><a id="a_1_Payment_Terms_Table"><span>1</span></a>Payment Terms Table</h2>'
-        '<h2><a id="a_2_Payment_Terms"><span>2</span></a>Payment Terms</h2>'
-    )
-    substring_yield_out = relabel_export_heading_numbers(
-        substring_yield_xhtml,
-        [HeadingLabel(2, "1.2", "Payment Terms")],
-    )
-    assert substring_yield_out == (
-        '<h2><a id="a__Payment_Terms_Table"><span/></a>Payment Terms Table</h2>'
-        '<h2><a id="a_1_2_Payment_Terms"><span>1.2</span></a>Payment Terms</h2>'
-    )
+    substring_yield_xhtml = '<h2><a id="a_1_Payment_Terms_Table"><span>1</span></a>Payment Terms Table</h2><h2><a id="a_2_Payment_Terms"><span>2</span></a>Payment Terms</h2>'
+    substring_yield_out = relabel_export_heading_numbers(substring_yield_xhtml, [HeadingLabel(2, "1.2", "Payment Terms")])
+    assert substring_yield_out == ('<h2><a id="a__Payment_Terms_Table"><span/></a>Payment Terms Table</h2><h2><a id="a_1_2_Payment_Terms"><span>1.2</span></a>Payment Terms</h2>')
 
     # A stray containment-only live heading yields to a later exact live heading.
-    exact_live_out = relabel_export_heading_numbers(
-        '<h2><a id="a_1_Payment_Terms_Table"><span>1</span></a>Payment Terms Table</h2>',
-        [HeadingLabel(2, "1.1", "Payment Terms"), HeadingLabel(2, "1.2", "Payment Terms Table")],
-    )
-    assert exact_live_out == (
-        '<h2><a id="a_1_2_Payment_Terms_Table"><span>1.2</span></a>Payment Terms Table</h2>'
-    )
+    exact_live_out = relabel_export_heading_numbers('<h2><a id="a_1_Payment_Terms_Table"><span>1</span></a>Payment Terms Table</h2>', [HeadingLabel(2, "1.1", "Payment Terms"), HeadingLabel(2, "1.2", "Payment Terms Table")])
+    assert exact_live_out == ('<h2><a id="a_1_2_Payment_Terms_Table"><span>1.2</span></a>Payment Terms Table</h2>')
 
     # A body heading whose id fold includes an anchored non-heading frame still consumes
     # when a later duplicate-title heading is already backed by its own live entry.
-    duplicate_title_xhtml = (
-        '<h1><a id="a_1_NoteIntroduction"><span>1</span></a><span class="frame">Note</span>Introduction</h1>'
-        '<h1><a id="a_2_Introduction"><span>2</span></a>Introduction</h1>'
-    )
-    duplicate_title_out = relabel_export_heading_numbers(
-        duplicate_title_xhtml,
-        [HeadingLabel(1, "1", "Introduction"), HeadingLabel(1, "2", "Introduction")],
-    )
-    assert duplicate_title_out == (
-        '<h1><a id="a_1_NoteIntroduction"><span>1</span></a><span class="frame">Note</span>Introduction</h1>'
-        '<h1><a id="a_2_Introduction"><span>2</span></a>Introduction</h1>'
-    )
+    duplicate_title_xhtml = '<h1><a id="a_1_NoteIntroduction"><span>1</span></a><span class="frame">Note</span>Introduction</h1><h1><a id="a_2_Introduction"><span>2</span></a>Introduction</h1>'
+    duplicate_title_out = relabel_export_heading_numbers(duplicate_title_xhtml, [HeadingLabel(1, "1", "Introduction"), HeadingLabel(1, "2", "Introduction")])
+    assert duplicate_title_out == ('<h1><a id="a_1_NoteIntroduction"><span>1</span></a><span class="frame">Note</span>Introduction</h1><h1><a id="a_2_Introduction"><span>2</span></a>Introduction</h1>')
 
 
 def test_relabel_export_heading_numbers_list_style_headings():
-    from plugin.writer.html_import_prep import (
-        strip_export_heading_numbers,
-        strip_export_list_labels,
-    )
-    from plugin.writer.xhtml_style_postprocess import (
-        HeadingLabel,
-        relabel_export_heading_numbers,
-    )
+    from plugin.writer.html_import_prep import strip_export_heading_numbers, strip_export_list_labels
+    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
 
     # body.xsl:2636-2685 list-numbered headings carry a float label span before <a id="a_...">;
     # relabel rewrites both the float span and the anchor id, blanks unmatched frame headings,
     # keeps list and outline headings from cross-matching, and supports levels > 6.
     xhtml = (
-        '<ol><li>'
+        "<ol><li>"
         '<h1 class="P1" style="margin-left:0cm;">'
         '<span class="ListLabel_20_1" style="display:block;float:left;min-width:0cm;">Article I.</span>'
         '<a id="a_Article_I__Services">Services</a><span class="odfLiEnd"/>\xa0</h1>'
-        '<ol><li>'
+        "<ol><li>"
         '<h2 class="P2" style="margin-left:0cm;">'
         '<span class="ListLabel_20_2" style="display:block;float:left;min-width:0cm;">1.2</span>'
         '<a id="a_1_2_Meaning_of_terms">Meaning of terms</a><span class="odfLiEnd"/>\xa0</h2>'
-        '</li><li>'
+        "</li><li>"
         '<h2 class="P2" style="margin-left:0cm;">'
         '<span style="display:block;float:left;min-width:0cm;"><!-- \xa0 --></span>'
         '<a id="a__Empty_Filter_Label">Empty Filter Label</a><span class="odfLiEnd"/>\xa0</h2>'
-        '</li><li>'
+        "</li><li>"
         '<h2 class="P2" style="margin-left:0cm;">'
         '<span style="display:block;float:left;min-width:0cm;"> 1.</span>'
         '<a id="a__1__Leading_Space">Leading Space</a><span class="odfLiEnd"/>\xa0</h2>'
-        '</li></ol></li></ol>'
+        "</li></ol></li></ol>"
         '<h1><a id="a_9_Services"><span>9</span></a>Services</h1>'
         '<h1 class="P1" style="margin-left:0cm;">'
         '<span style="display:block;float:left;min-width:0cm;">1.</span>'
@@ -2497,10 +1878,7 @@ def test_relabel_export_heading_numbers_list_style_headings():
 
 def test_relabelled_read_strips_like_the_filter_read():
     from plugin.writer.html_import_prep import strip_export_heading_numbers
-    from plugin.writer.xhtml_style_postprocess import (
-        HeadingLabel,
-        relabel_export_heading_numbers,
-    )
+    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
 
     raw_numbered = '<h1><a id="a_1_Definitions"><span class="heading_numbering">1</span></a>Definitions</h1>'
     raw_empty = '<h1><a id="a__Definitions"><span/></a>Definitions</h1>'
@@ -2515,11 +1893,7 @@ def test_relabelled_read_strips_like_the_filter_read():
 
 
 def test_export_list_label_re_many_comments_does_not_hang():
-    from plugin.writer.xhtml_style_postprocess import (
-        EXPORT_LIST_HEADING_ANCHOR_RE,
-        EXPORT_LIST_LABEL_RE,
-        export_list_label_text,
-    )
+    from plugin.writer.xhtml_style_postprocess import EXPORT_LIST_HEADING_ANCHOR_RE, EXPORT_LIST_LABEL_RE, export_list_label_text
 
     span_prefix = '<span style="display:block;float:left;min-width:1cm">'
     unclosed = span_prefix + "<!--x-->" * 40 + "<b>"
@@ -2536,11 +1910,7 @@ def test_export_list_label_re_many_comments_does_not_hang():
 def test_html_passthrough_parser_preserves_bare_entity_text():
     from plugin.writer.xhtml_style_postprocess import HtmlPassthroughParser
 
-    for sample, expected in (
-        ("<p>AT&T\tInc.</p>", "AT&T\tInc."),
-        ("<p>AT&amp;T &amp &#65 &#65; &#x41 &#x41;</p>", "AT&amp;T &amp &#65 &#65; &#x41 &#x41;"),
-        ("<p>line1\nAT&T</p>\n<p>M&A &lt;B&gt;</p>", "line1\nAT&T\nM&A &lt;B&gt;"),
-    ):
+    for sample, expected in (("<p>AT&T\tInc.</p>", "AT&T\tInc."), ("<p>AT&amp;T &amp &#65 &#65; &#x41 &#x41;</p>", "AT&amp;T &amp &#65 &#65; &#x41 &#x41;"), ("<p>line1\nAT&T</p>\n<p>M&A &lt;B&gt;</p>", "line1\nAT&T\nM&A &lt;B&gt;")):
         parser = HtmlPassthroughParser()
         parser.feed(sample)
         parser.close()
@@ -2606,8 +1976,8 @@ def test_space_runs_tell_tabs_from_long_spaces():
 
     tab8 = "\xa0 " * 4
     raw = (
-        f"<html><body><p>Signed <span class=\"text-T1\">{tab8}</span>Date</p>"
-        f"<p>R&amp;D <span class=\"text-T1\">\xa0 {tab8}{tab8}</span>Lead</p>"
+        f'<html><body><p>Signed <span class="text-T1">{tab8}</span>Date</p>'
+        f'<p>R&amp;D <span class="text-T1">\xa0 {tab8}{tab8}</span>Lead</p>'
         f"<p>Amount {tab8}due</p>"
         f'<p>Seller <span class="text-T1">{tab8}</span> {tab8}Buyer</p>'
         f"<h1>{tab8}Indented</h1>"
@@ -2659,21 +2029,17 @@ def test_parse_fodt_text_fonts_escapes_attribute_quotes_and_keeps_single_quotes(
         '<style:style style:name="T1" style:family="text">'
         '<style:text-properties fo:font-family="A&quot;B&amp;C"/></style:style>'
         '<style:style style:name="T2" style:family="text">'
-        '<style:text-properties fo:font-family="\'Segoe UI Symbol\'"/></style:style>'
+        "<style:text-properties fo:font-family=\"'Segoe UI Symbol'\"/></style:style>"
         '<style:style style:name="T3" style:family="text">'
         '<style:text-properties style:font-name="Arial" fo:font-family="Arial"/></style:style>'
         "</office:automatic-styles>"
     )
     fonts = parse_fodt_text_fonts(fodt)
     assert fonts == {"T1": "font-family:A&quot;B&amp;C", "T2": "font-family:'Segoe UI Symbol'"}
-    raw = (
-        "<html><head><style>.text-T1{font-weight:bold;}</style></head><body>"
-        '<p class="paragraph-P1"><span class="text-T1">x</span><span class="text-T2">\u2610</span></p>'
-        "</body></html>"
-    )
+    raw = '<html><head><style>.text-T1{font-weight:bold;}</style></head><body><p class="paragraph-P1"><span class="text-T1">x</span><span class="text-T2">\u2610</span></p></body></html>'
     out = xhtml_to_semantic_html(raw, text_fonts=fonts)
     assert '<span style="font-weight:bold; font-family:A&quot;B&amp;C">x</span>' in out
-    assert '<span style="font-family:\'Segoe UI Symbol\'">\u2610</span>' in out
+    assert "<span style=\"font-family:'Segoe UI Symbol'\">\u2610</span>" in out
 
 
 def test_blank_paragraph_without_the_export_filler_gets_one():
@@ -2694,10 +2060,7 @@ def test_table_cell_paragraph_shows_the_text_formatting_set_on_it():
         ' fo:color="#ffffff" style:font-name="Arial1" fo:font-weight="bold"/></style:style></office:automatic-styles>'
     )
     parents, overrides = parse_fodt_autostyles(fodt)
-    raw = (
-        '<html><body><p class="paragraph-P1">Body</p><table><tr><td><p class="paragraph-P1">Order</p>'
-        '<ul><li><p class="P1" style="margin-left:1cm;">Item</p></li></ul></td></tr></table></body></html>'
-    )
+    raw = '<html><body><p class="paragraph-P1">Body</p><table><tr><td><p class="paragraph-P1">Order</p><ul><li><p class="P1" style="margin-left:1cm;">Item</p></li></ul></td></tr></table></body></html>'
     out = xhtml_to_semantic_html(raw, parents, overrides, paragraph_styles=["Standard"])
     css = "font-family:Arial; font-weight:bold; color:#ffffff"
     assert f'data-lo-para="text-align:center; {css}">Body</p>' in out

@@ -23,10 +23,7 @@ def _restore_drain_idle_callbacks():
         yield
     finally:
         with guard._drain_lock:
-            guard._drain_idle_callbacks[:] = [
-                cb for cb in guard._drain_idle_callbacks
-                if cb in saved or getattr(cb, "__module__", None) != "plugin.chatbot.selection"
-            ]
+            guard._drain_idle_callbacks[:] = [cb for cb in guard._drain_idle_callbacks if cb in saved or getattr(cb, "__module__", None) != "plugin.chatbot.selection"]
 
 
 def _model_for_data(data):
@@ -67,9 +64,7 @@ def test_calc_extend_streams_each_non_empty_cell():
         apply_chunk_fn("+2", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     assert stream_calls == [("=1+1", "extend system", 50)]
@@ -89,12 +84,14 @@ def test_calc_edit_skips_empty_cells():
         apply_chunk_fn("Edited", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     assert len(stream_calls) == 1
@@ -114,13 +111,15 @@ def test_calc_edit_uses_extra_prompt_and_restores_original_on_error():
         apply_chunk_fn("world", False)
         on_error_fn(error)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.calc.editselection.msgbox") as msgbox,
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     assert stream_calls[0][1] == "extra system"
@@ -140,9 +139,7 @@ def test_calc_extend_text_cell():
         apply_chunk_fn(" world", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     cell = sheet.getCellByPosition(0, 0)
@@ -160,12 +157,14 @@ def test_calc_edit_text_cell_with_formula_looking_output():
         apply_chunk_fn("=2", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     cell = sheet.getCellByPosition(0, 0)
@@ -186,12 +185,14 @@ def test_calc_edit_formula_cell_is_left_unchanged():
     formula_cell = sheet.getCellByPosition(0, 0)
     formula_cell.getType = MagicMock(return_value=FORMULA)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     assert formula_cell.getFormula() == "=1+1"
@@ -209,12 +210,14 @@ def test_calc_edit_number_cell_stays_numeric():
         apply_chunk_fn("43", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     cell = sheet.getCellByPosition(0, 0)
@@ -232,13 +235,15 @@ def test_calc_edit_text_cell_restores_original_on_error():
         apply_chunk_fn("x", False)
         on_error_fn(RuntimeError("provider failed"))
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.msgbox"), \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.calc.editselection.msgbox"),
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
 
     cell = sheet.getCellByPosition(0, 0)
@@ -252,10 +257,7 @@ def test_calc_edit_selection_caps_at_max_cells():
     rows = tuple(("x",) for _ in range(251))
     model, sheet = _model_for_data(rows)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.stream_completion_tasks", new=MagicMock()) as run, \
-         patch("plugin.calc.editselection.msgbox") as msgbox:
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.stream_completion_tasks", new=MagicMock()) as run, patch("plugin.calc.editselection.msgbox") as msgbox:
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     assert len(run.call_args.args[2]) == 250
@@ -268,9 +270,7 @@ def test_calc_empty_selection_shows_message():
 
     model, sheet = _model_for_data((("", ""),))
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.calc.editselection.stream_completion_tasks") as run:
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.msgbox") as msgbox, patch("plugin.calc.editselection.stream_completion_tasks") as run:
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     msgbox.assert_called_once()
@@ -283,9 +283,7 @@ def test_calc_selection_outside_used_area_shows_message():
     model, sheet = _model_for_data((("x",),))
     model.CurrentController.Selection = sheet.getCellRangeByPosition(5, 5, 5, 5)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.calc.editselection.stream_completion_tasks") as run:
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.msgbox") as msgbox, patch("plugin.calc.editselection.stream_completion_tasks") as run:
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     msgbox.assert_called_once()
@@ -298,17 +296,8 @@ def test_calc_edit_outside_used_area_with_whole_document_edits_used_range():
     model, sheet = _model_for_data((("hello",),))
     model.CurrentController.Selection = sheet.getCellRangeByPosition(5, 5, 5, 5)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.stream_completion_tasks", new=MagicMock()) as run, \
-         patch("plugin.calc.editselection.msgbox") as msgbox:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            allow_whole_document=True,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.stream_completion_tasks", new=MagicMock()) as run, patch("plugin.calc.editselection.msgbox") as msgbox:
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", allow_whole_document=True)
 
     msgbox.assert_not_called()
     tasks = run.call_args.args[2]
@@ -322,15 +311,8 @@ def test_calc_extend_ignores_whole_document_flag_outside_used_area():
     model, sheet = _model_for_data((("hello",),))
     model.CurrentController.Selection = sheet.getCellRangeByPosition(5, 5, 5, 5)
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.calc.editselection.stream_completion_tasks") as run:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=False,
-            allow_whole_document=True,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.msgbox") as msgbox, patch("plugin.calc.editselection.stream_completion_tasks") as run:
+        do_calc_extend_edit(MagicMock(), model, is_edit=False, allow_whole_document=True)
 
     msgbox.assert_called_once()
     run.assert_not_called()
@@ -343,18 +325,8 @@ def test_calc_edit_blank_cell_in_used_area_does_not_whole_sheet_jump():
     model.CurrentController.Selection = sheet.getCellRangeByPosition(1, 0, 1, 0)
     sidebar_lines: list[str] = []
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.stream_completion_tasks") as run, \
-         patch("plugin.calc.editselection.msgbox") as msgbox:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar_lines.append,
-            allow_whole_document=True,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.stream_completion_tasks") as run, patch("plugin.calc.editselection.msgbox") as msgbox:
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar_lines.append, allow_whole_document=True)
 
     assert len(sidebar_lines) == 1
     msgbox.assert_not_called()
@@ -408,6 +380,7 @@ def _attach_undo(doc, events: list) -> _UndoManager:
 
 def _pump_idle() -> None:
     from plugin.framework.async_drain_guard import _notify_drain_idle
+
     for _pass in range(6):
         _notify_drain_idle()
 
@@ -424,10 +397,12 @@ def test_calc_extend_multi_cell_is_one_undo_context():
         apply_chunk_fn("+2", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
         _pump_idle()
 
@@ -460,14 +435,16 @@ def test_calc_edit_error_closes_undo_after_cell_restore():
         else:
             pytest.fail("third stream should not start")
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.chatbot.selection.input_box", new=input_box), \
-         patch("plugin.chatbot.selection.save"), \
-         patch("plugin.chatbot.selection.update_lru_history"), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.calc.editselection.msgbox") as msgbox,
+        patch("plugin.chatbot.selection.input_box", new=input_box),
+        patch("plugin.chatbot.selection.save"),
+        patch("plugin.chatbot.selection.update_lru_history"),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()),
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
         _pump_idle()
 
@@ -493,9 +470,7 @@ def test_calc_edit_skips_formula_cells():
         apply_chunk_fn("Edited note", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
         do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread")
 
     assert len(stream_calls) == 1
@@ -511,16 +486,8 @@ def test_calc_slash_preset_formula_only_notifies_sidebar():
     sheet.getCellByPosition(0, 0).getType = MagicMock(return_value=FORMULA)
     sidebar_lines: list[str] = []
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.msgbox") as msgbox:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="tone casual",
-            sidebar_notify=sidebar_lines.append,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.msgbox") as msgbox:
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="tone casual", sidebar_notify=sidebar_lines.append)
 
     assert sidebar_lines == ["Formula cells are skipped."]
     msgbox.assert_not_called()
@@ -535,9 +502,7 @@ def test_calc_edit_strips_echoed_scaffolding_from_cell():
         apply_chunk_fn("Fixed line\nEND OF DOCUMENT", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
         do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread")
 
     assert sheet.getCellByPosition(0, 0).getString() == "Fixed line"
@@ -549,30 +514,13 @@ def test_calc_preset_length_empty_notifies_sidebar():
     model, sheet = _model_for_data((("hello wrld",),))
     sidebar_lines: list[str] = []
 
-    def fake_stream_completion_tasks(
-        ctx,
-        client,
-        tasks,
-        prepare_task,
-        on_finished,
-        *,
-        completion_out=None,
-        **_unused,
-    ):
+    def fake_stream_completion_tasks(ctx, client, tasks, prepare_task, on_finished, *, completion_out=None, **_unused):
         assert completion_out is not None
         completion_out["finish_reason"] = "length"
         on_finished()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.stream_completion_tasks", side_effect=fake_stream_completion_tasks):
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="expand",
-            sidebar_notify=sidebar_lines.append,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.stream_completion_tasks", side_effect=fake_stream_completion_tasks):
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="expand", sidebar_notify=sidebar_lines.append)
 
     assert sidebar_lines
     assert "tokens" in sidebar_lines[0].lower()
@@ -585,16 +533,8 @@ def test_calc_slash_preset_empty_selection_notifies_sidebar():
     model, _sheet = _model_for_data((("",),))
     sidebar_lines: list[str] = []
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.msgbox") as msgbox:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar_lines.append,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.msgbox") as msgbox:
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar_lines.append)
 
     assert len(sidebar_lines) == 1
     msgbox.assert_not_called()
@@ -606,30 +546,13 @@ def test_calc_preset_stop_empty_notifies_sidebar():
     model, sheet = _model_for_data((("hello wrld",),))
     sidebar_lines: list[str] = []
 
-    def fake_stream_completion_tasks(
-        ctx,
-        client,
-        tasks,
-        prepare_task,
-        on_finished,
-        *,
-        completion_out=None,
-        **_unused,
-    ):
+    def fake_stream_completion_tasks(ctx, client, tasks, prepare_task, on_finished, *, completion_out=None, **_unused):
         assert completion_out is not None
         completion_out["finish_reason"] = "stop"
         on_finished()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.stream_completion_tasks", side_effect=fake_stream_completion_tasks):
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar_lines.append,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.create_validated_client", return_value=object()), patch("plugin.calc.editselection.stream_completion_tasks", side_effect=fake_stream_completion_tasks):
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar_lines.append)
 
     assert sidebar_lines
     assert sheet.getCellByPosition(0, 0).getString() == "hello wrld"
@@ -642,17 +565,8 @@ def test_calc_slash_selection_outside_used_area_notifies_sidebar():
     model.CurrentController.Selection = sheet.getCellRangeByPosition(5, 5, 5, 5)
     sidebar_lines: list[str] = []
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.msgbox") as msgbox, \
-         patch("plugin.calc.editselection.stream_completion_tasks") as run:
-        do_calc_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar_lines.append,
-            allow_whole_document=False,
-        )
+    with patch("plugin.calc.editselection.get_config", side_effect=_config), patch("plugin.calc.editselection.msgbox") as msgbox, patch("plugin.calc.editselection.stream_completion_tasks") as run:
+        do_calc_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar_lines.append, allow_whole_document=False)
 
     assert len(sidebar_lines) == 1
     msgbox.assert_not_called()
@@ -668,10 +582,12 @@ def test_calc_extend_translates_formula_via_to_api():
         apply_chunk_fn(",B1)", False)
         on_done_fn()
 
-    with patch("plugin.calc.editselection.get_config", side_effect=_config), \
-         patch("plugin.calc.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.calc.editselection.to_api", return_value="=SUM(A1;B1)") as mock_to_api, \
-         patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream):
+    with (
+        patch("plugin.calc.editselection.get_config", side_effect=_config),
+        patch("plugin.calc.editselection.create_validated_client", return_value=object()),
+        patch("plugin.calc.editselection.to_api", return_value="=SUM(A1;B1)") as mock_to_api,
+        patch("plugin.chatbot.selection.run_stream_completion_async", side_effect=fake_run_stream),
+    ):
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
 
     mock_to_api.assert_called_once()

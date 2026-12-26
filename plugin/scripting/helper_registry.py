@@ -18,12 +18,12 @@ class HelperSpec:
     domain: str
     name: str
     description: str
-    defaults: tuple[tuple[str, Any], ...]   # template literals; () if none
+    defaults: tuple[tuple[str, Any], ...]  # template literals; () if none
     bind: HelperBind
     allow: tuple[str, ...] = ()
-    reject_unknown: bool = False             # True only for the three optimize helpers
-    required_truthy: tuple[str, ...] = ()    # falsy params.get → MISSING_PARAM
-    required_present: tuple[str, ...] = ()   # "name" not in params → MISSING_PARAM
+    reject_unknown: bool = False  # True only for the three optimize helpers
+    required_truthy: tuple[str, ...] = ()  # falsy params.get → MISSING_PARAM
+    required_present: tuple[str, ...] = ()  # "name" not in params → MISSING_PARAM
     required_message: str = ""
     forbid: tuple[tuple[str, str, str], ...] = ()  # (key, code, message)
     ship: bool = True
@@ -32,62 +32,13 @@ class HelperSpec:
 
 _SPECS: tuple[HelperSpec, ...] = (
     # --- Analysis ---
-    HelperSpec(
-        domain="analysis",
-        name="describe_data",
-        description="Extended EDA and column quality summary",
-        defaults=(),
-        bind="present",
-        allow=("include_outliers", "max_cols"),
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="kpi_summary",
-        description="Mean/min/max/sum for selected numeric columns",
-        defaults=(("metrics", ["Column1"]),),
-        bind="present",
-        allow=("metrics", "agg"),
-        required_truthy=("metrics",),
-        required_message="kpi_summary requires params.metrics",
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="detect_outliers",
-        description="Flag outlier rows (IQR, z-score, or isolation forest)",
-        defaults=(),
-        bind="present",
-        allow=("columns", "method", "threshold"),
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="quick_stats",
-        description="Compact metric card for numeric columns",
-        defaults=(),
-        bind="present",
-        allow=("numeric_columns",),
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="format_currency",
-        description="Format values as currency strings",
-        defaults=(("symbol", "$"), ("decimals", 2)),
-        bind="format",
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="format_percent",
-        description="Format values as percentage strings",
-        defaults=(("decimals", 1),),
-        bind="format",
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="clean_and_prepare",
-        description="Light dedupe and imputation",
-        defaults=(),
-        bind="present",
-        allow=("drop_duplicates", "fill_numeric", "fill_categorical"),
-    ),
+    HelperSpec(domain="analysis", name="describe_data", description="Extended EDA and column quality summary", defaults=(), bind="present", allow=("include_outliers", "max_cols")),
+    HelperSpec(domain="analysis", name="kpi_summary", description="Mean/min/max/sum for selected numeric columns", defaults=(("metrics", ["Column1"]),), bind="present", allow=("metrics", "agg"), required_truthy=("metrics",), required_message="kpi_summary requires params.metrics"),
+    HelperSpec(domain="analysis", name="detect_outliers", description="Flag outlier rows (IQR, z-score, or isolation forest)", defaults=(), bind="present", allow=("columns", "method", "threshold")),
+    HelperSpec(domain="analysis", name="quick_stats", description="Compact metric card for numeric columns", defaults=(), bind="present", allow=("numeric_columns",)),
+    HelperSpec(domain="analysis", name="format_currency", description="Format values as currency strings", defaults=(("symbol", "$"), ("decimals", 2)), bind="format"),
+    HelperSpec(domain="analysis", name="format_percent", description="Format values as percentage strings", defaults=(("decimals", 1),), bind="format"),
+    HelperSpec(domain="analysis", name="clean_and_prepare", description="Light dedupe and imputation", defaults=(), bind="present", allow=("drop_duplicates", "fill_numeric", "fill_categorical")),
     HelperSpec(
         domain="analysis",
         name="pivot_aggregate",
@@ -99,14 +50,7 @@ _SPECS: tuple[HelperSpec, ...] = (
         required_message="pivot_aggregate requires params.index and params.values",
     ),
     HelperSpec(
-        domain="analysis",
-        name="group_summary",
-        description="Group-by aggregates",
-        defaults=(("by", "Region"), ("metrics", ["Sales"])),
-        bind="present",
-        allow=("by", "metrics", "aggfunc"),
-        required_truthy=("by", "metrics"),
-        required_message="group_summary requires params.by and params.metrics",
+        domain="analysis", name="group_summary", description="Group-by aggregates", defaults=(("by", "Region"), ("metrics", ["Sales"])), bind="present", allow=("by", "metrics", "aggfunc"), required_truthy=("by", "metrics"), required_message="group_summary requires params.by and params.metrics"
     ),
     HelperSpec(
         domain="analysis",
@@ -118,14 +62,7 @@ _SPECS: tuple[HelperSpec, ...] = (
         required_truthy=("date_col", "value_col"),
         required_message="compare_periods requires params.date_col and params.value_col",
     ),
-    HelperSpec(
-        domain="analysis",
-        name="correlation_matrix",
-        description="Pairwise correlations and top pairs",
-        defaults=(),
-        bind="present",
-        allow=("method", "min_abs"),
-    ),
+    HelperSpec(domain="analysis", name="correlation_matrix", description="Pairwise correlations and top pairs", defaults=(), bind="present", allow=("method", "min_abs")),
     HelperSpec(
         domain="analysis",
         name="run_regression",
@@ -136,23 +73,8 @@ _SPECS: tuple[HelperSpec, ...] = (
         required_truthy=("target",),
         required_message="run_regression requires params.target",
     ),
-    HelperSpec(
-        domain="analysis",
-        name="cluster_numeric",
-        description="KMeans on standardized numeric columns, with a row-to-cluster table",
-        defaults=(),
-        bind="present",
-        allow=("columns", "n_clusters", "method", "scale"),
-    ),
-    HelperSpec(
-        domain="analysis",
-        name="monte_carlo",
-        description="Order-shuffle simulation: bust and goal from the cumulative path",
-        defaults=(),
-        bind="present",
-        allow=("sims", "bust", "goal"),
-    ),
-
+    HelperSpec(domain="analysis", name="cluster_numeric", description="KMeans on standardized numeric columns, with a row-to-cluster table", defaults=(), bind="present", allow=("columns", "n_clusters", "method", "scale")),
+    HelperSpec(domain="analysis", name="monte_carlo", description="Order-shuffle simulation: bust and goal from the cumulative path", defaults=(), bind="present", allow=("sims", "bust", "goal")),
     # --- Forecast ---
     HelperSpec(
         domain="forecast",
@@ -178,33 +100,17 @@ _SPECS: tuple[HelperSpec, ...] = (
         defaults=(("date_col", "Date"), ("value_col", "Value"), ("model", "additive"), ("period", None)),
         bind="present",
         allow=("date_col", "value_col", "model", "period"),
-        param_help=(
-            "date_col (default Date) and value_col (default Value) must be different columns, "
-            "model (additive or multiplicative; default additive), period (optional int greater than 1; "
-            "inferred from the dates when omitted)."
-        ),
+        param_help=("date_col (default Date) and value_col (default Value) must be different columns, model (additive or multiplicative; default additive), period (optional int greater than 1; inferred from the dates when omitted)."),
     ),
     HelperSpec(
         domain="forecast",
         name="anomaly_detection_time_series",
         description="Flag temporal outliers via STL residuals and robust z-scores",
-        defaults=(
-            ("date_col", "Date"),
-            ("value_col", "Value"),
-            ("period", None),
-            ("method", "stl_residual"),
-            ("threshold", 3.0),
-            ("include_all", False),
-        ),
+        defaults=(("date_col", "Date"), ("value_col", "Value"), ("period", None), ("method", "stl_residual"), ("threshold", 3.0), ("include_all", False)),
         bind="present",
         allow=("date_col", "value_col", "period", "method", "threshold", "include_all"),
-        param_help=(
-            "date_col (default Date) and value_col (default Value) must be different columns, "
-            "period (optional int greater than 1), method (stl_residual only), threshold (number greater "
-            "than 0, default 3), include_all (bool, default false)."
-        ),
+        param_help=("date_col (default Date) and value_col (default Value) must be different columns, period (optional int greater than 1), method (stl_residual only), threshold (number greater than 0, default 3), include_all (bool, default false)."),
     ),
-
     # --- Optimize ---
     HelperSpec(
         domain="optimize",
@@ -260,68 +166,15 @@ _SPECS: tuple[HelperSpec, ...] = (
             "counts columns left over when there are more columns than rows. There is no maximize mode."
         ),
     ),
-
     # --- Quant ---
-    HelperSpec(
-        domain="quant",
-        name="fetch_historical_data",
-        description="Fetch historical prices via yfinance",
-        defaults=(
-            ("tickers", "AAPL"),
-            ("start_date", "2023-01-01"),
-            ("end_date", "2024-01-01"),
-            ("interval", "1d"),
-        ),
-        bind="params",
-    ),
-    HelperSpec(
-        domain="quant",
-        name="technical_analysis",
-        description="Calculate MACD, RSI, and Bollinger Bands",
-        defaults=(("indicators", ["macd", "rsi", "bbands"]),),
-        bind="params",
-    ),
-    HelperSpec(
-        domain="quant",
-        name="portfolio_tearsheet",
-        description="Generate performance metrics from a returns sheet via quantstats",
-        defaults=(),
-        bind="params",
-    ),
-    HelperSpec(
-        domain="quant",
-        name="efficient_frontier",
-        description="Optimize weights from a returns sheet via PyPortfolioOpt",
-        defaults=(),
-        bind="params",
-    ),
-
+    HelperSpec(domain="quant", name="fetch_historical_data", description="Fetch historical prices via yfinance", defaults=(("tickers", "AAPL"), ("start_date", "2023-01-01"), ("end_date", "2024-01-01"), ("interval", "1d")), bind="params"),
+    HelperSpec(domain="quant", name="technical_analysis", description="Calculate MACD, RSI, and Bollinger Bands", defaults=(("indicators", ["macd", "rsi", "bbands"]),), bind="params"),
+    HelperSpec(domain="quant", name="portfolio_tearsheet", description="Generate performance metrics from a returns sheet via quantstats", defaults=(), bind="params"),
+    HelperSpec(domain="quant", name="efficient_frontier", description="Optimize weights from a returns sheet via PyPortfolioOpt", defaults=(), bind="params"),
     # --- Viz ---
-    HelperSpec(
-        domain="viz",
-        name="quick_plot",
-        description="Auto line/bar chart of one numeric column in the data range.",
-        defaults=(),
-        bind="present",
-        allow=("x_col", "y_col"),
-        forbid=(("y_cols", "INVALID_PARAM", "quick_plot takes y_col, not y_cols"),),
-    ),
-    HelperSpec(
-        domain="viz",
-        name="plot_data",
-        description="Plot Data",
-        defaults=(),
-        bind="spec",
-        ship=False,
-    ),
-    HelperSpec(
-        domain="viz",
-        name="correlation_heatmap",
-        description="Heatmap of pairwise correlations (matplotlib/seaborn).",
-        defaults=(("method", "pearson"),),
-        bind="present",
-        allow=("method",),
-    ),
+    HelperSpec(domain="viz", name="quick_plot", description="Auto line/bar chart of one numeric column in the data range.", defaults=(), bind="present", allow=("x_col", "y_col"), forbid=(("y_cols", "INVALID_PARAM", "quick_plot takes y_col, not y_cols"),)),
+    HelperSpec(domain="viz", name="plot_data", description="Plot Data", defaults=(), bind="spec", ship=False),
+    HelperSpec(domain="viz", name="correlation_heatmap", description="Heatmap of pairwise correlations (matplotlib/seaborn).", defaults=(("method", "pearson"),), bind="present", allow=("method",)),
     HelperSpec(
         domain="viz",
         name="time_series_plot",
@@ -331,135 +184,26 @@ _SPECS: tuple[HelperSpec, ...] = (
         required_truthy=("date_col", "value_col"),
         required_message="time_series_plot requires params.date_col and params.value_col",
     ),
-
     # --- Symbolic ---
-    HelperSpec(
-        domain="symbolic",
-        name="solve_equation",
-        description="Solve an equation for a variable (use = or expression equal to zero).",
-        defaults=(("equation", "x**2 - 4"), ("variable", "x")),
-        bind="symbolic",
-    ),
-    HelperSpec(
-        domain="symbolic",
-        name="symbolic_simplify",
-        description="Simplify a symbolic expression.",
-        defaults=(("expression", "(x + 1)**2 - x**2 - 2*x"),),
-        bind="symbolic",
-    ),
-    HelperSpec(
-        domain="symbolic",
-        name="integrate",
-        description="Integrate an expression (add lower/upper for definite integrals).",
-        defaults=(("expression", "sin(x)"), ("variable", "x")),
-        bind="symbolic",
-    ),
-    HelperSpec(
-        domain="symbolic",
-        name="differentiate",
-        description="Differentiate an expression with respect to a variable (default x).",
-        defaults=(("expression", "x**2"), ("variable", "x")),
-        bind="symbolic",
-    ),
-    HelperSpec(
-        domain="symbolic",
-        name="latex_to_math_object",
-        description="Latex To Math Object",
-        defaults=(),
-        bind="symbolic",
-        ship=False,
-    ),
-
+    HelperSpec(domain="symbolic", name="solve_equation", description="Solve an equation for a variable (use = or expression equal to zero).", defaults=(("equation", "x**2 - 4"), ("variable", "x")), bind="symbolic"),
+    HelperSpec(domain="symbolic", name="symbolic_simplify", description="Simplify a symbolic expression.", defaults=(("expression", "(x + 1)**2 - x**2 - 2*x"),), bind="symbolic"),
+    HelperSpec(domain="symbolic", name="integrate", description="Integrate an expression (add lower/upper for definite integrals).", defaults=(("expression", "sin(x)"), ("variable", "x")), bind="symbolic"),
+    HelperSpec(domain="symbolic", name="differentiate", description="Differentiate an expression with respect to a variable (default x).", defaults=(("expression", "x**2"), ("variable", "x")), bind="symbolic"),
+    HelperSpec(domain="symbolic", name="latex_to_math_object", description="Latex To Math Object", defaults=(), bind="symbolic", ship=False),
     # --- Units ---
-    HelperSpec(
-        domain="units",
-        name="convert_quantity",
-        description="Convert a numeric value between units.",
-        defaults=(("value", "data"), ("from", "m/s"), ("to", "km/h")),
-        bind="units",
-    ),
-    HelperSpec(
-        domain="units",
-        name="parse_quantity",
-        description="Parse a quantity string (e.g. '10 m/s') into magnitude and units.",
-        defaults=(("quantity", "data"),),
-        bind="units",
-    ),
-    HelperSpec(
-        domain="units",
-        name="format_quantity",
-        description="Format a magnitude and unit string for display.",
-        defaults=(),
-        bind="units",
-        ship=False,
-    ),
-    HelperSpec(
-        domain="units",
-        name="check_dimensionality",
-        description="Check whether two quantities or units are dimensionally compatible.",
-        defaults=(("quantity_a", "10 m/s"), ("quantity_b", "5 km/h")),
-        bind="units",
-    ),
-
+    HelperSpec(domain="units", name="convert_quantity", description="Convert a numeric value between units.", defaults=(("value", "data"), ("from", "m/s"), ("to", "km/h")), bind="units"),
+    HelperSpec(domain="units", name="parse_quantity", description="Parse a quantity string (e.g. '10 m/s') into magnitude and units.", defaults=(("quantity", "data"),), bind="units"),
+    HelperSpec(domain="units", name="format_quantity", description="Format a magnitude and unit string for display.", defaults=(), bind="units", ship=False),
+    HelperSpec(domain="units", name="check_dimensionality", description="Check whether two quantities or units are dimensionally compatible.", defaults=(("quantity_a", "10 m/s"), ("quantity_b", "5 km/h")), bind="units"),
     # --- Text ---
-    HelperSpec(
-        domain="text",
-        name="full",
-        description="Full spaCy + textdescriptives analysis (readability, entities, key phrases)",
-        defaults=(),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="readability",
-        description="Readability scores and descriptive stats via textdescriptives",
-        defaults=(),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="entities",
-        description="Named entity recognition (multilingual NER)",
-        defaults=(),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="key_phrases",
-        description="Key phrases via noun chunks (lemmatized)",
-        defaults=(),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="topics",
-        description="Topic modeling (NMF + TF-IDF). Best results when whole document yields section list.",
-        defaults=(("n_topics", 4),),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="sentiment",
-        description="transformers + multilingual model (XLM-RoBERTa default) sentiment (score + label). Best with whole document for per-section results. Override model via JSON config.",
-        defaults=(),
-        bind="text",
-    ),
-    HelperSpec(
-        domain="text",
-        name="diagnostics",
-        description="Diagnostics",
-        defaults=(),
-        bind="text",
-        ship=False,
-    ),
-    HelperSpec(
-        domain="text",
-        name="check",
-        description="Check",
-        defaults=(),
-        bind="text",
-        ship=False,
-    ),
+    HelperSpec(domain="text", name="full", description="Full spaCy + textdescriptives analysis (readability, entities, key phrases)", defaults=(), bind="text"),
+    HelperSpec(domain="text", name="readability", description="Readability scores and descriptive stats via textdescriptives", defaults=(), bind="text"),
+    HelperSpec(domain="text", name="entities", description="Named entity recognition (multilingual NER)", defaults=(), bind="text"),
+    HelperSpec(domain="text", name="key_phrases", description="Key phrases via noun chunks (lemmatized)", defaults=(), bind="text"),
+    HelperSpec(domain="text", name="topics", description="Topic modeling (NMF + TF-IDF). Best results when whole document yields section list.", defaults=(("n_topics", 4),), bind="text"),
+    HelperSpec(domain="text", name="sentiment", description="transformers + multilingual model (XLM-RoBERTa default) sentiment (score + label). Best with whole document for per-section results. Override model via JSON config.", defaults=(), bind="text"),
+    HelperSpec(domain="text", name="diagnostics", description="Diagnostics", defaults=(), bind="text", ship=False),
+    HelperSpec(domain="text", name="check", description="Check", defaults=(), bind="text", ship=False),
 )
 
 _SPECS_BY_DOMAIN: dict[str, tuple[HelperSpec, ...]] = {}
@@ -493,6 +237,7 @@ def get_spec(domain: str, name: str) -> HelperSpec | None:
 
 def helper(domain: str, name: str | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator to register a venv implementation callable for *(domain, name)*."""
+
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         target_name = name if name is not None else getattr(fn, "__name__", "")
         _BOUND[(domain, target_name)] = fn

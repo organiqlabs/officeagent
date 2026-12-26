@@ -12,6 +12,7 @@ Reads only the eval-2 results file — no OpenRouter, no merge into
 Heatmap / coverage stay HAPPY / NOT_HAPPY. Rank hard (HAPPY) → oracle
 partial → C²/$ among successes. Missing cost or partial stays empty.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,10 +48,7 @@ COVERAGE_NAME = "eval2-coverage.svg"
 COST_NAME = "eval2-cost.svg"
 PARTIAL_NAME = "eval2-partial.svg"
 
-FOOTNOTE = (
-    "Headed sibling of the string pack (hard / partial / cost). "
-    "Empty = no in-repo stamp. Do not merge into hard_pass_rate JSON."
-)
+FOOTNOTE = "Headed sibling of the string pack (hard / partial / cost). Empty = no in-repo stamp. Do not merge into hard_pass_rate JSON."
 
 
 class Eval2ResultsError(ValueError):
@@ -142,11 +140,7 @@ class Eval2Board:
 
     def scored_count(self, model: str) -> int:
         # BLOCKED is infra, not a headed score.
-        return sum(
-            1
-            for row in self.results
-            if row.model == model and row.product_bar in {"HAPPY", "NOT_HAPPY"}
-        )
+        return sum(1 for row in self.results if row.model == model and row.product_bar in {"HAPPY", "NOT_HAPPY"})
 
     def happy_count(self, model: str) -> int:
         return sum(1 for row in self.results if row.model == model and row.product_bar == "HAPPY")
@@ -228,11 +222,7 @@ def _optional_unit_interval(row: Mapping[str, Any], key: str) -> float | None:
     return value
 
 
-def compute_intelligence_per_dollar(
-    product_bar: str | None,
-    total_cost_usd: float | None,
-    partial_score: float | None = None,
-) -> float | None:
+def compute_intelligence_per_dollar(product_bar: str | None, total_cost_usd: float | None, partial_score: float | None = None) -> float | None:
     """C²/$ among headed successes: partial² / USD.
 
     Same shape as the string-pack Value (metric² / avg $/task). Omit when
@@ -245,11 +235,7 @@ def compute_intelligence_per_dollar(
     return (partial_score**2) / total_cost_usd
 
 
-def compute_partial_score(
-    oracle_passed: bool | None,
-    oracle_failure_count: int | None,
-    oracle_check_count: int | None,
-) -> float | None:
+def compute_partial_score(oracle_passed: bool | None, oracle_failure_count: int | None, oracle_check_count: int | None) -> float | None:
     """Oracle quality in [0, 1]. None when the ratio cannot be formed honestly.
 
     ``1`` when the fail-closed oracle passed. Otherwise
@@ -258,11 +244,7 @@ def compute_partial_score(
     """
     if oracle_passed is True:
         return 1.0
-    if (
-        oracle_failure_count is None
-        or oracle_check_count is None
-        or oracle_check_count <= 0
-    ):
+    if oracle_failure_count is None or oracle_check_count is None or oracle_check_count <= 0:
         return None
     return max(0.0, min(1.0, 1.0 - (oracle_failure_count / oracle_check_count)))
 
@@ -303,13 +285,7 @@ def _parse_task(raw: object, *, seen_ids: set[str], seen_slots: set[int]) -> Eva
     status = _require_str(raw, "status", ctx=f"task {task_id}")
     if status not in TASK_STATUSES:
         raise Eval2ResultsError(f"task {task_id!r}: status {status!r} is not Ready/Headed-ready")
-    return Eval2Task(
-        id=task_id,
-        slot=slot,
-        slug=_require_str(raw, "slug", ctx=f"task {task_id}"),
-        title=_require_str(raw, "title", ctx=f"task {task_id}"),
-        status=status,
-    )
+    return Eval2Task(id=task_id, slot=slot, slug=_require_str(raw, "slug", ctx=f"task {task_id}"), title=_require_str(raw, "title", ctx=f"task {task_id}"), status=status)
 
 
 def _parse_model(raw: object, *, seen: set[str]) -> Eval2Model:
@@ -322,20 +298,10 @@ def _parse_model(raw: object, *, seen: set[str]) -> Eval2Model:
     role = _require_str(raw, "role", ctx=f"model {mid}")
     if role not in MODEL_ROLES:
         raise Eval2ResultsError(f"model {mid!r}: role {role!r} is not gate/headed/catalog")
-    return Eval2Model(
-        openrouter_id=mid,
-        display_name=_require_str(raw, "display_name", ctx=f"model {mid}"),
-        role=role,
-    )
+    return Eval2Model(openrouter_id=mid, display_name=_require_str(raw, "display_name", ctx=f"model {mid}"), role=role)
 
 
-def _parse_result(
-    raw: object,
-    *,
-    task_ids: set[str],
-    model_ids: set[str],
-    seen_pairs: set[tuple[str, str]],
-) -> Eval2Result:
+def _parse_result(raw: object, *, task_ids: set[str], model_ids: set[str], seen_pairs: set[tuple[str, str]]) -> Eval2Result:
     if not isinstance(raw, Mapping):
         raise Eval2ResultsError("each result must be an object")
     task_id = _require_str(raw, "task_id", ctx="result")
@@ -351,9 +317,7 @@ def _parse_result(
     product_bar = _enum_or_none(raw.get("product_bar"), PRODUCT_BARS, field="product_bar")
     oracle = _enum_or_none(raw.get("oracle"), ORACLES, field="oracle")
     if product_bar is None and oracle is None:
-        raise Eval2ResultsError(
-            f"{task_id} × {model}: omit empty cells instead of storing a null/null result"
-        )
+        raise Eval2ResultsError(f"{task_id} × {model}: omit empty cells instead of storing a null/null result")
     total_cost_usd = _optional_nonneg_float(raw, "total_cost_usd")
     stored_ipd = _optional_nonneg_float(raw, "intelligence_per_dollar")
     oracle_failures = _optional_str_list(raw, "oracle_failures")
@@ -367,11 +331,7 @@ def _parse_result(
     oracle_check_count = _optional_positive_int(raw, "oracle_check_count")
     oracle_passed = resolve_oracle_passed(oracle, _optional_bool(raw, "oracle_passed"))
     stored_partial = _optional_unit_interval(raw, "partial_score")
-    partial_score = (
-        stored_partial
-        if stored_partial is not None
-        else compute_partial_score(oracle_passed, oracle_failure_count, oracle_check_count)
-    )
+    partial_score = stored_partial if stored_partial is not None else compute_partial_score(oracle_passed, oracle_failure_count, oracle_check_count)
     return Eval2Result(
         task_id=task_id,
         model=model,
@@ -387,9 +347,7 @@ def _parse_result(
         output_tokens=_optional_nonneg_int(raw, "output_tokens"),
         total_cost_usd=total_cost_usd,
         wall_time_s=_optional_nonneg_float(raw, "wall_time_s"),
-        intelligence_per_dollar=stored_ipd
-        if stored_ipd is not None
-        else compute_intelligence_per_dollar(product_bar, total_cost_usd, partial_score),
+        intelligence_per_dollar=stored_ipd if stored_ipd is not None else compute_intelligence_per_dollar(product_bar, total_cost_usd, partial_score),
         oracle_passed=oracle_passed,
         oracle_failure_count=oracle_failure_count,
         oracle_check_count=oracle_check_count,
@@ -430,20 +388,8 @@ def load_eval2_board(path: Path) -> Eval2Board:
     if gate_model not in seen_models:
         raise Eval2ResultsError(f"gate_model {gate_model!r} must appear in models")
     seen_pairs: set[tuple[str, str]] = set()
-    results = tuple(
-        _parse_result(item, task_ids=seen_ids, model_ids=seen_models, seen_pairs=seen_pairs)
-        for item in raw_results
-    )
-    return Eval2Board(
-        schema_version=SCHEMA_VERSION,
-        updated=_require_str(payload, "updated", ctx="board"),
-        gate_model=gate_model,
-        source_of_truth=_require_str(payload, "source_of_truth", ctx="board"),
-        notes=_optional_str(payload, "notes"),
-        tasks=tasks,
-        models=models,
-        results=results,
-    )
+    results = tuple(_parse_result(item, task_ids=seen_ids, model_ids=seen_models, seen_pairs=seen_pairs) for item in raw_results)
+    return Eval2Board(schema_version=SCHEMA_VERSION, updated=_require_str(payload, "updated", ctx="board"), gate_model=gate_model, source_of_truth=_require_str(payload, "source_of_truth", ctx="board"), notes=_optional_str(payload, "notes"), tasks=tasks, models=models, results=results)
 
 
 def cell_label(row: Eval2Result | None) -> str:
@@ -462,10 +408,7 @@ def cell_label(row: Eval2Result | None) -> str:
 
 def render_matrix_markdown(board: Eval2Board) -> str:
     headers = ["#", "Task", *(model.display_name for model in board.models)]
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "| " + " | ".join(["---"] * len(headers)) + " |",
-    ]
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
     for task in board.tasks:
         cells = [str(task.slot), task.title]
         for model in board.models:
@@ -487,29 +430,12 @@ def happy_cost_rows(board: Eval2Board) -> tuple[HappyCostRow, ...]:
             continue
         ipd = result.intelligence_per_dollar
         if ipd is None:
-            ipd = compute_intelligence_per_dollar(
-                result.product_bar, cost, result.partial_score
-            )
+            ipd = compute_intelligence_per_dollar(result.product_bar, cost, result.partial_score)
         if ipd is None:
             continue
-        rows.append(
-            HappyCostRow(
-                task=task_by_id[result.task_id],
-                model=model_by_id[result.model],
-                result=result,
-                cost_usd=cost,
-                intelligence_per_dollar=ipd,
-            )
-        )
+        rows.append(HappyCostRow(task=task_by_id[result.task_id], model=model_by_id[result.model], result=result, cost_usd=cost, intelligence_per_dollar=ipd))
     # Among HAPPY+cost: higher recorded partial first, then cheaper.
-    rows.sort(
-        key=lambda row: (
-            row.task.slot,
-            *_partial_sort_tuple(row.result.partial_score),
-            row.cost_usd,
-            row.model.openrouter_id,
-        )
-    )
+    rows.sort(key=lambda row: (row.task.slot, *_partial_sort_tuple(row.result.partial_score), row.cost_usd, row.model.openrouter_id))
     return tuple(rows)
 
 
@@ -518,18 +444,11 @@ def render_cost_markdown(board: Eval2Board) -> str:
     rows = happy_cost_rows(board)
     if not rows:
         return "No HAPPY cell has recorded `total_cost_usd` — cost chart stays empty.\n"
-    lines = [
-        "| # | Task | Model | Cost (USD) | Tokens | Wall (s) | C²/$ |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    ]
+    lines = ["| # | Task | Model | Cost (USD) | Tokens | Wall (s) | C²/$ |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         tokens = "—" if row.result.total_tokens is None else str(row.result.total_tokens)
         wall = "—" if row.result.wall_time_s is None else f"{row.result.wall_time_s:g}"
-        lines.append(
-            f"| {row.task.slot} | {row.task.title} | {row.model.display_name} | "
-            f"{row.cost_usd:.4f} | {tokens} | {wall} | "
-            f"{row.intelligence_per_dollar:.2f} |"
-        )
+        lines.append(f"| {row.task.slot} | {row.task.title} | {row.model.display_name} | {row.cost_usd:.4f} | {tokens} | {wall} | {row.intelligence_per_dollar:.2f} |")
     return "\n".join(lines) + "\n"
 
 
@@ -548,18 +467,7 @@ def _cost_sort_tuple(cost: float | None) -> tuple[int, float]:
 
 def has_recorded_partial(result: Eval2Result) -> bool:
     """True when a stamp recorded oracle quality — not merely HAPPY/NOT."""
-    return any(
-        value is not None
-        for value in (
-            result.partial_score,
-            result.oracle_failure_count,
-            result.oracle_check_count,
-            result.afc_s_flags,
-            result.afc_r_required,
-            result.husk_cells,
-            result.scored_cells,
-        )
-    ) or result.oracle_failures is not None
+    return any(value is not None for value in (result.partial_score, result.oracle_failure_count, result.oracle_check_count, result.afc_s_flags, result.afc_r_required, result.husk_cells, result.scored_cells)) or result.oracle_failures is not None
 
 
 def rank_sort_key(row: RankedRow) -> tuple[object, ...]:
@@ -570,29 +478,13 @@ def rank_sort_key(row: RankedRow) -> tuple[object, ...]:
         bar = 1
     else:
         bar = 2
-    return (
-        row.task.slot,
-        bar,
-        *_partial_sort_tuple(row.partial_score),
-        *_cost_sort_tuple(row.cost_usd),
-        row.model.openrouter_id,
-    )
+    return (row.task.slot, bar, *_partial_sort_tuple(row.partial_score), *_cost_sort_tuple(row.cost_usd), row.model.openrouter_id)
 
 
 def ranked_rows(board: Eval2Board) -> tuple[RankedRow, ...]:
     task_by_id = {task.id: task for task in board.tasks}
     model_by_id = {model.openrouter_id: model for model in board.models}
-    rows = [
-        RankedRow(
-            task=task_by_id[result.task_id],
-            model=model_by_id[result.model],
-            result=result,
-            partial_score=result.partial_score,
-            cost_usd=result.total_cost_usd if result.total_cost_usd else None,
-        )
-        for result in board.results
-        if result.product_bar in {"HAPPY", "NOT_HAPPY"}
-    ]
+    rows = [RankedRow(task=task_by_id[result.task_id], model=model_by_id[result.model], result=result, partial_score=result.partial_score, cost_usd=result.total_cost_usd if result.total_cost_usd else None) for result in board.results if result.product_bar in {"HAPPY", "NOT_HAPPY"}]
     rows.sort(key=rank_sort_key)
     return tuple(rows)
 
@@ -627,35 +519,19 @@ def render_partial_markdown(board: Eval2Board) -> str:
     if not rows:
         return "No scored cells.\n"
     if not any(has_recorded_partial(row.result) for row in rows):
-        return (
-            "No cell has recorded oracle partial (failures/checks or AFC S/R) — "
-            "partial chart stays empty of ratios except oracle PASS → 1.\n"
-        )
-    lines = [
-        "| # | Task | Model | Bar | Partial | Fails/checks | AFC S/R | Cost |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    ]
+        return "No cell has recorded oracle partial (failures/checks or AFC S/R) — partial chart stays empty of ratios except oracle PASS → 1.\n"
+    lines = ["| # | Task | Model | Bar | Partial | Fails/checks | AFC S/R | Cost |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         if not has_recorded_partial(row.result) and row.cost_usd is None:
             continue
         cost = "—" if row.cost_usd is None else f"{row.cost_usd:.4f}"
         bar = row.result.product_bar or "—"
-        lines.append(
-            f"| {row.task.slot} | {row.task.title} | {row.model.display_name} | "
-            f"{bar} | {_format_partial(row.partial_score)} | "
-            f"{_format_fails_checks(row.result)} | {_format_afc_sr(row.result)} | "
-            f"{cost} |"
-        )
+        lines.append(f"| {row.task.slot} | {row.task.title} | {row.model.display_name} | {bar} | {_format_partial(row.partial_score)} | {_format_fails_checks(row.result)} | {_format_afc_sr(row.result)} | {cost} |")
     return "\n".join(lines) + "\n"
 
 
 def _esc(text: str) -> str:
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def _text_width(text: str, font_px: float) -> float:
@@ -718,39 +594,18 @@ def write_heatmap_svg(board: Eval2Board, out_path: Path) -> Path:
     width = left + label_w + n_models * cell_w + 24
     height = top + head_h + n_tasks * cell_h + 64
     parts: list[str] = [
-        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-        f"Eval-2 headed scoreboard (product bar × oracle)</text>\n",
-        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="11" fill="{COLOR_MUTED}">'
-        f"Gate {_esc(board.gate_model)} · updated {_esc(board.updated)} · "
-        f"empty cells have no headed stamp</text>\n",
+        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed scoreboard (product bar × oracle)</text>\n',
+        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Gate {_esc(board.gate_model)} · updated {_esc(board.updated)} · empty cells have no headed stamp</text>\n',
     ]
     for col, model in enumerate(board.models):
         x = left + label_w + col * cell_w + cell_w / 2
         suffix = " (gate)" if model.role == "gate" else ""
-        parts.append(
-            f'  <text x="{x:.1f}" y="{top + 28}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
-            f'fill="{COLOR_INK}">{_esc(_fit_label(model.display_name + suffix, cell_w - 8, 11))}</text>\n'
-        )
-        parts.append(
-            f'  <text x="{x:.1f}" y="{top + 44}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">'
-            f"{_esc(_fit_label(model.openrouter_id, cell_w - 8, 9))}</text>\n"
-        )
+        parts.append(f'  <text x="{x:.1f}" y="{top + 28}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" fill="{COLOR_INK}">{_esc(_fit_label(model.display_name + suffix, cell_w - 8, 11))}</text>\n')
+        parts.append(f'  <text x="{x:.1f}" y="{top + 44}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">{_esc(_fit_label(model.openrouter_id, cell_w - 8, 9))}</text>\n')
     for row_i, task in enumerate(board.tasks):
         y = top + head_h + row_i * cell_h
-        parts.append(
-            f'  <text x="{left + label_w - 10}" y="{y + 26}" text-anchor="end" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_INK}">'
-            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w - 10, 12))}</text>\n"
-        )
-        parts.append(
-            f'  <text x="{left + label_w - 10}" y="{y + 42}" text-anchor="end" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">'
-            f"{_esc(_fit_label(task.slug, label_w - 10, 9))}</text>\n"
-        )
+        parts.append(f'  <text x="{left + label_w - 10}" y="{y + 26}" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_INK}">{_esc(_fit_label(f"{task.slot}. {task.title}", label_w - 10, 12))}</text>\n')
+        parts.append(f'  <text x="{left + label_w - 10}" y="{y + 42}" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">{_esc(_fit_label(task.slug, label_w - 10, 9))}</text>\n')
         for col, model in enumerate(board.models):
             x = left + label_w + col * cell_w
             row = board.result_for(task.id, model.openrouter_id)
@@ -772,35 +627,12 @@ def write_heatmap_svg(board: Eval2Board, out_path: Path) -> Path:
                     oracle_text = "oracle unknown"
                 else:
                     oracle_text = f"oracle {row.oracle}"
-            parts.append(
-                f'  <rect x="{x + 4:.1f}" y="{y + 6:.1f}" width="{cell_w - 8}" '
-                f'height="{cell_h - 12}" rx="6" fill="{fill}" stroke="{COLOR_LINE}"/>\n'
-            )
-            parts.append(
-                f'  <text x="{x + cell_w / 2:.1f}" y="{y + 26:.1f}" text-anchor="middle" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
-                f'fill="{ink}">{_esc(bar_text)}</text>\n'
-            )
-            parts.append(
-                f'  <text x="{x + cell_w / 2:.1f}" y="{y + 42:.1f}" text-anchor="middle" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="10" '
-                f'fill="{ink}">{_esc(oracle_text)}</text>\n'
-            )
-    parts.append(
-        f'  <text x="{left}" y="{height - 18}" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="10" fill="{COLOR_MUTED}">{_esc(FOOTNOTE)}</text>\n'
-    )
+            parts.append(f'  <rect x="{x + 4:.1f}" y="{y + 6:.1f}" width="{cell_w - 8}" height="{cell_h - 12}" rx="6" fill="{fill}" stroke="{COLOR_LINE}"/>\n')
+            parts.append(f'  <text x="{x + cell_w / 2:.1f}" y="{y + 26:.1f}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" fill="{ink}">{_esc(bar_text)}</text>\n')
+            parts.append(f'  <text x="{x + cell_w / 2:.1f}" y="{y + 42:.1f}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">{_esc(oracle_text)}</text>\n')
+    parts.append(f'  <text x="{left}" y="{height - 18}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">{_esc(FOOTNOTE)}</text>\n')
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        _svg_wrap(
-            "".join(parts),
-            width=width,
-            height=height,
-            title="Eval-2 headed task × model heatmap",
-            desc=render_matrix_markdown(board).strip(),
-        ),
-        encoding="utf-8",
-    )
+    out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed task × model heatmap", desc=render_matrix_markdown(board).strip()), encoding="utf-8")
     return out_path
 
 
@@ -816,13 +648,8 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
     width = max(640, left + len(board.models) * (bar_w + gap) + 40)
     height = top + plot_h + 90
     parts: list[str] = [
-        f'  <text x="24" y="28" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-        f"Eval-2 headed coverage (Ready tasks scored)</text>\n",
-        f'  <text x="24" y="46" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="11" fill="{COLOR_MUTED}">'
-        f"{n_tasks} Ready / Headed-ready rows. Catalog peers stay gray until a stamp lands."
-        f"</text>\n",
+        f'  <text x="24" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed coverage (Ready tasks scored)</text>\n',
+        f'  <text x="24" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">{n_tasks} Ready / Headed-ready rows. Catalog peers stay gray until a stamp lands.</text>\n',
     ]
     for col, model in enumerate(board.models):
         x = left + col * (bar_w + gap)
@@ -833,66 +660,29 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
         # Stack from the axis: empty, then BLOCKED, then NOT_HAPPY, then HAPPY.
         scale = plot_h / n_tasks
         y = top + plot_h
-        for count, fill, label in (
-            (empty, COLOR_EMPTY, "no data"),
-            (blocked, COLOR_BLOCKED, "BLOCKED"),
-            (not_happy, COLOR_NOT_HAPPY, "NOT_HAPPY"),
-            (happy, COLOR_HAPPY, "HAPPY"),
-        ):
+        for count, fill, label in ((empty, COLOR_EMPTY, "no data"), (blocked, COLOR_BLOCKED, "BLOCKED"), (not_happy, COLOR_NOT_HAPPY, "NOT_HAPPY"), (happy, COLOR_HAPPY, "HAPPY")):
             if count <= 0:
                 continue
             h = count * scale
             y -= h
-            parts.append(
-                f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" '
-                f'fill="{fill}" stroke="{COLOR_LINE}" data-segment="{_esc(label)}"/>\n'
-            )
+            parts.append(f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" fill="{fill}" stroke="{COLOR_LINE}" data-segment="{_esc(label)}"/>\n')
             # Direct label for every segment: color alone must not carry the category.
             if h >= 14:
                 ink = COLOR_MUTED if label == "no data" else "#ffffff"
-                parts.append(
-                    f'  <text x="{x + bar_w / 2:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="middle" '
-                    f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">'
-                    f"{count} {_esc(label)}</text>\n"
-                )
+                parts.append(f'  <text x="{x + bar_w / 2:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">{count} {_esc(label)}</text>\n')
             else:
                 # Too thin for inside text: label outside, in the gap reserved
                 # above, inked for the chart background rather than the fill.
-                parts.append(
-                    f'  <text x="{x + bar_w + 6:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="start" '
-                    f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_INK}">'
-                    f"{count} {_esc(label)}</text>\n"
-                )
-        parts.append(
-            f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 20}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
-            f'fill="{COLOR_INK}">{_esc(_fit_label(model.display_name, bar_w + gap - 8, 11))}</text>\n'
-        )
+                parts.append(f'  <text x="{x + bar_w + 6:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_INK}">{count} {_esc(label)}</text>\n')
+        parts.append(f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 20}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" fill="{COLOR_INK}">{_esc(_fit_label(model.display_name, bar_w + gap - 8, 11))}</text>\n')
         scored = happy + not_happy
-        parts.append(
-            f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 36}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">'
-            f"{happy} HAPPY / {scored} scored</text>\n"
-        )
+        parts.append(f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 36}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">{happy} HAPPY / {scored} scored</text>\n')
     # Legend
     legend_y = height - 28
-    for i, (fill, label) in enumerate(
-        (
-            (COLOR_HAPPY, "HAPPY"),
-            (COLOR_NOT_HAPPY, "NOT_HAPPY"),
-            (COLOR_BLOCKED, "BLOCKED"),
-            (COLOR_EMPTY, "no data"),
-        )
-    ):
+    for i, (fill, label) in enumerate(((COLOR_HAPPY, "HAPPY"), (COLOR_NOT_HAPPY, "NOT_HAPPY"), (COLOR_BLOCKED, "BLOCKED"), (COLOR_EMPTY, "no data"))):
         lx = 24 + i * 110
-        parts.append(
-            f'  <rect x="{lx}" y="{legend_y - 10}" width="12" height="12" fill="{fill}" '
-            f'stroke="{COLOR_LINE}"/>\n'
-        )
-        parts.append(
-            f'  <text x="{lx + 18}" y="{legend_y}" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="11" fill="{COLOR_INK}">{label}</text>\n'
-        )
+        parts.append(f'  <rect x="{lx}" y="{legend_y - 10}" width="12" height="12" fill="{fill}" stroke="{COLOR_LINE}"/>\n')
+        parts.append(f'  <text x="{lx + 18}" y="{legend_y}" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">{label}</text>\n')
     coverage_desc = "; ".join(
         f"{model.display_name}: {board.happy_count(model.openrouter_id)} HAPPY, "
         f"{board.not_happy_count(model.openrouter_id)} NOT_HAPPY, "
@@ -902,16 +692,7 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
         for model in board.models
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        _svg_wrap(
-            "".join(parts),
-            width=width,
-            height=height,
-            title="Eval-2 headed coverage by model",
-            desc=coverage_desc,
-        ),
-        encoding="utf-8",
-    )
+    out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed coverage by model", desc=coverage_desc), encoding="utf-8")
     return out_path
 
 
@@ -924,30 +705,13 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
     if not rows:
         height = 140
         parts = [
-            f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-            f"Eval-2 headed cost for results (HAPPY cells)</text>\n",
-            f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="11" fill="{COLOR_MUTED}">'
-            f"Hard (HAPPY) first. C²/$ = partial² / USD among successes "
-            f"(same shape as the string pack).</text>\n",
-            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" '
-            f'fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
-            f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">'
-            f"No HAPPY cell has recorded total_cost_usd yet</text>\n",
+            f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed cost for results (HAPPY cells)</text>\n',
+            f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) first. C²/$ = partial² / USD among successes (same shape as the string pack).</text>\n',
+            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
+            f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">No HAPPY cell has recorded total_cost_usd yet</text>\n',
         ]
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(
-            _svg_wrap(
-                "".join(parts),
-                width=width,
-                height=height,
-                title="Eval-2 headed cost for results (empty — no recorded USD)",
-                desc="No HAPPY cell has recorded total_cost_usd yet.",
-            ),
-            encoding="utf-8",
-        )
+        out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed cost for results (empty — no recorded USD)", desc="No HAPPY cell has recorded total_cost_usd yet."), encoding="utf-8")
         return out_path
 
     label_w = 280
@@ -965,58 +729,24 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
     n_bars = len(rows)
     height = top + n_bars * row_h + len(groups) * group_gap + 56
     parts = [
-        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-        f"Eval-2 headed cost for results (HAPPY cells)</text>\n",
-        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="11" fill="{COLOR_MUTED}">'
-        f"Hard (HAPPY) first; among HAPPY, higher partial then lower USD. "
-        f"C²/$ = partial² / USD. NOT_HAPPY and missing cost omitted.</text>\n",
+        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed cost for results (HAPPY cells)</text>\n',
+        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) first; among HAPPY, higher partial then lower USD. C²/$ = partial² / USD. NOT_HAPPY and missing cost omitted.</text>\n',
     ]
     y = top
     for task, group in groups:
-        parts.append(
-            f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="12" font-weight="700" fill="{COLOR_INK}">'
-            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w, 12))}</text>\n"
-        )
+        parts.append(f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="{COLOR_INK}">{_esc(_fit_label(f"{task.slot}. {task.title}", label_w, 12))}</text>\n')
         y += 8
         for row in group:
             y += row_h
             bar_w = (row.cost_usd / max_cost) * bar_max_w if max_cost > 0 else 0.0
             x = left + label_w
-            parts.append(
-                f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">'
-                f"{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n"
-            )
-            parts.append(
-                f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" '
-                f'rx="3" fill="{COLOR_HAPPY}" stroke="{COLOR_LINE}" '
-                f'data-cost-usd="{row.cost_usd:.6f}"/>\n'
-            )
-            parts.append(
-                f'  <text x="{x + bar_w + 8:.1f}" y="{y - 6:.1f}" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">'
-                f"${row.cost_usd:.4f} · {row.intelligence_per_dollar:.2f} C²/$</text>\n"
-            )
+            parts.append(f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n')
+            parts.append(f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" rx="3" fill="{COLOR_HAPPY}" stroke="{COLOR_LINE}" data-cost-usd="{row.cost_usd:.6f}"/>\n')
+            parts.append(f'  <text x="{x + bar_w + 8:.1f}" y="{y - 6:.1f}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">${row.cost_usd:.4f} · {row.intelligence_per_dollar:.2f} C²/$</text>\n')
         y += group_gap
-    parts.append(
-        f'  <text x="{left}" y="{height - 16}" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="10" fill="{COLOR_MUTED}">'
-        f"Recorded USD only. Empty cost stays empty — do not invent run costs.</text>\n"
-    )
+    parts.append(f'  <text x="{left}" y="{height - 16}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">Recorded USD only. Empty cost stays empty — do not invent run costs.</text>\n')
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        _svg_wrap(
-            "".join(parts),
-            width=width,
-            height=height,
-            title="Eval-2 headed cost for results (HAPPY cells with recorded USD)",
-            desc=render_cost_markdown(board).strip(),
-        ),
-        encoding="utf-8",
-    )
+    out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed cost for results (HAPPY cells with recorded USD)", desc=render_cost_markdown(board).strip()), encoding="utf-8")
     return out_path
 
 
@@ -1028,29 +758,13 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
     if not rows:
         height = 140
         parts = [
-            f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-            f"Eval-2 headed partial / cost (recorded oracle quality)</text>\n",
-            f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="11" fill="{COLOR_MUTED}">'
-            f"Hard (HAPPY) → partial → C²/$. No invented denominators.</text>\n",
-            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" '
-            f'fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
-            f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">'
-            f"No cell has recorded oracle partial yet</text>\n",
+            f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed partial / cost (recorded oracle quality)</text>\n',
+            f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) → partial → C²/$. No invented denominators.</text>\n',
+            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
+            f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">No cell has recorded oracle partial yet</text>\n',
         ]
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(
-            _svg_wrap(
-                "".join(parts),
-                width=width,
-                height=height,
-                title="Eval-2 headed partial / cost (empty — no recorded oracle quality)",
-                desc="No cell has recorded oracle partial yet.",
-            ),
-            encoding="utf-8",
-        )
+        out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed partial / cost (empty — no recorded oracle quality)", desc="No cell has recorded oracle partial yet."), encoding="utf-8")
         return out_path
 
     label_w = 280
@@ -1066,46 +780,23 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
             groups[-1][1].append(row)
     height = top + len(rows) * row_h + len(groups) * group_gap + 56
     parts = [
-        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="16" font-weight="700" fill="{COLOR_INK}">'
-        f"Eval-2 headed partial / cost (recorded oracle quality)</text>\n",
-        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="11" fill="{COLOR_MUTED}">'
-        f"Hard (HAPPY) first; among comparable, higher partial then lower USD. "
-        f"Bars only when PASS or fails/checks recorded. Coarse C²/$ sibling.</text>\n",
+        f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed partial / cost (recorded oracle quality)</text>\n',
+        f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) first; among comparable, higher partial then lower USD. Bars only when PASS or fails/checks recorded. Coarse C²/$ sibling.</text>\n',
     ]
     y = top
     for task, group in groups:
-        parts.append(
-            f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" '
-            f'font-size="12" font-weight="700" fill="{COLOR_INK}">'
-            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w, 12))}</text>\n"
-        )
+        parts.append(f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="{COLOR_INK}">{_esc(_fit_label(f"{task.slot}. {task.title}", label_w, 12))}</text>\n')
         y += 8
         for row in group:
             y += row_h
-            fill = (
-                COLOR_HAPPY
-                if row.result.product_bar == "HAPPY"
-                else COLOR_NOT_HAPPY
-                if row.result.product_bar == "NOT_HAPPY"
-                else COLOR_EMPTY
-            )
+            fill = COLOR_HAPPY if row.result.product_bar == "HAPPY" else COLOR_NOT_HAPPY if row.result.product_bar == "NOT_HAPPY" else COLOR_EMPTY
             x = left + label_w
-            parts.append(
-                f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">'
-                f"{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n"
-            )
+            parts.append(f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n')
             # Category first: the bar fill alone must not carry HAPPY/NOT_HAPPY.
             extras: list[str] = [row.result.product_bar or "no data"]
             if row.partial_score is not None:
                 bar_w = row.partial_score * bar_max_w
-                parts.append(
-                    f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" '
-                    f'height="16" rx="3" fill="{fill}" stroke="{COLOR_LINE}" '
-                    f'data-partial-score="{row.partial_score:.2f}"/>\n'
-                )
+                parts.append(f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" rx="3" fill="{fill}" stroke="{COLOR_LINE}" data-partial-score="{row.partial_score:.2f}"/>\n')
                 extras.append(_format_partial(row.partial_score))
                 label_x = x + bar_w + 8
             else:
@@ -1119,18 +810,9 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
                 extras.append(afc)
             if row.cost_usd is not None:
                 extras.append(f"${row.cost_usd:.4f}")
-            parts.append(
-                f'  <text x="{label_x:.1f}" y="{y - 6:.1f}" '
-                f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">'
-                f"{_esc(' · '.join(extras))}</text>\n"
-            )
+            parts.append(f'  <text x="{label_x:.1f}" y="{y - 6:.1f}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">{_esc(" · ".join(extras))}</text>\n')
         y += group_gap
-    parts.append(
-        f'  <text x="{left}" y="{height - 16}" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="10" fill="{COLOR_MUTED}">'
-        f"partial = 1 when oracle PASS; else 1 − fails/checks. "
-        f"Do not invent check counts.</text>\n"
-    )
+    parts.append(f'  <text x="{left}" y="{height - 16}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">partial = 1 when oracle PASS; else 1 − fails/checks. Do not invent check counts.</text>\n')
     partial_desc = "; ".join(
         f"{row.task.slot}. {row.task.title} — {row.model.display_name}: "
         f"{row.result.product_bar or 'no data'}, partial {_format_partial(row.partial_score)}, "
@@ -1139,59 +821,24 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
         for row in rows
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        _svg_wrap(
-            "".join(parts),
-            width=width,
-            height=height,
-            title="Eval-2 headed partial / cost (recorded oracle quality)",
-            desc=partial_desc,
-        ),
-        encoding="utf-8",
-    )
+    out_path.write_text(_svg_wrap("".join(parts), width=width, height=height, title="Eval-2 headed partial / cost (recorded oracle quality)", desc=partial_desc), encoding="utf-8")
     return out_path
 
 
 def write_eval2_svgs(board: Eval2Board, out_dir: Path) -> list[Path]:
-    written = [
-        write_heatmap_svg(board, out_dir / HEATMAP_NAME),
-        write_coverage_svg(board, out_dir / COVERAGE_NAME),
-        write_cost_svg(board, out_dir / COST_NAME),
-        write_partial_svg(board, out_dir / PARTIAL_NAME),
-    ]
+    written = [write_heatmap_svg(board, out_dir / HEATMAP_NAME), write_coverage_svg(board, out_dir / COVERAGE_NAME), write_cost_svg(board, out_dir / COST_NAME), write_partial_svg(board, out_dir / PARTIAL_NAME)]
     return written
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--in",
-        dest="in_path",
-        type=Path,
-        default=DEFAULT_RESULTS,
-        help="Eval-2 headed results JSON (not string-harness benchmark_results.json).",
-    )
-    parser.add_argument(
-        "--out-dir",
-        dest="out_dir",
-        type=Path,
-        default=DEFAULT_OUT_DIR,
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="Validate JSON only; do not write SVGs.",
-    )
-    parser.add_argument(
-        "--print-matrix",
-        action="store_true",
-        help="Print the markdown task×model table to stdout.",
-    )
+    parser.add_argument("--in", dest="in_path", type=Path, default=DEFAULT_RESULTS, help="Eval-2 headed results JSON (not string-harness benchmark_results.json).")
+    parser.add_argument("--out-dir", dest="out_dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--check", action="store_true", help="Validate JSON only; do not write SVGs.")
+    parser.add_argument("--print-matrix", action="store_true", help="Print the markdown task×model table to stdout.")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.in_path.name == "benchmark_results.json":
-        raise Eval2ResultsError(
-            "refusing string-harness benchmark_results.json — use eval2_benchmark_results.json"
-        )
+        raise Eval2ResultsError("refusing string-harness benchmark_results.json — use eval2_benchmark_results.json")
     board = load_eval2_board(args.in_path)
     if args.print_matrix:
         sys.stdout.write(render_matrix_markdown(board))

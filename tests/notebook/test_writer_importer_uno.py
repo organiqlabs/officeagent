@@ -22,27 +22,12 @@ from unittest.mock import patch
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import current_office, native_test
 from plugin.tests.testing_utils import with_native_doc
-from tests.notebook.notebook_uno_helpers import (
-    anchor_paragraph_string as _anchor_paragraph_string,
-    draw_control_names as _draw_control_names,
-    output_text_for_cell as _output_text_for_cell,
-    paragraphs as _paragraphs,
-)
+from tests.notebook.notebook_uno_helpers import anchor_paragraph_string as _anchor_paragraph_string, draw_control_names as _draw_control_names, output_text_for_cell as _output_text_for_cell, paragraphs as _paragraphs
 
-_SMALL_IPYNB = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "introduction-to-numpy-small.ipynb"
-)
-_MEDIUM_IPYNB = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "introduction-to-numpy-medium.ipynb"
-)
-_HTML_IMG_IPYNB = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "html-img-and-md-link.ipynb"
-)
-_HEADINGS = (
-    ("A Small Introduction to NumPy", 1),
-    ("1. Creating Arrays", 2),
-    ("2. Array Operations", 2),
-)
+_SMALL_IPYNB = Path(__file__).resolve().parents[1] / "fixtures" / "introduction-to-numpy-small.ipynb"
+_MEDIUM_IPYNB = Path(__file__).resolve().parents[1] / "fixtures" / "introduction-to-numpy-medium.ipynb"
+_HTML_IMG_IPYNB = Path(__file__).resolve().parents[1] / "fixtures" / "html-img-and-md-link.ipynb"
+_HEADINGS = (("A Small Introduction to NumPy", 1), ("1. Creating Arrays", 2), ("2. Array Operations", 2))
 
 
 def _capture_msgbox(store: list):
@@ -198,13 +183,9 @@ def test_debug_menu_import_html_img_and_markdown_link(ctx, doc):
         if families.hasByName("Heading 2"):
             raise AssertionError(f"Anatomy expected Heading 2, got {anatomy!r}")
 
-    assert _graphic_count(doc) >= 1, (
-        f"relative HTML <img> was not embedded (graphics={_graphic_count(doc)})"
-    )
+    assert _graphic_count(doc) >= 1, f"relative HTML <img> was not embedded (graphics={_graphic_count(doc)})"
     urls = _hyperlink_urls(doc)
-    assert any("numpy.org" in u for u in urls), (
-        f"markdown link was not a Writer hyperlink: body={body!r} urls={urls!r}"
-    )
+    assert any("numpy.org" in u for u in urls), f"markdown link was not a Writer hyperlink: body={body!r} urls={urls!r}"
 
 
 @native_test
@@ -230,10 +211,7 @@ def test_debug_menu_import_and_run_small_numpy_notebook(ctx, doc):
 def _debug_menu_import_and_run(ctx, doc) -> None:
     from plugin.notebook.cell_registry import cell_id_to_hex, load_registry
     from plugin.notebook.form_lookup import build_control_index
-    from plugin.notebook.notebook_controls import (
-        ensure_form_design_mode_off,
-        wire_all_notebook_run_buttons,
-    )
+    from plugin.notebook.notebook_controls import ensure_form_design_mode_off, wire_all_notebook_run_buttons
     from plugin.notebook.form_lookup import read_code_from_field
     from plugin.notebook.notebook_runner import run_cell, run_cell_for_doc_hex
     from plugin.notebook.writer_importer import import_ipynb_to_writer
@@ -256,9 +234,7 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
     joined = "\n".join(para_text)
     for title, level in _HEADINGS:
         assert title in joined, f"heading {title!r} missing from body"
-        assert f"# {title}" not in joined and f"## {title}" not in joined, (
-            f"ATX hashes still visible for {title!r}"
-        )
+        assert f"# {title}" not in joined and f"## {title}" not in joined, f"ATX hashes still visible for {title!r}"
         matching = [(s, t) for s, t in paras if title in t]
         assert matching, f"no paragraph contains {title!r}"
         text = matching[0][1]
@@ -271,15 +247,9 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
 
     import re as _re
 
-    assert _re.search(r"Cell \d+: Markdown", body) is None, (
-        f"Cell N: Markdown chrome still present after import: {body[:800]!r}"
-    )
-    assert _re.search(r"Cell \d+: Code", body) is None, (
-        f"Cell N: Code chrome still present after import: {body[:800]!r}"
-    )
-    assert not any(t.strip() == "Output" for _s, t in paras), (
-        f"visible Output heading after import: {paras!r}"
-    )
+    assert _re.search(r"Cell \d+: Markdown", body) is None, f"Cell N: Markdown chrome still present after import: {body[:800]!r}"
+    assert _re.search(r"Cell \d+: Code", body) is None, f"Cell N: Code chrome still present after import: {body[:800]!r}"
+    assert not any(t.strip() == "Output" for _s, t in paras), f"visible Output heading after import: {paras!r}"
     assert any(t.strip().startswith("In [") for _s, t in paras), f"In [n]: gutter missing: {paras!r}"
 
     state = load_registry(doc)
@@ -316,16 +286,8 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
         results.append(run_cell(ctx, doc, cell.cell_id))
         out = _output_text_for_cell(doc, cell)
         result = results[-1]
-        print(
-            f"notebook run cell index={cell.index} field={cell.code_field_name} "
-            f"status={result.status} message={result.message!r} output={out!r}",
-            flush=True,
-        )
-        assert out.strip() or result.status == "error", (
-            f"cell {cell.index} produced no output under its bookmark "
-            f"status={result.status!r} message={result.message!r} "
-            f"bookmarks={list(doc.getBookmarks().getElementNames())}"
-        )
+        print(f"notebook run cell index={cell.index} field={cell.code_field_name} status={result.status} message={result.message!r} output={out!r}", flush=True)
+        assert out.strip() or result.status == "error", f"cell {cell.index} produced no output under its bookmark status={result.status!r} message={result.message!r} bookmarks={list(doc.getBookmarks().getElementNames())}"
 
     state = load_registry(doc)
     assert state is not None
@@ -337,18 +299,10 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
     # PR 453 treated a sandbox dunder deny as a clean error. That must fail this job.
     for cell, result, out in zip(state.code_cells, results, outputs):
         blob = _run_blob(result, out)
-        assert not _is_dunder_version_forbid(blob), (
-            f"cell {cell.index} still denied __version__ (must not be the outcome): "
-            f"status={result.status!r} message={result.message!r} output={out!r}"
-        )
-        if result.status == "error" and "numpy" in blob.lower() and (
-            "ModuleNotFoundError" in blob or "No module named" in blob or "ImportError" in blob
-        ):
+        assert not _is_dunder_version_forbid(blob), f"cell {cell.index} still denied __version__ (must not be the outcome): status={result.status!r} message={result.message!r} output={out!r}"
+        if result.status == "error" and "numpy" in blob.lower() and ("ModuleNotFoundError" in blob or "No module named" in blob or "ImportError" in blob):
             raise unittest.SkipTest(f"worker venv has no numpy: {result.message}")
-        assert result.status == "ok", (
-            f"cell {cell.index} expected ok; "
-            f"status={result.status!r} message={result.message!r} output={out!r}"
-        )
+        assert result.status == "ok", f"cell {cell.index} expected ok; status={result.status!r} message={result.message!r} output={out!r}"
 
     assert "NumPy Version" in out1, f"cell 1 stdout missing version: {out1!r}"
     assert "10" in out3 and "20" in out3 and "30" in out3, f"cell 3 array missing: {out3!r}"
@@ -361,9 +315,7 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
     assert not mashed, f"stdout concatenated onto next heading: {mashed!r}"
     import re as _re
 
-    assert _re.search(r"Cell \d+: Markdown", later) is None, (
-        f"Cell N: Markdown chrome still in document after import/run: {later[:500]!r}"
-    )
+    assert _re.search(r"Cell \d+: Markdown", later) is None, f"Cell N: Markdown chrome still in document after import/run: {later[:500]!r}"
 
     draw_after_run = _draw_control_names(doc)
     for field in field_names:
@@ -396,9 +348,7 @@ def _debug_menu_import_and_run(ctx, doc) -> None:
     assert not mashed_after, f"re-run mashed stdout onto next heading: {mashed_after!r}"
     import re as _re
 
-    assert _re.search(r"Cell \d+: Markdown", body_after) is None, (
-        f"Cell N: Markdown chrome present after re-run: {body_after[:500]!r}"
-    )
+    assert _re.search(r"Cell \d+: Markdown", body_after) is None, f"Cell N: Markdown chrome present after re-run: {body_after[:500]!r}"
 
     import plugin.scripting.session_manager as sm
 
@@ -428,20 +378,13 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
 
     body = doc.getText().getString() or ""
     paras = _paragraphs(doc)
-    print(
-        f"medium import pages={_writer_page_count(doc)} paras={len(paras)} "
-        f"shapes={stats['shapes']} in_prompts={sum(1 for _s, t in paras if t.strip().startswith('In ['))} "
-        f"numbering={sum(1 for s, _t in paras if 'numbering' in (s or '').lower())}",
-        flush=True,
-    )
-    assert _re.search(r"Cell \d+: Markdown", body) is None, (
-        f"Cell N: Markdown chrome after medium import: {body[:800]!r}"
-    )
+    print(f"medium import pages={_writer_page_count(doc)} paras={len(paras)} shapes={stats['shapes']} in_prompts={sum(1 for _s, t in paras if t.strip().startswith('In ['))} numbering={sum(1 for s, _t in paras if 'numbering' in (s or '').lower())}", flush=True)
+    assert _re.search(r"Cell \d+: Markdown", body) is None, f"Cell N: Markdown chrome after medium import: {body[:800]!r}"
     assert _re.search(r"Cell \d+: Code", body) is None
     assert not any(t.strip() == "Output" for _s, t in paras), f"visible Output heading: {paras!r}"
     assert any(t.strip().startswith("In [") for _s, t in paras), f"In [n]: gutter missing: {paras!r}"
     assert "A Medium Introduction to NumPy" in body
-    assert "* **Array**" not in body, f"literal markdown list/bold survived: {body[body.find('Array')-40:body.find('Array')+80]!r}"
+    assert "* **Array**" not in body, f"literal markdown list/bold survived: {body[body.find('Array') - 40 : body.find('Array') + 80]!r}"
     assert "Array" in body
 
     state = load_registry(doc)
@@ -463,9 +406,7 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     want_h = code_field_sizing(src_in2, doc)[0]
     print(f"medium In[2] lines={lines_in2} shape_h={h_in2} want_h={want_h}", flush=True)
     assert lines_in2 >= 10, f"fixture In[2] should be multi-line, got {lines_in2}"
-    assert h_in2 >= want_h or h_in2 >= (lines_in2 + 1) * 420, (
-        f"In[2] field clips source: height={h_in2} lines={lines_in2} want={want_h}"
-    )
+    assert h_in2 >= want_h or h_in2 >= (lines_in2 + 1) * 420, f"In[2] field clips source: height={h_in2} lines={lines_in2} want={want_h}"
 
     cell_in1 = state.code_cells[0]
     src_in1 = read_code_from_field(doc, cell_in1.code_field_name)
@@ -487,15 +428,9 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     field_para_in2 = _anchor_paragraph_string(doc, cell_in2.code_field_name)
     field_w = int(shape_in2.getSize().Width)
     area = text_area_width_units(doc)
-    print(
-        f"medium In[2] gutter={gutter_in2!r} field_para={field_para_in2!r} "
-        f"field_w={field_w} area={area}",
-        flush=True,
-    )
+    print(f"medium In[2] gutter={gutter_in2!r} field_para={field_para_in2!r} field_w={field_w} area={area}", flush=True)
     assert gutter_in2.strip().startswith("In ["), f"▶ not on In [n]: row: {gutter_in2!r}"
-    assert not field_para_in2.strip().startswith("In ["), (
-        f"field still shares gutter para: {field_para_in2!r}"
-    )
+    assert not field_para_in2.strip().startswith("In ["), f"field still shares gutter para: {field_para_in2!r}"
     assert field_w >= area - 50, f"field not full text-area width: {field_w} vs {area}"
 
     cell_in3 = state.code_cells[2]
@@ -514,16 +449,11 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     dt_page = _page_of_text(doc, "1. DataTypes and attributes")
     by_page = _paragraphs_with_pages(doc)
     assert why_page is not None and dt_page is not None, (why_page, dt_page)
-    assert dt_page == why_page, (
-        f"DataTypes heading skipped to page {dt_page} away from Why NumPy on {why_page}"
-    )
+    assert dt_page == why_page, f"DataTypes heading skipped to page {dt_page} away from Why NumPy on {why_page}"
     pages_used = sorted({pg for pg, _s, _t in by_page})
     for page in pages_used:
         empties = _leading_empty_count(by_page, page)
-        assert empties <= 1, (
-            f"page {page} starts with {empties} empty paragraphs before content: "
-            f"{[t for pg, _s, t in by_page if pg == page][:6]!r}"
-        )
+        assert empties <= 1, f"page {page} starts with {empties} empty paragraphs before content: {[t for pg, _s, t in by_page if pg == page][:6]!r}"
 
     layout = _paragraphs_with_layout(doc)
     box = _page_box(doc)
@@ -531,10 +461,7 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     assert layout, "could not read paragraph layout positions"
     top, _bottom, page_h = box
     for page in pages_used:
-        first = next(
-            (item for item in layout if item[0] == page and (item[3] or "").strip()),
-            None,
-        )
+        first = next((item for item in layout if item[0] == page and (item[3] or "").strip()), None)
         if first is None:
             continue
         _pg, y, _style, text = first
@@ -549,10 +476,7 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
                 continue
             # Tall unsplittable fields can push following markdown below the
             # old 2500 HMM band; still fail on a near-empty first half-page.
-            assert local_y <= top + 8000, (
-                f"page {page} blank top band: {preview!r} at local Y={local_y} "
-                f"(raw Y={y}, top margin {top})"
-            )
+            assert local_y <= top + 8000, f"page {page} blank top band: {preview!r} at local Y={local_y} (raw Y={y}, top margin {top})"
 
 
 @native_test
@@ -562,10 +486,7 @@ def test_medium_run_in2_keeps_in3_controls(ctx, doc):
     assert _MEDIUM_IPYNB.is_file(), f"missing fixture {_MEDIUM_IPYNB}"
 
     from plugin.notebook.cell_registry import cell_id_to_hex, load_registry
-    from plugin.notebook.notebook_controls import (
-        ensure_form_design_mode_off,
-        wire_all_notebook_run_buttons,
-    )
+    from plugin.notebook.notebook_controls import ensure_form_design_mode_off, wire_all_notebook_run_buttons
     from plugin.notebook.form_lookup import read_code_from_field
     from plugin.notebook.notebook_runner import flush_ui_idle
     from plugin.notebook.writer_importer import import_ipynb_to_writer
@@ -581,27 +502,19 @@ def test_medium_run_in2_keeps_in3_controls(ctx, doc):
     ensure_form_design_mode_off(doc)
     wire_all_notebook_run_buttons(ctx, doc)
     fake = {"status": "ok", "stdout": "a1: [1 2 3]\n", "result": None}
-    with (
-        patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None),
-        patch("plugin.notebook.notebook_runner.execute_code", return_value=fake),
-    ):
+    with patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None), patch("plugin.notebook.notebook_runner.execute_code", return_value=fake):
         from plugin.notebook.notebook_runner import run_cell
 
         result = run_cell(ctx, doc, first_of_pair.cell_id)
     flush_ui_idle(ctx)
-    print(
-        f"medium run In[2] status={result.status} draw={_draw_control_names(doc)!r}",
-        flush=True,
-    )
+    print(f"medium run In[2] status={result.status} draw={_draw_control_names(doc)!r}", flush=True)
     names = _draw_control_names(doc)
     assert second_of_pair.code_field_name in names, f"In[3] field eaten: {names!r}"
     run_name = f"nb_run_{cell_id_to_hex(second_of_pair.cell_id)}"
     assert run_name in names, f"In[3] ▶ eaten: {names!r}"
     src_after = read_code_from_field(doc, second_of_pair.code_field_name)
     assert src_after.strip() == src_before.strip(), f"In[3] source changed: {src_after!r}"
-    assert _anchor_paragraph_string(doc, run_name).strip().startswith("In ["), (
-        f"In[3] ▶ left the gutter after run: {_anchor_paragraph_string(doc, run_name)!r}"
-    )
+    assert _anchor_paragraph_string(doc, run_name).strip().startswith("In ["), f"In[3] ▶ left the gutter after run: {_anchor_paragraph_string(doc, run_name)!r}"
 
 
 def _writer_page_count(doc) -> int | None:
@@ -694,11 +607,7 @@ def _page_box(doc) -> tuple[int, int, int] | None:
                     break
         if style is None:
             return None
-        return (
-            int(style.getPropertyValue("TopMargin")),
-            int(style.getPropertyValue("BottomMargin")),
-            int(style.getPropertyValue("Height")),
-        )
+        return (int(style.getPropertyValue("TopMargin")), int(style.getPropertyValue("BottomMargin")), int(style.getPropertyValue("Height")))
     except Exception:
         return None
 
@@ -728,9 +637,7 @@ def _paragraphs_with_layout(doc) -> list[tuple[int, int, str, str]]:
     return out
 
 
-_MD_LISTS_QUOTES_IPYNB = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "markdown-lists-quotes.ipynb"
-)
+_MD_LISTS_QUOTES_IPYNB = Path(__file__).resolve().parents[1] / "fixtures" / "markdown-lists-quotes.ipynb"
 
 
 @native_test
@@ -761,59 +668,25 @@ def test_import_nested_lists_blockquotes_and_in_keep_style(ctx, doc):
     # restarted "1. **Ask for help**" from a fresh <ol>.
     assert not any(t.lstrip().startswith("1.") and "Ask for help" in t for t in numbered)
     numbered_paras = _paragraphs_with_numbering(doc)
-    help_heading = [
-        (style, numbering, text, level)
-        for style, numbering, text, level in numbered_paras
-        if "Where can I get help?" in text
-    ]
+    help_heading = [(style, numbering, text, level) for style, numbering, text, level in numbered_paras if "Where can I get help?" in text]
     assert help_heading, f"help heading missing: {numbered_paras!r}"
-    assert not _is_leftover_list_numbering(help_heading[0][1]), (
-        f"help heading inherited leftover numbering: {help_heading!r}"
-    )
-    ask = [
-        (style, numbering, text, level)
-        for style, numbering, text, level in numbered_paras
-        if "Ask for help" in text
-    ]
+    assert not _is_leftover_list_numbering(help_heading[0][1]), f"help heading inherited leftover numbering: {help_heading!r}"
+    ask = [(style, numbering, text, level) for style, numbering, text, level in numbered_paras if "Ask for help" in text]
     assert ask, f"Ask for help missing from numbered paras: {numbered_paras!r}"
     assert ask[0][1], f"Ask for help lost list numbering: {ask!r}"
-    assert ask[0][3] == 0, (
-        f"Ask for help is leftover nested-ul (level {ask[0][3]}), not outer ol: {ask!r}"
-    )
-    assert not any(t.lstrip().startswith("1.") for _s, _n, t, _lvl in ask), (
-        f"Ask for help restarted as literal 1.: {ask!r}"
-    )
-    after_list = [
-        (style, numbering, text, level)
-        for style, numbering, text, level in numbered_paras
-        if "After the list" in text
-    ]
+    assert ask[0][3] == 0, f"Ask for help is leftover nested-ul (level {ask[0][3]}), not outer ol: {ask!r}"
+    assert not any(t.lstrip().startswith("1.") for _s, _n, t, _lvl in ask), f"Ask for help restarted as literal 1.: {ask!r}"
+    after_list = [(style, numbering, text, level) for style, numbering, text, level in numbered_paras if "After the list" in text]
     assert after_list, f"After the list heading missing: {numbered_paras!r}"
-    assert not _is_leftover_list_numbering(after_list[0][1]), (
-        f"list-then-h2 leaked numbering onto After the list: {after_list!r}"
-    )
-    unique_quote = [
-        (style, numbering, text, level)
-        for style, numbering, text, level in numbered_paras
-        if "unique elements" in text
-    ]
+    assert not _is_leftover_list_numbering(after_list[0][1]), f"list-then-h2 leaked numbering onto After the list: {after_list!r}"
+    unique_quote = [(style, numbering, text, level) for style, numbering, text, level in numbered_paras if "unique elements" in text]
     assert unique_quote, f"unique-elements quote missing: {numbered_paras!r}"
     unique_style = (unique_quote[0][0] or "").lower()
-    assert "block" in unique_style or "quot" in unique_style, (
-        f"unique-elements quote style is not block quotation: {unique_quote!r}"
-    )
-    assert unique_quote[0][1] == "", (
-        f"unique-elements quote inherited leftover numbering: {unique_quote!r}"
-    )
-    note_quote = [
-        (style, numbering, text, level)
-        for style, numbering, text, level in numbered_paras
-        if "ndarray" in text or "Note:" in text
-    ]
+    assert "block" in unique_style or "quot" in unique_style, f"unique-elements quote style is not block quotation: {unique_quote!r}"
+    assert unique_quote[0][1] == "", f"unique-elements quote inherited leftover numbering: {unique_quote!r}"
+    note_quote = [(style, numbering, text, level) for style, numbering, text, level in numbered_paras if "ndarray" in text or "Note:" in text]
     assert note_quote, f"Note/ndarray blockquote missing: {numbered_paras!r}"
-    assert all(numbering == "" for _s, numbering, _t, _lvl in note_quote), (
-        f"Note/ndarray blockquote inherited leftover numbering: {note_quote!r}"
-    )
+    assert all(numbering == "" for _s, numbering, _t, _lvl in note_quote), f"Note/ndarray blockquote inherited leftover numbering: {note_quote!r}"
     families = doc.getStyleFamilies()
     para_styles = families.getByName("ParagraphStyles")
     assert para_styles.hasByName(STYLE_NOTEBOOK_IN)
@@ -827,17 +700,10 @@ def test_import_nested_lists_blockquotes_and_in_keep_style(ctx, doc):
 @with_native_doc("writer")
 def test_doc_body_nonempty_sees_in_flow_image_uno(ctx, doc):
     from plugin.notebook.layout import OUTPUT_IMAGE_TITLE
-    from plugin.notebook.writer_importer import (
-        _append_body_paragraph,
-        _doc_body_nonempty,
-        _insert_image_in_flow,
-    )
+    from plugin.notebook.writer_importer import _append_body_paragraph, _doc_body_nonempty, _insert_image_in_flow
 
     assert not _doc_body_nonempty(doc)
-    raw = (
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
-        b"\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-    )
+    raw = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
     ok = _insert_image_in_flow(doc, raw=raw, mime="image/png", images_before=0, title=OUTPUT_IMAGE_TITLE, ctx=ctx)
     assert ok, "in-flow image insertion failed"
     assert _doc_body_nonempty(doc)
@@ -866,20 +732,7 @@ def test_import_large_code_cell_stores_full_source_uno(ctx, doc):
     source_code = "".join(lines)
     assert len(source_code) > _MAX_IMPORT_TEXT_CHARS
 
-    payload = {
-        "nbformat": 4,
-        "nbformat_minor": 5,
-        "metadata": {},
-        "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": source_code,
-            },
-        ],
-    }
+    payload = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": source_code}]}
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
     with handle as fh:
         json.dump(payload, fh)
@@ -917,16 +770,7 @@ def test_import_failed_output_image_placeholder_cleared_on_rerun_uno(ctx, doc):
         "nbformat_minor": 5,
         "metadata": {},
         "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": 1,
-                "outputs": [
-                    {"output_type": "display_data", "data": {"image/png": png_b64}, "metadata": {}},
-                    {"output_type": "stream", "name": "stdout", "text": "OLD_STDOUT\n"},
-                ],
-                "source": "plot()\n",
-            },
+            {"cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [{"output_type": "display_data", "data": {"image/png": png_b64}, "metadata": {}}, {"output_type": "stream", "name": "stdout", "text": "OLD_STDOUT\n"}], "source": "plot()\n"},
             {"cell_type": "markdown", "metadata": {}, "source": "## After\n"},
         ],
     }
@@ -960,19 +804,9 @@ def test_import_failed_output_image_placeholder_cleared_on_rerun_uno(ctx, doc):
 @with_native_doc("writer")
 def test_trim_trailing_empty_paragraph_keeps_in_flow_graphic_uno(ctx, doc):
     from plugin.notebook.layout import OUTPUT_IMAGE_TITLE
-    from plugin.notebook.writer_importer import (
-        _append_body_paragraph,
-        _append_paragraph_break_at_end,
-        _insert_image_in_flow,
-        _trim_trailing_empty_paragraph,
-    )
+    from plugin.notebook.writer_importer import _append_body_paragraph, _append_paragraph_break_at_end, _insert_image_in_flow, _trim_trailing_empty_paragraph
 
-    png_1x1 = (
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
-        b"\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-        b"\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01"
-        b"\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
-    )
+    png_1x1 = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
     _append_body_paragraph(doc, "First paragraph", "Text Body", lead_break=False)
     _append_paragraph_break_at_end(doc)
     assert _insert_image_in_flow(doc, raw=png_1x1, mime="image/png", images_before=0, title=OUTPUT_IMAGE_TITLE, ctx=ctx)
@@ -987,20 +821,14 @@ def test_trim_trailing_empty_paragraph_keeps_in_flow_graphic_uno(ctx, doc):
     paras_before = _paragraphs(doc)
     _trim_trailing_empty_paragraph(doc)
     paras_after = _paragraphs(doc)
-    assert len(paras_after) == len(paras_before) - 1, (
-        f"truly empty trailing paragraph was not trimmed: before={paras_before!r} after={paras_after!r}"
-    )
+    assert len(paras_after) == len(paras_before) - 1, f"truly empty trailing paragraph was not trimmed: before={paras_before!r} after={paras_after!r}"
     assert _graphic_count(doc) == 1
 
 
 @native_test
 @with_native_doc("writer")
 def test_markdown_html_fallback_no_extra_blank_paragraph_uno(ctx, doc):
-    from plugin.notebook.writer_importer import (
-        _RemoteImageBudget,
-        _append_body_paragraph,
-        _append_markdown_cell,
-    )
+    from plugin.notebook.writer_importer import _RemoteImageBudget, _append_body_paragraph, _append_markdown_cell
 
     _append_body_paragraph(doc, "Intro", "Text Body", lead_break=False)
 

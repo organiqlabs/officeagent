@@ -91,16 +91,7 @@ def test_rounding_helpers_stay_vectorized(name):
     assert is_elementwise_code(f"calc.{name}(data, 2)")
 
 
-@pytest.mark.parametrize(
-    "formula, helper",
-    [
-        ("=ROUND(A1;2)", "calc.round_("),
-        ("=ROUNDUP(A1;2)", "calc.roundup("),
-        ("=ROUNDDOWN(A1;2)", "calc.rounddown("),
-        ("=CEILING(A1;2)", "calc.ceiling("),
-        ("=FLOOR(A1;2)", "calc.floor("),
-    ],
-)
+@pytest.mark.parametrize("formula, helper", [("=ROUND(A1;2)", "calc.round_("), ("=ROUNDUP(A1;2)", "calc.roundup("), ("=ROUNDDOWN(A1;2)", "calc.rounddown("), ("=CEILING(A1;2)", "calc.ceiling("), ("=FLOOR(A1;2)", "calc.floor(")])
 def test_rounding_emits_calc_helper(formula, helper):
     res = translate_formula(formula, "A1")
     assert res.ok

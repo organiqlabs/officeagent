@@ -8,13 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-from plugin.writer.specialized.mail_merge import (
-    ListDataSources,
-    RegisterDataSource,
-    InsertField,
-    ListFields,
-    RunMerge,
-)
+from plugin.writer.specialized.mail_merge import ListDataSources, RegisterDataSource, InsertField, ListFields, RunMerge
 
 
 @pytest.fixture(autouse=True)
@@ -262,13 +256,7 @@ def test_insert_field_basic():
     doc.createInstance.side_effect = [master_mock, field_mock]
 
     tool = InsertField()
-    res = tool.execute(
-        ctx,
-        column_name="FirstName",
-        data_source_name="Clients",
-        table_name="Sheet1",
-        target="beginning",
-    )
+    res = tool.execute(ctx, column_name="FirstName", data_source_name="Clients", table_name="Sheet1", target="beginning")
 
     assert res["status"] == "ok"
     assert res["field"]["column_name"] == "FirstName"
@@ -357,11 +345,7 @@ def test_list_fields():
     info1 = MagicMock()
     info1.hasPropertyByName.side_effect = lambda name: name in ("DataColumnName", "DataBaseName", "DataTableName")
     field1.getPropertySetInfo.return_value = info1
-    field1.getPropertyValue.side_effect = lambda name: {
-        "DataColumnName": "FirstName",
-        "DataBaseName": "Clients",
-        "DataTableName": "Sheet1",
-    }.get(name)
+    field1.getPropertyValue.side_effect = lambda name: {"DataColumnName": "FirstName", "DataBaseName": "Clients", "DataTableName": "Sheet1"}.get(name)
     field1.getPresentation.side_effect = ["<FirstName>", "John"]
 
     enum_mock.hasMoreElements.side_effect = [True, False]
@@ -416,16 +400,7 @@ def test_run_merge_file_output(tmp_path):
     out_dir = tmp_path / "output_docs"
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="file",
-        output_path=str(out_dir),
-        save_as_single_file=True,
-        file_format="pdf",
-        filter="City = 'London'",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="file", output_path=str(out_dir), save_as_single_file=True, file_format="pdf", filter="City = 'London'")
 
     assert res["status"] == "ok"
     assert res["save_as_single_file"] is True
@@ -461,14 +436,7 @@ def test_run_merge_missing_document_url_rejected():
     ctx, doc, comp_ctx, smgr = _create_mock_ctx()
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        document_url="/nonexistent/t.odt",
-        output_type="file",
-        file_format="odt",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", document_url="/nonexistent/t.odt", output_type="file", file_format="odt")
 
     assert res["status"] == "error"
     assert res["code"] == "FILE_NOT_FOUND"
@@ -484,13 +452,7 @@ def test_run_merge_without_output_path_leaves_output_url_unset():
     smgr.createInstanceWithContext.return_value = mail_merge_mock
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="file",
-        file_format="odt",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="file", file_format="odt")
 
     assert res["status"] == "ok"
     assert "OutputURL" not in vars(mail_merge_mock)
@@ -511,14 +473,7 @@ def test_run_merge_output_path_file_rejected(tmp_path):
     file_path.write_text("hello")
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="file",
-        output_path=str(file_path),
-        file_format="odt",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="file", output_path=str(file_path), file_format="odt")
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_OUTPUT_PATH"
@@ -536,14 +491,7 @@ def test_run_merge_creates_output_directory(tmp_path):
     nested_dir = tmp_path / "new" / "nested"
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="file",
-        output_path=str(nested_dir),
-        file_format="odt",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="file", output_path=str(nested_dir), file_format="odt")
 
     assert res["status"] == "ok"
     assert nested_dir.is_dir()
@@ -560,13 +508,7 @@ def test_run_merge_printer_message_has_no_file_format():
     smgr.createInstanceWithContext.return_value = mail_merge_mock
 
     tool = RunMerge()
-    res = tool.execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="printer",
-        file_format="odt",
-    )
+    res = tool.execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="printer", file_format="odt")
 
     assert res["status"] == "ok"
     assert res["output_directory"] is None
@@ -593,14 +535,7 @@ def test_database_context_and_mail_merge_are_not_document_factory_services(tmp_p
     mail_merge_mock = MagicMock()
     smgr.createInstanceWithContext.return_value = mail_merge_mock
     out_dir = tmp_path / "output_docs"
-    merged = RunMerge().execute(
-        ctx,
-        data_source_name="Clients",
-        table_name="Sheet1",
-        output_type="file",
-        output_path=str(out_dir),
-        file_format="odt",
-    )
+    merged = RunMerge().execute(ctx, data_source_name="Clients", table_name="Sheet1", output_type="file", output_path=str(out_dir), file_format="odt")
     assert merged["status"] == "ok", merged
     smgr.createInstanceWithContext.assert_called_with("com.sun.star.text.MailMerge", comp_ctx)
     doc.createInstance.assert_not_called()
@@ -611,18 +546,8 @@ def test_insert_field_flags_tracked_only_when_recorded(recording: bool):
     ctx, doc, _comp_ctx, _smgr = _create_mock_ctx()
     cursor = MagicMock()
     cursor.getText.return_value.createTextCursorByRange.return_value.getPropertyValue.return_value = None
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.is_recording_changes", return_value=recording),
-        patch("plugin.writer.edit_review.is_recording_changes", return_value=recording),
-    ):
-        res = InsertField().execute(
-            ctx,
-            column_name="First",
-            data_source_name="Bib",
-            table_name="biblio",
-            target="selection",
-        )
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.is_recording_changes", return_value=recording), patch("plugin.writer.edit_review.is_recording_changes", return_value=recording):
+        res = InsertField().execute(ctx, column_name="First", data_source_name="Bib", table_name="biblio", target="selection")
 
     assert res["status"] == "ok"
     if recording:

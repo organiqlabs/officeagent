@@ -14,10 +14,7 @@ import uno  # noqa: F401
 
 from plugin.testing_runner import native_test
 from plugin.writer.apply_document_content import ApplyDocumentContent
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from tests.writer.roundtrip import roundtrip
 
 _HEADING_TEXT = "4.1.1 Engine selection"
@@ -57,15 +54,9 @@ def test_apply_document_content_preserves_heading_level_span_uno(ctx, doc):
     """Replacing heading text with inline <span> must not demote the paragraph."""
     doc, text = _doc_with_heading3(doc)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=['<span style="background: transparent">%s</span>' % _HEADING_TEXT],
-        old_content=_HEADING_TEXT,
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=['<span style="background: transparent">%s</span>' % _HEADING_TEXT], old_content=_HEADING_TEXT, target="search")
     assert res.get("status") == "ok", f"apply_content failed: {res}"
-    assert _para_style_at_start(text) == "Heading 3", \
-        "apply_content demoted the heading to '%s'" % _para_style_at_start(text)
+    assert _para_style_at_start(text) == "Heading 3", "apply_content demoted the heading to '%s'" % _para_style_at_start(text)
 
 
 @native_test
@@ -75,15 +66,9 @@ def test_apply_document_content_preserves_heading_level_b_uno(ctx, doc):
     """Replacing heading text with inline <b> must not demote the paragraph."""
     doc, text = _doc_with_heading3(doc)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=["<b>%s</b>" % _HEADING_TEXT],
-        old_content=_HEADING_TEXT,
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=["<b>%s</b>" % _HEADING_TEXT], old_content=_HEADING_TEXT, target="search")
     assert res.get("status") == "ok", f"apply_content failed: {res}"
-    assert _para_style_at_start(text) == "Heading 3", \
-        "apply_content demoted the heading to '%s'" % _para_style_at_start(text)
+    assert _para_style_at_start(text) == "Heading 3", "apply_content demoted the heading to '%s'" % _para_style_at_start(text)
 
 
 @native_test
@@ -93,16 +78,10 @@ def test_apply_document_content_block_markup_changes_heading_level_uno(ctx, doc)
     """Block-level HTML (e.g. <h2>) must apply its own paragraph style, not preserve Heading 3."""
     doc, text = _doc_with_heading3(doc)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=["<h2>New title</h2>"],
-        old_content=_HEADING_TEXT,
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=["<h2>New title</h2>"], old_content=_HEADING_TEXT, target="search")
     assert res.get("status") == "ok", f"apply_content failed: {res}"
     para_style = _para_style_at_start(text)
-    assert para_style == "Heading 2", \
-        "block markup should set Heading 2, got '%s'" % para_style
+    assert para_style == "Heading 2", "block markup should set Heading 2, got '%s'" % para_style
 
 
 @native_test
@@ -114,18 +93,11 @@ def test_apply_document_content_preserves_inline_color_on_heading_uno(ctx, doc):
     restore must preserve direct Char* formatting."""
     doc, text = _doc_with_heading3(doc)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=['<span style="color: #ff0000">%s</span>' % _HEADING_TEXT],
-        old_content=_HEADING_TEXT,
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=['<span style="color: #ff0000">%s</span>' % _HEADING_TEXT], old_content=_HEADING_TEXT, target="search")
     assert res.get("status") == "ok", f"apply_content failed: {res}"
-    assert _para_style_at_start(text) == "Heading 3", \
-        "demoted the heading to '%s'" % _para_style_at_start(text)
+    assert _para_style_at_start(text) == "Heading 3", "demoted the heading to '%s'" % _para_style_at_start(text)
     color = _char_prop_over_paragraph(text, "CharColor")
-    assert color == 0xFF0000, \
-        "restoring the heading style wiped the direct red color (CharColor=0x%06x)" % (color & 0xFFFFFF)
+    assert color == 0xFF0000, "restoring the heading style wiped the direct red color (CharColor=0x%06x)" % (color & 0xFFFFFF)
 
 
 @native_test
@@ -135,15 +107,8 @@ def test_apply_document_content_preserves_inline_highlight_on_heading_uno(ctx, d
     must survive the paragraph-style restore, just like the colour."""
     doc, text = _doc_with_heading3(doc)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        content=['<span style="background: #ffff00">%s</span>' % _HEADING_TEXT],
-        old_content=_HEADING_TEXT,
-        target="search",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, content=['<span style="background: #ffff00">%s</span>' % _HEADING_TEXT], old_content=_HEADING_TEXT, target="search")
     assert res.get("status") == "ok", f"apply_content failed: {res}"
-    assert _para_style_at_start(text) == "Heading 3", \
-        "demoted the heading to '%s'" % _para_style_at_start(text)
+    assert _para_style_at_start(text) == "Heading 3", "demoted the heading to '%s'" % _para_style_at_start(text)
     back = _char_prop_over_paragraph(text, "CharBackColor")
-    assert back == 0xFFFF00, \
-        "restoring the heading style wiped the direct highlight (CharBackColor=0x%06x)" % (back & 0xFFFFFF)
+    assert back == 0xFFFF00, "restoring the heading style wiped the direct highlight (CharBackColor=0x%06x)" % (back & 0xFFFFFF)

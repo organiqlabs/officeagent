@@ -8,19 +8,7 @@ import sys
 
 import pytest
 
-from plugin.writer.review_scan import (
-    TOKEN_PREFIX,
-    RedlinesShown,
-    document_has_tracked_deletions,
-    is_agent_token,
-    read_redline_comment,
-    make_agent_token,
-    redline_identity_key,
-    redline_is_agent_change,
-    scan_redlines,
-    session_token_prefix,
-    snapshot_redline_ids,
-)
+from plugin.writer.review_scan import TOKEN_PREFIX, RedlinesShown, document_has_tracked_deletions, is_agent_token, read_redline_comment, make_agent_token, redline_identity_key, redline_is_agent_change, scan_redlines, session_token_prefix, snapshot_redline_ids
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
@@ -50,10 +38,7 @@ def test_is_agent_token_accepts_odf_reload_trailing_newline():
     assert is_agent_token("wa-review:s:0 \n") is False
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="Windows xdist worker crashitem after ~300s hang; mock-only (CI 41744668351)",
-)
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows xdist worker crashitem after ~300s hang; mock-only (CI 41744668351)")
 def test_read_redline_comment_strips_odf_reload_newline():
     from types import SimpleNamespace
 
@@ -139,8 +124,7 @@ class _Stamp:
 
 class _KeyedRl:
     def __init__(self, rid, rtype="Insert", author="Outro", stamp=_Stamp, comment=""):
-        self._props = {"RedlineIdentifier": rid, "RedlineType": rtype, "RedlineAuthor": author,
-                       "RedlineDateTime": stamp, "RedlineComment": comment}
+        self._props = {"RedlineIdentifier": rid, "RedlineType": rtype, "RedlineAuthor": author, "RedlineDateTime": stamp, "RedlineComment": comment}
 
     def getPropertyValue(self, name):
         if name == "RedlineSuccessorData":
@@ -168,7 +152,9 @@ class _KeyedDoc:
 
                     def nextElement(self):
                         return items.pop(0)
+
                 return _E()
+
         return _Reds()
 
 
@@ -214,10 +200,7 @@ def test_new_redlines_since_leaves_a_stack_on_a_user_change_untagged():
     stacked = _KeyedRl("1", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     stacked._props["RedlineSuccessorData"] = (_Layer("RedlineAuthor", "Outro"), _Layer("RedlineComment", ""))
     on_agent = _KeyedRl("2", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
-    on_agent._props["RedlineSuccessorData"] = (
-        _Layer("RedlineAuthor", "OfficeAgent"),
-        _Layer("RedlineComment", TOKEN_PREFIX + "s:0"),
-    )
+    on_agent._props["RedlineSuccessorData"] = (_Layer("RedlineAuthor", "OfficeAgent"), _Layer("RedlineComment", TOKEN_PREFIX + "s:0"))
     new, ok = new_redlines_since(_KeyedDoc([stacked, on_agent]), before)
     assert ok and new == [on_agent]
 
@@ -287,11 +270,7 @@ def test_agent_change_presence_stop_at_first():
             return 3
 
         def createEnumeration(self):
-            return _Enum([
-                _KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"),
-                _KeyedRl("2", author="OfficeAgent", comment=TOKEN_PREFIX + "s:1"),
-                _KeyedRl("3", author="OfficeAgent", comment=TOKEN_PREFIX + "s:2"),
-            ])
+            return _Enum([_KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"), _KeyedRl("2", author="OfficeAgent", comment=TOKEN_PREFIX + "s:1"), _KeyedRl("3", author="OfficeAgent", comment=TOKEN_PREFIX + "s:2")])
 
     class _Doc:
         def getRedlines(self):
@@ -352,10 +331,7 @@ def test_agent_change_presence_unreadable_comment_after_agent_token():
 
     class _Doc:
         def getRedlines(self):
-            return _KeyedDoc([
-                _KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"),
-                _BadRl("2"),
-            ]).getRedlines()
+            return _KeyedDoc([_KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"), _BadRl("2")]).getRedlines()
 
     count, reliable = agent_change_presence(_Doc())
     assert reliable is False
@@ -416,10 +392,7 @@ def test_new_redlines_since_leaves_stack_on_forged_user_token_untagged():
     before, ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1", author="Alice", comment=TOKEN_PREFIX + "s:0")]))
     assert ok
     stacked = _KeyedRl("1", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
-    stacked._props["RedlineSuccessorData"] = (
-        _Layer("RedlineAuthor", "Alice"),
-        _Layer("RedlineComment", TOKEN_PREFIX + "s:0"),
-    )
+    stacked._props["RedlineSuccessorData"] = (_Layer("RedlineAuthor", "Alice"), _Layer("RedlineComment", TOKEN_PREFIX + "s:0"))
     new, ok = new_redlines_since(_KeyedDoc([stacked]), before)
     assert ok and new == []
 

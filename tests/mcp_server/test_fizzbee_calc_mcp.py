@@ -18,12 +18,7 @@ import pytest
 
 from plugin.framework.service import ServiceRegistry
 from plugin.mcp_server.mcp_protocol import MCPProtocolHandler
-from tests.mcp_server.calc_full_layout import (
-    extract_full_calc_layout,
-    get_calc_tool_registry,
-    run_randomized_mcp_fuzz,
-    validate_mcp_schema,
-)
+from tests.mcp_server.calc_full_layout import extract_full_calc_layout, get_calc_tool_registry, run_randomized_mcp_fuzz, validate_mcp_schema
 
 
 @pytest.fixture
@@ -45,12 +40,7 @@ def calc_mcp_setup():
     services.register("main_thread", main_thread)
 
     config_svc = MagicMock()
-    config_dict = {
-        "mcp_enabled": True,
-        "mcp_port": 18765,
-        "tool_exposure_mode": "direct_flat",
-        "mcp.tool_exposure_mode": "direct_flat",
-    }
+    config_dict = {"mcp_enabled": True, "mcp_port": 18765, "tool_exposure_mode": "direct_flat", "mcp.tool_exposure_mode": "direct_flat"}
     config_svc.proxy_for.return_value = config_dict
     config_svc.get.side_effect = lambda k, d=None: config_dict.get(k, config_dict.get(k.split(".")[-1], d))
     services.register("config", config_svc)
@@ -60,13 +50,7 @@ def calc_mcp_setup():
 
     handler = MCPProtocolHandler(services)
     handler._tool_exposure_mode = lambda: config_dict.get("mcp.tool_exposure_mode", config_dict.get("tool_exposure_mode", "delegate"))
-    return {
-        "services": services,
-        "tools": tool_reg,
-        "handler": handler,
-        "config_dict": config_dict,
-        "doc": mock_doc,
-    }
+    return {"services": services, "tools": tool_reg, "handler": handler, "config_dict": config_dict, "doc": mock_doc}
 
 
 def _call_rpc(handler: MCPProtocolHandler, msg: dict) -> dict:
@@ -81,6 +65,7 @@ def _call_rpc(handler: MCPProtocolHandler, msg: dict) -> dict:
 # =========================================================================== #
 # 1. Full Calc Layout & Schema Verification Tests
 # =========================================================================== #
+
 
 def test_full_calc_layout_mcp_schemas_validity():
     """Verify that all Calc tools in the full layout produce valid MCP JSON schemas."""
@@ -102,6 +87,7 @@ def test_full_calc_layout_mcp_schemas_validity():
 # 2. MCP Exposure Modes Tests (direct_flat vs delegate vs direct_discovery)
 # =========================================================================== #
 
+
 def test_mcp_calc_tools_list_direct_flat(calc_mcp_setup):
     """In direct_flat mode, tools/list returns all core + specialized Calc tools."""
     handler = calc_mcp_setup["handler"]
@@ -109,12 +95,7 @@ def test_mcp_calc_tools_list_direct_flat(calc_mcp_setup):
     config_dict["tool_exposure_mode"] = "direct_flat"
     config_dict["mcp.tool_exposure_mode"] = "direct_flat"
 
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -136,12 +117,7 @@ def test_mcp_calc_tools_list_delegate_mode(calc_mcp_setup):
     config_dict["tool_exposure_mode"] = "delegate"
     config_dict["mcp.tool_exposure_mode"] = "delegate"
 
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -163,12 +139,7 @@ def test_mcp_calc_tools_list_direct_discovery(calc_mcp_setup):
     config_dict["tool_exposure_mode"] = "direct_discovery"
     config_dict["mcp.tool_exposure_mode"] = "direct_discovery"
 
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -183,6 +154,7 @@ def test_mcp_calc_tools_list_direct_discovery(calc_mcp_setup):
 # 3. FizzBee Model-Based Trace Replay & Invariant Tests
 # =========================================================================== #
 
+
 def test_fizzbee_calc_trace_initialize(calc_mcp_setup):
     """Replay FizzBee Init and Handshake trace for Calc MCP."""
     handler = calc_mcp_setup["handler"]
@@ -190,16 +162,7 @@ def test_fizzbee_calc_trace_initialize(calc_mcp_setup):
     ping_res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
     assert ping_res.get("result") == {}
 
-    init_res = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "initialize",
-        "params": {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {"name": "fizzbee_calc_client", "version": "1.0"},
-        },
-    })
+    init_res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "fizzbee_calc_client", "version": "1.0"}}})
     assert "result" in init_res
     assert init_res["result"]["serverInfo"]["name"] == "OfficeAgent MCP"
 
@@ -214,12 +177,7 @@ def test_full_layout_all_calc_tools_executable_dispatch(calc_mcp_setup):
     executed_count = 0
     for idx, tool in enumerate(all_tools):
         with patch.object(tool, "execute", return_value={"status": "ok", "mocked": True}) as mock_exec:
-            res = _call_rpc(handler, {
-                "jsonrpc": "2.0",
-                "id": 200 + idx,
-                "method": "tools/call",
-                "params": {"name": tool.name, "arguments": {}},
-            })
+            res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 200 + idx, "method": "tools/call", "params": {"name": tool.name, "arguments": {}}})
 
             assert res is not None
             assert "jsonrpc" in res
@@ -246,17 +204,8 @@ def test_fizzbee_randomized_calc_mcp_fuzz(calc_mcp_setup):
     steps = int(env_steps) if env_steps else vhs_max_examples(light=150, extensive=2000)
     duration_sec = float(env_duration) if env_duration else None
 
-    result = run_randomized_mcp_fuzz(
-        handler=handler,
-        all_tools=all_tools,
-        steps=steps,
-        duration_sec=duration_sec,
-        seed=42,
-        mutate_error_rate=0.08,
-    )
+    result = run_randomized_mcp_fuzz(handler=handler, all_tools=all_tools, steps=steps, duration_sec=duration_sec, seed=42, mutate_error_rate=0.08)
 
     assert result["status"] == "PASSED"
     assert result["steps_completed"] > 0
-    assert result["unique_tools_invoked"] >= 25, (
-        f"Expected wide distribution of tools, got {result['unique_tools_invoked']} unique tools"
-    )
+    assert result["unique_tools_invoked"] >= 25, f"Expected wide distribution of tools, got {result['unique_tools_invoked']} unique tools"

@@ -18,11 +18,7 @@ from tests.harness.strip_bundle import skip_if_release_build
 
 @contextlib.contextmanager
 def _doc_flags(*, writer: bool = False, calc: bool = False, draw: bool = False):
-    with (
-        patch("plugin.chatbot.hamburger_menu.is_writer", return_value=writer),
-        patch("plugin.chatbot.hamburger_menu.is_calc", return_value=calc),
-        patch("plugin.chatbot.hamburger_menu.is_draw", return_value=draw),
-    ):
+    with patch("plugin.chatbot.hamburger_menu.is_writer", return_value=writer), patch("plugin.chatbot.hamburger_menu.is_calc", return_value=calc), patch("plugin.chatbot.hamburger_menu.is_draw", return_value=draw):
         yield
 
 
@@ -53,11 +49,7 @@ class TestHamburgerMenu:
         frame = MagicMock()
         mock_handler = create_autospec(lambda frame=None: None)
 
-        with (
-            patch("plugin.chatbot.hamburger_menu.get_action_handler", return_value=mock_handler) as mock_get_handler,
-            _doc_flags(writer=True),
-            patch("plugin.app.dispatch_command") as dispatch,
-        ):
+        with patch("plugin.chatbot.hamburger_menu.get_action_handler", return_value=mock_handler) as mock_get_handler, _doc_flags(writer=True), patch("plugin.app.dispatch_command") as dispatch:
             show_hamburger_menu(ctx, frame, button_ctrl)
         mock_get_handler.assert_called_with("chatbot.extend_selection")
         mock_handler.assert_called_once_with(frame)
@@ -83,12 +75,7 @@ class TestHamburgerMenu:
             raise AssertionError(expected)
 
         popup.execute.side_effect = _choose
-        with (
-            patch("plugin.chatbot.hamburger_menu.get_action_handler", return_value=None) as get_handler,
-            _doc_flags(writer=True),
-            patch("plugin.app.dispatch_command") as dispatch,
-            patch("plugin.librepy.sidebar_menus.invoke_action_handler") as invoke,
-        ):
+        with patch("plugin.chatbot.hamburger_menu.get_action_handler", return_value=None) as get_handler, _doc_flags(writer=True), patch("plugin.app.dispatch_command") as dispatch, patch("plugin.librepy.sidebar_menus.invoke_action_handler") as invoke:
             show_hamburger_menu(ctx, frame, button_ctrl)
         get_handler.assert_called_once_with(action)
         dispatch.assert_called_once_with(action)
@@ -98,10 +85,7 @@ class TestHamburgerMenu:
         ctx, popup, button_ctrl = popup_menu
         graphic = MagicMock()
 
-        with (
-            _doc_flags(writer=True),
-            patch("plugin.chatbot.hamburger_menu.load_menu_graphic", return_value=graphic) as load_g,
-        ):
+        with _doc_flags(writer=True), patch("plugin.chatbot.hamburger_menu.load_menu_graphic", return_value=graphic) as load_g:
             show_hamburger_menu(ctx, MagicMock(), button_ctrl)
 
         icons = [c.args[-1] for c in load_g.call_args_list]
@@ -120,13 +104,7 @@ class TestHamburgerMenu:
     def test_writer_hamburger_with_notebook_registry_shows_run_actions(self, popup_menu):
         ctx, popup, button_ctrl = popup_menu
 
-        with (
-            _doc_flags(writer=True),
-            patch(
-                "plugin.notebook.cell_registry.load_registry",
-                return_value=NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")]),
-            ),
-        ):
+        with _doc_flags(writer=True), patch("plugin.notebook.cell_registry.load_registry", return_value=NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")])):
             show_hamburger_menu(ctx, MagicMock(), button_ctrl)
 
         labels = [c.args[1] for c in popup.insertItem.call_args_list]
@@ -138,13 +116,7 @@ class TestHamburgerMenu:
     def test_calc_hamburger_omits_notebook_run_actions(self, popup_menu):
         ctx, popup, button_ctrl = popup_menu
 
-        with (
-            _doc_flags(calc=True),
-            patch(
-                "plugin.notebook.cell_registry.load_registry",
-                return_value=NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")]),
-            ),
-        ):
+        with _doc_flags(calc=True), patch("plugin.notebook.cell_registry.load_registry", return_value=NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")])):
             show_hamburger_menu(ctx, MagicMock(), button_ctrl)
 
         labels = [c.args[1] for c in popup.insertItem.call_args_list]
@@ -155,10 +127,7 @@ class TestHamburgerMenu:
     def test_debug_submenu_omitted_when_tests_unbundled(self, popup_menu):
         ctx, popup, button_ctrl = popup_menu
 
-        with (
-            patch("plugin.app.tests_bundled", return_value=False),
-            _doc_flags(writer=True),
-        ):
+        with patch("plugin.app.tests_bundled", return_value=False), _doc_flags(writer=True):
             show_hamburger_menu(ctx, MagicMock(), button_ctrl)
 
         labels = [c.args[1] for c in popup.insertItem.call_args_list]
@@ -169,10 +138,7 @@ class TestHamburgerMenu:
     def test_debug_submenu_included_when_tests_bundled(self, popup_menu):
         ctx, popup, button_ctrl = popup_menu
 
-        with (
-            patch("plugin.app.tests_bundled", return_value=True),
-            _doc_flags(writer=True),
-        ):
+        with patch("plugin.app.tests_bundled", return_value=True), _doc_flags(writer=True):
             show_hamburger_menu(ctx, MagicMock(), button_ctrl)
 
         labels = [c.args[1] for c in popup.insertItem.call_args_list]
@@ -192,9 +158,7 @@ class TestHamburgerMenu:
         assert "org.extension.writeragent:chatbot.edit_selection" in commands
 
     def test_hamburger_menu_commands_parity_with_addons_xcu(self):
-        skip_if_release_build(
-            "source extension/Addons.xcu not in release tree (build_oxt strips the Debug menu from its copy)"
-        )
+        skip_if_release_build("source extension/Addons.xcu not in release tree (build_oxt strips the Debug menu from its copy)")
         import xml.etree.ElementTree as ET
         from pathlib import Path
 
@@ -233,11 +197,7 @@ class TestHamburgerMenu:
         button_ctrl.getPosSize.return_value = MagicMock(X=76, Y=2, Width=16, Height=12)
         button_ctrl.getPeer.return_value = MagicMock()
 
-        flag_sets = (
-            (True, False, False),
-            (False, True, False),
-            (False, False, True),
-        )
+        flag_sets = ((True, False, False), (False, True, False), (False, False, True))
         union_commands: set[str] = set()
         for is_writer_doc, is_calc_doc, is_draw_doc in flag_sets:
             commands.clear()
@@ -262,20 +222,11 @@ class TestHamburgerMenu:
         assert menubar_urls.issubset(commands)
 
         # Every collected command is either a menubar URL or one of notebook.run_all, notebook.run_from_here, notebook.stop.
-        notebook_cmds = {
-            "org.extension.writeragent:notebook.run_all",
-            "org.extension.writeragent:notebook.run_from_here",
-            "org.extension.writeragent:notebook.stop",
-        }
+        notebook_cmds = {"org.extension.writeragent:notebook.run_all", "org.extension.writeragent:notebook.run_from_here", "org.extension.writeragent:notebook.stop"}
         assert commands == menubar_urls | notebook_cmds
 
         # Toolbar-only review commands are not in the popup.
-        for review_cmd in (
-            "org.extension.writeragent:writer.review_prev",
-            "org.extension.writeragent:writer.review_next",
-            "org.extension.writeragent:writer.review_accept_all",
-            "org.extension.writeragent:writer.review_reject_all",
-        ):
+        for review_cmd in ("org.extension.writeragent:writer.review_prev", "org.extension.writeragent:writer.review_next", "org.extension.writeragent:writer.review_accept_all", "org.extension.writeragent:writer.review_reject_all"):
             assert review_cmd not in commands
 
 
@@ -401,11 +352,7 @@ def test_hamburger_labels_follow_manifest_translation_and_fallback(monkeypatch):
 
     class _FakeTranslation:
         def gettext(self, msg: str) -> str:
-            return {
-                "OCR settings...": "OCR 設定...",
-                "Debug": "デバッグ",
-                "MCP Server (Stopped)": "MCP サーバー (停止)",
-            }.get(msg, msg)
+            return {"OCR settings...": "OCR 設定...", "Debug": "デバッグ", "MCP Server (Stopped)": "MCP サーバー (停止)"}.get(msg, msg)
 
     monkeypatch.setattr("plugin.framework.i18n._translation", _FakeTranslation())
     with (

@@ -8,6 +8,7 @@ The per-document mutation gate must give the SAME key whether a document is addr
 URL or by its RuntimeUID, so two concurrent mutating MCP calls on that document serialize on one
 lock instead of racing on two.
 """
+
 import pytest
 
 from plugin.framework.uno_context import normalize_doc_url

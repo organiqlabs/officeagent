@@ -17,14 +17,7 @@ def _child_modules_after(import_stmt: str) -> set[str]:
     env = {**os.environ, "PYTHONPATH": str(_REPO)}
     # Fresh interpreter: parent pytest already imported huggingface in this process.
     code = import_stmt + "; import sys; print('\\n'.join(sorted(sys.modules)))"
-    proc = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=_REPO,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    proc = subprocess.run([sys.executable, "-c", code], cwd=_REPO, env=env, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr or proc.stdout
     return {line for line in proc.stdout.splitlines() if line}
 
@@ -46,8 +39,7 @@ def test_sandbox_import_does_not_load_smolagents() -> None:
     [
         pytest.param("import compute_service.worker_base", id="test_worker_base_import_does_not_load_huggingface_hub"),
         # formula_worker.py imports worker_base + payload_codec.
-        pytest.param("import compute_service.formula_worker, compute_service.worker_base, "
-        "plugin.scripting.payload_codec", id="test_formula_worker_import_does_not_load_huggingface_hub"),
+        pytest.param("import compute_service.formula_worker, compute_service.worker_base, plugin.scripting.payload_codec", id="test_formula_worker_import_does_not_load_huggingface_hub"),
     ],
 )
 def test_worker_base_import_does_not_load_huggingface_hub(value) -> None:

@@ -73,11 +73,7 @@ def test_response_delay_s_sync_override():
 
 
 def test_chit_chat_html():
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": "hello there"}], "tools": _tools("delegate_to_subagent", "apply_content")},
-        MockLLMConfig(delay_ms=0),
-        _TurnState(),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "hello there"}], "tools": _tools("delegate_to_subagent", "apply_content")}, MockLLMConfig(delay_ms=0), _TurnState())
     assert out.tool_name is None
     assert out.content is not None
     assert "<p>" in out.content
@@ -85,23 +81,11 @@ def test_chit_chat_html():
 
 
 def test_research_keyword_delegates_to_web_research_domain():
-    out = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "look up the latest Python release"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "look up the latest Python release"}], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "delegate_to_subagent"
     assert out.tool_args == {"domain": "web_research", "task": "look up the latest Python release"}
 
-    miss = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "look up the latest Python release"}],
-            "tools": _tools("apply_content"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    miss = decide_completion({"messages": [{"role": "user", "content": "look up the latest Python release"}], "tools": _tools("apply_content")}, MockLLMConfig(delay_ms=0))
     assert miss.tool_name is None
     assert miss.content is not None
     assert "<p>" in miss.content
@@ -112,20 +96,7 @@ def test_tool_result_becomes_html_summary():
         {
             "messages": [
                 {"role": "user", "content": "look up cats"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {
-                                "name": "delegate_to_subagent",
-                                "arguments": '{"domain":"web_research","task":"cats"}',
-                            },
-                        }
-                    ],
-                },
+                {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "delegate_to_subagent", "arguments": '{"domain":"web_research","task":"cats"}'}}]},
                 {"role": "tool", "tool_call_id": "c1", "content": "Findings\n- Cats are mammals"},
             ],
             "tools": _tools("delegate_to_subagent"),
@@ -139,13 +110,7 @@ def test_tool_result_becomes_html_summary():
 
 
 def test_smol_offline_final_answer_plain():
-    out = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "### CURRENT QUERY:\nPython 3.13"}],
-            "tools": _tools("web_search", "visit_webpage", "final_answer"),
-        },
-        MockLLMConfig(offline=True),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "### CURRENT QUERY:\nPython 3.13"}], "tools": _tools("web_search", "visit_webpage", "final_answer")}, MockLLMConfig(offline=True))
     assert out.tool_name == "final_answer"
     answer = (out.tool_args or {}).get("answer") or ""
     assert "<p>" not in answer
@@ -159,18 +124,8 @@ def test_smol_offline_ignores_step_budget_banner():
     out = decide_completion(
         {
             "messages": [
-                {
-                    "role": "system",
-                    "content": 'Example Action:\n{"name": "web_search", "arguments": "Population Guangzhou"}',
-                },
-                {
-                    "role": "user",
-                    "content": (
-                        "Step budget: 0 step(s) used, 15 step(s) remaining (maximum 15). "
-                        "You are on step 1 of 15.\nNew task:\n### CONVERSATION HISTORY:\nNone\n\n"
-                        "### CURRENT QUERY:\nlook up latest Python"
-                    ),
-                },
+                {"role": "system", "content": 'Example Action:\n{"name": "web_search", "arguments": "Population Guangzhou"}'},
+                {"role": "user", "content": ("Step budget: 0 step(s) used, 15 step(s) remaining (maximum 15). You are on step 1 of 15.\nNew task:\n### CONVERSATION HISTORY:\nNone\n\n### CURRENT QUERY:\nlook up latest Python")},
             ],
             "tools": _tools("web_search", "visit_webpage", "final_answer"),
         },
@@ -188,24 +143,7 @@ def test_smol_online_sequence():
     first = decide_completion({"messages": [{"role": "user", "content": "q"}], "tools": tools}, cfg)
     assert first.tool_name == "web_search"
     second = decide_completion(
-        {
-            "messages": [
-                {"role": "user", "content": "q"},
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {"name": "web_search", "arguments": '{"query":"q"}'},
-                        }
-                    ],
-                },
-                {"role": "tool", "content": "1. https://example.com/a Title"},
-            ],
-            "tools": tools,
-        },
-        cfg,
+        {"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "web_search", "arguments": '{"query":"q"}'}}]}, {"role": "tool", "content": "1. https://example.com/a Title"}], "tools": tools}, cfg
     )
     assert second.tool_name == "visit_webpage"
     urls = (second.tool_args or {}).get("urls") or []
@@ -214,27 +152,9 @@ def test_smol_online_sequence():
         {
             "messages": [
                 {"role": "user", "content": "q"},
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {"name": "web_search", "arguments": "{}"},
-                        }
-                    ],
-                },
+                {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "web_search", "arguments": "{}"}}]},
                 {"role": "tool", "content": "hits"},
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": "c2",
-                            "type": "function",
-                            "function": {"name": "visit_webpage", "arguments": "{}"},
-                        }
-                    ],
-                },
+                {"role": "assistant", "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "visit_webpage", "arguments": "{}"}}]},
                 {"role": "tool", "content": "page body"},
             ],
             "tools": tools,
@@ -249,67 +169,25 @@ def test_smol_action_in_content_advances_search_then_visit():
     tools = _tools("web_search", "visit_webpage", "final_answer")
     cfg = MockLLMConfig(offline=False)
     system = 'Example Action:\n{"name": "web_search", "arguments": "Population Guangzhou"}'
-    task = (
-        "Step budget: 0 step(s) used, 15 remaining.\nNew task:\n"
-        "### CURRENT QUERY:\nlook up latest Python"
-    )
-    first = decide_completion(
-        {"messages": [{"role": "system", "content": system}, {"role": "user", "content": task}], "tools": tools},
-        cfg,
-    )
+    task = "Step budget: 0 step(s) used, 15 remaining.\nNew task:\n### CURRENT QUERY:\nlook up latest Python"
+    first = decide_completion({"messages": [{"role": "system", "content": system}, {"role": "user", "content": task}], "tools": tools}, cfg)
     assert first.tool_name == "web_search"
     assert (first.tool_args or {}).get("query") == "look up latest Python"
 
-    obs = (
-        "Step budget: 1 step(s) used, 14 remaining.\n"
-        'Action:\n{"name": "web_search", "arguments": {"query": "look up latest Python"}}\n'
-        "Observation:\n<h2>Search Results</h2>"
-        "<a href='https://www.python.org/downloads/'>Download Python</a>"
-    )
-    second = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": task},
-                {"role": "user", "content": obs},
-            ],
-            "tools": tools,
-        },
-        cfg,
-    )
+    obs = 'Step budget: 1 step(s) used, 14 remaining.\nAction:\n{"name": "web_search", "arguments": {"query": "look up latest Python"}}\nObservation:\n<h2>Search Results</h2><a href=\'https://www.python.org/downloads/\'>Download Python</a>'
+    second = decide_completion({"messages": [{"role": "system", "content": system}, {"role": "user", "content": task}, {"role": "user", "content": obs}], "tools": tools}, cfg)
     assert second.tool_name == "visit_webpage"
     assert (second.tool_args or {}).get("urls") == ["https://www.python.org/downloads/"]
 
-    visited = (
-        obs
-        + '\nAction:\n{"name": "visit_webpage", "arguments": {"urls": ["https://www.python.org/downloads/"]}}\n'
-        "Observation:\nPython 3.14 notes"
-    )
-    third = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": task},
-                {"role": "user", "content": visited},
-            ],
-            "tools": tools,
-        },
-        cfg,
-    )
+    visited = obs + '\nAction:\n{"name": "visit_webpage", "arguments": {"urls": ["https://www.python.org/downloads/"]}}\nObservation:\nPython 3.14 notes'
+    third = decide_completion({"messages": [{"role": "system", "content": system}, {"role": "user", "content": task}, {"role": "user", "content": visited}], "tools": tools}, cfg)
     assert third.tool_name == "final_answer"
     assert "look up latest Python" in ((third.tool_args or {}).get("answer") or "")
     assert "Step budget" not in ((third.tool_args or {}).get("answer") or "")
 
 
 def test_sync_tool_call_arguments_are_json_string():
-    body = sync_response_body(
-        Completion(
-            tool_name="delegate_to_subagent",
-            tool_args={"domain": "web_research", "task": "x"},
-            finish_reason="tool_calls",
-        ),
-        "m",
-    )
+    body = sync_response_body(Completion(tool_name="delegate_to_subagent", tool_args={"domain": "web_research", "task": "x"}, finish_reason="tool_calls"), "m")
     args = body["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
     assert isinstance(args, str)
     assert json.loads(args) == {"domain": "web_research", "task": "x"}
@@ -382,12 +260,7 @@ def test_http_models_and_health(mock_http):
 def test_http_overflow_once_returns_error_message_then_ok():
     config = MockLLMConfig(delay_ms=0, offline=True)
     with _running_server(config) as base:
-        payload = {
-            "model": MOCK_MODEL_ID,
-            "stream": True,
-            "messages": [{"role": "user", "content": "overflow once"}],
-            "tools": _tools("delegate_to_subagent"),
-        }
+        payload = {"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "overflow once"}], "tools": _tools("delegate_to_subagent")}
         with pytest.raises(HTTPError) as exc_info:
             _post_json(base + "/v1/chat/completions", payload)
         assert exc_info.value.code == 400
@@ -397,45 +270,21 @@ def test_http_overflow_once_returns_error_message_then_ok():
 
 
 def test_http_stream_chit_chat(mock_http):
-    raw, ctype = _post_json(
-        mock_http + "/v1/chat/completions",
-        {
-            "model": MOCK_MODEL_ID,
-            "stream": True,
-            "messages": [{"role": "user", "content": "hello mock"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-    )
+    raw, ctype = _post_json(mock_http + "/v1/chat/completions", {"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "hello mock"}], "tools": _tools("delegate_to_subagent")})
     assert "text/event-stream" in ctype
     assert "[DONE]" in raw
     assert "<p>" in raw
 
 
 def test_http_stream_web_research_tool(mock_http):
-    raw, unused_ctype = _post_json(
-        mock_http + "/v1/chat/completions",
-        {
-            "model": MOCK_MODEL_ID,
-            "stream": True,
-            "messages": [{"role": "user", "content": "look up pandas"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-    )
+    raw, unused_ctype = _post_json(mock_http + "/v1/chat/completions", {"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "look up pandas"}], "tools": _tools("delegate_to_subagent")})
     assert "delegate_to_subagent" in raw
     assert "web_research" in raw
     assert "tool_calls" in raw
 
 
 def test_http_sync_offline_final_answer(mock_http):
-    raw, unused_ctype = _post_json(
-        mock_http + "/v1/chat/completions",
-        {
-            "model": MOCK_MODEL_ID,
-            "stream": False,
-            "messages": [{"role": "user", "content": "query"}],
-            "tools": _tools("web_search", "final_answer"),
-        },
-    )
+    raw, unused_ctype = _post_json(mock_http + "/v1/chat/completions", {"model": MOCK_MODEL_ID, "stream": False, "messages": [{"role": "user", "content": "query"}], "tools": _tools("web_search", "final_answer")})
     body = json.loads(raw)
     tc = body["choices"][0]["message"]["tool_calls"][0]
     assert tc["function"]["name"] == "final_answer"
@@ -450,24 +299,8 @@ def test_http_404(mock_http):
 
 
 def test_comment_with_document_text_calls_add_comment():
-    doc_system_msg = (
-        "You are OfficeAgent.\n\n"
-        "[DOCUMENT CONTENT]\n"
-        "Document length: 30 characters.\n\n"
-        "[DOCUMENT START]\n"
-        "Welcome to the document test.\n"
-        "[END DOCUMENT]"
-    )
-    out = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": doc_system_msg},
-                {"role": "user", "content": "Please add a comment to this document"},
-            ],
-            "tools": _tools("comment_add", "apply_content"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    doc_system_msg = "You are OfficeAgent.\n\n[DOCUMENT CONTENT]\nDocument length: 30 characters.\n\n[DOCUMENT START]\nWelcome to the document test.\n[END DOCUMENT]"
+    out = decide_completion({"messages": [{"role": "system", "content": doc_system_msg}, {"role": "user", "content": "Please add a comment to this document"}], "tools": _tools("comment_add", "apply_content")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "comment_add"
     assert out.tool_args is not None
     assert out.tool_args["search"] == "Welcome"
@@ -475,22 +308,8 @@ def test_comment_with_document_text_calls_add_comment():
 
 
 def test_comment_with_empty_document_calls_apply_document_content():
-    empty_system_msg = (
-        "You are OfficeAgent.\n\n"
-        "[DOCUMENT CONTENT]\n"
-        "[DOCUMENT START]\n\n"
-        "[END DOCUMENT]"
-    )
-    out = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": empty_system_msg},
-                {"role": "user", "content": "insert a comment"},
-            ],
-            "tools": _tools("comment_add", "apply_content"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    empty_system_msg = "You are OfficeAgent.\n\n[DOCUMENT CONTENT]\n[DOCUMENT START]\n\n[END DOCUMENT]"
+    out = decide_completion({"messages": [{"role": "system", "content": empty_system_msg}, {"role": "user", "content": "insert a comment"}], "tools": _tools("comment_add", "apply_content")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "apply_content"
     assert out.tool_args is not None
     assert out.tool_args["target"] == "beginning"
@@ -498,42 +317,12 @@ def test_comment_with_empty_document_calls_apply_document_content():
 
 
 def test_comment_ignores_selection_markers():
-    empty_with_caret = (
-        "You are OfficeAgent.\n\n"
-        "[DOCUMENT CONTENT]\n"
-        "[DOCUMENT START]\n"
-        "[SELECTION_START][SELECTION_END]\n"
-        "[END DOCUMENT]"
-    )
-    out = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": empty_with_caret},
-                {"role": "user", "content": "insert a comment"},
-            ],
-            "tools": _tools("comment_add", "apply_content"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    empty_with_caret = "You are OfficeAgent.\n\n[DOCUMENT CONTENT]\n[DOCUMENT START]\n[SELECTION_START][SELECTION_END]\n[END DOCUMENT]"
+    out = decide_completion({"messages": [{"role": "system", "content": empty_with_caret}, {"role": "user", "content": "insert a comment"}], "tools": _tools("comment_add", "apply_content")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "apply_content"
 
-    non_empty_with_caret = (
-        "You are OfficeAgent.\n\n"
-        "[DOCUMENT CONTENT]\n"
-        "[DOCUMENT START]\n"
-        "[SELECTION_START][SELECTION_END]Welcome to the sample document\n"
-        "[END DOCUMENT]"
-    )
-    out2 = decide_completion(
-        {
-            "messages": [
-                {"role": "system", "content": non_empty_with_caret},
-                {"role": "user", "content": "insert a comment"},
-            ],
-            "tools": _tools("comment_add", "apply_content"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    non_empty_with_caret = "You are OfficeAgent.\n\n[DOCUMENT CONTENT]\n[DOCUMENT START]\n[SELECTION_START][SELECTION_END]Welcome to the sample document\n[END DOCUMENT]"
+    out2 = decide_completion({"messages": [{"role": "system", "content": non_empty_with_caret}, {"role": "user", "content": "insert a comment"}], "tools": _tools("comment_add", "apply_content")}, MockLLMConfig(delay_ms=0))
     assert out2.tool_name == "comment_add"
     assert out2.tool_args is not None
     assert out2.tool_args["search"] == "Welcome"
@@ -544,20 +333,7 @@ def test_comment_after_apply_content_step():
         {
             "messages": [
                 {"role": "user", "content": "insert a comment"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {
-                                "name": "apply_content",
-                                "arguments": '{"target":"beginning","content":["<p>Hello world</p>"]}',
-                            },
-                        }
-                    ],
-                },
+                {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "apply_content", "arguments": '{"target":"beginning","content":["<p>Hello world</p>"]}'}}]},
                 {"role": "tool", "tool_call_id": "c1", "content": '{"status": "ok", "inserted": true}'},
             ],
             "tools": _tools("comment_add", "apply_content"),
@@ -574,20 +350,7 @@ def test_comment_after_add_comment_step():
         {
             "messages": [
                 {"role": "user", "content": "insert a comment"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "c2",
-                            "type": "function",
-                            "function": {
-                                "name": "comment_add",
-                                "arguments": '{"search":"Hello","content":"Mock comment"}',
-                            },
-                        }
-                    ],
-                },
+                {"role": "assistant", "content": None, "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "comment_add", "arguments": '{"search":"Hello","content":"Mock comment"}'}}]},
                 {"role": "tool", "tool_call_id": "c2", "content": '{"status": "ok", "comment_added": true}'},
             ],
             "tools": _tools("comment_add", "apply_content"),
@@ -621,26 +384,13 @@ def test_detect_scenario_phrases_and_force():
 
 def test_history_flood_and_compaction_summarizer():
     cfg = MockLLMConfig(delay_ms=0)
-    flood = decide_completion(
-        {"messages": [{"role": "user", "content": "flood history"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    flood = decide_completion({"messages": [{"role": "user", "content": "flood history"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert flood.content and HISTORY_FLOOD_MARK in flood.content
     assert flood.http_error is None
     summarizer_payload = {
         "stream": False,
         "tools": None,
-        "messages": [
-            {"role": "system", "content": "You are a conversation compaction assistant for LibreOffice."},
-            {
-                "role": "user",
-                "content": (
-                    "<conversation>\nUSER: overflow once\nASSISTANT: pad\n"
-                    "USER: llama process died\n</conversation>\n\n"
-                    "Summarize the conversation inside <conversation>."
-                ),
-            },
-        ],
+        "messages": [{"role": "system", "content": "You are a conversation compaction assistant for LibreOffice."}, {"role": "user", "content": ("<conversation>\nUSER: overflow once\nASSISTANT: pad\nUSER: llama process died\n</conversation>\n\nSummarize the conversation inside <conversation>.")}],
     }
     assert is_compaction_summarizer(summarizer_payload)
     summary = decide_completion(summarizer_payload, cfg)
@@ -651,12 +401,7 @@ def test_history_flood_and_compaction_summarizer():
     view_payload = {
         "stream": True,
         "tools": _tools("delegate_to_subagent"),
-        "messages": [
-            {"role": "system", "content": "base"},
-            {"role": "user", "content": "[CONVERSATION SUMMARY]\n" + COMPACTION_SUMMARY + "\n[END SUMMARY]"},
-            {"role": "assistant", "content": "Acknowledged. I will continue from the summary above."},
-            {"role": "user", "content": "hello"},
-        ],
+        "messages": [{"role": "system", "content": "base"}, {"role": "user", "content": "[CONVERSATION SUMMARY]\n" + COMPACTION_SUMMARY + "\n[END SUMMARY]"}, {"role": "assistant", "content": "Acknowledged. I will continue from the summary above."}, {"role": "user", "content": "hello"}],
     }
     rec_view = summarize_chat_payload(view_payload, Completion(content="hi"), cfg)
     assert rec_view["has_conversation_summary"] is True
@@ -666,96 +411,53 @@ def test_history_flood_and_compaction_summarizer():
 def test_overflow_once_then_ok_and_process_death():
     cfg = MockLLMConfig(delay_ms=0)
     tools = _tools("delegate_to_subagent", "comment_add")
-    first = decide_completion(
-        {"stream": True, "messages": [{"role": "user", "content": "overflow once"}], "tools": tools},
-        cfg,
-    )
+    first = decide_completion({"stream": True, "messages": [{"role": "user", "content": "overflow once"}], "tools": tools}, cfg)
     assert first.http_error == 400
     assert first.http_error_message == "prompt is too long"
-    second = decide_completion(
-        {"stream": True, "messages": [{"role": "user", "content": "overflow once"}], "tools": tools},
-        cfg,
-    )
+    second = decide_completion({"stream": True, "messages": [{"role": "user", "content": "overflow once"}], "tools": tools}, cfg)
     assert second.http_error is None
     assert second.content
-    death = decide_completion(
-        {"stream": True, "messages": [{"role": "user", "content": "llama process died"}], "tools": tools},
-        cfg,
-    )
+    death = decide_completion({"stream": True, "messages": [{"role": "user", "content": "llama process died"}], "tools": tools}, cfg)
     assert death.http_error == 400
     assert death.http_error_message and "llama-server process has terminated" in death.http_error_message
     # Dumped history must not overflow the summarizer.
-    dumped = decide_completion(
-        {
-            "stream": False,
-            "tools": None,
-            "messages": [
-                {"role": "system", "content": "You are a conversation compaction assistant."},
-                {"role": "user", "content": "<conversation>\nUSER: overflow once\n</conversation>"},
-            ],
-        },
-        cfg,
-    )
+    dumped = decide_completion({"stream": False, "tools": None, "messages": [{"role": "system", "content": "You are a conversation compaction assistant."}, {"role": "user", "content": "<conversation>\nUSER: overflow once\n</conversation>"}]}, cfg)
     assert dumped.content == COMPACTION_SUMMARY
     assert dumped.http_error is None
 
 
 def test_ramble_and_empty_and_flood():
     cfg = MockLLMConfig(delay_ms=0)
-    ramble = decide_completion(
-        {"messages": [{"role": "user", "content": "keep talking"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    ramble = decide_completion({"messages": [{"role": "user", "content": "keep talking"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert ramble.ramble_parts == RAMBLE_PARTS
     assert ramble.content and ramble.content.count("word") >= 50
-    empty = decide_completion(
-        {"messages": [{"role": "user", "content": "say nothing"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    empty = decide_completion({"messages": [{"role": "user", "content": "say nothing"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert empty.content is None
     assert empty.finish_reason == "length"
     assert not completion_tool_calls(empty)
-    empty_stop = decide_completion(
-        {"messages": [{"role": "user", "content": "empty finish stop"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    empty_stop = decide_completion({"messages": [{"role": "user", "content": "empty finish stop"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert empty_stop.content is None
     assert empty_stop.finish_reason == "stop"
     assert not completion_tool_calls(empty_stop)
-    filtered = decide_completion(
-        {"messages": [{"role": "user", "content": "content filter"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    filtered = decide_completion({"messages": [{"role": "user", "content": "content filter"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert filtered.content is None
     assert filtered.finish_reason == "content_filter"
     assert not completion_tool_calls(filtered)
-    flood = decide_completion(
-        {"messages": [{"role": "user", "content": "fill the sidebar"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    flood = decide_completion({"messages": [{"role": "user", "content": "fill the sidebar"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert flood.content and flood.content.count("<p>") >= 40
     assert "<table>" in flood.content
 
 
 def test_think_modes():
     cfg = MockLLMConfig(delay_ms=0)
-    think = decide_completion(
-        {"messages": [{"role": "user", "content": "think out loud"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    think = decide_completion({"messages": [{"role": "user", "content": "think out loud"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert think.reasoning
     assert think.reasoning_mode == "reasoning"
     assert "<p>" in (think.content or "")
-    tags = decide_completion(
-        {"messages": [{"role": "user", "content": "think tags please"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    tags = decide_completion({"messages": [{"role": "user", "content": "think tags please"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert tags.reasoning_mode == "think_tags"
     assert "<think>" in (tags.content or "")
-    details = decide_completion(
-        {"messages": [{"role": "user", "content": "reasoning details"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    details = decide_completion({"messages": [{"role": "user", "content": "reasoning details"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert details.reasoning_mode == "details"
     body = sync_response_body(details, "m")
     msg = body["choices"][0]["message"]
@@ -765,20 +467,11 @@ def test_think_modes():
 
 def test_delegate_when_advertised_else_html():
     cfg = MockLLMConfig(delay_ms=0)
-    hit = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "outline this document"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-        cfg,
-    )
+    hit = decide_completion({"messages": [{"role": "user", "content": "outline this document"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert hit.tool_name == "delegate_to_subagent"
     assert hit.tool_args is not None
     assert hit.tool_args["domain"] == "document_research"
-    miss = decide_completion(
-        {"messages": [{"role": "user", "content": "outline this document"}], "tools": _tools("apply_content")},
-        cfg,
-    )
+    miss = decide_completion({"messages": [{"role": "user", "content": "outline this document"}], "tools": _tools("apply_content")}, cfg)
     assert miss.tool_name is None
     assert miss.content and "<p>" in miss.content
 
@@ -786,33 +479,9 @@ def test_delegate_when_advertised_else_html():
 @pytest.mark.parametrize(
     ("tool_names", "first_tool", "followup_msg", "finish_tool"),
     [
-        pytest.param(
-            ("get_tree", "final_answer"),
-            "get_tree",
-            [
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {"name": "get_tree", "arguments": "{}"},
-                        }
-                    ],
-                },
-                {"role": "tool", "content": '{"headings": []}'},
-            ],
-            "final_answer",
-            id="tree_then_final_answer",
-        ),
+        pytest.param(("get_tree", "final_answer"), "get_tree", [{"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "get_tree", "arguments": "{}"}}]}, {"role": "tool", "content": '{"headings": []}'}], "final_answer", id="tree_then_final_answer"),
         # Packet E7: live document_research inner HTTP has workflow_finished, often no tree tool.
-        pytest.param(
-            ("research_search_nearby_files", "workflow_finished"),
-            "research_search_nearby_files",
-            [{"role": "user", "content": 'Action:\n{"name": "research_search_nearby_files", "arguments": {"query": "outline"}}\nObservation:\n[]'}],
-            "workflow_finished",
-            id="search_nearby_then_finish",
-        ),
+        pytest.param(("research_search_nearby_files", "workflow_finished"), "research_search_nearby_files", [{"role": "user", "content": 'Action:\n{"name": "research_search_nearby_files", "arguments": {"query": "outline"}}\nObservation:\n[]'}], "workflow_finished", id="search_nearby_then_finish"),
         # Packet E7 soak: empty-path research_delegate_read loops the inner agent.
         pytest.param(
             ("research_list_nearby_files", "research_delegate_read", "workflow_finished"),
@@ -823,59 +492,36 @@ def test_delegate_when_advertised_else_html():
         ),
     ],
 )
-def test_specialized_inner_two_step_routing(
-    tool_names: tuple[str, ...],
-    first_tool: str,
-    followup_msg: list[dict[str, Any]],
-    finish_tool: str,
-):
+def test_specialized_inner_two_step_routing(tool_names: tuple[str, ...], first_tool: str, followup_msg: list[dict[str, Any]], finish_tool: str):
     tools = _tools(*tool_names)
     cfg = MockLLMConfig(delay_ms=0)
     first = decide_completion({"messages": [{"role": "user", "content": "outline this"}], "tools": tools}, cfg)
     assert first.tool_name == first_tool
-    second = decide_completion(
-        {"messages": [{"role": "user", "content": "outline this"}, *followup_msg], "tools": tools},
-        cfg,
-    )
+    second = decide_completion({"messages": [{"role": "user", "content": "outline this"}, *followup_msg], "tools": tools}, cfg)
     assert second.tool_name == finish_tool
     assert bool((second.tool_args or {}).get("answer"))
     assert second.content is None
 
 
 def test_specialized_inner_finish_only_when_no_discovery_tools():
-    out = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "outline this"}],
-            "tools": _tools("workflow_finished"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "outline this"}], "tools": _tools("workflow_finished")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "workflow_finished"
     assert bool((out.tool_args or {}).get("answer"))
 
 
 def test_empty_nested_answer_delegates_then_empty_finish():
     main = _tools("delegate_to_subagent", "apply_content")
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": "empty nested answer"}], "tools": main},
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "empty nested answer"}], "tools": main}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "delegate_to_subagent"
     inner = _tools("research_list_nearby_files", "workflow_finished")
-    finish = decide_completion(
-        {"messages": [{"role": "user", "content": "empty nested answer"}], "tools": inner},
-        MockLLMConfig(delay_ms=0),
-    )
+    finish = decide_completion({"messages": [{"role": "user", "content": "empty nested answer"}], "tools": inner}, MockLLMConfig(delay_ms=0))
     assert finish.tool_name == "workflow_finished"
     assert (finish.tool_args or {}).get("answer") == ""
 
 
 def test_mixed_tools_apply_and_failing_comment():
     tools = _tools("apply_content", "comment_add", "delegate_to_subagent")
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": "mixed tools"}], "tools": tools},
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "mixed tools"}], "tools": tools}, MockLLMConfig(delay_ms=0))
     names = [n for n, _a in completion_tool_calls(out)]
     assert names == ["comment_add", "apply_content"]
     assert (out.tool_args or {}).get("search") == ""
@@ -886,10 +532,7 @@ def test_mixed_tools_apply_and_failing_comment():
     [
         pytest.param(("research_list_nearby_files", "workflow_finished"), id="discovery_only"),
         # E22 after E12/P: leftover Calc advertises peer tools; old gate finished instead of looping.
-        pytest.param(
-            ("peer_send_work", "peer_send_result", "research_list_nearby_files", "workflow_finished"),
-            id="with_advertised_peer_tools",
-        ),
+        pytest.param(("peer_send_work", "peer_send_result", "research_list_nearby_files", "workflow_finished"), id="with_advertised_peer_tools"),
     ],
 )
 def test_nested_never_finish_keeps_discovery(tool_names: tuple[str, ...]):
@@ -897,24 +540,9 @@ def test_nested_never_finish_keeps_discovery(tool_names: tuple[str, ...]):
     cfg = MockLLMConfig(delay_ms=0, nested_never_finish=True)
     first = decide_completion({"messages": [{"role": "user", "content": "endless nested outline"}], "tools": tools}, cfg)
     assert first.tool_name == "research_list_nearby_files"
-    second = decide_completion(
-        {
-            "messages": [
-                {"role": "user", "content": "endless nested outline"},
-                {
-                    "role": "user",
-                    "content": 'Action:\n{"name": "research_list_nearby_files", "arguments": {}}\nObservation:\n[]',
-                },
-            ],
-            "tools": tools,
-        },
-        cfg,
-    )
+    second = decide_completion({"messages": [{"role": "user", "content": "endless nested outline"}, {"role": "user", "content": 'Action:\n{"name": "research_list_nearby_files", "arguments": {}}\nObservation:\n[]'}], "tools": tools}, cfg)
     assert second.tool_name == "research_list_nearby_files"
-    phrase_only = decide_completion(
-        {"messages": [{"role": "user", "content": "endless nested outline"}], "tools": tools},
-        MockLLMConfig(delay_ms=0),
-    )
+    phrase_only = decide_completion({"messages": [{"role": "user", "content": "endless nested outline"}], "tools": tools}, MockLLMConfig(delay_ms=0))
     assert phrase_only.tool_name == "research_list_nearby_files"
 
 
@@ -930,12 +558,7 @@ def test_empty_transcript_stt_returns_empty_text():
     cfg = MockLLMConfig(delay_ms=0, transcript="")
     assert canned_transcript(cfg) == ""
     with _running_server(cfg) as base:
-        stt_req = Request(
-            f"{base}/v1/audio/transcriptions",
-            data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        stt_req = Request(f"{base}/v1/audio/transcriptions", data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(stt_req, timeout=5) as resp:
             assert resp.status == 200
             body = json.loads(resp.read().decode("utf-8"))
@@ -945,23 +568,11 @@ def test_empty_transcript_stt_returns_empty_text():
 def test_fail_stt_500_then_hello_chat_ok():
     cfg = MockLLMConfig(delay_ms=0, fail_stt=True)
     with _running_server(cfg) as base:
-        stt_req = Request(
-            f"{base}/v1/audio/transcriptions",
-            data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        stt_req = Request(f"{base}/v1/audio/transcriptions", data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with pytest.raises(HTTPError) as err:
             urlopen(stt_req, timeout=5)
         assert err.value.code == 500
-        hello = Request(
-            f"{base}/v1/chat/completions",
-            data=json.dumps(
-                {"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}
-            ).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        hello = Request(f"{base}/v1/chat/completions", data=json.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(hello, timeout=5) as resp:
             assert resp.status == 200
         assert any(row.get("stt") for row in cfg.captures)
@@ -969,38 +580,18 @@ def test_fail_stt_500_then_hello_chat_ok():
 
 def test_fail_native_audio_400_then_stt_ok():
     cfg = MockLLMConfig(delay_ms=0, fail_native_audio=True)
-    audio_user = {
-        "role": "user",
-        "content": [{"type": "input_audio", "input_audio": {"data": "QQ==", "format": "wav"}}],
-    }
+    audio_user = {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "QQ==", "format": "wav"}}]}
     with _running_server(cfg) as base:
-        req = Request(
-            f"{base}/v1/chat/completions",
-            data=json.dumps({"model": MOCK_MODEL_ID, "messages": [audio_user], "stream": False}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        req = Request(f"{base}/v1/chat/completions", data=json.dumps({"model": MOCK_MODEL_ID, "messages": [audio_user], "stream": False}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with pytest.raises(HTTPError) as err:
             urlopen(req, timeout=5)
         assert err.value.code == 400
         body = err.value.read().decode("utf-8")
         assert "input validation" in body.lower() or "unsupported modality" in body.lower()
-        stt_req = Request(
-            f"{base}/v1/audio/transcriptions",
-            data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        stt_req = Request(f"{base}/v1/audio/transcriptions", data=json.dumps({"model": MOCK_STT_MODEL_ID, "input_audio": {"data": "QQ==", "format": "wav"}}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(stt_req, timeout=5) as resp:
             assert resp.status == 200
-        hello = Request(
-            f"{base}/v1/chat/completions",
-            data=json.dumps(
-                {"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}
-            ).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        hello = Request(f"{base}/v1/chat/completions", data=json.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(hello, timeout=5) as resp:
             assert resp.status == 200
         assert any(row.get("has_input_audio") for row in cfg.captures)
@@ -1010,57 +601,15 @@ def test_fail_native_audio_400_then_stt_ok():
 @pytest.mark.parametrize(
     ("user_text", "tool_name", "tool_result", "advertised", "expected"),
     [
-        pytest.param(
-            "insert filler",
-            "apply_content",
-            '{"status": "ok", "message": "Inserted content at end."}',
-            ("apply_content", "delegate_to_subagent"),
-            "Inserted content",
-            id="apply_content",
-        ),
-        pytest.param(
-            "outline this",
-            "delegate_to_subagent",
-            "Mock outline complete.",
-            ("delegate_to_subagent", "get_tree"),
-            "Specialized agent finished",
-            id="delegate_to_subagent",
-        ),
-        pytest.param(
-            "two tools",
-            "get_tree",
-            '{"headings": []}',
-            ("delegate_to_subagent", "get_tree"),
-            "<code>get_tree</code>",
-            id="get_tree",
-        ),
+        pytest.param("insert filler", "apply_content", '{"status": "ok", "message": "Inserted content at end."}', ("apply_content", "delegate_to_subagent"), "Inserted content", id="apply_content"),
+        pytest.param("outline this", "delegate_to_subagent", "Mock outline complete.", ("delegate_to_subagent", "get_tree"), "Specialized agent finished", id="delegate_to_subagent"),
+        pytest.param("two tools", "get_tree", '{"headings": []}', ("delegate_to_subagent", "get_tree"), "<code>get_tree</code>", id="get_tree"),
     ],
 )
-def test_tool_followup_returns_html_wrapup(
-    user_text: str,
-    tool_name: str,
-    tool_result: str,
-    advertised: tuple[str, ...],
-    expected: str,
-):
+def test_tool_followup_returns_html_wrapup(user_text: str, tool_name: str, tool_result: str, advertised: tuple[str, ...], expected: str):
     cfg = MockLLMConfig(delay_ms=0)
     tools = _tools(*advertised)
-    out = decide_completion(
-        {
-            "messages": [
-                {"role": "user", "content": user_text},
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {"id": "c1", "type": "function", "function": {"name": tool_name, "arguments": "{}"}}
-                    ],
-                },
-                {"role": "tool", "content": tool_result},
-            ],
-            "tools": tools,
-        },
-        cfg,
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": user_text}, {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": tool_name, "arguments": "{}"}}]}, {"role": "tool", "content": tool_result}], "tools": tools}, cfg)
     assert out.tool_name is None
     assert out.content is not None
     assert "<p>" in out.content
@@ -1068,13 +617,7 @@ def test_tool_followup_returns_html_wrapup(
 
 
 def test_parallel_two_core_tools():
-    out = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "run two tools please"}],
-            "tools": _tools("search", "get_tree", "delegate_to_subagent"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "run two tools please"}], "tools": _tools("search", "get_tree", "delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     names = [n for n, _a in completion_tool_calls(out)]
     assert names == ["search", "get_tree"]
     body = sync_response_body(out, "m")
@@ -1090,13 +633,7 @@ def test_parallel_two_core_tools():
 
 
 def test_parallel_missing_tools_falls_back_html():
-    out = decide_completion(
-        {
-            "messages": [{"role": "user", "content": "in parallel"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "in parallel"}], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name is None
     assert out.content and "<p>" in out.content
 
@@ -1111,10 +648,7 @@ def test_parallel_missing_tools_falls_back_html():
     ],
 )
 def test_mutate_and_calc_draw_thin_tools(user_text: str, tool_name: str, expected_target: str | None):
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": user_text}], "tools": _tools(tool_name)},
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": user_text}], "tools": _tools(tool_name)}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == tool_name
     if expected_target is not None:
         assert out.tool_args and out.tool_args["target"] == expected_target
@@ -1122,20 +656,11 @@ def test_mutate_and_calc_draw_thin_tools(user_text: str, tool_name: str, expecte
 
 def test_fail_and_hang_completions():
     cfg = MockLLMConfig(delay_ms=0)
-    boom = decide_completion(
-        {"messages": [{"role": "user", "content": "crash the stream"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    boom = decide_completion({"messages": [{"role": "user", "content": "crash the stream"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert boom.http_error == 500
-    limited = decide_completion(
-        {"messages": [{"role": "user", "content": "rate limit me"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    limited = decide_completion({"messages": [{"role": "user", "content": "rate limit me"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert limited.http_error == 429
-    hung = decide_completion(
-        {"messages": [{"role": "user", "content": "hang the stream"}], "tools": _tools("delegate_to_subagent")},
-        cfg,
-    )
+    hung = decide_completion({"messages": [{"role": "user", "content": "hang the stream"}], "tools": _tools("delegate_to_subagent")}, cfg)
     assert hung.hang is True
 
 
@@ -1168,19 +693,9 @@ def test_packet_f_sse_quirk_http_roundtrips():
     from urllib.error import URLError
 
     with _running_server(MockLLMConfig(delay_ms=0)) as base:
+
         def post(text: str, *, stream: bool = True) -> str:
-            req = Request(
-                base + "/v1/chat/completions",
-                data=json.dumps(
-                    {
-                        "model": MOCK_MODEL_ID,
-                        "stream": stream,
-                        "messages": [{"role": "user", "content": text}],
-                    }
-                ).encode(),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
+            req = Request(base + "/v1/chat/completions", data=json.dumps({"model": MOCK_MODEL_ID, "stream": stream, "messages": [{"role": "user", "content": text}]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
             try:
                 with urlopen(req, timeout=3) as resp:
                     return resp.read().decode("utf-8", errors="replace")
@@ -1229,18 +744,12 @@ def test_packet_f_sse_quirk_http_roundtrips():
 
 def test_current_query_ignores_librarian_history_phrases():
     """Packet F recovery: hello after crash must not keep matching crash the stream."""
-    wrapped = (
-        "New task:\n### CONVERSATION HISTORY:\nUser: crash the stream\n\n"
-        "Assistant HTML leftover\n\n### CURRENT QUERY:\nhello"
-    )
+    wrapped = "New task:\n### CONVERSATION HISTORY:\nUser: crash the stream\n\nAssistant HTML leftover\n\n### CURRENT QUERY:\nhello"
     assert current_query_text(wrapped) == "hello"
     assert detect_scenario(wrapped) == ""
     still_crash = wrapped.replace("### CURRENT QUERY:\nhello", "### CURRENT QUERY:\ncrash the stream")
     assert detect_scenario(still_crash) == "fail_http"
-    hello_after = decide_completion(
-        {"messages": [{"role": "user", "content": wrapped}], "tools": _tools("delegate_to_subagent")},
-        MockLLMConfig(delay_ms=0),
-    )
+    hello_after = decide_completion({"messages": [{"role": "user", "content": wrapped}], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert hello_after.http_error is None
     assert hello_after.hang is False
     assert hello_after.content is not None
@@ -1256,14 +765,8 @@ def test_current_query_empty_suffix_does_not_match_crash():
 
 def test_current_query_ignores_librarian_history_look_up():
     """look up / comment matchers must use the current turn, not history."""
-    wrapped = (
-        "New task:\n### CONVERSATION HISTORY:\nUser: look up cats\n\n"
-        "### CURRENT QUERY:\nhello"
-    )
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": wrapped}], "tools": _tools("delegate_to_subagent")},
-        MockLLMConfig(delay_ms=0),
-    )
+    wrapped = "New task:\n### CONVERSATION HISTORY:\nUser: look up cats\n\n### CURRENT QUERY:\nhello"
+    out = decide_completion({"messages": [{"role": "user", "content": wrapped}], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name is None
     assert out.content is not None
 
@@ -1274,44 +777,20 @@ def test_summarize_chat_payload_doc_len_and_current_query():
     payload = {
         "stream": True,
         "tools": _tools("delegate_to_subagent", "comment_add"),
-        "messages": [
-            {
-                "role": "system",
-                "content": "intro\n[DOCUMENT CONTENT]\nWelcome to OfficeAgent.\n[END DOCUMENT]\n",
-            },
-            {
-                "role": "user",
-                "content": "### CONVERSATION HISTORY:\nlook up cats\n### CURRENT QUERY:\nlook up latest Python",
-            },
-        ],
+        "messages": [{"role": "system", "content": "intro\n[DOCUMENT CONTENT]\nWelcome to OfficeAgent.\n[END DOCUMENT]\n"}, {"role": "user", "content": "### CONVERSATION HISTORY:\nlook up cats\n### CURRENT QUERY:\nlook up latest Python"}],
     }
     assert document_content_len(payload["messages"]) == len("Welcome to OfficeAgent.")
-    rec = summarize_chat_payload(
-        payload,
-        Completion(tool_name="delegate_to_subagent", tool_args={"domain": "web_research", "task": "q"}),
-    )
+    rec = summarize_chat_payload(payload, Completion(tool_name="delegate_to_subagent", tool_args={"domain": "web_research", "task": "q"}))
     assert rec["has_current_query_mark"] is True
     assert rec["current_query"] == "look up latest Python"
     assert rec["doc_content_len"] == len("Welcome to OfficeAgent.")
     assert rec["n_messages"] == 2
-    assert rec["payload_chars"] == sum(
-        len(m["content"]) for m in payload["messages"] if isinstance(m.get("content"), str)
-    )
+    assert rec["payload_chars"] == sum(len(m["content"]) for m in payload["messages"] if isinstance(m.get("content"), str))
     assert rec["decided_tools"] == ["delegate_to_subagent"]
     assert rec["last_assistant_tool_calls"] == []
     assert "comment_add" in rec["advertised_tools"]
 
-    with_tools = {
-        "messages": payload["messages"]
-        + [
-            {
-                "role": "assistant",
-                "content": "",
-                "tool_calls": [{"function": {"name": "delegate_to_subagent", "arguments": "{}"}}],
-            }
-        ],
-        "tools": payload["tools"],
-    }
+    with_tools = {"messages": payload["messages"] + [{"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "delegate_to_subagent", "arguments": "{}"}}]}], "tools": payload["tools"]}
     rec2 = summarize_chat_payload(with_tools)
     assert rec2["last_assistant_tool_calls"] == ["delegate_to_subagent"]
     assert "delegate_to_subagent" in rec2["called_tools"]
@@ -1324,20 +803,14 @@ def test_document_content_len_and_words_snapshot_header():
     doc = "Welcome to OfficeAgent with important words."
     snap = snapshot_text(doc)
     # User send format: list of content blocks
-    messages_user = [
-        {"role": "system", "content": "You are helpful."},
-        {"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "text", "text": snap}]},
-    ]
+    messages_user = [{"role": "system", "content": "You are helpful."}, {"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "text", "text": snap}]}]
     assert document_content_len(messages_user) == len(doc)
     words = _extract_document_words(messages_user)
     assert "OfficeAgent" in words
     assert "Welcome" in words
 
     # Tool loop format: snapshot folded into the last tool result message
-    messages_tool = [
-        {"role": "system", "content": "You are helpful."},
-        {"role": "tool", "content": f"result\n\n{snap}", "tool_call_id": "1"},
-    ]
+    messages_tool = [{"role": "system", "content": "You are helpful."}, {"role": "tool", "content": f"result\n\n{snap}", "tool_call_id": "1"}]
     assert document_content_len(messages_tool) == len(doc)
     words_tool = _extract_document_words(messages_tool)
     assert "OfficeAgent" in words_tool
@@ -1355,13 +828,7 @@ def test_current_query_strips_folded_document_snapshot():
     joined = "hello\n\n" + snap
     assert current_query_text(joined) == "hello"
 
-    payload = {
-        "stream": True,
-        "messages": [
-            {"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "text", "text": snap}]},
-        ],
-        "tools": [],
-    }
+    payload = {"stream": True, "messages": [{"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "text", "text": snap}]}], "tools": []}
     rec = summarize_chat_payload(payload)
     assert rec["current_query"] == "hello"
 
@@ -1372,35 +839,13 @@ def test_fail_tool_followup_http500():
         url = f"{base}/v1/chat/completions"
 
         def post(body: dict[str, Any]) -> None:
-            req = Request(
-                url,
-                data=json.dumps(body).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
+            req = Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
             urlopen(req, timeout=5)
 
-        user_turn = {
-            "messages": [{"role": "user", "content": "add a comment"}],
-            "tools": _tools("comment_add"),
-            "stream": False,
-        }
+        user_turn = {"messages": [{"role": "user", "content": "add a comment"}], "tools": _tools("comment_add"), "stream": False}
         post(user_turn)
         follow = {
-            "messages": [
-                {"role": "user", "content": "add a comment"},
-                {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": "c1",
-                            "type": "function",
-                            "function": {"name": "comment_add", "arguments": "{}"},
-                        }
-                    ],
-                },
-                {"role": "tool", "content": '{"status": "ok"}'},
-            ],
+            "messages": [{"role": "user", "content": "add a comment"}, {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "comment_add", "arguments": "{}"}}]}, {"role": "tool", "content": '{"status": "ok"}'}],
             "tools": _tools("comment_add"),
             "stream": False,
         }
@@ -1410,12 +855,8 @@ def test_fail_tool_followup_http500():
         assert [row for row in cfg.captures if row.get("last_role") == "tool"]
 
 
-
 def test_forced_scenario_overrides_phrase():
-    out = decide_completion(
-        {"messages": [{"role": "user", "content": "look up cats"}], "tools": _tools("delegate_to_subagent")},
-        MockLLMConfig(delay_ms=0, scenario="empty"),
-    )
+    out = decide_completion({"messages": [{"role": "user", "content": "look up cats"}], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0, scenario="empty"))
     assert out.finish_reason == "length"
     assert out.tool_name is None
 
@@ -1424,12 +865,7 @@ def test_http_500_and_429(mock_http_fail):
     import json as json_mod
 
     def post(base: str):
-        req = Request(
-            base + "/v1/chat/completions",
-            data=json_mod.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hi"}]}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        req = Request(base + "/v1/chat/completions", data=json_mod.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hi"}]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         urlopen(req, timeout=5)
 
     with pytest.raises(HTTPError) as err500:
@@ -1446,18 +882,7 @@ def test_http_hang_stream_incomplete(mock_http_hang):
     import json as json_mod
     import socket as socket_mod
 
-    req = Request(
-        mock_http_hang + "/v1/chat/completions",
-        data=json_mod.dumps(
-            {
-                "model": MOCK_MODEL_ID,
-                "stream": True,
-                "messages": [{"role": "user", "content": "hello"}],
-            }
-        ).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    req = Request(mock_http_hang + "/v1/chat/completions", data=json_mod.dumps({"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "hello"}]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
     raw = ""
     try:
         with urlopen(req, timeout=2) as resp:
@@ -1479,18 +904,7 @@ def test_http_hang_nonstream_drops(mock_http_hang):
     import http.client
     import json as json_mod
 
-    req = Request(
-        mock_http_hang + "/v1/chat/completions",
-        data=json_mod.dumps(
-            {
-                "model": MOCK_MODEL_ID,
-                "stream": False,
-                "messages": [{"role": "user", "content": "hello"}],
-            }
-        ).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    req = Request(mock_http_hang + "/v1/chat/completions", data=json_mod.dumps({"model": MOCK_MODEL_ID, "stream": False, "messages": [{"role": "user", "content": "hello"}]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
     raw = b""
     try:
         with urlopen(req, timeout=2) as resp:
@@ -1502,40 +916,20 @@ def test_http_hang_nonstream_drops(mock_http_hang):
 
 
 def test_http_ramble_many_chunks(mock_http):
-    raw, unused_ctype = _post_json(
-        mock_http + "/v1/chat/completions",
-        {
-            "model": MOCK_MODEL_ID,
-            "stream": True,
-            "messages": [{"role": "user", "content": "keep talking"}],
-            "tools": _tools("delegate_to_subagent"),
-        },
-    )
+    raw, unused_ctype = _post_json(mock_http + "/v1/chat/completions", {"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "keep talking"}], "tools": _tools("delegate_to_subagent")})
     assert raw.count("data:") > 50
     assert "[DONE]" in raw
 
 
 def test_http_sse_comments(mock_http_comments):
-    raw, unused_ctype = _post_json(
-        mock_http_comments + "/v1/chat/completions",
-        {
-            "model": MOCK_MODEL_ID,
-            "stream": True,
-            "messages": [{"role": "user", "content": "hello mock"}],
-        },
-    )
+    raw, unused_ctype = _post_json(mock_http_comments + "/v1/chat/completions", {"model": MOCK_MODEL_ID, "stream": True, "messages": [{"role": "user", "content": "hello mock"}]})
     assert ": ping" in raw
     assert "[DONE]" in raw
     assert "<p>" in raw
 
 
 def test_iter_sse_reasoning_split():
-    chunks = list(
-        iter_sse_payloads(
-            Completion(content="Hi.", reasoning="One two three four five six", reasoning_mode="reasoning"),
-            "m",
-        )
-    )
+    chunks = list(iter_sse_payloads(Completion(content="Hi.", reasoning="One two three four five six", reasoning_mode="reasoning"), "m"))
     reasoning_bits = [c["choices"][0]["delta"].get("reasoning") for c in chunks if c["choices"][0]["delta"].get("reasoning")]
     assert len(reasoning_bits) >= 2
 
@@ -1568,13 +962,7 @@ def test_native_audio_html_contains_transcript():
     import base64
 
     b64 = base64.b64encode(_tiny_wav_bytes()).decode("ascii")
-    out = decide_completion(
-        {
-            "messages": [_audio_user("please listen", wav_b64=b64)],
-            "tools": _tools("delegate_to_subagent"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [_audio_user("please listen", wav_b64=b64)], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name is None
     assert out.content is not None
     assert "<p>" in out.content
@@ -1584,36 +972,20 @@ def test_native_audio_html_contains_transcript():
 
 
 def test_audio_only_not_empty_chat():
-    out = decide_completion(
-        {"messages": [_audio_user("")], "tools": _tools("delegate_to_subagent")},
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [_audio_user("")], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.content is not None
     assert DEFAULT_TRANSCRIPT in out.content
     assert "<p>" in out.content
 
 
 def test_stt_prompt_plain_transcript():
-    out = decide_completion(
-        {
-            "messages": [
-                _audio_user("Transcribe this audio exactly. Output ONLY the transcript. No preamble, no markers.")
-            ]
-        },
-        MockLLMConfig(delay_ms=0, transcript="Custom line."),
-    )
+    out = decide_completion({"messages": [_audio_user("Transcribe this audio exactly. Output ONLY the transcript. No preamble, no markers.")]}, MockLLMConfig(delay_ms=0, transcript="Custom line."))
     assert out.content == "Custom line."
     assert "<p>" not in (out.content or "")
 
 
 def test_audio_phrase_still_research():
-    out = decide_completion(
-        {
-            "messages": [_audio_user("look up pandas")],
-            "tools": _tools("delegate_to_subagent"),
-        },
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion({"messages": [_audio_user("look up pandas")], "tools": _tools("delegate_to_subagent")}, MockLLMConfig(delay_ms=0))
     assert out.tool_name == "delegate_to_subagent"
     assert out.tool_args == {"domain": "web_research", "task": "look up pandas"}
 
@@ -1622,10 +994,7 @@ def test_http_transcriptions_json(mock_http):
     import base64
 
     b64 = base64.b64encode(_tiny_wav_bytes()).decode("ascii")
-    raw, unused_ctype = _post_json(
-        mock_http + "/v1/audio/transcriptions",
-        {"model": MOCK_STT_MODEL_ID, "input_audio": {"data": b64, "format": "wav"}},
-    )
+    raw, unused_ctype = _post_json(mock_http + "/v1/audio/transcriptions", {"model": MOCK_STT_MODEL_ID, "input_audio": {"data": b64, "format": "wav"}})
     body = json.loads(raw)
     assert body["text"] == DEFAULT_TRANSCRIPT
 
@@ -1633,27 +1002,8 @@ def test_http_transcriptions_json(mock_http):
 def test_http_transcriptions_multipart(mock_http):
     wav = _tiny_wav_bytes()
     boundary = "Boundary-testmock"
-    body = b"\r\n".join(
-        [
-            f"--{boundary}".encode(),
-            b'Content-Disposition: form-data; name="file"; filename="clip.wav"',
-            b"Content-Type: audio/wav",
-            b"",
-            wav,
-            f"--{boundary}".encode(),
-            b'Content-Disposition: form-data; name="model"',
-            b"",
-            MOCK_STT_MODEL_ID.encode(),
-            f"--{boundary}--".encode(),
-            b"",
-        ]
-    )
-    req = Request(
-        mock_http + "/v1/audio/transcriptions",
-        data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        method="POST",
-    )
+    body = b"\r\n".join([f"--{boundary}".encode(), b'Content-Disposition: form-data; name="file"; filename="clip.wav"', b"Content-Type: audio/wav", b"", wav, f"--{boundary}".encode(), b'Content-Disposition: form-data; name="model"', b"", MOCK_STT_MODEL_ID.encode(), f"--{boundary}--".encode(), b""])
+    req = Request(mock_http + "/v1/audio/transcriptions", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, method="POST")
     with urlopen(req, timeout=5) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     assert data["text"] == DEFAULT_TRANSCRIPT
@@ -1666,23 +1016,9 @@ def test_http_models_lists_stt_id(mock_http):
     assert MOCK_STT_MODEL_ID in ids
 
 
-_WRITER_OUTER = (
-    "apply_content",
-    "delegate_to_subagent",
-    "get_tree",
-)
-_CALC_OUTER = (
-    "sheet_list",
-    "write_range",
-    "delegate_to_subagent",
-)
-_INNER_PEER = (
-    "peer_send_work",
-    "peer_send_result",
-    "workflow_finished",
-    "research_list_nearby_files",
-    "research_delegate_read",
-)
+_WRITER_OUTER = ("apply_content", "delegate_to_subagent", "get_tree")
+_CALC_OUTER = ("sheet_list", "write_range", "delegate_to_subagent")
+_INNER_PEER = ("peer_send_work", "peer_send_result", "workflow_finished", "research_list_nearby_files", "research_delegate_read")
 _PEER_SYS = "Open peers: BudgetPeer.ods (uid=calc-uid, url=file:///tmp/BudgetPeer.ods, type=calc)."
 _WRITER_SYS = "Open peers: Memo.odt (uid=writer-uid, url=file:///tmp/Memo.odt, type=writer)."
 
@@ -1697,21 +1033,11 @@ def _payload(user: str, tools: tuple[str, ...], *, system: str = "", prior: list
 
 
 def _tool_follow(name: str, content: str = '{"status":"ok","accepted":true,"envelope_kind":"work"}') -> list[dict[str, Any]]:
-    return [
-        {
-            "role": "assistant",
-            "content": None,
-            "tool_calls": [{"id": "c1", "type": "function", "function": {"name": name, "arguments": "{}"}}],
-        },
-        {"role": "tool", "tool_call_id": "c1", "content": content},
-    ]
+    return [{"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": name, "arguments": "{}"}}]}, {"role": "tool", "tool_call_id": "c1", "content": content}]
 
 
 def test_parse_peer_envelope_and_catalog():
-    wrapped = (
-        "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\n"
-        "Add a Total row."
-    )
+    wrapped = "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\nAdd a Total row."
     env = parse_peer_envelope(wrapped)
     assert env is not None
     assert env["uid"] == "writer-uid"
@@ -1727,10 +1053,7 @@ def test_parse_peer_envelope_and_catalog():
 
 def test_peer_total_writer_outer_delegates_not_send_peer():
     """Outer main never calls peer send tools (#673 specialized-inner)."""
-    out = decide_completion(
-        _payload("Ask the budget workbook to add a Total row", _WRITER_OUTER, system=_PEER_SYS),
-        MockLLMConfig(delay_ms=0),
-    )
+    out = decide_completion(_payload("Ask the budget workbook to add a Total row", _WRITER_OUTER, system=_PEER_SYS), MockLLMConfig(delay_ms=0))
     assert out.tool_name == "delegate_to_subagent"
     assert (out.tool_args or {}).get("domain") == "document_research"
     names = [n for n, _a in completion_tool_calls(out)]
@@ -1740,60 +1063,30 @@ def test_peer_total_writer_outer_delegates_not_send_peer():
 
 def test_peer_total_writer_inner_sends_then_finishes_immediately():
     cfg = MockLLMConfig(delay_ms=0)
-    first = decide_completion(
-        _payload("Ask the budget workbook to add a Total row", _INNER_PEER, system=_PEER_SYS),
-        cfg,
-    )
+    first = decide_completion(_payload("Ask the budget workbook to add a Total row", _INNER_PEER, system=_PEER_SYS), cfg)
     assert first.tool_name == "peer_send_work"
     args = first.tool_args or {}
     assert args.get("document_url") == "calc-uid"
     assert "Total" in (args.get("message") or "")
-    second = decide_completion(
-        _payload(
-            "Ask the budget workbook to add a Total row",
-            _INNER_PEER,
-            system=_PEER_SYS,
-            prior=_tool_follow(
-                "peer_send_work",
-                '{"status":"ok","accepted":true,"envelope_kind":"work",'
-                '"message":"Queued. You MUST call workflow_finished immediately."}',
-            ),
-        ),
-        cfg,
-    )
+    second = decide_completion(_payload("Ask the budget workbook to add a Total row", _INNER_PEER, system=_PEER_SYS, prior=_tool_follow("peer_send_work", '{"status":"ok","accepted":true,"envelope_kind":"work","message":"Queued. You MUST call workflow_finished immediately."}')), cfg)
     assert second.tool_name == "workflow_finished"
 
 
-@pytest.mark.parametrize(
-    ("user_text", "cfg"),
-    [
-        pytest.param("wait after accepted then hang", MockLLMConfig(delay_ms=0, scenario="peer_wait"), id="scenario"),
-        pytest.param("peer total", MockLLMConfig(delay_ms=0, peer_wait_after_accepted=True), id="flag"),
-    ],
-)
+@pytest.mark.parametrize(("user_text", "cfg"), [pytest.param("wait after accepted then hang", MockLLMConfig(delay_ms=0, scenario="peer_wait"), id="scenario"), pytest.param("peer total", MockLLMConfig(delay_ms=0, peer_wait_after_accepted=True), id="flag")])
 def test_peer_wait_after_accepted_never_finishes(user_text: str, cfg: MockLLMConfig):
     """Locks the Scrolly hang: specialized stays in the loop after accepted."""
     first = decide_completion(_payload(user_text, _INNER_PEER, system=_PEER_SYS), cfg)
     assert first.tool_name == "peer_send_work"
-    stuck = decide_completion(
-        _payload(user_text, _INNER_PEER, system=_PEER_SYS, prior=_tool_follow("peer_send_work")),
-        cfg,
-    )
+    stuck = decide_completion(_payload(user_text, _INNER_PEER, system=_PEER_SYS, prior=_tool_follow("peer_send_work")), cfg)
     assert stuck.tool_name not in {"workflow_finished", "final_answer"}
 
 
 def test_calc_envelope_writes_formula_then_delegates_reply():
-    envelope = (
-        "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\n"
-        "Add a Total row under the numbers."
-    )
+    envelope = "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\nAdd a Total row under the numbers."
     write = decide_completion(_payload(envelope, _CALC_OUTER, system=_WRITER_SYS), MockLLMConfig(delay_ms=0))
     assert write.tool_name == "write_range"
     assert "A4" in str((write.tool_args or {}).get("range"))
-    delegate = decide_completion(
-        _payload(envelope, _CALC_OUTER, system=_WRITER_SYS, prior=_tool_follow("write_range", '{"status":"ok"}')),
-        MockLLMConfig(delay_ms=0),
-    )
+    delegate = decide_completion(_payload(envelope, _CALC_OUTER, system=_WRITER_SYS, prior=_tool_follow("write_range", '{"status":"ok"}')), MockLLMConfig(delay_ms=0))
     assert delegate.tool_name == "delegate_to_subagent"
     assert (delegate.tool_args or {}).get("domain") == "document_research"
     assert "peer_send_result" in ((delegate.tool_args or {}).get("task") or "")
@@ -1803,16 +1096,9 @@ def test_calc_envelope_writes_formula_then_delegates_reply():
 @pytest.mark.parametrize(
     "user_text",
     [
-        pytest.param(
-            "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\nAdd a Total row.",
-            id="with_envelope",
-        ),
+        pytest.param("[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\nAdd a Total row.", id="with_envelope"),
         # Live P3: specialized receives the delegated Reply task rather than the raw peer envelope.
-        pytest.param(
-            "Reply to the peer envelope with peer_send_result: document_url=writer-uid "
-            "message=<one HTML/result string> then finish immediately.",
-            id="reply_task_without_envelope",
-        ),
+        pytest.param("Reply to the peer envelope with peer_send_result: document_url=writer-uid message=<one HTML/result string> then finish immediately.", id="reply_task_without_envelope"),
     ],
 )
 def test_calc_inner_reply_sends_peer_result_then_finishes(user_text: str):
@@ -1820,23 +1106,12 @@ def test_calc_inner_reply_sends_peer_result_then_finishes(user_text: str):
     assert send.tool_name == "peer_send_result"
     assert "peer_ask_id" not in (send.tool_args or {})
     assert (send.tool_args or {}).get("document_url") == "writer-uid"
-    finish = decide_completion(
-        _payload(
-            user_text,
-            _INNER_PEER,
-            system=_WRITER_SYS,
-            prior=_tool_follow("peer_send_result", '{"status":"ok","accepted":true,"envelope_kind":"result"}'),
-        ),
-        MockLLMConfig(delay_ms=0),
-    )
+    finish = decide_completion(_payload(user_text, _INNER_PEER, system=_WRITER_SYS, prior=_tool_follow("peer_send_result", '{"status":"ok","accepted":true,"envelope_kind":"result"}')), MockLLMConfig(delay_ms=0))
     assert finish.tool_name == "workflow_finished"
 
 
 def test_writer_followup_applies_peer_reply():
-    envelope = (
-        "[Peer result from: BudgetPeer.ods | uid=calc-uid | url=file:///tmp/BudgetPeer.ods]\n\n"
-        "Total row written at A4:B4."
-    )
+    envelope = "[Peer result from: BudgetPeer.ods | uid=calc-uid | url=file:///tmp/BudgetPeer.ods]\n\nTotal row written at A4:B4."
     out = decide_completion(_payload(envelope, _WRITER_OUTER), MockLLMConfig(delay_ms=0))
     assert out.tool_name == "apply_content"
     assert "peer_send_work" not in [n for n, _a in completion_tool_calls(out)]
@@ -1848,28 +1123,16 @@ def test_p3_scripted_writer_ramble_does_not_steal_calc_reply():
     ramble = decide_completion(_payload("keep talking", _WRITER_OUTER), cfg)
     assert ramble.ramble_parts or (ramble.content and ramble.tool_name is None)
     assert "peer_send_work" not in [n for n, _a in completion_tool_calls(ramble)]
-    envelope = (
-        "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\n"
-        "Add a Total row under the numbers."
-    )
+    envelope = "[Peer work from: Memo.odt | uid=writer-uid | url=file:///tmp/Memo.odt]\n\nAdd a Total row under the numbers."
     write = decide_completion(_payload(envelope, _CALC_OUTER, system=_WRITER_SYS), cfg)
     assert write.tool_name == "write_range"
-    reply = decide_completion(
-        _payload(envelope, _CALC_OUTER, system=_WRITER_SYS, prior=_tool_follow("write_range", '{"status":"ok"}')),
-        cfg,
-    )
+    reply = decide_completion(_payload(envelope, _CALC_OUTER, system=_WRITER_SYS, prior=_tool_follow("write_range", '{"status":"ok"}')), cfg)
     assert reply.tool_name == "delegate_to_subagent"
     assert "peer_send_work" not in [n for n, _a in completion_tool_calls(reply)]
 
 
 def test_scripted_rules_branch_writer_vs_calc():
-    cfg = MockLLMConfig(
-        delay_ms=0,
-        rules=[
-            CompletionRule(tools_any=("write_range",), tool_name="sheet_list", tool_args={}),
-            CompletionRule(tools_any=("apply_content",), content="<p>writer branch</p>"),
-        ],
-    )
+    cfg = MockLLMConfig(delay_ms=0, rules=[CompletionRule(tools_any=("write_range",), tool_name="sheet_list", tool_args={}), CompletionRule(tools_any=("apply_content",), content="<p>writer branch</p>")])
     calc = decide_completion(_payload("hello", _CALC_OUTER), cfg)
     writer = decide_completion(_payload("hello", _WRITER_OUTER), cfg)
     assert calc.tool_name == "sheet_list"
@@ -1880,23 +1143,14 @@ def test_decide_hook_wins_over_rules():
     def _hook(payload: dict[str, Any], config: MockLLMConfig) -> Completion:
         return Completion(content="<p>hooked</p>", finish_reason="stop")
 
-    cfg = MockLLMConfig(
-        delay_ms=0,
-        decide_hook=_hook,
-        rules=[CompletionRule(content="<p>rule</p>")],
-    )
+    cfg = MockLLMConfig(delay_ms=0, decide_hook=_hook, rules=[CompletionRule(content="<p>rule</p>")])
     out = decide_completion(_payload("hello", _WRITER_OUTER), cfg)
     assert out.content and "hooked" in out.content
 
 
 def test_match_completion_rule_envelope_and_specialized():
-    env_payload = _payload(
-        "[Peer work from: A | uid=u | url=]\n\nHi",
-        _INNER_PEER,
-    )
-    rule = CompletionRule(
-        envelope=True, specialized=True, tool_name="peer_send_result", tool_args={"document_url": "u"}
-    )
+    env_payload = _payload("[Peer work from: A | uid=u | url=]\n\nHi", _INNER_PEER)
+    rule = CompletionRule(envelope=True, specialized=True, tool_name="peer_send_result", tool_args={"document_url": "u"})
     hit = match_completion_rule(rule, env_payload)
     assert hit is not None and hit.tool_name == "peer_send_result"
     miss = match_completion_rule(CompletionRule(envelope=False, content="x"), env_payload)
@@ -1913,10 +1167,7 @@ def test_drift_guard_argparse_dests():
     arg_dests = {action.dest for action in parser._actions if action.dest != "help"}
     assert arg_dests - server_only <= config_fields
 
-    dummy_dict: dict[str, Any] = {
-        dest: 42 if dest in {"delay_ms", "port", "chunk_chars", "fail_after_chunks", "image_status"} else f"val_{dest}"
-        for dest in arg_dests
-    }
+    dummy_dict: dict[str, Any] = {dest: 42 if dest in {"delay_ms", "port", "chunk_chars", "fail_after_chunks", "image_status"} else f"val_{dest}" for dest in arg_dests}
     dummy_dict["image_delay_s"] = 1.0
     dummy_dict["offline"] = True
     dummy_dict["always_research"] = True
@@ -1940,26 +1191,13 @@ def test_fail_native_audio_400_counter_only_spends_on_audio():
     cfg = MockLLMConfig(delay_ms=0, fail_native_audio_400_count=1)
     with _running_server(cfg) as base:
         chat = f"{base}/v1/chat/completions"
-        hello_req = Request(
-            chat,
-            data=json.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        hello_req = Request(chat, data=json.dumps({"model": MOCK_MODEL_ID, "messages": [{"role": "user", "content": "hello"}], "stream": False}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(hello_req, timeout=5) as resp:
             assert resp.status == 200
         assert cfg.fail_native_audio_400_count == 1
 
-        audio_user = {
-            "role": "user",
-            "content": [{"type": "input_audio", "input_audio": {"data": "QQ==", "format": "wav"}}],
-        }
-        audio_req = Request(
-            chat,
-            data=json.dumps({"model": MOCK_MODEL_ID, "messages": [audio_user], "stream": False}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        audio_user = {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "QQ==", "format": "wav"}}]}
+        audio_req = Request(chat, data=json.dumps({"model": MOCK_MODEL_ID, "messages": [audio_user], "stream": False}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         with pytest.raises(HTTPError) as err:
             urlopen(audio_req, timeout=5)
         assert err.value.code == 400
@@ -2024,11 +1262,7 @@ def test_concurrent_stt_one_shot_404():
 @pytest.mark.parametrize(
     ("cfg_kwargs", "predicate"),
     [
-        pytest.param(
-            {"fail_image": "none"},
-            lambda raw: json.loads(raw)["data"][0]["b64_json"].startswith("iVBORw0KGgo"),
-            id="ok",
-        ),
+        pytest.param({"fail_image": "none"}, lambda raw: json.loads(raw)["data"][0]["b64_json"].startswith("iVBORw0KGgo"), id="ok"),
         pytest.param({"fail_image": "malformed"}, lambda raw: "not_base64" in raw, id="malformed"),
         pytest.param({"fail_image": "hang", "fail": "none"}, lambda raw: raw == "", id="hang"),
     ],
@@ -2036,45 +1270,18 @@ def test_concurrent_stt_one_shot_404():
 def test_image_generations_route_ok(cfg_kwargs: dict[str, Any], predicate: Any):
     cfg = MockLLMConfig(delay_ms=0, **cfg_kwargs)
     with _running_server(cfg) as base:
-        req = Request(
-            f"{base}/v1/images/generations",
-            data=b'{"prompt": "cat"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        req = Request(f"{base}/v1/images/generations", data=b'{"prompt": "cat"}', headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(req, timeout=5) as resp:
             assert resp.status == 200
             raw = resp.read().decode("utf-8")
             assert predicate(raw)
 
 
-@pytest.mark.parametrize(
-    ("cfg_kwargs", "req_body", "expected_status", "expected_substr"),
-    [
-        pytest.param(
-            {"fail_image": "status", "image_status": 429},
-            b'{"prompt": "cat"}',
-            429,
-            "mock image failure",
-            id="status_429",
-        ),
-        pytest.param({}, b"not json", 400, "", id="bad_json"),
-    ],
-)
-def test_image_generations_route_errors(
-    cfg_kwargs: dict[str, Any],
-    req_body: bytes,
-    expected_status: int,
-    expected_substr: str,
-):
+@pytest.mark.parametrize(("cfg_kwargs", "req_body", "expected_status", "expected_substr"), [pytest.param({"fail_image": "status", "image_status": 429}, b'{"prompt": "cat"}', 429, "mock image failure", id="status_429"), pytest.param({}, b"not json", 400, "", id="bad_json")])
+def test_image_generations_route_errors(cfg_kwargs: dict[str, Any], req_body: bytes, expected_status: int, expected_substr: str):
     cfg = MockLLMConfig(delay_ms=0, **cfg_kwargs)
     with _running_server(cfg) as base:
-        req = Request(
-            f"{base}/v1/images/generations",
-            data=req_body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        req = Request(f"{base}/v1/images/generations", data=req_body, headers={"Content-Type": "application/json"}, method="POST")
         with pytest.raises(HTTPError) as err:
             urlopen(req, timeout=5)
         assert err.value.code == expected_status
@@ -2087,12 +1294,7 @@ def test_image_delay_sleep(monkeypatch):
     monkeypatch.setattr("scripts.mock_llm_server.time.sleep", lambda s: sleep_calls.append(s))
     cfg = MockLLMConfig(delay_ms=0, image_delay_s=1.25)
     with _running_server(cfg) as base:
-        req = Request(
-            f"{base}/v1/images/generations",
-            data=b'{"prompt": "cat"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        req = Request(f"{base}/v1/images/generations", data=b'{"prompt": "cat"}', headers={"Content-Type": "application/json"}, method="POST")
         with urlopen(req, timeout=5) as resp:
             assert resp.status == 200
         assert 1.25 in sleep_calls

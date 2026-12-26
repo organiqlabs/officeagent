@@ -37,11 +37,7 @@ def _cell(ctx: Any, code: str, doc: Any = None, *, on_main: bool | None = None):
 
 
 from plugin.tests.testing_utils import CalcDocStub
-from tests.calc.python.calc_workbook_test_access import (
-    SPILL_REGISTRY,
-    ctx_with_doc as _ctx_with_doc,
-    reset_calc_workbook_states,
-)
+from tests.calc.python.calc_workbook_test_access import SPILL_REGISTRY, ctx_with_doc as _ctx_with_doc, reset_calc_workbook_states
 
 
 @pytest.fixture(autouse=True)
@@ -61,6 +57,7 @@ def _patch_immediate_debounce(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_finalize_python_return_scalar_nan_becomes_error() -> None:
     """Scalar NaN from worker becomes a Calc error (not silent empty)."""
+
     class _Ctx:
         pass
 
@@ -91,9 +88,7 @@ def _image_egress_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(_image_egress, "Point", lambda x, y: SimpleNamespace(X=x, Y=y))
 
 
-def test_insert_image_result_uses_merged_safe_geometry(
-    monkeypatch: pytest.MonkeyPatch, _image_egress_env: None
-) -> None:
+def test_insert_image_result_uses_merged_safe_geometry(monkeypatch: pytest.MonkeyPatch, _image_egress_env: None) -> None:
     doc = CalcDocStub(selection="C4")
     shape = MagicMock()
     doc._created["com.sun.star.drawing.GraphicObjectShape"] = shape
@@ -114,9 +109,7 @@ def test_insert_image_result_uses_merged_safe_geometry(
     shape.setPropertyValue.assert_any_call("ResizeWithCell", True)
 
 
-def test_insert_image_result_thin_merged_cell_preserves_default_size(
-    monkeypatch: pytest.MonkeyPatch, _image_egress_env: None
-) -> None:
+def test_insert_image_result_thin_merged_cell_preserves_default_size(monkeypatch: pytest.MonkeyPatch, _image_egress_env: None) -> None:
     """A 1-row thin merged block (e.g. A1:H1 banner) uses DEFAULT_CHART_SIZE and ResizeWithCell=False."""
     doc = CalcDocStub(selection="A1")
     shape = MagicMock()
@@ -139,9 +132,7 @@ def test_insert_image_result_thin_merged_cell_preserves_default_size(
     shape.setPropertyValue.assert_any_call("ResizeWithCell", False)
 
 
-def test_insert_image_result_targets_formula_cell_sheet_when_another_sheet_active(
-    monkeypatch: pytest.MonkeyPatch, _image_egress_env: None
-) -> None:
+def test_insert_image_result_targets_formula_cell_sheet_when_another_sheet_active(monkeypatch: pytest.MonkeyPatch, _image_egress_env: None) -> None:
     """Issue #385: When Overview is active, plots for formulas on Viz_Gallery land on Viz_Gallery."""
     from plugin.tests.testing_utils import CalcSheetStub
 
@@ -149,11 +140,7 @@ def test_insert_image_result_targets_formula_cell_sheet_when_another_sheet_activ
     sheet_viz = CalcSheetStub("Viz_Gallery")
     sheet_viz.TableLayout = 0
 
-    doc = CalcDocStub(
-        sheets=[sheet_overview, sheet_viz],
-        active_sheet="Overview",
-        selection="A1:H1",
-    )
+    doc = CalcDocStub(sheets=[sheet_overview, sheet_viz], active_sheet="Overview", selection="A1:H1")
     shape = MagicMock()
     doc._created["com.sun.star.drawing.GraphicObjectShape"] = shape
 
@@ -177,9 +164,7 @@ def test_insert_image_result_targets_formula_cell_sheet_when_another_sheet_activ
     shape.setSize.assert_any_call(size)
 
 
-def test_insert_image_result_unmerged_single_cell_default_size(
-    monkeypatch: pytest.MonkeyPatch, _image_egress_env: None
-) -> None:
+def test_insert_image_result_unmerged_single_cell_default_size(monkeypatch: pytest.MonkeyPatch, _image_egress_env: None) -> None:
     doc = CalcDocStub(selection="C4")
     shape = MagicMock()
     doc._created["com.sun.star.drawing.GraphicObjectShape"] = shape
@@ -212,10 +197,7 @@ def test_finalize_python_return_triggers_spill(monkeypatch: pytest.MonkeyPatch) 
 
     _patch_immediate_debounce(monkeypatch)
     # Deferred spill posts to the main-thread queue; run immediately in unit tests.
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.post",
-        lambda fn, *a, **k: fn(*a, **k),
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a, **k: fn(*a, **k))
 
     result = [10.0, 20.0]  # 1D list, will be treated as shape (2, 1)
     val = finalize_python_return(_cell(ctx, "test_code", doc), result)
@@ -242,10 +224,7 @@ def test_finalize_python_return_spills_on_secondary_sheet(monkeypatch: pytest.Mo
     reset_calc_workbook_states()
 
     _patch_immediate_debounce(monkeypatch)
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.post",
-        lambda fn, *a, **k: fn(*a, **k),
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a, **k: fn(*a, **k))
 
     result = [100.0, 200.0]
     val = finalize_python_return(_cell(ctx, "secondary_code", doc), result)
@@ -341,10 +320,7 @@ def test_finalize_python_return_triggers_spill_2d(monkeypatch: pytest.MonkeyPatc
     reset_calc_workbook_states()
 
     _patch_immediate_debounce(monkeypatch)
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.post",
-        lambda fn, *a, **k: fn(*a, **k),
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a, **k: fn(*a, **k))
 
     result = [[10.0, 20.0], [30.0, 40.0]]
     val = finalize_python_return(_cell(ctx, "test_code_2d", doc), result)
@@ -359,11 +335,7 @@ def test_finalize_python_return_triggers_spill_2d(monkeypatch: pytest.MonkeyPatc
     assert (SPILL_REGISTRY[key].rows, SPILL_REGISTRY[key].cols) == (2, 2)
 
 
-def _install_immediate_spill_timer(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    on_main_after_start: dict[str, bool] | None = None,
-) -> None:
+def _install_immediate_spill_timer(monkeypatch: pytest.MonkeyPatch, *, on_main_after_start: dict[str, bool] | None = None) -> None:
     """Run the 0.1s spill debounce inline; optionally flip on_main when it fires."""
     _patch_immediate_debounce(monkeypatch)
 
@@ -387,12 +359,7 @@ def test_spilltest_a1_off_main_paints_full_grid(monkeypatch: pytest.MonkeyPatch)
 
     spilltest_code = "result=[[11,22],[33,44]]"
     sheet = CalcSheetStub("SpillTest")
-    doc = CalcDocStub(
-        sheets=[sheet],
-        url="file:///SpillTest.ods",
-        active_sheet="SpillTest",
-        selection="A1",
-    )
+    doc = CalcDocStub(sheets=[sheet], url="file:///SpillTest.ods", active_sheet="SpillTest", selection="A1")
     sheet.getCellByPosition(0, 0).setFormula(f'=PY("{spilltest_code}")')
     ctx = _ctx_with_doc(doc)
 
@@ -401,10 +368,7 @@ def test_spilltest_a1_off_main_paints_full_grid(monkeypatch: pytest.MonkeyPatch)
     WorkbookState.for_doc(doc)
 
     on_main = {"value": False}
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.is_current",
-        lambda: on_main["value"],
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: on_main["value"])
     # The front window is never consulted; the caller doc is the only source.
     _install_immediate_spill_timer(monkeypatch, on_main_after_start=on_main)
 
@@ -420,9 +384,7 @@ def test_spilltest_a1_off_main_paints_full_grid(monkeypatch: pytest.MonkeyPatch)
     assert (SPILL_REGISTRY[key].rows, SPILL_REGISTRY[key].cols) == (2, 2)
 
 
-def test_finalize_python_return_spills_off_main_into_caller_doc(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_spills_off_main_into_caller_doc(monkeypatch: pytest.MonkeyPatch) -> None:
     """Off-main finalize with the caller doc defers locate+write to the UI thread.
 
     Treating it as a matrix formula returned only grid[0][0] (SpillTest
@@ -438,10 +400,7 @@ def test_finalize_python_return_spills_off_main_into_caller_doc(
     WorkbookState.for_doc(doc)
 
     on_main = {"value": False}
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.is_current",
-        lambda: on_main["value"],
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: on_main["value"])
     _install_immediate_spill_timer(monkeypatch, on_main_after_start=on_main)
 
     with patch("uno.Any", side_effect=lambda t, v: (t, v)):
@@ -456,9 +415,7 @@ def test_finalize_python_return_spills_off_main_into_caller_doc(
     assert (SPILL_REGISTRY[key].rows, SPILL_REGISTRY[key].cols) == (2, 2)
 
 
-def test_finalize_python_return_spills_dataframe_payload_off_main(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_spills_dataframe_payload_off_main(monkeypatch: pytest.MonkeyPatch) -> None:
     """DataFrame envelopes must spill header+body off-main, not only the first header."""
     doc = CalcDocStub(url="file:///offmain-df.ods", selection="A1")
     sheet = doc.getSheets().getByName("Sheet1")
@@ -470,17 +427,10 @@ def test_finalize_python_return_spills_dataframe_payload_off_main(
     WorkbookState.for_doc(doc)
 
     on_main = {"value": False}
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.is_current",
-        lambda: on_main["value"],
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: on_main["value"])
     _install_immediate_spill_timer(monkeypatch, on_main_after_start=on_main)
 
-    payload = {
-        "__wa_payload__": "dataframe",
-        "columns": ["Region", "Channel"],
-        "data": [["North", "Search"], ["South", "Email"]],
-    }
+    payload = {"__wa_payload__": "dataframe", "columns": ["Region", "Channel"], "data": [["North", "Search"], ["South", "Email"]]}
     with patch("uno.Any", side_effect=lambda t, v: (t, v)):
         val = finalize_python_return(_cell(ctx, "df_spill", doc), payload)
 
@@ -492,9 +442,7 @@ def test_finalize_python_return_spills_dataframe_payload_off_main(
     assert sheet.getCellByPosition(1, 2).getString() == "Email"
 
 
-def test_finalize_python_return_off_main_no_spill_without_doc(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_off_main_no_spill_without_doc(monkeypatch: pytest.MonkeyPatch) -> None:
     """No caller doc: do not guess which book to spill into (front window ignored)."""
     doc = CalcDocStub(url="file:///ambig.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
@@ -547,14 +495,7 @@ def test_calc_python_function_zero_event_pumping_invariant() -> None:
     import ast
 
     banned_modules = {"async_stream", "vcl_pumping"}
-    pump_names = {
-        "processEventsToIdle",
-        "process_events_to_idle",
-        "run_async_worker_with_drain",
-        "pump_vcl_events",
-        "wait_while_pumping",
-        "pump_secondary_idle_tick",
-    }
+    pump_names = {"processEventsToIdle", "process_events_to_idle", "run_async_worker_with_drain", "pump_vcl_events", "wait_while_pumping", "pump_secondary_idle_tick"}
     tree = ast.parse(Path(_function.__file__).read_text(encoding="utf-8"))
     flagged: list[str] = []
     for node in ast.walk(tree):
@@ -583,12 +524,7 @@ def test_function_module_avoids_document_helpers_import() -> None:
     from tests.harness.import_guards import assert_no_toplevel_import
 
     addin_modules = (_function, _spill, _addin_values)
-    forbidden = {
-        "plugin.doc.document_helpers",
-        "plugin.calc.analyzer",
-        "plugin.scripting.document_scripts",
-        "plugin.chatbot.dialogs",
-    }
+    forbidden = {"plugin.doc.document_helpers", "plugin.calc.analyzer", "plugin.scripting.document_scripts", "plugin.chatbot.dialogs"}
     for mod in addin_modules:
         assert_no_toplevel_import(mod, forbidden)
 
@@ -598,36 +534,19 @@ def test_function_module_import_does_not_load_document_scripts() -> None:
     repo_root = Path(__file__).resolve().parents[3]
 
     def run_child(code: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        return subprocess.run([sys.executable, "-c", code], cwd=repo_root, capture_output=True, text=True, timeout=60)
 
     # The =PY() add-in imports uno/pyuno. Where pyuno cannot load (dev venv on macOS/Windows,
     # release-verify, which does not link system UNO), skip instead of failing on that import.
     if run_child("import uno, pyuno").returncode != 0:
         pytest.skip("UNO (pyuno) is not importable in this interpreter")
-    proc = run_child(
-        "import sys; import plugin.calc.python.function; "
-        "print('plugin.scripting.document_scripts' in sys.modules, 'plugin.scripting.domain_registry' in sys.modules)"
-    )
+    proc = run_child("import sys; import plugin.calc.python.function; print('plugin.scripting.document_scripts' in sys.modules, 'plugin.scripting.domain_registry' in sys.modules)")
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "False False"
 
 
 def test_execute_python_addin_maps_missing_venv_error(monkeypatch) -> None:
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {
-            "status": "error",
-            "code": "VENV_NOT_FOUND",
-            "message": "No python executable found under configured venv: '/missing'",
-        },
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "VENV_NOT_FOUND", "message": "No python executable found under configured venv: '/missing'"})
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
@@ -636,15 +555,7 @@ def test_execute_python_addin_maps_missing_venv_error(monkeypatch) -> None:
 
 
 def test_execute_python_addin_maps_timeout_error(monkeypatch) -> None:
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {
-            "status": "error",
-            "code": "EXECUTION_TIMEOUT",
-            "message": "Code execution exceeded the maximum execution time of 10 seconds",
-        },
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "EXECUTION_TIMEOUT", "message": "Code execution exceeded the maximum execution time of 10 seconds"})
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
@@ -684,11 +595,7 @@ def test_execute_python_addin_image_failure_still_processes_later_slots(monkeypa
     sheet.DrawPage = page
     image = {"__wa_payload__": "image", "format": "png", "data": b"\x89PNG"}
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": [dict(image), dict(image), dict(image)]},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": [dict(image), dict(image), dict(image)]})
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
@@ -761,12 +668,7 @@ def test_mixed_image_result_drops_values_and_clears_old_spill(monkeypatch: pytes
     st = WorkbookState.for_doc(doc)
     assert st is not None
     st.loaded = True
-    st.spills[("Sheet1", 1, 1)] = SpillRecord(
-        code="mixed_code",
-        rows=2,
-        cols=1,
-        values=(((99.0,),),),
-    )
+    st.spills[("Sheet1", 1, 1)] = SpillRecord(code="mixed_code", rows=2, cols=1, values=(((99.0,),),))
 
     _patch_immediate_debounce(monkeypatch)
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -776,18 +678,10 @@ def test_mixed_image_result_drops_values_and_clears_old_spill(monkeypatch: pytes
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
 
     image = {"__wa_payload__": "image", "format": "png", "data": b"\x89PNG"}
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": [dict(image), 42]},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": [dict(image), 42]})
 
     inserted: list[int] = []
-    monkeypatch.setattr(
-        _function,
-        "insert_image_result_on_sheet",
-        lambda _img, *, image_index, **_k: inserted.append(image_index),
-    )
+    monkeypatch.setattr(_function, "insert_image_result_on_sheet", lambda _img, *, image_index, **_k: inserted.append(image_index))
 
     out = _function.execute_python_addin(ctx, "mixed_code", doc=doc)
     st.debounce.flush_for_tests("spill:Sheet1:1:1")
@@ -811,21 +705,10 @@ def test_mixed_dataframe_with_image_column_drops_grid(monkeypatch: pytest.Monkey
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
     inserted: list[int] = []
-    monkeypatch.setattr(
-        _function,
-        "insert_image_result_on_sheet",
-        lambda *_a, **_k: inserted.append(1),
-    )
+    monkeypatch.setattr(_function, "insert_image_result_on_sheet", lambda *_a, **_k: inserted.append(1))
 
     image = {"__wa_payload__": "image", "format": "png", "data": b"\x89PNG"}
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {
-            "status": "ok",
-            "result": {"__wa_payload__": "dataframe", "columns": ["fig", "val"], "data": [[dict(image), 42]]},
-        },
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": {"__wa_payload__": "dataframe", "columns": ["fig", "val"], "data": [[dict(image), 42]]}})
 
     out = _function.execute_python_addin(ctx, "df_mixed", doc=doc)
     assert out == "Image inserted"
@@ -842,30 +725,16 @@ def test_mixed_dataframe_with_image_column_drops_grid(monkeypatch: pytest.Monkey
         (lambda img: [dict(img), None], "Image inserted"),
         (lambda img: [dict(img), dict(img)], "Images inserted"),
         (lambda img: {"a": dict(img), "b": dict(img)}, "Images inserted"),
-        (
-            lambda img: {"status": "ok", "helper": "quick_plot", "image": dict(img), "title": "t"},
-            "Image inserted",
-        ),
+        (lambda img: {"status": "ok", "helper": "quick_plot", "image": dict(img), "title": "t"}, "Image inserted"),
         (lambda img: [dict(img), {"a": 1}], "Image inserted"),
         (lambda img: [[dict(img), [1, 2]]], "Image inserted"),
-        (
-            lambda img: [dict(img), {"__wa_payload__": "dataframe", "columns": ["x"], "data": [[1]]}],
-            "Image inserted",
-        ),
+        (lambda img: [dict(img), {"__wa_payload__": "dataframe", "columns": ["x"], "data": [[1]]}], "Image inserted"),
     ],
 )
-def test_image_result_without_cell_values_keeps_text(
-    monkeypatch: pytest.MonkeyPatch,
-    result_factory: Any,
-    expected_text: str,
-) -> None:
+def test_image_result_without_cell_values_keeps_text(monkeypatch: pytest.MonkeyPatch, result_factory: Any, expected_text: str) -> None:
     """Image-only results, dicts, and lists holding non-scalars keep the inserted text."""
     image = {"__wa_payload__": "image", "format": "png", "data": b"\x89PNG"}
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": result_factory(image)},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": result_factory(image)})
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
@@ -967,16 +836,8 @@ def test_text_single_cell_arg_spills_instead_of_error(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(_function, "run_code_in_user_venv", fake_run)
     spill_calls: list[int] = []
-    monkeypatch.setattr(
-        _function,
-        "prepare_auto_spill",
-        lambda *_a, **_k: _spill.PreparedSpill("Sheet1", 0, 0, sheet=doc.getSheets().getByName("Sheet1"), key="file:///u.ods", code="[data]*3"),
-    )
-    monkeypatch.setattr(
-        _function,
-        "queue_deferred_spill_write",
-        lambda *_a, **_k: spill_calls.append(1),
-    )
+    monkeypatch.setattr(_function, "prepare_auto_spill", lambda *_a, **_k: _spill.PreparedSpill("Sheet1", 0, 0, sheet=doc.getSheets().getByName("Sheet1"), key="file:///u.ods", code="[data]*3"))
+    monkeypatch.setattr(_function, "queue_deferred_spill_write", lambda *_a, **_k: spill_calls.append(1))
 
     # Text arg: A1 contains "text"
     res_text = _function._execute_python_addin_impl(ctx, "[data]*3", data=[["text"]], doc=doc)
@@ -1021,10 +882,7 @@ def test_finalize_python_return_located_array_skips_spill_and_returns_matrix(mon
     monkeypatch.setattr("plugin.calc.python.function.get_config", lambda _k: True)
     spill_calls: list[Any] = []
     monkeypatch.setattr(_function, "prepare_auto_spill", lambda *a, **k: spill_calls.append(a))
-    with (
-        patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))),
-        patch("uno.Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))), patch("uno.Any", side_effect=lambda t, v: (t, v)):
         monkeypatch.setattr(_function, "cell_is_matrix", lambda _s, _c: True)
         out = _function.finalize_python_return(_cell(ctx, "unique_arr", doc), [10, 20, 30])
     assert out == ("[][]any", ((10.0,), (20.0,), (30.0,)))
@@ -1041,10 +899,7 @@ def test_finalize_python_return_dataframe_block_returns_matrix(monkeypatch: pyte
     spill_calls: list[Any] = []
     monkeypatch.setattr(_function, "prepare_auto_spill", lambda *a, **k: spill_calls.append(a))
     payload = {"__wa_payload__": "dataframe", "columns": ["n", "s"], "data": [[1.5, "x"], [None, "y"]]}
-    with (
-        patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))),
-        patch("uno.Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))), patch("uno.Any", side_effect=lambda t, v: (t, v)):
         monkeypatch.setattr(_function, "cell_is_matrix", lambda _s, _c: True)
         out = _function.finalize_python_return(_cell(ctx, "unique_df_arr", doc), payload)
     assert out == ("[][]any", (("n", "s"), (1.5, "x"), ("", "y")))
@@ -1060,10 +915,7 @@ def test_finalize_python_return_auto_spill_off_returns_matrix(monkeypatch: pytes
     monkeypatch.setattr("plugin.calc.python.function.get_config", lambda _k: False)
     spill_calls: list[Any] = []
     monkeypatch.setattr(_function, "prepare_auto_spill", lambda *a, **k: spill_calls.append(a))
-    with (
-        patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))),
-        patch("uno.Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))), patch("uno.Any", side_effect=lambda t, v: (t, v)):
         monkeypatch.setattr(_function, "cell_is_matrix", lambda _s, _c: False)
         out = _function.finalize_python_return(_cell(ctx, "auto_spill_off", doc), [10, 20])
     assert out == ("[][]any", ((10.0,), (20.0,)))
@@ -1112,10 +964,7 @@ def test_build_cell_context_registers_unload_listener_on_for_doc(monkeypatch: py
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {"dummy": True})
-    monkeypatch.setattr(
-        "plugin.calc.python.workbook_lifecycle.ensure_calc_workbook_unload_resets_python",
-        lambda doc, *, state: calls.append((doc, state)),
-    )
+    monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.ensure_calc_workbook_unload_resets_python", lambda doc, *, state: calls.append((doc, state)))
 
     ctx = MagicMock()
     cell = build_cell_context(ctx, doc, "x", on_main=True)
@@ -1132,10 +981,7 @@ def test_build_cell_context_survives_listener_install_failure(monkeypatch: pytes
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {"dummy": True})
-    monkeypatch.setattr(
-        "plugin.calc.python.workbook_lifecycle.ensure_calc_workbook_unload_resets_python",
-        _boom,
-    )
+    monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.ensure_calc_workbook_unload_resets_python", _boom)
     cell = build_cell_context(MagicMock(), doc, "x", on_main=True)
     assert cell.init_kwargs == {"dummy": True}
 
@@ -1158,14 +1004,9 @@ def test_build_cell_context_scoped_dir_off_main_skips_document_url(monkeypatch: 
     assert called == []
 
 
-def test_build_cell_context_scoped_dir_on_main_uses_document_directory(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_build_cell_context_scoped_dir_on_main_uses_document_directory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
-    monkeypatch.setattr(
-        "plugin.calc.python.function.get_document_directory",
-        lambda doc: "/tmp/workbook-dir",
-    )
+    monkeypatch.setattr("plugin.calc.python.function.get_document_directory", lambda doc: "/tmp/workbook-dir")
     doc = CalcDocStub()
     assert _cell(MagicMock(), "", doc).scoped_dir == "/tmp/workbook-dir"
 
@@ -1178,10 +1019,7 @@ def test_execute_python_addin_binds_scoped_dir(monkeypatch: pytest.MonkeyPatch) 
         return {"status": "ok", "result": 1.0}
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
-    monkeypatch.setattr(
-        "plugin.calc.python.function.get_document_directory",
-        lambda doc: "/folder",
-    )
+    monkeypatch.setattr("plugin.calc.python.function.get_document_directory", lambda doc: "/folder")
     monkeypatch.setattr(_function, "run_code_in_user_venv", fake_run)
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
@@ -1264,10 +1102,7 @@ def test_selection_does_not_suppress_spill(monkeypatch: pytest.MonkeyPatch) -> N
 
     _install_immediate_spill_timer(monkeypatch)
 
-    with patch(
-        "plugin.calc.python.function.locate_formula_cell_in_doc",
-        return_value=(sheet, formula_cell, (0, 0)),
-    ):
+    with patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=(sheet, formula_cell, (0, 0))):
         val = _function.finalize_python_return(_cell(ctx, "code_single", doc), [10, 20, 30])
 
     assert val == 10
@@ -1278,10 +1113,7 @@ def test_selection_does_not_suppress_spill(monkeypatch: pytest.MonkeyPatch) -> N
 
     # Second case: locate returns None -> returns UNO matrix without reading selection or queuing spill
     doc.getCurrentController = lambda: pytest.fail("selection must not be read")
-    with (
-        patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=None),
-        patch("uno.Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch("plugin.calc.python.function.locate_formula_cell_in_doc", return_value=None), patch("uno.Any", side_effect=lambda t, v: (t, v)):
         val_fallback = _function.finalize_python_return(_cell(ctx, "code_fallback", doc), [10, 20, 30])
     assert val_fallback == ("[][]any", ((10.0,), (20.0,), (30.0,)))
 
@@ -1296,11 +1128,7 @@ def test_execute_python_addin_worker_errors(monkeypatch: pytest.MonkeyPatch, cap
     rec_diag = MagicMock()
     monkeypatch.setattr(_function, "_record_py_diagnostic", rec_diag)
     err_msg = "Code execution failed at line 'bad' due to: ValueError: invalid literal"
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "message": err_msg},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "message": err_msg})
     out = _function.execute_python_addin(ctx, "bad_code", doc=doc)
     assert isinstance(out, float)
     raw = struct.unpack("Q", struct.pack("d", out))[0]
@@ -1309,48 +1137,24 @@ def test_execute_python_addin_worker_errors(monkeypatch: pytest.MonkeyPatch, cap
 
     # 2. ZeroDivisionError-shaped dict -> 532
     div_msg = "Code execution failed at line '1/0' due to: ZeroDivisionError: division by zero"
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "message": div_msg},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "message": div_msg})
     out_div = _function.execute_python_addin(ctx, "1/0", doc=doc)
     assert isinstance(out_div, float)
     raw_div = struct.unpack("Q", struct.pack("d", out_div))[0]
     assert raw_div & 0xFFFF == 532
 
     # 3. Existing timeout and venv-not-found tests still expect a string containing Settings
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {
-            "status": "error",
-            "code": "VENV_NOT_FOUND",
-            "message": "No python executable found under configured venv: '/missing'",
-        },
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "VENV_NOT_FOUND", "message": "No python executable found under configured venv: '/missing'"})
     out_venv = _function.execute_python_addin(ctx, "venv_code", doc=doc)
     assert isinstance(out_venv, str) and "Settings" in out_venv
 
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {
-            "status": "error",
-            "code": "VENV_TIMEOUT",
-            "message": "Python worker failed: timed out after 10 seconds",
-        },
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "VENV_TIMEOUT", "message": "Python worker failed: timed out after 10 seconds"})
     out_to = _function.execute_python_addin(ctx, "to_code", doc=doc)
     assert isinstance(out_to, str) and "timed out" in out_to.lower()
 
     # 4. code="USER_STOPPED", message Stopped by user. -> a string, no ERROR log
     caplog.clear()
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."})
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
         out_stop = _function.execute_python_addin(ctx, "stop_code", doc=doc)
     assert isinstance(out_stop, str)
@@ -1360,6 +1164,7 @@ def test_execute_python_addin_worker_errors(monkeypatch: pytest.MonkeyPatch, cap
     # 5. Monkeypatch run_code_in_user_venv to raise RuntimeError("host blew up") -> still a string from format_addin_error_for_display
     def _raise_runtime(*_a, **_k):
         raise RuntimeError("host blew up")
+
     monkeypatch.setattr(_function, "run_code_in_user_venv", _raise_runtime)
     out_exc = _function.execute_python_addin(ctx, "exc_code", doc=doc)
     assert isinstance(out_exc, str)
@@ -1367,22 +1172,14 @@ def test_execute_python_addin_worker_errors(monkeypatch: pytest.MonkeyPatch, cap
 
     # 5b. Missing-name worker error formatted as due to: InterpreterError: name 'bad' is not defined -> 519 double
     missing_msg = "Code execution failed at line 'bad' due to: InterpreterError: name 'bad' is not defined"
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "message": missing_msg},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "message": missing_msg})
     out_missing = _function.execute_python_addin(ctx, "bad", doc=doc)
     assert isinstance(out_missing, float)
     raw_missing = struct.unpack("Q", struct.pack("d", out_missing))[0]
     assert raw_missing & 0xFFFF == 519
 
     # 6. Successful result="#N/A" -> the 32767 double
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": "#N/A"},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": "#N/A"})
     out_na = _function.execute_python_addin(ctx, "na_code", doc=doc)
     assert isinstance(out_na, float)
     raw_na = struct.unpack("Q", struct.pack("d", out_na))[0]
@@ -1390,27 +1187,16 @@ def test_execute_python_addin_worker_errors(monkeypatch: pytest.MonkeyPatch, cap
 
     # 7. Successful result=["#NUM!", 2] is a column spill; worker status: error does not write SPILL_REGISTRY
     reset_calc_workbook_states()
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "message": err_msg},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "message": err_msg})
     _function.execute_python_addin(ctx, "spill_fail_code", doc=doc)
     assert len(SPILL_REGISTRY) == 0
 
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.post",
-        lambda fn, *a, **k: fn(*a, **k),
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a, **k: fn(*a, **k))
     doc_spill = CalcDocStub(url="file:///fake_col_addin.ods", selection="A1")
     sheet_spill = doc_spill.getSheets().getByName("Sheet1")
     sheet_spill.getCellByPosition(0, 0).setFormula('=PYTHON("num_spill_code")')
     ctx_spill = _ctx_with_doc(doc_spill)
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": ["#NUM!", 2]},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": ["#NUM!", 2]})
     out_spill = _function.execute_python_addin(ctx_spill, "num_spill_code", doc=doc_spill)
     assert isinstance(out_spill, float)
     assert struct.unpack("Q", struct.pack("d", out_spill))[0] & 0xFFFF == 503
@@ -1430,12 +1216,7 @@ def test_execute_python_addin_helper_error_dict(monkeypatch: pytest.MonkeyPatch,
     rec_diag = MagicMock()
     monkeypatch.setattr(_function, "_record_py_diagnostic", rec_diag)
 
-    err = {
-        "status": "error",
-        "code": "UNKNOWN_COLUMN",
-        "message": "Unknown columns: Region",
-        "helper": "quick_stats",
-    }
+    err = {"status": "error", "code": "UNKNOWN_COLUMN", "message": "Unknown columns: Region", "helper": "quick_stats"}
     worker = {"status": "ok", "result": err}
     monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: worker)
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
@@ -1451,17 +1232,8 @@ def test_execute_python_addin_helper_error_dict(monkeypatch: pytest.MonkeyPatch,
     # Message text that would stay a Settings string on the worker-status path is still #VALUE! here.
     caplog.clear()
     rec_diag.reset_mock()
-    timed = {
-        "status": "error",
-        "code": "INVALID_PARAM",
-        "message": "connection timed out",
-        "helper": "describe_data",
-    }
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": timed},
-    )
+    timed = {"status": "error", "code": "INVALID_PARAM", "message": "connection timed out", "helper": "describe_data"}
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": timed})
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
         out_timed = _function.execute_python_addin(ctx, "helper_timeout_word", doc=doc)
     assert isinstance(out_timed, float)
@@ -1472,11 +1244,7 @@ def test_execute_python_addin_helper_error_dict(monkeypatch: pytest.MonkeyPatch,
     caplog.clear()
     rec_diag.reset_mock()
     plain = {"hello": "world"}
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "ok", "result": plain},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": plain})
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
         out_plain = _function.execute_python_addin(ctx, "plain_dict", doc=doc)
     assert isinstance(out_plain, str)
@@ -1487,11 +1255,7 @@ def test_execute_python_addin_helper_error_dict(monkeypatch: pytest.MonkeyPatch,
     # Worker USER_STOPPED is still the text path (status on the envelope, not a helper result).
     caplog.clear()
     rec_diag.reset_mock()
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."})
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
         out_stop = _function.execute_python_addin(ctx, "stop_still_text", doc=doc)
     assert isinstance(out_stop, str)
@@ -1502,10 +1266,7 @@ def test_execute_python_addin_helper_error_dict(monkeypatch: pytest.MonkeyPatch,
 def test_spill_with_calc_error_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
     from tests.doc_stubs import CalcRangeStub
 
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.main.post",
-        lambda fn, *a, **k: fn(*a, **k),
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a, **k: fn(*a, **k))
     reset_calc_workbook_states()
 
     recorded_set_data: list[tuple[Any, ...]] = []
@@ -1739,27 +1500,16 @@ def test_execute_python_addin_two_single_cells_not_treated_as_index():
         assert len(wire["items"]) == 2
 
 
-@pytest.mark.parametrize(
-    "varargs, online_json",
-    [
-        pytest.param((5.0, 6.0), [5, 6], id="two_scalars"),
-        pytest.param((((1.0,), (2.0,), (3.0,)), 2.0), [[[1], [2], [3]], 2], id="range_then_number"),
-    ],
-)
+@pytest.mark.parametrize("varargs, online_json", [pytest.param((5.0, 6.0), [5, 6], id="two_scalars"), pytest.param((((1.0,), (2.0,), (3.0,)), 2.0), [[[1], [2], [3]], 2], id="range_then_number")])
 def test_every_argument_is_an_input_like_online(varargs: tuple[Any, ...], online_json: list[Any]) -> None:
     """A trailing single cell is an input, as on Online, not an index into the list result."""
     ctx = SimpleNamespace()
-    with (
-        patch("plugin.calc.python.function.run_code_in_user_venv") as mock_run,
-        patch("uno.Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch("plugin.calc.python.function.run_code_in_user_venv") as mock_run, patch("uno.Any", side_effect=lambda t, v: (t, v)):
         mock_run.return_value = {"status": "ok", "result": [10, 20, 30, 40, 50, 60, 70]}
         res = _function.execute_python_addin(ctx, "result = [10, 20, 30, 40, 50, 60, 70]", varargs)
         assert res == ("[][]any", ((10.0,), (20.0,), (30.0,), (40.0,), (50.0,), (60.0,), (70.0,)))
         wire = mock_run.call_args.kwargs["data"]
-        assert [(r.shape, r.values) for r in materialize_inputs(wire)] == [
-            (r.shape, r.values) for r in materialize_inputs(online_json)
-        ]
+        assert [(r.shape, r.values) for r in materialize_inputs(wire)] == [(r.shape, r.values) for r in materialize_inputs(online_json)]
 
 
 def test_build_cell_context_marks_shared_session_for_init_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1793,9 +1543,7 @@ def test_failed_init_read_names_no_init_session(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.parametrize("new_result", [42, []], ids=["scalar", "empty_list"])
-def test_finalize_python_return_clears_stale_spill_on_scalar_and_empty(
-    monkeypatch: pytest.MonkeyPatch, new_result: Any
-) -> None:
+def test_finalize_python_return_clears_stale_spill_on_scalar_and_empty(monkeypatch: pytest.MonkeyPatch, new_result: Any) -> None:
     doc = CalcDocStub(url="file:///stale-spill.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(1, 1).setFormula('=PY("stale_code")')
@@ -1833,12 +1581,7 @@ def test_finalize_python_return_off_main_clears_stale_spill(monkeypatch: pytest.
     st = WorkbookState.for_doc(doc)
     assert st is not None
     st.loaded = True
-    st.spills[("Sheet1", 1, 1)] = SpillRecord(
-        code="off_stale",
-        rows=3,
-        cols=1,
-        values=(((20.0,), (30.0,)),),
-    )
+    st.spills[("Sheet1", 1, 1)] = SpillRecord(code="off_stale", rows=3, cols=1, values=(((20.0,), (30.0,)),))
 
     posted: list[Any] = []
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: False)
@@ -1855,9 +1598,7 @@ def test_finalize_python_return_off_main_clears_stale_spill(monkeypatch: pytest.
     assert (st.spills[("Sheet1", 1, 1)].rows, st.spills[("Sheet1", 1, 1)].cols) == (1, 1)
 
 
-def test_finalize_python_return_scalar_with_user_formula_in_old_spill_returns_value_and_keeps_record(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_scalar_with_user_formula_in_old_spill_returns_value_and_keeps_record(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = CalcDocStub(url="file:///stale-spill-formula.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(1, 1).setFormula('=PY("stale_uf")')
@@ -1880,9 +1621,7 @@ def test_finalize_python_return_scalar_with_user_formula_in_old_spill_returns_va
     assert (rec.rows, rec.cols) == (3, 1)
 
 
-def test_finalize_python_return_array_then_scalar_without_flush_does_not_write_stale_tail(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_array_then_scalar_without_flush_does_not_write_stale_tail(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = CalcDocStub(url="file:///array-then-scalar.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(1, 1).setFormula('=PY("race_code")')
@@ -1922,9 +1661,7 @@ def test_finalize_python_return_array_then_scalar_without_flush_does_not_write_s
     assert ("Sheet1", 1, 1) not in st.spills
 
 
-def test_finalize_python_return_off_main_array_then_scalar_without_flush(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_finalize_python_return_off_main_array_then_scalar_without_flush(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = CalcDocStub(url="file:///offmain-array-then-scalar.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(1, 1).setFormula('=PY("off_race")')
@@ -1992,12 +1729,7 @@ def test_execute_python_addin_image_only_clears_stale_spill(monkeypatch: pytest.
     st = WorkbookState.for_doc(doc)
     assert st is not None
     st.loaded = True
-    st.spills[("Sheet1", 1, 1)] = SpillRecord(
-        code="img_code",
-        rows=3,
-        cols=1,
-        values=(((20.0,), (30.0,)),),
-    )
+    st.spills[("Sheet1", 1, 1)] = SpillRecord(code="img_code", rows=3, cols=1, values=(((20.0,), (30.0,)),))
 
     img_payload = {"__wa_payload__": "image", "format": "png", "data": b"\x00"}
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -2015,10 +1747,7 @@ def test_execute_python_addin_image_only_clears_stale_spill(monkeypatch: pytest.
     assert (st.spills[("Sheet1", 1, 1)].rows, st.spills[("Sheet1", 1, 1)].cols) == (1, 1)
 
 
-@pytest.mark.parametrize(
-    "error_kind",
-    ["worker_error", "helper_error_dict", "image_egress_error", "size_error"],
-)
+@pytest.mark.parametrize("error_kind", ["worker_error", "helper_error_dict", "image_egress_error", "size_error"])
 def test_execute_python_addin_error_clears_stale_spill(monkeypatch: pytest.MonkeyPatch, error_kind: str) -> None:
     doc = CalcDocStub(url=f"file:///error-clears-spill-{error_kind}.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
@@ -2031,12 +1760,7 @@ def test_execute_python_addin_error_clears_stale_spill(monkeypatch: pytest.Monke
     st = WorkbookState.for_doc(doc)
     assert st is not None
     st.loaded = True
-    st.spills[("Sheet1", 1, 1)] = SpillRecord(
-        code="err_code",
-        rows=3,
-        cols=1,
-        values=(((20.0,), (30.0,)),),
-    )
+    st.spills[("Sheet1", 1, 1)] = SpillRecord(code="err_code", rows=3, cols=1, values=(((20.0,), (30.0,)),))
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
@@ -2044,17 +1768,9 @@ def test_execute_python_addin_error_clears_stale_spill(monkeypatch: pytest.Monke
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
 
     if error_kind == "worker_error":
-        monkeypatch.setattr(
-            _function,
-            "run_code_in_user_venv",
-            lambda *_a, **_k: {"status": "error", "code": "EXECUTION_ERROR", "message": "boom"},
-        )
+        monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "EXECUTION_ERROR", "message": "boom"})
     elif error_kind == "helper_error_dict":
-        monkeypatch.setattr(
-            _function,
-            "run_code_in_user_venv",
-            lambda *_a, **_k: {"status": "ok", "result": {"status": "error", "code": "VALUE_ERROR", "message": "bad"}},
-        )
+        monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": {"status": "error", "code": "VALUE_ERROR", "message": "bad"}})
     elif error_kind == "image_egress_error":
         img_payload = {"__wa_payload__": "image", "format": "png", "data": b"\x00"}
         monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": img_payload})
@@ -2073,14 +1789,8 @@ def test_execute_python_addin_error_clears_stale_spill(monkeypatch: pytest.Monke
     assert (st.spills[("Sheet1", 1, 1)].rows, st.spills[("Sheet1", 1, 1)].cols) == (1, 1)
 
 
-@pytest.mark.parametrize(
-    "status_code",
-    ["VENV_NOT_FOUND", "VENV_TIMEOUT", "EXECUTION_TIMEOUT", "USER_STOPPED"],
-)
-def test_execute_python_addin_setup_or_stop_keeps_stale_spill(
-    monkeypatch: pytest.MonkeyPatch,
-    status_code: str,
-) -> None:
+@pytest.mark.parametrize("status_code", ["VENV_NOT_FOUND", "VENV_TIMEOUT", "EXECUTION_TIMEOUT", "USER_STOPPED"])
+def test_execute_python_addin_setup_or_stop_keeps_stale_spill(monkeypatch: pytest.MonkeyPatch, status_code: str) -> None:
     doc = CalcDocStub(url=f"file:///setup-stop-keeps-spill-{status_code}.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(1, 1).setFormula('=PY("err_code")')
@@ -2092,22 +1802,13 @@ def test_execute_python_addin_setup_or_stop_keeps_stale_spill(
     st = WorkbookState.for_doc(doc)
     assert st is not None
     st.loaded = True
-    st.spills[("Sheet1", 1, 1)] = SpillRecord(
-        code="err_code",
-        rows=3,
-        cols=1,
-        values=(((20.0,), (30.0,)),),
-    )
+    st.spills[("Sheet1", 1, 1)] = SpillRecord(code="err_code", rows=3, cols=1, values=(((20.0,), (30.0,)),))
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     monkeypatch.setattr(_function, "_record_py_diagnostic", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "code": status_code, "message": "stopped"},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": status_code, "message": "stopped"})
 
     out = _function.execute_python_addin(ctx, "err_code", doc=doc)
     assert isinstance(out, str)
@@ -2126,9 +1827,7 @@ def _formula_sheet(code: str, url: str) -> tuple[Any, Any, Any]:
 
 
 @pytest.mark.parametrize("result", [42, "hello"])
-def test_execute_python_addin_non_image_recalc_clears_stale_plot(
-    monkeypatch: pytest.MonkeyPatch, result: Any
-) -> None:
+def test_execute_python_addin_non_image_recalc_clears_stale_plot(monkeypatch: pytest.MonkeyPatch, result: Any) -> None:
     """A scalar or text recalc removes this cell's plots and leaves other shapes."""
     reset_calc_workbook_states()
     doc, sheet, b2 = _formula_sheet("scalar_code", f"file:///stale-plot-{result}.ods")
@@ -2164,20 +1863,13 @@ def test_execute_python_addin_error_clears_stale_plot(monkeypatch: pytest.Monkey
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     _silence_py_host(monkeypatch)
     if error_kind == "worker_error":
-        monkeypatch.setattr(
-            _function,
-            "run_code_in_user_venv",
-            lambda *_a, **_k: {"status": "error", "code": "EXECUTION_ERROR", "message": "boom"},
-        )
+        monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": "EXECUTION_ERROR", "message": "boom"})
     elif error_kind == "helper_error_dict":
-        monkeypatch.setattr(
-            _function,
-            "run_code_in_user_venv",
-            lambda *_a, **_k: {"status": "ok", "result": {"status": "error", "code": "VALUE_ERROR", "message": "bad"}},
-        )
+        monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "ok", "result": {"status": "error", "code": "VALUE_ERROR", "message": "bad"}})
     elif error_kind == "size_error":
         monkeypatch.setattr(_function, "check_python_data_size", lambda *_a, **_k: "too many cells")
     else:
+
         def _boom(*_a, **_k):
             raise RuntimeError("boom")
 
@@ -2188,14 +1880,8 @@ def test_execute_python_addin_error_clears_stale_plot(monkeypatch: pytest.Monkey
     assert plot not in page.shapes
 
 
-@pytest.mark.parametrize(
-    "status_code",
-    ["VENV_NOT_FOUND", "VENV_TIMEOUT", "EXECUTION_TIMEOUT", "USER_STOPPED"],
-)
-def test_execute_python_addin_setup_or_stop_keeps_stale_plot(
-    monkeypatch: pytest.MonkeyPatch,
-    status_code: str,
-) -> None:
+@pytest.mark.parametrize("status_code", ["VENV_NOT_FOUND", "VENV_TIMEOUT", "EXECUTION_TIMEOUT", "USER_STOPPED"])
+def test_execute_python_addin_setup_or_stop_keeps_stale_plot(monkeypatch: pytest.MonkeyPatch, status_code: str) -> None:
     """A missing venv, a timeout, or a stopped run leaves the previous plot on the sheet."""
     reset_calc_workbook_states()
     doc, sheet, b2 = _formula_sheet("err_code", f"file:///keep-plot-{status_code}.ods")
@@ -2205,11 +1891,7 @@ def test_execute_python_addin_setup_or_stop_keeps_stale_plot(
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     _silence_py_host(monkeypatch)
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda *_a, **_k: {"status": "error", "code": status_code, "message": "stopped"},
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda *_a, **_k: {"status": "error", "code": status_code, "message": "stopped"})
 
     out = _function.execute_python_addin(_ctx_with_doc(doc), "err_code", doc=doc)
     assert isinstance(out, str)
@@ -2321,19 +2003,14 @@ def test_off_main_non_image_recalc_skips_locate_when_no_plots(monkeypatch: pytes
     assert located == []
 
 
-def test_off_main_non_image_recalc_removes_stale_image_note_without_plot(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_off_main_non_image_recalc_removes_stale_image_note_without_plot(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plot-free workbook still drops a stale OfficeAgent image: note when the cell returns a scalar."""
     reset_calc_workbook_states()
     doc, sheet, b2 = _formula_sheet("off_note", "file:///off-image-note.ods")
     sheet.DrawPage = _DrawPage([])
     note_text = f"{_IMAGE_ANNOTATION_PREFIX}could not place plot"
     b2.getAnnotation = lambda: SimpleNamespace(getString=lambda: note_text)
-    note = SimpleNamespace(
-        getString=lambda: note_text,
-        getPosition=lambda: SimpleNamespace(Column=1, Row=1),
-    )
+    note = SimpleNamespace(getString=lambda: note_text, getPosition=lambda: SimpleNamespace(Column=1, Row=1))
     notes = _NoteList([note])
     sheet.getAnnotations = lambda: notes
 
@@ -2362,23 +2039,10 @@ def test_py_cell_inserts_only_the_current_figure(monkeypatch) -> None:
     monkeypatch.setattr("plugin.scripting.document_scripts.build_python_eval_init_kwargs", lambda *_a, **_k: {})
     monkeypatch.setattr(_function, "workbook_session_id", lambda *_a, **_k: None)
     monkeypatch.setattr(_function, "_clear_old_spill", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        _function,
-        "run_code_in_user_venv",
-        lambda code, **kw: sandbox_run(code, one_figure=kw.get("one_figure", False)),
-    )
-    monkeypatch.setattr(
-        _function,
-        "insert_image_result_on_sheet",
-        lambda img, **kw: recorded.append((img, kw["image_count"])),
-    )
+    monkeypatch.setattr(_function, "run_code_in_user_venv", lambda code, **kw: sandbox_run(code, one_figure=kw.get("one_figure", False)))
+    monkeypatch.setattr(_function, "insert_image_result_on_sheet", lambda img, **kw: recorded.append((img, kw["image_count"])))
 
-    code = (
-        "import matplotlib.pyplot as plt\n"
-        "f1 = plt.figure(); a1 = f1.add_subplot(); a1.set_gid('first'); a1.plot([1])\n"
-        "f2 = plt.figure(); a2 = f2.add_subplot(); a2.set_gid('second'); a2.plot([2, 3])\n"
-        "plt.plot([4, 5])"
-    )
+    code = "import matplotlib.pyplot as plt\nf1 = plt.figure(); a1 = f1.add_subplot(); a1.set_gid('first'); a1.plot([1])\nf2 = plt.figure(); a2 = f2.add_subplot(); a2.set_gid('second'); a2.plot([2, 3])\nplt.plot([4, 5])"
     _function.execute_python_addin(_ctx_with_doc(CalcDocStub()), code)
     assert len(recorded) == 1
     img, image_count = recorded[0]

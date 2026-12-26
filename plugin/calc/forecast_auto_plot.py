@@ -88,14 +88,7 @@ def merge_forecast_plot_data(history_data: Any, forecast_result: dict[str, Any],
     for row in fc_rows_raw:
         if not isinstance(row, list) or len(row) <= max(idx["date"], idx["forecast"]):
             continue
-        fc_rows.append(
-            [
-                row[idx["date"]],
-                None,
-                row[idx["forecast"]],
-                *(row[idx[c]] if len(row) > idx[c] else None for c in extra),
-            ]
-        )
+        fc_rows.append([row[idx["date"]], None, row[idx["forecast"]], *(row[idx[c]] if len(row) > idx[c] else None for c in extra)])
 
     return [plot_cols, *hist_rows, *fc_rows]
 

@@ -39,47 +39,19 @@ from typing import Any, Dict, List
 from plugin.framework.managed_subprocess import kill_process_tree
 from plugin.framework.venv_env import VENV_ENV_KEYS, path_without_venv_bins
 from plugin.framework.worker_pool import run_in_background
-from plugin.testing.cli_parse import (
-    RunOptions,
-    _dotted_functions_for,
-    _expand_bare_test_filters,
-    _function_name_matches,
-    _module_matches_filters,
-    _parse_cli_args,
-    _test_function_filters,
-)
-from plugin.testing.platform_diag import (
-    _format_exit_code,
-    _soffice_pids,
-    _soffice_resources_note,
-    _windows_crash_event_lines,
-)
+from plugin.testing.cli_parse import RunOptions, _dotted_functions_for, _expand_bare_test_filters, _function_name_matches, _module_matches_filters, _parse_cli_args, _test_function_filters
+from plugin.testing.platform_diag import _format_exit_code, _soffice_pids, _soffice_resources_note, _windows_crash_event_lines
 from plugin.testing.shards import _uno_shards_for
 
 log = logging.getLogger(__name__)
 
-_LC_INITIAL = {
-    "last_qual": "",
-    "last_result": "",
-    "last_end_pids": "",
-    "last_ok_qual": "",
-    "last_end_mono": 0.0,
-    "current_qual": "",
-    "current_start_pids": "",
-    "current_start_mono": 0.0,
-    "current_bridge": "",
-}
+_LC_INITIAL = {"last_qual": "", "last_result": "", "last_end_pids": "", "last_ok_qual": "", "last_end_mono": 0.0, "current_qual": "", "current_start_pids": "", "current_start_mono": 0.0, "current_bridge": ""}
 _APPLICATION_ERROR_MARKER = "Unspecified Application Error"
 _OFFICE_STDERR_TAIL = 30
 _OFFICE_EXIT_WAIT_SEC = 10
 
 # Only these modules run under ``--user-profile`` (and they are skipped otherwise).
-_USER_PROFILE_ONLY_UNO = frozenset(
-    {
-        "test_mock_llm_sidebar_uno.py",
-        "test_mock_llm_peer_sidebar_uno.py",
-    }
-)
+_USER_PROFILE_ONLY_UNO = frozenset({"test_mock_llm_sidebar_uno.py", "test_mock_llm_peer_sidebar_uno.py"})
 
 # Product-video scenes (make demo-video). Never load under make test / test-uno /
 # test-mock-sidebar: setup raises SkipTest without WRITERAGENT_DEMO=1, and the
@@ -91,11 +63,6 @@ _DEMO_ONLY_UNO = frozenset({"test_demo_video_uno.py"})
 # scripts/test_incremental.py so neither test-bot nor full-suite discovery sweeps
 # up a sibling probe's temporary copy unless a CLI filter explicitly names it.
 PROBE_DIR_PREFIX = "_wa_probe_"
-
-
-
-
-
 
 
 class HarnessOffice:
@@ -255,12 +222,7 @@ class _NativeTestWatchdog:
             import faulthandler
 
             faulthandler.enable(file=sys.stderr, all_threads=True)
-            faulthandler.dump_traceback_later(
-                seconds + _NATIVE_TEST_KILL_GRACE_SEC,
-                repeat=False,
-                exit=True,
-                file=sys.stderr,
-            )
+            faulthandler.dump_traceback_later(seconds + _NATIVE_TEST_KILL_GRACE_SEC, repeat=False, exit=True, file=sys.stderr)
         except Exception:
             log.debug("native test watchdog arm failed", exc_info=True)
         self._job = run_in_background(self._watch, name="native-test-watchdog", dedicated=True)
@@ -276,10 +238,7 @@ class _NativeTestWatchdog:
         if proc is not None:
             _progress("TIMEOUT %s after %ss: stopping soffice" % (self._qual, self.seconds))
         else:
-            _progress(
-                "TIMEOUT %s after %ss: soffice not managed by this runner; no kill"
-                % (self._qual, self.seconds)
-            )
+            _progress("TIMEOUT %s after %ss: soffice not managed by this runner; no kill" % (self._qual, self.seconds))
         try:
             import faulthandler
 
@@ -341,10 +300,7 @@ def _report_office_exit() -> None:
         code: int | None = proc.wait(timeout=_OFFICE_EXIT_WAIT_SEC)
     except subprocess.TimeoutExpired:
         code = None
-    _progress(
-        "OFFICE EXIT soffice_exit=%s pids=%s"
-        % (_format_exit_code(code, "running"), _soffice_pids())
-    )
+    _progress("OFFICE EXIT soffice_exit=%s pids=%s" % (_format_exit_code(code, "running"), _soffice_pids()))
     if sys.platform == "win32":
         for line in _windows_crash_event_lines():
             _progress("OFFICE CRASH EVENT | %s" % line)
@@ -357,8 +313,6 @@ def _fail_reason(exc: BaseException) -> str:
     if len(text) > 400:
         return text[:397] + "..."
     return text
-
-
 
 
 def _drain_soffice_stderr(stream: Any) -> None:
@@ -414,28 +368,10 @@ def collect_post_test_death(ctx: Any = None) -> str | None:
     if tail:
         tail_note = " stderr_tail=%s" % " | ".join(tail[-5:])
     if app_err:
-        return (
-            "Binary URP bridge disposed during call; Unspecified Application Error "
-            "on office stderr (VCL SalAbort) soffice_exit=%s pids=%s bridge=%s %s%s"
-            % (
-                _format_exit_code(exit_code),
-                pids,
-                bridge,
-                crumb,
-                tail_note,
-            )
-        )
+        return "Binary URP bridge disposed during call; Unspecified Application Error on office stderr (VCL SalAbort) soffice_exit=%s pids=%s bridge=%s %s%s" % (_format_exit_code(exit_code), pids, bridge, crumb, tail_note)
     if exit_code is not None:
-        return (
-            "Binary URP bridge disposed during call; soffice exited %s during TEST "
-            "pids=%s bridge=%s %s%s"
-            % (_format_exit_code(exit_code), pids, bridge, crumb, tail_note)
-        )
-    return (
-        "Binary URP bridge disposed during call; office dead after "
-        "TEST returned (teardown likely killed URP) %s"
-        % crumb
-    )
+        return "Binary URP bridge disposed during call; soffice exited %s during TEST pids=%s bridge=%s %s%s" % (_format_exit_code(exit_code), pids, bridge, crumb, tail_note)
+    return "Binary URP bridge disposed during call; office dead after TEST returned (teardown likely killed URP) %s" % crumb
 
 
 def probe_uno_bridge(ctx: Any = None) -> str:
@@ -505,30 +441,12 @@ def format_lifecycle_breadcrumb() -> str:
     elif prev_pids not in ("", "-") and now_pids != prev_pids:
         pids_changed = "1"
     bridge = _office.lc.current_bridge or "no_probe"
-    return (
-        "previous=%s result=%s end_pids=%s last_ok=%s dt_ms=%s "
-        "current=%s start_pids=%s now_pids=%s pids_changed=%s bridge=%s"
-        % (
-            prev,
-            prev_result,
-            prev_pids,
-            last_ok,
-            dt_ms,
-            current,
-            start_pids,
-            now_pids,
-            pids_changed,
-            bridge,
-        )
-    )
-
+    return "previous=%s result=%s end_pids=%s last_ok=%s dt_ms=%s current=%s start_pids=%s now_pids=%s pids_changed=%s bridge=%s" % (prev, prev_result, prev_pids, last_ok, dt_ms, current, start_pids, now_pids, pids_changed, bridge)
 
 
 def _fail_reason_with_lifecycle(exc: BaseException) -> str:
     """FAIL reason plus previous-test breadcrumb (never truncated off the crumb)."""
     return "%s | %s" % (_fail_reason(exc), format_lifecycle_breadcrumb())
-
-
 
 
 def on_github_actions() -> bool:
@@ -567,13 +485,7 @@ def _worktree_uno_packages(tree: Path) -> Path:
     if not seed.exists():
         py = tree / (".venv/Scripts/python.exe" if sys.platform.startswith("win") else ".venv/bin/python")
         child_env, _removed = _child_env_without_runner_python()
-        proc = subprocess.run(
-            [str(py), str(tree / "scripts" / "lo_profile.py"), "seed-tree", "--tree", str(tree), "--profile", str(seed)],
-            env=child_env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = subprocess.run([str(py), str(tree / "scripts" / "lo_profile.py"), "seed-tree", "--tree", str(tree), "--profile", str(seed)], env=child_env, capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             # Never fall back to the user OXT: soffice would run code that is not the branch.
             output = (proc.stdout + proc.stderr).strip()
@@ -607,28 +519,16 @@ def _seed_throwaway_profile(profile_dir: Path) -> None:
             except OSError:
                 pass
         if not found:
-            _progress_verbose(
-                "BOOTSTRAP throwaway seed skip — no user-level OfficeAgent.oxt under %s "
-                "(user unopkg is invisible to throwaway UserInstallation; "
-                "sheet =PY() will be #NAME? 504/525) GITHUB_ACTIONS=%s"
-                % (root, on_github_actions())
-            )
+            _progress_verbose("BOOTSTRAP throwaway seed skip — no user-level OfficeAgent.oxt under %s (user unopkg is invisible to throwaway UserInstallation; sheet =PY() will be #NAME? 504/525) GITHUB_ACTIONS=%s" % (root, on_github_actions()))
             if on_github_actions():
-                raise RuntimeError(
-                    "GitHub Actions must seed the UNO throwaway profile from the "
-                    "user-level OfficeAgent install (make register-built-oxt). "
-                    "Missing %s" % root
-                )
+                raise RuntimeError("GitHub Actions must seed the UNO throwaway profile from the user-level OfficeAgent install (make register-built-oxt). Missing %s" % root)
             return
     dest = profile_dir / "user" / "uno_packages"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(root, dest)
-    _progress_verbose(
-        "BOOTSTRAP throwaway seeded uno_packages from %s -> %s GITHUB_ACTIONS=%s"
-        % (root, dest, on_github_actions())
-    )
+    _progress_verbose("BOOTSTRAP throwaway seeded uno_packages from %s -> %s GITHUB_ACTIONS=%s" % (root, dest, on_github_actions()))
     # Shared-kernel leftover UNO needs soffice ``get_config`` to see ``shared``
     # on first read (2s mtime cache + Isolated OnNew otherwise). Isolated
     # tests that care must write Isolated after bootstrap.
@@ -640,10 +540,7 @@ def _seed_throwaway_profile(profile_dir: Path) -> None:
     seeded: dict[str, str] = {"scripting.python_session_mode": "shared"}
     cfg_path = cfg / "writeragent.json"
     cfg_path.write_text(json.dumps(seeded, indent=2) + "\n", encoding="utf-8")
-    _progress_verbose(
-        "BOOTSTRAP throwaway writeragent.json session_mode=shared venv=(not set) path=%s"
-        % cfg_path
-    )
+    _progress_verbose("BOOTSTRAP throwaway writeragent.json session_mode=shared venv=(not set) path=%s" % cfg_path)
 
 
 def _soffice_bootstrap_command() -> tuple[list[str], str]:
@@ -666,17 +563,7 @@ def _soffice_bootstrap_command() -> tuple[list[str], str]:
     # Same pipe name shape as officehelper / tools_lo; we own --accept now.
     pipe_name = "uno" + secrets.token_hex(8)
     accept = "pipe,name=%s;urp;" % pipe_name
-    return [
-        str(soffice),
-        "--headless",
-        "--nologo",
-        "--nodefault",
-        "--norestore",
-        "--nofirststartwizard",
-        "--nocrashreport",
-        "-env:UserInstallation=%s" % profile_url,
-        "--accept=%s" % accept,
-    ], accept
+    return [str(soffice), "--headless", "--nologo", "--nodefault", "--norestore", "--nofirststartwizard", "--nocrashreport", "-env:UserInstallation=%s" % profile_url, "--accept=%s" % accept], accept
 
 
 def _child_env_without_runner_python(*, uno_thread_guard: bool | None = None) -> tuple[dict[str, str], list[str]]:
@@ -703,10 +590,7 @@ def _progress_stripped_venv_path(removed: list[str]) -> None:
     """One line when this soffice child lost a venv bin directory on PATH."""
     if not removed:
         return
-    _progress(
-        "BOOTSTRAP stripped venv dir from PATH: %s (system LibreOffice python would fail to import uno)"
-        % ", ".join(removed)
-    )
+    _progress("BOOTSTRAP stripped venv dir from PATH: %s (system LibreOffice python would fail to import uno)" % ", ".join(removed))
 
 
 def _user_profile_soffice_argv(soffice: Path, accept: str) -> list[str]:
@@ -715,15 +599,7 @@ def _user_profile_soffice_argv(soffice: Path, accept: str) -> list[str]:
     ``--norestore`` skips the crash-recovery dialog that otherwise blocks the UNO pipe.
     Tests then show ``WriterAgentDeck`` over UNO (View → Sidebar may be off).
     """
-    return [
-        str(soffice),
-        "--norestore",
-        "--nofirststartwizard",
-        "--nocrashreport",
-        "--nologo",
-        "--writer",
-        "--accept=%s" % accept,
-    ]
+    return [str(soffice), "--norestore", "--nofirststartwizard", "--nocrashreport", "--nologo", "--writer", "--accept=%s" % accept]
 
 
 def _libreoffice_user_lock_path() -> Path:
@@ -787,16 +663,10 @@ def _resolve_soffice_bin() -> Path:
     which = shutil.which(name)
     if which:
         return Path(which)
-    for candidate in (
-        Path("/usr/lib/libreoffice/program") / name,
-        Path("/snap/libreoffice/current/lib/libreoffice/program") / name,
-        Path("/Applications/LibreOffice.app/Contents/MacOS") / name,
-    ):
+    for candidate in (Path("/usr/lib/libreoffice/program") / name, Path("/snap/libreoffice/current/lib/libreoffice/program") / name, Path("/Applications/LibreOffice.app/Contents/MacOS") / name):
         if candidate.exists():
             return candidate
-    raise RuntimeError(
-        "soffice not found (PATH, officehelper dir, or common install paths)"
-    )
+    raise RuntimeError("soffice not found (PATH, officehelper dir, or common install paths)")
 
 
 def _uno_resolver_for_local_ctx() -> Any:
@@ -809,9 +679,7 @@ def _uno_resolver_for_local_ctx() -> Any:
         smgr = getattr(local, "ServiceManager", None)
     if smgr is None:
         raise RuntimeError("no ServiceManager on local UNO context")
-    return smgr.createInstanceWithContext(
-        "com.sun.star.bridge.UnoUrlResolver", local
-    )
+    return smgr.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
 
 
 def _headless_connect_delays() -> tuple[float, ...]:
@@ -826,13 +694,7 @@ def _headless_connect_delays() -> tuple[float, ...]:
     return (0.5, 1, 1, 2, 2, 3, 5, 7)
 
 
-def _connect_uno_accept(
-    proc: Any,
-    accept: str,
-    *,
-    path_label: str,
-    delays: tuple[float, ...] = (0.5, 1, 1, 2, 2, 3, 5, 8, 8),
-) -> Any:
+def _connect_uno_accept(proc: Any, accept: str, *, path_label: str, delays: tuple[float, ...] = (0.5, 1, 1, 2, 2, 3, 5, 8, 8)) -> Any:
     """Resolve ``uno:<accept>StarOffice.ComponentContext`` while soffice stays up."""
     # This URP client imports uno lazily; NoConnectException resolves only after that.
     from com.sun.star.connection import NoConnectException
@@ -847,47 +709,23 @@ def _connect_uno_accept(
         elapsed = time.monotonic() - t0
         code = proc.poll()
         if code is not None:
-            raise RuntimeError(
-                "%s soffice exited %s before UNO connect (crash recovery or mixed PYTHONPATH?)"
-                % (path_label, code)
-            )
+            raise RuntimeError("%s soffice exited %s before UNO connect (crash recovery or mixed PYTHONPATH?)" % (path_label, code))
         try:
             ctx = resolver.resolve(url)
-            _progress_verbose(
-                "BOOTSTRAP path=%s connected=True attempt=%s/%s elapsed=%.1fs soffice_exit=%s pids=%s"
-                % (path_label, i, n, elapsed, proc.poll(), _soffice_pids())
-            )
+            _progress_verbose("BOOTSTRAP path=%s connected=True attempt=%s/%s elapsed=%.1fs soffice_exit=%s pids=%s" % (path_label, i, n, elapsed, proc.poll(), _soffice_pids()))
             return ctx
         except NoConnectException as exc:
             last_exc = exc
-            _progress_verbose(
-                "BOOTSTRAP path=%s attempt=%s/%s elapsed=%.1fs no_connect=%s pids=%s"
-                % (path_label, i, n, elapsed, exc, _soffice_pids())
-            )
+            _progress_verbose("BOOTSTRAP path=%s attempt=%s/%s elapsed=%.1fs no_connect=%s pids=%s" % (path_label, i, n, elapsed, exc, _soffice_pids()))
     tail = _office.office_stderr_tail()
-    _progress_verbose(
-        "BOOTSTRAP path=%s connected=False soffice_exit=%s pids=%s last=%s stderr_tail=%r"
-        % (path_label, proc.poll(), _soffice_pids(), last_exc, tail[-30:])
-    )
+    _progress_verbose("BOOTSTRAP path=%s connected=False soffice_exit=%s pids=%s last=%s stderr_tail=%r" % (path_label, proc.poll(), _soffice_pids(), last_exc, tail[-30:]))
     raise RuntimeError("could not connect to %s soffice: %s" % (path_label, last_exc))
 
 
 def _spawn_soffice(cmd: list[str], env: dict[str, str]) -> Any:
-    proc = subprocess.Popen(
-        cmd,
-        env=env,
-        start_new_session=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        bufsize=1,
-    )
+    proc = subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
     _office.soffice_proc = proc
-    run_in_background(
-        _drain_soffice_stderr, proc.stderr, name="soffice-stderr-drain", dedicated=True
-    )
+    run_in_background(_drain_soffice_stderr, proc.stderr, name="soffice-stderr-drain", dedicated=True)
     return proc
 
 
@@ -909,18 +747,10 @@ def _bootstrap_user_profile_gui() -> Any:
 
     child_env, removed_venv = _child_env_without_runner_python(uno_thread_guard=False)
     _progress_stripped_venv_path(removed_venv)
-    _progress_verbose(
-        "BOOTSTRAP path=user-profile stripped=%s officehelper=%s soffice_cmd=%r"
-        % (
-            sorted(key for key in os.environ if key not in child_env),
-            getattr(officehelper, "__file__", "?"),
-            cmd,
-        )
-    )
+    _progress_verbose("BOOTSTRAP path=user-profile stripped=%s officehelper=%s soffice_cmd=%r" % (sorted(key for key in os.environ if key not in child_env), getattr(officehelper, "__file__", "?"), cmd))
     proc = _spawn_soffice(cmd, child_env)
     # GUI + extension OnStartApp is slower than headless.
     return _connect_uno_accept(proc, accept, path_label="user-profile")
-
 
 
 def _terminate_bootstrap_soffice() -> None:
@@ -981,11 +811,7 @@ def _native_suite_sort_key(module_path: str) -> tuple[int, str]:
         return (0, module_path[: -len(name)] + "\0" + name)
     if name == "test_peer_message_uno.py":
         return (2, module_path)
-    if name in (
-        "test_draw_uno.py",
-        "test_formulas_uno.py",
-        "test_rich_html_uno.py",
-    ):
+    if name in ("test_draw_uno.py", "test_formulas_uno.py", "test_rich_html_uno.py"):
         return (1, module_path)
     return (0, module_path)
 
@@ -1034,14 +860,8 @@ def _open_keeper(ctx: Any) -> Any:
     from plugin.framework.uno_context import get_desktop
     from plugin.testing.harness_state import set_harness_keeper_uid
 
-    hidden_prop = uno.createUnoStruct(
-        "com.sun.star.beans.PropertyValue",
-        Name="Hidden",
-        Value=True,
-    )
-    doc = get_desktop(ctx).loadComponentFromURL(
-        "private:factory/swriter", "_blank", 0, (hidden_prop,)
-    )
+    hidden_prop = uno.createUnoStruct("com.sun.star.beans.PropertyValue", Name="Hidden", Value=True)
+    doc = get_desktop(ctx).loadComponentFromURL("private:factory/swriter", "_blank", 0, (hidden_prop,))
     set_harness_keeper_uid(str(getattr(doc, "RuntimeUID", None) or ""), doc)
     return doc
 
@@ -1066,16 +886,10 @@ def _recycle_harness_office(old_ctx: Any, reason: str) -> tuple[Any, Any]:
         new_keeper = None
         if not _office.options.use_user_profile:
             new_keeper = _open_keeper(new_ctx)
-        _progress_verbose(
-            "LIFECYCLE recycle office done reason=%s pids=%s"
-            % (reason, _soffice_pids())
-        )
+        _progress_verbose("LIFECYCLE recycle office done reason=%s pids=%s" % (reason, _soffice_pids()))
         return new_ctx, new_keeper
     except Exception as exc:
-        _progress(
-            "LIFECYCLE recycle office failed reason=%s err=%s:%s"
-            % (reason, type(exc).__name__, exc)
-        )
+        _progress("LIFECYCLE recycle office failed reason=%s err=%s:%s" % (reason, type(exc).__name__, exc))
         _mark_urp_dead(exc, "recycle office (%s)" % reason)
         return old_ctx, None
 
@@ -1100,57 +914,21 @@ def _bootstrap_office() -> Any:
         cmd, accept = _soffice_bootstrap_command()
         if attempt == 1:
             _progress_stripped_venv_path(removed_venv)
-            _progress_verbose(
-                "BOOTSTRAP path=headless stripped=%s officehelper=%s soffice_cmd=%r resolved_soffice=%s"
-                % (
-                    sorted(key for key in os.environ if key not in child_env),
-                    getattr(officehelper, "__file__", "?"),
-                    cmd,
-                    cmd[0],
-                )
-            )
+            _progress_verbose("BOOTSTRAP path=headless stripped=%s officehelper=%s soffice_cmd=%r resolved_soffice=%s" % (sorted(key for key in os.environ if key not in child_env), getattr(officehelper, "__file__", "?"), cmd, cmd[0]))
         else:
-            _progress_verbose(
-                "BOOTSTRAP path=headless retry=%s/%s after pipe miss; new profile"
-                % (attempt, attempts)
-            )
+            _progress_verbose("BOOTSTRAP path=headless retry=%s/%s after pipe miss; new profile" % (attempt, attempts))
         try:
             proc = _spawn_soffice(cmd, child_env)
-            ctx = _connect_uno_accept(
-                proc,
-                accept,
-                path_label="headless",
-                delays=_headless_connect_delays(),
-            )
-            _progress_verbose(
-                "BOOTSTRAP path=headless returned=%s attempt=%s/%s pids=%s leftover_PYTHONPATH=%s"
-                % (
-                    ctx is not None,
-                    attempt,
-                    attempts,
-                    _soffice_pids(),
-                    os.environ.get("PYTHONPATH"),
-                )
-            )
+            ctx = _connect_uno_accept(proc, accept, path_label="headless", delays=_headless_connect_delays())
+            _progress_verbose("BOOTSTRAP path=headless returned=%s attempt=%s/%s pids=%s leftover_PYTHONPATH=%s" % (ctx is not None, attempt, attempts, _soffice_pids(), os.environ.get("PYTHONPATH")))
             return ctx
         except Exception as exc:
-            _progress_verbose(
-                "BOOTSTRAP path=headless error=%s:%s attempt=%s/%s pids=%s stderr_tail=%r"
-                % (
-                    type(exc).__name__,
-                    exc,
-                    attempt,
-                    attempts,
-                    _soffice_pids(),
-                    _office.office_stderr_tail()[-30:],
-                )
-            )
+            _progress_verbose("BOOTSTRAP path=headless error=%s:%s attempt=%s/%s pids=%s stderr_tail=%r" % (type(exc).__name__, exc, attempt, attempts, _soffice_pids(), _office.office_stderr_tail()[-30:]))
             _terminate_bootstrap_soffice()
             if attempt >= attempts:
                 raise
             # Brief pause so Windows releases the named pipe / process handles.
             time.sleep(2.0)
-
 
 
 def native_test(func: Any = None, *, timeout: int | None = None) -> Any:
@@ -1159,6 +937,7 @@ def native_test(func: Any = None, *, timeout: int | None = None) -> Any:
     Note: pytest-based runs will automatically skip/ignore these via a hook
     in conftest.py to keep the 'skipped' count meaningful.
     """
+
     def _mark(target: Any) -> Any:
         target._is_test = True
         if timeout is not None:
@@ -1239,11 +1018,7 @@ def _call_with_ctx(fn: Any, ctx: Any) -> None:
         fn()
 
 
-def run_module_suite(
-    ctx: Any,
-    module: Any,
-    name: str,
-) -> tuple[int, int, list[str]]:
+def run_module_suite(ctx: Any, module: Any, name: str) -> tuple[int, int, list[str]]:
     """Monolithic entry point for running a test module (legacy/menu support).
     Returns (passed, failed, log).
     """
@@ -1286,16 +1061,11 @@ def run_module_suite(
     # Do not reset the lifecycle trail here: the first test of this suite may
     # fail on factory open because the *previous suite's last test* killed URP.
     _progress(f"SUITE start {name}")
-    _progress_verbose(
-        "SUITE pids %s python_pid=%s soffice.bin=%s" % (name, os.getpid(), _soffice_pids())
-    )
+    _progress_verbose("SUITE pids %s python_pid=%s soffice.bin=%s" % (name, os.getpid(), _soffice_pids()))
     # Isolate notebook suites in their own soffice pool.
     from plugin.testing.harness_state import set_windows_notebook_host
 
-    set_windows_notebook_host(
-        name.endswith("test_notebook_runner_uno")
-        or name.endswith("test_writer_importer_uno")
-    )
+    set_windows_notebook_host(name.endswith("test_notebook_runner_uno") or name.endswith("test_writer_importer_uno"))
     name_filters = _test_function_filters(options.filters)
     dotted_funcs = _dotted_functions_for(str(getattr(module, "__file__", "") or ""), options.filters)
     if dotted_funcs is not None:
@@ -1349,10 +1119,7 @@ def run_module_suite(
             test_line = f"Running test: {test_func.__name__}"
             qual = f"{name}.{test_func.__name__}"
             record_test_start(qual, ctx)
-            _progress_verbose(
-                "TEST start %s soffice=%s bridge=%s"
-                % (qual, _office.lc.current_start_pids, _office.lc.current_bridge or "-")
-            )
+            _progress_verbose("TEST start %s soffice=%s bridge=%s" % (qual, _office.lc.current_start_pids, _office.lc.current_bridge or "-"))
             watchdog = _arm_native_test_watchdog(qual, getattr(test_func, "_timeout_sec", None))
             try:
                 try:
@@ -1361,14 +1128,7 @@ def run_module_suite(
                     gap_death = collect_post_test_death(ctx)
                     if gap_death:
                         dead_exc = RuntimeError(gap_death)
-                        msg = (
-                            "LIFECYCLE office death before TEST call %s soffice_exit=%s %s"
-                            % (
-                                qual,
-                                _format_exit_code(_office.soffice_exit_code(), "None"),
-                                format_lifecycle_breadcrumb(),
-                            )
-                        )
+                        msg = "LIFECYCLE office death before TEST call %s soffice_exit=%s %s" % (qual, _format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
                         _fail_dead_office(idx, qual, test_line, dead_exc, msg)
                         break
                     # GHA 33703959362: execute-done then 20min silence, no TEST end.
@@ -1390,36 +1150,20 @@ def run_module_suite(
                     if death:
                         dead_exc = RuntimeError(death)
                         if _APPLICATION_ERROR_MARKER in death:
-                            msg = (
-                                "LIFECYCLE application error after TEST returned %s soffice_exit=%s %s"
-                                % (
-                                    qual,
-                                    _format_exit_code(_office.soffice_exit_code(), "None"),
-                                    format_lifecycle_breadcrumb(),
-                                )
-                            )
+                            msg = "LIFECYCLE application error after TEST returned %s soffice_exit=%s %s" % (qual, _format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
                         else:
-                            msg = (
-                                "LIFECYCLE office dead after TEST returned %s %s"
-                                % (qual, format_lifecycle_breadcrumb())
-                            )
+                            msg = "LIFECYCLE office dead after TEST returned %s %s" % (qual, format_lifecycle_breadcrumb())
                         _fail_dead_office(idx, qual, test_line, dead_exc, msg)
                         break
                 finally:
                     if watchdog.disarm():
-                        raise _NativeTestTimeout(
-                            watchdog.timeout_message(),
-                            killed=watchdog.killed,
-                        )
+                        raise _NativeTestTimeout(watchdog.timeout_message(), killed=watchdog.killed)
                 total_passed += 1
                 suite_log.append(f"{test_line} — OK")
                 record_test_end(qual, "OK")
                 exit_code = _office.soffice_exit_code()
                 _progress(f"TEST end {qual} OK")
-                _progress_verbose(
-                    "TEST end detail %s soffice=%s exit=%s"
-                    % (qual, _office.lc.last_end_pids, "-" if exit_code is None else exit_code)
-                )
+                _progress_verbose("TEST end detail %s soffice=%s exit=%s" % (qual, _office.lc.last_end_pids, "-" if exit_code is None else exit_code))
             except _NativeTestTimeout as e:
                 total_failed += 1
                 crumb = format_lifecycle_breadcrumb()
@@ -1516,38 +1260,15 @@ def run_all_tests(ctx: Any) -> str:
 
         if not options.use_user_profile:
             try:
-                _progress_verbose(
-                    "KEEPER load start target=_blank hidden=True "
-                    "python_pid=%s soffice=%s" % (os.getpid(), _soffice_pids())
-                )
+                _progress_verbose("KEEPER load start target=_blank hidden=True python_pid=%s soffice=%s" % (os.getpid(), _soffice_pids()))
                 keeper_doc = _open_keeper(ctx)
                 keeper_uid = str(getattr(keeper_doc, "RuntimeUID", None) or "-")
-                _progress_verbose(
-                    "KEEPER load done ok=%s uid=%s python_pid=%s soffice=%s"
-                    % (keeper_doc is not None, keeper_uid, os.getpid(), _soffice_pids())
-                )
+                _progress_verbose("KEEPER load done ok=%s uid=%s python_pid=%s soffice=%s" % (keeper_doc is not None, keeper_uid, os.getpid(), _soffice_pids()))
             except Exception as e:
                 log.warning("run_all_tests: could not create keeper document: %s", e)
                 if _is_uno_bridge_disposed(e):
                     _mark_urp_dead(e, "keeper document")
-                    return json.dumps(
-                        {
-                            "total_passed": 0,
-                            "total_failed": 1,
-                            "suites": [
-                                {
-                                    "name": "bootstrap",
-                                    "failed": 1,
-                                    "log": [
-                                        "could not create keeper document: %s" % e,
-                                        "ABORT: URP disposed; not running remaining UNO suites",
-                                    ],
-                                }
-                            ],
-                        },
-                        ensure_ascii=False,
-                        indent=2,
-                    )
+                    return json.dumps({"total_passed": 0, "total_failed": 1, "suites": [{"name": "bootstrap", "failed": 1, "log": ["could not create keeper document: %s" % e, "ABORT: URP disposed; not running remaining UNO suites"]}]}, ensure_ascii=False, indent=2)
 
         # Initialize the tool registry (Writer/Calc/Draw modules) before loading any
         # UNO test file, so every suite's get_tools() sees the full registry.
@@ -1574,12 +1295,7 @@ def run_all_tests(ctx: Any) -> str:
                     if not has_scripts and "scripts" in dirs:
                         dirs.remove("scripts")
                     # Skip sibling uno-probe.sh throwaway copies unless explicitly targeted by filter.
-                    dirs[:] = [
-                        d
-                        for d in dirs
-                        if not d.startswith(PROBE_DIR_PREFIX)
-                        or any(d in token.replace("\\", "/") for token in options.filters)
-                    ]
+                    dirs[:] = [d for d in dirs if not d.startswith(PROBE_DIR_PREFIX) or any(d in token.replace("\\", "/") for token in options.filters)]
                 for filename in files:
                     if not (filename.startswith("test_") and filename.endswith("_uno.py")):
                         continue
@@ -1595,9 +1311,7 @@ def run_all_tests(ctx: Any) -> str:
 
             bare_err: str | None = None
             if options.filters:
-                expanded, bare_err = _expand_bare_test_filters(
-                    options.filters, test_candidates, repo_root
-                )
+                expanded, bare_err = _expand_bare_test_filters(options.filters, test_candidates, repo_root)
                 if bare_err:
                     test_candidates = []
                 else:
@@ -1606,34 +1320,19 @@ def run_all_tests(ctx: Any) -> str:
             if options.shard and test_candidates:
                 # Pack the full discovered set first so ``--shard N`` plus a name
                 # filter matches the CI assignment, then apply filters.
-                shard_of = _uno_shards_for(
-                    [os.path.relpath(path, repo_root).replace(os.sep, "/") for path in test_candidates]
-                )
-                test_candidates = [
-                    path
-                    for path in test_candidates
-                    if shard_of[os.path.relpath(path, repo_root).replace(os.sep, "/")] == options.shard
-                ]
-            test_candidates = [
-                path for path in test_candidates if _module_matches_filters(path, options.filters)
-            ]
+                shard_of = _uno_shards_for([os.path.relpath(path, repo_root).replace(os.sep, "/") for path in test_candidates])
+                test_candidates = [path for path in test_candidates if shard_of[os.path.relpath(path, repo_root).replace(os.sep, "/")] == options.shard]
+            test_candidates = [path for path in test_candidates if _module_matches_filters(path, options.filters)]
 
             if not test_candidates:
-                reason = bare_err or (
-                    "No native test suites matched filters %r" % (options.filters,)
-                    if options.filters
-                    else "No native test suites found under %s" % tests_root
-                )
+                reason = bare_err or ("No native test suites matched filters %r" % (options.filters,) if options.filters else "No native test suites found under %s" % tests_root)
                 _progress("SUITE discovery miss: %s" % reason)
                 suites.append({"name": "discovery", "failed": 1, "log": [reason]})
                 total_failed += 1
 
             skip_keeper_close = False
             if options.soak_repeat > 1:
-                _progress_verbose(
-                    "SOAK start rounds=%s suites=%s filter=%s"
-                    % (options.soak_repeat, len(test_candidates), options.filters or "-")
-                )
+                _progress_verbose("SOAK start rounds=%s suites=%s filter=%s" % (options.soak_repeat, len(test_candidates), options.filters or "-"))
             for soak_i in range(options.soak_repeat):
                 if options.soak_repeat > 1:
                     _progress_verbose("SOAK iter %s/%s" % (soak_i + 1, options.soak_repeat))
@@ -1657,14 +1356,8 @@ def run_all_tests(ctx: Any) -> str:
                             if not office.urp_bridge_dead:
                                 # Report the crashed office's exit code before _recycle_harness_office replaces soffice_proc.
                                 _report_office_exit()
-                                ctx, keeper_doc = _recycle_harness_office(
-                                    ctx, office.consume_recycle_request()
-                                )
-                                office_msg = (
-                                    "office died before %s; office recycle failed; remaining suites did not run"
-                                    if office.urp_bridge_dead
-                                    else "office died before %s; office recycled"
-                                ) % filename
+                                ctx, keeper_doc = _recycle_harness_office(ctx, office.consume_recycle_request())
+                                office_msg = ("office died before %s; office recycle failed; remaining suites did not run" if office.urp_bridge_dead else "office died before %s; office recycled") % filename
                                 suites.append({"name": "office", "failed": 1, "log": [office_msg]})
                                 total_failed += 1
                     if office.urp_bridge_dead:
@@ -1701,10 +1394,7 @@ def run_all_tests(ctx: Any) -> str:
                         # Windows headless uses the "win" VCL plugin (real HWND/GDI quotas);
                         # sample before consume_recycle_request so this describes the office that ran the suite.
                         if sys.platform == "win32" and not office.urp_bridge_dead:
-                            _progress(
-                                "OFFICE RESOURCES after %s %s"
-                                % (suite_name, _soffice_resources_note())
-                            )
+                            _progress("OFFICE RESOURCES after %s %s" % (suite_name, _soffice_resources_note()))
                         aborted = _OFFICE_ABORT_RECYCLE in office.recycle_reasons
                         reason = office.consume_recycle_request()
                         if reason:
@@ -1718,26 +1408,14 @@ def run_all_tests(ctx: Any) -> str:
                             else:
                                 # GHA 34551644954: rebootstrap then hung the next
                                 # scalc load. No remaining suites — just kill.
-                                _progress_verbose(
-                                    "LIFECYCLE recycle office skipped reason=%s; no remaining suites"
-                                    % reason
-                                )
+                                _progress_verbose("LIFECYCLE recycle office skipped reason=%s; no remaining suites" % reason)
                                 skip_keeper_close = True
                     except Exception as e:
                         # A *_uno.py that fails to import or has a syntax error counts as one failed suite. SKIP_NATIVE_RUN_ALL above is the only skip.
                         load_name = sys_module_name.replace("plugin.tests.", "")
                         message = "%s: %s" % (type(e).__name__, e)
                         print("Error loading %s: %s" % (filename, message), flush=True)
-                        suites.append(
-                            {
-                                "name": load_name,
-                                "failed": 1,
-                                "log": [
-                                    "Error loading %s: %s" % (load_name, message),
-                                    traceback.format_exc(),
-                                ],
-                            }
-                        )
+                        suites.append({"name": load_name, "failed": 1, "log": ["Error loading %s: %s" % (load_name, message), traceback.format_exc()]})
                         total_failed += 1
 
             # A death in the last suite's teardown otherwise exits 0; after a skipped recycle
@@ -1776,13 +1454,7 @@ def run_all_tests(ctx: Any) -> str:
         if office.urp_bridge_dead and not total_failed:
             # The office died outside any test (suite teardown, failed recycle), so no test
             # failed, but the remaining suites did not run.
-            suites.append(
-                {
-                    "name": "office",
-                    "failed": 1,
-                    "log": ["office died; remaining suites did not run"],
-                }
-            )
+            suites.append({"name": "office", "failed": 1, "log": ["office died; remaining suites did not run"]})
             total_failed += 1
 
         summary: Dict[str, Any] = {"total_passed": total_passed, "suites": suites}
@@ -1815,10 +1487,7 @@ def _ensure_libreoffice_python_path() -> None:
         # Windows standard paths
         Path(os.environ.get("PROGRAMFILES", "C:\\Program Files") + "\\LibreOffice\\program"),
     ]
-    for cask_root in (
-        Path("/opt/homebrew/Caskroom/libreoffice"),
-        Path("/usr/local/Caskroom/libreoffice"),
-    ):
+    for cask_root in (Path("/opt/homebrew/Caskroom/libreoffice"), Path("/usr/local/Caskroom/libreoffice")):
         if cask_root.is_dir():
             candidates.extend(cask_root.glob("*/LibreOffice.app/Contents/Resources"))
             candidates.extend(cask_root.glob("*/LibreOffice.app/Contents/Frameworks"))
@@ -1890,11 +1559,7 @@ def main() -> int:
     except Exception as e:
         # Hard fail: silent SKIP hid broken officehelper soffice= command strings
         # on rolling LO (CachyOS) while Ubuntu CI still used shell=True.
-        print(
-            "ERROR: LibreOffice UNO bootstrap failed; cannot run in-LO tests.\n"
-            "  (%s: %s)" % (type(e).__name__, e),
-            flush=True,
-        )
+        print("ERROR: LibreOffice UNO bootstrap failed; cannot run in-LO tests.\n  (%s: %s)" % (type(e).__name__, e), flush=True)
         return 1
 
     summary_json = run_all_tests(ctx)

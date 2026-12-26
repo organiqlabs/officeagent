@@ -46,15 +46,7 @@ from scripts.generate_pretty_demo_spreadsheet import (
 )
 
 # Tokens that must live in sheet cells, never inside the RESULTS formula string.
-_SQL_EMBED_MARKERS = (
-    "SUM(Revenue)",
-    "SUM(Ad_Spend)",
-    "GROUP BY",
-    "COUNT(*)",
-    "NULLIF",
-    "FROM sales",
-    "FROM marketing",
-)
+_SQL_EMBED_MARKERS = ("SUM(Revenue)", "SUM(Ad_Spend)", "GROUP BY", "COUNT(*)", "NULLIF", "FROM sales", "FROM marketing")
 
 FIXTURE_ODS = Path(__file__).resolve().parents[1] / "fixtures" / "python_showcase_demo.ods"
 _NESTED_SHEET_REF = re.compile(r"\[\$[A-Za-z0-9_]*\[\$")
@@ -197,10 +189,7 @@ def _assert_ods_formulas_and_layout(xml: str) -> None:
     forecast_of = f"[${FORECAST_RANGE_ODS_CROSS.replace(':', ':.')}]"
     assert forecast_of in xml
     # Engineering °C→°F used a comma before the range; OpenFormula needs ``;``.
-    assert (
-        "9/5 + 32, 1)&quot;; [.A4:.E10]" in xml
-        or '9/5 + 32, 1)"; [.A4:.E10]' in xml
-    )
+    assert "9/5 + 32, 1)&quot;; [.A4:.E10]" in xml or '9/5 + 32, 1)"; [.A4:.E10]' in xml
     assert "[$S[$ales_Analytics" not in xml
     assert "[$F[$orecasting" not in xml
     assert "[$S[$tatistics_ML" not in xml
@@ -297,9 +286,7 @@ def test_shipped_ods_fixture_formulas_and_layout() -> None:
     _assert_ods_results_unmerged_with_clearance(sql_sheet)
 
 
-def _assert_results_formula_is_short_and_quote_safe(
-    formula: str, *, sql_range: str, join: bool = False
-) -> str:
+def _assert_results_formula_is_short_and_quote_safe(formula: str, *, sql_range: str, join: bool = False) -> str:
     """RESULTS =PY() is a short runner: SQL is a cell/range arg, not a giant string."""
     assert formula.startswith("="), formula
     payload = _quoted_formula_payload(formula)
@@ -374,13 +361,7 @@ def _assert_xlsx_results_unmerged_with_clearance(ws: object) -> None:
         origin_merge = _xlsx_merge_overlaps(ws, row, row, col, col)
         assert origin_merge is None, (coord, origin_merge)
         # Origin row B–E plus 15 rows × 5 cols under the formula.
-        overlap = _xlsx_merge_overlaps(
-            ws,
-            row,
-            row + SQL_RESULTS_SPILL_GUTTER_ROWS,
-            1,
-            SQL_RESULTS_SPILL_GUTTER_COLS,
-        )
+        overlap = _xlsx_merge_overlaps(ws, row, row + SQL_RESULTS_SPILL_GUTTER_ROWS, 1, SQL_RESULTS_SPILL_GUTTER_COLS)
         assert overlap is None, (coord, overlap)
         for r in range(row, row + 1 + SQL_RESULTS_SPILL_GUTTER_ROWS):
             for c in range(1, SQL_RESULTS_SPILL_GUTTER_COLS + 1):
@@ -412,37 +393,21 @@ def test_generated_xlsx_results_have_spill_gutter(tmp_path: Path) -> None:
     _assert_xlsx_results_unmerged_with_clearance(ws)
     assert SALES_NAMED_RANGE in wb.defined_names
     assert MARKETING_NAMED_RANGE in wb.defined_names
-    assert re.fullmatch(
-        r"Sales_Analytics!\$[A-Z]+\$\d+:\$[A-Z]+\$\d+",
-        wb.defined_names[SALES_NAMED_RANGE].attr_text,
-    )
-    assert re.fullmatch(
-        r"Statistics_ML!\$[A-Z]+\$\d+:\$[A-Z]+\$\d+",
-        wb.defined_names[MARKETING_NAMED_RANGE].attr_text,
-    )
-    assert wb.defined_names[SALES_NAMED_RANGE].attr_text == _xlsx_named_range_address(
-        "Sales_Analytics", SALES_RANGE_XLSX
-    )
-    assert wb.defined_names[MARKETING_NAMED_RANGE].attr_text == _xlsx_named_range_address(
-        "Statistics_ML", MARKETING_RANGE_XLSX
-    )
+    assert re.fullmatch(r"Sales_Analytics!\$[A-Z]+\$\d+:\$[A-Z]+\$\d+", wb.defined_names[SALES_NAMED_RANGE].attr_text)
+    assert re.fullmatch(r"Statistics_ML!\$[A-Z]+\$\d+:\$[A-Z]+\$\d+", wb.defined_names[MARKETING_NAMED_RANGE].attr_text)
+    assert wb.defined_names[SALES_NAMED_RANGE].attr_text == _xlsx_named_range_address("Sales_Analytics", SALES_RANGE_XLSX)
+    assert wb.defined_names[MARKETING_NAMED_RANGE].attr_text == _xlsx_named_range_address("Statistics_ML", MARKETING_RANGE_XLSX)
 
 
 def test_sheet_only_result_formulas_are_short_and_read_sql_from_cell_arg() -> None:
     """SQL is not embedded; RESULTS passes an explicit SQL cell/range plus the data range."""
     # Ranges here are formula-builder examples (scenario 1 SQL stays A11:A16).
-    cases = (
-        ("sheet_sales", "A11:A16", False),
-        ("sheet_marketing", "A23:A29", False),
-        ("join_zip", "A40:A54", True),
-    )
+    cases = (("sheet_sales", "A11:A16", False), ("sheet_marketing", "A23:A29", False), ("join_zip", "A40:A54", True))
     for kind, sql_range, is_join in cases:
         for ods_fmt in (False, True):
             formula = _scenario_result_formula(kind, sql_range, ods=ods_fmt)
             assert formula is not None, kind
-            _assert_results_formula_is_short_and_quote_safe(
-                formula, sql_range=sql_range, join=is_join
-            )
+            _assert_results_formula_is_short_and_quote_safe(formula, sql_range=sql_range, join=is_join)
 
 
 def test_duckdb_sql_from_cell_code_is_quote_safe_and_under_cap() -> None:
@@ -519,21 +484,15 @@ def test_fixture_xlsx_sql_results_formulas_are_short_and_quote_safe() -> None:
     ws = wb["SQL_DuckDB"]
     formulas = _xlsx_sql_duckdb_result_formulas(ws)
     assert len(formulas) == 3
-    sql_text = "\n".join(
-        str(cell.value) for row in ws.iter_rows() for cell in row if isinstance(cell.value, str)
-    )
+    sql_text = "\n".join(str(cell.value) for row in ws.iter_rows() for cell in row if isinstance(cell.value, str))
     assert "SUM(Revenue)" in sql_text
     assert "SUM(Ad_Spend)" in sql_text
     assert "zip_income" in sql_text
     assert "{sheet" in sql_text and "{named_range" in sql_text
     assert SALES_NAMED_RANGE in wb.defined_names
     assert MARKETING_NAMED_RANGE in wb.defined_names
-    assert wb.defined_names[SALES_NAMED_RANGE].attr_text == _xlsx_named_range_address(
-        "Sales_Analytics", SALES_RANGE_XLSX
-    )
-    assert wb.defined_names[MARKETING_NAMED_RANGE].attr_text == _xlsx_named_range_address(
-        "Statistics_ML", MARKETING_RANGE_XLSX
-    )
+    assert wb.defined_names[SALES_NAMED_RANGE].attr_text == _xlsx_named_range_address("Sales_Analytics", SALES_RANGE_XLSX)
+    assert wb.defined_names[MARKETING_NAMED_RANGE].attr_text == _xlsx_named_range_address("Statistics_ML", MARKETING_RANGE_XLSX)
     join_formulas = [f for unused_coord, f in formulas if "query_folder_df(" in f or "run_sql(" in f]
     sheet_formulas = [f for unused_coord, f in formulas if "con.sql(sql)" in f]
     assert len(join_formulas) == 1
@@ -543,9 +502,7 @@ def test_fixture_xlsx_sql_results_formulas_are_short_and_quote_safe() -> None:
         # marketing sits below the RESULTS spill gutter).
         rest = formula[formula.rindex('"') + 1 :]
         sql_arg = rest.rsplit(",", 1)[-1].strip().rstrip(")")
-        _assert_results_formula_is_short_and_quote_safe(
-            formula, sql_range=sql_arg, join="query_folder_df(" in formula or "run_sql(" in formula
-        )
+        _assert_results_formula_is_short_and_quote_safe(formula, sql_range=sql_arg, join="query_folder_df(" in formula or "run_sql(" in formula)
     gaps = _empty_rows_below_xlsx_results(ws)
     assert len(gaps) == 3
     for coord, empty in gaps:
@@ -652,16 +609,10 @@ def test_ods_and_xlsx_standard_sheets_share_row_skeleton(tmp_path: Path) -> None
         r'<table:table-cell office:value-type="string">',
         sa,
     )
-    assert re.search(
-        r"row-section.*TRANSACTIONAL SALES DATASET.*row-header.*Order_ID",
-        sa,
-        flags=re.S,
-    )
+    assert re.search(r"row-section.*TRANSACTIONAL SALES DATASET.*row-header.*Order_ID", sa, flags=re.S)
 
     xlsx_sql = wb["SQL_DuckDB"]
-    xlsx_result_rows = [
-        coordinate_to_tuple(coord)[0] for coord, unused_formula in _xlsx_sql_duckdb_result_formulas(xlsx_sql)
-    ]
+    xlsx_result_rows = [coordinate_to_tuple(coord)[0] for coord, unused_formula in _xlsx_sql_duckdb_result_formulas(xlsx_sql)]
     ods_sql_rows = list(ods_tables["SQL_DuckDB"].getElementsByType(TableRow))
     ods_result_rows: list[int] = []
     for idx, row in enumerate(ods_sql_rows, start=1):

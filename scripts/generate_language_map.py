@@ -2,12 +2,7 @@ import matplotlib.pyplot as plt
 import geopandas as gpd
 
 # List of supported language codes
-langs = [
-    "de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "zh_CN", "zh_TW",
-    "hi_IN", "id", "bn_IN", "ur_PK", "nl", "sv", "da", "fi", "ca", "el",
-    "cs", "hu", "ro", "nb_NO", "nn_NO", "uk", "tr", "sk", "bg", "hr",
-    "lt", "lv", "et"
-]
+langs = ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "zh_CN", "zh_TW", "hi_IN", "id", "bn_IN", "ur_PK", "nl", "sv", "da", "fi", "ca", "el", "cs", "hu", "ro", "nb_NO", "nn_NO", "uk", "tr", "sk", "bg", "hr", "lt", "lv", "et"]
 
 # Mapping language codes to ISO 3166-1 alpha-3 country codes
 # This covers primary regions for the provided languages
@@ -47,7 +42,7 @@ iso_mapping = {
     "hr": ["HRV"],
     "lt": ["LTU"],
     "lv": ["LVA"],
-    "et": ["EST"]
+    "et": ["EST"],
 }
 
 # Flatten the supported ISO list
@@ -58,21 +53,14 @@ world_url = "https://raw.githubusercontent.com/datasets/geo-boundaries-world-110
 world = gpd.read_file(world_url)
 
 # Apply coverage status
-world['status'] = world['iso_a3'].apply(lambda x: 'Supported' if x in supported_iso else 'Uncovered')
+world["status"] = world["iso_a3"].apply(lambda x: "Supported" if x in supported_iso else "Uncovered")
 
 # Plotting
 fig, ax = plt.subplots(1, 1, figsize=(16, 8))
-world.plot(
-    column='status',
-    ax=ax,
-    legend=True,
-    color=world['status'].map({'Supported': '#2ca02c', 'Uncovered': '#d62728'}),
-    edgecolor='white',
-    linewidth=0.2
-)
+world.plot(column="status", ax=ax, legend=True, color=world["status"].map({"Supported": "#2ca02c", "Uncovered": "#d62728"}), edgecolor="white", linewidth=0.2)
 
-ax.set_title('Plugin Language Coverage: Supported vs Uncovered', fontsize=18, pad=20)
-ax.axis('off')
+ax.set_title("Plugin Language Coverage: Supported vs Uncovered", fontsize=18, pad=20)
+ax.axis("off")
 
 plt.tight_layout()
-plt.savefig('language_coverage_map.png', dpi=300)
+plt.savefig("language_coverage_map.png", dpi=300)

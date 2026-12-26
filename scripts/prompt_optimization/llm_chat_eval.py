@@ -7,6 +7,7 @@ LlmClient + multi-round tool loop for prompt_optimization benchmarks.
 
 Mirrors sidebar chat semantics (sync ``request_with_tools``) without DSPy ReAct.
 """
+
 from __future__ import annotations
 
 import json
@@ -55,6 +56,7 @@ class _EvalMockContext:
     def getValueByName(self, name: str) -> Any:
         return self.mock_values.get(name)
 
+
 BackendKind = Literal["string", "lo"]
 
 
@@ -66,40 +68,18 @@ def _trace_entry(name: str, raw_args: str, result: str) -> dict[str, Any]:
             parsed = loaded
     except json.JSONDecodeError:
         parsed = {}
-    entry: dict[str, Any] = {
-        "name": name,
-        "arguments": raw_args,
-        "result_status": str(parsed.get("status") or ""),
-        "result_chars": len(result or ""),
-        "error_code": str(parsed.get("code") or ""),
-    }
+    entry: dict[str, Any] = {"name": name, "arguments": raw_args, "result_status": str(parsed.get("status") or ""), "result_chars": len(result or ""), "error_code": str(parsed.get("code") or "")}
     if name == SPECIALIZED_FINISH:
         entry["answer"] = str(parsed.get("answer") or "")
     return entry
 
 
-def _build_api_config(
-    *,
-    endpoint: str,
-    api_key: str,
-    model: str,
-    max_tool_rounds: int,
-    request_timeout: int = 120,
-) -> dict[str, Any]:
+def _build_api_config(*, endpoint: str, api_key: str, model: str, max_tool_rounds: int, request_timeout: int = 120) -> dict[str, Any]:
     from eval_auth import route_eval_llm
 
     endpoint, api_key, model = route_eval_llm(endpoint, api_key, model)
     ep = normalize_endpoint_url(endpoint)
-    return {
-        "endpoint": ep,
-        "api_key": api_key,
-        "model": model,
-        "is_openwebui": False,
-        "is_openrouter": "openrouter.ai" in ep.lower(),
-        "is_together": "together.xyz" in ep.lower(),
-        "request_timeout": request_timeout,
-        "chat_max_tool_rounds": max_tool_rounds,
-    }
+    return {"endpoint": ep, "api_key": api_key, "model": model, "is_openwebui": False, "is_openrouter": "openrouter.ai" in ep.lower(), "is_together": "together.xyz" in ep.lower(), "request_timeout": request_timeout, "chat_max_tool_rounds": max_tool_rounds}
 
 
 def _merge_usage(acc: dict[str, int], usage: dict[str, Any] | None) -> None:
@@ -115,21 +95,13 @@ def _merge_usage(acc: dict[str, int], usage: dict[str, Any] | None) -> None:
     acc["total_tokens"] = acc.get("total_tokens", 0) + tt
 
 
-def _dispatch_lo_tool(
-    name: str,
-    raw_args: str,
-    *,
-    verbose: bool,
-    python_tool_domain: str | None = None,
-) -> str:
+def _dispatch_lo_tool(name: str, raw_args: str, *, verbose: bool, python_tool_domain: str | None = None) -> str:
     import tools_lo as tl
 
     args = safe_json_loads(raw_args)
     if not isinstance(args, dict):
         args = {}
-    return tl.execute_lo_tool(
-        name, args, verbose=verbose, python_tool_domain=python_tool_domain
-    )
+    return tl.execute_lo_tool(name, args, verbose=verbose, python_tool_domain=python_tool_domain)
 
 
 def _parse_tool_call(tc: Any) -> tuple[str, str, str]:
@@ -140,67 +112,30 @@ def _parse_tool_call(tc: Any) -> tuple[str, str, str]:
     return str(name or ""), str(raw_args or "{}"), str(tid)
 
 
-def _dispatch_world_tool(
-    state: WriterWorld | DrawWorld | CalcWorld,
-    name: str,
-    raw_args: str,
-    *,
-    backend: BackendKind,
-    verbose: bool,
-    python_tool_domain: str | None = None,
-) -> str:
+def _dispatch_world_tool(state: WriterWorld | DrawWorld | CalcWorld, name: str, raw_args: str, *, backend: BackendKind, verbose: bool, python_tool_domain: str | None = None) -> str:
     # workflow_finished is pure validation and never needs soffice.
     if backend == "string" or name == SPECIALIZED_FINISH:
         if verbose:
-            print(
-                f"  [Tool] {name} args={raw_args[:500]!r}"
-                f"{'...' if len(raw_args or '') > 500 else ''}",
-                flush=True,
-            )
+            print(f"  [Tool] {name} args={raw_args[:500]!r}{'...' if len(raw_args or '') > 500 else ''}", flush=True)
         result = dispatch_string_tool(state, name, raw_args or "{}")
         if verbose:
             rp = result if len(result) <= 400 else result[:400] + "..."
             print(f"  [Tool->] {rp!r}", flush=True)
         return result
-    return _dispatch_lo_tool(
-        name,
-        raw_args or "{}",
-        verbose=verbose,
-        python_tool_domain=python_tool_domain,
-    )
+    return _dispatch_lo_tool(name, raw_args or "{}", verbose=verbose, python_tool_domain=python_tool_domain)
 
 
-def _eval_tools(
-    *,
-    kind: str,
-    active_domain: str | None = None,
-    schema_patches: dict[str, dict[str, Any]] | None = None,
-    tools_spec: str | None = None,
-    schema_density: str = "full",
-) -> list[dict[str, Any]]:
+def _eval_tools(*, kind: str, active_domain: str | None = None, schema_patches: dict[str, dict[str, Any]] | None = None, tools_spec: str | None = None, schema_density: str = "full") -> list[dict[str, Any]]:
     """Same catalog as run_eval_multi, optionally filtered / skinny / patched.
 
     ``tools_spec`` filters the *outer* catalog only. Specialized inner loops
     pass ``active_domain`` and still get the full domain schemas (plus
     density + patches) so ``delegate_to_subagent`` keeps working.
     """
-    return prepare_eval_tool_schemas(
-        kind=kind,
-        active_domain=active_domain,
-        tools_spec=tools_spec,
-        schema_density=schema_density,
-        schema_patches=schema_patches,
-    )
+    return prepare_eval_tool_schemas(kind=kind, active_domain=active_domain, tools_spec=tools_spec, schema_density=schema_density, schema_patches=schema_patches)
 
 
-def delegated_domain_schemas(
-    kind: str,
-    domains: list[str],
-    *,
-    schema_patches: dict[str, dict[str, Any]] | None = None,
-    tools_spec: str | None = None,
-    schema_density: str = "full",
-) -> list[dict[str, Any]]:
+def delegated_domain_schemas(kind: str, domains: list[str], *, schema_patches: dict[str, dict[str, Any]] | None = None, tools_spec: str | None = None, schema_density: str = "full") -> list[dict[str, Any]]:
     """Schemas for the inner hop after ``python_delegate_domains``.
 
     Mirrors ``gather_domain_tools``: ``python_run_script`` is added because a
@@ -220,11 +155,7 @@ def delegated_domain_schemas(
         seen.add(name)
         rows.append(row)
 
-    schema_kw = {
-        "schema_patches": schema_patches,
-        "tools_spec": tools_spec,
-        "schema_density": schema_density,
-    }
+    schema_kw = {"schema_patches": schema_patches, "tools_spec": tools_spec, "schema_density": schema_density}
     for domain in domains:
         for row in _eval_tools(kind=kind, active_domain=domain, **schema_kw):
             _add(row)
@@ -237,10 +168,7 @@ def delegated_domain_schemas(
 
 
 def _unsupported_delegate(message: str) -> str:
-    return json.dumps(
-        {"status": "error", "code": "unsupported_in_eval", "message": message},
-        ensure_ascii=False,
-    )
+    return json.dumps({"status": "error", "code": "unsupported_in_eval", "message": message}, ensure_ascii=False)
 
 
 def _is_tool_mutating(name: str) -> bool:
@@ -293,25 +221,15 @@ def _run_specialized_inner(
     domain = str(domain or "").strip()
     task = str(task or "").strip()
     if not domain:
-        return json.dumps(
-            {"status": "error", "message": "domain is required for specialized delegation."}
-        )
+        return json.dumps({"status": "error", "message": "domain is required for specialized delegation."})
     if not task:
-        return json.dumps(
-            {"status": "error", "message": "task is required for specialized delegation."}
-        )
+        return json.dumps({"status": "error", "message": "task is required for specialized delegation."})
     # Keep specialized schemas (sort_range, shapes, …). Density + MIPRO
     # patches still apply; the outer --tools allowlist does not.
     if tools_override is not None:
         tools = tools_override
     else:
-        tools = _eval_tools(
-            kind=kind,
-            active_domain=domain,
-            schema_patches=schema_patches,
-            tools_spec=tools_spec,
-            schema_density=schema_density,
-        )
+        tools = _eval_tools(kind=kind, active_domain=domain, schema_patches=schema_patches, tools_spec=tools_spec, schema_density=schema_density)
         if domain == "shapes":
             tools = [row for row in tools if schema_tool_name(row) not in SHAPES_SUBDOMAIN_OMIT]
     if student == "scripted":
@@ -319,31 +237,11 @@ def _run_specialized_inner(
         messages: list[dict[str, Any]] = []
         send_model = model
     else:
-        cfg = _build_api_config(
-            endpoint=endpoint,
-            api_key=api_key,
-            model=model,
-            max_tool_rounds=INNER_MAX_ROUNDS,
-        )
+        cfg = _build_api_config(endpoint=endpoint, api_key=api_key, model=model, max_tool_rounds=INNER_MAX_ROUNDS)
         inner_client = LlmClient(cfg, _EvalMockContext())
         send_model = str(cfg["model"])
         messages = [
-            {
-                "role": "system",
-                "content": build_specialized_sub_agent_instructions(
-                    agent_label(kind),
-                    domain,
-                    extra=(
-                        (
-                            " Place shapes with one python_run_script "
-                            "(import writeragent as wa; wa.shape.upsert) at page scale."
-                            if python_tool_domain
-                            else ""
-                        )
-                        + f" Call {SPECIALIZED_FINISH} when done."
-                    ),
-                ),
-            },
+            {"role": "system", "content": build_specialized_sub_agent_instructions(agent_label(kind), domain, extra=((" Place shapes with one python_run_script (import writeragent as wa; wa.shape.upsert) at page scale." if python_tool_domain else "") + f" Call {SPECIALIZED_FINISH} when done."))},
             {"role": "user", "content": task},
         ]
 
@@ -352,32 +250,20 @@ def _run_specialized_inner(
     inner_calls: list[InnerToolCall] = []
     inner_rounds: list[dict[str, Any]] = []
     for round_i in range(INNER_MAX_ROUNDS):
-        resp = inner_client.request_with_tools(
-            messages,
-            max_tokens=max_tokens,
-            tools=tools,
-            stream=False,
-            model=send_model,
-        )
+        resp = inner_client.request_with_tools(messages, max_tokens=max_tokens, tools=tools, stream=False, model=send_model)
         _merge_usage(usage_acc, resp.get("usage"))
         content = (resp.get("content") or "") or ""
         last_content = content
         tool_calls = resp.get("tool_calls")
         if verbose:
             n_tc = len(tool_calls) if tool_calls else 0
-            print(
-                f"  [Specialized {domain}] round={round_i + 1} "
-                f"content_len={len(content)} tool_calls={n_tc}",
-                flush=True,
-            )
+            print(f"  [Specialized {domain}] round={round_i + 1} content_len={len(content)} tool_calls={n_tc}", flush=True)
         asst_msg: dict[str, Any] = {"role": "assistant", "content": content}
         if tool_calls:
             asst_msg["tool_calls"] = tool_calls
         messages.append(asst_msg)
         if _capture is not None:
-            inner_rounds.append(
-                {k: v for k, v in resp.items() if k not in ("content", "tool_calls")}
-            )
+            inner_rounds.append({k: v for k, v in resp.items() if k not in ("content", "tool_calls")})
         if not tool_calls:
             break
         stop_inner = False
@@ -405,34 +291,17 @@ def _run_specialized_inner(
                     _capture=_capture,
                 )
             elif name in DELEGATE_TOOL_NAMES:
-                result = json.dumps(
-                    {
-                        "status": "error",
-                        "code": "unsupported_in_eval",
-                        "message": "Nested specialized delegation is not allowed.",
-                    }
-                )
+                result = json.dumps({"status": "error", "code": "unsupported_in_eval", "message": "Nested specialized delegation is not allowed."})
             else:
-                result = _dispatch_world_tool(
-                    state,
-                    name,
-                    raw_args,
-                    backend=backend,
-                    verbose=verbose,
-                    python_tool_domain=python_tool_domain,
-                )
+                result = _dispatch_world_tool(state, name, raw_args, backend=backend, verbose=verbose, python_tool_domain=python_tool_domain)
             entry = _trace_entry(name, raw_args, result)
             entry["domain"] = domain
             entry["nested"] = True
             trace.append(entry)
-            messages.append(
-                {"role": "tool", "tool_call_id": tid, "content": result}
-            )
+            messages.append({"role": "tool", "tool_call_id": tid, "content": result})
             parsed_res = safe_json_loads(result)
             res_obj: Any = parsed_res if isinstance(parsed_res, dict) else result
-            inner_calls.append(
-                InnerToolCall(name=name, result=res_obj, mutating=_is_tool_mutating(name))
-            )
+            inner_calls.append(InnerToolCall(name=name, result=res_obj, mutating=_is_tool_mutating(name)))
             if name == SPECIALIZED_FINISH:
                 if isinstance(parsed_res, dict):
                     finish_result = parsed_res
@@ -441,14 +310,7 @@ def _run_specialized_inner(
             break
 
     if _capture is not None:
-        _capture.setdefault("inner_runs", []).append(
-            {
-                "domain": domain,
-                "task": task,
-                "messages": messages,
-                "rounds": inner_rounds,
-            }
-        )
+        _capture.setdefault("inner_runs", []).append({"domain": domain, "task": task, "messages": messages, "rounds": inner_rounds})
     domains = [d.strip() for d in domain.split(",") if d.strip()] or [domain]
     final_ans: Any = finish_result if finish_result is not None else last_content
     payload = normalize_inner_result(final_ans, domains, inner_calls)
@@ -485,55 +347,26 @@ def _dispatch_delegate_tool_domains(
     The string world has no honest venv or shapes — refuse instead of faking.
     """
     if backend != "lo":
-        return _unsupported_delegate(
-            "python_delegate_domains requires the headless LO backend "
-            "(no string-world venv or shapes)."
-        )
+        return _unsupported_delegate("python_delegate_domains requires the headless LO backend (no string-world venv or shapes).")
     if not allow:
         return _unsupported_delegate("Nested python_delegate_domains is not allowed.")
     args = safe_json_loads(raw_args)
     if not isinstance(args, dict):
         args = {}
-    from plugin.doc.python_domain_specialized import (
-        normalize_domain_list,
-        validate_requested_domains,
-    )
+    from plugin.doc.python_domain_specialized import normalize_domain_list, validate_requested_domains
     from plugin.scripting.host_rpc import inner_script_tool_domain
 
     names, names_err = normalize_domain_list(args.get("domains"))
     if names_err or not names:
-        return json.dumps(
-            {
-                "status": "error",
-                "code": "DOMAINS_REQUIRED",
-                "message": names_err or "domains must be a non-empty list of specialized domain names.",
-            },
-            ensure_ascii=False,
-        )
+        return json.dumps({"status": "error", "code": "DOMAINS_REQUIRED", "message": names_err or "domains must be a non-empty list of specialized domain names."}, ensure_ascii=False)
     label = {"calc": "Calc", "draw": "Draw"}.get(kind, "Writer")
     message, code = validate_requested_domains(names, label, None)
     if message:
-        return json.dumps(
-            {
-                "status": "error",
-                "code": code or "UNKNOWN_SPECIALIZED_DOMAIN",
-                "message": message,
-            },
-            ensure_ascii=False,
-        )
+        return json.dumps({"status": "error", "code": code or "UNKNOWN_SPECIALIZED_DOMAIN", "message": message}, ensure_ascii=False)
     task = args.get("task")
     if not isinstance(task, str) or not task.strip():
-        return json.dumps(
-            {"status": "error", "code": "TASK_REQUIRED", "message": "task is required."},
-            ensure_ascii=False,
-        )
-    tools = delegated_domain_schemas(
-        kind,
-        names,
-        schema_patches=schema_patches,
-        tools_spec=tools_spec,
-        schema_density=schema_density,
-    )
+        return json.dumps({"status": "error", "code": "TASK_REQUIRED", "message": "task is required."}, ensure_ascii=False)
+    tools = delegated_domain_schemas(kind, names, schema_patches=schema_patches, tools_spec=tools_spec, schema_density=schema_density)
     return _run_specialized_inner(
         kind=kind,
         domain=",".join(names),
@@ -597,12 +430,7 @@ def _run_llm_chat_eval_impl(
     """
     kind = task_kind(task_id)
     if tools is None:
-        tools = _eval_tools(
-            kind=kind,
-            schema_patches=schema_patches,
-            tools_spec=tools_spec,
-            schema_density=schema_density,
-        )
+        tools = _eval_tools(kind=kind, schema_patches=schema_patches, tools_spec=tools_spec, schema_density=schema_density)
     else:
         tools = apply_schema_density(tools, schema_density)
         if schema_patches:
@@ -618,19 +446,10 @@ def _run_llm_chat_eval_impl(
         state = CalcWorld(document_content)
     else:
         state = WriterWorld(document_content)
-    user_body = (
-        f"[DOCUMENT CONTENT]\n{document_content}\n[END DOCUMENT]\n\n{user_question}"
-    )
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": instruction},
-        {"role": "user", "content": user_body},
-    ]
+    user_body = f"[DOCUMENT CONTENT]\n{document_content}\n[END DOCUMENT]\n\n{user_question}"
+    messages: list[dict[str, Any]] = [{"role": "system", "content": instruction}, {"role": "user", "content": user_body}]
 
-    usage_acc: dict[str, int] = {
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-    }
+    usage_acc: dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
     err: str | None = None
     trace: list[dict[str, Any]] = []
     if _capture is not None:
@@ -646,12 +465,7 @@ def _run_llm_chat_eval_impl(
         client: Any = ScriptedStudent(task_id)
         send_model = model
     else:
-        cfg = _build_api_config(
-            endpoint=endpoint,
-            api_key=api_key,
-            model=model,
-            max_tool_rounds=max_tool_rounds,
-        )
+        cfg = _build_api_config(endpoint=endpoint, api_key=api_key, model=model, max_tool_rounds=max_tool_rounds)
         client = LlmClient(cfg, _EvalMockContext())
         send_model = str(cfg["model"])
 
@@ -664,24 +478,14 @@ def _run_llm_chat_eval_impl(
     last_had_tools = False
     try:
         for round_i in range(rounds):
-            resp = client.request_with_tools(
-                messages,
-                max_tokens=max_tokens,
-                tools=tools,
-                stream=False,
-                model=send_model,
-            )
+            resp = client.request_with_tools(messages, max_tokens=max_tokens, tools=tools, stream=False, model=send_model)
             _merge_usage(usage_acc, resp.get("usage"))
 
             content = (resp.get("content") or "") or ""
             tool_calls = resp.get("tool_calls")
             if verbose:
                 n_tc = len(tool_calls) if tool_calls else 0
-                print(
-                    f"  [LlmChat] round={round_i + 1} content_len={len(content)} "
-                    f"tool_calls={n_tc} usage={resp.get('usage')!r}",
-                    flush=True,
-                )
+                print(f"  [LlmChat] round={round_i + 1} content_len={len(content)} tool_calls={n_tc} usage={resp.get('usage')!r}", flush=True)
 
             asst_msg: dict[str, Any] = {"role": "assistant", "content": content}
             if tool_calls:
@@ -690,9 +494,7 @@ def _run_llm_chat_eval_impl(
             if _capture is not None:
                 # Transcript only: keep reasoning/finish_reason without sending
                 # them back to the model.
-                _capture["rounds"].append(
-                    {k: v for k, v in resp.items() if k not in ("content", "tool_calls")}
-                )
+                _capture["rounds"].append({k: v for k, v in resp.items() if k not in ("content", "tool_calls")})
 
             if not tool_calls:
                 last_had_tools = False
@@ -704,9 +506,7 @@ def _run_llm_chat_eval_impl(
             for tc in tool_calls:
                 name, raw_args, tid = _parse_tool_call(tc)
                 if not name:
-                    result = json.dumps(
-                        {"status": "error", "message": "Missing tool name"}
-                    )
+                    result = json.dumps({"status": "error", "message": "Missing tool name"})
                     trace.append(_trace_entry(name, raw_args, result))
                 elif name == "python_delegate_domains":
                     result = _dispatch_delegate_tool_domains(
@@ -756,17 +556,9 @@ def _run_llm_chat_eval_impl(
                     )
                     trace.append(_trace_entry(name, raw_args, result))
                 else:
-                    result = _dispatch_world_tool(
-                        state, name, raw_args, backend=backend, verbose=verbose
-                    )
+                    result = _dispatch_world_tool(state, name, raw_args, backend=backend, verbose=verbose)
                     trace.append(_trace_entry(name, raw_args, result))
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tid,
-                        "content": result,
-                    }
-                )
+                messages.append({"role": "tool", "tool_call_id": tid, "content": result})
         else:
             if last_had_tools:
                 err = "max_tool_rounds exceeded"
@@ -818,24 +610,10 @@ def transcript_path(root: str, model: str, task_id: str) -> str:
     return os.path.join(root, _safe_name(model), f"{_safe_name(task_id or 'task')}.json")
 
 
-def write_transcript(
-    root: str, *, model: str, task_id: str, backend: str, capture: dict[str, Any],
-    final: str, usage: dict[str, int], error: str | None, trace: list[dict[str, Any]],
-) -> str:
+def write_transcript(root: str, *, model: str, task_id: str, backend: str, capture: dict[str, Any], final: str, usage: dict[str, int], error: str | None, trace: list[dict[str, Any]]) -> str:
     path = transcript_path(root, model, task_id)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    payload = {
-        "model": model,
-        "task_id": task_id,
-        "backend": backend,
-        "messages": capture.get("messages", []),
-        "rounds": capture.get("rounds", []),
-        "inner_runs": capture.get("inner_runs", []),
-        "trace": trace,
-        "usage": usage,
-        "error": error,
-        "final_document": final,
-    }
+    payload = {"model": model, "task_id": task_id, "backend": backend, "messages": capture.get("messages", []), "rounds": capture.get("rounds", []), "inner_runs": capture.get("inner_runs", []), "trace": trace, "usage": usage, "error": error, "final_document": final}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False, default=str)
     return path
@@ -849,11 +627,7 @@ def run_llm_chat_eval(**kwargs: Any) -> tuple[str, dict[str, int], str | None, l
     capture: dict[str, Any] = {}
     final, usage, err, trace = _run_llm_chat_eval_impl(_capture=capture, **kwargs)
     try:
-        write_transcript(
-            root, model=str(kwargs.get("model") or ""), task_id=str(kwargs.get("task_id") or ""),
-            backend=str(kwargs.get("backend") or "string"), capture=capture,
-            final=final, usage=usage, error=err, trace=trace,
-        )
+        write_transcript(root, model=str(kwargs.get("model") or ""), task_id=str(kwargs.get("task_id") or ""), backend=str(kwargs.get("backend") or "string"), capture=capture, final=final, usage=usage, error=err, trace=trace)
     except Exception as e:  # never fail an eval over a transcript write
         print(f"  Warning: transcript write failed: {e}", file=sys.stderr)
     return final, usage, err, trace

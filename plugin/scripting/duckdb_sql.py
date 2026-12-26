@@ -24,10 +24,7 @@ SQL_HELPER_NAMES = frozenset({"query_folder_sql", "query_sheet_sql"})
 SQL_RESULT_HELPERS = frozenset({"query_folder_sql", "query_sheet_sql", "run_sql"})
 SQL_RESULT_ERROR_CODES = frozenset({"READONLY_VIOLATION", "DUCKDB_SQL_ERROR", "DUCKDB_ERROR", "MISSING_SCOPED_DIR"})
 
-_DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
-    "query_folder_sql": {"files": ["data.csv"]},
-    "query_sheet_sql": {"data_range": "A1:F100"},
-}
+_DEFAULT_PARAMS: dict[str, dict[str, Any]] = {"query_folder_sql": {"files": ["data.csv"]}, "query_sheet_sql": {"data_range": "A1:F100"}}
 
 _HELPER_DESCRIPTIONS: dict[str, str] = {
     "query_folder_sql": "Run read-only SQL against CSV/TSV, Parquet, JSON/JSONL/NDJSON files (or .xlsx/.ods via LO) in the same folder as the saved document",
@@ -35,28 +32,16 @@ _HELPER_DESCRIPTIONS: dict[str, str] = {
 }
 
 
-_SQL_VENV_EXPORTS = frozenset(
-    {
-        "query_folder_sql",
-        "run_sql",
-        "session_duckdb",
-        "reset_session_duckdb",
-        "invalidate_session_tables",
-        "GuardedDuckDBConnection",
-        "SqlError",
-    }
-)
+_SQL_VENV_EXPORTS = frozenset({"query_folder_sql", "run_sql", "session_duckdb", "reset_session_duckdb", "invalidate_session_tables", "GuardedDuckDBConnection", "SqlError"})
 
 install_lazy_exports(globals(), "duckdb_sql", _SQL_VENV_EXPORTS)
 
 
 # --- Templates for Run Python Script (Calc) ---
 
+
 def _sql_row_cap_note() -> str:
-    return (
-        f"Results cap at {MAX_TABLE_ROWS} rows (MAX_TABLE_ROWS). truncated/warning/flags mean "
-        "the table is incomplete — add LIMIT or aggregate."
-    )
+    return f"Results cap at {MAX_TABLE_ROWS} rows (MAX_TABLE_ROWS). truncated/warning/flags mean the table is incomplete — add LIMIT or aggregate."
 
 
 def _template_body(helper: str, params: dict[str, Any]) -> str:
@@ -65,28 +50,11 @@ def _template_body(helper: str, params: dict[str, Any]) -> str:
     desc = _HELPER_DESCRIPTIONS[helper]
     if helper == "query_sheet_sql":
         how_to = "# Set the Data range in the toolbar (or select cells), then Run.\n"
-        call_args = (
-            '    None,  # folder not used for sheet\n'
-            '    "SELECT ... FROM data",\n'
-            '    None,\n'
-            '    {"data": data},  # provided by Run Python Script UI from data_range\n'
-        )
+        call_args = '    None,  # folder not used for sheet\n    "SELECT ... FROM data",\n    None,\n    {"data": data},  # provided by Run Python Script UI from data_range\n'
     else:
         how_to = "# Files must live beside the saved .ods/.xlsx. Edit the files list.\n"
-        call_args = (
-            "    None,  # the runner uses the saved document's folder\n"
-            '    "SELECT ... FROM \'yourfile.csv\'",\n'
-            f"    {params_json}.get('files', ['yourfile.csv']),\n"
-        )
-    return (
-        f"# {desc}\n"
-        f"# {note}\n"
-        f"{how_to}"
-        f"from writeragent.scripting.duckdb_sql import query_folder_sql\n\n"
-        f"result = query_folder_sql(\n"
-        f"{call_args}"
-        f")\n"
-    )
+        call_args = f"    None,  # the runner uses the saved document's folder\n    \"SELECT ... FROM 'yourfile.csv'\",\n    {params_json}.get('files', ['yourfile.csv']),\n"
+    return f"# {desc}\n# {note}\n{how_to}from writeragent.scripting.duckdb_sql import query_folder_sql\n\nresult = query_folder_sql(\n{call_args})\n"
 
 
 @deal.post(lambda result: isinstance(result, dict) and "query_folder_sql" in result and "query_sheet_sql" in result)
@@ -110,9 +78,4 @@ def is_sql_result(value: Any) -> bool:
     return is_status_helper_result(value, SQL_RESULT_HELPERS, SQL_RESULT_ERROR_CODES)
 
 
-insert_sql_result_into_calc = functools.partial(
-    insert_helper_result_into_calc,
-    domain_label="SQL",
-    default_helper="query_folder_sql",
-    failed_message="SQL query failed.",
-)
+insert_sql_result_into_calc = functools.partial(insert_helper_result_into_calc, domain_label="SQL", default_helper="query_folder_sql", failed_message="SQL query failed.")

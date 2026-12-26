@@ -45,19 +45,9 @@ from plugin.doc.text_helpers import (
 )
 from plugin.framework.constants import HTML_WRITER_FILTER
 from plugin.framework.errors import ToolExecutionError, best_effort, reraise_if_disposed, uno_read
-from plugin.framework.scratch_writer import (
-    close_scratch_document,
-    load_scratch_document,
-    new_blank_writer,
-)
+from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document, new_blank_writer
 from plugin.framework.uno_context import create_property_value, get_desktop, lo_version_below, supports_service
-from plugin.writer.math.math_mml_export import (
-    has_visible_non_math_text,
-    inject_exported_math_tex,
-    is_display_formula_paragraph,
-    portion_math_embed,
-    substitute_math_placeholders,
-)
+from plugin.writer.math.math_mml_export import has_visible_non_math_text, inject_exported_math_tex, is_display_formula_paragraph, portion_math_embed, substitute_math_placeholders
 from . import html_ruby
 from . import range_copy
 from . import xhtml_style_postprocess as xhtml_post
@@ -89,9 +79,7 @@ PAGE_NUMBER_NUMBERING_TYPE_NAMES: dict[int, str] = {
     64: "ARABIC_ZERO",
 }
 
-PAGE_NUMBER_NUMBERING_TYPE_VALS: dict[str, int] = {
-    name: val for val, name in PAGE_NUMBER_NUMBERING_TYPE_NAMES.items()
-}
+PAGE_NUMBER_NUMBERING_TYPE_VALS: dict[str, int] = {name: val for val, name in PAGE_NUMBER_NUMBERING_TYPE_NAMES.items()}
 
 
 def strip_html_boilerplate(html_string: str) -> str:
@@ -104,10 +92,7 @@ def strip_html_boilerplate(html_string: str) -> str:
     return html_string
 
 
-_DATA_URI_IMAGE_RE = re.compile(
-    r"data:image/[^\"'\s);>]+;base64,[A-Za-z0-9+/=\s]+",
-    re.IGNORECASE,
-)
+_DATA_URI_IMAGE_RE = re.compile(r"data:image/[^\"'\s);>]+;base64,[A-Za-z0-9+/=\s]+", re.IGNORECASE)
 # The XHTML filter rewrites a fragment such as ``#2.3.4.Title.|outline`` into
 # an HTML-safe id. The raw HyperLinkURL is put back on each exported anchor,
 # in the order the source portions were copied.
@@ -120,10 +105,7 @@ _FRAME_IMG_AHEAD = (
 # Skip footnote/endnote internal anchors by their id (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:3220-3228,
 # 3272-3285; xmloff names both footnotes and endnotes ftn<N>, xmloff/source/text/txtftne.cxx:138)
 # so cloned notes in scratch docs do not consume text hyperlink URLs while an ordinary link to #ftnN still participates.
-_ANCHOR_HREF_RE = re.compile(
-    r'(<a\b(?![^>]*\bid="(?:body_)?ftn\d+")[^>]*?\bhref=")([^"]*)(")' + _FRAME_IMG_AHEAD,
-    re.IGNORECASE,
-)
+_ANCHOR_HREF_RE = re.compile(r'(<a\b(?![^>]*\bid="(?:body_)?ftn\d+")[^>]*?\bhref=")([^"]*)(")' + _FRAME_IMG_AHEAD, re.IGNORECASE)
 
 
 def strip_embedded_image_data(html: str) -> str:
@@ -179,10 +161,7 @@ def _has_pending_deletion(doc: Any) -> bool:
     redlines = uno_read(doc.getRedlines, None)
     if redlines is None or not uno_read(redlines.hasElements, False):
         return False
-    return any(
-        uno_read(lambda: rl.getPropertyValue("RedlineType"), None) == "Delete"
-        for rl in iter_elements(redlines.createEnumeration())
-    )
+    return any(uno_read(lambda: rl.getPropertyValue("RedlineType"), None) == "Delete" for rl in iter_elements(redlines.createEnumeration()))
 
 
 def _store_with_hidden_deletions(doc: Any, file_url: str, props: tuple[Any, ...]) -> None:
@@ -209,13 +188,7 @@ def _store_with_hidden_deletions(doc: Any, file_url: str, props: tuple[Any, ...]
             doc.enableSetModified()
 
 
-def _read_filter_text(
-    doc: Any,
-    filter_name: str,
-    ext: str = ".html",
-    *,
-    filter_options: str | None = None,
-) -> str:
+def _read_filter_text(doc: Any, filter_name: str, ext: str = ".html", *, filter_options: str | None = None) -> str:
     with with_temp_buffer(ext=ext) as (path, file_url):
         props_list = [create_property_value("FilterName", filter_name)]
         if filter_options is not None:
@@ -248,16 +221,12 @@ def _store_flat_odf_showing_changes(model: Any, ctx: Any, file_url: str) -> None
     smgr = ctx.getServiceManager()
     writer = smgr.createInstanceWithContext("com.sun.star.xml.sax.Writer", ctx)
     # SAXWriter::endDocument closes the stream (sax/source/expatwrap/saxwriter.cxx).
-    writer.setOutputStream(
-        smgr.createInstanceWithContext("com.sun.star.ucb.SimpleFileAccess", ctx).openFileWrite(file_url)
-    )
+    writer.setOutputStream(smgr.createInstanceWithContext("com.sun.star.ucb.SimpleFileAccess", ctx).openFileWrite(file_url))
     info = smgr.createInstanceWithContext("com.sun.star.beans.PropertyBag", ctx)
     # Presence suppresses the switch; True sets the copy's ShowRedlineChanges view setting.
     info.addProperty("ShowChanges", 0, True)
     info.addProperty("BaseURI", 0, file_url)
-    exporter = smgr.createInstanceWithArgumentsAndContext(
-        "com.sun.star.comp.Writer.XMLOasisExporter", (writer, info), ctx
-    )
+    exporter = smgr.createInstanceWithArgumentsAndContext("com.sun.star.comp.Writer.XMLOasisExporter", (writer, info), ctx)
     exporter.setSourceDocument(model)
     was = model.disableSetModified()
     try:
@@ -305,32 +274,21 @@ class _hidden_copy_showing_changes:
         self._copy = copy
         return copy
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         copy = self._copy
         temp_buf = self._temp_buf
         self._copy = None
         self._temp_buf = None
         try:
             if copy is not None:
-                best_effort(
-                    lambda: close_scratch_document(copy),
-                    "_hidden_copy_showing_changes: close copy failed",
-                )
+                best_effort(lambda: close_scratch_document(copy), "_hidden_copy_showing_changes: close copy failed")
         finally:
             if temp_buf is not None:
                 temp_buf.__exit__(exc_type, exc, tb)
 
 
 # Mark every block tag from the legacy StarWriter export so even a single lifted <p> is refused on write-back.
-_FALLBACK_BLOCK_TAG_RE = re.compile(
-    r"<(p|h[1-6]|li|ol|ul|table|div|blockquote|pre)(?=[\s>/])(?![^>]*\bdata-lo-fallback\b)",
-    re.IGNORECASE,
-)
+_FALLBACK_BLOCK_TAG_RE = re.compile(r"<(p|h[1-6]|li|ol|ul|table|div|blockquote|pre)(?=[\s>/])(?![^>]*\bdata-lo-fallback\b)", re.IGNORECASE)
 
 # Match either the explicit marker or StarWriter-only signatures inside HTML start tags (e.g. if the marker was stripped
 # or from an older read; StarWriter adds -western/-cjk/-ctl script suffixes to classes, which the XHTML read never emits).
@@ -357,29 +315,18 @@ def _mark_legacy_fallback_html(html: str) -> str:
     return _FALLBACK_BLOCK_TAG_RE.sub(r'<\1 data-lo-fallback="1"', html)
 
 
-def _append_starwriter_fallback_warning(
-    walk_warnings: list[str] | None, *, deletions: bool = False
-) -> None:
+def _append_starwriter_fallback_warning(walk_warnings: list[str] | None, *, deletions: bool = False) -> None:
     if walk_warnings is None:
         return
-    warning = (
-        "This content came from the legacy HTML export: it has no style tokens and must not "
-        "be written back; use it to read, and edit with target='search' and plain text or "
-        "with content taken from smaller scope='range' reads."
-    )
+    warning = "This content came from the legacy HTML export: it has no style tokens and must not be written back; use it to read, and edit with target='search' and plain text or with content taken from smaller scope='range' reads."
     if deletions:
-        warning += (
-            " Pending tracked deletions are left out; a wholly deleted paragraph shows as "
-            "an empty one."
-        )
+        warning += " Pending tracked deletions are left out; a wholly deleted paragraph shows as an empty one."
     walk_warnings.append(warning)
 
 
 def _export_starwriter_html(doc: Any) -> str:
     # EmbedImages inlines graphics as data URLs instead of writing *_html_*.png sidecar files beside the temp HTML.
-    html = strip_html_boilerplate(
-        _read_filter_text(doc, HTML_WRITER_FILTER, filter_options="EmbedImages")
-    )
+    html = strip_html_boilerplate(_read_filter_text(doc, HTML_WRITER_FILTER, filter_options="EmbedImages"))
     return _mark_legacy_fallback_html(html)
 
 
@@ -420,15 +367,7 @@ def _collection_names(getter: Callable[[], Any]) -> tuple[str, ...]:
     return tuple(uno_read(lambda: coll.getElementNames(), ()))
 
 
-def _autostyle_maps(
-    doc: Any,
-    fodt: str | None = None,
-    *,
-    numbering_styles: tuple[str, ...] | None = None,
-    ambiguous_para_css: dict[str, set[str]] | None = None,
-    need_sections: bool = False,
-    need_space_runs: bool = False,
-) -> _AutostyleMaps:
+def _autostyle_maps(doc: Any, fodt: str | None = None, *, numbering_styles: tuple[str, ...] | None = None, ambiguous_para_css: dict[str, set[str]] | None = None, need_sections: bool = False, need_space_runs: bool = False) -> _AutostyleMaps:
     """Return an ``_AutostyleMaps`` from *doc*'s flat-ODF sidecar.
 
     Exports *doc* as flat ODF when *fodt* is None; otherwise parses *fodt*.
@@ -453,6 +392,7 @@ def _autostyle_maps(
 
     Both scopes report overrides: the range path copies the source paragraphs' direct formatting
     onto the temp document first (see paint_direct_formatting)."""
+
     def read_maps() -> _AutostyleMaps:
         sidecar = _read_filter_text(doc, FLAT_ODF_FILTER, ext=FODT_EXTENSION) if fodt is None else fodt
         parents, overrides = xhtml_post.parse_fodt_autostyles(sidecar)
@@ -467,11 +407,7 @@ def _autostyle_maps(
             list_restarts=xhtml_post.parse_fodt_list_restarts(sidecar),
             bookmark_ranges=xhtml_post.parse_fodt_bookmark_ranges(sidecar),
             sections=xhtml_post.parse_fodt_section_names(sidecar) if need_sections else [],
-            ambiguous_styles=(
-                xhtml_post.parse_fodt_ambiguous_para_styles(sidecar, ambiguous_para_css)
-                if ambiguous_para_css
-                else {}
-            ),
+            ambiguous_styles=(xhtml_post.parse_fodt_ambiguous_para_styles(sidecar, ambiguous_para_css) if ambiguous_para_css else {}),
             text_line_through=text_lt,
             text_no_line_through=text_no_lt,
             para_line_through=xhtml_post.parse_fodt_para_line_through(sidecar),
@@ -491,12 +427,7 @@ def _autostyle_maps(
 _COPY_PORTION_LIMIT = 50000
 
 
-def _visible_portions(
-    para: Any,
-    limit: int = _COPY_PORTION_LIMIT,
-    truncated_out: list[str] | None = None,
-    state: DeletionState | None = None,
-) -> Iterator[Any]:
+def _visible_portions(para: Any, limit: int = _COPY_PORTION_LIMIT, truncated_out: list[str] | None = None, state: DeletionState | None = None) -> Iterator[Any]:
     """Visible portions for offset paint. Same walk as the text helper.
 
     Aborts on portion enum / type failure so later runs are not painted at a
@@ -508,9 +439,7 @@ def _visible_portions(
     Char* runs without a signal.
     """
     hit: list[int] = []
-    yield from visible_portions(
-        para, abort_on_portion_error=True, limit=limit, truncated_out=hit, state=state
-    )
+    yield from visible_portions(para, abort_on_portion_error=True, limit=limit, truncated_out=hit, state=state)
     if hit:
         msg = walk_cap_warning("text portions", hit[0], limit)
         log.warning("%s", msg)
@@ -570,11 +499,7 @@ def _picture_urls(doc: Any) -> dict[str, str]:
     if not by_name:
         return {}
     id_map = xhtml_post.build_xhtml_id_map(names)
-    return {
-        key: by_name[matches[0]]
-        for key, matches in id_map.items()
-        if len(matches) == 1 and matches[0] in by_name
-    }
+    return {key: by_name[matches[0]] for key, matches in id_map.items() if len(matches) == 1 and matches[0] in by_name}
 
 
 def _picture_url(match: re.Match[str], picture_urls: dict[str, str]) -> str | None:
@@ -583,12 +508,7 @@ def _picture_url(match: re.Match[str], picture_urls: dict[str, str]) -> str | No
     return picture_urls.get(html_unescape(name)) if name else None
 
 
-def _restore_anchor_hrefs(
-    content: str,
-    urls: list[str],
-    anchor_re: re.Pattern[str],
-    picture_urls: dict[str, str],
-) -> str:
+def _restore_anchor_hrefs(content: str, urls: list[str], anchor_re: re.Pattern[str], picture_urls: dict[str, str]) -> str:
     """Write *urls* back onto exported anchors matching *anchor_re*. The filter does not keep ``|outline``."""
     if not content:
         return content
@@ -610,9 +530,7 @@ def _restore_anchor_hrefs(
 # only outline URLs, and only when the counts agree. A tracked deletion that splits
 # across a hyperlink leaves empty <a href="#a_"/> anchors in the split paragraphs;
 # requiring at least one char after #a_ skips them so the count guard still matches.
-_EXPORTED_OUTLINE_HREF_RE = re.compile(
-    r'(<a\b[^>]*?\bhref=")(#a_[^"]+)(")' + _FRAME_IMG_AHEAD, re.IGNORECASE
-)
+_EXPORTED_OUTLINE_HREF_RE = re.compile(r'(<a\b[^>]*?\bhref=")(#a_[^"]+)(")' + _FRAME_IMG_AHEAD, re.IGNORECASE)
 
 
 def _is_outline_url(url: str) -> bool:
@@ -622,15 +540,9 @@ def _is_outline_url(url: str) -> bool:
 def _put_outline_urls(content: str, urls: list[str], picture_urls: dict[str, str]) -> str:
     """Pure: write the outline URLs among *urls* onto exported #a_ anchors, in order; text unchanged on count mismatch."""
     outline_urls = [u for u in urls if _is_outline_url(u)]
-    anchor_count = sum(
-        1 for m in _EXPORTED_OUTLINE_HREF_RE.finditer(content) if _picture_url(m, picture_urls) is None
-    )
+    anchor_count = sum(1 for m in _EXPORTED_OUTLINE_HREF_RE.finditer(content) if _picture_url(m, picture_urls) is None)
     if anchor_count != len(outline_urls):
-        log.debug(
-            "_put_outline_urls: count mismatch (%d #a_ hrefs vs %d outline URLs); leaving text links unchanged",
-            anchor_count,
-            len(outline_urls),
-        )
+        log.debug("_put_outline_urls: count mismatch (%d #a_ hrefs vs %d outline URLs); leaving text links unchanged", anchor_count, len(outline_urls))
         outline_urls = []
     return _restore_anchor_hrefs(content, outline_urls, _EXPORTED_OUTLINE_HREF_RE, picture_urls)
 
@@ -687,10 +599,7 @@ def _element_overlaps(text: Any, element: Any, source: Any) -> bool:
     text, so a failure means the read cannot place the paragraph, and the
     range read raises instead of guessing.
     """
-    return (
-        _starts_before(text, element.getStart(), source.getEnd())
-        and _ends_after(text, element.getEnd(), source.getStart())
-    )
+    return _starts_before(text, element.getStart(), source.getEnd()) and _ends_after(text, element.getEnd(), source.getStart())
 
 
 class _TableStartRange(NamedTuple):
@@ -745,10 +654,7 @@ def _selection_cursor(model: Any, selection: Any | None = None) -> Any | None:
     text, start, end = found
 
     def select() -> Any:
-        if (
-            uno_read(lambda: text.createTextCursorByRange(start), None) is None
-            or uno_read(lambda: text.createTextCursorByRange(end), None) is None
-        ):
+        if uno_read(lambda: text.createTextCursorByRange(start), None) is None or uno_read(lambda: text.createTextCursorByRange(end), None) is None:
             return _table_start_range(model.getText(), start, end)
         cursor = text.createTextCursorByRange(start)
         cursor.gotoRange(end, True)
@@ -757,9 +663,7 @@ def _selection_cursor(model: Any, selection: Any | None = None) -> Any | None:
     return best_effort(select, "_selection_cursor failed")
 
 
-def _trim_to_source(
-    text: Any, element: Any, para_text: str, source: Any, opened: bool
-) -> tuple[int, int]:
+def _trim_to_source(text: Any, element: Any, para_text: str, source: Any, opened: bool) -> tuple[int, int]:
     """Visible-text window of *element* that lies inside *source*."""
     # getStart/getEnd and region comparisons run on ranges from the same text;
     # any failure raises to the outer handler so the slice does not guess.
@@ -789,19 +693,14 @@ _Window = Callable[[Any, str, "list[Any]", bool, "TrackedDeletions | None"], "tu
 
 def _selection_window(text: Any, source: Any) -> tuple[Callable[[Any], bool], _Window]:
     """Window filter and stop predicate for selection-range export."""
+
     def past_end(el: Any) -> bool:
         return starts_at_or_after(text, el.getStart(), source.getEnd())
 
-    def window(
-        el: Any, para_text: str, tables: list[Any], opened: bool, _deletions: TrackedDeletions | None
-    ) -> tuple[list[Any], tuple[int, int] | None]:
+    def window(el: Any, para_text: str, tables: list[Any], opened: bool, _deletions: TrackedDeletions | None) -> tuple[list[Any], tuple[int, int] | None]:
         # A table has no getStart; its anchor is a point inside its first cell.
         # >= at start is needed because _TableStartRange.getStart() can be the table's own anchor.
-        inside = [
-            t for t in tables
-            if _starts_before(text, t.getAnchor(), source.getEnd())
-            and starts_at_or_after(text, t.getAnchor(), source.getStart())
-        ]
+        inside = [t for t in tables if _starts_before(text, t.getAnchor(), source.getEnd()) and starts_at_or_after(text, t.getAnchor(), source.getStart())]
         if past_end(el) or not _element_overlaps(text, el, source):
             return inside, None
         return inside, _trim_to_source(text, el, para_text, source, opened)
@@ -820,9 +719,7 @@ def _offset_window(start: int, end: int) -> tuple[Callable[[Any], bool], _Window
     """
     pos = 0
 
-    def window(
-        el: Any, para_text: str, tables: list[Any], opened: bool, deletions: TrackedDeletions | None
-    ) -> tuple[list[Any], tuple[int, int] | None]:
+    def window(el: Any, para_text: str, tables: list[Any], opened: bool, deletions: TrackedDeletions | None) -> tuple[list[Any], tuple[int, int] | None]:
         nonlocal pos
         inside = []
         for table in tables:
@@ -841,18 +738,7 @@ def _offset_window(start: int, end: int) -> tuple[Callable[[Any], bool], _Window
     return (lambda _el: pos >= end), window
 
 
-def _copy_formula_runs(
-    para: Any,
-    portions: list[tuple[Any, str]],
-    trim_start: int,
-    trim_end: int,
-    temp_doc: Any,
-    temp_text: Any,
-    temp_cursor: Any,
-    math_records: list[tuple[str, str, bool]],
-    *,
-    allow_display: bool = True,
-) -> None:
+def _copy_formula_runs(para: Any, portions: list[tuple[Any, str]], trim_start: int, trim_end: int, temp_doc: Any, temp_text: Any, temp_cursor: Any, math_records: list[tuple[str, str, bool]], *, allow_display: bool = True) -> None:
     """Copy formula, graphic, and text runs into *temp_text*, recording placeholders."""
     display_block = allow_display and is_display_formula_paragraph(para, portions)
     cur_offset = 0
@@ -882,9 +768,7 @@ def _copy_formula_runs(
         range_copy.copy_text_run(p, temp_text, temp_cursor, slice_text)
 
 
-def _seek_offset(
-    model: Any, body: Any, start: int, deletions: TrackedDeletions
-) -> tuple[Any, int] | None:
+def _seek_offset(model: Any, body: Any, start: int, deletions: TrackedDeletions) -> tuple[Any, int] | None:
     """Paragraph start at or before visible offset *start*, and that paragraph's visible offset.
 
     Cursor steps are not visible characters (fields expand; dummy characters are dropped),
@@ -957,23 +841,8 @@ def _elements_between(text: Any, start: Any, end: Any) -> Iterator[Any]:
 
 
 def _copy_window_to_scratch(
-    model: Any,
-    temp_doc: Any,
-    elements: Iterable[Any],
-    deletions: TrackedDeletions,
-    state: DeletionState,
-    past_end: Callable[[Any], bool],
-    window: _Window,
-    walk_warnings: list[str] | None,
-) -> (
-    tuple[
-        list[Any],
-        list[tuple[str, str, bool]],
-        list[xhtml_post.ListParagraphMeta],
-        list[xhtml_post.HeadingLabel],
-    ]
-    | None
-):
+    model: Any, temp_doc: Any, elements: Iterable[Any], deletions: TrackedDeletions, state: DeletionState, past_end: Callable[[Any], bool], window: _Window, walk_warnings: list[str] | None
+) -> tuple[list[Any], list[tuple[str, str, bool]], list[xhtml_post.ListParagraphMeta], list[xhtml_post.HeadingLabel]] | None:
     """Copy *elements* matching *window* into *temp_doc*.
 
     *elements* and *state* come from the caller. A jump passes the paragraphs from the
@@ -1046,21 +915,9 @@ def _copy_window_to_scratch(
             # Range reads with include_images=False emit placeholders named after the clone;
             # keeping the source name (when unused in temp_doc) prevents a later write-back
             # (image_placeholders) from restoring a different picture of that name.
-            range_copy.copy_table(
-                model,
-                table,
-                temp_doc,
-                temp_text,
-                temp_cursor,
-                deletions,
-                math_records,
-                mark_struck=True,
-                scratch_batch=scratch_batch,
-            )
+            range_copy.copy_table(model, table, temp_doc, temp_text, temp_cursor, deletions, math_records, mark_struck=True, scratch_batch=scratch_batch)
             for para, table_state in iter_table_paragraphs(table):
-                copied_ruby.extend(
-                    html_ruby.ruby_spans_in_window(para, 0, len(para.getString()), table_state)
-                )
+                copied_ruby.extend(html_ruby.ruby_spans_in_window(para, 0, len(para.getString()), table_state))
             # range_copy._copy_cell_xtext sets OutlineLevel only on cell paragraphs without a list
             # rule, so any list-rule cell paragraph (numbered or unnumbered entry) exports as <p>
             # without an anchor, and the walk must skip it.
@@ -1093,9 +950,7 @@ def _copy_window_to_scratch(
         if merging:
             if prev_heading_idx is not None and para_text:
                 prev_h = copied_headings[prev_heading_idx]
-                copied_headings[prev_heading_idx] = xhtml_post.HeadingLabel(
-                    prev_h.level, prev_h.label, prev_h.text + para_text, prev_h.is_list
-                )
+                copied_headings[prev_heading_idx] = xhtml_post.HeadingLabel(prev_h.level, prev_h.label, prev_h.text + para_text, prev_h.is_list)
             src_style = None
         else:
             if need_break:
@@ -1126,46 +981,19 @@ def _copy_window_to_scratch(
                 base_range = _range_before_inserted_text(para_text)
             else:
                 temp_cursor.setString(para_text + xhtml_post.DELETED_MARK if struck else para_text)
-            range_copy.paint_direct_formatting(
-                el, portions, temp_text, trim_start, trim_end, src_style, base_range=base_range
-            )
+            range_copy.paint_direct_formatting(el, portions, temp_text, trim_start, trim_end, src_style, base_range=base_range)
             if not struck:
-                range_copy.clone_paragraph_bookmarks(
-                    el,
-                    temp_doc,
-                    temp_text,
-                    trim_start,
-                    trim_end,
-                    opened_in_delete=opened,
-                    open_bookmarks=open_bookmarks,
-                    base_range=base_range,
-                )
-            range_copy.clone_window_objects(
-                model,
-                el,
-                portions,
-                temp_doc,
-                temp_text,
-                trim_start,
-                trim_end,
-                deletions,
-                base_range=base_range,
-                scratch_batch=scratch_batch,
-            )
+                range_copy.clone_paragraph_bookmarks(el, temp_doc, temp_text, trim_start, trim_end, opened_in_delete=opened, open_bookmarks=open_bookmarks, base_range=base_range)
+            range_copy.clone_window_objects(model, el, portions, temp_doc, temp_text, trim_start, trim_end, deletions, base_range=base_range, scratch_batch=scratch_batch)
         else:
-            _copy_formula_runs(
-                el, portions, trim_start, trim_end, temp_doc, temp_text, temp_cursor, math_records,
-                allow_display=not merging,
-            )
+            _copy_formula_runs(el, portions, trim_start, trim_end, temp_doc, temp_text, temp_cursor, math_records, allow_display=not merging)
             if trim_start == 0:
                 range_copy.clone_graphics(el, temp_doc, temp_text, temp_cursor, deletions)
 
         # RubyText lives on the empty Ruby start mark, not the Text run, so
         # _COPIED_CHAR_PROPERTIES cannot recreate ruby on the temp doc.
         # Collect source spans and rewrite the exported HTML after XHTML.
-        copied_ruby.extend(
-            html_ruby.ruby_spans_in_window(el, trim_start, trim_end, DeletionState(opened))
-        )
+        copied_ruby.extend(html_ruby.ruby_spans_in_window(el, trim_start, trim_end, DeletionState(opened)))
         added_any = True
 
     if not added_any:
@@ -1223,14 +1051,7 @@ class _ListStyleLookup:
         return reported_style, reported_id
 
 
-def _copy_paragraph_list_state(
-    model: Any,
-    el: Any,
-    temp_doc: Any,
-    temp_cursor: Any,
-    list_lookup: _ListStyleLookup,
-    auto_scratch: dict[tuple[str, str], tuple[str, str]],
-) -> xhtml_post.ListParagraphMeta | None:
+def _copy_paragraph_list_state(model: Any, el: Any, temp_doc: Any, temp_cursor: Any, list_lookup: _ListStyleLookup, auto_scratch: dict[tuple[str, str], tuple[str, str]]) -> xhtml_post.ListParagraphMeta | None:
     """Copy *el*'s list numbering or suppression onto *temp_cursor* and return live metadata."""
     num_style = uno_read(lambda: el.getPropertyValue("NumberingStyleName"), "")
     if not range_copy.is_list_rule(num_style):
@@ -1238,18 +1059,10 @@ def _copy_paragraph_list_state(
         # heading style's Outline numbering) so the scratch FODT emits style:list-style-name=""
         # (sw/source/filter/xml/xmlfmte.cxx SwXMLAutoStylePoolP::exportStyleAttributes).
         if num_style == "" and uno_read(lambda: temp_cursor.getPropertyValue("NumberingStyleName"), ""):
-            best_effort(
-                lambda: temp_cursor.setPropertyValue("NumberingStyleName", ""),
-                "copy_list_state: suppress style numbering failed",
-            )
+            best_effort(lambda: temp_cursor.setPropertyValue("NumberingStyleName", ""), "copy_list_state: suppress style numbering failed")
         return None
 
-    list_id, level, is_number, is_restart, start_val = uno_read(
-        lambda: el.getPropertyValues(
-            ("ListId", "NumberingLevel", "NumberingIsNumber", "ParaIsNumberingRestart", "NumberingStartValue")
-        ),
-        ("", 0, True, False, -1),
-    )
+    list_id, level, is_number, is_restart, start_val = uno_read(lambda: el.getPropertyValues(("ListId", "NumberingLevel", "NumberingIsNumber", "ParaIsNumberingRestart", "NumberingStartValue")), ("", 0, True, False, -1))
     reported_style, reported_id = list_lookup.reported(num_style, list_id)
     level_int = int(level or 0)
     is_num_bool = bool(is_number)
@@ -1270,10 +1083,7 @@ def _copy_paragraph_list_state(
                 dest_rules = temp_doc.createInstance("com.sun.star.text.NumberingRules")
                 range_copy.copy_numbering_rules(el.getPropertyValue("NumberingRules"), dest_rules)
                 temp_cursor.setPropertyValue("NumberingRules", dest_rules)
-                scratch_num, scratch_lid = uno_read(
-                    lambda: temp_cursor.getPropertyValues(("NumberingStyleName", "ListId")),
-                    ("", ""),
-                )
+                scratch_num, scratch_lid = uno_read(lambda: temp_cursor.getPropertyValues(("NumberingStyleName", "ListId")), ("", ""))
                 auto_scratch[key] = (str(scratch_num or ""), str(scratch_lid or ""))
             else:
                 scratch_num, scratch_lid = cached
@@ -1326,20 +1136,11 @@ def _list_paragraph_ids(model: Any) -> list[xhtml_post.ListParagraphMeta]:
             state.end_paragraph(merged)
             if merged:
                 continue
-        num_style, list_id, level, is_number = el.getPropertyValues(
-            ("NumberingStyleName", "ListId", "NumberingLevel", "NumberingIsNumber")
-        )
+        num_style, list_id, level, is_number = el.getPropertyValues(("NumberingStyleName", "ListId", "NumberingLevel", "NumberingIsNumber"))
         if not range_copy.is_list_rule(num_style):
             continue
         reported_style, reported_id = lookup.reported(num_style, list_id)
-        result.append(
-            xhtml_post.ListParagraphMeta(
-                reported_style,
-                reported_id,
-                int(level or 0),
-                bool(is_number),
-            )
-        )
+        result.append(xhtml_post.ListParagraphMeta(reported_style, reported_id, int(level or 0), bool(is_number)))
     return result
 
 
@@ -1376,14 +1177,7 @@ def _outline_label(para: Any, *, include_list: bool = True) -> _OutlineLabel | N
     return _OutlineLabel(level, label, False)
 
 
-def _walk_table_headings(
-    model: Any,
-    table: Any,
-    deletions: TrackedDeletions,
-    out: list[xhtml_post.HeadingLabel],
-    *,
-    include_list: bool = True,
-) -> None:
+def _walk_table_headings(model: Any, table: Any, deletions: TrackedDeletions, out: list[xhtml_post.HeadingLabel], *, include_list: bool = True) -> None:
     """Append live ``HeadingLabel`` entries from *table*'s cells, skipping nested struck tables.
 
     When *include_list* is ``False``, skips every list-rule paragraph, numbered or not.
@@ -1395,14 +1189,7 @@ def _walk_table_headings(
             _walk_live_headings(model, cell, deletions, out, include_list=include_list)
 
 
-def _walk_live_headings(
-    model: Any,
-    text_obj: Any,
-    deletions: TrackedDeletions,
-    out: list[xhtml_post.HeadingLabel],
-    *,
-    include_list: bool = True,
-) -> None:
+def _walk_live_headings(model: Any, text_obj: Any, deletions: TrackedDeletions, out: list[xhtml_post.HeadingLabel], *, include_list: bool = True) -> None:
     """Append live ``HeadingLabel`` entries from *text_obj* in export order.
 
     When *include_list* is ``False``, skips every list-rule paragraph, numbered or not.
@@ -1451,6 +1238,7 @@ def _doc_has_tab(doc: Any) -> bool | None:
     ``common/body.xsl:69`` run, to guard headings, lists, spans, and bare-span ``tabHandling``.
     A read failure in this walk returns ``None`` so the caller keeps restoring tabs.
     """
+
     def _text_has_tab(text_obj: Any) -> bool:
         for para, _state in iter_xtext_paragraphs(text_obj, DeletionState()):
             if "\t" in para.getString():
@@ -1481,6 +1269,7 @@ def _doc_has_tab(doc: Any) -> bool | None:
 
 def _para_char_bg_kinds(doc: Any) -> list[tuple[bool, str]]:
     """Return ``(is_highlight, '#rrggbb')`` for body paragraphs with direct whole-para ``CharHighlight`` or ``CharBackColor``."""
+
     def _scan() -> list[tuple[bool, str]]:
         kinds: list[tuple[bool, str]] = []
         for el in iter_elements(doc.getText().createEnumeration()):
@@ -1505,16 +1294,7 @@ def _para_char_bg_kinds(doc: Any) -> list[tuple[bool, str]]:
     return uno_read(_scan, [])
 
 
-def _export_semantic(
-    doc: Any,
-    *,
-    read_ruby: bool,
-    fodt: str | None = None,
-    live_doc: Any = None,
-    name_doc: Any = None,
-    list_paragraphs: list[xhtml_post.ListParagraphMeta] | None = None,
-    headings: list[xhtml_post.HeadingLabel] | None = None,
-) -> tuple[str, bool | None]:
+def _export_semantic(doc: Any, *, read_ruby: bool, fodt: str | None = None, live_doc: Any = None, name_doc: Any = None, list_paragraphs: list[xhtml_post.ListParagraphMeta] | None = None, headings: list[xhtml_post.HeadingLabel] | None = None) -> tuple[str, bool | None]:
     """Export *doc* as XHTML and convert to semantic HTML using flat-ODF autostyles.
 
     The sidecar is a second full export unless the caller already has *fodt*. It
@@ -1545,31 +1325,14 @@ def _export_semantic(
     numbering_styles = _collection_names(lambda: source.getStyleFamilies().getByName("NumberingStyles"))
     section_names = _collection_names(lambda: source.getTextSections())
     bookmark_names = _collection_names(lambda: source.getBookmarks())
-    ambiguous_para_css = (
-        xhtml_post.ambiguous_css_style_odf_names(paragraph_styles) if paragraph_styles else {}
-    )
+    ambiguous_para_css = xhtml_post.ambiguous_css_style_odf_names(paragraph_styles) if paragraph_styles else {}
     section_collision = bool(section_names) and xhtml_post.has_xhtml_id_collision(section_names)
     may_have_tabs = ("\xa0 " * 4) in xhtml
     # Named list styles, list-restart markers, range bookmark ends, and strikethrough text styles
     # live only in the flat-ODF sidecar (odf2xhtml strips style:list-style-name,
     # text:continue-numbering, text:bookmark-end, and style:text-line-through-style).
-    if (
-        read_ruby
-        or xhtml_post.xhtml_has_paragraph_autostyle(xhtml)
-        or xhtml_post.xhtml_has_text_autostyle(xhtml)
-        or has_lists
-        or xhtml_post.xhtml_has_user_bookmark(xhtml)
-        or ambiguous_para_css
-        or section_collision
-    ):
-        maps = _autostyle_maps(
-            doc,
-            fodt,
-            numbering_styles=numbering_styles or None,
-            ambiguous_para_css=ambiguous_para_css or None,
-            need_sections=section_collision,
-            need_space_runs=may_have_tabs,
-        )
+    if read_ruby or xhtml_post.xhtml_has_paragraph_autostyle(xhtml) or xhtml_post.xhtml_has_text_autostyle(xhtml) or has_lists or xhtml_post.xhtml_has_user_bookmark(xhtml) or ambiguous_para_css or section_collision:
+        maps = _autostyle_maps(doc, fodt, numbering_styles=numbering_styles or None, ambiguous_para_css=ambiguous_para_css or None, need_sections=section_collision, need_space_runs=may_have_tabs)
     else:
         maps = _AutostyleMaps()
     has_tabs = maps.has_tabs
@@ -1580,11 +1343,7 @@ def _export_semantic(
     # _export_full may pass a scratch copy reloaded from flat-ODF, where CharHighlight was
     # imported as CharBackColor (MID_FLAG_NO_PROPERTY_IMPORT); live_doc still holds CharHighlight.
     # Range reads pass live_doc=None and doc=temp_doc, which copies CharHighlight directly via UNO.
-    char_bg_kinds = (
-        _para_char_bg_kinds(live_doc if live_doc is not None else doc)
-        if any("char-background:" in css for css in maps.overrides.values())
-        else None
-    )
+    char_bg_kinds = _para_char_bg_kinds(live_doc if live_doc is not None else doc) if any("char-background:" in css for css in maps.overrides.values()) else None
     return (
         xhtml_post.xhtml_to_semantic_html(
             xhtml,
@@ -1616,17 +1375,7 @@ def _export_semantic(
     )
 
 
-def _range_to_content_via_temp_doc(
-    model: Any,
-    ctx: Any,
-    start: int,
-    end: int,
-    max_chars: int | None,
-    *,
-    include_images: bool = False,
-    walk_warnings: list[str] | None = None,
-    source_range: Any = None,
-) -> str:
+def _range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, max_chars: int | None, *, include_images: bool = False, walk_warnings: list[str] | None = None, source_range: Any = None) -> str:
     """Export a character range, or *source_range* itself, via a hidden temp document.
 
     *source_range* is the selection. It is copied from that cursor's text, not
@@ -1640,9 +1389,7 @@ def _range_to_content_via_temp_doc(
         if not temp_doc:
             # Missing scratch Writer raises ToolExecutionError instead of returning
             # empty content with status ok.
-            raise ToolExecutionError(
-                "Could not read that part of the document (no scratch document)."
-            )
+            raise ToolExecutionError("Could not read that part of the document (no scratch document).")
 
         text = source_range.getText() if source_range is not None else model.getText()
         deletions = TrackedDeletions(model)
@@ -1666,21 +1413,13 @@ def _range_to_content_via_temp_doc(
         state = DeletionState() if elements is not None else deletions.state_at(text)
         if elements is None:
             elements = iter_elements(text.createEnumeration())
-        copied = _copy_window_to_scratch(
-            model, temp_doc, elements, deletions, state, past_end, window, walk_warnings,
-        )
+        copied = _copy_window_to_scratch(model, temp_doc, elements, deletions, state, past_end, window, walk_warnings)
         if copied is None:
             return ""
         copied_ruby, math_records, copied_list_meta, copied_headings = copied
 
         try:
-            content, _unused_ruby = _export_semantic(
-                temp_doc,
-                read_ruby=False,
-                name_doc=model,
-                list_paragraphs=copied_list_meta or None,
-                headings=copied_headings,
-            )
+            content, _unused_ruby = _export_semantic(temp_doc, read_ruby=False, name_doc=model, list_paragraphs=copied_list_meta or None, headings=copied_headings)
         except Exception as e:
             # A closed document must not start a second export.
             reraise_if_disposed(e)
@@ -1688,9 +1427,7 @@ def _range_to_content_via_temp_doc(
             # Degraded path: strips the mark and leaves a blank paragraph rather than omitting it.
             content = _export_starwriter_html(temp_doc).replace(xhtml_post.DELETED_MARK, "")
             _append_starwriter_fallback_warning(walk_warnings)
-        content = _restore_anchor_hrefs(
-            content, _body_hyperlink_urls(temp_doc), _ANCHOR_HREF_RE, _picture_urls(temp_doc)
-        )
+        content = _restore_anchor_hrefs(content, _body_hyperlink_urls(temp_doc), _ANCHOR_HREF_RE, _picture_urls(temp_doc))
         content = _apply_image_export_options(content, include_images=include_images)
         content = substitute_math_placeholders(content, math_records, ctx)
         content = html_ruby.inject_ruby_into_html(content, copied_ruby)
@@ -1714,9 +1451,7 @@ def _range_to_content_via_temp_doc(
             range_copy.release_scratch_style_holds(temp_doc)
 
 
-def _export_full(
-    model: Any, ctx: Any, deletions: bool, live_doc: Any = None, name_doc: Any = None
-) -> tuple[str, bool | None]:
+def _export_full(model: Any, ctx: Any, deletions: bool, live_doc: Any = None, name_doc: Any = None) -> tuple[str, bool | None]:
     """Export the full document via XHTML, simplifying drawings and expanding deletions/hidden sections first.
 
     ``SwXMLExport::exportDoc`` hides deletions by joining paragraphs across a
@@ -1737,10 +1472,7 @@ def _export_full(
         # Judged on this document, not on the split copy below: the split copy's
         # struck cells hold marker text, so there they read as live.
         tables = model.getTextTables()
-        struck = [
-            name for name in tables.getElementNames()
-            if range_copy.table_is_struck(model, tables.getByName(name), DeletionState())
-        ]
+        struck = [name for name in tables.getElementNames() if range_copy.table_is_struck(model, tables.getByName(name), DeletionState())]
     fodt = _read_filter_text(model, FLAT_ODF_FILTER, ext=FODT_EXTENSION)
     # simplify_drawings must run before expand_tracked_deletions: any draw: tag marks a
     # paragraph live, so a struck paragraph holding only an empty shape would lose its style token.
@@ -1816,6 +1548,7 @@ def document_to_content(
     Returns:
         Content string.
     """
+
     def finish(content: str, ruby_flag: bool | None, why: str) -> str:
         content = _apply_image_export_options(content, include_images=include_images)
         content = inject_exported_math_tex(model, ctx, content)
@@ -1841,28 +1574,20 @@ def document_to_content(
             # own. CharacterCount is not the document_length space, so clamping to it would cut a
             # read at the end short, and measuring the real length here would walk the whole body
             # a second time per range read.
-        return _range_to_content_via_temp_doc(
-            model, ctx, start, end, max_chars,
-            include_images=include_images, walk_warnings=walk_warnings,
-            source_range=source,
-        )
+        return _range_to_content_via_temp_doc(model, ctx, start, end, max_chars, include_images=include_images, walk_warnings=walk_warnings, source_range=source)
 
     # scope == "full" — preferred: XHTML (+ flat-ODF parent map) -> semantic data-lo-style.
     # A document with pending deletions is read from a hidden copy, because storing
     # the live document would rename bookmarks in struck text and restyle a struck paragraph.
     deletions = bool(TrackedDeletions(model))
-    with (_hidden_copy_showing_changes(model, ctx) if deletions else nullcontext(model)) as source:
+    with _hidden_copy_showing_changes(model, ctx) if deletions else nullcontext(model) as source:
         xhtml_error: Exception | None = None
         try:
             content, fodt_has_ruby = _export_full(source, ctx, deletions, model, name_doc=name_doc)
             content = _restore_outline_hrefs(model, content)
             # Before truncation, so a capped read still carries attributes on the spans it keeps.
             # The walk uses the live model: TrackedDeletions skips struck fields the export hides.
-            content = (
-                _inject_header_field_attributes(content, fields)
-                if fields is not None
-                else _with_field_attributes(content, model, model.getText())
-            )
+            content = _inject_header_field_attributes(content, fields) if fields is not None else _with_field_attributes(content, model, model.getText())
             return finish(content, fodt_has_ruby, "the XHTML export came back empty")
         except Exception as e:
             # A closed document must not start a second export.
@@ -1884,9 +1609,7 @@ def document_to_content(
             # answer status ok with empty content, and neither the agent nor the
             # log reader could tell why. Raise a tool error that names both
             # reasons (a full /tmp, a filter error, ...).
-            raise ToolExecutionError(
-                "Could not read the document: the XHTML export failed (%s) and the HTML export "
-                "failed too (%s)." % (_reason(xhtml_error), _reason(e))) from e
+            raise ToolExecutionError("Could not read the document: the XHTML export failed (%s) and the HTML export failed too (%s)." % (_reason(xhtml_error), _reason(e))) from e
 
 
 def _reason(error: Exception) -> str:
@@ -1911,28 +1634,13 @@ def _raise_if_empty_export(model: Any, content: str, why: str) -> None:
         raise ToolExecutionError(why)
 
 
-_PAGE_NUMBER_SUBTYPE_NAMES: dict[int, str] = {
-    0: "PREV",
-    1: "CURRENT",
-    2: "NEXT",
-}
+_PAGE_NUMBER_SUBTYPE_NAMES: dict[int, str] = {0: "PREV", 1: "CURRENT", 2: "NEXT"}
 _PAGE_NUMBER_SUBTYPE_VALS: dict[str, int] = {name: val for val, name in _PAGE_NUMBER_SUBTYPE_NAMES.items()}
 
-FILE_FORMAT_NAMES: dict[int, str] = {
-    0: "FULL",
-    1: "PATH",
-    2: "NAME",
-    3: "NAME_AND_EXT",
-}
+FILE_FORMAT_NAMES: dict[int, str] = {0: "FULL", 1: "PATH", 2: "NAME", 3: "NAME_AND_EXT"}
 FILE_FORMAT_VALS: dict[str, int] = {name: val for val, name in FILE_FORMAT_NAMES.items()}
 
-CHAPTER_FORMAT_NAMES: dict[int, str] = {
-    0: "NAME",
-    1: "NUMBER",
-    2: "NAME_NUMBER",
-    3: "NO_PREFIX_SUFFIX",
-    4: "DIGIT",
-}
+CHAPTER_FORMAT_NAMES: dict[int, str] = {0: "NAME", 1: "NUMBER", 2: "NAME_NUMBER", 3: "NO_PREFIX_SUFFIX", 4: "DIGIT"}
 CHAPTER_FORMAT_VALS: dict[str, int] = {name: val for val, name in CHAPTER_FORMAT_NAMES.items()}
 
 UNO_DATETIME_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})")
@@ -1960,108 +1668,35 @@ class HeaderFieldSpec(NamedTuple):
     fixed_flag: tuple[str, bool] | None = None
 
 
-_NUMBERING_TYPE_SPEC = FieldPropSpec(
-    "NumberingType", "data-numbering-type", "numbering_type", "enum_int",
-    default="ARABIC", always_set=True,
-    names=PAGE_NUMBER_NUMBERING_TYPE_NAMES, vals=PAGE_NUMBER_NUMBERING_TYPE_VALS,
-    label="field NumberingType",
-)
-_PAGE_SUBTYPE_SPEC = FieldPropSpec(
-    "SubType", "data-subtype", "subtype", "page_subtype",
-    default="CURRENT", always_set=True,
-    names=_PAGE_NUMBER_SUBTYPE_NAMES, vals=_PAGE_NUMBER_SUBTYPE_VALS,
-    label="PageNumber SubType",
-)
+_NUMBERING_TYPE_SPEC = FieldPropSpec("NumberingType", "data-numbering-type", "numbering_type", "enum_int", default="ARABIC", always_set=True, names=PAGE_NUMBER_NUMBERING_TYPE_NAMES, vals=PAGE_NUMBER_NUMBERING_TYPE_VALS, label="field NumberingType")
+_PAGE_SUBTYPE_SPEC = FieldPropSpec("SubType", "data-subtype", "subtype", "page_subtype", default="CURRENT", always_set=True, names=_PAGE_NUMBER_SUBTYPE_NAMES, vals=_PAGE_NUMBER_SUBTYPE_VALS, label="PageNumber SubType")
 _PAGE_OFFSET_SPEC = FieldPropSpec("Offset", "data-offset", "offset", "int", default=0, always_set=True)
-_FILE_FORMAT_SPEC = FieldPropSpec(
-    "FileFormat", "data-file-format", "file_format", "enum_int",
-    default="FULL", names=FILE_FORMAT_NAMES, vals=FILE_FORMAT_VALS,
-    label="FileName FileFormat",
-)
-_CHAPTER_FORMAT_SPEC = FieldPropSpec(
-    "ChapterFormat", "data-chapter-format", "chapter_format", "enum_int",
-    default="NAME", names=CHAPTER_FORMAT_NAMES, vals=CHAPTER_FORMAT_VALS,
-    label="Chapter ChapterFormat",
-)
+_FILE_FORMAT_SPEC = FieldPropSpec("FileFormat", "data-file-format", "file_format", "enum_int", default="FULL", names=FILE_FORMAT_NAMES, vals=FILE_FORMAT_VALS, label="FileName FileFormat")
+_CHAPTER_FORMAT_SPEC = FieldPropSpec("ChapterFormat", "data-chapter-format", "chapter_format", "enum_int", default="NAME", names=CHAPTER_FORMAT_NAMES, vals=CHAPTER_FORMAT_VALS, label="Chapter ChapterFormat")
 _CHAPTER_LEVEL_SPEC = FieldPropSpec("Level", "data-level", "level", "level", default=0)
 _NUMBER_FORMAT_SPEC = FieldPropSpec("NumberFormat", "data-number-format", "number_format", "number_format", default="")
 _FIXED_PRESENTATION_SPEC = FieldPropSpec("CurrentPresentation", "data-content", "content", "fixed_text")
 
 HEADER_FIELD_SPECS: dict[str, HeaderFieldSpec] = {
-    "page-number": HeaderFieldSpec(
-        "com.sun.star.text.textfield.PageNumber",
-        (_PAGE_SUBTYPE_SPEC, _PAGE_OFFSET_SPEC, _NUMBERING_TYPE_SPEC),
-    ),
-    "page-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.PageCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "word-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.WordCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "character-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.CharacterCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "paragraph-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.ParagraphCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "table-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.TableCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "image-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.GraphicObjectCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "object-count": HeaderFieldSpec(
-        "com.sun.star.text.textfield.EmbeddedObjectCount",
-        (_NUMBERING_TYPE_SPEC,),
-    ),
-    "file-name": HeaderFieldSpec(
-        "com.sun.star.text.textfield.FileName",
-        (_FILE_FORMAT_SPEC, _FIXED_PRESENTATION_SPEC),
-    ),
-    "date": HeaderFieldSpec(
-        "com.sun.star.text.textfield.DateTime",
-        (FieldPropSpec("DateTimeValue", "data-datetime", "datetime", "fixed_datetime"), _NUMBER_FORMAT_SPEC),
-        fixed_flag=("IsDate", True),
-    ),
-    "time": HeaderFieldSpec(
-        "com.sun.star.text.textfield.DateTime",
-        (FieldPropSpec("DateTimeValue", "data-datetime", "datetime", "fixed_datetime"), _NUMBER_FORMAT_SPEC),
-        fixed_flag=("IsDate", False),
-    ),
-    "author-name": HeaderFieldSpec(
-        "com.sun.star.text.textfield.Author",
-        (FieldPropSpec("Content", "data-content", "content", "fixed_text"),),
-        fixed_flag=("FullName", True),
-    ),
-    "author-initials": HeaderFieldSpec(
-        "com.sun.star.text.textfield.Author",
-        (FieldPropSpec("Content", "data-content", "content", "fixed_text"),),
-        fixed_flag=("FullName", False),
-    ),
-    "chapter": HeaderFieldSpec(
-        "com.sun.star.text.textfield.Chapter",
-        (_CHAPTER_FORMAT_SPEC, _CHAPTER_LEVEL_SPEC),
-    ),
-    "title": HeaderFieldSpec(
-        "com.sun.star.text.textfield.docinfo.Title",
-        (_FIXED_PRESENTATION_SPEC,),
-    ),
-    "subject": HeaderFieldSpec(
-        "com.sun.star.text.textfield.docinfo.Subject",
-        (_FIXED_PRESENTATION_SPEC,),
-    ),
+    "page-number": HeaderFieldSpec("com.sun.star.text.textfield.PageNumber", (_PAGE_SUBTYPE_SPEC, _PAGE_OFFSET_SPEC, _NUMBERING_TYPE_SPEC)),
+    "page-count": HeaderFieldSpec("com.sun.star.text.textfield.PageCount", (_NUMBERING_TYPE_SPEC,)),
+    "word-count": HeaderFieldSpec("com.sun.star.text.textfield.WordCount", (_NUMBERING_TYPE_SPEC,)),
+    "character-count": HeaderFieldSpec("com.sun.star.text.textfield.CharacterCount", (_NUMBERING_TYPE_SPEC,)),
+    "paragraph-count": HeaderFieldSpec("com.sun.star.text.textfield.ParagraphCount", (_NUMBERING_TYPE_SPEC,)),
+    "table-count": HeaderFieldSpec("com.sun.star.text.textfield.TableCount", (_NUMBERING_TYPE_SPEC,)),
+    "image-count": HeaderFieldSpec("com.sun.star.text.textfield.GraphicObjectCount", (_NUMBERING_TYPE_SPEC,)),
+    "object-count": HeaderFieldSpec("com.sun.star.text.textfield.EmbeddedObjectCount", (_NUMBERING_TYPE_SPEC,)),
+    "file-name": HeaderFieldSpec("com.sun.star.text.textfield.FileName", (_FILE_FORMAT_SPEC, _FIXED_PRESENTATION_SPEC)),
+    "date": HeaderFieldSpec("com.sun.star.text.textfield.DateTime", (FieldPropSpec("DateTimeValue", "data-datetime", "datetime", "fixed_datetime"), _NUMBER_FORMAT_SPEC), fixed_flag=("IsDate", True)),
+    "time": HeaderFieldSpec("com.sun.star.text.textfield.DateTime", (FieldPropSpec("DateTimeValue", "data-datetime", "datetime", "fixed_datetime"), _NUMBER_FORMAT_SPEC), fixed_flag=("IsDate", False)),
+    "author-name": HeaderFieldSpec("com.sun.star.text.textfield.Author", (FieldPropSpec("Content", "data-content", "content", "fixed_text"),), fixed_flag=("FullName", True)),
+    "author-initials": HeaderFieldSpec("com.sun.star.text.textfield.Author", (FieldPropSpec("Content", "data-content", "content", "fixed_text"),), fixed_flag=("FullName", False)),
+    "chapter": HeaderFieldSpec("com.sun.star.text.textfield.Chapter", (_CHAPTER_FORMAT_SPEC, _CHAPTER_LEVEL_SPEC)),
+    "title": HeaderFieldSpec("com.sun.star.text.textfield.docinfo.Title", (_FIXED_PRESENTATION_SPEC,)),
+    "subject": HeaderFieldSpec("com.sun.star.text.textfield.docinfo.Subject", (_FIXED_PRESENTATION_SPEC,)),
 }
 
-_HEADER_FIELD_SPAN_RE = re.compile(
-    r'<span\b(?=[^>]*\btitle=["\'](%s)["\'])[^>]*>' % "|".join(HEADER_FIELD_SPECS),
-    re.IGNORECASE,
-)
+_HEADER_FIELD_SPAN_RE = re.compile(r'<span\b(?=[^>]*\btitle=["\'](%s)["\'])[^>]*>' % "|".join(HEADER_FIELD_SPECS), re.IGNORECASE)
 
 
 def _enum_token(value: Any, names_by_value: dict[int, str], valid_names: Any, default: str, label: str) -> str:
@@ -2200,10 +1835,7 @@ def _inject_header_field_attributes(content: str, fields: list[dict[str, Any]]) 
     field_titles = [f["title"] for f in fields]
     if span_titles != field_titles:
         # A mismatch means this read's fields lose their properties on write-back.
-        log.warning(
-            "Field attribute injection skipped: extracted field titles %s, exported spans %s.",
-            field_titles, span_titles,
-        )
+        log.warning("Field attribute injection skipped: extracted field titles %s, exported spans %s.", field_titles, span_titles)
         return content
     out: list[str] = []
     last_end = 0
@@ -2234,7 +1866,7 @@ def _inject_header_field_attributes(content: str, fields: list[dict[str, Any]]) 
                     attrs += f' {spec.attr}="{name}"'
             elif val != spec.default:
                 attrs += f' {spec.attr}="{html_escape(str(val), quote=True)}"'
-        out.append(content[last_end:match.start()])
+        out.append(content[last_end : match.start()])
         out.append(xhtml_post.inject_attr(match.group(0), attrs) if attrs else match.group(0))
         last_end = match.end()
     out.append(content[last_end:])
@@ -2257,14 +1889,7 @@ def _with_field_attributes(content: str, model: Any, text_obj: Any) -> str:
     return _inject_header_field_attributes(content, extract_header_fields(model, text_obj))
 
 
-def xtext_to_content(
-    text_obj: Any,
-    model: Any,
-    ctx: Any,
-    *,
-    include_images: bool = True,
-    max_chars: int | None = None,
-) -> str:
+def xtext_to_content(text_obj: Any, model: Any, ctx: Any, *, include_images: bool = True, max_chars: int | None = None) -> str:
     """Export an ``XText`` (header, footer, body, cell) via ``document_to_content``.
 
     Full-document XHTML omits page-style headers/footers, so the region is
@@ -2277,23 +1902,13 @@ def xtext_to_content(
     if not temp_doc:
         # Missing scratch Writer raises ToolExecutionError instead of reporting
         # ok with empty header/footer text.
-        raise ToolExecutionError(
-            "Could not read the document: no scratch document."
-        )
+        raise ToolExecutionError("Could not read the document: no scratch document.")
     try:
         math_records: list[tuple[str, str, bool]] = []
         range_copy.copy_xtext_into_doc(model, text_obj, temp_doc, math_records=math_records)
         # Live properties, not a walk of the scratch copy: the copy drops a DateTime
         # NumberFormat, and a second inject here would write the attributes twice.
-        content = document_to_content(
-            temp_doc,
-            ctx,
-            max_chars=max_chars,
-            scope="full",
-            include_images=include_images,
-            name_doc=model,
-            fields=extracted_fields,
-        )
+        content = document_to_content(temp_doc, ctx, max_chars=max_chars, scope="full", include_images=include_images, name_doc=model, fields=extracted_fields)
         content = substitute_math_placeholders(content, math_records, ctx)
         return content
     finally:

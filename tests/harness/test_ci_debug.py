@@ -23,9 +23,7 @@ def _reset_ci_debug_handle():
     ci_debug.cancel_stderr_hang_dump()
 
 
-def test_ci_debug_trail_flushes_start_and_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_ci_debug_trail_flushes_start_and_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WRITERAGENT_CI_DEBUG", "1")
     monkeypatch.setenv("WRITERAGENT_CI_DEBUG_DIR", str(tmp_path))
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw3")

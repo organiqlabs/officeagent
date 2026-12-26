@@ -17,14 +17,7 @@ from functools import partial
 import logging
 from typing import Any, Callable
 
-from plugin.chatbot.dialogs import (
-    ModelessWindowClosingListener,
-    close_modeless_dialog,
-    get_checkbox_state,
-    load_writeragent_dialog,
-    msgbox,
-    set_control_enabled,
-)
+from plugin.chatbot.dialogs import ModelessWindowClosingListener, close_modeless_dialog, get_checkbox_state, load_writeragent_dialog, msgbox, set_control_enabled
 from plugin.framework.doc_type import is_writer
 from plugin.framework.errors import DocumentDisposedError
 from plugin.framework.i18n import _
@@ -35,22 +28,11 @@ from plugin.framework.worker_pool import run_in_background
 from plugin.scripting.client import run_text_analytics
 from plugin.scripting.helper_registry import is_text_diagnostics
 from plugin.scripting.text_analytics import text_analytics_report_html
-from plugin.writer.text_analytics_egress import (
-    get_doc_language,
-    insert_text_analytics_result_into_doc,
-    resolve_text_analytics_document_inputs,
-)
+from plugin.writer.text_analytics_egress import get_doc_language, insert_text_analytics_result_into_doc, resolve_text_analytics_document_inputs
 
 log = logging.getLogger(__name__)
 
-_COMPUTE_BUTTONS: tuple[tuple[str, str], ...] = (
-    ("BtnRead", "readability"),
-    ("BtnEntities", "entities"),
-    ("BtnPhrases", "key_phrases"),
-    ("BtnTopics", "topics"),
-    ("BtnSentiment", "sentiment"),
-    ("BtnCheck", "diagnostics"),
-)
+_COMPUTE_BUTTONS: tuple[tuple[str, str], ...] = (("BtnRead", "readability"), ("BtnEntities", "entities"), ("BtnPhrases", "key_phrases"), ("BtnTopics", "topics"), ("BtnSentiment", "sentiment"), ("BtnCheck", "diagnostics"))
 
 _BUSY_CONTROL_IDS: tuple[str, ...] = tuple(row[0] for row in _COMPUTE_BUTTONS) + ("BtnInsert",)
 
@@ -126,10 +108,7 @@ class TextAnalyticsDialog:
     def _wire(self) -> None:
         assert self._dlg is not None
         extra = (("BtnInsert", self._insert_report), ("BtnClose", self.close))
-        compute = (
-            (btn_id, partial(self._on_compute, helper))
-            for btn_id, helper in _COMPUTE_BUTTONS
-        )
+        compute = ((btn_id, partial(self._on_compute, helper)) for btn_id, helper in _COMPUTE_BUTTONS)
         buttons: tuple[tuple[str, Callable[[], None]], ...] = (*compute, *extra)
         for control_id, handler in buttons:
             self._dlg.getControl(control_id).addActionListener(CallbackListener(handler))
@@ -217,11 +196,7 @@ class TextAnalyticsDialog:
             else:
                 total_len = len(text.strip()) if isinstance(text, str) else 0
             if total_len < 20:
-                res_ctrl.getModel().Text = (
-                    _("Nothing is selected.")
-                    if scope == "selection" and total_len == 0
-                    else _("Not enough text in the chosen scope.")
-                )
+                res_ctrl.getModel().Text = _("Nothing is selected.") if scope == "selection" and total_len == 0 else _("Not enough text in the chosen scope.")
                 return
 
             self._source_uid = get_runtime_uid(doc)
@@ -234,12 +209,7 @@ class TextAnalyticsDialog:
             res: dict[str, Any] | None = None
             err: Exception | None = None
             try:
-                res = run_text_analytics(
-                    ctx,
-                    spec={"helper": helper},
-                    text=text,
-                    context=context,
-                )
+                res = run_text_analytics(ctx, spec={"helper": helper}, text=text, context=context)
             except Exception as e:
                 log.exception("Text analytics worker call failed")
                 err = e
@@ -263,12 +233,7 @@ class TextAnalyticsDialog:
             log.exception("Failed to schedule text analytics background worker")
             self._apply_compute_result(helper, None, e)
 
-    def _apply_compute_result(
-        self,
-        helper: str,
-        result: dict[str, Any] | None,
-        error: Exception | None,
-    ) -> None:
+    def _apply_compute_result(self, helper: str, result: dict[str, Any] | None, error: Exception | None) -> None:
         self._set_busy(False)
         if self._closed or self._dlg is None:
             return
@@ -284,11 +249,7 @@ class TextAnalyticsDialog:
                 # (including "Python worker failed: timed out after …") shows only Error: plus the
                 # exception text.
                 if any(marker in str(error) for marker in ("No module named", "ModuleNotFoundError", "ImportError")):
-                    text = _(
-                        "Error: %s\n\nRequired packages may be missing in your configured venv (Settings → Python). "
-                        "Click Check Venv in this dialog or use the full Test in Settings → Python for details on "
-                        "spacy, textdescriptives, transformers, torch etc."
-                    ) % error
+                    text = _("Error: %s\n\nRequired packages may be missing in your configured venv (Settings → Python). Click Check Venv in this dialog or use the full Test in Settings → Python for details on spacy, textdescriptives, transformers, torch etc.") % error
                 else:
                     text = _("Error: %s") % error
             # A raised ResultsEdit write is already logged by process_queue or the button listener.
@@ -355,10 +316,7 @@ def _text_analytics_error_line(result: dict[str, Any] | None) -> str:
 
 
 def _format_metric_lines(mapping: dict[str, Any]) -> list[str]:
-    return [
-        f"  {k}: {v:.2f}" if isinstance(v, float) else f"  {k}: {v}"
-        for k, v in mapping.items()
-    ]
+    return [f"  {k}: {v:.2f}" if isinstance(v, float) else f"  {k}: {v}" for k, v in mapping.items()]
 
 
 def _capped_list(title: str, items: list[Any], fmt: Callable[[Any], str]) -> str:
@@ -405,11 +363,7 @@ def _format_diagnostics(result: dict[str, Any], data: dict[str, Any]) -> str:
     else:
         lines.append("  No models detected/loaded.")
 
-    for label, flag, version_key in (
-        ("transformers", "has_transformers", "transformers_version"),
-        ("torch", "has_torch", "torch_version"),
-        ("scikit-learn", "has_sklearn", "sklearn_version"),
-    ):
+    for label, flag, version_key in (("transformers", "has_transformers", "transformers_version"), ("torch", "has_torch", "torch_version"), ("scikit-learn", "has_sklearn", "sklearn_version")):
         installed = bool(data.get(flag))
         lines.append(f"  {label}: {'Installed' if installed else 'Missing'}")
         if installed:
@@ -530,13 +484,7 @@ def _format_sentiment(result: dict[str, Any], data: dict[str, Any]) -> str:
 
 # Each formatter decides what a non-ok status shows (topics and sentiment
 # check payload errors first so missing-package hints still surface).
-_DISPLAY_FORMATTERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], str]] = {
-    "readability": _format_readability,
-    "entities": _format_entities,
-    "key_phrases": _format_key_phrases,
-    "topics": _format_topics,
-    "sentiment": _format_sentiment,
-}
+_DISPLAY_FORMATTERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], str]] = {"readability": _format_readability, "entities": _format_entities, "key_phrases": _format_key_phrases, "topics": _format_topics, "sentiment": _format_sentiment}
 
 
 def format_text_analytics_result_for_display(helper: str, result: dict[str, Any] | None) -> str:
@@ -557,9 +505,6 @@ def format_text_analytics_result_for_display(helper: str, result: dict[str, Any]
         analyzed = trunc.get("analyzed_chars")
         total = trunc.get("total_chars")
         if analyzed is not None and total is not None:
-            notice = _("Note: Only the first {analyzed} of {total} characters were analyzed.").format(
-                analyzed=analyzed,
-                total=total,
-            )
+            notice = _("Note: Only the first {analyzed} of {total} characters were analyzed.").format(analyzed=analyzed, total=total)
             return f"{text}\n\n{notice}"
     return text

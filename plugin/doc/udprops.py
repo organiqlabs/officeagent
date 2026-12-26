@@ -17,12 +17,7 @@ from typing import Any
 import uno
 
 from plugin.framework import thread_guard
-from plugin.framework.errors import (
-    DocumentDisposedError,
-    UnoObjectError,
-    reraise_if_disposed,
-    uno_call,
-)
+from plugin.framework.errors import DocumentDisposedError, UnoObjectError, reraise_if_disposed, uno_call
 
 log = logging.getLogger(__name__)
 
@@ -45,9 +40,7 @@ def _user_defined_properties(model: Any) -> Any:
     doc_props = _document_properties_bag(model)
     if doc_props is None:
         return None
-    return thread_guard.unwrap_uno(
-        uno_call(lambda: doc_props.UserDefinedProperties, "Get user-defined properties")
-    )
+    return thread_guard.unwrap_uno(uno_call(lambda: doc_props.UserDefinedProperties, "Get user-defined properties"))
 
 
 def read_document_property(model: Any, name: str, default: Any = None) -> Any:
@@ -138,6 +131,7 @@ def set_document_property(model: Any, name: str, value: Any) -> bool:
         log.exception("set_document_property error (url=%s, readonly=%s)", doc_url, readonly)
         raise
 
+
 def _document_properties_bag(model: Any) -> Any | None:
     """Return the unwrapped ``getDocumentProperties()`` object, or None when there is no model or bag.
 
@@ -169,12 +163,7 @@ def list_user_defined_document_properties(model: Any) -> list[str]:
         return []
 
 
-_BUILTIN_DOCUMENT_PROPERTY_FIELDS: tuple[tuple[str, str], ...] = (
-    ("title", "Title"),
-    ("subject", "Subject"),
-    ("author", "Author"),
-    ("description", "Description"),
-)
+_BUILTIN_DOCUMENT_PROPERTY_FIELDS: tuple[tuple[str, str], ...] = (("title", "Title"), ("subject", "Subject"), ("author", "Author"), ("description", "Description"))
 
 
 def read_builtin_document_properties(model: Any) -> dict[str, Any]:

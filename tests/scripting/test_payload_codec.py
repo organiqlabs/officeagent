@@ -57,15 +57,7 @@ from plugin.scripting.payload_codec import (
     wire_cell_count,
 )
 from tests.harness.import_guards import assert_no_toplevel_import
-from tests.scripting.payload_codec_test_support import (
-    MIXED_LABEL_GRID,
-    MIXED_WITH_ZIP,
-    NUMERIC_4X4,
-    NUMERIC_AT_THRESHOLD,
-    NUMERIC_BELOW_THRESHOLD,
-    pickle5_roundtrip,
-    rect_shape_for_cell_count,
-)
+from tests.scripting.payload_codec_test_support import MIXED_LABEL_GRID, MIXED_WITH_ZIP, NUMERIC_4X4, NUMERIC_AT_THRESHOLD, NUMERIC_BELOW_THRESHOLD, pickle5_roundtrip, rect_shape_for_cell_count
 from tests.scripting.serialization_ab_support import cython_accelerator_context
 
 
@@ -74,15 +66,7 @@ def test_host_module_does_not_import_numpy_at_module_level():
     assert_no_toplevel_import(payload_codec, ("numpy",))
 
 
-@pytest.mark.parametrize(
-    ("ncells", "force", "expected"),
-    [
-        (BINARY_MIN_CELLS - 1, "auto", False),
-        (BINARY_MIN_CELLS, "auto", True),
-        (BINARY_MIN_CELLS - 1, "never", False),
-        (BINARY_MIN_CELLS - 1, "always", True),
-    ],
-)
+@pytest.mark.parametrize(("ncells", "force", "expected"), [(BINARY_MIN_CELLS - 1, "auto", False), (BINARY_MIN_CELLS, "auto", True), (BINARY_MIN_CELLS - 1, "never", False), (BINARY_MIN_CELLS - 1, "always", True)])
 def test_should_use_binary_envelope_boundary(ncells: int, force: str, expected: bool) -> None:
     """Default policy: below BINARY_MIN_CELLS uses nested lists; at/above uses split_grid when force=auto."""
     rows, cols = rect_shape_for_cell_count(ncells)
@@ -216,12 +200,7 @@ def test_split_grid_bool_beside_float_stays_float_in_child():
 def test_decode_split_grid_buffer_rejects_non_bytes() -> None:
     """Pack hands this helper bytes. Do not coerce another buffer type."""
     payload = array.array("d", [1.0]).tobytes()
-    base = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": "float64",
-        "shape": [1],
-        "strings": {},
-    }
+    base = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": "float64", "shape": [1], "strings": {}}
     for raw in (bytearray(payload), memoryview(payload)):
         envelope = {**base, "buffer": raw}
         with pytest.raises(TypeError, match="bytes-like"):
@@ -325,35 +304,20 @@ def test_wire_cell_count_split_grid():
 
 def test_host_pack_split_grid_mixed():
     """Verify that a 2D mixed grid is packed using Split-Grid serialization."""
-    grid = [
-        [1.0, "apple", 10.0],
-        [2.0, "banana", 20.0],
-        [3.0, "cherry", 30.0],
-        [4.0, "date", 40.0]
-    ]
+    grid = [[1.0, "apple", 10.0], [2.0, "banana", 20.0], [3.0, "cherry", 30.0], [4.0, "date", 40.0]]
     # Use force="always" to trigger it regardless of threshold
     wire = host_pack_data(grid, force="always")
     assert isinstance(wire, dict)
     assert wire["__wa_payload__"] == payload_codec.PAYLOAD_SPLIT_GRID
     assert wire["shape"] == [4, 3]
     assert "strings" in wire
-    assert wire["strings"] == {
-        1: "apple",
-        4: "banana",
-        7: "cherry",
-        10: "date",
-    }
+    assert wire["strings"] == {1: "apple", 4: "banana", 7: "cherry", 10: "date"}
 
 
 def test_round_trip_split_grid():
     """Verify that split_grid payload round-trips correctly and reconstructs exact values."""
     pytest.importorskip("numpy")
-    grid = [
-        [1.5, "apple", 10.1],
-        [2.5, "banana", 20.2],
-        [3.5, "cherry", None],
-        [4.5, "", 40.4]
-    ]
+    grid = [[1.5, "apple", 10.1], [2.5, "banana", 20.2], [3.5, "cherry", None], [4.5, "", 40.4]]
     wire = host_pack_data(grid, force="always")
     reconstructed = child_unpack_split_grid(wire)
 
@@ -375,10 +339,7 @@ def test_split_grid_non_2d_fallback():
     assert wire_1d == [1.0, "apple", 3.0]
 
     # 2D mixed grid but with force="never"
-    grid_2d = [
-        [1.0, "apple"],
-        [2.0, "banana"]
-    ]
+    grid_2d = [[1.0, "apple"], [2.0, "banana"]]
     wire_2d = host_pack_data(grid_2d, force="never")
     assert isinstance(wire_2d, list)
     assert wire_2d == [[1.0, "apple"], [2.0, "banana"]]
@@ -445,21 +406,10 @@ def test_iter_split_grid_cells_row_major_order() -> None:
     from plugin.scripting.payload_codec import _iter_split_grid_cells
 
     grid_2d = [[10, 11, 12], [20, 21, 22]]
-    assert list(_iter_split_grid_cells(grid_2d, is_2d=True)) == [
-        (0, 0, 10),
-        (1, 1, 11),
-        (2, 2, 12),
-        (0, 3, 20),
-        (1, 4, 21),
-        (2, 5, 22),
-    ]
+    assert list(_iter_split_grid_cells(grid_2d, is_2d=True)) == [(0, 0, 10), (1, 1, 11), (2, 2, 12), (0, 3, 20), (1, 4, 21), (2, 5, 22)]
 
     grid_1d = [10, 11, 12]
-    assert list(_iter_split_grid_cells(grid_1d, is_2d=False)) == [
-        (0, 0, 10),
-        (0, 1, 11),
-        (0, 2, 12),
-    ]
+    assert list(_iter_split_grid_cells(grid_1d, is_2d=False)) == [(0, 0, 10), (0, 1, 11), (0, 2, 12)]
 
 
 def test_uneven_row_lengths_rejected_on_split_grid_only() -> None:
@@ -519,9 +469,7 @@ def test_non_sequence_row_raises_valueerror() -> None:
         payload_codec._validate_rectangular_grid([[1, 2], "ab"])
     for grid in ([[1, 2], 3], [[1, 2], "ab"]):
         expect_pre_or_body(lambda grid=grid: host_pack_data(grid), body_exc=ValueError)
-        expect_pre_or_body(
-            lambda grid=grid: host_pack_data(grid, force="always"), body_exc=ValueError
-        )
+        expect_pre_or_body(lambda grid=grid: host_pack_data(grid, force="always"), body_exc=ValueError)
         with pytest.raises(ValueError, match="not a list or tuple") as counted:
             wire_cell_count(grid)
         assert type(counted.value) is ValueError
@@ -539,14 +487,7 @@ def test_b64_only_split_grid_envelope_is_not_split_grid() -> None:
 
     raw = array.array("d", [1.5]).tobytes()
     good = base64.b64encode(raw).decode("ascii")
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [1],
-        "dtype": "float64",
-        "column_kinds": ["float"],
-        "strings": {},
-        "b64": good,
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [1], "dtype": "float64", "column_kinds": ["float"], "strings": {}, "b64": good}
     assert is_split_grid(envelope) is False
     assert host_unpack_data(envelope) == envelope
     expect_pre_or_body(lambda: host_unpack_split_grid(envelope), body_exc=ValueError)
@@ -558,53 +499,24 @@ def test_envelope_builders_pass_their_detectors() -> None:
     """Envelope builders construct dicts matching the detector and tag constants."""
     img = pack_image_envelope(b"x", "png")
     assert is_image_payload(img) is True
-    assert img == {
-        "__wa_payload__": PAYLOAD_IMAGE,
-        "format": "png",
-        "data": b"x",
-    }
+    assert img == {"__wa_payload__": PAYLOAD_IMAGE, "format": "png", "data": b"x"}
 
     md = pack_multi_data_envelope([[1]])
     assert is_multi_data(md) is True
-    assert md == {
-        "__wa_payload__": PAYLOAD_MULTI_DATA,
-        "items": [[1]],
-    }
+    assert md == {"__wa_payload__": PAYLOAD_MULTI_DATA, "items": [[1]]}
 
     df = pack_dataframe_envelope(["a"], [[1]])
     assert is_dataframe_payload(df) is True
-    assert df == {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": ["a"],
-        "data": [[1]],
-    }
+    assert df == {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["a"], "data": [[1]]}
 
 
 def test_envelope_detectors_reject_bool_shape_dims() -> None:
     """Shape extents must be true integers; bool values must not pass as dimensions."""
     from plugin.scripting.payload_codec import is_calc_range_payload
 
-    assert is_split_grid(
-        {
-            "__wa_payload__": PAYLOAD_SPLIT_GRID,
-            "shape": [True, 1],
-            "buffer": b"\x00" * 8,
-        }
-    ) is False
-    assert is_calc_range_payload(
-        {
-            "__wa_payload__": PAYLOAD_CALC_RANGE,
-            "shape": [1, False],
-            "data": [[1.0]],
-        }
-    ) is False
-    assert is_split_grid(
-        {
-            "__wa_payload__": PAYLOAD_SPLIT_GRID,
-            "shape": [0, 0],
-            "buffer": b"",
-        }
-    ) is True
+    assert is_split_grid({"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [True, 1], "buffer": b"\x00" * 8}) is False
+    assert is_calc_range_payload({"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [1, False], "data": [[1.0]]}) is False
+    assert is_split_grid({"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [0, 0], "buffer": b""}) is True
 
 
 # --- NaN, empty cells, and inf (realistic Calc / NumPy paths) ---
@@ -721,6 +633,7 @@ def test_whitespace_only_cell_does_not_crash_child_unpack(value, expected) -> No
     assert isinstance(out, list)
     assert out[0][1] == expected
 
+
 def test_mixed_grid_real_nan_becomes_none_on_child() -> None:
     """Documented: mixed-grid ingress has no blank-vs-NaN wire bit."""
     pytest.importorskip("numpy")
@@ -747,27 +660,21 @@ def test_decimal_fraction_encoding_ignores_earlier_text() -> None:
     from plugin.scripting.payload_codec import host_pack_split_grid
 
     def _check() -> None:
-        after_text = host_unpack_split_grid(
-            host_pack_split_grid([["02138", Decimal("1.25"), Fraction(1, 4)]])
-        )
+        after_text = host_unpack_split_grid(host_pack_split_grid([["02138", Decimal("1.25"), Fraction(1, 4)]]))
         assert after_text[0][0] == "02138"
         assert after_text[0][1] == pytest.approx(1.25)
         assert after_text[0][2] == pytest.approx(0.25)
         assert type(after_text[0][1]) is float
         assert type(after_text[0][2]) is float
 
-        before_text = host_unpack_split_grid(
-            host_pack_split_grid([[Decimal("1.25"), Fraction(1, 4), "02138"]])
-        )
+        before_text = host_unpack_split_grid(host_pack_split_grid([[Decimal("1.25"), Fraction(1, 4), "02138"]]))
         assert before_text[0][0] == pytest.approx(1.25)
         assert before_text[0][1] == pytest.approx(0.25)
         assert before_text[0][2] == "02138"
         assert type(before_text[0][0]) is type(after_text[0][1])
         assert type(before_text[0][1]) is type(after_text[0][2])
 
-        wire = host_pack_split_grid(
-            [["label", "x"], [Decimal("1.50"), Fraction(1, 4)]]
-        )
+        wire = host_pack_split_grid([["label", "x"], [Decimal("1.50"), Fraction(1, 4)]])
         assert "1.50" not in wire["strings"].values()
         assert "1/4" not in wire["strings"].values()
         same_col = host_unpack_split_grid(wire)
@@ -1119,12 +1026,7 @@ def test_child_pack_below_threshold_returns_list() -> None:
 def test_split_grid_unpack_rejects_non_dict_strings() -> None:
     """The strings sidecar must be a dict; non-dicts raise ValueError, not AttributeError."""
     pytest.importorskip("numpy")
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [1],
-        "buffer": array.array("d", [1.0]).tobytes(),
-        "strings": ["not", "a", "dict"],
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [1], "buffer": array.array("d", [1.0]).tobytes(), "strings": ["not", "a", "dict"]}
     with pytest.raises(ValueError, match="strings must be a dict"):
         host_unpack_split_grid(envelope)
     with pytest.raises(ValueError, match="strings must be a dict"):
@@ -1138,12 +1040,7 @@ def test_split_grid_rejects_non_integer_string_keys(key: object) -> None:
     String keys must be integral without truncating floats or accepting bool.
     Reject non-integer keys with ValueError so host and child contracts match under deal.
     """
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [2],
-        "buffer": array.array("d", [7.0, 8.0]).tobytes(),
-        "strings": {key: "x"},
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [2], "buffer": array.array("d", [7.0, 8.0]).tobytes(), "strings": {key: "x"}}
     with pytest.raises(ValueError, match="not an integer"):
         host_unpack_split_grid(envelope)
     pytest.importorskip("numpy")
@@ -1153,19 +1050,9 @@ def test_split_grid_rejects_non_integer_string_keys(key: object) -> None:
 
 def test_split_grid_digit_string_key_still_maps() -> None:
     """Legacy harnesses sent stringified indexes. ``-1`` is an int, then out of bounds."""
-    ok = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [2],
-        "buffer": array.array("d", [7.0, 8.0]).tobytes(),
-        "strings": {"0": "zip"},
-    }
+    ok = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [2], "buffer": array.array("d", [7.0, 8.0]).tobytes(), "strings": {"0": "zip"}}
     assert host_unpack_split_grid(ok) == ["zip", 8.0]
-    neg = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [2],
-        "buffer": array.array("d", [7.0, 8.0]).tobytes(),
-        "strings": {"-1": "x"},
-    }
+    neg = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [2], "buffer": array.array("d", [7.0, 8.0]).tobytes(), "strings": {"-1": "x"}}
     with pytest.raises(ValueError, match="out of bounds"):
         host_unpack_split_grid(neg)
     pytest.importorskip("numpy")
@@ -1199,12 +1086,7 @@ def test_integers_past_float64_mantissa_round_only_on_split_grid() -> None:
 def test_host_unpack_split_grid_rejects_short_buffer() -> None:
     """Declared shape must match the float buffer. A short buffer is not a short grid."""
     buf = array.array("d", [1.0])
-    envelope = {
-        "__wa_payload__": "split_grid",
-        "shape": [2, 2],
-        "buffer": buf.tobytes(),
-        "strings": {},
-    }
+    envelope = {"__wa_payload__": "split_grid", "shape": [2, 2], "buffer": buf.tobytes(), "strings": {}}
     with pytest.raises(ValueError, match="buffer has 1 values"):
         host_unpack_split_grid(envelope)
 
@@ -1216,20 +1098,10 @@ def test_child_unpack_split_grid_mixed_rejects_size_mismatch() -> None:
     reshape, a buffer length mismatch must raise ValueError, not return a partial grid.
     """
     pytest.importorskip("numpy")
-    short = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [4],
-        "buffer": array.array("d", [1.0, 2.0]).tobytes(),
-        "strings": {1: "x"},
-    }
+    short = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [4], "buffer": array.array("d", [1.0, 2.0]).tobytes(), "strings": {1: "x"}}
     with pytest.raises(ValueError, match="buffer has 2 values"):
         child_unpack_split_grid(short)
-    long = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [2, 2],
-        "buffer": array.array("d", [1.0, 2.0, 3.0, 4.0, 5.0]).tobytes(),
-        "strings": {0: "a"},
-    }
+    long = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [2, 2], "buffer": array.array("d", [1.0, 2.0, 3.0, 4.0, 5.0]).tobytes(), "strings": {0: "a"}}
     with pytest.raises(ValueError, match="buffer has 5 values"):
         child_unpack_split_grid(long)
 
@@ -1325,12 +1197,7 @@ def test_split_grid_boolean_roundtrip_fidelity():
     pytest.importorskip("numpy")
 
     # 2D mixed grid containing booleans, strings, and None
-    grid = [
-        [True, "apple", 10],
-        [False, "banana", 20],
-        [True, "cherry", None],
-        [None, "date", 40]
-    ]
+    grid = [[True, "apple", 10], [False, "banana", 20], [True, "cherry", None], [None, "date", 40]]
 
     # 1. Test column kinds computed correctly
     kinds = payload_codec._flatten_grid_to_components(grid)[2]
@@ -1509,11 +1376,7 @@ def test_dataframe_envelope_roundtrips_through_host_unpack():
     grid = [[10, "x"], [20, "y"]]
     inner = child_pack_result(grid, force="always")
     assert is_split_grid(inner)
-    df_env = {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": ["num", "label"],
-        "data": inner,
-    }
+    df_env = {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["num", "label"], "data": inner}
     unpacked = host_unpack_data(df_env)
     assert is_dataframe_payload(unpacked)
     assert unpacked["columns"] == ["num", "label"]
@@ -1534,12 +1397,7 @@ def test_wire_cell_count_ndarray_dataframe_uses_size():
 
 def test_host_unpack_dataframe_keeps_extra_keys():
     """Unknown envelope fields survive. Rebuilding only the three known keys dropped them."""
-    env = {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": ["a"],
-        "data": [[1], [2]],
-        "index": ["r0", "r1"],
-    }
+    env = {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["a"], "data": [[1], [2]], "index": ["r0", "r1"]}
     unpacked = host_unpack_data(env)
     assert unpacked["index"] == ["r0", "r1"]
     assert unpacked["columns"] == ["a"]
@@ -1553,13 +1411,7 @@ def test_host_unpack_calc_range_keeps_extra_keys():
     is still unpacked.
     """
     inner = host_pack_data([[1, 2], [3, 4]], force="always")
-    env = {
-        "__wa_payload__": PAYLOAD_CALC_RANGE,
-        "shape": [2, 2],
-        "data": inner,
-        "address": "Sheet1.A1:B2",
-        "sheet": "Sheet1",
-    }
+    env = {"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [2, 2], "data": inner, "address": "Sheet1.A1:B2", "sheet": "Sheet1"}
     unpacked = host_unpack_data(env)
     assert unpacked["sheet"] == "Sheet1"
     assert unpacked["address"] == "Sheet1.A1:B2"
@@ -1685,10 +1537,7 @@ def test_host_cython_status_line_report_only_by_default() -> None:
 
             payload_codec.fast_flatten_grid_2d = object()
             payload_codec._CYTHON_ACCELERATOR_LOCATION = "writeragent_vec"
-            assert (
-                payload_codec.host_cython_status_line(reload=True)
-                == "Cython Accelerator: Active (Optimized, source: writeragent_vec)"
-            )
+            assert payload_codec.host_cython_status_line(reload=True) == "Cython Accelerator: Active (Optimized, source: writeragent_vec)"
             mock_load.assert_called_once()
     finally:
         payload_codec.fast_flatten_grid_2d = prev_2d
@@ -1754,12 +1603,7 @@ def test_child_pack_result_dict_key_collision_raises() -> None:
 
 
 def test_split_grid_unpack_rejects_non_str_string_value() -> None:
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [1],
-        "buffer": array.array("d", [1.0]).tobytes(),
-        "strings": {0: 5},
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [1], "buffer": array.array("d", [1.0]).tobytes(), "strings": {0: 5}}
     with pytest.raises(ValueError, match="must be str"):
         host_unpack_split_grid(envelope)
 
@@ -1888,23 +1732,9 @@ def test_child_pack_complex_keeps_imaginary_part() -> None:
 
 def test_host_unpack_nonuniform_bool_two_is_false() -> None:
     """A bool-tagged 2.0 is False on the mixed path, matching the uniform path. NaN stays NaN."""
-    two = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": "float64",
-        "shape": [1, 2],
-        "buffer": array.array("d", [2.0, 1.5]).tobytes(),
-        "strings": {},
-        "column_kinds": ["bool", "float"],
-    }
+    two = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": "float64", "shape": [1, 2], "buffer": array.array("d", [2.0, 1.5]).tobytes(), "strings": {}, "column_kinds": ["bool", "float"]}
     assert host_unpack_split_grid(two) == [[False, 1.5]]
-    nan_env = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": "float64",
-        "shape": [1, 2],
-        "buffer": array.array("d", [float("nan"), 1.5]).tobytes(),
-        "strings": {},
-        "column_kinds": ["bool", "float"],
-    }
+    nan_env = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": "float64", "shape": [1, 2], "buffer": array.array("d", [float("nan"), 1.5]).tobytes(), "strings": {}, "column_kinds": ["bool", "float"]}
     unpacked = host_unpack_split_grid(nan_env)
     assert math.isnan(unpacked[0][0])
     assert unpacked[0][1] == 1.5
@@ -1974,11 +1804,7 @@ def test_numpy_complex_scalar_keeps_imaginary_part() -> None:
     from plugin.scripting.payload_codec import host_pack_split_grid
     from plugin.scripting.venv.venv_sandbox import serialize_result
 
-    cells = [
-        np.complex64(1 + 2j),
-        np.complex128(1 + 2j),
-        np.clongdouble(1 + 2j),
-    ]
+    cells = [np.complex64(1 + 2j), np.complex128(1 + 2j), np.clongdouble(1 + 2j)]
 
     def _check() -> None:
         wire = host_pack_split_grid([cells])
@@ -2045,13 +1871,7 @@ def test_flatten_overflow_fraction_is_text_without_accelerator() -> None:
 def test_split_grid_unpack_rejects_duplicate_stringified_keys() -> None:
     """Keys that int() to the same index (1 and \"1\") must not last-wins."""
     pytest.importorskip("numpy")
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [2],
-        "buffer": array.array("d", [float("nan"), 1.0]).tobytes(),
-        "strings": {0: "a", "0": "b"},
-        "column_kinds": ["float"],
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [2], "buffer": array.array("d", [float("nan"), 1.0]).tobytes(), "strings": {0: "a", "0": "b"}, "column_kinds": ["float"]}
     with pytest.raises(ValueError, match="collide"):
         host_unpack_split_grid(envelope)
     with pytest.raises(ValueError, match="collide"):
@@ -2230,14 +2050,7 @@ def test_mixed_int_float_child_stays_float64_host_emits_ints() -> None:
     does not catch this. A homogeneous ndarray cannot store both dtypes.
     """
     np = pytest.importorskip("numpy")
-    envelope = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": "float64",
-        "shape": [1, 2],
-        "buffer": array.array("d", [2.0, 1.5]).tobytes(),
-        "strings": {},
-        "column_kinds": ["int", "float"],
-    }
+    envelope = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": "float64", "shape": [1, 2], "buffer": array.array("d", [2.0, 1.5]).tobytes(), "strings": {}, "column_kinds": ["int", "float"]}
     child = child_unpack_split_grid(envelope)
     assert isinstance(child, np.ndarray)
     assert child.dtype == np.float64
@@ -2249,25 +2062,13 @@ def test_mixed_int_float_child_stays_float64_host_emits_ints() -> None:
     assert type(host[0][0]) is int
 
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("png", b"\x89PNG\r\n\x1a\nfake", id="test_is_image_payload_valid_png"),
-        pytest.param("svg", b"<svg xmlns=...></svg>", id="test_is_image_payload_valid_svg"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param("png", b"\x89PNG\r\n\x1a\nfake", id="test_is_image_payload_valid_png"), pytest.param("svg", b"<svg xmlns=...></svg>", id="test_is_image_payload_valid_svg")])
 def test_is_image_payload_valid_png(value, value_2):
     payload = {"__wa_payload__": "image", "format": value, "data": value_2}
     assert is_image_payload(payload) is True
 
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("__wa_payload__", "image", id="test_is_image_payload_missing_data"),
-        pytest.param("foo", "bar", id="test_is_image_payload_unrelated_dict"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param("__wa_payload__", "image", id="test_is_image_payload_missing_data"), pytest.param("foo", "bar", id="test_is_image_payload_unrelated_dict")])
 def test_is_image_payload_missing_data(value, value_2):
     assert is_image_payload({value: value_2}) is False
 
@@ -2315,29 +2116,15 @@ def test_is_ndarray_accepts_an_ndarray_defined_in_a_numpy_submodule():
 
 def test_split_grid_unpack_refuses_empty_shape_larger_than_sheet() -> None:
     """Zero-cell split_grid envelopes past Calc sheet extents raise ValueError on host and child."""
-    too_tall = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [DEAL_MAX_ROW_INDEX + 2, 0],
-        "buffer": b"",
-        "strings": {},
-    }
-    too_wide = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [0, DEAL_MAX_COL_INDEX + 2],
-        "buffer": b"",
-        "strings": {},
-    }
+    too_tall = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [DEAL_MAX_ROW_INDEX + 2, 0], "buffer": b"", "strings": {}}
+    too_wide = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [0, DEAL_MAX_COL_INDEX + 2], "buffer": b"", "strings": {}}
     with pytest.raises(ValueError, match="exceeds Calc sheet limits"):
         host_unpack_split_grid(too_tall)
     with pytest.raises(ValueError, match="exceeds Calc sheet limits"):
         host_unpack_split_grid(too_wide)
 
-    assert host_unpack_split_grid(
-        {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [3, 0], "buffer": b"", "strings": {}}
-    ) == [[], [], []]
-    assert host_unpack_split_grid(
-        {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [0, 4], "buffer": b"", "strings": {}}
-    ) == []
+    assert host_unpack_split_grid({"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [3, 0], "buffer": b"", "strings": {}}) == [[], [], []]
+    assert host_unpack_split_grid({"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [0, 4], "buffer": b"", "strings": {}}) == []
 
     pytest.importorskip("numpy")
     with pytest.raises(ValueError, match="exceeds Calc sheet limits"):
@@ -2346,9 +2133,7 @@ def test_split_grid_unpack_refuses_empty_shape_larger_than_sheet() -> None:
         child_unpack_split_grid(too_wide)
 
 
-def test_host_pack_split_grid_hands_accelerator_exact_list_rows(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_host_pack_split_grid_hands_accelerator_exact_list_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-list rows (tuples, namedtuples) are copied to exact lists before fast_flatten_grid_2d."""
     pair = namedtuple("Pair", ("a", "b"))
     recorded: list[type] = []

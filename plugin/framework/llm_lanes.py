@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 from plugin.framework import config
 from plugin.framework.errors import BlockingWaitStopped
 from plugin.framework.i18n import _
+
 # One-way import: send_cancellation must not import this module (cycle). Call its getter; the ContextVar stays in that module.
 from plugin.framework.send_cancellation import get_current_send_cancellation
 

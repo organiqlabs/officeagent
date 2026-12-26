@@ -126,40 +126,26 @@ def parse_sheet_filter_criterion(raw: Any, is_first: bool) -> FilterCriterion:
         raise ToolExecutionError("Each criterion must be an object.", code="INVALID_PARAM")
 
     if "field" not in raw:
-        raise ToolExecutionError(
-            "Each criterion needs 'field' (0-based column index within range).", code="INVALID_PARAM"
-        )
+        raise ToolExecutionError("Each criterion needs 'field' (0-based column index within range).", code="INVALID_PARAM")
     raw_field = raw["field"]
     if isinstance(raw_field, bool):
-        raise ToolExecutionError(
-            f"Invalid filter 'field' (need 0-based column index): {raw_field!r}", code="INVALID_PARAM"
-        )
+        raise ToolExecutionError(f"Invalid filter 'field' (need 0-based column index): {raw_field!r}", code="INVALID_PARAM")
     try:
-        if (isinstance(raw_field, float) and not raw_field.is_integer()) or (
-            isinstance(raw_field, str) and "." in raw_field
-        ):
-            raise ToolExecutionError(
-                f"Invalid filter 'field' (need integer column index): {raw_field!r}", code="INVALID_PARAM"
-            )
+        if (isinstance(raw_field, float) and not raw_field.is_integer()) or (isinstance(raw_field, str) and "." in raw_field):
+            raise ToolExecutionError(f"Invalid filter 'field' (need integer column index): {raw_field!r}", code="INVALID_PARAM")
         field = int(raw_field)
     except (TypeError, ValueError) as e:
-        raise ToolExecutionError(
-            f"Invalid filter 'field' (need 0-based column index): {raw_field!r}", code="INVALID_PARAM"
-        ) from e
+        raise ToolExecutionError(f"Invalid filter 'field' (need 0-based column index): {raw_field!r}", code="INVALID_PARAM") from e
 
     if field < 0:
-        raise ToolExecutionError(
-            f"Invalid filter 'field' (column index cannot be negative): {field}", code="INVALID_PARAM"
-        )
+        raise ToolExecutionError(f"Invalid filter 'field' (column index cannot be negative): {field}", code="INVALID_PARAM")
 
     op_name = str(raw.get("operator", "")).strip()
     if not op_name:
         raise ToolExecutionError("Each criterion needs 'operator' (FilterOperator2 name).", code="INVALID_PARAM")
     op_code = resolve_filter_operator_code(op_name)
     op_label = FILTER_OPERATOR2_LABELS[op_code]
-    conn = filter_connection_code(
-        None if (is_first or raw.get("connection") is None) else str(raw["connection"])
-    )
+    conn = filter_connection_code(None if (is_first or raw.get("connection") is None) else str(raw["connection"]))
 
     if op_label in _OPS_NO_VALUE:
         return FilterCriterion(field, op_code, conn, False, 0.0, "")
@@ -180,18 +166,10 @@ def parse_sheet_filter_criterion(raw: Any, is_first: bool) -> FilterCriterion:
         try:
             fv = float(v)
         except (TypeError, ValueError) as e:
-            msg = (
-                f"Operator {op_label} requires a valid numeric 'value', got {v!r}."
-                if force
-                else f"Requires a valid numeric 'value', got {v!r}."
-            )
+            msg = f"Operator {op_label} requires a valid numeric 'value', got {v!r}." if force else f"Requires a valid numeric 'value', got {v!r}."
             raise ToolExecutionError(msg, code="INVALID_PARAM") from e
         if not math.isfinite(fv):
-            msg = (
-                f"Operator {op_label} requires a finite numeric 'value', got {v!r}."
-                if force
-                else f"Numeric 'value' cannot be NaN or infinity, got {v!r}."
-            )
+            msg = f"Operator {op_label} requires a finite numeric 'value', got {v!r}." if force else f"Numeric 'value' cannot be NaN or infinity, got {v!r}."
             raise ToolExecutionError(msg, code="INVALID_PARAM")
         return FilterCriterion(field, op_code, conn, True, fv, "")
 

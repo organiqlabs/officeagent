@@ -24,8 +24,7 @@ sys.path.insert(0, PROJECT_ROOT)
 try:
     import yaml
 except ImportError:
-    print("ERROR: PyYAML is required. Install with: pip install pyyaml",
-          file=sys.stderr)
+    print("ERROR: PyYAML is required. Install with: pip install pyyaml", file=sys.stderr)
     sys.exit(1)
 
 
@@ -33,10 +32,7 @@ from plugin.framework.module_graph import topo_sort
 
 SKIP_DIRS = {"lib", "contrib", "tests", "__pycache__"}
 
-VALID_WIDGETS = {
-    "text", "button", "checkbox", "combo", "number", "password",
-    "select", "separator", "textarea", "list_detail",
-}
+VALID_WIDGETS = {"text", "button", "checkbox", "combo", "number", "password", "select", "separator", "textarea", "list_detail"}
 
 
 def validate_modules(manifests, project_root=None):
@@ -228,7 +224,6 @@ def load_sorted_modules(project_root=None, filter_names=None) -> list[dict]:
     return sorted_modules
 
 
-
 import math
 import pprint
 
@@ -250,11 +245,7 @@ def _filter_librepy_config(config):
     """Drop OfficeAgent-only settings keys from LibrePy manifest/XDL generation."""
     if not isinstance(config, dict):
         return config
-    return {
-        field_name: schema
-        for field_name, schema in config.items()
-        if not (isinstance(schema, dict) and schema.get("librepy_exclude"))
-    }
+    return {field_name: schema for field_name, schema in config.items() if not (isinstance(schema, dict) and schema.get("librepy_exclude"))}
 
 
 class _NCall:
@@ -273,16 +264,7 @@ def generate_manifest_py(modules, output_path, *, librepy_flavor=False):
     """Generate _manifest.py containing the MODULES list."""
     from manifest_common import write_if_changed
 
-    lines = [
-        '"""Auto-generated module manifest. DO NOT EDIT.',
-        "",
-        "Extension version lives in plugin/version.py.",
-        '"""',
-        "",
-        "from plugin.framework.i18n import N_",
-        "",
-        "MODULES = [",
-    ]
+    lines = ['"""Auto-generated module manifest. DO NOT EDIT.', "", "Extension version lives in plugin/version.py.", '"""', "", "from plugin.framework.i18n import N_", "", "MODULES = ["]
 
     menu_titles: dict[str, str] = {}
     for m in modules:
@@ -303,16 +285,8 @@ def generate_manifest_py(modules, output_path, *, librepy_flavor=False):
             "provides_services": m.get("provides_services", []),
             "config": config,
             "config_inline": m.get("config_inline"),
-            "action_icons": {
-                k: v["icon"]
-                for k, v in m.get("actions", {}).items()
-                if isinstance(v, dict) and v.get("icon")
-            },
-            "action_titles": {
-                k: _NCall(v["title"])
-                for k, v in m.get("actions", {}).items()
-                if isinstance(v, dict) and isinstance(v.get("title"), str)
-            },
+            "action_icons": {k: v["icon"] for k, v in m.get("actions", {}).items() if isinstance(v, dict) and v.get("icon")},
+            "action_titles": {k: _NCall(v["title"]) for k, v in m.get("actions", {}).items() if isinstance(v, dict) and isinstance(v.get("title"), str)},
         }
         if m.get("package"):
             entry["package"] = m["package"]
@@ -328,10 +302,7 @@ def generate_manifest_py(modules, output_path, *, librepy_flavor=False):
 
     lines.append("]")
     lines.append("")
-    formatted_menu_titles = {
-        cmd: _NCall(title)
-        for cmd, title in menu_titles.items()
-    }
+    formatted_menu_titles = {cmd: _NCall(title) for cmd, title in menu_titles.items()}
     menu_titles_text = pprint.pformat(formatted_menu_titles, indent=4, sort_dicts=False)
     lines.append(f"MENU_TITLES = {menu_titles_text}")
     lines.append("")
@@ -345,37 +316,20 @@ def generate_manifest_py(modules, output_path, *, librepy_flavor=False):
 # Ensure scripts/ is on path for manifest_xdl and manifest_registry
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-from manifest_xdl import (
-    generate_standalone_config_dialogs,
-    remove_stale_generated_xdls,
-    update_dialog_xlb,
-)
-from manifest_registry import (
-    collect_menu_titles,
-    generate_manifest_xml,
-    generate_settings_dialog_tabs,
-    patch_addons_xcu_titles,
-    patch_description_xml,
-)
+from manifest_xdl import generate_standalone_config_dialogs, remove_stale_generated_xdls, update_dialog_xlb
+from manifest_registry import collect_menu_titles, generate_manifest_xml, generate_settings_dialog_tabs, patch_addons_xcu_titles, patch_description_xml
+
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate _manifest.py and XCS/XCU from module.yaml files")
-    parser.add_argument(
-        "--modules", nargs="*", default=None,
-        help="Only process these modules (default: all)")
-    parser.add_argument(
-        "--manifest-output", default=None,
-        help="Write _manifest.py to this path (default: plugin/_manifest.py)")
-    parser.add_argument(
-        "--skip-writeragent-extension", action="store_true",
-        help="Do not update extension/ description.xml or META-INF")
+    parser = argparse.ArgumentParser(description="Generate _manifest.py and XCS/XCU from module.yaml files")
+    parser.add_argument("--modules", nargs="*", default=None, help="Only process these modules (default: all)")
+    parser.add_argument("--manifest-output", default=None, help="Write _manifest.py to this path (default: plugin/_manifest.py)")
+    parser.add_argument("--skip-writeragent-extension", action="store_true", help="Do not update extension/ description.xml or META-INF")
     args = parser.parse_args()
 
     modules_dir = os.path.join(PROJECT_ROOT, "plugin")
     if not os.path.isdir(modules_dir):
-        print("ERROR: plugin/ not found at %s" % modules_dir,
-              file=sys.stderr)
+        print("ERROR: plugin/ not found at %s" % modules_dir, file=sys.stderr)
         return 1
 
     # Load framework-level plugin.yaml (if present)
@@ -418,12 +372,7 @@ def main():
         generate_manifest_xml(sorted_modules, manifest_xml_path)
 
     # 7. SettingsDialog Tabs
-    generate_settings_dialog_tabs(
-        sorted_modules,
-        os.path.join(PROJECT_ROOT, "extension", "Dialogs", "SettingsDialog.xdl.tpl"),
-        os.path.join(PROJECT_ROOT, "build", "generated", "Dialogs", "SettingsDialog.xdl"),
-        librepy_flavor=librepy_flavor,
-    )
+    generate_settings_dialog_tabs(sorted_modules, os.path.join(PROJECT_ROOT, "extension", "Dialogs", "SettingsDialog.xdl.tpl"), os.path.join(PROJECT_ROOT, "build", "generated", "Dialogs", "SettingsDialog.xdl"), librepy_flavor=librepy_flavor)
 
     # 8. Patch version and Addons.xcu en-US menu titles
     menu_titles = collect_menu_titles(sorted_modules)

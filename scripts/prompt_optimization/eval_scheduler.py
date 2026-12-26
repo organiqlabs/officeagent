@@ -28,6 +28,7 @@ the backend document map is keyed by caller thread id, so each in-flight worker
 owns a document slot. Flag-path ``get_ctx()`` / current-component /
 venv locking is a separate pin.
 """
+
 from __future__ import annotations
 
 import queue
@@ -92,13 +93,7 @@ class PackSelection:
     error: str | None = None
 
 
-def select_pack(
-    examples: list[Any],
-    *,
-    cli_backend: str,
-    explicit: bool,
-    student: str,
-) -> PackSelection:
+def select_pack(examples: list[Any], *, cli_backend: str, explicit: bool, student: str) -> PackSelection:
     """Drop rows this invocation cannot run without faking a backend.
 
     ``--backend string`` (the ranking default) skips ``backend=lo`` rows so
@@ -123,21 +118,9 @@ def select_pack(
                 kept.append(ex)
         if skipped and explicit:
             ids = ", ".join(skipped)
-            return PackSelection(
-                [],
-                error=(
-                    f"{ids} declares backend=lo and cannot run on the string "
-                    "simulator (no python_run_script / domain=python). "
-                    "Use --backend auto or --backend lo."
-                ),
-            )
+            return PackSelection([], error=(f"{ids} declares backend=lo and cannot run on the string simulator (no python_run_script / domain=python). Use --backend auto or --backend lo."))
         if skipped:
-            notes.append(
-                "Skipping "
-                + ", ".join(skipped)
-                + " (backend=lo). OpenRouter-only --backend string cannot run "
-                "that row. Use --backend auto for the mixed pack."
-            )
+            notes.append("Skipping " + ", ".join(skipped) + " (backend=lo). OpenRouter-only --backend string cannot run that row. Use --backend auto for the mixed pack.")
         rows = kept
     elif cli_backend == BACKEND_LO and not explicit:
         # =PY dest rows are string-world process oracles. Same filter as before.
@@ -156,22 +139,9 @@ def select_pack(
                 skipped.append(tid or "?")
         if skipped and explicit:
             ids = ", ".join(skipped)
-            return PackSelection(
-                [],
-                notes,
-                error=(
-                    f"No scripted student for {ids}. "
-                    "python_shapes_flag needs a live model on headless LO: "
-                    "python scripts/prompt_optimization/run_eval.py "
-                    "--backend auto -e python_shapes_flag"
-                ),
-            )
+            return PackSelection([], notes, error=(f"No scripted student for {ids}. python_shapes_flag needs a live model on headless LO: python scripts/prompt_optimization/run_eval.py --backend auto -e python_shapes_flag"))
         if skipped:
-            notes.append(
-                "Skipping "
-                + ", ".join(skipped)
-                + " (no scripted replay; live model on headless LO required)."
-            )
+            notes.append("Skipping " + ", ".join(skipped) + " (no scripted replay; live model on headless LO required).")
         rows = kept
     return PackSelection(rows, notes)
 
@@ -191,10 +161,7 @@ class LoLane:
         self._closed = False
         # One thread per in-flight example so the document map (keyed by caller
         # thread id) gets a distinct slot. Names stay ``eval-lo-lane-*``.
-        self._threads = [
-            threading.Thread(target=self._loop, name=f"eval-lo-lane-{index}", daemon=True)
-            for index in range(self.workers)
-        ]
+        self._threads = [threading.Thread(target=self._loop, name=f"eval-lo-lane-{index}", daemon=True) for index in range(self.workers)]
         for thread in self._threads:
             thread.start()
 
@@ -233,13 +200,7 @@ class LoLane:
             thread.join()
 
 
-def run_dual_lane(
-    jobs: list[tuple[str, Callable[[], Any]]],
-    *,
-    string_workers: int = 1,
-    lo_lane: LoLane | None = None,
-    lo_workers: int = LO_WORKERS_DEFAULT,
-) -> list[Any]:
+def run_dual_lane(jobs: list[tuple[str, Callable[[], Any]]], *, string_workers: int = 1, lo_lane: LoLane | None = None, lo_workers: int = LO_WORKERS_DEFAULT) -> list[Any]:
     """Run ``jobs`` as ``(backend, fn)`` pairs. Results stay in input order.
 
     LO callables are submitted before any string callable runs. The pool

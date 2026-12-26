@@ -13,6 +13,7 @@ Features:
 - Sorts rows by hard_pass_rate, avg_agent_score, avg_correctness, avg_metric_score (desc), then avg_cost_per_example (asc).
 - Optionally prints the markdown table for docs/eval/benchmarks.md.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,15 +38,7 @@ from run_eval_multi import (  # noqa: E402
 
 def sort_by_ranking(summaries: list[dict[str, Any]]) -> None:
     """Sort models by hard_pass_rate, avg_agent_score, avg_correctness, avg_metric_score desc, then avg_cost_per_example asc."""
-    summaries.sort(
-        key=lambda r: (
-            -float(r.get("hard_pass_rate") or 0.0),
-            -float(r.get("avg_agent_score") or 0.0),
-            -float(r.get("avg_correctness") or 0.0),
-            -float(r.get("avg_metric_score") or 0.0),
-            float(r.get("avg_cost_per_example") or 0.0),
-        )
-    )
+    summaries.sort(key=lambda r: (-float(r.get("hard_pass_rate") or 0.0), -float(r.get("avg_agent_score") or 0.0), -float(r.get("avg_correctness") or 0.0), -float(r.get("avg_metric_score") or 0.0), float(r.get("avg_cost_per_example") or 0.0)))
 
 
 def format_markdown_table(summaries: list[dict[str, Any]], *, include_n_err: bool = False) -> str:
@@ -54,10 +47,7 @@ def format_markdown_table(summaries: list[dict[str, Any]], *, include_n_err: boo
     if include_n_err:
         headers.append("n_err")
 
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "| " + " | ".join(["----" if h in ("Rank", "Model") else "-------" for h in headers]) + " |",
-    ]
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["----" if h in ("Rank", "Model") else "-------" for h in headers]) + " |"]
 
     rank = 1
     for row in summaries:
@@ -78,17 +68,7 @@ def format_markdown_table(summaries: list[dict[str, Any]], *, include_n_err: boo
         c2_d = float(row.get("intelligence_per_dollar_metric") or 0.0)
         c2_d_s = f"{c2_d:.1f}" if c2_d > 0 else "0.0"
 
-        cols = [
-            str(rank),
-            str(mid),
-            f"{hard:.3f}",
-            f"{agent:.3f}",
-            f"{corr:.3f}",
-            qual_s,
-            str(tokens_per_task),
-            cost_s,
-            c2_d_s,
-        ]
+        cols = [str(rank), str(mid), f"{hard:.3f}", f"{agent:.3f}", f"{corr:.3f}", qual_s, str(tokens_per_task), cost_s, c2_d_s]
         if include_n_err:
             cols.append(str(int(row.get("n_error") or 0)))
 
@@ -101,10 +81,7 @@ def format_markdown_table(summaries: list[dict[str, Any]], *, include_n_err: boo
 def format_readme_value_table(summaries: list[dict[str, Any]]) -> str:
     """Format table for root README.md (sorted by Value = Correctness^2 / $/task desc)."""
     headers = ["Model", "Correctness<br>avg task score (0–1)", "Value<br>Correctness² ÷ $/task"]
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "| ----- | ----- | ----- |",
-    ]
+    lines = ["| " + " | ".join(headers) + " |", "| ----- | ----- | ----- |"]
 
     scored_rows: list[tuple[int, float, dict[str, Any]]] = []
     for r in summaries:
@@ -179,11 +156,7 @@ def update_doc_tables(summaries: list[dict[str, Any]], repo_root: Path) -> list[
     return updated
 
 
-def merge_summaries(
-    base_rows: list[dict[str, Any]],
-    update_rows: list[dict[str, Any]],
-    drop_ids: Sequence[str] = (),
-) -> list[dict[str, Any]]:
+def merge_summaries(base_rows: list[dict[str, Any]], update_rows: list[dict[str, Any]], drop_ids: Sequence[str] = ()) -> list[dict[str, Any]]:
     """
     Merge update_rows into base_rows.
 
@@ -212,11 +185,7 @@ def merge_summaries(
     return merged
 
 
-def merge_details(
-    base_details: list[dict[str, Any]],
-    update_details: list[dict[str, Any]],
-    replaced_or_dropped_ids: Sequence[str],
-) -> list[dict[str, Any]]:
+def merge_details(base_details: list[dict[str, Any]], update_details: list[dict[str, Any]], replaced_or_dropped_ids: Sequence[str]) -> list[dict[str, Any]]:
     """Remove prior records for updated or dropped models, then append new detail records."""
     purge_set = set(replaced_or_dropped_ids)
     filtered = [d for d in base_details if d.get("model_id") not in purge_set]
@@ -225,45 +194,13 @@ def merge_details(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Merge selective benchmark results into master dataset.")
-    parser.add_argument(
-        "--base",
-        "-b",
-        default="scripts/prompt_optimization/benchmark_results.json",
-        help="Base results JSON path",
-    )
-    parser.add_argument(
-        "--update",
-        "-u",
-        required=True,
-        help="Selective/update results JSON path",
-    )
-    parser.add_argument(
-        "--drop",
-        "-d",
-        default="",
-        help="Comma-separated model IDs to drop/supersede (e.g. inception/mercury-2,meta/muse-spark-1.2-contributor)",
-    )
-    parser.add_argument(
-        "--out",
-        "-o",
-        default=None,
-        help="Output merged results JSON path (default: overwrite --base)",
-    )
-    parser.add_argument(
-        "--no-details",
-        action="store_true",
-        help="Skip merging _details.json files",
-    )
-    parser.add_argument(
-        "--markdown",
-        action="store_true",
-        help="Print markdown ranking table to stdout",
-    )
-    parser.add_argument(
-        "--update-docs",
-        action="store_true",
-        help="Update ranking tables directly in docs/eval/benchmarks.md, README.md, and scripts/prompt_optimization/README.md",
-    )
+    parser.add_argument("--base", "-b", default="scripts/prompt_optimization/benchmark_results.json", help="Base results JSON path")
+    parser.add_argument("--update", "-u", required=True, help="Selective/update results JSON path")
+    parser.add_argument("--drop", "-d", default="", help="Comma-separated model IDs to drop/supersede (e.g. inception/mercury-2,meta/muse-spark-1.2-contributor)")
+    parser.add_argument("--out", "-o", default=None, help="Output merged results JSON path (default: overwrite --base)")
+    parser.add_argument("--no-details", action="store_true", help="Skip merging _details.json files")
+    parser.add_argument("--markdown", action="store_true", help="Print markdown ranking table to stdout")
+    parser.add_argument("--update-docs", action="store_true", help="Update ranking tables directly in docs/eval/benchmarks.md, README.md, and scripts/prompt_optimization/README.md")
     args = parser.parse_args(argv)
 
     base_path = Path(args.base).resolve()

@@ -77,11 +77,7 @@ def test_insert_cell_html_rich_keeps_temp_writer_registered_as_scratch():
 
     calc_doc, cell, desktop, temp_doc, _calc_ctrl, _writer_ctrl = _cell_and_docs()
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge = mock_bridge_cls.return_value
         mock_bridge.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
@@ -98,12 +94,7 @@ def test_insert_cell_html_rich_error_names_the_last_step():
     calc_doc, cell, desktop, _temp_doc, _calc_ctrl, writer_ctrl = _cell_and_docs()
     writer_ctrl.getTransferable.side_effect = RuntimeError("no transferable")
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-        pytest.raises(ToolExecutionError, match="get transferable"),
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt, pytest.raises(ToolExecutionError, match="get transferable"):
         mock_bridge = mock_bridge_cls.return_value
         mock_bridge.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
@@ -116,11 +107,7 @@ def test_failed_paste_keeps_the_writer_for_the_next_one():
 
     calc_doc, cell, desktop, temp_doc, _calc_ctrl, writer_ctrl = _cell_and_docs()
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge = mock_bridge_cls.return_value
         mock_bridge.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
@@ -161,11 +148,7 @@ def test_second_paste_reuses_the_hidden_writer():
     from plugin.calc import rich_html as rh
 
     calc_doc, cell, desktop, _temp_doc, _calc_ctrl, _writer_ctrl = _cell_and_docs()
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
 
@@ -183,11 +166,7 @@ def test_closed_kept_writer_is_replaced():
     doc2, _ctrl2 = _make_hidden_writer("902")
     desktop.loadComponentFromURL.side_effect = [doc1, doc2]
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
 
@@ -214,11 +193,7 @@ def test_nested_paste_gets_its_own_writer():
             entered[0] = True
             rh.insert_cell_html_rich(calc_doc, uno_ctx, "Z98", "<b>inner</b>")
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
         mock_fmt.insert_html_fragment_at_cursor.side_effect = _nested_import
@@ -236,11 +211,7 @@ def test_idle_writer_with_leftover_text_is_dropped():
     doc2, _ctrl2 = _make_hidden_writer("902")
     desktop.loadComponentFromURL.side_effect = [doc1, doc2]
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
 
@@ -299,11 +270,7 @@ def test_insert_cell_html_rich_releases_clipboard_and_keeps_writer():
     uno_ctx.getServiceManager.return_value = smgr
     uno_ctx.ServiceManager = smgr
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge = mock_bridge_cls.return_value
         mock_bridge.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
@@ -317,11 +284,7 @@ def test_insert_cell_html_rich_passes_sheet_prefix_to_bridge():
     from plugin.calc.rich_html import insert_cell_html_rich
 
     calc_doc, cell, desktop, _temp_doc, _calc_ctrl, _writer_ctrl = _cell_and_docs()
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge = mock_bridge_cls.return_value
         mock_bridge.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
@@ -338,11 +301,7 @@ def test_failed_paste_undoes_the_clear():
     calc_doc.getUndoManager.return_value = fake_undo
     calc_ctrl.insertTransferable.side_effect = RuntimeError("paste boom")
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
         with pytest.raises(ToolExecutionError, match="insert transferable"):
@@ -362,11 +321,7 @@ def test_disposed_document_mid_insert_is_document_disposed():
     calc_doc.getUndoManager.return_value = fake_undo
     calc_ctrl.insertTransferable.side_effect = DisposedException("gone")
 
-    with (
-        patch("plugin.calc.rich_html.get_desktop", return_value=desktop),
-        patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls,
-        patch("plugin.calc.rich_html.html_import") as mock_fmt,
-    ):
+    with patch("plugin.calc.rich_html.get_desktop", return_value=desktop), patch("plugin.calc.rich_html.CalcBridge") as mock_bridge_cls, patch("plugin.calc.rich_html.html_import") as mock_fmt:
         mock_bridge_cls.return_value.get_cell_by_address.return_value = cell
         mock_fmt.ensure_html_linebreaks.side_effect = lambda html: html
         with pytest.raises(DocumentDisposedError):

@@ -30,14 +30,7 @@ from plugin.framework.errors import ToolExecutionError, is_disposal, reraise_if_
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import Policy, main
 from plugin.framework.thread_guard import main_thread_only
-from plugin.framework.uno_context import (
-    enum_has_more,
-    execute_dispatch,
-    get_ctx,
-    supports_service,
-    uno,
-    uno_same,
-)
+from plugin.framework.uno_context import enum_has_more, execute_dispatch, get_ctx, supports_service, uno, uno_same
 from plugin.framework.vcl_pumping import process_events_to_idle, vcl_pump_active
 
 if TYPE_CHECKING:
@@ -65,11 +58,7 @@ def page_supports_annotations(page: Any) -> bool:
     on ``SdGenericDrawPage`` (``sd/source/ui/inc/unopage.hxx``); ``drawing.DrawPage`` does
     not publish ``XAnnotationAccess`` as a service, so check the methods directly.
     """
-    return (
-        hasattr(page, "createAnnotationEnumeration")
-        and hasattr(page, "createAndInsertAnnotation")
-        and hasattr(page, "removeAnnotation")
-    )
+    return hasattr(page, "createAnnotationEnumeration") and hasattr(page, "createAndInsertAnnotation") and hasattr(page, "removeAnnotation")
 
 
 def iter_page_annotations(page: Any) -> list[Any]:
@@ -82,10 +71,7 @@ def iter_page_annotations(page: Any) -> list[Any]:
 
 
 def _snapshot_annotations(page: Any) -> list[tuple[str, str, Any, str, Any, Any]]:
-    return [
-        (ann.Author, ann.Initials, ann.DateTime, ann.TextRange.getString(), ann.Position, ann.Size)
-        for ann in iter_page_annotations(page)
-    ]
+    return [(ann.Author, ann.Initials, ann.DateTime, ann.TextRange.getString(), ann.Position, ann.Size) for ann in iter_page_annotations(page)]
 
 
 def _replace_annotations(page: Any, snapshots: list[tuple[str, str, Any, str, Any, Any]]) -> None:
@@ -620,9 +606,7 @@ class DrawBridge:
         in_sorter = _is_slide_sorter(controller)
 
         try:
-            moved_direct = self._run_move_commands(
-                uno_ctx, controller, pages, source, from_index, to_index, in_sorter=in_sorter
-            )
+            moved_direct = self._run_move_commands(uno_ctx, controller, pages, source, from_index, to_index, in_sorter=in_sorter)
         except PageExchangeRollbackError:
             self._restore_controller_page(controller, prev_page)
             raise
@@ -642,9 +626,7 @@ class DrawBridge:
         try:
             execute_dispatch(uno_ctx, controller, ".uno:DiaMode")
             if _settle_view_switch(uno_ctx, controller, want_sorter=True):
-                moved = self._run_move_commands(
-                    uno_ctx, controller, pages, source, from_index, to_index, in_sorter=True
-                )
+                moved = self._run_move_commands(uno_ctx, controller, pages, source, from_index, to_index, in_sorter=True)
         except Exception as exc:
             if is_disposal(exc) or isinstance(exc, PageExchangeRollbackError):
                 raise
@@ -662,17 +644,7 @@ class DrawBridge:
             self._restore_controller_page(controller, prev_page)
         return moved
 
-    def _run_move_commands(
-        self,
-        uno_ctx: Any,
-        controller: Any,
-        pages: Any,
-        source: Any,
-        from_index: int,
-        to_index: int,
-        *,
-        in_sorter: bool,
-    ) -> bool:
+    def _run_move_commands(self, uno_ctx: Any, controller: Any, pages: Any, source: Any, from_index: int, to_index: int, *, in_sorter: bool) -> bool:
         count = int(pages.getCount())
         initial = [pages.getByIndex(i) for i in range(count)]
         expected = list(initial)
@@ -690,13 +662,8 @@ class DrawBridge:
                 execute_dispatch(uno_ctx, controller, cmd)
                 if not _order_matches(pages, next_order):
                     if not _order_matches(pages, initial):
-                        if not self._rollback_native_move(
-                            undo, uno_ctx, controller, pages, source, initial, from_index, in_sorter=in_sorter
-                        ):
-                            raise PageExchangeRollbackError(
-                                "Native slide move produced an unexpected order and could not restore "
-                                "the original slide order. The deck may be partially reordered."
-                            )
+                        if not self._rollback_native_move(undo, uno_ctx, controller, pages, source, initial, from_index, in_sorter=in_sorter):
+                            raise PageExchangeRollbackError("Native slide move produced an unexpected order and could not restore the original slide order. The deck may be partially reordered.")
                     return False
                 expected = next_order
                 cur = nxt
@@ -705,30 +672,14 @@ class DrawBridge:
                 raise
             log.debug("move_slide native dispatch failed: %s", exc)
             if not _order_matches(pages, initial):
-                if not self._rollback_native_move(
-                    undo, uno_ctx, controller, pages, source, initial, from_index, in_sorter=in_sorter
-                ):
-                    raise PageExchangeRollbackError(
-                        "Native slide move failed and could not restore the original slide order. "
-                        "The deck may be partially reordered. Original error: %s" % exc
-                    ) from exc
+                if not self._rollback_native_move(undo, uno_ctx, controller, pages, source, initial, from_index, in_sorter=in_sorter):
+                    raise PageExchangeRollbackError("Native slide move failed and could not restore the original slide order. The deck may be partially reordered. Original error: %s" % exc) from exc
             return False
         finally:
             undo.close()
         return cur == to_index
 
-    def _rollback_native_move(
-        self,
-        undo: WriterCompoundUndo,
-        uno_ctx: Any,
-        controller: Any,
-        pages: Any,
-        source: Any,
-        initial: list[Any],
-        from_index: int,
-        *,
-        in_sorter: bool,
-    ) -> bool:
+    def _rollback_native_move(self, undo: WriterCompoundUndo, uno_ctx: Any, controller: Any, pages: Any, source: Any, initial: list[Any], from_index: int, *, in_sorter: bool) -> bool:
         undo.close()
         if undo.entered and undo.rollback_if_top() and _order_matches(pages, initial):
             return True
@@ -740,16 +691,7 @@ class DrawBridge:
         self._undo_native_move(uno_ctx, controller, pages, source, from_index, in_sorter=in_sorter)
         return _order_matches(pages, initial)
 
-    def _undo_native_move(
-        self,
-        uno_ctx: Any,
-        controller: Any,
-        pages: Any,
-        source: Any,
-        target_index: int,
-        *,
-        in_sorter: bool,
-    ) -> None:
+    def _undo_native_move(self, uno_ctx: Any, controller: Any, pages: Any, source: Any, target_index: int, *, in_sorter: bool) -> None:
         count = int(pages.getCount())
         actual = -1
         for i in range(count):
@@ -787,12 +729,7 @@ class DrawBridge:
             if _page_has_animations(page):
                 blockers.append("animations")
             if blockers:
-                raise SlideMoveUnsupportedError(
-                    "Cannot move slide without LibreOffice's native slide move: "
-                    "slide %d has %s that the fallback cannot carry over. "
-                    "Open the Slide Pane in Normal view (or Page Pane in Draw) and try again."
-                    % (idx, " and ".join(blockers))
-                )
+                raise SlideMoveUnsupportedError("Cannot move slide without LibreOffice's native slide move: slide %d has %s that the fallback cannot carry over. Open the Slide Pane in Normal view (or Page Pane in Draw) and try again." % (idx, " and ".join(blockers)))
 
     def _bubble_page(self, pages: Any, start: int, dest: int) -> None:
         """Swap *start* with its neighbor until that slot's content is at *dest*.
@@ -822,10 +759,7 @@ class DrawBridge:
                     # raise PageExchangeRollbackError unless the failure is disposal or that type.
                     if isinstance(undo_exc, PageExchangeRollbackError) or is_disposal(undo_exc):
                         raise
-                    raise PageExchangeRollbackError(
-                        "Slide move could not undo a reorder step. The deck may be partially reordered. "
-                        "Original error: %s. Undo error: %s" % (exc, undo_exc)
-                    ) from undo_exc
+                    raise PageExchangeRollbackError("Slide move could not undo a reorder step. The deck may be partially reordered. Original error: %s. Undo error: %s" % (exc, undo_exc)) from undo_exc
             raise
 
     def _exchange_page_contents(self, first: Any, second: Any) -> None:
@@ -862,18 +796,12 @@ class DrawBridge:
                     raise
                 if is_disposal(exc):
                     raise exc from rollback_exc
-                raise PageExchangeRollbackError(
-                    "Slide exchange failed and its rollback failed. Some shapes are on the "
-                    "last slide (temporary page). Original error: %s" % rollback_exc
-                ) from rollback_exc
+                raise PageExchangeRollbackError("Slide exchange failed and its rollback failed. Some shapes are on the last slide (temporary page). Original error: %s" % rollback_exc) from rollback_exc
             if not rolled_back:
                 rollback_failed = True
                 if is_disposal(exc):
                     raise
-                raise PageExchangeRollbackError(
-                    "Slide exchange failed and its rollback failed. Some shapes are on the "
-                    "last slide (temporary page). Original error: %s" % exc
-                ) from exc
+                raise PageExchangeRollbackError("Slide exchange failed and its rollback failed. Some shapes are on the last slide (temporary page). Original error: %s" % exc) from exc
             raise
         finally:
             if temp is not None and not rollback_failed:
@@ -932,12 +860,7 @@ class DrawBridge:
 
     def _swap_page_meta(self, first: Any, second: Any) -> None:
         """Swap name, layout, master, visibility, footer/date/number, transition, notes, and comments."""
-        steps: tuple[tuple[str, Callable[[Any, Any], None]], ...] = (
-            ("page names", self._swap_page_names),
-            ("page props", self._swap_page_props),
-            ("speaker notes", self._swap_notes),
-            ("comments", self._swap_annotations),
-        )
+        steps: tuple[tuple[str, Callable[[Any, Any], None]], ...] = (("page names", self._swap_page_names), ("page props", self._swap_page_props), ("speaker notes", self._swap_notes), ("comments", self._swap_annotations))
         done: list[tuple[str, Callable[[Any, Any], None]]] = []
         try:
             for label, step in steps:
@@ -955,10 +878,7 @@ class DrawBridge:
                     if undo_error is None:
                         undo_error = restore_exc
             if undo_error is not None and not is_disposal(exc):
-                raise PageExchangeRollbackError(
-                    "Slide move could not restore page metadata after a failed swap. "
-                    "The deck may be partially reordered. Original error: %s" % exc
-                ) from undo_error
+                raise PageExchangeRollbackError("Slide move could not restore page metadata after a failed swap. The deck may be partially reordered. Original error: %s" % exc) from undo_error
             raise
 
     def _swap_page_names(self, first: Any, second: Any) -> None:
@@ -1123,9 +1043,7 @@ class DrawBridge:
             present = text_first if text_second is None else text_second
             if not present:
                 return
-            raise RuntimeError(
-                "move_slide cannot move speaker notes: the neighboring slide has no notes shape"
-            )
+            raise RuntimeError("move_slide cannot move speaker notes: the neighboring slide has no notes shape")
         if not set_notes_text(first, text_second):
             raise RuntimeError("move_slide notes shape missing")
         try:
@@ -1150,9 +1068,7 @@ class DrawBridge:
         if not first_anns and not second_anns:
             return
         if not first_ok or not second_ok:
-            raise RuntimeError(
-                "move_slide cannot move comments: the neighboring slide does not support annotations"
-            )
+            raise RuntimeError("move_slide cannot move comments: the neighboring slide does not support annotations")
         try:
             _replace_annotations(first, second_anns)
             _replace_annotations(second, first_anns)
@@ -1170,11 +1086,7 @@ class DrawBridge:
                     if restore_error is None:
                         restore_error = restore_exc
             if restore_error is not None:
-                raise PageExchangeRollbackError(
-                    "Slide move could not restore comments after a failed swap; "
-                    "some comments may be missing. The deck may be partially reordered. "
-                    "Original error: %s" % exc
-                ) from restore_error
+                raise PageExchangeRollbackError("Slide move could not restore comments after a failed swap; some comments may be missing. The deck may be partially reordered. Original error: %s" % exc) from restore_error
             raise
 
     def _remove_page_quietly(self, pages: Any, page: Any) -> None:
@@ -1301,6 +1213,7 @@ def page_size(page: Any) -> tuple[int, int] | None:
 
 def _writer_page_style_name_at_cursor(doc: Any) -> str | None:
     """Best-effort page style name from the paragraph at the view cursor."""
+
     def _body() -> str | None:
         ctrl = doc.getCurrentController()
         vc = ctrl.getViewCursor()
@@ -1331,16 +1244,8 @@ def _writer_page_box_for_style(doc: Any, style_name: str) -> dict[str, Any] | No
         return {
             "style": style_name,
             "landscape": bool(style.getPropertyValue("IsLandscape")),
-            "paper": {
-                "width": int(style.getPropertyValue("Width")),
-                "height": int(style.getPropertyValue("Height")),
-            },
-            "margins": {
-                "left": int(style.getPropertyValue("LeftMargin")),
-                "right": int(style.getPropertyValue("RightMargin")),
-                "top": int(style.getPropertyValue("TopMargin")),
-                "bottom": int(style.getPropertyValue("BottomMargin")),
-            },
+            "paper": {"width": int(style.getPropertyValue("Width")), "height": int(style.getPropertyValue("Height"))},
+            "margins": {"left": int(style.getPropertyValue("LeftMargin")), "right": int(style.getPropertyValue("RightMargin")), "top": int(style.getPropertyValue("TopMargin")), "bottom": int(style.getPropertyValue("BottomMargin"))},
         }
 
     return uno_read(_body, None)
@@ -1488,8 +1393,7 @@ def get_draw_context_for_chat(model: Any, max_context: int) -> str:
         size = page_size(active_page)
         if size is not None:
             page_w, page_h = size
-            ctx_str += "%s Size: width=%d, height=%d (1/100 mm)\n" % (
-                "Slide" if is_impress_doc else "Page", page_w, page_h)
+            ctx_str += "%s Size: width=%d, height=%d (1/100 mm)\n" % ("Slide" if is_impress_doc else "Page", page_w, page_h)
 
         # A blank slide is falsy (see get_active_page_index) but still has speaker notes, so test `is not None`.
         if active_page is not None:

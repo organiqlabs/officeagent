@@ -8,13 +8,7 @@ import struct
 from unittest.mock import patch
 import zipfile
 
-from plugin.draw.otp_zip import (
-    MAX_MEMBER_BYTES,
-    _find_member,
-    extract_member,
-    norm_zip_name,
-    read_member,
-)
+from plugin.draw.otp_zip import MAX_MEMBER_BYTES, _find_member, extract_member, norm_zip_name, read_member
 
 
 def test_norm_zip_name():

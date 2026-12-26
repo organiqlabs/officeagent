@@ -14,12 +14,7 @@ import pytest
 
 from plugin.doc.visual_helpers import AmbiguousGraphicNameError
 from plugin.framework.errors import CalcError, DocumentDisposedError, ToolExecutionError
-from plugin.vision.vision_runner import (
-    _resolve_locale_candidates,
-    resolve_vision_image,
-    run_and_insert_vision_for_selection,
-    run_trusted_vision,
-)
+from plugin.vision.vision_runner import _resolve_locale_candidates, resolve_vision_image, run_and_insert_vision_for_selection, run_trusted_vision
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -28,9 +23,7 @@ def test_resolve_vision_image_selection_returns_raw_bytes():
     doc = MagicMock()
     graphic = MagicMock()
     raw = b"fake-png-bytes"
-    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch(
-        "plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=raw
-    ):
+    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=raw):
         assert resolve_vision_image(ctx, doc, "") == (graphic, raw)
 
 
@@ -47,9 +40,7 @@ def test_resolve_vision_image_selection_raises_when_export_fails():
     ctx = MagicMock()
     doc = MagicMock()
     graphic = MagicMock()
-    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch(
-        "plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=RuntimeError("export failed")
-    ):
+    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=RuntimeError("export failed")):
         with pytest.raises(ToolExecutionError) as exc:
             resolve_vision_image(ctx, doc, "")
     assert exc.value.code == "IMAGE_EXPORT_FAILED"
@@ -60,33 +51,20 @@ def test_resolve_vision_image_selection_raises_when_export_returns_none():
     ctx = MagicMock()
     doc = MagicMock()
     graphic = MagicMock()
-    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch(
-        "plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=None
-    ):
+    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=graphic), patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=None):
         with pytest.raises(ToolExecutionError) as exc:
             resolve_vision_image(ctx, doc, "")
     assert exc.value.code == "NO_IMAGE_SELECTED"
 
 
 @pytest.mark.parametrize("image_name", ["", "Img1"])
-@pytest.mark.parametrize(
-    "exc_factory",
-    [
-        lambda: DisposedException("disposed"),
-        lambda: DocumentDisposedError("closed"),
-    ],
-)
+@pytest.mark.parametrize("exc_factory", [lambda: DisposedException("disposed"), lambda: DocumentDisposedError("closed")])
 def test_image_export_reraises_disposed_document(image_name, exc_factory):
     ctx = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=MagicMock()),
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=MagicMock()),
-        patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=exc_factory()),
-    ):
+    with patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=MagicMock()), patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=MagicMock()), patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=exc_factory()):
         with pytest.raises(DocumentDisposedError):
             resolve_vision_image(ctx, doc, image_name)
-
 
 
 @patch("plugin.vision.vision_runner._resolve_locale_candidates", return_value=["en"])
@@ -192,7 +170,6 @@ def test_resolve_vision_image_raises_when_export_returns_none(mock_get_obj, mock
     assert exc.value.code == "IMAGE_NOT_FOUND"
 
 
-
 @patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {}))
 @patch("plugin.vision.vision_runner.get_lo_locale", return_value="fr_FR")
 @patch("plugin.vision.vision_runner.run_vision")
@@ -213,23 +190,10 @@ def test_run_trusted_vision_resolves_lang_from_locale(mock_resolve, mock_run_vis
 
 def _fake_run_vision(_ctx, _doc, *, helper, params, cancel=None, on_exported=None, graphic=None):
     name = params["image_name"]
-    return {
-        "status": "ok",
-        "helper": helper,
-        "full_text": f"text-{name}",
-        "html": f"<p>{name}</p>",
-        "metrics": {"line_count": 1},
-        "warnings": [],
-    }
+    return {"status": "ok", "helper": helper, "full_text": f"text-{name}", "html": f"<p>{name}</p>", "metrics": {"line_count": 1}, "warnings": []}
 
 
-@pytest.mark.parametrize(
-    ("names", "expected_full_text"),
-    [
-        pytest.param(["Img1", "Img2"], "text-Img1\n\ntext-Img2", id="forward_order"),
-        pytest.param(["Img2", "Img1"], "text-Img2\n\ntext-Img1", id="reverse_order"),
-    ],
-)
+@pytest.mark.parametrize(("names", "expected_full_text"), [pytest.param(["Img1", "Img2"], "text-Img1\n\ntext-Img2", id="forward_order"), pytest.param(["Img2", "Img1"], "text-Img2\n\ntext-Img1", id="reverse_order")])
 @patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {}))
 @patch("plugin.vision.vision_runner.run_trusted_vision", side_effect=_fake_run_vision)
 @patch("plugin.doc.visual_helpers.graphic_objects_in_selection")
@@ -265,23 +229,10 @@ def test_run_and_insert_vision_for_selection_loops_by_name(mock_pairs, mock_run,
 def test_run_and_insert_vision_for_selection_image_name_short_circuits(mock_pairs, mock_run, _mock_merge):
     ctx = MagicMock()
     doc = MagicMock()
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "extract_text",
-        "full_text": "only",
-        "html": "<p>only</p>",
-        "metrics": {},
-        "warnings": [],
-    }
+    mock_run.return_value = {"status": "ok", "helper": "extract_text", "full_text": "only", "html": "<p>only</p>", "metrics": {}, "warnings": []}
 
     with patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as insert:
-        result = run_and_insert_vision_for_selection(
-            ctx,
-            doc,
-            helper="extract_text",
-            params={"image_name": "Photo1"},
-            insert_into_document=True,
-        )
+        result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", params={"image_name": "Photo1"}, insert_into_document=True)
 
     mock_pairs.assert_not_called()
     mock_run.assert_called_once()
@@ -351,9 +302,7 @@ def test_cancel_reaches_run_vision(_mock_pairs, _mock_resolve, mock_run_vision, 
 
     ctx = MagicMock(spec=[])  # a UNO component context has no send_cancellation attribute
     scope = SendCancellation()
-    with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn(*a)), \
-            patch("plugin.vision.vision_runner._resolve_locale_candidates", return_value=["en"]), \
-            patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)):
+    with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn(*a)), patch("plugin.vision.vision_runner._resolve_locale_candidates", return_value=["en"]), patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)):
         run_and_insert_vision_for_selection(ctx, MagicMock(), helper="extract_text", cancel=scope)
     assert mock_run_vision.call_args.kwargs["cancel"] is scope
 
@@ -374,9 +323,7 @@ def test_run_and_insert_single_image_failure_returns_its_error(mock_pairs, mock_
 
 
 def test_run_trusted_vision_rejects_unimplemented_helper_before_export():
-    with patch("plugin.vision.vision_runner.resolve_vision_image") as export, patch(
-        "plugin.vision.vision_runner.run_vision"
-    ) as rpc:
+    with patch("plugin.vision.vision_runner.resolve_vision_image") as export, patch("plugin.vision.vision_runner.run_vision") as rpc:
         with pytest.raises(ToolExecutionError) as exc:
             run_trusted_vision(MagicMock(), MagicMock(), helper="detect_objects")
     assert exc.value.code == "VISION_ERROR"
@@ -442,12 +389,7 @@ class _FakeWriterCursor:
         return source.get(prop)
 
 
-def _writer_graphic_at(
-    paragraphs: list[_FakeParagraph],
-    anchor_idx: int,
-    *,
-    graphic_locale: Any = None,
-) -> tuple[MagicMock, MagicMock]:
+def _writer_graphic_at(paragraphs: list[_FakeParagraph], anchor_idx: int, *, graphic_locale: Any = None) -> tuple[MagicMock, MagicMock]:
     doc = _doc_for_service("com.sun.star.text.TextDocument")
     text_obj = MagicMock()
     text_obj.createTextCursorByRange.side_effect = lambda _rng: _FakeWriterCursor(paragraphs, anchor_idx)
@@ -501,10 +443,12 @@ def test_named_image_locale_ignores_other_selection():
     graphic.getPropertyValue.side_effect = lambda prop: _locale("fr", "FR") if prop == "CharLocale" else None
     doc.CurrentController.Selection.getPropertyValue.return_value = _locale("de", "DE")
 
-    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic) as mock_get_obj, \
-            patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})), \
-            patch("plugin.vision.vision_runner.run_vision") as mock_run_vision, \
-            patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=b"png"):
+    with (
+        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic) as mock_get_obj,
+        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
+        patch("plugin.vision.vision_runner.run_vision") as mock_run_vision,
+        patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=b"png"),
+    ):
         mock_run_vision.return_value = {"status": "ok", "helper": "extract_text", "full_text": "hi"}
         run_trusted_vision(ctx, doc, helper="extract_text", params={"image_name": "Photo1"})
 
@@ -520,11 +464,13 @@ def test_named_image_without_char_locale_uses_ui_locale_not_selection():
     graphic.getPropertyValue.return_value = None
     doc.CurrentController.Selection.getPropertyValue.return_value = _locale("de", "DE")
 
-    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic) as mock_get_obj, \
-            patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})), \
-            patch("plugin.vision.vision_runner.run_vision") as mock_run_vision, \
-            patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=b"png"), \
-            patch("plugin.vision.vision_runner.get_lo_locale", return_value="en_US"):
+    with (
+        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic) as mock_get_obj,
+        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
+        patch("plugin.vision.vision_runner.run_vision") as mock_run_vision,
+        patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", return_value=b"png"),
+        patch("plugin.vision.vision_runner.get_lo_locale", return_value="en_US"),
+    ):
         mock_run_vision.return_value = {"status": "ok", "helper": "extract_text", "full_text": "hi"}
         run_trusted_vision(ctx, doc, helper="extract_text", params={"image_name": "Photo1"})
 
@@ -557,11 +503,7 @@ def test_resolve_locale_keeps_region_and_fallbacks(char_locale, lo_locale, expec
 
 def test_writer_anchor_paragraph_locale_beats_graphic_and_stale_params_lang():
     ctx = MagicMock()
-    doc, graphic = _writer_graphic_at(
-        [_FakeParagraph("Ceci est un rapport en français.", {"CharLocale": _locale("fr", "FR")})],
-        anchor_idx=0,
-        graphic_locale=_locale("en", "US"),
-    )
+    doc, graphic = _writer_graphic_at([_FakeParagraph("Ceci est un rapport en français.", {"CharLocale": _locale("fr", "FR")})], anchor_idx=0, graphic_locale=_locale("en", "US"))
     with (
         patch("plugin.framework.config.get_config", side_effect=lambda k: "es" if k == "vision.lang" else None),
         patch("plugin.vision.vision_runner.resolve_vision_image", return_value=(graphic, b"png")),
@@ -574,24 +516,12 @@ def test_writer_anchor_paragraph_locale_beats_graphic_and_stale_params_lang():
 
 def test_writer_empty_anchor_paragraph_uses_prev_then_next_paragraph():
     # Previous paragraph wins when anchor paragraph is image-only.
-    doc, graphic = _writer_graphic_at(
-        [
-            _FakeParagraph("Österreichischer Bericht", {"CharLocale": _locale("de", "AT")}),
-            _FakeParagraph("", {"CharLocale": _locale("en", "US")}),
-            _FakeParagraph("Texto en español", {"CharLocale": _locale("es", "ES")}),
-        ],
-        anchor_idx=1,
-        graphic_locale=_locale("en", "US"),
-    )
+    doc, graphic = _writer_graphic_at([_FakeParagraph("Österreichischer Bericht", {"CharLocale": _locale("de", "AT")}), _FakeParagraph("", {"CharLocale": _locale("en", "US")}), _FakeParagraph("Texto en español", {"CharLocale": _locale("es", "ES")})], anchor_idx=1, graphic_locale=_locale("en", "US"))
     assert _resolved_locale(MagicMock(), doc, graphic) == "de-AT"
 
     # When anchor and previous paragraphs are empty or unknown, next paragraph is used.
     doc2, graphic2 = _writer_graphic_at(
-        [
-            _FakeParagraph("Ignored", {"CharLocale": _locale("zxx"), "CharLocaleAsian": _locale("zh", "CN")}),
-            _FakeParagraph("", {"CharLocale": _locale("en", "US")}),
-            _FakeParagraph("繁體中文說明", {"CharLocale": _locale("en", "US"), "CharLocaleAsian": _locale("zh", "TW")}),
-        ],
+        [_FakeParagraph("Ignored", {"CharLocale": _locale("zxx"), "CharLocaleAsian": _locale("zh", "CN")}), _FakeParagraph("", {"CharLocale": _locale("en", "US")}), _FakeParagraph("繁體中文說明", {"CharLocale": _locale("en", "US"), "CharLocaleAsian": _locale("zh", "TW")})],
         anchor_idx=1,
         graphic_locale=_locale("en", "US"),
     )
@@ -599,32 +529,16 @@ def test_writer_empty_anchor_paragraph_uses_prev_then_next_paragraph():
 
 
 def test_writer_complex_script_and_mixed_locale_paragraph():
-    doc_ar, graphic_ar = _writer_graphic_at(
-        [_FakeParagraph("مرحبا بالعالم", {"CharLocale": _locale("en", "US"), "CharLocaleComplex": _locale("ar", "SA")})],
-        anchor_idx=0,
-    )
+    doc_ar, graphic_ar = _writer_graphic_at([_FakeParagraph("مرحبا بالعالم", {"CharLocale": _locale("en", "US"), "CharLocaleComplex": _locale("ar", "SA")})], anchor_idx=0)
     assert _resolved_locale(MagicMock(), doc_ar, graphic_ar) == "ar-SA"
 
-    doc_mixed, graphic_mixed = _writer_graphic_at(
-        [_FakeParagraph("Bonjour Hello", {"CharLocale": None}, start_props={"CharLocale": _locale("fr", "FR")})],
-        anchor_idx=0,
-    )
+    doc_mixed, graphic_mixed = _writer_graphic_at([_FakeParagraph("Bonjour Hello", {"CharLocale": None}, start_props={"CharLocale": _locale("fr", "FR")})], anchor_idx=0)
     assert _resolved_locale(MagicMock(), doc_mixed, graphic_mixed) == "fr-FR"
 
 
-@pytest.mark.parametrize(
-    ("text", "complex_locale", "expected"),
-    [
-        ("ສະບາຍດີ", _locale("lo", "LA"), "lo-LA"),
-        ("ሰላም ልዑል", _locale("am", "ET"), "am-ET"),
-        ("ᠮᠣᠩᠭᠣᠯ", _locale("mn", "CN"), "mn-CN"),
-    ],
-)
+@pytest.mark.parametrize(("text", "complex_locale", "expected"), [("ສະບາຍດີ", _locale("lo", "LA"), "lo-LA"), ("ሰላም ልዑል", _locale("am", "ET"), "am-ET"), ("ᠮᠣᠩᠭᠣᠯ", _locale("mn", "CN"), "mn-CN")])
 def test_writer_lao_ethiopic_mongolian_select_char_locale_complex(text, complex_locale, expected):
-    doc, graphic = _writer_graphic_at(
-        [_FakeParagraph(text, {"CharLocale": _locale("en", "US"), "CharLocaleComplex": complex_locale})],
-        anchor_idx=0,
-    )
+    doc, graphic = _writer_graphic_at([_FakeParagraph(text, {"CharLocale": _locale("en", "US"), "CharLocaleComplex": complex_locale})], anchor_idx=0)
     assert _resolved_locale(MagicMock(), doc, graphic) == expected
 
 
@@ -632,13 +546,9 @@ def test_calc_anchor_cell_locale_beats_graphic_locale():
     doc = _doc_for_service("com.sun.star.sheet.SpreadsheetDocument")
     cell = MagicMock()
     cell.getString.return_value = "繁體中文表格"
-    cell.getPropertyValue.side_effect = lambda prop: (
-        _locale("zh", "TW") if prop == "CharLocaleAsian" else _locale("en", "US") if prop == "CharLocale" else None
-    )
+    cell.getPropertyValue.side_effect = lambda prop: (_locale("zh", "TW") if prop == "CharLocaleAsian" else _locale("en", "US") if prop == "CharLocale" else None)
     graphic = MagicMock()
-    graphic.getPropertyValue.side_effect = lambda prop: (
-        cell if prop == "Anchor" else _locale("en", "US") if prop == "CharLocale" else None
-    )
+    graphic.getPropertyValue.side_effect = lambda prop: (cell if prop == "Anchor" else _locale("en", "US") if prop == "CharLocale" else None)
     assert _resolved_locale(MagicMock(), doc, graphic) == "zh-TW"
 
 
@@ -678,10 +588,7 @@ def test_draw_nearby_shape_cursor_locale_beats_graphic_locale():
 
 def test_run_trusted_vision_steps_down_on_unsupported_language():
     ctx = MagicMock()
-    doc, graphic = _writer_graphic_at(
-        [_FakeParagraph("ქართული ტექსტი", {"CharLocale": _locale("ka", "GE")})],
-        anchor_idx=0,
-    )
+    doc, graphic = _writer_graphic_at([_FakeParagraph("ქართული ტექსტი", {"CharLocale": _locale("ka", "GE")})], anchor_idx=0)
     seen_langs: list[str] = []
 
     def fake_run_vision(_ctx, spec, _png, **_kwargs):
@@ -707,10 +614,7 @@ def test_run_trusted_vision_steps_down_on_unsupported_language():
 
 def test_run_trusted_vision_steps_down_to_ui_locale_then_en():
     ctx = MagicMock()
-    doc, graphic = _writer_graphic_at(
-        [_FakeParagraph("ქართული ტექსტი", {"CharLocale": _locale("ka", "GE")})],
-        anchor_idx=0,
-    )
+    doc, graphic = _writer_graphic_at([_FakeParagraph("ქართული ტექსტი", {"CharLocale": _locale("ka", "GE")})], anchor_idx=0)
     seen_langs: list[str] = []
 
     def fake_run_vision(_ctx, spec, _png, **_kwargs):
@@ -734,11 +638,12 @@ def test_run_trusted_vision_steps_down_to_ui_locale_then_en():
 
 
 def test_run_trusted_vision_rejects_oversized_image_before_rpc():
-    with patch("plugin.vision.vision_runner.VISION_IMAGE_MAX_BYTES", 4), patch(
-        "plugin.vision.vision_runner.resolve_vision_image", return_value=(MagicMock(), b"12345")
-    ), patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})), patch(
-        "plugin.vision.vision_runner.run_vision"
-    ) as rpc:
+    with (
+        patch("plugin.vision.vision_runner.VISION_IMAGE_MAX_BYTES", 4),
+        patch("plugin.vision.vision_runner.resolve_vision_image", return_value=(MagicMock(), b"12345")),
+        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
+        patch("plugin.vision.vision_runner.run_vision") as rpc,
+    ):
         with pytest.raises(ToolExecutionError) as exc:
             run_trusted_vision(MagicMock(), MagicMock(), helper="extract_text")
     assert exc.value.code == "IMAGE_TOO_LARGE"
@@ -768,12 +673,13 @@ def test_ocr_rpc_runs_outside_main_thread_marshal():
         seen["insert"] = depth["n"]
         return "inserted", False
 
-    with patch("plugin.framework.queue_executor.main.call", side_effect=fake_exec), patch(
-        "plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision
-    ), patch("plugin.vision.vision_runner.resolve_vision_image", side_effect=fake_export), patch(
-        "plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})
-    ), patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock())]), patch(
-        "plugin.vision.vision_egress.insert_vision_result", side_effect=fake_insert
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=fake_exec),
+        patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision),
+        patch("plugin.vision.vision_runner.resolve_vision_image", side_effect=fake_export),
+        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
+        patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock())]),
+        patch("plugin.vision.vision_egress.insert_vision_result", side_effect=fake_insert),
     ):
         ctx = MagicMock()
         result = run_and_insert_vision_for_selection(ctx, MagicMock(), helper="extract_structure")
@@ -867,9 +773,7 @@ def test_run_and_insert_vision_multi_image_partial_failure_attaches_results():
         patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock()), ("Img2", MagicMock())]),
         patch("plugin.vision.vision_runner.run_trusted_vision", side_effect=fake_run_trusted),
     ):
-        result = run_and_insert_vision_for_selection(
-            ctx, doc, helper="extract_text", insert_into_document=False
-        )
+        result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", insert_into_document=False)
 
     assert result["status"] == "error"
     assert result["message"] == "OCR failed for Img2 (OCR model crashed); 1 of 2 images completed."
@@ -931,11 +835,7 @@ def test_run_and_insert_all_empty_reports_not_inserted():
     doc = MagicMock()
     empty_res = {"status": "ok", "helper": "extract_structure", "html": "<h1>img</h1><p></p>", "full_text": "", "tables": []}
 
-    with (
-        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a)),
-        patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock())]),
-        patch("plugin.vision.vision_runner.run_trusted_vision", return_value=empty_res),
-    ):
+    with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a)), patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock())]), patch("plugin.vision.vision_runner.run_trusted_vision", return_value=empty_res):
         result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", insert_into_document=True)
 
     assert result["status"] == "ok"
@@ -944,14 +844,7 @@ def test_run_and_insert_all_empty_reports_not_inserted():
     assert "text returned" not in result["message"].lower()
 
 
-@pytest.mark.parametrize(
-    ("outcomes", "expected_deleted", "expected_kept"),
-    [
-        (["image_deleted", "empty", "image_kept"], ["Img1"], ["Img3"]),
-        (["inserted", "empty", "image_kept"], [], ["Img3"]),
-        (["image_deleted", "empty", "inserted"], ["Img1"], []),
-    ],
-)
+@pytest.mark.parametrize(("outcomes", "expected_deleted", "expected_kept"), [(["image_deleted", "empty", "image_kept"], ["Img1"], ["Img3"]), (["inserted", "empty", "image_kept"], [], ["Img3"]), (["image_deleted", "empty", "inserted"], ["Img1"], [])])
 def test_run_and_insert_tracks_deleted_images(outcomes, expected_deleted, expected_kept):
     ctx = MagicMock()
     doc = MagicMock()
@@ -976,13 +869,7 @@ def test_run_and_insert_tracks_deleted_images(outcomes, expected_deleted, expect
         assert "kept_images_delete_not_trackable" not in result
 
 
-@pytest.mark.parametrize(
-    ("outcome", "expected_key"),
-    [
-        ("image_deleted", "deleted_images"),
-        ("image_kept", "kept_images_delete_not_trackable"),
-    ],
-)
+@pytest.mark.parametrize(("outcome", "expected_key"), [("image_deleted", "deleted_images"), ("image_kept", "kept_images_delete_not_trackable")])
 def test_run_and_insert_partial_failure_preserves_deleted_images(outcome, expected_key):
     ctx = MagicMock()
     doc = MagicMock()
@@ -1006,13 +893,7 @@ def test_run_and_insert_partial_failure_preserves_deleted_images(outcome, expect
     assert result[expected_key] == ["Img1"]
 
 
-@pytest.mark.parametrize(
-    ("outcome", "expected_key"),
-    [
-        ("image_deleted", "deleted_images"),
-        ("image_kept", "kept_images_delete_not_trackable"),
-    ],
-)
+@pytest.mark.parametrize(("outcome", "expected_key"), [("image_deleted", "deleted_images"), ("image_kept", "kept_images_delete_not_trackable")])
 def test_run_and_insert_cancelled_after_delete_preserves_deleted_images(outcome, expected_key):
     from plugin.framework.send_cancellation import SendCancelled
 
@@ -1039,14 +920,7 @@ def test_run_and_insert_cancelled_after_delete_preserves_deleted_images(outcome,
     assert result[expected_key] == ["Img1"]
 
 
-@pytest.mark.parametrize(
-    ("fail_at", "error"),
-    [
-        ("ocr", ToolExecutionError("Image 'Img2' not found.", code="IMAGE_NOT_FOUND")),
-        ("insert", ToolExecutionError("Image 'Img2' not found.", code="IMAGE_NOT_FOUND")),
-        ("insert", CalcError("Sheet 'S' is protected.", code="CELLS_PROTECTED")),
-    ],
-)
+@pytest.mark.parametrize(("fail_at", "error"), [("ocr", ToolExecutionError("Image 'Img2' not found.", code="IMAGE_NOT_FOUND")), ("insert", ToolExecutionError("Image 'Img2' not found.", code="IMAGE_NOT_FOUND")), ("insert", CalcError("Sheet 'S' is protected.", code="CELLS_PROTECTED"))])
 def test_run_and_insert_tool_error_on_second_of_three_continues_and_returns_partial(fail_at, error):
     ctx = MagicMock()
     doc = MagicMock()
@@ -1285,21 +1159,11 @@ def test_run_and_insert_worker_cancelled_returns_stopped_without_failed_image():
     assert "failed_images" not in result
 
 
-@pytest.mark.parametrize(
-    "exc_factory",
-    [
-        lambda: DisposedException("SwXTextDocument not valid"),
-        lambda: DocumentDisposedError("closed"),
-    ],
-)
+@pytest.mark.parametrize("exc_factory", [lambda: DisposedException("SwXTextDocument not valid"), lambda: DocumentDisposedError("closed")])
 def test_run_trusted_vision_closed_document_raises_document_disposed(exc_factory):
     ctx = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=exc_factory()),
-        patch("plugin.vision.vision_runner.run_vision") as mock_run_vision,
-    ):
+    with patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})), patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=exc_factory()), patch("plugin.vision.vision_runner.run_vision") as mock_run_vision:
         with pytest.raises(DocumentDisposedError):
             run_trusted_vision(ctx, doc, helper="extract_text", params={"image_name": "Img1"})
     mock_run_vision.assert_not_called()
@@ -1310,10 +1174,7 @@ def test_run_trusted_vision_lookup_error_keeps_its_type():
     doc = MagicMock()
     with (
         patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda params: dict(params or {})),
-        patch(
-            "plugin.doc.visual_helpers.get_graphic_object_by_name",
-            side_effect=AmbiguousGraphicNameError("Several objects named 'Img1'"),
-        ),
+        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", side_effect=AmbiguousGraphicNameError("Several objects named 'Img1'")),
         patch("plugin.vision.vision_runner.run_vision") as mock_run_vision,
     ):
         with pytest.raises(AmbiguousGraphicNameError, match="Several objects named 'Img1'"):
@@ -1321,21 +1182,8 @@ def test_run_trusted_vision_lookup_error_keeps_its_type():
     mock_run_vision.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("export_patch", "expected_code", "expected_substr"),
-    [
-        ({"return_value": None}, "NO_IMAGE_SELECTED", None),
-        (
-            {"side_effect": RuntimeError("boom")},
-            "IMAGE_EXPORT_FAILED",
-            "Could not export the selected image: boom",
-        ),
-    ],
-    ids=["export_returns_none", "export_raises"],
-)
-def test_run_trusted_vision_selected_image_errors_do_not_name_an_empty_image(
-    export_patch, expected_code, expected_substr
-):
+@pytest.mark.parametrize(("export_patch", "expected_code", "expected_substr"), [({"return_value": None}, "NO_IMAGE_SELECTED", None), ({"side_effect": RuntimeError("boom")}, "IMAGE_EXPORT_FAILED", "Could not export the selected image: boom")], ids=["export_returns_none", "export_raises"])
+def test_run_trusted_vision_selected_image_errors_do_not_name_an_empty_image(export_patch, expected_code, expected_substr):
     ctx = MagicMock()
     doc = MagicMock()
     with (
@@ -1353,22 +1201,11 @@ def test_run_trusted_vision_selected_image_errors_do_not_name_an_empty_image(
     mock_run_vision.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("params", "lookup_target", "expected_code"),
-    [
-        ({}, "plugin.doc.visual_helpers.selected_graphic_object", "NO_IMAGE_SELECTED"),
-        ({"image_name": "Missing"}, "plugin.doc.visual_helpers.get_graphic_object_by_name", "IMAGE_NOT_FOUND"),
-    ],
-    ids=["selection_miss", "named_miss"],
-)
+@pytest.mark.parametrize(("params", "lookup_target", "expected_code"), [({}, "plugin.doc.visual_helpers.selected_graphic_object", "NO_IMAGE_SELECTED"), ({"image_name": "Missing"}, "plugin.doc.visual_helpers.get_graphic_object_by_name", "IMAGE_NOT_FOUND")], ids=["selection_miss", "named_miss"])
 def test_run_trusted_vision_looks_up_a_missing_image_once(params, lookup_target, expected_code):
     ctx = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda p: dict(p or {})),
-        patch(lookup_target, return_value=None) as mock_lookup,
-        patch("plugin.vision.vision_runner.run_vision") as mock_run_vision,
-    ):
+    with patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda p: dict(p or {})), patch(lookup_target, return_value=None) as mock_lookup, patch("plugin.vision.vision_runner.run_vision") as mock_run_vision:
         with pytest.raises(ToolExecutionError) as exc:
             run_trusted_vision(ctx, doc, helper="extract_text", params=params)
     assert exc.value.code == expected_code
@@ -1405,10 +1242,7 @@ def test_run_and_insert_keeps_shape_across_selection_change(img_name):
         patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=shape_b),
         patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=fake_export),
         patch("plugin.vision.vision_runner.get_lo_locale", return_value="en-US"),
-        patch(
-            "plugin.vision.vision_runner.run_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "full_text": "hi", "html": "<p>hi</p>"},
-        ),
+        patch("plugin.vision.vision_runner.run_vision", return_value={"status": "ok", "helper": "extract_structure", "full_text": "hi", "html": "<p>hi</p>"}),
         patch("plugin.vision.vision_egress.insert_vision_result", side_effect=fake_insert),
     ):
         result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", insert_into_document=True)
@@ -1443,10 +1277,7 @@ def test_run_and_insert_writer_named_image_passes_none_graphic_and_looks_up_by_n
         patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=shape_named) as mock_by_name,
         patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=fake_export),
         patch("plugin.vision.vision_runner.get_lo_locale", return_value="en-US"),
-        patch(
-            "plugin.vision.vision_runner.run_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "full_text": "hi", "html": "<p>hi</p>"},
-        ),
+        patch("plugin.vision.vision_runner.run_vision", return_value={"status": "ok", "helper": "extract_structure", "full_text": "hi", "html": "<p>hi</p>"}),
         patch("plugin.vision.vision_egress.insert_vision_result", side_effect=fake_insert),
     ):
         run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", insert_into_document=True)
@@ -1513,10 +1344,7 @@ def test_run_and_insert_partial_end_preserves_recorded(end_kind):
 
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a)),
-        patch(
-            "plugin.doc.visual_helpers.graphic_objects_in_selection",
-            return_value=[("Img1", MagicMock()), ("Img2", MagicMock())],
-        ),
+        patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Img1", MagicMock()), ("Img2", MagicMock())]),
         patch("plugin.vision.vision_runner.run_trusted_vision", side_effect=_run_side_effect),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", True)),
     ):

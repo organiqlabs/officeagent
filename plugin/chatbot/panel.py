@@ -31,29 +31,14 @@ from plugin.chatbot.chat_session import ChatSession, append_slash_local_message
 from plugin.chatbot.dialogs import query_text as read_query_text, set_model_enabled
 from plugin.chatbot.send_handlers import SendHandlersMixin, dispatch_sidebar_send
 from plugin.chatbot.tool_loop import ToolCallingMixin
-from plugin.chatbot.tool_loop_actions import (
-    assign_send_outcome,
-    abort_turn,
-    running_turn,
-    current_turn,
-    begin_send_turn,
-    clear_pending_audio_wav,
-    drop_turn,
-    send_outcome_terminal_display,
-)
+from plugin.chatbot.tool_loop_actions import assign_send_outcome, abort_turn, running_turn, current_turn, begin_send_turn, clear_pending_audio_wav, drop_turn, send_outcome_terminal_display
 
 from plugin.framework.errors import suppress_disposed, DocumentDisposedError
 from plugin.framework.logging import update_activity_state, note_activity
 from plugin.framework.queue_executor import MainThread, main
 from plugin.framework.send_cancellation import is_cancelled, SendCancellation, agent_session
 from plugin.chatbot.send_state import spawn_scope
-from plugin.chatbot.record_gesture import (
-    RecordGesture,
-    gesture_action,
-    gesture_press,
-    gesture_release,
-    hands_free_status_text,
-)
+from plugin.chatbot.record_gesture import RecordGesture, gesture_action, gesture_press, gesture_release, hands_free_status_text
 
 from typing import TYPE_CHECKING, Any
 
@@ -72,68 +57,20 @@ except ImportError:
 HAS_RECORDING = _AudioRecorderCls is not None
 
 
-from plugin.chatbot.grammar_status import (
-    format_grammar_status,
-    is_grammar_status,
-)
-from plugin.chatbot.chat_sidebar_mode import (
-    SidebarModeController,
-    SidebarModeFlags,
-    mode_from_selector_with_flags,
-    CHAT_MODE_CHAT,
-)
+from plugin.chatbot.grammar_status import format_grammar_status, is_grammar_status
+from plugin.chatbot.chat_sidebar_mode import SidebarModeController, SidebarModeFlags, mode_from_selector_with_flags, CHAT_MODE_CHAT
 from plugin.chatbot.panel_events import PanelEventsController, relabel_button
-from plugin.chatbot.panel_voice import (
-    PanelVoiceController,
-    stop_tts,
-    stop_playback_if_speaking,
-    strip_audio_from_last_user_message,
-)
-from plugin.chatbot.slash_commands import (
-    KEY_MODIFIER_SHIFT,
-    KEY_RETURN,
-    try_dispatch_slash_on_send_click,
-    SlashRun,
-    build_slash_answer_query,
-    parse_slash_text,
-    plan_slash,
-    run_slash_command,
-    run_slash_compact,
-    slash_answer_is_local_only,
-    slash_run_needs_send,
-    SlashResult,
-)
+from plugin.chatbot.panel_voice import PanelVoiceController, stop_tts, stop_playback_if_speaking, strip_audio_from_last_user_message
+from plugin.chatbot.slash_commands import KEY_MODIFIER_SHIFT, KEY_RETURN, try_dispatch_slash_on_send_click, SlashRun, build_slash_answer_query, parse_slash_text, plan_slash, run_slash_command, run_slash_compact, slash_answer_is_local_only, slash_run_needs_send, SlashResult
 
 
-from plugin.framework.uno_listeners import (
-    BaseActionListener,
-    BaseKeyListener,
-    BaseMouseListener,
-    BaseTextListener,
-)
-from plugin.chatbot.send_state import (
-    ButtonAction,
-    CancelRecordingEffect,
-    SendButtonState,
-    SendEvent,
-    SendEventKind,
-    SendMode,
-    StartCaptureEffect,
-    StartSendEffect,
-    StopCaptureEffect,
-    StopSendEffect,
-    UpdateUIEffect,
-    next_state as send_next_state,
-)
+from plugin.framework.uno_listeners import BaseActionListener, BaseKeyListener, BaseMouseListener, BaseTextListener
+from plugin.chatbot.send_state import ButtonAction, CancelRecordingEffect, SendButtonState, SendEvent, SendEventKind, SendMode, StartCaptureEffect, StartSendEffect, StopCaptureEffect, StopSendEffect, UpdateUIEffect, next_state as send_next_state
 from plugin.chatbot.sidebar_state import SidebarCompositeState
 
 log = logging.getLogger(__name__)
 
-_LABEL_ACTION_MAP = {
-    "Send": ButtonAction.SEND,
-    "Record": ButtonAction.RECORD,
-    "Stop Rec": ButtonAction.STOP_REC,
-}
+_LABEL_ACTION_MAP = {"Send": ButtonAction.SEND, "Record": ButtonAction.RECORD, "Stop Rec": ButtonAction.STOP_REC}
 
 
 _COMPATIBLE_DOC_TYPES = frozenset({"writer", "calc", "draw", "impress"})
@@ -260,13 +197,7 @@ def skip_legacy_assistant_stream_chunk(text: str) -> bool:
     return not strip_legacy_ai_label(stripped).strip() and stripped.upper().startswith("AI:")
 
 
-def _continue_do_send(
-    host: Any,
-    query_text: str,
-    model: Any,
-    doc_type_label: str,
-    slash_transcript_line: str | None,
-) -> None:
+def _continue_do_send(host: Any, query_text: str, model: Any, doc_type_label: str, slash_transcript_line: str | None) -> None:
     """Dispatch a resolved query after any voice transcription completes."""
     if dispatch_sidebar_send(host, host._selector_mode(), query_text, model, doc_type_label):
         return
@@ -291,19 +222,11 @@ def _continue_do_send(
         from plugin.framework.i18n import _
 
         log.exception("_do_send: agent backend check failed")
-        host._fail_send(
-            _("[Agent backend error: {0}]").format(exc),
-            restore_query=query_text,
-        )
+        host._fail_send(_("[Agent backend error: {0}]").format(exc), restore_query=query_text)
         return
 
     # Regular Chat with Tools or Streams
-    host._tool_calling._do_send_chat_with_tools(
-        query_text,
-        model,
-        doc_type_label,
-        user_transcript_text=slash_transcript_line,
-    )
+    host._tool_calling._do_send_chat_with_tools(query_text, model, doc_type_label, user_transcript_text=slash_transcript_line)
 
 
 class SendButtonListener(BaseActionListener):
@@ -646,15 +569,7 @@ class SendButtonListener(BaseActionListener):
         if not model:
             self.append_output("\n" + _("[No compatible LibreOffice document found.]") + "\n")
             return
-        do_selection_action_for_document(
-            self.ctx,
-            model,
-            True,
-            preset_instruction=instruction,
-            allow_whole_document=True,
-            sidebar_notify=lambda msg: self.append_output("\n" + msg + "\n"),
-            host=self,
-        )
+        do_selection_action_for_document(self.ctx, model, True, preset_instruction=instruction, allow_whole_document=True, sidebar_notify=lambda msg: self.append_output("\n" + msg + "\n"), host=self)
 
     def slash_agent_edit_in_flight(self) -> bool:
         from plugin.framework.async_drain_guard import get_drain_owner
@@ -746,6 +661,7 @@ class SendButtonListener(BaseActionListener):
         widget already shows. When the rich paint raises, the plain transcript is
         written into the rich control so it is not left stale or blank.
         """
+
         def _paint() -> None:
             from plugin.chatbot.dialogs import set_control_text
             from plugin.chatbot.rich_text_paste import plain_transcript_text
@@ -849,9 +765,7 @@ class SendButtonListener(BaseActionListener):
                 from plugin.framework.config import get_config
 
                 if get_config("chatbot.rich_text_control_sidebar"):
-                    log.warning(
-                        "[RICH-CONTROL] _append_response plain fallback while rich_text_control_sidebar enabled",
-                    )
+                    log.warning("[RICH-CONTROL] _append_response plain fallback while rich_text_control_sidebar enabled")
                     self._rich_plain_fallback_warned = True
 
             if self.response_control and self.response_control.getModel():
@@ -892,11 +806,7 @@ class SendButtonListener(BaseActionListener):
                 except Exception:  # noqa: S110 - disposed UNO model probe during error log formatting
                     pass
                 probe = "impl=%s doc_type=%s" % (impl, cached_doc_type) if cached_doc_type else "impl=%s" % impl
-            detail_parts = [
-                "has_frame=%s" % bool(self.frame),
-                "cached_doc_type=%s" % cached_doc_type,
-                "model_probe=%s" % probe,
-            ]
+            detail_parts = ["has_frame=%s" % bool(self.frame), "cached_doc_type=%s" % cached_doc_type, "model_probe=%s" % probe]
             if model is not None:
                 detail_parts.append("reject_reason=unsupported_or_uncached_doc_type probe=%s" % probe)
             log.error("SendButtonListener: no compatible document model for chat (%s)", "; ".join(detail_parts))
@@ -1111,13 +1021,7 @@ class SendButtonListener(BaseActionListener):
             return
         self.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=bool(read_query_text(self.query_control))))
 
-    def _run_turn_drain(
-        self,
-        *,
-        body: Callable[[], None],
-        on_close: Callable[[], None],
-        stop_before_body: bool = False,
-    ) -> None:
+    def _run_turn_drain(self, *, body: Callable[[], None], on_close: Callable[[], None], stop_before_body: bool = False) -> None:
         """Run turn drain on the UI thread, managing agent_session and deferred completion."""
         from plugin.framework.async_stream import clear_drain_capture, defer_until_drain_done
 
@@ -1156,6 +1060,7 @@ class SendButtonListener(BaseActionListener):
             doc_type_for_log = self.initial_doc_type or "unknown"
             log.exception("Turn drain unhandled exception [doc: %s]", doc_type_for_log)
         finally:
+
             def _close_turn_drain(late_err: BaseException | None = None) -> None:
                 # Clear the scope only once the drain has finished. Doing it
                 # when the event-driven call returns would drop Stop for the
@@ -1187,6 +1092,7 @@ class SendButtonListener(BaseActionListener):
             if self._stt_defer_close and exit_error is None:
                 self._stt_pending_close = _close_turn_drain
             else:
+
                 def _close_unless_stt_inflight() -> None:
                     # Stop can end the drain while native-audio fallback STT
                     # still owns _stt_inflight. StartSendEffect refuses every
@@ -1281,13 +1187,7 @@ class SendButtonListener(BaseActionListener):
         """
         self._set_query(text)
 
-    def _fail_send(
-        self,
-        message: str = "",
-        *,
-        set_status_text: bool = True,
-        restore_query: str | None = None,
-    ) -> None:
+    def _fail_send(self, message: str = "", *, set_status_text: bool = True, restore_query: str | None = None) -> None:
         """Helper for error returns during send: appends error text, updates terminal status, optionally sets status control and restores query."""
         from plugin.framework.i18n import _
 
@@ -1311,10 +1211,7 @@ class SendButtonListener(BaseActionListener):
         # 1. Get document model
         model = self.get_document_model(log_failure=True)
         if not model:
-            self._fail_send(
-                _("[No compatible LibreOffice document (Writer, Calc, or Draw) found in the active window.]"),
-                set_status_text=False,
-            )
+            self._fail_send(_("[No compatible LibreOffice document (Writer, Calc, or Draw) found in the active window.]"), set_status_text=False)
             return None
         log.debug("_require_send_document: got document model OK")
 
@@ -1339,10 +1236,7 @@ class SendButtonListener(BaseActionListener):
         if not query_text and not self.audio_wav_path:
             if self.sidebar_state.send.has_audio:
                 log.warning("_do_send: Stop Rec finished without a WAV path")
-                self._fail_send(
-                    _("[Audio error: recording stopped without a sound file.]"),
-                    set_status_text=True,
-                )
+                self._fail_send(_("[Audio error: recording stopped without a sound file.]"), set_status_text=True)
                 return None
             # Mark outcome ready so the UI updates, and rely on message-count
             # tracking to suppress TTS when no new message was added. An
@@ -1383,7 +1277,6 @@ class SendButtonListener(BaseActionListener):
         return doc_info
 
     def _do_send(self) -> None:
-
         # A pump re-entry during Whisper must not abort the turn in flight or clear the WAV.
         if self._stt_inflight:
             log.info("_do_send re-entered during speech-to-text; the first Stop still applies")
@@ -1439,12 +1332,7 @@ class SendButtonListener(BaseActionListener):
 
             sync_sidebar_text_model(self.model_selector)
 
-            if self._voice.try_start_async_stt(
-                query_text,
-                on_resolved=lambda qt: _continue_do_send(
-                    self, qt, model, doc_type_label, slash_transcript_line
-                ),
-            ):
+            if self._voice.try_start_async_stt(query_text, on_resolved=lambda qt: _continue_do_send(self, qt, model, doc_type_label, slash_transcript_line)):
                 return
 
             query_text, should_exit = self._voice.resolve_voice_query(query_text)
@@ -1523,11 +1411,7 @@ class SendButtonListener(BaseActionListener):
         assign_send_outcome(self, "ready")
         self._send_cancellation = SendCancellation()
 
-        self._run_turn_drain(
-            body=lambda: self._do_send_extracted_peer(query_text, already_appended=already_appended),
-            on_close=lambda: self._close_turn_ui(speak=False),
-            stop_before_body=False,
-        )
+        self._run_turn_drain(body=lambda: self._do_send_extracted_peer(query_text, already_appended=already_appended), on_close=lambda: self._close_turn_ui(speak=False), stop_before_body=False)
         return True
 
     def _do_send_extracted_peer(self, query_text: str, *, already_appended: bool) -> None:
@@ -1540,17 +1424,13 @@ class SendButtonListener(BaseActionListener):
         model, doc_type_label = doc_info
         sidebar_mode = self._selector_mode()
         if sidebar_mode != CHAT_MODE_CHAT:
-            self._append_response(
-                "\n" + _("[Peer send requires Chat mode on this sidebar.]") + "\n"
-            )
+            self._append_response("\n" + _("[Peer send requires Chat mode on this sidebar.]") + "\n")
             assign_send_outcome(self, "error")
             return
         if not already_appended:
             self.session.add_user_message(query_text)
             self._append_response(query_text, role="user")
-        self._tool_calling._do_send_chat_with_tools(
-            query_text, model, doc_type_label, skip_append_user=True
-        )
+        self._tool_calling._do_send_chat_with_tools(query_text, model, doc_type_label, skip_append_user=True)
 
     def disposing(self, Source: Any = None) -> None:
         stop_tts()
@@ -1563,10 +1443,7 @@ class SendButtonListener(BaseActionListener):
         # Detach both mouse listeners on dispose. attach_stop_mouse_listener
         # and attach_record_mouse_listener add listeners that strongly hold
         # send_listener; leaving them attached leaks the listener.
-        for ctrl, attr, what in (
-            (self.stop_control, "_stop_mouse_listener", "stop"),
-            (self.send_control, "_record_mouse_listener", "record"),
-        ):
+        for ctrl, attr, what in ((self.stop_control, "_stop_mouse_listener", "stop"), (self.send_control, "_record_mouse_listener", "record")):
             mouse = getattr(self, attr)
             if mouse is not None and ctrl is not None:
                 setattr(self, attr, None)
@@ -1592,13 +1469,7 @@ class SendButtonListener(BaseActionListener):
         recorder = self.audio_recorder
         if recorder is not None:
             try:
-                recorder.set_auto_stop_callbacks(
-                    on_auto_stop=None,
-                    on_silence_progress=None,
-                    on_error=None,
-                    on_device_ready=None,
-                    on_capture_stopped=None,
-                )
+                recorder.set_auto_stop_callbacks(on_auto_stop=None, on_silence_progress=None, on_error=None, on_device_ready=None, on_capture_stopped=None)
             except Exception:
                 log.debug("SendButtonListener.disposing: clear audio callbacks failed", exc_info=True)
 
@@ -1637,7 +1508,6 @@ class SendButtonListener(BaseActionListener):
             self._subscriptions.clear()
         finally:
             self.ctx = None
-
 
 
 # ---------------------------------------------------------------------------
@@ -1695,6 +1565,7 @@ def _swap_mouse_listener(control: Any, send_listener: Any, attr: str, listener: 
 
 def attach_stop_mouse_listener(stop_control: Any, send_listener: Any) -> None:
     """Deliver Stop during stream even when ActionEvent is swallowed."""
+
     class _StopMouse(BaseMouseListener):
         def mousePressed(self, e: Any) -> None:  # noqa: N802 -- UNO signature
             notify_stop_mouse_pressed(send_listener)
@@ -1718,6 +1589,7 @@ def notify_record_mouse_released(send_listener: Any) -> None:
 
 def attach_record_mouse_listener(send_control: Any, send_listener: Any) -> None:
     """Own Record press/hold/release so ActionEvent cannot double-start or instant-send."""
+
     class _RecordMouse(BaseMouseListener):
         def mousePressed(self, e: Any) -> None:  # noqa: N802 -- UNO signature
             notify_record_mouse_pressed(send_listener)

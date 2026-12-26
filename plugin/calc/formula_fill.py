@@ -23,12 +23,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-from plugin.calc.address_utils import (
-    MAX_COL,
-    MAX_ROW,
-    column_to_index,
-    index_to_column,
-)
+from plugin.calc.address_utils import MAX_COL, MAX_ROW, column_to_index, index_to_column
 from plugin.calc.array_formula import skip_quoted
 from plugin.calc.python.formula_edit import PyFormula, is_ascii_letter
 
@@ -64,11 +59,7 @@ def expand_single_formula(formula: str, num_rows: int, num_cols: int) -> list[st
     # "both" on every 2-D fill: a Python cell at (c>0, r=0) would infer "cols".
     # Non-Python formulas ignore axis; 1-D offsets infer rows vs cols.
     axis = "both" if num_rows > 1 and num_cols > 1 else None
-    return [
-        adjust_a1_formula(formula, c, r, axis=axis)
-        for r in range(num_rows)
-        for c in range(num_cols)
-    ]
+    return [adjust_a1_formula(formula, c, r, axis=axis) for r in range(num_rows) for c in range(num_cols)]
 
 
 def _ref_crosses_axis(ref: _Ref, axis: str | None) -> bool:
@@ -166,9 +157,7 @@ def _relative_rows(formula: str) -> set[int]:
     return rows
 
 
-def repeated_formula_columns(
-    values: Sequence[Any], first_row: int, num_rows: int, num_cols: int
-) -> list[tuple[int, str]]:
+def repeated_formula_columns(values: Sequence[Any], first_row: int, num_rows: int, num_cols: int) -> list[tuple[int, str]]:
     """Find columns repeating one row-aligned formula across every row.
 
     A model that pastes the same row-2 formula in every row likely meant

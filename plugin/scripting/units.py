@@ -26,6 +26,7 @@ install_lazy_exports(globals(), "units", _UNITS_VENV_EXPORTS)
 
 # --- Egress ---
 
+
 def extract_units_insert_kwargs(ctx: Any, code: str) -> dict[str, Any]:
     """Extract units insertion kwargs (e.g. output_style) from script code."""
     from plugin.scripting.helper_domain import ScriptFacts  # host only: helper_domain is not in the compute bundle
@@ -79,11 +80,7 @@ def format_units_for_calc(result: dict[str, Any], *, output_style: str | None = 
     units_text = str(result.get("units") or "").strip()
     if units_text:
         rows.append(["Units", units_text])
-    for label, key in (
-        ("Compatible", "compatible"),
-        ("Dimensionality A", "dimensionality_a"),
-        ("Dimensionality B", "dimensionality_b"),
-    ):
+    for label, key in (("Compatible", "compatible"), ("Dimensionality A", "dimensionality_a"), ("Dimensionality B", "dimensionality_b")):
         value = result.get(key)
         if value is not None:
             rows.append([label, value])
@@ -99,30 +96,16 @@ def insert_units_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any]) 
 
     text = units_display_text(result)
     if not text:
-        raise ToolExecutionError(
-            _("Units helper returned no formatted text."),
-            code="UNITS_ERROR",
-            details={"units_result": result},
-        )
+        raise ToolExecutionError(_("Units helper returned no formatted text."), code="UNITS_ERROR", details={"units_result": result})
 
     # host only: not in the compute bundle
     from plugin.writer.html_import import run_writer_mutation_with_optional_review
     from plugin.writer.html_insert import insert_content_at_position
 
-    run_writer_mutation_with_optional_review(
-        doc,
-        ctx,
-        lambda: insert_content_at_position(doc, ctx, text, "selection"),
-    )
+    run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_content_at_position(doc, ctx, text, "selection"))
 
 
-def insert_units_result_into_doc(
-    ctx: Any,
-    doc: Any,
-    result: dict[str, Any],
-    *,
-    output_style: str | None = None,
-) -> int:
+def insert_units_result_into_doc(ctx: Any, doc: Any, result: dict[str, Any], *, output_style: str | None = None) -> int:
     """Insert a units helper result into Writer or Calc."""
     if is_writer(doc):
         insert_units_result_into_writer(ctx, doc, result)

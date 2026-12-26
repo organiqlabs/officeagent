@@ -88,12 +88,7 @@ class _Refusal(Exception):
 
 
 def _at(node: Any) -> dict[str, Any]:
-    return {
-        "lineno": node.lineno,
-        "col_offset": node.col_offset,
-        "end_lineno": node.end_lineno,
-        "end_col_offset": node.end_col_offset,
-    }
+    return {"lineno": node.lineno, "col_offset": node.col_offset, "end_lineno": node.end_lineno, "end_col_offset": node.end_col_offset}
 
 
 def _at_name(node: ast.Attribute) -> ast.expr:
@@ -121,18 +116,13 @@ def _shape(target: ast.expr | None) -> tuple[Any, ...]:
     shapes = tuple(_shape(part.value if isinstance(part, ast.Starred) else part) for part in target.elts)
     for index, part in enumerate(target.elts):
         if isinstance(part, ast.Starred):
-            return (Ellipsis, shapes[:index], shapes[index], shapes[index + 1:])
+            return (Ellipsis, shapes[:index], shapes[index], shapes[index + 1 :])
     return shapes
 
 
 def _is_flat_display(value: ast.expr, shape: tuple[Any, ...]) -> bool:
     """Whether *value* is written as a tuple with one plain part for each plain target of *shape*, as in ``a, b = b, a``."""
-    return (
-        isinstance(value, ast.Tuple)
-        and len(value.elts) == len(shape)
-        and not any(shape)
-        and not any(isinstance(part, ast.Starred) for part in value.elts)
-    )
+    return isinstance(value, ast.Tuple) and len(value.elts) == len(shape) and not any(shape) and not any(isinstance(part, ast.Starred) for part in value.elts)
 
 
 @final
@@ -266,12 +256,7 @@ class _Rewriter(ast.NodeTransformer):
         return node
 
     def _is_kept_guard(self, expr: ast.expr) -> bool:
-        return (
-            isinstance(expr, ast.Call)
-            and isinstance(expr.func, ast.Constant)
-            and isinstance(expr.func.value, str)
-            and expr.func.value.startswith(_PLACEHOLDER)
-        )
+        return isinstance(expr, ast.Call) and isinstance(expr.func, ast.Constant) and isinstance(expr.func.value, str) and expr.func.value.startswith(_PLACEHOLDER)
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.stmt:
         target = node.target
@@ -298,12 +283,7 @@ class _Rewriter(ast.NodeTransformer):
             self.generic_visit(node)
             return node
         func = node.func
-        node.args = [
-            ast.Starred(self._call("items", self.visit(arg.value), self._constant((), arg), at=arg), arg.ctx, **_at(arg))
-            if isinstance(arg, ast.Starred)
-            else self.visit(arg)
-            for arg in node.args
-        ]
+        node.args = [ast.Starred(self._call("items", self.visit(arg.value), self._constant((), arg), at=arg), arg.ctx, **_at(arg)) if isinstance(arg, ast.Starred) else self.visit(arg) for arg in node.args]
         for keyword in node.keywords:
             keyword.value = self.visit(keyword.value)
             if keyword.arg is None:
@@ -442,11 +422,7 @@ class _Rewriter(ast.NodeTransformer):
         node.body = self._statements(node.body)
         self._in_class, self._class_name = outer
         # A metaclass can be any callable, so the class statement binds a call result.
-        checked = ast.Assign(
-            [ast.Name(node.name, ast.Store(), **_at(node))],
-            self._call("check", ast.Name(node.name, ast.Load(), **_at(node)), at=node),
-            **_at(node),
-        )
+        checked = ast.Assign([ast.Name(node.name, ast.Store(), **_at(node))], self._call("check", ast.Name(node.name, ast.Load(), **_at(node)), at=node), **_at(node))
         return [node, checked]
 
     # -- statements that bind or catch
@@ -511,6 +487,6 @@ def _bind(code: types.CodeType, guards: dict[str, Any], source: _Source) -> type
         if isinstance(value, types.CodeType):
             value = _bind(value, guards, source)
         elif type(value) is str and value.startswith(_PLACEHOLDER):
-            value = guards[value[len(_PLACEHOLDER):]]
+            value = guards[value[len(_PLACEHOLDER) :]]
         consts.append(value)
     return code.replace(co_consts=(*consts, source))

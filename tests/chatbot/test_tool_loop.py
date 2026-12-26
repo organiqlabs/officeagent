@@ -8,12 +8,9 @@ from plugin.framework.stream_batch import BatchingStreamQueue, StreamQueueKind
 from plugin.chatbot.tool_loop import ToolCallingMixin
 from plugin.chatbot.send_state import SendButtonState, SendMode
 from plugin.chatbot.sidebar_state import SidebarCompositeState
-from plugin.chatbot.tool_loop_actions import (
-    ToolLoopEffectInterpreter,
-    current_turn,
-    send_outcome_terminal_display,
-)
+from plugin.chatbot.tool_loop_actions import ToolLoopEffectInterpreter, current_turn, send_outcome_terminal_display
 from plugin.chatbot.tool_loop_state import ToolLoopState
+
 
 class MockSession:
     def __init__(self):
@@ -43,24 +40,17 @@ class MockSession:
         self.messages.append(msg)
 
     def add_tool_result(self, call_id, result):
-        self.messages.append({
-            "role": "tool",
-            "tool_call_id": call_id,
-            "content": result
-        })
+        self.messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
+
 
 class FakePanel(ToolCallingMixin):
     """A minimal mock implementation of the Chatbot panel that uses ToolCallingMixin."""
+
     def __init__(self, ctx, session):
         self._tool_calling = self  # fake panel plays the composed ToolCallingMixin role
         self.ctx = ctx
         self.session = session
-        self.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(
-                SendMode.IDLE, False, False, False,
-            ),
-            tool_loop=None,
-        )
+        self.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, False), tool_loop=None)
         self.stop_requested = False
         self._stop_requested_fallback = False
         self._send_cancellation = None
@@ -100,14 +90,16 @@ def setup_mock_panel():
     return panel, session
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_stream_done_no_tools(mock_get_config, mock_drain_loop):
     from plugin.chatbot.tool_loop_actions import begin_send_turn
+
     panel, session = setup_mock_panel()
     begin_send_turn(panel)
 
     results = []
+
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         res = on_stream_done((StreamQueueKind.STREAM_DONE, {"content": "Hello World", "tool_calls": []}))
         results.append(res)
@@ -146,9 +138,7 @@ def test_kickoff_uses_sm_state_round_num(mock_get_config, mock_drain_loop):
 def test_control_state_on_sm_state(mock_get_config, mock_drain_loop):
     """After STREAM_DONE with tools, pending/round live on _sm_state."""
     panel, _session = setup_mock_panel()
-    tool_calls = [
-        {"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}}
-    ]
+    tool_calls = [{"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}}]
     seen = {}
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
@@ -187,10 +177,9 @@ def test_handle_stream_stopped_stores_partial_text(mock_get_config, mock_drain_l
 
 def test_handle_stream_error_persists_banner():
     from plugin.chatbot.tool_loop import StreamErrorOutcome
+
     panel, session = setup_mock_panel()
-    with patch("plugin.chatbot.tool_loop.try_native_audio_stt_fallback", return_value=StreamErrorOutcome.NOT_HANDLED), \
-         patch("plugin.chatbot.tool_loop.get_config", return_value=False), \
-         patch("plugin.chatbot.tool_loop.clear_pending_audio_wav"):
+    with patch("plugin.chatbot.tool_loop.try_native_audio_stt_fallback", return_value=StreamErrorOutcome.NOT_HANDLED), patch("plugin.chatbot.tool_loop.get_config", return_value=False), patch("plugin.chatbot.tool_loop.clear_pending_audio_wav"):
         result = panel._handle_stream_error({"message": "boom"})
     assert result is StreamErrorOutcome.END
     assert session.messages[-1]["content"] == "[API error: boom]"
@@ -200,6 +189,7 @@ def test_handle_stream_error_persists_banner():
 @patch("plugin.chatbot.tool_loop.get_config")
 def test_handle_stream_stopped_sets_sm_state(mock_get_config, mock_drain_loop):
     from plugin.chatbot.tool_loop_actions import begin_send_turn
+
     panel, _session = setup_mock_panel()
     begin_send_turn(panel)
 
@@ -212,16 +202,14 @@ def test_handle_stream_stopped_sets_sm_state(mock_get_config, mock_drain_loop):
     panel._start_tool_calling_async(Mock(), model="mock-model", max_tokens=100, execute_tool_fn=Mock(), max_tool_rounds=10)
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_stream_done_with_tools(mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     captured_q = None
     results = []
-    tool_calls = [
-        {"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}}
-    ]
+    tool_calls = [{"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         nonlocal captured_q
@@ -249,13 +237,11 @@ def test_stream_done_with_tools(mock_get_config, mock_drain_loop):
     assert queued_item == (StreamQueueKind.NEXT_TOOL,)
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_stream_done_persisted_assistant_tool_calls_contain_no_parsed_args(mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
-    tool_calls = [
-        {"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": '{"location": "Paris"}'}}
-    ]
+    tool_calls = [{"id": "call_abc", "type": "function", "function": {"name": "get_weather", "arguments": '{"location": "Paris"}'}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         on_stream_done((StreamQueueKind.STREAM_DONE, {"content": "Checking weather", "tool_calls": tool_calls}))
@@ -280,12 +266,13 @@ def test_stream_done_persisted_assistant_tool_calls_contain_no_parsed_args(mock_
     assert "parsed_args" not in tool_calls[0]["function"]
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_next_tool_advances_round(mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     results = []
+
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         res = on_stream_done((StreamQueueKind.NEXT_TOOL,))
         results.append(res)
@@ -300,17 +287,16 @@ def test_next_tool_advances_round(mock_get_config, mock_drain_loop):
     panel._set_status.assert_called_with("Sending results to AI...")
     panel.spawn_llm_worker.assert_called()
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
-@patch('plugin.chatbot.tool_loop.update_activity_state')
+
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
+@patch("plugin.chatbot.tool_loop.update_activity_state")
 def test_next_tool_executes_tool(mock_update_activity, mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     captured_q = None
     results = []
-    tool_calls = [
-        {"id": "call_abc", "type": "function", "function": {"name": "apply_content", "arguments": '{"content": "hi"}'}}
-    ]
+    tool_calls = [{"id": "call_abc", "type": "function", "function": {"name": "apply_content", "arguments": '{"content": "hi"}'}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         nonlocal captured_q
@@ -350,18 +336,15 @@ def test_next_tool_executes_tool(mock_update_activity, mock_get_config, mock_dra
     assert queued_item[4] == '{"success": true}'
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
-@patch('plugin.chatbot.tool_loop.update_activity_state')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
+@patch("plugin.chatbot.tool_loop.update_activity_state")
 def test_multiple_tool_calls_ordering_and_ids(mock_update_activity, mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     captured_q = None
     results = []
-    tool_calls = [
-        {"id": "call_1", "type": "function", "function": {"name": "tool_one", "arguments": '{"arg": 1}'}},
-        {"id": "call_2", "type": "function", "function": {"name": "tool_two", "arguments": '{"arg": 2}'}}
-    ]
+    tool_calls = [{"id": "call_1", "type": "function", "function": {"name": "tool_one", "arguments": '{"arg": 1}'}}, {"id": "call_2", "type": "function", "function": {"name": "tool_two", "arguments": '{"arg": 2}'}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         nonlocal captured_q
@@ -391,6 +374,7 @@ def test_multiple_tool_calls_ordering_and_ids(mock_update_activity, mock_get_con
     mock_drain_loop.side_effect = mock_drain_impl
 
     execution_order = []
+
     def mock_execute_tool(name, args, doc, ctx, **kwargs):
         execution_order.append(name)
         return '{"result": "ok", "tool": "%s"}' % name
@@ -409,16 +393,15 @@ def test_multiple_tool_calls_ordering_and_ids(mock_update_activity, mock_get_con
     assert session.messages[2]["role"] == "tool"
     assert session.messages[2]["tool_call_id"] == "call_2"
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
-@patch('plugin.chatbot.tool_loop.update_activity_state')
+
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
+@patch("plugin.chatbot.tool_loop.update_activity_state")
 def test_stop_requested_mid_round(mock_update_activity, mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     results = []
-    tool_calls = [
-        {"id": "call_1", "type": "function", "function": {"name": "apply_content", "arguments": '{"content": "hi"}'}}
-    ]
+    tool_calls = [{"id": "call_1", "type": "function", "function": {"name": "apply_content", "arguments": '{"content": "hi"}'}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         on_stream_done((StreamQueueKind.STREAM_DONE, {"content": None, "tool_calls": tool_calls}))
@@ -447,18 +430,15 @@ def test_stop_requested_mid_round(mock_update_activity, mock_get_config, mock_dr
     panel.spawn_final_stream.assert_not_called()
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
-@patch('plugin.chatbot.tool_loop.update_activity_state')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
+@patch("plugin.chatbot.tool_loop.update_activity_state")
 def test_malformed_tool_calls_handling(mock_update_activity, mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     captured_q = None
     results = []
-    tool_calls = [{
-        "type": "function",
-        "function": { "arguments": 'not-valid-json' }
-    }]
+    tool_calls = [{"type": "function", "function": {"arguments": "not-valid-json"}}]
 
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
         nonlocal captured_q
@@ -474,9 +454,10 @@ def test_malformed_tool_calls_handling(mock_update_activity, mock_get_config, mo
     mock_drain_loop.side_effect = mock_drain_impl
 
     executed_args = {}
+
     def mock_execute_tool(name, args, doc, ctx, **kwargs):
-        executed_args['name'] = name
-        executed_args['args'] = args
+        executed_args["name"] = name
+        executed_args["args"] = args
         return '{"result": "ok"}'
 
     execute_tool_mock = Mock(side_effect=mock_execute_tool)
@@ -487,18 +468,18 @@ def test_malformed_tool_calls_handling(mock_update_activity, mock_get_config, mo
     assert results[0] is False
 
     tool_done_item = results[1]
-    assert executed_args['name'] == 'unknown'
-    assert executed_args['args'] == {}
+    assert executed_args["name"] == "unknown"
+    assert executed_args["args"] == {}
     assert tool_done_item[0] == StreamQueueKind.TOOL_DONE
     assert tool_done_item[1] == "call_0_0"  # Missing ID gets call_<round>_<index>
-    assert tool_done_item[2] == "unknown" # Missing name fallback
-    assert tool_done_item[3] == "not-valid-json" # Should be the original string
+    assert tool_done_item[2] == "unknown"  # Missing name fallback
+    assert tool_done_item[3] == "not-valid-json"  # Should be the original string
     assert tool_done_item[4] == '{"result": "ok"}'
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
-@patch('plugin.chatbot.tool_loop.update_activity_state')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
+@patch("plugin.chatbot.tool_loop.update_activity_state")
 def test_max_tool_rounds_exhausted(mock_update_activity, mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
@@ -532,14 +513,16 @@ def test_max_tool_rounds_exhausted(mock_update_activity, mock_get_config, mock_d
     panel.spawn_llm_worker.assert_called()
     panel.spawn_final_stream.assert_called()
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_final_done_handling(mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
     results = []
+
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
-        res = on_stream_done((StreamQueueKind.FINAL_DONE, 'This is the final word.'))
+        res = on_stream_done((StreamQueueKind.FINAL_DONE, "This is the final word."))
         results.append(res)
 
     mock_drain_loop.side_effect = mock_drain_impl
@@ -547,22 +530,23 @@ def test_final_done_handling(mock_get_config, mock_drain_loop):
     client = Mock()
     panel._start_tool_calling_async(client, model="mock-model", max_tokens=100, execute_tool_fn=Mock(), max_tool_rounds=10)
 
-    assert results[0] is True # Return true means exit loop
+    assert results[0] is True  # Return true means exit loop
     assert send_outcome_terminal_display(panel) == "Ready"
     assert len(session.messages) == 1
     assert session.messages[0]["content"] == "This is the final word."
 
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_final_done_empty_content_shows_out_of_tool_rounds_message(mock_get_config, mock_drain_loop):
     from plugin.framework.i18n import _
 
     panel, session = setup_mock_panel()
 
     results = []
+
     def mock_drain_impl(q, toolkit, thinking_open, append_fn, on_stream_done=None, **kwargs):
-        res = on_stream_done((StreamQueueKind.FINAL_DONE, ''))
+        res = on_stream_done((StreamQueueKind.FINAL_DONE, ""))
         results.append(res)
 
     mock_drain_loop.side_effect = mock_drain_impl
@@ -577,8 +561,9 @@ def test_final_done_empty_content_shows_out_of_tool_rounds_message(mock_get_conf
     assert len(session.messages) == 1
     assert session.messages[0]["content"] == expected
 
-@patch('plugin.chatbot.tool_loop.run_stream_drain_loop')
-@patch('plugin.chatbot.tool_loop.get_config')
+
+@patch("plugin.chatbot.tool_loop.run_stream_drain_loop")
+@patch("plugin.chatbot.tool_loop.get_config")
 def test_error_handling_in_loop(mock_get_config, mock_drain_loop):
     panel, session = setup_mock_panel()
 
@@ -594,7 +579,7 @@ def test_error_handling_in_loop(mock_get_config, mock_drain_loop):
     client = Mock()
     panel._start_tool_calling_async(client, model="mock-model", max_tokens=100, execute_tool_fn=Mock(), max_tool_rounds=10)
 
-    assert results[0] is True # Should exit loop
+    assert results[0] is True  # Should exit loop
 
 
 def test_refresh_active_tools_for_session(monkeypatch):
@@ -612,14 +597,9 @@ def test_refresh_active_tools_for_session(monkeypatch):
 
     panel.refresh_active_tools_for_session()
 
-    fake_registry.get_schemas.assert_called_once_with(
-        "openai",
-        doc_type="writer",
-        uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}),
-        ctx=panel.ctx,
-        doc=None,
-    )
+    fake_registry.get_schemas.assert_called_once_with("openai", doc_type="writer", uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}), ctx=panel.ctx, doc=None)
     assert current_turn(panel).active_tools == [{"function": {"name": "fresh"}}]
+
 
 from plugin.framework.config import get_config as _real_get_config
 
@@ -674,10 +654,7 @@ def _run_captured_llm_worker(spawn):
         started.append(func)
         return MagicMock()
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background", side_effect=capture),
-        patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background", side_effect=capture), patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config):
         spawn(panel, batched, client)
         assert len(started) == 1
         started[0]()
@@ -704,12 +681,15 @@ def test_final_stream_keeps_spawn_scope_after_next_send():
 
     _run_captured_llm_worker(spawn)
 
+
 def test_toolkit_none_starts_drain_and_first_worker():
     from plugin.chatbot.tool_loop_actions import begin_send_turn
+
     panel, session = setup_mock_panel()
     begin_send_turn(panel)
 
     recorded_kwargs = {}
+
     def mock_drain(*args, **kwargs):
         recorded_kwargs.update(kwargs)
         if len(args) > 1:
@@ -718,18 +698,12 @@ def test_toolkit_none_starts_drain_and_first_worker():
         if cb is not None:
             cb()
 
-    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=None), \
-         patch("plugin.chatbot.tool_loop.get_config", return_value=False), \
-         patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain), \
-         patch.object(panel, "spawn_llm_worker", MagicMock()) as mock_spawn:
+    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=None), patch("plugin.chatbot.tool_loop.get_config", return_value=False), patch("plugin.chatbot.tool_loop.run_stream_drain_loop", side_effect=mock_drain), patch.object(panel, "spawn_llm_worker", MagicMock()) as mock_spawn:
         panel._start_tool_calling_async(Mock(), model="mock-model", max_tokens=100, execute_tool_fn=Mock(), max_tool_rounds=10)
 
     assert recorded_kwargs.get("toolkit") is None
     mock_spawn.assert_called_once()
-    assert not any(
-        msg.get("role") == "assistant" and "Toolkit unavailable" in str(msg.get("content"))
-        for msg in session.messages
-    )
+    assert not any(msg.get("role") == "assistant" and "Toolkit unavailable" in str(msg.get("content")) for msg in session.messages)
 
 
 def _drain_items(q):
@@ -760,21 +734,13 @@ def test_retry_status_restored_on_first_chunk():
     client.stream_request_with_tools.side_effect = fake_stream
     started = []
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)),
-        patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)), patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config):
         ToolCallingMixin.spawn_llm_worker(panel, batched, client, 100, [], 0)
         started[0]()
     batched.discard()
 
     items = _drain_items(q)
-    assert [item[0] for item in items] == [
-        StreamQueueKind.STATUS,
-        StreamQueueKind.STATUS,
-        StreamQueueKind.CHUNK,
-        StreamQueueKind.STREAM_DONE,
-    ]
+    assert [item[0] for item in items] == [StreamQueueKind.STATUS, StreamQueueKind.STATUS, StreamQueueKind.CHUNK, StreamQueueKind.STREAM_DONE]
     assert items[0] == (StreamQueueKind.STATUS, "Provider busy, retrying in 0.4s…")
     assert items[1] == (StreamQueueKind.STATUS, "Thinking...")
     assert items[2] == (StreamQueueKind.CHUNK, "Hello")
@@ -800,21 +766,13 @@ def test_retry_status_restored_on_first_chunk_final_stream():
     client.stream_chat_response.side_effect = fake_stream
     started = []
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)),
-        patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)), patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config):
         ToolCallingMixin.spawn_final_stream(panel, batched, client, 100)
         started[0]()
     batched.discard()
 
     items = _drain_items(q)
-    assert [item[0] for item in items] == [
-        StreamQueueKind.STATUS,
-        StreamQueueKind.STATUS,
-        StreamQueueKind.CHUNK,
-        StreamQueueKind.FINAL_DONE,
-    ]
+    assert [item[0] for item in items] == [StreamQueueKind.STATUS, StreamQueueKind.STATUS, StreamQueueKind.CHUNK, StreamQueueKind.FINAL_DONE]
     assert items[0] == (StreamQueueKind.STATUS, "Provider busy, retrying in 0.4s…")
     assert items[1] == (StreamQueueKind.STATUS, "Finishing...")
     assert items[2] == (StreamQueueKind.CHUNK, "World")
@@ -832,10 +790,7 @@ def test_spawn_final_stream_passes_active_tools_and_tool_choice_none():
     tools = [{"type": "function", "function": {"name": "test_tool"}}]
 
     started = []
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)),
-        patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config),
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background", side_effect=lambda fn, **kw: started.append(fn)), patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config):
         ToolCallingMixin.spawn_final_stream(panel, batched, client, 100, tools=tools)
         started[0]()
     batched.discard()
@@ -844,7 +799,6 @@ def test_spawn_final_stream_passes_active_tools_and_tool_choice_none():
     assert client.stream_chat_response.call_args.kwargs["tools"] == tools
     assert client.stream_chat_response.call_args.kwargs["tool_choice"] == "none"
     client.stream_request_with_tools.assert_not_called()
-
 
 
 def test_bind_spawn_without_live_turn_has_no_session():
@@ -874,28 +828,21 @@ def test_chunk_callbacks_post_resume_status_after_retry():
     emitted = []
     while not raw_q.empty():
         emitted.append(raw_q.get_nowait())
-    assert emitted == [
-        (StreamQueueKind.STATUS, "Retrying..."),
-        (StreamQueueKind.STATUS, "Thinking..."),
-        (StreamQueueKind.CHUNK, "hithere"),
-    ]
+    assert emitted == [(StreamQueueKind.STATUS, "Retrying..."), (StreamQueueKind.STATUS, "Thinking..."), (StreamQueueKind.CHUNK, "hithere")]
 
 
 def test_compact_bound_session_tolerates_missing_turn():
     from plugin.chatbot.tool_loop import _compact_bound_session
 
     result = Mock(reason="ok", tokens_before=1, tokens_after=1)
-    with patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_on_config), \
-         patch("plugin.chatbot.tool_loop.resolve_context_window", return_value=1000), \
-         patch("plugin.chatbot.tool_loop.compact_session", return_value=result):
+    with patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_on_config), patch("plugin.chatbot.tool_loop.resolve_context_window", return_value=1000), patch("plugin.chatbot.tool_loop.compact_session", return_value=result):
         assert _compact_bound_session(Mock(), Mock(), None, tools=None, max_tokens=None, cancel=None, force=False, status_cb=Mock()) is True
 
 
 def test_compact_bound_session_disabled_skips_compact():
     from plugin.chatbot.tool_loop import _compact_bound_session
 
-    with patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config), \
-         patch("plugin.chatbot.tool_loop.compact_session") as mock_compact:
+    with patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config), patch("plugin.chatbot.tool_loop.compact_session") as mock_compact:
         assert _compact_bound_session(Mock(), Mock(), None, tools=None, max_tokens=None, cancel=None, force=True, status_cb=Mock()) is True
         mock_compact.assert_not_called()
 
@@ -929,20 +876,9 @@ def test_tool_loop_lane_status_callback_queues_status() -> None:
     raw_q = queue.Queue()
     batched = BatchingStreamQueue(raw_q, batch_interval=10.0)
     try:
-        with (
-            patch("plugin.chatbot.tool_loop.llm_request_lane", fake_llm_request_lane),
-            patch("plugin.chatbot.tool_loop.get_config", return_value=False),
-        ):
+        with patch("plugin.chatbot.tool_loop.llm_request_lane", fake_llm_request_lane), patch("plugin.chatbot.tool_loop.get_config", return_value=False):
             ToolCallingMixin()._run_stream_worker(
-                bound,
-                batched=batched,
-                client=MagicMock(),
-                max_tokens=1000,
-                resume_status="Thinking...",
-                stream_call=lambda session, content_cb, thinking_cb, status_cb, bound_scope: "ok",
-                done_kind=StreamQueueKind.STREAM_DONE,
-                error_log_msg="x",
-                strip_round_0_image=False,
+                bound, batched=batched, client=MagicMock(), max_tokens=1000, resume_status="Thinking...", stream_call=lambda session, content_cb, thinking_cb, status_cb, bound_scope: "ok", done_kind=StreamQueueKind.STREAM_DONE, error_log_msg="x", strip_round_0_image=False
             )
     finally:
         batched.discard()
@@ -964,21 +900,13 @@ def test_tool_loop_lane_status_callback_queues_status() -> None:
         ("apply_content", '{"content": "hi", "target": "end"}', True),
     ],
 )
-def test_tool_done_refreshes_document_context_only_for_mutating_calls(
-    func_name: str,
-    func_args_str: str,
-    expect_refresh: bool,
-) -> None:
+def test_tool_done_refreshes_document_context_only_for_mutating_calls(func_name: str, func_args_str: str, expect_refresh: bool) -> None:
     from plugin.chatbot.tool_loop_state import ToolLoopState, UpdateDocumentContextEffect, next_state
     from plugin.chatbot.web_research import WebResearchTool
     from plugin.writer.apply_document_content import ApplyDocumentContent
     from plugin.doc.specialized_base import DelegateToSubagent
 
-    tools_map = {
-        "web_research": WebResearchTool(),
-        "delegate_to_subagent": DelegateToSubagent(),
-        "apply_content": ApplyDocumentContent(),
-    }
+    tools_map = {"web_research": WebResearchTool(), "delegate_to_subagent": DelegateToSubagent(), "apply_content": ApplyDocumentContent()}
     registry_stub = MagicMock()
     registry_stub.get.side_effect = tools_map.get
 
@@ -1010,18 +938,7 @@ def test_apply_failed_refresh_queues_no_next_tool() -> None:
     panel._tool_loop_interpreter = ToolLoopEffectInterpreter(panel)
     panel._sm_state = ToolLoopState(round_num=0, pending_tools=[], max_rounds=5)
 
-    event = ToolLoopEvent(
-        kind=EventKind.TOOL_RESULT,
-        data={
-            "call_id": "c1",
-            "func_name": "apply_content",
-            "func_args_str": "{}",
-            "func_args": {},
-            "result": '{"status": "ok"}',
-            "result_data": {"status": "ok"},
-            "mutates_document": True,
-        },
-    )
+    event = ToolLoopEvent(kind=EventKind.TOOL_RESULT, data={"call_id": "c1", "func_name": "apply_content", "func_args_str": "{}", "func_args": {}, "result": '{"status": "ok"}', "result_data": {"status": "ok"}, "mutates_document": True})
 
     assert panel._apply(event) is True
     assert list(raw_q.queue) == []
@@ -1056,11 +973,7 @@ def test_tool_loop_translates_status_and_notice_strings(monkeypatch):
     mixin._panel = panel
     mixin._start_tool_calling_async = MagicMock()
 
-    fake_config = {
-        "max_tokens": 100,
-        "chat_max_tool_rounds": 3,
-        "model": "gpt-4",
-    }
+    fake_config = {"max_tokens": 100, "chat_max_tool_rounds": 3, "model": "gpt-4"}
     fake_client = MagicMock()
     fake_client.endpoint.return_value = "https://example.invalid"
 
@@ -1087,10 +1000,7 @@ def test_tool_loop_translates_status_and_notice_strings(monkeypatch):
     panel._append_response.assert_any_call("\nT:[Error reading document: disk err]\n")
     panel._set_status.assert_any_call("T:Error")
 
-    with (
-        patch("plugin.chatbot.tool_loop.run_in_background") as mock_bg,
-        patch.object(ToolCallingMixin, "_run_stream_worker") as mock_worker,
-    ):
+    with patch("plugin.chatbot.tool_loop.run_in_background") as mock_bg, patch.object(ToolCallingMixin, "_run_stream_worker") as mock_worker:
         mixin.spawn_final_stream(MagicMock(), fake_client, 100)
         panel._set_status.assert_any_call("T:Finishing...")
         mock_bg.call_args.args[0]()
@@ -1136,17 +1046,9 @@ def _setup_concurrent_loop(execute_fn=None, *, group_cap: int = 1):
     q: queue.Queue = queue.Queue()
     turn.queue = q
     turn.batcher = None
-    turn.active_execute_tool_fn = execute_fn or (
-        lambda name, args, *_a, **_k: json.dumps({"status": "ok", "task": args.get("task")})
-    )
+    turn.active_execute_tool_fn = execute_fn or (lambda name, args, *_a, **_k: json.dumps({"status": "ok", "task": args.get("task")}))
     panel._tool_loop_interpreter = ToolLoopEffectInterpreter(panel)
-    panel._sm_state = ToolLoopState(
-        round_num=0,
-        pending_tools=[],
-        max_rounds=5,
-        async_tools=frozenset({"delegate_to_subagent"}),
-        group_cap=group_cap,
-    )
+    panel._sm_state = ToolLoopState(round_num=0, pending_tools=[], max_rounds=5, async_tools=frozenset({"delegate_to_subagent"}), group_cap=group_cap)
     return panel, session, turn, q
 
 
@@ -1160,13 +1062,7 @@ def test_concurrent_web_researches_overlap_and_append_in_arrival_order() -> None
 
     stream_done = (
         StreamQueueKind.STREAM_DONE,
-        {
-            "content": "",
-            "tool_calls": [
-                {"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}},
-                {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}},
-            ],
-        },
+        {"content": "", "tool_calls": [{"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}}, {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}}]},
     )
     with (
         patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=capture),
@@ -1207,19 +1103,10 @@ def test_concurrent_web_researches_overlap_and_append_in_arrival_order() -> None
 def test_next_tool_caps_group_when_approval_enabled_after_reply() -> None:
     panel, _session, _turn, q = _setup_concurrent_loop(group_cap=2)
     started: list = []
-    cfg: dict[str, object] = {
-        "chatbot.prompt_for_web_research": False,
-        "chatbot.deep_research_concurrency": 2,
-    }
+    cfg: dict[str, object] = {"chatbot.prompt_for_web_research": False, "chatbot.deep_research_concurrency": 2}
     stream_done = (
         StreamQueueKind.STREAM_DONE,
-        {
-            "content": "",
-            "tool_calls": [
-                {"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}},
-                {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}},
-            ],
-        },
+        {"content": "", "tool_calls": [{"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}}, {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}}]},
     )
     with (
         patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=lambda fn, *_a, **_k: started.append(fn) or Mock()),
@@ -1238,20 +1125,11 @@ def test_next_tool_caps_group_when_approval_enabled_after_reply() -> None:
 def test_next_tool_caps_group_when_endpoint_switched_to_local() -> None:
     panel, _session, _turn, q = _setup_concurrent_loop(group_cap=2)
     started: list = []
-    cfg: dict[str, object] = {
-        "chatbot.prompt_for_web_research": False,
-        "chatbot.deep_research_concurrency": 2,
-    }
+    cfg: dict[str, object] = {"chatbot.prompt_for_web_research": False, "chatbot.deep_research_concurrency": 2}
     endpoint = ["https://api.openai.com/v1"]
     stream_done = (
         StreamQueueKind.STREAM_DONE,
-        {
-            "content": "",
-            "tool_calls": [
-                {"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}},
-                {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}},
-            ],
-        },
+        {"content": "", "tool_calls": [{"id": "call_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "first"}'}}, {"id": "call_2", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "second"}'}}]},
     )
     with (
         patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=lambda fn, *_a, **_k: started.append(fn) or Mock()),
@@ -1277,10 +1155,7 @@ def test_next_tool_caps_group_after_mcp_call_sets_approval() -> None:
 
     turn.active_execute_tool_fn = execute_fn
     started: list = []
-    cfg: dict[str, object] = {
-        "chatbot.prompt_for_web_research": False,
-        "chatbot.deep_research_concurrency": 2,
-    }
+    cfg: dict[str, object] = {"chatbot.prompt_for_web_research": False, "chatbot.deep_research_concurrency": 2}
     stream_done = (
         StreamQueueKind.STREAM_DONE,
         {

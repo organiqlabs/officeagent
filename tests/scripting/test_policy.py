@@ -15,21 +15,7 @@ import pytest
 
 from plugin.contrib.compiled_python_executor import CodeError, Executor
 from plugin.contrib.compiled_python_executor._modules import UNGUARDABLE_MODULES
-from plugin.contrib.compiled_python_executor.policy import (
-    FILE_BLOCKED_MODULES,
-    NETWORK_BLOCKED_MODULES,
-    Allow,
-    Block,
-    Policy,
-    SandboxPolicy,
-    active_policy,
-    applied,
-    build_sandbox_policy,
-    default_import_authorized,
-    policy_allowlist,
-    policy_blocked_imports,
-    policy_relaxed_roots,
-)
+from plugin.contrib.compiled_python_executor.policy import FILE_BLOCKED_MODULES, NETWORK_BLOCKED_MODULES, Allow, Block, Policy, SandboxPolicy, active_policy, applied, build_sandbox_policy, default_import_authorized, policy_allowlist, policy_blocked_imports, policy_relaxed_roots
 
 
 def test_sandbox_policy_network() -> None:
@@ -48,18 +34,7 @@ def test_sandbox_policy_files() -> None:
 def test_sandbox_policy_os() -> None:
     p = build_sandbox_policy(os_=True)
     assert p.files is True
-    assert policy_relaxed_roots(p) == frozenset({
-        "shutil",
-        "pathlib",
-        "io",
-        "os",
-        "posix",
-        "nt",
-        "subprocess",
-        "multiprocessing",
-        "_multiprocessing",
-        "pty",
-    })
+    assert policy_relaxed_roots(p) == frozenset({"shutil", "pathlib", "io", "os", "posix", "nt", "subprocess", "multiprocessing", "_multiprocessing", "pty"})
 
 
 def test_sandbox_policy_extra_modules() -> None:
@@ -184,15 +159,7 @@ def test_no_import_rule_opens_native_code(name: str) -> None:
         Executor(policy=Policy(imports=Allow("*"), files=True, network=True, process=True)).run("import ctypes")
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [
-        Allow("*"),
-        Allow("os", "tempfile", "shutil", "sqlite3", "_sqlite3"),
-        Block(extra=["os", "tempfile", "shutil", "sqlite3", "_sqlite3"]),
-    ],
-    ids=["allow-star", "allow-named", "block-extra"],
-)
+@pytest.mark.parametrize("rule", [Allow("*"), Allow("os", "tempfile", "shutil", "sqlite3", "_sqlite3"), Block(extra=["os", "tempfile", "shutil", "sqlite3", "_sqlite3"])], ids=["allow-star", "allow-named", "block-extra"])
 def test_import_rule_does_not_open_files(rule: Allow | Block) -> None:
     """An import rule alone does not open file-module functions or the real os module."""
     closed = Executor(policy=Policy(imports=rule))

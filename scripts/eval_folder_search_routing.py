@@ -7,6 +7,7 @@ Example:
   .venv/bin/python scripts/eval_folder_search_routing.py --mode hybrid --no-mmr
   .venv/bin/python scripts/eval_folder_search_routing.py --json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -79,32 +80,16 @@ SHORT_QUERIES: tuple[LabeledQuery, ...] = (
 )
 
 LONG_QUERIES: tuple[LabeledQuery, ...] = (
-    LabeledQuery(
-        "proofreader called back by libreoffice linguistic subsystem",
-        "Translation Test.odt",
-        "long",
-    ),
+    LabeledQuery("proofreader called back by libreoffice linguistic subsystem", "Translation Test.odt", "long"),
     LabeledQuery("real time multilingual spell and grammar engine", "writerchat.odt", "long"),
-    LabeledQuery(
-        "natural language questions better than google search box",
-        "part2.odt",
-        "long",
-    ),
+    LabeledQuery("natural language questions better than google search box", "part2.odt", "long"),
     LabeledQuery("type checking makes python look like c plus plus", "part3.odt", "long"),
     LabeledQuery("frustrated with grammar checker switched to math", "part4.odt", "long"),
     LabeledQuery("two level toolset like web research subagent", "part3.odt", "long"),
     LabeledQuery("week six async grammar and latex math", "part5.odt", "long"),
     LabeledQuery("grammar checker that blocks the ui thread", "part4.odt", "long"),
-    LabeledQuery(
-        "reasoning tokens shown before the final answer",
-        "blog_draft_cursor_for_libreoffice.odt",
-        "long",
-    ),
-    LabeledQuery(
-        "small specialized agent returns distilled answer not bloating context",
-        "part2.odt",
-        "long",
-    ),
+    LabeledQuery("reasoning tokens shown before the final answer", "blog_draft_cursor_for_libreoffice.odt", "long"),
+    LabeledQuery("small specialized agent returns distilled answer not bloating context", "part2.odt", "long"),
     LabeledQuery("cross platform microphone audio input challenges", "part2.odt", "long"),
     LabeledQuery("geometry of curved conduit surfaces", "ConduitGeometry.odt", "long"),
 )
@@ -149,51 +134,19 @@ def _preflight(folder: Path) -> tuple[Path, Path, Path, str]:
     db_path = corpus_db_path(str(listing_root), create_parent=False)
     meta_path = corpus_meta_path(str(listing_root), create_parent=False)
     if not db_path.is_file() or index_is_empty(meta_path, db_path):
-        raise EvalRoutingError(
-            f"No indexed cache under {listing_root / 'writeragent_embeddings'}. "
-            f"Build with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}"
-        )
+        raise EvalRoutingError(f"No indexed cache under {listing_root / 'writeragent_embeddings'}. Build with: .venv/bin/python scripts/index_embeddings_folder.py {listing_root}")
     return listing_root, db_path, meta_path, _resolve_model(meta_path, None)
 
 
-def run_search_leg(
-    leg: Literal["hybrid", "fts", "vec"],
-    *,
-    db_path: Path,
-    model_name: str,
-    query: str,
-    k: int,
-    near_slop: int,
-    use_mmr: bool,
-    backend: str = "hybrid",
-    doc_url_filter: str | None = None,
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def run_search_leg(leg: Literal["hybrid", "fts", "vec"], *, db_path: Path, model_name: str, query: str, k: int, near_slop: int, use_mmr: bool, backend: str = "hybrid", doc_url_filter: str | None = None, rerank_model: str | None = None) -> dict[str, Any]:
     if leg == "hybrid":
         if backend == "llama_index":
             # Use LlamaIndex hybrid search instead of default embeddings hybrid
             from plugin.embeddings.venv.embeddings_llama_index import llama_index_hybrid_search
-            return llama_index_hybrid_search(
-                str(db_path),
-                query,
-                k,
-                model_name=model_name,
-                near_slop=near_slop,
-                doc_url_filter=doc_url_filter,
-                use_mmr=use_mmr,
-                rerank_model=rerank_model,
-            )
+
+            return llama_index_hybrid_search(str(db_path), query, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
         else:
-            return hybrid_search(
-                str(db_path),
-                query,
-                k,
-                model_name=model_name,
-                near_slop=near_slop,
-                doc_url_filter=doc_url_filter,
-                use_mmr=use_mmr,
-                rerank_model=rerank_model,
-            )
+            return hybrid_search(str(db_path), query, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
     if leg == "vec":
         return knn_search(str(db_path), query, k, model_name=model_name)
     if not Path(db_path).is_file():
@@ -208,54 +161,17 @@ def run_search_leg(
     return {"hits": hits, "query": query, "match": match_expr}
 
 
-def evaluate_query(
-    labeled: LabeledQuery,
-    *,
-    db_path: Path,
-    model_name: str,
-    k: int,
-    near_slop: int,
-    use_mmr: bool,
-    legs: tuple[Literal["hybrid", "fts", "vec"], ...],
-    backend: str = "hybrid",
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
-    row: dict[str, Any] = {
-        "query": labeled.query,
-        "set": labeled.set_name,
-        "expected": labeled.expected,
-        "note": labeled.note,
-        "legs": {},
-    }
+def evaluate_query(labeled: LabeledQuery, *, db_path: Path, model_name: str, k: int, near_slop: int, use_mmr: bool, legs: tuple[Literal["hybrid", "fts", "vec"], ...], backend: str = "hybrid", rerank_model: str | None = None) -> dict[str, Any]:
+    row: dict[str, Any] = {"query": labeled.query, "set": labeled.set_name, "expected": labeled.expected, "note": labeled.note, "legs": {}}
     for leg in legs:
         try:
-            result = run_search_leg(
-                leg,
-                db_path=db_path,
-                model_name=model_name,
-                query=labeled.query,
-                k=k,
-                near_slop=near_slop,
-                use_mmr=use_mmr,
-                backend=backend,
-                rerank_model=rerank_model,
-            )
+            result = run_search_leg(leg, db_path=db_path, model_name=model_name, query=labeled.query, k=k, near_slop=near_slop, use_mmr=use_mmr, backend=backend, rerank_model=rerank_model)
         except ImportError as exc:
-            raise EvalRoutingError(
-                f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-            ) from exc
+            raise EvalRoutingError(f"Embeddings packages not available ({exc}). Install with: {EMBEDDINGS_VENV_PIP_INSTALL}") from exc
         hits = result.get("hits") or []
         top_url = top_hit_doc_url(hits)
         top = hits[0] if hits else {}
-        leg_info: dict[str, Any] = {
-            "top_doc_url": top_url,
-            "top_basename": doc_basename(top_url) if top_url else "",
-            "score": float(top.get("score") or 0.0),
-            "matched_by": list(top.get("matched_by") or []) if leg == "hybrid" else [],
-            "correct": False,
-            "correct_top_3": False,
-            "mrr": 0.0,
-        }
+        leg_info: dict[str, Any] = {"top_doc_url": top_url, "top_basename": doc_basename(top_url) if top_url else "", "score": float(top.get("score") or 0.0), "matched_by": list(top.get("matched_by") or []) if leg == "hybrid" else [], "correct": False, "correct_top_3": False, "mrr": 0.0}
         if labeled.expected:
             rank_found = 0
             for idx, hit in enumerate(hits):
@@ -263,8 +179,8 @@ def evaluate_query(
                 if matches_expected(url, labeled.expected):
                     rank_found = idx + 1
                     break
-            leg_info["correct"] = (rank_found == 1)
-            leg_info["correct_top_3"] = (0 < rank_found <= 3)
+            leg_info["correct"] = rank_found == 1
+            leg_info["correct_top_3"] = 0 < rank_found <= 3
             leg_info["mrr"] = (1.0 / rank_found) if rank_found > 0 else 0.0
 
         row["legs"][leg] = leg_info
@@ -301,10 +217,7 @@ def summarize_rows(rows: list[dict[str, Any]], *, leg: str) -> dict[str, Any]:
     by_set: dict[str, dict[str, Any]] = {}
     for r in labeled:
         set_name = str(r.get("set") or "unknown")
-        bucket = by_set.setdefault(
-            set_name,
-            {"labeled": 0, "correct": 0, "correct_top_3": 0, "mrr_sum": 0.0}
-        )
+        bucket = by_set.setdefault(set_name, {"labeled": 0, "correct": 0, "correct_top_3": 0, "mrr_sum": 0.0})
         bucket["labeled"] += 1
         leg_data = r.get("legs", {}).get(leg, {})
         if leg_data.get("correct"):
@@ -313,16 +226,7 @@ def summarize_rows(rows: list[dict[str, Any]], *, leg: str) -> dict[str, Any]:
             bucket["correct_top_3"] += 1
         bucket["mrr_sum"] += leg_data.get("mrr", 0.0)
 
-    return {
-        "leg": leg,
-        "labeled": total,
-        "correct": correct,
-        "accuracy_pct": round(pct, 1),
-        "correct_top_3": correct_top_3,
-        "accuracy_top_3_pct": round(pct_top_3, 1),
-        "mean_mrr": round(mean_mrr, 3),
-        "by_set": by_set
-    }
+    return {"leg": leg, "labeled": total, "correct": correct, "accuracy_pct": round(pct, 1), "correct_top_3": correct_top_3, "accuracy_top_3_pct": round(pct_top_3, 1), "mean_mrr": round(mean_mrr, 3), "by_set": by_set}
 
 
 def summarize_fts_vec_buckets(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -335,18 +239,7 @@ def summarize_fts_vec_buckets(rows: list[dict[str, Any]]) -> dict[str, int]:
     return counts
 
 
-def run_eval(
-    folder: Path,
-    *,
-    mode: SearchMode = "all",
-    k: int = DEFAULT_K,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    model: str | None = None,
-    use_mmr: bool = True,
-    query_set: QuerySetName | None = None,
-    backend: str = "hybrid",
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def run_eval(folder: Path, *, mode: SearchMode = "all", k: int = DEFAULT_K, near_slop: int = DEFAULT_NEAR_SLOP, model: str | None = None, use_mmr: bool = True, query_set: QuerySetName | None = None, backend: str = "hybrid", rerank_model: str | None = None) -> dict[str, Any]:
     listing_root, db_path, meta_path, default_model = _preflight(folder)
     model_name = model or default_model
 
@@ -365,31 +258,9 @@ def run_eval(
     elif query_set == "long":
         queries = LONG_QUERIES
 
-    rows = [
-        evaluate_query(
-            labeled,
-            db_path=db_path,
-            model_name=model_name,
-            k=k,
-            near_slop=near_slop,
-            use_mmr=use_mmr,
-            legs=legs,
-            backend=backend,
-            rerank_model=rerank_model,
-        )
-        for labeled in queries
-    ]
+    rows = [evaluate_query(labeled, db_path=db_path, model_name=model_name, k=k, near_slop=near_slop, use_mmr=use_mmr, legs=legs, backend=backend, rerank_model=rerank_model) for labeled in queries]
 
-    summary: dict[str, Any] = {
-        "folder": str(listing_root),
-        "model": model_name,
-        "mode": mode,
-        "use_mmr": use_mmr,
-        "rerank_model": rerank_model,
-        "k": k,
-        "query_count": len(rows),
-        "backend": backend,
-    }
+    summary: dict[str, Any] = {"folder": str(listing_root), "model": model_name, "mode": mode, "use_mmr": use_mmr, "rerank_model": rerank_model, "k": k, "query_count": len(rows), "backend": backend}
     for leg in legs:
         summary[f"{leg}_routing"] = summarize_rows(rows, leg=leg)
     if "fts" in legs and "vec" in legs:
@@ -399,22 +270,12 @@ def run_eval(
 
 def format_report(payload: dict[str, Any]) -> str:
     summary = payload.get("summary") or {}
-    lines = [
-        f"Folder: {summary.get('folder', '?')}",
-        f"Model:  {summary.get('model', '?')}",
-        f"Mode:   {summary.get('mode', '?')}  MMR: {summary.get('use_mmr', '?')}",
-        f"Queries: {summary.get('query_count', 0)}",
-        "=" * 72,
-    ]
+    lines = [f"Folder: {summary.get('folder', '?')}", f"Model:  {summary.get('model', '?')}", f"Mode:   {summary.get('mode', '?')}  MMR: {summary.get('use_mmr', '?')}", f"Queries: {summary.get('query_count', 0)}", "=" * 72]
     for key, value in summary.items():
         if not key.endswith("_routing"):
             continue
         leg = value.get("leg", key.replace("_routing", ""))
-        lines.append(
-            f"{leg}: {value.get('correct', 0)}/{value.get('labeled', 0)} top-1 correct ({value.get('accuracy_pct', 0)}%) | "
-            f"top-3: {value.get('correct_top_3', 0)} ({value.get('accuracy_top_3_pct', 0)}%) | "
-            f"MRR: {value.get('mean_mrr', 0.0)}"
-        )
+        lines.append(f"{leg}: {value.get('correct', 0)}/{value.get('labeled', 0)} top-1 correct ({value.get('accuracy_pct', 0)}%) | top-3: {value.get('correct_top_3', 0)} ({value.get('accuracy_top_3_pct', 0)}%) | MRR: {value.get('mean_mrr', 0.0)}")
         for set_name, counts in sorted((value.get("by_set") or {}).items()):
             set_labeled = counts.get("labeled", 0)
             set_correct = counts.get("correct", 0)
@@ -423,11 +284,7 @@ def format_report(payload: dict[str, Any]) -> str:
             set_pct = (100.0 * set_correct / set_labeled) if set_labeled else 0.0
             set_pct_top_3 = (100.0 * set_top_3 / set_labeled) if set_labeled else 0.0
             set_mrr = (set_mrr_sum / set_labeled) if set_labeled else 0.0
-            lines.append(
-                f"  {set_name}: {set_correct}/{set_labeled} ({round(set_pct, 1)}%) | "
-                f"top-3: {set_top_3} ({round(set_pct_top_3, 1)}%) | "
-                f"MRR: {round(set_mrr, 3)}"
-            )
+            lines.append(f"  {set_name}: {set_correct}/{set_labeled} ({round(set_pct, 1)}%) | top-3: {set_top_3} ({round(set_pct_top_3, 1)}%) | MRR: {round(set_mrr, 3)}")
     buckets = summary.get("fts_vec_buckets")
     if buckets:
         lines.append("FTS vs vec buckets (labeled queries):")
@@ -441,11 +298,11 @@ def format_report(payload: dict[str, Any]) -> str:
         vec = row.get("legs", {}).get("vec") or {}
         parts = [f"q={row.get('query')!r}", f"exp={expected}"]
         if hybrid:
-            parts.append(f"hybrid={hybrid.get('top_basename', '?')} (correct={hybrid.get('correct')}, rank_correct={round(1.0/hybrid.get('mrr'), 1) if hybrid.get('mrr') > 0 else 'N/A'})")
+            parts.append(f"hybrid={hybrid.get('top_basename', '?')} (correct={hybrid.get('correct')}, rank_correct={round(1.0 / hybrid.get('mrr'), 1) if hybrid.get('mrr') > 0 else 'N/A'})")
         if fts:
             parts.append(f"fts={fts.get('top_basename', '?')}")
         if vec:
-            parts.append(f"vec={vec.get('top_basename', '?')} (rank={round(1.0/vec.get('mrr'), 1) if vec.get('mrr') > 0 else 'N/A'})")
+            parts.append(f"vec={vec.get('top_basename', '?')} (rank={round(1.0 / vec.get('mrr'), 1) if vec.get('mrr') > 0 else 'N/A'})")
         lines.append("  ".join(parts))
     return "\n".join(lines)
 
@@ -453,31 +310,14 @@ def format_report(payload: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Eval top-1 file routing on labeled folder search queries")
     parser.add_argument("--folder", type=Path, default=DEFAULT_FOLDER, help=f"Document folder (default: {DEFAULT_FOLDER})")
-    parser.add_argument(
-        "--backend",
-        choices=("hybrid", "llama_index"),
-        default="hybrid",
-        help="Backend to evaluate (default hybrid).",
-    )
-    parser.add_argument(
-        "--mode",
-        choices=("hybrid", "fts", "vec", "all"),
-        default="all",
-        help="Search leg(s) to evaluate (default: all)",
-    )
+    parser.add_argument("--backend", choices=("hybrid", "llama_index"), default="hybrid", help="Backend to evaluate (default hybrid).")
+    parser.add_argument("--mode", choices=("hybrid", "fts", "vec", "all"), default="all", help="Search leg(s) to evaluate (default: all)")
     parser.add_argument("--set", dest="query_set", choices=("short", "long"), help="Restrict to short or long query set")
     parser.add_argument("--k", type=int, default=5, help="Top-k for search (default: 5)")
     parser.add_argument("--near-slop", type=int, default=DEFAULT_NEAR_SLOP, help="FTS NEAR slop (default: 10)")
     parser.add_argument("--model", help="Override embedding model id")
-    parser.add_argument(
-        "--no-mmr",
-        action="store_true",
-        help="Hybrid leg only: disable cross-encoder rerank (RRF-only baseline)",
-    )
-    parser.add_argument(
-        "--rerank-model",
-        help="Hybrid/LlamaIndex leg: HuggingFace cross-encoder model id (default: cross-encoder/ms-marco-MiniLM-L-6-v2 when rerank on)",
-    )
+    parser.add_argument("--no-mmr", action="store_true", help="Hybrid leg only: disable cross-encoder rerank (RRF-only baseline)")
+    parser.add_argument("--rerank-model", help="Hybrid/LlamaIndex leg: HuggingFace cross-encoder model id (default: cross-encoder/ms-marco-MiniLM-L-6-v2 when rerank on)")
     parser.add_argument("--json", action="store_true", help="Print JSON payload")
     args = parser.parse_args(argv)
 
@@ -486,17 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         rerank_model = (args.rerank_model or "").strip() or "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
     try:
-        payload = run_eval(
-            args.folder,
-            mode=args.mode,
-            k=max(1, int(args.k)),
-            near_slop=args.near_slop,
-            model=args.model,
-            use_mmr=not args.no_mmr,
-            query_set=args.query_set,
-            backend=args.backend,
-            rerank_model=rerank_model,
-        )
+        payload = run_eval(args.folder, mode=args.mode, k=max(1, int(args.k)), near_slop=args.near_slop, model=args.model, use_mmr=not args.no_mmr, query_set=args.query_set, backend=args.backend, rerank_model=rerank_model)
     except EvalRoutingError as exc:
         print(str(exc), file=sys.stderr)
         return 1

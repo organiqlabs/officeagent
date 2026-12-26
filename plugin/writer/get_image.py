@@ -83,10 +83,7 @@ def _render_draw_page_png(ctx: Any, doc: Any, page: int) -> tuple[bytes | None, 
         return None, "could not render page %d: %s" % (page, e)
 
     def export(tmp_path: str) -> None:
-        ok = filt.filter((
-            create_property_value("URL", uno.systemPathToFileUrl(tmp_path)),
-            create_property_value("MediaType", "image/png"),
-        ))
+        ok = filt.filter((create_property_value("URL", uno.systemPathToFileUrl(tmp_path)), create_property_value("MediaType", "image/png")))
         if not ok:
             raise RuntimeError("GraphicExportFilter returned false.")
 
@@ -144,15 +141,8 @@ class GetImage(ToolBase):
             modes = "for an embedded picture; or selection=true for the image currently selected."
         else:
             draw_note = " shape_get_tree is structure, not pixels; use page= to see the rendered page." if doc_type == "draw" else ""
-            modes = (
-                "for an embedded picture; selection=true for the image currently selected; or page=<n> to render "
-                f"that whole page as an image.{draw_note}"
-            )
-        return (
-            f"Return an image so you can SEE it (vision-capable models). One of: image=<the graphic's name from {source}> "
-            f"{modes} Returns the picture itself, not a description. "
-            f"b64 is stripped from normal reads, so use this when you actually need to look. {_one_mode(doc_type)}"
-        )
+            modes = f"for an embedded picture; selection=true for the image currently selected; or page=<n> to render that whole page as an image.{draw_note}"
+        return f"Return an image so you can SEE it (vision-capable models). One of: image=<the graphic's name from {source}> {modes} Returns the picture itself, not a description. b64 is stripped from normal reads, so use this when you actually need to look. {_one_mode(doc_type)}"
 
     def get_parameters(self, doc_type: str | None = None) -> dict[str, Any] | None:
         params = visual_helpers.without_sheet_index_off_calc(cast("dict[str, Any]", self.parameters), doc_type)
@@ -172,12 +162,7 @@ class GetImage(ToolBase):
         return out
 
     # Impress also supports DrawingDocument; list both so execution accepts either service set.
-    uno_services: list[str] | None = [
-        TEXT_DOCUMENT_SERVICE,
-        DRAW_DOCUMENT_SERVICE,
-        IMPRESS_DOCUMENT_SERVICE,
-        CALC_DOCUMENT_SERVICE,
-    ]
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, CALC_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         # page, image, and selection are exclusive; prepare_tool_call has already
@@ -218,11 +203,7 @@ class GetImage(ToolBase):
                 extra: dict[str, Any] = {"image_name": name, "sheet_indices": exc.sheet_indices}
                 if exc.shape_indices:
                     extra["shape_indices"] = exc.shape_indices
-                return self._tool_error(
-                    str(exc),
-                    code="AMBIGUOUS_NAME",
-                    **extra,
-                )
+                return self._tool_error(str(exc), code="AMBIGUOUS_NAME", **extra)
             if obj is None:
                 return self._tool_error(f"No embedded image named '{name}'. Read the available names with {names_from}.")
             raw = export_graphic_object_to_bytes(ctx.ctx, obj)

@@ -8,12 +8,7 @@ import logging
 import threading
 from typing import Any
 
-from plugin.framework.grammar_rule_ids import (
-    LANGUAGETOOL_RULE_PREFIX,
-    grammar_match,
-    make_rule_identifier,
-    normalize_detected_bcp47,
-)
+from plugin.framework.grammar_rule_ids import LANGUAGETOOL_RULE_PREFIX, grammar_match, make_rule_identifier, normalize_detected_bcp47
 
 log = logging.getLogger(__name__)
 
@@ -29,10 +24,7 @@ def _cached_languagetool(bcp47_clean: str) -> Any:
     try:
         import language_tool_python  # type: ignore
     except ImportError:
-        raise RuntimeError(
-            "The 'language-tool-python' package is not installed in the venv. "
-            "Please run 'uv pip install language-tool-python' or equivalent in your configured virtual environment."
-        )
+        raise RuntimeError("The 'language-tool-python' package is not installed in the venv. Please run 'uv pip install language-tool-python' or equivalent in your configured virtual environment.")
 
     with _LT_CACHE_LOCK:
         tool = _LT_CACHE.get(bcp47_clean)
@@ -42,11 +34,7 @@ def _cached_languagetool(bcp47_clean: str) -> Any:
             # Starts local Java server (or queries existing one)
             tool = language_tool_python.LanguageTool(bcp47_clean)
         except Exception as e:
-            raise RuntimeError(
-                f"Failed to initialize LanguageTool for locale {bcp47_clean}. "
-                "Java 17+ is required by language-tool-python 3.x, and the first run "
-                f"downloads the LanguageTool distribution. Error: {e}"
-            ) from e
+            raise RuntimeError(f"Failed to initialize LanguageTool for locale {bcp47_clean}. Java 17+ is required by language-tool-python 3.x, and the first run downloads the LanguageTool distribution. Error: {e}") from e
         _LT_CACHE[bcp47_clean] = tool
         return tool
 

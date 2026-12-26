@@ -22,14 +22,7 @@ def _execute_calc_tool(doc, ctx, name, args):
     from plugin.calc.analysis import GoalSeekTool, SolverTool
     from plugin.tests.testing_utils import TestingFactory as _TF
 
-    tctx = _TF.create_context(
-        doc=doc,
-        ctx=ctx,
-        env="native",
-        doc_type="calc",
-        status_callback=lambda m: None,
-        append_thinking_callback=lambda m: None,
-    )
+    tctx = _TF.create_context(doc=doc, ctx=ctx, env="native", doc_type="calc", status_callback=lambda m: None, append_thinking_callback=lambda m: None)
     tool = GoalSeekTool() if name == "calc_goal_seek" else SolverTool()
     return tool.execute(tctx, **(args or {}))
 
@@ -42,18 +35,13 @@ def test_goal_seek(ctx, doc):
     # Problem: Find x such that x^2 = 100
     # A1: Variable (x)
     # B1: Formula (=A1*A1)
-    active_sheet.getCellByPosition(0, 0).setValue(1.0) # Initial guess
+    active_sheet.getCellByPosition(0, 0).setValue(1.0)  # Initial guess
     active_sheet.getCellByPosition(1, 0).setFormula("=A1*A1")
 
     # Direct execute (analysis tools are ToolBaseDummy) lets a missing kwarg
     # reach the tool instead of going through TestingFactory.execute_tool.
     sheet_name = active_sheet.getName()
-    res = _execute_calc_tool(doc, ctx, "calc_goal_seek", {
-        "formula_cell": f"{sheet_name}.B1",
-        "variable_cell": f"{sheet_name}.A1",
-        "target_value": 100.0,
-        "apply_result": True
-    })
+    res = _execute_calc_tool(doc, ctx, "calc_goal_seek", {"formula_cell": f"{sheet_name}.B1", "variable_cell": f"{sheet_name}.A1", "target_value": 100.0, "apply_result": True})
 
     assert res.get("status") == "ok", f"Goal Seek failed: {res}"
     result_val = res.get("result", {}).get("value")
@@ -73,25 +61,26 @@ def test_solver(ctx, doc):
     # Problem: Maximize 3x + 5y subject to x + y <= 10 and x, y >= 0
     # Cell A3: x, Cell B3: y
     # Cell C3: Objective (3*A3 + 5*B3)
-    active_sheet.getCellByPosition(0, 2).setValue(1.0) # x
-    active_sheet.getCellByPosition(1, 2).setValue(1.0) # y
+    active_sheet.getCellByPosition(0, 2).setValue(1.0)  # x
+    active_sheet.getCellByPosition(1, 2).setValue(1.0)  # y
     active_sheet.getCellByPosition(2, 2).setFormula("=3*A3+5*B3")
 
     # Define Constraint: x + y <= 10 in D3
     active_sheet.getCellByPosition(3, 2).setFormula("=A3+B3")
 
     # Linear program: use built-in linear solver (avoids Java NLPSolver / DEPS on hidden docs).
-    res = _execute_calc_tool(doc, ctx, "calc_solver", {
-        "objective_cell": f"{sheet_name}.C3",
-        "variables": [f"{sheet_name}.A3", f"{sheet_name}.B3"],
-        "maximize": True,
-        "engine": "com.sun.star.sheet.SolverLinear",
-        "constraints": [
-            {"left": f"{sheet_name}.D3", "operator": "LESS_EQUAL", "right": "10.0"},
-            {"left": f"{sheet_name}.A3", "operator": "GREATER_EQUAL", "right": "0.0"},
-            {"left": f"{sheet_name}.B3", "operator": "GREATER_EQUAL", "right": "0.0"}
-        ]
-    })
+    res = _execute_calc_tool(
+        doc,
+        ctx,
+        "calc_solver",
+        {
+            "objective_cell": f"{sheet_name}.C3",
+            "variables": [f"{sheet_name}.A3", f"{sheet_name}.B3"],
+            "maximize": True,
+            "engine": "com.sun.star.sheet.SolverLinear",
+            "constraints": [{"left": f"{sheet_name}.D3", "operator": "LESS_EQUAL", "right": "10.0"}, {"left": f"{sheet_name}.A3", "operator": "GREATER_EQUAL", "right": "0.0"}, {"left": f"{sheet_name}.B3", "operator": "GREATER_EQUAL", "right": "0.0"}],
+        },
+    )
 
     if res.get("status") == "error":
         msg = res.get("message", "")

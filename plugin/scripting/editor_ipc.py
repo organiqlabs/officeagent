@@ -20,34 +20,10 @@ from __future__ import annotations
 
 from typing import Any, IO, Mapping
 
-from plugin.framework.deal_shim import (
-    DEAL_MAX_TOKEN,
-    ascii_bounded,
-    deal,
-)
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    IpcPayloadSizeError,
-    pack_pickle_frame,
-    read_frame_payload,
-    unpack_pickle_frame,
-    write_all,
-)
+from plugin.framework.deal_shim import DEAL_MAX_TOKEN, ascii_bounded, deal
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcPayloadSizeError, pack_pickle_frame, read_frame_payload, unpack_pickle_frame, write_all
 
-__all__ = [
-    "CHILD_TO_PARENT_TYPES",
-    "EDITOR_DEFAULT_TITLE",
-    "PARENT_TO_CHILD_TYPES",
-    "message_type",
-    "normalize_target",
-    "pack_message",
-    "read_message",
-    "session_id_of",
-    "stamp_session",
-    "target_from_load",
-    "target_identity_key",
-    "write_message",
-]
+__all__ = ["CHILD_TO_PARENT_TYPES", "EDITOR_DEFAULT_TITLE", "PARENT_TO_CHILD_TYPES", "message_type", "normalize_target", "pack_message", "read_message", "session_id_of", "stamp_session", "target_from_load", "target_identity_key", "write_message"]
 
 # Same placeholder as <title> </title> in
 # plugin/contrib/scripting/assets/editor/index.html. The localized title
@@ -58,36 +34,30 @@ EDITOR_DEFAULT_TITLE = " "
 # Queued by the editor child for poll_messages. ``closed`` is not here:
 # the child reader treats it as process shutdown. ``theme`` is handled
 # by editor_shell.js; the host currently attaches theme data to ``load``.
-PARENT_TO_CHILD_TYPES = frozenset({
-    "saved",
-    "error",
-    "load",
-    "request_save",
-    "theme",
-    "scripts_list",
-    "unsaved_choice",
-})
+PARENT_TO_CHILD_TYPES = frozenset({"saved", "error", "load", "request_save", "theme", "scripts_list", "unsaved_choice"})
 
 # Types the editor child (venv/editor_main.py) sends to LibreOffice. The host
 # handles each one in PersistentEditor._incoming_handlers (editor_host.py).
 # The four picker names are also document_scripts.SCRIPT_PICKER_MESSAGE_TYPES;
 # they are written out here because the venv child imports this module and must
 # not import document_scripts (that module loads the UNO document helpers).
-CHILD_TO_PARENT_TYPES = frozenset({
-    "ready",
-    "closed",
-    "dirty",
-    "save",
-    # Cancels an in-flight deferred run for this session; carries only the session envelope.
-    "stop_run",
-    "ask_unsaved",
-    "request_scripts",
-    "select_script",
-    "save_script",
-    "delete_script",
-    "export_script",
-    "import_script",
-})
+CHILD_TO_PARENT_TYPES = frozenset(
+    {
+        "ready",
+        "closed",
+        "dirty",
+        "save",
+        # Cancels an in-flight deferred run for this session; carries only the session envelope.
+        "stop_run",
+        "ask_unsaved",
+        "request_scripts",
+        "select_script",
+        "save_script",
+        "delete_script",
+        "export_script",
+        "import_script",
+    }
+)
 
 # Identity keys on every session message (omit empties). doc_uid is the document's RuntimeUID:
 # untitled documents have no doc_url, so only doc_uid tells two of them apart.
@@ -96,9 +66,7 @@ _TARGET_KEYS = ("cell_address", "script_name", "script_origin", "doc_url", "doc_
 # Top-level load names that fill a target key when the nested target omitted
 # it. First non-empty stripped str wins. selected_script_name is before
 # script_name so a disagreeing pair uses the picker field.
-_LOAD_ALIAS_SOURCES: dict[str, tuple[str, ...]] = {
-    "script_name": ("selected_script_name", "script_name"),
-}
+_LOAD_ALIAS_SOURCES: dict[str, tuple[str, ...]] = {"script_name": ("selected_script_name", "script_name")}
 
 
 def read_message(stream: IO[bytes]) -> dict[str, Any] | None:
@@ -109,9 +77,7 @@ def read_message(stream: IO[bytes]) -> dict[str, Any] | None:
     The child reader treats clean EOF as shutdown.
     """
     # crosshair: off
-    payload = read_frame_payload(
-        stream, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES, frame_label="editor message"
-    )
+    payload = read_frame_payload(stream, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES, frame_label="editor message")
     if payload is None:
         return None
     try:
@@ -199,10 +165,7 @@ def target_from_load(msg: Mapping[str, Any]) -> dict[str, str]:
     return target
 
 
-@deal.pre(
-    lambda mode, target: ascii_bounded(mode, DEAL_MAX_TOKEN)
-    and (target is None or _deal_ipc_dict_ok(target))
-)
+@deal.pre(lambda mode, target: ascii_bounded(mode, DEAL_MAX_TOKEN) and (target is None or _deal_ipc_dict_ok(target)))
 def target_identity_key(mode: str, target: Mapping[str, str] | None) -> tuple[str, ...]:
     """Stable key so reopening the same cell/script reuses ``session_id``."""
     # crosshair: off
@@ -218,19 +181,8 @@ def session_id_of(message: Mapping[str, Any]) -> str:
     return str(raw).strip() if raw is not None else ""
 
 
-@deal.pre(
-    lambda msg, session_id, mode="", target=None: _deal_ipc_dict_ok(msg)
-    and ascii_bounded(session_id, DEAL_MAX_TOKEN)
-    and ascii_bounded(mode, DEAL_MAX_TOKEN)
-    and (target is None or _deal_ipc_dict_ok(target))
-)
-def stamp_session(
-    msg: Mapping[str, Any],
-    *,
-    session_id: str,
-    mode: str = "",
-    target: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
+@deal.pre(lambda msg, session_id, mode="", target=None: _deal_ipc_dict_ok(msg) and ascii_bounded(session_id, DEAL_MAX_TOKEN) and ascii_bounded(mode, DEAL_MAX_TOKEN) and (target is None or _deal_ipc_dict_ok(target)))
+def stamp_session(msg: Mapping[str, Any], *, session_id: str, mode: str = "", target: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Copy *msg* and attach routing fields.
 
     ``session_id`` is always set. ``target`` is always set to the normalized

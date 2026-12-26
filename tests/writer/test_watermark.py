@@ -24,18 +24,7 @@ def _mock_uno_and_review(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _FakeShape:
-    def __init__(
-        self,
-        name: str,
-        *,
-        fail_dispose: bool = False,
-        container: list[_FakeShape] | None = None,
-        text: str = "",
-        inactive: bool = False,
-        page_anchored: bool = False,
-        anchor_impl: str = "SwXHeadFootText",
-        props: dict[str, Any] | None = None,
-    ) -> None:
+    def __init__(self, name: str, *, fail_dispose: bool = False, container: list[_FakeShape] | None = None, text: str = "", inactive: bool = False, page_anchored: bool = False, anchor_impl: str = "SwXHeadFootText", props: dict[str, Any] | None = None) -> None:
         self._name = name
         self._fail_dispose = fail_dispose
         self._container = container
@@ -64,13 +53,7 @@ class _FakeShape:
     def getAnchor(self) -> Any:
         if self._page_anchored:
             return None
-        return SimpleNamespace(
-            getText=lambda: (
-                None
-                if self._inactive
-                else SimpleNamespace(getImplementationName=lambda: self._anchor_impl)
-            )
-        )
+        return SimpleNamespace(getText=lambda: (None if self._inactive else SimpleNamespace(getImplementationName=lambda: self._anchor_impl)))
 
     def supportsService(self, service: str) -> bool:
         return False
@@ -125,15 +108,7 @@ class _FakeDispatchHelper:
         if self._apply_changes:
             if recorded.get("Text") == "":
                 # SwEditShell::GetWatermark returns default SfxWatermarkItem once no shape exists.
-                self._state.update(
-                    {
-                        "Text": "",
-                        "Font": "Liberation Sans",
-                        "Angle": 45,
-                        "Transparency": 50,
-                        "Color": 0xC0C0C0,
-                    }
-                )
+                self._state.update({"Text": "", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0})
             else:
                 self._state.update(recorded)
         return 0
@@ -156,24 +131,8 @@ class _FakeUndoManager:
         self.titles.clear()
 
 
-def _make_env(
-    initial_state: dict[str, Any] | None = None,
-    *,
-    enabled: bool = True,
-    apply_changes: bool = True,
-    shapes: list[_FakeShape] | None = None,
-    undo_manager: _FakeUndoManager | None = None,
-) -> tuple[Any, _FakeDispatchHelper, dict[str, Any], _FakeDrawPage, _FakeDispatch]:
-    state: dict[str, Any] = dict(
-        initial_state
-        or {
-            "Text": "",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        }
-    )
+def _make_env(initial_state: dict[str, Any] | None = None, *, enabled: bool = True, apply_changes: bool = True, shapes: list[_FakeShape] | None = None, undo_manager: _FakeUndoManager | None = None) -> tuple[Any, _FakeDispatchHelper, dict[str, Any], _FakeDrawPage, _FakeDispatch]:
+    state: dict[str, Any] = dict(initial_state or {"Text": "", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0})
     helper = _FakeDispatchHelper(state, apply_changes=apply_changes)
     transformer = _FakeURLTransformer()
     dispatch = _FakeDispatch(state, enabled=enabled)
@@ -191,57 +150,24 @@ def _make_env(
     uno_ctx = SimpleNamespace(getServiceManager=lambda: _FakeServiceManager())
     frame = SimpleNamespace(queryDispatch=lambda url, target, flags: dispatch)
     controller = SimpleNamespace(getFrame=lambda: frame)
-    doc = SimpleNamespace(
-        getCurrentController=lambda: controller,
-        getDrawPage=lambda: draw_page,
-        getUndoManager=lambda: undo_mgr,
-    )
+    doc = SimpleNamespace(getCurrentController=lambda: controller, getDrawPage=lambda: draw_page, getUndoManager=lambda: undo_mgr)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=uno_ctx)
     return tool_ctx, helper, state, draw_page, dispatch
 
 
 def test_set_keeps_current_fields_like_dialog() -> None:
-    tool_ctx, helper, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "DejaVu Sans",
-            "Angle": 0,
-            "Transparency": 30,
-            "Color": 0xFF0000,
-        }
-    )
+    tool_ctx, helper, _, _, _ = _make_env({"Text": "DRAFT", "Font": "DejaVu Sans", "Angle": 0, "Transparency": 30, "Color": 0xFF0000})
     res = PageSetWatermark().execute(tool_ctx, text="FINAL")
     assert res["status"] == "ok", res
     assert res["style_unreviewed"] is True
     assert len(helper.calls) == 1
     cmd, dispatched = helper.calls[0]
     assert cmd == ".uno:Watermark"
-    assert dispatched == {
-        "Text": "FINAL",
-        "Font": "DejaVu Sans",
-        "Angle": 0,
-        "Transparency": 30,
-        "Color": 0xFF0000,
-    }
-    assert res["watermark"] == {
-        "text": "FINAL",
-        "font": "DejaVu Sans",
-        "angle": 0,
-        "transparency": 30,
-        "color": "#ff0000",
-    }
+    assert dispatched == {"Text": "FINAL", "Font": "DejaVu Sans", "Angle": 0, "Transparency": 30, "Color": 0xFF0000}
+    assert res["watermark"] == {"text": "FINAL", "font": "DejaVu Sans", "angle": 0, "transparency": 30, "color": "#ff0000"}
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"text": "X", "angle": 360},
-        {"text": "X", "angle": True},
-        {"text": "X", "transparency": 101},
-        {"text": "X", "color": "nope"},
-        {"text": "X", "font": " "},
-    ],
-)
+@pytest.mark.parametrize("kwargs", [{"text": "X", "angle": 360}, {"text": "X", "angle": True}, {"text": "X", "transparency": 101}, {"text": "X", "color": "nope"}, {"text": "X", "font": " "}])
 def test_set_rejects_out_of_range_without_dispatch(kwargs: dict[str, Any]) -> None:
     from types import SimpleNamespace
     from plugin.framework.tool import prepare_tool_call
@@ -277,30 +203,14 @@ def test_set_fails_closed_when_lo_ignores_dispatch() -> None:
 
 
 def test_set_fails_closed_when_only_color_ignored() -> None:
-    tool_ctx, helper, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        },
-        apply_changes=False,
-    )
+    tool_ctx, helper, _, _, _ = _make_env({"Text": "DRAFT", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0}, apply_changes=False)
     res = PageSetWatermark().execute(tool_ctx, text="DRAFT", color="#ff0000")
     assert res["status"] == "error"
     assert len(helper.calls) == 1
 
 
 def test_get_fails_closed_when_status_missing_key() -> None:
-    tool_ctx, _, _, _, dispatch = _make_env(
-        {
-            "Text": "DRAFT",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        }
-    )
+    tool_ctx, _, _, _, dispatch = _make_env({"Text": "DRAFT", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0})
     res = PageGetWatermark().execute(tool_ctx)
     assert res["status"] == "error"
     assert res["code"] == "UNSUPPORTED"
@@ -346,16 +256,7 @@ def test_set_reports_remaining_picture_watermark_when_dispose_fails() -> None:
 
 def test_remove_without_leftover_copies_keeps_undo_history() -> None:
     undo_mgr = _FakeUndoManager(["Typing"])
-    tool_ctx, _, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        },
-        undo_manager=undo_mgr,
-    )
+    tool_ctx, _, _, _, _ = _make_env({"Text": "DRAFT", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0}, undo_manager=undo_mgr)
 
     res = PageSetWatermark().execute(tool_ctx, text="")
     assert res["status"] == "ok", res
@@ -367,17 +268,7 @@ def test_remove_succeeds_when_undo_clear_is_refused() -> None:
     stale = _FakeShape("PowerPlusWaterMarkObject 1", container=shapes)
     shapes.append(stale)
     undo_mgr = _FakeUndoManager(["Typing"], fail_clear=True)
-    tool_ctx, _, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        },
-        shapes=shapes,
-        undo_manager=undo_mgr,
-    )
+    tool_ctx, _, _, _, _ = _make_env({"Text": "DRAFT", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0}, shapes=shapes, undo_manager=undo_mgr)
 
     res = PageSetWatermark().execute(tool_ctx, text="")
     assert res["status"] == "ok", res
@@ -388,12 +279,7 @@ def test_remove_succeeds_when_undo_clear_is_refused() -> None:
 
 def test_set_text_keeps_text_watermark_shapes() -> None:
     shapes: list[_FakeShape] = []
-    active = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        container=shapes,
-        text="FINAL",
-        props={"CharFontName": "Liberation Sans"},
-    )
+    active = _FakeShape("PowerPlusWaterMarkObject", container=shapes, text="FINAL", props={"CharFontName": "Liberation Sans"})
     shapes.append(active)
     tool_ctx, _, _, _, _ = _make_env(shapes=shapes)
 
@@ -406,20 +292,8 @@ def test_set_text_keeps_text_watermark_shapes() -> None:
 
 
 def test_set_leaves_page_anchored_watermark_shape() -> None:
-    look = {
-        "CharFontName": "Liberation Sans",
-        "CharFontNameAsian": "Liberation Sans",
-        "CharFontNameComplex": "Liberation Sans",
-        "FillColor": 0xC0C0C0,
-        "FillTransparence": 50,
-        "Transformation": "m1",
-    }
-    page_shape = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        text="KEEP",
-        page_anchored=True,
-        props=look,
-    )
+    look = {"CharFontName": "Liberation Sans", "CharFontNameAsian": "Liberation Sans", "CharFontNameComplex": "Liberation Sans", "FillColor": 0xC0C0C0, "FillTransparence": 50, "Transformation": "m1"}
+    page_shape = _FakeShape("PowerPlusWaterMarkObject", text="KEEP", page_anchored=True, props=look)
     active = _FakeShape("PowerPlusWaterMarkObject", text="FINAL", props=look)
     stale = _FakeShape("PowerPlusWaterMarkObject", text="DRAFT", inactive=True, props=look)
     tool_ctx, _, _, _, _ = _make_env(shapes=[page_shape, active, stale])
@@ -431,23 +305,8 @@ def test_set_leaves_page_anchored_watermark_shape() -> None:
 
 
 def test_set_fails_closed_without_updating_inactive_watermarks() -> None:
-    stale = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        text="DRAFT",
-        inactive=True,
-        props={"CharFontName": "Liberation Sans"},
-    )
-    tool_ctx, _, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        },
-        apply_changes=False,
-        shapes=[stale],
-    )
+    stale = _FakeShape("PowerPlusWaterMarkObject", text="DRAFT", inactive=True, props={"CharFontName": "Liberation Sans"})
+    tool_ctx, _, _, _, _ = _make_env({"Text": "DRAFT", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0}, apply_changes=False, shapes=[stale])
 
     res = PageSetWatermark().execute(tool_ctx, text="FINAL")
     assert res["status"] == "error"
@@ -455,49 +314,14 @@ def test_set_fails_closed_without_updating_inactive_watermarks() -> None:
 
 
 def test_set_ignores_body_watermark_shape_as_model() -> None:
-    old_look = {
-        "CharFontName": "Liberation Sans",
-        "CharFontNameAsian": "Liberation Sans",
-        "CharFontNameComplex": "Liberation Sans",
-        "FillColor": 0xC0C0C0,
-        "FillTransparence": 50,
-        "Transformation": "old-matrix",
-    }
-    new_look = {
-        "CharFontName": "DejaVu Serif",
-        "CharFontNameAsian": "DejaVu Serif",
-        "CharFontNameComplex": "DejaVu Serif",
-        "FillColor": 0xFF0000,
-        "FillTransparence": 30,
-        "Transformation": "new-matrix",
-    }
-    body_copy = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        text="FINAL",
-        anchor_impl="SwXBodyText",
-        props=old_look,
-    )
-    stale = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        text="DRAFT",
-        inactive=True,
-        props=old_look,
-    )
-    active = _FakeShape(
-        "PowerPlusWaterMarkObject",
-        text="FINAL",
-        anchor_impl="SwXHeadFootText",
-        props=new_look,
-    )
+    old_look = {"CharFontName": "Liberation Sans", "CharFontNameAsian": "Liberation Sans", "CharFontNameComplex": "Liberation Sans", "FillColor": 0xC0C0C0, "FillTransparence": 50, "Transformation": "old-matrix"}
+    new_look = {"CharFontName": "DejaVu Serif", "CharFontNameAsian": "DejaVu Serif", "CharFontNameComplex": "DejaVu Serif", "FillColor": 0xFF0000, "FillTransparence": 30, "Transformation": "new-matrix"}
+    body_copy = _FakeShape("PowerPlusWaterMarkObject", text="FINAL", anchor_impl="SwXBodyText", props=old_look)
+    stale = _FakeShape("PowerPlusWaterMarkObject", text="DRAFT", inactive=True, props=old_look)
+    active = _FakeShape("PowerPlusWaterMarkObject", text="FINAL", anchor_impl="SwXHeadFootText", props=new_look)
     tool_ctx, _, _, _, _ = _make_env(shapes=[body_copy, stale, active])
 
-    res = PageSetWatermark().execute(
-        tool_ctx,
-        text="FINAL",
-        font="DejaVu Serif",
-        color="#ff0000",
-        transparency=30,
-    )
+    res = PageSetWatermark().execute(tool_ctx, text="FINAL", font="DejaVu Serif", color="#ff0000", transparency=30)
     assert res["status"] == "ok", res
     assert stale.getString() == "FINAL"
     for prop, value in new_look.items():
@@ -509,17 +333,7 @@ def test_remove_fails_closed_without_disposing_text_watermarks() -> None:
     shapes: list[_FakeShape] = []
     stale = _FakeShape("PowerPlusWaterMarkObject 1", container=shapes)
     shapes.append(stale)
-    tool_ctx, _, _, _, _ = _make_env(
-        {
-            "Text": "DRAFT",
-            "Font": "Liberation Sans",
-            "Angle": 45,
-            "Transparency": 50,
-            "Color": 0xC0C0C0,
-        },
-        apply_changes=False,
-        shapes=shapes,
-    )
+    tool_ctx, _, _, _, _ = _make_env({"Text": "DRAFT", "Font": "Liberation Sans", "Angle": 45, "Transparency": 50, "Color": 0xC0C0C0}, apply_changes=False, shapes=shapes)
 
     res = PageSetWatermark().execute(tool_ctx, text="")
     assert res["status"] == "error"

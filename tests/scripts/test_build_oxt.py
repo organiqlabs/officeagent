@@ -56,6 +56,7 @@ def test_readme_logo_excluded_extension_icon_ships():
     assert should_exclude("extension/assets/logo.jpg") is True
     assert should_exclude("extension/assets/extension_icon.png") is False
 
+
 def test_provider_logo_pngs_ship_notice_excluded():
     assert should_exclude("extension/assets/provider_logos.NOTICE") is True
     for stem in ("openrouter", "together", "huggingface", "nvidia"):
@@ -67,10 +68,7 @@ def test_provider_logo_pngs_ship_notice_excluded():
 
 def test_sidebar_test_hooks_excluded_from_release_oxt():
     """Release ``--no-tests`` must not ship debug/eval-only modules."""
-    for path in (
-        "plugin/chatbot/sidebar_test_hooks.py",
-        "plugin/framework/eval_config_overrides.py",
-    ):
+    for path in ("plugin/chatbot/sidebar_test_hooks.py", "plugin/framework/eval_config_overrides.py"):
         assert should_exclude(path, with_tests=False) is True
         assert should_exclude(path, with_tests=True) is False
 
@@ -213,10 +211,7 @@ def test_skip_zip_does_not_call_zip_bundle(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.build_oxt.verify_bundle_manifest", lambda *a, **k: None)
     monkeypatch.setattr("scripts.build_oxt.assemble_bundle", fake_assemble)
     monkeypatch.setattr("scripts.build_oxt.zip_bundle", fake_zip)
-    monkeypatch.setattr(
-        "sys.argv",
-        ["build_oxt.py", "--strip", "--bundle-dir", str(tmp_path), "--skip-zip"],
-    )
+    monkeypatch.setattr("sys.argv", ["build_oxt.py", "--strip", "--bundle-dir", str(tmp_path), "--skip-zip"])
     assert main() == 0
     assert assembled["bundle_dir"] == str(tmp_path)
     assert zipped == []
@@ -235,6 +230,7 @@ def test_debug_menu_strip_marker_matches_addons_xcu():
 
 def test_strip_debug_menu_xml_on_real_addons_xcu():
     import xml.etree.ElementTree as ET
+
     addons = os.path.join(PROJECT_ROOT, "extension", "Addons.xcu")
     with open(addons, encoding="utf-8") as handle:
         original = handle.read()
@@ -268,11 +264,7 @@ def test_verify_bundle_manifest_missing_file(tmp_path):
     meta_inf.mkdir(parents=True)
     manifest = meta_inf / "manifest.xml"
     manifest.write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest">\n'
-        '  <manifest:file-entry manifest:media-type="application/vnd.sun.star.configuration-data" manifest:full-path="nonexistent.xcu" />\n'
-        '</manifest:manifest>\n',
-        encoding="utf-8",
+        '<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest">\n  <manifest:file-entry manifest:media-type="application/vnd.sun.star.configuration-data" manifest:full-path="nonexistent.xcu" />\n</manifest:manifest>\n', encoding="utf-8"
     )
     (tmp_path / "plugin").mkdir(parents=True)
     (tmp_path / "plugin" / "_manifest.py").write_text("#\n", encoding="utf-8")
@@ -301,6 +293,7 @@ def test_resolve_archive_sources_collisions_and_collapse(tmp_path):
 
 def test_write_oxt_zip_deterministic_and_atomic(tmp_path, monkeypatch):
     import zipfile
+
     bundle = tmp_path / "bundle"
     bundle.mkdir()
     (bundle / "b.txt").write_text("hello b", encoding="utf-8")
@@ -336,10 +329,7 @@ def test_write_oxt_zip_deterministic_and_atomic(tmp_path, monkeypatch):
 def test_verify_bundle_manifest_requires_audio_catalog(tmp_path):
     meta_inf = tmp_path / "META-INF"
     meta_inf.mkdir(parents=True)
-    (meta_inf / "manifest.xml").write_text(
-        '<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest"/>',
-        encoding="utf-8",
-    )
+    (meta_inf / "manifest.xml").write_text('<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest"/>', encoding="utf-8")
     plugin_dir = tmp_path / "plugin"
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "_manifest.py").write_text("", encoding="utf-8")
@@ -359,10 +349,7 @@ def test_verify_bundle_manifest_requires_audio_catalog(tmp_path):
 def test_verify_bundle_manifest_requires_apache_license(tmp_path, pkg):
     meta_inf = tmp_path / "META-INF"
     meta_inf.mkdir(parents=True)
-    (meta_inf / "manifest.xml").write_text(
-        '<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest"/>',
-        encoding="utf-8",
-    )
+    (meta_inf / "manifest.xml").write_text('<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest"/>', encoding="utf-8")
     plugin_dir = tmp_path / "plugin"
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "_manifest.py").write_text("", encoding="utf-8")
@@ -430,16 +417,11 @@ def test_writeragent_main_module_level_imports_in_oxt_bundle():
     import ast
 
     from scripts.build_oxt import get_always_include_plugin
-    from scripts.plugin_import_graph import (
-        _module_level_import_nodes,
-        _resolved_import_from_module,
-    )
+    from scripts.plugin_import_graph import _module_level_import_nodes, _resolved_import_from_module
 
     main_path = os.path.join(PROJECT_ROOT, "plugin", "main.py")
     tree = ast.parse(open(main_path, encoding="utf-8").read(), filename=main_path)
-    shipped = _writeragent_plugin_paths_from_includes(
-        PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT)
-    )
+    shipped = _writeragent_plugin_paths_from_includes(PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT))
     missing: list[str] = []
     for node in _module_level_import_nodes(tree):
         if isinstance(node, ast.ImportFrom):
@@ -457,11 +439,7 @@ def test_no_recording_build_has_no_dangling_module_imports():
     from scripts.build_oxt import NO_RECORDING_FILES, collect_files, get_always_include_plugin
     from scripts.plugin_import_graph import missing_module_level_plugin_imports
 
-    shipped = [
-        f
-        for f in collect_files(PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT))
-        if f not in NO_RECORDING_FILES
-    ]
+    shipped = [f for f in collect_files(PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT)) if f not in NO_RECORDING_FILES]
     assert missing_module_level_plugin_imports(PROJECT_ROOT, shipped) == []
 
 
@@ -469,11 +447,7 @@ def test_no_recording_build_omits_recorder_only_modules():
     from scripts.build_oxt import NO_RECORDING_FILES, collect_files, get_always_include_plugin
     from scripts.plugin_import_graph import module_level_imports, plugin_imports_any_scope
 
-    shipped = [
-        f
-        for f in collect_files(PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT))
-        if f not in NO_RECORDING_FILES
-    ]
+    shipped = [f for f in collect_files(PROJECT_ROOT, get_always_include_plugin(PROJECT_ROOT)) if f not in NO_RECORDING_FILES]
     shipped_set = set(shipped)
     imported_by_shipped: set[str] = set()
     for rel in shipped:

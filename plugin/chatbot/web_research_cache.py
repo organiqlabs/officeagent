@@ -5,7 +5,6 @@
 # Fuzzy web-research cache matching: locale-aware Snowball stems + Jaccard similarity.
 """Web research cache: query fluff plus Snowball/Jaccard matching, and the SQLite/embedding lookups over the shared web_cache table."""
 
-
 # crosshair: off
 from __future__ import annotations
 
@@ -137,20 +136,13 @@ def resolve_research_locale(ctx: Any, doc: Any = None) -> tuple[str, str]:
     UNO reads are marshalled to the main thread because callers include async web_research.
     """
     if doc is not None:
-        doc_locale = _run_on_main_or_none(
-            lambda: _read_doc_char_locale(doc),
-            "document language detection",
-            reraise_disposed=True,
-        )
+        doc_locale = _run_on_main_or_none(lambda: _read_doc_char_locale(doc), "document language detection", reraise_disposed=True)
         if doc_locale is not None:
             return doc_locale
 
     from plugin.framework.i18n import get_lo_locale
 
-    lo_tag = _run_on_main_or_none(
-        lambda: get_lo_locale(ctx),
-        "LO locale detection",
-    )
+    lo_tag = _run_on_main_or_none(lambda: get_lo_locale(ctx), "LO locale detection")
     if lo_tag is not None:
         return lo_tag, snowball_lang_from_locale_tag(lo_tag)
     return "en_US", "english"
@@ -228,7 +220,7 @@ def parse_research_cache_key(raw_key: str) -> tuple[str, str]:
     """
     # A shallow key never starts with deep|; stripping only that prefix keeps
     # legacy ``english|words`` and bare keys on the old parse path.
-    key = raw_key[len(_DEEP_PREFIX):] if raw_key.startswith(_DEEP_PREFIX) else raw_key
+    key = raw_key[len(_DEEP_PREFIX) :] if raw_key.startswith(_DEEP_PREFIX) else raw_key
     if "|" in key:
         lang, _unused, word_key = key.partition("|")
         if lang in _SNOWBALL_LANGS:
@@ -317,16 +309,10 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
         norm_b += bv * bv
     if norm_a <= 0.0 or norm_b <= 0.0:
         return 0.0
-    return dot / ((norm_a ** 0.5) * (norm_b ** 0.5))
+    return dot / ((norm_a**0.5) * (norm_b**0.5))
 
 
-def store_research_cache_embeddings(
-    cache_path: str,
-    rows: list[tuple[str, str, list[float]]],
-    *,
-    embedding_model: str,
-    expected_hashes: Mapping[str, str | None] | None = None,
-) -> None:
+def store_research_cache_embeddings(cache_path: str, rows: list[tuple[str, str, list[float]]], *, embedding_model: str, expected_hashes: Mapping[str, str | None] | None = None) -> None:
     """Store vectors for research cache keys. Additive table keeps old cache rows valid.
 
     When *expected_hashes* is provided (key -> text_hash read before embedding, or None if
@@ -342,25 +328,9 @@ def store_research_cache_embeddings(
         for raw_key, text, vector in rows:
             if not raw_key or not text or not vector:
                 continue
-            params: tuple[Any, ...] = (
-                RESEARCH_CACHE_KIND,
-                raw_key,
-                embedding_model,
-                text,
-                _embedding_text_hash(text),
-                len(vector),
-                json.dumps(vector, separators=(",", ":")),
-                now,
-                RESEARCH_CACHE_KIND,
-                raw_key,
-            )
+            params: tuple[Any, ...] = (RESEARCH_CACHE_KIND, raw_key, embedding_model, text, _embedding_text_hash(text), len(vector), json.dumps(vector, separators=(",", ":")), now, RESEARCH_CACHE_KIND, raw_key)
             if expected_hashes is None:
-                conn.execute(
-                    "INSERT OR REPLACE INTO web_cache_embeddings "
-                    "(kind, key, embedding_model, embedding_text, text_hash, dim, vector_json, created_at) "
-                    "SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM web_cache WHERE kind = ? AND key = ?)",
-                    params,
-                )
+                conn.execute("INSERT OR REPLACE INTO web_cache_embeddings (kind, key, embedding_model, embedding_text, text_hash, dim, vector_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM web_cache WHERE kind = ? AND key = ?)", params)
             else:
                 conn.execute(
                     "INSERT INTO web_cache_embeddings "
@@ -392,22 +362,10 @@ def _query_web_cache_rows(cache_path: str, sql: str, params: tuple[Any, ...]) ->
     return cast("list[Any]", _web_cache_with_connection(cache_path, lambda conn: conn.execute(sql, params).fetchall()))
 
 
-def _research_cache_embedding_rows(
-    cache_path: str,
-    *,
-    embedding_model: str,
-    max_age_days: int,
-    snowball_lang: str,
-    mode: str = "",
-) -> list[tuple[str, list[float]]]:
+def _research_cache_embedding_rows(cache_path: str, *, embedding_model: str, max_age_days: int, snowball_lang: str, mode: str = "") -> list[tuple[str, list[float]]]:
     cutoff = _cache_cutoff(max_age_days)
     raw_rows = _query_web_cache_rows(
-        cache_path,
-        "SELECT e.key, e.embedding_text, e.text_hash, e.dim, e.vector_json "
-        "FROM web_cache_embeddings e "
-        "JOIN web_cache w ON w.kind = e.kind AND w.key = e.key "
-        "WHERE e.kind = ? AND e.embedding_model = ? AND w.created_at >= ?",
-        (RESEARCH_CACHE_KIND, embedding_model, cutoff),
+        cache_path, "SELECT e.key, e.embedding_text, e.text_hash, e.dim, e.vector_json FROM web_cache_embeddings e JOIN web_cache w ON w.kind = e.kind AND w.key = e.key WHERE e.kind = ? AND e.embedding_model = ? AND w.created_at >= ?", (RESEARCH_CACHE_KIND, embedding_model, cutoff)
     )
     out: list[tuple[str, list[float]]] = []
     for raw_key, embedding_text, text_hash, dim, vector_json in raw_rows:
@@ -423,22 +381,10 @@ def _research_cache_embedding_rows(
     return out
 
 
-def _research_cache_missing_embedding_rows(
-    cache_path: str,
-    *,
-    embedding_model: str,
-    max_age_days: int,
-    limit: int,
-) -> list[tuple[str, str, str | None]]:
+def _research_cache_missing_embedding_rows(cache_path: str, *, embedding_model: str, max_age_days: int, limit: int) -> list[tuple[str, str, str | None]]:
     cutoff = _cache_cutoff(max_age_days)
     raw_rows = _query_web_cache_rows(
-        cache_path,
-        "SELECT w.key, e.embedding_text, e.text_hash "
-        "FROM web_cache w "
-        "LEFT JOIN web_cache_embeddings e ON e.kind = w.kind AND e.key = w.key AND e.embedding_model = ? "
-        "WHERE w.kind = ? AND w.created_at >= ? "
-        "ORDER BY w.created_at DESC",
-        (embedding_model, RESEARCH_CACHE_KIND, cutoff),
+        cache_path, "SELECT w.key, e.embedding_text, e.text_hash FROM web_cache w LEFT JOIN web_cache_embeddings e ON e.kind = w.kind AND e.key = w.key AND e.embedding_model = ? WHERE w.kind = ? AND w.created_at >= ? ORDER BY w.created_at DESC", (embedding_model, RESEARCH_CACHE_KIND, cutoff)
     )
     missing: list[tuple[str, str, str | None]] = []
     for raw_key, embedding_text, stored_hash in raw_rows:
@@ -465,17 +411,7 @@ def _get_embedding_model_or_none() -> str | None:
         return None
 
 
-def find_embedding_research_match(
-    ctx: Any,
-    cache_path: str,
-    word_key: str,
-    *,
-    snowball_lang: str,
-    max_age_days: int,
-    similarity_min: float,
-    embedding_text: str | None = None,
-    mode: str = "",
-) -> tuple[str, float] | None:
+def find_embedding_research_match(ctx: Any, cache_path: str, word_key: str, *, snowball_lang: str, max_age_days: int, similarity_min: float, embedding_text: str | None = None, mode: str = "") -> tuple[str, float] | None:
     """Pick best stored-vector match. Caller falls back to Jaccard on any miss/error."""
     if not cache_path or not word_key or not _research_cache_embedding_configured():
         return None
@@ -508,14 +444,7 @@ def find_embedding_research_match(
     return best_raw_key, best_score
 
 
-def _embed_and_store(
-    ctx: Any,
-    cache_path: str,
-    model: str,
-    pairs: list[tuple[str, str]],
-    *,
-    expected_hashes: Mapping[str, str | None] | None = None,
-) -> bool:
+def _embed_and_store(ctx: Any, cache_path: str, model: str, pairs: list[tuple[str, str]], *, expected_hashes: Mapping[str, str | None] | None = None) -> bool:
     # Lazy: heavy embeddings dependency; keep module-level patchable at embedding_client.
     from plugin.embeddings.embedding_client import embed_texts
 
@@ -566,15 +495,7 @@ def enqueue_research_cache_embedding_backfill(ctx: Any, cache_path: str, max_age
     try:
         from plugin.framework.worker_pool import run_in_background
 
-        run_in_background(
-            _research_cache_embedding_backfill_worker,
-            ctx,
-            cache_path,
-            max_age_days,
-            embedding_model,
-            name="web-research-cache-embeddings",
-            dedicated=True,
-        )
+        run_in_background(_research_cache_embedding_backfill_worker, ctx, cache_path, max_age_days, embedding_model, name="web-research-cache-embeddings", dedicated=True)
     except Exception:
         with _EMBEDDING_BACKFILL_LOCK:
             _EMBEDDING_BACKFILL_IN_FLIGHT.discard(key)
@@ -597,27 +518,10 @@ def enqueue_research_cache_embedding_for_row(ctx: Any, cache_path: str, raw_key:
         return
     from plugin.framework.worker_pool import run_in_background
 
-    run_in_background(
-        _research_cache_embedding_row_worker,
-        ctx,
-        cache_path,
-        raw_key,
-        embedding_text,
-        embedding_model,
-        name="web-research-cache-embedding-row",
-        dedicated=True,
-    )
+    run_in_background(_research_cache_embedding_row_worker, ctx, cache_path, raw_key, embedding_text, embedding_model, name="web-research-cache-embedding-row", dedicated=True)
 
 
-def find_fuzzy_research_match(
-    query_stems: set[str],
-    stored_keys: list[str],
-    *,
-    snowball_lang: str,
-    jaccard_min: float,
-    min_overlap: int,
-    mode: str = "",
-) -> tuple[str, float] | None:
+def find_fuzzy_research_match(query_stems: set[str], stored_keys: list[str], *, snowball_lang: str, jaccard_min: float, min_overlap: int, mode: str = "") -> tuple[str, float] | None:
     """Pick best-scoring stored key in the same mode and language that passes both gates."""
     if not query_stems or not stored_keys:
         return None
@@ -645,19 +549,7 @@ def find_fuzzy_research_match(
     return best_raw_key, best_score
 
 
-def lookup_research_cache(
-    cache_path: str,
-    word_key: str,
-    snowball_lang: str,
-    max_age_days: int,
-    jaccard_percent: int,
-    min_overlap: int,
-    *,
-    embedding_percent: int,
-    ctx: Any | None = None,
-    embedding_text: str | None = None,
-    mode: str = "",
-) -> tuple[str, str | None, float, str] | None:
+def lookup_research_cache(cache_path: str, word_key: str, snowball_lang: str, max_age_days: int, jaccard_percent: int, min_overlap: int, *, embedding_percent: int, ctx: Any | None = None, embedding_text: str | None = None, mode: str = "") -> tuple[str, str | None, float, str] | None:
     """Return (event, matched_raw_key, score, cached_value) or None on miss.
 
     English shallow lookup tries the bare word key, then the language-prefixed key.
@@ -690,16 +582,7 @@ def lookup_research_cache(
     embedding_min = max(0.0, min(1.0, embedding_percent / 100.0))
     if ctx is not None:
         try:
-            embedding = find_embedding_research_match(
-                ctx,
-                cache_path,
-                word_key,
-                snowball_lang=snowball_lang,
-                max_age_days=max_age_days,
-                similarity_min=embedding_min,
-                embedding_text=embedding_text,
-                mode=mode,
-            )
+            embedding = find_embedding_research_match(ctx, cache_path, word_key, snowball_lang=snowball_lang, max_age_days=max_age_days, similarity_min=embedding_min, embedding_text=embedding_text, mode=mode)
             if embedding is not None:
                 matched_raw_key, score = embedding
                 cached = _web_cache_get(cache_path, RESEARCH_CACHE_KIND, matched_raw_key, max_age_days=max_age_days)
@@ -714,14 +597,7 @@ def lookup_research_cache(
         return None
 
     stored_keys = _web_cache_list_keys(cache_path, RESEARCH_CACHE_KIND, max_age_days)
-    fuzzy = find_fuzzy_research_match(
-        query_stems,
-        stored_keys,
-        snowball_lang=snowball_lang,
-        jaccard_min=jaccard_min,
-        min_overlap=min_overlap,
-        mode=mode,
-    )
+    fuzzy = find_fuzzy_research_match(query_stems, stored_keys, snowball_lang=snowball_lang, jaccard_min=jaccard_min, min_overlap=min_overlap, mode=mode)
     if fuzzy is None:
         return None
 

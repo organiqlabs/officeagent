@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """CLI guards for run_optimize (no MIPRO / no paid API)."""
+
 from __future__ import annotations
 
 import sys
@@ -27,20 +28,7 @@ def test_parse_args_defaults_and_overrides() -> None:
     assert defaults.tools == "full"
     assert defaults.schema_density == "full"
 
-    args = run_optimize.parse_args(
-        [
-            "--tools",
-            "calc_minimal",
-            "--schema-density",
-            "skinny",
-            "--slice",
-            "apply_html",
-            "-e",
-            "table_from_mess,table_engineering",
-            "-j",
-            "1",
-        ]
-    )
+    args = run_optimize.parse_args(["--tools", "calc_minimal", "--schema-density", "skinny", "--slice", "apply_html", "-e", "table_from_mess,table_engineering", "-j", "1"])
     assert args.tools == "calc_minimal"
     assert args.schema_density == "skinny"
     assert args.slice == "apply_html"

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Text in floating draw shapes, Word text boxes and comments."""
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,9 +16,7 @@ from plugin.writer.shape_text_search import drawing_shape_containing, replace_te
 def test_shape_sweep_skip_reason():
     from plugin.writer.shape_text_search import shape_sweep_skip_reason
 
-    assert shape_sweep_skip_reason(r"\p{Lu}", True) == (
-        "shape/comment text not searched: pattern uses ICU-only syntax"
-    )
+    assert shape_sweep_skip_reason(r"\p{Lu}", True) == ("shape/comment text not searched: pattern uses ICU-only syntax")
     assert shape_sweep_skip_reason(r"\p{Lu}", False) is None
     assert shape_sweep_skip_reason("a.c", True) is None
 
@@ -38,11 +37,7 @@ def test_shape_text_hits_regex_drops_empty_groups_only():
 
 
 def test_shape_text_spans_and_hits_regex():
-    from plugin.writer.shape_text_search import (
-        iter_shape_text_spans,
-        shape_text_hits,
-        shape_text_span,
-    )
+    from plugin.writer.shape_text_search import iter_shape_text_spans, shape_text_hits, shape_text_span
 
     assert list(iter_shape_text_spans("say hello!", "hel+o", case_sensitive=False, use_regex=True)) == [(4, 9)]
     assert shape_text_span("say hello!", "hel+o", case_sensitive=False, use_regex=True) == (4, 9)
@@ -103,13 +98,13 @@ def test_shape_text_hits_folds_quotes_and_returns_document_text():
 
     for cp in _DOUBLE_QUOTE_CODEPOINTS:
         ch = chr(cp)
-        assert shape_text_hits(f'a{ch}b', 'a"b', False, True) == [f'a{ch}b']
-        assert shape_text_hits(f'a{ch}b', 'a"b', False, False) == [f'a{ch}b']
+        assert shape_text_hits(f"a{ch}b", 'a"b', False, True) == [f"a{ch}b"]
+        assert shape_text_hits(f"a{ch}b", 'a"b', False, False) == [f"a{ch}b"]
 
     for cp in (0x2032, 0x02BC, 0x00AB):
         ch = chr(cp)
         assert shape_text_hits(f"a{ch}b", "a'b", False, False) == []
-        assert shape_text_hits(f'a{ch}b', 'a"b', False, False) == []
+        assert shape_text_hits(f"a{ch}b", 'a"b', False, False) == []
 
 
 def test_shape_text_hits_regex_timeout():
@@ -159,6 +154,7 @@ def test_comment_matches_disposed_enumeration_propagates():
 
 
 # ---- replace_text_in_shape ---------------------------------------------------
+
 
 def test_replace_text_in_shape_reraises_disposal():
     shape = MagicMock()
@@ -261,6 +257,7 @@ def test_replace_text_in_shape_normalizes_echoed_nbsp():
 
 # --- drawing_shape_containing (C7): actionable "text is inside a shape" diagnostic -----------
 
+
 class _FakeShape:
     def __init__(self, text, name="", raise_on_get=False):
         self._text = text
@@ -296,24 +293,14 @@ class _FakeDocWithShapes:
 
 
 @pytest.mark.parametrize(
-    "value, name, value_2, expected",
-    [
-        pytest.param("body of box", "Caixa de Texto 8", "of box", "Caixa de Texto 8", id="test_drawing_shape_containing_returns_name"),
-        pytest.param("<O QUE ORIGINOU A DEMANDA?>", "", "ORIGINOU", "(unnamed shape)", id="test_drawing_shape_containing_unnamed_shape"),
-    ],
+    "value, name, value_2, expected", [pytest.param("body of box", "Caixa de Texto 8", "of box", "Caixa de Texto 8", id="test_drawing_shape_containing_returns_name"), pytest.param("<O QUE ORIGINOU A DEMANDA?>", "", "ORIGINOU", "(unnamed shape)", id="test_drawing_shape_containing_unnamed_shape")]
 )
 def test_drawing_shape_containing_returns_name(value, name, value_2, expected):
     doc = _FakeDocWithShapes([_FakeShape(value, name=name)])
     assert drawing_shape_containing(doc, value_2) == expected
 
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("something else", "missing", id="test_drawing_shape_containing_not_found_returns_none"),
-        pytest.param("anything", "   ", id="test_drawing_shape_containing_empty_needle_returns_none"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param("something else", "missing", id="test_drawing_shape_containing_not_found_returns_none"), pytest.param("anything", "   ", id="test_drawing_shape_containing_empty_needle_returns_none")])
 def test_drawing_shape_containing_not_found_returns_none(value, value_2):
     doc = _FakeDocWithShapes([_FakeShape(value)])
     assert drawing_shape_containing(doc, value_2) is None

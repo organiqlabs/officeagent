@@ -26,20 +26,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from compute_service import error_codes as ec
 from compute_service.config import ComputeSettings, clamp_timeout_ms
-from compute_service.json_forward import (
-    CellPos,
-    CellResult,
-    CellsResultsReply,
-    CellsResultsRequest,
-    CellsSyncReply,
-    CellsSyncRequest,
-    CellStatus,
-    DeleteCell,
-    MoveCell,
-    SetCell,
-    SyncStatus,
-    scan_worker_result_json,
-)
+from compute_service.json_forward import CellPos, CellResult, CellsResultsReply, CellsResultsRequest, CellsSyncReply, CellsSyncRequest, CellStatus, DeleteCell, MoveCell, SetCell, SyncStatus, scan_worker_result_json
 from plugin.framework.child_runtime import Deadline
 from plugin.framework.worker_pool import BackgroundHandle, run_in_background
 
@@ -62,18 +49,7 @@ _UNRUN_CODES = ec.UNRUN_RESULT_CODES | frozenset({ec.WORKER_POOL_BUSY, ec.SERVIC
 class FormulaPoolLike(Protocol):
     """Minimal pool surface needed by :class:`GeometricSessionManager`."""
 
-    def execute(
-        self,
-        code: str,
-        *,
-        data_json: bytes | None = None,
-        session_id: str | None = None,
-        init_script: str | None = None,
-        req_id: str | None = None,
-        deadline: Deadline,
-        reset_to_init: bool = False,
-        calc_settings: dict[str, Any] | None = None,
-    ) -> dict[str, Any]: ...
+    def execute(self, code: str, *, data_json: bytes | None = None, session_id: str | None = None, init_script: str | None = None, req_id: str | None = None, deadline: Deadline, reset_to_init: bool = False, calc_settings: dict[str, Any] | None = None) -> dict[str, Any]: ...
 
     def reset_session(self, session_id: str, *, deadline: Deadline) -> dict[str, Any]: ...
 
@@ -246,13 +222,7 @@ def _extract_worker_result(envelope: dict[str, Any]) -> tuple[CellStatus, bytes,
     return (status, b"", err_text, None, top_code)
 
 
-def _stage_mirror(
-    base_cells: dict[CellPos, MirrorCell],
-    req: CellsSyncRequest,
-    *,
-    max_cells: int,
-    max_bytes: int,
-) -> tuple[bool, dict[CellPos, MirrorCell], bool, dict[CellPos, CellPos], bool, dict[CellPos, MirrorCell]]:
+def _stage_mirror(base_cells: dict[CellPos, MirrorCell], req: CellsSyncRequest, *, max_cells: int, max_bytes: int) -> tuple[bool, dict[CellPos, MirrorCell], bool, dict[CellPos, CellPos], bool, dict[CellPos, MirrorCell]]:
     """Stage ``req.cells`` and ``req.ops`` onto a copy without mutating *base_cells*."""
     pos_changed = False
     if not req.partial:
@@ -337,14 +307,7 @@ def _results_reply(req_id: str | int | None, status: SyncStatus, *, pass_id: int
 class GeometricSessionManager:
     """Owns the in-memory geometric sessions, each with its mirrored cells and sequential pass runner."""
 
-    def __init__(
-        self,
-        get_pool: Callable[[], FormulaPoolLike],
-        settings: ComputeSettings,
-        *,
-        max_results: int | None = None,
-        max_result_bytes: int | None = None,
-    ) -> None:
+    def __init__(self, get_pool: Callable[[], FormulaPoolLike], settings: ComputeSettings, *, max_results: int | None = None, max_result_bytes: int | None = None) -> None:
         self._get_pool: Callable[[], FormulaPoolLike] = get_pool
         self._settings: ComputeSettings = settings
         self._max_results: int = max(20_000, settings.max_mirror_cells * 2) if max_results is None else max(1, max_results)
@@ -490,9 +453,7 @@ class GeometricSessionManager:
                         raise MirrorShutdownError("Compute service is shutting down.")
                     continue
                 session.last_poll = time.monotonic()
-                ok, staged, pos_changed, move_map, order_changed, pre_set_state = _stage_mirror(
-                    session.cells, req, max_cells=self._settings.max_mirror_cells, max_bytes=self._settings.max_mirror_bytes
-                )
+                ok, staged, pos_changed, move_map, order_changed, pre_set_state = _stage_mirror(session.cells, req, max_cells=self._settings.max_mirror_cells, max_bytes=self._settings.max_mirror_bytes)
                 if not ok:
                     return _sync_reply(req.req_id, "out_of_order", pass_id=_session_pass_id(session), started=False, missing=_missing_cells(session.cells))
 
@@ -629,12 +590,7 @@ class GeometricSessionManager:
                 return True
         return False
 
-    def _wait_cell_unlocked(
-        self,
-        session: _Session,
-        pass_obj: _Pass,
-        ready: Callable[[CellPos, MirrorCell], bool],
-    ) -> tuple[CellPos, MirrorCell] | None:
+    def _wait_cell_unlocked(self, session: _Session, pass_obj: _Pass, ready: Callable[[CellPos, MirrorCell], bool]) -> tuple[CellPos, MirrorCell] | None:
         """Wait up to ``cell_wait_sec`` under ``session.cond`` until *ready* holds or pass cancels."""
         wait_end = time.monotonic() + self._settings.cell_wait_sec
         while True:
@@ -649,16 +605,7 @@ class GeometricSessionManager:
                 return pos, cell
             session.cond.wait(rem)
 
-    def _publish_unlocked(
-        self,
-        session: _Session,
-        pass_obj: _Pass,
-        pos: CellPos,
-        cell_status: CellStatus,
-        raw_result_bytes: bytes,
-        error_text: str | None,
-        images: list[dict[str, Any]] | None,
-    ) -> None:
+    def _publish_unlocked(self, session: _Session, pass_obj: _Pass, pos: CellPos, cell_status: CellStatus, raw_result_bytes: bytes, error_text: str | None, images: list[dict[str, Any]] | None) -> None:
         """Append one result entry and update ``MirrorCell`` + ``pass_obj.changed``. Caller holds ``session.cond``."""
         seq = session.next_seq
         session.next_seq += 1
@@ -854,14 +801,7 @@ class GeometricSessionManager:
                 use_reset_to_init = need_reset_to_init
 
             cell_timeout = clamp_timeout_ms(timeout_ms, default=self._settings.default_timeout_sec, maximum=self._settings.max_timeout_sec)
-            envelope = self._call_execute(
-                code=code,
-                data_json=data_json,
-                session_id=session.session_id,
-                init_script=init_script,
-                deadline=Deadline(float(cell_timeout)),
-                reset_to_init=use_reset_to_init,
-            )
+            envelope = self._call_execute(code=code, data_json=data_json, session_id=session.session_id, init_script=init_script, deadline=Deadline(float(cell_timeout)), reset_to_init=use_reset_to_init)
             has_worker_reply = envelope.get("result_json") is not None
             unrun = not has_worker_reply and envelope.get("code") in _UNRUN_CODES
             # Only a worker reply proves the worker applied reset_to_init (formula_worker._handle_request
@@ -872,9 +812,7 @@ class GeometricSessionManager:
             cell_status, raw_result_bytes, error_text, images, err_code = _extract_worker_result(envelope)
             # A host error with no result_json means the worker died or was killed, so this cell
             # left no live namespace for later cells to lose on session_reset.
-            cell_ran = has_worker_reply and (
-                bool(envelope.get("namespace_created")) or bool(envelope.get("session_reset")) or (bool(code) and err_code != ec.MISSING_CODE)
-            )
+            cell_ran = has_worker_reply and (bool(envelope.get("namespace_created")) or bool(envelope.get("session_reset")) or (bool(code) and err_code != ec.MISSING_CODE))
 
             with session.cond:
                 cur_pos = pass_obj.running_cell

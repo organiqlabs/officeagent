@@ -6,26 +6,23 @@ import pytest
 from plugin.framework.tool import ToolBase
 from plugin.framework.tool_schema import normalize_schema_for_strict_providers, to_mcp_schema, to_openai_schema
 
+
 class DummyTool(ToolBase):
     name = "dummy_tool"
     description = "A simple tool"
-    parameters = {
-        "properties": {
-            "arg1": {
-                "type": "string",
-                "description": "argument 1"
-            }
-        },
-        "required": ["arg1"]
-    }
+    parameters = {"properties": {"arg1": {"type": "string", "description": "argument 1"}}, "required": ["arg1"]}
+
     def execute(self, ctx, **kwargs):
         pass
+
 
 class ToolNoParams(ToolBase):
     name = "no_params"
     description = "A tool with no parameters"
+
     def execute(self, ctx, **kwargs):
         pass
+
 
 def test_to_openai_schema():
     tool = DummyTool()
@@ -39,6 +36,7 @@ def test_to_openai_schema():
     assert schema["function"]["parameters"]["properties"]["arg1"]["type"] == "string"
     assert "arg1" in schema["function"]["parameters"]["required"]
 
+
 def test_to_openai_schema_no_params():
     tool = ToolNoParams()
     schema = to_openai_schema(tool)
@@ -46,6 +44,7 @@ def test_to_openai_schema_no_params():
     assert schema["type"] == "function"
     assert schema["function"]["name"] == "no_params"
     assert schema["function"]["parameters"]["type"] == "object"
+
 
 def test_to_mcp_schema():
     tool = DummyTool()
@@ -58,12 +57,14 @@ def test_to_mcp_schema():
     assert "document_url" in schema["inputSchema"]["properties"]
     assert "arg1" in schema["inputSchema"]["required"]
 
+
 def test_to_mcp_schema_no_params():
     tool = ToolNoParams()
     schema = to_mcp_schema(tool)
 
     assert schema["name"] == "no_params"
     assert schema["inputSchema"]["type"] == "object"
+
 
 def test_normalize_schema_union_type():
     """A union stays as wide as validate. array does not erase string."""
@@ -82,31 +83,22 @@ def test_normalize_schema_union_type():
     assert res["type"] == ["string", "number", "null"]
     assert "items" not in res
 
+
 def test_normalize_schema_empty_required():
     params = {"type": "object", "required": []}
     res = normalize_schema_for_strict_providers(params)
     assert "required" not in res
 
+
 def test_normalize_schema_nested_properties():
-    params = {
-        "type": "object",
-        "properties": {
-            "p1": {"type": ["string", "null"]},
-            "p2": {
-                "type": "object",
-                "required": []
-            }
-        }
-    }
+    params = {"type": "object", "properties": {"p1": {"type": ["string", "null"]}, "p2": {"type": "object", "required": []}}}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["p1"]["type"] == ["string", "null"]
     assert "required" not in res["properties"]["p2"]
 
+
 def test_normalize_schema_items():
-    params = {
-        "type": "array",
-        "items": {"type": ["string", "integer"]}
-    }
+    params = {"type": "array", "items": {"type": ["string", "integer"]}}
     res = normalize_schema_for_strict_providers(params)
     assert res["items"]["type"] == ["string", "integer"]
 
@@ -119,15 +111,7 @@ def test_normalize_schema_not_array_remove_items():
 
 def test_normalize_schema_implicit_object_and_array():
     """properties without type is still an object. items without type is still an array."""
-    params = {
-        "properties": {
-            "inner": {
-                "properties": {"n": {"type": "integer"}},
-            },
-            "value": {"type": ["string", "number"]},
-        },
-        "required": ["value"],
-    }
+    params = {"properties": {"inner": {"properties": {"n": {"type": "integer"}}}, "value": {"type": ["string", "number"]}}, "required": ["value"]}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["inner"]["properties"]["n"]["type"] == ["integer", "null"]
     # Required scalar union stays both types and does not gain null.
@@ -144,10 +128,7 @@ def test_normalize_schema_implicit_object_and_array():
 
 
 def test_optional_scalar_union_keeps_members_and_null():
-    params = {
-        "type": "object",
-        "properties": {"value": {"type": ["string", "number"]}},
-    }
+    params = {"type": "object", "properties": {"value": {"type": ["string", "number"]}}}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["value"]["type"] == ["string", "number", "null"]
 
@@ -163,19 +144,14 @@ def test_apply_document_content_keeps_array_or_string():
     assert mcp_content["type"] == ["array", "string"]
     assert mcp_content["items"]["type"] == "string"
 
+
 def test_normalize_schema_none_dict():
     assert normalize_schema_for_strict_providers(None) is None
     assert normalize_schema_for_strict_providers("string") == "string"
 
 
 def test_normalize_schema_optional_scalar_gets_null():
-    params = {
-        "type": "object",
-        "properties": {
-            "max_chars": {"type": "integer", "description": "limit"},
-            "scope": {"type": "string", "enum": ["full", "selection"]},
-        },
-    }
+    params = {"type": "object", "properties": {"max_chars": {"type": "integer", "description": "limit"}, "scope": {"type": "string", "enum": ["full", "selection"]}}}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["max_chars"]["type"] == ["integer", "null"]
     assert res["properties"]["scope"]["type"] == ["string", "null"]
@@ -183,22 +159,12 @@ def test_normalize_schema_optional_scalar_gets_null():
 
 
 def test_normalize_schema_required_scalar_stays_non_nullable():
-    params = {
-        "type": "object",
-        "properties": {"index": {"type": "integer"}},
-        "required": ["index"],
-    }
+    params = {"type": "object", "properties": {"index": {"type": "integer"}}, "required": ["index"]}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["index"]["type"] == "integer"
 
 
-@pytest.mark.parametrize(
-    "schema_fn,scope_type,scope_enum",
-    [
-        ("openai", ["string", "null"], lambda e: None in e and "full" in e),
-        ("mcp", "string", lambda e: None not in e and "full" in e),
-    ],
-)
+@pytest.mark.parametrize("schema_fn,scope_type,scope_enum", [("openai", ["string", "null"], lambda e: None in e and "full" in e), ("mcp", "string", lambda e: None not in e and "full" in e)])
 def test_optional_enum_nullable_openai_vs_mcp(schema_fn, scope_type, scope_enum):
     from plugin.writer.get_document_content import GetDocumentContent
 
@@ -216,17 +182,7 @@ def test_optional_enum_nullable_openai_vs_mcp(schema_fn, scope_type, scope_enum)
 
 
 def test_mcp_optional_enum_nested_object():
-    params = {
-        "type": "object",
-        "properties": {
-            "outer": {
-                "type": "object",
-                "properties": {
-                    "inner_scope": {"type": "string", "enum": ["a", "b"]},
-                },
-            },
-        },
-    }
+    params = {"type": "object", "properties": {"outer": {"type": "object", "properties": {"inner_scope": {"type": "string", "enum": ["a", "b"]}}}}}
     mcp = normalize_schema_for_strict_providers(params, for_mcp=True)
     inner = mcp["properties"]["outer"]["properties"]["inner_scope"]
     assert inner["type"] == "string"
@@ -299,21 +255,8 @@ def test_empty_properties_strips_kwargs_before_any_provider():
     """properties {} is a no-arg schema. Extra kwargs must not survive the one pre-shim check."""
     from plugin.framework.tool_schema import normalize_outbound_tool_calls
 
-    tools = [{
-        "type": "function",
-        "function": {
-            "name": "sheet_list",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    }]
-    messages = [{
-        "role": "assistant",
-        "tool_calls": [{
-            "id": "c1",
-            "type": "function",
-            "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'},
-        }],
-    }]
+    tools = [{"type": "function", "function": {"name": "sheet_list", "parameters": {"type": "object", "properties": {}}}}]
+    messages = [{"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'}}]}]
     out = normalize_outbound_tool_calls(messages, tools)
     args = json.loads(out[0]["tool_calls"][0]["function"]["arguments"])
     assert args == {}
@@ -323,21 +266,8 @@ def test_normalize_outbound_accepts_tuple_messages_and_tools():
     """A tuple used to miss the list check and leave hallucinated kwargs in place."""
     from plugin.framework.tool_schema import normalize_outbound_tool_calls
 
-    tools = ({
-        "type": "function",
-        "function": {
-            "name": "sheet_list",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },)
-    messages = ({
-        "role": "assistant",
-        "tool_calls": [{
-            "id": "c1",
-            "type": "function",
-            "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'},
-        }],
-    },)
+    tools = ({"type": "function", "function": {"name": "sheet_list", "parameters": {"type": "object", "properties": {}}}},)
+    messages = ({"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'}}]},)
     out = normalize_outbound_tool_calls(messages, tools)
     args = json.loads(out[0]["tool_calls"][0]["function"]["arguments"])
     assert args == {}
@@ -349,30 +279,8 @@ def test_duplicate_tool_schemas_union_properties_not_last_wins():
     """A later empty properties object must not erase an earlier schema for the same name."""
     from plugin.framework.tool_schema import normalize_outbound_tool_calls
 
-    tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "shape_upsert",
-                "parameters": {"type": "object", "properties": {"action": {"type": "string"}}},
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "shape_upsert",
-                "parameters": {"type": "object", "properties": {}},
-            },
-        },
-    ]
-    messages = [{
-        "role": "assistant",
-        "tool_calls": [{
-            "id": "c1",
-            "type": "function",
-            "function": {"name": "shape_upsert", "arguments": '{"action": "edit", "hallucinated": 1}'},
-        }],
-    }]
+    tools = [{"type": "function", "function": {"name": "shape_upsert", "parameters": {"type": "object", "properties": {"action": {"type": "string"}}}}}, {"type": "function", "function": {"name": "shape_upsert", "parameters": {"type": "object", "properties": {}}}}]
+    messages = [{"role": "assistant", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "shape_upsert", "arguments": '{"action": "edit", "hallucinated": 1}'}}]}]
     out = normalize_outbound_tool_calls(messages, tools)
     args = json.loads(out[0]["tool_calls"][0]["function"]["arguments"])
     assert args == {"action": "edit"}
@@ -381,16 +289,7 @@ def test_duplicate_tool_schemas_union_properties_not_last_wins():
 def test_coerce_call_args_wraps_array_range_and_formula_values():
     from plugin.framework.tool_schema import coerce_call_args
 
-    props = {
-        "range": {"type": "array", "items": {"type": "string"}},
-        "values": {
-            "type": ["string", "array", "null"],
-            "items": {
-                "type": ["array", "string", "number", "boolean", "null"],
-                "items": {"type": ["string", "number", "boolean", "null"]},
-            },
-        },
-    }
+    props = {"range": {"type": "array", "items": {"type": "string"}}, "values": {"type": ["string", "array", "null"], "items": {"type": ["array", "string", "number", "boolean", "null"], "items": {"type": ["string", "number", "boolean", "null"]}}}}
     out = coerce_call_args(props, {"range": "A1", "values": ["a", 1]})
     assert out["range"] == ["A1"]
     assert out["values"] == ["a", 1]
@@ -460,11 +359,7 @@ def test_conditional_formatting_list_range_is_array_mcp_widens():
 
 
 def test_required_enum_does_not_gain_null():
-    params = {
-        "type": "object",
-        "properties": {"mode": {"type": "string", "enum": ["a", "b"]}},
-        "required": ["mode"],
-    }
+    params = {"type": "object", "properties": {"mode": {"type": "string", "enum": ["a", "b"]}}, "required": ["mode"]}
     res = normalize_schema_for_strict_providers(params)
     assert res["properties"]["mode"]["type"] == "string"
     assert res["properties"]["mode"]["enum"] == ["a", "b"]
@@ -502,11 +397,7 @@ def test_query_folder_sql_files_schema_is_object():
 
 
 def test_normalize_schema_non_list_required():
-    schema = {
-        "type": "object",
-        "properties": {"a": {"type": "string"}},
-        "required": "ab",
-    }
+    schema = {"type": "object", "properties": {"a": {"type": "string"}}, "required": "ab"}
     normalized = normalize_schema_for_strict_providers(schema)
     assert normalized["properties"]["a"]["type"] == ["string", "null"]
     assert normalized["required"] == "ab"
@@ -514,16 +405,12 @@ def test_normalize_schema_non_list_required():
 
 def test_to_mcp_schema_injects_document_url():
     """Test that to_mcp_schema dynamically injects document_url parameter."""
+
     class DummyTool(ToolBase):
         name = "dummy_tool"
         description = "A dummy tool for testing schema injection."
-        parameters = {
-            "type": "object",
-            "properties": {
-                "arg1": {"type": "string"}
-            },
-            "required": ["arg1"]
-        }
+        parameters = {"type": "object", "properties": {"arg1": {"type": "string"}}, "required": ["arg1"]}
+
         def execute(self, ctx, **kwargs):
             return {"status": "ok"}
 
@@ -558,21 +445,7 @@ def test_coerce_numeric_strings(schema_type, raw, expected):
     assert type(out["n"]) is type(expected)
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("TRUE", True),
-        (" yes ", True),
-        ("1", True),
-        (1, True),
-        ("false", False),
-        ("no", False),
-        ("0", False),
-        (0, False),
-        ("maybe", "maybe"),
-        (2, 2),
-    ],
-)
+@pytest.mark.parametrize(("raw", "expected"), [("TRUE", True), (" yes ", True), ("1", True), (1, True), ("false", False), ("no", False), ("0", False), (0, False), ("maybe", "maybe"), (2, 2)])
 def test_coerce_boolean_words(raw, expected):
     from plugin.framework.tool_schema import coerce_call_args
 
@@ -592,18 +465,7 @@ def test_coerce_number_to_string():
     assert coerce_call_args({"v": {"type": ["string", "number"]}}, {"v": float("inf")})["v"] == float("inf")
 
 
-@pytest.mark.parametrize(
-    ("schema_type", "raw", "expected"),
-    [
-        ("array", "A1", ["A1"]),
-        ("array", '["A1:B2"]', ["A1:B2"]),
-        ("array", 3, [3]),
-        ("array", {"a": 1}, [{"a": 1}]),
-        ("array", '{"field": 1}', [{"field": 1}]),
-        ("array", "[not json", ["[not json"]),
-        (["array", "string"], "a,b", "a,b"),
-    ],
-)
+@pytest.mark.parametrize(("schema_type", "raw", "expected"), [("array", "A1", ["A1"]), ("array", '["A1:B2"]', ["A1:B2"]), ("array", 3, [3]), ("array", {"a": 1}, [{"a": 1}]), ("array", '{"field": 1}', [{"field": 1}]), ("array", "[not json", ["[not json"]), (["array", "string"], "a,b", "a,b")])
 def test_coerce_single_value_to_list(schema_type, raw, expected):
     from plugin.framework.tool_schema import coerce_call_args
 
@@ -691,37 +553,14 @@ def test_coerce_keeps_array_string_union_literal():
 def test_coerce_nested_objects_items_and_no_mutation():
     from plugin.framework.tool_schema import coerce_call_args
 
-    props = {
-        "then_by": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "column": {"type": "integer"},
-                    "ascending": {"type": "boolean"},
-                },
-            },
-        },
-        "connections": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "line_end": {"type": "string", "enum": ["none", "arrow"]},
-                },
-            },
-        },
-    }
+    props = {"then_by": {"type": "array", "items": {"type": "object", "properties": {"column": {"type": "integer"}, "ascending": {"type": "boolean"}}}}, "connections": {"type": "array", "items": {"type": "object", "properties": {"line_end": {"type": "string", "enum": ["none", "arrow"]}}}}}
     raw_item = {"column": "0", "ascending": "false", "extra": "keep"}
     raw_then_by = [raw_item, '{"column": "1", "ascending": "true"}']
     raw_conns = [{"line_end": "Arrow"}]
     raw = {"then_by": raw_then_by, "connections": raw_conns}
 
     out = coerce_call_args(props, raw)
-    assert out["then_by"] == [
-        {"column": 0, "ascending": False, "extra": "keep"},
-        {"column": 1, "ascending": True},
-    ]
+    assert out["then_by"] == [{"column": 0, "ascending": False, "extra": "keep"}, {"column": 1, "ascending": True}]
     assert type(out["then_by"][0]["column"]) is int
     assert type(out["then_by"][0]["ascending"]) is bool
     assert out["connections"] == [{"line_end": "arrow"}]
@@ -737,38 +576,13 @@ def test_coerce_additional_properties_maps():
     raw_obj_map = {"a": {"headers": "false"}, "b": "S.A1:B2"}
     props = {
         "str_map": {"type": "object", "additionalProperties": {"type": "string"}},
-        "obj_map": {
-            "type": ["object", "null"],
-            "additionalProperties": {
-                "type": "object",
-                "properties": {"headers": {"type": "boolean"}},
-            },
-        },
-        "declared_wins": {
-            "type": "object",
-            "properties": {"count": {"type": "integer"}},
-            "additionalProperties": {"type": "string"},
-        },
+        "obj_map": {"type": ["object", "null"], "additionalProperties": {"type": "object", "properties": {"headers": {"type": "boolean"}}}},
+        "declared_wins": {"type": "object", "properties": {"count": {"type": "integer"}}, "additionalProperties": {"type": "string"}},
         "bool_true": {"type": "object", "additionalProperties": True},
         "bool_false": {"type": "object", "additionalProperties": False},
-        "pattern_map": {
-            "type": "object",
-            "properties": {"count": {"type": "integer"}},
-            "patternProperties": {"^x_": {"type": "integer"}},
-            "additionalProperties": {"type": "string"},
-        },
+        "pattern_map": {"type": "object", "properties": {"count": {"type": "integer"}}, "patternProperties": {"^x_": {"type": "integer"}}, "additionalProperties": {"type": "string"}},
     }
-    out = coerce_call_args(
-        props,
-        {
-            "str_map": raw_str_map,
-            "obj_map": raw_obj_map,
-            "declared_wins": {"count": "7", "note": 9},
-            "bool_true": {"n": 5},
-            "bool_false": {"n": 5},
-            "pattern_map": {"count": "3", "x_val": 4, "extra": 5},
-        },
-    )
+    out = coerce_call_args(props, {"str_map": raw_str_map, "obj_map": raw_obj_map, "declared_wins": {"count": "7", "note": 9}, "bool_true": {"n": 5}, "bool_false": {"n": 5}, "pattern_map": {"count": "3", "x_val": 4, "extra": 5}})
     assert out["str_map"] == {"n": "5", "b": True}
     assert out["obj_map"] == {"a": {"headers": False}, "b": "S.A1:B2"}
     assert out["declared_wins"] == {"count": 7, "note": "9"}
@@ -850,54 +664,15 @@ def test_coerce_drops_nested_optional_nulls_only_when_not_nullable():
             },
             "required": ["RequiredProp"],
         },
-        "fields": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "name": {"type": "string"},
-                    "label": {"type": "string"},
-                    "value": {"type": ["string", "null"]},
-                },
-                "required": ["name", "value"],
-            },
-        },
-        "tables": {
-            "type": "object",
-            "additionalProperties": {
-                "type": "object",
-                "properties": {
-                    "sheet": {"type": "string"},
-                    "headers": {"type": "boolean"},
-                },
-            },
-        },
-        "str_map": {
-            "type": "object",
-            "additionalProperties": {"type": "string"},
-        },
-        "tag_list": {
-            "type": "array",
-            "items": {"type": "string"},
-        },
+        "fields": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "label": {"type": "string"}, "value": {"type": ["string", "null"]}}, "required": ["name", "value"]}},
+        "tables": {"type": "object", "additionalProperties": {"type": "object", "properties": {"sheet": {"type": "string"}, "headers": {"type": "boolean"}}}},
+        "str_map": {"type": "object", "additionalProperties": {"type": "string"}},
+        "tag_list": {"type": "array", "items": {"type": "string"}},
     }
     raw = {
-        "style_props": {
-            "CharColor": None,
-            "CharHeight": 12,
-            "RequiredProp": None,
-            "NullableListType": None,
-            "RemoteNullable": None,
-            "EnumWithNull": None,
-            "UntypedAnyOf": None,
-            "Undeclared": None,
-        },
-        "fields": [
-            {"name": "f1", "label": None, "value": None},
-        ],
-        "tables": {
-            "t": '{"sheet": "S1", "headers": null}',
-        },
+        "style_props": {"CharColor": None, "CharHeight": 12, "RequiredProp": None, "NullableListType": None, "RemoteNullable": None, "EnumWithNull": None, "UntypedAnyOf": None, "Undeclared": None},
+        "fields": [{"name": "f1", "label": None, "value": None}],
+        "tables": {"t": '{"sheet": "S1", "headers": null}'},
         "str_map": {"k": None},
         "tag_list": [None, "x"],
     }
@@ -905,15 +680,7 @@ def test_coerce_drops_nested_optional_nulls_only_when_not_nullable():
     out = coerce_call_args(props, raw)
 
     assert raw == snapshot
-    assert out["style_props"] == {
-        "CharHeight": 12,
-        "RequiredProp": None,
-        "NullableListType": None,
-        "RemoteNullable": None,
-        "EnumWithNull": None,
-        "UntypedAnyOf": None,
-        "Undeclared": None,
-    }
+    assert out["style_props"] == {"CharHeight": 12, "RequiredProp": None, "NullableListType": None, "RemoteNullable": None, "EnumWithNull": None, "UntypedAnyOf": None, "Undeclared": None}
     assert out["fields"] == [{"name": "f1", "value": None}]
     assert out["tables"] == {"t": {"sheet": "S1"}}
     assert out["str_map"] == {"k": None}

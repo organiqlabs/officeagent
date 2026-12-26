@@ -16,12 +16,10 @@ from plugin.calc.spreadsheet_import.translate import translate_formula
 from plugin.contrib.compiled_python_executor.executor import SandboxExecutor
 
 # Converted from real workbooks in the converter test set.
-_IFS = "=IFS(L2=\"Apple\";\"Fruit\";L2=\"Potato\";\"Veg\";L2=\"Steak\";\"Meat\";1;\"Misc\")"  # lo-logical-ifs.fods A8
+_IFS = '=IFS(L2="Apple";"Fruit";L2="Potato";"Veg";L2="Steak";"Meat";1;"Misc")'  # lo-logical-ifs.fods A8
 _GROWTH = "=N28*(1+IF(O$8<=5;$E28;$E28+(TGR-$E28)*(O$8-5)/5))"  # swiss-dcf-example.xlsx Reverse DCF O28
 _DCF = (  # swiss-dcf-example.xlsx Reverse DCF F97
-    "=IF(Inputs_OK=1;(SUMPRODUCT(FCF_Used;In_Forecast;1/(1+$E97)^Disc_Period)+IF(Exit_Flag=1;"
-    "EBITDA_N*Exit_Multiple/(1+$E97)^Forecast_Years;IF(TGR<$E97;FCF_N*(1+TGR)/($E97-TGR)/"
-    "(1+$E97)^(Forecast_Years-Mid_Year);0))+Net_Bridge)/Shares;0)"
+    "=IF(Inputs_OK=1;(SUMPRODUCT(FCF_Used;In_Forecast;1/(1+$E97)^Disc_Period)+IF(Exit_Flag=1;EBITDA_N*Exit_Multiple/(1+$E97)^Forecast_Years;IF(TGR<$E97;FCF_N*(1+TGR)/($E97-TGR)/(1+$E97)^(Forecast_Years-Mid_Year);0))+Net_Bridge)/Shares;0)"
 )
 
 
@@ -47,53 +45,21 @@ def test_redundant_parentheses_go():
 
 
 def test_top_level_if_is_an_if_block():
-    assert readable_code(_code(_IFS)) == (
-        "if calc.eq(data, 'Apple'):\n"
-        "\t'Fruit'\n"
-        "elif calc.eq(data, 'Potato'):\n"
-        "\t'Veg'\n"
-        "elif calc.eq(data, 'Steak'):\n"
-        "\t'Meat'\n"
-        "elif 1:\n"
-        "\t'Misc'\n"
-        "else:\n"
-        "\tcalc.na()"
-    )
+    assert readable_code(_code(_IFS)) == ("if calc.eq(data, 'Apple'):\n\t'Fruit'\nelif calc.eq(data, 'Potato'):\n\t'Veg'\nelif calc.eq(data, 'Steak'):\n\t'Meat'\nelif 1:\n\t'Misc'\nelse:\n\tcalc.na()")
     assert readable_code(_code("=IF(A1>5;10)")) == "if data > 5:\n\t10\nelse:\n\tFalse"
 
 
 def test_if_in_a_branch_is_a_nested_block():
-    assert readable_code(_code("=IF(A1>1;IF(B1>2;3;4);5)")) == (
-        "if data[0] > 1:\n"
-        "\tif data[1] > 2:\n"
-        "\t\t3\n"
-        "\telse:\n"
-        "\t\t4\n"
-        "else:\n"
-        "\t5"
-    )
+    assert readable_code(_code("=IF(A1>1;IF(B1>2;3;4);5)")) == ("if data[0] > 1:\n\tif data[1] > 2:\n\t\t3\n\telse:\n\t\t4\nelse:\n\t5")
 
 
 def test_statements_false_keeps_one_expression():
-    assert readable_code(_code(_IFS), statements=False) == (
-        "(\n"
-        "\t'Fruit' if calc.eq(data, 'Apple')\n"
-        "\telse 'Veg' if calc.eq(data, 'Potato')\n"
-        "\telse 'Meat' if calc.eq(data, 'Steak')\n"
-        "\telse 'Misc' if 1\n"
-        "\telse calc.na()\n"
-        ")"
-    )
+    assert readable_code(_code(_IFS), statements=False) == ("(\n\t'Fruit' if calc.eq(data, 'Apple')\n\telse 'Veg' if calc.eq(data, 'Potato')\n\telse 'Meat' if calc.eq(data, 'Steak')\n\telse 'Misc' if 1\n\telse calc.na()\n)")
     assert readable_code("(1 if (data[0] > 2) else 0)", statements=False) == "1 if data[0] > 2 else 0"
 
 
 def test_short_start_stays_on_the_line_of_a_long_if():
-    assert readable_code(_code(_GROWTH)) == (
-        "data[0] * (1 + (\n"
-        "\tdata[2] if data[1] <= 5\n"
-        "\telse data[2] + (calc.arith_cells(data[3]) - data[2]) * (data[1] - 5) / 5\n"
-        "))"
-    )
+    assert readable_code(_code(_GROWTH)) == ("data[0] * (1 + (\n\tdata[2] if data[1] <= 5\n\telse data[2] + (calc.arith_cells(data[3]) - data[2]) * (data[1] - 5) / 5\n))")
 
 
 @pytest.mark.parametrize("statements", [True, False])
@@ -143,9 +109,7 @@ def test_deep_nested_if_is_nested_blocks():
 
 def test_a_tab_counts_as_four_columns():
     total = " + ".join(["data[0]"] * 10)  # 97 characters: 101 columns after one tab
-    assert readable_code(f"({total} if data[1] else 0)") == (
-        "if data[1]:\n\t(\n\t\tdata[0]\n" + "\t\t+ data[0]\n" * 9 + "\t)\nelse:\n\t0"
-    )
+    assert readable_code(f"({total} if data[1] else 0)") == ("if data[1]:\n\t(\n\t\tdata[0]\n" + "\t\t+ data[0]\n" * 9 + "\t)\nelse:\n\t0")
 
 
 def test_code_that_is_not_one_expression_is_kept():
@@ -183,33 +147,9 @@ def test_deep_nested_calls_do_not_reunparse_subtrees(monkeypatch: pytest.MonkeyP
 
 def test_a_long_and_or_has_one_test_per_line():
     and_formula = '=IF(AND(A1>0;B1<5;C1>=100;D1<>"";E1>0;F1<5;G1<10);1;0)'
-    assert readable_code(_code(and_formula)) == (
-        "if (\n"
-        "\tdata[0] > 0\n"
-        "\tand data[1] < 5\n"
-        "\tand data[2] >= 100\n"
-        "\tand not calc.is_empty(data[3])\n"
-        "\tand data[4] > 0\n"
-        "\tand data[5] < 5\n"
-        "\tand data[6] < 10\n"
-        "):\n"
-        "\t1\n"
-        "else:\n"
-        "\t0"
-    )
+    assert readable_code(_code(and_formula)) == ("if (\n\tdata[0] > 0\n\tand data[1] < 5\n\tand data[2] >= 100\n\tand not calc.is_empty(data[3])\n\tand data[4] > 0\n\tand data[5] < 5\n\tand data[6] < 10\n):\n\t1\nelse:\n\t0")
     or_formula = '=OR(A1>0;B1<5;C1>=100;D1="";E1>0;F1<5;G1<10;H1<>0)'
-    assert readable_code(_code(or_formula)) == (
-        "(\n"
-        "\tdata[0] > 0\n"
-        "\tor data[1] < 5\n"
-        "\tor data[2] >= 100\n"
-        "\tor calc.is_empty(data[3])\n"
-        "\tor data[4] > 0\n"
-        "\tor data[5] < 5\n"
-        "\tor data[6] < 10\n"
-        "\tor data[7] != 0\n"
-        ")"
-    )
+    assert readable_code(_code(or_formula)) == ("(\n\tdata[0] > 0\n\tor data[1] < 5\n\tor data[2] >= 100\n\tor calc.is_empty(data[3])\n\tor data[4] > 0\n\tor data[5] < 5\n\tor data[6] < 10\n\tor data[7] != 0\n)")
 
 
 def test_and_or_on_one_line_has_no_extra_parentheses():
@@ -220,15 +160,11 @@ def test_and_or_on_one_line_has_no_extra_parentheses():
 
 
 def test_named_code_all_named():
-    assert named_code("calc.round_((data[0] * data[1]), 2)", ["price", "qty"]) == (
-        "price, qty = data\ncalc.round_(price * qty, 2)"
-    )
+    assert named_code("calc.round_((data[0] * data[1]), 2)", ["price", "qty"]) == ("price, qty = data\ncalc.round_(price * qty, 2)")
 
 
 def test_named_code_some_named():
-    assert named_code("((data[0] + data[1]) * data[2])", ["a", None, "c"]) == (
-        "a, c = data[0], data[2]\n(a + data[1]) * c"
-    )
+    assert named_code("((data[0] + data[1]) * data[2])", ["a", None, "c"]) == ("a, c = data[0], data[2]\n(a + data[1]) * c")
 
 
 def test_named_code_brackets_first_line_over_line_width():
@@ -248,24 +184,13 @@ def test_named_code_returns_none_when_name_is_already_used():
 
 
 def test_named_code_keeps_data_index_inside_string_constant():
-    assert named_code("calc.join('data[0]', data[0], data[1])", ["first", "second"]) == (
-        "first, second = data\ncalc.join('data[0]', first, second)"
-    )
+    assert named_code("calc.join('data[0]', data[0], data[1])", ["first", "second"]) == ("first, second = data\ncalc.join('data[0]', first, second)")
 
 
 def test_named_code_puts_the_if_block_after_the_names():
     code = "(((data[0] * 0.15) + (data[1] * 0.05)) if (data[0] > 100000) else (data[0] * 0.05))"
-    assert named_code(code, ["price", "qty"]) == (
-        "price, qty = data\n"
-        "if price > 100000:\n"
-        "\tprice * 0.15 + qty * 0.05\n"
-        "else:\n"
-        "\tprice * 0.05"
-    )
-    assert named_code(code, ["price", "qty"], statements=False) == (
-        "price, qty = data\n"
-        "price * 0.15 + qty * 0.05 if price > 100000 else price * 0.05"
-    )
+    assert named_code(code, ["price", "qty"]) == ("price, qty = data\nif price > 100000:\n\tprice * 0.15 + qty * 0.05\nelse:\n\tprice * 0.05")
+    assert named_code(code, ["price", "qty"], statements=False) == ("price, qty = data\nprice * 0.15 + qty * 0.05 if price > 100000 else price * 0.05")
 
 
 class _RestoreData(ast.NodeTransformer):
@@ -274,14 +199,7 @@ class _RestoreData(ast.NodeTransformer):
 
     def visit_Name(self, node: ast.Name) -> ast.expr:
         if node.id in self.to_index and isinstance(node.ctx, ast.Load):
-            return ast.copy_location(
-                ast.Subscript(
-                    value=ast.Name("data", ast.Load()),
-                    slice=ast.Constant(self.to_index[node.id]),
-                    ctx=ast.Load(),
-                ),
-                node,
-            )
+            return ast.copy_location(ast.Subscript(value=ast.Name("data", ast.Load()), slice=ast.Constant(self.to_index[node.id]), ctx=ast.Load()), node)
         return node
 
 

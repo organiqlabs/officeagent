@@ -10,14 +10,7 @@ from plugin.writer import editselection
 from plugin.writer.editselection import do_extend_selection, do_edit_selection
 from plugin.writer.streamed_edit import TABLE_SELECTION_MESSAGE, TRACKED_SELECTION_MESSAGE
 from plugin.framework.config import save
-from tests.writer.streamed_fakes import (
-    MenuDoc,
-    MutableTextRange,
-    Paragraph,
-    Portion,
-    RedlineCursor,
-    tracked_cursor,
-)
+from tests.writer.streamed_fakes import MenuDoc, MutableTextRange, Paragraph, Portion, RedlineCursor, tracked_cursor
 
 
 def _stream_completion_args(mock_stream: MagicMock) -> dict[str, Any]:
@@ -27,10 +20,11 @@ def _stream_completion_args(mock_stream: MagicMock) -> dict[str, Any]:
     bound.apply_defaults()
     return dict(bound.arguments)
 
+
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_extend_selection_uses_non_empty_range(mock_create_client, mock_stream_completion):
-    save({'extend_selection_max_tokens': 100, 'doc.agent_edit_review_mode': 'none', 'additional_instructions': ''})
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_client = MagicMock()
     mock_create_client.return_value = mock_client
     ctx = MagicMock()
@@ -45,7 +39,8 @@ def test_extend_selection_uses_non_empty_range(mock_create_client, mock_stream_c
     selection.getCount.return_value = 2
 
     def by_index(i):
-        if i == 0: return rng0
+        if i == 0:
+            return rng0
         return rng1
 
     selection.getByIndex.side_effect = by_index
@@ -71,7 +66,7 @@ def test_extend_selection_uses_non_empty_range(mock_create_client, mock_stream_c
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_extend_selection_falls_back_to_index0_if_all_empty(mock_create_client, mock_stream_completion):
-    save({'extend_selection_max_tokens': 100, 'doc.agent_edit_review_mode': 'none', 'additional_instructions': ''})
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_client = MagicMock()
     mock_create_client.return_value = mock_client
     ctx = MagicMock()
@@ -86,7 +81,8 @@ def test_extend_selection_falls_back_to_index0_if_all_empty(mock_create_client, 
     selection.getCount.return_value = 2
 
     def by_index(i):
-        if i == 0: return rng0
+        if i == 0:
+            return rng0
         return rng1
 
     selection.getByIndex.side_effect = by_index
@@ -109,7 +105,7 @@ def test_extend_selection_falls_back_to_index0_if_all_empty(mock_create_client, 
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_extend_selection_fails_when_setString_fails(mock_create_client, mock_stream_completion, mock_msgbox):
-    save({'extend_selection_max_tokens': 100, 'doc.agent_edit_review_mode': 'none', 'additional_instructions': ''})
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_client = MagicMock()
     mock_create_client.return_value = mock_client
 
@@ -125,7 +121,6 @@ def test_extend_selection_fails_when_setString_fails(mock_create_client, mock_st
     model.CurrentController.getSelection.return_value = selection
 
     with patch("plugin.writer.editselection.visible_range_text", return_value="some text"):
-
         do_extend_selection(ctx, model)
 
         apply_chunk_fn = _stream_completion_args(mock_stream_completion)["apply_chunk_fn"]
@@ -145,7 +140,7 @@ def test_extend_selection_on_error_long_error_does_not_raise_contract_error(mock
     from plugin.framework.deal_shim import DEAL_MAX_MSGID
     from plugin.framework.errors import format_error_message
 
-    save({'extend_selection_max_tokens': 100, 'doc.agent_edit_review_mode': 'none', 'additional_instructions': ''})
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
     model = MagicMock()
@@ -169,7 +164,7 @@ def test_edit_selection_on_error_long_error_does_not_raise_contract_error(mock_c
     from plugin.framework.deal_shim import DEAL_MAX_MSGID
     from plugin.framework.errors import format_error_message
 
-    save({'edit_selection_max_new_tokens': 100, 'doc.agent_edit_review_mode': 'none', 'additional_instructions': ''})
+    save({"edit_selection_max_new_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
     model = MagicMock()
@@ -178,8 +173,7 @@ def test_edit_selection_on_error_long_error_does_not_raise_contract_error(mock_c
     model.CurrentController.getSelection.return_value = selection
 
     long_err = ValueError("x" * (DEAL_MAX_MSGID + 50))
-    with patch("plugin.writer.editselection.visible_range_text", return_value="some text"), \
-         patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("make it better", "")):
+    with patch("plugin.writer.editselection.visible_range_text", return_value="some text"), patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("make it better", "")):
         do_edit_selection(ctx, model)
         on_error_fn = _stream_completion_args(mock_stream_completion)["on_error_fn"]
         on_error_fn(long_err)
@@ -232,9 +226,7 @@ def test_edit_selection_empty_text_shows_message_before_prompt(mock_get_str, moc
     mock_prompt.assert_not_called()
 
 
-def _run_preset_whole_body(
-    mock_create_client, visible_text: str, instruction: str,
-):
+def _run_preset_whole_body(mock_create_client, visible_text: str, instruction: str):
     save({"edit_selection_max_new_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
@@ -244,31 +236,24 @@ def _run_preset_whole_body(
     model.getText.return_value = body
     model.CurrentController.getSelection.return_value = None
 
-    with patch("plugin.writer.editselection.selected_text_range", return_value=None), \
-         patch("plugin.writer.editselection.visible_range_text", return_value=visible_text), \
-         patch("plugin.writer.editselection.normalize_linebreaks", return_value=visible_text), \
-         patch("plugin.writer.editselection.refuse_streamed_selection"), \
-         patch("plugin.writer.editselection.review_recording_enabled", return_value=False), \
-         patch("plugin.writer.editselection.get_config", return_value=100), \
-         patch("plugin.writer.editselection.WriterStreamedRewriteSession") as session_cls:
-        do_edit_selection(
-            ctx,
-            model,
-            preset_instruction=instruction,
-            allow_whole_document=True,
-        )
+    with (
+        patch("plugin.writer.editselection.selected_text_range", return_value=None),
+        patch("plugin.writer.editselection.visible_range_text", return_value=visible_text),
+        patch("plugin.writer.editselection.normalize_linebreaks", return_value=visible_text),
+        patch("plugin.writer.editselection.refuse_streamed_selection"),
+        patch("plugin.writer.editselection.review_recording_enabled", return_value=False),
+        patch("plugin.writer.editselection.get_config", return_value=100),
+        patch("plugin.writer.editselection.WriterStreamedRewriteSession") as session_cls,
+    ):
+        do_edit_selection(ctx, model, preset_instruction=instruction, allow_whole_document=True)
     return session_cls
 
 
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 @patch("plugin.writer.editselection.msgbox")
-def test_edit_selection_preset_whole_body_without_select_first_msgbox(
-    mock_msgbox, mock_create_client, mock_stream,
-):
-    session_cls = _run_preset_whole_body(
-        mock_create_client, "Para one\nPara two", "Proofread",
-    )
+def test_edit_selection_preset_whole_body_without_select_first_msgbox(mock_msgbox, mock_create_client, mock_stream):
+    session_cls = _run_preset_whole_body(mock_create_client, "Para one\nPara two", "Proofread")
 
     mock_msgbox.assert_not_called()
     assert mock_stream.called
@@ -281,14 +266,10 @@ def test_edit_selection_preset_whole_body_without_select_first_msgbox(
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 @patch("plugin.writer.editselection.msgbox")
-def test_edit_selection_preset_whole_body_blank_paragraphs_prompt_and_flag(
-    mock_msgbox, mock_create_client, mock_stream, cmd_name: str,
-):
+def test_edit_selection_preset_whole_body_blank_paragraphs_prompt_and_flag(mock_msgbox, mock_create_client, mock_stream, cmd_name: str):
     cmd = next(c for c in SLASH_COMMANDS if c.name == cmd_name)
     instruction = cmd.instruction.format(arg="formal")
-    session_cls = _run_preset_whole_body(
-        mock_create_client, "Title\n\nPara one\n\nPara two", instruction,
-    )
+    session_cls = _run_preset_whole_body(mock_create_client, "Title\n\nPara one\n\nPara two", instruction)
     mock_msgbox.assert_not_called()
     assert mock_stream.called
     prompt = _stream_completion_args(mock_stream)["prompt"]
@@ -297,24 +278,12 @@ def test_edit_selection_preset_whole_body_blank_paragraphs_prompt_and_flag(
     assert session_cls.call_args.kwargs.get("keep_blank_paragraphs") is True
 
 
-@pytest.mark.parametrize(
-    ("visible_text", "expected_keep_blank"),
-    [
-        ("\nPara one\nPara two", True),
-        ("Para one\nPara two\n", True),
-        ("Para one\nPara two", False),
-    ],
-    ids=["leading_only", "trailing_only", "no_blanks"],
-)
+@pytest.mark.parametrize(("visible_text", "expected_keep_blank"), [("\nPara one\nPara two", True), ("Para one\nPara two\n", True), ("Para one\nPara two", False)], ids=["leading_only", "trailing_only", "no_blanks"])
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 @patch("plugin.writer.editselection.msgbox")
-def test_edit_selection_preset_whole_body_blank_paragraph_detection(
-    mock_msgbox, mock_create_client, mock_stream, visible_text: str, expected_keep_blank: bool,
-):
-    session_cls = _run_preset_whole_body(
-        mock_create_client, visible_text, "Proofread",
-    )
+def test_edit_selection_preset_whole_body_blank_paragraph_detection(mock_msgbox, mock_create_client, mock_stream, visible_text: str, expected_keep_blank: bool):
+    session_cls = _run_preset_whole_body(mock_create_client, visible_text, "Proofread")
     mock_msgbox.assert_not_called()
     prompt = _stream_completion_args(mock_stream)["prompt"]
     assert ("keep each empty paragraph as a blank line" in prompt) is expected_keep_blank
@@ -345,32 +314,13 @@ def test_edit_selection_preset_length_empty_notifies_sidebar(mock_create_client)
     session_inst.finish.return_value = None
     session_inst.doc = model
 
-    sse_lines = [
-        f'data: {json.dumps({"choices": [{"finish_reason": "length", "delta": {}}]})}'.encode(),
-        b"data: [DONE]\n\n",
-    ]
+    sse_lines = [f"data: {json.dumps({'choices': [{'finish_reason': 'length', 'delta': {}}]})}".encode(), b"data: [DONE]\n\n"]
     resp1 = create_mock_http_response(sse_lines=sse_lines)
     resp2 = create_mock_http_response(sse_lines=sse_lines)
 
-    def sync_run_stream(
-        ctx_arg,
-        client_arg,
-        prompt,
-        system_prompt,
-        max_tokens,
-        apply_chunk_fn,
-        on_done_fn,
-        on_error_fn,
-        **kwargs,
-    ):
+    def sync_run_stream(ctx_arg, client_arg, prompt, system_prompt, max_tokens, apply_chunk_fn, on_done_fn, on_error_fn, **kwargs):
         completion_out = kwargs.get("completion_out")
-        finish = client_arg.stream_completion(
-            prompt,
-            system_prompt,
-            max_tokens,
-            append_callback=lambda t: apply_chunk_fn(t, False),
-            cancel=kwargs.get("cancel"),
-        )
+        finish = client_arg.stream_completion(prompt, system_prompt, max_tokens, append_callback=lambda t: apply_chunk_fn(t, False), cancel=kwargs.get("cancel"))
         if completion_out is not None:
             completion_out["finish_reason"] = finish
         on_done_fn()
@@ -384,12 +334,7 @@ def test_edit_selection_preset_length_empty_notifies_sidebar(mock_create_client)
         mock_conn = MagicMock()
         mock_https.return_value = mock_conn
         mock_conn.getresponse.side_effect = [resp1, resp2]
-        do_edit_selection(
-            ctx,
-            model,
-            preset_instruction="shorten",
-            sidebar_notify=sidebar_lines.append,
-        )
+        do_edit_selection(ctx, model, preset_instruction="shorten", sidebar_notify=sidebar_lines.append)
 
     assert sidebar_lines
 
@@ -436,12 +381,7 @@ def test_extend_selection_empty_text_shows_message(mock_get_str, mock_stream, mo
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_extend_selection_uses_extend_system_prompt(mock_create_client, mock_stream):
-    save({
-        "extend_selection_max_tokens": 100,
-        "doc.agent_edit_review_mode": "none",
-        "additional_instructions": "chat extra",
-        "extend_selection_system_prompt": "extend sys",
-    })
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": "chat extra", "extend_selection_system_prompt": "extend sys"})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
     model = MagicMock()
@@ -463,12 +403,7 @@ def test_extend_selection_uses_extend_system_prompt(mock_create_client, mock_str
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_edit_selection_uses_edit_system_prompt(mock_create_client, mock_stream):
-    save({
-        "edit_selection_max_new_tokens": 100,
-        "doc.agent_edit_review_mode": "none",
-        "additional_instructions": "chat extra",
-        "edit_selection_system_prompt": "edit sys",
-    })
+    save({"edit_selection_max_new_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": "chat extra", "edit_selection_system_prompt": "edit sys"})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
     model = MagicMock()
@@ -479,8 +414,7 @@ def test_edit_selection_uses_edit_system_prompt(mock_create_client, mock_stream)
     selection.getByIndex.return_value = text_range
     model.CurrentController.getSelection.return_value = selection
 
-    with patch("plugin.writer.editselection.visible_range_text", return_value="hello selection"), \
-         patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("shorter", "")):
+    with patch("plugin.writer.editselection.visible_range_text", return_value="hello selection"), patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("shorter", "")):
         do_edit_selection(ctx, model)
 
     assert mock_stream.called
@@ -490,12 +424,7 @@ def test_edit_selection_uses_edit_system_prompt(mock_create_client, mock_stream)
 @patch("plugin.writer.editselection.stream_completion")
 @patch("plugin.writer.editselection.create_validated_client")
 def test_edit_selection_dialog_extras_win_over_config(mock_create_client, mock_stream):
-    save({
-        "edit_selection_max_new_tokens": 100,
-        "doc.agent_edit_review_mode": "none",
-        "additional_instructions": "chat extra",
-        "edit_selection_system_prompt": "edit sys",
-    })
+    save({"edit_selection_max_new_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": "chat extra", "edit_selection_system_prompt": "edit sys"})
     mock_create_client.return_value = MagicMock()
     ctx = MagicMock()
     model = MagicMock()
@@ -506,8 +435,7 @@ def test_edit_selection_dialog_extras_win_over_config(mock_create_client, mock_s
     selection.getByIndex.return_value = text_range
     model.CurrentController.getSelection.return_value = selection
 
-    with patch("plugin.writer.editselection.visible_range_text", return_value="hello selection"), \
-         patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("shorter", "dialog extra")):
+    with patch("plugin.writer.editselection.visible_range_text", return_value="hello selection"), patch("plugin.writer.editselection.prompt_for_edit_instructions", return_value=("shorter", "dialog extra")):
         do_edit_selection(ctx, model)
 
     assert mock_stream.called
@@ -520,11 +448,7 @@ def test_extend_selection_stop_scope_finishes_and_appends():
     from types import SimpleNamespace
     from plugin.framework.send_cancellation import SendCancellation
 
-    save({
-        "extend_selection_max_tokens": 100,
-        "doc.agent_edit_review_mode": "none",
-        "additional_instructions": "",
-    })
+    save({"extend_selection_max_tokens": 100, "doc.agent_edit_review_mode": "none", "additional_instructions": ""})
 
     scope = SendCancellation()
     chunk_queued = threading.Event()
@@ -585,14 +509,9 @@ def test_extend_selection_stop_scope_finishes_and_appends():
     session.finish.side_effect = _finish
     session.abort_and_restore.side_effect = _abort
 
-    fake_host = SimpleNamespace(
-        _send_cancellation=scope,
-        sidebar_state=SimpleNamespace(send=SimpleNamespace(is_busy=True, is_recording=False)),
-    )
+    fake_host = SimpleNamespace(_send_cancellation=scope, sidebar_state=SimpleNamespace(send=SimpleNamespace(is_busy=True, is_recording=False)))
 
-    with patch("plugin.writer.editselection.create_validated_client", return_value=fake_client), \
-         patch("plugin.writer.editselection.visible_range_text", return_value="orig"), \
-         patch("plugin.writer.editselection.WriterStreamedAppendSession", return_value=session):
+    with patch("plugin.writer.editselection.create_validated_client", return_value=fake_client), patch("plugin.writer.editselection.visible_range_text", return_value="orig"), patch("plugin.writer.editselection.WriterStreamedAppendSession", return_value=session):
         do_extend_selection(ctx, model, host=fake_host)
 
     canceller_thread.join(timeout=5.0)
@@ -618,24 +537,13 @@ def test_collapsed_caret_inside_insertion_is_not_refused_as_selection():
     caret.createEnumeration.return_value = MagicMock(hasMoreElements=MagicMock(return_value=False))
 
     rl = MagicMock()
-    rl.getPropertyValue.side_effect = lambda k: {
-        "RedlineStart": caret_pos,
-        "RedlineEnd": caret_pos,
-        "RedlineType": "Insert",
-    }[k]
+    rl.getPropertyValue.side_effect = lambda k: {"RedlineStart": caret_pos, "RedlineEnd": caret_pos, "RedlineType": "Insert"}[k]
     redlines = MagicMock()
     redlines.getCount.return_value = 1
-    redlines.createEnumeration.return_value = MagicMock(
-        hasMoreElements=MagicMock(side_effect=[True, False]),
-        nextElement=MagicMock(return_value=rl),
-    )
+    redlines.createEnumeration.return_value = MagicMock(hasMoreElements=MagicMock(side_effect=[True, False]), nextElement=MagicMock(return_value=rl))
 
     body_rl = MagicMock()
-    body_rl.getPropertyValue.side_effect = lambda k: {
-        "RedlineStart": caret_pos,
-        "RedlineEnd": caret_pos,
-        "RedlineType": "Insert",
-    }[k]
+    body_rl.getPropertyValue.side_effect = lambda k: {"RedlineStart": caret_pos, "RedlineEnd": caret_pos, "RedlineType": "Insert"}[k]
     body_cursor = MagicMock()
     body_cursor.getText.return_value = caret_text
     body_cursor.getStart.return_value = MagicMock()
@@ -649,9 +557,7 @@ def test_collapsed_caret_inside_insertion_is_not_refused_as_selection():
     model.getText.return_value.createTextCursor.return_value = body_cursor
     ctx = MagicMock()
 
-    with patch("plugin.writer.editselection.selected_text_range", return_value=caret), \
-         patch("plugin.writer.editselection.visible_range_text", return_value=""), \
-         patch("plugin.writer.editselection.msgbox") as mock_msgbox:
+    with patch("plugin.writer.editselection.selected_text_range", return_value=caret), patch("plugin.writer.editselection.visible_range_text", return_value=""), patch("plugin.writer.editselection.msgbox") as mock_msgbox:
         # Plain Extend Selection shows "Select text first" (not tracked-changes refusal).
         es.do_extend_selection(ctx, model)
         assert mock_msgbox.call_count == 1
@@ -659,23 +565,14 @@ def test_collapsed_caret_inside_insertion_is_not_refused_as_selection():
 
         # Preset with allow_whole_document falls through to _whole_body_target and shows 1 message.
         mock_msgbox.reset_mock()
-        redlines.createEnumeration.return_value = MagicMock(
-            hasMoreElements=MagicMock(side_effect=[True, False]),
-            nextElement=MagicMock(return_value=body_rl),
-        )
+        redlines.createEnumeration.return_value = MagicMock(hasMoreElements=MagicMock(side_effect=[True, False]), nextElement=MagicMock(return_value=body_rl))
         es.do_edit_selection(ctx, model, preset_instruction="Fix", allow_whole_document=True)
         assert mock_msgbox.call_count == 1
         assert "tracked" in mock_msgbox.call_args[0][2].lower()
 
 
 def test_do_extend_selection_refuses_deletion_only_without_writing(monkeypatch):
-    text_range = RedlineCursor([
-        Paragraph([
-            Portion("Redline", "Delete"),
-            Portion("Text", text="gone"),
-            Portion("Redline", "Delete"),
-        ])
-    ])
+    text_range = RedlineCursor([Paragraph([Portion("Redline", "Delete"), Portion("Text", text="gone"), Portion("Redline", "Delete")])])
     doc = MenuDoc(text_range, recording=True)
     messages = []
     streams = []
@@ -699,11 +596,7 @@ def test_do_edit_selection_refuses_tracked_insert_before_prompt(monkeypatch):
     prompts = []
     streams = []
     monkeypatch.setattr(editselection, "msgbox", lambda *args, **kwargs: messages.append(args))
-    monkeypatch.setattr(
-        editselection,
-        "prompt_for_edit_instructions",
-        lambda *args, **kwargs: prompts.append(args) or ("x", ""),
-    )
+    monkeypatch.setattr(editselection, "prompt_for_edit_instructions", lambda *args, **kwargs: prompts.append(args) or ("x", ""))
     monkeypatch.setattr(editselection, "stream_completion", lambda *args, **kwargs: streams.append(args))
 
     editselection.do_edit_selection(object(), doc)
@@ -730,11 +623,7 @@ def test_do_edit_selection_shows_table_message(monkeypatch):
     prompts = []
     streams = []
     monkeypatch.setattr(editselection, "msgbox", lambda *args, **kwargs: messages.append(args))
-    monkeypatch.setattr(
-        editselection,
-        "prompt_for_edit_instructions",
-        lambda *args, **kwargs: prompts.append(args) or ("x", ""),
-    )
+    monkeypatch.setattr(editselection, "prompt_for_edit_instructions", lambda *args, **kwargs: prompts.append(args) or ("x", ""))
     monkeypatch.setattr(editselection, "stream_completion", lambda *args, **kwargs: streams.append(args))
 
     editselection.do_edit_selection(object(), doc)
@@ -791,13 +680,7 @@ def test_do_edit_selection_clean_range_still_clears_and_streams(monkeypatch):
     assert text_range._buf.text == ""
 
 
-@pytest.mark.parametrize(
-    ("entry_fn", "expected_text"),
-    [
-        pytest.param(editselection.do_extend_selection, "Hellomore", id="extend_selection"),
-        pytest.param(editselection.do_edit_selection, "more", id="edit_selection"),
-    ],
-)
+@pytest.mark.parametrize(("entry_fn", "expected_text"), [pytest.param(editselection.do_extend_selection, "Hellomore", id="extend_selection"), pytest.param(editselection.do_edit_selection, "more", id="edit_selection")])
 def test_selection_edit_entry_observes_stop_checker(monkeypatch, entry_fn, expected_text):
     text_range = MutableTextRange(None, "Hello")
     doc = MenuDoc(text_range, recording=False)

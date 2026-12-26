@@ -46,30 +46,15 @@ if str(_PROJECT_ROOT) not in sys.path:
 from tests.compute_service.multipart_encode import encode_multipart_execute
 
 WORKLOADS: dict[str, dict[str, Any]] = {
-    "numpy_vector": {
-        "description": "NumPy Vector Matrix Math (GIL Released)",
-        "code": "import numpy as np\narr = np.array(data, dtype=np.float64)\nmat = np.outer(arr, arr)\nresult = float(np.linalg.norm(np.dot(mat, mat)))",
-        "data": [float(i) * 0.05 for i in range(200)],
-        "mode": "isolated",
-    },
+    "numpy_vector": {"description": "NumPy Vector Matrix Math (GIL Released)", "code": "import numpy as np\narr = np.array(data, dtype=np.float64)\nmat = np.outer(arr, arr)\nresult = float(np.linalg.norm(np.dot(mat, mat)))", "data": [float(i) * 0.05 for i in range(200)], "mode": "isolated"},
     "tabular_stats": {
         "description": "2D Table Filtering & Summary Stats (Mixed C/Python)",
         "code": "filtered = [r[2] for r in data if r[3]]\nresult = {'count': len(data), 'filtered_count': len(filtered), 'sum': sum(filtered)}",
         "data": [[i, f"item_{i}", float(i) * 1.5, i % 3 == 0] for i in range(200)],
         "mode": "isolated",
     },
-    "pure_python": {
-        "description": "Pure-Python CPU Loop & String Formatting (GIL Held)",
-        "code": "tot = 0\nfor i in range(1500):\n    tot += (i * 7) ^ (i % 13)\nresult = f'checksum_{tot}'",
-        "data": None,
-        "mode": "isolated",
-    },
-    "stateful_session": {
-        "description": "Multi-Tenant Shared Session Recalculations (mode='shared')",
-        "code": "try:\n    counter += 1\nexcept NameError:\n    counter = 1\nresult = counter",
-        "data": None,
-        "mode": "shared",
-    },
+    "pure_python": {"description": "Pure-Python CPU Loop & String Formatting (GIL Held)", "code": "tot = 0\nfor i in range(1500):\n    tot += (i * 7) ^ (i % 13)\nresult = f'checksum_{tot}'", "data": None, "mode": "isolated"},
+    "stateful_session": {"description": "Multi-Tenant Shared Session Recalculations (mode='shared')", "code": "try:\n    counter += 1\nexcept NameError:\n    counter = 1\nresult = counter", "data": None, "mode": "shared"},
 }
 
 
@@ -204,39 +189,18 @@ class RequestResponse:
     error: str | None = None
 
 
-def execute_request_detail(
-    url: str,
-    payload_bytes: bytes,
-    timeout: float = 30.0,
-    content_type: str = "application/json",
-) -> RequestResponse:
+def execute_request_detail(url: str, payload_bytes: bytes, timeout: float = 30.0, content_type: str = "application/json") -> RequestResponse:
     """Send one POST request and return detailed status, data, and latency."""
     start_t = time.perf_counter()
-    req = urllib.request.Request(
-        url,
-        data=payload_bytes,
-        headers={"Content-Type": content_type},
-        method="POST",
-    )
+    req = urllib.request.Request(url, data=payload_bytes, headers={"Content-Type": content_type}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = resp.read()
             duration_ms = (time.perf_counter() - start_t) * 1000.0
             if resp.status == 200:
                 parsed = json.loads(data.decode("utf-8"))
-                return RequestResponse(
-                    success=parsed.get("status") == "ok",
-                    status_code=resp.status,
-                    duration_ms=duration_ms,
-                    data=parsed,
-                )
-            return RequestResponse(
-                success=False,
-                status_code=resp.status,
-                duration_ms=duration_ms,
-                data=None,
-                error=f"HTTP {resp.status}",
-            )
+                return RequestResponse(success=parsed.get("status") == "ok", status_code=resp.status, duration_ms=duration_ms, data=parsed)
+            return RequestResponse(success=False, status_code=resp.status, duration_ms=duration_ms, data=None, error=f"HTTP {resp.status}")
     except urllib.error.HTTPError as exc:
         duration_ms = (time.perf_counter() - start_t) * 1000.0
         try:
@@ -244,29 +208,13 @@ def execute_request_detail(
             parsed = json.loads(body)
         except Exception:
             parsed = None
-        return RequestResponse(
-            success=False,
-            status_code=exc.code,
-            duration_ms=duration_ms,
-            data=parsed,
-            error=str(exc),
-        )
+        return RequestResponse(success=False, status_code=exc.code, duration_ms=duration_ms, data=parsed, error=str(exc))
     except Exception as exc:
         duration_ms = (time.perf_counter() - start_t) * 1000.0
-        return RequestResponse(
-            success=False,
-            status_code=599,
-            duration_ms=duration_ms,
-            data=None,
-            error=str(exc),
-        )
+        return RequestResponse(success=False, status_code=599, duration_ms=duration_ms, data=None, error=str(exc))
 
 
-def execute_request(
-    url: str,
-    payload_bytes: bytes,
-    content_type: str = "application/json",
-) -> tuple[bool, float]:
+def execute_request(url: str, payload_bytes: bytes, content_type: str = "application/json") -> tuple[bool, float]:
     """Send one POST request to url (e.g. /v1/execute[?session_id=...]) and return (success, latency_ms)."""
     resp = execute_request_detail(url, payload_bytes, content_type=content_type)
     return (resp.success, resp.duration_ms)
@@ -332,11 +280,7 @@ class HealthMonitor:
         return max(self.latencies_ms) if self.latencies_ms else 0.0
 
 
-EXPECTED_MATH_RESULTS: dict[str, Any] = {
-    "pure_python": "checksum_7869722",
-    "tabular_stats": {"count": 200, "filtered_count": 67, "sum": 9949.5},
-    "numpy_vector": 43781380.5625,
-}
+EXPECTED_MATH_RESULTS: dict[str, Any] = {"pure_python": "checksum_7869722", "tabular_stats": {"count": 200, "filtered_count": 67, "sum": 9949.5}, "numpy_vector": 43781380.5625}
 
 
 @dataclass
@@ -357,14 +301,7 @@ class StressResult:
     health_max_ms: float
 
 
-def run_benchmark_scenario(
-    target_url: str,
-    workload_key: str,
-    concurrency: int,
-    requests_per_worker: int,
-    workers: int = 1,
-    wire: str = "peel",
-) -> BenchmarkResult:
+def run_benchmark_scenario(target_url: str, workload_key: str, concurrency: int, requests_per_worker: int, workers: int = 1, wire: str = "peel") -> BenchmarkResult:
     spec = WORKLOADS[workload_key]
     is_shared = spec.get("mode") == "shared"
     mode = spec.get("mode", "isolated")
@@ -375,42 +312,18 @@ def run_benchmark_scenario(
     # workers) and ~25% - 27% faster on formula code (~571 vs ~450 RPS) compared
     # to JSON peel.
     if wire == "multipart":
-        data_bytes = (
-            json.dumps(spec.get("data")).encode("utf-8")
-            if spec.get("data") is not None
-            else None
-        )
-        content_type, payload_bytes = encode_multipart_execute(
-            {"mode": mode},
-            data_json=data_bytes,
-            code=spec["code"],
-        )
+        data_bytes = json.dumps(spec.get("data")).encode("utf-8") if spec.get("data") is not None else None
+        content_type, payload_bytes = encode_multipart_execute({"mode": mode}, data_json=data_bytes, code=spec["code"])
     else:
         content_type = "application/json"
-        payload = {
-            "code": spec["code"],
-            "data": spec.get("data"),
-            "mode": mode,
-        }
+        payload = {"code": spec["code"], "data": spec.get("data"), "mode": mode}
         payload_bytes = json.dumps(payload).encode("utf-8")
 
     # Pre-warm worker subprocesses so initial module imports (e.g. numpy C-extensions)
     # and bytecode compilation are excluded from timed calculation throughput.
     warmup_count = max(1, min(workers, 8))
     with ThreadPoolExecutor(max_workers=warmup_count) as warmup_pool:
-        warmup_futures = [
-            warmup_pool.submit(
-                execute_request,
-                (
-                    f"{target_url}/v1/execute?session_id=bench-warmup-{i}"
-                    if is_shared
-                    else f"{target_url}/v1/execute"
-                ),
-                payload_bytes,
-                content_type,
-            )
-            for i in range(warmup_count)
-        ]
+        warmup_futures = [warmup_pool.submit(execute_request, (f"{target_url}/v1/execute?session_id=bench-warmup-{i}" if is_shared else f"{target_url}/v1/execute"), payload_bytes, content_type) for i in range(warmup_count)]
         for f in warmup_futures:
             try:
                 f.result()
@@ -425,11 +338,7 @@ def run_benchmark_scenario(
     def worker_job(worker_id: int) -> None:
         nonlocal success_count, fail_count
         # Build URL and payload (for shared sessions, pass session_id as URL query parameter)
-        req_url = (
-            f"{target_url}/v1/execute?session_id=bench-worker-{worker_id}"
-            if is_shared
-            else f"{target_url}/v1/execute"
-        )
+        req_url = f"{target_url}/v1/execute?session_id=bench-worker-{worker_id}" if is_shared else f"{target_url}/v1/execute"
 
         worker_latencies: list[float] = []
         worker_succ = 0
@@ -458,18 +367,7 @@ def run_benchmark_scenario(
     total_reqs = success_count + fail_count
     rps = total_reqs / wall_duration if wall_duration > 0 else 0.0
 
-    return BenchmarkResult(
-        workload=workload_key,
-        workers=workers,
-        concurrency=concurrency,
-        total_requests=total_reqs,
-        successful_requests=success_count,
-        failed_requests=fail_count,
-        duration_sec=wall_duration,
-        rps=rps,
-        latencies_ms=latencies,
-        wire=wire,
-    )
+    return BenchmarkResult(workload=workload_key, workers=workers, concurrency=concurrency, total_requests=total_reqs, successful_requests=success_count, failed_requests=fail_count, duration_sec=wall_duration, rps=rps, latencies_ms=latencies, wire=wire)
 
 
 def format_results_table(results: list[BenchmarkResult]) -> str:
@@ -486,9 +384,7 @@ def format_results_table(results: list[BenchmarkResult]) -> str:
         if current_group and group_key != current_group:
             lines.append(sep)
         current_group = group_key
-        lines.append(
-            f"{r.workload:<18} | {r.wire:<9} | {r.workers:<7} | {r.concurrency:<7} | {r.rps:>9.1f} | {r.mean_ms:>9.2f} | {r.p50_ms:>8.2f} | {r.p95_ms:>8.2f} | {r.p99_ms:>8.2f} | {r.max_ms:>8.2f} | {r.failed_requests:>6}"
-        )
+        lines.append(f"{r.workload:<18} | {r.wire:<9} | {r.workers:<7} | {r.concurrency:<7} | {r.rps:>9.1f} | {r.mean_ms:>9.2f} | {r.p50_ms:>8.2f} | {r.p95_ms:>8.2f} | {r.p99_ms:>8.2f} | {r.max_ms:>8.2f} | {r.failed_requests:>6}")
     lines.append(sep)
     return "\n".join(lines)
 
@@ -533,17 +429,8 @@ def run_benchmarks(
                 for c in selected_concurrencies or [2 * active_workers]:
                     reqs_this_scenario = max(1, total_requests // c) if total_requests is not None else requests_per_worker
                     if progress_callback:
-                        progress_callback(
-                            f"Running {w} [{wire}] (workers={active_workers}, concurrency={c}, reqs/worker={reqs_this_scenario}, total={reqs_this_scenario * c})..."
-                        )
-                    res = run_benchmark_scenario(
-                        base_url,
-                        w,
-                        c,
-                        reqs_this_scenario,
-                        workers=active_workers,
-                        wire=wire,
-                    )
+                        progress_callback(f"Running {w} [{wire}] (workers={active_workers}, concurrency={c}, reqs/worker={reqs_this_scenario}, total={reqs_this_scenario * c})...")
+                    res = run_benchmark_scenario(base_url, w, c, reqs_this_scenario, workers=active_workers, wire=wire)
                     all_results.append(res)
 
     if target_url:
@@ -556,17 +443,7 @@ def run_benchmarks(
     return all_results
 
 
-def run_stress_suite(
-    *,
-    workers: int = 2,
-    concurrency: int = 32,
-    requests_per_worker: int = 20,
-    reset_interval: int = 7,
-    recycle_tasks: int = 25,
-    target_url: str | None = None,
-    chaos: list[str] | None = None,
-    progress_callback: Callable[[str], None] | None = None,
-) -> StressResult:
+def run_stress_suite(*, workers: int = 2, concurrency: int = 32, requests_per_worker: int = 20, reset_interval: int = 7, recycle_tasks: int = 25, target_url: str | None = None, chaos: list[str] | None = None, progress_callback: Callable[[str], None] | None = None) -> StressResult:
     """Hammer compute_service workers with concurrent client threads and assert invariants.
 
     Invariants checked:
@@ -601,9 +478,7 @@ def run_stress_suite(
             # Phase 1: High-concurrency deterministic math accuracy
             # -------------------------------------------------------------
             if progress_callback:
-                progress_callback(
-                    f"Phase 1: Deterministic math accuracy ({concurrency} threads hammering {workers} workers)..."
-                )
+                progress_callback(f"Phase 1: Deterministic math accuracy ({concurrency} threads hammering {workers} workers)...")
 
             math_workloads = ["pure_python", "tabular_stats", "numpy_vector"]
             math_mismatches = 0
@@ -623,23 +498,11 @@ def run_stress_suite(
                     # Alternate between peel application/json and multipart/form-data
                     # to stress both HTTP ingress parsers under concurrency.
                     if (worker_id + req_idx) % 2 == 1:
-                        data_bytes = (
-                            json.dumps(spec.get("data")).encode("utf-8")
-                            if spec.get("data") is not None
-                            else None
-                        )
-                        ct, payload_bytes = encode_multipart_execute(
-                            {"mode": "isolated"},
-                            data_json=data_bytes,
-                            code=spec["code"],
-                        )
+                        data_bytes = json.dumps(spec.get("data")).encode("utf-8") if spec.get("data") is not None else None
+                        ct, payload_bytes = encode_multipart_execute({"mode": "isolated"}, data_json=data_bytes, code=spec["code"])
                     else:
                         ct = "application/json"
-                        payload_bytes = json.dumps({
-                            "code": spec["code"],
-                            "data": spec.get("data"),
-                            "mode": "isolated",
-                        }).encode("utf-8")
+                        payload_bytes = json.dumps({"code": spec["code"], "data": spec.get("data"), "mode": "isolated"}).encode("utf-8")
 
                     resp = execute_request_detail(f"{base_url}/v1/execute", payload_bytes, content_type=ct)
                     local_lats.append(resp.duration_ms)
@@ -678,22 +541,16 @@ def run_stress_suite(
                     f.result()
 
             if math_mismatches == 0:
-                invariant_details.append(
-                    f"[PASS] Deterministic Math Accuracy: {phase1_total}/{phase1_total} requests exact match (dual-wire: peel JSON + multipart)"
-                )
+                invariant_details.append(f"[PASS] Deterministic Math Accuracy: {phase1_total}/{phase1_total} requests exact match (dual-wire: peel JSON + multipart)")
             else:
                 invariants_passed = False
-                invariant_details.append(
-                    f"[FAIL] Deterministic Math Accuracy: {math_mismatches}/{phase1_total} result mismatches"
-                )
+                invariant_details.append(f"[FAIL] Deterministic Math Accuracy: {math_mismatches}/{phase1_total} result mismatches")
 
             # -------------------------------------------------------------
             # Phase 2: Shared Session Monotonicity (Interleaved Threads)
             # -------------------------------------------------------------
             if progress_callback:
-                progress_callback(
-                    f"Phase 2: Shared session monotonicity (4 shared sessions across {concurrency} threads)..."
-                )
+                progress_callback(f"Phase 2: Shared session monotonicity (4 shared sessions across {concurrency} threads)...")
 
             num_sessions = 4
             session_ids = [f"stress-session-{s}" for s in range(num_sessions)]
@@ -701,10 +558,7 @@ def run_stress_suite(
             session_lock = threading.Lock()
             phase2_reqs_per_thread = max(5, requests_per_worker // 2)
 
-            inc_payload = json.dumps({
-                "code": "try:\n    counter += 1\nexcept NameError:\n    counter = 1\nresult = counter",
-                "mode": "shared",
-            }).encode("utf-8")
+            inc_payload = json.dumps({"code": "try:\n    counter += 1\nexcept NameError:\n    counter = 1\nresult = counter", "mode": "shared"}).encode("utf-8")
 
             def session_worker(worker_id: int) -> None:
                 nonlocal successful_requests, failed_requests
@@ -746,23 +600,17 @@ def run_stress_suite(
                 expected_seq = list(range(1, expected_count + 1))
                 actual_sorted = sorted(vals)
                 if actual_sorted == expected_seq:
-                    invariant_details.append(
-                        f"[PASS] Session {sid}: {len(vals)}/{expected_count} sequential updates (0 lost, 0 dupes)"
-                    )
+                    invariant_details.append(f"[PASS] Session {sid}: {len(vals)}/{expected_count} sequential updates (0 lost, 0 dupes)")
                 else:
                     invariants_passed = False
-                    invariant_details.append(
-                        f"[FAIL] Session {sid}: expected 1..{expected_count}, got {len(vals)} items (unique={len(set(vals))})"
-                    )
+                    invariant_details.append(f"[FAIL] Session {sid}: expected 1..{expected_count}, got {len(vals)} items (unique={len(set(vals))})")
 
             # -------------------------------------------------------------
             # Phase 3: Periodic Session Resets (Resetting every N requests)
             # -------------------------------------------------------------
             if reset_interval > 0:
                 if progress_callback:
-                    progress_callback(
-                        f"Phase 3: Periodic session resets (every {reset_interval} requests via /v1/session/reset)..."
-                    )
+                    progress_callback(f"Phase 3: Periodic session resets (every {reset_interval} requests via /v1/session/reset)...")
 
                 reset_sid = "stress-periodic-reset-session"
                 reset_cycles = 4
@@ -794,10 +642,7 @@ def run_stress_suite(
                     for _cycle in range(reset_cycles):
                         cycle_vals: list[int] = []
                         for _req_num in range(reset_interval):
-                            resp = execute_request_detail(
-                                f"{base_url}/v1/execute?session_id={reset_sid}",
-                                inc_payload,
-                            )
+                            resp = execute_request_detail(f"{base_url}/v1/execute?session_id={reset_sid}", inc_payload)
                             with lock:
                                 all_latencies_ms.append(resp.duration_ms)
                                 if resp.success and resp.data and isinstance(resp.data.get("result"), int):
@@ -810,10 +655,7 @@ def run_stress_suite(
                         if sorted(cycle_vals) != expected_cycle:
                             reset_cycle_failures += 1
 
-                        reset_resp = execute_request_detail(
-                            f"{base_url}/v1/session/reset?session_id={reset_sid}",
-                            b"{}",
-                        )
+                        reset_resp = execute_request_detail(f"{base_url}/v1/session/reset?session_id={reset_sid}", b"{}")
                         with lock:
                             all_latencies_ms.append(reset_resp.duration_ms)
                             if reset_resp.success and reset_resp.status_code == 200:
@@ -823,17 +665,10 @@ def run_stress_suite(
                                 reset_cycle_failures += 1
 
                     # Send 1 final check request: must restart at 1
-                    after_reset_resp = execute_request_detail(
-                        f"{base_url}/v1/execute?session_id={reset_sid}",
-                        inc_payload,
-                    )
+                    after_reset_resp = execute_request_detail(f"{base_url}/v1/execute?session_id={reset_sid}", inc_payload)
                     with lock:
                         all_latencies_ms.append(after_reset_resp.duration_ms)
-                        if (
-                            after_reset_resp.success
-                            and after_reset_resp.data
-                            and after_reset_resp.data.get("result") == 1
-                        ):
+                        if after_reset_resp.success and after_reset_resp.data and after_reset_resp.data.get("result") == 1:
                             successful_requests += 1
                         else:
                             failed_requests += 1
@@ -846,27 +681,18 @@ def run_stress_suite(
                     reset_cycle_failures += bg_failures
 
                 if reset_cycle_failures == 0:
-                    invariant_details.append(
-                        f"[PASS] Periodic Session Resets: {reset_cycles} cycles of {reset_interval} requests + reset verified with concurrent background load (restarted at 1)"
-                    )
+                    invariant_details.append(f"[PASS] Periodic Session Resets: {reset_cycles} cycles of {reset_interval} requests + reset verified with concurrent background load (restarted at 1)")
                 else:
                     invariants_passed = False
-                    invariant_details.append(
-                        f"[FAIL] Periodic Session Resets: {reset_cycle_failures} cycle failures during resets"
-                    )
+                    invariant_details.append(f"[FAIL] Periodic Session Resets: {reset_cycle_failures} cycle failures during resets")
 
             # -------------------------------------------------------------
             # Phase 4: Error Resilience under Concurrency
             # -------------------------------------------------------------
             if progress_callback:
-                progress_callback(
-                    f"Phase 4: Error resilience under load ({concurrency} concurrent error calls)..."
-                )
+                progress_callback(f"Phase 4: Error resilience under load ({concurrency} concurrent error calls)...")
 
-            error_payloads = [
-                json.dumps({"code": "result = 100 / 0", "mode": "isolated"}).encode("utf-8"),
-                json.dumps({"code": "def bad_syntax(:", "mode": "isolated"}).encode("utf-8"),
-            ]
+            error_payloads = [json.dumps({"code": "result = 100 / 0", "mode": "isolated"}).encode("utf-8"), json.dumps({"code": "def bad_syntax(:", "mode": "isolated"}).encode("utf-8")]
             error_fails = 0
 
             def error_worker(worker_id: int) -> None:
@@ -875,13 +701,7 @@ def run_stress_suite(
                 resp = execute_request_detail(f"{base_url}/v1/execute", err_payload)
                 with lock:
                     all_latencies_ms.append(resp.duration_ms)
-                    if (
-                        resp.status_code == 200
-                        and resp.data
-                        and resp.data.get("status") == "error"
-                        and ("ZeroDivisionError" in str(resp.data.get("error"))
-                             or "SyntaxError" in str(resp.data.get("error")))
-                    ):
+                    if resp.status_code == 200 and resp.data and resp.data.get("status") == "error" and ("ZeroDivisionError" in str(resp.data.get("error")) or "SyntaxError" in str(resp.data.get("error"))):
                         successful_requests += 1
                     else:
                         error_fails += 1
@@ -904,14 +724,10 @@ def run_stress_suite(
                     f.result()
 
             if error_fails == 0:
-                invariant_details.append(
-                    f"[PASS] Error Resilience: {concurrency} eval errors handled cleanly, workers recovered"
-                )
+                invariant_details.append(f"[PASS] Error Resilience: {concurrency} eval errors handled cleanly, workers recovered")
             else:
                 invariants_passed = False
-                invariant_details.append(
-                    f"[FAIL] Error Resilience: {error_fails} errors failed to handle or recover"
-                )
+                invariant_details.append(f"[FAIL] Error Resilience: {error_fails} errors failed to handle or recover")
 
             # -------------------------------------------------------------
             # Phase 5: Gated Deadline-Wait & Worker Queue Absorption
@@ -923,9 +739,7 @@ def run_stress_suite(
             # 2. If a worker frees before the request deadline expires, the queued request is
             #    admitted and succeeds with HTTP 200, proving brief waits get absorbed seamlessly.
             if progress_callback:
-                progress_callback(
-                    f"Phase 5: Gated deadline-wait and worker queue absorption ({workers} workers)..."
-                )
+                progress_callback(f"Phase 5: Gated deadline-wait and worker queue absorption ({workers} workers)...")
 
             deadline_phase_failures = 0
 
@@ -933,11 +747,7 @@ def run_stress_suite(
             # Occupy all workers with blocking sleeps. The incoming request with a 1.0s deadline
             # (the server's clamp_timeout_ms minimum integer floor) must wait >=850ms then return 503.
             sat_sleep_sec = 1.8
-            sat_payload = json.dumps({
-                "code": f"import time\ntime.sleep({sat_sleep_sec})\nresult = 'sat_done'",
-                "mode": "isolated",
-                "timeout_ms": 6000,
-            }).encode("utf-8")
+            sat_payload = json.dumps({"code": f"import time\ntime.sleep({sat_sleep_sec})\nresult = 'sat_done'", "mode": "isolated", "timeout_ms": 6000}).encode("utf-8")
 
             def _occupy_worker(out_holder: list[RequestResponse]) -> None:
                 resp = execute_request_detail(f"{base_url}/v1/execute", sat_payload, timeout=10.0)
@@ -955,11 +765,7 @@ def run_stress_suite(
             # Ensure all workers have leased their permit and entered sleep
             time.sleep(0.08)
 
-            short_payload = json.dumps({
-                "code": "result = 'should_timeout'",
-                "mode": "isolated",
-                "timeout_ms": 1000,
-            }).encode("utf-8")
+            short_payload = json.dumps({"code": "result = 'should_timeout'", "mode": "isolated", "timeout_ms": 1000}).encode("utf-8")
 
             timeout_resp = execute_request_detail(f"{base_url}/v1/execute", short_payload, timeout=5.0)
 
@@ -982,11 +788,7 @@ def run_stress_suite(
 
             code_val = timeout_resp.data.get("code") if timeout_resp.data else None
             waited_full_deadline = timeout_resp.duration_ms >= 850.0
-            is_expected_503 = (
-                timeout_resp.status_code == 503
-                and code_val in ("WORKER_POOL_BUSY", "QUEUE_TIMEOUT")
-                and waited_full_deadline
-            )
+            is_expected_503 = timeout_resp.status_code == 503 and code_val in ("WORKER_POOL_BUSY", "QUEUE_TIMEOUT") and waited_full_deadline
 
             with lock:
                 if is_expected_503:
@@ -996,11 +798,7 @@ def run_stress_suite(
                     deadline_phase_failures += 1
 
             if not is_expected_503:
-                invariant_details.append(
-                    f"[FAIL] Deadline-Wait Contract: expected 503 WORKER_POOL_BUSY/QUEUE_TIMEOUT with "
-                    f"duration >= 850ms, got status={timeout_resp.status_code}, code={code_val}, "
-                    f"duration={timeout_resp.duration_ms:.1f}ms"
-                )
+                invariant_details.append(f"[FAIL] Deadline-Wait Contract: expected 503 WORKER_POOL_BUSY/QUEUE_TIMEOUT with duration >= 850ms, got status={timeout_resp.status_code}, code={code_val}, duration={timeout_resp.duration_ms:.1f}ms")
 
             # Subphase 5B: Worker queue absorption (200 OK)
             # Saturate workers with staggered durations: worker 0 finishes early (~0.35s),
@@ -1011,11 +809,7 @@ def run_stress_suite(
 
             for w_idx in range(workers):
                 sleep_dur = 0.35 if w_idx == 0 else 1.2
-                stagger_pl = json.dumps({
-                    "code": f"import time\ntime.sleep({sleep_dur})\nresult = 'held_{w_idx}'",
-                    "mode": "isolated",
-                    "timeout_ms": 5000,
-                }).encode("utf-8")
+                stagger_pl = json.dumps({"code": f"import time\ntime.sleep({sleep_dur})\nresult = 'held_{w_idx}'", "mode": "isolated", "timeout_ms": 5000}).encode("utf-8")
 
                 def _occupy_staggered(payload_bytes: bytes, out_holder: list[RequestResponse]) -> None:
                     resp = execute_request_detail(f"{base_url}/v1/execute", payload_bytes, timeout=10.0)
@@ -1028,11 +822,7 @@ def run_stress_suite(
             # Ensure all workers have leased their permit and entered sleep
             time.sleep(0.08)
 
-            absorb_client_payload = json.dumps({
-                "code": "result = 'absorbed_successfully'",
-                "mode": "isolated",
-                "timeout_ms": 3000,
-            }).encode("utf-8")
+            absorb_client_payload = json.dumps({"code": "result = 'absorbed_successfully'", "mode": "isolated", "timeout_ms": 3000}).encode("utf-8")
 
             absorbed_resp = execute_request_detail(f"{base_url}/v1/execute", absorb_client_payload, timeout=6.0)
 
@@ -1051,13 +841,7 @@ def run_stress_suite(
                             failed_requests += 1
                             deadline_phase_failures += 1
 
-            is_absorbed_ok = (
-                absorbed_resp.success
-                and absorbed_resp.status_code == 200
-                and absorbed_resp.data is not None
-                and absorbed_resp.data.get("result") == "absorbed_successfully"
-                and absorbed_resp.duration_ms >= 200.0
-            )
+            is_absorbed_ok = absorbed_resp.success and absorbed_resp.status_code == 200 and absorbed_resp.data is not None and absorbed_resp.data.get("result") == "absorbed_successfully" and absorbed_resp.duration_ms >= 200.0
 
             with lock:
                 if is_absorbed_ok:
@@ -1067,18 +851,10 @@ def run_stress_suite(
                     deadline_phase_failures += 1
 
             if not is_absorbed_ok:
-                invariant_details.append(
-                    f"[FAIL] Worker Queue Absorption: expected 200 OK 'absorbed_successfully' with "
-                    f"duration >= 200ms, got status={absorbed_resp.status_code}, data={absorbed_resp.data}, "
-                    f"duration={absorbed_resp.duration_ms:.1f}ms"
-                )
+                invariant_details.append(f"[FAIL] Worker Queue Absorption: expected 200 OK 'absorbed_successfully' with duration >= 200ms, got status={absorbed_resp.status_code}, data={absorbed_resp.data}, duration={absorbed_resp.duration_ms:.1f}ms")
 
             if deadline_phase_failures == 0:
-                invariant_details.append(
-                    f"[PASS] Gated Deadline-Wait & Queue Absorption: 503 deadline timeout "
-                    f"({timeout_resp.duration_ms:.0f}ms wait) and 200 queue absorption "
-                    f"({absorbed_resp.duration_ms:.0f}ms wait) verified"
-                )
+                invariant_details.append(f"[PASS] Gated Deadline-Wait & Queue Absorption: 503 deadline timeout ({timeout_resp.duration_ms:.0f}ms wait) and 200 queue absorption ({absorbed_resp.duration_ms:.0f}ms wait) verified")
             else:
                 invariants_passed = False
 
@@ -1088,66 +864,32 @@ def run_stress_suite(
             if "hangs" in chaos_set:
                 if progress_callback:
                     progress_callback("Phase 6 [Chaos]: Injecting timeout hangs...")
-                hang_payload = json.dumps({
-                    "code": "import time\ntime.sleep(2.0)\nresult = 1",
-                    "mode": "isolated",
-                    "timeout_ms": 500,
-                }).encode("utf-8")
+                hang_payload = json.dumps({"code": "import time\ntime.sleep(2.0)\nresult = 1", "mode": "isolated", "timeout_ms": 500}).encode("utf-8")
                 hang_resp = execute_request_detail(f"{base_url}/v1/execute", hang_payload)
-                normal_resp = execute_request_detail(
-                    f"{base_url}/v1/execute",
-                    json.dumps({"code": "result = 7", "mode": "isolated"}).encode("utf-8"),
-                )
-                if (
-                    hang_resp.data
-                    and hang_resp.data.get("status") == "error"
-                    and normal_resp.success
-                    and normal_resp.data
-                    and normal_resp.data.get("result") == 7
-                ):
-                    invariant_details.append(
-                        "[PASS] Chaos Hangs: timeout handled cleanly and pool recovered"
-                    )
+                normal_resp = execute_request_detail(f"{base_url}/v1/execute", json.dumps({"code": "result = 7", "mode": "isolated"}).encode("utf-8"))
+                if hang_resp.data and hang_resp.data.get("status") == "error" and normal_resp.success and normal_resp.data and normal_resp.data.get("result") == 7:
+                    invariant_details.append("[PASS] Chaos Hangs: timeout handled cleanly and pool recovered")
                 else:
                     invariants_passed = False
-                    invariant_details.append(
-                        f"[FAIL] Chaos Hangs: hang_status={hang_resp.status_code}, normal_success={normal_resp.success}"
-                    )
+                    invariant_details.append(f"[FAIL] Chaos Hangs: hang_status={hang_resp.status_code}, normal_success={normal_resp.success}")
 
             if "crashes" in chaos_set:
                 if progress_callback:
                     progress_callback("Phase 6 [Chaos]: Injecting worker crash...")
                 crash_sid = "stress-chaos-crash-session"
                 # Seed the session
-                execute_request_detail(
-                    f"{base_url}/v1/execute?session_id={crash_sid}",
-                    json.dumps({"code": "result = 10", "mode": "shared"}).encode("utf-8"),
-                )
+                execute_request_detail(f"{base_url}/v1/execute?session_id={crash_sid}", json.dumps({"code": "result = 10", "mode": "shared"}).encode("utf-8"))
                 # The server is another process: kill its formula workers (one holds the session).
                 if server_pid is not None:
                     _kill_formula_workers(server_pid)
 
-                recover_payload = json.dumps({
-                    "code": "result = 42",
-                    "mode": "shared",
-                }).encode("utf-8")
-                recover_resp = execute_request_detail(
-                    f"{base_url}/v1/execute?session_id={crash_sid}",
-                    recover_payload,
-                )
-                if (
-                    recover_resp.success
-                    and recover_resp.data
-                    and recover_resp.data.get("session_reset") is True
-                ):
-                    invariant_details.append(
-                        "[PASS] Chaos Crashes: worker killed, auto-respawned with session_reset=True"
-                    )
+                recover_payload = json.dumps({"code": "result = 42", "mode": "shared"}).encode("utf-8")
+                recover_resp = execute_request_detail(f"{base_url}/v1/execute?session_id={crash_sid}", recover_payload)
+                if recover_resp.success and recover_resp.data and recover_resp.data.get("session_reset") is True:
+                    invariant_details.append("[PASS] Chaos Crashes: worker killed, auto-respawned with session_reset=True")
                 else:
                     invariants_passed = False
-                    invariant_details.append(
-                        f"[FAIL] Chaos Crashes: recover_reset={recover_resp.data.get('session_reset') if recover_resp.data else None}"
-                    )
+                    invariant_details.append(f"[FAIL] Chaos Crashes: recover_reset={recover_resp.data.get('session_reset') if recover_resp.data else None}")
 
         finally:
             health_monitor.stop()
@@ -1157,15 +899,10 @@ def run_stress_suite(
         rps = total_requests / duration if duration > 0 else 0.0
 
         if health_monitor.probes_failed == 0 and health_monitor.probes_total > 0:
-            invariant_details.append(
-                f"[PASS] Health Liveness: {health_monitor.probes_total} probes, 0 failures, "
-                f"p50={health_monitor.p50_ms:.2f}ms, p95={health_monitor.p95_ms:.2f}ms, max={health_monitor.max_ms:.2f}ms"
-            )
+            invariant_details.append(f"[PASS] Health Liveness: {health_monitor.probes_total} probes, 0 failures, p50={health_monitor.p50_ms:.2f}ms, p95={health_monitor.p95_ms:.2f}ms, max={health_monitor.max_ms:.2f}ms")
         else:
             invariants_passed = False
-            invariant_details.append(
-                f"[FAIL] Health Liveness: {health_monitor.probes_failed}/{health_monitor.probes_total} health probes failed!"
-            )
+            invariant_details.append(f"[FAIL] Health Liveness: {health_monitor.probes_failed}/{health_monitor.probes_total} health probes failed!")
 
         return StressResult(
             workers=workers,
@@ -1220,78 +957,20 @@ def format_stress_results(result: StressResult) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Benchmark concurrency and throughput of the Python Compute Service",
-    )
-    parser.add_argument(
-        "--workloads",
-        default="all",
-        help="Comma-separated workload names or 'all' (options: numpy_vector, tabular_stats, pure_python, stateful_session)",
-    )
-    parser.add_argument(
-        "--workers",
-        default=None,
-        help="Comma-separated server formula worker counts to benchmark (default: 1, 2, 4, ... up to the CPU count for bench, 2 for stress; e.g. 1,2,4)",
-    )
-    parser.add_argument(
-        "--concurrency",
-        default=None,
-        help="Comma-separated concurrency levels (default: 2x workers for bench, 32 for stress)",
-    )
-    parser.add_argument(
-        "--requests",
-        type=int,
-        default=None,
-        help="Number of requests per client worker (default: 50 for bench, 20 for stress)",
-    )
-    parser.add_argument(
-        "--total-requests",
-        type=int,
-        default=None,
-        help="Target total requests per test scenario (requests per client is computed as total_requests // concurrency)",
-    )
-    parser.add_argument(
-        "--target-url",
-        default=None,
-        help="Optional existing server URL (e.g. http://127.0.0.1:8000). If omitted, an embedded server is started.",
-    )
-    parser.add_argument(
-        "--json-out",
-        default=None,
-        help="Optional path to write raw JSON benchmark results",
-    )
-    parser.add_argument(
-        "--quick",
-        action="store_true",
-        help="Run a quick formula worker scaling benchmark (workers 1, 2, 4; clients 2x workers; 10 reqs/client)",
-    )
-    parser.add_argument(
-        "--stress",
-        action="store_true",
-        help="Run 32-threads hammering 2-workers stress and invariant suite",
-    )
-    parser.add_argument(
-        "--chaos",
-        default=None,
-        help="Comma-separated chaos injection modes (default: hangs,crashes for stress; pass 'none' to disable)",
-    )
-    parser.add_argument(
-        "--reset-interval",
-        type=int,
-        default=7,
-        help="Session reset frequency: resets shared session every N requests (default: 7)",
-    )
-    parser.add_argument(
-        "--wire",
-        default="peel",
-        help="Wire format to benchmark: 'peel', 'multipart', or 'both' (default: peel)",
-    )
-    parser.add_argument(
-        "--recycle-tasks",
-        type=int,
-        default=None,
-        help="Worker process recycling frequency: terminates and respawns worker every N tasks (default: 25 for stress, disabled for bench)",
-    )
+    parser = argparse.ArgumentParser(description="Benchmark concurrency and throughput of the Python Compute Service")
+    parser.add_argument("--workloads", default="all", help="Comma-separated workload names or 'all' (options: numpy_vector, tabular_stats, pure_python, stateful_session)")
+    parser.add_argument("--workers", default=None, help="Comma-separated server formula worker counts to benchmark (default: 1, 2, 4, ... up to the CPU count for bench, 2 for stress; e.g. 1,2,4)")
+    parser.add_argument("--concurrency", default=None, help="Comma-separated concurrency levels (default: 2x workers for bench, 32 for stress)")
+    parser.add_argument("--requests", type=int, default=None, help="Number of requests per client worker (default: 50 for bench, 20 for stress)")
+    parser.add_argument("--total-requests", type=int, default=None, help="Target total requests per test scenario (requests per client is computed as total_requests // concurrency)")
+    parser.add_argument("--target-url", default=None, help="Optional existing server URL (e.g. http://127.0.0.1:8000). If omitted, an embedded server is started.")
+    parser.add_argument("--json-out", default=None, help="Optional path to write raw JSON benchmark results")
+    parser.add_argument("--quick", action="store_true", help="Run a quick formula worker scaling benchmark (workers 1, 2, 4; clients 2x workers; 10 reqs/client)")
+    parser.add_argument("--stress", action="store_true", help="Run 32-threads hammering 2-workers stress and invariant suite")
+    parser.add_argument("--chaos", default=None, help="Comma-separated chaos injection modes (default: hangs,crashes for stress; pass 'none' to disable)")
+    parser.add_argument("--reset-interval", type=int, default=7, help="Session reset frequency: resets shared session every N requests (default: 7)")
+    parser.add_argument("--wire", default="peel", help="Wire format to benchmark: 'peel', 'multipart', or 'both' (default: peel)")
+    parser.add_argument("--recycle-tasks", type=int, default=None, help="Worker process recycling frequency: terminates and respawns worker every N tasks (default: 25 for stress, disabled for bench)")
 
     args = parser.parse_args(argv)
 
@@ -1317,16 +996,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Chaos:          {chaos_modes or 'none'}")
         print("=" * 80)
 
-        stress_result = run_stress_suite(
-            workers=worker_count,
-            concurrency=concurrency,
-            requests_per_worker=reqs,
-            reset_interval=args.reset_interval,
-            recycle_tasks=recycle_tasks,
-            target_url=args.target_url,
-            chaos=chaos_modes,
-            progress_callback=lambda msg: print(f"  [+] {msg}"),
-        )
+        stress_result = run_stress_suite(workers=worker_count, concurrency=concurrency, requests_per_worker=reqs, reset_interval=args.reset_interval, recycle_tasks=recycle_tasks, target_url=args.target_url, chaos=chaos_modes, progress_callback=lambda msg: print(f"  [+] {msg}"))
         print("\n" + format_stress_results(stress_result))
         return 0 if stress_result.invariants_passed else 1
 
@@ -1367,17 +1037,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Requests/w:  {reqs} (Total requests per scenario: {[c * reqs for c in shown_c]})")
     print("=" * 80)
 
-    results = run_benchmarks(
-        workloads=workloads,
-        concurrencies=concurrencies,
-        requests_per_worker=reqs,
-        total_requests=args.total_requests,
-        worker_counts=worker_counts,
-        recycle_tasks=args.recycle_tasks,
-        target_url=args.target_url,
-        wires=wires,
-        progress_callback=lambda msg: print(f"  [+] {msg}"),
-    )
+    results = run_benchmarks(workloads=workloads, concurrencies=concurrencies, requests_per_worker=reqs, total_requests=args.total_requests, worker_counts=worker_counts, recycle_tasks=args.recycle_tasks, target_url=args.target_url, wires=wires, progress_callback=lambda msg: print(f"  [+] {msg}"))
 
     print("\nBenchmark Results:")
     table = format_results_table(results)

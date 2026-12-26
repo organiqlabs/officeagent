@@ -19,23 +19,10 @@ from typing import Any, Callable, NamedTuple
 
 from plugin.framework.constants import TESSERACT_PROGRAMS, WORKER_POOL_DIAGNOSTICS
 from plugin.framework.i18n import N_, _
-from plugin.scripting.config_limits import (
-    SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC,
-    VECTOR_SEARCH_PROBE_TIMEOUT_SEC,
-    VISION_PROBE_TIMEOUT_SEC,
-)
+from plugin.scripting.config_limits import SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC, VECTOR_SEARCH_PROBE_TIMEOUT_SEC, VISION_PROBE_TIMEOUT_SEC
 from plugin.framework.subprocess_env import get_subprocess_creationflags, scrub_subprocess_env
 from plugin.scripting.sandbox import resolve_libreoffice_python, resolve_venv_python, wrap_command_for_sandbox
-from plugin.vision.vision_common import (
-    DEFAULT_OCR_BACKEND,
-    DOCLING_MIN_VERSION,
-    DOCLING_REQUIREMENT,
-    OCR_BACKENDS,
-    docling_too_old,
-    merge_vision_params,
-    ocr_module_package,
-    resolve_ocr_backend,
-)
+from plugin.vision.vision_common import DEFAULT_OCR_BACKEND, DOCLING_MIN_VERSION, DOCLING_REQUIREMENT, OCR_BACKENDS, docling_too_old, merge_vision_params, ocr_module_package, resolve_ocr_backend
 
 log = logging.getLogger(__name__)
 
@@ -49,14 +36,7 @@ _NEMOTRON_RUNTIME_ERROR_KEY = "nemotron_ocr_runtime_error"  # probe key: Docling
 _VISION_PACKAGE_KEYS = ("docling", *_OCR_ENGINE_KEYS, "css_inline", "paddleocr", "ultralytics", "skimage")
 # Always optional in Test output unless the configured engine needs it.
 _VISION_OPTIONAL_KEYS = ("paddleocr", "paddle", "ultralytics", "skimage")
-_AUDIO_PACKAGE_KEYS = (
-    "sounddevice",
-    "input_device",
-    "kokoro_onnx",
-    "soundfile",
-    "piper",
-    "faster_whisper",
-)
+_AUDIO_PACKAGE_KEYS = ("sounddevice", "input_device", "kokoro_onnx", "soundfile", "piper", "faster_whisper")
 # sounddevice is required for Record. Local TTS and local Whisper are optional
 # and each missing set gets its own install line.
 _TTS_OPTIONAL_KEYS = ("kokoro_onnx", "soundfile", "piper")
@@ -64,9 +44,7 @@ _AUDIO_OPTIONAL_KEYS = _TTS_OPTIONAL_KEYS + ("faster_whisper",)
 # Kokoro multilingual extras match plugin/audio/kokoro_g2p.py KOKORO_PIP_INSTALL.
 # Fallback handles standalone LibrePy builds where plugin.audio is excluded.
 # TTS install text is resolved lazily so LibrePy can import venv_diagnostics without pulling plugin.audio at module load.
-_DEFAULT_TTS_INSTALL_CMD = (
-    "uv pip install kokoro-onnx soundfile piper-tts 'misaki[ja,zh]' phonemizer-fork espeakng-loader"
-)
+_DEFAULT_TTS_INSTALL_CMD = "uv pip install kokoro-onnx soundfile piper-tts 'misaki[ja,zh]' phonemizer-fork espeakng-loader"
 
 
 def _get_tts_install_cmd() -> str:
@@ -95,10 +73,7 @@ def _get_whisper_install_cmd() -> str:
 
 def _audio_linux_portaudio_hint() -> str:
     # Generic PortAudio hint because package names differ by distro; gettext runs at call time when init_i18n is ready.
-    return _(
-        "On Linux also install the system PortAudio package from your distribution "
-        "(sounddevice needs it; the package name differs)."
-    )
+    return _("On Linux also install the system PortAudio package from your distribution (sounddevice needs it; the package name differs).")
 
 
 # Hardware / non-PyPI probe keys must not appear in the copy-paste install footer.
@@ -141,18 +116,10 @@ def _import_try_block(key: str, module: str, *, name: str = "", report_broken: b
     """One child try/except for one import. Source is plain Python (no f-string, walrus, or match)."""
     stmt = f"from {module} import {name}" if name else f"import {module}"
     top = module.partition(".")[0]
-    lines = [
-        "try:",
-        f"    {stmt}",
-        f'    out["{key}"] = "present"',
-        "except BaseException as exc:" if report_broken else "except BaseException:",
-        f'    out["{key}"] = None',
-    ]
+    lines = ["try:", f"    {stmt}", f'    out["{key}"] = "present"', "except BaseException as exc:" if report_broken else "except BaseException:", f'    out["{key}"] = None']
     if report_broken:
         lines.append(f"    if not (isinstance(exc, ModuleNotFoundError) and exc.name == {top!r}):")
-        lines.append(
-            f'        out["{key}{_BROKEN_SUFFIX}"] = (" ".join(str(exc).split()) or type(exc).__name__)[:200]'
-        )
+        lines.append(f'        out["{key}{_BROKEN_SUFFIX}"] = (" ".join(str(exc).split()) or type(exc).__name__)[:200]')
     return "\n".join(lines) + "\n"
 
 
@@ -165,12 +132,7 @@ def _import_probe_script(*chunks: str) -> str:
     body = "".join(chunks)
     if body and not body.endswith("\n"):
         body += "\n"
-    return (
-        "import json\n"
-        "out = {}\n"
-        + body
-        + f"print({_PROBE_JSON_PREFIX!r} + json.dumps(out))\n"
-    )
+    return "import json\nout = {}\n" + body + f"print({_PROBE_JSON_PREFIX!r} + json.dumps(out))\n"
 
 
 _SOUNDDEVICE_PROBE_BODY = """\
@@ -192,19 +154,11 @@ else:
         out["input_device"] = None
 """
 
-_AUDIO_PROBE_SCRIPT = _import_probe_script(
-    _SOUNDDEVICE_PROBE_BODY,
-    _import_try_block("kokoro_onnx", "kokoro_onnx"),
-    _import_try_block("soundfile", "soundfile"),
-    _import_try_block("piper", "piper"),
-    _import_try_block("faster_whisper", "faster_whisper"),
-)
+_AUDIO_PROBE_SCRIPT = _import_probe_script(_SOUNDDEVICE_PROBE_BODY, _import_try_block("kokoro_onnx", "kokoro_onnx"), _import_try_block("soundfile", "soundfile"), _import_try_block("piper", "piper"), _import_try_block("faster_whisper", "faster_whisper"))
 
 _NLP_PACKAGE_KEYS = ("spacy", "textdescriptives", "transformers", "language_tool_python")
 _NLP_OPTIONAL_KEYS = ("language_tool_python",)
-_NLP_PROBE_SCRIPT = _import_probe_script(
-    *(_import_try_block(name, name) for name in _NLP_PACKAGE_KEYS)
-)
+_NLP_PROBE_SCRIPT = _import_probe_script(*(_import_try_block(name, name) for name in _NLP_PACKAGE_KEYS))
 
 # docling then docling-slim matches _check_docling_version; Tesseract reads version from stdout then stderr
 # and languages after the first header line, matching Docling's tesseract_ocr_cli_model.py.
@@ -248,10 +202,7 @@ if out.get("nemotron_ocr") == "present":
 # Docling runs first so it loads torch before the engine imports; engine blocks come from OCR_BACKENDS.
 _VISION_PROBE_SCRIPT = _import_probe_script(
     _import_try_block("docling", "docling.document_converter", report_broken=True),
-    *(
-        _import_try_block(key, entry.partition(":")[0], name=entry.partition(":")[2], report_broken=True)
-        for key, entry in _OCR_ENGINE_ENTRIES.items()
-    ),
+    *(_import_try_block(key, entry.partition(":")[0], name=entry.partition(":")[2], report_broken=True) for key, entry in _OCR_ENGINE_ENTRIES.items()),
     _import_try_block("css_inline", "css_inline", report_broken=True),
     _import_try_block("paddleocr", "paddleocr", report_broken=True),
     _import_try_block("ultralytics", "ultralytics", report_broken=True),
@@ -260,26 +211,9 @@ _VISION_PROBE_SCRIPT = _import_probe_script(
 )
 
 # Vector Search stack: probed outside the AST sandbox (WriterAgent embeddings only).
-_VECTOR_SEARCH_PACKAGE_KEYS = (
-    "envwrap",
-    "sentence_transformers",
-    "sqlite_vec",
-    "zvec",
-    "langgraph",
-    "langchain_core",
-    "langchain_text_splitters",
-    "icu4py",
-    "odfpy",
-    "pandas",
-    "openpyxl",
-    "xlrd",
-    "python_docx",
-    "langdetect",
-)
+_VECTOR_SEARCH_PACKAGE_KEYS = ("envwrap", "sentence_transformers", "sqlite_vec", "zvec", "langgraph", "langchain_core", "langchain_text_splitters", "icu4py", "odfpy", "pandas", "openpyxl", "xlrd", "python_docx", "langdetect")
 _VECTOR_SEARCH_MODULES = {"odfpy": "odf", "python_docx": "docx"}
-_VECTOR_SEARCH_PROBE_SCRIPT = _import_probe_script(
-    *(_import_try_block(k, _VECTOR_SEARCH_MODULES.get(k, k)) for k in _VECTOR_SEARCH_PACKAGE_KEYS)
-)
+_VECTOR_SEARCH_PROBE_SCRIPT = _import_probe_script(*(_import_try_block(k, _VECTOR_SEARCH_MODULES.get(k, k)) for k in _VECTOR_SEARCH_PACKAGE_KEYS))
 
 
 def _parse_probe_stdout(stdout: str) -> dict[str, Any] | None:
@@ -294,7 +228,7 @@ def _parse_probe_stdout(stdout: str) -> dict[str, Any] | None:
         idx = line.find(prefix)
         if idx < 0:
             continue
-        payload = line[idx + len(prefix):].strip()
+        payload = line[idx + len(prefix) :].strip()
         try:
             parsed = json.loads(payload)
         except json.JSONDecodeError:
@@ -304,15 +238,7 @@ def _parse_probe_stdout(stdout: str) -> dict[str, Any] | None:
     return found
 
 
-def _run_json_probe(
-    python_exe: str,
-    script: str,
-    timeout: float,
-    *,
-    timeout_hint: str,
-    fail_hint: str,
-    log_label: str,
-) -> tuple[dict[str, Any], str | None]:
+def _run_json_probe(python_exe: str, script: str, timeout: float, *, timeout_hint: str, fail_hint: str, log_label: str) -> tuple[dict[str, Any], str | None]:
     """Run a one-shot ``python -c`` JSON probe outside the warm worker."""
     scrubbed_env = scrub_subprocess_env(dict(os.environ))
     # Child stdout is UTF-8: scrub_subprocess_env sets PYTHONIOENCODING=utf-8
@@ -324,15 +250,7 @@ def _run_json_probe(
     # uses. flatpak-spawn does not forward Popen env.
     try:
         # One-shot probe: kill the host child on timeout, unlike the warm venv worker.
-        proc = subprocess.run(
-            wrap_command_for_sandbox([python_exe, "-c", script], env=scrubbed_env, watch_bus=True),
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            env=scrubbed_env,
-            **get_subprocess_creationflags(),
-        )
+        proc = subprocess.run(wrap_command_for_sandbox([python_exe, "-c", script], env=scrubbed_env, watch_bus=True), capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=scrubbed_env, **get_subprocess_creationflags())
     except subprocess.TimeoutExpired:
         return {}, timeout_hint
     except OSError as exc:
@@ -354,16 +272,12 @@ def _run_json_probe(
 # Editor GUI stacks. Probed in a one-shot subprocess so Qt/WebEngine never
 # land in the warm worker that later runs =PY() and Run Python Script.
 _UI_PACKAGE_KEYS = ("webview", "rocher", "jedi", "PyQt6", "PyQt6.QtWebEngineWidgets", "qtpy")
-_UI_PROBE_SCRIPT = _import_probe_script(
-    *(_import_try_block(name, name) for name in _UI_PACKAGE_KEYS)
-)
+_UI_PROBE_SCRIPT = _import_probe_script(*(_import_try_block(name, name) for name in _UI_PACKAGE_KEYS))
 
 # Not a _package_probe_script target: duckdb is off the venv AST allowlist.
 # A sandbox import raises InterpreterError, which is not ImportError, so the
 # worker probe would fail the package instead of reporting it missing.
-_DUCKDB_PROBE_SCRIPT = _import_probe_script(
-    _import_try_block("duckdb", "duckdb"),
-)
+_DUCKDB_PROBE_SCRIPT = _import_probe_script(_import_try_block("duckdb", "duckdb"))
 
 
 class _JsonProbeSpec(NamedTuple):
@@ -376,74 +290,34 @@ class _JsonProbeSpec(NamedTuple):
 
 
 _JSON_PROBE_SPECS: dict[str, _JsonProbeSpec] = {
-    "audio": _JsonProbeSpec(
-        script=_AUDIO_PROBE_SCRIPT,
-        timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC,
-        log_label="Audio",
-        timeout_msgid=N_("Audio probe timed out (sounddevice import failed or hung)."),
-        fail_msgid=N_("Audio probe failed (see writeragent_debug.log)."),
-        keys=_AUDIO_PACKAGE_KEYS,
-    ),
-    "ui": _JsonProbeSpec(
-        script=_UI_PROBE_SCRIPT,
-        timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC,
-        log_label="UI",
-        timeout_msgid=N_("UI / Editor probe timed out."),
-        fail_msgid=N_("UI / Editor probe failed (see writeragent_debug.log)."),
-        keys=_UI_PACKAGE_KEYS,
-    ),
+    "audio": _JsonProbeSpec(script=_AUDIO_PROBE_SCRIPT, timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC, log_label="Audio", timeout_msgid=N_("Audio probe timed out (sounddevice import failed or hung)."), fail_msgid=N_("Audio probe failed (see writeragent_debug.log)."), keys=_AUDIO_PACKAGE_KEYS),
+    "ui": _JsonProbeSpec(script=_UI_PROBE_SCRIPT, timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC, log_label="UI", timeout_msgid=N_("UI / Editor probe timed out."), fail_msgid=N_("UI / Editor probe failed (see writeragent_debug.log)."), keys=_UI_PACKAGE_KEYS),
     "nlp": _JsonProbeSpec(
         script=_NLP_PROBE_SCRIPT,
         timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC,
         log_label="Text/NLP",
-        timeout_msgid=N_(
-            "Text/NLP probe timed out (spaCy or transformers cold import can take 10–30s on first check)."
-        ),
+        timeout_msgid=N_("Text/NLP probe timed out (spaCy or transformers cold import can take 10–30s on first check)."),
         fail_msgid=N_("Text/NLP probe failed (see writeragent_debug.log)."),
         keys=_NLP_PACKAGE_KEYS,
     ),
     "vision": _JsonProbeSpec(
-        script=_VISION_PROBE_SCRIPT,
-        timeout_sec=VISION_PROBE_TIMEOUT_SEC,
-        log_label="Vision",
-        timeout_msgid=N_("Vision probe timed out (Docling import can take 10–30s on first check)."),
-        fail_msgid=N_("Vision probe failed (see writeragent_debug.log)."),
-        keys=_VISION_PACKAGE_KEYS,
+        script=_VISION_PROBE_SCRIPT, timeout_sec=VISION_PROBE_TIMEOUT_SEC, log_label="Vision", timeout_msgid=N_("Vision probe timed out (Docling import can take 10–30s on first check)."), fail_msgid=N_("Vision probe failed (see writeragent_debug.log)."), keys=_VISION_PACKAGE_KEYS
     ),
     "vector_search": _JsonProbeSpec(
         script=_VECTOR_SEARCH_PROBE_SCRIPT,
         timeout_sec=VECTOR_SEARCH_PROBE_TIMEOUT_SEC,
         log_label="Vector Search",
-        timeout_msgid=N_(
-            "Vector Search probe timed out (sentence-transformers import can take 10–30s on first check)."
-        ),
+        timeout_msgid=N_("Vector Search probe timed out (sentence-transformers import can take 10–30s on first check)."),
         fail_msgid=N_("Vector Search probe failed (see writeragent_debug.log)."),
         keys=_VECTOR_SEARCH_PACKAGE_KEYS,
     ),
-    "duckdb": _JsonProbeSpec(
-        script=_DUCKDB_PROBE_SCRIPT,
-        timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC,
-        log_label="DuckDB",
-        timeout_msgid=N_("DuckDB probe timed out."),
-        fail_msgid=N_("DuckDB probe failed (see writeragent_debug.log)."),
-        keys=("duckdb",),
-    ),
+    "duckdb": _JsonProbeSpec(script=_DUCKDB_PROBE_SCRIPT, timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC, log_label="DuckDB", timeout_msgid=N_("DuckDB probe timed out."), fail_msgid=N_("DuckDB probe failed (see writeragent_debug.log)."), keys=("duckdb",)),
 }
 
 
-def _run_named_json_probe(
-    python_exe: str,
-    name: str,
-) -> tuple[dict[str, Any], str | None]:
+def _run_named_json_probe(python_exe: str, name: str) -> tuple[dict[str, Any], str | None]:
     spec = _JSON_PROBE_SPECS[name]
-    return _run_json_probe(
-        python_exe,
-        spec.script,
-        spec.timeout_sec,
-        timeout_hint=_(spec.timeout_msgid),
-        fail_hint=_(spec.fail_msgid),
-        log_label=spec.log_label,
-    )
+    return _run_json_probe(python_exe, spec.script, spec.timeout_sec, timeout_hint=_(spec.timeout_msgid), fail_hint=_(spec.fail_msgid), log_label=spec.log_label)
 
 
 class _SandboxGroupSpec(NamedTuple):
@@ -463,9 +337,7 @@ _SANDBOX_SELF_CHECK_GROUPS: tuple[_SandboxGroupSpec, ...] = (
     _SandboxGroupSpec(N_("Data Engineering Libraries"), "data_eng", ("pint",)),
 )
 
-_ALLOWED_PROBE_MODULES = frozenset(
-    pkg for spec in _SANDBOX_SELF_CHECK_GROUPS for pkg in spec.packages if not spec.external
-)
+_ALLOWED_PROBE_MODULES = frozenset(pkg for spec in _SANDBOX_SELF_CHECK_GROUPS for pkg in spec.packages if not spec.external)
 
 _VERSION_PROBE_SCRIPT = """
 import platform
@@ -526,9 +398,7 @@ def _vision_ocr_stack_ready(probe: dict[str, Any], backend: str) -> bool:
     if probe.get("docling") == "present":
         ocr_ready = _docling_ocr_ready(probe, backend)
     else:
-        ocr_ready = (
-            probe.get("paddleocr") == "present" and probe.get("paddle") == "present"
-        )
+        ocr_ready = probe.get("paddleocr") == "present" and probe.get("paddle") == "present"
     return ocr_ready and probe.get("css_inline") == "present"
 
 
@@ -539,12 +409,7 @@ def _probe_key_to_pip(key: str) -> str | None:
     return _PROBE_KEY_TO_PIP.get(key, key)
 
 
-def _format_group_lines(
-    title: str,
-    keys: tuple[str, ...] | list[str],
-    packages: dict[str, Any],
-    optional_keys: tuple[str, ...] | list[str] = (),
-) -> list[str]:
+def _format_group_lines(title: str, keys: tuple[str, ...] | list[str], packages: dict[str, Any], optional_keys: tuple[str, ...] | list[str] = ()) -> list[str]:
     found: list[str] = []
     missing: list[str] = []
     optional_missing: list[str] = []
@@ -569,21 +434,12 @@ def _format_group_lines(
     return lines
 
 
-def _format_vision_group_lines(
-    title: str,
-    keys: tuple[str, ...] | list[str],
-    packages: dict[str, Any],
-    backend: str,
-) -> list[str]:
+def _format_vision_group_lines(title: str, keys: tuple[str, ...] | list[str], packages: dict[str, Any], backend: str) -> list[str]:
     """Present/OCR-ready/Optional formatting — paddle/ultralytics/skimage are never required Missing unless the configured engine needs it."""
     present = [key for key in keys if packages.get(key) == "present"]
     lines: list[str] = [f"\n{title}: {', '.join(present)}" if present else f"\n{title}:"]
     primary_keys = _vision_primary_keys(backend)
-    optional_missing = [
-        key
-        for key in _VISION_OPTIONAL_KEYS
-        if packages.get(key) != "present" and f"{key}{_BROKEN_SUFFIX}" not in packages
-    ]
+    optional_missing = [key for key in _VISION_OPTIONAL_KEYS if packages.get(key) != "present" and f"{key}{_BROKEN_SUFFIX}" not in packages]
     if _vision_ocr_stack_ready(packages, backend):
         docling_ready = _docling_ocr_ready(packages, backend)
         engine = "Docling" if docling_ready else "Paddle"
@@ -645,17 +501,10 @@ class GroupResult:
             if not _vision_ocr_stack_ready(packages, self.ocr_backend):
                 return [k for k in _vision_primary_keys(self.ocr_backend) if packages.get(k) != "present"]
             return []
-        effective_keys = [
-            k for k in self.packages if k not in self.optional_keys and k not in _NON_PIP_PROBE_KEYS
-        ]
+        effective_keys = [k for k in self.packages if k not in self.optional_keys and k not in _NON_PIP_PROBE_KEYS]
         return [k for k in effective_keys if packages.get(k) != "present"]
 
-    def render_lines(
-        self,
-        packages: dict[str, Any],
-        *,
-        include_install_footer: bool = False,
-    ) -> list[str]:
+    def render_lines(self, packages: dict[str, Any], *, include_install_footer: bool = False) -> list[str]:
         lines: list[str] = []
         if self.key == "vision":
             lines.extend(_format_vision_group_lines(self.title, self.packages, packages, self.ocr_backend))
@@ -663,14 +512,7 @@ class GroupResult:
                 lines.append(f"  {self.failure}")
             return lines
 
-        lines.extend(
-            _format_group_lines(
-                self.title,
-                self.packages,
-                packages,
-                optional_keys=self.optional_keys,
-            )
-        )
+        lines.extend(_format_group_lines(self.title, self.packages, packages, optional_keys=self.optional_keys))
         if self.failure:
             lines.append(f"  {self.failure}")
         elif self.key == "audio":
@@ -703,16 +545,9 @@ def _format_install_footer(missing_probe_keys: list[str]) -> list[str]:
         return []
 
     pkg_args = " ".join(pip_names)
-    lines = [
-        "",
-        _("To install remaining packages:"),
-        f"uv pip install {pkg_args}",
-        f"pip install {pkg_args}",
-    ]
+    lines = ["", _("To install remaining packages:"), f"uv pip install {pkg_args}", f"pip install {pkg_args}"]
     # NLP often needs the PyTorch CPU index + a spaCy model after the main packages.
-    nlp_need_extras = any(
-        key in missing_probe_keys for key in ("spacy", "textdescriptives", "transformers")
-    )
+    nlp_need_extras = any(key in missing_probe_keys for key in ("spacy", "textdescriptives", "transformers"))
     if nlp_need_extras:
         lines.append("uv pip install torch --index-url https://download.pytorch.org/whl/cpu")
         lines.append("pip install torch --index-url https://download.pytorch.org/whl/cpu")
@@ -748,9 +583,7 @@ class ProbeReport:
         header = f"Python {self.version} ({self.arch})" if self.arch else f"Python {self.version}"
         first_line = f"{header} responds OK."
         if self.extra_lines_after_header:
-            extras = " ".join(
-                line.strip() for line in self.extra_lines_after_header if line.strip()
-            )
+            extras = " ".join(line.strip() for line in self.extra_lines_after_header if line.strip())
             if extras:
                 first_line = f"{first_line} {extras}"
         msg_lines = [first_line]
@@ -766,14 +599,7 @@ class ProbeReport:
         return "\n".join(msg_lines)
 
 
-def _attach_external_probes(
-    python_exe: str,
-    report: ProbeReport,
-    group: str,
-    title: str,
-    *,
-    optional_keys: tuple[str, ...] = (),
-) -> GroupResult:
+def _attach_external_probes(python_exe: str, report: ProbeReport, group: str, title: str, *, optional_keys: tuple[str, ...] = ()) -> GroupResult:
     """Audio, UI, NLP, vision, vector search, or duckdb probe. Not the warm =PY() worker."""
     spec = _JSON_PROBE_SPECS[group]
     probes, failure = _run_named_json_probe(python_exe, group)
@@ -781,32 +607,15 @@ def _attach_external_probes(
         version = probes.get("docling_version")
         if group == "vision" and version and docling_too_old(version):
             probes["docling"] = None
-            probes["docling" + _BROKEN_SUFFIX] = _("version {0} is older than the required {1}").format(
-                version, "%d.%d" % DOCLING_MIN_VERSION
-            )
+            probes["docling" + _BROKEN_SUFFIX] = _("version {0} is older than the required {1}").format(version, "%d.%d" % DOCLING_MIN_VERSION)
         report.packages.update(probes)
     ocr_backend = resolve_ocr_backend(merge_vision_params()) if group == "vision" else DEFAULT_OCR_BACKEND
-    result = GroupResult(
-        key=group,
-        title=title,
-        packages=spec.keys,
-        optional_keys=optional_keys,
-        failure=failure,
-        ocr_backend=ocr_backend,
-    )
+    result = GroupResult(key=group, title=title, packages=spec.keys, optional_keys=optional_keys, failure=failure, ocr_backend=ocr_backend)
     report.groups.append(result)
     return result
 
 
-def run_venv_self_check_with_progress(
-    python_exe: str,
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None] | None = None,
-    extra_lines_after_header: tuple[str, ...] | None = None,
-    *,
-    include_vector_search: bool = True,
-    include_audio: bool = True,
-) -> tuple[bool, str]:
+def run_venv_self_check_with_progress(python_exe: str, on_display: Callable[[str], None], on_status: Callable[[str], None] | None = None, extra_lines_after_header: tuple[str, ...] | None = None, *, include_vector_search: bool = True, include_audio: bool = True) -> tuple[bool, str]:
     """Probe *python_exe* and refresh the grouped Present/Missing view through *on_display*.
 
     The version line and allowlisted scientific packages run in the diagnostics
@@ -825,16 +634,10 @@ def run_venv_self_check_with_progress(
     report_status = on_status if on_status is not None else lambda text: None
 
     report_status(_("Starting Python worker..."))
-    manager = PythonWorkerManager.get(
-        python_exe,
-        scrub_subprocess_env(dict(os.environ)),
-        pool=WORKER_POOL_DIAGNOSTICS,
-    )
+    manager = PythonWorkerManager.get(python_exe, scrub_subprocess_env(dict(os.environ)), pool=WORKER_POOL_DIAGNOSTICS)
 
     report_status(_("Reading Python version..."))
-    response = manager.execute(
-        ExecRequest(code=_VERSION_PROBE_SCRIPT, timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC)
-    )
+    response = manager.execute(ExecRequest(code=_VERSION_PROBE_SCRIPT, timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC))
 
     if response.get("status") != "ok":
         msg = str(response.get("message", "Unknown error"))
@@ -853,21 +656,11 @@ def run_venv_self_check_with_progress(
         on_display(msg)
         return False, msg
 
-    report = ProbeReport(
-        version=version_data.get("v", "unknown"),
-        arch=version_data.get("arch", ""),
-        extra_lines_after_header=extra_lines_after_header,
-    )
+    report = ProbeReport(version=version_data.get("v", "unknown"), arch=version_data.get("arch", ""), extra_lines_after_header=extra_lines_after_header)
 
     if include_audio:
         report_status(_("Audio & Speech: checking sounddevice, TTS, and local Whisper..."))
-        _attach_external_probes(
-            python_exe,
-            report,
-            "audio",
-            _("Audio Recording & Speech"),
-            optional_keys=_AUDIO_OPTIONAL_KEYS,
-        )
+        _attach_external_probes(python_exe, report, "audio", _("Audio Recording & Speech"), optional_keys=_AUDIO_OPTIONAL_KEYS)
         on_display(report.render())
 
     for group_spec in _SANDBOX_SELF_CHECK_GROUPS:
@@ -879,11 +672,7 @@ def run_venv_self_check_with_progress(
             on_display(report.render())
             continue
 
-        group_result = GroupResult(
-            key=group_spec.key,
-            title=title,
-            packages=(),
-        )
+        group_result = GroupResult(key=group_spec.key, title=title, packages=())
         report.groups.append(group_result)
 
         checked: list[str] = []
@@ -891,9 +680,7 @@ def run_venv_self_check_with_progress(
             report_status(f"{title}: {pkg}")
             # sympy and matplotlib are listed in more than one group.
             if pkg not in report.packages:
-                pkg_resp = manager.execute(
-                    ExecRequest(code=_package_probe_script(pkg), timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC)
-                )
+                pkg_resp = manager.execute(ExecRequest(code=_package_probe_script(pkg), timeout_sec=SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC))
                 if pkg_resp.get("status") != "ok":
                     msg = str(pkg_resp.get("message", "Unknown error"))
                     log.warning("Package probe failed for %s: %s", pkg, msg)
@@ -916,33 +703,16 @@ def run_venv_self_check_with_progress(
             on_display(report.render())
 
     report_status(_("Text / NLP Libraries: loading (first run may take a while)..."))
-    _attach_external_probes(
-        python_exe,
-        report,
-        "nlp",
-        _("Text / NLP Libraries"),
-        optional_keys=_NLP_OPTIONAL_KEYS,
-    )
+    _attach_external_probes(python_exe, report, "nlp", _("Text / NLP Libraries"), optional_keys=_NLP_OPTIONAL_KEYS)
     on_display(report.render())
 
     report_status(_("Vision Libraries: loading (first run may take a while)..."))
-    _attach_external_probes(
-        python_exe,
-        report,
-        "vision",
-        _("Vision Libraries"),
-        optional_keys=_VISION_OPTIONAL_KEYS,
-    )
+    _attach_external_probes(python_exe, report, "vision", _("Vision Libraries"), optional_keys=_VISION_OPTIONAL_KEYS)
     on_display(report.render())
 
     if include_vector_search:
         report_status(_("Vector Search Libraries: loading (first run may take a while)..."))
-        _attach_external_probes(
-            python_exe,
-            report,
-            "vector_search",
-            _("Vector Search Libraries"),
-        )
+        _attach_external_probes(python_exe, report, "vector_search", _("Vector Search Libraries"))
         on_display(report.render())
 
     final_msg = report.render(include_install_footer=True)
@@ -950,15 +720,7 @@ def run_venv_self_check_with_progress(
     return True, final_msg
 
 
-def probe_venv_path_with_progress(
-    venv_dir: str,
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None] | None = None,
-    extra_lines_after_header: tuple[str, ...] | None = None,
-    *,
-    include_vector_search: bool = True,
-    include_audio: bool = True,
-) -> tuple[bool, str]:
+def probe_venv_path_with_progress(venv_dir: str, on_display: Callable[[str], None], on_status: Callable[[str], None] | None = None, extra_lines_after_header: tuple[str, ...] | None = None, *, include_vector_search: bool = True, include_audio: bool = True) -> tuple[bool, str]:
     """Resolve *venv_dir* and run a self-check, refreshing the grouped Present/Missing view."""
     report_status = on_status if on_status is not None else lambda text: None
 
@@ -978,25 +740,14 @@ def probe_venv_path_with_progress(
             if os.path.isfile(expanded):
                 msg = _("Not a Python executable: {0}").format(expanded)
             elif os.path.isdir(expanded):
-                msg = _(
-                    "No python found. Use the venv root (folder containing bin/ or Scripts/), "
-                    "the bin/ or Scripts/ folder, env-root python.exe (conda/pyenv-win), "
-                    "or the full path to the interpreter."
-                )
+                msg = _("No python found. Use the venv root (folder containing bin/ or Scripts/), the bin/ or Scripts/ folder, env-root python.exe (conda/pyenv-win), or the full path to the interpreter.")
             else:
                 msg = _("Path not found: {0}").format(expanded)
             on_display(msg)
             return False, msg
         report_status(f"{_('Using')} {exe}")
 
-    ok, msg = run_venv_self_check_with_progress(
-        exe,
-        on_display,
-        on_status=on_status,
-        extra_lines_after_header=extra_lines_after_header,
-        include_vector_search=include_vector_search,
-        include_audio=include_audio,
-    )
+    ok, msg = run_venv_self_check_with_progress(exe, on_display, on_status=on_status, extra_lines_after_header=extra_lines_after_header, include_vector_search=include_vector_search, include_audio=include_audio)
     if not stripped and ok:
         return True, f"LibreOffice process Python ({exe}) responds OK."
     return ok, msg

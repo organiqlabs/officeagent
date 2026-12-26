@@ -47,24 +47,9 @@ def test_corpus_schema_fts_and_vec_round_trip(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, dim=4, with_fts=True, with_vec=True, model="test-model")
-        chunk = {
-            "doc_url": "file:///a.odt",
-            "para_index": 0,
-            "char_start": 0,
-            "char_end": 11,
-            "content_hash": "abc",
-            "text": "hello world",
-            "file_mtime": 1.0,
-        }
+        chunk = {"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 11, "content_hash": "abc", "text": "hello world", "file_mtime": 1.0}
         vector = [1.0, 0.0, 0.0, 0.0]
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn,
-            chunk,
-            vector,
-            model="test-model",
-            with_fts=True,
-            with_vec=True,
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, chunk, vector, model="test-model", with_fts=True, with_vec=True)
         conn.commit()
         assert embeddings_sqlite.corpus_chunk_count(conn) == 1
         hits = embeddings_sqlite.vec0_search(conn, vector, k=1, model="test-model")
@@ -79,11 +64,7 @@ def test_insert_paragraph_rows_for_fts_only(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, with_fts=True, with_vec=False)
-        count = embeddings_sqlite.insert_paragraph_rows(
-            conn,
-            [{"text": "budget figures", "doc_url": "file:///b.odt", "para_index": 2, "content_hash": "h1"}],
-            with_fts=True,
-        )
+        count = embeddings_sqlite.insert_paragraph_rows(conn, [{"text": "budget figures", "doc_url": "file:///b.odt", "para_index": 2, "content_hash": "h1"}], with_fts=True)
         assert count == 1
         assert embeddings_sqlite.corpus_chunk_count(conn) == 1
     finally:
@@ -95,11 +76,7 @@ def test_rebuild_fts_corpus_index_enables_search(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, with_fts=True, with_vec=False)
-        embeddings_sqlite.insert_paragraph_rows(
-            conn,
-            [{"text": "web search tools", "doc_url": "file:///part2.odt", "para_index": 0, "content_hash": "h1"}],
-            with_fts=True,
-        )
+        embeddings_sqlite.insert_paragraph_rows(conn, [{"text": "web search tools", "doc_url": "file:///part2.odt", "para_index": 0, "content_hash": "h1"}], with_fts=True)
         before = embeddings_sqlite.fts_corpus_search(conn, "web search", k=1, near_slop=10)
         embeddings_sqlite.rebuild_fts_corpus_index(conn)
         after = embeddings_sqlite.fts_corpus_search(conn, "web search", k=1, near_slop=10)
@@ -119,25 +96,13 @@ def test_multi_model_schema_isolation(tmp_path):
         embeddings_sqlite.ensure_schema(conn, dim=4, with_fts=False, with_vec=True, model="model-A")
         embeddings_sqlite.ensure_schema(conn, dim=8, with_fts=False, with_vec=True, model="model-B")
 
-        chunk = {
-            "doc_url": "file:///doc.odt",
-            "para_index": 0,
-            "char_start": 0,
-            "char_end": 5,
-            "content_hash": "hash1",
-            "text": "hello",
-            "file_mtime": 1.0,
-        }
+        chunk = {"doc_url": "file:///doc.odt", "para_index": 0, "char_start": 0, "char_end": 5, "content_hash": "hash1", "text": "hello", "file_mtime": 1.0}
 
         # Upsert model A vector
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn, chunk, [1.0, 0.0, 0.0, 0.0], model="model-A", with_fts=False, with_vec=True
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, chunk, [1.0, 0.0, 0.0, 0.0], model="model-A", with_fts=False, with_vec=True)
 
         # Upsert model B vector (different dimension)
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn, chunk, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], model="model-B", with_fts=False, with_vec=True
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, chunk, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], model="model-B", with_fts=False, with_vec=True)
 
         conn.commit()
 
@@ -180,10 +145,7 @@ def test_legacy_vec_chunks_migration(tmp_path):
         conn.close()
 
 
-@pytest.mark.skipif(
-    not hasattr(__import__("sqlite3").Connection, "enable_load_extension"),
-    reason="stdlib sqlite3 cannot load extensions",
-)
+@pytest.mark.skipif(not hasattr(__import__("sqlite3").Connection, "enable_load_extension"), reason="stdlib sqlite3 cannot load extensions")
 def test_connect_corpus_db_keeps_stdlib_sqlite(tmp_path):
     """Linux/Windows/Homebrew stay on stdlib sqlite3 when it can load extensions."""
     import sqlite3
@@ -269,10 +231,7 @@ def test_stored_model_dim_reads_metadata(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, dim=8, with_vec=True, model="m1")
-        conn.execute(
-            "INSERT OR REPLACE INTO model_metadata (embedding_model, dim, updated_at) VALUES (?, ?, ?)",
-            ("m1", 8, 1.0),
-        )
+        conn.execute("INSERT OR REPLACE INTO model_metadata (embedding_model, dim, updated_at) VALUES (?, ?, ?)", ("m1", 8, 1.0))
         conn.commit()
         assert embeddings_sqlite.stored_model_dim(conn, "m1") == 8
         assert embeddings_sqlite.stored_model_dim(conn, "missing") is None
@@ -300,45 +259,15 @@ def test_missing_vector_chunks_with_and_without_vec_table(tmp_path):
 
         embeddings_sqlite.ensure_schema(conn, dim=4, with_vec=True, model="m1")
         assert embeddings_sqlite._vec_table_if_exists(conn, "m1") == f"vec_chunks_{embeddings_sqlite.model_slug('m1')}"
-        chunk = {
-            "doc_url": "file:///b.odt",
-            "para_index": 0,
-            "char_start": 0,
-            "char_end": 5,
-            "content_hash": "h2",
-            "text": "world",
-            "file_mtime": 2.0,
-        }
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn,
-            chunk,
-            [1.0, 0.0, 0.0, 0.0],
-            model="m1",
-            with_fts=False,
-            with_vec=True,
-        )
+        chunk = {"doc_url": "file:///b.odt", "para_index": 0, "char_start": 0, "char_end": 5, "content_hash": "h2", "text": "world", "file_mtime": 2.0}
+        embeddings_sqlite.upsert_chunk_with_vector(conn, chunk, [1.0, 0.0, 0.0, 0.0], model="m1", with_fts=False, with_vec=True)
         conn.commit()
         gaps = embeddings_sqlite.missing_vector_chunks(conn, "m1")
         assert len(gaps) == 1
         assert gaps[0]["doc_url"] == "file:///a.odt"
         assert embeddings_sqlite.has_missing_vector_chunks(conn, "m1") is True
         embeddings_sqlite.ensure_schema(conn, dim=4, with_vec=True, model="m1")
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn,
-            {
-                "doc_url": "file:///a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 5,
-                "content_hash": "h1",
-                "text": "hello",
-                "file_mtime": 1.0,
-            },
-            [1.0, 0.0, 0.0, 0.0],
-            model="m1",
-            with_fts=False,
-            with_vec=True,
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, {"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 5, "content_hash": "h1", "text": "hello", "file_mtime": 1.0}, [1.0, 0.0, 0.0, 0.0], model="m1", with_fts=False, with_vec=True)
         conn.commit()
         assert embeddings_sqlite.has_missing_vector_chunks(conn, "m1") is False
     finally:
@@ -388,11 +317,7 @@ def test_fstype_is_network():
 
 def test_longest_mount_partition_remote_prefix(monkeypatch):
     monkeypatch.setattr(embeddings_sqlite.sys, "platform", "linux")
-    parts = [
-        _fake_partition("", "/", "ext4", "rw"),
-        _fake_partition("", "/tmp", "tmpfs", "rw"),
-        _fake_partition("", "/mnt/share", "nfs", "rw"),
-    ]
+    parts = [_fake_partition("", "/", "ext4", "rw"), _fake_partition("", "/tmp", "tmpfs", "rw"), _fake_partition("", "/mnt/share", "nfs", "rw")]
     _mock_disk_partitions(monkeypatch, parts)
     assert embeddings_sqlite.path_is_local_disk("/mnt/share/sub/file.txt") is False
     assert embeddings_sqlite.path_is_local_disk("/tmp/scratch") is True
@@ -404,12 +329,7 @@ def test_longest_mount_partition_remote_prefix(monkeypatch):
 
 def test_longest_mount_partition_normalizes_win32_mounts(monkeypatch):
     monkeypatch.setattr(embeddings_sqlite.sys, "platform", "win32")
-    parts = [
-        _fake_partition("", "/", "NTFS", "rw,fixed"),
-        _fake_partition("", "/mnt/share", "NTFS", "rw,remote"),
-        _fake_partition("", "C:\\", "NTFS", "rw,fixed"),
-        _fake_partition("", "C:\\RemoteMount", "NTFS", "rw,remote"),
-    ]
+    parts = [_fake_partition("", "/", "NTFS", "rw,fixed"), _fake_partition("", "/mnt/share", "NTFS", "rw,remote"), _fake_partition("", "C:\\", "NTFS", "rw,fixed"), _fake_partition("", "C:\\RemoteMount", "NTFS", "rw,remote")]
     _mock_disk_partitions(monkeypatch, parts)
     assert embeddings_sqlite.path_is_local_disk("/mnt/share/sub/file.txt") is False
     assert embeddings_sqlite.path_is_local_disk("c:\\remotemount\\file.txt") is False
@@ -418,16 +338,8 @@ def test_longest_mount_partition_normalizes_win32_mounts(monkeypatch):
 
 def test_longest_mount_partition_normalizes_darwin_symlinked_mounts(monkeypatch):
     monkeypatch.setattr(embeddings_sqlite.sys, "platform", "darwin")
-    monkeypatch.setattr(
-        embeddings_sqlite.os.path,
-        "realpath",
-        lambda p: p.replace("/tmp", "/private/tmp", 1) if p == "/tmp" or p.startswith("/tmp/") else p,
-    )
-    parts = [
-        _fake_partition("", "/", "apfs", "rw,local"),
-        _fake_partition("", "/tmp", "tmpfs", "rw,local"),
-        _fake_partition("", "/tmp/net", "nfs", "rw"),
-    ]
+    monkeypatch.setattr(embeddings_sqlite.os.path, "realpath", lambda p: p.replace("/tmp", "/private/tmp", 1) if p == "/tmp" or p.startswith("/tmp/") else p)
+    parts = [_fake_partition("", "/", "apfs", "rw,local"), _fake_partition("", "/tmp", "tmpfs", "rw,local"), _fake_partition("", "/tmp/net", "nfs", "rw")]
     _mock_disk_partitions(monkeypatch, parts)
     assert embeddings_sqlite.path_is_local_disk("/tmp/scratch") is True
     assert embeddings_sqlite.path_is_local_disk("/private/tmp/scratch") is True
@@ -438,15 +350,9 @@ def test_windows_unc_and_remote_opts(monkeypatch):
     assert embeddings_sqlite.path_is_local_disk(r"\\server\share\file") is False
     assert embeddings_sqlite.path_is_local_disk("//server/share/file") is False
     monkeypatch.setattr(embeddings_sqlite.sys, "platform", "win32")
-    _mock_disk_partitions(
-        monkeypatch,
-        [_fake_partition("", "Z:\\", "NTFS", "rw,remote")],
-    )
+    _mock_disk_partitions(monkeypatch, [_fake_partition("", "Z:\\", "NTFS", "rw,remote")])
     assert embeddings_sqlite.path_is_local_disk("Z:\\data") is False
-    _mock_disk_partitions(
-        monkeypatch,
-        [_fake_partition("", "C:\\", "NTFS", "rw,fixed")],
-    )
+    _mock_disk_partitions(monkeypatch, [_fake_partition("", "C:\\", "NTFS", "rw,fixed")])
     assert embeddings_sqlite.path_is_local_disk("C:\\data") is True
 
 
@@ -474,22 +380,7 @@ def test_file_is_stale_when_mtime_newer(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, with_fts=False, with_vec=False)
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn,
-            {
-                "doc_url": "file:///a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 1,
-                "content_hash": content_hash("h"),
-                "text": "h",
-                "file_mtime": 50.0,
-            },
-            [],
-            model="",
-            with_fts=False,
-            with_vec=False,
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, {"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 1, "content_hash": content_hash("h"), "text": "h", "file_mtime": 50.0}, [], model="", with_fts=False, with_vec=False)
         conn.commit()
         embeddings_sqlite.mark_file_indexed_in_db(conn, "file:///a.odt", 50.0, indexed_at=50.0)
         assert embeddings_sqlite.file_is_stale_in_db(conn, "file:///a.odt", 100.0) is True
@@ -504,22 +395,7 @@ def test_file_is_stale_uses_stored_file_mtime_not_wall_clock(tmp_path):
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
         embeddings_sqlite.ensure_schema(conn, with_fts=False, with_vec=False)
-        embeddings_sqlite.upsert_chunk_with_vector(
-            conn,
-            {
-                "doc_url": "file:///a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 1,
-                "content_hash": content_hash("h"),
-                "text": "h",
-                "file_mtime": 50.0,
-            },
-            [],
-            model="",
-            with_fts=False,
-            with_vec=False,
-        )
+        embeddings_sqlite.upsert_chunk_with_vector(conn, {"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 1, "content_hash": content_hash("h"), "text": "h", "file_mtime": 50.0}, [], model="", with_fts=False, with_vec=False)
         conn.commit()
         embeddings_sqlite.mark_file_indexed_in_db(conn, "file:///a.odt", 50.0, indexed_at=1_000_000.0)
         assert embeddings_sqlite.file_is_stale_in_db(conn, "file:///a.odt", 80.0) is True
@@ -536,45 +412,14 @@ def test_diff_chunk_rows_detects_change_and_delete(tmp_path):
     try:
         embeddings_sqlite.ensure_schema(conn, with_fts=False, with_vec=False)
         for para_index, text in ((0, "old"), (2, "gone")):
-            embeddings_sqlite.upsert_chunk_with_vector(
-                conn,
-                {
-                    "doc_url": "file:///a.odt",
-                    "para_index": para_index,
-                    "char_start": 0,
-                    "char_end": len(text),
-                    "content_hash": content_hash(text),
-                    "text": text,
-                    "file_mtime": 1.0,
-                },
-                [],
-                model="",
-                with_fts=False,
-                with_vec=False,
-            )
+            embeddings_sqlite.upsert_chunk_with_vector(conn, {"doc_url": "file:///a.odt", "para_index": para_index, "char_start": 0, "char_end": len(text), "content_hash": content_hash(text), "text": text, "file_mtime": 1.0}, [], model="", with_fts=False, with_vec=False)
         conn.commit()
     finally:
         conn.close()
 
     chunks = [
-        ParagraphChunk(
-            doc_url="file:///a.odt",
-            para_index=0,
-            char_start=0,
-            char_end=3,
-            text="new",
-            content_hash=content_hash("new"),
-            file_mtime=1.0,
-        ),
-        ParagraphChunk(
-            doc_url="file:///a.odt",
-            para_index=1,
-            char_start=0,
-            char_end=5,
-            text="added",
-            content_hash=content_hash("added"),
-            file_mtime=1.0,
-        ),
+        ParagraphChunk(doc_url="file:///a.odt", para_index=0, char_start=0, char_end=3, text="new", content_hash=content_hash("new"), file_mtime=1.0),
+        ParagraphChunk(doc_url="file:///a.odt", para_index=1, char_start=0, char_end=5, text="added", content_hash=content_hash("added"), file_mtime=1.0),
     ]
     conn = embeddings_sqlite.connect_corpus_db(db_path)
     try:
@@ -582,6 +427,4 @@ def test_diff_chunk_rows_detects_change_and_delete(tmp_path):
     finally:
         conn.close()
     assert len(to_index) == 2
-    assert to_delete == [
-        {"doc_url": "file:///a.odt", "para_index": 2, "char_start": 0, "char_end": 4}
-    ]
+    assert to_delete == [{"doc_url": "file:///a.odt", "para_index": 2, "char_start": 0, "char_end": 4}]

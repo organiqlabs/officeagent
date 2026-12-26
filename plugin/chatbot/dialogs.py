@@ -61,14 +61,7 @@ if TYPE_CHECKING:
 from plugin.framework.errors import best_effort, is_disposal, suppress_disposed
 from plugin.framework.log_redaction import redact_urls_in_text
 from plugin.framework.logging import set_waiting_for_user
-from plugin.framework.uno_context import (
-    get_ctx,
-    get_desktop,
-    get_extension_url,
-    get_extension_path,
-    product_display_name,
-    resolve_package_extension_id,
-)
+from plugin.framework.uno_context import get_ctx, get_desktop, get_extension_url, get_extension_path, product_display_name, resolve_package_extension_id
 from plugin.framework.vcl_pumping import process_events_to_idle
 from plugin.framework.i18n import _
 
@@ -94,14 +87,7 @@ def _frame_container(ctx: Any, frame: Any = None) -> tuple[Any, Any]:
     return frame, frame.getContainerWindow()
 
 
-def _execute_message_box(
-    ctx: Any,
-    window: Any,
-    box_type: int,
-    buttons: int,
-    title: str,
-    message: str,
-) -> int:
+def _execute_message_box(ctx: Any, window: Any, box_type: int, buttons: int, title: str, message: str) -> int:
     smgr = ctx.getServiceManager()
     toolkit = smgr.createInstanceWithContext("com.sun.star.awt.Toolkit", ctx)
     box = toolkit.createMessageBox(window, box_type, buttons, title, message)
@@ -111,14 +97,7 @@ def _execute_message_box(
         best_effort(box.dispose, "message box dispose failed")
 
 
-def msgbox(
-    ctx: Any,
-    title: str,
-    message: str,
-    *,
-    box_type: int = 1,
-    parent_window: Any | None = None,
-) -> None:
+def msgbox(ctx: Any, title: str, message: str, *, box_type: int = 1, parent_window: Any | None = None) -> None:
     """Show a message box.
 
     Args:
@@ -208,18 +187,11 @@ def ask_save_discard_cancel(ctx: Any, *, title: str, message: str, log_label: st
         return "cancel"
 
 
-def confirm_unsaved_script_edit(
-    ctx: Any,
-    label: str,
-    *,
-    log_label: str = "confirm_unsaved_script_edit",
-) -> str:
+def confirm_unsaved_script_edit(ctx: Any, label: str, *, log_label: str = "confirm_unsaved_script_edit") -> str:
     """Ask Save / Don't save / Cancel for an unsaved script or editor buffer."""
     title = product_display_name(ctx)
     where = label.strip() or _("this editor")
-    message = _(
-        "Save changes to {0}?\n\nYes saves them before switching. No discards them. Cancel keeps the current editor."
-    ).format(where)
+    message = _("Save changes to {0}?\n\nYes saves them before switching. No discards them. Cancel keeps the current editor.").format(where)
     return ask_save_discard_cancel(ctx, title=title, message=message, log_label=log_label)
 
 
@@ -231,14 +203,7 @@ def run_dialog_with_listeners(dlg: Any, ok_listener: Any, cancel_listener: Any) 
     dlg.dispose()
 
 
-def _run_text_dialog(
-    ctx: Any,
-    xdl_name: str,
-    edit_name: str,
-    *,
-    prepare: Callable[[Any], None],
-    log_label: str,
-) -> str | None:
+def _run_text_dialog(ctx: Any, xdl_name: str, edit_name: str, *, prepare: Callable[[Any], None], log_label: str) -> str | None:
     if not ctx:
         log.warning("%s: no ctx", log_label)
         return None
@@ -273,16 +238,11 @@ def show_web_search_query_edit_dialog(ctx: Any, initial_text: str) -> str | None
 
     Returns the edited text (stripped) if the user clicks OK, or ``None`` if Cancel/close/error.
     """
+
     def _prepare(dlg: Any) -> None:
         dlg.getControl("QueryEdit").setText(initial_text or "")
 
-    return _run_text_dialog(
-        ctx,
-        "WebSearchQueryEditDialog",
-        "QueryEdit",
-        prepare=_prepare,
-        log_label="show_web_search_query_edit_dialog",
-    )
+    return _run_text_dialog(ctx, "WebSearchQueryEditDialog", "QueryEdit", prepare=_prepare, log_label="show_web_search_query_edit_dialog")
 
 
 def show_text_input_dialog(ctx: Any, message: str, title: str = "", default: str = "") -> str | None:
@@ -291,6 +251,7 @@ def show_text_input_dialog(ctx: Any, message: str, title: str = "", default: str
     Used for short names (e.g. Save Script As). Returns stripped text on OK, ``None`` on Cancel.
     *message* and *title* are shown as given: callers translate catalog strings.
     """
+
     def _prepare(dlg: Any) -> None:
         if title:
             dlg.getModel().Title = title
@@ -299,13 +260,7 @@ def show_text_input_dialog(ctx: Any, message: str, title: str = "", default: str
         edit.setText(default or "")
         edit.setFocus()
 
-    return _run_text_dialog(
-        ctx,
-        "ShortTextInputDialog",
-        "TextEdit",
-        prepare=_prepare,
-        log_label="show_text_input_dialog",
-    )
+    return _run_text_dialog(ctx, "ShortTextInputDialog", "TextEdit", prepare=_prepare, log_label="show_text_input_dialog")
 
 
 # ── Clipboard ────────────────────────────────────────────────────────
@@ -485,17 +440,7 @@ def msgbox_with_report(ctx: Any, title: str, message: str, *, reportable: bool =
 # ── XDL dialog loading ──────────────────────────────────────────────
 
 
-_TRANSLATE_CONTROL_TYPES: dict[str, tuple[str, ...]] = {
-    "Dialog": ("Title",),
-    "FixedText": ("Text", "Label"),
-    "Button": ("Label",),
-    "CheckBox": ("Label",),
-    "RadioButton": ("Label",),
-    "ListBox": ("StringItemList",),
-    "ComboBox": ("StringItemList",),
-    "GroupBox": ("Label",),
-    "FixedLine": ("Label",),
-}
+_TRANSLATE_CONTROL_TYPES: dict[str, tuple[str, ...]] = {"Dialog": ("Title",), "FixedText": ("Text", "Label"), "Button": ("Label",), "CheckBox": ("Label",), "RadioButton": ("Label",), "ListBox": ("StringItemList",), "ComboBox": ("StringItemList",), "GroupBox": ("Label",), "FixedLine": ("Label",)}
 
 
 def _xcc(ctrl: Any) -> Any:
@@ -637,10 +582,7 @@ def _nested_exception_object(val: Any) -> BaseException | None:
 
 def _collect_xdl_load_diagnostics(ctx: Any, dialog_url: str, dialog_name: str) -> str:
     """Gather extension URL/path and on-disk XDL probes for failure reports."""
-    lines = [
-        f"dialog: {dialog_name}",
-        f"url: {dialog_url}",
-    ]
+    lines = [f"dialog: {dialog_name}", f"url: {dialog_url}"]
     try:
         ext_id = resolve_package_extension_id(ctx)
         lines.append(f"extension_id: {ext_id}")
@@ -751,12 +693,14 @@ def is_checkbox_control(ctrl: Any) -> bool:
     """
     if not ctrl:
         return False
+
     def _check() -> bool:
         if ctrl.supportsService("com.sun.star.awt.UnoControlCheckBox"):
             return True
         if hasattr(ctrl, "setState") or hasattr(ctrl, "getState"):
             return True
         return hasattr(ctrl.getModel(), "State")
+
     return bool(best_effort(_check, "is_checkbox_control exception", default=False))
 
 
@@ -799,11 +743,13 @@ def set_combo_items(ctrl: Any, items: Sequence[str], selected: str = "") -> None
 def _set_control_prop(ctrl: Any, value: bool | int, method_name: str, prop_name: str, log_label: str) -> None:
     if not ctrl:
         return
+
     def _apply() -> None:
         if hasattr(ctrl, method_name):
             getattr(ctrl, method_name)(value)
         elif hasattr(ctrl, "getModel") and hasattr(ctrl.getModel(), prop_name):
             setattr(ctrl.getModel(), prop_name, value)
+
     best_effort(_apply, f"{log_label} exception")
 
 
@@ -838,12 +784,14 @@ def get_control_text(ctrl: Any, default: str = "") -> str:
     Returns default if missing or on error."""
     if not ctrl:
         return default
+
     def _get() -> str:
         if hasattr(ctrl, "getText"):
             return str(ctrl.getText())
         if hasattr(ctrl, "getModel") and hasattr(ctrl.getModel(), "Text"):
             return str(ctrl.getModel().Text)
         return default
+
     return best_effort(_get, "get_control_text exception", default=default)
 
 
@@ -861,6 +809,7 @@ def set_control_text(ctrl: Any, text: str) -> None:
     """
     if not ctrl:
         return
+
     def _set() -> None:
         if hasattr(ctrl, "setText"):
             ctrl.setText(text)
@@ -870,6 +819,7 @@ def set_control_text(ctrl: Any, text: str) -> None:
                 model.Text = text
             if hasattr(model, "Label"):
                 model.Label = text
+
     best_effort(_set, "set_control_text exception")
 
 
@@ -880,12 +830,14 @@ def get_checkbox_state(ctrl: Any) -> int:
     """
     if not ctrl:
         return 0
+
     def _get() -> int:
         if hasattr(ctrl, "getState"):
             return int(ctrl.getState())
         if hasattr(ctrl.getModel(), "State"):
             return int(ctrl.getModel().State)
         return 0
+
     return best_effort(_get, "get_checkbox_state exception", default=0)
 
 

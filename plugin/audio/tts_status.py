@@ -18,12 +18,7 @@ from plugin.framework.errors import best_effort
 log = logging.getLogger(__name__)
 
 
-def notify_tts_status(
-    text: str,
-    on_status: Callable[[str], None] | None,
-    *,
-    progress: bool = False,
-) -> None:
+def notify_tts_status(text: str, on_status: Callable[[str], None] | None, *, progress: bool = False) -> None:
     """Log *text* and pass it to *on_status*; with ``progress=True`` use the callback's ``progress`` method when it has one. Use ``progress=True`` only for in-flight updates; outcomes must go to ``__call__`` because ``clear()`` closes the progress box. A failing callback never breaks speech."""
     if not text:
         return

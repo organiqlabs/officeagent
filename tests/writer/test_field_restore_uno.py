@@ -20,23 +20,12 @@ from plugin.writer import field_restore
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.get_document_content import GetDocumentContent
 from tests.writer import corpus_fixture
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    add_range_bookmark,
-    body_paragraphs,
-    clear_bookmarks,
-    insert_named_table,
-    reject_all_changes,
-    review_mode,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, add_range_bookmark, body_paragraphs, clear_bookmarks, insert_named_table, reject_all_changes, review_mode, seed_styled_body
 from tests.writer.roundtrip import block_span_for
 from tests.writer.test_corpus_uno import _opened
 
 
-def _insert_user_field(
-    doc: Any, host_text: Any, at: Any, name: str = "ClientName", content: str = "Acme Ltd"
-) -> Any:
+def _insert_user_field(doc: Any, host_text: Any, at: Any, name: str = "ClientName", content: str = "Acme Ltd") -> Any:
     user = doc.createInstance("com.sun.star.text.textfield.User")
     masters = doc.getTextFieldMasters()
     master_key = f"com.sun.star.text.fieldmaster.User.{name}"
@@ -53,14 +42,7 @@ def _insert_user_field(
 
 def _seed_user_and_xref_doc(doc: Any) -> None:
     text = doc.getText()
-    seed_styled_body(
-        doc,
-        [
-            ("Heading 1", "Definitions"),
-            ("Standard", "HOST client  end, see Clause  of this."),
-            ("Standard", "Closing."),
-        ],
-    )
+    seed_styled_body(doc, [("Heading 1", "Definitions"), ("Standard", "HOST client  end, see Clause  of this."), ("Standard", "Closing.")])
     clear_bookmarks(doc)
     paras = body_paragraphs(text)
     add_range_bookmark(doc, text, paras[0].getStart(), paras[0].getEnd(), "_Ref100")
@@ -84,10 +66,7 @@ def _seed_user_and_xref_doc(doc: Any) -> None:
 
 
 def _count_flattened_fields(doc: Any) -> dict[str, int]:
-    counts = {
-        "com.sun.star.text.textfield.User": 0,
-        "com.sun.star.text.textfield.GetReference": 0,
-    }
+    counts = {"com.sun.star.text.textfield.User": 0, "com.sun.star.text.textfield.GetReference": 0}
     for fld in iter_elements(doc.getTextFields().createEnumeration()):
         svc = textfield_service_name(fld)
         if svc in counts:
@@ -118,18 +97,9 @@ def test_recorded_block_write_keeps_user_field_and_cross_reference_uno(ctx: Any,
                     span = block_span_for(html, "HOST client")
                     assert span is not None, html
                     old_block = span[2]
-                    res = ApplyDocumentContent().execute(
-                        tctx,
-                        target="search",
-                        old_content=old_block,
-                        content=old_block.replace("HOST", "HOSTx", 1),
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_block, content=old_block.replace("HOST", "HOSTx", 1))
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx,
-                        target="full_document",
-                        content=html.replace("HOST", "HOSTx", 1),
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="full_document", content=html.replace("HOST", "HOSTx", 1))
                 assert res.get("status") == "ok", (shape, mode, res)
 
                 pending_paras = [p.getString() for p in body_paragraphs(text) if "HOSTx" in p.getString()]
@@ -153,47 +123,27 @@ def test_recorded_block_write_keeps_user_field_and_cross_reference_uno(ctx: Any,
                         fld = portion.getPropertyValue("TextField")
                         svc = textfield_service_name(fld)
                         pres = fld.getPresentation(False)
-                        after_text = next(
-                            (p for p, k in portions[idx + 1 :] if k == "Text" and p.getString()),
-                            None,
-                        )
+                        after_text = next((p for p, k in portions[idx + 1 :] if k == "Text" and p.getString()), None)
                         assert after_text is not None, (shape, svc)
                         assert after_text.getString().startswith(" "), (shape, svc, after_text.getString())
-                        assert after_text.getPropertyValue("CharWeight") != 150.0, (
-                            shape,
-                            svc,
-                            after_text.getPropertyValue("CharWeight"),
-                        )
+                        assert after_text.getPropertyValue("CharWeight") != 150.0, (shape, svc, after_text.getPropertyValue("CharWeight"))
                         if svc == "com.sun.star.text.textfield.User":
                             seen_user = True
                             assert pres == "Acme Ltd", (shape, pres)
-                            assert portion.getPropertyValue("CharWeight") == 150.0, (
-                                shape,
-                                portion.getPropertyValue("CharWeight"),
-                            )
+                            assert portion.getPropertyValue("CharWeight") == 150.0, (shape, portion.getPropertyValue("CharWeight"))
                         elif svc == "com.sun.star.text.textfield.GetReference":
                             seen_xref = True
                             assert pres == "Definitions", (shape, pres)
-                            assert str(portion.getPropertyValue("HyperLinkURL") or "") == "", (
-                                shape,
-                                portion.getPropertyValue("HyperLinkURL"),
-                            )
+                            assert str(portion.getPropertyValue("HyperLinkURL") or "") == "", (shape, portion.getPropertyValue("HyperLinkURL"))
                     assert seen_user and seen_xref, (shape, seen_user, seen_xref)
                 else:
                     reject_all_changes(doc, ctx)
                     counts = _count_flattened_fields(doc)
-                    assert counts == {
-                        "com.sun.star.text.textfield.User": 1,
-                        "com.sun.star.text.textfield.GetReference": 1,
-                    }, (shape, counts)
+                    assert counts == {"com.sun.star.text.textfield.User": 1, "com.sun.star.text.textfield.GetReference": 1}, (shape, counts)
                     paras = body_paragraphs(text)
                     # full_document also replaces Heading 1 holding _Ref100, so Reject All drops
                     # the clipped bookmark (isDeleteMark, same as test_bookmark_restore_uno.py).
-                    exp_rej = (
-                        expected_rejected
-                        if shape == "search"
-                        else expected_rejected.replace("Definitions", "Error: Reference source not found")
-                    )
+                    exp_rej = expected_rejected if shape == "search" else expected_rejected.replace("Definitions", "Error: Reference source not found")
                     assert paras[1].getString() == exp_rej, (shape, paras[1].getString())
 
 
@@ -213,14 +163,7 @@ def test_recorded_block_write_keeps_formatted_numeric_user_field_uno(ctx: Any, d
         currency_key = nf.addNew(fmt_str, en_us)
 
     def _seed() -> None:
-        seed_styled_body(
-            doc,
-            [
-                ("Standard", "Intro."),
-                ("Standard", "HOST fee  due."),
-                ("Standard", "Closing."),
-            ],
-        )
+        seed_styled_body(doc, [("Standard", "Intro."), ("Standard", "HOST fee  due."), ("Standard", "Closing.")])
         cur = text.createTextCursorByRange(body_paragraphs(text)[1].getStart())
         cur.goRight(len("HOST fee "), False)
         user = doc.createInstance("com.sun.star.text.textfield.User")
@@ -251,12 +194,7 @@ def test_recorded_block_write_keeps_formatted_numeric_user_field_uno(ctx: Any, d
             old_block = span[2]
 
             doc.setPropertyValue("RecordChanges", True)
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content=old_block,
-                content=old_block.replace("HOST", "HOSTx", 1),
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_block, content=old_block.replace("HOST", "HOSTx", 1))
             assert res.get("status") == "ok", (mode, res)
             pending = [p.getString() for p in body_paragraphs(text) if "HOSTx" in p.getString()]
             assert len(pending) == 1 and "\xa0" not in pending[0], (mode, pending)
@@ -266,13 +204,7 @@ def test_recorded_block_write_keeps_formatted_numeric_user_field_uno(ctx: Any, d
                 doc.getTextFields().refresh()
                 target = body_paragraphs(text)[1]
                 assert target.getString() == "HOSTx fee $1,000.00 due.", target.getString()
-                user_fields = [
-                    portion.getPropertyValue("TextField")
-                    for portion, kind in iter_portions(target.createEnumeration())
-                    if kind == "TextField"
-                    and textfield_service_name(portion.getPropertyValue("TextField"))
-                    == "com.sun.star.text.textfield.User"
-                ]
+                user_fields = [portion.getPropertyValue("TextField") for portion, kind in iter_portions(target.createEnumeration()) if kind == "TextField" and textfield_service_name(portion.getPropertyValue("TextField")) == "com.sun.star.text.textfield.User"]
                 assert len(user_fields) == 1, user_fields
                 assert user_fields[0].getPresentation(False) == "$1,000.00"
                 assert user_fields[0].getPropertyValue("NumberFormat") == currency_key
@@ -314,29 +246,15 @@ def test_recorded_inline_and_partial_writes_keep_user_field_and_cross_reference_
                 _seed_user_and_xref_doc(doc)
                 if shape == "anchor_inline":
                     doc.setPropertyValue("RecordChanges", True)
-                    res = ApplyDocumentContent().execute(
-                        tctx,
-                        target="search",
-                        start_anchor="client",
-                        end_anchor="of this",
-                        content="<b>client</b> Acme Ltd end, see Clause Definitions of this",
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", start_anchor="client", end_anchor="of this", content="<b>client</b> Acme Ltd end, see Clause Definitions of this")
                 elif shape == "selection_inline":
                     sel_ctx = _select_mid_para()
                     doc.setPropertyValue("RecordChanges", True)
-                    res = ApplyDocumentContent().execute(
-                        sel_ctx,
-                        target="selection",
-                        content="<i>client</i> Acme Ltd end, see Clause Definitions of this",
-                    )
+                    res = ApplyDocumentContent().execute(sel_ctx, target="selection", content="<i>client</i> Acme Ltd end, see Clause Definitions of this")
                 elif shape == "selection_plain":
                     sel_ctx = _select_mid_para()
                     doc.setPropertyValue("RecordChanges", True)
-                    res = ApplyDocumentContent().execute(
-                        sel_ctx,
-                        target="selection",
-                        content="clientx Acme Ltd end, see Clause Definitions of this",
-                    )
+                    res = ApplyDocumentContent().execute(sel_ctx, target="selection", content="clientx Acme Ltd end, see Clause Definitions of this")
                 elif shape == "selection_readback":
                     sel_ctx = _select_mid_para()
                     read = GetDocumentContent().execute(sel_ctx, scope="selection")
@@ -344,11 +262,7 @@ def test_recorded_inline_and_partial_writes_keep_user_field_and_cross_reference_
                     sel_html = read["content"]
                     assert isinstance(sel_html, str) and "client" in sel_html, (shape, sel_html)
                     doc.setPropertyValue("RecordChanges", True)
-                    res = ApplyDocumentContent().execute(
-                        sel_ctx,
-                        target="selection",
-                        content=sel_html.replace("client", "clientx", 1),
-                    )
+                    res = ApplyDocumentContent().execute(sel_ctx, target="selection", content=sel_html.replace("client", "clientx", 1))
                 else:
                     paras = body_paragraphs(text)
                     cur = text.createTextCursorByRange(paras[0].getStart())
@@ -363,18 +277,10 @@ def test_recorded_inline_and_partial_writes_keep_user_field_and_cross_reference_
                     span_html = read["content"]
                     assert isinstance(span_html, str) and "HOST" in span_html, (shape, span_html)
                     doc.setPropertyValue("RecordChanges", True)
-                    res = ApplyDocumentContent().execute(
-                        sel_ctx,
-                        target="selection",
-                        content=span_html.replace("HOST", "HOSTx", 1),
-                    )
+                    res = ApplyDocumentContent().execute(sel_ctx, target="selection", content=span_html.replace("HOST", "HOSTx", 1))
                 assert res.get("status") == "ok", (shape, mode, res)
 
-                assert all("\xa0" not in p.getString() for p in body_paragraphs(text)), (
-                    shape,
-                    mode,
-                    [p.getString() for p in body_paragraphs(text)],
-                )
+                assert all("\xa0" not in p.getString() for p in body_paragraphs(text)), (shape, mode, [p.getString() for p in body_paragraphs(text)])
 
                 if mode == "accept":
                     accept_all_changes(doc, ctx)
@@ -401,14 +307,8 @@ def test_recorded_inline_and_partial_writes_keep_user_field_and_cross_reference_
                     reject_all_changes(doc, ctx)
                     doc.getTextFields().refresh()
                     counts = _count_flattened_fields(doc)
-                    assert counts == {
-                        "com.sun.star.text.textfield.User": 1,
-                        "com.sun.star.text.textfield.GetReference": 1,
-                    }, (shape, counts)
-                    assert body_paragraphs(text)[1].getString() == expected_rejected, (
-                        shape,
-                        body_paragraphs(text)[1].getString(),
-                    )
+                    assert counts == {"com.sun.star.text.textfield.User": 1, "com.sun.star.text.textfield.GetReference": 1}, (shape, counts)
+                    assert body_paragraphs(text)[1].getString() == expected_rejected, (shape, body_paragraphs(text)[1].getString())
 
 
 @native_test
@@ -418,24 +318,9 @@ def test_recorded_search_writes_in_table_cell_keep_user_field_uno(ctx: Any, doc:
     tctx = native_writer_tool_context(doc, ctx)
     expected_rejected = "HOST client Acme Ltd end of this."
     cases = (
-        (
-            "inline",
-            "client.*end",
-            "<b>clientx</b> Acme Ltd end",
-            "HOST clientx Acme Ltd end of this.",
-        ),
-        (
-            "partial_block",
-            "client.*end",
-            "<p>clientx Acme Ltd end</p><p>second</p>",
-            "HOST clientx Acme Ltd end\nsecond of this.",
-        ),
-        (
-            "whole_paragraph",
-            r"HOST.*this\.",
-            "<p>HOSTx client Acme Ltd end of this.</p>",
-            "HOSTx client Acme Ltd end of this.",
-        ),
+        ("inline", "client.*end", "<b>clientx</b> Acme Ltd end", "HOST clientx Acme Ltd end of this."),
+        ("partial_block", "client.*end", "<p>clientx Acme Ltd end</p><p>second</p>", "HOST clientx Acme Ltd end\nsecond of this."),
+        ("whole_paragraph", r"HOST.*this\.", "<p>HOSTx client Acme Ltd end of this.</p>", "HOSTx client Acme Ltd end of this."),
     )
 
     def _seed_cell() -> Any:
@@ -454,13 +339,7 @@ def test_recorded_search_writes_in_table_cell_keep_user_field_uno(ctx: Any, doc:
             for mode in ("accept", "reject"):
                 cell = _seed_cell()
                 doc.setPropertyValue("RecordChanges", True)
-                res = ApplyDocumentContent().execute(
-                    tctx,
-                    target="search",
-                    regex=True,
-                    old_content=old_content,
-                    content=new_content,
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", regex=True, old_content=old_content, content=new_content)
                 assert res.get("status") == "ok", (shape, mode, res)
 
                 if mode == "accept":
@@ -468,35 +347,19 @@ def test_recorded_search_writes_in_table_cell_keep_user_field_uno(ctx: Any, doc:
                     doc.getTextFields().refresh()
                     cell_paras = body_paragraphs(cell)
                     if shape == "whole_paragraph":
-                        assert cell_paras[0].getString() == expected_accepted, (
-                            shape,
-                            [p.getString() for p in cell_paras],
-                        )
+                        assert cell_paras[0].getString() == expected_accepted, (shape, [p.getString() for p in cell_paras])
                     else:
                         joined = "\n".join(p.getString() for p in cell_paras)
                         assert joined == expected_accepted, (shape, joined)
 
-                    user_fields = [
-                        portion.getPropertyValue("TextField")
-                        for para in cell_paras
-                        for portion, kind in iter_portions(para.createEnumeration())
-                        if kind == "TextField"
-                        and textfield_service_name(portion.getPropertyValue("TextField"))
-                        == "com.sun.star.text.textfield.User"
-                    ]
+                    user_fields = [portion.getPropertyValue("TextField") for para in cell_paras for portion, kind in iter_portions(para.createEnumeration()) if kind == "TextField" and textfield_service_name(portion.getPropertyValue("TextField")) == "com.sun.star.text.textfield.User"]
                     assert len(user_fields) == 1, (shape, user_fields)
-                    assert user_fields[0].getPresentation(False) == "Acme Ltd", (
-                        shape,
-                        user_fields[0].getPresentation(False),
-                    )
+                    assert user_fields[0].getPresentation(False) == "Acme Ltd", (shape, user_fields[0].getPresentation(False))
                 else:
                     reject_all_changes(doc, ctx)
                     doc.getTextFields().refresh()
                     assert cell.getString() == expected_rejected, (shape, cell.getString())
-                    assert _count_flattened_fields(doc)["com.sun.star.text.textfield.User"] == 1, (
-                        shape,
-                        _count_flattened_fields(doc),
-                    )
+                    assert _count_flattened_fields(doc)["com.sun.star.text.textfield.User"] == 1, (shape, _count_flattened_fields(doc))
 
 
 @native_test
@@ -507,13 +370,7 @@ def test_recorded_search_write_after_spanning_deletion_keeps_user_field_uno(ctx:
     tctx = native_writer_tool_context(doc, ctx)
 
     def _seed() -> None:
-        seed_styled_body(
-            doc,
-            [
-                ("Standard", "Alpha one two"),
-                ("Standard", "three four  five"),
-            ],
-        )
+        seed_styled_body(doc, [("Standard", "Alpha one two"), ("Standard", "three four  five")])
         paras = body_paragraphs(text)
         field_cur = text.createTextCursorByRange(paras[1].getStart())
         field_cur.goRight(len("three four "), False)
@@ -534,38 +391,22 @@ def test_recorded_search_write_after_spanning_deletion_keeps_user_field_uno(ctx:
     with review_mode("off"):
         for mode in ("accept", "reject"):
             _seed()
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                regex=True,
-                old_content="our.*five",
-                content="<b>ourx</b> Acme five",
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", regex=True, old_content="our.*five", content="<b>ourx</b> Acme five")
             assert res.get("status") == "ok", (mode, res)
 
             if mode == "accept":
                 accept_all_changes(doc, ctx)
                 doc.getTextFields().refresh()
                 paras = body_paragraphs(text)
-                assert [p.getString() for p in paras] == ["Alpha fourx Acme five"], [
-                    p.getString() for p in paras
-                ]
-                user_fields = [
-                    portion.getPropertyValue("TextField")
-                    for portion, kind in iter_portions(paras[0].createEnumeration())
-                    if kind == "TextField"
-                    and textfield_service_name(portion.getPropertyValue("TextField"))
-                    == "com.sun.star.text.textfield.User"
-                ]
+                assert [p.getString() for p in paras] == ["Alpha fourx Acme five"], [p.getString() for p in paras]
+                user_fields = [portion.getPropertyValue("TextField") for portion, kind in iter_portions(paras[0].createEnumeration()) if kind == "TextField" and textfield_service_name(portion.getPropertyValue("TextField")) == "com.sun.star.text.textfield.User"]
                 assert len(user_fields) == 1, user_fields
                 assert user_fields[0].getPresentation(False) == "Acme"
             else:
                 reject_all_changes(doc, ctx)
                 doc.getTextFields().refresh()
                 paras = body_paragraphs(text)
-                assert [p.getString() for p in paras] == ["Alpha one two", "three four Acme five"], [
-                    p.getString() for p in paras
-                ]
+                assert [p.getString() for p in paras] == ["Alpha one two", "three four Acme five"], [p.getString() for p in paras]
                 assert _count_flattened_fields(doc)["com.sun.star.text.textfield.User"] == 1
 
 
@@ -574,13 +415,7 @@ def test_recorded_search_write_after_spanning_deletion_keeps_user_field_uno(ctx:
 def test_range_fields_skips_field_struck_before_range_start_uno(ctx: Any, doc: Any) -> None:
     """range_fields masks a field already inside a deletion that began before the range start."""
     text = doc.getText()
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Alpha one  two"),
-            ("Standard", "three four five"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Alpha one  two"), ("Standard", "three four five")])
     paras = body_paragraphs(text)
     field_cur = text.createTextCursorByRange(paras[0].getStart())
     field_cur.goRight(len("Alpha one "), False)
@@ -651,9 +486,7 @@ def test_html_write_beside_a_wrapped_word_table_uno(ctx: Any) -> None:
         with _opened(ctx, path) as doc:
             assert doc.getTextFrames().getCount() == 1
             for old, new in (("Body words", "New body"), ("Cell words", "New cell")):
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx), target="search", old_content=old, content=f"<p>{new}</p>"
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=f"<p>{new}</p>")
                 assert res["status"] == "ok", (old, res)
             assert [p.getString() for p in body_paragraphs(doc.getText())] == ["New body", "Last line"]
             assert doc.getTextTables().getByIndex(0).getCellByName("A1").getString() == "New cell"
@@ -670,10 +503,7 @@ def test_html_edit_without_fields_walks_the_text_once_uno(ctx: Any, doc: Any) ->
         ({"old_content": "Line 9", "position": "after", "content": " <b>nine</b>"}, "Line 9 nine here."),
     )
     for args, expected in edits:
-        with (
-            patch.object(field_restore, "find_tokens", wraps=field_restore.find_tokens) as finds,
-            patch.object(field_restore, "first_remaining_token", wraps=field_restore.first_remaining_token) as checks,
-        ):
+        with patch.object(field_restore, "find_tokens", wraps=field_restore.find_tokens) as finds, patch.object(field_restore, "first_remaining_token", wraps=field_restore.first_remaining_token) as checks:
             res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", **args)
         assert res["status"] == "ok", (args, res)
         assert expected in [p.getString() for p in body_paragraphs(doc.getText())]
@@ -685,11 +515,7 @@ def test_html_edit_without_fields_walks_the_text_once_uno(ctx: Any, doc: Any) ->
 def test_html_edit_with_a_field_still_places_it_uno(ctx: Any, doc: Any) -> None:
     seed_styled_body(doc, [("Standard", f"Line {n} here.") for n in range(1, 21)])
     field = '<span title="page-number"/>'
-    edits: tuple[dict[str, str], ...] = (
-        {"old_content": "Line 5 here.", "content": f"<p>Page {field}</p>"},
-        {"old_content": "7", "content": f"<b>{field}</b>"},
-        {"old_content": "Line 9", "position": "after", "content": f" <b>{field}</b>"},
-    )
+    edits: tuple[dict[str, str], ...] = ({"old_content": "Line 5 here.", "content": f"<p>Page {field}</p>"}, {"old_content": "7", "content": f"<b>{field}</b>"}, {"old_content": "Line 9", "position": "after", "content": f" <b>{field}</b>"})
     for count, args in enumerate(edits, 1):
         res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", **args)
         assert res["status"] == "ok", (args, res)
@@ -715,11 +541,7 @@ def _fixed_date_field(doc: Any, month: int, day: int) -> Any:
 
 
 def _shown_dates(doc: Any) -> list[str]:
-    return [
-        f.getPresentation(False)
-        for f in iter_elements(doc.getTextFields().createEnumeration())
-        if textfield_service_name(f) == "com.sun.star.text.textfield.DateTime"
-    ]
+    return [f.getPresentation(False) for f in iter_elements(doc.getTextFields().createEnumeration()) if textfield_service_name(f) == "com.sun.star.text.textfield.DateTime"]
 
 
 @native_test
@@ -751,9 +573,7 @@ def test_html_edit_inside_date_field_text_is_refused_uno(ctx: Any, doc: Any) -> 
                 if args["old_content"] == "html":
                     args["old_content"] = block
                 doc.setPropertyValue("RecordChanges", recording)
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", content=block.replace(">24 December", ">24 March"), **args
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", content=block.replace(">24 December", ">24 March"), **args)
                 label = (recording, extra, res)
                 if "dry_run" in extra:
                     assert res["replaceable"][0]["edit_refused"] == "OBJECT_IN_REPLACE_RANGE", label
@@ -765,18 +585,11 @@ def test_html_edit_inside_date_field_text_is_refused_uno(ctx: Any, doc: Any) -> 
                 assert [p.getString() for p in body_paragraphs(doc.getText())] == ["Intro.", old], label
                 assert not doc.getRedlines().createEnumeration().hasMoreElements(), label
 
-            for before, after, dates in (
-                ("Dated on", "Signed on", ["24 December 2024"]),
-                ("2024-12-24T", "2024-03-24T", ["24 March 2024"]),
-                ('en-US">24 December', 'de-DE">24 Dezember', ["24 Dezember 2024"]),
-                (" ok</p>", ' ok, page <span title="page-number">7</span></p>', ["24 December 2024"]),
-            ):
+            for before, after, dates in (("Dated on", "Signed on", ["24 December 2024"]), ("2024-12-24T", "2024-03-24T", ["24 March 2024"]), ('en-US">24 December', 'de-DE">24 Dezember', ["24 Dezember 2024"]), (" ok</p>", ' ok, page <span title="page-number">7</span></p>', ["24 December 2024"])):
                 block = _seed()
                 assert before in block, block
                 doc.setPropertyValue("RecordChanges", recording)
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=old, content=block.replace(before, after)
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=old, content=block.replace(before, after))
                 assert res["status"] == "ok", (recording, after, res)
                 accept_all_changes(doc, ctx)
                 assert _shown_dates(doc) == dates, (recording, after)
@@ -815,17 +628,12 @@ def test_html_field_text_check_ignores_struck_date_uno(ctx: Any, doc: Any) -> No
     with review_mode("off"):
         block = _seed(_fixed_date_field(doc, 3, 24))
         assert ">24 March 2024</span>" in block, block
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content=block, content=block.replace(">24 March", ">24 December")
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content=block, content=block.replace(">24 March", ">24 December"))
         assert res.get("code") == "OBJECT_IN_REPLACE_RANGE", res
         assert "'24 March 2024' is inside" in res["message"], res
 
         block = _seed("a day")
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content=block,
-            content=block.replace("a day", '<span title="date">today</span>'),
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content=block, content=block.replace("a day", '<span title="date">today</span>'))
         assert res["status"] == "ok", res
         accept_all_changes(doc, ctx)
         assert len(_shown_dates(doc)) == 1, _shown_dates(doc)

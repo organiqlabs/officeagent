@@ -194,9 +194,7 @@ def body_structure(text_obj: Any) -> list[str]:
     return ["TextTable" if style == "TABLE" else "Paragraph:" + text for style, text in body_shape(text_obj)]
 
 
-def insert_named_table(
-    doc: Any, name: str, rows: int, cols: int, cells: dict[str, str] | None = None, *, at: Any = None
-) -> Any:
+def insert_named_table(doc: Any, name: str, rows: int, cols: int, cells: dict[str, str] | None = None, *, at: Any = None) -> Any:
     """Insert a text table at *at* (the body or a cell; defaults to the end of the body) and return it. *cells* maps cell name to text."""
     host = doc.getText() if at is None else at.getText()
     table = doc.createInstance("com.sun.star.text.TextTable")
@@ -323,12 +321,8 @@ class reloaded_as:
         try:
             url = uno.systemPathToFileUrl(path)
             self._doc.storeToURL(url, (create_property_value("FilterName", self._filter_name),))
-            desktop = self._ctx.getServiceManager().createInstanceWithContext(
-                "com.sun.star.frame.Desktop", self._ctx
-            )
-            self._reloaded = desktop.loadComponentFromURL(
-                url, "_blank", 0, (create_property_value("Hidden", True),)
-            )
+            desktop = self._ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", self._ctx)
+            self._reloaded = desktop.loadComponentFromURL(url, "_blank", 0, (create_property_value("Hidden", True),))
         except Exception:
             if os.path.exists(path):
                 os.unlink(path)
@@ -367,14 +361,7 @@ def list_redlines(doc: Any) -> list[dict[str, str]]:
     """
     redlines = doc.getRedlines()
     held = [redlines.getByIndex(i) for i in range(redlines.getCount())]
-    return [
-        {
-            "type": str(redline.getPropertyValue("RedlineType")),
-            "RedlineComment": str(redline.getPropertyValue("RedlineComment")),
-            "RedlineAuthor": str(redline.getPropertyValue("RedlineAuthor")),
-        }
-        for redline in held
-    ]
+    return [{"type": str(redline.getPropertyValue("RedlineType")), "RedlineComment": str(redline.getPropertyValue("RedlineComment")), "RedlineAuthor": str(redline.getPropertyValue("RedlineAuthor"))} for redline in held]
 
 
 def list_redline_types(doc: Any) -> list[str]:
@@ -407,18 +394,10 @@ def profile_name(ctx: Any, given: str, sn: str) -> Iterator[None]:
     Writes directly to ``/org.openoffice.UserProfile/Data`` without touching ``review_authors._state``,
     so tests exercise ``recording_author``'s profile lookup outside any review session.
     """
-    provider = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.configuration.ConfigurationProvider", ctx
-    )
+    provider = ctx.getServiceManager().createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
     node = NamedValue(Name="nodepath", Value="/org.openoffice.UserProfile/Data")
-    access = provider.createInstanceWithArguments(
-        "com.sun.star.configuration.ConfigurationUpdateAccess", (node,)
-    )
-    prior = (
-        str(access.getPropertyValue("givenname")),
-        str(access.getPropertyValue("sn")),
-        str(access.getPropertyValue("fathersname")),
-    )
+    access = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (node,))
+    prior = (str(access.getPropertyValue("givenname")), str(access.getPropertyValue("sn")), str(access.getPropertyValue("fathersname")))
     access.setPropertyValue("givenname", given)
     access.setPropertyValue("sn", sn)
     access.setPropertyValue("fathersname", "")
@@ -445,9 +424,7 @@ def recording_as(doc: Any, ctx: Any, author: str = "Alice") -> Iterator[None]:
         review_authors.end(ctx, prior)
 
 
-def strike_substring(
-    doc: Any, xtext: Any, needle: str, *, ctx: Any = None, author: str | None = None
-) -> None:
+def strike_substring(doc: Any, xtext: Any, needle: str, *, ctx: Any = None, author: str | None = None) -> None:
     """Strike the first occurrence of *needle* in *xtext* as a tracked deletion.
 
     Normalizes linebreaks so the offset counts one per paragraph break, as ``goRight`` does.
@@ -496,9 +473,7 @@ def tagged_runs(doc: Any, idx: int = 0) -> list[tuple[str, str]]:
     return out
 
 
-def streaming_redlines_probe(
-    redline_type: str = "Format",
-) -> tuple[Any, list[bool], list[bool]]:
+def streaming_redlines_probe(redline_type: str = "Format") -> tuple[Any, list[bool], list[bool]]:
     """Build a fake redlines collection that records whether item 1 was released before item 2 is read."""
     released: list[bool] = []
     seen_released_during_scan: list[bool] = []
@@ -588,10 +563,7 @@ def seed_direct_margins(doc: Any) -> tuple[Any, int, int, tuple[int, int], Any, 
     assert readback_top != style_top
     assert readback_left != style_left
     assert readback_spacing != style_spacing
-    assert (int(readback_border.OuterLineWidth), int(readback_border.Color)) != (
-        int(style_border.OuterLineWidth),
-        int(style_border.Color),
-    )
+    assert (int(readback_border.OuterLineWidth), int(readback_border.Color)) != (int(style_border.OuterLineWidth), int(style_border.Color))
     assert readback_num == "Numbering 123"
 
     return para_styles, readback_top, readback_left, readback_spacing, readback_border, readback_num

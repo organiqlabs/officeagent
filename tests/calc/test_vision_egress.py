@@ -10,10 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.calc.vision_egress import (
-    calc_output_anchor_from_graphic,
-    insert_vision_html_into_calc,
-)
+from plugin.calc.vision_egress import calc_output_anchor_from_graphic, insert_vision_html_into_calc
 from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
 from plugin.tests.testing_utils import DisposedException
 
@@ -45,9 +42,7 @@ def test_calc_output_anchor_uses_named_graphic_not_selection():
     anchor = MagicMock()
     anchor.getCellAddress.return_value = MagicMock(Sheet=0, Column=0, Row=1)
     shape.getPropertyValue.return_value = anchor
-    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=shape) as by_name, patch(
-        "plugin.doc.visual_helpers.selected_graphic_object"
-    ) as selected:
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=shape) as by_name, patch("plugin.doc.visual_helpers.selected_graphic_object") as selected:
         sheet_name, col, row = calc_output_anchor_from_graphic(doc, image_name="Photo1")
     assert (sheet_name, col, row) == ("Sheet1", 0, 2)
     by_name.assert_called_once()
@@ -61,11 +56,7 @@ def test_insert_html_activates_anchor_sheet():
     mock_sheet = MagicMock()
     bridge.get_sheet.return_value = mock_sheet
 
-    with patch("plugin.calc.vision_egress.CalcBridge", return_value=bridge), patch(
-        "plugin.calc.vision_egress.insert_cell_html_rich"
-    ) as mock_rich, patch(
-        "plugin.calc.vision_egress.calc_output_anchor_from_graphic", return_value=("Sheet1", 1, 3)
-    ):
+    with patch("plugin.calc.vision_egress.CalcBridge", return_value=bridge), patch("plugin.calc.vision_egress.insert_cell_html_rich") as mock_rich, patch("plugin.calc.vision_egress.calc_output_anchor_from_graphic", return_value=("Sheet1", 1, 3)):
         insert_vision_html_into_calc(doc, ctx, "<p>hello</p>")
     bridge.get_sheet.assert_called_once_with("Sheet1")
     doc.getCurrentController.return_value.setActiveSheet.assert_called_once_with(mock_sheet)
@@ -101,14 +92,7 @@ class _AnchorRuntimeException(Exception):
     pass
 
 
-@pytest.mark.parametrize(
-    ("target", "exc_factory"),
-    [
-        ("address", lambda: ValueError("not a cell")),
-        ("property", lambda: _AnchorRuntimeException("fail")),
-        ("address", lambda: _AnchorRuntimeException("fail")),
-    ],
-)
+@pytest.mark.parametrize(("target", "exc_factory"), [("address", lambda: ValueError("not a cell")), ("property", lambda: _AnchorRuntimeException("fail")), ("address", lambda: _AnchorRuntimeException("fail"))])
 def test_calc_anchor_non_disposed_error_stays_no_output_anchor(target, exc_factory):
     shape = MagicMock()
     if target == "property":

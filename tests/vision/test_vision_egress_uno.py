@@ -46,9 +46,7 @@ def test_vision_egress_recording_doc_review_off_reject_and_accept_uno(ctx: Any, 
         name = graphic.getName()
         doc.setPropertyValue("RecordChanges", True)
         try:
-            outcome = insert_vision_result_into_writer(
-                ctx, doc, dict(_OCR_RESULT), params={"image_name": name, "delete_image_after_insert": True}
-            )
+            outcome = insert_vision_result_into_writer(ctx, doc, dict(_OCR_RESULT), params={"image_name": name, "delete_image_after_insert": True})
             assert outcome == ("image_deleted", True)
             assert doc.getGraphicObjects().hasByName(name) is True
             assert len(doc.getRedlines()) >= 2
@@ -65,9 +63,7 @@ def test_vision_egress_recording_doc_review_off_reject_and_accept_uno(ctx: Any, 
         name2 = graphic2.getName()
         doc.setPropertyValue("RecordChanges", True)
         try:
-            outcome2 = insert_vision_result_into_writer(
-                ctx, doc, dict(_OCR_RESULT), params={"image_name": name2, "delete_image_after_insert": True}
-            )
+            outcome2 = insert_vision_result_into_writer(ctx, doc, dict(_OCR_RESULT), params={"image_name": name2, "delete_image_after_insert": True})
             assert outcome2 == ("image_deleted", True)
             accept_all_changes(doc, ctx)
             assert "OCR text" in doc.getText().getString()
@@ -89,9 +85,7 @@ def test_vision_egress_record_mode_resolve_all_agent_changes_uno(ctx: Any, doc: 
         graphic = insert_image_at_locator(ctx, doc, logo, width_mm=10, height_mm=10)
         graphic.setName("ReviewPic1")
         name = graphic.getName()
-        outcome = insert_vision_result_into_writer(
-            ctx, doc, dict(_OCR_RESULT), params={"image_name": name, "delete_image_after_insert": True}
-        )
+        outcome = insert_vision_result_into_writer(ctx, doc, dict(_OCR_RESULT), params={"image_name": name, "delete_image_after_insert": True})
         assert outcome == ("image_deleted", True)
         res_reject = _resolve_all_agent_changes(doc, ctx, accept=False)
         assert res_reject.resolved >= 1
@@ -102,9 +96,7 @@ def test_vision_egress_record_mode_resolve_all_agent_changes_uno(ctx: Any, doc: 
         graphic2 = insert_image_at_locator(ctx, doc, logo, width_mm=10, height_mm=10)
         graphic2.setName("ReviewPic2")
         name2 = graphic2.getName()
-        outcome2 = insert_vision_result_into_writer(
-            ctx, doc, dict(_OCR_RESULT), params={"image_name": name2, "delete_image_after_insert": True}
-        )
+        outcome2 = insert_vision_result_into_writer(ctx, doc, dict(_OCR_RESULT), params={"image_name": name2, "delete_image_after_insert": True})
         assert outcome2 == ("image_deleted", True)
         res_accept = _resolve_all_agent_changes(doc, ctx, accept=True)
         assert res_accept.resolved >= 1
@@ -126,9 +118,7 @@ def test_vision_egress_off_unrecorded_reports_not_recorded_uno(ctx: Any, doc: An
         _reset_doc(doc, ctx)
         graphic = insert_image_at_locator(ctx, doc, logo, width_mm=10, height_mm=10)
         graphic.setName("PlainPic1")
-        outcome = insert_vision_result_into_writer(
-            ctx, doc, dict(_OCR_RESULT), params={"image_name": graphic.getName(), "delete_image_after_insert": False}
-        )
+        outcome = insert_vision_result_into_writer(ctx, doc, dict(_OCR_RESULT), params={"image_name": graphic.getName(), "delete_image_after_insert": False})
         assert outcome == ("inserted", False)
         assert doc.getRedlines().getCount() == 0
     finally:

@@ -7,14 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.draw.bridge import (
-    DrawBridge,
-    PageExchangeRollbackError,
-    SlideMoveUnsupportedError,
-    get_draw_context_for_chat,
-    shape_has_text,
-    shape_text,
-)
+from plugin.draw.bridge import DrawBridge, PageExchangeRollbackError, SlideMoveUnsupportedError, get_draw_context_for_chat, shape_has_text, shape_text
 from plugin.framework.doc_type import DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE
 from plugin.framework.errors import DocumentDisposedError, UnoObjectError
 from plugin.tests.testing_utils import DisposedException, mark_calc
@@ -30,14 +23,7 @@ def _text_shape(text="Hello", x=10, y=20, w=100, h=50, shape_type="com.sun.star.
     return shape
 
 
-def _chat_ctx(
-    shapes,
-    *,
-    page=None,
-    is_impress=False,
-    url="file:///tmp/demo.odg",
-    max_context=8000,
-):
+def _chat_ctx(shapes, *, page=None, is_impress=False, url="file:///tmp/demo.odg", max_context=8000):
     if page is None:
         page = MagicMock()
     pages = MagicMock()
@@ -54,11 +40,7 @@ def _chat_ctx(
     bridge.get_pages.return_value = pages
     bridge.get_active_page.return_value = page
 
-    with (
-        patch("plugin.draw.bridge.DrawBridge", return_value=bridge),
-        patch("plugin.draw.bridge.uno_call", side_effect=lambda fn, _msg: fn()),
-        patch("plugin.draw.tree.iter_shape_addresses", return_value=[(addr, shape, None) for addr, shape in shapes]),
-    ):
+    with patch("plugin.draw.bridge.DrawBridge", return_value=bridge), patch("plugin.draw.bridge.uno_call", side_effect=lambda fn, _msg: fn()), patch("plugin.draw.tree.iter_shape_addresses", return_value=[(addr, shape, None) for addr, shape in shapes]):
         return get_draw_context_for_chat(model, max_context)
 
 
@@ -94,13 +76,7 @@ def test_get_draw_context_for_chat_keeps_notes_when_shapes_exceed_budget():
     page = _FalsyPage()
     page.notes = _NotesPage(_NotesShape())
 
-    out = _chat_ctx(
-        [("0", _text_shape("H" * 5000))],
-        page=page,
-        is_impress=True,
-        url="file:///tmp/demo.odp",
-        max_context=200,
-    )
+    out = _chat_ctx([("0", _text_shape("H" * 5000))], page=page, is_impress=True, url="file:///tmp/demo.odp", max_context=200)
 
     assert "Speaker Notes:" in out
     assert "Cue the blank slide" in out
@@ -510,13 +486,7 @@ class _SdNamingPage(_MovePage):
     a real name).
     """
 
-    def __init__(
-        self,
-        deck: list[_MovePage],
-        real_name: str = "",
-        shapes: list[_MoveShape] | None = None,
-        notes_text: str | None = None,
-    ) -> None:
+    def __init__(self, deck: list[_MovePage], real_name: str = "", shapes: list[_MoveShape] | None = None, notes_text: str | None = None) -> None:
         self._deck = deck
         self.real_name = real_name
         self.shapes = [] if shapes is None else shapes
@@ -567,13 +537,7 @@ def test_create_slide_front_keeps_unnamed_slides_unnamed():
 def test_move_slide_copies_then_removes_source():
     rich = _MoveShape("c")
     rich.payload = ("group", 2)
-    pages = _MovePages(
-        [
-            _MovePage("A", [_MoveShape("a")]),
-            _MovePage("B", [_MoveShape("b-text")]),
-            _MovePage("C", [rich]),
-        ]
-    )
+    pages = _MovePages([_MovePage("A", [_MoveShape("a")]), _MovePage("B", [_MoveShape("b-text")]), _MovePage("C", [rich])])
     bridge = DrawBridge(_MoveDoc(pages))
     assert bridge.move_slide(2, 0) is True
     assert [page.Name for page in pages.pages] == ["C", "A", "B"]
@@ -593,12 +557,7 @@ def test_move_slide_copies_then_removes_source():
 
 def test_move_slide_keeps_source_when_copy_fails():
     original = _MoveShape("a")
-    pages = _MovePages(
-        [
-            _MovePage("A", [original]),
-            _MovePage("B", [_MoveShape("b")]),
-        ]
-    )
+    pages = _MovePages([_MovePage("A", [original]), _MovePage("B", [_MoveShape("b")])])
     doc = _MoveDoc(pages)
 
     def _boom(page: _MovePage) -> _MovePage:
@@ -616,13 +575,7 @@ def test_move_slide_to_front_restores_order_when_reorder_fails():
 
     rich = _MoveShape("c")
     rich.payload = ("group", 2)
-    pages = _MovePages(
-        [
-            _MovePage("A", [_MoveShape("a")]),
-            _MovePage("B", [_MoveShape("b")]),
-            _MovePage("C", [rich]),
-        ]
-    )
+    pages = _MovePages([_MovePage("A", [_MoveShape("a")]), _MovePage("B", [_MoveShape("b")]), _MovePage("C", [rich])])
     bridge = DrawBridge(_MoveDoc(pages))
     calls = {"n": 0}
     real_exchange = bridge._exchange_page_contents
@@ -648,13 +601,7 @@ def test_move_slide_raises_when_bubble_undo_fails():
 
     rich = _MoveShape("c")
     rich.payload = ("group", 2)
-    pages = _MovePages(
-        [
-            _MovePage("A", [_MoveShape("a")]),
-            _MovePage("B", [_MoveShape("b")]),
-            _MovePage("C", [rich]),
-        ]
-    )
+    pages = _MovePages([_MovePage("A", [_MoveShape("a")]), _MovePage("B", [_MoveShape("b")]), _MovePage("C", [rich])])
     bridge = DrawBridge(_MoveDoc(pages))
     calls = {"n": 0}
     real_exchange = bridge._exchange_page_contents
@@ -679,13 +626,7 @@ def test_move_slide_raises_when_bubble_undo_fails():
 
 
 def test_move_slide_restores_shapes_when_exchange_fails_midway():
-    pages = _MovePages(
-        [
-            _MovePage("A", [_MoveShape("a")]),
-            _MovePage("B", [_MoveShape("b")]),
-            _MovePage("C", [_MoveShape("c")]),
-        ]
-    )
+    pages = _MovePages([_MovePage("A", [_MoveShape("a")]), _MovePage("B", [_MoveShape("b")]), _MovePage("C", [_MoveShape("c")])])
     bridge = DrawBridge(_MoveDoc(pages))
     calls = {"n": 0}
     real_move = bridge._move_shapes
@@ -881,11 +822,7 @@ def test_get_draw_context_for_chat_uses_uno_same_when_wrappers_differ():
     bridge.get_pages.return_value = pages
     bridge.get_active_page.return_value = current
 
-    with (
-        patch("plugin.draw.bridge.DrawBridge", return_value=bridge),
-        patch("plugin.draw.bridge.uno_call", side_effect=lambda fn, _msg: fn()),
-        patch("plugin.draw.tree.iter_shape_addresses", return_value=[]),
-    ):
+    with patch("plugin.draw.bridge.DrawBridge", return_value=bridge), patch("plugin.draw.bridge.uno_call", side_effect=lambda fn, _msg: fn()), patch("plugin.draw.tree.iter_shape_addresses", return_value=[]):
         out = get_draw_context_for_chat(model, 8000)
 
     assert "Active Slide Index: 1" in out
@@ -897,10 +834,7 @@ def test_move_slide_raises_when_exchange_rollback_fails():
 
     pages = _named_deck("A", "B")
     bridge = DrawBridge(_MoveDoc(pages))
-    with (
-        patch.object(bridge, "_move_shapes", side_effect=RuntimeError("shape move failed")),
-        patch.object(bridge, "_rollback_exchange", return_value=False),
-    ):
+    with patch.object(bridge, "_move_shapes", side_effect=RuntimeError("shape move failed")), patch.object(bridge, "_rollback_exchange", return_value=False):
         with pytest.raises(PageExchangeRollbackError, match="temporary page"):
             bridge.move_slide(1, 0)
         assert len(pages.pages) == 3
@@ -911,10 +845,7 @@ def test_move_slide_reraises_dispose_when_rollback_raises():
 
     pages = _named_deck("A", "B")
     bridge = DrawBridge(_MoveDoc(pages))
-    with (
-        patch.object(bridge, "_move_shapes", side_effect=RuntimeError("shape move failed")),
-        patch.object(bridge, "_rollback_exchange", side_effect=DisposedException("disposed")),
-    ):
+    with patch.object(bridge, "_move_shapes", side_effect=RuntimeError("shape move failed")), patch.object(bridge, "_rollback_exchange", side_effect=DisposedException("disposed")):
         with pytest.raises(DisposedException) as exc_info:
             bridge.move_slide(1, 0)
         assert not isinstance(exc_info.value, PageExchangeRollbackError)
@@ -924,10 +855,7 @@ def test_move_slide_reraises_dispose_when_rollback_raises():
 def test_move_slide_reraises_dispose_from_the_exchange_itself():
     pages = _named_deck("A", "B")
     bridge = DrawBridge(_MoveDoc(pages))
-    with (
-        patch.object(bridge, "_move_shapes", side_effect=DisposedException("disposed during move")),
-        patch.object(bridge, "_rollback_exchange", return_value=True),
-    ):
+    with patch.object(bridge, "_move_shapes", side_effect=DisposedException("disposed during move")), patch.object(bridge, "_rollback_exchange", return_value=True):
         with pytest.raises(DisposedException):
             bridge.move_slide(1, 0)
         assert len(pages.pages) == 2
@@ -1117,13 +1045,7 @@ def test_get_active_page_calc_branch_other_errors_still_fall_through():
 
 def test_move_slide_swaps_master_when_getPropertyValue_rejects_it():
     class _RejectingMasterPage(_MovePage):
-        def __init__(
-            self,
-            name: str,
-            shapes: list[_MoveShape],
-            master: object,
-            layout: int,
-        ) -> None:
+        def __init__(self, name: str, shapes: list[_MoveShape], master: object, layout: int) -> None:
             super().__init__(name, shapes)
             self.MasterPage = master
             self.Layout = layout
@@ -1152,12 +1074,7 @@ def test_move_slide_swaps_master_when_getPropertyValue_rejects_it():
                 clone.payload = getattr(shape, "payload", None)
                 clone.from_duplicate = True
                 clones.append(clone)
-            copy = _RejectingMasterPage(
-                "",
-                clones,
-                master=getattr(page, "MasterPage", None),
-                layout=getattr(page, "Layout", 0),
-            )
+            copy = _RejectingMasterPage("", clones, master=getattr(page, "MasterPage", None), layout=getattr(page, "Layout", 0))
             self._pages.pages.insert(idx + 1, copy)
             return copy
 
@@ -1189,13 +1106,7 @@ def test_get_draw_context_for_chat_speaker_notes_disposed():
 def test_get_draw_context_for_chat_includes_slide_dimensions():
     """Slide/page dimensions are exposed in document context for the LLM."""
     mock_page = MagicMock(Width=28000, Height=15750)
-    out = _chat_ctx(
-        [],
-        page=mock_page,
-        is_impress=True,
-        url="file:///tmp/deck.odp",
-        max_context=1000,
-    )
+    out = _chat_ctx([], page=mock_page, is_impress=True, url="file:///tmp/deck.odp", max_context=1000)
 
     assert "Slide Size: width=28000, height=15750 (1/100 mm)" in out
 
@@ -1308,12 +1219,7 @@ def test_page_box_writer_fallback_and_draw_borders():
     writer_doc.getStyleFamilies.return_value.getByName.return_value = page_styles
 
     w_info = page_box(writer_doc)
-    assert w_info == {
-        "style": "Standard",
-        "landscape": False,
-        "paper": {"width": 21000, "height": 29700},
-        "margins": {"left": 2000, "right": 2000, "top": 2000, "bottom": 2000},
-    }
+    assert w_info == {"style": "Standard", "landscape": False, "paper": {"width": 21000, "height": 29700}, "margins": {"left": 2000, "right": 2000, "top": 2000, "bottom": 2000}}
 
     draw_doc = MagicMock()
     draw_doc.supportsService.side_effect = lambda s: s == DRAW_DOCUMENT_SERVICE
@@ -1324,26 +1230,16 @@ def test_page_box_writer_fallback_and_draw_borders():
     page.getPropertyValue.side_effect = lambda k: page_vals[k]
 
     d_info = page_box(draw_doc, page)
-    assert d_info == {
-        "landscape": True,
-        "paper": {"width": 28000, "height": 21000},
-        "margins": {"left": 1000, "right": 1000, "top": 500, "bottom": 500},
-    }
+    assert d_info == {"landscape": True, "paper": {"width": 28000, "height": 21000}, "margins": {"left": 1000, "right": 1000, "top": 500, "bottom": 500}}
 
 
 def test_printable_size_subtracts_margins_and_clamps_to_zero():
     from plugin.draw.bridge import printable_size
 
-    letter = {
-        "paper": {"width": 21590, "height": 27940},
-        "margins": {"left": 2540, "right": 2540, "top": 2540, "bottom": 2540},
-    }
+    letter = {"paper": {"width": 21590, "height": 27940}, "margins": {"left": 2540, "right": 2540, "top": 2540, "bottom": 2540}}
     assert printable_size(letter) == (16510, 22860)
 
-    oversized = {
-        "paper": {"width": 10000, "height": 10000},
-        "margins": {"left": 6000, "right": 5000, "top": 7000, "bottom": 4000},
-    }
+    oversized = {"paper": {"width": 10000, "height": 10000}, "margins": {"left": 6000, "right": 5000, "top": 7000, "bottom": 4000}}
     assert printable_size(oversized) == (0, 0)
 
 
@@ -1460,27 +1356,9 @@ class _FakeAnimContainer:
 
 
 class _RichMovePage(_MovePage):
-    def __init__(
-        self,
-        name: str,
-        shapes: list[_MoveShape],
-        *,
-        props: dict[str, Any] | None = None,
-        annotations: list[_FakeAnnotation] | None = None,
-        anim_root: Any = None,
-    ) -> None:
+    def __init__(self, name: str, shapes: list[_MoveShape], *, props: dict[str, Any] | None = None, annotations: list[_FakeAnnotation] | None = None, anim_root: Any = None) -> None:
         super().__init__(name, shapes)
-        self.props: dict[str, Any] = {
-            "Visible": True,
-            "IsFooterVisible": False,
-            "FooterText": "",
-            "IsPageNumberVisible": False,
-            "IsDateTimeVisible": False,
-            "IsDateTimeFixed": False,
-            "DateTimeText": "",
-            "DateTimeFormat": 0,
-            "Background": None,
-        }
+        self.props: dict[str, Any] = {"Visible": True, "IsFooterVisible": False, "FooterText": "", "IsPageNumberVisible": False, "IsDateTimeVisible": False, "IsDateTimeFixed": False, "DateTimeText": "", "DateTimeFormat": 0, "Background": None}
         if props:
             self.props.update(props)
         self.annotations: list[_FakeAnnotation] = list(annotations or [])
@@ -1530,16 +1408,7 @@ def test_move_slide_fallback_carries_comments_footer_date_number_and_visible() -
     p0 = _RichMovePage(
         "A",
         [_MoveShape("a")],
-        props={
-            "Visible": False,
-            "IsFooterVisible": True,
-            "FooterText": "Confidential",
-            "IsPageNumberVisible": True,
-            "IsDateTimeVisible": True,
-            "IsDateTimeFixed": True,
-            "DateTimeText": "Dec 25",
-            "DateTimeFormat": 2,
-        },
+        props={"Visible": False, "IsFooterVisible": True, "FooterText": "Confidential", "IsPageNumberVisible": True, "IsDateTimeVisible": True, "IsDateTimeFixed": True, "DateTimeText": "Dec 25", "DateTimeFormat": 2},
         annotations=[_FakeAnnotation("Alice", "AL", dt, "Check slide")],
     )
     p1 = _RichMovePage("B", [_MoveShape("b")], annotations=[_FakeAnnotation("Bob", "BB", None, "Keep on B")])
@@ -1560,9 +1429,7 @@ def test_move_slide_fallback_carries_comments_footer_date_number_and_visible() -
     assert moved.props["IsDateTimeFixed"] is True
     assert moved.props["DateTimeText"] == "Dec 25"
     assert moved.props["DateTimeFormat"] == 2
-    assert [(a.Author, a.DateTime, a.TextRange.getString()) for a in moved.annotations] == [
-        ("Alice", dt, "Check slide")
-    ]
+    assert [(a.Author, a.DateTime, a.TextRange.getString()) for a in moved.annotations] == [("Alice", dt, "Check slide")]
 
     first = pages.pages[0]
     assert isinstance(first, _RichMovePage)
@@ -1572,12 +1439,7 @@ def test_move_slide_fallback_carries_comments_footer_date_number_and_visible() -
 
 
 def test_create_slide_zero_fallback_preserves_existing_comments_footer_and_visible() -> None:
-    p0 = _RichMovePage(
-        "First",
-        [_MoveShape("s0")],
-        props={"Visible": False, "IsFooterVisible": True, "FooterText": "Keep footer"},
-        annotations=[_FakeAnnotation("Alice", "AL", "2026-12-25", "Keep comment")],
-    )
+    p0 = _RichMovePage("First", [_MoveShape("s0")], props={"Visible": False, "IsFooterVisible": True, "FooterText": "Keep footer"}, annotations=[_FakeAnnotation("Alice", "AL", "2026-12-25", "Keep comment")])
     pages = _RichMovePages([p0])
     bridge = DrawBridge(_RichMoveDoc(pages))
 
@@ -1710,11 +1572,7 @@ def test_move_slide_fallback_raises_rollback_error_when_metadata_undo_fails() ->
         if notes_calls["count"] == 2:
             raise RuntimeError("notes undo failed")
 
-    with (
-        patch.object(bridge, "_swap_annotations", side_effect=RuntimeError("annotations failed")),
-        patch.object(bridge, "_swap_notes", side_effect=_fail_second_notes),
-        pytest.raises(PageExchangeRollbackError, match="annotations failed"),
-    ):
+    with patch.object(bridge, "_swap_annotations", side_effect=RuntimeError("annotations failed")), patch.object(bridge, "_swap_notes", side_effect=_fail_second_notes), pytest.raises(PageExchangeRollbackError, match="annotations failed"):
         bridge.move_slide(0, 1)
     assert len(pages.pages) == 2
     assert [p.Name for p in pages.pages] == ["A", "B"]
@@ -1726,10 +1584,7 @@ def test_create_slide_front_removes_blank_when_native_move_rollback_fails() -> N
     pages = _named_deck("A", "B")
     bridge = DrawBridge(_ViewDoc(pages, None))
 
-    with (
-        patch.object(bridge, "_try_native_move", side_effect=PageExchangeRollbackError("native order broken")),
-        pytest.raises(PageExchangeRollbackError, match="native order broken"),
-    ):
+    with patch.object(bridge, "_try_native_move", side_effect=PageExchangeRollbackError("native order broken")), pytest.raises(PageExchangeRollbackError, match="native order broken"):
         bridge.create_slide(0, switch=False)
     assert [p.Name for p in pages.pages] == ["A", "B"]
 
@@ -1746,10 +1601,7 @@ def test_create_slide_front_removes_blank_by_handle_when_deck_changes_during_nat
         pages.pages.insert(1, _RichMovePage("User", [_MoveShape("u")]))
         return False
 
-    with (
-        patch.object(bridge, "_try_native_move", side_effect=_insert_user_page_and_decline),
-        pytest.raises(SlideMoveUnsupportedError, match="background"),
-    ):
+    with patch.object(bridge, "_try_native_move", side_effect=_insert_user_page_and_decline), pytest.raises(SlideMoveUnsupportedError, match="background"):
         bridge.create_slide(0, switch=False)
     assert [p.Name for p in pages.pages] == ["BG", "User", "Plain"]
 
@@ -1896,10 +1748,7 @@ def test_move_slide_native_settles_async_diamode_and_skips_when_drain_owned() ->
         return True
 
     bridge = DrawBridge(doc, ctx=object())
-    with (
-        patch("plugin.draw.bridge.execute_dispatch", side_effect=_fake_dispatch),
-        patch("plugin.draw.bridge.process_events_to_idle", side_effect=_fake_pump) as pump_mock,
-    ):
+    with patch("plugin.draw.bridge.execute_dispatch", side_effect=_fake_dispatch), patch("plugin.draw.bridge.process_events_to_idle", side_effect=_fake_pump) as pump_mock:
         assert bridge.move_slide(0, 2) is True
     assert pages.pages == [orig[1], orig[2], orig[0]]
     assert ctrl.impl == "com.sun.star.comp.sd.SdUnoDrawView"
@@ -1907,11 +1756,7 @@ def test_move_slide_native_settles_async_diamode_and_skips_when_drain_owned() ->
 
     # When a VCL drain owner is active, DiaMode is skipped so no unpumped view switch is queued.
     dispatched.clear()
-    with (
-        async_drain_guard.drain_owner_scope("chat"),
-        patch("plugin.draw.bridge.execute_dispatch", side_effect=_fake_dispatch),
-        patch("plugin.draw.bridge.process_events_to_idle", side_effect=_fake_pump),
-    ):
+    with async_drain_guard.drain_owner_scope("chat"), patch("plugin.draw.bridge.execute_dispatch", side_effect=_fake_dispatch), patch("plugin.draw.bridge.process_events_to_idle", side_effect=_fake_pump):
         assert bridge.move_slide(2, 0) is True
     assert ".uno:DiaMode" not in dispatched
     assert [p.Name for p in pages.pages] == ["A", "B", "C"]
@@ -1960,10 +1805,7 @@ def test_move_slide_native_raises_rollback_error_when_wrong_slide_moved() -> Non
         if cmd == ".uno:MovePageDown":
             pages.pages.insert(2, pages.pages.pop(1))
 
-    with (
-        patch("plugin.draw.bridge.execute_dispatch", side_effect=_move_wrong_slide),
-        pytest.raises(PageExchangeRollbackError, match="partially reordered"),
-    ):
+    with patch("plugin.draw.bridge.execute_dispatch", side_effect=_move_wrong_slide), pytest.raises(PageExchangeRollbackError, match="partially reordered"):
         bridge.move_slide(0, 1)
     assert ctrl.page is orig_active
 
@@ -1981,10 +1823,7 @@ def test_move_slide_native_raises_rollback_error_when_wrong_slide_moved() -> Non
         elif controller.impl == slide_view_impl and cmd == ".uno:MovePageDown":
             pages2.pages.insert(2, pages2.pages.pop(1))
 
-    with (
-        patch("plugin.draw.bridge.execute_dispatch", side_effect=_move_wrong_in_diamode),
-        pytest.raises(PageExchangeRollbackError, match="partially reordered"),
-    ):
+    with patch("plugin.draw.bridge.execute_dispatch", side_effect=_move_wrong_in_diamode), pytest.raises(PageExchangeRollbackError, match="partially reordered"):
         bridge2.move_slide(0, 1)
     assert ctrl2.impl == "com.sun.star.comp.sd.SdUnoDrawView"
     assert ctrl2.page is orig_active2

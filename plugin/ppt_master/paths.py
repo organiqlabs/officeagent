@@ -12,16 +12,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 _PPT_MASTER_MARKERS = ("templates", "references", "SKILL.md")
-_SKILL_REL_PATHS = (
-    "skills/ppt-master",
-    "ppt-master/skills/ppt-master",
-    "ppt_master",
-)
+_SKILL_REL_PATHS = ("skills/ppt-master", "ppt-master/skills/ppt-master", "ppt_master")
 
-PPT_MASTER_INSTALL_CMD = (
-    "git clone https://github.com/hugohe3/ppt-master.git\n"
-    "# then Settings → Python → PPT-Master data path → .../ppt-master (clone root or skills/ppt-master)"
-)
+PPT_MASTER_INSTALL_CMD = "git clone https://github.com/hugohe3/ppt-master.git\n# then Settings → Python → PPT-Master data path → .../ppt-master (clone root or skills/ppt-master)"
 
 
 def _looks_like_data_root(path: Path) -> bool:
@@ -172,11 +165,7 @@ def format_data_root_probe_message(status: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def probe_data_path_with_progress(
-    raw_path: str | None,
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None] | None = None,
-) -> tuple[bool, str]:
+def probe_data_path_with_progress(raw_path: str | None, on_display: Callable[[str], None], on_status: Callable[[str], None] | None = None) -> tuple[bool, str]:
     """Settings probe callback (same shape as venv probe)."""
     status = data_root_status_for_path(raw_path)
     msg = format_data_root_probe_message(status)

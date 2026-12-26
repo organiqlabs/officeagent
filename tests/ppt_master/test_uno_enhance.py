@@ -124,13 +124,7 @@ def test_apply_does_not_claim_ok_when_setstring_fails(tmp_path: Path):
     failed.fail = ValueError("read only")
     ok_notes = _Shape(_NOTES, "")
     doc = _Doc([_Slide([failed]), _Slide([_Shape(_FOOTER, "chrome"), ok_notes])])
-    project = _write_plan(
-        tmp_path,
-        [
-            {"slide_index": 0, "notes": "first"},
-            {"slide_index": 1, "notes": "second"},
-        ],
-    )
+    project = _write_plan(tmp_path, [{"slide_index": 0, "notes": "first"}, {"slide_index": 1, "notes": "second"}])
 
     result = apply_enhancement_project(doc, project)
 

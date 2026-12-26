@@ -59,22 +59,12 @@ FLOOD_PARAS = 40
 HISTORY_FLOOD_CHARS = 24000
 HISTORY_FLOOD_MARK = "history-flood-pad"
 MOCK_CONTEXT_WINDOW = 32768
-COMPACTION_SUMMARY = (
-    "# Goal\n"
-    "Continue the LibreOffice sidebar session after mock compaction.\n\n"
-    "# Progress / Completed Actions\n"
-    "1. Prior flood-history turns were summarized for Packet K.\n\n"
-    "# Open Questions\n"
-    "Answer the latest user turn from this summary plus the verbatim tail.\n"
-)
+COMPACTION_SUMMARY = "# Goal\nContinue the LibreOffice sidebar session after mock compaction.\n\n# Progress / Completed Actions\n1. Prior flood-history turns were summarized for Packet K.\n\n# Open Questions\nAnswer the latest user turn from this summary plus the verbatim tail.\n"
 DEFAULT_CHUNK_CHARS = 24
 DEFAULT_FAIL_AFTER_CHUNKS = 4
 
 _COMMENT_RE = re.compile(r"\bcomments?\b", re.IGNORECASE)
-_RESEARCH_RE = re.compile(
-    r"\b(research|search|look up|look-up|latest|news|who is|what is)\b",
-    re.IGNORECASE,
-)
+_RESEARCH_RE = re.compile(r"\b(research|search|look up|look-up|latest|news|who is|what is)\b", re.IGNORECASE)
 _HTTP_URL_RE = re.compile(r"https?://[^\s)>\"]+", re.IGNORECASE)
 # Smolagents records prior steps as Action JSON in user/assistant *content*,
 # not OpenAI assistant.tool_calls. Require a line starting with Action: so the
@@ -86,12 +76,7 @@ _ACTION_NAME_RE = re.compile(r'(?m)^Action:\s*\{\s*"name"\s*:\s*"([^"]+)"')
 # tool first so Packet E7 shows nested status and E8 has time to click Stop.
 # Do not walk every discovery tool — research_delegate_read with an empty path
 # opens junk files and never reaches workflow_finished.
-_SPECIALIZED_INNER_PRE_FINISH = (
-    "get_tree",
-    "research_list_nearby_files",
-    "research_search_nearby_files",
-    "research_grep_nearby_files",
-)
+_SPECIALIZED_INNER_PRE_FINISH = ("get_tree", "research_list_nearby_files", "research_search_nearby_files", "research_grep_nearby_files")
 
 # Phrase → scenario. First match wins. Keep distinct from research/comment keywords.
 _SCENARIO_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -150,23 +135,7 @@ _SCENARIO_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # Packet F HTTP/SSE faults that apply on the user turn (not tool follow-ups).
-_FAULT_SCENARIOS = frozenset(
-    {
-        "fail_http",
-        "rate_limit",
-        "hang",
-        "auth_401",
-        "auth_403",
-        "connection_reset",
-        "empty_body",
-        "malformed_sse",
-        "truncated_json",
-        "two_dones",
-        "event_ping",
-        "overflow_once",
-        "process_death",
-    }
-)
+_FAULT_SCENARIOS = frozenset({"fail_http", "rate_limit", "hang", "auth_401", "auth_403", "connection_reset", "empty_body", "malformed_sse", "truncated_json", "two_dones", "event_ping", "overflow_once", "process_death"})
 
 SCENARIO_IDS = frozenset(
     {
@@ -230,9 +199,7 @@ _PEER_ENVELOPE_RE = re.compile(
     r"url=(?P<url>[^|\]]*?)\s*\]",
     re.IGNORECASE,
 )
-_PEER_CATALOG_RE = re.compile(
-    r"(?P<name>[^;(]+?)\s*\(uid=(?P<uid>[^,)]*),\s*url=(?P<url>[^,)]*),\s*type=(?P<type>[^)]*)\)"
-)
+_PEER_CATALOG_RE = re.compile(r"(?P<name>[^;(]+?)\s*\(uid=(?P<uid>[^,)]*),\s*url=(?P<url>[^,)]*),\s*type=(?P<type>[^)]*)\)")
 
 
 @dataclass
@@ -368,11 +335,7 @@ def document_content_len(messages: list[Any]) -> int:
     return len(blob.strip())
 
 
-def summarize_chat_payload(
-    payload: dict[str, Any],
-    completion: Completion | None = None,
-    config: MockLLMConfig | None = None,
-) -> dict[str, Any]:
+def summarize_chat_payload(payload: dict[str, Any], completion: Completion | None = None, config: MockLLMConfig | None = None) -> dict[str, Any]:
     """Compact request snapshot for Packet E tests (thread-safe append via record_capture)."""
     raw_messages = payload.get("messages")
     messages: list[Any] = raw_messages if isinstance(raw_messages, list) else []
@@ -388,13 +351,7 @@ def summarize_chat_payload(
         "last_role": _last_role(messages),
         "user_text": user_text,
         "current_query": query,
-        "has_current_query_mark": _CURRENT_QUERY_MARK in user_text
-        or any(
-            isinstance(m, dict)
-            and m.get("role") != "system"
-            and _CURRENT_QUERY_MARK in _as_text(m.get("content"))
-            for m in messages
-        ),
+        "has_current_query_mark": _CURRENT_QUERY_MARK in user_text or any(isinstance(m, dict) and m.get("role") != "system" and _CURRENT_QUERY_MARK in _as_text(m.get("content")) for m in messages),
         "advertised_tools": sorted(tools),
         "called_tools": _called_tool_names(messages),
         "last_assistant_tool_calls": _last_assistant_tool_names(messages),
@@ -516,12 +473,7 @@ def parse_peer_envelope(text: str) -> dict[str, str] | None:
     match = _PEER_ENVELOPE_RE.search(text or "")
     if match is None:
         return None
-    return {
-        "kind": (match.group("kind") or "work").strip().lower(),
-        "name": (match.group("name") or "").strip(),
-        "uid": (match.group("uid") or "").strip(),
-        "url": (match.group("url") or "").strip(),
-    }
+    return {"kind": (match.group("kind") or "work").strip().lower(), "name": (match.group("name") or "").strip(), "uid": (match.group("uid") or "").strip(), "url": (match.group("url") or "").strip()}
 
 
 def parse_peer_catalog(text: str) -> list[dict[str, str]]:
@@ -532,14 +484,7 @@ def parse_peer_catalog(text: str) -> list[dict[str, str]]:
         blob = blob[marker:]
     peers: list[dict[str, str]] = []
     for match in _PEER_CATALOG_RE.finditer(blob):
-        peers.append(
-            {
-                "name": (match.group("name") or "").strip(),
-                "uid": (match.group("uid") or "").strip(),
-                "url": (match.group("url") or "").strip(),
-                "type": (match.group("type") or "").strip(),
-            }
-        )
+        peers.append({"name": (match.group("name") or "").strip(), "uid": (match.group("uid") or "").strip(), "url": (match.group("url") or "").strip(), "type": (match.group("type") or "").strip()})
     return peers
 
 
@@ -599,13 +544,7 @@ def _pick_catalog_target(peers: list[dict[str, str]], *, prefer_type: str = "") 
 
 def completion_from_rule(rule: CompletionRule) -> Completion:
     if rule.tool_name:
-        return Completion(
-            tool_name=rule.tool_name,
-            tool_args=dict(rule.tool_args or {}),
-            extra_tool_calls=list(rule.extra_tool_calls or []),
-            finish_reason=rule.finish_reason or "tool_calls",
-            content=rule.content,
-        )
+        return Completion(tool_name=rule.tool_name, tool_args=dict(rule.tool_args or {}), extra_tool_calls=list(rule.extra_tool_calls or []), finish_reason=rule.finish_reason or "tool_calls", content=rule.content)
     return Completion(content=rule.content, finish_reason=rule.finish_reason or "stop")
 
 
@@ -721,11 +660,7 @@ def _html_audio_reply(user_text: str, transcript: str, duration_s: float | None)
     typed = (user_text or "").strip()
     if typed and not _looks_like_stt_prompt(typed):
         extra = f"<p>You also typed: {html.escape(typed[:120])}.</p>"
-    return (
-        f"<p>I heard the recording{dur}. Mock transcript: <strong>{safe_t}</strong>.</p>"
-        f"{extra}"
-        "<p>This is native <code>input_audio</code> on the mock chat model — not a real STT engine.</p>"
-    )
+    return f"<p>I heard the recording{dur}. Mock transcript: <strong>{safe_t}</strong>.</p>{extra}<p>This is native <code>input_audio</code> on the mock chat model — not a real STT engine.</p>"
 
 
 def _tool_names(tools: Any) -> set[str]:
@@ -829,25 +764,11 @@ def _is_specialized_inner(tool_names: set[str]) -> bool:
     # fall through to the main-chat delegate scenario (Packet E7).
     if "workflow_finished" in tool_names:
         return True
-    return "get_tree" in tool_names and bool(
-        tool_names & {"final_answer", "workflow_finished"}
-    )
+    return "get_tree" in tool_names and bool(tool_names & {"final_answer", "workflow_finished"})
 
 
 def _is_main_chat(tool_names: set[str]) -> bool:
-    return bool(
-        tool_names
-        & {
-            "comment_add",
-            "apply_content",
-            "search",
-            "get_tree",
-            _DELEGATE_TOOL,
-            "write_range",
-            "sheet_list",
-            "slide_list",
-        }
-    )
+    return bool(tool_names & {"comment_add", "apply_content", "search", "get_tree", _DELEGATE_TOOL, "write_range", "sheet_list", "slide_list"})
 
 
 def _looks_like_research(text: str) -> bool:
@@ -922,23 +843,14 @@ _HTML_TEMPLATES = (
         "<li>Caret follow is the scroll path</li></ul>"
         "<p>Second paragraph continues so you get two blocks of body text every turn.</p>"
     ),
-    (
-        "<h2>Mock notes</h2>"
-        "<p>Topic: {topic}. Numbered steps exercise ordered lists in the narrow sidebar.</p>"
-        "<ol><li>Send a message</li><li>Watch the stream</li><li>Confirm formatted rerender</li></ol>"
-        "<p>Second paragraph is filler for scroll height. Repeat until the control is long.</p>"
-    ),
+    ("<h2>Mock notes</h2><p>Topic: {topic}. Numbered steps exercise ordered lists in the narrow sidebar.</p><ol><li>Send a message</li><li>Watch the stream</li><li>Confirm formatted rerender</li></ol><p>Second paragraph is filler for scroll height. Repeat until the control is long.</p>"),
     (
         "<p>A tiny mock table about {topic} — check that cells survive the hidden-Writer paste.</p>"
         "<table><tr><th>Col A</th><th>Col B</th></tr><tr><td>stream</td><td>plain</td></tr>"
         "<tr><td>done</td><td>HTML</td></tr></table>"
         "<p>Second paragraph after the table so the message is still two blocks tall.</p>"
     ),
-    (
-        "<p>Code-shaped reply for {topic}. The pre block should stay monospaced after rerender.</p>"
-        "<pre><code>print('mock-llm')\n# two lines on purpose</code></pre>"
-        "<p>Second paragraph: more chat text so history and scroll still have weight.</p>"
-    ),
+    ("<p>Code-shaped reply for {topic}. The pre block should stay monospaced after rerender.</p><pre><code>print('mock-llm')\n# two lines on purpose</code></pre><p>Second paragraph: more chat text so history and scroll still have weight.</p>"),
 )
 
 
@@ -950,15 +862,7 @@ def _html_chat(topic: str, turn: int) -> str:
 
 def _html_table(topic: str) -> str:
     """Deterministic HTML table for sidebar header-row QA (not the rotating hello templates)."""
-    return (
-        "<p>Produce inventory:</p>"
-        "<table>"
-        "<tr><th>Item</th><th>Description</th><th>Quantity</th></tr>"
-        "<tr><td>Apples</td><td>Fresh red apples</td><td>12</td></tr>"
-        "<tr><td>Bananas</td><td>Ripe yellow bananas</td><td>8</td></tr>"
-        "<tr><td>Oranges</td><td>Juicy orange citrus</td><td>15</td></tr>"
-        "</table>"
-    )
+    return "<p>Produce inventory:</p><table><tr><th>Item</th><th>Description</th><th>Quantity</th></tr><tr><td>Apples</td><td>Fresh red apples</td><td>12</td></tr><tr><td>Bananas</td><td>Ripe yellow bananas</td><td>8</td></tr><tr><td>Oranges</td><td>Juicy orange citrus</td><td>15</td></tr></table>"
 
 
 def _html_tool_wrapup(user_text: str, tool_name: str, tool_text: str) -> str:
@@ -968,40 +872,24 @@ def _html_tool_wrapup(user_text: str, tool_name: str, tool_text: str) -> str:
     if tool_name == "apply_content":
         return f"<p>Inserted content into the document.</p><p>{snippet or '(empty)'}</p>"
     if tool_name == _DELEGATE_TOOL:
-        return (
-            f"<p>Specialized agent finished <strong>{safe_user}</strong>.</p>"
-            f"<p>{snippet or '(empty)'}</p>"
-        )
+        return f"<p>Specialized agent finished <strong>{safe_user}</strong>.</p><p>{snippet or '(empty)'}</p>"
     if tool_name in {"search", "get_tree", "sheet_list", "slide_list"}:
-        return (
-            f"<p>Ran <code>{html.escape(tool_name)}</code>.</p>"
-            f"<p>{snippet or '(empty)'}</p>"
-        )
+        return f"<p>Ran <code>{html.escape(tool_name)}</code>.</p><p>{snippet or '(empty)'}</p>"
     safe_tool = html.escape(tool_name or "tool")
-    return (
-        f"<p>Finished <code>{safe_tool}</code> for <strong>{safe_user}</strong>.</p>"
-        f"<p>{snippet or '(empty)'}</p>"
-    )
+    return f"<p>Finished <code>{safe_tool}</code> for <strong>{safe_user}</strong>.</p><p>{snippet or '(empty)'}</p>"
 
 
 def _html_history_flood(topic: str) -> str:
     """Large ASCII pad so ChatSession estimate crosses the mock 32768×75% gate."""
     safe = html.escape((topic or "flood history").strip()[:80] or "flood history")
     pad = ("x" * 80 + " ") * max(1, HISTORY_FLOOD_CHARS // 81)
-    return (
-        f"<p>Packet K {HISTORY_FLOOD_MARK} about {safe}.</p>"
-        f"<pre>{pad[:HISTORY_FLOOD_CHARS]}</pre>"
-    )
+    return f"<p>Packet K {HISTORY_FLOOD_MARK} about {safe}.</p><pre>{pad[:HISTORY_FLOOD_CHARS]}</pre>"
 
 
 def _html_flood(topic: str) -> str:
     safe = html.escape((topic or "flood").strip()[:80] or "flood")
     paras = "".join(f"<p>Flood paragraph {i} about {safe}. Padding for VisArea and caret-follow.</p>" for i in range(1, FLOOD_PARAS + 1))
-    table = (
-        "<table>"
-        + "".join(f"<tr><td>r{r}c1</td><td>r{r}c2</td><td>r{r}c3</td><td>wide-cell-{r}</td></tr>" for r in range(8))
-        + "</table>"
-    )
+    table = "<table>" + "".join(f"<tr><td>r{r}c1</td><td>r{r}c2</td><td>r{r}c3</td><td>wide-cell-{r}</td></tr>" for r in range(8)) + "</table>"
     nested = "<ul>" + "".join(f"<li>outer {i}<ul><li>inner {i}a</li><li>inner {i}b</li></ul></li>" for i in range(1, 6)) + "</ul>"
     return f"<h2>Flood: {safe}</h2>{paras}{table}{nested}"
 
@@ -1025,40 +913,19 @@ class _TurnState:
             return self.n
 
 
-def _tool_or_html(
-    tool_names: set[str],
-    name: str,
-    args: dict[str, Any],
-    topic: str,
-    turn: int,
-    extra: list[tuple[str, dict[str, Any]]] | None = None,
-) -> Completion:
+def _tool_or_html(tool_names: set[str], name: str, args: dict[str, Any], topic: str, turn: int, extra: list[tuple[str, dict[str, Any]]] | None = None) -> Completion:
     if name not in tool_names:
         return Completion(content=_html_chat(topic, turn), reasoning="Mock thinking: tool not advertised, HTML fallback.")
-    return Completion(
-        reasoning="Mock thinking: pick HTML chat or call tool.",
-        tool_name=name,
-        tool_args=args,
-        extra_tool_calls=extra or [],
-        finish_reason="tool_calls",
-    )
+    return Completion(reasoning="Mock thinking: pick HTML chat or call tool.", tool_name=name, tool_args=args, extra_tool_calls=extra or [], finish_reason="tool_calls")
 
 
 def _smol_research_completion(messages: list[Any], tool_names: set[str], config: MockLLMConfig, user_text: str) -> Completion:
     called = _called_tool_names(messages)
     query = _current_query(messages, user_text) or "mock research"
     if config.offline:
-        return Completion(
-            tool_name="final_answer",
-            tool_args={"answer": _plain_research_report(query)},
-            finish_reason="tool_calls",
-        )
+        return Completion(tool_name="final_answer", tool_args={"answer": _plain_research_report(query)}, finish_reason="tool_calls")
     if "visit_webpage" in called:
-        return Completion(
-            tool_name="final_answer",
-            tool_args={"answer": _plain_research_report(query)},
-            finish_reason="tool_calls",
-        )
+        return Completion(tool_name="final_answer", tool_args={"answer": _plain_research_report(query)}, finish_reason="tool_calls")
     if "web_search" in called:
         last_tool_text = ""
         for msg in reversed(messages):
@@ -1069,16 +936,8 @@ def _smol_research_completion(messages: list[Any], tool_names: set[str], config:
                 last_tool_text = blob
                 if _first_url(last_tool_text) != "https://example.com/mock-research":
                     break
-        return Completion(
-            tool_name="visit_webpage",
-            tool_args={"urls": [_first_url(last_tool_text)]},
-            finish_reason="tool_calls",
-        )
-    return Completion(
-        tool_name="web_search",
-        tool_args={"query": query, "recency": "any"},
-        finish_reason="tool_calls",
-    )
+        return Completion(tool_name="visit_webpage", tool_args={"urls": [_first_url(last_tool_text)]}, finish_reason="tool_calls")
+    return Completion(tool_name="web_search", tool_args={"query": query, "recency": "any"}, finish_reason="tool_calls")
 
 
 def _specialized_inner_args(name: str) -> dict[str, Any]:
@@ -1094,11 +953,7 @@ def _specialized_inner_args(name: str) -> dict[str, Any]:
 def _specialized_inner_discovery(tool_names: set[str]) -> Completion | None:
     for name in _SPECIALIZED_INNER_PRE_FINISH:
         if name in tool_names:
-            return Completion(
-                tool_name=name,
-                tool_args=_specialized_inner_args(name),
-                finish_reason="tool_calls",
-            )
+            return Completion(tool_name=name, tool_args=_specialized_inner_args(name), finish_reason="tool_calls")
     return None
 
 
@@ -1134,11 +989,7 @@ def _peer_tool_advertised(tool_names: set[str]) -> bool:
     return bool(_PEER_TOOLS & tool_names)
 
 
-def _should_script_peer_inner(
-    messages: list[Any],
-    tool_names: set[str],
-    config: MockLLMConfig | None,
-) -> bool:
+def _should_script_peer_inner(messages: list[Any], tool_names: set[str], config: MockLLMConfig | None) -> bool:
     """True when this specialized POST should peer-send / finish-after-accepted.
 
     Advertisement of peer tools is not enough. After Packet P / E12 a leftover
@@ -1163,11 +1014,7 @@ def _should_script_peer_inner(
     return _peer_tool_advertised(tool_names) and _peer_tool_called(_called_tool_names(messages))
 
 
-def _peer_specialized_inner(
-    messages: list[Any],
-    tool_names: set[str],
-    config: MockLLMConfig | None,
-) -> Completion:
+def _peer_specialized_inner(messages: list[Any], tool_names: set[str], config: MockLLMConfig | None) -> Completion:
     """#673: peer_send_work/result then workflow_finished immediately.
 
     ``peer_wait`` / ``peer_wait_after_accepted`` skips finish so the peer
@@ -1183,48 +1030,27 @@ def _peer_specialized_inner(
     if _peer_tool_called(called):
         if wait:
             name = "research_list_nearby_files" if "research_list_nearby_files" in tool_names else _SPECIALIZED_INNER_PRE_FINISH[0]
-            return Completion(
-                tool_name=name,
-                tool_args=_specialized_inner_args(name),
-                finish_reason="tool_calls",
-            )
-        return Completion(
-            tool_name=finish_name,
-            tool_args={"answer": "Peer message accepted; finished immediately so the peer can run."},
-            finish_reason="tool_calls",
-        )
+            return Completion(tool_name=name, tool_args=_specialized_inner_args(name), finish_reason="tool_calls")
+        return Completion(tool_name=finish_name, tool_args={"answer": "Peer message accepted; finished immediately so the peer can run."}, finish_reason="tool_calls")
 
     env = parse_peer_envelope(user_raw)
     catalog_text = _system_text(messages)
     peers = parse_peer_catalog(catalog_text)
     query = _current_query(messages, user_raw)
     # Reply path: inbound work envelope, or an outer task that asks for peer_send_result.
-    reply = bool(env and env.get("kind") == "work") or bool(
-        re.search(r"peer_send_result|reply to the peer|reply to the peer envelope", query or "", re.I)
-    )
+    reply = bool(env and env.get("kind") == "work") or bool(re.search(r"peer_send_result|reply to the peer|reply to the peer envelope", query or "", re.I))
     if reply:
         target = ""
         if env:
             target = env["uid"] or env["url"] or env["name"] or ""
         if not target:
             url_m = re.search(r"document_url[=:\s]+(\S+)", query or "")
-            target = (url_m.group(1).rstrip(".,;") if url_m else "") or _pick_catalog_target(
-                peers, prefer_type="writer"
-            )
-        args: dict[str, Any] = {
-            "document_url": target or "peer",
-            "message": "Total row written at A4:B4 (Amount =SUM(B2:B3)).",
-        }
+            target = (url_m.group(1).rstrip(".,;") if url_m else "") or _pick_catalog_target(peers, prefer_type="writer")
+        args: dict[str, Any] = {"document_url": target or "peer", "message": "Total row written at A4:B4 (Amount =SUM(B2:B3))."}
         tool_name = _PEER_RESULT_TOOL
     else:
         target = _pick_catalog_target(peers, prefer_type="calc")
-        args = {
-            "document_url": target,
-            "message": (
-                "Add a Total row under the numbers (label Total and =SUM of the amount "
-                "column) and reply with the range."
-            ),
-        }
+        args = {"document_url": target, "message": ("Add a Total row under the numbers (label Total and =SUM of the amount column) and reply with the range.")}
         tool_name = _PEER_WORK_TOOL
     if tool_name in tool_names:
         return Completion(tool_name=tool_name, tool_args=args, finish_reason="tool_calls")
@@ -1232,29 +1058,16 @@ def _peer_specialized_inner(
     for name in (_PEER_WORK_TOOL, _PEER_RESULT_TOOL):
         if name in tool_names:
             return Completion(tool_name=name, tool_args=args, finish_reason="tool_calls")
-    return Completion(
-        tool_name=finish_name,
-        tool_args={"answer": "No peer send tool on this inner wire."},
-        finish_reason="tool_calls",
-    )
+    return Completion(tool_name=finish_name, tool_args={"answer": "No peer send tool on this inner wire."}, finish_reason="tool_calls")
 
 
 def _image_generate_completion(scenario: str) -> Completion:
     """Packet I: one image_generate call, or two in one turn for ``image_two``."""
     extra = [("image_generate", {"prompt": "a second mock lighthouse"})] if scenario == "image_two" else []
-    return Completion(
-        tool_name="image_generate",
-        tool_args={"prompt": "a mock lighthouse"},
-        extra_tool_calls=extra,
-        finish_reason="tool_calls",
-    )
+    return Completion(tool_name="image_generate", tool_args={"prompt": "a mock lighthouse"}, extra_tool_calls=extra, finish_reason="tool_calls")
 
 
-def _specialized_inner_completion(
-    messages: list[Any],
-    tool_names: set[str],
-    config: MockLLMConfig | None = None,
-) -> Completion:
+def _specialized_inner_completion(messages: list[Any], tool_names: set[str], config: MockLLMConfig | None = None) -> Completion:
     called = _called_tool_names(messages)
     finish_name = "final_answer" if "final_answer" in tool_names else "workflow_finished"
     user_text = _last_user_text(messages)
@@ -1264,11 +1077,7 @@ def _specialized_inner_completion(
     empty = bool(config and config.empty_nested_answer) or scenario == "empty_nested"
 
     def _finish(answer: str) -> Completion:
-        return Completion(
-            tool_name=finish_name,
-            tool_args={"answer": answer},
-            finish_reason="tool_calls",
-        )
+        return Completion(tool_name=finish_name, tool_args={"answer": answer}, finish_reason="tool_calls")
 
     # Never-finish before peer-inner: leftover Calc advertises peer send tools.
     if not never and _should_script_peer_inner(messages, tool_names, config):
@@ -1280,11 +1089,7 @@ def _specialized_inner_completion(
         if disc is not None:
             return disc
         name = _SPECIALIZED_INNER_PRE_FINISH[0]
-        return Completion(
-            tool_name=name,
-            tool_args=_specialized_inner_args(name),
-            finish_reason="tool_calls",
-        )
+        return Completion(tool_name=name, tool_args=_specialized_inner_args(name), finish_reason="tool_calls")
     if empty:
         return _finish("")
     if scenario == "ocr" and "image_extract_structure" in tool_names:
@@ -1314,32 +1119,17 @@ def _specialized_inner_completion(
     return _finish("Mock outline complete. Nested document_research tools finished.")
 
 
-def _scenario_user_turn(
-    scenario: str,
-    tool_names: set[str],
-    user_text: str,
-    messages: list[Any],
-    turn: int,
-    config: MockLLMConfig,
-) -> Completion | None:
+def _scenario_user_turn(scenario: str, tool_names: set[str], user_text: str, messages: list[Any], turn: int, config: MockLLMConfig) -> Completion | None:
     reasoning = "Mock thinking: pick HTML chat or call tool."
     if scenario == "overflow_once":
         with config._capture_lock:
             seen = int(config.overflow_once_seen or 0)
             config.overflow_once_seen = seen + 1
         if seen == 0:
-            return Completion(
-                http_error=400,
-                http_error_message="prompt is too long",
-                finish_reason="stop",
-            )
+            return Completion(http_error=400, http_error_message="prompt is too long", finish_reason="stop")
         return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, finish_reason="stop")
     if scenario == "process_death":
-        return Completion(
-            http_error=400,
-            http_error_message="llama-server process has terminated",
-            finish_reason="stop",
-        )
+        return Completion(http_error=400, http_error_message="llama-server process has terminated", finish_reason="stop")
     if scenario == "history_flood":
         return Completion(content=_html_history_flood(user_text), reasoning=reasoning, finish_reason="stop")
     if scenario == "fail_http":
@@ -1355,33 +1145,13 @@ def _scenario_user_turn(
     if scenario == "empty_body":
         return Completion(sse_quirk="empty_body", finish_reason="stop")
     if scenario == "malformed_sse":
-        return Completion(
-            content=_html_chat(user_text, turn),
-            reasoning=reasoning,
-            sse_quirk="malformed",
-            finish_reason="stop",
-        )
+        return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, sse_quirk="malformed", finish_reason="stop")
     if scenario == "truncated_json":
-        return Completion(
-            content=_html_chat(user_text, turn),
-            reasoning=reasoning,
-            sse_quirk="truncated",
-            finish_reason="stop",
-        )
+        return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, sse_quirk="truncated", finish_reason="stop")
     if scenario == "two_dones":
-        return Completion(
-            content=_html_chat(user_text, turn),
-            reasoning=reasoning,
-            sse_quirk="two_dones",
-            finish_reason="stop",
-        )
+        return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, sse_quirk="two_dones", finish_reason="stop")
     if scenario == "event_ping":
-        return Completion(
-            content=_html_chat(user_text, turn),
-            reasoning=reasoning,
-            sse_quirk="event_ping",
-            finish_reason="stop",
-        )
+        return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, sse_quirk="event_ping", finish_reason="stop")
     if scenario == "hang":
         return Completion(content=_ramble_text(), hang=True, ramble_parts=RAMBLE_PARTS, finish_reason="stop")
     if scenario == "ramble":
@@ -1400,109 +1170,47 @@ def _scenario_user_turn(
     if scenario == "table":
         return Completion(content=_html_table(user_text), reasoning=reasoning, finish_reason="stop")
     if scenario == "think":
-        return Completion(
-            content=_think_html(user_text, turn),
-            reasoning="Step one: notice the user. Step two: stream HTML. Step three: done.",
-            reasoning_mode="reasoning",
-            finish_reason="stop",
-        )
+        return Completion(content=_think_html(user_text, turn), reasoning="Step one: notice the user. Step two: stream HTML. Step three: done.", reasoning_mode="reasoning", finish_reason="stop")
     if scenario == "think_content":
         body = _think_html(user_text, turn)
-        return Completion(
-            content="<think>\nMock chain of thought for soak tests.\n</think>\n" + body,
-            reasoning_mode="think_tags",
-            finish_reason="stop",
-        )
+        return Completion(content="<think>\nMock chain of thought for soak tests.\n</think>\n" + body, reasoning_mode="think_tags", finish_reason="stop")
     if scenario == "think_details":
-        return Completion(
-            content=_think_html(user_text, turn),
-            reasoning="Separated reasoning_content then reasoning_details then HTML.",
-            reasoning_mode="details",
-            finish_reason="stop",
-        )
+        return Completion(content=_think_html(user_text, turn), reasoning="Separated reasoning_content then reasoning_details then HTML.", reasoning_mode="details", finish_reason="stop")
     if scenario == "ping":
-        return Completion(
-            content=_html_chat(user_text, turn),
-            reasoning=reasoning,
-            sse_comments=True,
-            finish_reason="stop",
-        )
+        return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, sse_comments=True, finish_reason="stop")
     if scenario in {"delegate", "empty_nested", "nested_never_finish"}:
-        return _tool_or_html(
-            tool_names,
-            _DELEGATE_TOOL,
-            {"domain": "document_research", "task": user_text or "outline the document"},
-            user_text,
-            turn,
-        )
+        return _tool_or_html(tool_names, _DELEGATE_TOOL, {"domain": "document_research", "task": user_text or "outline the document"}, user_text, turn)
     if scenario == "mixed_tools":
         have_apply = "apply_content" in tool_names
         have_comment = "comment_add" in tool_names
         if have_apply and have_comment:
             # comment_add with empty search → _tool_error("Provide search.");
             # apply last so wrap-up is not the "Comment inserted" path.
-            return Completion(
-                reasoning=reasoning,
-                tool_name="comment_add",
-                tool_args={"search": "", "content": "mock mixed-tools fail"},
-                extra_tool_calls=[
-                    (
-                        "apply_content",
-                        {"target": "end", "content": ["<p>Mock filler paragraph from soak server.</p>"]},
-                    )
-                ],
-                finish_reason="tool_calls",
-            )
+            return Completion(reasoning=reasoning, tool_name="comment_add", tool_args={"search": "", "content": "mock mixed-tools fail"}, extra_tool_calls=[("apply_content", {"target": "end", "content": ["<p>Mock filler paragraph from soak server.</p>"]})], finish_reason="tool_calls")
         return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, finish_reason="stop")
     if scenario == "single_edit":
         # R3/R6: one in-paragraph replace = one undo step (an end-append is two).
-        return Completion(
-            reasoning=reasoning,
-            tool_name="apply_content",
-            tool_args={"target": "search", "old_content": "Welcome", "content": ["Welcome1"]},
-            finish_reason="tool_calls",
-        )
+        return Completion(reasoning=reasoning, tool_name="apply_content", tool_args={"target": "search", "old_content": "Welcome", "content": ["Welcome1"]}, finish_reason="tool_calls")
     if scenario == "adjacent_edits":
-        return Completion(
-            reasoning=reasoning,
-            tool_name="apply_content",
-            tool_args={"target": "search", "old_content": "Welcome", "content": ["Welcome1"]},
-            extra_tool_calls=[("apply_content", {"target": "search", "old_content": " to ", "content": [" to2 "]})],
-            finish_reason="tool_calls",
-        )
+        return Completion(reasoning=reasoning, tool_name="apply_content", tool_args={"target": "search", "old_content": "Welcome", "content": ["Welcome1"]}, extra_tool_calls=[("apply_content", {"target": "search", "old_content": " to ", "content": [" to2 "]})], finish_reason="tool_calls")
     if scenario == "three_edits":
         # R9: one edit per paragraph of R9_BODY ("Alpha one." / "Bravo two." / "Charlie three.").
         return Completion(
             reasoning=reasoning,
             tool_name="apply_content",
             tool_args={"target": "search", "old_content": "Alpha", "content": ["Alpha1"]},
-            extra_tool_calls=[
-                ("apply_content", {"target": "search", "old_content": "Bravo", "content": ["Bravo2"]}),
-                ("apply_content", {"target": "search", "old_content": "Charlie", "content": ["Charlie3"]}),
-            ],
+            extra_tool_calls=[("apply_content", {"target": "search", "old_content": "Bravo", "content": ["Bravo2"]}), ("apply_content", {"target": "search", "old_content": "Charlie", "content": ["Charlie3"]})],
             finish_reason="tool_calls",
         )
     if scenario == "style_parallel":
-        return Completion(
-            reasoning=reasoning,
-            tool_name="apply_style",
-            tool_args={"style": "Heading 1", "target": "search", "old_content": "Welcome"},
-            extra_tool_calls=[("get_tree", {"strategy": "heading_only", "depth": 1})],
-            finish_reason="tool_calls",
-        )
+        return Completion(reasoning=reasoning, tool_name="apply_style", tool_args={"style": "Heading 1", "target": "search", "old_content": "Welcome"}, extra_tool_calls=[("get_tree", {"strategy": "heading_only", "depth": 1})], finish_reason="tool_calls")
     if scenario == "parallel":
         have_search = "search" in tool_names
         have_tree = "get_tree" in tool_names
         if have_search and have_tree:
             words = _extract_document_words(messages)
             pattern = words[0] if words else "the"
-            return Completion(
-                reasoning=reasoning,
-                tool_name="search",
-                tool_args={"pattern": pattern},
-                extra_tool_calls=[("get_tree", {"strategy": "heading_only", "depth": 1})],
-                finish_reason="tool_calls",
-            )
+            return Completion(reasoning=reasoning, tool_name="search", tool_args={"pattern": pattern}, extra_tool_calls=[("get_tree", {"strategy": "heading_only", "depth": 1})], finish_reason="tool_calls")
         return Completion(content=_html_chat(user_text, turn), reasoning=reasoning, finish_reason="stop")
     if scenario == "python_slow":
         # python_run_script is specialized-tier: delegate to the python domain.
@@ -1518,13 +1226,7 @@ def _scenario_user_turn(
             return _tool_or_html(tool_names, _DELEGATE_TOOL, {"domain": "images", "task": user_text}, user_text, turn)
         return Completion(content=_html_chat(user_text, turn), reasoning=reasoning)
     if scenario == "mutate":
-        return _tool_or_html(
-            tool_names,
-            "apply_content",
-            {"target": "end", "content": ["<p>Mock filler paragraph from soak server.</p>"]},
-            user_text,
-            turn,
-        )
+        return _tool_or_html(tool_names, "apply_content", {"target": "end", "content": ["<p>Mock filler paragraph from soak server.</p>"]}, user_text, turn)
     if scenario == "sheet_list":
         # sheet_list is specialized-tier (sheets domain). Main Calc chat
         # advertises get_sheet_summary instead — E12 uses that fallback.
@@ -1534,20 +1236,9 @@ def _scenario_user_turn(
         return _tool_or_html(tool_names, "slide_list", {}, user_text, turn)
     if scenario in {"peer_total", "peer_wait"}:
         if _DELEGATE_TOOL in tool_names:
-            return _tool_or_html(
-                tool_names,
-                _DELEGATE_TOOL,
-                {
-                    "domain": "document_research",
-                    "task": user_text or "Add a Total row and reply via peer_send_result.",
-                },
-                user_text,
-                turn,
-            )
+            return _tool_or_html(tool_names, _DELEGATE_TOOL, {"domain": "document_research", "task": user_text or "Add a Total row and reply via peer_send_result."}, user_text, turn)
     if scenario == "tree":
-        return _specialized_inner_completion(messages, tool_names, config) if _is_specialized_inner(tool_names) else Completion(
-            content=_html_chat(user_text, turn), reasoning=reasoning
-        )
+        return _specialized_inner_completion(messages, tool_names, config) if _is_specialized_inner(tool_names) else Completion(content=_html_chat(user_text, turn), reasoning=reasoning)
     if scenario == "ocr":
         # Packet O: OCR is the specialized "vision" domain (image_extract_structure).
         if "image_extract_structure" in tool_names:
@@ -1594,36 +1285,16 @@ def decide_completion(payload: dict[str, Any], config: MockLLMConfig, turns: _Tu
     if _is_main_chat(tool_names) and last_role == "tool":
         last_called_tool = called[-1] if called else ""
         # Calc peer turn: after the Total formula, delegate document_research to reply.
-        if last_called_tool == "write_range" and (
-            envelope or scenario in {"peer_total", "peer_wait"}
-        ):
+        if last_called_tool == "write_range" and (envelope or scenario in {"peer_total", "peer_wait"}):
             env = envelope or {}
-            task = (
-                "Reply to the peer envelope with peer_send_result: document_url=%s "
-                "message=<one HTML/result string> then finish immediately."
-                % (env.get("uid") or env.get("url") or "writer",)
-            )
-            return Completion(
-                reasoning=reasoning,
-                tool_name=_DELEGATE_TOOL,
-                tool_args={"domain": "document_research", "task": task},
-                finish_reason="tool_calls",
-            )
+            task = "Reply to the peer envelope with peer_send_result: document_url=%s message=<one HTML/result string> then finish immediately." % (env.get("uid") or env.get("url") or "writer",)
+            return Completion(reasoning=reasoning, tool_name=_DELEGATE_TOOL, tool_args={"domain": "document_research", "task": task}, finish_reason="tool_calls")
         if last_called_tool == "comment_add":
-            return Completion(
-                content="<p>Comment inserted successfully.</p>",
-                reasoning=reasoning,
-                finish_reason="stop",
-            )
+            return Completion(content="<p>Comment inserted successfully.</p>", reasoning=reasoning, finish_reason="stop")
         if last_called_tool == "apply_content" and _looks_like_comment(user_text):
             words = _extract_document_words(messages)
             first_word = words[0] if words else "Hello"
-            return Completion(
-                reasoning="Mock thinking: inserted text, now adding comment to first word.",
-                tool_name="comment_add",
-                tool_args={"search": first_word, "content": f"Mock comment on '{first_word}'"},
-                finish_reason="tool_calls",
-            )
+            return Completion(reasoning="Mock thinking: inserted text, now adding comment to first word.", tool_name="comment_add", tool_args={"search": first_word, "content": f"Mock comment on '{first_word}'"}, finish_reason="tool_calls")
         tool_text = ""
         for msg in reversed(messages):
             if isinstance(msg, dict) and msg.get("role") == "tool":
@@ -1631,31 +1302,17 @@ def decide_completion(payload: dict[str, Any], config: MockLLMConfig, turns: _Tu
                 if SNAPSHOT_HEADER in tool_text:
                     tool_text = tool_text[: tool_text.find(SNAPSHOT_HEADER)].strip()
                 break
-        return Completion(
-            content=_html_tool_wrapup(user_text, last_called_tool, tool_text),
-            reasoning=reasoning,
-            finish_reason="stop",
-        )
+        return Completion(content=_html_tool_wrapup(user_text, last_called_tool, tool_text), reasoning=reasoning, finish_reason="stop")
 
     if last_role != "tool":
         # Calc receives a peer task: local formula work first, then (on the
         # tool-follow-up) document_research to send the reply. Writer follow-up
         # applies the HTML reply. Do this before phrase-triggered delegate.
         if envelope and envelope.get("kind") != "result" and "write_range" in tool_names:
-            return Completion(
-                reasoning=reasoning,
-                tool_name="write_range",
-                tool_args={"range": ["A4:B4"], "values": '["Total","=SUM(B2:B3)"]'},
-                finish_reason="tool_calls",
-            )
+            return Completion(reasoning=reasoning, tool_name="write_range", tool_args={"range": ["A4:B4"], "values": '["Total","=SUM(B2:B3)"]'}, finish_reason="tool_calls")
         if envelope and envelope.get("kind") == "result" and "apply_content" in tool_names:
             body = user_raw.split("\n\n", 1)[-1].strip() or "Peer reply."
-            return Completion(
-                reasoning=reasoning,
-                tool_name="apply_content",
-                tool_args={"target": "end", "content": ["<p>%s</p>" % html.escape(body[:400])]},
-                finish_reason="tool_calls",
-            )
+            return Completion(reasoning=reasoning, tool_name="apply_content", tool_args={"target": "end", "content": ["<p>%s</p>" % html.escape(body[:400])]}, finish_reason="tool_calls")
         soak = _scenario_user_turn(scenario, tool_names, user_text, messages, turn, config)
         if soak is not None:
             if config.sse_comments:
@@ -1666,27 +1323,11 @@ def decide_completion(payload: dict[str, Any], config: MockLLMConfig, turns: _Tu
         words = _extract_document_words(messages)
         if words:
             first_word = words[0]
-            return Completion(
-                reasoning="Mock thinking: found document text, adding comment to first word.",
-                tool_name="comment_add",
-                tool_args={"search": first_word, "content": f"Mock comment on '{first_word}'"},
-                finish_reason="tool_calls",
-            )
-        return Completion(
-            reasoning="Mock thinking: document is empty, inserting initial text with apply_content.",
-            tool_name="apply_content",
-            tool_args={"target": "beginning", "content": ["<p>Hello world from mock LLM.</p>"]},
-            finish_reason="tool_calls",
-        )
+            return Completion(reasoning="Mock thinking: found document text, adding comment to first word.", tool_name="comment_add", tool_args={"search": first_word, "content": f"Mock comment on '{first_word}'"}, finish_reason="tool_calls")
+        return Completion(reasoning="Mock thinking: document is empty, inserting initial text with apply_content.", tool_name="apply_content", tool_args={"target": "beginning", "content": ["<p>Hello world from mock LLM.</p>"]}, finish_reason="tool_calls")
 
     if _is_main_chat(tool_names) and (config.always_research or _looks_like_research(user_text)):
-        return _tool_or_html(
-            tool_names,
-            _DELEGATE_TOOL,
-            {"domain": "web_research", "task": user_text or "mock research"},
-            user_text,
-            turn,
-        )
+        return _tool_or_html(tool_names, _DELEGATE_TOOL, {"domain": "web_research", "task": user_text or "mock research"}, user_text, turn)
 
     last_user = _last_user_message(messages)
     last_content = last_user.get("content") if last_user else None
@@ -1695,20 +1336,12 @@ def decide_completion(payload: dict[str, Any], config: MockLLMConfig, turns: _Tu
         if _looks_like_stt_prompt(user_text):
             return Completion(content=transcript, finish_reason="stop")
         dur = audio_duration_s(_first_audio_b64(last_content))
-        out = Completion(
-            content=_html_audio_reply(user_text, transcript, dur),
-            reasoning="Mock thinking: native audio in the user message.",
-            finish_reason="stop",
-        )
+        out = Completion(content=_html_audio_reply(user_text, transcript, dur), reasoning="Mock thinking: native audio in the user message.", finish_reason="stop")
         if config.sse_comments:
             out.sse_comments = True
         return out
 
-    out = Completion(
-        content=_html_chat(user_text, turn),
-        reasoning=reasoning,
-        finish_reason="stop",
-    )
+    out = Completion(content=_html_chat(user_text, turn), reasoning=reasoning, finish_reason="stop")
     if config.sse_comments:
         out.sse_comments = True
     return out
@@ -1719,12 +1352,7 @@ def _completion_id() -> str:
 
 
 def _chunk_obj(model: str, delta: dict[str, Any], finish_reason: str | None = None) -> dict[str, Any]:
-    return {
-        "id": _completion_id(),
-        "object": "chat.completion.chunk",
-        "model": model,
-        "choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}],
-    }
+    return {"id": _completion_id(), "object": "chat.completion.chunk", "model": model, "choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}]}
 
 
 def _iter_reasoning_chunks(completion: Completion, model: str) -> Iterator[dict[str, Any]]:
@@ -1736,10 +1364,7 @@ def _iter_reasoning_chunks(completion: Completion, model: str) -> Iterator[dict[
         if text:
             yield _chunk_obj(model, {"reasoning_content": text})
         if mode == "details":
-            yield _chunk_obj(
-                model,
-                {"reasoning_details": [{"type": "reasoning.text", "text": text or "mock details"}]},
-            )
+            yield _chunk_obj(model, {"reasoning_details": [{"type": "reasoning.text", "text": text or "mock details"}]})
         return
     if text:
         # Several small reasoning deltas so [Thinking] paints before HTML.
@@ -1763,24 +1388,9 @@ def iter_sse_payloads(completion: Completion, model: str, chunk_chars: int = DEF
         for index, (name, args_dict) in enumerate(calls):
             call_id = "call_mock_" + uuid.uuid4().hex[:8]
             args = json.dumps(args_dict or {}, ensure_ascii=False)
-            yield _chunk_obj(
-                model,
-                {
-                    "tool_calls": [
-                        {
-                            "index": index,
-                            "id": call_id,
-                            "type": "function",
-                            "function": {"name": name, "arguments": ""},
-                        }
-                    ]
-                },
-            )
+            yield _chunk_obj(model, {"tool_calls": [{"index": index, "id": call_id, "type": "function", "function": {"name": name, "arguments": ""}}]})
             for i in range(0, len(args), step):
-                yield _chunk_obj(
-                    model,
-                    {"tool_calls": [{"index": index, "function": {"arguments": args[i : i + step]}}]},
-                )
+                yield _chunk_obj(model, {"tool_calls": [{"index": index, "function": {"arguments": args[i : i + step]}}]})
         yield _chunk_obj(model, {}, finish_reason="tool_calls")
         return
     text = completion.content or ""
@@ -1806,46 +1416,13 @@ def sync_response_body(completion: Completion, model: str) -> dict[str, Any]:
     calls = completion_tool_calls(completion)
     if calls:
         message["content"] = None
-        message["tool_calls"] = [
-            {
-                "id": "call_mock_" + uuid.uuid4().hex[:8],
-                "type": "function",
-                "function": {
-                    "name": name,
-                    "arguments": json.dumps(args or {}, ensure_ascii=False),
-                },
-            }
-            for name, args in calls
-        ]
-    return {
-        "id": _completion_id(),
-        "object": "chat.completion",
-        "model": model,
-        "choices": [
-            {
-                "index": 0,
-                "message": message,
-                "finish_reason": completion.finish_reason,
-            }
-        ],
-        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-    }
+        message["tool_calls"] = [{"id": "call_mock_" + uuid.uuid4().hex[:8], "type": "function", "function": {"name": name, "arguments": json.dumps(args or {}, ensure_ascii=False)}} for name, args in calls]
+    return {"id": _completion_id(), "object": "chat.completion", "model": model, "choices": [{"index": 0, "message": message, "finish_reason": completion.finish_reason}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
 
 
 def models_list_body() -> dict[str, Any]:
-    chat = {
-        "id": MOCK_MODEL_ID,
-        "object": "model",
-        "owned_by": "writeragent-mock",
-        "context_length": MOCK_CONTEXT_WINDOW,
-        "architecture": {"input_modalities": ["text", "audio"], "output_modalities": ["text"]},
-    }
-    stt = {
-        "id": MOCK_STT_MODEL_ID,
-        "object": "model",
-        "owned_by": "writeragent-mock",
-        "architecture": {"input_modalities": ["audio"], "output_modalities": ["text"]},
-    }
+    chat = {"id": MOCK_MODEL_ID, "object": "model", "owned_by": "writeragent-mock", "context_length": MOCK_CONTEXT_WINDOW, "architecture": {"input_modalities": ["text", "audio"], "output_modalities": ["text"]}}
+    stt = {"id": MOCK_STT_MODEL_ID, "object": "model", "owned_by": "writeragent-mock", "architecture": {"input_modalities": ["audio"], "output_modalities": ["text"]}}
     return {"object": "list", "data": [chat, stt]}
 
 
@@ -2069,13 +1646,7 @@ def make_handler_class(config: MockLLMConfig, turns: _TurnState | None = None) -
             # Only consume the one-shot counter when the request actually contains audio.
             if has_audio and (config.fail_native_audio or _consume_one_shot(config, "fail_native_audio_400_count")):
                 record_capture(config, summarize_chat_payload(payload, None, config))
-                self._send_json(
-                    400,
-                    openai_error_body(
-                        "HTTP 400 input validation: unsupported modality for input audio",
-                        "invalid_request_error",
-                    ),
-                )
+                self._send_json(400, openai_error_body("HTTP 400 input validation: unsupported modality for input audio", "invalid_request_error"))
                 return
             completion = decide_completion(payload, config, state)
             record_capture(config, summarize_chat_payload(payload, completion, config))
@@ -2173,70 +1744,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="OfficeAgent mock OpenAI chat endpoint")
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument(
-        "--delay-ms",
-        type=int,
-        default=25,
-        help="Pause between SSE chunks (and before sync JSON unless --sync-delay-ms is set)",
-    )
-    parser.add_argument(
-        "--sync-delay-ms",
-        type=int,
-        default=None,
-        help="Pause before each non-streaming JSON response (nested smol/specialized). Default: --delay-ms",
-    )
-    parser.add_argument(
-        "--offline",
-        action="store_true",
-        help="Smol research path skips web_search/visit_webpage (final_answer only)",
-    )
-    parser.add_argument(
-        "--always-research",
-        action="store_true",
-        help="Main chat always delegates to the web_research domain on user turns",
-    )
-    parser.add_argument(
-        "--scenario",
-        default="none",
-        choices=sorted(SCENARIO_IDS),
-        help="Force a soak scenario on user turns (overrides phrase matching)",
-    )
+    parser.add_argument("--delay-ms", type=int, default=25, help="Pause between SSE chunks (and before sync JSON unless --sync-delay-ms is set)")
+    parser.add_argument("--sync-delay-ms", type=int, default=None, help="Pause before each non-streaming JSON response (nested smol/specialized). Default: --delay-ms")
+    parser.add_argument("--offline", action="store_true", help="Smol research path skips web_search/visit_webpage (final_answer only)")
+    parser.add_argument("--always-research", action="store_true", help="Main chat always delegates to the web_research domain on user turns")
+    parser.add_argument("--scenario", default="none", choices=sorted(SCENARIO_IDS), help="Force a soak scenario on user turns (overrides phrase matching)")
     parser.add_argument("--chunk-chars", type=int, default=DEFAULT_CHUNK_CHARS, help="SSE tool-arg fragment size")
     parser.add_argument("--fail", default="none", choices=FAIL_MODES, help="Fail every request this way")
-    parser.add_argument(
-        "--fail-image",
-        default="none",
-        choices=["none", "status", "malformed", "hang"],
-        help="Fail image generation requests this way",
-    )
-    parser.add_argument(
-        "--image-delay-s",
-        type=float,
-        default=0.0,
-        help="Pause before responding to image generation requests",
-    )
-    parser.add_argument(
-        "--image-status",
-        type=int,
-        default=500,
-        help="HTTP status code for --fail-image status",
-    )
-    parser.add_argument(
-        "--fail-after-chunks",
-        type=int,
-        default=DEFAULT_FAIL_AFTER_CHUNKS,
-        help="When hang: write this many SSE objects then drop the socket",
-    )
-    parser.add_argument(
-        "--sse-comments",
-        action="store_true",
-        help="Emit ': ping' SSE comments between data events",
-    )
-    parser.add_argument(
-        "--transcript",
-        default=DEFAULT_TRANSCRIPT,
-        help="Canned STT / native-audio transcript (no real ASR)",
-    )
+    parser.add_argument("--fail-image", default="none", choices=["none", "status", "malformed", "hang"], help="Fail image generation requests this way")
+    parser.add_argument("--image-delay-s", type=float, default=0.0, help="Pause before responding to image generation requests")
+    parser.add_argument("--image-status", type=int, default=500, help="HTTP status code for --fail-image status")
+    parser.add_argument("--fail-after-chunks", type=int, default=DEFAULT_FAIL_AFTER_CHUNKS, help="When hang: write this many SSE objects then drop the socket")
+    parser.add_argument("--sse-comments", action="store_true", help="Emit ': ping' SSE comments between data events")
+    parser.add_argument("--transcript", default=DEFAULT_TRANSCRIPT, help="Canned STT / native-audio transcript (no real ASR)")
     return parser
 
 

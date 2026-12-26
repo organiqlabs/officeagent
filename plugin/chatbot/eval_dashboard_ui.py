@@ -62,9 +62,7 @@ class EvalDashboard:
         current_endpoint = str(get_config("endpoint") or "").strip()
         # Fill from the LRU; a catalog fetch before execute() would block the UI
         # on a dead endpoint. The worker fills the list.
-        populate_combobox_with_lru(
-            model_ctrl, current_model, "model_lru", current_endpoint,
-        )
+        populate_combobox_with_lru(model_ctrl, current_model, "model_lru", current_endpoint)
         self._schedule_models_fetch(current_endpoint, current_model)
 
         self._dlg.getControl("btn_run").addActionListener(EvalRunListener(self))
@@ -77,20 +75,12 @@ class EvalDashboard:
         ctrl = best_effort(lambda: self._dlg.getControl("models"), "Eval dashboard model combo unavailable")
         if ctrl is None:
             return
-        populate_combobox_with_lru(
-            ctrl, current_model, "model_lru", endpoint,
-            remote_models=models,
-        )
+        populate_combobox_with_lru(ctrl, current_model, "model_lru", endpoint, remote_models=models)
 
     def _schedule_models_fetch(self, endpoint: str, current_model: str) -> None:
-        cached = memo_text_models_or_fetch(
-            endpoint,
-            lambda ids: self._apply_model_list(endpoint, current_model, ids),
-            task_name="eval-models",
-        )
+        cached = memo_text_models_or_fetch(endpoint, lambda ids: self._apply_model_list(endpoint, current_model, ids), task_name="eval-models")
         if cached is not None:
             self._apply_model_list(endpoint, current_model, cached)
-
 
 
 class EvalRunListener(BaseActionListener):
@@ -117,6 +107,7 @@ class EvalRunListener(BaseActionListener):
         # TYPE_CHECKING is true for Pyright: do not follow tests.eval_runner → plugin.main.
         # Runtime TYPE_CHECKING is false: import stays lazy until Run.
         if TYPE_CHECKING:
+
             def run_benchmark_suite(*args: Any, **kwargs: Any) -> dict[str, Any]: ...
         else:
             try:
@@ -127,11 +118,7 @@ class EvalRunListener(BaseActionListener):
                 # path, and the Debug menu that opens this dialog is stripped.
                 # make build still ships tests/eval_runner.py. Without this catch
                 # the Run button raised ImportError inside the listener.
-                self.dialog.getControl("log_area").setText(
-                    "Evaluation benchmarks are not in this extension build.\n"
-                    "Run scripts/prompt_optimization/run_eval.py, or use a dev\n"
-                    "build (make build) that includes tests/eval_runner.py.\n"
-                )
+                self.dialog.getControl("log_area").setText("Evaluation benchmarks are not in this extension build.\nRun scripts/prompt_optimization/run_eval.py, or use a dev\nbuild (make build) that includes tests/eval_runner.py.\n")
                 self.dialog.getControl("status").setText("Unavailable")
                 self.is_running = False
                 return
@@ -169,6 +156,7 @@ class EvalRunListener(BaseActionListener):
 
     def _after_test(self, result: dict[str, Any]) -> None:
         """Posted once per test so the dialog paints without waiting for the suite."""
+
         def _paint() -> None:
             # The suite worker outlives the dialog. Close returns from
             # execute() and show() disposes it, so a late post must not

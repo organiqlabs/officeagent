@@ -65,13 +65,7 @@ def test_analysis_describe_data_none_and_extra_param(monkeypatch: pytest.MonkeyP
     monkeypatch.setitem(helper_registry._BOUND, ("analysis", "describe_data"), fake_describe)
 
     data = [["A", "B"], [1, 2], [3, 4], [5, 6]]
-    spec = {
-        "helper": "describe_data",
-        "params": {
-            "include_outliers": None,
-            "extra_param_should_be_ignored": 123,
-        },
-    }
+    spec = {"helper": "describe_data", "params": {"include_outliers": None, "extra_param_should_be_ignored": 123}}
     res = run_domain("analysis", spec, data)
     assert res["status"] == "ok", res
     assert res["helper"] == "describe_data"
@@ -81,15 +75,7 @@ def test_analysis_describe_data_none_and_extra_param(monkeypatch: pytest.MonkeyP
 def test_optimize_extra_param_returns_invalid_param():
     from plugin.scripting.venv.trusted_dispatch import run_domain
 
-    spec = {
-        "helper": "linear_programming",
-        "params": {
-            "c_col": "cost",
-            "a_cols": ["x", "y"],
-            "b_col": "rhs",
-            "unsupported_extra_param": True,
-        },
-    }
+    spec = {"helper": "linear_programming", "params": {"c_col": "cost", "a_cols": ["x", "y"], "b_col": "rhs", "unsupported_extra_param": True}}
     data = [["cost", "x", "y", "rhs"], [1, 2, 3, 4]]
     res = run_domain("optimize", spec, data)
     assert res["status"] == "error"
@@ -109,15 +95,7 @@ def test_viz_plot_data_keeps_unknown_key_inside_spec(monkeypatch: pytest.MonkeyP
     monkeypatch.setitem(helper_registry._BOUND, ("viz", "plot_data"), fake_plot)
 
     data = [["x", "y"], [1, 2], [3, 4]]
-    spec = {
-        "helper": "plot_data",
-        "params": {
-            "chart_type": "scatter",
-            "x_col": "x",
-            "y_col": "y",
-            "custom_chart_option": "retained",
-        },
-    }
+    spec = {"helper": "plot_data", "params": {"chart_type": "scatter", "x_col": "x", "y_col": "y", "custom_chart_option": "retained"}}
     res = run_domain("viz", spec, data)
     assert res["status"] == "ok", res
     assert res["helper"] == "plot_data"
@@ -137,13 +115,7 @@ def test_quant_extra_param_is_not_error(monkeypatch):
 
     monkeypatch.setitem(helper_registry._BOUND, ("quant", "technical_analysis"), fake_ta)
 
-    spec = {
-        "helper": "technical_analysis",
-        "params": {
-            "indicators": ["sma"],
-            "extra_ignored_key": "some_value",
-        },
-    }
+    spec = {"helper": "technical_analysis", "params": {"indicators": ["sma"], "extra_ignored_key": "some_value"}}
     res = run_domain("quant", spec, [["Close"], [100.0]])
     assert res["status"] == "ok", res
     assert res["helper"] == "technical_analysis"
@@ -164,13 +136,7 @@ def test_symbolic_explicit_none_variable_uses_default(monkeypatch: pytest.Monkey
 
     monkeypatch.setitem(helper_registry._BOUND, ("symbolic", "solve_equation"), fake_solve)
 
-    spec = {
-        "helper": "solve_equation",
-        "params": {
-            "equation": "x^2 - 4 = 0",
-            "variable": None,
-        },
-    }
+    spec = {"helper": "solve_equation", "params": {"equation": "x^2 - 4 = 0", "variable": None}}
     res = run_domain("symbolic", spec, None)
     assert res["status"] == "ok", res
     assert res["helper"] == "solve_equation"
@@ -190,15 +156,7 @@ def test_units_output_style_popped(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setitem(helper_registry._BOUND, ("units", "convert_quantity"), fake_convert)
 
-    spec = {
-        "helper": "convert_quantity",
-        "params": {
-            "value": 100,
-            "from": "meter",
-            "to": "kilometer",
-            "output_style": "compact",
-        },
-    }
+    spec = {"helper": "convert_quantity", "params": {"value": 100, "from": "meter", "to": "kilometer", "output_style": "compact"}}
     res = run_domain("units", spec, None)
     assert res["status"] == "ok", res
     assert res["helper"] == "convert_quantity"

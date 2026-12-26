@@ -3,22 +3,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Literal and descriptor search. No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from plugin.framework.errors import ToolExecutionError
-from plugin.writer.search_normalize import (
-    MatchMode,
-    escape_for_lo_regex,
-    normalize_search_string_for_find,
-    prepare_old_content,
-)
+from plugin.writer.search_normalize import MatchMode, escape_for_lo_regex, normalize_search_string_for_find, prepare_old_content
 from plugin.writer import search_find
-from plugin.writer.search_find import (
-    _compare_normalize_with_spans,
-    _paragraph_matches_part,
-)
+from plugin.writer.search_find import _compare_normalize_with_spans, _paragraph_matches_part
 
 
 def test_find_ranges_regex_case_caps_at_max_search_replacements():
@@ -84,24 +77,18 @@ def test_find_text_ranges_filters_body_and_measures_via_visible_body():
     model.findFirst.return_value = hit_body
     model.findNext.side_effect = [hit_nested, hit_second, None]
 
-    with patch("plugin.writer.search_find.uno_same", side_effect=lambda a, b: a is b), \
-         patch("plugin.writer.search_find.TrackedDeletions") as td_cls, \
-         patch(
-             "plugin.writer.search_find.read_visible_body",
-             side_effect=lambda _m, pos: ("ab hit1 cd hit2", [3, 7] if len(pos) == 2 else [3, 7, 11, 15], []),
-         ):
+    with (
+        patch("plugin.writer.search_find.uno_same", side_effect=lambda a, b: a is b),
+        patch("plugin.writer.search_find.TrackedDeletions") as td_cls,
+        patch("plugin.writer.search_find.read_visible_body", side_effect=lambda _m, pos: ("ab hit1 cd hit2", [3, 7] if len(pos) == 2 else [3, 7, 11, 15], [])),
+    ):
         td_cls.return_value.overlaps.return_value = False
         res = find_text_ranges(model, "hit", limit=1)
     assert res == [{"start": 3, "end": 7, "text": "hit1"}]
 
     model.findFirst.return_value = hit_body
     model.findNext.side_effect = [hit_nested, hit_second, None]
-    with patch("plugin.writer.search_find.uno_same", side_effect=lambda a, b: a is b), \
-         patch("plugin.writer.search_find.TrackedDeletions") as td_cls, \
-         patch(
-             "plugin.writer.search_find.read_visible_body",
-             side_effect=lambda _m, pos: ("ab hit1 cd hit2", [3, 7, 11, 15] if len(pos) == 4 else [], []),
-         ):
+    with patch("plugin.writer.search_find.uno_same", side_effect=lambda a, b: a is b), patch("plugin.writer.search_find.TrackedDeletions") as td_cls, patch("plugin.writer.search_find.read_visible_body", side_effect=lambda _m, pos: ("ab hit1 cd hit2", [3, 7, 11, 15] if len(pos) == 4 else [], [])):
         td_cls.return_value.overlaps.return_value = False
         res_all = find_text_ranges(model, "hit")
     assert res_all == [{"start": 3, "end": 7, "text": "hit1"}, {"start": 11, "end": 15, "text": "hit2"}]
@@ -118,9 +105,7 @@ def test_find_text_ranges_none_offset_raises():
     model.findFirst.return_value = hit
     model.findNext.return_value = None
 
-    with patch("plugin.writer.search_find.uno_same", return_value=True), \
-         patch("plugin.writer.search_find.TrackedDeletions") as td_cls, \
-         patch("plugin.writer.search_find.read_visible_body", return_value=("text", [None, 3], [])):
+    with patch("plugin.writer.search_find.uno_same", return_value=True), patch("plugin.writer.search_find.TrackedDeletions") as td_cls, patch("plugin.writer.search_find.read_visible_body", return_value=("text", [None, 3], [])):
         td_cls.return_value.overlaps.return_value = False
         with pytest.raises(ToolExecutionError):
             find_text_ranges(model, "hit")
@@ -209,10 +194,7 @@ def test_occurrence_range_or_error_payloads():
     # Out of range (OccurrenceOutOfRange carries winning mode)
     from plugin.writer.search_find import OccurrenceOutOfRange
 
-    with patch(
-        "plugin.writer.search_find.find_occurrence_range",
-        side_effect=OccurrenceOutOfRange("occurrence 2 out of range", MatchMode(True, False)),
-    ):
+    with patch("plugin.writer.search_find.find_occurrence_range", side_effect=OccurrenceOutOfRange("occurrence 2 out of range", MatchMode(True, False))):
         rng, err, mode = occurrence_range_or_error(doc, "text", 2, case_sensitive=None, subject="test_param")
         assert rng is None
         assert err is not None
@@ -293,8 +275,7 @@ def test_iter_literal_ranges_all_candidates_yields_all():
     doc.findFirst.side_effect = lambda sd: _hit_for_search_string(sd.SearchString, frame_hit, anchor, body_hit)
     doc.findNext.return_value = None
 
-    with patch("plugin.writer.search_find.get_string_without_tracked_deletions", side_effect=["Hello", "World"] * 2), \
-         patch("plugin.writer.search_find.uno_same", return_value=True):
+    with patch("plugin.writer.search_find.get_string_without_tracked_deletions", side_effect=["Hello", "World"] * 2), patch("plugin.writer.search_find.uno_same", return_value=True):
         mode = MatchMode(False, False)
         # 1. all_candidates=False: merges typed literal and chain hits, stopping before the collapsed source
         hits_default = list(iter_literal_ranges(doc, "Hello\nWorld", mode, deletions, all_candidates=False))
@@ -306,13 +287,11 @@ def test_iter_literal_ranges_all_candidates_yields_all():
 
 
 def test_compare_normalize_quotes_and_dashes():
-
     assert _compare_normalize_with_spans("it’s", MatchMode(False, True))[0] == _compare_normalize_with_spans("it's", MatchMode(False, True))[0]
     assert _compare_normalize_with_spans("a–b", MatchMode(False, True))[0] == _compare_normalize_with_spans("a-b", MatchMode(False, True))[0]
 
 
 def test_paragraph_matches_part_tail_and_middle():
-
     folded_ci = MatchMode(False, True)
     exact = MatchMode(True, False)
     ok, off = _paragraph_matches_part("prefix and ‘tail’", "'tail'", folded_ci, tail=True)
@@ -330,7 +309,6 @@ def test_paragraph_matches_part_tail_and_middle():
 
 
 def test_paragraph_matches_part_greek_final_sigma():
-
     assert _paragraph_matches_part("ΟΣ", "ος", MatchMode(False, False), head=True)[0] is True
     assert _paragraph_matches_part("Ος", "ΟΣ", MatchMode(False, True))[0] is True
     assert _paragraph_matches_part("ΟΣ", "ος", MatchMode(True, False))[0] is False
@@ -356,8 +334,7 @@ def test_crlf_normalized_for_search_and_chain_matching():
     doc.findFirst.side_effect = _find_first
     doc.findNext.return_value = None
     # The chain matches only if neither part keeps a trailing "\r".
-    with patch("plugin.writer.search_find.get_string_without_tracked_deletions", side_effect=["Line1", "Line2"]), \
-         patch("plugin.writer.search_find.uno_same", return_value=True):
+    with patch("plugin.writer.search_find.get_string_without_tracked_deletions", side_effect=["Line1", "Line2"]), patch("plugin.writer.search_find.uno_same", return_value=True):
         hits = list(iter_literal_ranges(doc, "Line1\r\nLine2", MatchMode(False, False), TrackedDeletions(doc)))
 
     assert hits == [chain_hit]
@@ -394,10 +371,7 @@ def test_find_text_ranges_skips_unmeasurable_hits_and_fills_limit():
                 offsets.append(7)
         return "xx   yy", offsets, []
 
-    with (
-        patch("plugin.writer.search_find.uno_same", return_value=True),
-        patch("plugin.writer.search_find.read_visible_body", side_effect=_measure),
-    ):
+    with patch("plugin.writer.search_find.uno_same", return_value=True), patch("plugin.writer.search_find.read_visible_body", side_effect=_measure):
         doc.findFirst.return_value = unmeasurable
         doc.findNext.side_effect = [good, None]
         rows = find_text_ranges(doc, "yy", limit=1)
@@ -418,10 +392,7 @@ def test_find_text_ranges_skips_unmeasurable_hits_and_fills_limit():
                 offsets.append(2)
         return "xx   yy", offsets, []
 
-    with (
-        patch("plugin.writer.search_find.uno_same", return_value=True),
-        patch("plugin.writer.search_find.read_visible_body", side_effect=_measure_many) as rvb,
-    ):
+    with patch("plugin.writer.search_find.uno_same", return_value=True), patch("plugin.writer.search_find.read_visible_body", side_effect=_measure_many) as rvb:
         doc.findFirst.return_value = bad_hits[0]
         doc.findNext.side_effect = [*bad_hits[1:], good, None]
         rows_many = find_text_ranges(doc, "yy", limit=1)
@@ -430,10 +401,7 @@ def test_find_text_ranges_skips_unmeasurable_hits_and_fills_limit():
 
 
 def test_in_body_and_starts_before_order_body_before_header_when_compare_does_not_throw():
-    from plugin.writer.search_find import (
-        _in_body,
-        _starts_before,
-    )
+    from plugin.writer.search_find import _in_body, _starts_before
 
     body_start = object()
     body_end = object()
@@ -446,9 +414,7 @@ def test_in_body_and_starts_before_order_body_before_header_when_compare_does_no
     body = MagicMock()
     body.getStart.return_value = body_start
     body.getEnd.return_value = body_end
-    body.compareRegionStarts.side_effect = lambda a, b: (
-        1 if order_pos[a] < order_pos[b] else (-1 if order_pos[a] > order_pos[b] else 0)
-    )
+    body.compareRegionStarts.side_effect = lambda a, b: (1 if order_pos[a] < order_pos[b] else (-1 if order_pos[a] > order_pos[b] else 0))
 
     assert _in_body(body, body_rng) is True
     assert _in_body(body, header_rng) is False
@@ -481,18 +447,11 @@ def test_merge_in_search_order_interleaves_and_breaks_ties_for_first():
     typed_header.getText.return_value.compareRegionStarts.side_effect = RuntimeError("cross-text compare")
     chain_frame.getText.return_value.compareRegionStarts.side_effect = RuntimeError("cross-text compare")
 
-    merged = list(
-        _merge_in_search_order(
-            body,
-            iter([typed_mid, typed_header]),
-            iter([chain_first, chain_late, chain_frame]),
-        )
-    )
+    merged = list(_merge_in_search_order(body, iter([typed_mid, typed_header]), iter([chain_first, chain_late, chain_frame])))
     assert merged == [chain_first, typed_mid, chain_late, typed_header, chain_frame]
 
 
 def test_paragraph_matches_part_collapses_space_runs_tabs_and_soft_hyphens():
-
     exact = MatchMode(True, False)
     ok, off = _paragraph_matches_part("a  b KEY rest", "a b KEY", exact, head=True)
     assert ok is True and off == len("a  b KEY")
@@ -525,11 +484,7 @@ def test_paragraph_matches_part_multi_line_part_ignores_spaces_beside_breaks():
 
 
 def test_occurrence_and_first_range_skip_index_hits_and_error_when_only_in_index():
-    from plugin.writer.search_find import (
-        MatchOnlyInIndex,
-        find_first_range,
-        occurrence_range_or_error,
-    )
+    from plugin.writer.search_find import MatchOnlyInIndex, find_first_range, occurrence_range_or_error
 
     toc_hit = MagicMock(name="toc_hit")
     body_hit = MagicMock(name="body_hit")
@@ -545,8 +500,7 @@ def test_occurrence_and_first_range_skip_index_hits_and_error_when_only_in_index
     def fake_enclosing_index(rng):
         return MagicMock() if rng in index_hits else None
 
-    with patch("plugin.writer.edit_locks.enclosing_index", side_effect=fake_enclosing_index), \
-         patch("plugin.writer.search_find.uno_same", return_value=False):
+    with patch("plugin.writer.edit_locks.enclosing_index", side_effect=fake_enclosing_index), patch("plugin.writer.search_find.uno_same", return_value=False):
         # 1. TOC hit before body hits: occurrence=0 gets first body hit, occurrence=1 gets second.
         doc.findFirst.return_value = toc_hit
         doc.findNext.side_effect = [body_hit, second_body_hit, None]
@@ -589,9 +543,7 @@ def test_occurrence_and_first_range_skip_index_hits_and_error_when_only_in_index
             assert "manual line break" in err_idx["message"]
             assert mode_idx.skipped_index_matches == 1
 
-            found_fb, err_fb, mode_fb = occurrence_range_or_error(
-                doc, "Table of Contents", 0, subject="search_text", allow_index_fallback=True
-            )
+            found_fb, err_fb, mode_fb = occurrence_range_or_error(doc, "Table of Contents", 0, subject="search_text", allow_index_fallback=True)
             assert found_fb is toc_hit and err_fb is None
             assert mode_fb.skipped_index_matches == 0
 
@@ -609,9 +561,7 @@ def test_skipped_index_hits_are_not_compared_pairwise():
     doc.getDocumentIndexes.return_value.hasElements.return_value = True
     doc.findFirst.return_value = toc_hits[0]
     doc.findNext.side_effect = [*toc_hits[1:], body_hit]
-    with patch("plugin.writer.edit_locks.enclosing_index", side_effect=lambda r: MagicMock() if r in toc_hits else None), \
-         patch.object(search_find, "uno_same", return_value=False), \
-         patch.object(search_find, "same_range", wraps=search_find.same_range) as spy:
+    with patch("plugin.writer.edit_locks.enclosing_index", side_effect=lambda r: MagicMock() if r in toc_hits else None), patch.object(search_find, "uno_same", return_value=False), patch.object(search_find, "same_range", wraps=search_find.same_range) as spy:
         found, mode = search_find.find_occurrence_range(doc, "Budget plan")
     assert found is body_hit and mode.skipped_index_matches == 6
     assert spy.call_count < len(toc_hits)

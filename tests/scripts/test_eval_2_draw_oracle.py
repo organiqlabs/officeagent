@@ -42,29 +42,16 @@ _PASSING_LABELS = (
 )
 
 
-def _write_labeled_odg(
-    path: Path,
-    labels: tuple[str, ...],
-    *,
-    connectors: int = 3,
-) -> Path:
+def _write_labeled_odg(path: Path, labels: tuple[str, ...], *, connectors: int = 3) -> Path:
     """Build a process-map-shaped ODG from labels + dummy connectors."""
     write_draw_primary_odg(path)
     frames: list[str] = []
     y = 2.0
     for idx, label in enumerate(labels):
-        frames.append(
-            f'<draw:frame draw:name="node_{idx}" svg:x="2cm" svg:y="{y:.1f}cm" '
-            f'svg:width="8cm" svg:height="1.2cm"><draw:text-box>'
-            f"<text:p>{label}</text:p>"
-            "</draw:text-box></draw:frame>"
-        )
+        frames.append(f'<draw:frame draw:name="node_{idx}" svg:x="2cm" svg:y="{y:.1f}cm" svg:width="8cm" svg:height="1.2cm"><draw:text-box><text:p>{label}</text:p></draw:text-box></draw:frame>')
         y += 1.4
     for idx in range(connectors):
-        frames.append(
-            f'<draw:connector draw:name="link_{idx}" svg:x1="10cm" svg:y1="{2 + idx:.1f}cm" '
-            f'svg:x2="11cm" svg:y2="{3 + idx:.1f}cm"/>'
-        )
+        frames.append(f'<draw:connector draw:name="link_{idx}" svg:x1="10cm" svg:y1="{2 + idx:.1f}cm" svg:x2="11cm" svg:y2="{3 + idx:.1f}cm"/>')
     _write_odg_zip(path, page_name="ProcessFlow", body_inner="".join(frames))
     return path
 
@@ -85,38 +72,20 @@ def test_blank_canvas_fails(tmp_path: Path) -> None:
 
 
 def test_missing_clearbend_fails() -> None:
-    text = "\n".join(
-        label.replace("Clearbend Logistics Hub — inbound piece flow", "Some other hub")
-        for label in _PASSING_LABELS
-    )
-    result = score_drawing(
-        text,
-        labeled_shapes=12,
-        connector_count=4,
-        labeled_chars=200,
-    )
+    text = "\n".join(label.replace("Clearbend Logistics Hub — inbound piece flow", "Some other hub") for label in _PASSING_LABELS)
+    result = score_drawing(text, labeled_shapes=12, connector_count=4, labeled_chars=200)
     assert not result.passed
     assert any("Clearbend" in item for item in result.failures)
 
 
 def test_missing_connectors_fails() -> None:
-    result = score_drawing(
-        "\n".join(_PASSING_LABELS),
-        labeled_shapes=12,
-        connector_count=0,
-        labeled_chars=200,
-    )
+    result = score_drawing("\n".join(_PASSING_LABELS), labeled_shapes=12, connector_count=0, labeled_chars=200)
     assert not result.passed
     assert any("connectors" in item for item in result.failures)
 
 
 def test_husk_body_fails() -> None:
-    result = score_drawing(
-        "\n".join(_PASSING_LABELS) + "\nError: tool failed\n",
-        labeled_shapes=12,
-        connector_count=4,
-        labeled_chars=200,
-    )
+    result = score_drawing("\n".join(_PASSING_LABELS) + "\nError: tool failed\n", labeled_shapes=12, connector_count=4, labeled_chars=200)
     assert not result.passed
     assert any("husk" in item for item in result.failures)
 
@@ -135,35 +104,13 @@ def test_normalize_hyphen_like_folds_identity_dashes() -> None:
 
 def test_unicode_hyphen_anchors_match() -> None:
     text = "\n".join(_PASSING_LABELS).replace("no-read", "no\u2011read")
-    result = score_drawing(
-        text,
-        labeled_shapes=12,
-        connector_count=4,
-        labeled_chars=200,
-    )
+    result = score_drawing(text, labeled_shapes=12, connector_count=4, labeled_chars=200)
     assert result.passed, result.failures
 
 
 def test_synonym_lanes_pass() -> None:
-    labels = (
-        "Clearbend Logistics Hub",
-        "Start inbound receiving",
-        "Unload induction",
-        "Classification: conveyable vs non-conveyable",
-        "Scan / OCR",
-        "Automated divert to chutes",
-        "Outbound dispatch",
-        "Reject / out-of-spec exception",
-        "Manual incompatible triage",
-        "Rescan rework",
-        "End",
-    )
-    result = score_drawing(
-        "\n".join(labels),
-        labeled_shapes=11,
-        connector_count=3,
-        labeled_chars=220,
-    )
+    labels = ("Clearbend Logistics Hub", "Start inbound receiving", "Unload induction", "Classification: conveyable vs non-conveyable", "Scan / OCR", "Automated divert to chutes", "Outbound dispatch", "Reject / out-of-spec exception", "Manual incompatible triage", "Rescan rework", "End")
+    result = score_drawing("\n".join(labels), labeled_shapes=11, connector_count=3, labeled_chars=220)
     assert result.passed, result.failures
 
 

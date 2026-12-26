@@ -80,41 +80,17 @@ NUMERIC_4X4 = [[float(r * 10 + c) for c in range(4)] for r in range(4)]
 NUMERIC_AT_THRESHOLD = grid_with_cell_count(BINARY_MIN_CELLS)
 NUMERIC_BELOW_THRESHOLD = grid_with_cell_count(max(1, BINARY_MIN_CELLS - 1))
 
-MIXED_WITH_ZIP = [
-    [100, "02138", 1.5],
-    [101, "90210", 2.5],
-    [102, "10001", 3.5],
-    [103, "60601", 4.5],
-]
+MIXED_WITH_ZIP = [[100, "02138", 1.5], [101, "90210", 2.5], [102, "10001", 3.5], [103, "60601", 4.5]]
 
-MIXED_LABEL_GRID = [
-    [1.0, "apple", 10.0],
-    [2.0, "banana", 20.0],
-    [3.0, "cherry", 30.0],
-    [4.0, "date", 40.0],
-]
+MIXED_LABEL_GRID = [[1.0, "apple", 10.0], [2.0, "banana", 20.0], [3.0, "cherry", 30.0], [4.0, "date", 40.0]]
 
 
 def legacy_b64_host_pack_split_grid(grid: list[Any] | list[list[Any]]) -> dict[str, Any]:
     """Historical JSON/Base64 split_grid envelope (bench + regression only)."""
     if not grid:
-        return {
-            "__wa_payload__": PAYLOAD_SPLIT_GRID,
-            "dtype": SPLIT_GRID_WIRE_DTYPE,
-            "column_kinds": [],
-            "shape": [0],
-            "strings": {},
-            "b64": "",
-        }
+        return {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": SPLIT_GRID_WIRE_DTYPE, "column_kinds": [], "shape": [0], "strings": {}, "b64": ""}
     buf, strings, column_kinds, shape = _flatten_grid_to_components(grid)
-    return {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": SPLIT_GRID_WIRE_DTYPE,
-        "column_kinds": column_kinds,
-        "shape": shape,
-        "strings": strings,
-        "b64": base64.b64encode(buf.tobytes()).decode("ascii"),
-    }
+    return {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": SPLIT_GRID_WIRE_DTYPE, "column_kinds": column_kinds, "shape": shape, "strings": strings, "b64": base64.b64encode(buf.tobytes()).decode("ascii")}
 
 
 def legacy_b64_host_unpack_split_grid(envelope: dict[str, Any]) -> list[Any] | list[list[Any]]:
@@ -143,11 +119,7 @@ def legacy_b64_host_unpack_split_grid(envelope: dict[str, Any]) -> list[Any] | l
             flat_list = [None if math.isnan(v) else v for v in buf]
     else:
         column_kinds = envelope_column_kinds(envelope, ncols=ncols)
-        flat_list = [
-            strings[str(i)] if str(i) in strings else
-            _host_cell_from_float(val, kind=column_kinds[0 if is_1d else i % ncols])
-            for i, val in enumerate(buf)
-        ]
+        flat_list = [strings[str(i)] if str(i) in strings else _host_cell_from_float(val, kind=column_kinds[0 if is_1d else i % ncols]) for i, val in enumerate(buf)]
 
     if is_1d:
         return flat_list
@@ -165,14 +137,7 @@ def legacy_b64_child_pack_split_grid(arr: Any) -> dict[str, Any]:
     else:
         column_kinds = ["float"] * ncols
     wire_arr = np.ascontiguousarray(arr, dtype=np.float64)
-    return {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": SPLIT_GRID_WIRE_DTYPE,
-        "column_kinds": column_kinds,
-        "shape": list(wire_arr.shape),
-        "strings": {},
-        "b64": base64.b64encode(wire_arr.tobytes()).decode("ascii"),
-    }
+    return {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": SPLIT_GRID_WIRE_DTYPE, "column_kinds": column_kinds, "shape": list(wire_arr.shape), "strings": {}, "b64": base64.b64encode(wire_arr.tobytes()).decode("ascii")}
 
 
 def legacy_b64_child_unpack_split_grid(envelope: dict[str, Any]) -> Any:

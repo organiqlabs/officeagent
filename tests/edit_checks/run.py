@@ -51,13 +51,7 @@ class SequenceRecord:
     not_run: bool = False
 
     def to_json_line(self) -> str:
-        payload: dict[str, Any] = {
-            "names": list(self.names),
-            "failures": list(self.failures),
-            "seconds": round(self.seconds, 3),
-            "skipped": list(self.skipped),
-            "seed": self.seed,
-        }
+        payload: dict[str, Any] = {"names": list(self.names), "failures": list(self.failures), "seconds": round(self.seconds, 3), "skipped": list(self.skipped), "seed": self.seed}
         if self.not_run:
             payload["not_run"] = True
         return json.dumps(payload, ensure_ascii=False)
@@ -67,10 +61,7 @@ class SequenceRecord:
         raw = json.loads(line)
         return cls(
             names=[str(x) for x in raw["names"]],
-            failures=[
-                {"check": str(f["check"]), "action": str(f["action"]), "details": str(f["details"])}
-                for f in raw.get("failures", [])
-            ],
+            failures=[{"check": str(f["check"]), "action": str(f["action"]), "details": str(f["details"])} for f in raw.get("failures", [])],
             seconds=float(raw.get("seconds", 0.0)),
             skipped=[str(x) for x in raw.get("skipped", [])],
             seed=int(raw.get("seed", 0)),
@@ -89,10 +80,7 @@ class FailureGroup:
     shortest_seed: int
 
 
-def parse_action_names(
-    raw: str,
-    available: Mapping[str, Action[Any, Any]] = ACTIONS_BY_NAME,
-) -> list[str]:
+def parse_action_names(raw: str, available: Mapping[str, Action[Any, Any]] = ACTIONS_BY_NAME) -> list[str]:
     """Parse a comma-separated list of action names and validate every entry."""
     names = [part.strip() for part in raw.split(",") if part.strip()]
     if not names:
@@ -104,10 +92,7 @@ def parse_action_names(
     return names
 
 
-def select_actions(
-    area: str | None = None,
-    catalog: Sequence[Action[Any, Any]] = ACTIONS,
-) -> list[Action[Any, Any]]:
+def select_actions(area: str | None = None, catalog: Sequence[Action[Any, Any]] = ACTIONS) -> list[Action[Any, Any]]:
     """Filter *catalog* to *area* when given, raising ValueError for unknown areas."""
     if area is None:
         return list(catalog)
@@ -118,14 +103,7 @@ def select_actions(
     return selected
 
 
-def plan_sequences(
-    *,
-    actions_arg: str | None = None,
-    each: bool = False,
-    pairs: bool = False,
-    area: str | None = None,
-    catalog: Sequence[Action[Any, Any]] = ACTIONS,
-) -> list[list[str]]:
+def plan_sequences(*, actions_arg: str | None = None, each: bool = False, pairs: bool = False, area: str | None = None, catalog: Sequence[Action[Any, Any]] = ACTIONS) -> list[list[str]]:
     """Plan the ordered list of action-name sequences for ``--actions``, ``--each``, or ``--pairs``."""
     modes = sum(bool(flag) for flag in (actions_arg is not None, each, pairs))
     if modes != 1:
@@ -192,16 +170,7 @@ def group_failures(records: Sequence[SequenceRecord]) -> list[FailureGroup]:
             prev = shortest.get(key)
             if prev is None or cand < prev:
                 shortest[key] = cand
-    groups = [
-        FailureGroup(
-            check=check,
-            action=action,
-            count=counts[(check, action)],
-            shortest_names=shortest[(check, action)][1],
-            shortest_seed=shortest[(check, action)][2],
-        )
-        for check, action in counts
-    ]
+    groups = [FailureGroup(check=check, action=action, count=counts[(check, action)], shortest_names=shortest[(check, action)][1], shortest_seed=shortest[(check, action)][2]) for check, action in counts]
     groups.sort(key=lambda g: (-g.count, g.check, g.action))
     return groups
 
@@ -214,24 +183,13 @@ def format_summary(records: Sequence[SequenceRecord]) -> str:
         skipped = sum(1 for rec in records if rec.skipped and not rec.failures and not rec.not_run)
         extra = f", {not_run} not run" if not_run else ""
         return f"No failures ({len(records)} sequence(s), {skipped} skipped by rule{extra})."
-    lines = [
-        f"{g.check} | {g.action} | {g.count}x | {replay_command(g.shortest_names, g.shortest_seed)}"
-        for g in groups
-    ]
+    lines = [f"{g.check} | {g.action} | {g.count}x | {replay_command(g.shortest_names, g.shortest_seed)}" for g in groups]
     if not_run:
         lines.append(f"not_run | {not_run} sequence(s) not run")
     return "\n".join(lines)
 
 
-def reconcile_worker_results(
-    sequences: Sequence[list[str]],
-    buckets: Sequence[Sequence[list[str]]],
-    worker_records: Sequence[Sequence[SequenceRecord]],
-    worker_rcs: Sequence[int],
-    *,
-    seed: int = 0,
-    interrupted: bool = False,
-) -> list[SequenceRecord]:
+def reconcile_worker_results(sequences: Sequence[list[str]], buckets: Sequence[Sequence[list[str]]], worker_records: Sequence[Sequence[SequenceRecord]], worker_rcs: Sequence[int], *, seed: int = 0, interrupted: bool = False) -> list[SequenceRecord]:
     """Assemble one record per planned sequence, marking dead-worker failures and unrun tails."""
     by_key: dict[tuple[str, ...], list[SequenceRecord]] = {}
     for bucket, done, rc in zip(buckets, worker_records, worker_rcs):
@@ -240,35 +198,14 @@ def reconcile_worker_results(
         remaining = list(bucket[len(done) :])
         if not remaining:
             continue
-        last_recorded_stop = bool(done) and any(
-            fail["check"] in ("timeout", "worker") for fail in done[-1].failures
-        )
+        last_recorded_stop = bool(done) and any(fail["check"] in ("timeout", "worker") for fail in done[-1].failures)
         if not interrupted and not last_recorded_stop:
             crashed = remaining[0]
-            crash_rec = SequenceRecord(
-                names=list(crashed),
-                failures=[
-                    {
-                        "check": "worker",
-                        "action": crashed[-1],
-                        "details": f"worker exited {rc} before completing sequence",
-                    }
-                ],
-                seconds=0.0,
-                skipped=[],
-                seed=seed,
-            )
+            crash_rec = SequenceRecord(names=list(crashed), failures=[{"check": "worker", "action": crashed[-1], "details": f"worker exited {rc} before completing sequence"}], seconds=0.0, skipped=[], seed=seed)
             by_key.setdefault(tuple(crashed), []).append(crash_rec)
             remaining = remaining[1:]
         for seq in remaining:
-            unrun = SequenceRecord(
-                names=list(seq),
-                failures=[],
-                seconds=0.0,
-                skipped=[],
-                seed=seed,
-                not_run=True,
-            )
+            unrun = SequenceRecord(names=list(seq), failures=[], seconds=0.0, skipped=[], seed=seed, not_run=True)
             by_key.setdefault(tuple(seq), []).append(unrun)
 
     ordered: list[SequenceRecord] = []
@@ -318,26 +255,11 @@ def _start_worker_soffice(profile_dir: Path) -> Any:
     soffice = tr._resolve_soffice_bin()
     pipe_name = "uno" + secrets.token_hex(8)
     accept = f"pipe,name={pipe_name};urp;"
-    cmd = [
-        str(soffice),
-        "--headless",
-        "--nologo",
-        "--nodefault",
-        "--norestore",
-        "--nofirststartwizard",
-        "--nocrashreport",
-        f"-env:UserInstallation={lo_paths.profile_url(profile_dir)}",
-        f"--accept={accept}",
-    ]
+    cmd = [str(soffice), "--headless", "--nologo", "--nodefault", "--norestore", "--nofirststartwizard", "--nocrashreport", f"-env:UserInstallation={lo_paths.profile_url(profile_dir)}", f"--accept={accept}"]
     child_env, _removed = tr._child_env_without_runner_python()
     child_env.setdefault("WRITERAGENT_KEYSTORE", "0")
     proc = tr._spawn_soffice(cmd, child_env)
-    return tr._connect_uno_accept(
-        proc,
-        accept,
-        path_label="edit-checks",
-        delays=tr._headless_connect_delays(),
-    )
+    return tr._connect_uno_accept(proc, accept, path_label="edit-checks", delays=tr._headless_connect_delays())
 
 
 def _run_worker(plan_path: Path, out_path: Path) -> int:
@@ -387,13 +309,7 @@ def _run_worker(plan_path: Path, out_path: Path) -> int:
                     t0 = time.monotonic()
 
                     def _write_record(rec_failures: list[dict[str, str]]) -> None:
-                        rec = SequenceRecord(
-                            names=seq_names,
-                            failures=rec_failures,
-                            seconds=time.monotonic() - t0,
-                            skipped=step_skipped,
-                            seed=seed,
-                        )
+                        rec = SequenceRecord(names=seq_names, failures=rec_failures, seconds=time.monotonic() - t0, skipped=step_skipped, seed=seed)
                         handle.write(rec.to_json_line() + "\n")
                         handle.flush()
 
@@ -403,45 +319,18 @@ def _run_worker(plan_path: Path, out_path: Path) -> int:
                     try:
                         if idx > 0:
                             basic_document(doc)
-                        failures = check_edits(
-                            ctx,
-                            doc,
-                            WRITER_APP,
-                            seq_actions,
-                            seed=seed,
-                            initial_snapshot=base_open,
-                            initial_saved=base_saved,
-                            skipped=step_skipped,
-                        )
+                        failures = check_edits(ctx, doc, WRITER_APP, seq_actions, seed=seed, initial_snapshot=base_open, initial_saved=base_saved, skipped=step_skipped)
                     except Exception as exc:
                         raised = exc
                     fired = watchdog.disarm()
                     if fired:
                         timed_out = True
-                        _write_record(
-                            [
-                                {
-                                    "check": "timeout",
-                                    "action": seq_names[-1],
-                                    "details": f"Timeout ({timeout_sec}s): soffice stopped; worker stopped",
-                                }
-                            ]
-                        )
+                        _write_record([{"check": "timeout", "action": seq_names[-1], "details": f"Timeout ({timeout_sec}s): soffice stopped; worker stopped"}])
                         break
                     if raised is not None:
-                        _write_record(
-                            [
-                                {
-                                    "check": "worker",
-                                    "action": seq_names[-1],
-                                    "details": f"{type(raised).__name__}: {raised}",
-                                }
-                            ]
-                        )
+                        _write_record([{"check": "worker", "action": seq_names[-1], "details": f"{type(raised).__name__}: {raised}"}])
                         return 1
-                    _write_record(
-                        [{"check": f.check, "action": f.action, "details": f.details} for f in failures]
-                    )
+                    _write_record([{"check": f.check, "action": f.action, "details": f.details} for f in failures])
     finally:
         if keeper is not None and not timed_out:
             try:
@@ -459,15 +348,7 @@ def _run_worker(plan_path: Path, out_path: Path) -> int:
 # --- Parent coordinator -----------------------------------------------------
 
 
-def run_sequences(
-    sequences: Sequence[list[str]],
-    *,
-    seed: int = 0,
-    workers: int = 1,
-    timeout: int = DEFAULT_SEQUENCE_TIMEOUT_SEC,
-    out_file: Path | None = None,
-    lo_python: str | None = None,
-) -> tuple[list[SequenceRecord], int]:
+def run_sequences(sequences: Sequence[list[str]], *, seed: int = 0, workers: int = 1, timeout: int = DEFAULT_SEQUENCE_TIMEOUT_SEC, out_file: Path | None = None, lo_python: str | None = None) -> tuple[list[SequenceRecord], int]:
     """Run *sequences* across *workers* isolated LibreOffice processes and return ``(records, worker_rc)``."""
     if not sequences:
         if out_file is not None:
@@ -490,33 +371,11 @@ def run_sequences(
         for idx, bucket in enumerate(buckets, start=1):
             worker_tmp = uno_parallel.make_worker_tempdir(idx)
             plan_path = worker_tmp / "plan.json"
-            plan_path.write_text(
-                json.dumps({"sequences": bucket, "seed": seed, "timeout": timeout}),
-                encoding="utf-8",
-            )
+            plan_path.write_text(json.dumps({"sequences": bucket, "seed": seed, "timeout": timeout}), encoding="utf-8")
             out_path = results_dir / f"worker-{idx}.jsonl"
             out_paths.append(out_path)
-            cmd = [
-                resolved_py,
-                "-u",
-                "-m",
-                "tests.edit_checks.run",
-                "--worker-plan",
-                str(plan_path),
-                "--worker-out",
-                str(out_path),
-            ]
-            specs.append(
-                uno_parallel.WorkerSpec(
-                    index=idx,
-                    files=[],
-                    cmd=cmd,
-                    env=uno_parallel.worker_tempdir_env(base_env, worker_tmp),
-                    cwd=REPO_ROOT,
-                    cleanup=functools.partial(uno_parallel.cleanup_worker_tempdir, worker_tmp),
-                    target_label=f"{len(bucket)} sequence(s)",
-                )
-            )
+            cmd = [resolved_py, "-u", "-m", "tests.edit_checks.run", "--worker-plan", str(plan_path), "--worker-out", str(out_path)]
+            specs.append(uno_parallel.WorkerSpec(index=idx, files=[], cmd=cmd, env=uno_parallel.worker_tempdir_env(base_env, worker_tmp), cwd=REPO_ROOT, cleanup=functools.partial(uno_parallel.cleanup_worker_tempdir, worker_tmp), target_label=f"{len(bucket)} sequence(s)"))
 
         try:
             worker_results, log_dir = uno_parallel.run_workers(specs, label="edit-checks")
@@ -534,37 +393,21 @@ def run_sequences(
         rc_by_index = {res.index: res.returncode for res in worker_results}
         worker_rcs = [rc_by_index.get(idx, 1) for idx in range(1, len(buckets) + 1)]
         worker_recs = [load_jsonl(path) if path.is_file() else [] for path in out_paths]
-        ordered = reconcile_worker_results(
-            sequences,
-            buckets,
-            worker_recs,
-            worker_rcs,
-            seed=seed,
-            interrupted=False,
-        )
+        ordered = reconcile_worker_results(sequences, buckets, worker_recs, worker_rcs, seed=seed, interrupted=False)
         if out_file is not None:
             write_jsonl(out_file, ordered)
         return ordered, worker_rc
     finally:
         if interrupted and out_file is not None:
             partial_recs = [load_jsonl(path) if path.is_file() else [] for path in out_paths]
-            partial = reconcile_worker_results(
-                sequences,
-                buckets,
-                partial_recs,
-                [130] * len(buckets),
-                seed=seed,
-                interrupted=True,
-            )
+            partial = reconcile_worker_results(sequences, buckets, partial_recs, [130] * len(buckets), seed=seed, interrupted=True)
             write_jsonl(out_file, partial)
         shutil.rmtree(results_dir, ignore_errors=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Create the CLI argument parser for :mod:`tests.edit_checks.run`."""
-    parser = argparse.ArgumentParser(
-        description="Run Writer edit-check sequences or summarize JSONL results.",
-    )
+    parser = argparse.ArgumentParser(description="Run Writer edit-check sequences or summarize JSONL results.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--actions", help="Comma-separated action names to run as one sequence on one document.")
     mode.add_argument("--each", action="store_true", help="Run every selected action alone.")
@@ -574,12 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--area", help=f"Limit --each or --pairs to one area ({', '.join(AREAS)}).")
     parser.add_argument("--seed", type=int, default=0, help="RNG seed passed to check_edits (default: 0).")
     parser.add_argument("--workers", type=int, default=1, help="Number of parallel LibreOffice workers (default: 1).")
-    parser.add_argument(
-        "--timeout",
-        type=int,
-        default=DEFAULT_SEQUENCE_TIMEOUT_SEC,
-        help=f"Per-sequence timeout in seconds (default: {DEFAULT_SEQUENCE_TIMEOUT_SEC}).",
-    )
+    parser.add_argument("--timeout", type=int, default=DEFAULT_SEQUENCE_TIMEOUT_SEC, help=f"Per-sequence timeout in seconds (default: {DEFAULT_SEQUENCE_TIMEOUT_SEC}).")
     parser.add_argument("--out", type=Path, help="Write one JSON line per sequence to FILE.")
 
     # Internal flags used by spawned LO_PYTHON worker subprocesses.
@@ -606,12 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        sequences = plan_sequences(
-            actions_arg=args.actions,
-            each=args.each,
-            pairs=args.pairs,
-            area=args.area,
-        )
+        sequences = plan_sequences(actions_arg=args.actions, each=args.each, pairs=args.pairs, area=args.area)
         if args.workers < 1:
             raise ValueError("--workers must be >= 1")
         if args.timeout < 1:
@@ -620,13 +453,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    records, worker_rc = run_sequences(
-        sequences,
-        seed=args.seed,
-        workers=args.workers,
-        timeout=args.timeout,
-        out_file=args.out,
-    )
+    records, worker_rc = run_sequences(sequences, seed=args.seed, workers=args.workers, timeout=args.timeout, out_file=args.out)
 
     for rec in records:
         print(format_record_line(rec))

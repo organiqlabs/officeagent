@@ -7,6 +7,7 @@
 
 Line-delimited JSON on stdout; host sends ``stop`` on stdin to finalize the WAV.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,14 +22,7 @@ _PROJECT_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", "..", ".."))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from plugin.audio.silence_detector import (
-    DEFAULT_SILENCE_STOP_MS,
-    RECORDER_COMMAND_STOP,
-    RECORDER_STATUS_ERROR,
-    RECORDER_STATUS_OK,
-    RECORDER_STATUS_READY,
-    SilenceDetectorConfig,
-)
+from plugin.audio.silence_detector import DEFAULT_SILENCE_STOP_MS, RECORDER_COMMAND_STOP, RECORDER_STATUS_ERROR, RECORDER_STATUS_OK, RECORDER_STATUS_READY, SilenceDetectorConfig
 from plugin.audio.venv.capture import record_to_wav
 from plugin.framework.ipc import claim_ipc_channel, get_child_ipc_stream, write_json_line
 
@@ -66,7 +60,6 @@ def _stdin_stop_reader(stop_event: threading.Event) -> None:
         stop_event.set()
 
 
-
 def main(argv: list[str] | None = None) -> int:
     claim_ipc_channel()
     if _SCRIPT_DIR in sys.path:
@@ -86,13 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     reader.start()
 
     try:
-        auto_stopped = record_to_wav(
-            output_path,
-            stop_event,
-            on_stream_started=lambda: _emit({"status": RECORDER_STATUS_READY}),
-            silence_config=silence_config,
-            on_ipc_emit=_emit,
-        )
+        auto_stopped = record_to_wav(output_path, stop_event, on_stream_started=lambda: _emit({"status": RECORDER_STATUS_READY}), silence_config=silence_config, on_ipc_emit=_emit)
         _emit({"status": RECORDER_STATUS_OK, "path": output_path, "auto_stopped": auto_stopped})
         return 0
     except Exception as exc:

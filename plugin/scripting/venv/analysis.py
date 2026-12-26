@@ -12,58 +12,21 @@ import logging
 import os
 from typing import Any, cast
 
-from plugin.scripting.venv.coerce import (
-    coerce_bool,
-    coerce_float,
-    coerce_int,
-    coerce_str_list,
-    flat_label,
-    parse_date_column,
-    resolve_columns,
-    resolve_df,
-    table_from_df,
-    dedupe_column_names,
-)
+from plugin.scripting.venv.coerce import coerce_bool, coerce_float, coerce_int, coerce_str_list, flat_label, parse_date_column, resolve_columns, resolve_df, table_from_df, dedupe_column_names
 from plugin.scripting.helper_registry import helper
 from plugin.scripting.venv.results import HelperError, catch_helper_error, error_result, ok_result
-from plugin.scripting.venv.trusted_dispatch import (
-    duplicate_column_labels,
-    finite_float,
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import duplicate_column_labels, finite_float, missing_package_error, run_domain
 from plugin.scripting.venv.map_range import map_over_range
 
-from plugin.scripting.calc_functions_common import (
-    ANALYSIS_MAX_TABLE_ROWS as MAX_TABLE_ROWS,
-    ANALYSIS_DATA_TABLE_ROWS as DATA_TABLE_ROWS,
-    ANALYSIS_MAX_COLS as MAX_COLS,
-)
+from plugin.scripting.calc_functions_common import ANALYSIS_MAX_TABLE_ROWS as MAX_TABLE_ROWS, ANALYSIS_DATA_TABLE_ROWS as DATA_TABLE_ROWS, ANALYSIS_MAX_COLS as MAX_COLS
 
 log = logging.getLogger(__name__)
 
-_AGG_FUNCS = frozenset(
-    (
-        "count",
-        "first",
-        "last",
-        "max",
-        "mean",
-        "median",
-        "min",
-        "nunique",
-        "prod",
-        "quantile",
-        "sem",
-        "skew",
-        "std",
-        "sum",
-        "var",
-    )
-)
+_AGG_FUNCS = frozenset(("count", "first", "last", "max", "mean", "median", "min", "nunique", "prod", "quantile", "sem", "skew", "std", "sum", "var"))
 _ZERO_FILL_AGGS = frozenset({"sum", "count", "prod", "nunique"})
 
 # --- Core Helper Implementations (Venv Execution Path) ---
+
 
 def _markdown_table(columns: list[str], rows: list[list[Any]]) -> str:
     header = "| " + " | ".join(str(c) for c in columns) + " |"
@@ -75,13 +38,7 @@ def _markdown_table(columns: list[str], rows: list[list[Any]]) -> str:
 def _table(name: str, columns: list[Any], rows: list[list[Any]]) -> dict[str, Any]:
     # Plain rows only. truncated is always false. The empty outlier table
     # must keep columns=[], which table_from_df would not do.
-    return {
-        "name": name,
-        "columns": columns,
-        "rows": rows,
-        "truncated": False,
-        "total_rows": len(rows),
-    }
+    return {"name": name, "columns": columns, "rows": rows, "truncated": False, "total_rows": len(rows)}
 
 
 def _reject_duplicate_columns(df: Any) -> None:
@@ -103,13 +60,7 @@ def _format_single_currency(value: Any, symbol: str = "$", decimals: int = 2) ->
 @helper("analysis")
 def format_currency(values: Any, *, symbol: str = "$", decimals: int = 2) -> Any:
     """Format numeric values as currency strings (Excel init-script helper)."""
-    return map_over_range(
-        _format_single_currency,
-        values,
-        symbol=symbol,
-        decimals=decimals,
-        handle_blanks=True,
-    )
+    return map_over_range(_format_single_currency, values, symbol=symbol, decimals=decimals, handle_blanks=True)
 
 
 def _format_single_percent(value: Any, decimals: int = 1) -> str:
@@ -124,12 +75,7 @@ def _format_single_percent(value: Any, decimals: int = 1) -> str:
 @helper("analysis")
 def format_percent(values: Any, *, decimals: int = 1) -> Any:
     """Format numeric values as percentage strings."""
-    return map_over_range(
-        _format_single_percent,
-        values,
-        decimals=decimals,
-        handle_blanks=True,
-    )
+    return map_over_range(_format_single_percent, values, decimals=decimals, handle_blanks=True)
 
 
 def _formatted_cells(formatted: Any) -> list[str]:
@@ -152,19 +98,10 @@ def format_cells_result(name: str, formatted: Any) -> dict[str, Any]:
     `trusted_dispatch.run_domain`'s format arm calls it.
     """
     cells = _formatted_cells(formatted)
-    return ok_result(
-        name,
-        metrics={"count": len(cells)},
-        tables=[_table("formatted", ["value"], [[c] for c in cells])],
-    )
+    return ok_result(name, metrics={"count": len(cells)}, tables=[_table("formatted", ["value"], [[c] for c in cells])])
 
 
-def _describe_columns_from_profile(
-    limited: Any,
-    variables: dict[str, Any],
-    *,
-    include_outliers: bool,
-) -> tuple[list[dict[str, Any]], list[str]]:
+def _describe_columns_from_profile(limited: Any, variables: dict[str, Any], *, include_outliers: bool) -> tuple[list[dict[str, Any]], list[str]]:
     """Map YData Profiling variables JSON into our column summary contract."""
     column_summaries: list[dict[str, Any]] = []
     flags: list[str] = []
@@ -173,19 +110,11 @@ def _describe_columns_from_profile(
     outlier_counts: dict[str, int] = {}
     if include_outliers:
         outlier_result = detect_outliers(limited, method="iqr")
-        outlier_counts = {
-            str(name): int(count)
-            for name, count in (outlier_result.get("metrics") or {}).get("per_column", {}).items()
-        }
+        outlier_counts = {str(name): int(count) for name, count in (outlier_result.get("metrics") or {}).get("per_column", {}).items()}
     for col in limited.columns:
         col_name = str(col)
         var_info = variables.get(col_name, {})
-        summary: dict[str, Any] = {
-            "name": col_name,
-            "dtype": str(limited[col].dtype),
-            "missing_pct": round(float(var_info.get("p_missing", 0.0)), 4),
-            "unique_count": var_info.get("n_unique", 0),
-        }
+        summary: dict[str, Any] = {"name": col_name, "dtype": str(limited[col].dtype), "missing_pct": round(float(var_info.get("p_missing", 0.0)), 4), "unique_count": var_info.get("n_unique", 0)}
         if var_info.get("type") == "Numeric":
             for key in ("mean", "std", "min", "max"):
                 summary[key] = finite_float(var_info.get(key))
@@ -201,15 +130,7 @@ def _describe_columns_from_profile(
 
 @helper("analysis")
 @catch_helper_error
-def describe_data(
-    data: Any,
-    *,
-    include_outliers: bool = True,
-    max_cols: int = MAX_COLS,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def describe_data(data: Any, *, include_outliers: bool = True, max_cols: int = MAX_COLS, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Extended EDA summary — Excel Data Analysis / describe() plus column quality."""
     max_cols_val = coerce_int(max_cols, name="max_cols")
     include_outliers_val = coerce_bool(include_outliers, name="include_outliers", default=True)
@@ -219,14 +140,7 @@ def describe_data(
     coerced = resolve_df(data, headers=headers, header_row=header_row, sheet_hint=sheet_hint)
     df = coerced.df
     if df.empty:
-        return ok_result(
-            "describe_data",
-            metrics={"row_count": 0, "col_count": 0, "cols_analyzed": 0},
-            columns=[],
-            tables=[],
-            flags=["Empty dataset"],
-            metadata=coerced.metadata,
-        )
+        return ok_result("describe_data", metrics={"row_count": 0, "col_count": 0, "cols_analyzed": 0}, columns=[], tables=[], flags=["Empty dataset"], metadata=coerced.metadata)
 
     _reject_duplicate_columns(df)
 
@@ -247,11 +161,7 @@ def describe_data(
     report_json = json.loads(profile.to_json())
     variables = report_json.get("variables", {})
     profile_messages = report_json.get("messages", [])
-    column_summaries, flags = _describe_columns_from_profile(
-        limited,
-        variables,
-        include_outliers=include_outliers_val,
-    )
+    column_summaries, flags = _describe_columns_from_profile(limited, variables, include_outliers=include_outliers_val)
 
     for alert in profile_messages:
         if isinstance(alert, str):
@@ -269,26 +179,13 @@ def describe_data(
         tables=[stats_table],
         flags=flags,
         metadata=coerced.metadata,
-        writer_cleanup_hints={
-            "bullets": [
-                f"{coerced.metadata.get('n_rows', len(df))} rows × {len(cols)} columns analyzed",
-                *(flags[:5]),
-            ],
-        },
+        writer_cleanup_hints={"bullets": [f"{coerced.metadata.get('n_rows', len(df))} rows × {len(cols)} columns analyzed", *(flags[:5])]},
     )
 
 
 @helper("analysis")
 @catch_helper_error
-def kpi_summary(
-    data: Any,
-    metrics: Any,
-    *,
-    agg: Any = ("mean", "min", "max", "sum"),
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def kpi_summary(data: Any, metrics: Any, *, agg: Any = ("mean", "min", "max", "sum"), headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Aggregate KPI table for selected numeric columns (Python-in-Excel init helper)."""
     coerced_metrics = coerce_str_list(metrics, name="metrics")
     if not coerced_metrics:
@@ -310,13 +207,7 @@ def kpi_summary(
 
     summary = df[resolved_metrics].agg(aggs).round(6)
     table = table_from_df(summary.reset_index().rename(columns={"index": "metric"}), name="kpi_summary")
-    return ok_result(
-        "kpi_summary",
-        metrics={"metrics": coerced_metrics, "aggregations": list(coerced_agg)},
-        tables=[table],
-        metadata=coerced.metadata,
-        writer_cleanup_hints={"markdown_table": _markdown_table(cast("list[str]", table["columns"]), cast("list[list[Any]]", table["rows"]))},
-    )
+    return ok_result("kpi_summary", metrics={"metrics": coerced_metrics, "aggregations": list(coerced_agg)}, tables=[table], metadata=coerced.metadata, writer_cleanup_hints={"markdown_table": _markdown_table(cast("list[str]", table["columns"]), cast("list[list[Any]]", table["rows"]))})
 
 
 def _choice(value: Any, allowed: tuple[str, ...], msg: str) -> str:
@@ -332,22 +223,9 @@ def _choice(value: Any, allowed: tuple[str, ...], msg: str) -> str:
 
 @helper("analysis")
 @catch_helper_error
-def detect_outliers(
-    data: Any,
-    *,
-    columns: list[str] | None = None,
-    method: str = "iqr",
-    threshold: float = 1.5,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def detect_outliers(data: Any, *, columns: list[str] | None = None, method: str = "iqr", threshold: float = 1.5, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Flag outliers using IQR, z-score, or sklearn IsolationForest."""
-    method_name = _choice(
-        method,
-        ("iqr", "zscore", "isolation_forest"),
-        f"method must be iqr, zscore, or isolation_forest, got {method!r}",
-    )
+    method_name = _choice(method, ("iqr", "zscore", "isolation_forest"), f"method must be iqr, zscore, or isolation_forest, got {method!r}")
 
     threshold_val = coerce_float(threshold, name="threshold")
     if threshold_val <= 0:
@@ -419,13 +297,7 @@ def detect_outliers(
         flags = [f"{outlier_count} outlier rows (isolation_forest)"] if outlier_count > 0 else []
     else:
         flags = [f"{count} outliers in {col} ({method_name})" for col, count in per_column.items() if count]
-    return ok_result(
-        "detect_outliers",
-        metrics={"outlier_count": outlier_count, "method": method_name, "per_column": per_column},
-        tables=[table],
-        flags=flags,
-        metadata=coerced.metadata,
-    )
+    return ok_result("detect_outliers", metrics={"outlier_count": outlier_count, "method": method_name, "per_column": per_column}, tables=[table], flags=flags, metadata=coerced.metadata)
 
 
 class QuickStats:
@@ -435,15 +307,7 @@ class QuickStats:
     metadata: dict[str, Any]
     _requested_columns: Any
 
-    def __init__(
-        self,
-        data: Any,
-        *,
-        numeric_columns: Any = None,
-        headers: bool = True,
-        header_row: int = 0,
-        sheet_hint: str | None = None,
-    ) -> None:
+    def __init__(self, data: Any, *, numeric_columns: Any = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> None:
         coerced = resolve_df(data, headers=headers, header_row=header_row, sheet_hint=sheet_hint)
         self.df = coerced.df
         self.metadata = coerced.metadata
@@ -475,46 +339,18 @@ class QuickStats:
             rows.append([f"Min {col}", round(float(series.min()), 4)])
             rows.append([f"Max {col}", round(float(series.max()), 4)])
         table = _table("quick_stats", columns, rows)
-        return ok_result(
-            "quick_stats",
-            metrics={"record_count": record_count, "numeric_columns": numeric_columns},
-            tables=[table],
-            metadata=self.metadata,
-            writer_cleanup_hints={"markdown_table": _markdown_table(columns, rows)},
-        )
+        return ok_result("quick_stats", metrics={"record_count": record_count, "numeric_columns": numeric_columns}, tables=[table], metadata=self.metadata, writer_cleanup_hints={"markdown_table": _markdown_table(columns, rows)})
 
 
 @helper("analysis")
-def quick_stats(
-    data: Any,
-    *,
-    numeric_columns: Any = None,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def quick_stats(data: Any, *, numeric_columns: Any = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Template entry. ``QuickStats`` is the class; Run Python Script imports this name."""
-    return QuickStats(
-        data,
-        numeric_columns=numeric_columns,
-        headers=headers,
-        header_row=header_row,
-        sheet_hint=sheet_hint,
-    ).tooltip()
+    return QuickStats(data, numeric_columns=numeric_columns, headers=headers, header_row=header_row, sheet_hint=sheet_hint).tooltip()
 
 
 @helper("analysis")
 @catch_helper_error
-def clean_and_prepare(
-    data: Any,
-    *,
-    drop_duplicates: bool = False,
-    fill_numeric: str = "median",
-    fill_categorical: str = "mode",
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def clean_and_prepare(data: Any, *, drop_duplicates: bool = False, fill_numeric: str = "median", fill_categorical: str = "mode", headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Lightweight cleaning — type coercion, optional dedupe, simple imputation."""
     drop_duplicates_val = coerce_bool(drop_duplicates, name="drop_duplicates", default=False)
 
@@ -575,41 +411,22 @@ def clean_and_prepare(
             actions.append(f"Filled {kind} column {col} with {how}")
 
     table = table_from_df(df, name="cleaned_data", max_rows=DATA_TABLE_ROWS)
-    return ok_result(
-        "clean_and_prepare",
-        metrics={"row_count": int(len(df)), "col_count": int(len(df.columns))},
-        tables=[table],
-        flags=actions,
-        metadata={**coerced.metadata, "n_rows": int(len(df))},
-    )
+    return ok_result("clean_and_prepare", metrics={"row_count": int(len(df)), "col_count": int(len(df.columns))}, tables=[table], flags=actions, metadata={**coerced.metadata, "n_rows": int(len(df))})
 
 
 def _agg_name(value: Any, *, allowed_str: str) -> str:
     if not isinstance(value, str):
-        raise HelperError(
-            "INVALID_PARAM",
-            f"aggfunc must be a string, list of strings, or dict of column to string, got {value!r}",
-        )
+        raise HelperError("INVALID_PARAM", f"aggfunc must be a string, list of strings, or dict of column to string, got {value!r}")
     name = value.strip().lower()
     if name not in _AGG_FUNCS:
-        raise HelperError(
-            "INVALID_PARAM",
-            f"aggfunc must be one of {allowed_str}, got {value!r}",
-        )
+        raise HelperError("INVALID_PARAM", f"aggfunc must be one of {allowed_str}, got {value!r}")
     return name
 
 
-def _normalize_aggfunc(
-    aggfunc: Any,
-    *,
-    key_columns: list[Any] | None,
-) -> str | list[str] | dict[Any, str]:
+def _normalize_aggfunc(aggfunc: Any, *, key_columns: list[Any] | None) -> str | list[str] | dict[Any, str]:
     allowed_str = ", ".join(sorted(_AGG_FUNCS))
     if isinstance(aggfunc, (list, dict)) and not aggfunc:
-        raise HelperError(
-            "INVALID_PARAM",
-            f"aggfunc must name at least one aggregation, got {aggfunc!r}",
-        )
+        raise HelperError("INVALID_PARAM", f"aggfunc must name at least one aggregation, got {aggfunc!r}")
     # None is not a str, list, or dict; the final raise is the same INVALID_PARAM
     if isinstance(aggfunc, str):
         return _agg_name(aggfunc, allowed_str=allowed_str)
@@ -627,17 +444,11 @@ def _normalize_aggfunc(
                 raise HelperError("INVALID_PARAM", f"aggfunc keys must be column names, got {k!r}")
             key = k.strip()
             if key not in labels:
-                raise HelperError(
-                    "INVALID_PARAM",
-                    f"aggfunc key {key!r} is not in {', '.join(labels)}",
-                )
+                raise HelperError("INVALID_PARAM", f"aggfunc key {key!r} is not in {', '.join(labels)}")
             normalized_dict[labels[key]] = _agg_name(v, allowed_str=allowed_str)
         return normalized_dict
 
-    raise HelperError(
-        "INVALID_PARAM",
-        f"aggfunc must be a string, list of strings, or dict of column to string, got {aggfunc!r}",
-    )
+    raise HelperError("INVALID_PARAM", f"aggfunc must be a string, list of strings, or dict of column to string, got {aggfunc!r}")
 
 
 def _flatten_result_columns(df: Any) -> Any:
@@ -655,17 +466,7 @@ def _flatten_result_columns(df: Any) -> Any:
 
 @helper("analysis")
 @catch_helper_error
-def pivot_aggregate(
-    data: Any,
-    *,
-    index: str | list[str],
-    columns: str | list[str] | None = None,
-    values: str | list[str],
-    aggfunc: str | list[str] | dict[str, str] = "sum",
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def pivot_aggregate(data: Any, *, index: str | list[str], columns: str | list[str] | None = None, values: str | list[str], aggfunc: str | list[str] | dict[str, str] = "sum", headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Excel PivotTable wrapper around pandas pivot_table."""
     coerced = resolve_df(data, headers=headers, header_row=header_row, sheet_hint=sheet_hint)
     df = coerced.df
@@ -677,11 +478,7 @@ def pivot_aggregate(
         elif isinstance(values, (list, tuple)) and all(isinstance(v, str) for v in values):
             key_cols = list(values)
         else:
-            return error_result(
-                "INVALID_PARAM",
-                "aggfunc dict requires values to be a column name or list of column names",
-                helper="pivot_aggregate",
-            )
+            return error_result("INVALID_PARAM", "aggfunc dict requires values to be a column name or list of column names", helper="pivot_aggregate")
 
     norm_agg = _normalize_aggfunc(aggfunc, key_columns=key_cols)
 
@@ -703,27 +500,12 @@ def pivot_aggregate(
     flat = pivoted.reset_index()
     flat = _flatten_result_columns(flat)
     table = table_from_df(flat, name="pivot", max_rows=DATA_TABLE_ROWS)
-    return ok_result(
-        "pivot_aggregate",
-        metrics={"row_count": int(len(flat)), "col_count": int(len(flat.columns))},
-        tables=[table],
-        metadata=coerced.metadata,
-        writer_cleanup_hints={"markdown_table": _markdown_table(cast("list[str]", table["columns"]), cast("list[list[Any]]", table["rows"][:10]))},
-    )
+    return ok_result("pivot_aggregate", metrics={"row_count": int(len(flat)), "col_count": int(len(flat.columns))}, tables=[table], metadata=coerced.metadata, writer_cleanup_hints={"markdown_table": _markdown_table(cast("list[str]", table["columns"]), cast("list[list[Any]]", table["rows"][:10]))})
 
 
 @helper("analysis")
 @catch_helper_error
-def group_summary(
-    data: Any,
-    *,
-    by: Any,
-    metrics: Any,
-    aggfunc: str | list[str] | dict[str, str] = "sum",
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def group_summary(data: Any, *, by: Any, metrics: Any, aggfunc: str | list[str] | dict[str, str] = "sum", headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Group-by aggregate summary (Excel SUBTOTAL / pivot rows)."""
     coerced_by = coerce_str_list(by, name="by")
     if not coerced_by:
@@ -743,28 +525,12 @@ def group_summary(
     grouped = df.groupby(resolved_by)[resolved_metrics].agg(norm_agg).reset_index()
     grouped = _flatten_result_columns(grouped)
     table = table_from_df(grouped, name="group_summary", max_rows=DATA_TABLE_ROWS)
-    return ok_result(
-        "group_summary",
-        metrics={"group_count": int(len(grouped))},
-        tables=[table],
-        metadata=coerced.metadata,
-    )
+    return ok_result("group_summary", metrics={"group_count": int(len(grouped))}, tables=[table], metadata=coerced.metadata)
 
 
 @helper("analysis")
 @catch_helper_error
-def compare_periods(
-    data: Any,
-    *,
-    date_col: str,
-    value_col: str,
-    period: str = "Y",
-    calc: str = "pct_change",
-    agg: str = "sum",
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def compare_periods(data: Any, *, date_col: str, value_col: str, period: str = "Y", calc: str = "pct_change", agg: str = "sum", headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """YoY / QoQ style period-over-period change.
 
     ``agg`` defaults to ``sum`` (revenue). A price or a rate needs ``mean`` or
@@ -786,18 +552,10 @@ def compare_periods(
         return error_result("INVALID_PARAM", f"agg must be sum, mean, or last, got {agg_name!r}", helper="compare_periods")
 
     freq_map = {"Y": "YE", "Q": "QE", "M": "ME", "YE": "YE", "QE": "QE", "ME": "ME"}
-    period_upper = _choice(
-        period,
-        tuple(freq_map),
-        f"period must be Y, Q, M, YE, QE, or ME, got {period!r}",
-    )
+    period_upper = _choice(period, tuple(freq_map), f"period must be Y, Q, M, YE, QE, or ME, got {period!r}")
     freq = freq_map[period_upper]
 
-    calc_lower = _choice(
-        calc,
-        ("pct_change", "diff"),
-        f"calc must be pct_change or diff, got {calc!r}",
-    )
+    calc_lower = _choice(calc, ("pct_change", "diff"), f"calc must be pct_change or diff, got {calc!r}")
 
     # pd.to_datetime on a Calc serial or a year integer is nanoseconds since 1970,
     # not NaT, so three years became one 1970 period (confirmed: serials 44927,
@@ -822,31 +580,14 @@ def compare_periods(
     else:
         grouped["change"] = grouped[value_col].diff()
     table = table_from_df(grouped, name="period_comparison", max_rows=DATA_TABLE_ROWS)
-    return ok_result(
-        "compare_periods",
-        metrics={"periods": int(len(grouped)), "period": period_upper, "calc": calc_lower, "agg": agg_name},
-        tables=[table],
-        metadata=coerced.metadata,
-    )
+    return ok_result("compare_periods", metrics={"periods": int(len(grouped)), "period": period_upper, "calc": calc_lower, "agg": agg_name}, tables=[table], metadata=coerced.metadata)
 
 
 @helper("analysis")
 @catch_helper_error
-def correlation_matrix(
-    data: Any,
-    *,
-    method: str = "pearson",
-    min_abs: float = 0.0,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def correlation_matrix(data: Any, *, method: str = "pearson", min_abs: float = 0.0, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Pairwise correlations — Excel CORREL matrix, top pairs above threshold."""
-    method_name = _choice(
-        method,
-        ("pearson", "spearman", "kendall"),
-        f"method must be pearson, spearman, or kendall, got {method!r}",
-    )
+    method_name = _choice(method, ("pearson", "spearman", "kendall"), f"method must be pearson, spearman, or kendall, got {method!r}")
 
     min_abs_val = coerce_float(min_abs, name="min_abs")
 
@@ -879,26 +620,12 @@ def correlation_matrix(
     pairs_df = pd.DataFrame(pairs, columns=cast("Any", ["column_a", "column_b", "correlation"]))
     table = table_from_df(pairs_df, name="correlations", max_rows=MAX_TABLE_ROWS)
 
-    return ok_result(
-        "correlation_matrix",
-        metrics={"pair_count": table["total_rows"], "method": method_name},
-        tables=[table],
-        metadata=coerced.metadata,
-    )
+    return ok_result("correlation_matrix", metrics={"pair_count": table["total_rows"], "method": method_name}, tables=[table], metadata=coerced.metadata)
 
 
 @helper("analysis")
 @catch_helper_error
-def run_regression(
-    data: Any,
-    *,
-    target: str,
-    features: Any = None,
-    add_constant: bool = True,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def run_regression(data: Any, *, target: str, features: Any = None, add_constant: bool = True, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """OLS / linear regression — Excel LINEST / trendline equivalent."""
     if not isinstance(target, str) or not target.strip():
         return error_result("INVALID_PARAM", "target must be a column name", helper="run_regression")
@@ -927,11 +654,7 @@ def run_regression(
     # and coefficients ±inf (reproduced with y = inf on the third row of
     # 1,2 / 2,4 / 3,inf / 4,8). Replacing inf with NaN and dropping those rows
     # fits the finite sample, or returns INSUFFICIENT_DATA when too few rows remain.
-    sample = (
-        df[[target, *feature_cols]]
-        .replace([float("inf"), float("-inf")], float("nan"))
-        .dropna()
-    )
+    sample = df[[target, *feature_cols]].replace([float("inf"), float("-inf")], float("nan")).dropna()
     if len(sample) < len(feature_cols) + 1:
         return error_result("INSUFFICIENT_DATA", "Not enough rows after dropping missing values.", helper="run_regression")
 
@@ -951,49 +674,16 @@ def run_regression(
     coef_rows = []
     # Zero residual variance makes bse and pvalues NaN; finite_float stores None.
     for name in model.params.index:
-        coef_rows.append(
-            [
-                str(name),
-                finite_float(model.params[name]),
-                finite_float(model.bse[name]),
-                finite_float(model.pvalues[name]),
-                finite_float(ci.loc[name].iloc[0]),
-                finite_float(ci.loc[name].iloc[1]),
-            ]
-        )
-    metrics = {
-        "r_squared": finite_float(model.rsquared),
-        "adj_r_squared": finite_float(model.rsquared_adj),
-        "n_obs": int(model.nobs),
-        "method": "statsmodels_ols",
-    }
+        coef_rows.append([str(name), finite_float(model.params[name]), finite_float(model.bse[name]), finite_float(model.pvalues[name]), finite_float(ci.loc[name].iloc[0]), finite_float(ci.loc[name].iloc[1])])
+    metrics = {"r_squared": finite_float(model.rsquared), "adj_r_squared": finite_float(model.rsquared_adj), "n_obs": int(model.nobs), "method": "statsmodels_ols"}
 
-    coef_table = _table(
-        "coefficients",
-        ["term", "coefficient", "std_err", "p_value", "ci_low", "ci_high"],
-        coef_rows,
-    )
-    return ok_result(
-        "run_regression",
-        metrics=metrics,
-        tables=[coef_table],
-        metadata=coerced.metadata,
-    )
+    coef_table = _table("coefficients", ["term", "coefficient", "std_err", "p_value", "ci_low", "ci_high"], coef_rows)
+    return ok_result("run_regression", metrics=metrics, tables=[coef_table], metadata=coerced.metadata)
 
 
 @helper("analysis")
 @catch_helper_error
-def cluster_numeric(
-    data: Any,
-    *,
-    columns: list[str] | None = None,
-    n_clusters: int = 3,
-    method: str = "kmeans",
-    scale: bool = True,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def cluster_numeric(data: Any, *, columns: list[str] | None = None, n_clusters: int = 3, method: str = "kmeans", scale: bool = True, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Cluster numeric columns with sklearn KMeans.
 
     Unscaled KMeans treats a column in the thousands as more important than a
@@ -1005,6 +695,7 @@ def cluster_numeric(
     coerced_cols = coerce_str_list(columns, name="columns")
 
     import pandas as pd
+
     # See missing-package comment above IsolationForest import in detect_outliers.
     try:
         from sklearn.cluster import KMeans
@@ -1065,12 +756,7 @@ def cluster_numeric(
     labels_df = pd.DataFrame({"row": [str(idx) for idx in sample.index], "cluster": [int(label) for label in labels]})
     labels_table = table_from_df(labels_df, name="labels", max_rows=DATA_TABLE_ROWS)
 
-    metrics: dict[str, Any] = {
-        "n_clusters": n_clusters_val,
-        "cluster_sizes": counts,
-        "method": method,
-        "scale": bool(scale_val),
-    }
+    metrics: dict[str, Any] = {"n_clusters": n_clusters_val, "cluster_sizes": counts, "method": method, "scale": bool(scale_val)}
     n_labels = len(counts)
     if n_labels >= 2 and len(labels) > n_labels:
         try:
@@ -1079,27 +765,12 @@ def cluster_numeric(
             metrics["silhouette"] = round(float(silhouette_score(fitted, labels)), 6)
         except Exception:
             log.exception("silhouette_score failed")
-    return ok_result(
-        "cluster_numeric",
-        metrics=metrics,
-        tables=[centroid_table, labels_table],
-        flags=[f"Dropped all-empty columns: {', '.join(map(str, empty_cols))}"] if empty_cols else [],
-        metadata=coerced.metadata,
-    )
+    return ok_result("cluster_numeric", metrics=metrics, tables=[centroid_table, labels_table], flags=[f"Dropped all-empty columns: {', '.join(map(str, empty_cols))}"] if empty_cols else [], metadata=coerced.metadata)
 
 
 @helper("analysis")
 @catch_helper_error
-def monte_carlo(
-    data: Any,
-    *,
-    sims: int = 100,
-    bust: float = -1.0,
-    goal: float = 0.0,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def monte_carlo(data: Any, *, sims: int = 100, bust: float = -1.0, goal: float = 0.0, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Monte Carlo simulation on a numeric series (pandas-montecarlo)."""
     sims_val = coerce_int(sims, name="sims")
     bust_val = coerce_float(bust, name="bust")
@@ -1142,34 +813,15 @@ def monte_carlo(
     rows_data = []
     for col in cumsum.columns:
         path = cumsum[col]
-        rows_data.append({
-            "simulation": str(col),
-            "final_value": round(float(path.iloc[-1]), 6),
-            "trough": round(float(path.min()), 6),
-        })
+        rows_data.append({"simulation": str(col), "final_value": round(float(path.iloc[-1]), 6), "trough": round(float(path.min()), 6)})
     totals_df = pd.DataFrame(rows_data, columns=cast("Any", ["simulation", "final_value", "trough"]))
     table = table_from_df(totals_df, name="monte_carlo_totals", max_rows=MAX_TABLE_ROWS)
 
-    metrics = {
-        "simulations": sims_val,
-        "final_value": round(float(cumsum["original"].iloc[-1]), 6),
-        "bust_prob": float(result.stats["bust"]),
-        "goal_prob": float(result.stats["goal"]),
-        "worst_trough": round(float(cumsum.min(axis=0).min()), 6),
-    }
+    metrics = {"simulations": sims_val, "final_value": round(float(cumsum["original"].iloc[-1]), 6), "bust_prob": float(result.stats["bust"]), "goal_prob": float(result.stats["goal"]), "worst_trough": round(float(cumsum.min(axis=0).min()), 6)}
 
-    return ok_result(
-        "monte_carlo",
-        metrics=metrics,
-        tables=[table],
-        metadata=coerced.metadata,
-    )
+    return ok_result("monte_carlo", metrics=metrics, tables=[table], metadata=coerced.metadata)
 
 
-def run_analysis(
-    spec: dict[str, Any] | str,
-    data: Any,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_analysis(spec: dict[str, Any] | str, data: Any, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher — single trusted entry for host RPC and future tools."""
     return run_domain("analysis", spec, data, context=context)

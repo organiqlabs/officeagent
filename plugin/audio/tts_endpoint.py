@@ -18,14 +18,7 @@ from typing import Any, Callable
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 
 from plugin.audio.tts_status import notify_tts_status
-from plugin.audio.tts_voices import (
-    canonical_voice_id,
-    clean_voice_name,
-    explicit_openrouter,
-    get_voice_family,
-    is_tts_openrouter,
-    provider_or_none,
-)
+from plugin.audio.tts_voices import canonical_voice_id, clean_voice_name, explicit_openrouter, get_voice_family, is_tts_openrouter, provider_or_none
 from plugin.audio.voice_catalog import KOKORO_FALLBACK_VOICE
 from plugin.framework import config
 from plugin.framework.client import auth, model_fetcher, requests as client_requests
@@ -123,22 +116,25 @@ def _pcm_rate_from_content_type(content_type: str) -> int:
 def _pcm_s16le_to_wav(pcm: bytes, sample_rate: int) -> bytes:
     """Wrap raw 16-bit mono signed little-endian PCM samples in a standard WAV header."""
     data_size = len(pcm)
-    return struct.pack(
-        "<4sI4s4sIHHIIHH4sI",
-        b"RIFF",
-        36 + data_size,
-        b"WAVE",
-        b"fmt ",
-        16,
-        1,  # PCM
-        1,  # mono
-        sample_rate,
-        sample_rate * 2,
-        2,  # block align
-        16,
-        b"data",
-        data_size,
-    ) + pcm
+    return (
+        struct.pack(
+            "<4sI4s4sIHHIIHH4sI",
+            b"RIFF",
+            36 + data_size,
+            b"WAVE",
+            b"fmt ",
+            16,
+            1,  # PCM
+            1,  # mono
+            sample_rate,
+            sample_rate * 2,
+            2,  # block align
+            16,
+            b"data",
+            data_size,
+        )
+        + pcm
+    )
 
 
 def _alternate_tts_response_format(body: str, requested: str, status: int) -> str | None:
@@ -173,11 +169,7 @@ def _speech_headers(endpoint_url: str, api_key: str) -> dict[str, str]:
     """Build headers for TTS POST, applying provider detection and auth config."""
     headers = {"Content-Type": "application/json"}
     try:
-        resolved = auth.resolve_auth_for_config({
-            "endpoint": endpoint_url,
-            "api_key": api_key,
-            "is_openrouter": explicit_openrouter(endpoint_url),
-        })
+        resolved = auth.resolve_auth_for_config({"endpoint": endpoint_url, "api_key": api_key, "is_openrouter": explicit_openrouter(endpoint_url)})
         headers.update(auth.build_auth_headers(resolved))
     except (auth.AuthError, ConfigError):
         if api_key:
@@ -210,29 +202,14 @@ def _speech_failure_message(code: int, body: str) -> str:
     return _("Speech request failed.")
 
 
-def _post_audio_speech(
-    url: str,
-    headers: dict[str, str],
-    payload: dict[str, Any],
-    *,
-    cancel: SendCancellation | None = None,
-) -> tuple[bytes | None, str, int, str]:
+def _post_audio_speech(url: str, headers: dict[str, str], payload: dict[str, Any], *, cancel: SendCancellation | None = None) -> tuple[bytes | None, str, int, str]:
     """Execute the HTTP request, returning (audio_bytes, content_type, code, error_body)."""
     # Read budget only. Connect stays on the shared short timeout inside sync_request.
     read_timeout = config.get_config("request_timeout")
 
     data = json.dumps(payload).encode("utf-8")
     try:
-        result = client_requests.sync_request(
-            url,
-            data=data,
-            headers=headers,
-            parse_json=False,
-            timeout=read_timeout,
-            cancel=cancel,
-            include_meta=True,
-            max_bytes=_SPEECH_RESPONSE_MAX_BYTES,
-        )
+        result = client_requests.sync_request(url, data=data, headers=headers, parse_json=False, timeout=read_timeout, cancel=cancel, include_meta=True, max_bytes=_SPEECH_RESPONSE_MAX_BYTES)
         return result.body, result.content_type, int(result.status or 200), ""
     except NetworkError as exc:
         code = exc.details.get("status") or 0
@@ -269,17 +246,7 @@ def _resolve_tts_voice(model: str, voice: str, endpoint_url: str | None = None) 
     return canonical_voice_id(family, voice)
 
 
-def download_endpoint_speech(
-    text: str,
-    endpoint_url: str,
-    api_key: str,
-    model: str,
-    voice: str,
-    speed: float = 1.0,
-    on_status: Callable[[str], None] | None = None,
-    *,
-    cancel: SendCancellation | None = None,
-) -> _EndpointClip | None:
+def download_endpoint_speech(text: str, endpoint_url: str, api_key: str, model: str, voice: str, speed: float = 1.0, on_status: Callable[[str], None] | None = None, *, cancel: SendCancellation | None = None) -> _EndpointClip | None:
     """Download one ``/audio/speech`` clip returning audio bytes and metadata.
 
     Remote TTS does not use the warm Kokoro worker. The server applies speed
@@ -321,32 +288,19 @@ def download_endpoint_speech(
     # A server that rejects the first response_format is retried once with the
     # format its error body names (or the next default).
     for attempt in range(2):
-        payload: dict[str, Any] = {
-            "model": model,
-            "input": text,
-            "response_format": response_format,
-        }
+        payload: dict[str, Any] = {"model": model, "input": text, "response_format": response_format}
         if native:
             payload["speed"] = min(speed, _SPEECH_API_MAX_SPEED)
         if eff_voice:
             payload["voice"] = eff_voice
-        log.info(
-            "Requesting TTS from %s (model=%s, voice=%s, format=%s, speed=%s, text_len=%d)",
-            logged_url, payload["model"], payload.get("voice", ""), response_format,
-            payload.get("speed", "local"), len(text),
-        )
-        audio_bytes, content_type, code, err_body = _post_audio_speech(
-            url, headers, payload, cancel=cancel,
-        )
+        log.info("Requesting TTS from %s (model=%s, voice=%s, format=%s, speed=%s, text_len=%d)", logged_url, payload["model"], payload.get("voice", ""), response_format, payload.get("speed", "local"), len(text))
+        audio_bytes, content_type, code, err_body = _post_audio_speech(url, headers, payload, cancel=cancel)
         if is_cancelled(cancel):
             return None
         if err_body and attempt == 0:
             alt = _alternate_tts_response_format(err_body, response_format, code)
             if alt:
-                log.info(
-                    "TTS response_format %s rejected for %s; retrying %s",
-                    response_format, model, alt,
-                )
+                log.info("TTS response_format %s rejected for %s; retrying %s", response_format, model, alt)
                 response_format = alt
                 continue
         break
@@ -367,10 +321,7 @@ def download_endpoint_speech(
     if actual_format == "pcm":
         audio_bytes = _pcm_s16le_to_wav(audio_bytes, _pcm_rate_from_content_type(content_type))
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    log.info(
-        "TTS audio received from %s (model=%s, format=%s, bytes=%d, elapsed_ms=%d)",
-        logged_url, model, actual_format, len(audio_bytes), elapsed_ms,
-    )
+    log.info("TTS audio received from %s (model=%s, format=%s, bytes=%d, elapsed_ms=%d)", logged_url, model, actual_format, len(audio_bytes), elapsed_ms)
     if is_cancelled(cancel):
         log.info("TTS playback cancelled after download")
         return None

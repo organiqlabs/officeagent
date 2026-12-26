@@ -10,11 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from plugin.draw.comments import (
-    AddPageComment,
-    DeletePageComment,
-    ListPageComments,
-)
+from plugin.draw.comments import AddPageComment, DeletePageComment, ListPageComments
 from plugin.framework.tool import prepare_tool_call
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
@@ -37,16 +33,7 @@ class _XText:
 
 
 class _FakeAnnotation:
-    def __init__(
-        self,
-        text: str = "",
-        *,
-        author: str = "",
-        initials: str = "",
-        date: Any = None,
-        x: float | None = None,
-        y: float | None = None,
-    ):
+    def __init__(self, text: str = "", *, author: str = "", initials: str = "", date: Any = None, x: float | None = None, y: float | None = None):
         self.TextRange = _XText(text)
         self.Author = author
         self.Initials = initials
@@ -146,12 +133,7 @@ class _FakeContext:
 
 
 @contextmanager
-def _bridge(
-    *,
-    page: _FakePage | None = None,
-    pages: _PageContainer | None = None,
-    resolve: tuple[Any, int] | None = None,
-) -> Iterator[Any]:
+def _bridge(*, page: _FakePage | None = None, pages: _PageContainer | None = None, resolve: tuple[Any, int] | None = None) -> Iterator[Any]:
     with patch("plugin.draw.comments.DrawBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         if page is not None:
@@ -165,34 +147,16 @@ def test_list_empty_when_enumeration_is_none():
     page = _FakePage([])
     doc = _FakeDoc([page])
     ctx = _FakeContext(doc)
-    prepared = prepare_tool_call(
-        ListPageComments(),
-        SimpleNamespace(doc_type="impress", caller=None),
-        "page_comment_list",
-        {"page": 0},
-    )
+    prepared = prepare_tool_call(ListPageComments(), SimpleNamespace(doc_type="impress", caller=None), "page_comment_list", {"page": 0})
     assert prepared.error is None
     with _bridge(page=page, pages=doc._pages):
         res = ListPageComments().execute(ctx, **prepared.kwargs)
-    assert res == {
-        "status": "ok",
-        "comments": [],
-        "count": 0,
-        "total": 0,
-        "truncated": False,
-        "offset": 0,
-        "page": 0,
-    }
+    assert res == {"status": "ok", "comments": [], "count": 0, "total": 0, "truncated": False, "offset": 0, "page": 0}
 
 
 def test_list_reads_fields_and_single_page_resolution():
     struct_date = type("DT", (), {"Year": 2026, "Month": 11, "Day": 5, "Hours": 9, "Minutes": 4})()
-    page = _FakePage(
-        [
-            _FakeAnnotation("body", author="Alice", initials="AB", date=struct_date, x=10.5, y=20.0),
-            _FakeAnnotation("keep", date="already formatted"),
-        ]
-    )
+    page = _FakePage([_FakeAnnotation("body", author="Alice", initials="AB", date=struct_date, x=10.5, y=20.0), _FakeAnnotation("keep", date="already formatted")])
     ctx = _FakeContext(_FakeDoc([page]))
     with _bridge(page=page, resolve=(page, 0)) as bridge:
         res = ListPageComments().execute(ctx, page=2, offset=0)
@@ -205,20 +169,11 @@ def test_list_reads_fields_and_single_page_resolution():
 
 
 def test_list_all_pages_orders_by_page_then_index():
-    doc = _FakeDoc(
-        [
-            _FakePage([_FakeAnnotation("a0"), _FakeAnnotation("a1")]),
-            _FakePage([_FakeAnnotation("b0")]),
-        ]
-    )
+    doc = _FakeDoc([_FakePage([_FakeAnnotation("a0"), _FakeAnnotation("a1")]), _FakePage([_FakeAnnotation("b0")])])
     ctx = _FakeContext(doc)
     with _bridge(pages=doc._pages):
         res = ListPageComments().execute(ctx, offset=0)
-    assert [(c["page"], c["index"], c["text"]) for c in res["comments"]] == [
-        (0, 0, "a0"),
-        (0, 1, "a1"),
-        (1, 0, "b0"),
-    ]
+    assert [(c["page"], c["index"], c["text"]) for c in res["comments"]] == [(0, 0, "a0"), (0, 1, "a1"), (1, 0, "b0")]
 
 
 def test_list_cap_hint_and_offset():
@@ -238,14 +193,7 @@ def test_list_cap_hint_and_offset():
     assert past["comments"] == [] and past["truncated"] is False
 
 
-@pytest.mark.parametrize(
-    ("tool", "kwargs", "code"),
-    [
-        (ListPageComments(), {"offset": -1}, "INVALID_PARAM"),
-        (DeletePageComment(), {"index": -1}, "INVALID_PARAM"),
-        (AddPageComment(), {"text": "  ", "page": 0}, "INVALID_PARAM"),
-    ],
-)
+@pytest.mark.parametrize(("tool", "kwargs", "code"), [(ListPageComments(), {"offset": -1}, "INVALID_PARAM"), (DeletePageComment(), {"index": -1}, "INVALID_PARAM"), (AddPageComment(), {"text": "  ", "page": 0}, "INVALID_PARAM")])
 def test_validation_rejects_bad_params(tool, kwargs, code):
     page = _FakePage([])
     ctx = _FakeContext(_FakeDoc([page]))

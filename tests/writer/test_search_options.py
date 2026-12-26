@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Search argument checks."""
+
+
 def test_parse_non_negative_int():
     from plugin.writer.search_options import parse_non_negative_int
 

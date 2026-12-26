@@ -17,14 +17,7 @@ from plugin.contrib.calc_formula_parser import FunctionNode, OperandNode, Operat
 from plugin.calc.spreadsheet_import.models import ReportCode, TranslationResult
 from plugin.calc.spreadsheet_import.preprocess import normalize_lo_formula_for_parse
 from plugin.calc.spreadsheet_import.table_refs import has_table_item
-from plugin.calc.address_utils import (
-    axis_range_bounds,
-    canonical_absolute,
-    index_to_column,
-    parse_address,
-    parse_range_string,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import axis_range_bounds, canonical_absolute, index_to_column, parse_address, parse_range_string, split_sheet_prefix
 from plugin.scripting.venv.number_format import EN_US, UnsupportedFormat, format_value
 
 
@@ -176,11 +169,7 @@ def _emit_expr(node: Any, state: _CodegenState) -> str:
 _ARITHMETIC_OPS = frozenset({"+", "-", "*", "/", "^"})
 _COMPARISON_OPS = frozenset({"=", "<>", "<", ">", "<=", ">="})
 # Functions whose emitted code returns a Python or NumPy boolean (or a boolean array).
-_LOGICAL_FUNCTIONS = frozenset({
-    "AND", "OR", "XOR", "NOT", "EXACT",
-    "ISBLANK", "ISERR", "ISERROR", "ISEVEN", "ISFORMULA", "ISLOGICAL", "ISNA",
-    "ISNONTEXT", "ISNUMBER", "ISODD", "ISREF", "ISTEXT",
-})
+_LOGICAL_FUNCTIONS = frozenset({"AND", "OR", "XOR", "NOT", "EXACT", "ISBLANK", "ISERR", "ISERROR", "ISEVEN", "ISFORMULA", "ISLOGICAL", "ISNA", "ISNONTEXT", "ISNUMBER", "ISODD", "ISREF", "ISTEXT"})
 
 
 # Helpers that return a Calc error as a value (token or NaN) instead of a bool.
@@ -205,10 +194,24 @@ _SINGLE_CELL_BLANK_TESTS = frozenset({"ISBLANK", "ISNUMBER", "ISTEXT"})
 # arguments keeps the native formula, as it does for & (a blank would join as "0").
 _JOIN_FUNCTIONS = frozenset({"CONCAT", "CONCATENATE"})
 _TEXT_ARGS: dict[str, tuple[int, ...] | None] = {
-    "LEFT": (0,), "RIGHT": (0,), "MID": (0,), "LEN": (0,), "LOWER": (0,), "UPPER": (0,),
-    "PROPER": (0,), "TRIM": (0,), "SUBSTITUTE": (0, 1, 2), "REPLACE": (0, 3), "FIND": (0, 1),
-    "SEARCH": (0, 1), "REPT": (0,), "EXACT": (0, 1), "T": (0,), "TEXTJOIN": (0,),
-    "CONCAT": None, "CONCATENATE": None,
+    "LEFT": (0,),
+    "RIGHT": (0,),
+    "MID": (0,),
+    "LEN": (0,),
+    "LOWER": (0,),
+    "UPPER": (0,),
+    "PROPER": (0,),
+    "TRIM": (0,),
+    "SUBSTITUTE": (0, 1, 2),
+    "REPLACE": (0, 3),
+    "FIND": (0, 1),
+    "SEARCH": (0, 1),
+    "REPT": (0,),
+    "EXACT": (0, 1),
+    "T": (0,),
+    "TEXTJOIN": (0,),
+    "CONCAT": None,
+    "CONCATENATE": None,
 }
 # IS* functions that take one cell and are applied to every cell of a range argument.
 _CELLWISE_IS = frozenset({"ISBLANK", "ISLOGICAL", "ISNONTEXT", "ISNUMBER", "ISTEXT"})
@@ -233,7 +236,7 @@ _CELL_ADDRESS_RE = re.compile(r"[A-Za-z]{1,3}[0-9]+")
 
 
 def _ref_kind(node: Any) -> str | None:
-    """"cell", "range" or "name" for a reference node, None for anything else.
+    """ "cell", "range" or "name" for a reference node, None for anything else.
 
     A name (a named range) may cover one cell or many, so it counts as both.
     """
@@ -417,10 +420,7 @@ def _emit_operator(node: OperatorNode, state: _CodegenState) -> str:
     if op == "&":
         return _emit_join(_join_operands(node), state)
     blank_sides: tuple[bool, bool] = (False, False)
-    if op in _COMPARISON_OPS and (
-        (_may_be_single_cell(node.left) and _is_empty_text(node.right))
-        or (_may_be_single_cell(node.right) and _is_empty_text(node.left))
-    ):
+    if op in _COMPARISON_OPS and ((_may_be_single_cell(node.left) and _is_empty_text(node.right)) or (_may_be_single_cell(node.right) and _is_empty_text(node.left))):
         if _ref_kind(node.left) == "name" or _ref_kind(node.right) == "name":
             raise _blank_test_error('a comparison with ""')
         blank_sides = (_ref_kind(node.left) == "cell", _ref_kind(node.right) == "cell")
@@ -442,7 +442,10 @@ def _emit_operator(node: OperatorNode, state: _CodegenState) -> str:
             right = f"({right} * 1.0)"
         return f"({left} ** {right})"
     if op in _COMPARISON_OPS and (
-        _may_be_range(node.left) or _may_be_range(node.right) or _is_text_literal(node.left) or _is_text_literal(node.right)
+        _may_be_range(node.left)
+        or _may_be_range(node.right)
+        or _is_text_literal(node.left)
+        or _is_text_literal(node.right)
         # calc.num gives a type test its error as NaN, and NaN < 2 is a plain False.
         or (state.func_stack and state.func_stack[-1] in _TYPE_TESTS and "calc.num(" in left + right)
     ):
@@ -529,7 +532,7 @@ def _split_trim_ref(addr: str) -> tuple[str, int]:
     match = _TRIM_COLON_RE.search(addr)
     if match is None or not (match[1] or match[2]):
         return addr, 0
-    plain = f"{addr[:match.start()]}:{addr[match.end():]}"
+    plain = f"{addr[: match.start()]}:{addr[match.end() :]}"
     _sheet, local = split_sheet_prefix(plain)
     local = local.replace("$", "")
     try:
@@ -606,12 +609,7 @@ def _emit_ifs(args: list[str]) -> str:
     return _fold_if(args, "calc.na()", lambda cond: cond)
 
 
-_ROW_COL_EMITTERS = {
-    "ROW": (_emit_row_col, 0),
-    "COLUMN": (_emit_row_col, 1),
-    "ROWS": (_emit_dim_count, 0),
-    "COLUMNS": (_emit_dim_count, 1),
-}
+_ROW_COL_EMITTERS = {"ROW": (_emit_row_col, 0), "COLUMN": (_emit_row_col, 1), "ROWS": (_emit_dim_count, 0), "COLUMNS": (_emit_dim_count, 1)}
 
 
 # getFormulaArray goes through lcl_GetInputString, which uses mapAPItoGrammar(bEnglish, false)
@@ -624,61 +622,230 @@ _ANALYSIS_ADDIN_PREFIX = "COM.SUN.STAR.SHEET.ADDIN.ANALYSIS.GET"
 # Calc registers these Analysis add-in variants as DOUBLE (scaddins/source/analysis/analysishelper.cxx
 # pFuncDatas): they differ from the built-in helpers (e.g. LCM of an all-text range is 0, ISEVEN_ADD
 # returns 1/0), so they stay native Calc instead of being stripped onto the built-in emitters.
-_NATIVE_DOUBLE_ADDINS = frozenset(
-    f"{_ANALYSIS_ADDIN_PREFIX}{name}"
-    for name in (
-        "ISEVEN",
-        "ISODD",
-        "GCD",
-        "LCM",
-        "WEEKNUM",
-        "NETWORKDAYS",
-        "EFFECT",
-        "NOMINAL",
-        "CUMIPMT",
-        "CUMPRINC",
-    )
-)
+_NATIVE_DOUBLE_ADDINS = frozenset(f"{_ANALYSIS_ADDIN_PREFIX}{name}" for name in ("ISEVEN", "ISODD", "GCD", "LCM", "WEEKNUM", "NETWORKDAYS", "EFFECT", "NOMINAL", "CUMIPMT", "CUMPRINC"))
 
 
 # Functions that take one value per argument. In a normal (non-array) cell Calc gives such an
 # argument the cell of a range on the formula's own row (column range) or column (row range):
 # implicit intersection, ScInterpreter::DoubleRefToPosSingleRef (interpr4.cxx).
-_ONE_VALUE_FUNCTIONS = frozenset({
-    "ABS", "ACOS", "ACOSH", "ACOT", "ACOTH", "ASIN", "ASINH", "ATAN", "ATAN2", "ATANH",
-    "CEILING", "CEILING.XCL", "CHAR", "CLEAN", "CODE", "COS", "COSH", "COT", "COTH", "CSC", "CSCH",
-    "DEGREES", "EVEN", "EXP", "FACT", "FLOOR", "FLOOR.XCL", "INT", "ISO.CEILING", "LEFT", "LEN", "LN", "LOG", "LOG10",
-    "LOWER", "MID", "MOD", "ODD", "POWER", "PROPER", "RADIANS", "REPT", "RIGHT", "ROUND",
-    "ROUNDDOWN", "ROUNDUP", "SEC", "SECH", "SIGN", "SIN", "SINH", "SQRT", "T", "TAN", "TANH",
-    "TRIM", "TRUNC", "UPPER", "VALUE",
-    # Every argument of these is one value too: COMBIN(E13:G13;2) in column F reads F13.
-    "ARABIC", "BASE", "BIN2DEC", "BIN2HEX", "BIN2OCT", "BITAND", "BITLSHIFT", "BITOR", "BITRSHIFT",
-    "BITXOR", "COMBIN", "COMBINA", "DATE", "DATEDIF", "DATEVALUE", "DAY", "DAYS", "DAYS360",
-    "DEC2BIN", "DEC2HEX", "DEC2OCT", "DECIMAL", "DELTA", "DOLLAR", "EDATE", "EOMONTH", "EXACT",
-    "FACTDOUBLE", "FIND", "FISHER", "FISHERINV", "FIXED", "GAMMA", "GAMMALN", "GESTEP", "HEX2BIN",
-    "HEX2DEC", "HEX2OCT", "HOUR", "ISEVEN", "ISODD", "ISOWEEKNUM", "MINUTE", "MONTH", "MROUND",
-    "NUMBERVALUE", "OCT2BIN", "OCT2DEC", "OCT2HEX", "PERMUT", "QUOTIENT", "REPLACE", "SEARCH",
-    "SECOND", "SUBSTITUTE", "TEXT", "TIME", "TIMEVALUE", "UNICHAR", "UNICODE", "WEEKDAY", "WEEKNUM",
-    "YEAR", "YEARFRAC",
-})
+_ONE_VALUE_FUNCTIONS = frozenset(
+    {
+        "ABS",
+        "ACOS",
+        "ACOSH",
+        "ACOT",
+        "ACOTH",
+        "ASIN",
+        "ASINH",
+        "ATAN",
+        "ATAN2",
+        "ATANH",
+        "CEILING",
+        "CEILING.XCL",
+        "CHAR",
+        "CLEAN",
+        "CODE",
+        "COS",
+        "COSH",
+        "COT",
+        "COTH",
+        "CSC",
+        "CSCH",
+        "DEGREES",
+        "EVEN",
+        "EXP",
+        "FACT",
+        "FLOOR",
+        "FLOOR.XCL",
+        "INT",
+        "ISO.CEILING",
+        "LEFT",
+        "LEN",
+        "LN",
+        "LOG",
+        "LOG10",
+        "LOWER",
+        "MID",
+        "MOD",
+        "ODD",
+        "POWER",
+        "PROPER",
+        "RADIANS",
+        "REPT",
+        "RIGHT",
+        "ROUND",
+        "ROUNDDOWN",
+        "ROUNDUP",
+        "SEC",
+        "SECH",
+        "SIGN",
+        "SIN",
+        "SINH",
+        "SQRT",
+        "T",
+        "TAN",
+        "TANH",
+        "TRIM",
+        "TRUNC",
+        "UPPER",
+        "VALUE",
+        # Every argument of these is one value too: COMBIN(E13:G13;2) in column F reads F13.
+        "ARABIC",
+        "BASE",
+        "BIN2DEC",
+        "BIN2HEX",
+        "BIN2OCT",
+        "BITAND",
+        "BITLSHIFT",
+        "BITOR",
+        "BITRSHIFT",
+        "BITXOR",
+        "COMBIN",
+        "COMBINA",
+        "DATE",
+        "DATEDIF",
+        "DATEVALUE",
+        "DAY",
+        "DAYS",
+        "DAYS360",
+        "DEC2BIN",
+        "DEC2HEX",
+        "DEC2OCT",
+        "DECIMAL",
+        "DELTA",
+        "DOLLAR",
+        "EDATE",
+        "EOMONTH",
+        "EXACT",
+        "FACTDOUBLE",
+        "FIND",
+        "FISHER",
+        "FISHERINV",
+        "FIXED",
+        "GAMMA",
+        "GAMMALN",
+        "GESTEP",
+        "HEX2BIN",
+        "HEX2DEC",
+        "HEX2OCT",
+        "HOUR",
+        "ISEVEN",
+        "ISODD",
+        "ISOWEEKNUM",
+        "MINUTE",
+        "MONTH",
+        "MROUND",
+        "NUMBERVALUE",
+        "OCT2BIN",
+        "OCT2DEC",
+        "OCT2HEX",
+        "PERMUT",
+        "QUOTIENT",
+        "REPLACE",
+        "SEARCH",
+        "SECOND",
+        "SUBSTITUTE",
+        "TEXT",
+        "TIME",
+        "TIMEVALUE",
+        "UNICHAR",
+        "UNICODE",
+        "WEEKDAY",
+        "WEEKNUM",
+        "YEAR",
+        "YEARFRAC",
+    }
+)
 # One-value functions whose arguments are all numbers. Calc converts TRUE/FALSE, a blank and
 # numeric text ("1", "50%") for them (ScInterpreter::GetDouble); NumPy raises on text and keeps
 # a bool, so each argument that is not a number literal goes through calc.num.
-_NUMERIC_ARG_FUNCTIONS = frozenset({
-    "ABS", "ACOS", "ACOSH", "ACOT", "ACOTH", "ASIN", "ASINH", "ATAN", "ATAN2", "ATANH",
-    "COS", "COSH", "COT", "COTH", "CSC", "CSCH", "DEGREES", "EVEN", "EXP", "FACT", "INT", "LN",
-    "LOG", "LOG10", "MOD", "ODD", "POWER", "RADIANS", "ROUND", "ROUNDDOWN", "ROUNDUP", "SEC",
-    "SECH", "SIGN", "SIN", "SINH", "SQRT", "TAN", "TANH", "TRUNC",
-})
+_NUMERIC_ARG_FUNCTIONS = frozenset(
+    {
+        "ABS",
+        "ACOS",
+        "ACOSH",
+        "ACOT",
+        "ACOTH",
+        "ASIN",
+        "ASINH",
+        "ATAN",
+        "ATAN2",
+        "ATANH",
+        "COS",
+        "COSH",
+        "COT",
+        "COTH",
+        "CSC",
+        "CSCH",
+        "DEGREES",
+        "EVEN",
+        "EXP",
+        "FACT",
+        "INT",
+        "LN",
+        "LOG",
+        "LOG10",
+        "MOD",
+        "ODD",
+        "POWER",
+        "RADIANS",
+        "ROUND",
+        "ROUNDDOWN",
+        "ROUNDUP",
+        "SEC",
+        "SECH",
+        "SIGN",
+        "SIN",
+        "SINH",
+        "SQRT",
+        "TAN",
+        "TANH",
+        "TRUNC",
+    }
+)
 
 
 # Functions whose result is text, which arithmetic reads as a number: --LEFT(A1;2) is common.
-_TEXT_RESULT_FUNCTIONS = frozenset({
-    "ASC", "BASE", "BIN2HEX", "BIN2OCT", "CHAR", "CLEAN", "CONCAT", "CONCATENATE", "DEC2BIN",
-    "DEC2HEX", "DEC2OCT", "DOLLAR", "ENCODEURL", "FIXED", "HEX2BIN", "HEX2OCT", "JIS", "LEFT",
-    "LOWER", "MID", "OCT2BIN", "OCT2HEX", "PROPER", "REGEX", "REPLACE", "REPT", "RIGHT",
-    "SUBSTITUTE", "T", "TEXT", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN", "TRIM", "UNICHAR", "UPPER",
-})
+_TEXT_RESULT_FUNCTIONS = frozenset(
+    {
+        "ASC",
+        "BASE",
+        "BIN2HEX",
+        "BIN2OCT",
+        "CHAR",
+        "CLEAN",
+        "CONCAT",
+        "CONCATENATE",
+        "DEC2BIN",
+        "DEC2HEX",
+        "DEC2OCT",
+        "DOLLAR",
+        "ENCODEURL",
+        "FIXED",
+        "HEX2BIN",
+        "HEX2OCT",
+        "JIS",
+        "LEFT",
+        "LOWER",
+        "MID",
+        "OCT2BIN",
+        "OCT2HEX",
+        "PROPER",
+        "REGEX",
+        "REPLACE",
+        "REPT",
+        "RIGHT",
+        "SUBSTITUTE",
+        "T",
+        "TEXT",
+        "TEXTAFTER",
+        "TEXTBEFORE",
+        "TEXTJOIN",
+        "TRIM",
+        "UNICHAR",
+        "UPPER",
+    }
+)
 
 
 def _yields_number(node: Any) -> bool:
@@ -698,11 +865,7 @@ _LOOKUP_VALUE_FUNCTIONS = frozenset({"VLOOKUP", "HLOOKUP", "LOOKUP", "MATCH", "X
 # Where each function takes a criterion. Outside an array formula Calc reads a range criterion as
 # its cell on the formula's row or column (PopDoubleRefOrSingleRef in ScCountIf and
 # IterateParametersIfs, interpr1.cxx), so COUNTIF(G7:K7;E8:G8) in column F uses F8.
-_CRITERION_POSITIONS = {
-    "COUNTIF": slice(1, 2), "SUMIF": slice(1, 2), "AVERAGEIF": slice(1, 2),
-    "COUNTIFS": slice(1, None, 2), "SUMIFS": slice(2, None, 2), "AVERAGEIFS": slice(2, None, 2),
-    "MAXIFS": slice(2, None, 2), "MINIFS": slice(2, None, 2),
-}
+_CRITERION_POSITIONS = {"COUNTIF": slice(1, 2), "SUMIF": slice(1, 2), "AVERAGEIF": slice(1, 2), "COUNTIFS": slice(1, None, 2), "SUMIFS": slice(2, None, 2), "AVERAGEIFS": slice(2, None, 2), "MAXIFS": slice(2, None, 2), "MINIFS": slice(2, None, 2)}
 # Functions (and &) that pass a one-value result on without forcing array evaluation of their arguments.
 _INTERSECTION_CONTEXT = _ONE_VALUE_FUNCTIONS | frozenset({"IF", "IFERROR", "IFNA", "NOT", "&"})
 
@@ -755,14 +918,7 @@ def _intersect_range_arg(arg: Any, state: _CodegenState, *, as_range: bool = Fal
     return state.cell_range_expr(cell) if as_range else state.ref_expr(cell)
 
 
-def _check_function_refusals(
-    name: str,
-    node: FunctionNode,
-    state: _CodegenState,
-    first: Any,
-    arg_nodes: list[Any],
-    text_positions: list[int],
-) -> str | None:
+def _check_function_refusals(name: str, node: FunctionNode, state: _CodegenState, first: Any, arg_nodes: list[Any], text_positions: list[int]) -> str | None:
     """Raise for formulas that stay native; return the ISBLANK shortcut code, else None."""
     if name in _SINGLE_CELL_BLANK_TESTS and _ref_kind(first) == "name":
         raise _blank_test_error(name)
@@ -807,27 +963,13 @@ def _check_function_refusals(
             raise TranslationError("UNSUPPORTED_FUNCTION", "CONCATENATE of a range stays native")
     return None
 
-def _emit_function_args(
-    name: str,
-    node: FunctionNode,
-    state: _CodegenState,
-    first: Any,
-    arg_nodes: list[Any],
-    text_positions: list[int],
-    intersect: bool,
-    lookup_value: bool,
-    one_value_context: bool,
-) -> list[str]:
+
+def _emit_function_args(name: str, node: FunctionNode, state: _CodegenState, first: Any, arg_nodes: list[Any], text_positions: list[int], intersect: bool, lookup_value: bool, one_value_context: bool) -> list[str]:
     """Emit the argument codes with *name* pushed for nested-call context."""
     state.func_stack.append(name)
     try:
         criteria = set(range(len(arg_nodes))[_CRITERION_POSITIONS[name]]) if name in _CRITERION_POSITIONS and one_value_context else set()
-        crossed = [
-            _intersect_range_arg(arg, state, as_range=lookup_value and i == 0)
-            if intersect or (lookup_value and i == 0) or i in criteria
-            else None
-            for i, arg in enumerate(node.args or [])
-        ]
+        crossed = [_intersect_range_arg(arg, state, as_range=lookup_value and i == 0) if intersect or (lookup_value and i == 0) or i in criteria else None for i, arg in enumerate(node.args or [])]
         # An empty cell is "" in a text argument, not "0" (LEN(A1) is 0), and ISNUMBER of an empty
         # cell is FALSE: such a cell is passed as A1:A1.
         blank_cells = {i for i in text_positions if _ref_kind(arg_nodes[i]) == "cell"}
@@ -854,28 +996,15 @@ def _emit_function_args(
             for arg in arg_nodes[1:]:
                 _check_sumx_single_cells(arg, name)
             blank_cells.update(_blank_cell_positions(arg_nodes, 1))
-        args = [
-            c or (_blank_cell(arg, state) if i in blank_cells else _emit_expr(arg, state))
-            for i, (c, arg) in enumerate(zip(crossed, node.args or []))
-        ]
+        args = [c or (_blank_cell(arg, state) if i in blank_cells else _emit_expr(arg, state)) for i, (c, arg) in enumerate(zip(crossed, node.args or []))]
         if name in _NUMERIC_ARG_FUNCTIONS:
-            args = [
-                a if _yields_number(arg) else f"calc.num({a}{', 1' if c or _ref_kind(arg) in ('cell', 'name') else ''})"
-                for a, c, arg in zip(args, crossed, node.args or [])
-            ]
+            args = [a if _yields_number(arg) else f"calc.num({a}{', 1' if c or _ref_kind(arg) in ('cell', 'name') else ''})" for a, c, arg in zip(args, crossed, node.args or [])]
     finally:
         state.func_stack.pop()
     return args
 
 
-def _rewrite_function_args(
-    name: str,
-    state: _CodegenState,
-    args: list[str],
-    arg_nodes: list[Any],
-    text_positions: list[int],
-    first: Any,
-) -> list[str]:
+def _rewrite_function_args(name: str, state: _CodegenState, args: list[str], arg_nodes: list[Any], text_positions: list[int], first: Any) -> list[str]:
     """Rewrite emitted argument codes for Calc coercion and laziness rules."""
     if name in _CONDITION_ARGS:
         # A cell as a condition is read with Calc's rules: the text FALSE is false, not a
@@ -1012,10 +1141,7 @@ _REFERENCE_FUNCTIONS = frozenset({"INDEX", "OFFSET", "INDIRECT", "XLOOKUP"})
 # CHOOSE, and the cases and results of SWITCH. IF and IFS become Python conditionals, which are lazy already.
 _LAZY_ARGS: dict[str, slice] = {"IFERROR": slice(1, 2), "IFNA": slice(1, 2), "CHOOSE": slice(1, None), "SWITCH": slice(1, None)}
 # Functions that return one of their arguments, by position.
-_BRANCH_ARGS: dict[str, slice] = {
-    "IF": slice(1, 3), "IFERROR": slice(0, 2), "IFNA": slice(0, 2), "CHOOSE": slice(1, None),
-    "IFS": slice(1, None, 2), "SWITCH": slice(1, None),
-}
+_BRANCH_ARGS: dict[str, slice] = {"IF": slice(1, 3), "IFERROR": slice(0, 2), "IFNA": slice(0, 2), "CHOOSE": slice(1, None), "IFS": slice(1, None, 2), "SWITCH": slice(1, None)}
 
 
 def _is_text_operand(node: Any) -> bool:
@@ -1023,7 +1149,7 @@ def _is_text_operand(node: Any) -> bool:
 
 
 def _sum_arg_kind(node: Any) -> str:
-    """"reference" when the argument is a reference in Calc (a cell, range or name, INDEX/OFFSET/
+    """ "reference" when the argument is a reference in Calc (a cell, range or name, INDEX/OFFSET/
     INDIRECT/XLOOKUP, or IF/CHOOSE/IFERROR whose branches are references or numbers), "value"
     when no branch is a reference, and "mixed" when it depends on the branch taken:
     SUM(IF(A1>0;"x";B1)) is #VALUE! when the text is chosen and skips B1's text otherwise."""
@@ -1736,14 +1862,7 @@ def _in_formula_order(range_names: list[str], ast: Any) -> list[str]:
     return sorted(range_names, key=position)
 
 
-def _emit_with_ranges(
-    ast: Any,
-    cell_addr: str,
-    keep: list[str] | None,
-    flags: list[str] | None = None,
-    names: Mapping[str, str] | None = None,
-    text_cells: Collection[str] = (),
-) -> tuple[_CodegenState, str]:
+def _emit_with_ranges(ast: Any, cell_addr: str, keep: list[str] | None, flags: list[str] | None = None, names: Mapping[str, str] | None = None, text_cells: Collection[str] = ()) -> tuple[_CodegenState, str]:
     """Register the formula's ranges in order (or exactly the ranges in *keep*, then the ISBLANK
     flags in *flags*), then emit the code."""
     state = _CodegenState(cell_addr, names, text_cells)
@@ -1770,11 +1889,7 @@ _SEARCH_SETTING_CALL_RE = re.compile(
 
 # Functions that read a left-out argument, as in SUM(A1:A3;) or MATCH(A1;B1:B9;), as 0
 # (svMissing in ScInterpreter::GetDouble, interpr4.cxx); COUNT(3;) is 2. Each was checked in LibreOffice 26.8.
-_LEFT_OUT_IS_ZERO = frozenset({
-    "AND", "AVERAGE", "COUNT", "COUNTA", "FV", "HLOOKUP", "INDEX", "IPMT", "LEFT", "MATCH", "MAX",
-    "MIN", "NPER", "OR", "PMT", "POWER", "PPMT", "PRODUCT", "PV", "RATE", "RIGHT", "ROUND",
-    "ROUNDDOWN", "ROUNDUP", "SUM", "TRUNC", "VLOOKUP",
-})
+_LEFT_OUT_IS_ZERO = frozenset({"AND", "AVERAGE", "COUNT", "COUNTA", "FV", "HLOOKUP", "INDEX", "IPMT", "LEFT", "MATCH", "MAX", "MIN", "NPER", "OR", "PMT", "POWER", "PPMT", "PRODUCT", "PV", "RATE", "RIGHT", "ROUND", "ROUNDDOWN", "ROUNDUP", "SUM", "TRUNC", "VLOOKUP"})
 
 
 def _fill_left_out_arguments(ast: Any) -> None:
@@ -1803,15 +1918,7 @@ def code_compiles(code: str) -> bool:
     return True
 
 
-def translate_formula(
-    formula: str,
-    cell_addr: str,
-    *,
-    functions_only: bool = False,
-    search_mode: str = "",
-    names: Mapping[str, str] | None = None,
-    text_cells: Collection[str] = (),
-) -> TranslationResult:
+def translate_formula(formula: str, cell_addr: str, *, functions_only: bool = False, search_mode: str = "", names: Mapping[str, str] | None = None, text_cells: Collection[str] = ()) -> TranslationResult:
     """Parse and codegen one Calc formula to ``result = …`` Python.
 
     With ``functions_only=True`` a formula that calls no function returns

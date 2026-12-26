@@ -11,16 +11,7 @@ import logging
 from typing import TYPE_CHECKING, Any, Callable
 
 from plugin.chatbot.dialogs import msgbox
-from plugin.chatbot.selection import (
-    ApplyChunkFn,
-    ErrorFn,
-    StreamCompletionTask,
-    bind_selection_cancel,
-    create_validated_client,
-    end_selection_cancel,
-    prompt_for_edit_instructions,
-    stream_completion_tasks,
-)
+from plugin.chatbot.selection import ApplyChunkFn, ErrorFn, StreamCompletionTask, bind_selection_cancel, create_validated_client, end_selection_cancel, prompt_for_edit_instructions, stream_completion_tasks
 from plugin.chatbot.selection_prompts import build_rewrite_prompt, strip_echoed_edit_scaffolding
 from plugin.doc.agent_undo import record_agent_turn_after, record_agent_turn_before
 from plugin.doc.compound_undo import WriterCompoundUndo, add_undo_action
@@ -46,13 +37,7 @@ def _set_texts(items: Iterable[tuple[Any, str]]) -> None:
         best_effort(partial(text_obj.setString, text), "Draw text undo: setString failed for one shape")
 
 
-def _register_text_edit_undo(
-    model: Any,
-    compound: WriterCompoundUndo,
-    pairs: list[tuple[Any, str]],
-    final_texts: list[str],
-    title: str,
-) -> None:
+def _register_text_edit_undo(model: Any, compound: WriterCompoundUndo, pairs: list[tuple[Any, str]], final_texts: list[str], title: str) -> None:
     """Draw/Impress ``setString`` pushes no child undo actions, so ``leaveUndoContext``
     would discard the empty group. Add one action that restores the originals; redo
     re-applies ``final_texts``, which the stream fills in place. Call only while
@@ -63,23 +48,12 @@ def _register_text_edit_undo(
     if um is None:
         raise RuntimeError("getUndoManager() returned None after enterUndoContext")
     shapes = [obj for obj, _orig in pairs]
-    add_undo_action(
-        um,
-        title,
-        partial(_set_texts, list(pairs)),
-        lambda: _set_texts(zip(shapes, final_texts)),
-    )
+    add_undo_action(um, title, partial(_set_texts, list(pairs)), lambda: _set_texts(zip(shapes, final_texts)))
 
 
 def _is_text_edit_cursor(obj: Any) -> bool:
     """In-text edit selection from SdUnoDrawView when IsTextEdit() (SdUnoDrawView.cxx)."""
-    return (
-        hasattr(obj, "getString")
-        and hasattr(obj, "getText")
-        and hasattr(obj, "getStart")
-        and hasattr(obj, "getEnd")
-        and not hasattr(obj, "getByIndex")
-    )
+    return hasattr(obj, "getString") and hasattr(obj, "getText") and hasattr(obj, "getStart") and hasattr(obj, "getEnd") and not hasattr(obj, "getByIndex")
 
 
 def _text_surfaces(shape: Any) -> list[Any]:
@@ -94,12 +68,7 @@ def _text_surfaces(shape: Any) -> list[Any]:
             if is_disposal(exc):
                 raise
             xtext = None
-        if (
-            xtext is not None
-            and hasattr(xtext, "getString")
-            and hasattr(xtext, "setString")
-            and xtext not in surfaces
-        ):
+        if xtext is not None and hasattr(xtext, "getString") and hasattr(xtext, "setString") and xtext not in surfaces:
             surfaces.append(xtext)
     return surfaces
 
@@ -177,16 +146,7 @@ def _no_text_notice(saw_table: bool) -> str:
     return _("Select a text shape.")
 
 
-def do_draw_extend_edit(
-    ctx: Any,
-    model: Any,
-    is_edit: bool,
-    *,
-    preset_instruction: str | None = None,
-    sidebar_notify: Callable[[str], None] | None = None,
-    allow_whole_document: bool = False,
-    host: Any | None = None,
-) -> None:
+def do_draw_extend_edit(ctx: Any, model: Any, is_edit: bool, *, preset_instruction: str | None = None, sidebar_notify: Callable[[str], None] | None = None, allow_whole_document: bool = False, host: Any | None = None) -> None:
     """Rewrite selected Draw/Impress text shapes in place via streaming completion.
 
     ``allow_whole_document`` is accepted for dispatch parity with Writer/Calc but unused:
@@ -216,14 +176,7 @@ def do_draw_extend_edit(
 
     tasks: list[StreamCompletionTask] = []
     for text_obj, original in text_targets[:_MAX_SHAPES]:
-        tasks.append(
-            StreamCompletionTask(
-                build_rewrite_prompt(original, user_input) if is_edit else original,
-                edit_sys if is_edit else extend_sys,
-                len(original) + edit_max if is_edit else extend_max,
-                (text_obj, original),
-            )
-        )
+        tasks.append(StreamCompletionTask(build_rewrite_prompt(original, user_input) if is_edit else original, edit_sys if is_edit else extend_sys, len(original) + edit_max if is_edit else extend_max, (text_obj, original)))
 
     if len(text_targets) > _MAX_SHAPES:
         msgbox(ctx, title, _("Only the first {0} non-empty shapes are edited.").format(_MAX_SHAPES))
@@ -282,28 +235,17 @@ def do_draw_extend_edit(
         log.exception("Draw edit selection: custom undo registration failed")
         undo.close()
         record_agent_turn_after(model)
-        msgbox(
-            ctx,
-            title,
-            _("Could not register undo for this edit. The change was not applied."),
-        )
+        msgbox(ctx, title, _("Could not register undo for this edit. The change was not applied."))
         return
 
     def on_finished() -> None:
         try:
             undo.close()
             record_agent_turn_after(model)
-            if (
-                is_edit
-                and preset_instruction is not None
-                and sidebar_notify is not None
-                and not produced_text[0]
-            ):
+            if is_edit and preset_instruction is not None and sidebar_notify is not None and not produced_text[0]:
                 finish = completion_meta.get("finish_reason")
                 if finish == "length":
-                    sidebar_notify(
-                        _("The rewrite ran out of tokens before producing text. Try again or shorten the selection.")
-                    )
+                    sidebar_notify(_("The rewrite ran out of tokens before producing text. Try again or shorten the selection."))
                 elif finish == "stop":
                     sidebar_notify(_("The model returned no text. Try again."))
         finally:
@@ -311,15 +253,7 @@ def do_draw_extend_edit(
 
     arm = bind_selection_cancel(host, model)
     try:
-        stream_completion_tasks(
-            ctx,
-            client,
-            tasks,
-            prepare_task,
-            on_finished,
-            cancel=arm.scope,
-            completion_out=completion_meta,
-        )
+        stream_completion_tasks(ctx, client, tasks, prepare_task, on_finished, cancel=arm.scope, completion_out=completion_meta)
     except BaseException:
         try:
             undo.close()

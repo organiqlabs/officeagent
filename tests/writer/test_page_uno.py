@@ -22,30 +22,12 @@ from plugin.doc.compound_undo import undo_titles
 from plugin.doc.text_helpers import iter_elements, iter_portions
 from plugin.framework.uno_context import enum_has_more, uno_same
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    logo_32_path,
-    pinned_writer_tool_context,
-    TestingFactory,
-    with_native_doc,
-    writer_services_tool_context,
-)
+from plugin.tests.testing_utils import logo_32_path, pinned_writer_tool_context, TestingFactory, with_native_doc, writer_services_tool_context
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, AT_PARAGRAPH
 from tests.writer.doc_builders import accept_all_changes, list_redlines, reject_all_changes
 
-from plugin.writer.images.image_tools import (
-    _file_url_for_path,
-    _graphic_from_provider,
-    insert_image_into_header_footer,
-)
-from plugin.writer.page import (
-    PageGetHeaderFooterText,
-    PageReplaceHeaderFooterText,
-    PageSetHeaderFooterText,
-    PageSetStyleProperties,
-    _scan_region_content,
-    copy_page_style,
-    resolve_page_style,
-)
+from plugin.writer.images.image_tools import _file_url_for_path, _graphic_from_provider, insert_image_into_header_footer
+from plugin.writer.page import PageGetHeaderFooterText, PageReplaceHeaderFooterText, PageSetHeaderFooterText, PageSetStyleProperties, _scan_region_content, copy_page_style, resolve_page_style
 from com.sun.star.drawing.FillStyle import NONE as FILL_NONE, SOLID
 from com.sun.star.style.BreakType import NONE, PAGE_BEFORE
 from com.sun.star.text import GraphicCrop
@@ -67,15 +49,11 @@ def _style(doc):
 
 
 def _set_text(doc, ctx, region, content, **kwargs):
-    return PageSetHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, content=content, **kwargs,
-    )
+    return PageSetHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, content=content, **kwargs)
 
 
 def _set_props(doc, ctx, **kwargs):
-    return PageSetStyleProperties().execute(
-        writer_services_tool_context(doc, ctx), style=_style_name(doc), **kwargs,
-    )
+    return PageSetStyleProperties().execute(writer_services_tool_context(doc, ctx), style=_style_name(doc), **kwargs)
 
 
 @native_test
@@ -83,8 +61,7 @@ def _set_props(doc, ctx, **kwargs):
 def test_header_logo_visible_to_scan_and_get(ctx, doc):
     path = logo_32_path()
 
-    placed = insert_image_into_header_footer(
-        doc, path, "header", width_mm=15, height_mm=15, title="HEADER_LOGO", ctx=ctx)
+    placed = insert_image_into_header_footer(doc, path, "header", width_mm=15, height_mm=15, title="HEADER_LOGO", ctx=ctx)
     graphic = placed["graphic"]
     assert graphic is not None, "failed to insert AS_CHARACTER graphic into the header"
     try:
@@ -104,11 +81,7 @@ def test_header_logo_visible_to_scan_and_get(ctx, doc):
         draw_count = int(doc.getDrawPage().getCount())
     except Exception:
         pass
-    assert scan["images"], (
-        "scan missed the header logo (XText identity). images=%r draw_page_count=%s. "
-        "A false miss is wrong for get/metadata; historically it also made wipe look safe."
-        % (scan["images"], draw_count)
-    )
+    assert scan["images"], "scan missed the header logo (XText identity). images=%r draw_page_count=%s. A false miss is wrong for get/metadata; historically it also made wipe look safe." % (scan["images"], draw_count)
     if expected_name:
         assert expected_name in scan["images"], scan["images"]
 
@@ -122,10 +95,7 @@ def test_header_logo_visible_to_scan_and_get(ctx, doc):
     # Membership: the shape's anchor text is the header XText even when wrappers differ.
     shape = doc.getDrawPage().getByIndex(0)
     anchor_text = shape.getAnchor().getText()
-    assert uno_same(anchor_text, header_text), (
-        "uno_same must treat the shape anchor XText as the page-style HeaderText "
-        "(is=%s ===%s)" % (anchor_text is header_text, anchor_text == header_text)
-    )
+    assert uno_same(anchor_text, header_text), "uno_same must treat the shape anchor XText as the page-style HeaderText (is=%s ===%s)" % (anchor_text is header_text, anchor_text == header_text)
 
 
 @native_test
@@ -265,7 +235,7 @@ def test_page_insert_break_no_anchor(ctx, doc):
 
     view_cursor = doc.getCurrentController().getViewCursor()
     view_cursor.gotoStart(False)
-    view_cursor.goRight(10, True) # Select "This is a "
+    view_cursor.goRight(10, True)  # Select "This is a "
 
     assert view_cursor.getString() == "This is a "
 
@@ -323,13 +293,7 @@ def test_page_insert_break_applies_cloned_style_and_restarts_numbering(ctx, doc)
     text.insertString(cursor, "Annex start", False)
 
     tool = PageInsertBreak()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx),
-        before_text="Annex start",
-        page_style="AnnexRestart1424",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), before_text="Annex start", page_style="AnnexRestart1424", restart_page_number=1, occurrence=0)
     assert res["status"] == "ok"
     assert res["page_style"] == "AnnexRestart1424"
     assert res["restart_page_number"] == 1
@@ -370,13 +334,7 @@ def test_page_insert_break_after_text_styles_the_following_paragraph(ctx, doc):
     text.insertString(cursor, "Annex start", False)
 
     tool = PageInsertBreak()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx),
-        after_text="Lead clause",
-        page_style="AnnexAfter1424",
-        restart_page_number=3,
-        occurrence=0,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), after_text="Lead clause", page_style="AnnexAfter1424", restart_page_number=3, occurrence=0)
     assert res["status"] == "ok"
     assert "after" in res["message"]
 
@@ -406,12 +364,7 @@ def test_page_insert_break_unknown_style_changes_nothing(ctx, doc):
     text.insertString(cursor, "Annex start", False)
 
     tool = PageInsertBreak()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx),
-        before_text="Annex start",
-        page_style="MissingAnnex1424",
-        occurrence=0,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), before_text="Annex start", page_style="MissingAnnex1424", occurrence=0)
     assert res["status"] == "error"
     assert "No page style named 'MissingAnnex1424'" in res["message"]
 
@@ -442,13 +395,7 @@ def test_page_insert_break_after_last_paragraph_does_not_apply_style(ctx, doc):
     text.insertString(cursor, "Only paragraph", False)
 
     tool = PageInsertBreak()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx),
-        after_text="Only paragraph",
-        page_style="AnnexLast1424",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), after_text="Only paragraph", page_style="AnnexLast1424", restart_page_number=1, occurrence=0)
     assert res["status"] == "error"
     assert "last paragraph" in res["message"]
 
@@ -618,18 +565,13 @@ def test_replace_footer_keeps_field_and_graphic(ctx, doc):
 
     tool = PageReplaceHeaderFooterText()
     tool_ctx = writer_services_tool_context(doc, ctx)
-    title = tool.execute(
-        tool_ctx, style=name, region="footer",
-        old_content="Annex 1: Intro", content="Annex A: Methods", all_matches=False,
-    )
+    title = tool.execute(tool_ctx, style=name, region="footer", old_content="Annex 1: Intro", content="Annex A: Methods", all_matches=False)
     assert title["status"] == "ok", title
     assert title["replaced_count"] == 1
     assert title["fields_preserved"] >= 1
     assert title["shapes_preserved"] >= 1
 
-    literal = tool.execute(
-        tool_ctx, style=name, region="footer", old_content="274", content="300", all_matches=False,
-    )
+    literal = tool.execute(tool_ctx, style=name, region="footer", old_content="274", content="300", all_matches=False)
     assert literal["status"] == "ok", literal
     plain = footer.getString()
     assert "Annex A: Methods" in plain, plain
@@ -638,10 +580,7 @@ def test_replace_footer_keeps_field_and_graphic(ctx, doc):
     assert "Annex 1" not in plain, plain
     scan = _scan_region_content(doc, footer)
     assert len(scan["fields"]) >= 2, scan
-    linked = [
-        s for s in _shapes_anchored_in(doc, footer)
-        if s.getPropertyValue("HyperLinkURL") == "https://example.com/index"
-    ]
+    linked = [s for s in _shapes_anchored_in(doc, footer) if s.getPropertyValue("HyperLinkURL") == "https://example.com/index"]
     assert linked, "footer graphic or its hyperlink was dropped"
 
 
@@ -668,13 +607,11 @@ def test_replace_footer_refuses_character_anchor_inside_match(ctx, doc):
     footer.insertTextContent(cursor, shape, False)
     before = footer.getString()
 
-    res = PageReplaceHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx), style=name, region="footer",
-        old_content="Annex 1: Intro", content="Annex A: Methods", all_matches=False,
-    )
+    res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=name, region="footer", old_content="Annex 1: Intro", content="Annex A: Methods", all_matches=False)
     assert res["status"] == "error", res
     assert footer.getString() == before
     assert _shapes_anchored_in(doc, footer), "refuse path removed the graphic"
+
 
 @native_test
 @with_native_doc("writer")
@@ -758,6 +695,7 @@ def test_copy_page_style_clones_height_and_fields_correctly(ctx, doc):
                     assert cloned_field.getPropertyValue("SubType") == CURRENT
     assert found_field, "Could not locate cloned PageNumber field to check SubType"
 
+
 @native_test
 @with_native_doc("writer")
 def test_copy_page_style_clones_next_page_number_and_roman(ctx, doc):
@@ -778,7 +716,7 @@ def test_copy_page_style_clones_next_page_number_and_roman(ctx, doc):
     field = doc.createInstance("com.sun.star.text.textfield.PageNumber")
     field.setPropertyValue("SubType", NEXT)
     field.setPropertyValue("Offset", 1)
-    field.setPropertyValue("NumberingType", 2) # ROMAN_UPPER
+    field.setPropertyValue("NumberingType", 2)  # ROMAN_UPPER
     header.insertTextContent(cursor, field, False)
 
     # Clone the page style
@@ -885,13 +823,7 @@ def test_page_break_inside_table_cell_with_page_style_uno(ctx, doc):
     cell_cursor.setString("UniqueCellWord")
 
     tool = PageInsertBreak()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx),
-        before_text="UniqueCellWord",
-        page_style="AnnexCell1424",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), before_text="UniqueCellWord", page_style="AnnexCell1424", restart_page_number=1, occurrence=0)
     assert res["status"] == "error", res
     assert "table cell" in res["message"]
 
@@ -1053,9 +985,7 @@ def test_page_style_clone_preserves_graphic_layout_and_image_only_header_uno(ctx
     src_crop = gfx.getPropertyValue("GraphicCrop")
     assert (src_crop.Top, src_crop.Bottom, src_crop.Left, src_crop.Right) != (0, 0, 0, 0)
     cloned_crop = cloned_gfx.getPropertyValue("GraphicCrop")
-    assert (cloned_crop.Top, cloned_crop.Bottom, cloned_crop.Left, cloned_crop.Right) == (
-        src_crop.Top, src_crop.Bottom, src_crop.Left, src_crop.Right
-    )
+    assert (cloned_crop.Top, cloned_crop.Bottom, cloned_crop.Left, cloned_crop.Right) == (src_crop.Top, src_crop.Bottom, src_crop.Left, src_crop.Right)
     assert cloned_gfx.getPropertyValue("HoriOrientPosition") == 300
     assert cloned_gfx.getPropertyValue("VertOrientPosition") == gfx.getPropertyValue("VertOrientPosition")
 
@@ -1102,13 +1032,7 @@ def test_page_back_color_schema_variants_reach_page_style_uno(ctx, doc):
     style, s_name = _style(doc)
     # (argument, BackColor read back, FillStyle, FillTransparence). -1 is LibreOffice's COL_TRANSPARENT,
     # which turns the fill off; 0x7FFF0000 is red with its alpha byte kept as about 50% transparency.
-    cases = [
-        ("#FF0000", 0xFF0000, SOLID, 0),
-        ("red", 0xFF0000, SOLID, 0),
-        ("transparent", -1, FILL_NONE, 0),
-        (-1, -1, FILL_NONE, 0),
-        (2147418112, 2147418112, SOLID, 50),
-    ]
+    cases = [("#FF0000", 0xFF0000, SOLID, 0), ("red", 0xFF0000, SOLID, 0), ("transparent", -1, FILL_NONE, 0), (-1, -1, FILL_NONE, 0), (2147418112, 2147418112, SOLID, 50)]
     for raw, back_color, fill_style, transparence in cases:
         # Start each case from a different solid fill so a write that does nothing cannot pass.
         style.setPropertyValue("BackColor", 0x00FF00)
@@ -1135,7 +1059,6 @@ def test_page_back_color_schema_variants_reach_page_style_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_replace_header_ignores_struck_text_uno(ctx, doc):
-
     style, s_name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1145,25 +1068,11 @@ def test_replace_header_ignores_struck_text_uno(ctx, doc):
     try:
         assert _set_text(doc, ctx, "header", "<p>Acme two Acme</p>")["status"] == "ok"
         tool = PageReplaceHeaderFooterText()
-        res1 = tool.execute(
-            writer_services_tool_context(doc, ctx),
-            style=s_name,
-            region="header",
-            old_content="Acme",
-            content="Beta",
-            all_matches=True,
-        )
+        res1 = tool.execute(writer_services_tool_context(doc, ctx), style=s_name, region="header", old_content="Acme", content="Beta", all_matches=True)
         assert res1["status"] == "ok", res1
         assert res1["replaced_count"] == 2, res1
 
-        res2 = tool.execute(
-            writer_services_tool_context(doc, ctx),
-            style=s_name,
-            region="header",
-            old_content="Acme",
-            content="Gamma",
-            all_matches=True,
-        )
+        res2 = tool.execute(writer_services_tool_context(doc, ctx), style=s_name, region="header", old_content="Acme", content="Gamma", all_matches=True)
         assert res2["status"] == "error" and "not found" in res2["message"].lower(), res2
 
         reject_all_changes(doc, ctx)
@@ -1185,14 +1094,7 @@ def test_replace_header_with_table_uno(ctx, doc):
     cur.gotoEnd(False)
     header.insertString(cur, "Acme", False)
 
-    res = PageReplaceHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx),
-        style=s_name,
-        region="header",
-        old_content="Acme",
-        content="Beta",
-        all_matches=False,
-    )
+    res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=s_name, region="header", old_content="Acme", content="Beta", all_matches=False)
     assert res["status"] == "ok", res
     assert res["replaced_count"] == 1, res
 
@@ -1290,11 +1192,7 @@ def test_page_replace_header_footer_with_controls_fields_and_frame_uno(ctx, doc)
             cur.gotoStart(False)
             cur.goRight(3, False)
             cur.goRight(4, True)
-            svc = (
-                "com.sun.star.text.ContentControl"
-                if kind == "ContentControl"
-                else "com.sun.star.text.textfield.MetadataField"
-            )
+            svc = "com.sun.star.text.ContentControl" if kind == "ContentControl" else "com.sun.star.text.textfield.MetadataField"
             header.insertTextContent(cur, doc.createInstance(svc), True)
 
         res = tool.execute_safe(tool_ctx, style=s_name, region="header", old_content="yy", content="ZZ", all_matches=False)
@@ -1351,14 +1249,7 @@ def test_replace_header_after_inline_logo_uno(ctx, doc):
     header.insertTextContent(cur, g, False)
     header.insertString(cur, " OldText", False)
 
-    res = PageReplaceHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx),
-        style=style_name,
-        region="header",
-        old_content="OldText",
-        content="NewText",
-        all_matches=False,
-    )
+    res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=style_name, region="header", old_content="OldText", content="NewText", all_matches=False)
     assert res["status"] == "ok", res
     assert "NewText" in header.getString()
     assert "OldText" not in header.getString()
@@ -1490,9 +1381,7 @@ def test_set_header_refuses_unrecorded_rewrite_over_pending_changes_uno(ctx, doc
         assert before_count == 2
 
         tctx = writer_services_tool_context(doc, ctx)
-        read_res = PageGetHeaderFooterText().execute(
-            tctx, style="Standard", region="header", include_images=False
-        )
+        read_res = PageGetHeaderFooterText().execute(tctx, style="Standard", region="header", include_images=False)
         assert read_res["status"] == "ok", read_res
 
         res = _set_text(doc, ctx, "header", read_res["content"])
@@ -1559,14 +1448,7 @@ def test_replace_header_in_record_mode_is_tracked_and_rejects_uno(ctx, doc):
     prev_mode = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        res = PageReplaceHeaderFooterText().execute(
-            writer_services_tool_context(doc, ctx),
-            style="Standard",
-            region="header",
-            old_content="ALIHDR",
-            content="X3",
-            all_matches=False,
-        )
+        res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style="Standard", region="header", old_content="ALIHDR", content="X3", all_matches=False)
         assert res.get("status") == "ok", res
         assert res.get("tracked") is True, res
         assert "style_unreviewed" not in res, res
@@ -1602,14 +1484,7 @@ def test_replace_header_unrecorded_over_foreign_insertion_refused_uno(ctx, doc):
     prev_mode = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "off"})
     try:
-        res = PageReplaceHeaderFooterText().execute(
-            writer_services_tool_context(doc, ctx),
-            style="Standard",
-            region="header",
-            old_content="ALIHDR",
-            content="X3",
-            all_matches=False,
-        )
+        res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style="Standard", region="header", old_content="ALIHDR", content="X3", all_matches=False)
         assert res.get("status") == "error", res
         assert res.get("code") == "MATCH_IN_PENDING_INSERTION", res
         assert header.getString() == "Old header ACME text ALIHDR"
@@ -1657,14 +1532,7 @@ def test_replace_header_footer_single_match_refuses_while_undo_locked_uno(ctx, d
     um = doc.getUndoManager()
     um.lock()
     try:
-        res = PageReplaceHeaderFooterText().execute(
-            writer_services_tool_context(doc, ctx),
-            style="Standard",
-            region="footer",
-            old_content="Annex",
-            content="Schedule",
-            all_matches=False,
-        )
+        res = PageReplaceHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style="Standard", region="footer", old_content="Annex", content="Schedule", all_matches=False)
     finally:
         um.unlock()
 
@@ -1700,15 +1568,9 @@ def _footer_with_description_and_page_field(doc, *, include_user_field=False):
 
 def _read_footer_without_description_span(doc, ctx):
     tctx = writer_services_tool_context(doc, ctx)
-    read_res = PageGetHeaderFooterText().execute(
-        tctx, style="Standard", region="footer", include_images=False
-    )
+    read_res = PageGetHeaderFooterText().execute(tctx, style="Standard", region="footer", include_images=False)
     assert read_res.get("status") == "ok", read_res
-    return re.sub(
-        r'<span\b[^>]*\btitle="description"[^>]*>(.*?)</span>',
-        r"\1",
-        read_res["content"],
-    )
+    return re.sub(r'<span\b[^>]*\btitle="description"[^>]*>(.*?)</span>', r"\1", read_res["content"])
 
 
 @native_test
@@ -1732,12 +1594,7 @@ def test_set_footer_warns_about_fields_it_cannot_recreate_uno(ctx, doc):
     assert "Page number" not in msg, msg
 
     assert footer.getString() == text_before
-    live_fields = [
-        portion
-        for para in iter_elements(footer.createEnumeration())
-        for portion, kind in iter_portions(para.createEnumeration(), include_metadata_fields=True)
-        if kind == "TextField"
-    ]
+    live_fields = [portion for para in iter_elements(footer.createEnumeration()) for portion, kind in iter_portions(para.createEnumeration(), include_metadata_fields=True) if kind == "TextField"]
     assert len(live_fields) == 1, live_fields
 
 

@@ -130,12 +130,7 @@ def _hf_hub_cache_dir() -> str:
     (``faster_whisper/utils.py``).
     """
     default_home = os.path.join(os.path.expanduser("~"), ".cache")
-    hf_home = os.path.expandvars(
-        os.path.expanduser(
-            os.environ.get("HF_HOME")
-            or os.path.join(os.environ.get("XDG_CACHE_HOME") or default_home, "huggingface")
-        )
-    )
+    hf_home = os.path.expandvars(os.path.expanduser(os.environ.get("HF_HOME") or os.path.join(os.environ.get("XDG_CACHE_HOME") or default_home, "huggingface")))
     default_cache = os.path.join(hf_home, "hub")
     legacy = os.environ.get("HUGGINGFACE_HUB_CACHE") or default_cache
     return os.path.expandvars(os.path.expanduser(os.environ.get("HF_HUB_CACHE") or legacy))
@@ -240,25 +235,10 @@ def _read_stt_pipe(stream: Any, sink: list[str]) -> None:
     sink.append(data if isinstance(data, str) else "")
 
 
-def run_cmd(
-    cmd: list[str],
-    timeout: float,
-    *,
-    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
-) -> SttCommandResult:
+def run_cmd(cmd: list[str], timeout: float, *, on_spawn: Callable[[ManagedSubprocess], None] | None = None) -> SttCommandResult:
     """Run *cmd* and return when it exits or *timeout* elapses."""
     scrubbed_env = scrub_subprocess_env(dict(os.environ))
-    managed = ManagedSubprocess(
-        cmd,
-        base_env=scrubbed_env,
-        command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True),
-        text=True,
-        stdin=subprocess.DEVNULL,
-        drain_stderr=False,
-        register=True,
-        log_start_failure=False,
-        label="stt-whisper",
-    )
+    managed = ManagedSubprocess(cmd, base_env=scrubbed_env, command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True), text=True, stdin=subprocess.DEVNULL, drain_stderr=False, register=True, log_start_failure=False, label="stt-whisper")
     try:
         managed.start()
     except OSError as exc:
@@ -281,13 +261,9 @@ def run_cmd(
     stdout_pipe = proc.stdout
     stderr_pipe = proc.stderr
     if stdout_pipe is not None:
-        handles.append(
-            run_in_background(lambda stream=stdout_pipe, sink=out_parts: _read_stt_pipe(stream, sink), name="stt-stdout", dedicated=True)
-        )
+        handles.append(run_in_background(lambda stream=stdout_pipe, sink=out_parts: _read_stt_pipe(stream, sink), name="stt-stdout", dedicated=True))
     if stderr_pipe is not None:
-        handles.append(
-            run_in_background(lambda stream=stderr_pipe, sink=err_parts: _read_stt_pipe(stream, sink), name="stt-stderr", dedicated=True)
-        )
+        handles.append(run_in_background(lambda stream=stderr_pipe, sink=err_parts: _read_stt_pipe(stream, sink), name="stt-stderr", dedicated=True))
 
     def _join_drains() -> None:
         for handle in handles:
@@ -313,13 +289,7 @@ def run_cmd(
         _join_drains()
         out = "".join(out_parts)
         err = "".join(err_parts)
-        return SttCommandResult(
-            proc.returncode,
-            out,
-            err,
-            timed_out=timed_out,
-            spawn_failed=False,
-        )
+        return SttCommandResult(proc.returncode, out, err, timed_out=timed_out, spawn_failed=False)
     finally:
         if proc.poll() is None:
             terminate_stt_process(managed)
@@ -366,31 +336,14 @@ def parse_whisper_stdout(stdout: str) -> str:
 
 def _local_timeout_message(cached: bool) -> str:
     if cached:
-        return _(
-            "Local Whisper timed out. "
-            "Try again, or pick a smaller Local Model in Settings → Speech."
-        )
-    return _(
-        "Local Whisper timed out. The first run downloads model weights; "
-        "try again, or pick a smaller Local Model in Settings → Speech."
-    )
+        return _("Local Whisper timed out. Try again, or pick a smaller Local Model in Settings → Speech.")
+    return _("Local Whisper timed out. The first run downloads model weights; try again, or pick a smaller Local Model in Settings → Speech.")
 
 
-def _transcribe_local(
-    wav_path: str,
-    model_name: str,
-    on_status: Callable[[str], None] | None = None,
-    *,
-    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
-) -> str:
+def _transcribe_local(wav_path: str, model_name: str, on_status: Callable[[str], None] | None = None, *, on_spawn: Callable[[ManagedSubprocess], None] | None = None) -> str:
     py_exe = configured_venv_python()
     if not py_exe:
-        raise ConfigError(
-            _(
-                "Local Whisper runs in the Settings → Python venv, not LibreOffice's Python. "
-                "Set the venv, then install with: {0}"
-            ).format(FASTER_WHISPER_PIP_INSTALL)
-        )
+        raise ConfigError(_("Local Whisper runs in the Settings → Python venv, not LibreOffice's Python. Set the venv, then install with: {0}").format(FASTER_WHISPER_PIP_INSTALL))
     if not os.path.isfile(_WHISPER_SCRIPT):
         raise ConfigError(_("Local Whisper script is missing from the extension."))
 
@@ -412,12 +365,7 @@ def _transcribe_local(
             log.warning("Local Whisper exited %s: %s", completed.returncode, tail)
         msg = str(exc)
         if "faster-whisper is not installed" in msg:
-            raise ConfigError(
-                _(
-                    "faster-whisper is not installed in the Settings → Python venv. "
-                    "Install with: {0}. Settings → Python Test lists it under Audio optional packages."
-                ).format(FASTER_WHISPER_PIP_INSTALL)
-            ) from exc
+            raise ConfigError(_("faster-whisper is not installed in the Settings → Python venv. Install with: {0}. Settings → Python Test lists it under Audio optional packages.").format(FASTER_WHISPER_PIP_INSTALL)) from exc
         if exc.code == _WHISPER_NO_TRANSCRIPT_CODE:
             detail = tail or _("no error output")
             err_msg = _("Local Whisper exited {0}: {1}.").format(completed.returncode, detail)
@@ -427,14 +375,7 @@ def _transcribe_local(
         raise
 
 
-def transcribe(
-    wav_path: str,
-    *,
-    client: Any = None,
-    model: str | None = None,
-    on_status: Callable[[str], None] | None = None,
-    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
-) -> str:
+def transcribe(wav_path: str, *, client: Any = None, model: str | None = None, on_status: Callable[[str], None] | None = None, on_spawn: Callable[[ManagedSubprocess], None] | None = None) -> str:
     """Transcribe ``wav_path`` with the configured STT provider.
 
     ``model`` is the endpoint STT id (``audio.stt_model``). Local Whisper
@@ -442,12 +383,7 @@ def transcribe(
     ``client.transcribe_audio`` and does not spawn the venv.
     """
     if uses_local_stt():
-        return _transcribe_local(
-            wav_path,
-            get_stt_local_model(),
-            on_status,
-            on_spawn=on_spawn,
-        )
+        return _transcribe_local(wav_path, get_stt_local_model(), on_status, on_spawn=on_spawn)
     if client is None:
         raise ConfigError(_("No language-model client is available for endpoint speech-to-text."))
     return client.transcribe_audio(wav_path, model=model, status_callback=on_status)

@@ -23,16 +23,7 @@ FORMULA_LIKE_TYPES: frozenset[CellType] = frozenset({"formula", "py_formula", "a
 # - emit: PROMPT and ARRAY_FORMULA (cell kinds never converted), CIRCULAR_REF,
 #   EMIT_ERROR (unexpected exception for that one cell)
 # - verify: VERIFY_MISMATCH (converted cell value disagreed with the snapshot and was restored)
-ReportCode = Literal[
-    "UNSUPPORTED_FUNCTION",
-    "UNSUPPORTED_ARITY",
-    "PARSE_ERROR",
-    "PROMPT",
-    "ARRAY_FORMULA",
-    "CIRCULAR_REF",
-    "EMIT_ERROR",
-    "VERIFY_MISMATCH",
-]
+ReportCode = Literal["UNSUPPORTED_FUNCTION", "UNSUPPORTED_ARITY", "PARSE_ERROR", "PROMPT", "ARRAY_FORMULA", "CIRCULAR_REF", "EMIT_ERROR", "VERIFY_MISMATCH"]
 
 
 @dataclass

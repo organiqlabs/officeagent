@@ -10,15 +10,7 @@ import logging
 import time
 from typing import Any, Callable, Literal
 
-from plugin.embeddings.embeddings_cache import (
-    STORAGE_BACKEND,
-    CorpusMeta,
-    clear_folder_cache,
-    corpus_db_path,
-    corpus_meta_path,
-    folder_store,
-    maybe_upgrade_legacy_index,
-)
+from plugin.embeddings.embeddings_cache import STORAGE_BACKEND, CorpusMeta, clear_folder_cache, corpus_db_path, corpus_meta_path, folder_store, maybe_upgrade_legacy_index
 from plugin.embeddings.embeddings_fs import ParagraphChunk, WriterFileEntry, chunk_to_index_row, guess_indexable_paths, indexable_chunks_from_path
 from plugin.embeddings.venv.embeddings_ingest_graph import ingest_paragraphs
 from plugin.embeddings.venv.embeddings_sqlite import (
@@ -183,16 +175,7 @@ def _incremental_refresh(listing_root: str, embedding_model: str, files: list[Wr
             if chunks is None:
                 continue
             to_index, to_delete = diff_chunk_rows_in_db(conn, entry.url, chunks)
-            hb.emit(
-                {
-                    "phase": "extract",
-                    "file": entry.name,
-                    "paragraphs": paragraph_count,
-                    "chunks": len(chunks),
-                    "mode": "incremental",
-                },
-                immediate=True,
-            )
+            hb.emit({"phase": "extract", "file": entry.name, "paragraphs": paragraph_count, "chunks": len(chunks), "mode": "incremental"}, immediate=True)
             if to_delete or to_index:
                 if to_delete:
                     hb.emit({"phase": "delete", "file": entry.name, "keys": len(to_delete)}, immediate=True)

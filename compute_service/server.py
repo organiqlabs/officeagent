@@ -31,25 +31,8 @@ if _PROJECT_ROOT not in sys.path:
 
 from compute_service import __version__
 from compute_service import error_codes as ec
-from compute_service.config import (
-    DEFAULT_SETTINGS,
-    FILE_PATH_DENIED_MESSAGE,
-    ComputeSettings,
-    ConfigError,
-    clamp_timeout_ms,
-    load_settings,
-    ocr_path_is_allowed,
-)
-from compute_service.wsgi_server import (
-    HTTP_DRAIN_SEC,
-    REQUEST_READ_TIMEOUT_SEC,
-    REQUEST_WRITE_TIMEOUT_SEC,
-    WSGIDualStackServer,
-    admission_permits,
-    listener_thread_count,
-    request_conn,
-    results_poll_permits,
-)
+from compute_service.config import DEFAULT_SETTINGS, FILE_PATH_DENIED_MESSAGE, ComputeSettings, ConfigError, clamp_timeout_ms, load_settings, ocr_path_is_allowed
+from compute_service.wsgi_server import HTTP_DRAIN_SEC, REQUEST_READ_TIMEOUT_SEC, REQUEST_WRITE_TIMEOUT_SEC, WSGIDualStackServer, admission_permits, listener_thread_count, request_conn, results_poll_permits
 from plugin.framework.child_runtime import Deadline
 from plugin.framework.http_server import parse_content_length
 from compute_service.json_forward import (
@@ -665,12 +648,7 @@ class _Route:
     use_poll_semaphore: bool = False
 
 
-def _admit_parts(
-    environ: dict[str, Any],
-    settings: ComputeSettings,
-    start_response: Any,
-    route: _Route,
-) -> tuple[_Admission | None, list[bytes] | None]:
+def _admit_parts(environ: dict[str, Any], settings: ComputeSettings, start_response: Any, route: _Route) -> tuple[_Admission | None, list[bytes] | None]:
     """Read and parse request body parts according to the route configuration."""
     raw_body, err_resp = _read_request_body(environ, settings, start_response)
     if err_resp is not None:
@@ -687,22 +665,11 @@ def _admit_parts(
         err = route.multipart_error if is_multipart_content_type(content_type) else route.other_error
         return None, _error(start_response, ec.BAD_REQUEST_BODY, err)
 
-    timeout_sec = float(
-        clamp_timeout_ms(
-            parts.timeout_ms,
-            default=int(route.default_timeout_sec),
-            maximum=settings.max_timeout_sec,
-        )
-    )
+    timeout_sec = float(clamp_timeout_ms(parts.timeout_ms, default=int(route.default_timeout_sec), maximum=settings.max_timeout_sec))
     return _admission(environ, timeout_sec, parts, parts.req_id), None
 
 
-def _admit_cells(
-    environ: dict[str, Any],
-    settings: ComputeSettings,
-    start_response: Any,
-    route: _Route,
-) -> tuple[_Admission | None, list[bytes] | None]:
+def _admit_cells(environ: dict[str, Any], settings: ComputeSettings, start_response: Any, route: _Route) -> tuple[_Admission | None, list[bytes] | None]:
     """Read and parse a JSON body for ``/v1/session/sync`` or ``/v1/session/results``."""
     raw_body, err_resp = _read_request_body(environ, settings, start_response)
     if err_resp is not None:
@@ -719,12 +686,7 @@ def _admit_cells(
     return _admission(environ, float(route.default_timeout_sec), parsed, parsed.req_id), None
 
 
-def _admit_reset(
-    environ: dict[str, Any],
-    settings: ComputeSettings,
-    start_response: Any,
-    route: _Route,
-) -> tuple[_Admission | None, list[bytes] | None]:
+def _admit_reset(environ: dict[str, Any], settings: ComputeSettings, start_response: Any, route: _Route) -> tuple[_Admission | None, list[bytes] | None]:
     """Admit and validate optional reset request body, returning an _Admission or error response.
 
     The row's parse fields do not apply here because session reset receives an
@@ -737,12 +699,7 @@ def _admit_reset(
     return _admission(environ, float(route.default_timeout_sec), data, data.get("id")), None
 
 
-def _admit_vision(
-    environ: dict[str, Any],
-    settings: ComputeSettings,
-    start_response: Any,
-    route: _Route,
-) -> tuple[_Admission | None, list[bytes] | None]:
+def _admit_vision(environ: dict[str, Any], settings: ComputeSettings, start_response: Any, route: _Route) -> tuple[_Admission | None, list[bytes] | None]:
     """Admit vision request, returning 501 early if vision workers are disabled."""
     if settings.ocr_workers <= 0:
         _close_if_unread_body(environ)
@@ -750,13 +707,7 @@ def _admit_vision(
     return _admit_parts(environ, settings, start_response, route)
 
 
-def _gated(
-    environ: dict[str, Any],
-    start_response: Any,
-    settings: ComputeSettings,
-    semaphore: threading.Semaphore,
-    route: _Route,
-) -> list[bytes]:
+def _gated(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, semaphore: threading.Semaphore, route: _Route) -> list[bytes]:
     """Execute route.handle guarded by auth, concurrency permit, try/finally, and 500 fallback.
 
     ``route.handle`` receives environ, the tracking ``start_response``, settings, and the admission record.
@@ -820,14 +771,7 @@ def _health(start_response: Any) -> list[bytes]:
     return _start_json(start_response, "200 OK", {"status": "healthy", "service": "python-compute", "version": __version__})
 
 
-def _plain_reply(
-    environ: dict[str, Any],
-    start_response: Any,
-    status: str,
-    body: bytes,
-    *,
-    allow: str | None = None,
-) -> list[bytes]:
+def _plain_reply(environ: dict[str, Any], start_response: Any, status: str, body: bytes, *, allow: str | None = None) -> list[bytes]:
     """Send a plain text response, closing the connection if an unread body was declared."""
     _close_if_unread_body(environ)
     headers = [("Content-Type", "text/plain"), ("Content-Length", str(len(body)))]
@@ -837,14 +781,7 @@ def _plain_reply(
     return [body]
 
 
-def _handle_execute(
-    environ: dict[str, Any],
-    start_response: Any,
-    settings: ComputeSettings,
-    admission: _Admission,
-    *,
-    get_execute: Callable[[], ExecuteFn],
-) -> list[bytes]:
+def _handle_execute(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_execute: Callable[[], ExecuteFn]) -> list[bytes]:
     parts = admission.parsed
     assert isinstance(parts, ExecuteRequestParts)
 
@@ -872,14 +809,7 @@ def _handle_execute(
     return _send_execution_result(start_response, result_payload, req_id)
 
 
-def _handle_session_reset(
-    environ: dict[str, Any],
-    start_response: Any,
-    settings: ComputeSettings,
-    admission: _Admission,
-    *,
-    get_reset: Callable[[], ResetFn],
-) -> list[bytes]:
+def _handle_session_reset(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_reset: Callable[[], ResetFn]) -> list[bytes]:
     del settings
     req_data = admission.parsed
     assert isinstance(req_data, dict)
@@ -942,26 +872,11 @@ def _handle_vision(environ: dict[str, Any], start_response: Any, settings: Compu
         return _error(start_response, ec.INVALID_REQUEST, "params must be an object.", req_id=req_id)
 
     vision_pool = _vision().get_vision_pool(settings)
-    result_payload = vision_pool.execute(
-        helper=helper,
-        image=image_bytes,
-        file_path=path_str,
-        params=params,
-        req_id=req_id,
-        allow_paths=settings.ocr_allow_paths,
-        deadline=admission.deadline,
-    )
+    result_payload = vision_pool.execute(helper=helper, image=image_bytes, file_path=path_str, params=params, req_id=req_id, allow_paths=settings.ocr_allow_paths, deadline=admission.deadline)
     return _send_execution_result(start_response, result_payload, req_id)
 
 
-def _handle_cells_sync(
-    environ: dict[str, Any],
-    start_response: Any,
-    settings: ComputeSettings,
-    admission: _Admission,
-    *,
-    get_mirror: Callable[[], GeometricSessionManager],
-) -> list[bytes]:
+def _handle_cells_sync(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_mirror: Callable[[], GeometricSessionManager]) -> list[bytes]:
     req = admission.parsed
     assert isinstance(req, CellsSyncRequest)
     req_id = req.req_id
@@ -988,14 +903,7 @@ def _handle_cells_sync(
     return _start_json(start_response, "200 OK", reply)
 
 
-def _handle_cells_results(
-    environ: dict[str, Any],
-    start_response: Any,
-    settings: ComputeSettings,
-    admission: _Admission,
-    *,
-    get_mirror: Callable[[], GeometricSessionManager],
-) -> list[bytes]:
+def _handle_cells_results(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_mirror: Callable[[], GeometricSessionManager]) -> list[bytes]:
     del settings
     req = admission.parsed
     assert isinstance(req, CellsResultsRequest)
@@ -1016,13 +924,7 @@ def _handle_cells_results(
 
 
 def create_wsgi_app(
-    settings: ComputeSettings,
-    *,
-    execute_fn: ExecuteFn | None = None,
-    reset_fn: ResetFn | None = None,
-    semaphore: threading.Semaphore | None = None,
-    poll_semaphore: threading.Semaphore | None = None,
-    mirror: GeometricSessionManager | None = None,
+    settings: ComputeSettings, *, execute_fn: ExecuteFn | None = None, reset_fn: ResetFn | None = None, semaphore: threading.Semaphore | None = None, poll_semaphore: threading.Semaphore | None = None, mirror: GeometricSessionManager | None = None
 ) -> Callable[[dict[str, Any], Any], list[bytes]]:
     """Build a WSGI app bound to *settings* (and optional test hooks).
 
@@ -1072,14 +974,7 @@ def create_wsgi_app(
             return resolved_mirror
 
     routes: dict[str, _Route] = {
-        "/v1/execute": _Route(
-            _admit_parts,
-            partial(_handle_execute, get_execute=_get_execute),
-            default_timeout_sec=settings.default_timeout_sec,
-            parse=parse_execute_request,
-            multipart_error="Invalid multipart execute body",
-            other_error="Invalid JSON",
-        ),
+        "/v1/execute": _Route(_admit_parts, partial(_handle_execute, get_execute=_get_execute), default_timeout_sec=settings.default_timeout_sec, parse=parse_execute_request, multipart_error="Invalid multipart execute body", other_error="Invalid JSON"),
         "/v1/session/reset": _Route(
             _admit_reset,
             partial(_handle_session_reset, get_reset=_get_reset),
@@ -1087,28 +982,10 @@ def create_wsgi_app(
             default_timeout_sec=settings.max_timeout_sec,
         ),
         "/v1/vision": _Route(
-            _admit_vision,
-            _handle_vision,
-            default_timeout_sec=settings.ocr_timeout_sec,
-            parse=parse_multipart_vision,
-            multipart_error="Invalid multipart vision body",
-            other_error="Invalid vision body",
-            busy_code=ec.VISION_POOL_BUSY,
-            busy_message="All vision workers are currently busy.",
+            _admit_vision, _handle_vision, default_timeout_sec=settings.ocr_timeout_sec, parse=parse_multipart_vision, multipart_error="Invalid multipart vision body", other_error="Invalid vision body", busy_code=ec.VISION_POOL_BUSY, busy_message="All vision workers are currently busy."
         ),
-        "/v1/session/sync": _Route(
-            _admit_cells,
-            partial(_handle_cells_sync, get_mirror=_get_mirror),
-            default_timeout_sec=settings.default_timeout_sec,
-            parse=parse_cells_sync,
-        ),
-        "/v1/session/results": _Route(
-            _admit_cells,
-            partial(_handle_cells_results, get_mirror=_get_mirror),
-            default_timeout_sec=settings.results_poll_sec,
-            parse=parse_cells_results,
-            use_poll_semaphore=True,
-        ),
+        "/v1/session/sync": _Route(_admit_cells, partial(_handle_cells_sync, get_mirror=_get_mirror), default_timeout_sec=settings.default_timeout_sec, parse=parse_cells_sync),
+        "/v1/session/results": _Route(_admit_cells, partial(_handle_cells_results, get_mirror=_get_mirror), default_timeout_sec=settings.results_poll_sec, parse=parse_cells_results, use_poll_semaphore=True),
     }
 
     def wsgi_app(environ: dict[str, Any], start_response: Any) -> list[bytes]:

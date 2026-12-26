@@ -26,6 +26,7 @@ Recognized chart CLSIDs include classic OLE, SO3_SCH_CLASSID_60, LibreOffice OLE
 embed IDs, and the runtime Writer draw-page shape id (12d37028-0b55-463d-863a-211463e2c59f,
 from native test assertions rather than the factory CLSID).
 """
+
 from __future__ import annotations
 
 import copy
@@ -45,15 +46,7 @@ from plugin.calc.address_utils import format_range_address, parse_address, split
 from plugin.calc.base import ToolCalcChartBase
 from plugin.calc.bridge import CalcBridge
 from plugin.framework.doc_type import DOCUMENT_SERVICES, DocumentType, get_document_type
-from plugin.framework.errors import (
-    ToolExecutionError,
-    WriterAgentException,
-    document_is_disposed,
-    is_disposal,
-    make_tool_ok,
-    name_miss_details,
-    resolve_exception_message,
-)
+from plugin.framework.errors import ToolExecutionError, WriterAgentException, document_is_disposed, is_disposal, make_tool_ok, name_miss_details, resolve_exception_message
 from plugin.framework.i18n import _
 from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import enum_has_more, get_desktop, uno_same
@@ -86,13 +79,7 @@ _OLE2_SHAPE = "com.sun.star.drawing.OLE2Shape"
 # Recognized chart CLSIDs across Calc, Writer, and Draw.
 # 12d37028-... is the runtime Writer shape CLSID asserted in native tests.
 # d415cd93-... and 0dd0a57f-... are OLE embed IDs mapped to the chart class in LibreOffice.
-RECOGNIZED_CHART_CLSIDS: frozenset[str] = frozenset({
-    CHART_CLSID.lower(),
-    CHART_CLSID_DRAW_OLE.lower(),
-    "12d37028-0b55-463d-863a-211463e2c59f",
-    "d415cd93-35c4-4c6f-819d-a664a1c813ae",
-    "0dd0a57f-cf3b-4fd2-bda4-9442719b2a73",
-})
+RECOGNIZED_CHART_CLSIDS: frozenset[str] = frozenset({CHART_CLSID.lower(), CHART_CLSID_DRAW_OLE.lower(), "12d37028-0b55-463d-863a-211463e2c59f", "d415cd93-35c4-4c6f-819d-a664a1c813ae", "0dd0a57f-cf3b-4fd2-bda4-9442719b2a73"})
 
 
 def _normalize_clsid_value(clsid: Any) -> str:
@@ -203,10 +190,7 @@ def _strip_chart_schema_for_doc_type(properties: dict[str, Any], doc_type: str |
         properties.pop("rows", None)
         properties.pop("page", None)
         if "position" in properties:
-            properties["position"] = {
-                "type": "string",
-                "description": "Cell address for chart placement (Calc only, e.g. 'A1').",
-            }
+            properties["position"] = {"type": "string", "description": "Cell address for chart placement (Calc only, e.g. 'A1')."}
     elif doc_type in ("writer", "draw", "impress"):
         properties.pop("data_range", None)
         properties.pop("sheet", None)
@@ -214,10 +198,7 @@ def _strip_chart_schema_for_doc_type(properties: dict[str, Any], doc_type: str |
         if doc_type == "writer":
             properties.pop("page", None)
             if "position" in properties:
-                properties["position"] = {
-                    "type": "string",
-                    "description": "Insertion position: 'cursor' to insert at view cursor, or 'end' (default) to insert at end of document.",
-                }
+                properties["position"] = {"type": "string", "description": "Insertion position: 'cursor' to insert at view cursor, or 'end' (default) to insert at end of document."}
         else:
             properties.pop("position", None)
 
@@ -309,11 +290,7 @@ def _validate_chart_upsert(kwargs: dict[str, Any], doc_type: str | None = None) 
         headers = kwargs.get("headers")
         rows = kwargs.get("rows")
         if headers is not None or rows is not None:
-            err = _headers_rows_error(
-                headers,
-                rows,
-                missing="Both 'headers' and 'rows' are required when updating chart data",
-            )
+            err = _headers_rows_error(headers, rows, missing="Both 'headers' and 'rows' are required when updating chart data")
             if err:
                 return False, err
         return True, None
@@ -417,12 +394,7 @@ def _await_writer_chart_document(chart_obj: Any, ctx: Any) -> Any | None:
 
 # ChartLegend.Alignment takes a ChartLegendPosition (offapi/com/sun/star/chart/ChartLegendPosition.idl); there is no ChartLegendAlignment type.
 _CHART_LEGEND_POSITION_ENUM = "com.sun.star.chart.ChartLegendPosition"
-_LEGEND_POSITION_MEMBER = {
-    "top": "TOP",
-    "bottom": "BOTTOM",
-    "left": "LEFT",
-    "right": "RIGHT",
-}
+_LEGEND_POSITION_MEMBER = {"top": "TOP", "bottom": "BOTTOM", "left": "LEFT", "right": "RIGHT"}
 
 
 # Shared parameters for Create and Edit
@@ -432,11 +404,7 @@ CHART_PROPERTIES: dict[str, Any] = {
     "data_range": {"type": "string", "description": "Cell range or named range for chart data (Calc only, required for create, e.g. 'A1:B10' or 'SalesData')."},
     "has_header": {"type": "boolean", "description": "Whether the first row/column of data_range contains header and category labels (Calc only, defaults to true)."},
     "headers": {"type": "array", "items": {"type": ["string", "number"]}, "description": "Category/series column headers (Writer/Draw only, required for create, e.g. ['Month', 'Sales', 'Expenses'])."},
-    "rows": {
-        "type": "array",
-        "items": {"type": "array", "description": "Row containing category label as first element, followed by numeric values."},
-        "description": "2D array of category labels and values (Writer/Draw only, required for create, e.g. [['Jan', 100, 80], ['Feb', 150, 110]]).",
-    },
+    "rows": {"type": "array", "items": {"type": "array", "description": "Row containing category label as first element, followed by numeric values."}, "description": "2D array of category labels and values (Writer/Draw only, required for create, e.g. [['Jan', 100, 80], ['Feb', 150, 110]])."},
     "chart_type": {"type": "string", "enum": list(CHART_SERVICE_MAP.keys()), "description": "Type of chart to create or update to (required for create)."},
     "title": {"type": "string", "description": "Chart title."},
     "subtitle": {"type": "string", "description": "Chart subtitle."},
@@ -453,10 +421,7 @@ CHART_PROPERTIES: dict[str, Any] = {
 }
 
 # List/get/delete: sheet/page narrow the search, not placement (wording differs from upsert create).
-_CHART_LOOKUP_SHEET: dict[str, Any] = {
-    "type": "string",
-    "description": "Sheet to search for the chart (Calc only; omit to search all sheets).",
-}
+_CHART_LOOKUP_SHEET: dict[str, Any] = {"type": "string", "description": "Sheet to search for the chart (Calc only; omit to search all sheets)."}
 _CHART_LOOKUP_PAGE: dict[str, Any] = page_index_param("The page to search. Draw/Impress only.")
 
 
@@ -468,11 +433,7 @@ def _create_requirements_error(kwargs: dict[str, Any], *, is_calc: bool) -> str 
         if not kwargs.get("data_range"):
             return "Parameter 'data_range' is required to create a chart in Calc"
         return None
-    return _headers_rows_error(
-        kwargs.get("headers"),
-        kwargs.get("rows"),
-        missing="Both 'headers' and 'rows' are required to create a chart in Writer or Draw/Impress",
-    )
+    return _headers_rows_error(kwargs.get("headers"), kwargs.get("rows"), missing="Both 'headers' and 'rows' are required to create a chart in Writer or Draw/Impress")
 
 
 def _named_chart_miss_message(chart_name: str, req_err: str | None, kwargs: dict[str, Any], *, is_calc: bool) -> str:
@@ -500,9 +461,11 @@ def _set_diagram_flag(diagram: Any, prop: str, value: Any, warnings: list[str]) 
     if value is None:
         return
     if hasattr(diagram, prop):
+
         def _apply() -> None:
             setattr(diagram, prop, value)
             log.debug("Set diagram %s: %s", prop, value)
+
         _chart_step(warnings, prop, _apply)
     else:
         warnings.append(f"Diagram does not support {prop}")
@@ -547,6 +510,7 @@ def _apply_chart_styling(chart_doc: Any, **kwargs: Any) -> list[str]:
             setattr(chart_doc, prop, True)
             getattr(chart_doc, getter)().String = text
             log.debug("Set chart %s: '%s'", label, text)
+
         _chart_step(warnings, label, _set)
 
     title = kwargs.get("title")
@@ -575,12 +539,14 @@ def _apply_chart_styling(chart_doc: Any, **kwargs: Any) -> list[str]:
                 warnings.append(msg)
                 log.warning("%s", msg)
             else:
+
                 def _set_legend_pos() -> None:
                     # legend_position implies HasLegend=True (False HasLegend must not skip placement).
                     chart_doc.HasLegend = True
                     member = _LEGEND_POSITION_MEMBER[legend_pos]
                     chart_doc.getLegend().Alignment = uno.Enum(_CHART_LEGEND_POSITION_ENUM, member)
                     log.debug("Set legend position: %s", legend_pos)
+
                 _chart_step(warnings, "legend position", _set_legend_pos)
         else:
             msg = f"Invalid legend_position: '{legend_pos}'"
@@ -592,11 +558,13 @@ def _apply_chart_styling(chart_doc: Any, **kwargs: Any) -> list[str]:
     if bg_color not in (None, ""):
         parsed_bg = parse_color_to_uno_int(bg_color)
         if parsed_bg is not None:
+
             def _set_bg() -> None:
                 bg = chart_doc.getPageBackground()
                 bg.setPropertyValue("FillStyle", uno.Enum("com.sun.star.drawing.FillStyle", "SOLID"))
                 bg.setPropertyValue("FillColor", parsed_bg)
                 log.info("Set chart background color: %s (RGB %d)", bg_color, parsed_bg)
+
             _chart_step(warnings, "background color", _set_bg)
         else:
             warnings.append(f"Invalid bg_color: '{bg_color}'")
@@ -615,17 +583,13 @@ def _apply_chart_styling(chart_doc: Any, **kwargs: Any) -> list[str]:
                 log.warning("Invalid series color ignored: '%s'", c)
 
         if parsed_colors:
+
             def _apply_series_colors() -> None:
                 diag = chart_doc.getFirstDiagram()
                 if diag:
                     coords = diag.getCoordinateSystems()
                     # One color index runs across every chart type, so series in a second chart type continue the color list.
-                    all_series = (
-                        s
-                        for coord in coords
-                        for ctype in coord.getChartTypes()
-                        for s in ctype.getDataSeries()
-                    )
+                    all_series = (s for coord in coords for ctype in coord.getChartTypes() for s in ctype.getDataSeries())
                     for idx, s in enumerate(all_series):
                         color_val = parsed_colors[idx % len(parsed_colors)]
                         try:
@@ -760,11 +724,7 @@ def _find_calc_chart_and_sheet(doc: Any, chart_name: str, sheet_name: str | None
     return None, None
 
 
-def _iter_page_shapes(
-    container: Any,
-    doc: Any,
-    on_probe_error: Callable[[int, Exception], None] | None = None,
-) -> Iterator[tuple[Any, Any, str | None]]:
+def _iter_page_shapes(container: Any, doc: Any, on_probe_error: Callable[[int, Exception], None] | None = None) -> Iterator[tuple[Any, Any, str | None]]:
     """Yield (shape, parent, shape_type) for shapes in a draw page or group shape, descending into nested groups."""
     # Tip: a disposed shape on a live page is skipped so later shapes still list; on a closed
     # document re-raise, or list_charts would return status ok with a partial list.
@@ -827,13 +787,7 @@ def _collect_page_shape_names(page: Any, doc: Any, existing: set[str], skip: Any
             raise
 
 
-def _named_ole_chart_ref(
-    shape: Any,
-    parent: Any,
-    shape_type: str | None,
-    name: str,
-    page_index: int | None = None,
-) -> ChartRef | None:
+def _named_ole_chart_ref(shape: Any, parent: Any, shape_type: str | None, name: str, page_index: int | None = None) -> ChartRef | None:
     try:
         if shape_type != _OLE2_SHAPE:
             return None
@@ -889,10 +843,7 @@ def _resolve_chart_data_range(bridge: CalcBridge, data_range: str, sheet_name: s
     except Exception as exc:
         if is_disposal(exc) or isinstance(exc, WriterAgentException):
             raise
-        raise ToolExecutionError(
-            f"Invalid data_range '{data_range}': {_format_chart_exception_msg(exc)}",
-            code="INVALID_PARAM",
-        ) from exc
+        raise ToolExecutionError(f"Invalid data_range '{data_range}': {_format_chart_exception_msg(exc)}", code="INVALID_PARAM") from exc
     return cell_range.getRangeAddress()
 
 
@@ -955,10 +906,7 @@ class SheetCharts:
                 bare_pos, _unused = split_sheet_and_name(pos_str, target_name)
             except ValueError as exc:
                 pos_prefix = split_sheet_prefix(pos_str)[0]
-                raise ToolExecutionError(
-                    f"Position names sheet '{pos_prefix}' but placement sheet is '{target_name}'.",
-                    code="INVALID_PARAM",
-                ) from exc
+                raise ToolExecutionError(f"Position names sheet '{pos_prefix}' but placement sheet is '{target_name}'.", code="INVALID_PARAM") from exc
             try:
                 parse_address(bare_pos)
                 cell_obj = sheet.getCellRangeByName(bare_pos)
@@ -970,10 +918,7 @@ class SheetCharts:
             except Exception as exc:
                 if is_disposal(exc):
                     raise
-                raise ToolExecutionError(
-                    f"Invalid position '{pos_str}': {_format_chart_exception_msg(exc)}",
-                    code="INVALID_PARAM",
-                ) from exc
+                raise ToolExecutionError(f"Invalid position '{pos_str}': {_format_chart_exception_msg(exc)}", code="INVALID_PARAM") from exc
 
         name = _pick_chart_name(self.names(), kwargs)
 
@@ -992,12 +937,7 @@ class SheetCharts:
             # Insert already committed. Drop it so the error return is not an orphan chart.
             _drop_failed_chart_insert(lambda: charts.removeByName(name), name)
             raise
-        return make_tool_ok(
-            message=f"Chart '{name}' created on sheet '{sheet.getName()}'.",
-            name=name,
-            sheet=sheet.getName(),
-            warnings=warnings,
-        )
+        return make_tool_ok(message=f"Chart '{name}' created on sheet '{sheet.getName()}'.", name=name, sheet=sheet.getName(), warnings=warnings)
 
     def remove(self, ref: ChartRef, name: str) -> None:
         ref.parent.getCharts().removeByName(name)
@@ -1055,9 +995,7 @@ class WriterEmbeds:
             def _on_writer_probe_error(idx: int, exc: Exception) -> None:
                 _chart_list_failure(exc, errors, source="draw_page", index=idx)
 
-            for j, (shape, _parent, shape_type) in enumerate(
-                _iter_page_shapes(page, self.doc, on_probe_error=_on_writer_probe_error)
-            ):
+            for j, (shape, _parent, shape_type) in enumerate(_iter_page_shapes(page, self.doc, on_probe_error=_on_writer_probe_error)):
                 try:
                     if not _is_chart_shape(shape, shape_type):
                         continue
@@ -1133,6 +1071,7 @@ class WriterEmbeds:
         # 3. Insert into document
         tracked = False
         try:
+
             def _insert_chart() -> bool:
                 # Ensure we are at a valid insertion point if the doc is empty
                 if _writer_body_has_no_text(text):
@@ -1245,19 +1184,11 @@ class WriterEmbeds:
             log.debug("Failed direct chart_doc model update: %s", e)
 
         _process_events(ctx.ctx, deadline=time.monotonic() + _WRITER_CHART_MODEL_WAIT_SEC)
-        result = make_tool_ok(
-            message=f"Chart '{actual_name}' inserted in Writer.",
-            name=actual_name,
-            warnings=warnings,
-        )
+        result = make_tool_ok(message=f"Chart '{actual_name}' inserted in Writer.", name=actual_name, warnings=warnings)
         if tracked:
             flag_tracked(result)
         else:
-            flag_untracked(
-                result,
-                doc,
-                _("This chart was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."),
-            )
+            flag_untracked(result, doc, _("This chart was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."))
         return result
 
     def remove(self, ref: ChartRef, name: str) -> None:
@@ -1321,13 +1252,12 @@ class DrawPage:
                 _chart_list_failure(exc, errors, page=i)
                 continue
             try:
+
                 def _on_draw_probe_error(idx: int, exc: Exception) -> None:
                     # called only within this iteration
                     _chart_list_failure(exc, errors, page=i, index=idx)
 
-                for j, (shape, _parent, shape_type) in enumerate(
-                    _iter_page_shapes(page, self.doc, on_probe_error=_on_draw_probe_error)
-                ):
+                for j, (shape, _parent, shape_type) in enumerate(_iter_page_shapes(page, self.doc, on_probe_error=_on_draw_probe_error)):
                     try:
                         if not _is_chart_shape(shape, shape_type):
                             continue
@@ -1350,10 +1280,7 @@ class DrawPage:
         page_index: int = 0
         if page_arg is not None:
             if page_arg < 0 or page_arg >= count:
-                raise ToolExecutionError(
-                    f"Page index {page_arg} is out of range (document has {count} pages).",
-                    code="INVALID_PARAM",
-                )
+                raise ToolExecutionError(f"Page index {page_arg} is out of range (document has {count} pages).", code="INVALID_PARAM")
             page = draw_pages.getByIndex(page_arg)
             page_index = page_arg
         else:
@@ -1400,12 +1327,7 @@ class DrawPage:
             raise
 
         _process_events(ctx.ctx, deadline=time.monotonic() + _WRITER_CHART_MODEL_WAIT_SEC)
-        return make_tool_ok(
-            message=f"Chart '{name}' inserted on slide.",
-            name=name,
-            page=page_index,
-            warnings=warnings,
-        )
+        return make_tool_ok(message=f"Chart '{name}' inserted on slide.", name=name, page=page_index, warnings=warnings)
 
     def remove(self, ref: ChartRef, name: str) -> None:
         ref.parent.remove(ref.host)
@@ -1422,18 +1344,12 @@ def _chart_list_names(host: SheetCharts | WriterEmbeds | DrawPage) -> list[str]:
         return []
 
 
-def _require_chart(
-    doc: Any,
-    kwargs: dict[str, Any],
-) -> tuple[str, ChartRef, SheetCharts | WriterEmbeds | DrawPage]:
+def _require_chart(doc: Any, kwargs: dict[str, Any]) -> tuple[str, ChartRef, SheetCharts | WriterEmbeds | DrawPage]:
     chart_name = kwargs["name"]
     host = chart_host(doc)
     ref = host.find(chart_name, sheet=kwargs.get("sheet"), page=kwargs.get("page"))
     if ref is None:
-        raise ToolExecutionError(
-            f"Chart '{chart_name}' not found.",
-            details=name_miss_details(chart_name, _chart_list_names(host), "chart_list"),
-        )
+        raise ToolExecutionError(f"Chart '{chart_name}' not found.", details=name_miss_details(chart_name, _chart_list_names(host), "chart_list"))
     return chart_name, ref, host
 
 
@@ -1493,13 +1409,7 @@ def get_chart_info(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
     return info
 
 
-def _edit_chart(
-    doc: Any,
-    is_calc: bool,
-    ref: ChartRef,
-    chart_name: str,
-    **kwargs: Any,
-) -> dict[str, Any]:
+def _edit_chart(doc: Any, is_calc: bool, ref: ChartRef, chart_name: str, **kwargs: Any) -> dict[str, Any]:
     chart_obj = ref.host
 
     chart_doc = _chart_document_from_host(chart_obj)
@@ -1516,11 +1426,7 @@ def _edit_chart(
         data_range = kwargs.get("data_range")
         if data_range is not None:
             bridge = CalcBridge(doc)
-            addr = _resolve_chart_data_range(
-                bridge,
-                data_range,
-                ref.parent.getName(),
-            )
+            addr = _resolve_chart_data_range(bridge, data_range, ref.parent.getName())
             try:
                 chart_obj.setRanges((addr,))
             except Exception as e:
@@ -1548,11 +1454,7 @@ def _edit_chart(
     return make_tool_ok(name=chart_name, message="Chart updated.", warnings=warnings)
 
 
-def _create_chart(
-    ctx: ToolContext,
-    host: SheetCharts | WriterEmbeds | DrawPage,
-    **kwargs: Any,
-) -> dict[str, Any]:
+def _create_chart(ctx: ToolContext, host: SheetCharts | WriterEmbeds | DrawPage, **kwargs: Any) -> dict[str, Any]:
     chart_type = kwargs["chart_type"]
     chart_service = CHART_SERVICE_MAP[chart_type]
     rect = uno.createUnoStruct("com.sun.star.awt.Rectangle", X=1000, Y=1000, Width=12000, Height=8000)
@@ -1576,16 +1478,10 @@ def upsert_chart(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
     # doc_type and taken the headers/rows path (see _validate_chart_upsert).
     if is_calc:
         if "headers" in kwargs or "rows" in kwargs:
-            raise ToolExecutionError(
-                "Data arrays ('headers', 'rows') are not supported in Calc. Please use 'data_range' instead.",
-                code="INVALID_PARAM",
-            )
+            raise ToolExecutionError("Data arrays ('headers', 'rows') are not supported in Calc. Please use 'data_range' instead.", code="INVALID_PARAM")
     else:
         if "data_range" in kwargs:
-            raise ToolExecutionError(
-                "Parameter 'data_range' is only supported in Calc. For Writer/Draw, please use 'headers' and 'rows' to pass chart data.",
-                code="INVALID_PARAM",
-            )
+            raise ToolExecutionError("Parameter 'data_range' is only supported in Calc. For Writer/Draw, please use 'headers' and 'rows' to pass chart data.", code="INVALID_PARAM")
 
     chart_name = _chart_name_from_kwargs(kwargs)
     if chart_name:
@@ -1595,10 +1491,7 @@ def upsert_chart(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
     req_err = _create_requirements_error(kwargs, is_calc=is_calc)
     if req_err:
         if chart_name:
-            raise ToolExecutionError(
-                _named_chart_miss_message(chart_name, req_err, kwargs, is_calc=is_calc),
-                details=name_miss_details(chart_name, _chart_list_names(host), "chart_list"),
-            )
+            raise ToolExecutionError(_named_chart_miss_message(chart_name, req_err, kwargs, is_calc=is_calc), details=name_miss_details(chart_name, _chart_list_names(host), "chart_list"))
         raise ToolExecutionError(req_err, code="INVALID_PARAM")
     return _create_chart(ctx, host, **kwargs)
 
@@ -1626,10 +1519,7 @@ class _ChartTool(ToolCalcChartBase):
     uno_services: list[str] | None = list(DOCUMENT_SERVICES)
     # One class serves every app, so it carries each app's reader tools. get_tools drops the
     # readers that do not support the open document (Calc readers never reach a Writer agent).
-    required_core_tools: ClassVar[frozenset[str] | None] = (
-        (ToolCalcChartBase.required_core_tools or frozenset())
-        | (ToolWriterChartBase.required_core_tools or frozenset())
-    )
+    required_core_tools: ClassVar[frozenset[str] | None] = (ToolCalcChartBase.required_core_tools or frozenset()) | (ToolWriterChartBase.required_core_tools or frozenset())
 
     def get_parameters(self, doc_type: str | None = None) -> dict[str, Any] | None:
         params = copy.deepcopy(cast("dict[str, Any]", self.parameters))
@@ -1653,13 +1543,7 @@ class _NamedChartTool(_ChartTool):
 class ChartList(_ChartTool):
     name: str | None = "chart_list"
     description: str = "List every chart in the current document (all sheets, the Writer body and frames, or all slides/pages). sheet and page do not narrow the list."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "sheet": _CHART_LOOKUP_SHEET,
-            "page": _CHART_LOOKUP_PAGE,
-        },
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"sheet": _CHART_LOOKUP_SHEET, "page": _CHART_LOOKUP_PAGE}}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -1669,15 +1553,7 @@ class ChartList(_ChartTool):
 class ChartGetInfo(_NamedChartTool):
     name: str | None = "chart_get_info"
     description: str = "Get detailed metadata for a chart by name."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "The name of the chart."},
-            "sheet": _CHART_LOOKUP_SHEET,
-            "page": _CHART_LOOKUP_PAGE,
-        },
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The name of the chart."}, "sheet": _CHART_LOOKUP_SHEET, "page": _CHART_LOOKUP_PAGE}, "required": ["name"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -1687,15 +1563,7 @@ class ChartGetInfo(_NamedChartTool):
 class ChartDelete(_NamedChartTool):
     name: str | None = "chart_delete"
     description: str = "Delete a chart by name."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "The name of the chart to delete."},
-            "sheet": _CHART_LOOKUP_SHEET,
-            "page": _CHART_LOOKUP_PAGE,
-        },
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The name of the chart to delete."}, "sheet": _CHART_LOOKUP_SHEET, "page": _CHART_LOOKUP_PAGE}, "required": ["name"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -1715,13 +1583,7 @@ _CHART_UPSERT_DESCRIPTION = (
 class ChartUpsert(_ChartTool):
     name: str | None = "chart_upsert"
     description: str = _CHART_UPSERT_DESCRIPTION
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Chart name for edit, or for create when the chart does not yet exist."},
-            **CHART_PROPERTIES,
-        },
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Chart name for edit, or for create when the chart does not yet exist."}, **CHART_PROPERTIES}}
     is_mutation: bool | None = True
 
     def validate(self, arguments: dict[str, Any], *, doc_type: str | None = None, caller: str | None = None) -> tuple[Literal[False], str] | tuple[Literal[True], None]:

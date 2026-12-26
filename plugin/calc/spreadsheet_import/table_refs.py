@@ -34,11 +34,7 @@ class TableArea:
 _COLUMN = r"\[(?P<{0}>(?:'.|[^'\[\]])*)\]"
 # Text, a quoted sheet name and a plain column, as in Sales[Order '#], where an apostrophe opens nothing.
 _SKIP = r"""(?P<skip>"(?:[^"]|"")*"|'(?:[^']|'')*'|\[(?:'.|[^'\[\]])*\])"""
-_THIS_ROW_RE = re.compile(
-    _SKIP + r"|(?<![\w.\\?])(?P<table>(?:[^\W\d]|\\)[\w.\\?]*)\[\[\#This\ Row\];"
-    + _COLUMN.format("first") + "(?::" + _COLUMN.format("last") + r")?\]",
-    re.IGNORECASE,
-)
+_THIS_ROW_RE = re.compile(_SKIP + r"|(?<![\w.\\?])(?P<table>(?:[^\W\d]|\\)[\w.\\?]*)\[\[\#This\ Row\];" + _COLUMN.format("first") + "(?::" + _COLUMN.format("last") + r")?\]", re.IGNORECASE)
 # Any other reference with an item and a column, such as Sales[[#Headers];[Price]].
 _OTHER_ITEM_RE = re.compile(_SKIP + r"|\[\[\#")
 

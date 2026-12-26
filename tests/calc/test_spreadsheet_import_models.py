@@ -11,11 +11,7 @@ from plugin.calc.spreadsheet_import.models import ConversionReport, TodoCell
 
 def test_conversion_report_distinct_total_and_rate():
     # Item 9: A1 converted, B1 pass_through and in skipped with reason
-    report = ConversionReport(
-        converted=["A1"],
-        pass_through=["B1"],
-        skipped=[TodoCell(address="B1", reason="PROMPT")],
-    )
+    report = ConversionReport(converted=["A1"], pass_through=["B1"], skipped=[TodoCell(address="B1", reason="PROMPT")])
     assert report.formula_total() == 2
     assert report.conversion_rate() == 0.5
     assert report.summary().startswith("Converted 1 / 2")

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Undo and redo tool exposure. No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -35,13 +36,7 @@ def test_redo_counts_steps():
     assert res["status"] == "ok" and res["redone"] == 1
 
 
-@pytest.mark.parametrize(
-    ("tool_name", "count_key", "method_name"),
-    [
-        ("Undo", "undone", "undo"),
-        ("Redo", "redone", "redo"),
-    ],
-)
+@pytest.mark.parametrize(("tool_name", "count_key", "method_name"), [("Undo", "undone", "undo"), ("Redo", "redone", "redo")])
 def test_undo_redo_huge_steps_clamped(tool_name, count_key, method_name):
     import plugin.doc.undo as undo_mod
 
@@ -56,10 +51,7 @@ def test_undo_redo_huge_steps_clamped(tool_name, count_key, method_name):
     assert getattr(um, method_name).call_count == 10
 
 
-@pytest.mark.parametrize(
-    "resolve_title",
-    ["Reject change: 2 changes", "Accept change: Insert \u201cfast\u201d", "Resolve agent changes"],
-)
+@pytest.mark.parametrize("resolve_title", ["Reject change: 2 changes", "Accept change: Insert \u201cfast\u201d", "Resolve agent changes"])
 def test_undo_stops_at_the_users_accept_or_reject(resolve_title):
     # Undoing the user's Reject would put the agent's rejected change back as pending.
     from plugin.doc.undo import Undo
@@ -111,9 +103,7 @@ def test_commit_or_rollback_mutation_error_shape_and_extras(extra_kwargs, expect
     def mutate():
         raise RuntimeError("boom")
 
-    res = commit_or_rollback_mutation(
-        _failing_undo_doc(), "Title", mutate, "this test edit", "Rollback failed", **extra_kwargs
-    )
+    res = commit_or_rollback_mutation(_failing_undo_doc(), "Title", mutate, "this test edit", "Rollback failed", **extra_kwargs)
     assert res is not None
     assert res["status"] == "error"
     assert res["code"] == expected_code
@@ -131,9 +121,7 @@ def test_commit_or_rollback_mutation_success():
     mgr.isLocked.return_value = False
     doc.getUndoManager.return_value = mgr
 
-    res = commit_or_rollback_mutation(
-        doc, "Title", lambda: None, "this test edit", "Rollback failed"
-    )
+    res = commit_or_rollback_mutation(doc, "Title", lambda: None, "this test edit", "Rollback failed")
     assert res is None
 
 
@@ -146,9 +134,7 @@ def test_commit_or_rollback_mutation_undo_unavailable():
     mgr.isLocked.return_value = True
     doc.getUndoManager.return_value = mgr
 
-    res = commit_or_rollback_mutation(
-        doc, "Title", lambda: None, "this test edit", "Rollback failed", comment_added=False
-    )
+    res = commit_or_rollback_mutation(doc, "Title", lambda: None, "this test edit", "Rollback failed", comment_added=False)
     assert res is not None
     assert res["status"] == "error"
     assert res["code"] == "UNDO_UNAVAILABLE"
@@ -162,9 +148,7 @@ def test_commit_or_rollback_mutation_exception_reports_error():
     def mutate():
         raise RuntimeError("boom")
 
-    res = commit_or_rollback_mutation(
-        _failing_undo_doc(), "Title", mutate, "this test edit", "Rollback failed"
-    )
+    res = commit_or_rollback_mutation(_failing_undo_doc(), "Title", mutate, "this test edit", "Rollback failed")
     assert res is not None
     assert res["status"] == "error"
     assert "Rollback failed" in res["message"]
@@ -175,14 +159,7 @@ def test_commit_or_rollback_mutation_surfaces_wrapper_errors():
 
     doc = MagicMock()
     with patch("plugin.doc.undo.commit_or_rollback", side_effect=RuntimeError("wrapper")):
-        res = commit_or_rollback_mutation(
-            doc,
-            "Title",
-            lambda: None,
-            "this test edit",
-            "Rollback failed",
-            code="WRAPPER",
-        )
+        res = commit_or_rollback_mutation(doc, "Title", lambda: None, "this test edit", "Rollback failed", code="WRAPPER")
     assert res is not None
     assert "wrapper" in res["message"]
     assert res.get("code") == "WRAPPER"
@@ -197,15 +174,7 @@ def test_commit_or_rollback_mutation_rollback_failure_returns_owner_dict():
     rb = RollbackFailedError("leave failed", RuntimeError("boom"))
     rb_outcome = UndoOutcome(error=format_error_payload(rb), rollback_failure=rb)
     with patch("plugin.doc.undo.commit_or_rollback", return_value=rb_outcome):
-        res = commit_or_rollback_mutation(
-            doc,
-            "Title",
-            lambda: None,
-            "this test edit",
-            "Change rolled back",
-            code="CUSTOM_ERR",
-            deleted=0,
-        )
+        res = commit_or_rollback_mutation(doc, "Title", lambda: None, "this test edit", "Change rolled back", code="CUSTOM_ERR", deleted=0)
     assert res is not None
     assert res["status"] == "error"
     assert res["code"] == "ROLLBACK_FAILED"
@@ -214,23 +183,14 @@ def test_commit_or_rollback_mutation_rollback_failure_returns_owner_dict():
     assert "deleted" not in res
 
 
-@pytest.mark.parametrize(
-    ("raised", "expected_code"),
-    [
-        pytest.param(ToolExecutionError("no field", code="FIELD_NOT_RESTORED"), "FIELD_NOT_RESTORED", id="coded"),
-        pytest.param(ToolExecutionError("no field"), "INSERT_FRAME_FAILED", id="uncoded"),
-    ],
-)
+@pytest.mark.parametrize(("raised", "expected_code"), [pytest.param(ToolExecutionError("no field", code="FIELD_NOT_RESTORED"), "FIELD_NOT_RESTORED", id="coded"), pytest.param(ToolExecutionError("no field"), "INSERT_FRAME_FAILED", id="uncoded")])
 def test_commit_or_rollback_mutation_keeps_inner_error_code(raised, expected_code):
     from plugin.doc.undo import commit_or_rollback_mutation
 
     def mutate():
         raise raised
 
-    res = commit_or_rollback_mutation(
-        _failing_undo_doc(), "Title", mutate, "this test edit", "Rolled back",
-        code="INSERT_FRAME_FAILED", deleted=0,
-    )
+    res = commit_or_rollback_mutation(_failing_undo_doc(), "Title", mutate, "this test edit", "Rolled back", code="INSERT_FRAME_FAILED", deleted=0)
     assert res is not None
     assert res["code"] == expected_code
     assert res["message"] == "Rolled back (no field)."
@@ -241,11 +201,9 @@ def test_commit_or_rollback_mutation_deferred_keeps_inner_error_code():
     from plugin.doc.compound_undo import UndoOutcome
     from plugin.doc.undo import commit_or_rollback_mutation
 
-    outcome = UndoOutcome(
-        mutate_error=ToolExecutionError("broken", code="HTML_IMPORT_FAILED"), deferred=True)
+    outcome = UndoOutcome(mutate_error=ToolExecutionError("broken", code="HTML_IMPORT_FAILED"), deferred=True)
     with patch("plugin.doc.undo.commit_or_rollback", return_value=outcome):
-        res = commit_or_rollback_mutation(
-            MagicMock(), "Title", lambda: None, "this test edit", "Rolled back", code="CUSTOM")
+        res = commit_or_rollback_mutation(MagicMock(), "Title", lambda: None, "this test edit", "Rolled back", code="CUSTOM")
     assert res is not None
     assert res["code"] == "HTML_IMPORT_FAILED"
     assert res["message"] == "The change failed inside an outer undo group (broken)."

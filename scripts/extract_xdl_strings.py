@@ -1,10 +1,11 @@
 import os
 import re
 
+
 def extract_strings_from_file(filepath):
     strings = set()
     try:
-        with open(filepath, 'r', encoding='utf-8') as f:
+        with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()
 
             # Extract dlg:value="..."
@@ -41,21 +42,22 @@ def extract_strings_from_file(filepath):
         print(f"Error reading {filepath}: {e}")
     return strings
 
+
 def main():
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    extension_dir = os.path.join(root_dir, 'extension', 'Dialogs')
+    extension_dir = os.path.join(root_dir, "extension", "Dialogs")
 
     all_strings = set()
 
     for filename in os.listdir(extension_dir):
-        if filename.endswith('.xdl') or filename.endswith('.xdl.tpl'):
+        if filename.endswith(".xdl") or filename.endswith(".xdl.tpl"):
             filepath = os.path.join(extension_dir, filename)
             strings = extract_strings_from_file(filepath)
             all_strings.update(strings)
 
     if all_strings:
-        out_path = os.path.join(root_dir, 'plugin', 'xdl_strings.py')
-        with open(out_path, 'w', encoding='utf-8') as f:
+        out_path = os.path.join(root_dir, "plugin", "xdl_strings.py")
+        with open(out_path, "w", encoding="utf-8") as f:
             f.write("# Auto-generated file for xgettext to extract XDL strings.\n")
             f.write("# Do not modify or commit this file.\n\n")
             f.write("def _(s: str) -> str:\n    return s\n\n")
@@ -64,6 +66,7 @@ def main():
                 s_escaped = s.replace('"', '\\"')
                 f.write(f'_("{s_escaped}")\n')
         print(f"Extracted {len(all_strings)} strings to {out_path}")
+
 
 if __name__ == "__main__":
     main()

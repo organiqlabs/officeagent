@@ -44,18 +44,12 @@ def preprocess_file(filename, cpp_path="cpp", cpp_args=""):
         # as \n for Python's purpose
         text = check_output(path_list, universal_newlines=True)
     except OSError as e:
-        raise RuntimeError(
-            "Unable to invoke 'cpp'.  "
-            + "Make sure its path was passed correctly\n"
-            + f"Original error: {e}"
-        )
+        raise RuntimeError("Unable to invoke 'cpp'.  " + "Make sure its path was passed correctly\n" + f"Original error: {e}")
 
     return text
 
 
-def parse_file(
-    filename, use_cpp=False, cpp_path="cpp", cpp_args="", parser=None, encoding=None
-):
+def parse_file(filename, use_cpp=False, cpp_path="cpp", cpp_args="", parser=None, encoding=None):
     """Parse a C file using pycparser.
 
     filename:

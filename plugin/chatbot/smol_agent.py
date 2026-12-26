@@ -34,12 +34,7 @@ from plugin.chatbot.tool_loop_state import format_running_tool_line
 from plugin.chatbot.web_research_chat import clip_sub_agent_history, document_open_step_chat_text
 import plugin.framework.config as config
 from plugin.framework.constants import READ_DELEGATE_TOOL_NAME
-from plugin.framework.errors import (
-    ToolExecutionError,
-    make_tool_error,
-    resolve_exception_message,
-    format_error_payload,
-)
+from plugin.framework.errors import ToolExecutionError, make_tool_error, resolve_exception_message, format_error_payload
 from plugin.framework.client.llm_client import LlmClient
 from plugin.framework.i18n import _
 from plugin.framework.logging import format_tool_args_for_thinking
@@ -109,15 +104,7 @@ class SmolToolAdapter(SmolTool):
     inputs: dict[str, dict[str, str | type | bool]]
     output_type: str
 
-    def __init__(
-        self,
-        tool: ToolBase,
-        tctx: ToolContext,
-        *,
-        safe: bool = False,
-        inputs_style: SmolInputsStyle = "librarian",
-        on_result: Callable[[str, Any], None] | None = None,
-    ) -> None:
+    def __init__(self, tool: ToolBase, tctx: ToolContext, *, safe: bool = False, inputs_style: SmolInputsStyle = "librarian", on_result: Callable[[str, Any], None] | None = None) -> None:
         self._inner_tool = tool
         self._inner_tctx = tctx
         self._safe = safe
@@ -161,11 +148,7 @@ class SmolToolAdapter(SmolTool):
         elif getattr(ctx, "read_only_target", False) is True and tool.detects_mutation(prepared.kwargs):
             # Refuse a mutating tool on a read-only target before dispatch,
             # with the same flag and code as ToolRegistry.execute.
-            result = make_tool_error(
-                "This document is open for read-only document_research access; writes are not allowed.",
-                code="READ_ONLY_TARGET",
-                **prepared.details,
-            )
+            result = make_tool_error("This document is open for read-only document_research access; writes are not allowed.", code="READ_ONLY_TARGET", **prepared.details)
         else:
             kwargs = prepared.kwargs
             if self._safe:
@@ -210,12 +193,7 @@ class InnerCallRecorder(SmolToolAdapter):
 
     _calls: list[InnerToolCall]
 
-    def __init__(
-        self,
-        tool: ToolBase,
-        tctx: ToolContext,
-        calls: list[InnerToolCall],
-    ) -> None:
+    def __init__(self, tool: ToolBase, tctx: ToolContext, calls: list[InnerToolCall]) -> None:
         super().__init__(tool, tctx, safe=True, inputs_style="specialized")
         self._calls = calls
 
@@ -247,13 +225,7 @@ class WriterAgentSmolModel(Model):
     _status_callback: Callable[[str], None] | None
     _cancel: SendCancellation | None
 
-    def __init__(
-        self,
-        llm_client: LlmClient,
-        max_tokens: int = 1024,
-        status_callback: Callable[[str], None] | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> None:
+    def __init__(self, llm_client: LlmClient, max_tokens: int = 1024, status_callback: Callable[[str], None] | None = None, cancel: SendCancellation | None = None) -> None:
         # Note: Model.kwargs are intentionally ignored; request_with_tools defines wire keys.
         super().__init__()
         self.api = llm_client
@@ -262,20 +234,8 @@ class WriterAgentSmolModel(Model):
         self._status_callback = status_callback
         self._cancel = cancel
 
-    def generate(
-        self,
-        messages: list[ChatMessage],
-        stop_sequences: list[str] | None = None,
-        response_format: dict[str, str] | None = None,
-        tools_to_call_from: list[SmolTool] | None = None,
-        **kwargs: Any,
-    ) -> ChatMessage:
-        completion_kwargs = self._prepare_completion_kwargs(
-            messages=cast("list[ChatMessage | dict[str, Any]]", messages),
-            stop_sequences=stop_sequences,
-            tools_to_call_from=tools_to_call_from,
-            **kwargs,
-        )
+    def generate(self, messages: list[ChatMessage], stop_sequences: list[str] | None = None, response_format: dict[str, str] | None = None, tools_to_call_from: list[SmolTool] | None = None, **kwargs: Any) -> ChatMessage:
+        completion_kwargs = self._prepare_completion_kwargs(messages=cast("list[ChatMessage | dict[str, Any]]", messages), stop_sequences=stop_sequences, tools_to_call_from=tools_to_call_from, **kwargs)
 
         msg_dicts = completion_kwargs.get("messages", [])
         tools = completion_kwargs.get("tools", None)
@@ -287,15 +247,7 @@ class WriterAgentSmolModel(Model):
         # Preserve the known-good smolagents request shape: schemas are both in the
         # smol prompt and on the wire. Some local backends select a different parser
         # path when OpenAI-style tools are present.
-        result = self.api.request_with_tools(
-            msg_dicts,
-            max_tokens=self.max_tokens,
-            tools=tools,
-            model=self.model_id,
-            response_format=fmt,
-            prepend_dev_build_system_prefix=False,
-            cancel=self._cancel,
-        )
+        result = self.api.request_with_tools(msg_dicts, max_tokens=self.max_tokens, tools=tools, model=self.model_id, response_format=fmt, prepend_dev_build_system_prefix=False, cancel=self._cancel)
 
         if self._status_callback:
             self._status_callback("Model responded, processing...")
@@ -424,14 +376,7 @@ class SmolAgentExecutor:
             return format_error_payload(err)
 
 
-def create_smol_model(
-    ctx: ToolContext | None = None,
-    *,
-    client: LlmClient | None = None,
-    max_tokens: int | None = None,
-    status_callback: Callable[[str], None] | None = None,
-    cancel: SendCancellation | None = None,
-) -> WriterAgentSmolModel:
+def create_smol_model(ctx: ToolContext | None = None, *, client: LlmClient | None = None, max_tokens: int | None = None, status_callback: Callable[[str], None] | None = None, cancel: SendCancellation | None = None) -> WriterAgentSmolModel:
     """Construct a WriterAgentSmolModel with configured client, max tokens, and callbacks."""
     if max_tokens is None:
         max_tokens = int(get_config("chat_max_tokens"))
@@ -443,20 +388,10 @@ def create_smol_model(
         uno_ctx = ctx.ctx if ctx is not None else None
         api_cfg = get_api_config()
         client = LlmClient(api_cfg, uno_ctx, cancel=cancel)
-    return WriterAgentSmolModel(
-        client,
-        max_tokens=max_tokens,
-        status_callback=status_callback,
-        cancel=cancel,
-    )
+    return WriterAgentSmolModel(client, max_tokens=max_tokens, status_callback=status_callback, cancel=cancel)
 
 
-def call_tool_unvalidated(
-    agent: ToolCallingAgent,
-    tool: Any,
-    tool_name: str,
-    arguments: dict[str, Any] | str,
-) -> Any:
+def call_tool_unvalidated(agent: ToolCallingAgent, tool: Any, tool_name: str, arguments: dict[str, Any] | str) -> Any:
     """Substitute state variables and invoke *tool* without schema validation."""
     resolved_args = agent._substitute_state_variables(arguments)
     try:
@@ -465,10 +400,7 @@ def call_tool_unvalidated(
         return tool(resolved_args, sanitize_inputs_outputs=True)
     except Exception as e:
         # same text as ToolCallingAgent.execute_tool_call's tool branch (plugin/contrib/smolagents/agents.py)
-        error_msg = (
-            f"Error executing tool '{tool_name}' with arguments {str(resolved_args)}: {type(e).__name__}: {e}\n"
-            "Please try again or use another tool"
-        )
+        error_msg = f"Error executing tool '{tool_name}' with arguments {str(resolved_args)}: {type(e).__name__}: {e}\nPlease try again or use another tool"
         raise AgentToolExecutionError(error_msg, agent.logger) from e
 
 
@@ -522,48 +454,17 @@ def build_toolcalling_agent(ctx: ToolContext, tools: Sequence[SmolTool], *, inst
     """
     max_steps = get_config("chatbot.max_tool_rounds")
     smol_model = create_smol_model(ctx)
-    return WriterAgentToolCallingAgent(
-        tools=list(tools),
-        model=smol_model,
-        max_steps=max_steps,
-        instructions=instructions,
-        final_answer_tool_name=final_answer_tool_name,
-        system_prompt_examples=examples_block,
-        logger=StepConsoleLogger(),
-    )
+    return WriterAgentToolCallingAgent(tools=list(tools), model=smol_model, max_steps=max_steps, instructions=instructions, final_answer_tool_name=final_answer_tool_name, system_prompt_examples=examples_block, logger=StepConsoleLogger())
 
 
-def run_inner_tool_agent(
-    ctx: ToolContext,
-    tools: Sequence[SmolTool],
-    *,
-    instructions: str,
-    examples_key: str,
-    final_answer_tool_name: str,
-    task: str,
-    stop_message: str,
-    error_prefix: str,
-    tool_call_handler: Callable[[ToolCall], Any] | None = None,
-) -> Any:
+def run_inner_tool_agent(ctx: ToolContext, tools: Sequence[SmolTool], *, instructions: str, examples_key: str, final_answer_tool_name: str, task: str, stop_message: str, error_prefix: str, tool_call_handler: Callable[[ToolCall], Any] | None = None) -> Any:
     """Build and execute a tool-calling agent loop safely."""
     examples_block = smol_examples.get_examples_block(examples_key)
-    agent = build_toolcalling_agent(
-        ctx,
-        tools,
-        instructions=instructions,
-        final_answer_tool_name=final_answer_tool_name,
-        examples_block=examples_block,
-    )
+    agent = build_toolcalling_agent(ctx, tools, instructions=instructions, final_answer_tool_name=final_answer_tool_name, examples_block=examples_block)
     # execute_safe calls interrupt() before it reports USER_STOPPED, which
     # closes the model's HTTP client. Returning from this loop without that
     # leaves agent.run() going after the sidebar has stopped.
-    return SmolAgentExecutor(ctx).execute_safe(
-        agent,
-        task,
-        tool_call_handler=tool_call_handler,
-        stop_message=stop_message,
-        error_prefix=error_prefix,
-    )
+    return SmolAgentExecutor(ctx).execute_safe(agent, task, tool_call_handler=tool_call_handler, stop_message=stop_message, error_prefix=error_prefix)
 
 
 def document_open_tool_handler(ctx: ToolContext) -> Callable[[ToolCall], None]:
@@ -578,9 +479,7 @@ def document_open_tool_handler(ctx: ToolContext) -> Callable[[ToolCall], None]:
 
     def tool_call_handler(step: ToolCall) -> None:
         if step.name == READ_DELEGATE_TOOL_NAME and chat_append_callback:
-            chat_append_callback(
-                document_open_step_chat_text(field_from_tool_arguments(step.arguments, "path_or_name"))
-            )
+            chat_append_callback(document_open_step_chat_text(field_from_tool_arguments(step.arguments, "path_or_name")))
         if append_thinking_callback:
             safe_args = format_tool_args_for_thinking(step.arguments)
             append_thinking_callback(format_running_tool_line(step.name, safe_args))
@@ -622,26 +521,13 @@ def run_smol_side_turn(
         reply_tool = StickyReplyToUserTool(mode)
 
     on_result = reply_tool.record_tool_result if reply_tool is not None else None
-    smol_tools: list[SmolTool] = [
-        SmolToolAdapter(t, ctx, safe=collector_safe, inputs_style=inputs_style, on_result=on_result)
-        for t in tools
-    ]
+    smol_tools: list[SmolTool] = [SmolToolAdapter(t, ctx, safe=collector_safe, inputs_style=inputs_style, on_result=on_result) for t in tools]
 
     if reply_tool is not None:
         smol_tools.append(SmolToolAdapter(reply_tool, ctx, safe=False, inputs_style="librarian"))
 
     task = f"### CONVERSATION HISTORY:\n{history_text or 'None'}\n\n### CURRENT QUERY:\n{query}"
-    res = run_inner_tool_agent(
-        ctx,
-        smol_tools,
-        instructions=instructions,
-        examples_key=examples_key,
-        final_answer_tool_name="reply_to_user",
-        task=task,
-        stop_message=stop_message,
-        error_prefix=error_prefix,
-        tool_call_handler=tool_call_handler,
-    )
+    res = run_inner_tool_agent(ctx, smol_tools, instructions=instructions, examples_key=examples_key, final_answer_tool_name="reply_to_user", task=task, stop_message=stop_message, error_prefix=error_prefix, tool_call_handler=tool_call_handler)
     if isinstance(res, dict) and res.get("status") == "error":
         return res
     if mode is not None and mode.leave_status is not None:

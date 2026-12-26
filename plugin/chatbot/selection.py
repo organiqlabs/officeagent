@@ -85,11 +85,7 @@ def bind_selection_cancel(host: _SelectionHost | None, model: Any) -> _Selection
         # Calls from menubar/accelerator without a host, or during voice recording,
         # get a private scope so recording is not interrupted.
         scope = SendCancellation()
-        if (
-            host is not None
-            and not host.sidebar_state.send.is_busy
-            and not host.sidebar_state.send.is_recording
-        ):
+        if host is not None and not host.sidebar_state.send.is_busy and not host.sidebar_state.send.is_recording:
             host._send_cancellation = scope
             host._stop_requested_fallback = False
             # Prevent stale outcome from a previous turn showing at completion
@@ -184,33 +180,12 @@ def stream_completion(
 ) -> None:
     """Start a simple completion stream and route startup failures like stream errors."""
     try:
-        run_stream_completion_async(
-            ctx,
-            client,
-            prompt,
-            system_prompt,
-            max_tokens,
-            apply_chunk_fn,
-            on_done_fn,
-            on_error_fn,
-            cancel=cancel,
-            on_stopped_fn=on_stopped_fn,
-            completion_out=completion_out,
-        )
+        run_stream_completion_async(ctx, client, prompt, system_prompt, max_tokens, apply_chunk_fn, on_done_fn, on_error_fn, cancel=cancel, on_stopped_fn=on_stopped_fn, completion_out=completion_out)
     except Exception as e:
         on_error_fn(e)
 
 
-def stream_completion_tasks(
-    ctx: Any,
-    client: LlmClient,
-    tasks: list[StreamCompletionTask],
-    prepare_task_fn: PrepareTaskFn,
-    on_finished: Callable[[], None] | None = None,
-    *,
-    cancel: SendCancellation | None = None,
-    completion_out: dict[str, Any] | None = None,
-) -> None:
+def stream_completion_tasks(ctx: Any, client: LlmClient, tasks: list[StreamCompletionTask], prepare_task_fn: PrepareTaskFn, on_finished: Callable[[], None] | None = None, *, cancel: SendCancellation | None = None, completion_out: dict[str, Any] | None = None) -> None:
     """Run simple completion streams sequentially, advancing from each done callback.
 
     ``on_finished`` runs once when every task is done, the run is stopped, or the first task fails.
@@ -272,19 +247,7 @@ def stream_completion_tasks(
             finally:
                 finish_once()
 
-        stream_completion(
-            ctx,
-            client,
-            task.prompt,
-            task.system_prompt,
-            task.max_tokens,
-            apply_chunk_fn,
-            schedule_next_when_idle,
-            on_error,
-            cancel=cancel,
-            on_stopped_fn=finish_once,
-            completion_out=completion_out,
-        )
+        stream_completion(ctx, client, task.prompt, task.system_prompt, task.max_tokens, apply_chunk_fn, schedule_next_when_idle, on_error, cancel=cancel, on_stopped_fn=finish_once, completion_out=completion_out)
 
     try:
         run_next_task()
@@ -293,16 +256,7 @@ def stream_completion_tasks(
         raise
 
 
-def do_selection_action_for_document(
-    ctx: Any,
-    model: Any,
-    is_edit: bool,
-    *,
-    preset_instruction: str | None = None,
-    allow_whole_document: bool = False,
-    sidebar_notify: Callable[[str], None] | None = None,
-    host: _SelectionHost | None = None,
-) -> None:
+def do_selection_action_for_document(ctx: Any, model: Any, is_edit: bool, *, preset_instruction: str | None = None, allow_whole_document: bool = False, sidebar_notify: Callable[[str], None] | None = None, host: _SelectionHost | None = None) -> None:
     """Dispatch Extend/Edit Selection to the document-specific implementation."""
     doc_type = get_document_type(model)
     if doc_type == DocumentType.WRITER:
@@ -310,14 +264,7 @@ def do_selection_action_for_document(
         from plugin.writer.editselection import do_edit_selection, do_extend_selection
 
         if is_edit:
-            do_edit_selection(
-                ctx,
-                model,
-                preset_instruction=preset_instruction,
-                allow_whole_document=allow_whole_document,
-                sidebar_notify=sidebar_notify,
-                host=host,
-            )
+            do_edit_selection(ctx, model, preset_instruction=preset_instruction, allow_whole_document=allow_whole_document, sidebar_notify=sidebar_notify, host=host)
         else:
             do_extend_selection(ctx, model, host=host)
         return
@@ -326,30 +273,14 @@ def do_selection_action_for_document(
         # Lazy: cycle / domain-only import (calc.editselection).
         from plugin.calc.editselection import do_calc_extend_edit
 
-        do_calc_extend_edit(
-            ctx,
-            model,
-            is_edit,
-            preset_instruction=preset_instruction,
-            sidebar_notify=sidebar_notify,
-            allow_whole_document=allow_whole_document,
-            host=host,
-        )
+        do_calc_extend_edit(ctx, model, is_edit, preset_instruction=preset_instruction, sidebar_notify=sidebar_notify, allow_whole_document=allow_whole_document, host=host)
         return
 
     if doc_type in (DocumentType.DRAW, DocumentType.IMPRESS):
         # Lazy: cycle / domain-only import (draw.editselection).
         from plugin.draw.editselection import do_draw_extend_edit
 
-        do_draw_extend_edit(
-            ctx,
-            model,
-            is_edit,
-            preset_instruction=preset_instruction,
-            sidebar_notify=sidebar_notify,
-            allow_whole_document=allow_whole_document,
-            host=host,
-        )
+        do_draw_extend_edit(ctx, model, is_edit, preset_instruction=preset_instruction, sidebar_notify=sidebar_notify, allow_whole_document=allow_whole_document, host=host)
         return
 
     action = _("Edit") if is_edit else _("Extend")

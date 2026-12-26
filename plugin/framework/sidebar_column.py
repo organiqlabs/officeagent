@@ -56,12 +56,7 @@ def _pos_size(win: Any) -> tuple[int, int]:
     return (0, 0)
 
 
-def apply_sidebar_height_for_width(
-    panel_window: Any,
-    parent_window: Any,
-    n_width: int,
-    min_w: int = 180,
-) -> tuple[tuple[int, int], Any]:
+def apply_sidebar_height_for_width(panel_window: Any, parent_window: Any, n_width: int, min_w: int = 180) -> tuple[tuple[int, int], Any]:
     """Negotiate sidebar width, apply height fallback, and size the panel window."""
     eff_w = min_w
     current_h = _LAYOUT_PREFERRED

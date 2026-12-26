@@ -39,13 +39,7 @@ def compile_locales_tree(locales_dir: Path) -> list[Path]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "locales_dir",
-        nargs="?",
-        type=Path,
-        default=DEFAULT_LOCALES,
-        help="Tree containing <lang>/LC_MESSAGES/*.po (default: repo locales/)",
-    )
+    parser.add_argument("locales_dir", nargs="?", type=Path, default=DEFAULT_LOCALES, help="Tree containing <lang>/LC_MESSAGES/*.po (default: repo locales/)")
     args = parser.parse_args(argv)
     locales_dir = args.locales_dir
     if not locales_dir.is_dir():

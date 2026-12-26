@@ -12,35 +12,19 @@ from plugin.calc.cells import SortRange
 from plugin.calc.sheets import ListSheets
 from plugin.contrib.smolagents.memory import FinalAnswerStep
 from plugin.doc.document_research_tools import ListNearbyFiles
-from plugin.doc.python_domain_specialized import (
-    DelegateToolDomains,
-    gather_domain_tools,
-    normalize_domain_list,
-    run_inner_domain_tool_agent,
-    validate_requested_domains,
-)
+from plugin.doc.python_domain_specialized import DelegateToolDomains, gather_domain_tools, normalize_domain_list, run_inner_domain_tool_agent, validate_requested_domains
 from plugin.doc.specialized_base import DelegateToSubagent
 from plugin.doc.specialized_catalog import NO_EDIT_TOOL_NOTE
 from plugin.framework.tool import ToolBase, ToolContext, ToolRegistry, prepare_tool_call
 from plugin.writer.specialized.footnotes import FootnotesInsert
-from plugin.writer.specialized_base import (
-    SpecializedWorkflowFinished,
-    ToolWriterFootnoteBase,
-    ToolWriterShapeBase,
-)
+from plugin.writer.specialized_base import SpecializedWorkflowFinished, ToolWriterFootnoteBase, ToolWriterShapeBase
 from tests.doc.test_specialized_base import _mock_get_config_for_sub_agent
 
 
 class _ShapeUpsertProbe(ToolWriterShapeBase):
     name = "shape_upsert"
     description = "Create or edit one shape."
-    parameters = {
-        "type": "object",
-        "properties": {
-            "action": {"type": "string", "description": "create or edit."},
-        },
-        "required": ["action"],
-    }
+    parameters = {"type": "object", "properties": {"action": {"type": "string", "description": "create or edit."}}, "required": ["action"]}
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok"}
@@ -70,13 +54,7 @@ class _VenvScriptProbe(ToolBase):
     name = "python_run_script"
     description = "Run a Python script in the user venv."
     tier = "specialized"
-    parameters = {
-        "type": "object",
-        "properties": {
-            "code": {"type": "string", "description": "Script body."},
-        },
-        "required": ["code"],
-    }
+    parameters = {"type": "object", "properties": {"code": {"type": "string", "description": "Script body."}}, "required": ["code"]}
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok"}
@@ -85,13 +63,7 @@ class _VenvScriptProbe(ToolBase):
 class _ShapeProbe(ToolWriterShapeBase):
     name = "shape_get_summary"
     description = "Summarize shapes on the page, including position and type."
-    parameters = {
-        "type": "object",
-        "properties": {
-            "page": {"type": "integer", "description": "0-based page index to summarize."},
-        },
-        "required": ["page"],
-    }
+    parameters = {"type": "object", "properties": {"page": {"type": "integer", "description": "0-based page index to summarize."}}, "required": ["page"]}
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok"}
@@ -124,16 +96,7 @@ def _ctx(registry: ToolRegistry, doc_type: str, service: str, **extra):
     services_list = (service,) if service else ()
     uno_services_supported = extra.pop("uno_services_supported", services_list)
     caller = extra.pop("caller", "chat")
-    return ToolContext(
-        doc,
-        MagicMock(),
-        doc_type,
-        {"tools": registry},
-        caller=caller,
-        send_cancellation=send_cancellation,
-        uno_services_supported=uno_services_supported,
-        **extra,
-    )
+    return ToolContext(doc, MagicMock(), doc_type, {"tools": registry}, caller=caller, send_cancellation=send_cancellation, uno_services_supported=uno_services_supported, **extra)
 
 
 def test_normalize_domain_list_dedupes():
@@ -220,18 +183,11 @@ def test_delegate_tool_domains_visible_on_python_domain_for_each_app():
     registry = ToolRegistry(services={})
     registry.register(DelegateToolDomains())
     registry.register(SpecializedWorkflowFinished())
-    cases = (
-        ("writer", "com.sun.star.text.TextDocument"),
-        ("calc", "com.sun.star.sheet.SpreadsheetDocument"),
-        ("draw", "com.sun.star.drawing.DrawingDocument"),
-    )
+    cases = (("writer", "com.sun.star.text.TextDocument"), ("calc", "com.sun.star.sheet.SpreadsheetDocument"), ("draw", "com.sun.star.drawing.DrawingDocument"))
     for doc_type, service in cases:
         doc = MagicMock()
         doc.supportsService = lambda svc, service=service: svc == service
-        names = {
-            tool.name
-            for tool in registry.get_tools(doc=doc, doc_type=doc_type, active_domain="python", exclude_tiers=())
-        }
+        names = {tool.name for tool in registry.get_tools(doc=doc, doc_type=doc_type, active_domain="python", exclude_tiers=())}
         assert "python_delegate_domains" in names
         assert "workflow_finished" in names
         default_names = {tool.name for tool in registry.get_tools(doc=doc, doc_type=doc_type)}
@@ -242,12 +198,7 @@ def test_delegate_tool_domains_visible_on_python_domain_for_each_app():
 @patch("plugin.chatbot.smol_agent.SmolAgentExecutor")
 def test_run_inner_domain_tool_agent_unions_full_schemas(mock_executor_cls, mock_build):
     mock_build.return_value = MagicMock()
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "ok",
-        "finished": True,
-        "answer": "Inserted the footnote.",
-        "message": "Specialized task complete. Normal toolset restored.",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "ok", "finished": True, "answer": "Inserted the footnote.", "message": "Specialized task complete. Normal toolset restored."}
 
     registry = ToolRegistry(services={})
     registry.register(FootnotesInsert())
@@ -337,12 +288,7 @@ def test_shapes_domain_includes_canvas_context_from_main_thread(mock_canvas, moc
     """Inner shapes instructions get the same canvas line as the shapes specialized loop."""
     mock_canvas.return_value = " Document canvas (Writer): paper 210.0 x 297.0 mm"
     mock_build.return_value = MagicMock()
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "ok",
-        "finished": True,
-        "answer": "placed",
-        "message": "Specialized task complete. Normal toolset restored.",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "ok", "finished": True, "answer": "placed", "message": "Specialized task complete. Normal toolset restored."}
 
     registry = ToolRegistry(services={})
     registry.register(_ShapeProbe())
@@ -353,9 +299,7 @@ def test_shapes_domain_includes_canvas_context_from_main_thread(mock_canvas, moc
     def _call(fn, *args, timeout=30.0, bound_scope=None, **kwargs):
         return fn(*args, **kwargs)
 
-    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch(
-        "plugin.framework.queue_executor.main.call", side_effect=_call
-    ) as mock_main:
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=_call) as mock_main:
         result = run_inner_domain_tool_agent(parent, ["shapes"], "Place a ring of circles")
 
     assert result["status"] == "ok"
@@ -383,12 +327,7 @@ def test_shapes_domain_includes_canvas_context_from_main_thread(mock_canvas, moc
 @patch("plugin.chatbot.smol_agent.SmolAgentExecutor")
 def test_run_inner_domain_tool_agent_calc_union(mock_executor_cls, mock_build):
     mock_build.return_value = MagicMock()
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "ok",
-        "finished": True,
-        "answer": "sorted",
-        "message": "Specialized task complete. Normal toolset restored.",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "ok", "finished": True, "answer": "sorted", "message": "Specialized task complete. Normal toolset restored."}
 
     registry = ToolRegistry(services={})
     registry.register(SortRange())
@@ -507,14 +446,7 @@ def test_run_inner_domain_tool_agent_inner_tool_error_is_error():
         pytest.param(ListNearbyFiles, "document_research", "research_list_nearby_files", "Found files", False, id="readonly_with_call_no_note"),
     ],
 )
-def test_run_inner_domain_tool_agent_finish_only_and_read_only_note(
-    tool_cls,
-    domain,
-    call_tool_name,
-    answer,
-    expect_no_edit_note,
-):
-
+def test_run_inner_domain_tool_agent_finish_only_and_read_only_note(tool_cls, domain, call_tool_name, answer, expect_no_edit_note):
     registry = ToolRegistry(services={})
     registry.register(tool_cls())
     registry.register(SpecializedWorkflowFinished())
@@ -526,10 +458,7 @@ def test_run_inner_domain_tool_agent_finish_only_and_read_only_note(
             by_name[call_tool_name]()
         return by_name["workflow_finished"](answer=answer)
 
-    with (
-        patch.object(ListNearbyFiles, "execute", return_value={"status": "ok", "files": []}),
-        patch("plugin.doc.python_domain_specialized.run_inner_tool_agent", side_effect=fake_run_inner),
-    ):
+    with patch.object(ListNearbyFiles, "execute", return_value={"status": "ok", "files": []}), patch("plugin.doc.python_domain_specialized.run_inner_tool_agent", side_effect=fake_run_inner):
         result = run_inner_domain_tool_agent(parent, [domain], "Task")
 
     assert result["status"] == "ok"
@@ -546,11 +475,7 @@ def test_run_inner_domain_tool_agent_finish_only_and_read_only_note(
 @patch("plugin.chatbot.smol_agent.SmolAgentExecutor")
 def test_run_inner_domain_tool_agent_user_stop_keeps_code_and_reports_no_edits(mock_executor_cls, mock_build):
     mock_build.return_value = MagicMock()
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "error",
-        "code": "USER_STOPPED",
-        "message": "Domain tool agent stopped by user.",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "error", "code": "USER_STOPPED", "message": "Domain tool agent stopped by user."}
 
     registry = ToolRegistry(services={})
     registry.register(FootnotesInsert())
@@ -558,13 +483,7 @@ def test_run_inner_domain_tool_agent_user_stop_keeps_code_and_reports_no_edits(m
     parent = _ctx(registry, "writer", "com.sun.star.text.TextDocument")
 
     result = run_inner_domain_tool_agent(parent, ["footnotes"], "Add a note")
-    assert result == {
-        "status": "error",
-        "code": "USER_STOPPED",
-        "message": "Domain tool agent stopped by user.",
-        "edits": {},
-        "note": NO_EDIT_TOOL_NOTE,
-    }
+    assert result == {"status": "error", "code": "USER_STOPPED", "message": "Domain tool agent stopped by user.", "edits": {}, "note": NO_EDIT_TOOL_NOTE}
     assert "domains" not in result
 
 
@@ -578,9 +497,7 @@ def test_gather_domain_tools_marshals_off_main_thread():
     def _call(fn, *args, timeout=30.0, bound_scope=None, **kwargs):
         return fn(*args, **kwargs)
 
-    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch(
-        "plugin.framework.queue_executor.main.call", side_effect=_call
-    ) as mock_main:
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=_call) as mock_main:
         tools = gather_domain_tools(parent, ["footnotes"])
     assert mock_main.called
     assert {tool.name for tool in tools} >= {"footnote_insert", "workflow_finished"}
@@ -602,23 +519,13 @@ def test_delegate_tool_domains_execute_returns_inner_result(mock_inner):
     assert mock_inner.call_args[0][2] == "Add the note"
 
 
-@patch(
-    "plugin.chatbot.smol_agent.get_config",
-    side_effect=_mock_get_config_for_sub_agent,
-)
+@patch("plugin.chatbot.smol_agent.get_config", side_effect=_mock_get_config_for_sub_agent)
 @patch("plugin.chatbot.smol_agent.get_api_config", create=True)
 @patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent")
 @patch("plugin.chatbot.smol_agent.WriterAgentSmolModel")
 @patch("plugin.chatbot.smol_agent.LlmClient")
 @patch("plugin.doc.specialized_base.format_shapes_canvas_context")
-def test_python_outer_delegation_gets_delegate_tool_domains_and_hint(
-    mock_canvas,
-    mock_llm,
-    mock_smol_model,
-    mock_agent_class,
-    mock_get_config,
-    _mock_get_config,
-):
+def test_python_outer_delegation_gets_delegate_tool_domains_and_hint(mock_canvas, mock_llm, mock_smol_model, mock_agent_class, mock_get_config, _mock_get_config):
     registry = ToolRegistry(services={})
     registry.register(DelegateToolDomains())
     registry.register(SpecializedWorkflowFinished())
@@ -673,12 +580,7 @@ def test_run_inner_domain_tool_agent_read_only_writer_uses_short_review_rules(mo
             return {"status": "ok"}
 
     mock_build.return_value = MagicMock()
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "ok",
-        "finished": True,
-        "answer": "inspected",
-        "message": "Specialized task complete. Normal toolset restored.",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "ok", "finished": True, "answer": "inspected", "message": "Specialized task complete. Normal toolset restored."}
     registry = ToolRegistry(services={})
     registry.register(_StructuralProbe())
     registry.register(SpecializedWorkflowFinished())

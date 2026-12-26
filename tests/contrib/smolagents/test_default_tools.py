@@ -12,11 +12,7 @@ import pytest
 from plugin.contrib.smolagents import default_tools
 from plugin.contrib.smolagents.default_tools import DuckDuckGoSearchTool, _search_cache_key, _web_cache_get
 from plugin.framework.client.http_transport import HttpResult
-from plugin.framework.client.request_controls import (
-    RETRY_MAX_ATTEMPTS,
-    reset_host_pacing_for_tests,
-    reset_local_unverified_hosts_for_tests,
-)
+from plugin.framework.client.request_controls import RETRY_MAX_ATTEMPTS, reset_host_pacing_for_tests, reset_local_unverified_hosts_for_tests
 from plugin.framework.client.requests import close_sync_transports
 from plugin.framework.send_cancellation import SendCancellation
 
@@ -103,13 +99,8 @@ def test_web_search_commons_query_does_not_call_duckduckgo():
         captured["max_results"] = max_results
         return "<h2>Search Results</h2>\nFile:PC Koubou Higashi-Osaka.jpg"
 
-    with (
-        patch("plugin.contrib.smolagents.default_tools.search_commons", side_effect=_fake_commons),
-        patch("plugin.contrib.smolagents.default_tools.sync_request") as ddg,
-    ):
-        result = DuckDuckGoSearchTool(cache_max_age_days=30).forward(
-            'site:commons.wikimedia.org "PC Koubou" jpg'
-        )
+    with patch("plugin.contrib.smolagents.default_tools.search_commons", side_effect=_fake_commons), patch("plugin.contrib.smolagents.default_tools.sync_request") as ddg:
+        result = DuckDuckGoSearchTool(cache_max_age_days=30).forward('site:commons.wikimedia.org "PC Koubou" jpg')
 
     ddg.assert_not_called()
     assert captured["query"] == 'site:commons.wikimedia.org "PC Koubou" jpg'
@@ -123,10 +114,7 @@ def test_web_search_ordinary_query_still_posts_to_duckduckgo():
         captured["data"] = data
         return _http_ok(b"<html><body>no results</body></html>")
 
-    with (
-        patch("plugin.contrib.smolagents.default_tools.sync_request", side_effect=_fake_sync_request),
-        patch("plugin.contrib.smolagents.default_tools.search_commons") as commons,
-    ):
+    with patch("plugin.contrib.smolagents.default_tools.sync_request", side_effect=_fake_sync_request), patch("plugin.contrib.smolagents.default_tools.search_commons") as commons:
         DuckDuckGoSearchTool(cache_max_age_days=30).forward("AI news")
 
     commons.assert_not_called()
@@ -211,10 +199,7 @@ def test_web_search_parses_split_row_layout():
 
 def test_web_search_does_not_cache_empty_parse(tmp_path):
     db_file = str(tmp_path / "writeragent_web_cache.db")
-    with patch(
-        "plugin.contrib.smolagents.default_tools.sync_request",
-        return_value=_http_ok(b"<html><body>no results</body></html>"),
-    ):
+    with patch("plugin.contrib.smolagents.default_tools.sync_request", return_value=_http_ok(b"<html><body>no results</body></html>")):
         result = DuckDuckGoSearchTool(cache_max_age_days=30, cache_path=db_file, cache_max_mb=10).forward("nothing here")
     assert "No results found" in result
     assert _web_cache_get(db_file, "search", _search_cache_key("nothing here", None), max_age_days=30) is None
@@ -273,9 +258,7 @@ def test_web_search_exhausted_retries_returns_unavailable_uncached(tmp_path):
     assert result == default_tools._SEARCH_UNAVAILABLE
     assert "_ssl.c" not in result
     assert len(created) == RETRY_MAX_ATTEMPTS
-    assert [kwargs["timeout"] for _args, kwargs, _conn in created] == [
-        default_tools._SEARCH_CONNECT_TIMEOUT_SEC
-    ] * RETRY_MAX_ATTEMPTS
+    assert [kwargs["timeout"] for _args, kwargs, _conn in created] == [default_tools._SEARCH_CONNECT_TIMEOUT_SEC] * RETRY_MAX_ATTEMPTS
     assert _web_cache_get(db_file, "search", _search_cache_key("AI news", None), max_age_days=30) is None
 
 
@@ -308,14 +291,7 @@ def test_web_search_stop_returns_without_connecting():
 
 
 def _ddg_html(title: str, url: str = "http://one.example/a", snippet: str = "snippet") -> bytes:
-    return (
-        "<table>"
-        "<tr><td valign='top'>1.&nbsp;</td>"
-        f"<td><a rel='nofollow' href='{url}' class='result-link'>{title}</a></td></tr>"
-        f"<tr><td>&nbsp;</td><td class='result-snippet'>{snippet}</td></tr>"
-        "<tr><td>&nbsp;</td><td><span class='link-text'>one.example/a</span></td></tr>"
-        "</table>"
-    ).encode("utf-8")
+    return (f"<table><tr><td valign='top'>1.&nbsp;</td><td><a rel='nofollow' href='{url}' class='result-link'>{title}</a></td></tr><tr><td>&nbsp;</td><td class='result-snippet'>{snippet}</td></tr><tr><td>&nbsp;</td><td><span class='link-text'>one.example/a</span></td></tr></table>").encode("utf-8")
 
 
 def _keepalive_conn(responses):
@@ -352,11 +328,7 @@ def test_web_search_stale_connection_reconnects_and_returns_results():
     patcher, created = _patch_https([stale, fresh])
 
     tool = DuckDuckGoSearchTool(cache_max_age_days=30)
-    with (
-        patcher,
-        patch("plugin.framework.client.http_transport.remember_host_gap") as remember_gap,
-        patch("plugin.framework.client.http_transport.wait_abortable") as wait_abort,
-    ):
+    with patcher, patch("plugin.framework.client.http_transport.remember_host_gap") as remember_gap, patch("plugin.framework.client.http_transport.wait_abortable") as wait_abort:
         first = tool.forward("first query")
         second = tool.forward("second query")
 
@@ -410,15 +382,9 @@ def test_concurrent_searches_from_separate_runs_never_overlap():
 
 def test_web_search_challenge_on_all_attempts_returns_unavailable_uncached(tmp_path):
     db_file = str(tmp_path / "writeragent_web_cache.db")
-    conns = [
-        _keepalive_conn([_response(202, b"<html><body>challenge</body></html>", "Accepted")])
-        for _idx in range(4)
-    ]
+    conns = [_keepalive_conn([_response(202, b"<html><body>challenge</body></html>", "Accepted")]) for _idx in range(4)]
     patcher, created = _patch_https(conns)
-    with (
-        patcher,
-        patch("plugin.framework.client.http_transport.remember_host_gap") as remember_gap,
-    ):
+    with patcher, patch("plugin.framework.client.http_transport.remember_host_gap") as remember_gap:
         result = DuckDuckGoSearchTool(cache_max_age_days=30, cache_path=db_file, cache_max_mb=10).forward("AI news")
 
     assert result == default_tools._SEARCH_UNAVAILABLE
@@ -467,10 +433,7 @@ def test_web_search_spaces_query_starts(monkeypatch):
         delays.append(delay)
         return True
 
-    conn = _keepalive_conn([
-        _response(200, _ddg_html("First"), "OK"),
-        _response(200, _ddg_html("Second"), "OK"),
-    ])
+    conn = _keepalive_conn([_response(200, _ddg_html("First"), "OK"), _response(200, _ddg_html("Second"), "OK")])
     patcher, _created = _patch_https([conn])
 
     with patcher, patch("plugin.contrib.smolagents.default_tools.wait_abortable", side_effect=_fake_wait):
@@ -499,10 +462,7 @@ def test_web_search_gate_blocks_other_threads_during_challenge_backoff(monkeypat
         return True
 
     conn1 = _keepalive_conn([_response(202, b"<html><body>challenge</body></html>", "Accepted")])
-    conn2 = _keepalive_conn([
-        _response(200, _ddg_html("A Result"), "OK"),
-        _response(200, _ddg_html("B Result"), "OK"),
-    ])
+    conn2 = _keepalive_conn([_response(200, _ddg_html("A Result"), "OK"), _response(200, _ddg_html("B Result"), "OK")])
 
     def _record_request(_method, path, body=None, _headers=None, **_kwargs):
         raw_qs = body.decode("utf-8") if body is not None else urllib.parse.urlsplit(path).query
@@ -544,10 +504,7 @@ def test_web_search_challenge_cools_down_next_query(monkeypatch):
     monkeypatch.setattr(default_tools, "_SEARCH_CHALLENGE_DELAYS_SEC", (3.0,))
     monkeypatch.setattr(default_tools, "_SEARCH_CHALLENGE_COOLDOWN_SEC", 3.0)
     conn1 = _keepalive_conn([_response(202, b"<html><body>challenge</body></html>", "Accepted")])
-    conn2 = _keepalive_conn([
-        _response(200, _ddg_html("Recovered"), "OK"),
-        _response(200, _ddg_html("Next"), "OK"),
-    ])
+    conn2 = _keepalive_conn([_response(200, _ddg_html("Recovered"), "OK"), _response(200, _ddg_html("Next"), "OK")])
     patcher, _created = _patch_https([conn1, conn2])
     delays: list[float] = []
 
@@ -650,10 +607,7 @@ def test_web_search_recency_day_and_week_shorten_cache_age():
         seen_ages.append(max_age_days)
         return None
 
-    with (
-        patch("plugin.contrib.smolagents.default_tools._web_cache_get", side_effect=_fake_cache_get),
-        patch("plugin.contrib.smolagents.default_tools.sync_request", return_value=_http_ok(b"<html></html>")),
-    ):
+    with patch("plugin.contrib.smolagents.default_tools._web_cache_get", side_effect=_fake_cache_get), patch("plugin.contrib.smolagents.default_tools.sync_request", return_value=_http_ok(b"<html></html>")):
         tool = DuckDuckGoSearchTool(cache_max_age_days=30, cache_path="x", cache_max_mb=1)
         for recency in ("day", "week", "month", None):
             tool.forward("AI news", recency=recency)

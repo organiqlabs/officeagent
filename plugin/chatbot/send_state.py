@@ -99,12 +99,7 @@ class UpdateUIEffect:
     recording_status: bool = False
 
 
-BUSY_STARTING_EFFECT = UpdateUIEffect(
-    send_enabled=False,
-    stop_enabled=True,
-    send_label="Send",
-    status_text="Starting...",
-)
+BUSY_STARTING_EFFECT = UpdateUIEffect(send_enabled=False, stop_enabled=True, send_label="Send", status_text="Starting...")
 
 
 @dataclass(frozen=True)
@@ -151,35 +146,16 @@ def _get_send_label(state: SendButtonState) -> str:
     return "Record" if state.audio_supported else "Send"
 
 
-def _idle_ui_effect(
-    state: SendButtonState,
-    status_text: str,
-    *,
-    stop_enabled: bool = False,
-) -> UpdateUIEffect:
-    return UpdateUIEffect(
-        send_enabled=True,
-        stop_enabled=stop_enabled,
-        send_label=_get_send_label(state),
-        status_text=status_text,
-    )
+def _idle_ui_effect(state: SendButtonState, status_text: str, *, stop_enabled: bool = False) -> UpdateUIEffect:
+    return UpdateUIEffect(send_enabled=True, stop_enabled=stop_enabled, send_label=_get_send_label(state), status_text=status_text)
 
 
-def _return_idle(
-    state: SendButtonState,
-    status_text: str,
-    *,
-    clear_text: bool = False,
-    release_capture: bool = False,
-) -> FsmTransition[SendButtonState]:
+def _return_idle(state: SendButtonState, status_text: str, *, clear_text: bool = False, release_capture: bool = False) -> FsmTransition[SendButtonState]:
     """Shared idle exit: Send on, Stop off, label from the cleared flags.
 
     Status text, clearing typed text, and deleting the take are arguments.
     """
-    changes: dict[str, Any] = {
-        "mode": SendMode.IDLE,
-        "has_audio": False,
-    }
+    changes: dict[str, Any] = {"mode": SendMode.IDLE, "has_audio": False}
     if clear_text:
         changes["has_text"] = False
     new_state = dataclasses.replace(state, **changes)
@@ -191,11 +167,7 @@ def _return_idle(
     return FsmTransition(new_state, effects)
 
 
-def _send_ui_invariants(
-    state: SendButtonState,
-    event: SendEvent,
-    result: FsmTransition[SendButtonState],
-) -> bool:
+def _send_ui_invariants(state: SendButtonState, event: SendEvent, result: FsmTransition[SendButtonState]) -> bool:
     """Send and stop button invariants.
 
     One predicate, still enforced by a single ``@deal.ensure``. The
@@ -247,16 +219,7 @@ def next_state(state: SendButtonState, event: SendEvent) -> FsmTransition[SendBu
             # a new take makes a later cancel/error treat an empty box as a committed
             # take (_get_send_label returns Send). A new capture is not that commit.
             new_state = dataclasses.replace(state, mode=SendMode.RECORDING, has_audio=False)
-            effects: list[SendEffects] = [
-                StartCaptureEffect(),
-                UpdateUIEffect(
-                    send_enabled=True,
-                    stop_enabled=True,
-                    send_label="Stop Rec",
-                    status_text=RECORDING_STATUS,
-                    recording_status=True,
-                ),
-            ]
+            effects: list[SendEffects] = [StartCaptureEffect(), UpdateUIEffect(send_enabled=True, stop_enabled=True, send_label="Stop Rec", status_text=RECORDING_STATUS, recording_status=True)]
             return FsmTransition(new_state, effects)
 
         case SendEventKind.STOP_REC_CLICKED:
@@ -268,11 +231,7 @@ def next_state(state: SendButtonState, event: SendEvent) -> FsmTransition[SendBu
                 mode=SendMode.BUSY,
                 has_audio=True,  # Commit the take. The WAV is not known in this function.
             )
-            effects = [
-                StopCaptureEffect(),
-                BUSY_STARTING_EFFECT,
-                StartSendEffect(),
-            ]
+            effects = [StopCaptureEffect(), BUSY_STARTING_EFFECT, StartSendEffect()]
             return FsmTransition(new_state, effects)
 
         case SendEventKind.SEND_CLICKED:
@@ -282,10 +241,7 @@ def next_state(state: SendButtonState, event: SendEvent) -> FsmTransition[SendBu
                 return _noop(state)
 
             new_state = dataclasses.replace(state, mode=SendMode.BUSY)
-            effects = [
-                BUSY_STARTING_EFFECT,
-                StartSendEffect(),
-            ]
+            effects = [BUSY_STARTING_EFFECT, StartSendEffect()]
             return FsmTransition(new_state, effects)
 
         case SendEventKind.EXTRACTED_SEND:
@@ -293,9 +249,7 @@ def next_state(state: SendButtonState, event: SendEvent) -> FsmTransition[SendBu
             if state.is_busy or state.is_recording:
                 return _noop(state)
             new_state = dataclasses.replace(state, mode=SendMode.BUSY)
-            effects = [
-                BUSY_STARTING_EFFECT,
-            ]
+            effects = [BUSY_STARTING_EFFECT]
             return FsmTransition(new_state, effects)
 
         case SendEventKind.STOP_CLICKED:
@@ -304,15 +258,7 @@ def next_state(state: SendButtonState, event: SendEvent) -> FsmTransition[SendBu
 
             # Keep BUSY until SEND_COMPLETED or ERROR_OCCURRED; the guard above
             # means there is no recording flag to clear.
-            effects = [
-                StopSendEffect(),
-                UpdateUIEffect(
-                    send_enabled=False,
-                    stop_enabled=True,
-                    send_label=_get_send_label(state),
-                    status_text="Stopping...",
-                ),
-            ]
+            effects = [StopSendEffect(), UpdateUIEffect(send_enabled=False, stop_enabled=True, send_label=_get_send_label(state), status_text="Stopping...")]
             return FsmTransition(state, effects)
 
         case SendEventKind.CANCEL_REC_CLICKED:

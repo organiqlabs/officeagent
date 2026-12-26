@@ -4,6 +4,7 @@
 Safe to run repeatedly: skips work when uno.pth contains the marker line,
 matches expected path lines, and ``import uno`` works.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,8 @@ from scripts import lo_paths
 
 class UnoLinkStatus(Enum):
     OK = auto()
-    MISSING_VENV = auto()   # no directory, no interpreter, or no site-packages
-    NO_UNO = auto()         # venv is usable, import uno fails, no uno.py found
+    MISSING_VENV = auto()  # no directory, no interpreter, or no site-packages
+    NO_UNO = auto()  # venv is usable, import uno fails, no uno.py found
     NEEDS_FIX = auto()
     FIX_FAILED = auto()
 
@@ -44,14 +45,8 @@ class Probe:
 
 
 def _candidate_venv_pythons(venv_base: str) -> list[str]:
-    scripts_candidates = [
-        os.path.join(venv_base, "Scripts", "python.exe"),
-        os.path.join(venv_base, "Scripts", "python"),
-    ]
-    bin_candidates = [
-        os.path.join(venv_base, "bin", "python"),
-        os.path.join(venv_base, "bin", "python.exe"),
-    ]
+    scripts_candidates = [os.path.join(venv_base, "Scripts", "python.exe"), os.path.join(venv_base, "Scripts", "python")]
+    bin_candidates = [os.path.join(venv_base, "bin", "python"), os.path.join(venv_base, "bin", "python.exe")]
     if sys.platform == "win32":
         return scripts_candidates + bin_candidates
     return bin_candidates + scripts_candidates
@@ -69,13 +64,7 @@ def _venv_python_version(venv_base: str) -> tuple[int, int] | None:
     if not venv_python:
         return None
     try:
-        out = subprocess.run(
-            [venv_python, "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=20,
-        )
+        out = subprocess.run([venv_python, "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"], capture_output=True, text=True, check=True, timeout=20)
         major_s, minor_s = out.stdout.strip().split()
         return int(major_s), int(minor_s)
     except subprocess.TimeoutExpired as exc:
@@ -93,13 +82,7 @@ def resolve_venv_paths(venv_base: str) -> tuple[str, str, str]:
 
     site_packages = None
     try:
-        out = subprocess.run(
-            [venv_python, "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=20,
-        )
+        out = subprocess.run([venv_python, "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"], capture_output=True, text=True, check=True, timeout=20)
         candidate = out.stdout.strip()
         if candidate and os.path.exists(candidate):
             site_packages = candidate
@@ -127,13 +110,7 @@ def resolve_venv_paths(venv_base: str) -> tuple[str, str, str]:
 
 def uno_import_works(venv_python: str) -> bool:
     try:
-        subprocess.run(
-            [venv_python, "-c", "import uno"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
+        subprocess.run([venv_python, "-c", "import uno"], check=True, capture_output=True, text=True, timeout=20)
         return True
     except subprocess.TimeoutExpired as exc:
         print(f"Error: Command timed out after 20s: {exc}", file=sys.stderr)
@@ -223,10 +200,7 @@ def _pth_is_current(pth_file: str, uno_path: str, lo_program: str | None) -> boo
             return False
         if actual[0] != expected[0]:
             return False
-        return all(
-            os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(e))
-            for a, e in zip(actual[1:], expected[1:], strict=True)
-        )
+        return all(os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(e)) for a, e in zip(actual[1:], expected[1:], strict=True))
     except OSError:
         return False
 
@@ -248,48 +222,15 @@ def assess(venv_base: str) -> Probe:
 
     if not uno_path:
         if uno_import_works(venv_python):
-            return Probe(
-                status=UnoLinkStatus.OK,
-                venv_python=venv_python,
-                site_packages=site_packages,
-                pth_file=pth_file,
-                uno_path=None,
-                lo_program=lo_program,
-                venv_py=venv_py,
-            )
+            return Probe(status=UnoLinkStatus.OK, venv_python=venv_python, site_packages=site_packages, pth_file=pth_file, uno_path=None, lo_program=lo_program, venv_py=venv_py)
         print("Error: Could not find system uno.py. Please ensure LibreOffice python-uno is installed.", file=sys.stderr)
-        return Probe(
-            status=UnoLinkStatus.NO_UNO,
-            venv_python=venv_python,
-            site_packages=site_packages,
-            pth_file=pth_file,
-            uno_path=None,
-            lo_program=lo_program,
-            venv_py=venv_py,
-        )
+        return Probe(status=UnoLinkStatus.NO_UNO, venv_python=venv_python, site_packages=site_packages, pth_file=pth_file, uno_path=None, lo_program=lo_program, venv_py=venv_py)
 
     windows_stale = sys.platform == "win32" and not _windows_uno_py_current(_windows_uno_py_dir(venv_base), uno_path)
     if not windows_stale and _pth_is_current(pth_file, *_venv_uno_paths(venv_base, uno_path, lo_program)) and uno_import_works(venv_python):
-        return Probe(
-            status=UnoLinkStatus.OK,
-            venv_python=venv_python,
-            site_packages=site_packages,
-            pth_file=pth_file,
-            uno_path=uno_path,
-            lo_program=lo_program,
-            venv_py=venv_py,
-        )
+        return Probe(status=UnoLinkStatus.OK, venv_python=venv_python, site_packages=site_packages, pth_file=pth_file, uno_path=uno_path, lo_program=lo_program, venv_py=venv_py)
 
-    return Probe(
-        status=UnoLinkStatus.NEEDS_FIX,
-        venv_base=venv_base,
-        venv_python=venv_python,
-        site_packages=site_packages,
-        pth_file=pth_file,
-        uno_path=uno_path,
-        lo_program=lo_program,
-        venv_py=venv_py,
-    )
+    return Probe(status=UnoLinkStatus.NEEDS_FIX, venv_base=venv_base, venv_python=venv_python, site_packages=site_packages, pth_file=pth_file, uno_path=uno_path, lo_program=lo_program, venv_py=venv_py)
 
 
 def ensure(probe: Probe, *, quiet: bool = False) -> UnoLinkStatus:
@@ -315,10 +256,7 @@ def ensure(probe: Probe, *, quiet: bool = False) -> UnoLinkStatus:
                 uno_py_ver = part[len("python") :]
                 break
         if uno_py_ver and uno_py_ver != f"{probe.venv_py[0]}.{probe.venv_py[1]}":
-            print(
-                f"Note: uno.py comes from Python {uno_py_ver} ({probe.uno_path}); "
-                f"venv is {probe.venv_py[0]}.{probe.venv_py[1]}. Static analysis only — runtime uses LibreOffice's Python."
-            )
+            print(f"Note: uno.py comes from Python {uno_py_ver} ({probe.uno_path}); venv is {probe.venv_py[0]}.{probe.venv_py[1]}. Static analysis only — runtime uses LibreOffice's Python.")
 
     if not probe.lo_program and not quiet:
         print("Warning: Could not find LibreOffice program directory (pyuno).")

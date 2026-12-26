@@ -19,15 +19,7 @@ from pathlib import Path
 
 import pytest
 
-_BACKEND_MONACO_JS = (
-    Path(__file__).resolve().parents[2]
-    / "plugin"
-    / "contrib"
-    / "scripting"
-    / "assets"
-    / "editor"
-    / "backend_monaco.js"
-)
+_BACKEND_MONACO_JS = Path(__file__).resolve().parents[2] / "plugin" / "contrib" / "scripting" / "assets" / "editor" / "backend_monaco.js"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -80,11 +72,6 @@ vm.runInContext(src, ctx);
   console.log(JSON.stringify(detectCalls));
 }})();
 """
-    proc = subprocess.run(
-        ["node", "-e", driver],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    proc = subprocess.run(["node", "-e", driver], capture_output=True, text=True, check=True)
     calls = json.loads(proc.stdout.strip())
     assert calls == [{"text": code, "insertSpaces": True, "tabSize": 4}]

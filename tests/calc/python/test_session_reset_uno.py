@@ -90,8 +90,6 @@ def test_shared_kernel_reset_session_uno(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_shared_kernel_live_cells_reset_uno(ctx, doc):
-
-
     """Test live Calc cells using =PY() formula recalculation in shared mode and after reset."""
     from plugin.framework.config import save
     import plugin.scripting.session_manager as sm
@@ -99,9 +97,6 @@ def test_shared_kernel_live_cells_reset_uno(ctx, doc):
     from plugin.scripting.venv_worker import shutdown_venv_workers_for_tests
 
     shutdown_venv_workers_for_tests()
-
-
-
 
     try:
         save({"scripting.python_session_mode": "shared"})

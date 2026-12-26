@@ -9,16 +9,13 @@ injects that blob into the same system prompt / OpenAI schemas
 ``run_eval_multi`` / ``llm_chat_eval`` already build. Production files
 are not written.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from eval_prompts import (
-    ensure_eval_prompt_hooks,
-    get_eval_system_prompt,
-    replace_prompt_slice,
-)
+from eval_prompts import ensure_eval_prompt_hooks, get_eval_system_prompt, replace_prompt_slice
 
 SliceKind = Literal["prompt_fragment", "tool_description", "tool_param", "full_prompt"]
 
@@ -41,18 +38,9 @@ SLICE_SPECS: dict[str, SliceSpec] = {
     "calc_core": SliceSpec("calc_core", "prompt_fragment", prompt_attr="CALC_CORE_DIRECTIVES"),
     "writer_core": SliceSpec("writer_core", "prompt_fragment", prompt_attr="WRITER_CORE_DIRECTIVES"),
     # apply_content / HTML-diff contract (Writer ambient prompt; recency block).
-    "apply_html": SliceSpec(
-        "apply_html", "prompt_fragment", prompt_attr="WRITER_APPLY_DOCUMENT_HTML_RULES"
-    ),
-    "write_range": SliceSpec(
-        "write_range", "tool_description", tool_name="write_range"
-    ),
-    "write_range.values": SliceSpec(
-        "write_range.values",
-        "tool_param",
-        tool_name="write_range",
-        param_name="values",
-    ),
+    "apply_html": SliceSpec("apply_html", "prompt_fragment", prompt_attr="WRITER_APPLY_DOCUMENT_HTML_RULES"),
+    "write_range": SliceSpec("write_range", "tool_description", tool_name="write_range"),
+    "write_range.values": SliceSpec("write_range.values", "tool_param", tool_name="write_range", param_name="values"),
     "sort_range": SliceSpec("sort_range", "tool_description", tool_name="sort_range"),
     # Fallback: treat the assembled eval prompt as the instruction (opaque).
     "full_prompt": SliceSpec("full_prompt", "full_prompt"),
@@ -125,13 +113,7 @@ def schema_patches_for_slice(name: str, slice_text: str) -> dict[str, dict[str, 
     return None
 
 
-def apply_named_slice(
-    task_id: str,
-    slice_name: str,
-    slice_text: str,
-    *,
-    prompt_task_id: str = "",
-) -> tuple[str, dict[str, dict[str, Any]] | None]:
+def apply_named_slice(task_id: str, slice_name: str, slice_text: str, *, prompt_task_id: str = "") -> tuple[str, dict[str, dict[str, Any]] | None]:
     """Build the eval system prompt + optional schema patches for one trial.
 
     Prompt assembly stays ``get_eval_system_prompt`` (same as run_eval_multi).

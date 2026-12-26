@@ -81,6 +81,7 @@ def _build_menu(model: Any, event: Any, ignored: Any, continue_modified: Any) ->
 def make_interceptor(model: Any) -> Any:
     global _interceptor_cls
     if _interceptor_cls is None:
+
         class _ChangeContextMenuInterceptor(unohelper.Base, XContextMenuInterceptor):  # type: ignore[misc, valid-type]
             model: Any
 

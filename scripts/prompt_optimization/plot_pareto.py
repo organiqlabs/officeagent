@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Write cost–correctness Pareto SVGs from a run_eval_multi summary JSON."""
+
 from __future__ import annotations
 
 import argparse
@@ -23,49 +24,17 @@ from run_eval_multi import (  # noqa: E402
 )
 
 # Snapshot exclusions: full 429s and MiniMax harness crash (re-run later).
-DEFAULT_EXCLUDE = frozenset(
-    {
-        "nvidia/nemotron-3.5-lightning",
-        "minimax/minimax-m3",
-    }
-)
+DEFAULT_EXCLUDE = frozenset({"nvidia/nemotron-3.5-lightning", "minimax/minimax-m3"})
 
 # Okabe–Ito (color-blind friendly) for successive fronts.
-OKABE_ITO = (
-    "#E69F00",
-    "#56B4E9",
-    "#009E73",
-    "#F0E442",
-    "#0072B2",
-    "#D55E00",
-    "#CC79A7",
-    "#000000",
-)
+OKABE_ITO = ("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#000000")
 
-LABEL_OFFSETS = (
-    (7, 7),
-    (7, -10),
-    (-7, 8),
-    (-7, -11),
-    (10, 0),
-    (-12, 2),
-    (8, 12),
-    (8, -14),
-)
+LABEL_OFFSETS = ((7, 7), (7, -10), (-7, 8), (-7, -11), (10, 0), (-12, 2), (8, 12), (8, -14))
 
-FOOTNOTE = (
-    "Source: OpenRouter eval-1 board (infra-error and tool-round-limit rows retried with max_tool_rounds=50; "
-    "org_chart_gen hand-scored visual overrides). "
-    "All plotted models have python_shapes_flag + org_chart_gen (n_examples=19). "
-    "Each point is labeled with model name and average correctness."
-)
+FOOTNOTE = "Source: OpenRouter eval-1 board (infra-error and tool-round-limit rows retried with max_tool_rounds=50; org_chart_gen hand-scored visual overrides). All plotted models have python_shapes_flag + org_chart_gen (n_examples=19). Each point is labeled with model name and average correctness."
 
 
-def load_eligible_summaries(
-    path: Path,
-    *,
-    exclude: frozenset[str] = DEFAULT_EXCLUDE,
-) -> list[dict[str, Any]]:
+def load_eligible_summaries(path: Path, *, exclude: frozenset[str] = DEFAULT_EXCLUDE) -> list[dict[str, Any]]:
     rows = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(rows, list):
         raise ValueError(f"{path} is not a JSON array of model summaries")
@@ -153,12 +122,7 @@ def _board_size(rows: list[dict[str, Any]]) -> str:
 
 
 def _plotable_rows(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [
-        row
-        for row in summaries
-        if row.get("pareto_status") in (PARETO_FRONTIER, PARETO_DOMINATED)
-        and row.get("pareto_front") is not None
-    ]
+    return [row for row in summaries if row.get("pareto_status") in (PARETO_FRONTIER, PARETO_DOMINATED) and row.get("pareto_front") is not None]
 
 
 # Systematic alternating placements above and below points/curves to prevent collisions.
@@ -234,10 +198,7 @@ def _plot_y(row: dict[str, Any]) -> float:
 
 
 def _annotate_all_labels(ax: Any, rows: list[dict[str, Any]]) -> None:
-    labeled = sorted(
-        rows,
-        key=lambda row: (float(row["avg_cost_per_example"]), float(row["avg_correctness"])),
-    )
+    labeled = sorted(rows, key=lambda row: (float(row["avg_cost_per_example"]), float(row["avg_correctness"])))
     for idx, row in enumerate(labeled):
         mid = str(row.get("openrouter_id") or "")
         if mid in MODEL_LABEL_CONFIG:
@@ -246,19 +207,7 @@ def _annotate_all_labels(ax: Any, rows: list[dict[str, Any]]) -> None:
             dx, dy = LABEL_OFFSETS[idx % len(LABEL_OFFSETS)]
             ha = "left" if dx >= 0 else "right"
             va = "bottom" if dy >= 0 else "top"
-        ax.annotate(
-            _short_label(row),
-            (float(row["avg_cost_per_example"]), _plot_y(row)),
-            textcoords="offset points",
-            xytext=(dx, dy),
-            ha=ha,
-            va=va,
-            fontsize=7.5,
-            fontweight="bold",
-            color="#3c4043",
-            zorder=10,
-            path_effects=[pe.withStroke(linewidth=2.5, foreground="white")],
-        )
+        ax.annotate(_short_label(row), (float(row["avg_cost_per_example"]), _plot_y(row)), textcoords="offset points", xytext=(dx, dy), ha=ha, va=va, fontsize=7.5, fontweight="bold", color="#3c4043", zorder=10, path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
 
 
 def _style_cost_quality_axes(ax: Any, *, title: str) -> None:
@@ -288,20 +237,10 @@ def write_pareto_fronts_svg(summaries: list[dict[str, Any]], out_path: Path) -> 
         correctness = [_plot_y(row) for row in front_rows]
         if len(front_rows) > 1:
             ax.plot(costs, correctness, color=color, linewidth=1.2, zorder=2 + front_num)
-        ax.scatter(
-            costs,
-            correctness,
-            s=56 if front_num == 1 else 44,
-            c=color,
-            zorder=3 + front_num,
-            label=f"F{front_num}",
-        )
+        ax.scatter(costs, correctness, s=56 if front_num == 1 else 44, c=color, zorder=3 + front_num, label=f"F{front_num}")
 
     _annotate_all_labels(ax, rows)
-    _style_cost_quality_axes(
-        ax,
-        title=f"OfficeAgent eval-1 cost–quality Pareto fronts ({_board_size(rows)})",
-    )
+    _style_cost_quality_axes(ax, title=f"OfficeAgent eval-1 cost–quality Pareto fronts ({_board_size(rows)})")
     ax.legend(frameon=False, loc="lower right", title="Front")
     fig.text(0.01, 0.01, FOOTNOTE, fontsize=7, color="#5f6368")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
@@ -321,58 +260,23 @@ def write_pareto_distance_svg(summaries: list[dict[str, Any]], out_path: Path) -
     if not rows or not distances:
         raise ValueError("No eligible models for distance chart")
 
-    f1_rows = sorted(
-        (row for row in rows if int(row.get("pareto_front") or 0) == 1),
-        key=lambda row: float(row["avg_cost_per_example"]),
-    )
+    f1_rows = sorted((row for row in rows if int(row.get("pareto_front") or 0) == 1), key=lambda row: float(row["avg_cost_per_example"]))
     dist_values = [distances[id(row)] for row in rows]
 
     fig, ax = plt.subplots(figsize=(11.2, 7.2), dpi=120)
-    scatter = ax.scatter(
-        [float(row["avg_cost_per_example"]) for row in rows],
-        [_plot_y(row) for row in rows],
-        s=52,
-        c=dist_values,
-        cmap="cividis",
-        zorder=3,
-    )
+    scatter = ax.scatter([float(row["avg_cost_per_example"]) for row in rows], [_plot_y(row) for row in rows], s=52, c=dist_values, cmap="cividis", zorder=3)
     if len(f1_rows) > 1:
-        ax.plot(
-            [float(row["avg_cost_per_example"]) for row in f1_rows],
-            [_plot_y(row) for row in f1_rows],
-            color="#1a73e8",
-            linewidth=1.4,
-            zorder=4,
-            label="F1 frontier",
-        )
+        ax.plot([float(row["avg_cost_per_example"]) for row in f1_rows], [_plot_y(row) for row in f1_rows], color="#1a73e8", linewidth=1.4, zorder=4, label="F1 frontier")
     elif f1_rows:
-        ax.scatter(
-            [float(f1_rows[0]["avg_cost_per_example"])],
-            [_plot_y(f1_rows[0])],
-            s=70,
-            facecolors="none",
-            edgecolors="#1a73e8",
-            linewidths=1.4,
-            zorder=4,
-            label="F1 frontier",
-        )
+        ax.scatter([float(f1_rows[0]["avg_cost_per_example"])], [_plot_y(f1_rows[0])], s=70, facecolors="none", edgecolors="#1a73e8", linewidths=1.4, zorder=4, label="F1 frontier")
 
     _annotate_all_labels(ax, rows)
-    _style_cost_quality_axes(
-        ax,
-        title=f"OfficeAgent eval-1 distance to F1 frontier ({_board_size(rows)})",
-    )
+    _style_cost_quality_axes(ax, title=f"OfficeAgent eval-1 distance to F1 frontier ({_board_size(rows)})")
     cbar = fig.colorbar(scatter, ax=ax, pad=0.02)
     cbar.set_label("Distance to F1 (normalized log-cost × correctness)")
     if f1_rows:
         ax.legend(frameon=False, loc="lower right")
-    fig.text(
-        0.01,
-        0.01,
-        FOOTNOTE + " Color = min point-to-segment distance to the F1 polyline.",
-        fontsize=7,
-        color="#5f6368",
-    )
+    fig.text(0.01, 0.01, FOOTNOTE + " Color = min point-to-segment distance to the F1 polyline.", fontsize=7, color="#5f6368")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, format="svg")
@@ -384,12 +288,7 @@ def pareto_svg_names(date_tag: str) -> tuple[str, str]:
     return f"pareto-fronts-{date_tag}.svg", f"pareto-distance-{date_tag}.svg"
 
 
-def write_all_pareto_svgs(
-    summaries: list[dict[str, Any]],
-    *,
-    docs_eval_dir: Path,
-    date_tag: str | None = None,
-) -> list[Path]:
+def write_all_pareto_svgs(summaries: list[dict[str, Any]], *, docs_eval_dir: Path, date_tag: str | None = None) -> list[Path]:
     """Write fronts and distance SVGs named ``pareto-*-<date_tag>.svg`` (default: today)."""
     fronts_name, distance_name = pareto_svg_names(date_tag or datetime.date.today().isoformat())
     fronts_path = docs_eval_dir / fronts_name
@@ -401,33 +300,11 @@ def write_all_pareto_svgs(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--in",
-        dest="in_path",
-        type=Path,
-        default=SCRIPT_DIR / "benchmark_results.json",
-    )
-    parser.add_argument(
-        "--out-dir",
-        dest="out_dir",
-        type=Path,
-        default=SCRIPT_DIR.parent.parent / "docs" / "eval",
-    )
-    parser.add_argument(
-        "--include-all",
-        action="store_true",
-        help="Do not exclude any models.",
-    )
-    parser.add_argument(
-        "--exclude",
-        help="Comma-separated model IDs to exclude (overrides DEFAULT_EXCLUDE).",
-    )
-    parser.add_argument(
-        "--date",
-        dest="date_tag",
-        default=None,
-        help="Date in the SVG file names (default: today, YYYY-MM-DD). Update doc links to match.",
-    )
+    parser.add_argument("--in", dest="in_path", type=Path, default=SCRIPT_DIR / "benchmark_results.json")
+    parser.add_argument("--out-dir", dest="out_dir", type=Path, default=SCRIPT_DIR.parent.parent / "docs" / "eval")
+    parser.add_argument("--include-all", action="store_true", help="Do not exclude any models.")
+    parser.add_argument("--exclude", help="Comma-separated model IDs to exclude (overrides DEFAULT_EXCLUDE).")
+    parser.add_argument("--date", dest="date_tag", default=None, help="Date in the SVG file names (default: today, YYYY-MM-DD). Update doc links to match.")
     args = parser.parse_args(argv)
 
     if args.include_all:

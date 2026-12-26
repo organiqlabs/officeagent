@@ -14,11 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from plugin.framework.config import (
-    _invalidate_config_cache,
-    atomic_write_text,
-    parse_config_json_text,
-)
+from plugin.framework.config import _invalidate_config_cache, atomic_write_text, parse_config_json_text
 from plugin.scripting.venv_worker import shutdown_venv_workers_for_tests
 from plugin.testing_runner import throwaway_writeragent_json
 

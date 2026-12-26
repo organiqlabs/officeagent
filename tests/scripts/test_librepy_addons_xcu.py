@@ -15,14 +15,7 @@ _OOR_NAME = "{%s}name" % _OOR_NS
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ADDONS_XCU = _REPO_ROOT / "extension-core" / "Addons.xcu"
 
-_FULL_CONTEXT = (
-    "com.sun.star.sheet.SpreadsheetDocument,"
-    "com.sun.star.text.GlobalDocument,"
-    "com.sun.star.text.TextDocument,"
-    "com.sun.star.text.WebDocument,"
-    "com.sun.star.drawing.DrawingDocument,"
-    "com.sun.star.presentation.PresentationDocument"
-)
+_FULL_CONTEXT = "com.sun.star.sheet.SpreadsheetDocument,com.sun.star.text.GlobalDocument,com.sun.star.text.TextDocument,com.sun.star.text.WebDocument,com.sun.star.drawing.DrawingDocument,com.sun.star.presentation.PresentationDocument"
 
 _CALC_SVC = "com.sun.star.sheet.SpreadsheetDocument"
 _WRITER_SVC = "com.sun.star.text.TextDocument"
@@ -69,13 +62,7 @@ def test_librepy_menubar_has_full_context():
 def test_librepy_shared_items_have_explicit_full_context():
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    shared_urls = (
-        "org.extension.librepy:main.settings",
-        "org.extension.librepy:main.report_bug",
-        "org.extension.librepy:scripting.run_python_dialog",
-        "org.extension.librepy:vision.open_settings",
-        "org.extension.librepy:scripting.reset_python_session",
-    )
+    shared_urls = ("org.extension.librepy:main.settings", "org.extension.librepy:main.report_bug", "org.extension.librepy:scripting.run_python_dialog", "org.extension.librepy:vision.open_settings", "org.extension.librepy:scripting.reset_python_session")
     for url in shared_urls:
         assert url in items, f"missing menu item {url}"
         assert _prop_text(items[url], "Context") == _FULL_CONTEXT, url
@@ -112,10 +99,7 @@ def test_librepy_edit_python_cell_is_calc_only():
 def test_librepy_converter_items_are_calc_only():
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    for url in (
-        "org.extension.librepy:calc.convert_spreadsheet_to_python",
-        "org.extension.librepy:calc.convert_vba_functions",
-    ):
+    for url in ("org.extension.librepy:calc.convert_spreadsheet_to_python", "org.extension.librepy:calc.convert_vba_functions"):
         assert url in items, f"missing menu item {url}"
         ctx = _prop_text(items[url], "Context")
         assert ctx == _CALC_SVC, url
@@ -125,10 +109,7 @@ def test_librepy_converter_items_are_calc_only():
 def test_librepy_writer_only_items():
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    for url in (
-        "org.extension.librepy:textanalytics.open_dialog",
-        "org.extension.librepy:writer.insert_latex_dialog",
-    ):
+    for url in ("org.extension.librepy:textanalytics.open_dialog", "org.extension.librepy:writer.insert_latex_dialog"):
         assert url in items, f"missing menu item {url}"
         ctx = _prop_text(items[url], "Context")
         assert ctx == _WRITER_SVC, url
@@ -194,14 +175,8 @@ def test_librepy_menu_order_matches_writeragent_python_cluster():
             return url
         return url.split(":", 1)[1]
 
-    lp_actions = [
-        _action(u) for u in _ordered_urls(_find_menubar(ET.parse(_ADDONS_XCU).getroot()))
-        if u != "private:separator"
-    ]
-    wa_actions = [
-        _action(u) for u in _ordered_urls(wa_menubar)
-        if u != "private:separator"
-    ]
+    lp_actions = [_action(u) for u in _ordered_urls(_find_menubar(ET.parse(_ADDONS_XCU).getroot())) if u != "private:separator"]
+    wa_actions = [_action(u) for u in _ordered_urls(wa_menubar) if u != "private:separator"]
     wa_shared = [a for a in wa_actions if a in set(lp_actions)]
     assert lp_actions == wa_shared
 
@@ -221,11 +196,7 @@ def test_librepy_hamburger_specs_parity_with_addons_xcu():
                     menubar_titles[u] = title
 
     specs = _librepy_hamburger_specs()
-    specs_by_url = {
-        f"org.extension.librepy:{action}": label
-        for label, action, _, _ in specs
-        if not action.startswith("notebook.")
-    }
+    specs_by_url = {f"org.extension.librepy:{action}": label for label, action, _, _ in specs if not action.startswith("notebook.")}
     assert set(specs_by_url) == set(menubar_titles)
     assert specs_by_url == menubar_titles
 

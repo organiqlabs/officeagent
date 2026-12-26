@@ -22,12 +22,7 @@ def test_text_runs_redline_handling():
         p.getString.return_value = text
         return p
 
-    portions = [
-        _portion("Text", "a"),
-        _portion("Redline", is_start=True),
-        _portion("Text", "b"),
-        _portion("Redline", is_start=False),
-    ]
+    portions = [_portion("Text", "a"), _portion("Redline", is_start=True), _portion("Text", "b"), _portion("Redline", is_start=False)]
     para = MagicMock()
     para_enum = MagicMock()
     para_enum.hasMoreElements.side_effect = [True] * len(portions) + [False]
@@ -58,15 +53,7 @@ def test_text_runs_beside_objects_points_after_first_at_character_object():
         rng.createEnumeration.side_effect = lambda: FakeUnoEnum(list(paras))
         return rng
 
-    two_at = _range(
-        FakeUnoPara([
-            mock_portion("Text", "ab"),
-            _frame("AT_CHARACTER"),
-            mock_portion("Text", "cd"),
-            _frame("AT_CHARACTER"),
-            mock_portion("Text", "ef"),
-        ])
-    )
+    two_at = _range(FakeUnoPara([mock_portion("Text", "ab"), _frame("AT_CHARACTER"), mock_portion("Text", "cd"), _frame("AT_CHARACTER"), mock_portion("Text", "ef")]))
     runs, after = _text_runs(two_at, beside_objects=True)
     assert [r.getString() for r in runs] == ["ab", "cd", "ef"]
     assert after == 0
@@ -86,10 +73,7 @@ def test_text_runs_beside_objects_points_after_first_at_character_object():
     assert [r.getString() for r in runs] == ["ab"]
     assert after is None
 
-    two_paras = _range(
-        FakeUnoPara([mock_portion("Text", "ab"), _frame("AT_CHARACTER")]),
-        FakeUnoPara([mock_portion("Text", "cd")]),
-    )
+    two_paras = _range(FakeUnoPara([mock_portion("Text", "ab"), _frame("AT_CHARACTER")]), FakeUnoPara([mock_portion("Text", "cd")]))
     runs, after = _text_runs(two_paras, beside_objects=True)
     assert [r.getString() for r in runs] == ["ab", "cd"]
     assert after is None
@@ -98,6 +82,7 @@ def test_text_runs_beside_objects_points_after_first_at_character_object():
 
 
 # ---------------------------------- recording-mode replace atomicity (fallback)
+
 
 class _FakeCursor:
     def __init__(self):
@@ -179,9 +164,7 @@ def test_replace_preserving_format_restores_original_on_insert_failure():
 
     text = _FakeText()
     target = _FakeRange(text)
-    with patch("plugin.writer.record_changes.is_recording_changes", return_value=True), \
-         patch("plugin.writer.review_authors.deletion_author", lambda _doc, _doomed, **_kw: contextlib.nullcontext()), \
-         pytest.raises(RuntimeError, match="insert boom"):
+    with patch("plugin.writer.record_changes.is_recording_changes", return_value=True), patch("plugin.writer.review_authors.deletion_author", lambda _doc, _doomed, **_kw: contextlib.nullcontext()), pytest.raises(RuntimeError, match="insert boom"):
         fmt.replace_preserving_format(object(), target, "NEW TEXT", in_undo_context=True)
 
     # The new-text insert was attempted and failed; then the ORIGINAL was re-inserted (restore) so
@@ -205,7 +188,7 @@ def test_replace_preserving_format_atomic_setstring_when_not_in_undo_context():
         fmt.replace_preserving_format(object(), target, "NEW TEXT")  # in_undo_context defaults to False
 
     assert text.cursor.getString() == "NEW TEXT"  # single atomic replace
-    assert text.inserts == []                     # no delete-then-insert two-step at all
+    assert text.inserts == []  # no delete-then-insert two-step at all
 
 
 class _FakeReplacePortion:
@@ -298,14 +281,7 @@ class _FakeReplaceRange:
         return FakeUnoEnum(self._paras)
 
 
-@pytest.mark.parametrize(
-    "old_str, new_str, go_right_fn",
-    [
-        pytest.param("AB", "XY", lambda _n, _exp: False, id="replace"),
-        pytest.param("AAAAAX", "AAAAAY", lambda _n, _exp: False, id="equal_run"),
-        pytest.param("ABCD", "AB", lambda _n, exp: not exp, id="shrink"),
-    ],
-)
+@pytest.mark.parametrize("old_str, new_str, go_right_fn", [pytest.param("AB", "XY", lambda _n, _exp: False, id="replace"), pytest.param("AAAAAX", "AAAAAY", lambda _n, _exp: False, id="equal_run"), pytest.param("ABCD", "AB", lambda _n, exp: not exp, id="shrink")])
 def test_replace_preserving_format_raises_when_go_right_stops(old_str, new_str, go_right_fn):
     from unittest.mock import MagicMock, patch
     from plugin.framework.errors import ToolExecutionError
@@ -336,11 +312,7 @@ def test_replace_preserving_format_equal_string_is_noop():
 def test_parse_paragraph_tracks_bookmarks_without_creating_barriers():
     from plugin.writer.format_preserving_replace import _parse_paragraph
 
-    portions = [
-        _FakeReplacePortion("", "Bookmark"),
-        _FakeReplacePortion("Definitions", "Text"),
-        _FakeReplacePortion("", "Bookmark"),
-    ]
+    portions = [_FakeReplacePortion("", "Bookmark"), _FakeReplacePortion("Definitions", "Text"), _FakeReplacePortion("", "Bookmark")]
     parsed = _parse_paragraph(object(), portions)
     assert parsed.text == "Definitions"
     assert parsed.has_bookmarks is True
@@ -369,14 +341,7 @@ def test_plan_paragraph_edits_aligns_across_objects_and_refuses_crossing():
         assert reconstructed == expected_text
 
     # Point comment between Supplier and shall: edit after comment stays inside post-comment segment.
-    p_comment = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Supplier", "Text"),
-            _FakeReplacePortion("", "Annotation"),
-            _FakeReplacePortion(" shall deliver", "Text"),
-        ],
-    )
+    p_comment = _parse_paragraph(object(), [_FakeReplacePortion("Supplier", "Text"), _FakeReplacePortion("", "Annotation"), _FakeReplacePortion(" shall deliver", "Text")])
     _assert_segment_edit(_plan_paragraph_edits(p_comment, "Supplier must deliver"), p_comment.segments[1], "Supplier must deliver")
 
     # Edit crossing the comment anchor is refused naming Annotation.
@@ -386,62 +351,26 @@ def test_plan_paragraph_edits_aligns_across_objects_and_refuses_crossing():
 
     # Multi-char field and 2-digit footnote: edits on either side stay in their Text segment;
     # edits overlapping the object refuse naming TextField / Footnote.
-    p_field = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Under Clause ", "Text"),
-            _FakeReplacePortion("12.3", "TextField"),
-            _FakeReplacePortion(" within ten days.", "Text"),
-        ],
-    )
-    _assert_segment_edit(
-        _plan_paragraph_edits(p_field, "Under Clause 12.3 within thirty days."),
-        p_field.segments[1],
-        "Under Clause 12.3 within thirty days.",
-    )
+    p_field = _parse_paragraph(object(), [_FakeReplacePortion("Under Clause ", "Text"), _FakeReplacePortion("12.3", "TextField"), _FakeReplacePortion(" within ten days.", "Text")])
+    _assert_segment_edit(_plan_paragraph_edits(p_field, "Under Clause 12.3 within thirty days."), p_field.segments[1], "Under Clause 12.3 within thirty days.")
     with pytest.raises(ToolExecutionError, match="TextField") as exc_info:
         _plan_paragraph_edits(p_field, "Under Clause 99.9 within ten days.")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
-    p_fn = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Price per unit", "Text"),
-            _FakeReplacePortion("10", "Footnote"),
-            _FakeReplacePortion(" (EUR)", "Text"),
-        ],
-    )
-    _assert_segment_edit(
-        _plan_paragraph_edits(p_fn, "Cost per unit10 (EUR)"),
-        p_fn.segments[0],
-        "Cost per unit10 (EUR)",
-    )
+    p_fn = _parse_paragraph(object(), [_FakeReplacePortion("Price per unit", "Text"), _FakeReplacePortion("10", "Footnote"), _FakeReplacePortion(" (EUR)", "Text")])
+    _assert_segment_edit(_plan_paragraph_edits(p_fn, "Cost per unit10 (EUR)"), p_fn.segments[0], "Cost per unit10 (EUR)")
     with pytest.raises(ToolExecutionError, match="Footnote") as exc_info:
         _plan_paragraph_edits(p_fn, "Cost per unit (EUR)")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # As-character frame: crossing refuses naming Frame.
-    p_frame = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("object ", "Text"),
-            _FakeReplacePortion("", "Frame"),
-            _FakeReplacePortion(" inline", "Text"),
-        ],
-    )
+    p_frame = _parse_paragraph(object(), [_FakeReplacePortion("object ", "Text"), _FakeReplacePortion("", "Frame"), _FakeReplacePortion(" inline", "Text")])
     with pytest.raises(ToolExecutionError, match="Frame") as exc_info:
         _plan_paragraph_edits(p_frame, "replaced")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # Clearing LineBreak reports "" from portion.getString() but "\n" in range.getString().
-    p_lb = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Top", "Text"),
-            _FakeReplacePortion("", "LineBreak"),
-            _FakeReplacePortion("Bottom", "Text"),
-        ],
-    )
+    p_lb = _parse_paragraph(object(), [_FakeReplacePortion("Top", "Text"), _FakeReplacePortion("", "LineBreak"), _FakeReplacePortion("Bottom", "Text")])
     assert p_lb.text == "Top\nBottom"
     _assert_segment_edit(_plan_paragraph_edits(p_lb, "Top\nLower"), p_lb.segments[1], "Top\nLower")
     with pytest.raises(ToolExecutionError, match="LineBreak") as exc_info:
@@ -449,14 +378,7 @@ def test_plan_paragraph_edits_aligns_across_objects_and_refuses_crossing():
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # Long shared prefix before a field barrier keeps planned offsets paragraph-relative.
-    p_long = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("x" * 3000, "Text"),
-            _FakeReplacePortion("12.3", "TextField"),
-            _FakeReplacePortion(" tail", "Text"),
-        ],
-    )
+    p_long = _parse_paragraph(object(), [_FakeReplacePortion("x" * 3000, "Text"), _FakeReplacePortion("12.3", "TextField"), _FakeReplacePortion(" tail", "Text")])
     long_plan = _plan_paragraph_edits(p_long, "x" * 3000 + "12.3 end")
     assert long_plan.ops[0].i1 >= p_long.barriers[0].end
     _assert_segment_edit(long_plan, p_long.segments[1], "x" * 3000 + "12.3 end")
@@ -470,13 +392,7 @@ def test_plan_paragraph_edits_splits_bookmarked_paragraph_ops():
     toc_bm.getName.return_value = "_Toc12345"
     parsed = _parse_paragraph(
         MagicMock(),
-        [
-            mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=True),
-            mock_portion("Text", "Section 1: "),
-            mock_portion("Text", "IMPORTANT"),
-            mock_portion("Text", " terms apply"),
-            mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=False),
-        ],
+        [mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=True), mock_portion("Text", "Section 1: "), mock_portion("Text", "IMPORTANT"), mock_portion("Text", " terms apply"), mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=False)],
         ends_at_para_end=True,
     )
     rewritten = "Section 1.1: IMPORTANT terms apply now"
@@ -497,13 +413,7 @@ def test_plan_paragraph_edits_splits_bookmarked_paragraph_ops():
     ref_bm.getName.return_value = "_Ref100"
     parsed_ref = _parse_paragraph(
         MagicMock(),
-        [
-            mock_portion("Text", "Section 1: "),
-            mock_portion("Bookmark", "", Bookmark=ref_bm, IsCollapsed=False, IsStart=True),
-            mock_portion("Text", "IMPORTANT"),
-            mock_portion("Bookmark", "", Bookmark=ref_bm, IsCollapsed=False, IsStart=False),
-            mock_portion("Text", " terms apply"),
-        ],
+        [mock_portion("Text", "Section 1: "), mock_portion("Bookmark", "", Bookmark=ref_bm, IsCollapsed=False, IsStart=True), mock_portion("Text", "IMPORTANT"), mock_portion("Bookmark", "", Bookmark=ref_bm, IsCollapsed=False, IsStart=False), mock_portion("Text", " terms apply")],
         ends_at_para_end=True,
     )
     ref_plan = _plan_paragraph_edits(parsed_ref, rewritten)
@@ -524,15 +434,7 @@ def test_plan_paragraph_edits_per_op_bookmark_hazard_on_deleted_word():
     # its own delete opcode would remove the mark, matching that deletion sent alone.
     point_bm = MagicMock()
     point_bm.getName.return_value = "_Hlk100"
-    parsed_point = _parse_paragraph(
-        MagicMock(),
-        [
-            mock_portion("Text", "The "),
-            mock_portion("Bookmark", "", Bookmark=point_bm, IsCollapsed=True, IsStart=True),
-            mock_portion("Text", "big dog runs"),
-        ],
-        ends_at_para_end=True,
-    )
+    parsed_point = _parse_paragraph(MagicMock(), [mock_portion("Text", "The "), mock_portion("Bookmark", "", Bookmark=point_bm, IsCollapsed=True, IsStart=True), mock_portion("Text", "big dog runs")], ends_at_para_end=True)
     with pytest.raises(ToolExecutionError, match="_Hlk100") as exc_info:
         _plan_paragraph_edits(parsed_point, "The dog runs fast")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
@@ -540,15 +442,7 @@ def test_plan_paragraph_edits_per_op_bookmark_hazard_on_deleted_word():
     # A whole-paragraph _Toc range bookmark keeps surviving text on the same rewrite and passes.
     toc_bm = MagicMock()
     toc_bm.getName.return_value = "_Toc200"
-    parsed_toc = _parse_paragraph(
-        MagicMock(),
-        [
-            mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=True),
-            mock_portion("Text", "The big dog runs"),
-            mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=False),
-        ],
-        ends_at_para_end=True,
-    )
+    parsed_toc = _parse_paragraph(MagicMock(), [mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=True), mock_portion("Text", "The big dog runs"), mock_portion("Bookmark", "", Bookmark=toc_bm, IsCollapsed=False, IsStart=False)], ends_at_para_end=True)
     plan = _plan_paragraph_edits(parsed_toc, "The dog runs fast")
     assert len(plan.ops) == 2
     reconstructed = plan.parsed.text
@@ -585,42 +479,12 @@ def test_pair_replace_block_uses_quick_ratio_above_char_cap(monkeypatch):
 @pytest.mark.parametrize(
     ("para_texts", "new_text", "expected"),
     [
-        pytest.param(
-            ["Title one", "The clause body says hello.", "Sub heading"],
-            "Title One\nThe clause body says goodbye.\nSub Heading",
-            ({0: "Title One", 1: "The clause body says goodbye.", 2: "Sub Heading"}, set(), {}),
-            id="all_three_edited",
-        ),
-        pytest.param(
-            ["Title one", "The clause body says hello.", "Sub heading"],
-            "Title one\nThe clause body says goodbye.\nSub heading",
-            ({1: "The clause body says goodbye."}, set(), {}),
-            id="only_middle_changed",
-        ),
-        pytest.param(
-            ["Scope", "This applies to X."],
-            "This applies to Y.",
-            ({1: "This applies to Y."}, {0}, {}),
-            id="dropped_heading_pairs_body",
-        ),
-        pytest.param(
-            ["First", "Second"],
-            "First\nNEW\nSecond",
-            ({}, set(), {1: ["NEW"]}),
-            id="inserted_line",
-        ),
-        pytest.param(
-            ["Acme Ltd\n1 Main St", "Body one."],
-            "Beta Ltd\n2 Oak Ave\nBody two.",
-            ({0: "Beta Ltd\n2 Oak Ave", 1: "Body two."}, set(), {}),
-            id="manual_break_same_count",
-        ),
-        pytest.param(
-            ["Acme Ltd\n1 Main St", "Body one."],
-            "Beta Ltd\nBody one.",
-            None,
-            id="manual_break_changed_count",
-        ),
+        pytest.param(["Title one", "The clause body says hello.", "Sub heading"], "Title One\nThe clause body says goodbye.\nSub Heading", ({0: "Title One", 1: "The clause body says goodbye.", 2: "Sub Heading"}, set(), {}), id="all_three_edited"),
+        pytest.param(["Title one", "The clause body says hello.", "Sub heading"], "Title one\nThe clause body says goodbye.\nSub heading", ({1: "The clause body says goodbye."}, set(), {}), id="only_middle_changed"),
+        pytest.param(["Scope", "This applies to X."], "This applies to Y.", ({1: "This applies to Y."}, {0}, {}), id="dropped_heading_pairs_body"),
+        pytest.param(["First", "Second"], "First\nNEW\nSecond", ({}, set(), {1: ["NEW"]}), id="inserted_line"),
+        pytest.param(["Acme Ltd\n1 Main St", "Body one."], "Beta Ltd\n2 Oak Ave\nBody two.", ({0: "Beta Ltd\n2 Oak Ave", 1: "Body two."}, set(), {}), id="manual_break_same_count"),
+        pytest.param(["Acme Ltd\n1 Main St", "Body one."], "Beta Ltd\nBody one.", None, id="manual_break_changed_count"),
     ],
 )
 def test_pair_paragraphs(para_texts, new_text, expected):
@@ -646,13 +510,11 @@ def test_replace_preserving_format_atomic_when_split_author_false_even_in_undo_c
     text = _FakeText()
     target = _FakeRange(text)
     with patch("plugin.writer.record_changes.is_recording_changes", return_value=True):
-        wrote = fmt.replace_preserving_format(
-            object(), target, "NEW TEXT", in_undo_context=True, split_author=False
-        )
+        wrote = fmt.replace_preserving_format(object(), target, "NEW TEXT", in_undo_context=True, split_author=False)
 
     assert wrote is True
     assert text.cursor.getString() == "NEW TEXT"  # single atomic replace, not the two-step
-    assert text.inserts == []                     # no delete-then-insert two-step at all
+    assert text.inserts == []  # no delete-then-insert two-step at all
 
 
 def test_replace_preserving_format_two_step_when_split_author_true_in_undo_context():
@@ -670,27 +532,18 @@ def test_replace_preserving_format_two_step_when_split_author_true_in_undo_conte
 
     text = _OkText()
     target = _FakeRange(text)
-    with patch("plugin.writer.record_changes.is_recording_changes", return_value=True), \
-         patch("plugin.writer.review_authors.deletion_author", lambda _doc, _doomed, **_kw: contextlib.nullcontext()):
+    with patch("plugin.writer.record_changes.is_recording_changes", return_value=True), patch("plugin.writer.review_authors.deletion_author", lambda _doc, _doomed, **_kw: contextlib.nullcontext()):
         fmt.replace_preserving_format(object(), target, "NEW TEXT", in_undo_context=True)
 
-    assert text.cursor.getString() == ""   # the deletion emptied the range (step 1)
-    assert text.inserts == ["NEW TEXT"]    # then the new text was inserted (step 2)
+    assert text.cursor.getString() == ""  # the deletion emptied the range (step 1)
+    assert text.inserts == ["NEW TEXT"]  # then the new text was inserted (step 2)
 
 
 def test_check_bookmark_edit_hazard_point_bookmark_and_clipped_range():
     from plugin.framework.errors import ToolExecutionError
     from plugin.writer import format_preserving_replace
 
-    parsed = format_preserving_replace._ParsedPara(
-        para=MagicMock(),
-        portions=[],
-        text="abcd",
-        segments=[],
-        barriers=[],
-        bookmarks=(format_preserving_replace._BookmarkSpan("bookmark 'BM' (Bookmark)", 2, 2),),
-        ends_at_para_end=False,
-    )
+    parsed = format_preserving_replace._ParsedPara(para=MagicMock(), portions=[], text="abcd", segments=[], barriers=[], bookmarks=(format_preserving_replace._BookmarkSpan("bookmark 'BM' (Bookmark)", 2, 2),), ends_at_para_end=False)
     for rep in ("X", "XY"):
         with pytest.raises(ToolExecutionError) as exc_info:
             format_preserving_replace._check_bookmark_edit_hazard(parsed, 0, 4, rep)
@@ -700,27 +553,12 @@ def test_check_bookmark_edit_hazard_point_bookmark_and_clipped_range():
 
     bm_obj = MagicMock()
     bm_obj.getName.return_value = "BM"
-    clipped_parsed = format_preserving_replace._parse_paragraph(
-        MagicMock(),
-        [
-            mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=True),
-            mock_portion("Text", "c"),
-        ],
-        ends_at_para_end=False,
-    )
+    clipped_parsed = format_preserving_replace._parse_paragraph(MagicMock(), [mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=True), mock_portion("Text", "c")], ends_at_para_end=False)
     assert len(clipped_parsed.bookmarks) == 1
     assert clipped_parsed.bookmarks[0].whole is False
     format_preserving_replace._check_bookmark_edit_hazard(clipped_parsed, 0, 1, "")
 
-    whole_parsed = format_preserving_replace._parse_paragraph(
-        MagicMock(),
-        [
-            mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=True),
-            mock_portion("Text", "cde"),
-            mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=False),
-        ],
-        ends_at_para_end=False,
-    )
+    whole_parsed = format_preserving_replace._parse_paragraph(MagicMock(), [mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=True), mock_portion("Text", "cde"), mock_portion("Bookmark", "", Bookmark=bm_obj, IsCollapsed=False, IsStart=False)], ends_at_para_end=False)
     with pytest.raises(ToolExecutionError) as exc_info:
         format_preserving_replace._check_bookmark_edit_hazard(whole_parsed, 0, 3, "")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
@@ -855,14 +693,7 @@ def test_plan_paragraph_edits_dooms_whole_note_number():
     from plugin.writer.format_preserving_replace import _parse_paragraph, _plan_paragraph_edits
 
     fn_portion = _FakeReplacePortion("10", "Footnote")
-    p_fn = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Price per unit", "Text"),
-            fn_portion,
-            _FakeReplacePortion(" (EUR)", "Text"),
-        ],
-    )
+    p_fn = _parse_paragraph(object(), [_FakeReplacePortion("Price per unit", "Text"), fn_portion, _FakeReplacePortion(" (EUR)", "Text")])
 
     doomed: list[object] = []
     plan = _plan_paragraph_edits(p_fn, "Price per unit (EUR)", doomed)
@@ -878,29 +709,13 @@ def test_plan_paragraph_edits_dooms_whole_note_number():
         assert partial_doomed == []
 
     # Another barrier in the paragraph still refuses even when doomed is provided.
-    p_field = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Under Clause ", "Text"),
-            _FakeReplacePortion("12.3", "TextField"),
-            _FakeReplacePortion(" within ten days.", "Text"),
-        ],
-    )
+    p_field = _parse_paragraph(object(), [_FakeReplacePortion("Under Clause ", "Text"), _FakeReplacePortion("12.3", "TextField"), _FakeReplacePortion(" within ten days.", "Text")])
     with pytest.raises(ToolExecutionError, match="TextField") as exc_info:
         _plan_paragraph_edits(p_field, "Under Clause 99.9 within ten days.", [])
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # A span covering both a Footnote and a TextField refuses naming the TextField.
-    p_both = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Alpha ", "Text"),
-            _FakeReplacePortion("1", "Footnote"),
-            _FakeReplacePortion(" ", "Text"),
-            _FakeReplacePortion("12.3", "TextField"),
-            _FakeReplacePortion(" omega.", "Text"),
-        ],
-    )
+    p_both = _parse_paragraph(object(), [_FakeReplacePortion("Alpha ", "Text"), _FakeReplacePortion("1", "Footnote"), _FakeReplacePortion(" ", "Text"), _FakeReplacePortion("12.3", "TextField"), _FakeReplacePortion(" omega.", "Text")])
     both_doomed: list[object] = []
     with pytest.raises(ToolExecutionError, match="TextField") as exc_info:
         _plan_paragraph_edits(p_both, "Alpha omega.", both_doomed)
@@ -926,31 +741,19 @@ def test_relabel_kept_notes_maps_renumbered_offsets():
     # Label length changes across two paragraphs splice cleanly from right to left.
     old_multi = "First1 item.\nSecond10 item and Third11 item."
     new_multi = "First item.\nSecond10 revised and Third11 item."
-    kept_multi = [
-        (old_multi.index("10"), "10", _FakeNote("9")),
-        (old_multi.index("11"), "11", _FakeNote("10")),
-    ]
-    assert (
-        _relabel_kept_notes(old_multi, new_multi, kept_multi)
-        == "First item.\nSecond9 revised and Third10 item."
-    )
+    kept_multi = [(old_multi.index("10"), "10", _FakeNote("9")), (old_multi.index("11"), "11", _FakeNote("10"))]
+    assert _relabel_kept_notes(old_multi, new_multi, kept_multi) == "First item.\nSecond9 revised and Third10 item."
 
     # Unchanged label or a note whose old span did not map returns new_text unchanged.
     assert _relabel_kept_notes(old, new, [(old.index("2"), "2", _FakeNote("2"))]) == new
-    assert _relabel_kept_notes(old, "Alpha clause and Beta clause.", [(old.index("2"), "2", _FakeNote("1"))]) == (
-        "Alpha clause and Beta clause."
-    )
+    assert _relabel_kept_notes(old, "Alpha clause and Beta clause.", [(old.index("2"), "2", _FakeNote("1"))]) == ("Alpha clause and Beta clause.")
 
 
 def test_parse_paragraph_counts_form_field_by_shown_or_range_width():
     """_parse_paragraph counts a TextFieldStartEnd glyph by default and as zero with field_glyphs=False."""
     from plugin.writer.format_preserving_replace import _parse_paragraph
 
-    portions = [
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    ]
+    portions = [_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text")]
 
     shown = _parse_paragraph(object(), portions)
     assert shown.text == "Deliver the ☐ Goods now."
@@ -968,15 +771,7 @@ def test_plan_paragraph_edits_zero_width_form_field():
     from plugin.framework.errors import ToolExecutionError
     from plugin.writer.format_preserving_replace import _parse_paragraph, _plan_paragraph_edits
 
-    parsed = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Deliver the ", "Text"),
-            _FakeReplacePortion("☐", "TextFieldStartEnd"),
-            _FakeReplacePortion(" Goods now.", "Text"),
-        ],
-        field_glyphs=False,
-    )
+    parsed = _parse_paragraph(object(), [_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text")], field_glyphs=False)
 
     plan_left = _plan_paragraph_edits(parsed, "Send the  Goods now.")
     assert plan_left.ops
@@ -992,24 +787,13 @@ def test_plan_paragraph_edits_zero_width_form_field():
         assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE", bad
 
     # A drop-down whose chosen entry is empty is zero-width on the default parse too, and writing at its offset refuses.
-    empty_dropdown = _parse_paragraph(
-        object(),
-        [
-            _FakeReplacePortion("Deliver the ", "Text"),
-            _FakeReplacePortion("", "TextFieldStartEnd"),
-            _FakeReplacePortion(" Goods now.", "Text"),
-        ],
-    )
+    empty_dropdown = _parse_paragraph(object(), [_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text")])
     with pytest.raises(ToolExecutionError) as exc_info:
         _plan_paragraph_edits(empty_dropdown, "Deliver the Yes Goods now.")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # A paragraph holding only a zero-width checkbox or drop-down refuses inserts instead of taking the empty-text shortcut.
-    field_only = _parse_paragraph(
-        object(),
-        [_FakeReplacePortion("☐", "TextFieldStartEnd")],
-        field_glyphs=False,
-    )
+    field_only = _parse_paragraph(object(), [_FakeReplacePortion("☐", "TextFieldStartEnd")], field_glyphs=False)
     with pytest.raises(ToolExecutionError) as exc_info:
         _plan_paragraph_edits(field_only, "X")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
@@ -1025,65 +809,31 @@ def _field_barriers(*portions: _FakeReplacePortion):
 def test_field_gap_texts_assigns_edits_to_the_gap_beside_each_field():
     from plugin.writer.format_preserving_replace import _field_gap_texts
 
-    joined, fields = _field_barriers(
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Yes", "Text"),
-    )
+    joined, fields = _field_barriers(_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes", "Text"))
     assert _field_gap_texts(joined, fields, "Answer: ☐ Yes") == ["Answer: ", " Yes"]
     assert _field_gap_texts(joined, fields, "☐X Yes") == ["", "X Yes"]
 
-    joined_mid, fields_mid = _field_barriers(
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    )
-    assert _field_gap_texts(joined_mid, fields_mid, "Send the ☐ Goods today.") == [
-        "Send the ",
-        " Goods today.",
-    ]
+    joined_mid, fields_mid = _field_barriers(_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text"))
+    assert _field_gap_texts(joined_mid, fields_mid, "Send the ☐ Goods today.") == ["Send the ", " Goods today."]
 
-    joined_two, fields_two = _field_barriers(
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Yes ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" No", "Text"),
-    )
+    joined_two, fields_two = _field_barriers(_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" No", "Text"))
     assert _field_gap_texts(joined_two, fields_two, "☐ Yes, ☐ No!") == ["", " Yes, ", " No!"]
 
-    joined_dd, fields_dd = _field_barriers(
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    )
-    assert _field_gap_texts(joined_dd, fields_dd, "Send the Yes Goods today.") == [
-        "Send the ",
-        " Goods today.",
-    ]
+    joined_dd, fields_dd = _field_barriers(_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text"))
+    assert _field_gap_texts(joined_dd, fields_dd, "Send the Yes Goods today.") == ["Send the ", " Goods today."]
 
 
 def test_field_gap_texts_returns_none_when_a_field_is_left_out_or_changed():
     from plugin.writer.format_preserving_replace import _field_gap_texts
 
-    joined_box, fields_box = _field_barriers(
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    )
+    joined_box, fields_box = _field_barriers(_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text"))
     assert _field_gap_texts(joined_box, fields_box, "Deliver the  Goods now.") is None
     assert _field_gap_texts(joined_box, fields_box, "Deliver the X Goods now.") is None
 
-    joined_dd, fields_dd = _field_barriers(
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    )
+    joined_dd, fields_dd = _field_barriers(_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text"))
     assert _field_gap_texts(joined_dd, fields_dd, "Deliver the No Goods now.") is None
 
-    joined_empty, fields_empty = _field_barriers(
-        _FakeReplacePortion("Deliver the ", "Text"),
-        _FakeReplacePortion("", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods now.", "Text"),
-    )
+    joined_empty, fields_empty = _field_barriers(_FakeReplacePortion("Deliver the ", "Text"), _FakeReplacePortion("", "TextFieldStartEnd"), _FakeReplacePortion(" Goods now.", "Text"))
     assert _field_gap_texts(joined_empty, fields_empty, "Deliver the Yes Goods now.") is None
 
 
@@ -1109,36 +859,11 @@ def test_field_gap_texts_refuses_ballot_box_when_fields_cannot_be_anchored():
     from plugin.writer.format_preserving_replace import _ObjectBarrier, _field_gap_texts
 
     cases = [
-        (
-            [
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" Yes ", "Text"),
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" No", "Text"),
-            ],
-            "☐ Yes, No",
-        ),
-        (
-            [_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello", "Text")],
-            "☑ Hello ☐",
-        ),
-        (
-            [
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" a ", "Text"),
-                _FakeReplacePortion("☒", "TextFieldStartEnd"),
-                _FakeReplacePortion(" b", "Text"),
-            ],
-            "☒ a ☐ b",
-        ),
-        (
-            [_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes\nNo", "Text")],
-            "Yes\n☐ No",
-        ),
-        (
-            [_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello", "Text")],
-            "Hello ☐ ☐",
-        ),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" No", "Text")], "☐ Yes, No"),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello", "Text")], "☑ Hello ☐"),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" a ", "Text"), _FakeReplacePortion("☒", "TextFieldStartEnd"), _FakeReplacePortion(" b", "Text")], "☒ a ☐ b"),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes\nNo", "Text")], "Yes\n☐ No"),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello", "Text")], "Hello ☐ ☐"),
     ]
     for portions, new_text in cases:
         joined, fields = _field_barriers(*portions)
@@ -1147,50 +872,20 @@ def test_field_gap_texts_refuses_ballot_box_when_fields_cannot_be_anchored():
         assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE", (joined, new_text)
 
     # When a non-checkbox field is hit while a checkbox is echoed, the refusal names the hit field.
-    mixed_fields = [
-        _ObjectBarrier("TextFieldStartEnd", "form field 'Check1'", object(), 0, 1),
-        _ObjectBarrier("TextFieldStartEnd", "form field 'Drop1'", object(), 8, 11),
-    ]
+    mixed_fields = [_ObjectBarrier("TextFieldStartEnd", "form field 'Check1'", object(), 0, 1), _ObjectBarrier("TextFieldStartEnd", "form field 'Drop1'", object(), 8, 11)]
     with pytest.raises(ToolExecutionError) as exc_info:
         _field_gap_texts("☐ Agree Yes", mixed_fields, "☐ Agree No")
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
     assert "Drop1" in str(exc_info.value)
 
-    joined_lit, fields_lit = _field_barriers(
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" x ☐", "Text"),
-    )
+    joined_lit, fields_lit = _field_barriers(_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" x ☐", "Text"))
     assert _field_gap_texts(joined_lit, fields_lit, " x ☐") is None
 
     none_cases = [
-        (
-            [
-                _FakeReplacePortion("Pick ", "Text"),
-                _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-                _FakeReplacePortion(" now", "Text"),
-            ],
-            "Yesterday Pick now",
-        ),
-        (
-            [
-                _FakeReplacePortion("Pick ", "Text"),
-                _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-                _FakeReplacePortion(" today", "Text"),
-            ],
-            "Pick todayYes",
-        ),
-        (
-            [_FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" Hello world", "Text")],
-            "Hello Yes world Yes",
-        ),
-        (
-            [
-                _FakeReplacePortion("Pick ", "Text"),
-                _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-                _FakeReplacePortion(" now.", "Text"),
-            ],
-            "Pick No now. Yes please",
-        ),
+        ([_FakeReplacePortion("Pick ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" now", "Text")], "Yesterday Pick now"),
+        ([_FakeReplacePortion("Pick ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" today", "Text")], "Pick todayYes"),
+        ([_FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" Hello world", "Text")], "Hello Yes world Yes"),
+        ([_FakeReplacePortion("Pick ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" now.", "Text")], "Pick No now. Yes please"),
     ]
     for portions, new_text in none_cases:
         joined, fields = _field_barriers(*portions)
@@ -1201,53 +896,12 @@ def test_field_gap_texts_anchors_fields_when_words_move_across_them():
     from plugin.writer.format_preserving_replace import _field_gap_texts
 
     cases = [
-        (
-            [_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello world", "Text")],
-            "Hello ☐ world",
-            ["Hello ", " world"],
-        ),
-        (
-            [
-                _FakeReplacePortion("Yes ", "Text"),
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" No", "Text"),
-            ],
-            "No ☐ Yes",
-            ["No ", " Yes"],
-        ),
-        (
-            [
-                _FakeReplacePortion("Deliver ", "Text"),
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" Goods", "Text"),
-            ],
-            "Goods ☐ Deliver",
-            ["Goods ", " Deliver"],
-        ),
-        (
-            [
-                _FakeReplacePortion("☐", "TextFieldStartEnd"),
-                _FakeReplacePortion(" a ", "Text"),
-                _FakeReplacePortion("☒", "TextFieldStartEnd"),
-                _FakeReplacePortion(" b", "Text"),
-            ],
-            "a ☐ b ☒",
-            ["a ", " b ", ""],
-        ),
-        (
-            [_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes\nNo", "Text")],
-            "Yes ☐\nNo",
-            ["Yes ", "\nNo"],
-        ),
-        (
-            [
-                _FakeReplacePortion("Pick ", "Text"),
-                _FakeReplacePortion("Yes", "TextFieldStartEnd"),
-                _FakeReplacePortion(" now", "Text"),
-            ],
-            "Yes Pick now",
-            ["", " Pick now"],
-        ),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Hello world", "Text")], "Hello ☐ world", ["Hello ", " world"]),
+        ([_FakeReplacePortion("Yes ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" No", "Text")], "No ☐ Yes", ["No ", " Yes"]),
+        ([_FakeReplacePortion("Deliver ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods", "Text")], "Goods ☐ Deliver", ["Goods ", " Deliver"]),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" a ", "Text"), _FakeReplacePortion("☒", "TextFieldStartEnd"), _FakeReplacePortion(" b", "Text")], "a ☐ b ☒", ["a ", " b ", ""]),
+        ([_FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Yes\nNo", "Text")], "Yes ☐\nNo", ["Yes ", "\nNo"]),
+        ([_FakeReplacePortion("Pick ", "Text"), _FakeReplacePortion("Yes", "TextFieldStartEnd"), _FakeReplacePortion(" now", "Text")], "Yes Pick now", ["", " Pick now"]),
     ]
     for portions, new_text, expected in cases:
         joined, fields = _field_barriers(*portions)
@@ -1258,54 +912,25 @@ def test_field_gap_texts_refuses_spans_crossing_both_ends_of_range_bookmark():
     from plugin.framework.errors import ToolExecutionError
     from plugin.writer.format_preserving_replace import _BookmarkSpan, _field_gap_texts
 
-    joined, fields = _field_barriers(
-        _FakeReplacePortion("abcdef ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" ghijkl", "Text"),
-    )
+    joined, fields = _field_barriers(_FakeReplacePortion("abcdef ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" ghijkl", "Text"))
     whole_bm = [_BookmarkSpan("bookmark BM", 3, 12)]
     with pytest.raises(ToolExecutionError) as exc_info:
         _field_gap_texts(joined, fields, "abXYef ☐ ghZWkl", bookmarks=whole_bm)
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
 
-    assert _field_gap_texts(joined, fields, "abXYef ☐ ghijkl", bookmarks=whole_bm) == [
-        "abXYef ",
-        " ghijkl",
-    ]
+    assert _field_gap_texts(joined, fields, "abXYef ☐ ghijkl", bookmarks=whole_bm) == ["abXYef ", " ghijkl"]
     partial_bm = [_BookmarkSpan("bookmark BM", 3, 12, whole=False)]
-    assert _field_gap_texts(joined, fields, "abXYef ☐ ghZWkl", bookmarks=partial_bm) == [
-        "abXYef ",
-        " ghZWkl",
-    ]
+    assert _field_gap_texts(joined, fields, "abXYef ☐ ghZWkl", bookmarks=partial_bm) == ["abXYef ", " ghZWkl"]
 
-    joined_move, fields_move = _field_barriers(
-        _FakeReplacePortion("Deliver ", "Text"),
-        _FakeReplacePortion("☐", "TextFieldStartEnd"),
-        _FakeReplacePortion(" Goods", "Text"),
-    )
+    joined_move, fields_move = _field_barriers(_FakeReplacePortion("Deliver ", "Text"), _FakeReplacePortion("☐", "TextFieldStartEnd"), _FakeReplacePortion(" Goods", "Text"))
     with pytest.raises(ToolExecutionError) as exc_info:
-        _field_gap_texts(
-            joined_move,
-            fields_move,
-            "Goods ☐ Deliver",
-            bookmarks=[_BookmarkSpan("bookmark BM", 5, 12)],
-        )
+        _field_gap_texts(joined_move, fields_move, "Goods ☐ Deliver", bookmarks=[_BookmarkSpan("bookmark BM", 5, 12)])
     assert exc_info.value.code == "OBJECT_IN_REPLACE_RANGE"
-    assert _field_gap_texts(
-        joined_move,
-        fields_move,
-        "Goods ☐ Deliver",
-        bookmarks=[_BookmarkSpan("bookmark BM", 0, 15)],
-    ) == ["Goods ", " Deliver"]
+    assert _field_gap_texts(joined_move, fields_move, "Goods ☐ Deliver", bookmarks=[_BookmarkSpan("bookmark BM", 0, 15)]) == ["Goods ", " Deliver"]
 
 
 def test_moves_run_formatting_compares_looks_per_segment():
-    from plugin.writer.format_preserving_replace import (
-        _RUN_LOOK_PROPS,
-        _ParsedPara,
-        _TextSegment,
-        _moves_run_formatting,
-    )
+    from plugin.writer.format_preserving_replace import _RUN_LOOK_PROPS, _ParsedPara, _TextSegment, _moves_run_formatting
 
     class _FakeRun:
         def __init__(self, look: tuple[object, ...]) -> None:
@@ -1337,12 +962,7 @@ def test_raise_if_struck_note_kept_ignores_form_field_glyphs(monkeypatch):
     from plugin.writer import format_preserving_replace as fmt
 
     for glyph, note_num in (("☐", "1"), ("Yes", "10")):
-        portions = [
-            _FakeReplacePortion("Agree ", "Text"),
-            _FakeReplacePortion(glyph, "TextFieldStartEnd"),
-            _FakeReplacePortion(" to terms", "Text"),
-            _FakeReplacePortion(note_num, "Footnote"),
-        ]
+        portions = [_FakeReplacePortion("Agree ", "Text"), _FakeReplacePortion(glyph, "TextFieldStartEnd"), _FakeReplacePortion(" to terms", "Text"), _FakeReplacePortion(note_num, "Footnote")]
         text = _FakeReplaceText()
         target = _FakeReplaceRange(text, f"Agree  to terms{note_num}", [_FakeReplacePara(portions)])
         monkeypatch.setattr(fmt, "note_labels_in", lambda _m, _r, n=note_num: [f"footnote {n}"])

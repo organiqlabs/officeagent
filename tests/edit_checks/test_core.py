@@ -43,10 +43,7 @@ class _FakeDoc:
         return self.um
 
 
-def _make_fake_app(
-    *,
-    saved_override: dict[str, list[str]] | None = None,
-) -> App[list[str], int]:
+def _make_fake_app(*, saved_override: dict[str, list[str]] | None = None) -> App[list[str], int]:
     def snap(doc: _FakeDoc) -> list[str]:
         return list(doc.lines)
 
@@ -66,27 +63,11 @@ def _make_fake_app(
             return [f"open={open_final!r} saved={final_saved!r}"]
         return []
 
-    return App(
-        doc_type="fake",
-        snapshot=snap,
-        differences=diffs,
-        save_snapshots=save_snaps,
-        save_differences=save_diffs,
-        undo_cleared=lambda res: bool(res.get("undo_cleared")),
-    )
+    return App(doc_type="fake", snapshot=snap, differences=diffs, save_snapshots=save_snaps, save_differences=save_diffs, undo_cleared=lambda res: bool(res.get("undo_cleared")))
 
 
 def _edit_line_action(index: int, new_value: str, *, allowed: int = 1) -> Action[list[str], int]:
-    return Action(
-        name=f"set_{index}_{new_value}",
-        tool="set_line",
-        area="lines",
-        make=lambda _view, _rng: Call(
-            args={"index": index, "value": new_value},
-            allowed=allowed,
-            landed=lambda _before, after: after[index] == new_value,
-        ),
-    )
+    return Action(name=f"set_{index}_{new_value}", tool="set_line", area="lines", make=lambda _view, _rng: Call(args={"index": index, "value": new_value}, allowed=allowed, landed=lambda _before, after: after[index] == new_value))
 
 
 def test_check_edits_clean_chain_and_none_action() -> None:
@@ -102,13 +83,7 @@ def test_check_edits_clean_chain_and_none_action() -> None:
 
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=fake_exec):
         assert check_edits(None, doc, app, [noop], seed=1) == []
-        failures = check_edits(
-            None,
-            doc,
-            app,
-            [noop, _edit_line_action(0, "A"), _edit_line_action(1, "B")],
-            seed=1,
-        )
+        failures = check_edits(None, doc, app, [noop, _edit_line_action(0, "A"), _edit_line_action(1, "B")], seed=1)
     assert failures == []
     assert doc.lines == ["a", "b"]
 
@@ -118,10 +93,7 @@ def test_check_edits_catches_landed_and_neighbours_and_save() -> None:
 
     # Landed fails when tool reports ok without applying the edit.
     doc1 = _FakeDoc(["a", "b"])
-    with patch(
-        "tests.edit_checks.core.TestingFactory.execute_tool",
-        side_effect=lambda d, *_a, **_k: (d.um.push("noop", d.lines), {"status": "ok"})[1],
-    ):
+    with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=lambda d, *_a, **_k: (d.um.push("noop", d.lines), {"status": "ok"})[1]):
         f1 = check_edits(None, doc1, _make_fake_app(), [_edit_line_action(0, "A")])
     assert [f.check for f in f1] == ["landed"]
 
@@ -147,9 +119,7 @@ def test_check_edits_catches_landed_and_neighbours_and_save() -> None:
 
     doc_opt_out = _FakeDoc(["a", "b"])
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=touch_both):
-        f_opt_out = check_edits(
-            None, doc_opt_out, app_bad_save, [_edit_line_action(0, "A", allowed=1)], check_save=False
-        )
+        f_opt_out = check_edits(None, doc_opt_out, app_bad_save, [_edit_line_action(0, "A", allowed=1)], check_save=False)
     assert [f.check for f in f_opt_out] == ["neighbours"]
 
     # Save fails when only the saved reload differs.
@@ -199,46 +169,27 @@ def test_check_edits_undo_step_counts_and_undo_cleared_reset() -> None:
         return {"status": "ok"}
 
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=clearing_then_normal):
-        failures_reset = check_edits(
-            None,
-            doc_reset,
-            app,
-            [_edit_line_action(0, "A"), _edit_line_action(1, "B")],
-        )
+        failures_reset = check_edits(None, doc_reset, app, [_edit_line_action(0, "A"), _edit_line_action(1, "B")])
     assert failures_reset == []
     assert doc_reset.lines == ["A", "b"]
 
 
 def test_check_edits_refused_validates_code_and_untouched_state() -> None:
     app = _make_fake_app()
-    refused_act = Action(
-        name="bad_call",
-        tool="set_line",
-        area="lines",
-        make=lambda _v, _r: Call(args={}, allowed=0, landed=lambda _b, _a: False, expect_refused=True),
-    )
+    refused_act = Action(name="bad_call", tool="set_line", area="lines", make=lambda _v, _r: Call(args={}, allowed=0, landed=lambda _b, _a: False, expect_refused=True))
 
     # Coded error leaving doc untouched passes when refusal is expected.
     doc_ok = _FakeDoc(["a", "b"])
-    with patch(
-        "tests.edit_checks.core.TestingFactory.execute_tool",
-        return_value={"status": "error", "code": "NOT_FOUND", "message": "missing"},
-    ):
+    with patch("tests.edit_checks.core.TestingFactory.execute_tool", return_value={"status": "error", "code": "NOT_FOUND", "message": "missing"}):
         assert check_edits(None, doc_ok, app, [refused_act]) == []
 
     # An expected refusal that unexpectedly returns ok fails landed.
-    with patch(
-        "tests.edit_checks.core.TestingFactory.execute_tool",
-        side_effect=lambda d, *_a, **_k: (d.um.push("noop", d.lines), {"status": "ok"})[1],
-    ):
+    with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=lambda d, *_a, **_k: (d.um.push("noop", d.lines), {"status": "ok"})[1]):
         f_ok_refused = check_edits(None, doc_ok, app, [refused_act])
     assert [f.check for f in f_ok_refused] == ["landed"]
 
     # An unexpected refusal on a normal edit fails landed with code and message, while still checking untouched doc.
-    with patch(
-        "tests.edit_checks.core.TestingFactory.execute_tool",
-        return_value={"status": "error", "code": "NEW_REFUSAL", "message": "blocked"},
-    ):
+    with patch("tests.edit_checks.core.TestingFactory.execute_tool", return_value={"status": "error", "code": "NEW_REFUSAL", "message": "blocked"}):
         f_unexpected = check_edits(None, doc_ok, app, [_edit_line_action(0, "A")])
     assert [f.check for f in f_unexpected] == ["landed"]
     assert "NEW_REFUSAL" in f_unexpected[0].details and "blocked" in f_unexpected[0].details
@@ -255,10 +206,7 @@ def test_check_edits_refused_validates_code_and_untouched_state() -> None:
     assert [f.check for f in f_unexp_dirty] == ["refused", "landed"]
 
     # Uncoded TOOL_EXECUTION_ERROR fails refused.
-    with patch(
-        "tests.edit_checks.core.TestingFactory.execute_tool",
-        return_value={"status": "error", "code": "TOOL_EXECUTION_ERROR", "message": "boom"},
-    ):
+    with patch("tests.edit_checks.core.TestingFactory.execute_tool", return_value={"status": "error", "code": "TOOL_EXECUTION_ERROR", "message": "boom"}):
         f_code = check_edits(None, doc_ok, app, [refused_act])
     assert [f.check for f in f_code] == ["refused"]
 
@@ -278,14 +226,7 @@ def test_check_edits_undo_allowed_and_classify_known_failures() -> None:
     doc = _FakeDoc(["a", "b"])
     # Simulate an undo that restores content while leaving one allowed view-only slot changed.
     base_app = _make_fake_app()
-    app = App(
-        doc_type=base_app.doc_type,
-        snapshot=base_app.snapshot,
-        differences=base_app.differences,
-        save_snapshots=base_app.save_snapshots,
-        save_differences=base_app.save_differences,
-        undo_allowed=1,
-    )
+    app = App(doc_type=base_app.doc_type, snapshot=base_app.snapshot, differences=base_app.differences, save_snapshots=base_app.save_snapshots, save_differences=base_app.save_differences, undo_allowed=1)
 
     def edit_with_view_drift_on_undo(d: _FakeDoc, _ctx: Any, _name: str, args: dict[str, Any], **_k: Any) -> dict[str, Any]:
         d.um.push("edit", ["a", "VIEW_DRIFT"])
@@ -314,25 +255,13 @@ def test_run_with_fault_injects_normal_and_save_only_faults() -> None:
         return {"status": "ok"}
 
     doc1 = _FakeDoc(["a", "b"])
-    normal_fault: PlantedFault[list[str], int] = PlantedFault(
-        "stray_neighbour",
-        frozenset({"neighbours"}),
-        _edit_line_action(0, "A"),
-        lambda d: d.lines.__setitem__(1, "CORRUPT"),
-    )
+    normal_fault: PlantedFault[list[str], int] = PlantedFault("stray_neighbour", frozenset({"neighbours"}), _edit_line_action(0, "A"), lambda d: d.lines.__setitem__(1, "CORRUPT"))
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=clean_exec):
         f1 = run_with_fault(None, doc1, app, normal_fault, seed=0)
     assert [f.check for f in f1] == ["neighbours"]
 
     doc2 = _FakeDoc(["a", "b"])
-    save_fault: PlantedFault[list[str], int] = PlantedFault(
-        "save_drift",
-        frozenset({"save"}),
-        _edit_line_action(0, "A"),
-        lambda d: d.lines.__setitem__(1, "SAVED_ONLY"),
-        on_save_only=True,
-        restore=lambda d: d.lines.__setitem__(1, "b"),
-    )
+    save_fault: PlantedFault[list[str], int] = PlantedFault("save_drift", frozenset({"save"}), _edit_line_action(0, "A"), lambda d: d.lines.__setitem__(1, "SAVED_ONLY"), on_save_only=True, restore=lambda d: d.lines.__setitem__(1, "b"))
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=clean_exec):
         f2 = run_with_fault(None, doc2, app, save_fault, seed=0)
     assert [f.check for f in f2] == ["save"]
@@ -350,15 +279,7 @@ def test_check_edits_skipped_prepare_view_initial_snapshot_and_make_error() -> N
         return list(d.lines)
 
     base = _make_fake_app()
-    app = App(
-        doc_type=base.doc_type,
-        snapshot=counting_snap,
-        differences=base.differences,
-        save_snapshots=base.save_snapshots,
-        save_differences=base.save_differences,
-        undo_cleared=base.undo_cleared,
-        prepare_view=lambda _ctx, _doc, snap: [*snap, "view-marker"],
-    )
+    app = App(doc_type=base.doc_type, snapshot=counting_snap, differences=base.differences, save_snapshots=base.save_snapshots, save_differences=base.save_differences, undo_cleared=base.undo_cleared, prepare_view=lambda _ctx, _doc, snap: [*snap, "view-marker"])
 
     def make_needs_view(view: list[str], _rng: Any) -> Call[list[str], int] | None:
         seen_tags.append(view[-1])
@@ -379,15 +300,7 @@ def test_check_edits_skipped_prepare_view_initial_snapshot_and_make_error() -> N
 
     skipped: list[str] = []
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=fake_exec):
-        failures = check_edits(
-            None,
-            doc,
-            app,
-            [edit, noop, broken],
-            initial_snapshot=["a", "b"],
-            check_save=False,
-            skipped=skipped,
-        )
+        failures = check_edits(None, doc, app, [edit, noop, broken], initial_snapshot=["a", "b"], check_save=False, skipped=skipped)
     assert len(failures) == 1
     assert failures[0].check == "landed"
     assert failures[0].action == "broken_make"

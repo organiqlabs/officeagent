@@ -6,10 +6,7 @@
 
 from types import SimpleNamespace
 
-from plugin.chatbot.slash_undo_formula import (
-    build_slash_formula_prompt,
-    insert_slash_formula_on_main,
-)
+from plugin.chatbot.slash_undo_formula import build_slash_formula_prompt, insert_slash_formula_on_main
 from plugin.doc import agent_undo as au
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory
@@ -29,13 +26,7 @@ def test_slash_formula_accepts_excel_commas_on_calc(ctx):
         cc.select(cell)
         _prompt, target, _cell = build_slash_formula_prompt(doc, "sum column A")
         assert target == "B2"
-        insert_slash_formula_on_main(
-            host,
-            model=doc,
-            cell=cell,
-            target_addr="B2",
-            chunks=["=SUM(A2,A3)"],
-        )
+        insert_slash_formula_on_main(host, model=doc, cell=cell, target_addr="B2", chunks=["=SUM(A2,A3)"])
         assert int(cell.getError()) == 0
         assert cell.getValue() == 3.0
         assert cell.getFormula() == "=SUM(A2;A3)"
@@ -53,13 +44,7 @@ def test_slash_formula_insert_then_undo_on_calc(ctx):
         cc = doc.getCurrentController()
         cell = sheet.getCellByPosition(1, 1)
         cc.select(cell)
-        insert_slash_formula_on_main(
-            host,
-            model=doc,
-            cell=cell,
-            target_addr="B2",
-            chunks=["=SUM(A2;A3)"],
-        )
+        insert_slash_formula_on_main(host, model=doc, cell=cell, target_addr="B2", chunks=["=SUM(A2;A3)"])
         assert str(cell.getFormula() or "").startswith("=SUM")
         msg = au.undo_last_agent_edit(doc)
         assert "1 steps" in msg

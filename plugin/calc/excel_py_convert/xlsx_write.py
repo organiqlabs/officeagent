@@ -15,35 +15,11 @@ from xml.etree import ElementTree as ET  # nosemgrep: use-defused-xml  # local .
 import zipfile
 
 from plugin.calc.excel_py_convert.models import find_sheet_ci
-from plugin.calc.excel_py_convert.ooxml_util import (
-    CALC_CHAIN_REL_TYPE_SUFFIX,
-    CONTENT_TYPES_NS,
-    PACKAGE_REL_NS,
-    PYTHON_SCRIPT_REL_TYPE,
-    SSML_NS,
-    find_child,
-    local_name,
-    parse_and_extract_namespaces,
-    rewrite_zip,
-    serialize_xml_preserving_namespaces,
-    workbook_sheets,
-    xml_namespace_lock,
-)
+from plugin.calc.excel_py_convert.ooxml_util import CALC_CHAIN_REL_TYPE_SUFFIX, CONTENT_TYPES_NS, PACKAGE_REL_NS, PYTHON_SCRIPT_REL_TYPE, SSML_NS, find_child, local_name, parse_and_extract_namespaces, rewrite_zip, serialize_xml_preserving_namespaces, workbook_sheets, xml_namespace_lock
 from plugin.calc.address_utils import canonical, index_to_column
-from plugin.calc.excel_py_convert.parse_excel_ooxml import (
-    row_col_1based,
-    shared_formula_map,
-    a1_span_bounds,
-    expand_shared,
-    is_xlws_py,
-    iter_formula_cells,
-)
+from plugin.calc.excel_py_convert.parse_excel_ooxml import row_col_1based, shared_formula_map, a1_span_bounds, expand_shared, is_xlws_py, iter_formula_cells
 from plugin.calc.formula_fill import adjust_a1_formula
-from plugin.calc.excel_py_convert.to_excel import (
-    assign_script_bank,
-    deps_for_xlws_export,
-    xlws_py_formula,
-)
+from plugin.calc.excel_py_convert.to_excel import assign_script_bank, deps_for_xlws_export, xlws_py_formula
 from plugin.calc.python.formula_edit import PyFormula
 
 if TYPE_CHECKING:
@@ -98,23 +74,14 @@ def _unshare_groups_touching(ws_root: ET.Element, sheet_title: str, write_addrs:
                         raise ValueError(f"Shared formula group si={si} in {sheet_title!r} has no master body")
                 text = expand_shared(master_info, a1, shift_other=_shift_a1_formula)
                 if text is None:
-                    reason = (
-                        f"shifter refused {master_info[0]!r}"
-                        if is_xlws_py(master_info[0])
-                        else "out-of-bounds shift produced #REF!"
-                    )
+                    reason = f"shifter refused {master_info[0]!r}" if is_xlws_py(master_info[0]) else "out-of-bounds shift produced #REF!"
                     raise ValueError(f"Cannot unshare formula for {sheet_title}!{a1} in si={si}: {reason}")
                 formula_el.text = text.lstrip("=")
             for key in ("si", "t", "ref"):
                 formula_el.attrib.pop(key, None)
 
 
-def _patch_content_types(
-    data: bytes,
-    *,
-    strip_python: bool = False,
-    ensure_python_scripts: bool = False,
-) -> bytes:
+def _patch_content_types(data: bytes, *, strip_python: bool = False, ensure_python_scripts: bool = False) -> bytes:
     """Remove the calcChain Override and optionally toggle the Python parts."""
     try:
         root, ns_map = parse_and_extract_namespaces(data)
@@ -125,10 +92,7 @@ def _patch_content_types(
         if local_name(child.tag) != "Override":
             continue
         part_name = (child.attrib.get("PartName") or "").lstrip("/")
-        if part_name == "xl/calcChain.xml" or (
-            strip_python
-            and (part_name == "xl/pythonScripts.xml" or part_name.startswith("xl/pythonScripts/"))
-        ):
+        if part_name == "xl/calcChain.xml" or (strip_python and (part_name == "xl/pythonScripts.xml" or part_name.startswith("xl/pythonScripts/"))):
             root.remove(child)
             changed = True
     existing = {(c.attrib.get("PartName") or "") for c in root if local_name(c.tag) == "Override"}
@@ -171,11 +135,7 @@ def _strip_rels_python(data: bytes) -> bytes:
     for child in list(root):
         if local_name(child.tag) == "Relationship":
             rel_type = child.attrib.get("Type", "")
-            if (
-                _is_python_script_rel(child)
-                or rel_type.endswith(CALC_CHAIN_REL_TYPE_SUFFIX)
-                or _target_basename(child) == "calcChain.xml"
-            ):
+            if _is_python_script_rel(child) or rel_type.endswith(CALC_CHAIN_REL_TYPE_SUFFIX) or _target_basename(child) == "calcChain.xml":
                 root.remove(child)
                 changed = True
     if not changed:
@@ -327,13 +287,7 @@ def _insert_before(parent: ET.Element, el: ET.Element, names: tuple[str, ...]) -
     parent.insert(insert_idx, el)
 
 
-def _set_cell_xlws_formula(
-    a1: str,
-    formula: str,
-    array_ref: str = "",
-    *,
-    index: _WorksheetCellIndex,
-) -> None:
+def _set_cell_xlws_formula(a1: str, formula: str, array_ref: str = "", *, index: _WorksheetCellIndex) -> None:
     """Set formula on cell, clearing stale si, ca, v, is, and t attributes."""
     cell = index.ensure_cell(a1)
     # Drop cached value / type so Excel recalculates from the formula.
@@ -380,17 +334,7 @@ def _clear_spill_xml(anchor: str, array_ref: str, index: _WorksheetCellIndex) ->
             c.attrib.pop("t", None)
 
 
-_WORKBOOK_AFTER_CALC_PR = (
-    "oleSize",
-    "customWorkbookViews",
-    "pivotCaches",
-    "smartTagPr",
-    "smartTagTypes",
-    "webPublishing",
-    "fileRecoverPr",
-    "webPublishObjects",
-    "extLst",
-)
+_WORKBOOK_AFTER_CALC_PR = ("oleSize", "customWorkbookViews", "pivotCaches", "smartTagPr", "smartTagTypes", "webPublishing", "fileRecoverPr", "webPublishObjects", "extLst")
 
 
 def _ensure_workbook_full_calc_on_load(wb: ET.Element) -> None:
@@ -403,11 +347,7 @@ def _ensure_workbook_full_calc_on_load(wb: ET.Element) -> None:
     _insert_before(wb, calc_pr, _WORKBOOK_AFTER_CALC_PR)
 
 
-def _link_python_scripts(
-    wb: ET.Element,
-    wb_ns: dict[str, str],
-    rels_xml: bytes,
-) -> tuple[bytes, bytes]:
+def _link_python_scripts(wb: ET.Element, wb_ns: dict[str, str], rels_xml: bytes) -> tuple[bytes, bytes]:
     """Set fullCalcOnLoad, drop the calcChain relationship and make sure the pythonScripts relationship exists; return (workbook.xml, workbook.xml.rels) bytes."""
     _ensure_workbook_full_calc_on_load(wb)
 
@@ -423,15 +363,7 @@ def _link_python_scripts(
     has_py_rel = any(local_name(r.tag) == "Relationship" and _is_python_script_rel(r) for r in rels)
     if not has_py_rel:
         next_rid = f"rId{_next_rid_num(rels)}"
-        ET.SubElement(
-            rels,
-            _xml_tag(PACKAGE_REL_NS, "Relationship"),
-            attrib={
-                "Id": next_rid,
-                "Type": PYTHON_SCRIPT_REL_TYPE,
-                "Target": "pythonScripts.xml",
-            },
-        )
+        ET.SubElement(rels, _xml_tag(PACKAGE_REL_NS, "Relationship"), attrib={"Id": next_rid, "Type": PYTHON_SCRIPT_REL_TYPE, "Target": "pythonScripts.xml"})
 
     wb_bytes = serialize_xml_preserving_namespaces(wb, wb_ns)
     rels_bytes = serialize_xml_preserving_namespaces(rels, rels_ns)
@@ -465,11 +397,7 @@ def python_scripts_xml(scripts: Sequence[str]) -> bytes:
     return "".join(chunks).encode("utf-8")
 
 
-def _unwritten_xlws_cells(
-    zin: zipfile.ZipFile,
-    sheets: Sequence[SheetInfo],
-    write_set: set[tuple[str, str]],
-) -> list[str]:
+def _unwritten_xlws_cells(zin: zipfile.ZipFile, sheets: Sequence[SheetInfo], write_set: set[tuple[str, str]]) -> list[str]:
     """Return ``Sheet!A1`` strings for ``_xlws.PY`` cells in *zin* absent from *write_set*."""
     unwritten_cells: list[str] = []
     for sh in sheets:
@@ -509,14 +437,7 @@ def _dag_cell_formula(cell: ConvertedCell) -> tuple[str, str]:
     return formula, ""
 
 
-def _patch_cells(
-    zin: zipfile.ZipFile,
-    by_part: dict[str, list[ConvertedCell]],
-    formula_for: Callable[[ConvertedCell], tuple[str, str]],
-    errors: list[str],
-    *,
-    unshare_raises: bool,
-) -> dict[str, tuple[ET.Element, dict[str, str]]]:
+def _patch_cells(zin: zipfile.ZipFile, by_part: dict[str, list[ConvertedCell]], formula_for: Callable[[ConvertedCell], tuple[str, str]], errors: list[str], *, unshare_raises: bool) -> dict[str, tuple[ET.Element, dict[str, str]]]:
     """Patch worksheet XML roots for all converted cells, returning ``part -> (root, ns_map)``."""
     patched: dict[str, tuple[ET.Element, dict[str, str]]] = {}
     for part, cells in by_part.items():
@@ -553,17 +474,9 @@ def _patch_cells(
     return patched
 
 
-def _write_package(
-    source_xlsx: Path,
-    out_path: Path,
-    *,
-    parts: dict[str, bytes],
-    patched: dict[str, tuple[ET.Element, dict[str, str]]],
-    drop: Callable[[str], bool],
-    content_types: Callable[[bytes], bytes],
-    strip_python_rels: bool,
-) -> None:
+def _write_package(source_xlsx: Path, out_path: Path, *, parts: dict[str, bytes], patched: dict[str, tuple[ET.Element, dict[str, str]]], drop: Callable[[str], bool], content_types: Callable[[bytes], bytes], strip_python_rels: bool) -> None:
     """Rewrite *source_xlsx* to *out_path*, applying drops, replacements, lazy XML serialization, and appended parts."""
+
     def _transform(zin: zipfile.ZipFile, zout: zipfile.ZipFile) -> None:
         # Callers must never list a dropped name in `parts`. Because nothing in `parts`
         # is dropped, tracking written names is equivalent to checking whether the source
@@ -638,17 +551,10 @@ def write_excel_python_xlsx(source_xlsx: str | Path, report: ConversionReport, o
             by_part.setdefault(part, []).append(cell)
 
         # 1. Scan worksheet formulas for _xlws.PY not in report's write set
-        report_write_set: set[tuple[str, str]] = {
-            (c.sheet.lower(), canonical(c.cell))
-            for c in report.cells
-            if c.converted and c.script_index >= 0
-        }
+        report_write_set: set[tuple[str, str]] = {(c.sheet.lower(), canonical(c.cell)) for c in report.cells if c.converted and c.script_index >= 0}
         unwritten_cells = _unwritten_xlws_cells(zin, sheets, report_write_set)
         if unwritten_cells:
-            raise ValueError(
-                "Found _xlws.PY cells not in conversion report write set:\n"
-                + "\n".join(sorted(unwritten_cells))
-            )
+            raise ValueError("Found _xlws.PY cells not in conversion report write set:\n" + "\n".join(sorted(unwritten_cells)))
 
         wb_root, wb_ns = parse_and_extract_namespaces(zin.read("xl/workbook.xml"))
 
@@ -665,11 +571,7 @@ def write_excel_python_xlsx(source_xlsx: str | Path, report: ConversionReport, o
     _write_package(
         source_xlsx,
         out_path,
-        parts={
-            "xl/pythonScripts.xml": scripts_bytes,
-            "xl/workbook.xml": wb_xml,
-            "xl/_rels/workbook.xml.rels": rels_xml,
-        },
+        parts={"xl/pythonScripts.xml": scripts_bytes, "xl/workbook.xml": wb_xml, "xl/_rels/workbook.xml.rels": rels_xml},
         patched=patched,
         drop=lambda name: name == "xl/calcChain.xml",
         content_types=lambda data: _patch_content_types(data, ensure_python_scripts=True),
@@ -677,11 +579,7 @@ def write_excel_python_xlsx(source_xlsx: str | Path, report: ConversionReport, o
     )
 
 
-def write_dag_formulas_xlsx(
-    source_xlsx: str | Path,
-    report: ConversionReport,
-    out_path: str | Path,
-) -> None:
+def write_dag_formulas_xlsx(source_xlsx: str | Path, report: ConversionReport, out_path: str | Path) -> None:
     """Copy *source_xlsx* and replace successfully converted PY cells with DAG formulas.
 
     - Writes each script inline as ``=PY("…", ranges)``; code over 1,022 UTF-16 units becomes joined literals (``PyFormula.compose``).
@@ -721,12 +619,4 @@ def write_dag_formulas_xlsx(
 
     drop_exact = {"xl/calcChain.xml", "xl/pythonScripts.xml"}
 
-    _write_package(
-        source_xlsx,
-        out_path,
-        parts={"xl/workbook.xml": wb_bytes},
-        patched=patched,
-        drop=lambda name: name in drop_exact or name.startswith("xl/pythonScripts/"),
-        content_types=lambda data: _patch_content_types(data, strip_python=True),
-        strip_python_rels=True,
-    )
+    _write_package(source_xlsx, out_path, parts={"xl/workbook.xml": wb_bytes}, patched=patched, drop=lambda name: name in drop_exact or name.startswith("xl/pythonScripts/"), content_types=lambda data: _patch_content_types(data, strip_python=True), strip_python_rels=True)

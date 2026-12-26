@@ -12,6 +12,7 @@ Usage:
   .venv/bin/python scripts/eval_2_calc_primary_oracle.py path/to/final_workbook.ods
   .venv/bin/python scripts/eval_2_headed.py --task calc-primary-model --score path/to/final_workbook.ods
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,15 +22,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from eval_2_ods_oracle import (
-    Cell,
-    _count_scored_husks,
-    _is_anon_db_sheet,
-    _norm_sheet,
-    _row_is_empty,
-    cell_is_husk,
-    read_workbook,
-)
+from eval_2_ods_oracle import Cell, _count_scored_husks, _is_anon_db_sheet, _norm_sheet, _row_is_empty, cell_is_husk, read_workbook
 
 RAW_SHEET = "Raw Data"
 MIN_SCHEDULE_SHEETS = 5
@@ -133,11 +126,7 @@ def _pinned_relative_columns(rows: list[list[Cell]]) -> int:
     width = max((len(row) for row in rows), default=0)
     pinned = 0
     for col in range(width):
-        formulas = [
-            row[col].formula.strip()
-            for row in rows
-            if col < len(row) and row[col].formula.strip()
-        ]
+        formulas = [row[col].formula.strip() for row in rows if col < len(row) and row[col].formula.strip()]
         if len(formulas) < PIN_REPEAT:
             continue
         first = formulas[0]
@@ -168,26 +157,15 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
     failures: list[str] = []
     visible = _visible_sheets(sheets)
     names = list(visible)
-    schedule = {
-        name: rows for name, rows in visible.items() if not _is_raw_sheet(name)
-    }
-    populated = {
-        name: rows for name, rows in schedule.items() if _data_rows(rows)
-    }
+    schedule = {name: rows for name, rows in visible.items() if not _is_raw_sheet(name)}
+    populated = {name: rows for name, rows in schedule.items() if _data_rows(rows)}
     if len(populated) < MIN_SCHEDULE_SHEETS:
-        failures.append(
-            f"populated schedule sheets={len(populated)} < {MIN_SCHEDULE_SHEETS} "
-            "(empty sheet_create is not the model)"
-        )
+        failures.append(f"populated schedule sheets={len(populated)} < {MIN_SCHEDULE_SHEETS} (empty sheet_create is not the model)")
 
     joined = _workbook_text(visible)
-    missing_themes = [
-        label for label, pattern in _THEME_RES if not pattern.search(joined)
-    ]
+    missing_themes = [label for label, pattern in _THEME_RES if not pattern.search(joined)]
     if missing_themes:
-        failures.append(
-            "missing component theme(s): " + ", ".join(missing_themes)
-        )
+        failures.append("missing component theme(s): " + ", ".join(missing_themes))
 
     formula_cells = 0
     pinned_columns = 0
@@ -200,24 +178,15 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
             failures.append("ARPU formula uses Orders without Revenue Units")
 
     if formula_cells < MIN_FORMULAS:
-        failures.append(
-            f"formula cells={formula_cells} < {MIN_FORMULAS} "
-            "(hardcoded / empty schedule)"
-        )
+        failures.append(f"formula cells={formula_cells} < {MIN_FORMULAS} (hardcoded / empty schedule)")
     if pinned_columns:
-        failures.append(
-            f"pinned relative formula in {pinned_columns} column(s)"
-        )
+        failures.append(f"pinned relative formula in {pinned_columns} column(s)")
 
-    missing_factors = [
-        label for label, pattern in _FACTOR_RES if not pattern.search(joined)
-    ]
+    missing_factors = [label for label, pattern in _FACTOR_RES if not pattern.search(joined)]
     if missing_factors:
         failures.append("missing factor token(s): " + ", ".join(missing_factors))
 
-    missing_lines = [
-        label for label, pattern in _LINE_RES if not pattern.search(joined)
-    ]
+    missing_lines = [label for label, pattern in _LINE_RES if not pattern.search(joined)]
     if missing_lines:
         failures.append("missing model line(s): " + ", ".join(missing_lines))
 
@@ -230,38 +199,18 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
 
     missing_branches = [name for name in BRANCH_NAMES if name not in joined]
     if len(missing_branches) > 2:
-        failures.append(
-            f"ranking/model missing branches: {', '.join(missing_branches)}"
-        )
+        failures.append(f"ranking/model missing branches: {', '.join(missing_branches)}")
     # Soft: the prompt's "Regions A through G", or labeled Region A…G.
     if not re.search(r"regions?\s*a\s*(?:through|–|-|to)\s*g", joined, re.I):
-        found = [
-            letter
-            for letter in REGION_LETTERS
-            if re.search(rf"region\s*{letter}\b", joined, re.I)
-        ]
+        found = [letter for letter in REGION_LETTERS if re.search(rf"region\s*{letter}\b", joined, re.I)]
         if len(found) < 7:
-            failures.append(
-                "missing Regions A–G "
-                f"(found {', '.join(found) or 'none'})"
-            )
+            failures.append(f"missing Regions A–G (found {', '.join(found) or 'none'})")
 
     husk_cells, scored_cells = _count_scored_husks(schedule_rows)
     if scored_cells and husk_cells * 2 >= scored_cells:
-        failures.append(
-            f"husk-dominated schedules ({husk_cells}/{scored_cells} scored cells)"
-        )
+        failures.append(f"husk-dominated schedules ({husk_cells}/{scored_cells} scored cells)")
 
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        sheet_names=names,
-        schedule_sheets=len(populated),
-        formula_cells=formula_cells,
-        husk_cells=husk_cells,
-        scored_cells=scored_cells,
-        pinned_columns=pinned_columns,
-    )
+    return OracleResult(passed=not failures, failures=failures, sheet_names=names, schedule_sheets=len(populated), formula_cells=formula_cells, husk_cells=husk_cells, scored_cells=scored_cells, pinned_columns=pinned_columns)
 
 
 def score_workbook(path: Path | str) -> OracleResult:
@@ -277,14 +226,7 @@ def score_workbook(path: Path | str) -> OracleResult:
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        f"  sheets: {', '.join(result.sheet_names) or '(none)'}",
-        f"  schedule_sheets: {result.schedule_sheets}",
-        f"  formulas: {result.formula_cells}",
-        f"  pinned_columns: {result.pinned_columns}",
-        f"  husks: {result.husk_cells}/{result.scored_cells} scored cells",
-    ]
+    lines = [status, f"  sheets: {', '.join(result.sheet_names) or '(none)'}", f"  schedule_sheets: {result.schedule_sheets}", f"  formulas: {result.formula_cells}", f"  pinned_columns: {result.pinned_columns}", f"  husks: {result.husk_cells}/{result.scored_cells} scored cells"]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)

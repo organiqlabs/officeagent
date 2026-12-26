@@ -40,11 +40,7 @@ from plugin.framework.ipc import (
 )
 
 
-def _patch_ipc_clock(
-    monkeypatch: pytest.MonkeyPatch,
-    monotonic: Callable[[], float],
-    sleep: Callable[[float], object] | None = None,
-) -> list[float]:
+def _patch_ipc_clock(monkeypatch: pytest.MonkeyPatch, monotonic: Callable[[], float], sleep: Callable[[float], object] | None = None) -> list[float]:
     """Swap the module-level time name in ipc to keep clock fakes private to ipc.
 
     ipc reaches the clock through its own module-level time name, so swapping
@@ -60,14 +56,7 @@ def _patch_ipc_clock(
     return slept
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"status": "ok", "result": [1, 2, 3]},
-        {"status": "ok", "buffer": b"\x00\x01split"},
-    ],
-    ids=["list", "bytes"],
-)
+@pytest.mark.parametrize("payload", [{"status": "ok", "result": [1, 2, 3]}, {"status": "ok", "buffer": b"\x00\x01split"}], ids=["list", "bytes"])
 def test_pickle_frame_roundtrip(payload):
     buf = io.BytesIO()
     write_pickle_frame(buf, payload)
@@ -146,25 +135,9 @@ def test_truncated_pickle_frame_returns_none():
 @pytest.mark.parametrize(
     ("action", "pattern"),
     [
-        (
-            lambda: read_frame_payload(
-                io.BytesIO(pack_pickle_frame({"text": "x" * 100})),
-                max_payload_bytes=8,
-                frame_label="test frame",
-            ),
-            "Invalid test frame size",
-        ),
-        (
-            lambda: read_pickle_frame(
-                io.BytesIO(struct.pack("!I", DEFAULT_MAX_PAYLOAD_BYTES + 1) + b"x"),
-                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-            ),
-            "Invalid IPC frame size",
-        ),
-        (
-            lambda: pack_pickle_frame({"text": "x" * (DEFAULT_MAX_PAYLOAD_BYTES + 10)}),
-            "maximum payload",
-        ),
+        (lambda: read_frame_payload(io.BytesIO(pack_pickle_frame({"text": "x" * 100})), max_payload_bytes=8, frame_label="test frame"), "Invalid test frame size"),
+        (lambda: read_pickle_frame(io.BytesIO(struct.pack("!I", DEFAULT_MAX_PAYLOAD_BYTES + 1) + b"x"), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES), "Invalid IPC frame size"),
+        (lambda: pack_pickle_frame({"text": "x" * (DEFAULT_MAX_PAYLOAD_BYTES + 10)}), "maximum payload"),
     ],
     ids=["read_frame_payload_limit", "read_pickle_frame_default_cap", "pack_pickle_frame_default_cap"],
 )
@@ -176,10 +149,7 @@ def test_pickle_frame_size_caps(action, pattern):
 def test_text_error_prefix_is_invalid_frame_with_header_repr():
     """Garbage length prefix keeps stdout_rest= on IpcFrameError."""
     with pytest.raises(IpcFrameError, match=r"header=b'Erro'.*stdout_rest=b'r: boom\\n'"):
-        read_pickle_frame(
-            io.BytesIO(b"Error: boom\n"),
-            max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-        )
+        read_pickle_frame(io.BytesIO(b"Error: boom\n"), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
 
 
 def test_unread_pipe_bytes_skips_set_blocking_on_win32(monkeypatch):
@@ -344,16 +314,11 @@ def test_json_line_roundtrip():
     assert read_json_line(buf) == {"status": "ready"}
 
 
-@pytest.mark.parametrize(
-    "match, value",
-    [
-        pytest.param("Invalid JSON line", "{not-json}\n", id="test_invalid_json_line_raises"),
-        pytest.param("must contain an object", "[1, 2]\n", id="test_json_line_non_object_raises"),
-    ],
-)
+@pytest.mark.parametrize("match, value", [pytest.param("Invalid JSON line", "{not-json}\n", id="test_invalid_json_line_raises"), pytest.param("must contain an object", "[1, 2]\n", id="test_json_line_non_object_raises")])
 def test_invalid_json_line_raises(match, value):
     with pytest.raises(ValueError, match=match):
         read_json_line(io.StringIO(value))
+
 
 def test_pickle_frame_timeout_on_pipe():
     read_fd, write_fd = os.pipe()
@@ -427,10 +392,7 @@ def test_read_frame_payload_pipe_eof_mid_header_raises_truncated_fast():
             os.close(write_fd)
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="Windows joins a blocking write thread; closing an in-process pipe while blocked in CRT write crashes",
-)
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows joins a blocking write thread; closing an in-process pipe while blocked in CRT write crashes")
 def test_pickle_frame_write_timeout_on_unread_pipe():
     """A reader that stops consuming stdin must not block the writer past the deadline."""
     read_fd, write_fd = os.pipe()
@@ -484,12 +446,7 @@ def test_pickle_frame_write_aborts_when_child_exits_and_pipe_is_full():
         with os.fdopen(write_fd, "wb", buffering=0) as writer:
             started = time.monotonic()
             with pytest.raises(BrokenPipeError, match="child exited"):
-                write_packed_frame_with_timeout(
-                    writer,
-                    pack_pickle_frame({"blob": b"y" * 65536}),
-                    2.0,
-                    is_alive=lambda: False,
-                )
+                write_packed_frame_with_timeout(writer, pack_pickle_frame({"blob": b"y" * 65536}), 2.0, is_alive=lambda: False)
             assert time.monotonic() - started < 1.5
     finally:
         os.close(read_fd)
@@ -525,9 +482,7 @@ def test_win32_read_raising_cancel_keeps_reading(monkeypatch):
                 raise err
             return False
 
-    data = ipc.read_frame_payload(
-        stream, 10.0, cmd="frame", cancel=_RaisingCancel()
-    )
+    data = ipc.read_frame_payload(stream, 10.0, cmd="frame", cancel=_RaisingCancel())
     assert data == b"abcd"
     assert seen
 
@@ -622,12 +577,7 @@ def test_win32_read_drains_queued_bytes_when_child_already_dead(monkeypatch):
     header = struct.pack("!I", 4)
     stream.read.side_effect = [header, b"abcd"]
 
-    res = ipc.read_frame_payload(
-        stream,
-        100.0,
-        cmd="IPC frame",
-        is_alive=lambda: False,
-    )
+    res = ipc.read_frame_payload(stream, 100.0, cmd="IPC frame", is_alive=lambda: False)
     assert res == b"abcd"
     assert slept == []
 
@@ -899,12 +849,7 @@ def test_exchange_tool_call_user_stopped_is_not_a_normal_error(monkeypatch):
     def _read(stream, **kwargs):
         message = written["message"]
         assert isinstance(message, dict)
-        return {
-            "status": "error",
-            "id": message["id"],
-            "code": "USER_STOPPED",
-            "message": "Stopped by user.",
-        }
+        return {"status": "error", "id": message["id"], "code": "USER_STOPPED", "message": "Stopped by user."}
 
     monkeypatch.setattr(ipc, "write_pickle_frame", _write)
     monkeypatch.setattr(ipc, "read_pickle_frame", _read)
@@ -958,11 +903,7 @@ def test_exchange_tool_call_rejects_mismatched_id(monkeypatch):
 
     drained: list[object] = []
     monkeypatch.setattr(ipc, "write_pickle_frame", lambda *args, **kwargs: None)
-    monkeypatch.setattr(
-        ipc,
-        "read_pickle_frame",
-        lambda *args, **kwargs: {"status": "ok", "id": "other", "result": {"n": 1}},
-    )
+    monkeypatch.setattr(ipc, "read_pickle_frame", lambda *args, **kwargs: {"status": "ok", "id": "other", "result": {"n": 1}})
     monkeypatch.setattr(ipc, "_drain_queued_pipe_bytes", lambda stream, **kwargs: drained.append(stream))
     with pytest.raises(RuntimeError, match="does not match"):
         ipc.exchange_tool_call("get_named_python_script", {})
@@ -1000,19 +941,7 @@ def test_drain_queued_pipe_bytes_returns_when_idle():
         stream.close()
 
 
-@pytest.mark.parametrize(
-    "platform",
-    [
-        pytest.param(
-            "posix",
-            marks=pytest.mark.skipif(
-                sys.platform == "win32",
-                reason="the mismatch drain needs non-blocking pipe reads (POSIX)",
-            ),
-        ),
-        "win32",
-    ],
-)
+@pytest.mark.parametrize("platform", [pytest.param("posix", marks=pytest.mark.skipif(sys.platform == "win32", reason="the mismatch drain needs non-blocking pipe reads (POSIX)")), "win32"])
 def test_exchange_tool_call_drains_buffered_tail_after_id_mismatch(monkeypatch, platform):
     """A foreign frame plus bytes already in the stdin buffer must not desync the next call.
 
@@ -1048,11 +977,7 @@ def test_exchange_tool_call_drains_buffered_tail_after_id_mismatch(monkeypatch, 
         if ipc.sys.platform != "win32":
             monkeypatch.setattr(ipc.sys, "platform", "win32")
 
-    os.write(
-        in_w,
-        pack_pickle_frame({"status": "ok", "id": "stale", "result": {"n": 0}})
-        + pack_pickle_frame({"status": "ok", "id": "tail", "result": {"n": 9}}),
-    )
+    os.write(in_w, pack_pickle_frame({"status": "ok", "id": "stale", "result": {"n": 0}}) + pack_pickle_frame({"status": "ok", "id": "tail", "result": {"n": 9}}))
     worker: threading.Thread | None = None
     try:
         with pytest.raises(RuntimeError, match="does not match"):
@@ -1072,12 +997,7 @@ def test_exchange_tool_call_drains_buffered_tail_after_id_mismatch(monkeypatch, 
         second_req = read_pickle_frame(stdout_reader, 2.0, require_dict=True)
         assert isinstance(first_req, dict) and isinstance(second_req, dict)
         assert first_req.get("id") != second_req.get("id")
-        os.write(
-            in_w,
-            pack_pickle_frame(
-                {"status": "ok", "id": second_req["id"], "result": {"n": 1}}
-            ),
-        )
+        os.write(in_w, pack_pickle_frame({"status": "ok", "id": second_req["id"], "result": {"n": 1}}))
         worker.join(2.0)
         assert holder.get("error") is None
         assert holder.get("result") == {"n": 1}
@@ -1213,21 +1133,16 @@ def test_roundtrip_ndarray_complex_containers():
     assert isinstance(res2, np.ndarray)
     assert np.array_equal(res2, obj2)
 
-    obj4 = np.arange(12.).reshape(3, 4)[:, ::2]
+    obj4 = np.arange(12.0).reshape(3, 4)[:, ::2]
     res4 = unpack_pickle_frame(pickle.dumps(obj4, protocol=5))
     assert isinstance(res4, np.ndarray)
     assert np.array_equal(res4, obj4)
 
     assert unpack_pickle_frame(pickle.dumps(obj3, protocol=5)) == obj3
 
+
 @pytest.mark.parametrize(
-    "payload",
-    [
-        pytest.param(b"\x80\x02cnumpy\nndarray\nK\x02\x85\x85\x81.", id="newobj"),
-        pytest.param(b"\x80\x02cnumpy\nndarray\nK\x02\x85\x85}\x92.", id="newobj_ex"),
-        pytest.param(b"(cnumpy\nndarray\n(I2\nto.", id="obj"),
-        pytest.param(b"((I2\ntinumpy\nndarray\n.", id="inst"),
-    ],
+    "payload", [pytest.param(b"\x80\x02cnumpy\nndarray\nK\x02\x85\x85\x81.", id="newobj"), pytest.param(b"\x80\x02cnumpy\nndarray\nK\x02\x85\x85}\x92.", id="newobj_ex"), pytest.param(b"(cnumpy\nndarray\n(I2\nto.", id="obj"), pytest.param(b"((I2\ntinumpy\nndarray\n.", id="inst")]
 )
 def test_unpack_rejects_ndarray_constructor_opcodes(payload: bytes):
     """NEWOBJ, NEWOBJ_EX, OBJ, and INST call ndarray without going through REDUCE.
@@ -1280,14 +1195,8 @@ def test_unpack_rejects_huge_numpy_reconstruct():
 def test_unpack_rejects_huge_numpy_reconstruct_inst_and_obj():
     """INST and OBJ calling _reconstruct allocate past the frame cap."""
     n = DEFAULT_MAX_PAYLOAD_BYTES + 1
-    inst = (
-        b"(cnumpy\nndarray\n(I" + str(n).encode() + b"\ntS'u1'\n"
-        b"inumpy._core.multiarray\n_reconstruct\n."
-    )
-    obj = (
-        b"(cnumpy._core.multiarray\n_reconstruct\n"
-        b"cnumpy\nndarray\n(I" + str(n).encode() + b"\ntS'u1'\no."
-    )
+    inst = b"(cnumpy\nndarray\n(I" + str(n).encode() + b"\ntS'u1'\ninumpy._core.multiarray\n_reconstruct\n."
+    obj = b"(cnumpy._core.multiarray\n_reconstruct\ncnumpy\nndarray\n(I" + str(n).encode() + b"\ntS'u1'\no."
     with pytest.raises(ValueError, match="reconstruct allocates"):
         unpack_pickle_frame(inst)
     with pytest.raises(ValueError, match="reconstruct allocates"):
@@ -1316,16 +1225,7 @@ def test_unpack_bytearray8_rejects_oversized_allocation():
     assert unpack_pickle_frame(pickle.dumps(large_ba, protocol=5)) == large_ba
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        b"\x80\x05J\x01",
-        b"\x80\x05M\x01",
-        b"\x80\x05G\x01\x02\x03",
-        b"\x80\x05\x95\x01",
-        b"\x80\x02J\x01",
-    ],
-)
+@pytest.mark.parametrize("payload", [b"\x80\x05J\x01", b"\x80\x05M\x01", b"\x80\x05G\x01\x02\x03", b"\x80\x05\x95\x01", b"\x80\x02J\x01"])
 def test_unpack_struct_error_mapped_to_value_error(payload):
     """Truncated headers raising struct.error are mapped to ValueError."""
     with pytest.raises(ValueError, match="unpack requires a buffer"):
@@ -1333,14 +1233,7 @@ def test_unpack_struct_error_mapped_to_value_error(payload):
 
 
 @pytest.mark.parametrize(
-    ("shape", "dtype_spec"),
-    [
-        ((1,), "V" + str(DEFAULT_MAX_PAYLOAD_BYTES + 1)),
-        ((1,), b"V" + str(DEFAULT_MAX_PAYLOAD_BYTES + 1).encode()),
-        ((1,), ("u1", (DEFAULT_MAX_PAYLOAD_BYTES + 1,))),
-        ((DEFAULT_MAX_PAYLOAD_BYTES // 8 + 1,), "f8"),
-        ((DEFAULT_MAX_PAYLOAD_BYTES // 4 + 1,), "U"),
-    ],
+    ("shape", "dtype_spec"), [((1,), "V" + str(DEFAULT_MAX_PAYLOAD_BYTES + 1)), ((1,), b"V" + str(DEFAULT_MAX_PAYLOAD_BYTES + 1).encode()), ((1,), ("u1", (DEFAULT_MAX_PAYLOAD_BYTES + 1,))), ((DEFAULT_MAX_PAYLOAD_BYTES // 8 + 1,), "f8"), ((DEFAULT_MAX_PAYLOAD_BYTES // 4 + 1,), "U")]
 )
 def test_unpack_rejects_numpy_reconstruct_specs_exceeding_cap(shape, dtype_spec):
     import numpy as np
@@ -1355,13 +1248,7 @@ def test_unpack_rejects_numpy_reconstruct_specs_exceeding_cap(shape, dtype_spec)
         unpack_pickle_frame(payload)
 
 
-@pytest.mark.parametrize(
-    ("shape", "dtype_spec", "expected_nbytes"),
-    [
-        ((4,), "f8", 32),
-        ((3,), b"b", 3),
-    ],
-)
+@pytest.mark.parametrize(("shape", "dtype_spec", "expected_nbytes"), [((4,), "f8", 32), ((3,), b"b", 3)])
 def test_unpack_allows_numpy_reconstruct_under_cap(shape, dtype_spec, expected_nbytes):
     import numpy as np
     from numpy._core.multiarray import _reconstruct
@@ -1385,6 +1272,7 @@ def test_numpy_arbitrary_submodule_import_fails():
     payload = pickle.dumps(BadNumpy(), protocol=5)
     with pytest.raises(ValueError, match="is not allowed"):
         unpack_pickle_frame(payload)
+
 
 def test_read_pickle_frame_win32_is_alive_honored(monkeypatch):
     from plugin.framework import ipc
@@ -1412,8 +1300,6 @@ def test_read_pickle_frame_win32_is_alive_honored(monkeypatch):
     assert ipc.read_pickle_frame(stream, 10.0, is_alive=lambda: False, unpacker=lambda _payload: {"ok": 1}) is None
     stream.read.assert_not_called()
     assert slept == []
-
-
 
 
 def test_get_child_ipc_stream_prefers_claim_over_replaced_stdout(monkeypatch):
@@ -1460,18 +1346,14 @@ print("Stray library debug print to stdout")
 sys.stdout.flush()
 write_json_line(ipc_stream, {"status": "ok", "value": 42})
 """
-    proc = subprocess.Popen(
-        [sys.executable, "-c", code],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=False,
-    )
+    proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
     stdout, stderr = proc.communicate(timeout=5.0)
     assert proc.returncode == 0
     assert b"Stray library debug print to stdout" in stderr
     assert b"Stray library debug print to stdout" not in stdout
 
     import json
+
     line = stdout.decode("utf-8").strip()
     data = json.loads(line)
     assert data == {"status": "ok", "value": 42}
@@ -1730,23 +1612,9 @@ class TestReadFramePayloadWithTimeoutNoFd:
 def test_host_pickle_leaf_types():
     import datetime
     import decimal
-    from plugin.framework.ipc import (
-        HOST_PICKLE_LEAF_TYPES,
-        PICKLE_PROTOCOL,
-        _SafeUnpickler,
-    )
+    from plugin.framework.ipc import HOST_PICKLE_LEAF_TYPES, PICKLE_PROTOCOL, _SafeUnpickler
 
-    sample_values = [
-        None,
-        True,
-        False,
-        42,
-        3.14,
-        "hello",
-        b"bytes",
-        bytearray(b"bytearray"),
-        1 + 2j,
-    ]
+    sample_values = [None, True, False, 42, 3.14, "hello", b"bytes", bytearray(b"bytearray"), 1 + 2j]
     for val in sample_values:
         assert isinstance(val, HOST_PICKLE_LEAF_TYPES)
         frame = pickle.dumps(val, protocol=PICKLE_PROTOCOL)

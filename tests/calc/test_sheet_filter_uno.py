@@ -30,24 +30,10 @@ def test_calc_sheet_filter_apply_get_clear(ctx, doc):
     # G40:I43 → header row index 39; data rows Alice/Bob/Carol at 40–42.
     data_i0, data_i1 = 40, 42
 
-    res_write = _execute_calc_tool(doc, ctx, "write_range", {
-        "range": ["G40:I43"],
-        "values": [
-            ["Name", "Region", "Score"],
-            ["Alice", "East", "10"],
-            ["Bob", "West", "20"],
-            ["Carol", "East", "30"],
-        ],
-    })
+    res_write = _execute_calc_tool(doc, ctx, "write_range", {"range": ["G40:I43"], "values": [["Name", "Region", "Score"], ["Alice", "East", "10"], ["Bob", "West", "20"], ["Carol", "East", "30"]]})
     assert res_write.get("status") == "ok", f"write_range failed: {res_write}"
 
-    res_apply = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {
-        "range": ["G40:I43"],
-        "has_header": True,
-        "criteria": [
-            {"field": 1, "operator": "CONTAINS", "value": "East"},
-        ],
-    })
+    res_apply = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {"range": ["G40:I43"], "has_header": True, "criteria": [{"field": 1, "operator": "CONTAINS", "value": "East"}]})
     assert res_apply.get("status") == "ok", f"sheet_apply_filter failed: {res_apply}"
 
     res_get = _execute_calc_tool(doc, ctx, "sheet_get_filter", {"range": ["G40:I43"]})
@@ -57,20 +43,7 @@ def test_calc_sheet_filter_apply_get_clear(ctx, doc):
     assert crit[0].get("operator") == "CONTAINS", crit[0]
     assert crit[0].get("field") == 1, crit[0]
 
-    res_apply_or = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {
-        "range": ["G40:I43"],
-        "has_header": True,
-        "criteria": [
-            {"field": 1, "operator": "CONTAINS", "value": "East"},
-            {
-                "field": 2,
-                "operator": "GREATER",
-                "value": "15",
-                "is_numeric": True,
-                "connection": "OR",
-            },
-        ],
-    })
+    res_apply_or = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {"range": ["G40:I43"], "has_header": True, "criteria": [{"field": 1, "operator": "CONTAINS", "value": "East"}, {"field": 2, "operator": "GREATER", "value": "15", "is_numeric": True, "connection": "OR"}]})
     assert res_apply_or.get("status") == "ok", f"sheet_apply_filter OR chain failed: {res_apply_or}"
 
     assert _visible_row_count(data_i0, data_i1) == 3, "OR: East or Score>15 should show all three data rows"
@@ -82,19 +55,7 @@ def test_calc_sheet_filter_apply_get_clear(ctx, doc):
     assert crit_or[1].get("operator") == "GREATER", crit_or[1]
     assert crit_or[1].get("connection") == "OR", crit_or[1]
 
-    res_apply_and = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {
-        "range": ["G40:I43"],
-        "has_header": True,
-        "criteria": [
-            {"field": 1, "operator": "CONTAINS", "value": "East"},
-            {
-                "field": 2,
-                "operator": "GREATER",
-                "value": "15",
-                "is_numeric": True,
-            },
-        ],
-    })
+    res_apply_and = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {"range": ["G40:I43"], "has_header": True, "criteria": [{"field": 1, "operator": "CONTAINS", "value": "East"}, {"field": 2, "operator": "GREATER", "value": "15", "is_numeric": True}]})
     assert res_apply_and.get("status") == "ok", f"sheet_apply_filter AND chain failed: {res_apply_and}"
     assert _visible_row_count(data_i0, data_i1) == 1, "AND: only Carol matches East and Score>15"
 
@@ -105,16 +66,11 @@ def test_calc_sheet_filter_apply_get_clear(ctx, doc):
     assert res_get2.get("status") == "ok", f"sheet_get_filter after clear failed: {res_get2}"
     assert res_get2.get("count", -1) == 0, res_get2
 
+
 @native_test
 @with_native_doc("calc")
 def test_calc_sheet_filter_invalid_range(ctx, doc):
-    res_apply = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {
-        "range": [],
-        "has_header": True,
-        "criteria": [
-            {"field": 1, "operator": "CONTAINS", "value": "East"},
-        ],
-    })
+    res_apply = _execute_calc_tool(doc, ctx, "sheet_apply_filter", {"range": [], "has_header": True, "criteria": [{"field": 1, "operator": "CONTAINS", "value": "East"}]})
     assert res_apply.get("status") == "error", f"Expected error for empty range in sheet_apply_filter, got {res_apply}"
     assert "Pass exactly one range." in res_apply.get("message", "")
 

@@ -9,24 +9,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    build_heading_tree,
-    get_selection_text,
-    get_string_without_tracked_deletions,
-    iter_elements,
-    iter_heading_nodes,
-    selected_text_range,
-    visible_range_text,
-)
+from plugin.doc.text_helpers import TrackedDeletions, build_heading_tree, get_selection_text, get_string_without_tracked_deletions, iter_elements, iter_heading_nodes, selected_text_range, visible_range_text
 from plugin.framework.config import get_config
 from plugin.framework.doc_type import is_writer
 from plugin.framework.errors import ToolExecutionError, reraise_if_disposed
-from plugin.scripting.text_analytics import (
-    text_analytics_payload_error,
-    text_analytics_report_html,
-    text_analytics_result_payload,
-)
+from plugin.scripting.text_analytics import text_analytics_payload_error, text_analytics_report_html, text_analytics_result_payload
 from plugin.writer.html_import import run_writer_mutation_with_optional_review
 from plugin.writer.html_insert import insert_content_at_position
 
@@ -35,12 +22,7 @@ log = logging.getLogger(__name__)
 _PREAMBLE_TITLE = "Introduction / preamble"
 
 
-def resolve_text_analytics_document_inputs(
-    doc: Any,
-    helper: str | None,
-    *,
-    scope: str = "whole",
-) -> tuple[str | list[str], dict[str, Any]]:
+def resolve_text_analytics_document_inputs(doc: Any, helper: str | None, *, scope: str = "whole") -> tuple[str | list[str], dict[str, Any]]:
     """Resolve Writer document text and RPC context for a text analytics helper.
 
     When *helper* is ``"sentiment"``, also populates ``context["model"]`` from
@@ -88,6 +70,7 @@ def _get_writer_sections(doc: Any) -> list[str]:
     Uses heading tree + paragraph walk for topic modeling "by section".
     Falls back to single full-text element when headings are absent.
     """
+
     def _fallback() -> list[str]:
         full = _get_writer_text(doc)
         return [full] if full.strip() else []
@@ -185,11 +168,7 @@ def insert_text_analytics_result_into_doc(ctx: Any, doc: Any, result: dict[str, 
         raise ToolExecutionError("Text analytics insert requires a Writer document.", code="TEXT_ANALYTICS_ERROR")
 
     if result.get("status") != "ok":
-        raise ToolExecutionError(
-            str(result.get("message") or "Text analytics failed."),
-            code="TEXT_ANALYTICS_ERROR",
-            details={"result": result},
-        )
+        raise ToolExecutionError(str(result.get("message") or "Text analytics failed."), code="TEXT_ANALYTICS_ERROR", details={"result": result})
 
     html = text_analytics_report_html(result)
     if not html:
@@ -211,9 +190,5 @@ def insert_text_analytics_result_into_doc(ctx: Any, doc: Any, result: dict[str, 
     except Exception:
         log.debug("text analytics: could not move caret to selection end", exc_info=True)
 
-    run_writer_mutation_with_optional_review(
-        doc,
-        ctx,
-        lambda: insert_content_at_position(doc, ctx, html, "selection"),
-    )
+    run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_content_at_position(doc, ctx, html, "selection"))
     return 1

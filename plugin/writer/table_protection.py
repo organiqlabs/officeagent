@@ -7,6 +7,7 @@
 ``edit_lock`` covers protected, linked, hidden and index sections (through ``section_lock``)
 and protected table cells, including host cells of nested tables.
 """
+
 from typing import TYPE_CHECKING, Any
 
 from plugin.framework.errors import ToolExecutionError
@@ -39,15 +40,7 @@ def _protected_with_hosts(doc: Any, table: Any, names: list[str], nesting: dict[
     return cells
 
 
-def edit_lock(
-    doc: Any,
-    text_range: Any,
-    *,
-    cells: "Sequence[str]" = (),
-    table: Any = None,
-    replacing: bool = False,
-    check_enclosed_formatted_sections: bool = False,
-) -> EditLock | None:
+def edit_lock(doc: Any, text_range: Any, *, cells: "Sequence[str]" = (), table: Any = None, replacing: bool = False, check_enclosed_formatted_sections: bool = False) -> EditLock | None:
     """The one protection guard. None when editing at *text_range* changes no protected content.
 
     UNO writes and ``mergeRange`` (``SwDoc::MergeTable``, ``sw/source/core/docnode/ndtbl.cxx``,
@@ -61,14 +54,7 @@ def edit_lock(
     and ``cell.getText().createTextCursorByRange(cell.getStart())`` returns ``None`` in UNO when
     a cell starts with a nested table.
     """
-    if doc.getTextSections().hasElements() is True and (
-        lock := section_lock(
-            doc,
-            text_range,
-            replacing=replacing,
-            check_enclosed_formatted_sections=check_enclosed_formatted_sections,
-        )
-    ) is not None:
+    if doc.getTextSections().hasElements() is True and (lock := section_lock(doc, text_range, replacing=replacing, check_enclosed_formatted_sections=check_enclosed_formatted_sections)) is not None:
         return lock
     if table is None:
         cursor = text_range.getText().createTextCursorByRange(text_range.getStart())
@@ -85,12 +71,7 @@ def edit_lock(
         return None
     own_set = set(names)
     subject = ", ".join(f"{c} of table '{name}'" if c in own_set else c for c in protected)
-    return EditLock(
-        "CELLS_PROTECTED",
-        subject,
-        f"Protected cell(s) {subject} block this edit; nothing was changed. "
-        "Ask the user to unprotect them first (Table > Unprotect Cells); do not change protected cells.",
-    )
+    return EditLock("CELLS_PROTECTED", subject, f"Protected cell(s) {subject} block this edit; nothing was changed. Ask the user to unprotect them first (Table > Unprotect Cells); do not change protected cells.")
 
 
 def raise_if_protected_cells(model: Any) -> None:
@@ -114,7 +95,6 @@ def raise_if_protected_cells(model: Any) -> None:
             "Document has protected table cell(s) (%s) and target='full_document' would delete them; "
             "nothing was changed. Edit the text outside them with target='search' "
             "(old_content, or anchors that do not span a protected cell). "
-            "Only if the user wants them replaced, ask the user to unprotect the cells first (Table > Unprotect Cells)."
-            % ", ".join(protected),
+            "Only if the user wants them replaced, ask the user to unprotect the cells first (Table > Unprotect Cells)." % ", ".join(protected),
             code="CELLS_PROTECTED",
         )

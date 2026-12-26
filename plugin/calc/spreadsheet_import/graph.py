@@ -29,11 +29,7 @@ def find_circular_groups(graph: dict[str, list[str]]) -> list[list[str]]:
     A cell that merely depends on a cycle is a singleton SCC with no
     self-edge, so it is omitted and still converts.
     """
-    return [
-        group
-        for group in _strongly_connected_groups(graph)
-        if len(group) > 1 or group[0] in graph[group[0]]
-    ]
+    return [group for group in _strongly_connected_groups(graph) if len(group) > 1 or group[0] in graph[group[0]]]
 
 
 def _strongly_connected_groups(graph: dict[str, list[str]]) -> list[list[str]]:

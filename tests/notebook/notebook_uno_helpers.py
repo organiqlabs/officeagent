@@ -63,11 +63,7 @@ def anchor_paragraph_string(doc, shape_name: str) -> str:
 def output_text_for_cell(doc, cell) -> str:
     """Return the rendered output text between *cell*'s bookmark and the next cell boundary."""
     from plugin.notebook.layout import STYLE_NOTEBOOK_IN
-    from plugin.notebook.notebook_runner import (
-        _cursor_after_bookmark,
-        _is_next_cell_boundary,
-        _paragraph_string,
-    )
+    from plugin.notebook.notebook_runner import _cursor_after_bookmark, _is_next_cell_boundary, _paragraph_string
     from plugin.notebook.writer_importer import resolve_para_style
 
     start = _cursor_after_bookmark(doc, cell.output_start_bookmark)

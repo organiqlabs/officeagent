@@ -12,12 +12,7 @@ from hypothesis import strategies as st
 import pytest
 
 from plugin.framework.deal_shim import DEAL_MAX_SOURCE
-from plugin.writer.word_diff_split import (
-    SplitResult,
-    SubEdit,
-    split_change,
-    tokenize,
-)
+from plugin.writer.word_diff_split import SplitResult, SubEdit, split_change, tokenize
 from tests.harness.vhs_budget import vhs_max_examples
 
 
@@ -25,7 +20,7 @@ def apply_sub_edits(old: str, sub_edits: list[SubEdit]) -> str:
     out = []
     cursor = 0
     for e in sub_edits:
-        out.append(old[cursor:e.old_start])
+        out.append(old[cursor : e.old_start])
         out.append(e.new_text)
         cursor = e.old_end
     out.append(old[cursor:])
@@ -36,27 +31,14 @@ def apply_sub_edits(old: str, sub_edits: list[SubEdit]) -> str:
 # tokenize: lossless, exact offsets
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize(
-    "s",
-    [
-        "",
-        "hello",
-        "hello world",
-        "  leading",
-        "trailing  ",
-        "  both sides  ",
-        "multiple   spaces\tand\ttabs",
-        "punctuation, yes! really? sure.",
-        "line\nbreak\nhere",
-        "café déjà naïve",
-    ],
-)
+
+@pytest.mark.parametrize("s", ["", "hello", "hello world", "  leading", "trailing  ", "  both sides  ", "multiple   spaces\tand\ttabs", "punctuation, yes! really? sure.", "line\nbreak\nhere", "café déjà naïve"])
 def test_tokenize_is_lossless(s):
     toks = tokenize(s)
     assert "".join(t.text for t in toks) == s
     # offsets index back exactly
     for t in toks:
-        assert s[t.start:t.end] == t.text
+        assert s[t.start : t.end] == t.text
     # alternating word / separator, contiguous
     for a, b in zip(toks, toks[1:]):
         assert a.end == b.start
@@ -70,26 +52,15 @@ def test_tokenize_empty():
 def test_tokenize_word_vs_separator_classification():
     toks = tokenize(" a  b ")
     kinds = [(t.text, t.is_word) for t in toks]
-    assert kinds == [
-        (" ", False),
-        ("a", True),
-        ("  ", False),
-        ("b", True),
-        (" ", False),
-    ]
+    assert kinds == [(" ", False), ("a", True), ("  ", False), ("b", True), (" ", False)]
 
 
 # ---------------------------------------------------------------------------
 # split_change: mode + sub-edit shape on the required edge cases
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("the quick brown fox", "the quick brown fox", id="test_identical_strings_no_sub_edits"),
-        pytest.param("", "", id="test_both_empty_no_sub_edits"),
-    ],
-)
+
+@pytest.mark.parametrize("value, value_2", [pytest.param("the quick brown fox", "the quick brown fox", id="test_identical_strings_no_sub_edits"), pytest.param("", "", id="test_both_empty_no_sub_edits")])
 def test_identical_strings_no_sub_edits(value, value_2):
     r = split_change(value, value_2)
     assert r.mode == "surgical"
@@ -106,7 +77,7 @@ def test_single_word_changed_in_long_sentence_one_surgical_edit():
     e = r.sub_edits[0]
     assert e.old_text == "fox"
     assert e.new_text == "cat"
-    assert old[e.old_start:e.old_end] == "fox"
+    assert old[e.old_start : e.old_end] == "fox"
 
 
 def test_two_non_adjacent_words_changed_two_surgical_edits():
@@ -193,6 +164,7 @@ def test_empty_new_is_pure_deletion():
 # threshold / boundary semantics: <= threshold stays surgical, > flips to block
 # ---------------------------------------------------------------------------
 
+
 def test_just_below_threshold_is_surgical():
     # 6 unchanged + replace(2 old, 2 new): changed = 2+2 = 4, total = 6+4 = 10
     # -> fraction = 0.4 (< 0.6). 'replace' counts changed words on BOTH sides.
@@ -207,8 +179,8 @@ def test_exactly_at_threshold_stays_surgical():
     # Construct fraction == exactly 0.6: 4 unchanged + 6 changed words, all replaces
     # 'replace' counts changed on BOTH sides, so use equal-size replace runs.
     # old: 5 unchanged ... actually craft: unchanged=4, changed(old=3,new=3)=6, total=10.
-    old = "k1 k2 k3 k4 r1 r2 r3"          # 4 keep + 3 replace = 7 old words
-    new = "k1 k2 k3 k4 s1 s2 s3"          # 4 keep + 3 replace = 7 new words
+    old = "k1 k2 k3 k4 r1 r2 r3"  # 4 keep + 3 replace = 7 old words
+    new = "k1 k2 k3 k4 s1 s2 s3"  # 4 keep + 3 replace = 7 new words
     r = split_change(old, new, threshold=0.6)
     # changed = 3 (old) + 3 (new) = 6 ; unchanged = 4 ; total = 10 ; frac = 0.6
     assert pytest.approx(r.fraction_changed) == 0.6
@@ -247,8 +219,8 @@ def test_repeating_binary_fraction_at_threshold_stays_surgical():
     # frac = 2/3 (a value with no exact binary float representation). When the threshold
     # is the SAME computed value, ``frac > threshold`` must be False -> surgical. Guards
     # against a float-equality off-by-epsilon flipping the boundary.
-    old = "k r1"          # 1 unchanged + 1 replace(old) ...
-    new = "k s1"          # ... + 1 replace(new) -> changed=2, total=3, frac=2/3
+    old = "k r1"  # 1 unchanged + 1 replace(old) ...
+    new = "k s1"  # ... + 1 replace(new) -> changed=2, total=3, frac=2/3
     r = split_change(old, new, threshold=2 / 3)
     assert r.fraction_changed == 2 / 3
     assert r.mode == "surgical", "frac == threshold (2/3) must stay surgical"
@@ -264,8 +236,8 @@ def test_repeating_binary_fraction_just_below_threshold_flips_block():
 
 
 def test_one_third_fraction_at_threshold_stays_surgical():
-    old = "k1 k2"          # 2 unchanged
-    new = "k1 k2 x"        # + 1 insert -> changed=1, total=3, frac=1/3
+    old = "k1 k2"  # 2 unchanged
+    new = "k1 k2 x"  # + 1 insert -> changed=1, total=3, frac=1/3
     r = split_change(old, new, threshold=1 / 3)
     assert r.fraction_changed == 1 / 3
     assert r.mode == "surgical"
@@ -287,6 +259,7 @@ def test_single_token_replace_is_surgical_block_or_surgical_by_threshold():
 # ---------------------------------------------------------------------------
 # whitespace / punctuation specifics
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     "value, value_2",
@@ -342,6 +315,7 @@ def test_internal_multispace_change_reconstructs():
     e = r.sub_edits[0]
     assert e.old_text == "   "
     assert e.new_text == ""
+
 
 # ---------------------------------------------------------------------------
 # reconstruction property: applying sub-edits to `old` yields `new` exactly
@@ -404,9 +378,7 @@ def test_apply_sub_edits_reconstructs_new_exactly(old, new):
         if r.mode == "block":
             assert r.sub_edits == []
         else:
-            assert apply_sub_edits(old, r.sub_edits) == new, (
-                "reconstruction failed for thr=%s mode=%s" % (thr, r.mode)
-            )
+            assert apply_sub_edits(old, r.sub_edits) == new, "reconstruction failed for thr=%s mode=%s" % (thr, r.mode)
 
 
 @pytest.mark.parametrize("old,new", RECONSTRUCT_CASES)
@@ -419,7 +391,7 @@ def test_surgical_sub_edits_are_disjoint_and_sorted(old, new):
         assert e.old_start <= e.old_end
         assert e.old_start >= prev_end, "sub-edits overlap or are unsorted"
         # old_text matches the recorded span
-        assert old[e.old_start:e.old_end] == e.old_text
+        assert old[e.old_start : e.old_end] == e.old_text
         prev_end = e.old_end
 
 
@@ -443,12 +415,12 @@ def test_op_shape_invariant_holds_in_both_modes(old, new):
 # randomized property test: reconstruction + invariants hold for many inputs
 # ---------------------------------------------------------------------------
 
+
 def test_randomized_reconstruction_and_invariants():
     import random
 
     rng = random.Random(20240620)
-    vocab = ["the", "quick", "brown", "fox", "jumps", "over", "lazy", "dog",
-             "a", "b", "c", "x,", "y.", "z!", "café", "déjà", "naïve"]
+    vocab = ["the", "quick", "brown", "fox", "jumps", "over", "lazy", "dog", "a", "b", "c", "x,", "y.", "z!", "café", "déjà", "naïve"]
     seps = [" ", "  ", "   ", "\t", "\n", " \t "]
 
     def rnd_text():
@@ -479,11 +451,12 @@ def test_randomized_reconstruction_and_invariants():
                 prev_end = -1
                 for e in r.sub_edits:
                     assert e.old_start >= prev_end
-                    assert old[e.old_start:e.old_end] == e.old_text
+                    assert old[e.old_start : e.old_end] == e.old_text
                     prev_end = e.old_end
 
 
 # --------------------------------------------------------------------------- threshold <= 0
+
 
 def test_threshold_zero_forces_block_on_whitespace_only_change():
     # A whitespace-only change has a 0.0 word-fraction; at threshold 0 it must STILL land as one
@@ -558,6 +531,7 @@ def test_max_diff_words_caps_to_block_replacement(monkeypatch):
     assert r_thr_zero.mode == "surgical"
     assert r_thr_zero.sub_edits == []
 
+
 def test_astral_offsets_are_python_code_points():
     old = "a 😀 b"
     new = "a 😁 b"
@@ -567,16 +541,13 @@ def test_astral_offsets_are_python_code_points():
     se = result.sub_edits[0]
     assert se.old_text == "😀"
     assert se.old_end - se.old_start == 1
-    assert old[se.old_start:se.old_end] == "😀"
+    assert old[se.old_start : se.old_end] == "😀"
     assert apply_sub_edits(old, result.sub_edits) == new
 
 
 # Hypothesis: light under ``make verify``; deep via ``make vhs`` (capped alphabets).
 # Cap size/alphabet so deep VHS does not fight greedy regex oracles (FV §8.1 C).
-_SAFE_TEXT = st.text(
-    alphabet=st.characters(blacklist_categories=("Cs", "Cc"), blacklist_characters="\x00"),
-    max_size=40,
-)
+_SAFE_TEXT = st.text(alphabet=st.characters(blacklist_categories=("Cs", "Cc"), blacklist_characters="\x00"), max_size=40)
 
 
 def test_verification_split_change_longer_than_source_runs() -> None:

@@ -102,12 +102,7 @@ class ProjectFidelityReport:
             "project": self.project,
             "work_dir": self.work_dir,
             "threshold": self.threshold,
-            "summary": {
-                "passed": self.passed_count,
-                "failed": self.failed_count,
-                "worst_slide": worst.svg_name if worst else None,
-                "worst_diff_fraction": worst.visual.diff_fraction if worst and worst.visual else None,
-            },
+            "summary": {"passed": self.passed_count, "failed": self.failed_count, "worst_slide": worst.svg_name if worst else None, "worst_diff_fraction": worst.visual.diff_fraction if worst and worst.visual else None},
             "slides": [asdict(s) for s in self.slides],
         }
 
@@ -135,11 +130,7 @@ def _get_pptx_slide_xml_name(zf: zipfile.ZipFile, slide_index: int) -> str | Non
     try:
         if "ppt/presentation.xml" in zf.namelist() and "ppt/_rels/presentation.xml.rels" in zf.namelist():
             rels_root = ET.fromstring(zf.read("ppt/_rels/presentation.xml.rels"))
-            rel_map: dict[str, str] = {
-                r.attrib["Id"]: r.attrib["Target"]
-                for r in rels_root
-                if "Id" in r.attrib and "Target" in r.attrib
-            }
+            rel_map: dict[str, str] = {r.attrib["Id"]: r.attrib["Target"] for r in rels_root if "Id" in r.attrib and "Target" in r.attrib}
             pres_root = ET.fromstring(zf.read("ppt/presentation.xml"))
             slide_targets: list[str] = []
             for elem in pres_root.iter():
@@ -156,9 +147,7 @@ def _get_pptx_slide_xml_name(zf: zipfile.ZipFile, slide_index: int) -> str | Non
         log.debug("resolve pptx slide from presentation.xml: %s", exc)
 
     slide_names = [name for name in zf.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml")]
-    slide_names.sort(
-        key=lambda s: int(m.group(1)) if (m := re.search(r"slide(\d+)\.xml", s)) else 0
-    )
+    slide_names.sort(key=lambda s: int(m.group(1)) if (m := re.search(r"slide(\d+)\.xml", s)) else 0)
     if 0 <= slide_index < len(slide_names):
         return slide_names[slide_index]
     return None
@@ -207,11 +196,7 @@ def count_pptx_slide_text_shapes(pptx_path: Path, slide_index: int) -> int:
         return 0
 
 
-def structural_metrics_pptx(
-    imported_page: Any,
-    pptx_path: Path,
-    slide_index: int = 0,
-) -> StructuralMetrics:
+def structural_metrics_pptx(imported_page: Any, pptx_path: Path, slide_index: int = 0) -> StructuralMetrics:
     """Derive structural metrics comparing imported ODF shapes against source PPTX.
 
     Expected text shapes come from the source PPTX slide XML. Counting both
@@ -220,11 +205,7 @@ def structural_metrics_pptx(
     """
     counts = count_odf_shape_types(imported_page)
     expected_text = count_pptx_slide_text_shapes(pptx_path, slide_index)
-    return StructuralMetrics(
-        pptx_text_shapes=expected_text,
-        odf_text_shapes=counts.get("TextShape", 0),
-        odf_shape_counts=counts,
-    )
+    return StructuralMetrics(pptx_text_shapes=expected_text, odf_text_shapes=counts.get("TextShape", 0), odf_shape_counts=counts)
 
 
 def read_pdf_info(pdf_path: Path) -> PdfInfo:
@@ -262,40 +243,14 @@ def compare_png_images(reference_png: Path, imported_png: Path, diff_png: Path, 
     mae = sum(stat.mean) / (3.0 * 255.0)
     diff_pixels = sum(sum(cast("tuple[int, ...]", px)) > pixel_threshold for px in cast("Any", diff.get_flattened_data()))
     total = ref.size[0] * ref.size[1] or 1
-    return VisualMetrics(
-        width=ref.size[0],
-        height=ref.size[1],
-        mae=round(mae, 5),
-        diff_fraction=round(diff_pixels / total, 5),
-        reference_png=str(reference_png),
-        imported_png=str(imported_png),
-        diff_png=str(diff_png),
-    )
+    return VisualMetrics(width=ref.size[0], height=ref.size[1], mae=round(mae, 5), diff_fraction=round(diff_pixels / total, 5), reference_png=str(reference_png), imported_png=str(imported_png), diff_png=str(diff_png))
 
 
 def soffice_convert_to_pdf(soffice: str, source: Path, out_dir: Path, *, timeout_sec: int = 120) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        soffice,
-        "--headless",
-        "--nologo",
-        "--nodefault",
-        "--nofirststartwizard",
-        "--convert-to",
-        "pdf",
-        "--outdir",
-        str(out_dir),
-        str(source),
-    ]
+    cmd = [soffice, "--headless", "--nologo", "--nodefault", "--nofirststartwizard", "--convert-to", "pdf", "--outdir", str(out_dir), str(source)]
     try:
-        proc = ManagedSubprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout_sec,
-            check=False,
-            kill_tree=True,
-        )
+        proc = ManagedSubprocess.run(cmd, capture_output=True, text=True, timeout=timeout_sec, check=False, kill_tree=True)
     except (OSError, subprocess.TimeoutExpired) as exc:
         log.warning("soffice pdf convert failed for %s: %s", source, exc)
         return None
@@ -336,29 +291,11 @@ def pdf_page_to_png(pdf_path: Path, png_path: Path, *, page_1based: int, dpi: in
     return False
 
 
-def evaluate_slide_fidelity(
-    ctx: Any,
-    *,
-    slide_label: str,
-    slide_index: int,
-    pptx_path: Path,
-    reference_deck_pdf: Path,
-    work_dir: Path,
-    soffice: str,
-    threshold: float = DEFAULT_DIFF_THRESHOLD,
-    dpi: int = DEFAULT_DPI,
-    skip_visual: bool = False,
-) -> SlideFidelityResult:
+def evaluate_slide_fidelity(ctx: Any, *, slide_label: str, slide_index: int, pptx_path: Path, reference_deck_pdf: Path, work_dir: Path, soffice: str, threshold: float = DEFAULT_DIFF_THRESHOLD, dpi: int = DEFAULT_DPI, skip_visual: bool = False) -> SlideFidelityResult:
     """Import one PPTX slide to ODP, compare PDF page N (PPTX) vs imported ODP."""
     slide_dir = work_dir / f"slide_{slide_index:02d}_{Path(slide_label).stem}"
     slide_dir.mkdir(parents=True, exist_ok=True)
-    result = SlideFidelityResult(
-        svg_name=slide_label if slide_label.endswith(".svg") else f"{slide_label}.svg",
-        slide_index=slide_index,
-        passed=False,
-        threshold=threshold,
-        artifacts={"pptx": str(pptx_path.resolve())},
-    )
+    result = SlideFidelityResult(svg_name=slide_label if slide_label.endswith(".svg") else f"{slide_label}.svg", slide_index=slide_index, passed=False, threshold=threshold, artifacts={"pptx": str(pptx_path.resolve())})
 
     odp_path = slide_dir / "imported.odp"
     # Script path's single marshal; on the process main thread main.call runs inline.
@@ -367,7 +304,6 @@ def evaluate_slide_fidelity(
         result.errors.append("import_pptx_slide_to_odp failed")
         return result
     doc, page = imported
-
 
     # close_scratch_document runs in finally after the document is loaded so
     # early returns (missing reference PDF, PDF export failure, PNG rasterize
@@ -380,9 +316,7 @@ def evaluate_slide_fidelity(
             text_ok = result.structural.odf_text_shapes >= result.structural.pptx_text_shapes
             result.passed = text_ok
             if not text_ok:
-                result.errors.append(
-                    f"text shape count {result.structural.odf_text_shapes} < pptx text {result.structural.pptx_text_shapes}"
-                )
+                result.errors.append(f"text shape count {result.structural.odf_text_shapes} < pptx text {result.structural.pptx_text_shapes}")
             return result
 
         imp_pdf_dir = slide_dir / "imp_pdf"
@@ -415,30 +349,16 @@ def evaluate_slide_fidelity(
         result.visual.imported_pdf_info = read_pdf_info(imp_pdf)
         result.passed = result.visual.diff_fraction <= threshold
         if not result.passed:
-            result.errors.append(
-                f"visual diff_fraction {result.visual.diff_fraction:.3f} > threshold {threshold:.3f} "
-                f"(see {diff_png.name})"
-            )
+            result.errors.append(f"visual diff_fraction {result.visual.diff_fraction:.3f} > threshold {threshold:.3f} (see {diff_png.name})")
         if result.structural.odf_text_shapes < result.structural.pptx_text_shapes:
-            result.errors.append(
-                f"text shapes {result.structural.odf_text_shapes} < pptx text shapes {result.structural.pptx_text_shapes}"
-            )
+            result.errors.append(f"text shapes {result.structural.odf_text_shapes} < pptx text shapes {result.structural.pptx_text_shapes}")
 
         return result
     finally:
         best_effort(lambda: close_scratch_document(doc), "close impress doc")
 
 
-def run_project_fidelity(
-    ctx: Any,
-    project_dir: Path,
-    *,
-    work_dir: Path | None = None,
-    slide_names: list[str] | None = None,
-    threshold: float = DEFAULT_DIFF_THRESHOLD,
-    dpi: int = DEFAULT_DPI,
-    skip_visual: bool = False,
-) -> ProjectFidelityReport:
+def run_project_fidelity(ctx: Any, project_dir: Path, *, work_dir: Path | None = None, slide_names: list[str] | None = None, threshold: float = DEFAULT_DIFF_THRESHOLD, dpi: int = DEFAULT_DPI, skip_visual: bool = False) -> ProjectFidelityReport:
     project_dir = project_dir.expanduser().resolve()
     out_dir = (work_dir or project_dir / ".import_fidelity").expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -472,26 +392,9 @@ def run_project_fidelity(
         if converted != reference_deck_pdf:
             converted.replace(reference_deck_pdf)
 
-    report = ProjectFidelityReport(
-        project=str(project_dir),
-        work_dir=str(out_dir),
-        threshold=threshold,
-    )
+    report = ProjectFidelityReport(project=str(project_dir), work_dir=str(out_dir), threshold=threshold)
     for i, svg_path in enumerate(svg_files):
-        report.slides.append(
-            evaluate_slide_fidelity(
-                ctx,
-                slide_label=svg_path.name,
-                slide_index=i,
-                pptx_path=pptx_path,
-                reference_deck_pdf=reference_deck_pdf,
-                work_dir=out_dir,
-                soffice=soffice,
-                threshold=threshold,
-                dpi=dpi,
-                skip_visual=skip_visual,
-            )
-        )
+        report.slides.append(evaluate_slide_fidelity(ctx, slide_label=svg_path.name, slide_index=i, pptx_path=pptx_path, reference_deck_pdf=reference_deck_pdf, work_dir=out_dir, soffice=soffice, threshold=threshold, dpi=dpi, skip_visual=skip_visual))
     report_path = out_dir / "report.json"
     report_path.write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
     return report
@@ -499,23 +402,8 @@ def run_project_fidelity(
 
 def write_agent_summary(report: ProjectFidelityReport, path: Path) -> None:
     """Short markdown checklist for humans/agents (worst slides first)."""
-    lines = [
-        "# PPT-Master import fidelity",
-        "",
-        f"Project: `{report.project}`",
-        f"Work dir: `{report.work_dir}`",
-        f"Threshold (diff_fraction): {report.threshold}",
-        "",
-        f"Passed: {report.passed_count} / {len(report.slides)}",
-        "",
-        "## Slides (worst first)",
-        "",
-    ]
-    slides = sorted(
-        report.slides,
-        key=lambda s: (s.visual.diff_fraction if s.visual else 1.0, s.svg_name),
-        reverse=True,
-    )
+    lines = ["# PPT-Master import fidelity", "", f"Project: `{report.project}`", f"Work dir: `{report.work_dir}`", f"Threshold (diff_fraction): {report.threshold}", "", f"Passed: {report.passed_count} / {len(report.slides)}", "", "## Slides (worst first)", ""]
+    slides = sorted(report.slides, key=lambda s: (s.visual.diff_fraction if s.visual else 1.0, s.svg_name), reverse=True)
     for slide in slides:
         diff = slide.visual.diff_fraction if slide.visual else "n/a"
         status = "PASS" if slide.passed and not slide.errors else "FAIL"

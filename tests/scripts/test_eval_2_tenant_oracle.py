@@ -55,20 +55,12 @@ def _write_heading_table_odt(path: Path) -> Path:
     """
     doc = OpenDocumentText()
     doc.text.addElement(P(text="Business Memo"))
-    doc.text.addElement(
-        P(text="Subject: Tenant Retention Strategy for Harborview Flats, Stamford, Connecticut")
-    )
-    doc.text.addElement(
-        P(text="Objective: increase resident retention by 10% in the next 6 months.")
-    )
+    doc.text.addElement(P(text="Subject: Tenant Retention Strategy for Harborview Flats, Stamford, Connecticut"))
+    doc.text.addElement(P(text="Objective: increase resident retention by 10% in the next 6 months."))
     doc.text.addElement(P(text="Exit Survey Feedback (N=20)."))
     doc.text.addElement(H(outlinelevel=1, text="1. Analysis of Resident Departure Reasons"))
     table = Table()
-    for rec in (
-        ("Reason", "Count", "Share"),
-        ("rent increase", "9", "45.0%"),
-        ("lack of community / feeling disconnected", "5", "25.0%"),
-    ):
+    for rec in (("Reason", "Count", "Share"), ("rent increase", "9", "45.0%"), ("lack of community / feeling disconnected", "5", "25.0%")):
         row = TableRow()
         for val in rec:
             cell = TableCell(valuetype="string")
@@ -77,19 +69,11 @@ def _write_heading_table_odt(path: Path) -> Path:
         table.addElement(row)
     doc.text.addElement(table)
     doc.text.addElement(H(outlinelevel=1, text="2. Tiered Renewal Offer Structure"))
-    doc.text.addElement(
-        P(text="early-bird offer at 90 days, standard offer at 60 days, month-to-month premium.")
-    )
-    doc.text.addElement(
-        H(outlinelevel=1, text="3. Resident Communication Plan & Outreach Sequence")
-    )
+    doc.text.addElement(P(text="early-bird offer at 90 days, standard offer at 60 days, month-to-month premium."))
+    doc.text.addElement(H(outlinelevel=1, text="3. Resident Communication Plan & Outreach Sequence"))
     doc.text.addElement(P(text="Touchpoints at 90-day, 60-day, and 30-day marks before lease end."))
-    doc.text.addElement(
-        H(outlinelevel=1, text="4. Low-Cost, High-Impact Community Engagement Initiatives")
-    )
-    doc.text.addElement(
-        P(text="We will host two resident events next quarter on the front lawn and in the lounge.")
-    )
+    doc.text.addElement(H(outlinelevel=1, text="4. Low-Cost, High-Impact Community Engagement Initiatives"))
+    doc.text.addElement(P(text="We will host two resident events next quarter on the front lawn and in the lounge."))
     doc.text.addElement(P(text=("Retention follow-through. " * 80).strip()))
     doc.save(str(path))
     return path
@@ -160,18 +144,12 @@ def test_decimal_and_word_percents_pass() -> None:
 
 
 def test_split_table_counts_pass() -> None:
-    text = (
-        _padded()
-        .replace("rent increase 9/20 (45%)", "rent increase\n9\n45.0%")
-        .replace(
-            "lack of community / feeling disconnected 5/20 (25%)",
-            "lack of community / feeling disconnected\n5\n25.0%",
-        )
-    )
+    text = _padded().replace("rent increase 9/20 (45%)", "rent increase\n9\n45.0%").replace("lack of community / feeling disconnected 5/20 (25%)", "lack of community / feeling disconnected\n5\n25.0%")
     assert "9/20" not in text
     assert "5/20" not in text
     result = score_text(text, para_count=16)
     assert result.passed, result.failures
+
 
 def test_word_count_between_1400_and_1800_passes() -> None:
     text = _PASSING
@@ -185,12 +163,7 @@ def test_word_count_between_1400_and_1800_passes() -> None:
 
 
 def test_synonym_section_titles_pass() -> None:
-    text = (
-        _padded()
-        .replace("1. Analysis of Departure Reasons", "1. Exit Survey Analysis")
-        .replace("3. Communication Plan", "3. Email Timeline")
-        .replace("4. Community Engagement Initiatives", "4. Engagement Initiative")
-    )
+    text = _padded().replace("1. Analysis of Departure Reasons", "1. Exit Survey Analysis").replace("3. Communication Plan", "3. Email Timeline").replace("4. Community Engagement Initiatives", "4. Engagement Initiative")
     result = score_text(text, para_count=12)
     assert result.passed, result.failures
 

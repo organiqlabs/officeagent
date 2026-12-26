@@ -8,11 +8,7 @@ from __future__ import annotations
 
 import io
 
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    pack_pickle_frame,
-    read_pickle_frame,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, pack_pickle_frame, read_pickle_frame
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.scripting.venv.sandbox_request import SandboxRequest
 from plugin.scripting.venv_worker import ExecRequest
@@ -32,11 +28,7 @@ def test_sandbox_request_pickle_roundtrip() -> None:
         calc_settings={"null_date": [1904, 1, 1], "search": "r"},
     )
     frame_bytes = pack_pickle_frame(req.wire(), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
-    decoded = read_pickle_frame(
-        io.BytesIO(frame_bytes),
-        require_dict=True,
-        max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-    )
+    decoded = read_pickle_frame(io.BytesIO(frame_bytes), require_dict=True, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
     assert SandboxRequest.from_wire(decoded) == req
 
 
@@ -53,14 +45,7 @@ def test_exec_request_omits_host_only_fields_on_wire() -> None:
         "sandbox_policy": {"network": False, "files": False, "os": False, "extra_modules": ""},
         "one_figure": True,
     }
-    exec_req = ExecRequest(
-        **fields,
-        cancel=SendCancellation(),
-        on_heartbeat=lambda _p: None,
-        on_worker_event=lambda _e: None,
-        pin="doc:pinned",
-        python_tool_domain="calc",
-    )
+    exec_req = ExecRequest(**fields, cancel=SendCancellation(), on_heartbeat=lambda _p: None, on_worker_event=lambda _e: None, pin="doc:pinned", python_tool_domain="calc")
     wire = exec_req.wire()
     for host_key in ("cancel", "on_heartbeat", "on_worker_event", "pin", "python_tool_domain", "caller"):
         assert host_key not in wire

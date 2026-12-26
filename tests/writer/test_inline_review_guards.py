@@ -14,6 +14,7 @@ tracked change:
 
 UNO ranges are faked with integer positions; redline geometry is exercised for real.
 """
+
 from collections import Counter
 from unittest.mock import MagicMock, patch
 
@@ -110,14 +111,7 @@ class FakeRedline:
         from plugin.writer.review_authors import INSERT_AUTHOR
         from plugin.writer.review_scan import is_agent_token
 
-        self._props = {
-            "RedlineComment": comment,
-            "RedlineAuthor": author if author is not None else (INSERT_AUTHOR if is_agent_token(comment) else "User"),
-            "RedlineStart": FakeRange(s, s),
-            "RedlineEnd": FakeRange(e, e),
-            "RedlineType": "Insert",
-            "RedlineIdentifier": "%s:%d:%d" % (comment, s, e),
-        }
+        self._props = {"RedlineComment": comment, "RedlineAuthor": author if author is not None else (INSERT_AUTHOR if is_agent_token(comment) else "User"), "RedlineStart": FakeRange(s, s), "RedlineEnd": FakeRange(e, e), "RedlineType": "Insert", "RedlineIdentifier": "%s:%d:%d" % (comment, s, e)}
         self._raise_on = raise_on or set()
 
     def getPropertyValue(self, name):
@@ -130,7 +124,7 @@ class FakeRedlines:
     def __init__(self, items, raise_enum=False, count=None, raise_count=False):
         self._items = items
         self._raise = raise_enum
-        self._count = count          # override getCount() to simulate a silent enum truncation
+        self._count = count  # override getCount() to simulate a silent enum truncation
         self._raise_count = raise_count
 
     def createEnumeration(self):
@@ -168,11 +162,12 @@ class _ViewModel(FakeModel):
 
 # --------------------------------------------------------------------------- _span_contains_point
 
+
 def test_span_contains_point_geometry():
     text = FakeText()
     span = FakeRange(10, 20)
-    assert _span_contains_point(text, span, FakeRange(15, 15)) is True   # inside
-    assert _span_contains_point(text, span, FakeRange(5, 5)) is False    # left
+    assert _span_contains_point(text, span, FakeRange(15, 15)) is True  # inside
+    assert _span_contains_point(text, span, FakeRange(5, 5)) is False  # left
     assert _span_contains_point(text, span, FakeRange(25, 25)) is False  # right
 
 
@@ -183,6 +178,7 @@ def test_span_contains_point_raises_on_compare_error():
 
 
 # --------------------------------------------------------------------------- foreign-redline guard
+
 
 def test_foreign_redline_overlap_detected():
     span = FakeRange(10, 20)
@@ -258,8 +254,8 @@ def test_foreign_redline_in_other_text_object_is_skipped():
                 raise RuntimeError("End of content node doesn't have the proper start node")
             return super().createTextCursorByRange(r)
 
-    rl = FakeRedline("", 15, 25)                       # a USER redline (protected) ...
-    rl._props["RedlineStart"] = ForeignRange(15, 15)   # ... but living inside the text box
+    rl = FakeRedline("", 15, 25)  # a USER redline (protected) ...
+    rl._props["RedlineStart"] = ForeignRange(15, 15)  # ... but living inside the text box
     rl._props["RedlineEnd"] = ForeignRange(25, 25)
     model = FakeModel(FakeRedlines([rl]))
     has_foreign, _ = _classify_span_conflicts(scan_redline_view(model), BodyText(), span, None)
@@ -291,6 +287,7 @@ def test_redline_mapping_failure_in_same_text_fails_closed():
 
 # --------------------------------------------------------------------- other-agent (sibling) guard
 
+
 def test_other_agent_overlap_detected():
     span = FakeRange(10, 20)
     target = TOKEN_PREFIX + "s:1"
@@ -305,16 +302,12 @@ def test_other_agent_touching_edge_strict_only_when_requested():
     target = TOKEN_PREFIX + "s:1"
     sibling = TOKEN_PREFIX + "s:2"
     touching = FakeModel(FakeRedlines([FakeRedline(sibling, 20, 30)]))
-    _, has_strict = _classify_span_conflicts(
-        scan_redline_view(touching), FakeText(), span, target, strict_sibling_edges=True, want_siblings=True
-    )
+    _, has_strict = _classify_span_conflicts(scan_redline_view(touching), FakeText(), span, target, strict_sibling_edges=True, want_siblings=True)
     assert has_strict is False
     _, has_touching = _classify_span_conflicts(scan_redline_view(touching), FakeText(), span, target, want_siblings=True)
     assert has_touching is True
     overlapping = FakeModel(FakeRedlines([FakeRedline(sibling, 15, 25)]))
-    _, has_overlapping = _classify_span_conflicts(
-        scan_redline_view(overlapping), FakeText(), span, target, strict_sibling_edges=True, want_siblings=True
-    )
+    _, has_overlapping = _classify_span_conflicts(scan_redline_view(overlapping), FakeText(), span, target, strict_sibling_edges=True, want_siblings=True)
     assert has_overlapping is True
 
 
@@ -356,7 +349,7 @@ class _GapRange(FakeRange):
 
     def getString(self):
         if self.text is not None and hasattr(self.text, "body"):
-            return self.text.body[self.s:self.e]
+            return self.text.body[self.s : self.e]
         return ""
 
 
@@ -374,9 +367,7 @@ def test_foreign_whitespace_gap_is_conflict():
     text = _GapText(body)
     span = _GapRange(0, 11, text=text)
     model = FakeModel(FakeRedlines([FakeRedline("", 12, 15)]))
-    has_foreign, _ = _classify_span_conflicts(
-        scan_redline_view(model), text, span, None, strict_sibling_edges=True
-    )
+    has_foreign, _ = _classify_span_conflicts(scan_redline_view(model), text, span, None, strict_sibling_edges=True)
     assert has_foreign is True
 
 
@@ -385,9 +376,7 @@ def test_foreign_word_gap_is_not_conflict():
     text = _GapText(body)
     span = _GapRange(16, 19, text=text)
     model = FakeModel(FakeRedlines([FakeRedline("", 4, 9)]))
-    has_foreign, _ = _classify_span_conflicts(
-        scan_redline_view(model), text, span, None, strict_sibling_edges=True
-    )
+    has_foreign, _ = _classify_span_conflicts(scan_redline_view(model), text, span, None, strict_sibling_edges=True)
     assert has_foreign is False
 
 
@@ -398,9 +387,7 @@ def test_sibling_whitespace_gap_stays_non_overlap_when_strict():
     sibling = TOKEN_PREFIX + "s:2"
     span = _GapRange(0, 11, text=text)
     model = FakeModel(FakeRedlines([FakeRedline(sibling, 12, 15)]))
-    has_foreign, has_sibling = _classify_span_conflicts(
-        scan_redline_view(model), text, span, target, strict_sibling_edges=True, want_siblings=True
-    )
+    has_foreign, has_sibling = _classify_span_conflicts(scan_redline_view(model), text, span, target, strict_sibling_edges=True, want_siblings=True)
     assert has_foreign is False
     assert has_sibling is False
 
@@ -423,10 +410,12 @@ def test_other_agent_fails_closed_on_error():
 
 # --------------------------------------------------------- resolve targets exactly the change
 
+
 def _resolve(token, token_sets, policy=ResolvePolicy.EXACT_THEN_PARAGRAPH, foreign_sets=None):
     """Run resolve_agent_change with snapshots driven through scan_redline_view."""
     model = MagicMock()
     token_side = [t if isinstance(t, tuple) else (set(t), True) for t in token_sets]
+
     def _mk_foreign(fs):
         if fs is None:
             return ([], True)
@@ -434,12 +423,14 @@ def _resolve(token, token_sets, policy=ResolvePolicy.EXACT_THEN_PARAGRAPH, forei
             items, ok = fs
             return (list(items), ok)
         return (list(fs), True)
+
     if foreign_sets is not None:
         foreign_side = [_mk_foreign(fs) for fs in foreign_sets]
     else:
         foreign_side = [([], True)]
 
     state = {"i": 0}
+
     def _fake_scan(m):
         t_idx = min(state["i"], len(token_side) - 1)
         f_idx = min(state["i"], len(foreign_side) - 1)
@@ -462,8 +453,7 @@ def _resolve(token, token_sets, policy=ResolvePolicy.EXACT_THEN_PARAGRAPH, forei
                 rows.append(RedlineRow(token=None, start=FakeRange(100 + 10 * j, 105 + 10 * j), end=FakeRange(105 + 10 * j, 110 + 10 * j)))
         return RedlineView(reliable=reliable, total=len(rows), rows=tuple(rows))
 
-    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=_fake_scan), \
-         patch("plugin.writer.inline_review.execute_dispatch"):
+    with patch("plugin.writer.inline_review.scan_redline_view", side_effect=_fake_scan), patch("plugin.writer.inline_review.execute_dispatch"):
         res, _view = resolve_agent_change(model, MagicMock(), token, True, policy=policy)
         return res.status
 
@@ -528,11 +518,7 @@ def test_resolve_paragraph_path_refuses_when_user_redline_lost():
     # The exact dispatch no-ops (widen to paragraph); the paragraph dispatch then makes a user redline
     # disappear (present before, gone after). The paragraph-path foreign-loss guard must refuse,
     # mirroring the exact-path twin. calls: before, exact-after(no-op), paragraph-after.
-    assert _resolve(
-        "T",
-        [({"T", "S"}, True), ({"T", "S"}, True), ({"S"}, True)],
-        foreign_sets=[({"u"}, True), ({"u"}, True), (set(), True)],
-    ) == ResolveStatus.PARTIAL
+    assert _resolve("T", [({"T", "S"}, True), ({"T", "S"}, True), ({"S"}, True)], foreign_sets=[({"u"}, True), ({"u"}, True), (set(), True)]) == ResolveStatus.PARTIAL
 
 
 def test_resolve_stacked_delete_pop_reported_as_partial():
@@ -557,6 +543,7 @@ def test_resolve_foreign_split_piece_added_stays_resolved():
 
 
 # ----------------------------------------------------------------- _all_redlines_are_agent
+
 
 def _agent_rl():
     return FakeRedline(TOKEN_PREFIX + "s:1", 0, 0)
@@ -671,6 +658,7 @@ def test_scan_redline_view_property_read_counts():
 
 # -------------------------------------------- token/foreign snapshot completeness (getCount)
 
+
 def test_agent_change_tokens_reliable_when_complete():
     model = FakeModel(FakeRedlines([_agent_rl(), _user_rl()]))
     view = scan_redline_view(model)
@@ -713,6 +701,7 @@ def test_foreign_redline_ids_unreliable_on_count_error():
 
 # --------------------------------------------------- _change_bounds fail-closed
 
+
 def test_change_bounds_returns_span_on_complete_scan():
     # The two marks of a replace (Delete + Insert) share the token; a complete scan returns the
     # union span (non-None), so the caller can resolve the WHOLE change.
@@ -740,15 +729,11 @@ def test_change_bounds_fail_closed_on_none_target_bounds():
 
 # ------------------------------------------ refuse BEFORE dispatch on an unreliable before-snapshot
 
+
 def test_resolve_does_not_dispatch_when_before_token_snapshot_unreliable():
     model = MagicMock()
-    unreliable_view = RedlineView(
-        reliable=False,
-        total=1,
-        rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),),
-    )
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=unreliable_view), \
-         patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
+    unreliable_view = RedlineView(reliable=False, total=1, rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),))
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=unreliable_view), patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
         res, _ = resolve_agent_change(model, MagicMock(), "T", True)
     assert res.status == ResolveStatus.UNRELIABLE
     dispatch.assert_not_called()
@@ -756,16 +741,8 @@ def test_resolve_does_not_dispatch_when_before_token_snapshot_unreliable():
 
 def test_resolve_does_not_dispatch_when_before_foreign_snapshot_unreliable():
     model = MagicMock()
-    unreliable_view = RedlineView(
-        reliable=False,
-        total=2,
-        rows=(
-            RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),
-            RedlineRow(token=None, start=FakeRange(30, 40), end=FakeRange(40, 50)),
-        ),
-    )
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=unreliable_view), \
-         patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
+    unreliable_view = RedlineView(reliable=False, total=2, rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)), RedlineRow(token=None, start=FakeRange(30, 40), end=FakeRange(40, 50))))
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=unreliable_view), patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
         res, _ = resolve_agent_change(model, MagicMock(), "T", True)
     assert res.status == ResolveStatus.UNRELIABLE
     dispatch.assert_not_called()
@@ -785,6 +762,7 @@ def test_agent_redlines_does_not_hang_on_mock_enumeration():
 
 
 # --------------------------------------------------- agent-self-resolution guard (B3 fix)
+
 
 def test_block_reason_none_when_no_redlines_api():
     # An object with no getRedlines() -> nothing to clobber -> bulk dispatch (a no-op) is allowed.
@@ -874,6 +852,7 @@ def _dispatch_removing(items, *per_pass):
     def _dispatch(ctx, controller, accept):
         gone = passes.pop(0) if passes else set()
         items[:] = [rl for rl in items if rl.getPropertyValue("RedlineComment") not in gone]
+
     return _dispatch
 
 
@@ -976,6 +955,7 @@ def test_closed_document_resolve_fails_closed_without_dispatch():
 # Per-redline read failures (e.g. the document closed mid-scan) still fail closed:
 # scan_redlines turns any on_item exception into reliable=False.
 
+
 def test_foreign_redline_fails_closed_on_per_redline_error():
     span = FakeRange(10, 20)
     # A user redline whose RedlineStart read blows up -> can't tell if it overlaps -> refuse.
@@ -992,8 +972,7 @@ def test_all_redlines_are_agent_false_on_unreadable_comment():
 def test_change_bounds_fail_closed_on_unreadable_comment():
     # A redline whose comment can't be read might BE a target mark we'd miss -> fail closed.
     target = TOKEN_PREFIX + "s:1"
-    model = FakeModel(FakeRedlines([FakeRedline(target, 10, 15),
-                                    FakeRedline("", 0, 0, raise_on={"RedlineComment"})]))
+    model = FakeModel(FakeRedlines([FakeRedline(target, 10, 15), FakeRedline("", 0, 0, raise_on={"RedlineComment"})]))
     assert _build_bounds_from_view(scan_redline_view(model), target) == (None, None)
 
 
@@ -1001,8 +980,7 @@ def test_change_bounds_fail_closed_on_unreadable_target_bounds():
     # A TARGET mark whose Start can't be read -> we can't build the complete span -> fail closed
     # rather than skip it and return only the other half.
     target = TOKEN_PREFIX + "s:1"
-    model = FakeModel(FakeRedlines([FakeRedline(target, 10, 15),
-                                    FakeRedline(target, 15, 20, raise_on={"RedlineStart"})]))
+    model = FakeModel(FakeRedlines([FakeRedline(target, 10, 15), FakeRedline(target, 15, 20, raise_on={"RedlineStart"})]))
     assert _build_bounds_from_view(scan_redline_view(model), target) == (None, None)
 
 
@@ -1011,11 +989,12 @@ def test_cursor_resolve_extra_token_removed_does_not_call_group_helper_and_retur
     model = MagicMock()
     ctx = MagicMock()
     fake_view = RedlineView(reliable=True, total=1, rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),))
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view), \
-         patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.PARTIAL), fake_view)), \
-         patch("plugin.writer.inline_review._resolve_overlapping_agent_changes") as group_helper:
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view),
+        patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.PARTIAL), fake_view)),
+        patch("plugin.writer.inline_review._resolve_overlapping_agent_changes") as group_helper,
+    ):
         ok, msg = resolve_change_at_cursor(model, ctx, True)
     assert ok is False
     assert "couldn't confirm the result" in msg
@@ -1026,16 +1005,13 @@ def test_cursor_resolve_group_dispatch_with_mismatched_after_snapshot_is_partial
     # Group helper dispatched but after-snapshot mismatched -> PARTIAL -> cursor returns partial message, not hint
     model = MagicMock()
     ctx = MagicMock()
-    fake_view = RedlineView(reliable=True, total=2, rows=(
-        RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),
-        RedlineRow(token="S", start=FakeRange(15, 18), end=FakeRange(18, 25)),
-    ))
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view), \
-         patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.REFUSED_SIBLING), fake_view)), \
-         patch("plugin.writer.inline_review._resolve_overlapping_agent_changes",
-               return_value=ResolveResult(ResolveStatus.PARTIAL, 0)):
+    fake_view = RedlineView(reliable=True, total=2, rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)), RedlineRow(token="S", start=FakeRange(15, 18), end=FakeRange(18, 25))))
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view),
+        patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.REFUSED_SIBLING), fake_view)),
+        patch("plugin.writer.inline_review._resolve_overlapping_agent_changes", return_value=ResolveResult(ResolveStatus.PARTIAL, 0)),
+    ):
         ok, msg = resolve_change_at_cursor(model, ctx, True)
     assert ok is False
     assert "couldn't confirm the result" in msg
@@ -1044,16 +1020,13 @@ def test_cursor_resolve_group_dispatch_with_mismatched_after_snapshot_is_partial
 def test_cursor_resolve_group_unreliable_reports_try_again():
     model = MagicMock()
     ctx = MagicMock()
-    fake_view = RedlineView(reliable=True, total=2, rows=(
-        RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),
-        RedlineRow(token="S", start=FakeRange(15, 18), end=FakeRange(18, 25)),
-    ))
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view), \
-         patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.REFUSED_SIBLING), fake_view)), \
-         patch("plugin.writer.inline_review._resolve_overlapping_agent_changes",
-               return_value=ResolveResult(ResolveStatus.UNRELIABLE, 0)):
+    fake_view = RedlineView(reliable=True, total=2, rows=(RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)), RedlineRow(token="S", start=FakeRange(15, 18), end=FakeRange(18, 25))))
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", return_value=fake_view),
+        patch("plugin.writer.inline_review.cursor_in_agent_change", return_value="T"),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.REFUSED_SIBLING), fake_view)),
+        patch("plugin.writer.inline_review._resolve_overlapping_agent_changes", return_value=ResolveResult(ResolveStatus.UNRELIABLE, 0)),
+    ):
         ok, msg = resolve_change_at_cursor(model, ctx, True)
     assert ok is False
     assert "try again" in msg.lower()
@@ -1064,10 +1037,11 @@ def test_resolve_all_returns_unreliable_when_first_refused_before_dispatch_and_n
     rows = (RedlineRow(token="T", start=FakeRange(10, 15), end=FakeRange(15, 20)),)
     entry_view = RedlineView(reliable=True, total=1, rows=rows)
     unreliable_view = RedlineView(reliable=False, total=1, rows=rows)
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=entry_view), \
-         patch("plugin.writer.inline_review.resolve_agent_change",
-               return_value=(ResolveResult(ResolveStatus.REFUSED_FOREIGN), unreliable_view)), \
-         patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False):
+    with (
+        patch("plugin.writer.inline_review.scan_redline_view", return_value=entry_view),
+        patch("plugin.writer.inline_review.resolve_agent_change", return_value=(ResolveResult(ResolveStatus.REFUSED_FOREIGN), unreliable_view)),
+        patch("plugin.writer.inline_review._is_all_redlines_agent", return_value=False),
+    ):
         res = _resolve_all_agent_changes(MagicMock(), MagicMock(), True)
     assert res.status == ResolveStatus.UNRELIABLE
     assert res.resolved == 0
@@ -1138,6 +1112,7 @@ def test_scan_count_exact_resolve_agent_change_success():
 
     model = _ViewModel(_CountingRedlines(items))
     ctx = MagicMock()
+
     def fake_dispatch(ctx, ctrl, accept):
         items.clear()
 
@@ -1239,12 +1214,7 @@ def test_scan_count_resolve_all_mixed_three_changes_with_user_redline():
     t2 = TOKEN_PREFIX + "b:0"
     t3 = TOKEN_PREFIX + "c:0"
     user = ""
-    items = [
-        FakeRedline(t1, 0, 5),
-        FakeRedline(t2, 20, 25),
-        FakeRedline(t3, 40, 45),
-        FakeRedline(user, 100, 105),
-    ]
+    items = [FakeRedline(t1, 0, 5), FakeRedline(t2, 20, 25), FakeRedline(t3, 40, 45), FakeRedline(user, 100, 105)]
 
     model = _ViewModel(_CountingRedlines(items))
     ctx = MagicMock()
@@ -1545,8 +1515,7 @@ def test_nothing_to_resolve_never_toggles_hidden_markup():
     model = MagicMock()
     model.getPropertyValue.return_value = 1
     user_only = RedlineView(reliable=True, total=1, rows=(RedlineRow(token=None, start=MagicMock(), end=MagicMock()),))
-    with patch("plugin.writer.inline_review.scan_redline_view", return_value=user_only), \
-         patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
+    with patch("plugin.writer.inline_review.scan_redline_view", return_value=user_only), patch("plugin.writer.inline_review.execute_dispatch") as dispatch:
         ok, _msg = resolve_change_at_cursor(model, MagicMock(), True)
         assert ok is False
         assert _resolve_all_agent_changes(model, MagicMock(), True).total == 0

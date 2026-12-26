@@ -36,6 +36,7 @@ def install_image_pkgs(project_root: str) -> None:
     if os.path.isdir(pkgs) and pkgs not in sys.path:
         sys.path.insert(0, pkgs)
 
+
 # Allowed builtins for child->host and child stdin compute frames (strictly primitives/scalars/containers).
 _RESTRICTED_PICKLE_BUILTINS = frozenset({"dict", "list", "tuple", "set", "frozenset", "bytes", "bytearray", "str", "int", "float", "complex", "bool"})
 
@@ -67,13 +68,7 @@ def unpack_restricted_pickle_frame(payload: bytes) -> Any:
         raise ValueError(str(exc)) from exc
 
 
-COMPUTE_THREAD_ENV_VARS: tuple[str, ...] = (
-    "OPENBLAS_NUM_THREADS",
-    "OMP_NUM_THREADS",
-    "MKL_NUM_THREADS",
-    "VECLIB_MAXIMUM_THREADS",
-    "NUMEXPR_NUM_THREADS",
-)
+COMPUTE_THREAD_ENV_VARS: tuple[str, ...] = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS")
 
 
 def configure_compute_worker_env() -> None:

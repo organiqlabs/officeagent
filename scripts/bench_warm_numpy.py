@@ -76,6 +76,7 @@ result = float(np.sum(c))
 def benchmark_in_process_prime(n, iterations=10):
     try:
         import sympy
+
         # Warmup
         sympy.prime(n)
 
@@ -93,6 +94,7 @@ def benchmark_in_process_prime(n, iterations=10):
 def benchmark_in_process_matrix(size, iterations=10):
     try:
         import numpy as np
+
         # Warmup
         a = np.random.rand(size, size)
         b = np.random.rand(size, size)

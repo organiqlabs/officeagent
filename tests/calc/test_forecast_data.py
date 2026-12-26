@@ -37,12 +37,7 @@ def test_forecast_data_happy_path(mock_run_trusted, mock_main_thread, calc_ctx):
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = ForecastDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        task_hint="monthly sales",
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", task_hint="monthly sales")
 
     assert result["status"] == "ok"
     assert result["helper"] == "forecast_time_series"
@@ -77,12 +72,7 @@ def test_forecast_data_keeps_ipc_off_main_thread(mock_run_trusted, mock_main_thr
     mock_insert.side_effect = write
 
     tool = ForecastDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        output_range="Sheet1.D1",
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", output_range="Sheet1.D1")
 
     assert result["status"] == "ok"
     mock_run_trusted.assert_called_once()
@@ -101,34 +91,19 @@ def test_forecast_data_output_range_keeps_sheet_prefix(mock_run_trusted, mock_ma
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = ForecastDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        output_range="'Q1.Sales'!B2",
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", output_range="'Q1.Sales'!B2")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] == "Q1.Sales"
     assert mock_insert.call_args.kwargs["start_col"] == 1
     assert mock_insert.call_args.kwargs["start_row"] == 1
 
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        output_range="Sheet1.A1:Sheet1.C10",
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", output_range="Sheet1.A1:Sheet1.C10")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] == "Sheet1"
     assert mock_insert.call_args.kwargs["start_col"] == 0
     assert mock_insert.call_args.kwargs["start_row"] == 0
 
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        output_range="$A$1",
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", output_range="$A$1")
     assert result["status"] == "ok"
     assert mock_insert.call_args.kwargs["sheet_name"] is None
     assert mock_insert.call_args.kwargs["start_col"] == 0
@@ -147,23 +122,10 @@ def test_insert_forecast_result_qualifies_sheet_on_the_anchor(mock_bridge, mock_
     mock_manip_cls.return_value = manipulator
     result = {"status": "ok", "helper": "forecast_time_series", "metrics": {"periods": 6}}
 
-    cases = (
-        ("Q1.Sales", 1, 1, "'Q1.Sales'.B2"),
-        ("Report", 3, 0, "Report.D1"),
-        ("Data Sheet", 2, 2, "'Data Sheet'.C3"),
-        ("O'Brien", 0, 0, "'O''Brien'.A1"),
-        (None, 0, 0, "A1"),
-    )
+    cases = (("Q1.Sales", 1, 1, "'Q1.Sales'.B2"), ("Report", 3, 0, "Report.D1"), ("Data Sheet", 2, 2, "'Data Sheet'.C3"), ("O'Brien", 0, 0, "'O''Brien'.A1"), (None, 0, 0, "A1"))
     for sheet_name, col, row, expected in cases:
         manipulator.reset_mock()
-        insert_forecast_result_into_calc(
-            MagicMock(),
-            MagicMock(),
-            result,
-            sheet_name=sheet_name,
-            start_col=col,
-            start_row=row,
-        )
+        insert_forecast_result_into_calc(MagicMock(), MagicMock(), result, sheet_name=sheet_name, start_col=col, start_row=row)
         assert manipulator.write_formula_range.call_args.args[0] == expected
 
 
@@ -204,11 +166,7 @@ def test_forecast_data_rejects_raw_data_in_analysis_domain(calc_ctx):
     calc_ctx.active_domain = "analysis"
     tool = ForecastDataTool()
     with pytest.raises(ToolExecutionError) as exc_info:
-        tool.execute(
-            calc_ctx,
-            helper="forecast_time_series",
-            data=[["Date", "Value"], ["2024-01-01", 1]],
-        )
+        tool.execute(calc_ctx, helper="forecast_time_series", data=[["Date", "Value"], ["2024-01-01", 1]])
     assert exc_info.value.code == "INVALID_PARAM"
     assert "data_range" in str(exc_info.value).lower()
 
@@ -217,24 +175,12 @@ def test_forecast_data_rejects_raw_data_in_analysis_domain(calc_ctx):
 @patch("plugin.calc.forecast.insert_forecast_result_into_calc", side_effect=RuntimeError("disk full"))
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
-def test_forecast_sheet_write_failure_keeps_the_result(
-    mock_run_trusted, mock_main_thread, mock_insert, mock_auto_plot, calc_ctx
-):
-    mock_run_trusted.return_value = {
-        "status": "ok",
-        "helper": "forecast_time_series",
-        "metrics": {"periods": 6},
-    }
+def test_forecast_sheet_write_failure_keeps_the_result(mock_run_trusted, mock_main_thread, mock_insert, mock_auto_plot, calc_ctx):
+    mock_run_trusted.return_value = {"status": "ok", "helper": "forecast_time_series", "metrics": {"periods": 6}}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = ForecastDataTool()
-    result = tool.execute(
-        calc_ctx,
-        helper="forecast_time_series",
-        data_range="Sheet1.A1:B37",
-        output_range="Sheet1.D1",
-        auto_plot=True,
-    )
+    result = tool.execute(calc_ctx, helper="forecast_time_series", data_range="Sheet1.A1:B37", output_range="Sheet1.D1", auto_plot=True)
 
     assert result["status"] == "ok"
     assert result["sheet_write_error"] == "disk full"

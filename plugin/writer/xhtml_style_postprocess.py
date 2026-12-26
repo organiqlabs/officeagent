@@ -62,9 +62,7 @@ DELETED_MARK = "\ufdd0"
 _EMPTY_P_BODY = r"<p\b[^>]*>(?:[ \n\r]|&nbsp;|&#160;|&#xa0;|\xa0)*</p>"
 _SOLE_EMPTY_P_RE = re.compile(r"^\s*" + _EMPTY_P_BODY + r"\s*$", re.IGNORECASE)
 _TABLE_TRAILING_EMPTY_P_RE = re.compile(r"(</table>)\s*" + _EMPTY_P_BODY + r"\s*$", re.IGNORECASE)
-_BODY_AUTOSTYLE_RE = re.compile(
-    r'(?:^|[\s"\'])(?:paragraph-P\d+|P\d+_border(?:Start|Sides|End))(?=[\s"\'])'
-)
+_BODY_AUTOSTYLE_RE = re.compile(r'(?:^|[\s"\'])(?:paragraph-P\d+|P\d+_border(?:Start|Sides|End))(?=[\s"\'])')
 _BODY_TEXT_AUTOSTYLE_RE = re.compile(r'\bclass=(["\'])(?:[^"\']*\s)?text-[^\s"\']+')
 # filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:738-755 emits bare <style>_borderStart/Sides/End
 # (no paragraph- prefix) for adjacent paragraphs with merged top/bottom borders.
@@ -72,10 +70,7 @@ _BORDER_SUFFIXES = ("_borderStart", "_borderSides", "_borderEnd")
 # filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:3299 emits text:bookmark and
 # text:bookmark-start as an empty <a id="..."/> without href, distinct from heading
 # anchors (<a id="a_..."><span>...</span></a>) and footnote links (<a href="#ftnN">).
-_USER_BOOKMARK_RE = re.compile(
-    r'<a\b(?![^>]*\bhref=)[^>]*\bid="[^"]*"[^>]*(?:/>|>\s*</a>)',
-    re.IGNORECASE,
-)
+_USER_BOOKMARK_RE = re.compile(r'<a\b(?![^>]*\bhref=)[^>]*\bid="[^"]*"[^>]*(?:/>|>\s*</a>)', re.IGNORECASE)
 # filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:550,633-680,809-818 emits this exact
 # inline style on a tabHandling <span> when the paragraph's own style defines 1 or 2 tab stops.
 _TAB_SPAN_STYLE_RE = re.compile(
@@ -87,14 +82,9 @@ _TAB_SPAN_STYLE_RE = re.compile(
 LITERAL_BACKSLASH_ENTITY = "&#92;"
 PROSE_ESCAPE_MAP: dict[str, str] = {"n": "\n", "t": "\t"}
 _TEX_ESCAPE_OPENERS = ("(", "[")
-_LITERAL_ESCAPE_RE = re.compile(
-    r"\\(?=[" + "".join(re.escape(ch) for ch in (*PROSE_ESCAPE_MAP, *_TEX_ESCAPE_OPENERS)) + "])"
-)
+_LITERAL_ESCAPE_RE = re.compile(r"\\(?=[" + "".join(re.escape(ch) for ch in (*PROSE_ESCAPE_MAP, *_TEX_ESCAPE_OPENERS)) + "])")
 _BACKSLASH_ENTITY_RE = re.compile(r"&#(?:92|[xX]0*5[cC]);")
-_NON_INLINE_TAGS = BLOCK_TAGS | frozenset({
-    "div", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "colgroup", "col",
-    "ul", "ol", "br", "hr", "img", "math",
-})
+_NON_INLINE_TAGS = BLOCK_TAGS | frozenset({"div", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "colgroup", "col", "ul", "ol", "br", "hr", "img", "math"})
 
 
 def escape_literal_backslashes(text: str) -> str:
@@ -144,14 +134,7 @@ def encode_odf_style_name(name: str) -> str:
         c = raw[pos] | (raw[pos + 1] << 8)
         idx = pos >> 1
         if c < 0x00FF:
-            valid = (
-                (0x0041 <= c <= 0x005A)
-                or (0x0061 <= c <= 0x007A)
-                or (0x00C0 <= c <= 0x00D6)
-                or (0x00D8 <= c <= 0x00F6)
-                or (0x00F8 <= c <= 0x00FE)
-                or (idx > 0 and (0x0030 <= c <= 0x0039 or c in (0x00B7, 0x002D, 0x002E)))
-            )
+            valid = (0x0041 <= c <= 0x005A) or (0x0061 <= c <= 0x007A) or (0x00C0 <= c <= 0x00D6) or (0x00D8 <= c <= 0x00F6) or (0x00F8 <= c <= 0x00FE) or (idx > 0 and (0x0030 <= c <= 0x0039 or c in (0x00B7, 0x002D, 0x002E)))
         elif (0xF900 <= c <= 0xFFFE) or (0x20DD <= c <= 0x20E0):
             valid = False
         elif (0x02BB <= c <= 0x02C1) or c in (0x0559, 0x06E5, 0x06E6):
@@ -182,10 +165,7 @@ def _sanitize_xhtml_id(text: str) -> str:
     for idx, ch in enumerate(bad):
         if ch not in first_idx:
             first_idx[ch] = idx
-    return "".join(
-        ch if ch in _XHTML_ID_SAFE else ("_" if first_idx[ch] < _XHTML_ID_MAX_BAD else "")
-        for ch in text
-    )
+    return "".join(ch if ch in _XHTML_ID_SAFE else ("_" if first_idx[ch] < _XHTML_ID_MAX_BAD else "") for ch in text)
 
 
 def encode_xhtml_id(name: str, *, legacy: bool = False) -> str:
@@ -248,15 +228,12 @@ def ambiguous_css_style_odf_names(names: Iterable[str]) -> dict[str, set[str]]:
 def _strip_border_suffix(cls: str) -> str | None:
     for bsuf in _BORDER_SUFFIXES:
         if cls.endswith(bsuf) and len(cls) > len(bsuf):
-            return cls[:-len(bsuf)]
+            return cls[: -len(bsuf)]
     return None
 
 
 def _has_para_class(classes: str) -> bool:
-    return any(
-        c.startswith("paragraph-") or _strip_border_suffix(c) is not None
-        for c in classes.split()
-    )
+    return any(c.startswith("paragraph-") or _strip_border_suffix(c) is not None for c in classes.split())
 
 
 @deal.post(lambda result: isinstance(result, str) and " " not in result)
@@ -344,15 +321,7 @@ _FODT_PARA_OVERRIDE_ATTRS = (
     ("fo:line-height", "line-height"),
     ("fo:background-color", "background-color"),
 )
-_FODT_TEXT_OVERRIDE_ATTRS = (
-    ("fo:background-color", "char-background"),
-    ("style:font-name", "font-family"),
-    ("fo:font-family", "font-family"),
-    ("fo:font-size", "font-size"),
-    ("fo:font-weight", "font-weight"),
-    ("fo:font-style", "font-style"),
-    ("fo:color", "color"),
-)
+_FODT_TEXT_OVERRIDE_ATTRS = (("fo:background-color", "char-background"), ("style:font-name", "font-family"), ("fo:font-family", "font-family"), ("fo:font-size", "font-size"), ("fo:font-weight", "font-weight"), ("fo:font-style", "font-style"), ("fo:color", "color"))
 _FODT_OVERRIDE_ATTRS = _FODT_PARA_OVERRIDE_ATTRS + _FODT_TEXT_OVERRIDE_ATTRS
 # The text formatting of a whole paragraph. Writes import it as inline CSS on the block, where a
 # span inside keeps its own value.
@@ -366,11 +335,9 @@ _CHAR_BG_DECL_RE = re.compile(r"\bchar-background:([^;]+)")
 _PRE_26_2_TEXT_ALIGN = {"start": "left", "end": "right"}
 _GENERATOR_VERSION_RE = re.compile(r"<meta:generator>[^<]*?/(\d+)\.(\d+)")
 
+
 def _fodt_style_re(family: str) -> re.Pattern[str]:
-    return re.compile(
-        rf'<style:style\b([^>]*?)style:family="{re.escape(family)}"([^>]*?)(?:/>|>(.*?)</style:style>)',
-        re.IGNORECASE | re.DOTALL,
-    )
+    return re.compile(rf'<style:style\b([^>]*?)style:family="{re.escape(family)}"([^>]*?)(?:/>|>(.*?)</style:style>)', re.IGNORECASE | re.DOTALL)
 
 
 _FODT_PARA_STYLE_RE = _fodt_style_re("paragraph")
@@ -382,30 +349,18 @@ _FODT_LINE_THROUGH_RE = re.compile(r'\bstyle:text-line-through-style="([^"]*)"',
 _FODT_CASE_RE = re.compile(r'\bfo:(font-variant|text-transform)="([^"]*)"', re.IGNORECASE)
 _FODT_FONT_FAMILY_RE = re.compile(r'\bfo:font-family="([^"]*)"', re.IGNORECASE)
 _TEXT_DECORATION_DECL_RE = re.compile(r"(^|;\s*)(text-decoration\s*:\s*)([^;]+)", re.IGNORECASE)
-_FODT_NAMED_STYLES_RE = re.compile(
-    r"<office:styles\b[^>]*>(.*?)</office:styles>",
-    re.IGNORECASE | re.DOTALL,
-)
-_FODT_AUTO_STYLES_RE = re.compile(
-    r"<office:automatic-styles\b[^>]*>(.*?)</office:automatic-styles>",
-    re.IGNORECASE | re.DOTALL,
-)
+_FODT_NAMED_STYLES_RE = re.compile(r"<office:styles\b[^>]*>(.*?)</office:styles>", re.IGNORECASE | re.DOTALL)
+_FODT_AUTO_STYLES_RE = re.compile(r"<office:automatic-styles\b[^>]*>(.*?)</office:automatic-styles>", re.IGNORECASE | re.DOTALL)
 _FODT_LIST_STYLE_DECL_RE = re.compile(r'<text:list-style\b[^>]*\bstyle:name="([^"]*)"', re.IGNORECASE)
 _FODT_BODY_TEXT_RE = re.compile(r"<office:text\b[^>]*>(.*)</office:text>", re.IGNORECASE | re.DOTALL)
-_FODT_LIST_WALK_RE = re.compile(
-    r"<(/?)(table:table|text:list-item|text:list-header|text:list)(?=[\s/>])([^>]*?)(/?)>",
-    re.IGNORECASE,
-)
+_FODT_LIST_WALK_RE = re.compile(r"<(/?)(table:table|text:list-item|text:list-header|text:list)(?=[\s/>])([^>]*?)(/?)>", re.IGNORECASE)
 # filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:2809-2818 (create-list-style) writes
 # the list level's indent as style="margin-(left|right):<n>cm;" on every list paragraph.
 # StarWriter HTML import turns a non-zero value into direct ParaLeftMargin on write-back;
 # real direct paragraph indents travel in data-lo-para instead.
 _LIST_INDENT_STYLE_RE = re.compile(r'\s+style=(["\'])margin-(?:left|right):[^"\']*;?\1')
 _FODT_SECTION_NAME_RE = re.compile(r'<text:section\b[^>]*\btext:name="([^"]*)"', re.IGNORECASE)
-_FODT_PARA_WALK_RE = re.compile(
-    r"<(/?)(table:table|text:note|text:p|text:h)(?=[\s/>])([^>]*?)(/?)>",
-    re.IGNORECASE,
-)
+_FODT_PARA_WALK_RE = re.compile(r"<(/?)(table:table|text:note|text:p|text:h)(?=[\s/>])([^>]*?)(/?)>", re.IGNORECASE)
 
 
 class ListParagraphMeta(NamedTuple):
@@ -430,10 +385,7 @@ def _fodt_override_css(style_block: str, text_align: dict[str, str], font_famili
     text_block = " ".join(_FODT_TEXT_PROPS_RE.findall(style_block))
     parts: list[str] = []
     seen: set[str] = set()
-    for attrs, target in (
-        (_FODT_PARA_OVERRIDE_ATTRS, para_block),
-        (_FODT_TEXT_OVERRIDE_ATTRS, text_block),
-    ):
+    for attrs, target in ((_FODT_PARA_OVERRIDE_ATTRS, para_block), (_FODT_TEXT_OVERRIDE_ATTRS, text_block)):
         if not target:
             continue
         for odf_attr, css_name in attrs:
@@ -482,20 +434,10 @@ def _fodt_text_props(text: str, family: str) -> Iterator[tuple[bool, str, str | 
                     continue
                 parent_m = re.search(r'style:parent-style-name="([^"]*)"', head)
                 props_m = _FODT_TEXT_PROPS_RE.search(m.group(3) or "")
-                yield (
-                    is_auto,
-                    _html.unescape(name_m.group(1)),
-                    _html.unescape(parent_m.group(1)) if parent_m else None,
-                    props_m.group(0) if props_m else "",
-                )
+                yield (is_auto, _html.unescape(name_m.group(1)), _html.unescape(parent_m.group(1)) if parent_m else None, props_m.group(0) if props_m else "")
 
 
-def _parse_fodt_line_through_sets(
-    fodt: str,
-    *,
-    family: str,
-    include_named: bool,
-) -> tuple[set[str], set[str]]:
+def _parse_fodt_line_through_sets(fodt: str, *, family: str, include_named: bool) -> tuple[set[str], set[str]]:
     """Return ``(struck, explicit_none)`` style names in *family* from *fodt*."""
     # crosshair: off
     text = fodt if type(fodt) is str else ""
@@ -595,11 +537,7 @@ def parse_fodt_text_case(fodt: str) -> tuple[dict[str, str], dict[str, str]]:
         inherited = _own_or_inherited(name, own, parents)
         if inherited is not None:
             spans[name] = spans[name.translate(_STYLE_CLASS_TRANS)] = inherited
-    paras = {
-        name: css
-        for is_auto, name, _parent, text_props in _fodt_text_props(text, "paragraph")
-        if is_auto and (css := _case_css(text_props))
-    }
+    paras = {name: css for is_auto, name, _parent, text_props in _fodt_text_props(text, "paragraph") if is_auto and (css := _case_css(text_props))}
     return spans, paras
 
 
@@ -648,10 +586,7 @@ def parse_fodt_automatic_color(fodt: str) -> tuple[set[str], set[str]]:
     text = fodt if type(fodt) is str else ""
     if 'style:use-window-font-color="true"' not in text:
         return set(), set()
-    automatic = {
-        name for is_auto, name, _parent, props in _fodt_text_props(text, "text")
-        if is_auto and 'style:use-window-font-color="true"' in props
-    }
+    automatic = {name for is_auto, name, _parent, props in _fodt_text_props(text, "text") if is_auto and 'style:use-window-font-color="true"' in props}
     own: dict[str, bool] = {}
     parents: dict[str, str] = {}
     names: list[str] = []
@@ -675,7 +610,7 @@ def _merge_no_line_through_css(css: str) -> str:
         return f"{css}; text-decoration:none" if css else "text-decoration:none"
     val = m.group(3).strip()
     if val.lower().startswith("none"):
-        return f"{css[:m.start(3)]}none{css[m.end(3):]}"
+        return f"{css[: m.start(3)]}none{css[m.end(3) :]}"
     return f"text-decoration:none; {css}"
 
 
@@ -693,10 +628,10 @@ def _merge_line_through_css(css: str) -> str:
     else:
         bang = re.search(r"\s*!\s*important\s*$", val, re.IGNORECASE)
         if bang:
-            new_val = f"{val[:bang.start()].rstrip()} line-through{val[bang.start():]}"
+            new_val = f"{val[: bang.start()].rstrip()} line-through{val[bang.start() :]}"
         else:
             new_val = f"{val} line-through"
-    return f"{css[:m.start(3)]}{new_val}{css[m.end(3):]}"
+    return f"{css[: m.start(3)]}{new_val}{css[m.end(3) :]}"
 
 
 def parse_fodt_autostyles(fodt: str) -> tuple[dict[str, str], dict[str, str]]:
@@ -740,10 +675,7 @@ def _fodt_auto_list_names(text: str) -> set[str]:
     return auto_lists
 
 
-def parse_fodt_list_styles(
-    fodt: str,
-    numbering_styles: Iterable[str] | None = None,
-) -> dict[str, str]:
+def parse_fodt_list_styles(fodt: str, numbering_styles: Iterable[str] | None = None) -> dict[str, str]:
     """Map paragraph style and autostyle names in *fodt* to their named UNO list style.
 
     Skips automatic list styles declared inside ``<office:automatic-styles>`` (e.g. ``L1``
@@ -756,17 +688,9 @@ def parse_fodt_list_styles(
     # crosshair: off
     text = fodt if type(fodt) is str else ""
     auto_lists = _fodt_auto_list_names(text)
-    odf_to_list = (
-        {encode_odf_style_name(n): n for n in numbering_styles if n}
-        if numbering_styles is not None
-        else None
-    )
+    odf_to_list = {encode_odf_style_name(n): n for n in numbering_styles if n} if numbering_styles is not None else None
     result: dict[str, str] = {}
-    sections: list[tuple[bool, str]] = [
-        (False, block) for block in _FODT_NAMED_STYLES_RE.findall(text)
-    ] + [
-        (True, block) for block in _FODT_AUTO_STYLES_RE.findall(text)
-    ]
+    sections: list[tuple[bool, str]] = [(False, block) for block in _FODT_NAMED_STYLES_RE.findall(text)] + [(True, block) for block in _FODT_AUTO_STYLES_RE.findall(text)]
     for is_auto, block in sections:
         for m in _FODT_PARA_STYLE_RE.finditer(block):
             head = m.group(1) + m.group(2)
@@ -811,10 +735,7 @@ def parse_fodt_outline_numbered_styles(fodt: str) -> frozenset[str]:
     for block in _FODT_NAMED_STYLES_RE.findall(fodt):
         for m in _FODT_PARA_STYLE_RE.finditer(block):
             head = m.group(1) + m.group(2)
-            if (
-                re.search(r'style:default-outline-level="[1-9]', head)
-                and "style:list-style-name=" not in head
-            ):
+            if re.search(r'style:default-outline-level="[1-9]', head) and "style:list-style-name=" not in head:
                 name_m = re.search(r'style:name="([^"]*)"', head)
                 if name_m:
                     result.add(_html.unescape(name_m.group(1)))
@@ -831,10 +752,7 @@ def parse_fodt_section_names(fodt: str) -> list[str]:
     return [_html.unescape(m.group(1)) for m in _FODT_SECTION_NAME_RE.finditer(body)]
 
 
-def parse_fodt_ambiguous_para_styles(
-    fodt: str,
-    ambiguous_css_to_odf: dict[str, set[str]],
-) -> dict[str, list[str]]:
+def parse_fodt_ambiguous_para_styles(fodt: str, ambiguous_css_to_odf: dict[str, set[str]]) -> dict[str, list[str]]:
     """Return per-colliding-CSS-suffix ODF ``text:style-name`` sequences for body blocks.
 
     Used only when two named styles encode to the same XHTML CSS suffix (e.g. ``Art.25.Text``
@@ -914,9 +832,7 @@ def parse_fodt_list_restarts(fodt: str) -> dict[int, int]:
             style_m = re.search(r'text:style-name="([^"]*)"', attrs)
             raw_style = _html.unescape(style_m.group(1)) if style_m else ""
             is_named = bool(raw_style and raw_style != "Outline" and raw_style not in auto_lists)
-            continues = bool(
-                re.search(r'text:continue-numbering="true"|text:continue-list="[^"]+"', attrs)
-            )
+            continues = bool(re.search(r'text:continue-numbering="true"|text:continue-list="[^"]+"', attrs))
             restarts_first = bool(not list_stack and is_named and raw_style in seen_named and not continues)
             if not list_stack and is_named:
                 seen_named.add(raw_style)
@@ -956,25 +872,27 @@ class BookmarkRangeSpec:
 
 
 # Flat-ODF subtrees whose character data is not rendered as inline body text in XHTML.
-_FODT_BOOKMARK_SKIP_TAGS = frozenset({
-    "office:annotation",
-    "office:binary-data",
-    "svg:title",
-    "svg:desc",
-    "draw:object",
-    "math:math",
-    "text:sequence-decls",
-    "text:user-field-decls",
-    "text:variable-decls",
-    "text:index-title-template",
-    "text:table-of-content-source",
-    "text:illustration-index-source",
-    "text:table-index-source",
-    "text:object-index-source",
-    "text:alphabetical-index-source",
-    "text:user-index-source",
-    "text:bibliography-source",
-})
+_FODT_BOOKMARK_SKIP_TAGS = frozenset(
+    {
+        "office:annotation",
+        "office:binary-data",
+        "svg:title",
+        "svg:desc",
+        "draw:object",
+        "math:math",
+        "text:sequence-decls",
+        "text:user-field-decls",
+        "text:variable-decls",
+        "text:index-title-template",
+        "text:table-of-content-source",
+        "text:illustration-index-source",
+        "text:table-index-source",
+        "text:object-index-source",
+        "text:alphabetical-index-source",
+        "text:user-index-source",
+        "text:bibliography-source",
+    }
+)
 _FODT_TEXT_NAME_RE = re.compile(r'\btext:name="([^"]*)"')
 _FODT_TEXT_COUNT_RE = re.compile(r'\btext:c="(\d+)"')
 
@@ -986,11 +904,7 @@ class _OpenFodtBookmark:
     char_count: int = 0
 
 
-def _clear_closed_bookmarks(
-    closed_in_para: dict[tuple[int, int], list[str]],
-    finished: dict[str, BookmarkRangeSpec],
-    scope: tuple[int, int],
-) -> None:
+def _clear_closed_bookmarks(closed_in_para: dict[tuple[int, int], list[str]], finished: dict[str, BookmarkRangeSpec], scope: tuple[int, int]) -> None:
     """Mark this scope's closed bookmarks as not ending at the paragraph end, then forget them."""
     closed = closed_in_para.get(scope)
     if closed:
@@ -1040,7 +954,7 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
     for m in _ODF_TAG_RE.finditer(body):
         scope = (frame_depth, note_depth)
         if skip_depth == 0 and para_depth.get(scope, 0) > 0 and m.start() > pos:
-            chunk = body[pos:m.start()]
+            chunk = body[pos : m.start()]
             if DELETED_MARK in chunk:
                 chunk = chunk.replace(DELETED_MARK, "")
             if chunk:
@@ -1139,17 +1053,7 @@ def inject_attr(start_tag: str, attr: str) -> str:
     return start_tag + attr
 
 
-def _inject_block_attrs(
-    raw: str,
-    *,
-    token: str | None,
-    para_css: str,
-    list_style: str | None,
-    list_id: str | None,
-    list_level: int,
-    list_restart: int | None,
-    list_unnumbered: bool,
-) -> str:
+def _inject_block_attrs(raw: str, *, token: str | None, para_css: str, list_style: str | None, list_id: str | None, list_level: int, list_restart: int | None, list_unnumbered: bool) -> str:
     """Stamp the resolved dialog/list metadata onto one block start tag as data-lo-* attributes."""
     if token:
         raw = inject_attr(raw, ' data-lo-style="%s"' % _html.escape(token, quote=True))
@@ -1327,24 +1231,9 @@ class _BookmarkEndTracker:
         spec = self._ranges.get(name)
         if spec is None:
             return
-        self._active.append(
-            _ActiveBookmark(
-                name=name,
-                frame_depth=self._frame_depth,
-                start_out=start_out,
-                remaining_breaks=spec.para_breaks,
-                remaining_chars=spec.char_count,
-                at_para_end=spec.at_para_end,
-            )
-        )
+        self._active.append(_ActiveBookmark(name=name, frame_depth=self._frame_depth, start_out=start_out, remaining_breaks=spec.para_breaks, remaining_chars=spec.char_count, at_para_end=spec.at_para_end))
 
-    def _flush_ready(
-        self,
-        out: list[str],
-        *,
-        at_para_end: bool = False,
-        insert_at: int | None = None,
-    ) -> None:
+    def _flush_ready(self, out: list[str], *, at_para_end: bool = False, insert_at: int | None = None) -> None:
         if not self._active:
             return
         done_indices: list[int] = []
@@ -1369,11 +1258,7 @@ class _BookmarkEndTracker:
         if not self._active or self._skip_depth > 0 or count <= 0:
             return
         for bm in self._active:
-            if (
-                bm.frame_depth == self._frame_depth
-                and bm.remaining_breaks == 0
-                and not bm.at_para_end
-            ):
+            if bm.frame_depth == self._frame_depth and bm.remaining_breaks == 0 and not bm.at_para_end:
                 bm.remaining_chars -= count
         self._flush_ready(out)
 
@@ -1389,14 +1274,7 @@ class _BookmarkEndTracker:
         for bm in self._active:
             if bm.start_out >= idx:
                 bm.start_out += 1
-        self._emitted = [
-            (
-                out_idx + 1 if out_idx >= idx else out_idx,
-                start_out + 1 if start_out >= idx else start_out,
-                tag,
-            )
-            for out_idx, start_out, tag in self._emitted
-        ]
+        self._emitted = [(out_idx + 1 if out_idx >= idx else out_idx, start_out + 1 if start_out >= idx else start_out, tag) for out_idx, start_out, tag in self._emitted]
         if self._pending_anchor is not None and self._pending_anchor[1] >= idx:
             self._pending_anchor = (self._pending_anchor[0], self._pending_anchor[1] + 1)
 
@@ -1424,12 +1302,7 @@ class _BookmarkEndTracker:
         pos = 0
         n = len(data)
         while True:
-            eligible = [
-                bm for bm in self._active
-                if bm.frame_depth == self._frame_depth
-                and bm.remaining_breaks == 0
-                and not bm.at_para_end
-            ]
+            eligible = [bm for bm in self._active if bm.frame_depth == self._frame_depth and bm.remaining_breaks == 0 and not bm.at_para_end]
             if not eligible:
                 break
             rem_vis = (n - pos) - data.count("\n", pos) - data.count("\r", pos)
@@ -1449,11 +1322,7 @@ class _BookmarkEndTracker:
             rem_vis = (n - pos) - data.count("\n", pos) - data.count("\r", pos)
             if rem_vis > 0:
                 for bm in self._active:
-                    if (
-                        bm.frame_depth == self._frame_depth
-                        and bm.remaining_breaks == 0
-                        and not bm.at_para_end
-                    ):
+                    if bm.frame_depth == self._frame_depth and bm.remaining_breaks == 0 and not bm.at_para_end:
                         bm.remaining_chars -= rem_vis
 
     def char_ref(self, *, is_nbsp: bool, out: list[str]) -> None:
@@ -1467,16 +1336,7 @@ class _BookmarkEndTracker:
         self._skip_odf_li_nbsp = False
         self._advance(1, out)
 
-    def on_starttag(
-        self,
-        t: str,
-        attrs: list[tuple[str, str | None]],
-        out: list[str],
-        *,
-        tag_index: int,
-        is_para_block: bool = False,
-        enter_box: bool = False,
-    ) -> None:
+    def on_starttag(self, t: str, attrs: list[tuple[str, str | None]], out: list[str], *, tag_index: int, is_para_block: bool = False, enter_box: bool = False) -> None:
         if not self._ranges:
             return
         self._pending_anchor = None
@@ -1503,14 +1363,7 @@ class _BookmarkEndTracker:
         if is_para_block:
             self._flush_ready(out)
 
-    def on_startendtag(
-        self,
-        t: str,
-        attrs: list[tuple[str, str | None]],
-        out: list[str],
-        *,
-        tag_index: int,
-    ) -> None:
+    def on_startendtag(self, t: str, attrs: list[tuple[str, str | None]], out: list[str], *, tag_index: int) -> None:
         if not self._ranges:
             return
         self._pending_anchor = None
@@ -1540,14 +1393,7 @@ class _BookmarkEndTracker:
         if exit_box:
             self._frame_depth = max(0, self._frame_depth - 1)
 
-    def block_closed(
-        self,
-        out: list[str],
-        *,
-        is_para_block: bool,
-        deleted_from: int | None = None,
-        block_stack: list[_OpenBlock] | None = None,
-    ) -> None:
+    def block_closed(self, out: list[str], *, is_para_block: bool, deleted_from: int | None = None, block_stack: list[_OpenBlock] | None = None) -> None:
         if not self._ranges:
             return
         if deleted_from is not None:
@@ -1589,13 +1435,7 @@ class _BookmarkEndTracker:
 
 def _replace_attr_value(start_tag: str, attr_name: str, new_value: str) -> str:
     """Replace *attr_name*'s value in *start_tag* with already-escaped *new_value*."""
-    return re.sub(
-        rf'(\s+{re.escape(attr_name)}=)(["\']).*?\2',
-        lambda m: f'{m.group(1)}"{new_value}"',
-        start_tag,
-        count=1,
-        flags=re.IGNORECASE,
-    )
+    return re.sub(rf'(\s+{re.escape(attr_name)}=)(["\']).*?\2', lambda m: f'{m.group(1)}"{new_value}"', start_tag, count=1, flags=re.IGNORECASE)
 
 
 @final
@@ -1768,7 +1608,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
         for cls, norm in norm_map.items():
             if not cls.startswith("paragraph-"):
                 continue
-            suffix = cls[len("paragraph-"):]
+            suffix = cls[len("paragraph-") :]
             matches = self._css_to_names.get(suffix)
             if matches and len(matches) == 1:
                 self._named_fingerprint.setdefault(norm, []).append(self._style_token(matches[0]))
@@ -1840,10 +1680,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
         """True when every colliding CSS style suffix matched the flat-ODF style sequence."""
         if not self._ambig_styles_ok:
             return False
-        return all(
-            self._ambig_seen.get(css, 0) == len(seq)
-            for css, seq in self._fodt_ambiguous_styles.items()
-        )
+        return all(self._ambig_seen.get(css, 0) == len(seq) for css, seq in self._fodt_ambiguous_styles.items())
 
     def _resolve_para_char_bg(self, para_css: str) -> str:
         # crosshair: off
@@ -1856,21 +1693,11 @@ class _SemanticTransformer(HtmlPassthroughParser):
             if entry_color == color:
                 self._para_char_bg_index = k + 1
                 if is_highlight:
-                    return f"{para_css[:m.start()]}highlight:{m.group(1)}{para_css[m.end():]}"
+                    return f"{para_css[: m.start()]}highlight:{m.group(1)}{para_css[m.end() :]}"
                 return para_css
         return para_css
 
-    def _resolve_list_metadata(
-        self,
-        classes: str,
-        cls_list: list[str],
-        raw: str,
-        *,
-        suffix: str | None,
-        ambig_odf_name: str | None,
-        in_list: bool,
-        list_continuation: bool,
-    ) -> tuple[str | None, str | None, int, bool, int | None]:
+    def _resolve_list_metadata(self, classes: str, cls_list: list[str], raw: str, *, suffix: str | None, ambig_odf_name: str | None, in_list: bool, list_continuation: bool) -> tuple[str | None, str | None, int, bool, int | None]:
         """List style/id/level/unnumbered/restart for one block, from the live walk and sidecar."""
         list_style = None
         if self._list_styles and in_list:
@@ -1879,11 +1706,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                     list_style = self._list_styles.get(ambig_odf_name) or None
             else:
                 for cls in cls_list:
-                    key = (
-                        cls[len("paragraph-"):]
-                        if cls.startswith("paragraph-")
-                        else (_strip_border_suffix(cls) or cls)
-                    )
+                    key = cls[len("paragraph-") :] if cls.startswith("paragraph-") else (_strip_border_suffix(cls) or cls)
                     if key in self._list_styles:
                         list_style = self._list_styles[key] or None
                         break
@@ -1907,11 +1730,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                     # an exact match. Otherwise accept automatic lists (num_style == "") and
                     # any named rule the sidecar never saw (so an unmapped named-list path
                     # does not drop level/id metadata across the whole read).
-                    aligned = (
-                        meta.num_style == list_style
-                        if list_style
-                        else (not meta.num_style or meta.num_style not in self._known_list_styles)
-                    )
+                    aligned = meta.num_style == list_style if list_style else (not meta.num_style or meta.num_style not in self._known_list_styles)
                     if not aligned:
                         self._list_ids_ok = False
                     else:
@@ -1925,14 +1744,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                         list_unnumbered = not meta.is_number
                         if meta.restart is not None and not self._li_has_restart:
                             list_restart = meta.restart
-            elif (
-                self._infer_list_unnumbered
-                and (list_style or self._li_has_restart)
-                and (
-                    list_continuation
-                    or (_has_para_class(classes) and not _LIST_INDENT_STYLE_RE.search(raw))
-                )
-            ):
+            elif self._infer_list_unnumbered and (list_style or self._li_has_restart) and (list_continuation or (_has_para_class(classes) and not _LIST_INDENT_STYLE_RE.search(raw))):
                 # When the live list feed is dropped on misalignment, keep unnumbered markers
                 # on named/restarted list paragraphs so write-back does not count them again:
                 # XMLTextParagraphExport::exportListChange (xmloff/source/text/txtparae.cxx:1214-1216,
@@ -1950,10 +1762,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
             and suffix is not None
             and not self._is_named_style(suffix)
             and self._list_styles.get(suffix) == ""
-            and (
-                bool(self._list_styles.get(self._autostyle_parents.get(suffix, "")))
-                or self._autostyle_parents.get(suffix, "") in self._outline_numbered_styles
-            )
+            and (bool(self._list_styles.get(self._autostyle_parents.get(suffix, ""))) or self._autostyle_parents.get(suffix, "") in self._outline_numbered_styles)
         ):
             list_unnumbered = True
         return list_style, list_id, list_level, list_unnumbered, list_restart
@@ -1971,12 +1780,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                 para_css = self._autostyle_overrides.get(suffix, "")
                 # The body scan (html_export._para_char_bg_kinds) does not cover text-frame
                 # paragraphs, so they keep char-background and must not advance the body cursor.
-                if (
-                    para_css
-                    and self._para_char_bg_kinds
-                    and "char-background:" in para_css
-                    and "box" not in self._open
-                ):
+                if para_css and self._para_char_bg_kinds and "char-background:" in para_css and "box" not in self._open:
                     para_css = self._resolve_para_char_bg(para_css)
         return token, ambig_odf_name, para_css
 
@@ -2002,14 +1806,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
             raw = edit_style_attr(raw, lambda css: add_css(css, case))
         return raw
 
-    def _rewrite_block(
-        self,
-        raw: str,
-        attrs: list[tuple[str, str | None]],
-        *,
-        in_list: bool = False,
-        list_continuation: bool = False,
-    ) -> str:
+    def _rewrite_block(self, raw: str, attrs: list[tuple[str, str | None]], *, in_list: bool = False, list_continuation: bool = False) -> str:
         # crosshair: off
         classes = _attr_value(attrs, "class")
         cls_list = classes.split()
@@ -2017,21 +1814,9 @@ class _SemanticTransformer(HtmlPassthroughParser):
         raw_suffix = _block_style_suffix(cls_list, in_list=in_list or self._block_stack[-1].in_list)
         suffix = raw_suffix if self._table_depth == 0 else None
         token, ambig_odf_name, para_css = self._resolve_paragraph_style(suffix)
-        list_style, list_id, list_level, list_unnumbered, list_restart = self._resolve_list_metadata(
-            classes, cls_list, raw, suffix=suffix, ambig_odf_name=ambig_odf_name,
-            in_list=in_list, list_continuation=list_continuation,
-        )
+        list_style, list_id, list_level, list_unnumbered, list_restart = self._resolve_list_metadata(classes, cls_list, raw, suffix=suffix, ambig_odf_name=ambig_odf_name, in_list=in_list, list_continuation=list_continuation)
         raw = self._apply_block_css_edits(raw, raw_suffix, in_list=in_list)
-        return _inject_block_attrs(
-            raw,
-            token=token,
-            para_css=para_css,
-            list_style=list_style,
-            list_id=list_id,
-            list_level=list_level,
-            list_restart=list_restart,
-            list_unnumbered=list_unnumbered,
-        )
+        return _inject_block_attrs(raw, token=token, para_css=para_css, list_style=list_style, list_id=list_id, list_level=list_level, list_restart=list_restart, list_unnumbered=list_unnumbered)
 
     def _rewrite_section_div(self, raw: str, attrs: list[tuple[str, str | None]]) -> str:
         # crosshair: off
@@ -2099,9 +1884,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                 decl = add_css(decl, case)
             if font := self._text_fonts.get(suffix):
                 decl = add_css(decl, font)
-            if suffix in self._automatic_color and (
-                self._in_link or self._colored_spans or any(b.colored for b in self._block_stack)
-            ):
+            if suffix in self._automatic_color and (self._in_link or self._colored_spans or any(b.colored for b in self._block_stack)):
                 # Black is what automatic shows on a light background. Only written out where the
                 # text would otherwise take the color of its link, character style or paragraph.
                 decl = add_css(decl, "color:#000000")
@@ -2124,21 +1907,11 @@ class _SemanticTransformer(HtmlPassthroughParser):
         ``outside_tab_span=True`` guards ``tabHandling`` span recognition so nested spans are
         not unwrapped; ``outside_tab_span=False`` guards direct text and ``<br/>`` handling.
         """
-        return (
-            bool(self._block_stack)
-            and self._block_stack[-1].tag == "p"
-            and not self._block_stack[-1].in_list
-            and self._inline_depth == 0
-            and (not outside_tab_span or self._tab_span_depth == 0)
-        )
+        return bool(self._block_stack) and self._block_stack[-1].tag == "p" and not self._block_stack[-1].in_list and self._inline_depth == 0 and (not outside_tab_span or self._tab_span_depth == 0)
 
     @staticmethod
     def _is_tab_style_span(attrs: list[tuple[str, str | None]]) -> bool:
-        return (
-            len(attrs) == 1
-            and attrs[0][0] == "style"
-            and bool(_TAB_SPAN_STYLE_RE.match(attrs[0][1] or ""))
-        )
+        return len(attrs) == 1 and attrs[0][0] == "style" and bool(_TAB_SPAN_STYLE_RE.match(attrs[0][1] or ""))
 
     def _flush_pending_bare_span(self) -> None:
         if self._pending_bare_span is None:
@@ -2237,14 +2010,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
             # bytes while direct tabs use tabHandling spans (body.xsl:434). Mid-paragraph direct
             # <p> text can still carry common/body.xsl:69 tabs in non-hyperlinked indexes
             # (common/table_of_content.xsl:44, body.xsl:434,468), so skip only at paragraph start.
-            data = _restore_exported_tabs(
-                data,
-                prev_char=self._prev_char,
-                skip_para_start=self._in_plain_p(outside_tab_span=False),
-                tail=self._tail,
-                leading_spaces=self._trailing_spaces,
-                space_runs=self._space_runs,
-            )
+            data = _restore_exported_tabs(data, prev_char=self._prev_char, skip_para_start=self._in_plain_p(outside_tab_span=False), tail=self._tail, leading_spaces=self._trailing_spaces, space_runs=self._space_runs)
         if data:
             self._prev_char = data[-1]
             self._tail = _text_tail(self._tail + data)
@@ -2290,9 +2056,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
         super().handle_charref(name)
         self._bookmarks.char_ref(is_nbsp=is_nbsp, out=self._out)
 
-    def _dispatch_starttag(
-        self, t: str, raw: str, attrs: list[tuple[str, str | None]], *, in_list_parent: bool
-    ) -> tuple[str, bool]:
+    def _dispatch_starttag(self, t: str, raw: str, attrs: list[tuple[str, str | None]], *, in_list_parent: bool) -> tuple[str, bool]:
         """Route one start tag to its rewrite; returns (tag html, is paragraph block)."""
         # A list paragraph is a direct child of <li> outside tables; odf2xhtml emits it as
         # <p> or, when it holds a frame (e.g. an image), as a bare-class <div>. Frame
@@ -2370,14 +2134,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
         tag_html, is_para_block = self._dispatch_starttag(t, raw, attrs, in_list_parent=in_list_parent)
         tag_index = len(self._out)
         self._out.append(tag_html)
-        self._bookmarks.on_starttag(
-            t,
-            attrs,
-            self._out,
-            tag_index=tag_index,
-            is_para_block=is_para_block,
-            enter_box=enter_box,
-        )
+        self._bookmarks.on_starttag(t, attrs, self._out, tag_index=tag_index, is_para_block=is_para_block, enter_box=enter_box)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # crosshair: off
@@ -2422,16 +2179,9 @@ class _SemanticTransformer(HtmlPassthroughParser):
                     break
         # Drop the block only at its end tag so inner spans and list labels go with it.
         # Propagating lost_child collapses an emptied <li>/<ul>/<ol> while keeping live empty lists.
-        if entry.is_block and (
-            entry.deleted or (entry.lost_child and not "".join(self._out[entry.start + 1 :]).strip())
-        ):
-            del self._out[entry.start:]
-            self._bookmarks.block_closed(
-                self._out,
-                is_para_block=is_para_block,
-                deleted_from=entry.start,
-                block_stack=self._block_stack,
-            )
+        if entry.is_block and (entry.deleted or (entry.lost_child and not "".join(self._out[entry.start + 1 :]).strip())):
+            del self._out[entry.start :]
+            self._bookmarks.block_closed(self._out, is_para_block=is_para_block, deleted_from=entry.start, block_stack=self._block_stack)
             if self._block_stack:
                 self._block_stack[-1].lost_child = True
             return True
@@ -2450,12 +2200,10 @@ class _SemanticTransformer(HtmlPassthroughParser):
             if self._pending_anchor is not None:
                 idx, frag, real_name = self._pending_anchor
                 self._pending_anchor = None
-                text = visible_html_text("".join(self._out[idx + 1:]))
+                text = visible_html_text("".join(self._out[idx + 1 :]))
                 title = " ".join(re.split(r"[ \t\r\n]+", text.strip(" \t\r\n")))
                 if frag != _sanitize_xhtml_id("a_" + title) and frag != "a_" + title.translate(_STYLE_CLASS_TRANS):
-                    self._out[idx] = _replace_attr_value(
-                        self._out[idx], "href", "#" + _html.escape(real_name, quote=True)
-                    )
+                    self._out[idx] = _replace_attr_value(self._out[idx], "href", "#" + _html.escape(real_name, quote=True))
             self._out.append("</%s>" % tag)
             self._bookmarks.on_endtag("a")
             return
@@ -2495,7 +2243,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
 def _block_style_suffix(cls_list: list[str], *, in_list: bool) -> str | None:
     for c in cls_list:
         if c.startswith("paragraph-"):
-            return c[len("paragraph-"):]
+            return c[len("paragraph-") :]
         stripped = _strip_border_suffix(c)
         if stripped is not None:
             return stripped
@@ -2521,26 +2269,19 @@ def _strip_class_names(start_tag: str, *, strip_all: bool = False) -> str:
         return re.sub(r'\s+class=(["\'])(.*?)\1', "", start_tag)
 
     def _sub(m: re.Match[str]) -> str:
-        kept = [
-            c for c in m.group(2).split()
-            if not c.startswith("paragraph-") and _strip_border_suffix(c) is None
-        ]
+        kept = [c for c in m.group(2).split() if not c.startswith("paragraph-") and _strip_border_suffix(c) is None]
         return (" class=%s%s%s" % (m.group(1), " ".join(kept), m.group(1))) if kept else ""
 
     return re.sub(r'\s+class=(["\'])(.*?)\1', _sub, start_tag)
 
 
-_IMG_TITLE_TEXT_RE = re.compile(
-    r'(<img\b[^>]*\balt="([^"]*)"[^>]*>(?:</p>)?)([^<]+)(?=</(?:span|div)>)'
-)
+_IMG_TITLE_TEXT_RE = re.compile(r'(<img\b[^>]*\balt="([^"]*)"[^>]*>(?:</p>)?)([^<]+)(?=</(?:span|div)>)')
 
 
 # body.xsl (filter/source/xslt/odf2xhtml/export/xhtml) writes a newline after each field span, and
 # the export writes a space right after a field as nbsp. Left alone, an import reads them as two spaces.
 # The [^\s<&\xa0] lookahead keeps an nbsp before an entity or tag (e.g. "1 &amp; 2", "1 <b>of</b>"); it still does not grow.
-_FIELD_BREAK_RE = re.compile(
-    r'(<span title="[a-z-]+"(?:\s*/>|>[^<]*</span>))\n((?:\xa0|&nbsp;|&#160;)(?=[^\s<&\xa0]|<span title=))?'
-)
+_FIELD_BREAK_RE = re.compile(r'(<span title="[a-z-]+"(?:\s*/>|>[^<]*</span>))\n((?:\xa0|&nbsp;|&#160;)(?=[^\s<&\xa0]|<span title=))?')
 
 
 def _drop_field_breaks(body: str) -> str:
@@ -2556,7 +2297,7 @@ def _drop_field_breaks(body: str) -> str:
 # The [^\s<&] lookahead keeps an nbsp before a tag, an entity, or a second space;
 # only </span> (inline frame) wrappers match because after a <div> wrapper a plain
 # space would be dropped as paragraph-start whitespace.
-_FRAME_SPACE_RE = re.compile(r'((?:<img\b[^>]*>(?:</p>)?|</math> ?)</span>)\xa0(?=[^\s<&])')
+_FRAME_SPACE_RE = re.compile(r"((?:<img\b[^>]*>(?:</p>)?|</math> ?)</span>)\xa0(?=[^\s<&])")
 
 
 def _space_after_inline_frame(body: str) -> str:
@@ -2571,6 +2312,7 @@ def _drop_image_title_text(body: str) -> str:
     svg:title, so createDrawFrame2 prints the title as text after the image
     (alt holds the escaped form, body text the unescaped form).
     """
+
     # crosshair: off
     def _sub(match: re.Match[str]) -> str:
         if _html.unescape(match.group(2)) == _html.unescape(match.group(3)):
@@ -2671,15 +2413,7 @@ def parse_fodt_space_runs(fodt: str) -> SpaceRuns:
     return SpaceRuns(frozenset(tabs), frozenset(spaces), frozenset(spaces_then_tab))
 
 
-def _restore_exported_tabs(
-    text: str,
-    *,
-    prev_char: str = "",
-    skip_para_start: bool = False,
-    tail: str = "",
-    leading_spaces: int = 0,
-    space_runs: SpaceRuns = SpaceRuns(frozenset(), frozenset()),
-) -> str:
+def _restore_exported_tabs(text: str, *, prev_char: str = "", skip_para_start: bool = False, tail: str = "", leading_spaces: int = 0, space_runs: SpaceRuns = SpaceRuns(frozenset(), frozenset())) -> str:
     # crosshair: off
     if "\xa0 " not in text:
         return text
@@ -2700,13 +2434,7 @@ def _restore_exported_tabs(
             # Spaces in front of a tab continue its pattern of pairs.
             pairs = len(run) // 2
             return "\xa0 " * (pairs % 4) + "\t" * (pairs // 4)
-        if (
-            (is_spaces and not is_tab)
-            or prev in (" ", "\xa0")
-            or at_para_start
-            or text[m.end() : m.end() + 1] == "\xa0"
-            or len(run) % 8
-        ):
+        if (is_spaces and not is_tab) or prev in (" ", "\xa0") or at_para_start or text[m.end() : m.end() + 1] == "\xa0" or len(run) % 8:
             return run
         return "\t" * (len(run) // 8)
 
@@ -2790,25 +2518,13 @@ def xhtml_to_semantic_html(
     # crosshair: off
     raw_map, norm_map = parse_style_block(full_xhtml)
     m = _BODY_RE.search(full_xhtml or "")
-    body = _fill_blank_paragraphs(
-        _drop_field_breaks(
-            _space_after_inline_frame(
-                _drop_image_title_text(m.group(1).strip() if m else (full_xhtml or ""))
-            )
-        )
-    )
+    body = _fill_blank_paragraphs(_drop_field_breaks(_space_after_inline_frame(_drop_image_title_text(m.group(1).strip() if m else (full_xhtml or "")))))
     style_tuple = tuple(paragraph_styles) if paragraph_styles is not None else None
     section_tuple = tuple(section_names) if section_names is not None else None
     bookmark_tuple = tuple(bookmark_names) if bookmark_names is not None else None
     outline_set = frozenset(outline_numbered_styles) if outline_numbered_styles is not None else None
 
-    def run(
-        paragraphs: list[ListParagraphMeta] | None,
-        sections: list[str] | None,
-        ambig_styles: dict[str, list[str]] | None,
-        *,
-        infer_list_unnumbered: bool = False,
-    ) -> _SemanticTransformer:
+    def run(paragraphs: list[ListParagraphMeta] | None, sections: list[str] | None, ambig_styles: dict[str, list[str]] | None, *, infer_list_unnumbered: bool = False) -> _SemanticTransformer:
         tr = _SemanticTransformer(
             raw_map,
             norm_map,
@@ -2867,10 +2583,7 @@ def xhtml_to_semantic_html(
 
 _ODF_TAG_RE = re.compile(r"<(/?)([\w.-]+:[\w.-]+)((?:\s[^<>]*?)?)(/?)>")
 _TRACKED_CHANGES_RE = re.compile(r"<text:tracked-changes\b.*?</text:tracked-changes>", re.DOTALL)
-_CHANGED_REGION_RE = re.compile(
-    r'<text:changed-region\b[^<>]*?\btext:id="([^"]+)"[^<>]*>(.*?)</text:changed-region>',
-    re.DOTALL,
-)
+_CHANGED_REGION_RE = re.compile(r'<text:changed-region\b[^<>]*?\btext:id="([^"]+)"[^<>]*>(.*?)</text:changed-region>', re.DOTALL)
 _DELETION_BODY_RE = re.compile(r"<text:deletion>(.*?)</text:deletion>", re.DOTALL)
 # A redline comment is a text:p inside office:change-info (XMLRedlineExport::WriteComment,
 # xmloff/source/text/XMLRedlineExport.cxx), so it would count as one more deleted block.
@@ -2907,7 +2620,7 @@ def _deleted_blocks(deletion: str) -> list[_DeletedBlock]:
     depth = 0
     prev_end = 0
     for m in _ODF_TAG_RE.finditer(deletion):
-        if current is not None and deletion[prev_end:m.start()].strip():
+        if current is not None and deletion[prev_end : m.start()].strip():
             current.has_content = True
         prev_end = m.end()
         close, name, attrs, empty = m.groups()
@@ -2974,7 +2687,7 @@ def expand_tracked_deletions(fodt: str) -> str | None:
         if span and m.start() >= span[0]:
             scan = m.end()
             continue
-        if fodt[scan:m.start()].strip():
+        if fodt[scan : m.start()].strip():
             for t in stack:
                 t.live = True
         scan = m.end()
@@ -2988,14 +2701,14 @@ def expand_tracked_deletions(fodt: str) -> str | None:
             # When a deletion crosses between text:h and text:p, the split block's tag name differs;
             # otherwise the copy is malformed, fails to load, and the fallback shows struck text.
             if closed.name != name:
-                out.append(fodt[pos:m.start()] + "</%s>" % closed.name)
+                out.append(fodt[pos : m.start()] + "</%s>" % closed.name)
                 pos = m.end()
             continue
         if not empty:
             if name in ("text:p", "text:h"):
                 # Mark before any text:a: odf2xhtml builds an outline href from link text,
                 # and a marked link would be counted by _put_outline_urls.
-                out.append(fodt[pos:m.end()])
+                out.append(fodt[pos : m.end()])
                 pos = m.end()
                 slot = len(out)
                 out.append("")
@@ -3014,7 +2727,7 @@ def expand_tracked_deletions(fodt: str) -> str | None:
             continue
         # A paragraph in a list item becomes a new item, so it keeps its number.
         top = para - 1 if para > 0 and stack[para - 1].name == "text:list-item" else para
-        out.append(fodt[pos:m.start()] if len(cid_blocks) > 1 else fodt[pos:m.end()])
+        out.append(fodt[pos : m.start()] if len(cid_blocks) > 1 else fodt[pos : m.end()])
         pos = m.end()
         stack[para].struck = True
         for i, block in enumerate(cid_blocks[1:], start=1):
@@ -3039,9 +2752,7 @@ def expand_tracked_deletions(fodt: str) -> str | None:
 # XMLSectionExport::ExportRegularSectionStart (xmloff/source/text/XMLSectionExport.cxx) writes
 # text:display="condition" when IsVisible is false, which odf2xhtml leaks into HTML as literal
 # "display:condition; ".
-_HIDDEN_SECTION_DISPLAY_RE = re.compile(
-    r'(<text:section\b[^<>]*?)\s+text:display="(?:none|condition)"([^<>]*>)',
-)
+_HIDDEN_SECTION_DISPLAY_RE = re.compile(r'(<text:section\b[^<>]*?)\s+text:display="(?:none|condition)"([^<>]*>)')
 
 
 def show_hidden_sections(fodt: str) -> str:
@@ -3063,9 +2774,7 @@ def drop_tracked_changes(fodt: str) -> str:
 # filter/source/xslt/odf2xhtml/export/xhtml/body.xsl has no template for these elements, so their
 # svg:title and text come out without a wrapper. draw:custom-shape and draw:g are dropped whole
 # (common/body.xsl), and draw:frame gets a wrapper (createDrawFrame).
-_BARE_SHAPES = frozenset("draw:" + n for n in (
-    "rect", "line", "polyline", "polygon", "regular-polygon", "path", "circle", "ellipse",
-    "connector", "caption", "measure", "control"))
+_BARE_SHAPES = frozenset("draw:" + n for n in ("rect", "line", "polyline", "polygon", "regular-polygon", "path", "circle", "ellipse", "connector", "caption", "measure", "control"))
 _EMPTY_DRAW_LINK_RE = re.compile(r"<draw:a\b[^<>]*>\s*</draw:a>")
 _MATH_OBJECT_RE = re.compile(r"\s*<math\b")
 
@@ -3101,13 +2810,11 @@ def simplify_drawings(fodt: str) -> str:
                 depth += -1 if close else 1
             if depth:
                 continue
-            out.extend((fodt[pos:start], _exportable_drawing(name, attrs, fodt[end:m.start()])))
+            out.extend((fodt[pos:start], _exportable_drawing(name, attrs, fodt[end : m.start()])))
             pos = m.end()
         elif close:
             continue
-        elif tag in _BARE_SHAPES or (
-            tag == "draw:object" and not empty and not _MATH_OBJECT_RE.match(fodt, m.end())
-        ):
+        elif tag in _BARE_SHAPES or (tag == "draw:object" and not empty and not _MATH_OBJECT_RE.match(fodt, m.end())):
             name, attrs, start, end = tag, tag_attrs, m.start(), m.end()
             if empty:
                 out.append(fodt[pos:start])
@@ -3156,7 +2863,7 @@ def heading_id_pattern(heading: str) -> str:
 _SHORT_OUTLINE_ID_RE = re.compile(r"a__[0-9a-f]{8}")
 EXPORT_HEADING_ANCHOR_RE = re.compile(
     r'(?P<open><h(?P<level>[1-6])\b[^>]*>)\s*<a id="(?P<id>a_[^"]*)">\s*'
-    r'(?P<span><span\b[^>]*?)(?:/>|>(?P<label>[^<]*)</span>)(?P<close>\s*</a>)'
+    r"(?P<span><span\b[^>]*?)(?:/>|>(?P<label>[^<]*)</span>)(?P<close>\s*</a>)"
 )
 
 # LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:2069-2157)
@@ -3167,7 +2874,7 @@ EXPORT_HEADING_ANCHOR_RE = re.compile(
 _EXPORT_LIST_LABEL_INNER = (
     rf'(?P<span><span\b(?=[^>]*\bstyle=(?:"[^"]*{_LIST_LABEL_STYLE_RE.pattern}[^"]*"'
     rf"|\'[^\']*{_LIST_LABEL_STYLE_RE.pattern}[^\']*\'))[^>]*?)"
-    r'(?:/>|>(?P<label>(?:[^<]|<!--(?:(?!-->).)*-->)*)</span>)'
+    r"(?:/>|>(?P<label>(?:[^<]|<!--(?:(?!-->).)*-->)*)</span>)"
 )
 EXPORT_LIST_LABEL_RE = re.compile(_EXPORT_LIST_LABEL_INNER, re.DOTALL)
 
@@ -3179,8 +2886,8 @@ EXPORT_LIST_LABEL_RE = re.compile(_EXPORT_LIST_LABEL_INNER, re.DOTALL)
 # so write-back unwrapping also matches headings whose label span was edited out;
 # relabelling requires m["span"] is not None.
 EXPORT_LIST_HEADING_ANCHOR_RE = re.compile(
-    r'(?P<prefix>(?P<open><h(?P<level>10|[1-9])\b(?P<attrs>[^>]*)>\s*)'
-    r'(?:' + _EXPORT_LIST_LABEL_INNER + r'(?P<between>\s*))?)'
+    r"(?P<prefix>(?P<open><h(?P<level>10|[1-9])\b(?P<attrs>[^>]*)>\s*)"
+    r"(?:" + _EXPORT_LIST_LABEL_INNER + r"(?P<between>\s*))?)"
     r'<a id="(?P<id>a_[^"]*)">',
     re.DOTALL,
 )
@@ -3234,14 +2941,7 @@ class _ExportHeadingAnchor(NamedTuple):
     is_list: bool = False
 
 
-def _anchor_matches(
-    live_level: int,
-    live_fold: str,
-    live_is_list: bool,
-    anchor: _ExportHeadingAnchor,
-    *,
-    exact: bool = False,
-) -> bool:
+def _anchor_matches(live_level: int, live_fold: str, live_is_list: bool, anchor: _ExportHeadingAnchor, *, exact: bool = False) -> bool:
     if live_is_list != anchor.is_list or live_level != anchor.level:
         return False
     if exact:
@@ -3278,15 +2978,7 @@ def relabel_export_heading_numbers(xhtml: str, headings: Sequence[HeadingLabel])
     if 'id="a_' not in xhtml:
         return xhtml
     matches: list[_ExportHeadingAnchor] = [
-        _ExportHeadingAnchor(
-            m,
-            start,
-            int(m["level"]),
-            _fold(_html.unescape(m["id"][start:])),
-            _heading_visible_fold(xhtml, m.end()),
-        )
-        for m in EXPORT_HEADING_ANCHOR_RE.finditer(xhtml)
-        if (start := export_heading_title_start(_html.unescape(m["label"] or ""), m["id"])) is not None
+        _ExportHeadingAnchor(m, start, int(m["level"]), _fold(_html.unescape(m["id"][start:])), _heading_visible_fold(xhtml, m.end())) for m in EXPORT_HEADING_ANCHOR_RE.finditer(xhtml) if (start := export_heading_title_start(_html.unescape(m["label"] or ""), m["id"])) is not None
     ]
     # Outline anchors place <span> inside <a>; list anchors place the float <span> before <a>,
     # so the two patterns match disjoint headings and sorting by match.start() gives document order.
@@ -3297,35 +2989,16 @@ def relabel_export_heading_numbers(xhtml: str, headings: Sequence[HeadingLabel])
             raw_label = export_list_label_text(m["label"])
             start = export_heading_title_start(raw_label, m["id"])
             if start is not None:
-                matches.append(
-                    _ExportHeadingAnchor(
-                        m,
-                        start,
-                        int(m["level"]),
-                        _fold(_html.unescape(m["id"][start:])),
-                        _heading_visible_fold(xhtml, m.end()),
-                        is_list=True,
-                    )
-                )
+                matches.append(_ExportHeadingAnchor(m, start, int(m["level"]), _fold(_html.unescape(m["id"][start:])), _heading_visible_fold(xhtml, m.end()), is_list=True))
         matches.sort(key=lambda a: a.match.start())
     if not matches:
         return xhtml
-    live = [
-        (h.level if h.is_list else min(h.level, 6), h.label, folded, h.is_list)
-        for h in headings
-        if (folded := _fold(h.text))
-    ]
+    live = [(h.level if h.is_list else min(h.level, 6), h.label, folded, h.is_list) for h in headings if (folded := _fold(h.text))]
 
     def _has_unmatched_later_exact(live_idx: int, after_anchor: int) -> bool:
         lvl, _lbl, fld, is_lst = live[live_idx]
-        later_exact = sum(
-            1 for j in range(after_anchor + 1, len(matches))
-            if _anchor_matches(lvl, fld, is_lst, matches[j], exact=True)
-        )
-        later_live = sum(
-            1 for k in range(live_idx + 1, len(live))
-            if live[k][0] == lvl and live[k][2] == fld and live[k][3] == is_lst
-        )
+        later_exact = sum(1 for j in range(after_anchor + 1, len(matches)) if _anchor_matches(lvl, fld, is_lst, matches[j], exact=True))
+        later_live = sum(1 for k in range(live_idx + 1, len(live)) if live[k][0] == lvl and live[k][2] == fld and live[k][3] == is_lst)
         return later_exact > later_live
 
     out: list[str] = []
@@ -3342,18 +3015,11 @@ def relabel_export_heading_numbers(xhtml: str, headings: Sequence[HeadingLabel])
             live_level, _live_label, live_fold, live_is_list = live[idx]
             if _anchor_matches(live_level, live_fold, live_is_list, anchor, exact=True):
                 break
-            has_later_match = any(
-                _anchor_matches(live_level, live_fold, live_is_list, matches[j])
-                for j in range(a_idx + 1, len(matches))
-            )
+            has_later_match = any(_anchor_matches(live_level, live_fold, live_is_list, matches[j]) for j in range(a_idx + 1, len(matches)))
             if _anchor_matches(live_level, live_fold, live_is_list, anchor):
                 if has_later_match:
                     break
-                later_exact_live = any(
-                    _anchor_matches(live[k][0], live[k][2], live[k][3], anchor, exact=True)
-                    and not _has_unmatched_later_exact(k, a_idx)
-                    for k in range(idx + 1, len(live))
-                )
+                later_exact_live = any(_anchor_matches(live[k][0], live[k][2], live[k][3], anchor, exact=True) and not _has_unmatched_later_exact(k, a_idx) for k in range(idx + 1, len(live)))
                 if not later_exact_live:
                     break
             elif has_later_match:
@@ -3378,13 +3044,7 @@ def relabel_export_heading_numbers(xhtml: str, headings: Sequence[HeadingLabel])
         span_end = ">" + _html.escape(label, quote=False) + "</span>" if label else "/>"
         out.append(xhtml[cursor : m.start()])
         if anchor.is_list:
-            out.append(
-                m["open"]
-                + m["span"]
-                + span_end
-                + m["between"]
-                + '<a id="a_' + idl + "_" + title + '">'
-            )
+            out.append(m["open"] + m["span"] + span_end + m["between"] + '<a id="a_' + idl + "_" + title + '">')
         else:
             out.append(m["open"] + '<a id="a_' + idl + "_" + title + '">' + m["span"] + span_end + m["close"])
         cursor = m.end()

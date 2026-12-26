@@ -12,13 +12,10 @@ import pytest
 
 # --- data-less images kept (get_content leaves the picture data out) ------------------
 
-_FRAME = ('<div data-lo-style="Standard"><div style="float:left" class="graphic-fr1" id="Assinatura">'
-          '<img style="height:1cm" alt="" src=""/></div><div style="clear:both; line-height:0;">&nbsp;</div>'
-          'Pelotas.</div>')
+_FRAME = '<div data-lo-style="Standard"><div style="float:left" class="graphic-fr1" id="Assinatura"><img style="height:1cm" alt="" src=""/></div><div style="clear:both; line-height:0;">&nbsp;</div>Pelotas.</div>'
 
 
 def _graphics_doc(*names):
-
     model = MagicMock()
     graphics = model.getGraphicObjects.return_value
     graphics.getElementNames.return_value = names
@@ -33,8 +30,7 @@ def test_swap_image_placeholders_keeps_a_picture_inside_a_heading():
     # the edit was refused as "an image without its data" before.
     from plugin.writer.image_placeholders import capture_placeholder_images
 
-    content = ('<h1 data-lo-style="Heading1"><a id="a__1423bb33"><span/></a><span class="graphic-fr1" id="Image2">'
-               '<p><img alt="" src=""/></p></span>AO DOUTO JUIZO</h1>')
+    content = '<h1 data-lo-style="Heading1"><a id="a__1423bb33"><span/></a><span class="graphic-fr1" id="Image2"><p><img alt="" src=""/></p></span>AO DOUTO JUIZO</h1>'
     swapped, kept = capture_placeholder_images(_graphics_doc("Image2"), content)
     assert [k.name for k in kept] == ["Image2"]
     assert "<img" not in swapped and "<p>" not in swapped and swapped.count(kept[0].marker) == 1
@@ -53,11 +49,7 @@ def test_swap_image_placeholders_refuses_a_picture_it_cannot_keep():
         capture_placeholder_images(_graphics_doc(), '<p>Novo <img src=""/> texto</p>')
 
 
-@pytest.mark.parametrize("markup", [
-    "<p>Novo <img src=''/> texto</p>",
-    '<p>Novo <img src = ""> texto</p>',
-    '<span id="Selo"><img src=\'\'/></span>',
-])
+@pytest.mark.parametrize("markup", ["<p>Novo <img src=''/> texto</p>", '<p>Novo <img src = ""> texto</p>', "<span id=\"Selo\"><img src=''/></span>"])
 def test_swap_image_placeholders_refuses_non_canonical_empty_src(markup):
     from plugin.framework.errors import ToolExecutionError
     from plugin.writer.image_placeholders import capture_placeholder_images
@@ -93,8 +85,7 @@ def _kept(anchor="AT_PARAGRAPH"):
 
     from plugin.writer.image_placeholders import _KeptImage
 
-    return _KeptImage("waXimg0", "Assinatura", MagicMock(), MagicMock(), SimpleNamespace(value=anchor),
-                      MagicMock(), {"TextWrap": 1})
+    return _KeptImage("waXimg0", "Assinatura", MagicMock(), MagicMock(), SimpleNamespace(value=anchor), MagicMock(), {"TextWrap": 1})
 
 
 def test_restore_puts_a_copy_where_the_marker_is_when_the_original_went():
@@ -167,8 +158,7 @@ def test_deleted_by_the_edit():
     original.getPropertyValue.return_value = SimpleNamespace(value="AS_CHARACTER")
     text = MagicMock()
     delete = MagicMock()
-    delete.getPropertyValue.side_effect = lambda name: (
-        "Delete" if name == "RedlineType" else SimpleNamespace(getText=lambda: text))
+    delete.getPropertyValue.side_effect = lambda name: ("Delete" if name == "RedlineType" else SimpleNamespace(getText=lambda: text))
     text.compareRegionStarts.return_value = 1
     text.compareRegionEnds.return_value = 1
     model.getRedlines.return_value.hasElements.return_value = True
@@ -231,14 +221,7 @@ def test_capture_region_images_unwraps_prefixes_and_refuses_unknown_empty():
     model.getEmbeddedObjects.return_value.hasByName.return_value = False
     text_obj = MagicMock()
 
-    html = (
-        "\n<!--Next 'div' is emulating the top height of a draw:frame.-->\n"
-        '<div style="height:0.3cm;">&nbsp;</div>'
-        "\n<!--Next 'div' is a draw:frame. -->\n"
-        '<div id="Logo"><img src="" alt="L"/></div>'
-        '<div style="clear:both;">\xa0</div>'
-        '<img src="data:image/png;base64,AA==" alt="bare"/>'
-    )
+    html = '\n<!--Next \'div\' is emulating the top height of a draw:frame.-->\n<div style="height:0.3cm;">&nbsp;</div>\n<!--Next \'div\' is a draw:frame. -->\n<div id="Logo"><img src="" alt="L"/></div><div style="clear:both;">\xa0</div><img src="data:image/png;base64,AA==" alt="bare"/>'
     swapped, images = image_placeholders.capture_region_images(model, text_obj, html)
     assert len(images) == 1
     assert images[0].name == "Logo"
@@ -249,13 +232,7 @@ def test_capture_region_images_unwraps_prefixes_and_refuses_unknown_empty():
     assert "data:image/png;base64," in swapped
     assert '<img src="data:image/png;base64,AA==" alt="bare"/>' in swapped
 
-    prefix_placeholder = (
-        "\n<!--Next 'div' is emulating the top height of a draw:frame.-->\n"
-        '<div style="height:0.3cm;">&nbsp;</div>'
-        "\n<!--Next 'span' is a draw:frame. -->\n"
-        '<span id="Logo"><img src="" alt="L"/></span>'
-        '<div style="clear:both;">&nbsp;</div>'
-    )
+    prefix_placeholder = '\n<!--Next \'div\' is emulating the top height of a draw:frame.-->\n<div style="height:0.3cm;">&nbsp;</div>\n<!--Next \'span\' is a draw:frame. -->\n<span id="Logo"><img src="" alt="L"/></span><div style="clear:both;">&nbsp;</div>'
     assert image_placeholders._IMAGE_PLACEHOLDER_RE.sub("M", prefix_placeholder) == "M"
 
     with pytest.raises(ToolExecutionError, match="Missing"):
@@ -290,9 +267,7 @@ def test_capture_placeholder_images_refuses_link_inside_wrapper():
     model.getEmbeddedObjects.return_value.hasByName.return_value = False
 
     with pytest.raises(ToolExecutionError, match="without its data"):
-        image_placeholders.capture_placeholder_images(
-            model, '<div id="Logo"><a href="x"><img src=""/></a></div>'
-        )
+        image_placeholders.capture_placeholder_images(model, '<div id="Logo"><a href="x"><img src=""/></a></div>')
 
 
 def test_restore_region_images_at_page_nodata_and_in_region_dispose():
@@ -306,25 +281,17 @@ def test_restore_region_images_at_page_nodata_and_in_region_dispose():
     model = MagicMock()
     model.getGraphicObjects.return_value = graphics
 
-    kept_page = image_placeholders._KeptImage(
-        "m_page", "PageLogo", MagicMock(), "ORIG_GFX", MagicMock(value="AT_PAGE"), MagicMock(), {}
-    )
-    image_placeholders.restore_region_images(
-        model, [image_placeholders._RegionImage("m_page", "PageLogo", kept_page, True, False)]
-    )
+    kept_page = image_placeholders._KeptImage("m_page", "PageLogo", MagicMock(), "ORIG_GFX", MagicMock(value="AT_PAGE"), MagicMock(), {})
+    image_placeholders.restore_region_images(model, [image_placeholders._RegionImage("m_page", "PageLogo", kept_page, True, False)])
     assert imported_page.Graphic == "ORIG_GFX"
     imported_page.setName.assert_called_once_with("PageLogo")
 
     # in_region=True when _deleted_by_the_edit is False disposes imported copy.
     imported_in = MagicMock()
     graphics.getByName.return_value = imported_in
-    kept_in = image_placeholders._KeptImage(
-        "m_in", "InLogo", MagicMock(), "G", MagicMock(value="AT_PARAGRAPH"), MagicMock(), {}
-    )
+    kept_in = image_placeholders._KeptImage("m_in", "InLogo", MagicMock(), "G", MagicMock(value="AT_PARAGRAPH"), MagicMock(), {})
     with patch.object(image_placeholders, "_deleted_by_the_edit", return_value=False):
-        image_placeholders.restore_region_images(
-            model, [image_placeholders._RegionImage("m_in", "InLogo", kept_in, False, True)]
-        )
+        image_placeholders.restore_region_images(model, [image_placeholders._RegionImage("m_in", "InLogo", kept_in, False, True)])
     imported_in.dispose.assert_called_once()
 
 
@@ -336,18 +303,12 @@ def test_restore_image_placeholders_updates_hyperlink_from_marker():
         found = MagicMock()
         found.getPropertyValue.side_effect = lambda k: marker_props.get(k, "")
         model.findFirst.return_value = found
-        with (
-            patch.object(image_placeholders, "_deleted_by_the_edit", return_value=True),
-            patch.object(image_placeholders, "_insert_copy") as ins,
-        ):
+        with patch.object(image_placeholders, "_deleted_by_the_edit", return_value=True), patch.object(image_placeholders, "_insert_copy") as ins:
             image_placeholders._restore_image_placeholders(model, [kept_image])
         return found, ins.call_args.kwargs["props"]
 
     # Originally linked and URL changed: name and target kept.
-    kept_changed = image_placeholders._KeptImage(
-        "m1", "Pic1", MagicMock(), "G1", MagicMock(value="AT_PARAGRAPH"), MagicMock(),
-        {"HyperLinkURL": "https://old.example", "HyperLinkName": "nm", "HyperLinkTarget": "_blank"},
-    )
+    kept_changed = image_placeholders._KeptImage("m1", "Pic1", MagicMock(), "G1", MagicMock(value="AT_PARAGRAPH"), MagicMock(), {"HyperLinkURL": "https://old.example", "HyperLinkName": "nm", "HyperLinkTarget": "_blank"})
     _, props = _run(kept_changed, {"HyperLinkURL": "https://new.example"})
     assert props["HyperLinkURL"] == "https://new.example"
     assert props["HyperLinkName"] == "nm"
@@ -360,59 +321,35 @@ def test_restore_image_placeholders_updates_hyperlink_from_marker():
     assert props["HyperLinkTarget"] == ""
 
     # linked=True and originally unlinked: all three taken from marker, marker link cleared.
-    kept_wrapped = image_placeholders._KeptImage(
-        "m2", "Pic2", MagicMock(), "G2", MagicMock(value="AT_PARAGRAPH"), MagicMock(),
-        {}, linked=True,
-    )
-    found, props = _run(
-        kept_wrapped,
-        {"HyperLinkURL": "https://new.example", "HyperLinkName": "n2", "HyperLinkTarget": "_blank"},
-    )
+    kept_wrapped = image_placeholders._KeptImage("m2", "Pic2", MagicMock(), "G2", MagicMock(value="AT_PARAGRAPH"), MagicMock(), {}, linked=True)
+    found, props = _run(kept_wrapped, {"HyperLinkURL": "https://new.example", "HyperLinkName": "n2", "HyperLinkTarget": "_blank"})
     assert props["HyperLinkURL"] == "https://new.example"
     assert props["HyperLinkName"] == "n2"
     assert props["HyperLinkTarget"] == "_blank"
     found.setPropertyValue.assert_called_once_with("HyperLinkURL", "")
 
     # Not linked and originally unlinked: link props untouched.
-    kept_unlinked = image_placeholders._KeptImage(
-        "m3", "Pic3", MagicMock(), "G3", MagicMock(value="AT_PARAGRAPH"), MagicMock(),
-        {},
-    )
+    kept_unlinked = image_placeholders._KeptImage("m3", "Pic3", MagicMock(), "G3", MagicMock(value="AT_PARAGRAPH"), MagicMock(), {})
     found, props = _run(kept_unlinked, {"HyperLinkURL": "https://text.example"})
     assert "HyperLinkURL" not in props
     found.setPropertyValue.assert_not_called()
 
 
-@pytest.mark.parametrize(("markup", "want_linked", "check_clean"), [
-    (
-        '<a href="https://a/1">\n<!--Next \'div\' is a draw:frame. -->\n'
-        '<div id="Pic1"><img src=""/></div><div style="clear:both;">&nbsp;</div></a>',
-        [True], False,
-    ),
-    (
-        '\n<!--Next \'div\' is a draw:frame. -->\n<a href="https://a/2">'
-        '<div id="Pic1"><img src=""/></div></a><div style="clear:both;">&nbsp;</div>',
-        [True], True,
-    ),
-    (
-        '\n<!--Next \'span\' is a draw:frame. -->\n<a href="https://a/3" target="_blank">'
-        '<span id="Pic1"><img src=""/></span></a>',
-        [True], True,
-    ),
-    ("<a href='https://a/4'><div id=\"Pic1\"><img src=\"\"/></div></a>", [True], False),
-    (
-        '<a href="https://outer"><a href="https://inner"><div id="Pic1"><img src=""/></div></a></a>',
-        [True], False,
-    ),
-    (
-        '<a href="https://a/5"><span id="Pic1"><img src=""/></span><span id="Pic2"><img src=""/></span></a>',
-        [True, True], False,
-    ),
-    ('<a href="https://t/1">before <span id="Pic1"><img src=""/></span> after</a>', [False], False),
-    ('<a href="https://t/2"><span id="Pic1"><img src=""/></span> after</a>', [False], False),
-    ('<a name="bm"><div id="Pic1"><img src=""/></div></a>', [False], False),
-    ('<a data-href="https://t/3"><div id="Pic1"><img src=""/></div></a>', [False], False),
-])
+@pytest.mark.parametrize(
+    ("markup", "want_linked", "check_clean"),
+    [
+        ('<a href="https://a/1">\n<!--Next \'div\' is a draw:frame. -->\n<div id="Pic1"><img src=""/></div><div style="clear:both;">&nbsp;</div></a>', [True], False),
+        ('\n<!--Next \'div\' is a draw:frame. -->\n<a href="https://a/2"><div id="Pic1"><img src=""/></div></a><div style="clear:both;">&nbsp;</div>', [True], True),
+        ('\n<!--Next \'span\' is a draw:frame. -->\n<a href="https://a/3" target="_blank"><span id="Pic1"><img src=""/></span></a>', [True], True),
+        ('<a href=\'https://a/4\'><div id="Pic1"><img src=""/></div></a>', [True], False),
+        ('<a href="https://outer"><a href="https://inner"><div id="Pic1"><img src=""/></div></a></a>', [True], False),
+        ('<a href="https://a/5"><span id="Pic1"><img src=""/></span><span id="Pic2"><img src=""/></span></a>', [True, True], False),
+        ('<a href="https://t/1">before <span id="Pic1"><img src=""/></span> after</a>', [False], False),
+        ('<a href="https://t/2"><span id="Pic1"><img src=""/></span> after</a>', [False], False),
+        ('<a name="bm"><div id="Pic1"><img src=""/></div></a>', [False], False),
+        ('<a data-href="https://t/3"><div id="Pic1"><img src=""/></div></a>', [False], False),
+    ],
+)
 def test_capture_placeholder_images_detects_picture_links(markup, want_linked, check_clean):
     from plugin.writer.image_placeholders import capture_placeholder_images
 
@@ -426,24 +363,15 @@ def test_capture_placeholder_images_detects_picture_links(markup, want_linked, c
 def test_capture_placeholder_images_keeps_horizontal_space_before_closing_a():
     from plugin.writer.image_placeholders import capture_placeholder_images
 
-    swapped_space, kept_space = capture_placeholder_images(
-        _graphics_doc("Pic1"),
-        '<a href="https://a/6"><span id="Pic1"><img src=""/></span> </a>caption',
-    )
+    swapped_space, kept_space = capture_placeholder_images(_graphics_doc("Pic1"), '<a href="https://a/6"><span id="Pic1"><img src=""/></span> </a>caption')
     assert [k.linked for k in kept_space] == [True]
     assert swapped_space.endswith("</a> caption")
 
-    swapped_nl, kept_nl = capture_placeholder_images(
-        _graphics_doc("Pic1"),
-        '<a href="https://a/7"><span id="Pic1"><img src=""/></span>\n</a>caption',
-    )
+    swapped_nl, kept_nl = capture_placeholder_images(_graphics_doc("Pic1"), '<a href="https://a/7"><span id="Pic1"><img src=""/></span>\n</a>caption')
     assert [k.linked for k in kept_nl] == [True]
     assert swapped_nl.endswith("</a>caption")
 
-    swapped_crlf, kept_crlf = capture_placeholder_images(
-        _graphics_doc("Pic1"),
-        '<a href="https://a/8"><span id="Pic1"><img src=""/></span>\r\n</a>caption',
-    )
+    swapped_crlf, kept_crlf = capture_placeholder_images(_graphics_doc("Pic1"), '<a href="https://a/8"><span id="Pic1"><img src=""/></span>\r\n</a>caption')
     assert [k.linked for k in kept_crlf] == [True]
     assert swapped_crlf.endswith("</a>caption")
 
@@ -471,9 +399,7 @@ def test_capture_placeholder_images_refuses_embedded_object_with_helpful_message
     assert "'Chart 1'" in str(spaced_exc.value)
 
     with pytest.raises(ToolExecutionError) as mixed_exc:
-        capture_placeholder_images(
-            model, '<span id="Object1"><img src=""/></span><span id="MissingPic"><img src=""/></span>'
-        )
+        capture_placeholder_images(model, '<span id="Object1"><img src=""/></span><span id="MissingPic"><img src=""/></span>')
     msg = str(mixed_exc.value)
     assert "'Object1'" in msg and "'MissingPic'" in msg
     assert "target='search'" in msg and "include_images=true" in msg
@@ -484,20 +410,14 @@ def test_region_unlinked_picture_inside_text_link_keeps_link_untouched():
 
     orig_props = {"HyperLinkURL": "", "HyperLinkName": "", "HyperLinkTarget": ""}
     orig = _prop_obj(orig_props)
-    orig.getPropertyValue.side_effect = lambda name: {
-        "Graphic": MagicMock(),
-        "AnchorType": MagicMock(value="AT_CHARACTER"),
-        **orig_props,
-    }[name]
+    orig.getPropertyValue.side_effect = lambda name: {"Graphic": MagicMock(), "AnchorType": MagicMock(value="AT_CHARACTER"), **orig_props}[name]
     model = _graphics_doc("Pic1")
     graphics = model.getGraphicObjects.return_value
     graphics.getByName.return_value = orig
     text_obj = MagicMock()
 
     with patch("plugin.writer.image_placeholders.uno_same", return_value=True):
-        swapped, images = capture_region_images(
-            model, text_obj, '<p><a href="https://text/l">before <span id="Pic1"><img src=""/></span> after</a></p>'
-        )
+        swapped, images = capture_region_images(model, text_obj, '<p><a href="https://text/l">before <span id="Pic1"><img src=""/></span> after</a></p>')
     assert images[0].linked is False
 
     imported = _prop_obj({"HyperLinkURL": "https://text/l", "HyperLinkName": "", "HyperLinkTarget": ""})
@@ -553,9 +473,7 @@ def _frame_doc(frames=(), shapes=(), embedded=()):
         s = MagicMock()
         s.getName.return_value = name
         s.getShapeType.return_value = shape_type
-        s.getPropertyValue.side_effect = lambda p, a=anchor: (
-            SimpleNamespace(value=a) if p == "AnchorType" else (False if p == "TextBox" else None)
-        )
+        s.getPropertyValue.side_effect = lambda p, a=anchor: (SimpleNamespace(value=a) if p == "AnchorType" else (False if p == "TextBox" else None))
         s.getText.return_value.createEnumeration.return_value = None
         s.getText.return_value.getString.return_value = body_text
         shape_objs.append(s)
@@ -602,9 +520,7 @@ def test_markup_skeleton_detects_formatting_and_style_only_edits():
     assert _markup_skeleton("<p><b>red</b> blue</p>") == _markup_skeleton("<p><strong>red</strong>  blue</p>")
     assert _markup_skeleton("\n<p>DRAFT</p>\n") == _markup_skeleton("<p>DRAFT</p>")
     assert _markup_skeleton("<p>a&nbsp;b</p>") == _markup_skeleton("<p>a b</p>")
-    assert _markup_skeleton('<p>Cap <img src=""/></p>') != _markup_skeleton(
-        '<p>Cap <img src="data:image/png;base64,AAAA"/></p>'
-    )
+    assert _markup_skeleton('<p>Cap <img src=""/></p>') != _markup_skeleton('<p>Cap <img src="data:image/png;base64,AAAA"/></p>')
     assert _markup_skeleton('<p>Cap <img src=""/></p>') == _markup_skeleton("<p>Cap <img src=''/></p>")
 
 
@@ -617,21 +533,14 @@ def test_capture_stores_none_transferable_when_select_does_not_reach_target():
     ctrl.select.side_effect = None
     ctrl.getSelection.return_value = MagicMock()
 
-    html = '<div id="HiddenBox"><!--Next \'div\' was a \'draw:text-box\'.--><div><p>Secret</p></div></div>'
+    html = "<div id=\"HiddenBox\"><!--Next 'div' was a 'draw:text-box'.--><div><p>Secret</p></div></div>"
     _swapped, kept = capture_placeholder_images(model, html)
     assert len(kept) == 1 and isinstance(kept[0], _KeptFrame)
     assert kept[0].transferable is None
     ctrl.getTransferable.assert_not_called()
 
 
-@pytest.mark.parametrize(("real_name", "exported_id"), [
-    ("Picture 1", "Picture_1"),
-    ("1.Logo (a)", "a_1_Logo__a_"),
-    ("Ünïcode 图", "_n_code__"),
-    ('Logo & "Co" <1>', "Logo____Co___1_"),
-    ("Pic.1,2;3:4", "Pic_1_2_3_4"),
-    ("it's", "it_s"),
-])
+@pytest.mark.parametrize(("real_name", "exported_id"), [("Picture 1", "Picture_1"), ("1.Logo (a)", "a_1_Logo__a_"), ("Ünïcode 图", "_n_code__"), ('Logo & "Co" <1>', "Logo____Co___1_"), ("Pic.1,2;3:4", "Pic_1_2_3_4"), ("it's", "it_s")])
 def test_capture_placeholder_images_resolves_translated_picture_names(real_name, exported_id):
     """FRAMES-03: Word names pictures 'Picture 1'; exported ids resolve via the filter name map."""
     from plugin.writer.image_placeholders import capture_placeholder_images, capture_region_images
@@ -650,20 +559,14 @@ def test_capture_placeholder_images_resolves_translated_picture_names(real_name,
     assert f'name="{r_images[0].marker}"' in r_swapped
 
 
-@pytest.mark.parametrize(("names", "exported_id"), [
-    (("Pic 1", "Pic_1"), "Pic_1"),
-    (("Fig 1", "Fig.1"), "Fig_1"),
-])
+@pytest.mark.parametrize(("names", "exported_id"), [(("Pic 1", "Pic_1"), "Pic_1"), (("Fig 1", "Fig.1"), "Fig_1")])
 def test_capture_placeholder_images_refuses_colliding_picture_ids(names, exported_id):
     """FRAMES-04: two pictures mapping to the same exported id must be refused, naming both."""
     from plugin.framework.errors import ToolExecutionError
     from plugin.writer.image_placeholders import capture_placeholder_images, capture_region_images
 
     model = _graphics_doc(*names)
-    html = (
-        f'<div id="{exported_id}"><img src=""/></div>'
-        f'<div id="{exported_id}"><img src=""/></div>'
-    )
+    html = f'<div id="{exported_id}"><img src=""/></div><div id="{exported_id}"><img src=""/></div>'
     with pytest.raises(ToolExecutionError) as exc_info:
         capture_placeholder_images(model, html)
     msg = str(exc_info.value)
@@ -692,58 +595,41 @@ def test_capture_moves_at_paragraph_frame_marker_to_block_end():
     such as <hr>); AT_CHARACTER frame markers remain at their inline character position."""
     from plugin.writer.image_placeholders import capture_placeholder_images
 
-    model = _frame_doc(
-        frames=[
-            ("Box1", "AT_PARAGRAPH", "Frame body"),
-            ("HrBox", "AT_PARAGRAPH", "Before rule"),
-            ("CharBox", "AT_CHARACTER", "Char body"),
-        ]
-    )
+    model = _frame_doc(frames=[("Box1", "AT_PARAGRAPH", "Frame body"), ("HrBox", "AT_PARAGRAPH", "Before rule"), ("CharBox", "AT_CHARACTER", "Char body")])
     html = (
         '<ol><li><div data-lo-style="Standard">'
-        '<!--Next \'div\' is a draw:frame. -->\n'
+        "<!--Next 'div' is a draw:frame. -->\n"
         '<div style="width:1in; float:left" id="Box1">'
-        '<!--Next \'div\' was a \'draw:text-box\'.-->'
+        "<!--Next 'div' was a 'draw:text-box'.-->"
         '<div><p>Frame body</p></div></div><div style="clear:both;">&nbsp;</div>'
         'Two with frame<span class="odfLiEnd"/>\xa0</div></li></ol>'
         '<div data-lo-style="Standard">'
-        '<!--Next \'div\' is a draw:frame. -->\n'
+        "<!--Next 'div' is a draw:frame. -->\n"
         '<div style="width:1in; float:left" id="HrBox">'
-        '<!--Next \'div\' was a \'draw:text-box\'.-->'
+        "<!--Next 'div' was a 'draw:text-box'.-->"
         '<div><p>Before rule</p></div></div><div style="clear:both;">&nbsp;</div>'
-        'Above<hr/>Below</div>'
-        '<p>Lead '
-        '<!--Next \'div\' is a draw:frame. -->\n'
+        "Above<hr/>Below</div>"
+        "<p>Lead "
+        "<!--Next 'div' is a draw:frame. -->\n"
         '<div style="width:1in; float:left" id="CharBox">'
-        '<!--Next \'div\' was a \'draw:text-box\'.-->'
+        "<!--Next 'div' was a 'draw:text-box'.-->"
         '<div><p>Char body</p></div></div><div style="clear:both;">&nbsp;</div>'
-        'tail</p>'
+        "tail</p>"
     )
     swapped, kept = capture_placeholder_images(model, html)
     by_name = {k.name: k.marker for k in kept}
     assert f'Two with frame{by_name["Box1"]}<span class="odfLiEnd"/>' in swapped, swapped
-    assert f'Above{by_name["HrBox"]}<hr/>Below' in swapped, swapped
-    assert f'Lead {by_name["CharBox"]}tail</p>' in swapped, swapped
+    assert f"Above{by_name['HrBox']}<hr/>Below" in swapped, swapped
+    assert f"Lead {by_name['CharBox']}tail</p>" in swapped, swapped
 
 
 def test_strip_text_box_frames_drops_frame_text_keeps_pictures():
     from plugin.writer.image_placeholders import strip_text_box_frames
 
-    with_frame = (
-        "<p>Before "
-        "<!--Next 'div' is a draw:frame. -->\n"
-        '<div style="width:1in; float:left" id="Box1">'
-        "<!--Next 'div' was a 'draw:text-box'.-->"
-        '<div><p>Frame body</p></div></div><div style="clear:both;">&nbsp;</div>'
-        "after</p>"
-    )
+    with_frame = "<p>Before <!--Next 'div' is a draw:frame. -->\n<div style=\"width:1in; float:left\" id=\"Box1\"><!--Next 'div' was a 'draw:text-box'.--><div><p>Frame body</p></div></div><div style=\"clear:both;\">&nbsp;</div>after</p>"
     assert strip_text_box_frames(with_frame) == "<p>Before after</p>"
 
     assert strip_text_box_frames(_FRAME) == _FRAME
 
-    unclosed = (
-        "<p>Lead "
-        "<!--Next 'div' is a draw:frame. -->\n"
-        '<div id="Broken"><!--Next \'div\' was a \'draw:text-box\'.--><div><p>Inside</p>'
-    )
+    unclosed = "<p>Lead <!--Next 'div' is a draw:frame. -->\n<div id=\"Broken\"><!--Next 'div' was a 'draw:text-box'.--><div><p>Inside</p>"
     assert strip_text_box_frames(unclosed) == unclosed

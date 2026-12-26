@@ -7,6 +7,7 @@
 Uses an isolated UserInstallation profile and temp ODF output — never the user's
 running LibreOffice instance or profile. PDF indexing is intentionally deferred.
 """
+
 from __future__ import annotations
 
 import logging
@@ -24,19 +25,11 @@ from plugin.scripting.sandbox import wrap_command_for_sandbox
 
 log = logging.getLogger(__name__)
 
-__all__ = [
-    "LEGACY_BINARY_EXTENSIONS",
-    "convert_legacy_to_odf",
-    "temporary_converted_odf",
-]
+__all__ = ["LEGACY_BINARY_EXTENSIONS", "convert_legacy_to_odf", "temporary_converted_odf"]
 
 LEGACY_BINARY_EXTENSIONS = frozenset({".doc", ".xls", ".ppt"})
 
-_LEGACY_TO_FILTER: dict[str, str] = {
-    ".doc": "odt",
-    ".xls": "ods",
-    ".ppt": "odp",
-}
+_LEGACY_TO_FILTER: dict[str, str] = {".doc": "odt", ".xls": "ods", ".ppt": "odp"}
 
 
 def legacy_odf_filter(ext: str) -> str | None:
@@ -54,11 +47,7 @@ def resolve_soffice_executable() -> str | None:
     found = shutil.which("soffice") or shutil.which("soffice.exe")
     if found:
         return found
-    for candidate in (
-        "/usr/lib/libreoffice/program/soffice",
-        "/usr/lib64/libreoffice/program/soffice",
-        "/opt/libreoffice/program/soffice",
-    ):
+    for candidate in ("/usr/lib/libreoffice/program/soffice", "/usr/lib64/libreoffice/program/soffice", "/opt/libreoffice/program/soffice"):
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
     return None
@@ -84,39 +73,15 @@ def convert_legacy_to_odf(source_path: str, *, timeout_sec: int = 120) -> Path |
         profile_dir.mkdir()
         profile_url = profile_dir.as_uri()
 
-        cmd = [
-            soffice,
-            f"-env:UserInstallation={profile_url}",
-            "--headless",
-            "--nologo",
-            "--nodefault",
-            "--nofirststartwizard",
-            "--convert-to",
-            filter_name,
-            "--outdir",
-            out_dir,
-            str(source),
-        ]
+        cmd = [soffice, f"-env:UserInstallation={profile_url}", "--headless", "--nologo", "--nodefault", "--nofirststartwizard", "--convert-to", filter_name, "--outdir", out_dir, str(source)]
         try:
             # One-shot convert: watch_bus so Flatpak kill reaches host soffice, not only flatpak-spawn.
-            proc = ManagedSubprocess.run(
-                wrap_command_for_sandbox(cmd, watch_bus=True),
-                capture_output=True,
-                text=True,
-                timeout=max(1, int(timeout_sec)),
-                check=False,
-                kill_tree=True,
-            )
+            proc = ManagedSubprocess.run(wrap_command_for_sandbox(cmd, watch_bus=True), capture_output=True, text=True, timeout=max(1, int(timeout_sec)), check=False, kill_tree=True)
         except (OSError, subprocess.TimeoutExpired):
             log.debug("legacy soffice convert failed for %s", source_path, exc_info=True)
             return None
         if proc.returncode != 0:
-            log.debug(
-                "legacy soffice convert exit %s for %s: %s",
-                proc.returncode,
-                source_path,
-                (proc.stderr or proc.stdout or "").strip()[:500],
-            )
+            log.debug("legacy soffice convert exit %s for %s: %s", proc.returncode, source_path, (proc.stderr or proc.stdout or "").strip()[:500])
             return None
 
         expected_suffix = f".{filter_name}"

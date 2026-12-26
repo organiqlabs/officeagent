@@ -126,9 +126,7 @@ class ToolDrawPythonBase(ToolDrawSpecialBase):
 
 class ToolDrawImageBase(ToolDrawSpecialBase):
     specialized_domain: ClassVar[str | None] = "images"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Insert, list, generate, and edit images on Draw/Impress pages (same image_* tools as Writer/Calc)."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Insert, list, generate, and edit images on Draw/Impress pages (same image_* tools as Writer/Calc)."
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 
@@ -153,10 +151,7 @@ class ToolDrawVisionBase(ToolDrawSpecialBase):
     """
 
     specialized_domain: ClassVar[str | None] = "vision"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Runs OCR on the selected picture and returns its text; the page is unchanged. "
-        "Use this call for OCR; with no picture selected, ask the user to select one."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Runs OCR on the selected picture and returns its text; the page is unchanged. Use this call for OCR; with no picture selected, ask the user to select one."
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 

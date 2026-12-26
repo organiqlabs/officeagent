@@ -78,12 +78,7 @@ class RecordGesture:
 
     @property
     def holding(self) -> bool:
-        return self.phase in (
-            RecordPhase.DOWN,
-            RecordPhase.DOWN_ACTION_SEEN,
-            RecordPhase.FIRED,
-            RecordPhase.FIRED_ACTION_SEEN,
-        )
+        return self.phase in (RecordPhase.DOWN, RecordPhase.DOWN_ACTION_SEEN, RecordPhase.FIRED, RecordPhase.FIRED_ACTION_SEEN)
 
     @property
     def fired(self) -> bool:
@@ -107,29 +102,16 @@ def gesture_press(gesture: RecordGesture, *, label_is_record: bool) -> GestureSt
     cancel_timer=True so the old timer cannot fire.
     """
     if label_is_record:
-        return GestureStep(
-            dataclasses.replace(gesture, phase=RecordPhase.DOWN),
-            start_timer=True,
-        )
-    return GestureStep(
-        dataclasses.replace(gesture, phase=RecordPhase.IDLE),
-        cancel_timer=gesture.holding,
-    )
+        return GestureStep(dataclasses.replace(gesture, phase=RecordPhase.DOWN), start_timer=True)
+    return GestureStep(dataclasses.replace(gesture, phase=RecordPhase.IDLE), cancel_timer=gesture.holding)
 
 
 def gesture_hold_elapsed(gesture: RecordGesture) -> GestureStep:
     """Hold timer fired. Arm sticky and start Record once, if still held."""
     if not gesture.holding or gesture.fired:
         return GestureStep(gesture)
-    new_phase = (
-        RecordPhase.FIRED_ACTION_SEEN
-        if gesture.phase == RecordPhase.DOWN_ACTION_SEEN
-        else RecordPhase.FIRED
-    )
-    return GestureStep(
-        dataclasses.replace(gesture, phase=new_phase, sticky=True),
-        dispatch_record=True,
-    )
+    new_phase = RecordPhase.FIRED_ACTION_SEEN if gesture.phase == RecordPhase.DOWN_ACTION_SEEN else RecordPhase.FIRED
+    return GestureStep(dataclasses.replace(gesture, phase=new_phase, sticky=True), dispatch_record=True)
 
 
 def gesture_release(gesture: RecordGesture) -> GestureStep:
@@ -141,11 +123,7 @@ def gesture_release(gesture: RecordGesture) -> GestureStep:
         new_phase = RecordPhase.SUPPRESS_ACTION
     else:
         new_phase = RecordPhase.IDLE
-    return GestureStep(
-        dataclasses.replace(gesture, phase=new_phase),
-        dispatch_record=dispatch,
-        cancel_timer=True,
-    )
+    return GestureStep(dataclasses.replace(gesture, phase=new_phase), dispatch_record=dispatch, cancel_timer=True)
 
 
 def gesture_action(gesture: RecordGesture) -> GestureStep:
@@ -156,19 +134,10 @@ def gesture_action(gesture: RecordGesture) -> GestureStep:
     neither flag, so the caller handles Record / Stop Rec / Send as before.
     """
     if gesture.phase == RecordPhase.SUPPRESS_ACTION:
-        return GestureStep(
-            dataclasses.replace(gesture, phase=RecordPhase.IDLE),
-            swallowed_action=True,
-        )
+        return GestureStep(dataclasses.replace(gesture, phase=RecordPhase.IDLE), swallowed_action=True)
     if gesture.holding:
-        new_phase = {
-            RecordPhase.DOWN: RecordPhase.DOWN_ACTION_SEEN,
-            RecordPhase.FIRED: RecordPhase.FIRED_ACTION_SEEN,
-        }.get(gesture.phase, gesture.phase)
-        return GestureStep(
-            dataclasses.replace(gesture, phase=new_phase),
-            swallowed_action=True,
-        )
+        new_phase = {RecordPhase.DOWN: RecordPhase.DOWN_ACTION_SEEN, RecordPhase.FIRED: RecordPhase.FIRED_ACTION_SEEN}.get(gesture.phase, gesture.phase)
+        return GestureStep(dataclasses.replace(gesture, phase=new_phase), swallowed_action=True)
     return GestureStep(gesture)
 
 

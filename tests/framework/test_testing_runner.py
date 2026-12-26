@@ -21,53 +21,21 @@ from tests.harness.strip_bundle import skip_if_release_build
 
 from plugin.testing import platform_diag, shards
 
-from plugin.testing.cli_parse import (
-    _dotted_functions_for,
-    _expand_bare_test_filters,
-    _function_name_matches,
-    _is_case_id,
-    _module_matches_filters,
-    _parse_dotted_selector,
-    _test_function_filters,
-    expand_soak_pair,
-)
-from plugin.testing_runner import (
-    _APPLICATION_ERROR_MARKER,
-    _exit_after_summary,
-    _native_suite_sort_key,
-    collect_post_test_death,
-    current_office,
-    probe_uno_bridge,
-    record_test_end,
-    record_test_start,
-)
+from plugin.testing.cli_parse import _dotted_functions_for, _expand_bare_test_filters, _function_name_matches, _is_case_id, _module_matches_filters, _parse_dotted_selector, _test_function_filters, expand_soak_pair
+from plugin.testing_runner import _APPLICATION_ERROR_MARKER, _exit_after_summary, _native_suite_sort_key, collect_post_test_death, current_office, probe_uno_bridge, record_test_end, record_test_start
 
 
 def test_test_function_filters_skips_module_path_tokens() -> None:
     assert _test_function_filters(["test_cells_uno", "tests/calc/foo.py"]) == []
-    assert _test_function_filters(["test_read_range_format_info_performance"]) == [
-        "test_read_range_format_info_performance"
-    ]
+    assert _test_function_filters(["test_read_range_format_info_performance"]) == ["test_read_range_format_info_performance"]
 
 
 def test_parse_dotted_selector_forms() -> None:
     assert _parse_dotted_selector("tests/writer/test_foo_uno.py") is None
-    assert _parse_dotted_selector("tests/writer/test_foo_uno.test_a_uno") == (
-        "tests/writer/test_foo_uno.py",
-        ["test_a_uno"],
-    )
-    assert _parse_dotted_selector("tests/writer/test_foo_uno.test_a_uno,test_b_uno") == (
-        "tests/writer/test_foo_uno.py",
-        ["test_a_uno", "test_b_uno"],
-    )
-    assert _parse_dotted_selector("tests/writer/test_foo_uno.py.test_a_uno") == (
-        "tests/writer/test_foo_uno.py",
-        ["test_a_uno"],
-    )
-    assert _parse_dotted_selector("test_foo_uno.test_a_uno") == (
-        "test_foo_uno.py",
-        ["test_a_uno"],
-    )
+    assert _parse_dotted_selector("tests/writer/test_foo_uno.test_a_uno") == ("tests/writer/test_foo_uno.py", ["test_a_uno"])
+    assert _parse_dotted_selector("tests/writer/test_foo_uno.test_a_uno,test_b_uno") == ("tests/writer/test_foo_uno.py", ["test_a_uno", "test_b_uno"])
+    assert _parse_dotted_selector("tests/writer/test_foo_uno.py.test_a_uno") == ("tests/writer/test_foo_uno.py", ["test_a_uno"])
+    assert _parse_dotted_selector("test_foo_uno.test_a_uno") == ("test_foo_uno.py", ["test_a_uno"])
     assert _parse_dotted_selector("test_cells_uno") is None
     assert _parse_dotted_selector("tests/calc/foo.py") is None
     assert _parse_dotted_selector("E") is None
@@ -80,18 +48,12 @@ def test_test_function_filters_skips_dotted_selectors() -> None:
 
 def test_module_matches_and_dotted_functions_for_file(tmp_path: Path) -> None:
     path = tmp_path / "test_foo_uno.py"
-    path.write_text(
-        "def test_a_uno(ctx):\n    return\n\ndef test_b_uno(ctx):\n    return\n",
-        encoding="utf-8",
-    )
+    path.write_text("def test_a_uno(ctx):\n    return\n\ndef test_b_uno(ctx):\n    return\n", encoding="utf-8")
     full = str(path)
     assert _module_matches_filters(full, [f"{full[:-3]}.test_a_uno"]) is True
     assert _module_matches_filters(full, [str(tmp_path / "test_other_uno.test_a_uno")]) is False
     assert _module_matches_filters(full, ["test_foo_uno.test_a_uno"]) is True
-    assert _dotted_functions_for(full, [f"{full[:-3]}.test_a_uno,test_b_uno"]) == [
-        "test_a_uno",
-        "test_b_uno",
-    ]
+    assert _dotted_functions_for(full, [f"{full[:-3]}.test_a_uno,test_b_uno"]) == ["test_a_uno", "test_b_uno"]
     assert _dotted_functions_for(full, ["tests/other/test_other_uno.test_a_uno"]) is None
 
 
@@ -107,9 +69,7 @@ def test_expand_bare_test_filters_unique_and_ambiguous(tmp_path: Path) -> None:
     for path in (one, left, right):
         path.write_text("def test_a_uno(ctx):\n    return\n", encoding="utf-8")
     candidates = [str(one), str(left), str(right)]
-    expanded, err = _expand_bare_test_filters(
-        ["test_foo_uno.test_a_uno", "E"], candidates, str(repo)
-    )
+    expanded, err = _expand_bare_test_filters(["test_foo_uno.test_a_uno", "E"], candidates, str(repo))
     assert err is None
     assert expanded == [f"{str(one)[:-3]}.test_a_uno", "E"]
     expanded, err = _expand_bare_test_filters(["test_foo_uno.py"], candidates, str(repo))
@@ -118,9 +78,7 @@ def test_expand_bare_test_filters_unique_and_ambiguous(tmp_path: Path) -> None:
     expanded, err = _expand_bare_test_filters(["test_foo_uno"], candidates, str(repo))
     assert err is None
     assert expanded == [str(one)]
-    expanded, err = _expand_bare_test_filters(
-        ["tests/writer/test_foo_uno.test_a_uno"], candidates, str(repo)
-    )
+    expanded, err = _expand_bare_test_filters(["tests/writer/test_foo_uno.test_a_uno"], candidates, str(repo))
     assert err is None
     assert expanded == ["tests/writer/test_foo_uno.test_a_uno"]
     _, err = _expand_bare_test_filters(["test_dup_uno.py"], candidates, str(repo))
@@ -131,9 +89,7 @@ def test_expand_bare_test_filters_unique_and_ambiguous(tmp_path: Path) -> None:
     assert "tests/draw/test_dup_uno.py" in err_paths
     _, err = _expand_bare_test_filters(["test_missing_uno.test_a_uno"], candidates, str(repo))
     assert err == "no test file named test_missing_uno.py under tests/"
-    expanded, err = _expand_bare_test_filters(
-        ["test_read_range_format_info_performance"], candidates, str(repo)
-    )
+    expanded, err = _expand_bare_test_filters(["test_read_range_format_info_performance"], candidates, str(repo))
     assert err is None
     assert expanded == ["test_read_range_format_info_performance"]
 
@@ -195,10 +151,7 @@ def test_module_matches_filters_by_path_or_def_name(tmp_path: Path) -> None:
 
 def test_module_matches_filters_by_packet_letter(tmp_path: Path) -> None:
     path = tmp_path / "test_mock_llm_sidebar_uno.py"
-    path.write_text(
-        "def test_f1_crash(ctx):\n    return\n\ndef test_e7_outline(ctx):\n    return\n",
-        encoding="utf-8",
-    )
+    path.write_text("def test_f1_crash(ctx):\n    return\n\ndef test_e7_outline(ctx):\n    return\n", encoding="utf-8")
     full = str(path)
     assert _module_matches_filters(full, ["E"]) is True
     assert _module_matches_filters(full, ["B"]) is False
@@ -236,10 +189,7 @@ def test_probe_uno_bridge_states() -> None:
 
 def test_function_name_matches_draw_tree_prefix_bleed() -> None:
     """FILTER=test_get_draw_tree also selects the blank/label test; --pair must not."""
-    assert _function_name_matches(
-        "test_get_draw_tree_marks_blank_and_label_hint",
-        ["test_get_draw_tree"],
-    ) is True
+    assert _function_name_matches("test_get_draw_tree_marks_blank_and_label_hint", ["test_get_draw_tree"]) is True
     assert "test_get_draw_tree_marks_blank_and_label_hint" not in expand_soak_pair("tree-math")
 
 
@@ -284,33 +234,11 @@ def test_collect_post_test_death_soffice_exit() -> None:
     ("paths", "expected_before_pairs"),
     [
         # GHA 34551644954: other suites must run before leftover peer docs.
-        pytest.param(
-            [
-                "/tmp/tests/chatbot/test_peer_message_uno.py",
-                "/tmp/tests/doc/test_text_helpers_uno.py",
-                "/tmp/tests/chatbot/test_slash_popup_uno.py",
-            ],
-            [
-                ("test_slash_popup_uno.py", "test_text_helpers_uno.py"),
-                ("test_text_helpers_uno.py", "test_peer_message_uno.py"),
-            ],
-            id="puts_peer_last",
-        ),
+        pytest.param(["/tmp/tests/chatbot/test_peer_message_uno.py", "/tmp/tests/doc/test_text_helpers_uno.py", "/tmp/tests/chatbot/test_slash_popup_uno.py"], [("test_slash_popup_uno.py", "test_text_helpers_uno.py"), ("test_text_helpers_uno.py", "test_peer_message_uno.py")], id="puts_peer_last"),
         # GHA 34616287301: leftover Math Draw hung notebook import-filter load.
         pytest.param(
-            [
-                "/tmp/tests/chatbot/test_peer_message_uno.py",
-                "/tmp/tests/draw/test_draw_uno.py",
-                "/tmp/tests/notebook/test_import_filter_uno.py",
-                "/tmp/tests/draw/test_draw_forms_uno.py",
-                "/tmp/tests/impress/test_impress_uno.py",
-            ],
-            [
-                ("test_import_filter_uno.py", "test_draw_uno.py"),
-                ("test_draw_forms_uno.py", "test_draw_uno.py"),
-                ("test_impress_uno.py", "test_draw_uno.py"),
-                ("test_draw_uno.py", "test_peer_message_uno.py"),
-            ],
+            ["/tmp/tests/chatbot/test_peer_message_uno.py", "/tmp/tests/draw/test_draw_uno.py", "/tmp/tests/notebook/test_import_filter_uno.py", "/tmp/tests/draw/test_draw_forms_uno.py", "/tmp/tests/impress/test_impress_uno.py"],
+            [("test_import_filter_uno.py", "test_draw_uno.py"), ("test_draw_forms_uno.py", "test_draw_uno.py"), ("test_impress_uno.py", "test_draw_uno.py"), ("test_draw_uno.py", "test_peer_message_uno.py")],
             id="puts_draw_uno_before_peer",
         ),
         # GHA 34648929578: leftover paste Writers poisoned Hidden Budget_read.
@@ -336,30 +264,13 @@ def test_collect_post_test_death_soffice_exit() -> None:
         ),
         # GHA 37406913485: designs must not inherit the bridge suite's recycle.
         pytest.param(
-            [
-                "/tmp/tests/draw/test_draw_forms_uno.py",
-                "/tmp/tests/draw/test_bridge_uno.py",
-                "/tmp/tests/doc/test_visual_helpers_uno.py",
-                "/tmp/tests/draw/test_designs_uno.py",
-                "/tmp/tests/calc/test_cells_uno.py",
-                "/tmp/tests/draw/test_draw_uno.py",
-            ],
-            [
-                ("test_cells_uno.py", "test_visual_helpers_uno.py"),
-                ("test_visual_helpers_uno.py", "test_designs_uno.py"),
-                ("test_designs_uno.py", "test_bridge_uno.py"),
-                ("test_bridge_uno.py", "test_draw_forms_uno.py"),
-                ("test_draw_forms_uno.py", "test_draw_uno.py"),
-            ],
+            ["/tmp/tests/draw/test_draw_forms_uno.py", "/tmp/tests/draw/test_bridge_uno.py", "/tmp/tests/doc/test_visual_helpers_uno.py", "/tmp/tests/draw/test_designs_uno.py", "/tmp/tests/calc/test_cells_uno.py", "/tmp/tests/draw/test_draw_uno.py"],
+            [("test_cells_uno.py", "test_visual_helpers_uno.py"), ("test_visual_helpers_uno.py", "test_designs_uno.py"), ("test_designs_uno.py", "test_bridge_uno.py"), ("test_bridge_uno.py", "test_draw_forms_uno.py"), ("test_draw_forms_uno.py", "test_draw_uno.py")],
             id="runs_designs_before_bridge",
         ),
     ],
 )
-def test_native_suite_sort_key_windows_ordering(
-    monkeypatch,
-    paths: list[str],
-    expected_before_pairs: list[tuple[str, str]],
-) -> None:
+def test_native_suite_sort_key_windows_ordering(monkeypatch, paths: list[str], expected_before_pairs: list[tuple[str, str]]) -> None:
     """Windows native suite ordering isolates leftover docs and recycle boundaries."""
 
     monkeypatch.setattr(tr.sys, "platform", "win32")
@@ -372,13 +283,7 @@ def test_native_suite_sort_key_posix_keeps_path_order(monkeypatch) -> None:
     """Linux PR CI must not defer draw_uno; POSIX still closes Math OLE."""
 
     monkeypatch.setattr(tr.sys, "platform", "linux")
-    paths = [
-        "/tmp/tests/chatbot/test_peer_message_uno.py",
-        "/tmp/tests/draw/test_draw_uno.py",
-        "/tmp/tests/notebook/test_import_filter_uno.py",
-        "/tmp/tests/draw/test_designs_uno.py",
-        "/tmp/tests/draw/test_bridge_uno.py",
-    ]
+    paths = ["/tmp/tests/chatbot/test_peer_message_uno.py", "/tmp/tests/draw/test_draw_uno.py", "/tmp/tests/notebook/test_import_filter_uno.py", "/tmp/tests/draw/test_designs_uno.py", "/tmp/tests/draw/test_bridge_uno.py"]
     assert sorted(paths, key=_native_suite_sort_key) == sorted(paths)
 
 
@@ -484,15 +389,9 @@ def test_uno_module_import_error_fails_the_run(monkeypatch, tmp_path) -> None:
     tests_dir = tmp_path / "tests"
     plugin_dir.mkdir()
     tests_dir.mkdir()
-    (tests_dir / "test_r48_import_fail_uno.py").write_text(
-        "from os import no_such_writeragent_pkg_r48a\n",
-        encoding="utf-8",
-    )
+    (tests_dir / "test_r48_import_fail_uno.py").write_text("from os import no_such_writeragent_pkg_r48a\n", encoding="utf-8")
     (tests_dir / "test_r48_syntax_uno.py").write_text("def (\n", encoding="utf-8")
-    (tests_dir / "test_r48_skip_native_uno.py").write_text(
-        "SKIP_NATIVE_RUN_ALL = True\n",
-        encoding="utf-8",
-    )
+    (tests_dir / "test_r48_skip_native_uno.py").write_text("SKIP_NATIVE_RUN_ALL = True\n", encoding="utf-8")
 
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "filters", [])
@@ -502,11 +401,7 @@ def test_uno_module_import_error_fails_the_run(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("plugin.app.bootstrap", lambda ctx=None: None)
     monkeypatch.setattr("plugin.framework.uno_context.get_desktop", lambda ctx=None: None)
 
-    leaked = (
-        "plugin.tests.test_r48_import_fail_uno",
-        "plugin.tests.test_r48_syntax_uno",
-        "plugin.tests.test_r48_skip_native_uno",
-    )
+    leaked = ("plugin.tests.test_r48_import_fail_uno", "plugin.tests.test_r48_syntax_uno", "plugin.tests.test_r48_skip_native_uno")
     try:
         ctx = types.SimpleNamespace(getServiceManager=lambda: object())
         summary = json.loads(tr.run_all_tests(ctx))
@@ -595,10 +490,7 @@ def test_typo_filter_fails_the_run(monkeypatch, tmp_path) -> None:
     tests_dir = tmp_path / "tests"
     plugin_dir.mkdir()
     tests_dir.mkdir()
-    (tests_dir / "test_ok_uno.py").write_text(
-        "def test_unrelated(ctx):\n    pass\n",
-        encoding="utf-8",
-    )
+    (tests_dir / "test_ok_uno.py").write_text("def test_unrelated(ctx):\n    pass\n", encoding="utf-8")
 
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "filters", ["no_such_test_zzz"])
@@ -684,15 +576,7 @@ def test_new_suite_file_does_not_move_recorded_files() -> None:
 def test_pack_uno_subset_balances_durations_and_fills_every_worker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Subset packing balances known durations and keeps every worker non-empty."""
     assert shards.pack_uno_subset([]) == []
-    fake_durations = {
-        "tests/a/test_slow_uno.py": 40.0,
-        "tests/a/test_med1_uno.py": 20.0,
-        "tests/a/test_med2_uno.py": 20.0,
-        "tests/a/test_fast1_uno.py": 10.0,
-        "tests/a/test_fast2_uno.py": 10.0,
-        "tests/a/test_fast3_uno.py": 10.0,
-        "tests/a/test_fast4_uno.py": 10.0,
-    }
+    fake_durations = {"tests/a/test_slow_uno.py": 40.0, "tests/a/test_med1_uno.py": 20.0, "tests/a/test_med2_uno.py": 20.0, "tests/a/test_fast1_uno.py": 10.0, "tests/a/test_fast2_uno.py": 10.0, "tests/a/test_fast3_uno.py": 10.0, "tests/a/test_fast4_uno.py": 10.0}
     monkeypatch.setattr(shards, "_load_uno_shard_durations", lambda: fake_durations)
     groups = shards.pack_uno_subset(list(fake_durations), workers=3)
     assert len(groups) == 3
@@ -761,9 +645,7 @@ def test_shard_option_limits_discovery_to_its_files(monkeypatch, tmp_path) -> No
     assert {entry["name"] for entry in summary["suites"]} == {"writer.test_zz_shard_three_uno"}
 
 
-def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Full/shard discovery skips uno-probe throwaway dirs; explicit probe filters still run."""
     plugin_dir = tmp_path / "plugin"
     plugin_dir.mkdir()
@@ -772,10 +654,7 @@ def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(
     normal = tmp_path / "tests" / "writer" / "test_normal_uno.py"
     for path in (probe_ok, probe_other, normal):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            "from plugin.testing_runner import native_test\n@native_test\ndef test_ok(ctx=None):\n    pass\n",
-            encoding="utf-8",
-        )
+        path.write_text("from plugin.testing_runner import native_test\n@native_test\ndef test_ok(ctx=None):\n    pass\n", encoding="utf-8")
 
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "soak_repeat", 1)
@@ -787,11 +666,7 @@ def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(
     monkeypatch.setattr("plugin.framework.uno_context.get_desktop", lambda ctx=None: None)
 
     ctx = types.SimpleNamespace(getServiceManager=lambda: object())
-    mod_names = (
-        f"plugin.tests.{tr.PROBE_DIR_PREFIX}111.test_probe_one_uno",
-        f"plugin.tests.{tr.PROBE_DIR_PREFIX}222.test_probe_two_uno",
-        "plugin.tests.writer.test_normal_uno",
-    )
+    mod_names = (f"plugin.tests.{tr.PROBE_DIR_PREFIX}111.test_probe_one_uno", f"plugin.tests.{tr.PROBE_DIR_PREFIX}222.test_probe_two_uno", "plugin.tests.writer.test_normal_uno")
     try:
         monkeypatch.setattr(tr.current_office().options, "filters", [])
         unfiltered = json.loads(tr.run_all_tests(ctx))
@@ -799,9 +674,7 @@ def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(
 
         monkeypatch.setattr(tr.current_office().options, "filters", [str(probe_ok)])
         targeted = json.loads(tr.run_all_tests(ctx))
-        assert {entry["name"] for entry in targeted["suites"]} == {
-            f"{tr.PROBE_DIR_PREFIX}111.test_probe_one_uno"
-        }
+        assert {entry["name"] for entry in targeted["suites"]} == {f"{tr.PROBE_DIR_PREFIX}111.test_probe_one_uno"}
     finally:
         for name in mod_names:
             sys.modules.pop(name, None)
@@ -819,10 +692,7 @@ def test_parse_cli_args_visible_and_filters(monkeypatch) -> None:
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_SOAK", raising=False)
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
-    assert tr._parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"], tr.current_office().options) == [
-        "tests/x/test_cells_uno.py",
-        "E",
-    ]
+    assert tr._parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"], tr.current_office().options) == ["tests/x/test_cells_uno.py", "E"]
     assert tr.current_office().options.show_window is True
 
 
@@ -841,14 +711,8 @@ def test_parse_cli_args_rejects_bad_repeat() -> None:
 def test_parse_cli_args_pair_expands(monkeypatch) -> None:
     # _parse_cli_args sets office options; restore it so later run_module_suite tests on the same xdist worker are not filtered.
     monkeypatch.setattr(tr.current_office().options, "exact_function_names", [])
-    assert tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options) == [
-        "test_get_draw_tree",
-        "test_insert_math_draw",
-    ]
-    assert tr.current_office().options.exact_function_names == [
-        "test_get_draw_tree",
-        "test_insert_math_draw",
-    ]
+    assert tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options) == ["test_get_draw_tree", "test_insert_math_draw"]
+    assert tr.current_office().options.exact_function_names == ["test_get_draw_tree", "test_insert_math_draw"]
 
 
 def test_parse_cli_args_user_profile_sets_env(monkeypatch) -> None:
@@ -859,13 +723,7 @@ def test_parse_cli_args_user_profile_sets_env(monkeypatch) -> None:
     assert os.environ["WRITERAGENT_UNO_USER_PROFILE"] == "1"
 
 
-@pytest.mark.parametrize(
-    ("suite_name", "expected_modules_attr"),
-    [
-        ("calc.tests", "CALC_MENU_UNIT_MODULES"),
-        ("calc.integration_tests", "CALC_MENU_INTEGRATION_MODULES"),
-    ],
-)
+@pytest.mark.parametrize(("suite_name", "expected_modules_attr"), [("calc.tests", "CALC_MENU_UNIT_MODULES"), ("calc.integration_tests", "CALC_MENU_INTEGRATION_MODULES")])
 def test_calc_menu_suite_names_dispatch_to_calc_fallbacks(monkeypatch, suite_name, expected_modules_attr) -> None:
     """Regression (#2584): main.RunCalcTests passes "calc.tests"; the generic
     rule derives "run_tests_tests", which would discover zero tests and report
@@ -918,9 +776,7 @@ def test_rebootstrap_follows_the_new_office_profile(monkeypatch, tmp_path: Path)
     config_mod.save({"scripting.python_session_mode": "shared"})
     cfg_b = tmp_path / "profile_b" / "user" / "config" / "writeragent.json"
     assert cfg_b.is_file()
-    assert config_mod.parse_config_json_text(cfg_b.read_text(encoding="utf-8")) == {
-        "scripting.python_session_mode": "shared"
-    }
+    assert config_mod.parse_config_json_text(cfg_b.read_text(encoding="utf-8")) == {"scripting.python_session_mode": "shared"}
 
 
 def test_recycle_resets_and_reattaches_office_hooks(monkeypatch, tmp_path) -> None:
@@ -940,14 +796,9 @@ def test_recycle_resets_and_reattaches_office_hooks(monkeypatch, tmp_path) -> No
     def _fake_ctx(label: str, user_config: Path) -> Any:
         user_config.mkdir(parents=True, exist_ok=True)
         path_settings = types.SimpleNamespace(UserConfig=str(user_config))
-        broadcaster = types.SimpleNamespace(
-            addDocumentEventListener=lambda listener: attached.append((label, listener))
-        )
+        broadcaster = types.SimpleNamespace(addDocumentEventListener=lambda listener: attached.append((label, listener)))
 
-        desktop = types.SimpleNamespace(
-            getCurrentComponent=lambda: None,
-            getFrames=lambda: types.SimpleNamespace(getCount=lambda: 0),
-        )
+        desktop = types.SimpleNamespace(getCurrentComponent=lambda: None, getFrames=lambda: types.SimpleNamespace(getCount=lambda: 0))
 
         def _create(service: str, _ctx: Any) -> Any:
             if service == "com.sun.star.frame.GlobalEventBroadcaster":
@@ -1012,28 +863,13 @@ def test_recycle_resets_and_reattaches_office_hooks(monkeypatch, tmp_path) -> No
         office.options.use_user_profile = saved_user_profile
 
 
-def _run_two_uno_suites(
-    monkeypatch,
-    tmp_path,
-    suite_a_body: str,
-    ctx: Any,
-    *,
-    filters: list[str] | None = None,
-    soak_repeat: int = 1,
-    proc: Any = None,
-) -> dict[str, Any]:
+def _run_two_uno_suites(monkeypatch, tmp_path, suite_a_body: str, ctx: Any, *, filters: list[str] | None = None, soak_repeat: int = 1, proc: Any = None) -> dict[str, Any]:
     plugin_dir = tmp_path / "plugin"
     tests_dir = tmp_path / "tests"
     plugin_dir.mkdir()
     tests_dir.mkdir()
     (tests_dir / "test_a_uno.py").write_text(suite_a_body, encoding="utf-8")
-    (tests_dir / "test_b_uno.py").write_text(
-        "from plugin.testing_runner import native_test\n"
-        "@native_test\n"
-        "def test_b_ok(ctx):\n"
-        "    pass\n",
-        encoding="utf-8",
-    )
+    (tests_dir / "test_b_uno.py").write_text("from plugin.testing_runner import native_test\n@native_test\ndef test_b_ok(ctx):\n    pass\n", encoding="utf-8")
 
     office = tr.current_office()
     office.reset_death_signals(clear_proc=True)
@@ -1056,13 +892,7 @@ def _run_two_uno_suites(
         sys.modules.pop("plugin.tests.test_b_uno", None)
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        RuntimeError("Binary URP bridge already disposed"),
-        RuntimeError("null component context service manager"),
-    ],
-)
+@pytest.mark.parametrize("exc", [RuntimeError("Binary URP bridge already disposed"), RuntimeError("null component context service manager")])
 def test_dead_office_between_suites_fails_the_run(monkeypatch, tmp_path, exc: Exception) -> None:
     """An office the runner did not start that dies between suites stops the run and marks it failed."""
     bootstrap_calls: list[int] = []
@@ -1076,15 +906,7 @@ def test_dead_office_between_suites_fails_the_run(monkeypatch, tmp_path, exc: Ex
                 raise exc
             return object()
 
-    suite_a = (
-        "from plugin.testing_runner import native_test, teardown\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    pass\n"
-        "@teardown\n"
-        "def _td(ctx):\n"
-        "    ctx.dead = True\n"
-    )
+    suite_a = "from plugin.testing_runner import native_test, teardown\n@native_test\ndef test_ok(ctx):\n    pass\n@teardown\ndef _td(ctx):\n    ctx.dead = True\n"
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _Ctx())
 
     assert summary.get("total_passed") == 1
@@ -1099,18 +921,9 @@ def test_dead_office_between_suites_fails_the_run(monkeypatch, tmp_path, exc: Ex
 def test_failed_recycle_fails_the_run(monkeypatch, tmp_path) -> None:
     """A failed office recycle between suites must fail the run."""
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
-    monkeypatch.setattr(
-        tr,
-        "_bootstrap_office",
-        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("no office")),
-    )
+    monkeypatch.setattr(tr, "_bootstrap_office", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("no office")))
 
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    current_office().request_recycle('test')\n"
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test\n@native_test\ndef test_ok(ctx):\n    current_office().request_recycle('test')\n"
     ctx = types.SimpleNamespace(getServiceManager=lambda: object())
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, ctx)
 
@@ -1122,15 +935,7 @@ def test_failed_recycle_fails_the_run(monkeypatch, tmp_path) -> None:
     assert "office" in names
 
 
-@pytest.mark.parametrize(
-    ("code", "expected"),
-    [
-        (0, "0"),
-        (255, "255"),
-        (-11, "-11"),
-        (3221225477, "3221225477 (0xC0000005)"),
-    ],
-)
+@pytest.mark.parametrize(("code", "expected"), [(0, "0"), (255, "255"), (-11, "-11"), (3221225477, "3221225477 (0xC0000005)")])
 def test_format_exit_code_shows_windows_status_in_hex(code: int, expected: str) -> None:
     assert tr._format_exit_code(code) == expected
 
@@ -1154,13 +959,7 @@ def test_dead_office_reports_exit_code_once(monkeypatch, tmp_path, capsys) -> No
     monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
     monkeypatch.setattr(tr, "_bootstrap_office", _fake_bootstrap)
     monkeypatch.setattr(tr.time, "sleep", lambda _sec: None)
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test\n"
-        "@native_test\n"
-        "def test_boom(ctx):\n"
-        "    current_office().soffice_proc = ctx.proc\n"
-        "    raise RuntimeError('Binary URP bridge disposed during call')\n"
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test\n@native_test\ndef test_boom(ctx):\n    current_office().soffice_proc = ctx.proc\n    raise RuntimeError('Binary URP bridge disposed during call')\n"
     ctx = types.SimpleNamespace(getServiceManager=lambda: object(), proc=_FakeProc())
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, ctx)
 
@@ -1185,6 +984,7 @@ def test_office_abort_in_test_recycles_and_lists_rest_of_suite(monkeypatch, mode
     ran: list[str] = []
 
     try:
+
         def test_first(ctx=None):
             if mode == "raise":
                 raise RuntimeError("Binary URP bridge disposed during call")
@@ -1197,11 +997,7 @@ def test_office_abort_in_test_recycles_and_lists_rest_of_suite(monkeypatch, mode
         for fn in (test_first, test_after):
             tr.native_test(fn)
 
-        passed, failed, suite_log = tr.run_module_suite(
-            types.SimpleNamespace(getServiceManager=lambda: object()),
-            module,
-            "fake.abort",
-        )
+        passed, failed, suite_log = tr.run_module_suite(types.SimpleNamespace(getServiceManager=lambda: object()), module, "fake.abort")
 
         assert ran == []
         assert passed == 0
@@ -1230,13 +1026,7 @@ def test_office_abort_in_last_suite_reports_exit_and_skips_recycle(monkeypatch, 
     monkeypatch.setattr(tr, "_bootstrap_office", lambda *_a, **_k: bootstrap_calls.append(1))
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: terminate_calls.append(1))
 
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test\n"
-        "@native_test\n"
-        "def test_boom(ctx):\n"
-        "    current_office().soffice_proc = ctx.proc\n"
-        "    raise RuntimeError('Binary URP bridge disposed during call')\n"
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test\n@native_test\ndef test_boom(ctx):\n    current_office().soffice_proc = ctx.proc\n    raise RuntimeError('Binary URP bridge disposed during call')\n"
     ctx = types.SimpleNamespace(getServiceManager=lambda: object(), proc=_FakeProc())
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, ctx, filters=["test_a_uno"])
 
@@ -1277,24 +1067,8 @@ def test_office_abort_in_last_suite_of_soak_round_recycles_for_next_round(monkey
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
     monkeypatch.setattr(tr.time, "sleep", lambda _sec: None)
 
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test\n"
-        "@native_test\n"
-        "def test_boom(ctx):\n"
-        "    if ctx.state[0]:\n"
-        "        return\n"
-        "    current_office().soffice_proc = ctx.proc\n"
-        "    ctx.state[0] = 1\n"
-        "    raise RuntimeError('Binary URP bridge disposed during call')\n"
-    )
-    summary = _run_two_uno_suites(
-        monkeypatch,
-        tmp_path,
-        suite_a,
-        _OldCtx(),
-        filters=["test_a_uno"],
-        soak_repeat=2,
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test\n@native_test\ndef test_boom(ctx):\n    if ctx.state[0]:\n        return\n    current_office().soffice_proc = ctx.proc\n    ctx.state[0] = 1\n    raise RuntimeError('Binary URP bridge disposed during call')\n"
+    summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _OldCtx(), filters=["test_a_uno"], soak_repeat=2)
 
     assert bootstrap_calls == [1]
     assert summary.get("total_failed") == 1
@@ -1304,18 +1078,12 @@ def test_office_abort_in_last_suite_of_soak_round_recycles_for_next_round(monkey
 
 def test_soffice_resources_note_samples_only_soffice_bin(monkeypatch) -> None:
     recorded_pids: list[int] = []
-    csv_out = (
-        '"soffice.exe","100","Console","1","10 K"\r\n'
-        '"soffice.bin","200","Console","1","120 K"\r\n'
-        '"python.exe","300","Console","1","50 K"\r\n'
-    )
+    csv_out = '"soffice.exe","100","Console","1","10 K"\r\n"soffice.bin","200","Console","1","120 K"\r\n"python.exe","300","Console","1","50 K"\r\n'
     monkeypatch.setattr(tr.subprocess, "check_output", lambda *_a, **_k: csv_out)
 
     def fake_resources(pid: int) -> platform_diag._ProcessResources:
         recorded_pids.append(pid)
-        return platform_diag._ProcessResources(
-            gdi=10, gdi_peak=20, user=30, user_peak=40, handles=50, private_mb=128
-        )
+        return platform_diag._ProcessResources(gdi=10, gdi_peak=20, user=30, user_peak=40, handles=50, private_mb=128)
 
     monkeypatch.setattr(platform_diag, "_win32_process_resources", fake_resources)
     note = tr._soffice_resources_note()
@@ -1362,16 +1130,7 @@ def test_dead_office_after_last_suite_fails_the_run(monkeypatch, tmp_path, capsy
                 raise RuntimeError("Binary URP bridge already disposed")
             return object()
 
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test, teardown\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    pass\n"
-        "@teardown\n"
-        "def _td(ctx):\n"
-        "    ctx.dead = True\n"
-        "    current_office().soffice_proc = ctx.proc\n"
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test, teardown\n@native_test\ndef test_ok(ctx):\n    pass\n@teardown\ndef _td(ctx):\n    ctx.dead = True\n    current_office().soffice_proc = ctx.proc\n"
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _Ctx(), filters=["test_a_uno"])
 
     assert summary.get("total_passed") == 1
@@ -1396,16 +1155,7 @@ def test_last_suite_skipped_recycle_does_not_probe_wedged_office(monkeypatch, tm
                 raise RuntimeError("wedged office")
             return object()
 
-    suite_a = (
-        "from plugin.testing_runner import current_office, native_test, teardown\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    pass\n"
-        "@teardown\n"
-        "def _td(ctx):\n"
-        "    ctx.dead = True\n"
-        "    current_office().request_recycle('test')\n"
-    )
+    suite_a = "from plugin.testing_runner import current_office, native_test, teardown\n@native_test\ndef test_ok(ctx):\n    pass\n@teardown\ndef _td(ctx):\n    ctx.dead = True\n    current_office().request_recycle('test')\n"
     summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _Ctx(), filters=["test_a_uno"])
 
     assert summary.get("total_passed") == 1
@@ -1451,27 +1201,11 @@ def _install_fake_recycle(monkeypatch, *, fail: bool = False) -> list[int]:
 
 
 @pytest.mark.parametrize("dead_at_start", [False, True])
-def test_office_death_before_suite_recycles_and_records_office_failure(
-    monkeypatch, tmp_path, capsys, dead_at_start: bool
-) -> None:
+def test_office_death_before_suite_recycles_and_records_office_failure(monkeypatch, tmp_path, capsys, dead_at_start: bool) -> None:
     """A runner-owned soffice found dead before a suite is recycled, recorded once, and later suites run."""
     bootstrap_calls = _install_fake_recycle(monkeypatch)
-    suite_a = (
-        "from plugin.testing_runner import native_test, teardown\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    pass\n"
-        "@teardown\n"
-        "def _td(ctx):\n"
-        "    ctx.dead = True\n"
-    )
-    summary = _run_two_uno_suites(
-        monkeypatch,
-        tmp_path,
-        suite_a,
-        _FakeDeadableCtx(dead=dead_at_start),
-        proc=_FakeRunnerProc(),
-    )
+    suite_a = "from plugin.testing_runner import native_test, teardown\n@native_test\ndef test_ok(ctx):\n    pass\n@teardown\ndef _td(ctx):\n    ctx.dead = True\n"
+    summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _FakeDeadableCtx(dead=dead_at_start), proc=_FakeRunnerProc())
 
     err = capsys.readouterr().err
     assert err.count("OFFICE EXIT soffice_exit=134") == 1
@@ -1488,27 +1222,11 @@ def test_office_death_before_suite_recycles_and_records_office_failure(
     assert summary.get("total_failed") == 1
 
 
-def test_office_death_before_suite_failed_recycle_records_one_office_failure(
-    monkeypatch, tmp_path, capsys
-) -> None:
+def test_office_death_before_suite_failed_recycle_records_one_office_failure(monkeypatch, tmp_path, capsys) -> None:
     """A pre-suite death whose recycle fails stops the run and records one office failure."""
     bootstrap_calls = _install_fake_recycle(monkeypatch, fail=True)
-    suite_a = (
-        "from plugin.testing_runner import native_test, teardown\n"
-        "@native_test\n"
-        "def test_ok(ctx):\n"
-        "    pass\n"
-        "@teardown\n"
-        "def _td(ctx):\n"
-        "    ctx.dead = True\n"
-    )
-    summary = _run_two_uno_suites(
-        monkeypatch,
-        tmp_path,
-        suite_a,
-        _FakeDeadableCtx(dead=False),
-        proc=_FakeRunnerProc(),
-    )
+    suite_a = "from plugin.testing_runner import native_test, teardown\n@native_test\ndef test_ok(ctx):\n    pass\n@teardown\ndef _td(ctx):\n    ctx.dead = True\n"
+    summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _FakeDeadableCtx(dead=False), proc=_FakeRunnerProc())
 
     err = capsys.readouterr().err
     assert err.count("OFFICE EXIT soffice_exit=134") == 1
@@ -1519,10 +1237,7 @@ def test_office_death_before_suite_failed_recycle_records_one_office_failure(
     office_entries = [entry for entry in summary["suites"] if entry["name"] == "office"]
     assert len(office_entries) == 1
     assert office_entries[0]["failed"] == 1
-    assert (
-        "office died before test_b_uno.py; office recycle failed; remaining suites did not run"
-        in office_entries[0]["log"]
-    )
+    assert "office died before test_b_uno.py; office recycle failed; remaining suites did not run" in office_entries[0]["log"]
     assert summary.get("total_passed") == 1
     assert summary.get("total_failed") == 1
 
@@ -1530,23 +1245,8 @@ def test_office_death_before_suite_failed_recycle_records_one_office_failure(
 def test_office_abort_in_setup_recycles_and_runs_later_suites(monkeypatch, tmp_path, capsys) -> None:
     """A URP bridge abort in @setup requests a recycle, logs skipped tests, and runs later suites."""
     bootstrap_calls = _install_fake_recycle(monkeypatch)
-    suite_a = (
-        "from plugin.testing_runner import native_test, setup\n"
-        "@setup\n"
-        "def _setup(ctx):\n"
-        "    ctx.dead = True\n"
-        "    raise RuntimeError('Binary URP bridge disposed during call')\n"
-        "@native_test\n"
-        "def test_never(ctx):\n"
-        "    pass\n"
-    )
-    summary = _run_two_uno_suites(
-        monkeypatch,
-        tmp_path,
-        suite_a,
-        _FakeDeadableCtx(dead=False),
-        proc=_FakeRunnerProc(),
-    )
+    suite_a = "from plugin.testing_runner import native_test, setup\n@setup\ndef _setup(ctx):\n    ctx.dead = True\n    raise RuntimeError('Binary URP bridge disposed during call')\n@native_test\ndef test_never(ctx):\n    pass\n"
+    summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _FakeDeadableCtx(dead=False), proc=_FakeRunnerProc())
 
     err = capsys.readouterr().err
     assert err.count("OFFICE EXIT soffice_exit=134") == 1
@@ -1563,22 +1263,8 @@ def test_office_abort_in_setup_recycles_and_runs_later_suites(monkeypatch, tmp_p
 def test_office_abort_in_setup_without_runner_office_stops_the_run(monkeypatch, tmp_path, capsys) -> None:
     """A URP bridge abort in @setup on a menu run (soffice_proc=None) marks URP dead and stops the run ([4353])."""
     bootstrap_calls = _install_fake_recycle(monkeypatch)
-    suite_a = (
-        "from plugin.testing_runner import native_test, setup\n"
-        "@setup\n"
-        "def _setup(ctx):\n"
-        "    ctx.dead = True\n"
-        "    raise RuntimeError('Binary URP bridge disposed during call')\n"
-        "@native_test\n"
-        "def test_never(ctx):\n"
-        "    pass\n"
-    )
-    summary = _run_two_uno_suites(
-        monkeypatch,
-        tmp_path,
-        suite_a,
-        _FakeDeadableCtx(dead=False),
-    )
+    suite_a = "from plugin.testing_runner import native_test, setup\n@setup\ndef _setup(ctx):\n    ctx.dead = True\n    raise RuntimeError('Binary URP bridge disposed during call')\n@native_test\ndef test_never(ctx):\n    pass\n"
+    summary = _run_two_uno_suites(monkeypatch, tmp_path, suite_a, _FakeDeadableCtx(dead=False))
 
     err = capsys.readouterr().err
     assert "ABORT: URP bridge disposed at test_a_uno setup:" in err

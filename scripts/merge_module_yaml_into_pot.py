@@ -9,6 +9,7 @@ Usage:
 
 Default path: locales/writeragent.pot (relative to repo root).
 """
+
 from __future__ import annotations
 
 import os

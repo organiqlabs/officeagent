@@ -56,20 +56,7 @@ class _Shapes:
 
 
 class _Shape:
-    def __init__(
-        self,
-        shape_type: str,
-        *,
-        name: str = "",
-        text: str | None = None,
-        position: Any = None,
-        size: Any = None,
-        props: dict[str, Any] | None = None,
-        control: Any = None,
-        children: list[Any] | None = None,
-        services: set[str] | None = None,
-        clsid: str | None = None,
-    ) -> None:
+    def __init__(self, shape_type: str, *, name: str = "", text: str | None = None, position: Any = None, size: Any = None, props: dict[str, Any] | None = None, control: Any = None, children: list[Any] | None = None, services: set[str] | None = None, clsid: str | None = None) -> None:
         self._type = shape_type
         self.Name = name
         self._text = text
@@ -114,7 +101,6 @@ class _SimpleNameValue:
         self.Value = value
 
 
-
 def test_is_near_empty_text_treats_placeholders_as_blank():
     assert is_near_empty_text("")
     assert is_near_empty_text("   ")
@@ -150,13 +136,8 @@ def test_nearest_label_hint_left_priority_over_smaller_above_gap():
     assert nearest_label_hint(blank, [left, above]) == "Name:"
 
 
-
 def test_attach_label_hints_marks_fillable_only():
-    nodes = [
-        {"text": "Product:", "geometry": {"x": 100, "y": 1000, "width": 2000, "height": 400}},
-        {"fillable": True, "name": "", "geometry": {"x": 2500, "y": 1000, "width": 3000, "height": 400}},
-        {"text": "Already filled", "geometry": {"x": 2500, "y": 2000, "width": 3000, "height": 400}},
-    ]
+    nodes = [{"text": "Product:", "geometry": {"x": 100, "y": 1000, "width": 2000, "height": 400}}, {"fillable": True, "name": "", "geometry": {"x": 2500, "y": 1000, "width": 3000, "height": 400}}, {"text": "Already filled", "geometry": {"x": 2500, "y": 2000, "width": 3000, "height": 400}}]
     attach_label_hints(nodes)
     assert nodes[1]["label_hint"] == "Product:"
     assert "label_hint" not in nodes[2]
@@ -240,30 +221,10 @@ def test_control_snapshot_reraises_disposed():
 
 
 def test_build_shape_tree_top_level_and_group_child():
-    shape0 = _Shape(
-        "com.sun.star.drawing.TextShape",
-        name="lbl_product",
-        text="Product:",
-        position=_Pos(100, 100),
-        size=_Size(2000, 400),
-    )
-    child_a = _Shape(
-        "com.sun.star.drawing.TextShape",
-        text="Lot",
-        position=_Pos(100, 1000),
-        size=_Size(2000, 400),
-    )
-    child_b = _Shape(
-        "com.sun.star.drawing.TextShape",
-        name="",
-        text="",
-        position=_Pos(2500, 1000),
-        size=_Size(3000, 400),
-    )
-    shape1 = _Shape(
-        "com.sun.star.drawing.GroupShape",
-        children=[child_a, child_b],
-    )
+    shape0 = _Shape("com.sun.star.drawing.TextShape", name="lbl_product", text="Product:", position=_Pos(100, 100), size=_Size(2000, 400))
+    child_a = _Shape("com.sun.star.drawing.TextShape", text="Lot", position=_Pos(100, 1000), size=_Size(2000, 400))
+    child_b = _Shape("com.sun.star.drawing.TextShape", name="", text="", position=_Pos(2500, 1000), size=_Size(3000, 400))
+    shape1 = _Shape("com.sun.star.drawing.GroupShape", children=[child_a, child_b])
     tree = build_shape_tree(_Shapes([shape0, shape1]))
 
     assert tree[0]["index"] == 0
@@ -293,41 +254,14 @@ def test_build_shape_tree_control_connector_style_and_custom_type():
     control_shape = _Shape("com.sun.star.drawing.ControlShape", control=_FakeModel())
     shape_a = _Shape("com.sun.star.drawing.TextShape", name="NodeA", text="Alpha")
     shape_b = _Shape("com.sun.star.drawing.TextShape", name="NodeB", text="Beta")
-    connector_shape = _Shape(
-        "com.sun.star.drawing.ConnectorShape",
-        props={
-            "StartShape": shape_a,
-            "EndShape": shape_b,
-            "LineStartName": "",
-            "LineEndName": "Arrow",
-        },
-    )
+    connector_shape = _Shape("com.sun.star.drawing.ConnectorShape", props={"StartShape": shape_a, "EndShape": shape_b, "LineStartName": "", "LineEndName": "Arrow"})
+
     class _FakeEnum:
         def __init__(self, value: str) -> None:
             self.value = value
 
-    custom_shape = _Shape(
-        "com.sun.star.drawing.CustomShape",
-        props={
-            "FillColor": 0x00FF00,
-            "FillStyle": _FakeEnum("SOLID"),
-            "LineStyle": _FakeEnum("NONE"),
-            "ZOrder": 3,
-            "CustomShapeGeometry": [_SimpleNameValue("Type", "octagon")],
-        },
-    )
-    painted_custom = _Shape(
-        "com.sun.star.drawing.CustomShape",
-        props={
-            "FillStyle": _FakeEnum("SOLID"),
-            "LineStyle": _FakeEnum("SOLID"),
-            "CustomShapeGeometry": [
-                _SimpleNameValue("Type", "round-rectangle"),
-                _SimpleNameValue("ViewBox", (0, 0, 21600, 21600)),
-                _SimpleNameValue("Path", ("coords",)),
-            ],
-        },
-    )
+    custom_shape = _Shape("com.sun.star.drawing.CustomShape", props={"FillColor": 0x00FF00, "FillStyle": _FakeEnum("SOLID"), "LineStyle": _FakeEnum("NONE"), "ZOrder": 3, "CustomShapeGeometry": [_SimpleNameValue("Type", "octagon")]})
+    painted_custom = _Shape("com.sun.star.drawing.CustomShape", props={"FillStyle": _FakeEnum("SOLID"), "LineStyle": _FakeEnum("SOLID"), "CustomShapeGeometry": [_SimpleNameValue("Type", "round-rectangle"), _SimpleNameValue("ViewBox", (0, 0, 21600, 21600)), _SimpleNameValue("Path", ("coords",))]})
 
     tree = build_shape_tree(_Shapes([control_shape, connector_shape, custom_shape, painted_custom]))
 
@@ -460,12 +394,7 @@ def test_find_shape_on_page_nested_duplicate_and_missing():
     assert idx is None and shape is None and parent is None
     assert err == "Several shapes named 'Dup' at 0, 1; pass index instead."
 
-    nested_dup = _Shapes(
-        [
-            _Shape("TextShape", name="Dup"),
-            _Shape("GroupShape", children=[_Shape("TextShape", name="Dup")]),
-        ]
-    )
+    nested_dup = _Shapes([_Shape("TextShape", name="Dup"), _Shape("GroupShape", children=[_Shape("TextShape", name="Dup")])])
     idx, shape, parent, err = find_shape_on_page(nested_dup, name="Dup")
     assert idx is None and shape is None and parent is None
     assert err == "Several shapes named 'Dup' at 0, 1.0; pass index instead."
@@ -572,13 +501,7 @@ def test_shape_kind_tells_writer_frames_and_embeds_apart(shape_type, services, c
 
 
 def test_shape_summary_line_carries_name_geometry_and_text():
-    named = _Shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Box",
-        position=_Pos(100, 200),
-        size=_Size(300, 400),
-        text="Hello\nWorld",
-    )
+    named = _Shape("com.sun.star.drawing.RectangleShape", name="Box", position=_Pos(100, 200), size=_Size(300, 400), text="Hello\nWorld")
     line = shape_summary_line("3", named)
     assert "[3]" in line
     assert '"Box"' in line
@@ -659,11 +582,7 @@ def test_shape_bbox_writer_draw_and_empty():
     draw_s = _BoundShape(_Rect(715, 80, 4572, 3841))
     assert shape_bbox(draw_s, writer=False) == {"x": 715, "y": 80, "width": 4572, "height": 3841}
 
-    writer_s = _BoundShape(
-        _Rect(3501, 3501, 4000, 3000),
-        frame=_Rect(3501, 3501, 4000, 3000),
-        pos=_Pos(1000, 1000),
-    )
+    writer_s = _BoundShape(_Rect(3501, 3501, 4000, 3000), frame=_Rect(3501, 3501, 4000, 3000), pos=_Pos(1000, 1000))
     assert shape_bbox(writer_s, writer=True) == {"x": 1000, "y": 1000, "width": 4000, "height": 3000}
 
     zero_s = _BoundShape(_Rect(0, 0, 0, 0))
@@ -675,44 +594,15 @@ def test_shape_geometry_rotation_cases():
 
     # 90-degree CCW turn of (1000, 1000, 4000x2000) about centre (3000, 2000):
     # Transformation maps (0,0)->(2000, 4000), (1,0)->(2000, 0), (0,1)->(4000, 4000).
-    matrix = SimpleNamespace(
-        Line1=SimpleNamespace(Column1=0.0, Column2=2000.0, Column3=2000.0),
-        Line2=SimpleNamespace(Column1=-4000.0, Column2=0.0, Column3=4000.0),
-    )
-    turned = _Shape(
-        "com.sun.star.drawing.CustomShape",
-        position=_Pos(2000, 0),
-        size=_Size(4000, 2000),
-        props={"RotateAngle": 9000, "Transformation": matrix},
-    )
-    assert shape_geometry(turned) == {
-        "x": 1000,
-        "y": 1000,
-        "width": 4000,
-        "height": 2000,
-        "rotation_angle": 90.0,
-    }
+    matrix = SimpleNamespace(Line1=SimpleNamespace(Column1=0.0, Column2=2000.0, Column3=2000.0), Line2=SimpleNamespace(Column1=-4000.0, Column2=0.0, Column3=4000.0))
+    turned = _Shape("com.sun.star.drawing.CustomShape", position=_Pos(2000, 0), size=_Size(4000, 2000), props={"RotateAngle": 9000, "Transformation": matrix})
+    assert shape_geometry(turned) == {"x": 1000, "y": 1000, "width": 4000, "height": 2000, "rotation_angle": 90.0}
 
-    poly = _Shape(
-        "com.sun.star.drawing.PolyPolygonShape",
-        position=_Pos(2000, 0),
-        size=_Size(2000, 4000),
-        props={"RotateAngle": 9000, "Transformation": matrix},
-    )
+    poly = _Shape("com.sun.star.drawing.PolyPolygonShape", position=_Pos(2000, 0), size=_Size(2000, 4000), props={"RotateAngle": 9000, "Transformation": matrix})
     assert shape_geometry(poly) == {"x": 2000, "y": 0, "width": 2000, "height": 4000}
 
-    inline = _Shape(
-        "com.sun.star.drawing.CustomShape",
-        position=_Pos(0, 500),
-        size=_Size(4000, 2000),
-        props={"RotateAngle": 9000, "AnchorType": AS_CHARACTER, "Transformation": matrix},
-    )
+    inline = _Shape("com.sun.star.drawing.CustomShape", position=_Pos(0, 500), size=_Size(4000, 2000), props={"RotateAngle": 9000, "AnchorType": AS_CHARACTER, "Transformation": matrix})
     assert shape_geometry(inline) == {"x": 0, "y": 500, "width": 4000, "height": 2000}
 
-    plain = _Shape(
-        "com.sun.star.drawing.CustomShape",
-        position=_Pos(100, 200),
-        size=_Size(300, 400),
-        props={"RotateAngle": 0},
-    )
+    plain = _Shape("com.sun.star.drawing.CustomShape", position=_Pos(100, 200), size=_Size(300, 400), props={"RotateAngle": 0})
     assert shape_geometry(plain) == {"x": 100, "y": 200, "width": 300, "height": 400}

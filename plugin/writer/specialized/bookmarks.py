@@ -190,9 +190,7 @@ class BookmarkService(ServiceBase):
         """
         return _Untracked(doc, self._ignore_cache())
 
-    def _read_mcp_bookmark_map_and_names(
-        self, doc: Any, para_ranges: list[Any] | None = None
-    ) -> tuple[dict[int, str], list[str]]:
+    def _read_mcp_bookmark_map_and_names(self, doc: Any, para_ranges: list[Any] | None = None) -> tuple[dict[int, str], list[str]]:
         """Return ({para_index: bookmark_name}, mcp_bookmark_names)."""
         result: dict[int, str] = {}
         try:
@@ -218,9 +216,7 @@ class BookmarkService(ServiceBase):
 
         return result, mcp_names
 
-    def get_mcp_bookmark_map(
-        self, doc: Any, para_ranges: list[Any] | None = None
-    ) -> dict[int, str]:
+    def get_mcp_bookmark_map(self, doc: Any, para_ranges: list[Any] | None = None) -> dict[int, str]:
         """Return {para_index: bookmark_name} for all _mcp_ bookmarks.
 
         A failed read returns {}.
@@ -232,12 +228,7 @@ class BookmarkService(ServiceBase):
             reraise_if_disposed(exc)
             return {}
 
-    def ensure_heading_bookmarks(
-        self,
-        doc: Any,
-        heading_para_indices: list[int],
-        para_ranges: list[Any] | None = None,
-    ) -> dict[int, str]:
+    def ensure_heading_bookmarks(self, doc: Any, heading_para_indices: list[int], para_ranges: list[Any] | None = None) -> dict[int, str]:
         """Ensure every heading has an _mcp_ bookmark. Returns map.
 
         Also removes ``_mcp_`` bookmarks that are no longer on a heading.
@@ -251,9 +242,7 @@ class BookmarkService(ServiceBase):
         try:
             if para_ranges is None:
                 para_ranges = get_paragraph_ranges(doc)
-            existing_map, mcp_names = self._read_mcp_bookmark_map_and_names(
-                doc, para_ranges=para_ranges
-            )
+            existing_map, mcp_names = self._read_mcp_bookmark_map_and_names(doc, para_ranges=para_ranges)
         except Exception as exc:
             reraise_if_disposed(exc)
             # Leave locators unchanged rather than inserting or pruning _mcp_ marks
@@ -296,9 +285,7 @@ class BookmarkService(ServiceBase):
         self._ensure_save_listener(doc)
         return bookmark_map
 
-    def _unlink_bookmarks(
-        self, bookmarks: Any, text: Any, names: list[str], log_fmt: str
-    ) -> int:
+    def _unlink_bookmarks(self, bookmarks: Any, text: Any, names: list[str], log_fmt: str) -> int:
         failed = 0
         for name in names:
             try:
@@ -321,9 +308,7 @@ class BookmarkService(ServiceBase):
             reraise_if_disposed(exc)
             log.exception("Failed to access bookmarks for removal")
             return len(names)
-        return self._unlink_bookmarks(
-            bookmarks, text, names, "Failed to remove demoted heading bookmark %s"
-        )
+        return self._unlink_bookmarks(bookmarks, text, names, "Failed to remove demoted heading bookmark %s")
 
     def find_nearest_heading_bookmark(self, para_index: int, bookmark_map: Any) -> dict[str, Any] | None:
         """Find nearest heading bookmark at or before para_index."""
@@ -343,9 +328,7 @@ class BookmarkService(ServiceBase):
             log.exception("Failed to get bookmarks for removal")
             raise
         mcp_names = [n for n in names if is_mcp_bookmark_name(n)]
-        failed = self._unlink_bookmarks(
-            bookmarks, text, mcp_names, "Failed to remove _mcp_ bookmark %s"
-        )
+        failed = self._unlink_bookmarks(bookmarks, text, mcp_names, "Failed to remove _mcp_ bookmark %s")
         return len(mcp_names) - failed
 
     def cleanup_mcp_bookmarks(self, doc: Any) -> int:
@@ -473,10 +456,7 @@ class BookmarkService(ServiceBase):
         listener = _SAVE_LISTENERS.pop(key, None)
         if listener is None or source is None:
             return
-        best_effort(
-            lambda: source.removeDocumentEventListener(listener),
-            "heading bookmarks: removeDocumentEventListener failed",
-        )
+        best_effort(lambda: source.removeDocumentEventListener(listener), "heading bookmarks: removeDocumentEventListener failed")
 
 
 class BookmarkList(ToolWriterBookmarkBase):
@@ -522,14 +502,7 @@ class BookmarkCleanup(ToolWriterBookmarkBase):
 _RESERVED_MCP_NAME_ERROR = "Bookmark names starting with '_mcp_' are reserved for internal heading locators. Use bookmark_cleanup to manage them."
 
 
-def _bookmark_target(
-    doc: Any,
-    name: str,
-    *,
-    must_exist: bool,
-    reserved_ok: bool = False,
-    mcp_miss_hint: bool = False,
-) -> Any:
+def _bookmark_target(doc: Any, name: str, *, must_exist: bool, reserved_ok: bool = False, mcp_miss_hint: bool = False) -> Any:
     """Check one bookmark name and return the document's bookmark collection, or a tool error dict.
 
     must_exist=True: the name must be present; a miss carries details.hint / details.similar
@@ -545,15 +518,8 @@ def _bookmark_target(
     has_bm = bookmarks.hasByName(name)
     if must_exist and not has_bm:
         names = list(bookmarks.getElementNames())
-        hint = (
-            mcp_bookmark_miss_hint(name, names)
-            if mcp_miss_hint and is_mcp_bookmark_name(name)
-            else f"Bookmark '{name}' not found."
-        )
-        return make_tool_error(
-            hint,
-            **name_miss_details(name, names, "bookmark_list"),
-        )
+        hint = mcp_bookmark_miss_hint(name, names) if mcp_miss_hint and is_mcp_bookmark_name(name) else f"Bookmark '{name}' not found."
+        return make_tool_error(hint, **name_miss_details(name, names, "bookmark_list"))
     if not must_exist and has_bm:
         return make_tool_error(f"A bookmark named '{name}' already exists.")
     return bookmarks
@@ -678,9 +644,7 @@ class BookmarkResolve(ToolWriterBookmarkBase):
             return self._tool_error("name is required.")
 
         doc = ctx.doc
-        bookmarks = _bookmark_target(
-            doc, bookmark_name, must_exist=True, reserved_ok=True, mcp_miss_hint=True
-        )
+        bookmarks = _bookmark_target(doc, bookmark_name, must_exist=True, reserved_ok=True, mcp_miss_hint=True)
         if isinstance(bookmarks, dict):
             return bookmarks
 
@@ -696,10 +660,7 @@ class BookmarkResolve(ToolWriterBookmarkBase):
         text_obj = doc.getText()
         para_idx = paragraph_index_for_anchor(anchor, para_ranges, text_obj)
         if para_idx is None:
-            return self._tool_error(
-                "Bookmark '%s' anchor is not in the document. It may be stale after an edit, save, or bookmark_cleanup."
-                % bookmark_name
-            )
+            return self._tool_error("Bookmark '%s' anchor is not in the document. It may be stale after an edit, save, or bookmark_cleanup." % bookmark_name)
 
         result = {"status": "ok", "bookmark": bookmark_name, "paragraph_index": para_idx}
 

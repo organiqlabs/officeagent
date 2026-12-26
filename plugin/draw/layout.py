@@ -73,10 +73,7 @@ def distribute_boxes(boxes: Sequence[Box], axis: str) -> list[Box]:
     span_start = first[start_idx]
     span_end = max(b[start_idx] + b[extent_idx] for _unused, b in indexed)
     gap = (span_end - span_start - sum(b[extent_idx] for _unused, b in indexed)) / (len(indexed) - 1)
-    placed: dict[int, Box] = {
-        first_i: _with_start(first, start_idx, span_start),
-        last_i: last,
-    }
+    placed: dict[int, Box] = {first_i: _with_start(first, start_idx, span_start), last_i: last}
     cursor = span_start + first[extent_idx] + gap
     for orig_i, box in indexed[1:-1]:
         placed[orig_i] = _with_start(box, start_idx, int(round(cursor)))
@@ -84,16 +81,7 @@ def distribute_boxes(boxes: Sequence[Box], axis: str) -> list[Box]:
     return [placed[i] for i in range(len(boxes))]
 
 
-def diagram_node_boxes(
-    nodes: Sequence[dict[str, Any]],
-    layout: str,
-    page_width: int = DEFAULT_PAGE_WIDTH,
-    page_height: int = DEFAULT_PAGE_HEIGHT,
-    default_width: int = 4000,
-    default_height: int = 2000,
-    margin: int = 1500,
-    gap: int = 800,
-) -> list[Box]:
+def diagram_node_boxes(nodes: Sequence[dict[str, Any]], layout: str, page_width: int = DEFAULT_PAGE_WIDTH, page_height: int = DEFAULT_PAGE_HEIGHT, default_width: int = 4000, default_height: int = 2000, margin: int = 1500, gap: int = 800) -> list[Box]:
     """Compute node bounding boxes for a batch diagram layout.
 
     ``custom`` uses each node's ``x``/``y`` (required). Other layouts ignore
@@ -114,10 +102,7 @@ def diagram_node_boxes(
         cols = max(1, int(ceil(n**0.5)))
         cell_w = max(w for w, _unused in sizes)
         cell_h = max(h for _unused, h in sizes)
-        return [
-            (margin + (i % cols) * (cell_w + gap), margin + (i // cols) * (cell_h + gap), w, h)
-            for i, (w, h) in enumerate(sizes)
-        ]
+        return [(margin + (i % cols) * (cell_w + gap), margin + (i // cols) * (cell_h + gap), w, h) for i, (w, h) in enumerate(sizes)]
 
     pos = margin
     boxes: list[Box] = []
@@ -134,12 +119,7 @@ def diagram_node_boxes(
     return boxes
 
 
-def fit_box(
-    area: Box,
-    width: int | float,
-    height: int | float,
-    align: str = "center",
-) -> tuple[Box, float]:
+def fit_box(area: Box, width: int | float, height: int | float, align: str = "center") -> tuple[Box, float]:
     """Largest box of aspect ratio ``width:height`` inside ``area``, plus scale factor."""
     if align not in ("center", "top_left"):
         raise ValueError(f"Unknown align: {align!r}")

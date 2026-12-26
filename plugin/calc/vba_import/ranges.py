@@ -59,10 +59,7 @@ def range_parameters(project: Project) -> dict[str, set[str]]:
 
 def _may_be_range_parameters(project: Project) -> dict[str, set[str]]:
     """Parameters that could take a range, per function, before any reads are known."""
-    return {
-        name: {key(p.name) for p in procedure.params if p.type in MAY_BE_RANGE and not p.is_array and not p.is_rest}
-        for name, (procedure, _module) in project.functions.items()
-    }
+    return {name: {key(p.name) for p in procedure.params if p.type in MAY_BE_RANGE and not p.is_array and not p.is_rest} for name, (procedure, _module) in project.functions.items()}
 
 
 def _propagate_range_parameters(project: Project, may_be: dict[str, set[str]], ranges: dict[str, set[str]]) -> bool:

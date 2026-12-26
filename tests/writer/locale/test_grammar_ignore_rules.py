@@ -7,30 +7,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.framework.grammar_rule_ids import (
-    HARPER_RULE_PREFIX,
-    LANGUAGETOOL_RULE_PREFIX,
-    STABLE_RULE_PREFIXES,
-    make_rule_identifier,
-    parse_prefixed_rule_identifier,
-)
-from plugin.writer.locale.grammar_ignore_rules import (
-    IgnoreSet,
-    WA_G_RULE_PREFIX,
-    canonical_rule_key,
-    collect_ignored_reasons,
-    doc_ignored_rules,
-    is_rule_ignored,
-    normalize_reason,
-)
+from plugin.framework.grammar_rule_ids import HARPER_RULE_PREFIX, LANGUAGETOOL_RULE_PREFIX, STABLE_RULE_PREFIXES, make_rule_identifier, parse_prefixed_rule_identifier
+from plugin.writer.locale.grammar_ignore_rules import IgnoreSet, WA_G_RULE_PREFIX, canonical_rule_key, collect_ignored_reasons, doc_ignored_rules, is_rule_ignored, normalize_reason
 from plugin.writer.locale.grammar_persistence import DocumentPersistence
 from plugin.writer.locale.grammar_proofread_text import Utf16OffsetMap
 from plugin.writer.locale.ai_grammar_proofreader import _cached_errors_to_uno_tuple, WriterAgentAiGrammarProofreader
 
-_STABLE_PREFIX_CASES = (
-    (HARPER_RULE_PREFIX, "SpellCheck", "SentenceCapitalization"),
-    (LANGUAGETOOL_RULE_PREFIX, "ENGLISH_WORD_REPEAT_RULE", "UPPERCASE_SENTENCE_START"),
-)
+_STABLE_PREFIX_CASES = ((HARPER_RULE_PREFIX, "SpellCheck", "SentenceCapitalization"), (LANGUAGETOOL_RULE_PREFIX, "ENGLISH_WORD_REPEAT_RULE", "UPPERCASE_SENTENCE_START"))
 
 
 class TestGrammarIgnoreRules:
@@ -79,10 +62,7 @@ class TestGrammarIgnoreRules:
         dp = MagicMock()
         dp.ignored_rules_snapshot.return_value = {"avoid passive voice"}
         global_rule = f"{WA_G_RULE_PREFIX}Use 'an' instead of 'a'."
-        with (
-            patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp),
-            patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={global_rule}),
-        ):
+        with patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={global_rule}):
             reasons = collect_ignored_reasons("doc-x")
         assert "avoid passive voice" in reasons
         assert normalize_reason(global_rule[len(WA_G_RULE_PREFIX) :]) in reasons
@@ -91,10 +71,7 @@ class TestGrammarIgnoreRules:
         dp = MagicMock()
         dp.ignored_rules_snapshot.return_value = set()
         global_rule = make_rule_identifier(HARPER_RULE_PREFIX, "SpellCheck")
-        with (
-            patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp),
-            patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={global_rule}),
-        ):
+        with patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={global_rule}):
             reasons = collect_ignored_reasons("doc-x")
         assert "SpellCheck" in reasons
         assert "harper spellcheck" not in reasons
@@ -103,20 +80,14 @@ class TestGrammarIgnoreRules:
         dp = MagicMock()
         dp.ignored_rules_snapshot.return_value = set()
         raw = "Legacy Bare Rule!"
-        with (
-            patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp),
-            patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={raw}),
-        ):
+        with patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={raw}):
             reasons = collect_ignored_reasons("doc-x")
         assert normalize_reason(raw) in reasons
 
     def test_collect_ignored_reasons_drops_empty_keys(self) -> None:
         dp = MagicMock()
         dp.ignored_rules_snapshot.return_value = set()
-        with (
-            patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp),
-            patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={WA_G_RULE_PREFIX}),
-        ):
+        with patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={WA_G_RULE_PREFIX}):
             reasons = collect_ignored_reasons("doc-x")
         assert "" not in reasons
         assert len(reasons) == 0
@@ -154,22 +125,8 @@ class TestGrammarIgnoreRules:
         dp.ignored_rules_snapshot.return_value = {"avoid passive voice"}
 
         cached = (
-            {
-                "n_error_start": 0,
-                "n_error_length": 5,
-                "suggestions": ("active",),
-                "short_comment": "Avoid passive voice",
-                "full_comment": "Avoid passive voice",
-                "rule_identifier": "wa_g_rule||Avoid passive voice.",
-            },
-            {
-                "n_error_start": 10,
-                "n_error_length": 3,
-                "suggestions": ("an",),
-                "short_comment": "Use 'an'",
-                "full_comment": "Use 'an'",
-                "rule_identifier": "wa_g_rule||Use 'an' instead of 'a'.",
-            },
+            {"n_error_start": 0, "n_error_length": 5, "suggestions": ("active",), "short_comment": "Avoid passive voice", "full_comment": "Avoid passive voice", "rule_identifier": "wa_g_rule||Avoid passive voice."},
+            {"n_error_start": 10, "n_error_length": 3, "suggestions": ("an",), "short_comment": "Use 'an'", "full_comment": "Use 'an'", "rule_identifier": "wa_g_rule||Use 'an' instead of 'a'."},
         )
 
         u16_map = Utf16OffsetMap("This was done by him. This is a apple.")
@@ -184,10 +141,7 @@ class TestGrammarIgnoreRules:
         from tests.writer.locale.test_grammar_proofread_text import FakeBI
 
         full_text = "This was done by him. This is a apple."
-        items = [
-            {"wrong": "was done", "correct": "active", "reason": "Avoid passive voice.", "type": "grammar"},
-            {"wrong": "a apple", "correct": "an apple", "reason": "Use 'an' instead of 'a'.", "type": "grammar"},
-        ]
+        items = [{"wrong": "was done", "correct": "active", "reason": "Avoid passive voice.", "type": "grammar"}, {"wrong": "a apple", "correct": "an apple", "reason": "Use 'an' instead of 'a'.", "type": "grammar"}]
 
         ignored = {"avoid passive voice"}
         with patch("plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale", return_value=(FakeBI(), "en-US")):
@@ -204,10 +158,7 @@ class TestGrammarIgnoreRules:
 
         dp = DocumentPersistence("2")
         with patch.object(dp, "_persist_to_udprops") as mock_save:
-            with (
-                patch("plugin.writer.locale.ai_grammar_proofreader.WriterAgentAiGrammarProofreader._resolve_doc_id_for_ignore", return_value="2"),
-                patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=dp) as mock_get,
-            ):
+            with patch("plugin.writer.locale.ai_grammar_proofreader.WriterAgentAiGrammarProofreader._resolve_doc_id_for_ignore", return_value="2"), patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=dp) as mock_get:
                 pr.ignoreRule("wa_g_rule||Avoid passive voice.", None)
                 mock_get.assert_called_with("2")
                 assert "avoid passive voice" in dp.ignored_rules_snapshot()
@@ -254,22 +205,8 @@ def test_cached_errors_to_uno_tuple_filters_stable_ignored_rules(prefix: str, ig
     dp.ignored_rules_snapshot.return_value = {ignored_code}
 
     cached = (
-        {
-            "n_error_start": 0,
-            "n_error_length": 4,
-            "suggestions": ("fix",),
-            "short_comment": "ignored",
-            "full_comment": "ignored",
-            "rule_identifier": make_rule_identifier(prefix, ignored_code),
-        },
-        {
-            "n_error_start": 10,
-            "n_error_length": 3,
-            "suggestions": ("Fix",),
-            "short_comment": "other",
-            "full_comment": "other",
-            "rule_identifier": make_rule_identifier(prefix, other_code),
-        },
+        {"n_error_start": 0, "n_error_length": 4, "suggestions": ("fix",), "short_comment": "ignored", "full_comment": "ignored", "rule_identifier": make_rule_identifier(prefix, ignored_code)},
+        {"n_error_start": 10, "n_error_length": 3, "suggestions": ("Fix",), "short_comment": "other", "full_comment": "other", "rule_identifier": make_rule_identifier(prefix, other_code)},
     )
 
     u16_map = Utf16OffsetMap("This was done by him. This is a apple.")
@@ -286,22 +223,10 @@ def test_cached_errors_to_uno_tuple_filters_stable_after_reload(prefix: str, ign
     dp = MagicMock()
     dp.ignored_rules_snapshot.return_value = {ignored_code}
 
-    cached = (
-        {
-            "n_error_start": 0,
-            "n_error_length": 4,
-            "suggestions": ("fix",),
-            "short_comment": "ignored",
-            "full_comment": "ignored",
-            "rule_identifier": make_rule_identifier(prefix, ignored_code),
-        },
-    )
+    cached = ({"n_error_start": 0, "n_error_length": 4, "suggestions": ("fix",), "short_comment": "ignored", "full_comment": "ignored", "rule_identifier": make_rule_identifier(prefix, ignored_code)},)
 
     u16_map = Utf16OffsetMap("This was done by him. This is a apple.")
-    with (
-        patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp),
-        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
-    ):
+    with patch("plugin.writer.locale.grammar_ignore_rules.get_persistence", return_value=dp), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()):
         res = _cached_errors_to_uno_tuple(cached, doc_id, u16_map)
 
     assert len(res) == 0
@@ -315,10 +240,7 @@ def test_proofreader_ignore_stable_rule(prefix: str, ignored_code: str, other_co
 
     dp = DocumentPersistence("2")
     with patch.object(dp, "_persist_to_udprops") as mock_save:
-        with (
-            patch("plugin.writer.locale.ai_grammar_proofreader.WriterAgentAiGrammarProofreader._resolve_doc_id_for_ignore", return_value="2"),
-            patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=dp),
-        ):
+        with patch("plugin.writer.locale.ai_grammar_proofreader.WriterAgentAiGrammarProofreader._resolve_doc_id_for_ignore", return_value="2"), patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=dp):
             pr.ignoreRule(make_rule_identifier(prefix, ignored_code), None)
 
         assert ignored_code in dp.ignored_rules_snapshot()
@@ -347,10 +269,7 @@ def test_document_persistence_snapshot_and_add_clear_ignored_rules() -> None:
 
 
 def test_ignore_set_for_document_and_allows() -> None:
-    with (
-        patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value={"avoid passive voice"}),
-        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={"global-rule"}),
-    ):
+    with patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value={"avoid passive voice"}), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value={"global-rule"}):
         iset = IgnoreSet.for_document("doc1")
         assert not iset.allows(f"{WA_G_RULE_PREFIX}Avoid passive voice.")
         assert not iset.allows("global-rule")

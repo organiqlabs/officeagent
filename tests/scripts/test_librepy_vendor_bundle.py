@@ -28,11 +28,7 @@ def vendor_dir() -> str:
 
 
 def test_librepy_vendor_excludes_writeragent_only_packages(vendor_dir: str) -> None:
-    on_disk = {
-        entry
-        for entry in os.listdir(vendor_dir)
-        if not entry.endswith(".dist-info") and os.path.isdir(os.path.join(vendor_dir, entry))
-    }
+    on_disk = {entry for entry in os.listdir(vendor_dir) if not entry.endswith(".dist-info") and os.path.isdir(os.path.join(vendor_dir, entry))}
     for pkg in _WRITERAGENT_ONLY_VENDOR:
         if pkg in on_disk:
             assert pkg not in iter_librepy_vendor_packages(vendor_dir)
@@ -61,12 +57,7 @@ def test_filtered_sync_vendor_into_lib_copies_metadata_and_omits_excluded(tmp_pa
     (temp_vendor / "mathml_to_latex-1.0.0.dist-info" / "METADATA").write_text("Name: mathml-to-latex\nVersion: 1.0.0\n", encoding="utf-8")
     (temp_vendor / "mathml_to_latex-1.0.0.dist-info" / "RECORD").write_text("", encoding="utf-8")
 
-    count = sync_vendor_into_lib(
-        str(temp_vendor),
-        str(temp_lib),
-        prune_websockets=False,
-        only=LIBREPY_VENDOR_PACKAGES,
-    )
+    count = sync_vendor_into_lib(str(temp_vendor), str(temp_lib), prune_websockets=False, only=LIBREPY_VENDOR_PACKAGES)
     assert count == 2
     assert (temp_lib / "latex2mathml" / "__init__.py").is_file()
     assert (temp_lib / "mathml_to_latex" / "__init__.py").is_file()
@@ -82,12 +73,7 @@ def test_librepy_vendor_imports_in_isolated_process(vendor_dir: str, tmp_path: P
     import subprocess
 
     lib_dir = tmp_path / "plugin" / "lib"
-    sync_vendor_into_lib(
-        vendor_dir,
-        str(lib_dir),
-        prune_websockets=False,
-        only=LIBREPY_VENDOR_PACKAGES,
-    )
+    sync_vendor_into_lib(vendor_dir, str(lib_dir), prune_websockets=False, only=LIBREPY_VENDOR_PACKAGES)
 
     script = """
 import sys, os
@@ -103,10 +89,5 @@ import json_repair
 for mod in (latex2mathml, mathml_to_latex, isodate, json_repair):
     assert os.path.realpath(mod.__file__).startswith(os.path.realpath(lib_dir)), mod.__file__
 """
-    proc = subprocess.run(
-        [sys.executable, "-c", script, str(lib_dir)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    proc = subprocess.run([sys.executable, "-c", script, str(lib_dir)], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr

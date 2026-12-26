@@ -62,14 +62,8 @@ RESEARCH_COMPLETION_INSTRUCTION_WRITER = _RESEARCH_REPORT_PREFIX + (
     "you MUST call apply_content to format and insert this content into the document. "
     "If the user asked a standalone conversational question without requesting document edits, answer directly in the chat."
 )
-RESEARCH_COMPLETION_INSTRUCTION_CALC = _RESEARCH_REPORT_PREFIX + (
-    "If the user requested writing data or tables into the spreadsheet, call write_range to insert the values. "
-    "If the user asked a standalone conversational question without requesting sheet edits, answer directly in the chat."
-)
-RESEARCH_COMPLETION_INSTRUCTION_DRAW = _RESEARCH_REPORT_PREFIX + (
-    "If the user requested adding content or shapes to the document, use the appropriate document tools. "
-    "If the user asked a standalone conversational question, answer directly in the chat."
-)
+RESEARCH_COMPLETION_INSTRUCTION_CALC = _RESEARCH_REPORT_PREFIX + ("If the user requested writing data or tables into the spreadsheet, call write_range to insert the values. If the user asked a standalone conversational question without requesting sheet edits, answer directly in the chat.")
+RESEARCH_COMPLETION_INSTRUCTION_DRAW = _RESEARCH_REPORT_PREFIX + ("If the user requested adding content or shapes to the document, use the appropriate document tools. If the user asked a standalone conversational question, answer directly in the chat.")
 
 
 def get_research_completion_instruction(doc_type: str | None = None) -> str:
@@ -84,21 +78,13 @@ def get_research_completion_instruction(doc_type: str | None = None) -> str:
 # Sheets create: specialized hop makes empty tabs; the sheets domain includes
 # write_range so it can populate them, and this instruction prompts the outer
 # agent to fill any tab the hop left empty.
-SHEETS_CREATED_NOT_POPULATED_INSTRUCTION = (
-    "Created sheets start empty (tab exists; no cells copied). For each new tab "
-    "that has not been filled yet, do write_range onto it with source to copy a "
-    "block, or with values."
-)
+SHEETS_CREATED_NOT_POPULATED_INSTRUCTION = "Created sheets start empty (tab exists; no cells copied). For each new tab that has not been filled yet, do write_range onto it with source to copy a block, or with values."
 
 
 # The one statement that tool indexes are internal. It sits in TOOL_USAGE_PATTERNS, which is the
 # sidebar's ambient prompt and the MCP "editing" manual topic; tool descriptions that return
 # para_index or paragraph_index do not repeat it (guarded by test_paragraph_index_rule_has_one_home).
-PARAGRAPH_INDEX_DIRECTIVE = (
-    "para_index, paragraph_index, and other tool indexes are internal and shift as the document changes; "
-    "never cite them to the user. To point at a place, quote the first few words of its text "
-    "(for a search match, also its location)."
-)
+PARAGRAPH_INDEX_DIRECTIVE = "para_index, paragraph_index, and other tool indexes are internal and shift as the document changes; never cite them to the user. To point at a place, quote the first few words of its text (for a search match, also its location)."
 
 
 # Writer delegate description and Draw core directives (Calc's delegate enum hides python). A plain
@@ -123,9 +109,7 @@ IMAGE_EDIT_TASK_RULE: str = (
     "or delete the picture and insert a new one."
 )
 IMAGE_EDIT_TOOL_RULE: str = (
-    "To edit, change, or restyle the selected image, call image_generate with source_image='selection' and the "
-    "user's edit wording (for example 'make it look like a wizard'); it replaces that picture in place, "
-    "while deleting it and generating a new one inserts a different picture."
+    "To edit, change, or restyle the selected image, call image_generate with source_image='selection' and the user's edit wording (for example 'make it look like a wizard'); it replaces that picture in place, while deleting it and generating a new one inserts a different picture."
 )
 
 # Shared guidance for writing `task` strings when delegating to specialized sub-agents.
@@ -141,18 +125,10 @@ DELEGATE_SPECIALIZED_TASK_PARAM_HINT = (
 
 # Later tool calls read the live document directly; echoing modified content
 # back into chat history wastes context and corrupts links on round-trip retypes.
-DELEGATE_ANCHOR_RULE = (
-    "The document is the shared state: for edit tasks, name where data is "
-    "(TOC entry text, heading, cell range, Draw page and shape name) "
-    "and give counts rather than pasting rows, values, or links back; "
-    "for a read request, return what the user asked for."
-)
+DELEGATE_ANCHOR_RULE = "The document is the shared state: for edit tasks, name where data is (TOC entry text, heading, cell range, Draw page and shape name) and give counts rather than pasting rows, values, or links back; for a read request, return what the user asked for."
 
 # Sidebar system prompt only. The domain list lives once, in the delegate_to_subagent description (DelegateToSubagent.description_for_services); MCP uses the domain property.
-SPECIALIZED_DELEGATION_TEMPLATE = (
-    "{label} SUB-AGENTS (nested tools): The default tool list hides advanced {app} features. "
-    f"When the user needs one, call {DELEGATE_SUBAGENT_TOOL} with the domain whose line in that tool's description fits."
-)
+SPECIALIZED_DELEGATION_TEMPLATE = f"{{label}} SUB-AGENTS (nested tools): The default tool list hides advanced {{app}} features. When the user needs one, call {DELEGATE_SUBAGENT_TOOL} with the domain whose line in that tool's description fits."
 
 # Every shape length and position (x, y, width, height, line width) is one LibreOffice unit.
 # Page and slide sizes are reported in this same unit so the model never converts.
@@ -205,16 +181,10 @@ GENERIC_EDIT_CONFIRMATION_RULES = """EDITING THE DOCUMENT:
 - Any document content shown to you earlier may be a partial/truncated snapshot — before a targeted edit that depends on the exact current content, re-read through the tools."""
 
 # One short-reply rule: the Calc and Draw templates state it here; the spoken-reply suffix adds to it (and carries it for Writer, whose template has none).
-SHORT_REPLY_RULE: str = (
-    "Keep chat replies short (one short paragraph, no filler); "
-    "go longer when the user asks for detail, opinions, or ideas, or to explain a failure."
-)
+SHORT_REPLY_RULE: str = "Keep chat replies short (one short paragraph, no filler); go longer when the user asks for detail, opinions, or ideas, or to explain a failure."
 
 # Sits near the top of all three main-chat templates; sub-agent prompts and the MCP manual do not carry it.
-INDEPENDENT_TOOL_CALLS_RULE = (
-    "Make independent tool calls together in one reply; a call that needs another call's "
-    "result, or the document as another call changes it, waits for that result."
-)
+INDEPENDENT_TOOL_CALLS_RULE = "Make independent tool calls together in one reply; a call that needs another call's result, or the document as another call changes it, waits for that result."
 
 ACT_DIRECTLY_USING_TOOLS_LINE = f"Act directly using tools (perform as many steps as needed in one turn). {INDEPENDENT_TOOL_CALLS_RULE} {SHORT_REPLY_RULE}"
 
@@ -227,12 +197,7 @@ MEMORY_GUIDANCE = (
 )
 
 
-def build_specialized_sub_agent_instructions(
-    agent_label: str,
-    domain: str,
-    *,
-    extra: str = "",
-) -> str:
+def build_specialized_sub_agent_instructions(agent_label: str, domain: str, *, extra: str = "") -> str:
     """Build system instructions for a specialized domain sub-agent executor."""
     base = (
         f"You are a specialized {agent_label} task executor focused on the '{domain}' domain. "
@@ -249,10 +214,7 @@ def images_specialized_sub_agent_hint() -> str:
     Steers the images sub-agent via ``IMAGE_EDIT_TOOL_RULE`` so it keeps the user's
     edit wording and avoids deleting and regenerating a new picture.
     """
-    return (
-        f" {IMAGE_EDIT_TOOL_RULE} Discover local image files with image_list_nearby_files before"
-        " image_insert when the user refers to a photo in the folder."
-    )
+    return f" {IMAGE_EDIT_TOOL_RULE} Discover local image files with image_list_nearby_files before image_insert when the user refers to a photo in the folder."
 
 
 def python_specialized_sub_agent_hint(agent_label: str) -> str:
@@ -275,11 +237,7 @@ def python_specialized_sub_agent_hint(agent_label: str) -> str:
         )
     else:
         data_hint = " python_run_script does not inject spreadsheet `data`—use document tools for content."
-    if (
-        _python_sub_agent_policy is None
-        or _python_sub_agent_plot_hint is None
-        or _python_sub_agent_units_hint is None
-    ):
+    if _python_sub_agent_policy is None or _python_sub_agent_plot_hint is None or _python_sub_agent_units_hint is None:
         raise RuntimeError("python sub-agent prompt helpers are not registered")
     policy = _python_sub_agent_policy()
     plot_hint = _python_sub_agent_plot_hint(agent_label.lower())
@@ -373,10 +331,7 @@ SIDEBAR_VS_DOCUMENT = (
 # Writer main chat: the file-research rule the domain catalog cannot carry (never ask the user
 # to upload or paste); the web/general-knowledge boundary lives on the document_research catalog
 # line, and python/shapes routing plus the research `task` hint are in DelegateToSubagent.description_for_services.
-WRITER_CORE_DIRECTIVES = (
-    f"When the user wants {DELEGATION_USER_FILE_DATA_HINT}:\n"
-    f"{_DOCUMENT_RESEARCH_RULE_BULLETS}"
-)
+WRITER_CORE_DIRECTIVES = f"When the user wants {DELEGATION_USER_FILE_DATA_HINT}:\n{_DOCUMENT_RESEARCH_RULE_BULLETS}"
 
 
 TRANSLATION_RULES = """TRANSLATION: Translate yourself (no translate tool; never decline or claim you lack one). If the user only wants to know what the text says, reply directly without editing.
@@ -431,15 +386,7 @@ WRITER_REVIEW_MODES_SHORT = """TRACKED CHANGES:
 # rather than document text or a redline. Every other Writer domain keeps the full
 # WRITER_REVIEW_MODES_RULES block — including tracking, vision (Writer OCR inserts text and
 # flags tracked changes), and python (scripts can reach editing tools through writeragent_api).
-WRITER_SHORT_REVIEW_DOMAINS: frozenset[str] = frozenset(
-    {
-        "bookmarks",
-        "document_research",
-        "mcp",
-        "structural",
-        "web_research",
-    }
-)
+WRITER_SHORT_REVIEW_DOMAINS: frozenset[str] = frozenset({"bookmarks", "document_research", "mcp", "structural", "web_research"})
 
 
 def sub_agent_review_rules(agent_label: str, domains: Sequence[str]) -> str:
@@ -562,20 +509,13 @@ DEFAULT_CHAT_SYSTEM_PROMPT_TEMPLATE = "\n\n".join(
 # ---------------------------------------------------------------------------
 
 # The sort and header lines keep distinct shapes so small models do not merge them; has_header itself is taught on sort_range, which only the ranges sub-agent calls. Fill-down is taught on write_range's values parameter.
-_CALC_FILE_DIRECTIVES: str = (
-    f'When the user wants {DELEGATION_USER_FILE_DATA_HINT} (another file/sheet by name or path, e.g. "my spreadsheet", "cell A9 from PythonInCalc"):\n'
-    f"{_DOCUMENT_RESEARCH_RULE_BULLETS}"
-)
+_CALC_FILE_DIRECTIVES: str = f'When the user wants {DELEGATION_USER_FILE_DATA_HINT} (another file/sheet by name or path, e.g. "my spreadsheet", "cell A9 from PythonInCalc"):\n{_DOCUMENT_RESEARCH_RULE_BULLETS}'
 
 _CALC_SORT_DIRECTIVES: str = f"""SORT:
 To reorder rows, call {DELEGATE_SUBAGENT_TOOL}(domain="ranges"); do not rewrite the values yourself.
 Say in task whether row 1 holds labels, so they stay on top."""
 
-CALC_CORE_DIRECTIVES: str = (
-    f"{_CALC_FILE_DIRECTIVES}\n"
-    f'When the user wants {DELEGATION_PUBLIC_WEB_HINT}, {DELEGATE_SUBAGENT_TOOL}(domain="web_research").\n'
-    f"{_CALC_SORT_DIRECTIVES}"
-)
+CALC_CORE_DIRECTIVES: str = f'{_CALC_FILE_DIRECTIVES}\nWhen the user wants {DELEGATION_PUBLIC_WEB_HINT}, {DELEGATE_SUBAGENT_TOOL}(domain="web_research").\n{_CALC_SORT_DIRECTIVES}'
 
 # Manual topics are also served to MCP clients, which have no web_research domain;
 # the sidebar reads the web line from CALC_CORE_DIRECTIVES in its system prompt.
@@ -609,7 +549,7 @@ CALC_FORMULA_SYNTAX_TEMPLATE = (
     # Builtin sum/min/max iterate rows of the 2D CalcRange, not cells (column A1:A3 is [[10],[20],[30]]): sum raises TypeError, min/max return a whole row.
     "- `data` is always 2D (column A1:A3 is [[10],[20],[30]]); use np.sum(data) / np.mean(data), not builtin sum/min/max (those iterate rows: sum raises TypeError, min/max return a whole row)."
     # See venv_sandbox._serialize_cell_result and image_egress._insert_image_result_on_sheet_impl.
-    f"\n- Plots: an open plt figure (or result = fig) turns the =PY cell's output into a picture anchored at that cell; for an editable chart, call {DELEGATE_SUBAGENT_TOOL}(domain=\"charts\")."
+    f'\n- Plots: an open plt figure (or result = fig) turns the =PY cell\'s output into a picture anchored at that cell; for an editable chart, call {DELEGATE_SUBAGENT_TOOL}(domain="charts").'
 )
 
 DEFAULT_CALC_CHAT_SYSTEM_PROMPT_TEMPLATE = f"""You are a LibreOffice Calc spreadsheet assistant. Leave existing formatting alone unless the user asks.
@@ -640,7 +580,7 @@ DRAW_CORE_DIRECTIVES = (
     'When the user refers to another file, document, spreadsheet, or sheet by name or path (e.g. "my spreadsheet", "read cell a9 from PythonInCalc", "summary.odt") or asks to pull, read, search, or reference data from one:\n'
     f"{_DOCUMENT_RESEARCH_RULE_BULLETS}\n"
     f"{PYTHON_ROUTING_HINT}\n"
-    f'Write task as where, what, exact text, and style, for example: {DELEGATE_SUBAGENT_TOOL}(domain="shapes", task="On page 0, draw a top-to-bottom flowchart of boxes \'Start\', \'Check order\', \'Ship\', joined by connectors with arrowheads; light blue fill, black text").'
+    f"Write task as where, what, exact text, and style, for example: {DELEGATE_SUBAGENT_TOOL}(domain=\"shapes\", task=\"On page 0, draw a top-to-bottom flowchart of boxes 'Start', 'Check order', 'Ship', joined by connectors with arrowheads; light blue fill, black text\")."
 )
 
 
@@ -654,10 +594,7 @@ DRAW_GET_IMAGE_TOOL_LINE = "- image_get: when you need to see a page or picture 
 IMPRESS_PLACEHOLDER_TOOL_LINE = "- placeholder_list, then placeholder_set_text: fill slide title/body text yourself; no sub-agent needed.\n"
 IMPRESS_DESIGN_TOOL_LINE = "- design_list, then design_apply: when the user wants a new look for the whole deck.\n"
 # Registered for PresentationDocument only; _assemble_chat_prompt removes them for Draw documents.
-IMPRESS_ONLY_DRAW_PROMPT_PARTS = (
-    IMPRESS_PLACEHOLDER_TOOL_LINE,
-    IMPRESS_DESIGN_TOOL_LINE,
-)
+IMPRESS_ONLY_DRAW_PROMPT_PARTS = (IMPRESS_PLACEHOLDER_TOOL_LINE, IMPRESS_DESIGN_TOOL_LINE)
 
 DEFAULT_DRAW_CHAT_SYSTEM_PROMPT_TEMPLATE = f"""You are a LibreOffice Draw/Impress assistant. Make new content visually clear, use color purposefully, and match the existing style.
 {ACT_DIRECTLY_USING_TOOLS_LINE}
@@ -725,10 +662,7 @@ def get_greeting_for_document(model: Any) -> str:
 
 
 # Spoken chat only: tightens SHORT_REPLY_RULE for listening instead of restating it.
-TTS_SHORT_ANSWERS_INSTRUCTION = (
-    "Replies are read aloud, so by default aim for about 2–4 sentences of plain language, "
-    "with no preambles or closing questions; use lists only when they clearly help."
-)
+TTS_SHORT_ANSWERS_INSTRUCTION = "Replies are read aloud, so by default aim for about 2–4 sentences of plain language, with no preambles or closing questions; use lists only when they clearly help."
 
 
 def tts_short_answers_prompt_suffix(base: str) -> str:
@@ -777,10 +711,7 @@ def _assemble_chat_prompt(agent: str, uno_services: frozenset[str] = frozenset()
     Vision, peer, memory, and humanizer stay with the document caller.
     """
     label = agent.lower()
-    template = {
-        "calc": DEFAULT_CALC_CHAT_SYSTEM_PROMPT_TEMPLATE,
-        "draw": DEFAULT_DRAW_CHAT_SYSTEM_PROMPT_TEMPLATE,
-    }.get(label, DEFAULT_CHAT_SYSTEM_PROMPT_TEMPLATE)
+    template = {"calc": DEFAULT_CALC_CHAT_SYSTEM_PROMPT_TEMPLATE, "draw": DEFAULT_DRAW_CHAT_SYSTEM_PROMPT_TEMPLATE}.get(label, DEFAULT_CHAT_SYSTEM_PROMPT_TEMPLATE)
     core = get_core_directives_for_type(label)
     del_label, del_app = {"Calc": ("CALC", "Calc"), "Draw": ("DRAW", "Draw/Impress")}.get(agent, ("WRITER", "Writer"))
     delegation = SPECIALIZED_DELEGATION_TEMPLATE.format(label=del_label, app=del_app)
@@ -790,11 +721,7 @@ def _assemble_chat_prompt(agent: str, uno_services: frozenset[str] = frozenset()
             raise RuntimeError("python prompt extras are not registered")
         venv_policy = _python_prompt_extras(agent)
         calc_formula_syntax = CALC_FORMULA_SYNTAX_TEMPLATE.replace("{venv_policy}", venv_policy)
-    base = (
-        template.replace("{specialized_delegation}", delegation)
-        .replace("{core_directives}", core)
-        .replace("{calc_formula_syntax}", calc_formula_syntax)
-    )
+    base = template.replace("{specialized_delegation}", delegation).replace("{core_directives}", core).replace("{calc_formula_syntax}", calc_formula_syntax)
     if label == "draw":
         base = _apply_draw_get_image_tool_line(base)
         if uno_services and _doc_type.IMPRESS_DOCUMENT_SERVICE not in uno_services:
@@ -846,10 +773,7 @@ _python_sub_agent_plot_hint: Callable[[str], str] | None = None
 _python_sub_agent_units_hint: Callable[[], str] | None = None
 
 
-def set_prompt_catalog(
-    entries: Callable[..., list[dict[str, str]]],
-    domain_description: Callable[..., str],
-) -> None:
+def set_prompt_catalog(entries: Callable[..., list[dict[str, str]]], domain_description: Callable[..., str]) -> None:
     global _prompt_catalog_entries, _prompt_catalog_domain_description
     _prompt_catalog_entries = entries
     _prompt_catalog_domain_description = domain_description
@@ -864,11 +788,7 @@ def set_python_prompt_extras(fn: Callable[[str], str] | None) -> None:
     _python_prompt_extras = fn
 
 
-def set_python_sub_agent_prompt_helpers(
-    policy_fn: Callable[[], str],
-    plot_hint_fn: Callable[[str], str],
-    units_hint_fn: Callable[[], str],
-) -> None:
+def set_python_sub_agent_prompt_helpers(policy_fn: Callable[[], str], plot_hint_fn: Callable[[str], str], units_hint_fn: Callable[[], str]) -> None:
     global _python_sub_agent_policy, _python_sub_agent_plot_hint, _python_sub_agent_units_hint
     _python_sub_agent_policy = policy_fn
     _python_sub_agent_plot_hint = plot_hint_fn

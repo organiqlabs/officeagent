@@ -24,11 +24,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _VISION_DOC_TYPES = frozenset({"writer", "calc", "draw", "impress"})
-_VISION_DOCS = [
-    TEXT_DOCUMENT_SERVICE,
-    CALC_DOCUMENT_SERVICE,
-    *DRAW_AND_IMPRESS,
-]
+_VISION_DOCS = [TEXT_DOCUMENT_SERVICE, CALC_DOCUMENT_SERVICE, *DRAW_AND_IMPRESS]
 
 
 class ExtractStructureFromImage(ToolCalcVisionBase):
@@ -46,13 +42,7 @@ class ExtractStructureFromImage(ToolCalcVisionBase):
         "type": "object",
         "properties": {
             "image_name": {"type": "string", "description": "Graphic name from image_list (images domain). Empty = selected graphic(s)."},
-            "insert_into_document": {
-                "type": "boolean",
-                "description": (
-                    "When true (default), insert a high-quality representation into the document. "
-                    "When false, return extracted content only. Draw and Impress refuse true."
-                ),
-            },
+            "insert_into_document": {"type": "boolean", "description": ("When true (default), insert a high-quality representation into the document. When false, return extracted content only. Draw and Impress refuse true.")},
             "params": {"type": "object", "description": "Optional vision helper overrides (engine, ocr_backend, …)."},
         },
         "required": [],
@@ -68,17 +58,11 @@ class ExtractStructureFromImage(ToolCalcVisionBase):
         # Do not marshal this whole call: venv OCR can take minutes and would freeze the UI.
         # run_and_insert_vision_for_selection marshals only the UNO export/insert parts.
         if ctx.doc_type not in _VISION_DOC_TYPES:
-            return self._tool_error(
-                _("Vision OCR requires a Writer, Calc, Draw, or Impress document."),
-                code="VISION_ERROR",
-            )
+            return self._tool_error(_("Vision OCR requires a Writer, Calc, Draw, or Impress document."), code="VISION_ERROR")
 
         if ctx.doc_type in ("draw", "impress"):
             if "insert_into_document" in kwargs and as_bool(kwargs["insert_into_document"]):
-                return self._tool_error(
-                    _("Draw and Impress return vision text only; omit insert_into_document or set it to false."),
-                    code="VISION_ERROR",
-                )
+                return self._tool_error(_("Draw and Impress return vision text only; omit insert_into_document or set it to false."), code="VISION_ERROR")
             insert_into_document = False
         else:
             insert_into_document = as_bool(kwargs.get("insert_into_document", True))
@@ -89,14 +73,7 @@ class ExtractStructureFromImage(ToolCalcVisionBase):
             params_dict["image_name"] = image_name
 
         try:
-            result = run_and_insert_vision_for_selection(
-                ctx.ctx,
-                ctx.doc,
-                helper="extract_structure",
-                params=params_dict or None,
-                insert_into_document=insert_into_document,
-                cancel=ctx.send_cancellation,
-            )
+            result = run_and_insert_vision_for_selection(ctx.ctx, ctx.doc, helper="extract_structure", params=params_dict or None, insert_into_document=insert_into_document, cancel=ctx.send_cancellation)
         except DocumentDisposedError:
             raise
         except ToolExecutionError as exc:
@@ -111,14 +88,7 @@ class ExtractStructureFromImage(ToolCalcVisionBase):
             # Partial OCR errors lift image progress onto details for callers that skip vision_result.
             partial_fields: dict[str, Any] = {}
             if result.get("partial"):
-                partial_fields = {
-                    "partial": True,
-                    "images_processed": result.get("images_processed"),
-                    "image_names": result.get("image_names"),
-                    "failed_image": result.get("failed_image"),
-                    "failed_images": result.get("failed_images"),
-                    "inserted": bool(result.get("inserted")),
-                }
+                partial_fields = {"partial": True, "images_processed": result.get("images_processed"), "image_names": result.get("image_names"), "failed_image": result.get("failed_image"), "failed_images": result.get("failed_images"), "inserted": bool(result.get("inserted"))}
                 for key in ("deleted_images", "kept_images_delete_not_trackable"):
                     if key in result:
                         partial_fields[key] = result[key]

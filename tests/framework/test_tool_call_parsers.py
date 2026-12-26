@@ -1,7 +1,4 @@
-from plugin.contrib.tool_call_parsers import (
-    get_parser,
-    get_parser_for_model,
-)
+from plugin.contrib.tool_call_parsers import get_parser, get_parser_for_model
 
 
 def test_hermes_parser():
@@ -54,12 +51,7 @@ def test_hermes_parser_string_arguments():
 def test_hermes_parser_whitespace():
     parser = get_parser()
     # provider emitting whitespace or newlines inside and around the tags
-    text = (
-        "Hello\n"
-        "<tool_call>  \n"
-        '{"name": "test_tool", "arguments": {"cmd": "ls"}} \n'
-        "  </tool_call>"
-    )
+    text = 'Hello\n<tool_call>  \n{"name": "test_tool", "arguments": {"cmd": "ls"}} \n  </tool_call>'
     content, tool_calls = parser.parse(text)
 
     assert content == "Hello"
@@ -71,11 +63,7 @@ def test_hermes_parser_whitespace():
 
 def test_hermes_parser_multiple():
     parser = get_parser()
-    text = (
-        "Here are your calls:\n"
-        '<tool_call>{"name": "tool1", "arguments": {"a": 1}}</tool_call>\n'
-        '<tool_call>{"name": "tool2", "arguments": {"b": 2}}</tool_call>'
-    )
+    text = 'Here are your calls:\n<tool_call>{"name": "tool1", "arguments": {"a": 1}}</tool_call>\n<tool_call>{"name": "tool2", "arguments": {"b": 2}}</tool_call>'
     content, tool_calls = parser.parse(text)
 
     assert content == "Here are your calls:"

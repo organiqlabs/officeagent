@@ -20,22 +20,7 @@ from plugin.chatbot.dialogs import get_control_text, set_control_text, set_contr
 from plugin.chatbot.send_state import SendEvent, SendEventKind
 from plugin.chatbot.skills import AgentSkill, filter_agent_skills, mention_token_at_end
 from plugin.chatbot.slash_commands import classify_slash_key
-from plugin.chatbot.slash_popup import (
-    _POPUP_MAX_ROWS,
-    _POPUP_ROW_PX,
-    _above_ready_rect,
-    _create_ask_peer_listbox,
-    _defer_to_next_turn,
-    _dispose,
-    _hscroll_height,
-    _list_height,
-    _make_slash_key_handler,
-    _printable_key_char,
-    _query_peer,
-    _row_index_at_y,
-    _status_top,
-    _toolkit_for_peer,
-)
+from plugin.chatbot.slash_popup import _POPUP_MAX_ROWS, _POPUP_ROW_PX, _above_ready_rect, _create_ask_peer_listbox, _defer_to_next_turn, _dispose, _hscroll_height, _list_height, _make_slash_key_handler, _printable_key_char, _query_peer, _row_index_at_y, _status_top, _toolkit_for_peer
 from plugin.framework.errors import best_effort, suppress_disposed, uno_read
 from plugin.framework.uno_listeners import BaseKeyListener, BaseMouseListener
 
@@ -199,14 +184,7 @@ class SkillPopupController:
         _focus_ask("after TOP show")
         _defer_to_next_turn(_focus_ask, "idle refocus")
 
-    def handle_key(
-        self,
-        key_code: int,
-        modifiers: int = 0,
-        key_char: Any = None,
-        *,
-        from_overlay: bool = False,
-    ) -> bool:
+    def handle_key(self, key_code: int, modifiers: int = 0, key_char: Any = None, *, from_overlay: bool = False) -> bool:
         """True when the popup consumed the key (do not Send / insert newline)."""
         if self._disposed or not self._open:
             return False

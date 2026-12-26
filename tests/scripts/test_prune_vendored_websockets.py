@@ -13,11 +13,7 @@ from scripts.prune_vendored_websockets import prune_vendored_websockets
 
 @pytest.fixture
 def websockets_src():
-    root = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-        "vendor",
-        "websockets",
-    )
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "vendor", "websockets")
     if not os.path.isdir(root):
         pytest.skip("vendor/websockets not present — run make vendor")
     return root
@@ -51,9 +47,7 @@ def test_pruned_websockets_import_closure(pruned_websockets):
     # Isolate from project/dev installs so we exercise the pruned tree only.
     env_path = [lib_dir]
     old_path = list(sys.path)
-    old_modules = {
-        k: v for k, v in sys.modules.items() if k == "websockets" or k.startswith("websockets.")
-    }
+    old_modules = {k: v for k, v in sys.modules.items() if k == "websockets" or k.startswith("websockets.")}
     try:
         sys.path = env_path + [p for p in old_path if p not in env_path]
         for key in list(sys.modules):

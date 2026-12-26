@@ -40,16 +40,7 @@ class AgentBackend:
         """Return True if this backend can be used (e.g. CLI installed, config valid)."""
         return True
 
-    def send(
-        self,
-        queue: Any,
-        user_message: str,
-        document_context: str | None,
-        document_url: str | None,
-        system_prompt: str | None = None,
-        mcp_url: str | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> None:
+    def send(self, queue: Any, user_message: str, document_context: str | None, document_url: str | None, system_prompt: str | None = None, mcp_url: str | None = None, cancel: SendCancellation | None = None) -> None:
         """Run the agent; push events to queue. Block until done or stopped.
 
         Called from a worker thread. ``cancel`` is this send's :class:`~plugin.framework.send_cancellation.SendCancellation`;

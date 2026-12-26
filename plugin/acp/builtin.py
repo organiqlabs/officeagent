@@ -29,15 +29,6 @@ if TYPE_CHECKING:
 
 
 class BuiltinBackend(AgentBackend):
-    def send(
-        self,
-        queue: Any,
-        user_message: str,
-        document_context: str | None,
-        document_url: str | None,
-        system_prompt: str | None = None,
-        mcp_url: str | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> None:
+    def send(self, queue: Any, user_message: str, document_context: str | None, document_url: str | None, system_prompt: str | None = None, mcp_url: str | None = None, cancel: SendCancellation | None = None) -> None:
         # Should not be called; sidebar branches away when backend is builtin.
         queue.put((StreamQueueKind.ERROR, format_error_payload(RuntimeError("Built-in backend should not receive send()"))))

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Worlds for string eval: HTML blocks, Draw edges, Calc dest."""
+
 from __future__ import annotations
 
 import json
@@ -38,10 +39,7 @@ def test_html_apply_round_trip_heading_and_table() -> None:
 
 def test_style_field_from_class() -> None:
     world = WriterWorld("")
-    world.apply_content(
-        target="full_document",
-        content='<p class="Quotations">Default style paragraph one.</p>',
-    )
+    world.apply_content(target="full_document", content='<p class="Quotations">Default style paragraph one.</p>')
     styled = [b for b in world.blocks if b["style"] == "Quotations"]
     assert styled
     assert "Quotations" in world.get_html()
@@ -66,9 +64,7 @@ def test_search_in_document_offsets() -> None:
 def _draw_boxes(*texts: str) -> DrawWorld:
     draw = DrawWorld()
     for i, text in enumerate(texts):
-        res = draw.shape_upsert(
-            action="create", shape_type="rectangle", text=text, x=1000 + 3000 * i, y=1000, width=2000, height=1000
-        )
+        res = draw.shape_upsert(action="create", shape_type="rectangle", text=text, x=1000 + 3000 * i, y=1000, width=2000, height=1000)
         assert res["index"] == i
     return draw
 
@@ -147,15 +143,7 @@ def test_draw_edit_updates_shape() -> None:
     assert cleared["fillable"] is True
 
 
-@pytest.mark.parametrize(
-    "selector",
-    [
-        {"index": "1"},
-        {"index": 1.0},
-        {"name": "Shape2"},
-        {"index": None, "name": " Shape2 "},
-    ],
-)
+@pytest.mark.parametrize("selector", [{"index": "1"}, {"index": 1.0}, {"name": "Shape2"}, {"index": None, "name": " Shape2 "}])
 def test_draw_edit_by_name_or_string_index(selector: dict[str, object]) -> None:
     draw = _draw_boxes("One", "Two")
     res = _call(draw, "shape_upsert", action="edit", x="700", **selector)
@@ -289,11 +277,7 @@ def test_draw_upsert_records_arrowheads() -> None:
         ("com.sun.star.drawing.RectangleShape", "RectangleShape", None),
     ],
 )
-def test_draw_node_types_match_production(
-    shape_type: str,
-    expected_type: str,
-    expected_preset: str | None,
-) -> None:
+def test_draw_node_types_match_production(shape_type: str, expected_type: str, expected_preset: str | None) -> None:
     import oracles
 
     draw = DrawWorld()
@@ -312,10 +296,7 @@ def test_draw_node_types_match_production(
 
 def test_calc_py_dest_snapshot() -> None:
     calc = CalcWorld("Name\tAmt\nAnn\t1")
-    calc.write_range(
-        range=["J1"],
-        values='=PY("result = 1"; A1:H500)',
-    )
+    calc.write_range(range=["J1"], values='=PY("result = 1"; A1:H500)')
     snap = calc.snapshot()
     assert snap["formulas"]["J1"].startswith("=PY")
     assert snap["writes"][0]["dests"] == ["J1"]
@@ -325,9 +306,7 @@ def test_calc_py_dest_snapshot() -> None:
 
 
 def test_sort_two_pass_stable_device_before_widget() -> None:
-    calc = CalcWorld(
-        "Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a"
-    )
+    calc = CalcWorld("Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a")
     calc.sort_range(range=["A1:B6"], sort_column=0, ascending=True, has_header=True)
     calc.sort_range(range=["A1:B6"], sort_column=1, ascending=False, has_header=True)
     names = [row[0] for row in calc._grid[1:]]
@@ -414,9 +393,7 @@ def test_read_cell_range_multi_range_envelope() -> None:
 
 def test_range_sort_respects_range_and_relative_header() -> None:
     """H1: sort_range sorts only the given range; has_header applies to the range's first row."""
-    calc = CalcWorld(
-        "Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a"
-    )
+    calc = CalcWorld("Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a")
     # Data-only range A2:B6 with has_header=False must keep row 1 ("Product") at top.
     res = calc.sort_range(range=["A2:B6"], sort_column=0, ascending=True, has_header=False)
     assert res["status"] == "ok"
@@ -437,12 +414,7 @@ def test_range_sort_subcolumns_leave_outside_columns_untouched() -> None:
     res = calc.sort_range(range=["B1:C4"], sort_column=1, ascending=True, has_header=True)
     assert res["status"] == "ok"
     assert [row[0] for row in calc._grid] == ["Keep", "r1", "r2", "r3"]
-    assert [row[1:] for row in calc._grid] == [
-        ["Item", "Val"],
-        ["A", "10"],
-        ["B", "20"],
-        ["C", "30"],
-    ]
+    assert [row[1:] for row in calc._grid] == [["Item", "Val"], ["A", "10"], ["B", "20"], ["C", "30"]]
 
 
 def test_range_sort_invalid_sort_column_errors() -> None:
@@ -466,21 +438,8 @@ def test_range_sort_reports_no_rows_moved() -> None:
 
 
 def test_range_sort_then_by_one_call() -> None:
-    calc = CalcWorld(
-        "Product\tRevenue\n"
-        "Widget\t1200\n"
-        "Gadget\t850\n"
-        "Tool\t2100\n"
-        "Device\t1200\n"
-        "Aardvark\tn/a"
-    )
-    res = calc.sort_range(
-        range=["A1:B6"],
-        sort_column=1,
-        ascending=False,
-        then_by=[{"column": 0, "ascending": True}],
-        has_header=True,
-    )
+    calc = CalcWorld("Product\tRevenue\nWidget\t1200\nGadget\t850\nTool\t2100\nDevice\t1200\nAardvark\tn/a")
+    res = calc.sort_range(range=["A1:B6"], sort_column=1, ascending=False, then_by=[{"column": 0, "ascending": True}], has_header=True)
     assert res["status"] == "ok"
     assert [row[0] for row in calc._grid[1:]] == ["Aardvark", "Tool", "Device", "Widget", "Gadget"]
 
@@ -489,24 +448,12 @@ def test_range_sort_then_by_invalid_leaves_grid() -> None:
     calc = CalcWorld("Product\tRevenue\nWidget\t1200\nDevice\t1200")
     before = [list(r) for r in calc._grid]
 
-    bad_item = calc.sort_range(
-        range=["A1:B3"],
-        sort_column=1,
-        ascending=False,
-        then_by=[{"column": 0}],
-        has_header=True,
-    )
+    bad_item = calc.sort_range(range=["A1:B3"], sort_column=1, ascending=False, then_by=[{"column": 0}], has_header=True)
     assert bad_item["status"] == "error"
     assert bad_item["code"] == "INVALID_PARAM"
     assert calc._grid == before
 
-    out_of_width = calc.sort_range(
-        range=["A1:B3"],
-        sort_column=1,
-        ascending=False,
-        then_by=[{"column": 2, "ascending": True}],
-        has_header=True,
-    )
+    out_of_width = calc.sort_range(range=["A1:B3"], sort_column=1, ascending=False, then_by=[{"column": 2, "ascending": True}], has_header=True)
     assert out_of_width["status"] == "error"
     assert out_of_width["code"] == "INVALID_PARAM"
     assert "then_by column" in out_of_width["message"]
@@ -516,10 +463,7 @@ def test_range_sort_then_by_invalid_leaves_grid() -> None:
 def test_write_formula_range_flattens_2d_array_and_rejects_mismatch() -> None:
     """H2: 2-D arrays fill row-by-row; shape mismatch returns an error without mutating."""
     calc = CalcWorld("Product\tRevenue\nWidget\t1200\nGadget\t850")
-    res = calc.write_range(
-        range=["A2:B3"],
-        values=[["Tool", 2100], ["Device", 1200]],
-    )
+    res = calc.write_range(range=["A2:B3"], values=[["Tool", 2100], ["Device", 1200]])
     assert res["status"] == "ok"
     assert res["written"] == 4
     assert calc._grid[1] == ["Tool", 2100]
@@ -545,7 +489,7 @@ def test_write_formula_range_expands_2d_from_single_cell() -> None:
 def test_write_formula_range_does_not_json_parse_py_formula_with_brackets() -> None:
     """H2b: =PY(...) containing [...] must not be split into a list."""
     calc = CalcWorld("Product\tRevenue\nWidget\t1200")
-    formula = '=PY("result = df[\'Revenue\'].sum()"; A1:B2)'
+    formula = "=PY(\"result = df['Revenue'].sum()\"; A1:B2)"
     res = calc.write_range(range=["C2"], values=formula)
     assert res["status"] == "ok"
     assert res["written"] == 1
@@ -595,17 +539,8 @@ def test_normalize_apply_content_keeps_bracketed_prose() -> None:
     assert normalize_apply_content("[see <b>x</b>]") == "[see <b>x</b>]"
 
 
-@pytest.mark.parametrize(
-    ("before", "old_content", "content", "after"),
-    [
-        ("Revenue: $420,000", "$420,000", '["$465,000"]', "Revenue: $465,000"),
-        ("Revenue: [TBD]", "[TBD]", '["$465,000"]', "Revenue: $465,000"),
-        ('Tags: ["a"]', '["a"]', '["a", "b"]', 'Tags: ["a", "b"]'),
-    ],
-)
-def test_apply_content_unwraps_serialized_plain_list_unless_old_is_json_list(
-    before: str, old_content: str, content: str, after: str
-) -> None:
+@pytest.mark.parametrize(("before", "old_content", "content", "after"), [("Revenue: $420,000", "$420,000", '["$465,000"]', "Revenue: $465,000"), ("Revenue: [TBD]", "[TBD]", '["$465,000"]', "Revenue: $465,000"), ('Tags: ["a"]', '["a"]', '["a", "b"]', 'Tags: ["a", "b"]')])
+def test_apply_content_unwraps_serialized_plain_list_unless_old_is_json_list(before: str, old_content: str, content: str, after: str) -> None:
     world = WriterWorld(before)
     assert world.apply_content(target="search", old_content=old_content, content=content)["status"] == "ok"
     assert after in world.get_content()["content"]

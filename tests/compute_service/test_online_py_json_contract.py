@@ -39,19 +39,12 @@ class TestOnlinePyJsonContract:
         assert out["result"] == 2
         json.dumps(out, allow_nan=False)
 
-    @pytest.mark.parametrize(
-        "value",
-        [
-            pytest.param("result = [float('nan'), None]", id="test_null_and_nan"),
-            pytest.param("result = [float('inf'), float('-inf')]", id="test_inf_is_null"),
-        ],
-    )
+    @pytest.mark.parametrize("value", [pytest.param("result = [float('nan'), None]", id="test_null_and_nan"), pytest.param("result = [float('inf'), float('-inf')]", id="test_inf_is_null")])
     def test_null_and_nan(self, value) -> None:
         out = _execute_code(value)
         assert out["status"] == "ok"
         assert out["result"] == [None, None]
         json.dumps(out, allow_nan=False)
-
 
     def test_one_by_one_stays_nested(self) -> None:
         out = _execute_code("result = [[7]]")
@@ -62,12 +55,7 @@ class TestOnlinePyJsonContract:
         out = _execute_code("result = 1 / 0")
         assert out["status"] == "error"
         assert out.get("error")
-        assert out.get("traceback") == (
-            "Traceback (most recent call last):\n"
-            '  File "<sandbox>", line 1, in <module>\n'
-            "    result = 1 / 0\n"
-            "ZeroDivisionError: division by zero"
-        )
+        assert out.get("traceback") == ('Traceback (most recent call last):\n  File "<sandbox>", line 1, in <module>\n    result = 1 / 0\nZeroDivisionError: division by zero')
         json.dumps(out, allow_nan=False)
 
     def test_nested_function_traceback_on_wire(self) -> None:
@@ -79,14 +67,7 @@ class TestOnlinePyJsonContract:
         assert ".py" not in tb
         assert "/plugin/" not in tb
 
-    @pytest.mark.parametrize(
-        "code",
-        [
-            pytest.param("result = (1,", id="syntax_error"),
-            pytest.param("import threading\nresult = threading.Lock()", id="unserialisable_result"),
-            pytest.param("raise SystemExit(3)", id="system_exit"),
-        ],
-    )
+    @pytest.mark.parametrize("code", [pytest.param("result = (1,", id="syntax_error"), pytest.param("import threading\nresult = threading.Lock()", id="unserialisable_result"), pytest.param("raise SystemExit(3)", id="system_exit")])
     def test_no_traceback_without_user_frames(self, code: str) -> None:
         out = _execute_code(code)
         assert out["status"] == "error"
@@ -113,13 +94,7 @@ class TestOnlinePyJsonContract:
         assert out["status"] == "ok"
         assert out["result"] == [10, 20, 30]
 
-    @pytest.mark.parametrize(
-        "value, value_2, value_3, value_4",
-        [
-            pytest.param("result = [[1, 2], [3, 4]]", 2, 3, 4, id="test_2d_grid"),
-            pytest.param('result = [[1, "a"], [2, "b"]]', "a", 2, "b", id="test_mixed_type_grid"),
-        ],
-    )
+    @pytest.mark.parametrize("value, value_2, value_3, value_4", [pytest.param("result = [[1, 2], [3, 4]]", 2, 3, 4, id="test_2d_grid"), pytest.param('result = [[1, "a"], [2, "b"]]', "a", 2, "b", id="test_mixed_type_grid")])
     def test_2d_grid(self, value, value_2, value_3, value_4) -> None:
         out = _execute_code(value)
         assert out["status"] == "ok"
@@ -136,14 +111,8 @@ class TestOnlinePyJsonContract:
         assert out["status"] == "ok"
         assert out["result"] == [[1], [2], [3]]
 
-
     def test_images_top_level_on_plot(self) -> None:
-        out = _execute_code(
-            "import matplotlib.pyplot as plt\n"
-            "fig, ax = plt.subplots()\n"
-            "ax.plot([0, 1], [0, 1])\n"
-            "result = fig"
-        )
+        out = _execute_code("import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([0, 1], [0, 1])\nresult = fig")
         assert out["status"] == "ok"
         images = out.get("images") or []
         assert len(images) == 1
@@ -155,12 +124,7 @@ class TestOnlinePyJsonContract:
     def test_two_open_figures_send_the_current_one(self) -> None:
         # The current figure is the wider one. PNG has no SVG id, so the width
         # is what shows that f1 (2 in) was not the picture sent.
-        code = (
-            "import matplotlib.pyplot as plt\n"
-            "f1 = plt.figure(figsize=(2, 2)); a1 = f1.add_subplot(); a1.plot([1])\n"
-            "f2 = plt.figure(figsize=(8, 2)); a2 = f2.add_subplot(); a2.plot([2, 3])\n"
-            "plt.plot([4, 5])"
-        )
+        code = "import matplotlib.pyplot as plt\nf1 = plt.figure(figsize=(2, 2)); a1 = f1.add_subplot(); a1.plot([1])\nf2 = plt.figure(figsize=(8, 2)); a2 = f2.add_subplot(); a2.plot([2, 3])\nplt.plot([4, 5])"
         out = _execute_code(code)
         assert out["status"] == "ok"
         images = out.get("images") or []
@@ -174,22 +138,10 @@ class TestOnlinePyJsonContract:
 
     @pytest.mark.parametrize(
         ("formats", "expected", "prefix"),
-        [
-            pytest.param(None, "png", b"\x89PNG\r\n\x1a\n", id="default-png"),
-            pytest.param(["jpeg", "png"], "jpeg", b"\xff\xd8\xff", id="jpeg-first"),
-            pytest.param(["webp"], "webp", b"RIFF", id="webp-first"),
-            pytest.param(["svg", "png"], "svg", b"<?xml", id="svg-first"),
-        ],
+        [pytest.param(None, "png", b"\x89PNG\r\n\x1a\n", id="default-png"), pytest.param(["jpeg", "png"], "jpeg", b"\xff\xd8\xff", id="jpeg-first"), pytest.param(["webp"], "webp", b"RIFF", id="webp-first"), pytest.param(["svg", "png"], "svg", b"<?xml", id="svg-first")],
     )
     def test_formula_worker_plot_format(self, formats: list[str] | None, expected: str, prefix: bytes) -> None:
-        req: dict[str, Any] = {
-            "code": (
-                "import matplotlib.pyplot as plt\n"
-                "fig, ax = plt.subplots()\n"
-                "ax.plot([0, 1], [0, 1])\n"
-                "result = fig"
-            )
-        }
+        req: dict[str, Any] = {"code": ("import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([0, 1], [0, 1])\nresult = fig")}
         if formats is not None:
             req["image_formats"] = formats
         out = json.loads(_handle_request(req)["result_json"])
@@ -203,15 +155,7 @@ class TestOnlinePyJsonContract:
             assert raw[8:12] == b"WEBP"
 
     def test_formula_worker_wide_figure_stays_within_pixel_area(self) -> None:
-        req = {
-            "code": (
-                "import matplotlib.pyplot as plt\n"
-                "fig, ax = plt.subplots(figsize=(40, 10))\n"
-                "ax.plot([0, 1], [0, 1])\n"
-                "result = fig"
-            ),
-            "image_formats": ["png"],
-        }
+        req = {"code": ("import matplotlib.pyplot as plt\nfig, ax = plt.subplots(figsize=(40, 10))\nax.plot([0, 1], [0, 1])\nresult = fig"), "image_formats": ["png"]}
         out = json.loads(_handle_request(req)["result_json"])
         assert out["status"] == "ok", out
         raw = base64.b64decode(out["images"][0]["data_b64"])
@@ -228,12 +172,7 @@ class TestOnlinePyJsonContract:
         # 1×N or N×1 range, so each cell is its own input when it is the only
         # argument. The service ignores `mode` (routing uses `?session_id=`), and
         # the worker dict below is hand-built after parse_execute_request.
-        body = {
-            "id": "py-test-1",
-            "code": "result = float(np.sum(data))",
-            "data": [1, 2, 3],
-            "mode": "isolated",
-        }
+        body = {"id": "py-test-1", "code": "result = float(np.sum(data))", "data": [1, 2, 3], "mode": "isolated"}
         raw_body = json.dumps(body, allow_nan=False).encode("utf-8")
         parts = parse_execute_request(raw_body, "application/json")
         assert parts.req_id == "py-test-1"
@@ -249,57 +188,22 @@ class TestOnlinePyJsonContract:
         # C++ sends multiple ranges as a JSON array when aData.getLength() > 1.
         # Injected as ranges (always list); multi-arg data is the same list object.
         data = [[[1, 2]], [[3], [4]]]
-        out = _execute_code(
-            "result = [len(ranges), data is ranges, ranges[0].values[0][0], ranges[1].values[1][0]]",
-            data=data,
-        )
+        out = _execute_code("result = [len(ranges), data is ranges, ranges[0].values[0][0], ranges[1].values[1][0]]", data=data)
         assert out["status"] == "ok"
         assert out["result"] == [2, True, 1, 4]
 
     @pytest.mark.parametrize(
         "data, code, expected",
         [
-            pytest.param(
-                [5, [[1, 2]]],
-                "result = [len(ranges), ranges[0].values[0][0], list(ranges[1].shape)]",
-                [2, 5, [1, 2]],
-                id="scalar_then_row_range",
-            ),
-            pytest.param(
-                [5, 6],
-                "result = [len(ranges), float(data[0]) + float(data[1])]",
-                [2, 11.0],
-                id="two_scalars",
-            ),
-            pytest.param(
-                [[[1, 2, 3]], [[4, 5, 6]]],
-                "import numpy as np\nresult = [len(ranges), float(np.sum(ranges[1]))]",
-                [2, 15.0],
-                id="two_row_ranges",
-            ),
-            pytest.param(
-                [[1], [2], [3]],
-                "result = [len(ranges), list(data.shape)]",
-                [1, [3, 1]],
-                id="column_range",
-            ),
-            pytest.param(
-                [[1, 2, 3]],
-                "result = [len(ranges), list(data.shape)]",
-                [1, [1, 3]],
-                id="row_range",
-            ),
-            pytest.param(
-                [1, 2, 3],
-                "result = [len(ranges), [list(r.shape) for r in ranges]]",
-                [3, [[1, 1], [1, 1], [1, 1]]],
-                id="merged_kit_flat_range",
-            ),
+            pytest.param([5, [[1, 2]]], "result = [len(ranges), ranges[0].values[0][0], list(ranges[1].shape)]", [2, 5, [1, 2]], id="scalar_then_row_range"),
+            pytest.param([5, 6], "result = [len(ranges), float(data[0]) + float(data[1])]", [2, 11.0], id="two_scalars"),
+            pytest.param([[[1, 2, 3]], [[4, 5, 6]]], "import numpy as np\nresult = [len(ranges), float(np.sum(ranges[1]))]", [2, 15.0], id="two_row_ranges"),
+            pytest.param([[1], [2], [3]], "result = [len(ranges), list(data.shape)]", [1, [3, 1]], id="column_range"),
+            pytest.param([[1, 2, 3]], "result = [len(ranges), list(data.shape)]", [1, [1, 3]], id="row_range"),
+            pytest.param([1, 2, 3], "result = [len(ranges), [list(r.shape) for r in ranges]]", [3, [[1, 1], [1, 1], [1, 1]]], id="merged_kit_flat_range"),
         ],
     )
-    def test_each_formula_argument_is_its_own_input(
-        self, data: Any, code: str, expected: Any
-    ) -> None:
+    def test_each_formula_argument_is_its_own_input(self, data: Any, code: str, expected: Any) -> None:
         out = _execute_code(code, data=data)
         assert out["status"] == "ok"
         assert out["result"] == expected
@@ -315,16 +219,8 @@ class TestOnlinePyJsonContract:
             pytest.param("result = {3, 1, 2}", [1, 2, 3], id="set_ints"),
             pytest.param("result = b'abc'", "b'abc'", id="bytes"),
             pytest.param("result = 1 + 2j", "(1+2j)", id="complex"),
-            pytest.param(
-                "result = [1, {3, 2}, {'s': {5, 4}}]",
-                [1, [2, 3], {"s": [4, 5]}],
-                id="set_nested_in_list_and_dict",
-            ),
-            pytest.param(
-                "import numpy as np\nresult = [np.bytes_(b'xy'), np.complex128(3 + 4j)]",
-                ["b'xy'", "(3+4j)"],
-                id="numpy_bytes_and_complex128",
-            ),
+            pytest.param("result = [1, {3, 2}, {'s': {5, 4}}]", [1, [2, 3], {"s": [4, 5]}], id="set_nested_in_list_and_dict"),
+            pytest.param("import numpy as np\nresult = [np.bytes_(b'xy'), np.complex128(3 + 4j)]", ["b'xy'", "(3+4j)"], id="numpy_bytes_and_complex128"),
         ],
     )
     def test_set_bytes_and_complex_results(self, code: str, expected: Any) -> None:
@@ -368,21 +264,9 @@ class TestOnlinePyJsonContract:
     @pytest.mark.parametrize(
         "code, expected",
         [
-            pytest.param(
-                "import datetime as dt\nimport pandas as pd\npd.DataFrame({'when': [dt.datetime(2026, 1, 2, 3, 4), dt.datetime(2026, 1, 3)], 'n': [1, 2]})",
-                [["when", "n"], ["2026-01-02T03:04:00", 1], ["2026-01-03T00:00:00", 2]],
-                id="dataframe_datetime",
-            ),
-            pytest.param(
-                "import pandas as pd\npd.Series([1.5, 2.5], name='x')",
-                [["x"], [1.5], [2.5]],
-                id="named_series",
-            ),
-            pytest.param(
-                "import pandas as pd\npd.DataFrame({'a': []})",
-                [["a"]],
-                id="empty_frame",
-            ),
+            pytest.param("import datetime as dt\nimport pandas as pd\npd.DataFrame({'when': [dt.datetime(2026, 1, 2, 3, 4), dt.datetime(2026, 1, 3)], 'n': [1, 2]})", [["when", "n"], ["2026-01-02T03:04:00", 1], ["2026-01-03T00:00:00", 2]], id="dataframe_datetime"),
+            pytest.param("import pandas as pd\npd.Series([1.5, 2.5], name='x')", [["x"], [1.5], [2.5]], id="named_series"),
+            pytest.param("import pandas as pd\npd.DataFrame({'a': []})", [["a"]], id="empty_frame"),
         ],
     )
     def test_pandas_result_is_kit_grid(self, code: str, expected: list[list[Any]]) -> None:
@@ -392,14 +276,9 @@ class TestOnlinePyJsonContract:
         assert out["result"] == expected
         json.dumps(out, allow_nan=False)
 
-    @pytest.mark.skipif(
-        sys.platform == "win32",
-        reason="SIGALRM timeout path is Unix-only; the thread-pool fallback may win the race and carry no frames",
-    )
+    @pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM timeout path is Unix-only; the thread-pool fallback may win the race and carry no frames")
     def test_timeout_traceback_on_wire(self) -> None:
-        env = _handle_request(
-            {"code": "def spin():\n    while True:\n        pass\n\nspin()", "timeout_sec": 1}
-        )
+        env = _handle_request({"code": "def spin():\n    while True:\n        pass\n\nspin()", "timeout_sec": 1})
         out = json.loads(env["result_json"])
         assert out["status"] == "error"
         tb = out.get("traceback", "")

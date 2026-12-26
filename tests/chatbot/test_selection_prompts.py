@@ -1,9 +1,6 @@
 # WriterAgent - pure-string rewrite prompt and scaffolding helpers
 
-from plugin.chatbot.selection_prompts import (
-    build_rewrite_prompt,
-    strip_echoed_edit_scaffolding,
-)
+from plugin.chatbot.selection_prompts import build_rewrite_prompt, strip_echoed_edit_scaffolding
 
 
 def test_strip_echoed_edit_scaffolding_removes_completion_markers():

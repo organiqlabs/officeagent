@@ -7,14 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import plugin.notebook.notebook_controls as notebook_controls
 import plugin.framework.thread_guard as tg
-from plugin.notebook.notebook_controls import (
-    NotebookFormContainerListener,
-    NotebookFormRunListener,
-    ensure_form_design_mode_off,
-    form_run_listeners,
-    prune_dead_listeners,
-    wire_all_notebook_run_buttons,
-)
+from plugin.notebook.notebook_controls import NotebookFormContainerListener, NotebookFormRunListener, ensure_form_design_mode_off, form_run_listeners, prune_dead_listeners, wire_all_notebook_run_buttons
 
 
 def setup_function() -> None:
@@ -59,10 +52,7 @@ def test_wire_all_with_registry_off_main_thread_does_not_raise(monkeypatch):
     state = MagicMock()
     state.code_cells = [MagicMock(), MagicMock(), MagicMock()]
     try:
-        with (
-            patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-            patch("plugin.notebook.notebook_controls._form_and_container", return_value=None),
-        ):
+        with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", return_value=None):
             result = wire_all_notebook_run_buttons(MagicMock(), doc)
         assert result == 0
         assert notebook_controls.doc_key(doc) == "uid:uid-dummy-2"
@@ -80,10 +70,7 @@ def test_wire_all_returns_0_no_container():
     state = MagicMock()
     state.code_cells = [MagicMock()]
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-        patch("plugin.notebook.notebook_controls._form_and_container", return_value=None)
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", return_value=None):
         result = wire_all_notebook_run_buttons(ctx, doc)
 
     assert result == 0
@@ -95,6 +82,7 @@ def test_ensure_form_design_mode_off_no_controller():
     doc.getCurrentController.return_value = None
     ensure_form_design_mode_off(doc)
     assert doc.ApplyFormDesignMode is False
+
 
 def test_ensure_form_design_mode_off_with_controller():
     doc = MagicMock()
@@ -145,10 +133,7 @@ def test_notebook_run_button_listener_calls_runner():
     doc.getRuntimeUID.return_value = "uid-run-button"
     listener = NotebookFormRunListener(ctx, doc)
     event = MagicMock(ActionCommand="nb_run_deadbeef", Source=None)
-    with (
-        patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")),
-        patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run,
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")), patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run:
         listener.on_action_performed(event)
     run.assert_called_once_with(ctx, doc, "deadbeef")
 
@@ -162,10 +147,7 @@ def test_notebook_run_button_listener_untitled_resolves_by_runtime_uid():
     doc.getRuntimeUID.return_value = "uid-hidden-nb"
     listener = NotebookFormRunListener(ctx, doc)
     event = MagicMock(ActionCommand="nb_run_cafebabecafebabecafebabecafebabe", Source=None)
-    with (
-        patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(found, "writer")) as resolve,
-        patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run,
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(found, "writer")) as resolve, patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run:
         listener.on_action_performed(event)
     resolve.assert_called_with(ctx, "uid-hidden-nb")
     run.assert_called_once_with(ctx, found, "cafebabecafebabecafebabecafebabe")
@@ -183,10 +165,7 @@ def test_form_run_listener_dispatches_nb_run_name():
     ev = MagicMock()
     ev.Source = control
     ev.ActionCommand = ""
-    with (
-        patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")),
-        patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run,
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")), patch("plugin.notebook.notebook_runner.run_cell_for_doc_hex") as run:
         listener.on_action_performed(ev)
     run.assert_called_once_with(ctx, doc, "deadbeefdeadbeefdeadbeefdeadbeef")
 
@@ -245,11 +224,7 @@ def test_wire_all_attaches_one_form_listener_without_getcontrol():
     state = MagicMock()
     state.code_cells = [cell, cell]
 
-    with (
-        patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")),
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-        patch("plugin.notebook.notebook_runner.flush_ui_idle") as flush_idle,
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")), patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_runner.flush_ui_idle") as flush_idle:
         first = wire_all_notebook_run_buttons(ctx, doc)
         second = wire_all_notebook_run_buttons(ctx, doc)
     assert first == 1
@@ -329,10 +304,7 @@ def test_doc_event_retries_wire_when_file_open_had_no_container():
     def _forms(_doc):
         return holder["container"]
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-        patch("plugin.notebook.notebook_controls._form_and_container", side_effect=_forms),
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", side_effect=_forms):
         assert wire_all_notebook_run_buttons(ctx, doc) == 0
         assert len(form_run_listeners(doc)) == 0
         holder["container"] = container
@@ -369,10 +341,7 @@ def test_prune_keeps_container_listener():
 
     notebook_controls._listener_refs = [form, container]
 
-    with patch(
-        "plugin.framework.uno_context.resolve_document_by_url",
-        return_value=(doc, "writer"),
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")):
         prune_dead_listeners()
 
     assert form in notebook_controls._listener_refs
@@ -405,10 +374,7 @@ def test_doc_listener_retry_off_main_thread_does_not_raise(monkeypatch):
     monkeypatch.setattr(notebook_controls, "_listener_refs", [])
 
     try:
-        with (
-            patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-            patch("plugin.notebook.notebook_controls._form_and_container", return_value=container),
-        ):
+        with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", return_value=container):
             lis.on_document_event(event)
         container.addContainerListener.assert_called_once()
         assert notebook_controls.form_run_listeners(doc)
@@ -433,9 +399,7 @@ def test_prune_does_not_restore_listener_unregistered_during_resolve():
     def _resolve(self):
         if self is removed:
             with notebook_controls._lock:
-                notebook_controls._listener_refs[:] = [
-                    lis for lis in notebook_controls._listener_refs if lis is not removed and lis is not id_lis
-                ]
+                notebook_controls._listener_refs[:] = [lis for lis in notebook_controls._listener_refs if lis is not removed and lis is not id_lis]
                 notebook_controls._listener_refs.append(added)
         return doc
 
@@ -565,6 +529,7 @@ def test_prune_dead_listeners_off_main_thread_keeps_listeners(monkeypatch):
 
     assert lis in notebook_controls._listener_refs
 
+
 def test_form_and_container_multiple_forms():
     """_form_and_container should find the correct form controller even if it's not at index 0."""
     doc = MagicMock()
@@ -585,6 +550,7 @@ def test_form_and_container_multiple_forms():
 
     def get_by_index(idx):
         return form0 if idx == 0 else form1
+
     forms.getByIndex.side_effect = get_by_index
 
     doc.getDrawPage.return_value.getForms.return_value = forms
@@ -623,11 +589,7 @@ def test_recreated_view_rewires_when_container_changes():
     def mock_uno_same(a, b):
         return a is b
 
-    with (
-        patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")),
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])),
-        patch("plugin.framework.uno_context.uno_same", side_effect=mock_uno_same)
-    ):
+    with patch("plugin.framework.uno_context.resolve_document_by_url", return_value=(doc, "writer")), patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])), patch("plugin.framework.uno_context.uno_same", side_effect=mock_uno_same):
         notebook_controls._listener_refs.clear()
 
         # 1. Wire with old container
@@ -663,10 +625,7 @@ def test_attach_form_listener_fails_when_add_container_listener_raises():
     control.queryInterface.return_value = control
     container.getControls.return_value = [control]
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])),
-        patch("plugin.notebook.notebook_controls._form_and_container", return_value=container),
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])), patch("plugin.notebook.notebook_controls._form_and_container", return_value=container):
         notebook_controls._listener_refs.clear()
 
         res = notebook_controls.wire_all_notebook_run_buttons(ctx, doc)
@@ -687,9 +646,7 @@ def test_wire_all_lost_race_detaches_its_duplicate_listener():
 
     def _racer_wins(_our_container_listener):
         # The other caller registered its pair while we were attaching.
-        racer = notebook_controls.NotebookFormContainerListener(
-            notebook_controls.NotebookFormRunListener(ctx, doc), container
-        )
+        racer = notebook_controls.NotebookFormContainerListener(notebook_controls.NotebookFormRunListener(ctx, doc), container)
         notebook_controls._listener_refs.append(racer)
 
     container.addContainerListener.side_effect = _racer_wins
@@ -698,11 +655,7 @@ def test_wire_all_lost_race_detaches_its_duplicate_listener():
         assert not notebook_controls._lock.locked()
         return a is b
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])),
-        patch("plugin.notebook.notebook_controls._form_and_container", return_value=container),
-        patch("plugin.framework.uno_context.uno_same", side_effect=mock_uno_same),
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=MagicMock(code_cells=[1])), patch("plugin.notebook.notebook_controls._form_and_container", return_value=container), patch("plugin.framework.uno_context.uno_same", side_effect=mock_uno_same):
         notebook_controls._listener_refs.clear()
         try:
             assert notebook_controls.wire_all_notebook_run_buttons(ctx, doc) == 1
@@ -767,9 +720,7 @@ def test_claim_container_retries_when_racer_appends_during_compare():
     control = MagicMock()
     container.getControls.return_value = [control]
 
-    racer = notebook_controls.NotebookFormContainerListener(
-        notebook_controls.NotebookFormRunListener(ctx, doc), container
-    )
+    racer = notebook_controls.NotebookFormContainerListener(notebook_controls.NotebookFormRunListener(ctx, doc), container)
 
     racer_appended = False
     orig_matches = notebook_controls._container_matches
@@ -888,10 +839,7 @@ def test_wire_again_after_unload_creates_one_new_pair():
     listener = notebook_controls._doc_listener
     assert listener is not None
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-        patch("plugin.notebook.notebook_controls._form_and_container", return_value=container),
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", return_value=container):
         assert wire_all_notebook_run_buttons(ctx, doc) == 1
         assert len(notebook_controls._listener_refs) == 2
 
@@ -963,10 +911,7 @@ def test_wire_all_continues_when_one_control_get_model_raises():
     state = MagicMock()
     state.code_cells = [MagicMock()]
 
-    with (
-        patch("plugin.notebook.notebook_controls.load_registry", return_value=state),
-        patch("plugin.notebook.notebook_controls._form_and_container", return_value=container),
-    ):
+    with patch("plugin.notebook.notebook_controls.load_registry", return_value=state), patch("plugin.notebook.notebook_controls._form_and_container", return_value=container):
         result = wire_all_notebook_run_buttons(ctx, doc)
 
     assert result == 1

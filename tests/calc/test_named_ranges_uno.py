@@ -29,18 +29,12 @@ def test_add_and_list_named_ranges(ctx, doc):
         named_ranges.removeByName("OtherRange")
 
     # 1. Add Named Range with flag
-    res = _execute_calc_tool(
-        doc, ctx, "named_range_add",
-        {"name": "MyTestRange", "content": "$Sheet1.$A$1:$B$2", "flags": ["print_area"]}
-    )
+    res = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "MyTestRange", "content": "$Sheet1.$A$1:$B$2", "flags": ["print_area"]})
     assert res.get("status") == "ok", f"named_range_add failed: {res}"
     assert named_ranges.hasByName("MyTestRange"), "Named range was not created"
 
     # Add another
-    res2 = _execute_calc_tool(
-        doc, ctx, "named_range_add",
-        {"name": "OtherRange", "content": "$Sheet1.$C$1"}
-    )
+    res2 = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "OtherRange", "content": "$Sheet1.$C$1"})
     assert res2.get("status") == "ok", f"named_range_add failed: {res2}"
 
     # 2. List Named Ranges
@@ -72,10 +66,7 @@ def test_get_info_and_edit_named_range(ctx, doc):
         named_ranges.removeByName("RenamedTestRange")
 
     # Add range
-    res_add = _execute_calc_tool(
-        doc, ctx, "named_range_add",
-        {"name": "EditTestRange", "content": "$Sheet1.$A$1:$C$5"}
-    )
+    res_add = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "EditTestRange", "content": "$Sheet1.$A$1:$C$5"})
     assert res_add.get("status") == "ok"
 
     # Get info
@@ -89,15 +80,7 @@ def test_get_info_and_edit_named_range(ctx, doc):
     assert info["referred_range"]["columns"] == 3
 
     # Edit range: update content and rename
-    res_edit = _execute_calc_tool(
-        doc, ctx, "named_range_edit",
-        {
-            "name": "EditTestRange",
-            "new_name": "RenamedTestRange",
-            "content": "$Sheet1.$A$1:$B$2",
-            "flags": ["filter_criteria"],
-        }
-    )
+    res_edit = _execute_calc_tool(doc, ctx, "named_range_edit", {"name": "EditTestRange", "new_name": "RenamedTestRange", "content": "$Sheet1.$A$1:$B$2", "flags": ["filter_criteria"]})
     assert res_edit.get("status") == "ok"
     assert not named_ranges.hasByName("EditTestRange")
     assert named_ranges.hasByName("RenamedTestRange")
@@ -127,10 +110,7 @@ def test_sheet_scoped_named_range(ctx, doc):
         sheet0.NamedRanges.removeByName("LocalRange")
 
     # Add sheet-local named range
-    res_add = _execute_calc_tool(
-        doc, ctx, "named_range_add",
-        {"name": "LocalRange", "content": "$A$1:$A$10", "scope": sheet_name}
-    )
+    res_add = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "LocalRange", "content": "$A$1:$A$10", "scope": sheet_name})
     assert res_add.get("status") == "ok"
     assert sheet0.NamedRanges.hasByName("LocalRange")
 
@@ -141,10 +121,7 @@ def test_sheet_scoped_named_range(ctx, doc):
     assert "LocalRange" in names
 
     # Delete sheet-scoped range
-    res_del = _execute_calc_tool(
-        doc, ctx, "named_range_delete",
-        {"name": "LocalRange", "scope": sheet_name}
-    )
+    res_del = _execute_calc_tool(doc, ctx, "named_range_delete", {"name": "LocalRange", "scope": sheet_name})
     assert res_del.get("status") == "ok"
     assert not sheet0.NamedRanges.hasByName("LocalRange")
 
@@ -166,10 +143,7 @@ def test_create_from_titles(ctx, doc):
     if named_ranges.hasByName("ColBeta"):
         named_ranges.removeByName("ColBeta")
 
-    res = _execute_calc_tool(
-        doc, ctx, "named_range_create_from_titles",
-        {"range": ["A1:B5"], "border": "top", "scope": "global"}
-    )
+    res = _execute_calc_tool(doc, ctx, "named_range_create_from_titles", {"range": ["A1:B5"], "border": "top", "scope": "global"})
     assert res.get("status") == "ok", f"named_range_create_from_titles failed: {res}"
     assert named_ranges.hasByName("ColAlpha"), "ColAlpha named range was not created"
     assert named_ranges.hasByName("ColBeta"), "ColBeta named range was not created"
@@ -216,10 +190,7 @@ def test_transparent_named_range_read_write(ctx, doc):
     assert result_data["rows"] == [["Apple", "Banana"]]
 
     # 2. Write using the named range
-    res_write = _execute_calc_tool(doc, ctx, "write_range", {
-        "range": ["TransparentRange"],
-        "values": '["Cherry", "Date"]'
-    })
+    res_write = _execute_calc_tool(doc, ctx, "write_range", {"range": ["TransparentRange"], "values": '["Cherry", "Date"]'})
     assert res_write.get("status") == "ok", f"write_range failed: {res_write}"
     assert sheet.getCellByPosition(0, 9).getString() == "Cherry"
     assert sheet.getCellByPosition(1, 9).getString() == "Date"
@@ -245,18 +216,12 @@ def test_create_from_titles_from_named_range(ctx, doc):
             named_ranges.removeByName(name)
     named_ranges.addNewByName("Table", "$Sheet1.$A$1:$B$5", CellAddress(Sheet=0, Column=0, Row=0), 0)
     try:
-        res = _execute_calc_tool(
-            doc, ctx, "named_range_create_from_titles",
-            {"range": ["Table"], "border": "top", "scope": "global"},
-        )
+        res = _execute_calc_tool(doc, ctx, "named_range_create_from_titles", {"range": ["Table"], "border": "top", "scope": "global"})
         assert res.get("status") == "ok", f"named_range_create_from_titles failed: {res}"
         assert named_ranges.hasByName("ColAlpha"), "ColAlpha named range was not created"
         assert named_ranges.hasByName("ColBeta"), "ColBeta named range was not created"
 
-        res_two = _execute_calc_tool(
-            doc, ctx, "named_range_create_from_titles",
-            {"range": ["A1:B5", "C1:D5"], "border": "top", "scope": "global"},
-        )
+        res_two = _execute_calc_tool(doc, ctx, "named_range_create_from_titles", {"range": ["A1:B5", "C1:D5"], "border": "top", "scope": "global"})
         assert res_two.get("status") == "error"
         assert res_two.get("code") == "INVALID_PARAM"
     finally:
@@ -281,12 +246,7 @@ def test_named_range_edit_is_one_undo_step_uno(ctx, doc):
         before = undo_titles(doc)
         assert before is not None
 
-        res = _execute_calc_tool(
-            doc,
-            ctx,
-            "named_range_edit",
-            {"name": "UndoOld", "new_name": "UndoNew", "content": "$Sheet1.$C$3:$D$4", "flags": ["print_area"]},
-        )
+        res = _execute_calc_tool(doc, ctx, "named_range_edit", {"name": "UndoOld", "new_name": "UndoNew", "content": "$Sheet1.$C$3:$D$4", "flags": ["print_area"]})
         assert res.get("status") == "ok"
 
         after = undo_titles(doc)
@@ -339,9 +299,7 @@ def test_delete_named_range_used_by_formula_requires_confirm_uno(ctx, doc):
 
         # Deleting a sheet-local name that shadows a global one refuses with a rebind message (not #NAME?).
         assert _execute_calc_tool(doc, ctx, "named_range_add", {"name": "ShadowRate", "content": "0.1"}).get("status") == "ok"
-        assert _execute_calc_tool(
-            doc, ctx, "named_range_add", {"name": "ShadowRate", "content": "0.5", "scope": sn}
-        ).get("status") == "ok"
+        assert _execute_calc_tool(doc, ctx, "named_range_add", {"name": "ShadowRate", "content": "0.5", "scope": sn}).get("status") == "ok"
         sheet.getCellRangeByName("C3").setFormula("=100*ShadowRate")
         doc.calculate()
         assert sheet.getCellRangeByName("C3").getValue() == 50.0

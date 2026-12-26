@@ -119,7 +119,11 @@ class DeleteCellComment(ToolCalcCommentBase):
 
     name: str | None = "cell_comment_delete"
     description: str = "Delete the comment (annotation) from a specific cell."
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {"cell": {"type": "string", "description": f"One cell (B3) or a named range that refers to one cell. {CALC_SHEET_PREFIX_NOTE}"}, "sheet": {"type": "string", "description": "Sheet name (active sheet if omitted)."}}, "required": ["cell"]}
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"cell": {"type": "string", "description": f"One cell (B3) or a named range that refers to one cell. {CALC_SHEET_PREFIX_NOTE}"}, "sheet": {"type": "string", "description": "Sheet name (active sheet if omitted)."}},
+        "required": ["cell"],
+    }
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:

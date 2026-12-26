@@ -14,20 +14,8 @@ from plugin.calc.python.spill import SpillRecord
 from tests.harness.strip_bundle import skip_if_release_build
 import plugin.calc.python.workbook_lifecycle as lifecycle
 from plugin.calc.python.workbook_state import WorkbookState
-from plugin.calc.python.geometric_recalc import (
-    EvalIndexKey,
-    GeometricRecord,
-    _RUNTIME,
-    replace_geometric_strip_safe,
-    reset_geometric_runtime_for_tests,
-)
-from plugin.calc.python.workbook_lifecycle import (
-    _CalcPythonUnloadListener,
-    _doc_from_event,
-    ensure_calc_workbook_unload_resets_python,
-    ensure_python_session_cleared_on_unload,
-    install_global_document_event_listener,
-)
+from plugin.calc.python.geometric_recalc import EvalIndexKey, GeometricRecord, _RUNTIME, replace_geometric_strip_safe, reset_geometric_runtime_for_tests
+from plugin.calc.python.workbook_lifecycle import _CalcPythonUnloadListener, _doc_from_event, ensure_calc_workbook_unload_resets_python, ensure_python_session_cleared_on_unload, install_global_document_event_listener
 from plugin.tests.testing_utils import CalcDocStub
 
 
@@ -74,13 +62,7 @@ def test_unload_forgets_cached_workbook_key():
     assert WorkbookState.known(None) is None
 
 
-@pytest.mark.parametrize(
-    "trigger",
-    [
-        pytest.param(lambda listener: listener.on_document_event(MagicMock(EventName="OnUnload")), id="on_unload"),
-        pytest.param(lambda listener: listener.on_disposing(MagicMock()), id="on_disposing"),
-    ],
-)
+@pytest.mark.parametrize("trigger", [pytest.param(lambda listener: listener.on_document_event(MagicMock(EventName="OnUnload")), id="on_unload"), pytest.param(lambda listener: listener.on_disposing(MagicMock()), id="on_disposing")])
 def test_unload_listener_resets_worker_session(trigger: Callable[[_CalcPythonUnloadListener], None]):
     listener = _CalcPythonUnloadListener("key-1", "calc:wb-1", WorkbookState(key="key-1"))
     with patch("plugin.calc.python.workbook_lifecycle.reset_python_session") as mock_reset:
@@ -103,10 +85,7 @@ def test_non_calc_unload_resets_rps_and_notebook_sessions(monkeypatch: pytest.Mo
         mock_reset.return_value = {"status": "ok"}
         listener.on_document_event(MagicMock(EventName="OnUnload"))
     assert mock_reset.call_count == 2
-    assert {call.args[0] for call in mock_reset.call_args_list} == {
-        "rps:file:///a.odt",
-        "notebook:file:///a.odt",
-    }
+    assert {call.args[0] for call in mock_reset.call_args_list} == {"rps:file:///a.odt", "notebook:file:///a.odt"}
 
 
 def test_unload_clears_in_memory_spill_state():
@@ -186,12 +165,7 @@ def test_unload_clears_registration_so_reopen_can_reregister():
 @pytest.mark.parametrize(
     ("register", "ui_thread_patch", "id_sequence"),
     [
-        pytest.param(
-            _ensure_calc_unload,
-            False,
-            ["calc:uuid-1", "calc:uuid-1", "calc:file:///saved.ods", "calc:file:///saved.ods", "calc:file:///saved.ods"],
-            id="ensure-calc-unload",
-        ),
+        pytest.param(_ensure_calc_unload, False, ["calc:uuid-1", "calc:uuid-1", "calc:file:///saved.ods", "calc:file:///saved.ods", "calc:file:///saved.ods"], id="ensure-calc-unload"),
         pytest.param(
             # Each UI-thread for_doc refreshes the unload listener (note_calc_identity on Save).
             WorkbookState.for_doc,
@@ -201,20 +175,13 @@ def test_unload_clears_registration_so_reopen_can_reregister():
         ),
     ],
 )
-def test_save_notes_new_session_id_reset_on_unload(
-    register: Callable[[Any], WorkbookState | None], ui_thread_patch: bool, id_sequence: list[str]
-) -> None:
+def test_save_notes_new_session_id_reset_on_unload(register: Callable[[Any], WorkbookState | None], ui_thread_patch: bool, id_sequence: list[str]) -> None:
     """After Save the listener must reset both the uuid kernel and the file-URL kernel."""
     from contextlib import nullcontext
 
     doc = CalcDocStub(props={"RuntimeUID": "uid-save"}, url="")
     main_ctx = patch("plugin.framework.queue_executor.main.is_current", return_value=True) if ui_thread_patch else nullcontext()
-    with (
-        main_ctx,
-        patch("plugin.calc.python.workbook_lifecycle.HAVE_UNO", True),
-        patch("plugin.calc.python.workbook_lifecycle.calc_workbook_base_session_id", side_effect=id_sequence),
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session") as mock_reset,
-    ):
+    with main_ctx, patch("plugin.calc.python.workbook_lifecycle.HAVE_UNO", True), patch("plugin.calc.python.workbook_lifecycle.calc_workbook_base_session_id", side_effect=id_sequence), patch("plugin.calc.python.workbook_lifecycle.reset_python_session") as mock_reset:
         mock_reset.return_value = {"status": "ok"}
         register(doc)
         doc.url = "file:///saved.ods"
@@ -256,10 +223,7 @@ def test_unload_resets_worker_when_busy():
 @pytest.mark.parametrize("error_code", ["WORKER_REENTRY", "VENV_TIMEOUT"])
 def test_teardown_passes_lease_wait_sec_and_triggers_retry(error_code: str):
     listener = _CalcPythonUnloadListener("key-blocked", "calc:wb-blocked", WorkbookState(key="key-blocked"))
-    with (
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "error", "code": error_code}) as mock_reset,
-        patch("plugin.calc.python.workbook_lifecycle.run_in_background") as mock_run,
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "error", "code": error_code}) as mock_reset, patch("plugin.calc.python.workbook_lifecycle.run_in_background") as mock_run:
         listener._teardown()
         mock_reset.assert_called_once()
         assert mock_reset.call_args[0] == ("calc:wb-blocked",)
@@ -320,10 +284,7 @@ def test_release_calc_state_clears_state_once():
     state = MagicMock(spec=WorkbookState)
     state.key = "key-dedupe"
     listener = _CalcPythonUnloadListener("key-dedupe", "calc:wb-dedupe", state)
-    with patch(
-        "plugin.calc.python.workbook_lifecycle.reset_python_session",
-        return_value={"status": "ok"},
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}):
         listener._release_calc_state(("calc:wb-dedupe",))
         state.clear.assert_called_once()
 
@@ -358,11 +319,7 @@ def test_spill_save_as_lifecycle_consistency() -> None:
 
     state = WorkbookState.for_doc(mock_doc)
     assert state is not None and state.key == "uid-123"
-    state.spills[("Sheet1", 0, 0)] = SpillRecord(
-        code="result = 1",
-        rows=3,
-        cols=1,
-    )
+    state.spills[("Sheet1", 0, 0)] = SpillRecord(code="result = 1", rows=3, cols=1)
 
     mock_doc.getURL.return_value = "file:///tmp/new.ods"
     new_state = WorkbookState.for_doc(mock_doc)
@@ -377,10 +334,7 @@ def test_open_event_arms_spill_registry(monkeypatch: pytest.MonkeyPatch) -> None
 
     doc = CalcDocStub(url="file:///open-arm.ods", props={"RuntimeUID": "uid-open-arm"})
     payload = json.dumps({"Sheet1:0,0": {"code": "x", "rows": 2, "cols": 1}})
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda _model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default,
-    )
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda _model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default)
 
     lifecycle._geometric_open_job(MagicMock(), doc)
     state = WorkbookState.known(doc)
@@ -395,14 +349,8 @@ def test_open_event_arms_spill_registry(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_runtime_uid_upgrade_keeps_one_listener(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = CalcDocStub(url="", props={})
-    monkeypatch.setattr(
-        "plugin.calc.python.workbook_state.calc_workbook_base_session_id",
-        lambda _doc: "calc:unsaved:1",
-    )
-    monkeypatch.setattr(
-        "plugin.calc.python.workbook_lifecycle.calc_workbook_base_session_id",
-        lambda _doc: "calc:unsaved:1",
-    )
+    monkeypatch.setattr("plugin.calc.python.workbook_state.calc_workbook_base_session_id", lambda _doc: "calc:unsaved:1")
+    monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.calc_workbook_base_session_id", lambda _doc: "calc:unsaved:1")
     with patch("plugin.calc.python.workbook_lifecycle.HAVE_UNO", True):
         _ensure_calc_unload(doc)
         doc.setPropertyValue("RuntimeUID", "uid-upgrade")
@@ -432,10 +380,7 @@ def test_non_calc_unload_listener_has_no_workbook_state(monkeypatch: pytest.Monk
     doc.getPropertyValue.return_value = "writer-uid"
     ensure_python_session_cleared_on_unload(doc, "rps:file:///a.odt")
     listener = doc.addDocumentEventListener.call_args[0][0]
-    with (
-        patch.object(WorkbookState, "forget_key") as mock_forget,
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as mock_reset,
-    ):
+    with patch.object(WorkbookState, "forget_key") as mock_forget, patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as mock_reset:
         listener.on_document_event(MagicMock(EventName="OnUnload"))
     assert lifecycle._LISTENERS == {}
     mock_forget.assert_not_called()
@@ -542,17 +487,10 @@ def test_onload_rewrites_collabora_py_via_call():
         Source = doc
 
     event = _LoadEvent()
-    with (
-        patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert,
-        patch("plugin.framework.queue_executor.main.call") as marshal,
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    with patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert, patch("plugin.framework.queue_executor.main.call") as marshal, patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         listener.on_document_event(event)
         convert.assert_called_once()
-        assert [c.args for c in marshal.call_args_list] == [
-            (lifecycle._open_jobs, ctx, doc, True),
-            (maybe_rewrite_collabora_py_formulas, doc),
-        ]
+        assert [c.args for c in marshal.call_args_list] == [(lifecycle._open_jobs, ctx, doc, True), (maybe_rewrite_collabora_py_formulas, doc)]
 
 
 def test_onload_collabora_rewrite_inlines_on_untagged_dummy():
@@ -572,12 +510,11 @@ def test_onload_collabora_rewrite_inlines_on_untagged_dummy():
     with (
         patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert,
         patch.object(lifecycle, "_geometric_open_job"),
-        patch(
-            "plugin.calc.python.workbook_lifecycle.maybe_rewrite_collabora_py_formulas"
-        ) as rewrite,
+        patch("plugin.calc.python.workbook_lifecycle.maybe_rewrite_collabora_py_formulas") as rewrite,
         patch("plugin.framework.queue_executor.main.call", side_effect=TimeoutError("main.call should not be reached")) as marshal,
         patch.object(lifecycle.log, "warning") as warn,
     ):
+
         def _fire() -> None:
             listener.on_document_event(event)
 
@@ -602,9 +539,7 @@ def test_onnew_records_geometric_session_inline_on_uno_thread():
         patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert,
         patch("plugin.framework.queue_executor.main.call") as marshal,
         patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch(
-            "plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open"
-        ) as open_geo,
+        patch("plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open") as open_geo,
     ):
         listener.on_document_event(_NewEvent())
         convert.assert_not_called()
@@ -625,9 +560,7 @@ def test_oncreate_without_resolvable_doc_skips_geometric_open():
         patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert,
         patch("plugin.framework.queue_executor.main.call") as marshal,
         patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch(
-            "plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open"
-        ) as open_geo,
+        patch("plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open") as open_geo,
     ):
         listener.on_document_event(_CreateEvent())
         convert.assert_not_called()
@@ -639,12 +572,7 @@ def test_geometric_open_job_wires_unload_listener():
     """Closing the workbook is the soffice-side clear for its kernel and geometric state."""
     doc = CalcDocStub()
     ctx = MagicMock()
-    with (
-        patch("plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open") as open_geo,
-        patch(
-            "plugin.calc.python.workbook_state.WorkbookState.for_doc",
-        ) as for_doc_mock,
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.maybe_geometric_on_document_open") as open_geo, patch("plugin.calc.python.workbook_state.WorkbookState.for_doc") as for_doc_mock:
         lifecycle._geometric_open_job(ctx, doc)
     open_geo.assert_called_once_with(ctx, doc)
     for_doc_mock.assert_called_once_with(doc)
@@ -660,16 +588,10 @@ def test_onnew_records_geometric_session_via_call():
         EventName = "OnNew"
         Source = doc
 
-    with (
-        patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert,
-        patch("plugin.framework.queue_executor.main.call") as marshal,
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    with patch("plugin.calc.excel_py_convert.auto_open.maybe_convert_excel_py_document") as convert, patch("plugin.framework.queue_executor.main.call") as marshal, patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         listener.on_document_event(_NewEvent())
         convert.assert_not_called()
-        assert [c.args for c in marshal.call_args_list] == [
-            (lifecycle._open_jobs, ctx, doc, True),
-        ]
+        assert [c.args for c in marshal.call_args_list] == [(lifecycle._open_jobs, ctx, doc, True)]
 
 
 class _ProbeRecordingEvent:
@@ -727,21 +649,14 @@ def test_unload_keeps_session_shared_with_another_listener(monkeypatch: pytest.M
     listener_scratch = lifecycle._LISTENERS["uid-scratch"]
     listener_user = lifecycle._LISTENERS["uid-user"]
 
-    with (
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock,
-        patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock,
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock, patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock:
         listener_scratch.on_document_event(MagicMock(EventName="OnUnload"))
         reset_mock.assert_not_called()
         geo_mock.assert_called_once_with(workbook_key="uid-scratch")
 
         geo_mock.reset_mock()
         listener_user.on_document_event(MagicMock(EventName="OnUnload"))
-        reset_mock.assert_called_once_with(
-            sid,
-            timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-            lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-        )
+        reset_mock.assert_called_once_with(sid, timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC, lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC)
         geo_mock.assert_called_once_with(workbook_key="uid-user")
 
 
@@ -758,16 +673,9 @@ def test_unload_resets_on_reload_when_two_non_scratch_listeners_share_session(mo
     lifecycle.ensure_calc_workbook_unload_resets_python(doc_new, state=WorkbookState("uid-new"))
     listener_old = lifecycle._LISTENERS["uid-old"]
 
-    with (
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock,
-        patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock,
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock, patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock:
         listener_old.on_document_event(MagicMock(EventName="OnUnload"))
-        reset_mock.assert_called_once_with(
-            sid,
-            timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-            lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-        )
+        reset_mock.assert_called_once_with(sid, timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC, lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC)
         geo_mock.assert_called_once_with(workbook_key="uid-old")
 
 
@@ -784,20 +692,10 @@ def test_unload_resets_user_close_even_while_scratch_copy_is_open(monkeypatch: p
     lifecycle.ensure_calc_workbook_unload_resets_python(doc_scratch, state=WorkbookState("uid-scratch"))
     listener_user = lifecycle._LISTENERS["uid-user"]
 
-    with (
-        patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock,
-        patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock,
-    ):
+    with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock, patch("plugin.calc.python.workbook_lifecycle.clear_in_memory_geometric_state") as geo_mock:
         listener_user.on_document_event(MagicMock(EventName="OnUnload"))
-        reset_mock.assert_called_once_with(
-            sid,
-            timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-            lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC,
-        )
+        reset_mock.assert_called_once_with(sid, timeout_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC, lease_wait_sec=lifecycle._UNLOAD_RESET_TIMEOUT_SEC)
         geo_mock.assert_called_once_with(workbook_key="uid-user")
-
-
-
 
 
 def test_failed_listener_attach_leaves_no_registration(monkeypatch: pytest.MonkeyPatch) -> None:

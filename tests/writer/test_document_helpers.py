@@ -22,13 +22,7 @@ def test_document_helpers_import_does_not_load_calc_analyzer():
         "assert 'plugin.calc.bridge' not in sys.modules\n"
         "assert 'plugin.draw.bridge' not in sys.modules\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "PYTHONPATH": repo_root},
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=repo_root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": repo_root})
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -92,9 +86,7 @@ def test_doc_key_prefers_runtime_uid_then_url_never_id():
     _clear_cache_listener_state()
     svc = DocumentService()
     assert svc.doc_key(_KeyDoc(uid="42", url="file:///docs/a.odt")) == "uid:42"
-    assert svc.doc_key(_KeyDoc(uid="", url="file:///docs/a.odt/")) == "url:" + normalize_doc_url(
-        "file:///docs/a.odt/"
-    )
+    assert svc.doc_key(_KeyDoc(uid="", url="file:///docs/a.odt/")) == "url:" + normalize_doc_url("file:///docs/a.odt/")
     untitled = _KeyDoc(uid="7", url="")
     assert svc.doc_key(untitled) == "uid:7"
     unknown = _KeyDoc()
@@ -175,9 +167,7 @@ def test_closed_doc_emit_uses_stored_key_without_touching_model():
     try:
         model.modify_listeners[0].disposing(None)
         assert received == [{"key": "uid:gone"}]
-        assert "uid:gone" not in __import__(
-            "plugin.doc.document_helpers", fromlist=["_CACHE_LISTENERS"]
-        )._CACHE_LISTENERS
+        assert "uid:gone" not in __import__("plugin.doc.document_helpers", fromlist=["_CACHE_LISTENERS"])._CACHE_LISTENERS
     finally:
         bus.unsubscribe("document:cache_invalidated", handler)
         _clear_cache_listener_state()
@@ -236,13 +226,7 @@ def test_document_helpers_unohelper_import_error():
         "assert dh._HAVE_UNO_LISTENERS is False\n"
         "assert dh._unohelper is None\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "PYTHONPATH": repo_root},
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=repo_root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": repo_root})
     assert result.returncode == 0, result.stdout + result.stderr
 
 

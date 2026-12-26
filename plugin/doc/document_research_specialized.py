@@ -13,12 +13,7 @@ import logging
 from typing import Any, ClassVar
 
 from plugin.chatbot.smol_agent import SmolToolAdapter, run_inner_tool_agent
-from plugin.doc.document_research import (
-    DOC_READ_STOPPED_MSG,
-    close_document_research_document,
-    open_document_for_read,
-    resolve_path_or_name,
-)
+from plugin.doc.document_research import DOC_READ_STOPPED_MSG, close_document_research_document, open_document_for_read, resolve_path_or_name
 from plugin.doc.specialized_catalog import FINISH_TOOL_NAME, normalize_inner_result
 from plugin.framework.constants import READ_DELEGATE_TOOL_NAME
 from plugin.framework.errors import make_tool_error, user_stopped_payload
@@ -28,11 +23,7 @@ from plugin.framework.tool import ToolBase, ToolContext
 
 log = logging.getLogger(__name__)
 
-READ_TOOLS_BY_DOC_TYPE: dict[str, tuple[str, ...]] = {
-    "writer": ("get_content", "get_tree", "search"),
-    "calc": ("get_sheet_summary", "read_range"),
-    "draw": ("slide_list", "shape_get_tree"),
-}
+READ_TOOLS_BY_DOC_TYPE: dict[str, tuple[str, ...]] = {"writer": ("get_content", "get_tree", "search"), "calc": ("get_sheet_summary", "read_range"), "draw": ("slide_list", "shape_get_tree")}
 
 
 def run_inner_read_agent(parent_ctx: ToolContext, opened_model: Any, doc_type: str, task: str) -> dict[str, Any] | str:
@@ -48,25 +39,10 @@ def run_inner_read_agent(parent_ctx: ToolContext, opened_model: Any, doc_type: s
     if not allowlist:
         return make_tool_error(f"No read tools configured for doc_type {doc_type!r}")
 
-    inner_ctx = parent_ctx.derive(
-        doc=opened_model,
-        doc_type=doc_type,
-        read_only_target=True,
-        active_page_index=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        active_domain=None,
-        python_tool_domain=None,
-        selection_pin=None,
-    )
+    inner_ctx = parent_ctx.derive(doc=opened_model, doc_type=doc_type, read_only_target=True, active_page_index=None, approval_callback=None, chat_append_callback=None, active_domain=None, python_tool_domain=None, selection_pin=None)
 
     def _fetch_inner_tools() -> list[ToolBase]:
-        return registry.get_tools(
-            doc=opened_model,
-            doc_type=doc_type,
-            names=frozenset((*allowlist, FINISH_TOOL_NAME)),
-            exclude_tiers=(),
-        )
+        return registry.get_tools(doc=opened_model, doc_type=doc_type, names=frozenset((*allowlist, FINISH_TOOL_NAME)), exclude_tiers=())
 
     try:
         tools = main.run(_fetch_inner_tools)
@@ -74,11 +50,7 @@ def run_inner_read_agent(parent_ctx: ToolContext, opened_model: Any, doc_type: s
         return user_stopped_payload(DOC_READ_STOPPED_MSG)
 
     by_name = {t.name: t for t in tools}
-    ordered = [
-        by_name[name]
-        for name in (*allowlist, FINISH_TOOL_NAME)
-        if name in by_name
-    ]
+    ordered = [by_name[name] for name in (*allowlist, FINISH_TOOL_NAME) if name in by_name]
     missing = [name for name in allowlist if name not in by_name]
     if missing:
         log.warning("Inner document_research agent missing tools: %s", missing)
@@ -88,11 +60,7 @@ def run_inner_read_agent(parent_ctx: ToolContext, opened_model: Any, doc_type: s
 
     smol_tools = [SmolToolAdapter(t, inner_ctx, safe=True, inputs_style="specialized") for t in ordered]
 
-    instructions = (
-        f"You are a read-only assistant for one {doc_type} file. "
-        "Extract only the information needed for the task. Do not modify the document. "
-        f"Call {FINISH_TOOL_NAME} with a compact summary when done."
-    )
+    instructions = f"You are a read-only assistant for one {doc_type} file. Extract only the information needed for the task. Do not modify the document. Call {FINISH_TOOL_NAME} with a compact summary when done."
 
     def tool_call_handler(step: Any) -> None:
         cb = parent_ctx.append_thinking_callback
@@ -103,15 +71,7 @@ def run_inner_read_agent(parent_ctx: ToolContext, opened_model: Any, doc_type: s
             sc(f"Read: {step.name}...")
 
     return run_inner_tool_agent(
-        inner_ctx,
-        smol_tools,
-        instructions=instructions,
-        examples_key=f"document_research:{doc_type}",
-        final_answer_tool_name=FINISH_TOOL_NAME,
-        task=task,
-        stop_message=DOC_READ_STOPPED_MSG,
-        error_prefix="Document research read agent failed",
-        tool_call_handler=tool_call_handler,
+        inner_ctx, smol_tools, instructions=instructions, examples_key=f"document_research:{doc_type}", final_answer_tool_name=FINISH_TOOL_NAME, task=task, stop_message=DOC_READ_STOPPED_MSG, error_prefix="Document research read agent failed", tool_call_handler=tool_call_handler
     )
 
 
@@ -119,10 +79,7 @@ class DelegateReadDocument(ToolBase):
     """Outer document_research tool: open a sibling file and run the inner read-only sub-agent."""
 
     name: str | None = READ_DELEGATE_TOOL_NAME
-    description: str = (
-        "Open a nearby file by path or basename (read-only, hidden) and run a read-only sub-agent "
-        "with production read tools for that file type. Returns extracted data to the document_research orchestrator."
-    )
+    description: str = "Open a nearby file by path or basename (read-only, hidden) and run a read-only sub-agent with production read tools for that file type. Returns extracted data to the document_research orchestrator."
     tier: str = "specialized"
     specialized_domain: ClassVar[str | None] = "document_research"
     specialized_cross_cutting: ClassVar[bool] = True
@@ -130,10 +87,7 @@ class DelegateReadDocument(ToolBase):
     long_running: bool = True
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "path_or_name": {"type": "string", "description": "Absolute path, file URL, or basename/substring of a nearby file."},
-            "task": {"type": "string", "description": "What to extract from that file (e.g. Q4 revenue figures)."},
-        },
+        "properties": {"path_or_name": {"type": "string", "description": "Absolute path, file URL, or basename/substring of a nearby file."}, "task": {"type": "string", "description": "What to extract from that file (e.g. Q4 revenue figures)."}},
         "required": ["path_or_name", "task"],
     }
 
@@ -150,9 +104,7 @@ class DelegateReadDocument(ToolBase):
             path, url_or_err = resolve_path_or_name(ctx.ctx, ctx.doc, str(path_or_name))
             if path is None:
                 return self._tool_error(url_or_err or "Could not resolve file", path_or_name=path_or_name)
-            model, doc_type, err, opened_for_document_research = main.run(
-                open_document_for_read, ctx.ctx, url_or_err
-            )
+            model, doc_type, err, opened_for_document_research = main.run(open_document_for_read, ctx.ctx, url_or_err)
         except SendCancelled:
             return user_stopped_payload(DOC_READ_STOPPED_MSG)
         if model is None or doc_type is None:
@@ -162,6 +114,7 @@ class DelegateReadDocument(ToolBase):
                 return user_stopped_payload(DOC_READ_STOPPED_MSG)
             result = run_inner_read_agent(ctx, model, doc_type, str(task))
         finally:
+
             def _do_close() -> None:
                 close_document_research_document(model, opened_for_document_research=opened_for_document_research)
 
@@ -185,12 +138,7 @@ class DelegateReadDocument(ToolBase):
         else:
             payload = result
         if payload is None or (isinstance(payload, str) and not payload.strip()):
-            return self._tool_error(
-                "Document research read agent returned no answer.",
-                code="READ_EMPTY_RESULT",
-                path=path,
-                doc_type=doc_type,
-            )
+            return self._tool_error("Document research read agent returned no answer.", code="READ_EMPTY_RESULT", path=path, doc_type=doc_type)
         if not isinstance(result, dict):
             # Discussion #2262: a plain-text return means the read agent's run ended without an accepted
             # finish call (output-limit truncation, max steps, or a finish rejected because its turn failed); report it with the #2029 incomplete contract.

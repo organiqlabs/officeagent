@@ -20,28 +20,12 @@ from dataclasses import dataclass, replace
 from html import escape as _html_escape, unescape as _html_unescape
 from typing import Any, Iterable, Iterator, Literal
 
-from plugin.doc.text_helpers import (
-    DeletionState,
-    TrackedDeletions,
-    iter_elements,
-    iter_xtext_paragraphs,
-    visible_portions,
-)
+from plugin.doc.text_helpers import DeletionState, TrackedDeletions, iter_elements, iter_xtext_paragraphs, visible_portions
 from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
-from plugin.framework.uno_context import (
-    create_property_value,
-    get_desktop,
-    uno_same,
-)
+from plugin.framework.uno_context import create_property_value, get_desktop, uno_same
 from plugin.framework.url_utils import path_to_file_url
-from plugin.writer.math.math_mml_convert import (
-    MATH_CLSID,
-    MATH_ROOT_RE,
-    PARA_CENTER,
-    exception_message,
-    math_root,
-)
+from plugin.writer.math.math_mml_convert import MATH_CLSID, MATH_ROOT_RE, PARA_CENTER, exception_message, math_root
 from plugin.writer.xhtml_style_postprocess import build_xhtml_id_map
 
 log = logging.getLogger("writeragent.writer")
@@ -113,12 +97,7 @@ class MathExportBatch:
     def __enter__(self) -> MathExportBatch:
         return self
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> Literal[False]:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> Literal[False]:
         self.close()
         return False
 
@@ -152,10 +131,7 @@ class MathExportBatch:
             # Formula is a plain property on the Math model (starmath/source/unomodel.cxx
             # SmModel::_setPropertyValues HANDLE_FORMULA).
             doc.setPropertyValue("Formula", starmath)
-            props = (
-                create_property_value("FilterName", MATHML_EXPORT_FILTER),
-                create_property_value("Overwrite", True),
-            )
+            props = (create_property_value("FilterName", MATHML_EXPORT_FILTER), create_property_value("Overwrite", True))
             doc.storeToURL(path_to_file_url(self._temp_path), props)
             with open(self._temp_path, "r", encoding="utf-8", errors="replace") as f:
                 raw = f.read()
@@ -186,23 +162,10 @@ def convert_starmath_to_latex(ctx: Any, starmath: str) -> MathExportResult:
 
 def _inline_dollar_unsafe(inner: str, prev_char: str, next_char: str) -> bool:
     """True when ``$inner$`` between *prev_char* and *next_char* would be rejected as currency or a bad closer."""
-    return (
-        prev_char.isalnum()
-        or next_char.isdigit()
-        or not inner
-        or inner[0].isspace()
-        or inner[0].isdigit()
-        or inner[0] in ".,"
-    )
+    return prev_char.isalnum() or next_char.isdigit() or not inner or inner[0].isspace() or inner[0].isdigit() or inner[0] in ".,"
 
 
-def wrap_latex_delimiters(
-    latex: str,
-    *,
-    display_block: bool,
-    prev_char: str = "",
-    next_char: str = "",
-) -> str:
+def wrap_latex_delimiters(latex: str, *, display_block: bool, prev_char: str = "", next_char: str = "") -> str:
     """Wrap TeX for ``apply_content`` / chat (``$…$``, ``\\(…\\)``, or ``$$…$$``)."""
     inner = latex.strip()
     if inner.startswith("$$") and inner.endswith("$$"):
@@ -222,28 +185,13 @@ def _failure_markup(error: str | None, starmath: str) -> str:
     """Non-TeX failure marker: valid HTML, so StarMath is never mistaken for TeX."""
     reason = (error or "math_export_failed").strip()[:120]
     snippet = starmath.strip()[:200]
-    return (
-        f'<span data-math-export-error="{_html_escape(reason)}">'
-        f"{_html_escape(snippet)}</span>"
-    )
+    return f'<span data-math-export-error="{_html_escape(reason)}">{_html_escape(snippet)}</span>'
 
 
-def _formula_replacement(
-    result: MathExportResult,
-    starmath: str,
-    *,
-    display_block: bool,
-    prev_char: str = "",
-    next_char: str = "",
-) -> str:
+def _formula_replacement(result: MathExportResult, starmath: str, *, display_block: bool, prev_char: str = "", next_char: str = "") -> str:
     """TeX when the export worked, otherwise a non-TeX marker."""
     if result.ok and result.latex:
-        return wrap_latex_delimiters(
-            result.latex,
-            display_block=display_block,
-            prev_char=prev_char,
-            next_char=next_char,
-        )
+        return wrap_latex_delimiters(result.latex, display_block=display_block, prev_char=prev_char, next_char=next_char)
     return _failure_markup(result.error_message, starmath)
 
 
@@ -299,11 +247,7 @@ def inject_math_tex_into_html(model: Any, ctx: Any, html: str) -> str:
     hits = list(iter_writer_math_objects(model))
     order_pairing = len(hits) == len(math_matches)
     if not order_pairing:
-        log.warning(
-            "inject_math_tex_into_html: Math OLE count %d != <math> count %d",
-            len(hits),
-            len(math_matches),
-        )
+        log.warning("inject_math_tex_into_html: Math OLE count %d != <math> count %d", len(hits), len(math_matches))
 
     hit_by_name = {h.embed_name: h for h in hits if h.embed_name}
     id_map = build_xhtml_id_map(hit_by_name)
@@ -347,32 +291,15 @@ def inject_math_tex_into_html(model: Any, ctx: Any, html: str) -> str:
             # ASCII space inside the math frame <span>; drop it so round-trips do not add spaces.
             next_pos = match.end() + 1 if html.startswith(" </span>", match.end()) else match.end()
             next_char = html[next_pos] if next_pos < len(html) else ""
-            parts.append(
-                _formula_replacement(
-                    res,
-                    hit.starmath if hit else "",
-                    display_block=display_block,
-                    prev_char=prev_char,
-                    next_char=next_char,
-                )
-            )
+            parts.append(_formula_replacement(res, hit.starmath if hit else "", display_block=display_block, prev_char=prev_char, next_char=next_char))
             pos = next_pos
     parts.append(html[pos:])
     if failures:
-        log.warning(
-            "inject_math_tex_into_html: %d formula(s) could not be exported to TeX", failures
-        )
+        log.warning("inject_math_tex_into_html: %d formula(s) could not be exported to TeX", failures)
     return "".join(parts)
 
 
-def _replace_math_target(
-    content: str,
-    target: str,
-    res: MathExportResult,
-    starmath: str,
-    *,
-    display_block: bool,
-) -> str:
+def _replace_math_target(content: str, target: str, res: MathExportResult, starmath: str, *, display_block: bool) -> str:
     if target not in content:
         return content
     out: list[str] = []
@@ -385,23 +312,11 @@ def _replace_math_target(
             return "".join(out)
         end = idx + step
         out.append(content[pos:idx])
-        out.append(
-            _formula_replacement(
-                res,
-                starmath,
-                display_block=display_block,
-                prev_char=content[idx - 1] if idx > 0 else "",
-                next_char=content[end] if end < len(content) else "",
-            )
-        )
+        out.append(_formula_replacement(res, starmath, display_block=display_block, prev_char=content[idx - 1] if idx > 0 else "", next_char=content[end] if end < len(content) else ""))
         pos = end
 
 
-def substitute_math_placeholders(
-    content: str,
-    math_records: list[tuple[str, str, bool]],
-    ctx: Any,
-) -> str:
+def substitute_math_placeholders(content: str, math_records: list[tuple[str, str, bool]], ctx: Any) -> str:
     """Replace private-use formula placeholders with delimited TeX."""
     if not math_records or not content:
         return content
@@ -411,9 +326,7 @@ def substitute_math_placeholders(
             res = batch.convert_starmath_to_latex(starmath)
             code = ord(placeholder)
             for target in (placeholder, f"&#x{code:x};", f"&#x{code:X};", f"&#{code};"):
-                content = _replace_math_target(
-                    content, target, res, starmath, display_block=display_block
-                )
+                content = _replace_math_target(content, target, res, starmath, display_block=display_block)
     return content
 
 
@@ -508,10 +421,7 @@ def lookup_math_embed(doc: Any, name: str) -> Any | None:
 
 def _math_embeds_in_text_range(range_obj: Any, embed_objects: list[Any]) -> list[Any]:
     """Math embeds whose anchors fall inside *range_obj*."""
-    bounds = uno_read(
-        lambda: (range_obj.getText(), range_obj.getStart(), range_obj.getEnd()),
-        None,
-    )
+    bounds = uno_read(lambda: (range_obj.getText(), range_obj.getStart(), range_obj.getEnd()), None)
     if bounds is None or any(x is None for x in bounds):
         return []
     text, sel_start, sel_end = bounds
@@ -537,10 +447,7 @@ def is_math_embed(obj: Any) -> bool:
 
 def has_visible_non_math_text(portions: Iterable[tuple[Any, str]]) -> bool:
     """True when a visible portion holds non-whitespace text that is not a formula object."""
-    return any(
-        chunk.strip() and chunk != OBJECT_REPLACEMENT and portion_math_embed(p) is None
-        for p, chunk in portions
-    )
+    return any(chunk.strip() and chunk != OBJECT_REPLACEMENT and portion_math_embed(p) is None for p, chunk in portions)
 
 
 def portion_math_embed(portion: Any) -> Any | None:
@@ -555,10 +462,7 @@ def portion_math_embed(portion: Any) -> Any | None:
     """
     if uno_read(lambda: str(portion.getPropertyValue("TextPortionType") or ""), "") != "Frame":
         return None
-    enum = uno_read(
-        lambda: portion.createContentEnumeration("com.sun.star.text.TextContent"),
-        None,
-    )
+    enum = uno_read(lambda: portion.createContentEnumeration("com.sun.star.text.TextContent"), None)
     for obj in iter_elements(enum):
         if obj is not None and is_math_embed(obj):
             return obj
@@ -575,12 +479,7 @@ def read_starmath(embed: Any) -> str:
     return uno_read(lambda: str(embed.getEmbeddedObject().Formula or "").strip(), "")
 
 
-def _math_hits_in_paragraph(
-    para: Any,
-    state: DeletionState,
-    *,
-    allow_display: bool = True,
-) -> tuple[list[WriterMathHit], bool]:
+def _math_hits_in_paragraph(para: Any, state: DeletionState, *, allow_display: bool = True) -> tuple[list[WriterMathHit], bool]:
     portions = list(visible_portions(para, state=state))
     embeds: list[Any] = []
     for portion, _chunk in portions:
@@ -591,12 +490,5 @@ def _math_hits_in_paragraph(
                 embeds.append(emb)
 
     display_block = allow_display and is_display_formula_paragraph(para, portions)
-    hits = [
-        WriterMathHit(
-            starmath=read_starmath(emb),
-            display_block=display_block,
-            embed_name=math_embed_name(emb),
-        )
-        for emb in embeds
-    ]
+    hits = [WriterMathHit(starmath=read_starmath(emb), display_block=display_block, embed_name=math_embed_name(emb)) for emb in embeds]
     return hits, has_visible_non_math_text(portions)

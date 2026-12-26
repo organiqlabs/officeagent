@@ -67,9 +67,7 @@ def load_pptx_as_impress_doc(ctx: Any, pptx_path: Path) -> Any | None:
         # ReadOnly: an editable load shares the lock file of a deck the user has open, and
         # closing the copy then deletes that file (SfxMedium::LockOrigFileOnDemand,
         # SfxMedium::UnlockFile in sfx2/source/doc/docfile.cxx).
-        doc = load_scratch_document(
-            get_desktop(ctx), pptx_path.as_uri(), props=(create_property_value("ReadOnly", True),)
-        )
+        doc = load_scratch_document(get_desktop(ctx), pptx_path.as_uri(), props=(create_property_value("ReadOnly", True),))
         if doc is not None:
             # Drop the URL so File > Open and document_open load the file themselves instead of
             # this hidden copy (LoadEnv::impl_searchAlreadyLoaded, resolve_document_by_url).
@@ -125,14 +123,7 @@ def _copy_page_notes(source_page: Any, target_page: Any) -> None:
         log.warning("Skipping slide notes copy due to error: %s", exc)
 
 
-def _import_slides_from_source(
-    ctx: Any,
-    target_doc: Any,
-    source_doc: Any,
-    *,
-    slide_indices: list[int] | None = None,
-    clear_existing: bool = True,
-) -> dict[str, Any]:
+def _import_slides_from_source(ctx: Any, target_doc: Any, source_doc: Any, *, slide_indices: list[int] | None = None, clear_existing: bool = True) -> dict[str, Any]:
     source_pages = source_doc.getDrawPages()
     source_count = int(source_pages.getCount())
     if source_count < 1:
@@ -166,9 +157,7 @@ def _import_slides_from_source(
         if copied < 1:
             if not existed:
                 _drop_page(pages, target_page)
-            return format_error_payload(
-                ToolExecutionError(f"No shapes copied from PPTX slide {src_index + 1}")
-            )
+            return format_error_payload(ToolExecutionError(f"No shapes copied from PPTX slide {src_index + 1}"))
         if replace:
             for shape in previous:
                 target_page.remove(shape)
@@ -183,14 +172,7 @@ def _import_slides_from_source(
 # UNO load/save and slide copy; callers off the main thread must not enter here
 # (export_project_to_doc and evaluate_slide_fidelity marshal via main.call).
 @main_thread_only
-def import_pptx_to_doc(
-    ctx: Any,
-    target_doc: Any,
-    pptx_path: Path,
-    *,
-    clear_existing: bool = True,
-    save_mirror_odp: Path | None = None,
-) -> dict[str, Any]:
+def import_pptx_to_doc(ctx: Any, target_doc: Any, pptx_path: Path, *, clear_existing: bool = True, save_mirror_odp: Path | None = None) -> dict[str, Any]:
     """Load PPTX hidden, copy all slides into *target_doc*, optionally write mirror ODP."""
     pptx_path = Path(pptx_path).expanduser().resolve()
     source_doc = load_pptx_as_impress_doc(ctx, pptx_path)
@@ -211,12 +193,7 @@ def import_pptx_to_doc(
 
 
 @main_thread_only
-def import_pptx_slide_to_odp(
-    ctx: Any,
-    pptx_path: Path,
-    slide_index: int,
-    odp_path: Path,
-) -> tuple[Any, Any] | None:
+def import_pptx_slide_to_odp(ctx: Any, pptx_path: Path, slide_index: int, odp_path: Path) -> tuple[Any, Any] | None:
     """Import one PPTX slide into a new one-slide Impress doc and save ODP.
 
     The caller closes the returned document with ``close_scratch_document``.
@@ -231,13 +208,7 @@ def import_pptx_slide_to_odp(
         target_doc = load_scratch_document(get_desktop(ctx), "private:factory/simpress")
         if target_doc is None:
             return None
-        result = _import_slides_from_source(
-            ctx,
-            target_doc,
-            source_doc,
-            slide_indices=[slide_index],
-            clear_existing=True,
-        )
+        result = _import_slides_from_source(ctx, target_doc, source_doc, slide_indices=[slide_index], clear_existing=True)
         if result.get("status") != "ok":
             return None
         page = target_doc.getDrawPages().getByIndex(0)

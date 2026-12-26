@@ -33,14 +33,7 @@ def test_slide_transitions(ctx, doc):
     assert data.get("status") == "ok", f"slide_get_transition failed: {result}"
 
     # Set a transition
-    result = exec_tool_json(doc, ctx, "slide_set_transition", {
-        "page": 0,
-        "effect": "fade_from_left",
-        "speed": "fast",
-        "duration": 5,
-        "transition_duration": 1.5,
-        "advance": "auto"
-    })
+    result = exec_tool_json(doc, ctx, "slide_set_transition", {"page": 0, "effect": "fade_from_left", "speed": "fast", "duration": 5, "transition_duration": 1.5, "advance": "auto"})
     data = json.loads(result)
     assert data.get("status") == "ok", f"slide_set_transition failed: {result}"
 
@@ -58,19 +51,12 @@ def test_slide_transitions(ctx, doc):
 @with_native_doc("impress")
 def test_speaker_notes(ctx, doc):
     # Set new notes
-    result = exec_tool_json(doc, ctx, "slide_set_notes", {
-        "page": 0,
-        "text": "These are my speaker notes for the first slide."
-    })
+    result = exec_tool_json(doc, ctx, "slide_set_notes", {"page": 0, "text": "These are my speaker notes for the first slide."})
     data = json.loads(result)
     assert data.get("status") == "ok", f"slide_set_notes failed: {result}"
 
     # Append to notes
-    result = exec_tool_json(doc, ctx, "slide_set_notes", {
-        "page": 0,
-        "text": "And some more notes.",
-        "append": True
-    })
+    result = exec_tool_json(doc, ctx, "slide_set_notes", {"page": 0, "text": "And some more notes.", "append": True})
     data = json.loads(result)
     assert data.get("status") == "ok", f"slide_set_notes append failed: {result}"
 
@@ -95,6 +81,7 @@ def test_speaker_notes_multiline_roundtrip(ctx, doc):
     assert notes.splitlines() == ["one", "two", "three"], notes
     assert "\r" not in notes, notes
     from plugin.draw.bridge import find_notes_shape
+
     page = doc.getDrawPages().getByIndex(0)
     enum = find_notes_shape(page.getNotesPage()).getText().createEnumeration()
     paras = []
@@ -102,8 +89,7 @@ def test_speaker_notes_multiline_roundtrip(ctx, doc):
         paras.append(enum.nextElement().getString())
     assert paras == ["one", "two", "three"], paras
 
-    result = exec_tool_json(doc, ctx, "slide_set_notes",
-                        {"page": 0, "text": "four", "append": True})
+    result = exec_tool_json(doc, ctx, "slide_set_notes", {"page": 0, "text": "four", "append": True})
     assert json.loads(result).get("status") == "ok", result
     enum = find_notes_shape(page.getNotesPage()).getText().createEnumeration()
     paras = []
@@ -151,23 +137,13 @@ def test_move_slide_keeps_group_notes_and_layout(ctx, doc):
     assert json.loads(layout).get("status") == "ok", layout
     notes = exec_tool_json(doc, ctx, "slide_set_notes", {"page": 0, "text": "keep-these-notes"})
     assert json.loads(notes).get("status") == "ok", notes
-    transition = exec_tool_json(doc, ctx, "slide_set_transition", {
-        "page": 0,
-        "effect": "dissolve",
-        "speed": "fast",
-    })
+    transition = exec_tool_json(doc, ctx, "slide_set_transition", {"page": 0, "effect": "dissolve", "speed": "fast"})
     assert json.loads(transition).get("status") == "ok", transition
 
     page0 = doc.getDrawPages().getByIndex(0)
     before = page0.getCount()
     for label, x in (("g-left", 1000), ("g-right", 5000)):
-        created = exec_tool_json(doc, ctx, "shape_upsert", {
-            "action": "create",
-            "shape_type": "rectangle",
-            "page": 0,
-            "x": x, "y": 3000, "width": 2000, "height": 1500,
-            "text": label,
-        })
+        created = exec_tool_json(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "page": 0, "x": x, "y": 3000, "width": 2000, "height": 1500, "text": label})
         assert json.loads(created).get("status") == "ok", created
     grouped = exec_tool_json(doc, ctx, "shape_group", {"page": 0, "indices": [before, before + 1]})
     assert json.loads(grouped).get("status") == "ok", grouped
@@ -220,17 +196,7 @@ def test_impress_read_slide_text_and_search_group(ctx, doc):
     base = page.getCount()
     upsert = UpsertShape()
     for label, x in (("g-left", 1000), ("g-right", 5000)):
-        created = upsert.execute(
-            tctx,
-            action="create",
-            shape_type="text",
-            page=0,
-            x=x,
-            y=1000,
-            width=3000,
-            height=1500,
-            text=label,
-        )
+        created = upsert.execute(tctx, action="create", shape_type="text", page=0, x=x, y=1000, width=3000, height=1500, text=label)
         assert created.get("status") == "ok", created
     grouped = GroupShapes().execute(tctx, indices=[base, base + 1], page=0)
     assert grouped.get("status") == "ok", grouped

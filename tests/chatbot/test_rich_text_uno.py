@@ -159,11 +159,7 @@ def test_list_and_quote_paragraph_properties(ctx):
     try:
         ok, _added = rich_text.append_rich_text_with_span(doc, "first question", role="user")
         assert ok
-        ok, _added = rich_text.append_rich_text_with_span(
-            doc,
-            "<ul><li>alpha</li></ul><blockquote><p>quoted</p></blockquote><pre>code</pre>",
-            role="assistant",
-        )
+        ok, _added = rich_text.append_rich_text_with_span(doc, "<ul><li>alpha</li></ul><blockquote><p>quoted</p></blockquote><pre>code</pre>", role="assistant")
         assert ok
         props: list[dict[str, Any]] = []
         paras = doc.getText().createEnumeration()
@@ -171,14 +167,16 @@ def test_list_and_quote_paragraph_properties(ctx):
             para = paras.nextElement()
             text = para.getString().strip()
             if text:
-                props.append({
-                    "text": text,
-                    "NumberingIsNumber": para.getPropertyValue("NumberingIsNumber"),
-                    "ListId": para.getPropertyValue("ListId"),
-                    "ListLabelString": para.getPropertyValue("ListLabelString"),
-                    "ParaStyleName": para.getPropertyValue("ParaStyleName"),
-                    "ParaLeftMargin": para.getPropertyValue("ParaLeftMargin"),
-                })
+                props.append(
+                    {
+                        "text": text,
+                        "NumberingIsNumber": para.getPropertyValue("NumberingIsNumber"),
+                        "ListId": para.getPropertyValue("ListId"),
+                        "ListLabelString": para.getPropertyValue("ListLabelString"),
+                        "ParaStyleName": para.getPropertyValue("ParaStyleName"),
+                        "ParaLeftMargin": para.getPropertyValue("ParaLeftMargin"),
+                    }
+                )
         by_text = {p["text"]: p for p in props}
         assert "alpha" in by_text, props
         assert by_text["alpha"]["NumberingIsNumber"] is True, by_text["alpha"]

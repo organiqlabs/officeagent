@@ -14,20 +14,13 @@ from hypothesis import strategies as st
 
 import deal
 from plugin.framework.deal_shim import DEAL_MAX_ARGV, DEAL_MAX_CMD_ARGS, DEAL_MAX_PATH
-from plugin.framework.subprocess_env import (
-    _BLOCKED_ENV_EXACT as _BLOCKED_EXACT,
-    _env_name_is_credential,
-    scrub_subprocess_env,
-)
+from plugin.framework.subprocess_env import _BLOCKED_ENV_EXACT as _BLOCKED_EXACT, _env_name_is_credential, scrub_subprocess_env
 from plugin.scripting.sandbox import wrap_command_for_sandbox
 from tests.harness.crosshair import assert_crosshair_clean
 from tests.harness.strip_bundle import deal_pre_present
 from tests.harness.vhs_budget import vhs_max_examples
 
-_CROSSHAIR_TARGETS = (
-    "plugin.framework.subprocess_env.scrub_subprocess_env",
-    "plugin.scripting.sandbox.wrap_command_for_sandbox",
-)
+_CROSSHAIR_TARGETS = ("plugin.framework.subprocess_env.scrub_subprocess_env", "plugin.scripting.sandbox.wrap_command_for_sandbox")
 
 
 def _assert_scrubbed(out: dict[str, str]) -> None:
@@ -51,7 +44,7 @@ def test_wrap_command_for_sandbox_basic() -> None:
     cmd = ["python3", "-c", "print(1)"]
     wrapped = wrap_command_for_sandbox(cmd)
     assert isinstance(wrapped, list)
-    assert wrapped[-len(cmd):] == cmd
+    assert wrapped[-len(cmd) :] == cmd
 
 
 def test_wrap_command_overflow_pre_fails_closed() -> None:
@@ -72,31 +65,17 @@ def test_hypothesis_wrap_command_invariants(cmd: list[str]) -> None:
     assert isinstance(wrapped, list)
     assert all(isinstance(x, str) for x in wrapped)
     if cmd:
-        assert wrapped[-len(cmd):] == cmd
+        assert wrapped[-len(cmd) :] == cmd
 
 
 def test_scrub_copies_public_debug_log_path(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "plugin.framework.logging.get_debug_log_path",
-        lambda: "/tmp/writeragent_debug.log",
-    )
+    monkeypatch.setattr("plugin.framework.logging.get_debug_log_path", lambda: "/tmp/writeragent_debug.log")
     out = scrub_subprocess_env({"PATH": "/usr/bin"})
     assert out["WRITERAGENT_DEBUG_LOG_PATH"] == "/tmp/writeragent_debug.log"
 
 
 def test_drops_secrets_and_lo_overrides() -> None:
-    out = scrub_subprocess_env(
-        {
-            "PATH": "/usr/bin",
-            "API_KEY": "secret",
-            "OPENAI_TOKEN": "t",
-            "PYTHONHOME": "/lo",
-            "PYTHONPATH": "/lo/lib",
-            "LD_LIBRARY_PATH": "/lo",
-            "HOME": "/home/u",
-            "XAUTHORITY": "/home/u/.Xauthority",
-        }
-    )
+    out = scrub_subprocess_env({"PATH": "/usr/bin", "API_KEY": "secret", "OPENAI_TOKEN": "t", "PYTHONHOME": "/lo", "PYTHONPATH": "/lo/lib", "LD_LIBRARY_PATH": "/lo", "HOME": "/home/u", "XAUTHORITY": "/home/u/.Xauthority"})
     _assert_scrubbed(out)
     assert out["PATH"] == "/usr/bin"
     assert out["HOME"] == "/home/u"
@@ -110,14 +89,7 @@ def test_drops_secrets_and_lo_overrides() -> None:
 
 def test_scrub_overrides_inherited_python_flags() -> None:
     """Parent PYTHONIOENCODING / PYTHONUTF8 / PYTHONDONTWRITEBYTECODE must not win."""
-    out = scrub_subprocess_env(
-        {
-            "PATH": "/usr/bin",
-            "PYTHONIOENCODING": "latin-1",
-            "PYTHONUTF8": "0",
-            "PYTHONDONTWRITEBYTECODE": "0",
-        }
-    )
+    out = scrub_subprocess_env({"PATH": "/usr/bin", "PYTHONIOENCODING": "latin-1", "PYTHONUTF8": "0", "PYTHONDONTWRITEBYTECODE": "0"})
     assert out["PATH"] == "/usr/bin"
     assert out["PYTHONIOENCODING"] == "utf-8"
     assert out["PYTHONUTF8"] == "1"
@@ -132,28 +104,7 @@ def test_scrub_drops_loader_injection() -> None:
     assert out["PATH"] == "/usr/bin"
 
 
-@given(
-    base=st.dictionaries(
-        keys=st.sampled_from(
-            [
-                "PATH",
-                "HOME",
-                "LANG",
-                "API_KEY",
-                "SECRET_TOKEN",
-                "PASSWORD",
-                "AUTH_HEADER",
-                "CREDENTIALS",
-                "PYTHONHOME",
-                "PYTHONPATH",
-                "LD_LIBRARY_PATH",
-                "MY_VAR",
-            ]
-        ),
-        values=st.text(max_size=20),
-        max_size=8,
-    )
-)
+@given(base=st.dictionaries(keys=st.sampled_from(["PATH", "HOME", "LANG", "API_KEY", "SECRET_TOKEN", "PASSWORD", "AUTH_HEADER", "CREDENTIALS", "PYTHONHOME", "PYTHONPATH", "LD_LIBRARY_PATH", "MY_VAR"]), values=st.text(max_size=20), max_size=8))
 @settings(max_examples=vhs_max_examples(80, 800), deadline=None)
 def test_hypothesis_scrub_invariants(base: dict[str, str]) -> None:
     out = scrub_subprocess_env(base)
@@ -221,24 +172,9 @@ def test_env_name_is_credential_matches_suffixes_and_dsn() -> None:
 
 
 def test_scrub_drops_dyld_and_python_executable() -> None:
-    base = {
-        "DYLD_LIBRARY_PATH": "/lib",
-        "DYLD_FRAMEWORK_PATH": "/frameworks",
-        "DYLD_FALLBACK_LIBRARY_PATH": "/fallback",
-        "DYLD_FALLBACK_FRAMEWORK_PATH": "/fallback_fw",
-        "PYTHONEXECUTABLE": "/usr/bin/python",
-        "PYTHONNOUSERSITE": "1",
-        "PATH": "/usr/bin:/bin",
-    }
+    base = {"DYLD_LIBRARY_PATH": "/lib", "DYLD_FRAMEWORK_PATH": "/frameworks", "DYLD_FALLBACK_LIBRARY_PATH": "/fallback", "DYLD_FALLBACK_FRAMEWORK_PATH": "/fallback_fw", "PYTHONEXECUTABLE": "/usr/bin/python", "PYTHONNOUSERSITE": "1", "PATH": "/usr/bin:/bin"}
     scrubbed = scrub_subprocess_env(base)
-    for var in (
-        "DYLD_LIBRARY_PATH",
-        "DYLD_FRAMEWORK_PATH",
-        "DYLD_FALLBACK_LIBRARY_PATH",
-        "DYLD_FALLBACK_FRAMEWORK_PATH",
-        "PYTHONEXECUTABLE",
-        "PYTHONNOUSERSITE",
-    ):
+    for var in ("DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_FALLBACK_FRAMEWORK_PATH", "PYTHONEXECUTABLE", "PYTHONNOUSERSITE"):
         assert var not in scrubbed
     assert scrubbed["PATH"] == "/usr/bin:/bin"
 
@@ -273,12 +209,7 @@ def test_scrub_subprocess_env_blocked_exact_and_empty_dict() -> None:
 
 
 def test_scrub_subprocess_env_keep() -> None:
-    base = {
-        "LD_LIBRARY_PATH": "/custom/lib",
-        "PYTHONHOME": "/opt/lo",
-        "API_KEY": "secret",
-        "USER": "alice",
-    }
+    base = {"LD_LIBRARY_PATH": "/custom/lib", "PYTHONHOME": "/opt/lo", "API_KEY": "secret", "USER": "alice"}
     scrubbed = scrub_subprocess_env(base, keep=("LD_LIBRARY_PATH",))
     assert scrubbed.get("LD_LIBRARY_PATH") == "/custom/lib"
     assert "PYTHONHOME" not in scrubbed

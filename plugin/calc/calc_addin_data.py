@@ -75,10 +75,7 @@ def _is_legacy_single_column_range(items: list[Any]) -> bool:
     **scalar**. Two separate single-cell varargs look like ``(((1.0,),), ((2.0,),))``
     and must stay multi-range (inner value is itself a sequence).
     """
-    return len(items) > 1 and all(
-        isinstance(item, (list, tuple)) and len(item) == 1 and not isinstance(item[0], (list, tuple))
-        for item in items
-    )
+    return len(items) > 1 and all(isinstance(item, (list, tuple)) and len(item) == 1 and not isinstance(item[0], (list, tuple)) for item in items)
 
 
 def split_python_addin_data_args(raw: Any) -> list[Any]:

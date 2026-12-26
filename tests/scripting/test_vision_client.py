@@ -20,13 +20,7 @@ def ctx():
 
 
 def test_run_vision_uses_docling_timeout_by_default(ctx):
-    worker_result = {
-        "status": "ok",
-        "helper": "extract_text",
-        "full_text": "hi",
-        "regions": [],
-        "warnings": [],
-    }
+    worker_result = {"status": "ok", "helper": "extract_text", "full_text": "hi", "regions": [], "warnings": []}
     spec = {"helper": "extract_text", "params": {}}
     image = b"png-bytes"
 
@@ -53,10 +47,7 @@ def test_run_vision_uses_config_worker_timeout(ctx):
     worker_result = {"status": "ok", "helper": "extract_text", "full_text": "hi"}
     spec = {"helper": "extract_text", "params": {}}
 
-    with (
-        patch("plugin.scripting.client.get_config", return_value=999),
-        patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.scripting.client.get_config", return_value=999), patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         run_vision(ctx, spec, b"png")
 
     assert mock_run.call_args.kwargs["timeout_sec"] == 999
@@ -64,10 +55,7 @@ def test_run_vision_uses_config_worker_timeout(ctx):
 
 def test_run_vision_non_dict_spec_uses_long_budget(ctx):
     worker_result = {"status": "ok", "helper": "extract_text", "full_text": "hi"}
-    with (
-        patch("plugin.scripting.client.get_config", return_value=300),
-        patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.scripting.client.get_config", return_value=300), patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         result = run_vision(ctx, ["extract_text"], b"png")
     assert result["full_text"] == "hi"
     kwargs = mock_run.call_args.kwargs
@@ -94,9 +82,6 @@ def test_run_vision_non_dict_spec_uses_long_budget(ctx):
 )
 def test_run_vision_timeout_budget_for_document_timeout(ctx, params, worker_timeout_sec, expected):
     worker_result = {"status": "ok", "helper": "extract_structure", "full_text": "hi"}
-    with (
-        patch("plugin.scripting.client.get_config", return_value=worker_timeout_sec),
-        patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run,
-    ):
+    with patch("plugin.scripting.client.get_config", return_value=worker_timeout_sec), patch("plugin.scripting.client.run_trusted_worker_action", return_value=worker_result) as mock_run:
         run_vision(ctx, {"helper": "extract_structure", "params": params}, b"png")
     assert mock_run.call_args.kwargs["timeout_sec"] == expected

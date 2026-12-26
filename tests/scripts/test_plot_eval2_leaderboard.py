@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Eval-2 headed scoreboard stays separate from the string-pack Pareto."""
+
 from __future__ import annotations
 
 import json
@@ -31,44 +32,13 @@ def _minimal_board_payload() -> dict[str, Any]:
         "updated": "2026-09-12",
         "gate_model": "google/gemini-3.8-flash",
         "source_of_truth": "docs/eval/eval-2/headed-failure-autopsy.md",
-        "tasks": [
-            {
-                "id": "afc",
-                "slot": 3,
-                "slug": "afc-sample-83d10b06",
-                "title": "AFC Population",
-                "status": "Ready",
-            }
-        ],
-        "models": [
-            {
-                "openrouter_id": "google/gemini-3.8-flash",
-                "display_name": "Gemini 3.8 Flash",
-                "role": "gate",
-            },
-            {
-                "openrouter_id": "openai/gpt-oss-20b",
-                "display_name": "GPT-OSS 20B",
-                "role": "catalog",
-            },
-        ],
-        "results": [
-            {
-                "task_id": "afc",
-                "model": "google/gemini-3.8-flash",
-                "product_bar": "HAPPY",
-                "oracle": "PASS",
-            }
-        ],
+        "tasks": [{"id": "afc", "slot": 3, "slug": "afc-sample-83d10b06", "title": "AFC Population", "status": "Ready"}],
+        "models": [{"openrouter_id": "google/gemini-3.8-flash", "display_name": "Gemini 3.8 Flash", "role": "gate"}, {"openrouter_id": "openai/gpt-oss-20b", "display_name": "GPT-OSS 20B", "role": "catalog"}],
+        "results": [{"task_id": "afc", "model": "google/gemini-3.8-flash", "product_bar": "HAPPY", "oracle": "PASS"}],
     }
 
 
-def _check_object(
-    obj: dict[str, Any],
-    definition: dict[str, Any],
-    defs: dict[str, Any],
-    where: str,
-) -> None:
+def _check_object(obj: dict[str, Any], definition: dict[str, Any], defs: dict[str, Any], where: str) -> None:
     props = definition["properties"]
     extra = set(obj) - set(props)
     assert not extra, f"{where}: keys not in schema: {sorted(extra)}"
@@ -94,11 +64,7 @@ def test_seed_json_loads_and_conforms_to_schema() -> None:
     assert pel.TASK_STATUSES == set(defs["task"]["properties"]["status"]["enum"])
     assert pel.MODEL_ROLES == set(defs["model"]["properties"]["role"]["enum"])
     _check_object(payload, schema, defs, "board")
-    for name, rows in (
-        ("task", payload["tasks"]),
-        ("model", payload["models"]),
-        ("result", payload["results"]),
-    ):
+    for name, rows in (("task", payload["tasks"]), ("model", payload["models"]), ("result", payload["results"])):
         for index, row in enumerate(rows):
             _check_object(row, defs[name], defs, f"{name}[{index}]")
 
@@ -119,14 +85,7 @@ def test_every_seed_source_points_at_an_in_repo_doc() -> None:
             assert stamp, row
             run_dir = _EVAL2 / slug[row["task_id"]] / "runs" / stamp
             assert run_dir.is_dir(), run_dir
-            for name in (
-                "notes.txt",
-                "score.txt",
-                "status.txt",
-                "prompt_used.txt",
-                "final_workbook.ods",
-                "writeragent_debug.log",
-            ):
+            for name in ("notes.txt", "score.txt", "status.txt", "prompt_used.txt", "final_workbook.ods", "writeragent_debug.log"):
                 assert (run_dir / name).is_file(), run_dir / name
         else:
             assert committed is False
@@ -147,9 +106,7 @@ def _desc_text(svg: str) -> str:
 
 def test_every_eval2_svg_carries_a_data_equivalent_desc(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
-    payload["results"][0].update(
-        {"total_cost_usd": 0.40, "afc_s_flags": 65, "afc_r_required": 2}
-    )
+    payload["results"][0].update({"total_cost_usd": 0.40, "afc_s_flags": 65, "afc_r_required": 2})
     src = tmp_path / "desc.json"
     src.write_text(json.dumps(payload), encoding="utf-8")
     board = pel.load_eval2_board(src)
@@ -179,9 +136,7 @@ def test_every_eval2_svg_carries_a_data_equivalent_desc(tmp_path: Path) -> None:
     empty_board = pel.load_eval2_board(empty_src)
     empty_cost = _desc_text(pel.write_cost_svg(empty_board, tmp_path / "ec.svg").read_text(encoding="utf-8"))
     assert "No HAPPY cell has recorded total_cost_usd yet" in empty_cost
-    empty_partial = _desc_text(
-        pel.write_partial_svg(empty_board, tmp_path / "ep.svg").read_text(encoding="utf-8")
-    )
+    empty_partial = _desc_text(pel.write_partial_svg(empty_board, tmp_path / "ep.svg").read_text(encoding="utf-8"))
     assert "No cell has recorded oracle partial yet" in empty_partial
 
 
@@ -201,14 +156,7 @@ def test_coverage_labels_small_segments_outside_the_bar(tmp_path: Path) -> None:
         for i in range(20)
     ]
     payload["models"] = payload["models"][:1]
-    payload["results"] = [
-        {
-            "task_id": "t0",
-            "model": "google/gemini-3.8-flash",
-            "product_bar": "HAPPY",
-            "oracle": "PASS",
-        }
-    ]
+    payload["results"] = [{"task_id": "t0", "model": "google/gemini-3.8-flash", "product_bar": "HAPPY", "oracle": "PASS"}]
     src = tmp_path / "many-tasks.json"
     src.write_text(json.dumps(payload), encoding="utf-8")
     board = pel.load_eval2_board(src)
@@ -219,11 +167,7 @@ def test_coverage_labels_small_segments_outside_the_bar(tmp_path: Path) -> None:
     rects = [el for el in root.iter(f"{ns}rect") if el.get("data-segment") == "HAPPY"]
     assert len(rects) == 1
     assert float(rects[0].get("height") or 0) < 14
-    labels = {
-        (el.text or ""): el
-        for el in root.iter(f"{ns}text")
-        if (el.text or "").strip() in {"1 HAPPY", "19 no data"}
-    }
+    labels = {(el.text or ""): el for el in root.iter(f"{ns}text") if (el.text or "").strip() in {"1 HAPPY", "19 no data"}}
     assert "19 no data" in labels  # tall segment still labels inside
     assert "1 HAPPY" in labels
     assert float(labels["1 HAPPY"].get("x") or 0) > float(rects[0].get("x") or 0) + 88
@@ -261,42 +205,13 @@ def test_long_task_and_model_labels_are_truncated_to_their_columns(tmp_path: Pat
 
 def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
-    payload["tasks"].append(
-        {
-            "id": "tenant-retention",
-            "slot": 1,
-            "slug": "tenant-retention-2026",
-            "title": "Tenant Retention",
-            "status": "Ready",
-        }
-    )
-    payload["models"].append(
-        {
-            "openrouter_id": "x-ai/grok-4.6",
-            "display_name": "Grok 4.6",
-            "role": "catalog",
-        }
-    )
+    payload["tasks"].append({"id": "tenant-retention", "slot": 1, "slug": "tenant-retention-2026", "title": "Tenant Retention", "status": "Ready"})
+    payload["models"].append({"openrouter_id": "x-ai/grok-4.6", "display_name": "Grok 4.6", "role": "catalog"})
     payload["results"].extend(
         [
-            {
-                "task_id": "tenant-retention",
-                "model": "google/gemini-3.8-flash",
-                "product_bar": "NOT_HAPPY",
-                "oracle": "FAIL",
-            },
-            {
-                "task_id": "afc",
-                "model": "x-ai/grok-4.6",
-                "product_bar": "NOT_HAPPY",
-                "oracle": "FAIL",
-            },
-            {
-                "task_id": "tenant-retention",
-                "model": "openai/gpt-oss-20b",
-                "product_bar": "BLOCKED",
-                "oracle": None,
-            },
+            {"task_id": "tenant-retention", "model": "google/gemini-3.8-flash", "product_bar": "NOT_HAPPY", "oracle": "FAIL"},
+            {"task_id": "afc", "model": "x-ai/grok-4.6", "product_bar": "NOT_HAPPY", "oracle": "FAIL"},
+            {"task_id": "tenant-retention", "model": "openai/gpt-oss-20b", "product_bar": "BLOCKED", "oracle": None},
         ]
     )
     src = tmp_path / "board.json"
@@ -308,31 +223,14 @@ def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> Non
     heat_text = "\n".join(_text_nodes(heat))
     cov_text = "\n".join(_text_nodes(cov))
 
-    for expected in (
-        "HAPPY",
-        "oracle PASS",
-        "NOT_HAPPY",
-        "oracle FAIL",
-        "BLOCKED",
-        "unscored",
-        "no data",
-        "Gemini 3.8 Flash (gate)",
-        "GPT-OSS 20B",
-        "Grok 4.6",
-        "3. AFC Population",
-        "1. Tenant Retention",
-    ):
+    for expected in ("HAPPY", "oracle PASS", "NOT_HAPPY", "oracle FAIL", "BLOCKED", "unscored", "no data", "Gemini 3.8 Flash (gate)", "GPT-OSS 20B", "Grok 4.6", "3. AFC Population", "1. Tenant Retention"):
         assert expected in heat_text, expected
 
     for expected in ("1 HAPPY / 2 scored", "0 HAPPY / 1 scored", "0 HAPPY / 0 scored"):
         assert expected in cov_text, expected
 
     # Direct segment labels carry the category in text, not fill alone.
-    cov_direct = {
-        text.strip()
-        for text in _text_nodes(cov)
-        if text.strip()[:1].isdigit() and text.strip().split(" ", 1)[-1] in {"HAPPY", "NOT_HAPPY", "BLOCKED", "no data"}
-    }
+    cov_direct = {text.strip() for text in _text_nodes(cov) if text.strip()[:1].isdigit() and text.strip().split(" ", 1)[-1] in {"HAPPY", "NOT_HAPPY", "BLOCKED", "no data"}}
     assert "1 HAPPY" in cov_direct
     assert "1 NOT_HAPPY" in cov_direct
     assert "1 BLOCKED" in cov_direct
@@ -346,9 +244,7 @@ def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> Non
     assert all(not name.startswith("pareto-") for name in names)
 
 
-def test_cli_check_and_refuse_string_harness_json(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_cli_check_and_refuse_string_harness_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     payload = _minimal_board_payload()
     src = tmp_path / "eval2_benchmark_results.json"
     src.write_text(json.dumps(payload), encoding="utf-8")
@@ -381,29 +277,14 @@ def test_cli_writes_svgs_and_print_matrix(tmp_path: Path, capsys: pytest.Capture
 
 def test_loader_rejects_parked_slot_and_null_null_cells(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
-    payload["tasks"].append(
-        {
-            "id": "writer-headed-template",
-            "slot": 7,
-            "slug": "writer-headed-template",
-            "title": "Parked letterhead",
-            "status": "Ready",
-        }
-    )
+    payload["tasks"].append({"id": "writer-headed-template", "slot": 7, "slug": "writer-headed-template", "title": "Parked letterhead", "status": "Ready"})
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(pel.Eval2ResultsError, match="PARKED"):
         pel.load_eval2_board(path)
 
     payload = _minimal_board_payload()
-    payload["results"].append(
-        {
-            "task_id": "afc",
-            "model": "openai/gpt-oss-20b",
-            "product_bar": None,
-            "oracle": None,
-        }
-    )
+    payload["results"].append({"task_id": "afc", "model": "openai/gpt-oss-20b", "product_bar": None, "oracle": None})
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(pel.Eval2ResultsError, match="omit empty"):
         pel.load_eval2_board(path)
@@ -436,15 +317,7 @@ def test_intelligence_per_dollar_is_partial_squared_over_cost() -> None:
 
 def test_loader_accepts_optional_cost_fields_and_computes_ipd(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
-    payload["results"][0].update(
-        {
-            "total_tokens": 12000,
-            "input_tokens": 8000,
-            "output_tokens": 4000,
-            "total_cost_usd": 0.5,
-            "wall_time_s": 90,
-        }
-    )
+    payload["results"][0].update({"total_tokens": 12000, "input_tokens": 8000, "output_tokens": 4000, "total_cost_usd": 0.5, "wall_time_s": 90})
     path = tmp_path / "with_cost.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     board = pel.load_eval2_board(path)
@@ -492,46 +365,18 @@ def test_loader_rejects_negative_or_bool_cost_fields(tmp_path: Path) -> None:
         pel.load_eval2_board(path)
 
 
-def test_cost_chart_ranks_happy_by_lower_cost_and_skips_empty(
-    tmp_path: Path,
-) -> None:
+def test_cost_chart_ranks_happy_by_lower_cost_and_skips_empty(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
     # Cheaper HAPPY ranks first on AFC; the seed board (no costs) stays empty.
     payload["results"][0].update({"total_cost_usd": 0.20, "total_tokens": 4000})
-    payload["results"].append(
-        {
-            "task_id": "afc",
-            "model": "openai/gpt-oss-20b",
-            "product_bar": "HAPPY",
-            "oracle": "PASS",
-            "total_cost_usd": 0.05,
-            "total_tokens": 2500,
-        }
-    )
-    payload["models"].append(
-        {
-            "openrouter_id": "x-ai/grok-4.6",
-            "display_name": "Grok 4.6",
-            "role": "catalog",
-        }
-    )
-    payload["results"].append(
-        {
-            "task_id": "afc",
-            "model": "x-ai/grok-4.6",
-            "product_bar": "HAPPY",
-            "oracle": "PASS",
-            "total_tokens": 9999,
-        }
-    )
+    payload["results"].append({"task_id": "afc", "model": "openai/gpt-oss-20b", "product_bar": "HAPPY", "oracle": "PASS", "total_cost_usd": 0.05, "total_tokens": 2500})
+    payload["models"].append({"openrouter_id": "x-ai/grok-4.6", "display_name": "Grok 4.6", "role": "catalog"})
+    payload["results"].append({"task_id": "afc", "model": "x-ai/grok-4.6", "product_bar": "HAPPY", "oracle": "PASS", "total_tokens": 9999})
     path = tmp_path / "ranked.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     board = pel.load_eval2_board(path)
     ranked = pel.happy_cost_rows(board)
-    assert [row.model.openrouter_id for row in ranked] == [
-        "openai/gpt-oss-20b",
-        "google/gemini-3.8-flash",
-    ]
+    assert [row.model.openrouter_id for row in ranked] == ["openai/gpt-oss-20b", "google/gemini-3.8-flash"]
     svg = pel.write_cost_svg(board, tmp_path / "eval2-cost.svg").read_text(encoding="utf-8")
     assert "data-cost-usd=" in svg
     assert "0.0500" in svg
@@ -547,9 +392,7 @@ def test_cost_chart_ranks_happy_by_lower_cost_and_skips_empty(
     empty_src = tmp_path / "no-happy-cost.json"
     empty_src.write_text(json.dumps(_minimal_board_payload()), encoding="utf-8")
     empty_board = pel.load_eval2_board(empty_src)
-    empty_svg = pel.write_cost_svg(empty_board, tmp_path / "empty-cost.svg").read_text(
-        encoding="utf-8"
-    )
+    empty_svg = pel.write_cost_svg(empty_board, tmp_path / "empty-cost.svg").read_text(encoding="utf-8")
     assert "No HAPPY cell has recorded total_cost_usd yet" in empty_svg
     assert "data-cost-usd=" not in empty_svg
 
@@ -565,50 +408,12 @@ def test_partial_score_only_when_pass_or_both_counts() -> None:
     assert pel.compute_partial_score(None, 2, 6) == pytest.approx(4 / 6)
 
 
-def test_loader_accepts_oracle_partial_and_ranks_happy_then_quality_then_cost(
-    tmp_path: Path,
-) -> None:
+def test_loader_accepts_oracle_partial_and_ranks_happy_then_quality_then_cost(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
-    payload["results"][0].update(
-        {
-            "total_cost_usd": 0.40,
-            "afc_s_flags": 65,
-            "afc_r_required": 2,
-            "husk_cells": 0,
-            "scored_cells": 80,
-        }
-    )
-    payload["results"].append(
-        {
-            "task_id": "afc",
-            "model": "openai/gpt-oss-20b",
-            "product_bar": "HAPPY",
-            "oracle": "FAIL",
-            "oracle_failures": ["S=10 flag=1 in column K is < R=40"],
-            "oracle_check_count": 6,
-            "afc_s_flags": 10,
-            "afc_r_required": 40,
-            "total_cost_usd": 0.05,
-        }
-    )
-    payload["models"].append(
-        {
-            "openrouter_id": "x-ai/grok-4.6",
-            "display_name": "Grok 4.6",
-            "role": "catalog",
-        }
-    )
-    payload["results"].append(
-        {
-            "task_id": "afc",
-            "model": "x-ai/grok-4.6",
-            "product_bar": "NOT_HAPPY",
-            "oracle": "FAIL",
-            "oracle_failures": ["Sample has no data rows"],
-            "oracle_check_count": 6,
-            "total_cost_usd": 0.01,
-        }
-    )
+    payload["results"][0].update({"total_cost_usd": 0.40, "afc_s_flags": 65, "afc_r_required": 2, "husk_cells": 0, "scored_cells": 80})
+    payload["results"].append({"task_id": "afc", "model": "openai/gpt-oss-20b", "product_bar": "HAPPY", "oracle": "FAIL", "oracle_failures": ["S=10 flag=1 in column K is < R=40"], "oracle_check_count": 6, "afc_s_flags": 10, "afc_r_required": 40, "total_cost_usd": 0.05})
+    payload["models"].append({"openrouter_id": "x-ai/grok-4.6", "display_name": "Grok 4.6", "role": "catalog"})
+    payload["results"].append({"task_id": "afc", "model": "x-ai/grok-4.6", "product_bar": "NOT_HAPPY", "oracle": "FAIL", "oracle_failures": ["Sample has no data rows"], "oracle_check_count": 6, "total_cost_usd": 0.01})
     path = tmp_path / "partial.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     board = pel.load_eval2_board(path)
@@ -623,18 +428,12 @@ def test_loader_accepts_oracle_partial_and_ranks_happy_then_quality_then_cost(
     assert grok.partial_score == pytest.approx(5 / 6)
     assert grok.product_bar == "NOT_HAPPY"
     ranked = pel.ranked_rows(board)
-    assert [row.model.openrouter_id for row in ranked] == [
-        "google/gemini-3.8-flash",
-        "openai/gpt-oss-20b",
-        "x-ai/grok-4.6",
-    ]
+    assert [row.model.openrouter_id for row in ranked] == ["google/gemini-3.8-flash", "openai/gpt-oss-20b", "x-ai/grok-4.6"]
     table = pel.render_partial_markdown(board)
     assert "| 3 | AFC Population | Gemini 3.8 Flash | HAPPY | 1.00 |" in table
     assert "S=65 R=2" in table
     assert "S=10 R=40" in table
-    svg = pel.write_partial_svg(board, tmp_path / "eval2-partial.svg").read_text(
-        encoding="utf-8"
-    )
+    svg = pel.write_partial_svg(board, tmp_path / "eval2-partial.svg").read_text(encoding="utf-8")
     assert 'data-partial-score="1.00"' in svg
     assert 'data-partial-score="0.83"' in svg
     assert "Grok 4.6" in svg
@@ -653,9 +452,7 @@ def test_loader_does_not_invent_partial_ratio_without_check_count(tmp_path: Path
     assert row.oracle_failure_count == 1
     assert row.oracle_check_count is None
     assert row.partial_score is None
-    svg = pel.write_partial_svg(board, tmp_path / "eval2-partial.svg").read_text(
-        encoding="utf-8"
-    )
+    svg = pel.write_partial_svg(board, tmp_path / "eval2-partial.svg").read_text(encoding="utf-8")
     assert "no ratio" in svg
     assert "data-partial-score=" not in svg
 
@@ -687,31 +484,12 @@ def test_has_recorded_partial_only_for_recorded_quality(tmp_path: Path) -> None:
         "updated": "2026-09-12",
         "gate_model": "g/a",
         "source_of_truth": "docs/eval/eval-2/headed-failure-autopsy.md",
-        "tasks": [
-            {
-                "id": "afc",
-                "slot": 3,
-                "slug": "afc-sample-83d10b06",
-                "title": "AFC Population",
-                "status": "Ready",
-            }
-        ],
-        "models": [
-            {"openrouter_id": "g/a", "display_name": "Gate", "role": "gate"},
-            {"openrouter_id": "c/b", "display_name": "Bare", "role": "catalog"},
-            {"openrouter_id": "c/c", "display_name": "Fails", "role": "catalog"},
-            {"openrouter_id": "c/d", "display_name": "Blocked", "role": "catalog"},
-        ],
+        "tasks": [{"id": "afc", "slot": 3, "slug": "afc-sample-83d10b06", "title": "AFC Population", "status": "Ready"}],
+        "models": [{"openrouter_id": "g/a", "display_name": "Gate", "role": "gate"}, {"openrouter_id": "c/b", "display_name": "Bare", "role": "catalog"}, {"openrouter_id": "c/c", "display_name": "Fails", "role": "catalog"}, {"openrouter_id": "c/d", "display_name": "Blocked", "role": "catalog"}],
         "results": [
             {"task_id": "afc", "model": "g/a", "product_bar": "HAPPY", "oracle": "PASS"},
             {"task_id": "afc", "model": "c/b", "product_bar": "NOT_HAPPY", "oracle": "FAIL"},
-            {
-                "task_id": "afc",
-                "model": "c/c",
-                "product_bar": "NOT_HAPPY",
-                "oracle": "FAIL",
-                "oracle_failures": ["x"],
-            },
+            {"task_id": "afc", "model": "c/c", "product_bar": "NOT_HAPPY", "oracle": "FAIL", "oracle_failures": ["x"]},
             {"task_id": "afc", "model": "c/d", "product_bar": "BLOCKED", "oracle": None},
         ],
     }

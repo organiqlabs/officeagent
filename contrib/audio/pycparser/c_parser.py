@@ -7,17 +7,7 @@
 # License: BSD
 # ------------------------------------------------------------------------------
 from dataclasses import dataclass
-from typing import (
-    Any,
-    Dict,
-    List,
-    Literal,
-    NoReturn,
-    Optional,
-    Tuple,
-    TypedDict,
-    cast,
-)
+from typing import Any, Dict, List, Literal, NoReturn, Optional, Tuple, TypedDict, cast
 
 from . import c_ast
 from .c_lexer import CLexer, _Token
@@ -59,22 +49,8 @@ class CParser:
     the old PLY-based parser and are otherwise unused.
     """
 
-    def __init__(
-        self,
-        lex_optimize: bool = True,
-        lexer: type[CLexer] = CLexer,
-        lextab: str = "pycparser.lextab",
-        yacc_optimize: bool = True,
-        yacctab: str = "pycparser.yacctab",
-        yacc_debug: bool = False,
-        taboutputdir: str = "",
-    ) -> None:
-        self.clex: CLexer = lexer(
-            error_func=self._lex_error_func,
-            on_lbrace_func=self._lex_on_lbrace_func,
-            on_rbrace_func=self._lex_on_rbrace_func,
-            type_lookup_func=self._lex_type_lookup_func,
-        )
+    def __init__(self, lex_optimize: bool = True, lexer: type[CLexer] = CLexer, lextab: str = "pycparser.lextab", yacc_optimize: bool = True, yacctab: str = "pycparser.yacctab", yacc_debug: bool = False, taboutputdir: str = "") -> None:
+        self.clex: CLexer = lexer(error_func=self._lex_error_func, on_lbrace_func=self._lex_on_lbrace_func, on_rbrace_func=self._lex_on_rbrace_func, type_lookup_func=self._lex_type_lookup_func)
 
         # Stack of scopes for keeping track of symbols. _scope_stack[-1] is
         # the current (topmost) scope. Each scope is a dictionary that
@@ -87,9 +63,7 @@ class CParser:
         self._scope_stack: List[Dict[str, bool]] = [dict()]
         self._tokens: _TokenStream = _TokenStream(self.clex)
 
-    def parse(
-        self, text: str, filename: str = "", debug: bool = False
-    ) -> c_ast.FileAST:
+    def parse(self, text: str, filename: str = "", debug: bool = False) -> c_ast.FileAST:
         """Parses C code and returns an AST.
 
         text:
@@ -131,10 +105,7 @@ class CParser:
     def _add_typedef_name(self, name: str, coord: Optional[Coord]) -> None:
         """Add a new typedef name (ie a TYPEID) to the current scope"""
         if not self._scope_stack[-1].get(name, True):
-            self._parse_error(
-                f"Typedef {name!r} previously declared as non-typedef in this scope",
-                coord,
-            )
+            self._parse_error(f"Typedef {name!r} previously declared as non-typedef in this scope", coord)
         self._scope_stack[-1][name] = True
 
     def _add_identifier(self, name: str, coord: Optional[Coord]) -> None:
@@ -142,10 +113,7 @@ class CParser:
         current scope
         """
         if self._scope_stack[-1].get(name, False):
-            self._parse_error(
-                f"Non-typedef {name!r} previously declared as typedef in this scope",
-                coord,
-            )
+            self._parse_error(f"Non-typedef {name!r} previously declared as typedef in this scope", coord)
         self._scope_stack[-1][name] = False
 
     def _is_type_in_scope(self, name: str) -> bool:
@@ -253,11 +221,7 @@ class CParser:
     #   and structs.
     #
     # This method fixes these problems.
-    def _fix_decl_name_type(
-        self,
-        decl: c_ast.Decl | c_ast.Typedef | c_ast.Typename,
-        typename: List[Any],
-    ) -> c_ast.Decl | c_ast.Typedef | c_ast.Typename:
+    def _fix_decl_name_type(self, decl: c_ast.Decl | c_ast.Typedef | c_ast.Typename, typename: List[Any]) -> c_ast.Decl | c_ast.Typedef | c_ast.Typename:
         """Fixes a declaration. Modifies decl."""
         # Reach the underlying basic type
         typ = decl
@@ -288,23 +252,13 @@ class CParser:
         else:
             # At this point, we know that typename is a list of IdentifierType
             # nodes. Concatenate all the names into a single list.
-            typ.type = c_ast.IdentifierType(
-                [name for id in typename for name in id.names], coord=typename[0].coord
-            )
+            typ.type = c_ast.IdentifierType([name for id in typename for name in id.names], coord=typename[0].coord)
         return decl
 
-    def _add_declaration_specifier(
-        self,
-        declspec: Optional["_DeclSpec"],
-        newspec: Any,
-        kind: "_DeclSpecKind",
-        append: bool = False,
-    ) -> "_DeclSpec":
+    def _add_declaration_specifier(self, declspec: Optional["_DeclSpec"], newspec: Any, kind: "_DeclSpecKind", append: bool = False) -> "_DeclSpec":
         """See _DeclSpec for the specifier dictionary layout."""
         if declspec is None:
-            spec: _DeclSpec = dict(
-                qual=[], storage=[], type=[], function=[], alignment=[]
-            )
+            spec: _DeclSpec = dict(qual=[], storage=[], type=[], function=[], alignment=[])
         else:
             spec = declspec
 
@@ -315,12 +269,7 @@ class CParser:
 
         return spec
 
-    def _build_declarations(
-        self,
-        spec: "_DeclSpec",
-        decls: List["_DeclInfo"],
-        typedef_namespace: bool = False,
-    ) -> List[c_ast.Node]:
+    def _build_declarations(self, spec: "_DeclSpec", decls: List["_DeclInfo"], typedef_namespace: bool = False) -> List[c_ast.Node]:
         """Builds a list of declarations all sharing the given specifiers.
         If typedef_namespace is true, each declared name is added
         to the "typedef namespace", which also includes objects,
@@ -336,11 +285,7 @@ class CParser:
             # spec['type'], leaving decl as None.  This can only occur for the
             # first declarator.
             if decls[0]["decl"] is None:
-                if (
-                    len(spec["type"]) < 2
-                    or len(spec["type"][-1].names) != 1
-                    or not self._is_type_in_scope(spec["type"][-1].names[0])
-                ):
+                if len(spec["type"]) < 2 or len(spec["type"][-1].names) != 1 or not self._is_type_in_scope(spec["type"][-1].names[0]):
                     coord = "?"
                     for t in spec["type"]:
                         if hasattr(t, "coord"):
@@ -349,22 +294,13 @@ class CParser:
                     self._parse_error("Invalid declaration", coord)
 
                 # Make this look as if it came from "direct_declarator:ID"
-                decls[0]["decl"] = c_ast.TypeDecl(
-                    declname=spec["type"][-1].names[0],
-                    type=None,
-                    quals=None,
-                    align=spec["alignment"],
-                    coord=spec["type"][-1].coord,
-                )
+                decls[0]["decl"] = c_ast.TypeDecl(declname=spec["type"][-1].names[0], type=None, quals=None, align=spec["alignment"], coord=spec["type"][-1].coord)
                 # Remove the "new" type's name from the end of spec['type']
                 del spec["type"][-1]
             # A similar problem can occur where the declaration ends up
             # looking like an abstract declarator.  Give it a name if this is
             # the case.
-            elif not isinstance(
-                decls[0]["decl"],
-                (c_ast.Enum, c_ast.Struct, c_ast.Union, c_ast.IdentifierType),
-            ):
+            elif not isinstance(decls[0]["decl"], (c_ast.Enum, c_ast.Struct, c_ast.Union, c_ast.IdentifierType)):
                 decls_0_tail = cast("Any", decls[0]["decl"])
                 while not isinstance(decls_0_tail, c_ast.TypeDecl):
                     decls_0_tail = decls_0_tail.type
@@ -375,30 +311,11 @@ class CParser:
         for decl in decls:
             assert decl["decl"] is not None
             if is_typedef:
-                declaration = c_ast.Typedef(
-                    name=None,
-                    quals=spec["qual"],
-                    storage=spec["storage"],
-                    type=decl["decl"],
-                    coord=decl["decl"].coord,
-                )
+                declaration = c_ast.Typedef(name=None, quals=spec["qual"], storage=spec["storage"], type=decl["decl"], coord=decl["decl"].coord)
             else:
-                declaration = c_ast.Decl(
-                    name=None,
-                    quals=spec["qual"],
-                    align=spec["alignment"],
-                    storage=spec["storage"],
-                    funcspec=spec["function"],
-                    type=decl["decl"],
-                    init=decl.get("init"),
-                    bitsize=decl.get("bitsize"),
-                    coord=decl["decl"].coord,
-                )
+                declaration = c_ast.Decl(name=None, quals=spec["qual"], align=spec["alignment"], storage=spec["storage"], funcspec=spec["function"], type=decl["decl"], init=decl.get("init"), bitsize=decl.get("bitsize"), coord=decl["decl"].coord)
 
-            if isinstance(
-                declaration.type,
-                (c_ast.Enum, c_ast.Struct, c_ast.Union, c_ast.IdentifierType),
-            ):
+            if isinstance(declaration.type, (c_ast.Enum, c_ast.Struct, c_ast.Union, c_ast.IdentifierType)):
                 fixed_decl = declaration
             else:
                 fixed_decl = self._fix_decl_name_type(declaration, spec["type"])
@@ -411,33 +328,19 @@ class CParser:
                 else:
                     self._add_identifier(fixed_decl.name, fixed_decl.coord)
 
-            fixed_decl = fix_atomic_specifiers(
-                cast("c_ast.Decl | c_ast.Typedef", fixed_decl)
-            )
+            fixed_decl = fix_atomic_specifiers(cast("c_ast.Decl | c_ast.Typedef", fixed_decl))
             declarations.append(fixed_decl)
 
         return declarations
 
-    def _build_function_definition(
-        self,
-        spec: "_DeclSpec",
-        decl: c_ast.Node,
-        param_decls: Optional[List[c_ast.Node]],
-        body: c_ast.Node,
-    ) -> c_ast.Node:
+    def _build_function_definition(self, spec: "_DeclSpec", decl: c_ast.Node, param_decls: Optional[List[c_ast.Node]], body: c_ast.Node) -> c_ast.Node:
         """Builds a function definition."""
         if "typedef" in spec["storage"]:
             self._parse_error("Invalid typedef", decl.coord)
 
-        declaration = self._build_declarations(
-            spec=spec,
-            decls=[dict(decl=decl, init=None, bitsize=None)],
-            typedef_namespace=True,
-        )[0]
+        declaration = self._build_declarations(spec=spec, decls=[dict(decl=decl, init=None, bitsize=None)], typedef_namespace=True)[0]
 
-        return c_ast.FuncDef(
-            decl=declaration, param_decls=param_decls, body=body, coord=decl.coord
-        )
+        return c_ast.FuncDef(decl=declaration, param_decls=param_decls, body=body, coord=decl.coord)
 
     def _select_struct_union_class(self, token: str) -> type:
         """Given a token (either STRUCT or UNION), selects the
@@ -529,17 +432,13 @@ class CParser:
         self._reset(mark)
         return tok_type, saw_paren
 
-    def _parse_any_declarator(
-        self, allow_abstract: bool = False, typeid_paren_as_abstract: bool = False
-    ) -> Tuple[Optional[c_ast.Node], bool]:
+    def _parse_any_declarator(self, allow_abstract: bool = False, typeid_paren_as_abstract: bool = False) -> Tuple[Optional[c_ast.Node], bool]:
         # C declarators are ambiguous without lookahead. For example:
         #   int foo(int (aa));   -> aa is a name (ID)
         #   typedef char TT;
         #   int bar(int (TT));   -> TT is a type (TYPEID) in parens
         name_type, saw_paren = self._peek_declarator_name_info()
-        if name_type is None or (
-            typeid_paren_as_abstract and name_type == "TYPEID" and saw_paren
-        ):
+        if name_type is None or (typeid_paren_as_abstract and name_type == "TYPEID" and saw_paren):
             if not allow_abstract:
                 tok = self._peek()
                 coord = self._tok_coord(tok) if tok is not None else self.clex.filename
@@ -598,9 +497,7 @@ class CParser:
         tok = self._peek()
         return tok is not None and tok.type in _ASSIGNMENT_OPS
 
-    def _try_parse_paren_type_name(
-        self,
-    ) -> Optional[Tuple[c_ast.Typename, int, _Token]]:
+    def _try_parse_paren_type_name(self) -> Optional[Tuple[c_ast.Typename, int, _Token]]:
         """Parse and return a parenthesized type name if present.
 
         Returns (typ, mark, lparen_tok) when the next tokens look like
@@ -670,25 +567,12 @@ class CParser:
             param_decls = None
             if self._peek_type() != "LBRACE":
                 self._parse_error("Invalid function definition", decl.coord)
-            spec: _DeclSpec = dict(
-                qual=[],
-                alignment=[],
-                storage=[],
-                type=[c_ast.IdentifierType(["int"], coord=decl.coord)],
-                function=[],
-            )
-            func = self._build_function_definition(
-                spec=spec,
-                decl=decl,
-                param_decls=param_decls,
-                body=self._parse_compound_statement(),
-            )
+            spec: _DeclSpec = dict(qual=[], alignment=[], storage=[], type=[c_ast.IdentifierType(["int"], coord=decl.coord)], function=[])
+            func = self._build_function_definition(spec=spec, decl=decl, param_decls=param_decls, body=self._parse_compound_statement())
             return [func]
 
         # From here on, parsing a standard declatation/definition.
-        spec, saw_type, spec_coord = self._parse_declaration_specifiers(
-            allow_no_type=True
-        )
+        spec, saw_type, spec_coord = self._parse_declaration_specifiers(allow_no_type=True)
 
         name_type, _ = self._peek_declarator_name_info()
         if name_type != "ID":
@@ -706,12 +590,7 @@ class CParser:
                 self._parse_error("Invalid function definition", decl.coord)
             if not spec["type"]:
                 spec["type"] = [c_ast.IdentifierType(["int"], coord=spec_coord)]
-            func = self._build_function_definition(
-                spec=spec,
-                decl=decl,
-                param_decls=param_decls,
-                body=self._parse_compound_statement(),
-            )
+            func = self._build_function_definition(spec=spec, decl=decl, param_decls=param_decls, body=self._parse_compound_statement())
             return [func]
 
         decl_dict: "_DeclInfo" = dict(decl=decl, init=None, bitsize=None)
@@ -741,9 +620,7 @@ class CParser:
 
     # BNF: decl_body_with_spec : init_declarator_list
     #                          | struct_or_union_or_enum_only
-    def _parse_decl_body_with_spec(
-        self, spec: "_DeclSpec", saw_type: bool
-    ) -> List[c_ast.Node]:
+    def _parse_decl_body_with_spec(self, spec: "_DeclSpec", saw_type: bool) -> List[c_ast.Node]:
         decls = None
         if saw_type:
             if self._starts_declarator():
@@ -756,29 +633,11 @@ class CParser:
             ty = spec["type"]
             s_u_or_e = (c_ast.Struct, c_ast.Union, c_ast.Enum)
             if len(ty) == 1 and isinstance(ty[0], s_u_or_e):
-                decls = [
-                    c_ast.Decl(
-                        name=None,
-                        quals=spec["qual"],
-                        align=spec["alignment"],
-                        storage=spec["storage"],
-                        funcspec=spec["function"],
-                        type=ty[0],
-                        init=None,
-                        bitsize=None,
-                        coord=ty[0].coord,
-                    )
-                ]
+                decls = [c_ast.Decl(name=None, quals=spec["qual"], align=spec["alignment"], storage=spec["storage"], funcspec=spec["function"], type=ty[0], init=None, bitsize=None, coord=ty[0].coord)]
             else:
-                decls = self._build_declarations(
-                    spec=spec,
-                    decls=[dict(decl=None, init=None, bitsize=None)],
-                    typedef_namespace=True,
-                )
+                decls = self._build_declarations(spec=spec, decls=[dict(decl=None, init=None, bitsize=None)], typedef_namespace=True)
         else:
-            decls = self._build_declarations(
-                spec=spec, decls=decls, typedef_namespace=True
-            )
+            decls = self._build_declarations(spec=spec, decls=decls, typedef_namespace=True)
 
         return decls
 
@@ -794,9 +653,7 @@ class CParser:
     #                               | type_qualifier
     #                               | function_specifier
     #                               | alignment_specifier)+
-    def _parse_declaration_specifiers(
-        self, allow_no_type: bool = False
-    ) -> Tuple["_DeclSpec", bool, Optional[Coord]]:
+    def _parse_declaration_specifiers(self, allow_no_type: bool = False) -> Tuple["_DeclSpec", bool, Optional[Coord]]:
         """Parse declaration-specifier sequence.
 
         allow_no_type:
@@ -820,54 +677,39 @@ class CParser:
             if tok.type == "_ALIGNAS":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_alignment_specifier(), "alignment", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_alignment_specifier(), "alignment", append=True)
                 continue
 
             if tok.type == "_ATOMIC" and self._peek_type(2) == "LPAREN":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_atomic_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_atomic_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type in _TYPE_QUALIFIER:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._advance().value, "qual", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._advance().value, "qual", append=True)
                 continue
 
             if tok.type in _STORAGE_CLASS:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._advance().value, "storage", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._advance().value, "storage", append=True)
                 continue
 
             if tok.type in _FUNCTION_SPEC:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._advance().value, "function", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._advance().value, "function", append=True)
                 continue
 
             if tok.type in _TYPE_SPEC_SIMPLE:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
                 tok = self._advance()
-                spec = self._add_declaration_specifier(
-                    spec,
-                    c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)),
-                    "type",
-                    append=True,
-                )
+                spec = self._add_declaration_specifier(spec, c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)), "type", append=True)
                 saw_type = True
                 continue
 
@@ -877,30 +719,21 @@ class CParser:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
                 tok = self._advance()
-                spec = self._add_declaration_specifier(
-                    spec,
-                    c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)),
-                    "type",
-                    append=True,
-                )
+                spec = self._add_declaration_specifier(spec, c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type in {"STRUCT", "UNION"}:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_struct_or_union_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_struct_or_union_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type == "ENUM":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_enum_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_enum_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
@@ -931,39 +764,28 @@ class CParser:
             if tok.type == "_ALIGNAS":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_alignment_specifier(), "alignment", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_alignment_specifier(), "alignment", append=True)
                 saw_alignment = True
                 continue
 
             if tok.type == "_ATOMIC" and self._peek_type(2) == "LPAREN":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_atomic_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_atomic_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type in _TYPE_QUALIFIER:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._advance().value, "qual", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._advance().value, "qual", append=True)
                 continue
 
             if tok.type in _TYPE_SPEC_SIMPLE:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
                 tok = self._advance()
-                spec = self._add_declaration_specifier(
-                    spec,
-                    c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)),
-                    "type",
-                    append=True,
-                )
+                spec = self._add_declaration_specifier(spec, c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)), "type", append=True)
                 saw_type = True
                 continue
 
@@ -973,30 +795,21 @@ class CParser:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
                 tok = self._advance()
-                spec = self._add_declaration_specifier(
-                    spec,
-                    c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)),
-                    "type",
-                    append=True,
-                )
+                spec = self._add_declaration_specifier(spec, c_ast.IdentifierType([tok.value], coord=self._tok_coord(tok)), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type in {"STRUCT", "UNION"}:
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_struct_or_union_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_struct_or_union_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
             if tok.type == "ENUM":
                 if first_coord is None:
                     first_coord = self._tok_coord(tok)
-                spec = self._add_declaration_specifier(
-                    spec, self._parse_enum_specifier(), "type", append=True
-                )
+                spec = self._add_declaration_specifier(spec, self._parse_enum_specifier(), "type", append=True)
                 saw_type = True
                 continue
 
@@ -1046,14 +859,8 @@ class CParser:
         return typ
 
     # BNF: init_declarator_list : init_declarator (',' init_declarator)*
-    def _parse_init_declarator_list(
-        self, first: Optional["_DeclInfo"] = None, id_only: bool = False
-    ) -> List["_DeclInfo"]:
-        decls = (
-            [first]
-            if first is not None
-            else [self._parse_init_declarator(id_only=id_only)]
-        )
+    def _parse_init_declarator_list(self, first: Optional["_DeclInfo"] = None, id_only: bool = False) -> List["_DeclInfo"]:
+        decls = [first] if first is not None else [self._parse_init_declarator(id_only=id_only)]
 
         while self._accept("COMMA"):
             decls.append(self._parse_init_declarator(id_only=id_only))
@@ -1081,18 +888,12 @@ class CParser:
             if self._peek_type() == "LBRACE":
                 self._advance()
                 if self._accept("RBRACE"):
-                    return klass(
-                        name=name_tok.value, decls=[], coord=self._tok_coord(name_tok)
-                    )
+                    return klass(name=name_tok.value, decls=[], coord=self._tok_coord(name_tok))
                 decls = self._parse_struct_declaration_list()
                 self._expect("RBRACE")
-                return klass(
-                    name=name_tok.value, decls=decls, coord=self._tok_coord(name_tok)
-                )
+                return klass(name=name_tok.value, decls=decls, coord=self._tok_coord(name_tok))
 
-            return klass(
-                name=name_tok.value, decls=None, coord=self._tok_coord(name_tok)
-            )
+            return klass(name=name_tok.value, decls=None, coord=self._tok_coord(name_tok))
 
         if self._peek_type() == "LBRACE":
             brace_tok = self._advance()
@@ -1141,14 +942,10 @@ class CParser:
             else:
                 decl_type = c_ast.IdentifierType(node)
             self._expect("SEMI")
-            return self._build_declarations(
-                spec=spec, decls=[dict(decl=decl_type, init=None, bitsize=None)]
-            )
+            return self._build_declarations(spec=spec, decls=[dict(decl=decl_type, init=None, bitsize=None)])
 
         self._expect("SEMI")
-        return self._build_declarations(
-            spec=spec, decls=[dict(decl=None, init=None, bitsize=None)]
-        )
+        return self._build_declarations(spec=spec, decls=[dict(decl=None, init=None, bitsize=None)])
 
     # BNF: struct_declarator_list : struct_declarator (',' struct_declarator)*
     def _parse_struct_declarator_list(self) -> List["_DeclInfo"]:
@@ -1162,11 +959,7 @@ class CParser:
     def _parse_struct_declarator(self) -> "_DeclInfo":
         if self._accept("COLON"):
             bitsize = self._parse_constant_expression()
-            return {
-                "decl": c_ast.TypeDecl(None, None, None, None),
-                "init": None,
-                "bitsize": bitsize,
-            }
+            return {"decl": c_ast.TypeDecl(None, None, None, None), "init": None, "bitsize": bitsize}
 
         decl = self._parse_declarator()
         if self._accept("COLON"):
@@ -1220,9 +1013,7 @@ class CParser:
     # ------------------------------------------------------------------
     # BNF: declarator : pointer? direct_declarator
     def _parse_declarator(self) -> c_ast.Node:
-        decl, _ = self._parse_any_declarator(
-            allow_abstract=False, typeid_paren_as_abstract=False
-        )
+        decl, _ = self._parse_any_declarator(allow_abstract=False, typeid_paren_as_abstract=False)
         assert decl is not None
         return decl
 
@@ -1251,9 +1042,7 @@ class CParser:
     # BNF: direct_declarator : ID | TYPEID | '(' declarator ')'
     #                        | direct_declarator '[' ... ']'
     #                        | direct_declarator '(' ... ')'
-    def _parse_direct_declarator(
-        self, kind: str, allow_paren: bool = True
-    ) -> c_ast.Node:
+    def _parse_direct_declarator(self, kind: str, allow_paren: bool = True) -> c_ast.Node:
         if allow_paren and self._accept("LPAREN"):
             decl = self._parse_declarator_kind(kind, allow_paren=True)
             self._expect("RPAREN")
@@ -1262,13 +1051,7 @@ class CParser:
                 name_tok = self._expect("ID")
             else:
                 name_tok = self._expect("TYPEID")
-            decl = c_ast.TypeDecl(
-                declname=name_tok.value,
-                type=None,
-                quals=None,
-                align=None,
-                coord=self._tok_coord(name_tok),
-            )
+            decl = c_ast.TypeDecl(declname=name_tok.value, type=None, quals=None, align=None, coord=self._tok_coord(name_tok))
 
         return self._parse_decl_suffixes(decl)
 
@@ -1289,9 +1072,7 @@ class CParser:
     def _parse_array_decl(self, base_decl: c_ast.Node) -> c_ast.Node:
         return self._parse_array_decl_common(base_type=None, coord=base_decl.coord)
 
-    def _parse_array_decl_common(
-        self, base_type: Optional[c_ast.Node], coord: Optional[Coord] = None
-    ) -> c_ast.Node:
+    def _parse_array_decl_common(self, base_type: Optional[c_ast.Node], coord: Optional[Coord] = None) -> c_ast.Node:
         """Parse an array declarator suffix and return an ArrayDecl node.
 
         base_type:
@@ -1306,9 +1087,7 @@ class CParser:
             coord = self._tok_coord(lbrack_tok)
 
         def make_array_decl(dim, dim_quals):
-            return c_ast.ArrayDecl(
-                type=base_type, dim=dim, dim_quals=dim_quals, coord=coord
-            )
+            return c_ast.ArrayDecl(type=base_type, dim=dim, dim_quals=dim_quals, coord=coord)
 
         if self._accept("STATIC"):
             dim_quals = ["static"] + (self._parse_type_qualifier_list() or [])
@@ -1352,11 +1131,7 @@ class CParser:
         if self._accept("RPAREN"):
             args = None
         else:
-            args = (
-                self._parse_parameter_type_list()
-                if self._starts_declaration()
-                else self._parse_identifier_list_opt()
-            )
+            args = self._parse_parameter_type_list() if self._starts_declaration() else self._parse_identifier_list_opt()
             self._expect("RPAREN")
 
         func = c_ast.FuncDecl(args=args, type=None, coord=base_decl.coord)
@@ -1416,37 +1191,19 @@ class CParser:
             spec["type"] = [c_ast.IdentifierType(["int"], coord=spec_coord)]
 
         if self._starts_declarator():
-            decl, is_named = self._parse_any_declarator(
-                allow_abstract=True, typeid_paren_as_abstract=True
-            )
+            decl, is_named = self._parse_any_declarator(allow_abstract=True, typeid_paren_as_abstract=True)
             if is_named:
-                return self._build_declarations(
-                    spec=spec, decls=[dict(decl=decl, init=None, bitsize=None)]
-                )[0]
+                return self._build_declarations(spec=spec, decls=[dict(decl=decl, init=None, bitsize=None)])[0]
             return self._build_parameter_declaration(spec, decl, spec_coord)
 
         decl = self._parse_abstract_declarator_opt()
         return self._build_parameter_declaration(spec, decl, spec_coord)
 
-    def _build_parameter_declaration(
-        self, spec: "_DeclSpec", decl: Optional[c_ast.Node], spec_coord: Optional[Coord]
-    ) -> c_ast.Node:
-        if (
-            len(spec["type"]) > 1
-            and len(spec["type"][-1].names) == 1
-            and self._is_type_in_scope(spec["type"][-1].names[0])
-        ):
-            return self._build_declarations(
-                spec=spec, decls=[dict(decl=decl, init=None, bitsize=None)]
-            )[0]
+    def _build_parameter_declaration(self, spec: "_DeclSpec", decl: Optional[c_ast.Node], spec_coord: Optional[Coord]) -> c_ast.Node:
+        if len(spec["type"]) > 1 and len(spec["type"][-1].names) == 1 and self._is_type_in_scope(spec["type"][-1].names[0]):
+            return self._build_declarations(spec=spec, decls=[dict(decl=decl, init=None, bitsize=None)])[0]
 
-        decl = c_ast.Typename(
-            name="",
-            quals=spec["qual"],
-            align=None,
-            type=decl or c_ast.TypeDecl(None, None, None, None),
-            coord=spec_coord,
-        )
+        decl = c_ast.Typename(name="", quals=spec["qual"], align=None, type=decl or c_ast.TypeDecl(None, None, None, None), coord=spec_coord)
         return self._fix_decl_name_type(decl, spec["type"])
 
     # BNF: identifier_list_opt : identifier_list | empty
@@ -1477,13 +1234,7 @@ class CParser:
         elif spec["type"]:
             coord = spec["type"][0].coord
 
-        typename = c_ast.Typename(
-            name="",
-            quals=spec["qual"][:],
-            align=None,
-            type=decl or c_ast.TypeDecl(None, None, None, None),
-            coord=coord,
-        )
+        typename = c_ast.Typename(name="", quals=spec["qual"][:], align=None, type=decl or c_ast.TypeDecl(None, None, None, None), coord=coord)
         return cast("c_ast.Typename", self._fix_decl_name_type(typename, spec["type"]))
 
     # BNF: abstract_declarator_opt : pointer? direct_abstract_declarator?
@@ -1511,11 +1262,7 @@ class CParser:
             if self._starts_declaration() or self._peek_type() == "RPAREN":
                 params = self._parse_parameter_type_list_opt()
                 self._expect("RPAREN")
-                decl = c_ast.FuncDecl(
-                    args=params,
-                    type=c_ast.TypeDecl(None, None, None, None),
-                    coord=self._tok_coord(lparen_tok),
-                )
+                decl = c_ast.FuncDecl(args=params, type=c_ast.TypeDecl(None, None, None, None), coord=self._tok_coord(lparen_tok))
             else:
                 decl = self._parse_abstract_declarator_opt()
                 self._expect("RPAREN")
@@ -1535,9 +1282,7 @@ class CParser:
 
     # BNF: abstract_array_base : '[' array_specifiers? assignment_expression? ']'
     def _parse_abstract_array_base(self) -> c_ast.Node:
-        return self._parse_array_decl_common(
-            base_type=c_ast.TypeDecl(None, None, None, None), coord=None
-        )
+        return self._parse_array_decl_common(base_type=c_ast.TypeDecl(None, None, None, None), coord=None)
 
     # ------------------------------------------------------------------
     # Statements
@@ -1602,9 +1347,7 @@ class CParser:
             return c_ast.Compound(block_items=None, coord=self._tok_coord(lbrace_tok))
         block_items = self._parse_block_item_list()
         self._expect("RBRACE")
-        return c_ast.Compound(
-            block_items=block_items, coord=self._tok_coord(lbrace_tok)
-        )
+        return c_ast.Compound(block_items=block_items, coord=self._tok_coord(lbrace_tok))
 
     # BNF: labeled_statement : ID ':' statement
     #                        | CASE constant_expression ':' statement
@@ -1786,9 +1529,7 @@ class CParser:
         return expr
 
     # BNF: binary_expression : cast_expression (binary_op cast_expression)*
-    def _parse_binary_expression(
-        self, min_prec: int = 0, lhs: Optional[c_ast.Node] = None
-    ) -> c_ast.Node:
+    def _parse_binary_expression(self, min_prec: int = 0, lhs: Optional[c_ast.Node] = None) -> c_ast.Node:
         if lhs is None:
             lhs = self._parse_cast_expression()
 
@@ -1908,9 +1649,7 @@ class CParser:
                 op_tok = self._advance()
                 name_tok = self._advance()
                 if name_tok.type not in {"ID", "TYPEID"}:
-                    self._parse_error(
-                        "Invalid struct reference", self._tok_coord(name_tok)
-                    )
+                    self._parse_error("Invalid struct reference", self._tok_coord(name_tok))
                 field = c_ast.ID(name_tok.value, self._tok_coord(name_tok))
                 expr = c_ast.StructRef(expr, op_tok.value, field, expr.coord)
                 continue
@@ -1927,11 +1666,7 @@ class CParser:
         tok_type = self._peek_type()
         if tok_type == "ID":
             return self._parse_identifier()
-        if (
-            tok_type in _INT_CONST
-            or tok_type in _FLOAT_CONST
-            or tok_type in _CHAR_CONST
-        ):
+        if tok_type in _INT_CONST or tok_type in _FLOAT_CONST or tok_type in _CHAR_CONST:
             return self._parse_constant()
         if tok_type in _STRING_LITERAL:
             return self._parse_unified_string_literal()
@@ -1950,11 +1685,7 @@ class CParser:
             designator = self._parse_offsetof_member_designator()
             self._expect("RPAREN")
             coord = self._tok_coord(off_tok)
-            return c_ast.FuncCall(
-                c_ast.ID(off_tok.value, coord),
-                c_ast.ExprList([typ, designator], coord),
-                coord,
-            )
+            return c_ast.FuncCall(c_ast.ID(off_tok.value, coord), c_ast.ExprList([typ, designator], coord), coord)
 
         self._parse_error("Invalid expression", self.clex.filename)
 
@@ -2161,43 +1892,12 @@ class CParser:
         return [c_ast.StaticAssert(cond, msg, self._tok_coord(tok))]
 
 
-_ASSIGNMENT_OPS = {
-    "EQUALS",
-    "XOREQUAL",
-    "TIMESEQUAL",
-    "DIVEQUAL",
-    "MODEQUAL",
-    "PLUSEQUAL",
-    "MINUSEQUAL",
-    "LSHIFTEQUAL",
-    "RSHIFTEQUAL",
-    "ANDEQUAL",
-    "OREQUAL",
-}
+_ASSIGNMENT_OPS = {"EQUALS", "XOREQUAL", "TIMESEQUAL", "DIVEQUAL", "MODEQUAL", "PLUSEQUAL", "MINUSEQUAL", "LSHIFTEQUAL", "RSHIFTEQUAL", "ANDEQUAL", "OREQUAL"}
 
 # Precedence of operators (lower number = weather binding)
 # If this changes, c_generator.CGenerator.precedence_map needs to change as
 # well
-_BINARY_PRECEDENCE = {
-    "LOR": 0,
-    "LAND": 1,
-    "OR": 2,
-    "XOR": 3,
-    "AND": 4,
-    "EQ": 5,
-    "NE": 5,
-    "GT": 6,
-    "GE": 6,
-    "LT": 6,
-    "LE": 6,
-    "RSHIFT": 7,
-    "LSHIFT": 7,
-    "PLUS": 8,
-    "MINUS": 8,
-    "TIMES": 9,
-    "DIVIDE": 9,
-    "MOD": 9,
-}
+_BINARY_PRECEDENCE = {"LOR": 0, "LAND": 1, "OR": 2, "XOR": 3, "AND": 4, "EQ": 5, "NE": 5, "GT": 6, "GE": 6, "LT": 6, "LE": 6, "RSHIFT": 7, "LSHIFT": 7, "PLUS": 8, "MINUS": 8, "TIMES": 9, "DIVIDE": 9, "MOD": 9}
 
 _STORAGE_CLASS = {"AUTO", "REGISTER", "STATIC", "EXTERN", "TYPEDEF", "_THREAD_LOCAL"}
 
@@ -2205,99 +1905,25 @@ _FUNCTION_SPEC = {"INLINE", "_NORETURN"}
 
 _TYPE_QUALIFIER = {"CONST", "RESTRICT", "VOLATILE", "_ATOMIC"}
 
-_TYPE_SPEC_SIMPLE = {
-    "VOID",
-    "_BOOL",
-    "CHAR",
-    "SHORT",
-    "INT",
-    "LONG",
-    "FLOAT",
-    "DOUBLE",
-    "_COMPLEX",
-    "SIGNED",
-    "UNSIGNED",
-    "__INT128",
-}
+_TYPE_SPEC_SIMPLE = {"VOID", "_BOOL", "CHAR", "SHORT", "INT", "LONG", "FLOAT", "DOUBLE", "_COMPLEX", "SIGNED", "UNSIGNED", "__INT128"}
 
-_DECL_START = (
-    _STORAGE_CLASS
-    | _FUNCTION_SPEC
-    | _TYPE_QUALIFIER
-    | _TYPE_SPEC_SIMPLE
-    | {"TYPEID", "STRUCT", "UNION", "ENUM", "_ALIGNAS", "_ATOMIC"}
-)
+_DECL_START = _STORAGE_CLASS | _FUNCTION_SPEC | _TYPE_QUALIFIER | _TYPE_SPEC_SIMPLE | {"TYPEID", "STRUCT", "UNION", "ENUM", "_ALIGNAS", "_ATOMIC"}
 
-_EXPR_START = {
-    "ID",
-    "LPAREN",
-    "PLUSPLUS",
-    "MINUSMINUS",
-    "PLUS",
-    "MINUS",
-    "TIMES",
-    "AND",
-    "NOT",
-    "LNOT",
-    "SIZEOF",
-    "_ALIGNOF",
-    "OFFSETOF",
-}
+_EXPR_START = {"ID", "LPAREN", "PLUSPLUS", "MINUSMINUS", "PLUS", "MINUS", "TIMES", "AND", "NOT", "LNOT", "SIZEOF", "_ALIGNOF", "OFFSETOF"}
 
-_INT_CONST = {
-    "INT_CONST_DEC",
-    "INT_CONST_OCT",
-    "INT_CONST_HEX",
-    "INT_CONST_BIN",
-    "INT_CONST_CHAR",
-}
+_INT_CONST = {"INT_CONST_DEC", "INT_CONST_OCT", "INT_CONST_HEX", "INT_CONST_BIN", "INT_CONST_CHAR"}
 
 _FLOAT_CONST = {"FLOAT_CONST", "HEX_FLOAT_CONST"}
 
-_CHAR_CONST = {
-    "CHAR_CONST",
-    "WCHAR_CONST",
-    "U8CHAR_CONST",
-    "U16CHAR_CONST",
-    "U32CHAR_CONST",
-}
+_CHAR_CONST = {"CHAR_CONST", "WCHAR_CONST", "U8CHAR_CONST", "U16CHAR_CONST", "U32CHAR_CONST"}
 
 _STRING_LITERAL = {"STRING_LITERAL"}
 
-_WSTR_LITERAL = {
-    "WSTRING_LITERAL",
-    "U8STRING_LITERAL",
-    "U16STRING_LITERAL",
-    "U32STRING_LITERAL",
-}
+_WSTR_LITERAL = {"WSTRING_LITERAL", "U8STRING_LITERAL", "U16STRING_LITERAL", "U32STRING_LITERAL"}
 
-_STARTS_EXPRESSION = (
-    _EXPR_START
-    | _INT_CONST
-    | _FLOAT_CONST
-    | _CHAR_CONST
-    | _STRING_LITERAL
-    | _WSTR_LITERAL
-)
+_STARTS_EXPRESSION = _EXPR_START | _INT_CONST | _FLOAT_CONST | _CHAR_CONST | _STRING_LITERAL | _WSTR_LITERAL
 
-_STARTS_STATEMENT = {
-    "LBRACE",
-    "IF",
-    "SWITCH",
-    "WHILE",
-    "DO",
-    "FOR",
-    "GOTO",
-    "BREAK",
-    "CONTINUE",
-    "RETURN",
-    "CASE",
-    "DEFAULT",
-    "PPPRAGMA",
-    "_PRAGMA",
-    "_STATIC_ASSERT",
-    "SEMI",
-}
+_STARTS_STATEMENT = {"LBRACE", "IF", "SWITCH", "WHILE", "DO", "FOR", "GOTO", "BREAK", "CONTINUE", "RETURN", "CASE", "DEFAULT", "PPPRAGMA", "_PRAGMA", "_STATIC_ASSERT", "SEMI"}
 
 
 class _TokenStream:

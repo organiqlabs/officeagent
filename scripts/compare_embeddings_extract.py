@@ -9,6 +9,7 @@ Run with LibreOffice available for UNO path:
 ODF-only (no UNO):
   .venv/bin/python scripts/compare_embeddings_extract.py scripts/longdocsample.odt --odf-only
 """
+
 from __future__ import annotations
 
 import argparse

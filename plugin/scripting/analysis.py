@@ -16,9 +16,4 @@ _ANALYSIS_VENV_EXPORTS = names("analysis") | {"QuickStats", "run_analysis"}
 
 _ANALYSIS_COERCE_EXPORTS = frozenset({"CoerceResult", "grid_to_dataframe"})
 
-install_lazy_exports(
-    globals(),
-    "analysis",
-    _ANALYSIS_VENV_EXPORTS,
-    extra={"coerce": _ANALYSIS_COERCE_EXPORTS},
-)
+install_lazy_exports(globals(), "analysis", _ANALYSIS_VENV_EXPORTS, extra={"coerce": _ANALYSIS_COERCE_EXPORTS})

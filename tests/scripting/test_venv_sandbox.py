@@ -24,22 +24,11 @@ from plugin.scripting.payload_codec import find_image_payloads, host_unpack_data
 from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy
 from plugin.scripting.venv import venv_sandbox as vs
 from plugin.scripting.venv.script_runner import RUNNER
-from plugin.scripting.venv.venv_sandbox import (
-    reset_sandbox_session,
-    serialize_result,
-)
+from plugin.scripting.venv.venv_sandbox import reset_sandbox_session, serialize_result
 from tests.scripting.sandbox_support import refuse_sigalrm, sandbox_run
 
 
-@pytest.mark.parametrize(
-    ("code", "label"),
-    [
-        ("raise SystemExit(3)", "SystemExit"),
-        ("raise KeyboardInterrupt", "KeyboardInterrupt"),
-        ("raise GeneratorExit()", "GeneratorExit"),
-        ("import sys\nsys.exit()", "SystemExit"),
-    ],
-)
+@pytest.mark.parametrize(("code", "label"), [("raise SystemExit(3)", "SystemExit"), ("raise KeyboardInterrupt", "KeyboardInterrupt"), ("raise GeneratorExit()", "GeneratorExit"), ("import sys\nsys.exit()", "SystemExit")])
 def test_user_base_exception_does_not_drop_the_shared_session(code: str, label: str):
     """SystemExit and KeyboardInterrupt must stay in the cell.
 
@@ -134,12 +123,7 @@ def test_timeout_fallback_keeps_sandbox_session_context(monkeypatch: pytest.Monk
 
     sid = "calc:file:///timeout-fallback-workbook"
     try:
-        shared = sandbox_run(
-            "result = probe()",
-            bindings={"probe": probe},
-            session_id=sid,
-            timeout_sec=8,
-        )
+        shared = sandbox_run("result = probe()", bindings={"probe": probe}, session_id=sid, timeout_sec=8)
         assert shared["status"] == "ok", shared
         assert seen["sid"] == sid
         assert seen["active"] is True
@@ -253,27 +237,13 @@ def test_cell_scoped_dir_does_not_leak_into_unbound_execute(tmp_path):
     (tmp_path / "a.csv").write_text("val\n5\n", encoding="utf-8")
     sid = "calc:scoped-dir-leak"
     try:
-        first = sandbox_run(
-            "scoped_dir = '/tmp/not-the-host'\n"
-            "df = query_folder_df('SELECT val FROM a', ['a.csv'])\n"
-            "result = int(df.iloc[0, 0])",
-            bindings={"scoped_dir": str(tmp_path)},
-            session_id=sid,
-            timeout_sec=10,
-        )
+        first = sandbox_run("scoped_dir = '/tmp/not-the-host'\ndf = query_folder_df('SELECT val FROM a', ['a.csv'])\nresult = int(df.iloc[0, 0])", bindings={"scoped_dir": str(tmp_path)}, session_id=sid, timeout_sec=10)
         assert first["status"] == "ok", first
         assert first["result"] == 5
 
         # The executor wraps SqlError in InterpreterError and drops .code.
         # Re-raise the code so the error frame is the no-folder refusal.
-        second = sandbox_run(
-            "try:\n"
-            "    query_folder_df('SELECT val FROM a', ['a.csv'])\n"
-            "except Exception as exc:\n"
-            "    raise RuntimeError(exc.code)\n",
-            session_id=sid,
-            timeout_sec=10,
-        )
+        second = sandbox_run("try:\n    query_folder_df('SELECT val FROM a', ['a.csv'])\nexcept Exception as exc:\n    raise RuntimeError(exc.code)\n", session_id=sid, timeout_sec=10)
         assert second["status"] == "error", second
         assert "MISSING_SCOPED_DIR" in second["message"]
 
@@ -401,10 +371,7 @@ def test_class_statement_result_is_none():
 
 
 def test_instance_result_errors_and_keeps_stdout():
-    res = sandbox_run(
-        'print("hello world")\nclass Box:\n    pass\nbox = Box()\n',
-        timeout_sec=8,
-    )
+    res = sandbox_run('print("hello world")\nclass Box:\n    pass\nbox = Box()\n', timeout_sec=8)
     assert res["status"] == "error", res
     assert "cannot cross" in res.get("message", "")
     assert res.get("stdout") == "hello world\n"
@@ -440,12 +407,8 @@ def test_timedelta64_without_pandas_is_fractional_days(monkeypatch: pytest.Monke
     assert vs.serialize_result(np.timedelta64(90, "ns")) == 0.0
     assert vs.serialize_result(np.array(90, dtype="timedelta64[ns]")) == 0.0
     assert vs.serialize_result(np.timedelta64(500, "ns")) == 0.0
-    assert vs.serialize_result(np.timedelta64(1500, "ns")) == (
-        datetime.timedelta(microseconds=1500 / 1000).total_seconds() / 86400.0
-    )
-    assert vs.serialize_result(np.timedelta64(-1500, "ns")) == (
-        datetime.timedelta(microseconds=-1500 / 1000).total_seconds() / 86400.0
-    )
+    assert vs.serialize_result(np.timedelta64(1500, "ns")) == (datetime.timedelta(microseconds=1500 / 1000).total_seconds() / 86400.0)
+    assert vs.serialize_result(np.timedelta64(-1500, "ns")) == (datetime.timedelta(microseconds=-1500 / 1000).total_seconds() / 86400.0)
     assert vs.serialize_result(np.timedelta64(1, "D")) == 1.0
     assert vs.serialize_result(np.timedelta64(1, "Y")) == 365.2425
     assert vs.serialize_result(np.timedelta64(1, "M")) == 30.436875
@@ -503,23 +466,9 @@ def test_unpickleable_init_result_closes_open_figures(fresh_sandbox_sessions) ->
     pytest.importorskip("matplotlib")
     import matplotlib.pyplot as plt
 
-    init_script = (
-        "import matplotlib\n"
-        "matplotlib.use('Agg')\n"
-        "import matplotlib.pyplot as plt\n"
-        "plt.plot([1, 2, 3])\n"
-        "class Box:\n"
-        "    pass\n"
-        "Box()\n"
-    )
+    init_script = "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nplt.plot([1, 2, 3])\nclass Box:\n    pass\nBox()\n"
     try:
-        res = sandbox_run(
-            "result = 5",
-            session_id=None,
-            init_script=init_script,
-            init_session_id="isolated:fig-close:init",
-            init_script_hash="h-fig-close",
-        )
+        res = sandbox_run("result = 5", session_id=None, init_script=init_script, init_session_id="isolated:fig-close:init", init_script_hash="h-fig-close")
         assert res["status"] == "ok"
         assert res["result"] == 5
     finally:
@@ -535,29 +484,13 @@ def test_init_value_is_not_converted(fresh_sandbox_sessions, tail: str) -> None:
 
 
 def test_init_executor_omits_cell_bindings(fresh_sandbox_sessions) -> None:
-    res = sandbox_run(
-        "result = 1",
-        data=None,
-        bindings={"scoped_dir": "/tmp/wa-init-ns"},
-        session_id="calc:init-namespace",
-        init_script="HELPER = 1",
-        init_session_id="calc:init-namespace:init",
-        init_script_hash="ns",
-    )
+    res = sandbox_run("result = 1", data=None, bindings={"scoped_dir": "/tmp/wa-init-ns"}, session_id="calc:init-namespace", init_script="HELPER = 1", init_session_id="calc:init-namespace:init", init_script_hash="ns")
     assert res["status"] == "ok"
     init_exec = fresh_sandbox_sessions.executor("calc:init-namespace:init")
     assert init_exec is not None
     init_state = init_exec.state
     assert init_state.get("HELPER") == 1
-    for name in (
-        "data",
-        "ranges",
-        "xl",
-        "scoped_dir",
-        "session_duckdb",
-        "run_sql",
-        "invalidate_session_tables",
-    ):
+    for name in ("data", "ranges", "xl", "scoped_dir", "session_duckdb", "run_sql", "invalidate_session_tables"):
         assert name not in init_state
 
 
@@ -566,30 +499,14 @@ def test_shared_init_import_session_duckdb_shares_catalog(fresh_sandbox_sessions
     from plugin.framework.uno_bootstrap import register_alias_importer
 
     register_alias_importer()
-    init_script = (
-        "from writeragent.scripting.duckdb_sql import session_duckdb\n"
-        "session_duckdb().execute('CREATE TABLE init_marker AS SELECT 11 AS n')\n"
-        "HELPER = 3\n"
-    )
+    init_script = "from writeragent.scripting.duckdb_sql import session_duckdb\nsession_duckdb().execute('CREATE TABLE init_marker AS SELECT 11 AS n')\nHELPER = 3\n"
     sid = "calc:init-duck"
     init_sid = f"{sid}:init"
-    r1 = sandbox_run(
-        "result = HELPER",
-        session_id=sid,
-        init_script=init_script,
-        init_session_id=init_sid,
-        init_script_hash="h",
-    )
+    r1 = sandbox_run("result = HELPER", session_id=sid, init_script=init_script, init_session_id=init_sid, init_script_hash="h")
     assert r1["status"] == "ok"
     assert r1["result"] == 3
 
-    r2 = sandbox_run(
-        "result = session_duckdb().execute('SELECT n FROM init_marker').fetchone()[0]",
-        session_id=sid,
-        init_script=init_script,
-        init_session_id=init_sid,
-        init_script_hash="h",
-    )
+    r2 = sandbox_run("result = session_duckdb().execute('SELECT n FROM init_marker').fetchone()[0]", session_id=sid, init_script=init_script, init_session_id=init_sid, init_script_hash="h")
     assert r2["status"] == "ok"
     assert r2["result"] == 11
 
@@ -599,28 +516,12 @@ def test_isolated_init_import_session_duckdb_does_not_share_catalog(fresh_sandbo
     from plugin.framework.uno_bootstrap import register_alias_importer
 
     register_alias_importer()
-    init_script = (
-        "from writeragent.scripting.duckdb_sql import session_duckdb\n"
-        "session_duckdb().execute('CREATE TABLE init_marker AS SELECT 11 AS n')\n"
-        "HELPER = 3\n"
-    )
-    r1 = sandbox_run(
-        "result = HELPER",
-        session_id=None,
-        init_script=init_script,
-        init_session_id="isolated:init-duck:init",
-        init_script_hash="h2",
-    )
+    init_script = "from writeragent.scripting.duckdb_sql import session_duckdb\nsession_duckdb().execute('CREATE TABLE init_marker AS SELECT 11 AS n')\nHELPER = 3\n"
+    r1 = sandbox_run("result = HELPER", session_id=None, init_script=init_script, init_session_id="isolated:init-duck:init", init_script_hash="h2")
     assert r1["status"] == "ok"
     assert r1["result"] == 3
 
-    r2 = sandbox_run(
-        "result = session_duckdb().execute('SELECT n FROM init_marker').fetchone()[0]",
-        session_id=None,
-        init_script=init_script,
-        init_session_id="isolated:init-duck:init",
-        init_script_hash="h2",
-    )
+    r2 = sandbox_run("result = session_duckdb().execute('SELECT n FROM init_marker').fetchone()[0]", session_id=None, init_script=init_script, init_session_id="isolated:init-duck:init", init_script_hash="h2")
     assert r2["status"] == "error"
     assert "init_marker" in str(r2.get("message", ""))
 
@@ -630,13 +531,7 @@ def test_init_result_lambda_is_not_seeded(fresh_sandbox_sessions) -> None:
 
     init_script = "def helper():\n    return 4\nresult = lambda: 99\n"
     init_sid = "isolated:skip-result:init"
-    r1 = sandbox_run(
-        "result = helper()",
-        session_id=None,
-        init_script=init_script,
-        init_session_id=init_sid,
-        init_script_hash="s",
-    )
+    r1 = sandbox_run("result = helper()", session_id=None, init_script=init_script, init_session_id=init_sid, init_script_hash="s")
     assert r1["status"] == "ok"
     assert r1["result"] == 4
 
@@ -647,37 +542,16 @@ def test_init_result_lambda_is_not_seeded(fresh_sandbox_sessions) -> None:
     assert "result" not in exe.custom_tools
     assert "helper" in exe.custom_tools
 
-    check_code = (
-        "try:\n"
-        "    result()\n"
-        "    result = 'present'\n"
-        "except (NameError, Exception):\n"
-        "    result = 'absent'\n"
-    )
-    r2 = sandbox_run(
-        check_code,
-        session_id=None,
-        init_script=init_script,
-        init_session_id=init_sid,
-        init_script_hash="s",
-    )
+    check_code = "try:\n    result()\n    result = 'present'\nexcept (NameError, Exception):\n    result = 'absent'\n"
+    r2 = sandbox_run(check_code, session_id=None, init_script=init_script, init_session_id=init_sid, init_script_hash="s")
     assert r2["status"] == "ok"
     assert r2["result"] == "absent"
 
 
-def test_isolated_init_lru_evicts_oldest_and_refreshes_on_reuse(
-    fresh_sandbox_sessions,
-) -> None:
+def test_isolated_init_lru_evicts_oldest_and_refreshes_on_reuse(fresh_sandbox_sessions) -> None:
     store = fresh_sandbox_sessions
     for i in range(33):
-        r = sandbox_run(
-            "result = 1",
-            session_id=None,
-            init_script=f"MARKER = {i}",
-            init_session_id=f"isolated:{i}:init",
-            init_script_hash=f"h{i}",
-            timeout_sec=8,
-        )
+        r = sandbox_run("result = 1", session_id=None, init_script=f"MARKER = {i}", init_session_id=f"isolated:{i}:init", init_script_hash=f"h{i}", timeout_sec=8)
         assert r["status"] == "ok"
 
     assert store.executor("isolated:0:init") is None
@@ -686,26 +560,12 @@ def test_isolated_init_lru_evicts_oldest_and_refreshes_on_reuse(
 
     # Re-run i == 1 with the same script and hash "h1" (early return, LRU refresh)
     with patch.object(vs, "_run_on_executor", wraps=vs._run_on_executor) as patched_run:
-        r_refresh = sandbox_run(
-            "result = 1",
-            session_id=None,
-            init_script="MARKER = 1",
-            init_session_id="isolated:1:init",
-            init_script_hash="h1",
-            timeout_sec=8,
-        )
+        r_refresh = sandbox_run("result = 1", session_id=None, init_script="MARKER = 1", init_session_id="isolated:1:init", init_script_hash="h1", timeout_sec=8)
         assert r_refresh["status"] == "ok"
         assert patched_run.call_count == 1
 
     # Then one more id isolated:33:init with MARKER = 33 and hash "h33"
-    r_33 = sandbox_run(
-        "result = 1",
-        session_id=None,
-        init_script="MARKER = 33",
-        init_session_id="isolated:33:init",
-        init_script_hash="h33",
-        timeout_sec=8,
-    )
+    r_33 = sandbox_run("result = 1", session_id=None, init_script="MARKER = 33", init_session_id="isolated:33:init", init_script_hash="h33", timeout_sec=8)
     assert r_33["status"] == "ok"
 
     assert store.executor("isolated:1:init") is not None
@@ -755,9 +615,7 @@ def test_harness_calls_exit_on_abandoned_timeout(monkeypatch: pytest.MonkeyPatch
     assert err_frame["code"] == "EXECUTION_TIMEOUT"
 
 
-def test_harness_writes_execution_timeout_before_finalizing_thread_pool(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_harness_writes_execution_timeout_before_finalizing_thread_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     """Thread-pool fallback (Windows / non-main thread) must write EXECUTION_TIMEOUT before draining."""
     import time
     from plugin.framework.ipc import pack_pickle_frame, read_pickle_frame
@@ -770,14 +628,7 @@ def test_harness_writes_execution_timeout_before_finalizing_thread_pool(
 
     refuse_sigalrm(monkeypatch)
 
-    req_data = pack_pickle_frame(
-        {
-            "id": "req-tp-timeout",
-            "action": "execute",
-            "code": "import time\ntime.sleep(1.5)",
-            "timeout_sec": 1,
-        }
-    )
+    req_data = pack_pickle_frame({"id": "req-tp-timeout", "action": "execute", "code": "import time\ntime.sleep(1.5)", "timeout_sec": 1})
     stdin = io.BytesIO(req_data)
     stdout = io.BytesIO()
 
@@ -818,17 +669,8 @@ def test_harness_writes_execution_timeout_before_finalizing_thread_pool(
     assert err_frame.get("code") == "EXECUTION_TIMEOUT"
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "import time\ntime.sleep(1.3)\n1/0",
-        "import time\ntime.sleep(1.3)\nwhile True:\n    pass",
-    ],
-)
-def test_harness_survives_worker_error_after_thread_pool_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-    code: str,
-) -> None:
+@pytest.mark.parametrize("code", ["import time\ntime.sleep(1.3)\n1/0", "import time\ntime.sleep(1.3)\nwhile True:\n    pass"])
+def test_harness_survives_worker_error_after_thread_pool_timeout(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
     from plugin.framework.ipc import pack_pickle_frame, read_pickle_frame
     import plugin.scripting.venv.worker_harness as harness
 
@@ -838,21 +680,7 @@ def test_harness_survives_worker_error_after_thread_pool_timeout(
     monkeypatch.setattr(harness, "_init_logging", lambda: None)
     refuse_sigalrm(monkeypatch)
 
-    req_data = pack_pickle_frame(
-        {
-            "id": "req-tp-1",
-            "action": "execute",
-            "code": code,
-            "timeout_sec": 1,
-        }
-    ) + pack_pickle_frame(
-        {
-            "id": "req-tp-2",
-            "action": "execute",
-            "code": "result = 1",
-            "timeout_sec": 5,
-        }
-    )
+    req_data = pack_pickle_frame({"id": "req-tp-1", "action": "execute", "code": code, "timeout_sec": 1}) + pack_pickle_frame({"id": "req-tp-2", "action": "execute", "code": "result = 1", "timeout_sec": 5})
     stdin = io.BytesIO(req_data)
     stdout = io.BytesIO()
 
@@ -892,10 +720,7 @@ def test_sandbox_policy_socket_default_errors():
 
 
 def test_sandbox_policy_network_binds_socket():
-    res = sandbox_run(
-        "import socket\nresult = bool(hasattr(socket, 'socket'))",
-        sandbox_policy={"network": True},
-    )
+    res = sandbox_run("import socket\nresult = bool(hasattr(socket, 'socket'))", sandbox_policy={"network": True})
     assert res["status"] == "ok"
     assert res["result"] is True
 
@@ -913,12 +738,7 @@ def test_file_access_holds_while_the_reply_is_built(tmp_path) -> None:
 def test_library_first_used_on_a_cells_thread_says_to_load_it_before() -> None:
     from tests.scripting.test_named_scripts import _helpers_rpc
 
-    in_thread = (
-        "import writeragent as wa\n"
-        "from concurrent.futures import ThreadPoolExecutor\n"
-        "with ThreadPoolExecutor(2) as pool:\n"
-        "    result = list(pool.map(lambda v: wa.scripts.Helpers.double(v), [1, 2, 3]))\n"
-    )
+    in_thread = "import writeragent as wa\nfrom concurrent.futures import ThreadPoolExecutor\nwith ThreadPoolExecutor(2) as pool:\n    result = list(pool.map(lambda v: wa.scripts.Helpers.double(v), [1, 2, 3]))\n"
     rpc = _helpers_rpc({"Helpers": "def double(x):\n    return 2 * x\n"})
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=rpc):
         refused = sandbox_run(in_thread)
@@ -944,6 +764,7 @@ result = content
     assert res["status"] == "ok"
     assert res["result"] == "sandboxed-hello"
     import os
+
     assert not os.path.exists(target)
 
     res_sub = sandbox_run("import subprocess\nsubprocess.run(['echo'])", sandbox_policy={"files": True})
@@ -953,32 +774,20 @@ result = content
 def test_sandbox_policy_process_spawning_blocked_by_default():
     """Verify asyncio subprocess callables and ProcessPoolExecutor are blocked when python_allow_os is OFF."""
     # asyncio subprocess: create_subprocess_exec and create_subprocess_shell blocked
-    res = sandbox_run(
-        "import asyncio\nproc = asyncio.run(asyncio.create_subprocess_exec('echo', 'hi'))",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("import asyncio\nproc = asyncio.run(asyncio.create_subprocess_exec('echo', 'hi'))", sandbox_policy=None)
     assert res["status"] == "error"
     assert "Forbidden access to function: create_subprocess_exec" in res.get("message", "")
 
-    res = sandbox_run(
-        "import asyncio\nproc = asyncio.run(asyncio.create_subprocess_shell('echo hi'))",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("import asyncio\nproc = asyncio.run(asyncio.create_subprocess_shell('echo hi'))", sandbox_policy=None)
     assert res["status"] == "error"
     assert "Forbidden access to function: create_subprocess_shell" in res.get("message", "")
 
     # ProcessPoolExecutor: blocked via from import and direct attribute access
-    res = sandbox_run(
-        "from concurrent.futures import ProcessPoolExecutor\np = ProcessPoolExecutor(max_workers=1)",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("from concurrent.futures import ProcessPoolExecutor\np = ProcessPoolExecutor(max_workers=1)", sandbox_policy=None)
     assert res["status"] == "error"
     assert "Forbidden access to function: ProcessPoolExecutor" in res.get("message", "")
 
-    res = sandbox_run(
-        "import concurrent.futures\np = concurrent.futures.ProcessPoolExecutor(max_workers=1)",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("import concurrent.futures\np = concurrent.futures.ProcessPoolExecutor(max_workers=1)", sandbox_policy=None)
     assert res["status"] == "error"
     assert "Forbidden access to function: ProcessPoolExecutor" in res.get("message", "")
 
@@ -1081,31 +890,24 @@ result = (master > 0 and slave > 0)
 def test_sandbox_policy_os_harmless_reads_allowed_by_default():
     """Verify that harmless os reads (os.name, os.sep, os.linesep, os.path.join/basename) work by default."""
     import os
+
     code = """
 import os
 result = (os.name, os.sep, os.linesep, os.path.join('a', 'b'), os.path.basename('/x/y'))
 """
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "ok"
-    assert res["result"] == [os.name, os.sep, os.linesep, os.path.join('a', 'b'), 'y']
+    assert res["result"] == [os.name, os.sep, os.linesep, os.path.join("a", "b"), "y"]
 
 
 def test_sandbox_policy_shared_session_rebuild():
     sid = "calc:test_policy_rebuild"
     try:
-        r1 = sandbox_run(
-            "import socket\nx = 1\nresult = x",
-            session_id=sid,
-            sandbox_policy={"network": True},
-        )
+        r1 = sandbox_run("import socket\nx = 1\nresult = x", session_id=sid, sandbox_policy={"network": True})
         assert r1["status"] == "ok"
         assert r1["result"] == 1
 
-        r2 = sandbox_run(
-            "result = x",
-            session_id=sid,
-            sandbox_policy=None,
-        )
+        r2 = sandbox_run("result = x", session_id=sid, sandbox_policy=None)
         assert r2["status"] == "error"
         assert "not defined" in r2["message"] or "NameError" in r2["message"] or "InterpreterError" in r2["message"]
 
@@ -1126,14 +928,8 @@ subprocess.run([{sys.executable!r}, "-c", "import time; time.sleep(2)"])
     assert any(term in r_sub["message"].lower() for term in ("timeout", "timed out", "exceeded", "maximum execution time")) or r_sub.get("code") == "TIMEOUT"
 
 
-
-
-
 def test_extra_modules_override_blocklist() -> None:
-    res = sandbox_run(
-        "import socket\nresult = callable(socket.socket)",
-        sandbox_policy={"extra_modules": "socket"},
-    )
+    res = sandbox_run("import socket\nresult = callable(socket.socket)", sandbox_policy={"extra_modules": "socket"})
     assert res.get("status") == "ok", res
     code = "import subprocess, sys\nresult = subprocess.run([sys.executable, '-c', 'print(1)'], capture_output=True).returncode"
     res = sandbox_run(code, sandbox_policy={"extra_modules": "subprocess, sys"})
@@ -1141,10 +937,7 @@ def test_extra_modules_override_blocklist() -> None:
     assert res.get("result") == 0
 
 
-@pytest.mark.parametrize(
-    "mod",
-    ["importlib", "builtins", "pickle", "subprocess", "pty", "multiprocessing", "marshal"],
-)
+@pytest.mark.parametrize("mod", ["importlib", "builtins", "pickle", "subprocess", "pty", "multiprocessing", "marshal"])
 def test_sandbox_runtime_default_blocks_host_escape(mod: str) -> None:
     res = sandbox_run(f"import {mod}", sandbox_policy=None)
     assert res["status"] == "error"
@@ -1160,33 +953,21 @@ def test_sandbox_runtime_blocks_internal_plugin_and_writeragent_framework() -> N
 
 def test_sandbox_runtime_reexported_os_proxy() -> None:
     # default: read-only _FileOsProxy (no system, remove forbidden)
-    res_def = sandbox_run(
-        "from random import _os\nresult = (hasattr(_os, 'system'), hasattr(_os, 'remove'))",
-        sandbox_policy=None,
-    )
+    res_def = sandbox_run("from random import _os\nresult = (hasattr(_os, 'system'), hasattr(_os, 'remove'))", sandbox_policy=None)
     assert res_def["status"] == "ok"
     assert res_def["result"] == [False, True]
 
-    res_remove_def = sandbox_run(
-        "from random import _os\n_os.remove('nonexistent_file_xyz')",
-        sandbox_policy=None,
-    )
+    res_remove_def = sandbox_run("from random import _os\n_os.remove('nonexistent_file_xyz')", sandbox_policy=None)
     assert res_remove_def["status"] == "error"
     assert "Forbidden access to function: remove" in res_remove_def.get("message", "")
 
     # files=True: _FileOsProxy with writes (remove present, no system)
-    res_files = sandbox_run(
-        "from random import _os\nresult = (hasattr(_os, 'system'), callable(_os.remove))",
-        sandbox_policy={"files": True},
-    )
+    res_files = sandbox_run("from random import _os\nresult = (hasattr(_os, 'system'), callable(_os.remove))", sandbox_policy={"files": True})
     assert res_files["status"] == "ok"
     assert res_files["result"] == [False, True]
 
     # os=True: raw os module (callable(_os.system) is True)
-    res_os = sandbox_run(
-        "from random import _os\nresult = callable(_os.system)",
-        sandbox_policy={"os": True},
-    )
+    res_os = sandbox_run("from random import _os\nresult = callable(_os.system)", sandbox_policy={"os": True})
     assert res_os["status"] == "ok"
     assert res_os["result"] is True
 
@@ -1196,44 +977,22 @@ def test_sandbox_runtime_requests_network_gate() -> None:
     assert res_def["status"] == "error"
     assert "not allowed" in res_def.get("message", "").lower()
 
-    res_net = sandbox_run(
-        "import requests\nresult = bool(hasattr(requests, 'get'))",
-        sandbox_policy={"network": True},
-    )
+    res_net = sandbox_run("import requests\nresult = bool(hasattr(requests, 'get'))", sandbox_policy={"network": True})
     assert res_net["status"] == "ok"
     assert res_net["result"] is True
 
 
 def test_sandbox_runtime_pathlib_allowed_default_and_files() -> None:
-    res_def = sandbox_run(
-        "import pathlib\nresult = pathlib.Path('.').exists()",
-        sandbox_policy=None,
-    )
+    res_def = sandbox_run("import pathlib\nresult = pathlib.Path('.').exists()", sandbox_policy=None)
     assert res_def["status"] == "ok"
     assert res_def["result"] is True
 
-    res_files = sandbox_run(
-        "import pathlib\nresult = pathlib.Path('.').exists()",
-        sandbox_policy={"files": True},
-    )
+    res_files = sandbox_run("import pathlib\nresult = pathlib.Path('.').exists()", sandbox_policy={"files": True})
     assert res_files["status"] == "ok"
     assert res_files["result"] is True
 
 
-@pytest.mark.parametrize(
-    "mod",
-    [
-        "io",
-        "logging",
-        "glob",
-        "zipfile",
-        "asyncio",
-        "inspect",
-        "sys",
-        "signal",
-        "concurrent.futures",
-    ],
-)
+@pytest.mark.parametrize("mod", ["io", "logging", "glob", "zipfile", "asyncio", "inspect", "sys", "signal", "concurrent.futures"])
 def test_sandbox_runtime_safe_stdlib_allowed_by_default(mod: str) -> None:
     res = sandbox_run(f"import {mod}\nresult = True", sandbox_policy=None)
     assert res["status"] == "ok"
@@ -1375,10 +1134,7 @@ def test_sandbox_runtime_file_reads_gated(code: str, tmp_path: pathlib.Path) -> 
     res = sandbox_run(code.format(**names), sandbox_policy=None)
     assert res["status"] == "error"
     if "open({src}).read()" in code:
-        assert (
-            "name 'open' is not defined" in res.get("message", "")
-            or "Forbidden function evaluation: 'open'" in res.get("message", "")
-        )
+        assert "name 'open' is not defined" in res.get("message", "") or "Forbidden function evaluation: 'open'" in res.get("message", "")
     else:
         assert "Forbidden access to function" in res.get("message", "")
 
@@ -1403,13 +1159,7 @@ def test_dbm_c_backends_gated(mod: str, tmp_path: pathlib.Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "code",
-    [
-        "import webbrowser\nwebbrowser.GenericBrowser(['true']).open('about:blank')",
-        "import asyncio\nasyncio.run(asyncio.open_connection('127.0.0.1', 9))",
-        "import asyncio\nasyncio.BaseEventLoop.subprocess_exec",
-    ],
-    ids=["webbrowser-process", "asyncio-network", "asyncio-subprocess-exec"],
+    "code", ["import webbrowser\nwebbrowser.GenericBrowser(['true']).open('about:blank')", "import asyncio\nasyncio.run(asyncio.open_connection('127.0.0.1', 9))", "import asyncio\nasyncio.BaseEventLoop.subprocess_exec"], ids=["webbrowser-process", "asyncio-network", "asyncio-subprocess-exec"]
 )
 def test_stdlib_process_and_network_wrappers_gated(code: str) -> None:
     res = sandbox_run(code, sandbox_policy={"files": False, "network": False, "os": False})
@@ -1427,34 +1177,19 @@ def test_sandbox_runtime_file_reads_allowed_with_os_policy(tmp_path: pathlib.Pat
 def test_sandbox_runtime_safe_in_memory_allowed_without_file_policy(tmp_path: pathlib.Path) -> None:
     _p, src, _d, _names = _file_fixture(tmp_path)
 
-    res_io = sandbox_run(
-        "import io\ns = io.StringIO('fixture').read()\nb = io.BytesIO(b'fixture').read()\nresult = s == 'fixture' and b == b'fixture'",
-        sandbox_policy=None,
-    )
+    res_io = sandbox_run("import io\ns = io.StringIO('fixture').read()\nb = io.BytesIO(b'fixture').read()\nresult = s == 'fixture' and b == b'fixture'", sandbox_policy=None)
     assert res_io["status"] == "ok" and res_io["result"] is True
 
-    res_gz = sandbox_run(
-        "import gzip\nresult = gzip.decompress(gzip.compress(b'fixture')).decode()",
-        sandbox_policy=None,
-    )
+    res_gz = sandbox_run("import gzip\nresult = gzip.decompress(gzip.compress(b'fixture')).decode()", sandbox_policy=None)
     assert res_gz["status"] == "ok" and res_gz["result"] == "fixture"
 
-    res_zip = sandbox_run(
-        "import io, zipfile\nbuf = io.BytesIO()\nwith zipfile.ZipFile(buf, 'w') as zf:\n    zf.writestr('x', 'fixture')\nwith zipfile.ZipFile(buf, 'r') as zf:\n    result = zf.read('x').decode()",
-        sandbox_policy=None,
-    )
+    res_zip = sandbox_run("import io, zipfile\nbuf = io.BytesIO()\nwith zipfile.ZipFile(buf, 'w') as zf:\n    zf.writestr('x', 'fixture')\nwith zipfile.ZipFile(buf, 'r') as zf:\n    result = zf.read('x').decode()", sandbox_policy=None)
     assert res_zip["status"] == "ok" and res_zip["result"] == "fixture"
 
-    res_gz_buf = sandbox_run(
-        "import io, gzip\nbuf = io.BytesIO()\nwith gzip.open(buf, 'wb') as f:\n    f.write(b'fixture')\nwith gzip.open(io.BytesIO(buf.getvalue()), 'rb') as f:\n    result = f.read().decode()",
-        sandbox_policy=None,
-    )
+    res_gz_buf = sandbox_run("import io, gzip\nbuf = io.BytesIO()\nwith gzip.open(buf, 'wb') as f:\n    f.write(b'fixture')\nwith gzip.open(io.BytesIO(buf.getvalue()), 'rb') as f:\n    result = f.read().decode()", sandbox_policy=None)
     assert res_gz_buf["status"] == "ok" and res_gz_buf["result"] == "fixture"
 
-    res_exists = sandbox_run(
-        f"import os\nfrom pathlib import Path\nresult = os.path.exists({repr(str(src))}) and os.path.isfile({repr(str(src))}) and Path({repr(str(src))}).exists()",
-        sandbox_policy=None,
-    )
+    res_exists = sandbox_run(f"import os\nfrom pathlib import Path\nresult = os.path.exists({repr(str(src))}) and os.path.isfile({repr(str(src))}) and Path({repr(str(src))}).exists()", sandbox_policy=None)
     assert res_exists["status"] == "ok" and res_exists["result"] is True
 
     res_glob = sandbox_run("import glob\nresult = glob.escape('[*]')", sandbox_policy=None)
@@ -1462,20 +1197,14 @@ def test_sandbox_runtime_safe_in_memory_allowed_without_file_policy(tmp_path: pa
 
 
 def test_sandbox_runtime_extra_modules_allows_importlib() -> None:
-    res = sandbox_run(
-        "import importlib\nresult = bool(hasattr(importlib, 'import_module'))",
-        sandbox_policy={"extra_modules": "importlib"},
-    )
+    res = sandbox_run("import importlib\nresult = bool(hasattr(importlib, 'import_module'))", sandbox_policy={"extra_modules": "importlib"})
     assert res["status"] == "ok"
     assert res["result"] is True
 
 
 def test_inject_auto_imports_ignores_nested_scope_bindings() -> None:
     from plugin.scripting.venv import optional_import
-    from plugin.scripting.venv.venv_sandbox import (
-        _new_executor,
-        inject_auto_imports,
-    )
+    from plugin.scripting.venv.venv_sandbox import _new_executor, inject_auto_imports
 
     executor = _new_executor(build_sandbox_policy())
     inject_auto_imports(executor, "def f():\n    dt = 1\nresult = dt")
@@ -1530,15 +1259,11 @@ def test_get_or_create_rebuilds_on_policy_mismatch(fresh_sandbox_sessions) -> No
     exec1, created1 = store.get_or_create(sid, policy=policy_net)
     assert created1 is True
     exec1.send_variables({"MARKER": 42})
-    exec2, created2 = store.get_or_create(
-        sid, policy=policy_default
-    )
+    exec2, created2 = store.get_or_create(sid, policy=policy_default)
     assert created2 is True
     assert exec2 is not exec1
     assert exec2.state.get("MARKER") is None
-    exec3, created3 = store.get_or_create(
-        sid, policy=policy_default
-    )
+    exec3, created3 = store.get_or_create(sid, policy=policy_default)
     assert created3 is False
     assert exec3 is exec2
 
@@ -1548,28 +1273,14 @@ def test_shared_policy_change_reruns_init_before_seed(fresh_sandbox_sessions) ->
     sid = "calc:policy-init-rerun"
     init_sid = f"{sid}:init"
     init_hash = "h-policy-fixed"
-    first = sandbox_run(
-        "cell_only = 1\nresult = HELPER",
-        session_id=sid,
-        init_script="HELPER = 1",
-        init_session_id=init_sid,
-        init_script_hash=init_hash,
-        sandbox_policy={"network": True},
-    )
+    first = sandbox_run("cell_only = 1\nresult = HELPER", session_id=sid, init_script="HELPER = 1", init_session_id=init_sid, init_script_hash=init_hash, sandbox_policy={"network": True})
     assert first["status"] == "ok", first
     assert first["result"] == 1
     cell_exec = store.executor(sid)
     assert cell_exec is not None
     assert cell_exec.state.get("cell_only") == 1
 
-    second = sandbox_run(
-        "result = HELPER",
-        session_id=sid,
-        init_script="HELPER = 2",
-        init_session_id=init_sid,
-        init_script_hash=init_hash,
-        sandbox_policy=None,
-    )
+    second = sandbox_run("result = HELPER", session_id=sid, init_script="HELPER = 2", init_session_id=init_sid, init_script_hash=init_hash, sandbox_policy=None)
     assert second["status"] == "ok", second
     assert second["result"] == 2
     cell_exec_after = store.executor(sid)
@@ -1579,19 +1290,9 @@ def test_shared_policy_change_reruns_init_before_seed(fresh_sandbox_sessions) ->
 
 def test_shared_policy_change_drops_cell_before_first_init(fresh_sandbox_sessions) -> None:
     sid = "calc:policy-cell-drop"
-    r1 = sandbox_run(
-        "cell_only = 1\nresult = 1",
-        session_id=sid,
-        sandbox_policy={"network": True},
-    )
+    r1 = sandbox_run("cell_only = 1\nresult = 1", session_id=sid, sandbox_policy={"network": True})
     assert r1["status"] == "ok"
-    r2 = sandbox_run(
-        "result = HELPER",
-        session_id=sid,
-        init_script="HELPER = 5",
-        init_session_id=sid + ":init",
-        init_script_hash="h",
-    )
+    r2 = sandbox_run("result = HELPER", session_id=sid, init_script="HELPER = 5", init_session_id=sid + ":init", init_script_hash="h")
     assert r2["status"] == "ok"
     assert r2["result"] == 5
 
@@ -1606,24 +1307,13 @@ def test_arm_alarm_is_the_alarm_writer() -> None:
     assert _arm_alarm(exe, time_mod.monotonic() + 0.1, 7) is None
     assert exe.timeout_seconds == 1
     res = _arm_alarm(exe, time_mod.monotonic() - 1, 7)
-    assert res == {
-        "status": "error",
-        "code": "EXECUTION_TIMEOUT",
-        "message": "Code execution exceeded the maximum execution time of 7 seconds",
-    }
+    assert res == {"status": "error", "code": "EXECUTION_TIMEOUT", "message": "Code execution exceeded the maximum execution time of 7 seconds"}
     assert exe.timeout_seconds == 1
 
 
 def test_run_sandboxed_code_arms_the_cell_from_the_request_budget(fresh_sandbox_sessions) -> None:
     sid = "calc:budget-arm-test"
-    res = sandbox_run(
-        "result = 123",
-        session_id=sid,
-        timeout_sec=3,
-        init_script="import time\ntime.sleep(1)",
-        init_session_id=sid + ":init",
-        init_script_hash="h",
-    )
+    res = sandbox_run("result = 123", session_id=sid, timeout_sec=3, init_script="import time\ntime.sleep(1)", init_session_id=sid + ":init", init_script_hash="h")
     assert res["status"] == "ok"
     assert res["result"] == 123
     exe = fresh_sandbox_sessions.executor(sid)
@@ -1685,13 +1375,7 @@ def test_scan_user_code_handles_value_error_on_nul(monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.parametrize(
-    "code",
-    [
-        "class L(list):\n    def __iter__(self):\n        while True: pass\nresult = L([1])",
-        "class D(dict):\n    def items(self):\n        while True: pass\nresult = D(a=1)",
-        "class E(BaseException):\n    def __str__(self):\n        while True: pass\nraise E()",
-    ],
-    ids=["iter", "items", "str"],
+    "code", ["class L(list):\n    def __iter__(self):\n        while True: pass\nresult = L([1])", "class D(dict):\n    def items(self):\n        while True: pass\nresult = D(a=1)", "class E(BaseException):\n    def __str__(self):\n        while True: pass\nraise E()"], ids=["iter", "items", "str"]
 )
 def test_script_code_run_for_the_reply_has_the_time_limit(code: str) -> None:
     res = sandbox_run(f"print('kept')\n{code}", timeout_sec=1)
@@ -1718,11 +1402,7 @@ def test_deepcopy_of_an_init_value_works_after_an_earlier_deadline(fresh_sandbox
     assert run().get("result") == 2
 
 
-@pytest.mark.parametrize(
-    "refused",
-    ["x = = 1", "import subprocess", "def deco(f): return f\n@deco\ndef g(): pass"],
-    ids=["syntax", "import", "decorator"],
-)
+@pytest.mark.parametrize("refused", ["x = = 1", "import subprocess", "def deco(f): return f\n@deco\ndef g(): pass"], ids=["syntax", "import", "decorator"])
 def test_refused_cell_does_not_report_the_previous_cells_prints(refused: str, fresh_sandbox_sessions) -> None:
     sid = "calc:stale-stdout"
     first = sandbox_run("print('output of cell A')", session_id=sid)
@@ -1746,11 +1426,7 @@ def test_deeply_nested_code_is_an_error_reply() -> None:
     assert res["status"] == "error"
 
 
-@pytest.mark.parametrize(
-    "failing",
-    ["raise GeneratorExit()", "class E(BaseException):\n    def __str__(self): raise ValueError('x')\nraise E()"],
-    ids=["generator-exit", "failing-text"],
-)
+@pytest.mark.parametrize("failing", ["raise GeneratorExit()", "class E(BaseException):\n    def __str__(self): raise ValueError('x')\nraise E()"], ids=["generator-exit", "failing-text"])
 def test_base_exception_in_an_init_script_drops_its_names(failing: str, fresh_sandbox_sessions) -> None:
     sid = "calc:init-base-exception"
     failed = sandbox_run("1", session_id=sid, init_script=f"LEFTOVER = 1\n{failing}", init_session_id=sid + ":init")
@@ -1772,13 +1448,7 @@ def test_run_sandboxed_code_timeout_carries_execution_timeout_code(fresh_sandbox
     assert follow["result"] == 7
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "import writeragent as wa\nresult = dir(wa)",
-        "import writeragent as wa\nresult = dir(wa.shape)",
-    ],
-)
+@pytest.mark.parametrize("code", ["import writeragent as wa\nresult = dir(wa)", "import writeragent as wa\nresult = dir(wa.shape)"])
 def test_blocked_introspection_suggests_wa_help(fresh_sandbox_sessions, code: str) -> None:
     """dir() stays blocked in the sandbox and points the model to wa.help()."""
     res = sandbox_run(code, session_id="calc:help-hint-test", timeout_sec=5)
@@ -1798,11 +1468,7 @@ def test_fix_hint_is_added_when_the_quoted_source_names_wa_help(fresh_sandbox_se
 
 def test_sandbox_wa_help_executes_and_returns_signature(fresh_sandbox_sessions) -> None:
     """Inside the sandbox, import writeragent as wa; wa.help('shape.upsert') returns the API signature."""
-    res = sandbox_run(
-        "import writeragent as wa\nresult = wa.help('shape.upsert')",
-        session_id="calc:wa-help-exec-test",
-        timeout_sec=5,
-    )
+    res = sandbox_run("import writeragent as wa\nresult = wa.help('shape.upsert')", session_id="calc:wa-help-exec-test", timeout_sec=5)
     assert res["status"] == "ok", res
     assert isinstance(res["result"], str)
     assert res["result"].startswith("wa.shape.upsert(")
@@ -1811,11 +1477,7 @@ def test_sandbox_wa_help_executes_and_returns_signature(fresh_sandbox_sessions) 
 
 def test_sandbox_wa_color_executes_through_executor(fresh_sandbox_sessions) -> None:
     """wa.color runs inside the sandboxed executor without triggering Forbidden access."""
-    res = sandbox_run(
-        "import writeragent as wa\nresult = wa.color.lerp('red', 'blue', 0.5)",
-        session_id="calc:wa-color-exec-test",
-        timeout_sec=5,
-    )
+    res = sandbox_run("import writeragent as wa\nresult = wa.color.lerp('red', 'blue', 0.5)", session_id="calc:wa-color-exec-test", timeout_sec=5)
     assert res["status"] == "ok", res
     assert res["result"] == "#800080"
 
@@ -2007,10 +1669,7 @@ def test_serialize_result_timedelta64_ndarray_is_fractional_days():
     assert "day" not in str(back[1])
 
     cube = np.arange(8).astype("timedelta64[D]").reshape(2, 2, 2)
-    assert host_unpack_data(serialize_result(cube)) == [
-        [[0.0, 1.0], [2.0, 3.0]],
-        [[4.0, 5.0], [6.0, 7.0]],
-    ]
+    assert host_unpack_data(serialize_result(cube)) == [[[0.0, 1.0], [2.0, 3.0]], [[4.0, 5.0], [6.0, 7.0]]]
 
     buf = io.BytesIO()
     write_pickle_frame(buf, {"status": "ok", "result": serialize_result(small)})
@@ -2044,10 +1703,7 @@ def test_serialize_result_blank_multiindex_levels():
     pd = pytest.importorskip("pandas")
     from plugin.scripting.payload_codec import is_dataframe_payload
 
-    df = pd.DataFrame(
-        [[1, 2]],
-        columns=pd.MultiIndex.from_tuples([("Region", ""), ("A", " x ")]),
-    )
+    df = pd.DataFrame([[1, 2]], columns=pd.MultiIndex.from_tuples([("Region", ""), ("A", " x ")]))
     res = serialize_result(df)
     assert is_dataframe_payload(res)
     assert res["columns"] == ["Region", "A / x"]
@@ -2193,11 +1849,7 @@ def test_execute_request_does_not_inject_inputs():
 
 @pytest.mark.parametrize(
     "value, expected",
-    [
-        pytest.param("result = math.sqrt(16)", 4.0, id="test_automatic_imports_math"),
-        pytest.param("import math as my_math\nresult = my_math.sqrt(16)", 4.0, id="test_automatic_imports_already_imported"),
-        pytest.param("import math\nresult = math.sqrt(25)", 5.0, id="test_automatic_imports_explicit"),
-    ],
+    [pytest.param("result = math.sqrt(16)", 4.0, id="test_automatic_imports_math"), pytest.param("import math as my_math\nresult = my_math.sqrt(16)", 4.0, id="test_automatic_imports_already_imported"), pytest.param("import math\nresult = math.sqrt(25)", 5.0, id="test_automatic_imports_explicit")],
 )
 def test_automatic_imports_math(value, expected):
     r = sandbox_run(value, None)
@@ -2205,13 +1857,7 @@ def test_automatic_imports_math(value, expected):
     assert r["result"] == expected
 
 
-@pytest.mark.parametrize(
-    "value, value_2, expected",
-    [
-        pytest.param("numpy", "result = float(np.sum([1, 2, 3]))", 6.0, id="test_automatic_imports_numpy"),
-        pytest.param("sympy", "result = str(sp.Symbol('x'))", "x", id="test_automatic_imports_sympy"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, expected", [pytest.param("numpy", "result = float(np.sum([1, 2, 3]))", 6.0, id="test_automatic_imports_numpy"), pytest.param("sympy", "result = str(sp.Symbol('x'))", "x", id="test_automatic_imports_sympy")])
 def test_automatic_imports_numpy(value, value_2, expected):
     pytest.importorskip(value)
     r = sandbox_run(value_2, None)
@@ -2223,13 +1869,7 @@ def test_automatic_imports_numpy(value, value_2, expected):
     ("code", "data", "needle", "forbid_settings"),
     [
         pytest.param("result = sum(data)", [[1], [2], [3]], "np.sum(data)", False, id="sum_2d"),
-        pytest.param(
-            "result = np.unique(data, axis=0)",
-            [["name", "qty"], ["a", 1]],
-            "drop_duplicates",
-            False,
-            id="np_unique_axis",
-        ),
+        pytest.param("result = np.unique(data, axis=0)", [["name", "qty"], ["a", 1]], "drop_duplicates", False, id="np_unique_axis"),
         pytest.param("result = sorted([1, 'a'])", None, "to_pandas", False, id="mixed_compare"),
         pytest.param("import socket\nresult = 1", None, "Allow network access", False, id="blocked_network"),
         pytest.param("import subprocess\nresult = 1", None, "Allow OS access", False, id="blocked_os"),
@@ -2237,13 +1877,7 @@ def test_automatic_imports_numpy(value, value_2, expected):
         pytest.param("import ctypes\nresult = 1", None, "blocked in the sandbox", True, id="blocked_other"),
     ],
 )
-def test_error_message_names_the_fix(
-    fresh_sandbox_sessions,
-    code: str,
-    data: list[list[Any]] | None,
-    needle: str,
-    forbid_settings: bool,
-) -> None:
+def test_error_message_names_the_fix(fresh_sandbox_sessions, code: str, data: list[list[Any]] | None, needle: str, forbid_settings: bool) -> None:
     if "np." in code:
         pytest.importorskip("numpy")
     from plugin.calc.calc_addin_data import pack_calc_data_for_wire
@@ -2263,27 +1897,13 @@ def test_dataframe_from_data_spills_the_source_rows(fresh_sandbox_sessions) -> N
     from plugin.scripting.calc_range import result_to_calc_grid
 
     rows = [["name", "qty"], ["apples", 3], ["pears", 5]]
-    res = sandbox_run(
-        "result = pd.DataFrame(data)",
-        pack_calc_data_for_wire(rows),
-        session_id="calc:df-no-junk-header",
-        timeout_sec=5,
-    )
+    res = sandbox_run("result = pd.DataFrame(data)", pack_calc_data_for_wire(rows), session_id="calc:df-no-junk-header", timeout_sec=5)
     assert res["status"] == "ok", res
     assert result_to_calc_grid(res["result"]) == rows
 
 
 def test_sandbox_allows_binding_bare_math_names_and_keeps_auto_math(fresh_sandbox_sessions) -> None:
-    res = sandbox_run(
-        (
-            "ceil = floor = exp = sin = cos = tan = asin = acos = atan = atan2 = degrees = radians = 0\n"
-            "log = {}\n"
-            "sqrt = 2\n"
-            "result = [log, sqrt, round(math.log(math.e), 6), abs(-3), sum([1, 2])]"
-        ),
-        session_id="calc:bare-math-names",
-        timeout_sec=5,
-    )
+    res = sandbox_run(("ceil = floor = exp = sin = cos = tan = asin = acos = atan = atan2 = degrees = radians = 0\nlog = {}\nsqrt = 2\nresult = [log, sqrt, round(math.log(math.e), 6), abs(-3), sum([1, 2])]"), session_id="calc:bare-math-names", timeout_sec=5)
     assert res["status"] == "ok", res
     assert res["result"] == [{}, 2, 1.0, 3, 3]
 
@@ -2301,21 +1921,11 @@ def test_sandbox_allows_binding_bare_math_names_and_keeps_auto_math(fresh_sandbo
         pytest.param("plt.plot([1])", ["first", "second"], True, id="artist_keeps_capture"),
     ],
 )
-def test_returned_figures_render_in_returned_order(
-    fresh_sandbox_sessions,
-    tail: str,
-    expected_gids: list[str],
-    expect_captured_note: bool,
-) -> None:
+def test_returned_figures_render_in_returned_order(fresh_sandbox_sessions, tail: str, expected_gids: list[str], expect_captured_note: bool) -> None:
     pytest.importorskip("matplotlib")
     import matplotlib.pyplot as plt
 
-    code = (
-        "import matplotlib.pyplot as plt\n"
-        "f1 = plt.figure(); f1.add_subplot().set_gid('first')\n"
-        "f2 = plt.figure(); f2.add_subplot().set_gid('second')\n"
-        f"{tail}"
-    )
+    code = f"import matplotlib.pyplot as plt\nf1 = plt.figure(); f1.add_subplot().set_gid('first')\nf2 = plt.figure(); f2.add_subplot().set_gid('second')\n{tail}"
     res = sandbox_run(code, session_id="calc:returned-figs", timeout_sec=15)
     assert res["status"] == "ok", res
     assert plt.get_fignums() == []
@@ -2332,59 +1942,28 @@ def test_blank_returned_figure_shows_seaborn_figure(fresh_sandbox_sessions) -> N
     pytest.importorskip("seaborn")
     pytest.importorskip("pandas")
 
-    code = (
-        "import matplotlib.pyplot as plt\n"
-        "import pandas as pd\n"
-        "import seaborn as sns\n"
-        "df = pd.DataFrame({'Country': ['US', 'CA'], 'Sales': [10, 20], 'Segment': ['A', 'B']})\n"
-        "fig = plt.figure()\n"
-        "plot = sns.catplot(data=df, x='Country', y='Sales', hue='Segment', kind='bar')\n"
-        "fig"
-    )
+    code = "import matplotlib.pyplot as plt\nimport pandas as pd\nimport seaborn as sns\ndf = pd.DataFrame({'Country': ['US', 'CA'], 'Sales': [10, 20], 'Segment': ['A', 'B']})\nfig = plt.figure()\nplot = sns.catplot(data=df, x='Country', y='Sales', hue='Segment', kind='bar')\nfig"
     res = sandbox_run(code, session_id="calc:blank-fig-seaborn", timeout_sec=15)
     assert res["status"] == "ok", res
     assert is_image_payload(res["result"])
     assert b'id="axes_1"' in res["result"]["data"]
 
 
-@pytest.mark.parametrize(
-    "tail",
-    [
-        pytest.param("pairplot = sns.pairplot(df)", id="pairplot"),
-        pytest.param("g = sns.catplot(data=df, x='Country', y='Sales', hue='Segment', kind='bar')\ng", id="catplot"),
-        pytest.param("sns.jointplot(data=df, x='Sales', y='Sales')", id="jointplot"),
-    ],
-)
+@pytest.mark.parametrize("tail", [pytest.param("pairplot = sns.pairplot(df)", id="pairplot"), pytest.param("g = sns.catplot(data=df, x='Country', y='Sales', hue='Segment', kind='bar')\ng", id="catplot"), pytest.param("sns.jointplot(data=df, x='Sales', y='Sales')", id="jointplot")])
 def test_seaborn_grid_result_is_a_plot(fresh_sandbox_sessions, tail: str) -> None:
     pytest.importorskip("matplotlib")
     pytest.importorskip("seaborn")
     pytest.importorskip("pandas")
 
-    code = (
-        "import pandas as pd\n"
-        "import seaborn as sns\n"
-        "df = pd.DataFrame({'Country': ['US', 'CA', 'US'], 'Sales': [10, 20, 30], 'Segment': ['A', 'B', 'A']})\n"
-        f"{tail}"
-    )
+    code = f"import pandas as pd\nimport seaborn as sns\ndf = pd.DataFrame({{'Country': ['US', 'CA', 'US'], 'Sales': [10, 20, 30], 'Segment': ['A', 'B', 'A']}})\n{tail}"
     res = sandbox_run(code, session_id="calc:seaborn-grid", timeout_sec=15)
     assert res["status"] == "ok", res
     assert is_image_payload(res["result"])
     assert b'id="axes_1"' in res["result"]["data"]
 
 
-@pytest.mark.parametrize(
-    ("tail", "session_id"),
-    [
-        ("fig, axs = plt.subplots(1, 2)\naxs", "calc:axes-array-axs"),
-        ("fig, axs = plt.subplots(1, 2)", "calc:axes-array-assign"),
-        ("plt.subplots(1, 2)", "calc:axes-array-bare"),
-    ],
-)
-def test_axes_array_result_captures_its_figure(
-    fresh_sandbox_sessions,
-    tail: str,
-    session_id: str,
-) -> None:
+@pytest.mark.parametrize(("tail", "session_id"), [("fig, axs = plt.subplots(1, 2)\naxs", "calc:axes-array-axs"), ("fig, axs = plt.subplots(1, 2)", "calc:axes-array-assign"), ("plt.subplots(1, 2)", "calc:axes-array-bare")])
+def test_axes_array_result_captures_its_figure(fresh_sandbox_sessions, tail: str, session_id: str) -> None:
     pytest.importorskip("matplotlib")
 
     code = f"import matplotlib.pyplot as plt\n{tail}"
@@ -2408,11 +1987,7 @@ def test_axes_array_result_captures_its_figure(
         pytest.param("plt.plot([1])\nresult = plt", "calc:plot-call-plt-module", id="plt_module"),
     ],
 )
-def test_plot_call_result_captures_its_figure(
-    fresh_sandbox_sessions,
-    tail: str,
-    session_id: str,
-) -> None:
+def test_plot_call_result_captures_its_figure(fresh_sandbox_sessions, tail: str, session_id: str) -> None:
     plt = pytest.importorskip("matplotlib.pyplot")
 
     code = f"import matplotlib.pyplot as plt\n{tail}"
@@ -2435,15 +2010,7 @@ def test_uncrossable_result_without_open_figure_errors(fresh_sandbox_sessions) -
 def test_render_error_is_not_replaced_by_another_figure(fresh_sandbox_sessions) -> None:
     plt = pytest.importorskip("matplotlib.pyplot")
 
-    code = (
-        "import matplotlib.pyplot as plt\n"
-        "other = plt.figure()\n"
-        "other.add_subplot()\n"
-        "fig, ax = plt.subplots()\n"
-        "ax.set_title('$\\\\badcmd$')\n"
-        "plt.close(fig)\n"
-        "result = {'fig': fig}"
-    )
+    code = "import matplotlib.pyplot as plt\nother = plt.figure()\nother.add_subplot()\nfig, ax = plt.subplots()\nax.set_title('$\\\\badcmd$')\nplt.close(fig)\nresult = {'fig': fig}"
     res = sandbox_run(code, session_id="calc:render-err-no-fallback", timeout_sec=15)
     assert res["status"] == "error", res
     assert "badcmd" in res.get("message", "")
@@ -2469,12 +2036,7 @@ def test_dir_refusal_keeps_fix_hint_in_user_traceback() -> None:
 
 
 def test_init_script_frames_carry_init_label(fresh_sandbox_sessions) -> None:
-    res = sandbox_run(
-        "result = helper(0)",
-        init_script="def helper(v):\n    return 1 / v\n",
-        init_session_id="calc:tb-init:init",
-        init_script_hash="tb-init",
-    )
+    res = sandbox_run("result = helper(0)", init_script="def helper(v):\n    return 1 / v\n", init_session_id="calc:tb-init:init", init_script_hash="tb-init")
     assert res["status"] == "error"
     tb = res.get("user_traceback", "")
     assert 'File "<init script>", line 2, in helper' in tb
@@ -2506,7 +2068,7 @@ def test_import_refusal_includes_lineno_traceback_and_hint() -> None:
     assert "Import of socket is not allowed on line 2" in res["message"]
     assert "\nimport socket" not in res["message"]
     assert "Allow network access" in res["message"]
-    assert 'line 2, in <module>\n    import socket\nInterpreterError: Import of socket is not allowed on line 2.' in res["user_traceback"]
+    assert "line 2, in <module>\n    import socket\nInterpreterError: Import of socket is not allowed on line 2." in res["user_traceback"]
 
 
 def test_multiline_runtime_error_keeps_full_message() -> None:
@@ -2535,11 +2097,7 @@ def test_sync_custom_tools_replaces_redefined_helper_but_not_injected() -> None:
     assert executor.custom_tools["run_sql"] is injected
 
 
-_TWO_FIG_HEADER = (
-    "import matplotlib.pyplot as plt\n"
-    "f1 = plt.figure(); a1 = f1.add_subplot(); a1.set_gid('first'); a1.plot([1])\n"
-    "f2 = plt.figure(); a2 = f2.add_subplot(); a2.set_gid('second'); a2.plot([2, 3])\n"
-)
+_TWO_FIG_HEADER = "import matplotlib.pyplot as plt\nf1 = plt.figure(); a1 = f1.add_subplot(); a1.set_gid('first'); a1.plot([1])\nf2 = plt.figure(); a2 = f2.add_subplot(); a2.set_gid('second'); a2.plot([2, 3])\n"
 
 
 @pytest.mark.parametrize(
@@ -2551,28 +2109,13 @@ _TWO_FIG_HEADER = (
         pytest.param("a2", "second", True, id="axes_of_second"),
         pytest.param("a1", "first", True, id="axes_of_first"),
         pytest.param("plt.figure(f1.number)\nNone", "first", True, id="switched_back_current"),
-        pytest.param(
-            "import matplotlib.pyplot as plt\nplt.figure().add_subplot().set_gid('first')\n42",
-            "first",
-            False,
-            id="one_figure_number",
-        ),
+        pytest.param("import matplotlib.pyplot as plt\nplt.figure().add_subplot().set_gid('first')\n42", "first", False, id="one_figure_number"),
         pytest.param("[f1, f2]", "second", True, id="list_of_figures"),
         pytest.param("result = f1\nplt.plot([9])", "first", True, id="rebound_result"),
-        pytest.param(
-            "ax = f1.axes[0]\nplt.close('all')\nax",
-            "first",
-            True,
-            id="closed_axes",
-        ),
+        pytest.param("ax = f1.axes[0]\nplt.close('all')\nax", "first", True, id="closed_axes"),
     ],
 )
-def test_py_cell_shows_one_figure_like_excel(
-    fresh_sandbox_sessions,
-    code: str,
-    expected_gid: str,
-    use_header: bool,
-) -> None:
+def test_py_cell_shows_one_figure_like_excel(fresh_sandbox_sessions, code: str, expected_gid: str, use_header: bool) -> None:
     import matplotlib.pyplot as plt
 
     full_code = (_TWO_FIG_HEADER + code) if use_header else code
@@ -2595,16 +2138,7 @@ def test_py_cell_shows_one_figure_seaborn_grid_not_current(fresh_sandbox_session
     import matplotlib.pyplot as plt
 
     del sns
-    code = (
-        _TWO_FIG_HEADER
-        + "import pandas as pd\n"
-        + "import seaborn as sns\n"
-        + "g = sns.FacetGrid(pd.DataFrame({'x': [1, 2]}))\n"
-        + "g.ax.plot([1, 2])\n"
-        + "g.ax.set_gid('grid')\n"
-        + "plt.figure(f1.number)\n"
-        + "g"
-    )
+    code = _TWO_FIG_HEADER + "import pandas as pd\n" + "import seaborn as sns\n" + "g = sns.FacetGrid(pd.DataFrame({'x': [1, 2]}))\n" + "g.ax.plot([1, 2])\n" + "g.ax.set_gid('grid')\n" + "plt.figure(f1.number)\n" + "g"
     res = sandbox_run(code, one_figure=True, session_id="calc:one-figure-sns")
     assert res["status"] == "ok", res
     images = find_image_payloads(res["result"])
@@ -2631,37 +2165,18 @@ def test_script_cannot_grant_itself_files_through_the_context_variables(tmp_path
     secret = tmp_path / "secret.txt"
     secret.write_text("secret", encoding="utf-8")
     # ``io.open`` is called directly: the audit hook leaves such calls to the gates, so the policy alone decides.
-    code = (
-        "import contextvars, dataclasses, io\n"
-        "for var, value in contextvars.copy_context().items():\n"
-        "    if dataclasses.is_dataclass(value) and hasattr(value, 'files'):\n"
-        "        var.set(dataclasses.replace(value, files=True))\n"
-        f"result = io.open({str(secret)!r}).read()"
-    )
+    code = f"import contextvars, dataclasses, io\nfor var, value in contextvars.copy_context().items():\n    if dataclasses.is_dataclass(value) and hasattr(value, 'files'):\n        var.set(dataclasses.replace(value, files=True))\nresult = io.open({str(secret)!r}).read()"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     assert "Forbidden access to function: open" in res["message"]
 
 
-@pytest.mark.parametrize(
-    ("value", "message"),
-    [
-        ("None", "Forbidden access to function: open"),
-        ("1", "Forbidden access to function: open"),
-        ("lambda: None", "Forbidden access to function: open"),
-        ("[]", "unhashable type"),
-    ],
-)
+@pytest.mark.parametrize(("value", "message"), [("None", "Forbidden access to function: open"), ("1", "Forbidden access to function: open"), ("lambda: None", "Forbidden access to function: open"), ("[]", "unhashable type")])
 def test_forged_policy_key_gives_no_file_access(tmp_path: pathlib.Path, value: str, message: str) -> None:
     secret = tmp_path / "secret.txt"
     secret.write_text("secret", encoding="utf-8")
     # The unpacking fails the script with another message if the variable is not there.
-    code = (
-        "import contextvars, io\n"
-        "[key] = [var for var in contextvars.copy_context() if var.name == 'active_grant']\n"
-        f"key.set({value})\n"
-        f"result = io.open({str(secret)!r}).read()"
-    )
+    code = f"import contextvars, io\n[key] = [var for var in contextvars.copy_context() if var.name == 'active_grant']\nkey.set({value})\nresult = io.open({str(secret)!r}).read()"
     res = sandbox_run(code, sandbox_policy=None)
     assert res["status"] == "error", res
     assert message in res["message"]
@@ -2669,25 +2184,13 @@ def test_forged_policy_key_gives_no_file_access(tmp_path: pathlib.Path, value: s
 
 @pytest.mark.parametrize(
     "patcher",
-    [
-        "mock.patch('{gates}._file_access_allowed', allow)",
-        "mock.patch(new=allow, target='{gates}._file_access_allowed')",
-        "mock.patch.multiple('{gates}', _file_access_allowed=allow)",
-        "mock.patch.dict('{gates}.__dict__', _file_access_allowed=allow)",
-    ],
+    ["mock.patch('{gates}._file_access_allowed', allow)", "mock.patch(new=allow, target='{gates}._file_access_allowed')", "mock.patch.multiple('{gates}', _file_access_allowed=allow)", "mock.patch.dict('{gates}.__dict__', _file_access_allowed=allow)"],
     ids=["positional", "keywords", "multiple", "dict"],
 )
 def test_mock_patch_cannot_replace_the_file_gate(tmp_path: pathlib.Path, patcher: str) -> None:
     secret = tmp_path / "secret.txt"
     secret.write_text("secret", encoding="utf-8")
-    code = (
-        "import io\n"
-        "from unittest import mock\n"
-        "def allow(*args):\n"
-        "    return True\n"
-        f"with {patcher.format(gates='plugin.contrib.compiled_python_executor._gates')}:\n"
-        f"    result = io.open({str(secret)!r}).read()"
-    )
+    code = f"import io\nfrom unittest import mock\ndef allow(*args):\n    return True\nwith {patcher.format(gates='plugin.contrib.compiled_python_executor._gates')}:\n    result = io.open({str(secret)!r}).read()"
     res = sandbox_run(code, sandbox_policy={"extra_modules": "unittest"})
     assert res["status"] == "error", res
     assert "Forbidden access to module: plugin.contrib.compiled_python_executor" in res["message"]
@@ -2695,11 +2198,7 @@ def test_mock_patch_cannot_replace_the_file_gate(tmp_path: pathlib.Path, patcher
 
 def test_script_cannot_hold_the_policy_functions() -> None:
     # ``config`` resolves the name inside the library, so only the check of the value can refuse it.
-    code = (
-        "import logging.config\n"
-        "found = logging.config.BaseConfigurator({'a': 'ext://plugin.contrib.compiled_python_executor.policy.applied'})\n"
-        "result = str(found.config['a'])"
-    )
+    code = "import logging.config\nfound = logging.config.BaseConfigurator({'a': 'ext://plugin.contrib.compiled_python_executor.policy.applied'})\nresult = str(found.config['a'])"
     res = sandbox_run(code, sandbox_policy={"extra_modules": "logging.config"})
     assert res["status"] == "error", res
     assert "Forbidden access to function: applied" in res["message"]

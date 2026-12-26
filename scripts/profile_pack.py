@@ -1,4 +1,3 @@
-
 import time
 import cProfile
 import pstats
@@ -9,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from plugin.scripting.payload_codec import host_pack_data
+
 
 def bench():
     # 100k cells
@@ -23,6 +23,7 @@ def bench():
     t1 = time.perf_counter()
     print(f"Average time: {(t1 - t0) * 100:.2f} ms")
 
+
 if __name__ == "__main__":
     # Run once to warm up
     nrows = 1000
@@ -34,5 +35,5 @@ if __name__ == "__main__":
     bench()
     profiler.disable()
 
-    stats = pstats.Stats(profiler).sort_stats('tottime')
+    stats = pstats.Stats(profiler).sort_stats("tottime")
     stats.print_stats(20)

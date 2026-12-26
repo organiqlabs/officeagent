@@ -57,13 +57,7 @@ def mock_ctx():
 
 @pytest.fixture
 def default_config():
-    return {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    return {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
 
 
 @pytest.fixture
@@ -76,11 +70,7 @@ def _fast_retry_waits():
     """Backoff must not sleep in unit tests; still assert call sites separately."""
     reset_host_pacing_for_tests()
     reset_local_unverified_hosts_for_tests()
-    with (
-        patch("plugin.framework.client.request_controls.wait_abortable", return_value=True) as controls_wait,
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as transport_wait,
-        patch("plugin.framework.client.http_transport.wait_host_gap", return_value=True),
-    ):
+    with patch("plugin.framework.client.request_controls.wait_abortable", return_value=True) as controls_wait, patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as transport_wait, patch("plugin.framework.client.http_transport.wait_host_gap", return_value=True):
         yield {"controls": controls_wait, "transport": transport_wait}
 
 
@@ -118,55 +108,33 @@ def test_headers_and_config_injection(client):
 
 def test_make_chat_request_omits_temperature_when_unset():
     """Settings default -1 means get_api_config leaves the key out; do not invent 0.5."""
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "gpt-4o"},
-        MockContext(),
-    )
-    _m, _p, body, _h = client.make_chat_request(
-        [{"role": "user", "content": "hi"}], max_tokens=50
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "gpt-4o"}, MockContext())
+    _m, _p, body, _h = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert "temperature" not in data
 
 
 def test_make_chat_request_includes_explicit_temperature(client):
-    _m, _p, body, _h = client.make_chat_request(
-        [{"role": "user", "content": "hi"}], max_tokens=50
-    )
+    _m, _p, body, _h = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert data["temperature"] == pytest.approx(0.7)
 
 
 def test_make_chat_request_sends_zero_temperature():
-    client = LlmClient(
-        {
-            "endpoint": "https://api.openai.com",
-            "api_key": "sk-test",
-            "model": "gpt-4o",
-            "temperature": 0.0,
-        },
-        MockContext(),
-    )
-    _m, _p, body, _h = client.make_chat_request(
-        [{"role": "user", "content": "hi"}], max_tokens=50
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "gpt-4o", "temperature": 0.0}, MockContext())
+    _m, _p, body, _h = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert data["temperature"] == 0.0
 
 
 def test_custom_endpoint_and_key():
-    config = {
-        "endpoint": "http://localhost:11434",
-        "api_key": "ollama",
-    }
+    config = {"endpoint": "http://localhost:11434", "api_key": "ollama"}
     client = LlmClient(config, MockContext())
     assert client.endpoint() == "http://localhost:11434"
     assert client.headers()["Authorization"] == "Bearer ollama"
 
     # Empty api_key means no Authorization header
-    config_no_key = {
-        "endpoint": "http://localhost:11434",
-    }
+    config_no_key = {"endpoint": "http://localhost:11434"}
     client_no_key = LlmClient(config_no_key, MockContext())
     assert "Authorization" not in client_no_key.headers()
     assert client_no_key.provider() == "ollama"
@@ -175,10 +143,7 @@ def test_custom_endpoint_and_key():
 def test_hosted_empty_api_key_raises_before_http():
     """Missing hosted keys must raise AuthError, not look like custom/401."""
     ctx = MockContext()
-    for endpoint, provider in (
-        ("https://api.openai.com", "openai"),
-        ("https://openrouter.ai/api", "openrouter"),
-    ):
+    for endpoint, provider in (("https://api.openai.com", "openai"), ("https://openrouter.ai/api", "openrouter")):
         for api_key in ("", "   "):
             client = LlmClient({"endpoint": endpoint, "api_key": api_key, "model": "x"}, ctx)
             with pytest.raises(AuthError) as exc_info:
@@ -209,31 +174,10 @@ def test_headers_none_api_key_matches_empty_string():
     assert err.value.code == "missing_api_key"
 
 
-@pytest.mark.parametrize(
-    "model",
-    [
-        "o3",
-        "o1-preview",
-        "o4-mini-2025-04-16",
-        "gpt-5-mini",
-        "gpt-5.1",
-        "gpt-5-codex",
-        "gpt-6",
-        "gpt-6-astra",
-        "gpt-6.1-sol",
-        "ft:gpt-6-mini:org:name:id",
-        "openai/o3",
-        "ft:gpt-5-mini:org:name:id",
-        "ft:gpt-5-mini:org/team:name:id",
-        "openai/ft:gpt-5-mini:org:name:id",
-    ],
-)
+@pytest.mark.parametrize("model", ["o3", "o1-preview", "o4-mini-2025-04-16", "gpt-5-mini", "gpt-5.1", "gpt-5-codex", "gpt-6", "gpt-6-astra", "gpt-6.1-sol", "ft:gpt-6-mini:org:name:id", "openai/o3", "ft:gpt-5-mini:org:name:id", "ft:gpt-5-mini:org/team:name:id", "openai/ft:gpt-5-mini:org:name:id"])
 def test_openai_reasoning_models_send_max_completion_tokens(model):
     """o-series and gpt-5/6 on api.openai.com reject max_tokens and non-default temperature."""
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": model, "temperature": 0.7},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": model, "temperature": 0.7}, MockContext())
     _method, _path, body, _headers = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert data["max_completion_tokens"] == 50
@@ -241,25 +185,10 @@ def test_openai_reasoning_models_send_max_completion_tokens(model):
     assert "temperature" not in data
 
 
-@pytest.mark.parametrize(
-    "model",
-    [
-        "gpt-5-chat-latest",
-        "openai/gpt-5-chat-latest",
-        "ft:gpt-5-chat-latest:org:name:id",
-        "gpt-5.1-chat-latest",
-        "gpt-5.2-chat-latest",
-        "gpt-5.3-chat-latest",
-        "gpt-6-chat-latest",
-        "openai/gpt-5.1-chat-latest",
-    ],
-)
+@pytest.mark.parametrize("model", ["gpt-5-chat-latest", "openai/gpt-5-chat-latest", "ft:gpt-5-chat-latest:org:name:id", "gpt-5.1-chat-latest", "gpt-5.2-chat-latest", "gpt-5.3-chat-latest", "gpt-6-chat-latest", "openai/gpt-5.1-chat-latest"])
 def test_gpt5_chat_latest_keeps_max_tokens_and_temperature(model):
     """ChatGPT gpt-5* snapshots accept max_tokens and temperature. startswith('gpt-5-chat') missed gpt-5.1-chat-latest."""
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": model, "temperature": 0.2},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": model, "temperature": 0.2}, MockContext())
     _method, _path, body, _headers = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert data["max_tokens"] == 50
@@ -268,10 +197,7 @@ def test_gpt5_chat_latest_keeps_max_tokens_and_temperature(model):
 
 
 def test_openai_reasoning_model_keeps_default_temperature():
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "temperature": 1.0},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "temperature": 1.0}, MockContext())
     _method, _path, body, _headers = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=50)
     data = json.loads(body.decode("utf-8"))
     assert data["max_completion_tokens"] == 50
@@ -281,16 +207,9 @@ def test_openai_reasoning_model_keeps_default_temperature():
 
 def test_non_openai_providers_keep_max_tokens_for_reasoning_names():
     """Groq, OpenRouter, and Anthropic stay on max_tokens even for an o3/gpt-5 name."""
-    cases = (
-        ("https://api.groq.com/openai/v1", "o3"),
-        ("https://openrouter.ai/api", "openai/o3"),
-        ("https://api.anthropic.com", "claude-3-5-sonnet-20241022"),
-    )
+    cases = (("https://api.groq.com/openai/v1", "o3"), ("https://openrouter.ai/api", "openai/o3"), ("https://api.anthropic.com", "claude-3-5-sonnet-20241022"))
     for endpoint, model in cases:
-        client = LlmClient(
-            {"endpoint": endpoint, "api_key": "sk-test", "model": model, "temperature": 0.4},
-            MockContext(),
-        )
+        client = LlmClient({"endpoint": endpoint, "api_key": "sk-test", "model": model, "temperature": 0.4}, MockContext())
         _method, _path, body, _headers = client.make_chat_request([{"role": "user", "content": "hi"}], max_tokens=40)
         data = json.loads(body.decode("utf-8"))
         assert data["max_tokens"] == 40
@@ -303,18 +222,12 @@ def test_persistent_connections(client):
     # read timeout; the test must expect that connect budget, not Settings (60).
     from plugin.framework.constants import LLM_CONNECT_TIMEOUT_SEC
 
-    with (
-        patch("http.client.HTTPSConnection") as mock_https,
-        patch("http.client.HTTPConnection") as mock_http,
-        patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_ssl,
-    ):
+    with patch("http.client.HTTPSConnection") as mock_https, patch("http.client.HTTPConnection") as mock_http, patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_ssl:
         conn1 = client._transport.get_connection()
         conn2 = client._transport.get_connection()
 
         assert conn1 is conn2
-        mock_https.assert_called_once_with(
-            "api.openai.com", 443, context=mock_ssl.return_value, timeout=LLM_CONNECT_TIMEOUT_SEC
-        )
+        mock_https.assert_called_once_with("api.openai.com", 443, context=mock_ssl.return_value, timeout=LLM_CONNECT_TIMEOUT_SEC)
 
         client.close_connection()
         conn1.close.assert_called_once()
@@ -349,12 +262,7 @@ def test_stream_request_with_tools_text_and_tool(client):
         def append_callback(text):
             append_callback_args.append(text)
 
-        result = client.stream_request_with_tools(
-            messages=messages,
-            max_tokens=100,
-            tools=tools,
-            append_callback=append_callback,
-        )
+        result = client.stream_request_with_tools(messages=messages, max_tokens=100, tools=tools, append_callback=append_callback)
 
         assert append_callback_args == ["Let me compute ", "that."]
         assert result["role"] == "assistant"
@@ -375,11 +283,7 @@ def test_stream_tool_call_delta_log_omits_password_fragments(client, caplog):
         b"data: [DONE]\n\n",
     ]
     with caplog.at_level(logging.DEBUG), _mock_https(create_mock_http_response(sse_lines=mock_responses)):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "set pw"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "section_set_password"}}],
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "set pw"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "section_set_password"}}])
 
     assert result["tool_calls"][0]["function"]["arguments"] == '{"name":"S","password":"s3cret99"}'
     assert "s3cr" not in caplog.text
@@ -401,11 +305,7 @@ def test_stream_delta_normalized_once(client, monkeypatch):
 
     monkeypatch.setattr(llm_mod, "normalize_delta", counting)
 
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": null, "content": "ok"}}]}\n\n',
-        b'data: {"choices": [{"finish_reason": "stop", "delta": {}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"choices": [{"delta": {"role": null, "content": "ok"}}]}\n\n', b'data: {"choices": [{"finish_reason": "stop", "delta": {}}]}\n\n', b"data: [DONE]\n\n"]
 
     with _mock_https(create_mock_http_response(sse_lines=mock_responses)):
         result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100)
@@ -428,11 +328,7 @@ def test_stream_request_with_tools_coalesces_split_tool_call(client):
     ]
 
     with _mock_https(create_mock_http_response(sse_lines=mock_responses)):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Look it up"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "lookup"}}],
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Look it up"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "lookup"}}])
 
     assert result["tool_calls"] is not None
     assert len(result["tool_calls"]) == 1
@@ -453,12 +349,7 @@ def test_stream_request_with_tools_preserves_reasoning_replay(client):
     ]
 
     with _mock_https(create_mock_http_response(sse_lines=mock_responses)):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Weather?"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "get_weather"}}],
-            append_callback=lambda t: None,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}], append_callback=lambda t: None)
 
         assert result["reasoning_content"] == "Let me check the weather."
         assert result["tool_calls"][0]["function"]["name"] == "get_weather"
@@ -475,12 +366,7 @@ def test_stream_request_with_tools_reasoning_replay_single_block(client):
     ]
 
     with _mock_https(create_mock_http_response(sse_lines=mock_responses)):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Think?"}],
-            max_tokens=100,
-            tools=None,
-            append_callback=lambda t: None,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Think?"}], max_tokens=100, tools=None, append_callback=lambda t: None)
 
         assert result["content"] == "Done."
         assert "reasoning" not in result
@@ -490,59 +376,33 @@ def test_stream_request_with_tools_reasoning_replay_single_block(client):
 
 
 def test_stream_request_with_tools_http_error(client):
-    err_resp = create_mock_http_response(
-        401,
-        json_data={"error": {"message": "Invalid API key"}},
-        reason="Unauthorized",
-    )
+    err_resp = create_mock_http_response(401, json_data={"error": {"message": "Invalid API key"}}, reason="Unauthorized")
     with _mock_https(err_resp):
-        with pytest.raises(
-            Exception, match="HTTP Error 401 from AI Provider: Unauthorized. Invalid API key"
-        ):
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}], max_tokens=100
-            )
+        with pytest.raises(Exception, match="HTTP Error 401 from AI Provider: Unauthorized. Invalid API key"):
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
 
 
 def test_stream_request_with_tools_connection_error(client):
     with _mock_https(socket.timeout("timed out"), reuse=True):
         with pytest.raises(Exception, match="Request Timed Out"):
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}], max_tokens=100
-            )
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
 
 
 def test_stream_request_with_tools_fallback_parser(client):
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": "assistant", "content": "I will get the weather."}}]}\n\n',
-        b'data: {"choices": [{"delta": {"content": "<tool_call>{\\"name\\": \\"get_weather\\"}</tool_call>"}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"choices": [{"delta": {"role": "assistant", "content": "I will get the weather."}}]}\n\n', b'data: {"choices": [{"delta": {"content": "<tool_call>{\\"name\\": \\"get_weather\\"}</tool_call>"}}]}\n\n', b"data: [DONE]\n\n"]
 
-    with (
-        _mock_https(create_mock_http_response(sse_lines=mock_responses)),
-        patch(
-            "plugin.contrib.tool_call_parsers.get_parser_for_model"
-        ) as mock_get_parser,
-    ):
-
+    with _mock_https(create_mock_http_response(sse_lines=mock_responses)), patch("plugin.contrib.tool_call_parsers.get_parser_for_model") as mock_get_parser:
         # Mock the tool call parser
         mock_parser = MagicMock()
         # Return stripped content and mocked tool calls
-        parsed_tool_calls = [
-            {"type": "function", "function": {"name": "get_weather", "arguments": "{}"}}
-        ]
+        parsed_tool_calls = [{"type": "function", "function": {"name": "get_weather", "arguments": "{}"}}]
         mock_parser.parse.return_value = ("I will get the weather.", parsed_tool_calls)
         mock_get_parser.return_value = mock_parser
 
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "weather in NYC"}], max_tokens=100
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "weather in NYC"}], max_tokens=100)
 
         # Ensure the parser was invoked with the full concatenated string
-        mock_parser.parse.assert_called_once_with(
-            'I will get the weather.<tool_call>{"name": "get_weather"}</tool_call>'
-        )
+        mock_parser.parse.assert_called_once_with('I will get the weather.<tool_call>{"name": "get_weather"}</tool_call>')
 
         # Ensure the fallback output correctly sets tool_calls and updates the finish reason
         assert result["content"] == "I will get the weather."
@@ -559,13 +419,8 @@ def test_make_chat_request_system_content_can_be_list():
     ctx = MockContext()
     client = LlmClient({"endpoint": "http://test", "model": "test-model"}, ctx)
 
-    structured_system_content = [
-        {"type": "text", "text": "Existing structured system content"}
-    ]
-    messages = [
-        {"role": "system", "content": structured_system_content},
-        {"role": "user", "content": "Hi"},
-    ]
+    structured_system_content = [{"type": "text", "text": "Existing structured system content"}]
+    messages = [{"role": "system", "content": structured_system_content}, {"role": "user", "content": "Hi"}]
 
     method, path, body, headers = client.make_chat_request(messages, max_tokens=50)
 
@@ -581,17 +436,14 @@ def test_make_chat_request_system_content_can_be_list():
 
 def test_stream_request_with_tools_tls_retry():
     import ssl
+
     ctx = MockContext()
     # Using a local HTTPS endpoint triggers the verified/unverified retry logic
     client = LlmClient({"endpoint": "https://localhost:11434"}, ctx)
 
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": "assistant", "content": "Success"}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"choices": [{"delta": {"role": "assistant", "content": "Success"}}]}\n\n', b"data: [DONE]\n\n"]
 
-    with patch("http.client.HTTPSConnection") as mock_https, \
-         patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
+    with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
         mock_unverified_ssl.return_value = "unverified_context"
 
         # We need two connection objects: one for the first try, one for the retry
@@ -610,10 +462,7 @@ def test_stream_request_with_tools_tls_retry():
 
         messages = [{"role": "user", "content": "Hello"}]
 
-        result = client.stream_request_with_tools(
-            messages=messages,
-            max_tokens=100
-        )
+        result = client.stream_request_with_tools(messages=messages, max_tokens=100)
 
         assert mock_https.call_count == 2
 
@@ -631,13 +480,8 @@ def test_stream_tls_retry_does_not_backoff(_fast_retry_waits):
 
     ctx = MockContext()
     client = LlmClient({"endpoint": "https://localhost:11434"}, ctx)
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": "assistant", "content": "Success"}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
-    with patch("http.client.HTTPSConnection") as mock_https, patch(
-        "plugin.framework.client.http_transport.get_unverified_ssl_context"
-    ) as mock_unverified_ssl:
+    mock_responses = [b'data: {"choices": [{"delta": {"role": "assistant", "content": "Success"}}]}\n\n', b"data: [DONE]\n\n"]
+    with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
         mock_unverified_ssl.return_value = "unverified_context"
         mock_conn1 = MagicMock()
         mock_conn2 = MagicMock()
@@ -648,11 +492,7 @@ def test_stream_tls_retry_does_not_backoff(_fast_retry_waits):
         mock_response.__iter__.return_value = iter(mock_responses)
         mock_conn2.getresponse.return_value = mock_response
         statuses: list[str] = []
-        client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hello"}],
-            max_tokens=100,
-            status_callback=statuses.append,
-        )
+        client.stream_request_with_tools(messages=[{"role": "user", "content": "Hello"}], max_tokens=100, status_callback=statuses.append)
     _fast_retry_waits["transport"].assert_not_called()
     assert statuses == []
 
@@ -666,17 +506,9 @@ def test_stream_connection_error_after_content_does_not_retry():
         yield '{"choices": [{"delta": {"content": "Hello"}}]}'
         raise ConnectionResetError("reset after tokens")
 
-    with (
-        _mock_https(create_mock_http_response()) as (mock_https, _conns),
-        patch("plugin.framework.client.llm_client.iterate_sse", side_effect=iterate_then_drop),
-        patch("plugin.framework.client.http_transport.get_verified_ssl_context"),
-    ):
+    with _mock_https(create_mock_http_response()) as (mock_https, _conns), patch("plugin.framework.client.llm_client.iterate_sse", side_effect=iterate_then_drop), patch("plugin.framework.client.http_transport.get_verified_ssl_context"):
         with pytest.raises(NetworkError) as err:
-            client.stream_chat_response(
-                [{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                append_callback=chunks.append,
-            )
+            client.stream_chat_response([{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=chunks.append)
 
     assert err.value.code == "CONNECTION_LOST"
     assert chunks == ["Hello"]
@@ -685,22 +517,12 @@ def test_stream_connection_error_after_content_does_not_retry():
 
 def test_request_with_tools_sync_tls_retry():
     import ssl
+
     ctx = MockContext()
     client = LlmClient({"endpoint": "https://localhost:11434", "model": "gpt-4"}, ctx)
-    ok_json = json.dumps(
-        {
-            "choices": [
-                {
-                    "message": {"role": "assistant", "content": "Success"},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {},
-        }
-    ).encode("utf-8")
+    ok_json = json.dumps({"choices": [{"message": {"role": "assistant", "content": "Success"}, "finish_reason": "stop"}], "usage": {}}).encode("utf-8")
 
-    with patch("http.client.HTTPSConnection") as mock_https, \
-         patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
+    with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
         mock_unverified_ssl.return_value = "unverified_context"
         mock_conn1 = MagicMock()
         mock_conn2 = MagicMock()
@@ -736,17 +558,14 @@ def test_stream_request_with_tools_malformed_tool_arguments():
         messages = [{"role": "user", "content": "What is the weather?"}]
         tools = [{"type": "function", "function": {"name": "get_weather"}}]
 
-        result = client.stream_request_with_tools(
-            messages=messages,
-            max_tokens=100,
-            tools=tools,
-        )
+        result = client.stream_request_with_tools(messages=messages, max_tokens=100, tools=tools)
 
         assert len(result["tool_calls"]) == 1
         # It shouldn't crash trying to parse it as JSON, it should just emit
         # the literal concatenated string so downstream layers handle it.
         assert result["tool_calls"][0]["function"]["arguments"] == '{"location": "NY'
         assert result["finish_reason"] == "tool_calls"
+
 
 def test_make_chat_request_mixed_structured_blocks():
     """
@@ -756,14 +575,9 @@ def test_make_chat_request_mixed_structured_blocks():
     ctx = MockContext()
     client = LlmClient({"endpoint": "http://test", "model": "test-model"}, ctx)
 
-    mixed_user_content = [
-        {"type": "text", "text": "What is this?"},
-        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,12345"}}
-    ]
+    mixed_user_content = [{"type": "text", "text": "What is this?"}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,12345"}}]
 
-    messages = [
-        {"role": "user", "content": mixed_user_content}
-    ]
+    messages = [{"role": "user", "content": mixed_user_content}]
 
     method, path, body, headers = client.make_chat_request(messages, max_tokens=100)
 
@@ -798,21 +612,14 @@ def test_make_chat_request_skips_dev_build_prefix_when_disabled():
     client = LlmClient({"endpoint": "http://test", "model": "test-model"}, ctx)
     messages = [{"role": "system", "content": "task-only prompt"}, {"role": "user", "content": "x"}]
     with patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=True):
-        _m, _p, body, _h = client.make_chat_request(
-            messages,
-            max_tokens=50,
-            prepend_dev_build_system_prefix=False,
-        )
+        _m, _p, body, _h = client.make_chat_request(messages, max_tokens=50, prepend_dev_build_system_prefix=False)
     data = json.loads(body.decode("utf-8"))
     prefix_first_line = LLM_DEV_BUILD_SYSTEM_PREFIX.split("\n", 1)[0]
     for m in data["messages"]:
         c = m.get("content")
         if isinstance(c, str):
             assert not c.startswith(prefix_first_line), c[:120]
-    assert any(
-        isinstance(m.get("content"), str) and "task-only prompt" in m["content"]
-        for m in data["messages"]
-    )
+    assert any(isinstance(m.get("content"), str) and "task-only prompt" in m["content"] for m in data["messages"])
 
 
 def test_make_chat_request_does_not_duplicate_dev_prefix_on_repeated_calls():
@@ -836,18 +643,7 @@ def test_make_chat_request_does_not_duplicate_dev_prefix_on_repeated_calls():
 
 def test_request_with_tools_strips_leaked_control_tokens_in_sync_response(client):
     """End-to-end: content from OpenAI-style JSON is sanitized before return."""
-    payload = {
-        "choices": [
-            {
-                "message": {
-                    "role": "assistant",
-                    "content": '<|channel|>x<|message|>{"name": "n", "arguments": {}}',
-                },
-                "finish_reason": "stop",
-            }
-        ],
-        "usage": {},
-    }
+    payload = {"choices": [{"message": {"role": "assistant", "content": '<|channel|>x<|message|>{"name": "n", "arguments": {}}'}, "finish_reason": "stop"}], "usage": {}}
     with patch.object(client._transport, "send") as mock_send:
         mock_resp = MagicMock()
         mock_resp.status = 200
@@ -861,27 +657,13 @@ def test_request_with_tools_strips_leaked_control_tokens_in_sync_response(client
 
 def test_request_with_tools_sync_paces_consecutive_requests(client):
     """Second sync call sleeps ~50ms when monotonic time has not advanced (burst guard)."""
-    ok_json = json.dumps(
-        {
-            "choices": [
-                {
-                    "message": {"role": "assistant", "content": "a"},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {},
-        }
-    ).encode("utf-8")
+    ok_json = json.dumps({"choices": [{"message": {"role": "assistant", "content": "a"}, "finish_reason": "stop"}], "usage": {}}).encode("utf-8")
     sleeps: list[float] = []
 
     def track_sleep(dt: float) -> None:
         sleeps.append(dt)
 
-    with (
-        _mock_https(create_mock_http_response(json_data=json.loads(ok_json)), reuse=True),
-        patch("time.sleep", side_effect=track_sleep),
-        patch("time.monotonic", return_value=1000.0),
-    ):
+    with _mock_https(create_mock_http_response(json_data=json.loads(ok_json)), reuse=True), patch("time.sleep", side_effect=track_sleep), patch("time.monotonic", return_value=1000.0):
         client.request_with_tools([{"role": "user", "content": "x"}], max_tokens=10)
         client.request_with_tools([{"role": "user", "content": "y"}], max_tokens=10)
 
@@ -891,20 +673,13 @@ def test_request_with_tools_sync_paces_consecutive_requests(client):
 
 def test_stream_request_with_tools_paces_consecutive_requests(client):
     """Streaming sends use the same burst guard as sync sends."""
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": "assistant", "content": "a"}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"choices": [{"delta": {"role": "assistant", "content": "a"}}]}\n\n', b"data: [DONE]\n\n"]
     sleeps: list[float] = []
 
     def track_sleep(dt: float) -> None:
         sleeps.append(dt)
 
-    with (
-        patch("http.client.HTTPSConnection") as mock_https,
-        patch("time.sleep", side_effect=track_sleep),
-        patch("time.monotonic", return_value=1000.0),
-    ):
+    with patch("http.client.HTTPSConnection") as mock_https, patch("time.sleep", side_effect=track_sleep), patch("time.monotonic", return_value=1000.0):
         mock_conn = MagicMock()
         mock_https.return_value = mock_conn
         mock_resp1 = MagicMock()
@@ -925,11 +700,7 @@ def test_stream_request_with_tools_paces_consecutive_requests(client):
 def test_stream_request_with_tools_stop_checker_suppresses_connection_retry(client):
     """Stop already true before connect: do not open a socket (B13)."""
     with _mock_https(socket.timeout("timed out")) as (mock_https, _conns):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=cancelled_scope(),
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=cancelled_scope())
 
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 0
@@ -940,11 +711,7 @@ def test_stop_before_connect_does_not_send(client):
     with patch("http.client.HTTPSConnection") as mock_https:
         mock_https.return_value = MagicMock()
         client.stop()
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=cancelled_scope(),
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=cancelled_scope())
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 0
     assert client.stopped() is True
@@ -952,32 +719,20 @@ def test_stop_before_connect_does_not_send(client):
 
 def test_reused_client_sends_after_stop_when_checker_clear(client):
     """Panel reuses LlmClient; UI clears the latch at the start of the next send."""
-    mock_responses = [
-        b'data: {"choices": [{"delta": {"role": "assistant", "content": "ok"}}]}\n\n',
-        b'data: {"choices": [{"finish_reason": "stop", "delta": {}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"choices": [{"delta": {"role": "assistant", "content": "ok"}}]}\n\n', b'data: {"choices": [{"finish_reason": "stop", "delta": {}}]}\n\n', b"data: [DONE]\n\n"]
     with _mock_https(create_mock_http_response(sse_lines=mock_responses)) as (mock_https, _conns):
         client.stop()
         assert client.stopped() is True
         client.clear_stop()
 
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=None,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=None)
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 1
     assert client.stopped() is False
 
 
 def test_make_chat_request_coalesces_system_messages(client):
-    messages = [
-        {"role": "system", "content": "Base instructions."},
-        {"role": "system", "content": "Document context."},
-        {"role": "user", "content": "Hello."}
-    ]
+    messages = [{"role": "system", "content": "Base instructions."}, {"role": "system", "content": "Document context."}, {"role": "user", "content": "Hello."}]
 
     # Run the request builder for Anthropic to see how the system message is serialized
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
@@ -1032,10 +787,7 @@ def _posted_json(mock_req):
 
 
 def test_grok_shim(client):
-    with (
-        patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth,
-        patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync
-    ):
+    with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth, patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync:
         mock_auth.return_value = {"provider": "xai"}
         mock_sync.return_value = {"data": []}
 
@@ -1077,18 +829,12 @@ def test_grok_shim(client):
         assert body["aspect_ratio"] == "1:1"
         assert body["resolution"] == "1k"
         assert "quality" not in body
-        assert body["image"] == {
-            "url": "data:image/png;base64,abc123",
-            "type": "image_url",
-        }
+        assert body["image"] == {"url": "data:image/png;base64,abc123", "type": "image_url"}
         assert body["response_format"] == "b64_json"
 
 
 def test_ollama_shim_image(client):
-    with (
-        patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth,
-        patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync
-    ):
+    with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth, patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync:
         mock_auth.return_value = {"provider": "ollama"}
         mock_sync.return_value = {"images": ["abc"]}
 
@@ -1144,10 +890,7 @@ def test_image_completion_stop_during_backoff(client):
         scope.cancel()
         return False
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_wait),
-        patch("http.client.HTTPSConnection") as mock_https,
-    ):
+    with patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_wait), patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy)
         with pytest.raises(NetworkError) as err:
             client.image_completion("Draw a cat", cancel=scope, status_callback=statuses.append)
@@ -1166,17 +909,9 @@ def test_sync_request_with_tools_stop_during_backoff_returns_stop_dict(client):
         scope.cancel()
         return False
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_wait),
-        patch("http.client.HTTPSConnection") as mock_https,
-    ):
+    with patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_wait), patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy)
-        result = client.request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            stream=False,
-            cancel=scope,
-        )
+        result = client.request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, stream=False, cancel=scope)
     assert result["finish_reason"] == "stop"
     assert result["content"] == ""
     assert mock_https.call_count == 1
@@ -1186,9 +921,7 @@ def test_sync_json_body_already_read_is_not_reposted(client):
     """A connection error after read() returned must not send the POST again."""
     ok = MagicMock()
     ok.status = 200
-    ok.read.return_value = json.dumps(
-        {"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {}}
-    ).encode("utf-8")
+    ok.read.return_value = json.dumps({"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {}}).encode("utf-8")
 
     def _getheader(name, default=None):
         raise ConnectionResetError("reset after body")
@@ -1197,21 +930,14 @@ def test_sync_json_body_already_read_is_not_reposted(client):
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, ok)
         with pytest.raises(NetworkError) as err:
-            client.request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                stream=False,
-            )
+            client.request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, stream=False)
     assert err.value.code == "CONNECTION_LOST"
     assert mock_https.call_count == 1
 
 
 def test_openrouter_shim_image(client):
     client.config["endpoint"] = "https://openrouter.ai/api"
-    with (
-        patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth,
-        patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync
-    ):
+    with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth, patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync:
         mock_auth.return_value = {"provider": "openrouter"}
         mock_sync.return_value = {"data": [{"b64_json": "xyz"}]}
 
@@ -1242,19 +968,11 @@ def test_openrouter_shim_image_flux_klein_png_aspect_not_size(client):
     does not 400 a mismatched pair. Gemini ignores size and needs those hints.
     """
     client.config["endpoint"] = "https://openrouter.ai/api"
-    with (
-        patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth,
-        patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync
-    ):
+    with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth, patch("plugin.framework.client.llm_client.LlmClient._request_json") as mock_sync:
         mock_auth.return_value = {"provider": "openrouter"}
         mock_sync.return_value = {"data": [{"b64_json": "xyz"}]}
 
-        client.image_completion(
-            "Draw a galaxy",
-            model="black-forest-labs/flux.2-klein-4b",
-            width=1024,
-            height=576,
-        )
+        client.image_completion("Draw a galaxy", model="black-forest-labs/flux.2-klein-4b", width=1024, height=576)
 
         _path, body = _posted_json(mock_sync)
         assert body["model"] == "black-forest-labs/flux.2-klein-4b"
@@ -1264,13 +982,7 @@ def test_openrouter_shim_image_flux_klein_png_aspect_not_size(client):
         assert body["output_format"] == "png"
         assert "webp" not in json.dumps(body)
 
-        client.image_completion(
-            "Make it dusk",
-            model="black-forest-labs/flux.2-klein-4b",
-            width=1024,
-            height=1024,
-            source_image="abc123",
-        )
+        client.image_completion("Make it dusk", model="black-forest-labs/flux.2-klein-4b", width=1024, height=1024, source_image="abc123")
 
         _path, body = _posted_json(mock_sync)
         assert body["output_format"] == "png"
@@ -1278,9 +990,7 @@ def test_openrouter_shim_image_flux_klein_png_aspect_not_size(client):
         assert body["resolution"] == "1K"
         assert "size" not in body
         assert "image_url" not in body
-        assert body["input_references"] == [
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc123"}}
-        ]
+        assert body["input_references"] == [{"type": "image_url", "image_url": {"url": "data:image/png;base64,abc123"}}]
 
 
 def test_anthropic_shim(client):
@@ -1292,10 +1002,7 @@ def test_anthropic_shim(client):
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "anthropic"}
 
-        messages = [
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user", "content": "Hello!"}
-        ]
+        messages = [{"role": "system", "content": "You are a helpful assistant."}, {"role": "user", "content": "Hello!"}]
 
         method, path, body, headers = client.make_chat_request(messages, max_tokens=100)
 
@@ -1326,16 +1033,8 @@ def test_anthropic_joins_system_messages_and_maps_reasoning_effort(client):
     client.config["endpoint"] = "https://api.anthropic.com"
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "anthropic"}
-        messages = [
-            {"role": "system", "content": "Date line."},
-            {"role": "user", "content": "hi"},
-            {"role": "system", "content": "Extra instructions."},
-        ]
-        method, path, body, _headers = client.make_chat_request(
-            messages,
-            max_tokens=50,
-            chat_extra={"reasoning": {"effort": "minimal"}},
-        )
+        messages = [{"role": "system", "content": "Date line."}, {"role": "user", "content": "hi"}, {"role": "system", "content": "Extra instructions."}]
+        method, path, body, _headers = client.make_chat_request(messages, max_tokens=50, chat_extra={"reasoning": {"effort": "minimal"}})
         assert method == "POST"
         assert "/v1/messages" in path
         data = json.loads(body)
@@ -1348,26 +1047,8 @@ def test_anthropic_joins_system_messages_and_maps_reasoning_effort(client):
 
 def test_tool_call_schema_checked_before_openai_and_anthropic_shims(client):
     """Empty properties {} drops hallucinated kwargs before either shim builds the body."""
-    tools = [{
-        "type": "function",
-        "function": {
-            "name": "sheet_list",
-            "description": "List sheets",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    }]
-    messages = [
-        {"role": "user", "content": "list"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{
-                "id": "c1",
-                "type": "function",
-                "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'},
-            }],
-        },
-    ]
+    tools = [{"type": "function", "function": {"name": "sheet_list", "description": "List sheets", "parameters": {"type": "object", "properties": {}}}}]
+    messages = [{"role": "user", "content": "list"}, {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "sheet_list", "arguments": '{"hallucinated": "yes"}'}}]}]
     for provider in ("openai", "anthropic"):
         with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
             mock_auth.return_value = {"provider": provider}
@@ -1385,34 +1066,16 @@ def test_tool_call_schema_checked_before_openai_and_anthropic_shims(client):
 
 def test_anthropic_accepts_openai_shaped_tools(client):
     client.config["model"] = "claude-3-5-sonnet-20241022"
-    tools = [{
-        "type": "function",
-        "function": {
-            "name": "write_cells",
-            "description": "Write cells",
-            "parameters": {"type": "object", "properties": {"range": {"type": "array"}}},
-        },
-    }]
+    tools = [{"type": "function", "function": {"name": "write_cells", "description": "Write cells", "parameters": {"type": "object", "properties": {"range": {"type": "array"}}}}}]
     messages = [
-        {"role": "user", "content": [
-            {"type": "text", "text": "Hi"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64,aaaa"}},
-            {"type": "image_url", "image_url": {"url": "data:not-a-data-url"}},
-        ]},
-        {"role": "assistant", "tool_calls": [{
-            "id": "t1",
-            "function": {"name": "write_cells", "arguments": "{}"},
-        }]},
+        {"role": "user", "content": [{"type": "text", "text": "Hi"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,aaaa"}}, {"type": "image_url", "image_url": {"url": "data:not-a-data-url"}}]},
+        {"role": "assistant", "tool_calls": [{"id": "t1", "function": {"name": "write_cells", "arguments": "{}"}}]},
     ]
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "anthropic"}
         _method, _path, body, _headers = client.make_chat_request(messages, max_tokens=20, tools=tools)
     data = json.loads(body)
-    assert data["tools"] == [{
-        "name": "write_cells",
-        "description": "Write cells",
-        "input_schema": {"type": "object", "properties": {"range": {"type": "array"}}},
-    }]
+    assert data["tools"] == [{"name": "write_cells", "description": "Write cells", "input_schema": {"type": "object", "properties": {"range": {"type": "array"}}}}]
     user = data["messages"][0]
     assert user["content"][1]["source"]["media_type"] == "image/png"
     assert user["content"][1]["source"]["data"] == "aaaa"
@@ -1427,10 +1090,7 @@ def test_anthropic_merges_parallel_tool_results(client):
     client.config["model"] = "claude-3-5-sonnet-20241022"
     messages = [
         {"role": "user", "content": "Do both"},
-        {"role": "assistant", "tool_calls": [
-            {"id": "t1", "function": {"name": "write_cells", "arguments": "{}"}},
-            {"id": "t2", "function": {"name": "read_cells", "arguments": "{}"}},
-        ]},
+        {"role": "assistant", "tool_calls": [{"id": "t1", "function": {"name": "write_cells", "arguments": "{}"}}, {"id": "t2", "function": {"name": "read_cells", "arguments": "{}"}}]},
         {"role": "tool", "tool_call_id": "t1", "content": "wrote"},
         {"role": "tool", "tool_call_id": "t2", "content": "read"},
     ]
@@ -1438,9 +1098,7 @@ def test_anthropic_merges_parallel_tool_results(client):
         mock_auth.return_value = {"provider": "anthropic"}
         _method, _path, body, _headers = client.make_chat_request(messages, max_tokens=20)
     data = json.loads(body)
-    results = [m for m in data["messages"] if any(
-        isinstance(part, dict) and part.get("type") == "tool_result" for part in (m.get("content") or [])
-    )]
+    results = [m for m in data["messages"] if any(isinstance(part, dict) and part.get("type") == "tool_result" for part in (m.get("content") or []))]
     assert len(results) == 1
     assert results[0]["role"] == "user"
     assert [part["tool_use_id"] for part in results[0]["content"]] == ["t1", "t2"]
@@ -1448,10 +1106,7 @@ def test_anthropic_merges_parallel_tool_results(client):
 
 def test_anthropic_does_not_merge_tool_result_into_user_text(client):
     client.config["model"] = "claude-3-5-sonnet-20241022"
-    messages = [
-        {"role": "user", "content": "Hello"},
-        {"role": "tool", "tool_call_id": "t1", "content": "wrote"},
-    ]
+    messages = [{"role": "user", "content": "Hello"}, {"role": "tool", "tool_call_id": "t1", "content": "wrote"}]
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "anthropic"}
         _method, _path, body, _headers = client.make_chat_request(messages, max_tokens=20)
@@ -1466,7 +1121,7 @@ def test_anthropic_stream_tool_use_accumulates(client):
 
     events = [
         {"type": "content_block_start", "index": 1, "content_block": {"type": "tool_use", "id": "t1", "name": "do_work", "input": {}}},
-        {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": "{\"x\":"}},
+        {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": '{"x":'}},
         {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": "1}"}},
         {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hi"}},
         {"type": "message_delta", "delta": {"stop_reason": "tool_use"}},
@@ -1490,7 +1145,7 @@ def test_anthropic_stream_tool_use_accumulates(client):
     calls = snapshot["tool_calls"]
     assert calls[0]["index"] == 0
     assert calls[0]["function"]["name"] == "do_work"
-    assert calls[0]["function"]["arguments"] == "{\"x\":1}"
+    assert calls[0]["function"]["arguments"] == '{"x":1}'
 
 
 def test_anthropic_message_stop_does_not_clobber_max_tokens(client):
@@ -1499,19 +1154,14 @@ def test_anthropic_message_stop_does_not_clobber_max_tokens(client):
         mock_auth.return_value = {"provider": "anthropic"}
         shim = client._get_shim()
     finish = None
-    for event in (
-        {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}},
-        {"type": "message_stop"},
-    ):
+    for event in ({"type": "message_delta", "delta": {"stop_reason": "max_tokens"}}, {"type": "message_stop"}):
         _content, finish_reason, _thinking, _delta = shim.parse_response_chunk(event)
         if finish_reason:
             finish = finish_reason
     assert finish == "length"
     _content, alone, _thinking, _delta = shim.parse_response_chunk({"type": "message_stop"})
     assert alone is None
-    content, sync_reason, _thinking, _delta = shim.parse_response_chunk(
-        {"type": "message", "content": [{"type": "text", "text": "hi"}], "stop_reason": "end_turn"}
-    )
+    content, sync_reason, _thinking, _delta = shim.parse_response_chunk({"type": "message", "content": [{"type": "text", "text": "hi"}], "stop_reason": "end_turn"})
     assert content == "hi"
     assert sync_reason == "stop"
 
@@ -1520,11 +1170,7 @@ def test_anthropic_message_delta_ignores_non_dict_delta(client):
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "anthropic"}
         shim = client._get_shim()
-    for event in (
-        {"type": "message_delta", "delta": None},
-        {"type": "message_delta"},
-        {"type": "message_delta", "delta": "stop"},
-    ):
+    for event in ({"type": "message_delta", "delta": None}, {"type": "message_delta"}, {"type": "message_delta", "delta": "stop"}):
         _content, finish_reason, _thinking, _delta = shim.parse_response_chunk(event)
         assert finish_reason is None
 
@@ -1552,10 +1198,7 @@ def test_anthropic_stream_loop_keeps_tool_events(client):
         mock_response = MagicMock()
         mock_response.status = 200
         mock_conn.getresponse.return_value = mock_response
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10)
     assert "Hi" in result["content"]
     assert result["tool_calls"][0]["function"]["name"] == "do_work"
     assert result["finish_reason"] == "tool_calls"
@@ -1585,10 +1228,7 @@ def test_anthropic_stream_usage_replaces_cumulative_output_tokens(client):
         mock_response = MagicMock()
         mock_response.status = 200
         mock_conn.getresponse.return_value = mock_response
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10)
     usage = result["usage"]
     assert usage["input_tokens"] == 25
     assert usage["prompt_tokens"] == 25
@@ -1617,29 +1257,11 @@ def test_cache_read_count_helper():
 def test_anthropic_response_cache_facts():
     from plugin.framework.client.shim_helpers import anthropic_response_cache_facts
 
-    chunk_miss = {
-        "type": "message_start",
-        "message": {
-            "id": "msg_01",
-            "diagnostics": {"cache_miss_reason": {"type": "system_changed", "cache_missed_input_tokens": 10}},
-        },
-    }
-    assert anthropic_response_cache_facts(chunk_miss) == (
-        "msg_01",
-        {"cache_miss_reason": {"type": "system_changed", "cache_missed_input_tokens": 10}},
-    )
+    chunk_miss = {"type": "message_start", "message": {"id": "msg_01", "diagnostics": {"cache_miss_reason": {"type": "system_changed", "cache_missed_input_tokens": 10}}}}
+    assert anthropic_response_cache_facts(chunk_miss) == ("msg_01", {"cache_miss_reason": {"type": "system_changed", "cache_missed_input_tokens": 10}})
 
-    chunk_null_reason = {
-        "type": "message_start",
-        "message": {
-            "id": "msg_02",
-            "diagnostics": {"cache_miss_reason": None},
-        },
-    }
-    assert anthropic_response_cache_facts(chunk_null_reason) == (
-        "msg_02",
-        {"cache_miss_reason": None},
-    )
+    chunk_null_reason = {"type": "message_start", "message": {"id": "msg_02", "diagnostics": {"cache_miss_reason": None}}}
+    assert anthropic_response_cache_facts(chunk_null_reason) == ("msg_02", {"cache_miss_reason": None})
 
     assert anthropic_response_cache_facts({"type": "content_block_delta", "delta": {"text": "hi"}}) is None
     assert anthropic_response_cache_facts({"id": "chatcmpl-123", "object": "chat.completion.chunk"}) is None
@@ -1682,11 +1304,7 @@ def test_anthropic_cache_diagnostics_stream_wiring(client):
         mock_response.status = 200
         mock_conn.getresponse.return_value = mock_response
 
-        client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            cache_session_id="sess-1",
-        )
+        client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, cache_session_id="sess-1")
 
     # First request sent previous_message_id: null
     assert len(sent_requests) == 1
@@ -1698,19 +1316,12 @@ def test_anthropic_cache_diagnostics_stream_wiring(client):
 
     # A second request with sess-1 sends previous_message_id: msg_turn1
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth", return_value={"provider": "anthropic"}):
-        _m, _p, body2, _h = client.make_chat_request(
-            [{"role": "user", "content": "Hi again"}], max_tokens=10, cache_session_id="sess-1"
-        )
+        _m, _p, body2, _h = client.make_chat_request([{"role": "user", "content": "Hi again"}], max_tokens=10, cache_session_id="sess-1")
     data2 = json.loads(body2)
     assert data2["diagnostics"]["previous_message_id"] == "msg_turn1"
 
     # Follow-up stream_request_with_tools without cache_session_id does not replace sess-1's id
-    payloads2 = [
-        '{"type":"message_start","message":{"id":"msg_turn2","diagnostics":null,"usage":{"input_tokens":10,"output_tokens":1}}}',
-        '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}',
-        '{"type":"message_stop"}',
-        "[DONE]",
-    ]
+    payloads2 = ['{"type":"message_start","message":{"id":"msg_turn2","diagnostics":null,"usage":{"input_tokens":10,"output_tokens":1}}}', '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}', '{"type":"message_stop"}', "[DONE]"]
 
     def iterate2(_response):
         yield from payloads2
@@ -1727,10 +1338,7 @@ def test_anthropic_cache_diagnostics_stream_wiring(client):
         mock_resp2.status = 200
         mock_conn2.getresponse.return_value = mock_resp2
 
-        client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Grammar prompt"}],
-            max_tokens=10,
-        )
+        client.stream_request_with_tools(messages=[{"role": "user", "content": "Grammar prompt"}], max_tokens=10)
 
     # sess-1 id is preserved and not overwritten
     assert client.anthropic_previous_message_id("sess-1") == "msg_turn1"
@@ -1754,38 +1362,17 @@ def test_anthropic_cache_diagnostics_sync_wiring(client):
         "content": [{"type": "text", "text": "Sync reply"}],
         "stop_reason": "end_turn",
         "diagnostics": {"cache_miss_reason": {"type": "system_changed", "cache_missed_input_tokens": 15}},
-        "usage": {
-            "input_tokens": 30,
-            "output_tokens": 5,
-            "cache_read_input_tokens": 12,
-            "cache_creation_input_tokens": 18,
-        },
+        "usage": {"input_tokens": 30, "output_tokens": 5, "cache_read_input_tokens": 12, "cache_creation_input_tokens": 18},
     }
 
     with patch.object(client, "_exchange_json", return_value=sync_response):
-        result = client.request_with_tools(
-            messages=[{"role": "user", "content": "Hello sync"}],
-            stream=False,
-            cache_session_id="sess-sync-1",
-        )
+        result = client.request_with_tools(messages=[{"role": "user", "content": "Hello sync"}], stream=False, cache_session_id="sess-sync-1")
 
     assert result["content"] == "Sync reply"
     assert client.anthropic_previous_message_id("sess-sync-1") == "msg_sync"
 
 
-@pytest.mark.parametrize(
-    "candidate,expected",
-    [
-        ("msg_abc", True),
-        ("msg_" + "x" * 252, True),
-        ("msg_" + "x" * 253, False),
-        ("chatcmpl-1", False),
-        ("", False),
-        (True, False),
-        (None, False),
-        (123, False),
-    ],
-)
+@pytest.mark.parametrize("candidate,expected", [("msg_abc", True), ("msg_" + "x" * 252, True), ("msg_" + "x" * 253, False), ("chatcmpl-1", False), ("", False), (True, False), (None, False), (123, False)])
 def test_is_anthropic_message_id(candidate, expected):
     from plugin.framework.client.shim_helpers import is_anthropic_message_id
 
@@ -1809,11 +1396,7 @@ def test_remember_anthropic_message_id_rejects_invalid_ids(client):
 
 def test_make_chat_request_coalesces_mixed_system_messages(client):
     """Ensure merging string and list-based system messages works without error."""
-    messages = [
-        {"role": "system", "content": "Base instructions."},
-        {"role": "system", "content": [{"type": "text", "text": "Document context."}]},
-        {"role": "user", "content": "Hello."}
-    ]
+    messages = [{"role": "system", "content": "Base instructions."}, {"role": "system", "content": [{"type": "text", "text": "Document context."}]}, {"role": "user", "content": "Hello."}]
 
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "openai"}
@@ -1835,9 +1418,7 @@ def test_make_chat_request_coalesces_mixed_system_messages(client):
 def test_prepend_dev_build_prefix_supports_list_content():
     from plugin.framework.client.response_normalizers import LLM_DEV_BUILD_SYSTEM_PREFIX, prepend_dev_build_system_prefix_to_messages as _prepend_dev_build_system_prefix_to_messages
 
-    messages = [
-        {"role": "system", "content": [{"type": "text", "text": "Existing text."}]}
-    ]
+    messages = [{"role": "system", "content": [{"type": "text", "text": "Existing text."}]}]
 
     with patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=True):
         _prepend_dev_build_system_prefix_to_messages(messages)
@@ -1850,10 +1431,7 @@ def test_prepend_dev_build_prefix_supports_list_content():
 
 def test_make_chat_request_flattens_system_message(client):
     """Ensure that list-based system messages are flattened to strings if they only contain text."""
-    messages = [
-        {"role": "system", "content": [{"type": "text", "text": "Part 1"}, {"type": "text", "text": "Part 2"}]},
-        {"role": "user", "content": "Hi"}
-    ]
+    messages = [{"role": "system", "content": [{"type": "text", "text": "Part 1"}, {"type": "text", "text": "Part 2"}]}, {"role": "user", "content": "Hi"}]
 
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"provider": "openai"}
@@ -1892,11 +1470,7 @@ def test_parallel_tool_calls_wire_follows_config(client, parallel_tool_calls: bo
 
 
 def test_stream_request_with_tools_tracks_used_model(client):
-    mock_responses = [
-        b'data: {"model": "deepseek/deepseek-r1:free", "choices": [{"delta": {"role": "assistant", "content": "Hello free world"}}]}\n\n',
-        b'data: {"model": "deepseek/deepseek-r1:free", "choices": [{"finish_reason": "stop", "delta": {}}]}\n\n',
-        b"data: [DONE]\n\n",
-    ]
+    mock_responses = [b'data: {"model": "deepseek/deepseek-r1:free", "choices": [{"delta": {"role": "assistant", "content": "Hello free world"}}]}\n\n', b'data: {"model": "deepseek/deepseek-r1:free", "choices": [{"finish_reason": "stop", "delta": {}}]}\n\n', b"data: [DONE]\n\n"]
 
     with patch("http.client.HTTPSConnection") as mock_https:
         mock_conn = MagicMock()
@@ -1908,22 +1482,14 @@ def test_stream_request_with_tools_tracks_used_model(client):
 
         messages = [{"role": "user", "content": "Hi"}]
 
-        result = client.stream_request_with_tools(
-            messages=messages,
-            max_tokens=100,
-            model="openrouter/free",
-        )
+        result = client.stream_request_with_tools(messages=messages, max_tokens=100, model="openrouter/free")
 
         assert result["content"] == "Hello free world"
         assert result["model"] == "deepseek/deepseek-r1:free"
 
 
 def test_sync_request_with_tools_tracks_used_model(client):
-    sync_resp_body = json.dumps({
-        "id": "gen-123",
-        "model": "deepseek/deepseek-r1:free",
-        "choices": [{"message": {"role": "assistant", "content": "Sync response"}, "finish_reason": "stop"}],
-    }).encode("utf-8")
+    sync_resp_body = json.dumps({"id": "gen-123", "model": "deepseek/deepseek-r1:free", "choices": [{"message": {"role": "assistant", "content": "Sync response"}, "finish_reason": "stop"}]}).encode("utf-8")
 
     with patch("http.client.HTTPSConnection") as mock_https:
         mock_conn = MagicMock()
@@ -1935,12 +1501,7 @@ def test_sync_request_with_tools_tracks_used_model(client):
 
         messages = [{"role": "user", "content": "Hi"}]
 
-        result = client.request_with_tools(
-            messages=messages,
-            max_tokens=100,
-            stream=False,
-            model="openrouter/free",
-        )
+        result = client.request_with_tools(messages=messages, max_tokens=100, stream=False, model="openrouter/free")
 
         assert result["content"] == "Sync response"
         assert result["model"] == "deepseek/deepseek-r1:free"
@@ -1948,17 +1509,9 @@ def test_sync_request_with_tools_tracks_used_model(client):
 
 def test_sync_request_with_tools_429_does_not_error_log_prompt(client, caplog, _fast_retry_waits):
     import logging
-    busy = create_mock_http_response(
-        429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests"
-    )
-    ok_json = json.dumps(
-        {
-            "choices": [
-                {"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}
-            ],
-            "usage": {},
-        }
-    ).encode("utf-8")
+
+    busy = create_mock_http_response(429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests")
+    ok_json = json.dumps({"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {}}).encode("utf-8")
     ok = MagicMock()
     ok.status = 200
     ok.read.return_value = ok_json
@@ -1966,11 +1519,7 @@ def test_sync_request_with_tools_429_does_not_error_log_prompt(client, caplog, _
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy, ok)
         with caplog.at_level(logging.ERROR):
-            result = client.request_with_tools(
-                messages=[{"role": "user", "content": secret}],
-                max_tokens=10,
-                stream=False,
-            )
+            result = client.request_with_tools(messages=[{"role": "user", "content": secret}], max_tokens=10, stream=False)
     assert result["content"] == "ok"
     joined = " ".join(r.getMessage() for r in caplog.records)
     assert secret not in joined
@@ -1978,7 +1527,7 @@ def test_sync_request_with_tools_429_does_not_error_log_prompt(client, caplog, _
 
 
 def _sse_content_lines(*parts: str) -> list[bytes]:
-    lines = [f'data: {json.dumps({"choices": [{"delta": {"content": p}}]})}'.encode() for p in parts]
+    lines = [f"data: {json.dumps({'choices': [{'delta': {'content': p}}]})}".encode() for p in parts]
     lines.append(b"data: [DONE]")
     return lines
 
@@ -1994,11 +1543,7 @@ def test_stream_completion_returns_finish_reason(client):
 
 
 def _busy_then_ok(status, reason):
-    busy = create_mock_http_response(
-        status,
-        json_data={"error": {"message": "overloaded"}},
-        reason=reason,
-    )
+    busy = create_mock_http_response(status, json_data={"error": {"message": "overloaded"}}, reason=reason)
     ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
     return busy, ok
 
@@ -2008,10 +1553,7 @@ def test_stream_http_429_and_503_retry_once(client, status, reason, _fast_retry_
     busy, ok = _busy_then_ok(status, reason)
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy, ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "Hello"
     assert mock_https.call_count == 2
     _fast_retry_waits["transport"].assert_called_once()
@@ -2022,11 +1564,7 @@ def test_stream_http_429_emits_status_callback(client, _fast_retry_waits):
     busy, ok = _busy_then_ok(429, "Too Many Requests")
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy, ok)
-        client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            status_callback=statuses.append,
-        )
+        client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, status_callback=statuses.append)
     assert len(statuses) == 1
     assert "retrying" in statuses[0].lower()
 
@@ -2036,10 +1574,7 @@ def test_stream_http_500_does_not_retry(client, _fast_retry_waits):
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
         with pytest.raises(NetworkError) as err:
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=100,
-            )
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert err.value.code == "HTTP_ERROR"
     assert err.value.details["status"] == 500
     assert mock_https.call_count == 1
@@ -2047,11 +1582,7 @@ def test_stream_http_500_does_not_retry(client, _fast_retry_waits):
 
 
 def _http_500_diag_body(*, stream, tools, prompt, model="gpt-4o"):
-    payload = {
-        "model": model,
-        "stream": stream,
-        "messages": [{"role": "user", "content": prompt}],
-    }
+    payload = {"model": model, "stream": stream, "messages": [{"role": "user", "content": prompt}]}
     if tools is not None:
         payload["tools"] = tools
     return json.dumps(payload).encode("utf-8")
@@ -2060,16 +1591,7 @@ def _http_500_diag_body(*, stream, tools, prompt, model="gpt-4o"):
 def _raise_http_error(client, status, reason, body, err_json, path="/v1/chat/completions"):
     resp = create_mock_http_response(status, json_data=err_json, reason=reason)
     with pytest.raises(NetworkError) as err:
-        client._transport.handle_http_status(
-            resp,
-            request_body=body,
-            path=path,
-            retries_left=2,
-            emitted_any=False,
-            cancel=None,
-            observe_http_error=client._observe_provider_http_error,
-            secrets=client._wire_secrets(),
-        )
+        client._transport.handle_http_status(resp, request_body=body, path=path, retries_left=2, emitted_any=False, cancel=None, observe_http_error=client._observe_provider_http_error, secrets=client._wire_secrets())
     return err
 
 
@@ -2089,16 +1611,7 @@ def test_http_500_logs_safe_request_diag_with_tools(client, caplog):
     prompt = "UNIQUE_PROMPT_BLOB_FOR_500_DIAG_TOOLS"
     api_key = "sk-UNIQUE-SECRET-KEY-500-DIAG"
     client.config["api_key"] = api_key
-    tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "lookup_secret",
-                "description": "SECRET_TOOL_SCHEMA_SHOULD_NOT_APPEAR",
-                "parameters": {"type": "object", "properties": {}},
-            },
-        }
-    ]
+    tools = [{"type": "function", "function": {"name": "lookup_secret", "description": "SECRET_TOOL_SCHEMA_SHOULD_NOT_APPEAR", "parameters": {"type": "object", "properties": {}}}}]
     body = _http_500_diag_body(stream=True, tools=tools, prompt=prompt)
     err_json = {"error": {"message": "boom echoed %s" % api_key}}
     caplog.set_level(logging.ERROR, logger="plugin.framework.client.llm_client")
@@ -2107,10 +1620,7 @@ def test_http_500_logs_safe_request_diag_with_tools(client, caplog):
     assert err.value.details["status"] == 500
     from plugin.framework.client.http_security import redact_secrets
 
-    expected_user = redact_secrets(
-        format_http_error_response(500, "Internal Server Error", json.dumps(err_json)),
-        [api_key],
-    )
+    expected_user = redact_secrets(format_http_error_response(500, "Internal Server Error", json.dumps(err_json)), [api_key])
     assert str(err.value) == expected_user
     assert api_key not in str(err.value)
     joined = "\n".join(r.getMessage() for r in caplog.records)
@@ -2127,9 +1637,7 @@ def test_http_500_logs_safe_request_diag_without_tools(client, caplog):
     client.config["api_key"] = api_key
     body = _http_500_diag_body(stream=False, tools=None, prompt=prompt, model="llama3.2")
     caplog.set_level(logging.ERROR, logger="plugin.framework.client.llm_client")
-    err = _raise_http_error(
-        client, 500, "Internal Server Error", body, {"error": {"message": "boom"}}
-    )
+    err = _raise_http_error(client, 500, "Internal Server Error", body, {"error": {"message": "boom"}})
     assert err.value.code == "HTTP_ERROR"
     joined = "\n".join(r.getMessage() for r in caplog.records)
     _assert_http_500_diag_safe(joined, prompt=prompt, api_key=api_key)
@@ -2143,24 +1651,11 @@ def test_http_500_llama_overflow_friendly_sentence_logs_stay_loud(caplog, mock_c
 
     prompt = "UNIQUE_PROMPT_BLOB_FOR_570_OVERFLOW"
     api_key = "sk-UNIQUE-SECRET-KEY-570"
-    ollama = LlmClient(
-        {"endpoint": "http://localhost:11434", "api_key": api_key, "model": "qwen2.5:7b"},
-        mock_ctx,
-    )
+    ollama = LlmClient({"endpoint": "http://localhost:11434", "api_key": api_key, "model": "qwen2.5:7b"}, mock_ctx)
     body = _http_500_diag_body(stream=True, tools=None, prompt=prompt, model="qwen2.5:7b")
-    err_json = {
-        "error": {
-            "message": (
-                "llama-server process has terminated: exit status 0xc0000005: "
-                "The instruction at 0xp referenced memory at 0xp."
-            )
-        }
-    }
+    err_json = {"error": {"message": ("llama-server process has terminated: exit status 0xc0000005: The instruction at 0xp referenced memory at 0xp.")}}
     caplog.set_level(logging.ERROR, logger="plugin.framework.client.llm_client")
-    with patch(
-        "plugin.framework.client.model_fetcher.peek_live_ollama_num_ctx",
-        return_value=4096,
-    ):
+    with patch("plugin.framework.client.model_fetcher.peek_live_ollama_num_ctx", return_value=4096):
         err = _raise_http_error(ollama, 500, "Internal Server Error", body, err_json)
     assert err.value.code == "HTTP_ERROR"
     assert err.value.details["status"] == 500
@@ -2190,25 +1685,11 @@ def test_http_500_llama_overflow_without_num_ctx_still_friendly(client):
 def test_http_429_does_not_log_500_request_diag(client, caplog, _fast_retry_waits):
     import logging
 
-    body = _http_500_diag_body(
-        stream=False,
-        tools=None,
-        prompt="UNIQUE_PROMPT_BLOB_FOR_429_NO_500_DIAG",
-    )
-    resp = create_mock_http_response(
-        429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests"
-    )
+    body = _http_500_diag_body(stream=False, tools=None, prompt="UNIQUE_PROMPT_BLOB_FOR_429_NO_500_DIAG")
+    resp = create_mock_http_response(429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests")
     caplog.set_level(logging.ERROR, logger="plugin.framework.client.llm_client")
     with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as mock_wait:
-        client._transport.handle_http_status(
-            resp,
-            request_body=body,
-            path="/v1/chat/completions",
-            retries_left=2,
-            emitted_any=False,
-            cancel=None,
-            observe_http_error=client._observe_provider_http_error,
-        )
+        client._transport.handle_http_status(resp, request_body=body, path="/v1/chat/completions", retries_left=2, emitted_any=False, cancel=None, observe_http_error=client._observe_provider_http_error)
     mock_wait.assert_called_once()
     joined = "\n".join(r.getMessage() for r in caplog.records)
     assert "HTTP 500 request diagnostic:" not in joined
@@ -2220,10 +1701,7 @@ def test_stream_http_429_retries_until_max_attempts(client):
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy, busy, busy)
         with pytest.raises(NetworkError) as err:
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=100,
-            )
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert err.value.code == "HTTP_ERROR"
     assert err.value.details["status"] == 429
     assert mock_https.call_count == 3
@@ -2233,10 +1711,7 @@ def test_stream_http_429_succeeds_on_third_attempt(client, _fast_retry_waits):
     busy, ok = _busy_then_ok(429, "Too Many Requests")
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy, busy, ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "Hello"
     assert mock_https.call_count == 3
     assert _fast_retry_waits["transport"].call_count == 2
@@ -2246,10 +1721,7 @@ def test_stream_timeout_retries_wait_then_succeeds(client, _fast_retry_waits):
     ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, socket.timeout("timed out"), ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "Hello"
     _fast_retry_waits["transport"].assert_called_once()
 
@@ -2278,12 +1750,7 @@ def test_buffered_sse_honors_stop_latch_without_stop_checker(client):
     ok = create_mock_http_response(sse_lines=_sse_content_lines("one", "two"))
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=None,
-            append_callback=on_content,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=None, append_callback=on_content)
     assert seen == ["one"]
     assert result["content"] == "one"
     assert result["finish_reason"] == "stop"
@@ -2296,12 +1763,7 @@ def test_request_with_tools_retry_wait_aborts_when_client_stopped(client, _fast_
     busy = create_mock_http_response(429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests")
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy)
-        result = client.request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            stream=stream,
-            cancel=None,
-        )
+        result = client.request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, stream=stream, cancel=None)
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 1
 
@@ -2310,11 +1772,7 @@ def test_stream_connection_retry_aborts_when_client_stopped(client, _fast_retry_
     _fast_retry_waits["transport"].side_effect = _abort_wait_on_stop(client)
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, ConnectionResetError("reset"))
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=None,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=None)
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 1
 
@@ -2360,11 +1818,7 @@ def test_request_json_keeps_connection_without_close_header(client):
 
 
 def test_request_with_tools_closes_on_connection_close(client):
-    resp = create_mock_http_response(
-        200,
-        json_data={"choices": [{"message": {"role": "assistant", "content": "Hi"}, "finish_reason": "stop"}]},
-        headers={"Connection": "close"},
-    )
+    resp = create_mock_http_response(200, json_data={"choices": [{"message": {"role": "assistant", "content": "Hi"}, "finish_reason": "stop"}]}, headers={"Connection": "close"})
     with patch("http.client.HTTPSConnection") as mock_https:
         conns = _https_steps(mock_https, resp)
         result = client.request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10)
@@ -2377,10 +1831,7 @@ def test_stream_retry_backoff_stop_skips_second_send(client, _fast_retry_waits):
     busy = create_mock_http_response(429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests")
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, busy)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["finish_reason"] == "stop"
     assert mock_https.call_count == 1
 
@@ -2392,14 +1843,8 @@ def test_stream_stop_during_host_gap_is_clean_stop_not_error(client):
         client.stop()
         return False
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_host_gap", side_effect=abort_host_gap),
-        patch("http.client.HTTPSConnection") as mock_https,
-    ):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+    with patch("plugin.framework.client.http_transport.wait_host_gap", side_effect=abort_host_gap), patch("http.client.HTTPSConnection") as mock_https:
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["finish_reason"] == "stop"
     assert result["content"] == ""
     mock_https.assert_not_called()
@@ -2410,10 +1855,7 @@ def test_stream_timeout_before_tokens_retries_once(client):
     ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, socket.timeout("timed out"), ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "Hello"
     assert mock_https.call_count == 2
 
@@ -2424,30 +1866,19 @@ def test_stream_reset_before_tokens_retries_once(client):
     ok = create_mock_http_response(sse_lines=_sse_content_lines("Recovered"))
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, reset_resp, ok)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "Recovered"
     assert mock_https.call_count == 2
 
 
 def test_stream_reset_after_think_tag_is_connection_lost(client):
     """<think> text already reached on_thinking. A reset must not retry that block."""
-    resp = create_mock_http_response(
-        sse_lines=[f'data: {json.dumps({"choices": [{"delta": {"content": "<think>because"}}]})}'.encode()],
-        iter_side_effect=ConnectionResetError("reset during think"),
-    )
+    resp = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': '<think>because'}}]})}".encode()], iter_side_effect=ConnectionResetError("reset during think"))
     thinking: list[str] = []
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
         with pytest.raises(NetworkError) as err:
-            client.stream_chat_response(
-                [{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                append_callback=lambda _t: None,
-                append_thinking_callback=thinking.append,
-            )
+            client.stream_chat_response([{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=lambda _t: None, append_thinking_callback=thinking.append)
     assert err.value.code == "CONNECTION_LOST"
     assert thinking == ["because"]
     assert mock_https.call_count == 1
@@ -2455,9 +1886,7 @@ def test_stream_reset_after_think_tag_is_connection_lost(client):
 
 def test_stream_provider_error_event_is_stream_error(client):
     """An error object inside HTTP 200 is not a successful empty answer."""
-    resp = create_mock_http_response(
-        sse_lines=[b'data: {"error": {"message": "model exploded", "type": "server_error"}}', b"data: [DONE]"],
-    )
+    resp = create_mock_http_response(sse_lines=[b'data: {"error": {"message": "model exploded", "type": "server_error"}}', b"data: [DONE]"])
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
         with pytest.raises(NetworkError) as err:
@@ -2482,18 +1911,8 @@ def test_stream_provider_error_redacts_echoed_api_key(client):
 def test_stream_provider_error_redacts_path_secret():
     """A 200 SSE error must also redact request-path credentials."""
     secret_uuid = "123e4567-e89b-12d3-a456-426614174000"
-    llm = LlmClient(
-        {
-            "provider": "openai",
-            "model": "gpt-4o",
-            "api_key": "test-key",
-            "endpoint": f"https://proxy.example/s/{secret_uuid}",
-        },
-        MagicMock(),
-    )
-    payload = json.dumps(
-        {"error": {"message": f"no route /s/{secret_uuid}/v1/chat/completions", "type": "server_error"}}
-    ).encode()
+    llm = LlmClient({"provider": "openai", "model": "gpt-4o", "api_key": "test-key", "endpoint": f"https://proxy.example/s/{secret_uuid}"}, MagicMock())
+    payload = json.dumps({"error": {"message": f"no route /s/{secret_uuid}/v1/chat/completions", "type": "server_error"}}).encode()
     resp = create_mock_http_response(sse_lines=[b"data: " + payload, b"data: [DONE]"])
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
@@ -2556,6 +1975,7 @@ def test_image_completion_retries_on_not_supported(client):
     client._get_shim().build_image_request.return_value = ("POST", "/images", json.dumps({"resolution": "512"}).encode("utf-8"), {})
 
     call_count = 0
+
     def mock_request_json(method, path, body, headers, **kwargs):
         nonlocal call_count
         call_count += 1
@@ -2574,6 +1994,7 @@ def test_image_completion_retries_on_not_supported(client):
 
 def test_image_completion_non_matching_error_reraises(client):
     call_count = 0
+
     def mock_request_json(method, path, body, headers, **kwargs):
         nonlocal call_count
         call_count += 1
@@ -2593,50 +2014,23 @@ def _pre_emit_snapshot_lines(tail: bytes | None) -> list[bytes]:
     """
     usage = {"prompt_tokens": 7, "completion_tokens": 2}
     lines = [
-        f'data: {json.dumps({"model": "gpt-test", "choices": [{"delta": {"role": "assistant", "content": "<thi"}}]})}'.encode(),
-        f'data: {json.dumps({"choices": [], "usage": usage})}'.encode(),
-        f'data: {json.dumps({"choices": [{"delta": {"reasoning_details": [{"type": "reasoning.encrypted", "data": "blob-a", "index": 0}]}}]})}'.encode(),
+        f"data: {json.dumps({'model': 'gpt-test', 'choices': [{'delta': {'role': 'assistant', 'content': '<thi'}}]})}".encode(),
+        f"data: {json.dumps({'choices': [], 'usage': usage})}".encode(),
+        f"data: {json.dumps({'choices': [{'delta': {'reasoning_details': [{'type': 'reasoning.encrypted', 'data': 'blob-a', 'index': 0}]}}]})}".encode(),
     ]
     if tail is not None:
         lines.append(tail)
     return lines
 
 
-@pytest.mark.parametrize(
-    ("tail", "iter_side_effect"),
-    [
-        pytest.param(
-            b'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}',
-            None,
-            id="overload-retry",
-        ),
-        pytest.param(
-            None,
-            ConnectionResetError("reset before visible text"),
-            id="connection-retry",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("tail", "iter_side_effect"), [pytest.param(b'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}', None, id="overload-retry"), pytest.param(None, ConnectionResetError("reset before visible text"), id="connection-retry")])
 def test_stream_pre_emit_snapshot_not_doubled_on_retry(client, _fast_retry_waits, tail, iter_side_effect):
     """Usage, role, and a buffered think prefix are dropped when a retry happens before any visible token."""
-    bad = create_mock_http_response(
-        sse_lines=_pre_emit_snapshot_lines(tail),
-        iter_side_effect=iter_side_effect,
-    )
-    ok = create_mock_http_response(
-        sse_lines=[
-            f'data: {json.dumps({"model": "gpt-test", "choices": [{"delta": {"role": "assistant", "content": "Hello"}}]})}'.encode(),
-            b'data: {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 2}}',
-            b"data: [DONE]",
-        ]
-    )
+    bad = create_mock_http_response(sse_lines=_pre_emit_snapshot_lines(tail), iter_side_effect=iter_side_effect)
+    ok = create_mock_http_response(sse_lines=[f"data: {json.dumps({'model': 'gpt-test', 'choices': [{'delta': {'role': 'assistant', 'content': 'Hello'}}]})}".encode(), b'data: {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 2}}', b"data: [DONE]"])
     shown: list[str] = []
     with _mock_https(bad, ok) as (mock_https, _conns):
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            append_callback=shown.append,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=shown.append)
     assert result["content"] == "Hello"
     assert result["usage"]["prompt_tokens"] == 7
     assert result["usage"]["completion_tokens"] == 2
@@ -2648,33 +2042,20 @@ def test_stream_pre_emit_snapshot_not_doubled_on_retry(client, _fast_retry_waits
 
 def test_stream_overload_after_visible_token_does_not_retry(client, _fast_retry_waits):
     """Text already shown stays; an overload after that token is not a second attempt."""
-    first = create_mock_http_response(
-        sse_lines=[
-            f'data: {json.dumps({"choices": [{"delta": {"content": "Hello"}}]})}'.encode(),
-            b'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}',
-        ]
-    )
+    first = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': 'Hello'}}]})}".encode(), b'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}'])
     second = create_mock_http_response(sse_lines=_sse_content_lines("Recovered"))
     shown: list[str] = []
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, first, second)
         with pytest.raises(NetworkError) as err:
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                append_callback=shown.append,
-            )
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=shown.append)
     assert err.value.code == "STREAM_ERROR"
     assert shown == ["Hello"]
     assert mock_https.call_count == 1
 
 
 def test_stream_usage_only_chunk_reaches_result(client):
-    lines = [
-        *_sse_content_lines("Hi")[:-1],
-        b'data: {"choices": [], "usage": {"prompt_tokens": 3, "completion_tokens": 1}}',
-        b"data: [DONE]",
-    ]
+    lines = [*_sse_content_lines("Hi")[:-1], b'data: {"choices": [], "usage": {"prompt_tokens": 3, "completion_tokens": 1}}', b"data: [DONE]"]
     resp = create_mock_http_response(sse_lines=lines)
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
@@ -2686,8 +2067,9 @@ def test_stream_usage_only_chunk_reaches_result(client):
 def test_stream_stop_after_content_returns_stop(client):
     """Stop closes the socket. A reset after tokens is cancel, not CONNECTION_LOST."""
     scope = SendCancellation()
+
     def _iter():
-        yield f'data: {json.dumps({"choices": [{"delta": {"content": "Hello"}}]})}\n'.encode()
+        yield f"data: {json.dumps({'choices': [{'delta': {'content': 'Hello'}}]})}\n".encode()
         scope.cancel()
         client.stop()
         raise ConnectionResetError("reset after stop")
@@ -2697,12 +2079,7 @@ def test_stream_stop_after_content_returns_stop(client):
     chunks: list[str] = []
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            append_callback=chunks.append,
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=chunks.append, cancel=scope)
     assert result["finish_reason"] == "stop"
     assert client.stopped() is True
     assert chunks == ["Hello"]
@@ -2713,8 +2090,8 @@ def test_stream_stop_does_not_flush_partial_think_prefix(client):
     """A buffered '<thi' prefix must not reach the sidebar after Stop."""
     scope = SendCancellation()
     chunks: list[str] = []
-    line_one = f'data: {json.dumps({"choices": [{"delta": {"content": "<thi"}}]})}\n'.encode()
-    line_two = f'data: {json.dumps({"choices": [{"delta": {"content": "nk>"}}]})}\n'.encode()
+    line_one = f"data: {json.dumps({'choices': [{'delta': {'content': '<thi'}}]})}\n".encode()
+    line_two = f"data: {json.dumps({'choices': [{'delta': {'content': 'nk>'}}]})}\n".encode()
 
     def _iter():
         yield line_one
@@ -2727,12 +2104,7 @@ def test_stream_stop_does_not_flush_partial_think_prefix(client):
     resp.__iter__.return_value = _iter()
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            append_callback=chunks.append,
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=chunks.append, cancel=scope)
     assert result["finish_reason"] == "stop"
     assert client.stopped() is True
     assert all("nk>" not in piece for piece in chunks)
@@ -2759,19 +2131,12 @@ def test_stream_http_error_redacts_echoed_api_key(client):
 
 def test_stream_reset_after_content_is_connection_lost(client):
     """After the first content token, a reset is CONNECTION_LOST (retry would duplicate text)."""
-    resp = create_mock_http_response(
-        sse_lines=[f'data: {json.dumps({"choices": [{"delta": {"content": "Hello"}}]})}'.encode()],
-        iter_side_effect=ConnectionResetError("reset after tokens"),
-    )
+    resp = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': 'Hello'}}]})}".encode()], iter_side_effect=ConnectionResetError("reset after tokens"))
     chunks: list[str] = []
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
         with pytest.raises(NetworkError) as err:
-            client.stream_chat_response(
-                [{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                append_callback=chunks.append,
-            )
+            client.stream_chat_response([{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=chunks.append)
     assert err.value.code == "CONNECTION_LOST"
     assert chunks == ["Hello"]
     assert mock_https.call_count == 1
@@ -2783,32 +2148,18 @@ def test_stream_reset_after_thinking_or_tool_delta_does_not_repeat_bytes(client,
     first_lines = []
     if has_thinking:
         first_lines.append(b'data: {"choices": [{"delta": {"reasoning_content": "because "}}]}')
-    first_lines.append(
-        b'data: {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": "{\\"q\\":"}}]}}]}'
-    )
-    first = create_mock_http_response(
-        sse_lines=first_lines,
-        iter_side_effect=ConnectionResetError("reset after bytes"),
-    )
+    first_lines.append(b'data: {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": "{\\"q\\":"}}]}}]}')
+    first = create_mock_http_response(sse_lines=first_lines, iter_side_effect=ConnectionResetError("reset after bytes"))
     # A retry would concatenate these fragments onto the callbacks and snapshot.
     second_lines = []
     if has_thinking:
         second_lines.append(b'data: {"choices": [{"delta": {"reasoning_content": "because "}}]}')
-    second_lines.extend([
-        b'data: {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}}]}',
-        b'data: {"choices": [{"finish_reason": "tool_calls", "delta": {}}]}',
-        b"data: [DONE]",
-    ])
+    second_lines.extend([b'data: {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}}]}', b'data: {"choices": [{"finish_reason": "tool_calls", "delta": {}}]}', b"data: [DONE]"])
     second = create_mock_http_response(sse_lines=second_lines)
     thinking: list[str] = []
     with _mock_https(first, second) as (mock_https, _conns):
         with pytest.raises(NetworkError) as err:
-            client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Weather?"}],
-                max_tokens=100,
-                tools=[{"type": "function", "function": {"name": "get_weather"}}],
-                append_thinking_callback=thinking.append,
-            )
+            client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}], append_thinking_callback=thinking.append)
     assert err.value.code == "CONNECTION_LOST"
     assert thinking == (["because "] if has_thinking else [])
     assert mock_https.call_count == 1
@@ -2817,6 +2168,7 @@ def test_stream_reset_after_thinking_or_tool_delta_does_not_repeat_bytes(client,
 def test_stream_abort_during_tool_call_stays_stop(client):
     """Stop after a tool-call delta must not remap finish_reason to a runnable tool_calls."""
     scope = SendCancellation()
+
     def _iter():
         yield b'data: {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": "{\\"q\\":"}}]}}]}\n'
         scope.cancel()
@@ -2827,12 +2179,7 @@ def test_stream_abort_during_tool_call_stays_stop(client):
     resp.__iter__.return_value = _iter()
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Weather?"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "get_weather"}}],
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}], cancel=scope)
     assert result["finish_reason"] == "stop"
     assert result["tool_calls"] is None
     assert client.stopped() is True
@@ -2840,13 +2187,7 @@ def test_stream_abort_during_tool_call_stays_stop(client):
 
 def test_stream_abort_during_tool_call_honours_caller_cancel_without_client_stop():
     """Caller cancel= scope (client not registered) must drop partial tool_calls."""
-    config = {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
     client = LlmClient(config, MockContext(), register_with_send=False)
     scope = SendCancellation()
 
@@ -2860,12 +2201,7 @@ def test_stream_abort_during_tool_call_honours_caller_cancel_without_client_stop
     resp.__iter__.return_value = _iter()
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Weather?"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "get_weather"}}],
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}], cancel=scope)
     assert result["finish_reason"] == "stop"
     assert result["tool_calls"] is None
     assert client.stopped() is False
@@ -2874,13 +2210,7 @@ def test_stream_abort_during_tool_call_honours_caller_cancel_without_client_stop
 
 def test_stream_abort_with_partial_tool_call_text_skips_fallback_parser():
     """Cancelled request must not parse partial <tool_call> text into tool_calls."""
-    config = {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
     client = LlmClient(config, MockContext(), register_with_send=False)
     scope = SendCancellation()
 
@@ -2893,35 +2223,20 @@ def test_stream_abort_with_partial_tool_call_text_skips_fallback_parser():
     resp.__iter__.return_value = _iter()
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Weather?"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "get_weather"}}],
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}], cancel=scope)
     assert result["finish_reason"] == "stop"
     assert result["tool_calls"] is None
 
 
 def test_stop_on_unregistered_client_cancels_caller_scope_and_prevents_reconnect():
     """LlmClient.stop() must cancel caller's scope via late hook and abort without connecting."""
-    config = {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
     client = LlmClient(config, MockContext(), register_with_send=False)
     scope = SendCancellation()
     client.stop()
 
     with patch("http.client.HTTPSConnection") as mock_https:
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=scope,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=scope)
 
     assert scope.is_cancelled() is True
     assert result["finish_reason"] == "stop"
@@ -2930,13 +2245,7 @@ def test_stop_on_unregistered_client_cancels_caller_scope_and_prevents_reconnect
 
 def test_stop_after_request_return_does_not_cancel_caller_scope():
     """LlmClient.stop() after request returns must not cancel caller's send scope."""
-    config = {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
     client = LlmClient(config, MockContext(), register_with_send=False)
     scope = SendCancellation()
 
@@ -2952,11 +2261,7 @@ def test_stop_after_request_return_does_not_cancel_caller_scope():
         conn.getresponse.return_value = mock_resp
         mock_https.return_value = conn
 
-        client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-            cancel=scope,
-        )
+        client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100, cancel=scope)
 
     assert scope.is_cancelled() is False
     client.stop()
@@ -2976,15 +2281,12 @@ def test_stream_malformed_and_truncated_chunks_are_skipped(client):
         b'data: {"choices": [null]}',  # non-dict choice
         b'data: {"choices": [{"delta": "nope"}]}',  # delta is a string
         b'data: {"choices": []}',  # empty choices (usage-only style)
-        * _sse_content_lines("OK"),
+        *_sse_content_lines("OK"),
     ]
     resp = create_mock_http_response(sse_lines=lines)
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=100)
     assert result["content"] == "OK"
 
 
@@ -2999,11 +2301,7 @@ def test_stream_truncated_tool_arguments_stay_literal(client):
     resp = create_mock_http_response(sse_lines=lines)
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Weather?"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "get_weather"}}],
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Weather?"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "get_weather"}}])
     assert len(result["tool_calls"]) == 1
     assert result["tool_calls"][0]["function"]["arguments"] == '{"location": "NY'
     assert result["finish_reason"] == "tool_calls"
@@ -3068,13 +2366,7 @@ def test_request_with_tools_sync_rejects_truncated_envelope(client):
     assert exc.value.code == "BAD_RESPONSE"
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "expected_path"),
-    [
-        ("https://openrouter.ai/api", "/api/v1/audio/transcriptions"),
-        ("http://localhost:11434", "/v1/audio/transcriptions"),
-    ],
-)
+@pytest.mark.parametrize(("endpoint", "expected_path"), [("https://openrouter.ai/api", "/api/v1/audio/transcriptions"), ("http://localhost:11434", "/v1/audio/transcriptions")])
 def test_transcribe_audio_preserves_endpoint_prefix(tmp_path, endpoint, expected_path):
     wav = tmp_path / "a.wav"
     wav.write_bytes(b"RIFF")
@@ -3091,10 +2383,7 @@ def test_transcribe_unknown_audio_tries_native_chat(tmp_path):
     wav = tmp_path / "a.wav"
     wav.write_bytes(b"RIFF")
     client = LlmClient({"endpoint": "http://127.0.0.1:9", "model": "m", "api_key": "k"}, None)
-    with (
-        patch("plugin.framework.client.model_fetcher.has_native_audio", return_value=None),
-        patch.object(client, "chat_completion_sync", return_value="hello") as chat,
-    ):
+    with patch("plugin.framework.client.model_fetcher.has_native_audio", return_value=None), patch.object(client, "chat_completion_sync", return_value="hello") as chat:
         assert client.transcribe_audio(str(wav), model="unknown-audio") == "hello"
     chat.assert_called_once()
 
@@ -3106,18 +2395,11 @@ def test_http_500_does_not_call_ollama_show(mock_ctx, caplog):
     from plugin.framework.client.model_fetcher import _catalog_memos
 
     prompt = "UNIQUE_PROMPT_BLOB_FOR_500_NO_SHOW"
-    ollama = LlmClient(
-        {"endpoint": "http://127.0.0.1:11434", "api_key": "", "model": "qwen2.5:7b"},
-        mock_ctx,
-    )
+    ollama = LlmClient({"endpoint": "http://127.0.0.1:11434", "api_key": "", "model": "qwen2.5:7b"}, mock_ctx)
     body = _http_500_diag_body(stream=True, tools=None, prompt=prompt, model="qwen2.5:7b")
     caplog.set_level(logging.ERROR, logger="plugin.framework.client.llm_client")
     _catalog_memos.clear()
-    with (
-        patch("plugin.framework.client.model_fetcher.query_ollama_show") as show,
-        patch("plugin.framework.client.model_fetcher.query_ollama_runtime_num_ctx") as num_ctx,
-        patch("plugin.framework.client.requests.sync_request") as sync,
-    ):
+    with patch("plugin.framework.client.model_fetcher.query_ollama_show") as show, patch("plugin.framework.client.model_fetcher.query_ollama_runtime_num_ctx") as num_ctx, patch("plugin.framework.client.requests.sync_request") as sync:
         err = _raise_http_error(ollama, 500, "Internal Server Error", body, {"error": {"message": "boom"}})
     assert err.value.code == "HTTP_ERROR"
     show.assert_not_called()
@@ -3139,13 +2421,7 @@ def test_request_json_200_clears_stuck_host_gap(client):
 
 
 def test_request_json_200_resets_free_gap_to_floor(client):
-    from plugin.framework.client.request_controls import (
-        OPENROUTER_FREE_MIN_GAP_SEC,
-        _host_gap_sec,
-        _reserve_host_send_slot,
-        mark_host_sent,
-        remember_host_gap,
-    )
+    from plugin.framework.client.request_controls import OPENROUTER_FREE_MIN_GAP_SEC, _host_gap_sec, _reserve_host_send_slot, mark_host_sent, remember_host_gap
 
     client.config["endpoint"] = "https://openrouter.ai/api/v1"
     remember_host_gap("openrouter.ai:443:free", 12.0)
@@ -3161,17 +2437,7 @@ def test_request_json_200_resets_free_gap_to_floor(client):
     assert _reserve_host_send_slot("openrouter.ai:443:free", monotonic=lambda: 100.0)[0] == OPENROUTER_FREE_MIN_GAP_SEC
 
 
-@pytest.mark.parametrize(
-    ("error_body", "expected_substr"),
-    [
-        pytest.param({"message": "limit is 503 tokens"}, "503", id="503-in-message"),
-        pytest.param(
-            {"message": "Requested 4290 tokens", "code": "context_length_exceeded"},
-            "4290",
-            id="4290-tokens",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("error_body", "expected_substr"), [pytest.param({"message": "limit is 503 tokens"}, "503", id="503-in-message"), pytest.param({"message": "Requested 4290 tokens", "code": "context_length_exceeded"}, "4290", id="4290-tokens")])
 def test_stream_numeric_message_is_not_an_overload_retry(client, _fast_retry_waits, error_body, expected_substr):
     """Numeric substrings in error messages without a matching status/code are not retried."""
     payload = json.dumps({"error": error_body}).encode()
@@ -3205,21 +2471,9 @@ def test_stream_error_closes_without_draining(client):
     from plugin.framework.client.llm_client import REPEATED_STREAMING_CHUNK_LIMIT
 
     cases = [
-        (
-            "STREAM_ERROR",
-            [b'data: {"error": {"message": "model exploded", "type": "server_error"}}'],
-            None,
-        ),
-        (
-            "STREAM_ERROR",
-            [f'data: {json.dumps({"choices": [{"delta": {}, "finish_reason": "error"}]})}'.encode()],
-            None,
-        ),
-        (
-            "INFINITE_LOOP",
-            [f'data: {json.dumps({"choices": [{"delta": {"content": "aaa"}}]})}'.encode()] * REPEATED_STREAMING_CHUNK_LIMIT,
-            None,
-        ),
+        ("STREAM_ERROR", [b'data: {"error": {"message": "model exploded", "type": "server_error"}}'], None),
+        ("STREAM_ERROR", [f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': 'error'}]})}".encode()], None),
+        ("INFINITE_LOOP", [f"data: {json.dumps({'choices': [{'delta': {'content': 'aaa'}}]})}".encode()] * REPEATED_STREAMING_CHUNK_LIMIT, None),
     ]
     for code, lines, _unused in cases:
         resp = create_mock_http_response(sse_lines=lines)
@@ -3239,11 +2493,7 @@ def test_stream_error_closes_without_draining(client):
     with patch("http.client.HTTPSConnection") as mock_https:
         conns = _https_steps(mock_https, boom_resp)
         with pytest.raises(NetworkError) as err:
-            client.stream_chat_response(
-                [{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                append_callback=_boom,
-            )
+            client.stream_chat_response([{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=_boom)
     assert err.value.code == "NETWORK_ERROR"
     boom_resp.read.assert_not_called()
     conns[0].close.assert_called()
@@ -3269,11 +2519,7 @@ def test_stop_still_skips_stream_drain(client):
     resp = create_mock_http_response(sse_lines=_sse_content_lines("one", "two"))
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            append_callback=on_content,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, append_callback=on_content)
     assert seen == ["one"]
     assert result["finish_reason"] == "stop"
     resp.read.assert_not_called()
@@ -3287,10 +2533,7 @@ def test_reused_keepalive_resends_without_provider_busy(client):
     try:
         ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
         statuses: list[str] = []
-        with (
-            patch("http.client.HTTPSConnection") as mock_https,
-            patch("plugin.framework.client.http_transport.remember_host_gap") as remember,
-        ):
+        with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
             stale = MagicMock()
             stale.sock = stale_sock
             stale.getresponse.side_effect = http.client.RemoteDisconnected("closed")
@@ -3298,11 +2541,7 @@ def test_reused_keepalive_resends_without_provider_busy(client):
             fresh.sock = None
             fresh.getresponse.return_value = ok
             mock_https.side_effect = [stale, fresh]
-            result = client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                status_callback=statuses.append,
-            )
+            result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, status_callback=statuses.append)
         assert result["content"] == "Hello"
         assert statuses == []
         assert all("Provider busy" not in line for line in statuses)
@@ -3322,10 +2561,7 @@ def test_second_keepalive_failure_still_uses_retry_budget(client):
     try:
         ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
         statuses: list[str] = []
-        with (
-            patch("http.client.HTTPSConnection") as mock_https,
-            patch("plugin.framework.client.http_transport.remember_host_gap") as remember,
-        ):
+        with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
             first = MagicMock()
             first.sock = sock_a
             first.getresponse.side_effect = http.client.RemoteDisconnected("closed")
@@ -3336,11 +2572,7 @@ def test_second_keepalive_failure_still_uses_retry_budget(client):
             third.sock = None
             third.getresponse.return_value = ok
             mock_https.side_effect = [first, second, third]
-            result = client.stream_request_with_tools(
-                messages=[{"role": "user", "content": "Hi"}],
-                max_tokens=10,
-                status_callback=statuses.append,
-            )
+            result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, status_callback=statuses.append)
         assert result["content"] == "Hello"
         assert len(statuses) == 1
         assert "Provider busy" in statuses[0]
@@ -3357,10 +2589,7 @@ def test_fresh_remote_disconnected_still_shows_provider_busy(client):
 
     ok = create_mock_http_response(sse_lines=_sse_content_lines("Hello"))
     statuses: list[str] = []
-    with (
-        patch("http.client.HTTPSConnection") as mock_https,
-        patch("plugin.framework.client.http_transport.remember_host_gap") as remember,
-    ):
+    with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
         first = MagicMock()
         first.sock = None
         first.request.side_effect = http.client.RemoteDisconnected("closed")
@@ -3368,11 +2597,7 @@ def test_fresh_remote_disconnected_still_shows_provider_busy(client):
         second.sock = None
         second.getresponse.return_value = ok
         mock_https.side_effect = [first, second]
-        result = client.stream_request_with_tools(
-            messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=10,
-            status_callback=statuses.append,
-        )
+        result = client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=10, status_callback=statuses.append)
     assert result["content"] == "Hello"
     assert len(statuses) == 1
     assert "Provider busy" in statuses[0]
@@ -3380,13 +2605,9 @@ def test_fresh_remote_disconnected_still_shows_provider_busy(client):
     assert mock_https.call_count == 2
 
 
-
-
-
-
 def test_stream_without_done_is_connection_lost(client):
     """A stream that closes without [DONE] or finish_reason is a drop."""
-    resp = create_mock_http_response(sse_lines=[f'data: {json.dumps({"choices": [{"delta": {"content": "Hello"}}]})}'.encode()])
+    resp = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': 'Hello'}}]})}".encode()])
     chunks: list[str] = []
     with patch("http.client.HTTPSConnection") as mock_https:
         _https_steps(mock_https, resp)
@@ -3400,7 +2621,7 @@ def test_stream_on_content_disposed_exception_propagates_unchanged(client):
     """An on_content callback that raises a disposed exception propagates unchanged (not wrapped in NetworkError)."""
     from plugin.framework.errors import DocumentDisposedError
 
-    resp = create_mock_http_response(sse_lines=[f'data: {json.dumps({"choices": [{"delta": {"content": "Hello"}}]})}'.encode()])
+    resp = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': 'Hello'}}]})}".encode()])
 
     def raise_disposed(_text):
         raise DocumentDisposedError("mock disposed")
@@ -3425,6 +2646,7 @@ def test_stream_error_too_many_tokens_is_not_overload(client, _fast_retry_waits)
     assert "too many" in str(err.value)
     assert mock_https.call_count == 1
     _fast_retry_waits["transport"].assert_not_called()
+
 
 def test_stream_error_too_many_requests_phrase_is_overload(client, _fast_retry_waits):
     """The full 429 reason phrase with no structured code still retries once."""
@@ -3467,10 +2689,7 @@ def test_image_rejected_params_logs_truncated_body(client, caplog):
         return {"data": [{"b64_json": "fake_b64_data"}]}
 
     with caplog.at_level(logging.WARNING):
-        with (
-            patch.object(client._get_shim(), "build_image_request", return_value=("POST", "/v1/images/generations", orig_body, {})),
-            patch.object(client, "_request_json", side_effect=mock_request_json),
-        ):
+        with patch.object(client._get_shim(), "build_image_request", return_value=("POST", "/v1/images/generations", orig_body, {})), patch.object(client, "_request_json", side_effect=mock_request_json):
             client.image_completion("dummy prompt")
 
     warning_records = [r for r in caplog.records if r.levelno == logging.WARNING and "adjusted body" in r.message]
@@ -3516,11 +2735,7 @@ def test_observe_provider_http_error_redacts_api_key_query_param(client, caplog)
 
 
 def test_llm_client_passes_cache_session_id(mock_ctx):
-    cfg = {
-        "endpoint": "https://openrouter.ai/api",
-        "api_key": "sk-or-test",
-        "model": "openai/gpt-4o",
-    }
+    cfg = {"endpoint": "https://openrouter.ai/api", "api_key": "sk-or-test", "model": "openai/gpt-4o"}
     llm = LlmClient(cfg, mock_ctx)
     sent_bodies = []
 
@@ -3531,21 +2746,12 @@ def test_llm_client_passes_cache_session_id(mock_ctx):
     llm._transport.send = fake_send
 
     # 1. stream_request_with_tools passes cache_session_id through to body session_id
-    llm.stream_request_with_tools(
-        [{"role": "user", "content": "hi"}],
-        max_tokens=100,
-        cache_session_id="k",
-    )
+    llm.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, cache_session_id="k")
     assert len(sent_bodies) == 1
     assert sent_bodies[0]["session_id"] == "k"
 
     # 2. stream_chat_response passes cache_session_id through to body session_id
-    llm.stream_chat_response(
-        [{"role": "user", "content": "hi"}],
-        max_tokens=100,
-        append_callback=lambda text: None,
-        cache_session_id="k2",
-    )
+    llm.stream_chat_response([{"role": "user", "content": "hi"}], max_tokens=100, append_callback=lambda text: None, cache_session_id="k2")
     assert len(sent_bodies) == 2
     assert sent_bodies[1]["session_id"] == "k2"
 
@@ -3595,13 +2801,7 @@ def test_chat_completion_sync_stop_checker_not_finish_reason():
             ("resolution",),
             id="drops-resolution",
         ),
-        pytest.param(
-            b'{"aspect_ratio": "16:9"}',
-            'aspect_ratio: not supported. Accepted: 1:1, 4:3"}',
-            {"aspect_ratio": "4:3"},
-            (),
-            id="aspect-strips-trailing-json",
-        ),
+        pytest.param(b'{"aspect_ratio": "16:9"}', 'aspect_ratio: not supported. Accepted: 1:1, 4:3"}', {"aspect_ratio": "4:3"}, (), id="aspect-strips-trailing-json"),
         pytest.param(
             # A listed tier is not copied. The provider default is the legal one.
             b'{"resolution": "512"}',
@@ -3618,20 +2818,8 @@ def test_chat_completion_sync_stop_checker_not_finish_reason():
             (),
             id="aspect-uses-named-value-when-line-omits-list",
         ),
-        pytest.param(
-            b'{"aspect_ratio": "16:9"}',
-            "aspect_ratio: not supported. Accepted: 1:1, 4:3, 3:2",
-            {"aspect_ratio": "3:2"},
-            (),
-            id="aspect-picks-closest",
-        ),
-        pytest.param(
-            b'{"size": "512x512", "output_format": "webp", "prompt": "cat"}',
-            "size: not supported. Accepted: 1024x1024 | output_format: not supported. Accepted: png, jpeg",
-            {"prompt": "cat"},
-            ("size", "output_format"),
-            id="drops-size-and-output-format",
-        ),
+        pytest.param(b'{"aspect_ratio": "16:9"}', "aspect_ratio: not supported. Accepted: 1:1, 4:3, 3:2", {"aspect_ratio": "3:2"}, (), id="aspect-picks-closest"),
+        pytest.param(b'{"size": "512x512", "output_format": "webp", "prompt": "cat"}', "size: not supported. Accepted: 1024x1024 | output_format: not supported. Accepted: png, jpeg", {"prompt": "cat"}, ("size", "output_format"), id="drops-size-and-output-format"),
     ],
 )
 def test_adjust_image_body_for_rejection_cases(body, error_text, expected_present, expected_absent):
@@ -3668,15 +2856,7 @@ def test_stream_chat_response_redacts_request_path_in_debug_log(caplog, endpoint
     import logging
 
     secret_uuid = "123e4567-e89b-12d3-a456-426614174000"
-    llm = LlmClient(
-        {
-            "provider": "openai",
-            "model": "gpt-4o",
-            "api_key": "test-key",
-            "endpoint": f"https://proxy.example{endpoint_prefix}/{secret_uuid}",
-        },
-        MagicMock(),
-    )
+    llm = LlmClient({"provider": "openai", "model": "gpt-4o", "api_key": "test-key", "endpoint": f"https://proxy.example{endpoint_prefix}/{secret_uuid}"}, MagicMock())
     chunks: list[str] = []
     resp = create_mock_http_response(sse_lines=_sse_content_lines("Hi"))
     with patch("http.client.HTTPSConnection") as mock_https:

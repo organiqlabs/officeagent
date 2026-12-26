@@ -239,15 +239,7 @@ def _download_harper_binary(dest_path: Path, release: HarperReleaseAsset, *, hea
             archive_path = Path(tmp_dir) / release.asset_name
             extract_root = Path(tmp_dir) / f"{release.asset_name}{extract_suffix}"
             processor = Untar(extract_dir=str(extract_root)) if is_tarball else Unzip(extract_dir=str(extract_root))
-            retrieve(
-                url=release.download_url,
-                known_hash=f"sha256:{release.sha256}",
-                path=tmp_dir,
-                fname=release.asset_name,
-                processor=None,
-                downloader=downloader,
-                retry_if_failed=2,
-            )
+            retrieve(url=release.download_url, known_hash=f"sha256:{release.sha256}", path=tmp_dir, fname=release.asset_name, processor=None, downloader=downloader, retry_if_failed=2)
             emit_progress(heartbeat_fn, _("Extracting harper-ls…"))
             extracted = processor(str(archive_path), "download", None)
             if not isinstance(extracted, list):

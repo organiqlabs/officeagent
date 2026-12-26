@@ -34,13 +34,14 @@ class ElementStub:
         if name == "OutlineLevel":
             return self.outline_level
         from plugin.framework.errors import WriterAgentException
+
         raise WriterAgentException("Property not found")
 
     def supportsService(self, service):
         return service in self.services
 
     def getStart(self):
-        return self # Stub for range
+        return self  # Stub for range
 
     def getEnd(self):
         return self
@@ -52,6 +53,7 @@ class ElementStub:
         from plugin.tests.testing_utils import FakeUnoEnum, FakeUnoPortion
 
         return FakeUnoEnum([FakeUnoPortion("Text", self.text)])
+
 
 class WriterDocStub:
     def __init__(self, elements=None, doc_type="writer", items=None):
@@ -68,6 +70,7 @@ class WriterDocStub:
         # record_mutation refuses when no undo group can be entered, so the stub needs an undo manager.
         if self._undo_manager is None:
             from plugin.tests.testing_utils import FakeUndoManager
+
             self._undo_manager = FakeUndoManager()
         return self._undo_manager
 
@@ -98,14 +101,20 @@ class WriterDocStub:
                         res = self.el[self.idx]
                         self.idx += 1
                         return res
+
                 return EnumStub(self.el)
+
         return TextStub(self.elements)
 
     def supportsService(self, svc):
-        if self.doc_type == "writer" and svc == "com.sun.star.text.TextDocument": return True
-        if self.doc_type == "calc" and svc == "com.sun.star.sheet.SpreadsheetDocument": return True
-        if self.doc_type == "draw" and svc == "com.sun.star.drawing.DrawingDocument": return True
-        if self.doc_type == "impress" and svc == "com.sun.star.presentation.PresentationDocument": return True
+        if self.doc_type == "writer" and svc == "com.sun.star.text.TextDocument":
+            return True
+        if self.doc_type == "calc" and svc == "com.sun.star.sheet.SpreadsheetDocument":
+            return True
+        if self.doc_type == "draw" and svc == "com.sun.star.drawing.DrawingDocument":
+            return True
+        if self.doc_type == "impress" and svc == "com.sun.star.presentation.PresentationDocument":
+            return True
         return False
 
     def getStyleFamilies(self):
@@ -113,14 +122,19 @@ class WriterDocStub:
             def __init__(self, items, load_calls):
                 self.items = items
                 self._load_calls = load_calls
+
             def hasByName(self, name):
                 return name in self.items
+
             def getByName(self, name):
                 return self.items[name]
+
             def getElementNames(self):
                 return tuple(self.items.keys())
+
             def loadStylesFromURL(self, url, props):
                 self._load_calls.append((url, props))
+
         return FamiliesStub(self._items, self._load_styles_calls)
 
     def getMyItems(self):
@@ -142,6 +156,7 @@ class WriterDocStub:
     def unlockControllers(self):
         pass
 
+
 class MockDocument:
     def __init__(self):
         self.url = "test://mock"
@@ -149,20 +164,40 @@ class MockDocument:
     def supportsService(self, service):
         return False
 
+
 class MockTextCursor:
     def __init__(self):
         pass
 
-    def getStart(self): return self
-    def getEnd(self): return self
-    def getText(self): return self
-    def getString(self): return ""
-    def setString(self, val): pass
-    def gotoStart(self, expand): pass
-    def gotoEnd(self, expand): pass
-    def goRight(self, count, expand): pass
-    def goLeft(self, count, expand): pass
-    def setPropertyValue(self, name, val): pass
+    def getStart(self):
+        return self
+
+    def getEnd(self):
+        return self
+
+    def getText(self):
+        return self
+
+    def getString(self):
+        return ""
+
+    def setString(self, val):
+        pass
+
+    def gotoStart(self, expand):
+        pass
+
+    def gotoEnd(self, expand):
+        pass
+
+    def goRight(self, count, expand):
+        pass
+
+    def goLeft(self, count, expand):
+        pass
+
+    def setPropertyValue(self, name, val):
+        pass
 
 
 # UNO CellContentType values (com.sun.star.table.CellContentType).
@@ -305,10 +340,7 @@ class CalcRangeStub:
     def getDataArray(self):
         rows = []
         for r in range(self._start_row, self._end_row + 1):
-            row_vals = [
-                _stub_data_entry(self._sheet.getCellByPosition(c, r))
-                for c in range(self._start_col, self._end_col + 1)
-            ]
+            row_vals = [_stub_data_entry(self._sheet.getCellByPosition(c, r)) for c in range(self._start_col, self._end_col + 1)]
             rows.append(tuple(row_vals))
         return tuple(rows)
 
@@ -626,16 +658,7 @@ class CalcDocStub:
     Seed a 2D grid with ``data=``; override selection via kwargs.
     """
 
-    def __init__(
-        self,
-        data=None,
-        sheets=None,
-        url="test://calc",
-        selection=None,
-        active_sheet=None,
-        props=None,
-        **_kwargs,
-    ):
+    def __init__(self, data=None, sheets=None, url="test://calc", selection=None, active_sheet=None, props=None, **_kwargs):
         if sheets is not None:
             sheet_list = list(sheets)
         else:
@@ -733,6 +756,7 @@ class CalcDocStub:
 
 class MockContext:
     """Mock context object used as a stand-in for the UNO ComponentContext outside of LibreOffice."""
+
     def __init__(self):
         self.mock_values = {}
 

@@ -41,14 +41,7 @@ def test_run_async_worker_with_drain_next_tool_keeps_pumping():
         seen.append(item[0] if isinstance(item, tuple) else item)
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            lambda text, is_thinking: applied.append((text, is_thinking)),
-            on_done,
-            None,
-            q=q,
-        )
+        run_async_worker_with_drain(ctx, worker, lambda text, is_thinking: applied.append((text, is_thinking)), on_done, None, q=q)
 
     assert StreamQueueKind.NEXT_TOOL in seen
     assert StreamQueueKind.STREAM_DONE in seen
@@ -68,15 +61,7 @@ def test_run_stream_drain_loop_next_tool_false_keeps_pumping():
         seen.append(item[0])
         return item[0] == StreamQueueKind.STREAM_DONE
 
-    run_stream_drain_loop(
-        q,
-        None,
-        DrainOutcome(),
-        lambda text, is_thinking: applied.append((text, is_thinking)),
-        on_stream_done=on_stream_done,
-        on_stopped=lambda: None,
-        on_error=lambda err: None,
-    )
+    run_stream_drain_loop(q, None, DrainOutcome(), lambda text, is_thinking: applied.append((text, is_thinking)), on_stream_done=on_stream_done, on_stopped=lambda: None, on_error=lambda err: None)
     assert seen == [StreamQueueKind.NEXT_TOOL, StreamQueueKind.STREAM_DONE]
     assert ("still", False) in applied
 
@@ -93,23 +78,14 @@ def test_run_async_worker_with_drain_none_apply_chunk():
         q.put((StreamQueueKind.STREAM_DONE, "ok"))
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            None,
-            lambda item: done_calls.append(item) or True,
-            None,
-        )
+        run_async_worker_with_drain(ctx, worker, None, lambda item: done_calls.append(item) or True, None)
 
     assert done_calls == [(StreamQueueKind.STREAM_DONE, "ok")]
 
 
 @pytest.mark.parametrize("toolkit_factory", [DummyToolkit, lambda: None], ids=["with-toolkit", "toolkit-none"])
 def test_run_stream_drain_loop_basic(toolkit_factory):
-    outcome, applied, _errors, _stopped, _done = _drain(
-        [(StreamQueueKind.CHUNK, "hello"), (StreamQueueKind.STREAM_DONE, None)],
-        toolkit=toolkit_factory(),
-    )
+    outcome, applied, _errors, _stopped, _done = _drain([(StreamQueueKind.CHUNK, "hello"), (StreamQueueKind.STREAM_DONE, None)], toolkit=toolkit_factory())
     assert outcome.done is True
     assert ("hello", False) in applied
 
@@ -123,13 +99,11 @@ def test_run_stream_drain_loop_thinking():
     outcome = DrainOutcome()
 
     applied = []
+
     def apply_chunk(t, is_thinking):
         applied.append((t, is_thinking))
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=lambda e: None
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=lambda e: None)
 
     assert outcome.done is True
     assert ("[Thinking] ", True) in applied
@@ -145,13 +119,11 @@ def test_run_stream_drain_loop_error():
     outcome = DrainOutcome()
 
     errors = []
+
     def on_error(e):
         errors.append(e)
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, lambda t, is_thinking: None,
-        on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=on_error
-    )
+    run_stream_drain_loop(q, toolkit, outcome, lambda t, is_thinking: None, on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=on_error)
 
     assert outcome.done is True
     assert len(errors) == 1
@@ -170,15 +142,7 @@ def test_ui_thread_graceful_recovery():
     q.put((StreamQueueKind.CHUNK, "world"))
     q.put((StreamQueueKind.ERROR, ValueError("worker thread crashed due to JSON error")))
 
-    run_stream_drain_loop(
-        q,
-        toolkit,
-        outcome,
-        lambda t, is_thinking: applied.append((t, is_thinking)),
-        on_stream_done=lambda i: True,
-        on_stopped=lambda: None,
-        on_error=errors.append,
-    )
+    run_stream_drain_loop(q, toolkit, outcome, lambda t, is_thinking: applied.append((t, is_thinking)), on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=errors.append)
 
     assert outcome.done is True
     assert applied == [("helloworld", False)]
@@ -209,15 +173,7 @@ def test_run_stream_drain_loop_error_on_error_true_drops_batch_tail():
         done.append(item)
         return True
 
-    run_stream_drain_loop(
-        q,
-        toolkit,
-        outcome,
-        lambda t, is_thinking: applied.append(t),
-        on_stream_done=stream_done,
-        on_stopped=lambda: None,
-        on_error=on_error,
-    )
+    run_stream_drain_loop(q, toolkit, outcome, lambda t, is_thinking: applied.append(t), on_stream_done=stream_done, on_stopped=lambda: None, on_error=on_error)
 
     assert outcome.done is True
     assert len(errors) == 1
@@ -246,14 +202,7 @@ def test_worker_exception_on_error_true_still_applies_later_chunk():
         return True
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            lambda text, _is_thinking: applied.append(text),
-            lambda _item: None,
-            on_error,
-            q=shared,
-        )
+        run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, on_error, q=shared)
 
     assert len(errors) == 1
     assert "after retry" in applied
@@ -281,14 +230,7 @@ def test_closed_over_queue_error_skips_wrapper_stream_done():
         return True
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            lambda text, _is_thinking: applied.append(text),
-            lambda item: done_payloads.append(item),
-            on_error,
-            q=shared,
-        )
+        run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda item: done_payloads.append(item), on_error, q=shared)
 
     assert len(errors) == 1
     assert "recovered" in applied
@@ -320,14 +262,7 @@ def test_worker_error_put_then_raise_queues_single_error(caplog):
 
     with caplog.at_level(logging.ERROR, logger="plugin.framework.async_stream"):
         with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-            run_async_worker_with_drain(
-                ctx,
-                worker,
-                lambda text, _is_thinking: applied.append(text),
-                lambda _item: None,
-                on_error,
-                q=shared,
-            )
+            run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, on_error, q=shared)
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
             if any(r.exc_info is not None for r in caplog.records):
@@ -355,14 +290,7 @@ def test_non_tuple_terminal_skips_wrapper_stream_done():
             worker_q.put(terminal)
 
         with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-            run_async_worker_with_drain(
-                ctx,
-                worker,
-                lambda _text, _is_thinking: None,
-                lambda item: done.append(item),
-                lambda _err: None,
-                q=shared,
-            )
+            run_async_worker_with_drain(ctx, worker, lambda _text, _is_thinking: None, lambda item: done.append(item), lambda _err: None, q=shared)
 
         assert shared.empty()
         assert done == [terminal]
@@ -383,14 +311,7 @@ def test_run_async_worker_with_drain_toolkit_none_still_runs():
         q.put((StreamQueueKind.STREAM_DONE, {"ok": True}))
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=None):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            None,
-            on_done_fn=lambda item: done_calls.append(item),
-            on_error_fn=lambda err: errors.append(err),
-            name="test-worker",
-        )
+        run_async_worker_with_drain(ctx, worker, None, on_done_fn=lambda item: done_calls.append(item), on_error_fn=lambda err: errors.append(err), name="test-worker")
 
     assert errors == []
     assert len(done_calls) == 1
@@ -420,14 +341,7 @@ def test_run_async_worker_with_drain_failed_event_arm_does_not_start_worker():
     prev_override = set_drain_scheduler_override(lambda: _FailingPostRearm())
     reset_sentry_state()
     try:
-        run_async_worker_with_drain(
-            MagicMock(),
-            lambda _q: worker_started.__setitem__(0, True),
-            None,
-            None,
-            on_error_fn=lambda err: errors.append(err),
-            name="failing-arm-worker",
-        )
+        run_async_worker_with_drain(MagicMock(), lambda _q: worker_started.__setitem__(0, True), None, None, on_error_fn=lambda err: errors.append(err), name="failing-arm-worker")
         assert worker_started[0] is False
         assert len(errors) == 1
     finally:
@@ -528,10 +442,7 @@ def test_run_stream_drain_loop_stop_checker_mid_batch():
     # We should add a `stream_done` to break the loop normally if `stop_checker` somehow didn't stop the loop.
     q.put((StreamQueueKind.STREAM_DONE, None))
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=lambda i: True, on_stopped=on_stopped, on_error=lambda e: None, cancel=cancel
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=lambda i: True, on_stopped=on_stopped, on_error=lambda e: None, cancel=cancel)
 
     assert stopped_called[0] is True
     assert outcome.done is True
@@ -555,10 +466,7 @@ def test_run_stream_drain_loop_callback_raises():
 
     # It should not hang, but gracefully mark job_done as True
     # and swallow the exception in the catch-all.
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=on_error
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=on_error)
 
     assert outcome.done is True
 
@@ -579,7 +487,7 @@ def test_run_stream_drain_loop_tool_done_continue():
     def on_stream_done(item):
         if item[0] == StreamQueueKind.TOOL_DONE:
             tools_done.append(item)
-            return False # Continue the loop!
+            return False  # Continue the loop!
         elif item[0] == StreamQueueKind.STREAM_DONE:
             return True
         return False
@@ -589,10 +497,7 @@ def test_run_stream_drain_loop_tool_done_continue():
 
     q.put((StreamQueueKind.STREAM_DONE, None))
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=on_stream_done, on_stopped=noop, on_error=noop
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=on_stream_done, on_stopped=noop, on_error=noop)
 
     assert outcome.done is True
     assert len(tools_done) == 1
@@ -611,10 +516,7 @@ def test_run_stream_drain_loop_stopped():
     def on_stopped():
         stopped_called[0] = True
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, lambda t, is_thinking: None,
-        on_stream_done=lambda i: True, on_stopped=on_stopped, on_error=lambda e: None
-    )
+    run_stream_drain_loop(q, toolkit, outcome, lambda t, is_thinking: None, on_stream_done=lambda i: True, on_stopped=on_stopped, on_error=lambda e: None)
 
     assert stopped_called[0] is True
     assert outcome.done is True
@@ -628,6 +530,7 @@ def test_run_stream_drain_loop_tool_thinking():
     outcome = DrainOutcome()
 
     applied = []
+
     def apply_chunk(t, is_thinking):
         applied.append((t, is_thinking))
 
@@ -638,10 +541,7 @@ def test_run_stream_drain_loop_tool_thinking():
         pass
 
     # With show_search_thinking=True, it should apply the chunk
-    run_stream_drain_loop(
-        q, None, outcome, apply_chunk,
-        on_stream_done=stream_done, on_stopped=noop, on_error=noop, show_search_thinking=True
-    )
+    run_stream_drain_loop(q, None, outcome, apply_chunk, on_stream_done=stream_done, on_stopped=noop, on_error=noop, show_search_thinking=True)
 
     assert outcome.done is True
     assert ("Searching google...", True) in applied
@@ -653,13 +553,11 @@ def test_run_stream_drain_loop_tool_thinking():
 
     outcome2 = DrainOutcome()
     applied2 = []
+
     def apply_chunk2(t, is_thinking):
         applied2.append((t, is_thinking))
 
-    run_stream_drain_loop(
-        q2, None, outcome2, apply_chunk2,
-        on_stream_done=stream_done, on_stopped=noop, on_error=noop, show_search_thinking=False
-    )
+    run_stream_drain_loop(q2, None, outcome2, apply_chunk2, on_stream_done=stream_done, on_stopped=noop, on_error=noop, show_search_thinking=False)
 
     assert outcome2.done is True
     assert len(applied2) == 0
@@ -694,7 +592,7 @@ def test_run_stream_drain_loop_complex_interleaving():
         kind = item[0] if isinstance(item, tuple) else item
         if kind == StreamQueueKind.TOOL_DONE:
             tools_done.append(item)
-            return True # stop the loop for testing purposes
+            return True  # stop the loop for testing purposes
         if kind == StreamQueueKind.FINAL_DONE:
             applied.append((item[1], False))
             return True
@@ -703,10 +601,7 @@ def test_run_stream_drain_loop_complex_interleaving():
     def noop(*args, **kwargs):
         pass
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=stream_done, on_stopped=noop, on_error=noop, on_status_fn=on_status
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=stream_done, on_stopped=noop, on_error=noop, on_status_fn=on_status)
 
     assert outcome.done is True
 
@@ -758,27 +653,14 @@ def test_run_stream_drain_loop_next_tool_and_approval():
     def on_approval(item):
         approvals.append(item)
 
-    run_stream_drain_loop(
-        q, toolkit, outcome, apply_chunk,
-        on_stream_done=stream_done, on_stopped=on_stopped, on_error=lambda e: None,
-        on_approval_required=on_approval
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk, on_stream_done=stream_done, on_stopped=on_stopped, on_error=lambda e: None, on_approval_required=on_approval)
 
     assert outcome.done is True
-    assert [item[0] for item in stream_done_items] == [
-        StreamQueueKind.NEXT_TOOL,
-        StreamQueueKind.STREAM_DONE,
-    ]
+    assert [item[0] for item in stream_done_items] == [StreamQueueKind.NEXT_TOOL, StreamQueueKind.STREAM_DONE]
     assert ("after-next", False) in applied
 
     assert len(approvals) == 1
-    assert approvals[0] == (
-        StreamQueueKind.APPROVAL_REQUIRED,
-        "Do you allow file access?",
-        "read_file",
-        '{"path": "test.txt"}',
-        "req_1",
-    )
+    assert approvals[0] == (StreamQueueKind.APPROVAL_REQUIRED, "Do you allow file access?", "read_file", '{"path": "test.txt"}', "req_1")
 
 
 def test_run_stream_drain_loop_connection_drop():
@@ -821,16 +703,7 @@ def test_run_stream_drain_loop_connection_drop():
 
     # Run the drain loop in the main thread (simulated)
     # The loop should terminate when outcome.done becomes True, which happens on error
-    run_stream_drain_loop(
-        q,
-        toolkit,
-        outcome,
-        apply_chunk_fn,
-        on_stream_done,
-        on_stopped,
-        on_error,
-        on_status_fn,
-    )
+    run_stream_drain_loop(q, toolkit, outcome, apply_chunk_fn, on_stream_done, on_stopped, on_error, on_status_fn)
 
     t.join(timeout=1.0)
     assert not t.is_alive(), "Worker thread should have finished"
@@ -876,10 +749,7 @@ def test_stopped_item_on_stopped_raise_is_not_an_error():
         stopped.append(True)
         raise RuntimeError("stop handler failed")
 
-    outcome, _applied, errors, _stopped, _done = _drain(
-        [(StreamQueueKind.STOPPED, None)],
-        on_stopped=on_stopped,
-    )
+    outcome, _applied, errors, _stopped, _done = _drain([(StreamQueueKind.STOPPED, None)], on_stopped=on_stopped)
     assert outcome.done is True
     assert stopped == [True]
     assert errors == []
@@ -893,11 +763,7 @@ def test_stop_checker_on_stopped_raise_is_not_an_error():
         stopped.append(True)
         raise RuntimeError("stop handler failed")
 
-    outcome, _applied, errors, _stopped, _done = _drain(
-        [(StreamQueueKind.CHUNK, "hello")],
-        on_stopped=on_stopped,
-        cancel=cancelled_scope(),
-    )
+    outcome, _applied, errors, _stopped, _done = _drain([(StreamQueueKind.CHUNK, "hello")], on_stopped=on_stopped, cancel=cancelled_scope())
     assert outcome.done is True
     assert stopped == [True]
     assert errors == []
@@ -917,15 +783,7 @@ def test_run_stream_drain_loop_tool_call_and_tool_result():
     def apply_chunk(t, is_thinking):
         applied.append((t, is_thinking))
 
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        apply_chunk,
-        on_stream_done=lambda i: True,
-        on_stopped=lambda: None,
-        on_error=lambda e: None,
-    )
+    run_stream_drain_loop(q, None, outcome, apply_chunk, on_stream_done=lambda i: True, on_stopped=lambda: None, on_error=lambda e: None)
 
     assert outcome.done is True
     assert any("[Tool call]" in t for t, th in applied if not th)
@@ -992,10 +850,7 @@ def test_format_agent_tool_stream_line_basic() -> None:
 
 
 @pytest.mark.verification
-@given(
-    prefix=st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), min_size=1, max_size=10),
-    data=st.one_of(st.text(max_size=20), st.integers(), st.dictionaries(st.text(max_size=5), st.integers())),
-)
+@given(prefix=st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), min_size=1, max_size=10), data=st.one_of(st.text(max_size=20), st.integers(), st.dictionaries(st.text(max_size=5), st.integers())))
 @settings(max_examples=50)
 def test_hypothesis_format_agent_tool_stream_line_invariants(prefix: str, data: Any) -> None:
     res = _format_agent_tool_stream_line(prefix, data)
@@ -1017,15 +872,7 @@ def test_run_stream_drain_loop_error_handler():
     def on_error(e):
         error_received.append(e)
 
-    run_stream_drain_loop(
-        q,
-        DummyToolkit(),
-        outcome,
-        (lambda c, t: None),
-        on_error=on_error,
-        on_stream_done=(lambda x: True),
-        on_stopped=(lambda: None),
-    )
+    run_stream_drain_loop(q, DummyToolkit(), outcome, (lambda c, t: None), on_error=on_error, on_stream_done=(lambda x: True), on_stopped=(lambda: None))
     assert outcome.done
     assert len(error_received) == 1
     assert error_received[0]["status"] == "error"
@@ -1066,23 +913,8 @@ def test_stop_during_unlock_prompt_stops_and_sends_nothing(fake_keystore, locked
         t.start()
         return t
 
-    with (
-        patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()),
-        patch("plugin.framework.async_stream.run_in_background", side_effect=_spawn),
-        patch.object(client._transport, "send") as mock_send,
-    ):
-        run_stream_completion_async(
-            MagicMock(),
-            client,
-            "hi",
-            "sys",
-            64,
-            lambda *_a: None,
-            lambda: events.append("done"),
-            lambda _e: events.append("error"),
-            cancel=scope,
-            on_stopped_fn=lambda: events.append("stopped"),
-        )
+    with patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()), patch("plugin.framework.async_stream.run_in_background", side_effect=_spawn), patch.object(client._transport, "send") as mock_send:
+        run_stream_completion_async(MagicMock(), client, "hi", "sys", 64, lambda *_a: None, lambda: events.append("done"), lambda _e: events.append("error"), cancel=scope, on_stopped_fn=lambda: events.append("stopped"))
         assert events == ["stopped"]
         release.set()
         for t in threads:

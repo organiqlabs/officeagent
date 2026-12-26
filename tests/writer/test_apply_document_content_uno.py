@@ -11,34 +11,11 @@ from com.sun.star.style.BreakType import PAGE_BEFORE
 
 from plugin.doc.text_helpers import normalize_linebreaks
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    logo_32_path,
-    native_writer_tool_context,
-    pinned_writer_tool_context,
-    png_bytes,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, logo_32_path, native_writer_tool_context, pinned_writer_tool_context, png_bytes, with_native_doc
 from plugin.writer import review_authors, write_report
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.style_apply import ApplyStyle
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    body_texts,
-    find_first,
-    insert_named_table,
-    list_redline_types,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reset_body,
-    review_mode,
-    seed_styled_body,
-    seed_three_paras,
-    strike_substring,
-    tagged_runs,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, body_texts, find_first, insert_named_table, list_redline_types, list_redlines, recording_as, reject_all_changes, reset_body, review_mode, seed_styled_body, seed_three_paras, strike_substring, tagged_runs
 from tests.writer.roundtrip import roundtrip
 from com.sun.star.awt import Size
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
@@ -64,11 +41,7 @@ def _reset_three_paras(doc):
     text.insertString(cur, "Alpha one. Beta two.", False)
     text.insertControlCharacter(cur, 0, False)
     text.insertString(cur, "Outro paragraph.", False)
-    assert _body_structure(doc) == [
-        "P:Intro paragraph here.",
-        "P:Alpha one. Beta two.",
-        "P:Outro paragraph.",
-    ]
+    assert _body_structure(doc) == ["P:Intro paragraph here.", "P:Alpha one. Beta two.", "P:Outro paragraph."]
 
 
 def _select_match(doc, needle: str):
@@ -91,13 +64,7 @@ def test_insert_after_selected_text_keeps_view_selection_uno(ctx, doc):
     # Block HTML after selection at paragraph end.
     _reset_three_paras(doc)
     controller = _select_match(doc, "Beta two.")
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Beta two.",
-        position="after",
-        content="<p>New para.</p>",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta two.", position="after", content="<p>New para.</p>")
     assert res.get("status") == "ok", res
     assert controller.getViewCursor().getString() == "Beta two."
     assert "Beta two.\nNew para." in normalize_linebreaks(doc.getText().getString())
@@ -105,26 +72,14 @@ def test_insert_after_selected_text_keeps_view_selection_uno(ctx, doc):
     # Inline content after mid-paragraph selection.
     _reset_three_paras(doc)
     controller = _select_match(doc, "Alpha one.")
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Alpha one.",
-        position="after",
-        content=" INS",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Alpha one.", position="after", content=" INS")
     assert res.get("status") == "ok", res
     assert controller.getViewCursor().getString() == "Alpha one."
 
     # Plain multi-line content after selection at paragraph end.
     _reset_three_paras(doc)
     controller = _select_match(doc, "Beta two.")
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Beta two.",
-        position="after",
-        content="New A\n\nNew B",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta two.", position="after", content="New A\n\nNew B")
     assert res.get("status") == "ok", res
     assert controller.getViewCursor().getString() == "Beta two."
 
@@ -137,13 +92,7 @@ def test_insert_after_selection_tracked_keeps_view_selection_uno(ctx, doc):
     doc.setPropertyValue("RecordChanges", True)
     try:
         controller = _select_match(doc, "Beta two.")
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Beta two.",
-            position="after",
-            content="<p>New para.</p>",
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta two.", position="after", content="<p>New para.</p>")
         assert res.get("status") == "ok", res
         assert controller.getViewCursor().getString() == "Beta two."
     finally:
@@ -157,11 +106,7 @@ def test_insert_at_end_keeps_view_selection_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
     _reset_three_paras(doc)
     controller = _select_match(doc, "Outro paragraph.")
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="end",
-        content="<p>Tail.</p>",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="end", content="<p>Tail.</p>")
     assert res.get("status") == "ok", res
     assert controller.getViewCursor().getString() == "Outro paragraph."
 
@@ -177,13 +122,7 @@ def test_insert_after_caret_still_moves_caret_uno(ctx, doc):
     view_cursor.collapseToEnd()
     assert view_cursor.isCollapsed()
 
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Beta two.",
-        position="after",
-        content=" INS",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta two.", position="after", content=" INS")
     assert res.get("status") == "ok", res
     view_cursor = controller.getViewCursor()
     assert view_cursor.isCollapsed()
@@ -242,13 +181,7 @@ def test_position_before_after_apply_block_styles_uno(ctx, doc):
 
     for pos in ("before", "after"):
         seed_three_paras(doc)
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Replace me",
-            position=pos,
-            content=content,
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Replace me", position=pos, content=content)
         assert res.get("status") == "ok", res
         assert "warnings" not in res, res
         assert res.get("inserted") is True and res.get("position") == pos, res
@@ -273,23 +206,14 @@ def test_position_before_after_apply_block_styles_uno(ctx, doc):
 def test_position_before_after_inline_lands_at_match_edge_uno(ctx, doc):
     """Inline content goes at the exact start ('before') or end ('after') of the match, which stays."""
     tctx = native_writer_tool_context(doc, ctx)
-    for pos, expected in (
-        ("before", "Alpha one. XBeta two."),
-        ("after", "Alpha one. BetaX two."),
-    ):
+    for pos, expected in (("before", "Alpha one. XBeta two."), ("after", "Alpha one. BetaX two.")):
         _reset_three_paras(doc)
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Beta", position=pos, content="<b>X</b>"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta", position=pos, content="<b>X</b>")
         assert res.get("status") == "ok", res
         assert res.get("inserted") is True and res.get("position") == pos, res
         assert "replaced_count" not in res, res
         assert "snapped_to_paragraph" not in res, res
-        assert body_texts(doc.getText()) == [
-            "Intro paragraph here.",
-            expected,
-            "Outro paragraph.",
-        ], (pos, body_texts(doc.getText()))
+        assert body_texts(doc.getText()) == ["Intro paragraph here.", expected, "Outro paragraph."], (pos, body_texts(doc.getText()))
 
 
 @native_test
@@ -308,40 +232,20 @@ def test_all_matches_partial_style_skip_warning_uno(ctx, doc):
     text.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
     text.insertString(cur, "old tail", False)
 
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="old",
-        all_matches=True,
-        content='<p data-lo-style="Heading2">new</p>',
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="old", all_matches=True, content='<p data-lo-style="Heading2">new</p>')
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 2, res
     assert "warning" not in res, res
     diag = res["warnings"][0]
     assert diag["code"] == "STYLE_IGNORED_PARTIAL_MATCH", diag
     assert diag["matches_skipped"] == 1 and diag["matches_total"] == 2, diag
-    skip = (
-        "data-lo-style='Heading2' was not applied to 1 of 2 matches because they do not cover whole paragraphs"
-    )
+    skip = "data-lo-style='Heading2' was not applied to 1 of 2 matches because they do not cover whole paragraphs"
     assert skip in diag["message"] and skip in res["message"], res
     assert "in the host paragraph" in diag["message"], diag
     assert "apply_style restyles the whole paragraph containing the match." in diag["message"], diag
-    assert diag["suggested_call"] == {
-        "tool": "apply_style",
-        "arguments": {
-            "target": "search",
-            "old_content": "new",
-            "style": "Heading 2",
-            "case_sensitive": True,
-            "all_matches": True,
-        },
-    }, diag
+    assert diag["suggested_call"] == {"tool": "apply_style", "arguments": {"target": "search", "old_content": "new", "style": "Heading 2", "case_sensitive": True, "all_matches": True}}, diag
     assert_valid_suggested_call(diag["suggested_call"])
-    assert [(p.getPropertyValue("ParaStyleName"), p.getString()) for p in body_paragraphs(text)] == [
-        ("Heading 2", "new"),
-        ("Standard", "new tail"),
-    ]
+    assert [(p.getPropertyValue("ParaStyleName"), p.getString()) for p in body_paragraphs(text)] == [("Heading 2", "new"), ("Standard", "new tail")]
 
 
 @native_test
@@ -355,13 +259,7 @@ def test_position_after_styles_while_recording_stay_insert_only_uno(ctx, doc):
         seed_three_paras(doc)
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Replace me",
-                position=pos,
-                content='<p data-lo-style="Heading2">H</p>',
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Replace me", position=pos, content='<p data-lo-style="Heading2">H</p>')
             assert res.get("status") == "ok", res
             paras = {p.getString(): p for p in body_paragraphs(doc.getText())}
             assert paras["H"].getPropertyValue("ParaStyleName") == "Heading 2"
@@ -374,11 +272,7 @@ def test_position_after_styles_while_recording_stay_insert_only_uno(ctx, doc):
             assert set(rl_types) == {"Insert"}, (pos, rl_types)
 
             reject_all_changes(doc, ctx)
-            assert body_texts(doc.getText()) == [
-                "Keep before",
-                "Replace me",
-                "Keep after",
-            ]
+            assert body_texts(doc.getText()) == ["Keep before", "Replace me", "Keep after"]
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
@@ -411,9 +305,7 @@ def test_failed_table_insert_rolls_back_uno(ctx, doc):
                 if kwargs["target"] == "selection":
                     _select_match(doc, "Alpha one. Beta two.")
                 before_text = doc.getText().getString()
-                res = ApplyDocumentContent().execute(
-                    tctx, content=["<p>x</p><table></table>"], **kwargs
-                )
+                res = ApplyDocumentContent().execute(tctx, content=["<p>x</p><table></table>"], **kwargs)
                 assert res.get("status") == "error", (mode, kwargs, res)
                 assert res.get("code") == "TABLE_INSERT_FAILED", (mode, kwargs, res)
                 assert "Table insert produced no table in document." in res.get("message", ""), res
@@ -560,10 +452,7 @@ def test_full_document_leading_tables_record_accept_reject_and_rewrite_uno(ctx, 
             assert _body_structure(doc) == before
 
         for manual_rec in (False, True):
-            for draft_html in (
-                "<table><tr><td>D1</td></tr></table><p>t1</p>",
-                "<table><tr><td>D1</td></tr></table><table><tr><td>D1b</td></tr></table><p>t1</p>",
-            ):
+            for draft_html in ("<table><tr><td>D1</td></tr></table><p>t1</p>", "<table><tr><td>D1</td></tr></table><table><tr><td>D1b</td></tr></table><p>t1</p>"):
                 save({flag: "off" if manual_rec else "record"})
                 _reset_three_paras(doc)
                 if manual_rec:
@@ -605,10 +494,7 @@ def test_full_document_leading_table_rolls_back_on_import_failure_uno(ctx, doc):
             save({flag: mode})
             _setup_leading_tables(doc, count=1, page_desc=None)
             before = _body_structure(doc)
-            with patch(
-                "plugin.writer.html_import.import_and_drop_leftover",
-                side_effect=RuntimeError("boom"),
-            ):
+            with patch("plugin.writer.html_import.import_and_drop_leftover", side_effect=RuntimeError("boom")):
                 try:
                     ApplyDocumentContent().execute(tctx, target="full_document", content="<p>NEW</p>")
                     raise AssertionError("expected RuntimeError")
@@ -696,16 +582,11 @@ def test_full_document_leading_table_with_image_placeholder_uno(ctx, doc):
         finally:
             os.unlink(img_path)
         html_a = document_to_content(doc, ctx, scope="full")
-        wrapper_match = re.search(
-            r'<(div|span)\b[^>]*\bid="[^"]+"[^>]*>\s*(?:<p\b[^>]*>\s*)?<img\b[^>]*\bsrc=""[^>]*>\s*(?:</p>\s*)?</\1>',
-            html_a,
-        )
+        wrapper_match = re.search(r'<(div|span)\b[^>]*\bid="[^"]+"[^>]*>\s*(?:<p\b[^>]*>\s*)?<img\b[^>]*\bsrc=""[^>]*>\s*(?:</p>\s*)?</\1>', html_a)
         assert wrapper_match is not None, html_a
         replacement = f"{wrapper_match.group(0)}newlogo"
         assert 'src=""' in replacement
-        res_sr = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="logo", content=replacement
-        )
+        res_sr = ApplyDocumentContent().execute(tctx, target="search", old_content="logo", content=replacement)
         assert res_sr.get("status") == "ok", res_sr
         assert doc.getGraphicObjects().getCount() == 1
         execute_dispatch(ctx, controller, ".uno:AcceptAllTrackedChanges")
@@ -735,9 +616,7 @@ def test_full_document_leading_table_with_image_placeholder_uno(ctx, doc):
         text.insertString(cur, "tail", False)
         html_b = document_to_content(doc, ctx, scope="full")
         assert 'src=""' in html_b, html_b
-        res_b = ApplyDocumentContent().execute(
-            tctx, target="full_document", content=html_b.replace("tail", "updated")
-        )
+        res_b = ApplyDocumentContent().execute(tctx, target="full_document", content=html_b.replace("tail", "updated"))
         assert res_b.get("status") == "ok", res_b
         execute_dispatch(ctx, controller, ".uno:AcceptAllTrackedChanges")
         assert doc.getGraphicObjects().getCount() == 1
@@ -855,9 +734,7 @@ def test_selection_spans_table_hidden_section_table_verify_and_titled_pic_uno(ct
     header.insertTextContent(header.getStart(), htbl, False)
     text.setString("body")
     with patch.object(html_import, "insert_html_fragment_at_cursor"):
-        res = ApplyDocumentContent().execute(
-            tctx, target="full_document", content="<table><tr><td>x</td></tr></table>"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content="<table><tr><td>x</td></tr></table>")
     assert res.get("status") == "error", res
     assert res.get("code") == "TABLE_INSERT_FAILED", res
 
@@ -869,9 +746,7 @@ def test_selection_spans_table_hidden_section_table_verify_and_titled_pic_uno(ct
         tbl.initialize(1, 1)
         text.insertTextContent(text.getStart(), tbl, False)
         with patch.object(html_import, "insert_html_fragment_at_cursor"):
-            res = ApplyDocumentContent().execute(
-                tctx, target="full_document", content="<table><tr><td>x</td></tr></table>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="full_document", content="<table><tr><td>x</td></tr></table>")
         assert res.get("status") == "error", res
         assert res.get("code") == "TABLE_INSERT_FAILED", res
     finally:
@@ -892,9 +767,7 @@ def test_selection_spans_table_hidden_section_table_verify_and_titled_pic_uno(ct
     sel_all.gotoStart(False)
     sel_all.gotoEnd(True)
     controller.select(sel_all)
-    res_ok = ApplyDocumentContent().execute(
-        tctx, target="selection", content="<table><tr><td>replaced</td></tr></table>"
-    )
+    res_ok = ApplyDocumentContent().execute(tctx, target="selection", content="<table><tr><td>replaced</td></tr></table>")
     assert res_ok.get("status") == "ok", res_ok
 
     # 5. Titled picture round-trips through full_document without duplicating title text.
@@ -940,9 +813,7 @@ def test_selection_spans_table_hidden_section_table_verify_and_titled_pic_uno(ct
         doc.setPropertyValue("RecordChanges", True)
         try:
             html_end = document_to_content(doc, ctx, scope="full", include_images=False)
-            res_end = ApplyDocumentContent().execute(
-                tctx, target="full_document", content=html_end.replace("second", "SECOND")
-            )
+            res_end = ApplyDocumentContent().execute(tctx, target="full_document", content=html_end.replace("second", "SECOND"))
             assert res_end.get("status") == "ok", res_end
             execute_dispatch(ctx, controller, ".uno:AcceptAllTrackedChanges")
             assert doc.getGraphicObjects().getCount() == 1
@@ -1160,11 +1031,7 @@ def test_selection_in_print_preview_refuses_uno(ctx):
     try:
         doc.getText().setString("Hello preview")
         execute_dispatch(ctx, doc.getCurrentController(), ".uno:PrintPreview")
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="selection",
-            content="INS",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="INS")
         assert res.get("status") == "error", res
         assert res.get("code") == "SELECTION_NOT_TEXT", res
         assert doc.getText().getString() == "Hello preview"
@@ -1178,10 +1045,7 @@ def test_selection_in_print_preview_refuses_uno(ctx):
 def test_before_after_markup_decodes_html5_entities_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    for pos, content in (
-        ("before", "<b>&check; &lt;b&gt; &sect 2o R&#36;5</b> "),
-        ("after", "<p>&check; &lt;b&gt; &sect 2o R&#36;5</p>"),
-    ):
+    for pos, content in (("before", "<b>&check; &lt;b&gt; &sect 2o R&#36;5</b> "), ("after", "<p>&check; &lt;b&gt; &sect 2o R&#36;5</p>")):
         _clear_body(doc)
         doc.getText().setString("anchor")
         res = tool.execute(tctx, target="search", old_content="anchor", position=pos, content=content)
@@ -1235,13 +1099,7 @@ def test_linked_picture_round_trip_uno(ctx, doc):
             gfx.setName(name)
 
         # AT_PARAGRAPH: keep, change href, and remove <a> via full_document (clearing name and target).
-        _setup_pic(
-            AT_PARAGRAPH,
-            "https://example.org/orig",
-            "LinkedPara",
-            link_name="origName",
-            link_target="_blank",
-        )
+        _setup_pic(AT_PARAGRAPH, "https://example.org/orig", "LinkedPara", link_name="origName", link_target="_blank")
         html = document_to_content(doc, ctx, scope="full", include_images=False)
         res = ApplyDocumentContent().execute(tctx, target="full_document", content=html)
         assert res.get("status") == "ok", res
@@ -1280,20 +1138,10 @@ def test_linked_picture_round_trip_uno(ctx, doc):
         assert doc.getGraphicObjects().getByIndex(0).getPropertyValue("HyperLinkURL") == "https://example.org/aschar"
 
         # Wrapping an unlinked picture's wrapper in <a href target="_blank"> for each anchor type.
-        for anchor_type, name, tag in (
-            (AT_PARAGRAPH, "WrapPara", "div"),
-            (AT_CHARACTER, "WrapAtChar", "div"),
-            (AS_CHARACTER, "WrapAsChar", "span"),
-        ):
+        for anchor_type, name, tag in ((AT_PARAGRAPH, "WrapPara", "div"), (AT_CHARACTER, "WrapAtChar", "div"), (AS_CHARACTER, "WrapAsChar", "span")):
             _setup_pic(anchor_type, "", name)
             html_plain = document_to_content(doc, ctx, scope="full", include_images=False)
-            wrapped = re.sub(
-                rf'(<{tag}\b[^>]*\bid="{name}"[^>]*>.*?</{tag}>)',
-                r'<a href="https://example.org/wrapped" target="_blank">\1</a>',
-                html_plain,
-                count=1,
-                flags=re.DOTALL,
-            )
+            wrapped = re.sub(rf'(<{tag}\b[^>]*\bid="{name}"[^>]*>.*?</{tag}>)', r'<a href="https://example.org/wrapped" target="_blank">\1</a>', html_plain, count=1, flags=re.DOTALL)
             assert "https://example.org/wrapped" in wrapped, html_plain
             res_w = ApplyDocumentContent().execute(tctx, target="full_document", content=wrapped)
             assert res_w.get("status") == "ok", res_w
@@ -1308,13 +1156,7 @@ def test_linked_picture_round_trip_uno(ctx, doc):
         # Unlinked AS_CHARACTER picture inside a text link stays unlinked while text keeps its link.
         _setup_pic(AS_CHARACTER, "", "InsideTextLink")
         html_in = document_to_content(doc, ctx, scope="full", include_images=False)
-        text_linked = re.sub(
-            r'(<div\b[^>]*data-lo-style="Standard"[^>]*>)(.*?)(</div>)',
-            r'\1<a href="https://example.org/text">\2</a>\3',
-            html_in,
-            count=1,
-            flags=re.DOTALL,
-        )
+        text_linked = re.sub(r'(<div\b[^>]*data-lo-style="Standard"[^>]*>)(.*?)(</div>)', r'\1<a href="https://example.org/text">\2</a>\3', html_in, count=1, flags=re.DOTALL)
         assert "https://example.org/text" in text_linked, html_in
         res_tl = ApplyDocumentContent().execute(tctx, target="full_document", content=text_linked)
         assert res_tl.get("status") == "ok", res_tl
@@ -1328,13 +1170,7 @@ def test_linked_picture_round_trip_uno(ctx, doc):
         # Recorded AS_CHARACTER wrap: only Insert/Delete redlines; Accept leaves one linked picture.
         _setup_pic(AS_CHARACTER, "", "RecWrapAsChar")
         html_rec = document_to_content(doc, ctx, scope="full", include_images=False)
-        wrapped_rec = re.sub(
-            r'(<span\b[^>]*\bid="RecWrapAsChar"[^>]*>.*?</span>)',
-            r'<a href="https://example.org/rec" target="_blank">\1</a>',
-            html_rec,
-            count=1,
-            flags=re.DOTALL,
-        )
+        wrapped_rec = re.sub(r'(<span\b[^>]*\bid="RecWrapAsChar"[^>]*>.*?</span>)', r'<a href="https://example.org/rec" target="_blank">\1</a>', html_rec, count=1, flags=re.DOTALL)
         doc.setPropertyValue("RecordChanges", True)
         try:
             res_rw = ApplyDocumentContent().execute(tctx, target="full_document", content=wrapped_rec)
@@ -1347,11 +1183,7 @@ def test_linked_picture_round_trip_uno(ctx, doc):
                 rl_types.add(str(rls.nextElement().getPropertyValue("RedlineType")))
             assert rl_types == {"Insert", "Delete"}, rl_types
             gfx_objs = doc.getGraphicObjects()
-            assert any(
-                gfx_objs.getByIndex(i).getPropertyValue("HyperLinkURL") == "https://example.org/rec"
-                and gfx_objs.getByIndex(i).getPropertyValue("HyperLinkTarget") == "_blank"
-                for i in range(gfx_objs.getCount())
-            )
+            assert any(gfx_objs.getByIndex(i).getPropertyValue("HyperLinkURL") == "https://example.org/rec" and gfx_objs.getByIndex(i).getPropertyValue("HyperLinkTarget") == "_blank" for i in range(gfx_objs.getCount()))
             execute_dispatch(ctx, doc.getCurrentController(), ".uno:AcceptAllTrackedChanges")
             assert doc.getGraphicObjects().getCount() == 1
             pic = doc.getGraphicObjects().getByIndex(0)
@@ -1896,10 +1728,7 @@ def test_linked_picture_inside_text_link_keeps_trailing_link_uno(ctx, doc):
             g.setName("NestedPic")
             g.setPropertyValue("HyperLinkURL", "https://pic/l")
 
-            html = (
-                '<p data-lo-style="Standard"><a href="https://text/l">before '
-                '<a href="https://pic/l"><span id="NestedPic"><img src=""/></span></a> after</a></p>'
-            )
+            html = '<p data-lo-style="Standard"><a href="https://text/l">before <a href="https://pic/l"><span id="NestedPic"><img src=""/></span></a> after</a></p>'
             res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content=html)
             assert res.get("status") == "ok", res
             desc = doc.createSearchDescriptor()
@@ -1937,9 +1766,7 @@ def test_recorded_full_document_at_paragraph_surviving_picture_link_uno(ctx, doc
         g.setName("SurvPic")
         g.setPropertyValue("HyperLinkURL", "https://pic/old")
 
-        html = document_to_content(doc, ctx, scope="full", include_images=False).replace(
-            "https://pic/old", "https://pic/new"
-        )
+        html = document_to_content(doc, ctx, scope="full", include_images=False).replace("https://pic/old", "https://pic/new")
         doc.setPropertyValue("RecordChanges", True)
         try:
             res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content=html)
@@ -2154,10 +1981,7 @@ def test_apply_content_refuses_crossing_deletion_and_handles_all_matches_uno(ctx
             case_doc.setPropertyValue("RecordChanges", False)
         assert res["status"] == "ok", res
         assert visible_range_text(case_doc, case_doc.getText()) == "Word here"
-        assert any(
-            r["type"] == "Delete" and r["RedlineComment"] == "keep-me" and r["RedlineAuthor"] == orig_author
-            for r in list_redlines(case_doc)
-        ), list_redlines(case_doc)
+        assert any(r["type"] == "Delete" and r["RedlineComment"] == "keep-me" and r["RedlineAuthor"] == orig_author for r in list_redlines(case_doc)), list_redlines(case_doc)
         reject_all_changes(case_doc, ctx)
         assert case_doc.getText().getString() == "Word here there"
 
@@ -2175,9 +1999,7 @@ def test_apply_content_refuses_crossing_deletion_and_handles_all_matches_uno(ctx
         finally:
             case_doc.setPropertyValue("RecordChanges", False)
         tctx = native_writer_tool_context(case_doc, ctx)
-        dry_past = tool.execute_safe(
-            tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=20
-        )
+        dry_past = tool.execute_safe(tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=20)
         assert dry_past["status"] == "ok", dry_past
         assert dry_past["selected_match"].get("edit_refused") == "MATCH_CROSSES_DELETION", dry_past["selected_match"]
 
@@ -2185,9 +2007,7 @@ def test_apply_content_refuses_crossing_deletion_and_handles_all_matches_uno(ctx
         _setup_crossing(case_doc, "Word here there and Word there")
         tctx = native_writer_tool_context(case_doc, ctx)
 
-        dry = tool.execute_safe(
-            tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=0
-        )
+        dry = tool.execute_safe(tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=0)
         assert dry["status"] == "ok", dry
         assert dry["replaceable"][0]["text"] == "Word there", dry["replaceable"][0]
         assert dry["replaceable"][0].get("edit_refused") == "MATCH_CROSSES_DELETION", dry["replaceable"]
@@ -2197,9 +2017,7 @@ def test_apply_content_refuses_crossing_deletion_and_handles_all_matches_uno(ctx
 
         case_doc.setPropertyValue("RecordChanges", True)
         try:
-            dry_rec = tool.execute_safe(
-                tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=0
-            )
+            dry_rec = tool.execute_safe(tctx, target="search", old_content="Word there", content="Clean", dry_run=True, occurrence=0)
         finally:
             case_doc.setPropertyValue("RecordChanges", False)
         assert dry_rec["status"] == "ok", dry_rec
@@ -2211,18 +2029,14 @@ def test_apply_content_refuses_crossing_deletion_and_handles_all_matches_uno(ctx
         assert "1 more match(es) run across a pending tracked deletion" in res_all["message"], res_all
         assert visible_range_text(case_doc, case_doc.getText()) == "Word there and Clean"
 
-        res_after = tool.execute_safe(
-            tctx, target="search", old_content="Word there", content="!", position="after"
-        )
+        res_after = tool.execute_safe(tctx, target="search", old_content="Word there", content="!", position="after")
         assert res_after["status"] == "ok", res_after
         assert visible_range_text(case_doc, case_doc.getText()) == "Word there! and Clean"
 
     with TestingFactory.native_doc(ctx, doc_type="writer", reuse=False) as case_doc:
         _setup_crossing(case_doc, "Word here there and Word there")
         tctx = native_writer_tool_context(case_doc, ctx)
-        res_occ = tool.execute_safe(
-            tctx, target="search", old_content="Word there", content="Second", occurrence=1
-        )
+        res_occ = tool.execute_safe(tctx, target="search", old_content="Word there", content="Second", occurrence=1)
         assert res_occ["status"] == "ok", res_occ
         assert visible_range_text(case_doc, case_doc.getText()) == "Word there and Second"
 
@@ -2243,18 +2057,14 @@ def test_apply_content_anchor_across_deletion_unless_recorded_uno(ctx):
         raw_before = normalize_linebreaks(case_doc.getText().getString())
         tctx = native_writer_tool_context(case_doc, ctx)
 
-        refused = tool.execute_safe(
-            tctx, target="search", start_anchor="Alpha", end_anchor="Delta", content="Rewritten clause"
-        )
+        refused = tool.execute_safe(tctx, target="search", start_anchor="Alpha", end_anchor="Delta", content="Rewritten clause")
         assert refused["status"] == "error" and refused["code"] == "MATCH_CROSSES_DELETION", refused
         assert normalize_linebreaks(case_doc.getText().getString()) == raw_before
         assert any(r["type"] == "Delete" and r["RedlineAuthor"] == "Alice" for r in list_redlines(case_doc))
 
         case_doc.setPropertyValue("RecordChanges", True)
         try:
-            ok = tool.execute_safe(
-                tctx, target="search", start_anchor="Alpha", end_anchor="Delta", content="Rewritten clause"
-            )
+            ok = tool.execute_safe(tctx, target="search", start_anchor="Alpha", end_anchor="Delta", content="Rewritten clause")
         finally:
             case_doc.setPropertyValue("RecordChanges", False)
         assert ok["status"] == "ok", ok
@@ -2273,9 +2083,7 @@ def test_apply_content_anchor_across_deletion_unless_recorded_uno(ctx):
         try:
             r1 = tool.execute_safe(tctx, target="search", old_content="30", content="60")
             assert r1["status"] == "ok", r1
-            r2 = tool.execute_safe(
-                tctx, target="search", old_content="within 60 days", content="within sixty days"
-            )
+            r2 = tool.execute_safe(tctx, target="search", old_content="within 60 days", content="within sixty days")
             assert r2["status"] == "ok", r2
         finally:
             save({"doc.agent_edit_review_mode": prev})
@@ -2329,10 +2137,7 @@ def test_selection_as_character_object_inserts_after_it_uno(ctx):
     try:
         for recording in (False, True):
             for kind in ("graphic", "frame", "shape", "ole"):
-                for content, expected_paras in (
-                    ("Cap", ["Intro<Frame>Cap"]),
-                    ("<p>Cap</p>", ["Intro<Frame>", "Cap"]),
-                ):
+                for content, expected_paras in (("Cap", ["Intro<Frame>Cap"]), ("<p>Cap</p>", ["Intro<Frame>", "Cap"])):
                     with TestingFactory.native_doc(ctx, doc_type="writer", reuse=False) as doc:
                         doc.setPropertyValue("RecordChanges", False)
                         text = doc.getText()
@@ -2403,9 +2208,7 @@ def test_selection_as_character_object_inserts_after_it_uno(ctx):
             text.insertString(text.getEnd(), "Outro", False)
             assert _visible_paras(doc) == ["Intro<Frame>Outro"]
             doc.getCurrentController().select(g)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx), target="selection", content="<p>Cap</p>"
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="<p>Cap</p>")
             assert res.get("status") == "ok", res
             assert res.get("snapped_to_paragraph") is True, res
             assert "after the paragraph that holds it" in res.get("message", ""), res
@@ -2448,9 +2251,7 @@ def test_selection_floating_or_several_objects_refuse_uno(ctx):
             text.insertTextContent(text.getStart(), g, False)
             doc.setPropertyValue("RecordChanges", True)
             doc.getCurrentController().select(g)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx), target="selection", content="x"
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="x")
             assert res.get("status") == "error", res
             assert res.get("code") == "SELECTION_NOT_TEXT", res
             assert _visible_paras(doc) == ["<Frame>"]
@@ -2468,17 +2269,13 @@ def test_selection_floating_or_several_objects_refuse_uno(ctx):
             s2.setSize(uno.createUnoStruct("com.sun.star.awt.Size", 500, 500))
             text.insertTextContent(text.getStart(), s1, False)
             text.insertTextContent(text.getStart(), s2, False)
-            shapes = ctx.ServiceManager.createInstanceWithContext(
-                "com.sun.star.drawing.ShapeCollection", ctx
-            )
+            shapes = ctx.ServiceManager.createInstanceWithContext("com.sun.star.drawing.ShapeCollection", ctx)
             shapes.add(s1)
             shapes.add(s2)
             ctrl = doc.getCurrentController()
             ctrl.select(shapes)
             assert ctrl.getSelection().getCount() == 2
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx), target="selection", content="x"
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="x")
             assert res.get("status") == "error", res
             assert res.get("code") == "SELECTION_NOT_TEXT", res
             assert _visible_paras(doc) == ["<Frame><Frame>Keep"]
@@ -2496,10 +2293,7 @@ def test_image_insert_then_selection_insert_lands_after_image_uno(ctx):
     img_path = _write_tiny_png()
     try:
         for recording in (False, True):
-            for content, expected_paras in (
-                ("Caption", ["Start<Frame>Caption"]),
-                ("<p>Caption</p>", ["Start<Frame>", "Caption"]),
-            ):
+            for content, expected_paras in (("Caption", ["Start<Frame>Caption"]), ("<p>Caption</p>", ["Start<Frame>", "Caption"])):
                 with TestingFactory.native_doc(ctx, doc_type="writer", reuse=False) as doc:
                     doc.setPropertyValue("RecordChanges", recording)
                     text = doc.getText()
@@ -2507,9 +2301,7 @@ def test_image_insert_then_selection_insert_lands_after_image_uno(ctx):
                     vc = doc.getCurrentController().getViewCursor()
                     vc.gotoEnd(False)
                     tctx = native_writer_tool_context(doc, ctx)
-                    img_res = ImageInsert().execute(
-                        tctx, path=img_path, target="body", style="Standard", auto_height=True
-                    )
+                    img_res = ImageInsert().execute(tctx, path=img_path, target="body", style="Standard", auto_height=True)
                     assert img_res.get("status") == "ok", img_res
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=content)
                     assert res.get("status") == "ok", (recording, content, res)
@@ -2595,9 +2387,7 @@ def test_user_recording_with_review_off_reports_tracked_uno(ctx):
                 assert "review_mode" not in res, res
 
                 after = _type_author_counts(doc)
-                assert after - before == Counter({("Insert", expected_author): 1, ("Delete", expected_author): 1}), (
-                    after - before
-                )
+                assert after - before == Counter({("Insert", expected_author): 1, ("Delete", expected_author): 1}), after - before
 
                 # Writing back the same text leaves no new redline and no pending_review.
                 before_noop = after
@@ -2608,11 +2398,7 @@ def test_user_recording_with_review_off_reports_tracked_uno(ctx):
                 assert _type_author_counts(doc) == before_noop
 
                 reject_all_changes(doc, ctx)
-                assert _visible_paras(doc) == [
-                    "Intro paragraph here.",
-                    "Alpha one. Beta two.",
-                    "Outro paragraph.",
-                ], _visible_paras(doc)
+                assert _visible_paras(doc) == ["Intro paragraph here.", "Alpha one. Beta two.", "Outro paragraph."], _visible_paras(doc)
             finally:
                 doc.setPropertyValue("RecordChanges", False)
     finally:
@@ -2639,12 +2425,7 @@ def test_recorded_whole_block_replace_does_not_claim_formatting_preserved_uno(ct
     save({"doc.agent_edit_diff_threshold": 0.0})
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="The Supplier shall deliver the Goods within thirty days.",
-            content=["The Supplier shall deliver the Goods within forty days."],
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="The Supplier shall deliver the Goods within thirty days.", content=["The Supplier shall deliver the Goods within forty days."])
     finally:
         doc.setPropertyValue("RecordChanges", False)
         save({"doc.agent_edit_diff_threshold": prev_thresh})
@@ -2664,6 +2445,7 @@ def test_recorded_whole_block_replace_does_not_claim_formatting_preserved_uno(ct
 @roundtrip
 def test_apply_content_recorded_surgical_keeps_other_author_change_uno(ctx, doc):
     """apply_content with RecordChanges on and another author's change in the block edits surgically and keeps Alice's redlines."""
+
     def seed():
         doc.getText().setString("Alpha beta gamma delta epsilon.")
         with recording_as(doc, ctx, "Alice"):
@@ -2678,12 +2460,7 @@ def test_apply_content_recorded_surgical_keeps_other_author_change_uno(ctx, doc)
         seed()
         tool_ctx = native_writer_tool_context(doc, ctx)
         with recording_as(doc, ctx, "Bob"):
-            res = ApplyDocumentContent().execute(
-                tool_ctx,
-                target="search",
-                old_content="Alpha BETA gamma delta epsilon.",
-                content=["Alpha BETA gamma DELTA epsilon."],
-            )
+            res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Alpha BETA gamma delta epsilon.", content=["Alpha BETA gamma DELTA epsilon."])
         assert res["status"] == "ok", res
         assert "(formatting preserved)" in res["message"], res
         assert "gone after Accept" not in res["message"], res
@@ -2695,12 +2472,7 @@ def test_apply_content_recorded_surgical_keeps_other_author_change_uno(ctx, doc)
 
         seed()
         with recording_as(doc, ctx, "Bob"):
-            res2 = ApplyDocumentContent().execute(
-                tool_ctx,
-                target="search",
-                old_content="Alpha BETA gamma delta epsilon.",
-                content=["Alpha BETA gamma DELTA epsilon."],
-            )
+            res2 = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Alpha BETA gamma delta epsilon.", content=["Alpha BETA gamma DELTA epsilon."])
         assert res2["status"] == "ok", res2
         reject_all_changes(doc, ctx)
         assert doc.getText().getString() == "Alpha beta gamma delta epsilon."
@@ -2725,12 +2497,7 @@ def test_untracked_whole_block_replace_does_not_claim_formatting_preserved_uno(c
     prev_thresh = get_config("doc.agent_edit_diff_threshold")
     save({"doc.agent_edit_diff_threshold": 0.0})
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Within thirty days the Supplier shall deliver the Goods.",
-            content=["Within forty days the Supplier shall deliver the Goods."],
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Within thirty days the Supplier shall deliver the Goods.", content=["Within forty days the Supplier shall deliver the Goods."])
     finally:
         save({"doc.agent_edit_diff_threshold": prev_thresh})
     assert res["status"] == "ok", res
@@ -2752,10 +2519,7 @@ def test_untracked_whole_block_replace_does_not_claim_formatting_preserved_uno(c
 @roundtrip
 def test_apply_content_untracked_whole_paragraph_keeps_links_uno(ctx, doc):
     """Default untracked apply_content over a formatted clause keeps bold, italic and link boundaries."""
-    clause = (
-        "The Supplier shall deliver the Goods to the Buyer within thirty days of the Order Date, "
-        "and the Buyer shall pay the Price as set out in Schedule A within sixty days after delivery."
-    )
+    clause = "The Supplier shall deliver the Goods to the Buyer within thirty days of the Order Date, and the Buyer shall pay the Price as set out in Schedule A within sixty days after delivery."
     new = clause.replace("thirty", "forty")
     reset_body(doc, ctx, clause)
     for word in ("Supplier", "Goods"):
@@ -2765,12 +2529,7 @@ def test_apply_content_untracked_whole_paragraph_keeps_links_uno(ctx, doc):
 
     before = tagged_runs(doc)
     with review_mode("off"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content=clause,
-            content=[new],
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=clause, content=[new])
     assert res["status"] == "ok", res
     assert "(formatting preserved)" in res["message"], res
     assert tagged_runs(doc) == before, tagged_runs(doc)
@@ -2790,8 +2549,7 @@ def test_search_edit_skips_table_of_contents_entries_uno(ctx, doc):
 
     tool = ApplyDocumentContent()
     # An anchor range inside the TOC is refused, and the advice is about the index, not unprotecting it.
-    anchored = tool.execute(
-        tctx, target="search", start_anchor="Definitions", end_anchor="Definitions", content="Defined Terms")
+    anchored = tool.execute(tctx, target="search", start_anchor="Definitions", end_anchor="Definitions", content="Defined Terms")
     assert anchored.get("code") == "PROTECTED_SECTION", anchored
     assert "section_set_protection" not in anchored["message"], anchored
 
@@ -2841,9 +2599,7 @@ def test_search_edit_with_block_old_content_takes_the_whole_paragraph_uno(ctx):
         with TestingFactory.native_doc(ctx, reuse=False) as doc:
             text = doc.getText()
             text.setString("\r".join((longer, "\tE-mail:", "E-mail:")))
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx), target="search", old_content=old, content="<p>Phone:</p>", **kwargs
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content="<p>Phone:</p>", **kwargs)
             assert res["status"] == "ok", (old, kwargs, res)
             assert body_texts(text) == expected, (old, kwargs, body_texts(text))
 
@@ -2883,12 +2639,7 @@ def test_search_edit_with_block_old_content_stays_on_a_bookmarked_paragraph_uno(
     style.setPropertyValue("FooterIsOn", True)
     footer = style.getPropertyValue("FooterText")
     footer.setString("Confidential")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="<p>Confidential</p>",
-        content='<p><a id="Mark"></a>Private</p>',
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="<p>Confidential</p>", content='<p><a id="Mark"></a>Private</p>')
     assert res["status"] == "ok", res
     assert footer.getString() == "Confidential"
     assert body_texts(text) == ["Private", "Body"], body_texts(text)
@@ -2905,9 +2656,7 @@ def test_search_edit_with_block_keeps_a_bookmark_in_the_edge_space_uno(ctx, doc)
     bookmark = doc.createInstance("com.sun.star.text.Bookmark")
     bookmark.setName("Mark")
     text.insertTextContent(at, bookmark, False)
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="<p>Hello</p>", content="<p>Bye</p>"
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="<p>Hello</p>", content="<p>Bye</p>")
     assert res["status"] == "ok", res
     assert "Bye" in body_texts(text)[0], body_texts(text)
     assert doc.getBookmarks().hasByName("Mark"), body_texts(text)
@@ -2982,9 +2731,7 @@ def test_recorded_replace_refuses_over_foreign_format_change_uno(ctx, doc):
         find_first(doc, "plain").setPropertyValue("CharWeight", 150.0)
     before = list_redlines(doc)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="two plain text", content="two simple text"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="two plain text", content="two simple text")
     assert res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res
     assert list_redlines(doc) == before
     assert body_texts(doc.getText()) == ["Alpha one.", "Beta two plain text."]
@@ -3001,24 +2748,18 @@ def test_unrecorded_replace_refuses_over_foreign_format_change_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        dry = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="two plain text", content="two simple text", dry_run=True, occurrence=0
-        )
+        dry = ApplyDocumentContent().execute(tctx, target="search", old_content="two plain text", content="two simple text", dry_run=True, occurrence=0)
         assert dry["status"] == "ok", dry
         assert dry["replaceable"][0].get("edit_refused") == "MATCH_CROSSES_FORMAT_CHANGE", dry
         assert dry["selected_match"].get("edit_refused") == "MATCH_CROSSES_FORMAT_CHANGE", dry
         assert "edit_refused" not in dry["replaceable"][1], dry
 
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="two plain text", content="two simple text"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="two plain text", content="two simple text")
         assert res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res
         assert list_redlines(doc) == before
         assert body_texts(doc.getText()) == ["Beta two plain text.", "Gamma two plain text."]
 
-        many = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="two plain text", content="two simple text", all_matches=True
-        )
+        many = ApplyDocumentContent().execute(tctx, target="search", old_content="two plain text", content="two simple text", all_matches=True)
         assert many["status"] == "ok", many
         assert many["replaced_count"] == 1, many
         assert "formatting change" in many["message"], many
@@ -3043,9 +2784,7 @@ def test_unrecorded_replace_refuses_over_foreign_format_change_uno(ctx, doc):
     cell_redlines = list_redlines(doc)
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        val_res = ApplyDocumentContent().execute_safe(
-            tctx, target="search", old_content="34", content="99"
-        )
+        val_res = ApplyDocumentContent().execute_safe(tctx, target="search", old_content="34", content="99")
     assert val_res["status"] == "error", val_res
     assert val_res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", val_res
     assert "rewrites the whole cell" in val_res["message"], val_res
@@ -3069,9 +2808,7 @@ def test_dry_run_selected_match_past_preview_refuses_foreign_format_change_uno(c
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        dry = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="two plain text", content="two simple text", dry_run=True, occurrence=20
-        )
+        dry = ApplyDocumentContent().execute(tctx, target="search", old_content="two plain text", content="two simple text", dry_run=True, occurrence=20)
     assert dry["status"] == "ok", dry
     assert len(dry["replaceable"]) == 20, dry
     assert all("edit_refused" not in row for row in dry["replaceable"]), dry["replaceable"]
@@ -3111,9 +2848,7 @@ def test_recorded_replace_over_own_format_change_flags_style_unreviewed_uno(ctx,
     with recording_as(doc, ctx, review_authors.INSERT_AUTHOR):
         find_first(doc, "plain").setPropertyValue("CharWeight", 150.0)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="two plain text", content="two simple text"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="two plain text", content="two simple text")
     assert res.get("status") == "ok", res
     assert res.get("style_unreviewed") is True, res
     assert res.get("warnings"), res
@@ -3129,18 +2864,14 @@ def test_recorded_full_document_refuses_over_foreign_format_change_uno(ctx, doc)
         find_first(doc, "plain").setPropertyValue("CharWeight", 150.0)
     before = list_redlines(doc)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>")
     assert res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res
     assert list_redlines(doc) == before
     assert body_texts(doc.getText()) == ["Alpha one.", "Beta two plain text."]
 
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        res_off = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>"
-        )
+        res_off = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>")
     assert res_off.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res_off
     assert list_redlines(doc) == before
     assert body_texts(doc.getText()) == ["Alpha one.", "Beta two plain text."]
@@ -3149,9 +2880,7 @@ def test_recorded_full_document_refuses_over_foreign_format_change_uno(ctx, doc)
     assert find_first(doc, "plain").getPropertyValue("CharWeight") == 100.0
 
     with review_mode("off"):
-        plain_res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>"
-        )
+        plain_res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>")
     assert plain_res.get("status") == "ok", plain_res
     assert body_texts(doc.getText()) == ["Replaced all."]
 
@@ -3174,9 +2903,7 @@ def test_recorded_full_document_refuses_over_foreign_format_in_leading_table_uno
         cell_cursor.setPropertyValue("CharWeight", 150.0)
     before = list_redlines(doc)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>")
     assert res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res
     assert list_redlines(doc) == before
 
@@ -3192,9 +2919,7 @@ def test_recorded_selection_replace_refuses_over_foreign_format_change_uno(ctx, 
     before = list_redlines(doc)
     doc.getCurrentController().select(find_first(doc, "two plain text"))
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="selection", content="two simple text"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="two simple text")
     assert res.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res
     assert list_redlines(doc) == before
     assert body_texts(doc.getText()) == ["Alpha one.", "Beta two plain text."]
@@ -3210,9 +2935,7 @@ def test_recorded_full_document_over_own_format_change_flags_style_unreviewed_un
     with recording_as(doc, ctx, review_authors.INSERT_AUTHOR):
         find_first(doc, "plain").setPropertyValue("CharWeight", 150.0)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced all.</p>")
     assert res.get("status") == "ok", res
     assert res.get("style_unreviewed") is True, res
     assert res.get("warnings"), res
@@ -3252,9 +2975,7 @@ def test_all_matches_skips_match_over_foreign_format_change_across_texts_uno(ctx
     alice = [r for r in list_redlines(doc) if r["RedlineAuthor"] == "Alice"]
     assert alice, list_redlines(doc)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Vendor", content="Supplier", all_matches=True
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Vendor", content="Supplier", all_matches=True)
     assert res.get("status") == "ok", res
     assert [r for r in list_redlines(doc) if r["RedlineAuthor"] == "Alice"] == alice
     assert frame_text.getString() == "Gamma Vendor."
@@ -3269,10 +2990,7 @@ def test_accepted_one_of_two_same_signature_paragraph_style_changes_is_flagged_u
     reset_body(doc, ctx, "Alpha one.", "Beta two plain text.", "Gamma three end.")
     stamp = uno.createUnoStruct("com.sun.star.util.DateTime")
     stamp.Year, stamp.Month, stamp.Day, stamp.Hours = 2026, 11, 27, 10
-    props = (
-        uno.createUnoStruct("com.sun.star.beans.PropertyValue", "RedlineAuthor", 0, "Counsel", 0),
-        uno.createUnoStruct("com.sun.star.beans.PropertyValue", "RedlineDateTime", 0, stamp, 0),
-    )
+    props = (uno.createUnoStruct("com.sun.star.beans.PropertyValue", "RedlineAuthor", 0, "Counsel", 0), uno.createUnoStruct("com.sun.star.beans.PropertyValue", "RedlineDateTime", 0, stamp, 0))
     doc.setPropertyValue("RecordChanges", True)
     try:
         for needle in ("Beta two plain text.", "Gamma three end."):
@@ -3282,9 +3000,7 @@ def test_accepted_one_of_two_same_signature_paragraph_style_changes_is_flagged_u
         doc.setPropertyValue("RecordChanges", False)
     assert list_redline_types(doc).count("ParagraphFormat") == 2
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="two", content="2"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="two", content="2")
     assert res.get("status") == "ok", res
     assert list_redline_types(doc).count("ParagraphFormat") == 1
     assert res.get("style_unreviewed") is True, res
@@ -3315,15 +3031,11 @@ def test_apply_content_regex_refuses_crossing_deletion_unless_recorded_uno(ctx, 
         assert "DELINLINE " in text.getString()
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Delete", "Alice")]
 
-        dry = tool.execute(
-            tctx, target="search", old_content="keeps.*word", regex=True, content="REPLACED", dry_run=True
-        )
+        dry = tool.execute(tctx, target="search", old_content="keeps.*word", regex=True, content="REPLACED", dry_run=True)
         assert dry.get("status") == "ok", dry
         assert dry["replaceable"][0].get("edit_refused") == "MATCH_CROSSES_DELETION", dry
 
-        all_res = tool.execute(
-            tctx, target="search", old_content="keeps.*word", regex=True, all_matches=True, content="REPLACED"
-        )
+        all_res = tool.execute(tctx, target="search", old_content="keeps.*word", regex=True, all_matches=True, content="REPLACED")
         assert all_res.get("status") == "ok", all_res
         assert all_res.get("replaced_count") == 1, all_res
         assert "pending tracked deletion" in all_res.get("message", ""), all_res
@@ -3473,9 +3185,7 @@ def test_object_selected_in_protected_section_refuses_uno(ctx, doc):
     sec.setPropertyValue("IsProtected", True)
     try:
         doc.getCurrentController().select(pic)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="selection", content="AFTER_PIC"
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="AFTER_PIC")
         assert res.get("code") == "PROTECTED_SECTION", res
         assert "AFTER_PIC" not in doc.getText().getString()
     finally:
@@ -3533,13 +3243,7 @@ def test_insert_at_end_and_beginning_refuse_protected_section_uno(ctx, doc):
 def test_anchors_enclosing_protected_section_refuse_uno(ctx, doc):
     sec = _insert_section_between(doc, "START_ANCHOR", "SpanSec", "Protected middle", "END_ANCHOR")
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            start_anchor="START_ANCHOR",
-            end_anchor="END_ANCHOR",
-            content="WIPED",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", start_anchor="START_ANCHOR", end_anchor="END_ANCHOR", content="WIPED")
         assert res.get("code") == "PROTECTED_SECTION", res
         assert body_texts(doc.getText()) == ["START_ANCHOR", "Protected middle", "END_ANCHOR"]
     finally:
@@ -3701,13 +3405,7 @@ def test_unrecorded_replace_refuses_other_authors_insertion_uno(ctx, doc):
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
 
         # (b) Anchor replace over Alice's insertion is refused.
-        res_anchor = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="NEW",
-            end_anchor="beta",
-            content="X",
-        )
+        res_anchor = tool.execute(tctx, target="search", start_anchor="NEW", end_anchor="beta", content="X")
         assert res_anchor.get("status") == "error", res_anchor
         assert res_anchor.get("code") == "MATCH_IN_PENDING_INSERTION", res_anchor
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
@@ -3723,9 +3421,7 @@ def test_unrecorded_replace_refuses_other_authors_insertion_uno(ctx, doc):
         # (d) all_matches skips Alice's insertion, edits the plain match, and counts the skip.
         reset_body(doc, ctx, "fee ")
         _insert_after("fee ", "fee ", "Alice")
-        res_all = tool.execute(
-            tctx, target="search", old_content="fee", content="cost", all_matches=True
-        )
+        res_all = tool.execute(tctx, target="search", old_content="fee", content="cost", all_matches=True)
         assert res_all.get("status") == "ok", res_all
         assert res_all.get("replaced_count") == 1, res_all
         assert "1 more match(es) are part of another author's pending tracked insertion" in res_all.get("message", ""), res_all
@@ -3800,10 +3496,7 @@ def test_full_document_write_back_keeps_heading_numbers_and_blank_lines_uno(ctx,
     from plugin.doc.text_helpers import iter_elements
     from plugin.framework.uno_context import supports_service
     from plugin.writer.get_document_content import GetDocumentContent
-    from tests.writer.chapter_numbering_fixtures import (
-        enable_chapter_numbering,
-        insert_chapter_heading_fixture,
-    )
+    from tests.writer.chapter_numbering_fixtures import enable_chapter_numbering, insert_chapter_heading_fixture
 
     def _seed() -> None:
         _clear_body(doc)
@@ -3822,15 +3515,7 @@ def test_full_document_write_back_keeps_heading_numbers_and_blank_lines_uno(ctx,
         tbl.getCellByName("B1").setString("")
 
     def _para_snapshot() -> list[tuple[str, str, str]]:
-        return [
-            (
-                el.getPropertyValue("ParaStyleName"),
-                el.getPropertyValue("ListLabelString"),
-                el.getString(),
-            )
-            for el in iter_elements(doc.getText().createEnumeration())
-            if not supports_service(el, "com.sun.star.text.TextTable")
-        ]
+        return [(el.getPropertyValue("ParaStyleName"), el.getPropertyValue("ListLabelString"), el.getString()) for el in iter_elements(doc.getText().createEnumeration()) if not supports_service(el, "com.sun.star.text.TextTable")]
 
     tctx = native_writer_tool_context(doc, ctx)
     get_tool = GetDocumentContent()
@@ -3853,6 +3538,7 @@ def test_full_document_write_back_keeps_heading_numbers_and_blank_lines_uno(ctx,
             assert not any(h.startswith("1.") for h in heading_texts), res
             if record:
                 from plugin.framework.uno_context import execute_dispatch
+
                 execute_dispatch(ctx, doc.getCurrentController(), ".uno:AcceptAllTrackedChanges")
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -3881,13 +3567,7 @@ def test_full_document_warns_when_clause_numbers_are_lost_uno(ctx):
 
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / "clauses.docx"
-        write_docx(
-            path,
-            para(run("Intro."))
-            + para(run("Definitions"), "Heading1")
-            + para(run("First clause."), "Clause")
-            + para(run("Second clause."), "Clause"),
-        )
+        write_docx(path, para(run("Intro.")) + para(run("Definitions"), "Heading1") + para(run("First clause."), "Clause") + para(run("Second clause."), "Clause"))
         with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path)), reuse=False) as loaded:
             tctx = native_writer_tool_context(loaded, ctx)
             got = GetDocumentContent().execute(tctx, scope="full")
@@ -3898,10 +3578,7 @@ def test_full_document_warns_when_clause_numbers_are_lost_uno(ctx):
             assert len(warnings) == 1, res
             msg = warnings[0]["message"]
             assert "3 paragraphs" in msg and "1 have them" in msg, msg
-            paras = [
-                el for el in iter_elements(loaded.getText().createEnumeration())
-                if not supports_service(el, "com.sun.star.text.TextTable")
-            ]
+            paras = [el for el in iter_elements(loaded.getText().createEnumeration()) if not supports_service(el, "com.sun.star.text.TextTable")]
             headings = [p for p in paras if p.getPropertyValue("ParaStyleName") == "Heading 1"]
             assert len(headings) == 1
             assert headings[0].getPropertyValue("ListLabelString") == "1."
@@ -3932,10 +3609,7 @@ def test_full_document_refuses_other_authors_pending_leading_table_uno(ctx, doc)
         text.insertTextContent(text.getStart(), tbl, False)
 
     def _elements():
-        return [
-            f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}"
-            for el in iter_elements(text.createEnumeration())
-        ]
+        return [f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}" for el in iter_elements(text.createEnumeration())]
 
     before = _elements()
     for mode in ("record", "user"):
@@ -3972,10 +3646,7 @@ def test_full_document_refuses_leading_table_holding_pending_row_uno(ctx, doc):
     text.insertTextContent(text.getStart(), tbl, False)
 
     def _elements():
-        return [
-            f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}"
-            for el in iter_elements(text.createEnumeration())
-        ]
+        return [f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}" for el in iter_elements(text.createEnumeration())]
 
     with recording_as(doc, ctx, author="Alice"):
         controller = doc.getCurrentController()
@@ -4016,10 +3687,7 @@ def test_full_document_refuses_leading_table_with_nested_pending_row_uno(ctx, do
     nested = insert_named_table(doc, "TN", 2, 2, at=host.getCellByName("A1").getEnd())
 
     def _elements():
-        return [
-            f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}"
-            for el in iter_elements(text.createEnumeration())
-        ]
+        return [f"T:{el.getName()}" if supports_service(el, "com.sun.star.text.TextTable") else f"P:{el.getString()}" for el in iter_elements(text.createEnumeration())]
 
     with recording_as(doc, ctx, author="Alice"):
         controller = doc.getCurrentController()
@@ -4091,11 +3759,7 @@ def _seed_host_doc(doc):
     _clear_body(doc)
     text = doc.getText()
     cur = text.createTextCursor()
-    for idx, line in enumerate((
-        "Intro paragraph one.",
-        "The HOST paragraph holds the object here.",
-        "Tail paragraph three.",
-    )):
+    for idx, line in enumerate(("Intro paragraph one.", "The HOST paragraph holds the object here.", "Tail paragraph three.")):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         text.insertString(cur, line, False)
@@ -4243,11 +3907,7 @@ def test_full_document_rewrite_keeps_frames_all_anchors_and_body_list_slots_uno(
     assert res.get("status") == "ok", res
 
     after_paras = body_paragraphs(doc.getText())
-    assert [p.getString() for p in after_paras] == [
-        "Intro paragraph one.",
-        "The HOST paragraph holds the object here.",
-        "Tail paragraph three.",
-    ]
+    assert [p.getString() for p in after_paras] == ["Intro paragraph one.", "The HOST paragraph holds the object here.", "Tail paragraph three."]
     # No body paragraph picked up the frame's style or numbering (LISTS-07).
     assert all(p.getPropertyValue("NumberingStyleName") == "" for p in after_paras)
     assert all(p.getPropertyValue("ParaStyleName") == "Standard" for p in after_paras)
@@ -4312,12 +3972,7 @@ def test_at_character_object_at_paragraph_edge_leaves_no_empty_paragraph_uno(ctx
         doc2.setPropertyValue("RecordChanges", True)
         doc2.setPropertyValue("ShowChanges", True)
         try:
-            res2 = apply_tool.execute(
-                tctx2,
-                target="search",
-                old_content=host,
-                content=f'<p data-lo-style="Standard">{host}</p>',
-            )
+            res2 = apply_tool.execute(tctx2, target="search", old_content=host, content=f'<p data-lo-style="Standard">{host}</p>')
             assert res2.get("status") == "ok", res2
             accept_all_changes(doc2, ctx)
         finally:
@@ -4356,10 +4011,7 @@ def test_range_object_guard_refuses_across_all_replace_paths_uno(ctx, doc):
             ann.setPropertyValue("Author", "Alice")
             ann.setPropertyValue("Content", "check")
             text.insertTextContent(cur, ann, False)
-            return lambda: sum(
-                1 for f in iter_elements(doc.getTextFields().createEnumeration())
-                if f.supportsService("com.sun.star.text.textfield.Annotation")
-            ), "Alice"
+            return lambda: sum(1 for f in iter_elements(doc.getTextFields().createEnumeration()) if f.supportsService("com.sun.star.text.textfield.Annotation")), "Alice"
         if kind == "bookmark":
             cur.goRight(len("beta"), True)
             bm = doc.createInstance("com.sun.star.text.Bookmark")
@@ -4433,12 +4085,7 @@ def test_range_object_guard_refuses_across_all_replace_paths_uno(ctx, doc):
         for kind in ("comment", "bookmark", "frame_atchar"):
             count_fn, token = _seed(kind)
             before_text = text.getString()
-            res_html = tool.execute(
-                tctx,
-                target="search",
-                old_content="Alpha beta gamma",
-                content="Alpha <b>BETA</b> gamma",
-            )
+            res_html = tool.execute(tctx, target="search", old_content="Alpha beta gamma", content="Alpha <b>BETA</b> gamma")
             assert res_html.get("code") == "OBJECT_IN_REPLACE_RANGE", (kind, res_html)
             assert token in res_html.get("message", ""), (kind, token, res_html)
             assert count_fn() == 1 and text.getString() == before_text, kind
@@ -4455,9 +4102,7 @@ def test_range_replace_enclosing_toc_refused_uno(ctx, doc):
     _clear_body(doc)
 
     cur = text.createTextCursor()
-    for idx, (line, style) in enumerate(
-        [("Doc title", "Standard"), ("", "Standard"), ("Alpha chapter", "Heading 1"), ("Body alpha.", "Text body")]
-    ):
+    for idx, (line, style) in enumerate([("Doc title", "Standard"), ("", "Standard"), ("Alpha chapter", "Heading 1"), ("Body alpha.", "Text body")]):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         cur.setPropertyValue("ParaStyleName", style)
@@ -4472,13 +4117,7 @@ def test_range_replace_enclosing_toc_refused_uno(ctx, doc):
 
     with review_mode("off"):
         # 1. Anchors on either side of the TOC
-        res_anc = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="Doc title",
-            end_anchor="Body alpha.",
-            content="<p>Replaced</p>",
-        )
+        res_anc = tool.execute(tctx, target="search", start_anchor="Doc title", end_anchor="Body alpha.", content="<p>Replaced</p>")
         assert res_anc.get("code") == "DOCUMENT_INDEX", res_anc
         assert doc.getDocumentIndexes().getCount() == 1
 
@@ -4493,9 +4132,7 @@ def test_range_replace_enclosing_toc_refused_uno(ctx, doc):
 
         from plugin.writer.style_apply import StyleFormatText
 
-        res_fmt = StyleFormatText().execute(
-            tctx, target="selection", properties={"CharFontName": "Liberation Sans", "CharHeight": 11}
-        )
+        res_fmt = StyleFormatText().execute(tctx, target="selection", properties={"CharFontName": "Liberation Sans", "CharHeight": 11})
         assert res_fmt.get("status") == "ok", res_fmt
         assert doc.getDocumentIndexes().getCount() == 1
 
@@ -4554,15 +4191,9 @@ def test_search_rewrite_with_edited_frame_or_math_imports_edit_uno(ctx, doc):
     res = apply_tool.execute(tctx, target="search", old_content=host, content=edited_block)
     assert res.get("status") == "ok", res
     frames = doc.getTextFrames()
-    frame_texts = [
-        frames.getByIndex(i).getText().getString()
-        for i in range(frames.getCount())
-    ]
+    frame_texts = [frames.getByIndex(i).getText().getString() for i in range(frames.getCount())]
     assert any("FINAL" in t for t in frame_texts), frame_texts
-    formulas = [
-        read_starmath(doc.getEmbeddedObjects().getByName(n))
-        for n in doc.getEmbeddedObjects().getElementNames()
-    ]
+    formulas = [read_starmath(doc.getEmbeddedObjects().getByName(n)) for n in doc.getEmbeddedObjects().getElementNames()]
     assert any("2" in f for f in formulas), formulas
 
 
@@ -4683,10 +4314,7 @@ def test_recorded_frame_write_accept_and_reject_uno(ctx, doc):
     # 1. Recorded search rewrite of host paragraph leaves one frame with its content on Accept and Reject.
     # On Accept, LibreOffice keeps the pasted copy's generated name because the original "Box1" was
     # held by the pending deletion at paste time (same LO limit as pictures in _insert_copy).
-    for action, expected_host, expect_original_name in (
-        (".uno:AcceptAllTrackedChanges", "The UPDATED paragraph holds the object here.", False),
-        (".uno:RejectAllTrackedChanges", host, True),
-    ):
+    for action, expected_host, expect_original_name in ((".uno:AcceptAllTrackedChanges", "The UPDATED paragraph holds the object here.", False), (".uno:RejectAllTrackedChanges", host, True)):
         html = _seed_with_box()
         block = _host_block(html, "HOST").replace("HOST", "UPDATED")
         doc.setPropertyValue("RecordChanges", True)
@@ -4704,10 +4332,7 @@ def test_recorded_frame_write_accept_and_reject_uno(ctx, doc):
             doc.setPropertyValue("RecordChanges", False)
 
     # 2. Recorded full_document paste-restores Box1 cleanly on Accept All and restores original on Reject All.
-    for action, expect_original_name in (
-        (".uno:RejectAllTrackedChanges", True),
-        (".uno:AcceptAllTrackedChanges", False),
-    ):
+    for action, expect_original_name in ((".uno:RejectAllTrackedChanges", True), (".uno:AcceptAllTrackedChanges", False)):
         html = _seed_with_box()
         edited = html.replace("HOST", "REPLACED")
         doc.setPropertyValue("RecordChanges", True)
@@ -4754,23 +4379,12 @@ def test_range_replace_hidden_linked_and_section_boundary_refused_uno(ctx, doc):
         sec_hide.setPropertyValue("IsVisible", False)
         text.insertTextContent(sec_cur, sec_hide, True)
 
-        res_into_hide = tool.execute(
-            tctx,
-            target="search",
-            old_content="Before hide\nHidden one",
-            content=["<p>Ahead of hide</p>", "<p>Hidden one</p>"],
-        )
+        res_into_hide = tool.execute(tctx, target="search", old_content="Before hide\nHidden one", content=["<p>Ahead of hide</p>", "<p>Hidden one</p>"])
         assert res_into_hide.get("code") == "HIDDEN_SECTION", res_into_hide
         assert "SecHide" in res_into_hide.get("message", ""), res_into_hide
         assert doc.getTextSections().getByName("SecHide").getPropertyValue("IsVisible") is False
 
-        res_enclose_hide = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="Before hide",
-            end_anchor="After hide",
-            content="<p>Replaced</p>",
-        )
+        res_enclose_hide = tool.execute(tctx, target="search", start_anchor="Before hide", end_anchor="After hide", content="<p>Replaced</p>")
         assert res_enclose_hide.get("code") == "HIDDEN_SECTION", res_enclose_hide
         assert "SecHide" in res_enclose_hide.get("message", ""), res_enclose_hide
 
@@ -4788,31 +4402,16 @@ def test_range_replace_hidden_linked_and_section_boundary_refused_uno(ctx, doc):
         sec_plain.setName("SecPlain")
         text.insertTextContent(sec_cur, sec_plain, True)
 
-        res_into = tool.execute(
-            tctx,
-            target="search",
-            old_content="Intro para\nPlain one",
-            content=["<p>Intro para</p>", "<p>Plain 1ne</p>"],
-        )
+        res_into = tool.execute(tctx, target="search", old_content="Intro para\nPlain one", content=["<p>Intro para</p>", "<p>Plain 1ne</p>"])
         assert res_into.get("code") == "SECTION_BOUNDARY", res_into
         assert "SecPlain" in res_into.get("message", ""), res_into
 
-        res_out = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain two\nTail para",
-            content=["<p>Plain 2wo</p>", "<p>Tail para</p>"],
-        )
+        res_out = tool.execute(tctx, target="search", old_content="Plain two\nTail para", content=["<p>Plain 2wo</p>", "<p>Tail para</p>"])
         assert res_out.get("code") == "SECTION_BOUNDARY", res_out
         assert "SecPlain" in res_out.get("message", ""), res_out
 
         # Editing strictly inside the plain section still succeeds.
-        res_inside = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain one",
-            content="Plain 1ne",
-        )
+        res_inside = tool.execute(tctx, target="search", old_content="Plain one", content="Plain 1ne")
         assert res_inside.get("status") == "ok", res_inside
 
         # 3. PAGE-05: range enclosing a linked section refuses with LINKED_SECTION.
@@ -4840,13 +4439,7 @@ def test_range_replace_hidden_linked_and_section_boundary_refused_uno(ctx, doc):
             link.FilterName = "writer8"
             sec_lnk.setPropertyValue("FileLink", link)
 
-            res_lnk = tool.execute(
-                tctx,
-                target="search",
-                start_anchor="Before link",
-                end_anchor="After link",
-                content="<p>Replaced</p>",
-            )
+            res_lnk = tool.execute(tctx, target="search", start_anchor="Before link", end_anchor="After link", content="<p>Replaced</p>")
             assert res_lnk.get("code") == "LINKED_SECTION", res_lnk
             assert "SecLink" in res_lnk.get("message", ""), res_lnk
             assert doc.getTextSections().hasByName("SecLink")
@@ -4875,12 +4468,7 @@ def test_range_replace_hidden_linked_and_section_boundary_refused_uno(ctx, doc):
         sec_inner.setName("SecInner")
         text.insertTextContent(inner_cur, sec_inner, True)
 
-        res_nested = tool.execute(
-            tctx,
-            target="search",
-            old_content="Outer one\nInner one\nOuter two",
-            content=["<p>Outer one</p>", "<p>Inner 1ne</p>", "<p>Outer two</p>"],
-        )
+        res_nested = tool.execute(tctx, target="search", old_content="Outer one\nInner one\nOuter two", content=["<p>Outer one</p>", "<p>Inner 1ne</p>", "<p>Outer two</p>"])
         assert res_nested.get("code") == "SECTION_BOUNDARY", res_nested
         assert "SecInner" in res_nested.get("message", ""), res_nested
         assert doc.getTextSections().hasByName("SecInner")
@@ -4903,19 +4491,9 @@ def test_search_rewrite_adding_paragraph_keeps_frame_on_host_paragraph_uno(ctx, 
 
     read = get_tool.execute(tctx, scope="full")
     block = _host_block(read["content"], "HOST")
-    res = apply_tool.execute(
-        tctx,
-        target="search",
-        old_content=host,
-        content=block + '<p data-lo-style="Standard">New para</p>',
-    )
+    res = apply_tool.execute(tctx, target="search", old_content=host, content=block + '<p data-lo-style="Standard">New para</p>')
     assert res.get("status") == "ok", res
-    assert body_texts(doc.getText()) == [
-        "Intro paragraph one.",
-        host,
-        "New para",
-        "Tail paragraph three.",
-    ]
+    assert body_texts(doc.getText()) == ["Intro paragraph one.", host, "New para", "Tail paragraph three."]
     assert list(doc.getTextFrames().getElementNames()) == ["Box1"]
     anc = doc.getTextFrames().getByName("Box1").getAnchor()
     anc_cur = doc.getText().createTextCursorByRange(anc.getStart())
@@ -4952,11 +4530,7 @@ def test_duplicate_shape_names_not_refused_and_disambiguated_by_range_uno(ctx, d
     # 1. Search rewrite on paras[1] disambiguates by target_range and keeps both shapes without duplicating.
     res = apply_tool.execute(tctx, target="search", old_content=host, content=block)
     assert res.get("status") == "ok", res
-    rects = [
-        doc.getDrawPage().getByIndex(i)
-        for i in range(doc.getDrawPage().getCount())
-        if doc.getDrawPage().getByIndex(i).getShapeType() == "com.sun.star.drawing.RectangleShape"
-    ]
+    rects = [doc.getDrawPage().getByIndex(i) for i in range(doc.getDrawPage().getCount()) if doc.getDrawPage().getByIndex(i).getShapeType() == "com.sun.star.drawing.RectangleShape"]
     assert len(rects) == 2
 
     # 2. full_document cannot disambiguate two identical names, so it leaves them unswapped instead of refusing.
@@ -5207,12 +4781,7 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
         read_style = GetDocumentContent().execute(tctx, scope="full")
         assert read_style.get("status") == "ok", read_style
         assert tool.execute(tctx, target="full_document", content=read_style["content"]).get("status") == "ok"
-        assert tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha one\nSchedule",
-            content=["<p>Alpha one</p>", '<h1 data-lo-style="Heading1">Schedule 1</h1>'],
-        ).get("status") == "ok"
+        assert tool.execute(tctx, target="search", old_content="Alpha one\nSchedule", content=["<p>Alpha one</p>", '<h1 data-lo-style="Heading1">Schedule 1</h1>']).get("status") == "ok"
 
         paras = body_paragraphs(text)
         paras[1].setPropertyValue("BreakType", PAGE_BEFORE)
@@ -5224,22 +4793,12 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
         assert [p.getString() for p in paras] == ["Alpha one", "Schedule 1", "Body text"]
         assert paras[1].getPropertyValue("BreakType") == PAGE_BEFORE
         # Same count and style on 2-para search keeps the direct break instead of refusing pre-import.
-        res_mb = tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha one\nSchedule 1",
-            content=["<p>Alpha one</p>", '<h1 data-lo-style="Heading1">Schedule 2</h1>'],
-        )
+        res_mb = tool.execute(tctx, target="search", old_content="Alpha one\nSchedule 1", content=["<p>Alpha one</p>", '<h1 data-lo-style="Heading1">Schedule 2</h1>'])
         assert res_mb.get("status") == "ok", res_mb
         assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
         assert body_paragraphs(text)[1].getPropertyState("BreakType").value == "DIRECT_VALUE"
         # Collapsing those two paragraphs into one drops the direct break and rolls back.
-        res_mb_drop = tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha one\nSchedule 2",
-            content="<p>Collapsed</p>",
-        )
+        res_mb_drop = tool.execute(tctx, target="search", old_content="Alpha one\nSchedule 2", content="<p>Collapsed</p>")
         assert res_mb_drop.get("code") == "OBJECT_IN_REPLACE_RANGE", res_mb_drop
         assert [p.getString() for p in body_paragraphs(text)] == ["Alpha one", "Schedule 2", "Body text"]
         assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
@@ -5257,11 +4816,7 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
     assert "Landscape" in res_pd.get("message", ""), res_pd
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha one", "Gamma three"]
     assert body_paragraphs(text)[1].getPropertyValue("PageDescName") == "Landscape"
-    res_pd_ok = tool.execute(
-        tctx,
-        target="full_document",
-        content='<p data-lo-style="Standard">Alpha two</p><p data-lo-style="Standard">Gamma four</p>',
-    )
+    res_pd_ok = tool.execute(tctx, target="full_document", content='<p data-lo-style="Standard">Alpha two</p><p data-lo-style="Standard">Gamma four</p>')
     assert res_pd_ok.get("status") == "ok", res_pd_ok
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha two", "Gamma four"]
     assert body_paragraphs(text)[1].getPropertyValue("PageDescName") == "Landscape"
@@ -5294,12 +4849,7 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
     tc_b = sec_b.getPropertyValue("TextColumns")
     tc_b.setColumnCount(2)
     sec_b.setPropertyValue("TextColumns", tc_b)
-    res_cross = tool.execute(
-        tctx,
-        target="search",
-        old_content="Before cols\nCols one",
-        content=["<p>Before cols</p>", "<p>Cols 1ne</p>"],
-    )
+    res_cross = tool.execute(tctx, target="search", old_content="Before cols\nCols one", content=["<p>Before cols</p>", "<p>Cols 1ne</p>"])
     assert res_cross.get("code") == "SECTION_BOUNDARY", res_cross
     assert "SecColsCross" in res_cross.get("message", ""), res_cross
 
@@ -5320,12 +4870,7 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
     tc_i = sec_inner.getPropertyValue("TextColumns")
     tc_i.setColumnCount(2)
     sec_inner.setPropertyValue("TextColumns", tc_i)
-    res_nested = tool.execute(
-        tctx,
-        target="search",
-        old_content="Outer one\nInner cols\nOuter two",
-        content=["<p>Outer one</p>", "<p>Inner 1</p>", "<p>Outer two</p>"],
-    )
+    res_nested = tool.execute(tctx, target="search", old_content="Outer one\nInner cols\nOuter two", content=["<p>Outer one</p>", "<p>Inner 1</p>", "<p>Outer two</p>"])
     assert res_nested.get("code") == "SECTION_BOUNDARY", res_nested
     assert "SecInnerCols" in res_nested.get("message", ""), res_nested
 
@@ -5350,9 +4895,7 @@ def test_full_document_and_multiblock_gate_refuses_breaks_sections_and_formatted
 
     # 3c. Negative test: a plain HTML table written by full_document passes a second full_document.
     _clear_body(doc)
-    first_write = tool.execute(
-        tctx, target="full_document", content="<p>Intro</p><table><tr><td>A</td><td>B</td></tr></table>"
-    )
+    first_write = tool.execute(tctx, target="full_document", content="<p>Intro</p><table><tr><td>A</td><td>B</td></tr></table>")
     assert first_write.get("status") == "ok", first_write
     read_back = GetDocumentContent().execute(tctx, scope="full")
     assert read_back.get("status") == "ok", read_back
@@ -5388,9 +4931,7 @@ def test_full_document_leading_tables_and_first_break_uno(ctx, doc):
     sec = doc.createInstance("com.sun.star.text.TextSection")
     sec.setName("Plain")
     text.insertTextContent(sec_cur, sec, True)
-    sec_tbl = insert_named_table(
-        doc, "LeadSecCalc", 1, 2, {"A1": "10", "B1": "20"}, at=body_paragraphs(text)[0].getStart()
-    )
+    sec_tbl = insert_named_table(doc, "LeadSecCalc", 1, 2, {"A1": "10", "B1": "20"}, at=body_paragraphs(text)[0].getStart())
     sec_tbl.getCellByName("A1").setValue(10.0)
     sec_tbl.getCellByName("B1").setFormula("=<A1>*2")
     res_sec = tool.execute(tctx, target="full_document", content="<p>Replaced</p>")
@@ -5423,15 +4964,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     paras[2].setPropertyValue("PageDescName", "Landscape")
     paras[2].setPropertyValue("PageNumberOffset", 5)
 
-    ok_full = tool.execute(
-        tctx,
-        target="full_document",
-        content=(
-            '<p data-lo-style="Standard">Alpha 1</p>'
-            '<p data-lo-style="Standard">Bravo 1</p>'
-            '<p data-lo-style="Standard">Charlie 1</p>'
-        ),
-    )
+    ok_full = tool.execute(tctx, target="full_document", content=('<p data-lo-style="Standard">Alpha 1</p><p data-lo-style="Standard">Bravo 1</p><p data-lo-style="Standard">Charlie 1</p>'))
     assert ok_full.get("status") == "ok", ok_full
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["Alpha 1", "Bravo 1", "Charlie 1"]
@@ -5440,15 +4973,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[2].getPropertyValue("PageNumberOffset") == 5
 
     # Changing Bravo's style drops its direct break -> rolls back cleanly.
-    restyle_full = tool.execute(
-        tctx,
-        target="full_document",
-        content=(
-            '<p data-lo-style="Standard">Alpha 2</p>'
-            '<h1 data-lo-style="Heading1">Bravo 2</h1>'
-            '<p data-lo-style="Standard">Charlie 2</p>'
-        ),
-    )
+    restyle_full = tool.execute(tctx, target="full_document", content=('<p data-lo-style="Standard">Alpha 2</p><h1 data-lo-style="Heading1">Bravo 2</h1><p data-lo-style="Standard">Charlie 2</p>'))
     assert restyle_full.get("code") == "OBJECT_IN_REPLACE_RANGE", restyle_full
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["Alpha 1", "Bravo 1", "Charlie 1"]
@@ -5457,73 +4982,34 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[2].getPropertyValue("PageNumberOffset") == 5
 
     # Growing paragraph count (3 -> 4) drops breaks -> rolls back cleanly.
-    grow_full = tool.execute(
-        tctx,
-        target="full_document",
-        content=(
-            '<p data-lo-style="Standard">A</p>'
-            '<p data-lo-style="Standard">B</p>'
-            '<p data-lo-style="Standard">C</p>'
-            '<p data-lo-style="Standard">D</p>'
-        ),
-    )
+    grow_full = tool.execute(tctx, target="full_document", content=('<p data-lo-style="Standard">A</p><p data-lo-style="Standard">B</p><p data-lo-style="Standard">C</p><p data-lo-style="Standard">D</p>'))
     assert grow_full.get("code") == "OBJECT_IN_REPLACE_RANGE", grow_full
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha 1", "Bravo 1", "Charlie 1"]
     assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
 
     # 2. dry_run on multi-paragraph search: block replacement does not tag edit_refused, while
     # inline replacement (which collapses paragraphs) refuses pre-import and tags edit_refused.
-    preview = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha 1\nBravo 1",
-        content='<p data-lo-style="Standard">Alpha 1</p><p data-lo-style="Standard">Bravo 2</p>',
-        dry_run=True,
-    )
+    preview = tool.execute(tctx, target="search", old_content="Alpha 1\nBravo 1", content='<p data-lo-style="Standard">Alpha 1</p><p data-lo-style="Standard">Bravo 2</p>', dry_run=True)
     assert preview.get("status") == "ok", preview
     assert "edit_refused" not in preview["replaceable"][0], preview
 
-    preview_inline = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha 1\nBravo 1",
-        content="<b>Collapsed</b>",
-        dry_run=True,
-    )
+    preview_inline = tool.execute(tctx, target="search", old_content="Alpha 1\nBravo 1", content="<b>Collapsed</b>", dry_run=True)
     assert preview_inline.get("status") == "ok", preview_inline
     assert preview_inline["replaceable"][0].get("edit_refused") == "OBJECT_IN_REPLACE_RANGE", preview_inline
 
     # 3. Anchor replace: succeeds when count/style match, rolls back with OBJECT_IN_ANCHOR_RANGE
     # when block count shrinks or inline plain text collapses the paragraphs.
-    anc_ok = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="Alpha 1",
-        end_anchor="Bravo 1",
-        content='<p data-lo-style="Standard">Alpha A</p><p data-lo-style="Standard">Bravo A</p>',
-    )
+    anc_ok = tool.execute(tctx, target="search", start_anchor="Alpha 1", end_anchor="Bravo 1", content='<p data-lo-style="Standard">Alpha A</p><p data-lo-style="Standard">Bravo A</p>')
     assert anc_ok.get("status") == "ok", anc_ok
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha A", "Bravo A", "Charlie 1"]
     assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
 
-    anc_shrink = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="Alpha A",
-        end_anchor="Bravo A",
-        content="<p>One block</p>",
-    )
+    anc_shrink = tool.execute(tctx, target="search", start_anchor="Alpha A", end_anchor="Bravo A", content="<p>One block</p>")
     assert anc_shrink.get("code") == "OBJECT_IN_ANCHOR_RANGE", anc_shrink
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha A", "Bravo A", "Charlie 1"]
     assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
 
-    anc_inline = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="Alpha A",
-        end_anchor="Bravo A",
-        content="Collapsed inline",
-    )
+    anc_inline = tool.execute(tctx, target="search", start_anchor="Alpha A", end_anchor="Bravo A", content="Collapsed inline")
     assert anc_inline.get("code") == "OBJECT_IN_ANCHOR_RANGE", anc_inline
     assert [p.getString() for p in body_paragraphs(text)] == ["Alpha A", "Bravo A", "Charlie 1"]
     assert body_paragraphs(text)[1].getPropertyValue("BreakType") == PAGE_BEFORE
@@ -5567,11 +5053,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     seed_styled_body(doc, [("Standard", "Before table"), ("Standard", "After table")])
     tbl_brk = insert_named_table(doc, "BreakTbl", 1, 2, {"A1": "X", "B1": "Y"}, at=body_paragraphs(text)[0].getEnd())
     tbl_brk.setPropertyValue("BreakType", PAGE_BEFORE)
-    res_tbl = tool.execute(
-        tctx,
-        target="full_document",
-        content="<p>Before table</p><table><tr><td>X</td><td>Y</td></tr></table><p>After table</p>",
-    )
+    res_tbl = tool.execute(tctx, target="full_document", content="<p>Before table</p><table><tr><td>X</td><td>Y</td></tr></table><p>After table</p>")
     assert res_tbl.get("code") == "OBJECT_IN_REPLACE_RANGE", res_tbl
     assert "PAGE_BEFORE" in res_tbl.get("message", ""), res_tbl
     assert "BreakTbl" in list(doc.getTextTables().getElementNames())
@@ -5582,25 +5064,10 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     # - block content changing para 2's style at equal count rolls the batch back via the post-import backstop,
     # - block content matching count/style edits both and keeps match 2's break.
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[4].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_inline = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content="<b>Inline merged</b>",
-        all_matches=True,
-    )
+    all_inline = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content="<b>Inline merged</b>", all_matches=True)
     assert all_inline.get("status") == "ok", all_inline
     assert all_inline.get("replaced_count") == 1, all_inline
     assert "could not be replaced" in all_inline.get("message", ""), all_inline
@@ -5609,39 +5076,15 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[3].getPropertyValue("BreakType") == PAGE_BEFORE
 
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[4].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_block_shrink_preview = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content='<p data-lo-style="Standard">Collapsed</p>',
-        all_matches=True,
-        dry_run=True,
-    )
+    all_block_shrink_preview = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content='<p data-lo-style="Standard">Collapsed</p>', all_matches=True, dry_run=True)
     assert all_block_shrink_preview.get("status") == "ok", all_block_shrink_preview
     assert "edit_refused" not in all_block_shrink_preview["replaceable"][0], all_block_shrink_preview
-    assert (
-        all_block_shrink_preview["replaceable"][1].get("edit_refused") == "OBJECT_IN_REPLACE_RANGE"
-    ), all_block_shrink_preview
+    assert all_block_shrink_preview["replaceable"][1].get("edit_refused") == "OBJECT_IN_REPLACE_RANGE", all_block_shrink_preview
 
-    all_block_shrink = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content='<p data-lo-style="Standard">Collapsed</p>',
-        all_matches=True,
-    )
+    all_block_shrink = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content='<p data-lo-style="Standard">Collapsed</p>', all_matches=True)
     assert all_block_shrink.get("status") == "ok", all_block_shrink
     assert all_block_shrink.get("replaced_count") == 1, all_block_shrink
     assert "could not be replaced" in all_block_shrink.get("message", ""), all_block_shrink
@@ -5650,25 +5093,10 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[3].getPropertyValue("BreakType") == PAGE_BEFORE
 
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[4].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_block_restyle = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content='<p data-lo-style="Standard">New head</p><h1 data-lo-style="Heading1">New tail</h1>',
-        all_matches=True,
-    )
+    all_block_restyle = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content='<p data-lo-style="Standard">New head</p><h1 data-lo-style="Heading1">New tail</h1>', all_matches=True)
     assert all_block_restyle.get("code") == "OBJECT_IN_REPLACE_RANGE", all_block_restyle
     assert all_block_restyle.get("replaced_count") == 0, all_block_restyle
     paras = body_paragraphs(text)
@@ -5676,25 +5104,10 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[4].getPropertyValue("BreakType") == PAGE_BEFORE
 
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[1].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_block_restyle_late = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content='<p data-lo-style="Standard">New head</p><h1 data-lo-style="Heading1">New tail</h1>',
-        all_matches=True,
-    )
+    all_block_restyle_late = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content='<p data-lo-style="Standard">New head</p><h1 data-lo-style="Heading1">New tail</h1>', all_matches=True)
     assert all_block_restyle_late.get("code") == "OBJECT_IN_REPLACE_RANGE", all_block_restyle_late
     assert all_block_restyle_late.get("replaced_count") == 0, all_block_restyle_late
     assert all_block_restyle_late.get("attempted") == 1, all_block_restyle_late
@@ -5703,25 +5116,10 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[1].getPropertyValue("BreakType") == PAGE_BEFORE
 
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[4].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_block_table = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content="<p>New head</p><table><tr><td>X</td></tr></table><p>New tail</p>",
-        all_matches=True,
-    )
+    all_block_table = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content="<p>New head</p><table><tr><td>X</td></tr></table><p>New tail</p>", all_matches=True)
     assert all_block_table.get("status") == "ok", all_block_table
     assert all_block_table.get("replaced_count") == 1, all_block_table
     assert "could not be replaced" in all_block_table.get("message", ""), all_block_table
@@ -5731,25 +5129,10 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     assert paras[-1].getPropertyValue("BreakType") == PAGE_BEFORE
 
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-            ("Standard", "Separator"),
-            ("Standard", "Pair head"),
-            ("Standard", "Pair tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Pair head"), ("Standard", "Pair tail"), ("Standard", "Separator"), ("Standard", "Pair head"), ("Standard", "Pair tail")])
     body_paragraphs(text)[4].setPropertyValue("BreakType", PAGE_BEFORE)
 
-    all_block_ok = tool.execute(
-        tctx,
-        target="search",
-        old_content="Pair head\nPair tail",
-        content='<p data-lo-style="Standard">New head</p><p data-lo-style="Standard">New tail</p>',
-        all_matches=True,
-    )
+    all_block_ok = tool.execute(tctx, target="search", old_content="Pair head\nPair tail", content='<p data-lo-style="Standard">New head</p><p data-lo-style="Standard">New tail</p>', all_matches=True)
     assert all_block_ok.get("status") == "ok", all_block_ok
     assert all_block_ok.get("replaced_count") == 2, all_block_ok
     paras = body_paragraphs(text)
@@ -5759,15 +5142,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     # 7. Untracked selection wholly enclosing a two-column section refuses with SECTION_BOUNDARY
     # and keeps the section, while editing a single paragraph inside that section succeeds.
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Before cols"),
-            ("Standard", "In cols one"),
-            ("Standard", "In cols two"),
-            ("Standard", "After cols"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Before cols"), ("Standard", "In cols one"), ("Standard", "In cols two"), ("Standard", "After cols")])
     paras = body_paragraphs(text)
     sec_cur = text.createTextCursorByRange(paras[1].getStart())
     sec_cur.gotoRange(paras[2].getEnd(), True)
@@ -5782,11 +5157,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     enclose_cur = text.createTextCursorByRange(paras[0].getStart())
     enclose_cur.gotoRange(paras[3].getEnd(), True)
     doc.getCurrentController().select(enclose_cur)
-    sel_sec = tool.execute(
-        tctx,
-        target="selection",
-        content="<p>Before cols</p><p>In cols 1</p><p>In cols 2</p><p>After cols</p>",
-    )
+    sel_sec = tool.execute(tctx, target="selection", content="<p>Before cols</p><p>In cols 1</p><p>In cols 2</p><p>After cols</p>")
     assert sel_sec.get("code") == "SECTION_BOUNDARY", sel_sec
     assert "SelTwoCols" in sel_sec.get("message", ""), sel_sec
     assert doc.getTextSections().hasByName("SelTwoCols")
@@ -5803,15 +5174,7 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     # Re-seed four-paragraph two-column section and verify untracked anchor, search, and
     # dry_run search also refuse wholly enclosing a column section with SECTION_BOUNDARY.
     _clear_body(doc)
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Before cols"),
-            ("Standard", "In cols one"),
-            ("Standard", "In cols two"),
-            ("Standard", "After cols"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Before cols"), ("Standard", "In cols one"), ("Standard", "In cols two"), ("Standard", "After cols")])
     paras = body_paragraphs(text)
     sec_cur = text.createTextCursorByRange(paras[1].getStart())
     sec_cur.gotoRange(paras[2].getEnd(), True)
@@ -5822,44 +5185,22 @@ def test_untracked_page_break_relax_and_rollback_uno(ctx, doc):
     tcols.setColumnCount(2)
     sec.setPropertyValue("TextColumns", tcols)
 
-    sec_replace_html = (
-        '<p data-lo-style="Standard">Before cols</p>'
-        '<p data-lo-style="Standard">In cols 1</p>'
-        '<p data-lo-style="Standard">In cols 2</p>'
-        '<p data-lo-style="Standard">After cols</p>'
-    )
+    sec_replace_html = '<p data-lo-style="Standard">Before cols</p><p data-lo-style="Standard">In cols 1</p><p data-lo-style="Standard">In cols 2</p><p data-lo-style="Standard">After cols</p>'
     expected_sec_body = ["Before cols", "In cols one", "In cols two", "After cols"]
 
-    anchor_sec = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="Before cols",
-        end_anchor="After cols",
-        content=sec_replace_html,
-    )
+    anchor_sec = tool.execute(tctx, target="search", start_anchor="Before cols", end_anchor="After cols", content=sec_replace_html)
     assert anchor_sec.get("code") == "SECTION_BOUNDARY", anchor_sec
     assert "SearchTwoCols" in anchor_sec.get("message", ""), anchor_sec
     assert doc.getTextSections().hasByName("SearchTwoCols")
     assert [p.getString() for p in body_paragraphs(text)] == expected_sec_body
 
-    search_sec = tool.execute(
-        tctx,
-        target="search",
-        old_content="Before cols\nIn cols one\nIn cols two\nAfter cols",
-        content=sec_replace_html,
-    )
+    search_sec = tool.execute(tctx, target="search", old_content="Before cols\nIn cols one\nIn cols two\nAfter cols", content=sec_replace_html)
     assert search_sec.get("code") == "SECTION_BOUNDARY", search_sec
     assert "SearchTwoCols" in search_sec.get("message", ""), search_sec
     assert doc.getTextSections().hasByName("SearchTwoCols")
     assert [p.getString() for p in body_paragraphs(text)] == expected_sec_body
 
-    preview_sec = tool.execute(
-        tctx,
-        target="search",
-        old_content="Before cols\nIn cols one\nIn cols two\nAfter cols",
-        content=sec_replace_html,
-        dry_run=True,
-    )
+    preview_sec = tool.execute(tctx, target="search", old_content="Before cols\nIn cols one\nIn cols two\nAfter cols", content=sec_replace_html, dry_run=True)
     assert preview_sec.get("status") == "ok", preview_sec
     assert preview_sec["replaceable"][0].get("edit_refused") == "SECTION_BOUNDARY", preview_sec
 
@@ -5871,14 +5212,7 @@ def test_full_document_numbering_lost_warns_when_labels_change_uno(ctx, doc):
     from plugin.writer.get_document_content import GetDocumentContent
     from tests.writer.chapter_numbering_fixtures import enable_chapter_numbering
 
-    seed_styled_body(
-        doc,
-        [
-            ("Heading 1", "Chapter One"),
-            ("Heading 1", "Recitals"),
-            ("Heading 1", "Chapter Two"),
-        ],
-    )
+    seed_styled_body(doc, [("Heading 1", "Chapter One"), ("Heading 1", "Recitals"), ("Heading 1", "Chapter Two")])
     enable_chapter_numbering(doc, suffix=".")
     paras = body_paragraphs(doc.getText())
     paras[1].setPropertyValue("NumberingIsNumber", False)
@@ -5900,23 +5234,12 @@ def test_plain_text_list_newline_rules_uno(ctx, doc):
     tool = ApplyDocumentContent()
 
     reset_body(doc, ctx, "Hello world")
-    res_anchor = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="Hello",
-        end_anchor="world",
-        content=["One", "Two"],
-    )
+    res_anchor = tool.execute(tctx, target="search", start_anchor="Hello", end_anchor="world", content=["One", "Two"])
     assert res_anchor.get("status") == "ok", res_anchor
     assert [p.getString() for p in body_paragraphs(doc.getText())] == ["One", "Two"]
 
     reset_body(doc, ctx, "Hello world")
-    res_search = tool.execute(
-        tctx,
-        target="search",
-        old_content="world",
-        content=["One", "", "Two"],
-    )
+    res_search = tool.execute(tctx, target="search", old_content="world", content=["One", "", "Two"])
     assert res_search.get("status") == "ok", res_search
     assert [p.getString() for p in body_paragraphs(doc.getText())] == ["Hello One\n\nTwo"]
 
@@ -5946,9 +5269,7 @@ def test_value_cell_reset_all_matches_rich_refusal_and_formatting_claim_uno(ctx,
     # (a) all_matches resets once per cell after all matches are replaced.
     tbl = _make_table_doc()
     tbl.getCellByName("A1").setValue(123123)
-    res_all = tool.execute(
-        tctx, target="search", old_content="123", content="9", all_matches=True
-    )
+    res_all = tool.execute(tctx, target="search", old_content="123", content="9", all_matches=True)
     assert res_all.get("status") == "ok", res_all
     assert res_all.get("replaced_count") == 2, res_all
     cell_a1 = tbl.getCellByName("A1")
@@ -5959,12 +5280,7 @@ def test_value_cell_reset_all_matches_rich_refusal_and_formatting_claim_uno(ctx,
     tbl = _make_table_doc()
     tbl.getCellByName("A1").setValue(500)
     png_b64 = _TINY_PNG_B64
-    res_img = tool.execute(
-        tctx,
-        target="search",
-        old_content="500",
-        content=f'<p>600 <img src="data:image/png;base64,{png_b64}" width="10" height="10"/></p>',
-    )
+    res_img = tool.execute(tctx, target="search", old_content="500", content=f'<p>600 <img src="data:image/png;base64,{png_b64}" width="10" height="10"/></p>')
     assert res_img.get("status") == "error", res_img
     assert res_img.get("code") == "RICH_CONTENT_NOT_SUPPORTED", res_img
     # LibreOffice's undo of insertDocumentFromURL restores the cell text "500" as TEXT (getValue() == 0.0).
@@ -5975,12 +5291,7 @@ def test_value_cell_reset_all_matches_rich_refusal_and_formatting_claim_uno(ctx,
     # (c) Hyperlink in replacement refuses with RICH_CONTENT_NOT_SUPPORTED and rolls back.
     tbl = _make_table_doc()
     tbl.getCellByName("A1").setValue(500)
-    res_link = tool.execute(
-        tctx,
-        target="search",
-        old_content="500",
-        content='<p><a href="http://example.com/">600</a></p>',
-    )
+    res_link = tool.execute(tctx, target="search", old_content="500", content='<p><a href="http://example.com/">600</a></p>')
     assert res_link.get("status") == "error", res_link
     assert res_link.get("code") == "RICH_CONTENT_NOT_SUPPORTED", res_link
     assert tbl.getCellByName("A1").getString() == "500"
@@ -6089,12 +5400,7 @@ def test_value_cell_keeps_paragraph_anchored_graphic_on_plain_replace_uno(ctx, d
         os.unlink(img_path)
 
     assert cell.getType().value == "VALUE"
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="500",
-        content="600",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="500", content="600")
     assert res.get("status") == "ok", res
     assert cell.getString() == "600"
     assert cell.getType().value == "TEXT"
@@ -6112,14 +5418,7 @@ def test_block_search_write_keeps_edge_line_breaks_uno(ctx, doc):
     A read block with a spaced mid-paragraph line break (``one <br/> two``) is also found."""
     from plugin.writer.get_document_content import GetDocumentContent
 
-    rows = (
-        "Alpha before.",
-        "Sig line\n",
-        "\nLead text",
-        "Two trail\n\n",
-        "one \n two",
-        "Omega after.",
-    )
+    rows = ("Alpha before.", "Sig line\n", "\nLead text", "Two trail\n\n", "one \n two", "Omega after.")
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
 
@@ -6129,20 +5428,14 @@ def test_block_search_write_keeps_edge_line_breaks_uno(ctx, doc):
         return [line for line in got["content"].splitlines() if line.strip()]
 
     # Single-block search writes for trailing, leading, and double-trailing breaks.
-    for recording, resolve in (
-        (False, None),
-        (True, accept_all_changes),
-        (True, reject_all_changes),
-    ):
+    for recording, resolve in ((False, None), (True, accept_all_changes), (True, reject_all_changes)):
         reset_body(doc, ctx, *rows)
         blocks = _read_blocks()
         assert len(blocks) == len(rows), blocks
         doc.setPropertyValue("RecordChanges", recording)
         try:
             for idx in (1, 2, 3, 4):
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=blocks[idx], content=blocks[idx]
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=blocks[idx], content=blocks[idx])
                 assert res.get("status") == "ok", (recording, idx, res)
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -6153,37 +5446,23 @@ def test_block_search_write_keeps_edge_line_breaks_uno(ctx, doc):
     # A block with a spaced mid-paragraph line break is found and edited in place.
     reset_body(doc, ctx, *rows)
     blocks = _read_blocks()
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content=blocks[4], content=blocks[4].replace("two", "TWO")
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content=blocks[4], content=blocks[4].replace("two", "TWO"))
     assert res.get("status") == "ok", res
     assert body_texts(text)[4] == "one \n TWO", body_texts(text)
 
     # A plain-text replace keeps the document's spaces beside the matched line break.
     reset_body(doc, ctx, *rows)
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="one\ntwo", content="one\nTWO"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="one\ntwo", content="one\nTWO")
     assert res.get("status") == "ok", res
     assert body_texts(text)[4] == "one \n TWO", body_texts(text)
 
     # Anchor write over a paragraph ending with a manual line break.
-    for recording, resolve in (
-        (False, None),
-        (True, accept_all_changes),
-        (True, reject_all_changes),
-    ):
+    for recording, resolve in ((False, None), (True, accept_all_changes), (True, reject_all_changes)):
         reset_body(doc, ctx, *rows)
         blocks = _read_blocks()
         doc.setPropertyValue("RecordChanges", recording)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                start_anchor="Alpha before.",
-                end_anchor="Sig line",
-                content="\n".join(blocks[:2]),
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", start_anchor="Alpha before.", end_anchor="Sig line", content="\n".join(blocks[:2]))
             assert res.get("status") == "ok", (recording, res)
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -6193,21 +5472,9 @@ def test_block_search_write_keeps_edge_line_breaks_uno(ctx, doc):
 
     # Writing a block without the paragraph's trailing <br> removes that trailing line break.
     reset_body(doc, ctx, *rows)
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Sig line",
-        content='<p data-lo-style="Standard">NEW</p>',
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Sig line", content='<p data-lo-style="Standard">NEW</p>')
     assert res.get("status") == "ok", res
-    assert body_texts(text) == [
-        "Alpha before.",
-        "NEW",
-        "\nLead text",
-        "Two trail\n\n",
-        "one \n two",
-        "Omega after.",
-    ]
+    assert body_texts(text) == ["Alpha before.", "NEW", "\nLead text", "Two trail\n\n", "one \n two", "Omega after."]
 
 
 @native_test
@@ -6225,11 +5492,7 @@ def test_multi_paragraph_old_content_with_line_break_uno(ctx, doc):
         assert got.get("status") == "ok", got
         return [line for line in got["content"].splitlines() if line.strip()]
 
-    for recording, resolve in (
-        (False, None),
-        (True, accept_all_changes),
-        (True, reject_all_changes),
-    ):
+    for recording, resolve in ((False, None), (True, accept_all_changes), (True, reject_all_changes)):
         expected_edit_one = ["a", "one \n TWO", "b", "z"]
         expected_after_resolve = list(rows) if resolve is reject_all_changes else expected_edit_one
 
@@ -6237,12 +5500,7 @@ def test_multi_paragraph_old_content_with_line_break_uno(ctx, doc):
         reset_body(doc, ctx, *rows)
         doc.setPropertyValue("RecordChanges", recording)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="<p>a</p><p>one <br/> two</p>",
-                content="<p>a</p><p>one <br/> TWO</p>",
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="<p>a</p><p>one <br/> two</p>", content="<p>a</p><p>one <br/> TWO</p>")
             assert res.get("status") == "ok", (recording, res)
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -6255,12 +5513,7 @@ def test_multi_paragraph_old_content_with_line_break_uno(ctx, doc):
         blocks = _read_blocks()
         doc.setPropertyValue("RecordChanges", recording)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content=blocks[0] + blocks[1],
-                content=blocks[0] + blocks[1].replace("two", "TWO"),
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content=blocks[0] + blocks[1], content=blocks[0] + blocks[1].replace("two", "TWO"))
             assert res.get("status") == "ok", (recording, res)
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -6273,12 +5526,7 @@ def test_multi_paragraph_old_content_with_line_break_uno(ctx, doc):
         blocks = _read_blocks()
         doc.setPropertyValue("RecordChanges", recording)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content=blocks[1] + blocks[2],
-                content=blocks[1] + blocks[2].replace(">b<", ">B<"),
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content=blocks[1] + blocks[2], content=blocks[1] + blocks[2].replace(">b<", ">B<"))
             assert res.get("status") == "ok", (recording, res)
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -6289,15 +5537,9 @@ def test_multi_paragraph_old_content_with_line_break_uno(ctx, doc):
 
     # (d) Anchor on a non-zero line in its paragraph ("a" is line 1 of "q \n a").
     reset_body(doc, ctx, "q \n a", "one \n two", "z")
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="a\none",
-        content="A\none",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="a\none", content="A\none")
     assert res.get("status") == "ok", res
     assert body_texts(text) == ["q \n A", "one \n two", "z"], body_texts(text)
-
 
 
 @native_test
@@ -6429,12 +5671,7 @@ def test_search_replace_unrestorable_field_span_refused_and_rolled_back_uno(ctx,
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
         text.setString("Alpha target Omega")
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="target",
-            content='<span title="description">d</span>',
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="target", content='<span title="description">d</span>')
         assert res.get("status") == "error", res
         assert res.get("code") == "FIELD_NOT_RESTORED", res
         assert text.getString() == "Alpha target Omega"
@@ -6470,11 +5707,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         sel.gotoEnd(True)
         controller.select(sel)
 
-        res = apply_tool.execute(
-            tctx,
-            target="selection",
-            content="<p>Before</p><table><tr><td>Updated</td></tr></table><p>After</p>",
-        )
+        res = apply_tool.execute(tctx, target="selection", content="<p>Before</p><table><tr><td>Updated</td></tr></table><p>After</p>")
         assert res.get("status") == "ok", res
         assert doc.getTextTables().hasByName("Pricing"), list(doc.getTextTables().getElementNames())
         assert doc.getTextTables().getByName("Pricing").getCellByName("A1").getString() == "Updated"
@@ -6504,11 +5737,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         sel.gotoEnd(True)
         controller.select(sel)
 
-        res_swap = apply_tool.execute(
-            tctx,
-            target="selection",
-            content="<p>Start</p><table><tr><td>First</td></tr></table><p>Mid</p><table><tr><td>Second</td></tr></table><p>End</p>",
-        )
+        res_swap = apply_tool.execute(tctx, target="selection", content="<p>Start</p><table><tr><td>First</td></tr></table><p>Mid</p><table><tr><td>Second</td></tr></table><p>End</p>")
         assert res_swap.get("status") == "ok", res_swap
         assert doc.getTextTables().getByName("Table2").getCellByName("A1").getString() == "First"
         assert doc.getTextTables().getByName("Table1").getCellByName("A1").getString() == "Second"
@@ -6531,11 +5760,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         body_tbl.setName("BodyTable")
         body_tbl.getCellByName("A1").setString("OldBody")
 
-        res_full = apply_tool.execute(
-            tctx,
-            target="full_document",
-            content="<table><tr><td>NewLead</td></tr></table><p>Mid</p><table><tr><td>NewBody</td></tr></table>",
-        )
+        res_full = apply_tool.execute(tctx, target="full_document", content="<table><tr><td>NewLead</td></tr></table><p>Mid</p><table><tr><td>NewBody</td></tr></table>")
         assert res_full.get("status") == "ok", res_full
         assert doc.getTextTables().hasByName("LeadTable"), list(doc.getTextTables().getElementNames())
         assert doc.getTextTables().hasByName("BodyTable"), list(doc.getTextTables().getElementNames())
@@ -6567,11 +5792,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         sel.gotoRange(end_cur, True)
         controller.select(sel)
 
-        res_part = apply_tool.execute(
-            tctx,
-            target="selection",
-            content="<p>replaced</p><table><tr><td>PartNew</td></tr></table><p>done</p>",
-        )
+        res_part = apply_tool.execute(tctx, target="selection", content="<p>replaced</p><table><tr><td>PartNew</td></tr></table><p>done</p>")
         assert res_part.get("status") == "ok", res_part
         assert doc.getTextTables().hasByName("PartialTable"), list(doc.getTextTables().getElementNames())
         assert doc.getTextTables().getByName("PartialTable").getCellByName("A1").getString() == "PartNew"
@@ -6593,11 +5814,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         sel.gotoEnd(True)
         controller.select(sel)
 
-        res_mismatch = apply_tool.execute(
-            tctx,
-            target="selection",
-            content="<p>Intro</p><table><tr><td>A</td></tr></table><table><tr><td>B</td></tr></table><p>Outro</p>",
-        )
+        res_mismatch = apply_tool.execute(tctx, target="selection", content="<p>Intro</p><table><tr><td>A</td></tr></table><table><tr><td>B</td></tr></table><p>Outro</p>")
         assert res_mismatch.get("status") == "ok", res_mismatch
         assert doc.getTextTables().getCount() == 2
         assert not doc.getTextTables().hasByName("OnlyOne")
@@ -6616,11 +5833,7 @@ def test_selection_and_full_document_keep_enclosed_plain_table_names_uno(ctx, do
         sec_tbl.setName("SectionTable")
         sec_tbl.getCellByName("A1").setString("OldSec")
 
-        res_sec = apply_tool.execute(
-            tctx,
-            target="full_document",
-            content="<table><tr><td>NewSec</td></tr></table>",
-        )
+        res_sec = apply_tool.execute(tctx, target="full_document", content="<table><tr><td>NewSec</td></tr></table>")
         assert res_sec.get("status") == "ok", res_sec
         assert doc.getTextTables().hasByName("SectionTable"), list(doc.getTextTables().getElementNames())
         assert doc.getTextTables().getByName("SectionTable").getCellByName("A1").getString() == "NewSec"
@@ -6664,19 +5877,10 @@ def _rewrite_two_table_fodt(ctx, first_name: str, second_name: str):
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(fodt_xml)
         desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-        loaded = desktop.loadComponentFromURL(
-            uno.systemPathToFileUrl(fodt_path),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        loaded = desktop.loadComponentFromURL(uno.systemPathToFileUrl(fodt_path), "_blank", 0, (create_property_value("Hidden", True),))
         with review_mode("off"):
             loaded.setPropertyValue("RecordChanges", False)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(loaded, ctx),
-                target="full_document",
-                content="<p>A</p><table><tr><td>N1</td></tr></table><p>B</p><table><tr><td>N2</td></tr></table>",
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(loaded, ctx), target="full_document", content="<p>A</p><table><tr><td>N1</td></tr></table><p>B</p><table><tr><td>N2</td></tr></table>")
         assert res.get("status") == "ok", res
         tables = loaded.getTextTables()
         names = list(tables.getElementNames())
@@ -6748,13 +5952,7 @@ def test_recorded_replace_over_note_refuses_and_keeps_notes_uno(ctx, doc):
     with review_mode("record"):
         read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
         assert read.get("status") == "ok", read
-        full = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "full_document", "content": read["content"]},
-            doc_type="writer",
-        )
+        full = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer")
         assert full.get("code") == "OBJECT_IN_REPLACE_RANGE", full
         assert "footnote_edit" in full.get("message", ""), full
         unchanged()
@@ -6763,17 +5961,13 @@ def test_recorded_replace_over_note_refuses_and_keeps_notes_uno(ctx, doc):
         sel = text.createTextCursorByRange(noted.getStart())
         sel.gotoEndOfParagraph(True)
         doc.getCurrentController().select(sel)
-        marked = TestingFactory.execute_tool(
-            doc, ctx, "apply_content", {"target": "selection", "content": "Marked"}, doc_type="writer",
-        )
+        marked = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "selection", "content": "Marked"}, doc_type="writer")
         assert marked.get("code") == "OBJECT_IN_REPLACE_RANGE", marked
         assert "footnote_edit" in marked.get("message", ""), marked
         unchanged()
 
         doc.getCurrentController().select(find_first(doc, "Plain"))
-        simple = TestingFactory.execute_tool(
-            doc, ctx, "apply_content", {"target": "selection", "content": "Simple"}, doc_type="writer",
-        )
+        simple = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "selection", "content": "Simple"}, doc_type="writer")
         assert simple.get("status") == "ok", simple
 
     accept_all_changes(doc, ctx)
@@ -6805,49 +5999,16 @@ def test_recorded_search_replace_strikes_dropped_note_and_reject_restores_it_uno
     before = _seed_recorded_note_clauses(doc, ctx)
 
     with review_mode("record"):
-        preview = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Noted.*here",
-                "regex": True,
-                "content": "Noted clause there",
-                "dry_run": True,
-            },
-            doc_type="writer",
-        )
+        preview = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Noted.*here", "regex": True, "content": "Noted clause there", "dry_run": True}, doc_type="writer")
         assert preview.get("status") == "ok", preview
         assert "edit_refused" not in preview["replaceable"][0], preview
 
-        rx = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Noted.*here",
-                "regex": True,
-                "content": "Noted clause there",
-            },
-            doc_type="writer",
-        )
+        rx = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Noted.*here", "regex": True, "content": "Noted clause there"}, doc_type="writer")
         assert rx.get("status") == "ok", rx
         assert "deleted_notes" not in rx, rx
         assert not any(w.get("code") == "NOTES_DELETED" for w in rx.get("warnings", [])), rx
 
-        en_drop = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Endedi clause.",
-                "content": "Ended clause.",
-            },
-            doc_type="writer",
-        )
+        en_drop = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Endedi clause.", "content": "Ended clause."}, doc_type="writer")
         assert en_drop.get("status") == "ok", en_drop
         assert "Delete" in list_redline_types(doc), list_redline_types(doc)
         assert doc.getFootnotes().getCount() == 1
@@ -6863,19 +6024,7 @@ def test_recorded_search_replace_strikes_dropped_note_and_reject_restores_it_uno
 
     _seed_recorded_note_clauses(doc, ctx)
     with review_mode("record"):
-        batch = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "^.* clause",
-                "regex": True,
-                "all_matches": True,
-                "content": "Changed clause",
-            },
-            doc_type="writer",
-        )
+        batch = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "^.* clause", "regex": True, "all_matches": True, "content": "Changed clause"}, doc_type="writer")
         assert batch.get("status") == "ok", batch
         assert batch.get("replaced_count") == 3, batch
 
@@ -6899,17 +6048,7 @@ def test_recorded_replace_over_note_html_strikes_and_plain_or_markup_refuses_uno
         doc.getCurrentController().select(sel)
 
     with review_mode("record"):
-        anchor_html = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "start_anchor": "Noted",
-                "end_anchor": "here.",
-                "content": "<p>Changed clause here.</p>",
-            },
-            doc_type="writer",
-        )
+        anchor_html = TestingFactory.execute_tool(doc, ctx, "apply_content", {"start_anchor": "Noted", "end_anchor": "here.", "content": "<p>Changed clause here.</p>"}, doc_type="writer")
         assert anchor_html.get("status") == "ok", anchor_html
         assert "deleted_notes" not in anchor_html, anchor_html
         assert not any(w.get("code") == "NOTES_DELETED" for w in anchor_html.get("warnings", [])), anchor_html
@@ -6917,13 +6056,7 @@ def test_recorded_replace_over_note_html_strikes_and_plain_or_markup_refuses_uno
         assert fn_list.get("status") == "ok" and fn_list["notes"][0].get("pending_deletion") is True, fn_list
 
         _select_ended_para()
-        sel_html = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "selection", "content": "<p>Marked</p>"},
-            doc_type="writer",
-        )
+        sel_html = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "selection", "content": "<p>Marked</p>"}, doc_type="writer")
         assert sel_html.get("status") == "ok", sel_html
         assert "deleted_notes" not in sel_html, sel_html
         assert not any(w.get("code") == "NOTES_DELETED" for w in sel_html.get("warnings", [])), sel_html
@@ -6938,42 +6071,16 @@ def test_recorded_replace_over_note_html_strikes_and_plain_or_markup_refuses_uno
     assert doc.getEndnotes().getByIndex(0).getString() == "Endnote body."
 
     with review_mode("record"):
-        anchor_markup = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "start_anchor": "Noted",
-                "end_anchor": "here.",
-                "content": '<p>Noted<a id="body_ftn1" href="#ftn1">1</a> clause here.</p>',
-            },
-            doc_type="writer",
-        )
+        anchor_markup = TestingFactory.execute_tool(doc, ctx, "apply_content", {"start_anchor": "Noted", "end_anchor": "here.", "content": '<p>Noted<a id="body_ftn1" href="#ftn1">1</a> clause here.</p>'}, doc_type="writer")
         assert anchor_markup.get("code") == "OBJECT_IN_ANCHOR_RANGE", anchor_markup
         assert list_redlines(doc) == []
 
-        anchor_plain = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "start_anchor": "Noted",
-                "end_anchor": "here.",
-                "content": "Changed clause here.",
-            },
-            doc_type="writer",
-        )
+        anchor_plain = TestingFactory.execute_tool(doc, ctx, "apply_content", {"start_anchor": "Noted", "end_anchor": "here.", "content": "Changed clause here."}, doc_type="writer")
         assert anchor_plain.get("code") == "OBJECT_IN_ANCHOR_RANGE", anchor_plain
         assert list_redlines(doc) == []
 
         _select_ended_para()
-        sel_plain = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "selection", "content": "Marked"},
-            doc_type="writer",
-        )
+        sel_plain = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "selection", "content": "Marked"}, doc_type="writer")
         assert sel_plain.get("code") == "OBJECT_IN_REPLACE_RANGE", sel_plain
         assert list_redlines(doc) == []
 
@@ -6986,18 +6093,7 @@ def test_recorded_plain_search_keeps_note_whose_number_is_kept_uno(ctx, doc):
     _seed_recorded_note_clauses(doc, ctx)
 
     with review_mode("record"):
-        rx = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Noted.*here",
-                "regex": True,
-                "content": "Noted1 clause there",
-            },
-            doc_type="writer",
-        )
+        rx = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Noted.*here", "regex": True, "content": "Noted1 clause there"}, doc_type="writer")
         assert rx.get("status") == "ok", rx
         assert "deleted_notes" not in rx, rx
         assert not any(w.get("code") == "NOTES_DELETED" for w in rx.get("warnings", [])), rx
@@ -7011,17 +6107,7 @@ def test_recorded_plain_search_keeps_note_whose_number_is_kept_uno(ctx, doc):
     # the edit stays surgical and keeps the footnote on Accept All.
     _seed_recorded_note_clauses(doc, ctx)
     with review_mode("record"):
-        glued = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Noted1 clause here.",
-                "content": "Notes1 clause here.",
-            },
-            doc_type="writer",
-        )
+        glued = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Noted1 clause here.", "content": "Notes1 clause here."}, doc_type="writer")
         assert glued.get("status") == "ok", glued
 
     accept_all_changes(doc, ctx)
@@ -7031,17 +6117,7 @@ def test_recorded_plain_search_keeps_note_whose_number_is_kept_uno(ctx, doc):
 
     _seed_recorded_note_clauses(doc, ctx)
     with review_mode("record"):
-        multi = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Plain clause.\nNoted1 clause here.",
-                "content": "Plain clause.\nNoted1 clause there.",
-            },
-            doc_type="writer",
-        )
+        multi = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Plain clause.\nNoted1 clause here.", "content": "Plain clause.\nNoted1 clause there."}, doc_type="writer")
         assert multi.get("status") == "error", multi
         assert multi.get("code") == "OBJECT_IN_REPLACE_RANGE", multi
         assert "Footnote" in multi.get("message", ""), multi
@@ -7049,18 +6125,7 @@ def test_recorded_plain_search_keeps_note_whose_number_is_kept_uno(ctx, doc):
         assert doc.getFootnotes().getCount() == 1
 
         # Whole-block single-paragraph fallback (>60% words changed) that keeps the note number refuses too.
-        whole = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {
-                "target": "search",
-                "old_content": "Noted.*here",
-                "regex": True,
-                "content": "Different1 words there",
-            },
-            doc_type="writer",
-        )
+        whole = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Noted.*here", "regex": True, "content": "Different1 words there"}, doc_type="writer")
         assert whole.get("status") == "error", whole
         assert whole.get("code") == "OBJECT_IN_REPLACE_RANGE", whole
         assert "Footnote" in whole.get("message", ""), whole
@@ -7095,13 +6160,7 @@ def test_full_document_refuses_note_after_section_in_leading_table_cell_uno(ctx,
 
     for mode in ("record", "off"):
         with review_mode(mode):
-            res = TestingFactory.execute_tool(
-                doc,
-                ctx,
-                "apply_content",
-                {"target": "full_document", "content": "<p>New body.</p>"},
-                doc_type="writer",
-            )
+            res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": "<p>New body.</p>"}, doc_type="writer")
             assert res.get("code") == "OBJECT_IN_REPLACE_RANGE", (mode, res)
             assert "footnote" in res.get("message", "").lower(), (mode, res)
             assert list_redlines(doc) == [], mode
@@ -7124,13 +6183,7 @@ def test_recorded_replace_refuses_note_inside_content_control_uno(ctx, doc):
     text.insertTextContent(cc_cur, cc, True)
 
     with review_mode("record"):
-        full = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "full_document", "content": "<p>New body.</p>"},
-            doc_type="writer",
-        )
+        full = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": "<p>New body.</p>"}, doc_type="writer")
         assert full.get("code") == "OBJECT_IN_REPLACE_RANGE", full
         assert "footnote" in full.get("message", "").lower(), full
         assert list_redlines(doc) == []
@@ -7140,13 +6193,7 @@ def test_recorded_replace_refuses_note_inside_content_control_uno(ctx, doc):
         sel.gotoStart(False)
         sel.gotoEndOfParagraph(True)
         doc.getCurrentController().select(sel)
-        marked = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "selection", "content": "X"},
-            doc_type="writer",
-        )
+        marked = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "selection", "content": "X"}, doc_type="writer")
         assert marked.get("code") == "OBJECT_IN_REPLACE_RANGE", marked
         assert "footnote" in marked.get("message", "").lower(), marked
         assert list_redlines(doc) == []
@@ -7176,12 +6223,7 @@ def test_unrecorded_plain_search_deletes_spanned_note_uno(ctx, doc):
     with review_mode("off"):
         # Multi-paragraph plain replace dropping the footnote number deletes the footnote and keeps styles/undo.
         _seed_noted_clauses(doc, ctx)
-        res = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.\nNoted clause there.",
-        )
+        res = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.\nNoted clause there.")
         assert res.get("status") == "ok", res
         assert doc.getFootnotes().getCount() == 0
         assert doc.getEndnotes().getCount() == 1
@@ -7192,24 +6234,14 @@ def test_unrecorded_plain_search_deletes_spanned_note_uno(ctx, doc):
         assert doc.getFootnotes().getByIndex(0).getText().getString() == "Footnote body."
 
         # Keeping the note number keeps the footnote intact.
-        kept = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.\nNoted1 clause there.",
-        )
+        kept = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.\nNoted1 clause there.")
         assert kept.get("status") == "ok", kept
         assert doc.getFootnotes().getCount() == 1
         assert doc.getEndnotes().getCount() == 1
 
         # Dropping the whole note paragraph deletes the note with it.
         _seed_noted_clauses(doc, ctx)
-        dropped_para = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.",
-        )
+        dropped_para = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.")
         assert dropped_para.get("status") == "ok", dropped_para
         assert body_texts(text) == ["Plain clause.", "Endedi clause."]
         assert doc.getFootnotes().getCount() == 0
@@ -7217,12 +6249,7 @@ def test_unrecorded_plain_search_deletes_spanned_note_uno(ctx, doc):
 
         # Editing out one note while deleting a second note's paragraph in the same replace deletes both.
         _seed_noted_clauses(doc, ctx)
-        both = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.\nEndedi clause.",
-            content="Plain clause.\nNoted clause there.",
-        )
+        both = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.\nEndedi clause.", content="Plain clause.\nNoted clause there.")
         assert both.get("status") == "ok", both
         assert body_texts(text) == ["Plain clause.", "Noted clause there."]
         assert doc.getFootnotes().getCount() == 0
@@ -7230,14 +6257,7 @@ def test_unrecorded_plain_search_deletes_spanned_note_uno(ctx, doc):
 
         # Plain regex with all_matches deletes both footnote and endnote.
         _seed_noted_clauses(doc, ctx)
-        rex = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"(Noted|Ended).* clause",
-            content="Marked clause",
-            regex=True,
-            all_matches=True,
-        )
+        rex = tool.execute(tctx, target="search", old_content=r"(Noted|Ended).* clause", content="Marked clause", regex=True, all_matches=True)
         assert rex.get("status") == "ok", rex
         assert rex.get("replaced_count") == 2, rex
         assert doc.getFootnotes().getCount() == 0
@@ -7250,12 +6270,7 @@ def test_unrecorded_plain_search_deletes_spanned_note_uno(ctx, doc):
         bm.setName("_NoteRollbackBm")
         text.insertTextContent(bm_cur, bm, True)
         before_texts = body_texts(text)
-        refused_bm = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.\nXYZ",
-        )
+        refused_bm = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.\nXYZ")
         assert refused_bm.get("code") == "OBJECT_IN_REPLACE_RANGE", refused_bm
         assert "_NoteRollbackBm" in refused_bm.get("message", ""), refused_bm
         assert doc.getFootnotes().getCount() == 1
@@ -7281,12 +6296,7 @@ def test_unrecorded_plain_search_renumbers_kept_note_uno(ctx, doc):
         text.insertTextContent(find_first(doc, "Beta").getEnd(), fn2, False)
         fn2.getText().setString("B body.")
 
-        res = tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha1 clause and Beta2 clause.",
-            content="Alpha clause and Beta2 clause.",
-        )
+        res = tool.execute(tctx, target="search", old_content="Alpha1 clause and Beta2 clause.", content="Alpha clause and Beta2 clause.")
         assert res.get("status") == "ok", res
         assert doc.getFootnotes().getCount() == 1
         assert doc.getFootnotes().getByIndex(0).getText().getString() == "B body."
@@ -7306,42 +6316,16 @@ def test_unrecorded_html_replace_deletes_note_unless_markup_carried_uno(ctx, doc
     with review_mode("off"):
         # HTML search/regex (and dry_run preview) over a note deletes it unless read note markup is carried.
         _seed_noted_clauses(doc, ctx)
-        preview_ok = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"Noted.*here\.",
-            content="<b>Changed</b> clause here.",
-            regex=True,
-            dry_run=True,
-        )
+        preview_ok = tool.execute(tctx, target="search", old_content=r"Noted.*here\.", content="<b>Changed</b> clause here.", regex=True, dry_run=True)
         assert preview_ok.get("status") == "ok", preview_ok
         assert preview_ok["replaceable"] and "edit_refused" not in preview_ok["replaceable"][0], preview_ok
-        preview_ref = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"Noted.*here\.",
-            content='<b>Noted</b><a href="#ftn0" id="body_ftn0">1</a> clause here.',
-            regex=True,
-            dry_run=True,
-        )
+        preview_ref = tool.execute(tctx, target="search", old_content=r"Noted.*here\.", content='<b>Noted</b><a href="#ftn0" id="body_ftn0">1</a> clause here.', regex=True, dry_run=True)
         assert preview_ref.get("status") == "ok", preview_ref
         assert preview_ref["replaceable"][0].get("edit_refused") == "OBJECT_IN_REPLACE_RANGE", preview_ref
-        rex_ref = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"Noted.*here\.",
-            content='<b>Noted</b><a href="#ftn0" id="body_ftn0">1</a> clause here.',
-            regex=True,
-        )
+        rex_ref = tool.execute(tctx, target="search", old_content=r"Noted.*here\.", content='<b>Noted</b><a href="#ftn0" id="body_ftn0">1</a> clause here.', regex=True)
         assert rex_ref.get("code") == "OBJECT_IN_REPLACE_RANGE", rex_ref
         assert doc.getFootnotes().getCount() == 1
-        rex_ok = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"Noted.*here\.",
-            content="<b>Changed</b> clause here.",
-            regex=True,
-        )
+        rex_ok = tool.execute(tctx, target="search", old_content=r"Noted.*here\.", content="<b>Changed</b> clause here.", regex=True)
         assert rex_ok.get("status") == "ok", rex_ok
         assert doc.getFootnotes().getCount() == 0
         assert doc.getEndnotes().getCount() == 1
@@ -7349,23 +6333,11 @@ def test_unrecorded_html_replace_deletes_note_unless_markup_carried_uno(ctx, doc
         # HTML anchor replace over a note deletes it; plain anchor replace refuses even when keeping the note number.
         _seed_noted_clauses(doc, ctx)
         before_anc = body_texts(text)
-        anc_plain = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="Noted",
-            end_anchor="here.",
-            content="Noted1 clause there.",
-        )
+        anc_plain = tool.execute(tctx, target="search", start_anchor="Noted", end_anchor="here.", content="Noted1 clause there.")
         assert anc_plain.get("code") == "OBJECT_IN_ANCHOR_RANGE", anc_plain
         assert doc.getFootnotes().getCount() == 1
         assert body_texts(text) == before_anc
-        anc = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="Noted",
-            end_anchor="here.",
-            content="<b>Changed</b> clause here.",
-        )
+        anc = tool.execute(tctx, target="search", start_anchor="Noted", end_anchor="here.", content="<b>Changed</b> clause here.")
         assert anc.get("status") == "ok", anc
         assert doc.getFootnotes().getCount() == 0
         assert doc.getEndnotes().getCount() == 1
@@ -7421,12 +6393,7 @@ def test_unrecorded_note_delete_reports_deleted_notes_uno(ctx, doc):
     with review_mode("off"):
         # 1. Plain search, number dropped (single/multi-para doomed path).
         _seed_noted_clauses(doc, ctx)
-        res = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.\nNoted clause there.",
-        )
+        res = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.\nNoted clause there.")
         assert res.get("status") == "ok", res
         assert res["deleted_notes"] == ["footnote 1"], res
         assert "NOTES_DELETED" in _warn_codes(res), res
@@ -7434,36 +6401,21 @@ def test_unrecorded_note_delete_reports_deleted_notes_uno(ctx, doc):
 
         # 2. Plain search, number kept: no deleted_notes and no NOTES_DELETED.
         _seed_noted_clauses(doc, ctx)
-        kept = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.\nNoted1 clause there.",
-        )
+        kept = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.\nNoted1 clause there.")
         assert kept.get("status") == "ok", kept
         assert "deleted_notes" not in kept, kept
         assert "NOTES_DELETED" not in _warn_codes(kept), kept
 
         # 3. Dropped paragraph holding a note.
         _seed_noted_clauses(doc, ctx)
-        dropped = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="Plain clause.",
-        )
+        dropped = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="Plain clause.")
         assert dropped.get("status") == "ok", dropped
         assert dropped["deleted_notes"] == ["footnote 1"], dropped
         assert "NOTES_DELETED" in _warn_codes(dropped), dropped
 
         # 4. Emptied paragraphs holding a note.
         _seed_noted_clauses(doc, ctx)
-        emptied = tool.execute(
-            tctx,
-            target="search",
-            old_content="Plain clause.\nNoted1 clause here.",
-            content="",
-        )
+        emptied = tool.execute(tctx, target="search", old_content="Plain clause.\nNoted1 clause here.", content="")
         assert emptied.get("status") == "ok", emptied
         assert emptied["deleted_notes"] == ["footnote 1"], emptied
         assert "NOTES_DELETED" in _warn_codes(emptied), emptied
@@ -7476,12 +6428,7 @@ def test_unrecorded_note_delete_reports_deleted_notes_uno(ctx, doc):
         fn2 = doc.createInstance("com.sun.star.text.Footnote")
         text.insertTextContent(find_first(doc, "Beta").getEnd(), fn2, False)
         fn2.getText().setString("B body.")
-        two = tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha1 clause and Beta2 clause.",
-            content="Alpha clause and Beta clause.",
-        )
+        two = tool.execute(tctx, target="search", old_content="Alpha1 clause and Beta2 clause.", content="Alpha clause and Beta clause.")
         assert two.get("status") == "ok", two
         assert two["deleted_notes"] == ["footnote 1", "footnote 2"], two
         assert "NOTES_DELETED" in _warn_codes(two), two
@@ -7489,40 +6436,21 @@ def test_unrecorded_note_delete_reports_deleted_notes_uno(ctx, doc):
 
         # 6. Plain regex with all_matches deletes both footnote and endnote.
         _seed_noted_clauses(doc, ctx)
-        rex_all = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"(Noted|Ended).* clause",
-            content="Marked clause",
-            regex=True,
-            all_matches=True,
-        )
+        rex_all = tool.execute(tctx, target="search", old_content=r"(Noted|Ended).* clause", content="Marked clause", regex=True, all_matches=True)
         assert rex_all.get("status") == "ok", rex_all
         assert sorted(rex_all["deleted_notes"]) == ["endnote i", "footnote 1"], rex_all
         assert "NOTES_DELETED" in _warn_codes(rex_all), rex_all
 
         # 7. HTML regex.
         _seed_noted_clauses(doc, ctx)
-        html_rex = tool.execute(
-            tctx,
-            target="search",
-            old_content=r"Noted.*here\.",
-            content="<b>Changed</b> clause here.",
-            regex=True,
-        )
+        html_rex = tool.execute(tctx, target="search", old_content=r"Noted.*here\.", content="<b>Changed</b> clause here.", regex=True)
         assert html_rex.get("status") == "ok", html_rex
         assert html_rex["deleted_notes"] == ["footnote 1"], html_rex
         assert "NOTES_DELETED" in _warn_codes(html_rex), html_rex
 
         # 8. HTML anchor.
         _seed_noted_clauses(doc, ctx)
-        html_anc = tool.execute(
-            tctx,
-            target="search",
-            start_anchor="Noted",
-            end_anchor="here.",
-            content="<i>Changed</i> here.",
-        )
+        html_anc = tool.execute(tctx, target="search", start_anchor="Noted", end_anchor="here.", content="<i>Changed</i> here.")
         assert html_anc.get("status") == "ok", html_anc
         assert html_anc["deleted_notes"] == ["footnote 1"], html_anc
         assert "NOTES_DELETED" in _warn_codes(html_anc), html_anc

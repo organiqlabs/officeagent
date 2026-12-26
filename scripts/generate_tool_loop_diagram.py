@@ -11,12 +11,14 @@ from typing import Optional, List
 
 class Component(str, Enum):
     """Component categories for color coding"""
+
     TOOL_LOOP = "tool_loop"
 
 
 @dataclass
 class ToolLoopState:
     """Represents a state in the tool loop state machine"""
+
     name: str
     description: str
     component: Component
@@ -28,6 +30,7 @@ class ToolLoopState:
 @dataclass
 class ToolLoopTransition:
     """Represents a transition between states"""
+
     from_state: str
     to_state: str
     trigger: str
@@ -46,140 +49,36 @@ class ToolLoopStateMachine:
 
     def _define_states(self) -> List[ToolLoopState]:
         return [
-            ToolLoopState(
-                name="ToolLoop_Idle",
-                description="Waiting for tool calls",
-                component=Component.TOOL_LOOP,
-                is_initial=True
-            ),
-            ToolLoopState(
-                name="ToolLoop_HasToolCalls",
-                description="Tool calls received from agent",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopState(
-                name="ToolLoop_ToolResult",
-                description="Tool execution completed",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopState(
-                name="ToolLoop_HasMoreTools",
-                description="More tool calls available",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopState(
-                name="ToolLoop_Done",
-                description="Tool loop completed",
-                component=Component.TOOL_LOOP,
-                is_terminal=True
-            ),
-            ToolLoopState(
-                name="ToolLoop_Error",
-                description="Tool execution failed",
-                component=Component.TOOL_LOOP,
-                is_terminal=True,
-                is_error=True
-            ),
-            ToolLoopState(
-                name="ToolLoop_InvalidTool",
-                description="Invalid tool call received",
-                component=Component.TOOL_LOOP,
-                is_terminal=True,
-                is_error=True
-            ),
-            ToolLoopState(
-                name="ToolLoop_Timeout",
-                description="Tool execution timed out",
-                component=Component.TOOL_LOOP,
-                is_terminal=True,
-                is_error=True
-            ),
+            ToolLoopState(name="ToolLoop_Idle", description="Waiting for tool calls", component=Component.TOOL_LOOP, is_initial=True),
+            ToolLoopState(name="ToolLoop_HasToolCalls", description="Tool calls received from agent", component=Component.TOOL_LOOP),
+            ToolLoopState(name="ToolLoop_ToolResult", description="Tool execution completed", component=Component.TOOL_LOOP),
+            ToolLoopState(name="ToolLoop_HasMoreTools", description="More tool calls available", component=Component.TOOL_LOOP),
+            ToolLoopState(name="ToolLoop_Done", description="Tool loop completed", component=Component.TOOL_LOOP, is_terminal=True),
+            ToolLoopState(name="ToolLoop_Error", description="Tool execution failed", component=Component.TOOL_LOOP, is_terminal=True, is_error=True),
+            ToolLoopState(name="ToolLoop_InvalidTool", description="Invalid tool call received", component=Component.TOOL_LOOP, is_terminal=True, is_error=True),
+            ToolLoopState(name="ToolLoop_Timeout", description="Tool execution timed out", component=Component.TOOL_LOOP, is_terminal=True, is_error=True),
         ]
 
     def _define_transitions(self) -> List[ToolLoopTransition]:
         transitions = []
 
         # Tool Loop Transitions
-        transitions.extend([
-            ToolLoopTransition(
-                from_state="ToolLoop_Idle",
-                to_state="ToolLoop_HasToolCalls",
-                trigger="Tool calls received",
-                description="Agent returned tool calls",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasToolCalls",
-                to_state="ToolLoop_ToolResult",
-                trigger="Tool executed",
-                description="Tool execution completed",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_ToolResult",
-                to_state="ToolLoop_HasMoreTools",
-                trigger="More tools available",
-                description="Additional tool calls to process",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasMoreTools",
-                to_state="ToolLoop_ToolResult",
-                trigger="Tool executed",
-                description="Execute next tool",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_ToolResult",
-                to_state="ToolLoop_Done",
-                trigger="No more tools",
-                description="All tools processed",
-                component=Component.TOOL_LOOP
-            ),
-            # Error transitions
-            ToolLoopTransition(
-                from_state="ToolLoop_HasToolCalls",
-                to_state="ToolLoop_InvalidTool",
-                trigger="Invalid tool call",
-                description="Tool call has invalid parameters",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasToolCalls",
-                to_state="ToolLoop_Error",
-                trigger="Tool execution failed",
-                description="Tool execution encountered error",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasToolCalls",
-                to_state="ToolLoop_Timeout",
-                trigger="Execution timeout",
-                description="Tool execution timed out",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_ToolResult",
-                to_state="ToolLoop_Error",
-                trigger="Result processing failed",
-                description="Failed to process tool result",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasMoreTools",
-                to_state="ToolLoop_Error",
-                trigger="Tool execution failed",
-                description="Tool execution encountered error",
-                component=Component.TOOL_LOOP
-            ),
-            ToolLoopTransition(
-                from_state="ToolLoop_HasMoreTools",
-                to_state="ToolLoop_Timeout",
-                trigger="Execution timeout",
-                description="Tool execution timed out",
-                component=Component.TOOL_LOOP
-            ),
-        ])
+        transitions.extend(
+            [
+                ToolLoopTransition(from_state="ToolLoop_Idle", to_state="ToolLoop_HasToolCalls", trigger="Tool calls received", description="Agent returned tool calls", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasToolCalls", to_state="ToolLoop_ToolResult", trigger="Tool executed", description="Tool execution completed", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_ToolResult", to_state="ToolLoop_HasMoreTools", trigger="More tools available", description="Additional tool calls to process", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasMoreTools", to_state="ToolLoop_ToolResult", trigger="Tool executed", description="Execute next tool", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_ToolResult", to_state="ToolLoop_Done", trigger="No more tools", description="All tools processed", component=Component.TOOL_LOOP),
+                # Error transitions
+                ToolLoopTransition(from_state="ToolLoop_HasToolCalls", to_state="ToolLoop_InvalidTool", trigger="Invalid tool call", description="Tool call has invalid parameters", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasToolCalls", to_state="ToolLoop_Error", trigger="Tool execution failed", description="Tool execution encountered error", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasToolCalls", to_state="ToolLoop_Timeout", trigger="Execution timeout", description="Tool execution timed out", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_ToolResult", to_state="ToolLoop_Error", trigger="Result processing failed", description="Failed to process tool result", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasMoreTools", to_state="ToolLoop_Error", trigger="Tool execution failed", description="Tool execution encountered error", component=Component.TOOL_LOOP),
+                ToolLoopTransition(from_state="ToolLoop_HasMoreTools", to_state="ToolLoop_Timeout", trigger="Execution timeout", description="Tool execution timed out", component=Component.TOOL_LOOP),
+            ]
+        )
 
         return transitions
 
@@ -187,9 +86,7 @@ class ToolLoopStateMachine:
         """Convert state machine to Mermaid.js diagram"""
 
         # Component colors
-        component_colors = {
-            Component.TOOL_LOOP: "#50c878"
-        }
+        component_colors = {Component.TOOL_LOOP: "#50c878"}
 
         # Build Mermaid diagram (without triple backticks for mmdc)
         lines = []

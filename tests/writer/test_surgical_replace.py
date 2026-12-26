@@ -13,36 +13,13 @@ from plugin.doc.compound_undo import UndoContextLeakError
 from plugin.tests.testing_utils import FakeUnoEnum
 from plugin.writer.range_copy import BookmarkPortionKind
 from plugin.writer.review_authors import DELETE_AUTHOR, INSERT_AUTHOR
-from plugin.writer.surgical_replace import (
-    _BlockChange,
-    _Segment,
-    _block_redline_spans,
-    _bookmark_forces_whole,
-    _joins_struck_run_at_gap,
-    _plan_sub_edits,
-    _segment_holding,
-    _touches_pending_change,
-    _trim_bookmark_sub_edit,
-    _trim_to_segment,
-    _visible_sub_edits,
-    record_preserve_replace,
-)
+from plugin.writer.surgical_replace import _BlockChange, _Segment, _block_redline_spans, _bookmark_forces_whole, _joins_struck_run_at_gap, _plan_sub_edits, _segment_holding, _touches_pending_change, _trim_bookmark_sub_edit, _trim_to_segment, _visible_sub_edits, record_preserve_replace
 from plugin.writer.word_diff_split import SubEdit, split_change
 from plugin.writer.write_report import FORMATTING_FLATTENED, FORMATTING_KEPT
 
 
 class _BlockPortion:
-    def __init__(
-        self,
-        portion_type,
-        text="",
-        *,
-        kind="",
-        author="",
-        is_start=True,
-        bookmark="",
-        collapsed: bool = False,
-    ):
+    def __init__(self, portion_type, text="", *, kind="", author="", is_start=True, bookmark="", collapsed: bool = False):
         self.TextPortionType = portion_type
         self._text = text
         self.RedlineType = kind
@@ -71,9 +48,7 @@ class _BlockPortion:
 
 class _BlockPara:
     def __init__(self, portions):
-        self._portions = [
-            p if isinstance(p, _BlockPortion) else _BlockPortion(p) for p in portions
-        ]
+        self._portions = [p if isinstance(p, _BlockPortion) else _BlockPortion(p) for p in portions]
 
     def supportsService(self, name):
         return name == "com.sun.star.text.Paragraph"
@@ -110,93 +85,51 @@ def test_block_redline_spans_segments_around_fixed_portions():
     p_will = _BlockPortion("Text", " will ")
     p_x = _BlockPortion("Text", " x")
     p_dot = _BlockPortion("Text", ".")
-    block = _Block([[
-        p_client,
-        _BlockPortion("TextField", "Acme Ltd"),
-        p_will,
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True),
-        _BlockPortion("Text", "pay"),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
-        _BlockPortion("Text", " now"),
-        _BlockPortion("Annotation", ""),
-        p_x,
-        _BlockPortion("AnnotationEnd", ""),
-        _BlockPortion("Frame", ""),
-        p_dot,
-    ]])
+    block = _Block(
+        [
+            [
+                p_client,
+                _BlockPortion("TextField", "Acme Ltd"),
+                p_will,
+                _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True),
+                _BlockPortion("Text", "pay"),
+                _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
+                _BlockPortion("Text", " now"),
+                _BlockPortion("Annotation", ""),
+                p_x,
+                _BlockPortion("AnnotationEnd", ""),
+                _BlockPortion("Frame", ""),
+                p_dot,
+            ]
+        ]
+    )
     segments: list[_Segment] = []
-    assert _block_redline_spans(block, bookmark_offsets=set(), segments=segments) == [
-        _BlockChange(21, 24, "Insert", "Alice")
-    ]
-    assert segments == [
-        _Segment(0, 7, p_client),
-        _Segment(15, 28, p_will),
-        _Segment(28, 30, p_x),
-        _Segment(30, 31, p_dot),
-    ]
+    assert _block_redline_spans(block, bookmark_offsets=set(), segments=segments) == [_BlockChange(21, 24, "Insert", "Alice")]
+    assert segments == [_Segment(0, 7, p_client), _Segment(15, 28, p_will), _Segment(28, 30, p_x), _Segment(30, 31, p_dot)]
     p_goods = _BlockPortion("Text", "Goods")
     p_a = _BlockPortion("Text", " a ")
     p_name = _BlockPortion("Text", "Name")
     p_b = _BlockPortion("Text", " b ")
     p_c = _BlockPortion("Text", "c")
-    note_field_block = _Block([[
-        p_goods,
-        _BlockPortion("Footnote", "1"),
-        p_a,
-        _BlockPortion("TextFieldStart", ""),
-        _BlockPortion("TextFieldSeparator", ""),
-        p_name,
-        _BlockPortion("TextFieldEnd", ""),
-        p_b,
-        _BlockPortion("TextFieldStartEnd", "☐"),
-        p_c,
-    ]])
+    note_field_block = _Block([[p_goods, _BlockPortion("Footnote", "1"), p_a, _BlockPortion("TextFieldStart", ""), _BlockPortion("TextFieldSeparator", ""), p_name, _BlockPortion("TextFieldEnd", ""), p_b, _BlockPortion("TextFieldStartEnd", "☐"), p_c]])
     nf_segments: list[_Segment] = []
     assert _block_redline_spans(note_field_block, bookmark_offsets=set(), segments=nf_segments) == []
-    assert nf_segments == [
-        _Segment(0, 5, p_goods),
-        _Segment(6, 9, p_a),
-        _Segment(9, 13, p_name),
-        _Segment(13, 16, p_b),
-        _Segment(16, 17, p_c),
-    ]
+    assert nf_segments == [_Segment(0, 5, p_goods), _Segment(6, 9, p_a), _Segment(9, 13, p_name), _Segment(13, 16, p_b), _Segment(16, 17, p_c)]
     assert _block_redline_spans(_Block([["Text", "ContentControl", "Text"]]), bookmark_offsets=set(), segments=[]) is None
     assert _block_redline_spans(_Block([["Text", "Ruby", "Text"]]), bookmark_offsets=set(), segments=[]) is None
 
     p_ab = _BlockPortion("Text", "ab")
-    bm_block = _Block([[
-        p_ab,
-        _BlockPortion("Bookmark", bookmark="_GoBack", collapsed=True),
-        _BlockPortion("Text", "cd"),
-        _BlockPortion("Bookmark", bookmark="_Ref1", is_start=False),
-        _BlockPortion("Text", "ef"),
-        _BlockPortion("Bookmark", bookmark="_mcp_ab12"),
-    ]])
+    bm_block = _Block([[p_ab, _BlockPortion("Bookmark", bookmark="_GoBack", collapsed=True), _BlockPortion("Text", "cd"), _BlockPortion("Bookmark", bookmark="_Ref1", is_start=False), _BlockPortion("Text", "ef"), _BlockPortion("Bookmark", bookmark="_mcp_ab12")]])
     bm_segments: list[_Segment] = []
     recorded_bms: set[int] = set()
     recorded_kinds: dict[int, set[BookmarkPortionKind]] = {}
-    assert (
-        _block_redline_spans(
-            bm_block,
-            bookmark_offsets=recorded_bms,
-            segments=bm_segments,
-            bookmark_kinds=recorded_kinds,
-        )
-        == []
-    )
+    assert _block_redline_spans(bm_block, bookmark_offsets=recorded_bms, segments=bm_segments, bookmark_kinds=recorded_kinds) == []
     assert bm_segments == [_Segment(0, 6, p_ab)]
     assert recorded_bms == {2, 4, 6}
     assert recorded_kinds == {2: {"point"}, 4: {"end"}, 6: {"start"}}
     untracked_bms: set[int] = set()
     untracked_kinds: dict[int, set[BookmarkPortionKind]] = {}
-    assert (
-        _block_redline_spans(
-            bm_block,
-            bookmark_offsets=untracked_bms,
-            bookmark_kinds=untracked_kinds,
-        )
-        == []
-    )
+    assert _block_redline_spans(bm_block, bookmark_offsets=untracked_bms, bookmark_kinds=untracked_kinds) == []
     assert untracked_bms == {4}
     assert untracked_kinds == {}
 
@@ -233,14 +166,18 @@ def test_joins_struck_run_at_gap_routes_deletions_beside_struck_text():
 
     # Pin the record_preserve_replace routing check so a deletion meeting a pending Delete at a
     # zero-width gap falls back to whole-block replace rather than staying surgical.
-    block = _Block([[
-        _BlockPortion("Text", "alpha "),
-        _BlockPortion("Redline", kind="Delete", author="A", is_start=True),
-        _BlockPortion("Text", "golf "),
-        _BlockPortion("Redline", kind="Delete", author="A", is_start=False),
-        _BlockPortion("Frame", ""),
-        _BlockPortion("Text", "hotel india kilo mike november oscar papa."),
-    ]])
+    block = _Block(
+        [
+            [
+                _BlockPortion("Text", "alpha "),
+                _BlockPortion("Redline", kind="Delete", author="A", is_start=True),
+                _BlockPortion("Text", "golf "),
+                _BlockPortion("Redline", kind="Delete", author="A", is_start=False),
+                _BlockPortion("Frame", ""),
+                _BlockPortion("Text", "hotel india kilo mike november oscar papa."),
+            ]
+        ]
+    )
     found = MagicMock()
     found.getString.return_value = "alpha golf hotel india kilo mike november oscar papa."
     sub_cursor = MagicMock()
@@ -255,18 +192,8 @@ def test_joins_struck_run_at_gap_routes_deletions_beside_struck_text():
     session.record_mutation.side_effect = lambda fn, **_kw: fn()
     written_ranges: list[list[object]] = []
 
-    with patch(
-        "plugin.writer.surgical_replace.replace_preserving_format",
-        side_effect=lambda *_a, flattened, **_k: flattened.append(found),
-    ):
-        outcome = record_preserve_replace(
-            session,
-            doc,
-            found,
-            "alpha india kilo mike november oscar papa.",
-            False,
-            before_write=written_ranges.append,
-        )
+    with patch("plugin.writer.surgical_replace.replace_preserving_format", side_effect=lambda *_a, flattened, **_k: flattened.append(found)):
+        outcome = record_preserve_replace(session, doc, found, "alpha india kilo mike november oscar papa.", False, before_write=written_ranges.append)
 
     assert outcome == FORMATTING_FLATTENED
     assert written_ranges == [[found]]
@@ -294,14 +221,8 @@ def test_offset0_insert_after_own_insertion_stays_surgical_for_edge_comment():
         session = MagicMock()
         session.record_mutation.side_effect = lambda fn, **_kw: fn()
         written: list[list[object]] = []
-        with (
-            patch("plugin.writer.surgical_replace.follows_own_insertion", return_value=True),
-            patch("plugin.writer.surgical_replace.run_in_undo_group", side_effect=lambda _d, _s, fn, **_k: fn()),
-            patch("plugin.writer.surgical_replace.replace_preserving_format"),
-        ):
-            outcome = record_preserve_replace(
-                session, doc, found, new, False, before_write=written.append,
-            )
+        with patch("plugin.writer.surgical_replace.follows_own_insertion", return_value=True), patch("plugin.writer.surgical_replace.run_in_undo_group", side_effect=lambda _d, _s, fn, **_k: fn()), patch("plugin.writer.surgical_replace.replace_preserving_format"):
+            outcome = record_preserve_replace(session, doc, found, new, False, before_write=written.append)
         assert outcome == FORMATTING_KEPT, outcome
         return found, written
 
@@ -323,33 +244,23 @@ def test_trim_to_segment_cuts_unchanged_text_across_fixed_portions():
     # Pure insertion directly after a field trims to a zero-width edit at the next segment start.
     raw_no_comma = "See Section 3.2 which"
     no_comma_segments = [_Segment(0, 12, "a"), _Segment(15, 21, "b")]
-    assert _trim_to_segment(SubEdit(12, 15, "3.2", "3.2,"), no_comma_segments, raw_no_comma) == SubEdit(
-        15, 15, "", ","
-    )
+    assert _trim_to_segment(SubEdit(12, 15, "3.2", "3.2,"), no_comma_segments, raw_no_comma) == SubEdit(15, 15, "", ",")
 
     # Glued prefix before a field trims to the edit ending at the field start.
     raw_prefix = "See §3.2 now."
     prefix_segments = [_Segment(0, 5, "a"), _Segment(8, 13, "b")]
-    assert _trim_to_segment(SubEdit(4, 8, "§3.2", "Sec.3.2"), prefix_segments, raw_prefix) == SubEdit(
-        4, 5, "§", "Sec."
-    )
+    assert _trim_to_segment(SubEdit(4, 8, "§3.2", "Sec.3.2"), prefix_segments, raw_prefix) == SubEdit(4, 5, "§", "Sec.")
 
     # Punctuation between two fields trims both ends.
     raw_two_fields = "See 3.2,4.1 ok."
     two_field_segments = [_Segment(0, 4, "a"), _Segment(7, 8, "b"), _Segment(11, 15, "c")]
-    assert _trim_to_segment(SubEdit(4, 11, "3.2,4.1", "3.2;4.1"), two_field_segments, raw_two_fields) == SubEdit(
-        7, 8, ",", ";"
-    )
+    assert _trim_to_segment(SubEdit(4, 11, "3.2,4.1", "3.2;4.1"), two_field_segments, raw_two_fields) == SubEdit(7, 8, ",", ";")
 
     # Zero-width gap at offset 7 (e.g. a point comment inside a word).
     raw_gap = "Hi, foobar."
     gap_segments = [_Segment(0, 7, "a"), _Segment(7, 11, "b")]
-    assert _trim_to_segment(SubEdit(4, 10, "foobar", "foobaz"), gap_segments, raw_gap) == SubEdit(
-        7, 10, "bar", "baz"
-    )
-    assert _trim_to_segment(SubEdit(4, 10, "foobar", "foo-bar"), gap_segments, raw_gap) == SubEdit(
-        7, 7, "", "-"
-    )
+    assert _trim_to_segment(SubEdit(4, 10, "foobar", "foobaz"), gap_segments, raw_gap) == SubEdit(7, 10, "bar", "baz")
+    assert _trim_to_segment(SubEdit(4, 10, "foobar", "foo-bar"), gap_segments, raw_gap) == SubEdit(7, 7, "", "-")
 
     # Unchanged returns: changed field text, edits changing both sides, or edits already in one segment.
     changed_field = SubEdit(12, 16, "3.2,", "3.3,")
@@ -365,124 +276,63 @@ def test_trim_to_segment_cuts_unchanged_text_across_fixed_portions():
 
 
 def test_block_redline_spans_ignores_zero_length_bookmarks():
-    bookmarked = _Block([[
-        _BlockPortion("Text", "See "),
-        _BlockPortion("Bookmark", ""),
-        _BlockPortion("Text", "Definitions"),
-        _BlockPortion("Bookmark", ""),
-        _BlockPortion("Text", " here."),
-    ]])
+    bookmarked = _Block([[_BlockPortion("Text", "See "), _BlockPortion("Bookmark", ""), _BlockPortion("Text", "Definitions"), _BlockPortion("Bookmark", ""), _BlockPortion("Text", " here.")]])
     bm_offsets: set[int] = set()
     assert _block_redline_spans(bookmarked, bookmark_offsets=bm_offsets) == []
     assert bm_offsets == {4, 15}
 
-    with_redline = _Block([[
-        _BlockPortion("Bookmark", ""),
-        _BlockPortion("Text", "Alpha "),
-        _BlockPortion("Bookmark", ""),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True),
-        _BlockPortion("Text", "BETA"),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
-    ]])
+    with_redline = _Block([[_BlockPortion("Bookmark", ""), _BlockPortion("Text", "Alpha "), _BlockPortion("Bookmark", ""), _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True), _BlockPortion("Text", "BETA"), _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False)]])
     bm_offsets2: set[int] = set()
-    assert _block_redline_spans(with_redline, bookmark_offsets=bm_offsets2) == [
-        _BlockChange(6, 10, "Insert", "Alice")
-    ]
+    assert _block_redline_spans(with_redline, bookmark_offsets=bm_offsets2) == [_BlockChange(6, 10, "Insert", "Alice")]
     assert bm_offsets2 == {0, 6}
 
 
 def test_trim_bookmark_sub_edit_routing():
     bm_offsets = {27, 36}
     # Punctuation append at interior bookmark end trims to pure insertion and stays surgical.
-    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods,"), bm_offsets, 50) == (
-        SubEdit(36, 36, "", ","),
-        False,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods,"), bm_offsets, 50) == (SubEdit(36, 36, "", ","), False)
     # A letter or digit append at an interior bookmark end routes to _whole() to expand the mark.
-    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods123"), bm_offsets, 50) == (
-        SubEdit(31, 36, "Goods", "Goods123"),
-        True,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods123"), bm_offsets, 50) == (SubEdit(31, 36, "Goods", "Goods123"), True)
     # A combining mark continues the word like a letter, so it also routes to _whole().
-    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods\u0301"), bm_offsets, 50) == (
-        SubEdit(31, 36, "Goods", "Goods\u0301"),
-        True,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Goods\u0301"), bm_offsets, 50) == (SubEdit(31, 36, "Goods", "Goods\u0301"), True)
     # Unrelated edit or non-append word replacement stays surgical.
-    assert _trim_bookmark_sub_edit(SubEdit(0, 3, "The", "This"), bm_offsets, 50) == (
-        SubEdit(0, 3, "The", "This"),
-        False,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Products"), bm_offsets, 50) == (
-        SubEdit(31, 36, "Goods", "Products"),
-        False,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(0, 3, "The", "This"), bm_offsets, 50) == (SubEdit(0, 3, "The", "This"), False)
+    assert _trim_bookmark_sub_edit(SubEdit(31, 36, "Goods", "Products"), bm_offsets, 50) == (SubEdit(31, 36, "Goods", "Products"), False)
     # Pure insertion at any bookmark offset stays surgical, at the hit's edges or interior.
-    assert _trim_bookmark_sub_edit(SubEdit(36, 36, "", ","), bm_offsets, 50) == (
-        SubEdit(36, 36, "", ","),
-        False,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(9, 9, "", " and Services"), {0, 9}, 9) == (
-        SubEdit(9, 9, "", " and Services"),
-        False,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(0, 0, "", "Note: "), {0, 9}, 9) == (
-        SubEdit(0, 0, "", "Note: "),
-        False,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(36, 36, "", "Inc"), bm_offsets, 50) == (
-        SubEdit(36, 36, "", "Inc"),
-        False,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(36, 36, "", ","), bm_offsets, 50) == (SubEdit(36, 36, "", ","), False)
+    assert _trim_bookmark_sub_edit(SubEdit(9, 9, "", " and Services"), {0, 9}, 9) == (SubEdit(9, 9, "", " and Services"), False)
+    assert _trim_bookmark_sub_edit(SubEdit(0, 0, "", "Note: "), {0, 9}, 9) == (SubEdit(0, 0, "", "Note: "), False)
+    assert _trim_bookmark_sub_edit(SubEdit(36, 36, "", "Inc"), bm_offsets, 50) == (SubEdit(36, 36, "", "Inc"), False)
     # Punctuation append at a bookmark ending at the hit's end also trims to a pure insertion.
-    assert _trim_bookmark_sub_edit(SubEdit(4, 9, "Goods", "Goods, Inc."), {9}, 9) == (
-        SubEdit(9, 9, "", ", Inc."),
-        False,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(4, 9, "Goods", "Goods, Inc."), {9}, 9) == (SubEdit(9, 9, "", ", Inc."), False)
     # Half-open deletion bound: a point bookmark strictly at old_end < old_len survives in Writer
     # and stays surgical; at old_start, strictly inside, or at old_end == old_len routes to _whole().
-    assert _trim_bookmark_sub_edit(SubEdit(3, 7, "not ", ""), {7}, 20) == (
-        SubEdit(3, 7, "not ", ""),
-        False,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(3, 7, "not ", ""), {3}, 20) == (
-        SubEdit(3, 7, "not ", ""),
-        True,
-    )
-    assert _trim_bookmark_sub_edit(SubEdit(14, 20, "today.", ""), {20}, 20) == (
-        SubEdit(14, 20, "today.", ""),
-        True,
-    )
+    assert _trim_bookmark_sub_edit(SubEdit(3, 7, "not ", ""), {7}, 20) == (SubEdit(3, 7, "not ", ""), False)
+    assert _trim_bookmark_sub_edit(SubEdit(3, 7, "not ", ""), {3}, 20) == (SubEdit(3, 7, "not ", ""), True)
+    assert _trim_bookmark_sub_edit(SubEdit(14, 20, "today.", ""), {20}, 20) == (SubEdit(14, 20, "today.", ""), True)
 
 
 def test_block_redline_spans_tracks_insert_delete_and_clipped_boundaries():
-    block = _Block([[
-        _BlockPortion("Text", "Alpha "),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True),
-        _BlockPortion("Text", "BETA"),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
-        _BlockPortion("Redline", kind="Delete", author="Alice", is_start=True),
-        _BlockPortion("Text", "beta"),
-        _BlockPortion("Redline", kind="Delete", author="Alice", is_start=False),
-        _BlockPortion("Text", " tail"),
-    ]])
-    assert _block_redline_spans(block, bookmark_offsets=set()) == [
-        _BlockChange(6, 10, "Insert", "Alice"),
-        _BlockChange(10, 14, "Delete", "Alice"),
-    ]
+    block = _Block(
+        [
+            [
+                _BlockPortion("Text", "Alpha "),
+                _BlockPortion("Redline", kind="Insert", author="Alice", is_start=True),
+                _BlockPortion("Text", "BETA"),
+                _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
+                _BlockPortion("Redline", kind="Delete", author="Alice", is_start=True),
+                _BlockPortion("Text", "beta"),
+                _BlockPortion("Redline", kind="Delete", author="Alice", is_start=False),
+                _BlockPortion("Text", " tail"),
+            ]
+        ]
+    )
+    assert _block_redline_spans(block, bookmark_offsets=set()) == [_BlockChange(6, 10, "Insert", "Alice"), _BlockChange(10, 14, "Delete", "Alice")]
 
     # End marker before any start (change started before range) -> starts at 0;
     # unclosed start marker (change ends after range) -> runs to end.
-    clipped = _Block([[
-        _BlockPortion("Text", "ETA"),
-        _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False),
-        _BlockPortion("Redline", kind="Delete", author="Alice", is_start=True),
-        _BlockPortion("Text", "be"),
-    ]])
-    assert _block_redline_spans(clipped, bookmark_offsets=set()) == [
-        _BlockChange(0, 3, "Insert", "Alice"),
-        _BlockChange(3, 5, "Delete", "Alice"),
-    ]
+    clipped = _Block([[_BlockPortion("Text", "ETA"), _BlockPortion("Redline", kind="Insert", author="Alice", is_start=False), _BlockPortion("Redline", kind="Delete", author="Alice", is_start=True), _BlockPortion("Text", "be")]])
+    assert _block_redline_spans(clipped, bookmark_offsets=set()) == [_BlockChange(0, 3, "Insert", "Alice"), _BlockChange(3, 5, "Delete", "Alice")]
 
 
 def test_visible_sub_edits_maps_offsets_across_deletions():
@@ -499,18 +349,12 @@ def test_visible_sub_edits_maps_offsets_across_deletions():
     assert res_beta.sub_edits == [SubEdit(6, 10, "BETA", "BETAX")]
 
     # Start-side seam: non-empty sub-edit right after a Delete maps after the struck run.
-    res_seam = _visible_sub_edits(
-        "Alpha old gamma delta.", "Alpha GAMMA delta.", [_BlockChange(6, 10, "Delete", "Alice")], 0.6
-    )
+    res_seam = _visible_sub_edits("Alpha old gamma delta.", "Alpha GAMMA delta.", [_BlockChange(6, 10, "Delete", "Alice")], 0.6)
     assert res_seam.sub_edits == [SubEdit(10, 15, "gamma", "GAMMA")]
 
     no_spans = _visible_sub_edits(raw, "Alpha BETAX gamma delta epsilon.", [], 0.6)
     direct = split_change(raw, "Alpha BETAX gamma delta epsilon.", 0.6)
-    assert (no_spans.mode, no_spans.fraction_changed, no_spans.sub_edits) == (
-        direct.mode,
-        direct.fraction_changed,
-        direct.sub_edits,
-    )
+    assert (no_spans.mode, no_spans.fraction_changed, no_spans.sub_edits) == (direct.mode, direct.fraction_changed, direct.sub_edits)
 
 
 def test_touches_pending_change_boundaries_and_authors():
@@ -536,21 +380,9 @@ def test_touches_pending_change_boundaries_and_authors():
     assert _touches_pending_change(SubEdit(6, 10, "BETA", "GAMMA"), foreign_ins, recording=True) is False
     assert _touches_pending_change(SubEdit(0, 7, "Alpha B", "ALPHA B"), foreign_ins, recording=True) is False
     assert _touches_pending_change(SubEdit(4, 12, "a beta g", "X"), foreign_ins, recording=True) is False
-    assert (
-        _touches_pending_change(
-            SubEdit(8, 12, "x", "y"),
-            [_BlockChange(6, 10, "Insert", "Alice"), _BlockChange(10, 14, "Delete", "Alice")],
-            recording=True,
-        )
-        is True
-    )
+    assert _touches_pending_change(SubEdit(8, 12, "x", "y"), [_BlockChange(6, 10, "Insert", "Alice"), _BlockChange(10, 14, "Delete", "Alice")], recording=True) is True
     assert _touches_pending_change(SubEdit(13, 19, "dgamma", "DGAMMA"), foreign_del, recording=True) is True
-    assert (
-        _touches_pending_change(
-            SubEdit(6, 10, "BETA", "GAMMA"), [_BlockChange(6, 10, "Format", "Alice")], recording=True
-        )
-        is True
-    )
+    assert _touches_pending_change(SubEdit(6, 10, "BETA", "GAMMA"), [_BlockChange(6, 10, "Format", "Alice")], recording=True) is True
 
 
 def test_plan_sub_edits_routes_edits_over_foreign_insertions():
@@ -560,9 +392,7 @@ def test_plan_sub_edits_routes_edits_over_foreign_insertions():
     xref_new = "See Section 3.2; which applies."
     xref_segments = [_Segment(0, 12, "a"), _Segment(15, 31, "b")]
     xref_spans = [_BlockChange(12, 15, "Insert", "Alice")]
-    assert _plan_sub_edits(xref_raw, xref_new, xref_spans, xref_segments, set(), {}) == [
-        SubEdit(15, 16, ",", ";")
-    ]
+    assert _plan_sub_edits(xref_raw, xref_new, xref_spans, xref_segments, set(), {}) == [SubEdit(15, 16, ",", ";")]
     assert _plan_sub_edits(xref_raw, xref_new, xref_spans, None, set(), {}) is None
 
     # (c)/(d) Word inside a foreign insertion: surgical when recording, refused when untracked.
@@ -570,9 +400,7 @@ def test_plan_sub_edits_routes_edits_over_foreign_insertions():
     para_new = "Alpha beta GAMMA delta epsilon zeta eta theta."
     ins_spans = [_BlockChange(6, 17, "Insert", "Alice")]
     para_segments = [_Segment(0, len(para), "a")]
-    assert _plan_sub_edits(para, para_new, ins_spans, para_segments, set(), {}) == [
-        SubEdit(11, 16, "gamma", "GAMMA")
-    ]
+    assert _plan_sub_edits(para, para_new, ins_spans, para_segments, set(), {}) == [SubEdit(11, 16, "gamma", "GAMMA")]
     assert _plan_sub_edits(para, para_new, ins_spans, None, set(), {}) is None
 
     # (e) Struck text inside an untrimmed edit blocks trimming so the edit stays whole-block.
@@ -584,11 +412,7 @@ def test_plan_sub_edits_routes_edits_over_foreign_insertions():
 
     # (f) Edits crossing either edge of, or covering, a foreign insertion: surgical when recording,
     # refused when untracked.
-    edge_cases = [
-        ("Alpha beta GAMMA DELTA epsilon zeta eta theta.", SubEdit(11, 22, "gamma delta", "GAMMA DELTA")),
-        ("ALPHA BETA gamma delta epsilon zeta eta theta.", SubEdit(0, 10, "Alpha beta", "ALPHA BETA")),
-        ("Alpha omega epsilon zeta eta theta.", SubEdit(6, 22, "beta gamma delta", "omega")),
-    ]
+    edge_cases = [("Alpha beta GAMMA DELTA epsilon zeta eta theta.", SubEdit(11, 22, "gamma delta", "GAMMA DELTA")), ("ALPHA BETA gamma delta epsilon zeta eta theta.", SubEdit(0, 10, "Alpha beta", "ALPHA BETA")), ("Alpha omega epsilon zeta eta theta.", SubEdit(6, 22, "beta gamma delta", "omega"))]
     for edited, expected_sub in edge_cases:
         assert _plan_sub_edits(para, edited, ins_spans, para_segments, set(), {}) == [expected_sub]
         assert _plan_sub_edits(para, edited, ins_spans, None, set(), {}) is None
@@ -617,22 +441,12 @@ def test_bookmark_forces_whole_routes_recorded_bookmark_edges():
     p0 = "The Seller shall deliver the Goods to the Buyer at the Site."
     p0_new = "A Seller shall deliver the Goods to the Buyer at the Site."
     segs = [_Segment(0, len(p0), "a")]
-    assert _plan_sub_edits(p0, p0_new, [], segs, {0, len(p0)}, {0: {"start"}, len(p0): {"end"}}) == [
-        SubEdit(0, 3, "The", "A")
-    ]
+    assert _plan_sub_edits(p0, p0_new, [], segs, {0, len(p0)}, {0: {"start"}, len(p0): {"end"}}) == [SubEdit(0, 3, "The", "A")]
     assert _plan_sub_edits(p0, p0_new, [], segs, {0, len(p0)}, {0: {"point"}}) is None
-    assert _plan_sub_edits(
-        p0, p0.replace("Goods", "Goods, Inc."), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}
-    ) == [SubEdit(34, 34, "", ", Inc.")]
-    assert (
-        _plan_sub_edits(p0, p0.replace("Goods", "Goods, Inc."), [], segs, {34}, {34: {"point"}}) is None
-    )
-    assert _plan_sub_edits(
-        p0, p0.replace("Goods", "Goodsx"), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}
-    ) == [SubEdit(29, 34, "Goods", "Goodsx")]
-    assert _plan_sub_edits(
-        p0, p0.replace("Goods", "Goods\u093e"), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}
-    ) == [SubEdit(29, 34, "Goods", "Goods\u093e")]
+    assert _plan_sub_edits(p0, p0.replace("Goods", "Goods, Inc."), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}) == [SubEdit(34, 34, "", ", Inc.")]
+    assert _plan_sub_edits(p0, p0.replace("Goods", "Goods, Inc."), [], segs, {34}, {34: {"point"}}) is None
+    assert _plan_sub_edits(p0, p0.replace("Goods", "Goodsx"), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}) == [SubEdit(29, 34, "Goods", "Goodsx")]
+    assert _plan_sub_edits(p0, p0.replace("Goods", "Goods\u093e"), [], segs, {29, 34}, {29: {"start"}, 34: {"end"}}) == [SubEdit(29, 34, "Goods", "Goods\u093e")]
 
 
 def test_record_preserve_replace_leave_failure_raises_undo_context_leak():
@@ -649,9 +463,7 @@ def test_record_preserve_replace_leave_failure_raises_undo_context_leak():
     session.changes = []
     session.record_mutation.side_effect = lambda fn, **_kw: fn()
 
-    with patch("plugin.writer.surgical_replace.review_authors.split_author_colors", return_value=True), \
-         patch("plugin.writer.surgical_replace._block_redline_spans", return_value=None), \
-         patch("plugin.writer.surgical_replace.replace_preserving_format"):
+    with patch("plugin.writer.surgical_replace.review_authors.split_author_colors", return_value=True), patch("plugin.writer.surgical_replace._block_redline_spans", return_value=None), patch("plugin.writer.surgical_replace.replace_preserving_format"):
         with pytest.raises(UndoContextLeakError) as exc_info:
             record_preserve_replace(session, doc, found, "new text", review=True)
 

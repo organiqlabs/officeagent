@@ -41,11 +41,7 @@ def verify_py_addin(ctx) -> bool:
     from plugin.framework.uno_context import get_desktop
 
     desktop = get_desktop(ctx)
-    hidden_prop = uno.createUnoStruct(
-        "com.sun.star.beans.PropertyValue",
-        Name="Hidden",
-        Value=True,
-    )
+    hidden_prop = uno.createUnoStruct("com.sun.star.beans.PropertyValue", Name="Hidden", Value=True)
     doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, (hidden_prop,))
     if not doc:
         return False
@@ -79,11 +75,7 @@ def convert_spreadsheet(ctx, file_path: Path) -> bool:
     file_url = uno.systemPathToFileUrl(str(file_path.resolve()))
 
     # Load spreadsheet hidden
-    hidden_prop = uno.createUnoStruct(
-        "com.sun.star.beans.PropertyValue",
-        Name="Hidden",
-        Value=True,
-    )
+    hidden_prop = uno.createUnoStruct("com.sun.star.beans.PropertyValue", Name="Hidden", Value=True)
     try:
         doc = desktop.loadComponentFromURL(file_url, "_blank", 0, (hidden_prop,))
     except Exception as e:
@@ -104,14 +96,7 @@ def convert_spreadsheet(ctx, file_path: Path) -> bool:
             sheet_name = sheet.getName()
             print(f"  Converting sheet '{sheet_name}'...")
             try:
-                res = run_sheet_conversion(
-                    doc,
-                    sheet,
-                    scope="sheet",
-                    output_mode="in_place",
-                    vectorize=True,
-                    verify=True,
-                )
+                res = run_sheet_conversion(doc, sheet, scope="sheet", output_mode="in_place", vectorize=True, verify=True)
                 report = res.get("report", {})
                 failed = res.get("failed_verifications", [])
 
@@ -151,12 +136,7 @@ def convert_spreadsheet(ctx, file_path: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Convert spreadsheets to `=PY()` equivalents.")
-    parser.add_argument(
-        "directory",
-        nargs="?",
-        default=".",
-        help="Directory containing spreadsheets to convert (default: current directory).",
-    )
+    parser.add_argument("directory", nargs="?", default=".", help="Directory containing spreadsheets to convert (default: current directory).")
     args = parser.parse_args()
 
     dir_path = Path(args.directory).resolve()
@@ -196,11 +176,7 @@ def main() -> int:
     # XCU independently; preflight below verifies it is available.
     print("Checking PY add-in registration...")
     if not verify_py_addin(ctx):
-        print(
-            "ERROR: =PY() add-in is not available in this LibreOffice session.\n"
-            "Deploy OfficeAgent (make deploy), restart LibreOffice, then re-run this script.",
-            file=sys.stderr,
-        )
+        print("ERROR: =PY() add-in is not available in this LibreOffice session.\nDeploy OfficeAgent (make deploy), restart LibreOffice, then re-run this script.", file=sys.stderr)
         return 1
     print("PY add-in preflight passed.")
 

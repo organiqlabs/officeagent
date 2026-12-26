@@ -7,21 +7,14 @@
 Invoked from the LO host through a fixed RPC stub (see plugin.scripting.client.run_vision), not
 from LLM-submitted code. See docs/images/recognition.md.
 """
+
 from __future__ import annotations
 
 import importlib
 import logging
 from typing import Any
 
-from plugin.vision.vision_common import (
-    HELPER_NAMES,
-    LOAD_MODELS_HELPER,
-    detect_vision_input_format,
-    error_result,
-    fallback_engine_enabled,
-    ok_result,
-    resolve_engine,
-)
+from plugin.vision.vision_common import HELPER_NAMES, LOAD_MODELS_HELPER, detect_vision_input_format, error_result, fallback_engine_enabled, ok_result, resolve_engine
 
 log = logging.getLogger(__name__)
 
@@ -35,12 +28,7 @@ def _run_backend(module_name: str, helper: str, image: Any, params: dict[str, An
     return mod.extract_structure(image, params)
 
 
-def _apply_paddle_fallback(
-    docling_result: dict[str, Any],
-    helper: str,
-    image: Any,
-    params: dict[str, Any],
-) -> dict[str, Any]:
+def _apply_paddle_fallback(docling_result: dict[str, Any], helper: str, image: Any, params: dict[str, Any]) -> dict[str, Any]:
     # PDF bytes stay on the Docling error: Paddle decode is PNG/JPEG only, and
     # decoding %PDF as an image only logs a second failure.
     # Fall back only for DOCLING_UNAVAILABLE (package missing) or
@@ -51,12 +39,7 @@ def _apply_paddle_fallback(
     # configuration/setup errors for the requested engine (something the user must fix) and must
     # not fall back to Paddle.
     code = docling_result.get("code")
-    if (
-        docling_result.get("status") != "error"
-        or code not in ("DOCLING_UNAVAILABLE", "DOCLING_API_MISMATCH")
-        or not fallback_engine_enabled(params)
-        or detect_vision_input_format(image, params) == "pdf"
-    ):
+    if docling_result.get("status") != "error" or code not in ("DOCLING_UNAVAILABLE", "DOCLING_API_MISMATCH") or not fallback_engine_enabled(params) or detect_vision_input_format(image, params) == "pdf":
         return docling_result
 
     try:
@@ -76,11 +59,7 @@ def _apply_paddle_fallback(
 
 def _dispatch_helper(helper: str, image: Any, params: dict[str, Any]) -> dict[str, Any]:
     if helper not in HELPER_NAMES:
-        return error_result(
-            "UNKNOWN_HELPER",
-            f"Helper {helper!r} is not implemented yet.",
-            helper=helper,
-        )
+        return error_result("UNKNOWN_HELPER", f"Helper {helper!r} is not implemented yet.", helper=helper)
 
     try:
         engine = resolve_engine(params)
@@ -104,11 +83,7 @@ def _load_models(params: dict[str, Any]) -> dict[str, Any]:
     return importlib.import_module("plugin.vision.venv.vision_docling").load_models(params)
 
 
-def run_vision(
-    spec: dict[str, Any] | str,
-    image: Any,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_vision(spec: dict[str, Any] | str, image: Any, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher — single trusted entry for host RPC and future tools."""
     del context  # reserved for future helpers (source, graphic name, etc.)
     if isinstance(spec, str):

@@ -48,6 +48,7 @@ _active_settings_dialog_lock = threading.Lock()
 # Settings snippet cache of tested public URLs per provider.
 _tested_provider_tunnel_urls: dict[str, str] = {}
 
+
 def set_active_settings_dialog(dlg: Any) -> None:
     """Track active settings dialog reference for tunnel updates."""
     global _active_settings_dialog_ref
@@ -131,6 +132,7 @@ class CopyMcpConfigListener(BaseActionListener):
 
 def _refresh_active_snippet() -> None:
     """Push the current snippet into the open Settings dialog, if any."""
+
     def _apply() -> None:
         # The tunnel worker must not close over the dialog. The UI thread can
         # clear it before this lambda runs; MainThread then swallows the

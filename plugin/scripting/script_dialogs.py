@@ -10,23 +10,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from plugin.chatbot.dialogs import (
-    DismissDialogListener,
-    get_checkbox_state,
-    get_control_text,
-    load_writeragent_dialog,
-    msgbox,
-    set_checkbox_state,
-    set_control_enabled,
-    set_control_text,
-    show_text_input_dialog,
-)
+from plugin.chatbot.dialogs import DismissDialogListener, get_checkbox_state, get_control_text, load_writeragent_dialog, msgbox, set_checkbox_state, set_control_enabled, set_control_text, show_text_input_dialog
 from plugin.framework.i18n import _
 from plugin.framework.uno_listeners import BaseActionListener
-from plugin.scripting.document_scripts import (
-    is_document_readonly_for_scripts,
-    new_script_name_error,
-)
+from plugin.scripting.document_scripts import is_document_readonly_for_scripts, new_script_name_error
 from plugin.scripting.editor_ui_strings import attach_unavailable_label
 
 log = logging.getLogger(__name__)
@@ -62,13 +49,7 @@ def pick_script_file(ctx: Any, *, save: bool, suggested_name: str = "", title: s
         return ""
 
 
-def show_new_script_dialog(
-    ctx: Any,
-    doc: Any | None = None,
-    default_name: str = "",
-    title: str = "",
-    default_attach: bool = True,
-) -> tuple[str, bool] | None:
+def show_new_script_dialog(ctx: Any, doc: Any | None = None, default_name: str = "", title: str = "", default_attach: bool = True) -> tuple[str, bool] | None:
     """Modal dialog for creating or saving a Python script with name and attach checkbox.
 
     Returns ``(script_name, attach_to_document)`` on OK, or ``None`` on Cancel.
@@ -123,10 +104,7 @@ def show_new_script_dialog(
                         try:
                             peer = dlg.getPeer()
                         except Exception:
-                            log.debug(
-                                "show_new_script_dialog: dialog peer unavailable",
-                                exc_info=True,
-                            )
+                            log.debug("show_new_script_dialog: dialog peer unavailable", exc_info=True)
                         # parent_window is the modal dialog peer so the error box stacks above execute(), not under the document frame.
                         msgbox(ctx, _("Error"), message, parent_window=peer)
                         return

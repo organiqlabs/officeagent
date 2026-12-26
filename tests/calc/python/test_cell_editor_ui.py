@@ -70,16 +70,7 @@ class _FakeControl:
 class _FakeDialog:
     def __init__(self) -> None:
         self.events: list[str] = []
-        self.controls = {
-            "BtnSave": _FakeControl(),
-            "BtnCancel": _FakeControl(),
-            "CellAddr": _FakeControl(""),
-            "ChkPlainText": _FakeControl(state=0),
-            "DataLbl": _FakeControl("Data:"),
-            "DataEdit": _FakeControl(""),
-            "StatusEdit": _FakeControl("Status: Ready"),
-            "CodeEdit": _FakeControl(""),
-        }
+        self.controls = {"BtnSave": _FakeControl(), "BtnCancel": _FakeControl(), "CellAddr": _FakeControl(""), "ChkPlainText": _FakeControl(state=0), "DataLbl": _FakeControl("Data:"), "DataEdit": _FakeControl(""), "StatusEdit": _FakeControl("Status: Ready"), "CodeEdit": _FakeControl("")}
         for ctrl in self.controls.values():
             ctrl.events = self.events
         self.visible = False
@@ -118,13 +109,7 @@ def _open_native(**kwargs):
     dlg = _FakeDialog()
     with patch.object(ui, "load_writeragent_dialog_detail", return_value=(dlg, None)):
         opened, detail = ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=kwargs.get("doc", MagicMock()),
-            cell=kwargs.get("cell", MagicMock()),
-            initial_code=kwargs.get("initial_code", "print(1)"),
-            parsed_parts=kwargs.get("parsed_parts", None),
-            code_cell=kwargs.get("code_cell"),
-            code_ref=kwargs.get("code_ref"),
+            MagicMock(), doc=kwargs.get("doc", MagicMock()), cell=kwargs.get("cell", MagicMock()), initial_code=kwargs.get("initial_code", "print(1)"), parsed_parts=kwargs.get("parsed_parts", None), code_cell=kwargs.get("code_cell"), code_ref=kwargs.get("code_ref")
         )
     assert opened is True
     assert detail is None
@@ -143,10 +128,7 @@ def test_native_load_plain_cell_checks_save_without_py():
 
 def test_native_load_formula_cell_unchecks_plain():
     parts = SimpleNamespace(data_suffix="; A1:B2")
-    with patch(
-        "plugin.calc.python.formula_edit.format_data_binding_display",
-        return_value="A1:B2",
-    ):
+    with patch("plugin.calc.python.formula_edit.format_data_binding_display", return_value="A1:B2"):
         dlg, unused = _open_native(initial_code="result = 1", parsed_parts=parts)
     assert dlg.controls["ChkPlainText"].getState() == 0
     assert dlg.controls["DataEdit"].getText() == "A1:B2"
@@ -159,10 +141,7 @@ def test_native_save_formula_mode():
     inst._sync_data_enabled()
     dlg.controls["DataEdit"].setText("C1:C2")
     dlg.controls["CodeEdit"].setText("result = 3")
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={"type": "saved", "ok": True, "save_as_plain": False},
-    ) as mock_save:
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "save_as_plain": False}) as mock_save:
         inst._save()
     mock_save.assert_called_once()
     kwargs = mock_save.call_args.kwargs
@@ -174,15 +153,7 @@ def test_native_save_formula_mode():
 
 def test_native_save_plain_mode():
     dlg, inst = _open_native(initial_code="print(1)", parsed_parts=None)
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={
-            "type": "saved",
-            "ok": True,
-            "save_as_plain": True,
-            "status_ok_text": "Saved without =PY().",
-        },
-    ) as mock_save:
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "save_as_plain": True, "status_ok_text": "Saved without =PY()."}) as mock_save:
         inst._save()
     assert mock_save.call_args.kwargs["save_as_plain"] is True
     assert mock_save.call_args.kwargs["data_binding_text"] == ""
@@ -191,10 +162,7 @@ def test_native_save_plain_mode():
 
 def test_native_save_error_status():
     dlg, inst = _open_native(initial_code="x", parsed_parts=None)
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={"type": "error", "message": "could not rewrite"},
-    ):
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "error", "message": "could not rewrite"}):
         inst._save()
     assert "could not rewrite" in dlg.controls["StatusEdit"].getText()
 
@@ -227,13 +195,7 @@ def test_native_window_closing_does_not_dispose():
 def test_native_second_open_retargets_same_dialog():
     dlg1, inst1 = _open_native(initial_code="first", parsed_parts=None)
     with patch.object(ui, "load_writeragent_dialog_detail") as mock_load:
-        opened, unused = ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="second",
-            parsed_parts=None,
-        )
+        opened, unused = ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="second", parsed_parts=None)
     assert opened is True
     mock_load.assert_not_called()
     assert ui._active is inst1
@@ -244,13 +206,7 @@ def test_native_dirty_retarget_cancel_keeps_code():
     dlg, inst = _open_native(initial_code="first", parsed_parts=None)
     inst._dirty = True
     with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="cancel"):
-        opened, unused = ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="second",
-            parsed_parts=None,
-        )
+        opened, unused = ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="second", parsed_parts=None)
     assert opened is True
     assert dlg.controls["CodeEdit"].getText() == "first"
 
@@ -258,32 +214,16 @@ def test_native_dirty_retarget_cancel_keeps_code():
 def test_native_dirty_retarget_save_then_loads_new_cell():
     dlg, inst = _open_native(initial_code="first", parsed_parts=None)
     inst._dirty = True
-    with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="save"), patch.object(
-        inst, "_save", side_effect=lambda: setattr(inst, "_dirty", False)
-    ):
-        ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="second",
-            parsed_parts=None,
-        )
+    with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="save"), patch.object(inst, "_save", side_effect=lambda: setattr(inst, "_dirty", False)):
+        ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="second", parsed_parts=None)
     assert dlg.controls["CodeEdit"].getText() == "second"
 
 
 def test_native_dirty_retarget_save_error_keeps_cell():
     dlg, inst = _open_native(initial_code="first", parsed_parts=None)
     inst._dirty = True
-    with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="save"), patch.object(
-        inst, "_save"
-    ):
-        ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="second",
-            parsed_parts=None,
-        )
+    with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="save"), patch.object(inst, "_save"):
+        ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="second", parsed_parts=None)
     assert dlg.controls["CodeEdit"].getText() == "first"
     assert inst._dirty is True
 
@@ -292,13 +232,7 @@ def test_native_dirty_retarget_discard_loads_new_cell():
     dlg, inst = _open_native(initial_code="first", parsed_parts=None)
     inst._dirty = True
     with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="discard"):
-        ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="second",
-            parsed_parts=None,
-        )
+        ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="second", parsed_parts=None)
     assert dlg.controls["CodeEdit"].getText() == "second"
     assert inst._dirty is False
 
@@ -308,23 +242,11 @@ def test_native_dirty_retarget_names_followed_code_cell():
     formula_cell.getCellAddress.return_value = SimpleNamespace(Column=1, Row=0, Sheet=0)
     code_cell = MagicMock()
     code_cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0, Sheet=0)
-    dlg, inst = _open_native(
-        cell=formula_cell,
-        code_cell=code_cell,
-        code_ref="$A$1",
-        initial_code="result = 1",
-        parsed_parts=None,
-    )
+    dlg, inst = _open_native(cell=formula_cell, code_cell=code_cell, code_ref="$A$1", initial_code="result = 1", parsed_parts=None)
     assert dlg.controls["CellAddr"].getText() == "A1"
     inst._dirty = True
     with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="cancel") as ask:
-        opened, unused = ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="next",
-            parsed_parts=None,
-        )
+        opened, unused = ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="next", parsed_parts=None)
     assert opened is True
     assert ask.call_args.args[1] == "A1"
     assert dlg.controls["CodeEdit"].getText() == "result = 1"
@@ -337,13 +259,7 @@ def test_native_dirty_retarget_names_selection_when_not_following():
     assert dlg.controls["CellAddr"].getText() == "C5"
     inst._dirty = True
     with patch("plugin.calc.python.editor.confirm_unsaved_cell_edit", return_value="cancel") as ask:
-        ui.show_native_python_cell_editor(
-            MagicMock(),
-            doc=MagicMock(),
-            cell=MagicMock(),
-            initial_code="next",
-            parsed_parts=None,
-        )
+        ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="next", parsed_parts=None)
     assert ask.call_args.args[1] == "C5"
 
 
@@ -353,17 +269,8 @@ def test_native_follow_ref_keeps_data_enabled_and_saves_code_cell():
     code_cell = MagicMock()
     code_cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0, Sheet=0)
     parts = SimpleNamespace(data_suffix="; C1:C10)")
-    with patch(
-        "plugin.calc.python.formula_edit.format_data_binding_display",
-        return_value="C1:C10",
-    ):
-        dlg, inst = _open_native(
-            cell=formula_cell,
-            code_cell=code_cell,
-            code_ref="$A$1",
-            initial_code="result = 42",
-            parsed_parts=parts,
-        )
+    with patch("plugin.calc.python.formula_edit.format_data_binding_display", return_value="C1:C10"):
+        dlg, inst = _open_native(cell=formula_cell, code_cell=code_cell, code_ref="$A$1", initial_code="result = 42", parsed_parts=parts)
     assert inst is not None
     assert inst._following_ref() is True
     assert dlg.controls["ChkPlainText"].getState() == 1
@@ -371,15 +278,7 @@ def test_native_follow_ref_keeps_data_enabled_and_saves_code_cell():
     assert dlg.controls["DataEdit"].getText() == "C1:C10"
     assert dlg.controls["CellAddr"].getText() == "A1"
     dlg.controls["CodeEdit"].setText("result = 99")
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={
-            "type": "saved",
-            "ok": True,
-            "save_as_plain": True,
-            "status_ok_text": "Saved without =PY().",
-        },
-    ) as mock_save:
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "save_as_plain": True, "status_ok_text": "Saved without =PY()."}) as mock_save:
         inst._save()
     kwargs = mock_save.call_args.kwargs
     assert kwargs["new_code"] == "result = 99"
@@ -405,13 +304,7 @@ def test_native_follow_two_data_ranges_shown_and_saved():
     code_cell = MagicMock()
     code_cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0, Sheet=0)
     parts = PyFormula.parse("=PY($A$1; B1:B10; C1:C10)")
-    dlg, inst = _open_native(
-        cell=formula_cell,
-        code_cell=code_cell,
-        code_ref="$A$1",
-        initial_code="result = data",
-        parsed_parts=parts,
-    )
+    dlg, inst = _open_native(cell=formula_cell, code_cell=code_cell, code_ref="$A$1", initial_code="result = data", parsed_parts=parts)
     assert inst is not None
     assert inst._following_ref() is True
     assert dlg.controls["DataEdit"]._model.Enabled is True
@@ -419,10 +312,7 @@ def test_native_follow_two_data_ranges_shown_and_saved():
     assert "C1:C10" in dlg.controls["DataEdit"].getText()
     dlg.controls["DataEdit"].setText("D1:D5, E1:E5")
     dlg.controls["CodeEdit"].setText("result = 1")
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={"type": "saved", "ok": True, "save_as_plain": True},
-    ) as mock_save:
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "save_as_plain": True}) as mock_save:
         inst._save()
     assert mock_save.call_args.kwargs["data_binding_text"] == "D1:D5, E1:E5"
     assert mock_save.call_args.kwargs["code_ref"] == "$A$1"
@@ -436,23 +326,14 @@ def test_native_follow_python_alias_and_clear_data():
     code_cell = MagicMock()
     code_cell.getCellAddress.return_value = SimpleNamespace(Column=0, Row=0, Sheet=0)
     parts = PyFormula.parse("=PYTHON($A$1; C1:C10)")
-    dlg, inst = _open_native(
-        cell=formula_cell,
-        code_cell=code_cell,
-        code_ref="$A$1",
-        initial_code="result = data",
-        parsed_parts=parts,
-    )
+    dlg, inst = _open_native(cell=formula_cell, code_cell=code_cell, code_ref="$A$1", initial_code="result = data", parsed_parts=parts)
     assert inst is not None
     assert inst._following_ref() is True
     assert dlg.controls["DataEdit"]._model.Enabled is True
     assert dlg.controls["DataEdit"].getText() == "C1:C10"
     dlg.controls["DataEdit"].setText("")
     dlg.controls["CodeEdit"].setText("result = 2")
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={"type": "saved", "ok": True, "save_as_plain": True},
-    ) as mock_save:
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "save_as_plain": True}) as mock_save:
         inst._save()
     assert mock_save.call_args.kwargs["data_binding_text"] == ""
     assert mock_save.call_args.kwargs["code_ref"] == "$A$1"
@@ -502,10 +383,7 @@ def test_xdl_controls_match_controller():
     root = ET.parse(root_dir / "extension" / "Dialogs" / "PythonCellEditorDialog.xdl").getroot()
     ns = "{http://openoffice.org/2000/dialog}"
     ids = {el.get(ns + "id") for el in root.iter() if el.get(ns + "id")}
-    required = {
-        "CellAddr", "BtnSave", "BtnCancel", "ChkPlainText",
-        "DataLbl", "DataEdit", "StatusEdit", "CodeEdit",
-    }
+    required = {"CellAddr", "BtnSave", "BtnCancel", "ChkPlainText", "DataLbl", "DataEdit", "StatusEdit", "CodeEdit"}
     assert required <= ids
     src = (root_dir / "plugin" / "calc" / "python" / "cell_editor_ui.py").read_text(encoding="utf-8")
     used = set(re.findall(r'(?:_ctrl|getControl)\("([^"]+)"\)', src))
@@ -524,9 +402,7 @@ def test_status_text_prefixes_once():
 
 def test_open_failure_returns_detail():
     with patch.object(ui, "load_writeragent_dialog_detail", return_value=(None, "no xdl")):
-        opened, detail = ui.show_native_python_cell_editor(
-            MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="x", parsed_parts=None
-        )
+        opened, detail = ui.show_native_python_cell_editor(MagicMock(), doc=MagicMock(), cell=MagicMock(), initial_code="x", parsed_parts=None)
     assert opened is False
     assert detail == "no xdl"
 
@@ -547,15 +423,7 @@ def test_native_save_shows_rewritten_code_and_binding():
     assert inst is not None
     dlg.controls["ChkPlainText"].setState(0)
     inst._sync_data_enabled()
-    with patch(
-        "plugin.calc.python.editor.apply_cell_save",
-        return_value={
-            "type": "saved",
-            "ok": True,
-            "code": "result = data",
-            "data_binding": "C1",
-        },
-    ):
+    with patch("plugin.calc.python.editor.apply_cell_save", return_value={"type": "saved", "ok": True, "code": "result = data", "data_binding": "C1"}):
         inst._save()
     assert dlg.controls["CodeEdit"].getText() == "result = data"
     assert dlg.controls["DataEdit"].getText() == "C1"
@@ -574,14 +442,7 @@ def test_native_follow_save_change_then_revert_updates_formula():
     formula_cell.setFormula("=PY($A$1; C1:C2)")
     parsed = PyFormula.parse(formula_cell.getFormula())
 
-    dlg, inst = _open_native(
-        doc=doc,
-        cell=formula_cell,
-        initial_code="result = data",
-        parsed_parts=parsed,
-        code_cell=code_cell,
-        code_ref="$A$1",
-    )
+    dlg, inst = _open_native(doc=doc, cell=formula_cell, initial_code="result = data", parsed_parts=parsed, code_cell=code_cell, code_ref="$A$1")
     assert inst is not None
     dlg.controls["DataEdit"].setText("D1:D2")
     inst._save()

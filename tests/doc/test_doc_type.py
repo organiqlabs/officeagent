@@ -66,7 +66,6 @@ def test_agent_label_for_doc_type():
     assert agent_label_for_doc_type(None) is None
 
 
-
 @pytest.mark.parametrize(
     ("doc_type", "services", "expected"),
     [
@@ -136,13 +135,7 @@ def test_get_document_type_impress_before_drawing_document():
         (None, DocumentType.UNKNOWN, "unknown", "unknown", None),
     ],
 )
-def test_doc_type_truth_table(
-    services: set[str] | None,
-    expected_type: DocumentType,
-    expected_label: str,
-    expected_family: str,
-    expected_title: str | None,
-) -> None:
+def test_doc_type_truth_table(services: set[str] | None, expected_type: DocumentType, expected_label: str, expected_family: str, expected_title: str | None) -> None:
     model = _ServiceModel(services) if services is not None else None
     doc_type = get_document_type(model)
     assert doc_type == expected_type

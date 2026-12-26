@@ -82,10 +82,7 @@ def test_compute_schedules_dedicated_worker_and_applies_on_main_thread(monkeypat
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("A" * 30, {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("A" * 30, {}))
 
     recorded_worker: list[tuple[Any, str, bool]] = []
 
@@ -113,12 +110,7 @@ def test_compute_schedules_dedicated_worker_and_applies_on_main_thread(monkeypat
     assert dedicated is True
 
     # Now run worker with immediate main.post and mock RPC return
-    readability_result = {
-        "status": "ok",
-        "result": {
-            "readability": {"flesch_reading_ease": 65.5},
-        },
-    }
+    readability_result = {"status": "ok", "result": {"readability": {"flesch_reading_ease": 65.5}}}
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_text_analytics", lambda *a, **kw: readability_result)
     monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn: fn())
 
@@ -135,16 +127,10 @@ def test_topics_error_does_not_become_last_result(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("A" * 30, {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("A" * 30, {}))
 
     recorded_worker: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda func, name="", dedicated=False: recorded_worker.append(func),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda func, name="", dedicated=False: recorded_worker.append(func))
 
     dlg_obj._compute("topics", "whole")
     assert len(recorded_worker) == 1
@@ -155,12 +141,7 @@ def test_topics_error_does_not_become_last_result(monkeypatch):
         "code": "TEXT_ANALYTICS_ERROR",
         "helper": "topics",
         "message": "install scikit-learn for topics",
-        "result": {
-            "topics": [],
-            "error": "MISSING_PACKAGE",
-            "install_hint": "scikit-learn (part of the Data Analysis / EDA stack)",
-            "install": "uv pip install scikit-learn",
-        },
+        "result": {"topics": [], "error": "MISSING_PACKAGE", "install_hint": "scikit-learn (part of the Data Analysis / EDA stack)", "install": "uv pip install scikit-learn"},
     }
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_text_analytics", lambda *a, **kw: topics_err_envelope)
     monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn: fn())
@@ -187,10 +168,7 @@ def test_empty_entities_result_is_not_insertable(monkeypatch):
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.insert_text_analytics_result_into_doc", forbidden_insert)
 
     recorded_msgbox: list[tuple[Any, Any]] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.msgbox",
-        lambda ctx, title, msg: recorded_msgbox.append((title, msg)),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.msgbox", lambda ctx, title, msg: recorded_msgbox.append((title, msg)))
 
     dlg_obj._insert_report()
     assert len(recorded_msgbox) == 1
@@ -200,11 +178,7 @@ def test_empty_entities_result_is_not_insertable(monkeypatch):
 def test_topics_inner_error_result_is_not_insertable():
     dlg_obj, fake_dlg = _make_dialog()
     dlg_obj._source_uid = "uid-123"
-    dlg_obj._apply_compute_result(
-        "topics",
-        {"status": "ok", "result": {"topics": [], "error": "topic_model_failed: x"}},
-        None,
-    )
+    dlg_obj._apply_compute_result("topics", {"status": "ok", "result": {"topics": [], "error": "topic_model_failed: x"}}, None)
     assert dlg_obj._last_result is None
     assert dlg_obj._source_uid == ""
 
@@ -213,44 +187,23 @@ def test_topics_inner_error_result_is_not_insertable():
     ("helper", "has_doc", "exc_msg", "expected_start", "exact", "hint_expected"),
     [
         ("readability", True, "boom", "Error: boom", False, False),
-        (
-            "readability",
-            True,
-            "Python worker failed: timed out after 30 seconds",
-            "Error: Python worker failed: timed out after 30 seconds",
-            True,
-            False,
-        ),
+        ("readability", True, "Python worker failed: timed out after 30 seconds", "Error: Python worker failed: timed out after 30 seconds", True, False),
         ("readability", True, "No module named 'spacy'", "Error: No module named 'spacy'", False, True),
         ("diagnostics", False, "no python", "Error from the Text Analytics worker:\nno python", True, False),
     ],
     ids=["generic_omits_hint", "timeout_omits_hint", "import_keeps_hint", "diagnostics_no_install_cmd"],
 )
-def test_worker_exception_formatting(
-    monkeypatch,
-    helper,
-    has_doc,
-    exc_msg,
-    expected_start,
-    exact,
-    hint_expected,
-):
+def test_worker_exception_formatting(monkeypatch, helper, has_doc, exc_msg, expected_start, exact, hint_expected):
     dlg_obj, fake_dlg = _make_dialog()
     if has_doc:
         monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
         monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-        monkeypatch.setattr(
-            "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-            lambda doc, h, scope="whole": ("A" * 30, {}),
-        )
+        monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, h, scope="whole": ("A" * 30, {}))
     else:
         monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: None)
 
     recorded_worker: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda func, name="", dedicated=False: recorded_worker.append(func),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda func, name="", dedicated=False: recorded_worker.append(func))
 
     dlg_obj._compute(helper, "whole")
     worker_fn = recorded_worker[0]
@@ -279,10 +232,7 @@ def test_failed_validation_clears_previous_result(monkeypatch):
 
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="selection": ("", {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="selection": ("", {}))
 
     called_background = False
 
@@ -303,10 +253,7 @@ def test_short_text_keeps_not_enough_text_message(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("short", {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("short", {}))
 
     dlg_obj._compute("readability", "whole")
     assert fake_dlg.controls["ResultsEdit"].getModel().Text == "Not enough text in the chosen scope."
@@ -322,10 +269,7 @@ def test_compute_disposed_document_sets_closed_message(monkeypatch):
     def fake_resolve(*args, **kwargs):
         raise DocumentDisposedError("document closed")
 
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        fake_resolve,
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", fake_resolve)
 
     called_background = False
 
@@ -365,26 +309,15 @@ def test_closed_dialog_drops_posted_result(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("A" * 30, {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("A" * 30, {}))
 
     recorded_worker: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda func, name="", dedicated=False: recorded_worker.append(func),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda func, name="", dedicated=False: recorded_worker.append(func))
 
     dlg_obj._compute("readability", "whole")
     worker_fn = recorded_worker[0]
 
-    readability_result = {
-        "status": "ok",
-        "result": {
-            "readability": {"flesch_reading_ease": 65.5},
-        },
-    }
+    readability_result = {"status": "ok", "result": {"readability": {"flesch_reading_ease": 65.5}}}
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_text_analytics", lambda *a, **kw: readability_result)
 
     def close_and_post(fn):
@@ -427,14 +360,7 @@ def test_insert_delegates_to_host_helper(monkeypatch):
     assert fake_dlg.controls["ResultsEdit"].getModel().Text.endswith("Inserted after selection/caret.")
 
 
-@pytest.mark.parametrize(
-    ("state_attr", "get_state_fn"),
-    [
-        (0, None),
-        (1, lambda: 0),
-    ],
-    ids=["state_attr_off", "get_state_overrides_attr"],
-)
+@pytest.mark.parametrize(("state_attr", "get_state_fn"), [(0, None), (1, lambda: 0)], ids=["state_attr_off", "get_state_overrides_attr"])
 def test_topics_selection_scope(monkeypatch, state_attr, get_state_fn):
     dlg_obj, fake_dlg = _make_dialog()
     chk = fake_dlg.controls["ChkScope"]
@@ -479,18 +405,9 @@ def test_scope_read_failure_shows_error_and_does_not_analyze(monkeypatch):
     recorded_bg: list[Any] = []
     recorded_msgbox: list[Any] = []
 
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda *a, **kw: recorded_resolve.append((a, kw)),
-    )
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda *a, **kw: recorded_bg.append((a, kw)),
-    )
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.msgbox",
-        lambda *a, **kw: recorded_msgbox.append((a, kw)),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda *a, **kw: recorded_resolve.append((a, kw)))
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda *a, **kw: recorded_bg.append((a, kw)))
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.msgbox", lambda *a, **kw: recorded_msgbox.append((a, kw)))
 
     fake_dlg.controls["BtnTopics"].click()
 
@@ -521,14 +438,8 @@ def test_scope_read_failure_uses_msgbox_when_results_edit_unavailable(monkeypatc
     recorded_msgbox: list[tuple[Any, Any]] = []
     recorded_bg: list[Any] = []
 
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.msgbox",
-        lambda ctx, title, msg: recorded_msgbox.append((title, msg)),
-    )
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda *a, **kw: recorded_bg.append((a, kw)),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.msgbox", lambda ctx, title, msg: recorded_msgbox.append((title, msg)))
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda *a, **kw: recorded_bg.append((a, kw)))
 
     fake_dlg.controls["BtnRead"].click()
 
@@ -587,26 +498,15 @@ def test_post_failure_uses_call_on_main(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("A" * 30, {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("A" * 30, {}))
 
     recorded_worker: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda func, name="", dedicated=False: recorded_worker.append(func),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda func, name="", dedicated=False: recorded_worker.append(func))
 
     dlg_obj._compute("readability", "whole")
     worker_fn = recorded_worker[0]
 
-    readability_result = {
-        "status": "ok",
-        "result": {
-            "readability": {"flesch_reading_ease": 65.5},
-        },
-    }
+    readability_result = {"status": "ok", "result": {"readability": {"flesch_reading_ease": 65.5}}}
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_text_analytics", lambda *a, **kw: readability_result)
 
     def raising_post(fn):
@@ -630,24 +530,15 @@ def test_marshal_failure_clears_busy_without_touching_controls(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": ("A" * 30, {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": ("A" * 30, {}))
 
     recorded_worker: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_in_background",
-        lambda func, name="", dedicated=False: recorded_worker.append(func),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_in_background", lambda func, name="", dedicated=False: recorded_worker.append(func))
 
     dlg_obj._compute("readability", "whole")
     worker_fn = recorded_worker[0]
 
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.run_text_analytics",
-        lambda *a, **kw: {"status": "ok", "result": {}},
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.run_text_analytics", lambda *a, **kw: {"status": "ok", "result": {}})
 
     def raising_post(fn):
         raise TimeoutError("pending queue full")
@@ -666,16 +557,7 @@ def test_marshal_failure_clears_busy_without_touching_controls(monkeypatch):
     assert fake_dlg.controls["ResultsEdit"].getModel().Text == "Analyzing..."
 
 
-@pytest.mark.parametrize(
-    ("source_uid", "active_uid", "expect_insert"),
-    [
-        ("uid-a", "uid-b", False),
-        ("uid-a", "uid-a", True),
-        (None, "uid-b", True),
-        ("uid-a", "", True),
-    ],
-    ids=["mismatch_refuses", "same_allows", "missing_source_allows", "missing_active_allows"],
-)
+@pytest.mark.parametrize(("source_uid", "active_uid", "expect_insert"), [("uid-a", "uid-b", False), ("uid-a", "uid-a", True), (None, "uid-b", True), ("uid-a", "", True)], ids=["mismatch_refuses", "same_allows", "missing_source_allows", "missing_active_allows"])
 def test_insert_runtime_uid_guard(monkeypatch, source_uid, active_uid, expect_insert):
     dlg_obj, _fake_dlg = _make_dialog()
     dlg_obj._source_uid = source_uid
@@ -688,16 +570,10 @@ def test_insert_runtime_uid_guard(monkeypatch, source_uid, active_uid, expect_in
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_runtime_uid", lambda doc: active_uid)
 
     recorded_msgbox: list[tuple[Any, str, str]] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.msgbox",
-        lambda ctx, title, msg: recorded_msgbox.append((ctx, title, msg)),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.msgbox", lambda ctx, title, msg: recorded_msgbox.append((ctx, title, msg)))
 
     recorded_insert: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.insert_text_analytics_result_into_doc",
-        lambda ctx, doc, res: recorded_insert.append((ctx, doc, res)),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.insert_text_analytics_result_into_doc", lambda ctx, doc, res: recorded_insert.append((ctx, doc, res)))
 
     dlg_obj._insert_report()
 
@@ -733,19 +609,14 @@ def test_insert_twice_inserts_twice(monkeypatch):
     dlg_obj._insert_report()
 
     assert len(recorded_insert) == 2
-    assert fake_dlg.controls["ResultsEdit"].getModel().Text.endswith(
-        "Inserted after selection/caret.\n\nInserted after selection/caret."
-    )
+    assert fake_dlg.controls["ResultsEdit"].getModel().Text.endswith("Inserted after selection/caret.\n\nInserted after selection/caret.")
 
 
 def test_short_list_sections_shows_not_enough_text(monkeypatch):
     dlg_obj, fake_dlg = _make_dialog()
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.get_active_document", lambda ctx: object())
     monkeypatch.setattr("plugin.scripting.text_analytics_ui.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs",
-        lambda doc, helper, scope="whole": (["Hi", "there"], {}),
-    )
+    monkeypatch.setattr("plugin.scripting.text_analytics_ui.resolve_text_analytics_document_inputs", lambda doc, helper, scope="whole": (["Hi", "there"], {}))
     called_background = False
 
     def fake_run_in_background(*args, **kwargs):

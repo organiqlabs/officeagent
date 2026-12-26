@@ -9,6 +9,7 @@ import pytest
 def review_registry(monkeypatch):
     """A fresh, empty review-view registry for one test; returns the live dict production code reads."""
     from plugin.writer import review_view_attachment as rva
+
     registry = {}
     monkeypatch.setattr(rva, "_attachments", registry)
     monkeypatch.setattr(rva, "_doc_listener", None)

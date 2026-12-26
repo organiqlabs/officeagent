@@ -18,26 +18,8 @@ from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
 from plugin.writer import host_para_props
-from plugin.writer.html_replace import (
-    replace_full_document,
-    replace_single_range_with_content,
-    replace_xtext_with_html,
-)
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    add_range_bookmark,
-    body_paragraphs,
-    body_shape,
-    body_structure,
-    body_texts,
-    clear_bookmarks,
-    find_first,
-    numbering_style_name,
-    reject_all_changes,
-    reset_body,
-    seed_direct_margins,
-    seed_three_paras,
-)
+from plugin.writer.html_replace import replace_full_document, replace_single_range_with_content, replace_xtext_with_html
+from tests.writer.doc_builders import accept_all_changes, add_range_bookmark, body_paragraphs, body_shape, body_structure, body_texts, clear_bookmarks, find_first, numbering_style_name, reject_all_changes, reset_body, seed_direct_margins, seed_three_paras
 from tests.writer.roundtrip import roundtrip
 
 
@@ -45,14 +27,7 @@ from tests.writer.roundtrip import roundtrip
 @with_native_doc("writer")
 def test_full_document_review_margins_follow_new_style_and_reject_keeps_old_uno(ctx: Any, doc: Any) -> None:
     """In review mode, imported paragraphs drop absorb formatting and reject restores old formatting."""
-    (
-        para_styles,
-        readback_top,
-        readback_left,
-        readback_spacing,
-        readback_border,
-        readback_num,
-    ) = seed_direct_margins(doc)
+    (para_styles, readback_top, readback_left, readback_spacing, readback_border, readback_num) = seed_direct_margins(doc)
 
     doc.setPropertyValue("RecordChanges", True)
     assert replace_full_document(doc, ctx, "<p>a</p><p>b</p>").unapplied_para == []
@@ -89,14 +64,9 @@ def test_full_document_review_margins_follow_new_style_and_reject_keeps_old_uno(
                     sb = p_style.getPropertyValue(b_name)
                     assert int(b.OuterLineWidth) == int(sb.OuterLineWidth)
                     assert int(b.Color) == int(sb.Color)
-                    assert (int(b.OuterLineWidth), int(b.Color)) != (
-                        int(readback_border.OuterLineWidth),
-                        int(readback_border.Color),
-                    )
+                    assert (int(b.OuterLineWidth), int(b.Color)) != (int(readback_border.OuterLineWidth), int(readback_border.Color))
                 assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) != "Numbering 123"
-                assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) == numbering_style_name(
-                    p_style.getPropertyValue("NumberingStyleName")
-                )
+                assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) == numbering_style_name(p_style.getPropertyValue("NumberingStyleName"))
 
     assert p_old is not None, "Expected paragraph containing old text"
 
@@ -135,36 +105,18 @@ def test_whole_paragraph_block_replace_leaves_no_empty_paragraph_uno(ctx: Any, d
     seed_three_paras(doc)
     with WriterCompoundUndo(doc, "test-replace"):
         replace_single_range_with_content(doc, find_first(doc, "Replace me"), "<p>A</p><p>B</p>", ctx)
-    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == [
-        "Keep before",
-        "A",
-        "B",
-        "Keep after",
-    ]
+    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == ["Keep before", "A", "B", "Keep after"]
     doc.getUndoManager().undo()
-    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == [
-        "Keep before",
-        "Replace me",
-        "Keep after",
-    ]
+    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == ["Keep before", "Replace me", "Keep after"]
 
     # Bullet list replace
     seed_three_paras(doc)
     replace_single_range_with_content(doc, find_first(doc, "Replace me"), "<ul><li>Item 1</li></ul>", ctx)
-    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == [
-        "Keep before",
-        "Item 1",
-        "Keep after",
-    ]
+    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == ["Keep before", "Item 1", "Keep after"]
 
     # Content ending with a table preserves following paragraph's Heading 1 style
     seed_three_paras(doc, third_style="Heading 1")
-    replace_single_range_with_content(
-        doc,
-        find_first(doc, "Replace me"),
-        "<p>A</p><table><tr><td>C</td></tr></table>",
-        ctx,
-    )
+    replace_single_range_with_content(doc, find_first(doc, "Replace me"), "<p>A</p><table><tr><td>C</td></tr></table>", ctx)
     structure = body_shape(doc.getText())
     assert structure[0][1] == "Keep before"
     assert structure[1][1] == "A"
@@ -175,20 +127,12 @@ def test_whole_paragraph_block_replace_leaves_no_empty_paragraph_uno(ctx: Any, d
     # Replaced paragraph last in the text
     seed_three_paras(doc)
     replace_single_range_with_content(doc, find_first(doc, "Keep after"), "<p>End para</p>", ctx)
-    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == [
-        "Keep before",
-        "Replace me",
-        "End para",
-    ]
+    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == ["Keep before", "Replace me", "End para"]
 
     # Empty <p></p> keeps exactly one empty paragraph
     seed_three_paras(doc)
     replace_single_range_with_content(doc, find_first(doc, "Replace me"), "<p></p>", ctx)
-    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == [
-        "Keep before",
-        "",
-        "Keep after",
-    ]
+    assert [t for s, t in body_shape(doc.getText()) if s != "TABLE"] == ["Keep before", "", "Keep after"]
 
 
 @native_test
@@ -219,12 +163,7 @@ def test_full_document_review_mode_keeps_trailing_table_uno(ctx: Any, doc: Any) 
     try:
         replace_full_document(doc, ctx, content)
         assert doc.getTextTables().getCount() == 1
-        assert body_structure(text) == [
-            "Paragraph:H",
-            "Paragraph:p",
-            "TextTable",
-            "Paragraph:Old para",
-        ]
+        assert body_structure(text) == ["Paragraph:H", "Paragraph:p", "TextTable", "Paragraph:Old para"]
         accept_all_changes(doc, ctx)
         assert body_structure(text) == untracked
 
@@ -278,10 +217,7 @@ def test_whole_range_bookmark_restored_same_paragraph_count_uno(ctx: Any, doc: A
 def test_recorded_replace_extends_bookmark_starting_before_match_uno(ctx: Any, doc: Any) -> None:
     """A range bookmark starting before a multi-paragraph recorded replace extends over the replacement."""
     text = doc.getText()
-    for resolve, exp_bm in (
-        (accept_all_changes, "Intro.\nAlpha NEW"),
-        (reject_all_changes, "Intro.\nAlpha beta\ngamma"),
-    ):
+    for resolve, exp_bm in ((accept_all_changes, "Intro.\nAlpha NEW"), (reject_all_changes, "Intro.\nAlpha beta\ngamma")):
         reset_body(doc, ctx, "Intro.", "Alpha beta", "gamma delta")
         clear_bookmarks(doc)
         paras = body_paragraphs(text)
@@ -328,11 +264,7 @@ def test_header_and_footer_write_preserves_direct_para_props_uno(ctx: Any, doc: 
     for prop_name, style_name in (("HeaderText", "Header"), ("FooterText", "Footer")):
         region = std.getPropertyValue(prop_name)
         _seed_region(region, style_name, "Left\tRight")
-        replace_xtext_with_html(
-            region,
-            f'<p data-lo-style="{style_name}" data-lo-para="margin-left:1cm">Updated\tRight</p>',
-            model=doc,
-        )
+        replace_xtext_with_html(region, f'<p data-lo-style="{style_name}" data-lo-para="margin-left:1cm">Updated\tRight</p>', model=doc)
         para = body_paragraphs(region)[0]
         assert para.getString() == "Updated\tRight"
         stops = [(t.Position, t.Alignment.value) for t in para.getPropertyValue("ParaTabStops")]
@@ -343,25 +275,18 @@ def test_header_and_footer_write_preserves_direct_para_props_uno(ctx: Any, doc: 
     # 2. Count mismatch skips restore cleanly.
     hdr = std.getPropertyValue("HeaderText")
     _seed_region(hdr, "Header", "Single line")
-    replace_xtext_with_html(
-        hdr, '<p data-lo-style="Header">One</p><p data-lo-style="Header">Two</p>', model=doc
-    )
+    replace_xtext_with_html(hdr, '<p data-lo-style="Header">One</p><p data-lo-style="Header">Two</p>', model=doc)
     hparas = body_paragraphs(hdr)
     assert [p.getString() for p in hparas] == ["One", "Two"]
     for hp in hparas:
         assert hp.getPropertyState("ParaWidows").value != "DIRECT_VALUE"
 
     # 3. Recorded header write preserves direct props on Accept All and restores original on Reject All.
-    for resolve, expected_text in (
-        (accept_all_changes, "Updated\tRight"),
-        (reject_all_changes, "Left\tRight"),
-    ):
+    for resolve, expected_text in ((accept_all_changes, "Updated\tRight"), (reject_all_changes, "Left\tRight")):
         _seed_region(hdr, "Header", "Left\tRight")
         doc.setPropertyValue("RecordChanges", True)
         try:
-            replace_xtext_with_html(
-                hdr, '<p data-lo-style="Header">Updated\tRight</p>', model=doc
-            )
+            replace_xtext_with_html(hdr, '<p data-lo-style="Header">Updated\tRight</p>', model=doc)
         finally:
             doc.setPropertyValue("RecordChanges", False)
         resolve(doc, ctx)
@@ -386,9 +311,7 @@ def test_header_and_footer_write_preserves_direct_para_props_uno(ctx: Any, doc: 
     hparas[1].setPropertyValue("ParaLeftMargin", 700)
     doc.setPropertyValue("RecordChanges", True)
     try:
-        replace_xtext_with_html(
-            hdr, "<table><tr><td>Logo</td></tr></table>", model=doc
-        )
+        replace_xtext_with_html(hdr, "<table><tr><td>Logo</td></tr></table>", model=doc)
     finally:
         doc.setPropertyValue("RecordChanges", False)
     reject_all_changes(doc, ctx)
@@ -399,7 +322,6 @@ def test_header_and_footer_write_preserves_direct_para_props_uno(ctx: Any, doc: 
     addr_stops = [(t.Position, t.Alignment.value) for t in restored[1].getPropertyValue("ParaTabStops")]
     assert len(addr_stops) == 1 and abs(addr_stops[0][0] - 8000) <= 5 and addr_stops[0][1] == "RIGHT"
     assert abs(int(restored[1].getPropertyValue("ParaLeftMargin")) - 700) <= 5
-
 
 
 @native_test
@@ -421,9 +343,7 @@ def test_recorded_header_write_keeps_cell_paragraph_styles_uno(ctx: Any, doc: An
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        replace_xtext_with_html(
-            header_text, "<table><tr><td>Firm</td></tr></table>", model=doc
-        )
+        replace_xtext_with_html(header_text, "<table><tr><td>Firm</td></tr></table>", model=doc)
         accept_all_changes(doc, ctx)
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -448,9 +368,7 @@ def test_header_heading_keeps_style_bottom_margin_uno(ctx: Any, doc: Any) -> Non
     assert [p.getString() for p in paras] == ["Title", "Line"]
     for para in paras:
         style = fam.getByName(para.getPropertyValue("ParaStyleName"))
-        assert int(para.getPropertyValue("ParaBottomMargin")) == int(
-            style.getPropertyValue("ParaBottomMargin")
-        ), para.getString()
+        assert int(para.getPropertyValue("ParaBottomMargin")) == int(style.getPropertyValue("ParaBottomMargin")), para.getString()
     assert int(paras[0].getPropertyValue("ParaBottomMargin")) == 0
 
 

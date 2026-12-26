@@ -76,14 +76,14 @@ class ResolveAllResult(NamedTuple):
 
 
 class RedlineRow(NamedTuple):
-    token: str | None          # full wa-review comment, or None
-    start: Any                 # RedlineStart, or None
-    end: Any                   # RedlineEnd, or None
+    token: str | None  # full wa-review comment, or None
+    start: Any  # RedlineStart, or None
+    end: Any  # RedlineEnd, or None
     identity: tuple[Any, ...] | None = None
 
 
 class RedlineView(NamedTuple):
-    reliable: bool             # the scan_redlines bit, once
+    reliable: bool  # the scan_redlines bit, once
     total: int
     rows: tuple[RedlineRow, ...]
 
@@ -93,11 +93,7 @@ def agent_tokens(view: RedlineView) -> set[str]:
     return {r.token for r in view.rows if r.token is not None}
 
 
-def _review_message(
-    status: ResolveStatus,
-    accept: bool = True,
-    group_count: int = 0,
-) -> str:
+def _review_message(status: ResolveStatus, accept: bool = True, group_count: int = 0) -> str:
     if status == ResolveStatus.RESOLVED:
         if group_count > 0:
             if accept:
@@ -106,24 +102,15 @@ def _review_message(
         return _("Change accepted.") if accept else _("Change rejected.")
 
     if status == ResolveStatus.UNRELIABLE:
-        return _(
-            "Couldn't read this document's tracked changes reliably just now -- nothing was"
-            " changed. Please try again."
-        )
+        return _("Couldn't read this document's tracked changes reliably just now -- nothing was changed. Please try again.")
 
     if status == ResolveStatus.PARTIAL:
-        return _(
-            "Started resolving changes but couldn't confirm the result -- some may have been"
-            " resolved. Please review remaining changes in Edit > Track Changes > Manage."
-        )
+        return _("Started resolving changes but couldn't confirm the result -- some may have been resolved. Please review remaining changes in Edit > Track Changes > Manage.")
 
     if status == ResolveStatus.NO_OP:
         return _("Nothing was changed. Resolve remaining changes from Edit > Track Changes > Manage.")
 
-    return _(
-        "Could not resolve this change here -- it may share a paragraph with one of"
-        " your tracked changes or another agent change. Resolve it from Edit > Track Changes > Manage."
-    )
+    return _("Could not resolve this change here -- it may share a paragraph with one of your tracked changes or another agent change. Resolve it from Edit > Track Changes > Manage.")
 
 
 def _resolve_all_message(status: ResolveStatus, resolved: int, total: int) -> str:
@@ -136,14 +123,8 @@ def _resolve_all_message(status: ResolveStatus, resolved: int, total: int) -> st
     if status in (ResolveStatus.PARTIAL, ResolveStatus.NO_OP):
         return _review_message(status)
     if resolved == 0:
-        return _(
-            "None could be resolved here -- each overlaps with another"
-            " tracked change. Resolve them from Edit > Track Changes > Manage."
-        )
-    return _(
-        "Resolved %(resolved)d of %(total)d. The rest overlap with another tracked change --"
-        " resolve those from Edit > Track Changes > Manage."
-    ) % {"resolved": resolved, "total": total}
+        return _("None could be resolved here -- each overlaps with another tracked change. Resolve them from Edit > Track Changes > Manage.")
+    return _("Resolved %(resolved)d of %(total)d. The rest overlap with another tracked change -- resolve those from Edit > Track Changes > Manage.") % {"resolved": resolved, "total": total}
 
 
 def scan_redline_view(model: Any) -> RedlineView:
@@ -156,34 +137,16 @@ def scan_redline_view(model: Any) -> RedlineView:
         token = review_scan.agent_review_token(author_raw, comment_raw)
         start, end = redline_endpoints(rl)
 
-        identity = (
-            None
-            if token is not None
-            else review_scan.redline_identity_key(rl, comment=comment_raw, author=author_raw)
-        )
+        identity = None if token is not None else review_scan.redline_identity_key(rl, comment=comment_raw, author=author_raw)
 
-        rows.append(
-            RedlineRow(
-                token=token,
-                start=start,
-                end=end,
-                identity=identity,
-            )
-        )
+        rows.append(RedlineRow(token=token, start=start, end=end, identity=identity))
         return True
 
     reliable, _seen, total = review_scan.scan_redlines(model, on_item)
     return RedlineView(reliable=reliable, total=total, rows=tuple(rows))
 
 
-def resolve_change_at_cursor(
-    model: Any,
-    ctx: Any,
-    accept: bool,
-    *,
-    token: str | None = None,
-    view: RedlineView | None = None,
-) -> tuple[bool, str]:
+def resolve_change_at_cursor(model: Any, ctx: Any, accept: bool, *, token: str | None = None, view: RedlineView | None = None) -> tuple[bool, str]:
     """Accept (``accept=True``) or reject the AGENT change under the view cursor, as one unit
     (the whole Delete+Insert pair of a replace).
 
@@ -248,12 +211,7 @@ def show_review_message(ctx: Any, message: str) -> None:
 # Insert of a replace share it). The user's own tracked changes are never listed or resolved.
 def _is_all_redlines_agent(view: RedlineView) -> bool:
     """True only if every tracked change in the view is an agent change and scan was complete."""
-    return (
-        view.reliable
-        and view.total > 0
-        and len(view.rows) == view.total
-        and all(r.token is not None for r in view.rows)
-    )
+    return view.reliable and view.total > 0 and len(view.rows) == view.total and all(r.token is not None for r in view.rows)
 
 
 # --- Agent-self-resolution guard (used by the agent-facing tracking_* tools) -------------
@@ -262,15 +220,9 @@ def _is_all_redlines_agent(view: RedlineView) -> bool:
 # .uno:Accept/Reject(All)TrackedChanges, which cannot distinguish authors or tokens. Without
 # this fail-closed gate a tool call could resolve the agent's own edits. The user's own
 # redlines can still be resolved on request.
-_BULK_UNRELIABLE_MSG = (
-    "Couldn't read this document's tracked changes reliably, so accept/reject-all is blocked to "
-    "avoid resolving agent edits that are awaiting your review. Resolve changes in LibreOffice "
-    "(Edit > Track Changes > Manage)."
-)
+_BULK_UNRELIABLE_MSG = "Couldn't read this document's tracked changes reliably, so accept/reject-all is blocked to avoid resolving agent edits that are awaiting your review. Resolve changes in LibreOffice (Edit > Track Changes > Manage)."
 _BULK_AGENT_PRESENT_MSG = (
-    "This document has %d agent edit(s) awaiting your review (OfficeAgent tracked changes). The "
-    "agent must not accept or reject its own edits -- you resolve those in the review popup or "
-    "Edit > Track Changes > Manage. accept-all / reject-all run only when no agent changes are pending."
+    "This document has %d agent edit(s) awaiting your review (OfficeAgent tracked changes). The agent must not accept or reject its own edits -- you resolve those in the review popup or Edit > Track Changes > Manage. accept-all / reject-all run only when no agent changes are pending."
 )
 
 
@@ -415,8 +367,7 @@ def goto_adjacent_agent_change(model: Any, forward: bool = True) -> str | None:
                 try:
                     if not uno_same(stop_text, cur_text):
                         continue
-                    if (cur_text.compareRegionStarts(cur_start, left) == 0
-                            and cur_text.compareRegionEnds(cur_end, right) == 0):
+                    if cur_text.compareRegionStarts(cur_start, left) == 0 and cur_text.compareRegionEnds(cur_end, right) == 0:
                         sel_idx = i
                         break
                 except Exception:
@@ -521,15 +472,7 @@ def _in_other_text(anchor: Any, text: Any) -> bool:
         return False
 
 
-def _classify_span_conflicts(
-    view: RedlineView,
-    text: Any,
-    span: Any,
-    target_token: str | None,
-    strict_sibling_edges: bool = False,
-    sibling_tokens: set[str] | None = None,
-    want_siblings: bool = False,
-) -> tuple[bool, bool]:
+def _classify_span_conflicts(view: RedlineView, text: Any, span: Any, target_token: str | None, strict_sibling_edges: bool = False, sibling_tokens: set[str] | None = None, want_siblings: bool = False) -> tuple[bool, bool]:
     """Classify redline rows against span. Returns (has_foreign_conflict, has_sibling_conflict).
 
     Other agent changes are compared only when *want_siblings* is set; otherwise
@@ -562,12 +505,9 @@ def _classify_span_conflicts(
 
         try:
             if is_sibling and strict_sibling_edges:
-                overlaps = (text.compareRegionStarts(rl_span.getStart(), span.getEnd()) == 1
-                            and text.compareRegionStarts(span.getStart(), rl_span.getEnd()) == 1)
+                overlaps = text.compareRegionStarts(rl_span.getStart(), span.getEnd()) == 1 and text.compareRegionStarts(span.getStart(), rl_span.getEnd()) == 1
             else:
-                overlaps = (_span_contains_point(text, span, rl_span.getStart())
-                            or _span_contains_point(text, span, rl_span.getEnd())
-                            or _span_contains_point(text, rl_span, span.getStart()))
+                overlaps = _span_contains_point(text, span, rl_span.getStart()) or _span_contains_point(text, span, rl_span.getEnd()) or _span_contains_point(text, rl_span, span.getStart())
         except Exception:
             if is_sibling:
                 has_sibling = True
@@ -587,26 +527,8 @@ def _classify_span_conflicts(
     return False, has_sibling
 
 
-def _refusal_for_span(
-    view: RedlineView,
-    text: Any,
-    span: Any,
-    target_token: str,
-    refuse_sibling: bool,
-    where: str,
-    *,
-    strict_sibling_edges: bool = False,
-    sibling_tokens: set[str] | None = None,
-) -> ResolveStatus | None:
-    has_foreign, has_sibling = _classify_span_conflicts(
-        view,
-        text,
-        span,
-        target_token,
-        strict_sibling_edges=strict_sibling_edges,
-        sibling_tokens=sibling_tokens,
-        want_siblings=refuse_sibling or sibling_tokens is not None,
-    )
+def _refusal_for_span(view: RedlineView, text: Any, span: Any, target_token: str, refuse_sibling: bool, where: str, *, strict_sibling_edges: bool = False, sibling_tokens: set[str] | None = None) -> ResolveStatus | None:
+    has_foreign, has_sibling = _classify_span_conflicts(view, text, span, target_token, strict_sibling_edges=strict_sibling_edges, sibling_tokens=sibling_tokens, want_siblings=refuse_sibling or sibling_tokens is not None)
     if has_foreign:
         log.debug("inline_review: refusing %s resolve of %s -- user redline conflict", where, target_token)
         return ResolveStatus.REFUSED_FOREIGN
@@ -620,9 +542,7 @@ def _tracked_change_command(accept: bool) -> str:
     return ".uno:AcceptTrackedChange" if accept else ".uno:RejectTrackedChange"
 
 
-def _dispatch_and_scan(
-    ctx: Any, controller: Any, model: Any, command: str, token: str
-) -> tuple[RedlineView, bool]:
+def _dispatch_and_scan(ctx: Any, controller: Any, model: Any, command: str, token: str) -> tuple[RedlineView, bool]:
     try:
         execute_dispatch(ctx, controller, command)
     except Exception:
@@ -646,14 +566,7 @@ def _token_delta(before: RedlineView, after: RedlineView) -> tuple[set[str], boo
     return removed, foreign_safe
 
 
-def resolve_agent_change(
-    model: Any,
-    ctx: Any,
-    token: str,
-    accept: bool,
-    policy: ResolvePolicy = ResolvePolicy.EXACT_THEN_PARAGRAPH,
-    before: RedlineView | None = None,
-) -> tuple[ResolveResult, RedlineView]:
+def resolve_agent_change(model: Any, ctx: Any, token: str, accept: bool, policy: ResolvePolicy = ResolvePolicy.EXACT_THEN_PARAGRAPH, before: RedlineView | None = None) -> tuple[ResolveResult, RedlineView]:
     """Accept/reject ONE agent change by token.
 
     Returns (ResolveResult, after_view).
@@ -670,7 +583,7 @@ def resolve_agent_change(
     spans = _spans_by_text(before, token)
     if not spans:
         return ResolveResult(ResolveStatus.NOT_ELIGIBLE), before
-    refuse_sibling = (policy is ResolvePolicy.EXACT_THEN_PARAGRAPH)
+    refuse_sibling = policy is ResolvePolicy.EXACT_THEN_PARAGRAPH
     if len(spans) > 1:
         # The policy does not widen a multi-text change; exact bounds are always used.
         return _resolve_multi_text_change(model, ctx, token, accept, before, spans, refuse_sibling)
@@ -686,24 +599,13 @@ def resolve_agent_change(
             exact = text.createTextCursorByRange(left)
             exact.gotoRange(right, True)
             strict_siblings: set[str] = set()
-            refusal = _refusal_for_span(
-                before,
-                text,
-                exact,
-                token,
-                refuse_sibling,
-                "inline",
-                strict_sibling_edges=True,
-                sibling_tokens=strict_siblings,
-            )
+            refusal = _refusal_for_span(before, text, exact, token, refuse_sibling, "inline", strict_sibling_edges=True, sibling_tokens=strict_siblings)
             if refusal is not None:
                 return ResolveResult(refusal), before
 
             controller.select(exact)
             dispatched = True
-            after, failed = _dispatch_and_scan(
-                ctx, controller, model, command, token
-            )
+            after, failed = _dispatch_and_scan(ctx, controller, model, command, token)
             if failed:
                 return ResolveResult(ResolveStatus.PARTIAL), after
 
@@ -712,8 +614,7 @@ def resolve_agent_change(
             if token in removed and (removed - {token}) <= strict_siblings and after.reliable and foreign_safe:
                 return ResolveResult(ResolveStatus.RESOLVED, len(removed)), after
             if removed or not after.reliable or not foreign_safe:
-                log.warning("inline_review: exact resolve of %s had post-dispatch failure (removed=%s, reliable=%s, foreign_safe=%s)",
-                            token, removed, after.reliable, foreign_safe)
+                log.warning("inline_review: exact resolve of %s had post-dispatch failure (removed=%s, reliable=%s, foreign_safe=%s)", token, removed, after.reliable, foreign_safe)
                 return ResolveResult(ResolveStatus.PARTIAL), after
 
             if policy is ResolvePolicy.EXACT_ONLY:
@@ -731,22 +632,13 @@ def resolve_agent_change(
         para_span = text.createTextCursorByRange(start.getStart())
         para_span.gotoRange(end.getEnd(), True)
 
-        refusal = _refusal_for_span(
-            before,
-            text,
-            para_span,
-            token,
-            refuse_sibling,
-            "paragraph",
-        )
+        refusal = _refusal_for_span(before, text, para_span, token, refuse_sibling, "paragraph")
         if refusal is not None:
             return ResolveResult(refusal), before
 
         controller.select(para_span)
         dispatched = True
-        after, failed = _dispatch_and_scan(
-            ctx, controller, model, command, token
-        )
+        after, failed = _dispatch_and_scan(ctx, controller, model, command, token)
         if failed:
             return ResolveResult(ResolveStatus.PARTIAL), after
 
@@ -771,15 +663,7 @@ def _grouped_resolve_undo(model: Any) -> WriterCompoundUndo:
     return WriterCompoundUndo(model, _(RESOLVE_AGENT_CHANGES_UNDO_TITLE))
 
 
-def _resolve_multi_text_change(
-    model: Any,
-    ctx: Any,
-    token: str,
-    accept: bool,
-    before: RedlineView,
-    spans: list[tuple[Any, Any, Any]],
-    refuse_sibling: bool,
-) -> tuple[ResolveResult, RedlineView]:
+def _resolve_multi_text_change(model: Any, ctx: Any, token: str, accept: bool, before: RedlineView, spans: list[tuple[Any, Any, Any]], refuse_sibling: bool) -> tuple[ResolveResult, RedlineView]:
     """Accept/reject a change spanning several text objects (e.g. table cells) one cell at a time."""
     dispatched = False
     try:
@@ -787,16 +671,7 @@ def _resolve_multi_text_change(
         for text, left, right in spans:
             span = text.createTextCursorByRange(left)
             span.gotoRange(right, True)
-            refusal = _refusal_for_span(
-                before,
-                text,
-                span,
-                token,
-                refuse_sibling,
-                "multi-text",
-                strict_sibling_edges=True,
-                sibling_tokens=strict_siblings,
-            )
+            refusal = _refusal_for_span(before, text, span, token, refuse_sibling, "multi-text", strict_sibling_edges=True, sibling_tokens=strict_siblings)
             if refusal is not None:
                 return ResolveResult(refusal), before
 
@@ -838,9 +713,7 @@ def _resolve_multi_text_change(
         return ResolveResult(ResolveStatus.PARTIAL if dispatched else ResolveStatus.UNRELIABLE), before
 
 
-def _resolve_overlapping_agent_changes(
-    model: Any, ctx: Any, token: str, accept: bool, before: RedlineView | None = None
-) -> ResolveResult:
+def _resolve_overlapping_agent_changes(model: Any, ctx: Any, token: str, accept: bool, before: RedlineView | None = None) -> ResolveResult:
     """Accept/reject *token* together with the agent changes that overlap it."""
     if before is None:
         before = scan_redline_view(model)
@@ -881,8 +754,7 @@ def _resolve_overlapping_agent_changes(
                     # Strict overlap (shared text, not just a touching edge): an independent
                     # agent change right next to this one is not resolved along with it.
                     # compareRegionStarts(a, b) == 1 means a starts before b.
-                    overlaps = (text.compareRegionStarts(o_left, right) == 1
-                                and text.compareRegionStarts(left, o_right) == 1)
+                    overlaps = text.compareRegionStarts(o_left, right) == 1 and text.compareRegionStarts(left, o_right) == 1
                 except Exception:
                     if _in_other_text(o_left, text):
                         continue
@@ -941,8 +813,7 @@ def _resolve_overlapping_agent_changes(
             return ResolveResult(ResolveStatus.RESOLVED, len(group))
 
         if dispatched:
-            log.warning("inline_review: overlapping resolve of %s removed %s (expected %s); partial result",
-                        token, removed, group)
+            log.warning("inline_review: overlapping resolve of %s removed %s (expected %s); partial result", token, removed, group)
             return ResolveResult(ResolveStatus.PARTIAL, 0)
         return ResolveResult(ResolveStatus.REFUSED_FOREIGN if has_foreign else ResolveStatus.REFUSED_SIBLING, 0)
     except Exception as exc:
@@ -1012,19 +883,10 @@ def _resolve_all_agent_changes(model: Any, ctx: Any, accept: bool) -> ResolveAll
                 token = pending[0]
                 before_count = len(cur_tokens)
                 # Resolve-all wants sibling agent changes resolved together; only a user redline blocks it.
-                res, next_view = resolve_agent_change(
-                    model, ctx, token, accept, policy=ResolvePolicy.PARAGRAPH_ONLY, before=cur_view
-                )
+                res, next_view = resolve_agent_change(model, ctx, token, accept, policy=ResolvePolicy.PARAGRAPH_ONLY, before=cur_view)
                 if res.status == ResolveStatus.REFUSED_FOREIGN and not exact_unsupported:
                     # Tip: retry exact bounds; valid only while paragraph REFUSED_FOREIGN is pre-dispatch.
-                    exact_res, exact_view = resolve_agent_change(
-                        model,
-                        ctx,
-                        token,
-                        accept,
-                        policy=ResolvePolicy.EXACT_ONLY,
-                        before=cur_view,
-                    )
+                    exact_res, exact_view = resolve_agent_change(model, ctx, token, accept, policy=ResolvePolicy.EXACT_ONLY, before=cur_view)
                     if exact_res.status == ResolveStatus.NO_OP:
                         exact_unsupported = True
                     else:
@@ -1034,11 +896,7 @@ def _resolve_all_agent_changes(model: Any, ctx: Any, accept: bool) -> ResolveAll
                     dispatched = True
                 cur_view = next_view
                 if not cur_view.reliable:
-                    return ResolveAllResult(
-                        status=ResolveStatus.PARTIAL if dispatched else ResolveStatus.UNRELIABLE,
-                        resolved=0,
-                        total=total,
-                    )
+                    return ResolveAllResult(status=ResolveStatus.PARTIAL if dispatched else ResolveStatus.UNRELIABLE, resolved=0, total=total)
                 after_tokens = agent_tokens(cur_view)
                 if res.status != ResolveStatus.RESOLVED or len(after_tokens) >= before_count:
                     # Tip: skip refused/failed/no-progress changes so the rest resolve and nothing spins.

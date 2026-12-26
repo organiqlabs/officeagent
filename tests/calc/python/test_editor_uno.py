@@ -40,16 +40,7 @@ def test_follow_ref_save_writes_code_cell_keeps_absolute_ref(ctx, doc):
     addr = resolved.getCellAddress()
     assert int(addr.Column) == 0 and int(addr.Row) == 0
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=False,
-        data_binding_text="C1:C1",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=False, data_binding_text="C1:C1", code_cell=code_cell, code_ref=parts.code)
     assert result.get("ok") is True
     assert code_cell.getString() == "result = 99"
     after = str(formula_cell.getFormula() or "")
@@ -89,16 +80,7 @@ def test_follow_ref_save_empty_data_still_evaluates(ctx, doc):
     assert parts is not None, before_formula
     assert py_code_arg_is_cell_ref(parts.code), parts.code
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=False,
-        data_binding_text="",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=False, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result.get("ok") is True
     assert code_cell.getString() == "result = 99"
     after = str(formula_cell.getFormula() or "")
@@ -110,10 +92,7 @@ def test_follow_ref_save_empty_data_still_evaluates(ctx, doc):
     doc.calculateAll()
     after_err = _py_cell_error_code(formula_cell)
     after_val = formula_cell.getValue()
-    assert after_err == 0, (
-        f"follow-ref save turned {before_formula!r} (err={before_err}, val={before_val}) "
-        f"into {after!r} (err={after_err}, val={after_val})"
-    )
+    assert after_err == 0, f"follow-ref save turned {before_formula!r} (err={before_err}, val={before_val}) into {after!r} (err={after_err}, val={after_val})"
     # Headless PY($A$1) may not run the worker (val stays 0); GUI does. When
     # setup evaluated, save must update the result; otherwise skip visibly.
     if float(before_val) != 42.0:
@@ -134,16 +113,7 @@ def _follow_save_live(doc, formula_cell, code_cell, new_code, data_binding_text)
     parts = PyFormula.parse(stored)
     assert parts is not None, stored
     assert py_code_arg_is_cell_ref(parts.code), parts.code
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code=new_code,
-        save_as_plain=False,
-        data_binding_text=data_binding_text,
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code=new_code, save_as_plain=False, data_binding_text=data_binding_text, code_cell=code_cell, code_ref=parts.code)
     assert result.get("ok") is True, result
     return stored, parts, str(formula_cell.getFormula() or "")
 
@@ -184,9 +154,7 @@ def test_follow_sheet_qualified_refs(ctx, doc):
     formula_b1 = sheet1.getCellByPosition(1, 0)
     code_b2.setString("result = 3")
     formula_b1.setFormula("=PY('My Sheet'.$B$2; C1:C1)")
-    _unused_stored, quoted_parts, quoted_after = _follow_save_live(
-        doc, formula_b1, code_b2, "result = 4", "D1:D1"
-    )
+    _unused_stored, quoted_parts, quoted_after = _follow_save_live(doc, formula_b1, code_b2, "result = 4", "D1:D1")
     resolved_b2 = resolve_code_ref_cell(doc, sheet1, quoted_parts.code)
     assert resolved_b2 is not None
     assert _addr_tuple(resolved_b2) == _addr_tuple(code_b2)
@@ -214,9 +182,7 @@ def test_follow_data_binding_change_clear_and_two_ranges(ctx, doc):
     formula_cell = sheet.getCellByPosition(1, 0)
     code_cell.setString("result = np.sum(data)")
     formula_cell.setFormula("=PY($A$1; C1:C1)")
-    _unused, parts, after_change = _follow_save_live(
-        doc, formula_cell, code_cell, "result = np.mean(data)", "D1:D1"
-    )
+    _unused, parts, after_change = _follow_save_live(doc, formula_cell, code_cell, "result = np.mean(data)", "D1:D1")
     assert "$A$1" in after_change or parts.code.replace("$", "") in after_change.replace("$", "")
     if "$" in parts.code:
         assert "$" in after_change, after_change
@@ -227,9 +193,7 @@ def test_follow_data_binding_change_clear_and_two_ranges(ctx, doc):
     assert code_cell.getString() == "result = np.mean(data)"
 
     formula_cell.setFormula("=PY($A$1; C1:C1)")
-    _unused, unused_parts, after_clear = _follow_save_live(
-        doc, formula_cell, code_cell, "result = 2", ""
-    )
+    _unused, unused_parts, after_clear = _follow_save_live(doc, formula_cell, code_cell, "result = 2", "")
     assert "C1" not in after_clear
     assert "$A$1" in after_clear or "A1" in after_clear
     assert after_clear.count(")") == 1
@@ -239,9 +203,7 @@ def test_follow_data_binding_change_clear_and_two_ranges(ctx, doc):
     assert py_code_arg_is_cell_ref(reparsed.code)
 
     formula_cell.setFormula("=PY($A$1; B1:B2; C1:C2)")
-    _unused, unused_two, after_two = _follow_save_live(
-        doc, formula_cell, code_cell, "result = data", "D1:D2, E1:E2"
-    )
+    _unused, unused_two, after_two = _follow_save_live(doc, formula_cell, code_cell, "result = data", "D1:D2, E1:E2")
     assert "D1" in after_two and "E1" in after_two
     assert "B1" not in after_two
     assert after_two.count(")") == 1
@@ -259,17 +221,13 @@ def test_follow_python_alias_and_relative_a1(ctx, doc):
     code_cell.setString("result = 5")
     formula_cell.setFormula("=PYTHON($A$1)")
     before = str(formula_cell.getFormula() or "")
-    _unused, parts, after_alias = _follow_save_live(
-        doc, formula_cell, code_cell, "result = 6", ""
-    )
+    _unused, parts, after_alias = _follow_save_live(doc, formula_cell, code_cell, "result = 6", "")
     assert code_cell.getString() == "result = 6"
     assert after_alias == before
     assert py_code_arg_is_cell_ref(PyFormula.parse(after_alias).code)
 
     formula_cell.setFormula("=PY(A1; C1:C1)")
-    _unused_rel, rel_parts, after_rel = _follow_save_live(
-        doc, formula_cell, code_cell, "result = 1", "D1:D1"
-    )
+    _unused_rel, rel_parts, after_rel = _follow_save_live(doc, formula_cell, code_cell, "result = 1", "D1:D1")
     token = rel_parts.code
     assert token.replace("$", "") == "A1"
     assert token in after_rel
@@ -277,9 +235,7 @@ def test_follow_python_alias_and_relative_a1(ctx, doc):
     assert after_rel.count(")") == 1
 
     formula_cell.setFormula("=PY($A1; C1:C1)")
-    _unused, mixed_parts, after_mixed = _follow_save_live(
-        doc, formula_cell, code_cell, "result = 1", "E1:E1"
-    )
+    _unused, mixed_parts, after_mixed = _follow_save_live(doc, formula_cell, code_cell, "result = 1", "E1:E1")
     assert mixed_parts.code in after_mixed
     assert "E1" in after_mixed
     assert after_mixed.count(")") == 1
@@ -308,16 +264,7 @@ def test_follow_ref_save_lifts_xl_and_cell_evaluates(ctx, doc):
     assert py_code_arg_is_cell_ref(parts.code), parts.code
 
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            formula_cell,
-            parsed_parts=parts,
-            new_code='result = float(xl("C1"))',
-            save_as_plain=True,
-            data_binding_text="",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code='result = float(xl("C1"))', save_as_plain=True, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result.get("ok") is True, result
     assert code_cell.getString() == "result = float(data)"
     reparsed = PyFormula.parse(str(formula_cell.getFormula() or ""))

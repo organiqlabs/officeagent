@@ -100,50 +100,29 @@ def test_apply_settings_skips_model_combobox_placeholders():
     from plugin.chatbot.settings_dialog import apply_settings_result
 
     stored: dict[str, str] = {}
-    specs = [
-        {"name": "image_model"},
-        {"name": "audio__stt_model"},
-        {"name": "audio__tts_model"},
-    ]
-    saved = {
-        "image_model": "flux-saved",
-        "audio.stt_model": "whisper-saved",
-        "audio.tts_model": "kokoro-saved",
-    }
+    specs = [{"name": "image_model"}, {"name": "audio__stt_model"}, {"name": "audio__tts_model"}]
+    saved = {"image_model": "flux-saved", "audio.stt_model": "whisper-saved", "audio.tts_model": "kokoro-saved"}
 
     def _cfg(key: str):
         return saved.get(key, "")
 
-    placeholders = (
-        "(Enter API Key to load models)",
-        "(Connection failed)",
-        "(No image models on this endpoint)",
-        "(Default for current endpoint)",
-        "",
-        "   ",
-    )
+    placeholders = ("(Enter API Key to load models)", "(Connection failed)", "(No image models on this endpoint)", "(Default for current endpoint)", "", "   ")
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)), \
-         patch("plugin.chatbot.settings_dialog.get_config", side_effect=_cfg), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://example.test/v1"), \
-         patch("plugin.framework.model_lru.update_lru_history") as mock_lru:
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)),
+        patch("plugin.chatbot.settings_dialog.get_config", side_effect=_cfg),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://example.test/v1"),
+        patch("plugin.framework.model_lru.update_lru_history") as mock_lru,
+    ):
         for placeholder in placeholders:
             stored.clear()
             mock_lru.reset_mock()
-            apply_settings_result(MagicMock(), {
-                "image_model": placeholder,
-                "audio__stt_model": placeholder,
-                "audio__tts_model": placeholder,
-            })
+            apply_settings_result(MagicMock(), {"image_model": placeholder, "audio__stt_model": placeholder, "audio__tts_model": placeholder})
             assert stored == {}
             mock_lru.assert_not_called()
 
-        apply_settings_result(MagicMock(), {
-            "image_model": "  flux-dev  ",
-            "audio__stt_model": "whisper-1",
-            "audio__tts_model": "hexgrad/Kokoro-82M",
-        })
+        apply_settings_result(MagicMock(), {"image_model": "  flux-dev  ", "audio__stt_model": "whisper-1", "audio__tts_model": "hexgrad/Kokoro-82M"})
 
     ep = "https://example.test"
     assert stored.get("image_model") == "flux-dev"
@@ -163,11 +142,13 @@ def test_apply_settings_writes_audio_stt_model():
     stored = {}
     specs = [{"name": "audio__stt_model", "value": ""}]
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)) as batch, \
-         patch("plugin.chatbot.settings_dialog.get_config", return_value=""), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.model_lru.update_lru_history") as mock_lru:
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)) as batch,
+        patch("plugin.chatbot.settings_dialog.get_config", return_value=""),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.framework.model_lru.update_lru_history") as mock_lru,
+    ):
         apply_settings_result(MagicMock(), {"audio__stt_model": "whisper-1"})
 
     assert stored.get("audio.stt_model") == "whisper-1"
@@ -176,34 +157,20 @@ def test_apply_settings_writes_audio_stt_model():
     batch.assert_called_once()
     mock_lru.assert_not_called()
 
+
 def test_apply_settings_result_tts_provider_and_voice():
     from plugin.chatbot.settings_dialog import apply_settings_result
 
     stored = {}
-    specs = [
-        {
-            "name": "audio__tts_provider",
-            "options": [
-                {"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"},
-                {"value": "piper", "label": "Piper (Local Fast Neural, CPU)"},
-            ],
-        },
-        {
-            "name": "audio__tts_voice",
-            "options": [
-                {"value": "af_bella", "label": "af_bella (Kokoro US Female - Bella)"},
-            ],
-        },
-    ]
+    specs = [{"name": "audio__tts_provider", "options": [{"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"}, {"value": "piper", "label": "Piper (Local Fast Neural, CPU)"}]}, {"name": "audio__tts_voice", "options": [{"value": "af_bella", "label": "af_bella (Kokoro US Female - Bella)"}]}]
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.config.save") as tts_set:
-        apply_settings_result(MagicMock(), {
-            "audio__tts_provider": "Kokoro (Local Neural, ONNX CPU)",
-            "audio__tts_voice": "af_bella (Kokoro US Female - Bella)",
-        })
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.framework.config.save") as tts_set,
+    ):
+        apply_settings_result(MagicMock(), {"audio__tts_provider": "Kokoro (Local Neural, ONNX CPU)", "audio__tts_voice": "af_bella (Kokoro US Female - Bella)"})
         tts_set.assert_not_called()
         assert stored.get("audio.tts_provider") == "kokoro"
         assert stored.get("audio.tts_voice_kokoro") == "af_bella"
@@ -218,30 +185,15 @@ def test_apply_settings_voice_display_label_stores_id_for_that_provider():
     from plugin.chatbot.settings_dialog import apply_settings_result
 
     stored = {}
-    specs = [
-        {
-            "name": "audio__tts_provider",
-            "options": [
-                {"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"},
-                {"value": "piper", "label": "Piper (Local Fast Neural, CPU)"},
-            ],
-        },
-        {
-            "name": "audio__tts_voice",
-            "options": [
-                {"value": "ff_siwis", "label": "French Female - Siwis"},
-            ],
-        },
-    ]
+    specs = [{"name": "audio__tts_provider", "options": [{"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"}, {"value": "piper", "label": "Piper (Local Fast Neural, CPU)"}]}, {"name": "audio__tts_voice", "options": [{"value": "ff_siwis", "label": "French Female - Siwis"}]}]
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.config.save") as tts_set:
-        apply_settings_result(MagicMock(), {
-            "audio__tts_provider": "Piper (Local Fast Neural, CPU)",
-            "audio__tts_voice": "French Female - Siwis",
-        })
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.framework.config.save") as tts_set,
+    ):
+        apply_settings_result(MagicMock(), {"audio__tts_provider": "Piper (Local Fast Neural, CPU)", "audio__tts_voice": "French Female - Siwis"})
         tts_set.assert_not_called()
         assert stored.get("audio.tts_voice_piper") == "fr_FR-siwis-medium"
         assert stored.get("audio.tts_voice") == "fr_FR-siwis-medium"
@@ -252,16 +204,7 @@ def test_apply_settings_result_tts_speed():
 
     stored = {}
     disk = {"audio.tts_speed": "1.0x"}
-    specs = [
-        {
-            "name": "audio__tts_speed",
-            "options": [
-                {"value": "1.0x", "label": "1.0x"},
-                {"value": "1.25x", "label": "1.25x"},
-                {"value": "2.0x", "label": "2.0x"},
-            ],
-        },
-    ]
+    specs = [{"name": "audio__tts_speed", "options": [{"value": "1.0x", "label": "1.0x"}, {"value": "1.25x", "label": "1.25x"}, {"value": "2.0x", "label": "2.0x"}]}]
 
     def _save(values):
         stored.clear()
@@ -270,10 +213,12 @@ def test_apply_settings_result_tts_speed():
 
     mock_set = MagicMock(side_effect=_save)
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.get_config", side_effect=lambda k, d=None: disk.get(k, d)), \
-         patch("plugin.chatbot.settings_dialog.save", mock_set), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"):
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.get_config", side_effect=lambda k, d=None: disk.get(k, d)),
+        patch("plugin.chatbot.settings_dialog.save", mock_set),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+    ):
         # "1.0x" matches disk default -> does not call save
         apply_settings_result(MagicMock(), {"audio__tts_speed": "1.0x"})
         mock_set.assert_not_called()
@@ -309,20 +254,8 @@ def test_apply_settings_stt_provider_and_local_model():
 
     stored = {}
     specs = [
-        {
-            "name": "audio__stt_provider",
-            "options": [
-                {"value": "endpoint", "label": "LLM Endpoint"},
-                {"value": "local", "label": "Local Whisper (faster-whisper)"},
-            ],
-        },
-        {
-            "name": "audio__stt_local_model",
-            "options": [
-                {"value": "base", "label": "base (~150 MB)"},
-                {"value": "small", "label": "small (~500 MB)"},
-            ],
-        },
+        {"name": "audio__stt_provider", "options": [{"value": "endpoint", "label": "LLM Endpoint"}, {"value": "local", "label": "Local Whisper (faster-whisper)"}]},
+        {"name": "audio__stt_local_model", "options": [{"value": "base", "label": "base (~150 MB)"}, {"value": "small", "label": "small (~500 MB)"}]},
     ]
 
     def _read(key: str) -> str:
@@ -334,21 +267,17 @@ def test_apply_settings_stt_provider_and_local_model():
             return "base"
         return ""
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)), \
-         patch("plugin.chatbot.settings_dialog.get_config", side_effect=_read), \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"):
-        apply_settings_result(MagicMock(), {
-            "audio__stt_provider": "Local Whisper (faster-whisper)",
-            "audio__stt_local_model": "small (~500 MB)",
-        })
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: stored.update(values)),
+        patch("plugin.chatbot.settings_dialog.get_config", side_effect=_read),
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+    ):
+        apply_settings_result(MagicMock(), {"audio__stt_provider": "Local Whisper (faster-whisper)", "audio__stt_local_model": "small (~500 MB)"})
         assert stored.get("audio.stt_provider") == "local"
         assert stored.get("audio.stt_local_model") == "small"
 
-        apply_settings_result(MagicMock(), {
-            "audio__stt_provider": "faster-whisper",
-            "audio__stt_local_model": "BASE",
-        })
+        apply_settings_result(MagicMock(), {"audio__stt_provider": "faster-whisper", "audio__stt_local_model": "BASE"})
         assert stored.get("audio.stt_provider") == "local"
         assert stored.get("audio.stt_local_model") == "base"
 
@@ -356,23 +285,19 @@ def test_apply_settings_stt_provider_and_local_model():
 def test_apply_settings_translated_select_stores_value():
     from plugin.chatbot.settings_dialog import apply_settings_result
 
-    specs = [{
-        "name": "doc__grammar_provider",
-        "options": [
-            {"value": "off", "label": "Off"},
-            {"value": "harper", "label": "Harper"},
-        ],
-    }]
+    specs = [{"name": "doc__grammar_provider", "options": [{"value": "off", "label": "Off"}, {"value": "harper", "label": "Harper"}]}]
 
     def _fake_gettext(text: str) -> str:
         return {"Off": "Uit"}.get(text, text)
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.get_config", return_value=""), \
-         patch("plugin.chatbot.settings_dialog.save") as batch, \
-         patch("plugin.framework.model_lru.update_lru_history"), \
-         patch.object(get_event_bus(), "emit"), \
-         patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext):
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.get_config", return_value=""),
+        patch("plugin.chatbot.settings_dialog.save") as batch,
+        patch("plugin.framework.model_lru.update_lru_history"),
+        patch.object(get_event_bus(), "emit"),
+        patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext),
+    ):
         apply_settings_result(MagicMock(), {"doc__grammar_provider": "Uit"})
         apply_settings_result(MagicMock(), {"doc__grammar_provider": "Off"})
         apply_settings_result(MagicMock(), {"doc__grammar_provider": "off"})
@@ -396,17 +321,7 @@ def test_apply_settings_result_one_batch_no_extra_emit():
     raw_endpoint = "http://127.0.0.1:9/v1"
     current = endpoint_from_selector_text(raw_endpoint)
     key_slot = normalize_endpoint_url(current)
-    specs = [
-        {"name": "endpoint"},
-        {"name": "text_model"},
-        {"name": "api_key"},
-        {"name": "temperature"},
-        {
-            "name": "audio__tts_provider",
-            "options": [{"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"}],
-        },
-        {"name": "audio__tts_voice"},
-    ]
+    specs = [{"name": "endpoint"}, {"name": "text_model"}, {"name": "api_key"}, {"name": "temperature"}, {"name": "audio__tts_provider", "options": [{"value": "kokoro", "label": "Kokoro (Local Neural, ONNX CPU)"}]}, {"name": "audio__tts_voice"}]
     order: list[str] = []
 
     def _cfg(key: str):
@@ -416,21 +331,16 @@ def test_apply_settings_result_one_batch_no_extra_emit():
             return {}
         return ""
 
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.get_config", side_effect=_cfg), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values, **_kw: order.append(dict(values))) as batch, \
-         patch("plugin.chatbot.settings_dialog.migrate_secrets_to_keystore"), \
-         patch("plugin.framework.model_lru.update_lru_history", side_effect=lambda *args: order.append({"lru": True})) as lru, \
-         patch.object(get_event_bus(), "emit") as emit, \
-         patch("plugin.framework.config.save") as single:
-        handle = apply_settings_result(MagicMock(), {
-            "endpoint": raw_endpoint,
-            "text_model": "new-model",
-            "api_key": "sk-test",
-            "temperature": "0.2",
-            "audio__tts_provider": "Kokoro (Local Neural, ONNX CPU)",
-            "audio__tts_voice": "af_bella",
-        })
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.get_config", side_effect=_cfg),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values, **_kw: order.append(dict(values))) as batch,
+        patch("plugin.chatbot.settings_dialog.migrate_secrets_to_keystore"),
+        patch("plugin.framework.model_lru.update_lru_history", side_effect=lambda *args: order.append({"lru": True})) as lru,
+        patch.object(get_event_bus(), "emit") as emit,
+        patch("plugin.framework.config.save") as single,
+    ):
+        handle = apply_settings_result(MagicMock(), {"endpoint": raw_endpoint, "text_model": "new-model", "api_key": "sk-test", "temperature": "0.2", "audio__tts_provider": "Kokoro (Local Neural, ONNX CPU)", "audio__tts_voice": "af_bella"})
         assert handle is not None
         handle.join()
 
@@ -540,14 +450,7 @@ def test_ok_does_not_write_unchanged_keys_and_writes_only_real_changes():
         {"name": "request_timeout", "type": "int"},
         {"name": "endpoint"},
         {"name": "api_key"},
-        {
-            "name": "doc__grammar_proofreader_enabled",
-            "config_key": "doc.grammar_proofreader_enabled",
-            "options": [
-                {"value": "off", "label": "Off"},
-                {"value": "harper", "label": "Harper"},
-            ],
-        },
+        {"name": "doc__grammar_proofreader_enabled", "config_key": "doc.grammar_proofreader_enabled", "options": [{"value": "off", "label": "Off"}, {"value": "harper", "label": "Harper"}]},
     ]
 
     def _fake_gettext(message: str) -> str:
@@ -559,55 +462,27 @@ def test_ok_does_not_write_unchanged_keys_and_writes_only_real_changes():
         seen.append(set(values))
         save(values)
 
-    with (
-        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
-        patch("plugin.chatbot.settings_dialog.save", side_effect=_spy),
-        patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext),
-        patch("plugin.framework.model_lru.update_lru_history"),
-    ):
-        apply_settings_result(MagicMock(), {
-            "text_model": "llama3",
-            "temperature": get_config("temperature"),
-            "request_timeout": get_config("request_timeout"),
-            "endpoint": get_config("endpoint"),
-            "api_key": "",
-            "doc__grammar_proofreader_enabled": "Uit",
-        })
+    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), patch("plugin.chatbot.settings_dialog.save", side_effect=_spy), patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext), patch("plugin.framework.model_lru.update_lru_history"):
+        apply_settings_result(MagicMock(), {"text_model": "llama3", "temperature": get_config("temperature"), "request_timeout": get_config("request_timeout"), "endpoint": get_config("endpoint"), "api_key": "", "doc__grammar_proofreader_enabled": "Uit"})
         assert seen == []
         assert open(path, encoding="utf-8").read() == before
 
-        apply_settings_result(MagicMock(), {
-            "text_model": "llama3",
-            "temperature": 0.2,
-            "request_timeout": get_config("request_timeout"),
-            "endpoint": get_config("endpoint"),
-            "api_key": "",
-            "doc__grammar_proofreader_enabled": "Uit",
-        })
+        apply_settings_result(MagicMock(), {"text_model": "llama3", "temperature": 0.2, "request_timeout": get_config("request_timeout"), "endpoint": get_config("endpoint"), "api_key": "", "doc__grammar_proofreader_enabled": "Uit"})
 
     assert seen == [{"temperature"}]
     body = open(path, encoding="utf-8").read()
-    data = json.loads(body[body.index("{"):])
+    data = json.loads(body[body.index("{") :])
     assert data["text_model"] == "llama3"
     assert data["temperature"] == 0.2
     assert "request_timeout" not in data
     assert "doc.grammar_proofreader_enabled" not in data
 
     seen.clear()
-    with (
-        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
-        patch("plugin.chatbot.settings_dialog.save", side_effect=_spy),
-        patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext),
-        patch("plugin.framework.model_lru.update_lru_history"),
-    ):
-        apply_settings_result(MagicMock(), {
-            "text_model": "llama3",
-            "temperature": 0.2,
-            "doc__grammar_proofreader_enabled": "Harper",
-        })
+    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), patch("plugin.chatbot.settings_dialog.save", side_effect=_spy), patch("plugin.chatbot.settings_fields._", side_effect=_fake_gettext), patch("plugin.framework.model_lru.update_lru_history"):
+        apply_settings_result(MagicMock(), {"text_model": "llama3", "temperature": 0.2, "doc__grammar_proofreader_enabled": "Harper"})
     assert seen == [{"doc.grammar_proofreader_enabled"}]
     body = open(path, encoding="utf-8").read()
-    data = json.loads(body[body.index("{"):])
+    data = json.loads(body[body.index("{") :])
     assert data["doc.grammar_proofreader_enabled"] == "harper"
     assert data["temperature"] == 0.2
 
@@ -627,25 +502,8 @@ def test_settings_ok_many_keys_one_write_and_one_emit(tmp_path):
     old_endpoint = "http://127.0.0.1:11434"
     new_endpoint = "http://127.0.0.1:9/v1"
     normalized = endpoint_from_selector_text(new_endpoint)
-    path.write_text(
-        json.dumps({
-            "endpoint": old_endpoint,
-            "text_model": "old-model",
-            "image_model": "old-image",
-            "additional_instructions": "be brief",
-            "temperature": 0.7,
-            "scripting.python_venv_path": "/old",
-            f"model_lru@{normalized}": ["kept-model"],
-        }),
-        encoding="utf-8",
-    )
-    specs = [
-        {"name": "endpoint"},
-        {"name": "text_model"},
-        {"name": "image_model"},
-        {"name": "additional_instructions"},
-        {"name": "temperature", "type": "float"},
-    ]
+    path.write_text(json.dumps({"endpoint": old_endpoint, "text_model": "old-model", "image_model": "old-image", "additional_instructions": "be brief", "temperature": 0.7, "scripting.python_venv_path": "/old", f"model_lru@{normalized}": ["kept-model"]}), encoding="utf-8")
+    specs = [{"name": "endpoint"}, {"name": "text_model"}, {"name": "image_model"}, {"name": "additional_instructions"}, {"name": "temperature", "type": "float"}]
     reset_config_for_tests()
     real_write = _write_config_file
     try:
@@ -656,31 +514,15 @@ def test_settings_ok_many_keys_one_write_and_one_emit(tmp_path):
             patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
             patch("plugin.framework.model_lru.update_lru_history") as lru,
         ):
-            apply_settings_result(MagicMock(), {
-                "endpoint": new_endpoint,
-                "text_model": "new-model",
-                "image_model": "flux-dev",
-                "additional_instructions": "be formal",
-                "temperature": "0.2",
-            })
+            apply_settings_result(MagicMock(), {"endpoint": new_endpoint, "text_model": "new-model", "image_model": "flux-dev", "additional_instructions": "be formal", "temperature": "0.2"})
             assert write.call_count == 1
             assert emit.call_count == 1
             assert emit.call_args.args[0] == "config:changed"
             assert emit.call_args.kwargs["key"] == ""
-            assert set(emit.call_args.kwargs["keys"]) == {
-                "endpoint",
-                "text_model",
-                "image_model",
-                "additional_instructions",
-                "temperature",
-                "endpoint_lru",
-                f"model_lru@{normalized}",
-                f"image_model_lru@{normalized}",
-                "prompt_lru",
-            }
+            assert set(emit.call_args.kwargs["keys"]) == {"endpoint", "text_model", "image_model", "additional_instructions", "temperature", "endpoint_lru", f"model_lru@{normalized}", f"image_model_lru@{normalized}", "prompt_lru"}
             lru.assert_not_called()
             body = path.read_text(encoding="utf-8")
-            data = json.loads(body[body.index("{"):])
+            data = json.loads(body[body.index("{") :])
             assert data["endpoint"] == normalized
             assert data["text_model"] == "new-model"
             assert data["image_model"] == "flux-dev"
@@ -693,34 +535,17 @@ def test_settings_ok_many_keys_one_write_and_one_emit(tmp_path):
             assert data["scripting.python_venv_path"] == "/old"
 
             # Model id changes, but that id is already the LRU head: still one write, list untouched.
-            path.write_text(
-                json.dumps({
-                    "endpoint": normalized,
-                    "text_model": "old-model",
-                    "image_model": "flux-dev",
-                    "additional_instructions": "be formal",
-                    "temperature": 0.2,
-                    "scripting.python_venv_path": "/old",
-                    f"model_lru@{normalized}": ["target-model", "old-model"],
-                }),
-                encoding="utf-8",
-            )
+            path.write_text(json.dumps({"endpoint": normalized, "text_model": "old-model", "image_model": "flux-dev", "additional_instructions": "be formal", "temperature": 0.2, "scripting.python_venv_path": "/old", f"model_lru@{normalized}": ["target-model", "old-model"]}), encoding="utf-8")
             reset_config_for_tests()
             write.reset_mock()
             emit.reset_mock()
-            apply_settings_result(MagicMock(), {
-                "endpoint": new_endpoint,
-                "text_model": "target-model",
-                "image_model": "flux-dev",
-                "additional_instructions": "be formal",
-                "temperature": 0.2,
-            })
+            apply_settings_result(MagicMock(), {"endpoint": new_endpoint, "text_model": "target-model", "image_model": "flux-dev", "additional_instructions": "be formal", "temperature": 0.2})
             assert write.call_count == 1
             assert emit.call_count == 1
             assert emit.call_args.kwargs["key"] == "text_model"
             assert emit.call_args.kwargs["keys"] == ("text_model",)
             body = path.read_text(encoding="utf-8")
-            data = json.loads(body[body.index("{"):])
+            data = json.loads(body[body.index("{") :])
             assert data["text_model"] == "target-model"
             assert data[f"model_lru@{normalized}"] == ["target-model", "old-model"]
     finally:
@@ -730,16 +555,7 @@ def test_settings_ok_many_keys_one_write_and_one_emit(tmp_path):
 def test_apply_settings_result_uses_passed_field_specs():
     from plugin.chatbot.settings_dialog import apply_settings_result
 
-    specs = [
-        {
-            "name": "doc__grammar_provider",
-            "config_key": "doc.grammar_provider",
-            "options": [
-                {"value": "off", "label": "Off"},
-                {"value": "shared", "label": "Shared kernel"},
-            ],
-        }
-    ]
+    specs = [{"name": "doc__grammar_provider", "config_key": "doc.grammar_provider", "options": [{"value": "off", "label": "Off"}, {"value": "shared", "label": "Shared kernel"}]}]
 
     def fake_gettext(msg: str) -> str:
         if msg == "Shared kernel":
@@ -904,11 +720,7 @@ def test_ok_with_unrelated_change_keeps_missing_ref(fake_keystore):
     keystore.reset_for_tests(fake_keystore)
 
     specs = get_settings_field_specs(MagicMock())
-    handle = apply_settings_result(
-        MagicMock(),
-        {"api_key": api_ref, "mcp__tunnel_provider_token": tunnel_ref, "temperature": "0.5"},
-        specs,
-    )
+    handle = apply_settings_result(MagicMock(), {"api_key": api_ref, "mcp__tunnel_provider_token": tunnel_ref, "temperature": "0.5"}, specs)
     assert handle is not None
     handle.join()
 
@@ -982,22 +794,12 @@ def test_apply_settings_result_saves_secrets_and_migrates_off_caller_thread(fake
         migrate_tids.append(threading.get_ident())
 
     keystore.reset_for_tests(fake_keystore)
-    with patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=_fake_save), \
-         patch("plugin.chatbot.settings_dialog.migrate_secrets_to_keystore", side_effect=_fake_migrate):
+    with patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.chatbot.settings_dialog.save", side_effect=_fake_save), patch("plugin.chatbot.settings_dialog.migrate_secrets_to_keystore", side_effect=_fake_migrate):
         with pytest.raises(ConfigValidationError):
-            apply_settings_result(
-                MagicMock(),
-                {"api_key": "sk-new", "temperature": "not-a-float"},
-                [{"name": "temperature", "type": "float"}],
-            )
+            apply_settings_result(MagicMock(), {"api_key": "sk-new", "temperature": "not-a-float"}, [{"name": "temperature", "type": "float"}])
         assert not save_calls
 
-        handle = apply_settings_result(
-            MagicMock(),
-            {"api_key": "sk-new", "temperature": "0.3"},
-            [{"name": "temperature", "type": "float"}],
-        )
+        handle = apply_settings_result(MagicMock(), {"api_key": "sk-new", "temperature": "0.3"}, [{"name": "temperature", "type": "float"}])
         assert handle is not None
         assert entered.wait(timeout=5)
         release.set()
@@ -1018,10 +820,12 @@ def test_apply_settings_result_secret_save_error_posts_msgbox(fake_keystore):
     ctx = MagicMock()
     posted = []
     keystore.reset_for_tests(fake_keystore)
-    with patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=RuntimeError("disk full")), \
-         patch("plugin.chatbot.settings_dialog.main.post", side_effect=posted.append), \
-         patch("plugin.chatbot.settings_dialog.msgbox") as mock_msgbox:
+    with (
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=RuntimeError("disk full")),
+        patch("plugin.chatbot.settings_dialog.main.post", side_effect=posted.append),
+        patch("plugin.chatbot.settings_dialog.msgbox") as mock_msgbox,
+    ):
         handle = apply_settings_result(ctx, {"api_key": "sk-new"}, [])
         assert handle is not None
         handle.join()
@@ -1044,13 +848,9 @@ def test_apply_settings_result_grammar_model_per_endpoint(tmp_path):
     ep_b = "https://api.together.xyz"
     specs = [{"name": "doc__grammar_proofreader_model", "config_key": "doc.grammar_proofreader_model", "value": ""}]
 
-    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), \
-         patch("plugin.chatbot.settings_dialog.keystore.can_store", return_value=False):
+    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), patch("plugin.chatbot.settings_dialog.keystore.can_store", return_value=False):
         reset_config_for_tests()
-        save({
-            "endpoint": ep_b,
-            "doc.grammar_proofreader_model": {ep_a: "grammar-a"},
-        })
+        save({"endpoint": ep_b, "doc.grammar_proofreader_model": {ep_a: "grammar-a"}})
 
         # 1. Writing B's id keeps A's slot.
         apply_settings_result(MagicMock(), {"endpoint": ep_b, "doc__grammar_proofreader_model": "grammar-b"}, specs)
@@ -1077,21 +877,11 @@ def test_apply_settings_result_grammar_model_per_endpoint(tmp_path):
 
         # 6. Clearing a repainted endpoint's box removes its slot even when disk endpoint has none.
         save({"endpoint": ep_a, "doc.grammar_proofreader_model": {ep_a: "", ep_b: "grammar-b"}})
-        apply_settings_result(
-            MagicMock(),
-            {"endpoint": ep_b, "doc__grammar_proofreader_model": ""},
-            specs,
-            grammar_endpoint=ep_b,
-        )
+        apply_settings_result(MagicMock(), {"endpoint": ep_b, "doc__grammar_proofreader_model": ""}, specs, grammar_endpoint=ep_b)
         assert get_config("doc.grammar_proofreader_model") == {}
 
         # 7. Untouched text painted from B is not written under a newly typed C.
         ep_c = "https://api.openai.com"
         save({"endpoint": ep_a, "doc.grammar_proofreader_model": {ep_a: "grammar-a", ep_b: "grammar-b"}})
-        apply_settings_result(
-            MagicMock(),
-            {"endpoint": ep_c, "doc__grammar_proofreader_model": "grammar-b"},
-            specs,
-            grammar_endpoint=ep_b,
-        )
+        apply_settings_result(MagicMock(), {"endpoint": ep_c, "doc__grammar_proofreader_model": "grammar-b"}, specs, grammar_endpoint=ep_b)
         assert get_config("doc.grammar_proofreader_model") == {ep_a: "grammar-a", ep_b: "grammar-b"}

@@ -118,28 +118,13 @@ def test_shape_upsert_octagon_sets_geometry_before_page_add():
     ctx.doc = doc
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("uno.invoke", side_effect=_invoke_set_property),
-        patch("uno.Any", side_effect=lambda _type, value: value),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("uno.invoke", side_effect=_invoke_set_property), patch("uno.Any", side_effect=lambda _type, value: value):
         bridge = bridge_cls.return_value
         bridge.get_pages.return_value = pages
         bridge.resolve_page.return_value = (page, 0)
         bridge.get_active_page_index.return_value = 0
 
-        result = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="octagon",
-            x=1000,
-            y=1000,
-            width=5000,
-            height=5000,
-            fill_color="none",
-            line_color="black",
-            line_width=100,
-        )
+        result = UpsertShape().execute(ctx, action="create", shape_type="octagon", x=1000, y=1000, width=5000, height=5000, fill_color="none", line_color="black", line_width=100)
 
     assert result["status"] == "ok"
     assert result["geometry_applied"] is True
@@ -248,7 +233,6 @@ def test_apply_shape_properties_font_size_skips_autofit() -> None:
     apply_chars.assert_called_once()
 
 
-
 def test_shape_group_uses_service_manager_not_document_factory() -> None:
     """ShapeCollection is a global service. Document factories reject it (LO 26).
 
@@ -262,9 +246,7 @@ def test_shape_group_uses_service_manager_not_document_factory() -> None:
     page.getCount.return_value = 2
 
     doc = MagicMock()
-    doc.createInstance.side_effect = RuntimeError(
-        "unknown service: com.sun.star.drawing.ShapeCollection"
-    )
+    doc.createInstance.side_effect = RuntimeError("unknown service: com.sun.star.drawing.ShapeCollection")
 
     collection = MagicMock()
     uno_ctx = MagicMock()
@@ -280,9 +262,7 @@ def test_shape_group_uses_service_manager_not_document_factory() -> None:
     page.group.return_value.getPropertyValue.return_value = 0
     page.group.return_value.getCount.return_value = 2
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge = bridge_cls.return_value
         bridge.get_pages.return_value = pages
         bridge.get_active_page.return_value = page
@@ -292,10 +272,7 @@ def test_shape_group_uses_service_manager_not_document_factory() -> None:
     assert result["status"] == "ok", result
     assert result["index"] == 0
     doc.createInstance.assert_not_called()
-    uno_ctx.ServiceManager.createInstanceWithContext.assert_called_once_with(
-        "com.sun.star.drawing.ShapeCollection",
-        uno_ctx,
-    )
+    uno_ctx.ServiceManager.createInstanceWithContext.assert_called_once_with("com.sun.star.drawing.ShapeCollection", uno_ctx)
     assert [c.args[0] for c in collection.add.call_args_list] == shapes
     page.group.assert_called_once_with(collection)
 
@@ -337,13 +314,7 @@ def test_shape_upsert_line_allows_zero_width_or_height():
 
     from plugin.draw.shapes import DrawError
 
-    for shape_type, width, height in (
-        ("LineShape", 0, 0),
-        ("RectangleShape", 4000, 0),
-        ("RectangleShape", 0, 2500),
-        ("RectangleShape", -100, 200),
-        ("com.sun.star.drawing.ConnectorShape", 0, 100),
-    ):
+    for shape_type, width, height in (("LineShape", 0, 0), ("RectangleShape", 4000, 0), ("RectangleShape", 0, 2500), ("RectangleShape", -100, 200), ("com.sun.star.drawing.ConnectorShape", 0, 100)):
         try:
             _make(shape_type, width, height)
         except DrawError as exc:
@@ -426,20 +397,8 @@ def test_shape_upsert_execute_line_zero_height():
 @pytest.mark.parametrize(
     ("tool_cls", "kwargs", "is_disposed", "page_idx"),
     [
-        pytest.param(
-            UpsertShape,
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "page": 0},
-            True,
-            0,
-            id="upsert-disposed",
-        ),
-        pytest.param(
-            UpsertShape,
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "page": 3},
-            False,
-            3,
-            id="upsert-bad-page",
-        ),
+        pytest.param(UpsertShape, {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "page": 0}, True, 0, id="upsert-disposed"),
+        pytest.param(UpsertShape, {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "page": 3}, False, 3, id="upsert-bad-page"),
         pytest.param(GetDrawSummary, {"page": 0}, True, 0, id="summary-disposed"),
         pytest.param(AlignShapes, {"indices": [0, 1], "alignment": "left", "page": 0}, True, 0, id="align-disposed"),
         pytest.param(AlignShapes, {"indices": [0, 1], "alignment": "left", "page": 9}, False, 9, id="align-bad-page"),
@@ -466,78 +425,18 @@ def test_shape_tools_propagate_resolve_page_errors(tool_cls, kwargs, is_disposed
         pytest.param({"action": "edit"}, False, ("index", "name"), id="edit-missing-target"),
         pytest.param({"action": "edit", "name": "fld_product"}, True, (), id="edit-by-name"),
         pytest.param({"action": "edit", "index": 0}, True, (), id="edit-by-index"),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": "10", "y": 0, "width": 10, "height": 10},
-            False,
-            ("x",),
-            id="create-bad-x",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": "5"},
-            False,
-            ("rotation_angle",),
-            id="create-bad-rotation",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "fill_style": "plaid"},
-            False,
-            ("fill_style",),
-            id="create-bad-fill-style",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "fill_style": "solid", "rotation_angle": 5},
-            True,
-            (),
-            id="create-valid",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_origin": "top_left"},
-            False,
-            ("rotation_angle",),
-            id="rotation-origin-without-angle",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": None, "rotation_origin": "top_left"},
-            False,
-            ("rotation_angle",),
-            id="rotation-origin-with-null-angle",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": "corner"},
-            False,
-            ("rotation_origin",),
-            id="rotation-origin-bad-str",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [1, 2, 3]},
-            False,
-            ("rotation_origin",),
-            id="rotation-origin-bad-len",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [True, 1]},
-            False,
-            ("rotation_origin",),
-            id="rotation-origin-bool",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "right-triangle", "x": 0, "y": 0, "width": 10, "height": 10, "flip_h": True, "rotation_angle": 45, "rotation_origin": "top_left"},
-            False,
-            ("rotation_origin", "flip_h"),
-            id="rotation-origin-with-flip",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": "top_left"},
-            True,
-            (),
-            id="rotation-origin-top-left",
-        ),
-        pytest.param(
-            {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [100.5, 200]},
-            True,
-            (),
-            id="rotation-origin-point",
-        ),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": "10", "y": 0, "width": 10, "height": 10}, False, ("x",), id="create-bad-x"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": "5"}, False, ("rotation_angle",), id="create-bad-rotation"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "fill_style": "plaid"}, False, ("fill_style",), id="create-bad-fill-style"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "fill_style": "solid", "rotation_angle": 5}, True, (), id="create-valid"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_origin": "top_left"}, False, ("rotation_angle",), id="rotation-origin-without-angle"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": None, "rotation_origin": "top_left"}, False, ("rotation_angle",), id="rotation-origin-with-null-angle"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": "corner"}, False, ("rotation_origin",), id="rotation-origin-bad-str"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [1, 2, 3]}, False, ("rotation_origin",), id="rotation-origin-bad-len"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [True, 1]}, False, ("rotation_origin",), id="rotation-origin-bool"),
+        pytest.param({"action": "create", "shape_type": "right-triangle", "x": 0, "y": 0, "width": 10, "height": 10, "flip_h": True, "rotation_angle": 45, "rotation_origin": "top_left"}, False, ("rotation_origin", "flip_h"), id="rotation-origin-with-flip"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": "top_left"}, True, (), id="rotation-origin-top-left"),
+        pytest.param({"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "rotation_angle": 45, "rotation_origin": [100.5, 200]}, True, (), id="rotation-origin-point"),
     ],
 )
 def test_shape_upsert_validate(kwargs, expected_ok, err_substrings):
@@ -590,9 +489,7 @@ def test_shape_group_failure_propagates():
     pages = MagicMock()
     pages.getByIndex.return_value = page
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge = bridge_cls.return_value
         bridge.get_pages.return_value = pages
         bridge.resolve_page.return_value = (page, 0)
@@ -691,14 +588,7 @@ def test_shape_upsert_create_assigns_unused_name():
     assert created.Name == "Shape2"
 
 
-@pytest.mark.parametrize(
-    ("existing_names", "expected_name"),
-    [
-        (["Shape2", "Shape3"], "Shape4"),
-        (["Title", "Shape1a", "Shape\u00b2", "Shape2"], "Shape3"),
-        (["Title"], "Shape1"),
-    ],
-)
+@pytest.mark.parametrize(("existing_names", "expected_name"), [(["Shape2", "Shape3"], "Shape4"), (["Title", "Shape1a", "Shape\u00b2", "Shape2"], "Shape3"), (["Title"], "Shape1")])
 def test_shape_upsert_create_uses_max_plus_one_not_deleted_gap(existing_names, expected_name):
     ctx, _doc, page, _shapes, created = _make_name_test_env(existing_names, created_name="")
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
@@ -720,12 +610,7 @@ def test_shape_upsert_create_keeps_existing_name():
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "expect_status"),
-    [
-        ({"action": "create", "shape_type": "rectangle", "x": 100, "y": 100, "width": 200, "height": 200, "name": "Box"}, "error"),
-        ({"action": "edit", "index": 0, "x": 999, "name": "Box"}, "error"),
-        ({"action": "edit", "index": 0, "name": "First"}, "ok"),
-    ],
+    ("kwargs", "expect_status"), [({"action": "create", "shape_type": "rectangle", "x": 100, "y": 100, "width": 200, "height": 200, "name": "Box"}, "error"), ({"action": "edit", "index": 0, "x": 999, "name": "Box"}, "error"), ({"action": "edit", "index": 0, "name": "First"}, "ok")]
 )
 def test_shape_upsert_rejects_taken_name(kwargs, expect_status):
     ctx, doc, page, page_shapes, _created = _make_name_test_env(["First", "Box"])
@@ -757,16 +642,7 @@ def test_shape_upsert_create_strips_explicit_name():
     ctx, _doc, page, _shapes, created = _make_name_test_env([], created_name="")
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="rectangle",
-            x=100,
-            y=100,
-            width=200,
-            height=200,
-            name=" Box",
-        )
+        out = UpsertShape().execute(ctx, action="create", shape_type="rectangle", x=100, y=100, width=200, height=200, name=" Box")
     assert out["status"] == "ok"
     assert out["name"] == "Box"
     assert created.Name == "Box"
@@ -791,9 +667,7 @@ def test_shape_group_name_failure_adds_warning():
             return 2
 
     page.group.return_value = _ReadOnlyNameGroup()
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GroupShapes().execute(ctx, indices=["Left", "Right"])
     assert out["status"] == "ok"
@@ -845,6 +719,7 @@ def test_shape_upsert_within_page_has_no_warning():
 
 def test_outside_page_zero_width_or_height():
     from plugin.draw.shapes import _outside_page
+
     page = MagicMock(Width=0, Height=1000)
     shape = MagicMock()
     shape.getPosition.return_value = MagicMock(X=10, Y=10)
@@ -889,8 +764,7 @@ def test_upsert_shape_invalid_fill_color_adds_warning():
     shape.getSize.return_value = MagicMock(Width=100, Height=100)
     shape.getPropertyValue.return_value = [SimpleNamespace(Name="ViewBox", Value=object())]
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, \
-         patch("plugin.draw.shapes.create_shape", return_value=shape):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.create_shape", return_value=shape):
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = UpsertShape().execute(ctx, action="create", shape_type="rectangle", x=100, y=100, width=100, height=100, fill_color="not_a_color")
@@ -901,6 +775,7 @@ def test_upsert_shape_invalid_fill_color_adds_warning():
 
 def test_create_diagram_node_id_uniqueness():
     from plugin.draw.shapes import CreateDiagram
+
     tool = CreateDiagram()
     ctx = MagicMock()
     # 1 and "1" collide
@@ -910,6 +785,7 @@ def test_create_diagram_node_id_uniqueness():
 
 def test_create_diagram_returns_layout_str():
     from plugin.draw.shapes import CreateDiagram
+
     tool = CreateDiagram()
     ctx = MagicMock()
     ctx.doc.supportsService.return_value = False
@@ -921,8 +797,7 @@ def test_create_diagram_returns_layout_str():
     shape.getSize.return_value = MagicMock(Width=100, Height=100)
     shape.getPropertyValue.return_value = [SimpleNamespace(Name="ViewBox", Value=object())]
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, \
-         patch("plugin.draw.shapes.create_shape", return_value=shape):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.create_shape", return_value=shape):
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = tool.execute(ctx, nodes=[{"id": "a", "text": "A"}], layout="horizontal_flow")
@@ -1309,12 +1184,7 @@ def test_shape_connect_group_align_distribute_by_name():
         page_shapes.append(conn_shape)
         return conn_shape
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.create_shape",
-        side_effect=_create_shape,
-    ), patch("plugin.draw.shapes._apply_shape_properties", return_value=[]), patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.create_shape", side_effect=_create_shape), patch("plugin.draw.shapes._apply_shape_properties", return_value=[]), patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         conn = ConnectShapes().execute(ctx, start="Left", end="Right")
         assert conn["status"] == "ok"
@@ -1382,9 +1252,7 @@ def test_shape_group_rejects_duplicate_indices(refs: list[int | str]) -> None:
     ctx = MagicMock()
     ctx.doc = MagicMock()
     ctx.ctx = MagicMock()
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GroupShapes().execute(ctx, indices=refs)
     assert out["status"] == "error"
@@ -1406,9 +1274,7 @@ def test_shape_align_rejects_duplicate_indices() -> None:
 def test_shape_group_null_group_returns_error() -> None:
     ctx, _doc, page, _shapes, _created = _make_name_test_env(["Left", "Right"])
     page.group.return_value = None
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GroupShapes().execute(ctx, indices=["Left", "Right"])
     assert out["status"] == "error"
@@ -1424,10 +1290,7 @@ def test_apply_shape_properties_sets_fill_and_line_style_via_uno_enum() -> None:
     shape.getPropertyValue.side_effect = lambda name: uno.Enum("com.sun.star.drawing.LineStyle", "NONE") if name == "LineStyle" else MagicMock()
     shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
 
-    failed = _apply_shape_properties(
-        shape,
-        {"fill_style": "solid", "line_color": "#0000FF", "line_width": 50},
-    )
+    failed = _apply_shape_properties(shape, {"fill_style": "solid", "line_color": "#0000FF", "line_width": 50})
     assert failed == []
     shape.setPropertyValue.assert_any_call("FillStyle", uno.Enum("com.sun.star.drawing.FillStyle", "SOLID"))
     shape.setPropertyValue.assert_any_call("LineStyle", uno.Enum("com.sun.star.drawing.LineStyle", "SOLID"))
@@ -1465,29 +1328,13 @@ def test_shape_upsert_negative_size_create_and_edit() -> None:
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         # Create rectangle with negative width and height: normalized to top-left + abs size.
-        res_rect = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="rectangle",
-            x=5000,
-            y=3000,
-            width=-2000,
-            height=-1000,
-        )
+        res_rect = UpsertShape().execute(ctx, action="create", shape_type="rectangle", x=5000, y=3000, width=-2000, height=-1000)
         assert res_rect["status"] == "ok"
         assert (rect.setPosition.call_args[0][0].X, rect.setPosition.call_args[0][0].Y) == (3000, 2000)
         assert (rect.setSize.call_args[0][0].Width, rect.setSize.call_args[0][0].Height) == (2000, 1000)
 
         # Create line with negative width: keeps start x=5000 and signed width=-2890 for direction.
-        res_line = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="line",
-            x=5000,
-            y=3000,
-            width=-2890,
-            height=0,
-        )
+        res_line = UpsertShape().execute(ctx, action="create", shape_type="line", x=5000, y=3000, width=-2890, height=0)
         assert res_line["status"] == "ok"
         assert (line.setPosition.call_args[0][0].X, line.setPosition.call_args[0][0].Y) == (5000, 3000)
         assert (line.setSize.call_args[0][0].Width, line.setSize.call_args[0][0].Height) == (-2890, 0)
@@ -1504,31 +1351,10 @@ def test_shape_upsert_negative_size_create_and_edit() -> None:
 
 
 def test_shape_upsert_arrowheads_create_and_edit() -> None:
-    ok, _err = UpsertShape().validate(
-        {
-            "action": "create",
-            "shape_type": "line",
-            "x": 100,
-            "y": 100,
-            "width": 2000,
-            "height": 0,
-            "line_end": "arrow",
-            "line_start": "none",
-        }
-    )
+    ok, _err = UpsertShape().validate({"action": "create", "shape_type": "line", "x": 100, "y": 100, "width": 2000, "height": 0, "line_end": "arrow", "line_start": "none"})
     assert ok is True
 
-    bad_ok, bad_err = UpsertShape().validate(
-        {
-            "action": "create",
-            "shape_type": "line",
-            "x": 100,
-            "y": 100,
-            "width": 2000,
-            "height": 0,
-            "line_end": "invalid_marker",
-        }
-    )
+    bad_ok, bad_err = UpsertShape().validate({"action": "create", "shape_type": "line", "x": 100, "y": 100, "width": 2000, "height": 0, "line_end": "invalid_marker"})
     assert bad_ok is False
     assert bad_err is not None and "line_end" in bad_err
 
@@ -1550,17 +1376,7 @@ def test_shape_upsert_arrowheads_create_and_edit() -> None:
 
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        created = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="line",
-            x=100,
-            y=100,
-            width=2000,
-            height=0,
-            line_end="arrow",
-            line_start="none",
-        )
+        created = UpsertShape().execute(ctx, action="create", shape_type="line", x=100, y=100, width=2000, height=0, line_end="arrow", line_start="none")
         assert created["status"] == "ok"
         set_calls = [(c.args[0], c.args[1]) for c in line.setPropertyValue.call_args_list]
         assert ("LineStartName", "") in set_calls
@@ -1573,13 +1389,7 @@ def test_shape_upsert_arrowheads_create_and_edit() -> None:
         line.setPropertyValue.reset_mock()
         line.getPropertyValue.return_value = 200
 
-        edited = UpsertShape().execute(
-            ctx,
-            action="edit",
-            index=0,
-            line_end="none",
-            line_start="arrow",
-        )
+        edited = UpsertShape().execute(ctx, action="edit", index=0, line_end="none", line_start="arrow")
         assert edited["status"] == "ok"
         edit_calls = [(c.args[0], c.args[1]) for c in line.setPropertyValue.call_args_list]
         assert ("LineStartName", "Arrow") in edit_calls
@@ -1601,12 +1411,7 @@ def test_shape_connect_prepare_keeps_arrowhead_params():
     from types import SimpleNamespace
     from plugin.framework.tool import prepare_tool_call
 
-    prep = prepare_tool_call(
-        ConnectShapes(),
-        SimpleNamespace(doc_type="draw"),
-        "shape_connect",
-        {"start": 0, "end": 1, "line_end": "arrow"},
-    )
+    prep = prepare_tool_call(ConnectShapes(), SimpleNamespace(doc_type="draw"), "shape_connect", {"start": 0, "end": 1, "line_end": "arrow"})
     assert prep.error is None
     assert prep.kwargs["line_end"] == "arrow"
     assert not prep.ignored
@@ -1644,9 +1449,7 @@ def test_shape_group_rejects_frame_shape_member():
     ctx.active_page_index = 0
     ctx.ctx.ServiceManager.createInstanceWithContext.return_value = MagicMock()
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GroupShapes().execute(ctx, indices=[0, 1])
 
@@ -1674,9 +1477,7 @@ def test_shape_group_partial_count_adds_warning():
     ctx.active_page_index = 0
     ctx.ctx.ServiceManager.createInstanceWithContext.return_value = MagicMock()
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.uno_same", side_effect=lambda a, b: a is b):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GroupShapes().execute(ctx, indices=[0, 1])
 
@@ -1700,9 +1501,7 @@ def test_shape_upsert_edit_refuses_x_on_as_character_page_shape():
     ctx = MagicMock()
     ctx.active_page_index = 0
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.shape_is_as_character", return_value=True
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.shape_is_as_character", return_value=True):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = UpsertShape().execute(ctx, action="edit", index=0, x=3000, text="nope")
 
@@ -1744,18 +1543,9 @@ def test_shape_upsert_edit_refuses_non_center_rotation_origin_on_as_character_pa
     ctx = MagicMock()
     ctx.active_page_index = 0
 
-    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.shapes.shape_is_as_character", return_value=True
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.shape_is_as_character", return_value=True):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = UpsertShape().execute(
-            ctx,
-            action="edit",
-            index=0,
-            points=[[0, 0], [100, 0], [100, 100]],
-            rotation_angle=45,
-            rotation_origin="top_left",
-        )
+        out = UpsertShape().execute(ctx, action="edit", index=0, points=[[0, 0], [100, 0], [100, 100]], rotation_angle=45, rotation_origin="top_left")
 
         assert out["status"] == "error"
         assert out["code"] == "INVALID_PARAM"
@@ -1773,9 +1563,7 @@ def test_shape_upsert_edit_refuses_non_center_rotation_origin_when_unflipping():
     shape.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
     shape.getPosition.return_value = SimpleNamespace(X=100, Y=200)
     shape.getSize.return_value = SimpleNamespace(Width=500, Height=600)
-    shape.getPropertyValue.side_effect = lambda k: (
-        [SimpleNamespace(Name="MirroredX", Value=True)] if k == "CustomShapeGeometry" else (0 if k == "RotateAngle" else None)
-    )
+    shape.getPropertyValue.side_effect = lambda k: ([SimpleNamespace(Name="MirroredX", Value=True)] if k == "CustomShapeGeometry" else (0 if k == "RotateAngle" else None))
     page = MagicMock()
     page.getCount.return_value = 1
     page.getByIndex.return_value = shape
@@ -1784,14 +1572,7 @@ def test_shape_upsert_edit_refuses_non_center_rotation_origin_when_unflipping():
 
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        out = UpsertShape().execute(
-            ctx,
-            action="edit",
-            index=0,
-            flip_h=False,
-            rotation_angle=30,
-            rotation_origin="top_left",
-        )
+        out = UpsertShape().execute(ctx, action="edit", index=0, flip_h=False, rotation_angle=30, rotation_origin="top_left")
 
         assert out["status"] == "error"
         assert out["code"] == "INVALID_PARAM"
@@ -1829,11 +1610,7 @@ def test_shape_align_and_distribute_refuse_inline_page_shapes():
     ctx = MagicMock()
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes.shape_is_as_character", side_effect=lambda s: s is shapes[1]),
-        patch("plugin.draw.shapes._outside_page", return_value=False),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.shape_is_as_character", side_effect=lambda s: s is shapes[1]), patch("plugin.draw.shapes._outside_page", return_value=False):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
 
         for alignment in ("left", "center_horizontal", "right"):
@@ -1888,12 +1665,7 @@ def test_delete_shape_grouped_text_boxes_failed_rollback_reports_rollback_failed
 
     parent.remove.side_effect = _remove
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, parent, None)),
-        patch("plugin.draw.shapes.shape_text_boxes", return_value=[("0.0", shape, frame)]),
-        patch("plugin.draw.shapes.is_group", return_value=True),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, parent, None)), patch("plugin.draw.shapes.shape_text_boxes", return_value=[("0.0", shape, frame)]), patch("plugin.draw.shapes.is_group", return_value=True):
         bridge_cls.return_value.resolve_page.return_value = (MagicMock(), 0)
         res = DeleteShape().execute(ctx, index=0)
 
@@ -1947,17 +1719,7 @@ def test_page_get_info_empty_printable_returns_invalid_param():
     ctx.doc.supportsService.return_value = False
     ctx.active_page_index = 0
     page = MagicMock()
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch(
-            "plugin.draw.shapes.page_box",
-            return_value={
-                "landscape": False,
-                "paper": {"width": 10000, "height": 10000},
-                "margins": {"left": 6000, "right": 6000, "top": 2000, "bottom": 2000},
-            },
-        ),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.page_box", return_value={"landscape": False, "paper": {"width": 10000, "height": 10000}, "margins": {"left": 6000, "right": 6000, "top": 2000, "bottom": 2000}}):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         res = PageGetInfo().execute(ctx, fit_width=16, fit_height=9)
     assert res["status"] == "error"
@@ -1977,22 +1739,10 @@ def test_upsert_many_error_clauses_match_created_and_edited():
         patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
         patch("plugin.draw.shapes.WriterCompoundUndo"),
         patch("plugin.draw.shapes.remove_shapes"),
-        patch(
-            "plugin.draw.shapes._execute_upsert_shape",
-            side_effect=[
-                {"status": "ok", "action": "create", "index": 0, "name": "S1"},
-                make_tool_error("bad", code="INVALID_PARAM"),
-            ],
-        ),
+        patch("plugin.draw.shapes._execute_upsert_shape", side_effect=[{"status": "ok", "action": "create", "index": 0, "name": "S1"}, make_tool_error("bad", code="INVALID_PARAM")]),
     ):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        res_create_fail = UpsertShapesMany().execute(
-            ctx,
-            shapes=[
-                {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100},
-                {"action": "create", "shape_type": "octogon", "x": 0, "y": 0, "width": 100, "height": 100},
-            ],
-        )
+        res_create_fail = UpsertShapesMany().execute(ctx, shapes=[{"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100}, {"action": "create", "shape_type": "octogon", "x": 0, "y": 0, "width": 100, "height": 100}])
     assert "shapes created in this batch were removed" in res_create_fail["message"]
     assert "earlier edits remain" not in res_create_fail["message"]
 
@@ -2000,22 +1750,10 @@ def test_upsert_many_error_clauses_match_created_and_edited():
         patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
         patch("plugin.draw.shapes.WriterCompoundUndo"),
         patch("plugin.draw.shapes.remove_shapes"),
-        patch(
-            "plugin.draw.shapes._execute_upsert_shape",
-            side_effect=[
-                {"status": "ok", "action": "edit", "index": 0, "name": "S1"},
-                make_tool_error("bad", code="INVALID_PARAM"),
-            ],
-        ),
+        patch("plugin.draw.shapes._execute_upsert_shape", side_effect=[{"status": "ok", "action": "edit", "index": 0, "name": "S1"}, make_tool_error("bad", code="INVALID_PARAM")]),
     ):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        res_edit_fail = UpsertShapesMany().execute(
-            ctx,
-            shapes=[
-                {"action": "edit", "index": 0, "text": "ok"},
-                {"action": "edit", "index": 1, "text": "fail"},
-            ],
-        )
+        res_edit_fail = UpsertShapesMany().execute(ctx, shapes=[{"action": "edit", "index": 0, "text": "ok"}, {"action": "edit", "index": 1, "text": "fail"}])
     assert "earlier edits remain" in res_edit_fail["message"]
     assert "shapes created in this batch were removed" not in res_edit_fail["message"]
     assert "bad" in res_edit_fail["message"]
@@ -2048,10 +1786,7 @@ def test_upsert_many_item_schema_matches_upsert_minus_page():
     assert "page" not in items_schema["properties"]
     assert set(items_schema["properties"]) == set(src_props) - {"page"}
     assert all("description" not in prop for prop in items_schema["properties"].values())
-    assert all(
-        items_schema["properties"][k] == {pk: pv for pk, pv in src_props[k].items() if pk != "description"}
-        for k in items_schema["properties"]
-    )
+    assert all(items_schema["properties"][k] == {pk: pv for pk, pv in src_props[k].items() if pk != "description"} for k in items_schema["properties"])
     assert all("description" in prop for prop in src_props.values())
     assert items_schema["type"] == "object"
     assert items_schema["required"] == ["action"]
@@ -2063,24 +1798,7 @@ def test_upsert_many_item_schema_matches_upsert_minus_page():
 def test_upsert_many_prepare_tool_call_coerces_items_and_drops_optional_nulls():
     tool = UpsertShapesMany()
     ctx = SimpleNamespace(doc_type="draw", caller="chat")
-    prepared = prepare_tool_call(
-        tool,
-        ctx,
-        "shape_upsert_many",
-        {
-            "shapes": [
-                {
-                    "action": "create",
-                    "shape_type": "rectangle",
-                    "x": "100",
-                    "y": 0,
-                    "width": 10,
-                    "height": 10,
-                    "text": None,
-                }
-            ]
-        },
-    )
+    prepared = prepare_tool_call(tool, ctx, "shape_upsert_many", {"shapes": [{"action": "create", "shape_type": "rectangle", "x": "100", "y": 0, "width": 10, "height": 10, "text": None}]})
     assert prepared.error is None
     item = prepared.kwargs["shapes"][0]
     assert item["x"] == 100
@@ -2111,23 +1829,8 @@ def test_apply_shape_properties_line_style_gradient_transparency_and_flip():
             self.props[name] = value
 
     shape = _FakeShape()
-    with (
-        patch("uno.Enum", side_effect=lambda _name, member: SimpleNamespace(value=member)),
-        patch("uno.createUnoStruct", side_effect=lambda _name, **kw: SimpleNamespace(**kw)),
-    ):
-        failed = _apply_shape_properties(
-            shape,
-            {
-                "line_color": "red",
-                "line_width": 100,
-                "line_style": "none",
-                "gradient": ["red", "green", "blue"],
-                "gradient_angle": 90,
-                "transparency": 40,
-                "line_transparency": 70,
-                "flip_h": True,
-            },
-        )
+    with patch("uno.Enum", side_effect=lambda _name, member: SimpleNamespace(value=member)), patch("uno.createUnoStruct", side_effect=lambda _name, **kw: SimpleNamespace(**kw)):
+        failed = _apply_shape_properties(shape, {"line_color": "red", "line_width": 100, "line_style": "none", "gradient": ["red", "green", "blue"], "gradient_angle": 90, "transparency": 40, "line_transparency": 70, "flip_h": True})
     assert "flip_h" in failed
     assert shape.props["LineStyle"].value == "NONE"
     assert shape.props["LineWidth"] == 100
@@ -2152,11 +1855,7 @@ def test_write_points_draw_writes_points_without_shift():
         assert prop == "PolyPolygon"
         written.append([(pt.X, pt.Y) for pt in val[0]])
 
-    with (
-        patch("plugin.draw.shapes.uno.invoke", side_effect=_fake_invoke),
-        patch("plugin.draw.shapes.uno_any", side_effect=lambda _t, v: v),
-        patch("plugin.draw.shapes.Point", side_effect=lambda x, y: SimpleNamespace(X=x, Y=y)),
-    ):
+    with patch("plugin.draw.shapes.uno.invoke", side_effect=_fake_invoke), patch("plugin.draw.shapes.uno_any", side_effect=lambda _t, v: v), patch("plugin.draw.shapes.Point", side_effect=lambda x, y: SimpleNamespace(X=x, Y=y)):
         _write_points(draw_shape, [[1000, 2500], [5000, 2500], [3000, 5000]], doc=draw_doc)
 
     draw_shape.setPosition.assert_not_called()
@@ -2166,12 +1865,7 @@ def test_write_points_draw_writes_points_without_shift():
 def test_get_summary_match_fields_and_shape_count():
     from plugin.draw.shapes import ShapeCount
 
-    def _make_shape(
-        name: str,
-        x: int = 10,
-        shape_type: str = "com.sun.star.drawing.RectangleShape",
-        text: str = "",
-    ):
+    def _make_shape(name: str, x: int = 10, shape_type: str = "com.sun.star.drawing.RectangleShape", text: str = ""):
         s = MagicMock()
         s.Name = name
         s.getShapeType.return_value = shape_type
@@ -2326,11 +2020,7 @@ def _make_upsert_many_mock_doc(*, writer: bool, events: list[str], page_count_si
         s.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: (
-            (SimpleNamespace(Name="ViewBox", Value=object()),)
-            if prop == "CustomShapeGeometry"
-            else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
-        )
+        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
         return s
 
     doc.createInstance.side_effect = _make_shape
@@ -2347,19 +2037,10 @@ def test_upsert_many_writer_page_count_disposal_propagates():
         raise DisposedException("gone")
 
     ctx, page, _ctrl = _make_upsert_many_mock_doc(writer=True, events=events, page_count_side_effect=_raise_disposed)
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes.WriterCompoundUndo"),
-        patch("plugin.draw.shapes._try_writer_invalidate_and_pump"),
-        patch("plugin.draw.shapes.flag_untracked"),
-        patch("plugin.draw.shapes.page_size", return_value=None),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.WriterCompoundUndo"), patch("plugin.draw.shapes._try_writer_invalidate_and_pump"), patch("plugin.draw.shapes.flag_untracked"), patch("plugin.draw.shapes.page_size", return_value=None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with pytest.raises(DocumentDisposedError) as exc_info:
-            UpsertShapesMany().execute(
-                ctx,
-                shapes=[{"action": "create", "shape_type": "rectangle", "name": "s1", "x": 100, "y": 100, "width": 200, "height": 200}],
-            )
+            UpsertShapesMany().execute(ctx, shapes=[{"action": "create", "shape_type": "rectangle", "name": "s1", "x": 100, "y": 100, "width": 200, "height": 200}])
     assert isinstance(exc_info.value.__cause__, DisposedException)
 
 
@@ -2374,10 +2055,7 @@ def test_upsert_many_non_writer_does_not_read_page_count():
         patch("plugin.draw.shapes.page_size", return_value=None),
     ):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        res = UpsertShapesMany().execute(
-            ctx,
-            shapes=[{"action": "create", "shape_type": "rectangle", "name": "s1", "x": 100, "y": 100, "width": 200, "height": 200}],
-        )
+        res = UpsertShapesMany().execute(ctx, shapes=[{"action": "create", "shape_type": "rectangle", "name": "s1", "x": 100, "y": 100, "width": 200, "height": 200}])
 
     assert res["status"] == "ok", res
     assert events == ["lock", "unlock"]
@@ -2417,9 +2095,7 @@ def test_resolve_top_level_name_refs_rewrites_unique_names_and_preserves_other_r
     page.getCount.side_effect = lambda: len(page_shapes)
     page.getByIndex.side_effect = lambda i: page_shapes[i]
 
-    rewritten = _resolve_top_level_name_refs(
-        page, ["Alpha", " Beta ", 0, "0", "2.0", "Dup", "Shared", "InnerOnly", "Missing", ""]
-    )
+    rewritten = _resolve_top_level_name_refs(page, ["Alpha", " Beta ", 0, "0", "2.0", "Dup", "Shared", "InnerOnly", "Missing", ""])
     assert rewritten == [1, 5, 0, "0", "2.0", "Dup", "Shared", "InnerOnly", "Missing", ""]
 
     ctx = MagicMock()
@@ -2427,12 +2103,7 @@ def test_resolve_top_level_name_refs_rewrites_unique_names_and_preserves_other_r
     ctx.doc.supportsService.return_value = False
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes.UndoStepOrRollback"),
-        patch("plugin.draw.shapes.flag_untracked"),
-        patch("plugin.draw.shapes.page_size", return_value=None),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.UndoStepOrRollback"), patch("plugin.draw.shapes.flag_untracked"), patch("plugin.draw.shapes.page_size", return_value=None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
 
         # Duplicate (top-level or top-level + nested) and missing Names still surface _lookup_ref's errors.
@@ -2491,11 +2162,7 @@ def test_single_create_skips_extra_walks_and_zero_rotation():
         s.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: (
-            (SimpleNamespace(Name="ViewBox", Value=object()),)
-            if prop == "CustomShapeGeometry"
-            else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
-        )
+        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
         created_mocks.append(s)
         return s
 
@@ -2504,25 +2171,11 @@ def test_single_create_skips_extra_walks_and_zero_rotation():
     ctx.doc = doc
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes._try_writer_invalidate_and_pump"),
-        patch("plugin.draw.shapes.flag_untracked"),
-        patch("plugin.draw.shapes.page_size", return_value=None),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes._try_writer_invalidate_and_pump"), patch("plugin.draw.shapes.flag_untracked"), patch("plugin.draw.shapes.page_size", return_value=None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
 
         # Unnamed Writer create with rotation_angle=0: one post-add getCount, no page walk, no RotateAngle write.
-        res = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="rectangle",
-            x=100,
-            y=100,
-            width=200,
-            height=200,
-            rotation_angle=0,
-        )
+        res = UpsertShape().execute(ctx, action="create", shape_type="rectangle", x=100, y=100, width=200, height=200, rotation_angle=0)
         assert res["status"] == "ok", res
         assert res["index"] == 1
         assert res["shape_count_after"] == 2
@@ -2532,32 +2185,13 @@ def test_single_create_skips_extra_walks_and_zero_rotation():
         assert all(call.args[0] != "RotateAngle" for call in created_mocks[-1].setPropertyValue.call_args_list)
 
         # Explicit duplicate name still walks and rejects before adding.
-        dup = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="rectangle",
-            name="Existing",
-            x=100,
-            y=100,
-            width=200,
-            height=200,
-        )
+        dup = UpsertShape().execute(ctx, action="create", shape_type="rectangle", name="Existing", x=100, y=100, width=200, height=200)
         assert dup["status"] == "error" and dup["code"] == "INVALID_PARAM"
         assert len(shapes_on_page) == 2
 
         # Explicit unique name succeeds and only reads getCount once after add (plus once inside page_shape_names).
         page.getCount.reset_mock()
-        named = UpsertShape().execute(
-            ctx,
-            action="create",
-            shape_type="rectangle",
-            name="UniqueBox",
-            x=100,
-            y=100,
-            width=200,
-            height=200,
-            rotation_angle=30,
-        )
+        named = UpsertShape().execute(ctx, action="create", shape_type="rectangle", name="UniqueBox", x=100, y=100, width=200, height=200, rotation_angle=30)
         assert named["status"] == "ok", named
         assert named["index"] == 2
         assert named["shape_count_after"] == 3
@@ -2595,11 +2229,7 @@ def test_upsert_many_unnamed_draw_reuses_name_cache_without_per_item_walks():
         s.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: (
-            (SimpleNamespace(Name="ViewBox", Value=object()),)
-            if prop == "CustomShapeGeometry"
-            else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
-        )
+        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
         return s
 
     doc.createInstance.side_effect = _make_shape
@@ -2607,13 +2237,7 @@ def test_upsert_many_unnamed_draw_reuses_name_cache_without_per_item_walks():
     ctx.doc = doc
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes.WriterCompoundUndo"),
-        patch("plugin.draw.shapes.flag_untracked"),
-        patch("plugin.draw.shapes.page_size", return_value=None),
-        patch("plugin.draw.tree.page_shape_names", wraps=real_page_shape_names) as tree_names,
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.WriterCompoundUndo"), patch("plugin.draw.shapes.flag_untracked"), patch("plugin.draw.shapes.page_size", return_value=None), patch("plugin.draw.tree.page_shape_names", wraps=real_page_shape_names) as tree_names:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         res = UpsertShapesMany().execute(
             ctx,
@@ -2652,23 +2276,11 @@ def test_upsert_many_exception_rollback_refetches_detached_proxy():
         patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
         patch("plugin.draw.shapes.WriterCompoundUndo"),
         patch("plugin.draw.shapes.find_shape_on_page", return_value=(0, fresh, page, None)) as find_mock,
-        patch(
-            "plugin.draw.shapes._execute_upsert_shape",
-            side_effect=[
-                {"status": "ok", "action": "create", "index": 0, "name": "S1"},
-                RuntimeError("boom"),
-            ],
-        ),
+        patch("plugin.draw.shapes._execute_upsert_shape", side_effect=[{"status": "ok", "action": "create", "index": 0, "name": "S1"}, RuntimeError("boom")]),
     ):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with pytest.raises(RuntimeError, match="boom"):
-            UpsertShapesMany().execute(
-                ctx,
-                shapes=[
-                    {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100},
-                    {"action": "create", "shape_type": "rectangle", "x": 200, "y": 0, "width": 100, "height": 100},
-                ],
-            )
+            UpsertShapesMany().execute(ctx, shapes=[{"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100}, {"action": "create", "shape_type": "rectangle", "x": 200, "y": 0, "width": 100, "height": 100}])
 
     find_mock.assert_called_once_with(page, name="S1")
     page.remove.assert_called_once_with(fresh)
@@ -2685,39 +2297,20 @@ def test_delete_shape_and_delete_many_preserve_tool_execution_error_details():
     shape = MagicMock()
     err = ToolExecutionError("delete failed", code="ROLLBACK_FAILED", details={"cause": "x"})
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, page, None)),
-        patch("plugin.draw.shapes._remove_with_text_boxes", side_effect=err),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, page, None)), patch("plugin.draw.shapes._remove_with_text_boxes", side_effect=err):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         res_single = DeleteShape().execute(ctx, index=0)
 
-    assert res_single == {
-        "status": "error",
-        "code": "ROLLBACK_FAILED",
-        "message": "delete failed",
-        "details": {"cause": "x"},
-    }
+    assert res_single == {"status": "error", "code": "ROLLBACK_FAILED", "message": "delete failed", "details": {"cause": "x"}}
 
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, page, None)),
-        patch("plugin.draw.shapes.UndoStepOrRollback"),
-        patch("plugin.draw.shapes._remove_with_text_boxes", side_effect=err),
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes._lookup_ref", return_value=(0, shape, page, None)), patch("plugin.draw.shapes.UndoStepOrRollback"), patch("plugin.draw.shapes._remove_with_text_boxes", side_effect=err):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with pytest.raises(ToolExecutionError) as exc_info:
             DeleteShapesMany().execute(ctx, indices=[0])
         assert exc_info.value is err
         res_many = DeleteShapesMany().execute_safe(ctx, indices=[0])
 
-    assert res_many == {
-        "status": "error",
-        "code": "ROLLBACK_FAILED",
-        "message": "delete failed",
-        "details": {"cause": "x"},
-    }
+    assert res_many == {"status": "error", "code": "ROLLBACK_FAILED", "message": "delete failed", "details": {"cause": "x"}}
 
 
 def test_get_draw_summary_omits_text_when_get_string_fails():

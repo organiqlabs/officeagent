@@ -42,11 +42,7 @@ from plugin.version import EXTENSION_VERSION
 log = logging.getLogger("writeragent.http")
 
 # Guidance shown in the start-failure msgbox on port bind failure.
-PORT_IN_USE_GUIDANCE = N_(
-    "The port is in use by another process. Close whatever is holding it, "
-    "or set mcp.mcp_port in Settings (or writeragent.json) to a free port, then try again. "
-    "A local preview/viewer server may default to the same port."
-)
+PORT_IN_USE_GUIDANCE = N_("The port is in use by another process. Close whatever is holding it, or set mcp.mcp_port in Settings (or writeragent.json) to a free port, then try again. A local preview/viewer server may default to the same port.")
 
 
 def format_bind_failure(host: str, port: int | str, exc: BaseException) -> str:
@@ -61,6 +57,7 @@ def format_bind_failure(host: str, port: int | str, exc: BaseException) -> str:
     if is_port_in_use_error(exc):
         lines.append(_(PORT_IN_USE_GUIDANCE))
     return "\n".join(lines)
+
 
 _current_module: McpModule | None = None
 _srv_lock = threading.Lock()
@@ -263,14 +260,7 @@ class McpModule(ModuleBase):
                     log.debug("MCP start skipped: host/port not usable (%r, %r)", host, port)
                     return False
 
-                srv = _server.HttpServer(
-                    route_registry=self._registry,
-                    port=port,
-                    host=host,
-                    use_ssl=get_config("mcp.use_ssl") or False,
-                    ssl_cert=get_config("mcp.ssl_cert") or "",
-                    ssl_key=get_config("mcp.ssl_key") or "",
-                )
+                srv = _server.HttpServer(route_registry=self._registry, port=port, host=host, use_ssl=get_config("mcp.use_ssl") or False, ssl_cert=get_config("mcp.ssl_cert") or "", ssl_key=get_config("mcp.ssl_key") or "")
                 try:
                     srv.start()
                     started_status = srv.get_status()
@@ -527,24 +517,12 @@ class McpModule(ModuleBase):
     # ---- Built-in route handlers ----
 
     def _handle_health(self, body: Any, headers: Any, query: Any) -> tuple[int, dict[str, Any]]:
-        return (
-            200,
-            {
-                "status": "healthy",
-                "server": "OfficeAgent",
-                "version": EXTENSION_VERSION,
-                "tool_catalog_generation": mcp_session.tool_catalog_generation(),
-            },
-        )
+        return (200, {"status": "healthy", "server": "OfficeAgent", "version": EXTENSION_VERSION, "tool_catalog_generation": mcp_session.tool_catalog_generation()})
 
     def _handle_info(self, body: Any, headers: Any, query: Any) -> tuple[int, dict[str, Any]]:
         log.info("Request: GET / (info) from %s", headers.get("User-Agent"))
         routes = self._registry.list_routes()
         info = {"name": "OfficeAgent", "version": EXTENSION_VERSION, "description": "OfficeAgent HTTP server", "routes": ["%s %s" % (m, p) for m, p in sorted(routes)]}
         if self._mcp_routes_registered():
-            info["mcp_endpoint"] = mcp_endpoint_url(
-                client_connect_host(get_config("mcp.host")),
-                get_config("mcp.mcp_port"),
-                bool(get_config("mcp.use_ssl")),
-            )
+            info["mcp_endpoint"] = mcp_endpoint_url(client_connect_host(get_config("mcp.host")), get_config("mcp.mcp_port"), bool(get_config("mcp.use_ssl")))
         return (200, info)

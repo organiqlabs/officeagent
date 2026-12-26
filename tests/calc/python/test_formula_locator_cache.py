@@ -13,12 +13,7 @@ import pytest
 
 from plugin.calc.calc_utils import CELL_FLAG_FORMULA
 from plugin.calc.python.formula_edit import PyFormula
-from plugin.calc.python.formula_locator_cache import (
-    bind_formula_locate_memo,
-    is_matching_py_formula,
-    iter_range_formula_texts,
-    locate_formula_cell_in_doc,
-)
+from plugin.calc.python.formula_locator_cache import bind_formula_locate_memo, is_matching_py_formula, iter_range_formula_texts, locate_formula_cell_in_doc
 from plugin.framework.errors import DocumentDisposedError
 from plugin.tests.testing_utils import CalcDocStub, CalcSheetStub, DisposedException
 
@@ -37,21 +32,12 @@ def test_is_matching_py_formula_variants():
     assert matches('=PY("plt.plot([1, 2])")', "plt.plot([1, 2])")
     assert matches('=PYTHON("x = ""hello""")', 'x = "hello"')
     assert matches('=PYTHON("x = ""hello""", A1:B10)', 'x = "hello"')
-    assert matches(
-        '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("plt.figure(); plt.show()")',
-        "plt.figure(); plt.show()",
-    )
-    assert matches(
-        '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("import matplotlib.pyplot as plt\nplt.show()")',
-        "import matplotlib.pyplot as plt\nplt.show()",
-    )
-    assert matches(
-        '=ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("result = 1")',
-        "result = 1",
-    )
+    assert matches('=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("plt.figure(); plt.show()")', "plt.figure(); plt.show()")
+    assert matches('=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("import matplotlib.pyplot as plt\nplt.show()")', "import matplotlib.pyplot as plt\nplt.show()")
+    assert matches('=ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("result = 1")', "result = 1")
     assert matches('{=PY("result = 1")}', "result = 1")
-    assert not matches('=SUM(A1:A10)', "plt.plot()")
-    assert not matches('', "plt.plot()")
+    assert not matches("=SUM(A1:A10)", "plt.plot()")
+    assert not matches("", "plt.plot()")
     assert not matches('=PY("plt.plot([1, 2])")', "")
     # Shared 30-char prefix must not match a different script.
     code_a = "plt.figure(); plt.plot([1, 2, 3]); plt.title('Sales')"
@@ -133,9 +119,7 @@ def test_locate_formula_cell_in_doc_secondary_sheet_when_active_sheet_differs():
 
     code = "import matplotlib.pyplot as plt; plt.plot([1, 2, 3]); plt.plot([3, 2, 1])"
     # Formula is on viz sheet at B2 (col=1, row=1)
-    sheet_viz.getCellByPosition(1, 1).setFormula(
-        f'=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("{code}")'
-    )
+    sheet_viz.getCellByPosition(1, 1).setFormula(f'=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("{code}")')
 
     located = locate_formula_cell_in_doc(doc, code)
     assert located is not None
@@ -159,13 +143,7 @@ def test_untitled_docs_locate_independently():
     assert located2 is not None and located2[2] == (5, 5)
 
 
-@pytest.mark.parametrize(
-    ("positions", "url"),
-    [
-        pytest.param([(0, 0), (0, 5)], "file:///dup.ods", id="gapped"),
-        pytest.param([(0, 0), (0, 1), (0, 2)], "file:///filldown.ods", id="fill-down"),
-    ],
-)
+@pytest.mark.parametrize(("positions", "url"), [pytest.param([(0, 0), (0, 5)], "file:///dup.ods", id="gapped"), pytest.param([(0, 0), (0, 1), (0, 2)], "file:///filldown.ods", id="fill-down")])
 def test_locate_duplicate_py_formulas_is_ambiguous(positions, url):
     """Duplicate cells with the same code are not a unique origin (no calling cell on XAddIn)."""
     sheet = CalcSheetStub("Sheet1")
@@ -219,10 +197,7 @@ def test_locate_array_formula_returns_single_top_left_origin():
             return SimpleNamespace(StartColumn=0, StartRow=0, EndColumn=1, EndRow=1)
 
         def getFormulaArray(self):
-            return (
-                (formula, formula),
-                (formula, formula),
-            )
+            return ((formula, formula), (formula, formula))
 
     class _ArraySheet:
         def getName(self):
@@ -240,16 +215,10 @@ def test_locate_array_formula_returns_single_top_left_origin():
             return cell
 
         def queryContentCells(self, _flags):
-            return SimpleNamespace(
-                getCount=lambda: 1,
-                getByIndex=lambda _i: _ArrayRange(),
-            )
+            return SimpleNamespace(getCount=lambda: 1, getByIndex=lambda _i: _ArrayRange())
 
     doc = MagicMock()
-    doc.getSheets.return_value = SimpleNamespace(
-        getCount=lambda: 1,
-        getByIndex=lambda _i: _ArraySheet(),
-    )
+    doc.getSheets.return_value = SimpleNamespace(getCount=lambda: 1, getByIndex=lambda _i: _ArraySheet())
 
     located = locate_formula_cell_in_doc(doc, code)
     assert located is not None
@@ -281,11 +250,7 @@ def test_locate_uses_get_formula_array_and_skips_per_cell_get_formula():
             nonlocal get_formula_array_calls
             get_formula_array_calls += 1
             # 3x3 grid, only (1, 1) matches
-            return (
-                ("", "", ""),
-                ("", formula, ""),
-                ("", "", ""),
-            )
+            return (("", "", ""), ("", formula, ""), ("", "", ""))
 
     class _TrackingSheet:
         def getName(self):
@@ -294,9 +259,7 @@ def test_locate_uses_get_formula_array_and_skips_per_cell_get_formula():
         def createCursorByRange(self, _rng):
             cursor = MagicMock()
             # Ordinary cell collapses to itself
-            cursor.getRangeAddress.return_value = SimpleNamespace(
-                StartColumn=1, StartRow=1, EndColumn=1, EndRow=1
-            )
+            cursor.getRangeAddress.return_value = SimpleNamespace(StartColumn=1, StartRow=1, EndColumn=1, EndRow=1)
             return cursor
 
         def getCellRangeByPosition(self, c1, r1, c2, r2):
@@ -306,16 +269,10 @@ def test_locate_uses_get_formula_array_and_skips_per_cell_get_formula():
             return _TrackingCell(col, row)
 
         def queryContentCells(self, _flags):
-            return SimpleNamespace(
-                getCount=lambda: 1,
-                getByIndex=lambda _i: _TrackingRange(),
-            )
+            return SimpleNamespace(getCount=lambda: 1, getByIndex=lambda _i: _TrackingRange())
 
     doc = MagicMock()
-    doc.getSheets.return_value = SimpleNamespace(
-        getCount=lambda: 1,
-        getByIndex=lambda _i: _TrackingSheet(),
-    )
+    doc.getSheets.return_value = SimpleNamespace(getCount=lambda: 1, getByIndex=lambda _i: _TrackingSheet())
 
     located = locate_formula_cell_in_doc(doc, code)
     assert located is not None

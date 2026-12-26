@@ -45,17 +45,10 @@ _ANCHORED_KINDS = ("images", "tables", "frames", "comments")
 def _validate_para_index(index: int, total: int) -> None:
     """Reject a paragraph index outside the document before it becomes a wrong window."""
     if index < 0 or index >= total:
-        raise ToolExecutionError(
-            "Paragraph %d out of range (document has %d paragraphs)" % (index, total)
-        )
+        raise ToolExecutionError("Paragraph %d out of range (document has %d paragraphs)" % (index, total))
 
 
-def _collect_anchored(
-    container: Any,
-    anchored: Any,
-    builder: Any,
-    names: Iterable[str] | None = None,
-) -> list[dict[str, Any]]:
+def _collect_anchored(container: Any, anchored: Any, builder: Any, names: Iterable[str] | None = None) -> list[dict[str, Any]]:
     items = []
     for name in container.getElementNames() if names is None else names:
         try:
@@ -118,9 +111,7 @@ class ProximityService(ServiceBase):
     def _heading_flat_and_bookmarks(self, doc: Any, para_ranges: Any) -> tuple[list[Any], dict[Any, Any]]:
         tree = self._tree_svc.build_heading_tree(doc, elements=para_ranges)
         indices = collect_heading_indices(tree)
-        bookmark_map = self._bm_svc.ensure_heading_bookmarks(
-            doc, heading_para_indices=indices, para_ranges=para_ranges
-        )
+        bookmark_map = self._bm_svc.ensure_heading_bookmarks(doc, heading_para_indices=indices, para_ranges=para_ranges)
         return _flatten_tree(tree), bookmark_map
 
     def navigate_heading(self, doc: Any, locator: str, direction: str) -> dict[str, Any]:
@@ -152,13 +143,7 @@ class ProximityService(ServiceBase):
 
         if ctx_idx is None:
             if direction != "next":
-                noun = {
-                    "previous": "previous heading",
-                    "parent": "parent heading",
-                    "first_child": "child headings",
-                    "next_sibling": "sibling headings",
-                    "previous_sibling": "sibling headings",
-                }
+                noun = {"previous": "previous heading", "parent": "parent heading", "first_child": "child headings", "next_sibling": "sibling headings", "previous_sibling": "sibling headings"}
                 raise ToolExecutionError("No %s — position is before any heading" % noun[direction])
             target_entry = flat[0]
 
@@ -195,16 +180,7 @@ class ProximityService(ServiceBase):
             if target_entry is None:
                 raise ToolExecutionError("No previous sibling heading")
 
-        return {
-            "heading": heading_ref(
-                target_entry["node"],
-                bookmark_map,
-                include_body=True,
-                include_children_count=True,
-            ),
-            "from": from_info,
-            "direction": direction,
-        }
+        return {"heading": heading_ref(target_entry["node"], bookmark_map, include_body=True, include_children_count=True), "from": from_info, "direction": direction}
 
     def get_surroundings(self, doc: Any, locator: str, radius: int = 10, include: list[str] | None = None) -> dict[str, Any]:
         """Discover objects within radius paragraphs of locator."""
@@ -288,21 +264,13 @@ class ProximityService(ServiceBase):
             return res
 
         if "images" in include:
-            result["images"] = _collect_anchored(
-                doc.getGraphicObjects(), anchored, lambda g, name, pi: _sized_entry(g, name, pi, title=True)
-            )
+            result["images"] = _collect_anchored(doc.getGraphicObjects(), anchored, lambda g, name, pi: _sized_entry(g, name, pi, title=True))
 
         if "tables" in include:
-            result["tables"] = _collect_anchored(
-                doc.getTextTables(),
-                anchored,
-                lambda t, name, pi: {"name": name, "paragraph_index": pi, "rows": t.getRows().getCount(), "cols": t.getColumns().getCount()},
-            )
+            result["tables"] = _collect_anchored(doc.getTextTables(), anchored, lambda t, name, pi: {"name": name, "paragraph_index": pi, "rows": t.getRows().getCount(), "cols": t.getColumns().getCount()})
 
         if "frames" in include:
-            result["frames"] = _collect_anchored(
-                doc.getTextFrames(), anchored, _sized_entry, names=iter_text_frame_names(doc)
-            )
+            result["frames"] = _collect_anchored(doc.getTextFrames(), anchored, _sized_entry, names=iter_text_frame_names(doc))
 
         if "comments" in include:
             comments = []
@@ -312,14 +280,7 @@ class ProximityService(ServiceBase):
                         pi = anchored(field.getAnchor())
                         if pi is None:
                             continue
-                        comments.append(
-                            {
-                                "author": field.getPropertyValue("Author"),
-                                "content": (field.getPropertyValue("Content") or "")[:200],
-                                "paragraph_index": pi,
-                                "resolved": field.getPropertyValue("Resolved"),
-                            }
-                        )
+                        comments.append({"author": field.getPropertyValue("Author"), "content": (field.getPropertyValue("Content") or "")[:200], "paragraph_index": pi, "resolved": field.getPropertyValue("Resolved")})
                     except Exception as exc:
                         reraise_if_disposed(exc)
                         log.debug("proximity: skipped annotation", exc_info=True)

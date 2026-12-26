@@ -49,14 +49,7 @@ PICTURE_WATERMARK_PREFIX = "WordPictureWatermark"  # oox/source/export/vmlexport
 TEXT_WATERMARK_PREFIX = "PowerPlusWaterMarkObject"  # sw/source/core/edit/edfcol.cxx WATERMARK_NAME
 # What lcl_placeWatermarkInHeader (sw/source/core/edit/edfcol.cxx) derives from the watermark's
 # font, color, transparency and angle. Transformation also carries the size fitted to the text.
-_WATERMARK_LOOK_PROPS = (
-    "CharFontName",
-    "CharFontNameAsian",
-    "CharFontNameComplex",
-    "FillColor",
-    "FillTransparence",
-    "Transformation",
-)
+_WATERMARK_LOOK_PROPS = ("CharFontName", "CharFontNameAsian", "CharFontNameComplex", "FillColor", "FillTransparence", "Transformation")
 
 
 class _WatermarkStateListener(unohelper.Base, XStatusListener):  # type: ignore[misc]
@@ -121,13 +114,7 @@ def read_watermark(uno_ctx: Any, doc: Any) -> dict[str, Any] | None:
         return None
 
     # edfcol.cxx lcl_GetAngle returns 360 for a 0-degree shape; normalize to 0..359.
-    return {
-        "text": str(raw["Text"]),
-        "font": str(raw["Font"]),
-        "angle": int(raw["Angle"]) % 360,
-        "transparency": int(raw["Transparency"]),
-        "color": int(raw["Color"]) & 0xFFFFFF,
-    }
+    return {"text": str(raw["Text"]), "font": str(raw["Font"]), "angle": int(raw["Angle"]) % 360, "transparency": int(raw["Transparency"]), "color": int(raw["Color"]) & 0xFFFFFF}
 
 
 def _watermark_shapes(doc: Any, prefix: str) -> list[Any]:
@@ -175,11 +162,7 @@ def _update_inactive_watermarks(doc: Any, text: str) -> None:
         anchor_text = anchor.getText()
         if anchor_text is None:
             inactive.append(shape)
-        elif (
-            model is None
-            and anchor_text.getImplementationName() == "SwXHeadFootText"
-            and shape.getString() == text
-        ):
+        elif model is None and anchor_text.getImplementationName() == "SwXHeadFootText" and shape.getString() == text:
             model = shape
     if not inactive:
         return
@@ -194,18 +177,10 @@ def _public_watermark(state: dict[str, Any]) -> dict[str, Any] | None:
     """Format an internal watermark state dict for tool output, or None if empty."""
     if not state["text"]:
         return None
-    return {
-        "text": state["text"],
-        "font": state["font"],
-        "angle": state["angle"],
-        "transparency": state["transparency"],
-        "color": f"#{state['color']:06x}",
-    }
+    return {"text": state["text"], "font": state["font"], "angle": state["angle"], "transparency": state["transparency"], "color": f"#{state['color']:06x}"}
 
 
-_UNSUPPORTED_MSG = (
-    "The watermark command is not available for this document (read-only, or no Writer window)."
-)
+_UNSUPPORTED_MSG = "The watermark command is not available for this document (read-only, or no Writer window)."
 
 
 def _optional_int_in_range(kwargs: dict[str, Any], name: str, lo: int, hi: int) -> tuple[int | None, str | None]:
@@ -222,26 +197,15 @@ class PageGetWatermark(ToolWriterPageBase):
 
     name: str | None = "page_get_watermark"
     is_mutation: bool | None = False
-    description: str = (
-        "Read the document's text watermark (text, font, angle, transparency, color) "
-        "and report whether a Word picture watermark exists."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {},
-        "required": [],
-    }
+    description: str = "Read the document's text watermark (text, font, angle, transparency, color) and report whether a Word picture watermark exists."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         uno_ctx = resolve_uno_context(ctx)
         state = read_watermark(uno_ctx, ctx.doc)
         if state is None:
             return self._tool_error(_UNSUPPORTED_MSG, code="UNSUPPORTED")
-        return {
-            "status": "ok",
-            "watermark": _public_watermark(state),
-            "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX)),
-        }
+        return {"status": "ok", "watermark": _public_watermark(state), "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX))}
 
 
 class PageSetWatermark(ToolWriterPageBase):
@@ -261,29 +225,11 @@ class PageSetWatermark(ToolWriterPageBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "text": {
-                "type": "string",
-                "description": "Watermark text. Pass an empty string '' to remove the watermark.",
-            },
-            "font": {
-                "type": "string",
-                "description": "Font family name. Omit to keep current (default 'Liberation Sans').",
-            },
-            "angle": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 359,
-                "description": "Anticlockwise rotation angle in degrees (0-359). Omit to keep current (default 45).",
-            },
-            "transparency": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Transparency percentage (0-100). Omit to keep current (default 50).",
-            },
-            "color": color_param(
-                "Color as '#rrggbb', 'rgb(...)', or a color name. Omit to keep current (default '#c0c0c0')."
-            ),
+            "text": {"type": "string", "description": "Watermark text. Pass an empty string '' to remove the watermark."},
+            "font": {"type": "string", "description": "Font family name. Omit to keep current (default 'Liberation Sans')."},
+            "angle": {"type": "integer", "minimum": 0, "maximum": 359, "description": "Anticlockwise rotation angle in degrees (0-359). Omit to keep current (default 45)."},
+            "transparency": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Transparency percentage (0-100). Omit to keep current (default 50)."},
+            "color": color_param("Color as '#rrggbb', 'rgb(...)', or a color name. Omit to keep current (default '#c0c0c0')."),
         },
         "required": ["text"],
     }
@@ -309,9 +255,7 @@ class PageSetWatermark(ToolWriterPageBase):
         if (raw_color := kwargs.get("color")) is not None:
             color_val = parse_color_to_uno_int(raw_color)
             if color_val is None:
-                return self._tool_error(
-                    f"Invalid color: {raw_color!r}. Expected '#rrggbb', 'rgb(...)', or a color name."
-                )
+                return self._tool_error(f"Invalid color: {raw_color!r}. Expected '#rrggbb', 'rgb(...)', or a color name.")
 
         uno_ctx = resolve_uno_context(ctx)
         current = read_watermark(uno_ctx, ctx.doc)
@@ -327,16 +271,7 @@ class PageSetWatermark(ToolWriterPageBase):
             "color": color_val if color_val is not None else current["color"],
         }
 
-        args = tuple(
-            create_property_value(name, value)
-            for name, value in (
-                ("Text", expected["text"]),
-                ("Font", expected["font"]),
-                ("Angle", expected["angle"]),
-                ("Transparency", expected["transparency"]),
-                ("Color", expected["color"]),
-            )
-        )
+        args = tuple(create_property_value(name, value) for name, value in (("Text", expected["text"]), ("Font", expected["font"]), ("Angle", expected["angle"]), ("Transparency", expected["transparency"]), ("Color", expected["color"])))
         # Do not wrap in WriterCompoundUndo: SwXPageStyle::SetPropertyValues_Impl calls DelAllUndoObj()
         # on every page-style property write (i64460), so LibreOffice empties the undo stack itself.
         execute_dispatch(uno_ctx, ctx.doc.getCurrentController(), WATERMARK_COMMAND, args)
@@ -375,11 +310,6 @@ class PageSetWatermark(ToolWriterPageBase):
         # the new text, so Word would show both. Dispose any WordPictureWatermark* shapes.
         removed_pictures = _dispose_shapes(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX))
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "watermark": _public_watermark(after),
-            "picture_watermarks_removed": removed_pictures,
-            "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX)),
-        }
+        result: dict[str, Any] = {"status": "ok", "watermark": _public_watermark(after), "picture_watermarks_removed": removed_pictures, "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX))}
         flag_style_unreviewed(result, ctx.doc)
         return result

@@ -17,6 +17,7 @@ WITHOUT a live LibreOffice (a fake UNO text/cursor), that:
 
 The real splitter (``word_diff_split.split_change``) is used for real; only UNO is faked.
 """
+
 from unittest.mock import patch
 
 import pytest
@@ -51,7 +52,7 @@ class FakeCursor:
         return reached == target
 
     def getString(self):
-        return self.block[self.start + self.shift:self.end + self.shift]
+        return self.block[self.start + self.shift : self.end + self.shift]
 
 
 class FakeText:
@@ -114,12 +115,12 @@ class FakeUndoManager:
     predate the batch (e.g. an earlier successful surgical match, or an unrelated user action)."""
 
     def __init__(self, prior=(), locked=False):
-        self.stack = list(prior)   # titles already on the stack, oldest..newest
+        self.stack = list(prior)  # titles already on the stack, oldest..newest
         self.entered = []
         self.leaves = 0
         self.undos = 0
         self._locked = locked
-        self._open = []            # [title, action_count] per currently-open context
+        self._open = []  # [title, action_count] per currently-open context
 
     def isLocked(self):
         return self._locked
@@ -136,12 +137,12 @@ class FakeUndoManager:
         self.leaves += 1
         title, n = self._open.pop()
         if n > 0:
-            self.stack.append(title)        # non-empty context lands as one combined action
-            if self._open:                  # nested -> counts as an action of its parent
+            self.stack.append(title)  # non-empty context lands as one combined action
+            if self._open:  # nested -> counts as an action of its parent
                 self._open[-1][1] += 1
         # an empty context is discarded (nothing pushed) -- the UNO contract
 
-    def getAllUndoActionTitles(self):       # newest-first, per UNO
+    def getAllUndoActionTitles(self):  # newest-first, per UNO
         return tuple(reversed(self.stack))
 
     def undo(self):
@@ -186,8 +187,7 @@ def _wire_replace(um, replace_script):
     return fake_replace
 
 
-def _run(found, old, new, max_runs=10_000, threshold=_THRESHOLD, doc=None, replace_side_effect=None,
-         session=None, split_author=True, replace_fn=None):
+def _run(found, old, new, max_runs=10_000, threshold=_THRESHOLD, doc=None, replace_side_effect=None, session=None, split_author=True, replace_fn=None):
     session = session if session is not None else FakeSession()
     if doc is None:
         doc = FakeDoc(FakeUndoManager())  # a real (unlocked) faithful undo manager by default
@@ -195,18 +195,17 @@ def _run(found, old, new, max_runs=10_000, threshold=_THRESHOLD, doc=None, repla
     # The tuning knobs are internal config keys; pin them so each test is deterministic.
     # split_author default True == today's two-step behaviour; set False to exercise the one-color path.
     wire = replace_fn if replace_fn is not None else _wire_replace(um, replace_side_effect)
-    with patch("plugin.writer.surgical_replace._block_redline_spans", return_value=[]), \
-         patch("plugin.framework.config.get_config",
-               side_effect={"doc.agent_edit_diff_threshold": threshold,
-                            "doc.agent_edit_max_surgical_runs": max_runs,
-                            "doc.agent_edit_split_author_colors": split_author}.__getitem__), \
-         patch("plugin.writer.surgical_replace.replace_preserving_format",
-               side_effect=wire) as mock_replace:
+    with (
+        patch("plugin.writer.surgical_replace._block_redline_spans", return_value=[]),
+        patch("plugin.framework.config.get_config", side_effect={"doc.agent_edit_diff_threshold": threshold, "doc.agent_edit_max_surgical_runs": max_runs, "doc.agent_edit_split_author_colors": split_author}.__getitem__),
+        patch("plugin.writer.surgical_replace.replace_preserving_format", side_effect=wire) as mock_replace,
+    ):
         record_preserve_replace(session, doc, found, new, review=True)
     return session, mock_replace
 
 
 # --------------------------------------------------------------------------- go_right
+
 
 def test_go_right_full_move_returns_true():
     c = FakeCursor("x" * 100, max_reach=100)
@@ -229,6 +228,7 @@ def test_go_right_consumes_full_count_past_short_cap():
 
 
 # --------------------------------------------------------------------------- surgical happy path
+
 
 def test_surgical_happy_path_records_each_sub_edit():
     old = "the quick brown fox jumps over the lazy dog"
@@ -260,6 +260,7 @@ def test_surgical_insertion_sub_edit_validates_empty_old_text():
 
 # --------------------------------------------------------------------------- fallback / fail-loud
 
+
 def test_unreachable_offset_falls_back_to_whole_block():
     old = "the quick brown fox jumps over the lazy dog"
     new = "the fast brown fox jumps over the sleepy dog"
@@ -282,8 +283,8 @@ def test_too_many_surgical_runs_falls_back_to_block():
     assert result.is_surgical and len(result.sub_edits) == 3  # sanity: 3 surgical runs
 
     session, mock_replace = _run(FakeFound(old), old, new, max_runs=2)
-    assert len(session.calls) == 1                 # one whole-block mutation, not 3
-    assert session.calls[0][0] == old              # original_preview is the whole old text
+    assert len(session.calls) == 1  # one whole-block mutation, not 3
+    assert session.calls[0][0] == old  # original_preview is the whole old text
     assert mock_replace.call_count == 1
 
 
@@ -291,7 +292,7 @@ def test_surgical_runs_at_cap_stay_surgical():
     old = "a b c d e f g"
     new = "a X c Y e Z g"
     session, mock_replace = _run(FakeFound(old), old, new, max_runs=3)
-    assert len(session.calls) == 3                 # at the cap -> still surgical, one per run
+    assert len(session.calls) == 3  # at the cap -> still surgical, one per run
     assert mock_replace.call_count == 3
 
 
@@ -322,6 +323,7 @@ def test_offset_drift_after_preflight_raises():
 
 # --------------------------------------------------------- atomicity: rollback on mid-apply failure
 
+
 def test_midapply_failure_undoes_batch_and_trims_partial_records():
     # Two sub-edits pass the pre-flight; the FIRST applied (right-to-left) replace lands, the SECOND
     # raises (insertString failing after the delete). The batch must be rolled back as a unit: undo
@@ -332,13 +334,12 @@ def test_midapply_failure_undoes_batch_and_trims_partial_records():
     um = FakeUndoManager()
 
     with pytest.raises(RuntimeError, match="insert boom"):
-        _run(FakeFound(old), old, new, doc=FakeDoc(um),
-             replace_side_effect=[None, RuntimeError("insert boom")])
+        _run(FakeFound(old), old, new, doc=FakeDoc(um), replace_side_effect=[None, RuntimeError("insert boom")])
 
     assert len(um.entered) == 1 and um.entered[0].startswith(_SURGICAL_UNDO_TITLE)  # grouped, unique title
-    assert um.leaves == 1                        # context closed exactly once (rollback path)
-    assert um.undos == 1                         # our context was on top -> undone
-    assert um.stack == []                        # the batch's action was undone off the stack
+    assert um.leaves == 1  # context closed exactly once (rollback path)
+    assert um.undos == 1  # our context was on top -> undone
+    assert um.stack == []  # the batch's action was undone off the stack
 
 
 def test_midapply_failure_session_records_rolled_back():
@@ -350,11 +351,10 @@ def test_midapply_failure_session_records_rolled_back():
     session = FakeSession()
 
     with pytest.raises(RuntimeError, match="boom"):
-        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session,
-             replace_side_effect=[None, RuntimeError("boom")])
+        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session, replace_side_effect=[None, RuntimeError("boom")])
 
-    assert session.discarded_to == 0     # trimmed back to the pre-batch length
-    assert session.changes == []         # the partial record is gone
+    assert session.discarded_to == 0  # trimmed back to the pre-batch length
+    assert session.changes == []  # the partial record is gone
 
 
 def test_failed_undo_keeps_partial_records_rather_than_orphaning():
@@ -374,12 +374,11 @@ def test_failed_undo_keeps_partial_records_rather_than_orphaning():
     um = ExplodingUndoManager()
     session = FakeSession()
     with pytest.raises(RollbackFailedError, match="boom"):
-        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session,
-             replace_side_effect=[None, RuntimeError("boom")])
+        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session, replace_side_effect=[None, RuntimeError("boom")])
 
-    assert um.undos == 1                 # undo was attempted
+    assert um.undos == 1  # undo was attempted
     assert session.discarded_to is None  # but records were NOT trimmed (undo failed)
-    assert len(session.changes) == 1     # the partial record survives for review/cleanup
+    assert len(session.changes) == 1  # the partial record survives for review/cleanup
 
 
 @pytest.mark.parametrize("mode", ["surgical", "whole_block"])
@@ -401,35 +400,20 @@ def test_rollback_failed_raises_rollback_failed_with_cause(mode):
 
     if mode == "surgical":
         with pytest.raises(RollbackFailedError) as exc_info:
-            _run(
-                FakeFound(old),
-                old,
-                new,
-                doc=FakeDoc(um),
-                session=session,
-                replace_side_effect=[None, InsertFailed("x")],
-            )
+            _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session, replace_side_effect=[None, InsertFailed("x")])
         assert exc_info.value.code == "ROLLBACK_FAILED"
         assert "x" in str(exc_info.value)
         assert "undo unavailable" in str(exc_info.value)
         assert um.undos == 1
         assert session.discarded_to is None
     else:
+
         def replace_that_mutates_and_explodes(*args, **kwargs):
             um.record_action()
             raise InsertFailed("x")
 
         with pytest.raises(RollbackFailedError) as exc_info:
-            _run(
-                FakeFound(old),
-                old,
-                new,
-                threshold=0.0,
-                doc=FakeDoc(um),
-                session=session,
-                split_author=True,
-                replace_fn=replace_that_mutates_and_explodes,
-            )
+            _run(FakeFound(old), old, new, threshold=0.0, doc=FakeDoc(um), session=session, split_author=True, replace_fn=replace_that_mutates_and_explodes)
         assert exc_info.value.code == "ROLLBACK_FAILED"
         assert "x" in str(exc_info.value)
         assert "undo unavailable" in str(exc_info.value)
@@ -446,11 +430,10 @@ def test_first_subedit_failure_skips_undo_when_context_empty():
     um = FakeUndoManager(prior=["Typing"])  # a prior, unrelated user action on the stack
 
     with pytest.raises(RuntimeError, match="boom"):
-        _run(FakeFound(old), old, new, doc=FakeDoc(um),
-             replace_side_effect=[RuntimeError("boom")])
+        _run(FakeFound(old), old, new, doc=FakeDoc(um), replace_side_effect=[RuntimeError("boom")])
 
     assert um.leaves == 1
-    assert um.undos == 0          # context empty -> our title not on top -> do not clobber the user
+    assert um.undos == 0  # context empty -> our title not on top -> do not clobber the user
     assert um.stack == ["Typing"]  # the user's prior action is intact
 
 
@@ -466,20 +449,19 @@ def test_prior_successful_batch_not_undone_by_empty_failed_batch():
 
     # Batch 1: applies cleanly (both sub-edits land) -> its context is pushed onto the stack.
     _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session)
-    assert um.undos == 0 and len(um.stack) == 1   # batch 1's completed context on top
+    assert um.undos == 0 and len(um.stack) == 1  # batch 1's completed context on top
     m1_title = um.stack[0]
     m1_change_count = len(session.changes)
     assert m1_change_count == 2
 
     # Batch 2: first sub-edit fails before mutating -> empty context -> discarded on leave.
     with pytest.raises(RuntimeError, match="boom"):
-        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session,
-             replace_side_effect=[RuntimeError("boom")])
+        _run(FakeFound(old), old, new, doc=FakeDoc(um), session=session, replace_side_effect=[RuntimeError("boom")])
 
-    assert um.undos == 0                          # batch 1 was NOT undone
-    assert um.stack == [m1_title]                 # batch 1's context still on the stack
+    assert um.undos == 0  # batch 1 was NOT undone
+    assert um.stack == [m1_title]  # batch 1's context still on the stack
     assert len(session.changes) == m1_change_count  # batch 1's records intact, none added/removed
-    assert um.entered[0] != um.entered[1]         # the two batches received DISTINCT unique titles
+    assert um.entered[0] != um.entered[1]  # the two batches received DISTINCT unique titles
 
 
 def test_no_undo_manager_refuses_with_undo_unavailable():
@@ -532,9 +514,9 @@ def test_leave_context_failure_on_success_does_not_roll_back():
 
     assert exc_info.value.code == "UNDO_CONTEXT_LEAK"
     assert "leave boom" in str(exc_info.value)
-    assert um.leaves == 1            # the leave was attempted (enter/leave pairing honored)
-    assert um.undos == 0             # successful edits were NOT rolled back by a failed leave
-    assert len(session.calls) == 2   # both sub-edits applied and kept
+    assert um.leaves == 1  # the leave was attempted (enter/leave pairing honored)
+    assert um.undos == 0  # successful edits were NOT rolled back by a failed leave
+    assert len(session.calls) == 2  # both sub-edits applied and kept
     assert len(session.changes) == 2
     assert session.discarded_to is None
 
@@ -555,13 +537,13 @@ def test_whole_block_split_author_on_opens_context_for_two_step():
     um = FakeUndoManager()
     session, mock_replace = _run(FakeFound(_WB_OLD), _WB_OLD, _WB_NEW, doc=FakeDoc(um), split_author=True)
 
-    assert len(session.calls) == 1                      # one whole-block mutation
-    assert len(um.entered) == 1                         # opened ONE undo context for atomicity
+    assert len(session.calls) == 1  # one whole-block mutation
+    assert len(um.entered) == 1  # opened ONE undo context for atomicity
     assert um.entered[0].startswith(_SURGICAL_UNDO_TITLE)
-    assert um.leaves == 1 and um.undos == 0             # closed cleanly; no rollback on success
+    assert um.leaves == 1 and um.undos == 0  # closed cleanly; no rollback on success
     _, kwargs = mock_replace.call_args
-    assert kwargs["in_undo_context"] is True            # tells format the two-step is safe...
-    assert kwargs["split_author"] is True               # ... and to use it (two colors)
+    assert kwargs["in_undo_context"] is True  # tells format the two-step is safe...
+    assert kwargs["split_author"] is True  # ... and to use it (two colors)
 
 
 def test_whole_block_split_author_off_stays_atomic_no_context():
@@ -571,9 +553,9 @@ def test_whole_block_split_author_off_stays_atomic_no_context():
     session, mock_replace = _run(FakeFound(_WB_OLD), _WB_OLD, _WB_NEW, doc=FakeDoc(um), split_author=False)
 
     assert len(session.calls) == 1
-    assert um.entered == []                             # one color -> no undo context needed
+    assert um.entered == []  # one color -> no undo context needed
     _, kwargs = mock_replace.call_args
-    assert kwargs["in_undo_context"] is False           # single atomic setString
+    assert kwargs["in_undo_context"] is False  # single atomic setString
     assert kwargs["split_author"] is False
 
 
@@ -599,11 +581,7 @@ def test_whole_block_split_author_failure_rolls_back_and_drops_records():
         raise RuntimeError("boom")
 
     with pytest.raises(RuntimeError, match="boom"):
-        _run(
-            FakeFound(_WB_OLD), _WB_OLD, _WB_NEW,
-            threshold=0.0, doc=FakeDoc(um), session=session,
-            split_author=True, replace_fn=replace_fn,
-        )
+        _run(FakeFound(_WB_OLD), _WB_OLD, _WB_NEW, threshold=0.0, doc=FakeDoc(um), session=session, split_author=True, replace_fn=replace_fn)
 
     assert um.undos == 1
     assert um.stack == []
@@ -618,11 +596,11 @@ def test_surgical_split_author_off_threads_one_color_inside_context():
     um = FakeUndoManager()
     session, mock_replace = _run(FakeFound(old), old, new, doc=FakeDoc(um), split_author=False)
 
-    assert len(session.calls) >= 2                      # surgical: per-changed-run sub-edits
-    assert um.entered                                   # surgical always groups in one context
+    assert len(session.calls) >= 2  # surgical: per-changed-run sub-edits
+    assert um.entered  # surgical always groups in one context
     for _, kwargs in mock_replace.call_args_list:
-        assert kwargs["in_undo_context"] is True        # inside the batch context...
-        assert kwargs["split_author"] is False          # ... but one color (atomic single-op)
+        assert kwargs["in_undo_context"] is True  # inside the batch context...
+        assert kwargs["split_author"] is False  # ... but one color (atomic single-op)
 
 
 def test_surgical_split_author_on_threads_two_color_inside_context():

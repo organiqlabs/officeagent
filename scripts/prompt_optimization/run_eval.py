@@ -19,6 +19,7 @@ Usage:
   python run_eval.py -v                 # verbose: print every tool call
   python run_eval.py --no-bust-cache   # disable cache-busting (default: enabled)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -52,58 +53,18 @@ def parse_args(argv: list[str] | None = None):
     p.add_argument("--model", "-m", default=os.environ.get("OPENAI_MODEL", DEFAULT_MODEL))
     p.add_argument("--api-base", default=os.environ.get("OPENAI_API_BASE", DEFAULT_API_BASE))
     p.add_argument("--api-key", "-k", default=os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENAI_API_KEY", ""))
-    p.add_argument(
-        "--example",
-        "-e",
-        metavar="TASK_ID",
-        help="Comma-separated task_id filter (e.g. table_from_mess or python_shapes_flag).",
-    )
+    p.add_argument("--example", "-e", metavar="TASK_ID", help="Comma-separated task_id filter (e.g. table_from_mess or python_shapes_flag).")
     p.add_argument("-n", type=int, default=None, help="Run only first N examples.")
+    p.add_argument("--jobs", "-j", type=int, default=1, help=("String-pool width (default 1, serial). Does not change how many LO examples run at once; see --lo-workers. Use 1 for a smoke."))
     p.add_argument(
-        "--jobs",
-        "-j",
-        type=int,
-        default=1,
-        help=(
-            "String-pool width (default 1, serial). Does not change how many "
-            "LO examples run at once; see --lo-workers. Use 1 for a smoke."
-        ),
-    )
-    p.add_argument(
-        "--lo-workers",
-        type=int,
-        default=4,
-        help=(
-            "LO agent-pool width (default 4, clamped to 1..5). Each worker "
-            "runs one LO example body so LLM waits overlap. UNO stays serial "
-            "on one soffice thread. Wall clock for native LO rows approaches "
-            "that overlap plus serial UNO, not a full-example FIFO."
-        ),
+        "--lo-workers", type=int, default=4, help=("LO agent-pool width (default 4, clamped to 1..5). Each worker runs one LO example body so LLM waits overlap. UNO stays serial on one soffice thread. Wall clock for native LO rows approaches that overlap plus serial UNO, not a full-example FIFO.")
     )
     p.add_argument("--verbose", "-v", action="store_true", help="Print every tool call as it runs.")
     p.add_argument("--debug-usage", action="store_true", help="Print raw get_lm_usage() when tokens=0 to debug token extraction.")
     p.add_argument("--no-bust-cache", action="store_true", help="Disable cache-busting (default: enabled for accurate token counts with OpenRouter).")
-    p.add_argument(
-        "--backend",
-        choices=CLI_BACKENDS,
-        default="string",
-        help=(
-            "Document backend: 'string' (default; in-memory, skips backend=lo rows), "
-            "'lo' (force headless LibreOffice), or 'auto' (per-task backend; "
-            "string pool overlaps the LO agent pool)."
-        ),
-    )
-    p.add_argument(
-        "--student",
-        choices=("llm", "scripted"),
-        default="llm",
-        help="llm (default, needs API key) or scripted (replay SCRIPTS, no key, result oracles).",
-    )
-    p.add_argument(
-        "--no-judge",
-        action="store_true",
-        help="Skip LLM judge; use expected_contains/reject_contains only.",
-    )
+    p.add_argument("--backend", choices=CLI_BACKENDS, default="string", help=("Document backend: 'string' (default; in-memory, skips backend=lo rows), 'lo' (force headless LibreOffice), or 'auto' (per-task backend; string pool overlaps the LO agent pool)."))
+    p.add_argument("--student", choices=("llm", "scripted"), default="llm", help="llm (default, needs API key) or scripted (replay SCRIPTS, no key, result oracles).")
+    p.add_argument("--no-judge", action="store_true", help="Skip LLM judge; use expected_contains/reject_contains only.")
     add_eval_tool_sweep_arguments(p)
     return p.parse_args(argv)
 
@@ -142,12 +103,7 @@ def main(argv: list[str] | None = None):
             return 1
     if args.n is not None:
         examples = examples[: args.n]
-    selected = select_pack(
-        examples,
-        cli_backend=args.backend,
-        explicit=bool(args.example),
-        student=args.student,
-    )
+    selected = select_pack(examples, cli_backend=args.backend, explicit=bool(args.example), student=args.student)
     if selected.error:
         print(selected.error, file=sys.stderr)
         return 1
@@ -188,24 +144,12 @@ def main(argv: list[str] | None = None):
         )
         summary = summarize_results(results)
         if results:
-            print(
-                f"Average score: {summary['avg_metric_score']:.3f} "
-                f"({len(results)} examples)"
-            )
+            print(f"Average score: {summary['avg_metric_score']:.3f} ({len(results)} examples)")
             if args.student == "scripted":
                 passed = sum(1 for r in results if example_passed(r))
-                print(
-                    f"Scripted result pass: {passed}/{len(results)} "
-                    "(error is None, missing/reject/oracle/process empty)"
-                )
+                print(f"Scripted result pass: {passed}/{len(results)} (error is None, missing/reject/oracle/process empty)")
                 for r in results:
-                    print(
-                        f"  {r.task_id}: error={r.error!r} "
-                        f"missing={r.missing_expected} reject={r.found_reject} "
-                        f"oracle={r.oracle_failures or []} "
-                        f"process={r.process_failures or []} "
-                        f"agent_score={r.agent_score}"
-                    )
+                    print(f"  {r.task_id}: error={r.error!r} missing={r.missing_expected} reject={r.found_reject} oracle={r.oracle_failures or []} process={r.process_failures or []} agent_score={r.agent_score}")
         return 0
     finally:
         if lo_lane is not None:

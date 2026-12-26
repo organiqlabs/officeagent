@@ -28,9 +28,7 @@ def test_archive_entries_match_required_and_exclude_forbidden():
     entries = set(iter_librepy_archive_entries(str(_REPO_ROOT)))
     missing = [path for path in _REQUIRED_RUNTIME + _REQUIRED_UI if path not in entries]
     leaked = [path for path in _FORBIDDEN_RUNTIME + _FORBIDDEN_UI if path in entries]
-    leaked.extend(
-        path for path in entries if path.startswith(("plugin/embeddings/", "plugin/mcp_server/", "plugin/mcp_client/"))
-    )
+    leaked.extend(path for path in entries if path.startswith(("plugin/embeddings/", "plugin/mcp_server/", "plugin/mcp_client/")))
     assert missing == []
     assert leaked == []
 
@@ -50,36 +48,16 @@ def test_plugin_stage_is_deterministic(tmp_path: Path):
     assert "plugin/main.py" not in _rel_files(first)
 
 
-def _create_synthetic_zip(
-    zip_path: Path,
-    *,
-    omit_metadata: bool = False,
-    extra_entries: dict[str, str] | None = None,
-    description_version: str | None = None,
-    manifest_entries: list[str] | None = None,
-) -> None:
+def _create_synthetic_zip(zip_path: Path, *, omit_metadata: bool = False, extra_entries: dict[str, str] | None = None, description_version: str | None = None, manifest_entries: list[str] | None = None) -> None:
     import zipfile
     from plugin.version import EXTENSION_VERSION
 
     version = description_version or EXTENSION_VERSION
     manifest_fps = manifest_entries if manifest_entries is not None else ["plugin/main_core.py"]
 
-    manifest_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest">\n'
-        + "".join(
-            '  <manifest:file-entry manifest:media-type="text/plain" manifest:full-path="%s" />\n' % fp
-            for fp in manifest_fps
-        )
-        + "</manifest:manifest>\n"
-    )
+    manifest_xml = '<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest">\n' + "".join('  <manifest:file-entry manifest:media-type="text/plain" manifest:full-path="%s" />\n' % fp for fp in manifest_fps) + "</manifest:manifest>\n"
 
-    desc_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<description xmlns="http://openoffice.org/extensions/description/2006">\n'
-        '  <version value="%s"/>\n'
-        "</description>\n" % version
-    )
+    desc_xml = '<?xml version="1.0" encoding="UTF-8"?>\n<description xmlns="http://openoffice.org/extensions/description/2006">\n  <version value="%s"/>\n</description>\n' % version
 
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr("plugin/_manifest.py", "#\n")
@@ -109,15 +87,7 @@ def test_verify_librepy_archive_valid(tmp_path: Path):
     verify_librepy_archive(str(zip_path), with_tests=False)
 
 
-@pytest.mark.parametrize(
-    "forbidden",
-    [
-        pytest.param(_FORBIDDEN_RUNTIME[0], id="forbidden_runtime"),
-        pytest.param(_FORBIDDEN_UI[0], id="forbidden_ui"),
-        pytest.param("plugin/mcp_server/x.py", id="forbidden_mcp_server_tree"),
-        pytest.param("plugin/mcp_client/x.py", id="forbidden_mcp_client_tree"),
-    ],
-)
+@pytest.mark.parametrize("forbidden", [pytest.param(_FORBIDDEN_RUNTIME[0], id="forbidden_runtime"), pytest.param(_FORBIDDEN_UI[0], id="forbidden_ui"), pytest.param("plugin/mcp_server/x.py", id="forbidden_mcp_server_tree"), pytest.param("plugin/mcp_client/x.py", id="forbidden_mcp_client_tree")])
 def test_verify_librepy_archive_rejects_forbidden_entries(tmp_path: Path, forbidden: str):
     zip_path = tmp_path / "forbidden.oxt"
     _create_synthetic_zip(zip_path, extra_entries={forbidden: "#\n"})
@@ -162,13 +132,7 @@ def test_verify_librepy_archive_matches_version_not_platform_version(tmp_path: P
     zip_path = tmp_path / "platform_ver.oxt"
     _create_synthetic_zip(zip_path)
     # Synthetic zip with platform-version tag preceding version
-    desc_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<description xmlns="http://openoffice.org/extensions/description/2006">\n'
-        '  <platform-version value="99.0"/>\n'
-        f'  <version value="{EXTENSION_VERSION}"/>\n'
-        "</description>\n"
-    )
+    desc_xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<description xmlns="http://openoffice.org/extensions/description/2006">\n  <platform-version value="99.0"/>\n  <version value="{EXTENSION_VERSION}"/>\n</description>\n'
     # Re-write zip with updated description.xml
     entries = {}
     with zipfile.ZipFile(zip_path, "r") as zf:
@@ -182,13 +146,7 @@ def test_verify_librepy_archive_matches_version_not_platform_version(tmp_path: P
     verify_librepy_archive(str(zip_path), with_tests=False)
 
     # Flipped case: matching platform-version must not mask a wrong extension version.
-    entries["description.xml"] = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<description xmlns="http://openoffice.org/extensions/description/2006">\n'
-        f'  <platform-version value="{EXTENSION_VERSION}"/>\n'
-        '  <version value="0.0.1"/>\n'
-        "</description>\n"
-    ).encode("utf-8")
+    entries["description.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?>\n<description xmlns="http://openoffice.org/extensions/description/2006">\n  <platform-version value="{EXTENSION_VERSION}"/>\n  <version value="0.0.1"/>\n</description>\n').encode("utf-8")
     with zipfile.ZipFile(zip_path, "w") as zf:
         for name, data in entries.items():
             zf.writestr(name, data)

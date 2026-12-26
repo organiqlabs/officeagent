@@ -11,50 +11,19 @@ from typing import Any
 
 
 from plugin.writer.locale.grammar_obs import GrammarStatus
-from plugin.writer.locale.grammar_work_queue import (
-    GrammarWorkItem,
-    GrammarWorkQueue,
-    enqueue_misses,
-)
+from plugin.writer.locale.grammar_work_queue import GrammarWorkItem, GrammarWorkQueue, enqueue_misses
 from unittest.mock import MagicMock, patch
 
 
 def _item(seq: int, key: str = "d|en-US|k1", *, partial: bool = False, text: str = "x") -> GrammarWorkItem:
-    return GrammarWorkItem(
-        ctx=None,
-        text=text,
-        grammar_bcp47="en-US",
-        partial_sentence=partial,
-        doc_id="d",
-        inflight_key=key,
-        enqueue_seq=seq,
-    )
+    return GrammarWorkItem(ctx=None, text=text, grammar_bcp47="en-US", partial_sentence=partial, doc_id="d", inflight_key=key, enqueue_seq=seq)
 
 
-def _make_item(
-    text: str,
-    *,
-    doc_id: str = "doc1",
-    locale: str = "en-US",
-    seq: int = 1,
-    inflight_key: str = "",
-    provider: str = "",
-    checker_identity: str = "",
-) -> GrammarWorkItem:
+def _make_item(text: str, *, doc_id: str = "doc1", locale: str = "en-US", seq: int = 1, inflight_key: str = "", provider: str = "", checker_identity: str = "") -> GrammarWorkItem:
     """Helper to build a work item with sensible defaults."""
     if not inflight_key:
         inflight_key = f"{doc_id}|{locale}|k1"
-    return GrammarWorkItem(
-        ctx=None,
-        text=text,
-        grammar_bcp47=locale,
-        partial_sentence=False,
-        doc_id=doc_id,
-        inflight_key=inflight_key,
-        enqueue_seq=seq,
-        provider=provider,
-        checker_identity=checker_identity,
-    )
+    return GrammarWorkItem(ctx=None, text=text, grammar_bcp47=locale, partial_sentence=False, doc_id=doc_id, inflight_key=inflight_key, enqueue_seq=seq, provider=provider, checker_identity=checker_identity)
 
 
 def test_grammar_inflight_key_complete_uses_full_fingerprint() -> None:
@@ -72,17 +41,13 @@ def test_grammar_inflight_key_incomplete_stable() -> None:
     assert key == "doc1|en-US|INCOMPLETE_WRITER_AGENT_INTERNAL_STRING"
     assert key == grammar_inflight_key("doc1", "en-US", "Hello world", is_complete=False)
 
+
 def test_drain_loop_dispatches_highest_seq_for_same_key() -> None:
     """Drain loop collapses items with the same key to the highest enqueue_seq (seqs 1, 3, 2 -> 3)."""
 
     q = GrammarWorkQueue()
     key = "doc1|en-US|k1"
-    items = [
-        _item(1, key=key, partial=False),
-        _item(3, key=key, partial=False, text="first 3"),
-        _item(3, key=key, partial=False, text="second 3"),
-        _item(2, key=key, partial=False),
-    ]
+    items = [_item(1, key=key, partial=False), _item(3, key=key, partial=False, text="first 3"), _item(3, key=key, partial=False, text="second 3"), _item(2, key=key, partial=False)]
     drained: list[list[GrammarWorkItem]] = []
     drain_done = threading.Event()
 
@@ -94,8 +59,7 @@ def test_drain_loop_dispatches_highest_seq_for_same_key() -> None:
     for it in items:
         q._q.put(it)
 
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
         q._ensure_workers()
         assert drain_done.wait(timeout=2.0)
 
@@ -110,24 +74,8 @@ def test_drain_loop_distinct_keys_both_dispatch() -> None:
 
     q = GrammarWorkQueue()
     items = [
-        GrammarWorkItem(
-            ctx=None,
-            text="No.",
-            grammar_bcp47="en-US",
-            partial_sentence=False,
-            doc_id="doc1",
-            inflight_key="doc1|en-US|0",
-            enqueue_seq=1,
-        ),
-        GrammarWorkItem(
-            ctx=None,
-            text="No problem today.",
-            grammar_bcp47="en-US",
-            partial_sentence=False,
-            doc_id="doc1",
-            inflight_key="doc1|en-US|4",
-            enqueue_seq=2,
-        ),
+        GrammarWorkItem(ctx=None, text="No.", grammar_bcp47="en-US", partial_sentence=False, doc_id="doc1", inflight_key="doc1|en-US|0", enqueue_seq=1),
+        GrammarWorkItem(ctx=None, text="No problem today.", grammar_bcp47="en-US", partial_sentence=False, doc_id="doc1", inflight_key="doc1|en-US|4", enqueue_seq=2),
     ]
     drained: list[list[GrammarWorkItem]] = []
     drain_done = threading.Event()
@@ -140,8 +88,7 @@ def test_drain_loop_distinct_keys_both_dispatch() -> None:
     for it in items:
         q._q.put(it)
 
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
         q._ensure_workers()
         assert drain_done.wait(timeout=2.0)
 
@@ -218,13 +165,7 @@ def test_drain_loop_collapses_same_key_items_during_burst() -> None:
     complete_a = "doc1|en-US|complete-a"
     complete_b = "doc1|en-US|complete-b"
 
-    items = [
-        _item(1, key=incomplete_key, partial=True),
-        _item(2, key=complete_a, partial=False),
-        _item(3, key=incomplete_key, partial=True),
-        _item(4, key=complete_b, partial=False),
-        _item(5, key=incomplete_key, partial=True),
-    ]
+    items = [_item(1, key=incomplete_key, partial=True), _item(2, key=complete_a, partial=False), _item(3, key=incomplete_key, partial=True), _item(4, key=complete_b, partial=False), _item(5, key=incomplete_key, partial=True)]
 
     drained: list[list[GrammarWorkItem]] = []
     drain_done = threading.Event()
@@ -238,9 +179,7 @@ def test_drain_loop_collapses_same_key_items_during_burst() -> None:
     for it in items:
         q._q.put(it)
 
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.05), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.05), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
         q._ensure_workers()
         assert drain_done.wait(timeout=2.0), "drain loop did not run both batches"
 
@@ -271,10 +210,7 @@ def test_drain_loop_complete_latency_under_one_second() -> None:
         q.stop()
         done_evt.set()
 
-    with (
-        patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run),
-        patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 30.0),
-    ):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 30.0):
         # A 30s pause makes any debounce of complete items miss the 2s wait below.
         q._ensure_workers()
         q.enqueue(_item(1, key="doc1|en-US|complete-1", partial=False))
@@ -297,8 +233,7 @@ def test_drain_loop_partial_debounces_until_quiet_period() -> None:
         done_evt.set()
 
     key = "doc1|en-US|INCOMPLETE_WRITER_AGENT_INTERNAL_STRING"
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.2):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.2):
         q._ensure_workers()
         # Send 3 partial enqueues spaced by 50ms (total 100ms < 200ms pause)
         for seq in (1, 2, 3):
@@ -332,8 +267,7 @@ def test_drain_loop_complete_dispatched_while_partial_pending() -> None:
     incomplete_key = "doc1|en-US|INCOMPLETE_WRITER_AGENT_INTERNAL_STRING"
     complete_key = "doc1|en-US|complete-key"
 
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.4):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_WORKER_PAUSE_TIMEOUT_S", 0.4):
         q._ensure_workers()
         q.enqueue(_item(1, key=incomplete_key, partial=True))
         time.sleep(0.02)
@@ -366,8 +300,7 @@ def test_drain_loop_exception_resilience() -> None:
             q.stop()
             second_done.set()
 
-    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), \
-         patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
+    with patch("plugin.writer.locale.grammar_worker.run_llm_and_cache_batch", side_effect=fake_run), patch("plugin.writer.locale.grammar_proofread_locale.GRAMMAR_COMPLETE_COALESCE_S", 0.01):
         q._ensure_workers()
         q.enqueue(_item(1, key="k1", partial=False))
         assert first_failed.wait(timeout=2.0)
@@ -428,16 +361,13 @@ def test_ensure_workers_spawns_up_to_config() -> None:
     def sleep_unlocked(_sec: float) -> None:
         assert not q._lock.locked()
 
-    with patch("plugin.writer.locale.grammar_proofread_locale.grammar_max_in_flight", return_value=3), \
-         patch("plugin.writer.locale.grammar_work_queue.threading.Thread", side_effect=track_thread), \
-         patch("plugin.writer.locale.grammar_work_queue.time.sleep", side_effect=sleep_unlocked) as sleep_mock:
+    with patch("plugin.writer.locale.grammar_proofread_locale.grammar_max_in_flight", return_value=3), patch("plugin.writer.locale.grammar_work_queue.threading.Thread", side_effect=track_thread), patch("plugin.writer.locale.grammar_work_queue.time.sleep", side_effect=sleep_unlocked) as sleep_mock:
         q._ensure_workers()
     assert sleep_mock.call_count == 0
     assert q._worker_count == 3
     assert started == ["writeragent-grammar-queue-0", "writeragent-grammar-queue-1", "writeragent-grammar-queue-2"]
     # Idempotent: second call does not spawn more when count already matches desired.
-    with patch("plugin.writer.locale.grammar_proofread_locale.grammar_max_in_flight", return_value=3), \
-         patch("plugin.writer.locale.grammar_work_queue.threading.Thread", side_effect=track_thread):
+    with patch("plugin.writer.locale.grammar_proofread_locale.grammar_max_in_flight", return_value=3), patch("plugin.writer.locale.grammar_work_queue.threading.Thread", side_effect=track_thread):
         q._ensure_workers()
     assert q._worker_count == 3
     assert len(started) == 3
@@ -446,6 +376,7 @@ def test_ensure_workers_spawns_up_to_config() -> None:
 # ---------------------------------------------------------------------------
 # Tests for filter_stale_and_group
 # ---------------------------------------------------------------------------
+
 
 def test_filter_stale_and_group_skips_stale() -> None:
     items = [_item(1, key="k1"), _item(2, key="k2"), _item(3, key="k3")]
@@ -492,16 +423,7 @@ def test_enqueue_misses() -> None:
     queue = MagicMock()
     ctx = MagicMock()
     uncached = [(0, 14, "Sentence one. "), (14, 27, "Sentence two.")]
-    enqueue_misses(
-        queue,
-        ctx,
-        "doc1",
-        "en-US",
-        uncached,
-        provider="custom-prov",
-        checker_identity="custom-ident",
-        paragraph_text="Sentence one. Sentence two.",
-    )
+    enqueue_misses(queue, ctx, "doc1", "en-US", uncached, provider="custom-prov", checker_identity="custom-ident", paragraph_text="Sentence one. Sentence two.")
     assert queue.enqueue.call_count == 2
     item1 = queue.enqueue.call_args_list[0][0][0]
     item2 = queue.enqueue.call_args_list[1][0][0]
@@ -570,16 +492,7 @@ def test_enqueue_misses_emits_one_queued_status() -> None:
     uncached = [(0, 14, "Sentence one. "), (14, 27, "Sentence two.")]
     with patch("plugin.writer.locale.grammar_work_queue.get_grammar_status") as mock_get_status:
         mock_status = mock_get_status.return_value
-        enqueue_misses(
-            queue,
-            ctx,
-            "doc1",
-            "en-US",
-            uncached,
-            provider="llm",
-            checker_identity="llm:test-model",
-            paragraph_text="Sentence one. Sentence two.",
-        )
+        enqueue_misses(queue, ctx, "doc1", "en-US", uncached, provider="llm", checker_identity="llm:test-model", paragraph_text="Sentence one. Sentence two.")
     mock_status.start.assert_called_once_with("2 sentences", result="queued", routine=True)
     assert queue.enqueue.call_count == 2
 

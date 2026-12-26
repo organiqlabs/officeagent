@@ -22,13 +22,7 @@ import re
 from typing import TYPE_CHECKING, Any, Callable
 from com.sun.star.sheet.Border import BOTTOM, LEFT, RIGHT, TOP
 
-from plugin.calc.address_utils import (
-    format_address,
-    format_range_address,
-    is_cell_token,
-    parse_address,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import format_address, format_range_address, is_cell_token, parse_address, split_sheet_prefix
 from plugin.calc.base import CALC_SHEET_PREFIX_NOTE, ToolCalcRangeBase
 from plugin.calc.bridge import CalcBridge, NamedRangeHit, is_agent_visible_sheet
 from plugin.calc.calc_utils import range_args
@@ -149,11 +143,7 @@ def _resolve_container(doc: Any, scope: str | None) -> tuple[Any, str, Any | Non
     return sheet.NamedRanges, sheet.getName(), sheet
 
 
-def _resolve_named_range_target(
-    doc: Any,
-    name: str,
-    scope: str | None,
-) -> NamedRangeHit:
+def _resolve_named_range_target(doc: Any, name: str, scope: str | None) -> NamedRangeHit:
     """Return the resolved named range or raise ToolExecutionError.
 
     An explicit scope (including ``global``) uses only that container.
@@ -164,21 +154,13 @@ def _resolve_named_range_target(
         container, effective_scope, sheet_obj = _resolve_container(doc, scope_text)
         if not container.hasByName(name):
             names = [str(n) for n in container.getElementNames()]
-            raise ToolExecutionError(
-                f"No named range found with name '{name}' in scope '{effective_scope}'.",
-                code="NAMED_RANGE_NOT_FOUND",
-                details=name_miss_details(name, names, "named_range_list"),
-            )
+            raise ToolExecutionError(f"No named range found with name '{name}' in scope '{effective_scope}'.", code="NAMED_RANGE_NOT_FOUND", details=name_miss_details(name, names, "named_range_list"))
         return NamedRangeHit(container, effective_scope, sheet_obj, container.getByName(name))
 
     found = CalcBridge(doc).find_named_range(name)
     if found is None:
         listed = [str(n) for n in doc.NamedRanges.getElementNames()]
-        raise ToolExecutionError(
-            f"No named range found with name '{name}'.",
-            code="NAMED_RANGE_NOT_FOUND",
-            details=name_miss_details(name, listed, "named_range_list"),
-        )
+        raise ToolExecutionError(f"No named range found with name '{name}'.", code="NAMED_RANGE_NOT_FOUND", details=name_miss_details(name, listed, "named_range_list"))
     return found
 
 
@@ -210,19 +192,7 @@ def _extract_range_info(nr: Any, scope: str, doc: Any) -> dict[str, Any]:
     """Extract structured metadata dictionary from an XNamedRange object."""
     type_code = int(nr.getType())
     pos = nr.getReferencePosition()
-    info: dict[str, Any] = {
-        "name": nr.getName(),
-        "scope": scope,
-        "content": nr.getContent(),
-        "type_code": type_code,
-        "flags": _format_flags(type_code),
-        "base_position": {
-            "sheet_index": pos.Sheet,
-            "column": pos.Column,
-            "row": pos.Row,
-            "address": format_address(pos.Column, pos.Row),
-        },
-    }
+    info: dict[str, Any] = {"name": nr.getName(), "scope": scope, "content": nr.getContent(), "type_code": type_code, "flags": _format_flags(type_code), "base_position": {"sheet_index": pos.Sheet, "column": pos.Column, "row": pos.Row, "address": format_address(pos.Column, pos.Row)}}
 
     # getReferredCells is null for a formula name.
     cells = uno_read(nr.getReferredCells, None)
@@ -286,7 +256,10 @@ class NamedRangeGetInfo(ToolCalcRangeBase):
     description: str = "Retrieves detailed metadata, reference coordinates, flags, and base address for a specific named range."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {"name": {"type": "string", "description": "The name of the defined range to inspect."}, "scope": {"type": "string", "description": "Omit to prefer the active sheet's local name over a same-spelled global name, then the workbook, then other visible sheets. 'global' or a sheet name forces that container, including a _-prefixed sheet."}},
+        "properties": {
+            "name": {"type": "string", "description": "The name of the defined range to inspect."},
+            "scope": {"type": "string", "description": "Omit to prefer the active sheet's local name over a same-spelled global name, then the workbook, then other visible sheets. 'global' or a sheet name forces that container, including a _-prefixed sheet."},
+        },
         "required": ["name"],
     }
     is_mutation: bool | None = False
@@ -429,26 +402,13 @@ class NamedRangeDelete(ToolCalcRangeBase):
     """Delete an existing named range from the workbook or specific sheet."""
 
     name: str | None = "named_range_delete"
-    description: str = (
-        "Deletes an existing named range from global or sheet-specific scope. "
-        "Refused (nothing deleted) when formulas or named ranges would turn into #NAME? unless confirm=true."
-    )
+    description: str = "Deletes an existing named range from global or sheet-specific scope. Refused (nothing deleted) when formulas or named ranges would turn into #NAME? unless confirm=true."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "name": {"type": "string", "description": "Name of the range to delete."},
-            "scope": {
-                "type": "string",
-                "description": "Omit to resolve like named_range_get_info (active sheet shadows a same-spelled global name). 'global' or a sheet name forces that container.",
-            },
-            "confirm": {
-                "type": "boolean",
-                "default": False,
-                "description": (
-                    "Set true to delete even when formulas or named ranges would turn into #NAME?. "
-                    "When false, such a delete is refused and nothing changes."
-                ),
-            },
+            "scope": {"type": "string", "description": "Omit to resolve like named_range_get_info (active sheet shadows a same-spelled global name). 'global' or a sheet name forces that container."},
+            "confirm": {"type": "boolean", "default": False, "description": ("Set true to delete even when formulas or named ranges would turn into #NAME?. When false, such a delete is refused and nothing changes.")},
         },
         "required": ["name"],
     }
@@ -475,10 +435,7 @@ class NamedRangeDelete(ToolCalcRangeBase):
 
         def _would_break(what: str) -> str:
             if shadows_global:
-                return (
-                    f"Deleting sheet-local named range '{nr_name}' would rebind {what} "
-                    f"to the global name '{nr_name}' or turn them into #NAME?."
-                )
+                return f"Deleting sheet-local named range '{nr_name}' would rebind {what} to the global name '{nr_name}' or turn them into #NAME?."
             return f"Deleting named range '{nr_name}' would turn {what} into #NAME?."
 
         def _now_broken(what: str) -> str:
@@ -486,15 +443,7 @@ class NamedRangeDelete(ToolCalcRangeBase):
                 return f"{what} now refer to the global name '{nr_name}' or show #NAME?. One Ctrl+Z undoes the deletion."
             return f"{what} now show #NAME?. One Ctrl+Z undoes the deletion."
 
-        result = confirm_or_refuse_delete(
-            tool_name="named_range_delete",
-            confirm=confirm,
-            mutate=_mutate,
-            refs=SheetRefs(broken, broken_names),
-            would_break_msg=_would_break,
-            now_broken_msg=_now_broken,
-            extra_details={"name": nr_name, "scope": effective_scope},
-        )
+        result = confirm_or_refuse_delete(tool_name="named_range_delete", confirm=confirm, mutate=_mutate, refs=SheetRefs(broken, broken_names), would_break_msg=_would_break, now_broken_msg=_now_broken, extra_details={"name": nr_name, "scope": effective_scope})
         return make_tool_ok(**result)
 
 

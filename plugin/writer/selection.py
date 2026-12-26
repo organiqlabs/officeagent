@@ -10,6 +10,7 @@ follow-up edit should be consecutive.
 In a sidebar turn, target='selection' reads the Send-time SelectionPin rather than the live
 view, so set_selection updates that pin when present; MCP contexts carry no pin.
 """
+
 from typing import Any
 import logging
 
@@ -59,11 +60,7 @@ class SetSelection(ToolBase):
             "char_start": {
                 "type": "integer",
                 "minimum": 0,
-                "description": (
-                    "Alternative to search_text: 0-based start offset in get_content's document_length "
-                    "space (same as search return_offsets). Must be in a paragraph, not in a table; "
-                    "an offset inside a field or footnote number covers all of it."
-                ),
+                "description": ("Alternative to search_text: 0-based start offset in get_content's document_length space (same as search return_offsets). Must be in a paragraph, not in a table; an offset inside a field or footnote number covers all of it."),
             },
             "char_end": {"type": "integer", "minimum": 0, "description": "End offset (exclusive, same space), required with char_start."},
         },
@@ -104,44 +101,23 @@ class SetSelection(ToolBase):
             if not search_str.strip():
                 return self._tool_error("search_text is empty after normalization.", code="INVALID_PARAM")
 
-            return self._select_by_search(
-                ctx, controller, search_str, kwargs.get("occurrence", 0), case_sensitive
-            )
+            return self._select_by_search(ctx, controller, search_str, kwargs.get("occurrence", 0), case_sensitive)
 
         found = visible_body_range(doc, char_start, char_end)
         if found is None:
             return self._tool_error("Could not reach character range in document.", code="TOOL_EXECUTION_ERROR")
         controller.select(found.cursor)
         update_selection_pin(ctx, found.cursor)
-        result: dict[str, Any] = {
-            "status": "ok",
-            "selected_text": found.text,
-            "length": len(found.text),
-            "char_start": found.start,
-        }
+        result: dict[str, Any] = {"status": "ok", "selected_text": found.text, "length": len(found.text), "char_start": found.start}
         if found.end < char_end:
             result["warning"] = "The range ends past the readable text; it was cut at offset %d." % found.end
         else:
             result["char_end"] = found.end
         return result
 
-    def _select_by_search(
-        self,
-        ctx: Any,
-        controller: Any,
-        search_str: str,
-        raw_occurrence: Any,
-        case_sensitive: bool | None,
-    ) -> dict[str, Any]:
+    def _select_by_search(self, ctx: Any, controller: Any, search_str: str, raw_occurrence: Any, case_sensitive: bool | None) -> dict[str, Any]:
         doc = ctx.doc
-        found, err, mode = occurrence_range_or_error(
-            doc,
-            search_str,
-            raw_occurrence,
-            case_sensitive=case_sensitive,
-            subject="search_text",
-            allow_index_fallback=True,
-        )
+        found, err, mode = occurrence_range_or_error(doc, search_str, raw_occurrence, case_sensitive=case_sensitive, subject="search_text", allow_index_fallback=True)
         if found is None:
             assert err is not None
             res = err
@@ -149,10 +125,6 @@ class SetSelection(ToolBase):
             controller.select(found)
             update_selection_pin(ctx, found)
             fields = _read_selection_fields(doc, found)
-            res = {
-                "status": "ok",
-                **fields,
-                "location": describe_match_location(found, doc),
-            }
+            res = {"status": "ok", **fields, "location": describe_match_location(found, doc)}
         mode.apply_result_fields(res)
         return res

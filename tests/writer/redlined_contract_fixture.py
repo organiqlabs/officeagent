@@ -40,16 +40,12 @@ _TOC = (
     '<text:table-of-content text:name="Contents" text:protected="true"><text:table-of-content-source text:outline-level="2">'
     "<text:index-title-template>Contents</text:index-title-template>"
     + "".join(
-        '<text:table-of-content-entry-template text:outline-level="%d" text:style-name="Standard"><text:index-entry-chapter/><text:index-entry-text/>'
-        '<text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/></text:table-of-content-entry-template>' % level
+        '<text:table-of-content-entry-template text:outline-level="%d" text:style-name="Standard"><text:index-entry-chapter/><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/></text:table-of-content-entry-template>' % level
         for level in (1, 2)
     )
     + '</text:table-of-content-source><text:index-body><text:p text:style-name="Standard">Contents</text:p></text:index-body></text:table-of-content>\n'
 )
-_WORDS = (
-    "the Supplier shall deliver the Services to the Customer in accordance with this Agreement and any applicable Schedule "
-    "notwithstanding prior written notice of termination by either party under the governing law"
-).split()
+_WORDS = ("the Supplier shall deliver the Services to the Customer in accordance with this Agreement and any applicable Schedule notwithstanding prior written notice of termination by either party under the governing law").split()
 
 
 @dataclass(frozen=True)
@@ -71,10 +67,7 @@ class _Changes:
 
     def _region(self, kind: str, content: str) -> str:
         rid = "ct%d" % (len(self.regions) + 1)
-        self.regions.append(
-            '<text:changed-region xml:id="%s" text:id="%s"><text:%s><office:change-info><dc:creator>%s</dc:creator>'
-            "<dc:date>2026-01-02T03:04:05</dc:date></office:change-info>%s</text:%s></text:changed-region>\n" % (rid, rid, kind, AUTHOR, content, kind)
-        )
+        self.regions.append('<text:changed-region xml:id="%s" text:id="%s"><text:%s><office:change-info><dc:creator>%s</dc:creator><dc:date>2026-01-02T03:04:05</dc:date></office:change-info>%s</text:%s></text:changed-region>\n' % (rid, rid, kind, AUTHOR, content, kind))
         return rid
 
     def insert(self, text: str) -> str:
@@ -115,15 +108,7 @@ def _table(name: str, changes: _Changes, redlined: bool) -> str:
     return "".join(out) + "</table:table>\n"
 
 
-def build_redlined_contract(
-    articles: int = 60,
-    sections: int = 4,
-    clauses: int = 7,
-    tables: int = 6,
-    redline_every: int = 8,
-    multi_every: int = 400,
-    shared_list: bool = False,
-) -> RedlinedContract:
+def build_redlined_contract(articles: int = 60, sections: int = 4, clauses: int = 7, tables: int = 6, redline_every: int = 8, multi_every: int = 400, shared_list: bool = False) -> RedlinedContract:
     """Build the contract. The defaults lay out to about 300 pages with about 480 changes.
 
     ``redline_every=0`` gives the same base text with no tracked changes. One clause in

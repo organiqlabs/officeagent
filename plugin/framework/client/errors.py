@@ -28,13 +28,7 @@ _ZAI_CODING_PLAN_ENDPOINT = "https://api.z.ai/api/coding/paas/v4"
 
 # Issue #570: Ollama/llama.cpp died at prefill (Windows AV or prompt overflow).
 # Ollama 0.20+ reports the same runner death as "model runner has unexpectedly stopped".
-_LLAMA_SERVER_CRASH_MARKERS = (
-    "llama-server process has terminated",
-    "0xc0000005",
-    "truncating input prompt",
-    "prompt overflow",
-    "model runner has unexpectedly stopped",
-)
+_LLAMA_SERVER_CRASH_MARKERS = ("llama-server process has terminated", "0xc0000005", "truncating input prompt", "prompt overflow", "model runner has unexpectedly stopped")
 
 
 def format_context_window_label(num_ctx: Any) -> str | None:
@@ -64,11 +58,7 @@ def local_model_overflow_message(context_window: int | None = None) -> str:
 def is_local_model_server_crash(text: Any) -> bool:
     """True for llama-server death / access violation / prompt-overflow 500 bodies."""
     lower = str(text or "").lower()
-    return (
-        any(marker in lower for marker in _LLAMA_SERVER_CRASH_MARKERS)
-        or ("llama.cpp" in lower and "overflow" in lower)
-        or ("overflowed a" in lower and "context window" in lower)
-    )
+    return any(marker in lower for marker in _LLAMA_SERVER_CRASH_MARKERS) or ("llama.cpp" in lower and "overflow" in lower) or ("overflowed a" in lower and "context window" in lower)
 
 
 _SENTENCE_ENDINGS = (".", "!", "?", "。", "！", "？", "।", "۔")
@@ -89,14 +79,7 @@ def _join_http_error_body(base: str, content: str, *, is_snippet: bool = False) 
     return base + sep + content
 
 
-def format_http_error_response(
-    status: int,
-    reason: str,
-    err_body: str,
-    context_window: int | None = None,
-    *,
-    source: str | None = None,
-) -> str:
+def format_http_error_response(status: int, reason: str, err_body: str, context_window: int | None = None, *, source: str | None = None) -> str:
     """Build error message including response body for display in chat/UI.
 
     ``source`` names the host for non-LLM callers; when omitted, the label
@@ -247,10 +230,7 @@ _OVERLOAD_TEXT_MARKERS = ("overload", "rate_limit", "rate limit", "too many requ
 # Explicit HTTP status indicator (e.g. "HTTP 429", "status 503", "HTTP status 429", "error code 503").
 # Bare 429 or 503 (such as "limit is 503 tokens" or "4290 tokens") must never match.
 # Overload detection requires structured HTTP status or phrase markers, not bare 429/503 substrings.
-_HTTP_STATUS_OVERLOAD_RE = re.compile(
-    r"\b(?:https?|status(?:\s+code)?|http\s+error|error\s+code)\s*(?:is\s*|:\s*)?(?:429|503|529)\b",
-    re.IGNORECASE,
-)
+_HTTP_STATUS_OVERLOAD_RE = re.compile(r"\b(?:https?|status(?:\s+code)?|http\s+error|error\s+code)\s*(?:is\s*|:\s*)?(?:429|503|529)\b", re.IGNORECASE)
 
 
 def _error_code_is_overload(value: Any) -> bool:

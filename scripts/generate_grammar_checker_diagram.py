@@ -15,7 +15,8 @@ from typing import Optional, List
 
 class FlowColor(str, Enum):
     """Color categories for the flowchart"""
-    UI_FLOW = "ui_flow"      # Blues for UI/main thread flow
+
+    UI_FLOW = "ui_flow"  # Blues for UI/main thread flow
     DELAY_CACHE = "delay_cache"  # Reds for delays and caches
     PROCESSING = "processing"  # Greens for LLM processing
 
@@ -23,6 +24,7 @@ class FlowColor(str, Enum):
 @dataclass
 class FlowNode:
     """Represents a node in the grammar checker flowchart"""
+
     id: str
     label: str
     description: str
@@ -33,6 +35,7 @@ class FlowNode:
 @dataclass
 class FlowEdge:
     """Represents an edge/connection between nodes"""
+
     from_node: str
     to_node: str
     label: str
@@ -51,171 +54,31 @@ class GrammarCheckerFlowchart:
         """Define all nodes in the grammar checking flow"""
         return [
             # UI / Main Thread Flow (Blues)
-            FlowNode(
-                id="writer_ui",
-                label="Writer UI",
-                description="LibreOffice Writer user interface - user types text",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="proofreading_call",
-                label="doProofreading()",
-                description="XProofreader.doProofreading called by LibreOffice Linguistic2",
-                color=FlowColor.UI_FLOW,
-                shape="round"
-            ),
-            FlowNode(
-                id="check_enabled",
-                label="Check Enabled",
-                description="Check if doc.grammar_proofreader_enabled is true",
-                color=FlowColor.UI_FLOW,
-                shape="diamond"
-            ),
-            FlowNode(
-                id="batch_check",
-                label="nStartOfSentencePosition == 0",
-                description="Only process on sentence-start pass (Lightproof pattern)",
-                color=FlowColor.UI_FLOW,
-                shape="diamond"
-            ),
-            FlowNode(
-                id="cap_text",
-                label="Cap at 500 chars",
-                description="Limit to GRAMMAR_PROOFREAD_MAX_CHARS for LLM",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="split_sentences",
-                label="Split into Sentences",
-                description="Use BreakIterator or regex to split text into sentences",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="cache_lookup",
-                label="Sentence Cache Lookup",
-                description="Check cache for each sentence (locale + fingerprint key)",
-                color=FlowColor.UI_FLOW,
-                shape="diamond"
-            ),
-            FlowNode(
-                id="return_cached",
-                label="Return Cached Errors",
-                description="All sentences cached - return immediately with cached errors",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="partial_cache_hit",
-                label="Partial Cache Hit",
-                description="Return cached errors now, enqueue uncached sentences",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="return_empty",
-                label="Return Empty (Async)",
-                description="Cache miss - return empty, squiggles appear later",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-            FlowNode(
-                id="emit_status",
-                label="Emit Status",
-                description="Emit grammar:status event for sidebar progress",
-                color=FlowColor.UI_FLOW,
-                shape="box"
-            ),
-
+            FlowNode(id="writer_ui", label="Writer UI", description="LibreOffice Writer user interface - user types text", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="proofreading_call", label="doProofreading()", description="XProofreader.doProofreading called by LibreOffice Linguistic2", color=FlowColor.UI_FLOW, shape="round"),
+            FlowNode(id="check_enabled", label="Check Enabled", description="Check if doc.grammar_proofreader_enabled is true", color=FlowColor.UI_FLOW, shape="diamond"),
+            FlowNode(id="batch_check", label="nStartOfSentencePosition == 0", description="Only process on sentence-start pass (Lightproof pattern)", color=FlowColor.UI_FLOW, shape="diamond"),
+            FlowNode(id="cap_text", label="Cap at 500 chars", description="Limit to GRAMMAR_PROOFREAD_MAX_CHARS for LLM", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="split_sentences", label="Split into Sentences", description="Use BreakIterator or regex to split text into sentences", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="cache_lookup", label="Sentence Cache Lookup", description="Check cache for each sentence (locale + fingerprint key)", color=FlowColor.UI_FLOW, shape="diamond"),
+            FlowNode(id="return_cached", label="Return Cached Errors", description="All sentences cached - return immediately with cached errors", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="partial_cache_hit", label="Partial Cache Hit", description="Return cached errors now, enqueue uncached sentences", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="return_empty", label="Return Empty (Async)", description="Cache miss - return empty, squiggles appear later", color=FlowColor.UI_FLOW, shape="box"),
+            FlowNode(id="emit_status", label="Emit Status", description="Emit grammar:status event for sidebar progress", color=FlowColor.UI_FLOW, shape="box"),
             # Delay / Cache Components (Reds)
-            FlowNode(
-                id="enqueue",
-                label="Enqueue Work Item",
-                description="Add GrammarWorkItem to _GrammarWorkQueue with sequence number",
-                color=FlowColor.DELAY_CACHE,
-                shape="cylinder"
-            ),
-            FlowNode(
-                id="work_queue",
-                label="_GrammarWorkQueue",
-                description="Single sequential worker thread with queue.Queue",
-                color=FlowColor.DELAY_CACHE,
-                shape="cylinder"
-            ),
-            FlowNode(
-                id="debounce",
-                label="1s Debounce",
-                description="GRAMMAR_WORKER_PAUSE_TIMEOUT_S (grammar_proofread_locale.py) - wait for typing to pause",
-                color=FlowColor.DELAY_CACHE,
-                shape="diamond"
-            ),
-            FlowNode(
-                id="deduplicate",
-                label="Deduplicate Batch",
-                description="Keep newest per inflight_key (doc_id|locale), drop prefix conflicts",
-                color=FlowColor.DELAY_CACHE,
-                shape="box"
-            ),
-            FlowNode(
-                id="sentence_cache",
-                label="Sentence Cache (LRU 2048)",
-                description="_SENTENCE_CACHE: OrderedDict with locale|fp keys",
-                color=FlowColor.DELAY_CACHE,
-                shape="cylinder"
-            ),
-            FlowNode(
-                id="prefix_compaction",
-                label="Prefix Compaction",
-                description="Evict incomplete strict-prefix predecessors (max 10 scan)",
-                color=FlowColor.DELAY_CACHE,
-                shape="box"
-            ),
-
+            FlowNode(id="enqueue", label="Enqueue Work Item", description="Add GrammarWorkItem to _GrammarWorkQueue with sequence number", color=FlowColor.DELAY_CACHE, shape="cylinder"),
+            FlowNode(id="work_queue", label="_GrammarWorkQueue", description="Single sequential worker thread with queue.Queue", color=FlowColor.DELAY_CACHE, shape="cylinder"),
+            FlowNode(id="debounce", label="1s Debounce", description="GRAMMAR_WORKER_PAUSE_TIMEOUT_S (grammar_proofread_locale.py) - wait for typing to pause", color=FlowColor.DELAY_CACHE, shape="diamond"),
+            FlowNode(id="deduplicate", label="Deduplicate Batch", description="Keep newest per inflight_key (doc_id|locale), drop prefix conflicts", color=FlowColor.DELAY_CACHE, shape="box"),
+            FlowNode(id="sentence_cache", label="Sentence Cache (LRU 2048)", description="_SENTENCE_CACHE: OrderedDict with locale|fp keys", color=FlowColor.DELAY_CACHE, shape="cylinder"),
+            FlowNode(id="prefix_compaction", label="Prefix Compaction", description="Evict incomplete strict-prefix predecessors (max 10 scan)", color=FlowColor.DELAY_CACHE, shape="box"),
             # LLM Processing (Greens)
-            FlowNode(
-                id="filter_uncached",
-                label="Filter Uncached Sentences",
-                description="Only send sentences not in cache to LLM",
-                color=FlowColor.PROCESSING,
-                shape="box"
-            ),
-            FlowNode(
-                id="llm_request",
-                label="LLM Request",
-                description="Send to LlmClient with grammar system prompt + response_format=json",
-                color=FlowColor.PROCESSING,
-                shape="round"
-            ),
-            FlowNode(
-                id="parse_response",
-                label="Parse JSON Response",
-                description="Parse errors from LLM JSON with safe_json_loads + json_repair",
-                color=FlowColor.PROCESSING,
-                shape="box"
-            ),
-            FlowNode(
-                id="normalize_errors",
-                label="Normalize Errors",
-                description="Map wrong substrings to absolute positions, handle overlaps",
-                color=FlowColor.PROCESSING,
-                shape="box"
-            ),
-            FlowNode(
-                id="cache_put",
-                label="Cache Sentence Errors",
-                description="Store normalized errors in sentence cache per sentence",
-                color=FlowColor.DELAY_CACHE,
-                shape="cylinder"
-            ),
-            FlowNode(
-                id="llm_concurrency",
-                label="llm_request_lane()",
-                description="Prevent concurrent grammar/chat LLM calls",
-                color=FlowColor.DELAY_CACHE,
-                shape="box"
-            ),
+            FlowNode(id="filter_uncached", label="Filter Uncached Sentences", description="Only send sentences not in cache to LLM", color=FlowColor.PROCESSING, shape="box"),
+            FlowNode(id="llm_request", label="LLM Request", description="Send to LlmClient with grammar system prompt + response_format=json", color=FlowColor.PROCESSING, shape="round"),
+            FlowNode(id="parse_response", label="Parse JSON Response", description="Parse errors from LLM JSON with safe_json_loads + json_repair", color=FlowColor.PROCESSING, shape="box"),
+            FlowNode(id="normalize_errors", label="Normalize Errors", description="Map wrong substrings to absolute positions, handle overlaps", color=FlowColor.PROCESSING, shape="box"),
+            FlowNode(id="cache_put", label="Cache Sentence Errors", description="Store normalized errors in sentence cache per sentence", color=FlowColor.DELAY_CACHE, shape="cylinder"),
+            FlowNode(id="llm_concurrency", label="llm_request_lane()", description="Prevent concurrent grammar/chat LLM calls", color=FlowColor.DELAY_CACHE, shape="box"),
         ]
 
     def _define_edges(self) -> List[FlowEdge]:
@@ -228,7 +91,6 @@ class GrammarCheckerFlowchart:
             FlowEdge("batch_check", "cap_text", "nStart == 0"),
             FlowEdge("cap_text", "split_sentences", ""),
             FlowEdge("split_sentences", "cache_lookup", ""),
-
             # Cache hit paths
             FlowEdge("cache_lookup", "return_cached", "All cached"),
             FlowEdge("cache_lookup", "partial_cache_hit", "Partial hit"),
@@ -237,13 +99,11 @@ class GrammarCheckerFlowchart:
             FlowEdge("cache_lookup", "enqueue", "Cache miss"),
             FlowEdge("enqueue", "emit_status", ""),
             FlowEdge("enqueue", "return_empty", ""),
-
             # Queue processing path
             FlowEdge("enqueue", "work_queue", "Add with seq#"),
             FlowEdge("work_queue", "debounce", "Worker thread waits"),
             FlowEdge("debounce", "deduplicate", "Pause expired\nBatch collected"),
             FlowEdge("deduplicate", "filter_uncached", "Survivors after dedup"),
-
             # LLM processing path
             FlowEdge("filter_uncached", "llm_concurrency", "Has uncached sentences"),
             FlowEdge("llm_concurrency", "llm_request", "Acquired lane"),
@@ -251,11 +111,9 @@ class GrammarCheckerFlowchart:
             FlowEdge("parse_response", "normalize_errors", "Parsed items"),
             FlowEdge("normalize_errors", "cache_put", "Normalized errors"),
             FlowEdge("cache_put", "emit_status", "Cached complete"),
-
             # Cache compaction
             FlowEdge("cache_put", "prefix_compaction", "If incomplete sentence"),
             FlowEdge("prefix_compaction", "sentence_cache", "Evict prefix predecessors"),
-
             # Skip paths
             FlowEdge("check_enabled", "return_empty", "Disabled", "Disabled"),
             FlowEdge("batch_check", "return_empty", "nStart != 0", "Incremental call"),
@@ -280,16 +138,16 @@ class GrammarCheckerFlowchart:
         for node in self.nodes:
             if node.shape == "cylinder":
                 # Cylinder: [(label)] syntax
-                lines.append(f"    {node.id}[(\"{node.label}\")]")
+                lines.append(f'    {node.id}[("{node.label}")]')
             elif node.shape == "round":
                 # Round/Stadium: (label)
-                lines.append(f"    {node.id}(\"{node.label}\")")
+                lines.append(f'    {node.id}("{node.label}")')
             elif node.shape == "diamond":
                 # Diamond: {label}
-                lines.append(f"    {node.id}{{\"{node.label}\"}}")
+                lines.append(f'    {node.id}{{"{node.label}"}}')
             else:  # box
                 # Box: [label]
-                lines.append(f"    {node.id}[\"{node.label}\"]")
+                lines.append(f'    {node.id}["{node.label}"]')
             lines.append(f"    class {node.id} {node.color.value}")
         lines.append("")
 
@@ -299,9 +157,9 @@ class GrammarCheckerFlowchart:
             to_id = edge.to_node
             label = edge.label.replace("\n", "<br>")
             if edge.condition:
-                lines.append(f"    {from_id} -->|\"{label}\"| {to_id}")
+                lines.append(f'    {from_id} -->|"{label}"| {to_id}')
             elif label:
-                lines.append(f"    {from_id} -- \"{label}\" --> {to_id}")
+                lines.append(f'    {from_id} -- "{label}" --> {to_id}')
             else:
                 lines.append(f"    {from_id} --> {to_id}")
 
@@ -435,7 +293,7 @@ class GrammarCheckerFlowchart:
         lines.append("### Prefix Compaction")
         lines.append("- For incomplete sentences: scan newest 10 cache entries")
         lines.append("- Evict strict-prefix predecessors of same locale")
-        lines.append("- Example: typing \"The qu\", \"The qui\", ..., \"The quick\" → only \"The quick\" cached")
+        lines.append('- Example: typing "The qu", "The qui", ..., "The quick" → only "The quick" cached')
         lines.append("- Prevents LRU churn during incremental typing")
         lines.append("- O(n) where n ≤ 10 → very fast")
         lines.append("")

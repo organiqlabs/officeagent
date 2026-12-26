@@ -42,10 +42,8 @@ class _KnownSecretsState(TypedDict):
 def _known_secrets_state() -> _KnownSecretsState:
     return process_global("known_secrets_state", lambda: _KnownSecretsState(lock=threading.Lock(), secrets=set()))
 
-_SECRET_KEY_WORD_RE = re.compile(
-    r"api[_.\-]?key|token|secret|password|passwd|passphrase|private[_.\-]?key|authorization|bearer|credentials?|cookie",
-    re.IGNORECASE,
-)
+
+_SECRET_KEY_WORD_RE = re.compile(r"api[_.\-]?key|token|secret|password|passwd|passphrase|private[_.\-]?key|authorization|bearer|credentials?|cookie", re.IGNORECASE)
 _KEY_WORD_RE = re.compile(r"key", re.IGNORECASE)
 
 
@@ -83,10 +81,7 @@ def is_secret_key(key: str) -> bool:
 # Group 1 is the key's backslash run; group 4 is the value's opening backslash run, which can
 # differ when a Python repr is inside JSON or JSON is inside a Python repr.
 _SECRET_PAIR_RE = re.compile(r"""(?<!\\)(\\*)(["'])([^"'\\\n]{1,64})\1\2\s*:\s*(?:(\\*)(["'])|(-?\d[\d.eE+-]*))""")
-_CLOSING_QUOTE_RES = {
-    '"': re.compile(r'(?<!\\)(\\*)"'),
-    "'": re.compile(r"(?<!\\)(\\*)'"),
-}
+_CLOSING_QUOTE_RES = {'"': re.compile(r'(?<!\\)(\\*)"'), "'": re.compile(r"(?<!\\)(\\*)'")}
 _AFTER_VALUE_RE = re.compile(r"""\s*(?:[,}\])"']|\\n|$)""")
 # Stop at delimiters, quotes, backslashes, and < > so JSON/repr closers survive and <redacted> stays idempotent.
 # Case-sensitive on bare "Bearer" so lowercase English prose ("the bearer of bad news") is untouched;
@@ -109,14 +104,7 @@ _COOKIE_VALUE_RE = re.compile(r"""[^\s,;'"\\<>\]})]+(?:;[ \t]*[^\s,;'"\\<>\]})]+
 _NON_SECRET_LITERALS = frozenset({"true", "false", "none", "null"})
 
 
-def _find_closing_quote(
-    text: str,
-    quote_char: str,
-    start: int,
-    depth: int,
-    *,
-    after: re.Pattern[str] | None = None,
-) -> int | None:
+def _find_closing_quote(text: str, quote_char: str, start: int, depth: int, *, after: re.Pattern[str] | None = None) -> int | None:
     """Return the end index of the matching closing quote at *depth*, or None if unterminated.
 
     A closing quote has the value's own escape run plus whole escaped backslashes,
@@ -238,12 +226,7 @@ def is_credential_query_name(name: str) -> bool:
     return is_credential_name(name) or low in ("code", "sig") or low.endswith("signature")
 
 
-def redact_secrets(
-    text: str,
-    secrets: Iterable[str] | None,
-    *,
-    min_len: int = 4,
-) -> str:
+def redact_secrets(text: str, secrets: Iterable[str] | None, *, min_len: int = 4) -> str:
     """Replace credential strings with ``<redacted>``. Longer values first."""
     if not text or not secrets:
         return text
@@ -313,10 +296,7 @@ def without_userinfo(rest: str, tail: str) -> str:
 # under-masking is not. `#` is included in `_QUERY_CREDENTIAL_RE` because URL fragments
 # carry OAuth tokens (e.g. `#access_token=...`).
 _SCHEME_USERINFO_RE = re.compile(r"(?<![a-z0-9+.-])([a-z0-9+.-]+://)([^\s\\/?#]+)@", re.IGNORECASE)
-_SCHEME_URL_RE = re.compile(
-    rf"(?:https?|wss?)://(?:{re.escape(LOG_REDACT_SECRET_PLACEHOLDER)}|[^\s\"\\<>])+",
-    re.IGNORECASE,
-)
+_SCHEME_URL_RE = re.compile(rf"(?:https?|wss?)://(?:{re.escape(LOG_REDACT_SECRET_PLACEHOLDER)}|[^\s\"\\<>])+", re.IGNORECASE)
 _QUERY_CREDENTIAL_RE = re.compile(r"([?&#])([a-zA-Z0-9_.-]+)=([^&\s\"\\<>#]+)")
 
 

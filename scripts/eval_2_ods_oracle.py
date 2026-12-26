@@ -16,6 +16,7 @@ Usage:
   .venv/bin/python scripts/eval_2_ods_oracle.py path/to/final_workbook.ods
   .venv/bin/python scripts/eval_2_headed.py --score path/to/final_workbook.ods
 """
+
 from __future__ import annotations
 
 import argparse
@@ -53,14 +54,9 @@ _OFFICE_BOOL = f"{{{_OFFICE_NS}}}boolean-value"
 _TEXT_P = f"{{{_TEXT_NS}}}p"
 
 # Dominant husks / residue observed on Ready-but-empty AFC trials.
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|Error:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|Error:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 # Labels the gold SSC uses ("Sample size") plus explicit R / required size.
-_R_LABEL_RE = re.compile(
-    r"(?i)^\s*(?:required\s+|final\s+(?:required\s+)?)?sample\s+size\s*$|^\s*r\s*$"
-)
+_R_LABEL_RE = re.compile(r"(?i)^\s*(?:required\s+|final\s+(?:required\s+)?)?sample\s+size\s*$|^\s*r\s*$")
 _R_INLINE_RE = re.compile(r"(?i)\bR\s*=\s*(\d+)\b")
 _INT_RE = re.compile(r"^[+-]?\d+(?:\.0+)?$")
 
@@ -341,30 +337,14 @@ def score_sheets(sheets: dict[str, list[list[Cell]]]) -> OracleResult:
     s_flags = 0
     if sample is not None:
         s_flags = sum(1 for row in data_rows if is_flag_one(_flag_cell(row)))
-    if (
-        sample is not None
-        and r_required is not None
-        and r_required >= 1
-        and s_flags < r_required
-    ):
+    if sample is not None and r_required is not None and r_required >= 1 and s_flags < r_required:
         failures.append(f"S={s_flags} flag=1 in column K is < R={r_required}")
 
     husk_cells, scored_cells = _count_scored_husks(data_rows)
     if scored_cells and husk_cells * 2 >= scored_cells:
-        failures.append(
-            f"husk-dominated Sample ({husk_cells}/{scored_cells} scored cells)"
-        )
+        failures.append(f"husk-dominated Sample ({husk_cells}/{scored_cells} scored cells)")
 
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        sheet_names=names,
-        sample_data_rows=len(data_rows),
-        s_flags=s_flags,
-        r_required=r_required,
-        husk_cells=husk_cells,
-        scored_cells=scored_cells,
-    )
+    return OracleResult(passed=not failures, failures=failures, sheet_names=names, sample_data_rows=len(data_rows), s_flags=s_flags, r_required=r_required, husk_cells=husk_cells, scored_cells=scored_cells)
 
 
 def score_workbook(path: Path | str) -> OracleResult:
@@ -382,13 +362,7 @@ def score_workbook(path: Path | str) -> OracleResult:
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        f"  sheets: {', '.join(result.sheet_names) or '(none)'}",
-        f"  sample_data_rows: {result.sample_data_rows}",
-        f"  S={result.s_flags} R={result.r_required}",
-        f"  husks: {result.husk_cells}/{result.scored_cells} scored cells",
-    ]
+    lines = [status, f"  sheets: {', '.join(result.sheet_names) or '(none)'}", f"  sample_data_rows: {result.sample_data_rows}", f"  S={result.s_flags} R={result.r_required}", f"  husks: {result.husk_cells}/{result.scored_cells} scored cells"]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)

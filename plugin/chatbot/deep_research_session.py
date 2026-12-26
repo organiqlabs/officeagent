@@ -12,12 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, ClassVar, TYPE_CHECKING
 
-from plugin.chatbot.sub_agent_tools import (
-    SubAgentResearchWebBase,
-    SubAgentSessionToolBase,
-    collect_sub_agent_tools,
-    get_sub_agent_instructions,
-)
+from plugin.chatbot.sub_agent_tools import SubAgentResearchWebBase, SubAgentSessionToolBase, collect_sub_agent_tools, get_sub_agent_instructions
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -57,24 +52,16 @@ def compose_deep_research_mode_instructions(tool_names: list[str] | tuple[str, .
         parts.append(DEEP_RESEARCH_REPLY_ONLY_INSTRUCTIONS.strip())
     return "\n\n".join(parts)
 
+
 class DeepResearchWebTool(SubAgentResearchWebBase):
     """Multi-step public web research (sidebar Deep Research only; not shallow web_research)."""
 
     specialized_domain: ClassVar[str | None] = "deep_research"
     specialized_cross_cutting: ClassVar[bool] = True
-    required_core_tools: ClassVar[frozenset[str] | None] = frozenset([
-        "get_content",
-        "get_tree",
-        "search",
-        "apply_content",
-    ])
+    required_core_tools: ClassVar[frozenset[str] | None] = frozenset(["get_content", "get_tree", "search", "apply_content"])
     doc_types: list[str] | None = ["writer", "calc", "draw", "impress"]
     name: str | None = "deep_research_search_web"
-    description: str = (
-        "Run breadth/depth public web research on a topic. Returns plain text. "
-        "Summarize findings in reply_to_user; insert formatted HTML with apply_content "
-        "only when that tool is in your tool list."
-    )
+    description: str = "Run breadth/depth public web research on a topic. Returns plain text. Summarize findings in reply_to_user; insert formatted HTML with apply_content only when that tool is in your tool list."
     deep_research: ClassVar[bool] = True
 
 
@@ -86,17 +73,7 @@ def _run_deep_research_agent(ctx: ToolContext, *, query: str = "", history_text:
     tool_names = [t.name for t in tools if t.name]
     mode_text = compose_deep_research_mode_instructions(tool_names)
     instructions = get_sub_agent_instructions(mode_text, tool_names=tool_names)
-    return run_smol_side_turn(
-        ctx,
-        query=query,
-        history_text=history_text,
-        tools=tools,
-        instructions=instructions,
-        examples_key="deep_research",
-        status_message="Deep research...",
-        stop_message="Deep research stopped by user.",
-        error_prefix="Deep research failed",
-    )
+    return run_smol_side_turn(ctx, query=query, history_text=history_text, tools=tools, instructions=instructions, examples_key="deep_research", status_message="Deep research...", stop_message="Deep research stopped by user.", error_prefix="Deep research failed")
 
 
 class DeepResearchSessionTool(SubAgentSessionToolBase):
@@ -106,11 +83,4 @@ class DeepResearchSessionTool(SubAgentSessionToolBase):
     description: str = "Deep Research sub-agent (multi-step web research + optional document insert)."
     agent_label: str = "Deep research"
     runner: Callable[..., dict[str, Any]] | None = staticmethod(_run_deep_research_agent)
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "User message or research task."},
-            "history_text": {"type": "string", "description": "Previous conversation text."},
-        },
-        "required": ["query"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"query": {"type": "string", "description": "User message or research task."}, "history_text": {"type": "string", "description": "Previous conversation text."}}, "required": ["query"]}

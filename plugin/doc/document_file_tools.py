@@ -26,12 +26,7 @@ from plugin.framework.constants import HTML_WRITER_FILTER
 from plugin.framework.doc_type import DOCUMENT_SERVICES, doc_type_label_for_enum, get_document_type
 from plugin.framework.errors import is_disposal
 from plugin.framework.tool import ToolBase, ToolContext
-from plugin.framework.uno_context import (
-    create_property_value,
-    get_desktop,
-    resolve_document_by_url,
-    uno_same,
-)
+from plugin.framework.uno_context import create_property_value, get_desktop, resolve_document_by_url, uno_same
 from plugin.framework.url_utils import path_to_file_url
 
 log = logging.getLogger("writeragent.document_file_tools")
@@ -42,39 +37,10 @@ _CSV_FILTER = "Text - txt - csv (StarCalc)"
 # FilterFactory names for that module; a filter from another module crashes soffice, so the
 # table is keyed by the document's own type and no caller can pass a filter name.
 _FILTERS: dict[str, dict[str, str]] = {
-    "writer": {
-        "odt": "writer8",
-        "ott": "writer8_template",
-        "docx": "MS Word 2007 XML",
-        "doc": "MS Word 97",
-        "rtf": "Rich Text Format",
-        "txt": "Text",
-        "html": HTML_WRITER_FILTER,
-        "pdf": "writer_pdf_Export",
-    },
-    "calc": {
-        "ods": "calc8",
-        "ots": "calc8_template",
-        "xlsx": "Calc MS Excel 2007 XML",
-        "xls": "MS Excel 97",
-        "csv": _CSV_FILTER,
-        "html": "HTML (StarCalc)",
-        "pdf": "calc_pdf_Export",
-    },
-    "impress": {
-        "odp": "impress8",
-        "otp": "impress8_template",
-        "pptx": "Impress MS PowerPoint 2007 XML",
-        "ppt": "MS PowerPoint 97",
-        "pdf": "impress_pdf_Export",
-    },
-    "draw": {
-        "odg": "draw8",
-        "otg": "draw8_template",
-        "pdf": "draw_pdf_Export",
-        "png": "draw_png_Export",
-        "svg": "draw_svg_Export",
-    },
+    "writer": {"odt": "writer8", "ott": "writer8_template", "docx": "MS Word 2007 XML", "doc": "MS Word 97", "rtf": "Rich Text Format", "txt": "Text", "html": HTML_WRITER_FILTER, "pdf": "writer_pdf_Export"},
+    "calc": {"ods": "calc8", "ots": "calc8_template", "xlsx": "Calc MS Excel 2007 XML", "xls": "MS Excel 97", "csv": _CSV_FILTER, "html": "HTML (StarCalc)", "pdf": "calc_pdf_Export"},
+    "impress": {"odp": "impress8", "otp": "impress8_template", "pptx": "Impress MS PowerPoint 2007 XML", "ppt": "MS PowerPoint 97", "pdf": "impress_pdf_Export"},
+    "draw": {"odg": "draw8", "otg": "draw8_template", "pdf": "draw_pdf_Export", "png": "draw_png_Export", "svg": "draw_svg_Export"},
 }
 
 # Filters without the IMPORT flag: storeAsURL rejects them (ERRCODE_IO_INVALIDPARAMETER).
@@ -124,9 +90,7 @@ def _detect_load_filter(uno_ctx: Any, url: str) -> tuple[str, str]:
     """
     smgr = uno_ctx.getServiceManager()
     detection = smgr.createInstanceWithContext("com.sun.star.document.TypeDetection", uno_ctx)
-    _type_name, descriptor = detection.queryTypeByDescriptor(
-        (create_property_value("URL", url), create_property_value("ReadOnly", True)), True
-    )
+    _type_name, descriptor = detection.queryTypeByDescriptor((create_property_value("URL", url), create_property_value("ReadOnly", True)), True)
     filter_name = next((p.Value for p in descriptor if p.Name == "FilterName"), "")
     if not filter_name:
         return "", ""
@@ -148,10 +112,7 @@ def export_filter(doc_label: str, path: str, *, save: bool) -> str | _FilterErro
     """Return a LibreOffice filter name or _FilterError(code, message) for *doc_label* and *path*."""
     table = _FILTERS.get(doc_label)
     if table is None:
-        return _FilterError(
-            "UNSUPPORTED_DOCUMENT",
-            "Unsupported document type (only Writer, Calc, Impress, and Draw are supported).",
-        )
+        return _FilterError("UNSUPPORTED_DOCUMENT", "Unsupported document type (only Writer, Calc, Impress, and Draw are supported).")
     ext = os.path.splitext(path)[1].lower().lstrip(".")
     if save and ext in _EXPORT_ONLY and ext in table:
         return _FilterError("EXPORT_ONLY_FORMAT", f"'.{ext}' is an export-only format; use document_export instead.")
@@ -176,21 +137,10 @@ def _sheet_required(doc: Any, filter_name: str) -> _FilterError | None:
     if count <= 1:
         return None
     names = ", ".join(filter_agent_sheet_names(sheets.getElementNames()))
-    return _FilterError(
-        "SHEET_REQUIRED",
-        f"This workbook has {count} sheets and this format keeps only one. "
-        f"To write one sheet, call document_export with a .csv path (pass sheet from {names}, or omit it for the active sheet). "
-        "To keep every sheet, save to .ods or .xlsx.",
-    )
+    return _FilterError("SHEET_REQUIRED", f"This workbook has {count} sheets and this format keeps only one. To write one sheet, call document_export with a .csv path (pass sheet from {names}, or omit it for the active sheet). To keep every sheet, save to .ods or .xlsx.")
 
 
-def _resolve_save_target(
-    doc: Any,
-    raw_path: Any,
-    *,
-    save: bool,
-    sheet: str | None = None,
-) -> tuple[str, str, str] | _FilterError:
+def _resolve_save_target(doc: Any, raw_path: Any, *, save: bool, sheet: str | None = None) -> tuple[str, str, str] | _FilterError:
     """Validate target path and document type; return (path, url, filter_name) or _FilterError."""
     target = resolve_file_target(raw_path)
     if target is None:
@@ -204,10 +154,7 @@ def _resolve_save_target(
         return _FilterError("DIRECTORY_NOT_FOUND", f"Target folder does not exist: {parent}")
     if sheet is not None:
         if res != _CSV_FILTER:
-            return _FilterError(
-                "SHEET_NOT_SUPPORTED",
-                "sheet applies only to .csv exports of a Calc document; omit it for this format.",
-            )
+            return _FilterError("SHEET_NOT_SUPPORTED", "sheet applies only to .csv exports of a Calc document; omit it for this format.")
     elif save:
         # Save moves the document onto the one-sheet file and would lose the other sheets;
         # export leaves the document as it was and reports the sheet it wrote.
@@ -224,13 +171,7 @@ def _export_sheet_csv(doc: Any, sheet_number: int, path: str) -> None:
     nothing at the URL itself, so it exports into a temp folder and the file is copied.
     """
     with tempfile.TemporaryDirectory(prefix="wa_csv_") as tmp:
-        doc.storeToURL(
-            path_to_file_url(os.path.join(tmp, "sheet.csv")),
-            (
-                create_property_value("FilterName", _CSV_FILTER),
-                create_property_value("FilterOptions", _CSV_SHEET_OPTIONS.format(sheet=sheet_number)),
-            ),
-        )
+        doc.storeToURL(path_to_file_url(os.path.join(tmp, "sheet.csv")), (create_property_value("FilterName", _CSV_FILTER), create_property_value("FilterOptions", _CSV_SHEET_OPTIONS.format(sheet=sheet_number))))
         written = next((n for n in os.listdir(tmp) if n.startswith("sheet-")), None)
         if written is None:
             # LibreOffice reports success even when it cannot create a file named after the sheet.
@@ -252,10 +193,7 @@ def _lock_refusal(path: str) -> _FilterError | None:
     folder, name = os.path.split(os.path.realpath(path))
     if not os.path.isfile(os.path.join(folder, f".~lock.{name}#")):
         return None
-    return _FilterError(
-        "FILE_LOCKED",
-        f"{path} is in use by another user or LibreOffice session, so it was not overwritten; use a different path.",
-    )
+    return _FilterError("FILE_LOCKED", f"{path} is in use by another user or LibreOffice session, so it was not overwritten; use a different path.")
 
 
 class _AbortPrompts(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
@@ -287,33 +225,14 @@ class _AbortPrompts(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
             self.request = None
 
 
-def _save_failure(
-    prompts: _AbortPrompts,
-    exc: Exception,
-    path: str,
-    fallback_code: str,
-    *,
-    in_place: bool = False,
-) -> _FilterError:
+def _save_failure(prompts: _AbortPrompts, exc: Exception, path: str, fallback_code: str, *, in_place: bool = False) -> _FilterError:
     """Explain a failed save from the question LibreOffice asked, else from *exc*. Call from the except block."""
-    if isinstance(prompts.request, ChangedByOthersRequest) or (
-        prompts.aborted and prompts.request is None and in_place
-    ):
-        return _FilterError(
-            "FILE_CHANGED_ON_DISK",
-            f"{path} changed on disk or was removed after LibreOffice opened it, so it was not saved. "
-            "Pass a new path to document_save, or ask the user to save in LibreOffice, which asks before overwriting.",
-        )
+    if isinstance(prompts.request, ChangedByOthersRequest) or (prompts.aborted and prompts.request is None and in_place):
+        return _FilterError("FILE_CHANGED_ON_DISK", f"{path} changed on disk or was removed after LibreOffice opened it, so it was not saved. Pass a new path to document_save, or ask the user to save in LibreOffice, which asks before overwriting.")
     if isinstance(prompts.request, LockedOnSavingRequest):
-        return _FilterError(
-            "FILE_LOCKED",
-            f"{path} is in use by {prompts.request.UserInfo or 'another user'}, so it was not overwritten; use a different path.",
-        )
+        return _FilterError("FILE_LOCKED", f"{path} is in use by {prompts.request.UserInfo or 'another user'}, so it was not overwritten; use a different path.")
     if isinstance(prompts.request, OwnLockOnDocumentRequest):
-        return _FilterError(
-            "FILE_LOCKED",
-            f"{path} is in use by another LibreOffice session of this user, so it was not overwritten; use a different path.",
-        )
+        return _FilterError("FILE_LOCKED", f"{path} is in use by another LibreOffice session of this user, so it was not overwritten; use a different path.")
     if prompts.aborted and prompts.request is None:
         locked = _lock_refusal(path)
         if locked is not None:
@@ -339,17 +258,7 @@ class DocumentOpen(ToolBase):
     requires_document: bool = False
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "Absolute file path or file:// URL to open.",
-            },
-            "as_template": {
-                "type": "boolean",
-                "default": False,
-                "description": "Open as an untitled copy without modifying the source file.",
-            },
-        },
+        "properties": {"path": {"type": "string", "description": "Absolute file path or file:// URL to open."}, "as_template": {"type": "boolean", "default": False, "description": "Open as an untitled copy without modifying the source file."}},
         "required": ["path"],
     }
 
@@ -366,10 +275,7 @@ class DocumentOpen(ToolBase):
             existing, existing_type = resolve_document_by_url(ctx.ctx, url)
             if existing is not None:
                 if existing_type == "unknown":
-                    return self._tool_error(
-                        f"{path} is already open as a document type these tools cannot edit; close that window first.",
-                        code="UNSUPPORTED_DOCUMENT",
-                    )
+                    return self._tool_error(f"{path} is already open as a document type these tools cannot edit; close that window first.", code="UNSUPPORTED_DOCUMENT")
                 return {"status": "ok", "already_open": True, "document": document_entry(existing)}
 
         try:
@@ -384,10 +290,7 @@ class DocumentOpen(ToolBase):
                 # as UNKNOWN so save-as and export fail; use HTML__StarWriter_.xcu instead.
                 props.append(create_property_value("FilterName", HTML_WRITER_FILTER))
             elif service and service not in DOCUMENT_SERVICES:
-                return self._tool_error(
-                    f"{path} is not a supported document type (only Writer, Calc, Impress, and Draw are supported).",
-                    code="UNSUPPORTED_DOCUMENT",
-                )
+                return self._tool_error(f"{path} is not a supported document type (only Writer, Calc, Impress, and Draw are supported).", code="UNSUPPORTED_DOCUMENT")
             desktop = get_desktop(ctx.ctx)
             model = desktop.loadComponentFromURL(url, "_default", 0, tuple(props))
         except Exception as exc:
@@ -420,16 +323,7 @@ class DocumentSave(ToolBase):
     )
     tier: str = "mcp"
     is_mutation: bool | None = True
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "Optional target absolute file path or file:// URL. Omit to save in place.",
-            },
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"path": {"type": "string", "description": "Optional target absolute file path or file:// URL. Omit to save in place."}}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         doc = ctx.doc
@@ -443,10 +337,7 @@ class DocumentSave(ToolBase):
             path, url, filter_name = resolved
             open_doc = resolve_document_by_url(ctx.ctx, url)[0]
             if open_doc is not None and not uno_same(open_doc, doc):
-                return self._tool_error(
-                    f"{path} is open in LibreOffice as another document; save to a different path.",
-                    code="PATH_IS_OPEN",
-                )
+                return self._tool_error(f"{path} is open in LibreOffice as another document; save to a different path.", code="PATH_IS_OPEN")
             # storeAsURL to the document's own file drops its password, and after an aborted
             # attempt the next one overwrites a changed file without asking
             # (SfxObjectShell::PreDoSaveAs_Impl in sfx2/source/doc/objstor.cxx).
@@ -456,15 +347,9 @@ class DocumentSave(ToolBase):
         handler = create_property_value("InteractionHandler", prompts)
         if in_place:
             if not doc.hasLocation():
-                return self._tool_error(
-                    "Untitled document has no file location; pass path to save it.",
-                    code="NO_LOCATION",
-                )
+                return self._tool_error("Untitled document has no file location; pass path to save it.", code="NO_LOCATION")
             if doc.isReadonly():
-                return self._tool_error(
-                    "Document is read-only; pass a new path to save a copy.",
-                    code="READ_ONLY",
-                )
+                return self._tool_error("Document is read-only; pass a new path to save a copy.", code="READ_ONLY")
             err = _sheet_required(doc, _current_filter(doc))
             if err is not None:
                 return self._tool_error(err.message, code=err.code)
@@ -497,16 +382,7 @@ class DocumentExport(ToolBase):
     is_mutation: bool | None = False
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "Target absolute file path or file:// URL.",
-            },
-            "sheet": {
-                "type": "string",
-                "description": "Calc .csv only: name of the sheet to export (active sheet if omitted).",
-            },
-        },
+        "properties": {"path": {"type": "string", "description": "Target absolute file path or file:// URL."}, "sheet": {"type": "string", "description": "Calc .csv only: name of the sheet to export (active sheet if omitted)."}},
         "required": ["path"],
     }
 
@@ -526,10 +402,7 @@ class DocumentExport(ToolBase):
         # (SfxMedium::CheckFileDate in sfx2/source/doc/docfile.cxx). LibreOffice refuses only
         # for visible documents whose URL is spelled the same (SfxObjectShell::CommonSaveAs_Impl).
         if resolve_document_by_url(ctx.ctx, url)[0] is not None:
-            return self._tool_error(
-                f"{path} is open in LibreOffice; export to a different path, or use document_save to save it in place.",
-                code="PATH_IS_OPEN",
-            )
+            return self._tool_error(f"{path} is open in LibreOffice; export to a different path, or use document_save to save it in place.", code="PATH_IS_OPEN")
 
         sheet_obj: Any = None
         use_sheet_filter = False
@@ -551,13 +424,7 @@ class DocumentExport(ToolBase):
             if use_sheet_filter:
                 _export_sheet_csv(doc, sheet_obj.getRangeAddress().Sheet + 1, path)
             else:
-                doc.storeToURL(
-                    url,
-                    (
-                        create_property_value("FilterName", filter_name),
-                        create_property_value("InteractionHandler", prompts),
-                    ),
-                )
+                doc.storeToURL(url, (create_property_value("FilterName", filter_name), create_property_value("InteractionHandler", prompts)))
         except Exception as exc:
             if is_disposal(exc):
                 raise

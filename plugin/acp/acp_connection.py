@@ -203,12 +203,7 @@ class ACPConnection:
 
         from plugin.scripting.sandbox import wrap_command_for_sandbox
 
-        self._managed = ManagedSubprocess(
-            self._cmd_line,
-            env=self._env,
-            cwd=self._cwd,
-            command_wrapper=wrap_command_for_sandbox,
-        )
+        self._managed = ManagedSubprocess(self._cmd_line, env=self._env, cwd=self._cwd, command_wrapper=wrap_command_for_sandbox)
         self._managed.start()
         self._proc = self._managed.popen
         self._stderr_drain = self._managed.stderr_tail

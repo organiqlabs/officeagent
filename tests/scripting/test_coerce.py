@@ -14,20 +14,7 @@ from plugin.framework.deal_shim import DEAL_MAX_SHAPE_DIM, DEAL_MAX_TOKEN
 from plugin.scripting.venv.coerce import _parse_numeric_string, dedupe_column_names
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("-5", -5.0),
-        ("-1,234.50", -1234.5),
-        ("$-123", -123.0),
-        ("-$123", -123.0),
-        ("-10%", -0.1),
-        ("+7", 7.0),
-        ("$1,234", 1234.0),
-        ("(5)", None),
-        ("+-5", None),
-    ],
-)
+@pytest.mark.parametrize(("text", "expected"), [("-5", -5.0), ("-1,234.50", -1234.5), ("$-123", -123.0), ("-$123", -123.0), ("-10%", -0.1), ("+7", 7.0), ("$1,234", 1234.0), ("(5)", None), ("+-5", None)])
 def test_parse_numeric_string_keeps_sign(text: str, expected: float | None):
     assert _parse_numeric_string(text) == expected
 
@@ -160,19 +147,7 @@ def test_parse_date_column_serial_year_iso_and_mixed():
     assert s_mixed_tz.dt.tz is None
 
 
-@pytest.mark.parametrize(
-    "values, expected",
-    [
-        (
-            ["2024-01-01T00:00:00+01:00", "2024-01-02T00:00:00+05:00"],
-            ["2023-12-31 23:00:00", "2024-01-01 19:00:00"],
-        ),
-        (
-            ["2024-01-01T00:00:00+01:00", None, "2024-01-02T00:00:00+05:00", "not-a-date"],
-            ["2023-12-31 23:00:00", None, "2024-01-01 19:00:00", None],
-        ),
-    ],
-)
+@pytest.mark.parametrize("values, expected", [(["2024-01-01T00:00:00+01:00", "2024-01-02T00:00:00+05:00"], ["2023-12-31 23:00:00", "2024-01-01 19:00:00"]), (["2024-01-01T00:00:00+01:00", None, "2024-01-02T00:00:00+05:00", "not-a-date"], ["2023-12-31 23:00:00", None, "2024-01-01 19:00:00", None])])
 def test_parse_date_column_aware_strings_with_different_offsets(values, expected):
     """Only offset-aware strings with different offsets convert to naive UTC.
 
@@ -218,47 +193,11 @@ def test_numeric_columns_string_is_one_name():
 def test_date_like_names_are_tokens():
     from plugin.scripting.venv.coerce import _is_date_like_column_name
 
-    false_friends = [
-        "candidate",
-        "validate",
-        "update",
-        "consolidate",
-        "mandate",
-        "runtime",
-        "lifetime",
-        "overtime",
-        "downtime",
-        "Update",
-        "Consolidated",
-        "Runtime",
-        "amount",
-        "Monday",
-        "payday",
-        "ORDERDATE",
-    ]
+    false_friends = ["candidate", "validate", "update", "consolidate", "mandate", "runtime", "lifetime", "overtime", "downtime", "Update", "Consolidated", "Runtime", "amount", "Monday", "payday", "ORDERDATE"]
     for name in false_friends:
         assert not _is_date_like_column_name(name), f"{name} should not be date-like"
 
-    date_names = [
-        "Date",
-        "OrderDate",
-        "datetime",
-        "DateTime",
-        "updated",
-        "created_at",
-        "timestamp",
-        "dob",
-        "Start Date",
-        "fiscal_year",
-        "my_date",
-        "time",
-        "start",
-        "end",
-        "year",
-        "start_price",
-        "end_balance",
-        "day_of_week",
-    ]
+    date_names = ["Date", "OrderDate", "datetime", "DateTime", "updated", "created_at", "timestamp", "dob", "Start Date", "fiscal_year", "my_date", "time", "start", "end", "year", "start_price", "end_balance", "day_of_week"]
     for name in date_names:
         assert _is_date_like_column_name(name), f"{name} should be date-like"
 
@@ -267,10 +206,7 @@ def test_date_cols_true_keeps_false_friend_columns():
     import pandas as pd
     from plugin.scripting.venv.coerce import grid_to_dataframe
 
-    grid = [
-        ["Consolidated", "Runtime", "Update", "Amount", "Date", "OrderDate"],
-        [10.0, 20.0, 30.0, 45292.0, 45292.0, "2024-01-01"],
-    ]
+    grid = [["Consolidated", "Runtime", "Update", "Amount", "Date", "OrderDate"], [10.0, 20.0, 30.0, 45292.0, 45292.0, "2024-01-01"]]
     res = grid_to_dataframe(grid, date_cols=True)
     df = res.df
     assert pd.api.types.is_datetime64_any_dtype(df["Date"])
@@ -349,11 +285,7 @@ def test_grid_dataframe_round_trip():
     from plugin.scripting.calc_range import dataframe_to_labeled_grid
     from plugin.scripting.venv.coerce import grid_to_dataframe
 
-    input_grid = [
-        ["int_col", "float_col", "text_col", "blank_col", "date_col"],
-        [10, 1.25, "hello", "", "2024-01-01"],
-        [20, 2.5, "world", None, "2024-01-02"],
-    ]
+    input_grid = [["int_col", "float_col", "text_col", "blank_col", "date_col"], [10, 1.25, "hello", "", "2024-01-01"], [20, 2.5, "world", None, "2024-01-02"]]
     res = grid_to_dataframe(input_grid, parse_strings=False, date_cols=["date_col"])
     labeled = dataframe_to_labeled_grid([str(c) for c in res.df.columns], res.df.values.tolist())
     assert labeled[0] == ["int_col", "float_col", "text_col", "blank_col", "date_col"]
@@ -613,14 +545,7 @@ def test_duplicate_column_names_do_not_crash_coerce_or_auto_numeric() -> None:
     pd = pytest.importorskip("pandas")
     from plugin.scripting.venv.coerce import _coerce_column_types, auto_numeric
 
-    df = pd.DataFrame(
-        [
-            ["2024-01-01", "10", 10, 5],
-            ["2024-01-02", "20", 5, 5],
-            ["2024-01-03", "15", 10, 5],
-        ],
-        columns=["d", "d", "v", "v"],
-    )
+    df = pd.DataFrame([["2024-01-01", "10", 10, 5], ["2024-01-02", "20", 5, 5], ["2024-01-03", "15", 10, 5]], columns=["d", "d", "v", "v"])
     out = _coerce_column_types(df, date_cols=[0], parse_strings=True)
     assert pd.api.types.is_datetime64_any_dtype(out.iloc[:, 0])
     assert out.iloc[:, 1].tolist() == [10, 20, 15]
@@ -653,21 +578,12 @@ def test_grid_to_dataframe_mixed_timezone_strings_stay_text() -> None:
     pd = pytest.importorskip("pandas")
     from plugin.scripting.venv.coerce import grid_to_dataframe
 
-    mixed = grid_to_dataframe(
-        [["ts"], ["2024-01-01 10:00+01:00"], ["2024-01-01 10:00+02:00"]],
-        parse_strings=True,
-    )
+    mixed = grid_to_dataframe([["ts"], ["2024-01-01 10:00+01:00"], ["2024-01-01 10:00+02:00"]], parse_strings=True)
     assert not pd.api.types.is_datetime64_any_dtype(mixed.df["ts"].dtype)
     assert mixed.df["ts"].tolist() == ["2024-01-01 10:00+01:00", "2024-01-01 10:00+02:00"]
 
-    uniform = grid_to_dataframe(
-        [["ts"], ["2024-01-01 10:00+01:00"], ["2024-01-02 10:00+01:00"]],
-        parse_strings=True,
-    )
+    uniform = grid_to_dataframe([["ts"], ["2024-01-01 10:00+01:00"], ["2024-01-02 10:00+01:00"]], parse_strings=True)
     assert pd.api.types.is_datetime64_any_dtype(uniform.df["ts"].dtype)
 
-    naive = grid_to_dataframe(
-        [["ts"], ["2024-01-01"], ["2024-01-02"]],
-        parse_strings=True,
-    )
+    naive = grid_to_dataframe([["ts"], ["2024-01-01"], ["2024-01-02"]], parse_strings=True)
     assert pd.api.types.is_datetime64_any_dtype(naive.df["ts"].dtype)

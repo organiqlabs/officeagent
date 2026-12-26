@@ -18,16 +18,7 @@ from plugin.doc.compound_undo import UndoLock, add_undo_action
 from plugin.tests.testing_utils import TestingFactory
 from tests.edit_checks.core import Action, App, Call, CheckName, Failure, check_edits, undo_titles
 
-GenericFaultName = Literal[
-    "nothing_done",
-    "done_twice",
-    "wrong_place",
-    "half_done",
-    "too_much",
-    "extra_undo_step",
-    "undo_list_cleared",
-    "lost_on_saving",
-]
+GenericFaultName = Literal["nothing_done", "done_twice", "wrong_place", "half_done", "too_much", "extra_undo_step", "undo_list_cleared", "lost_on_saving"]
 
 FaultStatus = Literal["caught", "missed", "inapplicable"]
 
@@ -36,63 +27,57 @@ FaultStatus = Literal["caught", "missed", "inapplicable"]
 # rather than a false catch. "style" is added conditionally in _target_keys_for_call when the call also
 # carries "content" (page header/footer), and "name"/"sheet" only count in wrong_place when the call's
 # value already occurs in the before snapshot (distinguishing edits of existing objects from creates).
-_TARGET_KEYS = frozenset({
-    "after_text",
-    "base_cell",
-    "before_text",
-    "cell",
-    "cell_range",
-    "destination_cell",
-    "destination_sheet",
-    "end",
-    "end_anchor",
-    "end_locator",
-    "from_page",
-    "ids",
-    "index",
-    "indices",
-    "insert_after",
-    "locator",
-    "name",
-    "occurrence",
-    "old_content",
-    "old_name",
-    "page",
-    "pages",
-    "paragraph",
-    "parent",
-    "parent_name",
-    "position",
-    "range",
-    "region",
-    "role",
-    "rule_index",
-    "scope",
-    "search",
-    "shape_index",
-    "sheet",
-    "sheet_index",
-    "source",
-    "source_range",
-    "source_sheet",
-    "start",
-    "start_anchor",
-    "table_name",
-    "target",
-    "to_page",
-})
+_TARGET_KEYS = frozenset(
+    {
+        "after_text",
+        "base_cell",
+        "before_text",
+        "cell",
+        "cell_range",
+        "destination_cell",
+        "destination_sheet",
+        "end",
+        "end_anchor",
+        "end_locator",
+        "from_page",
+        "ids",
+        "index",
+        "indices",
+        "insert_after",
+        "locator",
+        "name",
+        "occurrence",
+        "old_content",
+        "old_name",
+        "page",
+        "pages",
+        "paragraph",
+        "parent",
+        "parent_name",
+        "position",
+        "range",
+        "region",
+        "role",
+        "rule_index",
+        "scope",
+        "search",
+        "shape_index",
+        "sheet",
+        "sheet_index",
+        "source",
+        "source_range",
+        "source_sheet",
+        "start",
+        "start_anchor",
+        "table_name",
+        "target",
+        "to_page",
+    }
+)
 
 # Optional selector/mode arguments that half_done must never drop (in addition to _TARGET_KEYS),
 # because dropping one redirects or alters how the edit matches rather than omitting one part of it.
-_HALF_DONE_PROTECTED_KEYS = frozenset({
-    "case_sensitive",
-    "family",
-    "is_master_page",
-    "kind",
-    "match",
-    "regex",
-    "style",
-})
+_HALF_DONE_PROTECTED_KEYS = frozenset({"case_sensitive", "family", "is_master_page", "kind", "match", "regex", "style"})
 
 # Target keys that name a new object in create tools and an existing object in edit tools.
 _CREATED_NAME_KEYS = frozenset({"name", "sheet"})
@@ -168,12 +153,7 @@ def _value_in_snapshot(value: Any, node: Any) -> bool:
     return False
 
 
-def _find_wrong_place_args(
-    action: Action[Any, Any],
-    before: Any,
-    call: Call[Any, Any],
-    seed: int,
-) -> tuple[dict[str, Any], dict[str, Any]] | None:
+def _find_wrong_place_args(action: Action[Any, Any], before: Any, call: Call[Any, Any], seed: int) -> tuple[dict[str, Any], dict[str, Any]] | None:
     """Ask *action* for another target on *before*, returning ``(merged_args, alt_args)`` or ``None``."""
     target_keys = _target_keys_for_call(call.args)
     for offset in range(1, _ALT_TARGET_ATTEMPTS + 1):
@@ -181,12 +161,7 @@ def _find_wrong_place_args(
         if alt is None or alt.expect_refused:
             continue
         alt_target_keys = target_keys | _target_keys_for_call(alt.args)
-        diff_keys = [
-            key
-            for key in (set(call.args) | set(alt.args)) & alt_target_keys
-            if call.args.get(key) != alt.args.get(key)
-            and (key not in _CREATED_NAME_KEYS or _value_in_snapshot(call.args.get(key), before))
-        ]
+        diff_keys = [key for key in (set(call.args) | set(alt.args)) & alt_target_keys if call.args.get(key) != alt.args.get(key) and (key not in _CREATED_NAME_KEYS or _value_in_snapshot(call.args.get(key), before))]
         if not diff_keys:
             continue
         merged = dict(call.args)
@@ -283,11 +258,7 @@ def _ordered_untouched_list_indices(before: list[Any], after: list[Any]) -> list
         while prefix < len(before) and prefix < len(after) and before[prefix] == after[prefix]:
             prefix += 1
         suffix = 0
-        while (
-            prefix + suffix < len(before)
-            and prefix + suffix < len(after)
-            and before[len(before) - 1 - suffix] == after[len(after) - 1 - suffix]
-        ):
+        while prefix + suffix < len(before) and prefix + suffix < len(after) and before[len(before) - 1 - suffix] == after[len(after) - 1 - suffix]:
             suffix += 1
         untouched = [*range(prefix), *range(len(after) - suffix, len(after))]
         if not untouched:
@@ -298,11 +269,7 @@ def _ordered_untouched_list_indices(before: list[Any], after: list[Any]) -> list
     return sorted(untouched, key=lambda idx: (abs(idx - pivot), 0 if idx > pivot else 1, idx))
 
 
-def _find_sibling_targets(
-    before: Any,
-    after: Any,
-    path: tuple[Any, ...] = (),
-) -> list[tuple[tuple[Any, ...], Any]]:
+def _find_sibling_targets(before: Any, after: Any, path: tuple[Any, ...] = ()) -> list[tuple[tuple[Any, ...], Any]]:
     """Locate untouched sibling entries next to the changed key or list element in *after*."""
     if isinstance(before, list) and isinstance(after, list):
         indices = _ordered_untouched_list_indices(before, after)
@@ -326,10 +293,7 @@ def _find_sibling_targets(
 
         keys = list(after.keys())
         pivot_pos = keys.index(changed[0])
-        ordered_untouched = sorted(
-            untouched,
-            key=lambda k: (abs(keys.index(k) - pivot_pos), 0 if keys.index(k) > pivot_pos else 1, keys.index(k)),
-        )
+        ordered_untouched = sorted(untouched, key=lambda k: (abs(keys.index(k) - pivot_pos), 0 if keys.index(k) > pivot_pos else 1, keys.index(k)))
         at_level = [((*path, k), after[k]) for k in ordered_untouched]
         return [*deeper, *at_level]
 
@@ -397,56 +361,20 @@ def perturb_neighbour(before: Any, after: Any, app: App[Any, Any]) -> Any | None
 
 
 def _inapplicable(app: App[Any, Any], action: Action[Any, Any], fault: GenericFault, reason: str) -> FaultOutcome:
-    return FaultOutcome(
-        app=app.doc_type,
-        action=action.name,
-        fault=fault.name,
-        status="inapplicable",
-        expected=fault.caught_by,
-        reason=reason,
-    )
+    return FaultOutcome(app=app.doc_type, action=action.name, fault=fault.name, status="inapplicable", expected=fault.caught_by, reason=reason)
 
 
-def _classify_outcome(
-    app: App[Any, Any],
-    action: Action[Any, Any],
-    fault: GenericFault,
-    failures: list[Failure],
-    inapplicable_reason: str | None,
-    effective_expected: frozenset[CheckName],
-) -> FaultOutcome:
+def _classify_outcome(app: App[Any, Any], action: Action[Any, Any], fault: GenericFault, failures: list[Failure], inapplicable_reason: str | None, effective_expected: frozenset[CheckName]) -> FaultOutcome:
     if inapplicable_reason is not None:
         return _inapplicable(app, action, fault, inapplicable_reason)
     got = frozenset(f.check for f in failures)
     if got & effective_expected:
-        return FaultOutcome(
-            app=app.doc_type,
-            action=action.name,
-            fault=fault.name,
-            status="caught",
-            expected=effective_expected,
-            got=got,
-            failures=tuple(failures),
-        )
+        return FaultOutcome(app=app.doc_type, action=action.name, fault=fault.name, status="caught", expected=effective_expected, got=got, failures=tuple(failures))
     detail = f"expected {sorted(effective_expected)}, got {sorted(got)}"
-    return FaultOutcome(
-        app=app.doc_type,
-        action=action.name,
-        fault=fault.name,
-        status="missed",
-        expected=effective_expected,
-        got=got,
-        reason=detail,
-        failures=tuple(failures),
-    )
+    return FaultOutcome(app=app.doc_type, action=action.name, fault=fault.name, status="missed", expected=effective_expected, got=got, reason=detail, failures=tuple(failures))
 
 
-def can_attempt_fault(
-    action: Action[Any, Any],
-    view: Any,
-    fault: GenericFault,
-    seed: int = 0,
-) -> bool:
+def can_attempt_fault(action: Action[Any, Any], view: Any, fault: GenericFault, seed: int = 0) -> bool:
     """Fast pure-Python pre-check for whether *fault* can be attempted on *action* given *view*."""
     call = action.make(view, random.Random(seed))
     if call is None or call.expect_refused:
@@ -458,17 +386,7 @@ def can_attempt_fault(
     return True
 
 
-def run_generic_fault(
-    ctx: Any,
-    doc: Any,
-    app: App[Any, Any],
-    action: Action[Any, Any],
-    fault: GenericFault,
-    *,
-    seed: int = 0,
-    initial_saved: dict[str, Any] | None = None,
-    baseline_failed: frozenset[CheckName] = frozenset(),
-) -> FaultOutcome:
+def run_generic_fault(ctx: Any, doc: Any, app: App[Any, Any], action: Action[Any, Any], fault: GenericFault, *, seed: int = 0, initial_saved: dict[str, Any] | None = None, baseline_failed: frozenset[CheckName] = frozenset()) -> FaultOutcome:
     """Run *action* through :func:`check_edits` with generic *fault* injected.
 
     Checks in *baseline_failed* already failed when *action* ran without a fault and are not
@@ -544,13 +462,7 @@ def run_generic_fault(
             return _inapplicable(app, action, fault, "action only targets one location on this document")
         merged_args, alt_args = wrong
 
-        def exec_wrong_place(
-            target_doc: Any,
-            exec_ctx: Any,
-            tool_name: str,
-            _orig_args: dict[str, Any],
-            **kwargs: Any,
-        ) -> dict[str, Any]:
+        def exec_wrong_place(target_doc: Any, exec_ctx: Any, tool_name: str, _orig_args: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
             nonlocal inapplicable_reason
             res = real_exec(target_doc, exec_ctx, tool_name, merged_args, **kwargs)
             if res.get("status") != "ok" and merged_args != alt_args:
@@ -566,13 +478,7 @@ def run_generic_fault(
         if not variants:
             return _inapplicable(app, action, fault, "single-part edit")
 
-        def exec_half_done(
-            target_doc: Any,
-            exec_ctx: Any,
-            tool_name: str,
-            orig_args: dict[str, Any],
-            **kwargs: Any,
-        ) -> dict[str, Any]:
+        def exec_half_done(target_doc: Any, exec_ctx: Any, tool_name: str, orig_args: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
             nonlocal inapplicable_reason
             um = target_doc.getUndoManager()
             titles_full_before = undo_titles(um)
@@ -724,14 +630,6 @@ def run_generic_fault(
         wrapped_exec = exec_lost_on_saving
 
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=wrapped_exec):
-        failures = check_edits(
-            ctx,
-            doc,
-            active_app,
-            [action],
-            seed=seed,
-            initial_saved=initial_saved,
-            check_save=check_save,
-        )
+        failures = check_edits(ctx, doc, active_app, [action], seed=seed, initial_saved=initial_saved, check_save=check_save)
 
     return _classify_outcome(app, action, fault, failures, inapplicable_reason, effective_expected)

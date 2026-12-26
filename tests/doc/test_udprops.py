@@ -7,20 +7,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from plugin.doc.udprops import (
-    get_document_property,
-    list_user_defined_document_properties,
-    read_builtin_document_properties,
-    remove_document_property,
-    set_document_property,
-    write_builtin_document_properties,
-)
+from plugin.doc.udprops import get_document_property, list_user_defined_document_properties, read_builtin_document_properties, remove_document_property, set_document_property, write_builtin_document_properties
 from plugin.framework.errors import DocumentDisposedError, UnoObjectError
 from plugin.tests.testing_utils import DisposedException
-from tests.doc.udprops_fakes import (
-    DocWithUserDefinedProperties,
-    UserDefinedProperties,
-)
+from tests.doc.udprops_fakes import DocWithUserDefinedProperties, UserDefinedProperties
 
 
 def test_get_document_property_missing_api_returns_default():
@@ -101,6 +91,7 @@ def test_set_document_property_no_bag_returns_false():
         def getDocumentProperties(self):
             class _PropsWithoutUserDefined:
                 UserDefinedProperties = None
+
             return _PropsWithoutUserDefined()
 
     assert set_document_property(_NoUserDefined(), "P", "v") is False
@@ -252,15 +243,9 @@ def test_read_json_dict_property_outcomes(monkeypatch):
     props.values["Good"] = '{"sheets": {"Sheet1": {"A2": "A1"}}}'
     assert read_json_dict_property(doc, "Good") == {"sheets": {"Sheet1": {"A2": "A1"}}}
 
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")),
-    )
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")))
     assert read_json_dict_property(doc, "Err") is None
 
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda *_a, **_k: (_ for _ in ()).throw(DocumentDisposedError("gone")),
-    )
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: (_ for _ in ()).throw(DocumentDisposedError("gone")))
     with pytest.raises(DocumentDisposedError):
         read_json_dict_property(doc, "Disposed")

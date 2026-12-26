@@ -20,11 +20,7 @@ _DLG_NS = "http://openoffice.org/2000/dialog"
 def _control_ids(xdl_path: Path) -> set[str]:
     """Return all dlg:id values from generated XDL."""
     root = ET.parse(xdl_path).getroot()
-    return {
-        ctrl_id
-        for el in root.iter()
-        if (ctrl_id := el.get(f"{{{_DLG_NS}}}id"))
-    }
+    return {ctrl_id for el in root.iter() if (ctrl_id := el.get(f"{{{_DLG_NS}}}id"))}
 
 
 def _assert_controls_fit_and_do_not_overlap(root: ET.Element, *, check_overlap: bool = True) -> None:
@@ -97,10 +93,7 @@ def test_vision_standalone_ok_is_plain_push_button() -> None:
 
     vision = next(module for module in MODULES if module["name"] == "vision")
     root = ET.fromstring(generate_standalone_config_dialog(vision))
-    buttons = {
-        el.get(f"{{{_DLG_NS}}}id"): el
-        for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})
-    }
+    buttons = {el.get(f"{{{_DLG_NS}}}id"): el for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})}
     ok_btn = buttons["btn_ok"]
     close_btn = buttons["btn_close"]
     assert ok_btn.get(f"{{{_DLG_NS}}}button-type") is None
@@ -111,10 +104,7 @@ def test_vision_standalone_ok_is_plain_push_button() -> None:
     assert buttons["btn_run"].get(f"{{{_DLG_NS}}}value") == "Run"
     assert buttons["btn_preview"].get(f"{{{_DLG_NS}}}value") == "Preview"
     assert close_btn.get(f"{{{_DLG_NS}}}value") == "Cancel"
-    x_order = [
-        int(buttons[bid].get(f"{{{_DLG_NS}}}left"))
-        for bid in ("btn_run", "btn_preview", "btn_ok", "btn_close")
-    ]
+    x_order = [int(buttons[bid].get(f"{{{_DLG_NS}}}left")) for bid in ("btn_run", "btn_preview", "btn_ok", "btn_close")]
     assert x_order == sorted(x_order) and len(set(x_order)) == 4
 
 
@@ -122,17 +112,9 @@ def test_standalone_dialog_with_apply_keeps_apply_and_close_label() -> None:
     """Module dialogs that list apply keep btn_apply and label btn_close as Close."""
     from manifest_xdl import generate_standalone_config_dialog
 
-    mod = {
-        "name": "other",
-        "title": "Other",
-        "config_dialog": {"id": "OtherDialog", "width": 350, "height": 130, "buttons": ["apply", "ok", "close"]},
-        "config": {"x": {"type": "int", "widget": "number", "label": "X"}},
-    }
+    mod = {"name": "other", "title": "Other", "config_dialog": {"id": "OtherDialog", "width": 350, "height": 130, "buttons": ["apply", "ok", "close"]}, "config": {"x": {"type": "int", "widget": "number", "label": "X"}}}
     root = ET.fromstring(generate_standalone_config_dialog(mod))
-    buttons = {
-        el.get(f"{{{_DLG_NS}}}id"): el
-        for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})
-    }
+    buttons = {el.get(f"{{{_DLG_NS}}}id"): el for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})}
     footer_ids = sorted(k for k in buttons if not k.startswith("btn_tab_"))
     assert footer_ids == ["btn_apply", "btn_close", "btn_ok"]
     assert buttons["btn_close"].get(f"{{{_DLG_NS}}}value") == "Close"
@@ -142,10 +124,7 @@ def test_settings_ok_writes_and_cancel_discards_roles(tmp_path: Path) -> None:
     """OK is default+ok and Cancel is cancel without default so Escape/Cancel returns false from execute() and nothing is written."""
     xdl_path, _xdl = _generate_settings_xdl(tmp_path)
     root = ET.parse(xdl_path).getroot()
-    buttons = {
-        el.get(f"{{{_DLG_NS}}}id"): el
-        for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})
-    }
+    buttons = {el.get(f"{{{_DLG_NS}}}id"): el for el in root.findall(".//dlg:button", {"dlg": _DLG_NS})}
     ok_btn = buttons["btn_ok"]
     cancel_btn = buttons["btn_cancel"]
     assert ok_btn.get(f"{{{_DLG_NS}}}button-type") == "ok"
@@ -161,18 +140,8 @@ def test_librepy_flavor_omits_ppt_master_from_scripting_page(tmp_path: Path) -> 
             "title": "Python",
             "config": {
                 "python_venv_path": {"type": "string", "widget": "text", "label": "Python venv path"},
-                "ppt_master_data_path": {
-                    "type": "string",
-                    "widget": "folder",
-                    "label": "PPT-Master data path",
-                    "librepy_exclude": True,
-                },
-                "test_ppt_master_data": {
-                    "type": "string",
-                    "widget": "button",
-                    "label": "Test",
-                    "librepy_exclude": True,
-                },
+                "ppt_master_data_path": {"type": "string", "widget": "folder", "label": "PPT-Master data path", "librepy_exclude": True},
+                "test_ppt_master_data": {"type": "string", "widget": "button", "label": "Test", "librepy_exclude": True},
             },
         }
     ]
@@ -218,7 +187,7 @@ def test_settings_helpers_become_help_text(tmp_path: Path) -> None:
     xdl_path, xdl = _generate_settings_xdl(tmp_path)
     tips = _help_text_by_id(xdl_path)
 
-    assert "dlg:id=\"hlp_" not in xdl
+    assert 'dlg:id="hlp_' not in xdl
 
     for module in iter_settings_field_modules(MODULES):
         prefix = str(module["name"]).replace(".", "_")
@@ -247,30 +216,11 @@ def test_settings_explicit_tooltip_overrides_helper(tmp_path: Path) -> None:
             "title": "Sample",
             "config": {
                 "plain": {"widget": "text", "label": "Plain", "helper": "Helper tip"},
-                "opt_in": {
-                    "widget": "checkbox",
-                    "label": "Opt",
-                    "helper": "From helper",
-                    "tooltip": True,
-                },
-                "override": {
-                    "widget": "number",
-                    "label": "Override",
-                    "helper": "Helper not used",
-                    "tooltip": "Explicit tip",
-                },
-                "markup": {
-                    "widget": "password",
-                    "label": "Markup",
-                    "helper": 'Use A & B, say "hi" <there>',
-                },
+                "opt_in": {"widget": "checkbox", "label": "Opt", "helper": "From helper", "tooltip": True},
+                "override": {"widget": "number", "label": "Override", "helper": "Helper not used", "tooltip": "Explicit tip"},
+                "markup": {"widget": "password", "label": "Markup", "helper": 'Use A & B, say "hi" <there>'},
                 "silent": {"widget": "button", "label": "Go", "button_text": "Go"},
-                "hidden": {
-                    "widget": "text",
-                    "label": "Hidden",
-                    "helper": "Should not appear",
-                    "internal": True,
-                },
+                "hidden": {"widget": "text", "label": "Hidden", "helper": "Should not appear", "internal": True},
             },
         }
     ]
@@ -302,11 +252,7 @@ def test_mcp_client_fields_are_on_the_integrations_tab(tmp_path: Path) -> None:
     assert btn is not None
     assert btn.get(f"{{{_DLG_NS}}}value") == "Integrations"
 
-    pages_by_id = {
-        el.get(f"{{{_DLG_NS}}}id"): el.get(f"{{{_DLG_NS}}}page")
-        for el in root.iter()
-        if el.get(f"{{{_DLG_NS}}}id")
-    }
+    pages_by_id = {el.get(f"{{{_DLG_NS}}}id"): el.get(f"{{{_DLG_NS}}}page") for el in root.iter() if el.get(f"{{{_DLG_NS}}}id")}
     for field in ("server", "add_server", "remove_server", "enabled", "trusted", "name", "url", "token", "status"):
         assert f"mcp_client__{field}" in pages_by_id
         assert pages_by_id[f"mcp_client__{field}"] != pages_by_id["mcp__mcp_enabled"]
@@ -327,13 +273,7 @@ def test_unknown_widget_rejected_by_settings_and_standalone(tmp_path: Path, bad_
     """Settings and standalone generators reject unsupported or unknown widgets."""
     from manifest_xdl import generate_standalone_config_dialog
 
-    fake_module = {
-        "name": "sample",
-        "title": "Sample",
-        "config": {
-            "bad_field": {"widget": bad_widget},
-        },
-    }
+    fake_module = {"name": "sample", "title": "Sample", "config": {"bad_field": {"widget": bad_widget}}}
     tpl = _REPO / "extension" / "Dialogs" / "SettingsDialog.xdl.tpl"
     out = tmp_path / "SettingsDialog.xdl"
     with pytest.raises(ValueError, match="unknown widget"):
@@ -353,11 +293,7 @@ def test_settings_dialog_saved_fields_agreement(tmp_path: Path) -> None:
 
     xdl_path, _ = _generate_settings_xdl(tmp_path)
     root = ET.parse(xdl_path).getroot()
-    xdl_ids: set[str] = {
-        ctrl_id
-        for el in root.iter()
-        if (ctrl_id := el.get(f"{{{_DLG_NS}}}id")) is not None
-    }
+    xdl_ids: set[str] = {ctrl_id for el in root.iter() if (ctrl_id := el.get(f"{{{_DLG_NS}}}id")) is not None}
 
     tab_modules = list(iter_settings_field_modules(MODULES))
 
@@ -366,19 +302,7 @@ def test_settings_dialog_saved_fields_agreement(tmp_path: Path) -> None:
     with (
         patch(
             "plugin.chatbot.settings_dialog.get_config",
-            side_effect=lambda key: (
-                "Square"
-                if key == "image_default_aspect"
-                else 512
-                if key == "image_base_size"
-                else 1.0
-                if key == "temperature"
-                else True
-                if key in ("image_auto_gallery", "image_insert_frame")
-                else 1
-                if key.endswith("_tokens") or "timeout" in key
-                else ""
-            ),
+            side_effect=lambda key: ("Square" if key == "image_default_aspect" else 512 if key == "image_base_size" else 1.0 if key == "temperature" else True if key in ("image_auto_gallery", "image_insert_frame") else 1 if key.endswith("_tokens") or "timeout" in key else ""),
         ),
         patch("plugin.chatbot.settings_dialog.get_text_model", return_value="dummy_text"),
         patch("plugin.chatbot.settings_dialog.get_image_model", return_value="dummy_image"),
@@ -420,11 +344,7 @@ def test_vision_standalone_dialog_fields_agreement() -> None:
     vision_module = next(m for m in MODULES if m["name"] == "vision")
     xml_str = generate_standalone_config_dialog(vision_module)
     root = ET.fromstring(xml_str)
-    xdl_ids: set[str] = {
-        ctrl_id
-        for el in root.iter()
-        if (ctrl_id := el.get(f"{{{_DLG_NS}}}id")) is not None
-    }
+    xdl_ids: set[str] = {ctrl_id for el in root.iter() if (ctrl_id := el.get(f"{{{_DLG_NS}}}id")) is not None}
 
     with patch("plugin.chatbot.settings_fields.get_config", return_value=""):
         specs = build_module_field_specs("vision", control_ids="flat")
@@ -435,11 +355,7 @@ def test_vision_standalone_dialog_fields_agreement() -> None:
 
     extras = xdl_ids - spec_names
     for extra in extras:
-        is_known_extra = (
-            extra in ("VisionSettingsDialog", "__module__", "btn_run", "btn_preview", "btn_apply", "btn_ok", "btn_close", "preview_area", "sb_preview", "lbl_preview_status")
-            or extra.startswith("label_")
-            or extra.startswith("btn_tab_")
-        )
+        is_known_extra = extra in ("VisionSettingsDialog", "__module__", "btn_run", "btn_preview", "btn_apply", "btn_ok", "btn_close", "preview_area", "sb_preview", "lbl_preview_status") or extra.startswith("label_") or extra.startswith("btn_tab_")
         assert is_known_extra, f"Unexpected extra control {extra} in VisionSettingsDialog.xdl"
 
 
@@ -474,29 +390,7 @@ def test_settings_numeric_fields_have_schema_bounds(tmp_path: Path) -> None:
 
 
 def test_settings_numeric_field_step_and_float_accuracy(tmp_path: Path) -> None:
-    modules = [
-        {
-            "name": "doc",
-            "title": "Document",
-            "config": {
-                "stepped_int": {
-                    "type": "integer",
-                    "widget": "number",
-                    "label": "Stepped Int",
-                    "min": 2,
-                    "max": 10,
-                    "step": 2,
-                },
-                "float_val": {
-                    "type": "float",
-                    "widget": "number",
-                    "label": "Float Val",
-                    "min": 0.5,
-                    "max": 5.0,
-                },
-            },
-        }
-    ]
+    modules = [{"name": "doc", "title": "Document", "config": {"stepped_int": {"type": "integer", "widget": "number", "label": "Stepped Int", "min": 2, "max": 10, "step": 2}, "float_val": {"type": "float", "widget": "number", "label": "Float Val", "min": 0.5, "max": 5.0}}}]
     tpl = _REPO / "extension" / "Dialogs" / "SettingsDialog.xdl.tpl"
     out = tmp_path / "SettingsDialog-synthetic.xdl"
     generate_settings_dialog_tabs(modules, str(tpl), str(out))
@@ -534,21 +428,7 @@ def test_standalone_numeric_field_step_and_bounds(tmp_path: Path) -> None:
     assert score.get(f"{{{_DLG_NS}}}decimal-accuracy") == "1"
     assert score.get(f"{{{_DLG_NS}}}value-step") is None
 
-    synthetic = {
-        "name": "custom",
-        "title": "Custom",
-        "config_dialog": {"id": "CustomDialog", "width": 400, "height": 300},
-        "config": {
-            "stepped_param": {
-                "type": "integer",
-                "widget": "number",
-                "label": "Stepped Param",
-                "min": 1,
-                "max": 100,
-                "step": 5,
-            }
-        },
-    }
+    synthetic = {"name": "custom", "title": "Custom", "config_dialog": {"id": "CustomDialog", "width": 400, "height": 300}, "config": {"stepped_param": {"type": "integer", "widget": "number", "label": "Stepped Param", "min": 1, "max": 100, "step": 5}}}
     synth_out = tmp_path / "CustomDialog.xdl"
     synth_out.write_text(generate_standalone_config_dialog(synthetic), encoding="utf-8")
     synth_root = ET.parse(synth_out).getroot()
@@ -569,18 +449,10 @@ def test_standalone_inline_fields_share_row_and_helper_is_tooltip() -> None:
         "name": "compact",
         "title": "Compact",
         "config_dialog": {"id": "CompactDialog", "width": 350, "height": 130},
-        "config": {
-            "a": {"type": "int", "widget": "number", "label": "A", "inline": True, "helper": "Tip A"},
-            "b": {"type": "int", "widget": "number", "label": "B", "label_x": 150, "x": 250, "width": 40},
-            "c": {"type": "boolean", "widget": "checkbox", "label": "C", "helper": "Tip C"},
-        },
+        "config": {"a": {"type": "int", "widget": "number", "label": "A", "inline": True, "helper": "Tip A"}, "b": {"type": "int", "widget": "number", "label": "B", "label_x": 150, "x": 250, "width": 40}, "c": {"type": "boolean", "widget": "checkbox", "label": "C", "helper": "Tip C"}},
     }
     root = ET.fromstring(generate_standalone_config_dialog(synthetic))
-    by_id = {
-        ctrl_id: el
-        for el in root.iter()
-        if (ctrl_id := el.get(f"{{{_DLG_NS}}}id"))
-    }
+    by_id = {ctrl_id: el for el in root.iter() if (ctrl_id := el.get(f"{{{_DLG_NS}}}id"))}
 
     assert not any(cid.startswith("hlp_") for cid in by_id)
     a_top = int(by_id["a"].get(f"{{{_DLG_NS}}}top") or 0)
@@ -602,12 +474,7 @@ def test_standalone_preview_adds_height_and_page0_controls() -> None:
     """preview: {height} grows the window and emits page-0 preview controls in order."""
     from manifest_xdl import generate_standalone_config_dialog
 
-    base_mod = {
-        "name": "prev",
-        "title": "Preview",
-        "config_dialog": {"id": "PrevDialog", "width": 350, "height": 130, "buttons": ["run", "preview", "ok", "close"], "preview": {"height": 200}},
-        "config": {"x": {"type": "int", "widget": "number", "label": "X"}},
-    }
+    base_mod = {"name": "prev", "title": "Preview", "config_dialog": {"id": "PrevDialog", "width": 350, "height": 130, "buttons": ["run", "preview", "ok", "close"], "preview": {"height": 200}}, "config": {"x": {"type": "int", "widget": "number", "label": "X"}}}
     root = ET.fromstring(generate_standalone_config_dialog(base_mod))
     # One page, so no tab strip: the window is shorter by the strip height (26 - 5).
     assert root.get(f"{{{_DLG_NS}}}height") == str(130 + 200 - 21)
@@ -621,12 +488,7 @@ def test_standalone_preview_adds_height_and_page0_controls() -> None:
     footer_top = int(by_id["btn_preview"].get(f"{{{_DLG_NS}}}top"))
     assert area_bottom < status_top < footer_top
 
-    no_preview = {
-        "name": "plain",
-        "title": "Plain",
-        "config_dialog": {"id": "PlainDialog", "width": 350, "height": 130},
-        "config": {"x": {"type": "int", "widget": "number", "label": "X"}},
-    }
+    no_preview = {"name": "plain", "title": "Plain", "config_dialog": {"id": "PlainDialog", "width": 350, "height": 130}, "config": {"x": {"type": "int", "widget": "number", "label": "X"}}}
     plain_ids = {ctrl_id for el in ET.fromstring(generate_standalone_config_dialog(no_preview)).iter() if (ctrl_id := el.get(f"{{{_DLG_NS}}}id"))}
     for cid in ("btn_run", "btn_preview", "sb_preview", "preview_area", "lbl_preview_status"):
         assert cid not in plain_ids

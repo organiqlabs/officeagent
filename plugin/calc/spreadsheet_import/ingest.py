@@ -21,9 +21,7 @@ from plugin.calc.spreadsheet_import.graph import attach_graph_to_model
 from plugin.calc.spreadsheet_import.models import CellRecord, CellType, SheetModel
 
 _PROMPT_HEAD_RE = re.compile(r"^=\s*PROMPT\s*\(", re.IGNORECASE)
-_NON_LOCAL_RE = re.compile(
-    r"\"(?:[^\"]|\"\")*\"|(?P<sheet>\$?'(?:[^']|'')+'|\$?[^\W\d]\w*)[.!](?P<ref>\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)"
-)
+_NON_LOCAL_RE = re.compile(r"\"(?:[^\"]|\"\")*\"|(?P<sheet>\$?'(?:[^']|'')+'|\$?[^\W\d]\w*)[.!](?P<ref>\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)")
 
 
 def _local_refs(formula_upper: str, sheet_upper: str) -> list[str]:
@@ -69,15 +67,7 @@ def classify_cell(raw_val: Any, raw_formula: str, is_formula: Callable[[], bool]
     return "empty", None, None
 
 
-def ingest_from_arrays(
-    *,
-    sheet_name: str,
-    start_col: int,
-    start_row: int,
-    data_array: Sequence[Sequence[Any]],
-    formula_array: Sequence[Sequence[str]],
-    is_formula_at: Callable[[int, int], bool] | None = None,
-) -> SheetModel:
+def ingest_from_arrays(*, sheet_name: str, start_col: int, start_row: int, data_array: Sequence[Sequence[Any]], formula_array: Sequence[Sequence[str]], is_formula_at: Callable[[int, int], bool] | None = None) -> SheetModel:
     """Build a :class:`SheetModel` from mocked or UNO-fetched 2D arrays.
 
     ``is_formula_at(col, row)`` answers whether a cell holds a formula; see ``classify_cell``.
@@ -123,11 +113,4 @@ def ingest_sheet(sheet: Any, *, range_addr: Any | None = None) -> SheetModel:
     def is_formula_at(col: int, row: int) -> bool:
         return sheet.getCellByPosition(col, row).getType().value == "FORMULA"
 
-    return ingest_from_arrays(
-        sheet_name=sheet_name,
-        start_col=addr.StartColumn,
-        start_row=addr.StartRow,
-        data_array=data_array,
-        formula_array=formula_array,
-        is_formula_at=is_formula_at,
-    )
+    return ingest_from_arrays(sheet_name=sheet_name, start_col=addr.StartColumn, start_row=addr.StartRow, data_array=data_array, formula_array=formula_array, is_formula_at=is_formula_at)

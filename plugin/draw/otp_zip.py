@@ -78,12 +78,7 @@ def read_member(zf: zipfile.ZipFile, name: str, limit: int = MAX_MEMBER_BYTES) -
     return bytes(buf)
 
 
-def extract_member(
-    zf: zipfile.ZipFile,
-    name: str,
-    dest_dir: str,
-    prefix: str = "",
-) -> str | None:
+def extract_member(zf: zipfile.ZipFile, name: str, dest_dir: str, prefix: str = "") -> str | None:
     """Extract a ZIP member under the member limit into dest_dir. An existing name gets a _N suffix. Returns the written path or None."""
     actual_name = _find_member(zf, name)
     if actual_name is None:

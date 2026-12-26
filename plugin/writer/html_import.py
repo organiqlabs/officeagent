@@ -66,44 +66,14 @@ from plugin.framework.errors import ToolExecutionError, reraise_if_disposed, uno
 from plugin.framework.html_stripper import escape_prose_angle_brackets, html_to_search_text, text_has_real_html_tag
 from plugin.framework.uno_context import create_property_value, supports_service
 from . import field_restore, html_import_prep, html_import_styles, html_ruby, image_placeholders, record_changes, write_report
-from .edit_locks import (
-    CROSSREF_BOOKMARK_PREFIXES,
-    TD_PARA_STYLE,
-    direct_page_break,
-    portion_only_at_char_frames,
-    range_elements,
-    range_paragraph_edges,
-)
-from .host_para_props import (
-    ABSORB_PARA_PROPERTIES,
-    HOST_PARA_PROPERTIES,
-    STAMPED_STYLE_PROPS,
-    direct_para_values,
-    reset_para_props_preserving_siblings,
-    set_para_props,
-    supported_para_names,
-)
-from .bookmark_restore import (
-    PlacedBookmarks,
-    existing_bookmark_checker,
-    place_bookmarks,
-)
+from .edit_locks import CROSSREF_BOOKMARK_PREFIXES, TD_PARA_STYLE, direct_page_break, portion_only_at_char_frames, range_elements, range_paragraph_edges
+from .host_para_props import ABSORB_PARA_PROPERTIES, HOST_PARA_PROPERTIES, STAMPED_STYLE_PROPS, direct_para_values, reset_para_props_preserving_siblings, set_para_props, supported_para_names
+from .bookmark_restore import PlacedBookmarks, existing_bookmark_checker, place_bookmarks
 from .html_export import strip_html_boilerplate
 from .nbsp_normalize import normalize_imported_nbsp
 from .range_copy import is_list_rule, table_is_struck
-from .math.html_math_segment import (
-    MATH_TOKEN_RE,
-    MathSegment,
-    html_fragment_contains_tex_math,
-    math_placeholders,
-    math_token_prefix,
-)
-from .math.math_mml_convert import (
-    PARA_CENTER,
-    convert_latex_to_starmath,
-    convert_mathml_to_starmath,
-    insert_writer_math_formula,
-)
+from .math.html_math_segment import MATH_TOKEN_RE, MathSegment, html_fragment_contains_tex_math, math_placeholders, math_token_prefix
+from .math.math_mml_convert import PARA_CENTER, convert_latex_to_starmath, convert_mathml_to_starmath, insert_writer_math_formula
 
 log = logging.getLogger("writeragent.writer")
 
@@ -120,7 +90,7 @@ def _wrap_html_fragment(html_content: str, extra_css: str | None = None) -> str:
     head = '<meta charset="UTF-8">'
     if extra_css:
         head = '<meta charset="UTF-8">\n<style>%s</style>' % extra_css
-    return '<!DOCTYPE html>\n<html>\n<head>\n%s\n</head>\n<body>\n%s\n</body>\n</html>' % (head, html_content)
+    return "<!DOCTYPE html>\n<html>\n<head>\n%s\n</head>\n<body>\n%s\n</body>\n</html>" % (head, html_content)
 
 
 def ensure_html_linebreaks(content: str) -> str:
@@ -150,10 +120,7 @@ def ensure_html_linebreaks(content: str) -> str:
     return _wrap_html_fragment("\n".join(out))
 
 
-_ANNOTATION_SPAN_OPEN_RE = re.compile(
-    r"""<span\b[^>]*\stitle=(?:"annotation"|'annotation')[^>]*>""",
-    re.IGNORECASE,
-)
+_ANNOTATION_SPAN_OPEN_RE = re.compile(r"""<span\b[^>]*\stitle=(?:"annotation"|'annotation')[^>]*>""", re.IGNORECASE)
 _SPAN_TAG_RE = re.compile(r"<(/?)span\b[^>]*>", re.IGNORECASE)
 
 
@@ -201,13 +168,7 @@ def html_to_plain_text(html_string: str) -> str:
     if "<" not in html_string and "&" not in html_string:
         return html_string.strip()
 
-    stripped = html_ruby.strip_ruby(
-        html_import_prep.strip_export_list_labels(
-            image_placeholders.strip_text_box_frames(
-                html_import_prep.strip_export_heading_numbers(html_string)
-            )
-        )
-    )
+    stripped = html_ruby.strip_ruby(html_import_prep.strip_export_list_labels(image_placeholders.strip_text_box_frames(html_import_prep.strip_export_heading_numbers(html_string))))
     return html_to_search_text(stripped).strip()
 
 
@@ -230,10 +191,7 @@ _LINK_ATTR_RE = re.compile(r'\s+([\w:-]+)(\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))
 
 
 def _strip_link_anchor_attrs(open_tag: str) -> str:
-    return _LINK_ATTR_RE.sub(
-        lambda attr: "" if attr.group(1).lower() in ("id", "name") else attr.group(0),
-        open_tag,
-    )
+    return _LINK_ATTR_RE.sub(lambda attr: "" if attr.group(1).lower() in ("id", "name") else attr.group(0), open_tag)
 
 
 def _split_nested_links(html: str) -> str:
@@ -272,23 +230,14 @@ def _split_nested_links(html: str) -> str:
     return "".join(out)
 
 
-def insert_html_fragment_at_cursor(
-    cursor: Any,
-    html_fragment: str,
-    *,
-    extra_css: str | None = None,
-    wrap: bool = True,
-    advance: bool = False,
-) -> None:
+def insert_html_fragment_at_cursor(cursor: Any, html_fragment: str, *, extra_css: str | None = None, wrap: bool = True, advance: bool = False) -> None:
     """Import a fragment via the StarWriter HTML filter at *cursor*.
 
     When *wrap* is True, wraps bare fragments in a full HTML document.
     *extra_css* is injected into ``<head>`` (e.g. sidebar list margins).
     When *advance* is True, moves *cursor* past the imported content.
     """
-    html_fragment = html_import_prep.strip_export_list_labels(
-        _split_nested_links(escape_prose_angle_brackets(html_fragment))
-    )
+    html_fragment = html_import_prep.strip_export_list_labels(_split_nested_links(escape_prose_angle_brackets(html_fragment)))
     prepared = _wrap_html_fragment(html_fragment, extra_css=extra_css) if wrap else html_fragment
     tail = _parked_cursor(cursor) if advance else None
     with with_temp_buffer(prepared) as (_path, file_url):
@@ -300,58 +249,30 @@ def insert_html_fragment_at_cursor(
             reraise_if_disposed(e)
             # Log insertDocumentFromURL failures with filter and URL so mid-script
             # apply paths surface the underlying UNO error.
-            log.error(
-                "insertDocumentFromURL failed: type=%s str=%r repr=%r filter=%r url=%r",
-                type(e).__name__,
-                str(e),
-                repr(e),
-                filter_name,
-                file_url,
-                exc_info=e,
-            )
+            log.error("insertDocumentFromURL failed: type=%s str=%r repr=%r filter=%r url=%r", type(e).__name__, str(e), repr(e), filter_name, file_url, exc_info=e)
             # InsertFile (sw/source/core/unocore/unocrsrhelper.cxx) rejects content inside
             # content controls and input fields with "cannot insert file inside ...".
             if str(e).startswith("cannot insert file inside"):
-                raise ToolExecutionError(
-                    "LibreOffice cannot insert formatted content here (%s). Use plain text without markup "
-                    "inside a content control or input field, or edit outside it." % e,
-                    code="MARKUP_IN_CONTROL",
-                ) from e
-            raise ToolExecutionError(
-                "LibreOffice could not import the content (%s)." % (str(e) or type(e).__name__),
-                code="HTML_IMPORT_FAILED",
-            ) from e
+                raise ToolExecutionError("LibreOffice cannot insert formatted content here (%s). Use plain text without markup inside a content control or input field, or edit outside it." % e, code="MARKUP_IN_CONTROL") from e
+            raise ToolExecutionError("LibreOffice could not import the content (%s)." % (str(e) or type(e).__name__), code="HTML_IMPORT_FAILED") from e
     if tail is not None:
         cursor.gotoRange(tail.getStart(), False)
 
 
-def _math_attempt_entry(
-    seg: MathSegment, snippet: str, *, ok: bool, error: str | None = None
-) -> dict[str, Any]:
+def _math_attempt_entry(seg: MathSegment, snippet: str, *, ok: bool, error: str | None = None) -> dict[str, Any]:
     """Build a math conversion attempt record for structured tool reporting.
 
     Kind is reported as "mathml" for XML segments and "tex" for TeX runs.
     Errors are attached only when the conversion failed and yielded a non-empty message.
     """
     kind = "mathml" if seg.kind == "math" else "tex"
-    entry: dict[str, Any] = {
-        "kind": kind,
-        "display_block": seg.display_block,
-        "snippet": snippet,
-        "ok": ok,
-    }
+    entry: dict[str, Any] = {"kind": kind, "display_block": seg.display_block, "snippet": snippet, "ok": ok}
     if not ok and error:
         entry["error"] = error
     return entry
 
 
-def place_formulas(
-    model: Any,
-    ctx: Any,
-    text_obj: Any,
-    formulas: list[MathSegment],
-    nonce: str,
-) -> list[dict[str, Any]]:
+def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegment], nonce: str) -> list[dict[str, Any]]:
     """Replace ``[[WA-MATH:<nonce>:<i>]]`` placeholders in *text_obj* with Math formulas.
 
     Must run after style/ruby application and after ``restore_style`` (a style
@@ -370,9 +291,7 @@ def place_formulas(
         cursor = by_idx.get(idx)
         if cursor is None:
             snippet = seg.text.replace("\n", " ")[:120]
-            attempts.append(
-                _math_attempt_entry(seg, snippet, ok=False, error=write_report.MATH_POSITION_LOST)
-            )
+            attempts.append(_math_attempt_entry(seg, snippet, ok=False, error=write_report.MATH_POSITION_LOST))
             continue
         if seg.kind == "tex":
             tex_text = html_import_styles.decode_complete_character_references(seg.text)
@@ -407,9 +326,7 @@ def place_formulas(
     return attempts
 
 
-def _place_ruby(
-    text_obj: Any, spans: list[html_ruby.ImportRubySpan], nonce: str, *, model: Any,
-) -> None:
+def _place_ruby(text_obj: Any, spans: list[html_ruby.ImportRubySpan], nonce: str, *, model: Any) -> None:
     """Paint ``RubyText`` on the base text after each ``[[WA-RUBY:<nonce>:<i>]]`` token.
 
     Tab tokens in a span's reading become literal tabs and held-break tokens are dropped.
@@ -507,9 +424,7 @@ def _raise_if_import_tokens_left(text_obj: Any, nonce: str, *, model: Any) -> No
     Runs inside the caller's undo-rollback guard, so raising restores the document
     instead of leaving a placeholder visible.
     """
-    pattern = re.compile(
-        rf"(?!{re.escape(math_token_prefix(nonce))})\[\[WA-[A-Z]+:{re.escape(nonce)}(?::[^\]]*)?\]\]"
-    )
+    pattern = re.compile(rf"(?!{re.escape(math_token_prefix(nonce))})\[\[WA-[A-Z]+:{re.escape(nonce)}(?::[^\]]*)?\]\]")
     leftover = field_restore.first_remaining_token(text_obj, pattern, model=model)
     if leftover is FAILED:
         raise ToolExecutionError("HTML import could not verify that all placeholder tokens were cleared.")
@@ -547,11 +462,7 @@ def finish_html_import(
         _clear_empty_paragraph_marks(text_obj, nonce, model=model)
     if marked_tabs:
         _restore_tab_marks(text_obj, nonce, model=model)
-    placed_bms = (
-        place_bookmarks(model, text_obj, bookmark_ranges, nonce)
-        if bookmark_ranges
-        else PlacedBookmarks([], {})
-    )
+    placed_bms = place_bookmarks(model, text_obj, bookmark_ranges, nonce) if bookmark_ranges else PlacedBookmarks([], {})
     if marked_escapement:
         # After the bookmarks, whose tokens can stand between the raised text and its own.
         _restore_escapement(text_obj, nonce, model=model)
@@ -589,10 +500,7 @@ def range_table_names(text_range: Any, *, model: Any = None) -> list[str]:
     would put more old names than new tables into ``imported_table_pairs``, which then
     pairs nothing.
     """
-    tables = [
-        elem for elem in range_elements(text_range)
-        if supports_service(elem, "com.sun.star.text.TextTable")
-    ]
+    tables = [elem for elem in range_elements(text_range) if supports_service(elem, "com.sun.star.text.TextTable")]
     if not tables:
         return []
     deletions = TrackedDeletions(model) if model is not None else None
@@ -606,9 +514,7 @@ def range_table_names(text_range: Any, *, model: Any = None) -> list[str]:
     return names
 
 
-def imported_table_pairs(
-    text_obj: Any, old_names: Sequence[str], existing_names: frozenset[str]
-) -> list[tuple[str, str]]:
+def imported_table_pairs(text_obj: Any, old_names: Sequence[str], existing_names: frozenset[str]) -> list[tuple[str, str]]:
     """(new name, replaced name) for each top-level table the import added to *text_obj*, paired by position.
 
     Returns an empty list unless the import added exactly one table per replaced table.
@@ -617,12 +523,7 @@ def imported_table_pairs(
     return list(zip(new_names, old_names)) if len(new_names) == len(old_names) else []
 
 
-def restore_struck_cell_styles(
-    model: Any,
-    tables_obj: Any,
-    pairs: Sequence[tuple[str, str]],
-    existing_names: frozenset[str],
-) -> None:
+def restore_struck_cell_styles(model: Any, tables_obj: Any, pairs: Sequence[tuple[str, str]], existing_names: frozenset[str]) -> None:
     """Restore cell paragraph styles from struck old tables onto newly imported tables.
 
     The read emits no ``data-lo-style`` inside tables, so HTML import puts every ``<td>``
@@ -654,22 +555,14 @@ def restore_struck_cell_styles(
                         _set_para_style_preserving_direct_char(model, para, style)
 
 
-def _restore_table_names(
-    tables_obj: Any,
-    pairs: Sequence[tuple[str, str]],
-    existing_names: frozenset[str],
-) -> None:
+def _restore_table_names(tables_obj: Any, pairs: Sequence[tuple[str, str]], existing_names: frozenset[str]) -> None:
     """Rename newly imported tables back to their replaced names from ``imported_table_pairs``.
 
     Tool calls, cross-references, and charts (``ChartTableName``, ``unotbl.cxx:3035-3042``)
     refer to a table by name, whereas HTML import always mints a new ``TableN``. Matching is
     by position in document order, so reordering tables moves the names with the positions.
     """
-    rename_pairs = [
-        (cur, target)
-        for cur, target in pairs
-        if cur != target and target not in existing_names
-    ]
+    rename_pairs = [(cur, target) for cur, target in pairs if cur != target and target not in existing_names]
     if not rename_pairs:
         return
     # Stage every rename through a temporary name so swapped default names (e.g. Table2, Table1)
@@ -698,12 +591,7 @@ def _restore_table_names(
         uno_write(lambda: tbl.setName(name))
 
 
-def _style_chain_direct_names(
-    fam: Any,
-    style: Any,
-    names: Sequence[str],
-    element_names: frozenset[str],
-) -> set[str]:
+def _style_chain_direct_names(fam: Any, style: Any, names: Sequence[str], element_names: frozenset[str]) -> set[str]:
     """Subset of *names* explicitly set on *style* or any ancestor style."""
     remaining = list(names)
     found: set[str] = set()
@@ -741,6 +629,7 @@ def capture_absorb_style_stamp(model: Any, cursor: Any) -> tuple[str | None, dic
     Direct overrides already present on *cursor* (for example ``target='end'`` or ``keep_layout``)
     are excluded so caller-preserved formatting is untouched.
     """
+
     def _read() -> tuple[str | None, dict[str, Any]]:
         style_name = cursor.getPropertyValue("ParaStyleName")
         fam = model.getStyleFamilies().getByName("ParagraphStyles")
@@ -757,11 +646,7 @@ def capture_absorb_style_stamp(model: Any, cursor: Any) -> tuple[str | None, dic
         names = supported_para_names(cursor, supported_para_names(style, STAMPED_STYLE_PROPS))
         if not names:
             return None, {}
-        candidates = tuple(
-            name
-            for name, state in zip(names, cursor.getPropertyStates(names))
-            if state.value != "DIRECT_VALUE"
-        )
+        candidates = tuple(name for name, state in zip(names, cursor.getPropertyStates(names)) if state.value != "DIRECT_VALUE")
         if not candidates:
             return None, {}
         set_in_chain = _style_chain_direct_names(fam, style, candidates, element_names)
@@ -817,9 +702,7 @@ def paragraph_at(text_obj: Any, pos: Any) -> Any | None:
     return next(iter_elements(para_cur.createEnumeration()), None)
 
 
-def _clear_one_html_paragraph_space(
-    fam: Any, element_names: frozenset[str], para: Any
-) -> None:
+def _clear_one_html_paragraph_space(fam: Any, element_names: frozenset[str], para: Any) -> None:
     if para.getPropertyState("ParaBottomMargin").value != "DIRECT_VALUE":
         return
     p_style_name = uno_read(lambda: para.getPropertyValue("ParaStyleName"), None)
@@ -828,11 +711,7 @@ def _clear_one_html_paragraph_space(
     style = fam.getByName(p_style_name)
     if style.getPropertyValue("ParaBottomMargin") == _HTML_PARSPACE:
         return
-    reset_para_props_preserving_siblings(
-        para,
-        ("ParaBottomMargin",),
-        should_keep=lambda sib, val: val != style.getPropertyValue(sib),
-    )
+    reset_para_props_preserving_siblings(para, ("ParaBottomMargin",), should_keep=lambda sib, val: val != style.getPropertyValue(sib))
 
 
 def clear_html_paragraph_space(model: Any, text_obj: Any, start: Any, end: Any | None) -> None:
@@ -876,14 +755,7 @@ def _run_char_props(para: Any, names: Sequence[str]) -> list[tuple[Any, dict[str
     return found
 
 
-def clear_stamped_style_attrs(
-    model: Any,
-    text_obj: Any,
-    start: Any,
-    end: Any | None,
-    source_style: str | None,
-    stamped: Mapping[str, Any],
-) -> None:
+def clear_stamped_style_attrs(model: Any, text_obj: Any, start: Any, end: Any | None, source_style: str | None, stamped: Mapping[str, Any]) -> None:
     """Clear direct formatting that ``SwHTMLParser::SetTextCollAttrs`` stamped from *source_style*.
 
     Caches per-style differences against *stamped* so paragraphs whose style equals *source_style*
@@ -912,11 +784,7 @@ def clear_stamped_style_attrs(
                 if cached is None:
                     p_style = fam.getByName(p_style_name)
                     style_vals = p_style.getPropertyValues(stamped_names)
-                    diff_props = tuple(
-                        (name, stamped[name])
-                        for name, s_val in zip(stamped_names, style_vals)
-                        if s_val != stamped[name]
-                    )
+                    diff_props = tuple((name, stamped[name]) for name, s_val in zip(stamped_names, style_vals) if s_val != stamped[name])
                     diff_cache[p_style_name] = (diff_props, p_style)
                 else:
                     diff_props, p_style = cached
@@ -924,29 +792,13 @@ def clear_stamped_style_attrs(
                     para = paragraph_at(text_obj, walk_cur)
                     if para is not None:
                         diff_names = tuple(name for name, _val in diff_props)
-                        direct_diff = tuple(
-                            (name, val)
-                            for (name, val), st in zip(diff_props, para.getPropertyStates(diff_names))
-                            if st.value == "DIRECT_VALUE"
-                        )
+                        direct_diff = tuple((name, val) for (name, val), st in zip(diff_props, para.getPropertyStates(diff_names)) if st.value == "DIRECT_VALUE")
                         if direct_diff:
                             direct_names = tuple(name for name, _val in direct_diff)
-                            to_reset = [
-                                name
-                                for (name, val), cur_val in zip(
-                                    direct_diff, para.getPropertyValues(direct_names)
-                                )
-                                if cur_val == val
-                            ]
+                            to_reset = [name for (name, val), cur_val in zip(direct_diff, para.getPropertyValues(direct_names)) if cur_val == val]
                             if to_reset:
                                 own_runs = _run_char_props(para, [n for n in to_reset if n.startswith("Char")])
-                                reset_para_props_preserving_siblings(
-                                    para,
-                                    to_reset,
-                                    should_keep=lambda sib, val: (
-                                        p_style is not None and val != p_style.getPropertyValue(sib)
-                                    ),
-                                )
+                                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: (p_style is not None and val != p_style.getPropertyValue(sib)))
                                 for run, props in own_runs:
                                     set_para_props(run, props)
 
@@ -954,9 +806,7 @@ def clear_stamped_style_attrs(
 def _sample_direct_char_props(rng: Any, *, para: Any | None = None) -> dict[str, Any]:
     """Language and direct ``Char*`` properties on *rng* (checking both run and paragraph node)."""
     props = language_at_start(rng)
-    names = tuple(
-        n for n in (writable_char_names(rng) or ()) if n not in _SKIP_DIRECT_CHAR_PROPS
-    )
+    names = tuple(n for n in (writable_char_names(rng) or ()) if n not in _SKIP_DIRECT_CHAR_PROPS)
     if not names:
         return props
     if para is None:
@@ -1045,10 +895,7 @@ def _apply_missing_char_props(text_obj: Any, start: Any, end: Any, props: Mappin
                 if text_obj.compareRegionStarts(portion, end) != 1:
                     continue
                 for name, value in non_lang.items():
-                    if (
-                        portion.getPropertyState(name).value != "DIRECT_VALUE"
-                        and portion.getPropertyValue(name) != value
-                    ):
+                    if portion.getPropertyState(name).value != "DIRECT_VALUE" and portion.getPropertyValue(name) != value:
                         portion.setPropertyValue(name, value)
     except Exception as exc:
         reraise_if_disposed(exc)
@@ -1074,14 +921,7 @@ class IsolateInlineImportCursor:
     ``test_no_generator_contextmanager_in_uno_packages``).
     """
 
-    def __init__(
-        self,
-        model: Any,
-        text_obj: Any,
-        cursor: Any,
-        *,
-        deleted_keep: Mapping[str, Any] | None = None,
-    ) -> None:
+    def __init__(self, model: Any, text_obj: Any, cursor: Any, *, deleted_keep: Mapping[str, Any] | None = None) -> None:
         self._model = model
         self._text_obj = text_obj
         self._cursor = cursor
@@ -1099,11 +939,7 @@ class IsolateInlineImportCursor:
         # run hint onto the paragraph node (turning it into data-lo-para on XHTML export).
         if uno_read(lambda: self._cursor.isStartOfParagraph() and self._cursor.isEndOfParagraph(), False):
             self._mode = "empty"
-            self._keep = (
-                self._deleted_keep
-                if self._deleted_keep is not None
-                else language_at_start(self._cursor)
-            )
+            self._keep = self._deleted_keep if self._deleted_keep is not None else language_at_start(self._cursor)
             self._left_anchor = insert_start_anchor(self._text_obj, self._cursor)
             reset_direct_char_formatting(self._cursor, self._keep)
             return self
@@ -1167,13 +1003,7 @@ def cursor_in_list(cursor: Any) -> bool:
     return is_list_rule(uno_read(lambda: cursor.getPropertyValue("NumberingStyleName"), ""))
 
 
-_CSS_CHAR_PROPERTIES = {
-    "font-size": "CharHeight",
-    "font-family": "CharFontName",
-    "font-weight": "CharWeight",
-    "font-style": "CharPosture",
-    "color": "CharColor",
-}
+_CSS_CHAR_PROPERTIES = {"font-size": "CharHeight", "font-family": "CharFontName", "font-weight": "CharWeight", "font-style": "CharPosture", "color": "CharColor"}
 
 
 def _inherited_char_names(cursor: Any, html: str) -> frozenset[str]:
@@ -1206,11 +1036,7 @@ def _set_style_keeping_direct(model: Any, cursor: Any, style: str) -> None:
     untracked so caller-preserved formatting survives the temporary style switch.
     """
     para = next(iter_elements(cursor.createEnumeration()))
-    chars = tuple(
-        n
-        for n in writable_char_names(para) or ()
-        if n not in _SKIP_DIRECT_CHAR_PROPS or n == "CharInteropGrabBag"
-    )
+    chars = tuple(n for n in writable_char_names(para) or () if n not in _SKIP_DIRECT_CHAR_PROPS or n == "CharInteropGrabBag")
     para_names = supported_para_names(para, (*ABSORB_PARA_PROPERTIES, "ParaInteropGrabBag"))
     kept = direct_para_values(para, (*chars, *para_names))
     # ParaBackColor reads a gradient, hatch, bitmap or transparent fill as one colour; the Fill* names keep it.
@@ -1238,10 +1064,7 @@ def _use_unstyled_target(model: Any, cursor: Any) -> tuple[str, str] | None:
     switching styles does not disturb restart state. Returns ``(host_style, tail_style)`` when
     parked, or ``None`` when left untouched.
     """
-    if (
-        not (cursor.isStartOfParagraph() and cursor.isEndOfParagraph())
-        or cursor.getPropertyValue("ParaIsNumberingRestart")
-    ):
+    if not (cursor.isStartOfParagraph() and cursor.isEndOfParagraph()) or cursor.getPropertyValue("ParaIsNumberingRestart"):
         return None
     styles = model.getStyleFamilies().getByName("ParagraphStyles")
     host_style = cursor.getPropertyValue("ParaStyleName")
@@ -1249,12 +1072,7 @@ def _use_unstyled_target(model: Any, cursor: Any) -> tuple[str, str] | None:
     for _hop in range(2):
         tail_style = styles.getByName(tail_style).getPropertyValue("FollowStyle")
     tail = styles.getByName(tail_style)
-    if not _style_chain_direct_names(
-        styles,
-        tail,
-        tuple(writable_char_names(tail) or ()),
-        frozenset(styles.getElementNames()),
-    ):
+    if not _style_chain_direct_names(styles, tail, tuple(writable_char_names(tail) or ()), frozenset(styles.getElementNames())):
         return None
     _set_style_keeping_direct(model, cursor, _ROOT_PARA_STYLE)
     return host_style, tail_style
@@ -1265,28 +1083,19 @@ def _root_style_stamp(model: Any, cursor: Any) -> dict[str, Any]:
     root = model.getStyleFamilies().getByName("ParagraphStyles").getByName(_ROOT_PARA_STYLE)
     names = supported_para_names(cursor, supported_para_names(root, STAMPED_STYLE_PROPS))
     states = zip(names, root.getPropertyStates(names), cursor.getPropertyStates(names))
-    hit = tuple(
-        n
-        for n, in_root, on_cursor in states
-        if in_root.value == "DIRECT_VALUE" and on_cursor.value != "DIRECT_VALUE"
-    )
+    hit = tuple(n for n, in_root, on_cursor in states if in_root.value == "DIRECT_VALUE" and on_cursor.value != "DIRECT_VALUE")
     return dict(zip(hit, root.getPropertyValues(hit))) if hit else {}
 
 
 def _restore_unstyled_target(model: Any, text_obj: Any, start: Any, end: Any, style: str) -> None:
     """Restore *style* on any paragraph in [*start*, *end*] still parked in ``_ROOT_PARA_STYLE``."""
     # Chain lazily: _paragraph_starts reuses one mutable cursor across yields.
-    for cur in itertools.chain(
-        _paragraph_starts(text_obj, start, end),
-        (text_obj.createTextCursorByRange(end.getStart()),),
-    ):
+    for cur in itertools.chain(_paragraph_starts(text_obj, start, end), (text_obj.createTextCursorByRange(end.getStart()),)):
         if cur.getPropertyValue("ParaStyleName") == _ROOT_PARA_STYLE:
             _set_style_keeping_direct(model, cur, style)
 
 
-def import_at_unstyled_target(
-    model: Any, text_obj: Any, cursor: Any, html: str, start_anchor: Any, *, post_walk: bool
-) -> tuple[str | None, dict[str, Any], Any | None]:
+def import_at_unstyled_target(model: Any, text_obj: Any, cursor: Any, html: str, start_anchor: Any, *, post_walk: bool) -> tuple[str | None, dict[str, Any], Any | None]:
     """Import *html* at *cursor* with an empty target parked in ``_ROOT_PARA_STYLE``, then restore its style.
 
     Returns ``(stamp_source, stamped, imported_end)``: what ``clear_stamped_style_attrs`` still has to
@@ -1294,11 +1103,7 @@ def import_at_unstyled_target(
     moves past the import and *imported_end* is None.
     """
     unstyled = _use_unstyled_target(model, cursor)
-    stamp_source, stamped = (
-        capture_absorb_style_stamp(model, cursor)
-        if unstyled is None
-        else (None, _root_style_stamp(model, cursor))
-    )
+    stamp_source, stamped = capture_absorb_style_stamp(model, cursor) if unstyled is None else (None, _root_style_stamp(model, cursor))
     # Parked at the insert point, this ends up after the imported content (see _parked_cursor).
     imported_end = _parked_cursor(cursor) if post_walk or stamped else None
     try:
@@ -1308,13 +1113,7 @@ def import_at_unstyled_target(
             _restore_unstyled_target(model, text_obj, cursor, cursor, unstyled[0])
         raise
     if unstyled is not None:
-        _restore_unstyled_target(
-            model,
-            text_obj,
-            insert_start_from_anchor(text_obj, start_anchor, cursor),
-            imported_end or cursor,
-            unstyled[1],
-        )
+        _restore_unstyled_target(model, text_obj, insert_start_from_anchor(text_obj, start_anchor, cursor), imported_end or cursor, unstyled[1])
     return stamp_source, stamped, imported_end
 
 
@@ -1348,14 +1147,7 @@ def insert_mixed_or_plain_html(
     takes the one at its position, where ``SwHTMLParser`` would make it Text body.
     Returns the WriteReport for this import.
     """
-    prepped = prep_import_html(
-        unescaped_content,
-        model,
-        blocks=True,
-        track_lists=exit_list or bool(host_styles),
-        replaced_bookmarks=replaced_bookmarks,
-        struck_bookmarks=struck_bookmarks,
-    )
+    prepped = prep_import_html(unescaped_content, model, blocks=True, track_lists=exit_list or bool(host_styles), replaced_bookmarks=replaced_bookmarks, struck_bookmarks=struck_bookmarks)
     extracted = prepped.extracted
     clean = prepped.html
     skipped_paras = extracted.skipped_para
@@ -1371,22 +1163,14 @@ def insert_mixed_or_plain_html(
     text_obj = cursor.getText()
     inherited_names = _inherited_char_names(cursor, clean) if styled else frozenset()
     if styled and auto_list_rules is None:
-        auto_list_rules = html_import_styles.collect_auto_list_rules(
-            model, text_obj, prepped.block_html, extracted=extracted
-        )
+        auto_list_rules = html_import_styles.collect_auto_list_rules(model, text_obj, prepped.block_html, extracted=extracted)
     # Tip: the live cursor (and any cursor parked at the insert point) ends up after the imported
     # content, so anchor one character to the left and step back right after the import.
     start_anchor = insert_start_anchor(text_obj, cursor)
-    stamp_source, stamped, imported_end = import_at_unstyled_target(
-        model, text_obj, cursor, ensure_html_linebreaks(clean), start_anchor, post_walk=styled or exit_list
-    )
+    stamp_source, stamped, imported_end = import_at_unstyled_target(model, text_obj, cursor, ensure_html_linebreaks(clean), start_anchor, post_walk=styled or exit_list)
 
     tables_after = table_count(model) if tables_before is not None else None
-    tables_added = (
-        tables_after - tables_before
-        if tables_before is not None and tables_after is not None
-        else None
-    )
+    tables_added = tables_after - tables_before if tables_before is not None and tables_after is not None else None
     if tables_obj is not None:
         pairs = imported_table_pairs(text_obj, old_table_names, existing_table_names)
         restore_struck_cell_styles(model, tables_obj, pairs, existing_table_names)
@@ -1412,10 +1196,7 @@ def insert_mixed_or_plain_html(
         # keeps the head node's own item set (sw/source/filter/html/swhtml.cxx:571-574, :766-804),
         # so LO never stamps HTML_PARSPACE onto it; skip it so a real 0.5 cm host margin survives.
         space_start = text_obj.createTextCursorByRange(imported_start.getStart())
-        walk_space = (
-            uno_read(lambda: space_start.isStartOfParagraph(), True)
-            or uno_read(lambda: space_start.gotoNextParagraph(False), False)
-        )
+        walk_space = uno_read(lambda: space_start.isStartOfParagraph(), True) or uno_read(lambda: space_start.gotoNextParagraph(False), False)
         if walk_space:
             clear_html_paragraph_space(model, text_obj, space_start, tail)
         if stamped:
@@ -1428,30 +1209,13 @@ def insert_mixed_or_plain_html(
         start = insert_start_from_anchor(text_obj, start_anchor, cursor)
         # Unstyled targets apply no paragraph formatting, but exit_list still needs in_list
         # so it does not strip numbering on list items.
-        records = (
-            eff.records
-            if styled
-            else [html_import_styles.BlockRecord(in_list=r.in_list) for r in eff.records]
-        )
-        failures = html_import_styles.apply_block_lo_styles(
-            model,
-            text_obj,
-            start,
-            records,
-            end=imported_end,
-            auto_list_rules=auto_list_rules if styled else None,
-            exit_list=exit_list,
-            misses_out=style_misses,
-            inherited_names=inherited_names,
-        )
+        records = eff.records if styled else [html_import_styles.BlockRecord(in_list=r.in_list) for r in eff.records]
+        failures = html_import_styles.apply_block_lo_styles(model, text_obj, start, records, end=imported_end, auto_list_rules=auto_list_rules if styled else None, exit_list=exit_list, misses_out=style_misses, inherited_names=inherited_names)
     if not styled:
         # This target does not apply paragraph formatting, so every declaration is unapplied.
         failures = html_import_styles.declared_para_names(r.para for r in extracted.records)
     elif masked:
-        skipped_paras = [
-            *skipped_paras,
-            *(p for i in sorted(masked) if (p := extracted.records[i].para)),
-        ]
+        skipped_paras = [*skipped_paras, *(p for i in sorted(masked) if (p := extracted.records[i].para))]
     # Parked cursor lives in this range's XText (which may be a cell, frame,
     # header, or footer, not just the body text) and lands right after the
     # imported content.
@@ -1515,13 +1279,7 @@ def starts_new_page(cursor: Any) -> bool:
     return direct_page_break(para if para is not None else cursor) is not None
 
 
-def drop_leftover_paragraph(
-    leftover: Any,
-    *,
-    merge_forward_after_table: bool,
-    model: Any = None,
-    first_imported: Any = None,
-) -> None:
+def drop_leftover_paragraph(leftover: Any, *, merge_forward_after_table: bool, model: Any = None, first_imported: Any = None) -> None:
     """Drop the empty paragraph *leftover* left at the import point.
 
     ``SwHTMLParser::CallParser`` (``sw/source/filter/html/swhtml.cxx``) puts every
@@ -1556,12 +1314,7 @@ def drop_leftover_paragraph(
     # A trailing inline (AS_CHARACTER) picture or formula stays in this paragraph and has no
     # text; an AT_CHARACTER object at a replaced paragraph edge (IsDestroyFrameAnchoredAtChar,
     # sw/source/core/undo/undobj.cxx:1690) rides along onto the joined paragraph instead.
-    if any(
-        paragraph_has_non_text_portion(
-            para, ignore_markers=True, ignore_bookmarks=True, ignore_at_char_frames=True,
-        )
-        for para in iter_elements(leftover.createEnumeration())
-    ):
+    if any(paragraph_has_non_text_portion(para, ignore_markers=True, ignore_bookmarks=True, ignore_at_char_frames=True) for para in iter_elements(leftover.createEnumeration())):
         return
     crossref_bms: list[str] = []
     if model is not None:
@@ -1583,9 +1336,7 @@ def drop_leftover_paragraph(
         # pointing at the heading even when the replacement HTML adds trailing blocks.
         bms = uno_read(lambda: model.getBookmarks(), None)
         if bms is not None:
-            target_cur = leftover.getText().createTextCursorByRange(
-                first_imported.getStart() if first_imported is not None else leftover.getStart()
-            )
+            target_cur = leftover.getText().createTextCursorByRange(first_imported.getStart() if first_imported is not None else leftover.getStart())
             target_cur.gotoStartOfParagraph(False)
             for bm_name in crossref_bms:
                 if not uno_read(lambda: bms.hasByName(bm_name), True):
@@ -1596,10 +1347,7 @@ def drop_leftover_paragraph(
         return
     # Joining backward keeps bookmarks, whereas merging forward deletes the
     # leftover paragraph and its bookmarks.
-    if any(
-        paragraph_has_non_text_portion(para, ignore_markers=True)
-        for para in iter_elements(leftover.createEnumeration())
-    ):
+    if any(paragraph_has_non_text_portion(para, ignore_markers=True) for para in iter_elements(leftover.createEnumeration())):
         return
     if leftover.goRight(1, True):
         following = leftover.getText().createTextCursorByRange(leftover.getEnd())
@@ -1647,13 +1395,7 @@ def drop_empty_paragraph_before_table(text_obj: Any, import_start: Any) -> None:
     first_para.dispose()
 
 
-def non_text_portion_type(
-    para: Any,
-    *,
-    ignore_markers: bool = False,
-    ignore_bookmarks: bool = False,
-    ignore_at_char_frames: bool = False,
-) -> str | None:
+def non_text_portion_type(para: Any, *, ignore_markers: bool = False, ignore_bookmarks: bool = False, ignore_at_char_frames: bool = False) -> str | None:
     """First non-text ``TextPortionType`` in *para*, ``"unreadable"`` on read failure, or ``None``.
 
     ``getString()`` is empty for images, fields, frames, and comments, so a paragraph
@@ -1690,20 +1432,9 @@ def non_text_portion_type(
     return None
 
 
-def paragraph_has_non_text_portion(
-    para: Any,
-    *,
-    ignore_markers: bool = False,
-    ignore_bookmarks: bool = False,
-    ignore_at_char_frames: bool = False,
-) -> bool:
+def paragraph_has_non_text_portion(para: Any, *, ignore_markers: bool = False, ignore_bookmarks: bool = False, ignore_at_char_frames: bool = False) -> bool:
     """True when *para* holds an image, field, frame, or other non-text portion."""
-    return non_text_portion_type(
-        para,
-        ignore_markers=ignore_markers,
-        ignore_bookmarks=ignore_bookmarks,
-        ignore_at_char_frames=ignore_at_char_frames,
-    ) is not None
+    return non_text_portion_type(para, ignore_markers=ignore_markers, ignore_bookmarks=ignore_bookmarks, ignore_at_char_frames=ignore_at_char_frames) is not None
 
 
 class PreparedImportHtml(NamedTuple):
@@ -1723,16 +1454,7 @@ class PreparedImportHtml(NamedTuple):
     bookmarks: html_import_prep.PreparedBookmarks
 
 
-def prep_import_html(
-    html: str,
-    model: Any,
-    *,
-    blocks: bool = False,
-    math: bool = True,
-    track_lists: bool = False,
-    replaced_bookmarks: frozenset[str] = frozenset(),
-    struck_bookmarks: frozenset[str] = frozenset(),
-) -> PreparedImportHtml:
+def prep_import_html(html: str, model: Any, *, blocks: bool = False, math: bool = True, track_lists: bool = False, replaced_bookmarks: frozenset[str] = frozenset(), struck_bookmarks: frozenset[str] = frozenset()) -> PreparedImportHtml:
     """Prepare HTML for StarWriter import by extracting block attributes and placing tokens.
 
     Runs in one shared order across body, inline, and header/footer writes: exported field
@@ -1769,11 +1491,7 @@ def prep_import_html(
         extracted = html_import_styles.ExtractedBlockStyles(prepared, [], [])
     # Expand literal \n and \t before StarWriter import (outside TeX/MathML when math stays
     # literal), then hold inline tabs and line breaks across import.
-    prepared = (
-        html_import_styles.expand_escapes(prepared)
-        if math
-        else html_import_styles.expand_prose_escapes(prepared)
-    )
+    prepared = html_import_styles.expand_escapes(prepared) if math else html_import_styles.expand_prose_escapes(prepared)
     prepared, held_breaks = html_import_prep.hold_line_breaks(prepared, nonce)
     prepared, held_starts = html_import_prep.hold_run_starts(prepared, nonce)
     prepared, marked_tabs = html_import_prep.mark_inline_tabs(prepared, nonce)
@@ -1781,12 +1499,7 @@ def prep_import_html(
     # paint RubyText after import.
     prepared, ruby_spans = html_ruby.ruby_placeholders(prepared, nonce)
     prepared, marked_astral = html_import_prep.mark_astral_control_chars(prepared, nonce)
-    prepared_bm = html_import_prep.prepare_bookmarks_for_import(
-        prepared,
-        nonce,
-        is_existing_bookmark=existing_bookmark_checker(model, replaced_bookmarks),
-        struck_bookmarks=struck_bookmarks,
-    )
+    prepared_bm = html_import_prep.prepare_bookmarks_for_import(prepared, nonce, is_existing_bookmark=existing_bookmark_checker(model, replaced_bookmarks), struck_bookmarks=struck_bookmarks)
     return PreparedImportHtml(
         html=prepared_bm.html,
         block_html=block_html,
@@ -1819,7 +1532,7 @@ def insert_raw_inline_html(model: Any, text: Any, cursor: Any, inline_html: str)
     # its trailing space and fuse with the next word. Put horizontal edge whitespace in as text;
     # runs containing CR/LF are dropped as the HTML filter did, avoiding line breaks or splits.
     lead = _edge_inline_ws(inline_html[: len(inline_html) - len(inline_html.lstrip())])
-    trail = _edge_inline_ws(inline_html[len(inline_html.rstrip()):])
+    trail = _edge_inline_ws(inline_html[len(inline_html.rstrip()) :])
     if lead:
         text.insertString(cursor, lead, False)
     # SwHTMLParser::NextToken skips unknown start tags (like <mark>, <abbr>, <time>) before
@@ -1837,19 +1550,12 @@ def insert_raw_inline_html(model: Any, text: Any, cursor: Any, inline_html: str)
     cursor.gotoRange(tail.getStart(), False)
     if inserted_nothing and html_to_plain_text(core):
         raise ToolExecutionError(
-            "LibreOffice's HTML import inserted nothing for this content, so it was not written. "
-            "It may use a tag the import drops with its text, such as <title>; write the text "
-            'plainly or with inline tags such as <b>, <i>, <u> or <span style="...">.',
-            code="HTML_IMPORT_FAILED",
+            'LibreOffice\'s HTML import inserted nothing for this content, so it was not written. It may use a tag the import drops with its text, such as <title>; write the text plainly or with inline tags such as <b>, <i>, <u> or <span style="...">.', code="HTML_IMPORT_FAILED"
         )
     if trail:
         anchor = insert_start_anchor(text, cursor)
         text.insertString(cursor, trail, False)
-        trail_cur = (
-            text.createTextCursor()
-            if anchor is None
-            else text.createTextCursorByRange(anchor.getStart())
-        )
+        trail_cur = text.createTextCursor() if anchor is None else text.createTextCursorByRange(anchor.getStart())
         if anchor is None:
             trail_cur.gotoStart(False)
         else:
@@ -1901,19 +1607,7 @@ def import_and_drop_leftover(
     text_obj = cursor.getText()
     start_anchor = insert_start_anchor(text_obj, cursor)
     leftover = text_obj.createTextCursorByRange(cursor.getStart())
-    report = insert_mixed_or_plain_html(
-        model,
-        ctx,
-        cursor,
-        content,
-        apply_styles=apply_styles,
-        replaced_bookmarks=replaced_bookmarks,
-        struck_bookmarks=struck_bookmarks,
-        auto_list_rules=auto_list_rules,
-        exit_list=exit_list,
-        old_table_names=old_table_names,
-        host_styles=host_styles,
-    )
+    report = insert_mixed_or_plain_html(model, ctx, cursor, content, apply_styles=apply_styles, replaced_bookmarks=replaced_bookmarks, struck_bookmarks=struck_bookmarks, auto_list_rules=auto_list_rules, exit_list=exit_list, old_table_names=old_table_names, host_styles=host_styles)
     # The import added nothing (<p></p>): the emptied paragraph is what the content asked for.
     if report.added_content:
         first_imported = insert_start_from_anchor(text_obj, start_anchor, cursor)
@@ -1922,27 +1616,13 @@ def import_and_drop_leftover(
         # content has a table, the helper merges the leftover forward into the first deleted
         # paragraph, which Accept then empties: the same end state as without recording.
         with record_changes.record_changes(model, False):
-            drop_leftover_paragraph(
-                leftover,
-                merge_forward_after_table=merge_forward_after_table and "<table" in content.lower(),
-                model=model,
-                first_imported=first_imported,
-            )
+            drop_leftover_paragraph(leftover, merge_forward_after_table=merge_forward_after_table and "<table" in content.lower(), model=model, first_imported=first_imported)
     return report
 
 
-_NUMBERING_PROPS = (
-    "NumberingStyleName",
-    "NumberingLevel",
-    "ParaIsNumberingRestart",
-    "NumberingStartValue",
-)
+_NUMBERING_PROPS = ("NumberingStyleName", "NumberingLevel", "ParaIsNumberingRestart", "NumberingStartValue")
 
-_SKIP_DIRECT_CHAR_PROPS = frozenset({
-    "CharAutoStyleName",
-    "CharInteropGrabBag",
-    "CharStyleNames",
-})
+_SKIP_DIRECT_CHAR_PROPS = frozenset({"CharAutoStyleName", "CharInteropGrabBag", "CharStyleNames"})
 
 
 def numbering_format(cursor: Any) -> dict[str, Any]:
@@ -1984,11 +1664,7 @@ def restore_trailing_table_para_style(text_obj: Any, old_style: str | None) -> N
     for el in iter_elements(text_obj.createEnumeration()):
         prev_el = last_el
         last_el = el
-    if (
-        last_el is not None
-        and supports_service(prev_el, "com.sun.star.text.TextTable")
-        and not last_el.getString()
-    ):
+    if last_el is not None and supports_service(prev_el, "com.sun.star.text.TextTable") and not last_el.getString():
         last_el.setPropertyValue("ParaStyleName", old_style)
 
 
@@ -2002,10 +1678,7 @@ def paragraph_format(cursor: Any, rng: Any | None = None) -> dict[str, Any]:
     for source in (para, rng):
         if source is None:
             continue
-        char_names = tuple(
-            n for n in (writable_char_names(source) or ())
-            if n not in _SKIP_DIRECT_CHAR_PROPS and n not in fmt
-        )
+        char_names = tuple(n for n in (writable_char_names(source) or ()) if n not in _SKIP_DIRECT_CHAR_PROPS and n not in fmt)
         if char_names:
             for name, state in zip(char_names, source.getPropertyStates(char_names)):
                 if state.value == "DIRECT_VALUE":
@@ -2064,13 +1737,7 @@ def restore_paragraph_format(model: Any, cursor: Any, fmt: dict[str, Any]) -> No
     drop_absorb_paragraph_props(cursor, reset_style=False)
     para = next(iter_elements(cursor.createEnumeration()), None)
     for name, value in fmt.items():
-        if (
-            name == "ParaStyleName"
-            or name == "ListId"
-            or name == "NumberingIsNumber"
-            or name in _NUMBERING_PROPS
-            or name.startswith("Char")
-        ):
+        if name == "ParaStyleName" or name == "ListId" or name == "NumberingIsNumber" or name in _NUMBERING_PROPS or name.startswith("Char"):
             continue
         if name == "ParaBackColor":
             if para is not None:
@@ -2103,10 +1770,7 @@ def drop_absorb_paragraph_props(cursor: Any, *, reset_style: bool = True) -> boo
     if para is not None:
         names = supported_para_names(para, ABSORB_PARA_PROPERTIES)
         if names:
-            direct = [
-                name for name, state in zip(names, para.getPropertyStates(names))
-                if state.value == "DIRECT_VALUE"
-            ]
+            direct = [name for name, state in zip(names, para.getPropertyStates(names)) if state.value == "DIRECT_VALUE"]
             if direct:
                 reset_properties_to_default(cursor, direct)
     else:

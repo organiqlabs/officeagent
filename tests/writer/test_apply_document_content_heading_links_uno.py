@@ -69,16 +69,7 @@ def test_heading_links_full_document_uno(ctx, doc) -> None:
     tool = ApplyDocumentContent()
     tool_ctx = native_writer_tool_context(doc, ctx)
 
-    html = (
-        "<h1>Getting Started</h1>"
-        '<h2 id="intro">Intro &amp; More</h2>'
-        "<p>"
-        '<a href="#Getting Started">Link A</a> '
-        '<a href="#Nowhere">Link B</a> '
-        '<a href="#intro">Link C</a> '
-        '<a href="#Intro &amp; More">Link D</a>'
-        "</p>"
-    )
+    html = '<h1>Getting Started</h1><h2 id="intro">Intro &amp; More</h2><p><a href="#Getting Started">Link A</a> <a href="#Nowhere">Link B</a> <a href="#intro">Link C</a> <a href="#Intro &amp; More">Link D</a></p>'
     res = tool.execute(tool_ctx, target="full_document", content=html)
     assert res.get("status") == "ok", res
 
@@ -88,12 +79,7 @@ def test_heading_links_full_document_uno(ctx, doc) -> None:
     assert warnings[0].get("link_target") == "#Nowhere"
 
     portion_urls = [url for _text, url in _read_portion_urls(doc)]
-    assert portion_urls == [
-        "#Getting Started|outline",
-        "#Nowhere",
-        "#intro",
-        "#Intro & More|outline",
-    ]
+    assert portion_urls == ["#Getting Started|outline", "#Nowhere", "#intro", "#Intro & More|outline"]
 
     # Verify navigation works for outline links via .uno:JumpToMark
     _jump_to_mark(ctx, doc, portion_urls[0][1:])
@@ -123,11 +109,7 @@ def test_heading_links_target_end_against_existing_headings_uno(ctx, doc) -> Non
     tool = ApplyDocumentContent()
     tool_ctx = native_writer_tool_context(doc, ctx)
 
-    res = tool.execute(
-        tool_ctx,
-        target="end",
-        content='<p><a href="#Overview">back</a></p>',
-    )
+    res = tool.execute(tool_ctx, target="end", content='<p><a href="#Overview">back</a></p>')
     assert res.get("status") == "ok", res
     assert "warnings" not in res or not res["warnings"]
 
@@ -153,12 +135,7 @@ def test_tagless_dollar_math_vs_currency_search_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
 
     # 1. Complete $...$ math: routes to HTML import and inserts embedded formula object
-    res_math = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Placeholder paragraph one.",
-        content="Body $x^2$ one.",
-    )
+    res_math = tool.execute(tool_ctx, target="search", old_content="Placeholder paragraph one.", content="Body $x^2$ one.")
     assert res_math.get("status") == "ok", res_math
     assert "(formatting preserved)" not in str(res_math.get("message", ""))
     math_objects = res_math.get("math_objects") or []
@@ -167,23 +144,14 @@ def test_tagless_dollar_math_vs_currency_search_uno(ctx, doc) -> None:
     assert doc.getEmbeddedObjects().getCount() == 1
 
     # 2. Currency dollars: not math, routes to format-preserving plain replace
-    res_curr = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Body ",
-        content="costs $5 and $7 ",
-    )
+    res_curr = tool.execute(tool_ctx, target="search", old_content="Body ", content="costs $5 and $7 ")
     assert res_curr.get("status") == "ok", res_curr
     assert "(formatting preserved)" in str(res_curr.get("message", ""))
     assert doc.getEmbeddedObjects().getCount() == 1
     assert "costs $5 and $7" in text.getString()
 
     # 3. Calc reference dollars: not math, embedded-object count stays 1
-    res_ref = tool.execute(
-        tool_ctx,
-        target="end",
-        content="Select $A:$B in Calc.",
-    )
+    res_ref = tool.execute(tool_ctx, target="end", content="Select $A:$B in Calc.")
     assert res_ref.get("status") == "ok", res_ref
     assert doc.getEmbeddedObjects().getCount() == 1
     assert "Select $A:$B in Calc." in text.getString()
@@ -226,26 +194,12 @@ def test_heading_links_resolve_table_frame_and_variants_uno(ctx, doc) -> None:
 
     tool = ApplyDocumentContent()
     tool_ctx = native_writer_tool_context(doc, ctx)
-    res = tool.execute(
-        tool_ctx,
-        target="end",
-        content=(
-            '<p><a href="#Cell Heading">cell</a> '
-            '<a href="#Frame Heading">frame</a> '
-            '<a href="#body heading">case</a> '
-            '<a href="#a__Body_Heading">id</a></p>'
-        ),
-    )
+    res = tool.execute(tool_ctx, target="end", content=('<p><a href="#Cell Heading">cell</a> <a href="#Frame Heading">frame</a> <a href="#body heading">case</a> <a href="#a__Body_Heading">id</a></p>'))
     assert res.get("status") == "ok", res
     assert not res.get("warnings"), res
 
     portion_urls = [url for _text, url in _read_portion_urls(doc)]
-    assert portion_urls == [
-        "#Cell Heading|outline",
-        "#Frame Heading|outline",
-        "#Body Heading|outline",
-        "#Body Heading|outline",
-    ], portion_urls
+    assert portion_urls == ["#Cell Heading|outline", "#Frame Heading|outline", "#Body Heading|outline", "#Body Heading|outline"], portion_urls
 
     _jump_to_mark(ctx, doc, "Cell Heading|outline")
     assert _view_cursor_paragraph_text(doc) == "Cell Heading"
@@ -275,11 +229,7 @@ def test_heading_links_resolve_text_box_heading_uno(ctx, doc) -> None:
     bcur.setPropertyValue("ParaStyleName", "Heading 2")
 
     tool_ctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="end",
-        content='<p><a href="#Box Heading">box link</a></p>',
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="end", content='<p><a href="#Box Heading">box link</a></p>')
     assert res.get("status") == "ok", res
     assert not res.get("warnings"), res
 
@@ -304,14 +254,7 @@ def _snapshot_paragraphs(doc) -> list[tuple[str, list[tuple[str, str, str, str, 
             por = pe.nextElement()
             if str(por.getPropertyValue("TextPortionType") or "") != "Text":
                 continue
-            runs.append((
-                str(por.getString() or ""),
-                str(por.getPropertyValue("HyperLinkURL") or ""),
-                str(por.getPropertyValue("HyperLinkName") or ""),
-                str(por.getPropertyValue("HyperLinkTarget") or ""),
-                por.getPropertyValue("CharColor"),
-                por.getPropertyValue("CharWeight"),
-            ))
+            runs.append((str(por.getString() or ""), str(por.getPropertyValue("HyperLinkURL") or ""), str(por.getPropertyValue("HyperLinkName") or ""), str(por.getPropertyValue("HyperLinkTarget") or ""), por.getPropertyValue("CharColor"), por.getPropertyValue("CharWeight")))
         out.append((str(p.getString() or ""), runs))
     return out
 
@@ -333,14 +276,7 @@ def test_heading_rename_retargets_links_uno(ctx, doc) -> None:
 
     # Initial document with a styled/named/targeted split link (bold half) and a second heading.
     res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Old Alpha</h1>',
-            '<p>See <a href="#Old Alpha|outline" name="L1" target="_top">link <b>half</b></a>.</p>',
-            '<h2 data-lo-style="Heading 2">Old Beta</h2>',
-            '<p>Also <a href="#Old Beta|outline">beta link</a>.</p>',
-        ],
+        tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Old Alpha</h1>', '<p>See <a href="#Old Alpha|outline" name="L1" target="_top">link <b>half</b></a>.</p>', '<h2 data-lo-style="Heading 2">Old Beta</h2>', '<p>Also <a href="#Old Beta|outline">beta link</a>.</p>']
     )
     assert res.get("status") == "ok", res
 
@@ -362,11 +298,7 @@ def test_heading_rename_retargets_links_uno(ctx, doc) -> None:
     res = tool.execute(tool_ctx, target="search", old_content="Old Alpha", content="New Alpha")
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted", 0) >= 1, res
-    assert _read_portion_urls(doc) == [
-        ("link ", "#New Alpha|outline"),
-        ("half", "#New Alpha|outline"),
-        ("beta link", "#Old Beta|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link ", "#New Alpha|outline"), ("half", "#New Alpha|outline"), ("beta link", "#Old Beta|outline")]
     _jump_to_mark(ctx, doc, "New Alpha|outline")
     assert _view_cursor_paragraph_text(doc) == "New Alpha"
 
@@ -381,12 +313,7 @@ def test_heading_rename_retargets_links_uno(ctx, doc) -> None:
         while enum_has_more(pe):
             por = pe.nextElement()
             if str(por.getString() or "") == "half":
-                half_props = (
-                    por.getPropertyValue("CharWeight"),
-                    por.getPropertyValue("CharColor"),
-                    por.getPropertyValue("HyperLinkName"),
-                    por.getPropertyValue("HyperLinkTarget"),
-                )
+                half_props = (por.getPropertyValue("CharWeight"), por.getPropertyValue("CharColor"), por.getPropertyValue("HyperLinkName"), por.getPropertyValue("HyperLinkTarget"))
     assert half_props is not None
     assert half_props[0] > 100.0
     assert half_props[1] == 0x112233
@@ -398,71 +325,30 @@ def test_heading_rename_retargets_links_uno(ctx, doc) -> None:
     assert _snapshot_paragraphs(doc) == start_snap
 
     # 2. anchor span rename
-    res = tool.execute(
-        tool_ctx,
-        target="search",
-        start_anchor="Old",
-        end_anchor="Alpha",
-        content="Anchor Alpha",
-    )
+    res = tool.execute(tool_ctx, target="search", start_anchor="Old", end_anchor="Alpha", content="Anchor Alpha")
     assert res.get("status") == "ok", res
-    assert _read_portion_urls(doc) == [
-        ("link ", "#Anchor Alpha|outline"),
-        ("half", "#Anchor Alpha|outline"),
-        ("beta link", "#Old Beta|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link ", "#Anchor Alpha|outline"), ("half", "#Anchor Alpha|outline"), ("beta link", "#Old Beta|outline")]
     _jump_to_mark(ctx, doc, "Anchor Alpha|outline")
     assert _view_cursor_paragraph_text(doc) == "Anchor Alpha"
 
     # 3. old_content HTML rename
-    res = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Old Beta",
-        content='<h2 data-lo-style="Heading 2">Html Beta</h2>',
-    )
+    res = tool.execute(tool_ctx, target="search", old_content="Old Beta", content='<h2 data-lo-style="Heading 2">Html Beta</h2>')
     assert res.get("status") == "ok", res
-    assert _read_portion_urls(doc) == [
-        ("link ", "#Anchor Alpha|outline"),
-        ("half", "#Anchor Alpha|outline"),
-        ("beta link", "#Html Beta|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link ", "#Anchor Alpha|outline"), ("half", "#Anchor Alpha|outline"), ("beta link", "#Html Beta|outline")]
     _jump_to_mark(ctx, doc, "Html Beta|outline")
     assert _view_cursor_paragraph_text(doc) == "Html Beta"
 
     # 4. all_matches rename
-    res = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Html Beta",
-        content="All Beta",
-        all_matches=True,
-    )
+    res = tool.execute(tool_ctx, target="search", old_content="Html Beta", content="All Beta", all_matches=True)
     assert res.get("status") == "ok", res
-    assert _read_portion_urls(doc) == [
-        ("link ", "#Anchor Alpha|outline"),
-        ("half", "#Anchor Alpha|outline"),
-        ("beta link", "#All Beta|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link ", "#Anchor Alpha|outline"), ("half", "#Anchor Alpha|outline"), ("beta link", "#All Beta|outline")]
     _jump_to_mark(ctx, doc, "All Beta|outline")
     assert _view_cursor_paragraph_text(doc) == "All Beta"
 
     # 5. full_document rename
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Final Alpha</h1>',
-            '<p>See <a href="#Anchor Alpha|outline">link half</a>.</p>',
-            '<h2 data-lo-style="Heading 2">All Beta</h2>',
-            '<p>Also <a href="#All Beta|outline">beta link</a>.</p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Final Alpha</h1>', '<p>See <a href="#Anchor Alpha|outline">link half</a>.</p>', '<h2 data-lo-style="Heading 2">All Beta</h2>', '<p>Also <a href="#All Beta|outline">beta link</a>.</p>'])
     assert res.get("status") == "ok", res
-    assert _read_portion_urls(doc) == [
-        ("link half", "#Final Alpha|outline"),
-        ("beta link", "#All Beta|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link half", "#Final Alpha|outline"), ("beta link", "#All Beta|outline")]
     _jump_to_mark(ctx, doc, "Final Alpha|outline")
     assert _view_cursor_paragraph_text(doc) == "Final Alpha"
 
@@ -521,12 +407,7 @@ def test_heading_rename_reaches_cells_frames_notes_header_uno(ctx, doc) -> None:
     hc.gotoEnd(True)
     hc.setPropertyValue("HyperLinkURL", "#Target Heading|outline")
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="Target Heading",
-        content="Renamed Target",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Target Heading", content="Renamed Target")
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted") == 4, res
 
@@ -547,14 +428,7 @@ def test_heading_rename_while_user_records_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
     res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">One</h1>',
-            '<p><a href="#One|outline">whole para link</a></p>',
-            '<p>end link <a href="#Two part|outline" name="L2" target="_top">to <b>two</b></a></p>',
-            '<h2 data-lo-style="Heading 2">Two <b>part</b></h2>',
-        ],
+        tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">One</h1>', '<p><a href="#One|outline">whole para link</a></p>', '<p>end link <a href="#Two part|outline" name="L2" target="_top">to <b>two</b></a></p>', '<h2 data-lo-style="Heading 2">Two <b>part</b></h2>']
     )
     assert res.get("status") == "ok", res
 
@@ -632,11 +506,7 @@ def test_heading_rename_while_user_records_uno(ctx, doc) -> None:
     accept_all_changes(doc, ctx)
     accepted = _snapshot_paragraphs(doc)
     assert len(accepted) == len(start_snap)
-    assert [u for _t, u in _read_portion_urls(doc)] == [
-        "#One B|outline",
-        "#Two B|outline",
-        "#Two B|outline",
-    ]
+    assert [u for _t, u in _read_portion_urls(doc)] == ["#One B|outline", "#Two B|outline", "#Two B|outline"]
     two_runs = [r for _pt, runs in accepted for r in runs if r[0] in ("to ", "two")]
     assert len(two_runs) == 2
     for text_val, url_val, name_val, target_val, color_val, weight_val in two_runs:
@@ -658,14 +528,7 @@ def test_heading_rename_in_review_mode_uno(ctx, doc) -> None:
 
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Rev Old</h1>',
-            '<p>Go <a href="#Rev Old|outline">here</a>.</p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Rev Old</h1>', '<p>Go <a href="#Rev Old|outline">here</a>.</p>'])
     assert res.get("status") == "ok", res
 
     with patch("plugin.writer.apply_document_content.review_recording_enabled", return_value=True):
@@ -742,12 +605,7 @@ def test_field_link_while_recording_warns_uno(ctx, doc) -> None:
     pcur.setPropertyValue("HyperLinkURL", "#Field Heading|outline")
 
     doc.setPropertyValue("RecordChanges", True)
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="Field Heading",
-        content="Field Renamed",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Field Heading", content="Field Renamed")
     assert res.get("status") == "ok", res
     warnings = res.get("warnings") or []
     assert any(w.get("code") == "LINK_TARGET_STALE" and w.get("link_target") == "#Field Heading|outline" for w in warnings), (warnings, _read_portion_urls(doc), res)
@@ -764,26 +622,11 @@ def test_recorded_full_document_lists_no_deleted_headings_uno(ctx, doc) -> None:
 
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Old One</h1>',
-            '<h2 data-lo-style="Heading 2">Old Two</h2>',
-            '<h2 data-lo-style="Heading 2">Old Three</h2>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Old One</h1>', '<h2 data-lo-style="Heading 2">Old Two</h2>', '<h2 data-lo-style="Heading 2">Old Three</h2>'])
     assert res.get("status") == "ok", res
 
     doc.setPropertyValue("RecordChanges", True)
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">New One</h1>',
-            '<h2 data-lo-style="Heading 2">Deux</h2>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">New One</h1>', '<h2 data-lo-style="Heading 2">Deux</h2>'])
     assert res.get("status") == "ok", res
     assert document_headings(doc) == [(1, "New One"), (2, "Deux")]
 
@@ -793,14 +636,7 @@ def test_recorded_full_document_lists_no_deleted_headings_uno(ctx, doc) -> None:
 def test_body_edit_leaves_links_alone_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Keep Heading</h1>',
-            '<p>Body text with <a href="#Keep Heading|outline">link</a>.</p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Keep Heading</h1>', '<p>Body text with <a href="#Keep Heading|outline">link</a>.</p>'])
     assert res.get("status") == "ok", res
 
     res = tool.execute(tool_ctx, target="search", old_content="Body text", content="Updated body")
@@ -814,14 +650,7 @@ def test_body_edit_leaves_links_alone_uno(ctx, doc) -> None:
 def test_selection_target_heading_rename_retargets_links_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Old Heading</h1>',
-            '<p>See <a href="#Old Heading|outline">go</a>.</p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Old Heading</h1>', '<p>See <a href="#Old Heading|outline">go</a>.</p>'])
     assert res.get("status") == "ok", res
 
     cur = doc.getText().createTextCursor()
@@ -840,25 +669,13 @@ def test_selection_target_heading_rename_retargets_links_uno(ctx, doc) -> None:
 def test_numbered_and_encoded_outline_urls_retargeted_and_jump_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Old title</h1>',
-            "<p>Body</p>",
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Old title</h1>', "<p>Body</p>"])
     assert res.get("status") == "ok", res
 
     text = doc.getText()
     cur = text.createTextCursor()
     cur.gotoEnd(False)
-    for label, url in (
-        ("L1", "#1.Old title|outline"),
-        ("L2", "#Old%20title|outline"),
-        ("L3", "#1.Old%20title|outline"),
-        ("L4", "#Old%20title%7Coutline"),
-    ):
+    for label, url in (("L1", "#1.Old title|outline"), ("L2", "#Old%20title|outline"), ("L3", "#1.Old%20title|outline"), ("L4", "#Old%20title%7Coutline")):
         text.insertString(cur, " ", False)
         text.insertString(cur, label, True)
         cur.setPropertyValue("HyperLinkURL", url)
@@ -867,12 +684,7 @@ def test_numbered_and_encoded_outline_urls_retargeted_and_jump_uno(ctx, doc) -> 
     res = tool.execute(tool_ctx, target="search", old_content="Old title", content="New title")
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted") == 4, res
-    assert _read_portion_urls(doc) == [
-        ("L1", "#1.New title|outline"),
-        ("L2", "#New%20title|outline"),
-        ("L3", "#1.New%20title|outline"),
-        ("L4", "#New%20title%7Coutline"),
-    ]
+    assert _read_portion_urls(doc) == [("L1", "#1.New title|outline"), ("L2", "#New%20title|outline"), ("L3", "#1.New%20title|outline"), ("L4", "#New%20title%7Coutline")]
     _jump_to_mark(ctx, doc, "1.New%20title|outline")
     assert _view_cursor_paragraph_text(doc) == "New title"
 
@@ -882,14 +694,7 @@ def test_numbered_and_encoded_outline_urls_retargeted_and_jump_uno(ctx, doc) -> 
 def test_unrecorded_rename_undo_restores_heading_and_link_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Old Heading</h1>',
-            '<p>See link here.</p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Old Heading</h1>', "<p>See link here.</p>"])
     assert res.get("status") == "ok", res
 
     search = doc.createSearchDescriptor()
@@ -922,14 +727,7 @@ def test_streamed_rewrite_and_append_on_heading_retargets_links_uno(ctx, doc) ->
     tool = ApplyDocumentContent()
 
     def _setup(heading_text: str):
-        res = tool.execute(
-            tool_ctx,
-            target="full_document",
-            content=[
-                f'<h1 data-lo-style="Heading 1">{heading_text}</h1>',
-                f'<p>See <a href="#{heading_text}|outline">go</a>.</p>',
-            ],
-        )
+        res = tool.execute(tool_ctx, target="full_document", content=[f'<h1 data-lo-style="Heading 1">{heading_text}</h1>', f'<p>See <a href="#{heading_text}|outline">go</a>.</p>'])
         assert res.get("status") == "ok", res
         cur = doc.getText().createTextCursor()
         cur.gotoStart(False)
@@ -942,10 +740,7 @@ def test_streamed_rewrite_and_append_on_heading_retargets_links_uno(ctx, doc) ->
         cur.gotoEndOfParagraph(True)
         return str(cur.getString() or "")
 
-    for kind, cls, chunk, expected in (
-        ("rewrite", WriterStreamedRewriteSession, "New Head", "New Head"),
-        ("append", WriterStreamedAppendSession, " Two", "Old Head Two"),
-    ):
+    for kind, cls, chunk, expected in (("rewrite", WriterStreamedRewriteSession, "New Head", "New Head"), ("append", WriterStreamedAppendSession, " Two", "Old Head Two")):
         for mode in ("plain", "recording", "review"):
             outcomes = ("plain",) if mode == "plain" else ("accept", "reject", "undo")
             for outcome in outcomes:
@@ -1020,42 +815,18 @@ def _read_text_portion_urls(text_obj) -> list[tuple[str, str]]:
 def test_full_document_with_two_retitled_headings_warns_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Project scope</h1>',
-            "<p>Body A</p>",
-            '<h1 data-lo-style="Heading 1">Delivery costs</h1>',
-            "<p>Body B</p>",
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Project scope</h1>', "<p>Body A</p>", '<h1 data-lo-style="Heading 1">Delivery costs</h1>', "<p>Body B</p>"])
     assert res.get("status") == "ok", res
 
     header_text = _set_header_outline_links(doc, ["Project scope", "Delivery costs"])
 
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Total delivery costs</h1>',
-            "<p>Body B</p>",
-            '<h1 data-lo-style="Heading 1">Agreed project scope</h1>',
-            "<p>Body A</p>",
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Total delivery costs</h1>', "<p>Body B</p>", '<h1 data-lo-style="Heading 1">Agreed project scope</h1>', "<p>Body A</p>"])
     assert res.get("status") == "ok", res
     assert "links_retargeted" not in res, res
-    assert _read_text_portion_urls(header_text) == [
-        ("to-Project scope", "#Project scope|outline"),
-        ("to-Delivery costs", "#Delivery costs|outline"),
-    ]
+    assert _read_text_portion_urls(header_text) == [("to-Project scope", "#Project scope|outline"), ("to-Delivery costs", "#Delivery costs|outline")]
     warnings = res.get("warnings") or []
     for title in ("Project scope", "Delivery costs"):
-        assert any(
-            w.get("code") == "LINK_TARGET_STALE" and w.get("link_target") == f"#{title}|outline"
-            for w in warnings
-        ), warnings
+        assert any(w.get("code") == "LINK_TARGET_STALE" and w.get("link_target") == f"#{title}|outline" for w in warnings), warnings
 
 
 @native_test
@@ -1063,31 +834,14 @@ def test_full_document_with_two_retitled_headings_warns_uno(ctx, doc) -> None:
 def test_all_matches_renames_several_headings_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Vendor duties</h1>',
-            '<h1 data-lo-style="Heading 1">Vendor fees</h1>',
-            '<p>The Vendor: <a href="#Vendor duties|outline">a</a> <a href="#Vendor fees|outline">b</a></p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Vendor duties</h1>', '<h1 data-lo-style="Heading 1">Vendor fees</h1>', '<p>The Vendor: <a href="#Vendor duties|outline">a</a> <a href="#Vendor fees|outline">b</a></p>'])
     assert res.get("status") == "ok", res
 
-    res = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Vendor",
-        content="Supplier",
-        all_matches=True,
-    )
+    res = tool.execute(tool_ctx, target="search", old_content="Vendor", content="Supplier", all_matches=True)
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted") == 2, res
     assert not any(w.get("code") == "LINK_TARGET_STALE" for w in (res.get("warnings") or [])), res
-    assert _read_portion_urls(doc) == [
-        ("a", "#Supplier duties|outline"),
-        ("b", "#Supplier fees|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("a", "#Supplier duties|outline"), ("b", "#Supplier fees|outline")]
 
     doc.getCurrentController().getViewCursor().gotoStart(False)
     _jump_to_mark(ctx, doc, "Supplier fees|outline")
@@ -1099,37 +853,13 @@ def test_all_matches_renames_several_headings_uno(ctx, doc) -> None:
 def test_rename_that_adds_a_heading_warns_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Scope</h1>',
-            '<h1 data-lo-style="Heading 1">Fees</h1>',
-            '<p><a href="#Scope|outline">one</a> <a href="#Fees|outline">two</a></p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Scope</h1>', '<h1 data-lo-style="Heading 1">Fees</h1>', '<p><a href="#Scope|outline">one</a> <a href="#Fees|outline">two</a></p>'])
     assert res.get("status") == "ok", res
 
-    res = tool.execute(
-        tool_ctx,
-        target="search",
-        old_content="Scope",
-        content=[
-            '<h1 data-lo-style="Heading 1">Aim of work</h1>',
-            "<p>x</p>",
-            '<h2 data-lo-style="Heading 2">Sub</h2>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="search", old_content="Scope", content=['<h1 data-lo-style="Heading 1">Aim of work</h1>', "<p>x</p>", '<h2 data-lo-style="Heading 2">Sub</h2>'])
     assert res.get("status") == "ok", res
-    assert _read_portion_urls(doc) == [
-        ("one", "#Scope|outline"),
-        ("two", "#Fees|outline"),
-    ]
-    stale_targets = [
-        w.get("link_target")
-        for w in (res.get("warnings") or [])
-        if w.get("code") == "LINK_TARGET_STALE"
-    ]
+    assert _read_portion_urls(doc) == [("one", "#Scope|outline"), ("two", "#Fees|outline")]
+    stale_targets = [w.get("link_target") for w in (res.get("warnings") or []) if w.get("code") == "LINK_TARGET_STALE"]
     assert stale_targets == ["#Scope|outline"], res
 
     doc.getCurrentController().getViewCursor().gotoStart(False)
@@ -1145,12 +875,7 @@ def test_lost_heading_warns_only_for_live_link_while_recording_uno(ctx, doc) -> 
     res = tool.execute(
         tool_ctx,
         target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Deleted Live</h1>',
-            '<h1 data-lo-style="Heading 1">Deleted Struck</h1>',
-            '<h1 data-lo-style="Heading 1">Kept Heading</h1>',
-            '<p>Live <a href="#Deleted Live|outline">link1</a> and Struck <a href="#Deleted Struck|outline">link2</a>.</p>',
-        ],
+        content=['<h1 data-lo-style="Heading 1">Deleted Live</h1>', '<h1 data-lo-style="Heading 1">Deleted Struck</h1>', '<h1 data-lo-style="Heading 1">Kept Heading</h1>', '<p>Live <a href="#Deleted Live|outline">link1</a> and Struck <a href="#Deleted Struck|outline">link2</a>.</p>'],
     )
     assert res.get("status") == "ok", res
 
@@ -1175,10 +900,7 @@ def test_lost_heading_warns_only_for_live_link_while_recording_uno(ctx, doc) -> 
     warnings = res.get("warnings") or []
     stale_targets = [w.get("link_target") for w in warnings if w.get("code") == "LINK_TARGET_STALE"]
     assert stale_targets == ["#Deleted Live|outline"], warnings
-    assert _read_portion_urls(doc) == [
-        ("link1", "#Deleted Live|outline"),
-        ("link2", "#Deleted Struck|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("link1", "#Deleted Live|outline"), ("link2", "#Deleted Struck|outline")]
 
 
 @native_test
@@ -1191,15 +913,7 @@ def test_failed_edit_rolls_back_in_review_mode_uno(ctx, doc) -> None:
 
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=(
-            "<h1>Old Heading</h1>"
-            '<p>See <a href="#Old Heading|outline">go</a>.</p>'
-            "<table><tbody><tr><td>only</td></tr></tbody></table>"
-        ),
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=('<h1>Old Heading</h1><p>See <a href="#Old Heading|outline">go</a>.</p><table><tbody><tr><td>only</td></tr></tbody></table>'))
     assert res.get("status") == "ok", res
     doc.getUndoManager().clear()
 
@@ -1210,15 +924,7 @@ def test_failed_edit_rolls_back_in_review_mode_uno(ctx, doc) -> None:
         doc.getCurrentController().select(cur)
 
     def _snapshot() -> tuple[Any, ...]:
-        return (
-            doc.getText().getString(),
-            list(doc.getTextTables().getElementNames()),
-            doc.getRedlines().getCount(),
-            list(doc.getUndoManager().getAllUndoActionTitles()),
-            bool(doc.getPropertyValue("RecordChanges")),
-            office_author(ctx),
-            sorted(doc.getBookmarks().getElementNames()),
-        )
+        return (doc.getText().getString(), list(doc.getTextTables().getElementNames()), doc.getRedlines().getCount(), list(doc.getUndoManager().getAllUndoActionTitles()), bool(doc.getPropertyValue("RecordChanges")), office_author(ctx), sorted(doc.getBookmarks().getElementNames()))
 
     _select_heading()
     before = _snapshot()
@@ -1235,11 +941,7 @@ def test_failed_edit_rolls_back_in_review_mode_uno(ctx, doc) -> None:
         raise RuntimeError("boom")
 
     with patch.object(adc, "review_recording_enabled", return_value=True):
-        for kwargs in (
-            {"target": "search", "old_content": "Old Heading", "content": "New Heading"},
-            {"target": "selection", "content": "<h1>New Heading</h1>"},
-            {"target": "full_document", "content": "<h1>New Heading</h1>"},
-        ):
+        for kwargs in ({"target": "search", "old_content": "Old Heading", "content": "New Heading"}, {"target": "selection", "content": "<h1>New Heading</h1>"}, {"target": "full_document", "content": "<h1>New Heading</h1>"}):
             _select_heading()
             with patch.object(adc, "retarget_renamed_links", side_effect=_fail_retarget):
                 with unittest.TestCase().assertRaisesRegex(RuntimeError, "boom"):
@@ -1290,45 +992,24 @@ def test_two_links_in_one_paragraph_while_recording_uno(ctx, doc) -> None:
 def test_rename_leaves_link_to_kept_numbered_title_uno(ctx, doc) -> None:
     tool_ctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">1 Scope</h1>',
-            '<h1 data-lo-style="Heading 1">2.1 Scope</h1>',
-            '<p><a href="#1 Scope|outline">first</a> and <a href="#2.1 Scope|outline">second</a></p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">1 Scope</h1>', '<h1 data-lo-style="Heading 1">2.1 Scope</h1>', '<p><a href="#1 Scope|outline">first</a> and <a href="#2.1 Scope|outline">second</a></p>'])
     assert res.get("status") == "ok", res
 
     res = tool.execute(tool_ctx, target="search", old_content="1 Scope", content="Aim")
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted") == 1, res
-    assert _read_portion_urls(doc) == [
-        ("first", "#Aim|outline"),
-        ("second", "#2.1 Scope|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("first", "#Aim|outline"), ("second", "#2.1 Scope|outline")]
     doc.getCurrentController().getViewCursor().gotoEnd(False)
     _jump_to_mark(ctx, doc, "2.1 Scope|outline")
     assert _view_cursor_paragraph_text(doc) == "2.1 Scope"
 
-    res = tool.execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            '<h1 data-lo-style="Heading 1">Scope</h1>',
-            '<p><a href="#Scope|outline">one</a> and <a href="#Scope|outline">two</a></p>',
-        ],
-    )
+    res = tool.execute(tool_ctx, target="full_document", content=['<h1 data-lo-style="Heading 1">Scope</h1>', '<p><a href="#Scope|outline">one</a> and <a href="#Scope|outline">two</a></p>'])
     assert res.get("status") == "ok", res
 
     res = tool.execute(tool_ctx, target="search", old_content="Scope", content="1.Scope")
     assert res.get("status") == "ok", res
     assert res.get("links_retargeted") == 2, res
-    assert _read_portion_urls(doc) == [
-        ("one", "#1.Scope|outline"),
-        ("two", "#1.Scope|outline"),
-    ]
+    assert _read_portion_urls(doc) == [("one", "#1.Scope|outline"), ("two", "#1.Scope|outline")]
     doc.getCurrentController().getViewCursor().gotoEnd(False)
     _jump_to_mark(ctx, doc, "1.Scope|outline")
     assert _view_cursor_paragraph_text(doc) == "1.Scope"
@@ -1344,10 +1025,7 @@ def test_selection_ending_at_next_heading_start_skips_retarget_uno(ctx: Any, doc
 
     # Both a Shift+Down whole-paragraph selection (offset 0) and a mid-paragraph block selection
     # ending at offset 0 of the following heading must leave headings_if_touched returning None.
-    for start_offset, content, expected_first in (
-        (0, "<p>Replaced</p>", ("Standard", "Replaced")),
-        (5, "<p>Replaced</p>", ("Standard", "Body Replaced")),
-    ):
+    for start_offset, content, expected_first in ((0, "<p>Replaced</p>", ("Standard", "Replaced")), (5, "<p>Replaced</p>", ("Standard", "Body Replaced"))):
         seed_styled_body(doc, [("Standard", "Body line"), ("Heading 1", "My Heading")])
         text = doc.getText()
         sel = text.createTextCursor()

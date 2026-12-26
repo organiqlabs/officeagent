@@ -21,11 +21,7 @@ def test_result_message():
     assert success_title
     assert "SUMMARY-7" in success_msg
 
-    mismatch_title, mismatch_msg = result_message({
-        "summary": "SUMMARY-7",
-        "failed_verifications": [{"address": "B2", "message": "expected 10 got 20"}],
-        "report": _NOTHING_LEFT,
-    })
+    mismatch_title, mismatch_msg = result_message({"summary": "SUMMARY-7", "failed_verifications": [{"address": "B2", "message": "expected 10 got 20"}], "report": _NOTHING_LEFT})
     assert mismatch_title != success_title
     assert "SUMMARY-7" in mismatch_msg
     assert "1" in mismatch_msg
@@ -43,11 +39,7 @@ def test_result_message_is_translated(monkeypatch):
     assert s_msg.startswith("«")
     assert "SUMMARY-7" in s_msg
 
-    m_title, m_msg = result_message({
-        "summary": "SUMMARY-7",
-        "failed_verifications": [{"address": "B2", "message": "expected 10 got 20"}],
-        "report": _NOTHING_LEFT,
-    })
+    m_title, m_msg = result_message({"summary": "SUMMARY-7", "failed_verifications": [{"address": "B2", "message": "expected 10 got 20"}], "report": _NOTHING_LEFT})
     assert m_title.startswith("«")
     assert m_msg.startswith("«")
     assert "SUMMARY-7" in m_msg

@@ -46,7 +46,6 @@ class _ProcessResources(NamedTuple):
     private_mb: int
 
 
-
 def _tasklist_soffice_rows() -> list[tuple[str, str]]:
     """Return ``(image_name_lower, pid)`` pairs for running soffice processes.
 
@@ -54,12 +53,7 @@ def _tasklist_soffice_rows() -> list[tuple[str, str]]:
     ``soffice.bin=-`` while leftover dump still had soffice.exe / soffice.bin).
     """
     try:
-        out = subprocess.check_output(
-            ["tasklist", "/FO", "CSV", "/NH"],
-            timeout=2,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
+        out = subprocess.check_output(["tasklist", "/FO", "CSV", "/NH"], timeout=2, text=True, stderr=subprocess.DEVNULL)
     except Exception:
         return []
     rows: list[tuple[str, str]] = []
@@ -95,12 +89,7 @@ def _soffice_pids() -> str:
     pids: list[str] = []
     for name in ("soffice.bin", "soffice"):
         try:
-            out = subprocess.check_output(
-                ["pgrep", "-x", name],
-                timeout=2,
-                text=True,
-                stderr=subprocess.DEVNULL,
-            )
+            out = subprocess.check_output(["pgrep", "-x", name], timeout=2, text=True, stderr=subprocess.DEVNULL)
         except Exception:
             log.debug("soffice pid probe %s failed", name, exc_info=True)
             continue
@@ -117,11 +106,7 @@ def _win32_process_resources(pid: int) -> _ProcessResources:
 
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel32.OpenProcess.restype = wintypes.HANDLE
-    kernel32.K32GetProcessMemoryInfo.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(_ProcessMemoryCountersEx),
-        wintypes.DWORD,
-    ]
+    kernel32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessMemoryCountersEx), wintypes.DWORD]
     kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
     kernel32.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     kernel32.GetProcessHandleCount.restype = wintypes.BOOL
@@ -147,14 +132,7 @@ def _win32_process_resources(pid: int) -> _ProcessResources:
         gdi_peak = user32.GetGuiResources(handle, 2)
         user = user32.GetGuiResources(handle, 1)
         user_peak = user32.GetGuiResources(handle, 4)
-        return _ProcessResources(
-            gdi=int(gdi),
-            gdi_peak=int(gdi_peak),
-            user=int(user),
-            user_peak=int(user_peak),
-            handles=int(handles.value),
-            private_mb=int(counters.PrivateUsage) // (1024 * 1024),
-        )
+        return _ProcessResources(gdi=int(gdi), gdi_peak=int(gdi_peak), user=int(user), user_peak=int(user_peak), handles=int(handles.value), private_mb=int(counters.PrivateUsage) // (1024 * 1024))
     finally:
         kernel32.CloseHandle(handle)
 
@@ -168,10 +146,7 @@ def _soffice_resources_note() -> str:
     for _image, pid_str in rows:
         try:
             r = _win32_process_resources(int(pid_str))
-            parts.append(
-                "pid=%s gdi=%d/%d user=%d/%d handles=%d private_mb=%d"
-                % (pid_str, r.gdi, r.gdi_peak, r.user, r.user_peak, r.handles, r.private_mb)
-            )
+            parts.append("pid=%s gdi=%d/%d user=%d/%d handles=%d private_mb=%d" % (pid_str, r.gdi, r.gdi_peak, r.user, r.user_peak, r.handles, r.private_mb))
         except OSError as exc:
             parts.append("pid=%s error=%s" % (pid_str, exc))
     return " ".join(parts)
@@ -180,21 +155,7 @@ def _soffice_resources_note() -> str:
 def _windows_crash_event_lines(max_events: int = 5) -> list[str]:
     """Query recent Windows Application EventID 1000 entries mentioning soffice."""
     try:
-        out = subprocess.check_output(
-            [
-                "wevtutil",
-                "qe",
-                "Application",
-                "/q:*[System[(EventID=1000)]]",
-                "/c:%d" % max_events,
-                "/rd:true",
-                "/f:text",
-            ],
-            timeout=10,
-            text=True,
-            errors="replace",
-            stderr=subprocess.STDOUT,
-        )
+        out = subprocess.check_output(["wevtutil", "qe", "Application", "/q:*[System[(EventID=1000)]]", "/c:%d" % max_events, "/rd:true", "/f:text"], timeout=10, text=True, errors="replace", stderr=subprocess.STDOUT)
     except (OSError, subprocess.SubprocessError) as exc:
         return ["unavailable: %s" % exc]
     lines: list[str] = []

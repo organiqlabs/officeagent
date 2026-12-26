@@ -65,9 +65,7 @@ def _a1_bridge(named: dict[str, str] | None = None) -> MagicMock:
             raise ValueError(f"Unknown range: {ref}")
         (c0, r0), (c1, r1) = parsed
         rng = MagicMock()
-        rng.getRangeAddress.return_value = SimpleNamespace(
-            Sheet=0, StartColumn=c0, StartRow=r0, EndColumn=c1, EndRow=r1
-        )
+        rng.getRangeAddress.return_value = SimpleNamespace(Sheet=0, StartColumn=c0, StartRow=r0, EndColumn=c1, EndRow=r1)
         rng.getSpreadsheet.return_value = sheet
         return rng
 
@@ -75,17 +73,10 @@ def _a1_bridge(named: dict[str, str] | None = None) -> MagicMock:
     bridge.get_active_sheet.return_value = sheet
     return bridge
 
+
 # Smallest AFC-style repro for the chat cap: 9×9 = 81 cells (cap is 80).
 # Full Population (1517×8) is not required; this ODS is a few KB of dummy numbers.
-_MIN_RANGE_TOO_LARGE_ODS = (
-    Path(__file__).resolve().parents[2]
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "afc-sample-83d10b06"
-    / "fixtures"
-    / "min-range-too-large.ods"
-)
+_MIN_RANGE_TOO_LARGE_ODS = Path(__file__).resolve().parents[2] / "docs" / "eval" / "eval-2" / "afc-sample-83d10b06" / "fixtures" / "min-range-too-large.ods"
 _TABLE_NS = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 _TABLE_ROW = f"{{{_TABLE_NS}}}table-row"
 _TABLE_CELL = f"{{{_TABLE_NS}}}table-cell"
@@ -174,9 +165,7 @@ def test_inspector_read_cell_resolved_a1_address():
     cell.getType.return_value = 1  # VALUE
     cell.getValue.return_value = 5.0
     cell.getFormula.return_value = ""
-    cell.getRangeAddress.return_value = SimpleNamespace(
-        StartColumn=1, EndColumn=1, StartRow=2, EndRow=2
-    )
+    cell.getRangeAddress.return_value = SimpleNamespace(StartColumn=1, EndColumn=1, StartRow=2, EndRow=2)
     cell.getCellByPosition.return_value = cell
     bridge.resolve_range_or_address.return_value = cell
 
@@ -191,9 +180,7 @@ def test_read_cell_range_address_stays_value_error():
 
     bridge = MagicMock()
     mock_range = MagicMock()
-    mock_range.getRangeAddress.return_value = SimpleNamespace(
-        StartColumn=0, EndColumn=1, StartRow=0, EndRow=0
-    )
+    mock_range.getRangeAddress.return_value = SimpleNamespace(StartColumn=0, EndColumn=1, StartRow=0, EndRow=0)
     bridge.resolve_range_or_address.return_value = mock_range
     with pytest.raises(ValueError, match="not a single cell"):
         CellInspector(bridge).read_cell("A1:B1")
@@ -233,17 +220,7 @@ def test_inspector_read_range_refuses_over_cap_before_get_data_array():
     cell_range.getFormulaArray.assert_not_called()
 
 
-def _make_range_bridge(
-    *,
-    data_array,
-    formula_array,
-    date_addresses=(),
-    formula_addresses=(),
-    format_groups=None,
-    null_date=None,
-    format_type=2,
-    format_key=10,
-):
+def _make_range_bridge(*, data_array, formula_array, date_addresses=(), formula_addresses=(), format_groups=None, null_date=None, format_type=2, format_key=10):
     """Build a mocked bridge/range for include_format_info reads."""
     rows = len(data_array)
     cols = len(data_array[0]) if rows else 0
@@ -276,11 +253,7 @@ def _make_range_bridge(
     format_props.getPropertyValue.side_effect = lambda name: format_type if name == "Type" else "YYYY-MM-DD"
     formats.getByKey.return_value = format_props
     # CalcDocStub supplies getNumberFormats / getNumberFormatSettings (not a bare MagicMock doc).
-    doc = TestingFactory.create_doc(
-        doc_type="calc",
-        number_formats=formats,
-        null_date=null_date or SimpleNamespace(Year=1899, Month=12, Day=30),
-    )
+    doc = TestingFactory.create_doc(doc_type="calc", number_formats=formats, null_date=null_date or SimpleNamespace(Year=1899, Month=12, Day=30))
     bridge = MagicMock()
     bridge.resolve_range_or_address.return_value = cell_range
     bridge.doc = doc
@@ -301,12 +274,7 @@ def test_inspector_enriches_range_once_per_unique_format_group():
     format_groups.getCount.return_value = 1
     format_groups.getByIndex.return_value = date_group
 
-    bridge, cell_range, formats = _make_range_bridge(
-        data_array=((46237.0, 42.0),),
-        formula_array=(("46237", "42"),),
-        date_addresses=(date_addr,),
-        format_groups=format_groups,
-    )
+    bridge, cell_range, formats = _make_range_bridge(data_array=((46237.0, 42.0),), formula_array=(("46237", "42"),), date_addresses=(date_addr,), format_groups=format_groups)
 
     result = CellInspector(bridge).read_range("A1:B1", include_format_info=True)
 
@@ -326,11 +294,7 @@ def test_inspector_enriches_range_once_per_unique_format_group():
 def test_inspector_format_info_skips_format_groups_when_no_dates_or_formulas():
     from plugin.calc.inspector import CellInspector
 
-    bridge, cell_range, _formats = _make_range_bridge(
-        data_array=((1.0, 2.0),),
-        formula_array=(("1", "2"),),
-        date_addresses=(),
-    )
+    bridge, cell_range, _formats = _make_range_bridge(data_array=((1.0, 2.0),), formula_array=(("1", "2"),), date_addresses=())
 
     result = CellInspector(bridge).read_range("A1:B1", include_format_info=True)
 
@@ -389,13 +353,7 @@ def test_inspector_format_info_uses_format_groups_for_formula_only_ranges():
 
     # Formulas are not DATETIME content cells, so the preflight is empty and we must
     # fall through via the formula scan before consulting format groups.
-    bridge, cell_range, formats = _make_range_bridge(
-        data_array=((46237.0, 1.0),),
-        formula_array=(("=TODAY()", "1"),),
-        date_addresses=(),
-        formula_addresses=(formula_addr,),
-        format_groups=format_groups,
-    )
+    bridge, cell_range, formats = _make_range_bridge(data_array=((46237.0, 1.0),), formula_array=(("=TODAY()", "1"),), date_addresses=(), formula_addresses=(formula_addr,), format_groups=format_groups)
     result = CellInspector(bridge).read_range("A1:B1", include_format_info=True)
 
     assert result[0][0]["value"] == "2026-08-03"
@@ -420,12 +378,7 @@ def test_inspector_format_info_survives_queryContentCells_failure():
     format_groups.getCount.return_value = 1
     format_groups.getByIndex.return_value = date_group
 
-    bridge, cell_range, formats = _make_range_bridge(
-        data_array=((46237.0, 1.0),),
-        formula_array=(("=TODAY()", "1"),),
-        date_addresses=(),
-        format_groups=format_groups,
-    )
+    bridge, cell_range, formats = _make_range_bridge(data_array=((46237.0, 1.0),), formula_array=(("=TODAY()", "1"),), date_addresses=(), format_groups=format_groups)
 
     def _fail_datetime_only(flags):
         if flags == 2:
@@ -458,12 +411,7 @@ def test_inspector_range_format_rows_maps_columns_in_dict():
     format_groups.getCount.return_value = 1
     format_groups.getByIndex.return_value = date_group
 
-    bridge, cell_range, _formats = _make_range_bridge(
-        data_array=((46237.0, 46238.0, 42.0),),
-        formula_array=(("46237", "46238", "42"),),
-        date_addresses=(date_addr,),
-        format_groups=format_groups,
-    )
+    bridge, cell_range, _formats = _make_range_bridge(data_array=((46237.0, 46238.0, 42.0),), formula_array=(("46237", "46238", "42"),), date_addresses=(date_addr,), format_groups=format_groups)
 
     rows, null_date = CellInspector(bridge)._range_format_rows(cell_range, (("46237", "46238", "42"),))
 
@@ -479,11 +427,7 @@ def test_inspector_read_cell_format_enrichment_and_negative_duration():
     props10.getPropertyValue.side_effect = lambda name: 2 if name == "Type" else "YYYY-MM-DD"
     formats.getByKey.return_value = props10
 
-    doc = TestingFactory.create_doc(
-        doc_type="calc",
-        number_formats=formats,
-        null_date=SimpleNamespace(Year=1899, Month=12, Day=30),
-    )
+    doc = TestingFactory.create_doc(doc_type="calc", number_formats=formats, null_date=SimpleNamespace(Year=1899, Month=12, Day=30))
     bridge = MagicMock()
     bridge.doc = doc
 
@@ -542,12 +486,7 @@ def test_inspector_read_range_negative_duration_stays_raw_and_does_not_fail():
     format_groups.getCount.return_value = 2
     format_groups.getByIndex.side_effect = lambda idx: group0 if idx == 0 else group1
 
-    bridge, _cell_range, formats = _make_range_bridge(
-        data_array=((-0.5, 46237.0),),
-        formula_array=(("0", "0"),),
-        date_addresses=(date_addr0, date_addr1),
-        format_groups=format_groups,
-    )
+    bridge, _cell_range, formats = _make_range_bridge(data_array=((-0.5, 46237.0),), formula_array=(("0", "0"),), date_addresses=(date_addr0, date_addr1), format_groups=format_groups)
 
     props43 = MagicMock()
     props43.getPropertyValue.side_effect = lambda name: 4 if name == "Type" else "[HH]:MM:SS"
@@ -583,14 +522,7 @@ def test_inspector_format_group_failure_does_not_fail_other_groups():
     format_groups.getCount.return_value = 2
     format_groups.getByIndex.side_effect = lambda idx: group0 if idx == 0 else group1
 
-    bridge, _cell_range, formats = _make_range_bridge(
-        data_array=((1.0, 46237.0),),
-        formula_array=(("1", "46237"),),
-        date_addresses=(date_addr1,),
-        format_groups=format_groups,
-        format_type=2,
-        format_key=10,
-    )
+    bridge, _cell_range, formats = _make_range_bridge(data_array=((1.0, 46237.0),), formula_array=(("1", "46237"),), date_addresses=(date_addr1,), format_groups=format_groups, format_type=2, format_key=10)
     props10 = MagicMock()
     props10.getPropertyValue.side_effect = lambda name: 2 if name == "Type" else "YYYY-MM-DD"
     formats.getByKey.side_effect = lambda key: props10
@@ -605,9 +537,7 @@ def test_inspector_format_group_failure_does_not_fail_other_groups():
 
 def _range_addr(*, start_col, end_col, start_row, end_row):
     mock_range = MagicMock()
-    mock_range.getRangeAddress.return_value = MagicMock(
-        StartColumn=start_col, EndColumn=end_col, StartRow=start_row, EndRow=end_row
-    )
+    mock_range.getRangeAddress.return_value = MagicMock(StartColumn=start_col, EndColumn=end_col, StartRow=start_row, EndRow=end_row)
     mock_range.getSpreadsheet.return_value.getName.return_value = "Sheet1"
     return mock_range
 
@@ -615,29 +545,14 @@ def _range_addr(*, start_col, end_col, start_row, end_row):
 def _inspector_sample_grid(values_row: list[Any], *, row: int = 1, start_col: int = 0) -> list[list[dict[str, Any]]]:
     from plugin.calc.address_utils import index_to_column
 
-    return [
-        [
-            {
-                "address": f"{index_to_column(start_col + ci)}{row}",
-                "value": val,
-                "formula": None,
-                "type": "text" if isinstance(val, str) else "value",
-            }
-            for ci, val in enumerate(values_row)
-        ]
-    ]
+    return [[{"address": f"{index_to_column(start_col + ci)}{row}", "value": val, "formula": None, "type": "text" if isinstance(val, str) else "value"} for ci, val in enumerate(values_row)]]
 
 
 def test_read_cell_range_tool_opts_into_format_info():
     ctx = SimpleNamespace(doc=MagicMock())
     grid = [[{"address": "A1", "value": 1.0, "formula": None, "type": "value"}]]
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=0, start_row=0, end_row=0
-        )
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=0, start_row=0, end_row=0)
         inspector_cls.return_value.read_range.return_value = grid
         result = calc_tool("read_range").execute_safe(ctx, range=["A1"])
 
@@ -656,14 +571,8 @@ def test_grid_to_rows_synthetic():
     from plugin.calc.inspector import grid_to_rows
 
     grid = [
-        [
-            {"address": "A1", "value": "Col1", "formula": None, "type": "text"},
-            {"address": "B1", "value": None, "formula": None, "type": "empty"},
-        ],
-        [
-            {"address": "A2", "value": "2026-08-03", "formula": None, "type": "date", "format_category": "date"},
-            {"address": "B2", "value": 3.0, "formula": "=A1+1", "type": "formula"},
-        ],
+        [{"address": "A1", "value": "Col1", "formula": None, "type": "text"}, {"address": "B1", "value": None, "formula": None, "type": "empty"}],
+        [{"address": "A2", "value": "2026-08-03", "formula": None, "type": "date", "format_category": "date"}, {"address": "B2", "value": 3.0, "formula": "=A1+1", "type": "formula"}],
     ]
     payload = grid_to_rows(grid, range_name="A1:B2")
     assert payload["origin"] == "A1"
@@ -677,13 +586,8 @@ def test_grid_to_rows_synthetic():
 def test_read_cell_range_format_cells_returns_grid():
     ctx = SimpleNamespace(doc=MagicMock())
     grid = [[{"address": "A1", "value": 1.0, "type": "value"}]]
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=0, start_row=0, end_row=0
-        )
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=0, start_row=0, end_row=0)
         inspector_cls.return_value.read_range.return_value = grid
         result = calc_tool("read_range").execute_safe(ctx, range=["A1"], format="cells")
 
@@ -694,25 +598,11 @@ def test_read_cell_range_every_range_is_one_entry():
     ctx = SimpleNamespace(doc=MagicMock())
     grid_a = [[{"address": "A1", "value": 1.0, "formula": None, "type": "value"}]]
     grid_b = [[{"address": "B2", "value": 2.0, "formula": None, "type": "value"}]]
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=0, start_row=0, end_row=0
-        )
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=0, start_row=0, end_row=0)
         inspector_cls.return_value.read_range.return_value = grid_a
         one = calc_tool("read_range").execute_safe(ctx, range=["A1"])
-        assert one == {
-            "status": "ok",
-            "result": [
-                {
-                    "status": "ok",
-                    "range": "A1",
-                    "result": [{"origin": "A1", "range": "A1", "rows": [[1.0]]}],
-                }
-            ],
-        }
+        assert one == {"status": "ok", "result": [{"status": "ok", "range": "A1", "result": [{"origin": "A1", "range": "A1", "rows": [[1.0]]}]}]}
 
         inspector_cls.return_value.read_range.side_effect = [grid_a, grid_b]
         two = calc_tool("read_range").execute_safe(ctx, range=["A1", "B2"])
@@ -731,14 +621,9 @@ def test_read_cell_range_tool_truncates_large_range():
     """A1:H500 must not dump thousands of cell dicts into chat (issue 405)."""
     ctx = SimpleNamespace(doc=MagicMock())
     sample = _inspector_sample_grid(["OrderID"] * 8)
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         # A1:H500 → 8 cols × 500 rows
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=7, start_row=0, end_row=499
-        )
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=7, start_row=0, end_row=499)
         inspector_cls.return_value.read_range.return_value = sample
         result = calc_tool("read_range").execute_safe(ctx, range=["A1:H500"])
 
@@ -773,14 +658,9 @@ def test_read_cell_range_min_over_cap_truncates_to_preview():
     ctx = SimpleNamespace(doc=MagicMock())
     sample = _inspector_sample_grid(["ID"] * cols)
     range_name = "A1:I9"
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         # 9×9 used range in min-range-too-large.ods (A1:I9).
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=cols - 1, start_row=0, end_row=rows - 1
-        )
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=cols - 1, start_row=0, end_row=rows - 1)
         inspector_cls.return_value.read_range.return_value = sample
         result = calc_tool("read_range").execute_safe(ctx, range=[range_name])
 
@@ -801,14 +681,9 @@ def test_read_cell_range_tool_keeps_small_range_full():
 
     assert 8 * 10 <= _READ_CELL_RANGE_MAX_CELLS
     ctx = SimpleNamespace(doc=MagicMock())
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         # Exactly the cap (8×10) still returns the full grid.
-        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(
-            start_col=0, end_col=7, start_row=0, end_row=9
-        )
+        bridge_cls.return_value.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=7, start_row=0, end_row=9)
         inspector_cls.return_value.read_range.return_value = _inspector_sample_grid([1])
         result = calc_tool("read_range").execute_safe(ctx, range=["A1:H10"])
 
@@ -820,9 +695,7 @@ def test_preview_if_large_keeps_sheet_prefix():
     from plugin.calc.cells import _preview_if_large
 
     bridge = MagicMock()
-    bridge.resolve_range_or_address.return_value = _range_addr(
-        start_col=0, end_col=7, start_row=0, end_row=499
-    )
+    bridge.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=7, start_row=0, end_row=499)
     preview = _preview_if_large(bridge, "'Data Sheet'!A1:H500")
     assert preview is not None
     assert preview["preview_range"] == "'Data Sheet'.A1:H10"
@@ -863,10 +736,7 @@ def test_preview_if_large_quotes_non_plain_identifier_sheet_name():
 
 
 def test_column_distinct_peek_lists_low_cardinality_and_skips_phone_book():
-    from plugin.calc.cells import (
-        _DISTINCT_PEEK_HIGH_CARDINALITY,
-        _column_distinct_peek,
-    )
+    from plugin.calc.cells import _DISTINCT_PEEK_HIGH_CARDINALITY, _column_distinct_peek
 
     rows = [("Country", "Phone")]
     for i in range(_DISTINCT_PEEK_HIGH_CARDINALITY + 5):
@@ -891,21 +761,12 @@ def test_column_distinct_peek_lists_low_cardinality_and_skips_phone_book():
 
 
 def test_read_cell_range_truncated_attaches_column_distincts():
-
     ctx = SimpleNamespace(doc=MagicMock())
     sample = _inspector_sample_grid(["Country", "Country"])
-    data = (
-        ("Country", "Code"),
-        ("US", "1"),
-        ("UK", "44"),
-        ("US", "1"),
-    )
+    data = (("Country", "Code"), ("US", "1"), ("UK", "44"), ("US", "1"))
     mock_range = _range_addr(start_col=0, end_col=1, start_row=0, end_row=99)
     mock_range.getDataArray.return_value = data
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         # 2×100 is over the 80-cell cap.
         bridge_cls.return_value.resolve_range_or_address.return_value = mock_range
         inspector_cls.return_value.read_range.return_value = sample
@@ -913,14 +774,10 @@ def test_read_cell_range_truncated_attaches_column_distincts():
 
     entry = _only_entry(result)
     assert entry["truncated"] is True
-    assert entry["column_distincts"] == [
-        {"column": "Country", "unique_count": 2, "values": ["US", "UK"]},
-        {"column": "Code", "unique_count": 2, "values": ["1", "44"]},
-    ]
+    assert entry["column_distincts"] == [{"column": "Country", "unique_count": 2, "values": ["US", "UK"]}, {"column": "Code", "unique_count": 2, "values": ["1", "44"]}]
 
 
 def test_set_style_accepts_typed_bold_and_font_size():
-
     ctx = SimpleNamespace(doc=_editable_doc())
     with patch("plugin.calc.cells.CellManipulator") as manip_cls:
         result = calc_tool("set_style").execute_safe(ctx, range=["A1"], bold=True, font_size=12)
@@ -972,11 +829,7 @@ def test_write_formula_range_s30_format_pass_warning():
     format_props.getPropertyValue.return_value = 0  # non-temporal Type
     formats.getByKey.return_value = format_props
 
-    doc = TestingFactory.create_doc(
-        doc_type="calc",
-        number_formats=formats,
-        props={"CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")},
-    )
+    doc = TestingFactory.create_doc(doc_type="calc", number_formats=formats, props={"CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")})
 
     bridge = MagicMock()
     bridge.resolve_range_or_address.return_value = cell_range
@@ -1023,11 +876,7 @@ def test_write_formula_range_s30_warning_counts_apply_only():
 
     formats.getByKey.side_effect = _props_for_key
 
-    doc = TestingFactory.create_doc(
-        doc_type="calc",
-        number_formats=formats,
-        props={"CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")},
-    )
+    doc = TestingFactory.create_doc(doc_type="calc", number_formats=formats, props={"CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")})
 
     bridge = MagicMock()
     bridge.resolve_range_or_address.return_value = cell_range
@@ -1068,9 +917,7 @@ def test_commit_restores_text_cells_with_one_write_per_key():
     sheet.getRangeAddress.return_value = SimpleNamespace(Sheet=0)
     cell_range = sheet.getCellRangeByPosition.return_value
     # A1:B2 with a date key on column A and a number key on column B.
-    cell_range.getUniqueCellFormatRanges.return_value = _format_groups(
-        {37: (_cell_addr(0, 0), _cell_addr(0, 1)), 41: (_cell_addr(1, 0), _cell_addr(1, 1))}
-    )
+    cell_range.getUniqueCellFormatRanges.return_value = _format_groups({37: (_cell_addr(0, 0), _cell_addr(0, 1)), 41: (_cell_addr(1, 0), _cell_addr(1, 1))})
     doc = MagicMock()
     containers: list[MagicMock] = []
     doc.createInstance.side_effect = lambda name: containers.append(MagicMock()) or containers[-1]
@@ -1099,9 +946,7 @@ def test_commit_restore_skips_apostrophe_and_float_cells():
     sheet = MagicMock()
     sheet.getRangeAddress.return_value = SimpleNamespace(Sheet=0)
     cell_range = sheet.getCellRangeByPosition.return_value
-    cell_range.getUniqueCellFormatRanges.return_value = _format_groups(
-        {37: (SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=2, StartRow=0, EndRow=0),)}
-    )
+    cell_range.getUniqueCellFormatRanges.return_value = _format_groups({37: (SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=2, StartRow=0, EndRow=0),)})
     doc = MagicMock()
 
     _commit_text_write(sheet, doc, ["'08/05/2026", 46242.0, "note 1"], (2, 0))
@@ -1242,10 +1087,7 @@ def test_parse_json_array_string_value_count():
 
 def test_write_formula_range_source_is_stripped_and_blank_falls_to_values():
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
         manip = manip_cls.return_value
         manip.plan_write.return_value = WritePlan("cells", "A1")
         manip.copy_formula_range.return_value = {"message": "copied", "rows_copied": 3, "cols_copied": 3}
@@ -1266,13 +1108,8 @@ def test_write_formula_range_rejects_semicolon_json_mismatch():
     from plugin.calc.manipulator import CellManipulator
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch.object(CellManipulator, "commit_write") as commit,
-    ):
-        result = calc_tool("write_range").execute_safe(
-            ctx, range=["A1:A3"], values='["a"; "b"]'
-        )
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch.object(CellManipulator, "commit_write") as commit:
+        result = calc_tool("write_range").execute_safe(ctx, range=["A1:A3"], values='["a"; "b"]')
 
     assert result["status"] == "error"
     assert "2 values" in result["message"]
@@ -1284,36 +1121,11 @@ def test_write_formula_range_rejects_semicolon_json_mismatch():
 @pytest.mark.parametrize(
     ("cell_range", "values", "expected_snippets"),
     [
-        pytest.param(
-            ["C2:C9"],
-            '["a", "b", "c", "d"]',
-            ("4 values", "8 cells", "one value per row"),
-            id="json-length-mismatch",
-        ),
-        pytest.param(
-            ["A1:B4"],
-            ["a", "b", "c", "d"],
-            ("4 values", "8 cells"),
-            id="list-length-mismatch",
-        ),
-        pytest.param(
-            ["A1:B2"],
-            [["a"], ["b", "c"]],
-            (),
-            id="ragged-rows",
-        ),
-        pytest.param(
-            ["A1"],
-            [{"x": 1}],
-            ("boolean, or null",),
-            id="dict-cell",
-        ),
-        pytest.param(
-            ["A1"],
-            [["a"], "b"],
-            ("boolean, or null",),
-            id="mixed-grid-rows",
-        ),
+        pytest.param(["C2:C9"], '["a", "b", "c", "d"]', ("4 values", "8 cells", "one value per row"), id="json-length-mismatch"),
+        pytest.param(["A1:B4"], ["a", "b", "c", "d"], ("4 values", "8 cells"), id="list-length-mismatch"),
+        pytest.param(["A1:B2"], [["a"], ["b", "c"]], (), id="ragged-rows"),
+        pytest.param(["A1"], [{"x": 1}], ("boolean, or null",), id="dict-cell"),
+        pytest.param(["A1"], [["a"], "b"], ("boolean, or null",), id="mixed-grid-rows"),
     ],
 )
 def test_write_formula_range_rejects_invalid_values(cell_range, values, expected_snippets):
@@ -1321,10 +1133,7 @@ def test_write_formula_range_rejects_invalid_values(cell_range, values, expected
     from plugin.calc.manipulator import CellManipulator
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch.object(CellManipulator, "commit_write") as commit,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch.object(CellManipulator, "commit_write") as commit:
         result = calc_tool("write_range").execute_safe(ctx, range=cell_range, values=values)
 
     assert result["status"] == "error"
@@ -1334,12 +1143,8 @@ def test_write_formula_range_rejects_invalid_values(cell_range, values, expected
 
 
 def test_write_formula_range_accepts_matching_json_and_scalar_fill():
-
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
         manip_cls.return_value.plan_write.return_value = WritePlan("cells", "A1")
         manip_cls.return_value.commit_write.return_value = {"message": "wrote"}
         matched = calc_tool("write_range").execute_safe(ctx, range=["A1:A2"], values='["x", "y"]')
@@ -1357,13 +1162,8 @@ def test_write_formula_range_source_and_values_errors(values):
     """source + values is forbidden — no silent write or copy."""
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
-        result = calc_tool("write_range").execute_safe(
-            ctx, range=["Sample.A1"], source="Sheet1.A1:C3", values=values
-        )
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
+        result = calc_tool("write_range").execute_safe(ctx, range=["Sample.A1"], source="Sheet1.A1:C3", values=values)
 
     assert result["status"] == "error"
     assert "do not pass values" in result["message"].lower()
@@ -1372,23 +1172,11 @@ def test_write_formula_range_source_and_values_errors(values):
 
 
 def test_write_formula_range_source_only_copies_block_size():
-
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
-        manip_cls.return_value.copy_formula_range.return_value = {
-            "message": "Copied 3×3 from Sheet1.A1:C3 onto Sample.A1.",
-            "rows_copied": 3,
-            "cols_copied": 3,
-        }
-        result = calc_tool("write_range").execute_safe(
-            ctx, range=["Sample.A1"], source="Sheet1.A1:C3"
-        )
-        result2 = calc_tool("write_range").execute_safe(
-            ctx, range=["Sample.A1"], source="Sheet1.A1:C3", values=None
-        )
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
+        manip_cls.return_value.copy_formula_range.return_value = {"message": "Copied 3×3 from Sheet1.A1:C3 onto Sample.A1.", "rows_copied": 3, "cols_copied": 3}
+        result = calc_tool("write_range").execute_safe(ctx, range=["Sample.A1"], source="Sheet1.A1:C3")
+        result2 = calc_tool("write_range").execute_safe(ctx, range=["Sample.A1"], source="Sheet1.A1:C3", values=None)
 
     assert result["status"] == "ok"
     assert result["rows_copied"] == 3
@@ -1397,18 +1185,12 @@ def test_write_formula_range_source_only_copies_block_size():
     assert result2["status"] == "ok"
     manip_cls.return_value.commit_write.assert_not_called()
     assert manip_cls.return_value.copy_formula_range.call_count == 2
-    manip_cls.return_value.copy_formula_range.assert_called_with(
-        "Sheet1.A1:C3", "Sample.A1"
-    )
+    manip_cls.return_value.copy_formula_range.assert_called_with("Sheet1.A1:C3", "Sample.A1")
 
 
 def test_write_formula_range_missing_values_without_source_errors():
-
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
         result = calc_tool("write_range").execute_safe(ctx, range=["A1"])
 
     assert result["status"] == "error"
@@ -1418,13 +1200,9 @@ def test_write_formula_range_missing_values_without_source_errors():
 
 
 def test_write_formula_range_passes_native_2d_grid_to_manipulator():
-
     grid = [["a", 1], ["b", None]]
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
         manip_cls.return_value.plan_write.return_value = WritePlan("cells", "A1:B2")
         manip_cls.return_value.commit_write.return_value = {"message": "wrote"}
         result = calc_tool("write_range").execute_safe(ctx, range=["A1:B2"], values=grid)
@@ -1435,13 +1213,9 @@ def test_write_formula_range_passes_native_2d_grid_to_manipulator():
 
 
 def test_write_formula_range_passes_bool_cells_in_grid():
-
     grid = [[True, False]]
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manip_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manip_cls:
         manip_cls.return_value.plan_write.return_value = WritePlan("cells", "A1:B1")
         manip_cls.return_value.commit_write.return_value = {"message": "wrote"}
         result = calc_tool("write_range").execute_safe(ctx, range=["A1:B1"], values=grid)
@@ -1454,13 +1228,8 @@ def test_write_formula_range_rejects_2d_grid_shape_mismatch():
     from plugin.calc.manipulator import CellManipulator
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch.object(CellManipulator, "commit_write") as commit,
-    ):
-        result = calc_tool("write_range").execute_safe(
-            ctx, range=["A1:C2"], values=[["a", "b"], ["c", "d"]]
-        )
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch.object(CellManipulator, "commit_write") as commit:
+        result = calc_tool("write_range").execute_safe(ctx, range=["A1:C2"], values=[["a", "b"], ["c", "d"]])
 
     assert result["status"] == "error"
     assert "2×2" in result["message"]
@@ -1472,26 +1241,15 @@ def test_preview_if_large_escapes_doubled_apostrophes():
     from plugin.calc.cells import _preview_if_large
 
     bridge = MagicMock()
-    bridge.resolve_range_or_address.return_value = _range_addr(
-        start_col=0, end_col=7, start_row=0, end_row=499
-    )
+    bridge.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=7, start_row=0, end_row=499)
     preview = _preview_if_large(bridge, "'O''Brien'!A1:H500")
     assert preview is not None
     assert preview["preview_range"] == "'O''Brien'.A1:H10"
     assert preview["sheet_prefix"] == "'O''Brien'."
 
 
-@pytest.mark.parametrize(
-    ("sheet_name", "expected_clip_range"),
-    [
-        pytest.param("O'Brien", "'O''Brien'.A1:B100", id="quoted-sheet"),
-        pytest.param("Other", "Other.A1:B100", id="identifier-sheet"),
-    ],
-)
-def test_read_cell_range_oversized_unqualified_named_range_clips_on_resolved_sheet(
-    sheet_name, expected_clip_range
-):
-
+@pytest.mark.parametrize(("sheet_name", "expected_clip_range"), [pytest.param("O'Brien", "'O''Brien'.A1:B100", id="quoted-sheet"), pytest.param("Other", "Other.A1:B100", id="identifier-sheet")])
+def test_read_cell_range_oversized_unqualified_named_range_clips_on_resolved_sheet(sheet_name, expected_clip_range):
     ctx = SimpleNamespace(doc=MagicMock())
     cell_range = _range_addr(start_col=0, end_col=1, start_row=0, end_row=99)
     sheet_mock = MagicMock()
@@ -1499,10 +1257,7 @@ def test_read_cell_range_oversized_unqualified_named_range_clips_on_resolved_she
     cell_range.getSpreadsheet = MagicMock(return_value=sheet_mock)
     cell_range.getDataArray.return_value = (("Col1", "Col2"), (1, 2))
 
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.return_value = cell_range
         inspector_cls.return_value.read_range.return_value = _inspector_sample_grid([1])
@@ -1562,36 +1317,20 @@ def test_try_column_distinct_peek_sets_scanned_rows_over_cap():
     mock_range.getDataArray.return_value = (("A",), ("B",))
     bridge.resolve_range_or_address.return_value = mock_range
 
-    preview_large = {
-        "start_column": 0,
-        "start_row": 0,
-        "columns": 1,
-        "rows": 2001,
-        "sheet_prefix": "",
-    }
+    preview_large = {"start_column": 0, "start_row": 0, "columns": 1, "rows": 2001, "sheet_prefix": ""}
     peek_large = _try_column_distinct_peek(bridge, "A1:A2001", preview_large)
     assert peek_large is not None
     assert peek_large[0]["scanned_rows"] == 2000
 
-    preview_small = {
-        "start_column": 0,
-        "start_row": 0,
-        "columns": 1,
-        "rows": 10,
-        "sheet_prefix": "",
-    }
+    preview_small = {"start_column": 0, "start_row": 0, "columns": 1, "rows": 10, "sheet_prefix": ""}
     peek_small = _try_column_distinct_peek(bridge, "A1:A10", preview_small)
     assert peek_small is not None
     assert "scanned_rows" not in peek_small[0]
 
 
 def test_read_cell_range_partial_failure():
-
     ctx = SimpleNamespace(doc=MagicMock())
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.return_value = _range_addr(start_col=0, end_col=0, start_row=0, end_row=0)
         grid1 = [[{"address": "A1", "value": "ok", "formula": None, "type": "text"}]]
@@ -1618,14 +1357,7 @@ def test_read_cell_range_partial_failure():
 
 def test_write_cell_range_multi_range_preserves_array_payload():
     ctx = SimpleNamespace(doc=_editable_doc())
-    dict_res = {
-        "message": "Array formula entered on A1:A2 (2 x 1).",
-        "array_range": "A1:A2",
-        "rows": 2,
-        "cols": 1,
-        "preview": [[1], [2]],
-        "warning": "cut",
-    }
+    dict_res = {"message": "Array formula entered on A1:A2 (2 x 1).", "array_range": "A1:A2", "rows": 2, "cols": 1, "preview": [[1], [2]], "warning": "cut"}
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
         manipulator.plan_write.return_value = WritePlan("cells", "A1:A2")
@@ -1665,16 +1397,8 @@ class _RuntimeException(Exception):
     pass
 
 
-@pytest.mark.parametrize(
-    ("exc", "expected_code", "expected_snippet"),
-    [
-        pytest.param(CalcError("style failed"), "CALC_ERROR", "B1", id="calc-error"),
-        pytest.param(_RuntimeException("style failed"), "TOOL_EXECUTION_ERROR", None, id="runtime-exception"),
-    ],
-)
-def test_set_cell_style_multi_range_rolls_back_on_error(
-    exc, expected_code, expected_snippet
-):
+@pytest.mark.parametrize(("exc", "expected_code", "expected_snippet"), [pytest.param(CalcError("style failed"), "CALC_ERROR", "B1", id="calc-error"), pytest.param(_RuntimeException("style failed"), "TOOL_EXECUTION_ERROR", None, id="runtime-exception")])
+def test_set_cell_style_multi_range_rolls_back_on_error(exc, expected_code, expected_snippet):
     fake_undo = FakeUndoManager()
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
@@ -1694,7 +1418,6 @@ def test_set_cell_style_multi_range_rolls_back_on_error(
 
 
 def test_set_cell_style_disposal_propagates():
-
     fake_undo = FakeUndoManager()
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
@@ -1715,7 +1438,6 @@ def test_set_cell_style_disposal_propagates():
 
 
 def test_write_formula_range_disposal_propagates():
-
     fake_undo = FakeUndoManager()
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
@@ -1754,15 +1476,11 @@ def test_empty_new_group_does_not_undo_older_action():
 
 
 def test_read_cell_range_sizing_failure_fails_closed():
-
     ctx = SimpleNamespace(doc=MagicMock())
     cell_range = MagicMock()
     cell_range.getRangeAddress.side_effect = RuntimeError("sizing failed")
 
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellInspector") as inspector_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellInspector") as inspector_cls:
         bridge_cls.return_value.resolve_range_or_address.return_value = cell_range
         res = calc_tool("read_range").execute_safe(ctx, range=["A1:H10"])
 
@@ -1772,14 +1490,10 @@ def test_read_cell_range_sizing_failure_fails_closed():
 
 
 def test_two_range_array_write_measures_once():
-
     ctx = SimpleNamespace(doc=_editable_doc())
     with patch("plugin.calc.cells.CellManipulator") as manip_cls:
         manipulator = manip_cls.return_value
-        manipulator.plan_write.side_effect = [
-            WritePlan("array", "A1:B2", start=(0, 0), end=(1, 1), array_size=(2, 2)),
-            WritePlan("array", "C1:D2", start=(2, 0), end=(3, 1), array_size=(2, 2)),
-        ]
+        manipulator.plan_write.side_effect = [WritePlan("array", "A1:B2", start=(0, 0), end=(1, 1), array_size=(2, 2)), WritePlan("array", "C1:D2", start=(2, 0), end=(3, 1), array_size=(2, 2))]
         manipulator.commit_write.return_value = {"message": "ok"}
 
         res = calc_tool("write_range").execute_safe(ctx, range=["A1:B2", "C1:D2"], values="=SEQUENCE(2, 2)")
@@ -1797,10 +1511,7 @@ def test_write_formula_range_refuses_named_range_mismatch_before_any_write():
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
     ctx = SimpleNamespace(doc=doc)
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge({"Totals": "B1:B3"})),
-        patch.object(CellManipulator, "commit_write") as commit,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge({"Totals": "B1:B3"})), patch.object(CellManipulator, "commit_write") as commit:
         res = calc_tool("write_range").execute_safe(ctx, range=["A1:A2", "Totals"], values=["x", "y"])
 
     assert res["status"] == "error"
@@ -1817,10 +1528,7 @@ def test_write_formula_range_clear_refuses_unknown_range_before_any_write():
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
     ctx = SimpleNamespace(doc=doc)
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch.object(CellManipulator, "commit_write") as commit,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch.object(CellManipulator, "commit_write") as commit:
         res = calc_tool("write_range").execute_safe(ctx, range=["A1:A2", "Nope"], values="")
 
     assert res["status"] == "error"
@@ -1834,20 +1542,14 @@ def test_write_formula_range_comma_prose_to_one_cell_ranges_is_text():
     from plugin.calc.manipulator import CellManipulator
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch.object(CellManipulator, "commit_write", return_value={"message": "ok"}) as commit,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch.object(CellManipulator, "commit_write", return_value={"message": "ok"}) as commit:
         res = calc_tool("write_range").execute_safe(ctx, range=["A1", "C1"], values="Hello, world")
 
     assert res["status"] == "ok"
     assert commit.call_count == 2
     assert [c.args[0].values for c in commit.call_args_list] == [["Hello, world"], ["Hello, world"]]
 
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge({"Note": "B2"})),
-        patch.object(CellManipulator, "commit_write", return_value={"message": "ok"}) as commit_named,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge({"Note": "B2"})), patch.object(CellManipulator, "commit_write", return_value={"message": "ok"}) as commit_named:
         res_named = calc_tool("write_range").execute_safe(ctx, range=["Note"], values="Hello, world")
 
     assert res_named["status"] == "ok"
@@ -1865,7 +1567,6 @@ def test_delete_structure_schema_start_accepts_integer_or_string():
 
 
 def test_delete_structure_disposal_propagates():
-
     ctx = SimpleNamespace(doc=_editable_doc())
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator_cls.return_value.delete_structure.side_effect = DisposedException("gone")
@@ -1986,10 +1687,7 @@ def test_merge_cells_aggregates_hidden_content():
     ctx = SimpleNamespace(doc=_editable_doc())
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
-        manipulator.merge_cells.side_effect = [
-            MergeOutcome(True, 1, ["Sheet1.B1"]),
-            MergeOutcome(True, 1, ["Sheet1.D1"]),
-        ]
+        manipulator.merge_cells.side_effect = [MergeOutcome(True, 1, ["Sheet1.B1"]), MergeOutcome(True, 1, ["Sheet1.D1"])]
         res = calc_tool("merge_cells").execute_safe(ctx, range=["A1:B1", "C1:D1"])
         assert res["status"] == "ok"
         assert res["hidden_count"] == 2
@@ -2015,10 +1713,7 @@ def test_sort_range_validation():
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
 
-        manipulator.plan_sort.side_effect = CalcError(
-            "sort_column must be an integer from 0 to 1 for range A1:B2 (2 columns).",
-            code="INVALID_PARAM",
-        )
+        manipulator.plan_sort.side_effect = CalcError("sort_column must be an integer from 0 to 1 for range A1:B2 (2 columns).", code="INVALID_PARAM")
         res_sc_neg = calc_tool("sort_range").execute_safe(ctx, range=["A1:B2"], has_header=True, sort_column=-1, ascending=True)
         assert res_sc_neg["status"] == "error"
         assert res_sc_neg["code"] == "INVALID_PARAM"
@@ -2044,14 +1739,7 @@ def test_sort_range_validation():
 
         manipulator.plan_sort.reset_mock()
         manipulator.range_sort.reset_mock()
-        res_then_by = calc_tool("sort_range").execute_safe(
-            ctx,
-            range=["A1:B2"],
-            sort_column=1,
-            ascending=False,
-            then_by=[{"column": 0, "ascending": True}],
-            has_header=True,
-        )
+        res_then_by = calc_tool("sort_range").execute_safe(ctx, range=["A1:B2"], sort_column=1, ascending=False, then_by=[{"column": 0, "ascending": True}], has_header=True)
         assert res_then_by["status"] == "ok"
         manipulator.plan_sort.assert_called_once_with("A1:B2", [(1, False), (0, True)])
         manipulator.range_sort.assert_called_once_with(manipulator.plan_sort.return_value, has_header=True)
@@ -2120,18 +1808,12 @@ def test_insert_structure_validation_matches_delete():
             manipulator.insert_structure.assert_not_called()
 
 
-@pytest.mark.parametrize("tool_name,verb,extra_kwargs", [
-    ("insert_structure", "insert_structure", {}),
-    ("delete_structure", "delete_structure", {"confirm": False}),
-])
+@pytest.mark.parametrize("tool_name,verb,extra_kwargs", [("insert_structure", "insert_structure", {}), ("delete_structure", "delete_structure", {"confirm": False})])
 def test_structure_sheet_param_passes_sheet(tool_name, verb, extra_kwargs):
     ctx = SimpleNamespace(doc=_editable_doc())
     sheet = MagicMock()
     sheet.isProtected.return_value = False
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellManipulator") as manipulator_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         bridge_cls.return_value.get_sheet.return_value = sheet
         manipulator = manipulator_cls.return_value
         getattr(manipulator, verb).return_value = {"message": "ok", "sheet": "Sheet2"}
@@ -2155,11 +1837,7 @@ def test_delete_structure_refs_would_break_keeps_code_and_details():
     ctx = SimpleNamespace(doc=_editable_doc())
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
-        manipulator.delete_structure.side_effect = CalcError(
-            "would break",
-            code="REFS_WOULD_BREAK",
-            details={"sheet": "Sheet1", "refs_broken": 2, "broken_cells": ["Sheet1.C1", "Other.A1"]},
-        )
+        manipulator.delete_structure.side_effect = CalcError("would break", code="REFS_WOULD_BREAK", details={"sheet": "Sheet1", "refs_broken": 2, "broken_cells": ["Sheet1.C1", "Other.A1"]})
         res = calc_tool("delete_structure").execute_safe(ctx, structure_type="rows", start=5)
         assert res["status"] == "error"
         assert res["code"] == "REFS_WOULD_BREAK"
@@ -2181,14 +1859,8 @@ def test_delete_structure_missing_sheet_is_uno_object_error():
     from plugin.framework.errors import UnoObjectError
 
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge") as bridge_cls,
-        patch("plugin.calc.cells.CellManipulator"),
-    ):
-        bridge_cls.return_value.get_sheet.side_effect = UnoObjectError(
-            "No sheet named 'Missing'.",
-            details={"available": ["Sheet1"]},
-        )
+    with patch("plugin.calc.cells.CalcBridge") as bridge_cls, patch("plugin.calc.cells.CellManipulator"):
+        bridge_cls.return_value.get_sheet.side_effect = UnoObjectError("No sheet named 'Missing'.", details={"available": ["Sheet1"]})
         res = calc_tool("delete_structure").execute_safe(ctx, structure_type="rows", start=5, sheet="Missing")
     assert res["status"] == "error"
     assert res["code"] == "UNO_OBJECT_ERROR"
@@ -2204,10 +1876,7 @@ def test_mutate_ranges_preserves_writer_agent_exception_details_on_rollback():
     ctx = SimpleNamespace(doc=doc)
 
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
-        manipulator_cls.return_value.set_cell_style.side_effect = [
-            None,
-            UnoObjectError("No sheet named 'Nope'.", details={"available_sheets": ["Sheet1"]}),
-        ]
+        manipulator_cls.return_value.set_cell_style.side_effect = [None, UnoObjectError("No sheet named 'Nope'.", details={"available_sheets": ["Sheet1"]})]
         res = calc_tool("set_style").execute_safe(ctx, range=["A1", "Nope.B1"], bold=True)
 
     assert res["status"] == "error"
@@ -2223,11 +1892,7 @@ def test_mutate_ranges_promotes_suggested_call_from_exception_details():
     ctx = SimpleNamespace(doc=doc)
 
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
-        manipulator_cls.return_value.plan_write.side_effect = CalcError(
-            "circular",
-            code="PY_CIRCULAR",
-            details={"data_range": "A1:A2", "suggested_call": suggest_call("write_range", range=["B1"], values="=PY()")},
-        )
+        manipulator_cls.return_value.plan_write.side_effect = CalcError("circular", code="PY_CIRCULAR", details={"data_range": "A1:A2", "suggested_call": suggest_call("write_range", range=["B1"], values="=PY()")})
         res = calc_tool("write_range").execute_safe(ctx, range=["A1"], values="=PY()")
 
     assert res["status"] == "error"
@@ -2237,11 +1902,7 @@ def test_mutate_ranges_promotes_suggested_call_from_exception_details():
     assert "suggested_call" not in res["details"]
 
 
-@pytest.mark.parametrize("tool_name,structure_type,start", [
-    ("delete_structure", "rows", "Sheet2.5"),
-    ("delete_structure", "columns", "Sheet2.C"),
-    ("insert_structure", "rows", "'My Sheet'.5"),
-])
+@pytest.mark.parametrize("tool_name,structure_type,start", [("delete_structure", "rows", "Sheet2.5"), ("delete_structure", "columns", "Sheet2.C"), ("insert_structure", "rows", "'My Sheet'.5")])
 def test_structure_start_rejects_sheet_prefix(tool_name, structure_type, start):
     ctx = SimpleNamespace(doc=MagicMock())
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
@@ -2254,7 +1915,6 @@ def test_structure_start_rejects_sheet_prefix(tool_name, structure_type, start):
 
 
 def test_delete_structure_rejects_cell_address_as_row_start():
-
     ctx = SimpleNamespace(doc=MagicMock())
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
@@ -2372,10 +2032,7 @@ def test_mutate_ranges_keeps_exception_code_after_rollback():
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator = manipulator_cls.return_value
         manipulator.plan_write.return_value = WritePlan("cells", "A1")
-        manipulator.commit_write.side_effect = [
-            {"message": "wrote"},
-            UnoObjectError("No sheet named 'B'. Available: Sheet1", details={"hint": "h"}),
-        ]
+        manipulator.commit_write.side_effect = [{"message": "wrote"}, UnoObjectError("No sheet named 'B'. Available: Sheet1", details={"hint": "h"})]
 
         res = calc_tool("write_range").execute_safe(ctx, range=["A1", "B1"], values="1")
 
@@ -2468,16 +2125,8 @@ def test_cells_registry_refuses_bad_args_as_invalid_param():
 
 def test_write_cell_range_multi_range_merges_write_reports():
     ctx = SimpleNamespace(doc=_editable_doc())
-    res1 = {
-        "message": "Range J1 filled with 1 value (1 formula).",
-        "error_cells": [{"address": "Sheet1.J1", "error": "#NAME?", "formula": "=SUMM(1)"}],
-        "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s)"}],
-    }
-    res2 = {
-        "message": "Range K1 filled with 1 value (1 formula).",
-        "error_cells": [{"address": "Sheet1.K1", "error": "#NAME?", "formula": "=SUMM(1)"}],
-        "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s)"}],
-    }
+    res1 = {"message": "Range J1 filled with 1 value (1 formula).", "error_cells": [{"address": "Sheet1.J1", "error": "#NAME?", "formula": "=SUMM(1)"}], "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s)"}]}
+    res2 = {"message": "Range K1 filled with 1 value (1 formula).", "error_cells": [{"address": "Sheet1.K1", "error": "#NAME?", "formula": "=SUMM(1)"}], "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s)"}]}
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator_cls.return_value.plan_write.return_value = WritePlan("cells", "J1")
         manipulator_cls.return_value.commit_write.side_effect = [res1, res2]
@@ -2491,20 +2140,11 @@ def test_write_cell_range_multi_range_merges_write_reports():
 
 def test_write_cell_range_multi_range_keeps_distinct_warning_messages():
     ctx = SimpleNamespace(doc=_editable_doc())
-    res1 = {
-        "message": "Range A1 filled with 1 value (1 formula).",
-        "error_cells": [{"address": "Sheet1.A1", "error": "#NAME?", "formula": "=SUMM(1)"}],
-        "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s) show an error."}],
-    }
+    res1 = {"message": "Range A1 filled with 1 value (1 formula).", "error_cells": [{"address": "Sheet1.A1", "error": "#NAME?", "formula": "=SUMM(1)"}], "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s) show an error."}]}
     res2 = {
         "message": "Range B1 filled with 1 value (1 formula).",
         "error_cells": [{"address": "Sheet1.B1", "error": "#NAME?", "formula": "=SUM(1,2)"}],
-        "warnings": [
-            {
-                "code": "FORMULA_ERROR",
-                "message": "1 formula cell(s) show an error. Formulas use Calc syntax: ; between arguments, Sheet.A1 for other sheets, and {1;2|3;4} for inline arrays (e.g. =IF(A1>0; 1; 0), Orders.A1).",
-            }
-        ],
+        "warnings": [{"code": "FORMULA_ERROR", "message": "1 formula cell(s) show an error. Formulas use Calc syntax: ; between arguments, Sheet.A1 for other sheets, and {1;2|3;4} for inline arrays (e.g. =IF(A1>0; 1; 0), Orders.A1)."}],
     }
     with patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator_cls.return_value.plan_write.return_value = WritePlan("cells", "A1")
@@ -2517,32 +2157,16 @@ def test_write_cell_range_multi_range_keeps_distinct_warning_messages():
     assert "Formulas use Calc syntax:" in res["warnings"][1]["message"]
 
 
-@pytest.mark.parametrize(
-    ("tool_name", "base_kwargs"),
-    [
-        ("read_range", {"range": "A1"}),
-        ("merge_cells", {"range": "A1:B2"}),
-        ("delete_structure", {"structure_type": "rows", "start": 1}),
-        ("insert_structure", {"structure_type": "rows", "start": 1}),
-    ],
-)
+@pytest.mark.parametrize(("tool_name", "base_kwargs"), [("read_range", {"range": "A1"}), ("merge_cells", {"range": "A1:B2"}), ("delete_structure", {"structure_type": "rows", "start": 1}), ("insert_structure", {"structure_type": "rows", "start": 1})])
 def test_core_calc_schema_defaults_match_runtime(tool_name, base_kwargs):
     """Omitting a defaulted core Calc parameter must match passing its schema default."""
     tool = calc_tool(tool_name)
-    defaults = {
-        k: spec["default"]
-        for k, spec in tool.parameters["properties"].items()
-        if "default" in spec
-    }
+    defaults = {k: spec["default"] for k, spec in tool.parameters["properties"].items() if "default" in spec}
     assert defaults, f"{tool_name} has no schema defaults"
 
     def _run(extra_kwargs):
         ctx = SimpleNamespace(doc=_editable_doc())
-        with (
-            patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-            patch("plugin.calc.cells.CellInspector") as inspector_cls,
-            patch("plugin.calc.cells.CellManipulator") as manipulator_cls,
-        ):
+        with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellInspector") as inspector_cls, patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
             inspector_cls.return_value.read_range.return_value = [[{"address": "A1", "value": 1}]]
             manipulator = manipulator_cls.return_value
             manipulator.merge_cells.return_value = SimpleNamespace(merged=True, hidden_count=0, hidden_cells=[])
@@ -2562,17 +2186,9 @@ def test_core_calc_schema_defaults_match_runtime(tool_name, base_kwargs):
 
 def test_set_style_integer_colors_and_negative_rejected():
     ctx = SimpleNamespace(doc=_editable_doc())
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as manipulator_cls,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as manipulator_cls:
         manipulator_cls.return_value.set_cell_style.return_value = {"styled_ranges": ["A1"]}
-        res = calc_tool("set_style").execute_safe(
-            ctx,
-            range=["A1"],
-            bg_color=255,
-            font_color=0,
-        )
+        res = calc_tool("set_style").execute_safe(ctx, range=["A1"], bg_color=255, font_color=0)
     assert res["status"] == "ok"
     call_kw = manipulator_cls.return_value.set_cell_style.call_args.kwargs
     assert call_kw["bg_color"] == 255
@@ -2582,10 +2198,7 @@ def test_set_style_integer_colors_and_negative_rejected():
     assert bad["status"] == "error"
     assert bad["code"] == "INVALID_PARAM"
 
-    with (
-        patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()),
-        patch("plugin.calc.cells.CellManipulator") as bad_manip,
-    ):
+    with patch("plugin.calc.cells.CalcBridge", return_value=_a1_bridge()), patch("plugin.calc.cells.CellManipulator") as bad_manip:
         bad_hex = calc_tool("set_style").execute_safe(ctx, range=["A1"], bg_color="-10000")
     assert bad_hex["status"] == "error"
     assert bad_hex["code"] == "INVALID_PARAM"
@@ -2610,14 +2223,7 @@ def test_mutate_ranges_failed_rollback_reports_rollback_failed():
         raise UnoObjectError("No sheet named 'B'.", details={"hint": "h"})
 
     with pytest.raises(RollbackFailedError) as exc_info:
-        _mutate_ranges(
-            doc,
-            ["A1", "B1"],
-            undo_title="OfficeAgent: Write ranges",
-            apply_one=_apply,
-            done_message="done",
-            bridge=CalcBridge(doc),
-        )
+        _mutate_ranges(doc, ["A1", "B1"], undo_title="OfficeAgent: Write ranges", apply_one=_apply, done_message="done", bridge=CalcBridge(doc))
     assert exc_info.value.code == "ROLLBACK_FAILED"
     assert "undo broke" in str(exc_info.value)
     assert "No sheet named 'B'." in str(exc_info.value)
@@ -2644,13 +2250,7 @@ def test_mutate_ranges_leaked_undo_context_propagates():
         return {"message": f"wrote {step}"}
 
     with pytest.raises(UndoContextLeakError) as exc_info:
-        _mutate_ranges(
-            doc,
-            ["A1", "B1"],
-            undo_title="OfficeAgent: Write ranges",
-            apply_one=_apply,
-            bridge=CalcBridge(doc),
-        )
+        _mutate_ranges(doc, ["A1", "B1"], undo_title="OfficeAgent: Write ranges", apply_one=_apply, bridge=CalcBridge(doc))
 
     assert applied == ["A1", "B1"]
     assert exc_info.value.code == "UNDO_CONTEXT_LEAK"

@@ -11,6 +11,7 @@ from typing import Optional, List
 
 class Component(str, Enum):
     """Component categories for color coding"""
+
     SEND_BUTTON = "send_button"
     SEND_HANDLER = "send_handler"
     TOOL_LOOP = "tool_loop"
@@ -21,6 +22,7 @@ class Component(str, Enum):
 @dataclass
 class UnifiedState:
     """Represents a state in the super-unified state machine"""
+
     name: str
     description: str
     component: Component
@@ -32,6 +34,7 @@ class UnifiedState:
 @dataclass
 class UnifiedTransition:
     """Represents a transition between states"""
+
     from_state: str
     to_state: str
     trigger: str
@@ -51,576 +54,141 @@ class FullSuperUnifiedStateMachine:
     def _define_states(self) -> List[UnifiedState]:
         return [
             # Send Button Component
-            UnifiedState(
-                name="SendButton_Ready",
-                description="Send button ready for input",
-                component=Component.SEND_BUTTON,
-                is_initial=True
-            ),
-            UnifiedState(
-                name="SendButton_Recording",
-                description="Audio recording in progress",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedState(
-                name="SendButton_Sending",
-                description="Send operation in progress",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedState(
-                name="SendButton_StopRecording",
-                description="Stop recording state",
-                component=Component.SEND_BUTTON
-            ),
-
+            UnifiedState(name="SendButton_Ready", description="Send button ready for input", component=Component.SEND_BUTTON, is_initial=True),
+            UnifiedState(name="SendButton_Recording", description="Audio recording in progress", component=Component.SEND_BUTTON),
+            UnifiedState(name="SendButton_Sending", description="Send operation in progress", component=Component.SEND_BUTTON),
+            UnifiedState(name="SendButton_StopRecording", description="Stop recording state", component=Component.SEND_BUTTON),
             # Send Handler Component
-            UnifiedState(
-                name="SendHandler_Ready",
-                description="Ready to handle send request",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedState(
-                name="SendHandler_Starting",
-                description="Starting send operation",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedState(
-                name="SendHandler_Streaming",
-                description="Streaming response content",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedState(
-                name="SendHandler_Done",
-                description="Send operation completed",
-                component=Component.SEND_HANDLER,
-                is_terminal=True
-            ),
-            UnifiedState(
-                name="SendHandler_Error",
-                description="Send operation failed",
-                component=Component.SEND_HANDLER,
-                is_terminal=True,
-                is_error=True
-            ),
-            UnifiedState(
-                name="SendHandler_Stopped",
-                description="Send operation stopped",
-                component=Component.SEND_HANDLER,
-                is_terminal=True
-            ),
-
+            UnifiedState(name="SendHandler_Ready", description="Ready to handle send request", component=Component.SEND_HANDLER),
+            UnifiedState(name="SendHandler_Starting", description="Starting send operation", component=Component.SEND_HANDLER),
+            UnifiedState(name="SendHandler_Streaming", description="Streaming response content", component=Component.SEND_HANDLER),
+            UnifiedState(name="SendHandler_Done", description="Send operation completed", component=Component.SEND_HANDLER, is_terminal=True),
+            UnifiedState(name="SendHandler_Error", description="Send operation failed", component=Component.SEND_HANDLER, is_terminal=True, is_error=True),
+            UnifiedState(name="SendHandler_Stopped", description="Send operation stopped", component=Component.SEND_HANDLER, is_terminal=True),
             # Tool Loop Component
-            UnifiedState(
-                name="ToolLoop_Idle",
-                description="Waiting for tool calls",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedState(
-                name="ToolLoop_HasToolCalls",
-                description="Tool calls received from agent",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedState(
-                name="ToolLoop_ToolResult",
-                description="Tool execution completed",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedState(
-                name="ToolLoop_HasMoreTools",
-                description="More tool calls available",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedState(
-                name="ToolLoop_Done",
-                description="Tool loop completed",
-                component=Component.TOOL_LOOP,
-                is_terminal=True
-            ),
-
+            UnifiedState(name="ToolLoop_Idle", description="Waiting for tool calls", component=Component.TOOL_LOOP),
+            UnifiedState(name="ToolLoop_HasToolCalls", description="Tool calls received from agent", component=Component.TOOL_LOOP),
+            UnifiedState(name="ToolLoop_ToolResult", description="Tool execution completed", component=Component.TOOL_LOOP),
+            UnifiedState(name="ToolLoop_HasMoreTools", description="More tool calls available", component=Component.TOOL_LOOP),
+            UnifiedState(name="ToolLoop_Done", description="Tool loop completed", component=Component.TOOL_LOOP, is_terminal=True),
             # Web Search Component
-            UnifiedState(
-                name="WebSearch_ApprovalRequired",
-                description="Waiting for user approval",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedState(
-                name="WebSearch_Approved",
-                description="User approved web search",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedState(
-                name="WebSearch_Rejected",
-                description="User rejected web search",
-                component=Component.WEB_SEARCH,
-                is_terminal=True
-            ),
-            UnifiedState(
-                name="WebSearch_Executing",
-                description="Web search in progress",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedState(
-                name="WebSearch_Complete",
-                description="Web search completed",
-                component=Component.WEB_SEARCH,
-                is_terminal=True
-            ),
-
+            UnifiedState(name="WebSearch_ApprovalRequired", description="Waiting for user approval", component=Component.WEB_SEARCH),
+            UnifiedState(name="WebSearch_Approved", description="User approved web search", component=Component.WEB_SEARCH),
+            UnifiedState(name="WebSearch_Rejected", description="User rejected web search", component=Component.WEB_SEARCH, is_terminal=True),
+            UnifiedState(name="WebSearch_Executing", description="Web search in progress", component=Component.WEB_SEARCH),
+            UnifiedState(name="WebSearch_Complete", description="Web search completed", component=Component.WEB_SEARCH, is_terminal=True),
             # Streaming Deltas Component - FULL SET
-            UnifiedState(
-                name="Streaming_Idle",
-                description="Streaming system idle",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_Content",
-                description="Streaming content chunks",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_Thinking",
-                description="Streaming thinking indicators",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_ToolCalling",
-                description="Processing tool call from agent",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_ToolResult",
-                description="Displaying tool execution result",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_ToolThinking",
-                description="Showing tool execution progress",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_ApprovalRequired",
-                description="Waiting for user approval (HITL)",
-                component=Component.STREAMING
-            ),
-            UnifiedState(
-                name="Streaming_Done",
-                description="Stream completed successfully",
-                component=Component.STREAMING,
-                is_terminal=True
-            ),
-            UnifiedState(
-                name="Streaming_FinalDone",
-                description="Final response received",
-                component=Component.STREAMING,
-                is_terminal=True
-            ),
-            UnifiedState(
-                name="Streaming_Stopped",
-                description="Stream stopped by user",
-                component=Component.STREAMING,
-                is_terminal=True
-            ),
-            UnifiedState(
-                name="Streaming_Error",
-                description="Stream encountered error",
-                component=Component.STREAMING,
-                is_terminal=True,
-                is_error=True
-            ),
+            UnifiedState(name="Streaming_Idle", description="Streaming system idle", component=Component.STREAMING),
+            UnifiedState(name="Streaming_Content", description="Streaming content chunks", component=Component.STREAMING),
+            UnifiedState(name="Streaming_Thinking", description="Streaming thinking indicators", component=Component.STREAMING),
+            UnifiedState(name="Streaming_ToolCalling", description="Processing tool call from agent", component=Component.STREAMING),
+            UnifiedState(name="Streaming_ToolResult", description="Displaying tool execution result", component=Component.STREAMING),
+            UnifiedState(name="Streaming_ToolThinking", description="Showing tool execution progress", component=Component.STREAMING),
+            UnifiedState(name="Streaming_ApprovalRequired", description="Waiting for user approval (HITL)", component=Component.STREAMING),
+            UnifiedState(name="Streaming_Done", description="Stream completed successfully", component=Component.STREAMING, is_terminal=True),
+            UnifiedState(name="Streaming_FinalDone", description="Final response received", component=Component.STREAMING, is_terminal=True),
+            UnifiedState(name="Streaming_Stopped", description="Stream stopped by user", component=Component.STREAMING, is_terminal=True),
+            UnifiedState(name="Streaming_Error", description="Stream encountered error", component=Component.STREAMING, is_terminal=True, is_error=True),
         ]
 
     def _define_transitions(self) -> List[UnifiedTransition]:
         transitions = []
 
         # Send Button Transitions
-        transitions.extend([
-            UnifiedTransition(
-                from_state="SendButton_Ready",
-                to_state="SendButton_Recording",
-                trigger="Record button clicked",
-                description="Start audio recording",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedTransition(
-                from_state="SendButton_Recording",
-                to_state="SendButton_Sending",
-                trigger="Send button clicked",
-                description="Stop recording, start sending",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedTransition(
-                from_state="SendButton_Sending",
-                to_state="SendButton_StopRecording",
-                trigger="Stop button clicked",
-                description="Stop current operation",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedTransition(
-                from_state="SendButton_StopRecording",
-                to_state="SendButton_Ready",
-                trigger="Operation completed",
-                description="Return to ready state",
-                component=Component.SEND_BUTTON
-            ),
-        ])
+        transitions.extend(
+            [
+                UnifiedTransition(from_state="SendButton_Ready", to_state="SendButton_Recording", trigger="Record button clicked", description="Start audio recording", component=Component.SEND_BUTTON),
+                UnifiedTransition(from_state="SendButton_Recording", to_state="SendButton_Sending", trigger="Send button clicked", description="Stop recording, start sending", component=Component.SEND_BUTTON),
+                UnifiedTransition(from_state="SendButton_Sending", to_state="SendButton_StopRecording", trigger="Stop button clicked", description="Stop current operation", component=Component.SEND_BUTTON),
+                UnifiedTransition(from_state="SendButton_StopRecording", to_state="SendButton_Ready", trigger="Operation completed", description="Return to ready state", component=Component.SEND_BUTTON),
+            ]
+        )
 
         # Send Handler Transitions
-        transitions.extend([
-            UnifiedTransition(
-                from_state="SendHandler_Ready",
-                to_state="SendHandler_Starting",
-                trigger="Send initiated",
-                description="Begin send operation",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedTransition(
-                from_state="SendHandler_Starting",
-                to_state="SendHandler_Streaming",
-                trigger="Stream started",
-                description="Begin streaming response",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedTransition(
-                from_state="SendHandler_Streaming",
-                to_state="SendHandler_Done",
-                trigger="Stream complete",
-                description="Streaming completed successfully",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedTransition(
-                from_state="SendHandler_Streaming",
-                to_state="SendHandler_Error",
-                trigger="Error occurred",
-                description="Streaming failed",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedTransition(
-                from_state="SendHandler_Streaming",
-                to_state="SendHandler_Stopped",
-                trigger="User stopped",
-                description="User stopped the operation",
-                component=Component.SEND_HANDLER
-            ),
-        ])
+        transitions.extend(
+            [
+                UnifiedTransition(from_state="SendHandler_Ready", to_state="SendHandler_Starting", trigger="Send initiated", description="Begin send operation", component=Component.SEND_HANDLER),
+                UnifiedTransition(from_state="SendHandler_Starting", to_state="SendHandler_Streaming", trigger="Stream started", description="Begin streaming response", component=Component.SEND_HANDLER),
+                UnifiedTransition(from_state="SendHandler_Streaming", to_state="SendHandler_Done", trigger="Stream complete", description="Streaming completed successfully", component=Component.SEND_HANDLER),
+                UnifiedTransition(from_state="SendHandler_Streaming", to_state="SendHandler_Error", trigger="Error occurred", description="Streaming failed", component=Component.SEND_HANDLER),
+                UnifiedTransition(from_state="SendHandler_Streaming", to_state="SendHandler_Stopped", trigger="User stopped", description="User stopped the operation", component=Component.SEND_HANDLER),
+            ]
+        )
 
         # Tool Loop Transitions
-        transitions.extend([
-            UnifiedTransition(
-                from_state="ToolLoop_Idle",
-                to_state="ToolLoop_HasToolCalls",
-                trigger="Tool calls received",
-                description="Agent returned tool calls",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedTransition(
-                from_state="ToolLoop_HasToolCalls",
-                to_state="ToolLoop_ToolResult",
-                trigger="Tool executed",
-                description="Tool execution completed",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedTransition(
-                from_state="ToolLoop_ToolResult",
-                to_state="ToolLoop_HasMoreTools",
-                trigger="More tools available",
-                description="Additional tool calls to process",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedTransition(
-                from_state="ToolLoop_HasMoreTools",
-                to_state="ToolLoop_ToolResult",
-                trigger="Tool executed",
-                description="Execute next tool",
-                component=Component.TOOL_LOOP
-            ),
-            UnifiedTransition(
-                from_state="ToolLoop_ToolResult",
-                to_state="ToolLoop_Done",
-                trigger="No more tools",
-                description="All tools processed",
-                component=Component.TOOL_LOOP
-            ),
-        ])
+        transitions.extend(
+            [
+                UnifiedTransition(from_state="ToolLoop_Idle", to_state="ToolLoop_HasToolCalls", trigger="Tool calls received", description="Agent returned tool calls", component=Component.TOOL_LOOP),
+                UnifiedTransition(from_state="ToolLoop_HasToolCalls", to_state="ToolLoop_ToolResult", trigger="Tool executed", description="Tool execution completed", component=Component.TOOL_LOOP),
+                UnifiedTransition(from_state="ToolLoop_ToolResult", to_state="ToolLoop_HasMoreTools", trigger="More tools available", description="Additional tool calls to process", component=Component.TOOL_LOOP),
+                UnifiedTransition(from_state="ToolLoop_HasMoreTools", to_state="ToolLoop_ToolResult", trigger="Tool executed", description="Execute next tool", component=Component.TOOL_LOOP),
+                UnifiedTransition(from_state="ToolLoop_ToolResult", to_state="ToolLoop_Done", trigger="No more tools", description="All tools processed", component=Component.TOOL_LOOP),
+            ]
+        )
 
         # Web Search Transitions
-        transitions.extend([
-            UnifiedTransition(
-                from_state="WebSearch_ApprovalRequired",
-                to_state="WebSearch_Approved",
-                trigger="User approved",
-                description="User granted approval",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedTransition(
-                from_state="WebSearch_ApprovalRequired",
-                to_state="WebSearch_Rejected",
-                trigger="User rejected",
-                description="User denied approval",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedTransition(
-                from_state="WebSearch_Approved",
-                to_state="WebSearch_Executing",
-                trigger="Execution started",
-                description="Begin web search execution",
-                component=Component.WEB_SEARCH
-            ),
-            UnifiedTransition(
-                from_state="WebSearch_Executing",
-                to_state="WebSearch_Complete",
-                trigger="Execution complete",
-                description="Web search finished",
-                component=Component.WEB_SEARCH
-            ),
-        ])
+        transitions.extend(
+            [
+                UnifiedTransition(from_state="WebSearch_ApprovalRequired", to_state="WebSearch_Approved", trigger="User approved", description="User granted approval", component=Component.WEB_SEARCH),
+                UnifiedTransition(from_state="WebSearch_ApprovalRequired", to_state="WebSearch_Rejected", trigger="User rejected", description="User denied approval", component=Component.WEB_SEARCH),
+                UnifiedTransition(from_state="WebSearch_Approved", to_state="WebSearch_Executing", trigger="Execution started", description="Begin web search execution", component=Component.WEB_SEARCH),
+                UnifiedTransition(from_state="WebSearch_Executing", to_state="WebSearch_Complete", trigger="Execution complete", description="Web search finished", component=Component.WEB_SEARCH),
+            ]
+        )
 
         # Streaming Deltas Transitions - COMPLETE SET
-        transitions.extend([
-            # Initial transitions
-            UnifiedTransition(
-                from_state="Streaming_Idle",
-                to_state="Streaming_Content",
-                trigger="CHUNK received",
-                description="Start receiving content chunks",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Idle",
-                to_state="Streaming_Thinking",
-                trigger="THINKING received",
-                description="Start receiving thinking indicators",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Idle",
-                to_state="Streaming_ToolCalling",
-                trigger="TOOL_CALL received",
-                description="Agent backend tool call",
-                component=Component.STREAMING
-            ),
-
-            # Content streaming transitions
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_Thinking",
-                trigger="THINKING received",
-                description="Switch to thinking mode",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_ToolCalling",
-                trigger="TOOL_CALL received",
-                description="Process tool call",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_ApprovalRequired",
-                trigger="APPROVAL_REQUIRED received",
-                description="Human-in-the-loop approval needed",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_Done",
-                trigger="STREAM_DONE received",
-                description="Content stream completed",
-                component=Component.STREAMING
-            ),
-
-            # Thinking transitions
-            UnifiedTransition(
-                from_state="Streaming_Thinking",
-                to_state="Streaming_Content",
-                trigger="CHUNK received",
-                description="Switch back to content mode",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Thinking",
-                to_state="Streaming_ToolThinking",
-                trigger="TOOL_THINKING received",
-                description="Tool execution in progress",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Thinking",
-                to_state="Streaming_Done",
-                trigger="STREAM_DONE received",
-                description="Thinking stream completed",
-                component=Component.STREAMING
-            ),
-
-            # Tool-related transitions
-            UnifiedTransition(
-                from_state="Streaming_ToolCalling",
-                to_state="Streaming_ToolResult",
-                trigger="TOOL_RESULT received",
-                description="Tool execution completed",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolCalling",
-                to_state="Streaming_ToolThinking",
-                trigger="TOOL_THINKING received",
-                description="Tool execution in progress",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolResult",
-                to_state="Streaming_Content",
-                trigger="CHUNK received",
-                description="Continue with content after tool result",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolThinking",
-                to_state="Streaming_ToolResult",
-                trigger="TOOL_RESULT received",
-                description="Tool execution completed",
-                component=Component.STREAMING
-            ),
-
-            # Approval flow
-            UnifiedTransition(
-                from_state="Streaming_ApprovalRequired",
-                to_state="Streaming_Content",
-                trigger="Approval granted",
-                description="User approved, continue streaming",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ApprovalRequired",
-                to_state="Streaming_Stopped",
-                trigger="Approval denied",
-                description="User rejected, stop streaming",
-                component=Component.STREAMING
-            ),
-
-            # Terminal transitions
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_Stopped",
-                trigger="STOPPED received",
-                description="User stopped the stream",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Thinking",
-                to_state="Streaming_Stopped",
-                trigger="STOPPED received",
-                description="User stopped during thinking",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolCalling",
-                to_state="Streaming_Stopped",
-                trigger="STOPPED received",
-                description="User stopped during tool call",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolResult",
-                to_state="Streaming_Stopped",
-                trigger="STOPPED received",
-                description="User stopped after tool result",
-                component=Component.STREAMING
-            ),
-
-            # Error transitions (can happen from any state)
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="Streaming_Error",
-                trigger="ERROR received",
-                description="Stream error occurred",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Thinking",
-                to_state="Streaming_Error",
-                trigger="ERROR received",
-                description="Stream error during thinking",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolCalling",
-                to_state="Streaming_Error",
-                trigger="ERROR received",
-                description="Tool call error",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ToolResult",
-                to_state="Streaming_Error",
-                trigger="ERROR received",
-                description="Tool result error",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_ApprovalRequired",
-                to_state="Streaming_Error",
-                trigger="ERROR received",
-                description="Approval error",
-                component=Component.STREAMING
-            ),
-        ])
+        transitions.extend(
+            [
+                # Initial transitions
+                UnifiedTransition(from_state="Streaming_Idle", to_state="Streaming_Content", trigger="CHUNK received", description="Start receiving content chunks", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Idle", to_state="Streaming_Thinking", trigger="THINKING received", description="Start receiving thinking indicators", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Idle", to_state="Streaming_ToolCalling", trigger="TOOL_CALL received", description="Agent backend tool call", component=Component.STREAMING),
+                # Content streaming transitions
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_Thinking", trigger="THINKING received", description="Switch to thinking mode", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_ToolCalling", trigger="TOOL_CALL received", description="Process tool call", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_ApprovalRequired", trigger="APPROVAL_REQUIRED received", description="Human-in-the-loop approval needed", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_Done", trigger="STREAM_DONE received", description="Content stream completed", component=Component.STREAMING),
+                # Thinking transitions
+                UnifiedTransition(from_state="Streaming_Thinking", to_state="Streaming_Content", trigger="CHUNK received", description="Switch back to content mode", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Thinking", to_state="Streaming_ToolThinking", trigger="TOOL_THINKING received", description="Tool execution in progress", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Thinking", to_state="Streaming_Done", trigger="STREAM_DONE received", description="Thinking stream completed", component=Component.STREAMING),
+                # Tool-related transitions
+                UnifiedTransition(from_state="Streaming_ToolCalling", to_state="Streaming_ToolResult", trigger="TOOL_RESULT received", description="Tool execution completed", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolCalling", to_state="Streaming_ToolThinking", trigger="TOOL_THINKING received", description="Tool execution in progress", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolResult", to_state="Streaming_Content", trigger="CHUNK received", description="Continue with content after tool result", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolThinking", to_state="Streaming_ToolResult", trigger="TOOL_RESULT received", description="Tool execution completed", component=Component.STREAMING),
+                # Approval flow
+                UnifiedTransition(from_state="Streaming_ApprovalRequired", to_state="Streaming_Content", trigger="Approval granted", description="User approved, continue streaming", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ApprovalRequired", to_state="Streaming_Stopped", trigger="Approval denied", description="User rejected, stop streaming", component=Component.STREAMING),
+                # Terminal transitions
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_Stopped", trigger="STOPPED received", description="User stopped the stream", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Thinking", to_state="Streaming_Stopped", trigger="STOPPED received", description="User stopped during thinking", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolCalling", to_state="Streaming_Stopped", trigger="STOPPED received", description="User stopped during tool call", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolResult", to_state="Streaming_Stopped", trigger="STOPPED received", description="User stopped after tool result", component=Component.STREAMING),
+                # Error transitions (can happen from any state)
+                UnifiedTransition(from_state="Streaming_Content", to_state="Streaming_Error", trigger="ERROR received", description="Stream error occurred", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Thinking", to_state="Streaming_Error", trigger="ERROR received", description="Stream error during thinking", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolCalling", to_state="Streaming_Error", trigger="ERROR received", description="Tool call error", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ToolResult", to_state="Streaming_Error", trigger="ERROR received", description="Tool result error", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_ApprovalRequired", to_state="Streaming_Error", trigger="ERROR received", description="Approval error", component=Component.STREAMING),
+            ]
+        )
 
         # Cross-component transitions
-        transitions.extend([
-            UnifiedTransition(
-                from_state="SendButton_Sending",
-                to_state="SendHandler_Starting",
-                trigger="Send handler activated",
-                description="Button triggers send handler",
-                component=Component.SEND_BUTTON
-            ),
-            UnifiedTransition(
-                from_state="SendHandler_Streaming",
-                to_state="Streaming_Content",
-                trigger="Streaming started",
-                description="Handler activates streaming",
-                component=Component.SEND_HANDLER
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="ToolLoop_HasToolCalls",
-                trigger="Tool calls detected",
-                description="Streaming triggers tool loop",
-                component=Component.STREAMING
-            ),
-            UnifiedTransition(
-                from_state="Streaming_Content",
-                to_state="WebSearch_ApprovalRequired",
-                trigger="Web search requested",
-                description="Streaming requests web search",
-                component=Component.STREAMING
-            ),
-            # Connect streaming approval to web search component
-            UnifiedTransition(
-                from_state="Streaming_ApprovalRequired",
-                to_state="WebSearch_ApprovalRequired",
-                trigger="Approval dialog shown",
-                description="Streaming hands off to web search approval",
-                component=Component.STREAMING
-            ),
-            # Connect web search back to streaming
-            UnifiedTransition(
-                from_state="WebSearch_Complete",
-                to_state="Streaming_Content",
-                trigger="Web search finished",
-                description="Web search returns to streaming",
-                component=Component.WEB_SEARCH
-            ),
-            # Connect tool loop back to streaming
-            UnifiedTransition(
-                from_state="ToolLoop_Done",
-                to_state="Streaming_Content",
-                trigger="Tools completed",
-                description="Tool loop returns to streaming",
-                component=Component.TOOL_LOOP
-            ),
-        ])
+        transitions.extend(
+            [
+                UnifiedTransition(from_state="SendButton_Sending", to_state="SendHandler_Starting", trigger="Send handler activated", description="Button triggers send handler", component=Component.SEND_BUTTON),
+                UnifiedTransition(from_state="SendHandler_Streaming", to_state="Streaming_Content", trigger="Streaming started", description="Handler activates streaming", component=Component.SEND_HANDLER),
+                UnifiedTransition(from_state="Streaming_Content", to_state="ToolLoop_HasToolCalls", trigger="Tool calls detected", description="Streaming triggers tool loop", component=Component.STREAMING),
+                UnifiedTransition(from_state="Streaming_Content", to_state="WebSearch_ApprovalRequired", trigger="Web search requested", description="Streaming requests web search", component=Component.STREAMING),
+                # Connect streaming approval to web search component
+                UnifiedTransition(from_state="Streaming_ApprovalRequired", to_state="WebSearch_ApprovalRequired", trigger="Approval dialog shown", description="Streaming hands off to web search approval", component=Component.STREAMING),
+                # Connect web search back to streaming
+                UnifiedTransition(from_state="WebSearch_Complete", to_state="Streaming_Content", trigger="Web search finished", description="Web search returns to streaming", component=Component.WEB_SEARCH),
+                # Connect tool loop back to streaming
+                UnifiedTransition(from_state="ToolLoop_Done", to_state="Streaming_Content", trigger="Tools completed", description="Tool loop returns to streaming", component=Component.TOOL_LOOP),
+            ]
+        )
 
         return transitions
 
@@ -628,13 +196,7 @@ class FullSuperUnifiedStateMachine:
         """Convert state machine to Mermaid.js diagram"""
 
         # Component colors
-        component_colors = {
-            Component.SEND_BUTTON: "#ff6b6b",
-            Component.SEND_HANDLER: "#4a90e2",
-            Component.TOOL_LOOP: "#50c878",
-            Component.WEB_SEARCH: "#f06292",
-            Component.STREAMING: "#9575cd"
-        }
+        component_colors = {Component.SEND_BUTTON: "#ff6b6b", Component.SEND_HANDLER: "#4a90e2", Component.TOOL_LOOP: "#50c878", Component.WEB_SEARCH: "#f06292", Component.STREAMING: "#9575cd"}
 
         # Build Mermaid diagram (without triple backticks for mmdc)
         lines = []

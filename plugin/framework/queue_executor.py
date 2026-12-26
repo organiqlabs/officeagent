@@ -48,15 +48,7 @@ from typing import Any, Callable, ClassVar, cast
 
 from plugin.framework import async_drain_guard, thread_guard
 from plugin.framework.dev_build import is_dev_build
-from plugin.framework.send_cancellation import (
-    SendCancelled,
-    SendCancellation,
-    SCOPE_UNSET,
-    ScopeUnset,
-    get_current_send_cancellation,
-    is_agent_active,
-    is_cancelled,
-)
+from plugin.framework.send_cancellation import SendCancelled, SendCancellation, SCOPE_UNSET, ScopeUnset, get_current_send_cancellation, is_agent_active, is_cancelled
 
 log = logging.getLogger("writeragent.framework.queue_executor")
 
@@ -107,11 +99,7 @@ _PENDING_POST_WAIT_SEC = 30.0
 _UNTIMED_WAIT_SLICE_SEC = 5.0
 
 
-def install_from_environ(
-    *,
-    designated: threading.Thread | None = None,
-    poke: Callable[[MainThread], None] | None = None,
-) -> None:
+def install_from_environ(*, designated: threading.Thread | None = None, poke: Callable[[MainThread], None] | None = None) -> None:
     """Set process-wide policy from environment variables (eval harness or testing)."""
     if os.environ.get("WRITERAGENT_EVAL_HARNESS") == "1":
         policy = Policy.eval_harness
@@ -132,15 +120,7 @@ def marshal_thread_tag(executor: MainThread | None = None) -> str:
     py_main = cur is threading.main_thread()
     ex = executor or main
     qdepth = ex.pending_work_count()
-    return "thread=%r ident=%s py_main=%s logical_main=%s bg_task=%r agent_active=%s queue_depth=%s" % (
-        cur.name,
-        cur.ident,
-        py_main,
-        ex.is_current(),
-        thread_guard.get_background_task_name(),
-        is_agent_active(),
-        qdepth,
-    )
+    return "thread=%r ident=%s py_main=%s logical_main=%s bg_task=%r agent_active=%s queue_depth=%s" % (cur.name, cur.ident, py_main, ex.is_current(), thread_guard.get_background_task_name(), is_agent_active(), qdepth)
 
 
 def _log_marshal(level: int, msg: str, *args: Any, executor: MainThread | None = None) -> None:
@@ -197,13 +177,7 @@ class MainThread:
         return MainThread._policy
 
     @classmethod
-    def install(
-        cls,
-        policy: Policy,
-        *,
-        designated: threading.Thread | None = None,
-        poke: Callable[[MainThread], None] | None = None,
-    ) -> None:
+    def install(cls, policy: Policy, *, designated: threading.Thread | None = None, poke: Callable[[MainThread], None] | None = None) -> None:
         cls._policy = policy
         cls.designated = designated
         cls.poke = poke
@@ -235,20 +209,9 @@ class MainThread:
         return isinstance(threading.current_thread(), threading._DummyThread)
 
     def _is_marshal_thread(self) -> bool:
-        return (
-            self.policy is not Policy.test_marshal
-            and not thread_guard.get_background_task_name()
-            and MainThread.on_python_main_thread()
-        )
+        return self.policy is not Policy.test_marshal and not thread_guard.get_background_task_name() and MainThread.on_python_main_thread()
 
-    def run(
-        self,
-        fn: Any,
-        *args: Any,
-        timeout: float = 30.0,
-        bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET,
-        **kwargs: Any,
-    ) -> Any:
+    def run(self, fn: Any, *args: Any, timeout: float = 30.0, bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET, **kwargs: Any) -> Any:
         """Call fn now if is_current() (including untagged Dummy-N), else marshal via call().
 
         is_current() is true for the Python main thread, designated test pump,
@@ -265,13 +228,7 @@ class MainThread:
             call_kwargs["bound_scope"] = bound_scope
         return self.call(fn, *args, **call_kwargs)
 
-    def post_or_run(
-        self,
-        fn: Any,
-        *args: Any,
-        bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET,
-        **kwargs: Any,
-    ) -> Any:
+    def post_or_run(self, fn: Any, *args: Any, bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET, **kwargs: Any) -> Any:
         """Run fn immediately if on main thread without a background task tag, else post.
 
         Matches the sidebar UI update idiom: paint inline on the VCL main thread,
@@ -384,12 +341,7 @@ class MainThread:
                 put_back = len(pending) - enqueued
                 flush_exc = exc
         if flush_exc is not None:
-            log.error(
-                "MainThread: flush failed after %d pending post(s); %d put back",
-                enqueued,
-                put_back,
-                exc_info=flush_exc,
-            )
+            log.error("MainThread: flush failed after %d pending post(s); %d put back", enqueued, put_back, exc_info=flush_exc)
         if enqueued:
             self._poke_main_thread()
 
@@ -654,12 +606,7 @@ class MainThread:
                         raise RuntimeError("outcome unknown: interpreter shutting down while waiting for main-thread fn=%s" % _fn_label(item.fn))
                     if waited >= next_log:
                         next_log += 60.0
-                        log.warning(
-                            "MainThread: waiting unbound for in-flight fn=%s %s (%.0fs)",
-                            _fn_label(item.fn),
-                            marshal_thread_tag(self),
-                            waited,
-                        )
+                        log.warning("MainThread: waiting unbound for in-flight fn=%s %s (%.0fs)", _fn_label(item.fn), marshal_thread_tag(self), waited)
             elif not finished:
                 raise TimeoutError("Main-thread execution of %s timed out after %ss" % (_fn_label(item.fn), timeout))
 
@@ -668,15 +615,7 @@ class MainThread:
 
         return item.result
 
-    def call(
-        self,
-        fn: Callable[..., Any],
-        /,
-        *args: Any,
-        timeout: float = 30.0,
-        bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET,
-        **kwargs: Any,
-    ) -> Any:
+    def call(self, fn: Callable[..., Any], /, *args: Any, timeout: float = 30.0, bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET, **kwargs: Any) -> Any:
         """Execute function on main thread (blocking).
 
         If already on the marshal thread, calls directly (avoids deadlock).
@@ -706,15 +645,7 @@ class MainThread:
         item = self._enqueue_work(fn, args, kwargs, blocking=True, bound_scope=bound_scope)
         return self._wait_for_result(item, timeout)
 
-    def post(
-        self,
-        fn: Callable[..., Any],
-        /,
-        *args: Any,
-        bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET,
-        force_queue: bool = False,
-        **kwargs: Any,
-    ) -> None:
+    def post(self, fn: Callable[..., Any], /, *args: Any, bound_scope: SendCancellation | None | ScopeUnset = SCOPE_UNSET, force_queue: bool = False, **kwargs: Any) -> None:
         """Post function to main thread without waiting for its result.
 
         Unlike call, this does not return a result. Used for UI updates

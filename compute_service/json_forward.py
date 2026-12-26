@@ -48,6 +48,7 @@ _JSON_WS = frozenset({0x09, 0x0A, 0x0D, 0x20})
 # read as a lone surrogate. Only the lone match is 6 characters long.
 _JSON_SURROGATE_RE = re.compile(r"\\\\|\\ud[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2}|\\ud[89a-f][0-9a-f]{2}")
 
+
 class ExecuteRequestError(ValueError):
     """Raised when an execute request or response does not match the one schema."""
 
@@ -443,15 +444,7 @@ def parse_multipart_execute(body: bytes, content_type: str) -> ExecuteRequestPar
     """
     named = _scan_multipart_body(body, content_type, _PART_NAMES)
     meta = _parse_meta_object(named["meta"], _FORBIDDEN_META_KEYS)
-    return ExecuteRequestParts(
-        req_id=meta.get("id"),
-        code=named.get("code"),
-        timeout_ms=meta.get("timeout_ms"),
-        init_script=named.get("init_script"),
-        data_json=named.get("data"),
-        has_session_id="session_id" in meta,
-        calc_settings=meta.get("calc_settings"),
-    )
+    return ExecuteRequestParts(req_id=meta.get("id"), code=named.get("code"), timeout_ms=meta.get("timeout_ms"), init_script=named.get("init_script"), data_json=named.get("data"), has_session_id="session_id" in meta, calc_settings=meta.get("calc_settings"))
 
 
 def _validate_boundary(boundary: str) -> None:
@@ -756,14 +749,7 @@ def parse_multipart_vision(body: bytes, content_type: str) -> VisionRequestParts
     """Boundary-scan vision multipart body and json.loads meta only."""
     named = _scan_multipart_body(body, content_type, _VISION_PART_NAMES)
     meta = _parse_meta_object(named["meta"], _VISION_FORBIDDEN_META_KEYS)
-    return VisionRequestParts(
-        req_id=meta.get("id"),
-        helper=meta.get("helper"),
-        timeout_ms=meta.get("timeout_ms"),
-        params=meta.get("params"),
-        file_path=meta.get("file_path"),
-        image=named.get("image"),
-    )
+    return VisionRequestParts(req_id=meta.get("id"), helper=meta.get("helper"), timeout_ms=meta.get("timeout_ms"), params=meta.get("params"), file_path=meta.get("file_path"), image=named.get("image"))
 
 
 def parse_execute_request(body: bytes, content_type: str | None) -> ExecuteRequestParts:
@@ -930,15 +916,7 @@ def parse_cells_sync(body: bytes, content_type: str | None) -> CellsSyncRequest:
     if not isinstance(reset, bool):
         raise ExecuteRequestError("reset must be a boolean", code=ec.BAD_REQUEST_BODY)
 
-    return CellsSyncRequest(
-        req_id=req_id,
-        partial=partial,
-        cells=cells,
-        ops=tuple(ops),
-        init_script=raw_init,
-        run=run,
-        reset=reset,
-    )
+    return CellsSyncRequest(req_id=req_id, partial=partial, cells=cells, ops=tuple(ops), init_script=raw_init, run=run, reset=reset)
 
 
 def parse_cells_results(body: bytes, content_type: str | None) -> CellsResultsRequest:

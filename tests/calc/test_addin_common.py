@@ -9,24 +9,10 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 import pytest
 
-from plugin.calc.addin_common import (
-    ADDIN_SERVICE,
-    CalcAddInBase,
-    CalcFunctionSpec,
-)
+from plugin.calc.addin_common import ADDIN_SERVICE, CalcAddInBase, CalcFunctionSpec
 
-_PY_SPEC = CalcFunctionSpec(
-    display_name="PY",
-    programmatic_name="py",
-    description="Executes Python code in the configured venv and returns the result.",
-    arg_descriptions=("code desc", "data desc"),
-)
-_PYTHON_SPEC = CalcFunctionSpec(
-    display_name="PYTHON",
-    programmatic_name="python",
-    description="Executes Python code in the configured venv and returns the result.",
-    arg_descriptions=("code desc", "data desc"),
-)
+_PY_SPEC = CalcFunctionSpec(display_name="PY", programmatic_name="py", description="Executes Python code in the configured venv and returns the result.", arg_descriptions=("code desc", "data desc"))
+_PYTHON_SPEC = CalcFunctionSpec(display_name="PYTHON", programmatic_name="python", description="Executes Python code in the configured venv and returns the result.", arg_descriptions=("code desc", "data desc"))
 
 
 class _DualPythonAddIn(CalcAddInBase):
@@ -66,13 +52,7 @@ def test_accessors_unknown_name():
     assert addin.getDisplayCategoryName("unknown") == ""
 
 
-@pytest.mark.parametrize("index,expected_desc", [
-    (-1, ""),
-    (0, "code desc"),
-    (1, "data desc"),
-    (2, ""),
-    (10, ""),
-])
+@pytest.mark.parametrize("index,expected_desc", [(-1, ""), (0, "code desc"), (1, "data desc"), (2, ""), (10, "")])
 def test_argument_bounds(index: int, expected_desc: str):
     addin = _DualPythonAddIn(MagicMock(), (_PY_SPEC, _PYTHON_SPEC))
     assert addin.getArgumentDescription("python", index) == expected_desc

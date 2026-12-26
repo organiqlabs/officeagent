@@ -79,27 +79,9 @@ class MisakiLangSpec:
 _ESPEAK_LANGS = ("es", "fr-fr", "it", "hi", "pt-br")
 
 _LANG_SPECS: dict[str, MisakiLangSpec] = {
-    "ja": MisakiLangSpec(
-        module="misaki.ja",
-        attr="JAG2P",
-        packages=("misaki[ja]",),
-        probe_text="\u3042",
-        needs_unidic=True,
-    ),
-    "zh": MisakiLangSpec(
-        module="misaki.zh",
-        attr="ZHG2P",
-        packages=("misaki[zh]",),
-        probe_text="\u4f60",
-    ),
-    **{
-        lang: MisakiLangSpec(
-            module="misaki.espeak",
-            attr="EspeakG2P",
-            language=lang,
-        )
-        for lang in _ESPEAK_LANGS
-    },
+    "ja": MisakiLangSpec(module="misaki.ja", attr="JAG2P", packages=("misaki[ja]",), probe_text="\u3042", needs_unidic=True),
+    "zh": MisakiLangSpec(module="misaki.zh", attr="ZHG2P", packages=("misaki[zh]",), probe_text="\u4f60"),
+    **{lang: MisakiLangSpec(module="misaki.espeak", attr="EspeakG2P", language=lang) for lang in _ESPEAK_LANGS},
 }
 
 _g2p_cache: dict[str, Any] = {}
@@ -131,17 +113,7 @@ def clear_kokoro_misaki_probe_cache() -> None:
 
 
 # Single source of truth for Kokoro voice prefixes and their G2P language codes
-KOKORO_VOICE_PREFIX_TO_LANG: dict[str, str] = {
-    "a": "en-us",
-    "b": "en-gb",
-    "e": "es",
-    "f": "fr-fr",
-    "h": "hi",
-    "i": "it",
-    "j": "ja",
-    "p": "pt-br",
-    "z": "zh",
-}
+KOKORO_VOICE_PREFIX_TO_LANG: dict[str, str] = {"a": "en-us", "b": "en-gb", "e": "es", "f": "fr-fr", "h": "hi", "i": "it", "j": "ja", "p": "pt-br", "z": "zh"}
 
 
 def _kokoro_lang_for_voice(voice: str) -> str:
@@ -213,24 +185,13 @@ def kokoro_misaki_probe_code(lang: str) -> str:
     if spec is None:
         return ""
     kwargs_str = f"language={spec.language!r}" if spec.language else ""
-    return (
-        f"from {spec.module} import {spec.attr}\n"
-        f"phonemes, _tokens = {spec.attr}({kwargs_str})({spec.probe_text!r})\n"
-        "raise SystemExit(0 if isinstance(phonemes, str) and phonemes.strip() else 1)\n"
-    )
+    return f"from {spec.module} import {spec.attr}\nphonemes, _tokens = {spec.attr}({kwargs_str})({spec.probe_text!r})\nraise SystemExit(0 if isinstance(phonemes, str) and phonemes.strip() else 1)\n"
 
 
 RunCmd = Callable[[list[str], float], subprocess.CompletedProcess[str] | None]
 
 
-def _run_checked(
-    cmd: list[str],
-    timeout: float,
-    *,
-    what: str,
-    level: int,
-    run_cmd: RunCmd,
-) -> bool:
+def _run_checked(cmd: list[str], timeout: float, *, what: str, level: int, run_cmd: RunCmd) -> bool:
     completed = run_cmd(cmd, timeout)
     if completed is None or completed.returncode != 0:
         detail = "" if completed is None else (completed.stderr or completed.stdout or "").strip()
@@ -242,48 +203,21 @@ def _run_checked(
     return True
 
 
-def _venv_probe_ok(
-    py_exe: str,
-    lang: str,
-    run_cmd: RunCmd,
-) -> bool:
-    return _run_checked(
-        [py_exe, "-c", kokoro_misaki_probe_code(lang)],
-        _PROBE_TIMEOUT_SEC,
-        what=f"Kokoro phonemizer probe ({lang}) failed",
-        level=logging.INFO,
-        run_cmd=run_cmd,
-    )
+def _venv_probe_ok(py_exe: str, lang: str, run_cmd: RunCmd) -> bool:
+    return _run_checked([py_exe, "-c", kokoro_misaki_probe_code(lang)], _PROBE_TIMEOUT_SEC, what=f"Kokoro phonemizer probe ({lang}) failed", level=logging.INFO, run_cmd=run_cmd)
 
 
-def _pip_install(
-    py_exe: str,
-    packages: tuple[str, ...],
-    run_cmd: RunCmd,
-) -> bool:
+def _pip_install(py_exe: str, packages: tuple[str, ...], run_cmd: RunCmd) -> bool:
     uv = shutil.which("uv")
     if uv:
         cmd = [uv, "pip", "install", "--python", py_exe, *packages]
     else:
         cmd = [py_exe, "-m", "pip", "install", *packages]
     log.info("Installing Kokoro phonemizer: %s", " ".join(cmd))
-    return _run_checked(
-        cmd,
-        _PIP_TIMEOUT_SEC,
-        what="Kokoro phonemizer install failed",
-        level=logging.WARNING,
-        run_cmd=run_cmd,
-    )
+    return _run_checked(cmd, _PIP_TIMEOUT_SEC, what="Kokoro phonemizer install failed", level=logging.WARNING, run_cmd=run_cmd)
 
 
-def ensure_kokoro_misaki(
-    py_exe: str,
-    lang: str,
-    on_status: Callable[[str], None] | None = None,
-    cancel: SendCancellation | None = None,
-    *,
-    run_cmd: RunCmd,
-) -> bool | None:
+def ensure_kokoro_misaki(py_exe: str, lang: str, on_status: Callable[[str], None] | None = None, cancel: SendCancellation | None = None, *, run_cmd: RunCmd) -> bool | None:
     """Install the Misaki extra for ``lang`` when the venv cannot import it.
 
     Returns True when the G2P probe passes (including English, which needs
@@ -313,23 +247,12 @@ def ensure_kokoro_misaki(
                 # fugashi's default dictionary is not in the wheel. Without this download,
                 # JAG2P() raises and Japanese falls back to espeak ("chinese letter").
                 notify_tts_status(_("Downloading Japanese phonemizer dictionary…"), on_status, progress=True)
-                ok = _run_checked(
-                    [py_exe, "-m", "unidic", "download"],
-                    _UNIDIC_TIMEOUT_SEC,
-                    what="Japanese phonemizer dictionary download failed",
-                    level=logging.WARNING,
-                    run_cmd=run_cmd,
-                ) and _venv_probe_ok(py_exe, lang, run_cmd=run_cmd)
+                ok = _run_checked([py_exe, "-m", "unidic", "download"], _UNIDIC_TIMEOUT_SEC, what="Japanese phonemizer dictionary download failed", level=logging.WARNING, run_cmd=run_cmd) and _venv_probe_ok(py_exe, lang, run_cmd=run_cmd)
     if ok:
         with _probe_ok_lock:
             _probe_ok_keys.add((py_exe, lang))
         return True
     if is_cancelled(cancel):
         return None
-    notify_tts_status(
-        _("Couldn't install the Kokoro phonemizer; this language may be misread. Install with: {0}").format(
-            kokoro_misaki_install_hint(lang)
-        ),
-        on_status,
-    )
+    notify_tts_status(_("Couldn't install the Kokoro phonemizer; this language may be misread. Install with: {0}").format(kokoro_misaki_install_hint(lang)), on_status)
     return False

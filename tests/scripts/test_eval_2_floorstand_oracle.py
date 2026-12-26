@@ -25,33 +25,9 @@ from eval_2_headed import (  # noqa: E402
 )
 from eval_2_headed import main as headed_main  # noqa: E402
 
-_GOLD_EMAIL = (
-    _REPO
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "writer-calc-peer-write"
-    / "gold"
-    / "Final Email Deliverable.docx"
-)
-_GOLD_BUDGET = (
-    _REPO
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "writer-calc-peer-write"
-    / "gold"
-    / "Deliverable Holiday Floorstand Budget.xlsx"
-)
-_ORIG_XLSX = (
-    _REPO
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "writer-calc-peer-write"
-    / "fixtures"
-    / "Holiday Floorstand Store List Original.xlsx"
-)
+_GOLD_EMAIL = _REPO / "docs" / "eval" / "eval-2" / "writer-calc-peer-write" / "gold" / "Final Email Deliverable.docx"
+_GOLD_BUDGET = _REPO / "docs" / "eval" / "eval-2" / "writer-calc-peer-write" / "gold" / "Deliverable Holiday Floorstand Budget.xlsx"
+_ORIG_XLSX = _REPO / "docs" / "eval" / "eval-2" / "writer-calc-peer-write" / "fixtures" / "Holiday Floorstand Store List Original.xlsx"
 
 _PASSING = """
 Draft email — holiday floorstand display budget
@@ -80,10 +56,7 @@ def test_gold_pair_passes() -> None:
 
 def test_passing_pair_odt_and_docx(tmp_path: Path) -> None:
     text = _padded()
-    for memo in (
-        write_odt(tmp_path / "ok.odt", text),
-        write_docx(tmp_path / "ok.docx", text),
-    ):
+    for memo in (write_odt(tmp_path / "ok.odt", text), write_docx(tmp_path / "ok.docx", text)):
         result = score_artifacts(memo, _GOLD_BUDGET)
         assert result.passed, (memo.name, result.failures)
 
@@ -111,13 +84,7 @@ def test_research_only_store_list_fails() -> None:
 
 def test_missing_floorstand_fails() -> None:
     text = _padded().replace("floorstand", "display").replace("floor-stand", "display")
-    result = score_pair(
-        text,
-        "original cost per unit vs revised program cost shelf strip stores",
-        para_count=8,
-        nonempty_cells=12,
-        sheet_count=2,
-    )
+    result = score_pair(text, "original cost per unit vs revised program cost shelf strip stores", para_count=8, nonempty_cells=12, sheet_count=2)
     assert not result.passed
     assert any("floorstand" in item for item in result.failures)
 
@@ -130,13 +97,7 @@ def test_normalize_hyphen_like_folds_identity_dashes() -> None:
 
 def test_unicode_hyphen_floorstand_matches() -> None:
     text = _padded().replace("floorstand", "floor\u2011stand")
-    result = score_pair(
-        text,
-        "original vs revised cost per unit floor\u2011stand shelf\u2010strip stores",
-        para_count=8,
-        nonempty_cells=12,
-        sheet_count=2,
-    )
+    result = score_pair(text, "original vs revised cost per unit floor\u2011stand shelf\u2010strip stores", para_count=8, nonempty_cells=12, sheet_count=2)
     assert result.passed, result.failures
 
 
@@ -144,25 +105,13 @@ def test_gold_microcopy_not_required() -> None:
     text = _padded()
     assert "24,670.80" not in text
     assert "1,320" not in text
-    result = score_pair(
-        text,
-        "Cost Comparison original vs revised program cost shelf strip stores floorstand",
-        para_count=8,
-        nonempty_cells=12,
-        sheet_count=2,
-    )
+    result = score_pair(text, "Cost Comparison original vs revised program cost shelf strip stores floorstand", para_count=8, nonempty_cells=12, sheet_count=2)
     assert result.passed, result.failures
 
 
 def test_husk_body_fails() -> None:
     text = _padded() + "\nError: tool failed\n"
-    result = score_pair(
-        text,
-        "original vs revised cost per unit",
-        para_count=8,
-        nonempty_cells=12,
-        sheet_count=2,
-    )
+    result = score_pair(text, "original vs revised cost per unit", para_count=8, nonempty_cells=12, sheet_count=2)
     assert not result.passed
     assert any("husk" in item for item in result.failures)
 

@@ -52,10 +52,7 @@ else:
 log = logging.getLogger("writeragent.notebook")
 
 IMPL_NAME = "org.extension.writeragent.JupyterNotebookImportFilter"
-_SUPPORTED_SERVICE_NAMES = (
-    "com.sun.star.document.ImportFilter",
-    "com.sun.star.document.ExtendedTypeDetection",
-)
+_SUPPORTED_SERVICE_NAMES = ("com.sun.star.document.ImportFilter", "com.sun.star.document.ExtendedTypeDetection")
 
 
 def _url_from_descriptor(descriptor: Any) -> str:

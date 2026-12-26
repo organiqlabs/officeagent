@@ -7,7 +7,6 @@
 # (at your option) any later version.
 """Native UNO tests for RichTextControl sidebar HTML clipboard spike (Phase 0 + 2)."""
 
-
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import dispose_uno_dialog, set_uno_dialog_visible
 
@@ -102,10 +101,7 @@ def test_rich_text_control_cell_link_duplicate_labels_and_sheet_refs(ctx):
 
     dlg, control = _create_test_dialog_with_rich_control(ctx)
     try:
-        html = (
-            '<p>Check <a href="cell://A1">See</a> and then <a href="cell://C3">See</a>. '
-            'Also <a href="cell://Sheet1.A1">Sheet1.A1</a>.</p>'
-        )
+        html = '<p>Check <a href="cell://A1">See</a> and then <a href="cell://C3">See</a>. Also <a href="cell://Sheet1.A1">Sheet1.A1</a>.</p>'
         append_formatted_row(ctx, control, html, role="assistant", style_window=dlg, auto_scroll=False)
         spans = cell_link_registry._spans.get(id(control), [])
         addresses = [addr for _s, _e, addr in spans]
@@ -125,11 +121,7 @@ def test_rich_text_control_role_color_during_paint(ctx):
 
     dlg, control = _create_test_dialog_with_rich_control(ctx)
     try:
-        items = [
-            ("user", "<p>hello</p>"),
-            ("assistant", "<p>hi</p>"),
-            ("user", "<p>Assistant: hello</p>"),
-        ]
+        items = [("user", "<p>hello</p>"), ("assistant", "<p>hi</p>"), ("user", "<p>Assistant: hello</p>")]
         ok = paint_message_items(ctx, control, items, style_window=dlg)
         assert ok is True
         model = control.getModel()
@@ -179,12 +171,7 @@ def test_table_layout_does_not_leak_into_later_rows(ctx):
 
     dlg, control = _create_test_dialog_with_rich_control(ctx)
     try:
-        html = (
-            "<p>intro</p>"
-            "<table><tr><th>Name</th><th>Val</th></tr>"
-            "<tr><td>a</td><td><p>l1</p><p>l2</p></td></tr></table>"
-            "<p>after</p>"
-        )
+        html = "<p>intro</p><table><tr><th>Name</th><th>Val</th></tr><tr><td>a</td><td><p>l1</p><p>l2</p></td></tr></table><p>after</p>"
         ok = append_formatted_row(ctx, control, html, role="assistant", style_window=dlg, auto_scroll=False)
         assert ok is True
         ok = append_formatted_row(ctx, control, "follow-up question", role="user", style_window=dlg, auto_scroll=False)
@@ -212,12 +199,7 @@ def test_table_layout_does_not_leak_into_later_rows(ctx):
                 cursor.goRight(offset, False)
             if line:
                 cursor.goRight(len(line), True)
-            para_props.append((
-                line,
-                int(cursor.ParaTopMargin),
-                int(cursor.ParaBottomMargin),
-                tuple(cursor.ParaTabStops or ()),
-            ))
+            para_props.append((line, int(cursor.ParaTopMargin), int(cursor.ParaBottomMargin), tuple(cursor.ParaTabStops or ())))
             offset += len(line) + 1
 
         _hdr_text, hdr_top, _hdr_bot, hdr_stops = para_props[header_idx]
@@ -228,7 +210,7 @@ def test_table_layout_does_not_leak_into_later_rows(ctx):
         assert len(last_stops) > 0, "last table row should have tab stops"
         assert last_bot == _TABLE_V_PAD_MM100, "last row bottom pad mismatch: %s" % last_bot
 
-        for line, top, bottom, stops in para_props[last_row_idx + 1:]:
+        for line, top, bottom, stops in para_props[last_row_idx + 1 :]:
             assert top == 0, "table top margin leaked into %r: %s" % (line, top)
             assert bottom == 0, "table bottom margin leaked into %r: %s" % (line, bottom)
             assert stops == (), "table tab stops leaked into %r: %r" % (line, stops)

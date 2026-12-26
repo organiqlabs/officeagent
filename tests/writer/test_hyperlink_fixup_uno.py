@@ -11,6 +11,7 @@ Bookmark targets are a different kind of TOC link and must survive a title repla
 The HTML path deletes the matched range, so the URL has to be written back onto
 the new text rather than merely preserved.
 """
+
 import uno  # noqa: F401
 
 from plugin.framework.uno_context import enum_has_more
@@ -82,8 +83,7 @@ def _paragraph_rows(doc):
     while enum_has_more(enum):
         para = enum.nextElement()
         try:
-            if hasattr(para, "supportsService") and not para.supportsService(
-                    "com.sun.star.text.Paragraph"):
+            if hasattr(para, "supportsService") and not para.supportsService("com.sun.star.text.Paragraph"):
                 continue
             portions = para.createEnumeration()
         except Exception:
@@ -107,20 +107,12 @@ def _paragraph_rows(doc):
 
 def _portion_urls(doc):
     """(text, HyperLinkURL) for every portion that has either."""
-    return [
-        (chunk, url)
-        for rows in _paragraph_rows(doc)
-        for chunk, url, _name, _target in rows
-        if chunk or url
-    ]
+    return [(chunk, url) for rows in _paragraph_rows(doc) for chunk, url, _name, _target in rows if chunk or url]
 
 
 def _body_paragraphs(doc):
     """Paragraphs that contain visible text. A cleared Writer doc still has an empty one."""
-    return [
-        rows for rows in _paragraph_rows(doc)
-        if any(chunk for chunk, _url, _name, _target in rows)
-    ]
+    return [rows for rows in _paragraph_rows(doc) if any(chunk for chunk, _url, _name, _target in rows)]
 
 
 def _apply(doc, ctx, **kwargs):
@@ -172,8 +164,7 @@ def _portion_looks(doc):
     while enum_has_more(enum):
         para = enum.nextElement()
         try:
-            if hasattr(para, "supportsService") and not para.supportsService(
-                    "com.sun.star.text.Paragraph"):
+            if hasattr(para, "supportsService") and not para.supportsService("com.sun.star.text.Paragraph"):
                 continue
             portions = para.createEnumeration()
         except Exception:
@@ -299,9 +290,7 @@ def test_dry_run_reports_outline_url_without_editing_uno(ctx, doc):
 def test_hyperlink_url_override_uno(ctx, doc):
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "Old title", _OUTLINE)
-    res = _apply(
-        doc, ctx, old_content="Old title", content="New title",
-        hyperlink_url="#9.Custom|outline")
+    res = _apply(doc, ctx, old_content="Old title", content="New title", hyperlink_url="#9.Custom|outline")
     assert res.get("status") == "ok", res
     assert res["hyperlinks"][0]["hyperlink_url_after"] == "#9.Custom|outline", res
     rows = _portion_urls(doc)
@@ -354,8 +343,7 @@ def test_longer_title_rewrites_the_whole_toc_span_uno(ctx, doc):
     HyperLinkName and HyperLinkTarget follow only because they contain the matched title.
     """
     text, cursor = _clear(doc)
-    _append_linked(
-        text, cursor, "2.3.4. Old title\t42", _OUTLINE, name="Old title", target="Old title")
+    _append_linked(text, cursor, "2.3.4. Old title\t42", _OUTLINE, name="Old title", target="Old title")
     res = _apply(doc, ctx, old_content="Old title", content=_LONG)
     assert res.get("status") == "ok", res
     assert res["hyperlinks"][0]["hyperlink_url_after"] == _OUTLINE_LONG, res
@@ -399,10 +387,7 @@ def test_all_matches_updates_each_outline_url_uno(ctx, doc):
     assert res.get("replaced_count") == 2, res
     after = {report.get("hyperlink_url_after") for report in res.get("hyperlinks") or []}
     assert after == {"#1." + _LONG + "|outline", "#2." + _LONG + "|outline"}, res
-    titled = [
-        rows for rows in _body_paragraphs(doc)
-        if _LONG in "".join(chunk for chunk, _url, _name, _target in rows)
-    ]
+    titled = [rows for rows in _body_paragraphs(doc) if _LONG in "".join(chunk for chunk, _url, _name, _target in rows)]
     assert len(titled) == 2, _body_paragraphs(doc)
     assert set(_urls_over(titled[0], _LONG)) == {"#1." + _LONG + "|outline"}, titled
     assert set(_urls_over(titled[1], _LONG)) == {"#2." + _LONG + "|outline"}, titled
@@ -471,15 +456,10 @@ def test_hyperlink_url_with_all_matches_is_rejected_uno(ctx, doc):
     _append_linked(text, cursor, "Old title", "#1.Old title|outline")
     text.insertControlCharacter(cursor, 0, False)  # PARAGRAPH_BREAK
     _append_linked(text, cursor, "Old title", "#2.Old title|outline")
-    res = _apply(
-        doc, ctx, old_content="Old title", content=_LONG, all_matches=True,
-        hyperlink_url="#9.Custom|outline")
+    res = _apply(doc, ctx, old_content="Old title", content=_LONG, all_matches=True, hyperlink_url="#9.Custom|outline")
     assert res.get("status") == "error", res
     assert res.get("code") == "INVALID_PARAM", res
-    titled = [
-        rows for rows in _body_paragraphs(doc)
-        if "Old title" in "".join(chunk for chunk, _url, _name, _target in rows)
-    ]
+    titled = [rows for rows in _body_paragraphs(doc) if "Old title" in "".join(chunk for chunk, _url, _name, _target in rows)]
     assert len(titled) == 2, _body_paragraphs(doc)
     assert set(_urls_over(titled[0], "Old title")) == {"#1.Old title|outline"}, titled
     assert set(_urls_over(titled[1], "Old title")) == {"#2.Old title|outline"}, titled
@@ -492,9 +472,7 @@ def test_hyperlink_url_on_a_bookmark_span_is_rejected_uno(ctx, doc):
     """The override must not split number / title / page into two targets."""
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "2.3.4. Old title\t42", _BOOKMARK)
-    res = _apply(
-        doc, ctx, old_content="Old title", content="New title",
-        hyperlink_url="#9.Custom|outline")
+    res = _apply(doc, ctx, old_content="Old title", content="New title", hyperlink_url="#9.Custom|outline")
     assert res.get("status") == "error", res
     assert res.get("code") == "INVALID_PARAM", res
     rows = _portion_urls(doc)
@@ -511,9 +489,7 @@ def test_hyperlink_url_on_a_bookmark_span_is_rejected_uno(ctx, doc):
 def test_hyperlink_url_on_plain_text_is_rejected_uno(ctx, doc):
     text, cursor = _clear(doc)
     text.insertString(cursor, "Old title", False)
-    res = _apply(
-        doc, ctx, old_content="Old title", content="New title",
-        hyperlink_url="#9.Custom|outline")
+    res = _apply(doc, ctx, old_content="Old title", content="New title", hyperlink_url="#9.Custom|outline")
     assert res.get("status") == "error", res
     assert res.get("code") == "INVALID_PARAM", res
     rows = _portion_urls(doc)
@@ -543,15 +519,12 @@ def test_deleting_the_whole_outline_link_succeeds_uno(ctx, doc):
 def test_dry_run_before_does_not_preview_an_outline_rewrite_uno(ctx, doc):
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "Old title", _OUTLINE)
-    res = _apply(
-        doc, ctx, old_content="Old title", content="Hi", dry_run=True, position="before")
+    res = _apply(doc, ctx, old_content="Old title", content="Hi", dry_run=True, position="before")
     assert res.get("status") == "ok", res
     assert "hyperlinks" not in res["replaceable"][0], res
     rows = _portion_urls(doc)
     assert any(chunk == "Old title" and url == _OUTLINE for chunk, url in rows), rows
-    rejected = _apply(
-        doc, ctx, old_content="Old title", content="Hi", dry_run=True, position="before",
-        hyperlink_url="#9.Custom|outline")
+    rejected = _apply(doc, ctx, old_content="Old title", content="Hi", dry_run=True, position="before", hyperlink_url="#9.Custom|outline")
     assert rejected.get("status") == "error", rejected
     assert rejected.get("code") == "INVALID_PARAM", rejected
 
@@ -578,9 +551,7 @@ def test_hyperlink_url_across_two_outline_links_is_rejected_uno(ctx, doc):
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "Left", "#1.Left|outline")
     _append_linked(text, cursor, "Right", "#2.Right|outline")
-    res = _apply(
-        doc, ctx, old_content="LeftRight", content="LeftZZZZ",
-        hyperlink_url="#9.Custom|outline")
+    res = _apply(doc, ctx, old_content="LeftRight", content="LeftZZZZ", hyperlink_url="#9.Custom|outline")
     assert res.get("status") == "error", res
     assert res.get("code") == "INVALID_PARAM", res
     rows = _portion_urls(doc)
@@ -603,18 +574,14 @@ def test_identical_replace_sets_outline_url_uno(ctx, doc):
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "New title", _OUTLINE)
     _append_linked(text, cursor, " tail", _BOOKMARK)
-    preview = _apply(
-        doc, ctx, old_content="New title", content="New title",
-        hyperlink_url=_OUTLINE_NEW, dry_run=True)
+    preview = _apply(doc, ctx, old_content="New title", content="New title", hyperlink_url=_OUTLINE_NEW, dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("dry_run") is True, preview
     match = preview["replaceable"][0]
     assert match["hyperlinks"][0]["hyperlink_url"] == _OUTLINE, preview
     assert match["hyperlinks"][0]["hyperlink_url_after"] == _OUTLINE_NEW, preview
     assert set(_urls_over(_portion_urls(doc), "New title")) == {_OUTLINE}
-    res = _apply(
-        doc, ctx, old_content="New title", content="New title",
-        hyperlink_url=_OUTLINE_NEW)
+    res = _apply(doc, ctx, old_content="New title", content="New title", hyperlink_url=_OUTLINE_NEW)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
     assert "No change needed" not in res.get("message", ""), res
@@ -646,8 +613,7 @@ def test_outline_rewrite_keeps_inherited_look_uno(ctx, doc):
         checked = 0
         while enum_has_more(enum):
             para = enum.nextElement()
-            if hasattr(para, "supportsService") and not para.supportsService(
-                    "com.sun.star.text.Paragraph"):
+            if hasattr(para, "supportsService") and not para.supportsService("com.sun.star.text.Paragraph"):
                 continue
             portions = para.createEnumeration()
             while enum_has_more(portions):
@@ -662,8 +628,7 @@ def test_outline_rewrite_keeps_inherited_look_uno(ctx, doc):
                 color = portion.getPropertyValue("CharColor")
                 assert color == 0x0000FF, (chunk, color)
                 state = portion.getPropertyState("CharColor")
-                assert getattr(state, "value", None) == "DEFAULT_VALUE", (
-                    chunk, getattr(state, "value", None))
+                assert getattr(state, "value", None) == "DEFAULT_VALUE", (chunk, getattr(state, "value", None))
                 checked += 1
         assert checked > 0
 
@@ -784,11 +749,7 @@ def test_recorded_replace_over_partly_linked_text_does_not_spread_the_link_uno(c
     accept_all_changes(doc, ctx)
     para = text.createEnumeration().nextElement()
     portions = para.createEnumeration()
-    urls = [
-        (str(p.getString() or ""), str(p.getPropertyValue("HyperLinkURL") or ""))
-        for p in iter(lambda: portions.nextElement() if enum_has_more(portions) else None, None)
-        if str(p.getString() or "")
-    ]
+    urls = [(str(p.getString() or ""), str(p.getPropertyValue("HyperLinkURL") or "")) for p in iter(lambda: portions.nextElement() if enum_has_more(portions) else None, None) if str(p.getString() or "")]
     assert urls == [("START ", ""), ("New title", _BOOKMARK), (" END", "")], urls
 
 
@@ -817,13 +778,7 @@ def _portion_details(doc):
             p = portions.nextElement()
             s = str(p.getString() or "")
             if s:
-                out.append((
-                    s,
-                    _read_prop(p, "HyperLinkURL"),
-                    p.getPropertyValue("CharWeight"),
-                    p.getPropertyValue("CharColor"),
-                    p.getPropertyValue("CharUnderline"),
-                ))
+                out.append((s, _read_prop(p, "HyperLinkURL"), p.getPropertyValue("CharWeight"), p.getPropertyValue("CharColor"), p.getPropertyValue("CharUnderline")))
     return out
 
 
@@ -852,11 +807,7 @@ def test_recorded_bold_link_keeps_bold_and_link_on_accept_and_reject_uno(ctx, do
     assert res.get("status") == "ok", res
     accept_all_changes(doc, ctx)
     details = _portion_details(doc)
-    assert [(s, u, w) for s, u, w, _c, _ul in details] == [
-        ("See ", "", 100.0),
-        ("Swap", _OUTLINE, float(BOLD)),
-        (" here", "", 100.0),
-    ], details
+    assert [(s, u, w) for s, u, w, _c, _ul in details] == [("See ", "", 100.0), ("Swap", _OUTLINE, float(BOLD)), (" here", "", 100.0)], details
 
     # User recording: Reject
     setup()
@@ -865,11 +816,7 @@ def test_recorded_bold_link_keeps_bold_and_link_on_accept_and_reject_uno(ctx, do
     assert res.get("status") == "ok", res
     reject_all_changes(doc, ctx)
     details = _portion_details(doc)
-    assert [(s, u, w) for s, u, w, _c, _ul in details] == [
-        ("See ", "", 100.0),
-        ("Old title", _OUTLINE, float(BOLD)),
-        (" here", "", 100.0),
-    ], details
+    assert [(s, u, w) for s, u, w, _c, _ul in details] == [("See ", "", 100.0), ("Old title", _OUTLINE, float(BOLD)), (" here", "", 100.0)], details
 
     # Review mode: Accept & Reject
     prev = get_config("doc.agent_edit_review_mode")
@@ -880,22 +827,14 @@ def test_recorded_bold_link_keeps_bold_and_link_on_accept_and_reject_uno(ctx, do
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
         details = _portion_details(doc)
-        assert [(s, u, w) for s, u, w, _c, _ul in details] == [
-            ("See ", "", 100.0),
-            ("Swap", _OUTLINE, float(BOLD)),
-            (" here", "", 100.0),
-        ], details
+        assert [(s, u, w) for s, u, w, _c, _ul in details] == [("See ", "", 100.0), ("Swap", _OUTLINE, float(BOLD)), (" here", "", 100.0)], details
 
         setup()
         res = _apply(doc, ctx, old_content="Old title", content="Swap")
         assert res.get("status") == "ok", res
         reject_all_changes(doc, ctx)
         details = _portion_details(doc)
-        assert [(s, u, w) for s, u, w, _c, _ul in details] == [
-            ("See ", "", 100.0),
-            ("Old title", _OUTLINE, float(BOLD)),
-            (" here", "", 100.0),
-        ], details
+        assert [(s, u, w) for s, u, w, _c, _ul in details] == [("See ", "", 100.0), ("Old title", _OUTLINE, float(BOLD)), (" here", "", 100.0)], details
     finally:
         save({"doc.agent_edit_review_mode": prev})
 
@@ -982,12 +921,7 @@ def test_surgical_review_edit_inside_link_stays_linked_on_accept_uno(ctx, doc):
         text.insertString(cursor, "Alpha beta gamma delta epsilon ", False)
         _append_linked(text, cursor, "Old title", _OUTLINE)
         text.insertString(cursor, " zeta eta theta iota kappa.", False)
-        res = _apply(
-            doc,
-            ctx,
-            old_content="Alpha beta gamma delta epsilon Old title zeta eta theta iota kappa.",
-            content="Alpha beta gamma delta epsilon New title zeta eta theta iota kappa.",
-        )
+        res = _apply(doc, ctx, old_content="Alpha beta gamma delta epsilon Old title zeta eta theta iota kappa.", content="Alpha beta gamma delta epsilon New title zeta eta theta iota kappa.")
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
         urls = _portion_urls(doc)
@@ -1006,11 +940,7 @@ def test_unrecorded_partly_linked_match_plain_and_html_uno(ctx, doc):
     text.insertString(cursor, " here", False)
     res = _apply(doc, ctx, old_content="See Old title here", content="Read New text now")
     assert res.get("status") == "ok", res
-    assert _portion_urls(doc) == [
-        ("Read", ""),
-        (" New text", _OUTLINE),
-        (" now", ""),
-    ]
+    assert _portion_urls(doc) == [("Read", ""), (" New text", _OUTLINE), (" now", "")]
 
     text, cursor = _clear(doc)
     text.insertString(cursor, "See ", False)
@@ -1074,20 +1004,14 @@ def test_recorded_all_matches_across_paragraphs_does_not_merge_uno(ctx, doc):
         res = _apply(doc, ctx, old_content="foo", content="baz", all_matches=True)
     assert res.get("status") == "ok", res
     reject_all_changes(doc, ctx)
-    assert [[c for c, _u, _n, _t in row] for row in _body_paragraphs(doc)] == [
-        ["See foo"],
-        ["foo", " bar"],
-    ]
+    assert [[c for c, _u, _n, _t in row] for row in _body_paragraphs(doc)] == [["See foo"], ["foo", " bar"]]
 
     setup()
     with record_changes(doc, True):
         res = _apply(doc, ctx, old_content="foo", content="baz", all_matches=True)
     assert res.get("status") == "ok", res
     accept_all_changes(doc, ctx)
-    assert ["".join(c for c, _u, _n, _t in row) for row in _body_paragraphs(doc)] == [
-        "See baz",
-        "baz bar",
-    ]
+    assert ["".join(c for c, _u, _n, _t in row) for row in _body_paragraphs(doc)] == ["See baz", "baz bar"]
 
 
 @native_test
@@ -1124,9 +1048,7 @@ def test_identical_retarget_undo_restores_the_link_uno(ctx, doc):
     tail.setPropertyValue("HyperLinkURL", "")
 
     before = _paragraph_rows(doc)
-    res = _apply(
-        doc, ctx, old_content="New title", content="New title",
-        hyperlink_url=_OUTLINE_NEW)
+    res = _apply(doc, ctx, old_content="New title", content="New title", hyperlink_url=_OUTLINE_NEW)
     assert res.get("status") == "ok", res
     after = _paragraph_rows(doc)
     assert after != before, (before, after)
@@ -1222,7 +1144,6 @@ def test_html_rename_keeps_the_link_style_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_multiparagraph_html_replace_keeps_unmeasured_links_in_report_uno(ctx, doc):
-
     # Finding 1: multi-paragraph HTML replace moves anchor past prefix, leaving "1. " linked.
     text, cursor = _clear(doc)
     _append_linked(text, cursor, "1. Old title", _OUTLINE)
@@ -1241,10 +1162,7 @@ def test_multiparagraph_html_replace_keeps_unmeasured_links_in_report_uno(ctx, d
     res2 = _apply(doc, ctx, old_content="Alpha Beta", content="<p>One</p><p>Two</p>")
     assert res2.get("status") == "ok", res2
     links2 = res2.get("hyperlinks") or []
-    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in links2] == [
-        ("#1.Alpha|outline", False),
-        ("#2.Beta|outline", False),
-    ], links2
+    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in links2] == [("#1.Alpha|outline", False), ("#2.Beta|outline", False)], links2
 
 
 @native_test
@@ -1288,9 +1206,7 @@ def test_recorded_replace_over_two_links_reports_empty_and_partial_keeps_uno(ctx
         res2 = _apply(doc, ctx, old_content="Alpha", content="Gamma")
         assert res2.get("status") == "ok", res2
         links2 = res2.get("hyperlinks") or []
-        assert [(r["hyperlink_url_after"], "hyperlink_note" in r) for r in links2] == [
-            ("#1.Alpha|outline", True),
-        ], links2
+        assert [(r["hyperlink_url_after"], "hyperlink_note" in r) for r in links2] == [("#1.Alpha|outline", True)], links2
     finally:
         doc.setPropertyValue("RecordChanges", False)
 
@@ -1359,10 +1275,7 @@ def test_outline_hyperlink_in_and_after_content_control_uno(ctx, doc):
             assert res.get("status") == "ok", (rec, res)
             urls = _portion_urls(doc)
             para = next(iter(text.createEnumeration()))
-            has_cc = any(
-                p.getPropertyValue("TextPortionType") == "ContentControl"
-                for p in para.createEnumeration()
-            )
+            has_cc = any(p.getPropertyValue("TextPortionType") == "ContentControl" for p in para.createEnumeration())
             assert has_cc, "ContentControl was dropped"
             if not rec:
                 assert urls == [("xx ", ""), ("Overview", "#Overview|outline")], urls
@@ -1389,10 +1302,7 @@ def test_outline_hyperlink_in_and_after_content_control_uno(ctx, doc):
             assert res2.get("status") == "ok", (rec, res2)
             urls2 = _portion_urls(doc)
             para2 = next(iter(text.createEnumeration()))
-            has_cc2 = any(
-                p.getPropertyValue("TextPortionType") == "ContentControl"
-                for p in para2.createEnumeration()
-            )
+            has_cc2 = any(p.getPropertyValue("TextPortionType") == "ContentControl" for p in para2.createEnumeration())
             assert has_cc2, "ContentControl was dropped"
             if not rec:
                 assert urls2 == [("xx", ""), (" ", ""), ("Overview", "#Overview|outline")], urls2

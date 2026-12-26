@@ -17,13 +17,7 @@ from plugin.draw.tree import ensure_shape_name
 from plugin.framework.errors import ToolExecutionError, is_disposal
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import supports_service
-from plugin.writer.table_helpers import (
-    check_grid,
-    edit_table_band,
-    fill_table_cells,
-    set_cell_string,
-    table_dims,
-)
+from plugin.writer.table_helpers import check_grid, edit_table_band, fill_table_cells, set_cell_string, table_dims
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -199,10 +193,7 @@ def resolve_draw_table(doc: Any, *, name: str = "", page: Any = None, index: Any
 
 
 def list_draw_tables(doc: Any) -> list[dict[str, Any]]:
-    return [
-        {"name": t["name"], "rows": t["rows"], "cols": t["cols"], "cell_count": t["rows"] * t["cols"], "page": t["page"], "index": t["index"]}
-        for t in iter_table_shapes(doc)
-    ]
+    return [{"name": t["name"], "rows": t["rows"], "cols": t["cols"], "cell_count": t["rows"] * t["cols"], "page": t["page"], "index": t["index"]} for t in iter_table_shapes(doc)]
 
 
 def _model_or_raise(entry: dict[str, Any]) -> Any:
@@ -316,14 +307,7 @@ def insert_draw_table(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
 
             if table is None:
                 if data:
-                    return {
-                        "status": "ok",
-                        "message": "Table inserted but cell model was unavailable; data not filled",
-                        "page": actual_idx,
-                        "index": page.getCount() - 1,
-                        "name": shape_name,
-                        "warning": "table_model_unavailable",
-                    }
+                    return {"status": "ok", "message": "Table inserted but cell model was unavailable; data not filled", "page": actual_idx, "index": page.getCount() - 1, "name": shape_name, "warning": "table_model_unavailable"}
             elif data:
                 stage = "fill table cells"
                 written = fill_table_cells(table, data)
@@ -341,16 +325,7 @@ def insert_draw_table(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
                 log.debug("Failed to remove half-built table shape: %s", remove_exc)
         raise ToolExecutionError(f"Failed to {stage}: {exc}") from exc
 
-    return {
-        "status": "ok",
-        "message": "Table inserted",
-        "page": actual_idx,
-        "index": page.getCount() - 1,
-        "name": shape_name,
-        "rows": rows,
-        "columns": columns,
-        "cells_written": written,
-    }
+    return {"status": "ok", "message": "Table inserted", "page": actual_idx, "index": page.getCount() - 1, "name": shape_name, "rows": rows, "columns": columns, "cells_written": written}
 
 
 def delete_draw_table(doc: Any, *, name: str = "", page: Any = None, index: Any = None) -> dict[str, Any]:

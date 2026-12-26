@@ -27,34 +27,11 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from plugin.framework.errors import best_effort
 
-from plugin.chatbot.audio_recorder_state import (
-    AudioRecorderEvent,
-    AudioRecorderState,
-    AudioStatus,
-    DeviceReadyEvent,
-    ErrorOccurredEvent,
-    InitializeDeviceEffect,
-    ReportErrorEffect,
-    StartRecordingEffect,
-    StartRequestedEvent,
-    StopRecordingEffect,
-    StopRequestedEvent,
-    next_state,
-)
+from plugin.chatbot.audio_recorder_state import AudioRecorderEvent, AudioRecorderState, AudioStatus, DeviceReadyEvent, ErrorOccurredEvent, InitializeDeviceEffect, ReportErrorEffect, StartRecordingEffect, StartRequestedEvent, StopRecordingEffect, StopRequestedEvent, next_state
 from plugin.framework.worker_pool import BackgroundHandle, run_in_background
-from plugin.audio.recorder_service import (
-    make_temp_wav_path,
-    resolve_recording_python,
-    spawn_recording_process,
-)
+from plugin.audio.recorder_service import make_temp_wav_path, resolve_recording_python, spawn_recording_process
 from plugin.scripting.native_binaries import ensure_native_binaries_on_path
-from plugin.audio.silence_detector import (
-    CHANNELS,
-    MAX_RECORDING_DURATION_SEC,
-    SAMPLE_RATE,
-    SilenceDetector,
-    load_silence_detector_config,
-)
+from plugin.audio.silence_detector import CHANNELS, MAX_RECORDING_DURATION_SEC, SAMPLE_RATE, SilenceDetector, load_silence_detector_config
 
 if TYPE_CHECKING:
     from plugin.audio.recorder_service import Recording
@@ -158,13 +135,7 @@ class AudioRecorder:
         self.state = AudioRecorderState(status=AudioStatus.IDLE)
 
     def set_auto_stop_callbacks(
-        self,
-        *,
-        on_auto_stop: Callable[[], None] | None = None,
-        on_silence_progress: Callable[[int], None] | None = None,
-        on_error: Callable[[str], None] | None = None,
-        on_device_ready: Callable[[], None] | None = None,
-        on_capture_stopped: Callable[[str | None], None] | None = None,
+        self, *, on_auto_stop: Callable[[], None] | None = None, on_silence_progress: Callable[[int], None] | None = None, on_error: Callable[[str], None] | None = None, on_device_ready: Callable[[], None] | None = None, on_capture_stopped: Callable[[str | None], None] | None = None
     ) -> None:
         """Register UI hooks for silence-based auto-stop, child errors, device ready, and stop handoff."""
         self._on_auto_stop = on_auto_stop
@@ -227,11 +198,7 @@ class AudioRecorder:
             return
         # The recording's handoff is shared with stop. The monitor is the only stdout reader
         # after ready; stop waits on the handoff instead of reading the same pipe.
-        recording.start_monitor(
-            on_auto_stopped=self.notify_auto_stop,
-            on_silence_progress=self._notify_silence_progress,
-            on_error=self._notify_recording_error,
-        )
+        recording.start_monitor(on_auto_stopped=self.notify_auto_stop, on_silence_progress=self._notify_silence_progress, on_error=self._notify_recording_error)
 
     def _take_new_temp_wav(self, epoch: int) -> str | None:
         """Create a unique temporary WAV file for this recording epoch.
@@ -288,13 +255,7 @@ class AudioRecorder:
             self.apply_device_ready()
 
     def _background_rec_stop(self, target: Any, *args: Any, **kwargs: Any) -> BackgroundHandle:
-        return run_in_background(
-            target,
-            *args,
-            name="audio-rec-stop",
-            dedicated=True,
-            **kwargs,
-        )
+        return run_in_background(target, *args, name="audio-rec-stop", dedicated=True, **kwargs)
 
     def _if_start_epoch_current(self, epoch: int, assign: Callable[[], None]) -> bool:
         """Run assign under the lifecycle lock when epoch still matches; else stale."""
@@ -304,12 +265,7 @@ class AudioRecorder:
             assign()
             return True
 
-    def _finish_stop(
-        self,
-        recording: Recording,
-        auto_path: str | None,
-        temp_path: str | None,
-    ) -> None:
+    def _finish_stop(self, recording: Recording, auto_path: str | None, temp_path: str | None) -> None:
         """Wait for WAV path and reap child process off the UI thread.
 
         Handoff wait and child reap run off the VCL thread; on_capture_stopped delivers the path.
@@ -343,13 +299,7 @@ class AudioRecorder:
                 if callback is not None:
                     best_effort(lambda: callback(path), "on_capture_stopped")
 
-    def _handle_stale_start_exit(
-        self,
-        epoch: int,
-        temp_path: str | None = None,
-        recording: Recording | None = None,
-        wav: Any = None,
-    ) -> None:
+    def _handle_stale_start_exit(self, epoch: int, temp_path: str | None = None, recording: Recording | None = None, wav: Any = None) -> None:
         """Clean up resources when start_capture exits early due to cancellation, stop, or error.
 
         Under the lifecycle lock, delivers stop completion only when this start job's epoch matches
@@ -400,10 +350,7 @@ class AudioRecorder:
                     self._handle_stale_start_exit(epoch, temp_path, recording)
                     return
 
-                log.info(
-                    "audio recorder: venv subprocess path (silence_stop_ms=%d)",
-                    silence_config.silence_stop_ms,
-                )
+                log.info("audio recorder: venv subprocess path (silence_stop_ms=%d)", silence_config.silence_stop_ms)
                 recording.wait_ready()
                 if not self._if_start_epoch_current(epoch, self._start_stdout_monitor):
                     self._handle_stale_start_exit(epoch, temp_path, recording)
@@ -412,7 +359,7 @@ class AudioRecorder:
                 self._notify_device_ready()
             except Exception as exc:
                 with self._lifecycle_lock:
-                    stale = (self._epoch != epoch)
+                    stale = self._epoch != epoch
                 self._handle_stale_start_exit(epoch, temp_path, recording)
                 if not stale:
                     msg = str(exc) if isinstance(exc, RuntimeError) else f"Venv audio recording failed to start: {exc}"
@@ -436,10 +383,7 @@ class AudioRecorder:
                 wav.setsampwidth(2)  # 16-bit
                 wav.setframerate(SAMPLE_RATE)
                 detector = SilenceDetector(silence_config, sample_rate=SAMPLE_RATE)
-                log.info(
-                    "audio recorder: host sounddevice path (silence_stop_ms=%d)",
-                    silence_config.silence_stop_ms,
-                )
+                log.info("audio recorder: host sounddevice path (silence_stop_ms=%d)", silence_config.silence_stop_ms)
 
                 stream_start_time = time.monotonic()
 
@@ -475,9 +419,7 @@ class AudioRecorder:
                     if result.should_stop:
                         self.notify_auto_stop(self.temp_filename)
 
-                stream = sd.RawInputStream(
-                    samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", callback=callback
-                )
+                stream = sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", callback=callback)
 
                 def publish_host_state() -> None:
                     self.stream = stream
@@ -495,13 +437,10 @@ class AudioRecorder:
                 if stream is not None:
                     best_effort(stream.close, "close stream")
                 with self._lifecycle_lock:
-                    stale = (self._epoch != epoch)
+                    stale = self._epoch != epoch
                 self._handle_stale_start_exit(epoch, temp_path, None, wav=wav)
                 if not stale:
-                    self._notify_recording_error(
-                        f"Audio recording failed to start. "
-                        f"Please configure a Python venv or click 'Download Audio' in Settings → Python. Error: {exc}"
-                    )
+                    self._notify_recording_error(f"Audio recording failed to start. Please configure a Python venv or click 'Download Audio' in Settings → Python. Error: {exc}")
 
     def _execute_effect(self, effect: object) -> None:
         from plugin.framework.dev_build import is_dev_build
@@ -522,12 +461,7 @@ class AudioRecorder:
                 self._commit_epoch = None
                 self._discard_take = False
 
-            self._start_job = run_in_background(
-                self._start_capture,
-                epoch,
-                name="audio-rec-start",
-                dedicated=True,
-            )
+            self._start_job = run_in_background(self._start_capture, epoch, name="audio-rec-start", dedicated=True)
 
         elif isinstance(effect, StartRecordingEffect):
             if self.stream is not None:
@@ -586,12 +520,7 @@ class AudioRecorder:
                     if not self._discard_take:
                         self.stop_deferred = True
                     self.temp_filename = None
-                    self._stop_job = self._background_rec_stop(
-                        self._finish_stop,
-                        recording,
-                        auto_path,
-                        temp_path,
-                    )
+                    self._stop_job = self._background_rec_stop(self._finish_stop, recording, auto_path, temp_path)
                     return
                 if recording is not None:
                     self._stop_job = self._background_rec_stop(recording.terminate)

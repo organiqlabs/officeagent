@@ -27,9 +27,7 @@ def _make_fake_venv(tmp_path: Path, *, py_ver: str = "3.13") -> tuple[Path, Path
 
 
 @pytest.mark.parametrize("extra_args", [["--check"], ["--check", "-q"], [], ["-q"]])
-def test_missing_directory(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], extra_args: list[str]
-) -> None:
+def test_missing_directory(tmp_path: Path, capsys: pytest.CaptureFixture[str], extra_args: list[str]) -> None:
     no_dir = tmp_path / "no_such_venv"
     rc = fix_uno_import.main(["--venv", str(no_dir), *extra_args])
     assert rc == 1

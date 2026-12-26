@@ -15,15 +15,7 @@ from typing import TYPE_CHECKING, Any, Callable
 if TYPE_CHECKING:
     import threading
 
-from plugin.audio.silence_detector import (
-    CHANNELS,
-    MAX_RECORDING_DURATION_SEC,
-    RECORDER_STATUS_AUTO_STOPPED,
-    RECORDER_STATUS_SILENCE_PROGRESS,
-    SAMPLE_RATE,
-    SilenceDetector,
-    SilenceDetectorConfig,
-)
+from plugin.audio.silence_detector import CHANNELS, MAX_RECORDING_DURATION_SEC, RECORDER_STATUS_AUTO_STOPPED, RECORDER_STATUS_SILENCE_PROGRESS, SAMPLE_RATE, SilenceDetector, SilenceDetectorConfig
 
 
 log = logging.getLogger(__name__)
@@ -34,32 +26,19 @@ def _import_sounddevice() -> Any:
     try:
         import sounddevice as sd  # type: ignore[import-untyped]
     except ImportError as exc:
-        raise RuntimeError(
-            "Install sounddevice in your Python venv: uv pip install sounddevice "
-            "(Settings → Python → configure the venv path first)."
-        ) from exc
+        raise RuntimeError("Install sounddevice in your Python venv: uv pip install sounddevice (Settings → Python → configure the venv path first).") from exc
     except OSError as exc:
         if sys.platform == "darwin":
             hint = "Audio recording requires PortAudio. On macOS, please run: brew install portaudio"
         elif sys.platform == "win32":
             hint = "Audio recording requires PortAudio. Please install PortAudio DLLs or configure your venv."
         else:
-            hint = (
-                "Audio recording requires PortAudio. On Linux, install the system PortAudio package "
-                "from your distribution (the package name differs by distro)."
-            )
+            hint = "Audio recording requires PortAudio. On Linux, install the system PortAudio package from your distribution (the package name differs by distro)."
         raise RuntimeError(hint) from exc
     return sd
 
 
-def record_to_wav(
-    output_path: str,
-    stop_event: threading.Event,
-    *,
-    on_stream_started: Callable[[], None] | None = None,
-    silence_config: SilenceDetectorConfig | None = None,
-    on_ipc_emit: Callable[[dict[str, object]], None] | None = None,
-) -> bool:
+def record_to_wav(output_path: str, stop_event: threading.Event, *, on_stream_started: Callable[[], None] | None = None, silence_config: SilenceDetectorConfig | None = None, on_ipc_emit: Callable[[dict[str, object]], None] | None = None) -> bool:
     """Capture mono 16 kHz PCM to *output_path* until *stop_event* is set.
 
     Returns True when silence detection triggered the stop (auto-stop), else False.
@@ -115,14 +94,8 @@ def record_to_wav(
             return
         try:
             result = vad.process_chunk(pcm)
-            if (
-                progress_after_ready
-                and on_ipc_emit is not None
-                and vad.should_emit_silence_progress(result)
-            ):
-                on_ipc_emit(
-                    {"status": RECORDER_STATUS_SILENCE_PROGRESS, "ms": result.silence_ms, "rms": round(result.rms, 5)}
-                )
+            if progress_after_ready and on_ipc_emit is not None and vad.should_emit_silence_progress(result):
+                on_ipc_emit({"status": RECORDER_STATUS_SILENCE_PROGRESS, "ms": result.silence_ms, "rms": round(result.rms, 5)})
         except Exception as exc:
             note_failure(2, exc)
             stop_event.set()
@@ -132,13 +105,7 @@ def record_to_wav(
             stop_event.set()
 
     try:
-        stream = sd.RawInputStream(
-            samplerate=SAMPLE_RATE,
-            channels=CHANNELS,
-            dtype="int16",
-            callback=callback,
-            finished_callback=on_stream_finished,
-        )
+        stream = sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", callback=callback, finished_callback=on_stream_finished)
         stream.start()
         if on_stream_started is not None:
             on_stream_started()
@@ -150,9 +117,7 @@ def record_to_wav(
             auto_stopped = True
             stop_event.set()
     except AssertionError as exc:
-        raise RuntimeError(
-            "Audio recording is not available on this system (PortAudio backend error)."
-        ) from exc
+        raise RuntimeError("Audio recording is not available on this system (PortAudio backend error).") from exc
     except OSError as exc:
         raise RuntimeError(f"Failed to start audio capture: {exc}") from exc
     finally:
@@ -168,14 +133,10 @@ def record_to_wav(
     if latched is not None:
         rank, latched_exc = latched
         if rank == 3:
-            raise RuntimeError(
-                f"Failed to write audio WAV file at {output_path}: {latched_exc}"
-            ) from latched_exc
+            raise RuntimeError(f"Failed to write audio WAV file at {output_path}: {latched_exc}") from latched_exc
         if rank == 2:
             raise RuntimeError(f"Audio capture failed: {latched_exc}") from latched_exc
-        raise RuntimeError(
-            "Audio capture stopped unexpectedly; the microphone may have been disconnected."
-        )
+        raise RuntimeError("Audio capture stopped unexpectedly; the microphone may have been disconnected.")
 
     # Emit auto_stopped on the main thread after the WAV is closed. Emitting
     # from the PortAudio callback publishes a header whose length is still 0.

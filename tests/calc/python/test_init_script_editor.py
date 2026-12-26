@@ -15,11 +15,7 @@ from plugin.tests.testing_utils import DisposedException
 
 def test_open_init_script_editor_no_calc_doc():
     ctx = MagicMock()
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.calc.python.init_script_editor.get_calc_document_from_ctx", return_value=None),
-        patch("plugin.calc.python.init_script_editor.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.calc.python.init_script_editor.get_calc_document_from_ctx", return_value=None), patch("plugin.calc.python.init_script_editor.msgbox") as mock_box:
         open_init_script_editor(ctx)
         mock_box.assert_called_once()
 

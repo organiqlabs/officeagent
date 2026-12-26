@@ -30,19 +30,8 @@ from plugin.framework.constants import DELEGATE_SUBAGENT_TOOL, READ_DELEGATE_TOO
 from plugin.framework.doc_type import DOCUMENT_SERVICES, agent_label
 from plugin.framework.errors import append_warnings, is_disposal
 from plugin.framework.tool import ToolBase, ToolContext, field_from_tool_arguments
-from plugin.framework.prompts import (
-    build_specialized_sub_agent_instructions,
-    DELEGATE_SPECIALIZED_TASK_PARAM_HINT,
-    images_specialized_sub_agent_hint,
-    PYTHON_ROUTING_HINT,
-    python_specialized_sub_agent_hint,
-    get_document_research_workflow_hint,
-)
-from plugin.doc.peer_prompt import (
-    annotate_outer_peer_delivery_pending,
-    annotate_outer_peer_wait,
-    looks_like_peer_work_envelope,
-)
+from plugin.framework.prompts import build_specialized_sub_agent_instructions, DELEGATE_SPECIALIZED_TASK_PARAM_HINT, images_specialized_sub_agent_hint, PYTHON_ROUTING_HINT, python_specialized_sub_agent_hint, get_document_research_workflow_hint
+from plugin.doc.peer_prompt import annotate_outer_peer_delivery_pending, annotate_outer_peer_wait, looks_like_peer_work_envelope
 from plugin.doc.specialized_catalog import (
     FINISH_TOOL_NAME,
     InnerToolCall,
@@ -61,6 +50,7 @@ from plugin.doc.specialized_catalog import (
 from plugin.framework.i18n import _
 from plugin.chatbot.smol_agent import InnerCallRecorder, run_inner_tool_agent
 from plugin.chatbot.web_research_chat import document_open_step_chat_text
+
 # Module imports, not name imports: tests patch plugin.doc.document_research.*
 # and plugin.doc.peer_message.* at the owner, and peer_message.list_v1_peers
 # calls document_research too, so one owner-path patch covers this gateway and
@@ -82,6 +72,7 @@ def _outer_turn_is_peer_work(ctx: ToolContext) -> bool:
     panel listener's active turn ``active_query_text`` and last user ``session.messages``
     entry; RuntimeUID lookup is UNO so marshal to the main thread.
     """
+
     def _probe() -> bool:
         doc = ctx.doc
         if doc is None:
@@ -153,13 +144,7 @@ class _CaptureInstructionAdapter(InnerCallRecorder):
     _capture: _DelegationCapture
     _domain: str
 
-    def __init__(
-        self,
-        tool: ToolBase,
-        ctx: ToolContext,
-        capture: _DelegationCapture,
-        domain: str,
-    ) -> None:
+    def __init__(self, tool: ToolBase, ctx: ToolContext, capture: _DelegationCapture, domain: str) -> None:
         super().__init__(tool, ctx, capture.calls)
         self._capture = capture
         self._domain = domain
@@ -172,12 +157,7 @@ class _CaptureInstructionAdapter(InnerCallRecorder):
             self._capture.instruction = result.get("instruction", "")
         # Accepted delivery only. PEER_NOT_FOUND, PEER_SIDEBAR_NOT_OPEN,
         # PEER_QUEUE_FULL, and PEER_NOT_CHAT_MODE leave both flags false.
-        if (
-            self._domain == "document_research"
-            and self.name in peer_message.PEER_TOOL_NAMES
-            and result.get("status") == "ok"
-            and result.get("accepted") is True
-        ):
+        if self._domain == "document_research" and self.name in peer_message.PEER_TOOL_NAMES and result.get("status") == "ok" and result.get("accepted") is True:
             self._capture.peer_send_invoked = True
             if self.name == peer_message.PEER_RESULT_TOOL_NAME:
                 self._capture.peer_result_send_invoked = True
@@ -192,12 +172,7 @@ def _gather_domain_tools(ctx: ToolContext, domain: str) -> tuple[list[ToolBase],
     filtering by one app's special base class would miss Calc-registered tools on a Writer delegate.
     """
     registry = ctx.services.get("tools")
-    tools = registry.get_tools(
-        doc=ctx.doc,
-        active_domain=domain,
-        exclude_tiers=(),
-        ctx=ctx.ctx,
-    )
+    tools = registry.get_tools(doc=ctx.doc, active_domain=domain, exclude_tiers=(), ctx=ctx.ctx)
     peer_catalog = ""
     document_research_hint = ""
     if domain == "shapes":
@@ -211,9 +186,7 @@ def _gather_domain_tools(ctx: ToolContext, domain: str) -> tuple[list[ToolBase],
         # The hint reads list_v1_peers / getRuntimeUID (UNO calls). Specialized
         # execute is async, so gather it here next to get_tools, not on
         # the tool-async worker.
-        document_research_hint = get_document_research_workflow_hint(
-            ctx.ctx, ctx.doc
-        )
+        document_research_hint = get_document_research_workflow_hint(ctx.ctx, ctx.doc)
     return tools, peer_catalog, document_research_hint
 
 
@@ -227,12 +200,7 @@ def _sub_agent_hints(ctx: ToolContext, domain: str, agent_label: str, document_r
     # Page size stays on the shapes loop (and the inner domain agent when
     # shapes is requested). The outer python agent passes layout in task.
     if domain == "shapes":
-        hints.append(
-            _main_thread_or_warn(
-                lambda: format_shapes_canvas_context(ctx.doc),
-                "shapes canvas",
-            )
-        )
+        hints.append(_main_thread_or_warn(lambda: format_shapes_canvas_context(ctx.doc), "shapes canvas"))
 
     # Identity only: truthiness on a guard-proxied doc trips UNO bool on the MCP/long-running
     # worker. The spreadsheet read stays inside the lambda, on the main thread.
@@ -240,29 +208,16 @@ def _sub_agent_hints(ctx: ToolContext, domain: str, agent_label: str, document_r
         # Cross-app import: only a Calc delegate loads the calc package.
         from plugin.calc.analyzer import get_calc_context_for_chat
 
-        hints.append(
-            _main_thread_or_warn(
-                lambda: "\n\n[SPREADSHEET CONTEXT]\n" + get_calc_context_for_chat(ctx.doc, ctx=ctx.ctx),
-                "Calc context",
-            )
-        )
+        hints.append(_main_thread_or_warn(lambda: "\n\n[SPREADSHEET CONTEXT]\n" + get_calc_context_for_chat(ctx.doc, ctx=ctx.ctx), "Calc context"))
 
     hints.append(document_research_hint)
     if domain == "document_research":
-        open_docs = _main_thread_or_warn(
-            lambda: document_research.get_open_documents(ctx.ctx, ctx.doc),
-            "open documents",
-        )
+        open_docs = _main_thread_or_warn(lambda: document_research.get_open_documents(ctx.ctx, ctx.doc), "open documents")
         if open_docs:
             hints.append(
                 "\n\n[OPEN DOCUMENTS CONTEXT]\n"
                 "Note: These are the currently open files in LibreOffice. "
-                "Some of these files may be completely unrelated to the task at hand:\n"
-                + "\n".join(
-                    f"- {d['path'] or d['url'] or 'Untitled'} [{d['doc_type']}]"
-                    f"{' (Active)' if d['is_active'] else ''}"
-                    for d in open_docs
-                )
+                "Some of these files may be completely unrelated to the task at hand:\n" + "\n".join(f"- {d['path'] or d['url'] or 'Untitled'} [{d['doc_type']}]{' (Active)' if d['is_active'] else ''}" for d in open_docs)
             )
 
     if domain == "images":
@@ -274,33 +229,18 @@ def _sub_agent_hints(ctx: ToolContext, domain: str, agent_label: str, document_r
 
 
 # Delegate results report edits that landed even on error, so "status error means nothing changed" does not apply to this tool.
-_DELEGATE_RESULT_LINE = (
-    "The result carries status, answer, edits (successful editing-tool calls counted by tool name; {} means nothing was edited) "
-    "and, on error, tool_errors; status error or incomplete with non-empty edits means part of the task was applied."
-)
+_DELEGATE_RESULT_LINE = "The result carries status, answer, edits (successful editing-tool calls counted by tool name; {} means nothing was edited) and, on error, tool_errors; status error or incomplete with non-empty edits means part of the task was applied."
 
 _WRITER_DELEGATE_DESCRIPTION = (
-    "Starts a Writer sub-agent that has the chosen domain's tools. It carries out task, written in plain language, in this document and returns a summary. "
-    f"{_DELEGATE_RESULT_LINE} "
-    "For the research domains, describe what to research in task (topics, sections, depth). "
-    f"{PYTHON_ROUTING_HINT}"
+    f"Starts a Writer sub-agent that has the chosen domain's tools. It carries out task, written in plain language, in this document and returns a summary. {_DELEGATE_RESULT_LINE} For the research domains, describe what to research in task (topics, sections, depth). {PYTHON_ROUTING_HINT}"
 )
 
 # Lead only; description_for_services appends the bound domain catalog for sidebar chat.
-_CALC_DELEGATE_DESCRIPTION = (
-    "Starts a Calc sub-agent that has the chosen domain's tools. It carries out task, written in plain language, "
-    f"in this spreadsheet and returns a summary. {_DELEGATE_RESULT_LINE}"
-)
+_CALC_DELEGATE_DESCRIPTION = f"Starts a Calc sub-agent that has the chosen domain's tools. It carries out task, written in plain language, in this spreadsheet and returns a summary. {_DELEGATE_RESULT_LINE}"
 
-_DRAW_DELEGATE_LEAD = (
-    "Starts a Draw sub-agent that has the chosen domain's tools. It carries out task, written in plain language, "
-    f"on this drawing or presentation and returns a summary. {_DELEGATE_RESULT_LINE} "
-)
+_DRAW_DELEGATE_LEAD = f"Starts a Draw sub-agent that has the chosen domain's tools. It carries out task, written in plain language, on this drawing or presentation and returns a summary. {_DELEGATE_RESULT_LINE} "
 
-_GENERIC_DELEGATE_DESCRIPTION = (
-    "Starts a sub-agent that has the chosen domain's tools. It carries out task, written in plain language, "
-    f"in this document and returns a summary. {_DELEGATE_RESULT_LINE}"
-)
+_GENERIC_DELEGATE_DESCRIPTION = f"Starts a sub-agent that has the chosen domain's tools. It carries out task, written in plain language, in this document and returns a summary. {_DELEGATE_RESULT_LINE}"
 
 
 def _format_draw_delegate_description(domains: list[str]) -> str:
@@ -352,13 +292,7 @@ class DelegateToSubagent(ToolBase):
         params["properties"]["domain"]["enum"] = [e["domain"] for e in get_specialized_domain_catalog(agent_label=label)]
         return params
 
-    def agent_label_for(
-        self,
-        *,
-        doc_type: str | None = None,
-        uno_services: frozenset[str] | None = None,
-        doc: Any = None,
-    ) -> str:
+    def agent_label_for(self, *, doc_type: str | None = None, uno_services: frozenset[str] | None = None, doc: Any = None) -> str:
         """Resolve the sub-agent label ('Writer', 'Calc', or 'Draw'); see ``doc_type.agent_label``.
 
         ``tool_schema.to_mcp_schema`` finds gateways by this method, so it stays on the class.
@@ -444,13 +378,7 @@ class DelegateToSubagent(ToolBase):
             from plugin.vision.vision_tools import ExtractStructureFromImage
 
             if not vision_venv_configured():
-                return self._tool_error(
-                    _(
-                        "Local OCR requires Settings → Python venv with Docling or PaddleOCR "
-                        "(Settings → Python → Test for install hints)."
-                    ),
-                    code="VISION_UNAVAILABLE",
-                )
+                return self._tool_error(_("Local OCR requires Settings → Python venv with Docling or PaddleOCR (Settings → Python → Test for install hints)."), code="VISION_UNAVAILABLE")
 
             if ctx.status_callback:
                 ctx.status_callback(_("Running local OCR on selected image(s)..."))
@@ -482,9 +410,7 @@ class DelegateToSubagent(ToolBase):
                 return self._tool_error(str(e), code=e.code)
 
         # get_tools(doc=...) calls doc.supportsService — must not run on the sub-agent worker.
-        domain_tools, peer_catalog, document_research_hint = main.call(
-            lambda: _gather_domain_tools(ctx, domain)
-        )
+        domain_tools, peer_catalog, document_research_hint = main.call(lambda: _gather_domain_tools(ctx, domain))
         domain_tools = [*mcp_tools, *domain_tools]
 
         if not any(t.name != FINISH_TOOL_NAME for t in domain_tools):
@@ -497,11 +423,7 @@ class DelegateToSubagent(ToolBase):
             if services and domain in known:
                 available = self.domains_for_services(services, for_mcp=ctx.caller == "mcp")
                 if domain not in available:
-                    return self._tool_error(
-                        f"Specialized domain '{domain}' does not support the current document. Use one of details.available.",
-                        code="UNSUPPORTED_DOCUMENT",
-                        available=available,
-                    )
+                    return self._tool_error(f"Specialized domain '{domain}' does not support the current document. Use one of details.available.", code="UNSUPPORTED_DOCUMENT", available=available)
             return self._tool_error(no_tools)
 
         # Specialized execute must see document_research so peer send tools'
@@ -517,16 +439,8 @@ class DelegateToSubagent(ToolBase):
                     if adapter.name in peer_message.PEER_TOOL_NAMES:
                         adapter.description = (str(adapter.description or "") + " " + peer_catalog).strip()
 
-            agent_label = self.agent_label_for(
-                doc_type=ctx.doc_type,
-                uno_services=ctx.uno_services_supported,
-                doc=ctx.doc,
-            )
-            instructions = build_specialized_sub_agent_instructions(
-                agent_label,
-                domain,
-                extra=_sub_agent_hints(ctx, domain, agent_label, document_research_hint) + mcp_hint,
-            )
+            agent_label = self.agent_label_for(doc_type=ctx.doc_type, uno_services=ctx.uno_services_supported, doc=ctx.doc)
+            instructions = build_specialized_sub_agent_instructions(agent_label, domain, extra=_sub_agent_hints(ctx, domain, agent_label, document_research_hint) + mcp_hint)
 
             examples_key = f"{agent_label.lower()}:{domain}"
 
@@ -534,24 +448,14 @@ class DelegateToSubagent(ToolBase):
                 # Peer delivery is recorded in _CaptureInstructionAdapter.forward from
                 # the tool return, not from this pre-execution call.
                 if domain == "document_research" and step.name == READ_DELEGATE_TOOL_NAME and ctx.chat_append_callback:
-                    ctx.chat_append_callback(
-                        document_open_step_chat_text(field_from_tool_arguments(step.arguments, "path_or_name"))
-                    )
+                    ctx.chat_append_callback(document_open_step_chat_text(field_from_tool_arguments(step.arguments, "path_or_name")))
                 if ctx.append_thinking_callback:
                     ctx.append_thinking_callback(f"Running specialized tool: {step.name} with {step.arguments}\n")
                 if ctx.status_callback:
                     ctx.status_callback(f"Tool: {step.name}...")
 
             final_ans = run_inner_tool_agent(
-                ctx,
-                smol_tools,
-                instructions=instructions,
-                examples_key=examples_key,
-                final_answer_tool_name=FINISH_TOOL_NAME,
-                task=cast("str", task),
-                stop_message="Specialized task stopped by user.",
-                error_prefix="Specialized agent failed",
-                tool_call_handler=tool_call_handler,
+                ctx, smol_tools, instructions=instructions, examples_key=examples_key, final_answer_tool_name=FINISH_TOOL_NAME, task=cast("str", task), stop_message="Specialized task stopped by user.", error_prefix="Specialized agent failed", tool_call_handler=tool_call_handler
             )
         finally:
             ctx.active_domain = prev_active_domain
@@ -562,20 +466,9 @@ class DelegateToSubagent(ToolBase):
             payload = self._annotate_payload(payload, ctx, domain, cap)
         elif domain == "shapes":
             payload.update(summarize_shape_calls(cap.calls))
-        return apply_inner_outcome(
-            payload,
-            final_ans,
-            cap.calls,
-            expect_edits=expects_edits(domain),
-        )
+        return apply_inner_outcome(payload, final_ans, cap.calls, expect_edits=expects_edits(domain))
 
-    def _annotate_payload(
-        self,
-        payload: dict[str, Any],
-        ctx: ToolContext,
-        domain: str,
-        cap: _DelegationCapture,
-    ) -> dict[str, Any]:
+    def _annotate_payload(self, payload: dict[str, Any], ctx: ToolContext, domain: str, cap: _DelegationCapture) -> dict[str, Any]:
         """Attach shapes outcome counts, completion instructions, and peer annotations to the payload.
 
         The peer annotation helpers return early unless the payload status is ok. Running
@@ -636,9 +529,6 @@ def narrow_delegate_domain_enums(schemas: list[dict[str, Any]], tools: list[Tool
         target = patched["function"] if "function" in patched else patched
         target["description"] = tool.description_for_services(uno_services, for_mcp="inputSchema" in patched)
         if "inputSchema" in patched:
-            domain_prop["description"] = format_specialized_domains_description(
-                agent_label=tool.agent_label_for(uno_services=uno_services),
-                uno_services=uno_services,
-            )
+            domain_prop["description"] = format_specialized_domains_description(agent_label=tool.agent_label_for(uno_services=uno_services), uno_services=uno_services)
         out.append(patched)
     return out

@@ -21,14 +21,7 @@ import uno
 
 from plugin.doc.compound_undo import next_agent_edit_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, iter_elements, textfield_service_name
-from plugin.doc.udprops import (
-    get_document_property,
-    list_user_defined_document_properties,
-    read_builtin_document_properties,
-    remove_document_property,
-    set_document_property,
-    write_builtin_document_properties,
-)
+from plugin.doc.udprops import get_document_property, list_user_defined_document_properties, read_builtin_document_properties, remove_document_property, set_document_property, write_builtin_document_properties
 from plugin.framework.errors import is_disposal, reraise_if_disposed
 from plugin.framework.tool import ToolBase
 from plugin.framework.uno_context import supports_service
@@ -41,13 +34,39 @@ from ..target_resolver import insert_at_target
 
 
 KNOWN_PROPERTIES = (
-    "NumberingType", "IsDate", "SubType", "Format", "IsFixed", "DateTimeValue",
-    "Content", "Author", "Level", "Offset", "Condition",
-    "Placeholder", "Hint", "VariableName", "Value", "SequenceValue", "URL",
-    "TargetFrame", "Name", "Representation", "Formula", "NumberFormat",
-    "IsVisible", "Title", "Subject", "Initials", "SourceName",
-    "ReferenceFieldPart", "ChapterFormat", "UserDataType",
-    "DataBaseName", "DataTableName", "DataColumnName",
+    "NumberingType",
+    "IsDate",
+    "SubType",
+    "Format",
+    "IsFixed",
+    "DateTimeValue",
+    "Content",
+    "Author",
+    "Level",
+    "Offset",
+    "Condition",
+    "Placeholder",
+    "Hint",
+    "VariableName",
+    "Value",
+    "SequenceValue",
+    "URL",
+    "TargetFrame",
+    "Name",
+    "Representation",
+    "Formula",
+    "NumberFormat",
+    "IsVisible",
+    "Title",
+    "Subject",
+    "Initials",
+    "SourceName",
+    "ReferenceFieldPart",
+    "ChapterFormat",
+    "UserDataType",
+    "DataBaseName",
+    "DataTableName",
+    "DataColumnName",
 )
 
 
@@ -132,8 +151,7 @@ class FieldsList(ToolWriterFieldBase):
                     except Exception as e:
                         reraise_if_disposed(e)
 
-            row: dict[str, Any] = {"id": field_id, "presentation": presentation, "content": content,
-                                   "location": location, "properties": props}
+            row: dict[str, Any] = {"id": field_id, "presentation": presentation, "content": content, "location": location, "properties": props}
             # A field inside struck text goes when the deletion is accepted.
             if deletions.overlaps(field.getAnchor()):
                 row["pending_deletion"] = True
@@ -148,16 +166,10 @@ def _field_count(doc: Any) -> int:
 
 class FieldsDelete(ToolWriterFieldBase):
     name: str | None = "field_delete"
-    description: str = (
-        "Deletes one or more text fields from the document by their 1-based ID in the field_list snapshot. "
-        "Pass the snapshot string from field_list to ensure IDs have not shifted."
-    )
+    description: str = "Deletes one or more text fields from the document by their 1-based ID in the field_list snapshot. Pass the snapshot string from field_list to ensure IDs have not shifted."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "ids": {"type": "array", "items": {"type": "integer"}, "description": "A list of 1-based IDs representing the text fields to delete."},
-            "snapshot": {"type": "string", "description": "Optional snapshot hash from field_list to prevent deleting shifted fields."},
-        },
+        "properties": {"ids": {"type": "array", "items": {"type": "integer"}, "description": "A list of 1-based IDs representing the text fields to delete."}, "snapshot": {"type": "string", "description": "Optional snapshot hash from field_list to prevent deleting shifted fields."}},
         "required": ["ids"],
     }
     is_mutation: bool | None = True
@@ -187,24 +199,12 @@ class FieldsDelete(ToolWriterFieldBase):
         if snapshot is not None:
             current_snapshot = hasher.hexdigest()
             if current_snapshot != snapshot:
-                return self._tool_error(
-                    "Document fields have changed since field_list. Call field_list again.",
-                    code="FIELD_LIST_STALE",
-                    top_level={"deleted_count": 0},
-                )
+                return self._tool_error("Document fields have changed since field_list. Call field_list again.", code="FIELD_LIST_STALE", top_level={"deleted_count": 0})
 
         missing_ids = [fid for fid in cleaned_ids if fid not in found]
 
         if not found:
-            return self._tool_error(
-                f"No matching text fields found to delete (missing IDs: {missing_ids}). Use comment_delete to delete comments.",
-                code="FIELD_NOT_FOUND",
-                top_level={
-                    "deleted_count": 0,
-                    "requested_count": requested_count,
-                    "missing_ids": missing_ids,
-                },
-            )
+            return self._tool_error(f"No matching text fields found to delete (missing IDs: {missing_ids}). Use comment_delete to delete comments.", code="FIELD_NOT_FOUND", top_level={"deleted_count": 0, "requested_count": requested_count, "missing_ids": missing_ids})
 
         anchors = []
         deleted: list[dict[str, Any]] = []
@@ -226,26 +226,11 @@ class FieldsDelete(ToolWriterFieldBase):
                 # setString("") on the anchor removes only the field (same as footnote_delete); see test_fields_uno.py.
                 anchor.setString("")
 
-        err, recorded = commit_recorded_mutation(
-            doc,
-            ctx.ctx,
-            undo_title,
-            delete_all,
-            what="this field deletion",
-            rollback_msg="Failed to delete fields; the change was rolled back",
-            deleted_count=0,
-        )
+        err, recorded = commit_recorded_mutation(doc, ctx.ctx, undo_title, delete_all, what="this field deletion", rollback_msg="Failed to delete fields; the change was rolled back", deleted_count=0)
         if err is not None:
             return err
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Successfully deleted {len(deleted)} field(s).",
-            "deleted_count": len(deleted),
-            "requested_count": requested_count,
-            "missing_ids": missing_ids,
-            "deleted": deleted,
-        }
+        result: dict[str, Any] = {"status": "ok", "message": f"Successfully deleted {len(deleted)} field(s).", "deleted_count": len(deleted), "requested_count": requested_count, "missing_ids": missing_ids, "deleted": deleted}
         # A recorded delete strikes the field and leaves it in the document, except inside the
         # agent's own pending insertion, where LibreOffice removes it outright.
         struck = len(deleted) - (count_before - _field_count(doc))
@@ -256,16 +241,7 @@ class FieldsDelete(ToolWriterFieldBase):
         return result
 
 
-_ARABIC_COUNT_FIELDS = frozenset({
-    "PageCount",
-    "PageCountRange",
-    "WordCount",
-    "CharacterCount",
-    "ParagraphCount",
-    "TableCount",
-    "GraphicObjectCount",
-    "EmbeddedObjectCount",
-})
+_ARABIC_COUNT_FIELDS = frozenset({"PageCount", "PageCountRange", "WordCount", "CharacterCount", "ParagraphCount", "TableCount", "GraphicObjectCount", "EmbeddedObjectCount"})
 
 
 class FieldsInsert(ToolWriterFieldBase):
@@ -322,20 +298,11 @@ class FieldsInsert(ToolWriterFieldBase):
         def insert(cursor: Any) -> None:
             insert_recorded_content(doc, cursor.getText(), cursor, field)
 
-        err, recorded = insert_at_target(
-            ctx,
-            kwargs,
-            insert,
-            what="the field",
-        )
+        err, recorded = insert_at_target(ctx, kwargs, insert, what="the field")
         if err is not None:
             return err
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Successfully inserted {field_type} field.",
-            "applied_properties": properties,
-        }
+        result: dict[str, Any] = {"status": "ok", "message": f"Successfully inserted {field_type} field.", "applied_properties": properties}
         if recorded:
             flag_tracked(result)
         return result
@@ -356,10 +323,7 @@ class DocumentPropertiesGet(ToolBase):
     # False; without it, _is_specialized_domain_tool drops this tool from domain="fields".
 
     name: str | None = "document_get_properties"
-    description: str = (
-        "Read document metadata: title, subject, author, description, keywords, and custom "
-        "user-defined properties. Internal OfficeAgent product properties are listed by name only."
-    )
+    description: str = "Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."
     tier: str = "specialized"
     specialized_domain: str | None = "fields"
     specialized_cross_cutting: ClassVar[bool] = True
@@ -376,12 +340,7 @@ class DocumentPropertiesGet(ToolBase):
                 continue
             val = get_document_property(ctx.doc, prop_name, default="")
             user_defined[prop_name] = str(val) if val is not None else ""
-        return {
-            "status": "ok",
-            **builtins,
-            "user_defined": user_defined,
-            "internal_omitted": sorted(internal_omitted),
-        }
+        return {"status": "ok", **builtins, "user_defined": user_defined, "internal_omitted": sorted(internal_omitted)}
 
 
 class DocumentPropertiesSet(ToolBase):
@@ -390,10 +349,7 @@ class DocumentPropertiesSet(ToolBase):
     # Inherits ToolBase with specialized_cross_cutting for the same reason as DocumentPropertiesGet.
 
     name: str | None = "document_set_properties"
-    description: str = (
-        "Update document metadata. Pass only fields to change. Empty string clears a built-in text "
-        "field; an empty keywords array clears keywords. User-defined values must be strings."
-    )
+    description: str = "Update document metadata. Pass only fields to change. Empty string clears a built-in text field; an empty keywords array clears keywords. User-defined values must be strings."
     tier: str = "specialized"
     specialized_domain: str | None = "fields"
     specialized_cross_cutting: ClassVar[bool] = True
@@ -405,21 +361,9 @@ class DocumentPropertiesSet(ToolBase):
             "subject": {"type": "string", "description": "Subject (empty clears)."},
             "author": {"type": "string", "description": "Author (empty clears)."},
             "description": {"type": "string", "description": "Description (empty clears)."},
-            "keywords": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Keyword list (empty array clears).",
-            },
-            "user_defined": {
-                "type": "object",
-                "additionalProperties": {"type": "string"},
-                "description": "Custom property names and string values to set.",
-            },
-            "remove_user_defined": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Custom property names to remove.",
-            },
+            "keywords": {"type": "array", "items": {"type": "string"}, "description": "Keyword list (empty array clears)."},
+            "user_defined": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Custom property names and string values to set."},
+            "remove_user_defined": {"type": "array", "items": {"type": "string"}, "description": "Custom property names to remove."},
         },
         "required": [],
     }
@@ -435,63 +379,29 @@ class DocumentPropertiesSet(ToolBase):
 
         # The validator checks top-level JSON types, but not items inside arrays and objects.
         if keywords is not None and any(not isinstance(item, str) for item in keywords):
-            return self._tool_error(
-                "keywords must be an array of strings.",
-                code="INVALID_PARAM",
-                parameter="keywords",
-            )
+            return self._tool_error("keywords must be an array of strings.", code="INVALID_PARAM", parameter="keywords")
 
         ud_writes: dict[str, str] = {}
         if user_defined is not None:
             for key, val in user_defined.items():
                 if not isinstance(key, str) or not isinstance(val, str):
-                    return self._tool_error(
-                        "user_defined keys and values must be strings.",
-                        code="INVALID_PARAM",
-                        parameter="user_defined",
-                    )
+                    return self._tool_error("user_defined keys and values must be strings.", code="INVALID_PARAM", parameter="user_defined")
                 if _is_product_udprop(key):
-                    return self._tool_error(
-                        "Cannot set internal property %r." % key,
-                        code="INVALID_PARAM",
-                        parameter="user_defined",
-                    )
+                    return self._tool_error("Cannot set internal property %r." % key, code="INVALID_PARAM", parameter="user_defined")
                 ud_writes[key] = val
 
         ud_removes: list[str] = []
         if remove_user_defined is not None:
             for key in remove_user_defined:
                 if not isinstance(key, str):
-                    return self._tool_error(
-                        "remove_user_defined entries must be strings.",
-                        code="INVALID_PARAM",
-                        parameter="remove_user_defined",
-                    )
+                    return self._tool_error("remove_user_defined entries must be strings.", code="INVALID_PARAM", parameter="remove_user_defined")
                 if key in ud_writes:
-                    return self._tool_error(
-                        "Cannot set and remove the same user-defined property %r." % key,
-                        code="INVALID_PARAM",
-                        parameter="user_defined",
-                    )
+                    return self._tool_error("Cannot set and remove the same user-defined property %r." % key, code="INVALID_PARAM", parameter="user_defined")
                 if _is_product_udprop(key):
-                    return self._tool_error(
-                        "Cannot remove internal property %r." % key,
-                        code="INVALID_PARAM",
-                        parameter="remove_user_defined",
-                    )
+                    return self._tool_error("Cannot remove internal property %r." % key, code="INVALID_PARAM", parameter="remove_user_defined")
                 ud_removes.append(key)
 
-        builtin_fields: dict[str, Any] = {
-            k: v
-            for k, v in (
-                ("title", title),
-                ("subject", subject),
-                ("author", author),
-                ("description", description),
-                ("keywords", keywords),
-            )
-            if v is not None
-        }
+        builtin_fields: dict[str, Any] = {k: v for k, v in (("title", title), ("subject", subject), ("author", author), ("description", description), ("keywords", keywords)) if v is not None}
 
         if not builtin_fields and not ud_writes and not ud_removes:
             return self._tool_error("No properties to set.", code="NO_CHANGES")
@@ -500,21 +410,11 @@ class DocumentPropertiesSet(ToolBase):
         removed: list[str] = []
         for key, val in ud_writes.items():
             if not set_document_property(ctx.doc, key, val):
-                return self._tool_error(
-                    "Could not write user-defined property %r." % key,
-                    code="SET_PROPERTY_FAILED",
-                    updated=updated,
-                    removed=removed,
-                )
+                return self._tool_error("Could not write user-defined property %r." % key, code="SET_PROPERTY_FAILED", updated=updated, removed=removed)
             updated.append("user_defined:%s" % key)
         for key in ud_removes:
             if remove_document_property(ctx.doc, key):
                 removed.append(key)
             else:
-                return self._tool_error(
-                    "Could not remove user-defined property %r." % key,
-                    code="REMOVE_PROPERTY_FAILED",
-                    updated=updated,
-                    removed=removed,
-                )
+                return self._tool_error("Could not remove user-defined property %r." % key, code="REMOVE_PROPERTY_FAILED", updated=updated, removed=removed)
         return {"status": "ok", "updated": updated, "removed": removed}

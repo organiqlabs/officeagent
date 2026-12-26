@@ -47,6 +47,7 @@ def request_tail(session: ChatSession) -> str:
     """
     return snapshot_text(session.document_context)
 
+
 # ---------------------------------------------------------------------------
 # ChatSession - holds conversation history for multi-turn chat
 # ---------------------------------------------------------------------------
@@ -147,9 +148,7 @@ class ChatSession:
 
         extra_instructions = str(get_config("additional_instructions") or "")
         base_prompt = get_chat_system_prompt_for_document(model, extra_instructions, ctx=ctx)
-        doc_text = get_document_context_for_chat(
-            model, CHAT_DOCUMENT_CONTEXT_MAX_CHARS, include_end=True, include_selection=True, ctx=ctx, selection=selection
-        )
+        doc_text = get_document_context_for_chat(model, CHAT_DOCUMENT_CONTEXT_MAX_CHARS, include_end=True, include_selection=True, ctx=ctx, selection=selection)
         self.set_system_context(base_prompt, doc_text)
 
     def messages_for_request(self) -> list[dict[str, Any]]:

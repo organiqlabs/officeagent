@@ -97,12 +97,7 @@ def _bound_alias_names(aliases: list[ast.alias]) -> set[str]:
 # TypeErrors if executed, and the spec still records the prefix. Keywords
 # already stored win via setdefault. Helpers missing from this table keep
 # kwargs only: describe_data(data) must not become {"quantity": "data"}.
-_DIRECT_POSITIONAL_KEYS: dict[str, tuple[str, ...]] = {
-    "convert_quantity": ("value", "from", "to"),
-    "parse_quantity": ("quantity",),
-    "format_quantity": ("magnitude", "units", "format_spec"),
-    "check_dimensionality": ("quantity_a", "quantity_b"),
-}
+_DIRECT_POSITIONAL_KEYS: dict[str, tuple[str, ...]] = {"convert_quantity": ("value", "from", "to"), "parse_quantity": ("quantity",), "format_quantity": ("magnitude", "units", "format_spec"), "check_dimensionality": ("quantity_a", "quantity_b")}
 
 
 def _spec_from_direct_helper_call(node: ast.Call, helper: str) -> dict[str, Any]:
@@ -131,26 +126,13 @@ def _spec_from_direct_helper_call(node: ast.Call, helper: str) -> dict[str, Any]
     return {"helper": helper, "params": params}
 
 
-_RUN_DATA_BINDING_CALLS: frozenset[str] = frozenset({
-    "run_analysis",
-    "run_viz",
-    "run_quant",
-    "run_optimize",
-    "run_forecast",
-})
+_RUN_DATA_BINDING_CALLS: frozenset[str] = frozenset({"run_analysis", "run_viz", "run_quant", "run_optimize", "run_forecast"})
 
 # Both SQL templates call query_folder_sql. The sheet template passes
 # {"data": data}. The folder template does not, and still shows the toolbar.
 _SQL_DATA_BINDING_CALL = "query_folder_sql"
 
-_IMPORT_DATA_BINDING: frozenset[str] = frozenset({
-    "writeragent.scripting.analysis",
-    "writeragent.scripting.viz",
-    "writeragent.scripting.quant",
-    "writeragent.scripting.optimize",
-    "writeragent.scripting.forecast",
-    "writeragent.scripting.duckdb_sql",
-})
+_IMPORT_DATA_BINDING: frozenset[str] = frozenset({"writeragent.scripting.analysis", "writeragent.scripting.viz", "writeragent.scripting.quant", "writeragent.scripting.optimize", "writeragent.scripting.forecast", "writeragent.scripting.duckdb_sql"})
 
 
 class ScriptFacts:
@@ -289,11 +271,7 @@ class ScriptFacts:
                     return spec
                 if isinstance(spec, str):
                     return {"helper": spec, "params": {}}
-            elif (
-                direct_spec is None
-                and func.id in self._writeragent_imported
-                and not func.id.startswith("run_")
-            ):
+            elif direct_spec is None and func.id in self._writeragent_imported and not func.id.startswith("run_"):
                 direct_spec = _spec_from_direct_helper_call(node, func.id)
         return direct_spec
 
@@ -332,6 +310,7 @@ def build_helper_script_template(
         imported = run_name
         call = f"{run_name}({repr(spec_obj)}, {data_expr}, {context_expr})"
     else:
+
         def _format_param_val(key: str, val: Any) -> str:
             # Bare data identifier only for the injected data argument (data, value, quantity).
             # Real string values like column="data" or dict keys must remain quoted.
@@ -345,21 +324,11 @@ def build_helper_script_template(
         for key in positional_args:
             if key in params:
                 parts.append(_format_param_val(key, params[key]))
-        kw_parts = [
-            f"{key}={_format_param_val(key, val)}"
-            for key, val in params.items()
-            if key not in positional_args
-        ]
+        kw_parts = [f"{key}={_format_param_val(key, val)}" for key, val in params.items() if key not in positional_args]
         imported = helper
         call = f"{helper}({', '.join([*parts, *kw_parts])})"
 
-    body_lines = [
-        f"# {description}",
-        *extra_comment_lines,
-        f"from {import_module} import {imported}\n",
-        f"result = {call}",
-        "",
-    ]
+    body_lines = [f"# {description}", *extra_comment_lines, f"from {import_module} import {imported}\n", f"result = {call}", ""]
     return "\n".join(body_lines)
 
 
@@ -412,12 +381,7 @@ def _exception_detail(error: BaseException) -> str:
     return str(error).strip() or repr(error).strip() or type(error).__name__
 
 
-def rps_error_outcome(
-    message: str,
-    *,
-    t0: float | None,
-    traceback: str | None = None,
-) -> dict[str, Any]:
+def rps_error_outcome(message: str, *, t0: float | None, traceback: str | None = None) -> dict[str, Any]:
     """Standard ``{ok: False, message}`` with elapsed time when not a timeout.
 
     When ``t0`` is ``None``, the message is returned as given with no elapsed time.
@@ -436,13 +400,7 @@ def rps_error_outcome(
 
 def rps_stopped_outcome(*, t0: float) -> dict[str, Any]:
     """Outcome for a run the user stopped: no success message and no Execution Error box. Results finished before Stop may already be inserted."""
-    return {
-        "ok": False,
-        "stopped": True,
-        "message": _("Script stopped. (took {time})").format(
-            time=format_elapsed_time(elapsed_since(t0)),
-        ),
-    }
+    return {"ok": False, "stopped": True, "message": _("Script stopped. (took {time})").format(time=format_elapsed_time(elapsed_since(t0)))}
 
 
 def rps_insert_failed_outcome(error: BaseException, *, t0: float) -> dict[str, Any]:
@@ -450,45 +408,23 @@ def rps_insert_failed_outcome(error: BaseException, *, t0: float) -> dict[str, A
     # UNO often sets str(exc) to the method name only (e.g. insertDocumentFromURL),
     # so log type, str and repr with the traceback.
     # Prefer exc_info=error so we still get a stack if called outside an except.
-    log.error(
-        "rps_insert_failed_outcome: type=%s str=%r repr=%r",
-        type(error).__name__,
-        str(error),
-        repr(error),
-        exc_info=error,
-    )
+    log.error("rps_insert_failed_outcome: type=%s str=%r repr=%r", type(error).__name__, str(error), repr(error), exc_info=error)
 
     # Lazy: keep helper_domain importable in the venv worker without loading thread_guard/UNO.
     from plugin.calc.manipulator import not_editable_user_text
     from plugin.doc.compound_undo import undo_unavailable_user_text
 
     detail = undo_unavailable_user_text(error) or not_editable_user_text(error) or _exception_detail(error)
-    return {
-        "ok": False,
-        "message": _("Failed to insert result: {error} (took {time})").format(
-            error=detail,
-            time=format_elapsed_time(elapsed_since(t0)),
-        ),
-    }
+    return {"ok": False, "message": _("Failed to insert result: {error} (took {time})").format(error=detail, time=format_elapsed_time(elapsed_since(t0)))}
 
 
-def rps_ok_outcome(
-    status_ok_text: str,
-    *,
-    result: Any,
-    stdout: str | None = None,
-    no_output: bool = False,
-) -> dict[str, Any]:
+def rps_ok_outcome(status_ok_text: str, *, result: Any, stdout: str | None = None, no_output: bool = False) -> dict[str, Any]:
     """Standard ``{ok: True, status_ok_text, result}`` outcome dictionary.
 
     The returned dictionary contains ``ok``, ``status_ok_text``, and ``result``.
     Optional keys include ``stdout`` when non-None, and ``no_output`` when True.
     """
-    out: dict[str, Any] = {
-        "ok": True,
-        "status_ok_text": status_ok_text,
-        "result": result,
-    }
+    out: dict[str, Any] = {"ok": True, "status_ok_text": status_ok_text, "result": result}
     if stdout is not None:
         out["stdout"] = stdout
     if no_output:
@@ -496,34 +432,14 @@ def rps_ok_outcome(
     return out
 
 
-def preview_insert_ok_outcome(
-    *,
-    domain_label: str,
-    helper: str,
-    preview_text: str,
-    t0: float,
-    stdout: str | None,
-    result: Any,
-) -> dict[str, Any]:
+def preview_insert_ok_outcome(*, domain_label: str, helper: str, preview_text: str, t0: float, stdout: str | None, result: Any) -> dict[str, Any]:
     formatted_time = format_elapsed_time(elapsed_since(t0))
     preview = preview_text[:80] + ("…" if len(preview_text) > 80 else "")
-    status_ok = _("{domain} '{helper}' completed. Inserted: {preview} (took {time})").format(
-        domain=domain_label,
-        helper=helper,
-        preview=preview,
-        time=formatted_time,
-    )
+    status_ok = _("{domain} '{helper}' completed. Inserted: {preview} (took {time})").format(domain=domain_label, helper=helper, preview=preview, time=formatted_time)
     return rps_ok_outcome(status_ok, result=result, stdout=stdout)
 
 
-def plot_insert_ok_outcome(
-    *,
-    helper: str,
-    title: str,
-    t0: float,
-    stdout: str | None,
-    result: Any,
-) -> dict[str, Any]:
+def plot_insert_ok_outcome(*, helper: str, title: str, t0: float, stdout: str | None, result: Any) -> dict[str, Any]:
     formatted_time = format_elapsed_time(elapsed_since(t0))
     msg = _("Plot inserted ({title}). (took {time})").format(title=title, time=formatted_time)
     if helper:
@@ -542,14 +458,7 @@ def _checked_helper_name(helper: str, domain: str, error_code: str) -> str:
     return name
 
 
-def run_domain(
-    wiring_id: str,
-    uno_ctx: Any,
-    doc: Any,
-    *,
-    helper: str,
-    **kwargs: Any,
-) -> dict[str, Any]:
+def run_domain(wiring_id: str, uno_ctx: Any, doc: Any, *, helper: str, **kwargs: Any) -> dict[str, Any]:
     """Execute trusted helper within *wiring_id* on the host."""
     from plugin.scripting.domain_registry import get_domain_wiring  # cycle: domain_registry imports this module
 
@@ -569,12 +478,7 @@ def run_domain(
         task_hint = kwargs.get("task_hint")
         from plugin.scripting.client import run_symbolic as client_run_symbolic  # host only: client loads trusted_rpc
 
-        return client_run_symbolic(
-            uno_ctx,
-            spec,
-            None,
-            context={"task_hint": str(task_hint)} if task_hint else None,
-        )
+        return client_run_symbolic(uno_ctx, spec, None, context={"task_hint": str(task_hint)} if task_hint else None)
 
     if row.runner == "sheet":
         return run_trusted_calc_data_helper(uno_ctx, doc, row, helper=helper, **kwargs)
@@ -582,11 +486,7 @@ def run_domain(
     raise ValueError(f"No host runner configured for wiring id {wiring_id!r}")
 
 
-def is_status_helper_result(
-    value: Any,
-    names: frozenset[str] | set[str],
-    exact_error_codes: frozenset[str],
-) -> bool:
+def is_status_helper_result(value: Any, names: frozenset[str] | set[str], exact_error_codes: frozenset[str]) -> bool:
     """True when *value* is a helper status dict for *names* or an exact error code.
 
     Helper names must match the domain set exactly; substring or fetch_* prefix matches are not accepted.
@@ -601,18 +501,7 @@ def is_status_helper_result(
     return str(value.get("code") or "") in exact_error_codes
 
 
-def run_trusted_calc_data_helper(
-    uno_ctx: Any,
-    doc: Any,
-    row: DomainWiring,
-    *,
-    helper: str,
-    params: dict[str, Any] | None = None,
-    data_range: str | None = None,
-    data: Any = None,
-    headers: bool = True,
-    task_hint: str | None = None,
-) -> dict[str, Any]:
+def run_trusted_calc_data_helper(uno_ctx: Any, doc: Any, row: DomainWiring, *, helper: str, params: dict[str, Any] | None = None, data_range: str | None = None, data: Any = None, headers: bool = True, task_hint: str | None = None) -> dict[str, Any]:
     """Fetch Calc data and run one trusted sheet helper.
 
     ``row`` supplies the error code, helper names, RPC target, and threading/doc-type
@@ -686,18 +575,7 @@ def supports_calc_or_writer_manual(doc: Any) -> bool:
     return is_writer(doc) or is_calc(doc)
 
 
-def insert_helper_result_into_calc(
-    doc: Any,
-    uno_ctx: Any,
-    result: dict[str, Any],
-    *,
-    domain_label: str,
-    default_helper: str,
-    failed_message: str,
-    sheet_name: str | None = None,
-    start_col: int | None = None,
-    start_row: int | None = None,
-) -> int:
+def insert_helper_result_into_calc(doc: Any, uno_ctx: Any, result: dict[str, Any], *, domain_label: str, default_helper: str, failed_message: str, sheet_name: str | None = None, start_col: int | None = None, start_row: int | None = None) -> int:
     """Write formatted helper output at *sheet_name*/*start_col*/*start_row* (or the selection).
 
     *sheet_name* is the prefix from ``parse_output_anchor``. The shared
@@ -711,16 +589,5 @@ def insert_helper_result_into_calc(
         insert_tabular_result_into_calc,
     )
 
-    grid = format_tabular_helper_for_calc(
-        result,
-        domain_label=domain_label,
-        default_helper=default_helper,
-        failed_message=failed_message,
-    )
-    return insert_tabular_result_into_calc(
-        doc,
-        grid,
-        sheet_name=sheet_name,
-        start_col=start_col,
-        start_row=start_row,
-    )
+    grid = format_tabular_helper_for_calc(result, domain_label=domain_label, default_helper=default_helper, failed_message=failed_message)
+    return insert_tabular_result_into_calc(doc, grid, sheet_name=sheet_name, start_col=start_col, start_row=start_row)

@@ -12,12 +12,7 @@ import tempfile
 
 import uno
 
-from plugin.calc.duckdb_tools import (
-    QueryFolderSqlTool,
-    _read_sibling_office_file_as_grid,
-    parse_table_source_spec,
-    read_model_table_grid,
-)
+from plugin.calc.duckdb_tools import QueryFolderSqlTool, _read_sibling_office_file_as_grid, parse_table_source_spec, read_model_table_grid
 from plugin.calc.ods_cache import ODS_CACHE_DIRNAME, cache_entry, lookup_cached_ods
 from plugin.framework.errors import ToolExecutionError, UnoObjectError
 from plugin.testing_runner import native_test
@@ -199,12 +194,7 @@ def test_named_range_identity_follows_current_bounds(ctx, doc):
     _sales_on_sheet(sheet)
     if doc.NamedRanges.hasByName("SalesData"):
         doc.NamedRanges.removeByName("SalesData")
-    doc.NamedRanges.addNewByName(
-        "SalesData",
-        f"${sheet_name}.$C$5:$D$6",
-        CellAddress(Sheet=0, Column=2, Row=4),
-        0,
-    )
+    doc.NamedRanges.addNewByName("SalesData", f"${sheet_name}.$C$5:$D$6", CellAddress(Sheet=0, Column=2, Row=4), 0)
     parsed = parse_table_source_spec({"named_range": "SalesData"})
 
     first = read_model_table_grid(doc, parsed)
@@ -281,12 +271,7 @@ def test_query_folder_sql_sheet_identity_host_path(ctx, doc):
 
     tctx = SimpleNamespace(ctx=ctx, doc=doc, doc_type="calc", active_domain="analysis")
     with patch("plugin.scripting.client.run_folder_sql", side_effect=_fake_run):
-        res = QueryFolderSqlTool().execute(
-            tctx,
-            sql="SELECT * FROM sales",
-            tables={"sales": {"sheet": sheet.getName()}},
-            headers=True,
-        )
+        res = QueryFolderSqlTool().execute(tctx, sql="SELECT * FROM sales", tables={"sales": {"sheet": sheet.getName()}}, headers=True)
     assert res.get("status") == "ok", res
     grid = (captured.get("preloaded") or {}).get("sales", {}).get("grid")
     assert grid is not None
@@ -319,9 +304,7 @@ def test_sibling_xlsx_writes_ods_cache_and_reuses_it(ctx, doc):
         assert entry.meta.is_file()
         assert os.path.isdir(os.path.join(temp_dir, ODS_CACHE_DIRNAME))
 
-        grid_from_cache = _read_sibling_office_file_as_grid(
-            ctx, str(cached), parse_table_source_spec({"file": f"{os.path.basename(str(cached))}#Actuals"})
-        )
+        grid_from_cache = _read_sibling_office_file_as_grid(ctx, str(cached), parse_table_source_spec({"file": f"{os.path.basename(str(cached))}#Actuals"}))
         assert len(grid_from_cache) == 2
         assert grid_from_cache[0][0] == "Region"
 

@@ -27,11 +27,7 @@ from plugin.framework.service import BaseState, FsmTransition
 
 SendOutcome = Literal["ready", "error", "stopped"]
 
-OUTCOME_STATUS_TEXT: dict[SendOutcome, str] = {
-    "ready": N_("Ready"),
-    "error": N_("Error"),
-    "stopped": N_("Stopped"),
-}
+OUTCOME_STATUS_TEXT: dict[SendOutcome, str] = {"ready": N_("Ready"), "error": N_("Error"), "stopped": N_("Stopped")}
 
 
 def format_running_tool_line(name: object, args: str | None = None) -> str:
@@ -120,8 +116,8 @@ class ToolLoopState(BaseState):
     max_rounds: int
     is_stopped: bool = False
     async_tools: frozenset[str] = frozenset()
-    in_flight: int = 0   # tool calls spawned and not yet answered
-    group_cap: int = 1   # most concurrent-safe calls one NEXT_TOOL starts
+    in_flight: int = 0  # tool calls spawned and not yet answered
+    group_cap: int = 1  # most concurrent-safe calls one NEXT_TOOL starts
 
 
 # --- Events ---
@@ -297,10 +293,7 @@ def _transition_invariants(state: ToolLoopState, event: ToolLoopEvent, result: F
     return stopped_effects_exclude_tool_spawns(result.state, result.effects)
 
 
-_TRUNCATION_BANNERS: dict[str, str] = {
-    "length": "[Response truncated -- the model ran out of tokens...]",
-    "content_filter": "[Content filter: response was truncated.]",
-}
+_TRUNCATION_BANNERS: dict[str, str] = {"length": "[Response truncated -- the model ran out of tokens...]", "content_filter": "[Content filter: response was truncated.]"}
 NO_TEXT_FROM_MODEL_BANNER = "[No text from model; any tool changes were still applied.]"
 
 _T = TypeVar("_T")
@@ -322,14 +315,7 @@ def _ready_transition(state: ToolLoopState, effects: List[Any]) -> FsmTransition
 def _assistant_text_effects(content: str, payload: dict[str, Any]) -> list[Any]:
     # An Any payload dict uses up the whole medium cover wall.
     # crosshair: off
-    return [
-        AddMessageEffect(
-            role=MessageRole.ASSISTANT,
-            content=content,
-            reasoning_replay=reasoning_replay_from_assistant_response(payload),
-        ),
-        ToolLoopUIEffect(kind=UIEffectKind.APPEND, text="\n"),
-    ]
+    return [AddMessageEffect(role=MessageRole.ASSISTANT, content=content, reasoning_replay=reasoning_replay_from_assistant_response(payload)), ToolLoopUIEffect(kind=UIEffectKind.APPEND, text="\n")]
 
 
 def _stream_done_transition(state: ToolLoopState, event_data: dict[str, Any]) -> FsmTransition[ToolLoopState]:
@@ -351,26 +337,10 @@ def _stream_done_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
     if has_audio:
         effects.append(CleanupAudioEffect())
 
-    effects.append(
-        LogAgentEffect(
-            location="tool_loop_state.py:tool_round",
-            message="Tool loop round response",
-            data={
-                "round": state.round_num,
-                "has_tool_calls": bool(tool_calls),
-                "num_tool_calls": len(tool_calls) if tool_calls else 0,
-            },
-        )
-    )
+    effects.append(LogAgentEffect(location="tool_loop_state.py:tool_round", message="Tool loop round response", data={"round": state.round_num, "has_tool_calls": bool(tool_calls), "num_tool_calls": len(tool_calls) if tool_calls else 0}))
 
     if not tool_calls:
-        effects.append(
-            LogAgentEffect(
-                location="tool_loop_state.py:exit_no_tools",
-                message="Exiting loop: no tool_calls",
-                data={"round": state.round_num},
-            )
-        )
+        effects.append(LogAgentEffect(location="tool_loop_state.py:exit_no_tools", message="Exiting loop: no tool_calls", data={"round": state.round_num}))
         if content and str(content).strip():
             effects.append(ToolLoopUIEffect(kind=UIEffectKind.DEBUG, text="Tool loop: Adding assistant message to session"))
             effects.extend(_assistant_text_effects(str(content), response))
@@ -381,20 +351,8 @@ def _stream_done_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
         else:
             banner = NO_TEXT_FROM_MODEL_BANNER
             effects.append(ToolLoopUIEffect(kind=UIEffectKind.APPEND, text="\n" + banner + "\n"))
-            effects.append(
-                ToolLoopUIEffect(
-                    kind=UIEffectKind.EMPTY_MODEL_DEBUG,
-                    round_num=state.round_num,
-                    response=response,
-                )
-            )
-            effects.append(
-                AddMessageEffect(
-                    role=MessageRole.ASSISTANT,
-                    round_num=state.round_num,
-                    response=response,
-                )
-            )
+            effects.append(ToolLoopUIEffect(kind=UIEffectKind.EMPTY_MODEL_DEBUG, round_num=state.round_num, response=response))
+            effects.append(AddMessageEffect(role=MessageRole.ASSISTANT, round_num=state.round_num, response=response))
 
         return _ready_transition(state, effects)
 
@@ -404,33 +362,17 @@ def _stream_done_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
         # deduplicate ids here before the assistant message and the
         # pending list are built from them.
         tool_calls = with_tool_call_ids(tool_calls, state.round_num)
-        effects.append(
-            AddMessageEffect(
-                role=MessageRole.ASSISTANT,
-                content=content,
-                tool_calls=tool_calls,
-                reasoning_replay=reasoning_replay_from_assistant_response(response),
-            )
-        )
+        effects.append(AddMessageEffect(role=MessageRole.ASSISTANT, content=content, tool_calls=tool_calls, reasoning_replay=reasoning_replay_from_assistant_response(response)))
         if content:
             effects.append(ToolLoopUIEffect(kind=UIEffectKind.APPEND, text="\n"))
 
         raw_parsed = event_data.get("parsed_tool_args")
         assert raw_parsed is not None, f"STREAM_DONE event missing parsed_tool_args: {event_data!r}"
-        assert len(raw_parsed) == len(tool_calls), (
-            f"STREAM_DONE parsed_tool_args length mismatch: {len(raw_parsed)} != {len(tool_calls)}"
-        )
+        assert len(raw_parsed) == len(tool_calls), f"STREAM_DONE parsed_tool_args length mismatch: {len(raw_parsed)} != {len(tool_calls)}"
         raw_concurrent = event_data.get("concurrent_ok")
         assert raw_concurrent is not None, f"STREAM_DONE event missing concurrent_ok: {event_data!r}"
-        assert len(raw_concurrent) == len(tool_calls), (
-            f"STREAM_DONE concurrent_ok length mismatch: {len(raw_concurrent)} != {len(tool_calls)}"
-        )
-        parsed_tools: List[Dict[str, Any]] = [
-            {**tc, "parsed_args": parsed, "concurrent_ok": ok}
-            if isinstance(tc, dict)
-            else {"parsed_args": parsed, "concurrent_ok": ok}
-            for tc, parsed, ok in zip(tool_calls, raw_parsed, raw_concurrent)
-        ]
+        assert len(raw_concurrent) == len(tool_calls), f"STREAM_DONE concurrent_ok length mismatch: {len(raw_concurrent)} != {len(tool_calls)}"
+        parsed_tools: List[Dict[str, Any]] = [{**tc, "parsed_args": parsed, "concurrent_ok": ok} if isinstance(tc, dict) else {"parsed_args": parsed, "concurrent_ok": ok} for tc, parsed, ok in zip(tool_calls, raw_parsed, raw_concurrent)]
         new_pending_tools = list(state.pending_tools) + parsed_tools
         effects.append(TriggerNextToolEffect())
         return FsmTransition(dataclasses.replace(state, pending_tools=new_pending_tools), effects)
@@ -454,13 +396,7 @@ def _next_tool_transition(state: ToolLoopState) -> FsmTransition[ToolLoopState]:
 
         new_round_num = state.round_num + 1
         if new_round_num >= state.max_rounds:
-            effects.append(
-                LogAgentEffect(
-                    location="tool_loop_state.py:exit_exhausted",
-                    message="Exiting loop: exhausted max_tool_rounds",
-                    data={"rounds": state.max_rounds},
-                )
-            )
+            effects.append(LogAgentEffect(location="tool_loop_state.py:exit_exhausted", message="Exiting loop: exhausted max_tool_rounds", data={"rounds": state.max_rounds}))
             effects.append(SpawnFinalStreamEffect())
             capped_round_num = max(state.round_num, state.max_rounds)
             return FsmTransition(dataclasses.replace(state, round_num=capped_round_num), effects)
@@ -472,13 +408,7 @@ def _next_tool_transition(state: ToolLoopState) -> FsmTransition[ToolLoopState]:
         group = next_tool_group(state.pending_tools, state.group_cap)
         first_func_name = pending_tool_call_fields(group[0])[0]
         label = first_func_name if len(group) == 1 else f"{first_func_name} x{len(group)}"
-        effects.append(
-            UpdateActivityStateEffect(
-                phase="tool_execute",
-                round_num=state.round_num,
-                tool_name=label,
-            )
-        )
+        effects.append(UpdateActivityStateEffect(phase="tool_execute", round_num=state.round_num, tool_name=label))
 
         for index, entry in enumerate(group):
             func_name, func_args_str, call_id = pending_tool_call_fields(entry)
@@ -486,39 +416,15 @@ def _next_tool_transition(state: ToolLoopState) -> FsmTransition[ToolLoopState]:
             func_args = tc_dict.get("parsed_args")
             assert isinstance(func_args, dict), f"Pre-parsed arguments missing from pending tool call: {entry!r}"
 
-            effects.append(
-                ToolLoopUIEffect(
-                    kind=UIEffectKind.TOOL_RUNNING,
-                    func_name=func_name,
-                    func_args=func_args,
-                )
-            )
-            effects.append(
-                LogAgentEffect(
-                    location="tool_loop_state.py:tool_execute",
-                    message="Executing tool",
-                    data={"tool": func_name, "round": state.round_num},
-                )
-            )
+            effects.append(ToolLoopUIEffect(kind=UIEffectKind.TOOL_RUNNING, func_name=func_name, func_args=func_args))
+            effects.append(LogAgentEffect(location="tool_loop_state.py:tool_execute", message="Executing tool", data={"tool": func_name, "round": state.round_num}))
             effects.append(ToolLoopUIEffect(kind=UIEffectKind.DEBUG, text=f"Tool call: {func_name}({func_args_str})"))
 
             is_async = func_name in state.async_tools
-            effects.append(
-                SpawnToolWorkerEffect(
-                    call_id=call_id,
-                    func_name=func_name,
-                    func_args_str=func_args_str,
-                    func_args=func_args,
-                    is_async=is_async,
-                    stream_thinking=is_async and index == 0,
-                )
-            )
+            effects.append(SpawnToolWorkerEffect(call_id=call_id, func_name=func_name, func_args_str=func_args_str, func_args=func_args, is_async=is_async, stream_thinking=is_async and index == 0))
 
         # The spawned group is consumed and now in flight.
-        return FsmTransition(
-            dataclasses.replace(state, pending_tools=state.pending_tools[len(group) :], in_flight=len(group)),
-            effects,
-        )
+        return FsmTransition(dataclasses.replace(state, pending_tools=state.pending_tools[len(group) :], in_flight=len(group)), effects)
 
 
 def _tool_result_transition(state: ToolLoopState, event_data: dict[str, Any]) -> FsmTransition[ToolLoopState]:
@@ -527,13 +433,7 @@ def _tool_result_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
     in_flight = max(state.in_flight - 1, 0)
     # The tool has returned; what follows is the drain writing the result into the
     # sidebar, so a Hung line from here on must name that, not the tool.
-    effects.append(
-        UpdateActivityStateEffect(
-            phase="tool_result",
-            round_num=state.round_num,
-            tool_name=None,
-        )
-    )
+    effects.append(UpdateActivityStateEffect(phase="tool_result", round_num=state.round_num, tool_name=None))
 
     # Unpack tool result fields explicitly without assuming non-None values.
     result = _field(event_data, "result", str, "")
@@ -546,15 +446,7 @@ def _tool_result_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
     func_args = _field(event_data, "func_args", dict, {})
 
     effects.append(ToolLoopUIEffect(kind=UIEffectKind.DEBUG, text=f"Tool result: {result}"))
-    effects.append(
-        ToolLoopUIEffect(
-            kind=UIEffectKind.TOOL_RESULT,
-            func_name=func_name,
-            func_args=func_args,
-            func_args_str=func_args_str,
-            result_data=result_data,
-        )
-    )
+    effects.append(ToolLoopUIEffect(kind=UIEffectKind.TOOL_RESULT, func_name=func_name, func_args=func_args, func_args_str=func_args_str, result_data=result_data))
 
     effects.append(AddMessageEffect(role=MessageRole.TOOL, call_id=call_id, content=result))
 
@@ -567,13 +459,7 @@ def _tool_result_transition(state: ToolLoopState, event_data: dict[str, Any]) ->
     else:
         # Siblings in the group are still running; restore the execute phase
         # so a hung sibling is not reported as the drain's tool_result phase.
-        effects.append(
-            UpdateActivityStateEffect(
-                phase="tool_execute",
-                round_num=state.round_num,
-                tool_name=func_name,
-            )
-        )
+        effects.append(UpdateActivityStateEffect(phase="tool_execute", round_num=state.round_num, tool_name=func_name))
     return FsmTransition(dataclasses.replace(state, in_flight=in_flight), effects)
 
 
@@ -605,13 +491,7 @@ def next_state(state: ToolLoopState, event: ToolLoopEvent) -> FsmTransition[Tool
                 # Backends may finish with tool calls only and no text. Show a localized
                 # message instead of an empty assistant bubble.
                 msg = _("Reached the maximum number of tool rounds.")
-                effects.append(
-                    AddMessageEffect(
-                        role=MessageRole.ASSISTANT,
-                        content=msg,
-                        reasoning_replay=reasoning_replay_from_assistant_response(event_data),
-                    )
-                )
+                effects.append(AddMessageEffect(role=MessageRole.ASSISTANT, content=msg, reasoning_replay=reasoning_replay_from_assistant_response(event_data)))
                 effects.append(ToolLoopUIEffect(kind=UIEffectKind.APPEND, text=msg + "\n"))
             return _ready_transition(state, effects)
 

@@ -34,10 +34,7 @@ def test_python_addin_missing_caller_returns_error_without_guessing():
     ctx = MagicMock()
 
     func = PythonFunction(ctx)
-    with (
-        patch("plugin.calc.python.addin_impl.execute_python_addin") as mock_exec,
-        patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window,
-    ):
+    with patch("plugin.calc.python.addin_impl.execute_python_addin") as mock_exec, patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window:
         assert func.python(None, "result = 1") == "Error: no calling document"
         assert func.py(None, "result = 1") == "Error: no calling document"
     mock_exec.assert_not_called()

@@ -135,12 +135,7 @@ def _resolve_theme(doc: Any = None, style_window: Any = None, ctx: Any = None, *
 
 def is_dark_theme(doc: Any = None, style_window: Any = None, ctx: Any = None) -> bool:
     """Return True when the resolved StyleSettings theme is dark."""
-    is_dark, _bg = _resolve_theme(
-        doc=doc,
-        style_window=style_window,
-        ctx=ctx,
-        label="Failed to resolve dark theme flag from StyleSettings",
-    )
+    is_dark, _bg = _resolve_theme(doc=doc, style_window=style_window, ctx=ctx, label="Failed to resolve dark theme flag from StyleSettings")
     return is_dark
 
 
@@ -151,12 +146,7 @@ def get_theme_colors(doc: Any = None, style_window: Any = None, ctx: Any = None)
     Delegates to the same logic used for the Monaco editor's is_dark decision.
     Safe fallback is a soft light gray.
     """
-    is_dark, bg = _resolve_theme(
-        doc=doc,
-        style_window=style_window,
-        ctx=ctx,
-        label="Failed to resolve theme colors from StyleSettings",
-    )
+    is_dark, bg = _resolve_theme(doc=doc, style_window=style_window, ctx=ctx, label="Failed to resolve theme colors from StyleSettings")
     if is_dark:
         return bg, _DARK_USER, _DARK_ASSISTANT
     return bg, _FALLBACK_USER, _FALLBACK_ASSISTANT
@@ -175,10 +165,5 @@ def get_monaco_theme_info(doc: Any = None, style_window: Any = None, ctx: Any = 
     """
     # UNO StyleSettings host; Any args have no finite domain.
     # crosshair: off
-    is_dark, bg = _resolve_theme(
-        doc=doc,
-        style_window=style_window,
-        ctx=ctx,
-        label="get_monaco_theme_info failed",
-    )
+    is_dark, bg = _resolve_theme(doc=doc, style_window=style_window, ctx=ctx, label="get_monaco_theme_info failed")
     return {"monaco": "vs-dark" if is_dark else "vs", "is_dark": is_dark, "bg": bg}

@@ -16,12 +16,7 @@ import pytest
 
 from plugin.framework.errors import WriterAgentException
 from plugin.framework.send_cancellation import SendCancellation, SendCancelled
-from plugin.mcp_server.document_mutation_gate import (
-    BusyError,
-    _doc_gates,
-    document_mutation_gate,
-    get_document_mutation_gate,
-)
+from plugin.mcp_server.document_mutation_gate import BusyError, _doc_gates, document_mutation_gate, get_document_mutation_gate
 
 
 def test_busy_error_is_writeragent_exception() -> None:
@@ -98,10 +93,7 @@ def test_document_mutation_gate_timeout_raises_busy_error_and_logs(caplog: pytes
 
         assert exc_info.value.code == "SERVER_BUSY"
         assert key not in str(exc_info.value)
-        assert any(
-            "MCP document_mutation_gate timed out" in record.message and key in record.message
-            for record in caplog.records
-        )
+        assert any("MCP document_mutation_gate timed out" in record.message and key in record.message for record in caplog.records)
     finally:
         gate.release()
 

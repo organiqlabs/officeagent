@@ -6,14 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.doc.document_file_tools import (
-    DocumentExport,
-    DocumentOpen,
-    DocumentSave,
-    _AbortPrompts,
-    _save_failure,
-    export_filter,
-)
+from plugin.doc.document_file_tools import DocumentExport, DocumentOpen, DocumentSave, _AbortPrompts, _save_failure, export_filter
 from plugin.doc.document_research import resolve_file_target
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE, DocumentType
 from plugin.framework.tool import ToolRegistry
@@ -100,17 +93,14 @@ def test_resolve_file_target(tmp_path):
     assert rooted[0] == os.path.normpath(os.path.abspath("/wa-rooted/x.odt"))
 
     url_target = tmp_path / "from url.odt"
-    assert resolve_file_target(url_target.as_uri()) == (
-        str(url_target),
-        url_target.as_uri(),
-    )
+    assert resolve_file_target(url_target.as_uri()) == (str(url_target), url_target.as_uri())
 
     # Matching quotes (and inner spaces) are stripped; mismatched or empty quotes are not paths.
     assert resolve_file_target(f'"{target}"') == (str(target), target.as_uri())
     assert resolve_file_target(f"'{target}'") == (str(target), target.as_uri())
     assert resolve_file_target(f'"{url_target.as_uri()}"') == (str(url_target), url_target.as_uri())
     assert resolve_file_target(f'  " {target} "  ') == (str(target), target.as_uri())
-    assert resolve_file_target(f'"{target}\'') is None
+    assert resolve_file_target(f"\"{target}'") is None
     assert resolve_file_target('"') is None
     assert resolve_file_target('""') is None
     inner_quote = tmp_path / 'a"b.odt'
@@ -133,10 +123,12 @@ def test_document_open_fresh_file(tmp_path):
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = model
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop), \
-         patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)):
+    with (
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)),
+        patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop),
+        patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)),
+    ):
         res = DocumentOpen().execute(_make_ctx(), path=str(target))
 
     assert res["status"] == "ok"
@@ -152,10 +144,12 @@ def test_document_open_quoted_path(tmp_path):
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = model
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop), \
-         patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)):
+    with (
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)),
+        patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop),
+        patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)),
+    ):
         res = DocumentOpen().execute(_make_ctx(), path=f'"{target}"')
 
     assert res["status"] == "ok"
@@ -170,11 +164,13 @@ def test_document_open_as_template(tmp_path):
     desktop.loadComponentFromURL.return_value = model
     prop = SimpleNamespace(Name="AsTemplate", Value=True)
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url") as mock_resolve, \
-         patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop), \
-         patch("plugin.doc.document_file_tools.create_property_value", return_value=prop) as mock_cpv, \
-         patch("plugin.doc.document_research.get_document_type", return_value=DocumentType.WRITER):
+    with (
+        patch("plugin.doc.document_file_tools.resolve_document_by_url") as mock_resolve,
+        patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)),
+        patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop),
+        patch("plugin.doc.document_file_tools.create_property_value", return_value=prop) as mock_cpv,
+        patch("plugin.doc.document_research.get_document_type", return_value=DocumentType.WRITER),
+    ):
         res = DocumentOpen().execute(_make_ctx(), path=str(target), as_template=True)
 
     mock_resolve.assert_not_called()
@@ -190,9 +186,7 @@ def test_document_open_already_open(tmp_path):
     target.write_text("x", encoding="utf-8")
     existing = _make_model(url=target.as_uri(), uid="uid-open")
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(existing, "writer")), \
-         patch("plugin.doc.document_file_tools.get_desktop") as mock_desktop, \
-         patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)):
+    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(existing, "writer")), patch("plugin.doc.document_file_tools.get_desktop") as mock_desktop, patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)):
         res = DocumentOpen().execute(_make_ctx(), path=str(target))
 
     mock_desktop.assert_not_called()
@@ -207,9 +201,7 @@ def test_document_open_load_returns_none(tmp_path):
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = None
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
+    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writer8", TEXT_DOCUMENT_SERVICE)), patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
         res = DocumentOpen().execute(_make_ctx(), path=str(target))
 
     assert res["status"] == "error"
@@ -221,12 +213,11 @@ def test_document_open_refuses_unsupported_type(tmp_path):
     target.write_text("x", encoding="utf-8")
     desktop = MagicMock()
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch(
-             "plugin.doc.document_file_tools._detect_load_filter",
-             return_value=("writerglobal8", "com.sun.star.text.GlobalDocument"),
-         ), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
+    with (
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("writerglobal8", "com.sun.star.text.GlobalDocument")),
+        patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop),
+    ):
         res = DocumentOpen().execute(_make_ctx(), path=str(target))
 
     assert res["status"] == "error"
@@ -240,8 +231,7 @@ def test_document_open_already_open_unsupported(tmp_path):
     existing = _make_model(url=target.as_uri(), uid="uid-web")
     desktop = MagicMock()
 
-    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(existing, "unknown")), \
-         patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
+    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(existing, "unknown")), patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
         res = DocumentOpen().execute(_make_ctx(), path=str(target))
 
     assert res["status"] == "error"
@@ -277,9 +267,11 @@ def test_document_save_as_formats(tmp_path):
         assert res_pdf["code"] == "EXPORT_ONLY_FORMAT"
 
         docx_path = tmp_path / "out.docx"
-        with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-             patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)), \
-             patch("plugin.doc.document_research.system_path_from_url", return_value=str(docx_path)):
+        with (
+            patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+            patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)),
+            patch("plugin.doc.document_research.system_path_from_url", return_value=str(docx_path)),
+        ):
             res_docx = DocumentSave().execute(_make_ctx(doc), path=str(docx_path))
 
     assert res_docx["status"] == "ok"
@@ -307,9 +299,11 @@ def test_document_export(tmp_path):
         assert res_bad["code"] == "UNKNOWN_FORMAT"
 
         pdf_path = tmp_path / "out.pdf"
-        with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-             patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)), \
-             patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/src.odt"):
+        with (
+            patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+            patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)),
+            patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/src.odt"),
+        ):
             res_pdf = DocumentExport().execute(_make_ctx(doc), path=str(pdf_path))
 
     assert res_pdf["status"] == "ok"
@@ -368,9 +362,11 @@ def test_multisheet_csv_save_refuses_and_export_uses_active_sheet(tmp_path):
     doc.storeToURL.side_effect = _fake_store_to_url
 
     csv_path = tmp_path / "out.csv"
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)):
+    with (
+        patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC),
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)),
+    ):
         res_save = DocumentSave().execute(_make_ctx(doc), path=str(csv_path))
         res_export = DocumentExport().execute(_make_ctx(doc), path=str(csv_path))
         res_empty_sheet = DocumentExport().execute(_make_ctx(doc), path=str(csv_path), sheet="  ")
@@ -404,9 +400,11 @@ def test_single_sheet_csv_export_without_sheet_uses_store_to_url(tmp_path):
     doc.getCurrentController.return_value.getActiveSheet.return_value = only_sheet
 
     csv_path = tmp_path / "single.csv"
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)):
+    with (
+        patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC),
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)),
+    ):
         res = DocumentExport().execute(_make_ctx(doc), path=str(csv_path))
 
     assert res["status"] == "ok"
@@ -454,8 +452,7 @@ def test_document_export_sheet_not_supported(tmp_path):
 def test_document_export_refuses_open_path(tmp_path, filename, sheet):
     doc = _make_calc_doc(("One", "Two"))
     target_path = tmp_path / filename
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(MagicMock(), "calc")):
+    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(MagicMock(), "calc")):
         kwargs = {"path": str(target_path)}
         if sheet is not None:
             kwargs["sheet"] = sheet
@@ -476,9 +473,11 @@ def test_document_export_sheet_missing_output_leaves_existing_file_intact(tmp_pa
     csv_path = tmp_path / "existing.csv"
     csv_path.write_text("keep-me\n", encoding="utf-8")
 
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), \
-         patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)):
+    with (
+        patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC),
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)),
+    ):
         res = DocumentExport().execute(_make_ctx(doc), path=str(csv_path), sheet="Two")
 
     assert res["status"] == "error"
@@ -489,8 +488,7 @@ def test_document_export_sheet_missing_output_leaves_existing_file_intact(tmp_pa
 def test_document_save_refuses_path_of_another_open_document(tmp_path):
     doc = _make_model(url="file:///tmp/src.odt", uid="uid-1")
     other = _make_model(url=(tmp_path / "other.odt").as_uri(), uid="uid-2")
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(other, "writer")):
+    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER), patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(other, "writer")):
         res = DocumentSave().execute(_make_ctx(doc), path=str(tmp_path / "other.odt"))
 
     assert res["status"] == "error"
@@ -502,9 +500,7 @@ def test_document_save_refuses_path_of_another_open_document(tmp_path):
 def test_document_save_own_path_saves_in_place(tmp_path):
     own_path = tmp_path / "own.odt"
     doc = _make_model(url=own_path.as_uri(), uid="uid-own")
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(doc, "writer")), \
-         patch("plugin.doc.document_research.system_path_from_url", return_value=str(own_path)):
+    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER), patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(doc, "writer")), patch("plugin.doc.document_research.system_path_from_url", return_value=str(own_path)):
         res = DocumentSave().execute(_make_ctx(doc), path=str(own_path))
 
     assert res["status"] == "ok"
@@ -573,8 +569,7 @@ def test_document_export_sheet_refuses_locked_target(tmp_path, via_symlink):
         except OSError as exc:
             pytest.skip(f"symlinks unsupported: {exc}")
 
-    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), \
-         patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)):
+    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.CALC), patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)):
         res = DocumentExport().execute(_make_ctx(doc), path=str(target), sheet="One")
 
     assert res["status"] == "error"

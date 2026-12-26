@@ -45,7 +45,6 @@ def _immediate_focus(_ctx, _restore=None, **_kwargs):
     yield
 
 
-
 def _uno_enum(items):
     remaining = list(items)
     enum = MagicMock()
@@ -95,13 +94,7 @@ def _para(portions, fallback_text=None):
 
 
 @contextmanager
-def _copy_patches(
-    theme=None,
-    *,
-    text_len=0,
-    len_side_effect=None,
-    insert_side_effect=None,
-):
+def _copy_patches(theme=None, *, text_len=0, len_side_effect=None, insert_side_effect=None):
     if theme is None:
         theme = ChatTheme(0, 1, 2)
     len_kw = {"side_effect": len_side_effect} if len_side_effect is not None else {"return_value": text_len}
@@ -147,6 +140,7 @@ class TestPastePortionColor:
         control.getModel.return_value = model
 
         written: list[tuple[str, Any]] = []
+
         def _capture(_model, _cursor, text, char_color=None, **_kw):
             written.append((text, char_color))
 
@@ -155,9 +149,7 @@ class TestPastePortionColor:
         theme = ChatTheme(0, user_color, assistant_color)
 
         with _copy_patches(theme, insert_side_effect=_capture):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
         writes_dict = {txt: color for txt, color in written}
@@ -183,9 +175,7 @@ class TestPastePortionColor:
 
             theme = ChatTheme(0, 0x2A6099, 0x1E293B)
             with _copy_patches(theme, insert_side_effect=_capture):
-                reason = _copy_formatted_from_hidden_doc_to_control(
-                    src_doc, control, MagicMock(), role=start_role,
-                )
+                reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role=start_role)
             assert reason is None
             return written
 
@@ -211,7 +201,6 @@ class TestPastePortionColor:
             written_ja_hi = _run_copy([_portion("アシスタント: hi")], start_role="user")
             writes_ja_hi_dict = {txt: color for txt, color in written_ja_hi}
             assert writes_ja_hi_dict.get("アシスタント: hi") == user_color
-
 
 
 class TestEnsureBlankLineAfterTail:
@@ -281,23 +270,11 @@ class TestEnsureBlankLineAfterTail:
             recorded.append((text, cur.CharBackColor))
             cur.CharBackColor = None
 
-        with patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=ChatTheme(0x112233, 0x445566, 0x778899)), \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=record_insert):
-            wrote = plain_append_messages(
-                control,
-                [("user", "hello"), ("assistant", "world")],
-                MagicMock(),
-                MagicMock(),
-            )
+        with patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=ChatTheme(0x112233, 0x445566, 0x778899)), patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=record_insert):
+            wrote = plain_append_messages(control, [("user", "hello"), ("assistant", "world")], MagicMock(), MagicMock())
 
         assert wrote is True
-        assert recorded == [
-            ("You: ", 0xF3F4F6),
-            ("hello", 0xF3F4F6),
-            ("\n\n", 0xF3F4F6),
-            ("Assistant: ", 0xF3F4F6),
-            ("world", 0xF3F4F6),
-        ]
+        assert recorded == [("You: ", 0xF3F4F6), ("hello", 0xF3F4F6), ("\n\n", 0xF3F4F6), ("Assistant: ", 0xF3F4F6), ("world", 0xF3F4F6)]
 
 
 class TestPaintRethemesAfterClear:
@@ -313,14 +290,8 @@ class TestPaintRethemesAfterClear:
 
         with (
             patch("plugin.chatbot.rich_text_paste.clear_control", side_effect=lambda c: calls.append("clear")),
-            patch(
-                "plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults",
-                side_effect=lambda c, style_window=None: calls.append(("retheme", style_window)),
-            ),
-            patch(
-                "plugin.chatbot.rich_text_paste.plain_append_messages",
-                side_effect=lambda *a, **k: calls.append("plain") or True,
-            ),
+            patch("plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults", side_effect=lambda c, style_window=None: calls.append(("retheme", style_window))),
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages", side_effect=lambda *a, **k: calls.append("plain") or True),
             patch("plugin.chatbot.rich_text_paste.force_rich_full_reformat"),
             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
         ):
@@ -332,13 +303,7 @@ class TestPaintRethemesAfterClear:
         control = MagicMock()
         style_window = MagicMock()
         calls = []
-        with (
-            patch("plugin.chatbot.rich_text_paste.clear_control", side_effect=lambda c: calls.append("clear")),
-            patch(
-                "plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults",
-                side_effect=lambda c, style_window=None: calls.append("retheme"),
-            ),
-        ):
+        with patch("plugin.chatbot.rich_text_paste.clear_control", side_effect=lambda c: calls.append("clear")), patch("plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults", side_effect=lambda c, style_window=None: calls.append("retheme")):
             assert paint_message_items(MagicMock(), control, [], style_window=style_window) is True
         assert calls == ["clear", "retheme"]
 
@@ -350,14 +315,8 @@ class TestPaintRethemesAfterClear:
         calls = []
         with (
             patch("plugin.chatbot.rich_text_paste.clear_control", side_effect=lambda c: calls.append("clear")),
-            patch(
-                "plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults",
-                side_effect=lambda c, style_window=None: calls.append(("retheme", style_window)),
-            ),
-            patch(
-                "plugin.chatbot.rich_text_paste.plain_append_messages",
-                side_effect=lambda *a, **k: calls.append("plain") or True,
-            ),
+            patch("plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults", side_effect=lambda c, style_window=None: calls.append(("retheme", style_window))),
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages", side_effect=lambda *a, **k: calls.append("plain") or True),
         ):
             _replace_control_with_plain(control, [("assistant", "hi")], MagicMock(), style_window)
 
@@ -375,11 +334,7 @@ class TestPaintRethemesAfterClear:
                 raise RuntimeError("plain paint boom")
             return True
 
-        with (
-            patch("plugin.chatbot.rich_text_paste.clear_control"),
-            patch("plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults"),
-            patch("plugin.chatbot.rich_text_paste.plain_append_messages", side_effect=flaky_plain),
-        ):
+        with patch("plugin.chatbot.rich_text_paste.clear_control"), patch("plugin.chatbot.rich_text_paste.apply_rich_control_style_defaults"), patch("plugin.chatbot.rich_text_paste.plain_append_messages", side_effect=flaky_plain):
             assert paint_message_items(MagicMock(), control, [("assistant", "hello")], style_window=style_window) is True
 
         assert plain_calls == [0, 1]
@@ -398,15 +353,8 @@ class TestAppendRichTextViaClipboard:
         def record_insert(_model, _cursor, text, char_color=None, bold=None, **_k):
             inserts.append((text, bold))
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create, \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=record_insert), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=15):
-            ok = append_formatted_row(
-                ctx,
-                control,
-                "hello",
-                role="user",
-            )
+        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create, patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=record_insert), patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=15):
+            ok = append_formatted_row(ctx, control, "hello", role="user")
 
         assert ok is True
         mock_create.assert_not_called()
@@ -425,17 +373,17 @@ class TestAppendRichTextViaClipboard:
             calls.append((restore, kwargs))
             yield
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=MagicMock()), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "You: hello")), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=1), \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"), \
-             patch("plugin.chatbot.rich_text_paste.focus_preserved", _recording_focus), \
-             patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"):
-            append_formatted_row(
-                MagicMock(), control, "<p>hello</p>", role="user", restore=query, restore_focus=restore_focus,
-            )
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=MagicMock()),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "You: hello")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=1),
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
+            patch("plugin.chatbot.rich_text_paste.focus_preserved", _recording_focus),
+            patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"),
+        ):
+            append_formatted_row(MagicMock(), control, "<p>hello</p>", role="user", restore=query, restore_focus=restore_focus)
 
         assert calls, "user row should restore focus around the trailing break"
         assert all(kwargs.get("restore_focus") is restore_focus for _restore, kwargs in calls)
@@ -461,11 +409,13 @@ class TestAppendRichTextViaClipboard:
         def _capture(_model, _cursor, text, char_color=None, **kwargs):
             inserted.append(text)
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")), \
-             patch("plugin.chatbot.rich_text_paste.process_events_to_idle"), \
-             _copy_patches(theme, text_len=1, insert_side_effect=_capture):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")),
+            patch("plugin.chatbot.rich_text_paste.process_events_to_idle"),
+            _copy_patches(theme, text_len=1, insert_side_effect=_capture),
+        ):
             ok = append_formatted_row(ctx, control, "<p>Hi</p>", role="assistant")
 
         assert ok is False
@@ -493,11 +443,13 @@ class TestAppendRichTextViaClipboard:
         def _capture(_model, _cursor, text, char_color=None, **kwargs):
             inserted.append(text)
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")), \
-             patch("plugin.chatbot.rich_text_paste.process_events_to_idle"), \
-             _copy_patches(theme, text_len=1, insert_side_effect=_capture):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")),
+            patch("plugin.chatbot.rich_text_paste.process_events_to_idle"),
+            _copy_patches(theme, text_len=1, insert_side_effect=_capture),
+        ):
             ok = append_formatted_row(ctx, control, "<p>Hi</p>", role="assistant")
 
         assert ok is True
@@ -519,17 +471,19 @@ class TestAppendRichTextViaClipboard:
         def _raise_on_insert(*args, **kwargs):
             raise RuntimeError("insert failed")
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")), \
-             patch("plugin.chatbot.rich_text_paste.process_events_to_idle"), \
-             _copy_patches(theme, text_len=1, insert_side_effect=_raise_on_insert):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: Hi")),
+            patch("plugin.chatbot.rich_text_paste.process_events_to_idle"),
+            _copy_patches(theme, text_len=1, insert_side_effect=_raise_on_insert),
+        ):
             ok = append_formatted_row(ctx, control, "<p>Hi</p>", role="assistant")
 
         assert ok is False
 
-class TestHistoryMessageBatching:
 
+class TestHistoryMessageBatching:
     def test_append_formatted_rows_renders_all_messages_in_one_hidden_doc(self):
         control = MagicMock()
         control.getModel.return_value = MagicMock(Text="")
@@ -537,12 +491,14 @@ class TestHistoryMessageBatching:
         doc = MagicMock()
         items = [("user", f"<p>msg{i}</p>") for i in range(10)]
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc) as mock_create, \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc") as mock_render, \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0), \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc) as mock_create,
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc") as mock_render,
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0),
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
+        ):
             append_formatted_rows(ctx, control, items)
 
         mock_create.assert_called_once_with(ctx)
@@ -565,14 +521,16 @@ class TestHistoryMessageBatching:
             written.append((text, char_color, bold))
             model.Text = (model.Text or "") + text
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value="failed"), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=5), \
-             patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=theme), \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture), \
-             patch("plugin.calc.navigation.cell_link_registry.drop_from") as mock_drop:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value="failed"),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=5),
+            patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=theme),
+            patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture),
+            patch("plugin.calc.navigation.cell_link_registry.drop_from") as mock_drop,
+        ):
             append_formatted_rows(ctx, control, items)
 
         mock_drop.assert_called_once_with(control, 5)
@@ -586,11 +544,13 @@ class TestHistoryMessageBatching:
         ctx = MagicMock()
         items = [("assistant", "<p>kept</p>")]
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create, \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain, \
-             patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create,
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+            patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback,
+        ):
             append_formatted_rows(ctx, control, items)
 
         mock_create.assert_not_called()
@@ -609,13 +569,15 @@ class TestHistoryMessageBatching:
         doc = MagicMock()
         doc.getText.return_value.getString.return_value = "Assistant: <script>alert(1)</script>"
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=5), \
-             patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback, \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=5),
+            patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback,
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+        ):
             append_formatted_rows(ctx, control, [("assistant", "<p>Hi</p><script>alert(1)</script>")])
 
         mock_copy.assert_not_called()
@@ -628,10 +590,12 @@ class TestHistoryMessageBatching:
         control.getModel.return_value = MagicMock(Text="prior")
         ctx = MagicMock()
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create, \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer") as mock_create,
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+        ):
             ok = append_formatted_row(ctx, control, "<p>hello</p>", role="assistant")
 
         assert ok is True
@@ -645,13 +609,15 @@ class TestHistoryMessageBatching:
         ctx = MagicMock()
         doc = MagicMock()
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: hello")), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value="failed"), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=10), \
-             patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: hello")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value="failed"),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=10),
+            patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback,
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+        ):
             ok = append_formatted_row(ctx, control, "<p>hello</p>", role="assistant")
 
         assert ok is False
@@ -668,12 +634,14 @@ class TestHistoryMessageBatching:
         ctx = MagicMock()
         doc = MagicMock()
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(False, "")), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0), \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(False, "")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0),
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+        ):
             ok = append_formatted_row(ctx, control, "<p>Hi</p>", role="assistant")
 
         assert ok is True
@@ -692,13 +660,15 @@ class TestHistoryMessageBatching:
         doc = MagicMock()
         doc.getText.return_value.getString.return_value = "Assistant: hello"
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: hello")), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0), \
-             patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: hello")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0),
+            patch("plugin.chatbot.rich_text_paste.rollback_rich_insert") as mock_rollback,
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+        ):
             ok = append_formatted_row(ctx, control, "<p>hello world</p>", role="assistant")
 
         assert ok is True
@@ -714,17 +684,16 @@ class TestHistoryMessageBatching:
         ctx = MagicMock()
         doc = MagicMock()
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "You: hello")), \
-             patch(
-                 "plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control",
-                 return_value=None,
-             ), \
-             patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail") as mock_gap, \
-             patch("plugin.chatbot.rich_text_paste.focus_preserved", _immediate_focus), \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail") as mock_scroll, \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=100):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "You: hello")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail") as mock_gap,
+            patch("plugin.chatbot.rich_text_paste.focus_preserved", _immediate_focus),
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail") as mock_scroll,
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=100),
+        ):
             append_formatted_row(ctx, control, "<p>hello</p>", role="user", auto_scroll=True)
 
         # One gap before the row and one after the user row for the assistant stream.
@@ -750,24 +719,13 @@ class TestListPrefix:
     def test_bullet_list_gets_bullet_prefix(self):
         rules = MagicMock()
         rules.getByIndex.return_value = [self._prop("BulletChar", "\u2022")]
-        para = self._para(
-            {"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1"},
-            rules,
-        )
+        para = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1"}, rules)
         assert _list_prefix_for_paragraph(para, {}) == "\u2022 "
 
     def test_ordered_list_gets_number_prefix(self):
         rules = MagicMock()
         rules.getByIndex.return_value = [self._prop("NumberingType", 4)]
-        para = self._para(
-            {
-                "NumberingIsNumber": True,
-                "NumberingLevel": 0,
-                "ListId": "L1",
-                "ListLabelString": None,
-            },
-            rules,
-        )
+        para = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": None}, rules)
         counters: dict = {}
         assert _list_prefix_for_paragraph(para, counters) == "1. "
         assert _list_prefix_for_paragraph(para, counters) == "2. "
@@ -777,43 +735,23 @@ class TestListPrefix:
         rules = MagicMock()
         rules.getByIndex.return_value = [self._prop("NumberingType", 4)]
         for label, expected in (("11.", "11. "), ("iv.", "iv. "), ("", "1. ")):
-            para = self._para(
-                {
-                    "NumberingIsNumber": True,
-                    "NumberingLevel": 0,
-                    "ListId": "L1",
-                    "ListLabelString": label,
-                },
-                rules,
-            )
+            para = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": label}, rules)
             assert _list_prefix_for_paragraph(para, {}) == expected
 
     def test_list_prefix_numbering_types_and_labels(self):
         rules_type9 = MagicMock()
         rules_type9.getByIndex.return_value = [self._prop("NumberingType", 9)]
-        para9 = self._para(
-            {"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": "A."},
-            rules_type9,
-        )
+        para9 = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": "A."}, rules_type9)
         assert _list_prefix_for_paragraph(para9, {}) == "A. "
 
         rules_type6 = MagicMock()
-        rules_type6.getByIndex.return_value = [
-            self._prop("NumberingType", 6),
-            self._prop("BulletChar", "\u2022"),
-        ]
-        para6 = self._para(
-            {"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L2", "ListLabelString": ""},
-            rules_type6,
-        )
+        rules_type6.getByIndex.return_value = [self._prop("NumberingType", 6), self._prop("BulletChar", "\u2022")]
+        para6 = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L2", "ListLabelString": ""}, rules_type6)
         assert _list_prefix_for_paragraph(para6, {}) == "\u2022 "
 
         rules_type4 = MagicMock()
         rules_type4.getByIndex.return_value = [self._prop("NumberingType", 4)]
-        para4 = self._para(
-            {"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L3", "ListLabelString": ""},
-            rules_type4,
-        )
+        para4 = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L3", "ListLabelString": ""}, rules_type4)
         counters: dict = {}
         assert _list_prefix_for_paragraph(para4, counters) == "1. "
         assert _list_prefix_for_paragraph(para4, counters) == "2. "
@@ -821,17 +759,11 @@ class TestListPrefix:
     def test_missing_type_and_no_bullet_char_returns_number_prefix(self):
         rules = MagicMock()
         rules.getByIndex.return_value = []
-        para = self._para(
-            {"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": ""},
-            rules,
-        )
+        para = self._para({"NumberingIsNumber": True, "NumberingLevel": 0, "ListId": "L1", "ListLabelString": ""}, rules)
         assert _list_prefix_for_paragraph(para, {}) == "1. "
 
     def test_not_number_with_large_margin_returns_empty(self):
-        para = self._para(
-            {"NumberingIsNumber": False, "ParaLeftMargin": 1000},
-            None,
-        )
+        para = self._para({"NumberingIsNumber": False, "ParaLeftMargin": 1000}, None)
         assert _list_prefix_for_paragraph(para, {}) == ""
 
 
@@ -853,14 +785,13 @@ class TestRichInsertRollback:
         def _grow(_model, _cursor, text, char_color=None, **kwargs):
             model.Text = model.Text + text
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: x")), \
-             patch(
-                 "plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control",
-                 return_value="no_content_inserted",
-             ), \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_grow):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.append_rich_text_with_span", return_value=(True, "Assistant: x")),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value="no_content_inserted"),
+            patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_grow),
+        ):
             ok = append_formatted_row(ctx, control, "<p>x</p>", role="assistant")
 
         assert ok is False
@@ -880,9 +811,7 @@ class TestRichInsertRollback:
         def _grow(_model, _cursor, text, char_color=None, **kwargs):
             model.Text = model.Text + text
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_grow), \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
+        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=None), patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_grow), patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain:
             ok = append_formatted_row(ctx, control, "<p>Hi &amp; you</p>", role="assistant")
 
         assert ok is True
@@ -913,12 +842,14 @@ class TestPaintMessageItems:
             model.Text = (model.Text or "") + text
 
         items = [("user", "<p>keep me</p>"), ("assistant", "<p>second</p>")]
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", side_effect=_copy), \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture), \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", side_effect=_copy),
+            patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture),
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
+        ):
             paint_message_items(ctx, control, items)
 
         assert "PARTIAL_NOT_IN_MESSAGES" not in (model.Text or "")
@@ -941,11 +872,13 @@ class TestPaintMessageItems:
         def _capture(_model, _cursor, text, **_kwargs):
             written.append(text)
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control") as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.insert_string_at_rich_cursor", side_effect=_capture),
+        ):
             paint_message_items(ctx, control, [("assistant", "<p>Hi</p><script>alert(1)</script>")])
 
         mock_copy.assert_not_called()
@@ -967,12 +900,14 @@ class TestPaintMessageItems:
         doc = MagicMock()
         doc.getText.return_value.getString.return_value = "Assistant: List<String> <user@example.com>"
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc), \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None) as mock_copy, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain, \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc),
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None) as mock_copy,
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as mock_plain,
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
+        ):
             paint_message_items(ctx, control, [("assistant", "<p>List<String> <user@example.com></p>")])
 
         mock_copy.assert_called_once()
@@ -986,12 +921,14 @@ class TestPaintMessageItems:
         doc = MagicMock()
         doc.getText.return_value.getString.return_value = "You: hello\n\nAssistant: bold"
 
-        with patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc) as mock_create, \
-             patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"), \
-             patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"), \
-             patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.force_rich_full_reformat"), \
-             patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"):
+        with (
+            patch("plugin.chatbot.rich_text_paste.create_hidden_html_writer", return_value=doc) as mock_create,
+            patch("plugin.chatbot.rich_text_paste.configure_hidden_writer_for_chat"),
+            patch("plugin.chatbot.rich_text_paste.render_messages_to_hidden_doc"),
+            patch("plugin.chatbot.rich_text_paste._copy_formatted_from_hidden_doc_to_control", return_value=None),
+            patch("plugin.chatbot.rich_text_paste.force_rich_full_reformat"),
+            patch("plugin.chatbot.rich_text_paste.scroll_rich_to_tail"),
+        ):
             items = [("user", "hello"), ("assistant", "<p><b>bold</b></p>")]
             paint_message_items(ctx, control, items)
 
@@ -1010,10 +947,12 @@ class TestPaintMessageItems:
         src_text.createEnumeration.return_value = para_enum
         src_doc.getText.return_value = src_text
 
-        with patch("plugin.chatbot.rich_text_paste.focus_preserved", _immediate_focus), \
-             patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=ChatTheme(0, 1, 2)), \
-             patch("plugin.chatbot.rich_text_paste._rich_control_bg_color", return_value=0), \
-             patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0):
+        with (
+            patch("plugin.chatbot.rich_text_paste.focus_preserved", _immediate_focus),
+            patch("plugin.chatbot.rich_text_paste.ChatTheme.resolve", return_value=ChatTheme(0, 1, 2)),
+            patch("plugin.chatbot.rich_text_paste._rich_control_bg_color", return_value=0),
+            patch("plugin.chatbot.rich_text_paste.get_control_text_length", return_value=0),
+        ):
             reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="user")
 
         assert reason == "no_content_inserted"
@@ -1052,19 +991,11 @@ class TestFlattenTextTableCopy:
         assert _text_table_cell_rows(multiline) == [["a b", "l1 l2"], ["x y", "ok"]]
 
     def test_tab_stops_use_max_column_width_not_header(self):
-        rows = [
-            ["Item", "Description", "Quantity"],
-            ["Apples", "Fresh red apples", "12"],
-            ["Bananas", "Ripe yellow bananas", "8"],
-            ["Oranges", "Juicy orange citrus", "15"],
-        ]
+        rows = [["Item", "Description", "Quantity"], ["Apples", "Fresh red apples", "12"], ["Bananas", "Ripe yellow bananas", "8"], ["Oranges", "Juicy orange citrus", "15"]]
         max_ems = _max_column_ems(rows)
         assert max_ems[0] == _cell_width_em("Bananas")  # wider than bold Item
         stops = _tab_stop_positions_twips(rows)
-        assert stops == (
-            _column_width_twips(max_ems[0]),
-            _column_width_twips(max_ems[0]) + _column_width_twips(max_ems[1]),
-        )
+        assert stops == (_column_width_twips(max_ems[0]), _column_width_twips(max_ems[0]) + _column_width_twips(max_ems[1]))
         header_only = _tab_stop_positions_twips([rows[0]])
         assert header_only[0] < stops[0]
         # Tab is past the longest glyph so Bananas cannot skip the first stop.
@@ -1072,11 +1003,7 @@ class TestFlattenTextTableCopy:
         assert stops[0] > bananas_twips
 
     def test_tab_stops_tighter_than_char_count_plus_8pt_for_even_cells(self):
-        rows = [
-            ["Header 1", "Header 2", "Header 3"],
-            ["Row 1 Col 1", "Row 1 Col 2", "Row 1 Col 3"],
-            ["Row 2 Col 1", "Row 2 Col 2", "Row 2 Col 3"],
-        ]
+        rows = [["Header 1", "Header 2", "Header 3"], ["Row 1 Col 1", "Row 1 Col 2", "Row 1 Col 3"], ["Row 2 Col 1", "Row 2 Col 2", "Row 2 Col 3"]]
         stops = _tab_stop_positions_twips(rows)
         old = int(round((11 * 10.0 * 0.5 + 8.0) * 20))  # previous 0.5em + 8pt slack
         assert stops[0] < old
@@ -1101,13 +1028,7 @@ class TestFlattenTextTableCopy:
         model.createTextCursor.return_value = MagicMock()
         control.getModel.return_value = model
         src_doc = MagicMock()
-        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum(
-            [
-                _body_paragraph("before"),
-                _body_table([["Col A", "Col B"], ["stream", "plain"]]),
-                _body_paragraph("after"),
-            ]
-        )
+        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum([_body_paragraph("before"), _body_table([["Col A", "Col B"], ["stream", "plain"]]), _body_paragraph("after")])
         theme = ChatTheme(0, 1, 2)
         inserted: list[str] = []
         header_flags: list[tuple[str, bool, bool]] = []
@@ -1117,9 +1038,7 @@ class TestFlattenTextTableCopy:
             header_flags.append((text, bool(kwargs.get("bold")), bool(kwargs.get("underline"))))
 
         with _copy_patches(theme, text_len=1, insert_side_effect=_capture):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
         assert "before" in inserted
@@ -1147,14 +1066,8 @@ class TestFlattenTextTableCopy:
         def _capture(_model, _cursor, text, char_color=None, **kwargs):
             calls.append((text, kwargs.get("bold"), kwargs.get("underline")))
 
-        with _copy_patches(theme, text_len=1, insert_side_effect=_capture), \
-             patch(
-                 "plugin.chatbot.rich_text_paste._list_prefix_for_paragraph",
-                 side_effect=lambda para, _counters: "1. " if para is item else "",
-             ):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+        with _copy_patches(theme, text_len=1, insert_side_effect=_capture), patch("plugin.chatbot.rich_text_paste._list_prefix_for_paragraph", side_effect=lambda para, _counters: "1. " if para is item else ""):
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
         assert ("1. ", False, False) in calls
@@ -1166,24 +1079,13 @@ class TestFlattenTextTableCopy:
         model.createTextCursor.return_value = dest_cursor
         control.getModel.return_value = model
         src_doc = MagicMock()
-        cells = [
-            ["Item", "Description", "Quantity"],
-            ["Bananas", "Ripe yellow bananas", "8"],
-        ]
-        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum(
-            [_body_table(cells)]
-        )
+        cells = [["Item", "Description", "Quantity"], ["Bananas", "Ripe yellow bananas", "8"]]
+        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum([_body_table(cells)])
         theme = ChatTheme(0, 1, 2)
         applied: list[tuple[int, ...]] = []
 
-        with _copy_patches(theme, text_len=1), \
-             patch(
-                 "plugin.chatbot.rich_text_paste._apply_table_tab_stops",
-                 side_effect=lambda _cursor, positions: applied.append(tuple(positions)),
-             ):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+        with _copy_patches(theme, text_len=1), patch("plugin.chatbot.rich_text_paste._apply_table_tab_stops", side_effect=lambda _cursor, positions: applied.append(tuple(positions))):
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
         expected = _tab_stop_positions_twips(cells)
@@ -1196,29 +1098,16 @@ class TestFlattenTextTableCopy:
         model.createTextCursor.return_value = dest_cursor
         control.getModel.return_value = model
         src_doc = MagicMock()
-        cells = [
-            ["Item", "Description"],
-            ["Apples", "Fresh red apples"],
-            ["Bananas", "Ripe yellow bananas"],
-        ]
-        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum(
-            [_body_table(cells)]
-        )
+        cells = [["Item", "Description"], ["Apples", "Fresh red apples"], ["Bananas", "Ripe yellow bananas"]]
+        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum([_body_table(cells)])
         theme = ChatTheme(0, 1, 2)
         pads: list[tuple[int, int]] = []
 
         def _capture_vpad(cursor, *, top=0, bottom=0):
             pads.append((top, bottom))
 
-        with _copy_patches(theme, text_len=1), \
-             patch("plugin.chatbot.rich_text_paste._apply_table_tab_stops"), \
-             patch(
-                 "plugin.chatbot.rich_text_paste._apply_table_row_vpad",
-                 side_effect=_capture_vpad,
-             ):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+        with _copy_patches(theme, text_len=1), patch("plugin.chatbot.rich_text_paste._apply_table_tab_stops"), patch("plugin.chatbot.rich_text_paste._apply_table_row_vpad", side_effect=_capture_vpad):
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
         pad = _TABLE_V_PAD_MM100
@@ -1230,15 +1119,11 @@ class TestFlattenTextTableCopy:
         model.createTextCursor.return_value = MagicMock()
         control.getModel.return_value = model
         src_doc = MagicMock()
-        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum(
-            [_body_table([["only"]])]
-        )
+        src_doc.getText.return_value.createEnumeration.return_value = _uno_enum([_body_table([["only"]])])
         theme = ChatTheme(0, 1, 2)
 
         with _copy_patches(theme, text_len=1):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason is None
 
@@ -1265,19 +1150,15 @@ class TestFlattenTextTableCopy:
         theme = ChatTheme(0, 1, 2)
 
         from plugin.calc.navigation import cell_link_registry
+
         cell_link_registry.clear(control)
         try:
             with _copy_patches(theme, text_len=10) as mock_len:
-                reason = _copy_formatted_from_hidden_doc_to_control(
-                    src_doc,
-                    control,
-                    MagicMock(),
-                    role="assistant",
-                    cell_link_targets=[("Sheet1.A1", "Sheet1.A1")],
-                )
+                reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant", cell_link_targets=[("Sheet1.A1", "Sheet1.A1")])
 
             assert reason is None
             from plugin.chatbot.rich_text import CHAT_FONT_NAME
+
             assert font_sets == [CHAT_FONT_NAME, "Liberation Sans"]
             # One length read per copy; offsets are tracked locally because reading the length walks the whole control.
             assert mock_len.call_count == 1
@@ -1320,13 +1201,7 @@ class TestFlattenTextTableCopy:
         cell_link_registry.clear(control)
         try:
             with _copy_patches(theme):
-                reason = _copy_formatted_from_hidden_doc_to_control(
-                    src_doc,
-                    control,
-                    MagicMock(),
-                    role="assistant",
-                    cell_link_targets=list(queue),
-                )
+                reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant", cell_link_targets=list(queue))
             assert reason is None
             registered = [addr for _s, _e, addr in cell_link_registry._spans.get(id(control), [])]
             assert registered == expected_spans
@@ -1355,13 +1230,7 @@ class TestFlattenTextTableCopy:
         cell_link_registry.clear(control)
         try:
             with _copy_patches(theme), patch("plugin.chatbot.rich_text_paste._tag_cell_link") as tag:
-                reason = _copy_formatted_from_hidden_doc_to_control(
-                    src_doc,
-                    control,
-                    MagicMock(),
-                    role="assistant",
-                    cell_link_targets=[("$A$1", "A1")],
-                )
+                reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant", cell_link_targets=[("$A$1", "A1")])
             assert reason is None
             assert [c.args[3] for c in tag.call_args_list] == ["Sheet2.B3", "Q1 Data.C5"]
         finally:
@@ -1395,13 +1264,12 @@ class TestFlattenTextTableCopy:
         control.getModel.return_value = model
 
         inserted_strings: list[str] = []
+
         def _capture(_model, _cursor, text, char_color=None, **_kw):
             inserted_strings.append(text)
 
         with _copy_patches(insert_side_effect=_capture):
-            reason = _copy_formatted_from_hidden_doc_to_control(
-                src_doc, control, MagicMock(), role="assistant",
-            )
+            reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
 
         assert reason == "element_skipped"
         assert "portion1" in inserted_strings
@@ -1438,9 +1306,7 @@ class TestFlattenTextTableCopy:
         cell_link_registry.clear(control)
         try:
             with _copy_patches(len_side_effect=_mock_len, insert_side_effect=_mock_insert):
-                reason = _copy_formatted_from_hidden_doc_to_control(
-                    src_doc, control, MagicMock(), role="assistant",
-                )
+                reason = _copy_formatted_from_hidden_doc_to_control(src_doc, control, MagicMock(), role="assistant")
             assert reason is None
             full_text = "".join(landed_text)
             spans = cell_link_registry._spans.get(id(control), [])
@@ -1453,7 +1319,6 @@ class TestFlattenTextTableCopy:
             cell_link_registry.clear(control)
 
 
-
 def test_plain_fallback_text_drops_script_and_unescapes():
     assert plain_fallback_text("<script>alert(1)</script><p>a &amp; b</p>") == "a & b"
 
@@ -1462,10 +1327,7 @@ def test_plain_transcript_text_strips_html():
     from plugin.chatbot.rich_text_paste import plain_transcript_text
 
     session = MagicMock(history_notice="")
-    session.messages = [
-        {"role": "user", "content": "<b>hello</b>"},
-        {"role": "assistant", "content": "<p>done</p>"},
-    ]
+    session.messages = [{"role": "user", "content": "<b>hello</b>"}, {"role": "assistant", "content": "<p>done</p>"}]
     plain = plain_transcript_text(session, greeting="<i>Welcome</i>")
     assert "<p>" not in plain
     assert "</p>" not in plain
@@ -1481,14 +1343,7 @@ def test_plain_transcript_text_shows_typed_slash_line():
     from plugin.chatbot.rich_text_paste import plain_transcript_text
 
     session = MagicMock(history_notice="")
-    session.messages = [
-        {
-            "role": "user",
-            "content": "Expanded system prompt instructions for summarize",
-            "_transcript_text": "/summarize in 400 words",
-        },
-        {"role": "assistant", "content": "<p>Summary.</p>"},
-    ]
+    session.messages = [{"role": "user", "content": "Expanded system prompt instructions for summarize", "_transcript_text": "/summarize in 400 words"}, {"role": "assistant", "content": "<p>Summary.</p>"}]
     plain = plain_transcript_text(session)
     assert "You: /summarize in 400 words" in plain
     assert "Expanded system prompt" not in plain
@@ -1499,11 +1354,7 @@ def test_plain_transcript_text_keeps_stop_banner_on_its_own_line():
     from plugin.chatbot.tool_loop_actions import STOP_LINE
 
     session = MagicMock(history_notice="")
-    session.messages = [
-        {"role": "user", "content": "q"},
-        {"role": "assistant", "content": "<p>partial</p>"},
-        {"role": "assistant", "content": STOP_LINE},
-    ]
+    session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "<p>partial</p>"}, {"role": "assistant", "content": STOP_LINE}]
     plain = plain_transcript_text(session)
     assert "partial\n\n[Stopped by user]" in plain
 
@@ -1558,10 +1409,7 @@ def test_hidden_writer_close_failure_does_not_escape():
     doc.close.assert_called_once_with(True)
 
 
-@pytest.mark.skipif(
-    is_release_build() or not module_source_contains(rich_text_paste_module, "hidden writer close failed"),
-    reason="Stripped release bundle removes logger .debug call sites (scripts/strip_code.py)",
-)
+@pytest.mark.skipif(is_release_build() or not module_source_contains(rich_text_paste_module, "hidden writer close failed"), reason="Stripped release bundle removes logger .debug call sites (scripts/strip_code.py)")
 def test_hidden_writer_close_failure_logs_exc_info(caplog):
     """CloseVeto-style failure logs traceback exc_info at all three hidden-writer sites."""
     control = MagicMock()
@@ -1611,27 +1459,13 @@ def test_hidden_writer_close_failure_logs_exc_info(caplog):
 
 
 def test_extract_cell_links_from_html():
-    html = (
-        '<p>See <a href="cell://B2">B2</a> and <a href="writeragent-cell://C3">cell C3</a> '
-        'and <a href="cell://Orders!A1">jump</a>.</p>'
-    )
-    assert extract_cell_links_from_html(html) == [
-        ("B2", "B2"),
-        ("cell C3", "C3"),
-        ("jump", "Orders.A1"),
-    ]
+    html = '<p>See <a href="cell://B2">B2</a> and <a href="writeragent-cell://C3">cell C3</a> and <a href="cell://Orders!A1">jump</a>.</p>'
+    assert extract_cell_links_from_html(html) == [("B2", "B2"), ("cell C3", "C3"), ("jump", "Orders.A1")]
 
 
 def test_cell_links_for_rows():
-    rows = [
-        ("user", "Check cell A1"),
-        ("assistant", '<a href="cell://Sheet1.B2">B2</a> and <a href="cell://C3">C3</a>'),
-        ("user", ""),
-    ]
-    assert cell_links_for_rows(rows) == [
-        ("B2", "Sheet1.B2"),
-        ("C3", "C3"),
-    ]
+    rows = [("user", "Check cell A1"), ("assistant", '<a href="cell://Sheet1.B2">B2</a> and <a href="cell://C3">C3</a>'), ("user", "")]
+    assert cell_links_for_rows(rows) == [("B2", "Sheet1.B2"), ("C3", "C3")]
 
 
 def test_portion_cell_href():

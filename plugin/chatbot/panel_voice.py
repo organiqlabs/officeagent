@@ -5,15 +5,7 @@ import os
 import threading
 from typing import Any, Callable, NamedTuple
 
-from plugin.chatbot.record_gesture import (
-    EMPTY_TAKES_EXIT,
-    RECORD_HOLD_MS,
-    STICKY_TTS_POLL_MS,
-    exit_sticky,
-    gesture_hold_elapsed,
-    hands_free_silence_text,
-    hands_free_status_text,
-)
+from plugin.chatbot.record_gesture import EMPTY_TAKES_EXIT, RECORD_HOLD_MS, STICKY_TTS_POLL_MS, exit_sticky, gesture_hold_elapsed, hands_free_silence_text, hands_free_status_text
 from plugin.chatbot.dialogs import query_text, set_model_enabled
 from plugin.chatbot.history_db import AUDIO_ATTACHED_PLACEHOLDER
 from plugin.chatbot.send_state import SendEvent, SendEventKind, StartSendEffect, spawn_scope
@@ -26,15 +18,7 @@ from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main
 from plugin.framework.send_cancellation import is_cancelled
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.tool_loop_actions import (
-    assign_send_outcome,
-    clear_pending_audio_wav,
-    send_outcome_is_stopped,
-    send_outcome_terminal_display,
-    session_for_turn,
-    current_turn,
-    STOP_LINE,
-)
+from plugin.chatbot.tool_loop_actions import assign_send_outcome, clear_pending_audio_wav, send_outcome_is_stopped, send_outcome_terminal_display, session_for_turn, current_turn, STOP_LINE
 
 log = logging.getLogger(__name__)
 
@@ -75,13 +59,7 @@ class _CancellableWaiter:
             self._event.set()
             self._event = None
 
-    def wait_and_post(
-        self,
-        delay_ms: int,
-        executor: Any,
-        callback: Callable[[], None],
-        name: str,
-    ) -> None:
+    def wait_and_post(self, delay_ms: int, executor: Any, callback: Callable[[], None], name: str) -> None:
         self.cancel()
         ev = threading.Event()
         self._event = ev
@@ -129,22 +107,13 @@ def _check_stt_eligibility() -> _SttEligibility:
     """
     # Lazy: heavy/optional STT backend.
     from plugin.audio.stt_service import uses_local_stt
-    from plugin.framework.client.model_fetcher import (
-        get_stt_model,
-        get_text_model,
-        has_native_audio,
-    )
+    from plugin.framework.client.model_fetcher import get_stt_model, get_text_model, has_native_audio
 
     local_stt = uses_local_stt()
     current_model = get_text_model()
     needs_stt = local_stt or has_native_audio(current_model, get_current_endpoint()) is False
     stt_model = get_stt_model() if needs_stt else ""
-    return _SttEligibility(
-        needs_stt=needs_stt,
-        local_stt=local_stt,
-        stt_model=stt_model,
-        current_model=current_model,
-    )
+    return _SttEligibility(needs_stt=needs_stt, local_stt=local_stt, stt_model=stt_model, current_model=current_model)
 
 
 def _format_transcription_error(err: Exception) -> str:
@@ -241,12 +210,7 @@ class PanelVoiceController:
         if step.cancel_timer:
             self._hold_waiter.cancel()
         if step.start_timer:
-            self._hold_waiter.wait_and_post(
-                RECORD_HOLD_MS,
-                self._panel.queue_executor,
-                self._on_record_hold_elapsed,
-                "record-hold",
-            )
+            self._hold_waiter.wait_and_post(RECORD_HOLD_MS, self._panel.queue_executor, self._on_record_hold_elapsed, "record-hold")
         if step.dispatch_record:
             stop_tts()
             self._panel.dispatch(SendEvent(SendEventKind.RECORD_CLICKED))
@@ -304,12 +268,7 @@ class PanelVoiceController:
             log.debug("hands-free re-record: is_speaking failed", exc_info=True)
         if speaking:
             log.debug("Hands-free record waiting for TTS")
-            self._sticky_waiter.wait_and_post(
-                STICKY_TTS_POLL_MS,
-                self._panel.queue_executor,
-                self._poll_sticky_rerecord,
-                "sticky-rerecord",
-            )
+            self._sticky_waiter.wait_and_post(STICKY_TTS_POLL_MS, self._panel.queue_executor, self._poll_sticky_rerecord, "sticky-rerecord")
         else:
             log.info("Hands-free record restarting")
             self._panel.dispatch(SendEvent(SendEventKind.RECORD_CLICKED))
@@ -397,17 +356,10 @@ class PanelVoiceController:
         best_effort(lambda: os.remove(wav_path), "cleanup audio wav")
         self._panel.audio_wav_path = None
 
-    def _prepare_stt(
-        self, wav_path: str, stt_model: str
-    ) -> tuple[Any, Callable[[], str]] | None:
+    def _prepare_stt(self, wav_path: str, stt_model: str) -> tuple[Any, Callable[[], str]] | None:
         """Prepare STT client/status and return ``(cancel_scope, _call)`` or ``None``."""
         # Lazy: heavy/optional STT backend.
-        from plugin.audio.stt_service import (
-            status_for_transcription,
-            terminate_stt_process,
-            transcribe,
-            uses_local_stt,
-        )
+        from plugin.audio.stt_service import status_for_transcription, terminate_stt_process, transcribe, uses_local_stt
 
         # getattr: a duck-typed host (the smol _do_send double) has no field
         # until this call sets it. Missing means nothing is in flight.
@@ -430,12 +382,7 @@ class PanelVoiceController:
                 # Always create a fresh client to avoid reusing previous STT endpoint/key;
                 # omit the key here so a locked keyring does not block the UI thread.
                 api_config = get_api_config(with_api_key=False)
-                client = LlmClient(
-                    api_config,
-                    self._panel.ctx,
-                    cancel=cancel_scope,
-                    register_with_send=False,
-                )
+                client = LlmClient(api_config, self._panel.ctx, cancel=cancel_scope, register_with_send=False)
                 if not is_cancelled(cancel_scope):
                     client.clear_stop()
 
@@ -461,13 +408,7 @@ class PanelVoiceController:
                     # prompt does not block the UI thread; a locked key surfaces as
                     # a transcription error.
                     fill_api_key(client.config)
-                return transcribe(
-                    wav_path,
-                    client=client,
-                    model=stt_model,
-                    on_status=on_status,
-                    on_spawn=_on_spawn,
-                )
+                return transcribe(wav_path, client=client, model=stt_model, on_status=on_status, on_spawn=_on_spawn)
 
             return cancel_scope, _call
         except BaseException:
@@ -556,12 +497,7 @@ class PanelVoiceController:
         assign_send_outcome(self._panel, "error")
         self._panel._restore_query_text(query_text)
 
-    def start_stt_worker(
-        self,
-        wav_path: str,
-        stt_model: str,
-        on_done: Callable[[Any, str, Exception | None], None],
-    ) -> bool:
+    def start_stt_worker(self, wav_path: str, stt_model: str, on_done: Callable[[Any, str, Exception | None], None]) -> bool:
         """Run STT on a worker thread and invoke *on_done* on the main thread after cleanup.
 
         Returns False without starting a worker if STT is already in flight or
@@ -594,11 +530,7 @@ class PanelVoiceController:
                 transcript = _call()
             except Exception as exc:
                 err = exc
-            self._panel.queue_executor.post(
-                lambda: _finish(transcript, err),
-                bound_scope=None,
-                force_queue=True,
-            )
+            self._panel.queue_executor.post(lambda: _finish(transcript, err), bound_scope=None, force_queue=True)
 
         try:
             run_in_background(_worker, name="stt-transcribe", dedicated=True)
@@ -702,11 +634,7 @@ class PanelVoiceController:
                 if eligibility.local_stt:
                     log.info("_do_send: local Whisper STT (chat model %s)", eligibility.current_model)
                 else:
-                    log.warning(
-                        "_do_send: model %s has no native audio, using stt fallback %s",
-                        eligibility.current_model,
-                        eligibility.stt_model,
-                    )
+                    log.warning("_do_send: model %s has no native audio, using stt fallback %s", eligibility.current_model, eligibility.stt_model)
                 try:
                     transcript = self.transcribe_audio(self._panel.audio_wav_path, eligibility.stt_model)
                 except Exception as e:
@@ -715,9 +643,7 @@ class PanelVoiceController:
 
                 return self._apply_stt_transcript(transcript, query_text)
             else:
-                err_msg = _(
-                    "[Model {0} does not support native audio. Please select an STT Model in Settings.]"
-                ).format(eligibility.current_model)
+                err_msg = _("[Model {0} does not support native audio. Please select an STT Model in Settings.]").format(eligibility.current_model)
                 self._panel._append_response("\n%s\n" % err_msg)
                 assign_send_outcome(self._panel, "error")
                 self._panel._set_status(_("Error"))
@@ -745,22 +671,13 @@ class PanelVoiceController:
             if get_config("audio.tts_enabled") and terminal != "Stopped":
                 spoken = session_for_turn(self._panel)
                 turn = current_turn(self._panel)
-                if (
-                    turn is not None
-                    and spoken is turn.session
-                    and spoken is not None
-                    and spoken.messages
-                ):
+                if turn is not None and spoken is turn.session and spoken is not None and spoken.messages:
                     start_count = turn.send_start_msg_count
                     last_msg = spoken.messages[-1]
                     # Speak only when an assistant message exists and this send appended a new message.
                     # A whitespace-only query or a cancelled send otherwise replays the previous turn: the
                     # session's last message is still that reply.
-                    has_new_assistant_msg = (
-                        last_msg.get("role") == "assistant"
-                        and bool(last_msg.get("content"))
-                        and len(spoken.messages) > start_count
-                    )
+                    has_new_assistant_msg = last_msg.get("role") == "assistant" and bool(last_msg.get("content")) and len(spoken.messages) > start_count
                     if has_new_assistant_msg:
                         content_to_speak = last_msg["content"].replace(STOP_LINE, "")
                         if content_to_speak.strip():

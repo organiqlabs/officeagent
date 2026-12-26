@@ -88,53 +88,9 @@ if TYPE_CHECKING:
 
 _FILES, _PROCESS, _NETWORK, _CTYPES, _THREAD, _AUDIT = "files", "process", "network", "ctypes", "thread", "audit"
 _EVENT_KIND: dict[str, str] = {
-    **dict.fromkeys(
-        (
-            "open",
-            "os.remove",
-            "os.rmdir",
-            "os.rename",
-            "os.mkdir",
-            "os.link",
-            "os.symlink",
-            "os.truncate",
-            "os.chmod",
-            "os.chown",
-            "os.utime",
-            "sqlite3.connect",
-        ),
-        _FILES,
-    ),
-    **dict.fromkeys(
-        (
-            "subprocess.Popen",
-            "os.system",
-            "os.exec",
-            "os.posix_spawn",
-            "os.spawn",
-            "os.fork",
-            "os.forkpty",
-            "os.startfile",
-            "os.startfile/2",
-            "pty.spawn",
-            "_winapi.CreateProcess",
-            "webbrowser.open",
-        ),
-        _PROCESS,
-    ),
-    **dict.fromkeys(
-        (
-            "socket.connect",
-            "socket.bind",
-            "socket.sendto",
-            "socket.sendmsg",
-            "socket.getaddrinfo",
-            "socket.gethostbyname",
-            "socket.gethostbyaddr",
-            "socket.getnameinfo",
-        ),
-        _NETWORK,
-    ),
+    **dict.fromkeys(("open", "os.remove", "os.rmdir", "os.rename", "os.mkdir", "os.link", "os.symlink", "os.truncate", "os.chmod", "os.chown", "os.utime", "sqlite3.connect"), _FILES),
+    **dict.fromkeys(("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty", "os.startfile", "os.startfile/2", "pty.spawn", "_winapi.CreateProcess", "webbrowser.open"), _PROCESS),
+    **dict.fromkeys(("socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr", "socket.getnameinfo"), _NETWORK),
     **dict.fromkeys(("ctypes.dlopen", "ctypes.dlsym", "ctypes.dlsym/handle"), _CTYPES),
     **dict.fromkeys(("_thread.start_new_thread", "_thread.start_joinable_thread"), _THREAD),
     **dict.fromkeys(("sys.addaudithook", "sys.remote_exec", "sys.settrace", "sys.setprofile"), _AUDIT),
@@ -181,14 +137,7 @@ _READABLE_ROOTS = (_STDLIB_DIR, *_SITE_ROOTS, *(os.path.join(p, "") for p in zon
 # call. The guards of _guards call them, and a script that loads a named library runs _rewrite and
 # executor. Their frames count as the script asking; the frames of an engine file missing here would
 # pass as host code.
-_ENGINE_FILES = frozenset(
-    {
-        _gates.check_safer_result.__code__.co_filename,
-        _guards._refuse.__code__.co_filename,
-        _rewrite.script_policy.__code__.co_filename,
-        executor.evaluate.__code__.co_filename,
-    }
-)
+_ENGINE_FILES = frozenset({_gates.check_safer_result.__code__.co_filename, _guards._refuse.__code__.co_filename, _rewrite.script_policy.__code__.co_filename, executor.evaluate.__code__.co_filename})
 _IMPORT_FILE = "<frozen importlib._bootstrap>"
 # socket._fallback_socketpair binds and connects on loopback to build a pair, and asyncio event loops need one (Lib/socket.py).
 _SOCKET_FILE = _STDLIB_DIR + "socket.py"
@@ -196,15 +145,7 @@ _SOCKETPAIR_NAMES = frozenset({"socketpair", "_fallback_socketpair"})
 # Fixed files the standard library reads for itself: mimetypes.init reads mimetypes.knownfiles
 # (Lib/mimetypes.py); freedesktop_os_release, _mac_ver_xml and libc_ver without an argument read
 # the others (Lib/platform.py).
-_READABLE_FILES = frozenset(
-    (
-        *mimetypes.knownfiles,
-        "/etc/os-release",
-        "/usr/lib/os-release",
-        "/System/Library/CoreServices/SystemVersion.plist",
-        os.path.realpath(sys.executable),
-    )
-)
+_READABLE_FILES = frozenset((*mimetypes.knownfiles, "/etc/os-release", "/usr/lib/os-release", "/System/Library/CoreServices/SystemVersion.plist", os.path.realpath(sys.executable)))
 # threading.Thread.start hands the bound Thread._bootstrap to _thread, so it is the outermost
 # frame of every threading.Thread and its first local is the Thread (Lib/threading.py, Thread.start).
 # Thread._bootstrap_inner applies threading.gettrace() / getprofile() to each new thread
@@ -228,9 +169,7 @@ _TEST_CAPI_MODULES = ("_testcapi", "_testinternalcapi", "_testlimitedcapi")
 def _is_transparent(filename: str) -> bool:
     known = _TRANSPARENT.get(filename)
     if known is None:
-        known = _TRANSPARENT[filename] = filename.startswith("<") or (
-            filename.startswith(_STDLIB_DIR) and not filename.startswith(_SITE_ROOTS)
-        )
+        known = _TRANSPARENT[filename] = filename.startswith("<") or (filename.startswith(_STDLIB_DIR) and not filename.startswith(_SITE_ROOTS))
     return known
 
 
@@ -291,18 +230,10 @@ def _capabilities(policy: SandboxPolicy | Policy) -> _Capabilities:
         if isinstance(policy, SandboxPolicy):
             # "Extra modules" names what the user trusts to do its own internal work.
             return module.partition(".")[0] in opened
-        capability = matches_prefix(module, PROCESS_MODULES) or (
-            kind == _NETWORK and matches_prefix(module, NETWORK_BLOCKED_MODULES)
-        )
+        capability = matches_prefix(module, PROCESS_MODULES) or (kind == _NETWORK and matches_prefix(module, NETWORK_BLOCKED_MODULES))
         return capability and policy.allows(module)
 
-    return _Capabilities(
-        files=policy.files,
-        process=process or not opened.isdisjoint(("os", "posix", "nt", "subprocess", "multiprocessing", "pty")),
-        network=policy.network or not opened.isdisjoint(("socket", "_socket", "asyncio")),
-        opened=opened,
-        trusts=trusts,
-    )
+    return _Capabilities(files=policy.files, process=process or not opened.isdisjoint(("os", "posix", "nt", "subprocess", "multiprocessing", "pty")), network=policy.network or not opened.isdisjoint(("socket", "_socket", "asyncio")), opened=opened, trusts=trusts)
 
 
 def _guarded_create(mod_name: str, real_create: Any) -> Any:
@@ -388,9 +319,7 @@ def _hook(event: str, args: tuple[Any, ...], _kind: Any = _EVENT_KIND.get) -> No
             return
         if event == "open" and not args[2] & _WRITE_FLAGS:
             path = args[0]
-            if type(path) is str and (
-                path in _READABLE_FILES or (os.path.isabs(path) and os.path.normpath(path).startswith(_READABLE_ROOTS))
-            ):
+            if type(path) is str and (path in _READABLE_FILES or (os.path.isabs(path) and os.path.normpath(path).startswith(_READABLE_ROOTS))):
                 return
     elif kind == _PROCESS:
         if caps.process:
@@ -404,19 +333,11 @@ def _hook(event: str, args: tuple[Any, ...], _kind: Any = _EVENT_KIND.get) -> No
     elif kind == _THREAD:
         if "_thread" in caps.opened:
             return
-    elif (
-        "sys" in caps.opened
-        or (
-            # Thread._bootstrap_inner applies the process-wide threading trace/profile hooks to
-            # every new thread (Lib/threading.py, Thread._bootstrap_inner). Allow it only while
-            # both hooks are still the host's snapshot from when the window opened.
-            event in ("sys.settrace", "sys.setprofile")
-            and top is not None
-            and top.f_code is _BOOTSTRAP_INNER_CODE
-            and (win := _WINDOW) is not None
-            and threading.gettrace() is win.thread_hooks[0]
-            and threading.getprofile() is win.thread_hooks[1]
-        )
+    elif "sys" in caps.opened or (
+        # Thread._bootstrap_inner applies the process-wide threading trace/profile hooks to
+        # every new thread (Lib/threading.py, Thread._bootstrap_inner). Allow it only while
+        # both hooks are still the host's snapshot from when the window opened.
+        event in ("sys.settrace", "sys.setprofile") and top is not None and top.f_code is _BOOTSTRAP_INNER_CODE and (win := _WINDOW) is not None and threading.gettrace() is win.thread_hooks[0] and threading.getprofile() is win.thread_hooks[1]
     ):
         return
     # PermissionError is an OSError, so stdlib callers such as linecache.updatecache (Lib/linecache.py)

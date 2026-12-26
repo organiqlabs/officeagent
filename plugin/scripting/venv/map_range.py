@@ -16,11 +16,7 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple
 
-from plugin.scripting.calc_range import (
-    CalcRange,
-    is_pandas_frame_or_series,
-    ensure_rectangular_2d,
-)
+from plugin.scripting.calc_range import CalcRange, is_pandas_frame_or_series, ensure_rectangular_2d
 from plugin.scripting.venv.coerce import is_missing_value
 
 log = logging.getLogger(__name__)
@@ -129,10 +125,7 @@ def rewrap_output(results: list[Any], inspected: InspectedInput) -> Any:
     return [results[i * ncols : (i + 1) * ncols] for i in range(nrows)]
 
 
-def broadcast_args(
-    *args: Any,
-    **kwargs: Any,
-) -> BroadcastResult:
+def broadcast_args(*args: Any, **kwargs: Any) -> BroadcastResult:
     """Inspect arguments and broadcast scalars across vector length.
 
     Returns:
@@ -144,9 +137,7 @@ def broadcast_args(
     inspected_args = [inspect_input(a) for a in args]
     inspected_kwargs = {k: inspect_input(v) for k, v in kwargs.items()}
 
-    all_named = [(f"parameter {i + 1}", insp) for i, insp in enumerate(inspected_args)] + [
-        (f"parameter {k!r}", insp) for k, insp in inspected_kwargs.items()
-    ]
+    all_named = [(f"parameter {i + 1}", insp) for i, insp in enumerate(inspected_args)] + [(f"parameter {k!r}", insp) for k, insp in inspected_kwargs.items()]
     vector_named = [(name, insp) for name, insp in all_named if not insp.is_scalar]
     vector_arg_indices = [i for i, insp in enumerate(inspected_args) if not insp.is_scalar]
     vector_kwarg_keys = [k for k, insp in inspected_kwargs.items() if not insp.is_scalar]
@@ -163,15 +154,9 @@ def broadcast_args(
                 has_grid = (insp.nrows > 1 and insp.ncols > 1) or (target_shape[0] > 1 and target_shape[1] > 1)
                 prefix = f"{name} has shape {insp.nrows}×{insp.ncols}, expected {target_shape[0]}×{target_shape[1]}"
                 if has_grid:
-                    raise ValueError(
-                        f"{prefix}; Cannot pair an M×N grid with a vector parameter; broadcast only with scalars."
-                    )
+                    raise ValueError(f"{prefix}; Cannot pair an M×N grid with a vector parameter; broadcast only with scalars.")
                 if insp.length != target_length:
-                    raise ValueError(
-                        f"{name} has shape {insp.nrows}×{insp.ncols} (length {insp.length}), "
-                        f"expected {target_shape[0]}×{target_shape[1]} (length {target_length}); "
-                        "Vector length mismatch; transpose it or pass a scalar."
-                    )
+                    raise ValueError(f"{name} has shape {insp.nrows}×{insp.ncols} (length {insp.length}), expected {target_shape[0]}×{target_shape[1]} (length {target_length}); Vector length mismatch; transpose it or pass a scalar.")
                 raise ValueError(f"{prefix}; Vector orientation mismatch; transpose it or pass a scalar.")
     else:
         primary = inspected_args[0] if inspected_args else (list(inspected_kwargs.values())[0] if inspected_kwargs else inspect_input(None))
@@ -187,13 +172,7 @@ def broadcast_args(
     return BroadcastResult(primary, b_args, b_kwargs, vector_arg_indices, vector_kwarg_keys)
 
 
-def map_over_range(
-    fn: Callable[..., Any],
-    *args: Any,
-    handle_blanks: bool = True,
-    return_errors: bool = True,
-    **kwargs: Any,
-) -> Any:
+def map_over_range(fn: Callable[..., Any], *args: Any, handle_blanks: bool = True, return_errors: bool = True, **kwargs: Any) -> Any:
     """Map a scalar function elementwise over scalar/range/vector inputs.
 
     Args:
@@ -227,9 +206,7 @@ def map_over_range(
             # else first keyword) blanks the row, so an optional scalar such
             # as format_spec="" does not.
             if vector_arg_indices or vector_kwarg_keys:
-                is_blank = any(is_missing_value(row_args[idx]) for idx in vector_arg_indices) or any(
-                    is_missing_value(row_kwargs[k]) for k in vector_kwarg_keys
-                )
+                is_blank = any(is_missing_value(row_args[idx]) for idx in vector_arg_indices) or any(is_missing_value(row_kwargs[k]) for k in vector_kwarg_keys)
             else:
                 main_val = row_args[0] if row_args else (next(iter(row_kwargs.values())) if row_kwargs else None)
                 is_blank = is_missing_value(main_val)

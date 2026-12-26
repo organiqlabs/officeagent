@@ -37,116 +37,26 @@ def test_calc_error_tokens_agree_with_child() -> None:
 @pytest.mark.parametrize(
     ("res", "expected"),
     [
-        (
-            {
-                "status": "error",
-                "code": "VENV_NOT_FOUND",
-                "message": "No python executable found under configured venv: '/missing'",
-            },
-            _VENV_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "VENV_NOT_FOUND",
-                "message": "Could not resolve a Python interpreter (sys.executable missing, ...)",
-            },
-            _VENV_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "VENV_TIMEOUT",
-                "message": "Python worker failed: timed out after 30 seconds Shared Python process restarted (all workbooks).",
-            },
-            _TIMEOUT_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "EXECUTION_TIMEOUT",
-                "message": "Code execution exceeded the maximum execution time of 30 seconds",
-            },
-            _TIMEOUT_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "EXECUTION_TIMEOUT",
-                "message": "Insufficient time to spawn worker.",
-            },
-            _TIMEOUT_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "EXECUTION_TIMEOUT",
-                "message": "python worker spawn handshake timed out",
-            },
-            _TIMEOUT_GUIDANCE,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "USER_STOPPED",
-                "message": "Stopped by user.",
-            },
-            "Error: Stopped by user.",
-        ),
-        (
-            {
-                "status": "error",
-                "code": "VENV_EXEC_ERROR",
-                "message": "Code execution failed at line '1/0' due to: ZeroDivisionError: division by zero",
-            },
-            532,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "VENV_EXEC_ERROR",
-                "message": "result must not be a socket timeout object",
-            },
-            519,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "WORKER_IPC_ERROR",
-                "message": "Python worker failed: host RPC response timed out after 10 seconds ...",
-            },
-            519,
-        ),
-        (
-            {
-                "status": "error",
-                "message": "Python worker failed: timed out after 10 seconds",
-            },
-            519,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "CANCELLED",
-                "message": "any",
-            },
-            519,
-        ),
+        ({"status": "error", "code": "VENV_NOT_FOUND", "message": "No python executable found under configured venv: '/missing'"}, _VENV_GUIDANCE),
+        ({"status": "error", "code": "VENV_NOT_FOUND", "message": "Could not resolve a Python interpreter (sys.executable missing, ...)"}, _VENV_GUIDANCE),
+        ({"status": "error", "code": "VENV_TIMEOUT", "message": "Python worker failed: timed out after 30 seconds Shared Python process restarted (all workbooks)."}, _TIMEOUT_GUIDANCE),
+        ({"status": "error", "code": "EXECUTION_TIMEOUT", "message": "Code execution exceeded the maximum execution time of 30 seconds"}, _TIMEOUT_GUIDANCE),
+        ({"status": "error", "code": "EXECUTION_TIMEOUT", "message": "Insufficient time to spawn worker."}, _TIMEOUT_GUIDANCE),
+        ({"status": "error", "code": "EXECUTION_TIMEOUT", "message": "python worker spawn handshake timed out"}, _TIMEOUT_GUIDANCE),
+        ({"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."}, "Error: Stopped by user."),
+        ({"status": "error", "code": "VENV_EXEC_ERROR", "message": "Code execution failed at line '1/0' due to: ZeroDivisionError: division by zero"}, 532),
+        ({"status": "error", "code": "VENV_EXEC_ERROR", "message": "result must not be a socket timeout object"}, 519),
+        ({"status": "error", "code": "WORKER_IPC_ERROR", "message": "Python worker failed: host RPC response timed out after 10 seconds ..."}, 519),
+        ({"status": "error", "message": "Python worker failed: timed out after 10 seconds"}, 519),
+        ({"status": "error", "code": "CANCELLED", "message": "any"}, 519),
     ],
 )
-def test_addin_result_for_worker_status_by_code(
-    res: dict[str, Any],
-    expected: str | int,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_addin_result_for_worker_status_by_code(res: dict[str, Any], expected: str | int, caplog: pytest.LogCaptureFixture) -> None:
     caplog.clear()
     with caplog.at_level(logging.ERROR, logger="plugin.calc.python.addin_values"):
         out = addin_values.addin_result_for_worker_status(res)
 
-    error_records = [
-        r for r in caplog.records
-        if r.name == "plugin.calc.python.addin_values" and r.levelno >= logging.ERROR
-    ]
+    error_records = [r for r in caplog.records if r.name == "plugin.calc.python.addin_values" and r.levelno >= logging.ERROR]
     if isinstance(expected, str):
         assert out == expected
         assert error_records == []
@@ -162,18 +72,9 @@ def test_addin_result_for_worker_status_by_code(
     [
         (lambda: addin_values.format_addin_error_for_display(RuntimeError("")), "Error: RuntimeError"),
         (lambda: addin_values.format_addin_error_for_display(RuntimeError("x")), "Error: x"),
-        (
-            lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": "#SPILL!"}),
-            "#SPILL!",
-        ),
-        (
-            lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": ""}),
-            "Error: Unknown error",
-        ),
-        (
-            lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": "Error: x"}),
-            "Error: x",
-        ),
+        (lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": "#SPILL!"}), "#SPILL!"),
+        (lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": ""}), "Error: Unknown error"),
+        (lambda: addin_values.addin_result_for_worker_status({"code": "USER_STOPPED", "message": "Error: x"}), "Error: x"),
     ],
 )
 def test_error_cell_text_prefix_rules(call: Any, expected: str) -> None:
@@ -181,9 +82,7 @@ def test_error_cell_text_prefix_rules(call: Any, expected: str) -> None:
 
 
 def test_format_addin_error_for_display_keeps_host_wording() -> None:
-    out = addin_values.format_addin_error_for_display(
-        RuntimeError("marshal post timed out: AsyncCallback unavailable")
-    )
+    out = addin_values.format_addin_error_for_display(RuntimeError("marshal post timed out: AsyncCallback unavailable"))
     assert out == "Error: marshal post timed out: AsyncCallback unavailable"
     assert "Settings" not in out
 
@@ -203,13 +102,7 @@ def test_format_addin_error_for_display_keeps_host_wording() -> None:
         ("#VALUE!", "", "err", None, 519),
         (datetime.date(2026, 8, 8), 46242.0, "n", "date", None),
         (datetime.datetime(2026, 8, 8, 12), 46242.5, "n", "datetime", None),
-        (
-            datetime.datetime(2026, 8, 8, 12, tzinfo=datetime.timezone.utc),
-            46242.5,
-            "n",
-            "datetime",
-            None,
-        ),
+        (datetime.datetime(2026, 8, 8, 12, tzinfo=datetime.timezone.utc), 46242.5, "n", "datetime", None),
         (datetime.time(12), 0.5, "n", "time", None),
         (datetime.timedelta(hours=30), 1.25, "n", "duration", None),
         ("2026-08-08", 46242.0, "n", "date", None),
@@ -225,13 +118,7 @@ def test_format_addin_error_for_display_keeps_host_wording() -> None:
         ("2026-02-30", "2026-02-30", "s", None, None),
     ],
 )
-def test_coerce_spill_value_record(
-    raw: Any,
-    expected_calc: Any,
-    expected_kind: str,
-    expected_cat: str | None,
-    expected_err: int | None,
-) -> None:
+def test_coerce_spill_value_record(raw: Any, expected_calc: Any, expected_kind: str, expected_cat: str | None, expected_err: int | None) -> None:
     rec = addin_values.coerce_spill_value(raw)
     if isinstance(expected_calc, float):
         assert rec.calc_value == pytest.approx(expected_calc, rel=1e-9, abs=1e-9)
@@ -252,9 +139,7 @@ def test_to_stdlib_temporal_and_both_ladders() -> None:
     assert addin_values.to_stdlib_temporal(np.timedelta64("NaT")) is None
 
     assert addin_values.to_stdlib_temporal(np.datetime64("2026-06-25")) == datetime.date(2026, 6, 25)
-    assert addin_values.to_stdlib_temporal(np.datetime64("2026-06-25T00:00:00.500", "ms")) == datetime.datetime(
-        2026, 6, 25, 0, 0, 0, 500000
-    )
+    assert addin_values.to_stdlib_temporal(np.datetime64("2026-06-25T00:00:00.500", "ms")) == datetime.datetime(2026, 6, 25, 0, 0, 0, 500000)
     ns_dt = np.datetime64("2026-06-25T00:00:00.500", "ns")
     assert addin_values.to_stdlib_temporal(ns_dt) == str(ns_dt)
     assert addin_values.to_stdlib_temporal(np.timedelta64(36, "h")) == datetime.timedelta(hours=36)
@@ -361,15 +246,12 @@ def test_to_calc_compatible_jagged_2d_rectangularization() -> None:
     """Jagged 2D lists are padded to a rectangular 2D matrix with empty strings."""
     jagged = [[1, 2, 3], [4, 5], [6]]
     out = addin_values.to_calc_compatible(jagged)
-    assert out == (
-        (1.0, 2.0, 3.0),
-        (4.0, 5.0, ""),
-        (6.0, "", ""),
-    )
+    assert out == ((1.0, 2.0, 3.0), (4.0, 5.0, ""), (6.0, "", ""))
 
 
 def test_to_calc_compatible_duck_typed_numeric() -> None:
     """Custom objects with __float__ are coerced to float."""
+
     class CustomNumber:
         def __init__(self, val: float):
             self.val = val
@@ -416,17 +298,7 @@ def test_overflow_int_becomes_decimal_text() -> None:
 
 
 def test_calc_formula_error_double_and_tokens() -> None:
-    tokens = [
-        ("#VALUE!", 519),
-        ("  #VALUE!  ", 519),
-        ("#NUM!", 503),
-        ("#DIV/0!", 532),
-        ("#N/A", 32767),
-        ("#N/A N/A", 32767),
-        ("#REF!", 524),
-        ("#NAME?", 525),
-        ("#NULL!", 521),
-    ]
+    tokens = [("#VALUE!", 519), ("  #VALUE!  ", 519), ("#NUM!", 503), ("#DIV/0!", 532), ("#N/A", 32767), ("#N/A N/A", 32767), ("#REF!", 524), ("#NAME?", 525), ("#NULL!", 521)]
     for token, expected_code in tokens:
         val = addin_values.py_addin_cell_value(token)
         assert isinstance(val, float)
@@ -486,6 +358,7 @@ def test_na_nan_spill_and_round_trip() -> None:
     assert neg_rec.error_code == 32767
 
     from decimal import Decimal
+
     for inf_val in (float("inf"), float("-inf"), Decimal("Infinity")):
         inf_rec = addin_values.coerce_spill_value(inf_val)
         assert inf_rec.kind == "err"
@@ -561,12 +434,7 @@ def test_py_addin_cell_value_helper_error_dict(caplog: pytest.LogCaptureFixture)
     from plugin.calc.analysis_egress import format_analysis_for_calc
     from plugin.calc.quant_egress import format_quant_for_calc
 
-    quick = {
-        "status": "error",
-        "code": "UNKNOWN_COLUMN",
-        "message": "Unknown columns: Region",
-        "helper": "quick_stats",
-    }
+    quick = {"status": "error", "code": "UNKNOWN_COLUMN", "message": "Unknown columns: Region", "helper": "quick_stats"}
     # Egress formatters keep the dict as text rows. to_calc_compatible still stringifies it.
     assert format_analysis_for_calc(quick) == [["Analysis error (UNKNOWN_COLUMN)"], ["Unknown columns: Region"]]
     assert format_quant_for_calc(quick) == [["Quant error (UNKNOWN_COLUMN)"], ["Unknown columns: Region"]]
@@ -576,25 +444,8 @@ def test_py_addin_cell_value_helper_error_dict(caplog: pytest.LogCaptureFixture)
     mapped = [
         (quick, 519),
         ({"status": "error", "code": "INVALID_PARAM", "message": "bad"}, 519),
-        (
-            {
-                "status": "error",
-                "code": "INVALID_PARAM",
-                "message": "bad",
-                "helper": "describe_data",
-                "details": {"col": "A"},
-            },
-            519,
-        ),
-        (
-            {
-                "status": "error",
-                "code": "MISSING_PACKAGE",
-                "message": "scipy is required for detect_outliers.",
-                "helper": "detect_outliers",
-            },
-            519,
-        ),
+        ({"status": "error", "code": "INVALID_PARAM", "message": "bad", "helper": "describe_data", "details": {"col": "A"}}, 519),
+        ({"status": "error", "code": "MISSING_PACKAGE", "message": "scipy is required for detect_outliers.", "helper": "detect_outliers"}, 519),
         ({"status": "error", "code": "#VALUE!", "message": "x"}, 519),
         ({"status": "error", "code": "#NUM!", "message": "x"}, 503),
         ({"status": "error", "code": "#DIV/0!", "message": "x"}, 532),
@@ -611,15 +462,7 @@ def test_py_addin_cell_value_helper_error_dict(caplog: pytest.LogCaptureFixture)
         ({"status": "error", "code": "NameError", "message": "x"}, 525),
         ({"status": "error", "code": "UnboundLocalError", "message": "x"}, 525),
         ({"status": "error", "code": "ValueError", "message": "x"}, 519),
-        (
-            {
-                "status": "error",
-                "code": "INVALID_PARAM",
-                "message": "failed due to: ZeroDivisionError: div",
-                "helper": "describe_data",
-            },
-            519,
-        ),
+        ({"status": "error", "code": "INVALID_PARAM", "message": "failed due to: ZeroDivisionError: div", "helper": "describe_data"}, 519),
     ]
     for err, bits in mapped:
         caplog.clear()
@@ -638,13 +481,7 @@ def test_py_addin_cell_value_helper_error_dict(caplog: pytest.LogCaptureFixture)
         {"status": "error", "code": "", "message": "x"},
         {"status": "error", "code": "   ", "message": "x"},
         {"status": "error", "code": "UNKNOWN_COLUMN", "message": "Unknown columns: Region", "rows": [1]},
-        {
-            "status": "error",
-            "code": "TEXT_ANALYTICS_ERROR",
-            "helper": "topics",
-            "message": "install scikit-learn for topics",
-            "result": {"error": "MISSING_PACKAGE"},
-        },
+        {"status": "error", "code": "TEXT_ANALYTICS_ERROR", "helper": "topics", "message": "install scikit-learn for topics", "result": {"error": "MISSING_PACKAGE"}},
         {"status": "Error", "code": "X", "message": "Y"},
         {"status": "error", "code": 519, "message": "Y"},
         {"status": "error", "code": "X", "message": None},
@@ -689,29 +526,14 @@ def test_published_err_tokens_and_coerce_parity() -> None:
         else:
             assert got is None
 
-    for fn_res in (
-        calc_functions.textjoin(",", True, ["Err:502"]),
-        calc_functions.xor(["Err:502"]),
-    ):
+    for fn_res in (calc_functions.textjoin(",", True, ["Err:502"]), calc_functions.xor(["Err:502"])):
         cell_val = addin_values.py_addin_cell_value(fn_res)
         assert isinstance(cell_val, float) and not math.isfinite(cell_val)
         assert struct.unpack("Q", struct.pack("d", cell_val))[0] & 0xFFFF == 502
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ([10, 20, 30], 10.0),
-        ([["a", "b"], ["c"]], "a"),
-        ([[], [1]], ""),
-        ([], ""),
-        ([[42]], 42.0),
-        ([None, 1], ""),
-    ],
-)
-def test_matrix_result_is_top_left_value_when_pyuno_rejects_any(
-    monkeypatch: pytest.MonkeyPatch, raw: list[Any], expected: Any
-) -> None:
+@pytest.mark.parametrize(("raw", "expected"), [([10, 20, 30], 10.0), ([["a", "b"], ["c"]], "a"), ([[], [1]], ""), ([], ""), ([[42]], 42.0), ([None, 1], "")])
+def test_matrix_result_is_top_left_value_when_pyuno_rejects_any(monkeypatch: pytest.MonkeyPatch, raw: list[Any], expected: Any) -> None:
     monkeypatch.setattr(addin_values, "accepts_returned_any", lambda _ctx: False)
     assert addin_values.matrix_result(object(), raw) == expected
 
@@ -725,9 +547,7 @@ def test_matrix_result_top_left_error_keeps_its_calc_code(monkeypatch: pytest.Mo
     assert isinstance(nested, float) and _nan_low16(nested) == 519
 
 
-def test_accepts_returned_any_is_false_when_pyuno_rejects_an_any_argument(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_accepts_returned_any_is_false_when_pyuno_rejects_an_any_argument(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys.modules["uno"], "Any", lambda t, v: (t, v), raising=False)
 
     class _RejectingCtx:
@@ -750,11 +570,7 @@ def test_accepts_returned_any_propagates_other_errors(monkeypatch: pytest.Monkey
 
 
 def test_is_failed_run_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    for res in (
-        {"code": "VENV_NOT_FOUND"},
-        {"code": "EXECUTION_TIMEOUT"},
-        {"code": "USER_STOPPED", "message": "stopped"},
-    ):
+    for res in ({"code": "VENV_NOT_FOUND"}, {"code": "EXECUTION_TIMEOUT"}, {"code": "USER_STOPPED", "message": "stopped"}):
         text = addin_values.addin_result_for_worker_status(res)
         assert isinstance(text, str) and addin_values.is_failed_run_text(text)
 
@@ -772,11 +588,7 @@ def test_is_failed_run_text(monkeypatch: pytest.MonkeyPatch) -> None:
         "Error: {0}": "Viga: {0}",
     }
     monkeypatch.setattr(addin_values, "_", lambda s: translations.get(s, s))
-    for res in (
-        {"code": "VENV_NOT_FOUND"},
-        {"code": "EXECUTION_TIMEOUT"},
-        {"code": "USER_STOPPED", "message": "katkestatud"},
-    ):
+    for res in ({"code": "VENV_NOT_FOUND"}, {"code": "EXECUTION_TIMEOUT"}, {"code": "USER_STOPPED", "message": "katkestatud"}):
         text = addin_values.addin_result_for_worker_status(res)
         assert isinstance(text, str) and addin_values.is_failed_run_text(text)
     assert addin_values.is_failed_run_text(addin_values.format_addin_error_for_display(TimeoutError("5s")))

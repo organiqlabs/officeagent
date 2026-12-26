@@ -90,10 +90,7 @@ class _FakeDlg:
         return self.controls.get(name)
 
 
-def _attach_editor(
-    monkeypatch: pytest.MonkeyPatch,
-    initial_servers: dict[str, Any] | None = None,
-) -> tuple[McpServersEditor, _FakeDlg]:
+def _attach_editor(monkeypatch: pytest.MonkeyPatch, initial_servers: dict[str, Any] | None = None) -> tuple[McpServersEditor, _FakeDlg]:
     dlg = _FakeDlg()
     data = dict(initial_servers) if initial_servers is not None else {}
     monkeypatch.setattr(settings_ui, "get_config", lambda key: data if key == "mcp_client.servers" else None)
@@ -110,11 +107,7 @@ def _attach_editor(
     return editor, dlg
 
 
-def test_add_fill_save_writes_servers_and_routes_token_to_keystore(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    fake_keystore: Any,
-) -> None:
+def test_add_fill_save_writes_servers_and_routes_token_to_keystore(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_keystore: Any) -> None:
     cfg_file = tmp_path / "writeragent.json"
     cfg_file.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(fw_config, "get_config_file_path", lambda: str(cfg_file))
@@ -142,10 +135,7 @@ def test_add_fill_save_writes_servers_and_routes_token_to_keystore(
 
 
 def test_untouched_form_and_unknown_keys_preserve_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    initial = {
-        "home": {"url": "http://localhost:8000/mcp", "headers": {"X-Custom": "1"}, "timeout": 120},
-        "junk": "not-a-dict",
-    }
+    initial = {"home": {"url": "http://localhost:8000/mcp", "headers": {"X-Custom": "1"}, "timeout": 120}, "junk": "not-a-dict"}
     editor, dlg = _attach_editor(monkeypatch, initial)
     assert dlg.controls["mcp_client__server"].items == ["home"]
 
@@ -164,11 +154,7 @@ def test_untouched_form_and_unknown_keys_preserve_config(monkeypatch: pytest.Mon
     assert saved["junk"] == "not-a-dict"
 
 
-def test_remove_deletes_entry_and_rename_keeps_token(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    fake_keystore: Any,
-) -> None:
+def test_remove_deletes_entry_and_rename_keeps_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_keystore: Any) -> None:
     cfg_file = tmp_path / "writeragent.json"
     cfg_file.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(fw_config, "get_config_file_path", lambda: str(cfg_file))
@@ -191,10 +177,7 @@ def test_remove_deletes_entry_and_rename_keeps_token(
     assert fw_config.resolve_entry_secret("mcp_client.servers", "alpha", "token", saved["alpha"]["token"]) == "tok-a"
 
 
-def test_unreadable_ref_keeps_ref_and_blocks_rename(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_keystore: Any,
-) -> None:
+def test_unreadable_ref_keeps_ref_and_blocks_rename(monkeypatch: pytest.MonkeyPatch, fake_keystore: Any) -> None:
     from plugin.chatbot import settings_fields
 
     monkeypatch.setattr(settings_fields, "run_in_background", lambda fn, *_a, **_kw: fn())
@@ -223,10 +206,7 @@ def test_unreadable_ref_keeps_ref_and_blocks_rename(
     assert saved["claw"]["token"] == "keystore:deadbeef"
 
 
-def test_clearing_missing_token_removes_ref_and_allows_rename(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_keystore: Any,
-) -> None:
+def test_clearing_missing_token_removes_ref_and_allows_rename(monkeypatch: pytest.MonkeyPatch, fake_keystore: Any) -> None:
     from pathlib import Path
     from plugin.framework import config as fw_config
 
@@ -366,22 +346,10 @@ def test_commit_strips_url_and_token(monkeypatch: pytest.MonkeyPatch) -> None:
     dlg.controls["mcp_client__token"].setText(" tok ")
     editor.save()
 
-    assert saved == [
-        {
-            "mcp_client.servers": {
-                "home": {
-                    "url": "http://127.0.0.1:8000/mcp",
-                    "token": "tok",
-                }
-            }
-        }
-    ]
+    assert saved == [{"mcp_client.servers": {"home": {"url": "http://127.0.0.1:8000/mcp", "token": "tok"}}}]
 
 
-def test_async_token_read_fills_field_without_focus_probe(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_keystore: Any,
-) -> None:
+def test_async_token_read_fills_field_without_focus_probe(monkeypatch: pytest.MonkeyPatch, fake_keystore: Any) -> None:
     from plugin.chatbot import settings_fields
     from plugin.framework import config as fw_config, keystore
 
@@ -407,10 +375,7 @@ def test_async_token_read_fills_field_without_focus_probe(
     assert probe_jobs == []
 
 
-def test_async_token_read_clears_rename_locked_status(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_keystore: Any,
-) -> None:
+def test_async_token_read_clears_rename_locked_status(monkeypatch: pytest.MonkeyPatch, fake_keystore: Any) -> None:
     from plugin.chatbot import settings_fields
     from plugin.framework import config as fw_config, keystore
 

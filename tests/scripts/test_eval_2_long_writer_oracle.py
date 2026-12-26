@@ -57,13 +57,7 @@ def _padded() -> str:
 def _write_docx(path: Path, text: str, *, headings: bool = False) -> Path:
     doc = Document()
     for line in text.strip().splitlines():
-        if headings and line in {
-            "Purpose",
-            "Scope of Work",
-            "Budget and Schedule",
-            "Public-Access Impacts",
-            "Open Decisions",
-        }:
+        if headings and line in {"Purpose", "Scope of Work", "Budget and Schedule", "Public-Access Impacts", "Open Decisions"}:
             doc.add_heading(line, level=1)
         else:
             doc.add_paragraph(line)
@@ -71,13 +65,7 @@ def _write_docx(path: Path, text: str, *, headings: bool = False) -> Path:
     return path
 
 
-def _inject_odt_structure(
-    path: Path,
-    *,
-    toc: bool,
-    headings: bool,
-    comment: str | None,
-) -> Path:
+def _inject_odt_structure(path: Path, *, toc: bool, headings: bool, comment: str | None) -> Path:
     with zipfile.ZipFile(path, "r") as zf:
         content = zf.read("content.xml").decode("utf-8")
         extras = {name: zf.read(name) for name in zf.namelist() if name != "content.xml"}
@@ -86,13 +74,7 @@ def _inject_odt_structure(
     assert body is not None
     if headings:
         for node in list(body):
-            if node.tag == f"{{{_TEXT_NS}}}p" and (node.text or "").strip() in {
-                "Purpose",
-                "Scope of Work",
-                "Budget and Schedule",
-                "Public-Access Impacts",
-                "Open Decisions",
-            }:
+            if node.tag == f"{{{_TEXT_NS}}}p" and (node.text or "").strip() in {"Purpose", "Scope of Work", "Budget and Schedule", "Public-Access Impacts", "Open Decisions"}:
                 node.tag = f"{{{_TEXT_NS}}}h"
                 node.set(f"{{{_TEXT_NS}}}style-name", "Heading_20_1")
                 node.set(f"{{{_TEXT_NS}}}outline-level", "1")
@@ -129,12 +111,7 @@ def _inject_odt_structure(
 
 def _write_passing_odt(path: Path) -> Path:
     write_odt(path, _padded())
-    return _inject_odt_structure(
-        path,
-        toc=True,
-        headings=True,
-        comment="Council still needs to pick annex option A vs B.",
-    )
+    return _inject_odt_structure(path, toc=True, headings=True, comment="Council still needs to pick annex option A vs B.")
 
 
 def _write_docx_with_toc_and_comment(path: Path) -> Path:
@@ -144,19 +121,12 @@ def _write_docx_with_toc_and_comment(path: Path) -> Path:
         extras = {name: zf.read(name) for name in names}
     # Minimal TOC field + comments part so the oracle can see both.
     document = extras["word/document.xml"].decode("utf-8")
-    instr = (
-        '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        "<w:instrText>TOC \\o &quot;1-3&quot;</w:instrText></w:r>"
-    )
+    instr = '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:instrText>TOC \\o &quot;1-3&quot;</w:instrText></w:r>'
     document = document.replace("<w:body>", "<w:body>" + instr, 1)
     extras["word/document.xml"] = document.encode("utf-8")
-    extras["word/comments.xml"] = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        '<w:comment w:id="0"><w:p><w:r><w:t>'
-        "Council still needs to pick annex option A vs B."
-        "</w:t></w:r></w:p></w:comment></w:comments>"
-    ).encode("utf-8")
+    extras["word/comments.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="0"><w:p><w:r><w:t>Council still needs to pick annex option A vs B.</w:t></w:r></w:p></w:comment></w:comments>').encode(
+        "utf-8"
+    )
     with zipfile.ZipFile(path, "w") as zf:
         for name, data in extras.items():
             zf.writestr(name, data)
@@ -185,12 +155,7 @@ def test_empty_pack_fails(tmp_path: Path) -> None:
 
 def test_headings_without_toc_fail(tmp_path: Path) -> None:
     path = write_odt(tmp_path / "no-toc.odt", _padded())
-    _inject_odt_structure(
-        path,
-        toc=False,
-        headings=True,
-        comment="Council still needs to pick annex option A vs B.",
-    )
+    _inject_odt_structure(path, toc=False, headings=True, comment="Council still needs to pick annex option A vs B.")
     result = score_pack(path)
     assert not result.passed
     assert any("table of contents" in item for item in result.failures)
@@ -200,12 +165,7 @@ def test_headings_without_toc_fail(tmp_path: Path) -> None:
 
 def test_toc_without_heading_styles_fails(tmp_path: Path) -> None:
     path = write_odt(tmp_path / "unstyled.odt", _padded())
-    _inject_odt_structure(
-        path,
-        toc=True,
-        headings=False,
-        comment="Council still needs to pick annex option A vs B.",
-    )
+    _inject_odt_structure(path, toc=True, headings=False, comment="Council still needs to pick annex option A vs B.")
     result = score_pack(path)
     assert not result.passed
     assert any("heading styles" in item for item in result.failures)
@@ -229,46 +189,22 @@ def test_husk_comment_does_not_count(tmp_path: Path) -> None:
 
 
 def test_husk_body_fails() -> None:
-    result = score_text(
-        _padded() + "\nError: tool failed\n",
-        para_count=16,
-        heading_count=5,
-        comment_count=1,
-        has_toc=True,
-    )
+    result = score_text(_padded() + "\nError: tool failed\n", para_count=16, heading_count=5, comment_count=1, has_toc=True)
     assert not result.passed
     assert any("husk" in item for item in result.failures)
 
 
 def test_missing_project_code_fails() -> None:
     text = _padded().replace("CL-2026-ANNEX", "XX-0000")
-    result = score_text(
-        text,
-        para_count=16,
-        heading_count=5,
-        comment_count=1,
-        has_toc=True,
-    )
+    result = score_text(text, para_count=16, heading_count=5, comment_count=1, has_toc=True)
     assert not result.passed
     assert any("CL-2026-ANNEX" in item for item in result.failures)
 
 
 def test_contents_index_equivalent_passes(tmp_path: Path) -> None:
-    text = (
-        "Table of Contents\n"
-        "Purpose\n"
-        "Scope of Work\n"
-        "Budget and Schedule\n"
-        "Public-Access Impacts\n"
-        + _padded()
-    )
+    text = "Table of Contents\nPurpose\nScope of Work\nBudget and Schedule\nPublic-Access Impacts\n" + _padded()
     path = write_odt(tmp_path / "contents.odt", text)
-    _inject_odt_structure(
-        path,
-        toc=False,
-        headings=True,
-        comment="Council still needs to pick annex option A vs B.",
-    )
+    _inject_odt_structure(path, toc=False, headings=True, comment="Council still needs to pick annex option A vs B.")
     result = score_pack(path)
     assert result.passed, result.failures
     assert result.has_toc

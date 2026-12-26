@@ -10,11 +10,7 @@ import pytest
 
 from plugin.chatbot.brainstorming import BrainstormResearchWeb
 from plugin.chatbot.deep_research_session import DeepResearchWebTool
-from plugin.chatbot.writing import (
-    WritingResearchWeb,
-    WritingPlanSessionTool,
-    WriteDocumentSection,
-)
+from plugin.chatbot.writing import WritingResearchWeb, WritingPlanSessionTool, WriteDocumentSection
 from plugin.framework.tool import ToolContext, ToolRegistry
 
 
@@ -32,15 +28,7 @@ def test_write_document_section_passes_html_array_to_apply_document_content(appl
     apply_stub.execute_safe.assert_called_once_with(ctx, content=content, target="end")
 
 
-@pytest.mark.parametrize(
-    "tool_cls,expected_deep",
-    [
-        (BrainstormResearchWeb, False),
-        (WritingResearchWeb, False),
-        (DeepResearchWebTool, True),
-    ],
-    ids=["brainstorming", "writing", "deep_research"],
-)
+@pytest.mark.parametrize("tool_cls,expected_deep", [(BrainstormResearchWeb, False), (WritingResearchWeb, False), (DeepResearchWebTool, True)], ids=["brainstorming", "writing", "deep_research"])
 def test_specialized_web_research_delegates_with_deep_flag(tool_cls, expected_deep):
     with patch("plugin.chatbot.web_research.WebResearchTool") as mock_cls:
         instance = mock_cls.return_value
@@ -65,12 +53,7 @@ def test_writing_plan_session_tool_returns_ok(mock_instr, mock_examples, mock_bu
     registry.register(WritingResearchWeb())
     registry.register(WriteDocumentSection())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     tool = WritingPlanSessionTool()
     result = tool.execute(ctx, query="hello", history_text="", topic="topic")
     assert result["status"] == "ok"

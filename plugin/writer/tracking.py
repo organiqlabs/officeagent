@@ -62,11 +62,7 @@ def _identity_keys(objs: list[Any]) -> list[tuple[Any, ...]] | None:
 
 
 def _overlap_bounds_error(which: str, err: Exception) -> str:
-    return (
-        "Failed to read bounds of %s during overlap check. "
-        "Please resolve tracked changes manually in LibreOffice. Error: %s"
-        % (which, err)
-    )
+    return "Failed to read bounds of %s during overlap check. Please resolve tracked changes manually in LibreOffice. Error: %s" % (which, err)
 
 
 def _overlap_refusal(index: int, target_index: int, objs: list[Any], start: Any, end: Any) -> str | None:
@@ -94,12 +90,7 @@ def _overlap_refusal(index: int, target_index: int, objs: list[Any], start: Any,
             if not uno_same(target_text, other_text):
                 continue
             if not (target_text.compareRegionStarts(end, r_start) in (1, 0) or target_text.compareRegionStarts(r_end, start) in (1, 0)):
-                return (
-                    "Tracked change at index %d overlaps with another change. "
-                    "Resolving it via the agent may clobber adjacent changes. "
-                    "Please resolve it manually in LibreOffice."
-                    % index
-                )
+                return "Tracked change at index %d overlaps with another change. Resolving it via the agent may clobber adjacent changes. Please resolve it manually in LibreOffice." % index
         except Exception as rb_err:
             return _overlap_bounds_error("another tracked change", rb_err)
     return None
@@ -134,8 +125,7 @@ def _row_sibling_refusal(index: int, target_index: int, objs: list[Any], start: 
         "Tracked change %d is a change inside a tracked row insertion or deletion (row index %d, "
         "0-based as the table tools count, of table '%s', which holds %d other change(s)). Accepting "
         "or rejecting it alone would leave the rest of the row half-resolved, so nothing was changed. "
-        "Ask the user to accept or reject the row (Edit > Track Changes > Manage)."
-        % (index, row[1], row[0], siblings)
+        "Ask the user to accept or reject the row (Edit > Track Changes > Manage)." % (index, row[1], row[0], siblings)
     )
 
 
@@ -152,7 +142,7 @@ def _resolve_outcome(index: int, before_keys: list[tuple[Any, ...]], after_keys:
             return "agent"
 
     target_key = before_keys[index]
-    target_dropped = (after_counts[target_key] == before_counts[target_key] - 1)
+    target_dropped = after_counts[target_key] == before_counts[target_key] - 1
     other_dropped = any(k != target_key and after_counts[k] < before_counts[k] for k in before_counts)
 
     if target_dropped and not other_dropped:
@@ -170,24 +160,16 @@ def _with_pending_warning(doc: Any, result: dict[str, Any], setting: str) -> dic
     if is_writer(doc):
         pending = int(doc.getRedlines().getCount())
         if pending:
-            result["warning"] = (
-                "This document has %d pending tracked changes, and %s is the user's own setting. "
-                "Tell the user what you changed." % (pending, setting)
-            )
+            result["warning"] = "This document has %d pending tracked changes, and %s is the user's own setting. Tell the user what you changed." % (pending, setting)
     return result
 
 
 def _set_recording(doc: Any, record: bool) -> dict[str, Any]:
     done = "Started" if record else "Stopped"
     doc.setPropertyValue("RecordChanges", record)
-    res = _with_pending_warning(
-        doc, {"status": "ok", "message": f"{done} recording changes."}, "Track Changes recording"
-    )
+    res = _with_pending_warning(doc, {"status": "ok", "message": f"{done} recording changes."}, "Track Changes recording")
     if not record and is_writer(doc) and _agent_review_mode() in ("record", "wait"):
-        extra = (
-            "In Record or Wait review mode, tracking_stop has no effect on agent edits "
-            "because the review session turns recording back on."
-        )
+        extra = "In Record or Wait review mode, tracking_stop has no effect on agent edits because the review session turns recording back on."
         res["warning"] = f"{res['warning']} {extra}" if "warning" in res else extra
     return res
 
@@ -291,10 +273,7 @@ def _agent_review_mode() -> Any | None:
         return None
 
 
-REVIEW_RULE_NOTE = (
-    "Resolving tracked changes is the user's decision: accept or reject one only when the user "
-    "asks you to, never on your own initiative."
-)
+REVIEW_RULE_NOTE = "Resolving tracked changes is the user's decision: accept or reject one only when the user asks you to, never on your own initiative."
 
 
 def _with_review_rule(doc: Any, result: dict[str, Any]) -> dict[str, Any]:
@@ -317,14 +296,7 @@ class TrackChangesList(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
         "record/wait your edits become redlines even while recording is false. Returns at most "
         "max_changes rows (default 100); page through the rest with start_index when has_more is true."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "start_index": {"type": "integer", "default": 0, "description": "Zero-based row to start this page at."},
-            "max_changes": {"type": "integer", "default": 100, "description": "Maximum rows to return."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"start_index": {"type": "integer", "default": 0, "description": "Zero-based row to start this page at."}, "max_changes": {"type": "integer", "default": 100, "description": "Maximum rows to return."}}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         doc = ctx.doc
@@ -340,15 +312,7 @@ class TrackChangesList(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
         if not is_writer(doc):
             # Calc has no redline list, so omit an empty change list and set track_changes_list_unsupported
             # so non-Writer documents are not mistaken for a clean tracked-changes doc.
-            result: dict[str, Any] = {
-                "status": "ok",
-                "recording": recording,
-                "track_changes_list_unsupported": True,
-                "message": (
-                    "This document does not expose a redlines API, so this is not an empty change list. "
-                    "tracking_start and tracking_stop still control recording."
-                ),
-            }
+            result: dict[str, Any] = {"status": "ok", "recording": recording, "track_changes_list_unsupported": True, "message": ("This document does not expose a redlines API, so this is not an empty change list. tracking_start and tracking_stop still control recording.")}
             if agent_mode is not None:
                 result["agent_review_mode"] = agent_mode
             return result
@@ -357,10 +321,7 @@ class TrackChangesList(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
         total = int(redlines.getCount())
         redline_objs = held_redlines(redlines, total)
         if len(redline_objs) != total:
-            return self._tool_error(
-                "Couldn't read every tracked change (saw %d of %d). The list was not returned, so indexes would be wrong. Use Edit > Track Changes > Manage."
-                % (len(redline_objs), total)
-            )
+            return self._tool_error("Couldn't read every tracked change (saw %d of %d). The list was not returned, so indexes would be wrong. Use Edit > Track Changes > Manage." % (len(redline_objs), total))
         start_index = kwargs["start_index"]
         max_changes = kwargs["max_changes"]
         # The model can send 0 or a negative number; clamp instead of failing.
@@ -368,19 +329,10 @@ class TrackChangesList(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
         max_changes = max(1, max_changes)
         labeler = LocationLabeler(doc)
 
-        window = redline_objs[start_index:start_index + max_changes]
-        changes = [
-            _describe_redline(redline, start_index + offset, labeler)
-            for offset, redline in enumerate(window)
-        ]
+        window = redline_objs[start_index : start_index + max_changes]
+        changes = [_describe_redline(redline, start_index + offset, labeler) for offset, redline in enumerate(window)]
         end = start_index + len(changes)
-        result = {
-            "status": "ok",
-            "recording": recording,
-            "changes": changes,
-            "count": len(changes),
-            "has_more": end < total,
-        }
+        result = {"status": "ok", "recording": recording, "changes": changes, "count": len(changes), "has_more": end < total}
         if end < total:
             result["next_index"] = end
         if agent_mode is not None:
@@ -413,23 +365,13 @@ class TrackChangesShow(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
             curr_sc = ctx.doc.getPropertyValue("ShowChanges")
             success = (curr_type == 2 and curr_sc is True) if show_b else (curr_type == 1 and curr_sc is False)
             if success:
-                return _with_pending_warning(
-                    ctx.doc,
-                    {"status": "ok", "message": f"{'Showing' if show_b else 'Hiding'} tracked changes markup."},
-                    "showing or hiding tracked-change markup",
-                )
-            return self._tool_error(
-                "Failed to set tracked-changes markup visibility (requested show=%s, RedlineDisplayType=%r, ShowChanges=%r)."
-                % (show_b, curr_type, curr_sc),
-                code="TOOL_EXECUTION_ERROR",
-            )
+                return _with_pending_warning(ctx.doc, {"status": "ok", "message": f"{'Showing' if show_b else 'Hiding'} tracked changes markup."}, "showing or hiding tracked-change markup")
+            return self._tool_error("Failed to set tracked-changes markup visibility (requested show=%s, RedlineDisplayType=%r, ShowChanges=%r)." % (show_b, curr_type, curr_sc), code="TOOL_EXECUTION_ERROR")
 
         # Calc: show/hide tracked-change markup from tools is deferred (no stable UNO path yet).
         return {
             "status": "ok",
-            "message": (
-                "Calc: showing or hiding tracked-change markup from OfficeAgent is not supported yet—use Edit - Track Changes - Show (or Review in the tabbed UI) in LibreOffice. tracking_start / tracking_stop still control recording."
-            ),
+            "message": ("Calc: showing or hiding tracked-change markup from OfficeAgent is not supported yet—use Edit - Track Changes - Show (or Review in the tabbed UI) in LibreOffice. tracking_start / tracking_stop still control recording."),
             "calc_track_changes_show_unsupported": True,
         }
 
@@ -454,10 +396,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
         "type": "object",
         "properties": {
             "action": enum_param(["accept", "reject", "accept_all", "reject_all"], "accept/reject one change by index, or accept_all/reject_all."),
-            "index": {
-                "type": "integer",
-                "description": "Zero-based index from tracking_list (required for accept/reject). Call tracking_list again after each resolve; indexes shift.",
-            },
+            "index": {"type": "integer", "description": "Zero-based index from tracking_list (required for accept/reject). Call tracking_list again after each resolve; indexes shift."},
         },
         "required": ["action"],
     }
@@ -472,9 +411,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
             return self._tool_error("Valid integer index is required for action='%s'." % action)
         return _with_review_rule(ctx.doc, self._execute_single(ctx, index, is_accept=(action == "accept")))
 
-    def _undo_error(self, ctx: ToolContext, problem: str,
-                    log_message: str = "tracking_manage: undo of a bad resolve failed",
-                    failed_suffix: str = " Undo failed; the document was still changed.") -> dict[str, Any]:
+    def _undo_error(self, ctx: ToolContext, problem: str, log_message: str = "tracking_manage: undo of a bad resolve failed", failed_suffix: str = " Undo failed; the document was still changed.") -> dict[str, Any]:
         """Undo the last resolve, then report *problem* plus whether the undo worked."""
         try:
             ctx.doc.getUndoManager().undo()
@@ -504,11 +441,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
             msg = "All tracked changes accepted." if is_accept else "All tracked changes rejected."
             if not has_redlines:
                 if res is None:
-                    return self._tool_error(
-                        "Accepting or rejecting all tracked changes is not supported on this document.",
-                        code="UNSUPPORTED",
-                        top_level={"tracked_changes_bulk_unsupported": True},
-                    )
+                    return self._tool_error("Accepting or rejecting all tracked changes is not supported on this document.", code="UNSUPPORTED", top_level={"tracked_changes_bulk_unsupported": True})
                 return {"status": "ok", "message": msg}
 
             # Bulk resolve success is judged by redline getCount() before and after dispatch
@@ -520,10 +453,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
                 return self._tool_error("Failed to resolve all tracked changes.")
 
             verb_all = "Accept-all" if is_accept else "Reject-all"
-            return self._undo_error(
-                ctx,
-                "%s did not clear every tracked change (left %d)." % (verb_all, after),
-            )
+            return self._undo_error(ctx, "%s did not clear every tracked change (left %d)." % (verb_all, after))
 
     def _execute_single(self, ctx: ToolContext, index: int, is_accept: bool) -> dict[str, Any]:
         if not is_writer(ctx.doc):
@@ -533,10 +463,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
         total = int(redlines.getCount())
         objs = held_redlines(redlines, total)
         if len(objs) != total:
-            return self._tool_error(
-                "Couldn't read every tracked change (saw %d of %d), so nothing was resolved."
-                % (len(objs), total)
-            )
+            return self._tool_error("Couldn't read every tracked change (saw %d of %d), so nothing was resolved." % (len(objs), total))
 
         if index >= len(objs):
             return self._tool_error(f"No tracked change found at index {index}.")
@@ -548,23 +475,13 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
         # review; fail closed when metadata can't be read.
         is_agent, readable = redline_is_agent_change(target_redline)
         if not readable:
-            return self._tool_error(
-                "Couldn't read this change's metadata, so it can't be resolved from here. "
-                "Use Edit > Track Changes > Manage in LibreOffice."
-            )
+            return self._tool_error("Couldn't read this change's metadata, so it can't be resolved from here. Use Edit > Track Changes > Manage in LibreOffice.")
         if is_agent:
-            return self._tool_error(
-                "This is an agent edit awaiting your review (OfficeAgent tracked change). The "
-                "agent must not accept or reject its own edits -- resolve it in the review popup "
-                "or Edit > Track Changes > Manage."
-            )
+            return self._tool_error("This is an agent edit awaiting your review (OfficeAgent tracked change). The agent must not accept or reject its own edits -- resolve it in the review popup or Edit > Track Changes > Manage.")
 
         before_keys = _identity_keys(objs)
         if before_keys is None:
-            return self._tool_error(
-                "Couldn't read this change's identity, so it can't be resolved from here. "
-                "Use Edit > Track Changes > Manage in LibreOffice."
-            )
+            return self._tool_error("Couldn't read this change's identity, so it can't be resolved from here. Use Edit > Track Changes > Manage in LibreOffice.")
 
         # Hidden deletions have no span, so the select below would cover only the visible
         # half of a change (see RedlinesShown); resolve with them shown.
@@ -577,11 +494,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
                 objs = held_redlines(redlines, total)
                 shown_keys = _identity_keys(objs) if len(objs) == total else None
                 if shown_keys is None or Counter(shown_keys) != Counter(before_keys):
-                    return self._tool_error(
-                        "Couldn't find tracked change %d again after showing deleted text (the change list "
-                        "differs between hidden and shown markup), so nothing was resolved. Call tracking_list "
-                        "again." % index
-                    )
+                    return self._tool_error("Couldn't find tracked change %d again after showing deleted text (the change list differs between hidden and shown markup), so nothing was resolved. Call tracking_list again." % index)
                 target_key = before_keys[index]
                 rank = before_keys[:index].count(target_key)
                 target_index = [i for i, k in enumerate(shown_keys) if k == target_key][rank]
@@ -603,9 +516,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
                 # default); selecting the start point suffices.
                 log.debug("tracking_manage: RedlineEnd is None; selecting the start point")
 
-            refusal = _row_sibling_refusal(index, target_index, objs, start) or _overlap_refusal(
-                index, target_index, objs, start, end
-            )
+            refusal = _row_sibling_refusal(index, target_index, objs, start) or _overlap_refusal(index, target_index, objs, start, end)
             if refusal is not None:
                 return self._tool_error(refusal)
 
@@ -626,24 +537,10 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
                     return self._tool_error("Failed to resolve tracked change: operation silently failed.")
 
                 if outcome == "agent":
-                    return self._undo_error(
-                        ctx,
-                        "Agent edit was resolved, which is forbidden.",
-                        "tracking_manage: undo of a forbidden agent resolution failed",
-                        " Undo failed; the change is still resolved.",
-                    )
+                    return self._undo_error(ctx, "Agent edit was resolved, which is forbidden.", "tracking_manage: undo of a forbidden agent resolution failed", " Undo failed; the change is still resolved.")
 
                 if outcome == "wrong":
-                    return self._undo_error(
-                        ctx,
-                        "Resolved a different tracked change than index %d." % index,
-                    )
+                    return self._undo_error(ctx, "Resolved a different tracked change than index %d." % index)
 
                 action_str = "Accepted" if is_accept else "Rejected"
-                return {
-                    "status": "ok",
-                    "message": (
-                        "%s tracked change at index %d. Call tracking_list again before another accept or reject; indexes shift after each resolve."
-                        % (action_str, index)
-                    ),
-                }
+                return {"status": "ok", "message": ("%s tracked change at index %d. Call tracking_list again before another accept or reject; indexes shift after each resolve." % (action_str, index))}

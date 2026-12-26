@@ -10,11 +10,7 @@
 
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    execute_calc_tool as _execute_calc_tool,
-    note_windows_html_paste_leftover,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import execute_calc_tool as _execute_calc_tool, note_windows_html_paste_leftover, with_native_doc
 from com.sun.star.awt import FontWeight
 from com.sun.star.frame import DispatchResultState
 
@@ -52,15 +48,7 @@ def _cell_has_bold_text(cell, needle: str) -> bool:
 @with_native_doc("calc")
 def test_insert_cell_html(ctx, doc):
     active_sheet = doc.getCurrentController().getActiveSheet()
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "insert_html",
-        {
-            "cell": "Z99",
-            "html": "Plain <b>BoldBit</b> tail",
-        },
-    )
+    res = _execute_calc_tool(doc, ctx, "insert_html", {"cell": "Z99", "html": "Plain <b>BoldBit</b> tail"})
     assert res.get("status") == "ok", f"insert_html failed: {res}"
     # Kept Writer stays open after paste. Windows defers this suite until after
     # document_research_uno 3/3 (34648929578). Cached leftover_open
@@ -80,12 +68,7 @@ def test_insert_cell_html_sheet_prefix_without_switching(ctx, doc):
     sheets.insertNewByName("Sheet2", sheets.getCount())
     active = doc.getCurrentController().getActiveSheet()
     assert active.getName() != "Sheet2"
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "insert_html",
-        {"cell": "Sheet2.A1", "html": "<b>remote</b>"},
-    )
+    res = _execute_calc_tool(doc, ctx, "insert_html", {"cell": "Sheet2.A1", "html": "<b>remote</b>"})
     assert res.get("status") == "ok", res
     cell = sheets.getByName("Sheet2").getCellByPosition(0, 0)
     assert "remote" in cell.getString()
@@ -168,13 +151,7 @@ def test_insert_result_into_calc_undo(ctx, doc):
     from plugin.scripting.python_runner import insert_result_into_calc
 
     active_sheet = doc.getCurrentController().getActiveSheet()
-    primes_result = {
-        "title": "Prime Numbers in Range",
-        "primes": [
-            {"position": 1000, "prime": 7919},
-            {"position": 1001, "prime": 7927},
-        ],
-    }
+    primes_result = {"title": "Prime Numbers in Range", "primes": [{"position": 1000, "prime": 7919}, {"position": 1001, "prime": 7927}]}
 
     insert_result_into_calc(doc, ctx, primes_result)
     # Kept Writer stays open after paste. Windows defers this suite until after
@@ -235,13 +212,7 @@ def test_repeated_pastes_open_no_new_frames_uno(ctx, doc):
 @with_native_doc("calc")
 def test_paste_formatting_does_not_reach_the_next_paste_uno(ctx, doc):
     sheet = doc.getSheets().getByIndex(0)
-    cases = [
-        ("<p align='center'>centered</p>", "plain_after_center"),
-        ("<b><font color='#ff0000' size='7'>big red</font></b>", "plain_after_bold"),
-        ("<ul><li>item</li></ul>", "plain_after_list"),
-        ("<p dir='rtl'>rtl</p>", "plain_after_rtl"),
-        ("<a href='http://x.y/'>link</a>", "plain_after_link"),
-    ]
+    cases = [("<p align='center'>centered</p>", "plain_after_center"), ("<b><font color='#ff0000' size='7'>big red</font></b>", "plain_after_bold"), ("<ul><li>item</li></ul>", "plain_after_list"), ("<p dir='rtl'>rtl</p>", "plain_after_rtl"), ("<a href='http://x.y/'>link</a>", "plain_after_link")]
     for row, (styled_html, plain_text) in enumerate(cases):
         r1 = _execute_calc_tool(doc, ctx, "insert_html", {"cell": f"E{row * 2 + 1}", "html": styled_html})
         assert r1.get("status") == "ok", r1
@@ -272,7 +243,6 @@ def test_paste_formatting_does_not_reach_the_next_paste_uno(ctx, doc):
 def test_manage_changes_survives_unclearable_paste_writer_uno(ctx):
     from unittest.mock import patch
 
-
     from plugin.calc import rich_html
     from plugin.framework.errors import ToolExecutionError
     from plugin.framework.uno_context import get_service_manager
@@ -294,9 +264,7 @@ def test_manage_changes_survives_unclearable_paste_writer_uno(ctx):
             finally:
                 note_windows_html_paste_leftover()
 
-        dispatcher = get_service_manager(ctx).createInstanceWithContext(
-            "com.sun.star.frame.DispatchHelper", ctx
-        )
+        dispatcher = get_service_manager(ctx).createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
         frame = writer_doc.getCurrentController().getFrame()
         for _idx in range(2):
             result = dispatcher.executeDispatch(frame, ".uno:AcceptTrackedChanges", "", 0, ())
@@ -308,12 +276,7 @@ def test_manage_changes_survives_unclearable_paste_writer_uno(ctx):
 @with_native_doc("calc")
 def test_insert_cell_html_escaped_tag_stays_text_uno(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "insert_html",
-        {"cell": "A1", "html": "&lt;b&gt;literal&lt;/b&gt;"},
-    )
+    res = _execute_calc_tool(doc, ctx, "insert_html", {"cell": "A1", "html": "&lt;b&gt;literal&lt;/b&gt;"})
     assert res.get("status") == "ok", res
     note_windows_html_paste_leftover()
     assert sheet.getCellByPosition(0, 0).getString() == "<b>literal</b>"

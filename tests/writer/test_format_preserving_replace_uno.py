@@ -17,11 +17,7 @@ from plugin.doc.text_helpers import iter_elements, normalize_linebreaks
 from plugin.framework.errors import ToolExecutionError
 from plugin.testing_runner import native_test
 from plugin.framework.uno_context import enum_has_more
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    native_writer_tool_context,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, native_writer_tool_context, with_native_doc
 from plugin.writer import review_authors
 from plugin.writer.format_preserving_replace import replace_preserving_format
 from tests.writer.doc_builders import (
@@ -51,6 +47,7 @@ from tests.writer.roundtrip import roundtrip
 @roundtrip
 def test_replace_preserving_format_edges_fields_links_and_other_author_uno(ctx: Any, doc: Any) -> None:
     """replace_preserving_format keeps adjacent fields, bold/links, and other-author redlines at run edges."""
+
     def _read_lo_author() -> tuple[str, str]:
         cp = ctx.ServiceManager.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
         prop = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
@@ -77,19 +74,14 @@ def test_replace_preserving_format_edges_fields_links_and_other_author_uno(ctx: 
             kind = str(pt.getPropertyValue("TextPortionType") or "")
             if kind == "Redline":
                 continue
-            out.append((
-                kind,
-                pt.getString(),
-                float(pt.getPropertyValue("CharWeight")),
-                str(pt.getPropertyValue("HyperLinkURL") or ""),
-            ))
+            out.append((kind, pt.getString(), float(pt.getPropertyValue("CharWeight")), str(pt.getPropertyValue("HyperLinkURL") or "")))
         return out
 
     prev_given, prev_sn = _read_lo_author()
     try:
         # 1. Fields directly at start and end edges of a bold + linked target
         for recording in (False, True):
-            for mode in (("off",) if not recording else ("accept", "reject")):
+            for mode in ("off",) if not recording else ("accept", "reject"):
                 doc.setPropertyValue("RecordChanges", False)
                 text = doc.getText()
                 text.setString("")
@@ -247,12 +239,7 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
         text = doc.getText()
         text.setString("")
         cur = text.createTextCursor()
-        lines = [
-            ("First clause ends here.", None),
-            ("Second clause starts here.", "Heading 2"),
-            ("Third clause.", None),
-            ("Tail.", None),
-        ]
+        lines = [("First clause ends here.", None), ("Second clause starts here.", "Heading 2"), ("Third clause.", None), ("Tail.", None)]
         for idx, (line, style) in enumerate(lines):
             if idx:
                 text.insertControlCharacter(cur, 0, False)
@@ -269,12 +256,7 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
     res = tool.execute(tctx, target="search", old_content=old3, content=old3.replace("starts", "commences"))
     assert res.get("status") == "ok", res
     paras = body_paragraphs(doc.getText())
-    assert [p.getString() for p in paras] == [
-        "First clause ends here.",
-        "Second clause commences here.",
-        "Third clause.",
-        "Tail.",
-    ]
+    assert [p.getString() for p in paras] == ["First clause ends here.", "Second clause commences here.", "Third clause.", "Tail."]
     assert paras[1].getPropertyValue("ParaStyleName") == "Heading 2"
 
     # First paragraph shrinks: all 4 paragraphs and Heading 2 style stay intact.
@@ -282,108 +264,55 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
     res = tool.execute(tctx, target="search", old_content=old3, content=old3.replace("ends here", "ends"))
     assert res.get("status") == "ok", res
     paras = body_paragraphs(doc.getText())
-    assert [p.getString() for p in paras] == [
-        "First clause ends.",
-        "Second clause starts here.",
-        "Third clause.",
-        "Tail.",
-    ]
+    assert [p.getString() for p in paras] == ["First clause ends.", "Second clause starts here.", "Third clause.", "Tail."]
     assert paras[1].getPropertyValue("ParaStyleName") == "Heading 2"
 
     # List content form with length change.
     _seed_styled_paras()
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content=old3,
-        content=["First clause ends here.", "Second clause commences here.", "Third clause."],
-    )
+    res = tool.execute(tctx, target="search", old_content=old3, content=["First clause ends here.", "Second clause commences here.", "Third clause."])
     assert res.get("status") == "ok", res
-    assert body_texts(doc.getText()) == [
-        "First clause ends here.",
-        "Second clause commences here.",
-        "Third clause.",
-        "Tail.",
-    ]
+    assert body_texts(doc.getText()) == ["First clause ends here.", "Second clause commences here.", "Third clause.", "Tail."]
 
     # Paragraph-count changes produce real paragraphs rather than manual line breaks.
     _seed_styled_paras()
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="First clause ends here.\nSecond clause starts here.",
-        content="Combined first and second.",
-    )
+    res = tool.execute(tctx, target="search", old_content="First clause ends here.\nSecond clause starts here.", content="Combined first and second.")
     assert res.get("status") == "ok", res
     assert body_texts(doc.getText()) == ["Combined first and second.", "Third clause.", "Tail."]
 
     _seed_styled_paras()
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="First clause ends here.\nSecond clause starts here.",
-        content="First clause ends here.\nInserted clause.\nSecond clause starts here.",
-    )
+    res = tool.execute(tctx, target="search", old_content="First clause ends here.\nSecond clause starts here.", content="First clause ends here.\nInserted clause.\nSecond clause starts here.")
     assert res.get("status") == "ok", res
-    assert body_texts(doc.getText()) == [
-        "First clause ends here.",
-        "Inserted clause.",
-        "Second clause starts here.",
-        "Third clause.",
-        "Tail.",
-    ]
+    assert body_texts(doc.getText()) == ["First clause ends here.", "Inserted clause.", "Second clause starts here.", "Third clause.", "Tail."]
 
     # Dropping a Heading 2 while editing the following Body keeps Body style on the body text.
     doc.setPropertyValue("RecordChanges", False)
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    for idx, (line, style) in enumerate(
-        [("Intro.", "Standard"), ("Scope", "Heading 2"), ("This applies to X.", "Standard")]
-    ):
+    for idx, (line, style) in enumerate([("Intro.", "Standard"), ("Scope", "Heading 2"), ("This applies to X.", "Standard")]):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         cur.setPropertyValue("ParaStyleName", style)
         text.insertString(cur, line, False)
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="Intro.\nScope\nThis applies to X.",
-        content="Intro.\nThis applies to Y.",
-    )
+    res = tool.execute(tctx, target="search", old_content="Intro.\nScope\nThis applies to X.", content="Intro.\nThis applies to Y.")
     assert res.get("status") == "ok", res
     paras = body_paragraphs(doc.getText())
-    assert [(p.getString(), p.getPropertyValue("ParaStyleName")) for p in paras] == [
-        ("Intro.", "Standard"),
-        ("This applies to Y.", "Standard"),
-    ]
+    assert [(p.getString(), p.getPropertyValue("ParaStyleName")) for p in paras] == [("Intro.", "Standard"), ("This applies to Y.", "Standard")]
 
     # Equal paragraph count with a dropped Heading 2 keeps Standard style on the shifted body text.
     doc.setPropertyValue("RecordChanges", False)
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    for idx, (line, style) in enumerate(
-        [("Intro.", "Standard"), ("Scope", "Heading 2"), ("Body.", "Standard"), ("Tail.", "Standard")]
-    ):
+    for idx, (line, style) in enumerate([("Intro.", "Standard"), ("Scope", "Heading 2"), ("Body.", "Standard"), ("Tail.", "Standard")]):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         cur.setPropertyValue("ParaStyleName", style)
         text.insertString(cur, line, False)
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="Intro.\nScope\nBody.\nTail.",
-        content="Intro.\nBody.\nAppendix.\nTail.",
-    )
+    res = tool.execute(tctx, target="search", old_content="Intro.\nScope\nBody.\nTail.", content="Intro.\nBody.\nAppendix.\nTail.")
     assert res.get("status") == "ok", res
     paras = body_paragraphs(doc.getText())
-    assert [(p.getString(), p.getPropertyValue("ParaStyleName")) for p in paras] == [
-        ("Intro.", "Standard"),
-        ("Body.", "Standard"),
-        ("Appendix.", "Standard"),
-        ("Tail.", "Standard"),
-    ]
+    assert [(p.getString(), p.getPropertyValue("ParaStyleName")) for p in paras] == [("Intro.", "Standard"), ("Body.", "Standard"), ("Appendix.", "Standard"), ("Tail.", "Standard")]
 
     # Address block with soft break (Shift+Enter) followed by merged body paragraphs succeeds;
     # changing line count inside the soft-break paragraph refuses with AMBIGUOUS_LINE_BREAK.
@@ -420,9 +349,7 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
         text.insertString(cur, "The Supplier shall deliver the Goods under Clause ", False)
         master_name = "com.sun.star.text.fieldmaster.User.ClauseRefR2"
         masters = doc.getTextFieldMasters()
-        master = masters.getByName(master_name) if masters.hasByName(master_name) else doc.createInstance(
-            "com.sun.star.text.fieldmaster.User"
-        )
+        master = masters.getByName(master_name) if masters.hasByName(master_name) else doc.createInstance("com.sun.star.text.fieldmaster.User")
         if not masters.hasByName(master_name):
             master.setPropertyValue("Name", "ClauseRefR2")
         master.setPropertyValue("Content", "12.3")
@@ -437,34 +364,18 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
     _seed_field_chain()
     res = tool.execute(tctx, target="search", old_content=old_f, content=old_f.replace("ten", "thirty"))
     assert res.get("status") == "ok", res
-    assert body_texts(doc.getText()) == [
-        "Intro paragraph.",
-        "The Supplier shall deliver the Goods under Clause 12.3 within thirty days.",
-        "Closing paragraph.",
-    ]
+    assert body_texts(doc.getText()) == ["Intro paragraph.", "The Supplier shall deliver the Goods under Clause 12.3 within thirty days.", "Closing paragraph."]
     assert sum(1 for _ in iter_elements(doc.getTextFields().createEnumeration())) == 1
 
     _seed_field_chain()
-    res = tool.execute(
-        tctx, target="search", old_content=old_f, content=old_f.replace("shall deliver", "shall promptly deliver")
-    )
+    res = tool.execute(tctx, target="search", old_content=old_f, content=old_f.replace("shall deliver", "shall promptly deliver"))
     assert res.get("status") == "ok", res
-    assert body_texts(doc.getText()) == [
-        "Intro paragraph.",
-        "The Supplier shall promptly deliver the Goods under Clause 12.3 within ten days.",
-        "Closing paragraph.",
-    ]
+    assert body_texts(doc.getText()) == ["Intro paragraph.", "The Supplier shall promptly deliver the Goods under Clause 12.3 within ten days.", "Closing paragraph."]
     assert sum(1 for _ in iter_elements(doc.getTextFields().createEnumeration())) == 1
 
     # Regex across the field refuses naming TextField without deleting the field or later text.
     _seed_field_chain()
-    ref = tool.execute(
-        tctx,
-        target="search",
-        old_content="Clause.*within",
-        content="Clause within",
-        regex=True,
-    )
+    ref = tool.execute(tctx, target="search", old_content="Clause.*within", content="Clause within", regex=True)
     assert ref.get("status") == "error", ref
     assert ref.get("code") == "OBJECT_IN_REPLACE_RANGE", ref
     assert "TextField" in ref.get("message", ""), ref
@@ -499,11 +410,7 @@ def test_plain_replace_multi_paragraph_preserves_breaks_styles_and_objects_uno(c
     old_fn = "Intro paragraph.\nThe Supplier10 shall deliver the Goods within ten days."
     res = tool.execute(tctx, target="search", old_content=old_fn, content=old_fn.replace("ten days", "thirty days"))
     assert res.get("status") == "ok", res
-    assert body_texts(text)[1:] == [
-        "Intro paragraph.",
-        "The Supplier10 shall deliver the Goods within thirty days.",
-        "Closing paragraph.",
-    ]
+    assert body_texts(text)[1:] == ["Intro paragraph.", "The Supplier10 shall deliver the Goods within thirty days.", "Closing paragraph."]
     assert doc.getFootnotes().getCount() == 10
 
 
@@ -565,22 +472,13 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
     bm2.setName("GoodsDef")
     text.insertTextContent(bm_cur, bm2, True)
 
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content=base_sent,
-        content="This Supplier shall deliver the Goods, to the Buyer.",
-    )
+    res = tool.execute(tctx, target="search", old_content=base_sent, content="This Supplier shall deliver the Goods, to the Buyer.")
     assert res.get("status") == "ok", res
     assert body_texts(text) == ["This Supplier shall deliver the Goods, to the Buyer."]
     assert doc.getBookmarks().getByName("GoodsDef").getAnchor().getString() == "the Goods"
 
     para0 = body_paragraphs(text)[0]
-    bold_texts = [
-        p.getString()
-        for p in iter_elements(para0.createEnumeration())
-        if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0
-    ]
+    bold_texts = [p.getString() for p in iter_elements(para0.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0]
     assert bold_texts == ["Supplier"], bold_texts
 
     # 1c. Direct replace_preserving_format over an interior bookmark end keeps punctuation outside.
@@ -610,10 +508,10 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
     w_ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
     doc_xml = (
         f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        f'<w:document {w_ns}><w:body>'
+        f"<w:document {w_ns}><w:body>"
         f'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
         f'<w:bookmarkStart w:id="1" w:name="_Ref100"/><w:r><w:t>Definitions</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>'
-        f'<w:p><w:r><w:t>Intro clause.</w:t></w:r></w:p>'
+        f"<w:p><w:r><w:t>Intro clause.</w:t></w:r></w:p>"
         f'<w:p><w:r><w:t xml:space="preserve">The Supplier shall deliver within ten days, subject to Clause </w:t></w:r>'
         f'<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
         f'<w:r><w:instrText xml:space="preserve"> REF _Ref100 \\h </w:instrText></w:r>'
@@ -623,14 +521,10 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
         f'<w:p><w:r><w:t xml:space="preserve">The Buyer shall </w:t></w:r><w:commentRangeStart w:id="0"/>'
         f'<w:r><w:t>pay the Price</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>'
         f'<w:r><w:t xml:space="preserve"> within thirty days.</w:t></w:r></w:p>'
-        f'<w:p><w:r><w:t>End of agreement.</w:t></w:r></w:p>'
-        f'</w:body></w:document>'
+        f"<w:p><w:r><w:t>End of agreement.</w:t></w:r></w:p>"
+        f"</w:body></w:document>"
     )
-    comments_xml = (
-        f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        f'<w:comments {w_ns}><w:comment w:id="0" w:author="Ana" w:date="2026-01-05T10:00:00Z" w:initials="A">'
-        f'<w:p><w:r><w:t>Check the amount.</w:t></w:r></w:p></w:comment></w:comments>'
-    )
+    comments_xml = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments {w_ns}><w:comment w:id="0" w:author="Ana" w:date="2026-01-05T10:00:00Z" w:initials="A"><w:p><w:r><w:t>Check the amount.</w:t></w:r></w:p></w:comment></w:comments>'
     styles_xml = (
         f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<w:styles {w_ns}><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
@@ -645,20 +539,20 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
         '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>'
-        '</Types>'
+        "</Types>"
     )
     rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
     drels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
 
     fd, docx_path = tempfile.mkstemp(suffix=".docx")
@@ -688,28 +582,15 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
         assert "Clause Defined terms of this Agreement." in body_texts(loaded.getText())[2]
 
         # Sentence-level edit across the Word range comment.
-        r2 = tool.execute(
-            lctx,
-            target="search",
-            old_content="The Buyer shall pay the Price within thirty days.",
-            content="The Buyer shall pay the Price within sixty days.",
-        )
+        r2 = tool.execute(lctx, target="search", old_content="The Buyer shall pay the Price within thirty days.", content="The Buyer shall pay the Price within sixty days.")
         assert r2.get("status") == "ok", r2
         assert body_texts(loaded.getText())[3] == "The Buyer shall pay the Price within sixty days."
 
         # Two-paragraph plain edit across the REF field.
-        two_old = (
-            "Intro clause.\n"
-            "The Supplier shall deliver within ten days, subject to Clause Defined terms of this Agreement."
-        )
+        two_old = "Intro clause.\nThe Supplier shall deliver within ten days, subject to Clause Defined terms of this Agreement."
         r3 = tool.execute(lctx, target="search", old_content=two_old, content=two_old.replace("ten", "thirty"))
         assert r3.get("status") == "ok", r3
-        assert body_texts(loaded.getText())[1:5] == [
-            "Intro clause.",
-            "The Supplier shall deliver within thirty days, subject to Clause Defined terms of this Agreement.",
-            "The Buyer shall pay the Price within sixty days.",
-            "End of agreement.",
-        ]
+        assert body_texts(loaded.getText())[1:5] == ["Intro clause.", "The Supplier shall deliver within thirty days, subject to Clause Defined terms of this Agreement.", "The Buyer shall pay the Price within sixty days.", "End of agreement."]
 
         # W2 lifted block write-back of the bookmarked heading keeps _Ref100 extent and REF field text.
         # "Defined terms" also matches the REF field's shown text in paragraph 3; target="search" hits the heading first.
@@ -719,29 +600,18 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
         head_block = re.search(r"<h1\b[^>]*>.*?</h1>", full_html, re.DOTALL)
         assert head_block is not None, full_html
         assert 'data-lo-bookmark-end="_Ref100"' in head_block.group(0), head_block.group(0)
-        r4 = tool.execute(
-            lctx,
-            target="search",
-            old_content="Defined terms",
-            content=[head_block.group(0).replace("Defined terms", "Defined Terms")],
-        )
+        r4 = tool.execute(lctx, target="search", old_content="Defined terms", content=[head_block.group(0).replace("Defined terms", "Defined Terms")])
         assert r4.get("status") == "ok", r4
         loaded.getTextFields().refresh()
         assert loaded.getBookmarks().getByName("_Ref100").getAnchor().getString() == "Defined Terms"
-        assert not any("Copy 1" in n for n in loaded.getBookmarks().getElementNames()), list(
-            loaded.getBookmarks().getElementNames()
-        )
+        assert not any("Copy 1" in n for n in loaded.getBookmarks().getElementNames()), list(loaded.getBookmarks().getElementNames())
         assert "Clause Defined Terms of this Agreement." in body_texts(loaded.getText())[2]
 
         # W6 selection round-trip of the bookmarked heading keeps _Ref100 extent and REF field text.
         from tests.testing_utils import pinned_writer_tool_context
 
         loaded_body = loaded.getText()
-        live_head = next(
-            el
-            for el in iter_elements(loaded_body.createEnumeration())
-            if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Defined Terms"
-        )
+        live_head = next(el for el in iter_elements(loaded_body.createEnumeration()) if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Defined Terms")
         sel_cur = loaded_body.createTextCursorByRange(live_head.getStart())
         sel_cur.gotoRange(live_head.getEnd(), True)
         loaded.getCurrentController().select(sel_cur)
@@ -752,9 +622,7 @@ def test_plain_replace_range_bookmark_keeps_extent_and_word_contract_uno(ctx: An
         assert r5.get("status") == "ok", r5
         loaded.getTextFields().refresh()
         assert loaded.getBookmarks().getByName("_Ref100").getAnchor().getString() == "Defined Clauses"
-        assert not any("Copy 1" in n for n in loaded.getBookmarks().getElementNames()), list(
-            loaded.getBookmarks().getElementNames()
-        )
+        assert not any("Copy 1" in n for n in loaded.getBookmarks().getElementNames()), list(loaded.getBookmarks().getElementNames())
         assert "Clause Defined Clauses of this Agreement." in body_texts(loaded_body)[2]
     finally:
         if loaded is not None:
@@ -830,6 +698,7 @@ def test_plain_replace_point_bookmark_emptied_run_and_clipped_range_uno(ctx: Any
 @with_native_doc("writer", reuse=False)
 def test_insertion_next_to_point_bookmark_keeps_it_uno(ctx: Any, doc: Any) -> None:
     """Insertions next to or at a point bookmark use bare insertString so the mark survives in place."""
+
     def _place_bm(offset: int) -> None:
         clear_bookmarks(doc)
         bm_cur = text.createTextCursor()
@@ -849,11 +718,7 @@ def test_insertion_next_to_point_bookmark_keeps_it_uno(ctx: Any, doc: Any) -> No
     doc.setPropertyValue("RecordChanges", False)
     text = doc.getText()
 
-    for old, bm_at, new, expected_offset in (
-        ("abc", 0, "XabcY", 0),
-        ("abcdef", 5, "abcdefY", 5),
-        ("abc", 1, "aXbcY", 1),
-    ):
+    for old, bm_at, new, expected_offset in (("abc", 0, "XabcY", 0), ("abcdef", 5, "abcdefY", 5), ("abc", 1, "aXbcY", 1)):
         text.setString(old)
         _place_bm(bm_at)
         assert replace_preserving_format(doc, _para_cursor(), new) is True
@@ -873,11 +738,7 @@ def test_insertion_next_to_point_bookmark_keeps_it_uno(ctx: Any, doc: Any) -> No
     assert body_texts(text) == ["abXcdef"]
     assert bookmark_offset(doc) == 1
     paras = list(iter_elements(text.createEnumeration()))
-    bold_text = "".join(
-        p.getString()
-        for p in iter_elements(paras[0].createEnumeration())
-        if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0
-    )
+    bold_text = "".join(p.getString() for p in iter_elements(paras[0].createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0)
     assert bold_text == "cd"
 
     # Segment-start formatting row: bold "abc" with BM at 0, rewritten to "Xabc".
@@ -888,11 +749,7 @@ def test_insertion_next_to_point_bookmark_keeps_it_uno(ctx: Any, doc: Any) -> No
     assert body_texts(text) == ["Xabc"]
     assert bookmark_offset(doc) == 0
     paras = list(iter_elements(text.createEnumeration()))
-    bold_start_text = "".join(
-        p.getString()
-        for p in iter_elements(paras[0].createEnumeration())
-        if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0
-    )
+    bold_start_text = "".join(p.getString() for p in iter_elements(paras[0].createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0)
     assert bold_start_text == "Xabc"
 
     # Link-end continuation row: link "12" with BM at 2, rewritten to "123".
@@ -903,12 +760,7 @@ def test_insertion_next_to_point_bookmark_keeps_it_uno(ctx: Any, doc: Any) -> No
     assert body_texts(text) == ["123"]
     assert bookmark_offset(doc) == 2
     paras = list(iter_elements(text.createEnumeration()))
-    linked_text = "".join(
-        p.getString()
-        for p in iter_elements(paras[0].createEnumeration())
-        if p.getPropertyValue("TextPortionType") == "Text"
-        and p.getPropertyValue("HyperLinkURL") == "https://example.com"
-    )
+    linked_text = "".join(p.getString() for p in iter_elements(paras[0].createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("HyperLinkURL") == "https://example.com")
     assert linked_text == "123"
 
 
@@ -957,10 +809,7 @@ def test_recorded_plain_replace_keeps_at_character_frame_uno(ctx: Any, doc: Any)
         frame.setName("CharBox")
         frame.getText().setString("Char frame")
 
-    for params in (
-        {"target": "search", "old_content": "Framed clause", "content": "Framed sentence"},
-        {"target": "search", "old_content": "Fr.*clause", "regex": True, "content": "Framed sentence"},
-    ):
+    for params in ({"target": "search", "old_content": "Framed clause", "content": "Framed sentence"}, {"target": "search", "old_content": "Fr.*clause", "regex": True, "content": "Framed sentence"}):
         _seed_with_frame()
         doc.setPropertyValue("RecordChanges", True)
         try:
@@ -979,13 +828,7 @@ def test_recorded_plain_replace_keeps_at_character_frame_uno(ctx: Any, doc: Any)
     _seed_with_frame()
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "apply_content",
-            {"target": "search", "old_content": "Framed clause", "content": "Framed sentence"},
-            doc_type="writer",
-        )
+        res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Framed clause", "content": "Framed sentence"}, doc_type="writer")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res.get("status") == "ok", res
@@ -1030,12 +873,7 @@ def test_recorded_multi_paragraph_replace_keeps_paragraphs_uno(ctx: Any, doc: An
     try:
         reset_body(doc, ctx, "a", "one", "two")
         doc.setPropertyValue("RecordChanges", True)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="a\none\ntwo",
-            content="a\none\nTWO",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="a\none\ntwo", content="a\none\nTWO")
         assert res.get("status") == "ok", res
         doc.setPropertyValue("RecordChanges", False)
         accept_all_changes(doc, ctx)
@@ -1043,12 +881,7 @@ def test_recorded_multi_paragraph_replace_keeps_paragraphs_uno(ctx: Any, doc: An
 
         reset_body(doc, ctx, "a", "one", "two")
         doc.setPropertyValue("RecordChanges", True)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="a\none\ntwo",
-            content="a\none\nTWO",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="a\none\ntwo", content="a\none\nTWO")
         assert res.get("status") == "ok", res
         doc.setPropertyValue("RecordChanges", False)
         reject_all_changes(doc, ctx)
@@ -1056,9 +889,7 @@ def test_recorded_multi_paragraph_replace_keeps_paragraphs_uno(ctx: Any, doc: An
 
         reset_body(doc, ctx, "a", "one", "two")
         doc.setPropertyValue("RecordChanges", True)
-        assert replace_preserving_format(
-            doc, _whole_span(), "a\none\nTWO", in_undo_context=True, split_author=True
-        ) is True
+        assert replace_preserving_format(doc, _whole_span(), "a\none\nTWO", in_undo_context=True, split_author=True) is True
         doc.setPropertyValue("RecordChanges", False)
         accept_all_changes(doc, ctx)
         assert body_texts(doc.getText()) == ["a", "one", "TWO"]
@@ -1106,18 +937,10 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
     """Recorded multi-paragraph plain replace keeps each paragraph's style and inner bookmarks."""
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
-    orig = [
-        ("Heading 1", "Title one"),
-        ("Standard", "The clause body says hello."),
-        ("Heading 2", "Sub heading"),
-    ]
+    orig = [("Heading 1", "Title one"), ("Standard", "The clause body says hello."), ("Heading 2", "Sub heading")]
     old = "\n".join(line for _style, line in orig)
     new = "Title One\nThe clause body says goodbye.\nSub Heading"
-    expected_accept = [
-        ("Heading 1", "Title One"),
-        ("Standard", "The clause body says goodbye."),
-        ("Heading 2", "Sub Heading"),
-    ]
+    expected_accept = [("Heading 1", "Title One"), ("Standard", "The clause body says goodbye."), ("Heading 2", "Sub Heading")]
     text = doc.getText()
     tool = ApplyDocumentContent()
 
@@ -1165,10 +988,7 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
             doc.setPropertyValue("RecordChanges", True)
             prior = review_authors.begin(ctx)
             try:
-                assert (
-                    replace_preserving_format(doc, _whole_span(), new, in_undo_context=True, split_author=True)
-                    is True
-                )
+                assert replace_preserving_format(doc, _whole_span(), new, in_undo_context=True, split_author=True) is True
             finally:
                 review_authors.end(ctx, prior)
             doc.setPropertyValue("RecordChanges", False)
@@ -1181,37 +1001,19 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
         reset_body(doc, ctx, "Title one", "", "Sub heading")
         clear_bookmarks(doc)
         doc.setPropertyValue("RecordChanges", True)
-        assert replace_preserving_format(
-            doc, _whole_span(), "Title One\nFilled\nSub heading", in_undo_context=True, split_author=True
-        ) is True
+        assert replace_preserving_format(doc, _whole_span(), "Title One\nFilled\nSub heading", in_undo_context=True, split_author=True) is True
         doc.setPropertyValue("RecordChanges", False)
         reject_all_changes(doc, ctx)
         assert body_texts(text) == ["Title one", "", "Sub heading"]
 
         # (e) Edited last paragraph + trailing insert: Accept takes Heading 2's Next Style; Reject restores.
         three = [("Heading 1", "Title one"), ("Standard", "Body"), ("Heading 2", "Sub heading")]
-        for resolve, expected_shape in (
-            (
-                accept_all_changes,
-                [
-                    ("Heading 1", "Title one"),
-                    ("Standard", "Body"),
-                    ("Heading 2", "Sub Heading"),
-                    ("Text body", "NEW last"),
-                ],
-            ),
-            (reject_all_changes, three),
-        ):
+        for resolve, expected_shape in ((accept_all_changes, [("Heading 1", "Title one"), ("Standard", "Body"), ("Heading 2", "Sub Heading"), ("Text body", "NEW last")]), (reject_all_changes, three)):
             seed_styled_body(doc, three)
             if doc.getRedlines().getCount():
                 accept_all_changes(doc, ctx)
             doc.setPropertyValue("RecordChanges", True)
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Title one\nBody\nSub heading",
-                content="Title one\nBody\nSub Heading\nNEW last",
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Title one\nBody\nSub heading", content="Title one\nBody\nSub Heading\nNEW last")
             assert res.get("status") == "ok", res
             doc.setPropertyValue("RecordChanges", False)
             resolve(doc, ctx)
@@ -1219,41 +1021,25 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
 
         # (f) Dropped first paragraph keeps the next paragraph's style on Accept and restores both on Reject.
         scope_body = [("Heading 2", "Scope"), ("Standard", "This applies to X.")]
-        for resolve, expected_shape in (
-            (accept_all_changes, [("Standard", "This applies to Y.")]),
-            (reject_all_changes, scope_body),
-        ):
+        for resolve, expected_shape in ((accept_all_changes, [("Standard", "This applies to Y.")]), (reject_all_changes, scope_body)):
             seed_styled_body(doc, scope_body)
             if doc.getRedlines().getCount():
                 accept_all_changes(doc, ctx)
             doc.setPropertyValue("RecordChanges", True)
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Scope\nThis applies to X.",
-                content="This applies to Y.",
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Scope\nThis applies to X.", content="This applies to Y.")
             assert res.get("status") == "ok", res
             doc.setPropertyValue("RecordChanges", False)
             resolve(doc, ctx)
             assert body_shape(text) == expected_shape, (resolve.__name__, body_shape(text))
 
         # (g) Dropped first paragraph holding a range bookmark falls back so the bookmark survives Accept All.
-        for resolve, expected_bm in (
-            (accept_all_changes, "This applies to Y."),
-            (reject_all_changes, "Scope\nThis applies to X."),
-        ):
+        for resolve, expected_bm in ((accept_all_changes, "This applies to Y."), (reject_all_changes, "Scope\nThis applies to X.")):
             reset_body(doc, ctx, "Scope", "This applies to X.", "Tail")
             clear_bookmarks(doc)
             p0 = body_paragraphs(text)[0]
             add_range_bookmark(doc, text, p0.getStart(), p0.getEnd(), "_Ref1")
             doc.setPropertyValue("RecordChanges", True)
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Scope\nThis applies to X.",
-                content="This applies to Y.",
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Scope\nThis applies to X.", content="This applies to Y.")
             assert res.get("status") == "ok", res
             doc.setPropertyValue("RecordChanges", False)
             resolve(doc, ctx)
@@ -1261,20 +1047,12 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
             assert got_bm == expected_bm, (resolve.__name__, got_bm)
 
         # (h) Dropped middle paragraph keeps surrounding styles on Accept and restores all three on Reject.
-        for resolve, expected_shape in (
-            (accept_all_changes, [("Heading 1", "Title one"), ("Heading 2", "Sub heading")]),
-            (reject_all_changes, three),
-        ):
+        for resolve, expected_shape in ((accept_all_changes, [("Heading 1", "Title one"), ("Heading 2", "Sub heading")]), (reject_all_changes, three)):
             seed_styled_body(doc, three)
             if doc.getRedlines().getCount():
                 accept_all_changes(doc, ctx)
             doc.setPropertyValue("RecordChanges", True)
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Title one\nBody\nSub heading",
-                content="Title one\nSub heading",
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Title one\nBody\nSub heading", content="Title one\nSub heading")
             assert res.get("status") == "ok", res
             doc.setPropertyValue("RecordChanges", False)
             resolve(doc, ctx)
@@ -1282,22 +1060,14 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
 
         # (i) Changed paragraph starting inside an own pending insertion falls back so Reject keeps the empty paragraph.
         for mode in ("user_record", "review_record"):
-            for resolve, expected_texts in (
-                (reject_all_changes, ["Old A", ""]),
-                (accept_all_changes, ["Old A2", "Newer"]),
-            ):
+            for resolve, expected_texts in ((reject_all_changes, ["Old A", ""]), (accept_all_changes, ["Old A2", "Newer"])):
                 reset_body(doc, ctx, "Old A", "")
                 clear_bookmarks(doc)
                 if mode == "user_record":
                     doc.setPropertyValue("RecordChanges", True)
                     ins = text.createTextCursorByRange(body_paragraphs(text)[1].getStart())
                     text.insertString(ins, "New B", False)
-                    res = tool.execute(
-                        native_writer_tool_context(doc, ctx),
-                        target="search",
-                        old_content="Old A\nNew B",
-                        content="Old A2\nNewer",
-                    )
+                    res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old A\nNew B", content="Old A2\nNewer")
                     assert res.get("status") == "ok", (mode, res)
                     doc.setPropertyValue("RecordChanges", False)
                 else:
@@ -1310,12 +1080,7 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
                         finally:
                             review_authors.end(ctx, prior)
                         doc.setPropertyValue("RecordChanges", False)
-                        res = tool.execute(
-                            native_writer_tool_context(doc, ctx),
-                            target="search",
-                            old_content="Old A\nNew B",
-                            content="Old A2\nNewer",
-                        )
+                        res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Old A\nNew B", content="Old A2\nNewer")
                         assert res.get("status") == "ok", (mode, res)
                 resolve(doc, ctx)
                 assert body_texts(text) == expected_texts, (mode, resolve.__name__, body_texts(text))
@@ -1332,12 +1097,7 @@ def test_recorded_multi_paragraph_replace_keeps_each_paragraph_style_uno(ctx: An
             finally:
                 review_authors.end(ctx, prior)
             doc.setPropertyValue("RecordChanges", False)
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Orig A\nAgent P",
-                content="Orig A2",
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Orig A\nAgent P", content="Orig A2")
             assert res.get("status") == "ok", res
             assert "Agent P" in body_texts(text), body_texts(text)
     finally:
@@ -1427,11 +1187,7 @@ def test_untracked_replace_keeps_checkbox_and_dropdown_uno(ctx: Any, doc: Any) -
         # (b) Glyph/entry omitted keeps the field.
         _seed(kind, "Deliver the ", " Goods now.")
         assert replace_preserving_format(doc, _whole_cursor(), "Deliver the  Products now.") is True
-        assert merged_portions(body_paragraphs(text)[0]) == [
-            ("Text", "Deliver the "),
-            ("TextFieldStartEnd", shown),
-            ("Text", " Products now."),
-        ], kind
+        assert merged_portions(body_paragraphs(text)[0]) == [("Text", "Deliver the "), ("TextFieldStartEnd", shown), ("Text", " Products now.")], kind
 
         # (d) Writing text at the field's offset refuses with OBJECT_IN_REPLACE_RANGE and leaves portions intact.
         _seed(kind, "Deliver the ", " Goods now.")
@@ -1489,12 +1245,7 @@ def test_recorded_strike_over_footnote_and_checkbox_uno(ctx: Any, doc: Any) -> N
 
     for kind, shown in (("checkbox", "☐"), ("dropdown", "Yes")):
         _seed(kind)
-        expected_portions = [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", shown),
-            ("Text", " to terms"),
-            ("Footnote", "1"),
-        ]
+        expected_portions = [("Text", "Agree "), ("TextFieldStartEnd", shown), ("Text", " to terms"), ("Footnote", "1")]
         assert merged_portions(body_paragraphs(text)[0]) == expected_portions, kind
 
         doc.setPropertyValue("RecordChanges", True)

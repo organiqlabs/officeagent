@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for Writer nested-table discovery, guards, and host-cell paragraph read/write."""
+
 from types import SimpleNamespace
 from typing import Any
 
@@ -10,12 +11,7 @@ import pytest
 from com.sun.star.style.BreakType import NONE as BREAK_NONE, PAGE_BEFORE
 
 from plugin.framework.errors import is_disposal
-from plugin.writer.table_nesting import (
-    cell_hosted_table_names,
-    cell_plain_siblings,
-    ensure_beginning_paragraph,
-    set_host_paragraphs,
-)
+from plugin.writer.table_nesting import cell_hosted_table_names, cell_plain_siblings, ensure_beginning_paragraph, set_host_paragraphs
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
@@ -139,10 +135,7 @@ def test_host_read_drops_blank_paragraphs() -> None:
 
 def test_nested_table_discovery_follows_frame_portions() -> None:
     frame = _Frame([_Table("Child")])
-    cell = _Cell([
-        _Table("Direct"),
-        _Paragraph("", portions=[_Portion(TextContent=None, TextFrame=frame)]),
-    ])
+    cell = _Cell([_Table("Direct"), _Paragraph("", portions=[_Portion(TextContent=None, TextFrame=frame)])])
     assert cell_hosted_table_names(cell) == ["Direct", "Child"]
 
 
@@ -170,9 +163,7 @@ def test_iter_text_frames_in_para_sees_frame_inside_content_control() -> None:
 
     frame = _Frame([])
     inner = MagicMock()
-    inner.getPropertyValue.side_effect = lambda k: (
-        "Frame" if k == "TextPortionType" else (frame if k == "TextFrame" else None)
-    )
+    inner.getPropertyValue.side_effect = lambda k: ("Frame" if k == "TextPortionType" else (frame if k == "TextFrame" else None))
     cc = FakeUnoPortion("ContentControl", inner=[inner])
     para = FakeUnoPara([cc])
 
@@ -185,20 +176,9 @@ def test_ensure_beginning_paragraph_inserts_before_leading_table_or_enclosing_se
     para_marker = object()
 
     def _make_doc(elements: list[Any], *, recording: bool = False) -> Any:
-        cursor = SimpleNamespace(
-            gotoStart=lambda _expand: None,
-            setPropertyValue=lambda k, v: para_sets.append((k, v)),
-        )
-        text = SimpleNamespace(
-            createEnumeration=lambda: FakeUnoEnum(elements),
-            insertTextContentBefore=lambda p, target: inserted.append((p, target)),
-            createTextCursor=lambda: cursor,
-        )
-        return SimpleNamespace(
-            getText=lambda: text,
-            createInstance=lambda _svc: para_marker,
-            getPropertyValue=lambda k: recording if k == "RecordChanges" else None,
-        )
+        cursor = SimpleNamespace(gotoStart=lambda _expand: None, setPropertyValue=lambda k, v: para_sets.append((k, v)))
+        text = SimpleNamespace(createEnumeration=lambda: FakeUnoEnum(elements), insertTextContentBefore=lambda p, target: inserted.append((p, target)), createTextCursor=lambda: cursor)
+        return SimpleNamespace(getText=lambda: text, createInstance=lambda _svc: para_marker, getPropertyValue=lambda k: recording if k == "RecordChanges" else None)
 
     def _make_table(name: str, **props: Any) -> Any:
         state = {"PageDescName": "", "PageNumberOffset": None, "BreakType": BREAK_NONE, "TextSection": None, **props}

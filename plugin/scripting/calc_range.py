@@ -20,20 +20,8 @@ import operator
 import sys
 from typing import Any, Callable, ClassVar, Iterator
 
-from plugin.framework.deal_shim import (
-    DEAL_MAX_SHAPE_DIM,
-    deal,
-)
-from plugin.scripting.payload_codec import (
-    PAYLOAD_CALC_RANGE,
-    child_unpack_split_grid,
-    is_calc_range_payload,
-    is_dataframe_payload,
-    is_multi_data,
-    is_split_grid,
-    numpy_scalar_item,
-    type_module_root,
-)
+from plugin.framework.deal_shim import DEAL_MAX_SHAPE_DIM, deal
+from plugin.scripting.payload_codec import PAYLOAD_CALC_RANGE, child_unpack_split_grid, is_calc_range_payload, is_dataframe_payload, is_multi_data, is_split_grid, numpy_scalar_item, type_module_root
 
 log = logging.getLogger(__name__)
 
@@ -77,11 +65,7 @@ def ensure_rectangular_2d(grid: Any) -> list[list[Any]]:
 
 
 @deal.post(lambda result: isinstance(result, dict) and is_calc_range_payload(result))
-def pack_calc_range_envelope(
-    grid: Any,
-    *,
-    address: str | None = None,
-) -> dict[str, Any]:
+def pack_calc_range_envelope(grid: Any, *, address: str | None = None) -> dict[str, Any]:
     """Build a ``calc_range`` wire envelope around an already-packed or raw grid.
 
     A scalar, a flat sequence, or a 2D grid is accepted; ``ensure_rectangular_2d``
@@ -91,11 +75,7 @@ def pack_calc_range_envelope(
     rows = ensure_rectangular_2d(grid)
     nrows = len(rows)
     ncols = len(rows[0]) if rows else 0
-    envelope: dict[str, Any] = {
-        "__wa_payload__": PAYLOAD_CALC_RANGE,
-        "shape": [nrows, ncols],
-        "data": rows,
-    }
+    envelope: dict[str, Any] = {"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [nrows, ncols], "data": rows}
     if address:
         envelope["address"] = address
     return envelope
@@ -103,16 +83,7 @@ def pack_calc_range_envelope(
 
 # Read by the CrossHair stub in scripts/crosshair_domains.py.
 def _deal_grid_values_ok(values: object) -> bool:  # pyright: ignore[reportUnusedFunction]
-    return (
-        isinstance(values, list)
-        and len(values) <= _DEAL_GRID_DIM
-        and all(
-            isinstance(row, list)
-            and len(row) <= _DEAL_GRID_DIM
-            and all(_deal_inner_grid_cell_ok(c) for c in row)
-            for row in values
-        )
-    )
+    return isinstance(values, list) and len(values) <= _DEAL_GRID_DIM and all(isinstance(row, list) and len(row) <= _DEAL_GRID_DIM and all(_deal_inner_grid_cell_ok(c) for c in row) for row in values)
 
 
 def _deal_binary_op_pre(*args: Any, **kwargs: Any) -> bool:
@@ -151,6 +122,7 @@ def _arith_operand(value: Any, op: Any) -> Any:
 
 def _binop(op: Any, reverse: bool = False) -> Any:
     """Factory for binary operator dunders delegating to _binary_op."""
+
     @deal.pre(lambda self, other: _deal_binary_op_pre(self, other))
     def method(self: Any, other: Any) -> Any:
         # crosshair: off
@@ -266,33 +238,17 @@ class CalcRange:
         if dtype is not None:
             return np.array(self._values, dtype=dtype, **kwargs)
 
-        is_numeric = all(
-            cell is None or (not isinstance(cell, bool) and isinstance(cell, (int, float)))
-            for row in self._values
-            for cell in row
-        )
+        is_numeric = all(cell is None or (not isinstance(cell, bool) and isinstance(cell, (int, float))) for row in self._values for cell in row)
         # An int outside int64 makes np.array(..., int64) raise OverflowError,
         # so such a grid takes the float64 path below like any other numeric grid.
-        if is_numeric and all(
-            type(c) is int and _INT64_MIN <= c <= _INT64_MAX
-            for row in self._values
-            for c in row
-        ):
+        if is_numeric and all(type(c) is int and _INT64_MIN <= c <= _INT64_MAX for row in self._values for c in row):
             return np.array(self._values, dtype=np.int64, **kwargs)
         if is_numeric:
             grid = [[math.nan if v is None else v for v in row] for row in self._values]
             return np.array(grid, dtype=np.float64, **kwargs)
         return np.array(self._values, dtype=object, **kwargs)
 
-    def to_pandas(
-        self,
-        *,
-        header_row: int | None = 0,
-        index_col: int | None = None,
-        parse_strings: bool = False,
-        date_cols: list[str | int] | bool = False,
-        date_origin: str = "1899-12-30",
-    ) -> Any:
+    def to_pandas(self, *, header_row: int | None = 0, index_col: int | None = None, parse_strings: bool = False, date_cols: list[str | int] | bool = False, date_origin: str = "1899-12-30") -> Any:
         """Convert to a pandas DataFrame with an explicit header policy.
 
         Args:
@@ -309,15 +265,7 @@ class CalcRange:
         # Lazy (venv-only and a cycle): coerce imports this module at its top.
         from plugin.scripting.venv.coerce import grid_to_dataframe
 
-        return grid_to_dataframe(
-            self._values,
-            header_row=header_row,
-            index_col=index_col,
-            parse_strings=parse_strings,
-            date_cols=date_cols,
-            date_origin=date_origin,
-            sheet_hint=self._address,
-        ).df
+        return grid_to_dataframe(self._values, header_row=header_row, index_col=index_col, parse_strings=parse_strings, date_cols=date_cols, date_origin=date_origin, sheet_hint=self._address).df
 
     # --- Arithmetic, comparison, and scalar protocols ---
 
@@ -329,10 +277,7 @@ class CalcRange:
             return bool(self._values[0][0])
         if not self._values:
             return False
-        raise ValueError(
-            f"The truth value of a CalcRange with shape {self.shape} is ambiguous. "
-            "Use data.to_numpy().any() or data.to_numpy().all()"
-        )
+        raise ValueError(f"The truth value of a CalcRange with shape {self.shape} is ambiguous. Use data.to_numpy().any() or data.to_numpy().all()")
 
     def __str__(self) -> str:
         # crosshair: off
@@ -556,10 +501,7 @@ def _deal_labeled_grid_ok(*args: Any, **kwargs: Any) -> bool:
 
 
 @deal.pre(lambda columns, data=None, **__: _deal_labeled_grid_ok(columns, data))
-def dataframe_to_labeled_grid(
-    columns: list[str],
-    data: list[list[Any]] | list[Any] | None,
-) -> list[list[Any]]:
+def dataframe_to_labeled_grid(columns: list[str], data: list[list[Any]] | list[Any] | None) -> list[list[Any]]:
     # crosshair: off
     """Build a Calc-ready grid from a dataframe envelope (starts with header row)."""
     body: list[list[Any]]
@@ -628,12 +570,4 @@ def result_to_calc_grid(result: Any) -> Any:
         return result
 
 
-__all__ = [
-    "CalcRange",
-    "dataframe_to_labeled_grid",
-    "ensure_rectangular_2d",
-    "materialize_calc_range",
-    "materialize_inputs",
-    "pack_calc_range_envelope",
-    "result_to_calc_grid",
-]
+__all__ = ["CalcRange", "dataframe_to_labeled_grid", "ensure_rectangular_2d", "materialize_calc_range", "materialize_inputs", "pack_calc_range_envelope", "result_to_calc_grid"]

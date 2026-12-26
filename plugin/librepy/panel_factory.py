@@ -91,12 +91,7 @@ class PythonToolPanel(unohelper.Base, XToolPanel, XSidebarPanel):
             return uno.createUnoStruct("com.sun.star.ui.LayoutSize", 100, -1, 400)
         from plugin.framework.sidebar_column import apply_sidebar_height_for_width
 
-        (eff_w, _current_h), layout = apply_sidebar_height_for_width(
-            self.Window,
-            self.parent_window,
-            nWidth,
-            min_w=self.getMinimalWidth(),
-        )
+        (eff_w, _current_h), layout = apply_sidebar_height_for_width(self.Window, self.parent_window, nWidth, min_w=self.getMinimalWidth())
         log.debug("[LIBREPY LAYOUT] getHeightForWidth deck_hint=%s eff_w=%s", nWidth, eff_w)
         rl = self.resize_listener
         if rl is not None:
@@ -145,12 +140,7 @@ class PythonPanelElement(unohelper.Base, XUIElement):
                         self.toolpanel = None
                         self.controller = None
 
-                    controller = PythonSidebarController(
-                        self.ctx,
-                        root_window,
-                        self.Frame,
-                        on_torn_down=_on_torn_down,
-                    )
+                    controller = PythonSidebarController(self.ctx, root_window, self.Frame, on_torn_down=_on_torn_down)
                     panel.resize_listener = controller.resize_listener
                     log.debug("[LIBREPY FIRST LAYOUT] (initial size on app start / sidebar show)")
                     self.controller = controller
@@ -179,10 +169,7 @@ class PythonPanelElement(unohelper.Base, XUIElement):
             # getRealInterface can retry; latching null treats a missing
             # window as a panel.
             log.error("LibrePy createContainerWindow returned no window url=%s", dialog_url)
-            raise UnoObjectError(
-                "LibrePy createContainerWindow returned no window",
-                details={"dialog_url": dialog_url},
-            )
+            raise UnoObjectError("LibrePy createContainerWindow returned no window", details={"dialog_url": dialog_url})
         with suppress_disposed("setVisible", logger=log):
             panel_root_window.setVisible(True)
         with suppress_disposed("constrain panel", logger=log):

@@ -8,15 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from plugin.chatbot.web_pages import (
-    DEFAULT_PART_CHARS,
-    FindInPageTool,
-    PagedVisitTool,
-    PageStore,
-    ReadPageTool,
-    page_budget_chars,
-    split_parts,
-)
+from plugin.chatbot.web_pages import DEFAULT_PART_CHARS, FindInPageTool, PagedVisitTool, PageStore, ReadPageTool, page_budget_chars, split_parts
 
 
 def _strip_part_header(output: str) -> str:
@@ -121,7 +113,7 @@ def test_read_page_out_of_range_and_unknown_url():
 
 
 def test_find_in_page_reports_part_and_context():
-    filler = ("Standard filler sentence for pagination.\n" * 600)
+    filler = "Standard filler sentence for pagination.\n" * 600
     text = filler + "UniqueNeedle near the end: C++ $5 special.\n" + ("Trailing line.\n" * 20)
     inner = MagicMock()
     inner.forward.return_value = text
@@ -197,13 +189,7 @@ def test_visit_keeps_cached_page_when_evicted_mid_batch():
     assert "[timed out]" not in out
 
 
-@pytest.mark.parametrize(
-    "urls",
-    [
-        pytest.param(["https://p1.test/1", "https://p2.test/2", "https://p3.test/3"], id="plain"),
-        pytest.param(["https://www.p1.co.uk/1", "https://www.p2.co.uk/2", "https://p3.co.uk/3"], id="shared-cc-suffix"),
-    ],
-)
+@pytest.mark.parametrize("urls", [pytest.param(["https://p1.test/1", "https://p2.test/2", "https://p3.test/3"], id="plain"), pytest.param(["https://www.p1.co.uk/1", "https://www.p2.co.uk/2", "https://p3.co.uk/3"], id="shared-cc-suffix")])
 def test_visit_fetches_different_domains_in_parallel(urls):
     barrier = threading.Barrier(3, timeout=5)
 
@@ -307,13 +293,7 @@ def test_visit_serializes_same_domain_across_concurrent_calls():
     assert "Body for https://www.cross.test/b" in results["b"]
 
 
-@pytest.mark.parametrize(
-    "parallel, first_url, second_url",
-    [
-        pytest.param(True, "https://wait.test/a", "https://www.wait.test/b", id="parallel-same-domain"),
-        pytest.param(False, "https://wait-a.test/a", "https://wait-b.test/b", id="serial-cross-domain"),
-    ],
-)
+@pytest.mark.parametrize("parallel, first_url, second_url", [pytest.param(True, "https://wait.test/a", "https://www.wait.test/b", id="parallel-same-domain"), pytest.param(False, "https://wait-a.test/a", "https://wait-b.test/b", id="serial-cross-domain")])
 def test_visit_stop_returns_while_waiting_for_fetch_turn(monkeypatch, parallel, first_url, second_url):
     from plugin.chatbot import web_pages
 
@@ -360,13 +340,7 @@ def test_visit_stop_returns_while_waiting_for_fetch_turn(monkeypatch, parallel, 
     assert store_b.get(second_url) is None
 
 
-@pytest.mark.parametrize(
-    "parallel, slow_url, next_url",
-    [
-        pytest.param(True, "https://queue.test/slow", "https://queue.test/next", id="parallel-same-domain"),
-        pytest.param(False, "https://queue-a.test/slow", "https://queue-b.test/next", id="serial-cross-domain"),
-    ],
-)
+@pytest.mark.parametrize("parallel, slow_url, next_url", [pytest.param(True, "https://queue.test/slow", "https://queue.test/next", id="parallel-same-domain"), pytest.param(False, "https://queue-a.test/slow", "https://queue-b.test/next", id="serial-cross-domain")])
 def test_visit_deadline_skips_queued_url(monkeypatch, parallel, slow_url, next_url):
     from plugin.chatbot import web_pages
 
@@ -586,13 +560,7 @@ def test_visit_per_url_split_scales_with_batch_size():
         assert len(_strip_part_header(block)) <= 6_000
 
     # 5 URLs -> per-URL budget 2,400: short fits whole, medium is clipped to <= 2,400 with read_page(url, 1) hint.
-    five = visit.forward([
-        "https://batch.test/short",
-        "https://batch.test/a",
-        "https://batch.test/b",
-        "https://batch.test/c",
-        "https://batch.test/d",
-    ])
+    five = visit.forward(["https://batch.test/short", "https://batch.test/a", "https://batch.test/b", "https://batch.test/c", "https://batch.test/d"])
     five_blocks = five.split("\n\nURL: ")
     assert len(five_blocks) == 5
     assert "Part 1 of " not in five_blocks[0]
@@ -642,13 +610,7 @@ def test_visit_failed_urls_do_not_shrink_surviving_page_budget():
     store = PageStore(budget_chars=12_000)
     visit = PagedVisitTool(inner, store)
 
-    out = visit.forward([
-        "https://fail.test/1",
-        "https://fail.test/2",
-        "https://fail.test/3",
-        "https://fail.test/4",
-        "https://fail.test/ok",
-    ])
+    out = visit.forward(["https://fail.test/1", "https://fail.test/2", "https://fail.test/3", "https://fail.test/4", "https://fail.test/ok"])
     assert "Part 1 of " not in out
     assert f"URL: https://fail.test/ok\n\n{medium}" in out
 
@@ -815,15 +777,7 @@ def test_parallel_flag_off_chunking_pagestore_and_stop(monkeypatch):
     assert blocked_store.get("https://serial-stop.test/slow") is None
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        {"text": "targetphrase"},
-        {"text": "targetphrase", "url": None},
-        {"text": "targetphrase", "url": ""},
-        {"text": "targetphrase", "url": "  "},
-    ],
-)
+@pytest.mark.parametrize("args", [{"text": "targetphrase"}, {"text": "targetphrase", "url": None}, {"text": "targetphrase", "url": ""}, {"text": "targetphrase", "url": "  "}])
 def test_find_in_page_without_url_searches_every_stored_page(args):
     from plugin.chatbot.web_research import WebResearchToolCallingAgent
 

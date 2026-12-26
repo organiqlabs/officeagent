@@ -2,6 +2,7 @@
 # OfficeAgent - benchmark different split_grid unpacking strategies in child process.
 # Run outside LibreOffice: python scripts/bench_unpacking_opt.py
 """Compare current list-loop unpacking against advanced NumPy vectorized masking."""
+
 from __future__ import annotations
 
 import argparse
@@ -16,6 +17,7 @@ try:
 except ImportError:
     print("NumPy is required to run this benchmark.")
     sys.exit(1)
+
 
 # Current standard production implementation
 def unpack_current(envelope: dict[str, Any]) -> Any:
@@ -126,15 +128,9 @@ def unpack_numpy_opt(envelope: dict[str, Any]) -> Any:
 # Helper to pack standard grid into binary envelope format
 def mock_pack(grid: list[Any] | list[list[Any]]) -> dict[str, Any]:
     import array
+
     if not grid:
-        return {
-            "__wa_payload__": "split_grid",
-            "dtype": "float64",
-            "column_kinds": [],
-            "shape": [0],
-            "strings": {},
-            "buffer": b"",
-        }
+        return {"__wa_payload__": "split_grid", "dtype": "float64", "column_kinds": [], "shape": [0], "strings": {}, "buffer": b""}
 
     first = grid[0]
     is_2d = isinstance(first, (list, tuple))
@@ -175,25 +171,11 @@ def mock_pack(grid: list[Any] | list[list[Any]]) -> dict[str, Any]:
                     strings[idx] = val if t is str else str(val)
             idx += 1
 
-    return {
-        "__wa_payload__": "split_grid",
-        "dtype": "float64",
-        "column_kinds": column_kinds,
-        "shape": shape,
-        "strings": strings,
-        "buffer": buf.tobytes(),
-    }
+    return {"__wa_payload__": "split_grid", "dtype": "float64", "column_kinds": column_kinds, "shape": shape, "strings": strings, "buffer": buf.tobytes()}
 
 
 # Helper to generate test datasets
-def generate_dataset(
-    nrows: int,
-    ncols: int,
-    *,
-    string_ratio: float = 0.05,
-    none_ratio: float = 0.05,
-    int_ratio: float = 0.40,
-) -> list[Any] | list[list[Any]]:
+def generate_dataset(nrows: int, ncols: int, *, string_ratio: float = 0.05, none_ratio: float = 0.05, int_ratio: float = 0.40) -> list[Any] | list[list[Any]]:
     grid: list[list[Any]] = []
     for _ in range(nrows):
         row: list[Any] = []
@@ -212,14 +194,7 @@ def generate_dataset(
 
 
 # Benchmark run wrapper
-def run_bench(
-    name: str,
-    fn: Callable[[dict[str, Any]], Any],
-    envelope: dict[str, Any],
-    *,
-    warmup: int = 5,
-    iters: int = 25,
-) -> float:
+def run_bench(name: str, fn: Callable[[dict[str, Any]], Any], envelope: dict[str, Any], *, warmup: int = 5, iters: int = 25) -> float:
     for _ in range(warmup):
         fn(envelope)
 
@@ -239,12 +214,7 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=5, help="Number of warmup iterations")
     args = parser.parse_args()
 
-    shapes = [
-        (10, 10, "Small Grid"),
-        (100, 10, "Medium Row-Heavy Grid"),
-        (100, 100, "Large Square Grid"),
-        (1000, 100, "Huge Grid"),
-    ]
+    shapes = [(10, 10, "Small Grid"), (100, 10, "Medium Row-Heavy Grid"), (100, 100, "Large Square Grid"), (1000, 100, "Huge Grid")]
 
     scenarios = [
         {"name": "Sparse Strings (2% Str, 2% None, 40% Int)", "str": 0.02, "none": 0.02, "int": 0.40},
@@ -259,12 +229,7 @@ def main() -> None:
 
     for nrows, ncols, shape_desc in shapes:
         for scen in scenarios:
-            grid = generate_dataset(
-                nrows, ncols,
-                string_ratio=scen["str"],
-                none_ratio=scen["none"],
-                int_ratio=scen["int"]
-            )
+            grid = generate_dataset(nrows, ncols, string_ratio=scen["str"], none_ratio=scen["none"], int_ratio=scen["int"])
             envelope = mock_pack(grid)
 
             t_current = run_bench("Current", unpack_current, envelope, warmup=args.warmup, iters=args.iters)

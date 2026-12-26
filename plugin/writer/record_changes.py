@@ -22,17 +22,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from plugin.doc.compound_undo import WriterCompoundUndo
-from plugin.doc.text_helpers import (
-    FAILED,
-    PARAGRAPH_SERVICE,
-    bounds_cover,
-    held_redlines,
-    iter_elements,
-    iter_portions,
-    open_enumeration,
-    redline_bounds,
-    same_text,
-)
+from plugin.doc.text_helpers import FAILED, PARAGRAPH_SERVICE, bounds_cover, held_redlines, iter_elements, iter_portions, open_enumeration, redline_bounds, same_text
 from plugin.framework.errors import is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import get_ctx, supports_service
@@ -105,11 +95,7 @@ class record_changes:  # Named like a function: callers write ``with record_chan
             if exc_type is None:
                 reraise_if_disposed(exc_restore)
             log_fn = log.debug if is_disposal(exc_restore) else log.warning
-            log_fn(
-                "record_changes: failed to restore RecordChanges=%s (%s)",
-                self._was_recording,
-                type(exc_restore).__name__,
-            )
+            log_fn("record_changes: failed to restore RecordChanges=%s (%s)", self._was_recording, type(exc_restore).__name__)
 
 
 def _review_authors() -> ModuleType | None:
@@ -145,13 +131,7 @@ def range_portions(text_range: Any, kinds: frozenset[str]) -> list[Any]:
     ``sw/source/core/unocore/unoobj.cxx``). Tables in the range are skipped, so portions inside
     a table cell are not listed.
     """
-    return [
-        portion
-        for para in iter_elements(text_range.createEnumeration())
-        if supports_service(para, PARAGRAPH_SERVICE)
-        for portion, kind in iter_portions(para.createEnumeration())
-        if kind in kinds
-    ]
+    return [portion for para in iter_elements(text_range.createEnumeration()) if supports_service(para, PARAGRAPH_SERVICE) for portion, kind in iter_portions(para.createEnumeration()) if kind in kinds]
 
 
 def comment_portions(text_range: Any) -> list[Any]:
@@ -267,13 +247,7 @@ def _held_bounds(redlines: Any, idx: int, held: _HeldRedlines) -> tuple[Any, Any
     return held[idx][1]
 
 
-def _redline_upper_bound(
-    redlines: Any,
-    count: int,
-    text: Any,
-    target_end: Any,
-    held: _HeldRedlines,
-) -> int:
+def _redline_upper_bound(redlines: Any, count: int, text: Any, target_end: Any, held: _HeldRedlines) -> int:
     """First index in *redlines* whose start in *text* is strictly after *target_end*.
 
     ``SwRedlineTable`` (``sw/source/core/doc/docredln.cxx``) is sorted by ``Start()``, so no
@@ -383,11 +357,7 @@ def _is_blocking_redline(node: Any, kinds: frozenset[str] | None = None) -> bool
     return kind in kinds
 
 
-def range_has_redline(
-    doc: Any,
-    text_range: Any,
-    kinds: frozenset[str] | None = None,
-) -> bool:
+def range_has_redline(doc: Any, text_range: Any, kinds: frozenset[str] | None = None) -> bool:
     """True when *text_range* contains, touches, or (if non-collapsed) lies inside a redline of *kinds*.
 
     When *kinds* is None, any ``RedlineType`` matches. A failed enumeration
@@ -395,10 +365,7 @@ def range_has_redline(
     """
     # A collapsed caret selects nothing, and redline_kinds_covering is edge-inclusive,
     # so checking it on a caret at either edge would refuse before "Select text first".
-    cmp_val = uno_read(
-        lambda: text_range.getText().compareRegionStarts(text_range.getStart(), text_range.getEnd()),
-        None,
-    )
+    cmp_val = uno_read(lambda: text_range.getText().compareRegionStarts(text_range.getStart(), text_range.getEnd()), None)
     if cmp_val != 0:
         covering = redline_kinds_covering(redline_spans(doc), text_range)
         if covering and (kinds is None or bool(kinds & covering)):
@@ -407,9 +374,7 @@ def range_has_redline(
     if top is None:
         return False
     if top is FAILED:
-        log.warning(
-            "range_has_redline: could not enumerate the selection; "
-            "refusing so an unseen redline cannot be modified")
+        log.warning("range_has_redline: could not enumerate the selection; refusing so an unseen redline cannot be modified")
         return True
     try:
         for node in iter_elements(top):
@@ -421,9 +386,7 @@ def range_has_redline(
                 continue
             sub = open_enumeration(node)
             if sub is FAILED:
-                log.warning(
-                    "range_has_redline: could not enumerate a selection "
-                    "child; refusing so an unseen redline cannot be modified")
+                log.warning("range_has_redline: could not enumerate a selection child; refusing so an unseen redline cannot be modified")
                 return True
             if sub is None:
                 continue
@@ -432,10 +395,7 @@ def range_has_redline(
                     return True
     except Exception as exc:
         reraise_if_disposed(exc)
-        log.warning(
-            "range_has_redline: portion walk failed; refusing so "
-            "a redline the walk did not finish cannot be modified",
-            exc_info=True)
+        log.warning("range_has_redline: portion walk failed; refusing so a redline the walk did not finish cannot be modified", exc_info=True)
         return True
     return False
 
@@ -444,13 +404,7 @@ def insertion_bounds_by(doc: Any, author: str) -> list[tuple[Any, Any, Any]]:
     """Readable bounds of every pending Insert redline by *author*; redlines read once."""
     # Every redline stays referenced until the scan ends (see held_redlines).
     held = held_redlines(doc.getRedlines())
-    return [
-        bounds
-        for rl in held
-        if rl.getPropertyValue("RedlineType") == "Insert"
-        and rl.getPropertyValue("RedlineAuthor") == author
-        and (bounds := _readable_bounds(rl)) is not None
-    ]
+    return [bounds for rl in held if rl.getPropertyValue("RedlineType") == "Insert" and rl.getPropertyValue("RedlineAuthor") == author and (bounds := _readable_bounds(rl)) is not None]
 
 
 def inside_insertion_by(doc: Any, ranges: list[Any], author: str, *, strict: bool) -> bool:
@@ -519,12 +473,7 @@ def starts_in_own_insertion(doc: Any, ranges: list[Any]) -> bool:
             if not same_text(r_text, pt):
                 continue
             # compareRegionStarts(a, b): 1 when a starts before b, 0 when equal.
-            if uno_read(
-                lambda: r_text.compareRegionStarts(r_start, pt) >= 0
-                and r_text.compareRegionStarts(pt, r_end) > 0,
-                False,
-                object_type="TextRange",
-            ):
+            if uno_read(lambda: r_text.compareRegionStarts(r_start, pt) >= 0 and r_text.compareRegionStarts(pt, r_end) > 0, False, object_type="TextRange"):
                 return True
     return False
 
@@ -549,11 +498,7 @@ def follows_own_insertion(doc: Any, para_start: Any) -> bool:
     for r_text, _start, r_end in _own_insertion_bounds(doc, uncommented=True):
         if not same_text(r_text, prev_end):
             continue
-        if uno_read(
-            lambda: r_text.compareRegionEnds(r_end, prev_end) == 0,
-            False,
-            object_type="TextRange",
-        ):
+        if uno_read(lambda: r_text.compareRegionEnds(r_end, prev_end) == 0, False, object_type="TextRange"):
             return True
     return False
 
@@ -571,12 +516,7 @@ def redline_authors_per_range(doc: Any, ranges: list[Any], kind: str) -> list[se
         return per_range
     # Keep held alive for the whole scan so UNO does not dispose redline ranges mid-loop.
     held = held_redlines(doc.getRedlines())
-    matching = [
-        (rl, bounds_read)
-        for rl in held
-        if rl.getPropertyValue("RedlineType") == kind
-        and (bounds_read := _readable_bounds(rl)) is not None
-    ]
+    matching = [(rl, bounds_read) for rl in held if rl.getPropertyValue("RedlineType") == kind and (bounds_read := _readable_bounds(rl)) is not None]
     if not matching:
         return per_range
     # Compare the getStart()/getEnd() ranges built here, not the caller's ranges (see docstring).
@@ -585,11 +525,7 @@ def redline_authors_per_range(doc: Any, ranges: list[Any], kind: str) -> list[se
         author: str | None = None
         for idx, (r_start, r_end) in enumerate(bounds):
             # compareRegionStarts(a, b): 1 when a starts before b.
-            if uno_read(
-                lambda: text.compareRegionStarts(start, r_end) > 0 and text.compareRegionStarts(r_start, end) > 0,
-                False,
-                object_type="TextRange",
-            ):
+            if uno_read(lambda: text.compareRegionStarts(start, r_end) > 0 and text.compareRegionStarts(r_start, end) > 0, False, object_type="TextRange"):
                 if author is None:
                     author = str(rl.getPropertyValue("RedlineAuthor"))
                 per_range[idx].add(author)
@@ -654,7 +590,4 @@ def tracked_change_spans_past(doc: Any, text_range: Any) -> bool:
     a redline whose type or bounds cannot be read is left out, and a compare that fails
     counts as not spanning (disposal still raises).
     """
-    return any(
-        kind in INSERT_DELETE_REDLINES and bounds_cover(bounds, text_range, strict=True)
-        for kind, bounds in redline_spans(doc)
-    )
+    return any(kind in INSERT_DELETE_REDLINES and bounds_cover(bounds, text_range, strict=True) for kind, bounds in redline_spans(doc))

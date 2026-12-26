@@ -38,13 +38,7 @@ class CLexer:
     get the next token, until it returns None (at end of input).
     """
 
-    def __init__(
-        self,
-        error_func: Callable[[str, int, int], None],
-        on_lbrace_func: Callable[[], None],
-        on_rbrace_func: Callable[[], None],
-        type_lookup_func: Callable[[str], bool],
-    ) -> None:
+    def __init__(self, error_func: Callable[[str, int, int], None], on_lbrace_func: Callable[[], None], on_rbrace_func: Callable[[], None], type_lookup_func: Callable[[str], bool]) -> None:
         self.error_func = error_func
         self.on_lbrace_func = on_lbrace_func
         self.on_rbrace_func = on_rbrace_func
@@ -175,13 +169,7 @@ class CLexer:
                 if text.startswith(entry.literal, pos):
                     length = len(entry.literal)
                     if best is None or length > best[0]:
-                        best = (
-                            length,
-                            entry.tok_type,
-                            entry.literal,
-                            _RegexAction.TOKEN,
-                            None,
-                        )
+                        best = (length, entry.tok_type, entry.literal, _RegexAction.TOKEN, None)
                     break
 
         if best is None:
@@ -446,12 +434,8 @@ _bin_prefix = "0[bB]"
 _bin_digits = "[01]+"
 
 # integer constants (K&R2: A.2.5.1)
-_integer_suffix_opt = (
-    r"(([uU]ll)|([uU]LL)|(ll[uU]?)|(LL[uU]?)|([uU][lL])|([lL][uU]?)|[uU])?"
-)
-_decimal_constant = (
-    "(0" + _integer_suffix_opt + ")|([1-9][0-9]*" + _integer_suffix_opt + ")"
-)
+_integer_suffix_opt = r"(([uU]ll)|([uU]LL)|(ll[uU]?)|(LL[uU]?)|([uU][lL])|([lL][uU]?)|[uU])?"
+_decimal_constant = "(0" + _integer_suffix_opt + ")|([1-9][0-9]*" + _integer_suffix_opt + ")"
 _octal_constant = "0[0-7]*" + _integer_suffix_opt
 _hex_constant = _hex_prefix + _hex_digits + _integer_suffix_opt
 _bin_constant = _bin_prefix + _bin_digits + _integer_suffix_opt
@@ -498,9 +482,7 @@ _decimal_escape = r"""(\d+)(?!\d)"""
 _hex_escape = r"""(x[0-9a-fA-F]+)(?![0-9a-fA-F])"""
 _bad_escape = r"""([\\][^a-zA-Z._~^!=&\^\-\\?'"x0-9])"""
 
-_escape_sequence = (
-    r"""(\\(""" + _simple_escape + "|" + _decimal_escape + "|" + _hex_escape + "))"
-)
+_escape_sequence = r"""(\\(""" + _simple_escape + "|" + _decimal_escape + "|" + _hex_escape + "))"
 
 # This complicated regex with lookahead might be slow for strings, so because
 # all of the valid escapes (including \x) allowed
@@ -517,9 +499,7 @@ _u16char_const = "u" + _char_const
 _u32char_const = "U" + _char_const
 _multicharacter_constant = "'" + _cconst_char + "{2,4}'"
 _unmatched_quote = "('" + _cconst_char + "*\\n)|('" + _cconst_char + "*$)"
-_bad_char_const = (
-    r"""('""" + _cconst_char + """[^'\n]+')|('')|('""" + _bad_escape + r"""[^'\n]*')"""
-)
+_bad_char_const = r"""('""" + _cconst_char + """[^'\n]+')|('')|('""" + _bad_escape + r"""[^'\n]*')"""
 
 # string literals (K&R2: A.2.6)
 _string_char = r"""([^"\\\n]|""" + _escape_sequence_start_in_string + ")"
@@ -533,30 +513,10 @@ _bad_string_literal = '"' + _string_char + "*" + _bad_escape + _string_char + '*
 # floating constants (K&R2: A.2.5.3)
 _exponent_part = r"""([eE][-+]?[0-9]+)"""
 _fractional_constant = r"""([0-9]*\.[0-9]+)|([0-9]+\.)"""
-_floating_constant = (
-    "(((("
-    + _fractional_constant
-    + ")"
-    + _exponent_part
-    + "?)|([0-9]+"
-    + _exponent_part
-    + "))[FfLl]?)"
-)
+_floating_constant = "((((" + _fractional_constant + ")" + _exponent_part + "?)|([0-9]+" + _exponent_part + "))[FfLl]?)"
 _binary_exponent_part = r"""([pP][+-]?[0-9]+)"""
-_hex_fractional_constant = (
-    "(((" + _hex_digits + r""")?\.""" + _hex_digits + ")|(" + _hex_digits + r"""\.))"""
-)
-_hex_floating_constant = (
-    "("
-    + _hex_prefix
-    + "("
-    + _hex_digits
-    + "|"
-    + _hex_fractional_constant
-    + ")"
-    + _binary_exponent_part
-    + "[FfLl]?)"
-)
+_hex_fractional_constant = "(((" + _hex_digits + r""")?\.""" + _hex_digits + ")|(" + _hex_digits + r"""\.))"""
+_hex_floating_constant = "(" + _hex_prefix + "(" + _hex_digits + "|" + _hex_fractional_constant + ")" + _binary_exponent_part + "[FfLl]?)"
 
 
 class _RegexAction(Enum):
@@ -578,24 +538,9 @@ class _RegexRule:
 
 
 _regex_rules: List[_RegexRule] = [
-    _RegexRule(
-        "UNSUPPORTED_C_STYLE_COMMENT",
-        _unsupported_c_style_comment,
-        _RegexAction.ERROR,
-        "Comments are not supported, see https://github.com/eliben/pycparser#3using.",
-    ),
-    _RegexRule(
-        "UNSUPPORTED_CXX_STYLE_COMMENT",
-        _unsupported_cxx_style_comment,
-        _RegexAction.ERROR,
-        "Comments are not supported, see https://github.com/eliben/pycparser#3using.",
-    ),
-    _RegexRule(
-        "BAD_STRING_LITERAL",
-        _bad_string_literal,
-        _RegexAction.ERROR,
-        "String contains invalid escape code",
-    ),
+    _RegexRule("UNSUPPORTED_C_STYLE_COMMENT", _unsupported_c_style_comment, _RegexAction.ERROR, "Comments are not supported, see https://github.com/eliben/pycparser#3using."),
+    _RegexRule("UNSUPPORTED_CXX_STYLE_COMMENT", _unsupported_cxx_style_comment, _RegexAction.ERROR, "Comments are not supported, see https://github.com/eliben/pycparser#3using."),
+    _RegexRule("BAD_STRING_LITERAL", _bad_string_literal, _RegexAction.ERROR, "String contains invalid escape code"),
     _RegexRule("WSTRING_LITERAL", _wstring_literal, _RegexAction.TOKEN, None),
     _RegexRule("U8STRING_LITERAL", _u8string_literal, _RegexAction.TOKEN, None),
     _RegexRule("U16STRING_LITERAL", _u16string_literal, _RegexAction.TOKEN, None),
@@ -605,12 +550,7 @@ _regex_rules: List[_RegexRule] = [
     _RegexRule("FLOAT_CONST", _floating_constant, _RegexAction.TOKEN, None),
     _RegexRule("INT_CONST_HEX", _hex_constant, _RegexAction.TOKEN, None),
     _RegexRule("INT_CONST_BIN", _bin_constant, _RegexAction.TOKEN, None),
-    _RegexRule(
-        "BAD_CONST_OCT",
-        _bad_octal_constant,
-        _RegexAction.ERROR,
-        "Invalid octal constant",
-    ),
+    _RegexRule("BAD_CONST_OCT", _bad_octal_constant, _RegexAction.ERROR, "Invalid octal constant"),
     _RegexRule("INT_CONST_OCT", _octal_constant, _RegexAction.TOKEN, None),
     _RegexRule("INT_CONST_DEC", _decimal_constant, _RegexAction.TOKEN, None),
     _RegexRule("INT_CONST_CHAR", _multicharacter_constant, _RegexAction.TOKEN, None),

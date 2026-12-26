@@ -19,12 +19,7 @@ def test_frame_get_info_anchor_type_uses_enum_name():
     size = MagicMock()
     size.Width = 1000
     size.Height = 500
-    props = {
-        "Size": size,
-        "AnchorType": SimpleNamespace(value="AT_CHARACTER"),
-        "HoriOrient": 3,
-        "VertOrient": 1,
-    }
+    props = {"Size": size, "AnchorType": SimpleNamespace(value="AT_CHARACTER"), "HoriOrient": 3, "VertOrient": 1}
 
     def _get(name: str):
         if name not in props:
@@ -61,12 +56,7 @@ def test_frame_get_info_anchor_type_uses_enum_name():
 class FakeFrame:
     def __init__(self, props: dict[str, Any] | None = None, fail_on: str | None = None):
         size = SimpleNamespace(Width=1000, Height=500)
-        self.props: dict[str, Any] = props if props is not None else {
-            "Size": size,
-            "AnchorType": SimpleNamespace(value="AT_PARAGRAPH"),
-            "HoriOrient": 0,
-            "VertOrient": 0,
-        }
+        self.props: dict[str, Any] = props if props is not None else {"Size": size, "AnchorType": SimpleNamespace(value="AT_PARAGRAPH"), "HoriOrient": 0, "VertOrient": 0}
         self.writes: list[tuple[str, Any]] = []
         self.fail_on = fail_on
 
@@ -100,13 +90,7 @@ def _ctx_for_frame(frame: Any) -> MagicMock:
 def test_frame_set_properties_validation():
     from plugin.framework.tool import prepare_tool_call
 
-    bad_calls = [
-        {"name": "Box", "width_mm": 0},
-        {"name": "Box", "width_mm": -1},
-        {"name": "Box", "width_mm": float("inf")},
-        {"name": "Box", "anchor_type": 5},
-        {"name": "Box"},
-    ]
+    bad_calls = [{"name": "Box", "width_mm": 0}, {"name": "Box", "width_mm": -1}, {"name": "Box", "width_mm": float("inf")}, {"name": "Box", "anchor_type": 5}, {"name": "Box"}]
     tool = FrameSetProperties()
     for bad in bad_calls:
         frame = FakeFrame()
@@ -115,10 +99,7 @@ def test_frame_set_properties_validation():
         assert res["status"] == "error"
         assert len(frame.writes) == 0
 
-    for bad_type in [
-        {"name": "Box", "anchor_type": True},
-        {"name": "Box", "hori_orient": True},
-    ]:
+    for bad_type in [{"name": "Box", "anchor_type": True}, {"name": "Box", "hori_orient": True}]:
         ctx = SimpleNamespace(doc_type="writer", caller="test")
         prep = prepare_tool_call(tool, ctx, "frame_set_properties", bad_type)
         assert prep.error is not None
@@ -129,15 +110,7 @@ def test_frame_set_properties_units():
     frame = FakeFrame()
     ctx = _ctx_for_frame(frame)
     tool = FrameSetProperties()
-    res = tool.execute(
-        ctx,
-        name="Box",
-        width_mm=0.29,
-        height_mm=None,
-        anchor_type=0,
-        hori_orient=3,
-        vert_orient=1,
-    )
+    res = tool.execute(ctx, name="Box", width_mm=0.29, height_mm=None, anchor_type=0, hori_orient=3, vert_orient=1)
     assert res["status"] == "ok"
     assert res["updated"] == ["size", "anchor_type", "hori_orient", "vert_orient"]
     assert len(frame.writes) == 4
@@ -150,10 +123,7 @@ def test_frame_set_properties_rollback():
     frame = FakeFrame(fail_on="AnchorType")
     ctx = _ctx_for_frame(frame)
     um = ctx.doc.getUndoManager.return_value
-    um.getAllUndoActionTitles.side_effect = [
-        (),
-        ("OfficeAgent: Set text frame properties",),
-    ]
+    um.getAllUndoActionTitles.side_effect = [(), ("OfficeAgent: Set text frame properties",)]
     tool = FrameSetProperties()
     res = tool.execute(ctx, name="Box", width_mm=10.0, anchor_type=0)
     assert res["status"] == "error"
@@ -163,11 +133,7 @@ def test_frame_set_properties_rollback():
 
 def test_frame_text_uses_visible_text(monkeypatch):
     seen = []
-    monkeypatch.setattr(
-        textframes,
-        "get_string_without_tracked_deletions",
-        lambda text, _state: seen.append(text) or "visible",
-    )
+    monkeypatch.setattr(textframes, "get_string_without_tracked_deletions", lambda text, _state: seen.append(text) or "visible")
     frame = MagicMock()
     assert textframes._frame_text(frame, MagicMock()) == "visible"
     assert seen == [frame.getText()]
@@ -179,12 +145,7 @@ def test_frame_get_info_truncation_and_non_body_anchor(monkeypatch):
     size = MagicMock()
     size.Width = 1000
     size.Height = 500
-    props = {
-        "Size": size,
-        "AnchorType": SimpleNamespace(value="AT_CHARACTER"),
-        "HoriOrient": 3,
-        "VertOrient": 1,
-    }
+    props = {"Size": size, "AnchorType": SimpleNamespace(value="AT_CHARACTER"), "HoriOrient": 3, "VertOrient": 1}
     frame.getPropertyValue.side_effect = lambda name: props[name]
     anchor = MagicMock()
     body_text = MagicMock()
@@ -218,12 +179,7 @@ def test_frame_get_info_body_anchor(monkeypatch):
     size = MagicMock()
     size.Width = 1000
     size.Height = 500
-    props = {
-        "Size": size,
-        "AnchorType": SimpleNamespace(value="AT_PARAGRAPH"),
-        "HoriOrient": 0,
-        "VertOrient": 0,
-    }
+    props = {"Size": size, "AnchorType": SimpleNamespace(value="AT_PARAGRAPH"), "HoriOrient": 0, "VertOrient": 0}
     frame.getPropertyValue.side_effect = lambda name: props[name]
     same_text = MagicMock()
     frame.getAnchor.return_value.getText.return_value = same_text
@@ -283,19 +239,10 @@ def test_frame_insert_default_size_and_undo_path():
 
     from plugin.framework.tool import prepare_tool_call
 
-    prep = prepare_tool_call(
-        FrameInsert(),
-        SimpleNamespace(doc_type="writer", caller="test"),
-        "frame_insert",
-        {"target": "beginning", "text": "hello\r\nworld", "name": "MyFrame"},
-    )
+    prep = prepare_tool_call(FrameInsert(), SimpleNamespace(doc_type="writer", caller="test"), "frame_insert", {"target": "beginning", "text": "hello\r\nworld", "name": "MyFrame"})
     assert prep.error is None
 
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit),
-        patch("plugin.writer.specialized.textframes.mm_to_unit", side_effect=lambda mm: int(mm * 100)),
-    ):
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.commit_or_rollback_mutation", side_effect=_commit), patch("plugin.writer.specialized.textframes.mm_to_unit", side_effect=lambda mm: int(mm * 100)):
         res = FrameInsert().execute(ctx, **prep.kwargs)
 
     assert res["status"] == "ok"
@@ -317,21 +264,15 @@ def test_frame_tools_wrong_types_stop_at_validator():
     ctx = MagicMock(doc=MagicMock())
     ctx.doc_type = "writer"
 
-    prep_orient = prepare_tool_call(
-        FrameSetProperties(), ctx, "frame_set_properties", {"name": "F", "hori_orient": "x"}
-    )
+    prep_orient = prepare_tool_call(FrameSetProperties(), ctx, "frame_set_properties", {"name": "F", "hori_orient": "x"})
     assert prep_orient.error is not None
     assert prep_orient.error["code"] == "VALIDATION_ERROR"
 
-    prep_w = prepare_tool_call(
-        FrameSetProperties(), ctx, "frame_set_properties", {"name": "F", "width_mm": True}
-    )
+    prep_w = prepare_tool_call(FrameSetProperties(), ctx, "frame_set_properties", {"name": "F", "width_mm": True})
     assert prep_w.error is not None
     assert prep_w.error["code"] == "VALIDATION_ERROR"
 
-    prep_a = prepare_tool_call(
-        FrameInsert(), ctx, "frame_insert", {"anchor_type": 1.5}
-    )
+    prep_a = prepare_tool_call(FrameInsert(), ctx, "frame_insert", {"anchor_type": 1.5})
     assert prep_a.error is not None
     assert prep_a.error["code"] == "VALIDATION_ERROR"
 
@@ -382,9 +323,7 @@ def _make_text_box_doc():
     box_content.getName.return_value = "Frame1"
     box_shape = MagicMock()
     box_shape.getName.return_value = "Text Box 2"
-    box_shape.getPropertyValue.side_effect = lambda prop: (
-        True if prop == "TextBox" else box_content if prop == "TextBoxContent" else None
-    )
+    box_shape.getPropertyValue.side_effect = lambda prop: (True if prop == "TextBox" else box_content if prop == "TextBoxContent" else None)
 
     draw_page = MagicMock()
     shapes = [frame_shape, box_shape]

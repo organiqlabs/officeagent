@@ -23,13 +23,7 @@ import time
 from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any, final
 
-from plugin.contrib.cdp.browser_cdp_tool import (
-    browser_profile_dir,
-    cleanup_local_browser,
-    find_browser_executable,
-    free_port,
-    spawn_local_browser,
-)
+from plugin.contrib.cdp.browser_cdp_tool import browser_profile_dir, cleanup_local_browser, find_browser_executable, free_port, spawn_local_browser
 from plugin.framework.errors import best_effort
 from plugin.framework.managed_subprocess import ManagedSubprocess
 from plugin.framework.thread_guard import background
@@ -45,16 +39,8 @@ BIDI_CALL_TIMEOUT = 30.0
 # Generous launch wait for cold start (e.g. Windows ARM).
 FIREFOX_LAUNCH_TIMEOUT_SEC = 15.0
 _PIDFILE_NAME = "firefox_bidi.pid"
-_FIREFOX_CANDIDATES = [
-    "firefox",
-    "firefox-esr",
-    "/Applications/Firefox.app/Contents/MacOS/firefox",
-]
-_FIREFOX_WIN32_PATHS = (
-    r"%ProgramFiles%\Mozilla Firefox\firefox.exe",
-    r"%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe",
-    r"%LocalAppData%\Mozilla Firefox\firefox.exe",
-)
+_FIREFOX_CANDIDATES = ["firefox", "firefox-esr", "/Applications/Firefox.app/Contents/MacOS/firefox"]
+_FIREFOX_WIN32_PATHS = (r"%ProgramFiles%\Mozilla Firefox\firefox.exe", r"%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe", r"%LocalAppData%\Mozilla Firefox\firefox.exe")
 
 
 @final
@@ -125,14 +111,7 @@ class FirefoxBidiClient:
         self.call("browsingContext.navigate", {"context": tab, "url": url, "wait": "none"})
 
     def page_text(self, tab: str) -> str:
-        res = self.call(
-            "script.evaluate",
-            {
-                "expression": "document.body.innerText",
-                "target": {"context": tab},
-                "awaitPromise": False,
-            },
-        )
+        res = self.call("script.evaluate", {"expression": "document.body.innerText", "target": {"context": tab}, "awaitPromise": False})
         if res.get("type") == "exception":
             details = res.get("exceptionDetails") or {}
             raise RuntimeError(str(details.get("text") or "JavaScript evaluation failed"))
@@ -206,10 +185,7 @@ def _write_pidfile(pidfile: str, firefox_pid: int) -> None:
 
 def _cmdline_args_matches(args: list[str], profile_dir: str) -> bool:
     """Match exact --profile <profile_dir> and any --remote-debugging-port flag in argv (each launch picks a free port)."""
-    has_profile = any(
-        args[i] == "--profile" and args[i + 1] == profile_dir
-        for i in range(len(args) - 1)
-    )
+    has_profile = any(args[i] == "--profile" and args[i + 1] == profile_dir for i in range(len(args) - 1))
     return has_profile and any(a.startswith("--remote-debugging-port=") for a in args)
 
 
@@ -239,12 +215,7 @@ def _cmdline_matches_firefox_profile(pid: int, profile_dir: str) -> bool:
 
     if sys.platform == "win32":
         try:
-            res = ManagedSubprocess.run(
-                ["powershell", "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"],
-                capture_output=True,
-                text=True,
-                timeout=3.0,
-            )
+            res = ManagedSubprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"], capture_output=True, text=True, timeout=3.0)
             return _cmdline_string_matches(res.stdout.strip(), profile_dir)
         except (OSError, subprocess.SubprocessError):
             return False
@@ -279,12 +250,7 @@ def _orphan_pid(pidfile: str, profile_dir: str) -> int | None:
 
 def _terminate_pid(pid: int) -> None:
     if sys.platform == "win32":
-        ManagedSubprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(pid)],
-            timeout=5.0,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        ManagedSubprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], timeout=5.0, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         os.kill(pid, signal.SIGKILL)
 
@@ -315,9 +281,7 @@ def connect_firefox_bidi(port: int, open_timeout: float) -> FirefoxBidiClient:
         client.call("session.new", {"capabilities": {}}, timeout=10.0)
     except Exception as exc:
         client.close()
-        raise RuntimeError(
-            f"Firefox on port {port} refused a new WebDriver BiDi session: {exc}"
-        ) from exc
+        raise RuntimeError(f"Firefox on port {port} refused a new WebDriver BiDi session: {exc}") from exc
     return client
 
 
@@ -331,20 +295,8 @@ def _launch_firefox(profile_dir: str) -> FirefoxBidiClient:
         time.sleep(0.3)
 
     port = free_port()
-    executable = find_browser_executable(
-        _FIREFOX_CANDIDATES,
-        "firefox",
-        _FIREFOX_WIN32_PATHS,
-        win32_app_name="firefox.exe",
-    )
-    cmd = [
-        executable,
-        "--no-remote",
-        "--new-instance",
-        f"--remote-debugging-port={port}",
-        "--profile",
-        profile_dir,
-    ]
+    executable = find_browser_executable(_FIREFOX_CANDIDATES, "firefox", _FIREFOX_WIN32_PATHS, win32_app_name="firefox.exe")
+    cmd = [executable, "--no-remote", "--new-instance", f"--remote-debugging-port={port}", "--profile", profile_dir]
     if sys.platform == "win32":
         # Firefox's launcher process exits with code 0 at once without it, which would look like a handoff.
         cmd.append("--wait-for-browser")
@@ -364,10 +316,7 @@ def _launch_firefox(profile_dir: str) -> FirefoxBidiClient:
                 # Code 0 means Firefox found the profile already open.
                 raise RuntimeError(f"Firefox exited during startup (code {rc})")
             time.sleep(0.2)
-    raise RuntimeError(
-        f"Firefox did not start listening for WebDriver BiDi on port {port} "
-        f"after {int(FIREFOX_LAUNCH_TIMEOUT_SEC)} seconds"
-    )
+    raise RuntimeError(f"Firefox did not start listening for WebDriver BiDi on port {port} after {int(FIREFOX_LAUNCH_TIMEOUT_SEC)} seconds")
 
 
 def begin_firefox_bidi() -> FirefoxBidiClient:

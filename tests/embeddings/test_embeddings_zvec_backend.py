@@ -21,11 +21,7 @@ import re
 import pytest
 
 from plugin.embeddings.venv import embeddings_zvec as zv
-from plugin.embeddings.venv.embeddings_zvec import (
-    _COLL_CACHE,
-    maintain_folder_zvec,
-    zvec_clear_cache,
-)
+from plugin.embeddings.venv.embeddings_zvec import _COLL_CACHE, maintain_folder_zvec, zvec_clear_cache
 
 
 def test_stable_doc_id_shape():

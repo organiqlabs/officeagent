@@ -31,16 +31,9 @@ class _DoubleTool(Tool):
         return x * 2
 
 
-def _make_executor(
-    imports: list[str] | None = None,
-    *,
-    timeout_seconds: float | None = 30.0,
-) -> CompiledPythonExecutor:
+def _make_executor(imports: list[str] | None = None, *, timeout_seconds: float | None = 30.0) -> CompiledPythonExecutor:
     executor = CompiledPythonExecutor(imports or [], timeout_seconds=timeout_seconds)
-    executor.send_tools({
-        "final_answer": _FinalAnswerTool(),
-        "my_tool": _DoubleTool(),
-    })
+    executor.send_tools({"final_answer": _FinalAnswerTool(), "my_tool": _DoubleTool()})
     return executor
 
 
@@ -55,10 +48,7 @@ def _step(executor: CompiledPythonExecutor, code: str) -> tuple[str, Any, str]:
 
 def test_final_answer_ends_the_run() -> None:
     executor = _make_executor()
-    kind, output, logs = _step(
-        executor,
-        "print('hi')\ntry:\n    final_answer(1)\nexcept BaseException:\n    pass\nz = 1\n2",
-    )
+    kind, output, logs = _step(executor, "print('hi')\ntry:\n    final_answer(1)\nexcept BaseException:\n    pass\nz = 1\n2")
     assert (kind, output, logs) == ("final", 1, "hi\n")
     assert "z" not in executor.state
     assert _step(executor, "2 + 3") == ("step", 5, "")

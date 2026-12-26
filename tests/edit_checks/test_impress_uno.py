@@ -52,32 +52,11 @@ _SEED = 7
 # Every Impress action runs .odp save/reopen; this representative set also runs .pptx to cover
 # each content kind (added slide, placeholder text, notes, footer, comment, shape move/fill/text,
 # table cell and structure) while keeping native runtime within budget.
-_IMPRESS_PPTX_ACTIONS = frozenset({
-    "slide_add_end",
-    "placeholder_set_title",
-    "slide_set_notes",
-    "slide_set_footer",
-    "page_comment_add",
-    "shape_move",
-    "shape_fill",
-    "shape_text",
-    "table_set_cell",
-    "table_insert_row",
-})
+_IMPRESS_PPTX_ACTIONS = frozenset({"slide_add_end", "placeholder_set_title", "slide_set_notes", "slide_set_footer", "page_comment_add", "shape_move", "shape_fill", "shape_text", "table_set_cell", "table_insert_row"})
 
 # Draw runs .odg save/reopen on one representative action per area; the other Draw shape/table
 # variants still verify landed, neighbours, and undo without duplicating Impress save rounds.
-_DRAW_SAVE_ACTIONS = frozenset({
-    "slide_add_end",
-    "slide_rename",
-    "slide_delete",
-    "slide_move_later",
-    "page_comment_add",
-    "shape_create",
-    "shape_fill",
-    "table_set_cell",
-    "table_insert_row",
-})
+_DRAW_SAVE_ACTIONS = frozenset({"slide_add_end", "slide_rename", "slide_delete", "slide_move_later", "page_comment_add", "shape_create", "shape_fill", "table_set_cell", "table_insert_row"})
 
 _IMPRESS_ODP_APP = replace(IMPRESS_APP, save_snapshots=impress_odp_save_snapshots)
 
@@ -114,9 +93,7 @@ def impress_known_failures_for_version(lo_ver: tuple[int, ...]) -> dict[tuple[st
         # sd/source/core/drawdoc4.cxx:SdDrawDocument::CreateLayoutTemplates (LO 26.8, commit 6b3ba34d3ae7)
         # puts a theme FillComplexColor on the default drawing style; oox/source/export/drawingml.cxx:
         # DrawingML::WriteSolidFill exports that theme colour instead of the updated FillColor.
-        known[("shape_fill", "save")] = (
-            "setting FillColor keeps the default theme colour in FillComplexColor, and .pptx export writes that"
-        )
+        known[("shape_fill", "save")] = "setting FillColor keeps the default theme colour in FillComplexColor, and .pptx export writes that"
     else:
         # svx/source/svdraw/svdmodel.cxx:SdrModel::InsertPage (called by SdrModel::MovePage and
         # slide-delete undo) calls svx/source/svdraw/svdpage.cxx:SdrPage::MakePageObjectsNamesUnique,
@@ -124,19 +101,12 @@ def impress_known_failures_for_version(lo_ver: tuple[int, ...]) -> dict[tuple[st
         # (commit 9cab0b1bc03e), the first object's call inserts every object name across all pages
         # (including the moved/restored slide) into the shared name set, so shapes after the first
         # collide with themselves and get renamed ("BoxB 1").
-        known[("slide_delete", "undo")] = (
-            "SdrObject::MakeNameUnique on slide-delete undo renames shapes after the first on LO < 26.8"
-        )
-        known[("slide_move_earlier", "landed")] = (
-            "SdrObject::MakeNameUnique on SdrModel::MovePage renames shapes after the first on LO < 26.8"
-        )
-        known[("slide_move_earlier", "neighbours")] = (
-            "SdrObject::MakeNameUnique on SdrModel::MovePage renames shapes after the first on LO < 26.8"
-        )
-        known[("slide_move_earlier", "undo")] = (
-            "SdrObject::MakeNameUnique on SdrModel::MovePage leaves shapes renamed after undo on LO < 26.8"
-        )
+        known[("slide_delete", "undo")] = "SdrObject::MakeNameUnique on slide-delete undo renames shapes after the first on LO < 26.8"
+        known[("slide_move_earlier", "landed")] = "SdrObject::MakeNameUnique on SdrModel::MovePage renames shapes after the first on LO < 26.8"
+        known[("slide_move_earlier", "neighbours")] = "SdrObject::MakeNameUnique on SdrModel::MovePage renames shapes after the first on LO < 26.8"
+        known[("slide_move_earlier", "undo")] = "SdrObject::MakeNameUnique on SdrModel::MovePage leaves shapes renamed after undo on LO < 26.8"
     return known
+
 
 DRAW_KNOWN_FAILURES: dict[tuple[str, CheckName], str] = {
     ("slide_add_end", "undo"): "slide_add uses insertNewByIndex without recording an undo step",
@@ -191,9 +161,7 @@ def _run_impress_baseline(ctx: Any, doc: Any) -> _ImpressBaseline:
             build_basic_impress(ctx, doc)
         else:
             doc.getUndoManager().clear()
-        assert action.make(base_open, random.Random(_SEED)) is not None, (
-            f"{action.name}.make() returned None on the basic Impress document"
-        )
+        assert action.make(base_open, random.Random(_SEED)) is not None, f"{action.name}.make() returned None on the basic Impress document"
         ran_names.append(action.name)
         if action.name in _IMPRESS_PPTX_ACTIONS:
             active_app, init_saved = IMPRESS_APP, base_saved
@@ -205,14 +173,7 @@ def _run_impress_baseline(ctx: Any, doc: Any) -> _ImpressBaseline:
         needs_rebuild = any(f.check in ("undo", "refused") for f in act_failures)
 
     _IMPRESS_CACHE[id(ctx)] = (base_open, base_saved, failures_by_action)
-    return _ImpressBaseline(
-        base_open=base_open,
-        base_saved=base_saved,
-        failures_by_action=failures_by_action,
-        ran_names=ran_names,
-        all_failures=all_failures,
-        needs_rebuild=needs_rebuild,
-    )
+    return _ImpressBaseline(base_open=base_open, base_saved=base_saved, failures_by_action=failures_by_action, ran_names=ran_names, all_failures=all_failures, needs_rebuild=needs_rebuild)
 
 
 def _assert_basic_impress_snapshot(snap: ImpressSnap) -> None:
@@ -284,35 +245,22 @@ def test_impress_planted_faults_uno(ctx: Any) -> None:
             base_fails = failures_by_action[fault.action.name]
             base_unexpected = classify_known_failures([fault.action.name], base_fails, known)
             if base_unexpected:
-                fault_problems.append(
-                    f"{fault.name} base action had unexpected failures:\n" + "\n".join(base_unexpected)
-                )
+                fault_problems.append(f"{fault.name} base action had unexpected failures:\n" + "\n".join(base_unexpected))
                 continue
             base_checks = {f.check for f in base_fails}
             if base_checks & fault.caught_by:
-                fault_problems.append(
-                    f"{fault.name} base action {fault.action.name} already failed {sorted(base_checks & fault.caught_by)} without fault"
-                )
+                fault_problems.append(f"{fault.name} base action {fault.action.name} already failed {sorted(base_checks & fault.caught_by)} without fault")
                 continue
 
             if needs_rebuild:
                 build_basic_impress(ctx, doc)
             else:
                 doc.getUndoManager().clear()
-            failures = run_with_fault(
-                ctx,
-                doc,
-                IMPRESS_APP,
-                fault,
-                seed=_SEED,
-                initial_saved=base_saved,
-            )
+            failures = run_with_fault(ctx, doc, IMPRESS_APP, fault, seed=_SEED, initial_saved=base_saved)
             needs_rebuild = any(f.check in ("undo", "refused") for f in failures)
             caught = {f.check for f in failures}
             if not (caught & fault.caught_by):
-                fault_problems.append(
-                    f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})"
-                )
+                fault_problems.append(f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})")
 
     assert not fault_problems, "Impress planted fault failures:\n" + "\n".join(fault_problems)
 
@@ -333,19 +281,9 @@ def test_draw_actions_uno(ctx: Any) -> None:
                 build_basic_draw(ctx, doc)
             else:
                 doc.getUndoManager().clear()
-            assert action.make(base_open, random.Random(_SEED)) is not None, (
-                f"{action.name}.make() returned None on the basic Draw document"
-            )
+            assert action.make(base_open, random.Random(_SEED)) is not None, f"{action.name}.make() returned None on the basic Draw document"
             ran_names.append(action.name)
-            act_failures = check_edits(
-                ctx,
-                doc,
-                DRAW_APP,
-                [action],
-                seed=_SEED,
-                initial_saved=base_saved,
-                check_save=action.name in _DRAW_SAVE_ACTIONS,
-            )
+            act_failures = check_edits(ctx, doc, DRAW_APP, [action], seed=_SEED, initial_saved=base_saved, check_save=action.name in _DRAW_SAVE_ACTIONS)
             all_failures.extend(act_failures)
             needs_rebuild = any(f.check in ("undo", "refused") for f in act_failures)
 
@@ -392,17 +330,7 @@ def _pure_shape(
     return out
 
 
-def _pure_slide(
-    name: str | None = None,
-    *,
-    layout: int | None = 20,
-    master: int | None = 0,
-    visible: bool | None = True,
-    comments: list[tuple[str, str]] | None = None,
-    notes: str | None = "",
-    shapes: list[dict[str, Any]] | None = None,
-    footer: str = "",
-) -> dict[str, Any]:
+def _pure_slide(name: str | None = None, *, layout: int | None = 20, master: int | None = 0, visible: bool | None = True, comments: list[tuple[str, str]] | None = None, notes: str | None = "", shapes: list[dict[str, Any]] | None = None, footer: str = "") -> dict[str, Any]:
     return {
         "name": name,
         "size": (28000, 15750),
@@ -411,34 +339,15 @@ def _pure_slide(
         "visible": visible,
         "background": None,
         "transition": {"Effect": "NONE", "Speed": "MEDIUM", "Duration": 1, "Change": 0, "TransitionDuration": 2.0},
-        "header_footer": {
-            "FooterText": footer,
-            "IsFooterVisible": bool(footer),
-            "DateTimeText": "",
-            "IsDateTimeVisible": False,
-            "IsDateTimeFixed": True,
-            "DateTimeFormat": 4,
-            "IsPageNumberVisible": False,
-            "IsHeaderVisible": None,
-        },
+        "header_footer": {"FooterText": footer, "IsFooterVisible": bool(footer), "DateTimeText": "", "IsDateTimeVisible": False, "IsDateTimeFixed": True, "DateTimeFormat": 4, "IsPageNumberVisible": False, "IsHeaderVisible": None},
         "comments": list(comments or []),
         "notes": notes,
         "shapes": list(shapes or []),
     }
 
 
-def _pure_snap(
-    slides: list[dict[str, Any]],
-    *,
-    current_slide: int = 0,
-    master_shapes: list[dict[str, Any]] | None = None,
-) -> ImpressSnap:
-    return {
-        "slide_count": len(slides),
-        "current_slide": current_slide,
-        "masters": [{"name": "Default", "used_by": list(range(len(slides))), "shapes": list(master_shapes or [])}],
-        "slides": slides,
-    }
+def _pure_snap(slides: list[dict[str, Any]], *, current_slide: int = 0, master_shapes: list[dict[str, Any]] | None = None) -> ImpressSnap:
+    return {"slide_count": len(slides), "current_slide": current_slide, "masters": [{"name": "Default", "used_by": list(range(len(slides))), "shapes": list(master_shapes or [])}], "slides": slides}
 
 
 @native_test
@@ -467,23 +376,9 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     # Glued connectors follow a move, lose-glue fails, and shape delete / layout change reindex connectors (P1, P2).
     box_a = _pure_shape("RectangleShape", "BoxA", pos=(2000, 3000), text="A", page_index=0)
     box_b = _pure_shape("RectangleShape", "BoxB", pos=(10000, 3000), text="B", page_index=1)
-    conn = _pure_shape(
-        "ConnectorShape",
-        "LinkAB",
-        pos=(6000, 4000),
-        size=(4000, 0),
-        fill_color=None,
-        connector={"start": (0,), "end": (1,)},
-        page_index=2,
-    )
+    conn = _pure_shape("ConnectorShape", "LinkAB", pos=(6000, 4000), size=(4000, 0), fill_color=None, connector={"start": (0,), "end": (1,)}, page_index=2)
     deck = _pure_snap([_pure_slide("Diagram", shapes=[box_a, box_b, conn])])
-    shape_move_rule = ImpressAllowed(
-        slide_index=0,
-        shape_op="edit",
-        shape_index=0,
-        shape_fields=frozenset({"pos"}),
-        glued_connectors_follow=True,
-    )
+    shape_move_rule = ImpressAllowed(slide_index=0, shape_op="edit", shape_index=0, shape_fields=frozenset({"pos"}), glued_connectors_follow=True)
     moved_ok = copy.deepcopy(deck)
     moved_ok["slides"][0]["shapes"][0]["pos"] = (3000, 3500)
     moved_ok["slides"][0]["shapes"][2]["pos"] = (7000, 4200)
@@ -503,11 +398,7 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     c4_shifted = copy.deepcopy(c4)
     c4_shifted["connector"] = {"start": (1,), "end": (2,)}
     p1_after = _pure_snap([_pure_slide("S", layout=19, shapes=[copy.deepcopy(ph1), copy.deepcopy(r2), copy.deepcopy(r3), c4_shifted])])
-    assert impress_differences(
-        p1_before,
-        p1_after,
-        ImpressAllowed(slide_index=0, slide_fields=frozenset({"layout"}), shape_op="placeholders"),
-    ) == []
+    assert impress_differences(p1_before, p1_after, ImpressAllowed(slide_index=0, slide_fields=frozenset({"layout"}), shape_op="placeholders")) == []
 
     # P2: shape delete reindexes connectors nested inside a group.
     grp_conn = _pure_shape("ConnectorShape", "InnerC", fill_color=None, connector={"start": (1,), "end": (2,)}, page_index=None)
@@ -520,16 +411,12 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
 
     # Save rules: jitter tolerance plus S1-S6.
     def two() -> ImpressSnap:
-        return _pure_snap([
-            _pure_slide(
-                "One",
-                shapes=[
-                    _pure_shape("RectangleShape", "Box", pos=(2000, 3000), size=(5000, 3000), text="Hi", page_index=0),
-                    _pure_shape("RectangleShape", "Sib", pos=(9000, 3000), size=(3000, 2000), text="Sib", page_index=1),
-                ],
-            ),
-            _pure_slide("Two", shapes=[_pure_shape("RectangleShape", "Keep", pos=(4000, 4000), size=(3000, 2000), text="Keep")]),
-        ])
+        return _pure_snap(
+            [
+                _pure_slide("One", shapes=[_pure_shape("RectangleShape", "Box", pos=(2000, 3000), size=(5000, 3000), text="Hi", page_index=0), _pure_shape("RectangleShape", "Sib", pos=(9000, 3000), size=(3000, 2000), text="Sib", page_index=1)]),
+                _pure_slide("Two", shapes=[_pure_shape("RectangleShape", "Keep", pos=(4000, 4000), size=(3000, 2000), text="Keep")]),
+            ]
+        )
 
     b = two()
     open_1 = copy.deepcopy(b)
@@ -576,15 +463,7 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     assert impress_save_differences([b, a6], two(), f6) != []
     # Added shape or added slide losing a key on save must be reported (not skipped as stripped).
     a_tbl = copy.deepcopy(b)
-    a_tbl["slides"][0]["shapes"].append(
-        _pure_shape(
-            "TableShape",
-            "T",
-            fill_color=None,
-            table={"rows": 1, "cols": 1, "cells": [["A"]], "merged": []},
-            page_index=2,
-        )
-    )
+    a_tbl["slides"][0]["shapes"].append(_pure_shape("TableShape", "T", fill_color=None, table={"rows": 1, "cols": 1, "cells": [["A"]], "merged": []}, page_index=2))
     f_tbl = copy.deepcopy(a_tbl)
     del f_tbl["slides"][0]["shapes"][2]["table"]
     assert impress_save_differences([b, a_tbl], two(), f_tbl) != []
@@ -598,6 +477,7 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     b7 = _pure_snap([_pure_slide("One"), _pure_slide("Two", notes="old")])
     a7 = _pure_snap([_pure_slide("One"), _pure_slide("Two", notes="new")])
     assert impress_save_differences([b7, a7], kept, kept) != []
+
     # An added .pptx slide keeps its size, layout, background and transition; export rounding and footer flags may differ.
     def pptx(snap: ImpressSnap) -> ImpressSnap:
         out = copy.deepcopy(snap)
@@ -612,34 +492,22 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     f8["slides"][1]["size"] = (28002, 15752)
     f8["slides"][1]["header_footer"]["IsFooterVisible"] = True
     assert impress_save_differences([b8, a8], pptx(b8), f8) == []
-    for key, bad in (
-        ("size", (1, 1)),
-        ("layout", 99),
-        ("background", {"style": "SOLID", "color": 1}),
-        ("transition", {"Effect": "DISSOLVE"}),
-    ):
+    for key, bad in (("size", (1, 1)), ("layout", 99), ("background", {"style": "SOLID", "color": 1}), ("transition", {"Effect": "DISSOLVE"})):
         wrong = copy.deepcopy(f8)
         wrong["slides"][1][key] = bad
         assert impress_save_differences([b8, a8], pptx(b8), wrong) != [], key
 
     # Tightened landed checks (L1-L4, C1-C5).
     rng = random.Random(0)
-    tbl_snap = _pure_snap([
-        _pure_slide(
-            "One",
-            comments=[("Alice", "Existing")],
-            shapes=[
-                _pure_shape("RectangleShape", "Box", pos=(2000, 3000), text="Start", page_index=0),
-                _pure_shape(
-                    "TableShape",
-                    "T1",
-                    fill_color=None,
-                    table={"rows": 2, "cols": 3, "cells": [["A", "B", "C"], ["1", "2", "3"]], "merged": []},
-                    page_index=1,
-                ),
-            ],
-        )
-    ])
+    tbl_snap = _pure_snap(
+        [
+            _pure_slide(
+                "One",
+                comments=[("Alice", "Existing")],
+                shapes=[_pure_shape("RectangleShape", "Box", pos=(2000, 3000), text="Start", page_index=0), _pure_shape("TableShape", "T1", fill_color=None, table={"rows": 2, "cols": 3, "cells": [["A", "B", "C"], ["1", "2", "3"]], "merged": []}, page_index=1)],
+            )
+        ]
+    )
 
     # L1: delete wrong table column / wipe sibling cell.
     c_del = TABLE_DELETE_COL.make(tbl_snap, rng)
@@ -696,18 +564,14 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     c_tx = SHAPE_TEXT.make(tbl_snap, rng)
     assert c_tx is not None
     af_c4 = copy.deepcopy(tbl_snap)
-    af_c4["slides"][0]["shapes"][0]["text"] = [
-        {"text": c_tx.args["text"], "align": 3, "left_margin": 900, "numbering_level": None, "runs": [(c_tx.args["text"], (("CharWeight", 100.0), ("CharColor", 0)))]}
-    ]
+    af_c4["slides"][0]["shapes"][0]["text"] = [{"text": c_tx.args["text"], "align": 3, "left_margin": 900, "numbering_level": None, "runs": [(c_tx.args["text"], (("CharWeight", 100.0), ("CharColor", 0)))]}]
     assert not c_tx.landed(tbl_snap, af_c4)
 
     # C5: added slide is hidden, has wrong master, and non-placeholder junk.
     c_add = SLIDE_ADD_END.make(tbl_snap, rng)
     assert c_add is not None
     af_c5 = copy.deepcopy(tbl_snap)
-    af_c5["slides"].append(
-        _pure_slide(None, layout=layout_id("text"), master=5, visible=False, shapes=[_pure_shape("RectangleShape", "junk", text="junk")])
-    )
+    af_c5["slides"].append(_pure_slide(None, layout=layout_id("text"), master=5, visible=False, shapes=[_pure_shape("RectangleShape", "junk", text="junk")]))
     assert not c_add.landed(tbl_snap, af_c5)
 
     # A slide added in the middle takes the master of the slide before it.
@@ -745,12 +609,7 @@ def test_impress_allowances_save_jitter_and_action_guards_uno(ctx: Any) -> None:
     # Version-dependent known failures match LibreOffice 26.2 vs 26.8 behaviour.
     kf_262 = impress_known_failures_for_version((26, 2))
     kf_268 = impress_known_failures_for_version((26, 8))
-    for key in (
-        ("slide_delete", "undo"),
-        ("slide_move_earlier", "landed"),
-        ("slide_move_earlier", "neighbours"),
-        ("slide_move_earlier", "undo"),
-    ):
+    for key in (("slide_delete", "undo"), ("slide_move_earlier", "landed"), ("slide_move_earlier", "neighbours"), ("slide_move_earlier", "undo")):
         assert key in kf_262 and key not in kf_268
     assert ("shape_fill", "save") in kf_268 and ("shape_fill", "save") not in kf_262
 
@@ -767,10 +626,7 @@ def test_open_draw_doc_late_close_uno(ctx: Any) -> None:
         queued.append(fn)
         raise AssertionError("AsyncCallback did not fire within 30s")
 
-    with (
-        patch.object(impress.TestingFactory, "create_native_doc", return_value=fake),
-        patch.object(impress, "_run_on_vcl_main", times_out),
-    ):
+    with patch.object(impress.TestingFactory, "create_native_doc", return_value=fake), patch.object(impress, "_run_on_vcl_main", times_out):
         try:
             with open_draw_doc(ctx, "draw"):
                 pass

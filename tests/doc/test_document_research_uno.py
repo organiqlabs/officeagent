@@ -12,22 +12,12 @@ import tempfile
 import uno
 from com.sun.star.document import XDocumentEventListener
 
-from plugin.doc.document_research import (
-    close_document_research_document,
-    list_nearby_files,
-    open_document_for_read,
-)
+from plugin.doc.document_research import close_document_research_document, list_nearby_files, open_document_for_read
 from plugin.framework.tool import ToolContext
 from plugin.framework.uno_context import create_property_value, get_desktop
 from plugin.app import get_services, get_tools
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    note_windows_hidden_open_bitmap,
-    reset_native_doc,
-    skip_windows_hidden_open_after_bitmap,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, note_windows_hidden_open_bitmap, reset_native_doc, skip_windows_hidden_open_after_bitmap, with_native_doc
 
 
 def _nearby_progress(msg: str) -> None:
@@ -186,12 +176,7 @@ def test_open_document_for_read_html_and_already_open_web_uno(ctx, doc):
 
         # Open as Writer/Web (default filter) and verify open_document_for_read refuses without closing it.
         desktop = get_desktop(ctx)
-        web_model = desktop.loadComponentFromURL(
-            uno.systemPathToFileUrl(html_path),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        web_model = desktop.loadComponentFromURL(uno.systemPathToFileUrl(html_path), "_blank", 0, (create_property_value("Hidden", True),))
         assert web_model is not None
         frames_before = desktop.getFrames().getCount()
         err_model, err_type, err_msg, err_opened = open_document_for_read(ctx, html_path)
@@ -226,7 +211,7 @@ def test_research_read_stays_out_of_catalog_uno(ctx, doc):
             '  office:version="1.2"\n'
             '  office:mimetype="application/vnd.oasis.opendocument.graphics">\n'
             '  <office:body><office:drawing><draw:page draw:name="p1"/></office:drawing></office:body>\n'
-            '</office:document>\n'
+            "</office:document>\n"
         )
 
     seen_types: list[frozenset[str]] = []
@@ -239,9 +224,7 @@ def test_research_read_stays_out_of_catalog_uno(ctx, doc):
         def disposing(self, _event):
             pass
 
-    broadcaster = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.frame.GlobalEventBroadcaster", ctx
-    )
+    broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
     listener = _Listener()
     broadcaster.addDocumentEventListener(listener)
     model = None
@@ -472,11 +455,7 @@ def test_research_close_keeps_user_python_session_uno(ctx):
         assert user_doc is not None
 
         expected_sid = f"calc:{url}"
-        shared_listeners = [
-            listener
-            for listener in workbook_lifecycle._LISTENERS.values()
-            if listener._workbook_session_id == expected_sid
-        ]
+        shared_listeners = [listener for listener in workbook_lifecycle._LISTENERS.values() if listener._workbook_session_id == expected_sid]
         assert len(shared_listeners) == 2
 
         with patch("plugin.calc.python.workbook_lifecycle.reset_python_session", return_value={"status": "ok"}) as reset_mock:
@@ -494,9 +473,7 @@ def test_research_close_keeps_user_python_session_uno(ctx):
             TestingFactory.close_doc(user_doc)
         if not had_global and workbook_lifecycle._global_listener is not None:
             try:
-                broadcaster = ctx.getServiceManager().createInstanceWithContext(
-                    "com.sun.star.frame.GlobalEventBroadcaster", ctx
-                )
+                broadcaster = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
                 broadcaster.removeDocumentEventListener(workbook_lifecycle._global_listener)
             except Exception:
                 pass

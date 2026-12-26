@@ -14,19 +14,9 @@ from plugin.framework.errors import is_disposal
 from plugin.framework.i18n import _
 from plugin.framework.thread_guard import main_thread_only
 from plugin.framework.uno_context import get_runtime_uid
-from plugin.scripting.document_scripts import (
-    document_scripts_identity,
-    get_calc_document_from_ctx,
-    get_calc_init_script,
-    set_calc_init_script,
-)
+from plugin.scripting.document_scripts import document_scripts_identity, get_calc_document_from_ctx, get_calc_init_script, set_calc_init_script
 from plugin.scripting.editor_errors import failure_message
-from plugin.scripting.editor_host import (
-    cached_webview_probe,
-    launch_monaco_editor,
-    monaco_editor_available,
-    resolve_editor_python,
-)
+from plugin.scripting.editor_host import cached_webview_probe, launch_monaco_editor, monaco_editor_available, resolve_editor_python
 
 
 @main_thread_only

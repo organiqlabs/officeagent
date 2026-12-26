@@ -4,12 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.client import base_provider_shim
-from plugin.framework.client.base_provider_shim import (
-    BaseProviderShim,
-    effort_payload,
-    effort_retry_bodies,
-    effort_value,
-)
+from plugin.framework.client.base_provider_shim import BaseProviderShim, effort_payload, effort_retry_bodies, effort_value
 from plugin.framework.client.google_shim import GoogleShim
 from plugin.framework.client.grok_shim import GrokShim
 from plugin.framework.client.llm_client import LlmClient
@@ -48,9 +43,7 @@ class DummyClient:
 def test_unset_sends_nothing() -> None:
     client = DummyClient(config={"is_openrouter": False})
     shim = BaseProviderShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data = json.loads(body)
     assert "reasoning" not in data
     assert "reasoning_effort" not in data
@@ -60,9 +53,7 @@ def test_unset_sends_nothing() -> None:
 def test_blank_and_non_string_send_nothing(invalid_effort: Any) -> None:
     client = DummyClient(config={"is_openrouter": False, "reasoning_effort": invalid_effort})
     shim = BaseProviderShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data = json.loads(body)
     assert "reasoning" not in data
     assert "reasoning_effort" not in data
@@ -71,9 +62,7 @@ def test_blank_and_non_string_send_nothing(invalid_effort: Any) -> None:
 def test_openrouter_effort_object() -> None:
     client = DummyClient(config={"is_openrouter": True, "reasoning_effort": "high"})
     shim = BaseProviderShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data = json.loads(body)
     assert data.get("reasoning") == {"effort": "high"}
     assert "reasoning_effort" not in data
@@ -81,28 +70,17 @@ def test_openrouter_effort_object() -> None:
 
 def test_other_host_top_level() -> None:
     # Grok, Ollama and custom keep xhigh
-    for shim_cls, model, provider in [
-        (GrokShim, "grok-2", "xai"),
-        (OllamaShim, "llama3", "ollama"),
-        (BaseProviderShim, "test-model", "custom"),
-    ]:
+    for shim_cls, model, provider in [(GrokShim, "grok-2", "xai"), (OllamaShim, "llama3", "ollama"), (BaseProviderShim, "test-model", "custom")]:
         shim = shim_cls(DummyClient(config={"is_openrouter": False, "reasoning_effort": "xhigh"}, provider=provider))
-        _method, _path, body, _headers = shim.build_chat_request(
-            [{"role": "user", "content": "hi"}], 100, None, None, False, model, None
-        )
+        _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, model, None)
         data = json.loads(body)
         assert data.get("reasoning_effort") == "xhigh"
         assert "reasoning" not in data
 
     # Google and Together clamp xhigh to high
-    for shim_cls, model, provider in [
-        (GoogleShim, "gemini-4-argon", "google"),
-        (TogetherShim, "meta-llama/Llama-3-70b", "together"),
-    ]:
+    for shim_cls, model, provider in [(GoogleShim, "gemini-4-argon", "google"), (TogetherShim, "meta-llama/Llama-3-70b", "together")]:
         shim = shim_cls(DummyClient(config={"is_openrouter": False, "reasoning_effort": "xhigh"}, provider=provider))
-        _method, _path, body_clamped, _headers = shim.build_chat_request(
-            [{"role": "user", "content": "hi"}], 100, None, None, False, model, None
-        )
+        _method, _path, body_clamped, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, model, None)
         data_clamped = json.loads(body_clamped)
         assert data_clamped.get("reasoning_effort") == "high"
         assert "reasoning" not in data_clamped
@@ -111,9 +89,7 @@ def test_other_host_top_level() -> None:
 def test_openai_reasoning_model_keeps_effort_and_max_completion_tokens() -> None:
     client = DummyClient(config={"is_openrouter": False, "reasoning_effort": "max"}, provider="openai")
     shim = OpenAIShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, 0.2, None, False, "o3", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, 0.2, None, False, "o3", None)
     data = json.loads(body)
     assert data.get("reasoning_effort") == "max"
     assert data.get("max_completion_tokens") == 100
@@ -127,9 +103,7 @@ def test_grammar_extra_wins_over_setting() -> None:
     client_or = DummyClient(config={"is_openrouter": True, "reasoning_effort": "high"})
     shim_or = BaseProviderShim(client_or)
     grammar_extra = {"reasoning": {"effort": "minimal"}}
-    _method, _path, body, _headers = shim_or.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra
-    )
+    _method, _path, body, _headers = shim_or.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra)
     data_or = json.loads(body)
     assert data_or.get("reasoning") == {"effort": "minimal"}
     assert "reasoning_effort" not in data_or
@@ -137,9 +111,7 @@ def test_grammar_extra_wins_over_setting() -> None:
     # Other host (BaseProviderShim + DummyClient defaults to custom, whose lowest documented level is low)
     client_other = DummyClient(config={"is_openrouter": False, "reasoning_effort": "high"})
     shim_other = BaseProviderShim(client_other)
-    _method, _path, body, _headers = shim_other.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra
-    )
+    _method, _path, body, _headers = shim_other.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra)
     data_other = json.loads(body)
     assert data_other.get("reasoning_effort") == "low"
     assert "reasoning" not in data_other
@@ -152,9 +124,7 @@ def test_grammar_extra_on_non_openrouter_is_not_a_reasoning_object() -> None:
     client = DummyClient(config={"is_openrouter": False})
     shim = BaseProviderShim(client)
     grammar_extra = {"reasoning": {"effort": "minimal"}}
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra)
     data = json.loads(body)
     assert "reasoning" not in data
     assert data.get("reasoning_effort") == "low"
@@ -164,9 +134,7 @@ def test_openrouter_chat_extra_survives_when_unset() -> None:
     extra = {"provider": {"order": ["a"]}, "reasoning": {"effort": "low", "exclude": True}}
     client = DummyClient(config={"is_openrouter": True, "openrouter_chat_extra": extra})
     shim = BaseProviderShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data = json.loads(body)
     assert data.get("provider") == {"order": ["a"]}
     assert data.get("reasoning") == {"effort": "low", "exclude": True}
@@ -177,9 +145,7 @@ def test_setting_overrides_extra_effort_only() -> None:
     extra = {"provider": {"order": ["a"]}, "reasoning": {"effort": "low", "exclude": True}}
     client = DummyClient(config={"is_openrouter": True, "openrouter_chat_extra": extra, "reasoning_effort": "high"})
     shim = BaseProviderShim(client)
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data = json.loads(body)
     assert data.get("provider") == {"order": ["a"]}
     assert data.get("reasoning") == {"effort": "high", "exclude": True}
@@ -190,9 +156,7 @@ def test_grammar_wins_over_setting_and_extra() -> None:
     client = DummyClient(config={"is_openrouter": True, "openrouter_chat_extra": extra, "reasoning_effort": "high"})
     shim = BaseProviderShim(client)
     grammar_extra = {"reasoning": {"effort": "minimal"}}
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None, chat_extra=grammar_extra)
     data = json.loads(body)
     assert data.get("provider") == {"order": ["a"]}
     assert data.get("reasoning") == {"effort": "minimal", "exclude": True}
@@ -201,18 +165,14 @@ def test_grammar_wins_over_setting_and_extra() -> None:
 def test_unknown_level_omitted() -> None:
     client_or = DummyClient(config={"is_openrouter": True, "reasoning_effort": "turbo"})
     shim_or = BaseProviderShim(client_or)
-    _m, _p, body_or, _h = shim_or.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _m, _p, body_or, _h = shim_or.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data_or = json.loads(body_or)
     assert "reasoning" not in data_or
     assert "reasoning_effort" not in data_or
 
     client_other = DummyClient(config={"is_openrouter": False, "reasoning_effort": "turbo"})
     shim_other = BaseProviderShim(client_other)
-    _m, _p, body_other, _h = shim_other.build_chat_request(
-        [{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None
-    )
+    _m, _p, body_other, _h = shim_other.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "test-model", None)
     data_other = json.loads(body_other)
     assert "reasoning" not in data_other
     assert "reasoning_effort" not in data_other
@@ -354,18 +314,13 @@ def _effort_400_http_response() -> MagicMock:
 def _ok_sync_http_response() -> MagicMock:
     response = MagicMock()
     response.status = 200
-    response.read.return_value = json.dumps(
-        {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
-    ).encode()
+    response.read.return_value = json.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}).encode()
     response.getheader.return_value = "application/json"
     return response
 
 
 def test_400_retry_sync_success_on_second_attempt() -> None:
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"}, MockContext())
     with patch.object(client._transport, "send", side_effect=[_effort_400_http_response(), _ok_sync_http_response()]) as mock_send:
         res = client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
         assert res["content"] == "ok"
@@ -376,15 +331,8 @@ def test_400_retry_sync_success_on_second_attempt() -> None:
 
 
 def test_400_non_effort_does_not_retry() -> None:
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"},
-        MockContext(),
-    )
-    err_temp = NetworkError(
-        "HTTP Error 400: bad temperature",
-        code="HTTP_ERROR",
-        details={"status": 400, "url": "/v1/chat/completions"},
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"}, MockContext())
+    err_temp = NetworkError("HTTP Error 400: bad temperature", code="HTTP_ERROR", details={"status": 400, "url": "/v1/chat/completions"})
 
     with patch.object(client, "_exchange_json", side_effect=err_temp) as mock_exchange:
         with pytest.raises(NetworkError, match="bad temperature"):
@@ -393,10 +341,7 @@ def test_400_non_effort_does_not_retry() -> None:
 
 
 def test_400_retry_exhausts_then_raises() -> None:
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"}, MockContext())
     # high, then medium, low, xhigh, max, then no field: six sends, then raise.
     # This fixture tests the value walk ladder ("Unsupported parameter: reasoning_effort"),
     # not the parameter phrase ("The model does not support the effort parameter.").
@@ -409,10 +354,7 @@ def test_400_retry_exhausts_then_raises() -> None:
 
 def test_400_no_effort_field_in_body_does_not_retry() -> None:
     # Model gpt-4o sends no reasoning effort
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "gpt-4o"},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "gpt-4o"}, MockContext())
 
     with patch.object(client._transport, "send", side_effect=_effort_400_http_response()) as mock_send:
         with pytest.raises(NetworkError):
@@ -422,15 +364,8 @@ def test_400_no_effort_field_in_body_does_not_retry() -> None:
 
 def test_400_retry_mistral_low_moves_up_to_high() -> None:
     # Mistral Small 4 accepts none|high only: low and medium are rejected, high works.
-    client = LlmClient(
-        {"endpoint": "https://api.mistral.ai", "api_key": "k", "model": "mistral-small-2603", "reasoning_effort": "low"},
-        MockContext(),
-    )
-    with patch.object(
-        client._transport,
-        "send",
-        side_effect=[_effort_400_http_response(), _effort_400_http_response(), _ok_sync_http_response()],
-    ) as mock_send:
+    client = LlmClient({"endpoint": "https://api.mistral.ai", "api_key": "k", "model": "mistral-small-2603", "reasoning_effort": "low"}, MockContext())
+    with patch.object(client._transport, "send", side_effect=[_effort_400_http_response(), _effort_400_http_response(), _ok_sync_http_response()]) as mock_send:
         res = client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
         assert res["content"] == "ok"
         sent = [json.loads(c[0][2]).get("reasoning_effort") for c in mock_send.call_args_list]
@@ -446,11 +381,7 @@ def _mistral_client(model: str = "mistral-small-2603") -> LlmClient:
 
 def test_accepted_effort_remembered_sync() -> None:
     client = _mistral_client()
-    with patch.object(
-        client._transport,
-        "send",
-        side_effect=[_effort_400_http_response(), _effort_400_http_response(), _ok_sync_http_response()],
-    ) as first:
+    with patch.object(client._transport, "send", side_effect=[_effort_400_http_response(), _effort_400_http_response(), _ok_sync_http_response()]) as first:
         client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
     assert [json.loads(c[0][2]).get("reasoning_effort") for c in first.call_args_list] == ["low", "medium", "high"]
 
@@ -470,11 +401,7 @@ def test_accepted_effort_remembered_sync() -> None:
 def test_accepted_no_effort_remembered() -> None:
     client = _mistral_client()
     # low, medium, high, max rejected; the body without effort works.
-    with patch.object(
-        client._transport,
-        "send",
-        side_effect=[_effort_400_http_response()] * 4 + [_ok_sync_http_response()],
-    ) as first:
+    with patch.object(client._transport, "send", side_effect=[_effort_400_http_response()] * 4 + [_ok_sync_http_response()]) as first:
         client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
     assert first.call_count == 5
     with patch.object(client._transport, "send", side_effect=[_ok_sync_http_response()]) as second:
@@ -484,10 +411,7 @@ def test_accepted_no_effort_remembered() -> None:
 
     # A separate client on the same endpoint and model with reasoning_effort="high"
     # is not affected by the per-level omit recorded for "low", and sends with "high".
-    second_client = LlmClient(
-        {"endpoint": "https://api.mistral.ai", "api_key": "k", "model": "mistral-small-2603", "reasoning_effort": "high"},
-        MockContext(),
-    )
+    second_client = LlmClient({"endpoint": "https://api.mistral.ai", "api_key": "k", "model": "mistral-small-2603", "reasoning_effort": "high"}, MockContext())
     with patch.object(second_client._transport, "send", side_effect=[_ok_sync_http_response()]) as third:
         second_client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
     assert third.call_count == 1
@@ -576,10 +500,7 @@ def test_effort_omit_body_shapes() -> None:
 
 def test_unsupported_effort_parameter_omits_once_and_applies_to_other_levels() -> None:
     # When a model explicitly does not support effort, omit immediately on retry and record for all levels.
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"}, MockContext())
     with patch.object(client._transport, "send", side_effect=[_unsupported_effort_400_http_response(), _ok_sync_http_response()]) as mock_send:
         res = client.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
         assert res["content"] == "ok"
@@ -591,10 +512,7 @@ def test_unsupported_effort_parameter_omits_once_and_applies_to_other_levels() -
     assert ("https://api.openai.com", "o3") in base_provider_shim._EFFORT_UNSUPPORTED
 
     # Same endpoint and model with a different level ("max") omits effort without retrying.
-    client2 = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "max"},
-        MockContext(),
-    )
+    client2 = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "max"}, MockContext())
     with patch.object(client2._transport, "send", side_effect=[_ok_sync_http_response()]) as mock_send2:
         res2 = client2.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
         assert res2["content"] == "ok"
@@ -602,10 +520,7 @@ def test_unsupported_effort_parameter_omits_once_and_applies_to_other_levels() -
     assert "reasoning_effort" not in json.loads(mock_send2.call_args_list[0][0][2])
 
     # A different model on the same endpoint is not affected by the unsupported memo.
-    client3 = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o1", "reasoning_effort": "low"},
-        MockContext(),
-    )
+    client3 = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o1", "reasoning_effort": "low"}, MockContext())
     with patch.object(client3._transport, "send", side_effect=[_ok_sync_http_response()]) as mock_send3:
         res3 = client3.request_with_tools([{"role": "user", "content": "hi"}], stream=False)
         assert res3["content"] == "ok"
@@ -615,10 +530,7 @@ def test_unsupported_effort_parameter_omits_once_and_applies_to_other_levels() -
 
 def test_unsupported_effort_parameter_remembered_streaming() -> None:
     # Streaming path also omits effort on the unsupported phrase and records for subsequent sends.
-    client = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"},
-        MockContext(),
-    )
+    client = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "high"}, MockContext())
     body = json.dumps({"model": "o3", "messages": [], "stream": True, "reasoning_effort": "high"}).encode("utf-8")
 
     def ok_response() -> MagicMock:
@@ -630,11 +542,7 @@ def test_unsupported_effort_parameter_remembered_streaming() -> None:
         response.__iter__ = lambda _self: iter(lines)
         return response
 
-    with patch.object(
-        client._transport,
-        "send",
-        side_effect=[_unsupported_effort_400_http_response(), ok_response()],
-    ) as first:
+    with patch.object(client._transport, "send", side_effect=[_unsupported_effort_400_http_response(), ok_response()]) as first:
         parts: list[str] = []
         client._run_streaming_loop("POST", "/v1/chat/completions", body, {}, parts.append)
     assert parts == ["ok"]
@@ -646,10 +554,7 @@ def test_unsupported_effort_parameter_remembered_streaming() -> None:
     assert ("https://api.openai.com", "o3") in base_provider_shim._EFFORT_UNSUPPORTED
 
     # A subsequent streaming request on the same endpoint and model omits effort on the first send
-    client2 = LlmClient(
-        {"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "max"},
-        MockContext(),
-    )
+    client2 = LlmClient({"endpoint": "https://api.openai.com", "api_key": "sk-test", "model": "o3", "reasoning_effort": "max"}, MockContext())
     body2 = json.dumps({"model": "o3", "messages": [], "stream": True, "reasoning_effort": "max"}).encode("utf-8")
     with patch.object(client2._transport, "send", side_effect=[ok_response()]) as second:
         client2._run_streaming_loop("POST", "/v1/chat/completions", body2, {}, lambda _t: None)

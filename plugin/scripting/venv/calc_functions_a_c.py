@@ -158,14 +158,7 @@ __all__ = [
 ]
 
 
-def _accrued(
-    issue: Any,
-    settlement: Any,
-    rate: Any,
-    par: Any,
-    basis: Any,
-    frequency: Any = OMITTED,
-) -> float:
+def _accrued(issue: Any, settlement: Any, rate: Any, par: Any, basis: Any, frequency: Any = OMITTED) -> float:
     """par * rate * yearfrac(issue, settlement), or NaN when the inputs are illegal.
 
     AnalysisAddIn::getAccrint and getAccrintm (financial.cxx) are this product.
@@ -191,16 +184,7 @@ def _accrued(
 
 
 @propagate_errors
-def accrint(
-    issue: Any,
-    first_interest: Any,
-    settlement: Any,
-    rate: Any,
-    par: Any = 1000.0,
-    frequency: Any = 1,
-    basis: Any = 0,
-    calc_method: Any = True,
-) -> float:
+def accrint(issue: Any, first_interest: Any, settlement: Any, rate: Any, par: Any = 1000.0, frequency: Any = 1, basis: Any = 0, calc_method: Any = True) -> float:
     # getAccrint ignores first_interest (the parameter is /*nFirstInter*/) and
     # has no calc_method argument. Both stay in the signature so Excel-shaped
     # callers still parse.
@@ -348,15 +332,7 @@ def _round_amor(value: float) -> float:
     return float(round_half_up(value, 0))
 
 
-def _parse_amor(
-    cost: Any,
-    date_purchased: Any,
-    first_period: Any,
-    salvage: Any,
-    period: Any,
-    rate: Any,
-    basis: Any,
-) -> tuple[float, float, float, float, int, float, int] | None:
+def _parse_amor(cost: Any, date_purchased: Any, first_period: Any, salvage: Any, period: Any, rate: Any, basis: Any) -> tuple[float, float, float, float, int, float, int] | None:
     """Shared AMORDEGRC / AMORLINC argument check. None means #NUM!."""
     f_cost = float(cost)
     d_purch = float(date_purchased)
@@ -370,29 +346,13 @@ def _parse_amor(
     n_per = int(f_per)
     b = int(f_basis)
 
-    if (
-        d_purch > d_first
-        or f_rate <= 0.0
-        or f_salv > f_cost
-        or f_cost <= 0.0
-        or f_salv < 0
-        or n_per < 0
-        or b not in (0, 1, 2, 3, 4)
-    ):
+    if d_purch > d_first or f_rate <= 0.0 or f_salv > f_cost or f_cost <= 0.0 or f_salv < 0 or n_per < 0 or b not in (0, 1, 2, 3, 4):
         return None
     return f_cost, d_purch, d_first, f_salv, n_per, f_rate, b
 
 
 @propagate_errors
-def amordegrc(
-    cost: Any,
-    date_purchased: Any,
-    first_period: Any,
-    salvage: Any,
-    period: Any,
-    rate: Any,
-    basis: Any = 0,
-) -> float:
+def amordegrc(cost: Any, date_purchased: Any, first_period: Any, salvage: Any, period: Any, rate: Any, basis: Any = 0) -> float:
     # French declining-balance schedule from LibreOffice
     # AnalysisAddIn::getAmordegrc (scaddins/source/analysis/financial.cxx).
     parsed = _parse_amor(cost, date_purchased, first_period, salvage, period, rate, basis)
@@ -433,15 +393,7 @@ def amordegrc(
 
 
 @propagate_errors
-def amorlinc(
-    cost: Any,
-    date_purchased: Any,
-    first_period: Any,
-    salvage: Any,
-    period: Any,
-    rate: Any,
-    basis: Any = 0,
-) -> float:
+def amorlinc(cost: Any, date_purchased: Any, first_period: Any, salvage: Any, period: Any, rate: Any, basis: Any = 0) -> float:
     # French linear schedule from LibreOffice
     # AnalysisAddIn::getAmorlinc (scaddins/source/analysis/financial.cxx).
     parsed = _parse_amor(cost, date_purchased, first_period, salvage, period, rate, basis)
@@ -473,25 +425,10 @@ def amorlinc(
 
 
 # ScArabic lcl_GetArabicValue. The bool is true for a power of ten.
-_ARABIC_DIGITS: dict[str, tuple[int, bool]] = {
-    "M": (1000, True),
-    "D": (500, False),
-    "C": (100, True),
-    "L": (50, False),
-    "X": (10, True),
-    "V": (5, False),
-    "I": (1, True),
-}
+_ARABIC_DIGITS: dict[str, tuple[int, bool]] = {"M": (1000, True), "D": (500, False), "C": (100, True), "L": (50, False), "X": (10, True), "V": (5, False), "I": (1, True)}
 
 
-_COMPARE_RESULT: dict[str, Any] = {
-    "=": lambda c: c == 0,
-    "<>": lambda c: c != 0,
-    "<": lambda c: c < 0,
-    "<=": lambda c: c <= 0,
-    ">": lambda c: c > 0,
-    ">=": lambda c: c >= 0,
-}
+_COMPARE_RESULT: dict[str, Any] = {"=": lambda c: c == 0, "<>": lambda c: c != 0, "<": lambda c: c < 0, "<=": lambda c: c <= 0, ">": lambda c: c > 0, ">=": lambda c: c >= 0}
 
 
 def _compare_operand(val: Any) -> Any:
@@ -779,9 +716,7 @@ def _beta_params(args: tuple[Any, ...]) -> tuple[Any, Any] | None:
     stats = scipy_stats()
     if stats is None:
         return None
-    return stats, (float(args[0]), float(args[1]), float(args[2]),
-                   float(args[3]) if len(args) > 3 else 0.0,
-                   float(args[4]) if len(args) > 4 else 1.0)
+    return stats, (float(args[0]), float(args[1]), float(args[2]), float(args[3]) if len(args) > 3 else 0.0, float(args[4]) if len(args) > 4 else 1.0)
 
 
 @propagate_errors
@@ -1247,15 +1182,7 @@ def csch(x: Any) -> float:
         return 0.0
 
 
-def _cum_payment(
-    kind: str,
-    rate: Any,
-    nper: Any,
-    pv: Any,
-    start_period: Any,
-    end_period: Any,
-    type_val: Any,
-) -> float:
+def _cum_payment(kind: str, rate: Any, nper: Any, pv: Any, start_period: Any, end_period: Any, type_val: Any) -> float:
     """Shared body of CUMIPMT and CUMPRINC. kind is "ipmt" or "ppmt"."""
     # rate must be > 0. Zero is Err:502, same as a negative rate.
     r = float(rate)

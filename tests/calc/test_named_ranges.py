@@ -24,14 +24,7 @@ from com.sun.star.uno import RuntimeException
 
 from plugin.framework.errors import UnoObjectError
 from plugin.tests.testing_utils import FakeUndoManager, mark_calc
-from plugin.calc.named_ranges import (
-    _defined_name_error,
-    _extract_range_info,
-    _format_flags,
-    _parse_base_address,
-    _parse_flags,
-    _resolve_container,
-)
+from plugin.calc.named_ranges import _defined_name_error, _extract_range_info, _format_flags, _parse_base_address, _parse_flags, _resolve_container
 from plugin.framework.tool import prepare_tool_call
 from tests.calc.tool_lookup import calc_tool
 
@@ -254,21 +247,11 @@ def test_named_range_tools_error_handling():
 
     # 6. CreateFromTitles invalid border (rejected by schema validator; uppercase enum coerces)
     tool_titles = calc_tool("named_range_create_from_titles")
-    prep = prepare_tool_call(
-        tool_titles,
-        SimpleNamespace(doc_type="calc"),
-        "named_range_create_from_titles",
-        {"range": ["A1:B5"], "border": "invalid_border"},
-    )
+    prep = prepare_tool_call(tool_titles, SimpleNamespace(doc_type="calc"), "named_range_create_from_titles", {"range": ["A1:B5"], "border": "invalid_border"})
     assert prep.error is not None
     assert prep.error["code"] == "VALIDATION_ERROR"
 
-    coerced = prepare_tool_call(
-        tool_titles,
-        SimpleNamespace(doc_type="calc"),
-        "named_range_create_from_titles",
-        {"range": ["A1:B5"], "border": "TOP"},
-    )
+    coerced = prepare_tool_call(tool_titles, SimpleNamespace(doc_type="calc"), "named_range_create_from_titles", {"range": ["A1:B5"], "border": "TOP"})
     assert coerced.error is None
     assert coerced.kwargs["border"] == "top"
 
@@ -410,11 +393,7 @@ def test_edit_renames_before_other_fields():
     [
         ("setContent", {}, [("setName", ["TaxRate2"])]),
         ("setType", {"flags": ["print_area"]}, [("setName", ["TaxRate2"]), ("setContent", ["$Sheet1.$B$1"])]),
-        (
-            "setReferencePosition",
-            {"flags": ["print_area"], "base_cell": "A1"},
-            [("setName", ["TaxRate2"]), ("setContent", ["$Sheet1.$B$1"]), ("setType", [2])],
-        ),
+        ("setReferencePosition", {"flags": ["print_area"], "base_cell": "A1"}, [("setName", ["TaxRate2"]), ("setContent", ["$Sheet1.$B$1"]), ("setType", [2])]),
     ],
 )
 def test_edit_undoes_earlier_setters_when_a_later_setter_fails(fail_setter, extra_kwargs, expected_prior):

@@ -8,14 +8,7 @@ import sys
 from unittest.mock import MagicMock, patch
 
 from plugin.framework.constants import EXTENSION_ID_LIBREPY
-from plugin.librepy.sidebar_menus import (
-    execute_popup_under_button,
-    invoke_action_handler,
-    librepy_hamburger_actions,
-    show_librepy_hamburger_menu,
-    show_python_sidebar_hamburger,
-    wire_sidebar_header_buttons,
-)
+from plugin.librepy.sidebar_menus import execute_popup_under_button, invoke_action_handler, librepy_hamburger_actions, show_librepy_hamburger_menu, show_python_sidebar_hamburger, wire_sidebar_header_buttons
 from plugin.notebook.cell_registry import NotebookDocState, new_code_cell_entry
 
 _CORE_ACTIONS = {
@@ -41,10 +34,7 @@ def _lookup(action: str):
 
 def test_calc_hamburger_includes_python_and_cell_not_search():
     with patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=True,
-            is_writer_doc=False,
-        )
+        rows = librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False)
     actions = [a for _label, a, _icon in rows]
     assert "scripting.run_python_dialog" in actions
     assert "scripting.edit_python_cell" in actions
@@ -63,12 +53,8 @@ def test_calc_hamburger_includes_python_and_cell_not_search():
 
 def test_converter_actions_show_for_calc_not_writer():
     with patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
-        calc_actions = [
-            a for _label, a, _icon in librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False)
-        ]
-        writer_actions = [
-            a for _label, a, _icon in librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True)
-        ]
+        calc_actions = [a for _label, a, _icon in librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False)]
+        writer_actions = [a for _label, a, _icon in librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True)]
     for action in ("calc.convert_spreadsheet_to_python", "calc.convert_vba_functions"):
         assert action in calc_actions
         assert action not in writer_actions
@@ -76,11 +62,7 @@ def test_converter_actions_show_for_calc_not_writer():
 
 def test_writer_hamburger_without_notebook_registry_omits_run_actions():
     with patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=False,
-            is_writer_doc=True,
-            doc=object(),
-        )
+        rows = librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True, doc=object())
     actions = [a for _label, a, _icon in rows]
     assert "notebook.run_all" not in actions
     assert "notebook.run_from_here" not in actions
@@ -90,15 +72,8 @@ def test_writer_hamburger_without_notebook_registry_omits_run_actions():
 
 def test_writer_hamburger_includes_notebook_run_actions():
     state = NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")])
-    with (
-        patch("plugin.notebook.cell_registry.load_registry", return_value=state),
-        patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup),
-    ):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=False,
-            is_writer_doc=True,
-            doc=object(),
-        )
+    with patch("plugin.notebook.cell_registry.load_registry", return_value=state), patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
+        rows = librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True, doc=object())
     actions = [a for _label, a, _icon in rows]
     assert "notebook.run_all" in actions
     assert "notebook.run_from_here" in actions
@@ -107,15 +82,8 @@ def test_writer_hamburger_includes_notebook_run_actions():
 
 
 def test_writer_hamburger_omits_run_actions_when_registry_has_no_code_cells():
-    with (
-        patch("plugin.notebook.cell_registry.load_registry", return_value=NotebookDocState(code_cells=[])),
-        patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup),
-    ):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=False,
-            is_writer_doc=True,
-            doc=object(),
-        )
+    with patch("plugin.notebook.cell_registry.load_registry", return_value=NotebookDocState(code_cells=[])), patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
+        rows = librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True, doc=object())
     actions = [a for _label, a, _icon in rows]
     assert "notebook.run_all" not in actions
     assert "notebook.run_from_here" not in actions
@@ -124,15 +92,8 @@ def test_writer_hamburger_omits_run_actions_when_registry_has_no_code_cells():
 
 def test_calc_hamburger_omits_notebook_even_with_registry():
     state = NotebookDocState(code_cells=[new_code_cell_entry(0, None, "nb_cell_0_code")])
-    with (
-        patch("plugin.notebook.cell_registry.load_registry", return_value=state),
-        patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup),
-    ):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=True,
-            is_writer_doc=False,
-            doc=object(),
-        )
+    with patch("plugin.notebook.cell_registry.load_registry", return_value=state), patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
+        rows = librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False, doc=object())
     actions = [a for _label, a, _icon in rows]
     assert "notebook.run_all" not in actions
     assert "notebook.run_from_here" not in actions
@@ -141,10 +102,7 @@ def test_calc_hamburger_omits_notebook_even_with_registry():
 
 def test_skips_unregistered_handlers():
     with patch("plugin.librepy.sidebar_menus.get_action_handler", return_value=None):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=True,
-            is_writer_doc=False,
-        )
+        rows = librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False)
     assert rows == []
 
 
@@ -223,10 +181,7 @@ def test_show_hamburger_uses_librepy_command_prefix():
         patch("plugin.librepy.sidebar_menus.is_calc", return_value=True),
         patch("plugin.librepy.sidebar_menus.is_writer", return_value=False),
         patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup),
-        patch(
-            "plugin.framework.uno_context.resolve_package_extension_id",
-            return_value=EXTENSION_ID_LIBREPY,
-        ),
+        patch("plugin.framework.uno_context.resolve_package_extension_id", return_value=EXTENSION_ID_LIBREPY),
     ):
         show_librepy_hamburger_menu(ctx, frame, button_ctrl)
 
@@ -239,14 +194,7 @@ def test_writeragent_python_hamburger_uses_chat_menu():
     ctx = MagicMock()
     frame = MagicMock()
     button = MagicMock()
-    with (
-        patch(
-            "plugin.framework.uno_context.resolve_package_extension_id",
-            return_value="org.extension.writeragent",
-        ),
-        patch("plugin.chatbot.hamburger_menu.show_hamburger_menu") as chat_menu,
-        patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu,
-    ):
+    with patch("plugin.framework.uno_context.resolve_package_extension_id", return_value="org.extension.writeragent"), patch("plugin.chatbot.hamburger_menu.show_hamburger_menu") as chat_menu, patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu:
         show_python_sidebar_hamburger(ctx, frame, button)
     chat_menu.assert_called_once_with(ctx, frame, button)
     core_menu.assert_not_called()
@@ -256,13 +204,7 @@ def test_librepy_python_hamburger_stays_subset():
     ctx = MagicMock()
     frame = MagicMock()
     button = MagicMock()
-    with (
-        patch(
-            "plugin.framework.uno_context.resolve_package_extension_id",
-            return_value="org.extension.librepy",
-        ),
-        patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu,
-    ):
+    with patch("plugin.framework.uno_context.resolve_package_extension_id", return_value="org.extension.librepy"), patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu:
         show_python_sidebar_hamburger(ctx, frame, button)
     core_menu.assert_called_once_with(ctx, frame, button)
 
@@ -270,12 +212,7 @@ def test_librepy_python_hamburger_stays_subset():
 def test_wire_header_no_search_control():
     ctx = MagicMock()
     frame = MagicMock()
-    controls = {
-        "btn_hdr_settings": MagicMock(),
-        "btn_python": MagicMock(),
-        "btn_latex": MagicMock(),
-        "btn_hamburger": MagicMock(),
-    }
+    controls = {"btn_hdr_settings": MagicMock(), "btn_python": MagicMock(), "btn_latex": MagicMock(), "btn_hamburger": MagicMock()}
     for ctrl in controls.values():
         ctrl.getModel.return_value = MagicMock()
 
@@ -325,25 +262,15 @@ def test_missing_handler_keeps_other_rows():
         return _lookup(action)
 
     with patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=lookup):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=True,
-            is_writer_doc=False,
-        )
+        rows = librepy_hamburger_actions(is_calc_doc=True, is_writer_doc=False)
     actions = [a for _label, a, _icon in rows]
     assert "main.settings" not in actions
     assert "scripting.run_python_dialog" in actions
 
 
 def test_notebook_registry_failure_keeps_other_items():
-    with (
-        patch("plugin.notebook.cell_registry.load_registry", side_effect=RuntimeError("bad registry")),
-        patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup),
-    ):
-        rows = librepy_hamburger_actions(
-            is_calc_doc=False,
-            is_writer_doc=True,
-            doc=object(),
-        )
+    with patch("plugin.notebook.cell_registry.load_registry", side_effect=RuntimeError("bad registry")), patch("plugin.librepy.sidebar_menus.get_action_handler", side_effect=_lookup):
+        rows = librepy_hamburger_actions(is_calc_doc=False, is_writer_doc=True, doc=object())
     actions = [a for _label, a, _icon in rows]
     assert "scripting.run_python_dialog" in actions
     assert "notebook.run_all" not in actions
@@ -353,14 +280,7 @@ def test_writeragent_chat_import_failure_falls_back_to_core_menu():
     ctx = MagicMock()
     frame = MagicMock()
     button = MagicMock()
-    with (
-        patch(
-            "plugin.framework.uno_context.resolve_package_extension_id",
-            return_value="org.extension.writeragent",
-        ),
-        patch.dict(sys.modules, {"plugin.chatbot.hamburger_menu": None}),
-        patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu,
-    ):
+    with patch("plugin.framework.uno_context.resolve_package_extension_id", return_value="org.extension.writeragent"), patch.dict(sys.modules, {"plugin.chatbot.hamburger_menu": None}), patch("plugin.librepy.sidebar_menus.show_librepy_hamburger_menu") as core_menu:
         show_python_sidebar_hamburger(ctx, frame, button)
     core_menu.assert_called_once_with(ctx, frame, button)
 
@@ -370,14 +290,7 @@ def test_librepy_hamburger_and_header_tooltips_use_manifest_and_fallback(monkeyp
 
     class _FakeTranslation:
         def gettext(self, msg: str) -> str:
-            return {
-                "OCR settings...": "OCR 設定...",
-                "Settings": "設定",
-                "Run Python Script...": "Python スクリプトを実行...",
-                "Edit Python in Cell...": "セルの Python を編集...",
-                "Insert LaTeX Math...": "LaTeX 数式を挿入...",
-                "More actions...": "その他の操作...",
-            }.get(msg, msg)
+            return {"OCR settings...": "OCR 設定...", "Settings": "設定", "Run Python Script...": "Python スクリプトを実行...", "Edit Python in Cell...": "セルの Python を編集...", "Insert LaTeX Math...": "LaTeX 数式を挿入...", "More actions...": "その他の操作..."}.get(msg, msg)
 
     monkeypatch.setattr("plugin.framework.i18n._translation", _FakeTranslation())
     labels_by_action = {action: label for label, action, _icon, _when in _librepy_hamburger_specs()}
@@ -387,12 +300,7 @@ def test_librepy_hamburger_and_header_tooltips_use_manifest_and_fallback(monkeyp
 
     ctx = MagicMock()
     frame = MagicMock()
-    controls = {
-        "btn_hdr_settings": MagicMock(),
-        "btn_python": MagicMock(),
-        "btn_latex": MagicMock(),
-        "btn_hamburger": MagicMock(),
-    }
+    controls = {"btn_hdr_settings": MagicMock(), "btn_python": MagicMock(), "btn_latex": MagicMock(), "btn_hamburger": MagicMock()}
     for ctrl in controls.values():
         ctrl.getModel.return_value = MagicMock()
 

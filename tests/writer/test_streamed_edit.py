@@ -8,27 +8,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.streamed_edit import (
-    TrackedChangesInSelection,
-    WriterStreamedAppendSession,
-    WriterStreamedRewriteSession,
-)
-from tests.writer.streamed_fakes import (
-    BoomCursor,
-    MockDoc,
-    MutableTextRange,
-    Portion,
-    PortionCursor,
-)
+from plugin.writer.streamed_edit import TrackedChangesInSelection, WriterStreamedAppendSession, WriterStreamedRewriteSession
+from tests.writer.streamed_fakes import BoomCursor, MockDoc, MutableTextRange, Portion, PortionCursor
 
 
 def test_empty_append_finish_closes_undo():
     undo = MagicMock()
     doc = MagicMock()
-    with (
-        patch("plugin.writer.streamed_edit.refuse_streamed_selection"),
-        patch("plugin.writer.streamed_edit.WriterCompoundUndo", return_value=undo),
-    ):
+    with patch("plugin.writer.streamed_edit.refuse_streamed_selection"), patch("plugin.writer.streamed_edit.WriterCompoundUndo", return_value=undo):
         session = WriterStreamedAppendSession(doc, MagicMock(), "orig")
     undo.reset_mock()
     session.finish()
@@ -50,17 +37,8 @@ def test_replace_range_collapses_doubled_newlines_between_paragraphs():
     assert text_obj.insertControlCharacter.call_count == 2
 
 
-@pytest.mark.parametrize(
-    ("keep_blank_paragraphs", "expected_breaks", "expected_parts"),
-    [
-        (True, 4, ["", "", "Alpha", "", "Beta", "", "Gamma"]),
-        (False, 2, ["", "", "Alpha", "Beta", "Gamma"]),
-    ],
-    ids=["keep_blanks", "collapse_blanks"],
-)
-def test_streamed_rewrite_keep_blank_paragraphs_controls_paragraph_breaks(
-    keep_blank_paragraphs: bool, expected_breaks: int, expected_parts: list[str],
-):
+@pytest.mark.parametrize(("keep_blank_paragraphs", "expected_breaks", "expected_parts"), [(True, 4, ["", "", "Alpha", "", "Beta", "", "Gamma"]), (False, 2, ["", "", "Alpha", "Beta", "Gamma"])], ids=["keep_blanks", "collapse_blanks"])
+def test_streamed_rewrite_keep_blank_paragraphs_controls_paragraph_breaks(keep_blank_paragraphs: bool, expected_breaks: int, expected_parts: list[str]):
     doc = MagicMock()
     doc.getPropertyValue.return_value = False
     text_obj = MagicMock()
@@ -77,14 +55,7 @@ def test_streamed_rewrite_keep_blank_paragraphs_controls_paragraph_breaks(
         patch("plugin.writer.streamed_edit.headings_if_touched", return_value=[]),
         patch("plugin.writer.streamed_edit.retarget_renamed_links", return_value=(0, {})),
     ):
-        session = WriterStreamedRewriteSession(
-            doc,
-            text_range,
-            "Alpha\n\nBeta\n\nGamma",
-            track_reviewable=False,
-            preserve_paragraph_breaks=True,
-            keep_blank_paragraphs=keep_blank_paragraphs,
-        )
+        session = WriterStreamedRewriteSession(doc, text_range, "Alpha\n\nBeta\n\nGamma", track_reviewable=False, preserve_paragraph_breaks=True, keep_blank_paragraphs=keep_blank_paragraphs)
         session.append_chunk("Alpha\n\nBeta\n\nGamma")
         cursor.setString.reset_mock()
         text_obj.insertControlCharacter.reset_mock()
@@ -147,13 +118,7 @@ def test_streamed_rewrite_rejects_lone_surrogate_chunk(preserve_paragraph_breaks
     preview = MagicMock()
     text_range.getText.return_value.createTextCursorByRange.return_value = preview
 
-    session = WriterStreamedRewriteSession(
-        doc,
-        text_range,
-        "Old",
-        track_reviewable=False,
-        preserve_paragraph_breaks=preserve_paragraph_breaks,
-    )
+    session = WriterStreamedRewriteSession(doc, text_range, "Old", track_reviewable=False, preserve_paragraph_breaks=preserve_paragraph_breaks)
     session.append_chunk("Valid ")
     preview.setString.reset_mock()
 
@@ -298,12 +263,7 @@ def test_writer_streamed_rewrite_session_whitespace_chunk_is_kept():
 
 def test_streamed_session_refuses_portion_level_insert():
     doc = MockDoc(recording=True)
-    text_range = PortionCursor([
-        Portion("Text", text="Hello"),
-        Portion("Redline", "Insert"),
-        Portion("Text", text="x"),
-        Portion("Redline", "Insert"),
-    ])
+    text_range = PortionCursor([Portion("Text", text="Hello"), Portion("Redline", "Insert"), Portion("Text", text="x"), Portion("Redline", "Insert")])
     with pytest.raises(TrackedChangesInSelection):
         WriterStreamedAppendSession(doc, text_range, "Hellox")
     assert text_range.set_calls == []
@@ -342,18 +302,9 @@ def test_append_finish_fallback_names_a_failed_setstring(monkeypatch):
     RecordChanges is not part of that report: the property set does not fail
     on a live document, so finish() does not catch it.
     """
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.snapshot_redline_ids",
-        lambda _doc: (set(), True),
-    )
-    monkeypatch.setattr(
-        "plugin.writer.review_authors.begin",
-        lambda _ctx: ("prior",),
-    )
-    monkeypatch.setattr(
-        "plugin.writer.review_authors.end",
-        lambda _ctx, _prior: None,
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.snapshot_redline_ids", lambda _doc: (set(), True))
+    monkeypatch.setattr("plugin.writer.review_authors.begin", lambda _ctx: ("prior",))
+    monkeypatch.setattr("plugin.writer.review_authors.end", lambda _ctx, _prior: None)
     doc = MockDoc(recording=False)
     text_range = MutableTextRange(doc, "Original")
     session = WriterStreamedAppendSession(doc, text_range, "Original", track_reviewable=True)
@@ -378,16 +329,8 @@ def test_finish_reraises_disposal_and_falls_back_on_tagging_error(monkeypatch, f
     monkeypatch.setattr("plugin.writer.review_authors.end", lambda _ctx, _prior: None)
 
     exc = DisposedException("gone") if exc_cls == "disposed" else RuntimeError("boom")
-    snapshot_patch = (
-        patch("plugin.writer.streamed_edit._review_scan.snapshot_redline_ids", side_effect=exc)
-        if failing_call == "snapshot"
-        else patch("plugin.writer.streamed_edit._review_scan.snapshot_redline_ids", return_value=(set(), True))
-    )
-    tag_patch = (
-        patch("plugin.writer.streamed_edit.tag_agent_redlines", side_effect=exc)
-        if failing_call == "tag"
-        else patch("plugin.writer.streamed_edit.tag_agent_redlines", return_value=None)
-    )
+    snapshot_patch = patch("plugin.writer.streamed_edit._review_scan.snapshot_redline_ids", side_effect=exc) if failing_call == "snapshot" else patch("plugin.writer.streamed_edit._review_scan.snapshot_redline_ids", return_value=(set(), True))
+    tag_patch = patch("plugin.writer.streamed_edit.tag_agent_redlines", side_effect=exc) if failing_call == "tag" else patch("plugin.writer.streamed_edit.tag_agent_redlines", return_value=None)
 
     with snapshot_patch, tag_patch:
         session = WriterStreamedAppendSession(doc, text_range, "Original", track_reviewable=True)

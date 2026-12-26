@@ -45,15 +45,7 @@ def _child_node(parent: ET.Element, name: str) -> ET.Element:
 
 
 def test_linguistic_writer_agent_grammar_xcu_locales_match_registry() -> None:
-    path = os.path.join(
-        _repo_root(),
-        "extension",
-        "registry",
-        "org",
-        "openoffice",
-        "Office",
-        "LinguisticWriterAgentGrammar.xcu",
-    )
+    path = os.path.join(_repo_root(), "extension", "registry", "org", "openoffice", "Office", "LinguisticWriterAgentGrammar.xcu")
     root = ET.parse(path).getroot()
     assert root.tag == _n("component-data")
     assert _oor_name(root) == "Linguistic"

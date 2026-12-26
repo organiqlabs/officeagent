@@ -6,15 +6,7 @@
 
 import uno
 
-from plugin.doc.text_helpers import (
-    KeepViewSelection,
-    enumerable_range,
-    get_string_without_tracked_deletions,
-    is_text_table,
-    iter_elements,
-    normalize_linebreaks,
-    visible_portions,
-)
+from plugin.doc.text_helpers import KeepViewSelection, enumerable_range, get_string_without_tracked_deletions, is_text_table, iter_elements, normalize_linebreaks, visible_portions
 from plugin.framework.uno_context import enum_has_more, get_desktop, supports_service
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
@@ -36,6 +28,7 @@ def _first_paragraph(doc):
 @native_test
 def test_has_more_elements_returns_python_bool(ctx):
     """PyUNO maps sal_Bool from hasMoreElements() to bool, not integer 1."""
+
     def _assert_bool_row(enum, expected):
         value = enum.hasMoreElements()
         assert value is expected
@@ -372,23 +365,9 @@ def test_visible_body_covers_leading_and_trailing_table_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_visible_body_range_round_trips_uno(ctx, doc):
-    from plugin.doc.text_helpers import (
-        DeletionState,
-        TrackedDeletions,
-        is_text_table,
-        iter_elements,
-        normalize_linebreaks,
-        read_visible_body,
-        table_visible_text,
-        visible_body_range,
-        visible_range_text,
-    )
+    from plugin.doc.text_helpers import DeletionState, TrackedDeletions, is_text_table, iter_elements, normalize_linebreaks, read_visible_body, table_visible_text, visible_body_range, visible_range_text
     from plugin.framework.errors import ToolExecutionError
-    from plugin.tests.testing_utils import (
-        strike_across_paragraphs,
-        strike_across_table,
-        strike_all_after_leading_table,
-    )
+    from plugin.tests.testing_utils import strike_across_paragraphs, strike_across_table, strike_all_after_leading_table
 
     def _clear():
         while doc.getTextTables().getCount() > 0:
@@ -432,12 +411,7 @@ def test_visible_body_range_round_trips_uno(ctx, doc):
         body.insertTextContent(body.getEnd(), tail, False)
         tail.getCellByName("A1").setString("zA1")
 
-    layouts = [
-        _build_rich_layout,
-        lambda: (_clear(), strike_across_paragraphs(doc, doc.getText())),
-        lambda: (_clear(), strike_across_table(doc, doc.getText())),
-        lambda: (_clear(), strike_all_after_leading_table(doc, ctx)),
-    ]
+    layouts = [_build_rich_layout, lambda: (_clear(), strike_across_paragraphs(doc, doc.getText())), lambda: (_clear(), strike_across_table(doc, doc.getText())), lambda: (_clear(), strike_all_after_leading_table(doc, ctx))]
 
     for setup in layouts:
         setup()
@@ -479,7 +453,7 @@ def test_visible_body_range_round_trips_uno(ctx, doc):
             assert found is not None
             _, got_offsets, _ = read_visible_body(doc, [found.cursor.getStart(), found.cursor.getEnd()])
             assert got_offsets == [found.start, found.end]
-            assert text[found.start:found.end] == found.text
+            assert text[found.start : found.end] == found.text
 
 
 @native_test
@@ -521,9 +495,7 @@ def test_removes_anchored_matches_accept_all_uno(ctx, doc):
     import tempfile
     from plugin.doc.text_helpers import TrackedDeletions
 
-    png_bytes = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    )
+    png_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     fd, img_path = tempfile.mkstemp(suffix=".png")
     os.close(fd)
     with open(img_path, "wb") as f:
@@ -548,9 +520,7 @@ def test_removes_anchored_matches_accept_all_uno(ctx, doc):
             predicted = TrackedDeletions(doc).removes_anchored(gfx)
             accept_all_changes(doc, ctx)
             actual = not doc.getGraphicObjects().hasByName(name)
-            assert predicted is expected and actual is expected, (
-                f"{name}: expected={expected}, predicted={predicted}, actual={actual}"
-            )
+            assert predicted is expected and actual is expected, f"{name}: expected={expected}, predicted={predicted}, actual={actual}"
 
         def _delete_range(text, start_para, start_off, end_para, end_off):
             enum = text.createEnumeration()
@@ -631,6 +601,7 @@ def test_removes_anchored_matches_accept_all_uno(ctx, doc):
                     c.goRight(offset, False)
                 text.insertTextContent(c, gfx, False)
                 _delete_range(text, 0, 1, 0, 3)
+
             return _fn
 
         def _header_text():
@@ -673,6 +644,7 @@ def test_removes_anchored_matches_accept_all_uno(ctx, doc):
                 text.insertTextContent(c, gfx, False)
                 # Anchor sits before the character at `offset`, shifting remaining chars by 1.
                 _delete_range(text, 0, 1, 0, del_end)
+
             return _fn
 
         _check("p_mid", False, _para_mid)
@@ -703,11 +675,7 @@ def test_content_control_and_in_content_metadata_visible_reads_uno(ctx, doc):
     from plugin.framework.html_stripper import html_to_search_text
     from plugin.writer.html_export import document_to_content
 
-    for service in (
-        "com.sun.star.text.ContentControl",
-        "com.sun.star.text.InContentMetadata",
-        "com.sun.star.text.textfield.MetadataField",
-    ):
+    for service in ("com.sun.star.text.ContentControl", "com.sun.star.text.InContentMetadata", "com.sun.star.text.textfield.MetadataField"):
         text = doc.getText()
         text.setString("xx CTRL yy")
         cur = text.createTextCursor()
@@ -1092,12 +1060,7 @@ def test_redline_endpoints_preserves_ordered_and_swaps_reversed_uno(ctx, doc):
 def test_header_redline_skipped_for_body_and_cell_counts_as_body_uno(ctx, doc):
     """A header redline never overlaps or splits body spans, while a cell range counts as part of the body."""
     from plugin.doc.text_helpers import same_text
-    from plugin.writer.record_changes import (
-        has_redline_covering,
-        has_redline_overlapping,
-        tracked_change_before_point,
-        tracked_change_spans_past,
-    )
+    from plugin.writer.record_changes import has_redline_covering, has_redline_overlapping, tracked_change_before_point, tracked_change_spans_past
 
     body = doc.getText()
     cur = body.createTextCursor()
@@ -1227,12 +1190,7 @@ def test_document_length_one_call_matches_walk_uno(ctx, doc):
     """The one-call measure matches the portion walk, and this fixture does not take the walk."""
     from unittest.mock import patch
 
-    from plugin.doc.text_helpers import (
-        TrackedDeletions,
-        body_lead_widths,
-        get_document_length,
-        read_visible_body,
-    )
+    from plugin.doc.text_helpers import TrackedDeletions, body_lead_widths, get_document_length, read_visible_body
 
     text = _mixed_length_body(doc)
     visible = read_visible_body(doc)[0]
@@ -1274,14 +1232,7 @@ def test_document_length_table_start_deletion_falls_back_uno(ctx, doc):
     table, which refuses the one-call lead on its own. Live text inserted after recording
     stops is still range-readable.
     """
-    from plugin.doc.text_helpers import (
-        TrackedDeletions,
-        body_lead_widths,
-        get_document_length,
-        is_text_table,
-        iter_elements,
-        read_visible_body,
-    )
+    from plugin.doc.text_helpers import TrackedDeletions, body_lead_widths, get_document_length, is_text_table, iter_elements, read_visible_body
     from plugin.framework.uno_context import execute_dispatch
     from plugin.writer.html_export import document_to_content
 
@@ -1355,6 +1306,7 @@ def test_keep_view_selection_skips_cells_of_a_deleted_table_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_enumerable_range_keeps_whole_text_and_rebinds_ranges(ctx, doc):
     """enumerable_range keeps whole texts (body, header, cell) and clones ranges/hits/paragraphs."""
+
     def _element_kinds(source):
         kinds = []
         for el in iter_elements(enumerable_range(source).createEnumeration()):

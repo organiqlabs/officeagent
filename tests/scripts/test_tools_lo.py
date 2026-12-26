@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """LOBackend pins: fallback ctx on start, caller document at each queued call. No soffice."""
+
 from __future__ import annotations
 
 import os
@@ -35,18 +36,9 @@ def _boot(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, MagicMock]:
     mock_desktop = MagicMock(name="desktop")
     mock_ctx.getServiceManager.return_value.createInstanceWithContext.return_value = mock_desktop
     monkeypatch.setattr(tl.default_backend, "_bootstrap_headless", lambda: mock_ctx)
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.MainThread.on_python_main_thread",
-        lambda: True,
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.MainThread.on_python_main_thread", lambda: True)
 
-    def _stub_bootstrap_extension(
-        ctx: Any,
-        *,
-        extension_id: str,
-        register_prompt_hooks: Any = None,
-        finish: Any,
-    ) -> None:
+    def _stub_bootstrap_extension(ctx: Any, *, extension_id: str, register_prompt_hooks: Any = None, finish: Any) -> None:
         import plugin.app as app
         import plugin.bootstrap as bootstrap
 
@@ -248,9 +240,7 @@ def test_read_sheet_cells_anchors_at_a1_and_reads_formulas() -> None:
 
     sheet = MagicMock()
     sheet.createCursor.return_value = cursor
-    sheet.getCellRangeByPosition.side_effect = (
-        lambda c1, r1, c2, r2: rng if (c1, r1, c2, r2) == (0, 0, 2, 2) else None
-    )
+    sheet.getCellRangeByPosition.side_effect = lambda c1, r1, c2, r2: rng if (c1, r1, c2, r2) == (0, 0, 2, 2) else None
 
     doc = MagicMock()
     doc.getSheets.return_value.getByIndex.return_value = sheet

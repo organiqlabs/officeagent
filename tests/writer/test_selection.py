@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Selection: target='selection' must not silently append at the document end, and set_selection
 lets a headless client pick a passage. No LibreOffice required."""
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -17,6 +18,7 @@ from tests.writer.search_fakes import SampleFakeDoc
 
 
 # ---- C1: target='selection' raises instead of silently going to end ----------
+
 
 def _ctx_with_controller(controller):
     text = MagicMock()
@@ -74,7 +76,8 @@ def test_selection_skips_empty_ranges_on_multiple_selection():
     sel.getCount.return_value = 2
 
     def by_index(i):
-        if i == 0: return rng0
+        if i == 0:
+            return rng0
         return rng1
 
     sel.getByIndex.side_effect = by_index
@@ -99,6 +102,7 @@ def test_selection_target_disposed_raises_document_disposed():
 
 # ---- C2: set_selection -------------------------------------------------------
 
+
 def _selection_ctx():
     doc = MagicMock()
     controller = MagicMock()
@@ -111,8 +115,7 @@ def test_set_selection_no_match_errors():
     from plugin.writer.search_normalize import MatchMode
 
     ctx, doc, controller = _selection_ctx()
-    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), \
-         patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None):
+    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None):
         res = SetSelection().execute(ctx, search_text="nope")
     assert res["status"] == "error"
     assert "search_text not found in document" in res["message"]
@@ -127,8 +130,7 @@ def test_set_selection_shape_match_returns_shape_message():
 
     ctx, doc, controller = _selection_ctx()
     mock_shape = MagicMock(return_value="Box 1")
-    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), \
-         patch("plugin.writer.search_miss.drawing_shape_containing", mock_shape):
+    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), patch("plugin.writer.search_miss.drawing_shape_containing", mock_shape):
         res = SetSelection().execute(ctx, search_text="in_shape")
     mock_shape.assert_called_once_with(doc, "in_shape", use_regex=False, case_sensitive=False)
     assert res["status"] == "error"
@@ -144,13 +146,7 @@ def test_set_selection_occurrence_out_of_range():
     from plugin.writer.search_normalize import MatchMode
 
     ctx, doc, controller = _selection_ctx()
-    with patch(
-        "plugin.writer.search_find.find_occurrence_range",
-        side_effect=OccurrenceOutOfRange(
-            "occurrence 3 out of range (found 2 match(es), use 0..1).",
-            MatchMode(False, False),
-        ),
-    ):
+    with patch("plugin.writer.search_find.find_occurrence_range", side_effect=OccurrenceOutOfRange("occurrence 3 out of range (found 2 match(es), use 0..1).", MatchMode(False, False))):
         res = SetSelection().execute(ctx, search_text="hit", occurrence=3)
     assert res["status"] == "error"
     assert res["code"] == "OCCURRENCE_OUT_OF_RANGE"
@@ -268,7 +264,7 @@ def test_selection_target_spans_in_the_ranges_own_text():
     controller.getSelection.return_value = sel
     ctx, body_cursor = _ctx_with_controller(controller)
     result = resolve_target_cursor(ctx, "selection", None)
-    assert result is cell_cursor          # built via rng.getText(), not the body cursor
+    assert result is cell_cursor  # built via rng.getText(), not the body cursor
     body_cursor.gotoRange.assert_not_called()
     body_cursor.gotoEnd.assert_not_called()
 
@@ -305,8 +301,7 @@ def test_set_selection_markup_search_miss_shows_stripped_string():
     from plugin.writer.search_normalize import MatchMode
 
     ctx, doc, controller = _selection_ctx()
-    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))) as mock_find, \
-         patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None):
+    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))) as mock_find, patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None):
         res = SetSelection().execute(ctx, search_text="<b>missing_word</b>")
     assert res["status"] == "error"
     assert res["code"] == "OLD_CONTENT_NOT_FOUND"
@@ -326,14 +321,8 @@ def test_set_selection_miss_reports_closest_match():
     from plugin.writer.search_normalize import MatchMode
 
     ctx, doc, controller = _selection_ctx()
-    closest = {
-        "closest_match": "helpo...",
-        "diff_at": 3,
-        "message": "closest match differs at 3",
-    }
-    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), \
-         patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None), \
-         patch("plugin.writer.search_miss.search_closest_mismatch", return_value=closest):
+    closest = {"closest_match": "helpo...", "diff_at": 3, "message": "closest match differs at 3"}
+    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None), patch("plugin.writer.search_miss.search_closest_mismatch", return_value=closest):
         res = SetSelection().execute(ctx, search_text="hello")
     assert res["status"] == "error"
     assert res["code"] == "OLD_CONTENT_NOT_FOUND"
@@ -345,10 +334,12 @@ def test_set_selection_oversized_search_does_not_refuse():
     from plugin.writer.search_normalize import MatchMode
 
     ctx, doc, controller = _selection_ctx()
-    with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))), \
-         patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None), \
-         patch("plugin.writer.search_miss.search_closest_mismatch", return_value=None), \
-         patch("plugin.writer.search_miss.old_content_covers_most", return_value=True):
+    with (
+        patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))),
+        patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None),
+        patch("plugin.writer.search_miss.search_closest_mismatch", return_value=None),
+        patch("plugin.writer.search_miss.old_content_covers_most", return_value=True),
+    ):
         res = SetSelection().execute(ctx, search_text="long needle covering most of doc")
     assert res["status"] == "error"
     assert res["code"] == "OLD_CONTENT_NOT_FOUND"

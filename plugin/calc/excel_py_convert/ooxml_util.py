@@ -28,6 +28,7 @@ def xml_namespace_lock() -> threading.RLock:
     """Hold across parse and serialize to protect process-global ET.register_namespace."""
     return _XML_NS_LOCK
 
+
 # Standard prefixes and namespaces used by Excel and OpenXML packages.
 STANDARD_OOXML_NAMESPACES: dict[str, str] = {
     "": SSML_NS,
@@ -248,11 +249,7 @@ def workbook_sheets(zf: zipfile.ZipFile) -> list[SheetInfo]:
     return out
 
 
-def rewrite_zip(
-    src: str | Path,
-    dst: str | Path,
-    transform: Callable[[zipfile.ZipFile, zipfile.ZipFile], None],
-) -> None:
+def rewrite_zip(src: str | Path, dst: str | Path, transform: Callable[[zipfile.ZipFile, zipfile.ZipFile], None]) -> None:
     """Rewrite a ZIP file atomically from *src* to *dst*, cleaning up temporary files on exception."""
     src_path = Path(src)
     dst_path = Path(dst)

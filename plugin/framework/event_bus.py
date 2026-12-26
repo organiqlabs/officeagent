@@ -132,11 +132,7 @@ class EventBus:
                 # temporary method, and an inline subscribe (items.append)
                 # would die on the next GC. TypeError (builtin, slots,
                 # method-wrapper) keeps a strong ref so emit still runs.
-                entry = (
-                    weakref.WeakMethod(callback)
-                    if hasattr(callback, "__self__")
-                    else weakref.ref(callback)
-                )
+                entry = weakref.WeakMethod(callback) if hasattr(callback, "__self__") else weakref.ref(callback)
             except TypeError:
                 entry = callback
         else:
@@ -154,9 +150,7 @@ class EventBus:
             if not self._subscribers.get(event):
                 return
             kept, resolved = self._live_entries(event)
-            self._subscribers[event] = [
-                entry for entry, live in zip(kept, resolved) if live != callback
-            ]
+            self._subscribers[event] = [entry for entry, live in zip(kept, resolved) if live != callback]
 
     def has_subscribers(self, event: str) -> bool:
         """True when at least one live subscriber is registered for *event*."""

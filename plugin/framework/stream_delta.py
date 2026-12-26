@@ -84,10 +84,7 @@ def accumulate_delta(acc: dict[object, object], delta: dict[object, object]) -> 
                     # same `id` continues that call; anything else is a new entry. `id` is left out of
                     # the merge because strings concatenate and the call id must stay intact.
                     entry_id = cast("dict[str, Any]", delta_entry).get("id")
-                    match = next(
-                        (i for i, e in enumerate(entries) if entry_id and isinstance(e, dict) and e.get("id") == entry_id),
-                        None,
-                    )
+                    match = next((i for i, e in enumerate(entries) if entry_id and isinstance(e, dict) and e.get("id") == entry_id), None)
                     if match is None:
                         entries.append(delta_entry)
                     else:

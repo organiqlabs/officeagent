@@ -30,15 +30,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _RESULT_NOTE = "Set `result` to a return value (NumPy ndarray, Pandas DataFrame, list, dict, or scalar)."
-_CODE_PROP = {
-    "type": "string",
-    "description": f"Python / Numpy source. {_RESULT_NOTE}",
-}
-_DATA_RANGE_DESCRIPTION = (
-    "Optional A1 range(s) injected as CalcRange: one address → `data` is that range and `ranges == [data]`; "
-    "two or more → `data` is the same list as `ranges`. Pass one address string, a comma/semicolon-separated string "
-    "(e.g. 'A1:A10, C1:C10'), or an array of address strings."
-)
+_CODE_PROP = {"type": "string", "description": f"Python / Numpy source. {_RESULT_NOTE}"}
+_DATA_RANGE_DESCRIPTION = "Optional A1 range(s) injected as CalcRange: one address → `data` is that range and `ranges == [data]`; two or more → `data` is the same list as `ranges`. Pass one address string, a comma/semicolon-separated string (e.g. 'A1:A10, C1:C10'), or an array of address strings."
 _DATA_RANGE_SCHEMA = {
     "description": _DATA_RANGE_DESCRIPTION,
     # Single type: Gemini function calling rejects oneOf. Execute still
@@ -68,17 +61,10 @@ def _venv_schema_and_description(doc_type: str | None) -> tuple[str, dict[str, A
     elif doc_type is None:
         props["data_range"] = {**_DATA_RANGE_SCHEMA, "description": "(Calc only) " + _DATA_RANGE_DESCRIPTION}
         props["data"] = _data_value_schema("(Calc only) Optional 2D array of cell values as `data` (prefer data_range for bulk data).")
-        base_desc = (
-            f"Run Python code in the configured venv. {_RESULT_NOTE} {note}"
-            "In Calc, optional data_range injects `data` / `ranges` from one or more A1 addresses; "
-            "in Writer or Draw/Impress use document tools to read or change content (no spreadsheet `data` injection)."
-        )
+        base_desc = f"Run Python code in the configured venv. {_RESULT_NOTE} {note}In Calc, optional data_range injects `data` / `ranges` from one or more A1 addresses; in Writer or Draw/Impress use document tools to read or change content (no spreadsheet `data` injection)."
     else:
         where = "slide/page" if doc_type in ("draw", "impress") else "file"
-        base_desc = (
-            f"Run Python code in the configured venv. {_RESULT_NOTE} {note}"
-            f"Use document tools to read or change the {where}; this tool does not inject spreadsheet `data`."
-        )
+        base_desc = f"Run Python code in the configured venv. {_RESULT_NOTE} {note}Use document tools to read or change the {where}; this tool does not inject spreadsheet `data`."
 
     hint = format_matplotlib_plot_hint(doc_type=doc_type)
     desc = f"{base_desc} {hint}" if hint else base_desc
@@ -197,13 +183,7 @@ class RunVenvPythonScript(ToolCalcPythonBase):
         script_session_id = pin_script_document(ctx.doc)
 
         try:
-            res = run_code_in_user_venv(
-                code,
-                data=py_data,
-                python_tool_domain=ctx.python_tool_domain,
-                script_session_id=script_session_id,
-                cancel=ctx.send_cancellation,
-            )
+            res = run_code_in_user_venv(code, data=py_data, python_tool_domain=ctx.python_tool_domain, script_session_id=script_session_id, cancel=ctx.send_cancellation)
         finally:
             release_script_document(script_session_id)
 

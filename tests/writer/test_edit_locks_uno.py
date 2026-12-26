@@ -45,10 +45,7 @@ def test_raise_if_pending_changes_untracked_scope_uno(ctx: Any, doc: Any) -> Non
         b_cur.goRight(4, True)
         b_cur.setPropertyValue("CharWeight", BOLD)
 
-        seen_redlines = {
-            (str(rl.getPropertyValue("RedlineType")), redline_bounds(rl)[0].getImplementationName())
-            for rl in iter_elements(doc.getRedlines().createEnumeration())
-        }
+        seen_redlines = {(str(rl.getPropertyValue("RedlineType")), redline_bounds(rl)[0].getImplementationName()) for rl in iter_elements(doc.getRedlines().createEnumeration())}
         assert ("Insert", "SwXHeadFootText") in seen_redlines, seen_redlines
         assert ("Format", "SwXBodyText") in seen_redlines, seen_redlines
 
@@ -96,20 +93,10 @@ def test_raise_if_pending_changes_untracked_scope_uno(ctx: Any, doc: Any) -> Non
 @with_native_doc("writer", reuse=False)
 def test_recorded_replace_refuses_uncarried_inline_and_at_char_frames_uno(ctx: Any, doc: Any) -> None:
     """Recorded selection, HTML search, anchor, and full_document writes refuse uncarried inline/at-char frames."""
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST frames paragraph here."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST frames paragraph here."), ("Standard", "Tail paragraph.")])
     text = doc.getText()
     paras = body_paragraphs(text)
-    for offset, anchor_type, name, body in (
-        (4, AS_CHARACTER, "InlineBox", "Inline frame"),
-        (12, AT_CHARACTER, "CharBox", "Char frame"),
-    ):
+    for offset, anchor_type, name, body in ((4, AS_CHARACTER, "InlineBox", "Inline frame"), (12, AT_CHARACTER, "CharBox", "Char frame")):
         cur = text.createTextCursorByRange(paras[1].getStart())
         cur.goRight(offset, False)
         frame = doc.createInstance("com.sun.star.text.TextFrame")
@@ -128,58 +115,27 @@ def test_recorded_replace_refuses_uncarried_inline_and_at_char_frames_uno(ctx: A
         sel_cur = text.createTextCursorByRange(paras[1].getStart())
         sel_cur.gotoRange(paras[1].getEnd(), True)
         doc.getCurrentController().select(sel_cur)
-        sel_res = get_tools().execute(
-            "apply_content",
-            pinned_writer_tool_context(doc, ctx),
-            target="selection",
-            content="<p>Replaced</p>",
-        )
+        sel_res = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="selection", content="<p>Replaced</p>")
         assert sel_res.get("code") == "OBJECT_IN_REPLACE_RANGE", sel_res
 
         # 2. HTML search replace without carried frame wrappers refuses OBJECT_IN_REPLACE_RANGE.
-        search_res = get_tools().execute(
-            "apply_content",
-            pinned_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="HOST frames paragraph here.",
-            content="<p>Replaced</p>",
-        )
+        search_res = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="search", old_content="HOST frames paragraph here.", content="<p>Replaced</p>")
         assert search_res.get("code") == "OBJECT_IN_REPLACE_RANGE", search_res
 
         # 3. Anchor replace without carried frame wrappers refuses OBJECT_IN_ANCHOR_RANGE.
-        anchor_res = get_tools().execute(
-            "apply_content",
-            pinned_writer_tool_context(doc, ctx),
-            target="search",
-            start_anchor="Intro paragraph.",
-            end_anchor="Tail paragraph.",
-            content="<p>Replaced</p>",
-        )
+        anchor_res = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="search", start_anchor="Intro paragraph.", end_anchor="Tail paragraph.", content="<p>Replaced</p>")
         assert anchor_res.get("code") == "OBJECT_IN_ANCHOR_RANGE", anchor_res
 
         # 4. full_document without carried frame wrappers refuses OBJECT_IN_REPLACE_RANGE.
-        full_refused = get_tools().execute(
-            "apply_content",
-            pinned_writer_tool_context(doc, ctx),
-            target="full_document",
-            content="<p>Replaced</p>",
-        )
+        full_refused = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="full_document", content="<p>Replaced</p>")
         assert full_refused.get("code") == "OBJECT_IN_REPLACE_RANGE", full_refused
         assert sorted(doc.getTextFrames().getElementNames()) == ["CharBox", "InlineBox"]
 
         # 5. full_document WITH carried frame wrappers succeeds and keeps both frames on Accept All.
-        full_ok = get_tools().execute(
-            "apply_content",
-            pinned_writer_tool_context(doc, ctx),
-            target="full_document",
-            content=full_read["content"],
-        )
+        full_ok = get_tools().execute("apply_content", pinned_writer_tool_context(doc, ctx), target="full_document", content=full_read["content"])
         assert full_ok.get("status") == "ok", full_ok
         accept_all_changes(doc, ctx)
-        frame_texts = sorted(
-            doc.getTextFrames().getByName(n).getText().getString()
-            for n in doc.getTextFrames().getElementNames()
-        )
+        frame_texts = sorted(doc.getTextFrames().getByName(n).getText().getString() for n in doc.getTextFrames().getElementNames())
         assert frame_texts == ["Char frame", "Inline frame"], frame_texts
     finally:
         doc.setPropertyValue("RecordChanges", False)

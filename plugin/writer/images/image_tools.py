@@ -98,11 +98,7 @@ def _graphic_from_provider(ctx: Any, file_url: str) -> Any | None:
 def graphic_from_bytes(ctx: Any, data: bytes) -> Any:
     """Decode raw image bytes into an XGraphic via GraphicProvider."""
     smgr = ctx.ServiceManager
-    stream = smgr.createInstanceWithArgumentsAndContext(
-        "com.sun.star.io.SequenceInputStream",
-        (uno.ByteSequence(data),),
-        ctx,
-    )
+    stream = smgr.createInstanceWithArgumentsAndContext("com.sun.star.io.SequenceInputStream", (uno.ByteSequence(data),), ctx)
     gp = smgr.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
     graphic = gp.queryGraphic((PropertyValue(Name="InputStream", Value=stream),)) if gp is not None else None
     if graphic is None:
@@ -145,10 +141,7 @@ def _dispatch_insert_linked_graphic(ctx: Any, model: Any, file_url: str) -> Any 
     """
     try:
         before = visual_helpers.selected_graphic_object(model)
-        props = (
-            PropertyValue(Name="FileName", Value=file_url),
-            PropertyValue(Name="AsLink", Value=True),
-        )
+        props = (PropertyValue(Name="FileName", Value=file_url), PropertyValue(Name="AsLink", Value=True))
         execute_dispatch(ctx, model.getCurrentController(), ".uno:InsertGraphic", props)
         after = visual_helpers.selected_graphic_object(model)
         if after is not None and not _is_same_graphic(before, after):
@@ -181,71 +174,20 @@ def _create_embedded_graphic(model: Any, inside: str, file_url: str, ctx: Any | 
     raise RuntimeError("Could not assign GraphicURL or Graphic to embedded graphic")
 
 
-def _dispatch_insert_image(
-    ctx: Any,
-    model: Any,
-    img_path: str,
-    width_units: int,
-    height_units: int,
-    title: str = "",
-    description: str = "",
-    *,
-    text_cursor: Any = None,
-    add_frame: bool = False,
-    page_index: int | None = None,
-    x_mm: int | float | None = None,
-    y_mm: int | float | None = None,
-) -> Any:
+def _dispatch_insert_image(ctx: Any, model: Any, img_path: str, width_units: int, height_units: int, title: str = "", description: str = "", *, text_cursor: Any = None, add_frame: bool = False, page_index: int | None = None, x_mm: int | float | None = None, y_mm: int | float | None = None) -> Any:
     inside = visual_helpers.get_visual_doc_type(model)
     with WriterCompoundUndo(model, _("OfficeAgent: Insert image")):
         if visual_helpers.is_writer_like(inside):
             if add_frame:
-                _insert_frame(
-                    ctx, model, img_path, width_units, height_units, title, description,
-                    text_cursor=text_cursor,
-                )
+                _insert_frame(ctx, model, img_path, width_units, height_units, title, description, text_cursor=text_cursor)
                 return None
-            return _insert_writer_graphic(
-                ctx,
-                model,
-                img_path,
-                width_units,
-                height_units,
-                title,
-                description,
-                text_cursor=text_cursor,
-            )
+            return _insert_writer_graphic(ctx, model, img_path, width_units, height_units, title, description, text_cursor=text_cursor)
         if add_frame:
             log.debug("insert_image: add_frame is Writer/Web only; ignoring on %s", inside)
-        return _insert_image_to_drawpage(
-            ctx,
-            model,
-            inside,
-            img_path,
-            width_units,
-            height_units,
-            title,
-            description,
-            page_index=page_index,
-            x_mm=x_mm,
-            y_mm=y_mm,
-        )
+        return _insert_image_to_drawpage(ctx, model, inside, img_path, width_units, height_units, title, description, page_index=page_index, x_mm=x_mm, y_mm=y_mm)
 
 
-def insert_image(
-    ctx: Any,
-    model: Any,
-    img_path: str,
-    width_px: int,
-    height_px: int,
-    title: str = "",
-    description: str = "",
-    add_to_gallery: bool = True,
-    add_frame: bool = False,
-    *,
-    size_units: tuple[int, int] | None = None,
-    text_cursor: Any = None,
-) -> None:
+def insert_image(ctx: Any, model: Any, img_path: str, width_px: int, height_px: int, title: str = "", description: str = "", add_to_gallery: bool = True, add_frame: bool = False, *, size_units: tuple[int, int] | None = None, text_cursor: Any = None) -> None:
     """Inserts an image into the document.
 
     width_px, height_px: Source/generate pixels, not on-page millimetres.
@@ -260,42 +202,16 @@ def insert_image(
         width_units, height_units = visual_helpers.px_to_display_units(width_px, height_px)
 
     # Gallery is filesystem-only; keep it outside the document undo group.
-    _dispatch_insert_image(
-        ctx,
-        model,
-        img_path,
-        width_units,
-        height_units,
-        title,
-        description,
-        text_cursor=text_cursor,
-        add_frame=add_frame,
-    )
+    _dispatch_insert_image(ctx, model, img_path, width_units, height_units, title, description, text_cursor=text_cursor, add_frame=add_frame)
 
     if add_to_gallery:
         add_image_to_gallery(ctx, img_path)
 
 
-def insert_embedded_image(
-    doc: Any,
-    img_path: str,
-    *,
-    width_units: int,
-    height_units: int,
-    title: str = "",
-    description: str = "",
-    ctx: Any | None = None,
-) -> Any:
+def insert_embedded_image(doc: Any, img_path: str, *, width_units: int, height_units: int, title: str = "", description: str = "", ctx: Any | None = None) -> Any:
     """Create an AS_CHARACTER embedded graphic from a local file path."""
     graphic = _create_embedded_graphic(doc, "writer", _file_url_for_path(img_path), ctx=ctx)
-    _apply_graphic_properties(
-        graphic,
-        width=width_units,
-        height=height_units,
-        title=title,
-        description=description,
-        anchor_type=AS_CHARACTER,
-    )
+    _apply_graphic_properties(graphic, width=width_units, height=height_units, title=title, description=description, anchor_type=AS_CHARACTER)
     return graphic
 
 
@@ -307,34 +223,10 @@ def insert_image_at_locator(ctx: Any, model: Any, img_path: str, width_mm: int |
     Returns the inserted graphic object. Insert failures raise.
     """
     width_units, height_units = visual_helpers.mm_to_units(width_mm, height_mm)
-    return _dispatch_insert_image(
-        ctx,
-        model,
-        img_path,
-        width_units,
-        height_units,
-        title,
-        description,
-        text_cursor=text_cursor,
-        page_index=page_index,
-        x_mm=x_mm,
-        y_mm=y_mm,
-    )
+    return _dispatch_insert_image(ctx, model, img_path, width_units, height_units, title, description, text_cursor=text_cursor, page_index=page_index, x_mm=x_mm, y_mm=y_mm)
 
 
-def insert_image_into_header_footer(
-    model: Any,
-    img_path: str,
-    region: str,
-    *,
-    width_mm: int | float = 80,
-    height_mm: int | float = 80,
-    style_name: str = "Standard",
-    auto_height: bool = True,
-    title: str = "",
-    description: str = "",
-    ctx: Any | None = None,
-) -> dict[str, Any]:
+def insert_image_into_header_footer(model: Any, img_path: str, region: str, *, width_mm: int | float = 80, height_mm: int | float = 80, style_name: str = "Standard", auto_height: bool = True, title: str = "", description: str = "", ctx: Any | None = None) -> dict[str, Any]:
     """Insert an image into a Writer page header or footer.
 
     Anchors ``AS_CHARACTER`` so the image contributes to line height. A
@@ -352,14 +244,7 @@ def insert_image_into_header_footer(
     # page.py is not in the LibrePy bundle (scripts/librepy_bundle_paths.py)
     # but this module is; a top-level import would break LibrePy. Only the
     # header/footer insert needs it.
-    from plugin.writer.page import (
-        REGION_PROPS,
-        header_footer_layout,
-        mirrored_region_message,
-        resolve_page_style,
-        set_header_footer_auto_height,
-        write_lands_in_shared,
-    )
+    from plugin.writer.page import REGION_PROPS, header_footer_layout, mirrored_region_message, resolve_page_style, set_header_footer_auto_height, write_lands_in_shared
 
     if region not in REGION_PROPS:
         raise ValueError("region must be one of: %s" % ", ".join(REGION_PROPS))
@@ -387,25 +272,8 @@ def insert_image_into_header_footer(
         region_text = style.getPropertyValue(text_prop)
         cursor = region_text.createTextCursorByRange(region_text.getEnd())
         width_units, height_units = visual_helpers.mm_to_units(width_mm, height_mm)
-        graphic = _insert_embedded_at_writer_cursor(
-            model,
-            img_path,
-            width_units,
-            height_units,
-            title,
-            description,
-            text_cursor=cursor,
-            text_container=region_text,
-            ctx=ctx,
-        )
-        return {
-            "graphic": graphic,
-            "style_name": _page_style_name(style, style_name),
-            "region": region,
-            "auto_height": bool(auto_height),
-            "layout_changed": before != after,
-            "undo_cleared": undo_cleared,
-        }
+        graphic = _insert_embedded_at_writer_cursor(model, img_path, width_units, height_units, title, description, text_cursor=cursor, text_container=region_text, ctx=ctx)
+        return {"graphic": graphic, "style_name": _page_style_name(style, style_name), "region": region, "auto_height": bool(auto_height), "layout_changed": before != after, "undo_cleared": undo_cleared}
 
 
 def _page_style_name(style: Any, requested: str) -> str:
@@ -435,33 +303,13 @@ def cursor_for_writer_view(vc: Any) -> tuple[Any, Any]:
         return host, clone_text_range(vc)
 
 
-def _insert_embedded_at_writer_cursor(
-    model: Any,
-    img_path: str,
-    width: int,
-    height: int,
-    title: str,
-    description: str,
-    text_cursor: Any = None,
-    text_container: Any = None,
-    ctx: Any | None = None,
-) -> Any:
-    doc_text = (
-        text_container
-        if text_container is not None
-        else (text_cursor.getText() if text_cursor is not None else model.getText())
-    )
+def _insert_embedded_at_writer_cursor(model: Any, img_path: str, width: int, height: int, title: str, description: str, text_cursor: Any = None, text_container: Any = None, ctx: Any | None = None) -> Any:
+    doc_text = text_container if text_container is not None else (text_cursor.getText() if text_cursor is not None else model.getText())
     file_url = _file_url_for_path(img_path)
     image = _create_embedded_graphic(model, "writer", file_url, ctx=ctx)
     # Headers/footers need AS_CHARACTER so the image contributes to line height
     # and HeaderIsDynamicHeight can grow the region (AT_CHARACTER floats and spills).
-    _apply_graphic_properties(
-        image,
-        width=width,
-        height=height,
-        title=title,
-        description=description,
-    )
+    _apply_graphic_properties(image, width=width, height=height, title=title, description=description)
 
     if text_cursor is not None:
         insert_recorded_content(model, doc_text, text_cursor, image)
@@ -485,26 +333,11 @@ def _insert_embedded_at_writer_cursor(
 # Linked insert falls back to embedding at text_cursor when the view cursor cannot
 # be placed on the target range, so dispatch does not drop the image at the user's
 # active caret.
-def _insert_writer_graphic(
-    ctx: Any,
-    model: Any,
-    img_path: str,
-    width: int,
-    height: int,
-    title: str,
-    description: str,
-    *,
-    text_cursor: Any = None,
-    text_container: Any = None,
-) -> Any:
+def _insert_writer_graphic(ctx: Any, model: Any, img_path: str, width: int, height: int, title: str, description: str, *, text_cursor: Any = None, text_container: Any = None) -> Any:
     linking = _should_link_image_path(img_path)
     restore_view = None
     if linking and text_cursor is not None:
-        restore_view = best_effort(
-            model.CurrentController.ViewCursor.getStart,
-            "_insert_writer_graphic: could not read view cursor",
-            default=None,
-        )
+        restore_view = best_effort(model.CurrentController.ViewCursor.getStart, "_insert_writer_graphic: could not read view cursor", default=None)
 
         def _place() -> bool:
             model.CurrentController.ViewCursor.gotoRange(text_cursor.getStart(), False)
@@ -518,13 +351,7 @@ def _insert_writer_graphic(
             file_url = _file_url_for_path(img_path)
             graphic = _dispatch_insert_linked_graphic(ctx, model, file_url)
             if graphic is not None:
-                _apply_graphic_properties(
-                    graphic,
-                    width=width,
-                    height=height,
-                    title=title,
-                    description=description,
-                )
+                _apply_graphic_properties(graphic, width=width, height=height, title=title, description=description)
                 return graphic
             log.debug("_insert_writer_graphic: linked dispatch failed, embedding")
         finally:
@@ -533,23 +360,9 @@ def _insert_writer_graphic(
                 # gotoRange then ("no text selection", SwXTextViewCursor::gotoRange in
                 # sw/source/uibase/uno/unotxvw.cxx). XSelectionSupplier.select of a text range
                 # leaves frame mode first (SwXTextView::select calls EnterStdMode).
-                best_effort(
-                    lambda: model.CurrentController.select(restore_view),
-                    "_insert_writer_graphic: could not restore view cursor",
-                    default=False,
-                )
+                best_effort(lambda: model.CurrentController.select(restore_view), "_insert_writer_graphic: could not restore view cursor", default=False)
 
-    return _insert_embedded_at_writer_cursor(
-        model,
-        img_path,
-        width,
-        height,
-        title,
-        description,
-        text_cursor=text_cursor,
-        text_container=text_container,
-        ctx=ctx,
-    )
+    return _insert_embedded_at_writer_cursor(model, img_path, width, height, title, description, text_cursor=text_cursor, text_container=text_container, ctx=ctx)
 
 
 _FRAME_TITLE_HEIGHT_UNITS = 500
@@ -558,17 +371,7 @@ _FRAME_TITLE_HEIGHT_UNITS = 500
 # Frame height adds fixed title space, captions insert at frame_text.getEnd(), and
 # a failed image insert removes the empty frame because compound undo does not roll
 # back on exception.
-def _insert_frame(
-    ctx: Any,
-    model: Any,
-    img_path: str,
-    width: int,
-    height: int,
-    title: str,
-    description: str,
-    *,
-    text_cursor: Any = None,
-) -> None:
+def _insert_frame(ctx: Any, model: Any, img_path: str, width: int, height: int, title: str, description: str, *, text_cursor: Any = None) -> None:
     target = text_cursor if text_cursor is not None else model.CurrentController.ViewCursor
     recording = is_recording_changes(model)
     text_frame = model.createInstance("com.sun.star.text.TextFrame")
@@ -587,17 +390,7 @@ def _insert_frame(
         # The frame's own character carries the Insert redline; a redline inside the
         # frame would let Reject empty it.
         with record_changes(model, False):
-            _insert_writer_graphic(
-                ctx,
-                model,
-                img_path,
-                width,
-                height,
-                title,
-                description,
-                text_cursor=frame_cursor,
-                text_container=frame_text,
-            )
+            _insert_writer_graphic(ctx, model, img_path, width, height, title, description, text_cursor=frame_cursor, text_container=frame_text)
             if title:
                 end = frame_text.createTextCursorByRange(frame_text.getEnd())
                 frame_text.insertString(end, "\n" + title, False)
@@ -679,19 +472,7 @@ def name_listed_pictures(model: Any, images: list[Any]) -> None:
         model.setModified(False)
 
 
-def _insert_image_to_drawpage(
-    ctx: Any,
-    model: Any,
-    inside: str,
-    img_path: str,
-    width: int,
-    height: int,
-    title: str,
-    description: str,
-    page_index: int | None = None,
-    x_mm: int | float | None = None,
-    y_mm: int | float | None = None,
-) -> Any:
+def _insert_image_to_drawpage(ctx: Any, model: Any, inside: str, img_path: str, width: int, height: int, title: str, description: str, page_index: int | None = None, x_mm: int | float | None = None, y_mm: int | float | None = None) -> Any:
     draw_page = visual_helpers.draw_page_for_insert(model, inside, page_index)
     # Capture the Calc target cell before .uno:InsertGraphic runs, so even if a
     # linked insert selects the new graphic, it anchors to the cell that was selected.
@@ -730,25 +511,13 @@ def _insert_image_to_drawpage(
     else:
         pos = visual_helpers.position_on_draw_page(draw_page, width, height, x_mm, y_mm)
         if not visual_helpers.safe_try_method(image, "setPosition", pos):
-            log.debug(
-                "_insert_image_to_drawpage: setPosition failed on %s graphic",
-                "embedded" if is_embedded else "linked",
-            )
+            log.debug("_insert_image_to_drawpage: setPosition failed on %s graphic", "embedded" if is_embedded else "linked")
     return image
 
 
 # Replacement sets GraphicURL on the existing TextGraphicObject so name, anchor, and
 # frame stay put; linked graphic insert is not used for in-place replace.
-def replace_graphic_source(
-    ctx: Any,
-    model: Any,
-    graphic: Any,
-    img_path: str,
-    width_units: int | None = None,
-    height_units: int | None = None,
-    title: str | None = None,
-    description: str | None = None,
-) -> bool:
+def replace_graphic_source(ctx: Any, model: Any, graphic: Any, img_path: str, width_units: int | None = None, height_units: int | None = None, title: str | None = None, description: str | None = None) -> bool:
     """Replace an existing graphic's image source in place.
 
     Image linking is insert-only; replacement always embeds the new image onto
@@ -761,14 +530,7 @@ def replace_graphic_source(
         if not _assign_graphic_source(graphic, file_url, ctx=ctx):
             return False
 
-        _apply_graphic_properties(
-            graphic,
-            width=width_units,
-            height=height_units,
-            title=title or "",
-            description=description or "",
-            anchor_type=None,
-        )
+        _apply_graphic_properties(graphic, width=width_units, height=height_units, title=title or "", description=description or "", anchor_type=None)
 
         # Clear stale crop: old crop belongs to the old picture.
         if visual_helpers.has_uno_property(graphic, "GraphicCrop"):

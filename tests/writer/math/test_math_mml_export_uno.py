@@ -10,17 +10,8 @@ from typing import Any
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
-from plugin.writer.math.math_mml_convert import (
-    MATH_CLSID,
-    convert_latex_to_starmath,
-    insert_writer_math_formula,
-)
-from plugin.writer.math.math_mml_export import (
-    convert_starmath_to_latex,
-    iter_writer_math_objects,
-    portion_math_embed,
-    read_starmath,
-)
+from plugin.writer.math.math_mml_convert import MATH_CLSID, convert_latex_to_starmath, insert_writer_math_formula
+from plugin.writer.math.math_mml_export import convert_starmath_to_latex, iter_writer_math_objects, portion_math_embed, read_starmath
 
 
 @native_test

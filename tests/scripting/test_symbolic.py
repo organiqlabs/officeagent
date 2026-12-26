@@ -16,32 +16,20 @@ pytest.importorskip("sympy")
 
 
 def test_run_symbolic_simplify():
-    result = run_symbolic(
-        {"helper": "symbolic_simplify", "params": {"expression": "(x + 1)**2 - x**2 - 2*x"}},
-        None,
-        {},
-    )
+    result = run_symbolic({"helper": "symbolic_simplify", "params": {"expression": "(x + 1)**2 - x**2 - 2*x"}}, None, {})
     assert result["status"] == "ok"
     assert result["helper"] == "symbolic_simplify"
     assert result["text"] == "1"
 
 
 def test_run_symbolic_solve_equation():
-    result = run_symbolic(
-        {"helper": "solve_equation", "params": {"equation": "x**2 - 4", "variable": "x"}},
-        None,
-        {},
-    )
+    result = run_symbolic({"helper": "solve_equation", "params": {"equation": "x**2 - 4", "variable": "x"}}, None, {})
     assert result["status"] == "ok"
     assert len(result.get("solutions", [])) == 2
 
 
 def test_run_symbolic_integrate():
-    result = run_symbolic(
-        {"helper": "integrate", "params": {"expression": "x", "variable": "x"}},
-        None,
-        {},
-    )
+    result = run_symbolic({"helper": "integrate", "params": {"expression": "x", "variable": "x"}}, None, {})
     assert result["status"] == "ok"
     assert "x" in result["latex"].lower()
 
@@ -85,23 +73,13 @@ def test_insert_symbolic_result_into_calc() -> None:
     ctx = MagicMock()
     result = {"status": "ok", "tables": [{"columns": ["Expr"], "rows": [["x**2"]]}]}
 
-    with (
-        patch("plugin.scripting.symbolic.is_writer", return_value=False),
-        patch("plugin.scripting.symbolic.is_calc", return_value=True),
-        patch("plugin.calc.tabular_egress.insert_tabular_result_into_calc", return_value=1) as mock_insert,
-    ):
+    with patch("plugin.scripting.symbolic.is_writer", return_value=False), patch("plugin.scripting.symbolic.is_calc", return_value=True), patch("plugin.calc.tabular_egress.insert_tabular_result_into_calc", return_value=1) as mock_insert:
         res = insert_symbolic_result_into_doc(ctx, doc, result)
         assert res == 1
         mock_insert.assert_called_once_with(doc, format_symbolic_for_calc(result))
 
 
-@pytest.mark.parametrize(
-    "expression, value, expected",
-    [
-        pytest.param("atan(x)", "1/(x**2 + 1)", "\\frac{1}{x^{2} + 1}", id="test_differentiate_atan"),
-        pytest.param("ln(x)", "1/x", "\\frac{1}{x}", id="test_differentiate_ln"),
-    ],
-)
+@pytest.mark.parametrize("expression, value, expected", [pytest.param("atan(x)", "1/(x**2 + 1)", "\\frac{1}{x^{2} + 1}", id="test_differentiate_atan"), pytest.param("ln(x)", "1/x", "\\frac{1}{x}", id="test_differentiate_ln")])
 def test_differentiate_atan(expression, value, expected):
     from plugin.scripting.venv.symbolic import differentiate
 
@@ -110,13 +88,8 @@ def test_differentiate_atan(expression, value, expected):
     assert res["text"] == value
     assert res["latex"] == expected
 
-@pytest.mark.parametrize(
-    "expression, expected, value, expected_2",
-    [
-        pytest.param("x^2", "ok", "text", "2*x", id="test_differentiate_xor_power"),
-        pytest.param("custom_fn(x)", "error", "code", "PARSE_ERROR", id="test_undefined_function_is_parse_error"),
-    ],
-)
+
+@pytest.mark.parametrize("expression, expected, value, expected_2", [pytest.param("x^2", "ok", "text", "2*x", id="test_differentiate_xor_power"), pytest.param("custom_fn(x)", "error", "code", "PARSE_ERROR", id="test_undefined_function_is_parse_error")])
 def test_differentiate_xor_power(expression, expected, value, expected_2):
     from plugin.scripting.venv.symbolic import differentiate
 
@@ -194,6 +167,7 @@ def test_variable_returned_stripped():
     res_sol = solve_equation(equation="x = 1", variable=" x ")
     assert res_sol["variable"] == "x"
 
+
 def test_is_symbolic_result():
     from plugin.scripting.domain_registry import get_domain_wiring
 
@@ -222,14 +196,7 @@ def test_differentiate_euler_e():
 def test_attribute_access_is_parse_error_without_eval():
     from plugin.scripting.venv.symbolic import differentiate, symbolic_simplify
 
-    payloads = (
-        ("(1).__class__", "x"),
-        ("(1).__class__.__bases__[0].__subclasses__()", "x"),
-        ("x.real", "x"),
-        ("atan2.fdiff", "x"),
-        ("x1.func", "x1"),
-        ("1.0.func", "x"),
-    )
+    payloads = (("(1).__class__", "x"), ("(1).__class__.__bases__[0].__subclasses__()", "x"), ("x.real", "x"), ("atan2.fdiff", "x"), ("x1.func", "x1"), ("1.0.func", "x"))
     for payload, variable in payloads:
         with patch("sympy.parsing.sympy_parser.eval_expr") as eval_expr:
             res = differentiate(expression=payload, variable=variable)
@@ -244,13 +211,7 @@ def test_attribute_access_is_parse_error_without_eval():
     assert "x" in implicit["text"]
 
 
-@pytest.mark.parametrize(
-    "expression, variable",
-    [
-        ("1.0._\uff3fclass_\uff3f", "x"),
-        ("x1._\uff3fclass_\uff3f", "x1"),
-    ],
-)
+@pytest.mark.parametrize("expression, variable", [("1.0._\uff3fclass_\uff3f", "x"), ("x1._\uff3fclass_\uff3f", "x1")])
 def test_nfkc_dunder_is_rejected_before_eval(expression, variable):
     from plugin.scripting.venv.symbolic import differentiate
 
@@ -262,10 +223,7 @@ def test_nfkc_dunder_is_rejected_before_eval(expression, variable):
     eval_expr.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "expression",
-    ["x; 1", "x\n1", "x = 3", "(lambda x: x)(x)", "(x := 1)"],
-)
+@pytest.mark.parametrize("expression", ["x; 1", "x\n1", "x = 3", "(lambda x: x)(x)", "(x := 1)"])
 def test_statements_and_non_expression_syntax_are_parse_error(expression):
     from plugin.scripting.venv.symbolic import differentiate
 
@@ -276,19 +234,7 @@ def test_statements_and_non_expression_syntax_are_parse_error(expression):
     eval_expr.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "expression",
-    [
-        "Piecewise((x, x > 0), (0, True))",
-        "Max(*[1, 2])",
-        "Min(x, 2)",
-        "x & y",
-        "n!",
-        "2x",
-        "atan2(y, x)",
-        "(x +\n 1)",
-    ],
-)
+@pytest.mark.parametrize("expression", ["Piecewise((x, x > 0), (0, True))", "Max(*[1, 2])", "Min(x, 2)", "x & y", "n!", "2x", "atan2(y, x)", "(x +\n 1)"])
 def test_valid_math_still_parses(expression):
     from plugin.scripting.venv.symbolic import symbolic_simplify
 
@@ -303,11 +249,7 @@ def test_numeric_zero_is_not_empty():
     assert direct["status"] == "ok"
     assert direct["text"] == "0"
 
-    via_run = run_symbolic(
-        {"helper": "symbolic_simplify", "params": {"expression": 0}},
-        None,
-        {},
-    )
+    via_run = run_symbolic({"helper": "symbolic_simplify", "params": {"expression": 0}}, None, {})
     assert via_run["status"] == "ok"
     assert via_run["text"] == "0"
 
@@ -442,10 +384,7 @@ def test_no_solution_calc_and_writer_egress():
     from unittest.mock import MagicMock
 
     from plugin.framework.errors import ToolExecutionError
-    from plugin.scripting.symbolic import (
-        format_symbolic_for_calc,
-        insert_symbolic_result_into_writer,
-    )
+    from plugin.scripting.symbolic import format_symbolic_for_calc, insert_symbolic_result_into_writer
     from plugin.scripting.venv.symbolic import solve_equation
 
     result = solve_equation(equation="exp(x)", variable="x")
@@ -459,11 +398,7 @@ def test_no_solution_calc_and_writer_egress():
 
 
 def test_latex_to_math_object_accepts_expression_alias():
-    res = run_symbolic(
-        {"helper": "latex_to_math_object", "params": {"expression": "sin(x)"}},
-        None,
-        {},
-    )
+    res = run_symbolic({"helper": "latex_to_math_object", "params": {"expression": "sin(x)"}}, None, {})
     assert res["status"] == "ok"
     assert "sin" in res["latex"].lower()
 
@@ -473,11 +408,7 @@ def test_name_error_with_other_wording_still_names_the_call(monkeypatch):
         raise NameError("name 'Function' is not defined (wording changed)")
 
     monkeypatch.setattr("sympy.parsing.sympy_parser.parse_expr", boom)
-    res = run_symbolic(
-        {"helper": "symbolic_simplify", "params": {"expression": "custom_fn(x)"}},
-        None,
-        {},
-    )
+    res = run_symbolic({"helper": "symbolic_simplify", "params": {"expression": "custom_fn(x)"}}, None, {})
     assert res["status"] == "error"
     assert res["code"] == "PARSE_ERROR"
     assert res["message"] == "Undefined function in expression: custom_fn"
@@ -486,11 +417,7 @@ def test_name_error_with_other_wording_still_names_the_call(monkeypatch):
 def test_latex_to_math_object_caps_length():
     from plugin.scripting.venv.symbolic import latex_to_math_object
 
-    res = run_symbolic(
-        {"helper": "latex_to_math_object", "params": {"latex": "x^{" + "a" * 10001}},
-        None,
-        {},
-    )
+    res = run_symbolic({"helper": "latex_to_math_object", "params": {"latex": "x^{" + "a" * 10001}}, None, {})
     assert res["status"] == "error"
     assert res["code"] == "PARSE_ERROR"
     assert "longer than" in res["message"]

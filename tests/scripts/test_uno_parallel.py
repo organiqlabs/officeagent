@@ -29,9 +29,7 @@ def _write_fake_runner(root: Path, body: str) -> None:
     (pkg / "testing_runner.py").write_text(textwrap.dedent(body), encoding="utf-8")
 
 
-def test_run_lo_uno_files_uses_single_process_at_threshold_and_cleans_up(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_lo_uno_files_uses_single_process_at_threshold_and_cleans_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record = tmp_path / "runs.jsonl"
     unrelated_dir = tmp_path / "keep-other-profile"
     unrelated_dir.mkdir()
@@ -70,9 +68,7 @@ def test_run_lo_uno_files_uses_single_process_at_threshold_and_cleans_up(
     assert unrelated_dir.is_dir()
 
 
-def test_run_lo_uno_files_runs_three_parallel_workers_above_threshold(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_run_lo_uno_files_runs_three_parallel_workers_above_threshold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     sync_dir = tmp_path / "sync"
     sync_dir.mkdir()
     unrelated_dir = tmp_path / "keep-other-profile"
@@ -130,9 +126,7 @@ def test_run_lo_uno_files_runs_three_parallel_workers_above_threshold(
     assert "all 3 worker(s) passed" in out
 
 
-def test_run_lo_uno_files_aggregates_failure_keeps_logs_and_cleans_only_own_office(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_run_lo_uno_files_aggregates_failure_keeps_logs_and_cleans_only_own_office(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     _write_fake_runner(
         tmp_path,
         """\
@@ -179,9 +173,7 @@ def test_run_lo_uno_files_aggregates_failure_keeps_logs_and_cleans_only_own_offi
         shutil.rmtree(log_path.parent, ignore_errors=True)
 
 
-def test_main_all_launches_runner_shards_without_file_list(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_main_all_launches_runner_shards_without_file_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sync_dir = tmp_path / "sync"
     sync_dir.mkdir()
     _write_fake_runner(
@@ -203,9 +195,7 @@ def test_main_all_launches_runner_shards_without_file_list(
     assert seen_args == [["--shard", str(idx)] for idx in range(1, UNO_SHARD_COUNT + 1)]
 
 
-def test_run_workers_dumps_surviving_logs_and_stops_children_on_interrupt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_run_workers_dumps_surviving_logs_and_stops_children_on_interrupt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cleaned: list[int] = []
     ready_dir = tmp_path / "ready"
     ready_dir.mkdir()
@@ -221,17 +211,7 @@ def test_run_workers_dumps_surviving_logs_and_stops_children_on_interrupt(
         """
     )
 
-    specs = [
-        up.WorkerSpec(
-            index=idx,
-            files=[f"tests/test_{idx}_uno.py"],
-            cmd=[sys.executable, "-u", "-c", worker_script, str(idx)],
-            env=os.environ.copy(),
-            cwd=tmp_path,
-            cleanup=lambda i=idx: cleaned.append(i),
-        )
-        for idx in (1, 2)
-    ]
+    specs = [up.WorkerSpec(index=idx, files=[f"tests/test_{idx}_uno.py"], cmd=[sys.executable, "-u", "-c", worker_script, str(idx)], env=os.environ.copy(), cwd=tmp_path, cleanup=lambda i=idx: cleaned.append(i)) for idx in (1, 2)]
 
     orig_wait = up.subprocess.Popen.wait
 
@@ -267,9 +247,7 @@ def test_run_workers_dumps_surviving_logs_and_stops_children_on_interrupt(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX PID liveness check")
-def test_reap_stale_worker_dirs_removes_dead_pid_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_reap_stale_worker_dirs_removes_dead_pid_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     stale = tmp_path / "writeragent-uno-worker-99999999-1-abc"
     live = tmp_path / f"writeragent-uno-worker-{os.getpid()}-1-def"
     unrelated = tmp_path / "other-profile-dir"
@@ -288,9 +266,7 @@ def test_reap_stale_worker_dirs_removes_dead_pid_only(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks require privilege on Windows")
-def test_reap_stale_worker_dirs_skips_symlinks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_reap_stale_worker_dirs_skips_symlinks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     target = tmp_path / "target"
     target.mkdir()
     link = tmp_path / "writeragent-uno-worker-99999999-1-x"

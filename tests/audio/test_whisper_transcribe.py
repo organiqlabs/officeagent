@@ -45,14 +45,7 @@ def test_transcribe_wav_skips_empty_or_missing_text(monkeypatch: Any) -> None:
             pass
 
         def transcribe(self, wav_path: str, **kwargs: Any) -> tuple[Any, None]:
-            segments = iter(
-                [
-                    SimpleNamespace(text="first"),
-                    SimpleNamespace(text=""),
-                    SimpleNamespace(),
-                    SimpleNamespace(text=" last "),
-                ]
-            )
+            segments = iter([SimpleNamespace(text="first"), SimpleNamespace(text=""), SimpleNamespace(), SimpleNamespace(text=" last ")])
             return segments, None
 
     fake_module = ModuleType("faster_whisper")

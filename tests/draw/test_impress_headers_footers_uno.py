@@ -32,15 +32,7 @@ def test_headers_footers(ctx, doc):
     assert "properties" in result
 
     # 2. Set headers/footers
-    set_result_str = exec_tool_json(doc, ctx, "slide_set_header_footer", {
-        "page": 0,
-        "footer": "This is a test footer",
-        "footer_visible": True,
-        "page_number_visible": True,
-        "date_time": "2024-01-01",
-        "date_time_visible": True,
-        "date_time_fixed": True
-    })
+    set_result_str = exec_tool_json(doc, ctx, "slide_set_header_footer", {"page": 0, "footer": "This is a test footer", "footer_visible": True, "page_number_visible": True, "date_time": "2024-01-01", "date_time_visible": True, "date_time_fixed": True})
     set_result = json.loads(set_result_str)
 
     assert set_result.get("status") == "ok"
@@ -59,11 +51,7 @@ def test_headers_footers(ctx, doc):
     assert props.get("IsDateTimeFixed") is True
 
     # 4. Test master page
-    set_result_str = exec_tool_json(doc, ctx, "slide_set_header_footer", {
-        "page": 0,
-        "is_master_page": True,
-        "footer": "Master Footer"
-    })
+    set_result_str = exec_tool_json(doc, ctx, "slide_set_header_footer", {"page": 0, "is_master_page": True, "footer": "Master Footer"})
     set_result = json.loads(set_result_str)
     assert set_result.get("status") == "ok"
 

@@ -8,6 +8,7 @@ import json
 
 from plugin.testing_runner import native_test
 from tests.draw.draw_tool_helpers import settled_shapes
+
 try:
     from plugin.tests.testing_utils import TestingFactory, with_native_doc  # ty: ignore[unresolved-import]
 except ImportError:
@@ -71,9 +72,7 @@ def test_apply_design_current_doc_metropolis(ctx, doc):
     if title0.get("status") != "ok":
         title0 = _exec(doc, ctx, "placeholder_set_text", {"page": 0, "index": 0, "text": "Keep Title 0"})
     assert title0.get("status") == "ok", title0
-    title1 = _exec(
-        doc, ctx, "placeholder_set_text", {"page": 1, "role": "title", "text": "Keep Title 1"}
-    )
+    title1 = _exec(doc, ctx, "placeholder_set_text", {"page": 1, "role": "title", "text": "Keep Title 1"})
     body1 = _exec(doc, ctx, "placeholder_set_text", {"page": 1, "role": "body", "text": "Keep Body 1"})
     assert title1.get("status") == "ok", title1
     assert body1.get("status") == "ok", body1
@@ -92,10 +91,7 @@ def test_apply_design_current_doc_metropolis(ctx, doc):
     assert isinstance(out.get("clone_warnings"), list), out
     assert isinstance(out.get("clone_warning_count"), int), out
     pages = doc.getDrawPages()
-    assert pages.getCount() == before_count, "slide count changed: %s out=%s" % (
-        pages.getCount(),
-        out,
-    )
+    assert pages.getCount() == before_count, "slide count changed: %s out=%s" % (pages.getCount(), out)
     title_w = None
     has_graphic = False
     for i in range(pages.getCount()):
@@ -120,10 +116,7 @@ def test_apply_design_current_doc_metropolis(ctx, doc):
     assert has_graphic, "cloned master missing GraphicObjectShape chrome: %s" % out
     if "metropolis" in str(design.get("id") or "").lower() and title_w is not None:
         # Probe: factory Default title is 25200; Metropolis chrome is 14800.
-        assert title_w == 14800, "Metropolis title width %s (not cloned geom) out=%s" % (
-            title_w,
-            out,
-        )
+        assert title_w == 14800, "Metropolis title width %s (not cloned geom) out=%s" % (title_w, out)
 
     kept0 = _exec(doc, ctx, "placeholder_get_text", {"page": 0, "role": "title"})
     if kept0.get("status") != "ok":
@@ -147,11 +140,7 @@ def test_apply_design_current_doc_metropolis(ctx, doc):
 @native_test
 @with_native_doc("impress")
 def test_design_source_is_a_separate_scratch_document_uno(ctx, doc):
-    from plugin.draw.designs import (
-        _blank_master_signal,
-        _master_entries,
-        open_design_source_hidden,
-    )
+    from plugin.draw.designs import _blank_master_signal, _master_entries, open_design_source_hidden
     from plugin.framework.scratch_writer import close_scratch_document, is_scratch_document
     from plugin.framework.uno_context import get_runtime_uid
 
@@ -174,10 +163,7 @@ def test_design_source_is_a_separate_scratch_document_uno(ctx, doc):
         assert _blank_master_signal(masters) is False, masters
         open_master = doc.getMasterPages().getByIndex(0)
         open_name = open_master.Name if hasattr(open_master, "Name") else ""
-        assert open_name == factory_name, "open deck master changed: %s vs %s" % (
-            open_name,
-            factory_name,
-        )
+        assert open_name == factory_name, "open deck master changed: %s vs %s" % (open_name, factory_name)
     finally:
         if src2 is not None:
             close_scratch_document(src2)
@@ -228,11 +214,7 @@ def test_apply_design_clones_shipped_template_chrome(ctx, doc):
         # Reapply Sunset: verify cleanup of previous same-named master
         out_reapply = _exec(doc, ctx, "design_apply", {"design": "sunset"})
         assert out_reapply.get("status") == "ok", out_reapply
-        sunset_masters = [
-            doc.getMasterPages().getByIndex(k)
-            for k in range(doc.getMasterPages().getCount())
-            if str(getattr(doc.getMasterPages().getByIndex(k), "Name", "") or "").lower() == "sunset"
-        ]
+        sunset_masters = [doc.getMasterPages().getByIndex(k) for k in range(doc.getMasterPages().getCount()) if str(getattr(doc.getMasterPages().getByIndex(k), "Name", "") or "").lower() == "sunset"]
         assert len(sunset_masters) == 1
 
     # Beehive

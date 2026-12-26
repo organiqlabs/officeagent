@@ -4,13 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from plugin.framework.tool import prepare_tool_call
 from plugin.tests.testing_utils import DisposedException, TestingFactory
-from plugin.writer.specialized.fields import (
-    DocumentPropertiesGet,
-    DocumentPropertiesSet,
-    FieldsDelete,
-    FieldsInsert,
-    FieldsList,
-)
+from plugin.writer.specialized.fields import DocumentPropertiesGet, DocumentPropertiesSet, FieldsDelete, FieldsInsert, FieldsList
 from tests.doc.udprops_fakes import DocWithUserDefinedProperties, UserDefinedProperties
 
 
@@ -118,6 +112,7 @@ def test_fields_insert_page_number_custom_properties_preserved(mock_ctx):
     doc.createInstance.return_value = mock_field
 
     import uno
+
     custom_subtype = uno.Enum("com.sun.star.text.PageNumberType", "NEXT")
 
     props = {"NumberingType": 2, "SubType": custom_subtype}
@@ -580,11 +575,7 @@ def test_document_properties_set_no_changes_and_conflicts():
     empty = DocumentPropertiesSet().execute(ctx)
     assert empty["code"] == "NO_CHANGES"
 
-    conflict = DocumentPropertiesSet().execute(
-        ctx,
-        user_defined={"Same": "a"},
-        remove_user_defined=["Same"],
-    )
+    conflict = DocumentPropertiesSet().execute(ctx, user_defined={"Same": "a"}, remove_user_defined=["Same"])
     assert conflict["code"] == "INVALID_PARAM"
 
     bad_title = prepare_tool_call(DocumentPropertiesSet(), ctx, "document_set_properties", {"title": True})
@@ -611,18 +602,8 @@ def test_document_properties_set_partial_updated_on_ud_failure():
     bag = _DocProps()
     doc.getDocumentProperties = lambda: bag
     ctx = MagicMock(doc=doc)
-    with (
-        patch("plugin.framework.queue_executor.main.run", side_effect=lambda fn: fn()),
-        patch(
-            "plugin.writer.specialized.fields.set_document_property",
-            side_effect=lambda _doc, key, _val: key != "bad",
-        ),
-    ):
-        res = DocumentPropertiesSet().execute(
-            ctx,
-            title="Saved title",
-            user_defined={"good": "v", "bad": "x"},
-        )
+    with patch("plugin.framework.queue_executor.main.run", side_effect=lambda fn: fn()), patch("plugin.writer.specialized.fields.set_document_property", side_effect=lambda _doc, key, _val: key != "bad"):
+        res = DocumentPropertiesSet().execute(ctx, title="Saved title", user_defined={"good": "v", "bad": "x"})
     assert res["status"] == "error"
     assert res["code"] == "SET_PROPERTY_FAILED"
     assert bag.Title == "Saved title"

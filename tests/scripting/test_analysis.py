@@ -19,38 +19,13 @@ from plugin.scripting.analysis import grid_to_dataframe
 from plugin.scripting.calc_functions_common import ANALYSIS_MAX_TABLE_ROWS as MAX_TABLE_ROWS
 
 
-SALES_GRID = [
-    ["Region", "Sales", "Units"],
-    ["North", "$1,200.50", 10],
-    ["South", "800", 8],
-    ["North", "$1,500.00", 12],
-    ["East", "", 5],
-]
+SALES_GRID = [["Region", "Sales", "Units"], ["North", "$1,200.50", 10], ["South", "800", 8], ["North", "$1,500.00", 12], ["East", "", 5]]
 
-DATE_GRID = [
-    ["Date", "Revenue"],
-    ["2023-01-15", 100],
-    ["2023-06-15", 150],
-    ["2024-01-15", 200],
-    ["2024-06-15", 250],
-]
+DATE_GRID = [["Date", "Revenue"], ["2023-01-15", 100], ["2023-06-15", 150], ["2024-01-15", 200], ["2024-06-15", 250]]
 
-PIVOT_GRID = [
-    ["Region", "Quarter", "Sales"],
-    ["North", "Q1", 100],
-    ["North", "Q2", 120],
-    ["South", "Q1", 80],
-    ["South", "Q2", 90],
-]
+PIVOT_GRID = [["Region", "Quarter", "Sales"], ["North", "Q1", 100], ["North", "Q2", 120], ["South", "Q1", 80], ["South", "Q2", 90]]
 
-MONTE_CARLO_GRID = [
-    ["Return"],
-    [0.05],
-    [-0.02],
-    [0.03],
-    [0.01],
-    [-0.04],
-]
+MONTE_CARLO_GRID = [["Return"], [0.05], [-0.02], [0.03], [0.01], [-0.04]]
 
 REGRESSION_GRID = [["x", "y"], [1, 2], [2, 4], [3, 6], [4, 8]]
 
@@ -100,6 +75,7 @@ def test_coerce_dedupes_header_names():
 def _has_working_data_profiling() -> bool:
     try:
         from data_profiling import ProfileReport  # noqa: F401
+
         return True
     except Exception:
         return False
@@ -243,10 +219,7 @@ def test_kpi_summary_string_metric_and_agg():
     assert res1["status"] == "ok"
     assert res1["metrics"]["metrics"] == ["Sales"]
 
-    res2 = analysis.run_analysis(
-        {"helper": "kpi_summary", "params": {"metrics": "Sales", "agg": "mean"}},
-        SALES_GRID,
-    )
+    res2 = analysis.run_analysis({"helper": "kpi_summary", "params": {"metrics": "Sales", "agg": "mean"}}, SALES_GRID)
     assert res2["status"] == "ok"
     assert res2["metrics"]["aggregations"] == ["mean"]
     table_cols = res2["tables"][0]["columns"]
@@ -270,14 +243,7 @@ def test_detect_outliers_iqr():
 
 
 def test_detect_outliers_iqr_per_column_counts():
-    grid = [
-        ["a", "b"],
-        [1, 1],
-        [2, 2],
-        [3, 3],
-        [4, 4],
-        [100, 4],
-    ]
+    grid = [["a", "b"], [1, 1], [2, 2], [3, 3], [4, 4], [100, 4]]
     result = analysis.detect_outliers(grid, method="iqr")
     assert result["status"] == "ok"
     per_column = result["metrics"]["per_column"]
@@ -302,10 +268,7 @@ def test_detect_outliers_rejects_unknown_method():
     assert res2["status"] == "ok"
     assert res2["metrics"]["method"] == "iqr"
 
-    res3 = analysis.run_analysis(
-        {"helper": "detect_outliers", "params": {"method": "bogus", "columns": ["Note"]}},
-        [["Note", "Sales"], ["a", 10], ["b", 20]],
-    )
+    res3 = analysis.run_analysis({"helper": "detect_outliers", "params": {"method": "bogus", "columns": ["Note"]}}, [["Note", "Sales"], ["a", 10], ["b", 20]])
     assert res3["status"] == "error"
     assert res3["code"] == "INVALID_PARAM"
 
@@ -328,10 +291,7 @@ def test_detect_outliers_rejects_non_numeric_column():
     assert res2["status"] == "error"
     assert res2["code"] == "UNKNOWN_COLUMN"
 
-    res3 = analysis.run_analysis(
-        {"helper": "detect_outliers", "params": {"columns": ["Note"]}},
-        grid,
-    )
+    res3 = analysis.run_analysis({"helper": "detect_outliers", "params": {"columns": ["Note"]}}, grid)
     assert res3["status"] == "error"
     assert res3["code"] == "NON_NUMERIC_COLUMN"
 
@@ -368,6 +328,7 @@ def test_format_currency_and_percent():
 
     # 1x1 CalcRange -> scalar string
     from plugin.scripting.calc_range import CalcRange
+
     assert analysis.format_currency(CalcRange([[1234.5]])) == "$1,234.50"
     assert analysis.format_percent(CalcRange([[0.125]])) == "12.5%"
 
@@ -391,10 +352,7 @@ def test_pivot_aggregate():
 def test_pivot_aggregate_missing_column_propagates():
     with pytest.raises(KeyError):
         analysis.pivot_aggregate(SALES_GRID, index="Missing", values="Sales")
-    res = analysis.run_analysis(
-        {"helper": "pivot_aggregate", "params": {"index": "Missing", "values": "Sales"}},
-        SALES_GRID,
-    )
+    res = analysis.run_analysis({"helper": "pivot_aggregate", "params": {"index": "Missing", "values": "Sales"}}, SALES_GRID)
     assert res["status"] == "error"
     assert res["code"] == "ANALYSIS_FAILED"
     assert "Missing" in res["message"]
@@ -414,10 +372,7 @@ def test_group_summary_string_metrics():
     assert res2["status"] == "error"
     assert res2["code"] == "NON_NUMERIC_COLUMN"
 
-    res3 = analysis.run_analysis(
-        {"helper": "group_summary", "params": {"by": "Region", "metrics": "Sales"}},
-        SALES_GRID,
-    )
+    res3 = analysis.run_analysis({"helper": "group_summary", "params": {"by": "Region", "metrics": "Sales"}}, SALES_GRID)
     assert res3["status"] == "ok"
 
 
@@ -686,10 +641,7 @@ def test_format_dispatch_flattens_cells():
     assert res4["metrics"]["count"] == 1
     assert res4["tables"][0]["rows"] == [["12.5%"]]
 
-    res5 = analysis.run_analysis(
-        {"helper": "format_percent", "params": {"values": [0.125]}},
-        [[999.0]],
-    )
+    res5 = analysis.run_analysis({"helper": "format_percent", "params": {"values": [0.125]}}, [[999.0]])
     assert res5["status"] == "ok"
     assert res5["metrics"]["count"] == 1
     assert res5["tables"][0]["rows"] == [["12.5%"]]
@@ -709,10 +661,7 @@ def test_format_dispatch_flattens_cells():
 
 def test_run_analysis_ignores_return_data():
     grid = [["Region", "Sales"], ["N", None], ["S", 10], ["E", 30]]
-    result = analysis.run_analysis(
-        {"helper": "clean_and_prepare", "params": {"fill_numeric": "median"}, "return_data": True},
-        grid,
-    )
+    result = analysis.run_analysis({"helper": "clean_and_prepare", "params": {"fill_numeric": "median"}, "return_data": True}, grid)
     assert result["status"] == "ok"
     assert "data_records" not in result
     sales_val = result["tables"][0]["rows"][0][1]
@@ -786,32 +735,20 @@ def test_run_analysis_monte_carlo_dispatch():
 
     if importlib.util.find_spec("pandas_montecarlo") is None:
         pytest.skip("pandas-montecarlo not installed")
-    result = analysis.run_analysis(
-        {"helper": "monte_carlo", "params": {"sims": 20, "bust": -0.1, "goal": 0.0}},
-        MONTE_CARLO_GRID,
-    )
+    result = analysis.run_analysis({"helper": "monte_carlo", "params": {"sims": 20, "bust": -0.1, "goal": 0.0}}, MONTE_CARLO_GRID)
     assert result["status"] == "ok"
     assert result["helper"] == "monte_carlo"
     assert result["metrics"]["simulations"] == 20
 
-    res_str = analysis.run_analysis(
-        {"helper": "monte_carlo", "params": {"sims": "20"}},
-        MONTE_CARLO_GRID,
-    )
+    res_str = analysis.run_analysis({"helper": "monte_carlo", "params": {"sims": "20"}}, MONTE_CARLO_GRID)
     assert res_str["status"] == "ok"
     assert res_str["metrics"]["simulations"] == 20
 
-    res_bad_sims = analysis.run_analysis(
-        {"helper": "monte_carlo", "params": {"sims": "no"}},
-        MONTE_CARLO_GRID,
-    )
+    res_bad_sims = analysis.run_analysis({"helper": "monte_carlo", "params": {"sims": "no"}}, MONTE_CARLO_GRID)
     assert res_bad_sims["status"] == "error"
     assert res_bad_sims["code"] == "INVALID_PARAM"
 
-    res_bad_bust = analysis.run_analysis(
-        {"helper": "monte_carlo", "params": {"bust": "no"}},
-        MONTE_CARLO_GRID,
-    )
+    res_bad_bust = analysis.run_analysis({"helper": "monte_carlo", "params": {"bust": "no"}}, MONTE_CARLO_GRID)
     assert res_bad_bust["status"] == "error"
     assert res_bad_bust["code"] == "INVALID_PARAM"
 
@@ -849,11 +786,7 @@ def test_run_analysis_unknown_helper():
 
 
 def test_run_analysis_echoes_context():
-    result = analysis.run_analysis(
-        {"helper": "kpi_summary", "params": {"metrics": ["Sales", "Units"]}},
-        SALES_GRID,
-        {"sheet_name": "Sheet1", "range_a1": "A1:C5"},
-    )
+    result = analysis.run_analysis({"helper": "kpi_summary", "params": {"metrics": ["Sales", "Units"]}}, SALES_GRID, {"sheet_name": "Sheet1", "range_a1": "A1:C5"})
     assert result["status"] == "ok"
     assert result["context"]["sheet_name"] == "Sheet1"
 
@@ -861,30 +794,10 @@ def test_run_analysis_echoes_context():
 @pytest.mark.parametrize(
     ("helper", "call", "metric_keys", "requires"),
     [
-        (
-            "describe_data",
-            lambda: analysis.describe_data(SALES_GRID),
-            ("row_count", "col_count"),
-            "data_profiling",
-        ),
-        (
-            "detect_outliers",
-            lambda: analysis.detect_outliers(SALES_GRID, method="iqr", columns=["Sales"]),
-            ("outlier_count", "method"),
-            None,
-        ),
-        (
-            "monte_carlo",
-            lambda: analysis.monte_carlo(MONTE_CARLO_GRID, sims=25),
-            ("simulations", "final_value", "bust_prob", "goal_prob", "worst_trough"),
-            "pandas_montecarlo",
-        ),
-        (
-            "run_regression",
-            lambda: analysis.run_regression(REGRESSION_GRID, target="y", features=["x"]),
-            ("r_squared", "n_obs"),
-            "statsmodels",
-        ),
+        ("describe_data", lambda: analysis.describe_data(SALES_GRID), ("row_count", "col_count"), "data_profiling"),
+        ("detect_outliers", lambda: analysis.detect_outliers(SALES_GRID, method="iqr", columns=["Sales"]), ("outlier_count", "method"), None),
+        ("monte_carlo", lambda: analysis.monte_carlo(MONTE_CARLO_GRID, sims=25), ("simulations", "final_value", "bust_prob", "goal_prob", "worst_trough"), "pandas_montecarlo"),
+        ("run_regression", lambda: analysis.run_regression(REGRESSION_GRID, target="y", features=["x"]), ("r_squared", "n_obs"), "statsmodels"),
     ],
 )
 def test_helper_golden_metrics(helper, call, metric_keys, requires):
@@ -913,23 +826,12 @@ def test_insert_analysis_result_into_calc() -> None:
     with patch("plugin.calc.analysis_egress.insert_tabular_result_into_calc", return_value=5) as mock_insert:
         res = insert_analysis_result_into_calc(doc, ctx, result)
 
-    mock_insert.assert_called_once_with(
-        doc,
-        [["analysis"], [], ["table"], ["a"], [1.0]],
-        sheet_name=None,
-        start_col=None,
-        start_row=None,
-    )
+    mock_insert.assert_called_once_with(doc, [["analysis"], [], ["table"], ["a"], [1.0]], sheet_name=None, start_col=None, start_row=None)
     assert res == 5
 
 
 def test_compare_periods_parses_calc_serials_and_years():
-    grid_serials = [
-        ["Date", "Revenue"],
-        [44927, 100],
-        [45292, 150],
-        [45658, 200],
-    ]
+    grid_serials = [["Date", "Revenue"], [44927, 100], [45292, 150], [45658, 200]]
     res_serials = analysis.compare_periods(grid_serials, date_col="Date", value_col="Revenue", period="Y")
     assert res_serials["status"] == "ok"
     assert res_serials["metrics"]["periods"] == 3
@@ -937,12 +839,7 @@ def test_compare_periods_parses_calc_serials_and_years():
     assert [row[0].year for row in rows] == [2023, 2024, 2025]
     assert [row[1] for row in rows] == [100, 150, 200]
 
-    grid_years = [
-        ["Date", "Revenue"],
-        [2023, 100],
-        [2024, 150],
-        [2025, 200],
-    ]
+    grid_years = [["Date", "Revenue"], [2023, 100], [2024, 150], [2025, 200]]
     res_years = analysis.compare_periods(grid_years, date_col="Date", value_col="Revenue", period="Y")
     assert res_years["status"] == "ok"
     assert res_years["metrics"]["periods"] == 3
@@ -1071,10 +968,7 @@ def test_pivot_and_group_aggfunc_and_headers():
     assert res3["status"] == "error"
     assert res3["code"] == "INVALID_PARAM"
 
-    res4 = analysis.run_analysis(
-        {"helper": "group_summary", "params": {"by": "Region", "metrics": ["Sales"], "aggfunc": "not_an_agg"}},
-        SALES_GRID,
-    )
+    res4 = analysis.run_analysis({"helper": "group_summary", "params": {"by": "Region", "metrics": ["Sales"], "aggfunc": "not_an_agg"}}, SALES_GRID)
     assert res4["status"] == "error"
     assert res4["code"] == "INVALID_PARAM"
 
@@ -1095,12 +989,7 @@ def test_pivot_and_group_aggfunc_and_headers():
     for col_name in cols7:
         assert "(" not in str(col_name)
 
-    fixture = [
-        ["Region", "Quarter", "Sales", "Units"],
-        ["North", "Q1", 10, 1],
-        ["North", "Q2", 20, 2],
-        ["South", "Q1", 30, 3],
-    ]
+    fixture = [["Region", "Quarter", "Sales", "Units"], ["North", "Q1", 10, 1], ["North", "Q2", 20, 2], ["South", "Q1", 30, 3]]
     res8 = analysis.pivot_aggregate(fixture, index="Region", columns="Quarter", values=["Sales", "Units"], aggfunc="sum")
     assert res8["status"] == "ok"
     assert res8["tables"][0]["columns"] == ["Region", "Sales / Q1", "Sales / Q2", "Units / Q1", "Units / Q2"]
@@ -1151,13 +1040,8 @@ def test_describe_columns_uses_one_iqr_pass(monkeypatch):
 
     from plugin.scripting.venv import analysis as venv_analysis
 
-    df = pd.DataFrame(
-        {"x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 100], "y": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
-    )
-    variables = {
-        "x": {"type": "Numeric", "p_missing": 0.0, "n_unique": 10},
-        "y": {"type": "Numeric", "p_missing": 0.0, "n_unique": 10},
-    }
+    df = pd.DataFrame({"x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 100], "y": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
+    variables = {"x": {"type": "Numeric", "p_missing": 0.0, "n_unique": 10}, "y": {"type": "Numeric", "p_missing": 0.0, "n_unique": 10}}
     real = venv_analysis.detect_outliers
     calls: list[object] = []
 
@@ -1173,12 +1057,7 @@ def test_describe_columns_uses_one_iqr_pass(monkeypatch):
 
 
 def test_compare_periods_empty_month_is_a_gap():
-    grid = [
-        ["Date", "Revenue"],
-        ["2024-01-15", 100],
-        ["2024-02-15", 110],
-        ["2024-04-15", 130],
-    ]
+    grid = [["Date", "Revenue"], ["2024-01-15", 100], ["2024-02-15", 110], ["2024-04-15", 130]]
     result = analysis.compare_periods(grid, date_col="Date", value_col="Revenue", period="M", calc="pct_change")
     assert result["status"] == "ok"
     table = result["tables"][0]
@@ -1238,100 +1117,29 @@ _PIN_GRID = [["Region", "Sales", "Units"], ["N", 10, 1], ["S", 20, 2], ["E", 30,
 @pytest.mark.parametrize(
     ("call", "expected_code", "expected_message", "expected_helper"),
     [
-        (
-            lambda: analysis.kpi_summary(_PIN_GRID, metrics=5),
-            "INVALID_PARAM",
-            "metrics must be a column list, got 5",
-            "kpi_summary",
-        ),
-        (
-            lambda: analysis.kpi_summary(_PIN_GRID, metrics=["Nope"]),
-            "UNKNOWN_COLUMN",
-            "Unknown columns: Nope",
-            "kpi_summary",
-        ),
-        (
-            lambda: analysis.kpi_summary(_PIN_GRID, metrics=["Region"]),
-            "NON_NUMERIC_COLUMN",
-            "Non-numeric columns: Region",
-            "kpi_summary",
-        ),
-        (
-            lambda: analysis.detect_outliers(_PIN_GRID, method="x"),
-            "INVALID_PARAM",
-            "method must be iqr, zscore, or isolation_forest, got 'x'",
-            "detect_outliers",
-        ),
-        (
-            lambda: analysis.group_summary(_PIN_GRID, by=["Region"], metrics=["Sales"], aggfunc={"Units": "sum"}),
-            "INVALID_PARAM",
-            "aggfunc key 'Units' is not in Sales",
-            "group_summary",
-        ),
-        (
-            lambda: analysis.pivot_aggregate(_PIN_GRID, index="Region", values="Sales", aggfunc=["sum", 3]),
-            "INVALID_PARAM",
-            "aggfunc must be a string, list of strings, or dict of column to string, got 3",
-            "pivot_aggregate",
-        ),
-        (
-            lambda: analysis.compare_periods([["d", "v"], [1, 2]], date_col="d", value_col="v", period="Z"),
-            "INVALID_PARAM",
-            "period must be Y, Q, M, YE, QE, or ME, got 'Z'",
-            "compare_periods",
-        ),
-        (
-            lambda: analysis.run_regression(_PIN_GRID, target="Region"),
-            "NON_NUMERIC_COLUMN",
-            "Non-numeric columns: Region",
-            "run_regression",
-        ),
-        (
-            lambda: analysis.cluster_numeric(_PIN_GRID, n_clusters="x"),
-            "INVALID_PARAM",
-            "n_clusters must be an integer, got 'x'",
-            "cluster_numeric",
-        ),
-        (
-            lambda: analysis.QuickStats(_PIN_GRID, numeric_columns="Region").tooltip(),
-            "NON_NUMERIC_COLUMN",
-            "Non-numeric columns: Region",
-            "quick_stats",
-        ),
-        (
-            lambda: analysis.quick_stats(_PIN_GRID, numeric_columns=["Nope"]),
-            "UNKNOWN_COLUMN",
-            "Unknown columns: Nope",
-            "quick_stats",
-        ),
+        (lambda: analysis.kpi_summary(_PIN_GRID, metrics=5), "INVALID_PARAM", "metrics must be a column list, got 5", "kpi_summary"),
+        (lambda: analysis.kpi_summary(_PIN_GRID, metrics=["Nope"]), "UNKNOWN_COLUMN", "Unknown columns: Nope", "kpi_summary"),
+        (lambda: analysis.kpi_summary(_PIN_GRID, metrics=["Region"]), "NON_NUMERIC_COLUMN", "Non-numeric columns: Region", "kpi_summary"),
+        (lambda: analysis.detect_outliers(_PIN_GRID, method="x"), "INVALID_PARAM", "method must be iqr, zscore, or isolation_forest, got 'x'", "detect_outliers"),
+        (lambda: analysis.group_summary(_PIN_GRID, by=["Region"], metrics=["Sales"], aggfunc={"Units": "sum"}), "INVALID_PARAM", "aggfunc key 'Units' is not in Sales", "group_summary"),
+        (lambda: analysis.pivot_aggregate(_PIN_GRID, index="Region", values="Sales", aggfunc=["sum", 3]), "INVALID_PARAM", "aggfunc must be a string, list of strings, or dict of column to string, got 3", "pivot_aggregate"),
+        (lambda: analysis.compare_periods([["d", "v"], [1, 2]], date_col="d", value_col="v", period="Z"), "INVALID_PARAM", "period must be Y, Q, M, YE, QE, or ME, got 'Z'", "compare_periods"),
+        (lambda: analysis.run_regression(_PIN_GRID, target="Region"), "NON_NUMERIC_COLUMN", "Non-numeric columns: Region", "run_regression"),
+        (lambda: analysis.cluster_numeric(_PIN_GRID, n_clusters="x"), "INVALID_PARAM", "n_clusters must be an integer, got 'x'", "cluster_numeric"),
+        (lambda: analysis.QuickStats(_PIN_GRID, numeric_columns="Region").tooltip(), "NON_NUMERIC_COLUMN", "Non-numeric columns: Region", "quick_stats"),
+        (lambda: analysis.quick_stats(_PIN_GRID, numeric_columns=["Nope"]), "UNKNOWN_COLUMN", "Unknown columns: Nope", "quick_stats"),
     ],
 )
-def test_analysis_helper_errors_keep_code_message_helper(
-    call,
-    expected_code: str,
-    expected_message: str,
-    expected_helper: str,
-):
-    assert call() == {
-        "status": "error",
-        "code": expected_code,
-        "message": expected_message,
-        "helper": expected_helper,
-    }
+def test_analysis_helper_errors_keep_code_message_helper(call, expected_code: str, expected_message: str, expected_helper: str):
+    assert call() == {"status": "error", "code": expected_code, "message": expected_message, "helper": expected_helper}
 
 
 def test_run_analysis_keeps_failed_code_for_plain_errors():
-    plain = analysis.run_analysis(
-        {"helper": "kpi_summary", "params": {"metrics": ["Sales"]}, "header_row": 99},
-        _PIN_GRID,
-    )
+    plain = analysis.run_analysis({"helper": "kpi_summary", "params": {"metrics": ["Sales"]}, "header_row": 99}, _PIN_GRID)
     assert plain["status"] == "error"
     assert plain["code"] == "ANALYSIS_FAILED"
 
-    coded = analysis.run_analysis(
-        {"helper": "kpi_summary", "params": {"metrics": ["Nope"]}},
-        _PIN_GRID,
-    )
+    coded = analysis.run_analysis({"helper": "kpi_summary", "params": {"metrics": ["Nope"]}}, _PIN_GRID)
     assert coded["status"] == "error"
     assert coded["code"] == "UNKNOWN_COLUMN"
 
@@ -1370,12 +1178,7 @@ def test_quick_stats_ignores_infinite_values():
 def test_compare_periods_blanks_change_after_zero_period_and_ignores_inf():
     import pandas as pd
 
-    df = pd.DataFrame(
-        {
-            "Date": ["2022-06-01", "2023-06-01", "2023-07-01", "2024-06-01"],
-            "Val": [0.0, 5.0, float("inf"), 10.0],
-        }
-    )
+    df = pd.DataFrame({"Date": ["2022-06-01", "2023-06-01", "2023-07-01", "2024-06-01"], "Val": [0.0, 5.0, float("inf"), 10.0]})
     res = analysis.compare_periods(df, date_col="Date", value_col="Val", period="Y", calc="pct_change")
     assert res["status"] == "ok", res
     table = res["tables"][0]
@@ -1388,13 +1191,7 @@ def test_compare_periods_blanks_change_after_zero_period_and_ignores_inf():
 def test_cluster_numeric_treats_infinite_values_as_missing():
     import pandas as pd
 
-    df = pd.DataFrame(
-        {
-            "a": [1.0, 2.0, float("inf"), 8.0, 9.0],
-            "b": [2.0, 3.0, 4.0, 9.0, 10.0],
-            "all_inf": [float("inf"), float("-inf"), float("inf"), float("-inf"), float("inf")],
-        }
-    )
+    df = pd.DataFrame({"a": [1.0, 2.0, float("inf"), 8.0, 9.0], "b": [2.0, 3.0, 4.0, 9.0, 10.0], "all_inf": [float("inf"), float("-inf"), float("inf"), float("-inf"), float("inf")]})
     res = analysis.cluster_numeric(df, n_clusters=2)
     assert res["status"] == "ok", res
     assert any("Dropped all-empty columns: all_inf" in f for f in res.get("flags", []))
@@ -1424,12 +1221,7 @@ def test_clean_and_prepare_logs_only_filled_columns():
     import numpy as np
     import pandas as pd
 
-    df = pd.DataFrame(
-        {
-            "all_nan": pd.Series([np.nan, np.nan], dtype="float64"),
-            "all_none": pd.Series([None, None], dtype="object"),
-        }
-    )
+    df = pd.DataFrame({"all_nan": pd.Series([np.nan, np.nan], dtype="float64"), "all_none": pd.Series([None, None], dtype="object")})
     res = analysis.clean_and_prepare(df, fill_numeric="median", fill_categorical="mode")
     assert res["status"] == "ok", res
     flags = res["flags"]
@@ -1444,10 +1236,7 @@ def test_clean_and_prepare_logs_only_filled_columns():
     assert not any("dt" in f for f in dt_res["flags"])
 
 
-@pytest.mark.parametrize(
-    ("method", "threshold"),
-    [("iqr", 0), ("zscore", -1), ("isolation_forest", 0)],
-)
+@pytest.mark.parametrize(("method", "threshold"), [("iqr", 0), ("zscore", -1), ("isolation_forest", 0)])
 def test_detect_outliers_rejects_non_positive_threshold(method: str, threshold: float):
     import pandas as pd
 
@@ -1501,13 +1290,7 @@ def test_date_and_target_names_resolve_integer_labels():
 def test_pivot_aggregate_accepts_tuple_values_with_dict_aggfunc():
     import pandas as pd
 
-    df = pd.DataFrame(
-        {
-            "g": ["A", "A", "B"],
-            "v": [10, 20, 30],
-            "w": [2.0, 4.0, 6.0],
-        }
-    )
+    df = pd.DataFrame({"g": ["A", "A", "B"], "v": [10, 20, 30], "w": [2.0, 4.0, 6.0]})
     res = analysis.pivot_aggregate(df, index="g", values=("v", "w"), aggfunc={"v": "sum", "w": "mean"})
     assert res["status"] == "ok", res
     rows = res["tables"][0]["rows"]
@@ -1519,11 +1302,7 @@ def test_clean_prepare_correlation_cluster_reject_duplicate_columns():
     import pandas as pd
 
     dup_df = pd.DataFrame([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]], columns=["a", "a", "b"])
-    for name, fn in (
-        ("clean_and_prepare", analysis.clean_and_prepare),
-        ("correlation_matrix", analysis.correlation_matrix),
-        ("cluster_numeric", analysis.cluster_numeric),
-    ):
+    for name, fn in (("clean_and_prepare", analysis.clean_and_prepare), ("correlation_matrix", analysis.correlation_matrix), ("cluster_numeric", analysis.cluster_numeric)):
         res = fn(dup_df)
         assert res["status"] == "error", name
         assert res["code"] == "INVALID_PARAM", name

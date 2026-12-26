@@ -33,10 +33,7 @@ def test_run_languagetool_check_prefixes_rule_identifier() -> None:
     tool = MagicMock()
     tool.check.return_value = [match]
 
-    with (
-        patch.dict(sys.modules, {"language_tool_python": MagicMock()}),
-        patch("plugin.scripting.venv.languagetool._LT_CACHE", {"en-US": tool}),
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": MagicMock()}), patch("plugin.scripting.venv.languagetool._LT_CACHE", {"en-US": tool}):
         res = run_languagetool_check("teh word", "en-US")
 
     assert len(res["errors"]) == 1
@@ -48,32 +45,10 @@ def test_run_languagetool_check_prefixes_rule_identifier() -> None:
 
 def test_empty_matched_text_is_not_replaced_by_lenient_slice() -> None:
     """``matched_text=""`` reaches the error as ``""`` and is not replaced."""
-    matches = [
-        SimpleNamespace(
-            matched_text="",
-            replacements=[],
-            offset=0,
-            error_length=0,
-            message="msg",
-            sentence="hello world",
-            rule_id="R1",
-        ),
-        SimpleNamespace(
-            matched_text="teh",
-            replacements=["the"],
-            offset=0,
-            error_length=3,
-            message="msg",
-            sentence="teh",
-            rule_id="R2",
-        ),
-    ]
+    matches = [SimpleNamespace(matched_text="", replacements=[], offset=0, error_length=0, message="msg", sentence="hello world", rule_id="R1"), SimpleNamespace(matched_text="teh", replacements=["the"], offset=0, error_length=3, message="msg", sentence="teh", rule_id="R2")]
     tool = MagicMock()
     tool.check.return_value = matches
-    with (
-        patch.dict(sys.modules, {"language_tool_python": MagicMock()}),
-        patch("plugin.scripting.venv.languagetool._LT_CACHE", {"en-US": tool}),
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": MagicMock()}), patch("plugin.scripting.venv.languagetool._LT_CACHE", {"en-US": tool}):
         res = run_languagetool_check("hello world", "en-US")
     assert [e["wrong"] for e in res["errors"]] == ["", "teh"]
 
@@ -106,9 +81,7 @@ def test_lt_cache_constructs_one_client_under_contention() -> None:
         except BaseException as exc:
             errors.append(exc)
 
-    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch(
-        "plugin.scripting.venv.languagetool._LT_CACHE", {}
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch("plugin.scripting.venv.languagetool._LT_CACHE", {}):
         first = threading.Thread(target=worker)
         second = threading.Thread(target=worker)
         first.start()
@@ -141,9 +114,7 @@ def test_lt_cache_canonicalizes_locale() -> None:
     fake_mod.LanguageTool = fake_lt_ctor
 
     cache: dict[str, Any] = {}
-    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch(
-        "plugin.scripting.venv.languagetool._LT_CACHE", cache
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch("plugin.scripting.venv.languagetool._LT_CACHE", cache):
         run_languagetool_check("hello", "en-us")
         run_languagetool_check("hello", "en-US")
 
@@ -166,9 +137,7 @@ def test_check_failure_drops_cached_client() -> None:
     fake_mod.LanguageTool = fake_lt_ctor
 
     cache: dict[str, Any] = {}
-    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch(
-        "plugin.scripting.venv.languagetool._LT_CACHE", cache
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch("plugin.scripting.venv.languagetool._LT_CACHE", cache):
         with pytest.raises(RuntimeError) as exc_info:
             run_languagetool_check("hello", "en-US")
         assert "en-US" in str(exc_info.value)
@@ -198,10 +167,7 @@ def test_check_failure_close_runs_outside_lock_and_ignores_close_error() -> None
 
     tool.close.side_effect = bad_close
     cache: dict[str, Any] = {"en-US": tool}
-    with (
-        patch.dict(sys.modules, {"language_tool_python": MagicMock()}),
-        patch("plugin.scripting.venv.languagetool._LT_CACHE", cache),
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": MagicMock()}), patch("plugin.scripting.venv.languagetool._LT_CACHE", cache):
         with pytest.raises(RuntimeError, match="jvm died"):
             run_languagetool_check("hello", "en-US")
     assert lock_held_during_close == [False]
@@ -218,9 +184,7 @@ def test_init_failure_names_locale_and_keeps_cause() -> None:
     fake_mod.LanguageTool = fake_lt_ctor
 
     cache: dict[str, Any] = {}
-    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch(
-        "plugin.scripting.venv.languagetool._LT_CACHE", cache
-    ):
+    with patch.dict(sys.modules, {"language_tool_python": fake_mod}), patch("plugin.scripting.venv.languagetool._LT_CACHE", cache):
         with pytest.raises(RuntimeError) as exc_info:
             run_languagetool_check("hello", "fr-FR")
         msg = str(exc_info.value)

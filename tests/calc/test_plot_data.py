@@ -19,12 +19,7 @@ from plugin.framework.errors import ToolExecutionError
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
 def test_plot_data_happy_path(mock_run, mock_main_thread, calc_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "quick_plot",
-        "title": "Quick plot",
-        "image": {"__wa_payload__": "image", "format": "png", "data": b"x"},
-    }
+    mock_run.return_value = {"status": "ok", "helper": "quick_plot", "title": "Quick plot", "image": {"__wa_payload__": "image", "format": "png", "data": b"x"}}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
     # The selection's top-left cell, where the plot is anchored, with real geometry.
     sheet = calc_ctx.doc.getCurrentController.return_value.getActiveSheet.return_value
@@ -45,18 +40,10 @@ def test_plot_data_happy_path(mock_run, mock_main_thread, calc_ctx):
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
 def test_plot_data_insert_failure_is_not_success(mock_run, mock_main_thread, calc_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "quick_plot",
-        "title": "Quick plot",
-        "image": {"__wa_payload__": "image", "format": "png", "data": b"x"},
-    }
+    mock_run.return_value = {"status": "ok", "helper": "quick_plot", "title": "Quick plot", "image": {"__wa_payload__": "image", "format": "png", "data": b"x"}}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
-    with patch(
-        "plugin.calc.python.venv.insert_image_result_on_sheet",
-        side_effect=RuntimeError("target sheet has no DrawPage"),
-    ):
+    with patch("plugin.calc.python.venv.insert_image_result_on_sheet", side_effect=RuntimeError("target sheet has no DrawPage")):
         tool = PlotDataTool()
         result = tool.execute(calc_ctx, helper="quick_plot", data_range="Sheet1.A1:C10")
 
@@ -84,12 +71,7 @@ def test_plot_data_requires_helper(calc_ctx):
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.analysis.run_domain")
 def test_plot_data_reports_like_run_venv_python_script(mock_run, mock_main_thread, mock_insert, calc_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "quick_plot",
-        "title": "Quick plot",
-        "image": {"__wa_payload__": "image", "format": "png", "data": b"x"},
-    }
+    mock_run.return_value = {"status": "ok", "helper": "quick_plot", "title": "Quick plot", "image": {"__wa_payload__": "image", "format": "png", "data": b"x"}}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     result = PlotDataTool().execute(calc_ctx, helper="quick_plot", data_range="Sheet1.A1:C10")
@@ -115,12 +97,7 @@ def test_plot_data_without_image_is_viz_error(mock_run, calc_ctx):
 
 @patch("plugin.calc.analysis.run_domain")
 def test_plot_data_outside_calc_returns_the_image_file(mock_run):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "quick_plot",
-        "title": "Quick plot",
-        "image": {"__wa_payload__": "image", "format": "png", "data": b"x"},
-    }
+    mock_run.return_value = {"status": "ok", "helper": "quick_plot", "title": "Quick plot", "image": {"__wa_payload__": "image", "format": "png", "data": b"x"}}
     writer_ctx = MagicMock()
     writer_ctx.doc_type = "writer"
 

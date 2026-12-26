@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Parent-paragraph expansion: merge sub-chunk hits by para_index, return full paragraph text."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -28,10 +29,7 @@ def _merge_matched_by(existing: dict[str, Any], incoming: dict[str, Any]) -> lis
     return sorted(merged) if merged else None
 
 
-def merge_candidates_by_paragraph(
-    candidates: list[dict[str, Any]],
-    paragraph_bodies: dict[tuple[str, int], str],
-) -> list[dict[str, Any]]:
+def merge_candidates_by_paragraph(candidates: list[dict[str, Any]], paragraph_bodies: dict[tuple[str, int], str]) -> list[dict[str, Any]]:
     """Collapse sub-chunk candidates to one row per paragraph; keep highest score."""
     best: dict[tuple[str, int], dict[str, Any]] = {}
     for cand in candidates:
@@ -108,9 +106,4 @@ def expand_nodes_to_parent_paragraphs(db_path: str, nodes: list[Any]) -> list[An
     return merge_nodes_by_paragraph(nodes, bodies)
 
 
-__all__ = [
-    "expand_candidates_to_parent_paragraphs",
-    "expand_nodes_to_parent_paragraphs",
-    "merge_candidates_by_paragraph",
-    "merge_nodes_by_paragraph",
-]
+__all__ = ["expand_candidates_to_parent_paragraphs", "expand_nodes_to_parent_paragraphs", "merge_candidates_by_paragraph", "merge_nodes_by_paragraph"]

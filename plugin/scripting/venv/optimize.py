@@ -10,24 +10,11 @@ from collections import Counter
 import math
 from typing import Any
 
-from plugin.scripting.calc_functions_common import (
-    ANALYSIS_DATA_TABLE_ROWS,
-)
+from plugin.scripting.calc_functions_common import ANALYSIS_DATA_TABLE_ROWS
 from plugin.scripting.helper_registry import helper
-from plugin.scripting.venv.coerce import (
-    auto_numeric,
-    coerce_bool,
-    coerce_optional_float,
-    coerce_str_list,
-    resolve_df,
-    table_from_df,
-)
+from plugin.scripting.venv.coerce import auto_numeric, coerce_bool, coerce_optional_float, coerce_str_list, resolve_df, table_from_df
 from plugin.scripting.venv.results import HelperError, catch_helper_error, error_result, ok_result
-from plugin.scripting.venv.trusted_dispatch import (
-    duplicate_column_labels,
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import duplicate_column_labels, missing_package_error, run_domain
 
 
 _BOUNDS_ERROR = "bounds must be one [low, high] pair or a list of one pair per variable"
@@ -46,12 +33,7 @@ def _is_bound_scalar(x: Any) -> bool:
 
 
 def _is_bound_pair(item: Any) -> bool:
-    return (
-        isinstance(item, (list, tuple))
-        and len(item) == 2
-        and _is_bound_scalar(item[0])
-        and _is_bound_scalar(item[1])
-    )
+    return isinstance(item, (list, tuple)) and len(item) == 2 and _is_bound_scalar(item[0]) and _is_bound_scalar(item[1])
 
 
 def _linprog_bounds(bounds: Any, n_vars: int) -> Any:
@@ -60,11 +42,7 @@ def _linprog_bounds(bounds: Any, n_vars: int) -> Any:
     # A length-2 sequence of scalars is one pair for every variable, including when n_vars == 2.
     if _is_bound_pair(bounds):
         return (bounds[0], bounds[1])
-    if (
-        isinstance(bounds, (list, tuple))
-        and len(bounds) == n_vars
-        and all(_is_bound_pair(item) for item in bounds)
-    ):
+    if isinstance(bounds, (list, tuple)) and len(bounds) == n_vars and all(_is_bound_pair(item) for item in bounds):
         return [(item[0], item[1]) for item in bounds]
     raise HelperError("INVALID_PARAM", _BOUNDS_ERROR)
 
@@ -105,18 +83,7 @@ def _error_with_flags(helper: str, flags: list[str], code: str, message: str, **
 
 @helper("optimize")
 @catch_helper_error
-def linear_programming(
-    data: Any,
-    *,
-    c_col: Any,
-    a_cols: Any,
-    b_col: Any,
-    bounds: Any = (0, None),
-    maximize: Any = False,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def linear_programming(data: Any, *, c_col: Any, a_cols: Any, b_col: Any, bounds: Any = (0, None), maximize: Any = False, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Solve a linear program with ``scipy.optimize.linprog``.
 
     Each row is a variable (``c`` is its objective coefficient). Each name in
@@ -129,6 +96,7 @@ def linear_programming(
     helper = "linear_programming"
     import numpy as np
     import pandas as pd
+
     try:
         from scipy import optimize as scipy_optimize
     except ImportError:
@@ -147,11 +115,7 @@ def linear_programming(
     duplicates = [col_name for col_name, count in Counter(all_lp_cols).items() if count > 1]
     if duplicates:
         names = ", ".join(duplicates)
-        return error_result(
-            "INVALID_PARAM",
-            f"c_col, b_col, and a_cols must name distinct columns; repeated: {names}",
-            helper=helper,
-        )
+        return error_result("INVALID_PARAM", f"c_col, b_col, and a_cols must name distinct columns; repeated: {names}", helper=helper)
 
     maximize_val = coerce_bool(maximize, name="maximize", default=False)
 
@@ -162,11 +126,7 @@ def linear_programming(
     needed_cols = [c_col, b_col] + a_cols_list
     missing = [c for c in needed_cols if c not in df.columns]
     if missing:
-        return error_result(
-            "UNKNOWN_COLUMN",
-            f"Columns not found: {', '.join(missing)}. Available: {', '.join(available)}",
-            helper=helper,
-        )
+        return error_result("UNKNOWN_COLUMN", f"Columns not found: {', '.join(missing)}. Available: {', '.join(available)}", helper=helper)
 
     numeric_df = df[needed_cols].apply(pd.to_numeric, errors="coerce")
     # Bounds may be one pair per original row; keep the mask that dropped
@@ -199,18 +159,10 @@ def linear_programming(
                 "instead of being replaced with zeros."
             ),
             helper=helper,
-            details={
-                "n_variables": int(len(c)),
-                "n_constraints": n_constraints,
-                "n_rows": int(len(clean_df)),
-            },
+            details={"n_variables": int(len(c)), "n_constraints": n_constraints, "n_rows": int(len(clean_df))},
         )
 
-    if (
-        isinstance(bounds, (list, tuple))
-        and len(bounds) == len(keep_mask)
-        and all(isinstance(item, (list, tuple)) for item in bounds)
-    ):
+    if isinstance(bounds, (list, tuple)) and len(bounds) == len(keep_mask) and all(isinstance(item, (list, tuple)) for item in bounds):
         bounds = [item for item, keep in zip(bounds, keep_mask) if bool(keep)]
 
     lp_bounds = _linprog_bounds(bounds, len(c))
@@ -224,33 +176,17 @@ def linear_programming(
         code = {2: "INFEASIBLE", 3: "UNBOUNDED"}.get(int(res.status), "OPTIMIZATION_FAILED")
         return error_result(code, res.message, helper=helper, details={"solver_status": int(res.status)})
 
-    solution_df = pd.DataFrame({
-        "variable_index": range(len(res.x)),
-        "optimal_value": np.round(res.x, 4)
-    })
+    solution_df = pd.DataFrame({"variable_index": range(len(res.x)), "optimal_value": np.round(res.x, 4)})
     table = table_from_df(solution_df, name="lp_solution", max_rows=ANALYSIS_DATA_TABLE_ROWS)
 
-    metrics = {
-        "objective_value": float(-res.fun) if maximize_val else float(res.fun),
-        "status": res.message,
-        "iterations": int(res.nit)
-    }
+    metrics = {"objective_value": float(-res.fun) if maximize_val else float(res.fun), "status": res.message, "iterations": int(res.nit)}
 
     return ok_result(helper, metrics=metrics, tables=[table], metadata=coerced.metadata)
 
 
 @helper("optimize")
 @catch_helper_error
-def optimize_portfolio(
-    data: Any,
-    *,
-    returns_col: Any = None,
-    target_return: Any = None,
-    risk_free_rate: Any = 0.0,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def optimize_portfolio(data: Any, *, returns_col: Any = None, target_return: Any = None, risk_free_rate: Any = 0.0, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Long-only minimum-variance portfolio optimization.
 
     Weights are in [0, 1] and sum to 1. target_return is an optional
@@ -262,6 +198,7 @@ def optimize_portfolio(
     helper = "optimize_portfolio"
     import numpy as np
     import pandas as pd
+
     try:
         from scipy import optimize as scipy_optimize
     except ImportError:
@@ -307,15 +244,10 @@ def optimize_portfolio(
     def scaled_portfolio_variance(weights: Any) -> Any:
         return weights.T @ scaled_cov @ weights
 
-    constraints: list[dict[str, Any]] = [
-        {"type": "eq", "fun": lambda x: np.sum(x) - 1.0}
-    ]
+    constraints: list[dict[str, Any]] = [{"type": "eq", "fun": lambda x: np.sum(x) - 1.0}]
 
     if target_return_val is not None:
-        constraints.append({
-            "type": "eq",
-            "fun": lambda x: np.sum(mean_returns * x) - target_return_val
-        })
+        constraints.append({"type": "eq", "fun": lambda x: np.sum(mean_returns * x) - target_return_val})
 
     bounds = tuple((0.0, 1.0) for _unused in range(num_assets))
     min_mean = float(np.min(mean_returns))
@@ -323,14 +255,7 @@ def optimize_portfolio(
     init_guess = np.array(num_assets * [1.0 / num_assets])
     if target_return_val is not None:
         if target_return_val < min_mean - 1e-12 or target_return_val > max_mean + 1e-12:
-            return _error_with_flags(
-                helper,
-                flags,
-                "INFEASIBLE_TARGET",
-                f"target_return {target_return_val} is outside the achievable long-only "
-                f"range [{min_mean}, {max_mean}].",
-                details={"min_mean_return": min_mean, "max_mean_return": max_mean},
-            )
+            return _error_with_flags(helper, flags, "INFEASIBLE_TARGET", f"target_return {target_return_val} is outside the achievable long-only range [{min_mean}, {max_mean}].", details={"min_mean_return": min_mean, "max_mean_return": max_mean})
         # Equal weights violate the target equality. Two assets at the mean
         # extremes sum to 1 and hit the target exactly, which is a feasible start.
         if max_mean > min_mean:
@@ -345,14 +270,7 @@ def optimize_portfolio(
     # O(1); ftol=1e-12 covers a still-flat direction. Volatility uses the
     # original covariance because result.fun is scaled.
     try:
-        result = scipy_optimize.minimize(
-            scaled_portfolio_variance,
-            init_guess,
-            method="SLSQP",
-            bounds=bounds,
-            constraints=constraints,
-            options={"ftol": 1e-12},
-        )
+        result = scipy_optimize.minimize(scaled_portfolio_variance, init_guess, method="SLSQP", bounds=bounds, constraints=constraints, options={"ftol": 1e-12})
     except Exception as e:
         return _error_with_flags(helper, flags, "OPTIMIZATION_FAILED", str(e))
 
@@ -365,34 +283,17 @@ def optimize_portfolio(
     expected_volatility = float(math.sqrt(max(variance, 0.0)))
     sharpe_ratio = float((expected_return - rf_val) / expected_volatility) if expected_volatility > 0 else 0.0
 
-    weights_df = pd.DataFrame({
-        "asset": numeric_cols,
-        "weight": np.round(raw_weights, 4)
-    })
+    weights_df = pd.DataFrame({"asset": numeric_cols, "weight": np.round(raw_weights, 4)})
     table = table_from_df(weights_df, name="portfolio_weights", max_rows=ANALYSIS_DATA_TABLE_ROWS)
 
-    metrics = {
-        "expected_return": expected_return,
-        "expected_volatility": expected_volatility,
-        "sharpe_ratio": sharpe_ratio,
-    }
+    metrics = {"expected_return": expected_return, "expected_volatility": expected_volatility, "sharpe_ratio": sharpe_ratio}
 
-    return _with_flags(
-        ok_result(helper, metrics=metrics, tables=[table], metadata=coerced.metadata),
-        flags,
-    )
+    return _with_flags(ok_result(helper, metrics=metrics, tables=[table], metadata=coerced.metadata), flags)
 
 
 @helper("optimize")
 @catch_helper_error
-def solve_scheduling_problem(
-    data: Any,
-    *,
-    cost_cols: Any = None,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def solve_scheduling_problem(data: Any, *, cost_cols: Any = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Solve an assignment problem (e.g. workers to tasks) using linear_sum_assignment.
 
     When cost_cols is omitted, date-named columns and monotonic unique integer
@@ -400,6 +301,7 @@ def solve_scheduling_problem(
     """
     helper = "solve_scheduling_problem"
     import pandas as pd
+
     try:
         from scipy import optimize as scipy_optimize
     except ImportError:
@@ -449,31 +351,15 @@ def solve_scheduling_problem(
     kept_index = list(df_clean.index)
     assigned_row_labels = [kept_index[i] for i in row_ind]
 
-    assignment_df = pd.DataFrame({
-        "row_index": assigned_row_labels,
-        "assigned_column": [numeric_cols[i] for i in col_ind],
-        "cost": cost_matrix[row_ind, col_ind]
-    })
+    assignment_df = pd.DataFrame({"row_index": assigned_row_labels, "assigned_column": [numeric_cols[i] for i in col_ind], "cost": cost_matrix[row_ind, col_ind]})
 
     table = table_from_df(assignment_df, name="optimal_assignment", max_rows=ANALYSIS_DATA_TABLE_ROWS)
 
-    metrics = {
-        "total_cost": total_cost,
-        "assignments": len(row_ind),
-        "unassigned_rows": unassigned_rows,
-        "unassigned_columns": unassigned_columns,
-    }
+    metrics = {"total_cost": total_cost, "assignments": len(row_ind), "unassigned_rows": unassigned_rows, "unassigned_columns": unassigned_columns}
 
-    return _with_flags(
-        ok_result(helper, metrics=metrics, tables=[table], metadata=coerced.metadata),
-        flags,
-    )
+    return _with_flags(ok_result(helper, metrics=metrics, tables=[table], metadata=coerced.metadata), flags)
 
 
-def run_optimize(
-    spec: dict[str, Any] | str,
-    data: Any,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_optimize(spec: dict[str, Any] | str, data: Any, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher — single trusted entry for host RPC."""
     return run_domain("optimize", spec, data, context=context)

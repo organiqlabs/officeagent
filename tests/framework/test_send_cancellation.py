@@ -476,9 +476,7 @@ class TestSendCancellationHooksLocking:
         for tag in tags:
             scope.register_on_cancel(lambda t=tag: called.append(t))
         scope.cancel()
-        assert set(called) == set(tags) and len(called) == len(tags), (
-            f"Expected hooks {tags} to be called once each, got: {called}"
-        )
+        assert set(called) == set(tags) and len(called) == len(tags), f"Expected hooks {tags} to be called once each, got: {called}"
 
     def test_concurrent_register_and_cancel_no_lost_hooks(self):
         # Registers hooks from a background thread while cancel() is called
@@ -507,9 +505,7 @@ class TestSendCancellationHooksLocking:
 
         # At minimum the pre-registered hooks must all have been called.
         pre_registered = set(range(N // 2))
-        assert pre_registered.issubset(set(called)), (
-            f"Some pre-registered hooks were lost: missing {pre_registered - set(called)}"
-        )
+        assert pre_registered.issubset(set(called)), f"Some pre-registered hooks were lost: missing {pre_registered - set(called)}"
 
 
 def test_is_cancelled_predicate():
@@ -526,11 +522,7 @@ def test_scope_unset_is_shared():
     import subprocess
     import sys
 
-    code = (
-        "import plugin.framework.send_cancellation as sc\n"
-        "import plugin.framework.queue_executor as qe\n"
-        "assert sc.SCOPE_UNSET is qe.SCOPE_UNSET\n"
-    )
+    code = "import plugin.framework.send_cancellation as sc\nimport plugin.framework.queue_executor as qe\nassert sc.SCOPE_UNSET is qe.SCOPE_UNSET\n"
     subprocess.run([sys.executable, "-c", code], check=True, timeout=60)
 
 

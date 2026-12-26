@@ -29,6 +29,7 @@ sees it; only genuinely channel-specific text lives outside the shared pieces.
 Sections are per document type: Writer has the full manual; Calc and Draw have app-specific
 topics plus the MCP-only concurrency section. ``manual_read`` resolves the target document's type
 the same way every other tool does, so a Calc session never reads Writer advice."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -72,10 +73,7 @@ _MCP_CONCURRENCY_RULES = (
 # Appended to the editing topic ONLY when it is served alone (get_section): in full_manual the
 # editing-html section follows immediately, so a "go read that topic" pointer would dangle.
 # ---------------------------------------------------------------------------
-_EDITING_HTML_POINTER = (
-    "\n\nFor apply_content's full contract (targets, the JSON array of HTML "
-    "fragments, math, named styles, reach), read the editing-html topic."
-)
+_EDITING_HTML_POINTER = "\n\nFor apply_content's full contract (targets, the JSON array of HTML fragments, math, named styles, reach), read the editing-html topic."
 
 
 @dataclass(frozen=True)
@@ -87,52 +85,20 @@ class _Topic:
     mcp_only: bool = False
 
 
-_CONCURRENCY_TOPIC = _Topic(
-    "concurrency",
-    _MCP_CONCURRENCY_RULES,
-    "same-document edits serialize; retry on HTTP 429; multi-document targeting",
-    mcp_only=True,
-)
+_CONCURRENCY_TOPIC = _Topic("concurrency", _MCP_CONCURRENCY_RULES, "same-document edits serialize; retry on HTTP 429; multi-document targeting", mcp_only=True)
 
 _WRITER_TOPICS: tuple[_Topic, ...] = (
     _Topic(
         "editing",
-        (
-            "Change the document with tools, not chat.\n\n"
-            + CONFIRM_EDITS_FROM_STRUCTURED_FIELDS.strip()
-            + "\n\n"
-            + TOOL_USAGE_PATTERNS.strip()
-            + "\n\n"
-            + TRANSLATION_RULES.strip()
-        ),
+        ("Change the document with tools, not chat.\n\n" + CONFIRM_EDITS_FROM_STRUCTURED_FIELDS.strip() + "\n\n" + TOOL_USAGE_PATTERNS.strip() + "\n\n" + TRANSLATION_RULES.strip()),
         "edit workflow: confirm by structured fields, patterns, translation",
         standalone_suffix=_EDITING_HTML_POINTER,
     ),
-    _Topic(
-        "editing-html",
-        WRITER_APPLY_DOCUMENT_HTML_RULES + HTML_MATH_AND_LINK_EXAMPLES,
-        "apply_content contract: targets, HTML array, math, heading-link, and ruby (furigana) examples, styles, reach",
-    ),
-    _Topic(
-        "review-modes",
-        WRITER_REVIEW_MODES_RULES,
-        "tracked changes off/record/wait; when you must not accept or reject",
-    ),
-    _Topic(
-        "search",
-        WRITER_SEARCH_RULES,
-        "find text anywhere (body, tables, boxes, shapes, headers, comments) + where it is",
-    ),
-    _Topic(
-        "navigation",
-        WRITER_NAVIGATION_RULES,
-        "map-first reading of large documents",
-    ),
-    _Topic(
-        "images",
-        WRITER_IMAGES_RULES,
-        "insert/replace/resize/crop, highlight passages on a picture + how a vision model sees images",
-    ),
+    _Topic("editing-html", WRITER_APPLY_DOCUMENT_HTML_RULES + HTML_MATH_AND_LINK_EXAMPLES, "apply_content contract: targets, HTML array, math, heading-link, and ruby (furigana) examples, styles, reach"),
+    _Topic("review-modes", WRITER_REVIEW_MODES_RULES, "tracked changes off/record/wait; when you must not accept or reject"),
+    _Topic("search", WRITER_SEARCH_RULES, "find text anywhere (body, tables, boxes, shapes, headers, comments) + where it is"),
+    _Topic("navigation", WRITER_NAVIGATION_RULES, "map-first reading of large documents"),
+    _Topic("images", WRITER_IMAGES_RULES, "insert/replace/resize/crop, highlight passages on a picture + how a vision model sees images"),
     _CONCURRENCY_TOPIC,
 )
 
@@ -140,40 +106,16 @@ _CALC_FORMULA_SYNTAX_MANUAL = CALC_FORMULA_SYNTAX_TEMPLATE.replace("{venv_policy
 
 _CALC_TOPICS: tuple[_Topic, ...] = (
     _Topic("workflow", CALC_WORKFLOW, "Calc workflow: read sheet, delegate, formulas, charts"),
-    _Topic(
-        "formula-syntax",
-        _CALC_FORMULA_SYNTAX_MANUAL,
-        "=PY() in Calc formulas",
-    ),
+    _Topic("formula-syntax", _CALC_FORMULA_SYNTAX_MANUAL, "=PY() in Calc formulas"),
     _Topic("directives", CALC_MANUAL_DIRECTIVES, "Calc delegation and file/sheet data rules"),
     _CONCURRENCY_TOPIC,
 )
 
-_DRAW_TOPICS: tuple[_Topic, ...] = (
-    _Topic("directives", DRAW_CORE_DIRECTIVES, "Draw/Impress delegation and file data rules"),
-    _Topic(
-        "get-image",
-        DRAW_GET_IMAGE_TOOL_LINE,
-        "image_get tool: page render and embedded shapes",
-    ),
-    _CONCURRENCY_TOPIC,
-)
+_DRAW_TOPICS: tuple[_Topic, ...] = (_Topic("directives", DRAW_CORE_DIRECTIVES, "Draw/Impress delegation and file data rules"), _Topic("get-image", DRAW_GET_IMAGE_TOOL_LINE, "image_get tool: page render and embedded shapes"), _CONCURRENCY_TOPIC)
 
-_GENERIC_TOPICS: tuple[_Topic, ...] = (
-    _Topic(
-        "editing",
-        GENERIC_EDIT_CONFIRMATION_RULES,
-        "use the tools, confirm edits by structured fields, re-read before targeted edits",
-    ),
-    _CONCURRENCY_TOPIC,
-)
+_GENERIC_TOPICS: tuple[_Topic, ...] = (_Topic("editing", GENERIC_EDIT_CONFIRMATION_RULES, "use the tools, confirm edits by structured fields, re-read before targeted edits"), _CONCURRENCY_TOPIC)
 
-_MANUALS: dict[str, tuple[_Topic, ...]] = {
-    "writer": _WRITER_TOPICS,
-    "calc": _CALC_TOPICS,
-    "draw": _DRAW_TOPICS,
-    "generic": _GENERIC_TOPICS,
-}
+_MANUALS: dict[str, tuple[_Topic, ...]] = {"writer": _WRITER_TOPICS, "calc": _CALC_TOPICS, "draw": _DRAW_TOPICS, "generic": _GENERIC_TOPICS}
 
 # Common aliases -> canonical topic, grouped by canonical id.
 _ALIASES_BY_TOPIC: dict[str, tuple[str, ...]] = {
@@ -186,11 +128,7 @@ _ALIASES_BY_TOPIC: dict[str, tuple[str, ...]] = {
     "concurrency": ("429", "rate-limit", "documents", "multi-document", "document-url"),
 }
 
-_ALIASES: dict[str, str] = {
-    alias: canon
-    for canon, aliases in _ALIASES_BY_TOPIC.items()
-    for alias in aliases
-}
+_ALIASES: dict[str, str] = {alias: canon for canon, aliases in _ALIASES_BY_TOPIC.items() for alias in aliases}
 
 
 def _app(doc_type: str | None) -> str:
@@ -253,10 +191,7 @@ def manual_index(doc_type: str | None = "writer", *, include_mcp: bool = False) 
     With doc_type=None (no document open) the index is neutral: it lists the always-available
     generic topics and says the full set follows the open document's type."""
     if doc_type is None:
-        lines = [
-            "OfficeAgent how-to topics — call manual_read(topic) to read one. No document is open; "
-            "topics follow the open document's type (writer, calc, draw). Available now:"
-        ]
+        lines = ["OfficeAgent how-to topics — call manual_read(topic) to read one. No document is open; topics follow the open document's type (writer, calc, draw). Available now:"]
     else:
         lines = ["OfficeAgent how-to topics — call manual_read(topic) to read one:"]
     lines += [f"- {t.id}: {t.summary}" for t in _topics_for(doc_type, include_mcp=include_mcp)]

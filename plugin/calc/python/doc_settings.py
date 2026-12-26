@@ -63,16 +63,7 @@ def _locale_block(ctx: Any, locale: Any) -> dict[str, Any]:
     """
     data = ctx.getServiceManager().createInstanceWithContext("com.sun.star.i18n.LocaleData", ctx)
     item = data.getLocaleItem(locale)
-    out: dict[str, Any] = {
-        "decimal_sep": item.decimalSeparator,
-        "group_sep": item.thousandSeparator,
-        "date_sep": item.dateSeparator,
-        "time_sep": item.timeSeparator,
-        "second_sep": item.time100SecSeparator,
-        "day_name_sep": item.LongDateDayOfWeekSeparator,
-        "am": item.timeAM,
-        "pm": item.timePM,
-    }
+    out: dict[str, Any] = {"decimal_sep": item.decimalSeparator, "group_sep": item.thousandSeparator, "date_sep": item.dateSeparator, "time_sep": item.timeSeparator, "second_sep": item.time100SecSeparator, "day_name_sep": item.LongDateDayOfWeekSeparator, "am": item.timeAM, "pm": item.timePM}
     # Acceptance patterns spell dates with Y, M and D whatever the locale's own keywords; the
     # first one with all three gives the order (en-US "M/D", "M/D/Y"; de-DE "D.M.", "D.M.Y";
     # i18npool/source/localedata/data). The list has no set order and may start with a short form.

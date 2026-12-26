@@ -14,10 +14,7 @@ from plugin.writer import text_analytics_egress as egress
 
 def test_get_writer_sections_emits_heading_once(monkeypatch):
     monkeypatch.setattr("plugin.writer.text_analytics_egress.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.build_heading_tree",
-        lambda doc: {"children": [{"text": "Introduction", "para_index": 0, "children": []}]},
-    )
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.build_heading_tree", lambda doc: {"children": [{"text": "Introduction", "para_index": 0, "children": []}]})
 
     class FakeEl:
         def __init__(self, text, is_para=True):
@@ -27,10 +24,7 @@ def test_get_writer_sections_emits_heading_once(monkeypatch):
         def supportsService(self, name):
             return self._is_para and name == "com.sun.star.text.Paragraph"
 
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.get_string_without_tracked_deletions",
-        lambda el, state=None: getattr(el, "text", ""),
-    )
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.get_string_without_tracked_deletions", lambda el, state=None: getattr(el, "text", ""))
 
     class FakeDoc:
         def __init__(self, elements):
@@ -42,25 +36,15 @@ def test_get_writer_sections_emits_heading_once(monkeypatch):
         def createEnumeration(self):
             return FakeUnoEnum(self.elements)
 
-    doc1 = FakeDoc([
-        FakeEl("Introduction"),
-        FakeEl("The body has enough words to pass the length filter easily."),
-    ])
+    doc1 = FakeDoc([FakeEl("Introduction"), FakeEl("The body has enough words to pass the length filter easily.")])
     secs1 = egress._get_writer_sections(doc1)
     expected1 = "Introduction\nThe body has enough words to pass the length filter easily."
     assert secs1 == [expected1]
     assert "Introduction\nIntroduction" not in secs1[0]
 
     # Second case: non-paragraph (table) before heading, para_index 1
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.build_heading_tree",
-        lambda doc: {"children": [{"text": "Introduction", "para_index": 1, "children": []}]},
-    )
-    doc2 = FakeDoc([
-        FakeEl("Table content", is_para=False),
-        FakeEl("Introduction"),
-        FakeEl("This body is definitely long enough to remain."),
-    ])
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.build_heading_tree", lambda doc: {"children": [{"text": "Introduction", "para_index": 1, "children": []}]})
+    doc2 = FakeDoc([FakeEl("Table content", is_para=False), FakeEl("Introduction"), FakeEl("This body is definitely long enough to remain.")])
     secs2 = egress._get_writer_sections(doc2)
     expected2 = "Introduction\nThis body is definitely long enough to remain."
     assert secs2 == [expected2]
@@ -68,10 +52,7 @@ def test_get_writer_sections_emits_heading_once(monkeypatch):
 
 def test_get_writer_sections_fallback_calls_writer_text_once(monkeypatch):
     monkeypatch.setattr("plugin.writer.text_analytics_egress.is_writer", lambda doc: True)
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.build_heading_tree",
-        lambda doc: {"children": [{"text": "Hi", "para_index": 0, "children": []}]},
-    )
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.build_heading_tree", lambda doc: {"children": [{"text": "Hi", "para_index": 0, "children": []}]})
 
     class FakeEl:
         def __init__(self, text):
@@ -80,10 +61,7 @@ def test_get_writer_sections_fallback_calls_writer_text_once(monkeypatch):
         def supportsService(self, name):
             return name == "com.sun.star.text.Paragraph"
 
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.get_string_without_tracked_deletions",
-        lambda el, state=None: getattr(el, "text", ""),
-    )
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.get_string_without_tracked_deletions", lambda el, state=None: getattr(el, "text", ""))
 
     class FakeDoc:
         def getText(self):
@@ -135,10 +113,7 @@ def test_selection_scope_does_not_fall_through_to_document(monkeypatch):
 
 
 def test_selection_scope_topics_uses_selection_string(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.text_analytics_egress.get_selection_text",
-        lambda _doc: "A" * 30,
-    )
+    monkeypatch.setattr("plugin.writer.text_analytics_egress.get_selection_text", lambda _doc: "A" * 30)
     monkeypatch.setattr("plugin.writer.text_analytics_egress.get_doc_language", lambda doc: "de")
 
     class FakeDoc:
@@ -236,9 +211,7 @@ def test_insert_topic_inner_error_raises(monkeypatch):
 
     doc = FakeDoc()
     with pytest.raises(ToolExecutionError) as exc_info:
-        egress.insert_text_analytics_result_into_doc(
-            None, doc, {"status": "ok", "result": {"topics": [], "error": "topic_model_failed: boom"}}
-        )
+        egress.insert_text_analytics_result_into_doc(None, doc, {"status": "ok", "result": {"topics": [], "error": "topic_model_failed: boom"}})
     assert "topic_model_failed" in str(exc_info.value)
     assert len(captured_html) == 0
 
@@ -318,17 +291,9 @@ def test_get_writer_sections_hides_multi_paragraph_tracked_deletions(monkeypatch
     monkeypatch.setattr("plugin.writer.text_analytics_egress.is_writer", lambda doc: True)
 
     p_head = FakeUnoPara([FakeUnoPortion("Text", "Heading One")], OutlineLevel=1)
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Visible start "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "deleted one"),
-    ], OutlineLevel=0)
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Visible start "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "deleted one")], OutlineLevel=0)
     p2 = FakeUnoPara([FakeUnoPortion("Text", "deleted middle paragraph")], OutlineLevel=0)
-    p3 = FakeUnoPara([
-        FakeUnoPortion("Text", "deleted tail "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "and visible ending that is long enough."),
-    ], OutlineLevel=0)
+    p3 = FakeUnoPara([FakeUnoPortion("Text", "deleted tail "), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "and visible ending that is long enough.")], OutlineLevel=0)
 
     class Doc:
         def getText(self):

@@ -12,12 +12,7 @@ from plugin.writer import review_authors
 
 
 class FakeAuthorAccess:
-    def __init__(
-        self,
-        store: dict[str, str],
-        commits: list[dict[str, str]] | None = None,
-        fail_commit_value: str | None = None,
-    ) -> None:
+    def __init__(self, store: dict[str, str], commits: list[dict[str, str]] | None = None, fail_commit_value: str | None = None) -> None:
         self.store = store
         self.staged = dict(store)
         self.commits = commits if commits is not None else []
@@ -72,14 +67,10 @@ def test_deletion_author_swaps_and_restores(clean_state: None, fake_profile: tup
     review_authors.end(ctx, prior)
 
 
-def test_deletion_author_keeps_insert_author_inside_own_insertion(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_deletion_author_keeps_insert_author_inside_own_insertion(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
-    monkeypatch.setattr(
-        review_authors, "inside_insertion_by", lambda _doc, _ranges, author, **_kw: author == review_authors.INSERT_AUTHOR
-    )
+    monkeypatch.setattr(review_authors, "inside_insertion_by", lambda _doc, _ranges, author, **_kw: author == review_authors.INSERT_AUTHOR)
 
     prior = review_authors.begin(ctx)
     with review_authors.deletion_author(object(), object(), strict=False):
@@ -88,9 +79,7 @@ def test_deletion_author_keeps_insert_author_inside_own_insertion(
     review_authors.end(ctx, prior)
 
 
-def test_begin_failed_returns_none_and_deletion_author_no_writes(
-    clean_state: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_begin_failed_returns_none_and_deletion_author_no_writes(clean_state: None, monkeypatch: pytest.MonkeyPatch) -> None:
     def _failing_access(_ctx: Any) -> Any:
         raise RuntimeError("cannot read profile")
 
@@ -108,9 +97,7 @@ def test_begin_failed_returns_none_and_deletion_author_no_writes(
     assert ran
 
 
-def test_deletion_author_failed_swap_runs_body_and_does_not_restore(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_deletion_author_failed_swap_runs_body_and_does_not_restore(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, commits = fake_profile
     ctx = object()
 
@@ -136,9 +123,7 @@ def test_deletion_author_failed_swap_runs_body_and_does_not_restore(
     assert len(commits) == initial_commits
 
 
-def test_deletion_author_failed_restore_is_swallowed(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_deletion_author_failed_restore_is_swallowed(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -171,9 +156,7 @@ def test_end_none_prior_never_calls_author_access(clean_state: None, monkeypatch
     assert not called
 
 
-def test_end_does_not_overwrite_external_author_change(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]
-) -> None:
+def test_end_does_not_overwrite_external_author_change(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]) -> None:
     store, commits = fake_profile
     ctx = object()
 
@@ -193,9 +176,7 @@ def test_end_does_not_overwrite_external_author_change(
     assert store["sn"] == "Smith"
 
 
-def test_end_restores_after_debug_hook_set_office_author(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]
-) -> None:
+def test_end_restores_after_debug_hook_set_office_author(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -213,9 +194,7 @@ def test_end_restores_after_debug_hook_set_office_author(
     assert store["sn"] == "OriginalSn"
 
 
-def test_end_current_equals_prior_does_no_write(
-    clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]
-) -> None:
+def test_end_current_equals_prior_does_no_write(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]) -> None:
     store, commits = fake_profile
     ctx = object()
 
@@ -240,32 +219,14 @@ def test_end_current_equals_prior_does_no_write(
         ({}, "en-US", "Unknown Author"),
     ],
 )
-def test_office_author(
-    monkeypatch: pytest.MonkeyPatch,
-    store: dict[str, str],
-    locale: str,
-    expected: str,
-) -> None:
+def test_office_author(monkeypatch: pytest.MonkeyPatch, store: dict[str, str], locale: str, expected: str) -> None:
     monkeypatch.setattr(review_authors, "_author_access", lambda _ctx: FakeAuthorAccess(store))
     monkeypatch.setattr(review_authors, "get_lo_locale", lambda _ctx: locale)
     assert review_authors.office_author(object()) == expected
 
 
-@pytest.mark.parametrize(
-    ("active", "store", "expected"),
-    [
-        ("OfficeAgent", {"givenname": "Alice", "sn": "Smith"}, "OfficeAgent"),
-        (None, {"givenname": "Alice", "sn": "Smith"}, "Alice Smith"),
-        (None, {}, None),
-    ],
-)
-def test_recording_author(
-    clean_state: None,
-    monkeypatch: pytest.MonkeyPatch,
-    active: str | None,
-    store: dict[str, str],
-    expected: str | None,
-) -> None:
+@pytest.mark.parametrize(("active", "store", "expected"), [("OfficeAgent", {"givenname": "Alice", "sn": "Smith"}, "OfficeAgent"), (None, {"givenname": "Alice", "sn": "Smith"}, "Alice Smith"), (None, {}, None)])
+def test_recording_author(clean_state: None, monkeypatch: pytest.MonkeyPatch, active: str | None, store: dict[str, str], expected: str | None) -> None:
     if active is not None:
         review_authors._state.last = active
 
@@ -280,12 +241,7 @@ def test_recording_author(
 
 
 @pytest.mark.parametrize("stuck_author", [review_authors.INSERT_AUTHOR, review_authors.DELETE_AUTHOR])
-def test_restore_after_crash_puts_back_saved_name(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    monkeypatch: pytest.MonkeyPatch,
-    stuck_author: str,
-) -> None:
+def test_restore_after_crash_puts_back_saved_name(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch, stuck_author: str) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -298,10 +254,7 @@ def test_restore_after_crash_puts_back_saved_name(
     assert store == {"givenname": "OriginalGiven", "sn": "OriginalSn", "fathersname": ""}
 
 
-def test_restore_after_crash_keeps_real_user_name(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-) -> None:
+def test_restore_after_crash_keeps_real_user_name(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]]) -> None:
     store, commits = fake_profile
     ctx = object()
 
@@ -318,11 +271,7 @@ def test_restore_after_crash_keeps_real_user_name(
 
 
 @pytest.mark.parametrize("raw_content", [None, "{", '["x"]'])
-def test_restore_after_crash_without_usable_saved_name_leaves_profile(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    raw_content: str | None,
-) -> None:
+def test_restore_after_crash_without_usable_saved_name_leaves_profile(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], raw_content: str | None) -> None:
     store, commits = fake_profile
     ctx = object()
     store["givenname"] = review_authors.INSERT_AUTHOR
@@ -340,11 +289,7 @@ def test_restore_after_crash_without_usable_saved_name_leaves_profile(
     assert store == {"givenname": review_authors.INSERT_AUTHOR, "sn": ""}
 
 
-def test_nested_begin_keeps_saved_user_name(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_nested_begin_keeps_saved_user_name(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -356,11 +301,7 @@ def test_nested_begin_keeps_saved_user_name(
     assert store == {"givenname": "OriginalGiven", "sn": "OriginalSn", "fathersname": ""}
 
 
-def test_begin_swaps_when_saved_name_cannot_be_written(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_begin_swaps_when_saved_name_cannot_be_written(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -374,11 +315,7 @@ def test_begin_swaps_when_saved_name_cannot_be_written(
     assert store["givenname"] == review_authors.INSERT_AUTHOR
 
 
-def test_begin_respects_split_author_colors_flag(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_begin_respects_split_author_colors_flag(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
 
@@ -397,11 +334,7 @@ def test_begin_respects_split_author_colors_flag(
     review_authors.end(ctx, prior)
 
 
-def test_restore_after_crash_recovers_legacy_profile_with_fathersname(
-    clean_state: None,
-    fake_profile: tuple[dict[str, str], list[dict[str, str]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_restore_after_crash_recovers_legacy_profile_with_fathersname(clean_state: None, fake_profile: tuple[dict[str, str], list[dict[str, str]]], monkeypatch: pytest.MonkeyPatch) -> None:
     store, _commits = fake_profile
     ctx = object()
 

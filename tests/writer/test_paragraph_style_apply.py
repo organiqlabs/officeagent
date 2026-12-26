@@ -22,13 +22,11 @@ import pytest
 from plugin.tests.testing_utils import DisposedException
 from plugin.writer import paragraph_style_apply
 
+
 def test_summarize_char_overrides_is_json_safe_and_first_portion_wins():
     posture = type("FontSlant", (), {"__module__": "uno", "value": "ITALIC"})()
 
-    overrides = [
-        (object(), {"CharFontName": "Times New Roman", "CharHeight": 12.0, "CharLocale": object(), "CharPosture": posture}),
-        (object(), {"CharFontName": "Courier"}),
-    ]
+    overrides = [(object(), {"CharFontName": "Times New Roman", "CharHeight": 12.0, "CharLocale": object(), "CharPosture": posture}), (object(), {"CharFontName": "Courier"})]
     summary = paragraph_style_apply._summarize_char_overrides(overrides)
 
     assert summary == {"CharFontName": "Times New Roman", "CharHeight": 12.0, "CharPosture": 2}
@@ -37,14 +35,7 @@ def test_summarize_char_overrides_is_json_safe_and_first_portion_wins():
 
 def test_summarize_char_overrides_reports_asian_complex():
     """style_props clears Asian/Complex font slots; the report must say so (honest, not silent)."""
-    overrides = [(object(), {
-        "CharFontName": "Times New Roman",
-        "CharFontNameAsian": "SimSun",
-        "CharFontNameComplex": "Tahoma",
-        "CharHeight": 12.0,
-        "CharHeightAsian": 10.5,
-        "CharHeightComplex": 11.0,
-    })]
+    overrides = [(object(), {"CharFontName": "Times New Roman", "CharFontNameAsian": "SimSun", "CharFontNameComplex": "Tahoma", "CharHeight": 12.0, "CharHeightAsian": 10.5, "CharHeightComplex": 11.0})]
     summary = paragraph_style_apply._summarize_char_overrides(overrides)
 
     assert summary["CharFontNameAsian"] == "SimSun"
@@ -158,9 +149,7 @@ def test_apply_paragraph_style_capture_failure_and_disposal():
     _batch_reads(portion)
     portion.getPropertySetInfo.return_value = info
 
-    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(
-        doc, _make_style_cursor([_make_para([portion])]), "Heading 1", clear_direct="none"
-    )
+    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(doc, _make_style_cursor([_make_para([portion])]), "Heading 1", clear_direct="none")
     assert rep.get("capture_incomplete") is True
     assert "warning" in rep
     assert rep.get("preserved_char_overrides", {}).get("CharWeight") == 150
@@ -188,9 +177,7 @@ def test_apply_paragraph_style_restore_failure_is_not_capture_incomplete():
     restore_cursor.setPropertyValue.side_effect = RuntimeError("read-only")
     portion.getText.return_value.createTextCursorByRange.return_value = restore_cursor
 
-    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(
-        doc, _make_style_cursor([_make_para([portion])]), "Heading 1", clear_direct="none"
-    )
+    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(doc, _make_style_cursor([_make_para([portion])]), "Heading 1", clear_direct="none")
     assert rep.get("capture_incomplete") is not True
     assert "could not be re-applied" in rep["warning"]
     assert "could not be read" not in rep["warning"]
@@ -206,12 +193,8 @@ def test_apply_paragraph_style_negative_caches_failed_property_set_info():
     portion.getPropertySetInfo.return_value = None
 
     style_cache = {}
-    rep1 = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(
-        doc, _make_style_cursor([_make_para([portion])]), "Heading 1", style_cache=style_cache
-    )
-    rep2 = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(
-        doc, _make_style_cursor([_make_para([portion])]), "Heading 1", style_cache=style_cache
-    )
+    rep1 = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(doc, _make_style_cursor([_make_para([portion])]), "Heading 1", style_cache=style_cache)
+    rep2 = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(doc, _make_style_cursor([_make_para([portion])]), "Heading 1", style_cache=style_cache)
 
     assert portion.getPropertySetInfo.call_count == 1
     assert rep1.get("capture_incomplete") is True
@@ -262,9 +245,7 @@ def test_capture_direct_char_overrides_descends_into_table_cells():
     table = MagicMock()
     table.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextTable"
     table.getCellNames.return_value = ["A1", "B1"]
-    table.getCellByName.side_effect = lambda name: (
-        (_ for _ in ()).throw(RuntimeError("bad cell")) if name == "A1" else cell_ok
-    )
+    table.getCellByName.side_effect = lambda name: ((_ for _ in ()).throw(RuntimeError("bad cell")) if name == "A1" else cell_ok)
 
     overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(doc, _make_style_cursor([table]), {})
     assert len(overrides) == 1
@@ -278,22 +259,13 @@ def test_capture_direct_char_overrides_skips_run_only_names_without_failure():
     from plugin.writer.paragraph_style_apply import _capture_direct_char_overrides
 
     portion = MagicMock()
-    portion.getPropertyValue.side_effect = lambda name: (
-        "Text" if name == "TextPortionType" else 150.0 if name == "CharWeight" else "Emphasis"
-    )
+    portion.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else 150.0 if name == "CharWeight" else "Emphasis")
     _batch_reads(portion)
-    info = SimpleNamespace(
-        getProperties=lambda: [
-            SimpleNamespace(Name="CharWeight", Attributes=0),
-            SimpleNamespace(Name="CharStyleName", Attributes=0),
-        ]
-    )
+    info = SimpleNamespace(getProperties=lambda: [SimpleNamespace(Name="CharWeight", Attributes=0), SimpleNamespace(Name="CharStyleName", Attributes=0)])
     portion.getPropertySetInfo.return_value = info
 
     style = MagicMock()
-    style.getPropertySetInfo.return_value = SimpleNamespace(
-        hasPropertyByName=lambda name: name == "CharWeight"
-    )
+    style.getPropertySetInfo.return_value = SimpleNamespace(hasPropertyByName=lambda name: name == "CharWeight")
     style.getPropertyValue.side_effect = lambda name: 100.0 if name == "CharWeight" else RuntimeError("missing")
 
     para = MagicMock()
@@ -304,10 +276,7 @@ def test_capture_direct_char_overrides_skips_run_only_names_without_failure():
         it = iter(items)
         sentinel = object()
         nxt = [next(it, sentinel)]
-        return SimpleNamespace(
-            hasMoreElements=lambda: nxt[0] is not sentinel,
-            nextElement=lambda: (nxt[0], nxt.__setitem__(0, next(it, sentinel)))[0],
-        )
+        return SimpleNamespace(hasMoreElements=lambda: nxt[0] is not sentinel, nextElement=lambda: (nxt[0], nxt.__setitem__(0, next(it, sentinel)))[0])
 
     para.createEnumeration.side_effect = lambda: _enum([portion])
 
@@ -330,6 +299,7 @@ def test_capture_direct_char_overrides_skips_run_only_names_without_failure():
 
 def test_capture_direct_char_overrides_compares_complex_colors_by_value():
     """Fresh XComplexColor proxies with matching values are not overrides; differing ones are kept."""
+
     def _complex_color(color_type=0, theme=-1, rgb=-1):
         cc = MagicMock()
         cc.getType.return_value = color_type
@@ -337,47 +307,24 @@ def test_capture_direct_char_overrides_compares_complex_colors_by_value():
         cc.resolveColor.return_value = rgb
         return cc
 
-    complex_names = (
-        "CharComplexColor",
-        "CharBackgroundComplexColor",
-        "CharUnderlineComplexColor",
-        "CharOverlineComplexColor",
-        "CharBottomBorderComplexColor",
-    )
+    complex_names = ("CharComplexColor", "CharBackgroundComplexColor", "CharUnderlineComplexColor", "CharOverlineComplexColor", "CharBottomBorderComplexColor")
     themed_bg = _complex_color(4, 4, 0x4472C4)
     doc, _para_styles, style = _make_style_doc()
     style.getPropertySetInfo.return_value.hasPropertyByName.return_value = True
-    style.getPropertyValue.side_effect = lambda name: (
-        None if name == "CharBottomBorderComplexColor"
-        else _complex_color() if name.endswith("ComplexColor")
-        else (100.0 if name == "CharWeight" else -1)
-    )
+    style.getPropertyValue.side_effect = lambda name: (None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1))
     info = _make_prop_info(*complex_names, "CharColor", "CharWeight")
 
     plain = MagicMock()
-    plain.getPropertyValue.side_effect = lambda name: (
-        "Text" if name == "TextPortionType"
-        else None if name == "CharBottomBorderComplexColor"
-        else _complex_color() if name.endswith("ComplexColor")
-        else (100.0 if name == "CharWeight" else -1)
-    )
+    plain.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1))
     _batch_reads(plain)
     plain.getPropertySetInfo.return_value = info
 
     bold = MagicMock()
-    bold.getPropertyValue.side_effect = lambda name: (
-        "Text" if name == "TextPortionType"
-        else None if name == "CharBottomBorderComplexColor"
-        else themed_bg if name == "CharBackgroundComplexColor"
-        else _complex_color() if name.endswith("ComplexColor")
-        else (150.0 if name == "CharWeight" else -1)
-    )
+    bold.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else themed_bg if name == "CharBackgroundComplexColor" else _complex_color() if name.endswith("ComplexColor") else (150.0 if name == "CharWeight" else -1))
     _batch_reads(bold)
     bold.getPropertySetInfo.return_value = info
 
-    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(
-        doc, _make_style_cursor([_make_para([plain, bold])]), {}
-    )
+    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(doc, _make_style_cursor([_make_para([plain, bold])]), {})
     assert failures == 0
     assert notes == []
     assert len(overrides) == 1
@@ -399,9 +346,7 @@ def test_capture_direct_char_overrides_reads_each_portion_in_one_batch():
     doc, _para_styles, _style = _make_style_doc()
     portions = [_make_bold_portion(), _make_bold_portion()]
 
-    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(
-        doc, _make_style_cursor([_make_para(portions)]), {}
-    )
+    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(doc, _make_style_cursor([_make_para(portions)]), {})
 
     assert [props for _pc, props in overrides] == [{"CharWeight": 150, "CharColor": 7}] * 2
     assert (failures, notes) == (0, [])
@@ -419,9 +364,7 @@ def test_capture_direct_char_overrides_reads_singly_when_the_batch_fails(batch: 
     else:
         portion.getPropertyValues.side_effect = RuntimeError("batch failed")
 
-    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(
-        doc, _make_style_cursor([_make_para([portion])]), {}
-    )
+    overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(doc, _make_style_cursor([_make_para([portion])]), {})
 
     assert [props for _pc, props in overrides] == [{"CharWeight": 150, "CharColor": 7}]
     # The failed batch itself is not a lost read.
@@ -440,9 +383,7 @@ def test_paragraph_revert_states_incomplete_walk_and_enum_error():
     cursor.createEnumeration.side_effect = [MagicMock(hasMoreElements=MagicMock(return_value=False)), doc_enum]
 
     doc, _para_styles, _style = _make_style_doc()
-    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(
-        doc, cursor, "Heading 1", clear_direct="none", author="Alice Smith"
-    )
+    rep = paragraph_style_apply.apply_paragraph_style_preserving_direct_char(doc, cursor, "Heading 1", clear_direct="none", author="Alice Smith")
     assert rep["tracked"] is False
     assert rep["style_unreviewed"] is True
     assert "without a tracked change" in rep["warning"]
@@ -459,12 +400,7 @@ def _fake_portion(kind: str, *, text: str = "", is_start: bool = True, ident: st
         p.getPropertyValue.side_effect = lambda n: "Text" if n == "TextPortionType" else None
         p.getString.return_value = text
     else:
-        props = {
-            "TextPortionType": "Redline",
-            "RedlineType": kind,
-            "IsStart": is_start,
-            "RedlineIdentifier": ident,
-        }
+        props = {"TextPortionType": "Redline", "RedlineType": kind, "IsStart": is_start, "RedlineIdentifier": ident}
         p.getPropertyValue.side_effect = lambda n: props.get(n)
     return p
 
@@ -473,16 +409,7 @@ def _fake_portion(kind: str, *, text: str = "", is_start: bool = True, ident: st
     ("portions", "expected"),
     [
         # Whole-paragraph Format before ParagraphFormat -> True
-        (
-            [
-                _fake_portion("Format", is_start=True, ident="1"),
-                _fake_portion("ParagraphFormat", is_start=True, ident="2"),
-                _fake_portion("Text", text="hello"),
-                _fake_portion("ParagraphFormat", is_start=False, ident="2"),
-                _fake_portion("Format", is_start=False, ident="1"),
-            ],
-            True,
-        ),
+        ([_fake_portion("Format", is_start=True, ident="1"), _fake_portion("ParagraphFormat", is_start=True, ident="2"), _fake_portion("Text", text="hello"), _fake_portion("ParagraphFormat", is_start=False, ident="2"), _fake_portion("Format", is_start=False, ident="1")], True),
         # One Format redline per run, the first before ParagraphFormat, together covering
         # the paragraph (a paragraph style then a whole-paragraph CharPosture) -> True
         (
@@ -502,16 +429,7 @@ def _fake_portion(kind: str, *, text: str = "", is_start: bool = True, ident: st
             True,
         ),
         # ParagraphFormat first -> False
-        (
-            [
-                _fake_portion("ParagraphFormat", is_start=True, ident="1"),
-                _fake_portion("Format", is_start=True, ident="2"),
-                _fake_portion("Text", text="hello"),
-                _fake_portion("Format", is_start=False, ident="2"),
-                _fake_portion("ParagraphFormat", is_start=False, ident="1"),
-            ],
-            False,
-        ),
+        ([_fake_portion("ParagraphFormat", is_start=True, ident="1"), _fake_portion("Format", is_start=True, ident="2"), _fake_portion("Text", text="hello"), _fake_portion("Format", is_start=False, ident="2"), _fake_portion("ParagraphFormat", is_start=False, ident="1")], False),
         # Partial Format (ends before text finishes) -> False
         (
             [
@@ -537,14 +455,7 @@ def _fake_portion(kind: str, *, text: str = "", is_start: bool = True, ident: st
             False,
         ),
         # No ParagraphFormat -> False
-        (
-            [
-                _fake_portion("Format", is_start=True, ident="1"),
-                _fake_portion("Text", text="hello"),
-                _fake_portion("Format", is_start=False, ident="1"),
-            ],
-            False,
-        ),
+        ([_fake_portion("Format", is_start=True, ident="1"), _fake_portion("Text", text="hello"), _fake_portion("Format", is_start=False, ident="1")], False),
     ],
 )
 def test_format_reject_drops_paragraph_restore(portions: list[MagicMock], expected: bool):
@@ -562,18 +473,7 @@ def test_paragraph_revert_states_skips_void_values_and_names_unrestorable():
     from types import SimpleNamespace
     from typing import Any
 
-    info_names = (
-        "ParaStyleName",
-        "NumberingStyleName",
-        "ListLabelString",
-        "NumberingRules",
-        "ParaLeftMargin",
-        "ParaRegisterModeActive",
-        "DropCapCharStyleName",
-        "ParRsid",
-        "TopBorderComplexColor",
-        "CharFontName",
-    )
+    info_names = ("ParaStyleName", "NumberingStyleName", "ListLabelString", "NumberingRules", "ParaLeftMargin", "ParaRegisterModeActive", "DropCapCharStyleName", "ParRsid", "TopBorderComplexColor", "CharFontName")
 
     def _make_para(values: dict[str, Any], direct_names: set[str]):
         def _empty_enum():
@@ -587,32 +487,18 @@ def test_paragraph_revert_states_skips_void_values_and_names_unrestorable():
             return values.get(name)
 
         def _get_states(names: tuple[str, ...]):
-            return [
-                SimpleNamespace(value="DIRECT_VALUE" if n in direct_names else "DEFAULT_VALUE")
-                for n in names
-            ]
+            return [SimpleNamespace(value="DIRECT_VALUE" if n in direct_names else "DEFAULT_VALUE") for n in names]
 
         para = MagicMock()
         para.supportsService.side_effect = lambda s: s == "com.sun.star.text.Paragraph"
-        para.getPropertySetInfo.return_value.getProperties.return_value = [
-            SimpleNamespace(Name=n, Attributes=0) for n in info_names
-        ]
+        para.getPropertySetInfo.return_value.getProperties.return_value = [SimpleNamespace(Name=n, Attributes=0) for n in info_names]
         para.getPropertyValue.side_effect = _get_val
         para.getPropertyStates.side_effect = _get_states
         para.createEnumeration.side_effect = _empty_enum
         return para
 
     para1 = _make_para(
-        {
-            "ParaStyleName": "Standard",
-            "NumberingStyleName": "",
-            "ListLabelString": "",
-            "ParaLeftMargin": None,
-            "ParaRegisterModeActive": True,
-            "DropCapCharStyleName": "Emphasis",
-            "ParRsid": 5,
-            "TopBorderComplexColor": None,
-        },
+        {"ParaStyleName": "Standard", "NumberingStyleName": "", "ListLabelString": "", "ParaLeftMargin": None, "ParaRegisterModeActive": True, "DropCapCharStyleName": "Emphasis", "ParRsid": 5, "TopBorderComplexColor": None},
         {"ParaLeftMargin", "ParaRegisterModeActive", "DropCapCharStyleName", "ParRsid", "TopBorderComplexColor"},
     )
     cursor1 = MagicMock()
@@ -621,8 +507,7 @@ def test_paragraph_revert_states_skips_void_values_and_names_unrestorable():
     enum1.nextElement.return_value = para1
     cursor1.createEnumeration.return_value = enum1
 
-    with patch("plugin.writer.paragraph_style_apply.cursor_spanning_range", return_value=MagicMock()), \
-         patch("plugin.writer.paragraph_style_apply.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)):
+    with patch("plugin.writer.paragraph_style_apply.cursor_spanning_range", return_value=MagicMock()), patch("plugin.writer.paragraph_style_apply.create_property_value", side_effect=lambda n, v: SimpleNamespace(Name=n, Value=v)):
         states, incomplete = paragraph_style_apply.paragraph_revert_states(cursor1, "Heading 1")
 
     assert incomplete is False
@@ -631,15 +516,7 @@ def test_paragraph_revert_states_skips_void_values_and_names_unrestorable():
     assert captured_names == ["ParaStyleName", "ParaRegisterModeActive"]
     assert states[0].unrestorable == ("DropCapCharStyleName",)
 
-    para2 = _make_para(
-        {
-            "ParaStyleName": "Standard",
-            "NumberingStyleName": "",
-            "ListLabelString": "",
-            "ParRsid": 5,
-        },
-        {"ParRsid"},
-    )
+    para2 = _make_para({"ParaStyleName": "Standard", "NumberingStyleName": "", "ListLabelString": "", "ParRsid": 5}, {"ParRsid"})
     cursor2 = MagicMock()
     enum2 = MagicMock()
     enum2.hasMoreElements.side_effect = [True, False]

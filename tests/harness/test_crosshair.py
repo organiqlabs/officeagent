@@ -20,11 +20,7 @@ _PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "plugin"
 
 def _fake_crosshair(monkeypatch: pytest.MonkeyPatch, returncode: int, stdout: str = "", stderr: str = "") -> None:
     monkeypatch.setattr(crosshair, "find_crosshair", lambda: "crosshair")
-    monkeypatch.setattr(
-        crosshair.subprocess,
-        "run",
-        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, returncode, stdout, stderr),
-    )
+    monkeypatch.setattr(crosshair.subprocess, "run", lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, returncode, stdout, stderr))
 
 
 @pytest.mark.parametrize("returncode", [1, 2, -9])
@@ -93,10 +89,5 @@ def test_plugin_directives_parse() -> None:
     """One malformed ``# crosshair:`` line stops CrossHair for a file target that contains it."""
     if importlib.util.find_spec("crosshair") is None:
         pytest.skip("CrossHair is not installed.")
-    result = subprocess.run(
-        [sys.executable, "-c", _DIRECTIVE_SCAN, str(_PLUGIN_ROOT)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run([sys.executable, "-c", _DIRECTIVE_SCAN, str(_PLUGIN_ROOT)], capture_output=True, text=True, check=True)
     assert not result.stdout, "Malformed CrossHair directives:\n" + result.stdout

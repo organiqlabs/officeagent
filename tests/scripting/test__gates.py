@@ -19,12 +19,7 @@ from plugin.contrib.compiled_python_executor.executor import SandboxExecutor
 from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy
 from tests.scripting.sandbox_support import refuse_sigalrm
 
-_MIXED_GRID = [
-    [1.0, "label", 10.0],
-    [2.0, "x", 20.0],
-    [3.0, "y", 30.0],
-    [4.0, "z", 40.0],
-]
+_MIXED_GRID = [[1.0, "label", 10.0], [2.0, "x", 20.0], [3.0, "y", 30.0], [4.0, "z", 40.0]]
 
 
 def _norm_path_for_compare(path: str) -> str:
@@ -50,10 +45,7 @@ def test_is_path_metadata_callable_accepts_windows_ntpath_names():
 
 def test_os_path_metadata_allowed_without_files_sandbox_flag():
     import os.path
-    from plugin.contrib.compiled_python_executor._gates import (
-        _check_dangerous_value,
-        _get_os_path_metadata_ids,
-    )
+    from plugin.contrib.compiled_python_executor._gates import _check_dangerous_value, _get_os_path_metadata_ids
 
     assert id(os.path.exists) in _get_os_path_metadata_ids()
     _check_dangerous_value(os.path.exists, authorized_imports=[])
@@ -73,9 +65,7 @@ def test_nested_generatorexp_via_executor():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
     executor.send_variables({"data": _MIXED_GRID})
-    executor(
-        "result = float(sum(v for row in data for v in row if isinstance(v, (int, float))))",
-    )
+    executor("result = float(sum(v for row in data for v in row if isinstance(v, (int, float))))")
     assert executor.state["result"] == 110.0
 
 
@@ -108,6 +98,7 @@ def test_executor_allows_version_attribute(value):
     executor = _executor_with_dummy_version()
     executor(value)
     assert executor.state["result"] == "1.2.3"
+
 
 def test_executor_still_forbids_class_dunder():
     executor = _executor_with_dummy_version()
@@ -189,22 +180,10 @@ def test_executor_allows_string_identity_dunders():
 @pytest.mark.parametrize(
     "code",
     [
-        pytest.param(
-            "class Box:\n    pass\nobj = Box()\nresult = obj.__class__",
-            id="instance_class",
-        ),
-        pytest.param(
-            "class Box:\n    pass\nobj = Box()\nresult = type(obj).__subclasses__",
-            id="type_subclasses",
-        ),
-        pytest.param(
-            "class Box:\n    pass\nobj = Box()\nresult = getattr(obj, '__class__')",
-            id="getattr_class",
-        ),
-        pytest.param(
-            "result = getattr(int, '__subclasses__')",
-            id="getattr_subclasses",
-        ),
+        pytest.param("class Box:\n    pass\nobj = Box()\nresult = obj.__class__", id="instance_class"),
+        pytest.param("class Box:\n    pass\nobj = Box()\nresult = type(obj).__subclasses__", id="type_subclasses"),
+        pytest.param("class Box:\n    pass\nobj = Box()\nresult = getattr(obj, '__class__')", id="getattr_class"),
+        pytest.param("result = getattr(int, '__subclasses__')", id="getattr_subclasses"),
     ],
 )
 def test_executor_still_forbids_escape_dunders(code: str) -> None:
@@ -249,6 +228,7 @@ def test_platform_os_is_not_the_os_module(value, value_2, value_3):
     except (InterpreterError, AttributeError):
         return
     raise AssertionError(value_3)
+
 
 def test_evaluate_import_hide_blocklist():
     """Executor import failure must not dump the blocklist or expose duckdb."""
@@ -313,6 +293,7 @@ def test_with_suppressing_manager_does_not_swallow_return():
     class Suppress:
         def __enter__(self):
             return self
+
         def __exit__(self, exc_type, exc_val, exc_tb):
             return True
 
@@ -335,6 +316,7 @@ def test_with_suppressing_manager_suppresses_exception():
     class Suppress:
         def __enter__(self):
             return self
+
         def __exit__(self, exc_type, exc_val, exc_tb):
             return True
 
@@ -418,6 +400,7 @@ def test_with_target_unpacking():
     class PairManager:
         def __enter__(self):
             return (10, 20)
+
         def __exit__(self, *args):
             pass
 
@@ -650,10 +633,13 @@ def f():
 p = print
 """)
 
-    assert executor("""
+    assert (
+        executor("""
 f()
 p("from p")
-""").logs == "from f\nfrom p\n"
+""").logs
+        == "from f\nfrom p\n"
+    )
 
     exec_a = SandboxExecutor(additional_authorized_imports=[])
     exec_a.send_tools({})
@@ -1251,10 +1237,7 @@ except TypeError:
 def test_slice9_timeout_validation_and_unwinding():
     import time
     from concurrent.futures import ThreadPoolExecutor as TPE
-    from plugin.contrib.compiled_python_executor._gates import (
-        ExecutionTimeoutError,
-        timeout,
-    )
+    from plugin.contrib.compiled_python_executor._gates import ExecutionTimeoutError, timeout
     from plugin.contrib.compiled_python_executor.executor import Runner
 
     runner = Runner(drain_on_timeout=False)
@@ -1424,12 +1407,7 @@ def test_b3_parent_module_rejected_when_only_child_is_extra():
 def test_future_annotations_and_collections_abc_execute():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
-    code_future = (
-        "from __future__ import annotations\n"
-        "def f(x: int) -> int:\n"
-        "    return x\n"
-        "result = f(1)\n"
-    )
+    code_future = "from __future__ import annotations\ndef f(x: int) -> int:\n    return x\nresult = f(1)\n"
     executor(code_future)
     assert executor.state["result"] == 1
 
@@ -1496,6 +1474,7 @@ def test_operator_loader_and_spec_checks():
     assert "Forbidden access to function" in str(exc_info.value)
 
     import os
+
     executor.send_variables({"f": os.remove})
     with pytest.raises(InterpreterError) as exc_info:
         executor('f(".")')
@@ -1982,9 +1961,7 @@ for i in range(10):
             if callable(expected_val):
                 assert callable(executor.state[var])
             else:
-                assert executor.state[var] == expected_val, (
-                    f"Mismatch for {var}: executor got {executor.state[var]!r}, exec got {expected_val!r} in snippet: {snippet}"
-                )
+                assert executor.state[var] == expected_val, f"Mismatch for {var}: executor got {executor.state[var]!r}, exec got {expected_val!r} in snippet: {snippet}"
 
 
 def test_string_format_safe_formatter_and_wrapper_privates():
@@ -2010,12 +1987,7 @@ def test_string_format_safe_formatter_and_wrapper_privates():
         assert "Forbidden access to dunder attribute" in str(exc.value)
 
     # Wrapper private attributes are hidden.
-    for expr in [
-        "import operator\nx = operator._real_module",
-        "import string\nx = string._real_module",
-        "import string\nx = string._authorized_imports",
-        "import string, operator\nx = string.Formatter().get_field('0._real_module', [operator], {})",
-    ]:
+    for expr in ["import operator\nx = operator._real_module", "import string\nx = string._real_module", "import string\nx = string._authorized_imports", "import string, operator\nx = string.Formatter().get_field('0._real_module', [operator], {})"]:
         with pytest.raises((InterpreterError, AttributeError)):
             executor(expr)
 
@@ -2054,6 +2026,7 @@ r5 = operator.methodcaller("upper")("hello")
     # Tip: cache one wrapper per raw module to avoid unbounded growth across executors.
     from plugin.contrib.compiled_python_executor._gates import get_safe_module
     import operator
+
     list_a = ["operator"]
     list_b = ["operator"]
     mod_a1 = get_safe_module(operator, list_a)
@@ -2094,7 +2067,6 @@ def test_operator_and_string_star_imports():
     assert executor.state["fmt"] == "hi"
 
 
-
 def test_numpy_pickle_policy_enforcement(monkeypatch):
     executor = SandboxExecutor(additional_authorized_imports=["numpy", "pandas", "functools"])
     executor.send_tools({})
@@ -2105,6 +2077,7 @@ def test_numpy_pickle_policy_enforcement(monkeypatch):
         def fake(*args: Any, **kwargs: Any) -> str:
             calls_recorded.append((mod, name, args, kwargs))
             return "ok"
+
         fake.__module__ = mod
         fake.__name__ = name
         return fake
@@ -2121,6 +2094,7 @@ def test_numpy_pickle_policy_enforcement(monkeypatch):
         write_array = fake_write_array
         load = fake_load
         read_array = fake_read_array
+
     FakeNp.__module__ = "numpy"
 
     np_obj = FakeNp()
@@ -2185,6 +2159,7 @@ def test_numpy_pickle_policy_enforcement(monkeypatch):
     # from numpy import save as s with fake.
     import sys
     import types
+
     fake_mod = types.ModuleType("numpy")
     setattr(fake_mod, "save", fake_save)
     monkeypatch.setitem(sys.modules, "numpy", fake_mod)
@@ -2399,6 +2374,7 @@ def test_stable_tool_wrappers_and_safety_checks():
 
     # 2. Custom tool returning dangerous value is rejected
     import os
+
     def evil_tool():
         return os
 
@@ -2465,22 +2441,7 @@ def test_gates_files_relax(tmp_path):
 
     proxy, _file_os_ids = get_file_os_proxy()
     policy = build_sandbox_policy(files=True)
-    executor = SandboxExecutor(
-        additional_authorized_imports=[
-            "os",
-            "posixpath",
-            "ntpath",
-            "genericpath",
-            "pathlib",
-            "pathlib.*",
-            "shutil",
-            "io",
-            "tempfile",
-            "glob",
-        ],
-        additional_functions={"open": open},
-        policy=policy,
-    )
+    executor = SandboxExecutor(additional_authorized_imports=["os", "posixpath", "ntpath", "genericpath", "pathlib", "pathlib.*", "shutil", "io", "tempfile", "glob"], additional_functions={"open": open}, policy=policy)
     executor.send_tools({})
 
     executor("import os\nresult = '_FileOsProxy' in str(type(os))")
@@ -2493,6 +2454,7 @@ def test_gates_files_relax(tmp_path):
     with open(target_file, "w") as f:
         f.write("target")
     import os as _real_os
+
     link_is_symlink = False
     try:
         _real_os.symlink(target_file, link_file)
@@ -2520,13 +2482,7 @@ scandir_type = type(scandir)
         assert _norm_path_for_compare(executor.state["link_dest"]) == _norm_path_for_compare(target_file)
     assert executor.state["p"] in ("a/b", "a\\b")
 
-    for op in (
-        "os.system('echo hi')",
-        "os.getpid()",
-        "os.chdir('.')",
-        "os.open('x', 0)",
-        "os.fork()",
-    ):
+    for op in ("os.system('echo hi')", "os.getpid()", "os.chdir('.')", "os.open('x', 0)", "os.fork()"):
         with pytest.raises((InterpreterError, AttributeError)):
             executor(f"import os\n{op}")
 
@@ -2562,23 +2518,7 @@ scandir_type = type(scandir)
 @pytest.mark.skipif(sys.platform == "win32", reason="os relax uses /dev/null and pty (Unix-only)")
 def test_gates_os_relax():
     policy = build_sandbox_policy(os_=True)
-    executor = SandboxExecutor(
-        additional_authorized_imports=[
-            "os",
-            "os.*",
-            "posixpath",
-            "ntpath",
-            "genericpath",
-            "pathlib",
-            "pathlib.*",
-            "glob",
-            "subprocess.*",
-            "multiprocessing.*",
-            "pty.*",
-        ],
-        additional_functions={"open": open},
-        policy=policy,
-    )
+    executor = SandboxExecutor(additional_authorized_imports=["os", "os.*", "posixpath", "ntpath", "genericpath", "pathlib", "pathlib.*", "glob", "subprocess.*", "multiprocessing.*", "pty.*"], additional_functions={"open": open}, policy=policy)
     executor.send_tools({})
 
     code = """
@@ -2599,26 +2539,7 @@ sys_res = os.system("echo ok > /dev/null")
     assert executor.state["res_pty"] is True
 
 
-@pytest.mark.parametrize(
-    "mod_name",
-    [
-        "builtins",
-        "ctypes",
-        "importlib",
-        "pickle",
-        "marshal",
-        "shelve",
-        "dill",
-        "cloudpickle",
-        "runpy",
-        "zipimport",
-        "subprocess",
-        "pty",
-        "multiprocessing",
-        "plugin.framework.config",
-        "writeragent.framework.config",
-    ],
-)
+@pytest.mark.parametrize("mod_name", ["builtins", "ctypes", "importlib", "pickle", "marshal", "shelve", "dill", "cloudpickle", "runpy", "zipimport", "subprocess", "pty", "multiprocessing", "plugin.framework.config", "writeragent.framework.config"])
 def test_default_blocklist_blocks_host_escape_side_doors(mod_name: str) -> None:
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
@@ -2635,24 +2556,7 @@ def test_extra_modules_override_host_escape(mod_name: str) -> None:
     assert executor.state["res"] is True
 
 
-@pytest.mark.parametrize(
-    "mod_name",
-    [
-        "io",
-        "logging",
-        "glob",
-        "zipfile",
-        "gzip",
-        "bz2",
-        "lzma",
-        "asyncio",
-        "inspect",
-        "sys",
-        "signal",
-        "concurrent.futures",
-        "pathlib",
-    ],
-)
+@pytest.mark.parametrize("mod_name", ["io", "logging", "glob", "zipfile", "gzip", "bz2", "lzma", "asyncio", "inspect", "sys", "signal", "concurrent.futures", "pathlib"])
 def test_safe_modules_not_blocked(mod_name: str) -> None:
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
@@ -2716,198 +2620,56 @@ def test_process_callables_allowed_when_os_true():
 
 
 _EXIT_MANAGER = (
-    "class M:\n"
-    "    def __init__(self, exc=None, suppress=False):\n"
-    "        self.exc = exc\n"
-    "        self.suppress = suppress\n"
-    "    def __enter__(self):\n"
-    "        return self\n"
-    "    def __exit__(self, *args):\n"
-    "        if self.exc is not None:\n"
-    "            raise self.exc\n"
-    "        return self.suppress\n\n"
+    "class M:\n    def __init__(self, exc=None, suppress=False):\n        self.exc = exc\n        self.suppress = suppress\n    def __enter__(self):\n        return self\n    def __exit__(self, *args):\n        if self.exc is not None:\n            raise self.exc\n        return self.suppress\n\n"
 )
 
 
 @pytest.mark.parametrize(
     "code",
     [
-        pytest.param(
-            "def f(x):\n    return x / 0\n\nresult = f(2)",
-            id="nested",
-        ),
-        pytest.param(
-            "def inner(items):\n    total = 0\n    for i in items:\n        total += 10 / i\n    return total\n\nresult = inner([2, 1, 0])",
-            id="loop_in_callee",
-        ),
-        pytest.param(
-            "class Box:\n    def fail(self, n):\n        return 1 / n\n\nresult = Box().fail(0)",
-            id="method",
-        ),
-        pytest.param(
-            "def k(x):\n    return 1 / x\n\nresult = sorted([1, 0], key=k)",
-            id="library_callback",
-        ),
-        pytest.param(
-            "def f():\n    return 1 / 0\n\ntry:\n    f()\nexcept ZeroDivisionError:\n    raise",
-            id="bare_reraise",
-        ),
-        pytest.param(
-            "def f():\n    return 1 / 0\n\ndef g(err):\n    raise err\n\ntry:\n    f()\nexcept ZeroDivisionError as saved:\n    g(saved)",
-            id="raise_stored_elsewhere",
-        ),
-        pytest.param(
-            "def f(a, b):\n    return a + b\n\nresult = f(1)",
-            id="bad_call",
-        ),
-        pytest.param(
-            "def check():\n    return 1 / 0\n\nif check():\n    result = 1",
-            id="if_header",
-        ),
-        pytest.param(
-            "def outer():\n    def inner():\n        return 1 / 0\n    return inner()\n\nresult = outer()",
-            id="nested_def",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError as e:\n    err = e\nraise err",
-            id="raise_err_same_frame",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError as e:\n    raise e",
-            id="raise_e_in_handler",
-        ),
-        pytest.param(
-            "def f():\n    return 1/0\ntry:\n    f()\nexcept ZeroDivisionError as e:\n    err = e\ntry:\n    raise err\nexcept ZeroDivisionError:\n    pass\nraise err",
-            id="raise_twice",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError as e:\n    raise e from None",
-            id="raise_from_none",
-        ),
-        pytest.param(
-            "f = lambda x: 1/x\nresult = f(0)",
-            id="lambda",
-        ),
-        pytest.param(
-            "result = sorted([1, 0], key=lambda v: 1/v)",
-            id="lambda_callback",
-        ),
-        pytest.param(
-            "f = lambda a: (lambda b: 1/b)(a)\nresult = f(0)",
-            id="lambda_in_lambda",
-        ),
-        pytest.param(
-            "f = lambda x: (\n    1/x)\nresult = f(0)",
-            id="multiline_lambda",
-        ),
-        pytest.param(
-            "def g(x):\n    return 1/x\nf = lambda v: g(v)\nresult = f(0)",
-            id="lambda_calls_def",
-        ),
-        pytest.param(
-            "result = sum(1/x for x in [1, 0])",
-            id="genexp",
-        ),
-        pytest.param(
-            "g = (1/x for x in [0])\nresult = list(g)",
-            id="genexp_consumed_later",
-        ),
-        pytest.param(
-            "def f(xs):\n    return sum(1/x for x in xs)\nresult = f([0])",
-            id="genexp_in_def",
-        ),
-        pytest.param(
-            "result = [1/x for x in [1, 0]]",
-            id="listcomp",
-            marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)"),
-        ),
-        pytest.param(
-            "def f(xs):\n    return [1/x for x in xs]\nresult = f([0])",
-            id="listcomp_in_def",
-            marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)"),
-        ),
-        pytest.param(
-            "result = {1/x for x in [0]}",
-            id="setcomp",
-            marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)"),
-        ),
-        pytest.param(
-            "result = {x: 1/x for x in [0]}",
-            id="dictcomp",
-            marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)"),
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError:\n    raise ValueError('b')",
-            id="chain_implicit",
-        ),
-        pytest.param(
-            "def f():\n    try:\n        1/0\n    except ZeroDivisionError as e:\n        raise ValueError('b') from e\n\nf()",
-            id="chain_explicit",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError:\n    raise ValueError('b') from None",
-            id="chain_from_none",
-        ),
-        pytest.param(
-            "def f():\n    try:\n        1/0\n    except ZeroDivisionError as e:\n        try:\n            raise ValueError('b') from e\n        except ValueError:\n            raise KeyError('c')\n\nf()",
-            id="chain_three",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError:\n    nope",
-            id="chain_name_error",
-        ),
-        pytest.param(
-            "a = ValueError('a')\nb = KeyError('b')\ntry:\n    raise b\nexcept KeyError:\n    try:\n        raise a from b\n    except ValueError:\n        raise b from a",
-            id="chain_cycle",
-        ),
-        pytest.param(
-            "try:\n    1/0\nfinally:\n    int('x')",
-            id="chain_finally",
-        ),
-        pytest.param(
-            "def f():\n    try:\n        1/0\n    except ZeroDivisionError:\n        return 1\n    finally:\n        int('x')\n\nf()",
-            id="chain_return_then_finally",
-        ),
-        pytest.param(
-            "class CM:\n    def __enter__(self):\n        return self\n    def __exit__(self, *args):\n        raise RuntimeError('exit')\n\nwith CM():\n    1/0",
-            id="chain_with_exit",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ZeroDivisionError:\n    pass\nraise ValueError('after')",
-            id="handled_then_raise",
-        ),
-        pytest.param(
-            "raise ValueError('b') from KeyError('a')",
-            id="chain_cause_instance",
-        ),
-        pytest.param(
-            "raise ValueError('b') from KeyError",
-            id="chain_cause_class",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept ValueError:\n    pass\nexcept (KeyError, nope):\n    pass",
-            id="except_undefined_name",
-        ),
-        pytest.param(
-            "try:\n    1/0\nexcept 5:\n    pass",
-            id="except_non_class",
-        ),
-        pytest.param(
-            _EXIT_MANAGER + "with M(RuntimeError('outer')), M(ValueError('inner')):\n    1/0",
-            id="with_two_exits",
-        ),
-        pytest.param(
-            _EXIT_MANAGER + "with M(RuntimeError('outer')), M(suppress=True):\n    1/0",
-            id="with_inner_exit_suppresses",
-        ),
-        pytest.param(
-            _EXIT_MANAGER + "with M(), M(ValueError('inner')):\n    pass",
-            id="with_normal_inner_exit_raises",
-        ),
-        pytest.param(
-            _EXIT_MANAGER + "with M(RuntimeError('outer')), M(ValueError('inner')):\n    pass",
-            id="with_normal_both_exits_raise",
-        ),
+        pytest.param("def f(x):\n    return x / 0\n\nresult = f(2)", id="nested"),
+        pytest.param("def inner(items):\n    total = 0\n    for i in items:\n        total += 10 / i\n    return total\n\nresult = inner([2, 1, 0])", id="loop_in_callee"),
+        pytest.param("class Box:\n    def fail(self, n):\n        return 1 / n\n\nresult = Box().fail(0)", id="method"),
+        pytest.param("def k(x):\n    return 1 / x\n\nresult = sorted([1, 0], key=k)", id="library_callback"),
+        pytest.param("def f():\n    return 1 / 0\n\ntry:\n    f()\nexcept ZeroDivisionError:\n    raise", id="bare_reraise"),
+        pytest.param("def f():\n    return 1 / 0\n\ndef g(err):\n    raise err\n\ntry:\n    f()\nexcept ZeroDivisionError as saved:\n    g(saved)", id="raise_stored_elsewhere"),
+        pytest.param("def f(a, b):\n    return a + b\n\nresult = f(1)", id="bad_call"),
+        pytest.param("def check():\n    return 1 / 0\n\nif check():\n    result = 1", id="if_header"),
+        pytest.param("def outer():\n    def inner():\n        return 1 / 0\n    return inner()\n\nresult = outer()", id="nested_def"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError as e:\n    err = e\nraise err", id="raise_err_same_frame"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError as e:\n    raise e", id="raise_e_in_handler"),
+        pytest.param("def f():\n    return 1/0\ntry:\n    f()\nexcept ZeroDivisionError as e:\n    err = e\ntry:\n    raise err\nexcept ZeroDivisionError:\n    pass\nraise err", id="raise_twice"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError as e:\n    raise e from None", id="raise_from_none"),
+        pytest.param("f = lambda x: 1/x\nresult = f(0)", id="lambda"),
+        pytest.param("result = sorted([1, 0], key=lambda v: 1/v)", id="lambda_callback"),
+        pytest.param("f = lambda a: (lambda b: 1/b)(a)\nresult = f(0)", id="lambda_in_lambda"),
+        pytest.param("f = lambda x: (\n    1/x)\nresult = f(0)", id="multiline_lambda"),
+        pytest.param("def g(x):\n    return 1/x\nf = lambda v: g(v)\nresult = f(0)", id="lambda_calls_def"),
+        pytest.param("result = sum(1/x for x in [1, 0])", id="genexp"),
+        pytest.param("g = (1/x for x in [0])\nresult = list(g)", id="genexp_consumed_later"),
+        pytest.param("def f(xs):\n    return sum(1/x for x in xs)\nresult = f([0])", id="genexp_in_def"),
+        pytest.param("result = [1/x for x in [1, 0]]", id="listcomp", marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)")),
+        pytest.param("def f(xs):\n    return [1/x for x in xs]\nresult = f([0])", id="listcomp_in_def", marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)")),
+        pytest.param("result = {1/x for x in [0]}", id="setcomp", marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)")),
+        pytest.param("result = {x: 1/x for x in [0]}", id="dictcomp", marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="CPython 3.12+ inlines comprehensions (PEP 709)")),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError:\n    raise ValueError('b')", id="chain_implicit"),
+        pytest.param("def f():\n    try:\n        1/0\n    except ZeroDivisionError as e:\n        raise ValueError('b') from e\n\nf()", id="chain_explicit"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError:\n    raise ValueError('b') from None", id="chain_from_none"),
+        pytest.param("def f():\n    try:\n        1/0\n    except ZeroDivisionError as e:\n        try:\n            raise ValueError('b') from e\n        except ValueError:\n            raise KeyError('c')\n\nf()", id="chain_three"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError:\n    nope", id="chain_name_error"),
+        pytest.param("a = ValueError('a')\nb = KeyError('b')\ntry:\n    raise b\nexcept KeyError:\n    try:\n        raise a from b\n    except ValueError:\n        raise b from a", id="chain_cycle"),
+        pytest.param("try:\n    1/0\nfinally:\n    int('x')", id="chain_finally"),
+        pytest.param("def f():\n    try:\n        1/0\n    except ZeroDivisionError:\n        return 1\n    finally:\n        int('x')\n\nf()", id="chain_return_then_finally"),
+        pytest.param("class CM:\n    def __enter__(self):\n        return self\n    def __exit__(self, *args):\n        raise RuntimeError('exit')\n\nwith CM():\n    1/0", id="chain_with_exit"),
+        pytest.param("try:\n    1/0\nexcept ZeroDivisionError:\n    pass\nraise ValueError('after')", id="handled_then_raise"),
+        pytest.param("raise ValueError('b') from KeyError('a')", id="chain_cause_instance"),
+        pytest.param("raise ValueError('b') from KeyError", id="chain_cause_class"),
+        pytest.param("try:\n    1/0\nexcept ValueError:\n    pass\nexcept (KeyError, nope):\n    pass", id="except_undefined_name"),
+        pytest.param("try:\n    1/0\nexcept 5:\n    pass", id="except_non_class"),
+        pytest.param(_EXIT_MANAGER + "with M(RuntimeError('outer')), M(ValueError('inner')):\n    1/0", id="with_two_exits"),
+        pytest.param(_EXIT_MANAGER + "with M(RuntimeError('outer')), M(suppress=True):\n    1/0", id="with_inner_exit_suppresses"),
+        pytest.param(_EXIT_MANAGER + "with M(), M(ValueError('inner')):\n    pass", id="with_normal_inner_exit_raises"),
+        pytest.param(_EXIT_MANAGER + "with M(RuntimeError('outer')), M(ValueError('inner')):\n    pass", id="with_normal_both_exits_raise"),
     ],
 )
 def test_user_traceback_frames_match_cpython(code: str) -> None:
@@ -2936,14 +2698,7 @@ def test_user_traceback_text_for_nested_call() -> None:
     code = "def f(x):\n    return x / 0\n\nresult = f(2)"
     with pytest.raises(InterpreterError) as exc_info:
         executor(code)
-    expected = (
-        "Traceback (most recent call last):\n"
-        '  File "<sandbox>", line 4, in <module>\n'
-        "    result = f(2)\n"
-        '  File "<sandbox>", line 2, in f\n'
-        "    return x / 0\n"
-        "ZeroDivisionError: division by zero"
-    )
+    expected = 'Traceback (most recent call last):\n  File "<sandbox>", line 4, in <module>\n    result = f(2)\n  File "<sandbox>", line 2, in f\n    return x / 0\nZeroDivisionError: division by zero'
     assert exc_info.value.user_traceback == expected
 
 
@@ -2963,16 +2718,7 @@ def test_user_traceback_labels_init_and_earlier_cell_frames() -> None:
     executor("def cellfn(v):\n    return helper(v)\n")
     with pytest.raises(InterpreterError) as exc_info:
         executor("result = cellfn(0)")
-    expected = (
-        "Traceback (most recent call last):\n"
-        '  File "<sandbox>", line 1, in <module>\n'
-        "    result = cellfn(0)\n"
-        '  File "<earlier cell>", line 2, in cellfn\n'
-        "    return helper(v)\n"
-        '  File "<init script>", line 3, in helper\n'
-        "    return 1 / v\n"
-        "ZeroDivisionError: division by zero"
-    )
+    expected = 'Traceback (most recent call last):\n  File "<sandbox>", line 1, in <module>\n    result = cellfn(0)\n  File "<earlier cell>", line 2, in cellfn\n    return helper(v)\n  File "<init script>", line 3, in helper\n    return 1 / v\nZeroDivisionError: division by zero'
     assert exc_info.value.user_traceback == expected
 
 
@@ -2986,10 +2732,7 @@ def test_user_traceback_rerun_of_same_code_stays_sandbox() -> None:
     assert '  File "<sandbox>", line 2, in g' in exc_info.value.user_traceback
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="SIGALRM path; the thread-pool path has its own test",
-)
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM path; the thread-pool path has its own test")
 def _assert_spin_timeout_traceback() -> None:
     """Run an endless ``spin()`` call to its timeout and check the full user stack is printed."""
     from plugin.contrib.compiled_python_executor._gates import ExecutionTimeoutError
@@ -3001,10 +2744,7 @@ def _assert_spin_timeout_traceback() -> None:
     lines = exc_info.value.user_traceback.splitlines()
     file_lines = [line for line in lines if line.startswith("  File ")]
     assert file_lines[0] == '  File "<sandbox>", line 5, in <module>'
-    assert file_lines[-1] in {
-        '  File "<sandbox>", line 2, in spin',
-        '  File "<sandbox>", line 3, in spin',
-    }
+    assert file_lines[-1] in {'  File "<sandbox>", line 2, in spin', '  File "<sandbox>", line 3, in spin'}
     assert lines[-1].startswith("ExecutionTimeoutError: Code execution exceeded")
 
 
@@ -3012,13 +2752,8 @@ def test_timeout_user_traceback_names_running_line() -> None:
     _assert_spin_timeout_traceback()
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="SIGALRM path; the thread-pool path has its own test",
-)
-def test_timeout_traceback_keeps_frames_when_alarm_lands_during_deadline_unwind(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM path; the thread-pool path has its own test")
+def test_timeout_traceback_keeps_frames_when_alarm_lands_during_deadline_unwind(monkeypatch: pytest.MonkeyPatch) -> None:
     # SIGALRM is delivered while the engine formats the traceback of the timeout, the point where a
     # second timeout error would replace the first and lose its user_traceback.
     import signal
@@ -3077,24 +2812,14 @@ def test_user_traceback_populated_for_static_rejection() -> None:
     with pytest.raises(InterpreterError) as exc_info:
         executor("s = 'a\u2028b'\n(x := 1)")
     assert str(exc_info.value) == ":= is not supported on line 2.\n(x := 1)"
-    assert exc_info.value.user_traceback == (
-        "Traceback (most recent call last):\n"
-        '  File "<sandbox>", line 2, in <module>\n'
-        "    (x := 1)\n"
-        "InterpreterError: := is not supported on line 2."
-    )
+    assert exc_info.value.user_traceback == ('Traceback (most recent call last):\n  File "<sandbox>", line 2, in <module>\n    (x := 1)\nInterpreterError: := is not supported on line 2.')
 
 
 def test_user_traceback_static_rejection_after_form_feed() -> None:
     executor = SandboxExecutor(additional_authorized_imports=[])
     with pytest.raises(InterpreterError) as exc_info:
         executor("\f(x := 1)")
-    assert exc_info.value.user_traceback == (
-        "Traceback (most recent call last):\n"
-        '  File "<sandbox>", line 1, in <module>\n'
-        "    (x := 1)\n"
-        "InterpreterError: := is not supported on line 1."
-    )
+    assert exc_info.value.user_traceback == ('Traceback (most recent call last):\n  File "<sandbox>", line 1, in <module>\n    (x := 1)\nInterpreterError: := is not supported on line 1.')
 
 
 def test_user_traceback_runtime_line_keeps_unicode_separator() -> None:
@@ -3127,15 +2852,7 @@ def test_user_traceback_text_for_chained_exception() -> None:
 
 def test_user_traceback_survives_failing_str_in_chain() -> None:
     executor = SandboxExecutor(additional_authorized_imports=[])
-    code = (
-        "class E(Exception):\n"
-        "    def __str__(self):\n"
-        "        return str(1/0)\n"
-        "try:\n"
-        "    raise E()\n"
-        "except E:\n"
-        "    int('x')"
-    )
+    code = "class E(Exception):\n    def __str__(self):\n        return str(1/0)\ntry:\n    raise E()\nexcept E:\n    int('x')"
     with pytest.raises(InterpreterError) as exc_info:
         executor(code)
     tb = exc_info.value.user_traceback
@@ -3143,24 +2860,12 @@ def test_user_traceback_survives_failing_str_in_chain() -> None:
     assert tb.splitlines()[-1].startswith("ValueError:")
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="SIGALRM path; thread-pool timeouts print without the chain",
-)
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM path; thread-pool timeouts print without the chain")
 def test_user_traceback_survives_timeout_in_str_during_chain() -> None:
     from plugin.contrib.compiled_python_executor._gates import ExecutionTimeoutError
 
     executor = SandboxExecutor(additional_authorized_imports=[], timeout_seconds=1)
-    code = (
-        "class E(Exception):\n"
-        "    def __str__(self):\n"
-        "        return ''.join(str(i) for i in range(500))\n"
-        "try:\n"
-        "    raise E()\n"
-        "except E:\n"
-        "    while True:\n"
-        "        pass"
-    )
+    code = "class E(Exception):\n    def __str__(self):\n        return ''.join(str(i) for i in range(500))\ntry:\n    raise E()\nexcept E:\n    while True:\n        pass"
     with pytest.raises(ExecutionTimeoutError) as exc_info:
         executor(code)
     tb = exc_info.value.user_traceback
@@ -3182,10 +2887,7 @@ def test_thread_pool_timeout_traceback_names_blocked_line(monkeypatch: pytest.Mo
         executor(code)
     lines = exc_info.value.user_traceback.splitlines()
     file_lines = [line for line in lines if line.startswith("  File ")]
-    assert file_lines == [
-        '  File "<sandbox>", line 4, in <module>',
-        '  File "<sandbox>", line 2, in f',
-    ]
+    assert file_lines == ['  File "<sandbox>", line 4, in <module>', '  File "<sandbox>", line 2, in f']
     assert lines[-1].startswith("ExecutionTimeoutError:")
 
 
@@ -3208,14 +2910,7 @@ def test_user_traceback_text_for_unraised_cause() -> None:
     code = "raise ValueError('b') from KeyError('a')"
     with pytest.raises(InterpreterError) as exc_info:
         executor(code)
-    expected = (
-        "KeyError: 'a'\n\n"
-        "The above exception was the direct cause of the following exception:\n\n"
-        "Traceback (most recent call last):\n"
-        '  File "<sandbox>", line 1, in <module>\n'
-        "    raise ValueError('b') from KeyError('a')\n"
-        "ValueError: b"
-    )
+    expected = "KeyError: 'a'\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"<sandbox>\", line 1, in <module>\n    raise ValueError('b') from KeyError('a')\nValueError: b"
     assert exc_info.value.user_traceback == expected
 
 

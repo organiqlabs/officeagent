@@ -32,10 +32,11 @@ from plugin.framework.i18n import _
 
 log = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class VoiceContext:
-    family: str                 # kokoro|piper|openai|openrouter|together|system
-    source: str                 # "catalog"|"harvested"|"unknown"
+    family: str  # kokoro|piper|openai|openrouter|together|system
+    source: str  # "catalog"|"harvested"|"unknown"
     rows: tuple[dict[str, str], ...]
 
 
@@ -105,12 +106,7 @@ def _kokoro_voice_is_female(voice_id: str, label: str) -> bool:
     return vid[1:3] == "f_" or _label_says_female(label)
 
 
-def _first_matching(
-    rows: Iterable[dict[str, str]],
-    is_match: Callable[[dict[str, str]], bool],
-    is_preferred: Callable[[dict[str, str]], bool],
-    fallback: str,
-) -> str:
+def _first_matching(rows: Iterable[dict[str, str]], is_match: Callable[[dict[str, str]], bool], is_preferred: Callable[[dict[str, str]], bool], fallback: str) -> str:
     """First preferred match, else the first match, else fallback."""
     any_voice = ""
     for item in rows:
@@ -155,7 +151,7 @@ def catalog_voice_display_label(label: str) -> str:
         return head
     human = inside
     if human.casefold().startswith("kokoro "):
-        human = human[len("kokoro "):].strip()
+        human = human[len("kokoro ") :].strip()
     return human or head
 
 
@@ -187,12 +183,7 @@ def clean_voice_name(voice_or_label: str) -> str:
     return text
 
 
-def _buckets(
-    rows: Iterable[dict[str, str]],
-    is_locale: Callable[[dict[str, str]], bool],
-    is_english: Callable[[dict[str, str]], bool],
-    preferred_id: str | None = None,
-) -> list[dict[str, str]]:
+def _buckets(rows: Iterable[dict[str, str]], is_locale: Callable[[dict[str, str]], bool], is_english: Callable[[dict[str, str]], bool], preferred_id: str | None = None) -> list[dict[str, str]]:
     """locale + english + other. preferred_id is inserted at the front of locale."""
     locale_voices: list[dict[str, str]] = []
     en_voices: list[dict[str, str]] = []
@@ -220,12 +211,7 @@ def _piper_default_for_stem(stem: str) -> str:
     """Default Piper voice for the UI language stem (prefers JSON map, else female-first)."""
     if stem in _LOCALE_TO_PIPER_DEFAULT:
         return _LOCALE_TO_PIPER_DEFAULT[stem]
-    return _first_matching(
-        _piper_rows(),
-        lambda item: _voice_lang_matches_ui(stem, item["lang"]),
-        lambda item: _label_says_female(item["label"]),
-        DEFAULT_VOICE_FOR_FAMILY["piper"],
-    )
+    return _first_matching(_piper_rows(), lambda item: _voice_lang_matches_ui(stem, item["lang"]), lambda item: _label_says_female(item["label"]), DEFAULT_VOICE_FOR_FAMILY["piper"])
 
 
 def _kokoro_default_for_stem(stem: str) -> str:
@@ -234,12 +220,7 @@ def _kokoro_default_for_stem(stem: str) -> str:
         return DEFAULT_VOICE_FOR_FAMILY["kokoro"]
     if stem in _LOCALE_TO_KOKORO_DEFAULT:
         return _LOCALE_TO_KOKORO_DEFAULT[stem]
-    return _first_matching(
-        _KOKORO_CATALOG_ITEMS,
-        lambda opt: opt["lang"] == stem,
-        lambda opt: _kokoro_voice_is_female(opt["value"], opt["label"]),
-        DEFAULT_VOICE_FOR_FAMILY["kokoro"],
-    )
+    return _first_matching(_KOKORO_CATALOG_ITEMS, lambda opt: opt["lang"] == stem, lambda opt: _kokoro_voice_is_female(opt["value"], opt["label"]), DEFAULT_VOICE_FOR_FAMILY["kokoro"])
 
 
 def get_default_voice_for_locale(family: str, locale: str | None = None) -> str:
@@ -267,21 +248,10 @@ def get_voice_catalog(family: str, locale: str | None = None) -> list[dict[str, 
     stem = _locale_language_stem(locale)
 
     if fam == "kokoro":
-        return _buckets(
-            _KOKORO_CATALOG_ITEMS,
-            is_locale=lambda opt: stem != "en" and opt["lang"] == stem,
-            is_english=lambda opt: opt["lang"] == "en",
-        )
+        return _buckets(_KOKORO_CATALOG_ITEMS, is_locale=lambda opt: stem != "en" and opt["lang"] == stem, is_english=lambda opt: opt["lang"] == "en")
 
     preferred_default = _piper_default_for_stem(stem)
-    return _buckets(
-        _piper_rows(),
-        is_locale=lambda item: stem != "en" and (
-            item["value"] == preferred_default or _voice_lang_matches_ui(stem, item["lang"])
-        ),
-        is_english=lambda item: _locale_language_stem(item["lang"]) == "en",
-        preferred_id=preferred_default,
-    )
+    return _buckets(_piper_rows(), is_locale=lambda item: stem != "en" and (item["value"] == preferred_default or _voice_lang_matches_ui(stem, item["lang"])), is_english=lambda item: _locale_language_stem(item["lang"]) == "en", preferred_id=preferred_default)
 
 
 def settings_voice_options(_services: Any = None) -> list[dict[str, str]]:
@@ -388,12 +358,7 @@ def explicit_openrouter(endpoint_url: str) -> bool:
         u2 = urllib.parse.urlsplit(endpoint_url.strip())
     except ValueError:
         return False
-    return (
-        u1.scheme.lower() == u2.scheme.lower()
-        and (u1.hostname or "").lower() == (u2.hostname or "").lower()
-        and u1.port == u2.port
-        and u1.path.rstrip("/") == u2.path.rstrip("/")
-    )
+    return u1.scheme.lower() == u2.scheme.lower() and (u1.hostname or "").lower() == (u2.hostname or "").lower() and u1.port == u2.port and u1.path.rstrip("/") == u2.path.rstrip("/")
 
 
 def is_tts_openrouter(endpoint_url: str) -> bool:
@@ -406,12 +371,7 @@ def is_tts_openrouter(endpoint_url: str) -> bool:
         return False
 
 
-def resolve_voice_context(
-    provider: str | None,
-    model: str | None = None,
-    endpoint: str | None = None,
-    locale: str | None = None,
-) -> VoiceContext:
+def resolve_voice_context(provider: str | None, model: str | None = None, endpoint: str | None = None, locale: str | None = None) -> VoiceContext:
     """Resolve TTS voice family, source, and catalog rows."""
     prov = clean_provider_name(provider or "")
     if prov in ("kokoro", "piper", "system"):
@@ -432,11 +392,7 @@ def resolve_voice_context(
         if tokens:
             fam = "together" if host == "together" else "openrouter"
             ordered = sorted(tokens, key=str.casefold)
-            return VoiceContext(
-                family=fam,
-                source="harvested",
-                rows=tuple({"value": t, "label": t} for t in ordered),
-            )
+            return VoiceContext(family=fam, source="harvested", rows=tuple({"value": t, "label": t} for t in ordered))
 
     if host == "together":
         return VoiceContext(family="together", source="unknown", rows=())
@@ -449,21 +405,12 @@ def resolve_voice_context(
     return VoiceContext(family="openai", source="catalog", rows=tuple(get_voice_catalog("openai", locale)))
 
 
-def get_voice_family(
-    provider: str | None,
-    model: str | None = None,
-    endpoint: str | None = None,
-) -> str:
+def get_voice_family(provider: str | None, model: str | None = None, endpoint: str | None = None) -> str:
     """Return voice family key ('kokoro', 'piper', 'openai', 'openrouter', 'together', 'system')."""
     return resolve_voice_context(provider, model, endpoint=endpoint).family
 
 
-def voice_options_for_provider(
-    provider: str,
-    model: str | None = None,
-    locale: str | None = None,
-    endpoint: str | None = None,
-) -> list[dict[str, str]]:
+def voice_options_for_provider(provider: str, model: str | None = None, locale: str | None = None, endpoint: str | None = None) -> list[dict[str, str]]:
     """Voice rows for Settings."""
     return list(resolve_voice_context(provider, model, locale=locale, endpoint=endpoint).rows)
 
@@ -485,15 +432,7 @@ def voice_choice_to_id(choice: str, options: Sequence[dict[str, str]] | None = N
     return clean_voice_name(text)
 
 
-def pick_voice_id(
-    *,
-    family: str,
-    model: str | None,
-    options: Sequence[dict[str, str]],
-    current_id: str = "",
-    stored_id: str = "",
-    locale: str | None = None,
-) -> str:
+def pick_voice_id(*, family: str, model: str | None, options: Sequence[dict[str, str]], current_id: str = "", stored_id: str = "", locale: str | None = None) -> str:
     """Pick voice id for Settings dialog sync and save."""
     if not options:
         return current_id or stored_id
@@ -513,12 +452,7 @@ def pick_voice_id(
     return str(options[0].get("value") or "")
 
 
-def get_scoped_tts_voice(
-    provider: str | None = None,
-    model: str | None = None,
-    locale: str | None = None,
-    endpoint: str | None = None,
-) -> str:
+def get_scoped_tts_voice(provider: str | None = None, model: str | None = None, locale: str | None = None, endpoint: str | None = None) -> str:
     """Get the scoped voice for the given provider/model's voice family."""
     if provider is None:
         provider = str(config.get_config("audio.tts_provider") or "system")
@@ -530,10 +464,7 @@ def get_scoped_tts_voice(
     family = context.family
     scoped_key = f"audio.tts_voice_{family}"
     # Non-string config values (e.g. a stray number/list) must read as "", not "123"/"[...]".
-    cands = tuple(
-        clean_voice_name(v) if isinstance(v, str) else ""
-        for v in (config.get_config(k) for k in (scoped_key, "audio.tts_voice"))
-    )
+    cands = tuple(clean_voice_name(v) if isinstance(v, str) else "" for v in (config.get_config(k) for k in (scoped_key, "audio.tts_voice")))
 
     if context.source == "harvested":
         harvested_values = [opt["value"] for opt in context.rows]

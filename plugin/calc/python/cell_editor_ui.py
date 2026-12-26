@@ -26,22 +26,9 @@ if TYPE_CHECKING:
     from plugin.calc.python.formula_edit import PyFormula
 
 from plugin.calc.python import editor
-from plugin.chatbot.dialogs import (
-    close_modeless_dialog,
-    get_checkbox_state,
-    get_control_text,
-    load_writeragent_dialog_detail,
-    set_checkbox_state,
-    set_control_enabled,
-    set_control_text,
-)
+from plugin.chatbot.dialogs import close_modeless_dialog, get_checkbox_state, get_control_text, load_writeragent_dialog_detail, set_checkbox_state, set_control_enabled, set_control_text
 from plugin.framework.i18n import _
-from plugin.framework.uno_listeners import (
-    BaseActionListener,
-    BaseItemListener,
-    BaseTextListener,
-    BaseTopWindowListener,
-)
+from plugin.framework.uno_listeners import BaseActionListener, BaseItemListener, BaseTextListener, BaseTopWindowListener
 from plugin.scripting.editor_errors import exception_traceback, failure_message
 
 log = logging.getLogger(__name__)
@@ -165,16 +152,7 @@ class NativePythonCellEditorDialog:
             self._set_status(_("Saving…"))
             save_as_plain = bool(get_checkbox_state(self._ctrl("ChkPlainText")))
             data_text = get_control_text(self._ctrl("DataEdit")).strip()
-            outcome = editor.apply_cell_save(
-                self._doc,
-                self._cell,
-                parsed_parts=self._parsed_parts,
-                new_code=get_control_text(self._ctrl("CodeEdit")),
-                save_as_plain=save_as_plain,
-                data_binding_text=data_text,
-                code_cell=self._code_cell,
-                code_ref=self._code_ref,
-            )
+            outcome = editor.apply_cell_save(self._doc, self._cell, parsed_parts=self._parsed_parts, new_code=get_control_text(self._ctrl("CodeEdit")), save_as_plain=save_as_plain, data_binding_text=data_text, code_cell=self._code_cell, code_ref=self._code_ref)
             if outcome.get("type") == "error":
                 self._set_status(str(outcome.get("message") or _("Error")))
                 return

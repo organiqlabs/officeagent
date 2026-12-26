@@ -14,14 +14,7 @@ from functools import partial
 from typing import Any, ClassVar
 
 from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_WRITING_PLAN, require_sidebar_mode
-from plugin.chatbot.sub_agent_tools import (
-    HtmlContentToolBase,
-    SUB_AGENT_DOC_CORE_TOOLS,
-    SubAgentResearchWebBase,
-    SubAgentSessionToolBase,
-    session_tool_parameters,
-    run_domain_sub_agent,
-)
+from plugin.chatbot.sub_agent_tools import HtmlContentToolBase, SUB_AGENT_DOC_CORE_TOOLS, SubAgentResearchWebBase, SubAgentSessionToolBase, session_tool_parameters, run_domain_sub_agent
 from plugin.writer.specialized_base import ToolWriterSpecialBase
 
 
@@ -74,17 +67,6 @@ class WritingPlanSessionTool(SubAgentSessionToolBase):
     name: str | None = "writing_plan_session"
     description: str = "Writing Plan document-generation sub-agent."
     agent_label: str = "Writing plan"
-    runner: Any = staticmethod(
-        partial(
-            run_domain_sub_agent,
-            activity_label="Writing",
-            domain="writing_plan",
-            base_instructions=WRITING_SUB_AGENT_INSTRUCTIONS,
-            mode=require_sidebar_mode(CHAT_MODE_WRITING_PLAN),
-            topic_header="WRITING TASK / CONTEXT",
-        )
-    )
+    runner: Any = staticmethod(partial(run_domain_sub_agent, activity_label="Writing", domain="writing_plan", base_instructions=WRITING_SUB_AGENT_INSTRUCTIONS, mode=require_sidebar_mode(CHAT_MODE_WRITING_PLAN), topic_header="WRITING TASK / CONTEXT"))
     doc_types: list[str] | None = ["writer"]
-    parameters: dict[str, Any] | None = session_tool_parameters(
-        "Original context/topic for writing task."
-    )
+    parameters: dict[str, Any] | None = session_tool_parameters("Original context/topic for writing task.")

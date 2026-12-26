@@ -48,12 +48,7 @@ if _REPO_ROOT not in sys.path:
 from plugin.framework import keystore
 from plugin.framework.client.errors import is_image_unsupported_error
 from plugin.framework.client.llm_client import LlmClient
-from plugin.framework.client.model_fetcher import (
-    ENDPOINT_PRESETS,
-    fetch_available_models,
-    filter_fetched_models,
-    sanitize_stored_model_value,
-)
+from plugin.framework.client.model_fetcher import ENDPOINT_PRESETS, fetch_available_models, filter_fetched_models, sanitize_stored_model_value
 from plugin.framework.client.provider_detection import get_provider_from_endpoint
 from plugin.framework.client.auth import provider_requires_api_key
 from plugin.framework.client.response_normalizers import normalize_message_content
@@ -96,9 +91,7 @@ PROVIDER_ENV_VARS: dict[str, tuple[str, ...]] = {
 
 # Hosts that document numeric reasoning levels or pass an effort string through.
 # Anthropic, Google, Mistral, xAI, Groq, and Cerebras document names only.
-NUMERIC_EFFORT_PROVIDERS: frozenset[str] = frozenset({
-    "deepseek", "openrouter", "together", "ollama", "lmstudio", "huggingface", "nvidia", "zai",
-})
+NUMERIC_EFFORT_PROVIDERS: frozenset[str] = frozenset({"deepseek", "openrouter", "together", "ollama", "lmstudio", "huggingface", "nvidia", "zai"})
 
 # Local servers do not report a provider cache-hit counter.
 LOCAL_PROVIDERS: frozenset[str] = frozenset({"ollama", "lmstudio"})
@@ -214,7 +207,7 @@ class ProbeArgs:
 CASE_SPECS: tuple[CaseSpec, ...] = (
     CaseSpec("interleaved_thinking", "thinking", "Think, call lookup_fact, and replay that reasoning on the next request."),
     CaseSpec("reasoning_effort_named", "effort", "Send a named reasoning effort and record whether the provider kept it."),
-    CaseSpec("reasoning_effort_numeric", "effort", "Send reasoning_effort \"2\" and record whether that numeric level reaches the wire."),
+    CaseSpec("reasoning_effort_numeric", "effort", 'Send reasoning_effort "2" and record whether that numeric level reaches the wire.'),
     CaseSpec("mid_conversation_system", "system", "Place a system message between turns and check that it stays off the cached prefix."),
     CaseSpec("user_image_input", "image", "Send a solid red PNG and accept the one-word answer red."),
     CaseSpec("parallel_tool_calls", "tools", "Ask for two tool calls in one turn with the shipped flag, and return both results by id."),
@@ -229,86 +222,28 @@ _CASE_INDEX: dict[str, CaseSpec] = {spec.name: spec for spec in CASE_SPECS}
 
 def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     """One OpenAI-style function tool whose parameters pass strict-provider normalization."""
-    parameters = {
-        "type": "object",
-        "properties": properties,
-        "required": required,
-        "additionalProperties": False,
-    }
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": normalize_schema_for_strict_providers(parameters),
-        },
-    }
+    parameters = {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": normalize_schema_for_strict_providers(parameters)}}
 
 
-LOOKUP_FACT = _tool(
-    "lookup_fact",
-    "Look up a short fact about a topic.",
-    {"topic": {"type": "string", "description": "Topic to look up"}},
-    ["topic"],
-)
-CITY_TEMPERATURE = _tool(
-    "get_city_temperature",
-    "Return the current temperature for a city.",
-    {"city": {"type": "string", "description": "City name"}},
-    ["city"],
-)
-CITY_TIMEZONE = _tool(
-    "get_city_timezone",
-    "Return the IANA timezone for a city.",
-    {"city": {"type": "string", "description": "City name"}},
-    ["city"],
-)
-ORDER_ID = _tool(
-    "get_order_id",
-    "Return the order id for a customer.",
-    {"customer": {"type": "string", "description": "Customer name"}},
-    ["customer"],
-)
-ORDER_STATUS = _tool(
-    "get_order_status",
-    "Return the shipping status for an order id.",
-    {"order_id": {"type": "string", "description": "Order id"}},
-    ["order_id"],
-)
-READ_SECTION = _tool(
-    "read_section",
-    "Read one named section of a report.",
-    {"section_name": {"type": "string", "description": "Section name"}},
-    ["section_name"],
-)
-APPLY_MARKDOWN = _tool(
-    "apply_markdown",
-    "Insert markdown into the document.",
-    {"markdown": {"type": "string", "description": "Markdown to insert"}},
-    ["markdown"],
-)
+LOOKUP_FACT = _tool("lookup_fact", "Look up a short fact about a topic.", {"topic": {"type": "string", "description": "Topic to look up"}}, ["topic"])
+CITY_TEMPERATURE = _tool("get_city_temperature", "Return the current temperature for a city.", {"city": {"type": "string", "description": "City name"}}, ["city"])
+CITY_TIMEZONE = _tool("get_city_timezone", "Return the IANA timezone for a city.", {"city": {"type": "string", "description": "City name"}}, ["city"])
+ORDER_ID = _tool("get_order_id", "Return the order id for a customer.", {"customer": {"type": "string", "description": "Customer name"}}, ["customer"])
+ORDER_STATUS = _tool("get_order_status", "Return the shipping status for an order id.", {"order_id": {"type": "string", "description": "Order id"}}, ["order_id"])
+READ_SECTION = _tool("read_section", "Read one named section of a report.", {"section_name": {"type": "string", "description": "Section name"}}, ["section_name"])
+APPLY_MARKDOWN = _tool("apply_markdown", "Insert markdown into the document.", {"markdown": {"type": "string", "description": "Markdown to insert"}}, ["markdown"])
 
-ANALYZE_PROMPT = (
-    "You are a helpful assistant. Write a brief resume for a software engineer in Markdown format. "
-    "Use headings, bullet points, and bold text. "
-    "Call the apply_markdown tool to insert it into the document. "
-    "Do not just output text, you MUST call the tool."
-)
+ANALYZE_PROMPT = "You are a helpful assistant. Write a brief resume for a software engineer in Markdown format. Use headings, bullet points, and bold text. Call the apply_markdown tool to insert it into the document. Do not just output text, you MUST call the tool."
 
 # About 250 characters, repeated as Clause 1..45, clears the 1024/2048-token
 # cache minimums and DeepSeek's 64-token block without a multi-tens-of-thousands token prompt.
-_CLAUSE = (
-    "Prompt caching reuses an unchanged request prefix, including tools, system instructions, and earlier messages, "
-    "so a later turn pays only for the new suffix. That prefix must stay byte-identical, including whitespace. "
-)
+_CLAUSE = "Prompt caching reuses an unchanged request prefix, including tools, system instructions, and earlier messages, so a later turn pays only for the new suffix. That prefix must stay byte-identical, including whitespace. "
 
 
 def prefix_reference_system() -> str:
     """Stable system text of numbered clauses for the prefix-cache probe."""
-    lines = [
-        "You are a precise assistant. The numbered clauses are a stable reference. "
-        "Answer from them and end with the exact token the user names."
-    ]
+    lines = ["You are a precise assistant. The numbered clauses are a stable reference. Answer from them and end with the exact token the user names."]
     for number in range(1, 46):
         lines.append(f"Clause {number}. {_CLAUSE}This is clause {number} and it must stay byte-identical.")
     return "\n".join(lines)
@@ -336,14 +271,7 @@ def builtin_presets() -> list[EndpointPreset]:
     presets: list[EndpointPreset] = []
     for label, url in ENDPOINT_PRESETS:
         provider = get_provider_from_endpoint(url) or ""
-        presets.append(EndpointPreset(
-            label=label,
-            url=url,
-            provider=provider,
-            normalized_url=normalize_endpoint_url(url),
-            requires_key=provider_requires_api_key(provider),
-            env_vars=PROVIDER_ENV_VARS.get(provider, ()),
-        ))
+        presets.append(EndpointPreset(label=label, url=url, provider=provider, normalized_url=normalize_endpoint_url(url), requires_key=provider_requires_api_key(provider), env_vars=PROVIDER_ENV_VARS.get(provider, ())))
     return presets
 
 
@@ -376,14 +304,7 @@ def _preset_from_url(url: str) -> EndpointPreset:
         provider = get_provider_from_endpoint(url) or ""
     except ConfigError as exc:
         raise ValueError(f"invalid endpoint URL {url!r}") from exc
-    return EndpointPreset(
-        label=url,
-        url=url,
-        provider=provider,
-        normalized_url=normalize_endpoint_url(url),
-        requires_key=provider_requires_api_key(provider),
-        env_vars=PROVIDER_ENV_VARS.get(provider, ()),
-    )
+    return EndpointPreset(label=url, url=url, provider=provider, normalized_url=normalize_endpoint_url(url), requires_key=provider_requires_api_key(provider), env_vars=PROVIDER_ENV_VARS.get(provider, ()))
 
 
 def _endpoint_choices(presets: list[EndpointPreset]) -> str:
@@ -427,12 +348,7 @@ def resolve_endpoints(raw_selectors: Sequence[str] | None) -> list[EndpointPrese
     return chosen
 
 
-def load_writeragent_config(
-    config_path: Path | None = None,
-    *,
-    disable_config: bool = False,
-    candidates: Sequence[Path] | None = None,
-) -> tuple[dict[str, Any], Path | None]:
+def load_writeragent_config(config_path: Path | None = None, *, disable_config: bool = False, candidates: Sequence[Path] | None = None) -> tuple[dict[str, Any], Path | None]:
     """Return ``(data, path)`` for writeragent.json. A missing file is ``({}, None)``.
 
     ``candidates``, when set, replaces the LibreOffice profile search and lists
@@ -476,14 +392,7 @@ def _slot_raw(slots: Mapping[str, Any], normalized_url: str) -> tuple[str, str] 
     return None
 
 
-def resolve_api_key_for_preset(
-    preset: EndpointPreset,
-    *,
-    env: Mapping[str, str] | None = None,
-    config_data: Mapping[str, Any] | None = None,
-    secret_reader: Callable[[str], str | None] | None = None,
-    secret_locked: Callable[[str], bool] | None = None,
-) -> KeyResolution:
+def resolve_api_key_for_preset(preset: EndpointPreset, *, env: Mapping[str, str] | None = None, config_data: Mapping[str, Any] | None = None, secret_reader: Callable[[str], str | None] | None = None, secret_locked: Callable[[str], bool] | None = None) -> KeyResolution:
     """Env var, then writeragent.json (plain text or ``keystore:`` ref), then local-empty.
 
     A non-empty key is registered for log redaction. The keyring is read only
@@ -557,14 +466,7 @@ def _first_stored_model(raw: Any) -> str:
     return sanitize_stored_model_value(raw)
 
 
-def resolve_model_for_preset(
-    preset: EndpointPreset,
-    *,
-    global_model: str | None = None,
-    model_overrides: Mapping[str, str] | None = None,
-    config_data: Mapping[str, Any] | None = None,
-    live_model_fetcher: Callable[[], list[str] | None] | None = None,
-) -> tuple[str, str]:
+def resolve_model_for_preset(preset: EndpointPreset, *, global_model: str | None = None, model_overrides: Mapping[str, str] | None = None, config_data: Mapping[str, Any] | None = None, live_model_fetcher: Callable[[], list[str] | None] | None = None) -> tuple[str, str]:
     """``(model_id, source)``. Source is empty when no model could be resolved.
 
     Order is the CLI override, ``default_models.py``, writeragent.json LRU or
@@ -613,12 +515,7 @@ def _image_unsupported_reason(preset: EndpointPreset, model: str | None) -> str 
     return None
 
 
-def select_case_plan(
-    preset: EndpointPreset,
-    model: str | None,
-    *,
-    selected_cases: Sequence[str] | None = None,
-) -> list[tuple[CaseSpec, str | None]]:
+def select_case_plan(preset: EndpointPreset, model: str | None, *, selected_cases: Sequence[str] | None = None) -> list[tuple[CaseSpec, str | None]]:
     """Cases in canonical order, with an unsupported reason or ``None`` to run.
 
     An unknown ``--case`` name raises ``ValueError``. ``None`` means the case
@@ -716,15 +613,7 @@ def parse_usage_metrics(usage: Any) -> UsageMetrics:
         completion_details = usage.get("completion_tokens_details")
         if isinstance(completion_details, dict):
             reasoning = _as_int(completion_details.get("reasoning_tokens"))
-    return UsageMetrics(
-        prompt_tokens,
-        completion_tokens,
-        cache_read_count(usage),
-        cache_field,
-        creation,
-        miss,
-        reasoning,
-    )
+    return UsageMetrics(prompt_tokens, completion_tokens, cache_read_count(usage), cache_field, creation, miss, reasoning)
 
 
 def _canon(value: Any) -> bytes:
@@ -750,11 +639,7 @@ def compare_request_prefix(prev_body: Mapping[str, Any], curr_body: Mapping[str,
     curr_messages = curr_body.get("messages") if isinstance(curr_body.get("messages"), list) else []
     shrunk = len(curr_messages) < len(prev_messages)
     shared = len(curr_messages) if shrunk else len(prev_messages)
-    sections: list[tuple[str, Any, Any]] = [
-        ("tools", prev_body.get("tools"), curr_body.get("tools")),
-        ("system", prev_body.get("system"), curr_body.get("system")),
-        ("instructions", prev_body.get("instructions"), curr_body.get("instructions")),
-    ]
+    sections: list[tuple[str, Any, Any]] = [("tools", prev_body.get("tools"), curr_body.get("tools")), ("system", prev_body.get("system"), curr_body.get("system")), ("instructions", prev_body.get("instructions"), curr_body.get("instructions"))]
     for index in range(shared):
         sections.append((f"messages[{index}]", prev_messages[index], curr_messages[index]))
     prev_prefix = (prev_body.get("tools"), prev_body.get("system"), prev_body.get("instructions"), prev_messages[:shared])
@@ -778,13 +663,7 @@ def make_probe_client(preset: EndpointPreset, model: str, api_key: str, timeout:
     An absent key would make ``fill_api_key`` read LibreOffice config. The probe
     has already resolved the key, so the slot stays on the dict.
     """
-    config: dict[str, Any] = {
-        "endpoint": preset.url,
-        "api_key": api_key,
-        "model": model,
-        "request_timeout": timeout,
-        "is_openrouter": preset.provider == "openrouter",
-    }
+    config: dict[str, Any] = {"endpoint": preset.url, "api_key": api_key, "model": model, "request_timeout": timeout, "is_openrouter": preset.provider == "openrouter"}
     return LlmClient(config, None, register_with_send=False)
 
 
@@ -912,24 +791,10 @@ PROBE_RECOVERY_MAX_TOKENS = 4096
 
 
 def stream_turn(
-    client: LlmClient,
-    messages: list[Any],
-    secrets: list[str],
-    case: str,
-    *,
-    tools: list[dict[str, Any]] | None = None,
-    max_tokens: int = PROBE_MAX_TOKENS,
-    cache_session_id: str | None = None,
-    on_thinking: Callable[[str], None] | None = None,
+    client: LlmClient, messages: list[Any], secrets: list[str], case: str, *, tools: list[dict[str, Any]] | None = None, max_tokens: int = PROBE_MAX_TOKENS, cache_session_id: str | None = None, on_thinking: Callable[[str], None] | None = None
 ) -> tuple[dict[str, Any] | None, CaseOutcome | None]:
     try:
-        result = client.stream_request_with_tools(
-            messages,
-            max_tokens=max_tokens,
-            tools=tools,
-            cache_session_id=cache_session_id,
-            append_thinking_callback=on_thinking,
-        )
+        result = client.stream_request_with_tools(messages, max_tokens=max_tokens, tools=tools, cache_session_id=cache_session_id, append_thinking_callback=on_thinking)
     except Exception as exc:
         return None, failure_from_exception(case, exc, secrets)
     return result, None
@@ -1073,18 +938,11 @@ def _budget_outcome(case: str, result: Mapping[str, Any] | None) -> CaseOutcome 
     return _finish(case, "FAIL", _OUTPUT_BUDGET_REASON, {"finish_reason": "length"})
 
 
-def run_interleaved_thinking(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_interleaved_thinking(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "interleaved_thinking"
     thinking: list[str] = []
-    messages: list[Any] = [{
-        "role": "user",
-        "content": "Think briefly, then call lookup_fact with topic prefix_cache. Do not answer before the tool returns.",
-    }]
-    result, failure = stream_turn(
-        client, messages, secrets, case, tools=[LOOKUP_FACT], max_tokens=PROBE_MAX_TOKENS, on_thinking=thinking.append,
-    )
+    messages: list[Any] = [{"role": "user", "content": "Think briefly, then call lookup_fact with topic prefix_cache. Do not answer before the tool returns."}]
+    result, failure = stream_turn(client, messages, secrets, case, tools=[LOOKUP_FACT], max_tokens=PROBE_MAX_TOKENS, on_thinking=thinking.append)
     if failure is not None:
         return failure
     assert result is not None
@@ -1115,20 +973,13 @@ def run_interleaved_thinking(
     body = last_body_since(recorder, start)
     if not body_replays_reasoning(body):
         if preset.provider == "anthropic":
-            return _finish(
-                case,
-                "UNSUPPORTED",
-                "turn 1 emitted thinking; anthropic_shim does not replay thinking blocks (docs/chat/chat-prompt-caching.md)",
-                {},
-            )
+            return _finish(case, "UNSUPPORTED", "turn 1 emitted thinking; anthropic_shim does not replay thinking blocks (docs/chat/chat-prompt-caching.md)", {})
         return _finish(case, "FAIL", "turn 1 emitted thinking but the next request did not replay a reasoning field", {})
     assert second is not None
     return _finish(case, "PASS", "thinking was separated from content and replayed", {"finish_reason": second.get("finish_reason")})
 
 
-def run_reasoning_effort_named(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_reasoning_effort_named(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "reasoning_effort_named"
     messages = [{"role": "user", "content": "What is 17 * 23? Reply with the number only."}]
     # The shim body is the effort we meant to send. ``accepted_effort_body`` can
@@ -1160,9 +1011,7 @@ def run_reasoning_effort_named(
     return _finish(case, "PASS", f"accepted {expected}={last_value}", {"effort": last_value})
 
 
-def run_reasoning_effort_numeric(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_reasoning_effort_numeric(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     """Numeric strings are outside the named effort vocabulary, so a missing wire field fails the probe."""
     case = "reasoning_effort_numeric"
     messages = [{"role": "user", "content": "What is 17 * 23? Reply with the number only."}]
@@ -1180,14 +1029,9 @@ def run_reasoning_effort_numeric(
     return _finish(case, "PASS", f"accepted {field_name}={value}", {"effort": value})
 
 
-def run_mid_conversation_system(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_mid_conversation_system(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "mid_conversation_system"
-    messages: list[Any] = [
-        {"role": "system", "content": "You are a concise assistant."},
-        {"role": "user", "content": "Reply with the word ALPHA."},
-    ]
+    messages: list[Any] = [{"role": "system", "content": "You are a concise assistant."}, {"role": "user", "content": "Reply with the word ALPHA."}]
     first, failure = stream_turn(client, messages, secrets, case, max_tokens=PROBE_MAX_TOKENS)
     turn1 = last_body_since(recorder, 0)
     if failure is not None:
@@ -1235,17 +1079,9 @@ def run_mid_conversation_system(
     return _finish(case, "PASS", "mid-conversation system kept; ZETA-9 present", {})
 
 
-def run_user_image_input(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_user_image_input(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "user_image_input"
-    messages = [{
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "What single primary color is this solid-color image? Reply with one word."},
-            {"type": "image_url", "image_url": {"url": solid_red_png_data_url()}},
-        ],
-    }]
+    messages = [{"role": "user", "content": [{"type": "text", "text": "What single primary color is this solid-color image? Reply with one word."}, {"type": "image_url", "image_url": {"url": solid_red_png_data_url()}}]}]
     try:
         result = client.stream_request_with_tools(messages, max_tokens=PROBE_MAX_TOKENS)
     except Exception as exc:
@@ -1264,9 +1100,7 @@ def run_user_image_input(
     return _finish(case, "FAIL", f"reply did not name red: {excerpt(content, secrets)}", {"finish_reason": result.get("finish_reason")})
 
 
-def run_parallel_tool_calls(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_parallel_tool_calls(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     """Ask for two tool calls in one turn using the shipped parallel_tool_calls default.
 
     The probe client has no ``parallel_tool_calls`` key, so chat and Responses
@@ -1274,10 +1108,7 @@ def run_parallel_tool_calls(
     two calls came back and the next turn accepted both results.
     """
     case = "parallel_tool_calls"
-    messages: list[Any] = [{
-        "role": "user",
-        "content": "Call BOTH get_city_temperature(city='Tokyo') and get_city_timezone(city='Tokyo') in the SAME turn before answering.",
-    }]
+    messages: list[Any] = [{"role": "user", "content": "Call BOTH get_city_temperature(city='Tokyo') and get_city_timezone(city='Tokyo') in the SAME turn before answering."}]
     result, failure = stream_turn(client, messages, secrets, case, tools=[CITY_TEMPERATURE, CITY_TIMEZONE], max_tokens=PROBE_MAX_TOKENS)
     if failure is not None:
         return failure
@@ -1286,18 +1117,12 @@ def run_parallel_tool_calls(
     calls = tool_calls_of(result)
     summary = _call_list(calls)
     if "parallel_tool_calls" in body and body.get("parallel_tool_calls") is not True:
-        return _finish(case, "FAIL", f"request left parallel_tool_calls={body.get('parallel_tool_calls')!r}; turn 1 returned {len(calls)} tool call(s): {summary}", {
-            "parallel_tool_calls": body.get("parallel_tool_calls"),
-            "tool_call_count": len(calls),
-        })
+        return _finish(case, "FAIL", f"request left parallel_tool_calls={body.get('parallel_tool_calls')!r}; turn 1 returned {len(calls)} tool call(s): {summary}", {"parallel_tool_calls": body.get("parallel_tool_calls"), "tool_call_count": len(calls)})
     if len(calls) < 2:
         budget = _budget_outcome(case, result)
         if budget is not None:
             return budget
-        return _finish(case, "FAIL", f"turn 1 returned {len(calls)} tool call(s): {summary}; finish_reason={result.get('finish_reason')}", {
-            "parallel_tool_calls": body.get("parallel_tool_calls"),
-            "tool_call_count": len(calls),
-        })
+        return _finish(case, "FAIL", f"turn 1 returned {len(calls)} tool call(s): {summary}; finish_reason={result.get('finish_reason')}", {"parallel_tool_calls": body.get("parallel_tool_calls"), "tool_call_count": len(calls)})
     problem = id_problem(calls)
     if problem:
         return _finish(case, "FAIL", problem, {})
@@ -1349,19 +1174,10 @@ def _turn_usage(metrics: UsageMetrics, turn: int, diff: PrefixDiff | None) -> di
     return payload
 
 
-def run_prefix_stability(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_prefix_stability(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "prefix_stability"
-    prompts = (
-        "Reply with the single token OK-1.",
-        "Using only Clause 12, say whether prompt caching reuses an unchanged prefix. End with OK-2.",
-        "Using only Clause 25, say whether the prefix must stay byte-identical. End with OK-3.",
-    )
-    messages: list[Any] = [
-        {"role": "system", "content": prefix_reference_system()},
-        {"role": "user", "content": prompts[0]},
-    ]
+    prompts = ("Reply with the single token OK-1.", "Using only Clause 12, say whether prompt caching reuses an unchanged prefix. End with OK-2.", "Using only Clause 25, say whether the prefix must stay byte-identical. End with OK-3.")
+    messages: list[Any] = [{"role": "system", "content": prefix_reference_system()}, {"role": "user", "content": prompts[0]}]
     session = f"wa-probe-{uuid.uuid4().hex[:12]}"
     turns: list[dict[str, Any]] = []
     previous: dict[str, Any] | None = None
@@ -1380,12 +1196,7 @@ def run_prefix_stability(
         if not body:
             return _finish(case, "FAIL", "request body was not recorded", {"turns": turns})
         if diff is not None and not diff.stable:
-            return _finish(
-                case,
-                "FAIL",
-                f"prefix changed at {diff.first_diff_section} byte {diff.first_diff_byte}",
-                {"turns": turns, "detail": diff.detail},
-            )
+            return _finish(case, "FAIL", f"prefix changed at {diff.first_diff_section} byte {diff.first_diff_byte}", {"turns": turns, "detail": diff.detail})
         assert result is not None
         previous = body
         messages.append(assistant_message(result))
@@ -1401,15 +1212,10 @@ def _order_payload(name: str) -> str:
     return '{"status": "error", "message": "unknown tool"}'
 
 
-def run_multi_round_tool_loop(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_multi_round_tool_loop(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "multi_round_tool_loop"
     tools = [ORDER_ID, ORDER_STATUS]
-    messages: list[Any] = [{
-        "role": "user",
-        "content": "Call get_order_id with customer Ada. Then call get_order_status with the order_id from that result. Finish by stating the status and the order id.",
-    }]
+    messages: list[Any] = [{"role": "user", "content": "Call get_order_id with customer Ada. Then call get_order_status with the order_id from that result. Finish by stating the status and the order id."}]
     rounds = 0
     final: dict[str, Any] | None = None
     previous: dict[str, Any] | None = None
@@ -1447,14 +1253,9 @@ def run_multi_round_tool_loop(
     return _finish(case, "FAIL", f"{rounds} tool rounds; finish_reason={finish}; {excerpt(content, secrets)}", {"finish_reason": finish})
 
 
-def run_tool_error_recovery(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_tool_error_recovery(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "tool_error_recovery"
-    messages: list[Any] = [{
-        "role": "user",
-        "content": "Call read_section with section_name Budget. If the tool reports that section is missing, call read_section again with Summary or Appendix and then summarize it.",
-    }]
+    messages: list[Any] = [{"role": "user", "content": "Call read_section with section_name Budget. If the tool reports that section is missing, call read_section again with Summary or Appendix and then summarize it."}]
     returned_error = False
     final: dict[str, Any] | None = None
     for _index in range(3):
@@ -1491,9 +1292,7 @@ def run_tool_error_recovery(
     return _finish(case, "FAIL", f"reply did not include 4.2: {excerpt(content, secrets)}", {"finish_reason": finish})
 
 
-def run_max_tokens_truncation(
-    client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str],
-) -> CaseOutcome:
+def run_max_tokens_truncation(client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     case = "max_tokens_truncation"
     messages: list[Any] = [{"role": "user", "content": "Explain prompt caching in about 200 words."}]
     first, failure = stream_turn(client, messages, secrets, case, max_tokens=24)
@@ -1532,14 +1331,7 @@ _CASE_RUNNERS: dict[str, Callable[..., CaseOutcome]] = {
 }
 
 
-def dispatch_case(
-    name: str,
-    client: LlmClient,
-    recorder: ProbeRecorder,
-    preset: EndpointPreset,
-    probe_args: ProbeArgs,
-    secrets: list[str],
-) -> CaseOutcome:
+def dispatch_case(name: str, client: LlmClient, recorder: ProbeRecorder, preset: EndpointPreset, probe_args: ProbeArgs, secrets: list[str]) -> CaseOutcome:
     """Run one case. Effort is set here so a numeric probe cannot change the thinking case's config."""
     if name in ("interleaved_thinking", "reasoning_effort_named"):
         client.config["reasoning_effort"] = probe_args.reasoning_effort or "low"
@@ -1597,19 +1389,8 @@ def build_report_payload(reports: Sequence[ProviderReport]) -> dict[str, Any]:
         if name in matrix:
             name = report.endpoint
         matrix[name] = cells
-        providers.append({
-            "provider": report.provider,
-            "label": report.label,
-            "endpoint": report.endpoint,
-            "model": report.model,
-            "key_source": report.key_source,
-            "skipped_reason": report.skipped_reason,
-        })
-    return {
-        "providers": providers,
-        "cases": [{"name": spec.name, "category": spec.category, "description": spec.description} for spec in CASE_SPECS],
-        "matrix": matrix,
-    }
+        providers.append({"provider": report.provider, "label": report.label, "endpoint": report.endpoint, "model": report.model, "key_source": report.key_source, "skipped_reason": report.skipped_reason})
+    return {"providers": providers, "cases": [{"name": spec.name, "category": spec.category, "description": spec.description} for spec in CASE_SPECS], "matrix": matrix}
 
 
 def format_matrix(reports: Sequence[ProviderReport]) -> str:
@@ -1682,14 +1463,7 @@ def _run_one(spec: CaseSpec, preset: EndpointPreset, model: str, api_key: str, p
         client.close_connection()
 
 
-def execute_matrix(
-    presets: Sequence[EndpointPreset],
-    selected: Sequence[str] | None,
-    probe_args: ProbeArgs,
-    config_data: Mapping[str, Any],
-    *,
-    json_output: bool,
-) -> int:
+def execute_matrix(presets: Sequence[EndpointPreset], selected: Sequence[str] | None, probe_args: ProbeArgs, config_data: Mapping[str, Any], *, json_output: bool) -> int:
     report_stream = _report_stream(json_output)
     secrets: list[str] = []
     resolutions = []
@@ -1705,13 +1479,7 @@ def execute_matrix(
             reports.append(report)
             _report_line(report_stream, f"SKIP {preset.label}: {resolution.missing_reason}")
             continue
-        model, model_source = resolve_model_for_preset(
-            preset,
-            global_model=probe_args.global_model,
-            model_overrides=probe_args.model_overrides,
-            config_data=config_data,
-            live_model_fetcher=_live_fetcher(preset, resolution.key, secrets),
-        )
+        model, model_source = resolve_model_for_preset(preset, global_model=probe_args.global_model, model_overrides=probe_args.model_overrides, config_data=config_data, live_model_fetcher=_live_fetcher(preset, resolution.key, secrets))
         if not model:
             reason = f"no model for {preset.label}; pass --model {preset.provider}=MODEL"
             reports.append(_skipped_report(preset, "", resolution.source, reason, selected))
@@ -1740,13 +1508,7 @@ def execute_matrix(
     return 1 if failed else 0
 
 
-def format_case_list(
-    presets: Sequence[EndpointPreset],
-    selected: Sequence[str] | None,
-    *,
-    global_model: str | None = None,
-    model_overrides: Mapping[str, str] | None = None,
-) -> str:
+def format_case_list(presets: Sequence[EndpointPreset], selected: Sequence[str] | None, *, global_model: str | None = None, model_overrides: Mapping[str, str] | None = None) -> str:
     """Applicability text. Uses defaults and ``--model`` only; no config and no network."""
     lines: list[str] = []
     for spec in CASE_SPECS if not selected else [spec for spec in CASE_SPECS if spec.name in set(selected)]:
@@ -1804,15 +1566,7 @@ def _print_tool_calls(calls: Sequence[Mapping[str, Any]], secrets: list[str]) ->
             _print_markdown_field(parsed.get("markdown"))
 
 
-def run_adhoc(
-    preset: EndpointPreset,
-    prompt: str,
-    *,
-    analyze: bool,
-    probe_args: ProbeArgs,
-    config_data: Mapping[str, Any],
-    json_output: bool,
-) -> int:
+def run_adhoc(preset: EndpointPreset, prompt: str, *, analyze: bool, probe_args: ProbeArgs, config_data: Mapping[str, Any], json_output: bool) -> int:
     """Single-prompt stream on one preset. ``--analyze-resume`` advertises ``apply_markdown``."""
     resolution = resolve_api_key_for_preset(preset, config_data=config_data)
     secrets = [resolution.key] if resolution.key else []
@@ -1820,13 +1574,7 @@ def run_adhoc(
     if resolution.missing_reason:
         print(resolution.missing_reason, file=sys.stderr)
         return 1
-    model, source = resolve_model_for_preset(
-        preset,
-        global_model=probe_args.global_model,
-        model_overrides=probe_args.model_overrides,
-        config_data=config_data,
-        live_model_fetcher=_live_fetcher(preset, resolution.key, secrets),
-    )
+    model, source = resolve_model_for_preset(preset, global_model=probe_args.global_model, model_overrides=probe_args.model_overrides, config_data=config_data, live_model_fetcher=_live_fetcher(preset, resolution.key, secrets))
     if not model:
         print(f"no model for {preset.label}; pass --model {preset.provider}=MODEL", file=sys.stderr)
         return 1
@@ -1851,13 +1599,7 @@ def run_adhoc(
         print(text, end="", flush=True)
 
     try:
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": prompt}],
-            max_tokens=2048,
-            tools=tools,
-            append_callback=on_content,
-            append_thinking_callback=on_thinking,
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": prompt}], max_tokens=2048, tools=tools, append_callback=on_content, append_thinking_callback=on_thinking)
     except Exception as exc:
         print(redact_secrets(f"{type(exc).__name__}: {exc}", secrets), file=sys.stderr)
         return 1
@@ -1866,14 +1608,7 @@ def run_adhoc(
     content = redact_secrets(str(result.get("content") or ""), secrets)
     calls = tool_calls_of(result)
     if json_output:
-        payload = {
-            "provider": preset.provider,
-            "model": model,
-            "key_source": resolution.source,
-            "content": content,
-            "finish_reason": result.get("finish_reason"),
-            "tool_calls": [{"name": tool_name(call), "id": tool_call_id(call)} for call in calls],
-        }
+        payload = {"provider": preset.provider, "model": model, "key_source": resolution.source, "content": content, "finish_reason": result.get("finish_reason"), "tool_calls": [{"name": tool_name(call), "id": tool_call_id(call)} for call in calls]}
         print(json.dumps(_scrub(payload, secrets), indent=2, ensure_ascii=False))
         return 0
     if thinking_started:
@@ -1888,9 +1623,7 @@ def run_adhoc(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Probe hosted chat providers for reasoning, tools, images, and prefix caching.",
-    )
+    parser = argparse.ArgumentParser(description="Probe hosted chat providers for reasoning, tools, images, and prefix caching.")
     parser.add_argument("--endpoint", action="append", default=None, help="Preset, alias, http(s) URL, acceptance, or all. Repeatable or comma-separated. Default: the five acceptance providers.")
     parser.add_argument("--model", action="append", default=None, help="Bare MODEL or PROVIDER=MODEL. Repeatable. Overrides default_models.py.")
     parser.add_argument("--reasoning-effort", default=None, help="Effort for the thinking and named-effort cases (low, medium, high, xhigh, max).")
@@ -1936,26 +1669,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_cases:
         print(format_case_list(presets, selected, global_model=global_model, model_overrides=overrides))
         return 0
-    config_data, _config_path = load_writeragent_config(
-        Path(args.config) if args.config else None,
-        disable_config=args.no_config,
-    )
-    probe_args = ProbeArgs(
-        reasoning_effort=args.reasoning_effort,
-        timeout=args.timeout,
-        global_model=global_model,
-        model_overrides=overrides,
-    )
+    config_data, _config_path = load_writeragent_config(Path(args.config) if args.config else None, disable_config=args.no_config)
+    probe_args = ProbeArgs(reasoning_effort=args.reasoning_effort, timeout=args.timeout, global_model=global_model, model_overrides=overrides)
     if args.prompt is not None or args.analyze_resume:
         prompt = args.prompt if args.prompt is not None else ANALYZE_PROMPT
-        return run_adhoc(
-            presets[0],
-            prompt,
-            analyze=bool(args.analyze_resume),
-            probe_args=probe_args,
-            config_data=config_data,
-            json_output=bool(args.json_output),
-        )
+        return run_adhoc(presets[0], prompt, analyze=bool(args.analyze_resume), probe_args=probe_args, config_data=config_data, json_output=bool(args.json_output))
     return execute_matrix(presets, selected, probe_args, config_data, json_output=bool(args.json_output))
 
 

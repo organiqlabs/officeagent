@@ -24,15 +24,8 @@ from plugin.framework.tool import ToolBase, ToolContext
 
 # Specific tokens first so matching is not shape-order / substring-any.
 # Name tags, not class names. "title" is also a substring of "subtitle" — subtitle first.
-_ROLE_PRIORITY = (
-    ("titletext", "title"),
-    ("subtitle", "subtitle"),
-    ("outliner", "body"),
-    ("outline", "body"),
-    ("title", "title"),
-    ("body", "body"),
-    ("notes", "notes"),
-)
+_ROLE_PRIORITY = (("titletext", "title"), ("subtitle", "subtitle"), ("outliner", "body"), ("outline", "body"), ("title", "title"), ("body", "body"), ("notes", "notes"))
+
 
 class _ScanRow(NamedTuple):
     shape_index: int
@@ -151,12 +144,7 @@ def _role_miss_error_kwargs(scan: list[_ScanRow]) -> dict[str, Any]:
     return extra
 
 
-def _locate_placeholder(
-    ctx: ToolContext,
-    kwargs: dict[str, Any],
-    *,
-    suggest_layout_call: bool = False,
-) -> tuple[Any, int] | dict[str, Any]:
+def _locate_placeholder(ctx: ToolContext, kwargs: dict[str, Any], *, suggest_layout_call: bool = False) -> tuple[Any, int] | dict[str, Any]:
     """Resolve page and shape by index or role; return (shape, index) or a tool-error payload (role misses carry the available/hint details).
 
     *suggest_layout_call* is set only by ``placeholder_set_text`` so ``placeholder_get_text``'s
@@ -175,20 +163,8 @@ def _locate_placeholder(
         # found_index is only None when shape is None; checked together to narrow the type.
         if shape is None or found_index is None:
             miss_details = _role_miss_error_kwargs(scan)
-            suggested = (
-                suggest_call(
-                    DELEGATE_SUBAGENT_TOOL,
-                    domain="slide_layouts",
-                    task=f"set layout 'text' on page {actual_idx}",
-                )
-                if suggest_layout_call and not miss_details["available"]
-                else None
-            )
-            return make_tool_error(
-                "Placeholder '%s' not found on this slide." % role,
-                suggested_call=suggested,
-                **miss_details,
-            )
+            suggested = suggest_call(DELEGATE_SUBAGENT_TOOL, domain="slide_layouts", task=f"set layout 'text' on page {actual_idx}") if suggest_layout_call and not miss_details["available"] else None
+            return make_tool_error("Placeholder '%s' not found on this slide." % role, suggested_call=suggested, **miss_details)
         return shape, found_index
     return make_tool_error("Specify role or index.")
 
@@ -213,11 +189,7 @@ class GetPlaceholderText(ToolBase):
 
     name: str | None = "placeholder_get_text"
     description: str = "Get text from a slide placeholder. Specify role ('title', 'subtitle', 'body') or index. Prefer placeholder_list first; use index when roles are missing."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"role": {"type": "string", "description": "Placeholder role: 'title', 'subtitle', or 'body'."}, "index": {"type": "integer", "description": "Shape index (from placeholder_list)."}, "page": DRAW_PAGE_PROPERTY},
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"role": {"type": "string", "description": "Placeholder role: 'title', 'subtitle', or 'body'."}, "index": {"type": "integer", "description": "Shape index (from placeholder_list)."}, "page": DRAW_PAGE_PROPERTY}, "required": []}
     uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:

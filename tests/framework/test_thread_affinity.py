@@ -95,6 +95,7 @@ def test_post_allows_affine_access(uno_thread_safety):
     def worker():
         nonlocal err
         try:
+
             def touch():
                 _ = doc.getText()
                 done.set()
@@ -162,10 +163,7 @@ def test_guarded_getter_from_background_fails_with_marshal_fixture(uno_thread_sa
     t = run_in_background(worker, name="run_get_doc_type", dedicated=True)
     finished = done.wait(timeout=3.0)
     t.join(timeout=1.0)
-    state = (
-        f"finished={finished} alive={t.is_alive()} notes={notes!r} "
-        f"GUARD_ON={tg.GUARD_ON} designated={main.designated!r}"
-    )
+    state = f"finished={finished} alive={t.is_alive()} notes={notes!r} GUARD_ON={tg.GUARD_ON} designated={main.designated!r}"
     assert finished, f"worker did not finish; {state}"
     assert err is not None, f"guard did not raise; {state}"
     msg = str(err)

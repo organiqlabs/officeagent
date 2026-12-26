@@ -15,21 +15,8 @@ import struct
 
 import pytest
 
-from plugin.scripting.editor_ipc import (
-    CHILD_TO_PARENT_TYPES,
-    PARENT_TO_CHILD_TYPES,
-    normalize_target,
-    read_message,
-    stamp_session,
-    target_from_load,
-    target_identity_key,
-    write_message,
-)
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    IpcFrameReadError,
-    IpcPayloadSizeError,
-)
+from plugin.scripting.editor_ipc import CHILD_TO_PARENT_TYPES, PARENT_TO_CHILD_TYPES, normalize_target, read_message, stamp_session, target_from_load, target_identity_key, write_message
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcFrameReadError, IpcPayloadSizeError
 
 
 def test_roundtrip_simple():
@@ -133,13 +120,7 @@ def test_normalize_target_drops_non_strings():
             return "uno:Object"
 
     # str() of a UNO object or other non-str must not become the identity.
-    raw = {
-        "cell_address": " A1 ",
-        "script_name": "  ",
-        "script_origin": None,
-        "doc_url": 12,
-        "resource": UnoObject(),
-    }
+    raw = {"cell_address": " A1 ", "script_name": "  ", "script_origin": None, "doc_url": 12, "resource": UnoObject()}
     assert normalize_target(raw) == {"cell_address": "A1"}
 
 
@@ -182,17 +163,11 @@ def test_target_identity_key_distinguishes_script_origin():
 
 
 def test_target_from_load_selected_script_name_beats_script_name():
-    assert (
-        target_from_load({"selected_script_name": "from-selected", "script_name": "from-script"})["script_name"]
-        == "from-selected"
-    )
+    assert target_from_load({"selected_script_name": "from-selected", "script_name": "from-script"})["script_name"] == "from-selected"
 
 
 def test_target_from_load_nested_target_beats_aliases():
-    assert (
-        target_from_load({"target": {"script_name": "nested"}, "selected_script_name": "alias", "script_name": "top"})["script_name"]
-        == "nested"
-    )
+    assert target_from_load({"target": {"script_name": "nested"}, "selected_script_name": "alias", "script_name": "top"})["script_name"] == "nested"
 
 
 def test_parent_to_child_types_match_js_handlers():

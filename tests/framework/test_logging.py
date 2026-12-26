@@ -1,4 +1,3 @@
-
 import io
 import json
 import logging
@@ -30,8 +29,8 @@ from plugin.framework.logging import (
     log,
 )
 
-class TestInitLogging:
 
+class TestInitLogging:
     def setup_method(self):
         import sys
 
@@ -61,11 +60,7 @@ class TestInitLogging:
         # Close debug file handlers before a test's own TemporaryDirectory exits.
         import plugin.framework.logging as logging_mod
 
-        for logger, saved in (
-            (log, ()),
-            (logging.getLogger(), self._saved_root_handlers),
-            (logging.getLogger("plugin"), self._saved_plugin_handlers),
-        ):
+        for logger, saved in ((log, ()), (logging.getLogger(), self._saved_root_handlers), (logging.getLogger("plugin"), self._saved_plugin_handlers)):
             for handler in list(logger.handlers):
                 if handler in saved:
                     continue
@@ -96,13 +91,7 @@ class TestInitLogging:
 
     def test_init_logging_skips_missing_config_dir(self):
         mock_ctx = MagicMock()
-        with (
-            patch(
-                "plugin.framework.config.user_config_dir",
-                return_value="/no/such/MagicMock/user/config",
-            ),
-            patch("sys.stderr", new_callable=io.StringIO) as err,
-        ):
+        with patch("plugin.framework.config.user_config_dir", return_value="/no/such/MagicMock/user/config"), patch("sys.stderr", new_callable=io.StringIO) as err:
             init_logging(mock_ctx)
         assert get_debug_log_path() is None
         assert "file handler failed" not in err.getvalue()
@@ -116,10 +105,7 @@ class TestInitLogging:
                 fh.write("{}")
 
             mock_ctx = MagicMock()
-            with (
-                patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path),
-                patch("plugin.framework.config.user_config_dir", return_value=tmp),
-            ):
+            with patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path), patch("plugin.framework.config.user_config_dir", return_value=tmp):
                 init_logging(mock_ctx)
 
             expected_log = os.path.join(tmp, "writeragent_debug.log")
@@ -149,10 +135,7 @@ class TestInitLogging:
             module_logger.addHandler(module_handler)
             try:
                 mock_ctx = MagicMock()
-                with (
-                    patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path),
-                    patch("plugin.framework.config.user_config_dir", return_value=tmp),
-                ):
+                with patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path), patch("plugin.framework.config.user_config_dir", return_value=tmp):
                     init_logging(mock_ctx)
 
                 log.warning("writeragent-console-probe")
@@ -184,10 +167,7 @@ class TestInitLogging:
                 fh.write("{}")
 
             mock_ctx = MagicMock()
-            with (
-                patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path),
-                patch("plugin.framework.config.user_config_dir", return_value=tmp),
-            ):
+            with patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path), patch("plugin.framework.config.user_config_dir", return_value=tmp):
                 init_logging(mock_ctx)
 
             logging.getLogger("plugin.framework.file_probe").warning("plugin-file-probe")
@@ -213,10 +193,7 @@ class TestInitLogging:
                 fh.write("{}")
 
             mock_ctx = MagicMock()
-            with (
-                patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path),
-                patch("plugin.framework.config.user_config_dir", return_value=tmp),
-            ):
+            with patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path), patch("plugin.framework.config.user_config_dir", return_value=tmp):
                 init_logging(mock_ctx)
 
             wa_handlers = [h for h in log.handlers if isinstance(h, logging.FileHandler)]
@@ -251,10 +228,7 @@ class TestInitLogging:
                 json.dump({"enable_agent_log": True, "log_level": "WARN"}, fh)
 
             mock_ctx = MagicMock()
-            with (
-                patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path),
-                patch("plugin.framework.config.user_config_dir", return_value=tmp),
-            ):
+            with patch("plugin.framework.config._resolve_config_path_from_ctx", return_value=config_path), patch("plugin.framework.config.user_config_dir", return_value=tmp):
                 init_logging(mock_ctx)
 
             expected_log = os.path.join(tmp, "writeragent_debug.log")
@@ -339,11 +313,7 @@ class TestInitLogging:
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             mock_ctx = MagicMock()
-            with (
-                patch("plugin.framework.config.init_config", side_effect=spy_init_config),
-                patch("plugin.framework.config.user_config_dir", return_value=tmp),
-                patch("plugin.framework.config.get_config", side_effect=spy_get_config),
-            ):
+            with patch("plugin.framework.config.init_config", side_effect=spy_init_config), patch("plugin.framework.config.user_config_dir", return_value=tmp), patch("plugin.framework.config.get_config", side_effect=spy_get_config):
                 init_logging(mock_ctx)
 
             assert "init_config" in lock_samples
@@ -368,11 +338,7 @@ class TestInitLogging:
         thread_a = None
         thread_b = None
         try:
-            with (
-                patch("plugin.framework.config.init_config", side_effect=blocking_init_config),
-                patch("plugin.framework.config.user_config_dir", return_value="/nonexistent/missing/dir"),
-                patch("plugin.framework.config.get_config", return_value="WARN"),
-            ):
+            with patch("plugin.framework.config.init_config", side_effect=blocking_init_config), patch("plugin.framework.config.user_config_dir", return_value="/nonexistent/missing/dir"), patch("plugin.framework.config.get_config", return_value="WARN"):
                 thread_a = threading.Thread(target=init_logging, args=(mock_ctx,), name="test-init-a")
                 thread_b = threading.Thread(target=init_logging, args=(None,), name="test-init-b")
 
@@ -392,30 +358,29 @@ class TestInitLogging:
 
 
 class TestLogRedaction:
-
     def test_redact_chat_multimodal(self) -> None:
-        messages = [{'role': 'user', 'content': [{'type': 'text', 'text': 'hi'}, {'type': 'input_audio', 'input_audio': {'data': 'AAAABBBB', 'format': 'wav'}}, {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,ZZZZ'}}]}]
+        messages = [{"role": "user", "content": [{"type": "text", "text": "hi"}, {"type": "input_audio", "input_audio": {"data": "AAAABBBB", "format": "wav"}}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,ZZZZ"}}]}]
         out = redact_sensitive_payload_for_log(messages)
         assert out is not messages
-        parts = out[0]['content']
-        assert parts[0] == {'type': 'text', 'text': 'hi'}
-        assert parts[1]['input_audio']['data'] == LOG_REDACT_AUDIO_PLACEHOLDER % 8
-        assert parts[2]['image_url']['url'] == LOG_REDACT_IMAGE_PLACEHOLDER % len('data:image/jpeg;base64,ZZZZ')
-        assert messages[0]['content'][1]['input_audio']['data'] == 'AAAABBBB'
+        parts = out[0]["content"]
+        assert parts[0] == {"type": "text", "text": "hi"}
+        assert parts[1]["input_audio"]["data"] == LOG_REDACT_AUDIO_PLACEHOLDER % 8
+        assert parts[2]["image_url"]["url"] == LOG_REDACT_IMAGE_PLACEHOLDER % len("data:image/jpeg;base64,ZZZZ")
+        assert messages[0]["content"][1]["input_audio"]["data"] == "AAAABBBB"
 
     def test_redact_image_generations_request_body(self) -> None:
-        u = ('data:image/png;base64,' + ('x' * 100))
-        data = {'prompt': 'p', 'image_url': u}
+        u = "data:image/png;base64," + ("x" * 100)
+        data = {"prompt": "p", "image_url": u}
         r = redact_sensitive_payload_for_log(data)
-        assert r['prompt'] == 'p'
-        assert r['image_url'] == LOG_REDACT_IMAGE_PLACEHOLDER % len(u)
+        assert r["prompt"] == "p"
+        assert r["image_url"] == LOG_REDACT_IMAGE_PLACEHOLDER % len(u)
 
     def test_redact_image_api_response_nested(self) -> None:
-        raw = {'data': [{'b64_json': 'Ym9n', 'url': 'http://ok'}, {'url': 'data:image/png;base64,QQ=='}]}
+        raw = {"data": [{"b64_json": "Ym9n", "url": "http://ok"}, {"url": "data:image/png;base64,QQ=="}]}
         r = redact_sensitive_payload_for_log(raw)
-        assert r['data'][0]['b64_json'] == LOG_REDACT_IMAGE_PLACEHOLDER % 4
-        assert r['data'][0]['url'] == 'http://ok'
-        assert r['data'][1]['url'] == LOG_REDACT_IMAGE_PLACEHOLDER % len('data:image/png;base64,QQ==')
+        assert r["data"][0]["b64_json"] == LOG_REDACT_IMAGE_PLACEHOLDER % 4
+        assert r["data"][0]["url"] == "http://ok"
+        assert r["data"][1]["url"] == LOG_REDACT_IMAGE_PLACEHOLDER % len("data:image/png;base64,QQ==")
 
     def test_redact_long_reasoning_details_signature(self) -> None:
         long_sig = "S" * (LOG_REDACT_SIGNATURE_MIN_LEN + 100)
@@ -423,19 +388,7 @@ class TestLogRedaction:
         raw = {
             "id": "gen-1",
             "model": "google/gemini-2.5-flash-image",
-            "choices": [
-                {
-                    "finish_reason": "stop",
-                    "message": {
-                        "role": "assistant",
-                        "content": "hello",
-                        "reasoning_details": [
-                            {"type": "reasoning.text", "text": "think", "signature": long_sig},
-                            {"type": "reasoning.text", "text": "short", "signature": short_sig},
-                        ],
-                    },
-                }
-            ],
+            "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "hello", "reasoning_details": [{"type": "reasoning.text", "text": "think", "signature": long_sig}, {"type": "reasoning.text", "text": "short", "signature": short_sig}]}}],
         }
         out = redact_sensitive_payload_for_log(raw)
         assert out is not raw
@@ -457,6 +410,7 @@ class TestLogRedaction:
         assert out["nested"]["signature"] == LOG_REDACT_SIGNATURE_PLACEHOLDER % LOG_REDACT_SIGNATURE_MIN_LEN
         assert raw["nested"]["signature"] == at_min
 
+
 def test_resolve_log_level_allowlist():
     assert resolve_log_level("DEBUG") == logging.DEBUG
     assert resolve_log_level("warn") == logging.WARNING
@@ -466,17 +420,19 @@ def test_resolve_log_level_allowlist():
 
 
 def test_format_tool_call_for_display():
-    assert format_tool_call_for_display('my_tool', {'arg': 'val'}) == "my_tool(arg='val')"
-    assert '...' in format_tool_call_for_display('my_tool', {'arg': ('a' * 200)})
-    assert format_tool_call_for_display(None, None, method='GET') == 'GET'
+    assert format_tool_call_for_display("my_tool", {"arg": "val"}) == "my_tool(arg='val')"
+    assert "..." in format_tool_call_for_display("my_tool", {"arg": ("a" * 200)})
+    assert format_tool_call_for_display(None, None, method="GET") == "GET"
+
 
 def test_format_tool_result_for_display():
-    res = format_tool_result_for_display('my_tool', 'plain text')
+    res = format_tool_result_for_display("my_tool", "plain text")
     assert res == "my_tool() -> 'plain text'"
-    res = format_tool_result_for_display('my_tool', json.dumps({'content': [{'type': 'text', 'text': 'inner text'}]}))
-    assert 'inner text' in res
-    res = format_tool_result_for_display('my_tool', 'res', args={'k': 'v'})
+    res = format_tool_result_for_display("my_tool", json.dumps({"content": [{"type": "text", "text": "inner text"}]}))
+    assert "inner text" in res
+    res = format_tool_result_for_display("my_tool", "res", args={"k": "v"})
     assert res == "my_tool(k='v') -> 'res'"
+
 
 @pytest.fixture(autouse=True)
 def _no_stale_watchdog_status_control():
@@ -493,12 +449,12 @@ def _no_stale_watchdog_status_control():
 def test_update_activity_state():
     import plugin.framework.logging as logging_mod
 
-    update_activity_state('phase1', round_num=1, tool_name='tool1')
-    act = logging_mod._shared()['activity']
-    assert act['phase'] == 'phase1'
-    assert act['round_num'] == 1
-    assert act['tool_name'] == 'tool1'
-    assert act['last_activity'] > 0
+    update_activity_state("phase1", round_num=1, tool_name="tool1")
+    act = logging_mod._shared()["activity"]
+    assert act["phase"] == "phase1"
+    assert act["round_num"] == 1
+    assert act["tool_name"] == "tool1"
+    assert act["last_activity"] > 0
 
 
 def test_watchdog_clears_hung_status_when_activity_resumes():
@@ -694,21 +650,23 @@ def test_phase_change_ends_waiting_for_user():
 
 
 class TestAgentLog:
-
     def setup_method(self):
         import plugin.framework.logging as logging_mod
+
         self._saved_enable = logging_mod._shared()["enable_agent_log"]
         for h in list(log.handlers):
             log.removeHandler(h)
 
     def teardown_method(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = self._saved_enable
         for h in list(log.handlers):
             log.removeHandler(h)
 
     def test_agent_log_writes_when_enabled(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = True
         handler = MemoryHandler(capacity=10)
         handler.setLevel(logging.DEBUG)
@@ -726,6 +684,7 @@ class TestAgentLog:
 
     def test_agent_log_redacts_secret_keys(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = True
         handler = MemoryHandler(capacity=10)
         handler.setLevel(logging.DEBUG)
@@ -743,15 +702,13 @@ class TestAgentLog:
         assert "sk-live" not in shown
         assert "<redacted>" in shown
         assert "cats" in shown
-        nested = format_tool_call_for_display(
-            "fetch",
-            {"api_keys_by_endpoint": {"https://api.example": "sk-nested"}, "x-api-key": "sk-header"},
-        )
+        nested = format_tool_call_for_display("fetch", {"api_keys_by_endpoint": {"https://api.example": "sk-nested"}, "x-api-key": "sk-header"})
         assert "sk-nested" not in nested
         assert "sk-header" not in nested
 
     def test_agent_log_noop_when_disabled(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = False
         handler = MemoryHandler(capacity=10)
         handler.setLevel(logging.DEBUG)
@@ -765,6 +722,7 @@ class TestAgentLog:
         import threading
 
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = True
         handler = MemoryHandler(capacity=10)
         handler.setLevel(logging.DEBUG)
@@ -777,6 +735,7 @@ class TestAgentLog:
 
     def test_agent_log_emits_when_parent_level_is_warning(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._shared()["enable_agent_log"] = True
         handler = MemoryHandler(capacity=10)
         handler.setLevel(logging.DEBUG)
@@ -812,13 +771,14 @@ def test_release_strip_keeps_agent_log_sink(tmp_path: Path) -> None:
 
 
 class TestOptionalFlushFileHandler:
-
     def setup_method(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._debug_log_last_flush = 0.0
 
     def teardown_method(self):
         import plugin.framework.logging as logging_mod
+
         logging_mod._debug_log_last_flush = 0.0
 
     def test_flush_rate_limited_within_interval(self):
@@ -958,6 +918,7 @@ def test_excepthook_is_not_wrapped_twice() -> None:
     saved_thread = getattr(threading, "excepthook", None)
     saved_flag = getattr(sys, "_writeragent_excepthook", None)
     try:
+
         def sentinel(*_args):
             return None
 
@@ -988,7 +949,6 @@ def test_log_record_factory_is_not_wrapped_twice() -> None:
 
 
 def test_debug_handler_closes_previous_when_path_changes(tmp_path) -> None:
-
     import plugin.framework.logging as logging_mod
 
     path_a = str(tmp_path / "a.log")
@@ -1029,7 +989,6 @@ def test_debug_handler_closes_previous_when_path_changes(tmp_path) -> None:
 
 
 def test_debug_handler_is_stored_on_sys(tmp_path) -> None:
-
     import plugin.framework.logging as logging_mod
 
     path = str(tmp_path / "writeragent_debug.log")
@@ -1093,11 +1052,7 @@ def test_watchdog_dumps_thread_stacks_on_stall() -> None:
         worker_started.set()
         worker_stop.wait(timeout=5.0)
 
-    worker_thread = threading.Thread(
-        target=worker_func,
-        name="test-stall-worker-thread",
-        daemon=True,
-    )
+    worker_thread = threading.Thread(target=worker_func, name="test-stall-worker-thread", daemon=True)
     worker_thread.start()
     assert worker_started.wait(timeout=2.0)
 
@@ -1203,6 +1158,7 @@ def test_watchdog_hung_goes_to_sender_control():
     class MockCtrl:
         def __init__(self):
             self.text = ""
+
         def setText(self, text):
             self.text = text
 
@@ -1221,6 +1177,7 @@ def test_watchdog_hung_goes_to_sender_control():
         logging_mod._watchdog_check(default_ctrl)
 
         from plugin.framework.queue_executor import main
+
         while main.pending_work_count() > 0:
             main.process_queue()
 
@@ -1237,8 +1194,10 @@ def test_watchdog_ending_turn_clears_hung():
     class MockCtrl:
         def __init__(self):
             self.text = "Hung: do_send"
+
         def getText(self):
             return self.text
+
         def setText(self, text):
             self.text = text
 
@@ -1249,6 +1208,7 @@ def test_watchdog_ending_turn_clears_hung():
     logging_mod.update_activity_state("")
 
     from plugin.framework.queue_executor import main
+
     while main.pending_work_count() > 0:
         main.process_queue()
 
@@ -1402,10 +1362,7 @@ def test_rotate_if_large_second_thread_keeps_oversized_backup(tmp_path) -> None:
             replace_count += 1
             real_replace(src, dst)
 
-        with (
-            patch("plugin.framework.logging.os.path.getsize", side_effect=sync_getsize),
-            patch("plugin.framework.logging.os.replace", side_effect=counting_replace),
-        ):
+        with patch("plugin.framework.logging.os.path.getsize", side_effect=sync_getsize), patch("plugin.framework.logging.os.replace", side_effect=counting_replace):
             t1 = threading.Thread(target=handler._rotate_if_large)
             t2 = threading.Thread(target=handler._rotate_if_large)
             t1.start()
@@ -1566,11 +1523,7 @@ def test_watchdog_loop_continues_after_tick_error() -> None:
         stop_event.set()
         raise SystemExit
 
-    with (
-        patch("plugin.framework.logging.time.sleep", return_value=None),
-        patch("plugin.framework.logging._watchdog_check", side_effect=mock_check),
-        patch.object(logging_mod.log, "exception"),
-    ):
+    with patch("plugin.framework.logging.time.sleep", return_value=None), patch("plugin.framework.logging._watchdog_check", side_effect=mock_check), patch.object(logging_mod.log, "exception"):
         t = threading.Thread(target=logging_mod._watchdog_loop, args=(None,), daemon=True)
         t.start()
         assert stop_event.wait(timeout=2.0)
@@ -1595,11 +1548,7 @@ def test_watchdog_loop_continues_when_tick_log_fails() -> None:
         stop_event.set()
         raise SystemExit
 
-    with (
-        patch("plugin.framework.logging.time.sleep", return_value=None),
-        patch("plugin.framework.logging._watchdog_check", side_effect=mock_check),
-        patch.object(logging_mod.log, "exception", side_effect=RuntimeError("log failed")),
-    ):
+    with patch("plugin.framework.logging.time.sleep", return_value=None), patch("plugin.framework.logging._watchdog_check", side_effect=mock_check), patch.object(logging_mod.log, "exception", side_effect=RuntimeError("log failed")):
         t = threading.Thread(target=logging_mod._watchdog_loop, args=(None,), daemon=True)
         t.start()
         assert stop_event.wait(timeout=2.0)
@@ -1856,23 +1805,7 @@ def test_debug_log_max_bytes_env(monkeypatch):
 
 
 def test_tool_call_argument_strings_are_redacted() -> None:
-    payload = {
-        "messages": [
-            {
-                "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": "call_1",
-                        "type": "function",
-                        "function": {
-                            "name": "login",
-                            "arguments": json.dumps({"password": "hunter2", "q": 1}),
-                        },
-                    }
-                ],
-            }
-        ]
-    }
+    payload = {"messages": [{"role": "assistant", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "login", "arguments": json.dumps({"password": "hunter2", "q": 1})}}]}]}
     redacted = redact_sensitive_payload_for_log(payload)
     args_str = redacted["messages"][0]["tool_calls"][0]["function"]["arguments"]
     assert "hunter2" not in args_str
@@ -1882,43 +1815,18 @@ def test_tool_call_argument_strings_are_redacted() -> None:
 
 def test_debug_log_file_masks_tool_passwords(tmp_path) -> None:
     import plugin.framework.logging as logging_mod
-    from plugin.chatbot.tool_loop_state import (
-        EventKind,
-        ToolLoopEvent,
-        ToolLoopState,
-        ToolLoopUIEffect,
-        UIEffectKind,
-        next_state,
-    )
+    from plugin.chatbot.tool_loop_state import EventKind, ToolLoopEvent, ToolLoopState, ToolLoopUIEffect, UIEffectKind, next_state
     from plugin.contrib.smolagents.memory import ActionStep, ToolCall
     from plugin.contrib.smolagents.monitoring import Timing
 
     secret = "hunter2-debug-secret"
     args_dict = {"name": "SecretSec", "password": secret}
-    state = ToolLoopState(
-        round_num=0,
-        pending_tools=[
-            {
-                "id": "call_1",
-                "function": {"name": "section_set_password", "arguments": json.dumps(args_dict)},
-                "parsed_args": args_dict,
-            }
-        ],
-        max_rounds=5,
-        is_stopped=False,
-        async_tools=frozenset(),
-    )
+    state = ToolLoopState(round_num=0, pending_tools=[{"id": "call_1", "function": {"name": "section_set_password", "arguments": json.dumps(args_dict)}, "parsed_args": args_dict}], max_rounds=5, is_stopped=False, async_tools=frozenset())
     tr = next_state(state, ToolLoopEvent(kind=EventKind.NEXT_TOOL, data={}))
-    debug_texts = [
-        e.text for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.DEBUG
-    ]
+    debug_texts = [e.text for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.DEBUG]
     assert len(debug_texts) == 1
 
-    step = ActionStep(
-        step_number=1,
-        timing=Timing(start_time=0.0, end_time=1.0),
-        tool_calls=[ToolCall(name="section_set_password", arguments=args_dict, id="call_1")],
-    )
+    step = ActionStep(step_number=1, timing=Timing(start_time=0.0, end_time=1.0), tool_calls=[ToolCall(name="section_set_password", arguments=args_dict, id="call_1")])
     replay_json = json.dumps([{"role": m.role, "content": m.content} for m in step.to_messages()])
 
     path = str(tmp_path / "writeragent_debug.log")
@@ -2023,12 +1931,7 @@ def test_format_tool_args_for_thinking_masks_url_query_credentials_and_secrets()
 
 
 def test_redact_sensitive_payload_leaves_non_secret_url_strings_unchanged() -> None:
-    payload = {
-        "url": "https://host/api/items?id=42&action=delete",
-        "nested": ["https://api.example.com/v1/search?q=libreoffice&page=2"],
-    }
+    payload = {"url": "https://host/api/items?id=42&action=delete", "nested": ["https://api.example.com/v1/search?q=libreoffice&page=2"]}
     out = redact_sensitive_payload_for_log(payload)
     assert out == payload
-    assert redact_sensitive_payload_for_log("https://host/api/items?id=42&action=delete") == (
-        "https://host/api/items?id=42&action=delete"
-    )
+    assert redact_sensitive_payload_for_log("https://host/api/items?id=42&action=delete") == ("https://host/api/items?id=42&action=delete")

@@ -133,7 +133,6 @@ def test_max_tasks_release_leaves_slot_dead() -> None:
 
 
 def test_recycle_kill_exception_drops_lease(caplog: pytest.LogCaptureFixture) -> None:
-
     class _FailingRecycleSlot:
         def __init__(self) -> None:
             self.tasks_executed = 1
@@ -384,16 +383,7 @@ def test_restricted_unpickler_rejects_oversized_bytearray8() -> None:
         tracemalloc.stop()
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        b"\x80\x05J\x01",
-        b"\x80\x05M\x01",
-        b"\x80\x05G\x01\x02\x03",
-        b"\x80\x05\x95\x01",
-        b"\x80\x02J\x01",
-    ],
-)
+@pytest.mark.parametrize("payload", [b"\x80\x05J\x01", b"\x80\x05M\x01", b"\x80\x05G\x01\x02\x03", b"\x80\x05\x95\x01", b"\x80\x02J\x01"])
 def test_restricted_unpickler_maps_struct_error_to_value_error(payload: bytes) -> None:
     """Truncated headers raising struct.error are mapped to ValueError."""
     from compute_service.worker_stdio import unpack_restricted_pickle_frame
@@ -499,11 +489,7 @@ def test_run_worker_stdio_loop_oversized_result_preserves_session_reset(monkeypa
     from compute_service.worker_stdio import run_worker_stdio_loop
     from plugin.framework.ipc import pack_pickle_frame, read_pickle_frame
 
-    reqs = [
-        {"id": "req-reset-true", "session_reset": True},
-        {"id": "req-reset-absent"},
-        {"id": "req-reset-false", "session_reset": False},
-    ]
+    reqs = [{"id": "req-reset-true", "session_reset": True}, {"id": "req-reset-absent"}, {"id": "req-reset-false", "session_reset": False}]
     fake_stdin = io.BytesIO(b"".join(pack_pickle_frame(r) for r in reqs))
     fake_stdout = io.BytesIO()
 
@@ -699,9 +685,7 @@ def test_idle_scan_before_ttl_does_not_kill(monkeypatch: pytest.MonkeyPatch) -> 
         pool.shutdown()
 
 
-def test_compute_worker_spawn_runs_on_supervisor_spawner_thread(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_compute_worker_spawn_runs_on_supervisor_spawner_thread(monkeypatch: pytest.MonkeyPatch) -> None:
     """Initial spawn and respawn run Popen on the supervisor spawner thread."""
     from plugin.framework.managed_subprocess import ManagedSubprocess
     from plugin.framework.process_worker import BaseProcessWorker

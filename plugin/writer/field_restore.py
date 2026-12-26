@@ -31,15 +31,7 @@ from urllib.parse import quote as url_quote, unquote as url_unquote
 
 import uno
 
-from plugin.doc.text_helpers import (
-    FAILED,
-    TrackedDeletions,
-    enumerable_range,
-    go_right,
-    iter_elements,
-    iter_portions,
-    textfield_service_name,
-)
+from plugin.doc.text_helpers import FAILED, TrackedDeletions, enumerable_range, go_right, iter_elements, iter_portions, textfield_service_name
 from plugin.framework.errors import ToolExecutionError, best_effort, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import parse_uno_locale, supports_service, uno_same
 from .html_export import HEADER_FIELD_SPECS, UNO_DATETIME_RE, header_field_title, read_field_span
@@ -81,16 +73,11 @@ _EXPORTED_FIELD_TITLES: frozenset[str] = frozenset(
     ).split()
 )
 _TAG_BODY = r'(?:"[^"]*"|\'[^\']*\'|[^>"\'])*'
-_FIELD_SPAN_OPEN_RE = re.compile(r'<span\b' + _TAG_BODY + r'>', re.IGNORECASE)
-_SPAN_TAG_RE = re.compile(r'<span\b' + _TAG_BODY + r'>|</span\s*>', re.IGNORECASE)
+_FIELD_SPAN_OPEN_RE = re.compile(r"<span\b" + _TAG_BODY + r">", re.IGNORECASE)
+_SPAN_TAG_RE = re.compile(r"<span\b" + _TAG_BODY + r">|</span\s*>", re.IGNORECASE)
 _ATTR_RE = re.compile(r'([\w:.-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
-_FIELD_TOKEN_RE = re.compile(
-    r"\[\[WA-FIELD:([a-zA-Z0-9]+):([a-z-]+)(?:\|([^\]]+))?\]\]",
-    re.IGNORECASE,
-)
-_FIELD_TITLE_TO_SERVICE = {
-    title: spec.service for title, spec in HEADER_FIELD_SPECS.items()
-}
+_FIELD_TOKEN_RE = re.compile(r"\[\[WA-FIELD:([a-zA-Z0-9]+):([a-z-]+)(?:\|([^\]]+))?\]\]", re.IGNORECASE)
+_FIELD_TITLE_TO_SERVICE = {title: spec.service for title, spec in HEADER_FIELD_SPECS.items()}
 
 MAX_NESTED_TEXT_DEPTH = 4
 
@@ -117,13 +104,7 @@ def _matching_span_end(html: str, start_pos: int) -> int | None:
     return None
 
 
-def _parse_enum_attr(
-    raw: str,
-    names_by_val: dict[int, str],
-    valid_vals: dict[str, int],
-    default: str,
-    label: str,
-) -> str:
+def _parse_enum_attr(raw: str, names_by_val: dict[int, str], valid_vals: dict[str, int], default: str, label: str) -> str:
     token = raw.strip().upper()
     if token in valid_vals:
         return token
@@ -194,9 +175,7 @@ def restorable_field_title(field: Any) -> str:
     return uno_read(lambda: header_field_title(field) or "", "")
 
 
-def _iter_rewritable_field_spans(
-    html: str,
-) -> Iterator[tuple[int, int, str, dict[str, str], bool]]:
+def _iter_rewritable_field_spans(html: str) -> Iterator[tuple[int, int, str, dict[str, str], bool]]:
     """Yield ``(start, end, title, attrs, restorable)`` for each closed exported field span not nested inside an earlier yielded span."""
     if not html or not _FIELD_SPAN_OPEN_RE.search(html):
         return
@@ -235,11 +214,7 @@ class CarriedField(NamedTuple):
 
 
 def _carried_fields(html: str) -> list[CarriedField]:
-    return [
-        CarriedField(title, " ".join(visible_html_text(html[start:end]).split()), attrs)
-        for start, end, title, attrs, restorable in _iter_rewritable_field_spans(html)
-        if restorable
-    ]
+    return [CarriedField(title, " ".join(visible_html_text(html[start:end]).split()), attrs) for start, end, title, attrs, restorable in _iter_rewritable_field_spans(html) if restorable]
 
 
 def carried_field_counts(html: str) -> Counter[str]:
@@ -267,11 +242,7 @@ def _asks_for_live_field(span: CarriedField, live: CarriedField) -> bool:
     own = _own_token(span)
     live_token = _own_token(live)
     sent = span.attrs
-    has_value = any(
-        f"|{prop.token_key}=" in own
-        for prop in HEADER_FIELD_SPECS[span.title].props
-        if prop.kind in ("fixed_text", "fixed_datetime")
-    )
+    has_value = any(f"|{prop.token_key}=" in own for prop in HEADER_FIELD_SPECS[span.title].props if prop.kind in ("fixed_text", "fixed_datetime"))
     if not has_value and ("data-fixed" not in sent or "|fixed=1" in own):
         if "|fixed=1" in live_token:
             return True
@@ -279,9 +250,7 @@ def _asks_for_live_field(span: CarriedField, live: CarriedField) -> bool:
     return _field_token("", live.title, {**live.attrs, **sent}) == live_token
 
 
-def _first_edited_span(
-    live: Sequence[CarriedField], carried: Sequence[CarriedField],
-) -> tuple[CarriedField, CarriedField] | None:
+def _first_edited_span(live: Sequence[CarriedField], carried: Sequence[CarriedField]) -> tuple[CarriedField, CarriedField] | None:
     """Pair *carried* spans with *live* fields one to one and return the first ``(live, span)`` whose text differs.
 
     Unedited spans use up their field first, so what is left over is an edit or a new field.
@@ -325,12 +294,7 @@ def edited_field_text(model: Any, fields: Sequence[Any], html: str) -> tuple[Car
     attributes still ask for that field. A span that sets another value (such as a new
     ``data-datetime`` on a fixed date) or has no live field left to stand for is written.
     """
-    live = [
-        shown._replace(text=" ".join(field_presentation(field).split()))
-        for field in fields
-        if (title := restorable_field_title(field))
-        for shown in _carried_fields(read_field_span(field, title, model))
-    ]
+    live = [shown._replace(text=" ".join(field_presentation(field).split())) for field in fields if (title := restorable_field_title(field)) for shown in _carried_fields(read_field_span(field, title, model))]
     return _first_edited_span(live, _carried_fields(html))
 
 
@@ -345,18 +309,11 @@ def fixed_value_hint(title: str) -> str:
 
 def raise_if_unrestorable_field_spans(html: str) -> None:
     """Raise FIELD_NOT_RESTORED when *html* carries an exported field span outside HEADER_FIELD_SPECS."""
-    unrestorable_titles = [
-        title
-        for _start, _end, title, _attrs, restorable in _iter_rewritable_field_spans(html)
-        if not restorable
-    ]
+    unrestorable_titles = [title for _start, _end, title, _attrs, restorable in _iter_rewritable_field_spans(html) if not restorable]
     if unrestorable_titles:
         names = ", ".join(dict.fromkeys(unrestorable_titles))
         raise ToolExecutionError(
-            f"Cannot restore field span(s) ({names}); HTML import would flatten them to plain text. "
-            "Leave those fields outside the replaced text (narrow the match), drop the span's "
-            "title attribute to write plain text, or use page_replace_header_footer_text in a "
-            "header or footer.",
+            f"Cannot restore field span(s) ({names}); HTML import would flatten them to plain text. Leave those fields outside the replaced text (narrow the match), drop the span's title attribute to write plain text, or use page_replace_header_footer_text in a header or footer.",
             code="FIELD_NOT_RESTORED",
         )
 
@@ -405,9 +362,7 @@ def _resolve_number_format_key(model: Any, fmt_str: str, loc_tag: str = "") -> i
         return None
 
 
-def _restored_field_properties(
-    title: str, props: dict[str, str],
-) -> tuple[list[tuple[str, Any]], tuple[str, str] | None]:
+def _restored_field_properties(title: str, props: dict[str, str]) -> tuple[list[tuple[str, Any]], tuple[str, str] | None]:
     spec = HEADER_FIELD_SPECS.get(title)
     if spec is None:
         return [], None
@@ -486,10 +441,7 @@ def _insert_restored_field(model: Any, text_range: Any, title: str, props: dict[
             try:
                 cursor.setString(placeholder)
             except Exception:
-                log.exception(
-                    "_insert_restored_field: insert failed and the %s placeholder could not be restored",
-                    title,
-                )
+                log.exception("_insert_restored_field: insert failed and the %s placeholder could not be restored", title)
             raise
     except Exception as e:
         reraise_if_disposed(e)
@@ -500,9 +452,9 @@ def _insert_restored_field(model: Any, text_range: Any, title: str, props: dict[
 def _parse_field_token_props(props_str: str | None) -> dict[str, str]:
     props = {}
     if props_str:
-        for p in props_str.split('|'):
-            if '=' in p:
-                k, v = p.split('=', 1)
+        for p in props_str.split("|"):
+            if "=" in p:
+                k, v = p.split("=", 1)
                 props[k] = v
     return props
 
@@ -540,9 +492,7 @@ def _iter_field_texts(xtext: Any, depth: int = 0, *, model: Any = None, skip: An
                 names: tuple[str, ...] | list[str] = uno_read(lambda: el.getCellNames(), ()) or ()
                 for name in names:
                     cell = uno_read(lambda: el.getCellByName(name), None)
-                    if cell is not None and not (
-                        skip is not None and uno_read(lambda: uno_same(cell, skip), False) is True
-                    ):
+                    if cell is not None and not (skip is not None and uno_read(lambda: uno_same(cell, skip), False) is True):
                         yield from _iter_field_texts(cell, depth + 1, skip=skip)
 
     # SwXParagraphEnumerationImpl::NextElement_Impl (sw/source/core/unocore/unoobj2.cxx:549, 640-645)
@@ -578,14 +528,7 @@ def _field_service(field: Any) -> str:
     return uno_read(lambda: textfield_service_name(field), "")
 
 
-def paragraph_portion_map(
-    para: Any,
-    *,
-    skip_deleted: bool = False,
-    in_delete: bool = False,
-    field_text: bool = False,
-    fields_out: list[tuple[int, Any, str]] | None = None,
-) -> tuple[str, list[int], list[Any]]:
+def paragraph_portion_map(para: Any, *, skip_deleted: bool = False, in_delete: bool = False, field_text: bool = False, fields_out: list[tuple[int, Any, str]] | None = None) -> tuple[str, list[int], list[Any]]:
     """Build ``(joined_text, portion_offsets, portions)`` for *para*.
 
     LibreOffice exports a soft page break as its own portion
@@ -640,14 +583,7 @@ def paragraph_portion_map(
     return "".join(chunks), offsets, para_portions
 
 
-def paragraph_match_cursor(
-    xtext: Any,
-    offsets: list[int],
-    para_portions: list[Any],
-    start: int,
-    length: int,
-    expected: str | None = None,
-) -> Any | None:
+def paragraph_match_cursor(xtext: Any, offsets: list[int], para_portions: list[Any], start: int, length: int, expected: str | None = None) -> Any | None:
     """Return a cursor over ``[start, start + length)`` in *para_portions*, or ``None``."""
     idx = bisect_right(offsets, start) - 1
     if idx < 0:
@@ -662,9 +598,7 @@ def paragraph_match_cursor(
     return cur
 
 
-def find_tokens(
-    text_obj: Any, prefix: str, token_re: re.Pattern[str], *, model: Any,
-) -> list[tuple[Any, re.Match[str]]]:
+def find_tokens(text_obj: Any, prefix: str, token_re: re.Pattern[str], *, model: Any) -> list[tuple[Any, re.Match[str]]]:
     """Find ``token_re`` placeholder cursors inside *text_obj*, descending into tables and frames."""
     hits: list[tuple[Any, re.Match[str]]] = []
     for xtext in _iter_field_texts(text_obj, model=model):
@@ -686,9 +620,7 @@ def find_tokens(
                     tok = m.group(0)
                     if not tok.startswith(prefix):
                         continue
-                    cur = paragraph_match_cursor(
-                        xtext, offsets, para_portions, m.start(), len(tok), expected=tok,
-                    )
+                    cur = paragraph_match_cursor(xtext, offsets, para_portions, m.start(), len(tok), expected=tok)
                     if cur is not None:
                         hits.append((cur, m))
         except Exception as exc:
@@ -762,9 +694,7 @@ def restore_field_placeholders(model: Any, text_obj: Any, nonce: str) -> int:
     remaining = first_remaining_token(text_obj, field_pat, model=model)
 
     if isinstance(remaining, str):
-        raise ToolExecutionError(
-            f"The header/footer region was imported, but field placeholder {remaining} remains visible in the document."
-        )
+        raise ToolExecutionError(f"The header/footer region was imported, but field placeholder {remaining} remains visible in the document.")
     return restored
 
 
@@ -775,10 +705,7 @@ def restore_field_placeholders(model: Any, text_obj: Any, nonce: str) -> int:
 # SourceName, ReferenceFieldSource, ReferenceFieldPart, and SequenceNumber). Any copy whose
 # live presentation still differs from the original (e.g. uncopied GetReference flags) is
 # removed and the static text is kept.
-_FLATTENED_FIELD_SERVICES: frozenset[str] = frozenset((
-    "com.sun.star.text.textfield.User",
-    "com.sun.star.text.textfield.GetReference",
-))
+_FLATTENED_FIELD_SERVICES: frozenset[str] = frozenset(("com.sun.star.text.textfield.User", "com.sun.star.text.textfield.GetReference"))
 
 
 class RangeFields(NamedTuple):
@@ -820,13 +747,7 @@ def range_fields(model: Any, rng: Any) -> RangeFields | None:
         # enumeration drops redline marks before that start (lcl_ExportRedline,
         # unoportenum.cxx), so its state is read at the range start; later paragraphs
         # and any paragraph after a leading table are whole and seed from their own start.
-        joined, _offsets, _portions = paragraph_portion_map(
-            el,
-            skip_deleted=True,
-            in_delete=deletions.state_at(span if first else el).in_delete,
-            field_text=True,
-            fields_out=para_fields,
-        )
+        joined, _offsets, _portions = paragraph_portion_map(el, skip_deleted=True, in_delete=deletions.state_at(span if first else el).in_delete, field_text=True, fields_out=para_fields)
         first = False
         for off, field, shown in para_fields:
             if _field_service(field) in _FLATTENED_FIELD_SERVICES:
@@ -838,11 +759,7 @@ def range_fields(model: Any, rng: Any) -> RangeFields | None:
     return RangeFields("\n".join(para_texts), tuple(fields))
 
 
-def _kept_field_offsets(
-    old_text: str,
-    spans: Sequence[tuple[int, int]],
-    new_text: str,
-) -> list[int | None]:
+def _kept_field_offsets(old_text: str, spans: Sequence[tuple[int, int]], new_text: str) -> list[int | None]:
     """Map each ``(start, end)`` span in *old_text* to its start in *new_text*, or ``None``.
 
     A field survives only when the write left every word of its shown text and the separators
@@ -886,21 +803,12 @@ def _kept_field_offsets(
         if any(se.old_start < end and se.old_end > off for se in result.sub_edits):
             mapped.append(None)
             continue
-        delta = sum(
-            len(se.new_text) - (se.old_end - se.old_start)
-            for se in result.sub_edits
-            if se.old_end <= off
-        )
+        delta = sum(len(se.new_text) - (se.old_end - se.old_start) for se in result.sub_edits if se.old_end <= off)
         mapped.append(off + delta)
     return mapped
 
 
-def _replace_span_after_end(
-    text_obj: Any,
-    span: Any,
-    length: int,
-    insert_at_end: Callable[[Any], Callable[[], None] | None],
-) -> bool:
+def _replace_span_after_end(text_obj: Any, span: Any, length: int, insert_at_end: Callable[[Any], Callable[[], None] | None]) -> bool:
     """Insert replacement content at *span*'s end, then delete the old *length*-char span.
 
     *insert_at_end* returns a zero-argument rollback callable on success, or ``None`` if the
@@ -930,12 +838,7 @@ def _replace_span_after_end(
     return True
 
 
-def restore_flattened_fields(
-    model: Any,
-    text_obj: Any,
-    old: RangeFields,
-    new_elems: Sequence[Any],
-) -> None:
+def restore_flattened_fields(model: Any, text_obj: Any, old: RangeFields, new_elems: Sequence[Any]) -> None:
     """Restore unchanged User and GetReference fields and fix their trailing export nbsp.
 
     Called by recorded whole-paragraph, ``full_document``, inline, and partial writes. Walks
@@ -992,21 +895,12 @@ def restore_flattened_fields(
         # a space (txtparae.cxx / txtflde.cxx), which XHTML emits as U+00A0. Fix it before the
         # field because it lies after the field in the same paragraph; the swap stands on its
         # own if the field itself cannot be restored (the original had an ordinary space there).
-        if (
-            old_end < len(old.text)
-            and old.text[old_end] == " "
-            and new_end < len(new_text)
-            and new_text[new_end] == "\xa0"
-        ):
-            nbsp_cur = paragraph_match_cursor(
-                text_obj, offsets, portions, local + len(shown), 1, expected="\xa0",
-            )
+        if old_end < len(old.text) and old.text[old_end] == " " and new_end < len(new_text) and new_text[new_end] == "\xa0":
+            nbsp_cur = paragraph_match_cursor(text_obj, offsets, portions, local + len(shown), 1, expected="\xa0")
             if nbsp_cur is not None:
                 _replace_span_after_end(text_obj, nbsp_cur, 1, _insert_space)
 
-        field_cur = paragraph_match_cursor(
-            text_obj, offsets, portions, local, len(shown), expected=shown,
-        )
+        field_cur = paragraph_match_cursor(text_obj, offsets, portions, local, len(shown), expected=shown)
         if field_cur is None:
             continue
 
@@ -1029,10 +923,7 @@ def restore_flattened_fields(
                 # GetReference starts with an empty cached expansion until fields refresh
                 # (SwXTextField::attach, sw/source/core/unocore/unofield.cxx:1523-1541;
                 # SwGetRefField::ExpandImpl, sw/source/core/fields/reffld.cxx:447-450).
-                best_effort(
-                    lambda: model.getTextFields().refresh(),
-                    "restore_flattened_fields: refresh failed",
-                )
+                best_effort(lambda: model.getTextFields().refresh(), "restore_flattened_fields: refresh failed")
                 if field_presentation(new_field) != expected:
                     _remove_copy()
                     return None

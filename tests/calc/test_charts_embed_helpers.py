@@ -280,11 +280,7 @@ def test_series_color_skips_disposed_series():
     chart_doc.getFirstDiagram.return_value = diag
 
     _apply_chart_styling(chart_doc, colors=["red", "blue"])
-    assert live.setPropertyValue.call_args_list == [
-        call("Color", 0x0000FF),
-        call("FillColor", 0x0000FF),
-        call("LineColor", 0x0000FF),
-    ]
+    assert live.setPropertyValue.call_args_list == [call("Color", 0x0000FF), call("FillColor", 0x0000FF), call("LineColor", 0x0000FF)]
 
 
 def test_series_color_still_stops_on_other_errors():
@@ -323,21 +319,9 @@ def test_series_colors_continue_across_chart_types():
     chart_doc.getFirstDiagram.return_value = diag
 
     _apply_chart_styling(chart_doc, colors=["#FF0000", "#00FF00", "#0000FF"])
-    assert series_a.setPropertyValue.call_args_list == [
-        call("Color", 0xFF0000),
-        call("FillColor", 0xFF0000),
-        call("LineColor", 0xFF0000),
-    ]
-    assert series_b.setPropertyValue.call_args_list == [
-        call("Color", 0x00FF00),
-        call("FillColor", 0x00FF00),
-        call("LineColor", 0x00FF00),
-    ]
-    assert series_c.setPropertyValue.call_args_list == [
-        call("Color", 0x0000FF),
-        call("FillColor", 0x0000FF),
-        call("LineColor", 0x0000FF),
-    ]
+    assert series_a.setPropertyValue.call_args_list == [call("Color", 0xFF0000), call("FillColor", 0xFF0000), call("LineColor", 0xFF0000)]
+    assert series_b.setPropertyValue.call_args_list == [call("Color", 0x00FF00), call("FillColor", 0x00FF00), call("LineColor", 0x00FF00)]
+    assert series_c.setPropertyValue.call_args_list == [call("Color", 0x0000FF), call("FillColor", 0x0000FF), call("LineColor", 0x0000FF)]
 
 
 def test_await_writer_chart_stops_when_idle_never_arrives(monkeypatch):
@@ -396,10 +380,7 @@ def test_process_events_past_deadline_does_not_pump(monkeypatch):
 
     called: list[int] = []
     monkeypatch.setattr("time.monotonic", lambda: 50.0)
-    monkeypatch.setattr(
-        "plugin.calc.charts.process_events_to_idle",
-        lambda *args, **kwargs: called.append(1) or True,
-    )
+    monkeypatch.setattr("plugin.calc.charts.process_events_to_idle", lambda *args, **kwargs: called.append(1) or True)
     assert _process_events(object(), deadline=40.0) is False
     assert called == []
 
@@ -438,10 +419,7 @@ def test_list_charts_calc_per_sheet_error_is_explicit():
     ctx = MagicMock()
     ctx.doc = doc
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC), patch("plugin.calc.charts._chart_document_from_host", return_value=None):
         result = calc_tool("chart_list").execute_safe(ctx)
 
     assert result["status"] == "ok"
@@ -461,10 +439,7 @@ def test_list_charts_calc_get_sheets_disposed_propagates_when_impl_name_succeeds
     ctx = MagicMock()
     ctx.doc = doc
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC), patch("plugin.calc.charts._chart_document_from_host", return_value=None):
         res = calc_tool("chart_list").execute_safe(ctx)
         assert res["status"] == "error"
         assert res["code"] == "DOCUMENT_DISPOSED"
@@ -477,10 +452,7 @@ def test_list_charts_calc_get_sheets_runtime_exception_is_tool_error_when_live()
     ctx = MagicMock()
     ctx.doc = doc
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC), patch("plugin.calc.charts._chart_document_from_host", return_value=None):
         result = calc_tool("chart_list").execute_safe(ctx)
 
     assert result["status"] == "error"
@@ -552,11 +524,7 @@ def test_list_charts_writer_draw_page_error_keeps_embedded_chart():
     ctx = MagicMock()
     ctx.doc = doc
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.WRITER),
-        patch("plugin.calc.charts._is_chart_host", return_value=True),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.WRITER), patch("plugin.calc.charts._is_chart_host", return_value=True), patch("plugin.calc.charts._chart_document_from_host", return_value=None):
         result = calc_tool("chart_list").execute_safe(ctx)
 
     assert result["status"] == "ok"
@@ -564,6 +532,8 @@ def test_list_charts_writer_draw_page_error_keeps_embedded_chart():
     assert len(result.get("errors", [])) == 1
     assert result["errors"][0]["source"] == "draw_page"
     assert "no page" in result["errors"][0]["message"]
+
+
 def test_chart_document_from_host_disposal_propagates():
     host = MagicMock()
     host.getEmbeddedObject.side_effect = DisposedException("gone")
@@ -751,15 +721,7 @@ def test_delete_writer_embed_does_not_call_remove_on_collection():
         embeds2.removeByName.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("tool_name", "kwargs"),
-    [
-        ("chart_list", {}),
-        ("chart_get_info", {"name": "Chart_1"}),
-        ("chart_delete", {"name": "Chart_1"}),
-        ("chart_upsert", {"chart_type": "bar", "headers": ["Cat", "A"], "rows": [["x", 1]]}),
-    ],
-)
+@pytest.mark.parametrize(("tool_name", "kwargs"), [("chart_list", {}), ("chart_get_info", {"name": "Chart_1"}), ("chart_delete", {"name": "Chart_1"}), ("chart_upsert", {"chart_type": "bar", "headers": ["Cat", "A"], "rows": [["x", 1]]})])
 def test_chart_tools_unsupported_document_type(tool_name: str, kwargs: dict[str, Any]):
     doc = MagicMock()
     doc.supportsService.return_value = False
@@ -922,12 +884,7 @@ def test_draw_create_name_scan_treats_grouped_shape_name_as_taken():
     ctx = MagicMock(doc=doc, ctx=MagicMock())
     rect = MagicMock(Width=100, Height=100, X=0, Y=0)
 
-    with (
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._process_events"),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts.uno.createUnoStruct"),
-    ):
+    with patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._process_events"), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts.uno.createUnoStruct"):
         res = DrawPage(ctx.doc).create(ctx, rect, "com.sun.star.chart.BarDiagram")
 
     assert res["status"] == "ok"
@@ -1049,10 +1006,7 @@ def test_multipage_draw_charts():
 
         # Edit with page=1 touches page 1
         chart_doc = MagicMock()
-        with (
-            patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-            patch("plugin.calc.charts._apply_chart_styling", return_value=[]) as mock_style,
-        ):
+        with patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]) as mock_style:
             edit_res = calc_tool("chart_upsert").execute_safe(ctx, name="Chart_0", page=1, title="New Title")
             assert edit_res["status"] == "ok"
             mock_style.assert_called_once()
@@ -1103,10 +1057,7 @@ def test_axis_title_setter_warning_and_no_rollback():
     doc.getDrawPages.return_value = pages
     ctx = MagicMock(doc=doc)
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.DRAW),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=_ChartDoc()),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.DRAW), patch("plugin.calc.charts._chart_document_from_host", return_value=_ChartDoc()):
         edit_res = calc_tool("chart_upsert").execute_safe(ctx, name="Chart_0", x_axis_title="X Title")
         assert edit_res["status"] == "ok"
         assert any("X axis title" in w for w in edit_res.get("warnings", []))
@@ -1128,17 +1079,8 @@ def test_edit_missing_diagram_applies_data_and_warns():
     chart_data = MagicMock()
     chart_doc.getData.return_value = chart_data
 
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.DRAW),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-    ):
-        res = calc_tool("chart_upsert").execute_safe(
-            ctx,
-
-            name="Chart_0",
-            headers=["Cat", "Val"],
-            rows=[["A", 10.0]],
-        )
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.DRAW), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc):
+        res = calc_tool("chart_upsert").execute_safe(ctx, name="Chart_0", headers=["Cat", "Val"], rows=[["A", 10.0]])
         assert res["status"] == "ok"
         chart_data.setData.assert_called_once()
         assert any("No diagram found" in w for w in res.get("warnings", []))
@@ -1243,13 +1185,7 @@ def test_draw_create_with_page_and_out_of_range():
         patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
         patch("plugin.calc.charts.uno.createUnoStruct"),
     ):
-        res = calc_tool("chart_upsert").execute_safe(
-            ctx,
-            page=1,
-            chart_type="column",
-            headers=["Cat", "Val"],
-            rows=[["A", 10]],
-        )
+        res = calc_tool("chart_upsert").execute_safe(ctx, page=1, chart_type="column", headers=["Cat", "Val"], rows=[["A", 10]])
 
         assert res["status"] == "ok"
         assert res["name"] == "Chart_1"
@@ -1261,13 +1197,7 @@ def test_draw_create_with_page_and_out_of_range():
         page0.add.reset_mock()
         page1.add.reset_mock()
 
-        err_p5 = calc_tool("chart_upsert").execute_safe(
-            ctx,
-            page=5,
-            chart_type="column",
-            headers=["Cat", "Val"],
-            rows=[["A", 10]],
-        )
+        err_p5 = calc_tool("chart_upsert").execute_safe(ctx, page=5, chart_type="column", headers=["Cat", "Val"], rows=[["A", 10]])
         assert err_p5["status"] == "error"
         assert err_p5["code"] == "INVALID_PARAM"
         assert "out of range" in err_p5["message"].lower()
@@ -1275,13 +1205,7 @@ def test_draw_create_with_page_and_out_of_range():
         page0.add.assert_not_called()
         page1.add.assert_not_called()
 
-        err_neg = calc_tool("chart_upsert").execute_safe(
-            ctx,
-            page=-1,
-            chart_type="column",
-            headers=["Cat", "Val"],
-            rows=[["A", 10]],
-        )
+        err_neg = calc_tool("chart_upsert").execute_safe(ctx, page=-1, chart_type="column", headers=["Cat", "Val"], rows=[["A", 10]])
         assert err_neg["status"] == "error"
         assert err_neg["code"] == "INVALID_PARAM"
         assert "out of range" in err_neg["message"].lower()
@@ -1316,27 +1240,14 @@ def test_draw_create_omitted_page_uses_controller_current_page():
         patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
         patch("plugin.calc.charts.uno.createUnoStruct"),
     ):
-        res = calc_tool("chart_upsert").execute_safe(
-            ctx,
-            chart_type="column",
-            headers=["Cat", "Val"],
-            rows=[["A", 10]],
-        )
+        res = calc_tool("chart_upsert").execute_safe(ctx, chart_type="column", headers=["Cat", "Val"], rows=[["A", 10]])
         assert res["status"] == "ok"
         assert res["page"] == 1
         page1.add.assert_called_once_with(new_shape)
         page0.add.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "expected_cls"),
-    [
-        (DocumentType.CALC, SheetCharts),
-        (DocumentType.WRITER, WriterEmbeds),
-        (DocumentType.DRAW, DrawPage),
-        (DocumentType.IMPRESS, DrawPage),
-    ],
-)
+@pytest.mark.parametrize(("doc_type", "expected_cls"), [(DocumentType.CALC, SheetCharts), (DocumentType.WRITER, WriterEmbeds), (DocumentType.DRAW, DrawPage), (DocumentType.IMPRESS, DrawPage)])
 def test_chart_host_dispatches_via_single_get_document_type_call(doc_type, expected_cls):
     doc = MagicMock()
     with patch("plugin.calc.charts.get_document_type", return_value=doc_type) as mock_gdt:

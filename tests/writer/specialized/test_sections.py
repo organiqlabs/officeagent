@@ -9,21 +9,7 @@ import pytest
 from plugin.framework.service import ServiceRegistry
 from plugin.framework.tool import ToolRegistry
 from plugin.writer.specialized import sections
-from plugin.writer.specialized.sections import (
-    SectionCreate,
-    SectionDelete,
-    SectionGetInfo,
-    SectionList,
-    SectionRead,
-    SectionRename,
-    SectionSetColumns,
-    SectionSetMargins,
-    SectionSetPassword,
-    SectionSetProtection,
-    SectionSetVisibility,
-    _hash_password,
-    _password_matches,
-)
+from plugin.writer.specialized.sections import SectionCreate, SectionDelete, SectionGetInfo, SectionList, SectionRead, SectionRename, SectionSetColumns, SectionSetMargins, SectionSetPassword, SectionSetProtection, SectionSetVisibility, _hash_password, _password_matches
 from plugin.writer.specialized_base import SpecializedWorkflowFinished
 from plugin.writer.structural import NavGotoPage
 from plugin.tests.testing_utils import FakeUnoEnum
@@ -36,15 +22,7 @@ def _mock_ctx(doc: MagicMock | None = None, doc_svc: MagicMock | None = None) ->
     return ctx
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"name": "S", "column_count": 0, "spacing_mm": 0},
-        {"name": "S", "column_count": 100, "spacing_mm": 0},
-        {"name": "S", "column_count": 2, "spacing_mm": -1},
-        {"name": "S", "column_count": 2, "spacing_mm": float("inf")},
-    ],
-)
+@pytest.mark.parametrize("kwargs", [{"name": "S", "column_count": 0, "spacing_mm": 0}, {"name": "S", "column_count": 100, "spacing_mm": 0}, {"name": "S", "column_count": 2, "spacing_mm": -1}, {"name": "S", "column_count": 2, "spacing_mm": float("inf")}])
 def test_section_set_columns_rejects_bad_values_before_touching_doc(kwargs: dict[str, object]) -> None:
     doc = MagicMock()
     res = SectionSetColumns().execute(_mock_ctx(doc=doc), **kwargs)
@@ -60,12 +38,7 @@ def test_section_create_rejects_end_before_start() -> None:
     doc_svc.resolve_locator.side_effect = [{"para_index": 3}, {"para_index": 1}]
     doc_svc.get_paragraph_ranges.return_value = [MagicMock() for _unused in range(5)]
 
-    res = SectionCreate().execute(
-        _mock_ctx(doc=doc, doc_svc=doc_svc),
-        name="S",
-        locator="paragraph:3",
-        end_locator="paragraph:1",
-    )
+    res = SectionCreate().execute(_mock_ctx(doc=doc, doc_svc=doc_svc), name="S", locator="paragraph:3", end_locator="paragraph:1")
     assert res["status"] == "error"
     doc.createInstance.assert_not_called()
 
@@ -79,11 +52,7 @@ def test_section_create_rejects_table_endpoint() -> None:
     table_elem.supportsService.return_value = False
     doc_svc.get_paragraph_ranges.return_value = [table_elem]
 
-    res = SectionCreate().execute(
-        _mock_ctx(doc=doc, doc_svc=doc_svc),
-        name="S",
-        locator="paragraph:0",
-    )
+    res = SectionCreate().execute(_mock_ctx(doc=doc, doc_svc=doc_svc), name="S", locator="paragraph:0")
     assert res["status"] == "error"
     doc.createInstance.assert_not_called()
 
@@ -100,28 +69,13 @@ def test_section_create_selection_unavailable_is_tool_error(monkeypatch: pytest.
     assert res["status"] == "error"
     doc.createInstance.assert_not_called()
 
-    res_with_end = SectionCreate().execute(
-        _mock_ctx(doc=doc),
-        name="S",
-        locator="selection",
-        end_locator="paragraph:1",
-    )
+    res_with_end = SectionCreate().execute(_mock_ctx(doc=doc), name="S", locator="selection", end_locator="paragraph:1")
     assert res_with_end["status"] == "error"
     doc.createInstance.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "doc_index,prot_key,expected_code",
-    [
-        ("Table of Contents1", b"", "INDEX_SECTION"),
-        (None, b"\x01" * 20, "SECTION_PASSWORD_PROTECTED"),
-    ],
-)
-def test_section_tools_refuse_index_and_password_sections(
-    doc_index: str | None,
-    prot_key: bytes,
-    expected_code: str,
-) -> None:
+@pytest.mark.parametrize("doc_index,prot_key,expected_code", [("Table of Contents1", b"", "INDEX_SECTION"), (None, b"\x01" * 20, "SECTION_PASSWORD_PROTECTED")])
+def test_section_tools_refuse_index_and_password_sections(doc_index: str | None, prot_key: bytes, expected_code: str) -> None:
     section = MagicMock()
 
     def _get_prop(prop_name: str) -> object:
@@ -169,15 +123,7 @@ class _ByteSequence:
         return isinstance(other, bytes) and self._value == other
 
 
-@pytest.mark.parametrize(
-    ("algo", "encoding"),
-    [
-        ("sha1", "utf-8"),
-        ("sha1", "utf-16-le"),
-        ("sha1", "utf-16-be"),
-        ("sha256", "utf-8"),
-    ],
-)
+@pytest.mark.parametrize(("algo", "encoding"), [("sha1", "utf-8"), ("sha1", "utf-16-le"), ("sha1", "utf-16-be"), ("sha256", "utf-8")])
 def test_password_matches_libreoffice_hash_variants(algo: str, encoding: str) -> None:
     pw = "Gehe1m-ü"
     key = _ByteSequence(getattr(hashlib, algo)(pw.encode(encoding, "surrogatepass")).digest())
@@ -188,16 +134,7 @@ def test_password_matches_libreoffice_hash_variants(algo: str, encoding: str) ->
     assert _hash_password("pw") == hashlib.sha1("pw".encode("utf-16-le"), usedforsecurity=False).digest()
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {},
-        {"left_mm": 1000},
-        {"right_mm": -1000},
-        {"left_mm": float("inf")},
-        {"right_mm": float("nan")},
-    ],
-)
+@pytest.mark.parametrize("kwargs", [{}, {"left_mm": 1000}, {"right_mm": -1000}, {"left_mm": float("inf")}, {"right_mm": float("nan")}])
 def test_section_set_margins_rejects_bad_values_before_touching_doc(kwargs: dict[str, object]) -> None:
     doc = MagicMock()
     res = SectionSetMargins().execute(_mock_ctx(doc=doc), name="S", **kwargs)
@@ -279,10 +216,7 @@ class _Sections:
 
 
 def test_section_read_includes_table_content_and_accepts_name_or_section(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "plugin.writer.specialized.sections.get_string_without_tracked_deletions",
-        lambda obj, state=None: obj.text,
-    )
+    monkeypatch.setattr("plugin.writer.specialized.sections.get_string_without_tracked_deletions", lambda obj, state=None: obj.text)
     items: list[object] = [_Para("Intro"), _Table({"A1": _Cell("A1 text"), "B1": _Cell("B1 text")})]
     sections_map = _Sections({"S": _Section(items)})
     doc = MagicMock()
@@ -345,83 +279,22 @@ def test_section_list_reports_index_password_and_columns() -> None:
     assert res["status"] == "ok"
     assert res["count"] == 3
     assert res["sections"] == [
-        {
-            "name": "Body",
-            "is_visible": True,
-            "is_protected": False,
-            "is_index": False,
-            "has_password": False,
-            "column_count": 1,
-        },
-        {
-            "name": "TOC1_Head",
-            "is_visible": True,
-            "is_protected": True,
-            "is_index": True,
-            "has_password": False,
-            "column_count": 1,
-        },
-        {
-            "name": "Secret",
-            "is_visible": False,
-            "is_protected": True,
-            "is_index": False,
-            "has_password": True,
-            "column_count": 3,
-        },
+        {"name": "Body", "is_visible": True, "is_protected": False, "is_index": False, "has_password": False, "column_count": 1},
+        {"name": "TOC1_Head", "is_visible": True, "is_protected": True, "is_index": True, "has_password": False, "column_count": 1},
+        {"name": "Secret", "is_visible": False, "is_protected": True, "is_index": False, "has_password": True, "column_count": 3},
     ]
 
 
 def test_registry_delegate_toolsets_for_sections_and_structural() -> None:
     registry = ToolRegistry(ServiceRegistry())
-    for tool_cls in (
-        SectionList,
-        SectionGetInfo,
-        SectionRead,
-        SectionCreate,
-        SectionDelete,
-        SectionRename,
-        SectionSetColumns,
-        SectionSetMargins,
-        SectionSetProtection,
-        SectionSetPassword,
-        SectionSetVisibility,
-        NavGotoPage,
-        SpecializedWorkflowFinished,
-    ):
+    for tool_cls in (SectionList, SectionGetInfo, SectionRead, SectionCreate, SectionDelete, SectionRename, SectionSetColumns, SectionSetMargins, SectionSetProtection, SectionSetPassword, SectionSetVisibility, NavGotoPage, SpecializedWorkflowFinished):
         registry.register(tool_cls())
 
     writer_services = ["com.sun.star.text.TextDocument"]
-    sections_names = {
-        t.name
-        for t in registry.get_tools(
-            doc_type="writer",
-            uno_services_supported=writer_services,
-            active_domain="sections",
-        )
-    }
-    assert {
-        "section_list",
-        "section_get_info",
-        "section_read",
-        "section_create",
-        "section_delete",
-        "section_rename",
-        "section_set_columns",
-        "section_set_margins",
-        "section_set_protection",
-        "section_set_password",
-        "section_set_visibility",
-    } <= sections_names
+    sections_names = {t.name for t in registry.get_tools(doc_type="writer", uno_services_supported=writer_services, active_domain="sections")}
+    assert {"section_list", "section_get_info", "section_read", "section_create", "section_delete", "section_rename", "section_set_columns", "section_set_margins", "section_set_protection", "section_set_password", "section_set_visibility"} <= sections_names
 
-    structural_names = {
-        t.name
-        for t in registry.get_tools(
-            doc_type="writer",
-            uno_services_supported=writer_services,
-            active_domain="structural",
-        )
-    }
+    structural_names = {t.name for t in registry.get_tools(doc_type="writer", uno_services_supported=writer_services, active_domain="structural")}
     assert {"section_list", "nav_goto_page"} <= structural_names
     assert "section_read" not in structural_names
     assert "section_create" not in structural_names

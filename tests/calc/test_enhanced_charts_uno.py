@@ -25,16 +25,7 @@ def test_calc_enhanced_chart(ctx, doc):
     _execute(doc, ctx, "write_range", {"range": "A1:B3", "values": [["A", 1], ["B", 2], ["C", 3]]})
 
     # 2. Create 3D Stacked Chart
-    res = _execute(doc, ctx, "chart_upsert", {
-        "data_range": "A1:B3",
-        "chart_type": "column",
-        "is_3d": True,
-        "stacked": True,
-        "title": "3D Chart Test",
-        "x_axis_title": "X Axis",
-        "y_axis_title": "Y Axis",
-        "legend_position": "bottom"
-    })
+    res = _execute(doc, ctx, "chart_upsert", {"data_range": "A1:B3", "chart_type": "column", "is_3d": True, "stacked": True, "title": "3D Chart Test", "x_axis_title": "X Axis", "y_axis_title": "Y Axis", "legend_position": "bottom"})
     assert res.get("status") == "ok", f"Create failed: {res}"
     chart_name = res.get("name")
 
@@ -48,12 +39,7 @@ def test_calc_enhanced_chart(ctx, doc):
     assert info.get("y_axis_title") == "Y Axis"
 
     # 4. Edit properties
-    edit_res = _execute(doc, ctx, "chart_upsert", {
-        "name": chart_name,
-        "is_3d": False,
-        "legend_position": "top",
-        "y_axis_title": "New Y"
-    })
+    edit_res = _execute(doc, ctx, "chart_upsert", {"name": chart_name, "is_3d": False, "legend_position": "top", "y_axis_title": "New Y"})
     assert edit_res.get("status") == "ok"
 
     info2 = _execute(doc, ctx, "chart_get_info", {"name": chart_name})
@@ -68,12 +54,17 @@ def test_calc_chart_colors(ctx, doc):
     _execute(doc, ctx, "write_range", {"range": "A1:B3", "values": [["A", 1], ["B", 2], ["C", 3]]})
 
     # 2. Create Chart with custom/arbitrary colors (RGB and hex)
-    res = _execute(doc, ctx, "chart_upsert", {
-        "data_range": "A1:B3",
-        "chart_type": "column",
-        "bg_color": "rgba(255, 0, 0, 0.5)",  # Red background via functional rgb
-        "colors": ["#00FF00", "blue"]  # green and blue series
-    })
+    res = _execute(
+        doc,
+        ctx,
+        "chart_upsert",
+        {
+            "data_range": "A1:B3",
+            "chart_type": "column",
+            "bg_color": "rgba(255, 0, 0, 0.5)",  # Red background via functional rgb
+            "colors": ["#00FF00", "blue"],  # green and blue series
+        },
+    )
     assert res.get("status") == "ok", f"Create with colors failed: {res}"
     chart_name = res.get("name")
 
@@ -96,11 +87,7 @@ def test_calc_chart_colors(ctx, doc):
     assert s0.getPropertyValue(color_prop) == 0x00FF00
 
     # 3. Edit chart with another color (e.g. shorthand hex and CSS name)
-    edit_res = _execute(doc, ctx, "chart_upsert", {
-        "name": chart_name,
-        "bg_color": "yellow",
-        "colors": ["#0f0"]
-    })
+    edit_res = _execute(doc, ctx, "chart_upsert", {"name": chart_name, "bg_color": "yellow", "colors": ["#0f0"]})
     assert edit_res.get("status") == "ok", f"Edit with colors failed: {edit_res}"
 
 
@@ -109,11 +96,7 @@ def test_calc_chart_colors(ctx, doc):
 @with_native_doc("impress", hidden=not current_office().options.show_window)
 def test_draw_chart_polymorphic(ctx, doc):
     # 1. Create in Draw
-    res = _execute(doc, ctx, "chart_upsert", {
-        "chart_type": "line",
-        "title": "Slide Chart",
-        "is_3d": True
-    }, domain="draw")
+    res = _execute(doc, ctx, "chart_upsert", {"chart_type": "line", "title": "Slide Chart", "is_3d": True}, domain="draw")
     assert res.get("status") == "ok", f"Draw create failed: {res}"
     name = res.get("name")
 
@@ -141,23 +124,14 @@ def test_calc_multisheet_charts(ctx, doc):
         doc.getSheets().insertNewByName("Dashboard", 1)
 
     # 3. Create Chart 0 on active sheet (Sheet1)
-    res1 = _execute(doc, ctx, "chart_upsert", {
-        "data_range": "A1:B3",
-        "chart_type": "column",
-        "title": "Sheet1 Chart"
-    })
+    res1 = _execute(doc, ctx, "chart_upsert", {"data_range": "A1:B3", "chart_type": "column", "title": "Sheet1 Chart"})
     assert res1.get("status") == "ok", f"Create 1 failed: {res1}"
     c0 = res1.get("name")
     assert c0 == "Chart_0"
     assert res1.get("sheet") == "Sheet1"
 
     # 4. Create Chart 1 placed on "Dashboard" with data from Sheet1
-    res2 = _execute(doc, ctx, "chart_upsert", {
-        "sheet": "Dashboard",
-        "data_range": "'Sheet1'.A1:B3",
-        "chart_type": "line",
-        "title": "Dashboard Chart"
-    })
+    res2 = _execute(doc, ctx, "chart_upsert", {"sheet": "Dashboard", "data_range": "'Sheet1'.A1:B3", "chart_type": "line", "title": "Dashboard Chart"})
     assert res2.get("status") == "ok", f"Create 2 failed: {res2}"
     c1 = res2.get("name")
     assert c1 == "Chart_1", f"Expected Chart_1, got {c1!r}"
@@ -173,32 +147,21 @@ def test_calc_multisheet_charts(ctx, doc):
     assert charts_by_name["Chart_1"].get("sheet_name") == "Dashboard"
 
     # 6. Edit chart on non-active sheet (Dashboard) WITHOUT passing sheet_name (auto-resolution fallback test)
-    edit_res = _execute(doc, ctx, "chart_upsert", {
-        "name": "Chart_1",
-        "title": "Updated Dashboard Chart"
-    })
+    edit_res = _execute(doc, ctx, "chart_upsert", {"name": "Chart_1", "title": "Updated Dashboard Chart"})
     assert edit_res.get("status") == "ok"
 
     # Edit data_range and verify get_info data_ranges matches _range_to_str
-    edit_data_res = _execute(doc, ctx, "chart_upsert", {
-        "name": "Chart_1",
-        "data_range": "'Sheet1'.A1:B2",
-    })
+    edit_data_res = _execute(doc, ctx, "chart_upsert", {"name": "Chart_1", "data_range": "'Sheet1'.A1:B2"})
     assert edit_data_res.get("status") == "ok"
     from plugin.calc.address_utils import format_range_address
+
     sheet1 = doc.getSheets().getByName("Sheet1")
     expected_range_str = format_range_address(sheet1.getCellRangeByName("A1:B2").getRangeAddress())
     info_c1 = _execute(doc, ctx, "chart_get_info", {"name": "Chart_1"})
     assert info_c1.get("data_ranges") == [expected_range_str]
 
     # 7. Create Chart 2 with has_header=False
-    res3 = _execute(doc, ctx, "chart_upsert", {
-        "sheet": "Dashboard",
-        "data_range": "'Sheet1'.A1:B3",
-        "chart_type": "pie",
-        "has_header": False,
-        "title": "No Header Chart"
-    })
+    res3 = _execute(doc, ctx, "chart_upsert", {"sheet": "Dashboard", "data_range": "'Sheet1'.A1:B3", "chart_type": "pie", "has_header": False, "title": "No Header Chart"})
     assert res3.get("status") == "ok"
     assert res3.get("name") == "Chart_2"
 
@@ -208,18 +171,13 @@ def test_calc_multisheet_charts(ctx, doc):
     assert c2_chart.getHasRowHeaders() is False
 
     # Edit Chart_0 with has_header=False and read back flags
-    edit_hdr_res = _execute(doc, ctx, "chart_upsert", {
-        "name": "Chart_0",
-        "has_header": False,
-    })
+    edit_hdr_res = _execute(doc, ctx, "chart_upsert", {"name": "Chart_0", "has_header": False})
     assert edit_hdr_res.get("status") == "ok"
     sheet1_chart = sheet1.getCharts().getByName("Chart_0")
     assert sheet1_chart.getHasColumnHeaders() is False
     assert sheet1_chart.getHasRowHeaders() is False
 
-    del_res = _execute(doc, ctx, "chart_delete", {
-        "name": "Chart_1"
-    })
+    del_res = _execute(doc, ctx, "chart_delete", {"name": "Chart_1"})
     assert del_res.get("status") == "ok"
     assert del_res.get("sheet") == "Dashboard"
 
@@ -236,10 +194,7 @@ def test_calc_multisheet_charts(ctx, doc):
 @with_native_doc("impress", hidden=not current_office().options.show_window)
 def test_impress_grouped_and_multipage_chart(ctx, doc):
     # 1. Create chart on first slide (Chart_0)
-    res0 = _execute(doc, ctx, "chart_upsert", {
-        "chart_type": "column",
-        "title": "Slide 1 Chart",
-    }, domain="draw")
+    res0 = _execute(doc, ctx, "chart_upsert", {"chart_type": "column", "title": "Slide 1 Chart"}, domain="draw")
     assert res0.get("status") == "ok", f"Create 0 failed: {res0}"
     assert res0.get("name") == "Chart_0"
 
@@ -270,10 +225,7 @@ def test_impress_grouped_and_multipage_chart(ctx, doc):
     assert group.getCount() == 1
 
     # 4. Create another chart on slide 0 (will be Chart_0 again since previous was deleted)
-    res_s0 = _execute(doc, ctx, "chart_upsert", {
-        "chart_type": "bar",
-        "title": "Page 0 Bar",
-    }, domain="draw")
+    res_s0 = _execute(doc, ctx, "chart_upsert", {"chart_type": "bar", "title": "Page 0 Bar"}, domain="draw")
     assert res_s0.get("status") == "ok"
     assert res_s0.get("name") == "Chart_0"
 
@@ -284,10 +236,7 @@ def test_impress_grouped_and_multipage_chart(ctx, doc):
     if controller is not None and hasattr(controller, "setCurrentPage"):
         controller.setCurrentPage(page1)
 
-    res_s1 = _execute(doc, ctx, "chart_upsert", {
-        "chart_type": "pie",
-        "title": "Page 1 Pie",
-    }, domain="draw")
+    res_s1 = _execute(doc, ctx, "chart_upsert", {"chart_type": "pie", "title": "Page 1 Pie"}, domain="draw")
     assert res_s1.get("status") == "ok"
     assert res_s1.get("name") == "Chart_0"
 
@@ -321,16 +270,7 @@ def test_impress_grouped_and_multipage_chart(ctx, doc):
 @with_native_doc("calc", hidden=not current_office().options.show_window)
 def test_calc_chart_integer_colors_via_prepare(ctx, doc):
     _execute(doc, ctx, "write_range", {"range": "A1:B3", "values": [["A", 1], ["B", 2], ["C", 3]]})
-    res = _execute(
-        doc,
-        ctx,
-        "chart_upsert",
-        {
-            "data_range": "A1:B3",
-            "chart_type": "column",
-            "colors": [255],
-        },
-    )
+    res = _execute(doc, ctx, "chart_upsert", {"data_range": "A1:B3", "chart_type": "column", "colors": [255]})
     assert res.get("status") == "ok", f"Create with integer color failed: {res}"
     assert "warnings" not in res, res
     chart_obj = doc.getSheets().getByIndex(0).getCharts().getByName(res["name"])

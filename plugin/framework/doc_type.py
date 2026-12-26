@@ -36,13 +36,7 @@ IMPRESS_DOCUMENT_SERVICE = "com.sun.star.presentation.PresentationDocument"
 MATH_DOCUMENT_SERVICE = "com.sun.star.formula.FormulaDocument"
 WEB_DOCUMENT_SERVICE = "com.sun.star.text.WebDocument"
 
-DOCUMENT_SERVICES: tuple[str, ...] = (
-    TEXT_DOCUMENT_SERVICE,
-    CALC_DOCUMENT_SERVICE,
-    DRAW_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    MATH_DOCUMENT_SERVICE,
-)
+DOCUMENT_SERVICES: tuple[str, ...] = (TEXT_DOCUMENT_SERVICE, CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, MATH_DOCUMENT_SERVICE)
 
 
 class DocumentType(Enum):
@@ -109,6 +103,7 @@ def uno_services_for_document(model: Any, doc_type: str | None) -> frozenset[str
 @main_thread_only
 def get_document_uno_services(model: Any) -> frozenset[str]:
     """Return UNO service names supported by *model* (main thread only; cache in sidebar/MCP)."""
+
     def _body() -> frozenset[str]:
         if model is None:
             return frozenset()
@@ -202,6 +197,7 @@ def agent_label(doc_type: str | None, uno_services: Collection[str] | None = Non
 @main_thread_only
 def get_document_type(model: Any) -> DocumentType:
     """Return the DocumentType for the given model."""
+
     def _body() -> DocumentType:
         if model is None:
             return DocumentType.UNKNOWN

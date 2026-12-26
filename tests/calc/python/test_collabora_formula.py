@@ -24,7 +24,7 @@ _GETPYTHON = '=ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPYTHON(
 def test_rewrite_getpy_to_py():
     out = rewrite_collabora_addin_prefix(_GETPY)
     assert out.startswith("=PY(")
-    assert 'result = 1' in out
+    assert "result = 1" in out
     assert "A1:A2" in out
     assert "COLLABORAOFFICE" not in out.upper()
 
@@ -36,15 +36,12 @@ def test_rewrite_getpython_to_python():
 
 
 @pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param('=org.collaboraoffice.sheet.addin.PythonComputeFunctions.getPy("x")', "=PY(", id="test_rewrite_is_case_insensitive"),
-        pytest.param('= ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("x")', "= PY(", id="test_rewrite_preserves_space_after_equals"),
-    ],
+    "value, value_2", [pytest.param('=org.collaboraoffice.sheet.addin.PythonComputeFunctions.getPy("x")', "=PY(", id="test_rewrite_is_case_insensitive"), pytest.param('= ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("x")', "= PY(", id="test_rewrite_preserves_space_after_equals")]
 )
 def test_rewrite_is_case_insensitive(value, value_2):
     raw = value
     assert rewrite_collabora_addin_prefix(raw).startswith(value_2)
+
 
 def test_rewrite_leaves_writeragent_and_short_py_alone():
     wa = '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("result = 1")'
@@ -92,16 +89,7 @@ class _FakeAddr:
 
 
 class _FakeCalcDoc:
-    def __init__(
-        self,
-        formulas: list[str] | None = None,
-        *,
-        modified: bool = False,
-        on_get_sheet: Callable[[int], None] | None = None,
-        on_set_formula: Callable[[int, str], None] | None = None,
-        is_modified_exc: Exception | None = None,
-        unlock_exc: Exception | None = None,
-    ) -> None:
+    def __init__(self, formulas: list[str] | None = None, *, modified: bool = False, on_get_sheet: Callable[[int], None] | None = None, on_set_formula: Callable[[int, str], None] | None = None, is_modified_exc: Exception | None = None, unlock_exc: Exception | None = None) -> None:
         self.formulas = list(formulas) if formulas is not None else [_GETPY]
         self.modified = modified
         self.sets: list[bool] = []

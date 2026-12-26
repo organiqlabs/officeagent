@@ -18,29 +18,10 @@ import pytest
 
 from plugin.version import EXTENSION_VERSION
 from plugin.writer.locale.harper import HARPER_LOCALE_TAGS
-from plugin.writer.locale.harper_proofreader import (
-    IMPLEMENTATION_NAME,
-)
-from scripts.build_libreharper_oxt import (
-    FORBIDDEN_LIBREHARPER_ARCHIVE_PATHS,
-    LIBREHARPER_BUNDLE_DIR,
-    LIBREHARPER_EXTENSION_ID,
-    REQUIRED_LIBREHARPER_ARCHIVE_PATHS,
-    LibreHarperBuildError,
-    assemble_libreharper_bundle,
-    zip_libreharper_bundle,
-)
-from scripts.libreharper_bundle_paths import (
-    LIBREHARPER_DOC_INIT,
-    LIBREHARPER_WRITER_INIT,
-    collect_libreharper_plugin_paths,
-    is_libreharper_forbidden_chat_ui,
-)
-from scripts.plugin_import_graph import (
-    missing_dual_install_imports,
-    missing_module_level_plugin_imports,
-    plugin_imports_any_scope,
-)
+from plugin.writer.locale.harper_proofreader import IMPLEMENTATION_NAME
+from scripts.build_libreharper_oxt import FORBIDDEN_LIBREHARPER_ARCHIVE_PATHS, LIBREHARPER_BUNDLE_DIR, LIBREHARPER_EXTENSION_ID, REQUIRED_LIBREHARPER_ARCHIVE_PATHS, LibreHarperBuildError, assemble_libreharper_bundle, zip_libreharper_bundle
+from scripts.libreharper_bundle_paths import LIBREHARPER_DOC_INIT, LIBREHARPER_WRITER_INIT, collect_libreharper_plugin_paths, is_libreharper_forbidden_chat_ui
+from scripts.plugin_import_graph import missing_dual_install_imports, missing_module_level_plugin_imports, plugin_imports_any_scope
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _OOR = "http://openoffice.org/2001/registry"
@@ -100,15 +81,7 @@ def _setup_temp_project(tmp_path: Path) -> Path:
 
 
 def test_linguistic_libreharper_grammar_xcu_locales_match_tags() -> None:
-    path = os.path.join(
-        PROJECT_ROOT,
-        "extension-harper",
-        "registry",
-        "org",
-        "openoffice",
-        "Office",
-        "LinguisticLibreHarperGrammar.xcu",
-    )
+    path = os.path.join(PROJECT_ROOT, "extension-harper", "registry", "org", "openoffice", "Office", "LinguisticLibreHarperGrammar.xcu")
     root = ET.parse(path).getroot()
     sm = _child_node(root, "ServiceManager")
     gc = _child_node(sm, "GrammarCheckers")
@@ -133,9 +106,7 @@ def test_libreharper_bundle_excludes_chatpanel_ui() -> None:
     assert is_libreharper_forbidden_chat_ui("plugin/chatbot/panel_factory.py")
     assert not is_libreharper_forbidden_chat_ui("plugin/writer/locale/harper_proofreader.py")
 
-    harper_registry = os.path.join(
-        PROJECT_ROOT, "extension-harper", "registry", "org", "openoffice", "Office"
-    )
+    harper_registry = os.path.join(PROJECT_ROOT, "extension-harper", "registry", "org", "openoffice", "Office")
     assert os.path.isfile(os.path.join(harper_registry, "LinguisticLibreHarperGrammar.xcu"))
     assert not os.path.isdir(os.path.join(harper_registry, "UI"))
 
@@ -170,20 +141,8 @@ def test_libreharper_dual_install_can_import_extension_update_check(tmp_path: Pa
     cb_init.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "plugin" / "chatbot" / "__init__.py", cb_init)
 
-    code = (
-        "from plugin.chatbot.extension_update_check import schedule_extension_update_check_once\n"
-        "assert schedule_extension_update_check_once is not None\n"
-        "from plugin.framework.module_base import ModuleBase\n"
-        "assert ModuleBase is not None\n"
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=str(stage),
-        env={**os.environ, "PYTHONPATH": str(stage), "PYTHONDONTWRITEBYTECODE": "1"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    code = "from plugin.chatbot.extension_update_check import schedule_extension_update_check_once\nassert schedule_extension_update_check_once is not None\nfrom plugin.framework.module_base import ModuleBase\nassert ModuleBase is not None\n"
+    result = subprocess.run([sys.executable, "-c", code], cwd=str(stage), env={**os.environ, "PYTHONPATH": str(stage), "PYTHONDONTWRITEBYTECODE": "1"}, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr or result.stdout
 
 
@@ -327,23 +286,12 @@ def test_zip_fails_when_description_xml_missing(tmp_path: Path) -> None:
 def test_libreharper_bundle_covers_resolve_proofread_writer_model_imports() -> None:
     import ast
 
-    targets = (
-        (PROJECT_ROOT / "plugin" / "writer" / "locale" / "ai_grammar_proofreader.py", "_resolve_proofread_writer_model"),
-        (PROJECT_ROOT / "plugin" / "framework" / "uno_context.py", "iter_open_models"),
-    )
+    targets = ((PROJECT_ROOT / "plugin" / "writer" / "locale" / "ai_grammar_proofreader.py", "_resolve_proofread_writer_model"), (PROJECT_ROOT / "plugin" / "framework" / "uno_context.py", "iter_open_models"))
     imported_paths: set[str] = set()
     for src_path, fn_name in targets:
         tree = ast.parse(src_path.read_text(encoding="utf-8"), filename=str(src_path))
-        fn = next(
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef) and node.name == fn_name
-        )
-        imported_paths.update(
-            node.module.replace(".", "/") + ".py"
-            for node in ast.walk(fn)
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("plugin.")
-        )
+        fn = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == fn_name)
+        imported_paths.update(node.module.replace(".", "/") + ".py" for node in ast.walk(fn) if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("plugin."))
     bundled = set(collect_libreharper_plugin_paths(str(PROJECT_ROOT)))
     missing = sorted(imported_paths - bundled)
     assert missing == []

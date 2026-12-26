@@ -62,12 +62,7 @@ ERROR_TYPES: dict[int, dict[str, str]] = {
     519: {"code": "#VALUE!", "name": "Wrong data type", "description": "A value in the formula is not of the expected type. Text may have been used instead of a number or vice versa."},
     520: {"code": "Err:520", "name": "Internal syntax error", "description": "A syntax error was detected in the calculation engine."},
     521: {"code": "#NULL!", "name": "Empty intersection", "description": "The ranges joined by the intersection operator (!) do not overlap."},
-    522: {
-        "code": "Err:522",
-        "name": "Circular reference",
-        "description": "The formula refers to itself directly or indirectly.",
-        "suggestion": "Circular reference: the formula refers to itself directly or indirectly. Break the circular chain or enable iterative calculation.",
-    },
+    522: {"code": "Err:522", "name": "Circular reference", "description": "The formula refers to itself directly or indirectly.", "suggestion": "Circular reference: the formula refers to itself directly or indirectly. Break the circular chain or enable iterative calculation."},
     523: {"code": "Err:523", "name": "The calculation process does not converge", "description": "The calculation process does not converge."},
     524: {
         "code": "#REF!",
@@ -75,12 +70,7 @@ ERROR_TYPES: dict[int, dict[str, str]] = {
         "description": "A cell reference in the formula is invalid. It may be a deleted cell or sheet reference.",
         "suggestion": "#REF! error: Invalid cell reference. The reference may be broken due to a deleted cell, row, or column. Check the formula and update the references.",
     },
-    525: {
-        "code": "#NAME?",
-        "name": "Invalid name",
-        "description": "An invalid name or undefined identifier was used.",
-        "suggestion": "Unrecognised name error. Make sure the function name in the formula is spelled correctly and that any defined names exist.",
-    },
+    525: {"code": "#NAME?", "name": "Invalid name", "description": "An invalid name or undefined identifier was used.", "suggestion": "Unrecognised name error. Make sure the function name in the formula is spelled correctly and that any defined names exist."},
     526: {"code": "Err:526", "name": "Internal syntax error", "description": "A syntax error was detected in the calculation engine."},
     527: {"code": "Err:527", "name": "Internal overflow", "description": "An internal interpreter overflow occurred."},
     530: {"code": "#ADDIN?", "name": "Add-in not found", "description": "The formula calls an add-in function that is not installed."},
@@ -89,18 +79,11 @@ ERROR_TYPES: dict[int, dict[str, str]] = {
     533: {"code": "Err:533", "name": "Nested arrays are not supported", "description": "Nested arrays are not supported."},
     538: {"code": "Err:538", "name": "Array or matrix size", "description": "Array or matrix dimensions do not match."},
     539: {"code": "Err:539", "name": "Unsupported inline array content", "description": "Unsupported inline array content in formula."},
-    32767: {
-        "code": "#N/A",
-        "name": "Value not available",
-        "description": "The value is not available. A lookup or reference did not find a match.",
-        "suggestion": "#N/A: a lookup or reference did not find a match. Check the search value or add a default with IFERROR.",
-    },
+    32767: {"code": "#N/A", "name": "Value not available", "description": "The value is not available. A lookup or reference did not find a match.", "suggestion": "#N/A: a lookup or reference did not find a match. Check the search value or add a default with IFERROR."},
 }
 
 # One case-insensitive map for # tokens: keys are uppercased tokens; values keep canonical spelling.
-_ERROR_PATTERN_BY_UPPER = {token.upper(): token for token in (
-    "#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#NULL!", "#N/A", "#NUM!", "#ERROR!",
-)}
+_ERROR_PATTERN_BY_UPPER = {token.upper(): token for token in ("#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#NULL!", "#N/A", "#NUM!", "#ERROR!")}
 
 
 def truncation_hint(shown: int, total: int) -> str:
@@ -230,13 +213,7 @@ class ErrorDetector:
         precedent_addrs = list(dict.fromkeys(f"{c}{r}" for c, r in refs))
 
         # Bare refs live on the error cell's sheet, not the active one.
-        precedent_details = [
-            uno_read(
-                lambda: self.inspector.read_cell(qualify_a1(sheet_name, prec_addr)),
-                {"address": prec_addr, "value": "UNREADABLE", "type": "unknown"},
-            )
-            for prec_addr in precedent_addrs
-        ]
+        precedent_details = [uno_read(lambda: self.inspector.read_cell(qualify_a1(sheet_name, prec_addr)), {"address": prec_addr, "value": "UNREADABLE", "type": "unknown"}) for prec_addr in precedent_addrs]
 
         suggestion = self._generate_suggestion(error_info, precedent_details)
 
@@ -273,14 +250,7 @@ class ErrorDetector:
                 log.warning("Explain errors failed for %s: %s", address, e)
                 detailed.append({"address": address, "formula": item["formula"], "error": item["error"], "precedents": [], "suggestion": "Could not explain error; basic info shown."})
 
-        return {
-            "range": range_str or "used_area",
-            "total_error_count": len(errors),
-            "error_count": len(detailed),
-            "truncated": truncated,
-            **({"hint": truncation_hint(len(detailed), len(errors))} if truncated else {}),
-            "errors": detailed,
-        }
+        return {"range": range_str or "used_area", "total_error_count": len(errors), "error_count": len(detailed), "truncated": truncated, **({"hint": truncation_hint(len(detailed), len(errors))} if truncated else {}), "errors": detailed}
 
     @staticmethod
     def _generate_suggestion(error_info: dict[str, Any], precedents: list[dict[str, Any]]) -> str:

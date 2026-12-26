@@ -17,13 +17,7 @@ from tests.harness.crosshair import assert_crosshair_clean
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from plugin.calc.address_utils import (
-    column_to_index,
-    format_address,
-    index_to_column,
-    parse_address,
-    parse_range_string,
-)
+from plugin.calc.address_utils import column_to_index, format_address, index_to_column, parse_address, parse_range_string
 from plugin.framework.deal_shim import DEAL_MAX_COL_INDEX, DEAL_MAX_ROW_INDEX
 from tests.harness.vhs_budget import vhs_max_examples
 
@@ -74,6 +68,7 @@ def test_format_address_row_overflow_pre_fails_closed() -> None:
 def test_parse_address_raises_on_invalid() -> None:
     try:
         import deal
+
         pre_err = (ValueError, deal.PreContractError)
     except Exception:
         pre_err = (ValueError,)

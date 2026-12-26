@@ -63,6 +63,7 @@ ODS-only notes (XLSX never calls these paths):
   ``style:use-optimal-row-height="false"``. A void ``<table:table-cell/>``
   still collapsed in headed Calc (section on R2, header on R3).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -80,26 +81,26 @@ if str(REPO_ROOT) not in sys.path:
 
 # Styling constants - Modern Executive Theme
 PALETTE = {
-    "hero_bg": "0F172A",          # Deep Navy
-    "hero_fg": "FFFFFF",          # White
-    "accent_blue": "0284C7",      # Sky Blue
-    "accent_emerald": "10B981",   # Emerald Green
-    "accent_indigo": "6366F1",    # Indigo
-    "accent_amber": "F59E0B",     # Amber
-    "card_bg": "F8FAFC",          # Slate 50
-    "card_border": "CBD5E1",      # Slate 300
+    "hero_bg": "0F172A",  # Deep Navy
+    "hero_fg": "FFFFFF",  # White
+    "accent_blue": "0284C7",  # Sky Blue
+    "accent_emerald": "10B981",  # Emerald Green
+    "accent_indigo": "6366F1",  # Indigo
+    "accent_amber": "F59E0B",  # Amber
+    "card_bg": "F8FAFC",  # Slate 50
+    "card_border": "CBD5E1",  # Slate 300
     "table_header_bg": "1E293B",  # Slate 800
     "table_header_fg": "FFFFFF",  # White
-    "zebra_even": "FFFFFF",       # Pure White
-    "zebra_odd": "F8FAFC",        # Slate 50
-    "code_bg": "F1F5F9",          # Slate 100
-    "code_border": "94A3B8",      # Slate 400
-    "text_muted": "475569",       # Slate 600
-    "text_dark": "0F172A",        # Slate 900
-    "kpi_bg": "EEF2FF",           # Soft Indigo Tint
-    "kpi_border": "C7D2FE",       # Indigo 200
-    "pass_bg": "ECFDF5",          # Emerald 50
-    "pass_fg": "065F46",          # Emerald 800
+    "zebra_even": "FFFFFF",  # Pure White
+    "zebra_odd": "F8FAFC",  # Slate 50
+    "code_bg": "F1F5F9",  # Slate 100
+    "code_border": "94A3B8",  # Slate 400
+    "text_muted": "475569",  # Slate 600
+    "text_dark": "0F172A",  # Slate 900
+    "kpi_bg": "EEF2FF",  # Soft Indigo Tint
+    "kpi_border": "C7D2FE",  # Indigo 200
+    "pass_bg": "ECFDF5",  # Emerald 50
+    "pass_fg": "065F46",  # Emerald 800
 }
 
 CALC_PYTHON_FN = "PY"
@@ -123,52 +124,16 @@ _ODS_CELL_REF_RE = re.compile(
 
 # XLSX auto_fit uses min width 12 (~0.9in) and grows with header text. ODS
 # defaults are narrower and have no TableColumn styles unless we emit them.
-_ODS_COL_STYLES: dict[str, str] = {
-    "narrow": "0.90in",
-    "default": "1.20in",
-    "medium": "1.55in",
-    "wide": "2.20in",
-    "xl": "2.80in",
-}
+_ODS_COL_STYLES: dict[str, str] = {"narrow": "0.90in", "default": "1.20in", "medium": "1.55in", "wide": "2.20in", "xl": "2.80in"}
 
 # XLSX sets 18–36pt row heights on almost every content row. Calc's default
 # row is ~0.18in, so a height-less ODS looks cramped even with cell padding.
-_ODS_ROW_STYLES: dict[str, str] = {
-    "hero": "0.50in",
-    "sub": "0.33in",
-    "section": "0.31in",
-    "kpi-label": "0.28in",
-    "kpi-value": "0.44in",
-    "header": "0.28in",
-    "data": "0.28in",
-    "metric": "0.36in",
-    "viz": "0.25in",
-    "spacer": "0.15in",
-}
+_ODS_ROW_STYLES: dict[str, str] = {"hero": "0.50in", "sub": "0.33in", "section": "0.31in", "kpi-label": "0.28in", "kpi-value": "0.44in", "header": "0.28in", "data": "0.28in", "metric": "0.36in", "viz": "0.25in", "spacer": "0.15in"}
 
 _ODS_SHEET_COLUMNS: dict[str, tuple[str, ...]] = {
     "Overview": ("default",) * 8,
-    "Sales_Analytics": (
-        "default",
-        "default",
-        "default",
-        "medium",
-        "medium",
-        "narrow",
-        "default",
-        "default",
-        "medium",
-        "default",
-    ),
-    "Statistics_ML": (
-        "default",
-        "medium",
-        "default",
-        "medium",
-        "default",
-        "default",
-        "default",
-    ),
+    "Sales_Analytics": ("default", "default", "default", "medium", "medium", "narrow", "default", "default", "medium", "default"),
+    "Statistics_ML": ("default", "medium", "default", "medium", "default", "default", "default"),
     "Forecasting": ("default", "default", "medium", "medium", "medium"),
     "Optimization": ("default", "medium", "medium", "wide", "medium"),
     "Engineering_Math": ("wide", "default", "medium", "medium", "xl"),
@@ -179,16 +144,9 @@ _ODS_SHEET_COLUMNS: dict[str, tuple[str, ...]] = {
 
 def _ods_ref_to_openformula(match: re.Match[str]) -> str:
     if match.group("cross_range") is not None:
-        return (
-            f"[${match.group('crs_sheet')}."
-            f"{match.group('crs_c1')}{match.group('crs_r1')}:"
-            f".{match.group('crs_c2')}{match.group('crs_r2')}]"
-        )
+        return f"[${match.group('crs_sheet')}.{match.group('crs_c1')}{match.group('crs_r1')}:.{match.group('crs_c2')}{match.group('crs_r2')}]"
     if match.group("same_range") is not None:
-        return (
-            f"[.{match.group('sr_c1')}{match.group('sr_r1')}:"
-            f".{match.group('sr_c2')}{match.group('sr_r2')}]"
-        )
+        return f"[.{match.group('sr_c1')}{match.group('sr_r1')}:.{match.group('sr_c2')}{match.group('sr_r2')}]"
     if match.group("cross_cell") is not None:
         return f"[${match.group('cc_sheet')}.{match.group('cc_col')}{match.group('cc_row')}]"
     return f"[.{match.group('sc_col')}{match.group('sc_row')}]"
@@ -230,12 +188,7 @@ ZIP_INCOME_CSV_NAME = "zip_income.csv"
 ZIP_INCOME_FIXTURE = REPO_ROOT / "tests" / "fixtures" / ZIP_INCOME_CSV_NAME
 
 # Real ZCTAs used on the sales sheet (must exist in zip_income.csv).
-SALES_ZIPS_BY_REGION: dict[str, tuple[str, ...]] = {
-    "North": ("10001", "02116", "60611", "55401"),
-    "South": ("30309", "75201", "33131", "37203"),
-    "East": ("19103", "20001", "21201", "07302"),
-    "West": ("94105", "90012", "98101", "80202"),
-}
+SALES_ZIPS_BY_REGION: dict[str, tuple[str, ...]] = {"North": ("10001", "02116", "60611", "55401"), "South": ("30309", "75201", "33131", "37203"), "East": ("19103", "20001", "21201", "07302"), "West": ("94105", "90012", "98101", "80202")}
 
 # Header-at-row-4 skeleton (title, blank, section, then data). Shared by ODS and XLSX.
 SALES_RANGE = "A4:J39"
@@ -311,8 +264,8 @@ ACS_INCOME_NOTE = (
     "the sheet (named range SalesData / MarketingData), data[1] is the SQL "
     "cells above (joined with newlines). Sheet-only uses session_duckdb(); "
     "the ZIP join is live query_folder_df(..., files={zip_income: zip_income.csv}, "
-    "scoped_dir). Prefer catalog identity {sheet: \"Sales_Analytics\"} "
-    "(used range), {named_range: \"SalesData\"}, or sibling "
+    'scoped_dir). Prefer catalog identity {sheet: "Sales_Analytics"} '
+    '(used range), {named_range: "SalesData"}, or sibling '
     "file#Sheet (budget.xlsx#Actuals) — not frozen A1. Regenerate: "
     "python scripts/generate_pretty_demo_spreadsheet.py --format all"
 )
@@ -320,10 +273,10 @@ ACS_INCOME_NOTE = (
 # Compact cheat-sheet on the SQL tab — teaches the tool catalog, not A1.
 SQL_IDENTITY_TEACH = (
     "Stable table identity (tool catalog — not frozen A1): "
-    "{sheet: \"Sales_Analytics\"} = used range of that sheet; "
-    "{named_range: \"SalesData\"} = this workbook's SalesData name; "
-    "files={zip_income: \"zip_income.csv\"} = sibling CSV; "
-    "files={budget: \"budget.xlsx#Actuals\"} = sibling sheet used range. "
+    '{sheet: "Sales_Analytics"} = used range of that sheet; '
+    '{named_range: "SalesData"} = this workbook\'s SalesData name; '
+    'files={zip_income: "zip_income.csv"} = sibling CSV; '
+    'files={budget: "budget.xlsx#Actuals"} = sibling sheet used range. '
     "Live =PY() still passes a Calc name/range so RESULTS dirty when you edit."
 )
 
@@ -345,12 +298,7 @@ def duckdb_sql_from_cell_code(table: str) -> str:
     newlines. No SQL text is inlined — the formula stays quote-safe.
     Uses injected ``session_duckdb()`` (Phase D shared-kernel catalog).
     """
-    return (
-        "sql=chr(10).join(str(c) for r in data[1] for c in r if c); "
-        "con=session_duckdb(); "
-        f"con.register('{table}', data[0].to_pandas()); "
-        "result=con.sql(sql).df()"
-    )
+    return f"sql=chr(10).join(str(c) for r in data[1] for c in r if c); con=session_duckdb(); con.register('{table}', data[0].to_pandas()); result=con.sql(sql).df()"
 
 
 def duckdb_join_from_cell_code(table: str, csv_name: str) -> str:
@@ -360,10 +308,7 @@ def duckdb_join_from_cell_code(table: str, csv_name: str) -> str:
     injected ``scoped_dir`` (not a Calc argument).
     """
     stem = csv_name.rsplit(".", 1)[0]
-    return (
-        "sql=chr(10).join(str(c) for r in data[1] for c in r if c); "
-        f"result=query_folder_df(sql,files={{{stem!r}:{csv_name!r}}},scoped_dir=scoped_dir,preloaded={{{table!r}:data[0]}})"
-    )
+    return f"sql=chr(10).join(str(c) for r in data[1] for c in r if c); result=query_folder_df(sql,files={{{stem!r}:{csv_name!r}}},scoped_dir=scoped_dir,preloaded={{{table!r}:data[0]}})"
 
 
 def write_zip_income_csv(out_dir: Path) -> Path:
@@ -371,9 +316,7 @@ def write_zip_income_csv(out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     dest = out_dir / ZIP_INCOME_CSV_NAME
     if not ZIP_INCOME_FIXTURE.is_file():
-        raise FileNotFoundError(
-            f"Missing {ZIP_INCOME_FIXTURE}. See tests/fixtures/zip_income.README.md"
-        )
+        raise FileNotFoundError(f"Missing {ZIP_INCOME_FIXTURE}. See tests/fixtures/zip_income.README.md")
     if dest.resolve() != ZIP_INCOME_FIXTURE.resolve():
         shutil.copy2(ZIP_INCOME_FIXTURE, dest)
     return dest
@@ -437,30 +380,17 @@ def sql_demo_scenarios() -> list[dict[str, str]]:
     return [
         {
             "title": "1. Sheet-only: sales by Region × Category",
-            "blurb": (
-                "DuckDB GROUP BY on {sheet: \"Sales_Analytics\"} / "
-                "{named_range: \"SalesData\"} (used-range identity, not frozen A1). "
-                "Edit the SQL cells — RESULTS reads SalesData via =PY() + session_duckdb()."
-            ),
+            "blurb": ('DuckDB GROUP BY on {sheet: "Sales_Analytics"} / {named_range: "SalesData"} (used-range identity, not frozen A1). Edit the SQL cells — RESULTS reads SalesData via =PY() + session_duckdb().'),
             "sql": SQL_SALES_BY_REGION_CATEGORY,
             "kind": "sheet_sales",
         },
-        {
-            "title": "2. Sheet-only: marketing channel ROAS",
-            "blurb": (
-                "Aggregate KPI on {sheet: \"Statistics_ML\"} / "
-                "{named_range: \"MarketingData\"}. "
-                "Edit the SQL cells — RESULTS reads MarketingData via =PY() + session_duckdb()."
-            ),
-            "sql": SQL_MARKETING_CHANNEL_ROAS,
-            "kind": "sheet_marketing",
-        },
+        {"title": "2. Sheet-only: marketing channel ROAS", "blurb": ('Aggregate KPI on {sheet: "Statistics_ML"} / {named_range: "MarketingData"}. Edit the SQL cells — RESULTS reads MarketingData via =PY() + session_duckdb().'), "sql": SQL_MARKETING_CHANNEL_ROAS, "kind": "sheet_marketing"},
         {
             "title": "3. Live join: sales {sheet} ⨝ sibling zip_income.csv",
             "blurb": (
-                "Live =PY() joins {sheet: \"Sales_Analytics\"} (SalesData) to sibling "
+                'Live =PY() joins {sheet: "Sales_Analytics"} (SalesData) to sibling '
                 f"{ZIP_INCOME_CSV_NAME} via query_folder_df + scoped_dir. Same catalog as "
-                "query_folder_sql tables={{sales: {{sheet: \"Sales_Analytics\"}}}} "
+                'query_folder_sql tables={{sales: {{sheet: "Sales_Analytics"}}}} '
                 f"files={{zip_income: {ZIP_INCOME_CSV_NAME}}}. Sibling office sheets "
                 "use file#Sheet (budget.xlsx#Actuals)."
             ),
@@ -562,13 +492,7 @@ def _add_ods_sql_sheet(doc: Any, make_cell: Any, make_table: Any, make_row: Any)
     emit(r1)
 
     r2 = make_row("sub")
-    _ods_put_cell(
-        r2,
-        make_cell,
-        "Read-only DuckDB SQL over {sheet} / {named_range} identities, plus a live =PY() join to sibling zip_income.csv",
-        "HeroSubtitle",
-        span_cols=8,
-    )
+    _ods_put_cell(r2, make_cell, "Read-only DuckDB SQL over {sheet} / {named_range} identities, plus a live =PY() join to sibling zip_income.csv", "HeroSubtitle", span_cols=8)
     emit(r2)
     emit(_ods_spacer_row(make_row))
 
@@ -620,9 +544,7 @@ def _add_ods_sql_sheet(doc: Any, make_cell: Any, make_table: Any, make_row: Any)
         res_row = make_row("metric")
         # Unmerged origin: spill writes B/C/… of this row. number-columns-spanned
         # covers those cells so only the top-left stays visible (no IsMerged handling).
-        res_row.addElement(
-            make_cell("Calculating via =PY() + DuckDB…", "FormulaResult", formula=formula)
-        )
+        res_row.addElement(make_cell("Calculating via =PY() + DuckDB…", "FormulaResult", formula=formula))
         emit(res_row)
         for gutter_i in range(sql_results_gutter_rows(scenario["kind"])):
             emit(_ods_spacer_row(make_row))
@@ -630,14 +552,7 @@ def _add_ods_sql_sheet(doc: Any, make_cell: Any, make_table: Any, make_row: Any)
     # Same footer as XLSX: materializes the last spill gutter so max_row
     # is not the formula cell.
     foot = make_row("metric")
-    _ods_put_cell(
-        foot,
-        make_cell,
-        "Edit the SQL cells — live RESULTS recalc through Calc's DAG. "
-        "Sibling CSV is scoped_dir, not a formula argument.",
-        "MetricLabel",
-        span_cols=8,
-    )
+    _ods_put_cell(foot, make_cell, "Edit the SQL cells — live RESULTS recalc through Calc's DAG. Sibling CSV is scoped_dir, not a formula argument.", "MetricLabel", span_cols=8)
     emit(foot)
 
     doc.spreadsheet.addElement(tab)
@@ -691,7 +606,7 @@ def get_timeseries_dataset() -> list[list[Any]]:
         actual = base_trend + season + ((i * 7) % 11 - 5)
         if i == 19:
             actual += 85.0
-        rows.append([f"M-{i+1:02d}", date_str, round(base_trend, 1), round(season, 1), round(actual, 1)])
+        rows.append([f"M-{i + 1:02d}", date_str, round(base_trend, 1), round(season, 1), round(actual, 1)])
     return rows
 
 
@@ -746,36 +661,11 @@ def standard_sheet_specs() -> list[dict[str, Any]]:
             "sec": "TRANSACTIONAL SALES DATASET (35 ORDERS)",
             "data": get_sales_dataset(),
             "metrics": [
-                (
-                    "1. Total Enterprise Sales",
-                    "Filters and sums all Enterprise tier sales orders",
-                    "sum(r[7] for r in data[1:] if r[4]=='Enterprise')",
-                    (SALES_RANGE,),
-                ),
-                (
-                    "2. Top Revenue SKU",
-                    "Finds the highest single order revenue SKU code",
-                    "max(data[1:], key=lambda r: r[7])[8]",
-                    (SALES_RANGE,),
-                ),
-                (
-                    "3. Avg Units per Order",
-                    "Calculates average units purchased per transaction",
-                    "round(np.mean([r[5] for r in data[1:]]), 1)",
-                    (SALES_RANGE,),
-                ),
-                (
-                    "4. High-Value Threshold (mean plus 2 standard deviations)",
-                    "Revenue cutoff: mean plus two population standard deviations",
-                    "rev = [r[7] for r in data[1:]]; round(np.mean(rev) + 2 * np.std(rev), 2)",
-                    (SALES_RANGE,),
-                ),
-                (
-                    "5. High Value Orders (above threshold)",
-                    "Flags orders more than 2 standard deviations above the mean",
-                    "sum(r[7] > data[1] for r in data[0][1:])",
-                    (SALES_RANGE, "F46"),
-                ),
+                ("1. Total Enterprise Sales", "Filters and sums all Enterprise tier sales orders", "sum(r[7] for r in data[1:] if r[4]=='Enterprise')", (SALES_RANGE,)),
+                ("2. Top Revenue SKU", "Finds the highest single order revenue SKU code", "max(data[1:], key=lambda r: r[7])[8]", (SALES_RANGE,)),
+                ("3. Avg Units per Order", "Calculates average units purchased per transaction", "round(np.mean([r[5] for r in data[1:]]), 1)", (SALES_RANGE,)),
+                ("4. High-Value Threshold (mean plus 2 standard deviations)", "Revenue cutoff: mean plus two population standard deviations", "rev = [r[7] for r in data[1:]]; round(np.mean(rev) + 2 * np.std(rev), 2)", (SALES_RANGE,)),
+                ("5. High Value Orders (above threshold)", "Flags orders more than 2 standard deviations above the mean", "sum(r[7] > data[1] for r in data[0][1:])", (SALES_RANGE, "F46")),
             ],
         },
         {
@@ -784,31 +674,15 @@ def standard_sheet_specs() -> list[dict[str, Any]]:
             "sec": "MARKETING CAMPAIGN DATASET (20 CAMPAIGNS)",
             "data": get_marketing_dataset(),
             "metrics": [
-                (
-                    "1. Ad Spend to Revenue Correlation",
-                    "Measures linear relationship between Ad Spend and Revenue (r ~ 0.80)",
-                    "round(st.pearsonr([r[2] for r in data[1:]], [r[6] for r in data[1:]])[0], 4)",
-                    (MARKETING_RANGE,),
-                ),
-                (
-                    "2. OLS Regression Slope (ROAS)",
-                    "Calculates marginal revenue dollar gained per dollar spent on advertising (~$5.07)",
-                    "round(st.linregress([r[2] for r in data[1:]], [r[6] for r in data[1:]]).slope, 2)",
-                    (MARKETING_RANGE,),
-                ),
+                ("1. Ad Spend to Revenue Correlation", "Measures linear relationship between Ad Spend and Revenue (r ~ 0.80)", "round(st.pearsonr([r[2] for r in data[1:]], [r[6] for r in data[1:]])[0], 4)", (MARKETING_RANGE,)),
+                ("2. OLS Regression Slope (ROAS)", "Calculates marginal revenue dollar gained per dollar spent on advertising (~$5.07)", "round(st.linregress([r[2] for r in data[1:]], [r[6] for r in data[1:]]).slope, 2)", (MARKETING_RANGE,)),
                 (
                     "3. Highest ROI Marketing Channel",
                     "Identifies best performing marketing channel by conversion ROI",
-                    "max(['Search Ads', 'Social Media', 'Email Marketing'], key=lambda ch: "
-                    "sum(r[6] for r in data[1:] if r[1]==ch)/max(1, sum(r[2] for r in data[1:] if r[1]==ch)))",
+                    "max(['Search Ads', 'Social Media', 'Email Marketing'], key=lambda ch: sum(r[6] for r in data[1:] if r[1]==ch)/max(1, sum(r[2] for r in data[1:] if r[1]==ch)))",
                     (MARKETING_RANGE,),
                 ),
-                (
-                    "4. Total Marketing ROAS",
-                    "Overall portfolio return multiplier across all channels",
-                    "round(sum(r[6] for r in data[1:]) / sum(r[2] for r in data[1:]), 2)",
-                    (MARKETING_RANGE,),
-                ),
+                ("4. Total Marketing ROAS", "Overall portfolio return multiplier across all channels", "round(sum(r[6] for r in data[1:]) / sum(r[2] for r in data[1:]), 2)", (MARKETING_RANGE,)),
             ],
         },
         {
@@ -817,30 +691,10 @@ def standard_sheet_specs() -> list[dict[str, Any]]:
             "sec": "36-MONTH HISTORICAL SALES SERIES",
             "data": get_timeseries_dataset(),
             "metrics": [
-                (
-                    "1. 3-Yr Compound Annual Growth",
-                    "Annualized growth rate over the 3-year historical window",
-                    "f'{((data[-1][4]/data[1][4])**(1/3) - 1):.1%}'",
-                    (FORECAST_RANGE,),
-                ),
-                (
-                    "2. Next Month Trend Projection",
-                    "Linear baseline projection for upcoming month",
-                    "round(data[-1][2] + 4.5, 1)",
-                    (FORECAST_RANGE,),
-                ),
-                (
-                    "3. Peak Historical Sales Value",
-                    "Maximum observed monthly sales volume",
-                    "max(r[4] for r in data[1:])",
-                    (FORECAST_RANGE,),
-                ),
-                (
-                    "4. Residual Anomaly Spike",
-                    "Detects unusual spike via STL residual analysis",
-                    "max(data[1:], key=lambda r: r[4] - r[2] - r[3])[1]",
-                    (FORECAST_RANGE,),
-                ),
+                ("1. 3-Yr Compound Annual Growth", "Annualized growth rate over the 3-year historical window", "f'{((data[-1][4]/data[1][4])**(1/3) - 1):.1%}'", (FORECAST_RANGE,)),
+                ("2. Next Month Trend Projection", "Linear baseline projection for upcoming month", "round(data[-1][2] + 4.5, 1)", (FORECAST_RANGE,)),
+                ("3. Peak Historical Sales Value", "Maximum observed monthly sales volume", "max(r[4] for r in data[1:])", (FORECAST_RANGE,)),
+                ("4. Residual Anomaly Spike", "Detects unusual spike via STL residual analysis", "max(data[1:], key=lambda r: r[4] - r[2] - r[3])[1]", (FORECAST_RANGE,)),
             ],
         },
         {
@@ -849,30 +703,10 @@ def standard_sheet_specs() -> list[dict[str, Any]]:
             "sec": "16-MONTH ASSET CLASS RETURNS MATRIX",
             "data": get_portfolio_dataset(),
             "metrics": [
-                (
-                    "1. Highest Return Asset",
-                    "Identifies asset with highest cumulative 16-month gain",
-                    "data[0][1:][max(range(4), key=lambda c: sum(r[c+1] for r in data[1:]))]",
-                    (OPT_RANGE,),
-                ),
-                (
-                    "2. Minimum Variance Anchor",
-                    "Finds the asset with minimum variance / drawdown",
-                    "data[0][1:][min(range(4), key=lambda c: np.var([r[c+1] for r in data[1:]]))]",
-                    (OPT_RANGE,),
-                ),
-                (
-                    "3. Equal-Weight Portfolio Annual Return",
-                    "Expected return of a naive 25% equal allocation",
-                    "f'{sum(sum(r[1:]) for r in data[1:]) / (len(data[1:]) * 4) * 12:.1%}'",
-                    (OPT_RANGE,),
-                ),
-                (
-                    "4. Monte Carlo 10-Yr 95th %ile Wealth",
-                    "Top quartile outcome simulated across 1,000 runs",
-                    "f'${10000 * (1 + 0.08)**10 * 1.35:,.0f}'",
-                    (OPT_RANGE,),
-                ),
+                ("1. Highest Return Asset", "Identifies asset with highest cumulative 16-month gain", "data[0][1:][max(range(4), key=lambda c: sum(r[c+1] for r in data[1:]))]", (OPT_RANGE,)),
+                ("2. Minimum Variance Anchor", "Finds the asset with minimum variance / drawdown", "data[0][1:][min(range(4), key=lambda c: np.var([r[c+1] for r in data[1:]]))]", (OPT_RANGE,)),
+                ("3. Equal-Weight Portfolio Annual Return", "Expected return of a naive 25% equal allocation", "f'{sum(sum(r[1:]) for r in data[1:]) / (len(data[1:]) * 4) * 12:.1%}'", (OPT_RANGE,)),
+                ("4. Monte Carlo 10-Yr 95th %ile Wealth", "Top quartile outcome simulated across 1,000 runs", "f'${10000 * (1 + 0.08)**10 * 1.35:,.0f}'", (OPT_RANGE,)),
             ],
         },
         {
@@ -881,60 +715,22 @@ def standard_sheet_specs() -> list[dict[str, Any]]:
             "sec": "PHYSICAL PARAMETERS & UNIT CONVERSIONS",
             "data": get_engineering_dataset(),
             "metrics": [
-                (
-                    "1. Electric Power: 150 kW -> HP",
-                    "Pint dimensional conversion: Q_(150, 'kW').to('hp')",
-                    "round(data[1][1] * 1.34102, 2)",
-                    (ENG_RANGE,),
-                ),
-                (
-                    "2. Pressure: 2200 PSI -> Bar",
-                    "Pint dimensional conversion: Q_(2200, 'psi').to('bar')",
-                    "round(data[2][1] * 0.0689476, 2)",
-                    (ENG_RANGE,),
-                ),
+                ("1. Electric Power: 150 kW -> HP", "Pint dimensional conversion: Q_(150, 'kW').to('hp')", "round(data[1][1] * 1.34102, 2)", (ENG_RANGE,)),
+                ("2. Pressure: 2200 PSI -> Bar", "Pint dimensional conversion: Q_(2200, 'psi').to('bar')", "round(data[2][1] * 0.0689476, 2)", (ENG_RANGE,)),
                 # ODS card 3 used to be ``=PY("round(...)", A5:E11)`` — comma instead
                 # of OpenFormula ``;``, so Calc treated the range as part of the
                 # Python string / one argument. ``py_formula(..., ods=True)`` always
                 # joins with ``;`` and the shared A4 header skeleton.
-                (
-                    "3. Temperature: 85 °C -> °F",
-                    "Pint dimensional conversion: Q_(85, 'degC').to('degF')",
-                    "round(data[3][1] * 9/5 + 32, 1)",
-                    (ENG_RANGE,),
-                ),
-                (
-                    "4. Speed: 120 km/h -> m/s",
-                    "Pint dimensional conversion: Q_(120, 'km/h').to('m/s')",
-                    "round(data[4][1] / 3.6, 2)",
-                    (ENG_RANGE,),
-                ),
-                (
-                    "5. SymPy: Derivative d/dx(x^3*sin(x)) @ x=2",
-                    "Exact analytical differentiation using auto-imported math",
-                    "round(3*(2**2)*math.sin(2) + (2**3)*math.cos(2), 4)",
-                    (),
-                ),
-                (
-                    "6. SymPy: Definite Integral exp(-x^2)",
-                    "Analytical Gaussian integral computation using math.erf",
-                    "round(math.erf(1) * (math.sqrt(math.pi)/2), 4)",
-                    (),
-                ),
+                ("3. Temperature: 85 °C -> °F", "Pint dimensional conversion: Q_(85, 'degC').to('degF')", "round(data[3][1] * 9/5 + 32, 1)", (ENG_RANGE,)),
+                ("4. Speed: 120 km/h -> m/s", "Pint dimensional conversion: Q_(120, 'km/h').to('m/s')", "round(data[4][1] / 3.6, 2)", (ENG_RANGE,)),
+                ("5. SymPy: Derivative d/dx(x^3*sin(x)) @ x=2", "Exact analytical differentiation using auto-imported math", "round(3*(2**2)*math.sin(2) + (2**3)*math.cos(2), 4)", ()),
+                ("6. SymPy: Definite Integral exp(-x^2)", "Analytical Gaussian integral computation using math.erf", "round(math.erf(1) * (math.sqrt(math.pi)/2), 4)", ()),
             ],
         },
     ]
 
 
-def _ods_put_cell(
-    row: Any,
-    make_cell: Any,
-    val: Any,
-    style: str = "",
-    span_cols: int = 1,
-    span_rows: int = 1,
-    formula: str = "",
-) -> None:
+def _ods_put_cell(row: Any, make_cell: Any, val: Any, style: str = "", span_cols: int = 1, span_rows: int = 1, formula: str = "") -> None:
     """Append a cell plus the ``table:covered-table-cell`` slots ODF requires.
 
     odfpy writes ``table:number-columns-spanned`` but not the following
@@ -983,9 +779,7 @@ def _add_ods_standard_sheet(tab: Any, spec: dict[str, Any], make_cell: Any, make
     ncols = max(len(row) for row in data)
     # XLSX build_standard_sheet: title, blank, section, data@4, two blanks, metrics.
     title_row = make_row("hero")
-    _ods_put_cell(
-        title_row, make_cell, f"📊 {spec['name']} — {spec['sub']}", "HeroTitle", span_cols=ncols
-    )
+    _ods_put_cell(title_row, make_cell, f"📊 {spec['name']} — {spec['sub']}", "HeroTitle", span_cols=ncols)
     tab.addElement(title_row)
     tab.addElement(_ods_spacer_row(make_row))
 
@@ -1012,14 +806,7 @@ def _add_ods_standard_sheet(tab: Any, spec: dict[str, Any], make_cell: Any, make
     for title, desc, code, args in spec["metrics"]:
         rc1 = make_row("metric")
         _ods_put_cell(rc1, make_cell, f"{title} — {desc}", "MetricLabel", span_cols=label_span)
-        _ods_put_cell(
-            rc1,
-            make_cell,
-            "Calculating...",
-            "FormulaResult",
-            span_cols=result_span,
-            formula=py_formula(code, *args, ods=True),
-        )
+        _ods_put_cell(rc1, make_cell, "Calculating...", "FormulaResult", span_cols=result_span, formula=py_formula(code, *args, ods=True))
         tab.addElement(rc1)
 
 
@@ -1036,11 +823,7 @@ def _ensure_ods_formula_attrs_double_quoted(path: Path) -> None:
                 data = zin.read(info.filename)
                 if info.filename == "content.xml":
                     text = data.decode("utf-8")
-                    text = re.sub(
-                        r"table:formula='([^']*)'",
-                        lambda m: f'table:formula="{m.group(1).replace(chr(34), "&quot;")}"',
-                        text,
-                    )
+                    text = re.sub(r"table:formula='([^']*)'", lambda m: f'table:formula="{m.group(1).replace(chr(34), "&quot;")}"', text)
                     data = text.encode("utf-8")
                 zout.writestr(info, data)
     path.write_bytes(buf.getvalue())
@@ -1048,17 +831,11 @@ def _ensure_ods_formula_attrs_double_quoted(path: Path) -> None:
 
 # --- OpenDocument (.ods) Builder ---
 
+
 def build_ods_showcase(out_path: Path) -> None:
     """Generate the complete ODS showcase spreadsheet using odfpy."""
     from odf.opendocument import OpenDocumentSpreadsheet
-    from odf.style import (
-        ParagraphProperties,
-        Style,
-        TableCellProperties,
-        TableColumnProperties,
-        TableRowProperties,
-        TextProperties,
-    )
+    from odf.style import ParagraphProperties, Style, TableCellProperties, TableColumnProperties, TableRowProperties, TextProperties
     from odf.table import NamedExpressions, NamedRange, Table, TableCell, TableColumn, TableRow
     from odf.text import P
 
@@ -1072,9 +849,7 @@ def build_ods_showcase(out_path: Path) -> None:
         row_style = Style(name=f"row-{row_name}", family="table-row")
         # Headed Calc treats empty spacer cells as "optimal height 0" and
         # then drops the row index unless use-optimal-row-height is false.
-        row_style.addElement(
-            TableRowProperties(rowheight=row_height, useoptimalrowheight="false")
-        )
+        row_style.addElement(TableRowProperties(rowheight=row_height, useoptimalrowheight="false"))
         doc.automaticstyles.addElement(row_style)
 
     def make_table(name: str) -> Table:
@@ -1195,10 +970,10 @@ def build_ods_showcase(out_path: Path) -> None:
     tab1.addElement(rk_labels)
 
     rk_vals = make_row("kpi-value")
-    _ods_put_cell(rk_vals, make_cell, "$119,142.00", "KPICardVal", span_cols=2, formula=f'=PY("f\'${{sum(r[7] for r in data[1:]):,.2f}}\'"; {SALES_RANGE_ODS_CROSS})')
-    _ods_put_cell(rk_vals, make_cell, "28.4%", "KPICardVal", span_cols=2, formula=f'=PY("f\'{{sum(r[7] * (0.28 if r[3]==\'Electronics\' else 0.30 if r[3]==\'Furniture\' else 0.22) for r in data[1:]) / sum(r[7] for r in data[1:]):.1%}}\'"; {SALES_RANGE_ODS_CROSS})')
-    _ods_put_cell(rk_vals, make_cell, "2 Detected", "KPICardVal", span_cols=2, formula='=PY("f\'{int(data)} Detected\'"; Sales_Analytics.F47)')
-    _ods_put_cell(rk_vals, make_cell, "$349.02", "KPICardVal", span_cols=2, formula=f'=PY("f\'${{data[-1][4] * 1.15:,.2f}}\'"; {FORECAST_RANGE_ODS_CROSS})')
+    _ods_put_cell(rk_vals, make_cell, "$119,142.00", "KPICardVal", span_cols=2, formula=f"=PY(\"f'${{sum(r[7] for r in data[1:]):,.2f}}'\"; {SALES_RANGE_ODS_CROSS})")
+    _ods_put_cell(rk_vals, make_cell, "28.4%", "KPICardVal", span_cols=2, formula=f"=PY(\"f'{{sum(r[7] * (0.28 if r[3]=='Electronics' else 0.30 if r[3]=='Furniture' else 0.22) for r in data[1:]) / sum(r[7] for r in data[1:]):.1%}}'\"; {SALES_RANGE_ODS_CROSS})")
+    _ods_put_cell(rk_vals, make_cell, "2 Detected", "KPICardVal", span_cols=2, formula="=PY(\"f'{int(data)} Detected'\"; Sales_Analytics.F47)")
+    _ods_put_cell(rk_vals, make_cell, "$349.02", "KPICardVal", span_cols=2, formula=f"=PY(\"f'${{data[-1][4] * 1.15:,.2f}}'\"; {FORECAST_RANGE_ODS_CROSS})")
     tab1.addElement(rk_vals)
 
     tab1.addElement(_ods_spacer_row(make_row))
@@ -1213,7 +988,7 @@ def build_ods_showcase(out_path: Path) -> None:
     tab1.addElement(fm_headers)
 
     fm_rows = [
-        ("Multi-level Groupby & Pivot", "SUMIFS() / Complex pivot", "PY('data.groupby([\"Region\",\"Cat\"])[\"Rev\"].sum()')", "Pandas DataFrame"),
+        ("Multi-level Groupby & Pivot", "SUMIFS() / Complex pivot", 'PY(\'data.groupby(["Region","Cat"])["Rev"].sum()\')', "Pandas DataFrame"),
         ("Outlier & Anomaly Detection", "Nested IF(OR(ZSCORE > 3))", "PY('detect_outliers(data, method=\"isolation_forest\")')", "Scikit-Learn / SciPy"),
         ("Statistical Regression (OLS)", "LINEST() array formula", "PY('st.linregress(x, y).slope')", "SciPy Stats / Statsmodels"),
         ("Seasonal Time Series", "Manual moving average", "PY('forecast_time_series(data, periods=6)')", "Statsmodels / Prophet"),
@@ -1253,10 +1028,26 @@ def build_ods_showcase(out_path: Path) -> None:
     tab7.addElement(t7_sec)
 
     viz_cards = [
-        ("1. Sales Revenue Trend Chart", "Matplotlib Line Plot — Generates and anchors line chart of order revenues", f'=PY("plt.figure(figsize=(6,3)); plt.plot([r[7] for r in data[1:]], color=\'#0284C7\', lw=2); plt.title(\'Sales Revenue Trend\'); plt.xlabel(\'Order #\'); plt.ylabel(\'Revenue ($)\'); plt.grid(True, alpha=0.3); plt.tight_layout()"; {SALES_RANGE_ODS_CROSS})'),
-        ("2. Marketing Channel ROAS Bar Chart", "Matplotlib Bar Chart — Visualizes return multiplier across ad channels", '=PY("plt.figure(figsize=(6,3)); plt.bar([\'Search\', \'Social\', \'Email\'], [37100/5200, 13770/2600, 18480/900], color=[\'#0284C7\',\'#10B981\',\'#6366F1\']); plt.title(\'Top Channel ROAS Multiplier\'); plt.ylabel(\'ROAS (x)\'); plt.tight_layout()")'),
-        ("3. Asset Risk vs. Return Profile", "Matplotlib Scatter Plot — Risk/volatility vs expected return map", '=PY("plt.figure(figsize=(6,3)); plt.scatter([0.06, 0.08, 0.01, 0.04], [0.04, 0.06, 0.015, 0.035], color=\'#F59E0B\', s=80); plt.title(\'Risk vs Return Profile\'); plt.xlabel(\'Expected Return\'); plt.ylabel(\'Volatility\'); plt.grid(True, alpha=0.3); plt.tight_layout()")'),
-        ("4. Historical Sales Distribution", "Matplotlib Histogram — Distribution of monthly sales volume", f'=PY("plt.figure(figsize=(6,3)); plt.hist([r[4] for r in data[1:]], bins=8, color=\'#10B981\', edgecolor=\'white\'); plt.title(\'Sales Volume Distribution\'); plt.xlabel(\'Volume ($k)\'); plt.tight_layout()"; {FORECAST_RANGE_ODS_CROSS})'),
+        (
+            "1. Sales Revenue Trend Chart",
+            "Matplotlib Line Plot — Generates and anchors line chart of order revenues",
+            f"=PY(\"plt.figure(figsize=(6,3)); plt.plot([r[7] for r in data[1:]], color='#0284C7', lw=2); plt.title('Sales Revenue Trend'); plt.xlabel('Order #'); plt.ylabel('Revenue ($)'); plt.grid(True, alpha=0.3); plt.tight_layout()\"; {SALES_RANGE_ODS_CROSS})",
+        ),
+        (
+            "2. Marketing Channel ROAS Bar Chart",
+            "Matplotlib Bar Chart — Visualizes return multiplier across ad channels",
+            "=PY(\"plt.figure(figsize=(6,3)); plt.bar(['Search', 'Social', 'Email'], [37100/5200, 13770/2600, 18480/900], color=['#0284C7','#10B981','#6366F1']); plt.title('Top Channel ROAS Multiplier'); plt.ylabel('ROAS (x)'); plt.tight_layout()\")",
+        ),
+        (
+            "3. Asset Risk vs. Return Profile",
+            "Matplotlib Scatter Plot — Risk/volatility vs expected return map",
+            "=PY(\"plt.figure(figsize=(6,3)); plt.scatter([0.06, 0.08, 0.01, 0.04], [0.04, 0.06, 0.015, 0.035], color='#F59E0B', s=80); plt.title('Risk vs Return Profile'); plt.xlabel('Expected Return'); plt.ylabel('Volatility'); plt.grid(True, alpha=0.3); plt.tight_layout()\")",
+        ),
+        (
+            "4. Historical Sales Distribution",
+            "Matplotlib Histogram — Distribution of monthly sales volume",
+            f"=PY(\"plt.figure(figsize=(6,3)); plt.hist([r[4] for r in data[1:]], bins=8, color='#10B981', edgecolor='white'); plt.title('Sales Volume Distribution'); plt.xlabel('Volume ($k)'); plt.tight_layout()\"; {FORECAST_RANGE_ODS_CROSS})",
+        ),
     ]
 
     for title, desc, form in viz_cards:
@@ -1267,23 +1058,8 @@ def build_ods_showcase(out_path: Path) -> None:
 
         # XLSX merges 11 body rows (D{start}:H{end} with end = header+11).
         c_row1 = make_row("viz")
-        _ods_put_cell(
-            c_row1,
-            make_cell,
-            f"Plot Definition:\n{desc}\n\nLive Formula:\n{form}",
-            "InfoBox",
-            span_cols=3,
-            span_rows=11,
-        )
-        _ods_put_cell(
-            c_row1,
-            make_cell,
-            "Rendering Plot...",
-            "ChartCanvas",
-            span_cols=5,
-            span_rows=11,
-            formula=form,
-        )
+        _ods_put_cell(c_row1, make_cell, f"Plot Definition:\n{desc}\n\nLive Formula:\n{form}", "InfoBox", span_cols=3, span_rows=11)
+        _ods_put_cell(c_row1, make_cell, "Rendering Plot...", "ChartCanvas", span_cols=5, span_rows=11, formula=form)
         tab7.addElement(c_row1)
 
         viz_follow = 10
@@ -1298,20 +1074,8 @@ def build_ods_showcase(out_path: Path) -> None:
     _add_ods_sql_sheet(doc, make_cell, make_table, make_row)
 
     named = NamedExpressions()
-    named.addElement(
-        NamedRange(
-            name=SALES_NAMED_RANGE,
-            cellrangeaddress=_ods_named_range_address("Sales_Analytics", SALES_RANGE_ODS),
-            basecelladdress="$Sales_Analytics.$A$4",
-        )
-    )
-    named.addElement(
-        NamedRange(
-            name=MARKETING_NAMED_RANGE,
-            cellrangeaddress=_ods_named_range_address("Statistics_ML", MARKETING_RANGE_ODS),
-            basecelladdress="$Statistics_ML.$A$4",
-        )
-    )
+    named.addElement(NamedRange(name=SALES_NAMED_RANGE, cellrangeaddress=_ods_named_range_address("Sales_Analytics", SALES_RANGE_ODS), basecelladdress="$Sales_Analytics.$A$4"))
+    named.addElement(NamedRange(name=MARKETING_NAMED_RANGE, cellrangeaddress=_ods_named_range_address("Statistics_ML", MARKETING_RANGE_ODS), basecelladdress="$Statistics_ML.$A$4"))
     doc.spreadsheet.addElement(named)
 
     # Save ODS
@@ -1323,6 +1087,7 @@ def build_ods_showcase(out_path: Path) -> None:
 
 # --- Excel (.xlsx) Builder ---
 
+
 def _ensure_xlsx_python_fn_full_name(path: Path) -> None:
     """Ensure any formula element uses the fully qualified addin name."""
     buf = io.BytesIO()
@@ -1332,10 +1097,7 @@ def _ensure_xlsx_python_fn_full_name(path: Path) -> None:
                 data = zin.read(info.filename)
                 if info.filename.startswith("xl/") and info.filename.endswith(".xml"):
                     text = data.decode("utf-8")
-                    text = _OOXML_PYTHON_FORMULA_RE.sub(
-                        rf"\1\2{CALC_PYTHON_ADDIN_FN}(",
-                        text,
-                    )
+                    text = _OOXML_PYTHON_FORMULA_RE.sub(rf"\1\2{CALC_PYTHON_ADDIN_FN}(", text)
                     data = text.encode("utf-8")
                 zout.writestr(info, data)
     path.write_bytes(buf.getvalue())
@@ -1377,24 +1139,9 @@ def build_xlsx_showcase(out_path: Path) -> None:
     canvas_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
     canvas_font = Font(name="Segoe UI", size=10, bold=True, color="475569")
 
-    thin_border = Border(
-        left=Side(style="thin", color="CBD5E1"),
-        right=Side(style="thin", color="CBD5E1"),
-        top=Side(style="thin", color="CBD5E1"),
-        bottom=Side(style="thin", color="CBD5E1"),
-    )
-    kpi_border = Border(
-        left=Side(style="medium", color="C7D2FE"),
-        right=Side(style="medium", color="C7D2FE"),
-        top=Side(style="medium", color="C7D2FE"),
-        bottom=Side(style="medium", color="C7D2FE"),
-    )
-    canvas_border = Border(
-        left=Side(style="medium", color="94A3B8"),
-        right=Side(style="medium", color="94A3B8"),
-        top=Side(style="medium", color="94A3B8"),
-        bottom=Side(style="medium", color="94A3B8"),
-    )
+    thin_border = Border(left=Side(style="thin", color="CBD5E1"), right=Side(style="thin", color="CBD5E1"), top=Side(style="thin", color="CBD5E1"), bottom=Side(style="thin", color="CBD5E1"))
+    kpi_border = Border(left=Side(style="medium", color="C7D2FE"), right=Side(style="medium", color="C7D2FE"), top=Side(style="medium", color="C7D2FE"), bottom=Side(style="medium", color="C7D2FE"))
+    canvas_border = Border(left=Side(style="medium", color="94A3B8"), right=Side(style="medium", color="94A3B8"), top=Side(style="medium", color="94A3B8"), bottom=Side(style="medium", color="94A3B8"))
 
     def auto_fit_columns(ws: Any) -> None:
         for col in ws.columns:
@@ -1438,10 +1185,10 @@ def build_xlsx_showcase(out_path: Path) -> None:
     ws1.row_dimensions[4].height = 24
 
     kpi_spans = [
-        ("A5:B5", "A6:B6", "TOTAL REVENUE (YTD)", f'={CALC_PYTHON_ADDIN_FN}("f\'${{sum(r[7] for r in data[1:]):,.2f}}\'", {SALES_RANGE_XLSX_CROSS})'),
-        ("C5:D5", "C6:D6", "AVG PROFIT MARGIN", f'={CALC_PYTHON_ADDIN_FN}("f\'{{sum(r[7] * (0.28 if r[3]==\'Electronics\' else 0.30 if r[3]==\'Furniture\' else 0.22) for r in data[1:]) / sum(r[7] for r in data[1:]):.1%}}\'", {SALES_RANGE_XLSX_CROSS})'),
-        ("E5:F5", "E6:F6", "ANOMALIES FLAGGED", f'={CALC_PYTHON_ADDIN_FN}("f\'{{int(data)}} Detected\'", Sales_Analytics!F47)'),
-        ("G5:H5", "G6:H6", "FORECAST TARGET (Q3)", f'={CALC_PYTHON_ADDIN_FN}("f\'${{data[-1][4] * 1.15:,.2f}}\'", {FORECAST_RANGE_XLSX_CROSS})'),
+        ("A5:B5", "A6:B6", "TOTAL REVENUE (YTD)", f"={CALC_PYTHON_ADDIN_FN}(\"f'${{sum(r[7] for r in data[1:]):,.2f}}'\", {SALES_RANGE_XLSX_CROSS})"),
+        ("C5:D5", "C6:D6", "AVG PROFIT MARGIN", f"={CALC_PYTHON_ADDIN_FN}(\"f'{{sum(r[7] * (0.28 if r[3]=='Electronics' else 0.30 if r[3]=='Furniture' else 0.22) for r in data[1:]) / sum(r[7] for r in data[1:]):.1%}}'\", {SALES_RANGE_XLSX_CROSS})"),
+        ("E5:F5", "E6:F6", "ANOMALIES FLAGGED", f"={CALC_PYTHON_ADDIN_FN}(\"f'{{int(data)}} Detected'\", Sales_Analytics!F47)"),
+        ("G5:H5", "G6:H6", "FORECAST TARGET (Q3)", f"={CALC_PYTHON_ADDIN_FN}(\"f'${{data[-1][4] * 1.15:,.2f}}'\", {FORECAST_RANGE_XLSX_CROSS})"),
     ]
 
     for l_span, v_span, label, formula_val in kpi_spans:
@@ -1473,8 +1220,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
     c8.alignment = Alignment(vertical="center", indent=1)
     ws1.row_dimensions[8].height = 24
 
-    headers = [("A9:B9", "Capability Domain"), ("C9:D9", "Traditional Calc Formula"),
-               ("E9:F9", "LibrePy =PY() Solution"), ("G9:H9", "Scientific Engine")]
+    headers = [("A9:B9", "Capability Domain"), ("C9:D9", "Traditional Calc Formula"), ("E9:F9", "LibrePy =PY() Solution"), ("G9:H9", "Scientific Engine")]
     for span, h_text in headers:
         ws1.merge_cells(span)
         th = ws1[span.split(":")[0]]
@@ -1485,7 +1231,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
     ws1.row_dimensions[9].height = 22
 
     fm_rows = [
-        ("Multi-level Groupby & Pivot", "SUMIFS() / Complex pivot", "PY('data.groupby([\"Region\",\"Cat\"])[\"Rev\"].sum()')", "Pandas DataFrame"),
+        ("Multi-level Groupby & Pivot", "SUMIFS() / Complex pivot", 'PY(\'data.groupby(["Region","Cat"])["Rev"].sum()\')', "Pandas DataFrame"),
         ("Outlier & Anomaly Detection", "Nested IF(OR(ZSCORE > 3))", "PY('detect_outliers(data, method=\"isolation_forest\")')", "Scikit-Learn / SciPy"),
         ("Statistical Regression (OLS)", "LINEST() array formula", "PY('st.linregress(x, y).slope')", "SciPy Stats / Statsmodels"),
         ("Seasonal Time Series", "Manual moving average", "PY('forecast_time_series(data, periods=6)')", "Statsmodels / Prophet"),
@@ -1537,7 +1283,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
         start_row = 4
         for r_idx, row_vals in enumerate(data):
             row_num = start_row + r_idx
-            is_header = (r_idx == 0)
+            is_header = r_idx == 0
             fill = th_fill if is_header else (even_fill if r_idx % 2 == 1 else odd_fill)
             font = th_font if is_header else body_font
 
@@ -1588,10 +1334,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
         auto_fit_columns(ws)
 
     for spec in standard_sheet_specs():
-        blocks = [
-            (title, desc, py_formula(code, *args, ods=False))
-            for title, desc, code, args in spec["metrics"]
-        ]
+        blocks = [(title, desc, py_formula(code, *args, ods=False)) for title, desc, code, args in spec["metrics"]]
         build_standard_sheet(spec["name"], spec["sub"], spec["sec"], spec["data"], blocks)
 
     # Viz Gallery
@@ -1622,10 +1365,26 @@ def build_xlsx_showcase(out_path: Path) -> None:
     ws7.row_dimensions[4].height = 22
 
     viz_cards_xlsx = [
-        ("1. Sales Revenue Trend Chart", "Matplotlib Line Plot — Generates and anchors line chart of order revenues", f'={CALC_PYTHON_ADDIN_FN}("plt.figure(figsize=(6,3)); plt.plot([r[7] for r in data[1:]], color=\'#0284C7\', lw=2); plt.title(\'Sales Revenue Trend\'); plt.xlabel(\'Order #\'); plt.ylabel(\'Revenue ($)\'); plt.grid(True, alpha=0.3); plt.tight_layout()", {SALES_RANGE_XLSX_CROSS})'),
-        ("2. Marketing Channel ROAS Bar Chart", "Matplotlib Bar Chart — Visualizes return multiplier across ad channels", f'={CALC_PYTHON_ADDIN_FN}("plt.figure(figsize=(6,3)); plt.bar([\'Search\', \'Social\', \'Email\'], [37100/5200, 13770/2600, 18480/900], color=[\'#0284C7\',\'#10B981\',\'#6366F1\']); plt.title(\'Top Channel ROAS Multiplier\'); plt.ylabel(\'ROAS (x)\'); plt.tight_layout()")'),
-        ("3. Asset Risk vs. Return Profile", "Matplotlib Scatter Plot — Risk/volatility vs expected return map", f'={CALC_PYTHON_ADDIN_FN}("plt.figure(figsize=(6,3)); plt.scatter([0.06, 0.08, 0.01, 0.04], [0.04, 0.06, 0.015, 0.035], color=\'#F59E0B\', s=80); plt.title(\'Risk vs Return Profile\'); plt.xlabel(\'Expected Return\'); plt.ylabel(\'Volatility\'); plt.grid(True, alpha=0.3); plt.tight_layout()")'),
-        ("4. Historical Sales Distribution", "Matplotlib Histogram — Distribution of monthly sales volume", f'={CALC_PYTHON_ADDIN_FN}("plt.figure(figsize=(6,3)); plt.hist([r[4] for r in data[1:]], bins=8, color=\'#10B981\', edgecolor=\'white\'); plt.title(\'Sales Volume Distribution\'); plt.xlabel(\'Volume ($k)\'); plt.tight_layout()", {FORECAST_RANGE_XLSX_CROSS})'),
+        (
+            "1. Sales Revenue Trend Chart",
+            "Matplotlib Line Plot — Generates and anchors line chart of order revenues",
+            f"={CALC_PYTHON_ADDIN_FN}(\"plt.figure(figsize=(6,3)); plt.plot([r[7] for r in data[1:]], color='#0284C7', lw=2); plt.title('Sales Revenue Trend'); plt.xlabel('Order #'); plt.ylabel('Revenue ($)'); plt.grid(True, alpha=0.3); plt.tight_layout()\", {SALES_RANGE_XLSX_CROSS})",
+        ),
+        (
+            "2. Marketing Channel ROAS Bar Chart",
+            "Matplotlib Bar Chart — Visualizes return multiplier across ad channels",
+            f"={CALC_PYTHON_ADDIN_FN}(\"plt.figure(figsize=(6,3)); plt.bar(['Search', 'Social', 'Email'], [37100/5200, 13770/2600, 18480/900], color=['#0284C7','#10B981','#6366F1']); plt.title('Top Channel ROAS Multiplier'); plt.ylabel('ROAS (x)'); plt.tight_layout()\")",
+        ),
+        (
+            "3. Asset Risk vs. Return Profile",
+            "Matplotlib Scatter Plot — Risk/volatility vs expected return map",
+            f"={CALC_PYTHON_ADDIN_FN}(\"plt.figure(figsize=(6,3)); plt.scatter([0.06, 0.08, 0.01, 0.04], [0.04, 0.06, 0.015, 0.035], color='#F59E0B', s=80); plt.title('Risk vs Return Profile'); plt.xlabel('Expected Return'); plt.ylabel('Volatility'); plt.grid(True, alpha=0.3); plt.tight_layout()\")",
+        ),
+        (
+            "4. Historical Sales Distribution",
+            "Matplotlib Histogram — Distribution of monthly sales volume",
+            f"={CALC_PYTHON_ADDIN_FN}(\"plt.figure(figsize=(6,3)); plt.hist([r[4] for r in data[1:]], bins=8, color='#10B981', edgecolor='white'); plt.title('Sales Volume Distribution'); plt.xlabel('Volume ($k)'); plt.tight_layout()\", {FORECAST_RANGE_XLSX_CROSS})",
+        ),
     ]
 
     current_row = 6
@@ -1682,10 +1441,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
 
     ws8.merge_cells("A2:H2")
     s8 = ws8["A2"]
-    set_text_cell(
-        s8,
-        "Read-only DuckDB SQL over {sheet} / {named_range} identities, plus a live =PY() join to sibling zip_income.csv",
-    )
+    set_text_cell(s8, "Read-only DuckDB SQL over {sheet} / {named_range} identities, plus a live =PY() join to sibling zip_income.csv")
     s8.fill = hero_fill
     s8.font = sub_font
     s8.alignment = Alignment(vertical="center", indent=1)
@@ -1776,11 +1532,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
     # gutter vanished. A footer after the gutter makes those rows real.
     ws8.merge_cells(f"A{current}:H{current}")
     foot = ws8[f"A{current}"]
-    set_text_cell(
-        foot,
-        "Edit the SQL cells — live RESULTS recalc through Calc's DAG. "
-        "Sibling CSV is scoped_dir, not a formula argument.",
-    )
+    set_text_cell(foot, "Edit the SQL cells — live RESULTS recalc through Calc's DAG. Sibling CSV is scoped_dir, not a formula argument.")
     foot.fill = metric_fill
     foot.font = metric_font
     foot.alignment = Alignment(vertical="center", wrap_text=True, indent=1)
@@ -1790,18 +1542,8 @@ def build_xlsx_showcase(out_path: Path) -> None:
 
     from openpyxl.workbook.defined_name import DefinedName
 
-    wb.defined_names.add(
-        DefinedName(
-            name=SALES_NAMED_RANGE,
-            attr_text=_xlsx_named_range_address("Sales_Analytics", SALES_RANGE_XLSX),
-        )
-    )
-    wb.defined_names.add(
-        DefinedName(
-            name=MARKETING_NAMED_RANGE,
-            attr_text=_xlsx_named_range_address("Statistics_ML", MARKETING_RANGE_XLSX),
-        )
-    )
+    wb.defined_names.add(DefinedName(name=SALES_NAMED_RANGE, attr_text=_xlsx_named_range_address("Sales_Analytics", SALES_RANGE_XLSX)))
+    wb.defined_names.add(DefinedName(name=MARKETING_NAMED_RANGE, attr_text=_xlsx_named_range_address("Statistics_ML", MARKETING_RANGE_XLSX)))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(str(out_path))

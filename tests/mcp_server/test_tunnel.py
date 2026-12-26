@@ -31,17 +31,7 @@ from plugin.mcp_server.tunnel import (
 from plugin.mcp_server.tunnel_state import TunnelStatus
 
 
-def _make_fake_async_process(
-    *,
-    procs: list | None = None,
-    cmds: list | None = None,
-    envs: list | None = None,
-    flags: list | None = None,
-    exits: list | None = None,
-    exit_cb: dict | None = None,
-    stdout_cb_ref: dict | None = None,
-    on_start=None,
-):
+def _make_fake_async_process(*, procs: list | None = None, cmds: list | None = None, envs: list | None = None, flags: list | None = None, exits: list | None = None, exit_cb: dict | None = None, stdout_cb_ref: dict | None = None, on_start=None):
     def _fake(cmd, stdout_cb=None, stderr_cb=None, on_exit_cb=None, **kwargs):
         proc = MagicMock()
         proc.is_running = True
@@ -115,7 +105,6 @@ def test_parse_cloudflare_url():
     assert parse_cloudflare_url("INF | https://api.cloudflare.com") is None
 
 
-
 def test_parse_bore_url_adds_http_scheme():
     assert parse_bore_url("listening at bore.pub:45123") == "http://bore.pub:45123"
     assert parse_bore_url("waiting…") is None
@@ -132,23 +121,12 @@ def test_parse_ngrok_url_from_json():
 def test_parse_tailscale_url():
     # Real `tailscale funnel` stdout (serve_v2.go messageForPort). The URL is
     # alone on a line; AsyncProcess delivers one line at a time.
-    output = "\n".join(
-        [
-            "Available on the internet:",
-            "",
-            "https://node.tailnet-name.ts.net/",
-            "|-- proxy http://127.0.0.1:18765",
-        ]
-    )
+    output = "\n".join(["Available on the internet:", "", "https://node.tailnet-name.ts.net/", "|-- proxy http://127.0.0.1:18765"])
     urls = [parse_tailscale_url(line) for line in output.splitlines()]
     assert urls == [None, None, "https://node.tailnet-name.ts.net", None]
     # Docs sample omits the trailing slash; non-443 Funnel keeps the port.
-    assert parse_tailscale_url("https://amelie-workstation.pango-lin.ts.net") == (
-        "https://amelie-workstation.pango-lin.ts.net"
-    )
-    assert parse_tailscale_url("https://node.tailnet-name.ts.net:8443/") == (
-        "https://node.tailnet-name.ts.net:8443"
-    )
+    assert parse_tailscale_url("https://amelie-workstation.pango-lin.ts.net") == ("https://amelie-workstation.pango-lin.ts.net")
+    assert parse_tailscale_url("https://node.tailnet-name.ts.net:8443/") == ("https://node.tailnet-name.ts.net:8443")
     assert parse_tailscale_url("starting") is None
     assert parse_tailscale_url("Available on the internet:") is None
 
@@ -159,12 +137,7 @@ def test_tailscale_funnel_stdout_publishes_url(monkeypatch):
 
     mgr = TunnelManager()
     background: list = []
-    funnel_stdout = [
-        "Available on the internet:",
-        "",
-        "https://node.tailnet-name.ts.net/",
-        "|-- proxy http://127.0.0.1:18765",
-    ]
+    funnel_stdout = ["Available on the internet:", "", "https://node.tailnet-name.ts.net/", "|-- proxy http://127.0.0.1:18765"]
 
     def _on_start(cmd, stdout_cb, _stderr_cb):
         if stdout_cb and cmd[0] == "tailscale":
@@ -174,10 +147,7 @@ def test_tailscale_funnel_stdout_publishes_url(monkeypatch):
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
         patch("plugin.mcp_server.tunnel.subprocess.run", return_value=MagicMock(returncode=0)),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(on_start=_on_start),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(on_start=_on_start)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "tailscale") is True
@@ -244,13 +214,7 @@ def test_start_parses_url_and_restarts_on_provider_change(monkeypatch, caplog):
         elif stdout_cb and cmd[0] == "bore":
             stdout_cb("listening at bore.pub:9999")
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(cmds=started_cmds, on_start=_on_start),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(cmds=started_cmds, on_start=_on_start)):
         assert mgr.start(18765, "cloudflare") is True
         assert mgr.public_url == "https://xyz.trycloudflare.com"
         assert mgr.provider == "cloudflare"
@@ -283,12 +247,7 @@ def test_start_passes_provider_config_per_provider(monkeypatch):
 
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(
-                cmds=started_cmds, envs=started_envs, flags=started_flags
-            ),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs, flags=started_flags)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "ngrok", provider_token="tok-a") is True
@@ -300,13 +259,7 @@ def test_start_passes_provider_config_per_provider(monkeypatch):
 
         assert mgr.start(18765, "bore", provider_token="relay.example sec") is True
         assert started_envs[2].get("BORE_SECRET") == "sec"
-        assert started_cmds[2] == [
-            "bore",
-            "local",
-            "18765",
-            "--to",
-            "relay.example",
-        ]
+        assert started_cmds[2] == ["bore", "local", "18765", "--to", "relay.example"]
 
         # Tailscale ignores Provider config.
         assert mgr.start(18765, "tailscale", provider_token="ignored") is True
@@ -317,12 +270,8 @@ def test_start_passes_provider_config_per_provider(monkeypatch):
 
 
 def test_detect_tunnel_auth_error():
-    assert detect_tunnel_auth_error("ngrok", '{"err":"ERR_NGROK_105"}') == (
-        "ngrok authtoken required or invalid"
-    )
-    assert detect_tunnel_auth_error("cloudflare", "ERR invalid tunnel token") == (
-        "cloudflare tunnel token invalid or unauthorized"
-    )
+    assert detect_tunnel_auth_error("ngrok", '{"err":"ERR_NGROK_105"}') == ("ngrok authtoken required or invalid")
+    assert detect_tunnel_auth_error("cloudflare", "ERR invalid tunnel token") == ("cloudflare tunnel token invalid or unauthorized")
     assert detect_tunnel_auth_error("bore", "listening at bore.pub:1") is None
     assert detect_tunnel_auth_error("ngrok", "{bad json") is None
 
@@ -350,17 +299,9 @@ def test_start_returns_false_when_status_is_failed_with_custom_message(monkeypat
 
     def _fail_spawn(effect):
         with mgr._lock:
-            mgr._state = dataclasses.replace(
-                mgr._state,
-                status=TunnelStatus.FAILED,
-                last_error="unrecognized custom error message",
-                desired_running=False,
-            )
+            mgr._state = dataclasses.replace(mgr._state, status=TunnelStatus.FAILED, last_error="unrecognized custom error message", desired_running=False)
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch.object(mgr, "_spawn_process_unlocked", side_effect=_fail_spawn),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch.object(mgr, "_spawn_process_unlocked", side_effect=_fail_spawn):
         assert mgr.start(18765, "cloudflare") is False
         assert mgr.status == TunnelStatus.FAILED
         assert mgr.last_error == "unrecognized custom error message"
@@ -371,16 +312,7 @@ def test_auth_line_and_exit_without_url_set_last_error(monkeypatch):
     mgr = TunnelManager()
     exit_cb = {"fn": None}
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(
-                exit_cb=exit_cb,
-                on_start=lambda _c, out, _err: out and out('{"err":"ERR_NGROK_105: authentication failed"}'),
-            ),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(exit_cb=exit_cb, on_start=lambda _c, out, _err: out and out('{"err":"ERR_NGROK_105: authentication failed"}'))):
         assert mgr.start(18765, "ngrok") is False
         assert mgr.last_error == "ngrok authtoken required or invalid"
         assert mgr.public_url is None
@@ -396,16 +328,7 @@ def test_successful_url_clears_last_error_exit_without_prior_sets_code(monkeypat
     mgr = TunnelManager()
     exit_cb = {"fn": None}
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(
-                exit_cb=exit_cb,
-                on_start=lambda _c, _out, err: err and err("INF |  https://ok.trycloudflare.com"),
-            ),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(exit_cb=exit_cb, on_start=lambda _c, _out, err: err and err("INF |  https://ok.trycloudflare.com"))):
         assert mgr.start(18765, "cloudflare") is True
         assert mgr.public_url == "https://ok.trycloudflare.com"
         assert mgr.last_error is None
@@ -423,10 +346,7 @@ def test_successful_url_clears_last_error_exit_without_prior_sets_code(monkeypat
         proc.terminate = MagicMock()
         return proc
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_die),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_die):
         assert mgr.start(18765, "bore") is True
         exit_cb["fn"](2)
         assert "tunnel process exited (code 2)" in (mgr.last_error or "")
@@ -439,17 +359,7 @@ def test_tunnel_manager_reconnect_and_url_recovery(monkeypatch):
     exit_cb = {"fn": None}
     stdout_cb_ref = {"fn": None}
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(
-                exit_cb=exit_cb,
-                stdout_cb_ref=stdout_cb_ref,
-                on_start=lambda _c, out, _err: out and out("listening at bore.pub:1111"),
-            ),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(exit_cb=exit_cb, stdout_cb_ref=stdout_cb_ref, on_start=lambda _c, out, _err: out and out("listening at bore.pub:1111"))):
         # 1. Initial successful start
         assert mgr.start(18765, "bore") is True
         assert mgr.public_url == "http://bore.pub:1111"
@@ -489,10 +399,8 @@ def test_tunnel_manager_max_retries_failure(monkeypatch):
         proc.terminate = MagicMock()
         return proc
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_die_process),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_die_process):
+
         def _expire_retry() -> None:
             # The exit callback arms a real Timer. Fire its callback on this
             # thread so the identity guard sees the timer still being tracked.
@@ -546,13 +454,7 @@ def test_stale_retry_timer_does_not_spawn_second_process(monkeypatch):
     procs: list = []
     exits: list = []
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(procs=procs, exits=exits),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(procs=procs, exits=exits)):
         assert mgr.start(18765, "cloudflare") is True
         exits[0](1)
         assert mgr.is_reconnecting is True
@@ -595,13 +497,7 @@ def test_stale_exit_does_not_drop_replacement_process(monkeypatch):
     exits: list = []
     procs: list = []
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(procs=procs, exits=exits),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(procs=procs, exits=exits)):
         assert mgr.start(18765, "cloudflare") is True
         assert mgr.start(18765, "bore", provider_token="relay.example sec") is True
         assert len(procs) == 2
@@ -669,10 +565,7 @@ def test_leaving_tailscale_resets_funnel_for_old_provider(monkeypatch):
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
         patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds)),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(procs=procs, exits=exits),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(procs=procs, exits=exits)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "tailscale") is True
@@ -706,10 +599,7 @@ def test_leaving_tailscale_resets_funnel_for_old_port_on_port_change(monkeypatch
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
         patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds)),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(procs=procs),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(procs=procs)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "tailscale") is True
@@ -718,10 +608,7 @@ def test_leaving_tailscale_resets_funnel_for_old_port_on_port_change(monkeypatch
         # Switch to cloudflare on port 19000
         assert mgr.start(19000, "cloudflare") is True
         _join_recorded_background(background)
-        assert reset_cmds == [
-            ["tailscale", "funnel", "--https=443", "off"],
-            ["tailscale", "funnel", "--https=443", "off"],
-        ]
+        assert reset_cmds == [["tailscale", "funnel", "--https=443", "off"], ["tailscale", "funnel", "--https=443", "off"]]
         assert "19000" not in reset_cmds[0]
         assert "19000" not in reset_cmds[1]
         mgr.stop()
@@ -742,10 +629,7 @@ def test_reconnecting_tailscale_reset_without_live_process(monkeypatch):
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
         patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds)),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(exits=exits),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(exits=exits)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "tailscale") is True
@@ -804,9 +688,7 @@ def test_reconnecting_tailscale_reset_without_live_process(monkeypatch):
 
 
 def _tailscale_reset_cmds() -> list[list[str]]:
-    return [
-        ["tailscale", "funnel", "--https=443", "off"],
-    ]
+    return [["tailscale", "funnel", "--https=443", "off"]]
 
 
 def _capture_background(bucket: list):
@@ -910,10 +792,7 @@ def test_stopped_stop_resets_tailscale_when_crash_marker_exists(monkeypatch, tmp
     reset_cmds: list[list[str]] = []
     scheduled: list = []
 
-    with (
-        patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds)),
-        patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)),
-    ):
+    with patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds)), patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)):
         mgr.stop()
         assert len(scheduled) == 1
         assert mgr._providers["tailscale"].reset._resets_in_flight == 1
@@ -948,10 +827,7 @@ def test_failed_tailscale_reset_keeps_crash_marker_for_retry(monkeypatch, tmp_pa
         reset_cmds.append(list(cmd))
         return completed
 
-    with (
-        patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_run),
-        patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)),
-    ):
+    with patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_run), patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)):
         mgr.stop()
         assert len(scheduled) == 1
         scheduled[0]()
@@ -993,10 +869,7 @@ def test_tailscale_reset_oserror_keeps_crash_marker_for_retry(monkeypatch, tmp_p
             raise OSError("boom")
         return completed
 
-    with (
-        patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_run),
-        patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)),
-    ):
+    with patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_run), patch("plugin.framework.worker_pool.run_in_background", side_effect=_capture_background(scheduled)):
         mgr.stop()
         assert len(scheduled) == 1
         scheduled[0]()
@@ -1152,10 +1025,7 @@ def test_tailscale_pre_start_does_not_hold_tunnel_lock(monkeypatch):
 def test_test_tunnel_connectivity_binary_missing():
     from plugin.mcp_server.tunnel import test_tunnel_connectivity
 
-    with (
-        patch.dict("os.environ", {}, clear=True),
-        patch("subprocess.run", side_effect=FileNotFoundError("not found")),
-    ):
+    with patch.dict("os.environ", {}, clear=True), patch("subprocess.run", side_effect=FileNotFoundError("not found")):
         ok, msg, pub_url = test_tunnel_connectivity("cloudflare")
         assert ok is False
         assert "not found on PATH" in msg
@@ -1169,11 +1039,7 @@ def test_test_tunnel_connectivity_server_not_running():
     mock_res.stdout = "cloudflared version 2026.1.0\n"
     mock_res.stderr = ""
 
-    with (
-        patch.dict("os.environ", {}, clear=True),
-        patch("subprocess.run", return_value=mock_res),
-        patch("urllib.request.urlopen", side_effect=Exception("Connection refused")),
-    ):
+    with patch.dict("os.environ", {}, clear=True), patch("subprocess.run", return_value=mock_res), patch("urllib.request.urlopen", side_effect=Exception("Connection refused")):
         ok, msg, pub_url = test_tunnel_connectivity("cloudflare", port=18765)
         assert ok is True
         assert "is installed and verified" in msg
@@ -1198,12 +1064,7 @@ def test_test_tunnel_connectivity_live_probe_success():
     mock_tunnel.public_url = "https://test-live.trycloudflare.com"
     mock_tunnel.mcp_public_url.return_value = "https://test-live.trycloudflare.com/mcp"
 
-    with (
-        patch.dict("os.environ", {}, clear=True),
-        patch("subprocess.run", return_value=mock_res),
-        patch("urllib.request.urlopen", return_value=mock_probe),
-        patch("plugin.mcp_server.current_tunnel", return_value=mock_tunnel),
-    ):
+    with patch.dict("os.environ", {}, clear=True), patch("subprocess.run", return_value=mock_res), patch("urllib.request.urlopen", return_value=mock_probe), patch("plugin.mcp_server.current_tunnel", return_value=mock_tunnel):
         ok, msg, pub_url = test_tunnel_connectivity("cloudflare", port=18765)
         assert ok is True
         assert "tunnel is running" in msg or "tunnel is active" in msg
@@ -1235,10 +1096,7 @@ def test_start_does_not_hold_lock_during_binary_probe(monkeypatch):
         stopped.set()
 
     stopper: threading.Thread | None = None
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", side_effect=_slow),
-        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=AssertionError("should not spawn")),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", side_effect=_slow), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=AssertionError("should not spawn")):
         worker = threading.Thread(target=_run)
         worker.start()
         try:
@@ -1266,10 +1124,7 @@ def test_stop_cancels_a_start_that_was_only_armed(monkeypatch):
     token = object()
     mgr.note_pending_start(token)
     mgr.stop()
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=AssertionError("should not spawn")),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=AssertionError("should not spawn")):
         assert mgr.start(18765, "cloudflare", start_token=token) is False
     assert mgr.is_running is False
 
@@ -1283,13 +1138,7 @@ def test_sync_tunnel_from_main_thread_probes_off_thread(monkeypatch):
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
     mod.name = "mcp"
     services = MagicMock()
-    cfg_data = {
-        "mcp.mcp_enabled": True,
-        "mcp.tunnel_enabled": True,
-        "mcp.mcp_port": 18765,
-        "mcp.tunnel_provider": "cloudflare",
-        "mcp.tunnel_provider_token": "",
-    }
+    cfg_data = {"mcp.mcp_enabled": True, "mcp.tunnel_enabled": True, "mcp.mcp_port": 18765, "mcp.tunnel_provider": "cloudflare", "mcp.tunnel_provider_token": ""}
     monkeypatch.setattr(mcp_mod, "get_config", lambda k: cfg_data.get(k))
     monkeypatch.setattr(mcp_mod, "get_secret_config", lambda k: str(cfg_data.get(k) or ""))
     mod._services = services
@@ -1327,20 +1176,13 @@ def test_sync_tunnel_from_main_thread_probes_off_thread(monkeypatch):
     assert tunnel.status == TunnelStatus.FAILED
 
 
-
 def test_start_absent_token_in_env_and_args(monkeypatch):
     monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
     mgr = TunnelManager()
     started_envs = []
     started_cmds = []
 
-    with (
-        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs),
-        ),
-    ):
+    with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs)):
         assert mgr.start(18765, "cloudflare", provider_token="") is True
         assert "TUNNEL_TOKEN" not in started_envs[-1]
         assert "--token" not in started_cmds[-1]
@@ -1432,10 +1274,7 @@ def test_notify_url_failure_is_logged(caplog):
     mgr._state = dataclasses.replace(mgr._state, public_url="https://abc.example.com")
     with patch("plugin.mcp_server.mcp_ui.notify_tunnel_url_acquired", side_effect=RuntimeError("toast")):
         with caplog.at_level(logging.ERROR, logger="writeragent.mcp.tunnel"):
-            mgr._apply_effects_unlocked(
-                [NotifyUrlAcquiredEffect("cloudflare", "https://abc.example.com")],
-                TunnelStatus.STARTING,
-            )
+            mgr._apply_effects_unlocked([NotifyUrlAcquiredEffect("cloudflare", "https://abc.example.com")], TunnelStatus.STARTING)
     assert any(r.exc_info for r in caplog.records)
     assert mgr.public_url == "https://abc.example.com"
 
@@ -1485,11 +1324,7 @@ def test_stop_on_quit_schedules_background_reset(mode, monkeypatch, tmp_path):
     reset_cmds: list[list[str]] = []
     timeouts: list[float] = []
     background: list = []
-    funnel_stdout = [
-        "Available on the internet:",
-        "",
-        "https://node.tailnet-name.ts.net/",
-    ]
+    funnel_stdout = ["Available on the internet:", "", "https://node.tailnet-name.ts.net/"]
 
     def _on_start(cmd, stdout_cb, _stderr_cb):
         if mode == "connected" and stdout_cb and cmd[0] == "tailscale":
@@ -1498,18 +1333,8 @@ def test_stop_on_quit_schedules_background_reset(mode, monkeypatch, tmp_path):
 
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.mcp_server.tunnel.subprocess.run",
-            side_effect=_record_subprocess_run(reset_cmds, timeouts=timeouts),
-        ),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(
-                procs=procs,
-                exits=exits,
-                on_start=_on_start if mode == "connected" else None,
-            ),
-        ),
+        patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=_record_subprocess_run(reset_cmds, timeouts=timeouts)),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(procs=procs, exits=exits, on_start=_on_start if mode == "connected" else None)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         if mode == "connected":
@@ -1553,10 +1378,7 @@ def test_stop_on_quit_sleeping_reset_returns_fast(monkeypatch, tmp_path):
         return completed
 
     background: list = []
-    with (
-        patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=slow_run),
-        patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
-    ):
+    with patch("plugin.mcp_server.tunnel.subprocess.run", side_effect=slow_run), patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)):
         try:
             mgr.stop()
             assert started.wait(2.0)
@@ -1612,15 +1434,7 @@ def test_sync_tunnel_passes_resolved_keystore_token(monkeypatch, fake_keystore):
     import plugin.mcp_server as mcp_mod
     from plugin.framework.config import save
 
-    save(
-        {
-            "mcp.mcp_enabled": True,
-            "mcp.tunnel_enabled": True,
-            "mcp.mcp_port": "18765",
-            "mcp.tunnel_provider": "cloudflare",
-            "mcp.tunnel_provider_token": "tok-a",
-        }
-    )
+    save({"mcp.mcp_enabled": True, "mcp.tunnel_enabled": True, "mcp.mcp_port": "18765", "mcp.tunnel_provider": "cloudflare", "mcp.tunnel_provider_token": "tok-a"})
 
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
     mod.name = "mcp"
@@ -1660,12 +1474,7 @@ def test_sync_tunnel_from_main_thread_reads_keystore_off_thread(monkeypatch, fak
 
     fake_keystore.on_get = _on_get
 
-    cfg_data = {
-        "mcp.mcp_enabled": True,
-        "mcp.tunnel_enabled": True,
-        "mcp.mcp_port": "18765",
-        "mcp.tunnel_provider": "cloudflare",
-    }
+    cfg_data = {"mcp.mcp_enabled": True, "mcp.tunnel_enabled": True, "mcp.mcp_port": "18765", "mcp.tunnel_provider": "cloudflare"}
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
     mod.name = "mcp"
     mod._services = MagicMock()
@@ -1717,12 +1526,7 @@ def test_sync_tunnel_two_syncs_during_blocked_read_only_newest_starts(monkeypatc
 
     fake_keystore.on_get = _on_get
 
-    cfg_data = {
-        "mcp.mcp_enabled": True,
-        "mcp.tunnel_enabled": True,
-        "mcp.mcp_port": "18765",
-        "mcp.tunnel_provider": "cloudflare",
-    }
+    cfg_data = {"mcp.mcp_enabled": True, "mcp.tunnel_enabled": True, "mcp.mcp_port": "18765", "mcp.tunnel_provider": "cloudflare"}
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
     mod.name = "mcp"
     mod._services = MagicMock()
@@ -1769,15 +1573,7 @@ def _setup_sync_tunnel(monkeypatch, provider: str, token_value: str):
     import plugin.mcp_server as mcp_mod
     from plugin.framework.config import save
 
-    save(
-        {
-            "mcp.mcp_enabled": True,
-            "mcp.tunnel_enabled": True,
-            "mcp.mcp_port": "18765",
-            "mcp.tunnel_provider": provider,
-            "mcp.tunnel_provider_token": token_value,
-        }
-    )
+    save({"mcp.mcp_enabled": True, "mcp.tunnel_enabled": True, "mcp.mcp_port": "18765", "mcp.tunnel_provider": provider, "mcp.tunnel_provider_token": token_value})
     mod = mcp_mod.McpModule.__new__(mcp_mod.McpModule)
     mod.name = "mcp"
     mod._services = MagicMock()
@@ -1833,6 +1629,8 @@ def test_provider_uses_token():
     assert provider_uses_token(" Cloudflare ") is True
     assert provider_uses_token("Tailscale") is False
     assert provider_uses_token("unknown") is True
+
+
 def test_sync_tunnel_starts_after_keyring_unlocks(monkeypatch, fake_keystore):
     from plugin.framework import keystore
 
@@ -1951,10 +1749,7 @@ def test_health_probe_log_hides_public_host(caplog):
     from plugin.mcp_server.tunnel import _health_probe_ok
 
     caplog.set_level(logging.DEBUG)
-    with patch(
-        "urllib.request.urlopen",
-        side_effect=urllib.error.URLError("certificate is not valid for 'abc.trycloudflare.com'"),
-    ):
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("certificate is not valid for 'abc.trycloudflare.com'")):
         assert _health_probe_ok("https://abc.trycloudflare.com/health", timeout=1.0) is False
     assert "abc.trycloudflare.com" not in caplog.text
 
@@ -2009,20 +1804,12 @@ def test_test_tunnel_connectivity_snapshots_public_url_and_probes_tunnel_origin(
         def public_url(self) -> str | None:
             return self._urls.pop(0)
 
-    with (
-        patch.dict("os.environ", {}, clear=True),
-        patch("subprocess.run", return_value=mock_res),
-        patch("urllib.request.urlopen", side_effect=_urlopen),
-        patch("plugin.mcp_server.current_tunnel", return_value=_FlippingUrlTunnel()),
-    ):
+    with patch.dict("os.environ", {}, clear=True), patch("subprocess.run", return_value=mock_res), patch("urllib.request.urlopen", side_effect=_urlopen), patch("plugin.mcp_server.current_tunnel", return_value=_FlippingUrlTunnel()):
         ok, _msg, pub_url = test_tunnel_connectivity("cloudflare", port=18765)
 
     assert ok is True
     assert pub_url == "https://snap.trycloudflare.com/mcp"
-    assert probed_urls == [
-        "http://localhost:18765/health",
-        "https://snap.trycloudflare.com/health",
-    ]
+    assert probed_urls == ["http://localhost:18765/health", "https://snap.trycloudflare.com/health"]
 
 
 def test_tunnel_status_line_prefers_starting_over_stale_last_error() -> None:
@@ -2141,10 +1928,7 @@ def test_custom_registered_provider_starts(monkeypatch):
 
     with (
         patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-        patch(
-            "plugin.framework.worker_pool.AsyncProcess",
-            side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs, on_start=_on_start),
-        ),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs, on_start=_on_start)),
         patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
     ):
         assert mgr.start(18765, "custom-test-tunnel", provider_token="myhost:sekret") is True

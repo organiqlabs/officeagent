@@ -13,10 +13,7 @@ import pytest
 from plugin.framework.service import ServiceRegistry
 from plugin.framework.tool import ToolRegistry
 from plugin.tests.testing_utils import mark_calc
-from plugin.vision.vision_availability import (
-    filter_unavailable_delegate_domains,
-    filter_vision_specialized_tools,
-)
+from plugin.vision.vision_availability import filter_unavailable_delegate_domains, filter_vision_specialized_tools
 from plugin.vision.vision_tools import ExtractStructureFromImage
 
 
@@ -64,10 +61,7 @@ def test_extract_structure_in_vision_domain(_mock_avail, writer_doc, calc_doc):
     registry = _registry_with_vision_tool()
     uno_ctx = MagicMock()
     for doc in (writer_doc, calc_doc):
-        names = {
-            t.name
-            for t in registry.get_tools(doc=doc, active_domain="vision", exclude_tiers=(), ctx=uno_ctx)
-        }
+        names = {t.name for t in registry.get_tools(doc=doc, active_domain="vision", exclude_tiers=(), ctx=uno_ctx)}
         assert "image_extract_structure" in names
         assert "extract_text_from_image" not in names
 
@@ -76,10 +70,7 @@ def test_extract_structure_in_vision_domain(_mock_avail, writer_doc, calc_doc):
 def test_extract_structure_hidden_when_vision_unavailable(_mock_avail, writer_doc):
     registry = _registry_with_vision_tool()
     uno_ctx = MagicMock()
-    names = {
-        t.name
-        for t in registry.get_tools(doc=writer_doc, active_domain="vision", exclude_tiers=(), ctx=uno_ctx)
-    }
+    names = {t.name for t in registry.get_tools(doc=writer_doc, active_domain="vision", exclude_tiers=(), ctx=uno_ctx)}
     assert "image_extract_structure" not in names
 
 
@@ -94,18 +85,7 @@ def test_delegate_writer_gateway_includes_vision(_mock_avail):
 
 @patch("plugin.vision.vision_availability.vision_venv_configured", return_value=False)
 def test_delegate_schema_hides_vision_when_unavailable(_mock_avail):
-    schema = {
-        "type": "function",
-        "function": {
-            "name": "delegate_to_subagent",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "domain": {"type": "string", "enum": ["images", "vision", "bookmarks"]},
-                },
-            },
-        },
-    }
+    schema = {"type": "function", "function": {"name": "delegate_to_subagent", "parameters": {"type": "object", "properties": {"domain": {"type": "string", "enum": ["images", "vision", "bookmarks"]}}}}}
     filtered = filter_unavailable_delegate_domains([schema])
     enum = filtered[0]["function"]["parameters"]["properties"]["domain"]["enum"]
     assert "vision" not in enum
@@ -124,22 +104,8 @@ def test_filter_vision_specialized_tools_removes_tool():
 
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.vision.vision_tools.run_and_insert_vision_for_selection")
-def test_extract_structure_happy_path_inserts(
-    mock_run,
-    mock_main_thread,
-    tool_ctx,
-):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "extract_structure",
-        "full_text": "Hello scan",
-        "html": "<p>Hello scan</p>",
-        "metrics": {"line_count": 1},
-        "warnings": [],
-        "inserted": True,
-        "images_processed": 1,
-        "message": "OCR complete.",
-    }
+def test_extract_structure_happy_path_inserts(mock_run, mock_main_thread, tool_ctx):
+    mock_run.return_value = {"status": "ok", "helper": "extract_structure", "full_text": "Hello scan", "html": "<p>Hello scan</p>", "metrics": {"line_count": 1}, "warnings": [], "inserted": True, "images_processed": 1, "message": "OCR complete."}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = ExtractStructureFromImage()
@@ -158,22 +124,8 @@ def test_extract_structure_happy_path_inserts(
 
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.vision.vision_tools.run_and_insert_vision_for_selection")
-def test_extract_structure_return_only_skips_insert(
-    mock_run,
-    mock_main_thread,
-    tool_ctx,
-):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "extract_structure",
-        "full_text": "text only",
-        "html": "<p>text only</p>",
-        "metrics": {},
-        "warnings": [],
-        "inserted": False,
-        "images_processed": 1,
-        "message": "OCR complete (text returned only; not inserted).",
-    }
+def test_extract_structure_return_only_skips_insert(mock_run, mock_main_thread, tool_ctx):
+    mock_run.return_value = {"status": "ok", "helper": "extract_structure", "full_text": "text only", "html": "<p>text only</p>", "metrics": {}, "warnings": [], "inserted": False, "images_processed": 1, "message": "OCR complete (text returned only; not inserted)."}
     mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
     tool = ExtractStructureFromImage()
@@ -236,11 +188,7 @@ def test_delegate_vision_runs_ocr_directly(mock_execute, _avail, mock_run_agent)
     ctx.ctx = MagicMock()
     ctx.doc_type = "writer"
     gateway = DelegateToSubagent()
-    result = gateway.execute(
-        ctx,
-        domain="vision",
-        task="return the recognized text as plain Unicode",
-    )
+    result = gateway.execute(ctx, domain="vision", task="return the recognized text as plain Unicode")
 
     assert result["status"] == "ok"
     mock_execute.assert_called_once()
@@ -311,34 +259,13 @@ def test_extract_structure_reraises_document_disposed(tool_ctx):
 
 @patch("plugin.vision.vision_tools.run_and_insert_vision_for_selection")
 def test_extract_structure_preserves_zero_images_processed(mock_run, tool_ctx):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "extract_structure",
-        "full_text": "",
-        "images_processed": 0,
-        "inserted": False,
-        "message": "None found",
-    }
+    mock_run.return_value = {"status": "ok", "helper": "extract_structure", "full_text": "", "images_processed": 0, "inserted": False, "message": "None found"}
     result = ExtractStructureFromImage().execute(tool_ctx)
     assert result["status"] == "ok"
     assert result["images_processed"] == 0
 
 
-@pytest.mark.parametrize(
-    ("raw_val", "expected"),
-    [
-        (True, True),
-        (False, False),
-        ("true", True),
-        ("TRUE", True),
-        ("1", True),
-        ("yes", True),
-        ("false", False),
-        ("FALSE", False),
-        ("0", False),
-        ("no", False),
-    ],
-)
+@pytest.mark.parametrize(("raw_val", "expected"), [(True, True), (False, False), ("true", True), ("TRUE", True), ("1", True), ("yes", True), ("false", False), ("FALSE", False), ("0", False), ("no", False)])
 @patch("plugin.vision.vision_tools.run_and_insert_vision_for_selection")
 def test_extract_structure_coerces_insert_into_document(mock_run, tool_ctx, raw_val, expected):
     mock_run.return_value = {"status": "ok", "images_processed": 1}
@@ -349,18 +276,7 @@ def test_extract_structure_coerces_insert_into_document(mock_run, tool_ctx, raw_
 @pytest.mark.parametrize("mode", ["off", "record"])
 @patch("plugin.vision.vision_tools.run_and_insert_vision_for_selection")
 def test_extract_structure_recorded_insert_is_flagged_tracked(mock_run, tool_ctx, mode):
-    mock_run.return_value = {
-        "status": "ok",
-        "helper": "extract_structure",
-        "full_text": "Hello scan",
-        "html": "<p>Hello scan</p>",
-        "metrics": {"line_count": 1},
-        "warnings": [],
-        "inserted": True,
-        "images_processed": 1,
-        "message": "OCR complete.",
-        "recorded": True,
-    }
+    mock_run.return_value = {"status": "ok", "helper": "extract_structure", "full_text": "Hello scan", "html": "<p>Hello scan</p>", "metrics": {"line_count": 1}, "warnings": [], "inserted": True, "images_processed": 1, "message": "OCR complete.", "recorded": True}
     with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode):
         result = ExtractStructureFromImage().execute(tool_ctx, insert_into_document=True)
 

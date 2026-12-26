@@ -26,18 +26,24 @@ def test_session_id_isolation_on_url_change(ctx):
             class MockPropertySet:
                 def __init__(self, parent):
                     self.parent = parent
+
                 def getPropertyValue(self, name):
                     return self.parent._props.get(name)
+
                 def setPropertyValue(self, name, val):
                     self.parent._props[name] = val
+
                 def addProperty(self, name, attr, val):
                     self.parent._props[name] = val
+
                 def getPropertySetInfo(self):
                     class MockInfo:
                         def __init__(self, parent):
                             self.parent = parent
+
                         def hasPropertyByName(self, name):
                             return name in self.parent._props
+
                     return MockInfo(self.parent)
 
             class MockDocProps:
@@ -68,7 +74,7 @@ def test_session_id_isolation_on_url_change(ctx):
 
     # 2. Simulate copying/saving as new file (URL changes, but properties are preserved)
     copied_model = MockModel("file:///path/to/copy.odt")
-    copied_model._props = dict(model._props) # copy the UserDefinedProperties
+    copied_model._props = dict(model._props)  # copy the UserDefinedProperties
 
     # Run setup sessions on the copy
     element._setup_sessions(copied_model, "")
@@ -78,6 +84,7 @@ def test_session_id_isolation_on_url_change(ctx):
 
     assert new_session_id != orig_session_id, "Session ID should have been regenerated for the copied document URL"
     assert new_session_url == "file:///path/to/copy.odt", "Session URL should have been updated to the copied document URL"
+
 
 @native_test
 def test_setup_sessions_does_not_duplicate_history_on_save_as():

@@ -20,13 +20,7 @@ from typing import Any, cast
 from plugin.scripting._lazy_venv import install_lazy_exports
 from plugin.framework.doc_type import is_calc, is_draw, is_writer
 from plugin.scripting.helper_registry import names
-from plugin.scripting.payload_codec import (
-    find_image_payloads,
-    is_image_payload,
-    is_multi_data,
-    strip_image_payloads,
-    write_image_payload_to_temp,
-)
+from plugin.scripting.payload_codec import find_image_payloads, is_image_payload, is_multi_data, strip_image_payloads, write_image_payload_to_temp
 from plugin.framework.errors import ToolExecutionError
 from plugin.framework.i18n import _
 
@@ -40,6 +34,7 @@ install_lazy_exports(globals(), "viz", _VIZ_VENV_EXPORTS)
 
 
 # --- Egress ---
+
 
 def is_viz_result(value: Any) -> bool:
     """True when *value* matches the compact viz helper result contract."""
@@ -58,14 +53,7 @@ def _unlink_plot_temp(path: str) -> None:
         log.debug("failed to unlink plot temp %s", path, exc_info=True)
 
 
-def insert_image_payload_for_doc(
-    ctx: Any,
-    doc: Any,
-    payload: dict[str, Any],
-    *,
-    title: str = "Plot",
-    image_index: int = 0,
-) -> None:
+def insert_image_payload_for_doc(ctx: Any, doc: Any, payload: dict[str, Any], *, title: str = "Plot", image_index: int = 0) -> None:
     """Insert an image envelope into Calc, Writer, or Draw/Impress.
 
     ``image_index`` is the Calc plot slot. Writer and Draw ignore it.
@@ -92,9 +80,7 @@ def insert_image_payload_for_doc(
     try:
         if writer:
             # One reviewable change in Record/Wait, as python_runner's text results are.
-            run_writer_mutation_with_optional_review(
-                doc, ctx, lambda: insert_image_at_locator(ctx, doc, path, title=title, description=description)
-            )
+            run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_image_at_locator(ctx, doc, path, title=title, description=description))
         else:
             insert_image(ctx, doc, path, *_DRAW_PLOT_SIZE, title=title, description=description, add_to_gallery=False)
     finally:
@@ -110,11 +96,7 @@ def insert_viz_result_into_doc(ctx: Any, doc: Any, result: dict[str, Any]) -> in
         raise ToolExecutionError(message, code=code, details={"viz_result": strip_image_payloads(result)})
     images = find_image_payloads(result)
     if not images:
-        raise ToolExecutionError(
-            _("Viz helper returned no image payload."),
-            code="VIZ_ERROR",
-            details={"viz_result": strip_image_payloads(result)},
-        )
+        raise ToolExecutionError(_("Viz helper returned no image payload."), code="VIZ_ERROR", details={"viz_result": strip_image_payloads(result)})
     title = str(result.get("title") or result.get("helper") or "Plot")
     for i, img in enumerate(images):
         insert_image_payload_for_doc(ctx, doc, img, title=title, image_index=i)

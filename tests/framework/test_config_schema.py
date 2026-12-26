@@ -15,29 +15,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from plugin.framework.errors import ConfigValidationError
-from plugin.framework.config_schema import (
-    WriterAgentConfig,
-    as_bool,
-    get_config_schema,
-    is_default_value,
-    is_known_config_key,
-    parse_float_robust,
-    parse_int_robust,
-    set_endpoint_normalizer,
-    set_manifest_modules,
-    validate,
-)
+from plugin.framework.config_schema import WriterAgentConfig, as_bool, get_config_schema, is_default_value, is_known_config_key, parse_float_robust, parse_int_robust, set_endpoint_normalizer, set_manifest_modules, validate
 
 _SCHEMA_PATH = Path(__file__).resolve().parents[2] / "plugin" / "framework" / "config_schema.py"
-_FORBIDDEN_IMPORT_ROOTS = frozenset(
-    {
-        "plugin.framework.config",
-        "plugin.chatbot",
-        "plugin.calc",
-        "plugin.framework.uno_context",
-        "plugin.framework.event_bus",
-    }
-)
+_FORBIDDEN_IMPORT_ROOTS = frozenset({"plugin.framework.config", "plugin.chatbot", "plugin.calc", "plugin.framework.uno_context", "plugin.framework.event_bus"})
 
 
 def _imported_modules(tree: ast.AST) -> set[str]:
@@ -101,21 +82,7 @@ def test_parse_float_robust_huge_int_is_value_error() -> None:
 
 
 def test_coerce_and_clamp_use_manifest_schema(restore_manifest) -> None:
-    set_manifest_modules(
-        [
-            {
-                "name": "demo",
-                "config": {
-                    "count": {"type": "int", "default": 5, "min": 2, "max": 10},
-                    "mode": {
-                        "type": "string",
-                        "default": "fast",
-                        "options": [{"value": "fast", "label": "Fast Mode"}],
-                    },
-                },
-            }
-        ]
-    )
+    set_manifest_modules([{"name": "demo", "config": {"count": {"type": "int", "default": 5, "min": 2, "max": 10}, "mode": {"type": "string", "default": "fast", "options": [{"value": "fast", "label": "Fast Mode"}]}}}])
     assert validate({"demo.count": "3"})["demo.count"] == 3
     with pytest.raises(ConfigValidationError):
         validate({"demo.count": "not-a-number"})
@@ -132,13 +99,7 @@ def test_coerce_and_clamp_use_manifest_schema(restore_manifest) -> None:
 
 
 def test_validate_and_defaults() -> None:
-    res = validate(
-        {
-            "temperature": "0,7",
-            "chat_max_tokens": 16384.0,
-            "unknown_extra": "keep-until-prune",
-        }
-    )
+    res = validate({"temperature": "0,7", "chat_max_tokens": 16384.0, "unknown_extra": "keep-until-prune"})
     assert res["temperature"] == pytest.approx(0.7)
     assert res["chat_max_tokens"] == 16384
     assert res["unknown_extra"] == "keep-until-prune"
@@ -286,20 +247,7 @@ def test_config_validate_maps_translated_label_to_canonical_in_extra_config(rest
     """Saved UI label (wrong) in dotted key is normalized to schema value via _()."""
     from unittest.mock import patch
 
-    set_manifest_modules(
-        [
-            {
-                "name": "agent_backend",
-                "config": {
-                    "backend_id": {
-                        "type": "string",
-                        "default": "builtin",
-                        "options": [{"value": "hermes", "label": "Hermes"}],
-                    },
-                },
-            }
-        ]
-    )
+    set_manifest_modules([{"name": "agent_backend", "config": {"backend_id": {"type": "string", "default": "builtin", "options": [{"value": "hermes", "label": "Hermes"}]}}}])
 
     def _fake(msg: str) -> str:
         if msg == "Hermes":
@@ -312,11 +260,7 @@ def test_config_validate_maps_translated_label_to_canonical_in_extra_config(rest
 
 
 def test_po_strip_extra_config_on_validate() -> None:
-    data = {
-        "endpoint": "http://localhost:11434",
-        "agent_backend.path": _PO_JUNK,
-        "agent_backend.args": _PO_JUNK,
-    }
+    data = {"endpoint": "http://localhost:11434", "agent_backend.path": _PO_JUNK, "agent_backend.args": _PO_JUNK}
     validated = validate(data)
     assert validated.get("agent_backend.path") == ""
     assert validated.get("agent_backend.args") == ""
@@ -335,11 +279,7 @@ def test_po_strip_top_level_string_field() -> None:
 
 
 def test_export_dataclass_keys_from_attributes() -> None:
-    data = {
-        "endpoint": "http://example.com/v1",
-        "chat_max_tokens": 2048,
-        "agent_backend.path": "",
-    }
+    data = {"endpoint": "http://example.com/v1", "chat_max_tokens": 2048, "agent_backend.path": ""}
     out = validate(data)
     assert out["endpoint"] == "http://example.com"
     assert out["chat_max_tokens"] == 2048
@@ -355,30 +295,14 @@ def test_extra_key_fallback_when_missing_from_extra_config() -> None:
 def test_validate_replaces_universal_sample_with_old_proxy_calls() -> None:
     from plugin.framework.config_schema import _DEFAULT_PYTHON_SCRIPTS
 
-    old_sample = (
-        "import writeragent as wa\n"
-        "if doc_type == 'writer':\n"
-        "    wa.writer.apply_document_content(content=['<p>hi</p>'], target='end')\n"
-        "elif doc_type == 'calc':\n"
-        "    wa.calc.insert_cell_html(cell='A1', html='<p>hi</p>')\n"
-    )
+    old_sample = "import writeragent as wa\nif doc_type == 'writer':\n    wa.writer.apply_document_content(content=['<p>hi</p>'], target='end')\nelif doc_type == 'calc':\n    wa.calc.insert_cell_html(cell='A1', html='<p>hi</p>')\n"
     out = validate({"saved_python_scripts": {"Universal Sample": old_sample}})
     assert out["saved_python_scripts"]["Universal Sample"] == _DEFAULT_PYTHON_SCRIPTS["Universal Sample"]
 
 
 def test_password_widget_marks_secret_key(restore_manifest) -> None:
     config_schema = restore_manifest
-    config_schema.set_manifest_modules(
-        [
-            {
-                "name": "sample",
-                "config": {
-                    "secret_tok": {"type": "string", "default": "", "widget": "password"},
-                    "plain_txt": {"type": "string", "default": "", "widget": "text"},
-                },
-            }
-        ]
-    )
+    config_schema.set_manifest_modules([{"name": "sample", "config": {"secret_tok": {"type": "string", "default": "", "widget": "password"}, "plain_txt": {"type": "string", "default": "", "widget": "text"}}}])
     assert config_schema.is_secret_config_key("sample.secret_tok") is True
     assert config_schema.is_secret_config_key("sample.plain_txt") is False
 

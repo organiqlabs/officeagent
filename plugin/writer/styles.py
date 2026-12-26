@@ -35,37 +35,20 @@ from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.text_helpers import CLEARABLE_PARA_PROPERTIES, keep_style_alive
 from plugin.doc.visual_helpers import color_param
 from plugin.framework.i18n import _
-from plugin.framework.errors import (
-    is_disposal,
-    make_tool_error,
-    name_miss_details,
-    reraise_if_disposed,
-    similar_names,
-    suggest_call,
-)
+from plugin.framework.errors import is_disposal, make_tool_error, name_miss_details, reraise_if_disposed, similar_names, suggest_call
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE
 from plugin.framework.uno_context import create_property_value, get_toolkit
 from plugin.writer.recorded_edit import flag_style_unreviewed
 from .page import copy_page_style, get_page_style_properties
 from plugin.writer.specialized_base import ToolWriterStyleBase, enum_param
 from .style_copy import copy_direct_style_properties
-from .style_values import (
-    BORDER_PROPERTIES,
-    STRUCT_PROPERTIES,
-    convert_value,
-    normalize_property_updates,
-    schema_prop_value,
-    typed_property_value,
-)
+from .style_values import BORDER_PROPERTIES, STRUCT_PROPERTIES, convert_value, normalize_property_updates, schema_prop_value, typed_property_value
 
 
 log = logging.getLogger("writeragent.writer")
 
 
-_CLONE_TEXT_SERVICES = {
-    "ParagraphStyles": "com.sun.star.style.ParagraphStyle",
-    "CharacterStyles": "com.sun.star.style.CharacterStyle",
-}
+_CLONE_TEXT_SERVICES = {"ParagraphStyles": "com.sun.star.style.ParagraphStyle", "CharacterStyles": "com.sun.star.style.CharacterStyle"}
 TEXT_STYLE_FAMILIES = list(_CLONE_TEXT_SERVICES)
 
 # Families style_list will report and enumerate. PageStyles is listed because the page tools take
@@ -80,12 +63,8 @@ def _style_list_families_for_doc_type(doc_type: str | None) -> list[str]:
         return ["CellStyles"]
     return list(_WRITER_STYLE_LIST_FAMILIES)
 
-_CONDITIONAL_CONTEXTS = [
-    "TableHeader", "Table", "Frame", "Section", "Footnote", "Endnote",
-    "Header", "Footer",
-    *[f"OutlineLevel{i}" for i in range(1, 11)],
-    *[f"NumberingLevel{i}" for i in range(1, 11)],
-]
+
+_CONDITIONAL_CONTEXTS = ["TableHeader", "Table", "Frame", "Section", "Footnote", "Endnote", "Header", "Footer", *[f"OutlineLevel{i}" for i in range(1, 11)], *[f"NumberingLevel{i}" for i in range(1, 11)]]
 
 _KNOWN_CHARACTER_PROPERTIES = {
     "CharColor": color_param("Main text color (hex string like '#FF0000' or '#0055A4'). Hex, integer, or -1 / automatic / transparent for automatic or no fill."),
@@ -101,7 +80,7 @@ _KNOWN_CHARACTER_PROPERTIES = {
     "CharPosture": {"type": "integer", "description": "Font slant (com.sun.star.awt.FontSlant: 0=None, 1=Oblique, 2=Italic)."},
     "CharShadowed": {"type": "boolean", "description": "Whether text is shadowed."},
     "CharHidden": {"type": "boolean", "description": "Whether text is hidden."},
-    "CharWordMode": {"type": "boolean", "description": "Whether underline/strikeout applies only to words."}
+    "CharWordMode": {"type": "boolean", "description": "Whether underline/strikeout applies only to words."},
 }
 
 # Schema metadata only — names come from CLEARABLE_PARA_PROPERTIES (in plugin.doc.text_helpers) so the
@@ -115,11 +94,9 @@ _PARA_PROPERTY_SCHEMA = {
     "ParaAdjust": enum_param(["left", "center", "right", "justify"], "Paragraph alignment: left, center, right, or justify."),
     "ParaBackColor": color_param("Paragraph background color (hex string). Hex, integer, or -1 / automatic / transparent for automatic or no fill."),
     "ParaKeepTogether": {"type": "boolean", "description": "Keep lines of the paragraph together."},
-    "ParaSplit": {"type": "boolean", "description": "Whether the paragraph is allowed to split across pages."}
+    "ParaSplit": {"type": "boolean", "description": "Whether the paragraph is allowed to split across pages."},
 }
-_KNOWN_PARAGRAPH_PROPERTIES = {
-    name: _PARA_PROPERTY_SCHEMA[name] for name in CLEARABLE_PARA_PROPERTIES
-}
+_KNOWN_PARAGRAPH_PROPERTIES = {name: _PARA_PROPERTY_SCHEMA[name] for name in CLEARABLE_PARA_PROPERTIES}
 
 _BORDER_SCHEMA = {"type": "object", "description": "BorderLine2. Color is a hex string or -1. Line widths are 1/100 mm."}
 _STRUCT_SCHEMA = {
@@ -132,9 +109,7 @@ _UPDATE_SCHEMA_PROPERTIES = {**_KNOWN_CHARACTER_PROPERTIES, **_KNOWN_PARAGRAPH_P
 # style_create and style_update share these keys, so each nested description would be sent twice.
 # The names, types and enums stay (strict providers reject undeclared keys); the value forms are
 # stated once, in style_update's description.
-_UPDATE_SCHEMA_PROPERTIES_LLM = {
-    name: {k: v for k, v in spec.items() if k != "description"} for name, spec in _UPDATE_SCHEMA_PROPERTIES.items()
-}
+_UPDATE_SCHEMA_PROPERTIES_LLM = {name: {k: v for k, v in spec.items() if k != "description"} for name, spec in _UPDATE_SCHEMA_PROPERTIES.items()}
 
 
 def close_style_names(wanted: str, names: list[str]) -> list[str]:
@@ -161,15 +136,7 @@ def close_style_names(wanted: str, names: list[str]) -> list[str]:
     return similar_names(wanted, names)
 
 
-def missing_style_error(
-    tool: Any,
-    style_name: str,
-    family: str,
-    style_family: Any,
-    *,
-    label: str = "Style",
-    replay: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def missing_style_error(tool: Any, style_name: str, family: str, style_family: Any, *, label: str = "Style", replay: dict[str, Any] | None = None) -> dict[str, Any]:
     """Not-found error with a Did-you-mean hint and a short sample of names.
 
     *replay* is the caller's own arguments, or None when an old_content search needle
@@ -189,15 +156,8 @@ def missing_style_error(
     # Only an unambiguous single match is safe to replay (docs/writer/structured-edit-diagnostics-plan.md §3.4).
     suggested = suggest_call(str(tool.name), **{**replay, "style": close[0]}) if replay is not None and len(close) == 1 else None
 
-    msg = (
-        "parent_style '%s' is not a %s style." if label == "parent_style" else "Style '%s' not found in %s."
-    ) % (style_name, family)
-    return make_tool_error(
-        "%s%s%s" % (msg, hint, sample),
-        code="STYLE_NOT_FOUND",
-        suggested_call=suggested,
-        **miss_details,
-    )
+    msg = ("parent_style '%s' is not a %s style." if label == "parent_style" else "Style '%s' not found in %s.") % (style_name, family)
+    return make_tool_error("%s%s%s" % (msg, hint, sample), code="STYLE_NOT_FOUND", suggested_call=suggested, **miss_details)
 
 
 def _get_style_prop(style: Any, prop_name: str, default: Any = None) -> Any:
@@ -210,18 +170,7 @@ def _get_style_prop(style: Any, prop_name: str, default: Any = None) -> Any:
 
 
 # Properties to read per style family. Paragraph styles inherit character properties.
-_FAMILY_PROPS = {
-    "ParagraphStyles": (
-        ["FollowStyle"]
-        + list(_KNOWN_PARAGRAPH_PROPERTIES.keys())
-        + list(_KNOWN_CHARACTER_PROPERTIES.keys())
-        + list(STRUCT_PROPERTIES.keys())
-    ),
-    "CharacterStyles": (
-        list(_KNOWN_CHARACTER_PROPERTIES.keys())
-        + [k for k in STRUCT_PROPERTIES if k.startswith("Char")]
-    ),
-}
+_FAMILY_PROPS = {"ParagraphStyles": (["FollowStyle"] + list(_KNOWN_PARAGRAPH_PROPERTIES.keys()) + list(_KNOWN_CHARACTER_PROPERTIES.keys()) + list(STRUCT_PROPERTIES.keys())), "CharacterStyles": (list(_KNOWN_CHARACTER_PROPERTIES.keys()) + [k for k in STRUCT_PROPERTIES if k.startswith("Char")])}
 
 
 def _set_style_property(style: Any, prop_name: str, value: Any) -> None:
@@ -241,12 +190,7 @@ def _set_style_property(style: Any, prop_name: str, value: Any) -> None:
     style.setPropertyValue(prop_name, value)
 
 
-def _apply_style_updates(
-    style: Any,
-    updates: dict[str, Any],
-    *,
-    skip_unchanged_inherited: bool = False,
-) -> tuple[dict[str, Any], dict[str, str], list[str]]:
+def _apply_style_updates(style: Any, updates: dict[str, Any], *, skip_unchanged_inherited: bool = False) -> tuple[dict[str, Any], dict[str, str], list[str]]:
     """Apply style updates with color conversion and font slant checking.
 
     Returns (applied, failed, skipped_inherited). When *skip_unchanged_inherited* is True
@@ -325,23 +269,11 @@ def _no_character_style_token_error(family: str, style_name: str) -> dict[str, A
     # 'No Character Style' is the apply_style token that clears the character style by writing
     # the root style ('Standard'). Resolving or updating it as a style object would modify that root style.
     if family == "CharacterStyles" and style_name.strip() == NO_CHAR_STYLE_NAME:
-        return make_tool_error(
-            "No Character Style is the apply_style token that clears the character style. "
-            "It is not a style you can inspect, update, or clone. "
-            "The character style object is named 'Standard'.",
-            code="INVALID_PARAM",
-        )
+        return make_tool_error("No Character Style is the apply_style token that clears the character style. It is not a style you can inspect, update, or clone. The character style object is named 'Standard'.", code="INVALID_PARAM")
     return None
 
 
-
-def _clone_text_style(
-    doc: Any,
-    family: str,
-    source: Any,
-    new_name: str,
-    style_family: Any,
-) -> dict[str, Any]:
+def _clone_text_style(doc: Any, family: str, source: Any, new_name: str, style_family: Any) -> dict[str, Any]:
     """Paragraph or character sibling: same parent, direct overrides, paragraph FollowStyle."""
     service = _CLONE_TEXT_SERVICES[family]
     clone = doc.createInstance(service)
@@ -357,17 +289,10 @@ def _clone_text_style(
     copied, skipped = copy_direct_style_properties(source, clone)
     style_family.insertByName(new_name, clone)
     keep_style_alive(clone)
-    return {
-        "properties_copied": len(copied),
-        "skipped_properties": skipped,
-        "shapes_copied": 0,
-        "skipped_shapes": [],
-    }
+    return {"properties_copied": len(copied), "skipped_properties": skipped, "shapes_copied": 0, "skipped_shapes": []}
 
 
-def _validate_style_updates(
-    kwargs: dict[str, Any]
-) -> tuple[str, Any, Any, dict[str, Any]] | dict[str, Any]:
+def _validate_style_updates(kwargs: dict[str, Any]) -> tuple[str, Any, Any, dict[str, Any]] | dict[str, Any]:
     style_name = kwargs["style"].strip()
     if not style_name:
         return make_tool_error("style is required.", code="INVALID_PARAM")
@@ -425,20 +350,11 @@ def font_not_installed_warning(ctx: ToolContext, font_name: Any) -> str | None:
     installed = _installed_font_names(ctx)
     if installed is None or wanted.casefold() in installed:
         return None
-    return (
-        "Font '%s' is not installed here: LibreOffice keeps the "
-        "name but displays a substitute." % wanted
-    )
+    return "Font '%s' is not installed here: LibreOffice keeps the name but displays a substitute." % wanted
 
 
 def _style_family(tool: Any, doc: Any, family: str) -> Any:
-    return tool.get_item(
-        doc,
-        "getStyleFamilies",
-        family,
-        not_found_msg="Unknown style family: %s" % family,
-        list_tool="style_list",
-    )
+    return tool.get_item(doc, "getStyleFamilies", family, not_found_msg="Unknown style family: %s" % family, list_tool="style_list")
 
 
 class StyleList(ToolWriterStyleBase):
@@ -446,21 +362,8 @@ class StyleList(ToolWriterStyleBase):
 
     name: str | None = "style_list"
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE, CALC_DOCUMENT_SERVICE]
-    description: str = (
-        "List available styles in the document. Omit family to list style family names; "
-        "set family to list styles in that family (Writer: paragraph, character, and page styles; "
-        "Calc: cell styles only)."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "family": enum_param(
-                _STYLE_FAMILIES,
-                "Omit to list family names. On Writer: ParagraphStyles, CharacterStyles, or PageStyles. On Calc: CellStyles.",
-            )
-        },
-        "required": [],
-    }
+    description: str = "List available styles in the document. Omit family to list style family names; set family to list styles in that family (Writer: paragraph, character, and page styles; Calc: cell styles only)."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"family": enum_param(_STYLE_FAMILIES, "Omit to list family names. On Writer: ParagraphStyles, CharacterStyles, or PageStyles. On Calc: CellStyles.")}, "required": []}
 
     def get_parameters(self, doc_type: str | None = None) -> dict[str, Any] | None:
         params = copy.deepcopy(cast("dict[str, Any]", self.parameters))
@@ -483,11 +386,7 @@ class StyleList(ToolWriterStyleBase):
 
         if ctx.doc_type == "calc" and family != "CellStyles":
             available = ["CellStyles"] if families.hasByName("CellStyles") else []
-            return self._tool_error(
-                "Unknown style family: %s" % family,
-                code="UNO_OBJECT_ERROR",
-                **name_miss_details(family, available, "style_list"),
-            )
+            return self._tool_error("Unknown style family: %s" % family, code="UNO_OBJECT_ERROR", **name_miss_details(family, available, "style_list"))
 
         style_family = _style_family(self, doc, family)
         if isinstance(style_family, dict):
@@ -560,12 +459,12 @@ class StyleGetInfo(ToolWriterStyleBase):
     """Get detailed properties of a named style."""
 
     name: str | None = "style_get_info"
-    description: str = (
-        "Get detailed properties of a named style (font, size, paragraph margins). "
-        "For family=PageStyles, return the same page-style margins/header/footer "
-        "payload as page_get_style_properties so the caller does not need a second tool hop."
-    )
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {"style": {"type": "string", "description": "Name of the style to inspect."}, "family": {"type": "string", "default": "ParagraphStyles", "description": "Style family. PageStyles returns the same page-style payload as page_get_style_properties."}}, "required": ["style"]}
+    description: str = "Get detailed properties of a named style (font, size, paragraph margins). For family=PageStyles, return the same page-style margins/header/footer payload as page_get_style_properties so the caller does not need a second tool hop."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"style": {"type": "string", "description": "Name of the style to inspect."}, "family": {"type": "string", "default": "ParagraphStyles", "description": "Style family. PageStyles returns the same page-style payload as page_get_style_properties."}},
+        "required": ["style"],
+    }
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         style_name = kwargs["style"]
@@ -602,7 +501,6 @@ class StyleGetInfo(ToolWriterStyleBase):
         return {"status": "ok", **info}
 
 
-
 class StyleUpdate(ToolWriterStyleBase):
     """Update properties of an existing paragraph or character style."""
 
@@ -634,11 +532,7 @@ class StyleUpdate(ToolWriterStyleBase):
             "style": {"type": "string", "description": "Name of the style to modify (e.g., 'Heading 1', 'Source Text')."},
             "family": enum_param(TEXT_STYLE_FAMILIES, "Style family.", default="ParagraphStyles"),
             "parent_style": {"type": "string", "description": "Name of the style to inherit from."},
-            "property_updates": {
-                "type": "object",
-                "description": "Dictionary of UNO property names to values (keys are listed in the schema).",
-                "properties": _UPDATE_SCHEMA_PROPERTIES_LLM,
-            },
+            "property_updates": {"type": "object", "description": "Dictionary of UNO property names to values (keys are listed in the schema).", "properties": _UPDATE_SCHEMA_PROPERTIES_LLM},
         },
         "required": ["style"],
     }
@@ -667,8 +561,7 @@ class StyleUpdate(ToolWriterStyleBase):
             if not parent_style:
                 return self._tool_error("parent_style is empty.", code="INVALID_PARAM")
             if not style_family.hasByName(parent_style):
-                return missing_style_error(
-                    self, parent_style, family, style_family, label="parent_style")
+                return missing_style_error(self, parent_style, family, style_family, label="parent_style")
 
         style = style_family.getByName(style_name)
 
@@ -699,9 +592,7 @@ class StyleUpdate(ToolWriterStyleBase):
                 log.warning("Failed to set ParentStyle on %s: %s", style_name, e, exc_info=True)
                 failed["ParentStyle"] = str(e)
 
-        applied_props, failed_props, skipped_inherited = _apply_style_updates(
-            style, updates, skip_unchanged_inherited=True
-        )
+        applied_props, failed_props, skipped_inherited = _apply_style_updates(style, updates, skip_unchanged_inherited=True)
         applied.update(applied_props)
         failed.update(failed_props)
 
@@ -736,33 +627,18 @@ class StyleCreate(ToolWriterStyleBase):
     """Create a new paragraph or character style."""
 
     name: str | None = "style_create"
-    description: str = (
-        "Create a new paragraph or character style with optional inheritance "
-        "and property settings. For paragraph styles, you can also define "
-        "conditional rules mapping contexts (like Table or Header) to other styles."
-    )
+    description: str = "Create a new paragraph or character style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "style": {"type": "string", "description": "Name of the new style."},
             "family": enum_param(TEXT_STYLE_FAMILIES, "Style family.", default="ParagraphStyles"),
             "parent_style": {"type": "string", "description": "Name of the style to inherit from (programmatic name, e.g. 'Standard', 'Text body')."},
-            "property_updates": {
-                "type": "object",
-                "description": "Initial properties to set on the style (same keys and value forms as style_update's property_updates; see style_update's description).",
-                "properties": _UPDATE_SCHEMA_PROPERTIES_LLM,
-            },
+            "property_updates": {"type": "object", "description": "Initial properties to set on the style (same keys and value forms as style_update's property_updates; see style_update's description).", "properties": _UPDATE_SCHEMA_PROPERTIES_LLM},
             "conditional_rules": {
                 "type": "array",
                 "description": "Optional conditional rules (ParagraphStyles only; rewriting such a paragraph with apply_content sets the condition's result style directly).",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "context": enum_param(_CONDITIONAL_CONTEXTS, "Context where the rule applies."),
-                        "target_style": {"type": "string", "description": "Name of the style to apply in this context."},
-                    },
-                    "required": ["context", "target_style"],
-                },
+                "items": {"type": "object", "properties": {"context": enum_param(_CONDITIONAL_CONTEXTS, "Context where the rule applies."), "target_style": {"type": "string", "description": "Name of the style to apply in this context."}}, "required": ["context", "target_style"]},
             },
         },
         "required": ["style"],
@@ -797,8 +673,7 @@ class StyleCreate(ToolWriterStyleBase):
         if not actual_parent and conditional_rules:
             actual_parent = "Standard"
         if actual_parent and not style_family.hasByName(actual_parent):
-            return missing_style_error(
-                self, actual_parent, family, style_family, label="parent_style")
+            return missing_style_error(self, actual_parent, family, style_family, label="parent_style")
 
         new_style = doc.createInstance(service)
 
@@ -813,10 +688,7 @@ class StyleCreate(ToolWriterStyleBase):
 
         applied, failed, _skipped = _apply_style_updates(new_style, updates)
         if failed:
-            return self._tool_error(
-                "Style was not created. Failed properties: %s" % (failed,),
-                top_level={"failed_properties": failed},
-            )
+            return self._tool_error("Style was not created. Failed properties: %s" % (failed,), top_level={"failed_properties": failed})
 
         style_family.insertByName(style_name, new_style)
 
@@ -905,17 +777,9 @@ class StyleClone(ToolWriterStyleBase):
             if family == "PageStyles":
                 stats = copy_page_style(doc, style_name, new_name)
             else:
-                stats = _clone_text_style(
-                    doc, family, style_family.getByName(style_name), new_name, style_family,
-                )
+                stats = _clone_text_style(doc, family, style_family.getByName(style_name), new_name, style_family)
 
-        result = {
-            "status": "ok",
-            "family": family,
-            "source_style": style_name,
-            "new_style": new_name,
-            **stats,
-        }
+        result = {"status": "ok", "family": family, "source_style": style_name, "new_style": new_name, **stats}
         flag_style_unreviewed(result, doc)
         return result
 
@@ -924,11 +788,7 @@ class StyleImport(ToolWriterStyleBase):
     """Import styles from an external document or template."""
 
     name: str | None = "style_import"
-    description: str = (
-        "Import styles from an external document or template (.odt, .ott). "
-        "Specify which style types to load (paragraph, page, etc.) and "
-        "whether to overwrite existing styles with the same name."
-    )
+    description: str = "Import styles from an external document or template (.odt, .ott). Specify which style types to load (paragraph, page, etc.) and whether to overwrite existing styles with the same name."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -972,13 +832,7 @@ class StyleImport(ToolWriterStyleBase):
 
         url = uno.systemPathToFileUrl(file_path)
 
-        opts = (
-            create_property_value("OverwriteStyles", overwrite),
-            create_property_value("LoadTextStyles", load_text),
-            create_property_value("LoadPageStyles", load_page),
-            create_property_value("LoadFrameStyles", load_frame),
-            create_property_value("LoadNumberingStyles", load_num),
-        )
+        opts = (create_property_value("OverwriteStyles", overwrite), create_property_value("LoadTextStyles", load_text), create_property_value("LoadPageStyles", load_page), create_property_value("LoadFrameStyles", load_frame), create_property_value("LoadNumberingStyles", load_num))
 
         # XStyleLoader is implemented by the style families, not the document
         # (sw/source/core/unocore/unostyle.cxx:SwXStyleFamilies::loadStylesFromURL).

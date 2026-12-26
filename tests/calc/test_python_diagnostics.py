@@ -6,11 +6,7 @@
 
 from __future__ import annotations
 
-from plugin.calc.python.diagnostics import (
-    PythonDiagnosticsStore,
-    diagnostics_detail_text,
-    get_diagnostics_store,
-)
+from plugin.calc.python.diagnostics import PythonDiagnosticsStore, diagnostics_detail_text, get_diagnostics_store
 
 
 def test_record_and_filter_errors_and_output():
@@ -53,14 +49,7 @@ def test_latest_for_code_and_detail():
 
 def test_record_clips_stdout_message_and_traceback():
     store = PythonDiagnosticsStore()
-    entry = store.record(
-        workbook_key="wb",
-        code="print(1)",
-        status="error",
-        message="m" * 2001,
-        stdout="o" * 8001,
-        traceback="t" * 8001,
-    )
+    entry = store.record(workbook_key="wb", code="print(1)", status="error", message="m" * 2001, stdout="o" * 8001, traceback="t" * 8001)
     assert entry.message.startswith("m" * 2000)
     assert "truncated, 1 more characters" in entry.message
     assert entry.stdout.startswith("o" * 8000)
@@ -68,14 +57,7 @@ def test_record_clips_stdout_message_and_traceback():
     assert entry.traceback.startswith("t" * 8000)
     assert "truncated, 1 more characters" in entry.traceback
 
-    short_entry = store.record(
-        workbook_key="wb",
-        code="print(1)",
-        status="ok",
-        message="short",
-        stdout="hello",
-        traceback="",
-    )
+    short_entry = store.record(workbook_key="wb", code="print(1)", status="ok", message="short", stdout="hello", traceback="")
     assert "truncated" not in short_entry.message
     assert "truncated" not in short_entry.stdout
     assert "truncated" not in short_entry.traceback
@@ -106,13 +88,7 @@ def test_latest_for_code_requires_exact_code():
 
 
 def test_module_singleton_record_python_eval():
-    entry = get_diagnostics_store().record(
-        workbook_key="singleton-test",
-        code="x",
-        status="error",
-        message="nope",
-        stdout="",
-    )
+    entry = get_diagnostics_store().record(workbook_key="singleton-test", code="x", status="error", message="nope", stdout="")
     assert entry.status == "error"
     assert "ERROR" in entry.summary_line()
 
@@ -124,10 +100,7 @@ def test_diagnostics_workbook_key_uses_caller_doc_only():
     doc = MagicMock()
     doc.getURL.return_value = "file:///other.ods"
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window:
         assert diagnostics_workbook_key(doc) == "calc:file:///other.ods"
         # No caller doc: no front-window guess.
         assert diagnostics_workbook_key(doc=None) == "unknown"

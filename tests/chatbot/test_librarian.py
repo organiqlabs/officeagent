@@ -2,11 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.librarian import (
-    get_libreoffice_user_display_name,
-    get_os_login_name,
-    get_suggested_user_name,
-)
+from plugin.chatbot.librarian import get_libreoffice_user_display_name, get_os_login_name, get_suggested_user_name
 
 
 def test_get_libreoffice_user_display_name_givenname():
@@ -57,14 +53,12 @@ def test_get_os_login_name_error_returns_none():
 
 
 def test_get_suggested_user_name_prefers_lo():
-    with patch("plugin.chatbot.librarian.get_libreoffice_user_display_name", return_value="Alice"), \
-         patch("plugin.chatbot.librarian.get_os_login_name", return_value="bob"):
+    with patch("plugin.chatbot.librarian.get_libreoffice_user_display_name", return_value="Alice"), patch("plugin.chatbot.librarian.get_os_login_name", return_value="bob"):
         assert get_suggested_user_name(MagicMock()) == "Alice"
 
 
 def test_get_suggested_user_name_falls_back_to_os():
-    with patch("plugin.chatbot.librarian.get_libreoffice_user_display_name", return_value=None), \
-         patch("plugin.chatbot.librarian.get_os_login_name", return_value="bob"):
+    with patch("plugin.chatbot.librarian.get_libreoffice_user_display_name", return_value=None), patch("plugin.chatbot.librarian.get_os_login_name", return_value="bob"):
         assert get_suggested_user_name(MagicMock()) == "bob"
 
 
@@ -78,13 +72,7 @@ def test_get_os_login_name_returns_normalized_login():
         assert get_os_login_name() == "Keith"
 
 
-@pytest.mark.parametrize(
-    "value, value_2, expected",
-    [
-        pytest.param("Alice", "Smith", "Alice", id="test_get_libreoffice_user_display_name_prefers_givenname"),
-        pytest.param("", "Jones", "Jones", id="test_get_libreoffice_user_display_name_falls_back_to_sn"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, expected", [pytest.param("Alice", "Smith", "Alice", id="test_get_libreoffice_user_display_name_prefers_givenname"), pytest.param("", "Jones", "Jones", id="test_get_libreoffice_user_display_name_falls_back_to_sn")])
 def test_get_libreoffice_user_display_name_prefers_givenname(value, value_2, expected):
     access = MagicMock()
     access.getPropertyValue.side_effect = lambda key: {"givenname": value, "sn": value_2}[key]
@@ -100,13 +88,7 @@ def test_get_libreoffice_user_display_name_prefers_givenname(value, value_2, exp
         assert get_libreoffice_user_display_name(ctx) == expected
 
 
-@pytest.mark.parametrize(
-    "return_value, expected",
-    [
-        pytest.param("Alice", "Alice", id="test_get_suggested_user_name_prefers_libreoffice_over_os"),
-        pytest.param(None, "keithcu", id="test_get_suggested_user_name_falls_back_to_os_login"),
-    ],
-)
+@pytest.mark.parametrize("return_value, expected", [pytest.param("Alice", "Alice", id="test_get_suggested_user_name_prefers_libreoffice_over_os"), pytest.param(None, "keithcu", id="test_get_suggested_user_name_falls_back_to_os_login")])
 def test_get_suggested_user_name_prefers_libreoffice_over_os(return_value, expected):
     ctx = MagicMock()
     with patch("plugin.chatbot.librarian.get_libreoffice_user_display_name", return_value=return_value):
@@ -135,10 +117,7 @@ def test_run_librarian_agent_redacts_thinking_tool_arguments():
         _run_librarian_agent(ctx, query="hi")
 
     assert captured_handler is not None
-    step = SimpleNamespace(
-        name="fetch_url",
-        arguments={"api_key": "sk-librarian-secret", "url": "https://example.com/a?token=tok-librarian-1"},
-    )
+    step = SimpleNamespace(name="fetch_url", arguments={"api_key": "sk-librarian-secret", "url": "https://example.com/a?token=tok-librarian-1"})
     captured_handler(step)
 
     assert len(thinking_lines) == 1

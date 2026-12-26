@@ -13,9 +13,7 @@ from tests.harness.uno_profile_config import repo_venv_in_profile, venv_in_profi
 @with_native_doc("calc")
 def test_sequence_writes_array_block(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
-    res = _execute_calc_tool(
-        doc, ctx, "write_range", {"range": ["A1"], "values": "=SEQUENCE(3;2)"}
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": "=SEQUENCE(3;2)"})
     assert res.get("status") == "ok", f"SEQUENCE write failed: {res}"
     assert res.get("rows") == 3, f"expected 3 rows: {res}"
     assert res.get("cols") == 2, f"expected 2 cols: {res}"
@@ -39,9 +37,7 @@ def test_occupied_neighbor_refuses_and_leaves_origin(ctx, doc):
     origin = sheet.getCellByPosition(0, 0)
     origin.setString("before")
 
-    res = _execute_calc_tool(
-        doc, ctx, "write_range", {"range": ["A1"], "values": "=SEQUENCE(3;2)"}
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": "=SEQUENCE(3;2)"})
     assert res.get("status") == "error", f"occupied write should fail: {res}"
     msg = res.get("message") or res.get("error") or ""
     assert "B2" in msg, f"error should name blocking address: {res}"
@@ -60,12 +56,7 @@ def test_sum_of_filter_stays_scalar(ctx, doc):
     sheet.getCellByPosition(1, 1).setValue(0)
     sheet.getCellByPosition(1, 2).setValue(1)
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["C1"], "values": "=SUM(FILTER(A1:A3;B1:B3>0))"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1"], "values": "=SUM(FILTER(A1:A3;B1:B3>0))"})
     assert res.get("status") == "ok", f"SUM(FILTER) write failed: {res}"
     assert "array_range" not in res, f"should stay scalar: {res}"
 
@@ -86,12 +77,7 @@ def test_array_true_forces_set_array_formula(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
     sheet.getCellByPosition(2, 0).setValue(10)
     sheet.getCellByPosition(2, 1).setValue(20)
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1"], "values": "=C1:C2", "array": True},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": "=C1:C2", "array": True})
     assert res.get("status") == "ok", f"forced array write failed: {res}"
     stored = sheet.getCellRangeByPosition(0, 0, 0, 1).getArrayFormula()
     assert stored, f"expected array formula, got {stored!r}"
@@ -103,22 +89,12 @@ def test_array_true_forces_set_array_formula(ctx, doc):
 @with_native_doc("calc")
 def test_array_true_accepts_single_value(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1"], "values": "=XLOOKUP(1;{1|2};{7|8})", "array": True},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": "=XLOOKUP(1;{1|2};{7|8})", "array": True})
     assert res.get("status") == "ok", f"XLOOKUP single-value array write failed: {res}"
     assert res.get("array_range") == "A1:A1"
     assert sheet.getCellByPosition(0, 0).getValue() == 7
 
-    res_sum = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["C1:C3"], "values": "=SUM(1;2)", "array": True},
-    )
+    res_sum = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1:C3"], "values": "=SUM(1;2)", "array": True})
     assert res_sum.get("status") == "ok", f"SUM array write failed: {res_sum}"
     for row in range(3):
         assert sheet.getCellByPosition(2, row).getValue() == 3
@@ -131,12 +107,7 @@ def test_array_true_accepts_single_value(ctx, doc):
 @with_native_doc("calc")
 def test_single_row_array_repeats_down_the_range(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["E1:F3"], "values": "=SEQUENCE(1;2)", "array": True},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["E1:F3"], "values": "=SEQUENCE(1;2)", "array": True})
     assert res.get("status") == "ok", f"SEQUENCE(1;2) array write failed: {res}"
     for row in range(3):
         assert sheet.getCellByPosition(4, row).getValue() == 1
@@ -154,23 +125,13 @@ def test_array_true_py_list(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
     try:
         with repo_venv_in_profile():
-            res = _execute_calc_tool(
-                doc,
-                ctx,
-                "write_range",
-                {"range": ["A1"], "values": '=PY("result = [10, 20, 30]")', "array": True},
-            )
+            res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": '=PY("result = [10, 20, 30]")', "array": True})
             if libreoffice_version(ctx) >= (26, 8):
                 assert res.get("status") == "ok", f"PY array write failed: {res}"
                 assert res.get("rows") == 3, f"expected 3 rows: {res}"
                 assert [sheet.getCellByPosition(0, r).getValue() for r in range(3)] == [10, 20, 30]
 
-                res_row_ref = _execute_calc_tool(
-                    doc,
-                    ctx,
-                    "write_range",
-                    {"range": ["H20"], "values": '=PY("result = [1, 2]"; 1:3)', "array": True},
-                )
+                res_row_ref = _execute_calc_tool(doc, ctx, "write_range", {"range": ["H20"], "values": '=PY("result = [1, 2]"; 1:3)', "array": True})
                 assert res_row_ref.get("status") == "ok", res_row_ref
                 assert [sheet.getCellByPosition(7, r).getValue() for r in (19, 20)] == [1, 2]
             else:
@@ -191,12 +152,7 @@ def test_py_array_own_data_refused_uno(ctx, doc):
     for row, val in enumerate((1, 2, 3)):
         sheet.getCellByPosition(0, row).setValue(val)
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1"], "values": '=PY("result = data"; A1:A3)', "array": True},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": '=PY("result = data"; A1:A3)', "array": True})
     assert res.get("status") == "error", f"expected PY_CIRCULAR refusal: {res}"
     assert res.get("code") == "PY_CIRCULAR", res
     assert res.get("suggested_call", {}).get("arguments", {}).get("range") == [f"{sheet.getName()}.B1"], res
@@ -211,12 +167,7 @@ def test_py_setup_failure_refused_for_array_and_warned_for_scalar_uno(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
     try:
         with venv_in_profile("/nonexistent/venv"):
-            res_arr = _execute_calc_tool(
-                doc,
-                ctx,
-                "write_range",
-                {"range": ["A1:A3"], "values": '=PY("result = 1")', "array": True},
-            )
+            res_arr = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1:A3"], "values": '=PY("result = 1")', "array": True})
             assert res_arr.get("status") == "error", f"expected refusal: {res_arr}"
             if libreoffice_version(ctx) >= (26, 8):
                 msg = res_arr.get("message") or res_arr.get("error") or ""
@@ -225,12 +176,7 @@ def test_py_setup_failure_refused_for_array_and_warned_for_scalar_uno(ctx, doc):
                 assert res_arr.get("code") == "INVALID_PARAM", res_arr
             assert [sheet.getCellByPosition(0, r).getString() for r in range(3)] == ["", "", ""]
 
-            res_scalar = _execute_calc_tool(
-                doc,
-                ctx,
-                "write_range",
-                {"range": ["D1"], "values": '=PY("result = 1")'},
-            )
+            res_scalar = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D1"], "values": '=PY("result = 1")'})
             assert res_scalar.get("status") == "ok", res_scalar
             assert "shows an error message" in (res_scalar.get("message") or ""), res_scalar
     finally:
@@ -246,32 +192,17 @@ def test_array_error_hints_and_commit_code_uno(ctx, doc):
     for row, val in enumerate((1, 2, 3)):
         sheet.getCellByPosition(0, row).setValue(val)
 
-    res_filter = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["C1"], "values": "=FILTER(A1:A3;A1:A3>9)"},
-    )
+    res_filter = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1"], "values": "=FILTER(A1:A3;A1:A3>9)"})
     assert res_filter.get("status") == "error", res_filter
     msg_filter = res_filter.get("message") or res_filter.get("error") or ""
     assert "533" in msg_filter and "FILTER" in msg_filter, res_filter
 
-    res_div0 = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["D1"], "values": "=1/0", "array": True},
-    )
+    res_div0 = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D1"], "values": "=1/0", "array": True})
     assert res_div0.get("status") == "error", res_div0
     msg_div0 = res_div0.get("message") or res_div0.get("error") or ""
     assert "532" in msg_div0 and "FILTER" not in msg_div0, res_div0
 
-    res_circ = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1"], "values": "=SUM(A1:A3)", "array": True},
-    )
+    res_circ = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": "=SUM(A1:A3)", "array": True})
     assert res_circ.get("status") == "error", res_circ
     msg_circ = res_circ.get("message") or res_circ.get("error") or ""
     assert "522" in msg_circ and "code 0" not in msg_circ, res_circ
@@ -316,22 +247,12 @@ def test_nested_py_array_refused_uno(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
     sheet.getCellByPosition(0, 0).setValue(42)
 
-    res_if = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1"], "values": '=IFERROR(PY("result = 1"; A1:A3);7)', "array": True},
-    )
+    res_if = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1"], "values": '=IFERROR(PY("result = 1"; A1:A3);7)', "array": True})
     assert res_if.get("status") == "error", res_if
     assert res_if.get("code") == "INVALID_PARAM", res_if
     assert sheet.getCellByPosition(0, 0).getValue() == 42
 
-    res_tr = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["C1"], "values": '=TRANSPOSE(PY("result = 1"))', "array": True},
-    )
+    res_tr = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1"], "values": '=TRANSPOSE(PY("result = 1"))', "array": True})
     assert res_tr.get("status") == "error", res_tr
     assert res_tr.get("code") == "INVALID_PARAM", res_tr
     c1 = sheet.getCellByPosition(2, 0)
@@ -346,9 +267,7 @@ def test_array_write_starting_inside_another_array_refused_uno(ctx, doc):
     block = sheet.getCellRangeByName("G1:G3")
     block.setArrayFormula("=ROW(A1:A3)")
 
-    res = _execute_calc_tool(
-        doc, ctx, "write_range", {"range": ["D1:D3", "G3:G5"], "values": "=ROW(A1:A3)*2", "array": True}
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D1:D3", "G3:G5"], "values": "=ROW(A1:A3)*2", "array": True})
     assert res["status"] == "error", res
     assert res["code"] == "INVALID_PARAM", res
     assert "G1:G3" in res["message"], res

@@ -120,11 +120,7 @@ def flush_sheet_modify_pass_for_tests(ctx: Any, doc: Any, sheet: Any, *, sheet_n
     run_sheet_modify_pass(ctx, doc, sheet, sheet_name=name)
 
 
-def migrate_sheet_rename(
-    doc: Any,
-    old_sheet_name: str,
-    new_sheet_name: str,
-) -> None:
+def migrate_sheet_rename(doc: Any, old_sheet_name: str, new_sheet_name: str) -> None:
     """Migrate in-memory and persistent state when a sheet is renamed.
 
     Rekeys state.spills, state.pending_spills, state.used_ends, state.listeners,
@@ -146,11 +142,11 @@ def migrate_sheet_rename(
         from plugin.calc.python.spill import load_spill_registry_for_doc, persist_spill_registry
 
         load_spill_registry_for_doc(doc, state)
-        for (sname, r, c) in list(state.spills):
+        for sname, r, c in list(state.spills):
             if sname == old_sheet_name:
                 rec = state.spills.pop((sname, r, c))
                 state.spills[(new_sheet_name, r, c)] = rec
-        for (sname, r, c) in list(state.pending_spills):
+        for sname, r, c in list(state.pending_spills):
             if sname == old_sheet_name:
                 gen = state.pending_spills.pop((sname, r, c))
                 state.pending_spills[(new_sheet_name, r, c)] = gen
@@ -172,12 +168,7 @@ def migrate_sheet_rename(
     # Rekey geometric records and persist
     try:
         # Lazy: geometric_recalc imports this module at its top.
-        from plugin.calc.python.geometric_recalc import (
-            load_geometric_registry_for_doc,
-            records_for_sheet,
-            replace_records_for_sheet,
-            save_geometric_registry_for_doc,
-        )
+        from plugin.calc.python.geometric_recalc import load_geometric_registry_for_doc, records_for_sheet, replace_records_for_sheet, save_geometric_registry_for_doc
 
         # The save below writes every in-memory record, so load the stored ones first
         # for a workbook whose open event did not load them.
@@ -198,13 +189,7 @@ def _skip_sheet_modify() -> bool:
     return (not main.is_current()) or _DISPATCH_DEPTH > 0 or is_geometric_repairing()
 
 
-def run_sheet_modify_pass(
-    ctx: Any,
-    doc: Any,
-    sheet: Any,
-    *,
-    sheet_name: str = "",
-) -> None:
+def run_sheet_modify_pass(ctx: Any, doc: Any, sheet: Any, *, sheet_name: str = "") -> None:
     """UI-thread jobs after the shared debounce. Spill and geometric stay separate.
 
     Spill: ``cleanup_orphans`` on ``state.spills`` only.
@@ -244,12 +229,7 @@ def run_sheet_modify_pass(
 
 
 @main_thread_only
-def dispatch_sheet_modified(
-    ctx: Any,
-    sheet_name: str,
-    event: Any,
-    doc: Any,
-) -> None:
+def dispatch_sheet_modified(ctx: Any, sheet_name: str, event: Any, doc: Any) -> None:
     """Shared ``modified`` entry. Debounces; does not walk ``state.spills``."""
     if _skip_sheet_modify():
         return

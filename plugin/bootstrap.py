@@ -57,14 +57,7 @@ def clear_bootstrap_error() -> None:
     _bootstrap_error = None
 
 
-def bootstrap_extension(
-    ctx: Any | None = None,
-    *,
-    extension_id: str,
-    register_prompt_hooks: Callable[[], None] | None = None,
-    finish: Callable[[Any], None],
-    config_path: str | Path | None = None,
-) -> None:
+def bootstrap_extension(ctx: Any | None = None, *, extension_id: str, register_prompt_hooks: Callable[[], None] | None = None, finish: Callable[[Any], None], config_path: str | Path | None = None) -> None:
     global _bootstrap_state
     # One process, one flag in this module — shared by the pythonloader exec
     # namespace and by plugin.app (importers must not use a second globals() dict).
@@ -79,10 +72,7 @@ def bootstrap_extension(
     if not MainThread.on_python_main_thread():
         from plugin.framework.errors import WriterAgentException
 
-        raise WriterAgentException(
-            "OfficeAgent bootstrap must run on the main thread before tools or services are used.",
-            code="BOOTSTRAP_OFF_THREAD",
-        )
+        raise WriterAgentException("OfficeAgent bootstrap must run on the main thread before tools or services are used.", code="BOOTSTRAP_OFF_THREAD")
 
     if _bootstrap_state is BootstrapState.BOOTSTRAPPING:
         return

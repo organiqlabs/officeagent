@@ -35,10 +35,7 @@ def _wait_cell_value(doc, cell, expected: float, timeout: float = 2.0) -> bool:
     err = cell.getError()
     if err in _PY_UNREGISTERED:
         return False
-    raise AssertionError(
-        "A1 did not become %r: value=%r error=%r formula=%r"
-        % (expected, cell.getValue(), err, cell.getFormula())
-    )
+    raise AssertionError("A1 did not become %r: value=%r error=%r formula=%r" % (expected, cell.getValue(), err, cell.getFormula()))
 
 
 @native_test
@@ -103,13 +100,7 @@ def test_py_data_arg_dag_chain_uno(ctx, doc):
     if not _wait_cell_value(doc, a1, 2.0):
         from plugin.framework.logging import log
 
-        log.warning(
-            "[test_py_data_arg_dag_chain_uno] skip live sheet DAG — "
-            "A1 value=%r error=%r formula=%r (add-in not registered)",
-            a1.getValue(),
-            a1.getError(),
-            a1.getFormula(),
-        )
+        log.warning("[test_py_data_arg_dag_chain_uno] skip live sheet DAG — A1 value=%r error=%r formula=%r (add-in not registered)", a1.getValue(), a1.getError(), a1.getFormula())
         return
 
     # Verify C2.4.1 values: A1=2, B1=5, C1=20

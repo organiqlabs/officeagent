@@ -73,10 +73,7 @@ def test_mode_from_selector_prefers_selected_index_over_stale_text():
     labels = get_mode_labels(flags)
     ctrl.getSelectedItemPos.return_value = len(labels) - 1
     ctrl.getText.return_value = labels[0]
-    assert (
-        mode_from_selector_with_flags(ctrl, flags)
-        == CHAT_MODE_LIBRARIAN
-    )
+    assert mode_from_selector_with_flags(ctrl, flags) == CHAT_MODE_LIBRARIAN
 
 
 def test_mode_from_selector_oob_index_falls_back_to_text():
@@ -145,9 +142,7 @@ def test_release_sticky_session_librarian_clears_active_mode_only():
 
 
 def test_librarian_default_mode_first_then_chat():
-    with patch("plugin.framework.config.get_config", return_value=False), patch(
-        "plugin.chatbot.memory.user_profile_exists", return_value=False
-    ):
+    with patch("plugin.framework.config.get_config", return_value=False), patch("plugin.chatbot.memory.user_profile_exists", return_value=False):
         assert librarian_default_mode() == CHAT_MODE_LIBRARIAN
     with patch("plugin.framework.config.get_config", return_value=True):
         assert librarian_default_mode() == CHAT_MODE_CHAT
@@ -157,9 +152,7 @@ def test_librarian_default_mode_first_then_chat():
 
 
 def test_librarian_default_mode_existing_profile_skips_and_sets_flag():
-    with patch("plugin.framework.config.get_config", return_value=False), patch(
-        "plugin.chatbot.memory.user_profile_exists", return_value=True
-    ), patch("plugin.chatbot.chat_sidebar_mode.mark_librarian_invoked") as mock_mark:
+    with patch("plugin.framework.config.get_config", return_value=False), patch("plugin.chatbot.memory.user_profile_exists", return_value=True), patch("plugin.chatbot.chat_sidebar_mode.mark_librarian_invoked") as mock_mark:
         assert librarian_default_mode() == CHAT_MODE_CHAT
         mock_mark.assert_called_once()
 
@@ -224,12 +217,7 @@ def test_greeting_for_chat_mode_falls_back_to_document_greeting():
 def test_librarian_mode_finished_applies_chat_mode():
     from types import SimpleNamespace
 
-    listener = SimpleNamespace(
-        sidebar_mode_flags=SidebarModeFlags(include_brainstorming=True, include_writing_plan=True),
-        chat_mode_selector=MagicMock(),
-        apply_sidebar_mode=MagicMock(),
-        _active_mode="librarian",
-    )
+    listener = SimpleNamespace(sidebar_mode_flags=SidebarModeFlags(include_brainstorming=True, include_writing_plan=True), chat_mode_selector=MagicMock(), apply_sidebar_mode=MagicMock(), _active_mode="librarian")
     with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as mock_set:
         SidebarModeController(listener).on_mode_finished(CHAT_MODE_LIBRARIAN, {})
 

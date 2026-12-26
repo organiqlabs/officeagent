@@ -15,21 +15,12 @@ from plugin.framework.uno_context import get_active_document, get_runtime_uid
 from plugin.doc.compound_undo import undo_unavailable_user_text
 from plugin.framework.config import get_config, save
 from plugin.framework.errors import ToolExecutionError, best_effort, resolve_exception_message
-from plugin.chatbot.dialogs import (
-    get_checkbox_state,
-    get_control_text,
-    load_writeragent_dialog,
-    msgbox,
-    msgbox_with_report,
-)
+from plugin.chatbot.dialogs import get_checkbox_state, get_control_text, load_writeragent_dialog, msgbox, msgbox_with_report
 from plugin.framework.i18n import _
 from plugin.framework.doc_type import is_writer
 from plugin.writer.html_import import run_writer_mutation_with_optional_review
-from plugin.writer.math.math_mml_convert import (
-    convert_latex_to_starmath,
-    insert_writer_math_formula,
-    replace_writer_math_formula,
-)
+from plugin.writer.math.math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula
+
 # math_mml_export is imported as a module so tests and runtime patch helper attributes
 # on that namespace; direct function imports would bind unpatched references at load time.
 from plugin.writer.math import math_mml_export
@@ -49,13 +40,7 @@ class _ClickListener(BaseActionListener):
         self._callback()
 
 
-def show_latex_input_dialog(
-    ctx: Any,
-    initial_text: str = "",
-    initial_display: bool = False,
-    *,
-    update: bool = False,
-) -> tuple[str, bool] | None:
+def show_latex_input_dialog(ctx: Any, initial_text: str = "", initial_display: bool = False, *, update: bool = False) -> tuple[str, bool] | None:
     """Show a modal multiline dialog for entering LaTeX code and checkbox choice.
 
     Returns tuple (latex_string, display_block) if Insert/Update is clicked, else None.
@@ -106,9 +91,7 @@ def show_latex_input_dialog(
             best_effort(dlg.dispose, "LaTeX dialog: dispose failed")
 
 
-def _selection_latex_prefill(
-    ctx: Any, doc: Any, last_latex: str
-) -> tuple[str | None, str] | None:
+def _selection_latex_prefill(ctx: Any, doc: Any, last_latex: str) -> tuple[str | None, str] | None:
     """Inspect selection: abort on multiple Math objects; prefill TeX for one.
 
     Returns ``(embed_name_or_none, latex)`` or None on abort.
@@ -116,11 +99,7 @@ def _selection_latex_prefill(
     hits = math_mml_export.selected_math_embeds(doc)
 
     if len(hits) > 1:
-        msgbox(
-            ctx,
-            _("Edit LaTeX Math"),
-            _("Select a single formula to update. Multiple formulas are selected."),
-        )
+        msgbox(ctx, _("Edit LaTeX Math"), _("Select a single formula to update. Multiple formulas are selected."))
         return None
 
     if len(hits) != 1:
@@ -129,11 +108,7 @@ def _selection_latex_prefill(
     embed = hits[0]
     name = math_mml_export.resolve_math_embed_name(doc, embed)
     if not name:
-        msgbox(
-            ctx,
-            _("Edit LaTeX Math"),
-            _("Could not identify the selected formula. Click in the text, then insert a new formula."),
-        )
+        msgbox(ctx, _("Edit LaTeX Math"), _("Could not identify the selected formula. Click in the text, then insert a new formula."))
         return None
     try:
         starmath = math_mml_export.read_starmath(embed)
@@ -143,17 +118,11 @@ def _selection_latex_prefill(
                 return (name, exported.latex)
     except Exception:
         log.debug("latex dialog: selection Math → LaTeX prefill failed", exc_info=True)
-    msgbox(
-        ctx,
-        _("Edit LaTeX Math"),
-        _("Could not convert formula to LaTeX. Enter formula manually."),
-    )
+    msgbox(ctx, _("Edit LaTeX Math"), _("Could not convert formula to LaTeX. Enter formula manually."))
     return (name, "")
 
 
-def _apply_latex_to_writer(
-    ctx: Any, doc: Any, latex: str, display_block: bool, target_name: str | None
-) -> tuple[bool, str]:
+def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, target_name: str | None) -> tuple[bool, str]:
     """Convert LaTeX and either replace the named embed or insert a new one."""
     conv_res = convert_latex_to_starmath(ctx, latex, display_block=display_block)
     if not conv_res.ok:
@@ -179,9 +148,7 @@ def _apply_latex_to_writer(
         view_cursor = controller.getViewCursor()
         # Recorded and tagged in Record/Wait like the symbolic-math insert, so Reject removes it.
         try:
-            run_writer_mutation_with_optional_review(
-                doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block)
-            )
+            run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block))
         except ToolExecutionError as exc:
             msg = undo_unavailable_user_text(exc)
             if msg is not None:
@@ -235,18 +202,11 @@ def insert_latex_math_dialog(ctx: Any) -> None:
                 "resource": target_name or "insert",
                 "doc_uid": get_runtime_uid(doc),
             }
-            launch_monaco_editor(
-                ctx,
-                exe=exe,
-                load_message=load_msg,
-                on_save=on_save,
-            )
+            launch_monaco_editor(ctx, exe=exe, load_message=load_msg, on_save=on_save)
             return
 
         # Otherwise, fall back cleanly to native dialog
-        res = show_latex_input_dialog(
-            ctx, initial_text=last_latex, initial_display=last_display, update=bool(target_name)
-        )
+        res = show_latex_input_dialog(ctx, initial_text=last_latex, initial_display=last_display, update=bool(target_name))
         if res is None:
             return  # Cancelled
 
@@ -260,10 +220,4 @@ def insert_latex_math_dialog(ctx: Any) -> None:
 
     except Exception:
         log.exception("insert_latex_math_dialog failed")
-        msgbox_with_report(
-            ctx,
-            _("Error"),
-            _("An unexpected error occurred during LaTeX insertion."),
-            reportable=True,
-            report_title="LaTeX insertion failed",
-        )
+        msgbox_with_report(ctx, _("Error"), _("An unexpected error occurred during LaTeX insertion."), reportable=True, report_title="LaTeX insertion failed")

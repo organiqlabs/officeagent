@@ -50,11 +50,7 @@ def test_calc_viz_each_figure_gets_its_own_slot_uno(ctx: Any, doc: Any) -> None:
     png_b = {"__wa_payload__": "image", "format": "png", "data": png_bytes(12, 8, (0, 0, 255))}
     try:
         inserted = insert_viz_result_into_doc(ctx, doc, {"status": "ok", "images": [png_a, png_b]})
-        plots = [
-            shape
-            for shape in settled_shapes(draw_page)
-            if str(shape.getPropertyValue("Name")).startswith("WriterAgentPlot")
-        ]
+        plots = [shape for shape in settled_shapes(draw_page) if str(shape.getPropertyValue("Name")).startswith("WriterAgentPlot")]
         assert inserted == 2
         # Revert target: every image passed with image_index 0. The second figure refreshes the first.
         assert len(plots) == 2

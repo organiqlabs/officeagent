@@ -10,15 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from plugin.scripting.venv.trusted_dispatch import (
-    _packet_parts,
-    _require_str,
-    dispatch_spec_domain,
-    dispatch_sql,
-    dispatch_text,
-    dispatch_vision,
-    parse_trusted_spec,
-)
+from plugin.scripting.venv.trusted_dispatch import _packet_parts, _require_str, dispatch_spec_domain, dispatch_sql, dispatch_text, dispatch_vision, parse_trusted_spec
 
 
 def test_trusted_action_spec_copies_params() -> None:
@@ -51,15 +43,7 @@ def test_require_str_rejects_blank_and_keeps_padding() -> None:
 
 
 def test_dispatch_units_passes_data_range_through_spec_adapter() -> None:
-    packet = {
-        "domain": "units",
-        "helper": "convert_quantity",
-        "params": {"value": "1", "from_unit": "m", "to_unit": "ft"},
-        "data_range": [["x"]],
-        "context": {"task_hint": "convert"},
-        "headers": False,
-        "header_row": 1,
-    }
+    packet = {"domain": "units", "helper": "convert_quantity", "params": {"value": "1", "from_unit": "m", "to_unit": "ft"}, "data_range": [["x"]], "context": {"task_hint": "convert"}, "headers": False, "header_row": 1}
     with patch("plugin.scripting.venv.units.run_units", return_value={"status": "ok"}) as mock_run:
         result = dispatch_spec_domain(packet)
         assert result == {"status": "ok"}
@@ -78,13 +62,7 @@ def test_dispatch_units_passes_data_range_through_spec_adapter() -> None:
 
 
 def test_dispatch_symbolic_passes_data_range_through_spec_adapter() -> None:
-    packet = {
-        "domain": "symbolic",
-        "helper": "symbolic_simplify",
-        "params": {"expression": "x"},
-        "data_range": [[1]],
-        "context": {"task_hint": "simplify"},
-    }
+    packet = {"domain": "symbolic", "helper": "symbolic_simplify", "params": {"expression": "x"}, "data_range": [[1]], "context": {"task_hint": "simplify"}}
     with patch("plugin.scripting.venv.symbolic.run_symbolic", return_value={"status": "ok"}) as mock_run:
         result = dispatch_spec_domain(packet)
         assert result == {"status": "ok"}
@@ -102,9 +80,7 @@ def test_dispatch_symbolic_passes_data_range_through_spec_adapter() -> None:
 
 
 def test_dispatch_text_empty_string_does_not_fall_back() -> None:
-    with patch(
-        "plugin.scripting.venv.text_analytics.run_text_analytics", return_value={"status": "ok"}
-    ) as mock_run:
+    with patch("plugin.scripting.venv.text_analytics.run_text_analytics", return_value={"status": "ok"}) as mock_run:
         dispatch_text({"helper": "full", "params": {}, "text": "", "data_range": "fallback"})
         assert mock_run.call_args[0][1] == ""
 
@@ -118,27 +94,11 @@ def test_dispatch_text_empty_string_does_not_fall_back() -> None:
 
 
 def test_dispatch_sql_ignores_helper_and_session_id() -> None:
-    with patch(
-        "plugin.scripting.venv.duckdb_sql.query_folder_sql", return_value={"status": "ok"}
-    ) as mock_query:
-        packet = {
-            "helper": "run_sql",
-            "session_id": "calc:wb",
-            "scoped_dir": "/tmp/d",
-            "sql": "  select 1  ",
-            "files": ["a.csv"],
-            "preloaded": {"t": [[1]]},
-            "flat_files": {"a": "/tmp/d/a.csv"},
-        }
+    with patch("plugin.scripting.venv.duckdb_sql.query_folder_sql", return_value={"status": "ok"}) as mock_query:
+        packet = {"helper": "run_sql", "session_id": "calc:wb", "scoped_dir": "/tmp/d", "sql": "  select 1  ", "files": ["a.csv"], "preloaded": {"t": [[1]]}, "flat_files": {"a": "/tmp/d/a.csv"}}
         result = dispatch_sql(packet)
         assert result == {"status": "ok"}
-        mock_query.assert_called_once_with(
-            "/tmp/d",
-            "  select 1  ",
-            ["a.csv"],
-            {"t": [[1]]},
-            {"a": "/tmp/d/a.csv"},
-        )
+        mock_query.assert_called_once_with("/tmp/d", "  select 1  ", ["a.csv"], {"t": [[1]]}, {"a": "/tmp/d/a.csv"})
 
         with pytest.raises(ValueError, match="sql is required"):
             dispatch_sql({"sql": "   "})
@@ -220,11 +180,7 @@ def test_text_dispatch_reaches_one_branch_per_registry_name(monkeypatch: pytest.
 
     monkeypatch.setattr(text_analytics, "check_diagnostics", lambda lang=None: {"stub": "diag"})
     monkeypatch.setattr(text_analytics, "analyze_text", lambda text, lang=None: {"status": "ok", "stub": "full"})
-    monkeypatch.setattr(
-        text_analytics,
-        "_nlp_result",
-        lambda text, lang, extract: {"status": "ok", "result": extract(None)},
-    )
+    monkeypatch.setattr(text_analytics, "_nlp_result", lambda text, lang, extract: {"status": "ok", "result": extract(None)})
     monkeypatch.setattr(text_analytics, "_extract_readability", lambda doc: ({"r": 1}, {}))
     monkeypatch.setattr(text_analytics, "_extract_entities", lambda doc: [])
     monkeypatch.setattr(text_analytics, "_extract_key_phrases", lambda doc: [])
@@ -249,32 +205,13 @@ def test_text_dispatch_reaches_one_branch_per_registry_name(monkeypatch: pytest.
         assert predicate(res), f"{name} predicate failed on {res}"
 
 
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "analyze",
-        "all",
-        "stats",
-        "descriptive",
-        "ner",
-        "keyphrases",
-        "chunks",
-        "topic",
-        "topic_model",
-        "polarity",
-    ],
-)
+@pytest.mark.parametrize("alias", ["analyze", "all", "stats", "descriptive", "ner", "keyphrases", "chunks", "topic", "topic_model", "polarity"])
 def test_text_dropped_aliases_are_unknown_helper(alias: str):
     """Only names registered in helper_registry are valid text analytics helpers."""
     from plugin.scripting.venv.trusted_dispatch import run_domain
 
     res = run_domain("text", alias, "Keith lives in Seattle.")
-    assert res == {
-        "status": "error",
-        "code": "UNKNOWN_HELPER",
-        "helper": alias,
-        "message": f"Unknown text analytics helper '{alias}'",
-    }
+    assert res == {"status": "error", "code": "UNKNOWN_HELPER", "helper": alias, "message": f"Unknown text analytics helper '{alias}'"}
 
 
 def test_text_unknown_helper_with_empty_text_is_unknown_helper():
@@ -282,35 +219,16 @@ def test_text_unknown_helper_with_empty_text_is_unknown_helper():
     from plugin.scripting.venv.trusted_dispatch import run_domain
 
     res = run_domain("text", "bogus", "")
-    assert res == {
-        "status": "error",
-        "code": "UNKNOWN_HELPER",
-        "helper": "bogus",
-        "message": "Unknown text analytics helper 'bogus'",
-    }
+    assert res == {"status": "error", "code": "UNKNOWN_HELPER", "helper": "bogus", "message": "Unknown text analytics helper 'bogus'"}
 
 
 def test_dispatch_vision_calls_run_vision():
     """Trusted vision runs via run_trusted_action dispatch (not sandbox string stubs)."""
-    with patch(
-        "plugin.vision.venv.vision.run_vision",
-        return_value={"status": "ok", "helper": "extract_text", "full_text": "x"},
-    ) as mock_run:
-        out = dispatch_vision(
-            {
-                "helper": "extract_text",
-                "params": {"lang": "en"},
-                "image": b"png",
-                "context": {"source": "selection"},
-            }
-        )
+    with patch("plugin.vision.venv.vision.run_vision", return_value={"status": "ok", "helper": "extract_text", "full_text": "x"}) as mock_run:
+        out = dispatch_vision({"helper": "extract_text", "params": {"lang": "en"}, "image": b"png", "context": {"source": "selection"}})
 
     assert out["full_text"] == "x"
-    mock_run.assert_called_once_with(
-        {"helper": "extract_text", "params": {"lang": "en"}},
-        b"png",
-        {"source": "selection"},
-    )
+    mock_run.assert_called_once_with({"helper": "extract_text", "params": {"lang": "en"}}, b"png", {"source": "selection"})
 
 
 def test_finite_float_rejects_non_finite() -> None:
@@ -325,10 +243,7 @@ def test_finite_float_rejects_non_finite() -> None:
 def test_text_domain_strips_helper_and_rejects_invalid_spec_type() -> None:
     from plugin.scripting.venv.trusted_dispatch import run_domain
 
-    with patch(
-        "plugin.scripting.venv.text_analytics.dispatch_text_analytics",
-        return_value={"status": "ok"},
-    ) as mock_dispatch:
+    with patch("plugin.scripting.venv.text_analytics.dispatch_text_analytics", return_value={"status": "ok"}) as mock_dispatch:
         res = run_domain("text", "  readability  ", "Some text.")
         assert res == {"status": "ok"}
         assert mock_dispatch.call_args[0][0] == "readability"

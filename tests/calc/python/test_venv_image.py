@@ -37,29 +37,16 @@ from plugin.scripting.payload_codec import PAYLOAD_IMAGE
 
 
 def _make_png_payload(w: int, h: int) -> dict[str, Any]:
-    header = (
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
-        + struct.pack(">II", w, h)
-        + b"\x08\x06\x00\x00\x00\x00\x00\x00\x00"
-    )
-    return {
-        "__wa_payload__": PAYLOAD_IMAGE,
-        "format": "png",
-        "data": header,
-    }
+    header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", w, h) + b"\x08\x06\x00\x00\x00\x00\x00\x00\x00"
+    return {"__wa_payload__": PAYLOAD_IMAGE, "format": "png", "data": header}
 
-_IMAGE_PAYLOAD = {
-    "__wa_payload__": PAYLOAD_IMAGE,
-    "format": "svg",
-    "data": b"<svg xmlns='http://www.w3.org/2000/svg'></svg>",
-}
+
+_IMAGE_PAYLOAD = {"__wa_payload__": PAYLOAD_IMAGE, "format": "svg", "data": b"<svg xmlns='http://www.w3.org/2000/svg'></svg>"}
 
 
 def _plot_tag(data: bytes, col: int, row: int, anchor: tuple[int, int] | None = None, *, by_formula: bool = True) -> str:
     """Owner, anchor, digest, and formula mark the =PY() egress path writes for *data* at (col, row)."""
-    return _format_plot_tag(
-        (col, row), anchor or (col, row), hashlib.sha256(data).hexdigest(), by_formula=by_formula
-    )
+    return _format_plot_tag((col, row), anchor or (col, row), hashlib.sha256(data).hexdigest(), by_formula=by_formula)
 
 
 class _AttrContainer:
@@ -112,10 +99,7 @@ def test_calc_image_result_inserts_on_sheet():
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": _IMAGE_PAYLOAD}),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", return_value="/tmp/plot.svg"),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ) as main_thread,
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)) as main_thread,
         patch("plugin.calc.python.venv.insert_image_result_on_sheet") as insert,
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
         patch("os.unlink") as mock_unlink,
@@ -144,10 +128,7 @@ def test_stdout_and_result_survives_image_result():
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value=payload),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", return_value="/tmp/plot.svg"),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
         patch("plugin.calc.python.venv.insert_image_result_on_sheet"),
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
         patch("os.unlink"),
@@ -172,18 +153,13 @@ def test_write_image_payload_to_temp_not_called_from_egress_when_image_path_supp
     shape = MagicMock()
     doc.createInstance.return_value = shape
 
-    with (
-        patch("plugin.calc.python.image_egress.write_image_payload_to_temp") as mock_write,
-        patch("plugin.calc.python.image_egress._unlink_temp_image") as mock_unlink,
-        patch("uno.systemPathToFileUrl", return_value="file:///tmp/supplied.svg"),
-    ):
+    with patch("plugin.calc.python.image_egress.write_image_payload_to_temp") as mock_write, patch("plugin.calc.python.image_egress._unlink_temp_image") as mock_unlink, patch("uno.systemPathToFileUrl", return_value="file:///tmp/supplied.svg"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, doc=doc, image_path="/tmp/supplied.svg")
 
     mock_write.assert_not_called()
     shape.setPropertyValue.assert_called_with("GraphicURL", "file:///tmp/supplied.svg")
     # Egress did not create the temp file, so it must not unlink it
     mock_unlink.assert_not_called()
-
 
 
 def test_calc_image_insert_failure_is_not_success():
@@ -197,14 +173,8 @@ def test_calc_image_insert_failure_is_not_success():
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": _IMAGE_PAYLOAD}),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", return_value="/tmp/plot.svg"),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
-        patch(
-            "plugin.calc.python.venv.insert_image_result_on_sheet",
-            side_effect=ImageEgressError("target sheet has no DrawPage; image was not inserted"),
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.calc.python.venv.insert_image_result_on_sheet", side_effect=ImageEgressError("target sheet has no DrawPage; image was not inserted")),
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
     ):
         out = tool.execute(ctx, code="import matplotlib.pyplot as plt\nplt.plot([1])")
@@ -221,22 +191,13 @@ def test_all_plot_inserts_fail_reports_first_error_and_keeps_every_temp():
     ctx.doc_type = "calc"
     ctx.ctx = MagicMock()
     ctx.doc = MagicMock(name="target_doc")
-    two_images = {
-        "__writeragent_type__": "image_list",
-        "items": [_IMAGE_PAYLOAD, _IMAGE_PAYLOAD],
-    }
+    two_images = {"__writeragent_type__": "image_list", "items": [_IMAGE_PAYLOAD, _IMAGE_PAYLOAD]}
 
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": two_images}),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", side_effect=["/tmp/p0.svg", "/tmp/p1.svg"]),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
-        patch(
-            "plugin.calc.python.venv.insert_image_result_on_sheet",
-            side_effect=[ImageEgressError("e1"), ImageEgressError("e2")],
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.calc.python.venv.insert_image_result_on_sheet", side_effect=[ImageEgressError("e1"), ImageEgressError("e2")]),
         patch("plugin.calc.python.venv.os.unlink") as mock_unlink,
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
     ):
@@ -271,10 +232,7 @@ def test_writer_image_result_returns_path_only():
 
 def test_insert_image_result_on_sheet_none_doc_is_failure():
     """A missing document is an insert failure, not a silent success."""
-    with (
-        patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window,
-        pytest.raises(ImageEgressError, match="no Calc document"),
-    ):
+    with patch("plugin.scripting.document_scripts.get_calc_document_from_ctx") as front_window, pytest.raises(ImageEgressError, match="no Calc document"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD)
     # The front window is never used as a fallback.
     front_window.assert_not_called()
@@ -294,10 +252,7 @@ def test_insert_image_result_on_sheet_active_sheet_fallback():
     shape = MagicMock()
     doc.createInstance.return_value = shape
 
-    with (
-        patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value="/tmp/chart.svg"),
-        patch("uno.systemPathToFileUrl", return_value="file:///tmp/chart.svg"),
-    ):
+    with patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value="/tmp/chart.svg"), patch("uno.systemPathToFileUrl", return_value="file:///tmp/chart.svg"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, doc=doc)
 
     assert draw_page.add.call_count == 1
@@ -306,10 +261,7 @@ def test_insert_image_result_on_sheet_active_sheet_fallback():
 
 def test_insert_image_result_on_sheet_background_thread_marshaling():
     """When called off main thread, insert_image_result_on_sheet posts asynchronously to main thread."""
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.post") as post_main,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.post") as post_main:
         insert_image_result_on_sheet(_IMAGE_PAYLOAD)
 
     assert post_main.call_count == 1
@@ -325,10 +277,7 @@ def test_insert_image_result_on_sheet_uses_passed_doc_not_front_window():
     target.getCurrentController.return_value = MagicMock(getActiveSheet=MagicMock(return_value=None))
     with (
         patch("plugin.scripting.document_scripts.get_calc_document_from_ctx", return_value=front),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ) as locate,
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))) as locate,
         patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value="/tmp/chart.svg"),
         patch("uno.systemPathToFileUrl", return_value="file:///tmp/chart.svg"),
         patch("plugin.calc.python.image_egress.get_cell_geometry", return_value=(MagicMock(), MagicMock(Width=5000, Height=4000))),
@@ -351,11 +300,7 @@ def test_insert_image_result_on_sheet_aborts_when_formula_location_fails_for_cod
 
     code = "import matplotlib.pyplot as plt; plt.plot([1, 2, 3])"
 
-    with (
-        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=None),
-        patch("plugin.calc.python.image_egress.write_image_payload_to_temp") as mock_write,
-        pytest.raises(ImageEgressError, match="could not locate formula cell"),
-    ):
+    with patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=None), patch("plugin.calc.python.image_egress.write_image_payload_to_temp") as mock_write, pytest.raises(ImageEgressError, match="could not locate formula cell"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code=code, doc=doc)
 
     # Must abort before writing temp file or adding shape to active sheet's DrawPage
@@ -394,12 +339,7 @@ class _AnchoredShape:
 
     def __init__(self, service: str, name: str, anchor: CalcCellStub):
         self.service = service
-        self.props: dict[str, object] = {
-            "Name": name,
-            "Anchor": anchor,
-            "ResizeWithCell": False,
-            "UserDefinedAttributes": _AttrContainer(),
-        }
+        self.props: dict[str, object] = {"Name": name, "Anchor": anchor, "ResizeWithCell": False, "UserDefinedAttributes": _AttrContainer()}
 
     def supportsService(self, service: str) -> bool:
         return service == self.service
@@ -430,15 +370,7 @@ class _AnchoredShape:
 class _SheetStub:
     """Sheet stub with drawing page, optional table layout, and row/column visibility."""
 
-    def __init__(
-        self,
-        page: _DrawPage,
-        *,
-        table_layout: int = 0,
-        rows_visible: bool = True,
-        cols_visible: bool = True,
-        formulas: dict[tuple[int, int], str] | None = None,
-    ):
+    def __init__(self, page: _DrawPage, *, table_layout: int = 0, rows_visible: bool = True, cols_visible: bool = True, formulas: dict[tuple[int, int], str] | None = None):
         self.DrawPage = page
         self.TableLayout = table_layout
         self._rows_visible = rows_visible
@@ -490,31 +422,16 @@ class _DrawPage:
 
 
 @contextmanager
-def _sheet_insert_ctx(
-    sheet: Any = None,
-    cell: Any = None,
-    *,
-    temp_path: str | list[str] = "/tmp/chart.svg",
-    geometry: tuple[Any, Any] | Exception | None = None,
-):
+def _sheet_insert_ctx(sheet: Any = None, cell: Any = None, *, temp_path: str | list[str] = "/tmp/chart.svg", geometry: tuple[Any, Any] | Exception | None = None):
     """Patch temp-file/UNO URL egress, optional cell location, and optional geometry (reuse skips geometry)."""
     with ExitStack() as stack:
         if cell is not None:
-            stack.enter_context(
-                patch(
-                    "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-                    return_value=(sheet, cell, (cell._row, cell._col)),
-                )
-            )
+            stack.enter_context(patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (cell._row, cell._col))))
         if isinstance(temp_path, list):
-            stack.enter_context(
-                patch("plugin.calc.python.image_egress.write_image_payload_to_temp", side_effect=temp_path)
-            )
+            stack.enter_context(patch("plugin.calc.python.image_egress.write_image_payload_to_temp", side_effect=temp_path))
             stack.enter_context(patch("uno.systemPathToFileUrl", side_effect=[f"file://{p}" for p in temp_path]))
         else:
-            stack.enter_context(
-                patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=temp_path)
-            )
+            stack.enter_context(patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=temp_path))
             stack.enter_context(patch("uno.systemPathToFileUrl", return_value=f"file://{temp_path}"))
         if geometry is not None:
             geom_kw = {"side_effect": geometry} if isinstance(geometry, Exception) else {"return_value": geometry}
@@ -522,26 +439,14 @@ def _sheet_insert_ctx(
         yield
 
 
-def _insert_at_cell(
-    cell: CalcCellStub,
-    page: _DrawPage,
-    *,
-    image_index: int = 0,
-    image_count: int | None = None,
-) -> MagicMock:
+def _insert_at_cell(cell: CalcCellStub, page: _DrawPage, *, image_index: int = 0, image_count: int | None = None) -> MagicMock:
     target = MagicMock(name="target")
     sheet = MagicMock()
     sheet.DrawPage = page
     target.getCurrentController.return_value = None
     with _sheet_insert_ctx(sheet, cell, geometry=(MagicMock(), MagicMock(Width=5000, Height=4000))):
         target.createInstance.return_value = MagicMock()
-        insert_image_result_on_sheet(
-            _IMAGE_PAYLOAD,
-            code="plt.show()",
-            doc=target,
-            image_index=image_index,
-            image_count=image_count,
-        )
+        insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=target, image_index=image_index, image_count=image_count)
     return target
 
 
@@ -598,12 +503,7 @@ def test_two_plots_in_single_call_create_distinct_shapes():
     sheet = MagicMock()
     sheet.DrawPage = page
 
-    with _sheet_insert_ctx(
-        sheet,
-        cell,
-        temp_path=["/tmp/chart0.svg", "/tmp/chart1.svg"],
-        geometry=(MagicMock(X=1000, Y=2000), MagicMock(Width=5000, Height=4000)),
-    ):
+    with _sheet_insert_ctx(sheet, cell, temp_path=["/tmp/chart0.svg", "/tmp/chart1.svg"], geometry=(MagicMock(X=1000, Y=2000), MagicMock(Width=5000, Height=4000))):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=target, image_index=0)
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=target, image_index=1)
 
@@ -699,10 +599,7 @@ def test_temp_image_removed_after_graphic_url_and_on_failure(tmp_path):
     shape.setPropertyValue.side_effect = _set
     doc.createInstance.return_value = shape
 
-    with (
-        patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=str(png)),
-        patch("uno.systemPathToFileUrl", return_value=png.as_uri()),
-    ):
+    with patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=str(png)), patch("uno.systemPathToFileUrl", return_value=png.as_uri()):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, doc=doc)
 
     assert not png.exists()
@@ -718,11 +615,7 @@ def test_temp_image_removed_after_graphic_url_and_on_failure(tmp_path):
             raise RuntimeError("graphic load failed")
 
     shape.setPropertyValue.side_effect = _set_fail
-    with (
-        patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=str(png)),
-        patch("uno.systemPathToFileUrl", return_value=png.as_uri()),
-        pytest.raises(ImageEgressError, match="could not load image into graphic shape"),
-    ):
+    with patch("plugin.calc.python.image_egress.write_image_payload_to_temp", return_value=str(png)), patch("uno.systemPathToFileUrl", return_value=png.as_uri()), pytest.raises(ImageEgressError, match="could not load image into graphic shape"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, doc=doc)
 
     assert not png.exists()
@@ -730,17 +623,7 @@ def test_temp_image_removed_after_graphic_url_and_on_failure(tmp_path):
     assert shape not in page.shapes
 
 
-@pytest.mark.parametrize(
-    ("payload", "temp_path"),
-    [
-        pytest.param(
-            {"__wa_payload__": PAYLOAD_IMAGE, "format": "svg", "data": b'<svg xmlns="http://www.w3.org/2000/svg" width="8in" height="4in"></svg>'},
-            "/tmp/chart.svg",
-            id="svg",
-        ),
-        pytest.param(_make_png_payload(100, 50), "/tmp/chart.png", id="png"),
-    ],
-)
+@pytest.mark.parametrize(("payload", "temp_path"), [pytest.param({"__wa_payload__": PAYLOAD_IMAGE, "format": "svg", "data": b'<svg xmlns="http://www.w3.org/2000/svg" width="8in" height="4in"></svg>'}, "/tmp/chart.svg", id="svg"), pytest.param(_make_png_payload(100, 50), "/tmp/chart.png", id="png")])
 def test_image_aspect_preserved(payload: dict[str, Any], temp_path: str):
     cell = CalcCellStub(col=3, row=6)
     page = _DrawPage([])
@@ -751,12 +634,7 @@ def test_image_aspect_preserved(payload: dict[str, Any], temp_path: str):
     shape = _AnchoredShape(_DRAW_GRAPHIC_SERVICE, _PLOT_SHAPE_NAME_PREFIX, cell)
     target.createInstance.return_value = shape
 
-    with _sheet_insert_ctx(
-        sheet,
-        cell,
-        temp_path=temp_path,
-        geometry=(MagicMock(), MagicMock(Width=5000, Height=4000)),
-    ):
+    with _sheet_insert_ctx(sheet, cell, temp_path=temp_path, geometry=(MagicMock(), MagicMock(Width=5000, Height=4000))):
         insert_image_result_on_sheet(payload, code="plt.show()", doc=target, image_index=0)
 
     assert shape.props.get("Size") == Size(10000, 5000)
@@ -835,14 +713,8 @@ def test_off_main_failure_annotates_and_does_not_raise():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: posted_calls.append(fn)),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=ImageEgressError("test egress failure"),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
+        patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=ImageEgressError("test egress failure")),
     ):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
         assert len(posted_calls) == 1
@@ -893,21 +765,11 @@ def test_off_main_later_success_keeps_earlier_failure_note():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=[ImageEgressError("bad image"), None],
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
+        patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=[ImageEgressError("bad image"), None]),
     ):
-        insert_image_result_on_sheet(
-            _IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=0, image_count=2, notify_cell=True
-        )
-        insert_image_result_on_sheet(
-            _IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=1, image_count=2, notify_cell=True
-        )
+        insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=0, image_count=2, notify_cell=True)
+        insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=1, image_count=2, notify_cell=True)
         assert len(posted_calls) == 2
         posted_calls[0]()
         posted_calls[1]()
@@ -920,15 +782,10 @@ def test_off_main_later_success_keeps_earlier_failure_note():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
         patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl"),
     ):
-        insert_image_result_on_sheet(
-            _IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=0, image_count=2, notify_cell=True
-        )
+        insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=0, image_count=2, notify_cell=True)
         assert len(posted_calls) == 1
         posted_calls[0]()
 
@@ -992,14 +849,8 @@ def test_off_main_failure_does_not_replace_user_annotation():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: posted_calls.append(fn)),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=ImageEgressError("test egress failure"),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
+        patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=ImageEgressError("test egress failure")),
     ):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
         assert len(posted_calls) == 1
@@ -1036,14 +887,8 @@ def test_off_main_failure_updates_existing_writeragent_annotation():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: posted_calls.append(fn)),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=ImageEgressError("new error text"),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
+        patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=ImageEgressError("new error text")),
     ):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
         assert len(posted_calls) == 1
@@ -1074,14 +919,8 @@ def test_off_main_annotation_requires_cell_address():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: posted_calls.append(fn)),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=ImageEgressError("test egress failure"),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))),
+        patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=ImageEgressError("test egress failure")),
     ):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
         assert len(posted_calls) == 1
@@ -1107,10 +946,7 @@ def test_off_main_success_clears_only_writeragent_annotation():
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: posted_calls.append(fn)),
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (5, 2)),
-        ),
+        patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (5, 2))),
         patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl"),
     ):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
@@ -1145,17 +981,7 @@ def test_main_thread_failure_raises_without_annotation():
     annotations = MagicMock()
     sheet.getAnnotations.return_value = annotations
 
-    with (
-        patch(
-            "plugin.calc.python.image_egress.locate_formula_cell_in_doc",
-            return_value=(sheet, cell, (0, 0)),
-        ),
-        patch(
-            "plugin.calc.python.image_egress._insert_image_result_on_sheet_impl",
-            side_effect=ImageEgressError("boom"),
-        ),
-        pytest.raises(ImageEgressError, match="boom"),
-    ):
+    with patch("plugin.calc.python.image_egress.locate_formula_cell_in_doc", return_value=(sheet, cell, (0, 0))), patch("plugin.calc.python.image_egress._insert_image_result_on_sheet_impl", side_effect=ImageEgressError("boom")), pytest.raises(ImageEgressError, match="boom"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, notify_cell=True)
 
     ann.setString.assert_not_called()
@@ -1222,10 +1048,7 @@ def test_temp_images_unlinked_when_a_later_write_fails():
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": [img1, img2]}),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", side_effect=["/tmp/plot0.svg", OSError("second write failed")]),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
         patch("plugin.calc.python.venv.insert_image_result_on_sheet") as mock_insert,
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
         patch("os.unlink") as mock_unlink,
@@ -1251,14 +1074,8 @@ def test_partial_insert_failure_unlinks_only_embedded_temps():
     with (
         patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": [img1, img2]}),
         patch("plugin.calc.python.venv.write_image_payload_to_temp", side_effect=["/tmp/plot0.svg", "/tmp/plot1.svg"]),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
-        patch(
-            "plugin.calc.python.venv.insert_image_result_on_sheet",
-            side_effect=[None, ImageEgressError("second insert failed")],
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.calc.python.venv.insert_image_result_on_sheet", side_effect=[None, ImageEgressError("second insert failed")]),
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
         patch("os.unlink") as mock_unlink,
     ):
@@ -1286,22 +1103,10 @@ def test_middle_insert_failure_continues_later_plots():
     img3 = dict(_IMAGE_PAYLOAD)
 
     with (
-        patch(
-            "plugin.calc.python.venv.run_code_in_user_venv",
-            return_value={"status": "ok", "result": [img1, img2, img3]},
-        ),
-        patch(
-            "plugin.calc.python.venv.write_image_payload_to_temp",
-            side_effect=["/tmp/plot0.svg", "/tmp/plot1.svg", "/tmp/plot2.svg"],
-        ),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-        ),
-        patch(
-            "plugin.calc.python.venv.insert_image_result_on_sheet",
-            side_effect=[None, ImageEgressError("middle insert failed"), None],
-        ) as mock_insert,
+        patch("plugin.calc.python.venv.run_code_in_user_venv", return_value={"status": "ok", "result": [img1, img2, img3]}),
+        patch("plugin.calc.python.venv.write_image_payload_to_temp", side_effect=["/tmp/plot0.svg", "/tmp/plot1.svg", "/tmp/plot2.svg"]),
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.calc.python.venv.insert_image_result_on_sheet", side_effect=[None, ImageEgressError("middle insert failed"), None]) as mock_insert,
         patch("plugin.calc.calc_addin_data.configured_python_max_data_cells", return_value=10000),
         patch("os.unlink") as mock_unlink,
     ):
@@ -1613,10 +1418,7 @@ def test_new_shape_graphic_url_failure_removes_shape_and_raises(silent: bool):
     shape.setPropertyValue = _set_fail
     doc.createInstance.return_value = shape
 
-    with (
-        _sheet_insert_ctx(sheet, cell, temp_path="/tmp/fail.png", geometry=(Point(0, 0), Size(3000, 1000))),
-        pytest.raises(ImageEgressError, match="could not load image into graphic shape"),
-    ):
+    with _sheet_insert_ctx(sheet, cell, temp_path="/tmp/fail.png", geometry=(Point(0, 0), Size(3000, 1000))), pytest.raises(ImageEgressError, match="could not load image into graphic shape"):
         # Revert target: remove the new shape and raise in _place_new_plot when the load fails.
         insert_image_result_on_sheet(_make_png_payload(50, 100), code="plt.show()", doc=doc, image_index=0)
 
@@ -1706,10 +1508,7 @@ def test_new_shape_graphic_url_failure_without_target_cell_removes_shape():
     shape.setPropertyValue = _set_fail
     doc.createInstance.return_value = shape
 
-    with (
-        _sheet_insert_ctx(temp_path="/tmp/fail.svg"),
-        pytest.raises(ImageEgressError, match="could not load image into graphic shape"),
-    ):
+    with _sheet_insert_ctx(temp_path="/tmp/fail.svg"), pytest.raises(ImageEgressError, match="could not load image into graphic shape"):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, doc=doc, image_index=0)
 
     # Revert target: removing the placeholder shape when target_cell is None
@@ -1835,10 +1634,7 @@ def test_new_shape_load_failure_chains_graphic_exception():
     shape.setPropertyValue = MagicMock(side_effect=_set_prop)
     doc.createInstance.return_value = shape
 
-    with (
-        _sheet_insert_ctx(sheet, cell, temp_path="/tmp/test.png", geometry=RuntimeError("geom boom")),
-        pytest.raises(ImageEgressError, match="could not load image into graphic shape") as exc_info,
-    ):
+    with _sheet_insert_ctx(sheet, cell, temp_path="/tmp/test.png", geometry=RuntimeError("geom boom")), pytest.raises(ImageEgressError, match="could not load image into graphic shape") as exc_info:
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code="plt.show()", doc=doc, image_index=0)
 
     # Revert target: raise ImageEgressError from the GraphicURL exception before positioning.
@@ -1855,10 +1651,7 @@ def test_slot0_failure_still_sweeps_extra_slots(code):
     sheet = _SheetStub(page)
     doc = MagicMock(name="doc")
     doc.createInstance.return_value = _AnchoredShape(_DRAW_GRAPHIC_SERVICE, "", cell)
-    doc.getCurrentController.return_value = SimpleNamespace(
-        getActiveSheet=lambda: sheet,
-        getSelection=lambda: cell,
-    )
+    doc.getCurrentController.return_value = SimpleNamespace(getActiveSheet=lambda: sheet, getSelection=lambda: cell)
 
     events: list[Any] = []
     locked = False
@@ -1880,11 +1673,7 @@ def test_slot0_failure_still_sweeps_extra_slots(code):
         locked = False
         events.append("unlock")
 
-    um = SimpleNamespace(
-        isLocked=lambda: locked,
-        lock=_lock,
-        unlock=_unlock,
-    )
+    um = SimpleNamespace(isLocked=lambda: locked, lock=_lock, unlock=_unlock)
     doc.getUndoManager.return_value = um
 
     with (
@@ -1893,9 +1682,7 @@ def test_slot0_failure_still_sweeps_extra_slots(code):
         patch("plugin.calc.python.image_egress.selection_top_left_cell", return_value=cell),
         pytest.raises(ImageEgressError),
     ):
-        insert_image_result_on_sheet(
-            _IMAGE_PAYLOAD, code=code, doc=doc, image_index=0, image_count=1
-        )
+        insert_image_result_on_sheet(_IMAGE_PAYLOAD, code=code, doc=doc, image_index=0, image_count=1)
 
     # Revert target: _drop_extra_plot_slots running in finally block of _insert_image_result_on_sheet_impl
     assert slot1 not in page.shapes
@@ -1965,9 +1752,7 @@ def test_three_reanchored_slots_chain_reuse_and_sweep():
     def _run(count: int) -> None:
         with _sheet_insert_ctx(sheet, cell, temp_path="/tmp/re.png", geometry=(Point(3000, 2000), Size(3000, 1000))):
             for i in range(count):
-                insert_image_result_on_sheet(
-                    payloads[i], code="plt.show()", doc=doc, image_index=i, image_count=count
-                )
+                insert_image_result_on_sheet(payloads[i], code="plt.show()", doc=doc, image_index=i, image_count=count)
 
     _run(3)
     assert len(created) == 3
@@ -2116,11 +1901,7 @@ def test_dragged_plot_stays_with_formula():
 def test_moved_plot_of_another_formula_is_not_taken():
     """When the shifted owner cell holds another =PY() formula, the original cell does not steal its plot."""
     payload = _make_png_payload(100, 50)
-    other_plot = _AnchoredShape(
-        _DRAW_GRAPHIC_SERVICE,
-        f"{_PLOT_SHAPE_NAME_PREFIX}_2",
-        CalcCellStub(col=6, row=4),
-    )
+    other_plot = _AnchoredShape(_DRAW_GRAPHIC_SERVICE, f"{_PLOT_SHAPE_NAME_PREFIX}_2", CalcCellStub(col=6, row=4))
     _set_tag(other_plot, _plot_tag(payload["data"], col=2, row=3, anchor=(6, 3)))
     page = _DrawPage([other_plot])
     sheet = _SheetStub(page, formulas={(2, 4): '=PY("x")'})
@@ -2191,7 +1972,6 @@ def test_drop_egress_of_undone_formula_keeps_array_py_and_removes_empty():
     _drop_egress_of_undone_formula(doc, empty_sheet, cell, page)
     assert plot not in page.shapes
     annotations.removeByIndex.assert_called_once_with(0)
-
 
 
 def test_drop_egress_of_undone_formula_matches_page_by_uno_identity(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2360,10 +2140,7 @@ def test_insert_image_result_uses_single_undo_lock(code):
     sheet = _SheetStub(page)
     doc = MagicMock(name="doc")
     doc.createInstance.return_value = _AnchoredShape(_DRAW_GRAPHIC_SERVICE, "", cell)
-    doc.getCurrentController.return_value = SimpleNamespace(
-        getActiveSheet=lambda: sheet,
-        getSelection=lambda: cell,
-    )
+    doc.getCurrentController.return_value = SimpleNamespace(getActiveSheet=lambda: sheet, getSelection=lambda: cell)
 
     events: list[str] = []
     locked = False
@@ -2390,16 +2167,9 @@ def test_insert_image_result_uses_single_undo_lock(code):
     )
     doc.getUndoManager.return_value = um
 
-    with (
-        _sheet_insert_ctx(sheet, cell, geometry=(Point(0, 0), Size(2000, 500))),
-        patch("plugin.calc.python.image_egress.selection_top_left_cell", return_value=cell),
-    ):
+    with _sheet_insert_ctx(sheet, cell, geometry=(Point(0, 0), Size(2000, 500))), patch("plugin.calc.python.image_egress.selection_top_left_cell", return_value=cell):
         insert_image_result_on_sheet(_IMAGE_PAYLOAD, code=code, doc=doc, image_index=0, image_count=1)
-        expected_place = (
-            ["lock", "unlock", "enterHiddenUndoContext", "addUndoAction", "leaveUndoContext"]
-            if code
-            else ["lock", "unlock", "addUndoAction"]
-        )
+        expected_place = ["lock", "unlock", "enterHiddenUndoContext", "addUndoAction", "leaveUndoContext"] if code else ["lock", "unlock", "addUndoAction"]
         assert events == expected_place
         assert len(page.added) == 1
 

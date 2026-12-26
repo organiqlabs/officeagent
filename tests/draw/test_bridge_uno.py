@@ -64,12 +64,7 @@ def test_add_slide_page_zero_shifts_existing_and_reports_zero(ctx, doc):
     from plugin.framework.uno_context import uno_same
 
     assert uno_same(current, new_page), "controller stayed on the pre-insert slide"
-    shaped = _exec(
-        doc,
-        ctx,
-        "shape_upsert",
-        {"action": "create", "shape_type": "rectangle", "x": 200, "y": 200, "width": 1000, "height": 500},
-    )
+    shaped = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 200, "y": 200, "width": 1000, "height": 500})
     assert shaped.get("status") == "ok", shaped
     assert shaped.get("page") == 0, shaped
     assert _has_marker(pages.getByIndex(1))
@@ -213,11 +208,7 @@ def test_shape_text_and_has_text_on_impress_shapes(ctx, doc):
     assert shape_has_text(notes_shape) is True
     assert shape_text(notes_shape) == ""
 
-    page_shapes = [
-        notes_page.getByIndex(i)
-        for i in range(notes_page.getCount())
-        if notes_page.getByIndex(i).getShapeType() == "com.sun.star.presentation.PageShape"
-    ]
+    page_shapes = [notes_page.getByIndex(i) for i in range(notes_page.getCount()) if notes_page.getByIndex(i).getShapeType() == "com.sun.star.presentation.PageShape"]
     assert page_shapes, "expected a PageShape on the Impress notes page"
     assert shape_has_text(page_shapes[0]) is False
     assert shape_text(page_shapes[0]) is None
@@ -555,9 +546,7 @@ def test_slide_move_is_one_undo_step_and_front_add_leaves_no_move_undo(ctx, doc)
     assert added.get("status") == "ok", added
     assert pages.getCount() == 5
     assert pages.getByIndex(1).Name == "A"
-    assert tuple(um.getAllUndoActionTitles() or ()) == (), (
-        f"slide_add(page=0) should not leave a Move slides undo step, got {tuple(um.getAllUndoActionTitles() or ())!r}"
-    )
+    assert tuple(um.getAllUndoActionTitles() or ()) == (), f"slide_add(page=0) should not leave a Move slides undo step, got {tuple(um.getAllUndoActionTitles() or ())!r}"
 
 
 @native_test

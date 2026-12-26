@@ -77,6 +77,4 @@ VISION_UNAVAILABLE = _code("VISION_UNAVAILABLE", "503 Service Unavailable")
 
 # Codes where a leased worker never ran the cell. Keeping the host-side lost-session
 # marker matters because dropping it would hide a reset kernel from the next sticky call.
-UNRUN_RESULT_CODES: frozenset[str] = frozenset(
-    {QUEUE_TIMEOUT, PAYLOAD_TOO_LARGE, WORKER_SPAWN_FAILED, WORKER_PIPE_BROKEN}
-)
+UNRUN_RESULT_CODES: frozenset[str] = frozenset({QUEUE_TIMEOUT, PAYLOAD_TOO_LARGE, WORKER_SPAWN_FAILED, WORKER_PIPE_BROKEN})

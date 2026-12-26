@@ -9,20 +9,8 @@ def test_run_ppt_master_venv_agent_redacts_thinking_tool_arguments() -> None:
     thinking_lines: list[str] = []
 
     def fake_turn(*, on_worker_event, **_kwargs):
-        on_worker_event(
-            {
-                "kind": "tool",
-                "name": "fetch_asset",
-                "arguments": {"api_key": "sk-ppt-secret", "url": "https://example.com/slide?key=ppt-key-1"},
-            }
-        )
-        on_worker_event(
-            {
-                "kind": "tool",
-                "name": "fetch_raw",
-                "arguments": "https://example.com/raw?token=ppt-tok-2",
-            }
-        )
+        on_worker_event({"kind": "tool", "name": "fetch_asset", "arguments": {"api_key": "sk-ppt-secret", "url": "https://example.com/slide?key=ppt-key-1"}})
+        on_worker_event({"kind": "tool", "name": "fetch_raw", "arguments": "https://example.com/raw?token=ppt-tok-2"})
         return {"status": "ok"}
 
     ctx = MagicMock()
@@ -31,10 +19,7 @@ def test_run_ppt_master_venv_agent_redacts_thinking_tool_arguments() -> None:
     ctx.append_thinking_callback = thinking_lines.append
     ctx.send_cancellation = None
 
-    with (
-        patch("plugin.framework.queue_executor.main.run", return_value="ppt_master:test"),
-        patch("plugin.ppt_master.venv.host.run_ppt_master_venv_turn", side_effect=fake_turn),
-    ):
+    with patch("plugin.framework.queue_executor.main.run", return_value="ppt_master:test"), patch("plugin.ppt_master.venv.host.run_ppt_master_venv_turn", side_effect=fake_turn):
         _run_ppt_master_venv_agent(ctx, query="make deck")
 
     assert len(thinking_lines) == 2

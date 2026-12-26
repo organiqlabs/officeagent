@@ -26,19 +26,7 @@ from com.sun.star.awt import Rectangle, WindowDescriptor
 
 from plugin.chatbot.dialogs import get_control_text, set_control_text, set_control_visible
 from plugin.chatbot.send_state import SendEvent, SendEventKind
-from plugin.chatbot.slash_commands import (
-    SlashCommand,
-    classify_slash_key,
-    filter_slash_commands,
-    format_slash_popup_item,
-    load_slash_lru,
-    parse_slash_text,
-    run_slash_command,
-    slash_ask_past_command_name,
-    slash_display_name,
-    slash_typed_prefix,
-    SlashResult,
-)
+from plugin.chatbot.slash_commands import SlashCommand, classify_slash_key, filter_slash_commands, format_slash_popup_item, load_slash_lru, parse_slash_text, run_slash_command, slash_ask_past_command_name, slash_display_name, slash_typed_prefix, SlashResult
 from plugin.framework.errors import best_effort, suppress_disposed, uno_read
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_listeners import BaseKeyHandler, BaseKeyListener, BaseMouseListener
@@ -201,19 +189,10 @@ def _overlay_offset(host: Any, ask: Any, qr: Any, ctx: Any = None) -> tuple[int,
     ask_xy = _location_on_screen(ask)
     if origin is None or ask_xy is None:
         return None
-    return (
-        ask_xy[0] - origin[0] - qr.X,
-        ask_xy[1] - origin[1] - qr.Y,
-    )
+    return (ask_xy[0] - origin[0] - qr.X, ask_xy[1] - origin[1] - qr.Y)
 
 
-def _above_ready_rect(
-    qr: Any,
-    rows: int,
-    *,
-    status_top: int | None,
-    height: int | None = None,
-) -> tuple[int, int, int, int]:
+def _above_ready_rect(qr: Any, rows: int, *, status_top: int | None, height: int | None = None) -> tuple[int, int, int, int]:
     """Dialog-local rect: ~6 rows above Ready (over transcript), else classic above Ask."""
     width = max(20, qr.Width)
     h = height if height is not None else _overlay_height(rows)
@@ -253,11 +232,7 @@ _WINDOW_CLASS_SIMPLE = 3
 _LISTBOX_WINDOW_ATTRS = 16
 
 
-def _create_ask_peer_listbox(
-    query_control: Any,
-    parent_control: Any = None,
-    send_listener: Any = None,
-) -> tuple[Any, Any, tuple[int, int]] | None:
+def _create_ask_peer_listbox(query_control: Any, parent_control: Any = None, send_listener: Any = None) -> tuple[Any, Any, tuple[int, int]] | None:
     """Borderless floatingwindow host + SIMPLE listbox child above Ready.
 
     ``floatingwindow`` with WindowAttributes 0 is a VCL overlap window in
@@ -268,9 +243,7 @@ def _create_ask_peer_listbox(
     Returns ``(listbox, host, offset)``; ``offset`` maps dialog-local
     rectangles to host coordinates (see ``_overlay_offset``).
     """
-    parent = (
-        _query_peer(parent_control) if parent_control is not None else None
-    ) or _query_peer(query_control)
+    parent = (_query_peer(parent_control) if parent_control is not None else None) or _query_peer(query_control)
     if parent is None:
         return None
     toolkit = _toolkit_for_peer(parent)
@@ -335,13 +308,7 @@ class SlashPopupController:
     _selected: int
     _disposed: bool
 
-    def __init__(
-        self,
-        control: Any,
-        send_listener: Any,
-        query_control: Any,
-        overlay_parent: Any = None,
-    ) -> None:
+    def __init__(self, control: Any, send_listener: Any, query_control: Any, overlay_parent: Any = None) -> None:
         self.query_control = query_control
         self.send_listener = send_listener
         self._overlay_parent = overlay_parent
@@ -468,11 +435,7 @@ class SlashPopupController:
         if slash_ask_past_command_name(text) or slash_typed_prefix(text) is None:
             self._hide_if_shown()
             return False
-        matches = filter_slash_commands(
-            text,
-            load_slash_lru(),
-            getattr(self.send_listener, "cached_doc_type", None),
-        )
+        matches = filter_slash_commands(text, load_slash_lru(), getattr(self.send_listener, "cached_doc_type", None))
         if not matches:
             return self._hide_if_shown()
         if not (self._open and matches == self._matches):
@@ -512,6 +475,7 @@ class SlashPopupController:
             self._attach_keys()
         self._attach_frame_keys()
         self._attach_toolkit_keys()
+
         # TOP host steals caret unless we return it — keep typing in Ask.
         def _focus_ask(label: str) -> None:
             if self._disposed:
@@ -522,14 +486,7 @@ class SlashPopupController:
         _focus_ask("after TOP show")
         _defer_to_next_turn(_focus_ask, "idle refocus")
 
-    def handle_key(
-        self,
-        key_code: int,
-        modifiers: int = 0,
-        key_char: Any = None,
-        *,
-        from_overlay: bool = False,
-    ) -> bool:
+    def handle_key(self, key_code: int, modifiers: int = 0, key_char: Any = None, *, from_overlay: bool = False) -> bool:
         """True when the popup consumed the key (do not Send / insert newline)."""
         if not ENABLE_SLASH or self._disposed:
             return False
@@ -598,6 +555,7 @@ class SlashPopupController:
         if cmd_obj is None:
             return
         arg = parsed[1] if parsed is not None and parsed[0].name == cmd_obj.name else ""
+
         # from_popup=True completes "/name " for presets instead of
         # running them with an empty argument from the partial filter text.
         def _accept_selected_cmd() -> None:

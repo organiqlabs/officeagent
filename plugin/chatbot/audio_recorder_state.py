@@ -70,11 +70,7 @@ class ReportErrorEffect:
 # --- Pure Transition Function ---
 
 
-def _audio_transition_invariants(
-    state: AudioRecorderState,
-    event: AudioRecorderEvent,
-    result: FsmTransition[AudioRecorderState],
-) -> bool:
+def _audio_transition_invariants(state: AudioRecorderState, event: AudioRecorderEvent, result: FsmTransition[AudioRecorderState]) -> bool:
     # crosshair: off
     if result.state.status not in _VALID_AUDIO_STATUSES:
         return False
@@ -86,13 +82,7 @@ def _audio_transition_invariants(
     return True
 
 
-@deal.pre(
-    lambda state, event: state.status in _VALID_AUDIO_STATUSES
-    and (
-        not isinstance(event, ErrorOccurredEvent)
-        or str_bounded(event.error_message, DEAL_MAX_SOURCE)
-    )
-)
+@deal.pre(lambda state, event: state.status in _VALID_AUDIO_STATUSES and (not isinstance(event, ErrorOccurredEvent) or str_bounded(event.error_message, DEAL_MAX_SOURCE)))
 @deal.ensure(_audio_transition_invariants)
 def next_state(state: AudioRecorderState, event: AudioRecorderEvent) -> FsmTransition[AudioRecorderState]:
     """Pure state transition for the audio recorder - NO SIDE EFFECTS"""

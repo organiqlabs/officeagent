@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dual-lane scheduler and per-task backend selection (no soffice, no API)."""
+
 from __future__ import annotations
 
 import sys
@@ -44,10 +45,7 @@ def test_declared_backend_defaults_string_and_flag_is_lo() -> None:
 
 def test_flag_ask_matches_headed_prompt_file() -> None:
     flag = next(ex for ex in ALL_EXAMPLES if ex["task_id"] == "python_shapes_flag")
-    prompt = (
-        Path(__file__).resolve().parents[2]
-        / "docs/eval/eval-2/python-shapes-flag/prompt.writeragent.txt"
-    )
+    prompt = Path(__file__).resolve().parents[2] / "docs/eval/eval-2/python-shapes-flag/prompt.writeragent.txt"
     assert prompt.read_text(encoding="utf-8").strip() == PYTHON_SHAPES_FLAG_ASK
     assert flag["user_question"] == PYTHON_SHAPES_FLAG_ASK
 
@@ -183,15 +181,7 @@ def test_lanes_overlap_string_and_lo_pool() -> None:
         return "string"
 
     started = time.monotonic()
-    results = run_dual_lane(
-        [
-            ("lo", lambda: _sleep_job(events, lock, "lo1", 0.15)),
-            ("string", string_job),
-            ("lo", lambda: _sleep_job(events, lock, "lo2", 0.15)),
-        ],
-        string_workers=2,
-        lo_workers=2,
-    )
+    results = run_dual_lane([("lo", lambda: _sleep_job(events, lock, "lo1", 0.15)), ("string", string_job), ("lo", lambda: _sleep_job(events, lock, "lo2", 0.15))], string_workers=2, lo_workers=2)
     wall = time.monotonic() - started
     assert results == ["lo1", "string", "lo2"]
     times = {name: stamp for name, stamp in events}
@@ -210,14 +200,7 @@ def test_supplied_lane_width_wins_over_lo_workers() -> None:
     events, lock = _events()
     lane = LoLane(workers=1)
     try:
-        results = run_dual_lane(
-            [
-                ("lo", lambda: _sleep_job(events, lock, "lo1", 0.05)),
-                ("lo", lambda: _sleep_job(events, lock, "lo2", 0.05)),
-            ],
-            lo_lane=lane,
-            lo_workers=4,
-        )
+        results = run_dual_lane([("lo", lambda: _sleep_job(events, lock, "lo1", 0.05)), ("lo", lambda: _sleep_job(events, lock, "lo2", 0.05))], lo_lane=lane, lo_workers=4)
     finally:
         lane.close()
     assert results == ["lo1", "lo2"]
@@ -244,10 +227,7 @@ def test_string_job_does_not_wait_on_lo_queue() -> None:
         mark("string-end")
         return "string"
 
-    results = run_dual_lane(
-        [("lo", lo_job), ("string", string_job)],
-        string_workers=2,
-    )
+    results = run_dual_lane([("lo", lo_job), ("string", string_job)], string_workers=2)
     assert results == ["lo", "string"]
     times = {name: stamp for name, stamp in events}
     assert times["string-end"] < times["lo-end"]
@@ -270,45 +250,10 @@ def test_auto_eval_overlaps_string_and_lo(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("llm_chat_eval.run_llm_chat_eval", fake_run)
     from eval_core import run_eval_on_examples_llm
 
-    string_ex = SimpleNamespace(
-        document_content="x",
-        user_question="q",
-        task_id="comment_management",
-        expected_contains=[],
-        reject_contains=[],
-        rubric="",
-        gold_document="gold",
-        is_non_trivial=False,
-        category="structural",
-        use_quality_judge=False,
-        backend="string",
-    )
-    lo_ex = SimpleNamespace(
-        document_content="x",
-        user_question="q",
-        task_id="table_from_mess",
-        expected_contains=[],
-        reject_contains=[],
-        rubric="",
-        gold_document="gold",
-        is_non_trivial=False,
-        category="structural",
-        use_quality_judge=False,
-        backend="lo",
-    )
+    string_ex = SimpleNamespace(document_content="x", user_question="q", task_id="comment_management", expected_contains=[], reject_contains=[], rubric="", gold_document="gold", is_non_trivial=False, category="structural", use_quality_judge=False, backend="string")
+    lo_ex = SimpleNamespace(document_content="x", user_question="q", task_id="table_from_mess", expected_contains=[], reject_contains=[], rubric="", gold_document="gold", is_non_trivial=False, category="structural", use_quality_judge=False, backend="lo")
     started = time.monotonic()
-    results = run_eval_on_examples_llm(
-        [string_ex, lo_ex],
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        model="scripted",
-        backend="auto",
-        student="llm",
-        no_judge=True,
-        bust_cache=False,
-        quiet=True,
-        string_jobs=2,
-    )
+    results = run_eval_on_examples_llm([string_ex, lo_ex], endpoint="https://openrouter.ai/api/v1", api_key="", model="scripted", backend="auto", student="llm", no_judge=True, bust_cache=False, quiet=True, string_jobs=2)
     wall = time.monotonic() - started
     assert [r.task_id for r in results] == ["comment_management", "table_from_mess"]
     times = {name: stamp for name, stamp, _backend in events}
@@ -333,21 +278,10 @@ def test_flag_row_bumps_tool_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
 
     flag = next(ex for ex in to_eval_examples(ALL_EXAMPLES) if ex.task_id == "python_shapes_flag")
     # CLI string forces the string world. Scoring fails closed; no soffice.
-    rows = run_eval_on_examples_llm(
-        [flag],
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        model="m",
-        backend="string",
-        student="llm",
-        no_judge=True,
-        bust_cache=False,
-        quiet=True,
-        max_tool_rounds=25,
-    )
+    rows = run_eval_on_examples_llm([flag], endpoint="https://openrouter.ai/api/v1", api_key="", model="m", backend="string", student="llm", no_judge=True, bust_cache=False, quiet=True, max_tool_rounds=25)
     assert captured["rounds"] == 50
     assert captured["backend"] == "string"
-    assert "domain=\"python\"" in str(captured["prompt"])
+    assert 'domain="python"' in str(captured["prompt"])
     assert rows[0].oracle_failures
     assert "string simulator" in rows[0].oracle_failures[0]
 
@@ -364,9 +298,7 @@ def test_string_cli_refuses_explicit_flag(capsys: pytest.CaptureFixture[str]) ->
 def test_string_scripted_cli_skips_flag(capsys: pytest.CaptureFixture[str]) -> None:
     import run_eval
 
-    code = run_eval.main(
-        ["--backend", "string", "--student", "scripted", "--no-bust-cache"]
-    )
+    code = run_eval.main(["--backend", "string", "--student", "scripted", "--no-bust-cache"])
     out = capsys.readouterr().out
     assert code == 0
     # Both backend=lo rows are skipped (order is dataset order).
@@ -375,9 +307,7 @@ def test_string_scripted_cli_skips_flag(capsys: pytest.CaptureFixture[str]) -> N
     assert "backend=lo" in out
 
 
-def test_auto_scripted_cli_skips_flag(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_auto_scripted_cli_skips_flag(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     """Flag has no scripted replay; org_chart/solar_sld do and still need LO.
 
     Unit CI has no real UNO. Keep product selection (flag skipped, org_chart +
@@ -395,22 +325,12 @@ def test_auto_scripted_cli_skips_flag(
         selected = real_select_pack(*args, **kwargs)  # type: ignore[arg-type]
         if selected.error:
             return selected
-        product_selected_ids.extend(
-            getattr(ex, "task_id", "") for ex in selected.examples
-        )
+        product_selected_ids.extend(getattr(ex, "task_id", "") for ex in selected.examples)
         kept = [ex for ex in selected.examples if declared_backend(ex) != "lo"]
         notes = list(selected.notes)
-        dropped = [
-            getattr(ex, "task_id", "") or "?"
-            for ex in selected.examples
-            if declared_backend(ex) == "lo"
-        ]
+        dropped = [getattr(ex, "task_id", "") or "?" for ex in selected.examples if declared_backend(ex) == "lo"]
         if dropped:
-            notes.append(
-                "Unit-test: not starting LO for "
-                + ", ".join(dropped)
-                + " (no soffice in unit CI)."
-            )
+            notes.append("Unit-test: not starting LO for " + ", ".join(dropped) + " (no soffice in unit CI).")
         return PackSelection(kept, notes)
 
     monkeypatch.setattr(run_eval, "select_pack", select_pack_without_lo_bootstrap)
@@ -420,9 +340,7 @@ def test_auto_scripted_cli_skips_flag(
 
     monkeypatch.setattr(tools_lo.default_backend, "start", _boom)
 
-    code = run_eval.main(
-        ["--backend", "auto", "--student", "scripted", "--no-bust-cache"]
-    )
+    code = run_eval.main(["--backend", "auto", "--student", "scripted", "--no-bust-cache"])
     out = capsys.readouterr().out
     assert code == 0
     assert "python_shapes_flag" not in product_selected_ids

@@ -328,7 +328,7 @@ def textsplit(text: Any, col_delimiter: Any, row_delimiter: Any = None, ignore_e
         # not [[""]].
         if s == "":
             return float("nan")
-        ci = (match_mode == 1)  # only 1 is case-insensitive; other modes split case-sensitively
+        ci = match_mode == 1  # only 1 is case-insensitive; other modes split case-sensitively
         # bool("0") is true, so a zero flag dropped empty pieces.
         # ScTextSplit uses GetBool(), which is GetDouble() != 0.
         skip_empty = as_nonzero(ignore_empty)
@@ -404,12 +404,7 @@ def tinv(prob: Any, df: Any) -> float:
 def trend(*args: Any) -> Any:
     if not args:
         return "#VALUE!"
-    return trend_fit(
-        args[0],
-        args[1] if len(args) > 1 else None,
-        args[2] if len(args) > 2 else None,
-        args[3] if len(args) > 3 else True,
-    )
+    return trend_fit(args[0], args[1] if len(args) > 1 else None, args[2] if len(args) > 2 else None, args[3] if len(args) > 3 else True)
 
 
 @propagate_errors
@@ -640,9 +635,7 @@ def varpa(*args: Any) -> float:
 # weekend code 11 means Sunday is the day off, not that the week starts Monday.
 # System-1 WEEKNUM week start, same Monday=0 numbering. 21 and 150 are ISO.
 # weekday return_type 3 is date.weekday() and is not in this table.
-_WEEKNUM_WEEK_START: dict[int, int] = {
-    1: 6, 2: 0, 11: 0, 12: 1, 13: 2, 14: 3, 15: 4, 16: 5, 17: 6,
-}
+_WEEKNUM_WEEK_START: dict[int, int] = {1: 6, 2: 0, 11: 0, 12: 1, 13: 2, 14: 3, 15: 4, 16: 5, 17: 6}
 
 
 @propagate_errors
@@ -733,12 +726,7 @@ def weibull(x: Any, alpha: Any, beta: Any, cumulative: Any = True) -> float:
     return float(st.weibull_min.pdf(val, a, scale=b))
 
 
-def _advance_workdays(
-    start: dt.date,
-    remaining: int,
-    weekend_days: set[int],
-    holidays: set[dt.date],
-) -> dt.date | None:
+def _advance_workdays(start: dt.date, remaining: int, weekend_days: set[int], holidays: set[dt.date]) -> dt.date | None:
     """Move ``remaining`` working days from ``start`` (start itself is not counted).
 
     The previous loop added one calendar day per iteration, so the work was
@@ -793,12 +781,7 @@ def _advance_workdays(
         return None
 
 
-def _workday_serial(
-    start_date: Any,
-    days: Any,
-    weekend_days: set[int],
-    holidays: Any | None,
-) -> float:
+def _workday_serial(start_date: Any, days: Any, weekend_days: set[int], holidays: Any | None) -> float:
     curr = serial_to_date(start_date)
     if curr is None:
         return float("nan")
@@ -884,12 +867,7 @@ def _modes_supported(match_mode: int | float, search_mode: int | float) -> tuple
     return (mm, sm) if mm in _MATCH_MODES and sm in _SEARCH_MODES else None
 
 
-def _find_match_index(
-    lookup_val: Any,
-    lookup_arr: Any,
-    match_mode: int = 0,
-    search_mode: int = 1,
-) -> int | None:
+def _find_match_index(lookup_val: Any, lookup_arr: Any, match_mode: int = 0, search_mode: int = 1) -> int | None:
     """Find 0-based index matching Excel lookup semantics (exact, smaller, larger, wildcard)."""
     # dtype=object keeps numbers as numbers. Text matches case-insensitively.
     # A text match_mode or search_mode is left to the worker exception path, which returns #VALUE!.
@@ -911,10 +889,7 @@ def _find_match_index(
             return cell == target
 
     if mm == 2 and isinstance(lookup_val, str):
-        return next(
-            (idx for idx in indices if isinstance(l_flat[idx], str) and wildcard_fullmatch(lookup_val, l_flat[idx])),
-            None,
-        )
+        return next((idx for idx in indices if isinstance(l_flat[idx], str) and wildcard_fullmatch(lookup_val, l_flat[idx])), None)
     exact = next((idx for idx in indices if _is_exact(l_flat[idx], lookup_val)), None)
     if mm == 0 or mm == 2 or exact is not None:
         return exact
@@ -929,9 +904,7 @@ def _find_match_index(
             diff = float(l_flat[idx]) - target_f
         except (ValueError, TypeError, OverflowError):
             continue
-        if (mm == -1 and diff < 0 and (best_diff is None or diff > best_diff)) or (
-            mm == 1 and diff > 0 and (best_diff is None or diff < best_diff)
-        ):
+        if (mm == -1 and diff < 0 and (best_diff is None or diff > best_diff)) or (mm == 1 and diff > 0 and (best_diff is None or diff < best_diff)):
             best_idx, best_diff = idx, diff
     return best_idx
 
@@ -1297,10 +1270,7 @@ def _parse_serial_str(text: str) -> float | None:
 
 
 _DATETIME64_BOUNDS: dict[str, tuple[int, int]] = {
-    unit: (
-        int(np.datetime64("0001-01-01" if unit in ("Y", "M", "W", "D") else "0001-01-01T00:00:00", unit).view("int64")),
-        int(np.datetime64("9999-12-31" if unit in ("Y", "M", "W", "D") else "9999-12-31T23:59:59.999999", unit).view("int64")),
-    )
+    unit: (int(np.datetime64("0001-01-01" if unit in ("Y", "M", "W", "D") else "0001-01-01T00:00:00", unit).view("int64")), int(np.datetime64("9999-12-31" if unit in ("Y", "M", "W", "D") else "9999-12-31T23:59:59.999999", unit).view("int64")))
     for unit in ("Y", "M", "W", "D", "h", "m", "s", "ms", "us")
 }
 

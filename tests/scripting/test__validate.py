@@ -128,14 +128,7 @@ def test_validate_sandbox_ast_rejects_global() -> None:
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="Type parameters are syntax from Python 3.12 on")
-@pytest.mark.parametrize(
-    ("code", "kind"),
-    [
-        ("def f[T](x: T) -> T:\n    return x", "TypeVar"),
-        ("class A[**P]: pass", "ParamSpec"),
-        ("class A[*Ts]: pass", "TypeVarTuple"),
-    ],
-)
+@pytest.mark.parametrize(("code", "kind"), [("def f[T](x: T) -> T:\n    return x", "TypeVar"), ("class A[**P]: pass", "ParamSpec"), ("class A[*Ts]: pass", "TypeVarTuple")])
 def test_type_parameters_are_refused(code: str, kind: str) -> None:
     assert validate_sandbox_ast(ast.parse(code), list(BASE_BUILTIN_MODULES)) == (f"{kind} is not supported on line 1.", 1)
 
@@ -155,16 +148,10 @@ def test_validate_sandbox_ast_writeragent_star_still_blocks_secrets() -> None:
     config_err = validate_sandbox_ast(ast.parse("import writeragent.framework.config"), allowed)
     assert config_err is not None
     assert "writeragent.framework.config" in config_err[0]
-    llm_err = validate_sandbox_ast(
-        ast.parse("from writeragent.framework.client.llm_client import LlmClient"),
-        allowed,
-    )
+    llm_err = validate_sandbox_ast(ast.parse("from writeragent.framework.client.llm_client import LlmClient"), allowed)
     assert llm_err is not None
     assert "llm_client" in llm_err[0]
-    assert validate_sandbox_ast(
-        ast.parse("from writeragent.scripting.analysis import run_analysis"),
-        allowed,
-    ) is None
+    assert validate_sandbox_ast(ast.parse("from writeragent.scripting.analysis import run_analysis"), allowed) is None
     assert validate_sandbox_ast(ast.parse("import duckdb"), allowed) is None
     assert validate_sandbox_ast(ast.parse("import duckdb.functional"), allowed) is None
 
@@ -174,10 +161,7 @@ def test_validate_sandbox_ast_allows_future_and_collections_abc() -> None:
     assert validate_sandbox_ast(ast.parse("from __future__ import annotations\nresult = 1\n"), imports) is None
     assert validate_sandbox_ast(ast.parse("import collections.abc\n"), imports) is None
     assert validate_sandbox_ast(ast.parse("from collections.abc import Mapping\n"), imports) is None
-    assert validate_sandbox_ast(ast.parse("import subprocess\n"), ["*"]) == (
-        "Import of subprocess is not allowed on line 1.",
-        1,
-    )
+    assert validate_sandbox_ast(ast.parse("import subprocess\n"), ["*"]) == ("Import of subprocess is not allowed on line 1.", 1)
 
 
 def test_recursion_error_is_parse_error() -> None:
@@ -209,16 +193,10 @@ def test_long_source_is_not_cached() -> None:
 
 def test_value_error_from_parse_is_cached_parse_error() -> None:
     imports = list(BASE_BUILTIN_MODULES)
-    with patch(
-        "ast.parse",
-        side_effect=ValueError("source code string cannot contain null bytes"),
-    ) as mock_parse:
+    with patch("ast.parse", side_effect=ValueError("source code string cannot contain null bytes")) as mock_parse:
         e1 = get_hot_entry("result = 1", imports)
         assert e1.module is None
-        assert (
-            e1.error
-            == "Code parsing failed due to: ValueError: source code string cannot contain null bytes"
-        )
+        assert e1.error == "Code parsing failed due to: ValueError: source code string cannot contain null bytes"
 
         e2 = get_hot_entry("result = 1", imports)
         assert mock_parse.call_count == 1
@@ -261,13 +239,7 @@ def test_blocked_entries_fit_cache_key() -> None:
     from plugin.contrib.compiled_python_executor.policy import FILE_BLOCKED_MODULES, NETWORK_BLOCKED_MODULES
     from plugin.scripting.sandbox_imports import PUBLIC_PLUGIN_IMPORTS
 
-    for seq in (
-        DANGEROUS_MODULES,
-        NETWORK_BLOCKED_MODULES,
-        FILE_BLOCKED_MODULES,
-        BASE_BUILTIN_MODULES,
-        PUBLIC_PLUGIN_IMPORTS,
-    ):
+    for seq in (DANGEROUS_MODULES, NETWORK_BLOCKED_MODULES, FILE_BLOCKED_MODULES, BASE_BUILTIN_MODULES, PUBLIC_PLUGIN_IMPORTS):
         for name in seq:
             assert "\0" not in name
             assert "\n" not in name
@@ -275,18 +247,9 @@ def test_blocked_entries_fit_cache_key() -> None:
 
 def test_validate_sandbox_ast_rejects_importfrom_forbidden_dunder() -> None:
     imports = list(BASE_BUILTIN_MODULES)
-    assert validate_sandbox_ast(ast.parse("from re import __loader__"), imports) == (
-        "Forbidden access to dunder attribute: __loader__ on line 1.",
-        1,
-    )
-    assert validate_sandbox_ast(ast.parse("from re import __spec__"), imports) == (
-        "Forbidden access to dunder attribute: __spec__ on line 1.",
-        1,
-    )
-    assert validate_sandbox_ast(ast.parse("from re import __dict__"), imports) == (
-        "Forbidden access to dunder attribute: __dict__ on line 1.",
-        1,
-    )
+    assert validate_sandbox_ast(ast.parse("from re import __loader__"), imports) == ("Forbidden access to dunder attribute: __loader__ on line 1.", 1)
+    assert validate_sandbox_ast(ast.parse("from re import __spec__"), imports) == ("Forbidden access to dunder attribute: __spec__ on line 1.", 1)
+    assert validate_sandbox_ast(ast.parse("from re import __dict__"), imports) == ("Forbidden access to dunder attribute: __dict__ on line 1.", 1)
     assert validate_sandbox_ast(ast.parse("from re import __version__"), imports) is None
     assert validate_sandbox_ast(ast.parse("from collections.abc import Mapping"), imports) is None
 
@@ -303,12 +266,7 @@ def test_get_hot_entry_top_level_signals_cache_syntax_error() -> None:
 
 def test_sandbox_ast_validation_denylist_table() -> None:
     imports = list(BASE_BUILTIN_MODULES)
-    denied = [
-        "def f(): yield 1",
-        "def f():\n    yield from [1]",
-        "@dec\ndef f(): pass",
-        "@dec\nclass C: pass",
-    ]
+    denied = ["def f(): yield 1", "def f():\n    yield from [1]", "@dec\ndef f(): pass", "@dec\nclass C: pass"]
     if hasattr(ast, "TryStar"):
         denied.append("try:\n    pass\nexcept* Exception:\n    pass")
 
@@ -316,11 +274,7 @@ def test_sandbox_ast_validation_denylist_table() -> None:
         entry = get_hot_entry(code, imports)
         assert entry.error is not None
 
-    allowed = [
-        "def f(): return 1",
-        "class C:\n    pass",
-        "try:\n    pass\nexcept Exception:\n    pass",
-    ]
+    allowed = ["def f(): return 1", "class C:\n    pass", "try:\n    pass\nexcept Exception:\n    pass"]
     for code in allowed:
         entry = get_hot_entry(code, imports)
         assert entry.error is None
@@ -360,13 +314,7 @@ def test_validate_sandbox_ast_safe_code() -> None:
 
 
 @pytest.mark.verification
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("x = obj.__code__", "Forbidden access to dunder attribute", id="test_validate_sandbox_ast_forbidden_dunder"),
-        pytest.param("import subprocess", "Import of subprocess is not allowed", id="test_validate_sandbox_ast_unauthorized_import"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param("x = obj.__code__", "Forbidden access to dunder attribute", id="test_validate_sandbox_ast_forbidden_dunder"), pytest.param("import subprocess", "Import of subprocess is not allowed", id="test_validate_sandbox_ast_unauthorized_import")])
 def test_validate_sandbox_ast_forbidden_dunder(value, value_2) -> None:
     code = value
     module = ast.parse(code)
@@ -376,18 +324,7 @@ def test_validate_sandbox_ast_forbidden_dunder(value, value_2) -> None:
 
 
 @pytest.mark.verification
-@pytest.mark.parametrize(
-    "attr",
-    (
-        "__code__",
-        "__globals__",
-        "__subclasses__",
-        "__builtins__",
-        "__class__",
-        "__dict__",
-        "__mro__",
-    ),
-)
+@pytest.mark.parametrize("attr", ("__code__", "__globals__", "__subclasses__", "__builtins__", "__class__", "__dict__", "__mro__"))
 def test_validate_sandbox_ast_forbidden_dunder_attributes(attr: str) -> None:
     module = ast.parse(f"x = obj.{attr}")
     error = validate_sandbox_ast(module, ["math"])
@@ -433,18 +370,9 @@ def test_import_and_dunder_refusals_include_line_numbers_and_context() -> None:
 
 def test_blocked_statement_context_uses_python_physical_lines() -> None:
     imports = list(BASE_BUILTIN_MODULES)
-    assert (
-        get_hot_entry("s = 'a\u2028b'\nglobal x", imports).error
-        == "Global is not supported on line 2.\nglobal x"
-    )
-    assert (
-        get_hot_entry("x = 1\n\x0cy = 2\nglobal z", imports).error
-        == "Global is not supported on line 3.\nglobal z"
-    )
-    assert (
-        get_hot_entry("x = 1\rglobal z", imports).error
-        == "Global is not supported on line 2.\nglobal z"
-    )
+    assert get_hot_entry("s = 'a\u2028b'\nglobal x", imports).error == "Global is not supported on line 2.\nglobal x"
+    assert get_hot_entry("x = 1\n\x0cy = 2\nglobal z", imports).error == "Global is not supported on line 3.\nglobal z"
+    assert get_hot_entry("x = 1\rglobal z", imports).error == "Global is not supported on line 2.\nglobal z"
 
 
 def test_rejection_lineno_preserves_header_across_non_lf_separators() -> None:
@@ -480,12 +408,7 @@ def test_refused_import_is_none_for_other_refusals(code: str) -> None:
 
 def test_same_source_under_two_import_rules() -> None:
     """The parse/validation cache keys on Policy so opposite import rules do not share a verdict."""
-    pairs = [
-        (Policy(imports=Allow("fractions")), Policy(imports=Block(extra=["fractions"]))),
-        (Policy(imports=Block(extra=["fractions"])), Policy(imports=Allow("fractions"))),
-        (Policy(imports=Block()), Policy(imports=Allow())),
-        (Policy(imports=Allow()), Policy(imports=Block())),
-    ]
+    pairs = [(Policy(imports=Allow("fractions")), Policy(imports=Block(extra=["fractions"]))), (Policy(imports=Block(extra=["fractions"])), Policy(imports=Allow("fractions"))), (Policy(imports=Block()), Policy(imports=Allow())), (Policy(imports=Allow()), Policy(imports=Block()))]
     code = "import json"
     for first, second in pairs:
         hot_cache._cache.clear()

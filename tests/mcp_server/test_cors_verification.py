@@ -10,12 +10,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from plugin.mcp_server.cors import (
-    normalize_cors_origin,
-    normalize_origins_list,
-    set_allow_private_origins,
-    set_extra_allowed_origins,
-)
+from plugin.mcp_server.cors import normalize_cors_origin, normalize_origins_list, set_allow_private_origins, set_extra_allowed_origins
 from tests.harness.vhs_budget import vhs_max_examples
 
 _VALID_ORIGINS = st.builds(

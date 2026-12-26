@@ -28,9 +28,7 @@ def test_is_agent_visible_sheet_hides_leading_underscore():
 
 
 def test_filter_agent_sheet_names_keeps_normal_omits_internals():
-    assert filter_agent_sheet_names(
-        ["Sheet1", "_foo", "__Anonymous_Sheet_DB__0", "Q1"]
-    ) == ["Sheet1", "Q1"]
+    assert filter_agent_sheet_names(["Sheet1", "_foo", "__Anonymous_Sheet_DB__0", "Q1"]) == ["Sheet1", "Q1"]
 
 
 def _mock_sheet(*, protected: bool = False, visible: bool = True) -> MagicMock:
@@ -51,16 +49,11 @@ def _sheets_doc(*names: str) -> MagicMock:
 
 
 def test_list_sheets_omits_leading_underscore_names():
-    ctx = SimpleNamespace(
-        doc=_sheets_doc("Sheet1", "_foo", "__Anonymous_Sheet_DB__0", "Data")
-    )
+    ctx = SimpleNamespace(doc=_sheets_doc("Sheet1", "_foo", "__Anonymous_Sheet_DB__0", "Data"))
     result = calc_tool("sheet_list").execute_safe(ctx)
 
     assert result["status"] == "ok"
-    assert result["result"] == [
-        {"name": "Sheet1", "protected": False, "visible": True},
-        {"name": "Data", "protected": False, "visible": True},
-    ]
+    assert result["result"] == [{"name": "Sheet1", "protected": False, "visible": True}, {"name": "Data", "protected": False, "visible": True}]
     names = [entry["name"] for entry in result["result"]]
     assert "_foo" not in names
     assert "__Anonymous_Sheet_DB__0" not in names
@@ -68,10 +61,7 @@ def test_list_sheets_omits_leading_underscore_names():
 
 def test_get_sheet_summary_rejects_leading_underscore_names():
     ctx = SimpleNamespace(doc=MagicMock())
-    with (
-        patch("plugin.calc.sheets.CalcBridge"),
-        patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls,
-    ):
+    with patch("plugin.calc.sheets.CalcBridge"), patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls:
         for hidden in ("_foo", "__Anonymous_Sheet_DB__0"):
             result = calc_tool("get_sheet_summary").execute_safe(ctx, sheet=hidden)
             assert result["status"] == "error"
@@ -82,10 +72,7 @@ def test_get_sheet_summary_rejects_leading_underscore_names():
 def test_get_sheet_summary_keeps_normal_names():
     ctx = SimpleNamespace(doc=MagicMock())
     summary = {"sheet_name": "Sheet1", "used_range": "A1:B2", "headers": ["A", "B"]}
-    with (
-        patch("plugin.calc.sheets.CalcBridge"),
-        patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls,
-    ):
+    with patch("plugin.calc.sheets.CalcBridge"), patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls:
         analyzer_cls.return_value.get_sheet_summary.return_value = summary
         result = calc_tool("get_sheet_summary").execute_safe(ctx, sheet="Sheet1")
 
@@ -96,10 +83,7 @@ def test_get_sheet_summary_keeps_normal_names():
 
 def test_get_sheet_summary_rejects_active_internal_sheet_with_invalid_param():
     ctx = SimpleNamespace(doc=MagicMock())
-    with (
-        patch("plugin.calc.sheets.CalcBridge"),
-        patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls,
-    ):
+    with patch("plugin.calc.sheets.CalcBridge"), patch("plugin.calc.sheets.SheetAnalyzer") as analyzer_cls:
         analyzer_cls.return_value.get_sheet_summary.return_value = {"sheet_name": "__Anonymous_Sheet_DB__0"}
         result = calc_tool("get_sheet_summary").execute_safe(ctx)
 
@@ -141,13 +125,7 @@ def _make_doc_with_sheets():
 
 
 @pytest.mark.parametrize(
-    ("tool_name", "kwargs", "check_hint"),
-    [
-        ("sheet_switch", {"sheet": "NoSuchSheet"}, True),
-        ("sheet_rename", {"old_name": "NoSuchSheet", "new_name": "NewName"}, False),
-        ("sheet_delete", {"sheet": "NoSuchSheet"}, False),
-        ("sheet_protect", {"sheet": "NoSuchSheet", "protect": True}, False),
-    ],
+    ("tool_name", "kwargs", "check_hint"), [("sheet_switch", {"sheet": "NoSuchSheet"}, True), ("sheet_rename", {"old_name": "NoSuchSheet", "new_name": "NewName"}, False), ("sheet_delete", {"sheet": "NoSuchSheet"}, False), ("sheet_protect", {"sheet": "NoSuchSheet", "protect": True}, False)]
 )
 def test_sheet_tool_missing_name_returns_uno_object_error(tool_name, kwargs, check_hint):
     doc, _ = _make_doc_with_sheets()
@@ -236,9 +214,7 @@ def test_rename_sheet_set_name_noop_errors_and_does_not_migrate():
     doc.getSheets.return_value.getByName.return_value = sheet
     ctx = SimpleNamespace(doc=doc)
 
-    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch(
-        "plugin.calc.sheets.migrate_sheet_rename"
-    ) as migrate_mock:
+    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch("plugin.calc.sheets.migrate_sheet_rename") as migrate_mock:
         bridge_cls.return_value.get_sheet.return_value = sheet
         res = calc_tool("sheet_rename").execute_safe(ctx, old_name="Sheet1", new_name="Sheet Renamed")
         assert res["status"] == "error"
@@ -263,9 +239,7 @@ def test_rename_sheet_case_only_rename_allowed():
     sheet.getName.return_value = "sheet1"
     ctx = SimpleNamespace(doc=doc)
 
-    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch(
-        "plugin.calc.sheets.migrate_sheet_rename"
-    ) as migrate_mock:
+    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch("plugin.calc.sheets.migrate_sheet_rename") as migrate_mock:
         bridge_cls.return_value.get_sheet.return_value = sheet
         res = calc_tool("sheet_rename").execute_safe(ctx, old_name="Sheet1", new_name="sheet1")
         assert res["status"] == "ok"
@@ -320,13 +294,7 @@ def test_delete_sheet_refuses_when_formulas_reference_it_until_confirm():
     sheets.getByName("Data").getRangeAddress.return_value = SimpleNamespace(Sheet=1)
     ctx = SimpleNamespace(doc=doc)
 
-    with (
-        patch("plugin.calc.sheets.CalcBridge") as bridge_cls,
-        patch(
-            "plugin.calc.sheets.refs_to_sheet",
-            return_value=SheetRefs([("Sheet1", 0, 0)], [("global", "DataRange")]),
-        ),
-    ):
+    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch("plugin.calc.sheets.refs_to_sheet", return_value=SheetRefs([("Sheet1", 0, 0)], [("global", "DataRange")])):
         bridge_cls.return_value.get_sheet.return_value = sheets.getByName("Data")
 
         refused = calc_tool("sheet_delete").execute_safe(ctx, sheet="Data")
@@ -352,13 +320,7 @@ def test_delete_sheet_refuses_when_charts_or_pivots_reference_it_until_confirm()
     sheets.getByName("Src").getRangeAddress.return_value = SimpleNamespace(Sheet=1)
     ctx = SimpleNamespace(doc=doc)
 
-    with (
-        patch("plugin.calc.sheets.CalcBridge") as bridge_cls,
-        patch(
-            "plugin.calc.sheets.refs_to_sheet",
-            return_value=SheetRefs(charts=[("Sheet1", "SrcChart")], pivots=[("Sheet1", "SrcPivot")]),
-        ),
-    ):
+    with patch("plugin.calc.sheets.CalcBridge") as bridge_cls, patch("plugin.calc.sheets.refs_to_sheet", return_value=SheetRefs(charts=[("Sheet1", "SrcChart")], pivots=[("Sheet1", "SrcPivot")])):
         bridge_cls.return_value.get_sheet.return_value = sheets.getByName("Src")
 
         refused = calc_tool("sheet_delete").execute_safe(ctx, sheet="Src")
@@ -514,11 +476,7 @@ def test_sheet_verbs_refuse_internal_sheet_with_one_sentence(tool_name, kwargs, 
     with patch("plugin.calc.sheets.CalcBridge") as bridge_cls:
         bridge_cls.return_value.get_sheet.return_value = hidden_sheet
         res = calc_tool(tool_name).execute_safe(ctx, **kwargs)
-    assert res == {
-        "status": "error",
-        "code": "INVALID_PARAM",
-        "message": f"Cannot {verb} internal sheet '_hidden'.",
-    }
+    assert res == {"status": "error", "code": "INVALID_PARAM", "message": f"Cannot {verb} internal sheet '_hidden'."}
     sheets.removeByName.assert_not_called()
     sheets.copyByName.assert_not_called()
     sheets.moveByName.assert_not_called()
@@ -558,15 +516,7 @@ def test_sheet_move_position_bound_is_count_minus_one():
     sheets.moveByName.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("tool_name", "kwargs"),
-    [
-        ("sheet_move", {"sheet": "A", "position": True}),
-        ("sheet_create", {"sheet": "New", "position": "two"}),
-        ("sheet_copy", {"source": "A", "new_name": "B", "position": 1.5}),
-        ("sheet_hide", {"sheet": "A", "visible": "notabool"}),
-    ],
-)
+@pytest.mark.parametrize(("tool_name", "kwargs"), [("sheet_move", {"sheet": "A", "position": True}), ("sheet_create", {"sheet": "New", "position": "two"}), ("sheet_copy", {"source": "A", "new_name": "B", "position": 1.5}), ("sheet_hide", {"sheet": "A", "visible": "notabool"})])
 def test_sheet_schema_rejects_wrong_types_before_execute(tool_name, kwargs):
     tool = calc_tool(tool_name)
     prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), tool_name, kwargs)

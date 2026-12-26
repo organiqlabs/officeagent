@@ -47,11 +47,7 @@ class TestWriterToolsSmoke:
         doc = WriterDocStub()
         idx_names = {t.name for t in registry.get_tools(doc=doc, active_domain="indexes", exclude_tiers=())}
         bib_names = {t.name for t in registry.get_tools(doc=doc, active_domain="bibliography", exclude_tiers=())}
-        for name in (
-            "bibliography_insert_citation",
-            "bibliography_list_citations",
-            "bibliography_generate",
-        ):
+        for name in ("bibliography_insert_citation", "bibliography_list_citations", "bibliography_generate"):
             assert name not in idx_names, f"mock bibliography tool {name!r} must stay unregistered"
             assert name not in bib_names
 

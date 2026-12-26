@@ -32,6 +32,7 @@ def test_structural_tools_execution(ctx, doc):
 
     # Test BookmarkList via registry
     from plugin.app import get_tools
+
     registry = get_tools()
     list_bm_tool = registry.get("bookmark_list")
     assert list_bm_tool is not None, "list_bookmarks tool not found in registry"
@@ -137,7 +138,7 @@ def test_clone_heading_block_without_tracked_deletions_uno(ctx, doc):
     # 1. Setup a heading and some body text
     cursor.setPropertyValue("ParaStyleName", "Heading 1")
     text.insertString(cursor, "My Heading", False)
-    text.insertControlCharacter(cursor, 0, False) # PARAGRAPH_BREAK
+    text.insertControlCharacter(cursor, 0, False)  # PARAGRAPH_BREAK
 
     cursor.setPropertyValue("ParaStyleName", "Standard")
     text.insertString(cursor, "This is good text.", False)
@@ -147,8 +148,8 @@ def test_clone_heading_block_without_tracked_deletions_uno(ctx, doc):
 
     # Delete " good" using track changes
     cursor.gotoStartOfParagraph(False)
-    cursor.goRight(7, False) # "This is"
-    cursor.goRight(5, True) # " good"
+    cursor.goRight(7, False)  # "This is"
+    cursor.goRight(5, True)  # " good"
     cursor.setString("")
 
     # Let's ensure track changes was effective - it should be "This is text." without tracking,
@@ -237,14 +238,7 @@ def test_clone_heading_block_inserts_before_next_heading_uno(ctx, doc):
     while enum_has_more(enum):
         el = enum.nextElement()
         rows.append((el.getString(), el.getPropertyValue("ParaStyleName")))
-    assert rows == [
-        ("My Heading", "Heading 1"),
-        ("This is good text.", "Standard"),
-        ("My Heading", "Heading 1"),
-        ("This is text.", "Standard"),
-        ("Next", "Heading 1"),
-        ("AFTER", "Standard"),
-    ], rows
+    assert rows == [("My Heading", "Heading 1"), ("This is good text.", "Standard"), ("My Heading", "Heading 1"), ("This is text.", "Standard"), ("Next", "Heading 1"), ("AFTER", "Standard")], rows
 
 
 def _rect(doc, text=""):
@@ -424,9 +418,7 @@ def test_page_get_objects_frames_include_text_boxes_uno(ctx, doc):
     draw = doc.getDrawPage()
     at_page_index = next(i for i in range(draw.getCount()) if draw.getByIndex(i).Name == "AtPageBox1")
     at_page_frame = draw.getByIndex(at_page_index).getPropertyValue("TextBoxContent").getName()
-    assert next(f for f in box_entries if f["shape_name"] == "AtPageBox1") == {
-        "name": at_page_frame, "width_mm": 40, "height_mm": 20, "shape_index": at_page_index, "shape_name": "AtPageBox1",
-    }, p1
+    assert next(f for f in box_entries if f["shape_name"] == "AtPageBox1") == {"name": at_page_frame, "width_mm": 40, "height_mm": 20, "shape_index": at_page_index, "shape_name": "AtPageBox1"}, p1
     assert {s["name"] for s in p0["shapes"]} == {"ParaBox0"}, p0
     assert {s["name"] for s in p1["shapes"]} == {"AsCharBox1", "AtPageBox1", "CellBox1", "PlainFrame1"}, p1
 
@@ -517,9 +509,7 @@ def test_clone_heading_block_unrecorded_copies_pending_insertion_and_warns_uno(c
     assert not res.get("tracked"), res
     assert body_texts(doc.getText())[4] == "Body a ALICE-INSERT."
     reject_all_changes(doc, ctx)
-    assert body_texts(doc.getText()) == [
-        "Intro para.", "Heading A", "Body a text.", "Heading A", "Body a ALICE-INSERT.", "Heading B", "Body b text.",
-    ]
+    assert body_texts(doc.getText()) == ["Intro para.", "Heading A", "Body a text.", "Heading A", "Body a ALICE-INSERT.", "Heading B", "Body b text."]
 
 
 @native_test
@@ -564,17 +554,7 @@ def test_page_get_objects_rotated_shape_matches_shape_get_summary_uno(ctx, doc):
     from plugin.draw.shapes import GetDrawSummary, UpsertShape
 
     tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="rot_page_obj",
-        x=2000,
-        y=3000,
-        width=4000,
-        height=2000,
-        rotation_angle=30,
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="rot_page_obj", x=2000, y=3000, width=4000, height=2000, rotation_angle=30)
     assert created["status"] == "ok", created
 
     summary = GetDrawSummary().execute(tctx, match="rot_page_obj")

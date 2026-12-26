@@ -9,16 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from plugin.calc.python.addin_values import to_calc_compatible
-from plugin.calc.tabular_egress import (
-    append_blank,
-    append_flag_lines,
-    append_key_value_block,
-    append_no_tabular_output,
-    append_table_rows,
-    error_grid,
-    insert_tabular_result_into_calc,
-)
-
+from plugin.calc.tabular_egress import append_blank, append_flag_lines, append_key_value_block, append_no_tabular_output, append_table_rows, error_grid, insert_tabular_result_into_calc
 
 
 def format_quant_for_calc(result: dict[str, Any]) -> list[list[Any]]:

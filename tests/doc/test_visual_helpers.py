@@ -11,13 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.doc import visual_helpers
-from plugin.framework.doc_type import (
-    CALC_DOCUMENT_SERVICE,
-    DRAW_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    TEXT_DOCUMENT_SERVICE,
-    WEB_DOCUMENT_SERVICE,
-)
+from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, WEB_DOCUMENT_SERVICE
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -113,13 +107,7 @@ class FakeGraphicCollection:
 
 
 class FakeWriterDoc:
-    def __init__(
-        self,
-        graphics: dict[str, object],
-        *,
-        draw_page: FakeDrawPage | None = None,
-        controller: FakeController | None = None,
-    ):
+    def __init__(self, graphics: dict[str, object], *, draw_page: FakeDrawPage | None = None, controller: FakeController | None = None):
         self._graphics = graphics
         self._draw_page = draw_page
         self.controller = controller
@@ -192,13 +180,7 @@ class FakeImpressDoc:
 
 
 class FakeWebDoc(FakeWriterDoc):
-    def __init__(
-        self,
-        graphics: dict[str, object] | None = None,
-        *,
-        draw_page: FakeDrawPage | None = None,
-        controller: FakeController | None = None,
-    ):
+    def __init__(self, graphics: dict[str, object] | None = None, *, draw_page: FakeDrawPage | None = None, controller: FakeController | None = None):
         super().__init__(graphics or {}, draw_page=draw_page, controller=controller)
 
     def supportsService(self, service: str) -> bool:
@@ -383,11 +365,7 @@ def test_list_graphic_objects_writer_adds_draw_page_pictures():
 
     items = visual_helpers.list_graphic_objects(doc)
     assert len(items) == 3
-    assert [(item[0], item.shape_index) for item in items] == [
-        ("Image 1", 0),
-        ("Image 1", 1),
-        ("Image 11", 2),
-    ]
+    assert [(item[0], item.shape_index) for item in items] == [("Image 1", 0), ("Image 1", 1), ("Image 11", 2)]
     assert visual_helpers.get_graphic_object_by_name(doc, "Image 11") is shape_other
     with pytest.raises(visual_helpers.AmbiguousGraphicNameError) as exc_info:
         visual_helpers.get_graphic_object_by_name(doc, "Image 1")
@@ -512,33 +490,9 @@ def test_px_to_display_units_preserves_aspect_and_does_not_upscale():
 
 
 def test_apply_character_properties() -> None:
-    target = FakePropertyObject(
-        {
-            "CharFontName": "",
-            "CharHeight": 10.0,
-            "CharWeight": 100.0,
-            "CharPosture": 0,
-            "CharColor": 0,
-            "CharUnderline": 0,
-        }
-    )
-    results = visual_helpers.apply_character_properties(
-        target,
-        font_name="Arial",
-        font_size_pt=12,
-        bold=True,
-        italic=False,
-        color="#00FF00",
-        underline=1,
-    )
-    assert results == {
-        "CharFontName": True,
-        "CharHeight": True,
-        "CharWeight": True,
-        "CharPosture": True,
-        "CharColor": True,
-        "CharUnderline": True,
-    }
+    target = FakePropertyObject({"CharFontName": "", "CharHeight": 10.0, "CharWeight": 100.0, "CharPosture": 0, "CharColor": 0, "CharUnderline": 0})
+    results = visual_helpers.apply_character_properties(target, font_name="Arial", font_size_pt=12, bold=True, italic=False, color="#00FF00", underline=1)
+    assert results == {"CharFontName": True, "CharHeight": True, "CharWeight": True, "CharPosture": True, "CharColor": True, "CharUnderline": True}
     assert target._properties["CharFontName"] == "Arial"
     assert target._properties["CharHeight"] == 12.0
     assert target._properties["CharWeight"] == 150.0
@@ -630,7 +584,6 @@ def test_remove_graphic_same_name_distinct_object_deletes_nothing():
 
 
 def test_get_active_draw_page_reraises_disposed() -> None:
-
     from plugin.framework.errors import DocumentDisposedError
 
     class DisposedDoc:
@@ -654,7 +607,6 @@ def test_get_active_draw_page_reraises_disposed() -> None:
 
 
 def test_list_graphic_objects_reraises_disposed() -> None:
-
     from plugin.framework.errors import DocumentDisposedError
 
     class DisposedDrawDoc:
@@ -665,9 +617,7 @@ def test_list_graphic_objects_reraises_disposed() -> None:
         visual_helpers.list_graphic_objects(DisposedDrawDoc(), "draw")
 
 
-
 def test_uno_read_probes_raise_on_disposal_and_default_otherwise():
-
     from plugin.doc.visual_helpers import _graphics_in_text_range, safe_get_property, selected_graphic_object
     from plugin.framework.errors import DocumentDisposedError
 
@@ -713,7 +663,6 @@ def test_pixel_size_unmeasurable_raises():
 
 
 def test_draw_page_for_insert_draw_impress():
-
     model = MagicMock()
     pages = MagicMock()
     pages.getCount.return_value = 3
@@ -732,7 +681,6 @@ def test_draw_page_for_insert_draw_impress():
 
 
 def test_draw_page_for_insert_calc():
-
     model = MagicMock()
     sheets = MagicMock()
     sheets.getCount.return_value = 2
@@ -752,7 +700,6 @@ def test_draw_page_for_insert_calc():
 
 
 def test_draw_page_for_insert_fallback_and_unresolved():
-
     model = MagicMock()
     sentinel_dp = MagicMock()
     with patch.object(visual_helpers, "get_active_draw_page", return_value=sentinel_dp):
@@ -764,7 +711,6 @@ def test_draw_page_for_insert_fallback_and_unresolved():
 
 
 def test_position_on_draw_page():
-
     page = MagicMock()
     page.Width = 20000
     page.Height = 10000
@@ -812,7 +758,6 @@ def test_is_graphic_object_service_succeeds_when_graphic_property_raises():
 
 
 def test_safe_property_helpers_reraise_disposed():
-
     from plugin.framework.errors import DocumentDisposedError
 
     class DisposedPropertyObject(FakePropertyObject):
@@ -863,11 +808,7 @@ def test_graphic_objects_in_selection_reraise_disposed():
 
 
 def test_without_sheet_index_off_calc():
-    params = {
-        "type": "object",
-        "properties": {"name": {"type": "string"}, "sheet_index": {"type": "integer"}},
-        "required": ["name"],
-    }
+    params = {"type": "object", "properties": {"name": {"type": "string"}, "sheet_index": {"type": "integer"}}, "required": ["name"]}
     impress = visual_helpers.without_sheet_index_off_calc(params, "impress")
     assert "sheet_index" not in impress["properties"]
     assert "sheet_index" in params["properties"]
@@ -957,10 +898,7 @@ def test_find_image_precedence_and_errors():
     named_shape = MagicMock()
     selected_shape = MagicMock()
 
-    with (
-        patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=named_shape) as mock_by_name,
-        patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=selected_shape) as mock_selected,
-    ):
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=named_shape) as mock_by_name, patch("plugin.doc.visual_helpers.selected_graphic_object", return_value=selected_shape) as mock_selected:
         # Kept shape wins over both name and selection, and skips any lookup.
         assert visual_helpers.find_image(doc, "Pic1", kept_shape) is kept_shape
         mock_by_name.assert_not_called()

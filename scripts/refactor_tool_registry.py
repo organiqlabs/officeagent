@@ -15,13 +15,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SEND_HANDLER_AUDIT_PATHS = (
-    "plugin/chatbot/send_handlers.py",
-)
+SEND_HANDLER_AUDIT_PATHS = ("plugin/chatbot/send_handlers.py",)
 
-UI_EFFECT_KIND_PATHS = (
-    "plugin/chatbot/tool_loop_state.py",
-)
+UI_EFFECT_KIND_PATHS = ("plugin/chatbot/tool_loop_state.py",)
 
 # Expected set for ``UIEffectKind`` in plugin/chatbot/tool_loop_state.py
 EXPECTED_UI_EFFECT_KINDS = frozenset({"append", "status", "debug", "info"})
@@ -195,21 +191,9 @@ def audit_send_handler_fsms(paths: tuple[str, ...] | list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--audit-send-handler",
-        action="store_true",
-        help="AST scan of send-handler FSM files only",
-    )
-    parser.add_argument(
-        "--audit-uieffect",
-        action="store_true",
-        help="AST scan of ToolLoopUIEffect / SendHandlerUIEffect kind strings",
-    )
-    parser.add_argument(
-        "--audit-chat-fsm",
-        action="store_true",
-        help="Run send-handler audit then UI-effect kind audit",
-    )
+    parser.add_argument("--audit-send-handler", action="store_true", help="AST scan of send-handler FSM files only")
+    parser.add_argument("--audit-uieffect", action="store_true", help="AST scan of ToolLoopUIEffect / SendHandlerUIEffect kind strings")
+    parser.add_argument("--audit-chat-fsm", action="store_true", help="Run send-handler audit then UI-effect kind audit")
     args = parser.parse_args(argv)
 
     if args.audit_chat_fsm:

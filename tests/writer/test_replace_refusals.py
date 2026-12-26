@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Replace refusals (plugin/writer/replace_refusals.py). No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest

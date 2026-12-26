@@ -61,14 +61,7 @@ def test_parse_grammar_json_wire_field_validation() -> None:
     assert gj.parse_grammar_json('{"errors": [{"wrong": 5, "correct": "five"}]}') == []
     assert gj.parse_grammar_json('{"errors": [{"wrong": "a", "correct": ["b"]}]}') == []
 
-    raw = (
-        '{"errors": ['
-        '{"wrong": "w1", "correct": "c1", "reason": null, "type": "STYLE"}, '
-        '{"wrong": "w2", "correct": "c2", "type": "nonsense"}, '
-        '{"wrong": "w3", "correct": "c3", "type": 3}, '
-        '{"wrong": "5", "correct": "five"}'
-        ']}'
-    )
+    raw = '{"errors": [{"wrong": "w1", "correct": "c1", "reason": null, "type": "STYLE"}, {"wrong": "w2", "correct": "c2", "type": "nonsense"}, {"wrong": "w3", "correct": "c3", "type": 3}, {"wrong": "5", "correct": "five"}]}'
     items = gj.parse_grammar_json(raw)
     assert len(items) == 4
     assert items[0] == {"wrong": "w1", "correct": "c1", "type": "style", "reason": ""}
@@ -120,17 +113,7 @@ def test_coerce_json_object_extracts_span() -> None:
 
 
 def test_grammar_batch_parser_robustness() -> None:
-    raw = (
-        '{"results": ['
-        '"not a mapping", '
-        '{"errors": "not a list"}, '
-        '{"errors": ['
-        '"not a mapping", '
-        '{"wrong": "foo"}, '
-        '{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agreement"}'
-        ']}'
-        ']}'
-    )
+    raw = '{"results": ["not a mapping", {"errors": "not a list"}, {"errors": ["not a mapping", {"wrong": "foo"}, {"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agreement"}]}]}'
     items = gj.parse_grammar_batch_json(raw)
     assert items == [[], [], [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agreement"}]]
 

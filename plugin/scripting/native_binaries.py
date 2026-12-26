@@ -146,12 +146,7 @@ def _cleanup_stale_native_backups(bin_dir: str) -> None:
             try:
                 os.replace(newest, dest)
             except OSError:
-                log.debug(
-                    "Failed to restore missing native %s from %s",
-                    dest,
-                    newest,
-                    exc_info=True,
-                )
+                log.debug("Failed to restore missing native %s from %s", dest, newest, exc_info=True)
                 continue
             for _generation, stale in asides[:-1]:
                 _remove_quiet(stale)
@@ -219,22 +214,12 @@ def _atomic_replace_native(partial_path: str, dest_path: str) -> None:
                 os.replace(aside, dest_path)
             except OSError:
                 # Failed restore is logged and the .old aside is kept so startup recovery can still restore the native binary.
-                log.exception(
-                    "Failed to restore %s after native replace failed; backup left at %s",
-                    dest_path,
-                    aside,
-                )
+                log.exception("Failed to restore %s after native replace failed; backup left at %s", dest_path, aside)
                 raise replace_exc
             raise
 
 
-def _download_url_to_file(
-    url: str,
-    dest_path: str,
-    on_status: Callable[[str], None],
-    *,
-    expected_sha256: str,
-) -> None:
+def _download_url_to_file(url: str, dest_path: str, on_status: Callable[[str], None], *, expected_sha256: str) -> None:
     """Download *url* to *dest_path* via a sibling ``.partial`` file + ``os.replace``.
 
     Never truncate an existing destination in place: host natives (``pack*.so``,
@@ -250,10 +235,7 @@ def _download_url_to_file(
     import urllib.error
     import urllib.request
 
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
     dest_dir = os.path.dirname(dest_path) or "."
     os.makedirs(dest_dir, exist_ok=True)
     # A fixed dest_path + '.partial' lets concurrent downloads (settings probe
@@ -276,22 +258,15 @@ def _download_url_to_file(
                     fh.write(buffer)
                     digest.update(buffer)
                     if downloaded > _MAX_NATIVE_BYTES:
-                        raise RuntimeError(
-                            f"Download of {os.path.basename(dest_path)} exceeded {_MAX_NATIVE_BYTES} bytes"
-                        )
+                        raise RuntimeError(f"Download of {os.path.basename(dest_path)} exceeded {_MAX_NATIVE_BYTES} bytes")
                     if total_size:
                         percent = int(downloaded * 100 / total_size)
                         on_status(f"Downloading {os.path.basename(dest_path)}: {percent}%")
                 if total_size and downloaded != total_size:
-                    raise RuntimeError(
-                        f"Download of {os.path.basename(dest_path)} stopped at {downloaded} of {total_size} bytes"
-                    )
+                    raise RuntimeError(f"Download of {os.path.basename(dest_path)} stopped at {downloaded} of {total_size} bytes")
         actual = digest.hexdigest()
         if actual != expected_sha256.lower():
-            raise RuntimeError(
-                f"sha256 mismatch for {os.path.basename(dest_path)}: "
-                f"expected {expected_sha256}, got {actual}"
-            )
+            raise RuntimeError(f"sha256 mismatch for {os.path.basename(dest_path)}: expected {expected_sha256}, got {actual}")
         _atomic_replace_native(partial_path, dest_path)
     except urllib.error.HTTPError as err:
         raise RuntimeError(f"HTTP Error {err.code}: {err.reason} for URL: {url}") from err
@@ -316,37 +291,19 @@ def _display_download_header(on_display: Callable[[str], None], target_dir: str)
     on_display(f"Python: {platform.python_version()}\n\n")
 
 
-def _download_vec_pack(
-    target_dir: str,
-    ext_suffix: str,
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None],
-) -> None:
+def _download_vec_pack(target_dir: str, ext_suffix: str, on_display: Callable[[str], None], on_status: Callable[[str], None]) -> None:
     pack_name = f"pack{ext_suffix}"
     if pack_name not in _NATIVE_SHA256:
         raise RuntimeError(f"No pinned sha256 for {pack_name}")
     on_display("Downloading writeragent_vec/__init__.py...\n")
-    _download_url_to_file(
-        f"{_CONTRIB_BASE_URL}vec_pack/__init__.py",
-        os.path.join(target_dir, "writeragent_vec", "__init__.py"),
-        on_status,
-        expected_sha256=_NATIVE_SHA256["__init__.py"],
-    )
+    _download_url_to_file(f"{_CONTRIB_BASE_URL}vec_pack/__init__.py", os.path.join(target_dir, "writeragent_vec", "__init__.py"), on_status, expected_sha256=_NATIVE_SHA256["__init__.py"])
     on_display(f"Downloading binary {pack_name}...\n")
-    _download_url_to_file(
-        f"{_CONTRIB_BASE_URL}vec_pack/{pack_name}",
-        os.path.join(target_dir, "writeragent_vec", pack_name),
-        on_status,
-        expected_sha256=_NATIVE_SHA256[pack_name],
-    )
+    _download_url_to_file(f"{_CONTRIB_BASE_URL}vec_pack/{pack_name}", os.path.join(target_dir, "writeragent_vec", pack_name), on_status, expected_sha256=_NATIVE_SHA256[pack_name])
 
     importlib.invalidate_caches()
 
 
-def run_vec_pack_download(
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None],
-) -> None:
+def run_vec_pack_download(on_display: Callable[[str], None], on_status: Callable[[str], None]) -> None:
     """Download the platform-specific Cython pack binary from contrib/vec_pack on GitHub.
 
     Does not insert sys.path or clear the accelerator; Settings binds on the
@@ -358,10 +315,7 @@ def run_vec_pack_download(
     on_display("\nCython accelerator binary installed successfully.\n")
 
 
-def run_audio_download(
-    on_display: Callable[[str], None],
-    on_status: Callable[[str], None],
-) -> None:
+def run_audio_download(on_display: Callable[[str], None], on_status: Callable[[str], None]) -> None:
     """Download the pure-Python audio source zip and platform-specific compiled binaries from GitHub.
 
     Does not insert sys.path or clear the accelerator; Settings binds on the
@@ -389,12 +343,7 @@ def run_audio_download(
     # Download pure Python source zip
     zip_dest = os.path.join(target_dir, "audio_source.zip")
     on_display("Downloading pure Python audio libraries (audio_source.zip)...\n")
-    _download_url_to_file(
-        f"{_CONTRIB_BASE_URL}audio_source.zip",
-        zip_dest,
-        on_status,
-        expected_sha256=_NATIVE_SHA256["audio_source.zip"],
-    )
+    _download_url_to_file(f"{_CONTRIB_BASE_URL}audio_source.zip", zip_dest, on_status, expected_sha256=_NATIVE_SHA256["audio_source.zip"])
 
     # Extract audio_source.zip
     on_status("Extracting audio_source.zip...")
@@ -412,23 +361,13 @@ def run_audio_download(
     # Download CFFI binary
     cffi_dest = os.path.join(target_dir, cffi_name)
     on_display(f"Downloading binary {cffi_name}...\n")
-    _download_url_to_file(
-        f"{_CONTRIB_BASE_URL}audio/{cffi_name}",
-        cffi_dest,
-        on_status,
-        expected_sha256=_NATIVE_SHA256[cffi_name],
-    )
+    _download_url_to_file(f"{_CONTRIB_BASE_URL}audio/{cffi_name}", cffi_dest, on_status, expected_sha256=_NATIVE_SHA256[cffi_name])
 
     # Download PortAudio binary if needed
     if portaudio_name:
         pa_dest = os.path.join(target_dir, "_sounddevice_data", "portaudio-binaries", portaudio_name)
         on_display(f"Downloading binary {portaudio_name}...\n")
-        _download_url_to_file(
-            f"{_CONTRIB_BASE_URL}audio/_sounddevice_data/portaudio-binaries/{portaudio_name}",
-            pa_dest,
-            on_status,
-            expected_sha256=_NATIVE_SHA256[portaudio_name],
-        )
+        _download_url_to_file(f"{_CONTRIB_BASE_URL}audio/_sounddevice_data/portaudio-binaries/{portaudio_name}", pa_dest, on_status, expected_sha256=_NATIVE_SHA256[portaudio_name])
 
     # Create _sounddevice_data/__init__.py placeholder
     init_dest = os.path.join(target_dir, "_sounddevice_data", "__init__.py")

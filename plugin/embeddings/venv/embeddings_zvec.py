@@ -204,14 +204,7 @@ def zvec_ingest_rows(collection_path: str, meta_path: str, model_name: str, rows
     from plugin.embeddings.embeddings_cache import SCHEMA_VERSION, CorpusMeta
 
     meta_p = Path(str(meta_path))
-    CorpusMeta.load(meta_p).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=model_name,
-        dim=dim or 0,
-        chunk_count=count,
-        storage_backend="zvec",
-        updated_at=str(time.time()),
-    ).save(meta_p)
+    CorpusMeta.load(meta_p).update(schema_version=SCHEMA_VERSION, embedding_model=model_name, dim=dim or 0, chunk_count=count, storage_backend="zvec", updated_at=str(time.time())).save(meta_p)
 
     try:
         coll.flush()
@@ -269,13 +262,7 @@ def zvec_knn_search(collection_path: str, query_text: str, k: int, *, model_name
     q = zvec.Query(field_name="embedding", vector=qvec)  # type: ignore[attr-defined]
     # output_fields restricts what comes back in Doc.fields
     out_fields = ["doc_url", "body", "para_index", "content_hash"]
-    docs = coll.query(
-        queries=[q],
-        topk=int(k or 5),
-        include_vector=False,
-        output_fields=out_fields,
-        filter=f'doc_url == "{doc_url_filter}"' if doc_url_filter else None,
-    )
+    docs = coll.query(queries=[q], topk=int(k or 5), include_vector=False, output_fields=out_fields, filter=f'doc_url == "{doc_url_filter}"' if doc_url_filter else None)
 
     hits = [_shape_hit(d) for d in (docs or [])]
     # Optional client-side MMR or rerank could be applied here using rerank_model, but native zvec
@@ -378,12 +365,7 @@ def maintain_folder_zvec(listing_root: str, embedding_model: str, *, mode: str =
         dim = 384
 
     # Ensure meta reflects we are using zvec for this model (even if count is still 0).
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=embedding_model,
-        dim=dim,
-        storage_backend="zvec",
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, storage_backend="zvec").save(meta_path)
 
     # Purge deleted files
     current_urls = {entry.url for entry in files}
@@ -479,14 +461,7 @@ def maintain_folder_zvec(listing_root: str, embedding_model: str, *, mode: str =
     except Exception:
         final_count = indexed
 
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=embedding_model,
-        dim=dim,
-        chunk_count=final_count,
-        storage_backend="zvec",
-        updated_at=str(time.time()),
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, chunk_count=final_count, storage_backend="zvec", updated_at=str(time.time())).save(meta_path)
 
     _hb.emit({"phase": "done", "mode": mode, "indexed_paragraphs": indexed, "upserted": upserted_total}, immediate=True)
 

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for scripts/prompt_optimization/eval_ab.py (no network)."""
+
 from __future__ import annotations
 
 import json
@@ -31,13 +32,7 @@ def _init_repo(root: Path) -> Path:
     return root
 
 
-def _write_repeat_files(
-    suite_dir: Path,
-    side: str,
-    cache_key: str,
-    rep: int,
-    details: list[dict],
-) -> None:
+def _write_repeat_files(suite_dir: Path, side: str, cache_key: str, rep: int, details: list[dict]) -> None:
     suite_dir.mkdir(parents=True, exist_ok=True)
     summary_path, details_path = eval_ab.result_paths(suite_dir, side, cache_key, rep)
     summary_path.write_text(json.dumps([{"openrouter_id": "m1"}]), encoding="utf-8")
@@ -45,24 +40,14 @@ def _write_repeat_files(
 
 
 def test_parse_models_resolves_aliases_and_rejects_empty() -> None:
-    assert eval_ab.parse_models("inception/mercury-2.5, m1, m1") == [
-        "inception/mercury-2.5-preview",
-        "m1",
-    ]
+    assert eval_ab.parse_models("inception/mercury-2.5, m1, m1") == ["inception/mercury-2.5-preview", "m1"]
     with pytest.raises(ValueError, match="MODELS must not be empty"):
         eval_ab.parse_models(" , ")
 
 
 def test_resolve_suite_tasks_groups_and_overrides() -> None:
     calc_tasks = eval_ab.resolve_suite_tasks("calc")
-    assert set(calc_tasks) == {
-        "data_sorting",
-        "tax_column",
-        "paste_table",
-        "formula_table",
-        "py_refuse_overlap",
-        "py_no_bulk_read",
-    }
+    assert set(calc_tasks) == {"data_sorting", "tax_column", "paste_table", "formula_table", "py_refuse_overlap", "py_no_bulk_read"}
 
     writer_tasks = eval_ab.resolve_suite_tasks("writer")
     assert "table_from_mess" in writer_tasks
@@ -102,9 +87,7 @@ def test_tally_and_format_ab_report_verdicts() -> None:
 
     tally = eval_ab.tally_ab_results(a_details, b_better_details, models, tasks)
     assert tally["verdict"] == "B better"
-    report = eval_ab.format_ab_report(
-        tally, suite="calc", repeats=2, ref="feature", a_source="aaa", b_source="bbb"
-    )
+    report = eval_ab.format_ab_report(tally, suite="calc", repeats=2, ref="feature", a_source="aaa", b_source="bbb")
     assert "A=feature@aaa" in report
     assert "B=working-tree@bbb" in report
     assert "origin/master" not in report
@@ -114,16 +97,11 @@ def test_tally_and_format_ab_report_verdicts() -> None:
     assert "0.750" in report
 
     # Worse pass rate -> B worse
-    b_worse_details = [
-        {**row, "hard_pass": False} for row in a_details
-    ]
+    b_worse_details = [{**row, "hard_pass": False} for row in a_details]
     assert eval_ab.tally_ab_results(a_details, b_worse_details, models, tasks)["verdict"] == "B worse"
 
     # Equal pass rate, higher quality -> B better; identical -> B same
-    b_tie_higher_q = [
-        {**row, "judge_score": (row["judge_score"] + 0.05) if row["judge_score"] is not None else None}
-        for row in a_details
-    ]
+    b_tie_higher_q = [{**row, "judge_score": (row["judge_score"] + 0.05) if row["judge_score"] is not None else None} for row in a_details]
     assert eval_ab.tally_ab_results(a_details, b_tie_higher_q, models, tasks)["verdict"] == "B better"
     assert eval_ab.tally_ab_results(a_details, a_details, models, tasks)["verdict"] == "B same"
 
@@ -185,9 +163,7 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     assert not eval_ab.is_repeat_done(suite_dir, "A", "k", 1)
 
     # Pre-populate A and B cleanly.
-    r1_rows = [
-        {"model_id": "m1", "task_id": "data_sorting", "hard_pass": True, "judge_score": None}
-    ]
+    r1_rows = [{"model_id": "m1", "task_id": "data_sorting", "hard_pass": True, "judge_score": None}]
     _write_repeat_files(suite_dir, "A", "k", 1, r1_rows)
     _write_repeat_files(suite_dir, "B", "k", 1, r1_rows)
     assert eval_ab.is_repeat_done(suite_dir, "A", "k", 1)
@@ -206,37 +182,19 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
         worktree_refs.append(ref)
         return tmp_path / "wt-a"
 
-    def fake_run_one_eval(
-        root: Path, *, models, tasks, out_path: Path, jobs=1, lo_workers=2, backend="auto"
-    ) -> None:
+    def fake_run_one_eval(root: Path, *, models, tasks, out_path: Path, jobs=1, lo_workers=2, backend="auto") -> None:
         assert jobs == 1
         assert lo_workers == 2
         assert backend == "auto"
         side = "A" if out_path.name.startswith("A-") else "B"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps([{"openrouter_id": models[0]}]), encoding="utf-8")
-        eval_ab.details_path_for(out_path).write_text(
-            json.dumps([
-                {
-                    "model_id": models[0],
-                    "task_id": tasks[0],
-                    "hard_pass": side == "B",
-                    "judge_score": None,
-                }
-            ]),
-            encoding="utf-8",
-        )
+        eval_ab.details_path_for(out_path).write_text(json.dumps([{"model_id": models[0], "task_id": tasks[0], "hard_pass": side == "B", "judge_score": None}]), encoding="utf-8")
 
     monkeypatch.setattr(eval_ab, "ensure_side_a_worktree", fake_ensure_worktree)
     monkeypatch.setattr(eval_ab, "run_one_eval", fake_run_one_eval)
 
-    base_args = [
-        "--suite", "calc",
-        "--models", "m1",
-        "--repeats", "1",
-        "--ref", "master",
-        "--out-dir", str(out_dir),
-    ]
+    base_args = ["--suite", "calc", "--models", "m1", "--repeats", "1", "--ref", "master", "--out-dir", str(out_dir)]
 
     # (a) First run executes both A and B, checking out the resolved 40-char SHA.
     assert eval_ab.main([*base_args, "--tasks", "data_sorting"]) == 0
@@ -289,13 +247,7 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     assert len(files_after_e - files_after_d) == 2
 
     # Bad --ref exits with code 2 and a clear git error.
-    assert eval_ab.main([
-        "--suite", "calc",
-        "--models", "m1",
-        "--repeats", "1",
-        "--ref", "nonexistent-ref-xyz",
-        "--out-dir", str(out_dir),
-    ]) == 2
+    assert eval_ab.main(["--suite", "calc", "--models", "m1", "--repeats", "1", "--ref", "nonexistent-ref-xyz", "--out-dir", str(out_dir)]) == 2
     assert "ERROR: git failed:" in capsys.readouterr().err
 
 
@@ -305,15 +257,9 @@ def test_main_aborts_if_working_tree_changes_mid_run(monkeypatch, tmp_path, caps
 
     monkeypatch.setattr(eval_ab, "REPO_ROOT", repo)
     monkeypatch.setattr(eval_ab, "run_generate_manifest", lambda root: None)
-    monkeypatch.setattr(
-        eval_ab,
-        "ensure_side_a_worktree",
-        lambda repo_root, worktree_dir, ref="origin/master": tmp_path / "wt-a",
-    )
+    monkeypatch.setattr(eval_ab, "ensure_side_a_worktree", lambda repo_root, worktree_dir, ref="origin/master": tmp_path / "wt-a")
 
-    def fake_run_one_eval(
-        root: Path, *, models, tasks, out_path: Path, jobs=1, lo_workers=2, backend="auto"
-    ) -> None:
+    def fake_run_one_eval(root: Path, *, models, tasks, out_path: Path, jobs=1, lo_workers=2, backend="auto") -> None:
         # Simulate editing a tracked source file while Side A is running.
         (repo / "plugin" / "a.py").write_text("x = 99\n", encoding="utf-8")
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -322,13 +268,6 @@ def test_main_aborts_if_working_tree_changes_mid_run(monkeypatch, tmp_path, caps
 
     monkeypatch.setattr(eval_ab, "run_one_eval", fake_run_one_eval)
 
-    rc = eval_ab.main([
-        "--suite", "calc",
-        "--tasks", "data_sorting",
-        "--models", "m1",
-        "--repeats", "1",
-        "--ref", "master",
-        "--out-dir", str(out_dir),
-    ])
+    rc = eval_ab.main(["--suite", "calc", "--tasks", "data_sorting", "--models", "m1", "--repeats", "1", "--ref", "master", "--out-dir", str(out_dir)])
     assert rc == 2
     assert "working tree changed during the run" in capsys.readouterr().err

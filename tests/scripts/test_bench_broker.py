@@ -30,12 +30,7 @@ def test_endpoint_parts_custom_base_path():
 
 
 def test_parse_stream_ttft_text_stops_at_done():
-    lines = _lines(
-        {"choices": [{"delta": {"content": "Hello "}}]},
-        {"choices": [{"delta": {"content": "world"}}]},
-    ) + [b"data: [DONE]\n\n"] + _lines(
-        {"choices": [{"delta": {"content": " extra"}}]},
-    )
+    lines = _lines({"choices": [{"delta": {"content": "Hello "}}]}, {"choices": [{"delta": {"content": "world"}}]}) + [b"data: [DONE]\n\n"] + _lines({"choices": [{"delta": {"content": " extra"}}]})
     ttft, text, tc_count = parse_stream(lines, started_at=1.0, clock=lambda: 1.25)
     assert ttft == 250.0
     assert text == "Hello world"
@@ -43,11 +38,7 @@ def test_parse_stream_ttft_text_stops_at_done():
 
 
 def test_parse_stream_counts_unique_tool_indexes():
-    lines = _lines(
-        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"name": "f1"}}]}}]},
-        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{}"}}]}}]},
-        {"choices": [{"delta": {"tool_calls": [{"index": 1, "function": {"name": "f2"}}]}}]},
-    )
+    lines = _lines({"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"name": "f1"}}]}}]}, {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{}"}}]}}]}, {"choices": [{"delta": {"tool_calls": [{"index": 1, "function": {"name": "f2"}}]}}]})
     ttft, text, tc_count = parse_stream(lines, started_at=0.0, clock=lambda: 0.1)
     assert ttft == 100.0
     assert text == ""

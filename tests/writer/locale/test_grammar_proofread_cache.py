@@ -10,11 +10,8 @@ import pytest
 from unittest.mock import MagicMock, patch
 from plugin.writer.locale import grammar_ignore_rules as gir
 from plugin.writer.locale import grammar_proofread_cache as gc
-from plugin.writer.locale.grammar_proofread_locale import (
-    fingerprint_for_text,
-    normalize_for_sentence_cache,
-    sentence_identity_fp,
-)
+from plugin.writer.locale.grammar_proofread_locale import fingerprint_for_text, normalize_for_sentence_cache, sentence_identity_fp
+
 
 @pytest.fixture(autouse=True)
 def clear_cache():
@@ -23,6 +20,7 @@ def clear_cache():
     yield
     gc.grammar_registry.clear_all()
     gir.ignore_rules_clear()
+
 
 def test_sentence_cache_roundtrip() -> None:
     from plugin.writer.locale.grammar_persistence import SentenceCacheEntry, grammar_registry
@@ -65,6 +63,7 @@ def test_sentence_cache_trailing_whitespace() -> None:
     assert got is not None
     assert len(got) == 1
 
+
 def test_normalize_for_sentence_cache() -> None:
     """Test that first terminator is preserved but additional trailing punctuation is ignored."""
     norm = normalize_for_sentence_cache
@@ -90,6 +89,7 @@ def test_normalize_for_sentence_cache() -> None:
     assert norm("Hello?\n") == "Hello?"
     assert norm("Done!  \t") == "Done!"
 
+
 def test_sentence_cache_trailing_punctuation() -> None:
     """Test cache behavior with first-terminator preservation."""
     errors = [{"n_error_start": 0, "n_error_length": 5, "rule_identifier": "test"}]
@@ -102,6 +102,7 @@ def test_sentence_cache_trailing_punctuation() -> None:
     assert got2 is not None
     assert len(got2) == 1
     assert gc.cache_get_sentence("en-US", "Hello?") is not None
+
 
 def test_sentence_cache_trailing_punctuation_clipping() -> None:
     """Test that errors only on redundant trailing punctuation are clipped."""
@@ -122,18 +123,10 @@ def test_sentence_cache_trailing_punctuation_clipping() -> None:
     assert len(got3) == 1
     assert got3[0]["n_error_length"] == 3
 
+
 def test_sentence_cache_keeps_zero_width_insert() -> None:
     """An in-window Harper insert must not be stored as a clean sentence."""
-    errors = [
-        {
-            "n_error_start": 5,
-            "n_error_length": 0,
-            "suggestions": [" "],
-            "rule_identifier": "harper||MissingSpace",
-            "wrong": "",
-            "correct": " ",
-        }
-    ]
+    errors = [{"n_error_start": 5, "n_error_length": 0, "suggestions": [" "], "rule_identifier": "harper||MissingSpace", "wrong": "", "correct": " "}]
     gc.cache_put_sentence("en-US", "Hello.world", errors)
     got = gc.cache_get_sentence("en-US", "Hello.world")
     assert got is not None
@@ -175,11 +168,13 @@ def test_sentence_cache_different_first_terminator_no_cross_hit() -> None:
     assert gc.cache_get_sentence("en-US", "Done!") is None
     assert gc.cache_get_sentence("en-US", "Done.") is not None
 
+
 def test_ignore_rules_snapshot() -> None:
     gir.ignore_rule_add("rule_a")
     assert "rule_a" in gir.ignored_rules_snapshot()
     gir.ignore_rules_clear()
     assert gir.ignored_rules_snapshot() == set()
+
 
 def test_sentence_cache_incomplete_prefix_compaction() -> None:
     """Incomplete growing prefixes collapse to one LRU entry (newest wins)."""
@@ -198,6 +193,7 @@ def test_sentence_cache_incomplete_prefix_compaction() -> None:
     assert gc.cache_get_sentence("en-US", "The quick brown fox.") is not None
     assert gc.cache_get_sentence("en-US", "The quick brown") is not None
 
+
 def test_sentence_cache_complete_not_evicted() -> None:
     """Complete sentences are protected from eviction by incomplete ones."""
     errors = [{"n_error_start": 0, "n_error_length": 5, "rule_identifier": "test"}]
@@ -205,6 +201,7 @@ def test_sentence_cache_complete_not_evicted() -> None:
     gc.cache_put_sentence("en-US", "Hello world", errors)
     gc.cache_put_sentence("en-US", "Hello world is", errors)
     assert gc.cache_get_sentence("en-US", "Hello world.") is not None
+
 
 def test_sentence_cache_locale_isolation() -> None:
     """Different locales do not interfere with prefix compaction."""
@@ -214,6 +211,7 @@ def test_sentence_cache_locale_isolation() -> None:
     gc.cache_put_sentence("en-US", "Hello there", errors)
     assert gc.cache_get_sentence("en-US", "Hello") is None
     assert gc.cache_get_sentence("fr-FR", "Bonjour") is not None
+
 
 def test_should_evict_incomplete_prefix_predecessor() -> None:
     errors = [{"n_error_start": 0, "n_error_length": 2}]
@@ -226,6 +224,7 @@ def test_should_evict_incomplete_prefix_predecessor() -> None:
     gc.cache_put_sentence("en-US", "same", errors)
     assert gc.cache_get_sentence("en-US", "same") is not None
 
+
 def test_whitespace_normalization_cache_key() -> None:
     """Test cache key normalization: whitespace + trailing punctuation after first terminator."""
     key1 = sentence_identity_fp("Hello.")
@@ -237,6 +236,7 @@ def test_whitespace_normalization_cache_key() -> None:
     assert key1 == key2 == key3 == key4
     assert key5 == key6
     assert key1 != key6
+
 
 def test_cache_persistence_fallback() -> None:
     """Test that cache_get_sentence falls back to persistence and populates memory cache."""
@@ -350,11 +350,7 @@ def test_dump_grammar_cache_for_recheck_clears_l1_and_active_l2_only() -> None:
                 return "uid-b"
             return ""
 
-        with (
-            patch("plugin.writer.locale.grammar_proofread_cache.get_active_document", return_value=model_a),
-            patch("plugin.framework.uno_context.get_runtime_uid", side_effect=fake_uid),
-            patch.object(pa, "_persist_to_udprops"),
-        ):
+        with patch("plugin.writer.locale.grammar_proofread_cache.get_active_document", return_value=model_a), patch("plugin.framework.uno_context.get_runtime_uid", side_effect=fake_uid), patch.object(pa, "_persist_to_udprops"):
             gc.recheck_active_document_grammar(ctx)
 
         assert gc.cache_get_sentence("en-US", "Hello there everyone.") is None
@@ -414,14 +410,8 @@ def test_cache_get_sentence_hashes_once() -> None:
 
 def test_store_sentence_result_normalizes_caches_and_filters() -> None:
     ctx = MagicMock()
-    raw = [
-        {"wrong": "is", "correct": "are", "n_error_start": 5, "n_error_length": 2, "rule_identifier": "harper||Grammar", "suggestions": ["are"]},
-        {"wrong": "they", "correct": "They", "n_error_start": 0, "n_error_length": 4, "rule_identifier": "harper||Ignored", "suggestions": ["They"]},
-    ]
-    with (
-        patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value={"Ignored"}),
-        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
-    ):
+    raw = [{"wrong": "is", "correct": "are", "n_error_start": 5, "n_error_length": 2, "rule_identifier": "harper||Grammar", "suggestions": ["are"]}, {"wrong": "they", "correct": "They", "n_error_start": 0, "n_error_length": 4, "rule_identifier": "harper||Ignored", "suggestions": ["They"]}]
+    with patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value={"Ignored"}), patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()):
         active = gc.store_sentence_result(ctx, "d1", "en-US", "they is here.", raw, "harper")
     assert len(active) == 1
     assert active[0]["rule_identifier"] == "harper||Grammar"

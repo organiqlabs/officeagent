@@ -6,6 +6,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 """LangGraph search pipeline: embed query → vec0 retrieve → MMR rerank (trusted venv)."""
+
 from __future__ import annotations
 
 import logging
@@ -13,11 +14,7 @@ from typing import Any, NotRequired, TypedDict, cast
 
 from plugin.embeddings.embeddings_split import CHUNK_SIZE
 from plugin.embeddings.venv.embeddings_index import embed_texts
-from plugin.embeddings.venv.embeddings_sqlite import (
-    connect_corpus_db,
-    load_embeddings_for_candidates,
-    vec0_search,
-)
+from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, load_embeddings_for_candidates, vec0_search
 
 log = logging.getLogger(__name__)
 
@@ -42,13 +39,7 @@ def public_hit_from_candidate(cand: dict[str, Any]) -> dict[str, Any]:
         snippet = " ".join(snippet_raw.split())
     else:
         snippet = _hit_snippet(snippet_raw)
-    return {
-        "chunk_id": cand.get("chunk_id"),
-        "doc_url": cand.get("doc_url"),
-        "para_index": cand.get("para_index"),
-        "snippet": snippet,
-        "score": float(cand.get("score") or 0.0),
-    }
+    return {"chunk_id": cand.get("chunk_id"), "doc_url": cand.get("doc_url"), "para_index": cand.get("para_index"), "snippet": snippet, "score": float(cand.get("score") or 0.0)}
 
 
 class SearchState(TypedDict):
@@ -88,13 +79,7 @@ def vec0_retrieve(state: SearchState) -> dict[str, Any]:
 
     conn = connect_corpus_db(str(state["db_path"]))
     try:
-        candidates = vec0_search(
-            conn,
-            query_vec,
-            k=n_results,
-            model=model,
-            doc_url_filter=doc_filter,
-        )
+        candidates = vec0_search(conn, query_vec, k=n_results, model=model, doc_url_filter=doc_filter)
         load_embeddings_for_candidates(conn, candidates, model=model)
     finally:
         conn.close()
@@ -108,13 +93,7 @@ def vec0_retrieve(state: SearchState) -> dict[str, Any]:
 # so later hits stay on-topic but are not near-duplicates of earlier ones.
 # λ=MMR_LAMBDA (0.7) favors relevance over diversity. Skipped when k=1 (top-1 routing
 # should stay the best RRF hit, not a diversity pick) — see hybrid_corpus_search.
-def _max_marginal_relevance(
-    query_vec: Any,
-    candidate_embeddings: list[Any],
-    candidates: list[dict[str, Any]],
-    k: int,
-    lambda_mult: float = MMR_LAMBDA,
-) -> list[dict[str, Any]]:
+def _max_marginal_relevance(query_vec: Any, candidate_embeddings: list[Any], candidates: list[dict[str, Any]], k: int, lambda_mult: float = MMR_LAMBDA) -> list[dict[str, Any]]:
     """Greedy MMR rerank over *candidates* using pre-loaded embeddings."""
     import numpy as np
 
@@ -173,12 +152,7 @@ def rerank(state: SearchState) -> dict[str, Any]:
     with_embeddings = [c for c in candidates if c.get("embedding") is not None]
     without = [c for c in candidates if c.get("embedding") is None]
     if len(with_embeddings) >= k:
-        reranked = _max_marginal_relevance(
-            query_vec,
-            [c["embedding"] for c in with_embeddings],
-            with_embeddings,
-            k,
-        )
+        reranked = _max_marginal_relevance(query_vec, [c["embedding"] for c in with_embeddings], with_embeddings, k)
     else:
         reranked = candidates[:k]
 
@@ -218,16 +192,7 @@ def _get_search_graph() -> Any:
     return _SEARCH_GRAPH
 
 
-def search_embeddings_graph(
-    db_path: str,
-    query_text: str,
-    k: int,
-    *,
-    model_name: str,
-    doc_url_filter: str | None = None,
-    use_mmr: bool = True,
-    rerank_model: str | None = None,
-) -> dict[str, Any]:
+def search_embeddings_graph(db_path: str, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None) -> dict[str, Any]:
     """Run the LangGraph search pipeline; returns tool-compatible hit dicts."""
     model = (model_name or "").strip()
     if not model:
@@ -236,15 +201,7 @@ def search_embeddings_graph(
     if not query:
         return {"hits": []}
 
-    initial: SearchState = {
-        "db_path": str(db_path),
-        "model": model,
-        "query": query,
-        "k": max(1, min(int(k or 5), 50)),
-        "doc_url_filter": doc_url_filter,
-        "use_mmr": use_mmr,
-        "rerank_model": rerank_model,
-    }
+    initial: SearchState = {"db_path": str(db_path), "model": model, "query": query, "k": max(1, min(int(k or 5), 50)), "doc_url_filter": doc_url_filter, "use_mmr": use_mmr, "rerank_model": rerank_model}
     final = _get_search_graph().invoke(initial)
     return {"hits": list(final.get("hits") or [])}
 

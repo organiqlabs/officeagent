@@ -6,6 +6,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 """Writer/Calc/Impress/Draw ODF and Microsoft Office extract for embeddings / FTS (no UNO)."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -191,16 +192,8 @@ def guess_indexable_paths(directory: str) -> list[WriterFileEntry]:
         except OSError:
             mtime = 0.0
         norm = _normalize_path(full)
-        entries.append(
-            WriterFileEntry(
-                path=norm,
-                url=url_utils.path_to_file_url(norm),
-                modified=mtime,
-                name=name,
-            )
-        )
+        entries.append(WriterFileEntry(path=norm, url=url_utils.path_to_file_url(norm), modified=mtime, name=name))
     return entries
-
 
 
 def path_uses_prose_chunking(path: str) -> bool:
@@ -209,34 +202,14 @@ def path_uses_prose_chunking(path: str) -> bool:
     return ext in PROSE_CHUNK_EXTENSIONS
 
 
-def _chunk_from_piece(
-    piece: dict[str, Any],
-    url: str,
-    para_index: int,
-    mtime: float,
-    norm: str,
-) -> ParagraphChunk | None:
+def _chunk_from_piece(piece: dict[str, Any], url: str, para_index: int, mtime: float, norm: str) -> ParagraphChunk | None:
     piece_text = str(piece.get("text") or "").strip()
     if not piece_text:
         return None
-    return ParagraphChunk(
-        doc_url=url,
-        para_index=para_index,
-        char_start=int(piece.get("char_start") or 0),
-        char_end=int(piece.get("char_end") or len(piece_text)),
-        text=piece_text,
-        content_hash=content_hash(piece_text),
-        file_mtime=mtime,
-        doc_path=norm,
-    )
+    return ParagraphChunk(doc_url=url, para_index=para_index, char_start=int(piece.get("char_start") or 0), char_end=int(piece.get("char_end") or len(piece_text)), text=piece_text, content_hash=content_hash(piece_text), file_mtime=mtime, doc_path=norm)
 
 
-def indexable_chunks_from_path(
-    path: str,
-    *,
-    doc_url: str | None = None,
-    file_mtime: float | None = None,
-) -> tuple[int, list[ParagraphChunk] | None]:
+def indexable_chunks_from_path(path: str, *, doc_url: str | None = None, file_mtime: float | None = None) -> tuple[int, list[ParagraphChunk] | None]:
     """Extract native passages, split to embed chunks; return (passage_count, chunk_rows)."""
     from plugin.embeddings.embeddings_locale import resolve_document_locale_bcp47
     from plugin.embeddings.embeddings_split import split_passage_locale_runs_to_chunk_meta, split_passage_to_chunk_meta
@@ -254,24 +227,12 @@ def indexable_chunks_from_path(
         passage_runs = extract_indexable_passage_runs(norm)
         if passage_runs is None:
             return 0, None
-        doc_default = resolve_document_locale_bcp47(
-            norm,
-            body_sample="\n".join(passage for passage, _runs in passage_runs[:20]),
-        )
+        doc_default = resolve_document_locale_bcp47(norm, body_sample="\n".join(passage for passage, _runs in passage_runs[:20]))
         for para_index, (passage, runs) in enumerate(passage_runs):
             if not passage.strip():
                 continue
-            base_meta = {
-                "doc_url": url,
-                "para_index": para_index,
-                "file_mtime": mtime,
-            }
-            split_rows = split_passage_locale_runs_to_chunk_meta(
-                passage,
-                runs,
-                base_meta,
-                doc_default_locale=doc_default,
-            )
+            base_meta = {"doc_url": url, "para_index": para_index, "file_mtime": mtime}
+            split_rows = split_passage_locale_runs_to_chunk_meta(passage, runs, base_meta, doc_default_locale=doc_default)
             for piece in split_rows:
                 chunk = _chunk_from_piece(piece, url, para_index, mtime, norm)
                 if chunk is not None:
@@ -283,11 +244,7 @@ def indexable_chunks_from_path(
         return 0, None
     passages = [text.strip() for text in extracted if text.strip()]
     for para_index, passage in enumerate(passages):
-        base_meta = {
-            "doc_url": url,
-            "para_index": para_index,
-            "file_mtime": mtime,
-        }
+        base_meta = {"doc_url": url, "para_index": para_index, "file_mtime": mtime}
         for piece in split_passage_to_chunk_meta(passage, base_meta, prose=False):
             chunk = _chunk_from_piece(piece, url, para_index, mtime, norm)
             if chunk is not None:
@@ -306,15 +263,7 @@ def paragraph_chunks_from_path(path: str, *, doc_url: str | None = None, file_mt
 
 def chunk_to_index_row(chunk: ParagraphChunk, *, chunk_id: int | None = None) -> dict[str, Any]:
     """Dict shape for venv index_paragraphs / ingest."""
-    row: dict[str, Any] = {
-        "doc_url": chunk.doc_url,
-        "para_index": chunk.para_index,
-        "char_start": chunk.char_start,
-        "char_end": chunk.char_end,
-        "content_hash": chunk.content_hash,
-        "text": chunk.text,
-        "file_mtime": chunk.file_mtime,
-    }
+    row: dict[str, Any] = {"doc_url": chunk.doc_url, "para_index": chunk.para_index, "char_start": chunk.char_start, "char_end": chunk.char_end, "content_hash": chunk.content_hash, "text": chunk.text, "file_mtime": chunk.file_mtime}
     if chunk_id is not None:
         row["chunk_id"] = chunk_id
     return row

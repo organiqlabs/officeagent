@@ -113,12 +113,7 @@ class TestACPConnectionReaderExit:
     """Reader-loop exit must fail an in-flight send_request without stop()."""
 
     def test_killing_child_unblocks_in_flight_send_request(self):
-        proc = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(60)"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         raw_stdin = proc.stdin
         assert raw_stdin is not None
         wrote = threading.Event()
@@ -213,27 +208,9 @@ class TestACPConnectionReaderExit:
         "lines",
         [
             # Treating non-object JSON lines as dicts raises inside the loop and fails an in-flight prompt.
-            pytest.param(
-                [
-                    b"42\n",
-                    b"true\n",
-                    b"false\n",
-                    b'"stray"\n',
-                    b"[1, 2]\n",
-                    b'{"jsonrpc": "2.0", "id": 1, "result": {"text": "kept-answer"}}\n',
-                ],
-                id="non_object_json_skipped",
-            ),
+            pytest.param([b"42\n", b"true\n", b"false\n", b'"stray"\n', b"[1, 2]\n", b'{"jsonrpc": "2.0", "id": 1, "result": {"text": "kept-answer"}}\n'], id="non_object_json_skipped"),
             # Boolean ``true`` collides with integer id 1 and would steal the response if not rejected.
-            pytest.param(
-                [
-                    b'{"jsonrpc": "2.0", "id": true, "result": {"text": "stolen"}}\n',
-                    b'{"jsonrpc": "2.0", "id": [1], "result": {}}\n',
-                    b'{"jsonrpc": "2.0", "id": {"n": 1}, "result": {}}\n',
-                    b'{"jsonrpc": "2.0", "id": 1, "result": {"text": "kept-answer"}}\n',
-                ],
-                id="unhashable_id_skipped",
-            ),
+            pytest.param([b'{"jsonrpc": "2.0", "id": true, "result": {"text": "stolen"}}\n', b'{"jsonrpc": "2.0", "id": [1], "result": {}}\n', b'{"jsonrpc": "2.0", "id": {"n": 1}, "result": {}}\n', b'{"jsonrpc": "2.0", "id": 1, "result": {"text": "kept-answer"}}\n'], id="unhashable_id_skipped"),
         ],
     )
     def test_non_standard_json_skipped_while_prompt_in_flight(self, lines: list[bytes]):
@@ -307,12 +284,7 @@ resp = {"jsonrpc": "2.0", "id": 1, "result": {"text": "kept-answer"}}
 sys.stdout.buffer.write((json.dumps(resp) + "\n").encode())
 sys.stdout.buffer.flush()
 """
-        proc = subprocess.Popen(
-            [sys.executable, "-c", script],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        proc = subprocess.Popen([sys.executable, "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         in_callback = threading.Event()
         release = threading.Event()
 
@@ -500,11 +472,7 @@ class TestStdinWriteCapturesProc:
         assert conn.send_request("initialize", {}, timeout=2) == {"protocolVersion": 1}
 
     @pytest.mark.parametrize(
-        ("method", "error_obj", "match", "expected_rpc_code"),
-        [
-            pytest.param("session/set_model", {"code": -32602, "message": "Unknown model ID: x"}, "Unknown model ID", -32602, id="with_rpc_code"),
-            pytest.param("initialize", {"message": "nope"}, "nope", None, id="without_rpc_code"),
-        ],
+        ("method", "error_obj", "match", "expected_rpc_code"), [pytest.param("session/set_model", {"code": -32602, "message": "Unknown model ID: x"}, "Unknown model ID", -32602, id="with_rpc_code"), pytest.param("initialize", {"message": "nope"}, "nope", None, id="without_rpc_code")]
     )
     def test_error_object_raises(self, method: str, error_obj: dict, match: str, expected_rpc_code: int | None):
         conn = ACPConnection(cmd_line=["agent"])
@@ -622,14 +590,7 @@ class TestStdinWriteCapturesProc:
         assert b'"id": 4' in stdin.written[0]
 
     @pytest.mark.parametrize(
-        "result, expected",
-        [
-            pytest.param(None, {}, id="test_none_defaults_to_dict"),
-            pytest.param(False, False, id="test_false_preserved"),
-            pytest.param(0, 0, id="test_zero_preserved"),
-            pytest.param([], [], id="test_empty_list_preserved"),
-            pytest.param("", "", id="test_empty_string_preserved"),
-        ],
+        "result, expected", [pytest.param(None, {}, id="test_none_defaults_to_dict"), pytest.param(False, False, id="test_false_preserved"), pytest.param(0, 0, id="test_zero_preserved"), pytest.param([], [], id="test_empty_list_preserved"), pytest.param("", "", id="test_empty_string_preserved")]
     )
     def test_send_response_preserves_falsy_results(self, result, expected):
         conn = ACPConnection(cmd_line=["agent"])
@@ -690,10 +651,7 @@ def test_notify_callback_cleared_mid_dispatch_still_runs(caplog):
     conn._live_cb = on_notify
     conn._cb_reads = 0
     proc = _live_proc()
-    proc.stdout.readline.side_effect = [
-        b'{"jsonrpc":"2.0","method":"session/update","params":{}}\n',
-        b"",
-    ]
+    proc.stdout.readline.side_effect = [b'{"jsonrpc":"2.0","method":"session/update","params":{}}\n', b""]
     conn._proc = proc
     conn._running = True
     conn._reader_loop()
@@ -927,10 +885,7 @@ def test_reader_answers_a_request_when_the_callback_is_gone():
     proc.stdout.readline.side_effect = [permission.encode(), fs_read.encode(), note.encode(), b""]
     conn._proc = proc
     conn._reader_loop()
-    assert replies == [
-        (4, {"outcome": {"outcome": "cancelled"}}, None),
-        (5, None, {"code": -32601, "message": "Method not found: fs/read_text_file"}),
-    ]
+    assert replies == [(4, {"outcome": {"outcome": "cancelled"}}, None), (5, None, {"code": -32601, "message": "Method not found: fs/read_text_file"})]
 
 
 def test_agent_request_ids_are_echoed_and_do_not_complete_an_integer_request():

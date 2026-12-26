@@ -255,12 +255,7 @@ def test_pool_cancel_during_spawn_handshake_kills_child(tmp_path, supervisor):
 
 
 def test_pool_missing_script_is_spawn_failed_not_cancelled(tmp_path, supervisor):
-    pool = KokoroProcessPool(
-        sys.executable,
-        script_path=str(tmp_path / "missing.py"),
-        idle_worker_ttl_sec=None,
-        supervisor=supervisor,
-    )
+    pool = KokoroProcessPool(sys.executable, script_path=str(tmp_path / "missing.py"), idle_worker_ttl_sec=None, supervisor=supervisor)
     try:
         result = pool.execute({"text": "Hi.", "out_path": str(tmp_path / "missing.wav")})
         assert result["status"] == "error"
@@ -286,12 +281,7 @@ def test_cancelled_execute_does_not_spawn_and_subsequent_execute_warms(tmp_path,
 
 
 def test_cancel_check_true_does_not_spawn(tmp_path, supervisor) -> None:
-    pool = KokoroProcessPool(
-        sys.executable,
-        script_path=str(tmp_path / "missing.py"),
-        idle_worker_ttl_sec=None,
-        supervisor=supervisor,
-    )
+    pool = KokoroProcessPool(sys.executable, script_path=str(tmp_path / "missing.py"), idle_worker_ttl_sec=None, supervisor=supervisor)
     try:
         assert not pool.is_warm_alive()
         cancel = SendCancellation()
@@ -362,16 +352,8 @@ def test_execute_logs_each_warning_once(caplog, supervisor) -> None:
         pool.execute({"text": "one"})
         pool.execute({"text": "two"})
 
-        warning_records = [
-            r
-            for r in caplog.records
-            if r.name == "plugin.audio.kokoro_pool" and r.levelname == "WARNING" and r.getMessage().startswith("Kokoro:")
-        ]
-        debug_records = [
-            r
-            for r in caplog.records
-            if r.name == "plugin.audio.kokoro_pool" and r.levelname == "DEBUG" and r.getMessage().startswith("Kokoro:")
-        ]
+        warning_records = [r for r in caplog.records if r.name == "plugin.audio.kokoro_pool" and r.levelname == "WARNING" and r.getMessage().startswith("Kokoro:")]
+        debug_records = [r for r in caplog.records if r.name == "plugin.audio.kokoro_pool" and r.levelname == "DEBUG" and r.getMessage().startswith("Kokoro:")]
         assert len(warning_records) == 1
         assert warning_records[0].getMessage() == f"Kokoro: {warning_msg}"
         if not is_release_build():
@@ -380,11 +362,7 @@ def test_execute_logs_each_warning_once(caplog, supervisor) -> None:
         stub.warning = "Different warning message"
         pool.execute({"text": "three"})
 
-        warning_records2 = [
-            r
-            for r in caplog.records
-            if r.name == "plugin.audio.kokoro_pool" and r.levelname == "WARNING" and r.getMessage().startswith("Kokoro:")
-        ]
+        warning_records2 = [r for r in caplog.records if r.name == "plugin.audio.kokoro_pool" and r.levelname == "WARNING" and r.getMessage().startswith("Kokoro:")]
         assert len(warning_records2) == 2
 
         for idx in range(4, 36):
@@ -397,12 +375,7 @@ def test_execute_logs_each_warning_once(caplog, supervisor) -> None:
 
 def test_kokoro_pool_spawn_failed_includes_stderr(tmp_path, supervisor):
     script = tmp_path / "broken_worker.py"
-    script.write_text(
-        "import sys\n"
-        "sys.stderr.write('ModuleNotFoundError: kokoro_onnx\\n')\n"
-        "sys.stderr.flush()\n"
-        "raise SystemExit(1)\n"
-    )
+    script.write_text("import sys\nsys.stderr.write('ModuleNotFoundError: kokoro_onnx\\n')\nsys.stderr.flush()\nraise SystemExit(1)\n")
     pool = KokoroProcessPool(sys.executable, script_path=str(script), idle_worker_ttl_sec=None, supervisor=supervisor)
     try:
         result = pool.execute({"text": "Hello", "out_path": str(tmp_path / "out.wav")})
@@ -446,17 +419,7 @@ def test_alive_worker_execute_shares_clock(monkeypatch, supervisor):
 def test_crash_mid_job_returns_worker_crashed(tmp_path, supervisor):
     root = _repo_root()
     script = tmp_path / "crash_worker.py"
-    script.write_text(
-        "import os, sys\n"
-        f"sys.path.insert(0, {root!r})\n"
-        "from plugin.audio.kokoro_worker import run_kokoro_stdio_loop\n"
-        "\n"
-        "def handler(req):\n"
-        "    os._exit(1)\n"
-        "\n"
-        "raise SystemExit(run_kokoro_stdio_loop(handler))\n",
-        encoding="utf-8",
-    )
+    script.write_text(f"import os, sys\nsys.path.insert(0, {root!r})\nfrom plugin.audio.kokoro_worker import run_kokoro_stdio_loop\n\ndef handler(req):\n    os._exit(1)\n\nraise SystemExit(run_kokoro_stdio_loop(handler))\n", encoding="utf-8")
     pool = KokoroProcessPool(sys.executable, script_path=str(script), idle_worker_ttl_sec=None, supervisor=supervisor)
     try:
         result = pool.execute({"text": "Hi.", "out_path": str(tmp_path / "out.wav")})
@@ -540,10 +503,7 @@ def test_kokoro_child_spec_env_and_spawn(monkeypatch, supervisor):
     monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", fake_popen)
     monkeypatch.setattr("plugin.framework.managed_subprocess.start_stderr_drain", lambda *_a, **_k: MagicMock())
     monkeypatch.setattr("plugin.framework.managed_subprocess.optimize_popen_pipes", lambda _proc: None)
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.read_pickle_frame",
-        lambda *_a, **_k: {"status": "ready", "pid": 1234},
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", lambda *_a, **_k: {"status": "ready", "pid": 1234})
 
     pool = KokoroProcessPool(sys.executable, script_path="dummy_script.py", idle_worker_ttl_sec=None, supervisor=supervisor)
     try:
@@ -647,9 +607,7 @@ def test_base_exception_during_request_propagates(tmp_path, monkeypatch, supervi
         pool.shutdown()
 
 
-def test_pool_cancel_just_before_spawn_does_not_run_the_job(
-    tmp_path, supervisor, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_pool_cancel_just_before_spawn_does_not_run_the_job(tmp_path, supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = _fake_worker_script(tmp_path)
     pool = KokoroProcessPool(sys.executable, script_path=script, idle_worker_ttl_sec=None, supervisor=supervisor)
     scope = SendCancellation()
@@ -677,9 +635,7 @@ def test_pool_cancel_just_before_spawn_does_not_run_the_job(
         pool.shutdown()
 
 
-def test_kokoro_pool_flatpak_uses_watch_bus_and_scrubbed_env(
-    tmp_path, supervisor, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_kokoro_pool_flatpak_uses_watch_bus_and_scrubbed_env(tmp_path, supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.managed_subprocess as ms
 
     monkeypatch.setenv("OPENAI_API_KEY", "secret-val")

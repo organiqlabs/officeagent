@@ -4,6 +4,7 @@ error messages beyond `No module named 'distutils' on Python >= 3.12, or when se
 
 This is a compromise to avoid a hard-dep on setuptools for Python >= 3.12, since many users don't need runtime compilation support from CFFI.
 """
+
 import sys
 
 try:
@@ -22,7 +23,7 @@ else:
 try:
     # bring in just the bits of distutils we need, whether they really came from setuptools or stdlib-embedded distutils
 
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         try:
             # FUTURE: msvc9compiler module was removed in setuptools 74; consider removing, as it's only used by an ancient patch in `recompiler`
             from distutils.msvc9compiler import MSVCCompiler

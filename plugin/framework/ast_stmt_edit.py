@@ -32,13 +32,7 @@ def line_starts_exact(src: str) -> list[int]:
     return starts
 
 
-def ast_source_offset(
-    src: str,
-    lineno: int,
-    col: int,
-    *,
-    line_starts: list[int] | None = None,
-) -> int:
+def ast_source_offset(src: str, lineno: int, col: int, *, line_starts: list[int] | None = None) -> int:
     """Map AST ``(lineno, col_offset)`` to an absolute character index in *src*.
 
     On Python 3.8+, ``col_offset`` / ``end_col_offset`` are UTF-8 *byte* offsets

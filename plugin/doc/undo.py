@@ -35,17 +35,7 @@ def is_resolve_undo_title(title: str) -> bool:
     return title == _(RESOLVE_AGENT_CHANGES_UNDO_TITLE) or title.startswith(_NATIVE_RESOLVE_TITLE_PREFIXES)
 
 
-def commit_or_rollback_mutation(
-    doc: Any,
-    undo_title: str,
-    mutate: Any,
-    what: str,
-    rollback_msg: str,
-    *,
-    code: str = "TOOL_EXECUTION_ERROR",
-    session: Any | None = None,
-    **extra_error: Any,
-) -> dict[str, Any] | None:
+def commit_or_rollback_mutation(doc: Any, undo_title: str, mutate: Any, what: str, rollback_msg: str, *, code: str = "TOOL_EXECUTION_ERROR", session: Any | None = None, **extra_error: Any) -> dict[str, Any] | None:
     """Run mutate inside an undo transaction and turn a failure into a tool error.
 
     ``code`` is the error code used when mutate or the wrapper fails, unless the failure is a ``ToolExecutionError`` with its own code; that code names the real reason and is kept, while the message still starts with ``rollback_msg``.
@@ -57,9 +47,7 @@ def commit_or_rollback_mutation(
     """
     deferred = False
     try:
-        outcome = commit_or_rollback(
-            doc, undo_title, mutate, what=what, session=session,
-        )
+        outcome = commit_or_rollback(doc, undo_title, mutate, what=what, session=session)
     except ToolExecutionError as e:
         if e.code == "UNDO_UNAVAILABLE":
             return {**format_error_payload(e), **extra_error}
@@ -82,11 +70,7 @@ def commit_or_rollback_mutation(
         code = cause.code
     if deferred:
         return make_tool_error(f"The change failed inside an outer undo group ({cause}).", code=code)
-    return make_tool_error(
-        f"{rollback_msg} ({cause}).",
-        code=code,
-        top_level=extra_error,
-    )
+    return make_tool_error(f"{rollback_msg} ({cause}).", code=code, top_level=extra_error)
 
 
 def _undo_steps(kwargs: dict[str, Any]) -> int:
@@ -95,11 +79,7 @@ def _undo_steps(kwargs: dict[str, Any]) -> int:
     return max(1, min(kwargs.get("steps") or 1, 10))
 
 
-def _step_undo_manager(
-    ctx: ToolContext,
-    action_key: str,
-    kwargs: dict[str, Any],
-) -> dict[str, Any]:
+def _step_undo_manager(ctx: ToolContext, action_key: str, kwargs: dict[str, Any]) -> dict[str, Any]:
     steps = _undo_steps(kwargs)
     try:
         um = ctx.doc.getUndoManager()
@@ -112,13 +92,7 @@ def _step_undo_manager(
             if action_key == "undone" and is_resolve_undo_title(um.getCurrentUndoActionTitle()):
                 # Undoing a Reject would put a rejected agent change back as pending. tracking_manage
                 # dispatches the native command too, so its own resolve carries the same title.
-                return make_tool_error(
-                    "The next undo step is an Accept or Reject of a tracked change (the user's, or one "
-                    "made through tracking_manage), so it was not undone. Ask the user before changing "
-                    "that review decision.",
-                    code="UNDO_USER_REVIEW",
-                    top_level={action_key: count},
-                )
+                return make_tool_error("The next undo step is an Accept or Reject of a tracked change (the user's, or one made through tracking_manage), so it was not undone. Ask the user before changing that review decision.", code="UNDO_USER_REVIEW", top_level={action_key: count})
             step_fn()
             count += 1
         return {"status": "ok", action_key: count, "can_undo": um.isUndoPossible(), "can_redo": um.isRedoPossible()}
@@ -150,10 +124,6 @@ class Redo(Undo):
     """Redo the last undone action."""
 
     name: str | None = "document_redo"
-    description: str = (
-        "Redo the last undone change(s) in the document (all document types). Same caution as "
-        "document_undo: the stack is shared with the user's edits — redo only what you yourself just "
-        "undid, and tell the user."
-    )
+    description: str = "Redo the last undone change(s) in the document (all document types). Same caution as document_undo: the stack is shared with the user's edits — redo only what you yourself just undid, and tell the user."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"steps": {"type": "integer", "description": "Number of steps to redo (default: 1)."}}, "required": []}
     _action_key: str = "redone"

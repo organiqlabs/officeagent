@@ -17,11 +17,7 @@ def test_insert_tabular_result_is_one_undo_step_uno(ctx, doc):
     before = undo_titles(doc)
     assert before is not None
 
-    grid = [
-        ["H1", "H2", "H3"],
-        [1, 2, 3],
-        [4, 5, 6],
-    ]
+    grid = [["H1", "H2", "H3"], [1, 2, 3], [4, 5, 6]]
     rows = insert_tabular_result_into_calc(doc, grid, start_col=0, start_row=0)
     assert rows == 3
 

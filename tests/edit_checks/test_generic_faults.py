@@ -14,13 +14,7 @@ from typing import Any
 from unittest.mock import patch
 
 from tests.edit_checks.core import Action, App, Call
-from tests.edit_checks.generic_faults import (
-    GENERIC_FAULTS,
-    GENERIC_FAULTS_BY_NAME,
-    FaultOutcome,
-    perturb_neighbour,
-    run_generic_fault,
-)
+from tests.edit_checks.generic_faults import GENERIC_FAULTS, GENERIC_FAULTS_BY_NAME, FaultOutcome, perturb_neighbour, run_generic_fault
 from tests.edit_checks.runner import AppSuite, format_fault_report, main as runner_main, run_clean_checks, run_fault_matrix
 from tests.edit_checks.writer import WRITER_APP, sample_writer_snapshot
 
@@ -91,10 +85,7 @@ class _FakeUndoManager:
 
 
 def _clone_state(state: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "items": [dict(item) for item in state["items"]],
-        "parts": dict(state["parts"]),
-    }
+    return {"items": [dict(item) for item in state["items"]], "parts": dict(state["parts"])}
 
 
 class _FakeDoc:
@@ -132,31 +123,15 @@ def _make_fake_app() -> App[dict[str, Any], dict[str, Any]]:
     def save_snaps(_ctx: Any, doc: _FakeDoc) -> dict[str, dict[str, Any]]:
         return {".odt": _clone_state(doc.state)}
 
-    def save_diffs(
-        history: list[dict[str, Any]],
-        init_saved: dict[str, Any],
-        final_saved: dict[str, Any],
-    ) -> list[str]:
+    def save_diffs(history: list[dict[str, Any]], init_saved: dict[str, Any], final_saved: dict[str, Any]) -> list[str]:
         if final_saved != history[-1] or init_saved != history[0]:
             return [f"saved={final_saved!r} != open={history[-1]!r}"]
         return []
 
-    return App(
-        doc_type="fake",
-        snapshot=snap,
-        differences=diffs,
-        save_snapshots=save_snaps,
-        save_differences=save_diffs,
-    )
+    return App(doc_type="fake", snapshot=snap, differences=diffs, save_snapshots=save_snaps, save_differences=save_diffs)
 
 
-def _fake_execute_tool(
-    doc: _FakeDoc,
-    _ctx: Any,
-    tool_name: str,
-    args: dict[str, Any],
-    **_kw: Any,
-) -> dict[str, Any]:
+def _fake_execute_tool(doc: _FakeDoc, _ctx: Any, tool_name: str, args: dict[str, Any], **_kw: Any) -> dict[str, Any]:
     prior = _clone_state(doc.state)
     if tool_name == "append_suffix":
         idx = args["index"]
@@ -201,52 +176,27 @@ def _make_actions() -> tuple[Action[dict[str, Any], dict[str, Any]], ...]:
         idx = rng.randrange(len(view["items"]))
         rows = ["r1", "r2"]
         expected = view["items"][idx]["text"] + "|r1|r2"
-        return Call(
-            args={"index": idx, "rows": rows},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][idx]["text"] == expected,
-        )
+        return Call(args={"index": idx, "rows": rows}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][idx]["text"] == expected)
 
     def make_set_value(view: dict[str, Any], rng: Any) -> Call[dict[str, Any], dict[str, Any]]:
         idx = rng.randrange(len(view["items"]))
         val = f"val-{rng.randrange(100, 999)}"
-        return Call(
-            args={"index": idx, "text": val},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][idx]["text"] == val,
-        )
+        return Call(args={"index": idx, "text": val}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][idx]["text"] == val)
 
     def make_props(view: dict[str, Any], rng: Any) -> Call[dict[str, Any], dict[str, Any]]:
         idx = rng.randrange(len(view["items"]))
-        return Call(
-            args={"index": idx, "bold": True, "italic": True},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][idx].get("bold") is True and a["items"][idx].get("italic") is True,
-        )
+        return Call(args={"index": idx, "bold": True, "italic": True}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][idx].get("bold") is True and a["items"][idx].get("italic") is True)
 
     def make_delete(view: dict[str, Any], _rng: Any) -> Call[dict[str, Any], dict[str, Any]]:
         needle = view["items"][0]["text"]
-        return Call(
-            args={"needle": needle},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda b, a: len(a["items"]) == len(b["items"]) - 1,
-        )
+        return Call(args={"needle": needle}, allowed={"items": 1, "parts": frozenset()}, landed=lambda b, a: len(a["items"]) == len(b["items"]) - 1)
 
     def make_part(_view: dict[str, Any], rng: Any) -> Call[dict[str, Any], dict[str, Any]]:
         val = f"hdr-{rng.randrange(100, 999)}"
-        return Call(
-            args={"part": "header", "text": val},
-            allowed={"items": 0, "parts": frozenset({"header"})},
-            landed=lambda _b, a: a["parts"]["header"] == val,
-        )
+        return Call(args={"part": "header", "text": val}, allowed={"items": 0, "parts": frozenset({"header"})}, landed=lambda _b, a: a["parts"]["header"] == val)
 
     def make_refused(_view: dict[str, Any], _rng: Any) -> Call[dict[str, Any], dict[str, Any]]:
-        return Call(
-            args={"needle": "missing"},
-            allowed={"items": 0, "parts": frozenset()},
-            landed=lambda _b, _a: False,
-            expect_refused=True,
-        )
+        return Call(args={"needle": "missing"}, allowed={"items": 0, "parts": frozenset()}, landed=lambda _b, _a: False, expect_refused=True)
 
     return (
         Action("batch_append", "batch_append", "items", make_batch),
@@ -259,10 +209,7 @@ def _make_actions() -> tuple[Action[dict[str, Any], dict[str, Any]], ...]:
 
 
 def _initial_state() -> dict[str, Any]:
-    return {
-        "items": [{"text": "alpha"}, {"text": "beta"}, {"text": "gamma"}],
-        "parts": {"header": "H0", "footer": "F0"},
-    }
+    return {"items": [{"text": "alpha"}, {"text": "beta"}, {"text": "gamma"}], "parts": {"header": "H0", "footer": "F0"}}
 
 
 def test_all_eight_generic_faults_caught_on_multi_part_action() -> None:
@@ -337,16 +284,7 @@ def test_too_much_exposes_overly_wide_allowed_as_a_miss() -> None:
     """An action whose Allowed permits extra sibling changes misses the too_much fault."""
     doc = _FakeDoc(_initial_state())
     app = _make_fake_app()
-    wide_action = Action(
-        name="too_wide",
-        tool="set_value",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"index": 0, "text": "X"},
-            allowed={"items": 2, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][0]["text"] == "X",
-        ),
-    )
+    wide_action = Action(name="too_wide", tool="set_value", area="items", make=lambda _v, _r: Call(args={"index": 0, "text": "X"}, allowed={"items": 2, "parts": frozenset()}, landed=lambda _b, a: a["items"][0]["text"] == "X"))
 
     with patch("tests.edit_checks.generic_faults.TestingFactory.execute_tool", side_effect=_fake_execute_tool):
         outcome = run_generic_fault(None, doc, app, wide_action, GENERIC_FAULTS_BY_NAME["too_much"], seed=0)
@@ -359,25 +297,14 @@ def test_runner_faults_cli_and_table_format(capsys: Any) -> None:
     """Runner --faults runs the matrix, excludes inapplicable rows from shares, and prints each miss on one line."""
     app = _make_fake_app()
     actions = _make_actions()[:2]  # batch_append + set_value
-    suite = AppSuite(
-        doc_type="fake",
-        app=app,
-        actions=actions,
-        make_preparer=lambda _ctx, d: d.reset,
-        sample_snapshot=_initial_state,
-    )
+    suite = AppSuite(doc_type="fake", app=app, actions=actions, make_preparer=lambda _ctx, d: d.reset, sample_snapshot=_initial_state)
 
     @contextlib.contextmanager
     def opener(_ctx: Any, _doc_type: str) -> Iterator[_FakeDoc]:
         yield _FakeDoc(_initial_state())
 
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=_fake_execute_tool):
-        rc = runner_main(
-            ["--faults", "--app", "fake", "--action", "batch_append,set_value"],
-            ctx=object(),
-            suites=[suite],
-            doc_opener=opener,
-        )
+        rc = runner_main(["--faults", "--app", "fake", "--action", "batch_append,set_value"], ctx=object(), suites=[suite], doc_opener=opener)
     assert rc == 0
     out = capsys.readouterr().out
     assert "Fault summary (fake):" in out
@@ -388,28 +315,14 @@ def test_runner_faults_cli_and_table_format(capsys: Any) -> None:
     assert "Misses: none" in out
 
     # Format check with a miss puts each miss on its own line.
-    missed = FaultOutcome(
-        app="fake",
-        action="too_wide",
-        fault="too_much",
-        status="missed",
-        expected=frozenset({"neighbours"}),
-        got=frozenset(),
-        reason="expected ['neighbours'], got []",
-    )
+    missed = FaultOutcome(app="fake", action="too_wide", fault="too_much", status="missed", expected=frozenset({"neighbours"}), got=frozenset(), reason="expected ['neighbours'], got []")
     report = format_fault_report([missed])
     assert "0.0%" in report
     assert "MISS fake / too_wide / too_much: expected ['neighbours'], got []" in report
 
     # Matrix helper runs cleanly with subset of faults.
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=_fake_execute_tool):
-        outcomes = run_fault_matrix(
-            object(),
-            [suite],
-            faults=[GENERIC_FAULTS_BY_NAME["nothing_done"]],
-            action_names={"batch_append"},
-            doc_opener=opener,
-        )
+        outcomes = run_fault_matrix(object(), [suite], faults=[GENERIC_FAULTS_BY_NAME["nothing_done"]], action_names={"batch_append"}, doc_opener=opener)
     assert len(outcomes) == 1 and outcomes[0].status == "caught"
 
 
@@ -429,14 +342,7 @@ def test_fault_matrix_excludes_checks_that_already_fail_clean() -> None:
 
     # Case 1: known undo bug (leaves two undo steps). Undo faults must not be credited as caught.
     set_value = _make_actions()[1]
-    suite_undo = AppSuite(
-        doc_type="fake",
-        app=app,
-        actions=(set_value,),
-        make_preparer=lambda _ctx, d: d.reset,
-        sample_snapshot=_initial_state,
-        known_failures={("set_value", "undo"): "leaves two undo steps"},
-    )
+    suite_undo = AppSuite(doc_type="fake", app=app, actions=(set_value,), make_preparer=lambda _ctx, d: d.reset, sample_snapshot=_initial_state, known_failures={("set_value", "undo"): "leaves two undo steps"})
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=two_step_exec):
         outcomes_undo = {o.fault: o for o in run_fault_matrix(object(), [suite_undo], doc_opener=opener)}
     assert outcomes_undo["extra_undo_step"].status == "inapplicable"
@@ -449,23 +355,8 @@ def test_fault_matrix_excludes_checks_that_already_fail_clean() -> None:
     assert outcomes_undo["lost_on_saving"].status == "caught"
 
     # Case 2: action broken on landed, neighbours, and undo with no fault. None of those faults may score caught.
-    broken_action = Action(
-        name="broken_all",
-        tool="set_value",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"index": 0, "text": "X"},
-            allowed={"items": 0, "parts": frozenset()},
-            landed=lambda _b, _a: False,
-        ),
-    )
-    suite_broken = AppSuite(
-        doc_type="fake",
-        app=app,
-        actions=(broken_action,),
-        make_preparer=lambda _ctx, d: d.reset,
-        sample_snapshot=_initial_state,
-    )
+    broken_action = Action(name="broken_all", tool="set_value", area="items", make=lambda _v, _r: Call(args={"index": 0, "text": "X"}, allowed={"items": 0, "parts": frozenset()}, landed=lambda _b, _a: False))
+    suite_broken = AppSuite(doc_type="fake", app=app, actions=(broken_action,), make_preparer=lambda _ctx, d: d.reset, sample_snapshot=_initial_state)
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=two_step_exec):
         outcomes_broken = {o.fault: o for o in run_fault_matrix(object(), [suite_broken], doc_opener=opener)}
     for name in ("nothing_done", "done_twice", "wrong_place", "half_done", "too_much", "extra_undo_step", "undo_list_cleared"):
@@ -485,18 +376,7 @@ def test_target_keys_prevent_false_wrong_place_and_half_done_and_support_style_w
         doc.um.push("width", prior)
         return {"status": "ok"}
 
-    width_action = Action(
-        name="set_width",
-        tool="set_width",
-        area="items",
-        make=lambda _v, r: (
-            lambda w: Call(
-                args={"index": 0, "width": w},
-                allowed={"items": 1, "parts": frozenset()},
-                landed=lambda _b, a: a["items"][0].get("w") == (w, "mm"),
-            )
-        )(r.randrange(5, 99)),
-    )
+    width_action = Action(name="set_width", tool="set_width", area="items", make=lambda _v, r: (lambda w: Call(args={"index": 0, "width": w}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][0].get("w") == (w, "mm")))(r.randrange(5, 99)))
     doc_w = _FakeDoc(_initial_state())
     with patch("tests.edit_checks.generic_faults.TestingFactory.execute_tool", side_effect=exec_width):
         out_width = run_generic_fault(None, doc_w, app, width_action, GENERIC_FAULTS_BY_NAME["wrong_place"], seed=1)
@@ -510,16 +390,7 @@ def test_target_keys_prevent_false_wrong_place_and_half_done_and_support_style_w
         doc.um.push("tint", prior)
         return {"status": "ok"}
 
-    tint_action = Action(
-        name="tint",
-        tool="tint",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"color_value": "red", "sheet_index": 1},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][1].get("color") == "red",
-        ),
-    )
+    tint_action = Action(name="tint", tool="tint", area="items", make=lambda _v, _r: Call(args={"color_value": "red", "sheet_index": 1}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][1].get("color") == "red"))
     doc_t = _FakeDoc(_initial_state())
     with patch("tests.edit_checks.generic_faults.TestingFactory.execute_tool", side_effect=exec_tint):
         out_tint = run_generic_fault(None, doc_t, app, tint_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=1)
@@ -536,11 +407,7 @@ def test_target_keys_prevent_false_wrong_place_and_half_done_and_support_style_w
     def make_hdr(_v: dict[str, Any], r: Any) -> Call[dict[str, Any], dict[str, Any]]:
         style = r.choice(["header", "footer"])
         content = f"H-{r.randrange(100, 999)}"
-        return Call(
-            args={"style": style, "region": "header", "content": content},
-            allowed={"items": 0, "parts": frozenset({style})},
-            landed=lambda _b, a: a["parts"][style] == content,
-        )
+        return Call(args={"style": style, "region": "header", "content": content}, allowed={"items": 0, "parts": frozenset({style})}, landed=lambda _b, a: a["parts"][style] == content)
 
     hdr_action = Action("set_style_hdr", "set_style_hdr", "parts", make_hdr)
     doc_h = _FakeDoc(_initial_state())
@@ -562,16 +429,7 @@ def test_half_done_rejects_variant_matching_full_edit_and_undo_clearing_edit() -
         doc.um.push("width", prior)
         return {"status": "ok"}
 
-    width_unit_action = Action(
-        name="set_width_unit",
-        tool="set_width_unit",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"index": 0, "width": 5, "unit": "mm"},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][0].get("w") == (5, "mm"),
-        ),
-    )
+    width_unit_action = Action(name="set_width_unit", tool="set_width_unit", area="items", make=lambda _v, _r: Call(args={"index": 0, "width": 5, "unit": "mm"}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][0].get("w") == (5, "mm")))
     doc = _FakeDoc(_initial_state())
     with patch("tests.edit_checks.generic_faults.TestingFactory.execute_tool", side_effect=exec_width_unit):
         outcome = run_generic_fault(None, doc, app, width_unit_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=0)
@@ -585,14 +443,7 @@ def test_half_done_rejects_variant_matching_full_edit_and_undo_clearing_edit() -
         doc.um.clear()
         return {"status": "ok", "undo_cleared": True}
 
-    app_clear = App(
-        doc_type=app.doc_type,
-        snapshot=app.snapshot,
-        differences=app.differences,
-        save_snapshots=app.save_snapshots,
-        save_differences=app.save_differences,
-        undo_cleared=lambda res: bool(res.get("undo_cleared")),
-    )
+    app_clear = App(doc_type=app.doc_type, snapshot=app.snapshot, differences=app.differences, save_snapshots=app.save_snapshots, save_differences=app.save_differences, undo_cleared=lambda res: bool(res.get("undo_cleared")))
     props_action = _make_actions()[2]
     doc_clear = _FakeDoc(_initial_state())
     with patch("tests.edit_checks.generic_faults.TestingFactory.execute_tool", side_effect=exec_clear_undo):
@@ -627,16 +478,7 @@ def test_clean_run_and_fault_matrix_rebuild_after_undo_clearing_action() -> None
             return {"status": "ok", "undo_cleared": True}
         return _fake_execute_tool(doc, ctx, tool, args, **kw)
 
-    clears = Action(
-        name="clears_undo",
-        tool="clears",
-        area="page",
-        make=lambda _v, _r: Call(
-            args={"text": "NEW"},
-            allowed={"items": 0, "parts": frozenset({"header"})},
-            landed=lambda _b, a: a["parts"]["header"] == "NEW",
-        ),
-    )
+    clears = Action(name="clears_undo", tool="clears", area="page", make=lambda _v, _r: Call(args={"text": "NEW"}, allowed={"items": 0, "parts": frozenset({"header"})}, landed=lambda _b, a: a["parts"]["header"] == "NEW"))
     set_value = _make_actions()[1]
 
     @contextlib.contextmanager
@@ -648,12 +490,7 @@ def test_clean_run_and_fault_matrix_rebuild_after_undo_clearing_action() -> None
         assert run_clean_checks(object(), [suite_pair], doc_opener=opener) == {"fake": []}
 
         suite_single = AppSuite("fake", app, (clears,), lambda _ctx, d: d.reset, _initial_state)
-        outcomes = run_fault_matrix(
-            object(),
-            [suite_single],
-            faults=[GENERIC_FAULTS_BY_NAME["too_much"]],
-            doc_opener=opener,
-        )
+        outcomes = run_fault_matrix(object(), [suite_single], faults=[GENERIC_FAULTS_BY_NAME["too_much"]], doc_opener=opener)
     assert len(outcomes) == 1 and outcomes[0].status == "caught", outcomes
 
 
@@ -669,20 +506,9 @@ def test_half_done_protects_style_and_selector_keys() -> None:
         doc.um.push("cols", prior)
         return {"status": "ok"}
 
-    cols_action = Action(
-        name="set_columns",
-        tool="set_columns",
-        area="page",
-        make=lambda _v, _r: Call(
-            args={"style": "header", "column_count": 2},
-            allowed={"items": 0, "parts": frozenset({"header"})},
-            landed=lambda _b, a: a["parts"]["header"] == 2,
-        ),
-    )
+    cols_action = Action(name="set_columns", tool="set_columns", area="page", make=lambda _v, _r: Call(args={"style": "header", "column_count": 2}, allowed={"items": 0, "parts": frozenset({"header"})}, landed=lambda _b, a: a["parts"]["header"] == 2))
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_cols):
-        out_cols = run_generic_fault(
-            None, _FakeDoc(_initial_state()), app, cols_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=1
-        )
+        out_cols = run_generic_fault(None, _FakeDoc(_initial_state()), app, cols_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=1)
     assert out_cols.status == "inapplicable"
 
     def exec_master(doc: _FakeDoc, _ctx: Any, _name: str, args: dict[str, Any], **_kw: Any) -> dict[str, Any]:
@@ -692,20 +518,9 @@ def test_half_done_protects_style_and_selector_keys() -> None:
         doc.um.push("master", prior)
         return {"status": "ok"}
 
-    master_action = Action(
-        name="set_master_footer",
-        tool="set_master_footer",
-        area="slides",
-        make=lambda _v, _r: Call(
-            args={"page": 0, "footer": "F", "is_master_page": True},
-            allowed={"items": 0, "parts": frozenset({"header"})},
-            landed=lambda _b, a: a["parts"]["header"] == "F",
-        ),
-    )
+    master_action = Action(name="set_master_footer", tool="set_master_footer", area="slides", make=lambda _v, _r: Call(args={"page": 0, "footer": "F", "is_master_page": True}, allowed={"items": 0, "parts": frozenset({"header"})}, landed=lambda _b, a: a["parts"]["header"] == "F"))
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_master):
-        out_master = run_generic_fault(
-            None, _FakeDoc(_initial_state()), app, master_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=1
-        )
+        out_master = run_generic_fault(None, _FakeDoc(_initial_state()), app, master_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=1)
     assert out_master.status == "inapplicable"
 
 
@@ -716,9 +531,7 @@ def test_wrong_place_distinguishes_created_names_from_existing_object_names() ->
     # Create tools pick a fresh random name/sheet not present in before -> inapplicable.
     for key in ("name", "sheet"):
 
-        def exec_create(
-            doc: _FakeDoc, _ctx: Any, _name: str, args: dict[str, Any], _k: str = key, **_kw: Any
-        ) -> dict[str, Any]:
+        def exec_create(doc: _FakeDoc, _ctx: Any, _name: str, args: dict[str, Any], _k: str = key, **_kw: Any) -> dict[str, Any]:
             prior = _clone_state(doc.state)
             doc.state["items"][0]["made"] = args[_k]
             doc.um.push("make", prior)
@@ -726,21 +539,10 @@ def test_wrong_place_distinguishes_created_names_from_existing_object_names() ->
 
         def make_create(_v: dict[str, Any], r: Any, _k: str = key) -> Call[dict[str, Any], dict[str, Any]]:
             fresh = f"new{r.randrange(100, 999)}"
-            return Call(
-                args={_k: fresh},
-                allowed={"items": 1, "parts": frozenset()},
-                landed=lambda _b, a, expected=fresh: a["items"][0].get("made") == expected,
-            )
+            return Call(args={_k: fresh}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a, expected=fresh: a["items"][0].get("made") == expected)
 
         with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_create):
-            out_new = run_generic_fault(
-                None,
-                _FakeDoc(_initial_state()),
-                app,
-                Action("create", "create", "items", make_create),
-                GENERIC_FAULTS_BY_NAME["wrong_place"],
-                seed=1,
-            )
+            out_new = run_generic_fault(None, _FakeDoc(_initial_state()), app, Action("create", "create", "items", make_create), GENERIC_FAULTS_BY_NAME["wrong_place"], seed=1)
         assert out_new.status == "inapplicable", f"{key}: {out_new}"
 
     # Edit tool targeting an existing object name already present in before -> caught.
@@ -755,21 +557,10 @@ def test_wrong_place_distinguishes_created_names_from_existing_object_names() ->
 
     def make_edit_by_name(v: dict[str, Any], r: Any) -> Call[dict[str, Any], dict[str, Any]]:
         target_name = r.choice([item["text"] for item in v["items"]])
-        return Call(
-            args={"name": target_name, "tag": "marked"},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a, t=target_name: any(it["text"] == t and it.get("tag") == "marked" for it in a["items"]),
-        )
+        return Call(args={"name": target_name, "tag": "marked"}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a, t=target_name: any(it["text"] == t and it.get("tag") == "marked" for it in a["items"]))
 
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_edit_by_name):
-        out_existing = run_generic_fault(
-            None,
-            _FakeDoc(_initial_state()),
-            app,
-            Action("tag_item", "tag_item", "items", make_edit_by_name),
-            GENERIC_FAULTS_BY_NAME["wrong_place"],
-            seed=1,
-        )
+        out_existing = run_generic_fault(None, _FakeDoc(_initial_state()), app, Action("tag_item", "tag_item", "items", make_edit_by_name), GENERIC_FAULTS_BY_NAME["wrong_place"], seed=1)
     assert out_existing.status == "caught", out_existing
     assert out_existing.got & frozenset({"landed", "neighbours"})
 
@@ -786,20 +577,9 @@ def test_half_done_drops_last_html_block() -> None:
         doc.um.push("html", prior)
         return {"status": "ok"}
 
-    html_action = Action(
-        name="set_html",
-        tool="set_html",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"index": 0, "content": "<p>a</p><p>b</p>"},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][0]["text"] == "<p>a</p><p>b</p>",
-        ),
-    )
+    html_action = Action(name="set_html", tool="set_html", area="items", make=lambda _v, _r: Call(args={"index": 0, "content": "<p>a</p><p>b</p>"}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][0]["text"] == "<p>a</p><p>b</p>"))
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_html):
-        outcome = run_generic_fault(
-            None, _FakeDoc(_initial_state()), app, html_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=0
-        )
+        outcome = run_generic_fault(None, _FakeDoc(_initial_state()), app, html_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=0)
     assert outcome.status == "caught", outcome
     assert "landed" in outcome.got
     assert seen_contents == ["<p>a</p><p>b</p>", "<p>a</p>"]
@@ -823,19 +603,10 @@ def test_half_done_shrinks_a1_range_alongside_2d_values() -> None:
         return {"status": "ok"}
 
     grid_action = Action(
-        name="write_grid",
-        tool="write_grid",
-        area="items",
-        make=lambda _v, _r: Call(
-            args={"range": ["Costs.A2:B3"], "values": [["Kiwi", 1.1], ["Fig", 1.2]]},
-            allowed={"items": 1, "parts": frozenset()},
-            landed=lambda _b, a: a["items"][0].get("grid") == [["Kiwi", 1.1], ["Fig", 1.2]],
-        ),
+        name="write_grid", tool="write_grid", area="items", make=lambda _v, _r: Call(args={"range": ["Costs.A2:B3"], "values": [["Kiwi", 1.1], ["Fig", 1.2]]}, allowed={"items": 1, "parts": frozenset()}, landed=lambda _b, a: a["items"][0].get("grid") == [["Kiwi", 1.1], ["Fig", 1.2]])
     )
     with patch("plugin.tests.testing_utils.TestingFactory.execute_tool", side_effect=exec_grid):
-        outcome = run_generic_fault(
-            None, _FakeDoc(_initial_state()), app, grid_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=0
-        )
+        outcome = run_generic_fault(None, _FakeDoc(_initial_state()), app, grid_action, GENERIC_FAULTS_BY_NAME["half_done"], seed=0)
     assert outcome.status == "caught", outcome
     assert "landed" in outcome.got
     assert seen[-1] == (["Costs.A2:B2"], [["Kiwi", 1.1]])

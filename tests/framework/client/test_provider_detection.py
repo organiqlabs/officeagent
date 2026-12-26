@@ -1,10 +1,7 @@
 import pytest
 
-from plugin.framework.client.provider_detection import (
-    canonical_model_id,
-    get_provider_from_endpoint,
-    is_local_host,
-)
+from plugin.framework.client.provider_detection import canonical_model_id, get_provider_from_endpoint, is_local_host
+
 
 def test_get_provider_from_endpoint():
     assert get_provider_from_endpoint("https://api.together.xyz/v1") == "together"
@@ -17,6 +14,7 @@ def test_huggingface_router_host_only():
     assert get_provider_from_endpoint("https://huggingface.co/v1") is None
     assert get_provider_from_endpoint("https://notrouter.huggingface.co/v1") is None
     assert get_provider_from_endpoint("https://router.huggingface.co.example/v1") is None
+
 
 def test_is_local_host():
     assert is_local_host("localhost") is True
@@ -60,17 +58,7 @@ def test_is_local_host_legacy_ipv4_and_public(host: str, expected: bool):
     assert is_local_host(host) is expected
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "secrets"),
-    [
-        (
-            "https://user:Hunter2pw@h.example:1a34/s/AbCdEfGhIjKlMnOpQr/v1",
-            ("hunter2pw", "abcdefghijklmnopqr"),
-        ),
-        ("https://user:Hunter2pw@[::1/v1", ("hunter2pw",)),
-        ("https://user:Hunter2pw@ho\u2100st/x", ("hunter2pw",)),
-    ],
-)
+@pytest.mark.parametrize(("endpoint", "secrets"), [("https://user:Hunter2pw@h.example:1a34/s/AbCdEfGhIjKlMnOpQr/v1", ("hunter2pw", "abcdefghijklmnopqr")), ("https://user:Hunter2pw@[::1/v1", ("hunter2pw",)), ("https://user:Hunter2pw@ho\u2100st/x", ("hunter2pw",))])
 def test_invalid_endpoint_details_hide_secrets(endpoint, secrets):
     import traceback
     from plugin.framework.errors import ConfigError

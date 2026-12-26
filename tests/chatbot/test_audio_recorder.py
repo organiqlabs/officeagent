@@ -15,12 +15,10 @@ from plugin.chatbot.audio_recorder import AudioRecorder
 from plugin.chatbot.audio_recorder_state import AudioStatus
 from plugin.audio import silence_detector
 from plugin.audio.recorder_service import Recording
+
 try:
     # Release builds delete sidebar_test_hooks; the stub-recorder tests skip there.
-    from plugin.chatbot.sidebar_test_hooks import (
-        clear_stub_recorder_control,
-        write_stub_recorder_control,
-    )
+    from plugin.chatbot.sidebar_test_hooks import clear_stub_recorder_control, write_stub_recorder_control
 except ImportError:
     _HAS_TEST_HOOKS = False
 else:
@@ -67,9 +65,7 @@ def _settle(recorder: AudioRecorder, timeout: float = 5.0) -> None:
         stop_job.join(timeout=timeout)
 
 
-def _stale_start_stop_during_init(
-    recorder: AudioRecorder, ready_event: threading.Event | None = None
-) -> None:
+def _stale_start_stop_during_init(recorder: AudioRecorder, ready_event: threading.Event | None = None) -> None:
     recorder.start_recording()
     assert recorder.state.status == "initializing"
     if ready_event is not None:
@@ -79,13 +75,7 @@ def _stale_start_stop_during_init(
     assert recorder.stop_deferred is True
 
 
-def _release_stale_start_gate_and_assert_none(
-    recorder: AudioRecorder,
-    *,
-    gate: threading.Event,
-    on_capture_stopped: MagicMock,
-    on_error: MagicMock,
-) -> None:
+def _release_stale_start_gate_and_assert_none(recorder: AudioRecorder, *, gate: threading.Event, on_capture_stopped: MagicMock, on_error: MagicMock) -> None:
     gate.set()
     _settle(recorder)
     on_capture_stopped.assert_called_once_with(None)
@@ -114,13 +104,7 @@ def recording_mocks(tmp_path):
         patch.object(Recording, "wait_ready") as wait_ready,
         patch.object(Recording, "finish", return_value=wav_path) as stop_proc,
     ):
-        yield {
-            "wav_path": wav_path,
-            "spawned_children": spawned_children,
-            "spawn": spawn,
-            "wait_ready": wait_ready,
-            "stop_proc": stop_proc,
-        }
+        yield {"wav_path": wav_path, "spawned_children": spawned_children, "spawn": spawn, "wait_ready": wait_ready, "stop_proc": stop_proc}
 
 
 def test_audio_recorder_spawns_venv_subprocess(recording_mocks):
@@ -222,22 +206,14 @@ def test_manual_stop_returns_path_while_silence_monitor_runs(tmp_path):
     from io import StringIO
 
     wav_path = str(tmp_path / "voice.wav")
-    stdout = StringIO(
-        json.dumps({"status": "ready"}) + "\n"
-        + json.dumps({"status": "silence_progress", "ms": 100}) + "\n"
-        + json.dumps({"status": "ok", "path": wav_path}) + "\n"
-    )
+    stdout = StringIO(json.dumps({"status": "ready"}) + "\n" + json.dumps({"status": "silence_progress", "ms": 100}) + "\n" + json.dumps({"status": "ok", "path": wav_path}) + "\n")
     proc = MagicMock()
     proc.stdout = stdout
     proc.stdin = _ClosingStringIO()
     proc.poll.return_value = None
     proc.wait.return_value = 0
     child = _recording_child(proc)
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")),
-        patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=wav_path),
-        patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")), patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=wav_path), patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child):
         recorder = AudioRecorder()
         recorder.start_recording()
         _settle(recorder)
@@ -285,11 +261,7 @@ def test_stop_keeps_nonempty_wav_when_handshake_fails(tmp_path):
         patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=str(wav_path)),
         patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child),
         patch.object(child, "wait_ready"),
-        patch.object(
-            child,
-            "finish",
-            side_effect=RuntimeError("timed out"),
-        ),
+        patch.object(child, "finish", side_effect=RuntimeError("timed out")),
     ):
         recorder = AudioRecorder()
         on_capture_stopped = MagicMock()
@@ -318,11 +290,7 @@ def test_stop_deletes_empty_wav_when_handshake_fails(tmp_path):
         patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=str(wav_path)),
         patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child),
         patch.object(child, "wait_ready"),
-        patch.object(
-            child,
-            "finish",
-            side_effect=RuntimeError("timed out"),
-        ),
+        patch.object(child, "finish", side_effect=RuntimeError("timed out")),
     ):
         recorder = AudioRecorder()
         on_capture_stopped = MagicMock()
@@ -372,29 +340,14 @@ def test_stdout_error_callback_does_not_apply_on_monitor(tmp_path):
 
 
 def test_audio_recorder_missing_venv():
-    with (
-        patch(
-            "plugin.chatbot.audio_recorder.resolve_recording_python",
-            return_value=(None, "Configure Settings → Python"),
-        ),
-        patch.dict("sys.modules", {"sounddevice": None}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "Configure Settings → Python")), patch.dict("sys.modules", {"sounddevice": None}):
         recorder = AudioRecorder()
         recorder.start_recording()
         _settle(recorder)
         assert recorder.state.status == "error"
 
 
-def _run_record_to_wav(
-    tmp_path,
-    *,
-    pcm: bytes = b"\x00\x01",
-    frames: int = 1,
-    on_start=None,
-    on_wait=None,
-    extra_patches=(),
-    **record_kwargs,
-):
+def _run_record_to_wav(tmp_path, *, pcm: bytes = b"\x00\x01", frames: int = 1, on_start=None, on_wait=None, extra_patches=(), **record_kwargs):
     from contextlib import ExitStack
     import plugin.audio.venv.capture as var
 
@@ -424,9 +377,7 @@ def _run_record_to_wav(
     with ExitStack() as stack:
         stack.enter_context(patch.object(var, "_import_sounddevice", return_value=mock_sd))
         if on_wait is not None:
-            stack.enter_context(
-                patch.object(stop_event, "wait", side_effect=lambda timeout=None: on_wait(stop_event, captured, timeout))
-            )
+            stack.enter_context(patch.object(stop_event, "wait", side_effect=lambda timeout=None: on_wait(stop_event, captured, timeout)))
         for p in extra_patches:
             stack.enter_context(p)
         result = var.record_to_wav(output_path, stop_event, **record_kwargs)
@@ -434,11 +385,7 @@ def _run_record_to_wav(
 
 
 def test_venv_record_to_wav_writes_file(tmp_path):
-    var, output_path, _stop_event, _result = _run_record_to_wav(
-        tmp_path,
-        on_start=lambda stop_event, _cap: stop_event.set(),
-        on_stream_started=lambda: None,
-    )
+    var, output_path, _stop_event, _result = _run_record_to_wav(tmp_path, on_start=lambda stop_event, _cap: stop_event.set(), on_stream_started=lambda: None)
 
     assert os.path.exists(output_path)
     with wave.open(output_path, "rb") as wf:
@@ -459,15 +406,7 @@ def test_record_to_wav_holds_silence_progress_until_ready(tmp_path):
         stop_event.set()
         return True
 
-    _var, output_path, _stop, _res = _run_record_to_wav(
-        tmp_path,
-        pcm=pcm,
-        frames=1600,
-        on_wait=on_wait,
-        on_stream_started=lambda: recorded.append("ready"),
-        silence_config=config,
-        on_ipc_emit=lambda payload: recorded.append(str(payload["status"])),
-    )
+    _var, output_path, _stop, _res = _run_record_to_wav(tmp_path, pcm=pcm, frames=1600, on_wait=on_wait, on_stream_started=lambda: recorded.append("ready"), silence_config=config, on_ipc_emit=lambda payload: recorded.append(str(payload["status"])))
 
     assert recorded == ["ready", "silence_progress"]
     with wave.open(output_path, "rb") as wf:
@@ -486,11 +425,7 @@ def test_venv_record_write_error_stops_instead_of_waiting(tmp_path):
             raise AssertionError("stop_event was not set before wait completed")
 
     with pytest.raises(RuntimeError, match=r"Failed to write audio WAV file.*disk full"):
-        _run_record_to_wav(
-            tmp_path,
-            on_wait=on_wait,
-            extra_patches=(patch("wave.open", return_value=mock_wave_file),),
-        )
+        _run_record_to_wav(tmp_path, on_wait=on_wait, extra_patches=(patch("wave.open", return_value=mock_wave_file),))
 
     assert wait_called is True
     mock_wave_file.close.assert_called_once()
@@ -509,12 +444,7 @@ def test_venv_record_vad_error_stops_capture(tmp_path):
             raise AssertionError("stop_event was not set before wait")
 
     with pytest.raises(RuntimeError, match=r"Audio capture failed.*bad pcm"):
-        _run_record_to_wav(
-            tmp_path,
-            on_wait=on_wait,
-            extra_patches=(patch.object(var, "SilenceDetector", return_value=mock_vad),),
-            silence_config=config,
-        )
+        _run_record_to_wav(tmp_path, on_wait=on_wait, extra_patches=(patch.object(var, "SilenceDetector", return_value=mock_vad),), silence_config=config)
 
 
 def test_venv_record_ipc_emit_error_stops_capture(tmp_path):
@@ -531,14 +461,7 @@ def test_venv_record_ipc_emit_error_stops_capture(tmp_path):
         raise OSError("ipc gone")
 
     with pytest.raises(RuntimeError, match=r"Audio capture failed.*ipc gone"):
-        _run_record_to_wav(
-            tmp_path,
-            pcm=b"\x00" * 3200,
-            frames=1600,
-            on_wait=on_wait,
-            silence_config=config,
-            on_ipc_emit=broken_ipc_emit,
-        )
+        _run_record_to_wav(tmp_path, pcm=b"\x00" * 3200, frames=1600, on_wait=on_wait, silence_config=config, on_ipc_emit=broken_ipc_emit)
 
 
 def test_venv_record_stream_finished_early_stops_capture(tmp_path):
@@ -562,13 +485,7 @@ def test_venv_record_max_duration_is_auto_stop(tmp_path):
         with wave.open(output_path, "rb") as wf:
             frames_at_emit.append(wf.getnframes())
 
-    _var, _out, _stop, result = _run_record_to_wav(
-        tmp_path,
-        pcm=b"\x00" * 3200,
-        frames=1600,
-        on_wait=lambda _stop, _cap, _t: False,
-        on_ipc_emit=emit_handler,
-    )
+    _var, _out, _stop, result = _run_record_to_wav(tmp_path, pcm=b"\x00" * 3200, frames=1600, on_wait=lambda _stop, _cap, _t: False, on_ipc_emit=emit_handler)
 
     assert result is True
     assert collected_statuses == ["auto_stopped"]
@@ -626,10 +543,7 @@ def test_venv_record_wav_init_failure_closes_file(tmp_path):
     mock_wave_file = MagicMock()
     mock_wave_file.setnchannels.side_effect = OSError("invalid params")
 
-    with (
-        patch.object(var, "_import_sounddevice", return_value=mock_sd),
-        patch("wave.open", return_value=mock_wave_file),
-    ):
+    with patch.object(var, "_import_sounddevice", return_value=mock_sd), patch("wave.open", return_value=mock_wave_file):
         with pytest.raises(RuntimeError, match=r"Failed to create audio WAV file"):
             var.record_to_wav(output_path, stop_event)
 
@@ -653,6 +567,7 @@ def test_record_main_protocol(tmp_path, monkeypatch):
 
     monkeypatch.setattr(main_mod, "_emit", fake_emit)
     monkeypatch.setattr(main_mod, "record_to_wav", fake_record)
+
     class _NoOpThread:
         def __init__(self, target, args, daemon):
             pass
@@ -742,11 +657,7 @@ def test_host_callback_writeframes_error_is_swallowed(tmp_path, monkeypatch):
     setattr(sounddevice, "RawInputStream", _Stream)
     monkeypatch.setitem(sys.modules, "sounddevice", sounddevice)
     wav_path = str(tmp_path / "host.wav")
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("", "no venv")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=wav_path),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("", "no venv")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch("plugin.chatbot.audio_recorder.make_temp_wav_path", return_value=wav_path):
         recorder = AudioRecorder()
         recorder.start_recording()
         _settle(recorder)
@@ -966,18 +877,11 @@ def test_host_callback_max_duration(monkeypatch):
     fake_sd = MagicMock()
     fake_sd.RawInputStream = FakeInputStream
 
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch.dict("sys.modules", {"sounddevice": fake_sd}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch.dict("sys.modules", {"sounddevice": fake_sd}):
         recorder = AudioRecorder()
         auto_stops = []
         errors = []
-        recorder.set_auto_stop_callbacks(
-            on_auto_stop=lambda: auto_stops.append(True),
-            on_error=lambda msg: errors.append(msg),
-        )
+        recorder.set_auto_stop_callbacks(on_auto_stop=lambda: auto_stops.append(True), on_error=lambda msg: errors.append(msg))
         recorder.start_recording()
         _settle(recorder)
         assert captured_callback is not None
@@ -1011,11 +915,7 @@ def test_start_recording_returns_before_ready_timeout(monkeypatch):
         gate.wait(timeout=5.0)
         raise TimeoutError("timed out")
 
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")),
-        patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child),
-        patch.object(child, "wait_ready", side_effect=gated_ready),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")), patch("plugin.chatbot.audio_recorder.spawn_recording_process", return_value=child), patch.object(child, "wait_ready", side_effect=gated_ready):
         recorder = AudioRecorder()
         recorder.start_recording()
         # Recorder returns immediately while status is initializing; ready wait is blocked on gate
@@ -1051,10 +951,7 @@ def test_stop_recording_returns_before_reap(monkeypatch, tmp_path):
 
     def fake_reap(*args, **kwargs):
         gate.wait(timeout=5.0)
-        reap_records.append({
-            "thread": threading.current_thread(),
-            "task_name": get_background_task_name(),
-        })
+        reap_records.append({"thread": threading.current_thread(), "task_name": get_background_task_name()})
         return orig_reap(*args, **kwargs)
 
     monkeypatch.setattr(rec, "_reap", fake_reap)
@@ -1098,10 +995,7 @@ def test_cleanup_does_not_wait_for_reap(monkeypatch, tmp_path):
 
     def fake_reap(*args, **kwargs):
         gate.wait(timeout=5.0)
-        reap_records.append({
-            "thread": threading.current_thread(),
-            "task_name": get_background_task_name(),
-        })
+        reap_records.append({"thread": threading.current_thread(), "task_name": get_background_task_name()})
         return orig_reap(*args, **kwargs)
 
     monkeypatch.setattr(rec, "_reap", fake_reap)
@@ -1132,19 +1026,13 @@ def test_stale_start_exit_after_spawn_delivers_none_and_cleans_up():
 
     on_capture_stopped = MagicMock()
     on_error = MagicMock()
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")),
-        patch("plugin.chatbot.audio_recorder.spawn_recording_process", side_effect=gated_spawn),
-        patch.object(child, "terminate") as term_proc,
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=("/usr/bin/python", "")), patch("plugin.chatbot.audio_recorder.spawn_recording_process", side_effect=gated_spawn), patch.object(child, "terminate") as term_proc:
         recorder = AudioRecorder()
         recorder.set_auto_stop_callbacks(on_capture_stopped=on_capture_stopped, on_error=on_error)
         _stale_start_stop_during_init(recorder, ready_event=spawn_started)
         assert recorder.state.status == "idle"
 
-        _release_stale_start_gate_and_assert_none(
-            recorder, gate=spawn_gate, on_capture_stopped=on_capture_stopped, on_error=on_error
-        )
+        _release_stale_start_gate_and_assert_none(recorder, gate=spawn_gate, on_capture_stopped=on_capture_stopped, on_error=on_error)
         term_proc.assert_called()
 
 
@@ -1172,9 +1060,7 @@ def test_stale_start_exit_after_ready_delivers_none_and_cleans_up():
         recorder.set_auto_stop_callbacks(on_capture_stopped=on_capture_stopped, on_error=on_error)
         _stale_start_stop_during_init(recorder, ready_event=ready_started)
 
-        _release_stale_start_gate_and_assert_none(
-            recorder, gate=ready_gate, on_capture_stopped=on_capture_stopped, on_error=on_error
-        )
+        _release_stale_start_gate_and_assert_none(recorder, gate=ready_gate, on_capture_stopped=on_capture_stopped, on_error=on_error)
         term_proc.assert_called()
 
 
@@ -1203,9 +1089,7 @@ def test_stale_start_exit_in_venv_exception_delivers_none_and_skips_error():
         recorder.set_auto_stop_callbacks(on_capture_stopped=on_capture_stopped, on_error=on_error)
         _stale_start_stop_during_init(recorder, ready_event=fail_started)
 
-        _release_stale_start_gate_and_assert_none(
-            recorder, gate=fail_gate, on_capture_stopped=on_capture_stopped, on_error=on_error
-        )
+        _release_stale_start_gate_and_assert_none(recorder, gate=fail_gate, on_capture_stopped=on_capture_stopped, on_error=on_error)
         term_proc.assert_called()
 
 
@@ -1224,18 +1108,12 @@ def test_stale_start_exit_host_stream_delivers_none():
     mock_sd.RawInputStream.side_effect = gated_stream
     on_capture_stopped = MagicMock()
     on_error = MagicMock()
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch.dict("sys.modules", {"sounddevice": mock_sd}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch.dict("sys.modules", {"sounddevice": mock_sd}):
         recorder = AudioRecorder()
         recorder.set_auto_stop_callbacks(on_capture_stopped=on_capture_stopped, on_error=on_error)
         _stale_start_stop_during_init(recorder, ready_event=stream_started)
 
-        _release_stale_start_gate_and_assert_none(
-            recorder, gate=stream_gate, on_capture_stopped=on_capture_stopped, on_error=on_error
-        )
+        _release_stale_start_gate_and_assert_none(recorder, gate=stream_gate, on_capture_stopped=on_capture_stopped, on_error=on_error)
         mock_stream.close.assert_called()
 
 
@@ -1253,18 +1131,12 @@ def test_stale_start_exit_host_exception_delivers_none_and_skips_error():
     mock_sd.RawInputStream.side_effect = failing_stream
     on_capture_stopped = MagicMock()
     on_error = MagicMock()
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch.dict("sys.modules", {"sounddevice": mock_sd}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch.dict("sys.modules", {"sounddevice": mock_sd}):
         recorder = AudioRecorder()
         recorder.set_auto_stop_callbacks(on_capture_stopped=on_capture_stopped, on_error=on_error)
         _stale_start_stop_during_init(recorder, ready_event=fail_started)
 
-        _release_stale_start_gate_and_assert_none(
-            recorder, gate=fail_gate, on_capture_stopped=on_capture_stopped, on_error=on_error
-        )
+        _release_stale_start_gate_and_assert_none(recorder, gate=fail_gate, on_capture_stopped=on_capture_stopped, on_error=on_error)
 
 
 def test_cancel_during_start_transitions_fsm_to_idle():
@@ -1689,11 +1561,7 @@ def test_is_supported_true_when_venv_python_resolves():
 def test_is_supported_false_without_venv_or_sounddevice():
     from plugin.chatbot.audio_recorder import AudioRecorder
 
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "x")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch.dict(sys.modules, {"sounddevice": None}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "x")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch.dict(sys.modules, {"sounddevice": None}):
         assert AudioRecorder.is_supported() is False
 
 
@@ -1702,11 +1570,7 @@ def test_is_supported_true_with_host_input_device():
     from plugin.chatbot.audio_recorder import AudioRecorder
 
     fake_sd = SimpleNamespace(query_devices=lambda: [{"max_input_channels": 1}])
-    with (
-        patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "x")),
-        patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"),
-        patch.dict(sys.modules, {"sounddevice": fake_sd}),
-    ):
+    with patch("plugin.chatbot.audio_recorder.resolve_recording_python", return_value=(None, "x")), patch("plugin.chatbot.audio_recorder.ensure_native_binaries_on_path"), patch.dict(sys.modules, {"sounddevice": fake_sd}):
         assert AudioRecorder.is_supported() is True
 
 

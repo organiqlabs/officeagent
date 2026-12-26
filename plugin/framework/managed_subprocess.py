@@ -25,15 +25,8 @@ import threading
 import time
 from typing import IO, Any, Callable, cast
 
-from plugin.framework.worker_pool import (
-    StderrTail,
-    start_stderr_drain,
-    run_in_background,
-)
-from plugin.framework.subprocess_env import (
-    get_subprocess_creationflags,
-    scrub_subprocess_env,
-)
+from plugin.framework.worker_pool import StderrTail, start_stderr_drain, run_in_background
+from plugin.framework.subprocess_env import get_subprocess_creationflags, scrub_subprocess_env
 
 log = logging.getLogger(__name__)
 
@@ -132,9 +125,7 @@ class ManagedSubprocess:
         if inherit_env and (env is not None or base_env is not None or scrub_env):
             raise ValueError("inherit_env cannot be combined with env, base_env, or scrub_env")
         if not drain_stderr and (stderr_tail_chars is not None or stderr_name is not None):
-            raise ValueError(
-                "drain_stderr=False does not take stderr_tail_chars or stderr_name"
-            )
+            raise ValueError("drain_stderr=False does not take stderr_tail_chars or stderr_name")
         if not raw_spawn:
             if stderr is None:
                 worker_stderr = subprocess.PIPE
@@ -195,14 +186,7 @@ class ManagedSubprocess:
         return getattr(self._proc, "pid", None)
 
     @classmethod
-    def wrap_existing(
-        cls,
-        proc: Any,
-        *,
-        label: str,
-        stderr_tail: StderrTail | None = None,
-        register: bool = False,
-    ) -> ManagedSubprocess:
+    def wrap_existing(cls, proc: Any, *, label: str, stderr_tail: StderrTail | None = None, register: bool = False) -> ManagedSubprocess:
         """Attach a process this object did not spawn. Does not Popen.
 
         Registers with the shutdown registry when *register* is True.
@@ -403,47 +387,23 @@ class ManagedSubprocess:
                 if bind_pdeathsig():
                     popen_kw["preexec_fn"] = pdeathsig_preexec
 
-            cmd = (
-                self._command_wrapper(self._cmd_line, env=merged_env, cwd=self._cwd)
-                if self._command_wrapper is not None
-                else list(self._cmd_line)
-            )
+            cmd = self._command_wrapper(self._cmd_line, env=merged_env, cwd=self._cwd) if self._command_wrapper is not None else list(self._cmd_line)
 
             # Hold the Popen instance locally until startup succeeds to avoid leaking on failure.
             proc: subprocess.Popen[bytes] | None = None
             drain: StderrTail | None = None
             try:
                 extra: dict[str, Any] = {"text": True} if self._text else {}
-                proc = cast(
-                    "subprocess.Popen[bytes]",
-                    subprocess.Popen(
-                        cmd,
-                        stdin=self._worker_stdin,
-                        stdout=subprocess.PIPE,
-                        stderr=self._stderr,
-                        env=merged_env,
-                        cwd=self._cwd,
-                        bufsize=1 if self._text else 0,
-                        **extra,
-                        **popen_kw,
-                    ),
-                )
+                proc = cast("subprocess.Popen[bytes]", subprocess.Popen(cmd, stdin=self._worker_stdin, stdout=subprocess.PIPE, stderr=self._stderr, env=merged_env, cwd=self._cwd, bufsize=1 if self._text else 0, **extra, **popen_kw))
                 if self._stderr == subprocess.PIPE and self._drain_stderr:
                     if self._stderr_name is not None:
-                        drain_name = (
-                            f"{self._stderr_name}-{proc.pid}"
-                            if self._stderr_name_with_pid
-                            else self._stderr_name
-                        )
+                        drain_name = f"{self._stderr_name}-{proc.pid}" if self._stderr_name_with_pid else self._stderr_name
                     else:
                         drain_name = f"managed-stderr-{proc.pid}"
                     drain_kwargs: dict[str, Any] = {"name": drain_name}
                     if self._stderr_tail_chars is not None:
                         drain_kwargs["max_tail_chars"] = self._stderr_tail_chars
-                    drain = start_stderr_drain(
-                        proc.stderr,
-                        **drain_kwargs,
-                    )
+                    drain = start_stderr_drain(proc.stderr, **drain_kwargs)
                 if self._optimize_pipes:
                     optimize_popen_pipes(proc)
                 self._proc = proc
@@ -482,11 +442,7 @@ class ManagedSubprocess:
             raise ValueError("raw_spawn does not optimize pipes")
         if self._base_env is not None:
             raise ValueError("raw_spawn does not merge base_env")
-        if (
-            self._stderr_tail_chars is not None
-            or self._stderr_name is not None
-            or self._stderr_name_with_pid
-        ):
+        if self._stderr_tail_chars is not None or self._stderr_name is not None or self._stderr_name_with_pid:
             raise ValueError("raw_spawn does not drain stderr")
 
         if self._thread_guard:
@@ -537,21 +493,7 @@ class ManagedSubprocess:
         if capture_output and (stdout is not None or stderr is not None):
             raise ValueError("stdout and stderr arguments may not be used with capture_output.")
         if not kill_tree:
-            return subprocess.run(
-                args,
-                capture_output=capture_output,
-                stdin=stdin,
-                stdout=stdout,
-                stderr=stderr,
-                env=env,
-                cwd=cwd,
-                text=text,
-                encoding=encoding,
-                errors=errors,
-                timeout=timeout,
-                check=check,
-                **get_subprocess_creationflags(),
-            )
+            return subprocess.run(args, capture_output=capture_output, stdin=stdin, stdout=stdout, stderr=stderr, env=env, cwd=cwd, text=text, encoding=encoding, errors=errors, timeout=timeout, check=check, **get_subprocess_creationflags())
 
         if capture_output:
             run_stdout: Any = subprocess.PIPE
@@ -560,17 +502,7 @@ class ManagedSubprocess:
             run_stdout = stdout
             run_stderr = stderr
 
-        popen_kw: dict[str, Any] = {
-            "stdin": stdin if stdin is not None else subprocess.DEVNULL,
-            "stdout": run_stdout,
-            "stderr": run_stderr,
-            "env": env,
-            "cwd": cwd,
-            "text": text,
-            "encoding": encoding,
-            "errors": errors,
-            **get_subprocess_creationflags(),
-        }
+        popen_kw: dict[str, Any] = {"stdin": stdin if stdin is not None else subprocess.DEVNULL, "stdout": run_stdout, "stderr": run_stderr, "env": env, "cwd": cwd, "text": text, "encoding": encoding, "errors": errors, **get_subprocess_creationflags()}
         if sys.platform != "win32":
             popen_kw["start_new_session"] = True
 
@@ -588,12 +520,7 @@ class ManagedSubprocess:
                     # Grandchild outside the session group can hold the pipe open;
                     # output may be bytes here.
                     out, err = exc2.output, exc2.stderr
-                raise subprocess.TimeoutExpired(
-                    exc.cmd,
-                    exc.timeout,
-                    output=out,
-                    stderr=err,
-                ) from None
+                raise subprocess.TimeoutExpired(exc.cmd, exc.timeout, output=out, stderr=err) from None
             except BaseException:
                 if proc.poll() is None:
                     kill_process_tree(proc)
@@ -687,14 +614,7 @@ def _kill_process_tree_win32(proc: subprocess.Popen[Any]) -> None:
             pass
         return
     try:
-        subprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(pid)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-            **get_subprocess_creationflags(),
-        )
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, **get_subprocess_creationflags())
     except (OSError, subprocess.TimeoutExpired):
         try:
             proc.kill()
@@ -781,11 +701,7 @@ def _enqueue_reaper(item: ManagedSubprocess) -> None:
         if _reaper_started:
             return
         # Set flag only after run_in_background succeeds so failed starts can retry.
-        run_in_background(
-            _reaper_loop,
-            name="managed-subprocess-reaper",
-            dedicated=True,
-        )
+        run_in_background(_reaper_loop, name="managed-subprocess-reaper", dedicated=True)
         _reaper_started = True
 
 

@@ -20,9 +20,7 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 from manifest_common import write_if_changed  # noqa: E402
 
 DEFAULT_OUTPUT = os.path.join(PROJECT_ROOT, "docs", "writeragent-config-schema.md")
-SCHEMA_DOC_URL = (
-    "https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md"
-)
+SCHEMA_DOC_URL = "https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md"
 
 _SKIP_WIDGETS = frozenset({"separator", "button", "label"})
 
@@ -105,25 +103,13 @@ _MISSING = object()
 
 
 def _table_header() -> list[str]:
-    return [
-        "| Key | Type | Default | Range | Description |",
-        "| --- | --- | --- | --- | --- |",
-    ]
+    return ["| Key | Type | Default | Range | Description |", "| --- | --- | --- | --- | --- |"]
 
 
-def _table_row(
-    key: str,
-    schema_type: Any,
-    default: Any,
-    range_text: str,
-    description: str,
-) -> str:
+def _table_row(key: str, schema_type: Any, default: Any, range_text: str, description: str) -> str:
     type_cell = f"`{schema_type}`" if schema_type not in (None, "") else ""
     default_cell = f"`{_fmt_json(default)}`" if default is not _MISSING else ""
-    return (
-        f"| `{_md_cell(key)}` | {_md_cell(type_cell)} | {_md_cell(default_cell)} | "
-        f"{_md_cell(range_text)} | {_md_cell(description)} |"
-    )
+    return f"| `{_md_cell(key)}` | {_md_cell(type_cell)} | {_md_cell(default_cell)} | {_md_cell(range_text)} | {_md_cell(description)} |"
 
 
 def _should_skip_yaml_field(field_name: str, schema: dict[str, Any]) -> bool:
@@ -146,17 +132,11 @@ def yaml_config_field_names(modules: list[dict[str, Any]]) -> set[str]:
     return names
 
 
-def load_core_config_fields(
-    *, skip_names: set[str] | None = None
-) -> list[dict[str, Any]]:
+def load_core_config_fields(*, skip_names: set[str] | None = None) -> list[dict[str, Any]]:
     """Public WriterAgentConfig fields for the schema doc (type + default)."""
     import dataclasses
 
-    from plugin.framework.config_schema import (
-        WriterAgentConfig,
-        dataclass_field_default,
-        dataclass_field_type,
-    )
+    from plugin.framework.config_schema import WriterAgentConfig, dataclass_field_default, dataclass_field_type
 
     skip = _DATACLASS_OMIT | (skip_names or set())
     fields: list[dict[str, Any]] = []
@@ -165,13 +145,7 @@ def load_core_config_fields(
             continue
         default_val = dataclass_field_default(f)
         schema_type = dataclass_field_type(f) or "any"
-        fields.append(
-            {
-                "name": f.name,
-                "type": schema_type,
-                "default": default_val,
-            }
-        )
+        fields.append({"name": f.name, "type": schema_type, "default": default_val})
     return fields
 
 
@@ -185,23 +159,11 @@ def _append_core_fields(lines: list[str], core_fields: list[dict[str, Any]]) -> 
     lines.extend(_table_header())
     for field in core_fields:
         default = field["default"] if "default" in field else _MISSING
-        lines.append(
-            _table_row(
-                field["name"],
-                field.get("type"),
-                default,
-                "",
-                str(field.get("description") or ""),
-            )
-        )
+        lines.append(_table_row(field["name"], field.get("type"), default, "", str(field.get("description") or "")))
     lines.append("")
 
 
-def render_config_schema_markdown(
-    modules: list[dict[str, Any]],
-    *,
-    core_fields: list[dict[str, Any]] | None = None,
-) -> str:
+def render_config_schema_markdown(modules: list[dict[str, Any]], *, core_fields: list[dict[str, Any]] | None = None) -> str:
     """Build the schema markdown from module.yaml plus optional dataclass fields.
 
     ``core_fields=None`` loads ``WriterAgentConfig`` (omitting secrets / UI memory).
@@ -243,15 +205,7 @@ def render_config_schema_markdown(
             if not isinstance(schema, dict) or _should_skip_yaml_field(field_name, schema):
                 continue
             default = schema["default"] if "default" in schema else _MISSING
-            rows.append(
-                _table_row(
-                    field_name,
-                    schema.get("type"),
-                    default,
-                    _range_cell(schema),
-                    _field_description(schema, field_name),
-                )
-            )
+            rows.append(_table_row(field_name, schema.get("type"), default, _range_cell(schema), _field_description(schema, field_name)))
         if not rows:
             continue
         lines.append(f"## {title} (`{mod_name}`)")
@@ -269,14 +223,8 @@ def load_sorted_modules() -> list[dict[str, Any]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Generate docs/writeragent-config-schema.md from module.yaml"
-    )
-    parser.add_argument(
-        "--output",
-        default=DEFAULT_OUTPUT,
-        help="Markdown path (default: docs/writeragent-config-schema.md)",
-    )
+    parser = argparse.ArgumentParser(description="Generate docs/writeragent-config-schema.md from module.yaml")
+    parser.add_argument("--output", default=DEFAULT_OUTPUT, help="Markdown path (default: docs/writeragent-config-schema.md)")
     args = parser.parse_args(argv)
     markdown = render_config_schema_markdown(load_sorted_modules())
     write_if_changed(args.output, markdown)

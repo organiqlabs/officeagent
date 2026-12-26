@@ -52,11 +52,7 @@ def test_new_blank_writer_returns_guarded_document():
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = doc
     sentinel = object()
-    with (
-        patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop),
-        patch("plugin.framework.scratch_writer.clear_writer_body"),
-        patch("plugin.framework.thread_guard.guard_uno", return_value=sentinel) as guard,
-    ):
+    with patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop), patch("plugin.framework.scratch_writer.clear_writer_body"), patch("plugin.framework.thread_guard.guard_uno", return_value=sentinel) as guard:
         assert new_blank_writer(MagicMock()) is sentinel
     guard.assert_called_once_with(doc)
 
@@ -66,10 +62,7 @@ def test_new_blank_writer_returns_none_when_template_text_survives():
     doc.getText.return_value.getString.return_value = "AO DOUTO JUIZO"
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = doc
-    with (
-        patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop),
-        patch("plugin.framework.scratch_writer.clear_writer_body", return_value=False),
-    ):
+    with patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop), patch("plugin.framework.scratch_writer.clear_writer_body", return_value=False):
         assert new_blank_writer(MagicMock()) is None
         doc.close.assert_called_once_with(True)
 
@@ -80,11 +73,7 @@ def test_new_blank_writer_keeps_an_already_empty_body():
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = doc
     sentinel = object()
-    with (
-        patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop),
-        patch("plugin.framework.scratch_writer.clear_writer_body", return_value=True),
-        patch("plugin.framework.thread_guard.guard_uno", return_value=sentinel),
-    ):
+    with patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop), patch("plugin.framework.scratch_writer.clear_writer_body", return_value=True), patch("plugin.framework.thread_guard.guard_uno", return_value=sentinel):
         assert new_blank_writer(MagicMock()) is sentinel
 
 
@@ -150,10 +139,7 @@ def test_new_blank_writer_returns_none_and_closes_when_body_unreadable():
     doc.getText.return_value.getString.side_effect = Exception("failed")
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = doc
-    with (
-        patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop),
-        patch("plugin.framework.scratch_writer.clear_writer_body", return_value=False),
-    ):
+    with patch("plugin.framework.scratch_writer.get_desktop", return_value=desktop), patch("plugin.framework.scratch_writer.clear_writer_body", return_value=False):
         assert new_blank_writer(MagicMock()) is None
         doc.close.assert_called_once_with(True)
 
@@ -163,11 +149,11 @@ def test_clear_writer_body_continues_past_remove_failures():
     stuck = MagicMock()
 
     shape2 = MagicMock()
-    shape2.name = 'fail'
+    shape2.name = "fail"
     shape1 = MagicMock()
-    shape1.name = 'success'
+    shape1.name = "success"
     shape0 = MagicMock()
-    shape0.name = 'fail'
+    shape0.name = "fail"
 
     count = [3]
 
@@ -177,7 +163,7 @@ def test_clear_writer_body_continues_past_remove_failures():
     stuck.getCount.side_effect = mock_get_count
 
     def mock_remove(shape):
-        if shape.name == 'fail':
+        if shape.name == "fail":
             raise Exception("Cannot remove")
         else:
             count[0] -= 1
@@ -258,9 +244,7 @@ def test_close_scratch_document_keeps_uid_registered_when_close_raises(isolated_
     assert sw.is_scratch_document(doc) is True
 
 
-def test_close_scratch_document_suspends_automatic_gc_during_close(
-    isolated_scratch_registry, gc_enabled_restored
-):
+def test_close_scratch_document_suspends_automatic_gc_during_close(isolated_scratch_registry, gc_enabled_restored):
     sw = isolated_scratch_registry
     doc = _fake_uid_doc("103")
     seen_enabled: list[bool] = []
@@ -284,14 +268,10 @@ def test_run_after_scratch_loads_defers_until_nested_loads_finish(isolated_scrat
     def _load(url, *_args):
         if url == "private:factory/swriter":
             sw.load_scratch_document(desktop, "private:factory/sdraw")
-            sw.run_after_scratch_loads(
-                lambda: observed.append((sw.is_scratch_document(outer_doc), sw.is_scratch_document(inner_doc)))
-            )
+            sw.run_after_scratch_loads(lambda: observed.append((sw.is_scratch_document(outer_doc), sw.is_scratch_document(inner_doc))))
             assert observed == []
             return outer_doc
-        sw.run_after_scratch_loads(
-            lambda: observed.append((sw.is_scratch_document(outer_doc), sw.is_scratch_document(inner_doc)))
-        )
+        sw.run_after_scratch_loads(lambda: observed.append((sw.is_scratch_document(outer_doc), sw.is_scratch_document(inner_doc))))
         assert observed == []
         return inner_doc
 

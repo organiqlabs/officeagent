@@ -5,6 +5,7 @@
 
 See plugin/scripting/payload_codec.py for why the split_grid envelope exists (NumPy frombuffer).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,6 +46,7 @@ def child_materialize_list(wire: Any) -> Any:
     """Baseline slow path: np.array after json.loads/pickle.loads produced Python lists."""
 
     import numpy as np
+
     return np.array(wire, dtype=np.float64)
 
 
@@ -88,12 +90,7 @@ def _bench(fn: Callable[[], Any], *, warmup: int, iters: int) -> tuple[Any, floa
     return last, _median(samples)
 
 
-def _bench_parts(
-    parts: list[tuple[str, Callable[[Any], Any]]],
-    *,
-    warmup: int,
-    iters: int,
-) -> tuple[dict[str, float], Any]:
+def _bench_parts(parts: list[tuple[str, Callable[[Any], Any]]], *, warmup: int, iters: int) -> tuple[dict[str, float], Any]:
     out: dict[str, float] = {}
     current_input: Any = None
 
@@ -157,16 +154,7 @@ def grid_shapes() -> list[tuple[int, int, str]]:
     return out
 
 
-def run_ingress(
-    grid: list[Any] | list[list[Any]],
-    shape: tuple[int, ...],
-    *,
-    force: ForceBinary,
-    min_cells: int,
-    warmup: int,
-    iters: int,
-    wire_format: str,
-) -> tuple[dict[str, float], int]:
+def run_ingress(grid: list[Any] | list[list[Any]], shape: tuple[int, ...], *, force: ForceBinary, min_cells: int, warmup: int, iters: int, wire_format: str) -> tuple[dict[str, float], int]:
     if wire_format in ("pickle5", "pickle5+sg"):
         pack_force: ForceBinary = "never" if wire_format == "pickle5" else "always"
 
@@ -177,19 +165,9 @@ def run_ingress(
             ("child_mat", lambda data: child_unpack_split_grid(data) if wire_format == "pickle5+sg" else child_materialize_list(data)),
         ]
     elif wire_format == "json+sg":
-        parts = [
-            ("host_pack", lambda _: legacy_b64_host_pack_split_grid(grid)),
-            ("host_dump", lambda data: json.dumps({"id": "b", "data": data}, default=str) + "\n"),
-            ("child_load", lambda line: json.loads(line)["data"]),
-            ("child_mat", lambda data: legacy_b64_child_unpack_split_grid(data)),
-        ]
+        parts = [("host_pack", lambda _: legacy_b64_host_pack_split_grid(grid)), ("host_dump", lambda data: json.dumps({"id": "b", "data": data}, default=str) + "\n"), ("child_load", lambda line: json.loads(line)["data"]), ("child_mat", lambda data: legacy_b64_child_unpack_split_grid(data))]
     else:  # json_list
-        parts = [
-            ("host_pack", lambda _: host_pack_data(grid, min_cells=min_cells, force="never")),
-            ("host_dump", lambda data: json.dumps({"id": "b", "data": data}, default=str) + "\n"),
-            ("child_load", lambda line: json.loads(line)["data"]),
-            ("child_mat", lambda data: child_materialize_list(data)),
-        ]
+        parts = [("host_pack", lambda _: host_pack_data(grid, min_cells=min_cells, force="never")), ("host_dump", lambda data: json.dumps({"id": "b", "data": data}, default=str) + "\n"), ("child_load", lambda line: json.loads(line)["data"]), ("child_mat", lambda data: child_materialize_list(data))]
 
     times, _last_res = _bench_parts(parts, warmup=warmup, iters=iters)
 
@@ -204,48 +182,32 @@ def run_ingress(
     return times, wire_bytes
 
 
-def run_egress(
-    nrows: int,
-    ncols: int,
-    *,
-    force: ForceBinary,
-    min_cells: int,
-    warmup: int,
-    iters: int,
-    wire_format: str,
-) -> tuple[dict[str, float], int]:
+def run_egress(nrows: int, ncols: int, *, force: ForceBinary, min_cells: int, warmup: int, iters: int, wire_format: str) -> tuple[dict[str, float], int]:
     import numpy as np
 
     if nrows == 1 and ncols == 1:
         result: Any = float(random.random())
+
         def kind_pack():
             return result
     else:
         arr = np.random.rand(nrows, ncols) if ncols > 1 else np.random.rand(nrows)
+
         def kind_pack():
             return arr
 
     if wire_format in ("pickle5", "pickle5+sg"):
         pack_force: ForceBinary = "never" if wire_format == "pickle5" else "always"
 
-        parts = [
-            ("child_pack", lambda _: child_pack_result(kind_pack(), min_cells=min_cells, force=pack_force)),
-            ("child_dump", lambda res: pickle.dumps({"id": "b", "result": res}, protocol=5)),
-            ("host_load", lambda b: pickle.loads(b)["result"]),
-            ("host_mat", lambda res: host_unpack_data(res)),
-        ]
+        parts = [("child_pack", lambda _: child_pack_result(kind_pack(), min_cells=min_cells, force=pack_force)), ("child_dump", lambda res: pickle.dumps({"id": "b", "result": res}, protocol=5)), ("host_load", lambda b: pickle.loads(b)["result"]), ("host_mat", lambda res: host_unpack_data(res))]
     elif wire_format == "json+sg":
+
         def pack_b64(r: Any) -> dict[str, Any]:
             if isinstance(r, np.ndarray):
                 return legacy_b64_child_pack_split_grid(r)
             return legacy_b64_host_pack_split_grid(r)
 
-        parts = [
-            ("child_pack", lambda _: pack_b64(kind_pack())),
-            ("child_dump", lambda res: json.dumps({"id": "b", "result": res}, default=str) + "\n"),
-            ("host_load", lambda line: json.loads(line)["result"]),
-            ("host_mat", lambda res: legacy_b64_host_unpack_split_grid(res)),
-        ]
+        parts = [("child_pack", lambda _: pack_b64(kind_pack())), ("child_dump", lambda res: json.dumps({"id": "b", "result": res}, default=str) + "\n"), ("host_load", lambda line: json.loads(line)["result"]), ("host_mat", lambda res: legacy_b64_host_unpack_split_grid(res))]
     else:  # json_list
         parts = [
             ("child_pack", lambda _: child_pack_result(kind_pack(), min_cells=min_cells, force="never")),
@@ -267,13 +229,7 @@ def run_egress(
     return times, wire_bytes
 
 
-def run_child_only(
-    grid: list[Any] | list[list[Any]],
-    *,
-    min_cells: int,
-    warmup: int,
-    iters: int,
-) -> tuple[float, float, float, float, float, float, float]:
+def run_child_only(grid: list[Any] | list[list[Any]], *, min_cells: int, warmup: int, iters: int) -> tuple[float, float, float, float, float, float, float]:
     data_list = host_pack_data(grid, min_cells=min_cells, force="never")
     data_json_sg = legacy_b64_host_pack_split_grid(grid)
     data_pickle_split_grid = host_pack_data(grid, min_cells=min_cells, force="always")
@@ -312,17 +268,10 @@ def main() -> None:
         print("NumPy required for child-side benchmarks. Install numpy in this interpreter.")
         sys.exit(1)
 
-    p = argparse.ArgumentParser(
-        description="Benchmark json_list vs json+sg vs pickle5 vs pickle5+sg (host Python / child NumPy)."
-    )
+    p = argparse.ArgumentParser(description="Benchmark json_list vs json+sg vs pickle5 vs pickle5+sg (host Python / child NumPy).")
     p.add_argument("--direction", choices=("ingress", "egress", "both"), default="both")
     p.add_argument("--force-binary", choices=("auto", "always", "never"), default="auto")
-    p.add_argument(
-        "--min-cells",
-        type=int,
-        default=BINARY_MIN_CELLS,
-        help="Use split_grid envelope when cell count is at least this (default from payload_codec)",
-    )
+    p.add_argument("--min-cells", type=int, default=BINARY_MIN_CELLS, help="Use split_grid envelope when cell count is at least this (default from payload_codec)")
     p.add_argument("--warmup", type=int, default=3)
     p.add_argument("--iters", type=int, default=15)
     p.add_argument("--child-only", action="store_true", help="Only compare np.array vs frombuffer on same wire lines")
@@ -336,27 +285,12 @@ def main() -> None:
         print(">>> Using Pure Python for Split-Grid packing.\n")
 
     if args.child_only:
-        print(
-            "child_only: materialize ms — json_list (np.array) vs json+sg (frombuffer) "
-            "vs pickle5 (np.array) vs pickle5+sg (frombuffer)"
-        )
-        print(
-            f"{'shape':<12} {'cells':>8} {'json_list_ms':>14} {'json+sg_ms':>14} "
-            f"{'pickle5_ms':>14} {'pickle5+sg_ms':>14} {'json+sg_x':>9} {'pickle_x':>9} {'pickle+sg_x':>11}"
-        )
+        print("child_only: materialize ms — json_list (np.array) vs json+sg (frombuffer) vs pickle5 (np.array) vs pickle5+sg (frombuffer)")
+        print(f"{'shape':<12} {'cells':>8} {'json_list_ms':>14} {'json+sg_ms':>14} {'pickle5_ms':>14} {'pickle5+sg_ms':>14} {'json+sg_x':>9} {'pickle_x':>9} {'pickle+sg_x':>11}")
         for nrows, ncols, _ in grid_shapes():
             grid = make_grid(nrows, ncols)
-            list_ms, json_sg_ms, pickle5_ms, pickle5_sg_ms, sp_json_sg, sp_pickle, sp_pickle_sg = run_child_only(
-                grid,
-                min_cells=args.min_cells,
-                warmup=args.warmup,
-                iters=args.iters,
-            )
-            print(
-                f"{shape_label(nrows, ncols):<12} {cell_count((nrows, ncols)):>8} {list_ms:>14.4f} "
-                f"{json_sg_ms:>14.4f} {pickle5_ms:>14.4f} {pickle5_sg_ms:>14.4f} "
-                f"{sp_json_sg:>8.2f}x {sp_pickle:>8.2f}x {sp_pickle_sg:>10.2f}x"
-            )
+            list_ms, json_sg_ms, pickle5_ms, pickle5_sg_ms, sp_json_sg, sp_pickle, sp_pickle_sg = run_child_only(grid, min_cells=args.min_cells, warmup=args.warmup, iters=args.iters)
+            print(f"{shape_label(nrows, ncols):<12} {cell_count((nrows, ncols)):>8} {list_ms:>14.4f} {json_sg_ms:>14.4f} {pickle5_ms:>14.4f} {pickle5_sg_ms:>14.4f} {sp_json_sg:>8.2f}x {sp_pickle:>8.2f}x {sp_pickle_sg:>10.2f}x")
         print("\n  json+sg_x    = json+sg (frombuffer) vs json_list (np.array).")
         print("  pickle_x     = pickle5 nested lists (np.array) vs json_list (np.array).")
         print("  pickle+sg_x  = pickle5+sg split_grid (frombuffer) vs json_list (np.array).")
@@ -374,61 +308,17 @@ def main() -> None:
             for wire_format in ("json_list", "json+sg", "pickle5", "pickle5+sg"):
                 if force == "never" and wire_format == "json+sg":
                     continue
-                t, wire_b = run_ingress(
-                    grid,
-                    shape,
-                    force=force,
-                    min_cells=args.min_cells,
-                    warmup=args.warmup,
-                    iters=args.iters,
-                    wire_format=wire_format,
-                )
+                t, wire_b = run_ingress(grid, shape, force=force, min_cells=args.min_cells, warmup=args.warmup, iters=args.iters, wire_format=wire_format)
                 total = t["host_pack"] + t["host_dump"] + t["child_load"] + t["child_mat"]
-                rows.append(
-                    BenchRow(
-                        "ingress",
-                        kind,
-                        shape_label(nrows, ncols),
-                        cells,
-                        wire_format,
-                        t["host_pack"],
-                        t["host_dump"],
-                        t["child_load"],
-                        t["child_mat"],
-                        total,
-                        wire_b,
-                    )
-                )
+                rows.append(BenchRow("ingress", kind, shape_label(nrows, ncols), cells, wire_format, t["host_pack"], t["host_dump"], t["child_load"], t["child_mat"], total, wire_b))
 
         if args.direction in ("egress", "both"):
             for wire_format in ("json_list", "json+sg", "pickle5", "pickle5+sg"):
                 if nrows == 1 and ncols == 1 and wire_format == "json+sg":
                     continue
-                t, wire_b = run_egress(
-                    nrows,
-                    ncols,
-                    force=force,
-                    min_cells=args.min_cells,
-                    warmup=args.warmup,
-                    iters=args.iters,
-                    wire_format=wire_format,
-                )
+                t, wire_b = run_egress(nrows, ncols, force=force, min_cells=args.min_cells, warmup=args.warmup, iters=args.iters, wire_format=wire_format)
                 total = t["child_pack"] + t["child_dump"] + t["host_load"] + t["host_mat"]
-                rows.append(
-                    BenchRow(
-                        "egress",
-                        kind,
-                        shape_label(nrows, ncols),
-                        cells,
-                        wire_format,
-                        t["child_pack"],
-                        t["child_dump"],
-                        t["host_load"],
-                        t["host_mat"],
-                        total,
-                        wire_b,
-                    )
-                )
+                rows.append(BenchRow("egress", kind, shape_label(nrows, ncols), cells, wire_format, t["child_pack"], t["child_dump"], t["host_load"], t["host_mat"], total, wire_b))
 
     # Pair json_list vs json+sg vs pickle5 vs pickle5+sg per shape for size and speed comparisons
     by_key: dict[tuple[str, str, str], dict[str, BenchRow]] = {}
@@ -464,21 +354,13 @@ def main() -> None:
                 if r is fastest_r:
                     r.faster_total = f"★ {r.wire_format}"
 
-    hdr = (
-        f"{'direction':<10} {'kind':<8} {'shape':<10} {'cells':>7} {'wire_format':<13} "
-        f"{'pack':>8} {'dump':>8} {'load':>8} {'materialize':>11} {'total_ms':>9} "
-        f"{'wire_KiB':>9} {'vs_json_wire':<28} {'mat_x':>8} {'total_x':>8} {'e2e_faster':<12}"
-    )
+    hdr = f"{'direction':<10} {'kind':<8} {'shape':<10} {'cells':>7} {'wire_format':<13} {'pack':>8} {'dump':>8} {'load':>8} {'materialize':>11} {'total_ms':>9} {'wire_KiB':>9} {'vs_json_wire':<28} {'mat_x':>8} {'total_x':>8} {'e2e_faster':<12}"
     print(hdr)
     for r in rows:
         wire_kib = r.wire_bytes / 1024.0
         mat_x = f"{r.mat_faster_x:.2f}x" if r.mat_faster_x is not None else ""
         tot_x = f"{r.total_faster_x:.2f}x" if r.total_faster_x is not None else ""
-        print(
-            f"{r.direction:<10} {r.kind:<8} {r.shape:<10} {r.cells:>7} {r.wire_format:<13} "
-            f"{r.host_pack_ms:>8.3f} {r.host_dump_ms:>8.3f} {r.peer_load_ms:>8.3f} {r.materialize_ms:>11.3f} "
-            f"{r.total_ms:>9.3f} {wire_kib:>9.2f} {r.wire_vs_json:<28} {mat_x:>8} {tot_x:>8} {r.faster_total:<12}"
-        )
+        print(f"{r.direction:<10} {r.kind:<8} {r.shape:<10} {r.cells:>7} {r.wire_format:<13} {r.host_pack_ms:>8.3f} {r.host_dump_ms:>8.3f} {r.peer_load_ms:>8.3f} {r.materialize_ms:>11.3f} {r.total_ms:>9.3f} {wire_kib:>9.2f} {r.wire_vs_json:<28} {mat_x:>8} {tot_x:>8} {r.faster_total:<12}")
 
     print(
         "\nColumn guide:\n"

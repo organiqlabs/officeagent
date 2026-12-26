@@ -79,17 +79,9 @@ def test_create_diagram_reuses_upsert():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert, patch("plugin.draw.shapes._execute_connect_shapes") as mock_conn:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "ok", "index": 1},
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}]
             mock_conn.return_value = {"status": "ok", "index": 2}
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                connections=[{"from": "a", "to": "b"}],
-            )
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b"}])
     assert out["status"] == "ok"
     assert out["layout"] == "horizontal_flow"
     assert out["id_to_index"] == {"a": 0, "b": 1}
@@ -119,24 +111,13 @@ def test_create_diagram_numeric_ids_pass_connection_check():
     page.Width = 28000
     page.Height = 15750
     page.getCount.return_value = 0
-    prepared = prepare_tool_call(
-        CreateDiagram(),
-        SimpleNamespace(doc_type="impress", caller=None),
-        "shape_create_diagram",
-        {
-            "nodes": [{"id": 1, "text": "A"}, {"id": 2, "text": "B"}],
-            "connections": [{"from": 1, "to": "2"}],
-        },
-    )
+    prepared = prepare_tool_call(CreateDiagram(), SimpleNamespace(doc_type="impress", caller=None), "shape_create_diagram", {"nodes": [{"id": 1, "text": "A"}, {"id": 2, "text": "B"}], "connections": [{"from": 1, "to": "2"}]})
     assert prepared.error is None
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert, patch("plugin.draw.shapes._execute_connect_shapes") as mock_conn:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "ok", "index": 1},
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}]
             mock_conn.return_value = {"status": "ok", "index": 2}
             out = CreateDiagram().execute(ctx, **prepared.kwargs)
     assert out["status"] == "ok"
@@ -154,12 +135,7 @@ def test_create_diagram_unknown_connection_creates_nothing():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}],
-                connections=[{"from": "a", "to": "missing"}],
-            )
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}], connections=[{"from": "a", "to": "missing"}])
             mock_upsert.assert_not_called()
     assert out["status"] == "error"
 
@@ -174,12 +150,7 @@ def test_create_diagram_invalid_connection_arrowhead_creates_nothing():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                connections=[{"from": "a", "to": "b", "line_end": "triangle"}],
-            )
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b", "line_end": "triangle"}])
             mock_upsert.assert_not_called()
     assert out["status"] == "error"
     assert out["code"] == "INVALID_PARAM"
@@ -197,17 +168,9 @@ def test_create_diagram_null_arrowhead_is_omitted():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert, patch("plugin.draw.shapes._execute_connect_shapes") as mock_conn:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "ok", "index": 1},
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}]
             mock_conn.return_value = {"status": "ok", "index": 2}
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                connections=[{"from": "a", "to": "b", "line_start": None, "line_end": "arrow"}],
-            )
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b", "line_start": None, "line_end": "arrow"}])
     assert out["status"] == "ok"
     conn_kw = mock_conn.call_args.kwargs
     assert conn_kw["line_end"] == "arrow"
@@ -274,20 +237,9 @@ def test_create_diagram_connector_failure_removes_connectors():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert, patch("plugin.draw.shapes._execute_connect_shapes") as conn_cls:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "ok", "index": 1},
-            ]
-            conn_cls.side_effect = [
-                {"status": "ok", "index": 2},
-                {"status": "error", "message": "connector failed"},
-            ]
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                connections=[{"from": "a", "to": "b"}, {"from": "b", "to": "a"}],
-            )
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}]
+            conn_cls.side_effect = [{"status": "ok", "index": 2}, {"status": "error", "message": "connector failed"}]
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b"}, {"from": "b", "to": "a"}])
     assert out["status"] == "error"
     assert [c.args[0] for c in page.remove.call_args_list] == list(reversed(shapes))
 
@@ -305,16 +257,9 @@ def test_create_diagram_cleanup_reraises_disposed():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "error", "message": "second node failed"},
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "error", "message": "second node failed"}]
             with pytest.raises(DisposedException):
-                CreateDiagram().execute(
-                    ctx,
-                    layout="horizontal_flow",
-                    nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                )
+                CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}])
 
 
 def test_create_diagram_cleanup_continues_past_live_runtime_exception():
@@ -336,16 +281,8 @@ def test_create_diagram_cleanup_continues_past_live_runtime_exception():
         bridge_cls.return_value.get_pages.return_value.getByIndex.return_value = page
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0},
-                {"status": "ok", "index": 1},
-                {"status": "error", "message": "third node failed"},
-            ]
-            out = CreateDiagram().execute(
-                ctx,
-                layout="horizontal_flow",
-                nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}],
-            )
+            mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}, {"status": "error", "message": "third node failed"}]
+            out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}])
     assert out["status"] == "error"
     assert [c.args[0] for c in page.remove.call_args_list] == list(reversed(shapes))
 
@@ -365,16 +302,9 @@ def test_create_diagram_exception_on_node_2_removes_node_1():
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0, "name": "Shape1"},
-                RuntimeError("boom"),
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0, "name": "Shape1"}, RuntimeError("boom")]
             with pytest.raises(RuntimeError, match="boom"):
-                CreateDiagram().execute(
-                    ctx,
-                    layout="horizontal_flow",
-                    nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                )
+                CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}])
     page.remove.assert_called_once_with(node1)
     ctx.doc.lockControllers.assert_called_once()
     ctx.doc.unlockControllers.assert_called_once()
@@ -393,16 +323,9 @@ def test_create_diagram_disposal_on_node_2_skips_rollback():
     with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert:
-            mock_upsert.side_effect = [
-                {"status": "ok", "index": 0, "name": "Shape1"},
-                DisposedException("closed"),
-            ]
+            mock_upsert.side_effect = [{"status": "ok", "index": 0, "name": "Shape1"}, DisposedException("closed")]
             with pytest.raises(DisposedException):
-                CreateDiagram().execute(
-                    ctx,
-                    layout="horizontal_flow",
-                    nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-                )
+                CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}])
     page.remove.assert_not_called()
 
 
@@ -428,12 +351,7 @@ def test_create_diagram_writer_invalidates_once_after_unlock():
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         mock_upsert.side_effect = [{"status": "ok", "index": 0}, {"status": "ok", "index": 1}]
         mock_conn.return_value = {"status": "ok", "index": 2}
-        out = CreateDiagram().execute(
-            ctx,
-            layout="horizontal_flow",
-            nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-            connections=[{"from": "a", "to": "b"}],
-        )
+        out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b"}])
     assert out["status"] == "ok"
     assert events == ["lock", "unlock", "invalidate"]
 
@@ -455,24 +373,11 @@ def test_create_diagram_reads_connector_bound_rect_after_unlock():
     page.Height = 15750
     page.getCount.return_value = 0
     page.getByIndex.side_effect = [node1, node2, conn_shape]
-    with (
-        patch("plugin.draw.shapes.DrawBridge") as bridge_cls,
-        patch("plugin.draw.shapes.WriterCompoundUndo"),
-        patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert,
-        patch("plugin.draw.shapes._execute_connect_shapes") as mock_conn,
-    ):
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls, patch("plugin.draw.shapes.WriterCompoundUndo"), patch("plugin.draw.shapes._execute_upsert_shape") as mock_upsert, patch("plugin.draw.shapes._execute_connect_shapes") as mock_conn:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
-        mock_upsert.side_effect = [
-            {"status": "ok", "index": 0, "name": "Shape1"},
-            {"status": "ok", "index": 1, "name": "Shape2"},
-        ]
+        mock_upsert.side_effect = [{"status": "ok", "index": 0, "name": "Shape1"}, {"status": "ok", "index": 1, "name": "Shape2"}]
         mock_conn.return_value = {"status": "ok", "index": 2, "name": "Shape3"}
-        out = CreateDiagram().execute(
-            ctx,
-            layout="horizontal_flow",
-            nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-            connections=[{"from": "a", "to": "b"}],
-        )
+        out = CreateDiagram().execute(ctx, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b"}])
     assert out["status"] == "ok"
     assert events == ["lock", "unlock", "bound_rect"]
     node1.getPropertyValue.assert_not_called()
@@ -519,14 +424,6 @@ def test_connect_shapes_disposal_skips_cleanup():
 
 
 def test_create_diagram_connection_line_end_enum_folds():
-    prep = prepare_tool_call(
-        CreateDiagram(),
-        SimpleNamespace(doc_type="draw"),
-        "shape_create_diagram",
-        {
-            "nodes": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-            "connections": [{"from": "a", "to": "b", "line_end": "Arrow"}],
-        },
-    )
+    prep = prepare_tool_call(CreateDiagram(), SimpleNamespace(doc_type="draw"), "shape_create_diagram", {"nodes": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], "connections": [{"from": "a", "to": "b", "line_end": "Arrow"}]})
     assert prep.error is None
     assert prep.kwargs["connections"][0]["line_end"] == "arrow"

@@ -15,15 +15,10 @@ from plugin.calc.inspector import CellInspector, grid_to_cells, grid_to_rows, te
 
 def test_range_read_types_cells_by_formula_query():
     cell_range = MagicMock()
-    cell_range.getRangeAddress.return_value = SimpleNamespace(
-        StartColumn=0, EndColumn=2, StartRow=0, EndRow=0
-    )
+    cell_range.getRangeAddress.return_value = SimpleNamespace(StartColumn=0, EndColumn=2, StartRow=0, EndRow=0)
     cell_range.getDataArray.return_value = ((None, "=abc", 5.0),)
     cell_range.getFormulaArray.return_value = (("=1/0", "=abc", "{=B9:B10}"),)
-    formula_addrs = (
-        SimpleNamespace(StartColumn=0, EndColumn=0, StartRow=0, EndRow=0),
-        SimpleNamespace(StartColumn=2, EndColumn=2, StartRow=0, EndRow=0),
-    )
+    formula_addrs = (SimpleNamespace(StartColumn=0, EndColumn=0, StartRow=0, EndRow=0), SimpleNamespace(StartColumn=2, EndColumn=2, StartRow=0, EndRow=0))
     cell_range.queryContentCells.return_value.getRangeAddresses.return_value = formula_addrs
 
     bridge = MagicMock()
@@ -76,37 +71,17 @@ def test_wire_escaping_prefixes_only_reparsed_text_cells():
     assert text_needs_write_apostrophe("004300123456789012345") is False
 
     rows_payload = grid_to_rows(grid, range_name="A1:E2")
-    assert rows_payload["rows"] == [
-        ["'= EBIT*(1-tax rate)", "'2025-01-31", "'08:30", "'PT30H", "''90s"],
-        ["004300123456789012345", "2025-01-31", "PT30H", "=A1", "plain"],
-    ]
+    assert rows_payload["rows"] == [["'= EBIT*(1-tax rate)", "'2025-01-31", "'08:30", "'PT30H", "''90s"], ["004300123456789012345", "2025-01-31", "PT30H", "=A1", "plain"]]
 
     cells_payload = grid_to_cells(grid)
-    assert [c["value"] for c in cells_payload[0]] == [
-        "'= EBIT*(1-tax rate)",
-        "'2025-01-31",
-        "'08:30",
-        "'PT30H",
-        "''90s",
-    ]
-    assert [c["value"] for c in cells_payload[1]] == [
-        "004300123456789012345",
-        "2025-01-31",
-        "PT30H",
-        "=A1",
-        "plain",
-    ]
+    assert [c["value"] for c in cells_payload[0]] == ["'= EBIT*(1-tax rate)", "'2025-01-31", "'08:30", "'PT30H", "''90s"]
+    assert [c["value"] for c in cells_payload[1]] == ["004300123456789012345", "2025-01-31", "PT30H", "=A1", "plain"]
     # Does not mutate the original inspector grid.
     assert grid[0][0]["value"] == "= EBIT*(1-tax rate)"
 
 
 def test_grid_to_rows_lists_array_formulas_and_escapes_braced_text():
-    grid = [
-        [
-            {"address": "A1", "value": 2.0, "formula": "{=C1:C3*2}", "type": "formula"},
-            {"address": "B1", "value": "{=C1:C3*2}", "formula": None, "type": "text"},
-        ],
-    ]
+    grid = [[{"address": "A1", "value": 2.0, "formula": "{=C1:C3*2}", "type": "formula"}, {"address": "B1", "value": "{=C1:C3*2}", "formula": None, "type": "text"}]]
     assert text_needs_write_apostrophe("{=C1:C3*2}") is True
     assert text_needs_write_apostrophe(" {=C1:C3*2} ") is True
     assert text_needs_write_apostrophe("{plain}") is False
@@ -124,9 +99,7 @@ def test_range_format_rows_enriches_array_formula_only_range():
     rep = MagicMock()
     rep.getPropertyValue.return_value = 36
     group.getByIndex.return_value = rep
-    group.getRangeAddresses.return_value = (
-        SimpleNamespace(StartColumn=1, EndColumn=1, StartRow=0, EndRow=1),
-    )
+    group.getRangeAddresses.return_value = (SimpleNamespace(StartColumn=1, EndColumn=1, StartRow=0, EndRow=1),)
     groups = MagicMock()
     groups.getCount.return_value = 1
     groups.getByIndex.return_value = group

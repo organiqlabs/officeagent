@@ -32,6 +32,7 @@ from plugin.tests.testing_utils import DisposedException, TestingFactory
 
 # ── Tool Context Tests ───────────────────────────────────────────────
 
+
 def test_tool_context_derive():
     sentinels = {
         "doc": object(),
@@ -88,6 +89,7 @@ def test_tool_context_derive():
     assert pin.applies_to(object()) is False
     assert pin.applies_to(None) is False
 
+
 def test_selection_pin_applies_to_second_wrapper_of_same_document():
     """PyUNO can hand out a second wrapper for one document; the pin still applies to it."""
 
@@ -108,43 +110,55 @@ def test_selection_pin_applies_to_second_wrapper_of_same_document():
 
 # ── Tool Base Tests ──────────────────────────────────────────────────
 
+
 class ValidTool(ToolBase):
     name = "edit_doc"
     description = "edit doc"
-    parameters = {
-        "properties": {
-            "text": {"type": "string"}
-        },
-        "required": ["text"]
-    }
+    parameters = {"properties": {"text": {"type": "string"}}, "required": ["text"]}
+
     def execute(self, ctx, **kwargs):
         return {"status": "ok"}
 
+
 class ReadTool(ToolBase):
     name = "get_info"
-    def execute(self, ctx, **kwargs): pass
+
+    def execute(self, ctx, **kwargs):
+        pass
+
 
 class ExplictMutateTool(ToolBase):
     name = "get_but_mutates"
     is_mutation = True
-    def execute(self, ctx, **kwargs): pass
+
+    def execute(self, ctx, **kwargs):
+        pass
+
 
 def _make_detects_mutation_cases() -> list[Any]:
     class UnnamedTool(ToolBase):
         name = None
-        def execute(self, ctx, **kwargs): pass
+
+        def execute(self, ctx, **kwargs):
+            pass
 
     class DomainListTool(ToolBase):
         name = "image_list"
-        def execute(self, ctx, **kwargs): pass
+
+        def execute(self, ctx, **kwargs):
+            pass
 
     class DomainGetInfoTool(ToolBase):
         name = "style_get_info"
-        def execute(self, ctx, **kwargs): pass
+
+        def execute(self, ctx, **kwargs):
+            pass
 
     class DomainMutateTool(ToolBase):
         name = "image_insert"
-        def execute(self, ctx, **kwargs): pass
+
+        def execute(self, ctx, **kwargs):
+            pass
 
     from plugin.writer.specialized_base import SpecializedWorkflowFinished
     from plugin.calc.search import ReplaceInSpreadsheet
@@ -177,6 +191,7 @@ def _make_detects_mutation_cases() -> list[Any]:
 @pytest.mark.parametrize(("tool_cls", "expected"), _make_detects_mutation_cases())
 def test_detects_mutation(tool_cls: type[ToolBase], expected: bool) -> None:
     assert tool_cls().detects_mutation() is expected
+
 
 def test_requires_document_lock_default_matches_detects_mutation():
     tool1 = ValidTool()
@@ -239,14 +254,12 @@ def test_validate_enum_error_lists_valid_options():
 
 def test_validate_non_list_required():
     """required as a string (or other non-list) must not split into characters."""
+
     class StringRequiredTool(ToolBase):
         name = "string_required"
         description = "test"
-        parameters = {
-            "type": "object",
-            "properties": {"name": {"type": "string"}},
-            "required": "name",
-        }
+        parameters = {"type": "object", "properties": {"name": {"type": "string"}}, "required": "name"}
+
         def execute(self, ctx, **kwargs):
             return {"status": "ok"}
 
@@ -269,14 +282,7 @@ def test_prepare_and_execute_accept_doc_type_and_caller_params():
     class _CollidingParamTool(ToolBase):
         name = "colliding_param_tool"
         description = "Accepts parameters named doc_type and caller."
-        parameters = {
-            "type": "object",
-            "properties": {
-                "doc_type": {"type": "string"},
-                "caller": {"type": "string"},
-            },
-            "required": ["doc_type", "caller"],
-        }
+        parameters = {"type": "object", "properties": {"doc_type": {"type": "string"}, "caller": {"type": "string"}}, "required": ["doc_type", "caller"]}
 
         def is_async(self) -> bool:
             return True
@@ -317,13 +323,7 @@ def test_execute_fills_schema_default_for_omitted_parameter():
     class CaptureDefaultsTool(ToolBase):
         name = "capture_defaults"
         description = "capture defaults"
-        parameters = {
-            "type": "object",
-            "properties": {
-                "depth": {"type": "integer", "default": 1},
-                "opts": {"type": "object", "default": {}},
-            },
-        }
+        parameters = {"type": "object", "properties": {"depth": {"type": "integer", "default": 1}, "opts": {"type": "object", "default": {}}}}
         uno_services = None
 
         def execute(self, ctx, **kwargs):
@@ -353,13 +353,7 @@ def test_execute_leaves_parameter_without_default_omitted():
     class CaptureThreeStateTool(ToolBase):
         name = "capture_three_state"
         description = "capture three-state"
-        parameters = {
-            "type": "object",
-            "properties": {
-                "occurrence": {"type": "integer"},
-                "depth": {"type": "integer", "default": 1},
-            },
-        }
+        parameters = {"type": "object", "properties": {"occurrence": {"type": "integer"}, "depth": {"type": "integer", "default": 1}}}
         uno_services = None
 
         def execute(self, ctx, **kwargs):
@@ -391,6 +385,7 @@ def test_get_collection():
     coll = tool.get_collection(doc_good, "getMyItems")
     assert not isinstance(coll, dict)
     assert coll.hasByName("a")
+
 
 def test_get_item():
     tool = ValidTool()
@@ -424,47 +419,48 @@ def test_get_item_miss_includes_hint_and_similar():
     assert "frame_list" in res["details"]["hint"]
     assert "Frame1" in res["details"]["similar"]
 
+
 # ── Tool Registry Tests ─────────────────────────────────────────────
+
 
 class FakeTool(ToolBase):
     name = "fake_tool"
     description = "A fake tool"
-    parameters = {
-        "type": "object",
-        "properties": {"text": {"type": "string"}},
-        "required": ["text"],
-    }
+    parameters = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
     uno_services = ["com.sun.star.text.TextDocument"]
+
     def execute(self, ctx, **kwargs):
         return {"status": "ok", "text": kwargs["text"]}
+
 
 class AllDocTool(ToolBase):
     name = "universal_tool"
     description = "Works everywhere"
     parameters = {"type": "object", "properties": {}}
     uno_services = None
+
     def execute(self, ctx, **kwargs):
         return {"status": "ok"}
+
 
 class RangeIndexTool(ToolBase):
     name = "range_index_tool"
     description = "Indexes range[0] the way Calc filter tools do"
-    parameters = {
-        "type": "object",
-        "properties": {"range": {"type": "array", "items": {"type": "string"}}},
-        "required": ["range"],
-    }
+    parameters = {"type": "object", "properties": {"range": {"type": "array", "items": {"type": "string"}}}, "required": ["range"]}
     uno_services = None
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok", "range": kwargs["range"], "first": kwargs["range"][0]}
 
+
 class FailingTool(ToolBase):
     name = "fail_tool"
     description = "Always fails"
     parameters = {"type": "object", "properties": {}}
+
     def execute(self, ctx, **kwargs):
         raise RuntimeError("intentional failure")
+
 
 def _make_registry(*tools):
     services = ServiceRegistry()
@@ -473,8 +469,10 @@ def _make_registry(*tools):
         reg.register(t)
     return reg
 
+
 def _make_ctx(doc_type="writer"):
     return TestingFactory.create_context(doc_type=doc_type)
+
 
 class TestRegister:
     def test_auto_discover(self):
@@ -483,26 +481,40 @@ class TestRegister:
         class GoodTool(ToolBase):
             name = "good_tool"
             description = "A good tool"
-            def execute(self, ctx, **kwargs): pass
+
+            def execute(self, ctx, **kwargs):
+                pass
+
         GoodTool.__module__ = "mock_module"
 
         class AnotherTool(ToolBase):
             name = "another_tool"
             description = "Another tool"
-            def execute(self, ctx, **kwargs): pass
+
+            def execute(self, ctx, **kwargs):
+                pass
+
         AnotherTool.__module__ = "mock_module"
 
-        class AbstractTool(ToolBase): pass
+        class AbstractTool(ToolBase):
+            pass
+
         AbstractTool.__module__ = "mock_module"
 
         class DummyTool(ToolBaseDummy):
             name = "dummy_tool"
-            def execute(self, ctx, **kwargs): pass
+
+            def execute(self, ctx, **kwargs):
+                pass
+
         DummyTool.__module__ = "mock_module"
 
         class ImportedTool(ToolBase):
             name = "imported_tool"
-            def execute(self, ctx, **kwargs): pass
+
+            def execute(self, ctx, **kwargs):
+                pass
+
         ImportedTool.__module__ = "other_module"
 
         mock_module.GoodTool = GoodTool
@@ -553,6 +565,7 @@ class TestRegister:
         with pytest.raises(ValueError, match="duplicate tool name 'fake_tool'"):
             reg.auto_discover(mod)
 
+
 class TestDocTypeFiltering:
     def test_tools_for_writer(self):
         reg = _make_registry(FakeTool(), AllDocTool())
@@ -570,6 +583,7 @@ class TestDocTypeFiltering:
         reg = _make_registry(FakeTool(), AllDocTool())
         names = [t.name for t in reg.get_tools(doc=None)]
         assert names == ["universal_tool"]
+
 
 class TestExecute:
     def test_string_range_is_wrapped_before_execute(self):
@@ -627,7 +641,6 @@ class TestExecute:
         assert result.get("code") == "UNKNOWN_TOOL"
         assert result.get("details", {}).get("suggestions") == []
 
-
     def test_incompatible_doc_type_returns_unsupported_document(self):
         reg = _make_registry(FakeTool())
         ctx = _make_ctx("calc")
@@ -641,11 +654,7 @@ class TestExecute:
         class StringRangeTool(ToolBase):
             name = "string_range_tool"
             description = "range is a string, not an array"
-            parameters = {
-                "type": "object",
-                "properties": {"range": {"type": "string"}},
-                "required": ["range"],
-            }
+            parameters = {"type": "object", "properties": {"range": {"type": "string"}}, "required": ["range"]}
             uno_services = None
 
             def execute(self, ctx, **kwargs):
@@ -676,11 +685,7 @@ class TestExecute:
         class ListedRangeTool(ToolBase):
             name = "listed_range_tool"
             description = "range type is a list that includes string and array"
-            parameters = {
-                "type": "object",
-                "properties": {"range": {"type": ["string", "array"], "items": {"type": "string"}}},
-                "required": ["range"],
-            }
+            parameters = {"type": "object", "properties": {"range": {"type": ["string", "array"], "items": {"type": "string"}}}, "required": ["range"]}
             uno_services = None
 
             def execute(self, ctx, **kwargs):
@@ -712,6 +717,7 @@ class TestExecute:
             name = "type_checker"
             description = "Checks type"
             parameters = {"type": "object", "properties": {"text": {"type": "string"}}}
+
             def execute(self, ctx, **kwargs):
                 text = kwargs.get("text")
                 if not isinstance(text, str):
@@ -729,50 +735,22 @@ class TestExecute:
         class OptionalTool(ToolBase):
             name = "optional_tool"
             description = "x"
-            parameters = {
-                "type": "object",
-                "properties": {
-                    "text": {"type": "string"},
-                    "limit": {"type": "integer"},
-                    "nullable_union": {"type": ["string", "array", "null"], "default": "fallback"},
-                    "nullable_enum": {"type": ["string", "null"], "enum": ["a", None]},
-                },
-                "required": ["text"],
-            }
+            parameters = {"type": "object", "properties": {"text": {"type": "string"}, "limit": {"type": "integer"}, "nullable_union": {"type": ["string", "array", "null"], "default": "fallback"}, "nullable_enum": {"type": ["string", "null"], "enum": ["a", None]}}, "required": ["text"]}
 
             def execute(self, ctx, **kwargs):
                 return {"status": "ok", "kwargs": kwargs}
 
         reg = _make_registry(OptionalTool())
         ctx = _make_ctx("writer")
-        result = reg.execute(
-            "optional_tool",
-            ctx,
-            text="hi",
-            limit=None,
-            nullable_union=None,
-            nullable_enum=None,
-        )
-        assert result == {
-            "status": "ok",
-            "kwargs": {"text": "hi", "nullable_union": None, "nullable_enum": None},
-        }
+        result = reg.execute("optional_tool", ctx, text="hi", limit=None, nullable_union=None, nullable_enum=None)
+        assert result == {"status": "ok", "kwargs": {"text": "hi", "nullable_union": None, "nullable_enum": None}}
 
     def test_validate_accepts_kept_null_for_nullable_properties(self):
         class RemoteNullableTool(ToolBase):
             name = "remote_nullable_tool"
             description = "x"
             fills_schema_defaults = False
-            parameters = {
-                "type": "object",
-                "properties": {
-                    "q": {"type": "string"},
-                    "lang": {"type": "string", "nullable": True},
-                    "mode": {"type": "string", "enum": ["a", "b"], "nullable": True},
-                    "req_n": {"type": "integer", "nullable": True},
-                },
-                "required": ["q", "req_n"],
-            }
+            parameters = {"type": "object", "properties": {"q": {"type": "string"}, "lang": {"type": "string", "nullable": True}, "mode": {"type": "string", "enum": ["a", "b"], "nullable": True}, "req_n": {"type": "integer", "nullable": True}}, "required": ["q", "req_n"]}
 
             def execute(self, ctx, **kwargs):
                 return {"status": "ok", "kwargs": kwargs}
@@ -780,10 +758,7 @@ class TestExecute:
         reg = _make_registry(RemoteNullableTool())
         ctx = _make_ctx("writer")
         result = reg.execute("remote_nullable_tool", ctx, q="x", lang=None, mode=None, req_n=None)
-        assert result == {
-            "status": "ok",
-            "kwargs": {"q": "x", "lang": None, "mode": None, "req_n": None},
-        }
+        assert result == {"status": "ok", "kwargs": {"q": "x", "lang": None, "mode": None, "req_n": None}}
 
     def test_required_json_null_still_fails_validation(self):
         reg = _make_registry(FakeTool())
@@ -792,6 +767,7 @@ class TestExecute:
         assert result["status"] == "error"
         assert result.get("code") == "VALIDATION_ERROR"
 
+
 class TestExcludeSpecializedTiers:
     def test_default_excludes_specialized_tier(self):
         class SpecTool(ToolBase):
@@ -799,7 +775,9 @@ class TestExcludeSpecializedTiers:
             description = "x"
             parameters = {"type": "object", "properties": {}}
             tier = "specialized"
-            def execute(self, ctx, **kwargs): return {"status": "ok"}
+
+            def execute(self, ctx, **kwargs):
+                return {"status": "ok"}
 
         reg = _make_registry(FakeTool(), SpecTool())
         names = [t.name for t in reg.get_tools(doc=TestingFactory.create_doc(doc_type="writer"))]
@@ -812,12 +790,15 @@ class TestExcludeSpecializedTiers:
             description = "x"
             parameters = {"type": "object", "properties": {}}
             tier = "specialized"
-            def execute(self, ctx, **kwargs): return {"status": "ok"}
+
+            def execute(self, ctx, **kwargs):
+                return {"status": "ok"}
 
         reg = _make_registry(FakeTool(), SpecTool())
         names = [t.name for t in reg.get_tools(doc=TestingFactory.create_doc(doc_type="writer"), exclude_tiers=())]
         assert "fake_tool" in names
         assert "spec_tool" in names
+
 
 class TestChartToolsSpecializedTier:
     """chart_* tools are specialized on all apps; use delegate domain=charts."""
@@ -830,13 +811,7 @@ class TestChartToolsSpecializedTier:
 
         return _make_registry(ChartList(), ChartGetInfo(), ChartUpsert(), ChartDelete())
 
-    @pytest.mark.parametrize(
-        "doc_type",
-        [
-            pytest.param("calc", id="test_chart_tools_hidden_from_main_chat_calc"),
-            pytest.param("writer", id="test_chart_tools_hidden_from_main_chat_writer"),
-        ],
-    )
+    @pytest.mark.parametrize("doc_type", [pytest.param("calc", id="test_chart_tools_hidden_from_main_chat_calc"), pytest.param("writer", id="test_chart_tools_hidden_from_main_chat_writer")])
     def test_chart_tools_hidden_from_main_chat(self, chart_registry, doc_type):
         doc = TestingFactory.create_doc(doc_type=doc_type, content=[])
         names = {t.name for t in chart_registry.get_tools(doc=doc)}
@@ -868,12 +843,7 @@ class TestChartToolsSpecializedTier:
     @pytest.mark.parametrize("domain", ["shapes", "charts"])
     @pytest.mark.parametrize(
         ("doc_type", "service", "readers"),
-        [
-            ("writer", "com.sun.star.text.TextDocument", {"get_content", "get_tree"}),
-            ("calc", "com.sun.star.sheet.SpreadsheetDocument", {"get_sheet_summary", "read_range"}),
-            ("draw", "com.sun.star.drawing.DrawingDocument", set()),
-            ("impress", "com.sun.star.presentation.PresentationDocument", set()),
-        ],
+        [("writer", "com.sun.star.text.TextDocument", {"get_content", "get_tree"}), ("calc", "com.sun.star.sheet.SpreadsheetDocument", {"get_sheet_summary", "read_range"}), ("draw", "com.sun.star.drawing.DrawingDocument", set()), ("impress", "com.sun.star.presentation.PresentationDocument", set())],
     )
     def test_shared_domain_gets_only_this_documents_readers(self, domain, doc_type, service, readers):
         import plugin.calc.charts as calc_charts
@@ -887,12 +857,7 @@ class TestChartToolsSpecializedTier:
         reg.auto_discover(draw_shapes)
         reg.auto_discover(calc_charts)
 
-        tools = reg.get_tools(
-            doc_type=doc_type,
-            uno_services_supported=frozenset({service}),
-            active_domain=domain,
-            exclude_tiers=(),
-        )
+        tools = reg.get_tools(doc_type=doc_type, uno_services_supported=frozenset({service}), active_domain=domain, exclude_tiers=())
         prefix = "shape_" if domain == "shapes" else "chart_"
         non_domain = {t.name for t in tools if not t.name.startswith(prefix)}
         expected = readers | ({"page_get_info"} if domain == "shapes" and doc_type != "calc" else set())
@@ -978,12 +943,11 @@ class TestLibrarianToolVisibility:
             description = "Visible tool"
             parameters = {"type": "object", "properties": {}}
             uno_services = None
-            def execute(self, ctx, **kwargs): return {"status": "ok"}
 
-        reg = _make_registry(
-            VisibleTool(),
-            LibrarianOnboardingTool(),
-        )
+            def execute(self, ctx, **kwargs):
+                return {"status": "ok"}
+
+        reg = _make_registry(VisibleTool(), LibrarianOnboardingTool())
 
         schemas = reg.get_schemas("openai", doc=TestingFactory.create_doc(doc_type="writer"))
         tool_names = {s["function"]["name"] for s in schemas}
@@ -991,6 +955,7 @@ class TestLibrarianToolVisibility:
         assert "visible_tool" in tool_names
         assert "librarian_onboarding" not in tool_names
         assert "reply_to_user" not in tool_names
+
 
 class TestSchemas:
     def test_openai_schemas(self):
@@ -1018,6 +983,7 @@ class TestSchemas:
             reg.get_schemas("openai", doc=TestingFactory.create_doc(doc_type="writer"), ctx=ctx)
         mock_probe.assert_not_called()
 
+
 class TestExecuteKwargsAndFailure:
     def test_execute_strips_extra_kwargs(self):
         class ToolWithParams(ToolBase):
@@ -1025,7 +991,9 @@ class TestExecuteKwargsAndFailure:
             description = "Tool with params"
             parameters = {"type": "object", "properties": {"arg1": {"type": "string"}}}
             uno_services = ["com.sun.star.text.TextDocument"]
-            def execute(self, ctx, **kwargs): return {"status": "success", "got": dict(kwargs)}
+
+            def execute(self, ctx, **kwargs):
+                return {"status": "success", "got": dict(kwargs)}
 
         services = ServiceRegistry()
         reg = ToolRegistry(services)
@@ -1046,7 +1014,9 @@ class TestExecuteKwargsAndFailure:
             description = "Tool with a required param"
             parameters = {"type": "object", "properties": {"index": {"type": "integer"}}, "required": ["index"]}
             uno_services = ["com.sun.star.text.TextDocument"]
-            def execute(self, ctx, **kwargs): return {"status": "ok"}
+
+            def execute(self, ctx, **kwargs):
+                return {"status": "ok"}
 
         services = ServiceRegistry()
         reg = ToolRegistry(services)
@@ -1064,14 +1034,7 @@ class TestExecuteKwargsAndFailure:
         class WriteFormulaRange(ToolBase):
             name = "write_range"
             description = "write"
-            parameters = {
-                "type": "object",
-                "properties": {
-                    "range": {"type": "array", "items": {"type": "string"}},
-                    "values": values_schema,
-                },
-                "required": ["range"],
-            }
+            parameters = {"type": "object", "properties": {"range": {"type": "array", "items": {"type": "string"}}, "values": values_schema}, "required": ["range"]}
             uno_services = ["com.sun.star.text.TextDocument"]
 
             def execute(self, ctx, **kwargs):
@@ -1080,13 +1043,7 @@ class TestExecuteKwargsAndFailure:
         services = ServiceRegistry()
         reg = ToolRegistry(services)
         reg.register(WriteFormulaRange())
-        ctx = ToolContext(
-            doc=TestingFactory.create_doc(doc_type="writer"),
-            ctx=None,
-            doc_type="writer",
-            services=services,
-            caller="mcp",
-        )
+        ctx = ToolContext(doc=TestingFactory.create_doc(doc_type="writer"), ctx=None, doc_type="writer", services=services, caller="mcp")
 
         listed = reg.execute("write_range", ctx, range=["A1:B1"], values=["a", "b"])
         assert listed["status"] == "ok"
@@ -1109,13 +1066,7 @@ class TestExecuteKwargsAndFailure:
                 return {"status": "ok"}
 
         reg.register(StringArg())
-        writer_ctx = ToolContext(
-            doc=TestingFactory.create_doc(doc_type="writer"),
-            ctx=None,
-            doc_type="writer",
-            services=services,
-            caller="mcp",
-        )
+        writer_ctx = ToolContext(doc=TestingFactory.create_doc(doc_type="writer"), ctx=None, doc_type="writer", services=services, caller="mcp")
         rejected = reg.execute("string_arg", writer_ctx, arg1=["nope"])
         assert rejected["status"] == "error"
         assert rejected["code"] == "VALIDATION_ERROR"
@@ -1126,7 +1077,9 @@ class TestExecuteKwargsAndFailure:
             description = "Tool with params that fails"
             parameters = {"type": "object", "properties": {"arg1": {"type": "string"}}}
             uno_services = ["com.sun.star.text.TextDocument"]
-            def execute(self, ctx, **kwargs): raise RuntimeError("something went wrong")
+
+            def execute(self, ctx, **kwargs):
+                raise RuntimeError("something went wrong")
 
         services = ServiceRegistry()
         reg = ToolRegistry(services)
@@ -1138,13 +1091,16 @@ class TestExecuteKwargsAndFailure:
         assert result["status"] == "error"
         assert "something went wrong" in result["message"]
 
+
 class TestToolIsolation:
     def test_tool_execution_error(self):
         class FailingTool(ToolBase):
             name = "test_fail"
             description = "x"
             parameters = {"type": "object", "properties": {}}
-            def execute(self, ctx, **kwargs): raise ValueError("Test error")
+
+            def execute(self, ctx, **kwargs):
+                raise ValueError("Test error")
 
         registry = ToolRegistry(services={})
         registry.register(FailingTool())
@@ -1155,6 +1111,7 @@ class TestToolIsolation:
             caller = None
             uno_services_supported = frozenset()
             read_only_target = False
+
         result = registry.execute("test_fail", DummyContext())
         assert result["status"] == "error"
         assert "Test error" in result["details"]["original_error"]
@@ -1314,6 +1271,7 @@ class TestToolIsolation:
 
     def test_execute_safe_async_off_main_thread_probe_skipped(self):
         """From a background thread, an async tool must not probe the live doc model."""
+
         class BareRuntimeException(Exception):
             pass
 
@@ -1345,6 +1303,7 @@ class TestToolIsolation:
         ctx1.doc = doc1
 
         res_box1 = {}
+
         def run_runtime():
             res_box1["res"] = FailingAsyncTool(BareRuntimeException("err")).execute_safe(ctx1)
 
@@ -1361,6 +1320,7 @@ class TestToolIsolation:
         ctx2.doc = doc2
 
         res_box2 = {}
+
         def run_disposed():
             res_box2["res"] = FailingAsyncTool(DisposedException("gone")).execute_safe(ctx2)
 
@@ -1378,19 +1338,24 @@ class TestToolIsolation:
             description = "x"
             timeout = 0.1
             parameters = {"type": "object", "properties": {}}
-            def is_async(self): return True
+
+            def is_async(self):
+                return True
+
             def execute(self, ctx, **kwargs):
                 time.sleep(2)
                 return {"status": "ok"}
 
         registry = ToolRegistry(services={})
         registry.register(SlowTool())
+
         class DummyContext:
             doc = None
             doc_type = None
             caller = None
             uno_services_supported = frozenset()
             read_only_target = False
+
         result = registry.execute("test_slow", DummyContext())
         assert result["status"] == "error"
         assert result["code"] == "TOOL_TIMEOUT"
@@ -1599,10 +1564,7 @@ class TestToolIsolation:
         from types import SimpleNamespace
 
         fake_time = SimpleNamespace(monotonic=MagicMock(side_effect=itertools.chain([0.0], itertools.repeat(2.0))))
-        with (
-            patch("plugin.framework.tool.run_in_background", side_effect=fake_run_in_background),
-            patch("plugin.framework.tool.time", fake_time),
-        ):
+        with patch("plugin.framework.tool.run_in_background", side_effect=fake_run_in_background), patch("plugin.framework.tool.time", fake_time):
             result = registry._execute_with_timeout(lambda: result_box, timeout=1.0, tool_name="race_exit")
 
         assert result == result_box
@@ -1743,14 +1705,7 @@ def test_execute_async_delegate_skips_uno_doc_probe(monkeypatch):
 
     mock_doc = MagicMock()
     guarded_doc = guard_uno(mock_doc)
-    ctx = ToolContext(
-        guarded_doc,
-        MagicMock(),
-        "writer",
-        {},
-        "test",
-        uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}),
-    )
+    ctx = ToolContext(guarded_doc, MagicMock(), "writer", {}, "test", uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}))
     errors: list[Exception] = []
 
     def bg():
@@ -1781,10 +1736,7 @@ def test_get_tools_off_main_thread_without_doc_probe():
 
     reg = ToolRegistry(MagicMock())
     reg.register(WriterOnly())
-    tools = reg.get_tools(
-        doc_type="writer",
-        uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}),
-    )
+    tools = reg.get_tools(doc_type="writer", uno_services_supported=frozenset({"com.sun.star.text.TextDocument"}))
     assert any(t.name == "writer_only2" for t in tools)
     doc.supportsService.assert_not_called()
 
@@ -1910,15 +1862,7 @@ def _guard_probe_registry():
 
 
 @pytest.mark.parametrize(
-    ("params", "expected"),
-    [
-        pytest.param({"note": "keep"}, {"status": "ok", "note": "keep"}, id="plain_params"),
-        pytest.param(
-            {"bypass_thread_guard": False, "note": "keep"},
-            {"status": "ok", "note": "keep", "ignored_parameters": ["bypass_thread_guard"]},
-            id="bypass_false_in_dict",
-        ),
-    ],
+    ("params", "expected"), [pytest.param({"note": "keep"}, {"status": "ok", "note": "keep"}, id="plain_params"), pytest.param({"bypass_thread_guard": False, "note": "keep"}, {"status": "ok", "note": "keep", "ignored_parameters": ["bypass_thread_guard"]}, id="bypass_false_in_dict")]
 )
 def test_execute_unguarded_skips_guard(params: dict[str, Any], expected: dict[str, Any]) -> None:
     """execute_unguarded must still bypass."""
@@ -1939,15 +1883,7 @@ def test_execute_unguarded_skips_guard(params: dict[str, Any], expected: dict[st
     assert marshalled == []
 
 
-@pytest.mark.parametrize(
-    ("bypass", "on_bg_thread"),
-    [
-        pytest.param(True, True, id="bg_true"),
-        pytest.param(1, True, id="bg_1"),
-        pytest.param("yes", True, id="bg_yes"),
-        pytest.param(True, False, id="inline"),
-    ],
-)
+@pytest.mark.parametrize(("bypass", "on_bg_thread"), [pytest.param(True, True, id="bg_true"), pytest.param(1, True, id="bg_1"), pytest.param("yes", True, id="bg_yes"), pytest.param(True, False, id="inline")])
 def test_execute_json_spread_cannot_bypass_thread_guard(bypass: object, on_bg_thread: bool) -> None:
     """A **dict must not skip execute_safe, even when the value is truthy.
 
@@ -1986,6 +1922,7 @@ def test_execute_json_spread_cannot_bypass_thread_guard(bypass: object, on_bg_th
     assert seen == [{"note": "keep"}]
     assert box["out"] == {"status": "ok", "note": "keep"}
 
+
 def test_tool_get_parameters_value_error_returns_registry_error() -> None:
     class FailingTool(ToolBase):
         name = "failing_tool"
@@ -2011,11 +1948,7 @@ def test_tool_get_parameters_value_error_returns_registry_error() -> None:
 def test_execute_spread_colliding_names_handled() -> None:
     reg, ctx, calls, seen = _guard_probe_registry()
     with patch("plugin.framework.tool.main.call", side_effect=lambda fn: fn()):
-        out = reg.execute(
-            "dummy_sync",
-            ctx,
-            **{"ctx": 1, "tool_name": "nope", "timeout": 1, "run_threaded": False, "note": "keep"}
-        )
+        out = reg.execute("dummy_sync", ctx, **{"ctx": 1, "tool_name": "nope", "timeout": 1, "run_threaded": False, "note": "keep"})
     assert out.get("status") == "ok"
     assert out.get("note") == "keep"
     assert seen == [{"note": "keep"}]
@@ -2028,14 +1961,7 @@ def test_execute_tool_with_timeout_tool_name_run_threaded_in_schema() -> None:
     class AdvancedParamsTool(ToolBase):
         name = "advanced_params"
         description = "has timeout and tool_name in schema"
-        parameters = {
-            "type": "object",
-            "properties": {
-                "timeout": {"type": "integer"},
-                "tool_name": {"type": "string"},
-                "run_threaded": {"type": "boolean"},
-            },
-        }
+        parameters = {"type": "object", "properties": {"timeout": {"type": "integer"}, "tool_name": {"type": "string"}, "run_threaded": {"type": "boolean"}}}
 
         def execute(self, ctx, **kwargs):
             seen.append(dict(kwargs))
@@ -2074,18 +2000,15 @@ def test_doc_type_probe_on_main_only() -> None:
     reg = ToolRegistry(MagicMock())
     doc = MagicMock()
 
-    with patch.object(main, "is_current", return_value=True), \
-         patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
         reg.get_schemas(doc=doc)
         assert mock_probe.call_count == 1
 
-    with patch.object(main, "is_current", return_value=True), \
-         patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
         reg.get_schemas(doc=doc, doc_type="writer")
         mock_probe.assert_not_called()
 
-    with patch.object(main, "is_current", return_value=False), \
-         patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
+    with patch.object(main, "is_current", return_value=False), patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe:
         reg.get_tools(doc=doc)
         mock_probe.assert_not_called()
         reg.get_schemas(doc=doc)
@@ -2096,9 +2019,7 @@ def test_get_schemas_unknown_protocol_does_not_probe() -> None:
     reg = ToolRegistry(MagicMock())
     doc = MagicMock()
 
-    with patch.object(main, "is_current", return_value=True), \
-         patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe, \
-         patch("plugin.framework.tool.ToolRegistry.get_tools") as mock_get_tools:
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.doc_type.doc_type_str_from_doc", return_value="writer") as mock_probe, patch("plugin.framework.tool.ToolRegistry.get_tools") as mock_get_tools:
         with pytest.raises(ValueError, match="Unknown protocol: xml"):
             reg.get_schemas("xml", doc=doc)
         mock_probe.assert_not_called()
@@ -2172,25 +2093,12 @@ def test_prepare_tool_call_coerces_before_validate() -> None:
     class _CoerceTool(ToolBase):
         name = "coerce_probe"
         description = "Probe tool."
-        parameters = {
-            "type": "object",
-            "properties": {
-                "page": {"type": "integer"},
-                "flag": {"type": "boolean"},
-                "op": {"type": "string", "enum": ["GREATER", "LESS"]},
-            },
-            "required": ["page", "flag", "op"],
-        }
+        parameters = {"type": "object", "properties": {"page": {"type": "integer"}, "flag": {"type": "boolean"}, "op": {"type": "string", "enum": ["GREATER", "LESS"]}}, "required": ["page", "flag", "op"]}
 
         def execute(self, ctx, **kwargs):
             return {"status": "ok"}
 
-    prepared = prepare_tool_call(
-        _CoerceTool(),
-        SimpleNamespace(doc_type="writer", caller=None),
-        "coerce_probe",
-        {"page": "2", "flag": "true", "op": "greater"},
-    )
+    prepared = prepare_tool_call(_CoerceTool(), SimpleNamespace(doc_type="writer", caller=None), "coerce_probe", {"page": "2", "flag": "true", "op": "greater"})
     assert prepared.error is None
     assert prepared.kwargs == {"page": 2, "flag": True, "op": "GREATER"}
     assert type(prepared.kwargs["page"]) is int
@@ -2204,21 +2112,12 @@ def test_prepare_tool_call_ambiguous_enum_lists_options() -> None:
     class _EnumTool(ToolBase):
         name = "enum_probe"
         description = "Probe tool."
-        parameters = {
-            "type": "object",
-            "properties": {"op": {"type": "string", "enum": ["alpha1", "alpha2"]}},
-            "required": ["op"],
-        }
+        parameters = {"type": "object", "properties": {"op": {"type": "string", "enum": ["alpha1", "alpha2"]}}, "required": ["op"]}
 
         def execute(self, ctx, **kwargs):
             return {"status": "ok"}
 
-    prepared = prepare_tool_call(
-        _EnumTool(),
-        SimpleNamespace(doc_type="writer", caller=None),
-        "enum_probe",
-        {"op": "alpha3"},
-    )
+    prepared = prepare_tool_call(_EnumTool(), SimpleNamespace(doc_type="writer", caller=None), "enum_probe", {"op": "alpha3"})
     assert prepared.error is not None
     assert prepared.error["code"] == "VALIDATION_ERROR"
     assert "Valid options" in prepared.error["message"]
@@ -2232,14 +2131,7 @@ def test_prepare_tool_call_rejects_lone_surrogates() -> None:
     class _TextTool(ToolBase):
         name = "text_probe"
         description = "Probe tool."
-        parameters = {
-            "type": "object",
-            "properties": {
-                "content": {"type": ["string", "array"], "items": {"type": "string"}},
-                "items": {"type": "array", "items": {"type": "string"}},
-                "meta": {"type": "object"},
-            },
-        }
+        parameters = {"type": "object", "properties": {"content": {"type": ["string", "array"], "items": {"type": "string"}}, "items": {"type": "array", "items": {"type": "string"}}, "meta": {"type": "object"}}}
 
         def execute(self, ctx, **kwargs):
             return {"status": "ok"}
@@ -2309,11 +2201,7 @@ def test_tool_registry_execute_blocks_lone_surrogate_before_execute() -> None:
     class _SentinelTool(ToolBase):
         name = "surrogate_sentinel"
         description = "Must not run when arguments hold a lone surrogate."
-        parameters = {
-            "type": "object",
-            "properties": {"content": {"type": "string"}},
-            "required": ["content"],
-        }
+        parameters = {"type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"]}
 
         def execute(self, ctx, **kwargs):
             nonlocal called
@@ -2337,11 +2225,7 @@ def test_tool_registry_execute_read_only_target_passes_arguments_to_detects_muta
     class _ArgAwareTool(ToolBase):
         name = "arg_aware_tool"
         description = "Read-only when mode='read'."
-        parameters = {
-            "type": "object",
-            "properties": {"mode": {"type": "string"}},
-            "required": ["mode"],
-        }
+        parameters = {"type": "object", "properties": {"mode": {"type": "string"}}, "required": ["mode"]}
 
         def detects_mutation(self, arguments=None) -> bool:
             return not (isinstance(arguments, dict) and arguments.get("mode") == "read")

@@ -34,13 +34,7 @@ class RunOptions:
 
 
 # Named Draw pairs for ``--pair`` / ``make test-uno-soak PAIR=…`` (same office).
-_SOAK_PAIRS: Dict[str, List[str]] = {
-    "tree-math": ["test_get_draw_tree", "test_insert_math_draw"],
-    "dup-move": [
-        "test_duplicate_slide_copies_shapes",
-        "test_duplicate_rename_move_slide",
-    ],
-}
+_SOAK_PAIRS: Dict[str, List[str]] = {"tree-math": ["test_get_draw_tree", "test_insert_math_draw"], "dup-move": ["test_duplicate_slide_copies_shapes", "test_duplicate_rename_move_slide"]}
 
 
 def expand_soak_pair(name: str) -> List[str]:
@@ -134,17 +128,11 @@ def _bare_name_error(basename: str, hits: Sequence[str], repo_root: str) -> str:
     """Error for a bare test_foo.py / test_foo.func selector under tests/."""
     if not hits:
         return f"no test file named {basename} under tests/"
-    listed = "\n".join(
-        f"  {os.path.relpath(path, repo_root)}" for path in sorted(hits)
-    )
+    listed = "\n".join(f"  {os.path.relpath(path, repo_root)}" for path in sorted(hits))
     return f"{basename} matches more than one file; pass a path:\n{listed}"
 
 
-def _expand_bare_test_filters(
-    filters: Sequence[str],
-    candidates: Sequence[str],
-    repo_root: str,
-) -> tuple[list[str], str | None]:
+def _expand_bare_test_filters(filters: Sequence[str], candidates: Sequence[str], repo_root: str) -> tuple[list[str], str | None]:
     """Resolve bare test_foo, test_foo.py, and test_foo.func1,func2 under tests/.
 
     Path selectors are left unchanged. A bare stem with no matching file is
@@ -241,11 +229,7 @@ def _module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
     """True if this UNO file should load given CLI filters (path or test selector)."""
     if not filters:
         return True
-    if any(
-        (parsed := _parse_dotted_selector(token)) is not None
-        and _paths_refer_to_same_uno_file(full_path, parsed[0])
-        for token in filters
-    ):
+    if any((parsed := _parse_dotted_selector(token)) is not None and _paths_refer_to_same_uno_file(full_path, parsed[0]) for token in filters):
         return True
     func_filters = _test_function_filters(filters)
     path_filters = [f for f in filters if f not in func_filters]
@@ -263,13 +247,9 @@ def _module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
             return True
     return False
 
+
 # Only these modules run under ``--user-profile`` (and they are skipped otherwise).
-_USER_PROFILE_ONLY_UNO = frozenset(
-    {
-        "test_mock_llm_sidebar_uno.py",
-        "test_mock_llm_peer_sidebar_uno.py",
-    }
-)
+_USER_PROFILE_ONLY_UNO = frozenset({"test_mock_llm_sidebar_uno.py", "test_mock_llm_peer_sidebar_uno.py"})
 
 # Product-video scenes (make demo-video). Never load under make test / test-uno /
 # test-mock-sidebar: setup raises SkipTest without WRITERAGENT_DEMO=1, and the

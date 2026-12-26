@@ -34,16 +34,7 @@ def test_writer_actions_on_basic_document_uno(ctx: Any) -> None:
             if idx > 0:
                 basic_document(doc)
             step_skipped: list[str] = []
-            act_failures = check_edits(
-                ctx,
-                doc,
-                WRITER_APP,
-                [action],
-                seed=_SEED,
-                initial_snapshot=base_open,
-                initial_saved=base_saved,
-                skipped=step_skipped,
-            )
+            act_failures = check_edits(ctx, doc, WRITER_APP, [action], seed=_SEED, initial_snapshot=base_open, initial_saved=base_saved, skipped=step_skipped)
             if step_skipped:
                 skipped_actions.extend(step_skipped)
             else:

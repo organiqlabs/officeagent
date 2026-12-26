@@ -68,10 +68,7 @@ def _deps_acceptable(orig_deps: list[str], back_deps: list[str]) -> tuple[bool, 
 
 def roundtrip_one(src: Path, out_dir: Path) -> tuple[bool, list[str]]:
     from plugin.calc.excel_py_convert.convert import convert_to_dag
-    from plugin.calc.excel_py_convert.xlsx_write import (
-        write_dag_formulas_xlsx,
-        write_excel_python_xlsx,
-    )
+    from plugin.calc.excel_py_convert.xlsx_write import write_dag_formulas_xlsx, write_excel_python_xlsx
     from plugin.calc.excel_py_convert.auto_open import has_excel_python_xlsx
     from plugin.calc.excel_py_convert.parse_excel_ooxml import load_excel_model
     from plugin.calc.excel_py_convert.to_dag import convert_model_to_dag
@@ -86,10 +83,7 @@ def roundtrip_one(src: Path, out_dir: Path) -> tuple[bool, list[str]]:
 
     orig = load_excel_model(src)
     dag_report = convert_to_dag(src)
-    report_path.write_text(
-        __import__("json").dumps(dag_report.to_dict(), indent=2) + "\n",
-        encoding="utf-8",
-    )
+    report_path.write_text(__import__("json").dumps(dag_report.to_dict(), indent=2) + "\n", encoding="utf-8")
     if not dag_report.ok:
         return False, [f"DAG convert failed: {dag_report.issues}"]
 
@@ -145,33 +139,15 @@ def roundtrip_one(src: Path, out_dir: Path) -> tuple[bool, list[str]]:
             if dep_warn <= 2:
                 lines.append(f"DEPS {key[0]}!{key[1]}: {dep_msg}")
 
-    lines.insert(
-        0,
-        f"cells={len(orig.cells)} code_fail={code_fail} rt_fail={rt_fail} "
-        f"dep_fail={dep_fail} dep_warn={dep_warn} reimport_ok={again.ok}",
-    )
+    lines.insert(0, f"cells={len(orig.cells)} code_fail={code_fail} rt_fail={rt_fail} dep_fail={dep_fail} dep_warn={dep_warn} reimport_ok={again.ok}")
     return ok, lines
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--samples",
-        type=Path,
-        default=_ROOT / "PythonExcelSamples",
-        help="Directory of Excel Python-in-Excel .xlsx demos",
-    )
-    parser.add_argument(
-        "--out",
-        type=Path,
-        default=_ROOT / "build" / "excel_py_roundtrip",
-        help="Output directory for dag/excel artifacts",
-    )
-    parser.add_argument(
-        "--soffice",
-        action="store_true",
-        help="Optional: also smoke-open with soffice --headless (skip if missing)",
-    )
+    parser.add_argument("--samples", type=Path, default=_ROOT / "PythonExcelSamples", help="Directory of Excel Python-in-Excel .xlsx demos")
+    parser.add_argument("--out", type=Path, default=_ROOT / "build" / "excel_py_roundtrip", help="Output directory for dag/excel artifacts")
+    parser.add_argument("--soffice", action="store_true", help="Optional: also smoke-open with soffice --headless (skip if missing)")
     args = parser.parse_args(argv)
 
     samples = sorted(args.samples.glob("*.xlsx"))
@@ -206,15 +182,7 @@ def main(argv: list[str] | None = None) -> int:
             smoke.mkdir(exist_ok=True)
             for src in samples[:2]:  # light smoke on first two
                 print(f"\n=== soffice smoke {src.name} ===")
-                cmd = [
-                    soffice,
-                    "--headless",
-                    "--convert-to",
-                    "xlsx",
-                    "--outdir",
-                    str(smoke),
-                    str(src),
-                ]
+                cmd = [soffice, "--headless", "--convert-to", "xlsx", "--outdir", str(smoke), str(src)]
                 proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
                 print(f"  returncode={proc.returncode}")
                 if proc.returncode != 0:

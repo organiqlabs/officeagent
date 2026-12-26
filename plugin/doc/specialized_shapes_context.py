@@ -13,12 +13,7 @@ from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING
 
-from plugin.framework.doc_type import (
-    CALC_DOCUMENT_SERVICE,
-    DRAW_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    TEXT_DOCUMENT_SERVICE,
-)
+from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import uno_read
 from plugin.framework.thread_guard import assert_main_thread
 
@@ -73,6 +68,7 @@ def _format_draw_canvas(doc: Any, *, product_label: str) -> str:
 
 def _format_calc_canvas(doc: Any) -> str:
     """Active sheet draw page size (floating objects / charts on sheet)."""
+
     def _body() -> str:
         # Lazy: cross-app — the Draw/Calc bridge is only loaded when that app's document is the target.
         from plugin.calc.bridge import CalcBridge
@@ -94,12 +90,7 @@ def _format_calc_canvas(doc: Any) -> str:
     return uno_read(_body, "")
 
 
-_SHAPES_CANVAS_DISPATCH = (
-    (TEXT_DOCUMENT_SERVICE, _format_writer_canvas),
-    (CALC_DOCUMENT_SERVICE, _format_calc_canvas),
-    (IMPRESS_DOCUMENT_SERVICE, lambda doc: _format_draw_canvas(doc, product_label="Impress")),
-    (DRAW_DOCUMENT_SERVICE, lambda doc: _format_draw_canvas(doc, product_label="Draw")),
-)
+_SHAPES_CANVAS_DISPATCH = ((TEXT_DOCUMENT_SERVICE, _format_writer_canvas), (CALC_DOCUMENT_SERVICE, _format_calc_canvas), (IMPRESS_DOCUMENT_SERVICE, lambda doc: _format_draw_canvas(doc, product_label="Impress")), (DRAW_DOCUMENT_SERVICE, lambda doc: _format_draw_canvas(doc, product_label="Draw")))
 
 
 def format_shapes_canvas_context(doc: Any) -> str:
@@ -213,12 +204,7 @@ def summarize_shape_calls(calls: Sequence[InnerToolCall]) -> dict[str, Any]:
             shapes_changed += len(res.get("indices") or ()) or 1
             _record_name(changed_names, res.get("name"))
 
-    out: dict[str, Any] = {
-        "shapes_created": shapes_created,
-        "connectors_created": connectors_created,
-        "shapes_changed": shapes_changed,
-        "shapes_deleted": shapes_deleted,
-    }
+    out: dict[str, Any] = {"shapes_created": shapes_created, "connectors_created": connectors_created, "shapes_changed": shapes_changed, "shapes_deleted": shapes_deleted}
     if pages_set:
         out["pages"] = sorted(pages_set)
     if created_names:

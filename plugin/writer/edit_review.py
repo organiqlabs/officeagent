@@ -54,32 +54,13 @@ import time
 import uuid
 from typing import Any, Callable
 
-from plugin.doc.compound_undo import (
-    AGENT_EDIT_UNDO_TITLE,
-    UndoLock,
-    UndoStepOrRollback,
-)
-from plugin.doc.text_helpers import (
-    FAILED,
-    iter_elements,
-    iter_portions,
-    redline_endpoints,
-    starts_at_or_after,
-)
-from plugin.framework.errors import (
-    document_is_disposed,
-    reraise_if_disposed,
-    uno_read,
-)
+from plugin.doc.compound_undo import AGENT_EDIT_UNDO_TITLE, UndoLock, UndoStepOrRollback
+from plugin.doc.text_helpers import FAILED, iter_elements, iter_portions, redline_endpoints, starts_at_or_after
+from plugin.framework.errors import document_is_disposed, reraise_if_disposed, uno_read
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 from plugin.writer import review_authors
 from plugin.writer import review_scan as _review_scan
-from plugin.writer.record_changes import (
-    INSERT_DELETE_REDLINES,
-    is_recording_changes,
-    overlaps_foreign_insertion,
-    record_changes,
-)
+from plugin.writer.record_changes import INSERT_DELETE_REDLINES, is_recording_changes, overlaps_foreign_insertion, record_changes
 from plugin.writer.review_view_attachment import refresh_review_toolbar
 
 log = logging.getLogger(__name__)
@@ -134,8 +115,7 @@ def _tag_new_redlines(redlines: list[Any], token: str) -> tuple[bool, int]:
             rl.setPropertyValue("RedlineComment", token)
             applied.append(rl)
         except Exception:
-            log.warning("EditReviewSession: tagging a redline failed; reverting the partial tag set",
-                        exc_info=True)
+            log.warning("EditReviewSession: tagging a redline failed; reverting the partial tag set", exc_info=True)
             orphans = 0
             for done in applied + [rl]:  # include the just-failed redline -- its set may have mutated
                 try:
@@ -151,13 +131,7 @@ def _tag_new_redlines(redlines: list[Any], token: str) -> tuple[bool, int]:
     return True, 0
 
 
-def _tag_new_change(
-    doc: Any,
-    before: set[Any],
-    before_ok: bool,
-    mint_token: Callable[[], str],
-    who: str,
-) -> tuple[str, list[Any]] | None:
+def _tag_new_change(doc: Any, before: set[Any], before_ok: bool, mint_token: Callable[[], str], who: str) -> tuple[str, list[Any]] | None:
     """Find newly produced redlines and stamp them with a minted agent token.
 
     Fails closed (returns None) on four rungs:
@@ -173,19 +147,11 @@ def _tag_new_change(
     no change index is burned on untagged edits or early aborts.
     """
     if not before_ok:
-        log.warning(
-            "%s: pre-edit redline snapshot unreliable; leaving this edit untagged "
-            "(not a reviewable agent change) to avoid mis-tagging user redlines",
-            who,
-        )
+        log.warning("%s: pre-edit redline snapshot unreliable; leaving this edit untagged (not a reviewable agent change) to avoid mis-tagging user redlines", who)
         return None
     new_redlines, after_ok = _review_scan.new_redlines_since(doc, before)
     if not after_ok:
-        log.warning(
-            "%s: post-edit redline scan incomplete; leaving this edit untagged "
-            "to avoid registering a half-tagged change",
-            who,
-        )
+        log.warning("%s: post-edit redline scan incomplete; leaving this edit untagged to avoid registering a half-tagged change", who)
         return None
     if not new_redlines:
         return None
@@ -193,28 +159,14 @@ def _tag_new_change(
     success, orphans = _tag_new_redlines(new_redlines, token)
     if not success:
         if orphans:
-            log.warning(
-                "%s: tagging failed and %d orphan tag(s) could not be reverted; "
-                "leaving this edit unregistered",
-                who,
-                orphans,
-            )
+            log.warning("%s: tagging failed and %d orphan tag(s) could not be reverted; leaving this edit unregistered", who, orphans)
         else:
-            log.warning(
-                "%s: tagging failed and was reverted; leaving this edit untagged "
-                "(not a reviewable agent change)",
-                who,
-            )
+            log.warning("%s: tagging failed and was reverted; leaving this edit untagged (not a reviewable agent change)", who)
         return None
     return token, new_redlines
 
 
-def tag_agent_redlines(
-    doc: Any,
-    before_ids: set[Any],
-    before_reliable: bool = False,
-    token: str | None = None,
-) -> str | None:
+def tag_agent_redlines(doc: Any, before_ids: set[Any], before_reliable: bool = False, token: str | None = None) -> str | None:
     """Stamp a ``wa-review:<session>:<n>`` token on every redline created since
     *before_ids*, marking them as ONE agent change so the inline review UI recognizes them.
 
@@ -227,18 +179,8 @@ def tag_agent_redlines(
     its redlines just stay untagged -> treated as the user's -> never auto-resolved. *before_reliable*
     defaults to False (fail closed): a caller must explicitly assert a verified-complete snapshot
     (the boolean returned by ``snapshot_redline_ids``) to enable tagging."""
-    mint_token = (
-        (lambda: token)
-        if token is not None
-        else (lambda: _review_scan.make_agent_token(uuid.uuid4().hex[:8], 0))
-    )
-    tagged = _tag_new_change(
-        doc,
-        before_ids,
-        before_reliable,
-        mint_token,
-        "tag_agent_redlines",
-    )
+    mint_token = (lambda: token) if token is not None else (lambda: _review_scan.make_agent_token(uuid.uuid4().hex[:8], 0))
+    tagged = _tag_new_change(doc, before_ids, before_reliable, mint_token, "tag_agent_redlines")
     if tagged is None:
         return None
     # Full success. Streamed edit paths tag their redlines here instead of via record_mutation, so
@@ -336,9 +278,7 @@ def _pending_without_token(records: list[ChangeRecord], spans: list[tuple[Any, A
         text = uno_read(record.anchor.getText, None)
         if text is None:
             continue
-        if any(starts_at_or_after(text, record.anchor.getEnd(), start)
-               and starts_at_or_after(text, end, record.anchor.getStart())
-               for start, end in spans):
+        if any(starts_at_or_after(text, record.anchor.getEnd(), start) and starts_at_or_after(text, end, record.anchor.getStart()) for start, end in spans):
             pending.add(record.token)
     return pending
 
@@ -367,15 +307,7 @@ class EditReviewSession:
     _track_inert_snapshot: bool
     _format_ranges: list[Any] | None
 
-    def __init__(
-        self,
-        doc: Any,
-        ctx: Any,
-        enabled: bool,
-        *,
-        track_inert_snapshot: bool = False,
-        format_ranges: list[Any] | None = None,
-    ) -> None:
+    def __init__(self, doc: Any, ctx: Any, enabled: bool, *, track_inert_snapshot: bool = False, format_ranges: list[Any] | None = None) -> None:
         self.doc = doc
         self.ctx = ctx
         self.enabled = enabled
@@ -408,9 +340,7 @@ class EditReviewSession:
             # LibreOffice folds a format into an insertion only when both have the same author
             # (IsOwnRedline in DocumentRedlineManager::PreAppendFormatRedline), so the user's own
             # insertion stays rejectable as one change.
-            if self._format_ranges is None or not overlaps_foreign_insertion(
-                self.doc, self._format_ranges, review_authors.INSERT_AUTHOR
-            ):
+            if self._format_ranges is None or not overlaps_foreign_insertion(self.doc, self._format_ranges, review_authors.INSERT_AUTHOR):
                 self._prior_author = review_authors.begin(self.ctx)
             # Make the markup visible so the user actually sees what to review.
             _force_show_changes(self.doc, "EditReviewSession")
@@ -441,8 +371,7 @@ class EditReviewSession:
         means the snapshot is incomplete and must NOT back a new-vs-pre-existing tagging decision."""
         return _review_scan.snapshot_redline_ids(self.doc)
 
-    def record_mutation(self, apply_fn: Callable[[], Any],
-                        original_preview: str = "", proposed_preview: str = "") -> Any:
+    def record_mutation(self, apply_fn: Callable[[], Any], original_preview: str = "", proposed_preview: str = "") -> Any:
         """Run one logical edit and register it as a reviewable change.
 
         Call once per logical change (per replaced match, per inserted block) so each gets
@@ -464,11 +393,7 @@ class EditReviewSession:
             if not self._active:
                 # The user's own Track Changes recording still makes redlines; note them so
                 # left_tracked_changes can report the edit whatever the review mode.
-                if (
-                    self._track_inert_snapshot
-                    and self._first_snapshot is None
-                    and is_recording_changes(self.doc)
-                ):
+                if self._track_inert_snapshot and self._first_snapshot is None and is_recording_changes(self.doc):
                     self._first_snapshot = self._redline_idents()
                 return apply_fn()
             return self._record_tagged(apply_fn, original_preview, proposed_preview)
@@ -493,6 +418,7 @@ class EditReviewSession:
         # the next registered token and wait_for_review stays blocked after the
         # user resolves the new change.
         n = self._next_change
+
         def mint() -> str:
             self._next_change = n + 1
             return _review_scan.make_agent_token(self.session_id, n)
@@ -566,20 +492,13 @@ class EditReviewSession:
         # change is resolved. Keep this untag attempt: when it succeeds the redline comment
         # is cleared.
         if anchor is None:
-            log.warning(
-                "EditReviewSession: no review anchor for change %d; leaving this edit untagged "
-                "(not a reviewable agent change)",
-                n,
-            )
+            log.warning("EditReviewSession: no review anchor for change %d; leaving this edit untagged (not a reviewable agent change)", n)
             # Keep bookkeeping writes off the undo stack so Ctrl+Z reverts the visible edit, not our bookkeeping.
             with UndoLock(self.doc):
                 _tag_new_redlines(new_redlines, "")
             return result
 
-        self.changes.append(ChangeRecord(
-            token, anchor, accepted_text, rejected_text,
-            original_preview or "\n".join(rejected_all),
-            proposed_preview or "\n".join(accepted_all)))
+        self.changes.append(ChangeRecord(token, anchor, accepted_text, rejected_text, original_preview or "\n".join(rejected_all), proposed_preview or "\n".join(accepted_all)))
         # A new pending change exists -> reveal the review fast-travel toolbar. Runs on the main
         # thread (the edit does), so the LayoutManager call is safe; best-effort/silent.
         # See docs/writer/reviewable-agent-edits.md ("Inline review UI").
@@ -690,12 +609,14 @@ class EditReviewSession:
                 return False
             if comment.startswith(prefix):
                 seen.add(comment)
-            elif (not _review_scan.is_agent_token(comment)
-                  and rl.getPropertyValue("RedlineAuthor") in review_authors.AGENT_AUTHORS
-                  # Only Insert/Delete redlines stand in for a change whose token is gone; an untagged
-                  # agent Format or ParagraphFormat redline (one stacked on another author's change, or
-                  # one Redo brought back) does not.
-                  and rl.getPropertyValue("RedlineType") in INSERT_DELETE_REDLINES):
+            elif (
+                not _review_scan.is_agent_token(comment)
+                and rl.getPropertyValue("RedlineAuthor") in review_authors.AGENT_AUTHORS
+                # Only Insert/Delete redlines stand in for a change whose token is gone; an untagged
+                # agent Format or ParagraphFormat redline (one stacked on another author's change, or
+                # one Redo brought back) does not.
+                and rl.getPropertyValue("RedlineType") in INSERT_DELETE_REDLINES
+            ):
                 untagged_spans.append(redline_endpoints(rl))
             return True
 
@@ -789,10 +710,7 @@ class EditReviewSession:
             ],
         }
 
-    def wait_for_review(self, timeout: float, poll: float = 0.3,
-                        uno_runner: Callable[[Callable[[], Any]], Any] | None = None, *,
-                        cancel: SendCancellation | None = None,
-                        still_reviewing: Callable[[], bool] | None = None) -> dict[str, Any]:
+    def wait_for_review(self, timeout: float, poll: float = 0.3, uno_runner: Callable[[Callable[[], Any]], Any] | None = None, *, cancel: SendCancellation | None = None, still_reviewing: Callable[[], bool] | None = None) -> dict[str, Any]:
         """Block (on the caller's thread) until every change is resolved, then report outcomes.
 
         Returns ``{"complete", "timed_out", "changes": [{"id", "outcome", ...}]}``. On timeout

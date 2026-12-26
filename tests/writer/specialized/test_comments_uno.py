@@ -16,15 +16,7 @@ from plugin.framework.config import get_config, save
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from tests.writer.doc_builders import find_first, recording_as, reloaded_as, reloaded_as_docx, reset_body, set_body_text
-from plugin.writer.specialized.comments import (
-    AddComment,
-    CommentCheckStop,
-    CommentDelete,
-    CommentEdit,
-    CommentList,
-    CommentResolve,
-    CommentWorkflowSet,
-)
+from plugin.writer.specialized.comments import AddComment, CommentCheckStop, CommentDelete, CommentEdit, CommentList, CommentResolve, CommentWorkflowSet
 
 
 _W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -39,8 +31,7 @@ _CT_BASE = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 def _write_word_thread_docx(path):
     """Write a Word-shaped .docx: parent Alice with replies Bob1 and Bob2 (w15:paraIdParent)."""
     content_types = (
-        _XML_HEAD
-        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        _XML_HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" ContentType="%s.document.main+xml"/>'
@@ -48,15 +39,9 @@ def _write_word_thread_docx(path):
         '<Override PartName="/word/commentsExtended.xml" ContentType="%s.commentsExtended+xml"/>'
         "</Types>" % (_CT_BASE, _CT_BASE, _CT_BASE)
     )
-    root_rels = (
-        _XML_HEAD
-        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="%s/officeDocument" Target="word/document.xml"/>'
-        "</Relationships>" % _REL_BASE
-    )
+    root_rels = _XML_HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="%s/officeDocument" Target="word/document.xml"/></Relationships>' % _REL_BASE
     doc_rels = (
-        _XML_HEAD
-        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        _XML_HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="%s/comments" Target="comments.xml"/>'
         '<Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" '
         'Target="commentsExtended.xml"/>'
@@ -64,31 +49,15 @@ def _write_word_thread_docx(path):
     )
     ids = (0, 1, 2)
     starts = "".join('<w:commentRangeStart w:id="%d"/>' % i for i in ids)
-    ends = "".join(
-        '<w:commentRangeEnd w:id="%d"/><w:r><w:commentReference w:id="%d"/></w:r>' % (i, i) for i in ids
-    )
-    document = (
-        _XML_HEAD
-        + '<w:document %s><w:body><w:p>%s<w:r><w:t>Clause one text.</w:t></w:r>%s</w:p></w:body></w:document>'
-        % (_W, starts, ends)
-    )
+    ends = "".join('<w:commentRangeEnd w:id="%d"/><w:r><w:commentReference w:id="%d"/></w:r>' % (i, i) for i in ids)
+    document = _XML_HEAD + "<w:document %s><w:body><w:p>%s<w:r><w:t>Clause one text.</w:t></w:r>%s</w:p></w:body></w:document>" % (_W, starts, ends)
     authors = ("Alice", "Bob1", "Bob2")
     comments = _XML_HEAD + "<w:comments %s %s %s>" % (_W, _W14, _MC)
     for i in ids:
-        comments += (
-            '<w:comment w:id="%d" w:author="%s" w:date="2026-01-0%dT10:00:00Z" w:initials="X">'
-            '<w:p w14:paraId="0000000%d" w14:textId="7777777%d"><w:r><w:annotationRef/></w:r>'
-            "<w:r><w:t>Text %s</w:t></w:r></w:p></w:comment>"
-            % (i, authors[i], i + 1, i + 1, i, authors[i])
-        )
+        comments += '<w:comment w:id="%d" w:author="%s" w:date="2026-01-0%dT10:00:00Z" w:initials="X"><w:p w14:paraId="0000000%d" w14:textId="7777777%d"><w:r><w:annotationRef/></w:r><w:r><w:t>Text %s</w:t></w:r></w:p></w:comment>' % (i, authors[i], i + 1, i + 1, i, authors[i])
     comments += "</w:comments>"
     extended = (
-        _XML_HEAD
-        + "<w15:commentsEx %s %s %s>" % (_W15, _W14, _MC)
-        + '<w15:commentEx w15:paraId="00000001" w15:done="0"/>'
-        '<w15:commentEx w15:paraId="00000002" w15:paraIdParent="00000001" w15:done="0"/>'
-        '<w15:commentEx w15:paraId="00000003" w15:paraIdParent="00000001" w15:done="0"/>'
-        "</w15:commentsEx>"
+        _XML_HEAD + "<w15:commentsEx %s %s %s>" % (_W15, _W14, _MC) + '<w15:commentEx w15:paraId="00000001" w15:done="0"/><w15:commentEx w15:paraId="00000002" w15:paraIdParent="00000001" w15:done="0"/><w15:commentEx w15:paraId="00000003" w15:paraIdParent="00000001" w15:done="0"/></w15:commentsEx>'
     )
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("[Content_Types].xml", content_types)
@@ -101,9 +70,7 @@ def _write_word_thread_docx(path):
 
 def _load_hidden(ctx, path):
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-    return desktop.loadComponentFromURL(
-        uno.systemPathToFileUrl(path), "_blank", 0, (create_property_value("Hidden", True),)
-    )
+    return desktop.loadComponentFromURL(uno.systemPathToFileUrl(path), "_blank", 0, (create_property_value("Hidden", True),))
 
 
 def _comments_by_author(tool_ctx):
@@ -224,9 +191,7 @@ def test_comment_resolve_reply_appears_with_name_uno(ctx, doc):
     parent_name = add_res["name"]
     assert parent_name, "Parent comment should have a name"
 
-    resolve_res = CommentResolve().execute(
-        tool_ctx, name=parent_name, resolution="Issue resolved cleanly", author="Resolver"
-    )
+    resolve_res = CommentResolve().execute(tool_ctx, name=parent_name, resolution="Issue resolved cleanly", author="Resolver")
     assert resolve_res.get("status") == "ok", resolve_res
 
     listed = CommentList().execute(tool_ctx, start_index=0, max_comments=100)
@@ -411,59 +376,35 @@ def test_comment_multiline_survives_docx_roundtrip_uno(ctx, doc):
     set_body_text(doc, "Alpha clause and Beta clause.")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    added = AddComment().execute(
-        tool_ctx, content="Line one\nLine two", search="Alpha clause", author="Alice", occurrence=0
-    )
+    added = AddComment().execute(tool_ctx, content="Line one\nLine two", search="Alpha clause", author="Alice", occurrence=0)
     assert added.get("status") == "ok", added
 
-    reply = AddComment().execute(
-        tool_ctx, content="Reply one\nReply two", parent_name=added["name"], author="Bob"
-    )
+    reply = AddComment().execute(tool_ctx, content="Reply one\nReply two", parent_name=added["name"], author="Bob")
     assert reply.get("status") == "ok", reply
 
-    second = AddComment().execute(
-        tool_ctx, content="Single line", search="Beta clause", author="Carol", occurrence=0
-    )
+    second = AddComment().execute(tool_ctx, content="Single line", search="Beta clause", author="Carol", occurrence=0)
     assert second.get("status") == "ok", second
 
     with reloaded_as_docx(ctx, doc) as loaded:
         loaded_ctx = TestingFactory.create_context(doc=loaded, ctx=ctx, env="native")
         listed = CommentList().execute(loaded_ctx, start_index=0, max_comments=10)
         assert listed.get("status") == "ok", listed
-        loaded_by_author = {
-            c["author"]: c["name"] for c in listed["comments"]
-        }
-        assert {
-            f.getPropertyValue("Author"): f.getPropertyValue("Content")
-            for f in iter_annotations(loaded)
-        } == {"Alice": "Line one\nLine two", "Bob": "Reply one\nReply two", "Carol": "Single line"}
+        loaded_by_author = {c["author"]: c["name"] for c in listed["comments"]}
+        assert {f.getPropertyValue("Author"): f.getPropertyValue("Content") for f in iter_annotations(loaded)} == {"Alice": "Line one\nLine two", "Bob": "Reply one\nReply two", "Carol": "Single line"}
         parent_name = loaded_by_author["Alice"]
         reply_name = loaded_by_author["Bob"]
         second_name = loaded_by_author["Carol"]
 
-        edited_parent = CommentEdit().execute(
-            loaded_ctx, name=parent_name, content="Parent one\nParent two"
-        )
+        edited_parent = CommentEdit().execute(loaded_ctx, name=parent_name, content="Parent one\nParent two")
         assert edited_parent.get("status") == "ok", edited_parent
-        edited_reply = CommentEdit().execute(
-            loaded_ctx, name=reply_name, content="Reply edited one\nReply edited two"
-        )
+        edited_reply = CommentEdit().execute(loaded_ctx, name=reply_name, content="Reply edited one\nReply edited two")
         assert edited_reply.get("status") == "ok", edited_reply
-        edited = CommentEdit().execute(
-            loaded_ctx, name=second_name, content="Edited one\nEdited two"
-        )
+        edited = CommentEdit().execute(loaded_ctx, name=second_name, content="Edited one\nEdited two")
         assert edited.get("status") == "ok", edited
 
         with reloaded_as_docx(ctx, loaded) as reloaded:
-            by_author = {
-                field.getPropertyValue("Author"): field
-                for field in iter_annotations(reloaded)
-            }
-            assert {k: v.getPropertyValue("Content") for k, v in by_author.items()} == {
-                "Alice": "Parent one\nParent two",
-                "Bob": "Reply edited one\nReply edited two",
-                "Carol": "Edited one\nEdited two",
-            }
+            by_author = {field.getPropertyValue("Author"): field for field in iter_annotations(reloaded)}
+            assert {k: v.getPropertyValue("Content") for k, v in by_author.items()} == {"Alice": "Parent one\nParent two", "Bob": "Reply edited one\nReply edited two", "Carol": "Edited one\nEdited two"}
             # .docx export links replies only by ID (DocxAttributeOutput::WritePostitFields);
             # a reply to a comment with no ID-linked sibling reloads unthreaded.
 
@@ -474,9 +415,7 @@ def test_comment_edit_while_recording_keeps_single_comment_and_untracked_uno(ctx
     """Editing a comment while RecordChanges is on updates it in place without a duplicate."""
     set_body_text(doc, "Clause under review.")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    added = AddComment().execute(
-        tool_ctx, content="Initial note", search="Clause", author="Alice", occurrence=0
-    )
+    added = AddComment().execute(tool_ctx, content="Initial note", search="Clause", author="Alice", occurrence=0)
     assert added.get("status") == "ok", added
 
     doc.setPropertyValue("RecordChanges", True)
@@ -508,9 +447,7 @@ def test_comment_workflow_update_is_single_undo_step_uno(ctx, doc):
 
     doc.getUndoManager().undo()
 
-    workflow_fields = [
-        f for f in iter_annotations(doc) if f.getPropertyValue("Author") == "MCP-WORKFLOW"
-    ]
+    workflow_fields = [f for f in iter_annotations(doc) if f.getPropertyValue("Author") == "MCP-WORKFLOW"]
     assert len(workflow_fields) == 1, workflow_fields
     assert workflow_fields[0].getPropertyValue("Content") == "status: pause\nstep: 1"
     assert CommentCheckStop().execute(tool_ctx)["should_stop"] is True

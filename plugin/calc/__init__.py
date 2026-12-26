@@ -29,9 +29,6 @@ class CalcModule(ModuleBase):
     """Registers Calc tools for cells, sheets, formulas, charts."""
 
     def initialize(self, services: Any) -> None:
-        services.tools.auto_discover_package(
-            __name__,
-            skip=frozenset({"python", "spreadsheet_import", "excel_py_convert", "prompt_addin"}),
-        )
+        services.tools.auto_discover_package(__name__, skip=frozenset({"python", "spreadsheet_import", "excel_py_convert", "prompt_addin"}))
         venv_mod = importlib.import_module(f"{__name__}.python.venv")
         services.tools.auto_discover(venv_mod)

@@ -5,30 +5,14 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from plugin.contrib.smolagents.agents import ToolCallingAgent
-from plugin.contrib.smolagents.models import (
-    ChatMessage,
-    ChatMessageToolCall,
-    ChatMessageToolCallFunction,
-    MessageRole,
-)
+from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
 from plugin.contrib.smolagents.monitoring import LogLevel
 from plugin.contrib.smolagents.tools import Tool
 from tests.harness.smol_messages import flatten_messages
 
 
 def _assistant_msg(*calls: tuple[str, dict, str]) -> ChatMessage:
-    return ChatMessage(
-        role=MessageRole.ASSISTANT,
-        content="",
-        tool_calls=[
-            ChatMessageToolCall(
-                function=ChatMessageToolCallFunction(name=name, arguments=args),
-                id=call_id,
-                type="function",
-            )
-            for name, args, call_id in calls
-        ],
-    )
+    return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name=name, arguments=args), id=call_id, type="function") for name, args, call_id in calls])
 
 
 class _EditTool(Tool):
@@ -60,14 +44,7 @@ class _FinalTool(Tool):
 
 
 def _make_agent(model: MagicMock, *tools: Tool):
-    return ToolCallingAgent(
-        tools=list(tools),
-        model=model,
-        max_steps=4,
-        instructions="i",
-        final_answer_tool_name="final_answer",
-        verbosity_level=LogLevel.OFF,
-    )
+    return ToolCallingAgent(tools=list(tools), model=model, max_steps=4, instructions="i", final_answer_tool_name="final_answer", verbosity_level=LogLevel.OFF)
 
 
 def test_double_final_keeps_earlier_result_and_skips_trailing_call():
@@ -78,12 +55,7 @@ def test_double_final_keeps_earlier_result_and_skips_trailing_call():
         del kwargs
         seen.append(flatten_messages(messages))
         if len(seen) == 1:
-            return _assistant_msg(
-                ("edit_doc", {"n": 1}, "c1"),
-                ("final_answer", {"answer": "a"}, "c2"),
-                ("final_answer", {"answer": "b"}, "c3"),
-                ("edit_doc", {"n": 2}, "c4"),
-            )
+            return _assistant_msg(("edit_doc", {"n": 1}, "c1"), ("final_answer", {"answer": "a"}, "c2"), ("final_answer", {"answer": "b"}, "c3"), ("edit_doc", {"n": 2}, "c4"))
         return _assistant_msg(("final_answer", {"answer": "clean"}, "c5"))
 
     model = MagicMock()
@@ -108,11 +80,7 @@ def test_raising_tool_records_ran_failed_and_did_not_run():
         del kwargs
         seen.append(flatten_messages(messages))
         if len(seen) == 1:
-            return _assistant_msg(
-                ("edit_doc", {"n": 1}, "c1"),
-                ("edit_doc", {"n": 2}, "c2"),
-                ("edit_doc", {"n": 3}, "c3"),
-            )
+            return _assistant_msg(("edit_doc", {"n": 1}, "c1"), ("edit_doc", {"n": 2}, "c2"), ("edit_doc", {"n": 3}, "c3"))
         return _assistant_msg(("final_answer", {"answer": "done"}, "c4"))
 
     model = MagicMock()
@@ -135,10 +103,7 @@ def test_bad_argument_type_keeps_earlier_result():
         del kwargs
         seen.append(flatten_messages(messages))
         if len(seen) == 1:
-            return _assistant_msg(
-                ("edit_doc", {"n": 7}, "c1"),
-                ("edit_doc", {"n": "not-an-int"}, "c2"),
-            )
+            return _assistant_msg(("edit_doc", {"n": 7}, "c1"), ("edit_doc", {"n": "not-an-int"}, "c2"))
         return _assistant_msg(("final_answer", {"answer": "done"}, "c3"))
 
     model = MagicMock()
@@ -160,10 +125,7 @@ def test_finish_then_raising_edit_keeps_not_accepted_and_continues():
         del kwargs
         seen.append(flatten_messages(messages))
         if len(seen) == 1:
-            return _assistant_msg(
-                ("final_answer", {"answer": "early"}, "c1"),
-                ("edit_doc", {"n": 1}, "c2"),
-            )
+            return _assistant_msg(("final_answer", {"answer": "early"}, "c1"), ("edit_doc", {"n": 1}, "c2"))
         return _assistant_msg(("final_answer", {"answer": "recovered"}, "c3"))
 
     model = MagicMock()
@@ -179,10 +141,7 @@ def test_finish_then_raising_edit_keeps_not_accepted_and_continues():
 def test_single_failing_call_leaves_observations_and_tool_calls_none():
     edit = _EditTool(fail_on=1)
     model = MagicMock()
-    model.generate.side_effect = [
-        _assistant_msg(("edit_doc", {"n": 1}, "c1")),
-        _assistant_msg(("final_answer", {"answer": "done"}, "c2")),
-    ]
+    model.generate.side_effect = [_assistant_msg(("edit_doc", {"n": 1}, "c1")), _assistant_msg(("final_answer", {"answer": "done"}, "c2"))]
     agent = _make_agent(model, edit, _FinalTool())
 
     assert agent.run("t") == "done"
@@ -194,10 +153,7 @@ def test_single_failing_call_leaves_observations_and_tool_calls_none():
 def test_successful_multicall_turn_keeps_plain_observations():
     edit = _EditTool()
     model = MagicMock()
-    model.generate.side_effect = [
-        _assistant_msg(("edit_doc", {"n": 1}, "c1"), ("edit_doc", {"n": 2}, "c2")),
-        _assistant_msg(("final_answer", {"answer": "done"}, "c3")),
-    ]
+    model.generate.side_effect = [_assistant_msg(("edit_doc", {"n": 1}, "c1"), ("edit_doc", {"n": 2}, "c2")), _assistant_msg(("final_answer", {"answer": "done"}, "c3"))]
 
     agent = _make_agent(model, edit, _FinalTool())
     assert agent.run("t") == "done"
@@ -223,10 +179,7 @@ def test_secondary_finish_tool_is_not_accepted_when_turn_fails():
         del kwargs
         seen.append(flatten_messages(messages))
         if len(seen) == 1:
-            return _assistant_msg(
-                ("secondary_finish", {}, "c1"),
-                ("no_such_tool", {}, "c2"),
-            )
+            return _assistant_msg(("secondary_finish", {}, "c1"), ("no_such_tool", {}, "c2"))
         return _assistant_msg(("final_answer", {"answer": "done"}, "c3"))
 
     model = MagicMock()

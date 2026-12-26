@@ -124,15 +124,7 @@ class _FakeListener:
         self._stop_button_action = ButtonAction.IGNORE
         self._voice = SimpleNamespace(apply_record_gesture=lambda step: None, stop_during_take=lambda: False)
         self._events = SimpleNamespace(finish_inline_web_approval=self.finish_inline_web_approval)
-        self.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(
-                mode=SendMode.BUSY if busy else SendMode.IDLE,
-                has_text=False,
-                has_audio=False,
-                audio_supported=True,
-            ),
-            tool_loop=None,
-        )
+        self.sidebar_state = SidebarCompositeState(send=SendButtonState(mode=SendMode.BUSY if busy else SendMode.IDLE, has_text=False, has_audio=False, audio_supported=True), tool_loop=None)
 
         self.audio_recorder = _FakeAudioRecorder()
         self.audio_recorder._notify_auto_stop = lambda path: setattr(self, "_auto_stop_path", path)
@@ -140,10 +132,7 @@ class _FakeListener:
     def dispatch(self, event) -> None:
         self.events.append(event)
         if event.kind == SendEventKind.TEXT_UPDATED:
-            self.sidebar_state = dataclasses.replace(
-                self.sidebar_state,
-                send=dataclasses.replace(self.sidebar_state.send, has_text=bool(event.has_text)),
-            )
+            self.sidebar_state = dataclasses.replace(self.sidebar_state, send=dataclasses.replace(self.sidebar_state.send, has_text=bool(event.has_text)))
 
     def on_action_performed(self, rEvent) -> None:
         self.events.append(("action", rEvent, self.send_control.getModel().Label))
@@ -217,12 +206,7 @@ def test_set_query_text_dispatches_text_updated(fake_listener: _FakeListener) ->
 
 
 def test_slash_popup_hooks_read_state_and_consume_enter(fake_listener: _FakeListener) -> None:
-    fake_listener.slash_popup = SimpleNamespace(
-        is_open=True,
-        visible_names=["help", "clear"],
-        selected_name="help",
-        handle_key=lambda *a, **k: True,
-    )
+    fake_listener.slash_popup = SimpleNamespace(is_open=True, visible_names=["help", "clear"], selected_name="help", handle_key=lambda *a, **k: True)
     state = slash_popup_state(listener=fake_listener)
     assert state["visible"] is True
     assert state["items"] == ["help", "clear"]
@@ -322,15 +306,7 @@ def test_handle_debug_sidebar_record_and_snapshot(fake_listener: _FakeListener, 
 
 
 def test_handle_debug_sidebar_slash_ops(fake_listener: _FakeListener, monkeypatch) -> None:
-    popup = SimpleNamespace(
-        is_open=True,
-        visible_names=["help", "clear"],
-        selected_name="help",
-        on_query_text=lambda text: setattr(popup, "last_text", text),
-        handle_key=lambda key, mods: setattr(popup, "last_key", (key, mods)),
-        last_text="",
-        last_key=None,
-    )
+    popup = SimpleNamespace(is_open=True, visible_names=["help", "clear"], selected_name="help", on_query_text=lambda text: setattr(popup, "last_text", text), handle_key=lambda key, mods: setattr(popup, "last_key", (key, mods)), last_text="", last_key=None)
     fake_listener.slash_popup = popup
     fake_listener.query_control.setText("/he")
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.adopt_runtime_send_listeners", lambda: 0)
@@ -409,11 +385,7 @@ def test_press_record_and_stop_rec_follow_the_button(fake_listener: _FakeListene
 def test_real_take_drops_stale_stub_flags(fake_listener: _FakeListener) -> None:
     # S6: G flags outlived the control file, so Stop took the stub path
     # for a real child and never reaped it.
-    from plugin.chatbot.sidebar_test_hooks import (
-        clear_stub_recorder_control,
-        try_stub_initialize,
-        try_stub_stop,
-    )
+    from plugin.chatbot.sidebar_test_hooks import clear_stub_recorder_control, try_stub_initialize, try_stub_stop
 
     stub_recorder_child(listener=fake_listener)
     clear_stub_recorder_control()
@@ -590,10 +562,7 @@ def test_adopt_and_iter_skip_torn_down_listeners(monkeypatch) -> None:
     dead = SendButtonListener(True)
     panel_live = SimpleNamespace(send_listener=live)
     panel_dead = SimpleNamespace(send_listener=dead)
-    monkeypatch.setattr(
-        "plugin.chatbot.panel_factory.iter_debug_live_chat_panels",
-        lambda: [panel_live, panel_dead],
-    )
+    monkeypatch.setattr("plugin.chatbot.panel_factory.iter_debug_live_chat_panels", lambda: [panel_live, panel_dead])
     saved = list(hooks._LIVE_SEND_LISTENERS)
     hooks._LIVE_SEND_LISTENERS.clear()
     try:
@@ -622,9 +591,7 @@ def test_send_listener_fallback_skips_torn_down(monkeypatch) -> None:
         hooks._LIVE_SEND_LISTENERS[:] = saved
 
 
-def test_inflate_history_pads_current_doc_not_leftover_calc(
-    fake_listener: _FakeListener, monkeypatch
-) -> None:
+def test_inflate_history_pads_current_doc_not_leftover_calc(fake_listener: _FakeListener, monkeypatch) -> None:
     """INFLATE_HISTORY must grow the current Writer session, not WeakSet[0]."""
     from plugin.chatbot import sidebar_test_hooks as hooks
     from plugin.chatbot.sidebar_test_hooks import debug_sidebar_snapshot_path
@@ -653,11 +620,7 @@ def test_inflate_history_pads_current_doc_not_leftover_calc(
     monkeypatch.setattr(hooks, "_current_frame", lambda: writer_frame)
     monkeypatch.setattr(hooks, "_HOOK_CTX", object())
     monkeypatch.setattr(hooks, "current_component", lambda ctx: SimpleNamespace(_frame=writer_frame))
-    monkeypatch.setattr(
-        hooks,
-        "send_listener_for_doc",
-        lambda doc: writer_sl if getattr(doc, "_frame", None) is writer_frame else calc_sl,
-    )
+    monkeypatch.setattr(hooks, "send_listener_for_doc", lambda doc: writer_sl if getattr(doc, "_frame", None) is writer_frame else calc_sl)
     handle_debug_sidebar_command("chatbot.debug_sidebar.INFLATE_HISTORY")
     path = debug_sidebar_snapshot_path()
     assert os.path.isfile(path)
@@ -667,10 +630,7 @@ def test_inflate_history_pads_current_doc_not_leftover_calc(
 
 
 def test_parse_debug_sidebar_command_strips_uid() -> None:
-    from plugin.chatbot.sidebar_test_hooks import (
-        _debug_sidebar_query,
-        _parse_debug_sidebar_command,
-    )
+    from plugin.chatbot.sidebar_test_hooks import _debug_sidebar_query, _parse_debug_sidebar_command
 
     parse_op = _parse_debug_sidebar_command
     assert parse_op("chatbot.debug_sidebar.INFLATE_HISTORY") == ("INFLATE_HISTORY", "")
@@ -681,9 +641,7 @@ def test_parse_debug_sidebar_command_strips_uid() -> None:
     assert _debug_sidebar_query("SNAPSHOT", "") == "SNAPSHOT"
 
 
-def test_inflate_history_uid_pads_writer_when_soffice_current_is_calc(
-    fake_listener: _FakeListener, monkeypatch
-) -> None:
+def test_inflate_history_uid_pads_writer_when_soffice_current_is_calc(fake_listener: _FakeListener, monkeypatch) -> None:
     """URP ``&uid=`` must win over leftover Calc as soffice current component.
 
     #802 bound INFLATE to getCurrentComponent(); CI K1 still saw hello
@@ -809,23 +767,14 @@ def test_wait_controls_send_finished_wait_for_ignores_prior_turns(monkeypatch) -
     prior = "Assistant: [Response truncated -- the model ran out of tokens...]\n"
 
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.time.sleep", lambda _s: None)
-    ok = wait_controls_send_finished(
-        {"stop": stop},
-        timeout=0.4,
-        transcript_fn=lambda: prior + "You: round one\nAssistant: Mock notes\nTopic: hello.\n",
-        wait_for="ran out of tokens",
-        before=prior,
-    )
+    ok = wait_controls_send_finished({"stop": stop}, timeout=0.4, transcript_fn=lambda: prior + "You: round one\nAssistant: Mock notes\nTopic: hello.\n", wait_for="ran out of tokens", before=prior)
     assert ok is False
 
 
 def test_post_to_soffice_vcl_inits_async_callback(monkeypatch) -> None:
     inited: list[bool] = []
     posted: list = []
-    qe = SimpleNamespace(
-        _get_async_callback=lambda: inited.append(True),
-        post=lambda fn, *a, **k: posted.append(fn),
-    )
+    qe = SimpleNamespace(_get_async_callback=lambda: inited.append(True), post=lambda fn, *a, **k: posted.append(fn))
     sl = SimpleNamespace(queue_executor=qe)
     from plugin.chatbot.sidebar_test_hooks import _post_to_soffice_vcl
 
@@ -847,10 +796,7 @@ def test_handle_debug_sidebar_fsm_op_inits_async_callback_before_post(fake_liste
         order.append("post")
         posted.append(fn)
 
-    fake_listener.queue_executor = SimpleNamespace(
-        _get_async_callback=lambda: order.append("init"),
-        post=_post,
-    )
+    fake_listener.queue_executor = SimpleNamespace(_get_async_callback=lambda: order.append("init"), post=_post)
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.adopt_runtime_send_listeners", lambda: 0)
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.send_listener", lambda frame=None: fake_listener)
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks._write_debug_snapshot", lambda sl: {})
@@ -862,19 +808,11 @@ def test_handle_debug_sidebar_fsm_op_inits_async_callback_before_post(fake_liste
 
 
 def test_adopt_chat_sidebar_shows_deck_on_doc(monkeypatch) -> None:
-    doc = SimpleNamespace(
-        getCurrentController=lambda: SimpleNamespace(getFrame=lambda: "calc-frame")
-    )
+    doc = SimpleNamespace(getCurrentController=lambda: SimpleNamespace(getFrame=lambda: "calc-frame"))
     shown: list = []
-    monkeypatch.setattr(
-        "plugin.chatbot.sidebar_test_hooks.wait_for_chat_dialog_controls",
-        lambda ctx, timeout=20.0, doc=None: shown.append(doc) or {"query": 1, "send": 1},
-    )
+    monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.wait_for_chat_dialog_controls", lambda ctx, timeout=20.0, doc=None: shown.append(doc) or {"query": 1, "send": 1})
     monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.adopt_runtime_send_listeners", lambda: 0)
-    monkeypatch.setattr(
-        "plugin.chatbot.sidebar_test_hooks.send_listener",
-        lambda frame=None: "sl-%s" % frame,
-    )
+    monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.send_listener", lambda frame=None: "sl-%s" % frame)
     controls, sl = adopt_chat_sidebar(object(), doc)
     assert shown == [doc]
     assert controls == {"query": 1, "send": 1}
@@ -890,12 +828,8 @@ def test_load_visible_calc_factory_uses_blank_target(monkeypatch) -> None:
             calls.append((url, target))
             return "calc"
 
-    monkeypatch.setattr(
-        "plugin.framework.uno_context.get_ctx", lambda: object()
-    )
-    monkeypatch.setattr(
-        "plugin.framework.uno_context.get_desktop", lambda _ctx: _Desktop()
-    )
+    monkeypatch.setattr("plugin.framework.uno_context.get_ctx", lambda: object())
+    monkeypatch.setattr("plugin.framework.uno_context.get_desktop", lambda _ctx: _Desktop())
     from plugin.chatbot.sidebar_test_hooks import _load_visible_calc_factory
 
     _load_visible_calc_factory()
@@ -1076,14 +1010,7 @@ def test_wait_idle_urp_reuses_controls_across_polls(monkeypatch) -> None:
     assert polls >= 3
 
 
-def _deck_switch_doc(
-    events: list[str],
-    *,
-    visible: bool,
-    by_name: bool,
-    has_by_name: Callable[[str], bool] | None = None,
-    controls: dict[str, Any] | None = None,
-) -> Any:
+def _deck_switch_doc(events: list[str], *, visible: bool, by_name: bool, has_by_name: Callable[[str], bool] | None = None, controls: dict[str, Any] | None = None) -> Any:
     """Writer doc whose sidebar records deck switches and the panel lookup."""
 
     class _Panels:
@@ -1133,12 +1060,7 @@ def _deck_switch_doc(
     return SimpleNamespace(RuntimeUID="writer-deck", getCurrentController=lambda: controller)
 
 
-def _reshow_deck_doc(
-    events: list[str],
-    *,
-    deck_present: Callable[[], bool],
-    deck_active: Callable[[], bool],
-) -> Any:
+def _reshow_deck_doc(events: list[str], *, deck_present: Callable[[], bool], deck_active: Callable[[], bool]) -> Any:
     """Sidebar whose deck appears and becomes active when the caller says so."""
 
     class _Panels:
@@ -1369,11 +1291,7 @@ def test_wait_reshows_until_deck_is_ready_then_looks_up_once(monkeypatch: Any, r
     def _shown_twice() -> bool:
         return state["shows"] >= 2
 
-    doc = _reshow_deck_doc(
-        events,
-        deck_present=_shown_twice if reason == "missing" else lambda: True,
-        deck_active=(lambda: True) if reason == "missing" else _shown_twice,
-    )
+    doc = _reshow_deck_doc(events, deck_present=_shown_twice if reason == "missing" else lambda: True, deck_active=(lambda: True) if reason == "missing" else _shown_twice)
     _pin_deck_switch_clock(monkeypatch, events, sleeps)
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
 
@@ -1401,20 +1319,14 @@ def test_user_profile_reshow_of_missing_deck_waits_at_least_0_4s(monkeypatch: An
         sleeps.append(seconds)
         clock["t"] += seconds
 
-    doc = _reshow_deck_doc(
-        events,
-        deck_present=lambda: False,
-        deck_active=lambda: False,
-    )
+    doc = _reshow_deck_doc(events, deck_present=lambda: False, deck_active=lambda: False)
     monkeypatch.setattr(sidebar_test_hooks, "_require_debug", lambda: None)
     monkeypatch.setattr(sidebar_test_hooks, "_URP_CONTROLS_CACHE", {})
     monkeypatch.setattr(sidebar_test_hooks.time, "monotonic", _mono)
     monkeypatch.setattr(sidebar_test_hooks.time, "sleep", _sleep)
     monkeypatch.setenv("WRITERAGENT_UNO_USER_PROFILE", "1")
 
-    got = sidebar_test_hooks.wait_for_chat_dialog_controls(
-        _dispatch_ctx(events, lambda: show_at.append(clock["t"])), timeout=2.0, doc=doc
-    )
+    got = sidebar_test_hooks.wait_for_chat_dialog_controls(_dispatch_ctx(events, lambda: show_at.append(clock["t"])), timeout=2.0, doc=doc)
 
     assert got is None
     assert "getByName" not in events
@@ -1535,10 +1447,7 @@ def test_fake_tts_hold_only_intercepts_tts_commands(monkeypatch, _fake_hook_env)
         subprocess.Popen(["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"])
         tts_service.popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
 
-        assert seen_popen == [
-            ["firefox", "https://example.com"],
-            ["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"],
-        ]
+        assert seen_popen == [["firefox", "https://example.com"], ["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"]]
         assert seen_tts[0][1:3] == ["-c", "import time; time.sleep(120)"]
     finally:
         fake_tts._clear_fake_tts_in_process()

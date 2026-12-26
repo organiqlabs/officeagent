@@ -12,17 +12,7 @@ from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import agent_changes, with_native_doc
 from plugin.writer.edit_review import EditReviewSession
-from plugin.writer.inline_review import (
-    _build_bounds_from_view,
-    _resolve_all_agent_changes,
-    cursor_in_agent_change,
-    goto_adjacent_agent_change,
-    ResolveStatus,
-    resolve_agent_change,
-    resolve_all_with_feedback,
-    resolve_change_at_cursor,
-    scan_redline_view,
-)
+from plugin.writer.inline_review import _build_bounds_from_view, _resolve_all_agent_changes, cursor_in_agent_change, goto_adjacent_agent_change, ResolveStatus, resolve_agent_change, resolve_all_with_feedback, resolve_change_at_cursor, scan_redline_view
 from plugin.writer.review_scan import agent_change_presence
 from tests.writer.doc_builders import accept_all_changes, find_first, list_redlines, reset_body, strike_substring
 
@@ -139,6 +129,7 @@ def test_resolve_ignores_user_own_redline_uno(ctx, doc):
 
 # --- token-based agent-change helpers (used by the click popup and the context menu) ------
 
+
 def _agent_edit(doc, ctx, *pairs):
     """Record each (old, new) replace as ONE tagged agent change via EditReviewSession."""
     with EditReviewSession(doc, ctx, enabled=True) as session:
@@ -155,6 +146,7 @@ def _tracked_replace_fn(doc, old, new):
         c = text.createTextCursorByRange(found)
         c.setString("")
         text.insertString(c, new, False)
+
     return fn
 
 
@@ -178,8 +170,7 @@ def test_agent_changes_ignores_user_redlines_uno(ctx, doc):
     doc.setPropertyValue("RecordChanges", False)
     _agent_edit(doc, ctx, ("Agent paragraph.", "Agent edited."))
     changes = agent_changes(doc)
-    assert len(changes) == 1 and changes[0]["new"] == "Agent edited.", \
-        "only the agent's tagged change is listed: %r" % changes
+    assert len(changes) == 1 and changes[0]["new"] == "Agent edited.", "only the agent's tagged change is listed: %r" % changes
 
 
 @native_test
@@ -191,8 +182,7 @@ def test_resolve_agent_change_by_token_resolves_only_that_pair_uno(ctx, doc):
     res, _ = resolve_agent_change(doc, ctx, changes[0]["token"], True)
     assert res.status == ResolveStatus.RESOLVED
     left = agent_changes(doc)
-    assert len(left) == 1 and left[0]["token"] == changes[1]["token"], \
-        "only the targeted change resolves: %r" % left
+    assert len(left) == 1 and left[0]["token"] == changes[1]["token"], "only the targeted change resolves: %r" % left
     assert _para_with(doc, "First") == "First EDITED.", _para_with(doc, "First")
 
 
@@ -218,7 +208,7 @@ def test_resolve_all_counts_siblings_cleared_together_uno(ctx, doc):
     forces the per-change path). The old +1-per-pass undercounted -> false 'Resolved 1 of 2'.
     (ported from feat 4c7afb98; more relevant now that an edit is split into several.)"""
     reset_body(doc, ctx, "The quick brown fox.", "Lonely user paragraph.")
-    _agent_edit(doc, ctx, ("quick", "fast"), ("fox", "dog"))                     # two agent changes, SAME para 1
+    _agent_edit(doc, ctx, ("quick", "fast"), ("fox", "dog"))  # two agent changes, SAME para 1
     _tracked_replace(doc, "Lonely user paragraph.", "Lonely user EDITED.")  # user redline in para 2 -> mixed path
     n = _resolve_all_agent_changes(doc, ctx, True).resolved
     assert n == 2, "both same-paragraph agent changes must be counted, got %d" % n
@@ -287,8 +277,7 @@ def test_cursor_in_agent_change_detects_token_uno(ctx, doc):
     session = _agent_edit(doc, ctx, ("Target clause here.", "Target EDITED here."))
     _caret_in(doc, "Target EDITED")
     got = cursor_in_agent_change(doc)
-    assert got == session.changes[0].token, \
-        "got=%r want=%r changes=%r" % (got, session.changes[0].token, agent_changes(doc))
+    assert got == session.changes[0].token, "got=%r want=%r changes=%r" % (got, session.changes[0].token, agent_changes(doc))
     _caret_in(doc, "Plain paragraph")
     assert cursor_in_agent_change(doc) is None, "caret outside the change -> None"
 
@@ -302,16 +291,15 @@ def test_resolve_spares_user_redline_in_same_paragraph_uno(ctx, doc):
     The OVERLAPPING case is refused -- covered by
     test_resolve_refuses_when_user_redline_overlaps_change_uno."""
     reset_body(doc, ctx, "The quick brown fox jumps.")
-    _tracked_replace(doc, "quick", "fast")     # the user's own (untokened) redline ...
-    _agent_edit(doc, ctx, ("fox", "dog"))           # ... and an agent change in the SAME paragraph
+    _tracked_replace(doc, "quick", "fast")  # the user's own (untokened) redline ...
+    _agent_edit(doc, ctx, ("fox", "dog"))  # ... and an agent change in the SAME paragraph
     before = _redline_count(doc)
     _caret_in(doc, "dog")
     ok, msg = resolve_change_at_cursor(doc, ctx, True)
     assert ok, "the agent change must resolve precisely, sparing the user's redline: %r" % msg
     assert not (agent_change_presence(doc, stop_at_first=True)[0] > 0), "the agent change was accepted"
     assert _redline_count(doc) < before, "the agent change's marks were resolved"
-    assert _redline_count(doc) >= 1 and find_first(doc, "fast") is not None, \
-        "the user's own redline must remain pending and untouched, got %d redlines" % _redline_count(doc)
+    assert _redline_count(doc) >= 1 and find_first(doc, "fast") is not None, "the user's own redline must remain pending and untouched, got %d redlines" % _redline_count(doc)
 
 
 @native_test
@@ -322,8 +310,8 @@ def test_resolve_refuses_when_user_redline_overlaps_change_uno(ctx, doc):
     resolve the user's redline too. Resolve by token to force the _foreign_redline_in_span guard.
     Nothing may be touched. (This is the branch the spares-user test does NOT cover.)"""
     reset_body(doc, ctx, "The quick brown fox.")
-    _agent_edit(doc, ctx, ("fox", "dog"))               # agent change fox -> dog (tokened)
-    _tracked_replace(doc, "dog", "cat")            # user edits the agent's inserted word -> overlapping redline
+    _agent_edit(doc, ctx, ("fox", "dog"))  # agent change fox -> dog (tokened)
+    _tracked_replace(doc, "dog", "cat")  # user edits the agent's inserted word -> overlapping redline
     changes = agent_changes(doc)
     assert changes, "agent change should still be listed"
     token = changes[0]["token"]
@@ -370,7 +358,7 @@ def test_resolve_all_skips_change_sharing_paragraph_with_user_redline_uno(ctx, d
     """resolve-all spares a user redline even when it shares a paragraph with an agent change:
     non-overlapping agent changes resolve via exact retry while the user's redline remains."""
     reset_body(doc, ctx, "The quick brown fox jumps.", "Lonely agent clause here.")
-    _tracked_replace(doc, "quick", "fast")                         # user redline in paragraph 1
+    _tracked_replace(doc, "quick", "fast")  # user redline in paragraph 1
     _agent_edit(doc, ctx, ("fox", "dog"), ("Lonely agent clause here.", "Lonely agent clause EDITED."))
     resolved = _resolve_all_agent_changes(doc, ctx, True).resolved
     assert resolved == 2, "both agent changes resolve, got %d" % resolved
@@ -428,35 +416,25 @@ def test_resolve_all_whitespace_adjacent_user_redline_skipped_uno(ctx, doc):
     """A user redline separated from an agent change by only whitespace blocks resolve-all
     for that change while clean paragraphs still resolve."""
     reset_body(doc, ctx, "Alpha one.", "Bravo two.", "Charlie three.")
-    _agent_edit(
-        doc,
-        ctx,
-        ("Alpha", "Alpha1"),
-        ("Bravo", "Bravo2"),
-        ("Charlie", "Charlie3"),
-    )
+    _agent_edit(doc, ctx, ("Alpha", "Alpha1"), ("Bravo", "Bravo2"), ("Charlie", "Charlie3"))
     _tracked_replace(doc, "two", "UserEdit")
     n, msg = resolve_all_with_feedback(doc, ctx, True)
     assert n == 2, "two clean paragraphs resolve, got %d" % n
     assert "overlap" in msg or "Manage" in msg, "skipped change must mention overlap/Manage: %r" % msg
     remaining = agent_changes(doc)
-    assert len(remaining) == 1 and "Bravo" in (remaining[0]["old"] + remaining[0]["new"]), (
-        "middle agent edit must stay pending: %r" % remaining
-    )
+    assert len(remaining) == 1 and "Bravo" in (remaining[0]["old"] + remaining[0]["new"]), "middle agent edit must stay pending: %r" % remaining
     assert find_first(doc, "UserEdit") is not None, "the user's 'UserEdit' redline remains"
     assert _redline_count(doc) >= 1, "at least one redline remains"
 
 
 # --- fast-travel: count + next/previous navigation -------------------------------------
 
+
 def _three_changes(doc, ctx):
     # Leading plain paragraph so the document start is unambiguously BEFORE every change
     # (otherwise the cursor at offset 0 coincides with the first change's start).
-    reset_body(doc, ctx, "Intro paragraph, no change.",
-          "First clause here.", "Second clause here.", "Third clause here.")
-    _agent_edit(doc, ctx, ("First clause here.", "Alpha one."),
-                ("Second clause here.", "Beta two."),
-                ("Third clause here.", "Gamma three."))
+    reset_body(doc, ctx, "Intro paragraph, no change.", "First clause here.", "Second clause here.", "Third clause here.")
+    _agent_edit(doc, ctx, ("First clause here.", "Alpha one."), ("Second clause here.", "Beta two."), ("Third clause here.", "Gamma three."))
     return [c["token"] for c in agent_changes(doc)]  # document order
 
 
@@ -475,8 +453,7 @@ def test_fast_travel_next_visits_in_order_and_cycles_uno(ctx, doc):
     assert len(order) == 3, order
     doc.getCurrentController().getViewCursor().gotoRange(doc.getText().getStart(), False)
     visited = [goto_adjacent_agent_change(doc, True) for _ in range(4)]
-    assert visited == [order[0], order[1], order[2], order[0]], \
-        "next must walk doc order then cycle: %r vs order %r" % (visited, order)
+    assert visited == [order[0], order[1], order[2], order[0]], "next must walk doc order then cycle: %r vs order %r" % (visited, order)
 
 
 @native_test
@@ -485,8 +462,7 @@ def test_fast_travel_prev_visits_in_reverse_and_cycles_uno(ctx, doc):
     order = _three_changes(doc, ctx)
     doc.getCurrentController().getViewCursor().gotoRange(doc.getText().getEnd(), False)
     visited = [goto_adjacent_agent_change(doc, False) for _ in range(4)]
-    assert visited == [order[2], order[1], order[0], order[2]], \
-        "prev must walk reverse then cycle: %r vs order %r" % (visited, order)
+    assert visited == [order[2], order[1], order[0], order[2]], "prev must walk reverse then cycle: %r vs order %r" % (visited, order)
 
 
 @native_test
@@ -531,13 +507,7 @@ def test_fast_travel_visits_across_text_objects_uno(ctx, doc):
     cell = table.getCellByName("A1")
     cell.getText().setString("Cell text.")
 
-    _agent_edit(
-        doc,
-        ctx,
-        ("Body one.", "Body one EDITED."),
-        ("Cell text.", "Cell text EDITED."),
-        ("Body two.", "Body two EDITED."),
-    )
+    _agent_edit(doc, ctx, ("Body one.", "Body one EDITED."), ("Cell text.", "Cell text EDITED."), ("Body two.", "Body two EDITED."))
 
     order = [c["token"] for c in agent_changes(doc)]
     assert len(order) == 3
@@ -545,9 +515,7 @@ def test_fast_travel_visits_across_text_objects_uno(ctx, doc):
     vc = doc.getCurrentController().getViewCursor()
     vc.gotoRange(doc.getText().getStart(), False)
     visited = [goto_adjacent_agent_change(doc, True) for _ in range(4)]
-    assert visited == [order[0], order[1], order[2], order[0]], (
-        "next must visit across text objects: %r vs order %r" % (visited, order)
-    )
+    assert visited == [order[0], order[1], order[2], order[0]], "next must visit across text objects: %r vs order %r" % (visited, order)
 
 
 @native_test
@@ -561,9 +529,7 @@ def test_leading_table_agent_replace_not_eligible_inline_but_resolves_all_uno(ct
     with session:
         rng = find_first(doc, "Replace me")
         assert rng is not None
-        session.record_mutation(
-            lambda: replace_single_range_with_content(doc, rng, "<table><tr><td>Cell</td></tr></table>", ctx),
-        )
+        session.record_mutation(lambda: replace_single_range_with_content(doc, rng, "<table><tr><td>Cell</td></tr></table>", ctx))
     assert len(session.changes) == 1
     token = session.changes[0].token
     redlines_before = _redline_count(doc)
@@ -663,12 +629,7 @@ def test_resolve_one_of_two_agent_row_deletes_in_same_table_uno(ctx, doc):
         for accept in (True, False):
             save({"doc.agent_edit_review_mode": "off"})
             doc.getText().setString("")
-            t_name = TableInsert().execute(
-                tctx,
-                rows=4,
-                columns=2,
-                data=[["r0a", "r0b"], ["r1a", "r1b"], ["r2a", "r2b"], ["r3a", "r3b"]],
-            )["table_name"]
+            t_name = TableInsert().execute(tctx, rows=4, columns=2, data=[["r0a", "r0b"], ["r1a", "r1b"], ["r2a", "r2b"], ["r3a", "r3b"]])["table_name"]
             save({"doc.agent_edit_review_mode": "record"})
             r0 = ManageTableStructure().execute_safe(tctx, action="delete", axis="row", name=t_name, index=0)
             r2 = ManageTableStructure().execute_safe(tctx, action="delete", axis="row", name=t_name, index=2)
@@ -745,10 +706,7 @@ def test_resolve_all_rejects_ocr_insert_that_deleted_its_image_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        outcome = insert_vision_result_into_writer(
-            ctx, doc, {"status": "ok", "helper": "extract_structure", "html": "<p>OCR text</p><p>second</p>"},
-            params={"image_name": "OcrPic1", "delete_image_after_insert": True},
-        )
+        outcome = insert_vision_result_into_writer(ctx, doc, {"status": "ok", "helper": "extract_structure", "html": "<p>OCR text</p><p>second</p>"}, params={"image_name": "OcrPic1", "delete_image_after_insert": True})
     finally:
         save({"doc.agent_edit_review_mode": prev})
     assert outcome == ("image_deleted", True)
@@ -772,9 +730,7 @@ def test_token_shaped_user_comment_is_not_an_agent_change_uno(ctx, doc):
     assert agent_change_presence(doc) == (0, True)
     resolved, _msg = resolve_all_with_feedback(doc, ctx, False)
     assert resolved == 0
-    assert list_redlines(doc) == [
-        {"type": "Delete", "RedlineAuthor": "Alice", "RedlineComment": "wa-review:deadbeef:0"}
-    ]
+    assert list_redlines(doc) == [{"type": "Delete", "RedlineAuthor": "Alice", "RedlineComment": "wa-review:deadbeef:0"}]
 
 
 _HIDDEN_SENT = "The quick brown fox jumps over the lazy dog near the river bank today."
@@ -793,10 +749,7 @@ def _two_agent_replaces_hidden(doc, ctx):
 def test_resolve_with_deletions_hidden_resolves_whole_pair_uno(ctx, doc):
     """Hidden deletions have no span; one resolve still takes both halves and keeps the user's display type."""
     try:
-        for accept, para in (
-            (True, "The fast brown fox jumps over the lazy dog near the canalriver bank today."),
-            (False, "The quick brown fox jumps over the lazy dog near the canalriver bank today."),
-        ):
+        for accept, para in ((True, "The fast brown fox jumps over the lazy dog near the canalriver bank today."), (False, "The quick brown fox jumps over the lazy dog near the canalriver bank today.")):
             _two_agent_replaces_hidden(doc, ctx)
             assert goto_adjacent_agent_change(doc, True) is not None
             ok, msg = resolve_change_at_cursor(doc, ctx, accept)
@@ -818,6 +771,7 @@ def test_resolve_all_reject_with_cells_selected_in_agent_table_uno(ctx, doc):
     The toolbar restores the view selection. Putting that table cursor back after the table
     is gone aborts LibreOffice.
     """
+
     def _insert_table():
         body = doc.getText()
         cur = body.createTextCursor()

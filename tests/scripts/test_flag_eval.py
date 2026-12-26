@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Flag row scoring and the python→shapes harness hop (no soffice)."""
+
 from __future__ import annotations
 
 import json
@@ -27,17 +28,9 @@ from string_eval_tools import dispatch_string_tool  # noqa: E402
 def _odt(path: Path, *, stars: int) -> Path:
     parts: list[str] = []
     for idx in range(6):
-        parts.append(
-            f'<draw:rect draw:name="Stripe{idx}" svg:width="7.4807in" '
-            f'svg:height="0.4724in" svg:x="0.2in" svg:y="{idx}.0in"/>'
-        )
+        parts.append(f'<draw:rect draw:name="Stripe{idx}" svg:width="7.4807in" svg:height="0.4724in" svg:x="0.2in" svg:y="{idx}.0in"/>')
     for idx in range(stars):
-        parts.append(
-            f'<draw:custom-shape draw:name="Star{idx}" svg:width="0.3157in" '
-            f'svg:height="0.3157in" svg:x="1in" svg:y="1in">'
-            '<draw:enhanced-geometry draw:type="star5"/>'
-            "</draw:custom-shape>"
-        )
+        parts.append(f'<draw:custom-shape draw:name="Star{idx}" svg:width="0.3157in" svg:height="0.3157in" svg:x="1in" svg:y="1in"><draw:enhanced-geometry draw:type="star5"/></draw:custom-shape>')
     content = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
@@ -49,29 +42,16 @@ def _odt(path: Path, *, stars: int) -> Path:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.text",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
         zf.writestr("content.xml", content)
     return path
 
 
 def _good_trace() -> list[dict[str, str]]:
     return [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "python", "task": "American flag"}),
-        },
-        {
-            "name": "python_delegate_domains",
-            "arguments": json.dumps({"domains": ["shapes"], "task": "flag"}),
-        },
-        {
-            "name": "python_run_script",
-            "arguments": "import writeragent as wa\nwa.shape.upsert('create', width=19001)",
-        },
+        {"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "python", "task": "American flag"})},
+        {"name": "python_delegate_domains", "arguments": json.dumps({"domains": ["shapes"], "task": "flag"})},
+        {"name": "python_run_script", "arguments": "import writeragent as wa\nwa.shape.upsert('create', width=19001)"},
     ]
 
 
@@ -152,22 +132,7 @@ def test_shapes_subdomain_eval_omits_upsert_many() -> None:
             seen_tools.extend(tools)
             return {"content": "done", "tool_calls": None}
 
-    _run_specialized_inner(
-        kind="writer",
-        domain="shapes",
-        task="Draw a box",
-        state=WriterWorld(""),
-        client=_RecordingClient(),
-        endpoint="",
-        api_key="",
-        model="scripted",
-        backend="string",
-        max_tokens=128,
-        verbose=False,
-        student="scripted",
-        usage_acc={},
-        trace=[],
-    )
+    _run_specialized_inner(kind="writer", domain="shapes", task="Draw a box", state=WriterWorld(""), client=_RecordingClient(), endpoint="", api_key="", model="scripted", backend="string", max_tokens=128, verbose=False, student="scripted", usage_acc={}, trace=[])
     names = {schema_tool_name(row) for row in seen_tools}
     assert "shape_upsert_many" not in names
     assert "shape_upsert" in names

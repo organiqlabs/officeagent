@@ -30,21 +30,9 @@ def test_values_equal_string():
 
 
 def _build_sample() -> tuple[SheetModel, dict[str, str], ConversionReport]:
-    data = [
-        ["", 1000.0, 0.1, 1100.0],
-        ["", "", 1000.0, 1100.0],
-    ]
-    formulas = [
-        ["", "", "", ""],
-        ["", "", "=ABS(B2)", "=AVERAGE(B2:D2)"],
-    ]
-    model = ingest_from_arrays(
-        sheet_name="S",
-        start_col=1,
-        start_row=1,
-        data_array=data,
-        formula_array=formulas,
-    )
+    data = [["", 1000.0, 0.1, 1100.0], ["", "", 1000.0, 1100.0]]
+    formulas = [["", "", "", ""], ["", "", "=ABS(B2)", "=AVERAGE(B2:D2)"]]
+    model = ingest_from_arrays(sheet_name="S", start_col=1, start_row=1, data_array=data, formula_array=formulas)
     output, report = build_converted_output_model(model, vectorize=False)
     return model, output, report
 

@@ -13,13 +13,7 @@ from plugin.framework.i18n import _
 from plugin.scripting.script_dialogs import pick_script_file, show_new_script_dialog
 
 
-def _build_dialog_mock(
-    *,
-    name_text: str = "",
-    attach_state: int = 1,
-    peer_sentinel: Any = None,
-    click: str | None = "ok",
-):
+def _build_dialog_mock(*, name_text: str = "", attach_state: int = 1, peer_sentinel: Any = None, click: str | None = "ok"):
     ctx = MagicMock()
     smgr = MagicMock()
     ctx.getServiceManager.return_value = smgr
@@ -86,10 +80,7 @@ def _build_dialog_mock(
 
 
 def test_show_new_script_dialog_ok_writable_doc():
-    ctx, dlg, _edit, chk = _build_dialog_mock(
-        name_text="  MyNewScript  ",
-        attach_state=1,
-    )
+    ctx, dlg, _edit, chk = _build_dialog_mock(name_text="  MyNewScript  ", attach_state=1)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -105,11 +96,7 @@ def test_show_new_script_dialog_ok_writable_doc():
 
 
 def test_show_new_script_dialog_cancel():
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="MyScript",
-        attach_state=0,
-        click="cancel",
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="MyScript", attach_state=0, click="cancel")
 
     result = show_new_script_dialog(ctx, doc=None, default_name="")
     assert result is None
@@ -117,30 +104,18 @@ def test_show_new_script_dialog_cancel():
 
 
 def test_show_new_script_dialog_custom_title_and_default_attach_false():
-    ctx, dlg, _edit, chk = _build_dialog_mock(
-        name_text="SavedCopy",
-        attach_state=0,
-    )
+    ctx, dlg, _edit, chk = _build_dialog_mock(name_text="SavedCopy", attach_state=0)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
-    result = show_new_script_dialog(
-        ctx,
-        doc=doc,
-        default_name="OldScript",
-        title="Save Script As",
-        default_attach=False,
-    )
+    result = show_new_script_dialog(ctx, doc=doc, default_name="OldScript", title="Save Script As", default_attach=False)
     assert result == ("SavedCopy", False)
     assert dlg.getModel().Title == "Save Script As"
     assert chk.getModel().Label == "Attach to this document"
 
 
 def test_show_new_script_dialog_default_attach_true_matches_default():
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="Mine",
-        attach_state=1,
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="Mine", attach_state=1)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -152,11 +127,7 @@ def test_show_new_script_dialog_default_attach_true_matches_default():
 def test_show_new_script_dialog_writable_init_rejected():
     peer = object()
     for init_name in ("INIT", "Init"):
-        ctx, dlg, _edit, _chk = _build_dialog_mock(
-            name_text=init_name,
-            attach_state=1,
-            peer_sentinel=peer,
-        )
+        ctx, dlg, _edit, _chk = _build_dialog_mock(name_text=init_name, attach_state=1, peer_sentinel=peer)
         doc = MagicMock()
         doc.isReadonly.return_value = False
 
@@ -170,10 +141,7 @@ def test_show_new_script_dialog_writable_init_rejected():
 
 
 def test_show_new_script_dialog_writable_lowercase_init_allowed():
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="init",
-        attach_state=1,
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="init", attach_state=1)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -185,10 +153,7 @@ def test_show_new_script_dialog_writable_lowercase_init_allowed():
 
 
 def test_show_new_script_dialog_writable_init_unattached_allowed():
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="INIT",
-        attach_state=0,
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="INIT", attach_state=0)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -201,11 +166,7 @@ def test_show_new_script_dialog_writable_init_unattached_allowed():
 
 def test_show_new_script_dialog_writable_reserved_prefix_rejected():
     peer = object()
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="[Vision] x",
-        attach_state=0,
-        peer_sentinel=peer,
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="[Vision] x", attach_state=0, peer_sentinel=peer)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -219,11 +180,7 @@ def test_show_new_script_dialog_writable_reserved_prefix_rejected():
 
 def test_show_new_script_dialog_empty_text_rejected():
     peer = object()
-    ctx, dlg, _edit, _chk = _build_dialog_mock(
-        name_text="   ",
-        attach_state=1,
-        peer_sentinel=peer,
-    )
+    ctx, dlg, _edit, _chk = _build_dialog_mock(name_text="   ", attach_state=1, peer_sentinel=peer)
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
@@ -236,10 +193,7 @@ def test_show_new_script_dialog_empty_text_rejected():
 
 
 def test_show_new_script_dialog_no_document_disables_attach():
-    ctx, dlg, _edit, chk = _build_dialog_mock(
-        name_text="Mine",
-        attach_state=1,
-    )
+    ctx, dlg, _edit, chk = _build_dialog_mock(name_text="Mine", attach_state=1)
 
     result = show_new_script_dialog(ctx, doc=None)
     assert result == ("Mine", False)
@@ -250,10 +204,7 @@ def test_show_new_script_dialog_no_document_disables_attach():
 
 
 def test_show_new_script_dialog_readonly_document_disables_attach():
-    ctx, dlg, _edit, chk = _build_dialog_mock(
-        name_text="Mine",
-        attach_state=1,
-    )
+    ctx, dlg, _edit, chk = _build_dialog_mock(name_text="Mine", attach_state=1)
     doc = MagicMock()
     doc.isReadonly.return_value = True
 
@@ -266,10 +217,7 @@ def test_show_new_script_dialog_readonly_document_disables_attach():
 
 
 def test_show_new_script_dialog_set_focus_failure_still_executes():
-    ctx, dlg, edit, _chk = _build_dialog_mock(
-        name_text="Mine",
-        attach_state=1,
-    )
+    ctx, dlg, edit, _chk = _build_dialog_mock(name_text="Mine", attach_state=1)
     edit.setFocus.side_effect = RuntimeError("focus failed")
     doc = MagicMock()
     doc.isReadonly.return_value = False
@@ -301,11 +249,7 @@ def test_show_new_script_dialog_fallback_text_kept():
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
-    with (
-        patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None),
-        patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="Kept"),
-        patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None), patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="Kept"), patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox:
         result = show_new_script_dialog(ctx, doc=doc, default_attach=True)
 
     assert result == ("Kept", False)
@@ -317,11 +261,7 @@ def test_show_new_script_dialog_fallback_reserved_prefix():
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
-    with (
-        patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None),
-        patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="[Doc] Kept"),
-        patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None), patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="[Doc] Kept"), patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox:
         result = show_new_script_dialog(ctx, doc=doc)
 
     assert result is None
@@ -334,11 +274,7 @@ def test_show_new_script_dialog_fallback_init_allowed():
     doc = MagicMock()
     doc.isReadonly.return_value = False
 
-    with (
-        patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None),
-        patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="INIT"),
-        patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None), patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value="INIT"), patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox:
         result = show_new_script_dialog(ctx, doc=doc)
 
     assert result == ("INIT", False)
@@ -348,11 +284,7 @@ def test_show_new_script_dialog_fallback_init_allowed():
 def test_show_new_script_dialog_fallback_empty_returns_none():
     ctx = MagicMock()
 
-    with (
-        patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None),
-        patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value=""),
-        patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.script_dialogs.load_writeragent_dialog", return_value=None), patch("plugin.scripting.script_dialogs.show_text_input_dialog", return_value=""), patch("plugin.scripting.script_dialogs.msgbox") as mock_msgbox:
         result = show_new_script_dialog(ctx)
 
     assert result is None

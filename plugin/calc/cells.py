@@ -49,11 +49,7 @@ from plugin.doc.visual_helpers import color_param
 _READ_CELL_RANGE_MAX_CELLS = 80
 _READ_CELL_RANGE_PREVIEW_ROWS = 10
 # message states size and that the sample is a peek; hint (set in _read_one) names the next step: fill-down for row-wise formulas, =PY for a small reduction.
-_READ_CELL_RANGE_TRUNCATED_MSG = (
-    "Range is too large to load into chat (would overload the model context): "
-    "{rows} rows × {columns} columns ({cells} cells). "
-    "The sample below is a peek only — do not re-read the full range."
-)
+_READ_CELL_RANGE_TRUNCATED_MSG = "Range is too large to load into chat (would overload the model context): {rows} rows × {columns} columns ({cells} cells). The sample below is a peek only — do not re-read the full range."
 # Truncated-path distinct peek only (not a public tool). High-unique columns
 # are summarized, not listed — no phone book in chat.
 _DISTINCT_PEEK_MAX_COLUMNS = 8
@@ -64,9 +60,7 @@ _DISTINCT_PEEK_HIGH_CARDINALITY = 40
 log = logging.getLogger(__name__)
 
 
-def _parse_structure_start(
-    structure_type: str, start_raw: Any
-) -> tuple[int | str | None, str | None]:
+def _parse_structure_start(structure_type: str, start_raw: Any) -> tuple[int | str | None, str | None]:
     """Validate a structure start (row number or column letter).
 
     Strict: non-ASCII digits, floats, bools, cell addresses and sheet-prefixed values are rejected.
@@ -147,11 +141,7 @@ def _mutate_ranges(
             for r in ranges:
                 target = r
                 try:
-                    cell_range = (
-                        resolve_range(bridge, r)
-                        if resolve_range is not None
-                        else bridge.resolve_range_or_address(r)
-                    )
+                    cell_range = resolve_range(bridge, r) if resolve_range is not None else bridge.resolve_range_or_address(r)
                 except Exception as exc:
                     if is_disposal(exc) or isinstance(exc, WriterAgentException):
                         raise
@@ -229,15 +219,7 @@ def _preview_if_large(bridge: CalcBridge, range_name: str) -> dict[str, Any] | N
         prefix = _sheet_prefix_for_clip(range_name, cell_range)
         preview_range = f"{prefix}{local}"
 
-        return {
-            "rows": rows,
-            "columns": cols,
-            "cells": cells,
-            "preview_range": preview_range,
-            "sheet_prefix": prefix,
-            "start_column": sc,
-            "start_row": sr,
-        }
+        return {"rows": rows, "columns": cols, "cells": cells, "preview_range": preview_range, "sheet_prefix": prefix, "start_column": sc, "start_row": sr}
     except Exception as e:
         if is_disposal(e) or isinstance(e, WriterAgentException):
             raise
@@ -338,21 +320,8 @@ class ReadCellRange(ToolBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "range": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": f"Cell range(s) to read. {CALC_RANGE_LIST_NOTE}",
-            },
-            "format": {
-                "type": "string",
-                "enum": ["rows", "cells"],
-                "default": "rows",
-                "description": (
-                    "rows: 2D values, formulas and date/time types only where present. "
-                    "cells: one object per cell with address, value, formula, type, "
-                    "format_category, and format_code."
-                ),
-            },
+            "range": {"type": "array", "items": {"type": "string"}, "description": f"Cell range(s) to read. {CALC_RANGE_LIST_NOTE}"},
+            "format": {"type": "string", "enum": ["rows", "cells"], "default": "rows", "description": ("rows: 2D values, formulas and date/time types only where present. cells: one object per cell with address, value, formula, type, format_category, and format_code.")},
         },
         "required": ["range"],
     }
@@ -376,19 +345,10 @@ class ReadCellRange(ToolBase):
             # still reaches the agent as UNO_OBJECT_ERROR with the sheet names.
             if len(rn) == 1:
                 return results[0]
-            return {
-                "status": "error",
-                "message": f"Failed to read {len(failed)} of {len(rn)} ranges: {failed!r}",
-                "result": results,
-            }
+            return {"status": "error", "message": f"Failed to read {len(failed)} of {len(rn)} ranges: {failed!r}", "result": results}
         return make_tool_ok(result=results)
 
-    def _wire_result(
-        self,
-        grid: list[list[dict[str, Any]]],
-        wire_format: str,
-        range_name: str,
-    ) -> list[Any]:
+    def _wire_result(self, grid: list[list[dict[str, Any]]], wire_format: str, range_name: str) -> list[Any]:
         if wire_format == "cells":
             return [grid_to_cells(grid)]
         return [grid_to_rows(grid, range_name=range_name)]
@@ -415,11 +375,7 @@ class ReadCellRange(ToolBase):
             distincts = _try_column_distinct_peek(bridge, range_name, preview)
             if distincts:
                 payload["column_distincts"] = distincts
-            payload["hint"] = (
-                "Peek only (%s). Row-wise formulas: write_range on a 1-column or 1-row range. "
-                "A small reduction: =PY in one empty cell outside its data range."
-                % preview["preview_range"]
-            )
+            payload["hint"] = "Peek only (%s). Row-wise formulas: write_range on a 1-column or 1-row range. A small reduction: =PY in one empty cell outside its data range." % preview["preview_range"]
             return payload
         except Exception as exc:
             if is_disposal(exc):
@@ -461,29 +417,22 @@ class WriteCellRange(ToolBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "range": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": f"Target range(s). {CALC_RANGE_LIST_NOTE} With source, this is the paste top-left (source extent is copied).",
-            },
+            "range": {"type": "array", "items": {"type": "string"}, "description": f"Target range(s). {CALC_RANGE_LIST_NOTE} With source, this is the paste top-left (source extent is copied)."},
             # The fill-down mechanics (shifted refs, $ absolute, an array of copied formulas keeping the
             # first row's refs) live only here; read_range's description and hint just point here.
             # string|array|null on chat + MCP: normalize_schema_for_strict_providers
             # keeps real unions (same pattern as apply_content content).
             "values": {
                 "type": ["string", "array", "null"],
-                "items": {
-                    "type": ["array", "string", "number", "boolean", "null"],
-                    "items": {"type": ["string", "number", "boolean", "null"]},
-                },
+                "items": {"type": ["array", "string", "number", "boolean", "null"], "items": {"type": ["string", "number", "boolean", "null"]}},
                 "description": (
                     "Required unless source is set (do not pass both). "
                     "Single string: fills the entire range with that value or formula "
                     "(use '=' prefix for formulas). One ordinary formula into a "
                     "multi-cell column or row is fill-down/across — relative A1 refs "
                     "adjust per cell ($ stays absolute). Prefer that for a related "
-                    "rate or tax column. Example on C2:C4: values \"=B2*0.1\" writes "
-                    "=B2*0.1, =B3*0.1, =B4*0.1; an array repeating \"=B2*0.1\" on every row "
+                    'rate or tax column. Example on C2:C4: values "=B2*0.1" writes '
+                    '=B2*0.1, =B3*0.1, =B4*0.1; an array repeating "=B2*0.1" on every row '
                     "writes =B2*0.1 in all three cells. Formulas use Calc syntax only "
                     "(=SUM(A1;B1), Sheet1.A1, {1;2|3;4}). 2-D array: one inner array per row; "
                     "must match the range, or pass only the top-left cell. Cells are string, number, boolean, or null "
@@ -496,7 +445,12 @@ class WriteCellRange(ToolBase):
                 ),
             },
             "array": {"type": "boolean", "description": ("Optional. true forces an array formula even for LET/XLOOKUP; false forces a scalar formula (setFormula / fill-down).")},
-            "source": {"type": "string", "description": ("Optional source block to copy (A1 or Sheet.A1). When set, dest range is the paste top-left (or a matching range whose start is used); copied size is the source extent minus rows hidden by a filter; to copy them, clear the filter first via delegate_to_subagent domain='sheets' (sheet_clear_filter). Do not pass values.")},
+            "source": {
+                "type": "string",
+                "description": (
+                    "Optional source block to copy (A1 or Sheet.A1). When set, dest range is the paste top-left (or a matching range whose start is used); copied size is the source extent minus rows hidden by a filter; to copy them, clear the filter first via delegate_to_subagent domain='sheets' (sheet_clear_filter). Do not pass values."
+                ),
+            },
         },
         "required": ["range"],
     }
@@ -512,10 +466,7 @@ class WriteCellRange(ToolBase):
         # Explicit values, including "", conflict; a missing key and None do not.
         if source:
             if kwargs.get("values") is not None:
-                return self._tool_error(
-                    "Do not pass values when source is set. To copy a block, pass source and dest range only.",
-                    code="INVALID_PARAM",
-                )
+                return self._tool_error("Do not pass values when source is set. To copy a block, pass source and dest range only.", code="INVALID_PARAM")
 
             source_shape: list[tuple[int, int]] = []
 
@@ -523,20 +474,12 @@ class WriteCellRange(ToolBase):
                 # Check the full pasted extent on the destination sheet, not just its top-left cell.
                 if not source_shape:
                     source_ra = br.resolve_range_or_address(source).getRangeAddress()
-                    source_shape.append((
-                        int(source_ra.EndRow) - int(source_ra.StartRow) + 1,
-                        int(source_ra.EndColumn) - int(source_ra.StartColumn) + 1,
-                    ))
+                    source_shape.append((int(source_ra.EndRow) - int(source_ra.StartRow) + 1, int(source_ra.EndColumn) - int(source_ra.StartColumn) + 1))
                 rows, cols = source_shape[0]
                 dest_obj = br.resolve_range_or_address(dest)
                 dest_ra = dest_obj.getRangeAddress()
                 dest_sheet = dest_obj.getSpreadsheet()
-                return dest_sheet.getCellRangeByPosition(
-                    int(dest_ra.StartColumn),
-                    int(dest_ra.StartRow),
-                    int(dest_ra.StartColumn) + cols - 1,
-                    int(dest_ra.StartRow) + rows - 1,
-                )
+                return dest_sheet.getCellRangeByPosition(int(dest_ra.StartColumn), int(dest_ra.StartRow), int(dest_ra.StartColumn) + cols - 1, int(dest_ra.StartRow) + rows - 1)
 
             def _format_copy(results: list[Any]) -> dict[str, Any]:
                 last = results[-1]
@@ -548,22 +491,9 @@ class WriteCellRange(ToolBase):
                     if filtered:
                         msg += filtered_copy_note(filtered, cleared_first_row=rows_copied == 0)
                 extra = {"rows_filtered_out": filtered} if filtered else {}
-                return make_tool_ok(
-                    message=msg,
-                    rows_copied=rows_copied,
-                    cols_copied=last["cols_copied"],
-                    **extra,
-                )
+                return make_tool_ok(message=msg, rows_copied=rows_copied, cols_copied=last["cols_copied"], **extra)
 
-            return _mutate_ranges(
-                ctx.doc,
-                rn,
-                _("OfficeAgent: Copy range"),
-                lambda dest: manipulator.copy_formula_range(source, dest),
-                format_result=_format_copy,
-                bridge=bridge,
-                resolve_range=_paste_target,
-            )
+            return _mutate_ranges(ctx.doc, rn, _("OfficeAgent: Copy range"), lambda dest: manipulator.copy_formula_range(source, dest), format_result=_format_copy, bridge=bridge, resolve_range=_paste_target)
 
         fov = kwargs.get("values")
         # values is required when source is omitted (schema keeps it optional so
@@ -578,13 +508,7 @@ class WriteCellRange(ToolBase):
         measured: list[tuple[int, int]] = []
 
         def _plan(r: Any) -> Any:
-            plan = manipulator.plan_write(
-                r,
-                fov,
-                array=array_flag,
-                check_cell_types=True,
-                premeasured_array_size=measured[0] if measured else None,
-            )
+            plan = manipulator.plan_write(r, fov, array=array_flag, check_cell_types=True, premeasured_array_size=measured[0] if measured else None)
             if plan.array_size is not None and not measured:
                 measured.append(plan.array_size)
             # A 2D grid or array formula starting at one unlocked cell can extend into locked neighbors.
@@ -624,15 +548,7 @@ class WriteCellRange(ToolBase):
                 return make_tool_ok(message=message, ranges=ranges_payload, **merged)
             return make_tool_ok(message=message, **merged)
 
-        return _mutate_ranges(
-            ctx.doc,
-            rn,
-            _("OfficeAgent: Write formulas"),
-            manipulator.commit_write,
-            format_result=_format_write if len(rn) > 1 else None,
-            plan_one=_plan,
-            bridge=bridge,
-        )
+        return _mutate_ranges(ctx.doc, rn, _("OfficeAgent: Write formulas"), manipulator.commit_write, format_result=_format_write if len(rn) > 1 else None, plan_one=_plan, bridge=bridge)
 
 
 class InsertCellHtml(ToolBase):
@@ -646,17 +562,7 @@ class InsertCellHtml(ToolBase):
         "Replaces the cell's existing content (text, number or formula); replaced_text in the result shows what was there. "
         "Use set_style (border_color, border_mode) for borders."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "cell": {
-                "type": "string",
-                "description": 'Single cell (e.g. "A1" or "Sheet2.A1").',
-            },
-            "html": {"type": "string", "description": "HTML fragment or small document (UTF-8)."},
-        },
-        "required": ["cell", "html"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"cell": {"type": "string", "description": 'Single cell (e.g. "A1" or "Sheet2.A1").'}, "html": {"type": "string", "description": "HTML fragment or small document (UTF-8)."}}, "required": ["cell", "html"]}
     uno_services: list[str] | None = [CALC_DOCUMENT_SERVICE]
     is_mutation: bool | None = True
 
@@ -711,11 +617,7 @@ class SetCellStyle(ToolBase):
             },
             "column_width_mm": {"type": "number", "description": "Width of every column the range touches, in millimetres (> 0)."},
             "row_height_mm": {"type": "number", "description": "Height of every row the range touches, in millimetres (> 0)."},
-            "autofit": {
-                "type": "string",
-                "enum": ["columns", "rows", "both"],
-                "description": "Fit whole-column widths and/or row heights to content. Cannot be combined with column_width_mm (columns) or row_height_mm (rows).",
-            },
+            "autofit": {"type": "string", "enum": ["columns", "rows", "both"], "description": "Fit whole-column widths and/or row heights to content. Cannot be combined with column_width_mm (columns) or row_height_mm (rows)."},
         },
         "required": ["range"],
     }
@@ -771,25 +673,13 @@ class SetCellStyle(ToolBase):
 
         # ScDocFunc::SetWidthOrHeight (sc/source/ui/docshell/docfunc.cxx:3731) checks only
         # read-only, so width/height/autofit-only calls stay allowed on locked cells.
-        size_only = all(
-            v is None
-            for k, v in style_kwargs.items()
-            if k not in ("column_width", "row_height", "autofit")
-        )
+        size_only = all(v is None for k, v in style_kwargs.items() if k not in ("column_width", "row_height", "autofit"))
 
         def _apply_style(r: Any) -> str:
             manipulator.set_cell_style(r, **style_kwargs)
             return f"Style applied to {r}"
 
-        return _mutate_ranges(
-            ctx.doc,
-            rn,
-            _("OfficeAgent: Set style"),
-            _apply_style,
-            f"Style applied to {len(rn)} ranges",
-            bridge=bridge,
-            check_locked=not size_only,
-        )
+        return _mutate_ranges(ctx.doc, rn, _("OfficeAgent: Set style"), _apply_style, f"Style applied to {len(rn)} ranges", bridge=bridge, check_locked=not size_only)
 
 
 class MergeCells(ToolBase):
@@ -825,11 +715,7 @@ class MergeCells(ToolBase):
             if unmerge:
                 return {"message": f"Unmerged cells {r}"}
             if not outcome.merged:
-                raise CalcError(
-                    f"Calc did not merge {r}: it overlaps an existing merged area. "
-                    "Unmerge the existing area first (merge_cells unmerge=true) or choose a range that does not overlap it.",
-                    code="INVALID_PARAM",
-                )
+                raise CalcError(f"Calc did not merge {r}: it overlaps an existing merged area. Unmerge the existing area first (merge_cells unmerge=true) or choose a range that does not overlap it.", code="INVALID_PARAM")
             res: dict[str, Any] = {"message": f"Merged cells {r}"}
             if outcome.hidden_count:
                 res["hidden_count"] = outcome.hidden_count
@@ -837,11 +723,7 @@ class MergeCells(ToolBase):
             return res
 
         def _format_merge(results: list[dict[str, Any]]) -> dict[str, Any]:
-            msg = (
-                results[0]["message"]
-                if len(results) == 1
-                else f"{'Unmerged' if unmerge else 'Merged'} cells in {len(results)} ranges"
-            )
+            msg = results[0]["message"] if len(results) == 1 else f"{'Unmerged' if unmerge else 'Merged'} cells in {len(results)} ranges"
             hidden_count = sum(r.get("hidden_count", 0) for r in results)
             hidden_cells: list[str] = []
             for r in results:
@@ -854,24 +736,12 @@ class MergeCells(ToolBase):
                 warnings.append(
                     Diagnostic(
                         code="MERGE_HIDES_CONTENT",
-                        message=(
-                            f"{hidden_count} cell(s) besides the top-left still hold content "
-                            "(see hidden_cells). The merge hides it but keeps it, and "
-                            'formulas still read it. Clear those cells with write_range (values "") '
-                            "if it should be gone, or write it into the top-left cell."
-                        ),
+                        message=(f'{hidden_count} cell(s) besides the top-left still hold content (see hidden_cells). The merge hides it but keeps it, and formulas still read it. Clear those cells with write_range (values "") if it should be gone, or write it into the top-left cell.'),
                     )
                 )
             return make_tool_ok(warnings=warnings, **fields)
 
-        return _mutate_ranges(
-            ctx.doc,
-            rn,
-            _("OfficeAgent: Merge cells"),
-            _apply_merge,
-            format_result=_format_merge,
-            bridge=bridge,
-        )
+        return _mutate_ranges(ctx.doc, rn, _("OfficeAgent: Merge cells"), _apply_merge, format_result=_format_merge, bridge=bridge)
 
 
 class SortRange(ToolCalcRangeBase):
@@ -901,17 +771,8 @@ class SortRange(ToolCalcRangeBase):
             "ascending": {"type": "boolean", "default": True, "description": ("true = smallest first; false = largest/highest first.")},
             "then_by": {
                 "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {"column": {"type": "integer"}, "ascending": {"type": "boolean"}},
-                    "required": ["column", "ascending"],
-                },
-                "description": (
-                    "Optional tie-break keys, applied in order when the keys before them are equal "
-                    "(sort_column/ascending is always the first key). Each item: "
-                    '{"column": 0-based index inside the range, "ascending": true|false}. '
-                    "Omit for a one-key sort."
-                ),
+                "items": {"type": "object", "properties": {"column": {"type": "integer"}, "ascending": {"type": "boolean"}}, "required": ["column", "ascending"]},
+                "description": ('Optional tie-break keys, applied in order when the keys before them are equal (sort_column/ascending is always the first key). Each item: {"column": 0-based index inside the range, "ascending": true|false}. Omit for a one-key sort.'),
             },
             "has_header": {"type": "boolean", "description": ("true when row 1 is labels; false only for a headerless block.")},
         },
@@ -942,9 +803,7 @@ class SortRange(ToolCalcRangeBase):
             addr = cell_range.getRangeAddress()
             sr, er = int(addr.StartRow), int(addr.EndRow)
             if er > sr:
-                return cell_range.getSpreadsheet().getCellRangeByPosition(
-                    int(addr.StartColumn), sr + 1, int(addr.EndColumn), er
-                )
+                return cell_range.getSpreadsheet().getCellRangeByPosition(int(addr.StartColumn), sr + 1, int(addr.EndColumn), er)
             return cell_range
 
         return _mutate_ranges(
@@ -1008,24 +867,14 @@ class DeleteStructure(_StructureTool):
 
     insert: ClassVar[bool] = False
     name: str | None = "delete_structure"
-    description: str = (
-        "Deletes rows or columns. Use for structural changes; prefer ranges for data operations. "
-        "Refused (nothing deleted) when formulas or named ranges would turn into #REF! unless confirm=true."
-    )
+    description: str = "Deletes rows or columns. Use for structural changes; prefer ranges for data operations. Refused (nothing deleted) when formulas or named ranges would turn into #REF! unless confirm=true."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "structure_type": {"type": "string", "enum": ["rows", "columns"], "description": "Type of structure to delete."},
             "start": {"type": ["integer", "string"], "description": _STRUCTURE_START_DESCRIPTION},
             "count": {"type": "integer", "default": _STRUCTURE_COUNT_DEFAULT, "description": "Number to delete."},
-            "confirm": {
-                "type": "boolean",
-                "default": False,
-                "description": (
-                    "Set true to delete even when formulas or named ranges would turn into #REF!. "
-                    "When false, such a delete is refused and nothing changes."
-                ),
-            },
+            "confirm": {"type": "boolean", "default": False, "description": ("Set true to delete even when formulas or named ranges would turn into #REF!. When false, such a delete is refused and nothing changes.")},
             "sheet": {"type": "string", "description": "Sheet name (active sheet if omitted)."},
         },
         "required": ["structure_type", "start"],

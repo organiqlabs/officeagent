@@ -11,13 +11,7 @@ import time
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from tests.writer.doc_builders import (
-    body_texts,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reset_body,
-)
+from tests.writer.doc_builders import body_texts, list_redlines, recording_as, reject_all_changes, reset_body
 
 
 def _align_second() -> None:
@@ -40,9 +34,7 @@ def test_edit_in_same_second_as_untagged_table_insert_is_fully_tagged_uno(ctx, d
     from plugin.writer.review_scan import is_agent_token
 
     prev = get_config("doc.agent_edit_review_mode")
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
     try:
         for _attempt in range(3):
             doc.setPropertyValue("RecordChanges", False)
@@ -52,9 +44,7 @@ def test_edit_in_same_second_as_untagged_table_insert_is_fully_tagged_uno(ctx, d
             doc.getText().setString("First one two three.")
             save({"doc.agent_edit_review_mode": "record"})
             _align_second()
-            r1 = ApplyDocumentContent().execute(
-                tctx, target="end", content="<table><tr><td>a</td><td>b</td></tr></table>"
-            )
+            r1 = ApplyDocumentContent().execute(tctx, target="end", content="<table><tr><td>a</td><td>b</td></tr></table>")
             assert r1.get("status") == "ok", r1
             r2 = ApplyDocumentContent().execute(tctx, target="search", old_content="two", content="2")
             assert r2.get("status") == "ok", r2
@@ -65,14 +55,8 @@ def test_edit_in_same_second_as_untagged_table_insert_is_fully_tagged_uno(ctx, d
             raise AssertionError(f"redlines did not land in the same clock second: {secs}")
 
         rows = list_redlines(doc)
-        del_row = next(
-            (r for r in rows if r["type"] == "Delete" and r["RedlineAuthor"] == "OfficeAgent (deletions)"),
-            None,
-        )
-        ins_row = next(
-            (r for r in rows if r["type"] == "Insert" and is_agent_token(r["RedlineComment"])),
-            None,
-        )
+        del_row = next((r for r in rows if r["type"] == "Delete" and r["RedlineAuthor"] == "OfficeAgent (deletions)"), None)
+        ins_row = next((r for r in rows if r["type"] == "Insert" and is_agent_token(r["RedlineComment"])), None)
         assert del_row is not None, f"missing tagged OfficeAgent (deletions) Delete row in {rows}"
         assert ins_row is not None, f"missing tagged Insert row in {rows}"
         assert is_agent_token(del_row["RedlineComment"]), del_row
@@ -93,9 +77,7 @@ def test_all_matches_after_stacked_delete_tags_later_matches_uno(ctx, doc):
 
     _para_break = uno.getConstantByName("com.sun.star.text.ControlCharacter.PARAGRAPH_BREAK")
     prev = get_config("doc.agent_edit_review_mode")
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
     try:
         for _attempt in range(3):
             doc.setPropertyValue("RecordChanges", False)
@@ -122,9 +104,7 @@ def test_all_matches_after_stacked_delete_tags_later_matches_uno(ctx, doc):
                 doc.setPropertyValue("RecordChanges", False)
                 review_authors.end(ctx, prior)
 
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="apple", content="pear", all_matches=True
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="apple", content="pear", all_matches=True)
             assert res.get("status") == "ok", res
             secs = _redline_seconds(doc)
             if len(set(secs)) == 1:

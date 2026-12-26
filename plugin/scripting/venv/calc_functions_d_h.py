@@ -333,10 +333,7 @@ def _eval_d_criteria(db: Any, field: Any, criteria: Any) -> list[Any] | None:
     # lcl_createExcelQuery (doubleref.cxx) makes one condition per criterion cell with text; an
     # error cell has no text. A row without any adds no condition, so it does not match every
     # record, unless no row has one.
-    crit_rows = [
-        [(crit_cols[j], c) for j, c in enumerate(crit_row) if not (is_blank_input(c) or is_calc_error(c))]
-        for crit_row in crit_arr[1:]
-    ]
+    crit_rows = [[(crit_cols[j], c) for j, c in enumerate(crit_row) if not (is_blank_input(c) or is_calc_error(c))] for crit_row in crit_arr[1:]]
     crit_rows = [r for r in crit_rows if r] or [[]]
     matching_vals: list[Any] = []
     for row in db_arr[1:]:
@@ -346,15 +343,7 @@ def _eval_d_criteria(db: Any, field: Any, criteria: Any) -> list[Any] | None:
     return matching_vals
 
 
-def _dagg(
-    database: Any,
-    field: Any,
-    criteria: Any,
-    reduce: Callable[[np.ndarray], Any],
-    *,
-    min_n: int = 0,
-    empty: float = float("nan"),
-) -> float | str:
+def _dagg(database: Any, field: Any, criteria: Any, reduce: Callable[[np.ndarray], Any], *, min_n: int = 0, empty: float = float("nan")) -> float | str:
     """Shared body of the numeric D* functions.
 
     ``None`` from ``_eval_d_criteria`` is an illegal database, field, or
@@ -452,15 +441,7 @@ def ddb(cost: Any, salvage: Any, life: Any, period: Any, factor: Any = 2) -> flo
     life_val = float(life)
     per = float(period)
     f = float(factor)
-    if (
-        not all(map(math.isfinite, (c, s, life_val, per, f)))
-        or c < 0.0
-        or s < 0.0
-        or f <= 0.0
-        or s > c
-        or per < 1.0
-        or per > life_val
-    ):
+    if not all(map(math.isfinite, (c, s, life_val, per, f))) or c < 0.0 or s < 0.0 or f <= 0.0 or s > c or per < 1.0 or per > life_val:
         return ILLEGAL_ARGUMENT_NAN
     rate = f / life_val
     if rate >= 1.0:
@@ -904,17 +885,8 @@ def filter(range_arr: Any, criteria: Any, if_empty: Any = NESTED_ARRAY_NAN) -> A
             include.append(x is not None and x != "" and float(x) > 0)
         if not any(include):
             return if_empty
-        row = (
-            (arr.ndim == 1 and crit.size == arr.size)
-            or (arr.ndim == 2 and (
-                (crit.ndim == 1 and crit.size == arr.shape[0])
-                or (crit.ndim == 2 and crit.shape == (arr.shape[0], 1))
-            ))
-        )
-        col = arr.ndim == 2 and (
-            (crit.ndim == 1 and crit.size == arr.shape[1])
-            or (crit.ndim == 2 and crit.shape == (1, arr.shape[1]))
-        )
+        row = (arr.ndim == 1 and crit.size == arr.size) or (arr.ndim == 2 and ((crit.ndim == 1 and crit.size == arr.shape[0]) or (crit.ndim == 2 and crit.shape == (arr.shape[0], 1))))
+        col = arr.ndim == 2 and ((crit.ndim == 1 and crit.size == arr.shape[1]) or (crit.ndim == 2 and crit.shape == (1, arr.shape[1])))
         # ScFilter needs more than one include element along the filtered axis.
         if crit.size == 1 or not (row or col):
             return "Err:504"

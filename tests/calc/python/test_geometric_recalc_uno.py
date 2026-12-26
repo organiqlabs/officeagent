@@ -22,11 +22,7 @@ from plugin.doc.text_helpers import iter_elements
 from plugin.framework.config import save
 from plugin.testing_runner import current_office, native_test, on_github_actions
 from plugin.tests.testing_utils import with_native_doc
-from tests.harness.uno_profile_config import (
-    profile_config_path,
-    profile_config_values,
-    settle_soffice_config,
-)
+from tests.harness.uno_profile_config import profile_config_path, profile_config_values, settle_soffice_config
 from com.sun.star.util import XModifyListener
 from tests.testing_utils import TestingFactory
 
@@ -60,11 +56,7 @@ def test_geometric_formula_io_roundtrip(ctx, doc):
     # --- Probe: what does getFormula actually store? ---
     # Confirmed on Classic (Linux): =py("…"; $C$5) — has '=', lowercase py,
     # keeps $, no sheet prefix, not OriginalName. Splice uses parts.prefix.
-    samples = {
-        "quoted_abs": _store(a2, '=PY("y"; $C$5)'),
-        "quoted_range": _store(b1, '=PY("np.mean(data)"; B1:B10)'),
-        "code_in_cell": _store(sheet.getCellByPosition(3, 0), "=PY($A$1; B1:B10)"),
-    }
+    samples = {"quoted_abs": _store(a2, '=PY("y"; $C$5)'), "quoted_range": _store(b1, '=PY("np.mean(data)"; B1:B10)'), "code_in_cell": _store(sheet.getCellByPosition(3, 0), "=PY($A$1; B1:B10)")}
 
     # 1) =PY("y"; $C$5) attach predecessor — $C$5 stays absolute.
     stored = samples["quoted_abs"]
@@ -243,16 +235,12 @@ def _leftover_shared_diag(a1, a3) -> str:
         venv = ""
     lines = [
         "leftover diag client_mode=%s venv=%r" % (mode, venv),
-        "leftover diag A1 value=%r error=%r string=%r formula=%r"
-        % (a1.getValue(), a1.getError(), a1.getString(), a1.getFormula()),
-        "leftover diag A3 value=%r error=%r string=%r formula=%r"
-        % (a3.getValue(), a3.getError(), a3.getString(), a3.getFormula()),
+        "leftover diag A1 value=%r error=%r string=%r formula=%r" % (a1.getValue(), a1.getError(), a1.getString(), a1.getFormula()),
+        "leftover diag A3 value=%r error=%r string=%r formula=%r" % (a3.getValue(), a3.getError(), a3.getString(), a3.getFormula()),
     ]
     path = str(profile_config_path())
     try:
-        settings: Any = profile_config_values(
-            "scripting.python_session_mode", "scripting.python_venv_path"
-        )
+        settings: Any = profile_config_values("scripting.python_session_mode", "scripting.python_venv_path")
     except (AssertionError, OSError) as exc:
         settings = "<unreadable %s>" % exc
     lines.append("leftover diag file=%s settings=%r" % (path, settings))
@@ -265,30 +253,16 @@ def _leftover_shared_diag(a1, a3) -> str:
             body = None
         if body is not None:
             needles = ("PYTHON eval:", "excel_py lifecycle:", "geometric on_open")
-            hits = [
-                line.strip()
-                for line in body.splitlines()
-                if any(needle in line for needle in needles)
-            ]
+            hits = [line.strip() for line in body.splitlines() if any(needle in line for needle in needles)]
             # Worker tail hid soffice session_id=None. These lines are the eval.
             shown = hits[-12:] if hits else ["<no PYTHON eval / lifecycle lines>"]
-            lines.append(
-                "leftover diag log=%s hits=%s"
-                % (debug_log, " || ".join(shown).replace("\n", " "))
-            )
+            lines.append("leftover diag log=%s hits=%s" % (debug_log, " || ".join(shown).replace("\n", " ")))
     blob = " | ".join(lines)
     _progress(blob)
     return blob
 
 
-def _wait_cell_value(
-    doc,
-    cell,
-    expected: float,
-    timeout: float = 8.0,
-    *,
-    fail_fast_substrings: tuple[str, ...] = (),
-) -> bool:
+def _wait_cell_value(doc, cell, expected: float, timeout: float = 8.0, *, fail_fast_substrings: tuple[str, ...] = ()) -> bool:
     """True if *cell* reaches *expected*. False if sheet =PY is #NAME? (no add-in)."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -300,31 +274,13 @@ def _wait_cell_value(
         text = str(cell.getString() or "")
         for needle in fail_fast_substrings:
             if needle in text:
-                raise AssertionError(
-                    "cell did not become %r: value=%r error=%r string=%r formula=%r"
-                    % (
-                        expected,
-                        cell.getValue(),
-                        cell.getError(),
-                        text,
-                        cell.getFormula(),
-                    )
-                )
+                raise AssertionError("cell did not become %r: value=%r error=%r string=%r formula=%r" % (expected, cell.getValue(), cell.getError(), text, cell.getFormula()))
         time.sleep(0.05)
     if cell.getValue() == expected:
         return True
     if cell.getError() in _PY_UNREGISTERED:
         return False
-    raise AssertionError(
-        "cell did not become %r: value=%r error=%r string=%r formula=%r"
-        % (
-            expected,
-            cell.getValue(),
-            cell.getError(),
-            cell.getString(),
-            cell.getFormula(),
-        )
-    )
+    raise AssertionError("cell did not become %r: value=%r error=%r string=%r formula=%r" % (expected, cell.getValue(), cell.getError(), cell.getString(), cell.getFormula()))
 
 
 def _skip_if_py_unregistered(cell, *, test_name: str) -> bool:
@@ -333,20 +289,11 @@ def _skip_if_py_unregistered(cell, *, test_name: str) -> bool:
         return False
     if on_github_actions():
         raise AssertionError(
-            "[%s] sheet =PY() is #NAME? on GitHub Actions (error=%r value=%r formula=%r). "
-            "testing_runner must seed OfficeAgent into the throwaway UserInstallation "
-            "from the user-level uno_packages that register-built-oxt wrote."
-            % (test_name, cell.getError(), cell.getValue(), cell.getFormula())
+            "[%s] sheet =PY() is #NAME? on GitHub Actions (error=%r value=%r formula=%r). testing_runner must seed OfficeAgent into the throwaway UserInstallation from the user-level uno_packages that register-built-oxt wrote." % (test_name, cell.getError(), cell.getValue(), cell.getFormula())
         )
     from plugin.framework.logging import log
 
-    log.warning(
-        "[%s] skip live sheet eval — value=%r error=%r formula=%r (add-in not registered)",
-        test_name,
-        cell.getValue(),
-        cell.getError(),
-        cell.getFormula(),
-    )
+    log.warning("[%s] skip live sheet eval — value=%r error=%r formula=%r (add-in not registered)", test_name, cell.getValue(), cell.getError(), cell.getFormula())
     return True
 
 
@@ -389,10 +336,7 @@ def test_geometric_insert_delete_undo_three_cell_column(ctx, doc):
         assert "PY" in restored.upper(), restored
         # One undo may restore only A2; flush re-links A3 to it either way.
         _flush(ctx, doc, sheet)
-        assert _pred(str(a3.getFormula() or "")) == "A2", (
-            a2.getFormula(),
-            a3.getFormula(),
-        )
+        assert _pred(str(a3.getFormula() or "")) == "A2", (a2.getFormula(), a3.getFormula())
 
         # Successor-becomes-first → remove-field.
         a2.setFormula("")
@@ -474,24 +418,13 @@ def test_geometric_shared_kernel_a3_reads_a1_f9_stable(ctx, doc):
 
         try:
             # Isolated NameError will not become 41; do not poll for 8s.
-            reached = _wait_cell_value(
-                doc,
-                a3,
-                41.0,
-                timeout=2.0,
-                fail_fast_substrings=("not defined",),
-            )
+            reached = _wait_cell_value(doc, a3, 41.0, timeout=2.0, fail_fast_substrings=("not defined",))
         except AssertionError as exc:
             raise AssertionError("%s | %s" % (exc, _leftover_shared_diag(a1, a3))) from exc
         if not reached:
-            if _skip_if_py_unregistered(
-                a1, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable"
-            ):
+            if _skip_if_py_unregistered(a1, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable"):
                 return
-            raise AssertionError(
-                "A3 did not become 41 after attach+F9: %s"
-                % _leftover_shared_diag(a1, a3)
-            )
+            raise AssertionError("A3 did not become 41 after attach+F9: %s" % _leftover_shared_diag(a1, a3))
         if a3.getValue() != 41.0:
             raise AssertionError(_leftover_shared_diag(a1, a3))
 
@@ -538,9 +471,7 @@ def test_geometric_chained_origin_still_auto_spills(ctx, doc):
         assert is_matching_py_formula(stored, spill_code, sheet=sheet, doc=doc), stored
 
         if a1.getError() in _PY_UNREGISTERED or a3.getError() in _PY_UNREGISTERED:
-            if _skip_if_py_unregistered(
-                a1, test_name="test_geometric_chained_origin_still_auto_spills"
-            ):
+            if _skip_if_py_unregistered(a1, test_name="test_geometric_chained_origin_still_auto_spills"):
                 return
 
         # Pass the spill registry key (RuntimeUID), like the real caller. A pooled doc can
@@ -548,16 +479,7 @@ def test_geometric_chained_origin_still_auto_spills(ctx, doc):
         st = WorkbookState.for_doc(doc)
         assert st is not None
         doc_url = st.key
-        perform_deferred_spill(
-            sheet.Name,
-            2,
-            0,
-            [[10, 20], [30, 40]],
-            doc=doc,
-            sheet=sheet,
-            code=spill_code,
-            key=doc_url,
-        )
+        perform_deferred_spill(sheet.Name, 2, 0, [[10, 20], [30, 40]], doc=doc, sheet=sheet, code=spill_code, key=doc_url)
         assert a3.getString() != "#SPILL!", a3.getString()
         assert sheet.getCellByPosition(1, 2).getValue() == 20.0
         assert sheet.getCellByPosition(0, 3).getValue() == 30.0
@@ -586,10 +508,7 @@ def test_geometric_hidden_undo_and_locked_unit(ctx, doc):
     an empty stack is one locked unit (spec §5: may appear as one undo
     action), not a hidden-under-nothing no-op and not a fragment per cell.
     """
-    from plugin.calc.python.geometric_recalc import (
-        reconcile,
-        reset_geometric_runtime_for_tests,
-    )
+    from plugin.calc.python.geometric_recalc import reconcile, reset_geometric_runtime_for_tests
     from plugin.tests.testing_utils import _clear_undo
     from plugin.testing_runner import _progress_verbose as _progress
 
@@ -617,36 +536,19 @@ def test_geometric_hidden_undo_and_locked_unit(ctx, doc):
         a5_setup = sheet.getCellByPosition(0, 4)
         a5_setup.setFormula('=PY("lock_fifth")')
         _clear_undo(doc)
-        _progress(
-            "geometric locked-unit pre-reconcile undo=%s locked=%s titles=%s"
-            % (
-                um.isUndoPossible(),
-                getattr(um, "isLocked", lambda: None)(),
-                _undo_titles(um),
-            )
-        )
-        assert um.isUndoPossible() is False, (
-            "setup: empty stack required for the lock() path, leftover %s"
-            % _undo_titles(um)
-        )
+        _progress("geometric locked-unit pre-reconcile undo=%s locked=%s titles=%s" % (um.isUndoPossible(), getattr(um, "isLocked", lambda: None)(), _undo_titles(um)))
+        assert um.isUndoPossible() is False, "setup: empty stack required for the lock() path, leftover %s" % _undo_titles(um)
         locked_before = _undo_titles(um)
         reconcile(ctx, doc)
         assert _pred(str(a3.getFormula() or "")) == "A1", a3.getFormula()
         assert _pred(str(a5_setup.getFormula() or "")) == "A3", a5_setup.getFormula()
         locked_after = _undo_titles(um)
-        _progress(
-            "geometric locked-unit titles before=%s after=%s undo=%s"
-            % (locked_before, locked_after, um.isUndoPossible())
-        )
+        _progress("geometric locked-unit titles before=%s after=%s undo=%s" % (locked_before, locked_after, um.isUndoPossible()))
         # Spec §5 / §10: empty-stack reconcile is one unit (lock() or one
         # coalesced Input), not a fragment per rewritten cell. Two successors
         # attached; more than one new title would be the fragmentation bug.
         new_titles = len(locked_after) - len(locked_before)
-        assert new_titles <= 1, (
-            "flag-on reconcile must be one locked unit, not per-cell fragments: "
-            "%s vs %s"
-            % (locked_after, locked_before)
-        )
+        assert new_titles <= 1, "flag-on reconcile must be one locked unit, not per-cell fragments: %s vs %s" % (locked_after, locked_before)
 
         # --- Hidden under the user edit (isUndoPossible) ---
         a7 = sheet.getCellByPosition(0, 6)
@@ -658,14 +560,8 @@ def test_geometric_hidden_undo_and_locked_unit(ctx, doc):
         _flush(ctx, doc, sheet)
         assert _pred(str(a7.getFormula() or "")) == "A5", a7.getFormula()
         titles_after = _undo_titles(um)
-        _progress(
-            "geometric hidden-undo titles before=%s after=%s"
-            % (titles_before, titles_after)
-        )
-        assert titles_after == titles_before, (
-            "geometric rewrite added extra undo actions: %s vs %s"
-            % (titles_after, titles_before)
-        )
+        _progress("geometric hidden-undo titles before=%s after=%s" % (titles_before, titles_after))
+        assert titles_after == titles_before, "geometric rewrite added extra undo actions: %s vs %s" % (titles_after, titles_before)
     finally:
         _restore_geometric_flag(previous)
 
@@ -733,15 +629,7 @@ def test_geometric_repair_setformula_does_not_reenter(ctx, doc):
         # Direct document reconcile: _DISPATCHING stays false.
         geo.reconcile(ctx, doc)
         assert _pred(str(a3.getFormula() or "")) == "A1", a3.getFormula()
-        _progress(
-            "geometric reenter apply=%s repair=%s listener_hits=%s nested_growth=%s"
-            % (
-                apply_enters,
-                repair_calls,
-                probe.repairing_hits,
-                probe.nested_apply_growth,
-            )
-        )
+        _progress("geometric reenter apply=%s repair=%s listener_hits=%s nested_growth=%s" % (apply_enters, repair_calls, probe.repairing_hits, probe.nested_apply_growth))
         assert apply_enters, "repair never applied a patch"
         assert len(apply_enters) == 1, apply_enters
         assert repair_calls, repair_calls
@@ -751,10 +639,7 @@ def test_geometric_repair_setformula_does_not_reenter(ctx, doc):
         # swallowed the listener, the explicit nest inside _counting_apply
         # still proved _RUNTIME.repairing.
         if probe.repairing_hits == 0:
-            _progress(
-                "geometric reenter: modify listener saw 0 repairing hits; "
-                "nested reconcile during apply still no-op'd"
-            )
+            _progress("geometric reenter: modify listener saw 0 repairing hits; nested reconcile during apply still no-op'd")
     finally:
         geo._apply_patches_to_sheet = orig_apply
         geo._repair_one_sheet = orig_repair
@@ -774,12 +659,7 @@ def test_geometric_isolated_flag_on_noop_and_strip(ctx, doc):
     strips with the same key read from the caller document.
     """
     from plugin.calc.python.function import build_cell_context
-    from plugin.calc.python.geometric_recalc import (
-        _RUNTIME,
-        maybe_geometric_on_document_open,
-        maybe_strip_geometric_eval_args,
-        reset_geometric_runtime_for_tests,
-    )
+    from plugin.calc.python.geometric_recalc import _RUNTIME, maybe_geometric_on_document_open, maybe_strip_geometric_eval_args, reset_geometric_runtime_for_tests
     from plugin.calc.python.workbook_state import WorkbookState
     from plugin.scripting.session_manager import workbook_session_id
     from plugin.testing_runner import _progress_verbose as _progress
@@ -820,10 +700,7 @@ def test_geometric_isolated_flag_on_noop_and_strip(ctx, doc):
 
         # Strip-safe from the live UNO repair; client eval reads the same sid.
         safe = _RUNTIME.strip_safe
-        assert any(
-            key.workbook_key == sid and key.resolved_code == mean_code and key.n_args == 2
-            for key in safe
-        ), safe
+        assert any(key.workbook_key == sid and key.resolved_code == mean_code and key.n_args == 2 for key in safe), safe
         col = ((10.0,), (20.0,), (30.0,))
         pred = ((0.0,),)
         cell = build_cell_context(ctx, doc, mean_code, on_main=True)
@@ -836,9 +713,7 @@ def test_geometric_isolated_flag_on_noop_and_strip(ctx, doc):
         # calculateAll is enough for a NameError; a Shared leak would be 41.
         doc.calculateAll()
         if a1.getError() in _PY_UNREGISTERED or a3.getError() in _PY_UNREGISTERED:
-            if _skip_if_py_unregistered(
-                a1, test_name="test_geometric_isolated_flag_on_noop_and_strip"
-            ):
+            if _skip_if_py_unregistered(a1, test_name="test_geometric_isolated_flag_on_noop_and_strip"):
                 return
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline and a3.getValue() != 41.0:
@@ -847,18 +722,13 @@ def test_geometric_isolated_flag_on_noop_and_strip(ctx, doc):
             doc.calculateAll()
             time.sleep(0.05)
         if a3.getError() in _PY_UNREGISTERED:
-            if _skip_if_py_unregistered(
-                a1, test_name="test_geometric_isolated_flag_on_noop_and_strip"
-            ):
+            if _skip_if_py_unregistered(a1, test_name="test_geometric_isolated_flag_on_noop_and_strip"):
                 return
         assert a3.getValue() != 41.0, _leftover_shared_diag(a1, a3)
 
         # Live soffice eval of np.mean is office-Python (GHA often has no
         # numpy). Client-side maybe_strip above is the arity proof.
-        _progress(
-            "geometric isolated live A2 value=%r error=%r string=%r formula=%r"
-            % (a2.getValue(), a2.getError(), a2.getString(), a2.getFormula())
-        )
+        _progress("geometric isolated live A2 value=%r error=%r string=%r formula=%r" % (a2.getValue(), a2.getError(), a2.getString(), a2.getFormula()))
     finally:
         save({"scripting.python_session_mode": "isolated"})
         _restore_geometric_flag(previous)

@@ -14,6 +14,7 @@ from typing import Any, Callable, NamedTuple
 
 from plugin.doc.compound_undo import next_surgical_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, enumerable_range, go_right, iter_elements
+
 # Module-qualified on purpose: reads resolve through plugin.framework.config.get_config at
 # call time, so scoped config overrides apply; a from-import would bind the function object.
 from plugin.framework import config
@@ -47,10 +48,7 @@ class _Segment(NamedTuple):
 # Portions a recorded surgical edit keeps in place, as fixed points between text segments.
 # Notes and fieldmarks are included; content controls and ruby are left out because Reject All
 # after an ODT reload or export changes them.
-_FIXED_PORTIONS = (
-    frozenset(("TextField", "Annotation", "AnnotationEnd", "Frame", "Footnote"))
-    | edit_locks.FORM_FIELD_PORTIONS
-)
+_FIXED_PORTIONS = frozenset(("TextField", "Annotation", "AnnotationEnd", "Frame", "Footnote")) | edit_locks.FORM_FIELD_PORTIONS
 
 
 def _segment_holding(se: SubEdit, segments: list[_Segment]) -> _Segment | None:
@@ -82,9 +80,7 @@ def _joins_struck_run_at_gap(se: SubEdit, segments: list[_Segment], spans: list[
         return False
     deletes = _delete_spans(spans)
     gaps = {a.end for a, b in zip(segments, segments[1:]) if a.end == b.start}
-    return (se.old_start in gaps and any(end == se.old_start for _start, end in deletes)) or (
-        se.old_end in gaps and any(start == se.old_end for start, _end in deletes)
-    )
+    return (se.old_start in gaps and any(end == se.old_start for _start, end in deletes)) or (se.old_end in gaps and any(start == se.old_end for start, _end in deletes))
 
 
 def _trim_to_segment(se: SubEdit, segments: list[_Segment], raw: str) -> SubEdit:
@@ -102,36 +98,15 @@ def _trim_to_segment(se: SubEdit, segments: list[_Segment], raw: str) -> SubEdit
     if _segment_holding(se, segments) is not None:
         return se
     new = se.new_text
-    lo = max(
-        (
-            seg.start
-            for seg in segments
-            if se.old_start < seg.start <= se.old_end and new.startswith(raw[se.old_start:seg.start])
-        ),
-        default=se.old_start,
-    )
+    lo = max((seg.start for seg in segments if se.old_start < seg.start <= se.old_end and new.startswith(raw[se.old_start : seg.start])), default=se.old_start)
     head = lo - se.old_start
-    hi = min(
-        (
-            seg.end
-            for seg in segments
-            if lo <= seg.end < se.old_end and new[head:].endswith(raw[seg.end:se.old_end])
-        ),
-        default=se.old_end,
-    )
+    hi = min((seg.end for seg in segments if lo <= seg.end < se.old_end and new[head:].endswith(raw[seg.end : se.old_end])), default=se.old_end)
     if lo == se.old_start and hi == se.old_end:
         return se
     return SubEdit(lo, hi, raw[lo:hi], new[head : len(new) - (se.old_end - hi)])
 
 
-def _block_redline_spans(
-    found: Any,
-    *,
-    bookmark_offsets: set[int],
-    segments: list[_Segment] | None = None,
-    fixed_portion_offsets: set[int] | None = None,
-    bookmark_kinds: dict[int, set[BookmarkPortionKind]] | None = None,
-) -> list[_BlockChange] | None:
+def _block_redline_spans(found: Any, *, bookmark_offsets: set[int], segments: list[_Segment] | None = None, fixed_portion_offsets: set[int] | None = None, bookmark_kinds: dict[int, set[BookmarkPortionKind]] | None = None) -> list[_BlockChange] | None:
     """Return pending redline spans in *found* as code-point offsets into ``found.getString()``, or None if unsafe.
 
     Offsets are code points, as ``goRight`` and ``split_change`` count them. When *segments* is a
@@ -247,9 +222,7 @@ def _strip_delete_spans(raw: str, deletes: list[tuple[int, int]]) -> str:
     return "".join(parts)
 
 
-def _visible_sub_edits(
-    raw: str, new_text: str, spans: list[_BlockChange], threshold: float
-) -> SplitResult:
+def _visible_sub_edits(raw: str, new_text: str, spans: list[_BlockChange], threshold: float) -> SplitResult:
     """Diff *new_text* against the visible text (pending Delete spans removed) and map offsets to *raw*.
 
     For a non-empty sub-edit, ``old_start`` maps after a struck run at the same visible offset
@@ -348,11 +321,11 @@ def paragraph_window_text(doc: Any, anchor: Any | None, max_chars: int = _EDITED
         text = anchor.getText()
         start = text.createTextCursorByRange(anchor.getStart())
         start.gotoStartOfParagraph(False)
-        start.gotoPreviousParagraph(False)   # False at the first paragraph -> stays put
+        start.gotoPreviousParagraph(False)  # False at the first paragraph -> stays put
         start.gotoStartOfParagraph(False)
         end = text.createTextCursorByRange(anchor.getEnd())
         end.gotoEndOfParagraph(False)
-        end.gotoNextParagraph(False)         # False at the last paragraph -> stays put
+        end.gotoNextParagraph(False)  # False at the last paragraph -> stays put
         end.gotoEndOfParagraph(False)
         span = text.createTextCursorByRange(start.getStart())
         span.gotoRange(end.getEnd(), True)
@@ -412,9 +385,7 @@ def _trim_bookmark_sub_edit(se: SubEdit, bm_offsets: set[int], old_len: int) -> 
     """
     if se.old_start == se.old_end:
         return se, False
-    if not se.new_text and any(
-        se.old_start <= off < se.old_end or off == se.old_end == old_len for off in bm_offsets
-    ):
+    if not se.new_text and any(se.old_start <= off < se.old_end or off == se.old_end == old_len for off in bm_offsets):
         return se, True
     if any(se.old_start < off < se.old_end for off in bm_offsets):
         return se, True
@@ -458,30 +429,17 @@ def _bookmark_forces_whole(se: SubEdit, bookmark_kinds: dict[int, set[BookmarkPo
     return not se.new_text and "start" in at_start and "end" in at_end
 
 
-def _plan_sub_edits(
-    old_vis: str,
-    new_text: str,
-    spans: list[_BlockChange] | None,
-    segments: list[_Segment] | None,
-    bm_offsets: set[int],
-    bm_kinds: dict[int, set[BookmarkPortionKind]],
-) -> list[SubEdit] | None:
+def _plan_sub_edits(old_vis: str, new_text: str, spans: list[_BlockChange] | None, segments: list[_Segment] | None, bm_offsets: set[int], bm_kinds: dict[int, set[BookmarkPortionKind]]) -> list[SubEdit] | None:
     """Plan surgical sub-edits for *old_vis* -> *new_text*.
 
     Returns ``[]`` when the visible text is unchanged, or ``None`` when the block must be
     replaced whole.
     """
-    result = _visible_sub_edits(
-        old_vis, new_text, spans or [], config.get_config("doc.agent_edit_diff_threshold")
-    )
+    result = _visible_sub_edits(old_vis, new_text, spans or [], config.get_config("doc.agent_edit_diff_threshold"))
     if result.is_surgical and not result.sub_edits:
         return []
 
-    if (
-        spans is None
-        or not result.is_surgical
-        or len(result.sub_edits) > config.get_config("doc.agent_edit_max_surgical_runs")
-    ):
+    if spans is None or not result.is_surgical or len(result.sub_edits) > config.get_config("doc.agent_edit_max_surgical_runs"):
         return None
 
     if segments is None:
@@ -510,29 +468,13 @@ def _plan_sub_edits(
     # holding struck text is not cut, because the visible diff never saw that text, so a cut could
     # leave it struck under new text that repeats it; the check below refuses it whole.
     deletes = _delete_spans(spans)
-    sub_edits = [
-        se
-        if any(start < se.old_end and se.old_start < end for start, end in deletes)
-        else _cut_bookmark_append(_trim_to_segment(se, segments, old_vis), bm_offsets)
-        for se in result.sub_edits
-    ]
-    if any(
-        _touches_pending_change(se, spans, recording=True)
-        or _segment_holding(se, segments) is None
-        or _joins_struck_run_at_gap(se, segments, spans)
-        or _bookmark_forces_whole(se, bm_kinds)
-        for se in sub_edits
-    ):
+    sub_edits = [se if any(start < se.old_end and se.old_start < end for start, end in deletes) else _cut_bookmark_append(_trim_to_segment(se, segments, old_vis), bm_offsets) for se in result.sub_edits]
+    if any(_touches_pending_change(se, spans, recording=True) or _segment_holding(se, segments) is None or _joins_struck_run_at_gap(se, segments, spans) or _bookmark_forces_whole(se, bm_kinds) for se in sub_edits):
         return None
     return sub_edits
 
 
-def _select_verified(
-    text: Any,
-    anchor: Any,
-    segments: list[_Segment] | None,
-    se: SubEdit,
-) -> Any | None:
+def _select_verified(text: Any, anchor: Any, segments: list[_Segment] | None, se: SubEdit) -> Any | None:
     seg = _segment_holding(se, segments) if segments is not None else None
     if seg is not None:
         sub = text.createTextCursorByRange(seg.anchor)
@@ -549,37 +491,14 @@ def _select_verified(
     return sub
 
 
-def _apply_sub_edit(
-    doc: Any,
-    text: Any,
-    anchor: Any,
-    segments: list[_Segment] | None,
-    se: SubEdit,
-    split_author: bool,
-    flattened: list[Any] | None,
-    *,
-    allow_host_cell: bool = False,
-) -> None:
+def _apply_sub_edit(doc: Any, text: Any, anchor: Any, segments: list[_Segment] | None, se: SubEdit, split_author: bool, flattened: list[Any] | None, *, allow_host_cell: bool = False) -> None:
     sub = _select_verified(text, anchor, segments, se)
     if sub is None:
-        raise RuntimeError(
-            "surgical sub-edit offset drifted at apply time; aborting to avoid corruption"
-        )
-    replace_preserving_format(
-        doc,
-        sub,
-        se.new_text,
-        in_undo_context=True,
-        split_author=split_author,
-        flattened=flattened,
-        across_bookmarks=True,
-        allow_host_cell=allow_host_cell,
-    )
+        raise RuntimeError("surgical sub-edit offset drifted at apply time; aborting to avoid corruption")
+    replace_preserving_format(doc, sub, se.new_text, in_undo_context=True, split_author=split_author, flattened=flattened, across_bookmarks=True, allow_host_cell=allow_host_cell)
 
 
-def _paired_paragraph_words(
-    doc: Any, split_author: bool, flattened: list[Any], *, allow_host_cell: bool = False
-) -> Callable[[Any, str], bool]:
+def _paired_paragraph_words(doc: Any, split_author: bool, flattened: list[Any], *, allow_host_cell: bool = False) -> Callable[[Any, str], bool]:
     """Return a paragraph editor that records each changed paired paragraph word by word.
 
     Returns False for a whole-paragraph strike whenever ``_plan_sub_edits`` declines, a
@@ -588,16 +507,12 @@ def _paired_paragraph_words(
     paragraph (``IsPrevPos`` / ``PreAppendInsertRedline``,
     ``sw/source/core/doc/DocumentRedlineManager.cxx``), so Reject All would remove the break.
     """
+
     def edit(span: Any, new_line: str) -> bool:
         segments: list[_Segment] = []
         bm_offsets: set[int] = set()
         bm_kinds: dict[int, set[BookmarkPortionKind]] = {}
-        spans = _block_redline_spans(
-            span,
-            bookmark_offsets=bm_offsets,
-            segments=segments,
-            bookmark_kinds=bm_kinds,
-        )
+        spans = _block_redline_spans(span, bookmark_offsets=bm_offsets, segments=segments, bookmark_kinds=bm_kinds)
         sub_edits = _plan_sub_edits(span.getString(), new_line, spans, segments, bm_offsets, bm_kinds)
         if sub_edits is None or any(se.old_start == se.old_end == 0 for se in sub_edits):
             return False
@@ -610,25 +525,14 @@ def _paired_paragraph_words(
         # Re-select at apply time: a cursor's end grows over an insert at its position
         # (see format_preserving_replace._ClippedParas).
         for se in sorted(sub_edits, key=lambda e: e.old_start, reverse=True):
-            _apply_sub_edit(
-                doc, text, anchor, segments, se, split_author, flattened, allow_host_cell=allow_host_cell
-            )
+            _apply_sub_edit(doc, text, anchor, segments, se, split_author, flattened, allow_host_cell=allow_host_cell)
         return True
 
     return edit
 
 
 def record_preserve_replace(
-    session: EditReviewSession,
-    doc: Any,
-    found: Any,
-    new_text: str,
-    review: bool,
-    *,
-    old_text: str | None = None,
-    before_write: Callable[[list[Any]], None] | None = None,
-    deleted_notes: list[str] | None = None,
-    allow_host_cell: bool = False,
+    session: EditReviewSession, doc: Any, found: Any, new_text: str, review: bool, *, old_text: str | None = None, before_write: Callable[[list[Any]], None] | None = None, deleted_notes: list[str] | None = None, allow_host_cell: bool = False
 ) -> write_report.FormattingOutcome:
     """Replace *found* with *new_text* while preserving formatting, splitting into surgical
     per-word sub-edits in every mode (untracked, user recording, Record/Wait).
@@ -691,13 +595,7 @@ def record_preserve_replace(
     bm_kinds: dict[int, set[BookmarkPortionKind]] = {}
     fixed_portion_offsets: set[int] = set()
     segments: list[_Segment] | None = [] if recording else None
-    spans = _block_redline_spans(
-        found,
-        bookmark_offsets=bm_offsets,
-        segments=segments,
-        fixed_portion_offsets=fixed_portion_offsets,
-        bookmark_kinds=bm_kinds,
-    )
+    spans = _block_redline_spans(found, bookmark_offsets=bm_offsets, segments=segments, fixed_portion_offsets=fixed_portion_offsets, bookmark_kinds=bm_kinds)
     old_vis = found.getString()
     if "\xa0" in new_text:
         new_text = normalize_replaced_nbsp(old_vis, new_text, prev_char=char_before_range(found))
@@ -706,23 +604,10 @@ def record_preserve_replace(
         new_text = project_lenient_replacement(visible_doc, old_text, new_text)
     # A checkbox or drop-down makes _block_redline_spans return None (untracked, or several
     # paragraphs) or list a fixed portion (recorded), so a plain-text block skips this portion walk.
-    if (spans is None or fixed_portion_offsets) and (
-        gaps := form_field_gaps(found, new_text, untracked=not recording)
-    ) is not None:
+    if (spans is None or fixed_portion_offsets) and (gaps := form_field_gaps(found, new_text, untracked=not recording)) is not None:
         report = write_report.WriteReport(formatting=write_report.FORMATTING_UNCHANGED)
         for gap, gap_text in reversed(gaps):
-            report.note_formatting(
-                record_preserve_replace(
-                    session,
-                    doc,
-                    gap,
-                    gap_text,
-                    review,
-                    before_write=before_write,
-                    deleted_notes=deleted_notes,
-                    allow_host_cell=allow_host_cell,
-                )
-            )
+            report.note_formatting(record_preserve_replace(session, doc, gap, gap_text, review, before_write=before_write, deleted_notes=deleted_notes, allow_host_cell=allow_host_cell))
         return report.formatting
 
     def _whole() -> write_report.FormattingOutcome:
@@ -733,27 +618,22 @@ def record_preserve_replace(
         edit_para = _paired_paragraph_words(doc, split_author, flattened, allow_host_cell=allow_host_cell)
         if split_author:
             wrote = run_in_undo_group(
-                doc, session,
+                doc,
+                session,
                 lambda: session.record_mutation(
-                    lambda: replace_preserving_format(
-                        doc, found, new_text,
-                        in_undo_context=True, split_author=split_author,
-                        deleted_notes=deleted_notes, edit_paragraph=edit_para,
-                        flattened=flattened, remapped=remapped,
-                        allow_host_cell=allow_host_cell),
-                    original_preview=bounded_preview(old_vis), proposed_preview=bounded_preview(new_text)),
+                    lambda: replace_preserving_format(doc, found, new_text, in_undo_context=True, split_author=split_author, deleted_notes=deleted_notes, edit_paragraph=edit_para, flattened=flattened, remapped=remapped, allow_host_cell=allow_host_cell),
+                    original_preview=bounded_preview(old_vis),
+                    proposed_preview=bounded_preview(new_text),
+                ),
                 enter_session=False,
                 title=next_surgical_undo_title(),
             )
         else:
             wrote = session.record_mutation(
-                lambda: replace_preserving_format(
-                    doc, found, new_text,
-                    in_undo_context=False, split_author=split_author,
-                    deleted_notes=deleted_notes, edit_paragraph=edit_para,
-                    flattened=flattened, remapped=remapped,
-                    allow_host_cell=allow_host_cell),
-                original_preview=bounded_preview(old_vis), proposed_preview=bounded_preview(new_text))
+                lambda: replace_preserving_format(doc, found, new_text, in_undo_context=False, split_author=split_author, deleted_notes=deleted_notes, edit_paragraph=edit_para, flattened=flattened, remapped=remapped, allow_host_cell=allow_host_cell),
+                original_preview=bounded_preview(old_vis),
+                proposed_preview=bounded_preview(new_text),
+            )
         if wrote is False:
             return write_report.FORMATTING_UNCHANGED
         if flattened:
@@ -773,16 +653,7 @@ def record_preserve_replace(
     # start anyway and would drop fields or refuse notes. A zero-width comment or empty field at
     # either edge does not split the one text segment, so fixed_portion_offsets keeps that block
     # off this path.
-    if (
-        segments is not None
-        and len(segments) == 1
-        and segments[0].start == 0
-        and segments[0].end == len(old_vis)
-        and not bm_offsets
-        and not fixed_portion_offsets
-        and any(se.old_start == se.old_end == 0 for se in sub_edits)
-        and follows_own_insertion(doc, found)
-    ):
+    if segments is not None and len(segments) == 1 and segments[0].start == 0 and segments[0].end == len(old_vis) and not bm_offsets and not fixed_portion_offsets and any(se.old_start == se.old_end == 0 for se in sub_edits) and follows_own_insertion(doc, found):
         return _whole()
 
     text = found.getText()
@@ -803,22 +674,7 @@ def record_preserve_replace(
 
     def do_surgical() -> None:
         for se in sorted(sub_edits, key=lambda e: e.old_start, reverse=True):
-            session.record_mutation(
-                functools.partial(
-                    _apply_sub_edit,
-                    doc,
-                    text,
-                    anchor,
-                    segments,
-                    se,
-                    split_author,
-                    flattened,
-                    allow_host_cell=allow_host_cell,
-                ),
-                original_preview=bounded_preview(se.old_text),
-                proposed_preview=bounded_preview(se.new_text))
+            session.record_mutation(functools.partial(_apply_sub_edit, doc, text, anchor, segments, se, split_author, flattened, allow_host_cell=allow_host_cell), original_preview=bounded_preview(se.old_text), proposed_preview=bounded_preview(se.new_text))
 
-    run_in_undo_group(
-        doc, session, do_surgical, enter_session=False, title=next_surgical_undo_title(),
-    )
+    run_in_undo_group(doc, session, do_surgical, enter_session=False, title=next_surgical_undo_title())
     return write_report.FORMATTING_FLATTENED if flattened else write_report.FORMATTING_KEPT

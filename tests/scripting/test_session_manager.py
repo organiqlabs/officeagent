@@ -49,10 +49,7 @@ def test_focused_calc_document_enumerates_when_nothing_focused() -> None:
     mock_comps.createEnumeration.return_value = mock_enum
     mock_desktop.getComponents.return_value = mock_comps
 
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=mock_desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=mock_desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         doc = session_manager.focused_calc_document(ctx)
         assert doc is mock_elem
 
@@ -63,11 +60,7 @@ def test_workbook_session_id_with_explicit_doc() -> None:
     mock_doc = MagicMock()
     mock_doc.getURL.return_value = "file:///custom_sheet.ods"
 
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.is_calc", return_value=True), patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         sid = session_manager.workbook_session_id(doc=mock_doc)
         assert sid == "calc:file:///custom_sheet.ods"
 
@@ -75,10 +68,7 @@ def test_workbook_session_id_with_explicit_doc() -> None:
 def test_workbook_session_id_without_doc_is_none() -> None:
     """No caller document means no shared session; the front window is not consulted."""
 
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.get_desktop") as get_desktop,
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.get_desktop") as get_desktop:
         assert session_manager.workbook_session_id(doc=None) is None
     get_desktop.assert_not_called()
 
@@ -118,12 +108,7 @@ def test_reset_workbook_python_session_prefers_calc() -> None:
         pytest.param(False, False, True, "plugin.scripting.session_manager._reset_rps_python_session", id="draw"),
     ],
 )
-def test_reset_headless_refuses_several_documents(
-    is_calc_val: bool,
-    is_writer_val: bool,
-    is_draw_val: bool,
-    reset_target: str,
-) -> None:
+def test_reset_headless_refuses_several_documents(is_calc_val: bool, is_writer_val: bool, is_draw_val: bool, reset_target: str) -> None:
     ctx = MagicMock()
     doc1 = MagicMock()
     doc2 = MagicMock()
@@ -249,44 +234,25 @@ def test_document_for_script_session_wraps_model() -> None:
     desktop = MagicMock()
     desktop.getComponents.return_value = comps
     wrapped = MagicMock(name="wrapped")
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.guard_uno", return_value=wrapped) as mock_guard,
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.guard_uno", return_value=wrapped) as mock_guard:
         found = session_manager.document_for_script_session(MagicMock(), "ppt_master:file:///deck.odp")
     mock_guard.assert_called_once_with(deck)
     assert found is wrapped
 
 
-def _run_calc_reset_with_init(
-    *,
-    reset_side_effect: list[dict[str, Any]] | None = None,
-    run_code_result: dict[str, Any] | None = None,
-    doc_dir: str | None = None,
-) -> tuple[MagicMock, MagicMock]:
+def _run_calc_reset_with_init(*, reset_side_effect: list[dict[str, Any]] | None = None, run_code_result: dict[str, Any] | None = None, doc_dir: str | None = None) -> tuple[MagicMock, MagicMock]:
     """Run ``_reset_calc_python_sessions`` for a Calc workbook with an init script."""
     ctx = MagicMock()
     doc = MagicMock()
     doc.getURL.return_value = "file:///wb.ods"
-    init_kwargs = {
-        "init_script": "FACTOR = 1",
-        "init_session_id": "calc:file:///wb.ods:init",
-        "init_script_hash": "h",
-    }
+    init_kwargs = {"init_script": "FACTOR = 1", "init_session_id": "calc:file:///wb.ods:init", "init_script_hash": "h"}
     with (
         patch("plugin.scripting.session_manager.get_document_property", return_value=None),
-        patch(
-            "plugin.scripting.venv_worker.reset_python_session",
-            return_value={"status": "ok"},
-            side_effect=reset_side_effect,
-        ),
+        patch("plugin.scripting.venv_worker.reset_python_session", return_value={"status": "ok"}, side_effect=reset_side_effect),
         patch("plugin.scripting.document_scripts.build_python_eval_init_kwargs", return_value=init_kwargs),
         patch("plugin.scripting.document_scripts.get_calc_init_script", return_value="FACTOR = 1"),
         patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch(
-            "plugin.scripting.venv_worker.run_code_in_user_venv",
-            return_value=run_code_result or {"status": "ok"},
-        ) as mock_run_code,
+        patch("plugin.scripting.venv_worker.run_code_in_user_venv", return_value=run_code_result or {"status": "ok"}) as mock_run_code,
         patch("plugin.scripting.session_manager.get_document_directory", return_value=doc_dir),
         patch("plugin.scripting.session_manager._msgbox") as msgbox,
     ):
@@ -295,9 +261,7 @@ def _run_calc_reset_with_init(
 
 
 def test_reset_reports_init_reseed_failure() -> None:
-    _mock_run_code, msgbox = _run_calc_reset_with_init(
-        run_code_result={"status": "error", "message": "init boom"}
-    )
+    _mock_run_code, msgbox = _run_calc_reset_with_init(run_code_result={"status": "error", "message": "init boom"})
     msgbox.assert_called_once()
     assert "init boom" in msgbox.call_args[0][1]
 
@@ -309,9 +273,7 @@ def test_reset_replays_init_with_document_folder() -> None:
 
 
 def test_reset_calc_reports_init_session_failure() -> None:
-    mock_run_code, msgbox = _run_calc_reset_with_init(
-        reset_side_effect=[{"status": "ok"}, {"status": "error", "message": "init session busy"}]
-    )
+    mock_run_code, msgbox = _run_calc_reset_with_init(reset_side_effect=[{"status": "ok"}, {"status": "error", "message": "init session busy"}])
     msgbox.assert_called_once()
     assert "init session busy" in msgbox.call_args[0][1]
     mock_run_code.assert_not_called()
@@ -324,17 +286,12 @@ def test_reset_calc_reseeds_init_with_tool_rpc_disabled() -> None:
     assert mock_run_code.call_args.kwargs["init_script"] == "FACTOR = 1"
 
 
-
 def test_workbook_session_id_is_calc_failure_returns_none() -> None:
     """is_calc raising must not mint a session id from the raw document."""
     mock_doc = MagicMock()
     mock_doc.getURL.return_value = "file:///fallback_sheet.ods"
 
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.is_calc", side_effect=RuntimeError("UNO thread error")),
-        patch("plugin.scripting.session_manager.calc_workbook_base_session_id") as mint,
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.is_calc", side_effect=RuntimeError("UNO thread error")), patch("plugin.scripting.session_manager.calc_workbook_base_session_id") as mint:
         sid = session_manager.workbook_session_id(doc=mock_doc)
     assert sid is None
     mint.assert_not_called()
@@ -343,25 +300,14 @@ def test_workbook_session_id_is_calc_failure_returns_none() -> None:
 def test_workbook_session_id_guarded_failure_does_not_retry() -> None:
     """One guarded lookup. A second call would be calc_workbook_base_session_id(doc) with no guard_uno."""
     doc = MagicMock()
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-        patch(
-            "plugin.scripting.session_manager.calc_workbook_base_session_id",
-            side_effect=RuntimeError("UNO thread violation"),
-        ) as mint,
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.is_calc", return_value=True), patch("plugin.scripting.session_manager.calc_workbook_base_session_id", side_effect=RuntimeError("UNO thread violation")) as mint:
         assert session_manager.workbook_session_id(doc=doc) is None
     assert mint.call_count == 1
 
 
 def test_workbook_session_id_non_calc_does_not_record() -> None:
     writer = MagicMock()
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.is_calc", return_value=False),
-        patch("plugin.scripting.session_manager.calc_workbook_base_session_id") as mint,
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.is_calc", return_value=False), patch("plugin.scripting.session_manager.calc_workbook_base_session_id") as mint:
         assert session_manager.workbook_session_id(doc=writer) is None
     mint.assert_not_called()
 
@@ -380,10 +326,7 @@ def test_workbook_session_key_unsaved_when_property_does_not_stick(setter_mode: 
         if setter_mode == "raises":
             raise RuntimeError("no props")
 
-    with (
-        patch("plugin.scripting.session_manager.get_document_property", return_value=""),
-        patch("plugin.scripting.session_manager.set_document_property", side_effect=_setter),
-    ):
+    with patch("plugin.scripting.session_manager.get_document_property", return_value=""), patch("plugin.scripting.session_manager.set_document_property", side_effect=_setter):
         key1 = session_manager.mint_document_key(mock_doc)
         key2 = session_manager.mint_document_key(mock_doc)
 
@@ -409,10 +352,7 @@ def test_workbook_session_key_returns_id_when_property_sticks() -> None:
     def _set(_doc, name, value):
         stored[name] = str(value)
 
-    with (
-        patch("plugin.scripting.session_manager.get_document_property", side_effect=_get),
-        patch("plugin.scripting.session_manager.set_document_property", side_effect=_set),
-    ):
+    with patch("plugin.scripting.session_manager.get_document_property", side_effect=_get), patch("plugin.scripting.session_manager.set_document_property", side_effect=_set):
         key = session_manager.mint_document_key(mock_doc)
     uuid_mod.UUID(key.replace("unsaved:", ""))
     assert stored[session_manager.PYTHON_WORKBOOK_SESSION_PROP] == key
@@ -426,10 +366,7 @@ def test_find_document_headless_controller_none_still_matches() -> None:
     doc.getCurrentController.return_value = None
     desktop = MagicMock()
     desktop.getCurrentComponent.return_value = doc
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         found = session_manager.focused_calc_document(ctx)
     from plugin.framework.thread_guard import unwrap_uno
 
@@ -445,10 +382,7 @@ def test_find_document_skips_controller_without_frame() -> None:
     desktop = MagicMock()
     desktop.getCurrentComponent.return_value = doc
     desktop.getComponents.return_value = None
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         assert session_manager.focused_calc_document(ctx) is None
 
 
@@ -464,10 +398,7 @@ def test_find_document_enumeration_accepts_headless_controller_none() -> None:
     comps = MagicMock()
     comps.createEnumeration.return_value = enum
     desktop.getComponents.return_value = comps
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         from plugin.framework.thread_guard import unwrap_uno
 
         assert unwrap_uno(session_manager.focused_calc_document(ctx)) is elem
@@ -486,10 +417,7 @@ def test_find_document_enumeration_returns_none_when_several_match() -> None:
     comps.createEnumeration.return_value = enum
     desktop.getComponents.return_value = comps
 
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         assert session_manager.focused_calc_document(ctx) is None
 
 
@@ -511,10 +439,7 @@ def test_find_document_current_component_wins_over_other_calcs() -> None:
     comps.createEnumeration.return_value = enum
     desktop.getComponents.return_value = comps
 
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         found = session_manager.focused_calc_document(ctx)
     assert unwrap_uno(found) is calc_a
 
@@ -573,19 +498,16 @@ def test_document_for_script_session_finds_document_past_32() -> None:
     assert unwrap_uno(found) is wanted
 
 
-
-
-
-
-
 def test_ppt_master_unsaved_decks_unique_session_id() -> None:
     from plugin.scripting.session_manager import ppt_master_session_id
 
     deck1 = MagicMock()
     deck1.getURL.return_value = ""
+
     # Simulate missing/failing UserDefinedProperties for unsaved document
     def prop_err(*args, **kwargs):
         raise Exception()
+
     deck1.getPropertyValue.side_effect = prop_err
     deck1.getDocumentProperties.side_effect = prop_err
 
@@ -661,34 +583,21 @@ def test_save_as_url_resets_orphaned_unsaved_session():
     doc = MagicMock()
     doc.getURL.return_value = "file:///saved_doc.ods"
 
-    with (
-        patch("plugin.scripting.session_manager.get_document_property", side_effect=["unsaved:1234-uuid", None]),
-        patch("plugin.scripting.session_manager.remove_document_property") as mock_remove,
-        patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset,
-    ):
+    with patch("plugin.scripting.session_manager.get_document_property", side_effect=["unsaved:1234-uuid", None]), patch("plugin.scripting.session_manager.remove_document_property") as mock_remove, patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset:
         from plugin.scripting.session_manager import mint_document_key
 
         key = mint_document_key(doc)
 
     assert key == "file:///saved_doc.ods"
     mock_remove.assert_called_once()
-    assert mock_reset.call_args_list == [
-        call("calc:unsaved:1234-uuid"),
-        call("rps:unsaved:1234-uuid"),
-        call("notebook:unsaved:1234-uuid"),
-        call("ppt_master:unsaved:1234-uuid"),
-    ]
+    assert mock_reset.call_args_list == [call("calc:unsaved:1234-uuid"), call("rps:unsaved:1234-uuid"), call("notebook:unsaved:1234-uuid"), call("ppt_master:unsaved:1234-uuid")]
 
 
 def test_save_as_skips_orphan_reset_when_property_remains() -> None:
     doc = MagicMock()
     doc.getURL.return_value = "file:///saved_doc.ods"
 
-    with (
-        patch("plugin.scripting.session_manager.get_document_property", return_value="unsaved:1234-uuid"),
-        patch("plugin.scripting.session_manager.remove_document_property") as mock_remove,
-        patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset,
-    ):
+    with patch("plugin.scripting.session_manager.get_document_property", return_value="unsaved:1234-uuid"), patch("plugin.scripting.session_manager.remove_document_property") as mock_remove, patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset:
         from plugin.scripting.session_manager import mint_document_key
 
         key1 = mint_document_key(doc)
@@ -702,10 +611,7 @@ def test_save_as_skips_orphan_reset_when_property_remains() -> None:
 
 def test_reset_off_main_marshals_body_once() -> None:
     ctx = MagicMock()
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False) as mock_main,
-        patch("plugin.framework.queue_executor.main.call") as mock_exec,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False) as mock_main, patch("plugin.framework.queue_executor.main.call") as mock_exec:
         session_manager.reset_workbook_python_session(ctx)
     mock_main.assert_called_once()
     mock_exec.assert_called_once()
@@ -736,11 +642,7 @@ def test_reset_off_main_runs_body_when_hop_lands_on_main() -> None:
 def test_existing_workbook_session_key_does_not_retire_orphan() -> None:
     doc = MagicMock()
     doc.getURL.return_value = "file:///saved.ods"
-    with (
-        patch("plugin.scripting.session_manager.get_document_property", return_value="unsaved:abc") as mock_get_prop,
-        patch("plugin.scripting.session_manager.remove_document_property") as mock_remove_prop,
-        patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset,
-    ):
+    with patch("plugin.scripting.session_manager.get_document_property", return_value="unsaved:abc") as mock_get_prop, patch("plugin.scripting.session_manager.remove_document_property") as mock_remove_prop, patch("plugin.scripting.venv_worker.reset_python_session") as mock_reset:
         key = session_manager.document_key(doc)
     assert key == "file:///saved.ods"
     mock_get_prop.assert_not_called()
@@ -767,14 +669,7 @@ def test_reset_calc_retires_unsaved_orphan_then_resets_url() -> None:
         session_manager._reset_calc_python_sessions(ctx, doc)
 
     mock_remove.assert_called_once()
-    assert mock_reset.call_args_list == [
-        call("calc:unsaved:abc"),
-        call("rps:unsaved:abc"),
-        call("notebook:unsaved:abc"),
-        call("ppt_master:unsaved:abc"),
-        call("calc:file:///saved.ods"),
-        call("calc:file:///saved.ods:init"),
-    ]
+    assert mock_reset.call_args_list == [call("calc:unsaved:abc"), call("rps:unsaved:abc"), call("notebook:unsaved:abc"), call("ppt_master:unsaved:abc"), call("calc:file:///saved.ods"), call("calc:file:///saved.ods:init")]
 
 
 def test_reset_calc_skips_orphan_ipc_when_property_remains() -> None:
@@ -796,10 +691,7 @@ def test_reset_calc_skips_orphan_ipc_when_property_remains() -> None:
         session_manager._reset_calc_python_sessions(ctx, doc)
 
     mock_remove.assert_called_once()
-    assert mock_reset.call_args_list == [
-        call("calc:file:///saved.ods"),
-        call("calc:file:///saved.ods:init"),
-    ]
+    assert mock_reset.call_args_list == [call("calc:file:///saved.ods"), call("calc:file:///saved.ods:init")]
 
 
 def test_reset_calc_unsaved_doc_does_not_quadruple_reset() -> None:
@@ -821,10 +713,7 @@ def test_reset_calc_unsaved_doc_does_not_quadruple_reset() -> None:
         session_manager._reset_calc_python_sessions(ctx, doc)
 
     mock_remove.assert_not_called()
-    assert mock_reset.call_args_list == [
-        call("calc:unsaved:abc"),
-        call("calc:unsaved:abc:init"),
-    ]
+    assert mock_reset.call_args_list == [call("calc:unsaved:abc"), call("calc:unsaved:abc:init")]
 
 
 def test_reset_calc_no_key_shows_dialog() -> None:
@@ -903,11 +792,7 @@ def test_reset_headless_no_document_is_generic() -> None:
     desktop.getCurrentComponent.return_value = None
     desktop.getComponents.return_value = None
 
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager._reset_calc_python_sessions") as mock_reset_calc,
-        patch("plugin.scripting.session_manager._msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager._reset_calc_python_sessions") as mock_reset_calc, patch("plugin.scripting.session_manager._msgbox") as mock_msgbox:
         session_manager.reset_workbook_python_session(ctx)
 
     mock_msgbox.assert_called_once()
@@ -922,10 +807,7 @@ def test_find_document_reraises_disposed_focused() -> None:
     doc.getCurrentController.side_effect = DocumentDisposedError("closed", object_type="document")
     desktop = MagicMock()
     desktop.getCurrentComponent.return_value = doc
-    with (
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         with pytest.raises(DocumentDisposedError):
             session_manager.focused_calc_document(ctx)
 
@@ -933,10 +815,7 @@ def test_find_document_reraises_disposed_focused() -> None:
 def test_rps_session_id_calc_uses_calc_namespace() -> None:
     doc = MagicMock()
     doc.getURL.return_value = "file:///wb.ods"
-    with (
-        patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"),
-        patch("plugin.scripting.session_manager.is_calc", return_value=True),
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="shared"), patch("plugin.scripting.session_manager.is_calc", return_value=True):
         assert session_manager.rps_session_id(doc) == "calc:file:///wb.ods"
 
 
@@ -945,9 +824,7 @@ def test_isolated_workbook_key_never_empty() -> None:
     from plugin.tests.testing_utils import CalcDocStub
 
     doc = CalcDocStub(url="file:///isolated.ods")
-    with patch(
-        "plugin.scripting.session_manager.python_session_mode", return_value="isolated"
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="isolated"):
         assert session_manager.workbook_session_id(doc) is None
         sid = session_manager.calc_workbook_base_session_id(doc)
     assert sid == "calc:file:///isolated.ods"
@@ -958,18 +835,13 @@ def test_unsaved_workbook_key_is_never_empty() -> None:
     from plugin.tests.testing_utils import CalcDocStub
 
     doc = CalcDocStub(url="")
-    with patch(
-        "plugin.scripting.session_manager.mint_document_key",
-        return_value="unsaved-stable-id",
-    ):
+    with patch("plugin.scripting.session_manager.mint_document_key", return_value="unsaved-stable-id"):
         sid = session_manager.calc_workbook_base_session_id(doc)
         assert session_manager.calc_workbook_base_session_id(doc) == sid
     assert sid == "calc:unsaved-stable-id"
 
 
-def test_focused_component_without_model_falls_back_to_single_calc(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_focused_component_without_model_falls_back_to_single_calc(caplog: pytest.LogCaptureFixture) -> None:
     from plugin.framework.thread_guard import unwrap_uno
 
     ctx = MagicMock()
@@ -984,11 +856,7 @@ def test_focused_component_without_model_falls_back_to_single_calc(
     desktop.getCurrentComponent.return_value = controller_only
     desktop.getComponents.return_value = components
 
-    with (
-        caplog.at_level(logging.DEBUG, logger="plugin.scripting.session_manager"),
-        patch("plugin.scripting.session_manager.get_desktop", return_value=desktop),
-        patch("plugin.scripting.session_manager.is_calc", side_effect=lambda m: m is calc_model),
-    ):
+    with caplog.at_level(logging.DEBUG, logger="plugin.scripting.session_manager"), patch("plugin.scripting.session_manager.get_desktop", return_value=desktop), patch("plugin.scripting.session_manager.is_calc", side_effect=lambda m: m is calc_model):
         found = session_manager.focused_calc_document(ctx)
     assert unwrap_uno(found) is calc_model
     assert "focused component unusable" not in caplog.text

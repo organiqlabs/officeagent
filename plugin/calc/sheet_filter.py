@@ -31,10 +31,7 @@ import uno
 from plugin.calc.base import CALC_SHEET_PREFIX_NOTE, ToolCalcSheetBase
 from plugin.calc.bridge import CalcBridge
 from plugin.calc.calc_utils import query_interface, range_args
-from plugin.calc.sheet_filter_criteria import (
-    FILTER_OPERATOR2_LABELS,
-    parse_sheet_filter_criterion,
-)
+from plugin.calc.sheet_filter_criteria import FILTER_OPERATOR2_LABELS, parse_sheet_filter_criterion
 from plugin.framework.errors import ToolExecutionError, make_tool_ok, uno_read
 
 if TYPE_CHECKING:
@@ -42,16 +39,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-_RANGE_PARAM_SCHEMA: dict[str, Any] = {
-    "type": "array",
-    "items": {"type": "string"},
-    "description": f"Range to filter (A1:D20 or a named range). {CALC_SHEET_PREFIX_NOTE}",
-}
-_HAS_HEADER_PARAM_SCHEMA: dict[str, Any] = {
-    "type": "boolean",
-    "default": True,
-    "description": "First row is headers only.",
-}
+_RANGE_PARAM_SCHEMA: dict[str, Any] = {"type": "array", "items": {"type": "string"}, "description": f"Range to filter (A1:D20 or a named range). {CALC_SHEET_PREFIX_NOTE}"}
+_HAS_HEADER_PARAM_SCHEMA: dict[str, Any] = {"type": "boolean", "default": True, "description": "First row is headers only."}
 
 
 def _field_to_dict(ff: Any, idx: int) -> dict[str, Any]:
@@ -84,10 +73,7 @@ def _build_filter_fields2(criteria: list[dict[str, Any]], range_width: int) -> t
     for i, c_raw in enumerate(criteria):
         c = parse_sheet_filter_criterion(c_raw, i == 0)
         if c.field >= range_width:
-            raise ToolExecutionError(
-                f"Filter criterion field index {c.field} is out of bounds (range has {range_width} columns).",
-                code="INVALID_PARAM",
-            )
+            raise ToolExecutionError(f"Filter criterion field index {c.field} is out of bounds (range has {range_width} columns).", code="INVALID_PARAM")
         st: Any = uno.createUnoStruct("com.sun.star.sheet.TableFilterField2")
         st.Field = c.field
         st.Operator = c.operator
@@ -99,12 +85,7 @@ def _build_filter_fields2(criteria: list[dict[str, Any]], range_width: int) -> t
     return tuple(fields)
 
 
-def _filter_descriptor(
-    cell_range: Any,
-    *,
-    empty: bool,
-    has_header: bool | None,
-) -> tuple[Any, Any, Any]:
+def _filter_descriptor(cell_range: Any, *, empty: bool, has_header: bool | None) -> tuple[Any, Any, Any]:
     # A cell range (ScCellRangeObj) is always XSheetFilterable, and its filter
     # descriptor (ScFilterDescriptorBase, sc/inc/datauno.hxx) is always an
     # XPropertySet and an XSheetFilterDescriptor2.
@@ -116,21 +97,13 @@ def _filter_descriptor(
     return xf, fd, fd2
 
 
-def _run_filter(
-    ctx: ToolContext,
-    kwargs: dict[str, Any],
-    criteria: list[dict[str, Any]],
-) -> str:
+def _run_filter(ctx: ToolContext, kwargs: dict[str, Any], criteria: list[dict[str, Any]]) -> str:
     range_name = range_args(kwargs.get("range"), exactly_one=True)[0]
     has_header: bool = kwargs["has_header"]
     cell_range = CalcBridge(ctx.doc).resolve_range_or_address(range_name)
     ra = cell_range.getRangeAddress()
     range_width = ra.EndColumn - ra.StartColumn + 1
-    xf, fd, fd2 = _filter_descriptor(
-        cell_range,
-        empty=True,
-        has_header=has_header,
-    )
+    xf, fd, fd2 = _filter_descriptor(cell_range, empty=True, has_header=has_header)
     fields = _build_filter_fields2(criteria, range_width=range_width)
     fd2.setFilterFields2(fields)
     xf.filter(fd)
@@ -167,11 +140,7 @@ class ApplySheetFilter(ToolCalcSheetBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "description": "See criteria for AND/OR chaining.",
-        "properties": {
-            "range": _RANGE_PARAM_SCHEMA,
-            "has_header": _HAS_HEADER_PARAM_SCHEMA,
-            "criteria": {"type": "array", "items": _CRITERION_ITEM_SCHEMA, "description": _CRITERIA_ARRAY_DESCRIPTION, "minItems": 1},
-        },
+        "properties": {"range": _RANGE_PARAM_SCHEMA, "has_header": _HAS_HEADER_PARAM_SCHEMA, "criteria": {"type": "array", "items": _CRITERION_ITEM_SCHEMA, "description": _CRITERIA_ARRAY_DESCRIPTION, "minItems": 1}},
         "required": ["range", "criteria"],
     }
     is_mutation: bool | None = True
@@ -192,14 +161,7 @@ class ClearSheetFilter(ToolCalcSheetBase):
 
     name: str | None = "sheet_clear_filter"
     description: str = "Remove the active standard sheet filter on a range so all rows show again. Use the same range (and has_header) as sheet_apply_filter."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "range": _RANGE_PARAM_SCHEMA,
-            "has_header": _HAS_HEADER_PARAM_SCHEMA,
-        },
-        "required": ["range"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"range": _RANGE_PARAM_SCHEMA, "has_header": _HAS_HEADER_PARAM_SCHEMA}, "required": ["range"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -218,11 +180,7 @@ class GetSheetFilter(ToolCalcSheetBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         range_name = range_args(kwargs.get("range"), exactly_one=True)[0]
         cell_range = CalcBridge(ctx.doc).resolve_range_or_address(range_name)
-        _xf, fd, fd2 = _filter_descriptor(
-            cell_range,
-            empty=False,
-            has_header=None,
-        )
+        _xf, fd, fd2 = _filter_descriptor(cell_range, empty=False, has_header=None)
 
         crit = [_field_to_dict(ff, i) for i, ff in enumerate(fd2.getFilterFields2())]
 

@@ -67,14 +67,7 @@ _IMPORT_BOUNDARY_CASES = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("path", "forbidden", "check_call"),
-    _IMPORT_BOUNDARY_CASES,
-    ids=[
-        f"{p.stem}-{'no_ctx_builder' if f is _NO_CTX_BUILDER else 'no_factory' if f is _NO_FACTORY else f[0]}"
-        for p, f, _c in _IMPORT_BOUNDARY_CASES
-    ],
-)
+@pytest.mark.parametrize(("path", "forbidden", "check_call"), _IMPORT_BOUNDARY_CASES, ids=[f"{p.stem}-{'no_ctx_builder' if f is _NO_CTX_BUILDER else 'no_factory' if f is _NO_FACTORY else f[0]}" for p, f, _c in _IMPORT_BOUNDARY_CASES])
 def test_module_import_boundaries(path: Path, forbidden: tuple[str, ...], check_call: str | None) -> None:
     """Guard chatbot module layering boundaries (factory, views, send/tool_loop, compaction)."""
     imported = _imported_names(path)
@@ -84,13 +77,7 @@ def test_module_import_boundaries(path: Path, forbidden: tuple[str, ...], check_
         assert not _calls_name(path, check_call)
 
 
-@pytest.mark.parametrize(
-    ("rel_path", "logger_name"),
-    [
-        ("plugin/chatbot/panel_factory.py", "plugin.chatbot.panel_factory"),
-        ("plugin/librepy/panel_factory.py", "plugin.librepy.panel_factory"),
-    ],
-)
+@pytest.mark.parametrize(("rel_path", "logger_name"), [("plugin/chatbot/panel_factory.py", "plugin.chatbot.panel_factory"), ("plugin/librepy/panel_factory.py", "plugin.librepy.panel_factory")])
 def test_panel_factory_logger_name_is_explicit(rel_path: str, logger_name: str) -> None:
     # LibreOffice loads these as UNO components where __name__ is not under
     # plugin.*, so getLogger(__name__) would route records away from the debug log.
@@ -134,10 +121,7 @@ def test_setup_sessions_passes_panel_ctx_into_seeded_prompt():
     model.getURL.return_value = ""
 
     with (
-        patch(
-            "plugin.chatbot.panel_factory.get_chat_system_prompt_for_document",
-            return_value="SEEDED",
-        ) as prompt,
+        patch("plugin.chatbot.panel_factory.get_chat_system_prompt_for_document", return_value="SEEDED") as prompt,
         patch("plugin.chatbot.panel_factory.get_document_property", return_value=None),
         patch("plugin.chatbot.panel_factory.set_document_property"),
         patch("plugin.chatbot.chat_session.ChatSession", return_value=MagicMock()),
@@ -185,16 +169,11 @@ def test_setup_sessions_save_as_same_id_does_not_clear_history(tmp_path):
 
     new_url = "file:///tmp/copy.odt"
     new_id = hashlib.sha256(new_url.encode("utf-8")).hexdigest()
-    props = {
-        "WriterAgentSessionID": new_id,
-        "WriterAgentSessionURL": "file:///tmp/original.odt",
-    }
+    props = {"WriterAgentSessionID": new_id, "WriterAgentSessionURL": "file:///tmp/original.odt"}
     db_path = str(tmp_path / "writeragent_history.db")
     from plugin.chatbot.history_db import get_chat_history
 
-    get_chat_history(new_id, db_path).replace_messages(
-        [{"role": "user", "content": "only copy", "tool_calls": [{"id": "call-1"}]}]
-    )
+    get_chat_history(new_id, db_path).replace_messages([{"role": "user", "content": "only copy", "tool_calls": [{"id": "call-1"}]}])
     history = _save_as_sessions(tmp_path, props, new_url)
     assert props["WriterAgentSessionID"] == new_id
     assert props["WriterAgentSessionURL"] == new_url
@@ -278,9 +257,7 @@ def test_setup_sessions_save_as_copies_once(tmp_path):
     new_id = hashlib.sha256(new_url.encode("utf-8")).hexdigest()
     props = {"WriterAgentSessionID": old_id, "WriterAgentSessionURL": old_url}
     db_path = str(tmp_path / "writeragent_history.db")
-    get_chat_history(old_id, db_path).replace_messages(
-        [{"role": "assistant", "content": "kept", "tool_calls": [{"id": "call-9"}]}]
-    )
+    get_chat_history(old_id, db_path).replace_messages([{"role": "assistant", "content": "kept", "tool_calls": [{"id": "call-9"}]}])
     history = _save_as_sessions(tmp_path, props, new_url)
     assert props["WriterAgentSessionID"] == new_id
     assert props["WriterAgentSessionURL"] == new_url
@@ -333,10 +310,7 @@ def test_initialize_extension_paths_hops_impl_not_self():
 
     pf._paths_initialized = False
     try:
-        with (
-            patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-            patch("plugin.framework.queue_executor.main.call") as hop,
-        ):
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call") as hop:
             hop.return_value = None
             pf.initialize_extension_paths(object())
         hop.assert_called_once()
@@ -354,13 +328,12 @@ def test_initialize_extension_paths_inline_hop_does_not_recurse():
 
     pf._paths_initialized = False
     try:
-        with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs),
-        ), patch.object(pf, "get_extension_path", return_value="/tmp/ext"), patch.object(
-            pf, "init_logging"
-        ), patch(
-            "plugin.writer.locale.ai_grammar_proofreader.ensure_writeragent_proofreader_configured"
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=False),
+            patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs)),
+            patch.object(pf, "get_extension_path", return_value="/tmp/ext"),
+            patch.object(pf, "init_logging"),
+            patch("plugin.writer.locale.ai_grammar_proofreader.ensure_writeragent_proofreader_configured"),
         ):
             pf.initialize_extension_paths(object())
         assert pf._paths_initialized is True
@@ -443,10 +416,7 @@ def test_get_real_interface_create_goes_through_main_thread_hop():
         el.toolpanel = panel
         return None
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=fake_hop),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=fake_hop):
         result = el.getRealInterface()
     assert result is panel
 
@@ -461,17 +431,13 @@ def test_get_real_interface_create_runs_path_init_on_hop():
     root = MagicMock()
     panel = MagicMock()
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ), patch("plugin.chatbot.panel_factory.initialize_extension_paths") as init, patch(
-        "plugin.chatbot.panel_factory.apply_deck_icons"
-    ) as deck_icons, patch.object(
-        el, "_getOrCreatePanelRootWindow", return_value=root
-    ), patch(
-        "plugin.chatbot.panel_factory.ChatToolPanel", return_value=panel
-    ), patch(
-        "plugin.chatbot.panel_factory.wire_chatpanel_controls"
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.chatbot.panel_factory.initialize_extension_paths") as init,
+        patch("plugin.chatbot.panel_factory.apply_deck_icons") as deck_icons,
+        patch.object(el, "_getOrCreatePanelRootWindow", return_value=root),
+        patch("plugin.chatbot.panel_factory.ChatToolPanel", return_value=panel),
+        patch("plugin.chatbot.panel_factory.wire_chatpanel_controls"),
     ):
         result = el.getRealInterface()
     init.assert_called_once_with(el.ctx)
@@ -519,19 +485,21 @@ def test_sidebar_text_combo_lists_warm_catalog_after_lru():
             return ["x/lru"]
         return ""
 
-    with patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=["vendor/a", "vendor/b"]), \
-         patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", return_value=["img"]), \
-         patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru) as pop, \
-         patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=get_cfg), \
-         patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True), \
-         patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}), \
-         patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"), \
-         patch("plugin.chatbot.panel_factory.get_text_model", return_value="x/lru"), \
-         patch("plugin.chatbot.panel_factory.get_image_model", return_value="img"), \
-         patch("plugin.chatbot.panel_factory.get_config", return_value=""), \
-         patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint), \
-         patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=get_optional), \
-         patch("plugin.framework.client.requests.sync_request") as mock_sync:
+    with (
+        patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=["vendor/a", "vendor/b"]),
+        patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", return_value=["img"]),
+        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru) as pop,
+        patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=get_cfg),
+        patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True),
+        patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}),
+        patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"),
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="x/lru"),
+        patch("plugin.chatbot.panel_factory.get_image_model", return_value="img"),
+        patch("plugin.chatbot.panel_factory.get_config", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=get_optional),
+        patch("plugin.framework.client.requests.sync_request") as mock_sync,
+    ):
         el._wire_model_selectors({"model_selector": model_selector, "image_model_selector": image_selector})
         el._refresh_controls_from_config()
 
@@ -599,16 +567,18 @@ def test_cold_catalog_repaints_after_background_fetch_and_keeps_typed_text():
         captured_callbacks.append(on_fetched)
         return None
 
-    with patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", side_effect=fake_memo), \
-         patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru), \
-         patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]), \
-         patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}), \
-         patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"), \
-         patch("plugin.chatbot.config_ui_helpers.save") as mock_save, \
-         patch("plugin.chatbot.panel_factory.get_text_model", return_value="llama3"), \
-         patch("plugin.chatbot.panel_factory.set_text_model") as mock_set_text_model, \
-         patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint) as mock_ep, \
-         patch("plugin.chatbot.panel_factory.get_optional_control", return_value=model_selector):
+    with (
+        patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", side_effect=fake_memo),
+        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru),
+        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]),
+        patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}),
+        patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"),
+        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="llama3"),
+        patch("plugin.chatbot.panel_factory.set_text_model") as mock_set_text_model,
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint) as mock_ep,
+        patch("plugin.chatbot.panel_factory.get_optional_control", return_value=model_selector),
+    ):
         el._populate_model_combos(model_selector, None)
         assert "vendor/a" not in combo_state["items"]
         assert len(captured_callbacks) == 1
@@ -657,15 +627,17 @@ def test_opening_the_sidebar_before_the_catalog_arrives_keeps_the_saved_chat_mod
     selector.getItemCount.return_value = 0
     selector.getText.return_value = ""
 
-    with patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=None), \
-         patch("plugin.chatbot.config_ui_helpers.get_config", return_value=["z/recent"]), \
-         patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True), \
-         patch("plugin.chatbot.config_ui_helpers.get_text_model", return_value=saved), \
-         patch("plugin.chatbot.config_ui_helpers.get_current_endpoint", return_value=endpoint), \
-         patch("plugin.chatbot.config_ui_helpers.save") as mock_save, \
-         patch("plugin.chatbot.panel_factory.get_text_model", return_value=saved), \
-         patch("plugin.chatbot.panel_factory.set_text_model") as mock_set_text_model, \
-         patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint):
+    with (
+        patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=None),
+        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=["z/recent"]),
+        patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True),
+        patch("plugin.chatbot.config_ui_helpers.get_text_model", return_value=saved),
+        patch("plugin.chatbot.config_ui_helpers.get_current_endpoint", return_value=endpoint),
+        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value=saved),
+        patch("plugin.chatbot.panel_factory.set_text_model") as mock_set_text_model,
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint),
+    ):
         el._wire_model_selectors({"model_selector": selector})
         mock_set_text_model.assert_not_called()
         selector.setText.assert_called_with(saved)
@@ -725,18 +697,20 @@ def test_cold_image_catalog_repaints_after_background_fetch_and_keeps_typed_text
         captured_callbacks.append(on_fetched)
         return None
 
-    with patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", side_effect=fake_memo), \
-         patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]), \
-         patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True), \
-         patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}), \
-         patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"), \
-         patch("plugin.chatbot.config_ui_helpers.save") as mock_save, \
-         patch("plugin.chatbot.panel_factory.get_text_model", return_value="claude-sonnet-4"), \
-         patch("plugin.chatbot.panel_factory.get_image_model", return_value=""), \
-         patch("plugin.chatbot.config_ui_helpers.get_image_model", return_value=""), \
-         patch("plugin.chatbot.panel_factory.set_image_model") as mock_set_image_model, \
-         patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint) as mock_ep, \
-         patch("plugin.chatbot.panel_factory.get_optional_control", return_value=image_selector):
+    with (
+        patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", side_effect=fake_memo),
+        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]),
+        patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True),
+        patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={}),
+        patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"),
+        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="claude-sonnet-4"),
+        patch("plugin.chatbot.panel_factory.get_image_model", return_value=""),
+        patch("plugin.chatbot.config_ui_helpers.get_image_model", return_value=""),
+        patch("plugin.chatbot.panel_factory.set_image_model") as mock_set_image_model,
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint) as mock_ep,
+        patch("plugin.chatbot.panel_factory.get_optional_control", return_value=image_selector),
+    ):
         el._populate_model_combos(None, image_selector)
         assert combo_state["items"] == ["(Connection failed)"]
         assert "(Enter API Key to load models)" not in combo_state["items"]
@@ -813,22 +787,24 @@ def test_populate_model_combos_uncached_keystore_paints_fetched_list():
     mf._catalog_memos.clear()
     mf._catalog_fetch_waiters.clear()
     try:
-        with patch.object(mf, "api_key_needs_keystore_read", side_effect=lambda _s: not cached_in_keystore["value"]), \
-             patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key, \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=body), \
-             patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru), \
-             patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]), \
-             patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True), \
-             patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={"text_model": "claude-sonnet-4-20250514"}), \
-             patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"), \
-             patch("plugin.chatbot.panel_factory.get_text_model", return_value="claude-sonnet-4-20250514"), \
-             patch("plugin.chatbot.panel_factory.set_text_model"), \
-             patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint), \
-             patch("plugin.chatbot.panel_factory.get_optional_control", return_value=model_selector):
+        with (
+            patch.object(mf, "api_key_needs_keystore_read", side_effect=lambda _s: not cached_in_keystore["value"]),
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key,
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=body),
+            patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru", wraps=populate_combobox_with_lru),
+            patch("plugin.chatbot.config_ui_helpers.get_config", return_value=[]),
+            patch("plugin.chatbot.config_ui_helpers.has_api_key_for_endpoint", return_value=True),
+            patch("plugin.chatbot.config_ui_helpers.get_provider_defaults", return_value={"text_model": "claude-sonnet-4-20250514"}),
+            patch("plugin.chatbot.config_ui_helpers.merge_provider_default_models"),
+            patch("plugin.chatbot.panel_factory.get_text_model", return_value="claude-sonnet-4-20250514"),
+            patch("plugin.chatbot.panel_factory.set_text_model"),
+            patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=endpoint),
+            patch("plugin.chatbot.panel_factory.get_optional_control", return_value=model_selector),
+        ):
             el._populate_model_combos(model_selector, None)
             mock_get_key.assert_not_called()
             assert len(jobs) == 1
@@ -861,27 +837,20 @@ def test_refresh_mode_selector_disposed_still_updates_backend_indicator():
     root.getControl.side_effect = get_control
     el.m_panelRootWindow = root
     el._update_backend_indicator = MagicMock()
-    with patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"), patch("plugin.chatbot.panel_factory.get_text_model", return_value="m"), patch(
-        "plugin.chatbot.panel_factory.get_config", return_value=""
-    ), patch(
-        "plugin.chatbot.panel_factory.get_current_endpoint", return_value=""
-    ), patch(
-        "plugin.chatbot.panel_factory.get_optional_control",
-        side_effect=lambda _root, name: MagicMock() if name == "chat_mode_selector" else None,
-    ), patch.object(
-        el, "get_document_model", side_effect=DisposedException("model disposed")
+    with (
+        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"),
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="m"),
+        patch("plugin.chatbot.panel_factory.get_config", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: MagicMock() if name == "chat_mode_selector" else None),
+        patch.object(el, "get_document_model", side_effect=DisposedException("model disposed")),
     ):
         el._refresh_controls_from_config()
     el._update_backend_indicator.assert_called_once_with(root)
 
 
 @pytest.mark.parametrize(
-    ("initial_state", "model_side_effect", "expected_calls"),
-    [
-        pytest.param(0, None, [(1,)], id="syncs-stale-off-to-on"),
-        pytest.param(1, None, [], id="skips-when-already-matched"),
-        pytest.param(0, RuntimeError("model read fail"), [(1,)], id="continues-after-model-read-failure"),
-    ],
+    ("initial_state", "model_side_effect", "expected_calls"), [pytest.param(0, None, [(1,)], id="syncs-stale-off-to-on"), pytest.param(1, None, [], id="skips-when-already-matched"), pytest.param(0, RuntimeError("model read fail"), [(1,)], id="continues-after-model-read-failure")]
 )
 def test_refresh_controls_chk_voice_sync(initial_state, model_side_effect, expected_calls):
     """_refresh_controls_from_config syncs chk_voice from audio.tts_enabled even if model read fails."""
@@ -901,12 +870,12 @@ def test_refresh_controls_chk_voice_sync(initial_state, model_side_effect, expec
     def get_optional(_root, name):
         return chk if name == "chk_voice" else None
 
-    with patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"), patch("plugin.chatbot.panel_factory.get_text_model", return_value="m", side_effect=model_side_effect), patch(
-        "plugin.chatbot.panel_factory.get_config",
-        side_effect=lambda key: True if key == "audio.tts_enabled" else "",
-    ), patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=""), patch(
-        "plugin.chatbot.panel_factory.get_optional_control",
-        side_effect=get_optional,
+    with (
+        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"),
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="m", side_effect=model_side_effect),
+        patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: True if key == "audio.tts_enabled" else ""),
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=get_optional),
     ):
         el._refresh_controls_from_config()
 
@@ -920,9 +889,7 @@ def test_header_third_button_is_writer_latex_calc_python_else_hidden():
 
     from plugin.chatbot.panel_factory import header_third_button_kind
 
-    with patch("plugin.framework.doc_type.is_calc", side_effect=lambda model: model == "calc"), patch(
-        "plugin.framework.doc_type.is_writer", side_effect=lambda model: model == "writer"
-    ):
+    with patch("plugin.framework.doc_type.is_calc", side_effect=lambda model: model == "calc"), patch("plugin.framework.doc_type.is_writer", side_effect=lambda model: model == "writer"):
         assert header_third_button_kind("writer") == "latex"
         assert header_third_button_kind("calc") == "python_cell"
         assert header_third_button_kind("draw") == ""
@@ -951,21 +918,16 @@ def test_refresh_restores_mode_captured_before_populate():
             return selector
         return None
 
-    with patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"), patch("plugin.chatbot.panel_factory.get_text_model", return_value="m"), patch(
-        "plugin.chatbot.panel_factory.get_config", return_value=""
-    ), patch(
-        "plugin.chatbot.panel_factory.get_current_endpoint", return_value=""
-    ), patch(
-        "plugin.chatbot.panel_factory.get_optional_control",
-        side_effect=get_optional,
-    ), patch(
-        "plugin.chatbot.chat_sidebar_mode.mode_from_selector_with_flags",
-        return_value=CHAT_MODE_LIBRARIAN,
-    ) as read_mode, patch(
-        "plugin.chatbot.chat_sidebar_mode.populate_mode_selector_with_flags",
-    ) as populate, patch(
-        "plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags",
-    ) as restore:
+    with (
+        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"),
+        patch("plugin.chatbot.panel_factory.get_text_model", return_value="m"),
+        patch("plugin.chatbot.panel_factory.get_config", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=get_optional),
+        patch("plugin.chatbot.chat_sidebar_mode.mode_from_selector_with_flags", return_value=CHAT_MODE_LIBRARIAN) as read_mode,
+        patch("plugin.chatbot.chat_sidebar_mode.populate_mode_selector_with_flags") as populate,
+        patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as restore,
+    ):
         order: list[str] = []
         read_mode.side_effect = lambda *_args, **_kwargs: order.append("read") or CHAT_MODE_LIBRARIAN
         populate.side_effect = lambda *_args, **_kwargs: order.append("populate")
@@ -1049,14 +1011,10 @@ def _wire_buttons_patches(send_listener=None, *, send_patch=None, doc_type_patch
         stack.enter_context(patch("plugin.chatbot.panel_factory.header_third_button_kind", return_value=""))
         stack.enter_context(patch("plugin.chatbot.panel_factory.get_extension_url", return_value=ext_url))
         stack.enter_context(patch("plugin.chatbot.panel_factory.menu_icon_filename", return_value="python_16.png"))
-        ctor = stack.enter_context(
-            send_patch if send_patch is not None else patch("plugin.chatbot.panel.SendButtonListener", return_value=send_listener)
-        )
+        ctor = stack.enter_context(send_patch if send_patch is not None else patch("plugin.chatbot.panel.SendButtonListener", return_value=send_listener))
         mock_reg_debug = stack.enter_context(patch("plugin.chatbot.panel_factory.register_debug_live_panel"))
         mock_reg_live = stack.enter_context(patch("plugin.doc.live_panels.register_live_panel"))
-        stack.enter_context(
-            doc_type_patch if doc_type_patch is not None else patch("plugin.framework.doc_type.get_document_type", return_value=MagicMock())
-        )
+        stack.enter_context(doc_type_patch if doc_type_patch is not None else patch("plugin.framework.doc_type.get_document_type", return_value=MagicMock()))
         stack.enter_context(patch("plugin.framework.doc_type.doc_type_label_for_enum", return_value="writer"))
         stack.enter_context(patch("plugin.framework.doc_type.doc_type_title_for_label", return_value="Writer"))
         stack.enter_context(patch("plugin.framework.doc_type.get_document_uno_services", return_value=frozenset()))
@@ -1112,12 +1070,7 @@ def test_settings_and_search_icons_match_menubar_hamburger_and_header() -> None:
     popup.execute.return_value = 0
     hb_ctx = MagicMock()
     hb_ctx.getServiceManager.return_value.createInstanceWithContext.return_value = popup
-    with (
-        patch("plugin.chatbot.hamburger_menu.is_writer", return_value=True),
-        patch("plugin.chatbot.hamburger_menu.is_calc", return_value=False),
-        patch("plugin.chatbot.hamburger_menu.is_draw", return_value=False),
-        patch("plugin.chatbot.hamburger_menu.load_menu_graphic", side_effect=_fake_graphic),
-    ):
+    with patch("plugin.chatbot.hamburger_menu.is_writer", return_value=True), patch("plugin.chatbot.hamburger_menu.is_calc", return_value=False), patch("plugin.chatbot.hamburger_menu.is_draw", return_value=False), patch("plugin.chatbot.hamburger_menu.load_menu_graphic", side_effect=_fake_graphic):
         show_hamburger_menu(hb_ctx, MagicMock(), MagicMock())
     id_to_cmd = {c.args[0]: c.args[1] for c in popup.setCommand.call_args_list}
     hamburger = {id_to_cmd[c.args[0]]: c.args[1].source for c in popup.setItemImage.call_args_list}
@@ -1152,15 +1105,9 @@ def test_wire_buttons_sets_stock_play_icon_on_voice_checkbox() -> None:
     chk_voice = MagicMock()
     chk_model = MagicMock(Label="from-xdl")
     chk_voice.getModel.return_value = chk_model
-    el, controls, _send, _stop = _wire_buttons_setup(
-        chat_mode_selector=MagicMock(),
-        chk_voice=chk_voice,
-    )
+    el, controls, _send, _stop = _wire_buttons_setup(chat_mode_selector=MagicMock(), chk_voice=chk_voice)
 
-    with (
-        _wire_buttons_patches(send_listener=MagicMock(), ext_url=""),
-        patch("plugin.chatbot.panel_factory.get_config", return_value=False),
-    ):
+    with _wire_buttons_patches(send_listener=MagicMock(), ext_url=""), patch("plugin.chatbot.panel_factory.get_config", return_value=False):
         el._wire_buttons(controls, MagicMock(), "chat", None)
 
     assert chk_model.Label == "from-xdl"
@@ -1170,17 +1117,7 @@ def test_wire_buttons_sets_stock_play_icon_on_voice_checkbox() -> None:
 
     root = Path(__file__).resolve().parents[2]
     # Repo: extension/Dialogs/; make release bundle: Dialogs/ at OXT root.
-    xdl_path = next(
-        (
-            candidate
-            for candidate in (
-                root / "extension" / "Dialogs" / "ChatPanelDialog.xdl",
-                root / "Dialogs" / "ChatPanelDialog.xdl",
-            )
-            if candidate.is_file()
-        ),
-        None,
-    )
+    xdl_path = next((candidate for candidate in (root / "extension" / "Dialogs" / "ChatPanelDialog.xdl", root / "Dialogs" / "ChatPanelDialog.xdl") if candidate.is_file()), None)
     assert xdl_path is not None, "ChatPanelDialog.xdl not found"
     dlg_ns = "{http://openoffice.org/2000/dialog}"
     chk_elem = ET.parse(xdl_path).getroot().find(f".//{dlg_ns}checkbox[@{dlg_ns}id='chk_voice']")
@@ -1259,10 +1196,7 @@ def test_get_real_interface_failure_retry_and_disposing() -> None:
         assert el._released is False
 
     # Disposing must perform cleanup and release frame session
-    with (
-        patch("plugin.framework.event_bus.get_event_bus"),
-        patch("plugin.doc.live_panels.unregister_live_panel") as unreg_mock,
-    ):
+    with patch("plugin.framework.event_bus.get_event_bus"), patch("plugin.doc.live_panels.unregister_live_panel") as unreg_mock:
         el._live_panel_uid = "doc-uid-1"
         el.disposing()
         assert el._released is True
@@ -1297,26 +1231,20 @@ def test_chat_mode_listener_reverts_selector_when_busy() -> None:
     send_listener.is_send_busy.return_value = True
     mode_flags = SidebarModeFlags()
 
-    with (
-        patch("plugin.chatbot.chat_sidebar_mode.greeting_for_sidebar_mode", return_value=""),
-        patch("plugin.chatbot.chat_sidebar_mode.mode_from_selector_with_flags", return_value="web"),
-        patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as revert_mock,
-    ):
-            el._wire_chat_mode_listener(
-                selector, MagicMock(), send_listener, MagicMock(), mode_flags
-            )
-            mode_listener = selector.addItemListener.call_args[0][0]
+    with patch("plugin.chatbot.chat_sidebar_mode.greeting_for_sidebar_mode", return_value=""), patch("plugin.chatbot.chat_sidebar_mode.mode_from_selector_with_flags", return_value="web"), patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as revert_mock:
+        el._wire_chat_mode_listener(selector, MagicMock(), send_listener, MagicMock(), mode_flags)
+        mode_listener = selector.addItemListener.call_args[0][0]
 
-            # When busy: item state changed must revert selector to current applied mode ("chat")
-            mode_listener.on_item_state_changed(MagicMock())
-            revert_mock.assert_called_once_with(selector, "chat", mode_flags)
-            el._apply_sidebar_mode.assert_not_called()
+        # When busy: item state changed must revert selector to current applied mode ("chat")
+        mode_listener.on_item_state_changed(MagicMock())
+        revert_mock.assert_called_once_with(selector, "chat", mode_flags)
+        el._apply_sidebar_mode.assert_not_called()
 
-            # When not busy: item state changed applies the new mode
-            send_listener.is_send_busy.return_value = False
-            mode_listener.on_item_state_changed(MagicMock())
-            el._apply_sidebar_mode.assert_called_once()
-            assert el._apply_sidebar_mode.call_args[0][0] == "web"
+        # When not busy: item state changed applies the new mode
+        send_listener.is_send_busy.return_value = False
+        mode_listener.on_item_state_changed(MagicMock())
+        el._apply_sidebar_mode.assert_called_once()
+        assert el._apply_sidebar_mode.call_args[0][0] == "web"
 
 
 def test_queued_config_refresh_after_disposing_noops() -> None:
@@ -1331,10 +1259,7 @@ def test_queued_config_refresh_after_disposing_noops() -> None:
     el.send_listener = None
     el.frame_session = None
 
-    with (
-        patch("plugin.framework.event_bus.get_event_bus"),
-        patch("plugin.doc.live_panels.unregister_live_panel"),
-    ):
+    with patch("plugin.framework.event_bus.get_event_bus"), patch("plugin.doc.live_panels.unregister_live_panel"):
         el.disposing()
     assert el._released is True
 
@@ -1352,20 +1277,9 @@ def test_wire_buttons_doc_type_probe_failure_stores_unknown() -> None:
     el._doc_type_label = "unknown"
     el._doc_type_title = "Unknown"
     el._doc_uno_services = frozenset()
-    sentinel = SimpleNamespace(
-        cached_doc_type=None,
-        initial_doc_type=None,
-        cached_uno_services=None,
-        sidebar_mode_flags=None,
-        set_apply_sidebar_mode=MagicMock(),
-        is_send_busy=MagicMock(return_value=False),
-        _set_button_states=MagicMock(),
-    )
+    sentinel = SimpleNamespace(cached_doc_type=None, initial_doc_type=None, cached_uno_services=None, sidebar_mode_flags=None, set_apply_sidebar_mode=MagicMock(), is_send_busy=MagicMock(return_value=False), _set_button_states=MagicMock())
 
-    with _wire_buttons_patches(
-        send_listener=sentinel,
-        doc_type_patch=patch("plugin.framework.doc_type.get_document_type", side_effect=RuntimeError("probe failed")),
-    ):
+    with _wire_buttons_patches(send_listener=sentinel, doc_type_patch=patch("plugin.framework.doc_type.get_document_type", side_effect=RuntimeError("probe failed"))):
         mode_flags = el._sidebar_mode_flags()
         el._wire_buttons(controls, MagicMock(), "chat", mode_flags)
 
@@ -1385,10 +1299,7 @@ def test_setup_sessions_session_id_write_failure_keeps_old_id(tmp_path):
     old_url = "file:///tmp/original.odt"
     new_url = "file:///tmp/copy.odt"
     old_id = hashlib.sha256(old_url.encode("utf-8")).hexdigest()
-    props = {
-        "WriterAgentSessionID": old_id,
-        "WriterAgentSessionURL": old_url,
-    }
+    props = {"WriterAgentSessionID": old_id, "WriterAgentSessionURL": old_url}
 
     el = _thin_panel_element()
     el.ctx = object()
@@ -1431,10 +1342,7 @@ def test_setup_sessions_session_url_write_failure_keeps_new_id(tmp_path):
     new_url = "file:///tmp/copy.odt"
     old_id = hashlib.sha256(old_url.encode("utf-8")).hexdigest()
     new_id = hashlib.sha256(new_url.encode("utf-8")).hexdigest()
-    props = {
-        "WriterAgentSessionID": old_id,
-        "WriterAgentSessionURL": old_url,
-    }
+    props = {"WriterAgentSessionID": old_id, "WriterAgentSessionURL": old_url}
 
     el = _thin_panel_element()
     el.ctx = object()
@@ -1523,10 +1431,7 @@ def test_wire_buttons_send_constructor_failure_clears_stale_listener():
     el, controls, send, _stop = _wire_buttons_setup()
     el.send_listener = MagicMock(name="stale_send_listener")
 
-    with (
-        _wire_buttons_patches(send_patch=patch("plugin.chatbot.panel.SendButtonListener", side_effect=RuntimeError("constructor fail"))),
-        pytest.raises(RuntimeError, match="constructor fail"),
-    ):
+    with _wire_buttons_patches(send_patch=patch("plugin.chatbot.panel.SendButtonListener", side_effect=RuntimeError("constructor fail"))), pytest.raises(RuntimeError, match="constructor fail"):
         el._wire_buttons(controls, MagicMock(), "chat", SidebarModeFlags())
 
     assert el.send_listener is None
@@ -1542,10 +1447,7 @@ def test_initialize_extension_paths_logging_failure_does_not_escape():
         mock_init_logging = MagicMock(side_effect=RuntimeError("logging fail"))
         with (
             patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-            patch(
-                "plugin.framework.queue_executor.main.call",
-                side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs),
-            ),
+            patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs)),
             patch.object(pf, "get_extension_path", return_value="/tmp/ext"),
             patch.object(pf, "init_logging", mock_init_logging),
             patch("plugin.writer.locale.ai_grammar_proofreader.ensure_writeragent_proofreader_configured"),
@@ -1566,10 +1468,7 @@ def test_initialize_extension_paths_handler_still_inits_logging():
         mock_init_logging = MagicMock()
         with (
             patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-            patch(
-                "plugin.framework.queue_executor.main.call",
-                side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs),
-            ),
+            patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, timeout=None, bound_scope=None, **kwargs: fn(*args, **kwargs)),
             patch.object(pf, "get_extension_path", side_effect=RuntimeError("path fail")),
             patch.object(pf, "init_logging", mock_init_logging),
         ):
@@ -1628,12 +1527,7 @@ def test_plan_session_id_all_eight_cases() -> None:
 def test_debug_live_panels_registry_and_iter() -> None:
     import gc
     from unittest.mock import patch
-    from plugin.chatbot.panel_factory import (
-        _LIVE_CHAT_PANELS,
-        iter_debug_live_chat_panels,
-        register_debug_live_panel,
-        unregister_debug_live_panel,
-    )
+    from plugin.chatbot.panel_factory import _LIVE_CHAT_PANELS, iter_debug_live_chat_panels, register_debug_live_panel, unregister_debug_live_panel
 
     class _Dummy:
         pass
@@ -2056,10 +1950,7 @@ def test_sidebar_refresh_keeps_uncommitted_typed_text_and_follows_external_chang
     root.getControl.side_effect = lambda name: {"model_selector": text_ctrl, "image_model_selector": image_ctrl}.get(name)
     el.m_panelRootWindow = root
 
-    with (
-        patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=["openai/gpt-oss-20b", "anthropic/claude-sonnet-4"]),
-        patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", return_value=["google/gemini-2.5-flash-image", "openai/gpt-image-1"]),
-    ):
+    with patch("plugin.chatbot.panel_factory.memo_text_models_or_fetch", return_value=["openai/gpt-oss-20b", "anthropic/claude-sonnet-4"]), patch("plugin.chatbot.panel_factory.memo_image_models_or_fetch", return_value=["google/gemini-2.5-flash-image", "openai/gpt-image-1"]):
         el._populate_model_combos(text_ctrl, image_ctrl)
         assert text_ctrl.text == "openai/gpt-oss-20b"
         assert image_ctrl.text == "google/gemini-2.5-flash-image"

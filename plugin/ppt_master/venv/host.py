@@ -23,16 +23,7 @@ log = logging.getLogger(__name__)
 _PPT_MASTER_TURN_TIMEOUT_SEC = 1800
 
 
-def run_ppt_master_venv_turn(
-    *,
-    query: str,
-    history_text: str | None,
-    topic: str | None,
-    model: str | None,
-    session_id: str,
-    on_worker_event: Callable[[dict[str, Any]], None] | None = None,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def run_ppt_master_venv_turn(*, query: str, history_text: str | None, topic: str | None, model: str | None, session_id: str, on_worker_event: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """Dispatch one sidebar turn to the venv ppt-master runner."""
     apply_data_root_env()
 
@@ -43,21 +34,8 @@ def run_ppt_master_venv_turn(
 
     timeout_sec = max(python_exec_timeout(), _PPT_MASTER_TURN_TIMEOUT_SEC)
 
-    payload = {
-        "query": query,
-        "history_text": history_text,
-        "topic": topic,
-        "model": model,
-        "session_id": session_id,
-        "max_steps": get_config("chatbot.max_tool_rounds"),
-        "max_tokens": get_config("chat_max_tokens"),
-    }
+    payload = {"query": query, "history_text": history_text, "topic": topic, "model": model, "session_id": session_id, "max_steps": get_config("chatbot.max_tool_rounds"), "max_tokens": get_config("chat_max_tokens")}
 
     # cancel is a host object (it registers the live LlmClient).
     # It stays out of payload, which is pickled to the child.
-    return manager.execute_ppt_master_turn(
-        payload,
-        timeout_sec=timeout_sec,
-        on_worker_event=on_worker_event,
-        cancel=cancel,
-    )
+    return manager.execute_ppt_master_turn(payload, timeout_sec=timeout_sec, on_worker_event=on_worker_event, cancel=cancel)

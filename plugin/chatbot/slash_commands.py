@@ -46,14 +46,7 @@ SLASH_LRU_KEY = "slash_command_lru"
 # in front is the active-locale alias (or the English id). These literals
 # exist so xgettext extracts the placeholders; command_usage_hint translates
 # the same strings at display time.
-_USAGE_ARG_MSGIDS = (
-    N_("[focus]"),
-    N_("[target]"),
-    N_("[what]"),
-    N_("<description>"),
-    N_("<language>"),
-    N_("<fact>"),
-)
+_USAGE_ARG_MSGIDS = (N_("[focus]"), N_("[target]"), N_("[what]"), N_("<description>"), N_("<language>"), N_("<fact>"))
 
 # com.sun.star.awt.Key — integers so unit tests need no soffice.
 KEY_DOWN = 1024
@@ -175,81 +168,23 @@ SLASH_COMMANDS: tuple[SlashCommand, ...] = (
     SlashCommand(N_("help"), N_("Print the command list"), usage="/help", handler=_run_help),
     SlashCommand(N_("clear"), N_("Start a new chat"), usage="/clear", handler=_run_clear),
     SlashCommand(N_("stop"), N_("Cancel the in-flight send"), usage="/stop", handler=_run_stop),
+    SlashCommand(N_("summarize"), N_("Summarize the selection or document in the sidebar"), run=SlashRun.ANSWER, instruction=N_("Summarize the selected text, or the whole document if nothing is selected."), usage="/summarize [focus]"),
+    SlashCommand(N_("proofread"), N_("Fix spelling, grammar, and punctuation without restyling"), run=SlashRun.REWRITE, instruction=N_("Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning."), usage="/proofread", apps=("writer", "calc", "draw", "impress")),
+    SlashCommand(N_("shorten"), N_("Shorten the selection"), run=SlashRun.REWRITE, instruction=N_("Make the text shorter while preserving the meaning."), usage="/shorten [target]", apps=("writer", "calc", "draw", "impress")),
+    SlashCommand(N_("expand"), N_("Expand the selection with more detail"), run=SlashRun.REWRITE, instruction=N_("Expand the text with more detail and clarity."), usage="/expand [what]", apps=("writer", "calc", "draw", "impress")),
+    SlashCommand(N_("tone"), N_("Rewrite the selection to match a described tone"), run=SlashRun.REWRITE, instruction=N_("Rewrite the text to match this tone or style: {arg}"), requires_arg=True, usage="/tone <description>", apps=("writer", "calc", "draw", "impress")),
     SlashCommand(
-        N_("summarize"),
-        N_("Summarize the selection or document in the sidebar"),
-        run=SlashRun.ANSWER,
-        instruction=N_("Summarize the selected text, or the whole document if nothing is selected."),
-        usage="/summarize [focus]",
+        N_("translate"), N_("Translate the selection (sidebar when nothing is selected in Writer)"), run=SlashRun.REWRITE, instruction=N_("Translate the text into {arg}. Keep formatting and structure."), requires_arg=True, usage="/translate <language>", apps=("writer", "calc", "draw", "impress")
     ),
-    SlashCommand(
-        N_("proofread"),
-        N_("Fix spelling, grammar, and punctuation without restyling"),
-        run=SlashRun.REWRITE,
-        instruction=N_("Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning."),
-        usage="/proofread",
-        apps=("writer", "calc", "draw", "impress"),
-    ),
-    SlashCommand(
-        N_("shorten"),
-        N_("Shorten the selection"),
-        run=SlashRun.REWRITE,
-        instruction=N_("Make the text shorter while preserving the meaning."),
-        usage="/shorten [target]",
-        apps=("writer", "calc", "draw", "impress"),
-    ),
-    SlashCommand(
-        N_("expand"),
-        N_("Expand the selection with more detail"),
-        run=SlashRun.REWRITE,
-        instruction=N_("Expand the text with more detail and clarity."),
-        usage="/expand [what]",
-        apps=("writer", "calc", "draw", "impress"),
-    ),
-    SlashCommand(
-        N_("tone"),
-        N_("Rewrite the selection to match a described tone"),
-        run=SlashRun.REWRITE,
-        instruction=N_("Rewrite the text to match this tone or style: {arg}"),
-        requires_arg=True,
-        usage="/tone <description>",
-        apps=("writer", "calc", "draw", "impress"),
-    ),
-    SlashCommand(
-        N_("translate"),
-        N_("Translate the selection (sidebar when nothing is selected in Writer)"),
-        run=SlashRun.REWRITE,
-        instruction=N_("Translate the text into {arg}. Keep formatting and structure."),
-        requires_arg=True,
-        usage="/translate <language>",
-        apps=("writer", "calc", "draw", "impress"),
-    ),
-    SlashCommand(
-        N_("explain"),
-        N_("Explain the selection or active Calc formula"),
-        run=SlashRun.ANSWER,
-        instruction=N_("Explain the following in plain language."),
-        usage="/explain",
-    ),
-    SlashCommand(
-        N_("remember"),
-        N_("Save a fact to persistent memory"),
-        requires_arg=True,
-        usage="/remember <fact>",
-        handler=_run_remember,
-    ),
+    SlashCommand(N_("explain"), N_("Explain the selection or active Calc formula"), run=SlashRun.ANSWER, instruction=N_("Explain the following in plain language."), usage="/explain"),
+    SlashCommand(N_("remember"), N_("Save a fact to persistent memory"), requires_arg=True, usage="/remember <fact>", handler=_run_remember),
     SlashCommand(
         N_("compact"),
         N_("Compact older chat history now"),
         run=SlashRun.COMPACT,  # Send after _begin_send; run_slash_compact, not run_slash_command handler
         usage="/compact [focus]",  # COMPACT: no popup/local handler
     ),
-    SlashCommand(
-        N_("undo"),
-        N_("Undo the last agent edit as one step"),
-        usage="/undo",
-        handler=_run_undo,
-    ),
+    SlashCommand(N_("undo"), N_("Undo the last agent edit as one step"), usage="/undo", handler=_run_undo),
     SlashCommand(
         N_("formula"),
         N_("Write a Calc formula from a plain-English description"),
@@ -407,11 +342,7 @@ def slash_visible_for_doc(cmd: SlashCommand, doc_type: str | None) -> bool:
     return doc_type.strip().lower() in cmd.apps
 
 
-def filter_slash_commands(
-    typed: str,
-    lru: Sequence[str] | None = None,
-    doc_type: str | None = None,
-) -> list[SlashCommand]:
+def filter_slash_commands(typed: str, lru: Sequence[str] | None = None, doc_type: str | None = None) -> list[SlashCommand]:
     """Prefix-filter the registered commands and rank by LRU, then registry order.
 
     ``typed`` is raw Ask-box text (``/he`` or the active locale's alias).
@@ -423,12 +354,7 @@ def filter_slash_commands(
     prefix = slash_typed_prefix(typed)
     if prefix is None:
         return []
-    matches = [
-        cmd
-        for cmd in registry
-        if any(token.startswith(prefix) for token in slash_command_tokens(cmd))
-        and slash_visible_for_doc(cmd, doc_type)
-    ]
+    matches = [cmd for cmd in registry if any(token.startswith(prefix) for token in slash_command_tokens(cmd)) and slash_visible_for_doc(cmd, doc_type)]
     seq = tuple(lru or ())
     lru_index = {n: i for i, n in enumerate(seq)}
     return sorted(matches, key=lambda cmd: lru_index.get(cmd.name, len(seq)))
@@ -520,10 +446,7 @@ def record_slash_lru(name: str) -> None:
     clean = name.lstrip("/").strip().lower()
     if not clean:
         return
-    best_effort(
-        lambda: update_lru_history(clean, SLASH_LRU_KEY, ""),
-        f"record_slash_lru failed for {clean}",
-    )
+    best_effort(lambda: update_lru_history(clean, SLASH_LRU_KEY, ""), f"record_slash_lru failed for {clean}")
 
 
 def _format_instruction(cmd: SlashCommand, arg: str) -> str:
@@ -578,13 +501,7 @@ def _calc_active_cell_explain_line(model: Any) -> str:
 
 def slash_answer_is_local_only(cmd: SlashCommand, model: Any | None) -> bool:
     """Writer /translate with no selection: sidebar answer only, no edit tools on the wire."""
-    return (
-        cmd.name == "translate"
-        and cmd.run is SlashRun.REWRITE
-        and model is not None
-        and get_document_type(model) == DocumentType.WRITER
-        and not _writer_has_selection(model)
-    )
+    return cmd.name == "translate" and cmd.run is SlashRun.REWRITE and model is not None and get_document_type(model) == DocumentType.WRITER and not _writer_has_selection(model)
 
 
 def effective_slash_run(cmd: SlashCommand, model: Any | None) -> SlashRun:
@@ -665,17 +582,10 @@ def try_dispatch_slash_on_send_click(host: SlashHost) -> bool:
 
 def tool_schemas_for_slash_compact(host: SlashHost, ctx: Any) -> list[Any]:
     """OpenAI tool schemas for ``/compact`` — same shape as the main tool loop."""
-    return openai_tool_schemas(
-        doc_type=host.cached_doc_type or "writer",
-        uno_services_supported=host.cached_uno_services,
-        ctx=ctx,
-        doc=host.slash_document_model(),
-    )
+    return openai_tool_schemas(doc_type=host.cached_doc_type or "writer", uno_services_supported=host.cached_uno_services, ctx=ctx, doc=host.slash_document_model())
 
 
-def prepare_slash_compact_on_ui_thread(
-    host: SlashHost, ctx: Any
-) -> tuple[Any | None, list[Any]]:
+def prepare_slash_compact_on_ui_thread(host: SlashHost, ctx: Any) -> tuple[Any | None, list[Any]]:
     """Resolve the LLM client and tool schemas on the UI thread before the worker starts.
 
     ``create_validated_client`` may show a config ``msgbox`` (UNO); schemas need the
@@ -722,13 +632,7 @@ def _commit_slash_command(cmd: SlashCommand, host: SlashHost) -> None:
     host.hide_popup()
 
 
-def run_slash_command(
-    cmd: SlashCommand,
-    host: SlashHost,
-    arg: str = "",
-    *,
-    from_popup: bool = False,
-) -> SlashResult:
+def run_slash_command(cmd: SlashCommand, host: SlashHost, arg: str = "", *, from_popup: bool = False) -> SlashResult:
     """Run a registry command.
 
     Returns ``CONTINUE_SEND`` when Send must continue after ``_begin_send``
@@ -782,27 +686,14 @@ def run_slash_compact(host: SlashHost, focus: str, *, cancel: SendCancellation |
         return
 
     def worker() -> tuple[str, SendOutcome]:
-        return run_slash_compact_sync(
-            focus=focus,
-            session=host.session,
-            cancel=cancel,
-            client=client,
-            tools=tools,
-        )
+        return run_slash_compact_sync(focus=focus, session=host.session, cancel=cancel, client=client, tools=tools)
 
     line, outcome = run_blocking_in_thread(host.ctx, worker, pump_idle=True)
     assign_send_outcome(host, outcome)
     host.append_output(line)
 
 
-def run_slash_compact_sync(
-    *,
-    focus: str,
-    session: Any,
-    cancel: SendCancellation | None,
-    client: Any,
-    tools: list[Any],
-) -> tuple[str, SendOutcome]:
+def run_slash_compact_sync(*, focus: str, session: Any, cancel: SendCancellation | None, client: Any, tools: list[Any]) -> tuple[str, SendOutcome]:
     """Run ``compact_session(force=True)`` off-thread; return ``(line, outcome)``.
 
     ``client`` and ``tools`` must come from ``prepare_slash_compact_on_ui_thread`` on
@@ -833,15 +724,7 @@ def run_slash_compact_sync(
 
     try:
         with llm_request_lane(status_callback=status_cb, resume_status=_("Thinking..."), endpoint=client.config.get("endpoint")):
-            result = compact_session(
-                session,
-                client,
-                window=resolve_context_window(client),
-                tools=tools,
-                force=True,
-                focus=focus or None,
-                cancel=cancel,
-            )
+            result = compact_session(session, client, window=resolve_context_window(client), tools=tools, force=True, focus=focus or None, cancel=cancel)
     except Exception as exc:
         mapped = auth_line_for_error(exc)
         if mapped:

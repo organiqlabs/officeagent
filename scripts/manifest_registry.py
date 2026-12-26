@@ -26,18 +26,7 @@ from scripts.manifest_common import (
     write_if_changed as _write_if_changed,
 )
 
-_SETTINGS_ALLOWED_WIDGETS = frozenset({
-    "text",
-    "checkbox",
-    "password",
-    "textarea",
-    "number",
-    "slider",
-    "select",
-    "combo",
-    "button",
-    "separator",
-})
+_SETTINGS_ALLOWED_WIDGETS = frozenset({"text", "checkbox", "password", "textarea", "number", "slider", "select", "combo", "button", "separator"})
 
 # SettingsDialog page separators (widget:separator and config_inline children).
 _SETTINGS_SEP_LEFT = 8
@@ -53,13 +42,7 @@ def _settings_add_separator(board, sep_id, y, label=None):
     Same geometry for labeled (ACP-style) and unlabeled (widget:separator) rules.
     """
     y += _SETTINGS_SEP_GAP_BEFORE
-    attrs = {
-        _dlg("id"): sep_id,
-        _dlg("left"): str(_SETTINGS_SEP_LEFT),
-        _dlg("top"): str(y),
-        _dlg("width"): str(_SETTINGS_SEP_WIDTH),
-        _dlg("height"): str(_SETTINGS_SEP_HEIGHT),
-    }
+    attrs = {_dlg("id"): sep_id, _dlg("left"): str(_SETTINGS_SEP_LEFT), _dlg("top"): str(y), _dlg("width"): str(_SETTINGS_SEP_WIDTH), _dlg("height"): str(_SETTINGS_SEP_HEIGHT)}
     if label:
         attrs[_dlg("value")] = label
     ET.SubElement(board, _dlg("fixedline"), attrs)
@@ -121,9 +104,7 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
                 if widget == "separator":
                     row_height = 0
                     sep_id = f"sep_{prefix}_{field_name}" if prefix else f"sep_{field_name}"
-                    curr_y = _settings_add_separator(
-                        board, sep_id, curr_y, label=schema.get("label"),
-                    )
+                    curr_y = _settings_add_separator(board, sep_id, curr_y, label=schema.get("label"))
                     continue
 
                 ctrl_id = f"{prefix}__{field_name}" if prefix else field_name
@@ -159,9 +140,7 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
                     cb_left = field_x if "x" in schema else "8"
                     cb_width = field_w if "width" in schema else "120"
                     checked = "true" if schema.get("default") else "false"
-                    ctrl_el = _common_add_checkbox(
-                        board, ctrl_id, label_text, cb_left, curr_y + 2, cb_width, 10, checked=checked,
-                    )
+                    ctrl_el = _common_add_checkbox(board, ctrl_id, label_text, cb_left, curr_y + 2, cb_width, 10, checked=checked)
                 elif widget == "password":
                     ctrl_el = _common_add_textfield(board, ctrl_id, field_x, curr_y, field_w, 14, echo_char="*")
                 elif widget == "textarea":
@@ -172,29 +151,12 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
                 elif widget in ("number", "slider"):
                     num_w = field_w if "width" in schema else "60"
                     # Pass schema bounds so spin stays within range; strict save rejects out-of-range values after execute() returns.
-                    ctrl_el = _common_add_numericfield(
-                        board, ctrl_id, field_x, curr_y, num_w, 14,
-                        spin="true",
-                        min_val=schema.get("min"),
-                        max_val=schema.get("max"),
-                        step_val=schema.get("step"),
-                        decimal_accuracy="1" if schema.get("type") == "float" else "0",
-                    )
+                    ctrl_el = _common_add_numericfield(board, ctrl_id, field_x, curr_y, num_w, 14, spin="true", min_val=schema.get("min"), max_val=schema.get("max"), step_val=schema.get("step"), decimal_accuracy="1" if schema.get("type") == "float" else "0")
                 elif widget in ("select", "combo"):
-                    ctrl_el = _common_add_combobox(
-                        board, ctrl_id, field_x, curr_y, field_w, 14,
-                        options=schema.get("options", []),
-                        dropdown="true",
-                        spin="true",
-                        border="1"
-                    )
+                    ctrl_el = _common_add_combobox(board, ctrl_id, field_x, curr_y, field_w, 14, options=schema.get("options", []), dropdown="true", spin="true", border="1")
                 elif widget == "button":
                     # Use a standard button instead of label + textbox
-                    if (
-                        label_el is not None
-                        and not schema.get("show_button_label")
-                        and board[-1].get(_dlg("id")) == f"label_{ctrl_id}"
-                    ):
+                    if label_el is not None and not schema.get("show_button_label") and board[-1].get(_dlg("id")) == f"label_{ctrl_id}":
                         board.remove(label_el)
                         label_el = None
                     btn_left = field_x if "x" in schema else "8"
@@ -224,22 +186,13 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
             for child_m in children:
                 child_cfg = child_m.get("config", {})
                 # Skip children with no visible config fields
-                visible_child_fields = [
-                    (fn, s) for fn, s in child_cfg.items()
-                    if not s.get("internal")
-                    and not (librepy_flavor and s.get("librepy_exclude"))
-                ]
+                visible_child_fields = [(fn, s) for fn, s in child_cfg.items() if not s.get("internal") and not (librepy_flavor and s.get("librepy_exclude"))]
                 if not visible_child_fields:
                     continue
 
                 # Labeled separator before each config_inline child (e.g. ACP).
                 sep_label = child_m.get("title", _pretty_name(child_m["name"]))
-                y = _settings_add_separator(
-                    board,
-                    f"sep_{child_m['name'].replace('.', '_')}",
-                    y,
-                    label=sep_label,
-                )
+                y = _settings_add_separator(board, f"sep_{child_m['name'].replace('.', '_')}", y, label=sep_label)
                 y = add_fields(child_m["name"].replace(".", "_"), child_cfg, y)
 
         # Add dlg:page to all elements in this page
@@ -252,7 +205,7 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
             ET.indent(child, space="  ")
             child_str = ET.tostring(child, encoding="unicode")
             # Remove namespace prefixes from output for clean merge
-            child_str = child_str.replace(f"xmlns:ns0=\"{_DLG_NS}\" ", "")
+            child_str = child_str.replace(f'xmlns:ns0="{_DLG_NS}" ', "")
             child_str = child_str.replace("ns0:", "dlg:")
             page_str += "  " + child_str + "\n"
 
@@ -272,17 +225,7 @@ def generate_settings_dialog_tabs(modules, tpl_path, output_path, *, librepy_fla
     tabs_str = ("\n" + "\n".join(tabs) + "\n  ") if tabs else "\n  "
     pages_str = ("\n" + "\n".join(pages) + "\n\n  ") if pages else "\n  "
 
-    new_content = (
-        before_tabs
-        + tab_start
-        + tabs_str
-        + tab_end
-        + between_sections
-        + page_start
-        + pages_str
-        + page_end
-        + after_page_end
-    )
+    new_content = before_tabs + tab_start + tabs_str + tab_end + between_sections + page_start + pages_str + page_end + after_page_end
 
     # Validate that generated XML is well-formed before writing
     ET.fromstring(new_content)
@@ -297,30 +240,27 @@ def generate_manifest_xml(modules, output_path):
 
     # Static entries (always present)
     entries = [
-        ('application/vnd.sun.star.uno-typelibrary;type=RDB', 'XPythonFunction.rdb'),
-        ('application/vnd.sun.star.uno-typelibrary;type=RDB', 'XPromptFunction.rdb'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/main.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/calc/python/addin.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/calc/prompt_addin.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/chatbot/panel_factory.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/librepy/panel_factory.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/writer/locale/ai_grammar_proofreader.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/notebook/import_filter.py'),
-        (
-            'application/vnd.sun.star.configuration-data',
-            'registry/org/openoffice/Office/LinguisticWriterAgentGrammar.xcu',
-        ),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/TypeDetection/Types.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/TypeDetection/Filters.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/TypeDetection/Misc.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'Addons.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'Accelerators.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'ProtocolHandler.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'Jobs.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/CalcAddIns.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/UI/Sidebar.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/UI/Factories.xcu'),
-        ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/UI/WriterWindowState.xcu'),
+        ("application/vnd.sun.star.uno-typelibrary;type=RDB", "XPythonFunction.rdb"),
+        ("application/vnd.sun.star.uno-typelibrary;type=RDB", "XPromptFunction.rdb"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/main.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/calc/python/addin.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/calc/prompt_addin.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/chatbot/panel_factory.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/librepy/panel_factory.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/writer/locale/ai_grammar_proofreader.py"),
+        ("application/vnd.sun.star.uno-component;type=Python", "plugin/notebook/import_filter.py"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/Office/LinguisticWriterAgentGrammar.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/TypeDetection/Types.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/TypeDetection/Filters.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/TypeDetection/Misc.xcu"),
+        ("application/vnd.sun.star.configuration-data", "Addons.xcu"),
+        ("application/vnd.sun.star.configuration-data", "Accelerators.xcu"),
+        ("application/vnd.sun.star.configuration-data", "ProtocolHandler.xcu"),
+        ("application/vnd.sun.star.configuration-data", "Jobs.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/Office/CalcAddIns.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/Office/UI/Sidebar.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/Office/UI/Factories.xcu"),
+        ("application/vnd.sun.star.configuration-data", "registry/org/openoffice/Office/UI/WriterWindowState.xcu"),
     ]
 
     # Build XML tree
@@ -330,15 +270,12 @@ def generate_manifest_xml(modules, output_path):
     ET.register_namespace("manifest", MANIFEST_NS)
     root = ET.Element(_mf("manifest"))
     for media_type, full_path in entries:
-        ET.SubElement(root, _mf("file-entry"), {
-            _mf("media-type"): media_type,
-            _mf("full-path"): full_path,
-        })
+        ET.SubElement(root, _mf("file-entry"), {_mf("media-type"): media_type, _mf("full-path"): full_path})
 
     ET.indent(root, space="\t")
     body = ET.tostring(root, encoding="unicode")
 
-    xml_content = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- GENERATED FILE — do not edit manually. -->\n<!-- Re-generated by: scripts/generate_manifest.py -->\n' + body + '\n'
+    xml_content = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- GENERATED FILE — do not edit manually. -->\n<!-- Re-generated by: scripts/generate_manifest.py -->\n' + body + "\n"
     _write_if_changed(output_path, xml_content)
     print("  Generated %s (%d entries)" % (output_path, len(entries)))
 
@@ -408,14 +345,7 @@ def patch_addons_xcu_titles(addons_path: str, menu_titles: dict[str, str], proto
         nonlocal elem_depth
         elem_depth += 1
         if name == "node":
-            node_stack.append({
-                "depth": elem_depth,
-                "prop": None,
-                "url_parts": None,
-                "url": None,
-                "title_start": None,
-                "title_span": None,
-            })
+            node_stack.append({"depth": elem_depth, "prop": None, "url_parts": None, "url": None, "title_start": None, "title_span": None})
         elif node_stack:
             top = node_stack[-1]
             if name == "prop" and elem_depth == top["depth"] + 1:
@@ -448,7 +378,7 @@ def patch_addons_xcu_titles(addons_path: str, menu_titles: dict[str, str], proto
                 url = node["url"]
                 title_span = node["title_span"]
                 if url and title_span and url.startswith(protocol):
-                    cmd = url[len(protocol):]
+                    cmd = url[len(protocol) :]
                     if cmd in menu_titles:
                         start_idx, end_idx = title_span
                         tag_end = raw.index(b">", start_idx)
@@ -488,11 +418,7 @@ def generate_update_xml(root_dir, feed="update.xml"):
     """Generate OfficeAgent / LibrePy / LibreHarper update.xml feeds from .tpl files."""
     from plugin.version import EXTENSION_VERSION
 
-    feed_map = {
-        "update.xml": ("update.xml.tpl", "update.xml"),
-        "update-librepy.xml": ("update-librepy.xml.tpl", "update-librepy.xml"),
-        "update-libreharper.xml": ("update-libreharper.xml.tpl", "update-libreharper.xml"),
-    }
+    feed_map = {"update.xml": ("update.xml.tpl", "update.xml"), "update-librepy.xml": ("update-librepy.xml.tpl", "update-librepy.xml"), "update-libreharper.xml": ("update-libreharper.xml.tpl", "update-libreharper.xml")}
     tpl_name, out_name = feed_map[feed]
     tpl_path = os.path.join(root_dir, "plugin", tpl_name)
     update_path = os.path.join(root_dir, out_name)

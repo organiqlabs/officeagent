@@ -106,9 +106,7 @@ def _sentinel(phase: str, info: dict[str, Any]) -> None:
         global _off_main_count
         _off_main_count += 1
         if len(_off_main_samples) < _OFF_MAIN_SAMPLE_CAP:
-            _off_main_samples.append(
-                (threading.get_ident(), info["generation"], gc.isenabled(), _compact_stack())
-            )
+            _off_main_samples.append((threading.get_ident(), info["generation"], gc.isenabled(), _compact_stack()))
 
 
 def _thread_name(ident: int) -> str:
@@ -133,13 +131,7 @@ def _log_off_main_samples() -> None:
             break
         gc_state = "enabled=True" if enabled else "enabled=False"
         stack_text = " <- ".join(f"{name}:{lineno}({func})" for name, lineno, func in stack)
-        log.warning(
-            "gc_policy: off-main collector thread=%s gen=%s %s stack=%s",
-            _thread_name(ident),
-            generation,
-            gc_state,
-            stack_text,
-        )
+        log.warning("gc_policy: off-main collector thread=%s gen=%s %s stack=%s", _thread_name(ident), generation, gc_state, stack_text)
         lines += 1
     _off_main_count = 0
     _off_main_samples.clear()
@@ -181,16 +173,10 @@ def _collect_on_main() -> None:
     if threading.get_ident() != _main_ident:
         _refused += 1
         if _refused == 1:
-            log.warning(
-                "gc_policy: scheduled collection did not run on the main thread "
-                "(AsyncCallback delivered off-main)"
-            )
+            log.warning("gc_policy: scheduled collection did not run on the main thread (AsyncCallback delivered off-main)")
         return
     if _refused > 1:
-        log.warning(
-            "gc_policy: %d scheduled collection(s) did not run on the main thread",
-            _refused,
-        )
+        log.warning("gc_policy: %d scheduled collection(s) did not run on the main thread", _refused)
     _refused = 0
     if _reenabled or gc.isenabled():
         gc.disable()

@@ -7,15 +7,7 @@ from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer.specialized.fields import FieldsDelete, FieldsInsert
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    find_first,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    review_mode,
-    set_body_text,
-)
+from tests.writer.doc_builders import accept_all_changes, find_first, list_redlines, recording_as, reject_all_changes, review_mode, set_body_text
 from com.sun.star.text.PageNumberType import CURRENT
 
 
@@ -136,18 +128,14 @@ def test_fields_insert_recorded_accept_reject_and_token_uno(ctx, doc):
         set_body_text(doc, "hello MATCH world")
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = FieldsInsert().execute(
-                tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH"
-            )
+            res = FieldsInsert().execute(tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH")
             assert res["status"] == "ok", res
             assert res["tracked"] is True and res["pending_review"] is True, res
             reject_all_changes(doc, ctx)
             assert doc.getText().getString() == "hello MATCH world"
             assert _count_text_fields(doc) == 0
 
-            res2 = FieldsInsert().execute(
-                tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH"
-            )
+            res2 = FieldsInsert().execute(tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH")
             assert res2["status"] == "ok", res2
             assert res2["tracked"] is True and res2["pending_review"] is True, res2
             accept_all_changes(doc, ctx)
@@ -159,14 +147,10 @@ def test_fields_insert_recorded_accept_reject_and_token_uno(ctx, doc):
             doc.setPropertyValue("RecordChanges", False)
 
     # 2. Record mode tags agent token for PageCount, Input, and merge field
-    with __import__("unittest.mock").mock.patch(
-        "plugin.writer.recorded_edit.review_recording_enabled", return_value=True
-    ):
+    with __import__("unittest.mock").mock.patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True):
         for field_name, props in (("PageCount", {}), ("Input", {"Content": "prompt"})):
             set_body_text(doc, "hello MATCH world")
-            res_f = FieldsInsert().execute(
-                tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH"
-            )
+            res_f = FieldsInsert().execute(tool_ctx, field=field_name, properties=props, target="search", old_content="MATCH")
             assert res_f["status"] == "ok", res_f
             assert res_f["tracked"] is True and res_f["pending_review"] is True, res_f
             comments = [rl["RedlineComment"] for rl in list_redlines(doc)]
@@ -175,10 +159,7 @@ def test_fields_insert_recorded_accept_reject_and_token_uno(ctx, doc):
             assert doc.getText().getString() == "hello MATCH world"
 
         set_body_text(doc, "dear NAME,")
-        res_m = InsertField().execute(
-            tool_ctx, column_name="First", data_source_name="Bib", table_name="biblio",
-            command_type="table", target="search", old_content="NAME",
-        )
+        res_m = InsertField().execute(tool_ctx, column_name="First", data_source_name="Bib", table_name="biblio", command_type="table", target="search", old_content="NAME")
         assert res_m["status"] == "ok", res_m
         assert res_m["tracked"] is True and res_m["pending_review"] is True, res_m
         comments = [rl["RedlineComment"] for rl in list_redlines(doc)]
@@ -300,7 +281,7 @@ def test_field_insert_bare_count_fields_arabic_uno(ctx, doc):
     assert numbering_types == [4, 4]
     rendered = doc.getText().getString()
     assert rendered.startswith("alpha beta "), repr(rendered)
-    assert rendered[len("alpha beta "):].isdigit(), repr(rendered)
+    assert rendered[len("alpha beta ") :].isdigit(), repr(rendered)
 
 
 @native_test
@@ -314,9 +295,7 @@ def test_fields_insert_refuses_other_authors_insertion_and_format_change_uno(ctx
         doc.getText().insertString(cur, "ALICEINS ", False)
 
     with review_mode("off"):
-        res_ins = FieldsInsert().execute(
-            tool_ctx, field="PageNumber", target="search", old_content="ALICEINS"
-        )
+        res_ins = FieldsInsert().execute(tool_ctx, field="PageNumber", target="search", old_content="ALICEINS")
         assert res_ins.get("status") == "error", res_ins
         assert res_ins.get("code") == "MATCH_IN_PENDING_INSERTION", res_ins
         assert _count_text_fields(doc) == 0
@@ -327,9 +306,7 @@ def test_fields_insert_refuses_other_authors_insertion_and_format_change_uno(ctx
         find_first(doc, "bold").setPropertyValue("CharWeight", 150.0)
 
     with review_mode("record"):
-        res_fmt = FieldsInsert().execute(
-            tool_ctx, field="PageNumber", target="search", old_content="bold"
-        )
+        res_fmt = FieldsInsert().execute(tool_ctx, field="PageNumber", target="search", old_content="bold")
         assert res_fmt.get("status") == "error", res_fmt
         assert res_fmt.get("code") == "MATCH_CROSSES_FORMAT_CHANGE", res_fmt
         assert _count_text_fields(doc) == 0

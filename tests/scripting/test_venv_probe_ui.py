@@ -11,11 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.i18n import _
-from plugin.scripting.venv_probe_ui import (
-    ScriptingVenvTestListener,
-    VenvProbeProgressDialog,
-    _dialog_parent_for_child,
-)
+from plugin.scripting.venv_probe_ui import ScriptingVenvTestListener, VenvProbeProgressDialog, _dialog_parent_for_child
 
 
 def test_python_test_uses_modal_incremental_probe() -> None:
@@ -25,6 +21,7 @@ def test_python_test_uses_modal_incremental_probe() -> None:
     fake_dlg = MagicMock()
     captured_extra: list[tuple[str, ...]] = []
     received_callbacks: list[tuple[object, object]] = []
+
     def sentinel_display(_text: str) -> None:
         return None
 
@@ -35,15 +32,7 @@ def test_python_test_uses_modal_incremental_probe() -> None:
         def __init__(self, ctx, parent_dlg=None):
             assert parent_dlg is fake_dlg
 
-        def run_modal_probe(
-            self,
-            probe_fn,
-            *,
-            title=None,
-            success_title=None,
-            failure_title=None,
-            append_log=False,
-        ):
+        def run_modal_probe(self, probe_fn, *, title=None, success_title=None, failure_title=None, append_log=False):
             nonlocal modal_ran
             modal_ran = True
             assert title is None
@@ -85,9 +74,7 @@ def test_set_display_appends_fragments_only_when_enabled() -> None:
     mock_dlg.getControl.side_effect = lambda name: log_ctrl if name == "LogArea" else MagicMock()
     progress._dlg = mock_dlg
 
-    with patch("plugin.scripting.venv_probe_ui.set_control_text") as mock_set_text, patch(
-        "plugin.scripting.venv_probe_ui.process_events_to_idle"
-    ):
+    with patch("plugin.scripting.venv_probe_ui.set_control_text") as mock_set_text, patch("plugin.scripting.venv_probe_ui.process_events_to_idle"):
         progress._append_log = False
         progress.set_display("one\n")
         assert mock_set_text.call_args[0] == (log_ctrl, "one\n")
@@ -112,11 +99,7 @@ def test_pump_dialog_skips_nested_process_events() -> None:
         call_count += 1
         progress.set_status("nested")
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.scripting.venv_probe_ui.process_events_to_idle", side_effect=fake_process_events) as mock_process,
-        patch("plugin.scripting.venv_probe_ui.set_control_text"),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.scripting.venv_probe_ui.process_events_to_idle", side_effect=fake_process_events) as mock_process, patch("plugin.scripting.venv_probe_ui.set_control_text"):
         progress.set_status("outer")
 
     assert call_count == 1
@@ -140,9 +123,7 @@ def test_finish_leaves_title_when_msgid_missing() -> None:
         if ctrl is status_ctrl:
             status_texts.append(text)
 
-    with patch("plugin.scripting.venv_probe_ui.set_control_text", side_effect=capture_status), patch(
-        "plugin.scripting.venv_probe_ui.set_control_enabled"
-    ), patch("plugin.scripting.venv_probe_ui.process_events_to_idle"):
+    with patch("plugin.scripting.venv_probe_ui.set_control_text", side_effect=capture_status), patch("plugin.scripting.venv_probe_ui.set_control_enabled"), patch("plugin.scripting.venv_probe_ui.process_events_to_idle"):
         progress.finish(None, True)
         assert model.Title == "Audio Library Download"
 
@@ -152,11 +133,7 @@ def test_finish_leaves_title_when_msgid_missing() -> None:
     assert len(status_texts) == 2
     assert status_texts[0] != status_texts[1]
 
-    with patch("plugin.scripting.venv_probe_ui._", side_effect=lambda msg: "T:" + msg), patch(
-        "plugin.scripting.venv_probe_ui.set_control_text"
-    ), patch("plugin.scripting.venv_probe_ui.set_control_enabled"), patch(
-        "plugin.scripting.venv_probe_ui.process_events_to_idle"
-    ):
+    with patch("plugin.scripting.venv_probe_ui._", side_effect=lambda msg: "T:" + msg), patch("plugin.scripting.venv_probe_ui.set_control_text"), patch("plugin.scripting.venv_probe_ui.set_control_enabled"), patch("plugin.scripting.venv_probe_ui.process_events_to_idle"):
         progress.finish("Venv OK", True)
         assert model.Title == "T:Venv OK"
 
@@ -207,13 +184,7 @@ def _modal_probe_harness(*, translate_prefix: str | None = None):
         stack.enter_context(patch("plugin.scripting.venv_probe_ui.set_control_text", side_effect=fake_set_control_text))
         if translate_prefix is not None:
             stack.enter_context(patch("plugin.scripting.venv_probe_ui._", side_effect=lambda msg: translate_prefix + msg))
-        yield SimpleNamespace(
-            progress=progress,
-            dlg=dlg,
-            model=model,
-            log_texts=log_texts,
-            close_enabled=close_enabled,
-        )
+        yield SimpleNamespace(progress=progress, dlg=dlg, model=model, log_texts=log_texts, close_enabled=close_enabled)
 
 
 def test_run_modal_probe_keeps_opening_title_and_appends_log() -> None:
@@ -232,11 +203,7 @@ def test_run_modal_probe_keeps_opening_title_and_appends_log() -> None:
     h.dlg.execute.assert_called_once()
 
 
-@pytest.mark.parametrize(
-    ("ok_result", "expected_title"),
-    [(False, "T:Venv check failed"), (True, "T:Venv OK")],
-    ids=["failure", "success"],
-)
+@pytest.mark.parametrize(("ok_result", "expected_title"), [(False, "T:Venv check failed"), (True, "T:Venv OK")], ids=["failure", "success"])
 def test_run_modal_probe_applies_result_titles_once(ok_result: bool, expected_title: str) -> None:
     def probe(on_display, on_status):
         return ok_result, "msg"
@@ -253,11 +220,7 @@ def test_run_modal_probe_appends_exception_text() -> None:
         raise RuntimeError("boom")
 
     with _modal_probe_harness(translate_prefix="T:") as h:
-        h.progress.run_modal_probe(
-            probe,
-            append_log=True,
-            failure_title="Venv check failed",
-        )
+        h.progress.run_modal_probe(probe, append_log=True, failure_title="Venv check failed")
 
     assert h.log_texts[-1] == "Target directory: /tmp\nboom"
     assert h.model.Title == "T:Venv check failed"
@@ -265,10 +228,7 @@ def test_run_modal_probe_appends_exception_text() -> None:
 
 def test_run_modal_probe_skips_worker_when_dialog_missing() -> None:
     progress = VenvProbeProgressDialog(MagicMock())
-    with (
-        patch.object(progress, "_create_dialog", return_value=False),
-        patch("plugin.scripting.venv_probe_ui.run_in_background") as mock_worker,
-    ):
+    with patch.object(progress, "_create_dialog", return_value=False), patch("plugin.scripting.venv_probe_ui.run_in_background") as mock_worker:
         progress.run_modal_probe(MagicMock())
 
     mock_worker.assert_not_called()
@@ -281,10 +241,7 @@ def test_create_dialog_skips_create_peer_when_peer_exists() -> None:
     btn_close = MagicMock()
     dlg.getControl.side_effect = lambda name: btn_close if name == "BtnClose" else MagicMock()
 
-    with (
-        patch("plugin.scripting.venv_probe_ui.load_writeragent_dialog_detail", return_value=(dlg, None)),
-        patch("plugin.scripting.venv_probe_ui.set_control_enabled") as mock_set_enabled,
-    ):
+    with patch("plugin.scripting.venv_probe_ui.load_writeragent_dialog_detail", return_value=(dlg, None)), patch("plugin.scripting.venv_probe_ui.set_control_enabled") as mock_set_enabled:
         progress._create_dialog()
 
     dlg.createPeer.assert_not_called()
@@ -336,10 +293,7 @@ def test_dialog_parent_for_child_falls_back_to_frame() -> None:
 def test_create_dialog_missing_dialog_calls_msgbox_and_returns_false() -> None:
     fake_ctx = MagicMock()
     progress = VenvProbeProgressDialog(fake_ctx)
-    with (
-        patch("plugin.scripting.venv_probe_ui.load_writeragent_dialog_detail", return_value=(None, "detail text")),
-        patch("plugin.scripting.venv_probe_ui.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.scripting.venv_probe_ui.load_writeragent_dialog_detail", return_value=(None, "detail text")), patch("plugin.scripting.venv_probe_ui.msgbox") as mock_msgbox:
         result = progress._create_dialog()
 
     assert result is False

@@ -6,16 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.draw.tables import (
-    delete_draw_table,
-    fill_table_cells,
-    get_draw_cell,
-    get_draw_cells,
-    insert_draw_table,
-    list_draw_tables,
-    parse_a1,
-    _ensure_table_dims,
-)
+from plugin.draw.tables import delete_draw_table, fill_table_cells, get_draw_cell, get_draw_cells, insert_draw_table, list_draw_tables, parse_a1, _ensure_table_dims
 from plugin.writer.specialized.tables import TableDelete, TableGetCells, TableInsert
 from plugin.tests.testing_utils import DisposedException
 
@@ -100,12 +91,7 @@ def test_fill_table_cells():
 
 
 def test_list_draw_tables_includes_cell_count():
-    with patch(
-        "plugin.draw.tables.iter_table_shapes",
-        return_value=[
-            {"name": "T", "rows": 2, "cols": 3, "page": 0, "index": 1, "shape": None, "model": None}
-        ],
-    ):
+    with patch("plugin.draw.tables.iter_table_shapes", return_value=[{"name": "T", "rows": 2, "cols": 3, "page": 0, "index": 1, "shape": None, "model": None}]):
         out = list_draw_tables(object())
     assert out == [{"name": "T", "rows": 2, "cols": 3, "cell_count": 6, "page": 0, "index": 1}]
 
@@ -181,9 +167,7 @@ def test_insert_table_ok():
         bridge = bridge_cls.return_value
         bridge.resolve_page.return_value = (page, 0)
         with patch("plugin.draw.tables._table_model", return_value=_Table(1, 1)):
-            with patch("com.sun.star.awt.Point", MagicMock(), create=True), patch(
-                "com.sun.star.awt.Size", MagicMock(), create=True
-            ):
+            with patch("com.sun.star.awt.Point", MagicMock(), create=True), patch("com.sun.star.awt.Size", MagicMock(), create=True):
                 out = insert_draw_table(ctx, rows=2, columns=2, data=[["h1", "h2"], ["v1", "v2"]])
     assert out["status"] == "ok"
     assert out["cells_written"] == 4
@@ -200,9 +184,7 @@ def test_insert_table_passes_active_page_index():
         bridge = bridge_cls.return_value
         bridge.resolve_page.return_value = (page, 3)
         with patch("plugin.draw.tables._table_model", return_value=_Table(1, 1)):
-            with patch("com.sun.star.awt.Point", MagicMock(), create=True), patch(
-                "com.sun.star.awt.Size", MagicMock(), create=True
-            ):
+            with patch("com.sun.star.awt.Point", MagicMock(), create=True), patch("com.sun.star.awt.Size", MagicMock(), create=True):
                 insert_draw_table(ctx, rows=2, columns=2)
     bridge.resolve_page.assert_called_once_with(None, active_page_index=3)
 
@@ -216,13 +198,7 @@ def test_insert_table_rejects_zero_rows():
     assert exc_info.value.code == "TOOL_EXECUTION_ERROR"
 
 
-@pytest.mark.parametrize(
-    ("is_disposed", "page_idx"),
-    [
-        pytest.param(True, 0, id="disposed"),
-        pytest.param(False, 4, id="bad-page"),
-    ],
-)
+@pytest.mark.parametrize(("is_disposed", "page_idx"), [pytest.param(True, 0, id="disposed"), pytest.param(False, 4, id="bad-page")])
 def test_insert_table_propagates_resolve_page_errors(is_disposed, page_idx):
     from plugin.framework.errors import ToolExecutionError
 
@@ -272,10 +248,7 @@ def test_delete_draw_table_removes_shape():
 def test_table_delete_tool_dispatches_draw():
     ctx = MagicMock()
     with patch("plugin.writer.specialized.tables.is_draw", return_value=True):
-        with patch(
-            "plugin.draw.tables.delete_draw_table",
-            return_value={"status": "ok", "table_name": "Fees"},
-        ) as dele:
+        with patch("plugin.draw.tables.delete_draw_table", return_value={"status": "ok", "table_name": "Fees"}) as dele:
             out = TableDelete().execute(ctx, name=" Fees ", page=1, index=2)
     assert out["status"] == "ok"
     dele.assert_called_once_with(ctx.doc, name="Fees", page=1, index=2)
@@ -310,14 +283,7 @@ def test_table_get_cells_draw_failed_cell_is_error():
     cell = table.getCellByPosition(0, 0)
     cell.getString = MagicMock(side_effect=RuntimeError("read failed"))
     cell.getText = MagicMock(side_effect=RuntimeError("read failed"))
-    entry = {
-        "model": table,
-        "name": "MyTable",
-        "page": 0,
-        "index": 0,
-        "rows": 1,
-        "cols": 1,
-    }
+    entry = {"model": table, "name": "MyTable", "page": 0, "index": 0, "rows": 1, "cols": 1}
     ctx = MagicMock()
     with patch("plugin.writer.specialized.tables.is_draw", return_value=True):
         with patch("plugin.draw.tables.resolve_draw_table", return_value=entry):
@@ -334,11 +300,7 @@ def _table_insert_env():
     page = MagicMock()
     page.getCount.return_value = 1
     ctx.doc.createInstance.return_value = shape
-    with (
-        patch("plugin.draw.tables.DrawBridge") as bridge_cls,
-        patch("com.sun.star.awt.Point", MagicMock(), create=True),
-        patch("com.sun.star.awt.Size", MagicMock(), create=True),
-    ):
+    with patch("plugin.draw.tables.DrawBridge") as bridge_cls, patch("com.sun.star.awt.Point", MagicMock(), create=True), patch("com.sun.star.awt.Size", MagicMock(), create=True):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         yield ctx, shape, page
 
@@ -407,13 +369,7 @@ def test_table_model_reraises_disposed():
     assert _table_model(shape) is None
 
 
-@pytest.mark.parametrize(
-    ("rows", "columns", "data", "expected_message"),
-    [
-        pytest.param(1, 1, [["A", "B"]], "data row 0 has 2 columns but table only has 1.", id="too-many-cols"),
-        pytest.param(1, 2, [["A", "B"], ["C", "D"]], "data has 2 rows but table only has 1.", id="too-many-rows"),
-    ],
-)
+@pytest.mark.parametrize(("rows", "columns", "data", "expected_message"), [pytest.param(1, 1, [["A", "B"]], "data row 0 has 2 columns but table only has 1.", id="too-many-cols"), pytest.param(1, 2, [["A", "B"], ["C", "D"]], "data has 2 rows but table only has 1.", id="too-many-rows")])
 def test_insert_table_oversized_data_rejected_before_mutation(rows, columns, data, expected_message):
     from plugin.framework.errors import ToolExecutionError
 
@@ -445,10 +401,7 @@ def test_insert_table_assigns_unused_shape_name():
     ctx.doc = doc
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.tables.DrawBridge") as bridge_cls,
-        patch("plugin.draw.tables._table_model", return_value=_Table(1, 1)),
-    ):
+    with patch("plugin.draw.tables.DrawBridge") as bridge_cls, patch("plugin.draw.tables._table_model", return_value=_Table(1, 1)):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = insert_draw_table(ctx, rows=2, columns=2)
 

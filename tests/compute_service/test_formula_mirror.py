@@ -26,27 +26,9 @@ from compute_service.wsgi_server import results_poll_permits
 from plugin.framework.child_runtime import Deadline
 
 
-def _wsgi_call(
-    app: Callable[[dict[str, Any], Any], list[bytes]],
-    method: str,
-    path: str,
-    *,
-    query: str = "",
-    body: bytes | dict[str, Any] | None = None,
-    content_type: str = "application/json",
-    headers: dict[str, str] | None = None,
-) -> tuple[int, dict[str, str], bytes]:
+def _wsgi_call(app: Callable[[dict[str, Any], Any], list[bytes]], method: str, path: str, *, query: str = "", body: bytes | dict[str, Any] | None = None, content_type: str = "application/json", headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], bytes]:
     raw = b"" if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode("utf-8"))
-    environ: dict[str, Any] = {
-        "REQUEST_METHOD": method,
-        "PATH_INFO": path,
-        "QUERY_STRING": query,
-        "CONTENT_TYPE": content_type,
-        "CONTENT_LENGTH": str(len(raw)),
-        "HTTP_HOST": "127.0.0.1:8000",
-        "REMOTE_ADDR": "127.0.0.1",
-        "wsgi.input": io.BytesIO(raw),
-    }
+    environ: dict[str, Any] = {"REQUEST_METHOD": method, "PATH_INFO": path, "QUERY_STRING": query, "CONTENT_TYPE": content_type, "CONTENT_LENGTH": str(len(raw)), "HTTP_HOST": "127.0.0.1:8000", "REMOTE_ADDR": "127.0.0.1", "wsgi.input": io.BytesIO(raw)}
     if headers:
         for k, v in headers.items():
             environ[f"HTTP_{k.upper().replace('-', '_')}"] = v
@@ -63,28 +45,13 @@ def _wsgi_call(
     return code, headers_holder, b"".join(chunks)
 
 
-def _post_json(
-    app: Callable[[dict[str, Any], Any], list[bytes]],
-    path: str,
-    payload: dict[str, Any],
-    *,
-    session_id: str | None = None,
-    headers: dict[str, str] | None = None,
-) -> tuple[int, dict[str, Any], bytes]:
+def _post_json(app: Callable[[dict[str, Any], Any], list[bytes]], path: str, payload: dict[str, Any], *, session_id: str | None = None, headers: dict[str, str] | None = None) -> tuple[int, dict[str, Any], bytes]:
     query = f"session_id={session_id}" if session_id is not None else ""
     code, _hdrs, raw = _wsgi_call(app, "POST", path, query=query, body=payload, headers=headers)
     return code, json.loads(raw.decode("utf-8")), raw
 
 
-def _collect_until(
-    app: Callable[[dict[str, Any], Any], list[bytes]],
-    session_id: str,
-    *,
-    after: int,
-    count: int | None = None,
-    until_idle: bool = False,
-    max_polls: int = 40,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _collect_until(app: Callable[[dict[str, Any], Any], list[bytes]], session_id: str, *, after: int, count: int | None = None, until_idle: bool = False, max_polls: int = 40) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Poll /v1/session/results until *count* results arrive and/or running becomes False."""
     collected: list[dict[str, Any]] = []
     cur = after
@@ -104,13 +71,7 @@ def _collect_until(
     raise AssertionError(f"Timed out polling {session_id}: collected={collected!r}, last_reply={last_reply!r}")
 
 
-def _make_mirror(
-    pool: FormulaPoolLike,
-    settings: ComputeSettings,
-    *,
-    max_results: int | None = None,
-    max_result_bytes: int | None = None,
-) -> GeometricSessionManager:
+def _make_mirror(pool: FormulaPoolLike, settings: ComputeSettings, *, max_results: int | None = None, max_result_bytes: int | None = None) -> GeometricSessionManager:
     return GeometricSessionManager(lambda: pool, settings, max_results=max_results, max_result_bytes=max_result_bytes)
 
 
@@ -131,37 +92,15 @@ def _runner_thread_alive(session_id: str) -> bool:
 class _FakePool:
     """Controlled fake FormulaProcessPool for deterministic timing, crashes, and races."""
 
-    def __init__(
-        self,
-        exec_fn: Callable[..., dict[str, Any]] | None = None,
-        reset_fn: Callable[..., dict[str, Any]] | None = None,
-    ) -> None:
+    def __init__(self, exec_fn: Callable[..., dict[str, Any]] | None = None, reset_fn: Callable[..., dict[str, Any]] | None = None) -> None:
         self._exec_fn = exec_fn
         self._reset_fn = reset_fn
         self.exec_calls: list[dict[str, Any]] = []
         self.reset_calls: list[str] = []
         self.lock = threading.Lock()
 
-    def execute(
-        self,
-        code: str,
-        *,
-        data_json: bytes | None = None,
-        session_id: str | None = None,
-        init_script: str | None = None,
-        req_id: str | None = None,
-        deadline: Deadline,
-        reset_to_init: bool = False,
-    ) -> dict[str, Any]:
-        call = {
-            "code": code,
-            "data_json": data_json,
-            "session_id": session_id,
-            "init_script": init_script,
-            "req_id": req_id,
-            "deadline": deadline,
-            "reset_to_init": reset_to_init,
-        }
+    def execute(self, code: str, *, data_json: bytes | None = None, session_id: str | None = None, init_script: str | None = None, req_id: str | None = None, deadline: Deadline, reset_to_init: bool = False) -> dict[str, Any]:
+        call = {"code": code, "data_json": data_json, "session_id": session_id, "init_script": init_script, "req_id": req_id, "deadline": deadline, "reset_to_init": reset_to_init}
         with self.lock:
             self.exec_calls.append(call)
         if self._exec_fn is not None:
@@ -237,105 +176,39 @@ def test_doc_pass1_and_pass2_replay_real_pool(real_pool: FormulaProcessPool) -> 
 
         # First three cells complete while runner waits at C5 for code
         first3, _ = _collect_until(app, sid, after=0, count=3)
-        assert [(r["seq"], r["cell"], r["status"], r["result"]) for r in first3] == [
-            (1, [0, 0, 0], "ok", 10),
-            (2, [0, 2, 0], "ok", 11),
-            (3, [0, 2, 2], "ok", 10.0),
-        ]
+        assert [(r["seq"], r["cell"], r["status"], r["result"]) for r in first3] == [(1, [0, 0, 0], "ok", 10), (2, [0, 2, 0], "ok", 11), (3, [0, 2, 2], "ok", 10.0)]
 
         # Pass 1 step 3: off-screen Sheet2.A1 arrives (feeds pass 1, does not restart)
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "id": "cs-2",
-                "partial": True,
-                "cells": None,
-                "ops": [{"op": "set", "cell": [1, 0, 0], "code": "x + y", "waits_on": [], "seen": 0}],
-                "init_script": None,
-                "run": False,
-                "reset": False,
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"id": "cs-2", "partial": True, "cells": None, "ops": [{"op": "set", "cell": [1, 0, 0], "code": "x + y", "waits_on": [], "seen": 0}], "init_script": None, "run": False, "reset": False}, session_id=sid)
         assert code == 200
         assert rep2 == {"id": "cs-2", "status": "ok", "pass_id": 1, "started": False, "missing": [[0, 4, 2]]}
 
         # Pass 1 step 4: C5 arrives with waits_on A1 and seen=1 (feeds pass 1)
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "id": "cs-3",
-                "partial": True,
-                "cells": None,
-                "ops": [{"op": "set", "cell": [0, 4, 2], "code": "data + 1", "data": 10, "waits_on": [[0, 0, 0]], "seen": 1}],
-                "init_script": None,
-                "run": False,
-                "reset": False,
-            },
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"id": "cs-3", "partial": True, "cells": None, "ops": [{"op": "set", "cell": [0, 4, 2], "code": "data + 1", "data": 10, "waits_on": [[0, 0, 0]], "seen": 1}], "init_script": None, "run": False, "reset": False}, session_id=sid)
         assert code == 200
         assert rep3 == {"id": "cs-3", "status": "ok", "pass_id": 1, "started": False, "missing": []}
 
         rest, last1 = _collect_until(app, sid, after=3, count=2, until_idle=True)
-        assert [(r["seq"], r["cell"], r["status"], r["result"]) for r in rest] == [
-            (4, [0, 4, 2], "ok", 11),
-            (5, [1, 0, 0], "ok", 21),
-        ]
+        assert [(r["seq"], r["cell"], r["status"], r["result"]) for r in rest] == [(4, [0, 4, 2], "ok", 11), (5, [1, 0, 0], "ok", 21)]
         assert last1["running"] is False
 
         # Pass 2: B1 edit -> A1 data becomes 6; pass 2 runs A1, A3, C3 and pauses at C5 waiting for seen>=6
-        code, rep4, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "id": "cs-4",
-                "partial": True,
-                "cells": None,
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x = data * 2; x", "data": 6, "waits_on": [], "seen": 5}],
-                "init_script": None,
-                "run": False,
-                "reset": False,
-            },
-            session_id=sid,
-        )
+        code, rep4, _ = _post_json(app, "/v1/session/sync", {"id": "cs-4", "partial": True, "cells": None, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x = data * 2; x", "data": 6, "waits_on": [], "seen": 5}], "init_script": None, "run": False, "reset": False}, session_id=sid)
         assert code == 200
         assert rep4["started"] is True
         assert rep4["pass_id"] == 2
 
         p2_first3, _ = _collect_until(app, sid, after=5, count=3)
-        assert [(r["seq"], r["pass_id"], r["cell"], r["result"]) for r in p2_first3] == [
-            (6, 2, [0, 0, 0], 12),
-            (7, 2, [0, 2, 0], 13),
-            (8, 2, [0, 2, 2], 10.0),
-        ]
+        assert [(r["seq"], r["pass_id"], r["cell"], r["result"]) for r in p2_first3] == [(6, 2, [0, 0, 0], 12), (7, 2, [0, 2, 0], 13), (8, 2, [0, 2, 2], 10.0)]
 
         # Calc delivers C5 fresh data=12 with seen=6 -> feeds pass 2
-        code, rep5, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "id": "cs-5",
-                "partial": True,
-                "cells": None,
-                "ops": [{"op": "set", "cell": [0, 4, 2], "code": "data + 1", "data": 12, "waits_on": [[0, 0, 0]], "seen": 6}],
-                "init_script": None,
-                "run": False,
-                "reset": False,
-            },
-            session_id=sid,
-        )
+        code, rep5, _ = _post_json(app, "/v1/session/sync", {"id": "cs-5", "partial": True, "cells": None, "ops": [{"op": "set", "cell": [0, 4, 2], "code": "data + 1", "data": 12, "waits_on": [[0, 0, 0]], "seen": 6}], "init_script": None, "run": False, "reset": False}, session_id=sid)
         assert code == 200
         assert rep5["started"] is False
         assert rep5["pass_id"] == 2
 
         p2_rest, last2 = _collect_until(app, sid, after=8, count=2, until_idle=True)
-        assert [(r["seq"], r["pass_id"], r["cell"], r["result"]) for r in p2_rest] == [
-            (9, 2, [0, 4, 2], 13),
-            (10, 2, [1, 0, 0], 25),
-        ]
+        assert [(r["seq"], r["pass_id"], r["cell"], r["result"]) for r in p2_rest] == [(9, 2, [0, 4, 2], 13), (10, 2, [1, 0, 0], 25)]
         assert last2["running"] is False
     finally:
         mirror.shutdown()
@@ -348,69 +221,31 @@ def test_batch_edit_add_delete_and_reset_namespace_toggle(real_pool: FormulaProc
     sid = "doc-add-del"
     try:
         # Initial two cells: A1 defines z, A2 reads z
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "z = 10\nz"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "z + 5"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "z = 10\nz"}, {"op": "set", "cell": [0, 1, 0], "code": "z + 5"}]}, session_id=sid)
         r1, _ = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert [r["result"] for r in r1] == [10, 15]
 
         # Batch edit several cells at once + add a third cell A3 in one sync -> single pass
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "z = 20\nz"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "z + 1"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "z * 2"},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "z = 20\nz"}, {"op": "set", "cell": [0, 1, 0], "code": "z + 1"}, {"op": "set", "cell": [0, 2, 0], "code": "z * 2"}]}, session_id=sid)
         assert code == 200 and rep2["started"] is True and rep2["pass_id"] == 2
         r2, _ = _collect_until(app, sid, after=2, count=3, until_idle=True)
         assert [(r["cell"], r["result"]) for r in r2] == [([0, 0, 0], 20), ([0, 1, 0], 21), ([0, 2, 0], 40)]
 
         # Delete A1 with reset_namespace_per_pass=True -> z disappears on pass 3
         monkeypatch.setattr(formula_mirror, "reset_namespace_per_pass", True)
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "delete", "cell": [0, 0, 0]}]},
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "delete", "cell": [0, 0, 0]}]}, session_id=sid)
         assert code == 200 and rep3["started"] is True and rep3["pass_id"] == 3
         r3, _ = _collect_until(app, sid, after=5, count=2, until_idle=True)
         assert r3[0]["status"] == "error"
         assert "z" in r3[0]["error"]
 
         # Re-add A1, run pass 4, then delete A1 with reset_namespace_per_pass=False -> z lingers
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "z = 77\nz"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "z = 77\nz"}]}, session_id=sid)
         r4, _ = _collect_until(app, sid, after=7, count=3, until_idle=True)
         assert [r["result"] for r in r4] == [77, 78, 154]
 
         monkeypatch.setattr(formula_mirror, "reset_namespace_per_pass", False)
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "delete", "cell": [0, 0, 0]}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "delete", "cell": [0, 0, 0]}]}, session_id=sid)
         r5, _ = _collect_until(app, sid, after=10, count=2, until_idle=True)
         assert [(r["status"], r["result"]) for r in r5] == [("ok", 78), ("ok", 154)]
     finally:
@@ -428,14 +263,7 @@ def test_init_script_runs_once_shallow_snapshot_and_reset_real_pool(real_pool: F
         _post_json(
             app,
             "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "INIT_RUNS.append('c0')\nBASE = 999\ndef helper_fn(v): return v * 3\nhelper_fn(2)"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE, init_fn(1), helper_fn(4)]"},
-                ],
-                "init_script": init_v1,
-            },
+            {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "INIT_RUNS.append('c0')\nBASE = 999\ndef helper_fn(v): return v * 3\nhelper_fn(2)"}, {"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE, init_fn(1), helper_fn(4)]"}], "init_script": init_v1},
             session_id=sid,
         )
         r1, _ = _collect_until(app, sid, after=0, count=2, until_idle=True)
@@ -444,71 +272,30 @@ def test_init_script_runs_once_shallow_snapshot_and_reset_real_pool(real_pool: F
 
         # Delete cell 0 -> pass 2 restores post-init snapshot without rerunning init_script:
         # INIT_RUNS kept its mutation (shallow ref, init did NOT rerun), BASE reverted to 100.
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "delete", "cell": [0, 0, 0]},
-                    {"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE, init_fn(1)]"},
-                ],
-                "init_script": init_v1,
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "delete", "cell": [0, 0, 0]}, {"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE, init_fn(1)]"}], "init_script": init_v1}, session_id=sid)
         r2, _ = _collect_until(app, sid, after=2, count=1, until_idle=True)
         assert r2[0]["status"] == "ok", r2[0]
         assert r2[0]["result"] == [2, 100, 101]
 
         # Confirm helper_fn is also gone when called directly (custom_tools cleared)
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [{"op": "set", "cell": [0, 1, 0], "code": "helper_fn(1)"}],
-                "init_script": init_v1,
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "helper_fn(1)"}], "init_script": init_v1}, session_id=sid)
         r3, _ = _collect_until(app, sid, after=3, count=1, until_idle=True)
         assert r3[0]["status"] == "error"
 
         # Explicit reset=True reruns init_script once -> fresh INIT_RUNS of length 1
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [{"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE]"}],
-                "init_script": init_v1,
-                "reset": True,
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "[len(INIT_RUNS), BASE]"}], "init_script": init_v1, "reset": True}, session_id=sid)
         r4, _ = _collect_until(app, sid, after=4, count=1, until_idle=True)
         assert r4[0]["status"] == "ok"
         assert r4[0]["result"] == [1, 100]
 
         # Changing init_script reruns reset_session + new init_script
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [], "init_script": "INIT_RUNS = [1, 2, 3]\nBASE = 500"},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [], "init_script": "INIT_RUNS = [1, 2, 3]\nBASE = 500"}, session_id=sid)
         r5, _ = _collect_until(app, sid, after=5, count=1, until_idle=True)
         assert r5[0]["status"] == "ok"
         assert r5[0]["result"] == [3, 500]
 
         # Removing init_script clears init bindings on the next pass
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [], "init_script": None},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"partial": True, "ops": [], "init_script": None}, session_id=sid)
         r6, _ = _collect_until(app, sid, after=6, count=1, until_idle=True)
         assert r6[0]["status"] == "error"
     finally:
@@ -521,46 +308,18 @@ def test_moves_order_preserving_vs_order_changing_real_pool(real_pool: FormulaPr
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "doc-moves"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 2, 0], [0, 4, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "v = 1\nv"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "v = v + 10\nv"},
-                    {"op": "set", "cell": [0, 4, 0], "code": "v = v * 2\nv"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 2, 0], [0, 4, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "v = 1\nv"}, {"op": "set", "cell": [0, 2, 0], "code": "v = v + 10\nv"}, {"op": "set", "cell": [0, 4, 0], "code": "v = v * 2\nv"}]}, session_id=sid)
         r1, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert [r["result"] for r in r1] == [1, 11, 22]
 
         # Row insert at row 1 shifts (0,2,0)->(0,3,0) and (0,4,0)->(0,5,0): order preserved -> no pass
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "move", "from": [0, 2, 0], "to": [0, 3, 0]},
-                    {"op": "move", "from": [0, 4, 0], "to": [0, 5, 0]},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "move", "from": [0, 2, 0], "to": [0, 3, 0]}, {"op": "move", "from": [0, 4, 0], "to": [0, 5, 0]}]}, session_id=sid)
         assert code == 200
         assert rep2["started"] is False
         assert rep2["pass_id"] == 1
 
         # Move (0,5,0) above (0,3,0) to (0,1,0): order changed -> starts pass 2 in new order
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "move", "from": [0, 5, 0], "to": [0, 1, 0]}]},
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "move", "from": [0, 5, 0], "to": [0, 1, 0]}]}, session_id=sid)
         assert code == 200
         assert rep3["started"] is True
         assert rep3["pass_id"] == 2
@@ -576,15 +335,7 @@ def test_execute_and_session_reset_unchanged_alongside_mirror(real_pool: Formula
     app = create_wsgi_app(settings, execute_fn=real_pool.execute, reset_fn=real_pool.reset_session, mirror=mirror)
     sid = "doc-coexist"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0]],
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "shared_k = 42\nshared_k"}],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "shared_k = 42\nshared_k"}]}, session_id=sid)
         r1, _ = _collect_until(app, sid, after=0, count=1, until_idle=True)
         assert r1[0]["result"] == 42
 
@@ -656,55 +407,24 @@ def test_mid_pass_edit_ran_vs_unreached_and_nonblocking_sync() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "mid-pass"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "slow0"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "c1_old"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "c2"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "slow0"}, {"op": "set", "cell": [0, 1, 0], "code": "c1_old"}, {"op": "set", "cell": [0, 2, 0], "code": "c2"}]}, session_id=sid)
         assert entered_c0.wait(timeout=5.0)
 
         # While cell 0 is running, sync editing unreached cell 1 feeds pass 1 without restarting
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "c1_new"}]},
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "c1_new"}]}, session_id=sid)
         assert code == 200 and rep2["started"] is False and rep2["pass_id"] == 1
 
         # Order-preserving move while cell 0 is running rekeys running pass without cancelling
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "move", "from": [0, 2, 0], "to": [0, 5, 0]}]},
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "move", "from": [0, 2, 0], "to": [0, 5, 0]}]}, session_id=sid)
         assert code == 200 and rep3["started"] is False and rep3["pass_id"] == 1
 
         # Editing the running cell 0 cancels pass 1 and queues pass 2 without blocking sync
-        code, rep4, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "fast0"}]},
-            session_id=sid,
-        )
+        code, rep4, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "fast0"}]}, session_id=sid)
         assert code == 200 and rep4["started"] is True and rep4["pass_id"] == 2
 
         release_c0.set()
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
-        assert [(r["pass_id"], r["cell"], r["result"]) for r in res] == [
-            (2, [0, 0, 0], 10),
-            (2, [0, 1, 0], "c1_new"),
-            (2, [0, 5, 0], "c2"),
-        ]
+        assert [(r["pass_id"], r["cell"], r["result"]) for r in res] == [(2, [0, 0, 0], 10), (2, [0, 1, 0], "c1_new"), (2, [0, 5, 0], "c2")]
     finally:
         release_c0.set()
         mirror.shutdown()
@@ -732,14 +452,7 @@ def test_forward_read_settles_mid_pass_and_post_pass_then_real_edit_reruns() -> 
         _post_json(
             app,
             "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 4, 0], [1, 0, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 1, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 0},
-                    {"op": "set", "cell": [0, 4, 0], "code": "c1"},
-                    {"op": "set", "cell": [1, 0, 0], "code": "c2"},
-                ],
-            },
+            {"cells": [[0, 0, 0], [0, 4, 0], [1, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 1, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 0}, {"op": "set", "cell": [0, 4, 0], "code": "c1"}, {"op": "set", "cell": [1, 0, 0], "code": "c2"}]},
             session_id=sid,
         )
         assert entered_c2.wait(timeout=5.0)
@@ -747,15 +460,7 @@ def test_forward_read_settles_mid_pass_and_post_pass_then_real_edit_reruns() -> 
         assert [r["seq"] for r in r_mid] == [1, 2]
 
         # Mid-pass forward read settle for (0,4,0) which changed at seq=2 -> no new pass
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 20, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 2}],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 20, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 2}]}, session_id=sid)
         assert code == 200 and rep2["started"] is False and rep2["pass_id"] == 1
 
         release_c2.set()
@@ -763,27 +468,11 @@ def test_forward_read_settles_mid_pass_and_post_pass_then_real_edit_reruns() -> 
         assert r_end[0]["seq"] == 3
 
         # Post-pass forward read settle for (1,0,0) which changed at seq=3 -> settles against last_pass
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 30, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 3}],
-            },
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 30, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 3}]}, session_id=sid)
         assert code == 200 and rep3["started"] is False and rep3["pass_id"] == 1
 
         # Subsequent real edit to A1 with same seen=3 starts pass 2
-        code, rep4, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 99, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 3}],
-            },
-            session_id=sid,
-        )
+        code, rep4, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0", "data": 99, "waits_on": [[0, 4, 0], [1, 0, 0]], "seen": 3}]}, session_id=sid)
         assert code == 200 and rep4["started"] is True and rep4["pass_id"] == 2
         r_p2, _ = _collect_until(app, sid, after=3, count=3, until_idle=True)
         assert r_p2[0]["result"] == 99
@@ -799,12 +488,7 @@ def test_raw_result_splicing_preserves_exact_worker_bytes() -> None:
     mirror = _make_mirror(pool, settings)
     app = create_wsgi_app(settings, mirror=mirror)
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "grid"}]},
-            session_id="raw-splice",
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "grid"}]}, session_id="raw-splice")
         for _idx in range(20):
             code, reply, raw_body = _post_json(app, "/v1/session/results", {"after": 0}, session_id="raw-splice")
             assert code == 200
@@ -827,12 +511,7 @@ def test_pool_resolver_follows_replaced_pool() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "pool-swap"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x"}]}, session_id=sid)
         r1, _ = _collect_until(app, sid, after=0, count=1, until_idle=True)
         assert r1[0]["result"] == "from-pool-1"
 
@@ -849,15 +528,7 @@ def test_pool_resolver_follows_replaced_pool() -> None:
 # Unhappy path: crashes, timeouts, infra errors, runner guard, skipped cells, reset failure
 
 
-@pytest.mark.parametrize(
-    ("err_code", "err_msg", "cell_ran"),
-    [
-        (ec.WORKER_CRASHED, "worker died", True),
-        (ec.WORKER_POOL_BUSY, "pool busy", False),
-        (ec.QUEUE_TIMEOUT, "queue expired", False),
-        (ec.RESULT_TOO_LARGE, "frame too large", True),
-    ],
-)
+@pytest.mark.parametrize(("err_code", "err_msg", "cell_ran"), [(ec.WORKER_CRASHED, "worker died", True), (ec.WORKER_POOL_BUSY, "pool busy", False), (ec.QUEUE_TIMEOUT, "queue expired", False), (ec.RESULT_TOO_LARGE, "frame too large", True)])
 def test_worker_infra_error_reported_without_restarting_pass(err_code: str, err_msg: str, cell_ran: bool) -> None:
     def exec_fn(**kw: Any) -> dict[str, Any]:
         if kw["code"] == "fail":
@@ -870,18 +541,7 @@ def test_worker_infra_error_reported_without_restarting_pass(err_code: str, err_
     app = create_wsgi_app(settings, mirror=mirror)
     sid = f"infra-{err_code}"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "fail"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "tail"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "fail"}, {"op": "set", "cell": [0, 1, 0], "code": "tail"}]}, session_id=sid)
         res, last = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert last["running"] is False
         assert [r["pass_id"] for r in res] == [1, 1]
@@ -911,28 +571,13 @@ def test_forward_read_update_after_pass_ended_early_does_not_start_a_pass() -> N
     try:
         # A reads B, which comes later; C never runs, so pass 1 ends early after B's result changed.
         _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a", "data": 1, "waits_on": [[0, 1, 0]], "seen": 0},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "c"},
-                ],
-            },
-            session_id=sid,
+            app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a", "data": 1, "waits_on": [[0, 1, 0]], "seen": 0}, {"op": "set", "cell": [0, 1, 0], "code": "b"}, {"op": "set", "cell": [0, 2, 0], "code": "c"}]}, session_id=sid
         )
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         b_seq = next(r["seq"] for r in res if r["cell"] == [0, 1, 0])
 
         # Calc sends A's new data once it has seen B's result: that only settles A for the next pass.
-        code, rep, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a", "data": 2, "waits_on": [[0, 1, 0]], "seen": b_seq}]},
-            session_id=sid,
-        )
+        code, rep, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a", "data": 2, "waits_on": [[0, 1, 0]], "seen": b_seq}]}, session_id=sid)
         assert code == 200 and rep["started"] is False
     finally:
         mirror.shutdown()
@@ -953,19 +598,7 @@ def test_unrun_error_on_cell0_ends_pass_and_next_pass_still_resets() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "unrun-armed"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "c0"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "c1"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "c2"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0"}, {"op": "set", "cell": [0, 1, 0], "code": "c1"}, {"op": "set", "cell": [0, 2, 0], "code": "c2"}]}, session_id=sid)
         r1, last1 = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert last1["running"] is False
         assert [(r["cell"], r["status"]) for r in r1] == [([0, 0, 0], "error"), ([0, 1, 0], "error"), ([0, 2, 0], "error")]
@@ -994,19 +627,7 @@ def test_host_and_sandbox_timeouts_classified_as_timeout() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "to-kinds"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "host_to"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "sandbox_to"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "tail"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "host_to"}, {"op": "set", "cell": [0, 1, 0], "code": "sandbox_to"}, {"op": "set", "cell": [0, 2, 0], "code": "tail"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert res[0]["status"] == "timeout" and ec.EXECUTION_TIMEOUT in res[0]["error"]
         assert res[1]["status"] == "timeout" and "exceeded" in res[1]["error"]
@@ -1032,12 +653,7 @@ def test_runner_unhandled_exception_publishes_internal_error_and_stays_alive() -
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "runner-guard"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]}, session_id=sid)
         r1, last1 = _collect_until(app, sid, after=0, count=1, until_idle=True)
         assert last1["running"] is False
         assert r1[0]["status"] == "error"
@@ -1066,19 +682,7 @@ def test_reset_failure_reports_every_cell_and_retries_next_pass() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "rst-fail"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                ],
-                "reset": True,
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}], "reset": True}, session_id=sid)
         r1, last1 = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert last1["running"] is False
         assert [(r["cell"], r["status"]) for r in r1] == [([0, 0, 0], "error"), ([0, 1, 0], "error")]
@@ -1096,14 +700,7 @@ def test_reset_failure_reports_every_cell_and_retries_next_pass() -> None:
 
 
 def _three_cell_sync(**extra: Any) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-        "ops": [
-            {"op": "set", "cell": [0, 0, 0], "code": "a"},
-            {"op": "set", "cell": [0, 1, 0], "code": "b"},
-            {"op": "set", "cell": [0, 2, 0], "code": "c"},
-        ],
-    }
+    body: dict[str, Any] = {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}, {"op": "set", "cell": [0, 2, 0], "code": "c"}]}
     body.update(extra)
     return body
 
@@ -1168,15 +765,7 @@ def test_skipped_cell_gets_next_seq_and_later_cells_still_run() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "skip-test"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [{"op": "set", "cell": [0, 1, 0], "code": "second"}],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 1, 0], "code": "second"}]}, session_id=sid)
         res, last = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert last["running"] is False
         assert res[0] == {"seq": 1, "pass_id": 1, "cell": [0, 0, 0], "status": "skipped"}
@@ -1194,53 +783,22 @@ def test_mirror_limits_413_leaves_mirror_unchanged() -> None:
     mirror = _make_mirror(pool, settings)
     app = create_wsgi_app(settings, mirror=mirror)
     try:
-        code, body, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"id": "lim-1", "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]]},
-            session_id="too-big-init",
-        )
+        code, body, _ = _post_json(app, "/v1/session/sync", {"id": "lim-1", "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]]}, session_id="too-big-init")
         assert code == 413 and body["code"] == ec.MIRROR_TOO_LARGE and body["id"] == "lim-1"
         code, poll_rep, _ = _post_json(app, "/v1/session/results", {"after": 0}, session_id="too-big-init")
         assert code == 200 and poll_rep["status"] == "unknown_session"
 
-        code, rep, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]},
-            session_id="live-lim",
-        )
+        code, rep, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]}, session_id="live-lim")
         assert code == 200 and rep["status"] == "ok"
         _collect_until(app, "live-lim", after=0, count=1, until_idle=True)
 
-        code, body, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "c"},
-                ],
-            },
-            session_id="live-lim",
-        )
+        code, body, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "b"}, {"op": "set", "cell": [0, 2, 0], "code": "c"}]}, session_id="live-lim")
         assert code == 413 and body["code"] == ec.MIRROR_TOO_LARGE
 
-        code, body, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x" * 50}]},
-            session_id="live-lim",
-        )
+        code, body, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x" * 50}]}, session_id="live-lim")
         assert code == 413 and body["code"] == ec.MIRROR_TOO_LARGE
 
-        code, rep_ok, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "ok"}]},
-            session_id="live-lim",
-        )
+        code, rep_ok, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "ok"}]}, session_id="live-lim")
         assert code == 200 and rep_ok["status"] == "ok"
     finally:
         mirror.shutdown()
@@ -1270,27 +828,12 @@ def test_partial_sync_with_misplaced_delete_or_move_is_out_of_order_and_changes_
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "ooo-ops"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}]}, session_id=sid)
         _collect_until(app, sid, after=0, count=2, until_idle=True)
 
         # Delete unknown, move unknown source, move onto occupied unmoved cell. Each request also carries
         # a valid set, init_script, run and reset, none of which may take effect.
-        for bad_op in (
-            {"op": "delete", "cell": [0, 9, 9]},
-            {"op": "move", "from": [0, 9, 9], "to": [0, 8, 8]},
-            {"op": "move", "from": [0, 0, 0], "to": [0, 1, 0]},
-        ):
+        for bad_op in ({"op": "delete", "cell": [0, 9, 9]}, {"op": "move", "from": [0, 9, 9], "to": [0, 8, 8]}, {"op": "move", "from": [0, 0, 0], "to": [0, 1, 0]}):
             payload = {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": "leaked"}, bad_op], "init_script": "leaked = 1", "run": True, "reset": True}
             code, rep, _ = _post_json(app, "/v1/session/sync", payload, session_id=sid)
             assert code == 200 and rep == {"status": "out_of_order", "pass_id": 1, "started": False, "missing": []}
@@ -1317,18 +860,7 @@ def test_result_ring_count_trim_and_refill_monotonic_seq(flag: dict[str, bool]) 
     sid = "ring-count"
     try:
         # Run 2 cells (seq 1..2) without acknowledging them, then run again (seq 3..4) so count trimming drops seq 1..2.
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}]}, session_id=sid)
 
         def _first_pass_idle() -> bool:
             _code, rep, _ = _post_json(app, "/v1/session/results", {"after": 0}, session_id=sid)
@@ -1364,19 +896,7 @@ def test_result_ring_byte_trim_and_ack_trim() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "ring-bytes"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "c"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}, {"op": "set", "cell": [0, 2, 0], "code": "c"}]}, session_id=sid)
         # seq 2 byte-trims seq 1, so after=0 becomes out_of_order.
         _wait_until(lambda: _post_json(app, "/v1/session/results", {"after": 0}, session_id=sid)[1]["status"] == "out_of_order")
         # seq 2 now exists, so after=1 goes stale only once seq 3 byte-trims seq 2.
@@ -1401,12 +921,7 @@ def test_poll_after_ahead_of_next_seq_returns_out_of_order() -> None:
     sid = "stale-after"
     try:
         # Simulate service restart: client sends a full snapshot to a fresh mirror (next_seq restarts at 1)
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "fresh"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "fresh"}]}, session_id=sid)
         # Polling with stale pre-restart after=500 returns out_of_order immediately instead of hanging 30s
         code, rep, _ = _post_json(app, "/v1/session/results", {"after": 500}, session_id=sid)
         assert code == 200 and rep["status"] == "out_of_order" and rep["results"] == []
@@ -1425,12 +940,7 @@ def test_idle_expiry_drops_session_and_stops_runner() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "idle-sess"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "hi"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "hi"}]}, session_id=sid)
         _collect_until(app, sid, after=0, count=1, until_idle=True)
         assert mirror.session_status(sid) is not None
 
@@ -1448,13 +958,7 @@ def test_poll_semaphore_isolates_sync_and_execute_and_gates_excess_polls() -> No
     mirror = _make_mirror(pool, settings)
     main_sem = threading.Semaphore(2)
     poll_sem = threading.Semaphore(1)
-    app = create_wsgi_app(
-        settings,
-        execute_fn=lambda **_kw: _ok_env(7),
-        semaphore=main_sem,
-        poll_semaphore=poll_sem,
-        mirror=mirror,
-    )
+    app = create_wsgi_app(settings, execute_fn=lambda **_kw: _ok_env(7), semaphore=main_sem, poll_semaphore=poll_sem, mirror=mirror)
     sid = "poll-iso"
     poll_result: list[tuple[int, dict[str, Any]]] = []
 
@@ -1464,12 +968,7 @@ def test_poll_semaphore_isolates_sync_and_execute_and_gates_excess_polls() -> No
 
     try:
         assert results_poll_permits(settings) == 32
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]},
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]}, session_id=sid)
         _collect_until(app, sid, after=0, count=1, until_idle=True)
 
         t1 = threading.Thread(target=_run_poll)
@@ -1528,21 +1027,9 @@ def test_http_validation_auth_session_id_and_code_limits() -> None:
         code, _hdrs, raw = _wsgi_call(app, "POST", "/v1/session/sync", query="session_id=s1", body=b"{bad json", headers=auth)
         assert code == 400 and json.loads(raw)["code"] == ec.BAD_REQUEST_BODY
 
-        code, body, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"id": "c1", "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x" * 65}]},
-            session_id="s1",
-            headers=auth,
-        )
+        code, body, _ = _post_json(app, "/v1/session/sync", {"id": "c1", "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x" * 65}]}, session_id="s1", headers=auth)
         assert code == 400 and body["code"] == ec.CODE_TOO_LARGE and body["id"] == "c1"
-        code, body, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"id": "c2", "init_script": "y" * 65},
-            session_id="s1",
-            headers=auth,
-        )
+        code, body, _ = _post_json(app, "/v1/session/sync", {"id": "c2", "init_script": "y" * 65}, session_id="s1", headers=auth)
         assert code == 400 and body["code"] == ec.CODE_TOO_LARGE and body["id"] == "c2"
 
         code, hdrs, _ = _wsgi_call(app, "GET", "/v1/session/sync", query="session_id=s1", headers=auth)
@@ -1559,12 +1046,7 @@ def test_graceful_shutdown_wakes_polls_stops_runners_and_returns_503() -> None:
     sid = "shut-sess"
     poll_out: list[tuple[int, dict[str, Any]]] = []
 
-    _post_json(
-        app,
-        "/v1/session/sync",
-        {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]},
-        session_id=sid,
-    )
+    _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}]}, session_id=sid)
     _collect_until(app, sid, after=0, count=1, until_idle=True)
 
     def _wait_poll() -> None:
@@ -1594,34 +1076,12 @@ def test_empty_first_cell_still_resets_namespace_real_pool(real_pool: FormulaPro
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "empty-first-reset"
     try:
-        code, rep1, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "x = 5; x"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "1"},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep1, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x = 5; x"}, {"op": "set", "cell": [0, 1, 0], "code": "1"}]}, session_id=sid)
         assert code == 200 and rep1["status"] == "ok"
         res1, _ = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert [(r["cell"], r["status"], r["result"]) for r in res1] == [([0, 0, 0], "ok", 5), ([0, 1, 0], "ok", 1)]
 
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": ""},
-                    {"op": "set", "cell": [0, 1, 0], "code": "x"},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 0, 0], "code": ""}, {"op": "set", "cell": [0, 1, 0], "code": "x"}]}, session_id=sid)
         assert code == 200 and rep2["status"] == "ok" and rep2["started"] is True
         res2, _ = _collect_until(app, sid, after=2, count=2, until_idle=True)
         by_cell = {tuple(r["cell"]): r for r in res2}
@@ -1637,18 +1097,7 @@ def test_buffered_results_follow_order_preserving_move() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "move-ring"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "A"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "B"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "A"}, {"op": "set", "cell": [0, 2, 0], "code": "B"}]}, session_id=sid)
 
         def _done_unacked() -> bool:
             _code, rep, _ = _post_json(app, "/v1/session/results", {"after": 0}, session_id=sid)
@@ -1656,12 +1105,7 @@ def test_buffered_results_follow_order_preserving_move() -> None:
 
         _wait_until(_done_unacked)
 
-        code, rep_move, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"partial": True, "ops": [{"op": "move", "from": [0, 2, 0], "to": [0, 3, 0]}]},
-            session_id=sid,
-        )
+        code, rep_move, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "move", "from": [0, 2, 0], "to": [0, 3, 0]}]}, session_id=sid)
         assert code == 200 and rep_move["status"] == "ok" and rep_move["started"] is False
 
         code, poll_rep, _ = _post_json(app, "/v1/session/results", {"after": 0}, session_id=sid)
@@ -1678,18 +1122,7 @@ def test_large_results_do_not_wedge_later_syncs() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "large-results"
     try:
-        code, rep1, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "a"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "b"},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep1, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "a"}, {"op": "set", "cell": [0, 1, 0], "code": "b"}]}, session_id=sid)
         assert code == 200 and rep1["status"] == "ok"
         _collect_until(app, sid, after=0, count=2, until_idle=True)
 
@@ -1706,18 +1139,7 @@ def test_restarted_pass_keeps_unseen_dependency_wait() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "restart-dep-wait"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "A"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "B", "data": "oldA", "waits_on": [[0, 0, 0]], "seen": 0},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "A"}, {"op": "set", "cell": [0, 1, 0], "code": "B", "data": "oldA", "waits_on": [[0, 0, 0]], "seen": 0}]}, session_id=sid)
         res1, _ = _collect_until(app, sid, after=0, count=1)
         assert [(r["cell"], r["result"]) for r in res1] == [([0, 0, 0], "newA")]
 
@@ -1729,17 +1151,7 @@ def test_restarted_pass_keeps_unseen_dependency_wait() -> None:
         code, poll_wait, _ = _post_json(app, "/v1/session/results", {"after": 2}, session_id=sid)
         assert code == 200 and poll_wait["status"] == "ok" and poll_wait["results"] == []
 
-        code, rep3, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "partial": True,
-                "ops": [
-                    {"op": "set", "cell": [0, 1, 0], "code": "B", "data": "newA", "waits_on": [[0, 0, 0]], "seen": 2},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep3, _ = _post_json(app, "/v1/session/sync", {"partial": True, "ops": [{"op": "set", "cell": [0, 1, 0], "code": "B", "data": "newA", "waits_on": [[0, 0, 0]], "seen": 2}]}, session_id=sid)
         assert code == 200 and rep3["status"] == "ok"
         res3, _ = _collect_until(app, sid, after=2, count=1, until_idle=True)
         assert [(r["cell"], r["result"]) for r in res3] == [([0, 1, 0], "newA")]
@@ -1769,19 +1181,7 @@ def test_lost_kernel_mid_pass_reruns_pass_once(oversized: bool) -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = f"lost-kernel-{oversized}"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "A"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "B"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "C"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "A"}, {"op": "set", "cell": [0, 1, 0], "code": "B"}, {"op": "set", "cell": [0, 2, 0], "code": "C"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=4, until_idle=True)
         assert [r["result"] for r in res] == ["A", "A", "B", "C"]
         assert [c["code"] for c in pool.exec_calls] == ["A", "B", "A", "B", "C"]
@@ -1805,19 +1205,7 @@ def test_empty_first_cell_session_reset_on_second_does_not_rerun() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "empty-first-no-rerun"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": ""},
-                    {"op": "set", "cell": [0, 1, 0], "code": "A"},
-                    {"op": "set", "cell": [0, 2, 0], "code": "B"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0], [0, 2, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": ""}, {"op": "set", "cell": [0, 1, 0], "code": "A"}, {"op": "set", "cell": [0, 2, 0], "code": "B"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert [c["code"] for c in pool.exec_calls] == ["", "A", "B"]
         assert [(r["cell"], r["status"]) for r in res] == [([0, 0, 0], "error"), ([0, 1, 0], "ok"), ([0, 2, 0], "ok")]
@@ -1837,18 +1225,7 @@ def test_host_kill_first_cell_session_reset_on_second_does_not_rerun() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "host-kill-first-no-rerun"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "hang"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "99"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "hang"}, {"op": "set", "cell": [0, 1, 0], "code": "99"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert [c["code"] for c in pool.exec_calls] == ["hang", "99"]
         assert [(r["cell"], r["status"]) for r in res] == [([0, 0, 0], "timeout"), ([0, 1, 0], "ok")]
@@ -1950,18 +1327,7 @@ def test_evicted_runner_drains_before_reconnected_session_executes() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "evict-drain-exec"
     try:
-        code, rep1, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "old"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "old2"},
-                ],
-            },
-            session_id=sid,
-        )
+        code, rep1, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "old"}, {"op": "set", "cell": [0, 1, 0], "code": "old2"}]}, session_id=sid)
         assert code == 200 and rep1["status"] == "ok"
         assert old_entered.wait(timeout=5.0)
 
@@ -1972,15 +1338,7 @@ def test_evicted_runner_drains_before_reconnected_session_executes() -> None:
         mirror._evict_idle_sessions()
         assert mirror.session_status(sid) is None
 
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0]],
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "new"}],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "new"}]}, session_id=sid)
         assert code == 200 and rep2["status"] == "ok"
         _wait_until(lambda: (st := mirror.session_status(sid)) is not None and st.runner_alive)
         # Wait briefly while the old runner is still blocked; the new runner must not touch the pool yet.
@@ -2028,12 +1386,7 @@ def test_evicted_runner_blocked_in_reset_drains_before_reconnected_session() -> 
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "evict-drain-reset"
     try:
-        code, rep1, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {"cells": [], "reset": True},
-            session_id=sid,
-        )
+        code, rep1, _ = _post_json(app, "/v1/session/sync", {"cells": [], "reset": True}, session_id=sid)
         assert code == 200 and rep1["status"] == "ok"
         assert reset_entered.wait(timeout=5.0)
 
@@ -2044,15 +1397,7 @@ def test_evicted_runner_blocked_in_reset_drains_before_reconnected_session() -> 
         mirror._evict_idle_sessions()
         assert mirror.session_status(sid) is None
 
-        code, rep2, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0]],
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "after_reset"}],
-            },
-            session_id=sid,
-        )
+        code, rep2, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "after_reset"}]}, session_id=sid)
         assert code == 200 and rep2["status"] == "ok"
         _wait_until(lambda: (st := mirror.session_status(sid)) is not None and st.runner_alive)
         time.sleep(0.05)
@@ -2087,15 +1432,7 @@ def test_shutdown_waits_for_evicted_draining_runner() -> None:
     shut_done = threading.Event()
     shut_thread: threading.Thread | None = None
     try:
-        code, rep, _ = _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0]],
-                "ops": [{"op": "set", "cell": [0, 0, 0], "code": "slow"}],
-            },
-            session_id=sid,
-        )
+        code, rep, _ = _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "slow"}]}, session_id=sid)
         assert code == 200 and rep["status"] == "ok"
         assert exec_entered.wait(timeout=5.0)
 
@@ -2146,26 +1483,10 @@ def test_mid_pass_session_reset_rearms_reset_to_init(monkeypatch: pytest.MonkeyP
     app = create_wsgi_app(settings, mirror=mirror)
     sid = f"mid-pass-rearm-{reset_per_pass}"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "x = 1; x"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "y = 2; y"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "x = 1; x"}, {"op": "set", "cell": [0, 1, 0], "code": "y = 2; y"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert [r["status"] for r in res] == ["ok", "ok", "ok"]
-        assert [(c["code"], c["reset_to_init"]) for c in pool.exec_calls] == [
-            ("x = 1; x", reset_per_pass),
-            ("y = 2; y", False),
-            ("x = 1; x", reset_per_pass),
-            ("y = 2; y", False),
-        ]
+        assert [(c["code"], c["reset_to_init"]) for c in pool.exec_calls] == [("x = 1; x", reset_per_pass), ("y = 2; y", False), ("x = 1; x", reset_per_pass), ("y = 2; y", False)]
     finally:
         mirror.shutdown()
 
@@ -2185,11 +1506,7 @@ def test_reply_less_timeout_keeps_reset_to_init_armed(monkeypatch: pytest.Monkey
         if code == "c0":
             c0_calls += 1
             if c0_calls == 2:
-                return {
-                    "status": "error",
-                    "code": ec.EXECUTION_TIMEOUT,
-                    "error": "Execution exceeded maximum timeout of 3 seconds.",
-                }
+                return {"status": "error", "code": ec.EXECUTION_TIMEOUT, "error": "Execution exceeded maximum timeout of 3 seconds."}
         return _ok_env(code)
 
     pool = _FakePool(exec_fn=_exec)
@@ -2198,26 +1515,10 @@ def test_reply_less_timeout_keeps_reset_to_init_armed(monkeypatch: pytest.Monkey
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "reply-less-timeout-reset-to-init"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "c0"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "c1"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0"}, {"op": "set", "cell": [0, 1, 0], "code": "c1"}]}, session_id=sid)
         res, _ = _collect_until(app, sid, after=0, count=3, until_idle=True)
         assert [r["status"] for r in res] == ["ok", "timeout", "ok"]
-        assert [(c["code"], c["reset_to_init"]) for c in pool.exec_calls] == [
-            ("c0", True),
-            ("c1", False),
-            ("c0", True),
-            ("c1", True),
-        ]
+        assert [(c["code"], c["reset_to_init"]) for c in pool.exec_calls] == [("c0", True), ("c1", False), ("c0", True), ("c1", True)]
     finally:
         mirror.shutdown()
 
@@ -2234,18 +1535,7 @@ def test_pool_execute_exception_stops_pass_as_unrun() -> None:
     app = create_wsgi_app(settings, mirror=mirror)
     sid = "pool-exc-unrun"
     try:
-        _post_json(
-            app,
-            "/v1/session/sync",
-            {
-                "cells": [[0, 0, 0], [0, 1, 0]],
-                "ops": [
-                    {"op": "set", "cell": [0, 0, 0], "code": "c0"},
-                    {"op": "set", "cell": [0, 1, 0], "code": "c1"},
-                ],
-            },
-            session_id=sid,
-        )
+        _post_json(app, "/v1/session/sync", {"cells": [[0, 0, 0], [0, 1, 0]], "ops": [{"op": "set", "cell": [0, 0, 0], "code": "c0"}, {"op": "set", "cell": [0, 1, 0], "code": "c1"}]}, session_id=sid)
         res, last = _collect_until(app, sid, after=0, count=2, until_idle=True)
         assert last["running"] is False
         assert [c["code"] for c in pool.exec_calls] == ["c0"]

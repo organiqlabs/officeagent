@@ -16,15 +16,7 @@ import deal
 import pytest
 
 from plugin.embeddings.embeddings_fs import LocaleTextRun
-from plugin.embeddings.embeddings_split import (
-    _merge_small_sentences_to_spans,
-    _meta_chunks_from_spans,
-    _split_non_prose_passage_to_spans,
-    _split_passage_whitespace_to_sentences,
-    _split_prose_passage_to_spans,
-    split_passage_locale_runs_to_chunk_meta,
-    split_passage_to_sentences,
-)
+from plugin.embeddings.embeddings_split import _merge_small_sentences_to_spans, _meta_chunks_from_spans, _split_non_prose_passage_to_spans, _split_passage_whitespace_to_sentences, _split_prose_passage_to_spans, split_passage_locale_runs_to_chunk_meta, split_passage_to_sentences
 from plugin.framework.deal_shim import DEAL_MAX_SOURCE
 from tests.harness.strip_bundle import deal_pre_present, expect_pre_or_body
 from tests.harness.vhs_budget import vhs_max_examples
@@ -32,10 +24,7 @@ from tests.harness.vhs_budget import vhs_max_examples
 
 def test_merge_small_sentences_rejects_negative_start() -> None:
     """CrossHair counterexample: negative start violated post ``0 <= s[0]``; pre must reject it."""
-    expect_pre_or_body(
-        lambda: _merge_small_sentences_to_spans("", [(-1, 0, "")], min_chunk=1),
-        body_result=[],
-    )
+    expect_pre_or_body(lambda: _merge_small_sentences_to_spans("", [(-1, 0, "")], min_chunk=1), body_result=[])
 
 
 def _accepts_long_passage(fn, *args, **kwargs) -> None:
@@ -61,20 +50,12 @@ def test_embeddings_split_long_passage_does_not_precontract() -> None:
     if deal_pre_present(split_passage_locale_runs_to_chunk_meta):
         with pytest.raises(deal.PreContractError):
             # Pytest run-locale pre is still ascii_bounded; CrossHair is None-only.
-            split_passage_locale_runs_to_chunk_meta(
-                "x",
-                [LocaleTextRun(char_start=0, char_end=1, locale_bcp47="\x80\x00")],
-                {},
-                prose=True,
-            )
+            split_passage_locale_runs_to_chunk_meta("x", [LocaleTextRun(char_start=0, char_end=1, locale_bcp47="\x80\x00")], {}, prose=True)
 
 
 def test_merge_small_sentences_rejects_out_of_order_spans() -> None:
     """CrossHair: out-of-order triples folded to ``(1, 0)``; pre requires sequential spans."""
-    expect_pre_or_body(
-        lambda: _merge_small_sentences_to_spans("", [(1, 1, ""), (0, 0, "")], min_chunk=1),
-        body_result=[(1, 1)],
-    )
+    expect_pre_or_body(lambda: _merge_small_sentences_to_spans("", [(1, 1, ""), (0, 0, "")], min_chunk=1), body_result=[(1, 1)])
 
 
 @st.composite
@@ -95,9 +76,7 @@ def sentence_spans(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]]:
 
 @given(sentence_spans(), st.integers(min_value=10, max_value=200))
 @settings(max_examples=vhs_max_examples(50, 500), deadline=None)
-def test_hypothesis_merge_small_sentences_to_spans_invariants(
-    data: tuple[str, list[tuple[int, int, str]]], min_chunk: int
-) -> None:
+def test_hypothesis_merge_small_sentences_to_spans_invariants(data: tuple[str, list[tuple[int, int, str]]], min_chunk: int) -> None:
     """Phase 8 #4: merged spans stay in-bounds, non-overlapping, monotonic."""
     passage, sentences = data
     spans = _merge_small_sentences_to_spans(passage, sentences, min_chunk=min_chunk)
@@ -109,15 +88,9 @@ def test_hypothesis_merge_small_sentences_to_spans_invariants(
         prev_end = end
 
 
-@given(
-    st.text(max_size=80),
-    st.lists(st.tuples(st.integers(min_value=0, max_value=20), st.integers(min_value=0, max_value=20)), max_size=12),
-    st.dictionaries(st.text(max_size=12), st.text(max_size=12), max_size=4),
-)
+@given(st.text(max_size=80), st.lists(st.tuples(st.integers(min_value=0, max_value=20), st.integers(min_value=0, max_value=20)), max_size=12), st.dictionaries(st.text(max_size=12), st.text(max_size=12), max_size=4))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
-def test_hypothesis_meta_chunks_from_spans_invariants(
-    passage: str, raw_spans: list[tuple[int, int]], base_meta: dict[str, str]
-) -> None:
+def test_hypothesis_meta_chunks_from_spans_invariants(passage: str, raw_spans: list[tuple[int, int]], base_meta: dict[str, str]) -> None:
     n = len(passage)
     valid_spans: list[tuple[int, int]] = []
     for s, e in raw_spans:

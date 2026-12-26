@@ -170,18 +170,12 @@ class SQLite3History:
     def update_last_user_content(self, content: Any) -> None:
         msg_dict = message_to_dict("user", content)
         with self._connect() as conn:
-            cursor = conn.execute(
-                "SELECT id, message FROM message_store WHERE session_id = ? ORDER BY id DESC",
-                (self.session_id,),
-            )
+            cursor = conn.execute("SELECT id, message FROM message_store WHERE session_id = ? ORDER BY id DESC", (self.session_id,))
             for row_id, raw in cursor.fetchall():
                 try:
                     parsed = json.loads(raw)
                     if isinstance(parsed, dict) and parsed.get("role") == "user":
-                        conn.execute(
-                            "UPDATE message_store SET message = ? WHERE id = ?",
-                            (json.dumps(msg_dict), row_id),
-                        )
+                        conn.execute("UPDATE message_store SET message = ? WHERE id = ?", (json.dumps(msg_dict), row_id))
                         break
                 except json.JSONDecodeError:
                     continue
@@ -228,12 +222,7 @@ def _json_history_filename(session_id: str, history_dir: str) -> str:
     an uppercase letter is also hashed, unless an older unhashed file already exists.
     """
     name = session_id
-    is_unsafe = (
-        not name
-        or name in (".", "..")
-        or "\\" in name
-        or os.path.basename(name) != name
-    )
+    is_unsafe = not name or name in (".", "..") or "\\" in name or os.path.basename(name) != name
     legacy = False
     if not is_unsafe and name != name.lower():
         try:

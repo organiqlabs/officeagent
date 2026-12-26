@@ -39,13 +39,7 @@ if TYPE_CHECKING:
     import datetime
     from collections.abc import Generator
 
-from plugin.chatbot.agent_manual import (
-    get_section,
-    list_topic_entries,
-    list_topics,
-    normalize_topic,
-    topic_list_text,
-)
+from plugin.chatbot.agent_manual import get_section, list_topic_entries, list_topics, normalize_topic, topic_list_text
 from plugin.framework import config, uno_context
 from plugin.framework.doc_type import uno_services_for_document
 from plugin.framework.prompts import format_mcp_clock_context
@@ -68,11 +62,7 @@ _SSE_STOP_POLL_SEC = 0.5
 # event: message is what python-sdk _handle_sse_event reads. One process-wide
 # session means every connected stream gets the same notification (the spec's
 # "one stream per message" rule assumes one client per session).
-_TOOLS_LIST_CHANGED_EVENT = (
-    b"event: message\ndata: "
-    + json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}).encode("utf-8")
-    + b"\n\n"
-)
+_TOOLS_LIST_CHANGED_EVENT = b"event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}).encode("utf-8") + b"\n\n"
 
 _SUPPORTED_HTTP_PROTOCOL_VERSIONS = frozenset({wire_types.MCP_PROTOCOL_VERSION, "2024-11-05", "2025-06-18", "2025-03-26"})
 
@@ -194,11 +184,7 @@ def build_initialize_instructions(mode: str, *, now: datetime.datetime | None = 
     elif mode == "direct_discovery":
         mode_hint = " Call tool_find with no arguments for the full specialized domain catalog, then tool_find(domain=…) for tool schemas in that area; call tools by name. No OfficeAgent LLM endpoint is required."
     else:
-        mode_hint = (
-            " For specialized capabilities, call delegate_to_subagent"
-            " with domain and a plain-language task; a sub-agent with that domain's tools does the work"
-            " and returns a summary (requires a OfficeAgent chat endpoint for the sub-agent)."
-        )
+        mode_hint = " For specialized capabilities, call delegate_to_subagent with domain and a plain-language task; a sub-agent with that domain's tools does the work and returns a summary (requires a OfficeAgent chat endpoint for the sub-agent)."
     return format_mcp_clock_context(now) + " " + base + mode_hint + _MCP_CALC_DATETIME_HINT + _MCP_GUIDANCE_POINTER
 
 
@@ -417,15 +403,7 @@ class MCPProtocolHandler:
         # keepalive tracking and shutdown.
         self._handle_mcp(body, transport, document_url=document_url)
 
-    def _open_sse_stream(
-        self,
-        transport: McpTransport,
-        *,
-        label: str | None = None,
-        check_accept: bool = False,
-        extra_headers: tuple[tuple[str, str], ...] = (),
-        log_lifecycle: bool = False,
-    ) -> None:
+    def _open_sse_stream(self, transport: McpTransport, *, label: str | None = None, check_accept: bool = False, extra_headers: tuple[tuple[str, str], ...] = (), log_lifecycle: bool = False) -> None:
         if label:
             log_mcp_transport_entry(transport, label)
         if mcp_session.reject_stale_session(transport):
@@ -469,11 +447,7 @@ class MCPProtocolHandler:
 
     def handle_sse_stream(self, transport: McpTransport) -> None:
         """GET /sse — legacy SSE transport (keepalive only)."""
-        self._open_sse_stream(
-            transport,
-            extra_headers=(("Connection", "keep-alive"), ("X-Accel-Buffering", "no")),
-            log_lifecycle=True,
-        )
+        self._open_sse_stream(transport, extra_headers=(("Connection", "keep-alive"), ("X-Accel-Buffering", "no")), log_lifecycle=True)
 
     def _run_sse_keepalive_loop(self, transport: McpTransport, interval: float = 15, stop_event: threading.Event | None = None) -> None:
         """Keep an SSE stream alive and announce tool-catalog changes until disconnect or server stop.
@@ -660,11 +634,7 @@ class MCPProtocolHandler:
                 return
 
             if any(isinstance(item, dict) and item.get("method") == "initialize" for item in msg):
-                self._send_json(
-                    transport,
-                    400,
-                    wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "initialize must not be part of a JSON-RPC batch"),
-                )
+                self._send_json(transport, 400, wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "initialize must not be part of a JSON-RPC batch"))
                 return
 
             responses = []
@@ -786,10 +756,7 @@ class MCPProtocolHandler:
             raise ValueError(f"Unknown prompt {name!r}; known prompts: {known}")
         canonical = cast("str", normalize_topic(name, doc_type, include_mcp=True))
         summary_by_id = dict(list_topic_entries(doc_type, include_mcp=True))
-        return {
-            "description": summary_by_id[canonical],
-            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
-        }
+        return {"description": summary_by_id[canonical], "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
 
     def _mcp_tools_call(self, params: Any, document_url: str | None = None, req_id: Any = None, session: Any = None, *, cancel: SendCancellation) -> Any:
         call_params = wire_types.CallToolRequestParams.from_params(params)
@@ -893,11 +860,7 @@ class MCPProtocolHandler:
 
         # tools/list, tools/call, prompts/list, and prompts/get take document_url. A mixed dict is
         # an unknown callable to mypy, so only the one-argument methods live here.
-        one_arg: dict[str, Callable[[Any], Any]] = {
-            "initialize": self._mcp_initialize,
-            "ping": self._mcp_ping,
-            "resources/list": self._mcp_resources_list,
-        }
+        one_arg: dict[str, Callable[[Any], Any]] = {"initialize": self._mcp_initialize, "ping": self._mcp_ping, "resources/list": self._mcp_resources_list}
         if method not in one_arg and method not in ("tools/list", "tools/call", "prompts/list", "prompts/get"):
             return (400, wire_types.jsonrpc_failure(req_id, wire_types.METHOD_NOT_FOUND, "Unknown method: %s" % method))
 
@@ -945,50 +908,20 @@ class MCPProtocolHandler:
 
     # ── Tool execution ───────────────────────────────────────────────
 
-    def _run_tool(
-        self,
-        tool_name: str,
-        arguments: Any,
-        *,
-        document_url: str | None = None,
-        req_id: Any = None,
-        session: Any = None,
-        cancel: SendCancellation,
-    ) -> Any:
+    def _run_tool(self, tool_name: str, arguments: Any, *, document_url: str | None = None, req_id: Any = None, session: Any = None, cancel: SendCancellation) -> Any:
         with _permit():
-            prepared = self.queue_executor.call(
-                self._prepare_mcp_execution,
-                tool_name,
-                arguments,
-                document_url,
-                req_id,
-                timeout=10.0,
-                bound_scope=cancel,
-                cancel=cancel,
-                session=session,
-            )
+            prepared = self.queue_executor.call(self._prepare_mcp_execution, tool_name, arguments, document_url, req_id, timeout=10.0, bound_scope=cancel, cancel=cancel, session=session)
         if not isinstance(prepared, _PreparedMcpCall):
             return prepared
 
-        gate = (
-            document_mutation_gate.document_mutation_gate(prepared.doc_key, cancel=cancel)
-            if prepared.needs_gate
-            else contextlib.nullcontext()
-        )
+        gate = document_mutation_gate.document_mutation_gate(prepared.doc_key, cancel=cancel) if prepared.needs_gate else contextlib.nullcontext()
         with gate:
             if prepared.is_async:
                 return self._invoke_prepared_mcp_tool(prepared, tool_name, arguments)
             with _permit():
                 # HTTP worker threads carry no send contextvar, so bind the request scope
                 # explicitly; otherwise notifications/cancelled cannot wake this waiter.
-                return self.queue_executor.call(
-                    self._invoke_prepared_mcp_tool,
-                    prepared,
-                    tool_name,
-                    arguments,
-                    timeout=_PROCESS_TIMEOUT,
-                    bound_scope=cancel,
-                )
+                return self.queue_executor.call(self._invoke_prepared_mcp_tool, prepared, tool_name, arguments, timeout=_PROCESS_TIMEOUT, bound_scope=cancel)
 
     def _add_other_open_doc_schemas(self, schemas: list[dict[str, Any]], active_doc_type: str | None, exclude_tiers: Any) -> list[dict[str, Any]]:
         """Append tools for the other open document types, active type first.

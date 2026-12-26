@@ -18,13 +18,8 @@ _TEST_IDENT = "llm:test"
 
 def _v3_payload(*, good: list | None = None, bad: dict | None = None) -> dict:
     """Locale-blind blob. Version stays 3 even after the writer moved to v4."""
-    return {
-        "version": 3,
-        "model": _TEST_IDENT,
-        "good": good or [],
-        "bad": bad or {},
-        "ignored_rules": [],
-    }
+    return {"version": 3, "model": _TEST_IDENT, "good": good or [], "bad": bad or {}, "ignored_rules": []}
+
 
 class TestGrammarPersistence:
     def setup_method(self):
@@ -84,13 +79,10 @@ class TestGrammarPersistence:
         from plugin.writer.locale.grammar_persistence import DocumentPersistence
 
         model = MagicMock()
-        cached = _v3_payload(
-            bad={"fp_cached": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]},
-        )
+        cached = _v3_payload(bad={"fp_cached": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]})
         gp.grammar_registry.doc_persistence_instances.clear()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = DocumentPersistence("2", model=model)
                 hit = dp.get("fp_cached", "")
             assert hit is not None
@@ -104,13 +96,10 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = _v3_payload(
-            bad={"fp_cached": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]},
-        )
+        cached = _v3_payload(bad={"fp_cached": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]})
         gp.grammar_registry.doc_persistence_instances.clear()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("2")
                 gp.grammar_registry.doc_persistence_instances["2"] = dp
                 assert dp.model is None
@@ -225,14 +214,10 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = _v3_payload(
-            good=["fp_clean"],
-            bad={"fp_err": [{"s": 0, "l": 4, "g": ["test"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]},
-        )
+        cached = _v3_payload(good=["fp_clean"], bad={"fp_err": [{"s": 0, "l": 4, "g": ["test"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]})
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("doc-entries-test", model=model)
 
             # Check that _entries was populated
@@ -264,20 +249,14 @@ class TestGrammarPersistence:
         assert sniff_v2_cache_identity({"bad": {"fp": [{"r": "harper||SpellCheck"}]}}) == "harper"
         assert sniff_v2_cache_identity({"bad": {"fp": [{"r": "wa_g_rule||comma"}]}}) == "llm"
         assert sniff_v2_cache_identity({"good": ["fp"], "bad": {}}) is None
-        assert (sniff_v2_cache_identity(
-                {"bad": {"a": [{"r": "harper||X"}], "b": [{"r": "wa_g_rule||Y"}]}}
-            )) is None
+        assert (sniff_v2_cache_identity({"bad": {"a": [{"r": "harper||X"}], "b": [{"r": "wa_g_rule||Y"}]}})) is None
 
     def test_v2_llm_adopts_first_incoming_model(self) -> None:
         """v2 LLM rows keep serving after upgrade: first llm: identity owns them."""
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = {
-            "version": 2,
-            "good": ["fp_clean"],
-            "bad": {"fp_err": [{"s": 0, "l": 4, "g": ["x"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]},
-        }
+        cached = {"version": 2, "good": ["fp_clean"], "bad": {"fp_err": [{"s": 0, "l": 4, "g": ["x"], "c": "c", "f": "f", "r": "wa_g_rule||test"}]}}
         gp.grammar_registry.clear_all()
         try:
             with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
@@ -314,15 +293,13 @@ class TestGrammarPersistence:
         cached["ignored_rules"] = ["old-harper-rule"]
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("doc-mismatch", model=model)
             assert len(dp._entries) == 0
             assert dp.ignored_rules_snapshot() == {"old-harper-rule"}
             dp.ensure_identity(_TEST_IDENT)
             assert dp.ignored_rules_snapshot() == {"old-harper-rule"}
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             written = json.loads(str(mock_set.call_args[0][2]))
             assert written["model"] == _TEST_IDENT
@@ -335,13 +312,10 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = _v3_payload(
-            bad={"fp_same": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||en"}]},
-        )
+        cached = _v3_payload(bad={"fp_same": [{"s": 0, "l": 3, "g": ["fix"], "c": "c", "f": "f", "r": "wa_g_rule||en"}]})
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("doc-legacy-locale", model=model)
             # A non-adopting probe must not bind the blind row to a locale.
             assert dp.get("fp_same", "en-US", adopt_legacy=False) is None
@@ -360,21 +334,18 @@ class TestGrammarPersistence:
         model = MagicMock()
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=None):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=None):
                 dp = gp.DocumentPersistence("doc-v4", model=model)
             dp.put("fp_same", "en-US", [{"n_error_start": 0, "n_error_length": 1, "rule_identifier": "en"}])
             dp.put("fp_same", "fr-FR", [])
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             raw = str(mock_set.call_args[0][2])
             written = json.loads(raw)
             assert written["version"] == GRAMMAR_CACHE_VERSION
             assert "fp_same" in written["locales"]["en-US"]["bad"]
             assert "fp_same" in written["locales"]["fr-FR"]["good"]
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=raw):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=raw):
                 dp2 = gp.DocumentPersistence("doc-v4-load", model=model)
             en_hit = dp2.get("fp_same", "en-US")
             fr_hit = dp2.get("fp_same", "fr-FR")
@@ -393,8 +364,7 @@ class TestGrammarPersistence:
         matched["ignored_rules"] = ["old-rule"]
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(matched)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(matched)):
                 dp = gp.DocumentPersistence("doc-ignore-switch", model=model)
             assert "old-rule" in dp.ignored_rules_snapshot()
             dp.ensure_identity(_TEST_IDENT)
@@ -402,8 +372,7 @@ class TestGrammarPersistence:
             dp.ensure_identity("harper")
             assert dp.ignored_rules_snapshot() == {"old-rule"}
             assert dp._entries == {}
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="harper"), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="harper"), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             written = json.loads(str(mock_set.call_args[0][2]))
             assert written["model"] == "harper"
@@ -416,22 +385,15 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = {
-            "version": 4,
-            "model": "harper",
-            "locales": {"en-US": {"good": ["fp_clean"], "bad": {}}},
-            "ignored_rules": ["harper-rule-1", "harper-rule-2"],
-        }
+        cached = {"version": 4, "model": "harper", "locales": {"en-US": {"good": ["fp_clean"], "bad": {}}}, "ignored_rules": ["harper-rule-1", "harper-rule-2"]}
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="llm:gpt-4"), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="llm:gpt-4"), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("doc-v4-switch", model=model)
             assert dp._entries == {}
             assert dp.ignored_rules_snapshot() == {"harper-rule-1", "harper-rule-2"}
             dp.ensure_identity("llm:gpt-4")
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="llm:gpt-4"), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="llm:gpt-4"), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             written = json.loads(str(mock_set.call_args[0][2]))
             assert written["model"] == "llm:gpt-4"
@@ -444,22 +406,15 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        cached = {
-            "version": 2,
-            "good": ["fp_clean"],
-            "bad": {},
-            "ignored_rules": ["LongSentences"],
-        }
+        cached = {"version": 2, "good": ["fp_clean"], "bad": {}, "ignored_rules": ["LongSentences"]}
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 dp = gp.DocumentPersistence("doc-v2-good-ignore", model=model)
             assert dp._entries == {}
             assert dp.ignored_rules_snapshot() == {"LongSentences"}
             dp.ensure_identity(_TEST_IDENT)
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             written = json.loads(str(mock_set.call_args[0][2]))
             assert written["ignored_rules"] == ["LongSentences"]
@@ -480,13 +435,11 @@ class TestGrammarPersistence:
             assert dp is not None
             with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT):
                 dp.add_ignored_rule("live-rule")
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(cached)):
                 gp.get_persistence("doc-pre-bind", model=model)
             assert dp.ignored_rules_snapshot() == {"live-rule", "blob-rule"}
             dp.ensure_identity(_TEST_IDENT)
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.set_document_property") as mock_set:
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.set_document_property") as mock_set:
                 dp._persist_to_udprops()
             written = json.loads(str(mock_set.call_args[0][2]))
             assert set(written["ignored_rules"]) == {"live-rule", "blob-rule"}
@@ -710,24 +663,17 @@ class TestGrammarPersistence:
         from plugin.writer.locale import grammar_persistence as gp
 
         model = MagicMock()
-        future = {
-            "version": 99,
-            "model": _TEST_IDENT,
-            "locales": {"en-US": {"good": ["fp_future"], "bad": {}}},
-            "ignored_rules": ["future-rule"],
-        }
+        future = {"version": 99, "model": _TEST_IDENT, "locales": {"en-US": {"good": ["fp_future"], "bad": {}}}, "ignored_rules": ["future-rule"]}
         non_string_model = _v3_payload(good=["fp_clean"])
         non_string_model["model"] = ["not", "a", "string"]
         non_string_model["ignored_rules"] = ["bad-model-rule"]
         gp.grammar_registry.clear_all()
         try:
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(future)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(future)):
                 dp = gp.DocumentPersistence("doc-future", model=model)
             assert dp._entries == {}
             assert dp._ignored_rules == set()
-            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), \
-                 patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(non_string_model)):
+            with patch("plugin.writer.locale.grammar_settings.checker_identity", return_value=_TEST_IDENT), patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(non_string_model)):
                 dp_bad = gp.DocumentPersistence("doc-bad-model", model=model)
             assert dp_bad._entries == {}
             assert dp_bad.ignored_rules_snapshot() == {"bad-model-rule"}
@@ -808,13 +754,8 @@ class TestGrammarPersistence:
             dp = gp.DocumentPersistence("doc-late")
             dp.put("fp_live", "en-US", [])
 
-            blob = {
-                "version": 4,
-                "model": "test-checker",
-                "locales": {"en-US": {"good": ["fp_blob"], "bad": {}}},
-            }
-            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(blob)), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            blob = {"version": 4, "model": "test-checker", "locales": {"en-US": {"good": ["fp_blob"], "bad": {}}}}
+            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(blob)), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp._bind_model(model)
 
             assert dp.get("fp_live", "en-US") == []
@@ -833,8 +774,7 @@ class TestGrammarPersistence:
             dp._entries["fp_unaccessed"] = {"en-US": [{"s": 0, "l": 2, "g": ["a"]}]}
             dp.put("fp_accessed", "en-US", [{"s": 3, "l": 4, "g": ["b"]}])
 
-            with patch("plugin.doc.udprops.set_document_property") as mock_set, \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            with patch("plugin.doc.udprops.set_document_property") as mock_set, patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp._persist_to_udprops()
 
             assert mock_set.called
@@ -848,25 +788,9 @@ class TestGrammarPersistence:
     def test_compress_and_decompress_error(self) -> None:
         from plugin.writer.locale import grammar_persistence as gp
 
-        original = {
-            "n_error_start": 10,
-            "n_error_length": 5,
-            "suggestions": ["hello", "hi"],
-            "short_comment": "comment",
-            "full_comment": "long comment",
-            "rule_identifier": "rule1",
-            "extra_key": "stays_same",
-        }
+        original = {"n_error_start": 10, "n_error_length": 5, "suggestions": ["hello", "hi"], "short_comment": "comment", "full_comment": "long comment", "rule_identifier": "rule1", "extra_key": "stays_same"}
         compressed = gp.compress_error(original)
-        assert compressed == {
-            "s": 10,
-            "l": 5,
-            "g": ["hello", "hi"],
-            "c": "comment",
-            "f": "long comment",
-            "r": "rule1",
-            "extra_key": "stays_same",
-        }
+        assert compressed == {"s": 10, "l": 5, "g": ["hello", "hi"], "c": "comment", "f": "long comment", "r": "rule1", "extra_key": "stays_same"}
         decompressed = gp.decompress_error(compressed)
         assert decompressed == original
 
@@ -877,37 +801,15 @@ class TestGrammarPersistence:
         model = MagicMock()
         gp.grammar_registry.clear_all()
         try:
-            malformed_blob = {
-                "version": 4,
-                "model": "test-checker",
-                "locales": {
-                    "en-US": {
-                        "good": [1],
-                        "bad": {1: []},
-                    }
-                },
-                "ignored_rules": [{}],
-            }
-            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(malformed_blob)), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            malformed_blob = {"version": 4, "model": "test-checker", "locales": {"en-US": {"good": [1], "bad": {1: []}}}, "ignored_rules": [{}]}
+            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(malformed_blob)), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp = gp.DocumentPersistence("doc-malformed", model=model)
 
             assert len(dp._entries) == 0
             assert len(dp._ignored_rules) == 0
 
-            valid_blob = {
-                "version": 4,
-                "model": "test-checker",
-                "locales": {
-                    "en-US": {
-                        "good": ["fp_valid"],
-                        "bad": {},
-                    }
-                },
-                "ignored_rules": ["valid_rule"],
-            }
-            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(valid_blob)), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            valid_blob = {"version": 4, "model": "test-checker", "locales": {"en-US": {"good": ["fp_valid"], "bad": {}}}, "ignored_rules": ["valid_rule"]}
+            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(valid_blob)), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp._load_from_udprops()
 
             assert "fp_valid" in dp._entries
@@ -924,22 +826,17 @@ class TestGrammarPersistence:
         gp.grammar_registry.clear_all()
         try:
             oversize_raw = " " * (GRAMMAR_CACHE_MAX_CHARS + 1)
-            with patch("plugin.doc.udprops.get_document_property", return_value=oversize_raw), \
-                 patch("json.loads") as mock_loads:
+            with patch("plugin.doc.udprops.get_document_property", return_value=oversize_raw), patch("json.loads") as mock_loads:
                 dp = gp.DocumentPersistence("doc-oversize", model=model)
                 mock_loads.assert_not_called()
                 assert len(dp._entries) == 0
 
-            with patch("plugin.doc.udprops.set_document_property") as mock_set, \
-                 patch("json.dumps", return_value="x" * GRAMMAR_CACHE_MAX_CHARS), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test"):
+            with patch("plugin.doc.udprops.set_document_property") as mock_set, patch("json.dumps", return_value="x" * GRAMMAR_CACHE_MAX_CHARS), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test"):
                 dp.put("fp1", "en-US", [])
                 dp._persist_to_udprops()
                 assert mock_set.called
 
-            with patch("plugin.doc.udprops.set_document_property") as mock_set, \
-                 patch("json.dumps", return_value="x" * (GRAMMAR_CACHE_MAX_CHARS + 1)), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test"):
+            with patch("plugin.doc.udprops.set_document_property") as mock_set, patch("json.dumps", return_value="x" * (GRAMMAR_CACHE_MAX_CHARS + 1)), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test"):
                 dp._persist_to_udprops()
                 mock_set.assert_not_called()
         finally:
@@ -952,18 +849,11 @@ class TestGrammarPersistence:
         model = MagicMock()
         gp.grammar_registry.clear_all()
         try:
-            v3_blob = {
-                "version": 3,
-                "model": "test-checker",
-                "good": ["fp_unadopted"],
-                "bad": {},
-            }
-            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(v3_blob)), \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            v3_blob = {"version": 3, "model": "test-checker", "good": ["fp_unadopted"], "bad": {}}
+            with patch("plugin.doc.udprops.get_document_property", return_value=json.dumps(v3_blob)), patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp = gp.DocumentPersistence("doc-v3", model=model)
 
-            with patch("plugin.doc.udprops.set_document_property") as mock_set, \
-                 patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
+            with patch("plugin.doc.udprops.set_document_property") as mock_set, patch("plugin.writer.locale.grammar_settings.checker_identity", return_value="test-checker"):
                 dp._persist_to_udprops()
 
             assert mock_set.called
@@ -1004,6 +894,7 @@ class TestGrammarPersistence:
 
             # Small sleep to ensure t2 has called _bind_model and reached _load_done.wait()
             import time
+
             time.sleep(0.05)
 
             # Release the load blocker; t1 proceeds to take _lock and finish.
@@ -1052,9 +943,6 @@ class TestGrammarPersistence:
         assert seen == [False]
         assert dp._load_done.is_set()
         assert dp._doc_listener is not None
-
-
-
 
 
 class _ModelWrapper:

@@ -29,16 +29,7 @@ if TYPE_CHECKING:
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, AT_PAGE, AT_PARAGRAPH
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    clone_text_range,
-    get_string_without_tracked_deletions,
-    is_text_table,
-    iter_elements,
-    jump_view_cursor_to_page,
-    page_not_found_message,
-    with_view_cursor_left_body_locked as _with_left_body_locked,
-)
+from plugin.doc.text_helpers import TrackedDeletions, clone_text_range, get_string_without_tracked_deletions, is_text_table, iter_elements, jump_view_cursor_to_page, page_not_found_message, with_view_cursor_left_body_locked as _with_left_body_locked
 from plugin.doc.visual_helpers import safe_get_property
 from plugin.draw.tree import ROTATED_GEOMETRY_NOTE, custom_shape_geometry, shape_geometry
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
@@ -108,14 +99,9 @@ class GetPageObjects(ToolBase):
         "Get images, tables, frames, and Draw shapes visible on a specific physical page. Provide "
         "page, locator, or paragraph. Shape geometry is in 1/100 mm; x/y are relative to the "
         "anchor (position_relative_to='anchor'); for anchor_type AS_CHARACTER, x is always 0 and y is "
-        "the object top's offset from the text baseline (negative = above). "
-        + ROTATED_GEOMETRY_NOTE
+        "the object top's offset from the text baseline (negative = above). " + ROTATED_GEOMETRY_NOTE
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"page": _PAGE_PROPERTY, "locator": {"type": "string", "description": "Locator to determine page"}, "paragraph": {"type": "integer", "description": "Paragraph index to determine page"}},
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": _PAGE_PROPERTY, "locator": {"type": "string", "description": "Locator to determine page"}, "paragraph": {"type": "integer", "description": "Paragraph index to determine page"}}, "required": []}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -203,6 +189,7 @@ class GetPageObjects(ToolBase):
 
     def _scan_page(self, doc: Any, vc: Any, lo_page: int) -> dict[str, Any]:
         """Scan objects on LibreOffice's 1-based physical *lo_page* (same space as getPage() and AnchorPageNo)."""
+
         def _scan(container: Any, label: str, build: Callable[[str, Any], dict[str, Any]]) -> list[dict[str, Any]]:
             items = []
             for name in container.getElementNames():
@@ -215,25 +202,8 @@ class GetPageObjects(ToolBase):
                     log.warning("Failed to scan %s '%s': %s", label, name, exc)
             return items
 
-        images = _scan(
-            doc.getGraphicObjects(),
-            "graphic object",
-            lambda name, g: {
-                "name": name,
-                "width_mm": g.getPropertyValue("Size").Width // 100,
-                "height_mm": g.getPropertyValue("Size").Height // 100,
-                "title": g.getPropertyValue("Title"),
-            },
-        )
-        tables = _scan(
-            doc.getTextTables(),
-            "text table",
-            lambda name, t: {
-                "name": name,
-                "rows": t.getRows().getCount(),
-                "cols": t.getColumns().getCount(),
-            },
-        )
+        images = _scan(doc.getGraphicObjects(), "graphic object", lambda name, g: {"name": name, "width_mm": g.getPropertyValue("Size").Width // 100, "height_mm": g.getPropertyValue("Size").Height // 100, "title": g.getPropertyValue("Title")})
+        tables = _scan(doc.getTextTables(), "text table", lambda name, t: {"name": name, "rows": t.getRows().getCount(), "cols": t.getColumns().getCount()})
 
         def frame_entry(name: str, frame: Any) -> dict[str, Any]:
             size = frame.getPropertyValue("Size")
@@ -308,11 +278,7 @@ class GetPageObjects(ToolBase):
         return {"images": images, "tables": tables, "frames": frames, "shapes": shapes}
 
 
-def _resolve_para_index(
-    ctx: ToolContext,
-    locator: str | None = None,
-    paragraph_index: int | None = None,
-) -> int | None:
+def _resolve_para_index(ctx: ToolContext, locator: str | None = None, paragraph_index: int | None = None) -> int | None:
     """Resolve locator or paragraph_index.
 
     Returns an integer paragraph index, or None if neither is provided.
@@ -333,17 +299,16 @@ class CloneHeadingBlock(ToolBaseDummy):
         "inline objects are not copied; tables are skipped. The clone is inserted right after the original block. "
         "When nothing records the clone, pending tracked insertions in the block are copied as ordinary text and the result warns; struck text is left out."
     )
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {"locator": {"type": "string", "description": ("Locator of the heading to clone (e.g. 'bookmark:_mcp_abc123', 'heading_text:Introduction').")}, "paragraph_index": {"type": "integer", "description": "Paragraph index of the heading (0-based)."}}}
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"locator": {"type": "string", "description": ("Locator of the heading to clone (e.g. 'bookmark:_mcp_abc123', 'heading_text:Introduction').")}, "paragraph_index": {"type": "integer", "description": "Paragraph index of the heading (0-based)."}},
+    }
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         try:
-            para_index = _resolve_para_index(
-                ctx,
-                locator=kwargs.get("locator"),
-                paragraph_index=kwargs.get("paragraph_index"),
-            )
+            para_index = _resolve_para_index(ctx, locator=kwargs.get("locator"), paragraph_index=kwargs.get("paragraph_index"))
         except ToolExecutionError as exc:
             return self._tool_error(str(exc))
         if para_index is None:
@@ -394,10 +359,7 @@ class CloneHeadingBlock(ToolBaseDummy):
                 skipped_tables += 1
                 continue
             paragraphs.append(el)
-            clones.append((
-                get_string_without_tracked_deletions(el, state),
-                el.getPropertyValue("ParaStyleName"),
-            ))
+            clones.append((get_string_without_tracked_deletions(el, state), el.getPropertyValue("ParaStyleName")))
         # An unrecorded clone copies the visible text, so a pending insertion in the block becomes
         # ordinary text in the copy, as a Ctrl+C / Ctrl+V of the block does. Read the authors now:
         # the paragraph break inserted below retargets the last paragraph's range onto the clone.
@@ -436,16 +398,17 @@ class CloneHeadingBlock(ToolBaseDummy):
         if recording:
             flag_tracked(result)
         else:
-            flag_untracked(
-                result,
-                ctx.doc,
-                _("The cloned block was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."),
-            )
+            flag_untracked(result, ctx.doc, _("The cloned block was inserted directly and is not tracked (Ctrl+Z undoes it). Tell the user."))
             if pending_authors:
-                append_warnings(result, [_(
-                    "The source block holds pending tracked insertions by {authors}. Nothing recorded the clone, "
-                    "so the copy holds that text as ordinary text that stays even if those insertions are rejected; "
-                    "struck text was left out. Tell the user. To get a copy that follows the review, ask the user to "
-                    "accept or reject the pending changes first, or to turn on Track Changes so the clone is recorded."
-                ).format(authors=", ".join(repr(a) for a in sorted(pending_authors)))])
+                append_warnings(
+                    result,
+                    [
+                        _(
+                            "The source block holds pending tracked insertions by {authors}. Nothing recorded the clone, "
+                            "so the copy holds that text as ordinary text that stays even if those insertions are rejected; "
+                            "struck text was left out. Tell the user. To get a copy that follows the review, ask the user to "
+                            "accept or reject the pending changes first, or to turn on Track Changes so the clone is recorded."
+                        ).format(authors=", ".join(repr(a) for a in sorted(pending_authors)))
+                    ],
+                )
         return result

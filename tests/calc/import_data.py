@@ -11,7 +11,7 @@ BLANK = object()
 
 
 def _cell_name(name: str) -> str:
-    """"Sheet1.$A$1:$A$1" or "A1" -> "A1"."""
+    """ "Sheet1.$A$1:$A$1" or "A1" -> "A1"."""
     return name.split(":")[0].rsplit(".", 1)[-1].rsplit("!", 1)[-1].replace("$", "").upper()
 
 

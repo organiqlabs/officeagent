@@ -42,11 +42,7 @@ _prompt_hooks: Callable[[], None] | None = None
 _TESTS_AVAILABLE: bool | None = None
 
 
-def bind_writeragent(
-    *,
-    finish: Callable[[Any], None],
-    register_prompt_hooks: Callable[[], None] | None = None,
-) -> None:
+def bind_writeragent(*, finish: Callable[[Any], None], register_prompt_hooks: Callable[[], None] | None = None) -> None:
     """Register OfficeAgent finish hooks from the pythonloader module (first call wins)."""
     global _finish, _prompt_hooks
     if _finish is not None:
@@ -181,17 +177,8 @@ def bootstrap(ctx: Any | None = None, *, config_path: str | Path | None = None) 
     UNO context can resolve the LibreOffice user profile path.
     """
     if _finish is None:
-        raise WriterAgentException(
-            "OfficeAgent bootstrap is not bound to a finish handler.",
-            code="BOOTSTRAP_FAILED",
-        )
-    bootstrap_extension(
-        ctx,
-        extension_id=EXTENSION_ID_WRITERAGENT,
-        register_prompt_hooks=_prompt_hooks,
-        finish=_finish,
-        config_path=config_path,
-    )
+        raise WriterAgentException("OfficeAgent bootstrap is not bound to a finish handler.", code="BOOTSTRAP_FAILED")
+    bootstrap_extension(ctx, extension_id=EXTENSION_ID_WRITERAGENT, register_prompt_hooks=_prompt_hooks, finish=_finish, config_path=config_path)
 
 
 def bootstrap_complete() -> bool:
@@ -205,10 +192,7 @@ def get_services() -> Any:
     if _services is None:
         bootstrap()
     if _services is None:
-        raise WriterAgentException(
-            "Service registry is unavailable because bootstrap did not finish.",
-            code="BOOTSTRAP_FAILED",
-        )
+        raise WriterAgentException("Service registry is unavailable because bootstrap did not finish.", code="BOOTSTRAP_FAILED")
     return _services
 
 
@@ -226,10 +210,7 @@ def get_tools() -> ToolRegistry:
     if _tools is None:
         bootstrap()
     if _tools is None:
-        raise WriterAgentException(
-            "Tool registry is unavailable because bootstrap did not finish.",
-            code="BOOTSTRAP_FAILED",
-        )
+        raise WriterAgentException("Tool registry is unavailable because bootstrap did not finish.", code="BOOTSTRAP_FAILED")
     return _tools
 
 
@@ -314,10 +295,7 @@ def dispatch_command(command: str) -> None:
 
     bootstrap_error = bootstrap_mod.bootstrap_error()
     if bootstrap_error is not None:
-        raise WriterAgentException(
-            f"OfficeAgent did not finish starting: {bootstrap_error}",
-            code="BOOTSTRAP_FAILED",
-        ) from bootstrap_error
+        raise WriterAgentException(f"OfficeAgent did not finish starting: {bootstrap_error}", code="BOOTSTRAP_FAILED") from bootstrap_error
 
     log.warning("Unhandled command: %s", command)
 

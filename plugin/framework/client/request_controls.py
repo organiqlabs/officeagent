@@ -151,14 +151,7 @@ def backoff_delay_sec(*, attempt: int = 1, retry_after_sec: float | None = None)
     return min(max(delay_ms / 1000.0, RETRY_MIN_DELAY_SEC), RETRY_MAX_DELAY_SEC)
 
 
-def wait_abortable(
-    delay_sec: float,
-    cancel: SendCancellation | None = None,
-    *,
-    sleep: Callable[[float], None] | None = None,
-    monotonic: Callable[[], float] | None = None,
-    chunk_sec: float = RETRY_WAIT_CHUNK_SEC,
-) -> bool:
+def wait_abortable(delay_sec: float, cancel: SendCancellation | None = None, *, sleep: Callable[[float], None] | None = None, monotonic: Callable[[], float] | None = None, chunk_sec: float = RETRY_WAIT_CHUNK_SEC) -> bool:
     """Sleep ``delay_sec`` in small chunks so Stop aborts the wait. False if stopped."""
     sleeper = sleep or time.sleep
     now = monotonic or time.monotonic
@@ -304,13 +297,7 @@ def _rollback_host_reservation(host: str, reserved_at: float, previous_last: flo
                 _host_last_sent[host] = previous_last
 
 
-def wait_host_gap(
-    host: str,
-    cancel: SendCancellation | None = None,
-    status_callback: Callable[[str], None] | None = None,
-    *,
-    monotonic: Callable[[], float] | None = None,
-) -> bool:
+def wait_host_gap(host: str, cancel: SendCancellation | None = None, status_callback: Callable[[str], None] | None = None, *, monotonic: Callable[[], float] | None = None) -> bool:
     """Wait out a learned per-host gap. False if Stop fired."""
     remaining, reserved_at, previous_last = _reserve_host_send_slot(host, monotonic=monotonic)
     if remaining <= 0:
@@ -347,14 +334,7 @@ class RetryBudget:
     body_in_hand: bool
     attempt_charged: bool
 
-    def __init__(
-        self,
-        transport: LlmHttpTransport,
-        *,
-        cancel: SendCancellation | None = None,
-        status_callback: Callable[[str], None] | None = None,
-        on_bad_request: Callable[[bytes, BaseException], bytes | None] | None = None,
-    ) -> None:
+    def __init__(self, transport: LlmHttpTransport, *, cancel: SendCancellation | None = None, status_callback: Callable[[str], None] | None = None, on_bad_request: Callable[[bytes, BaseException], bytes | None] | None = None) -> None:
         self._transport = transport
         self._cancel = cancel
         self._status_callback = status_callback
@@ -380,27 +360,9 @@ class RetryBudget:
 
     def rejected_effort(self, exc: NetworkError) -> bool:
         details = exc.details
-        return (
-            self._on_bad_request is not None
-            and not self.emitted_any
-            and not self.stopped()
-            and exc.code == "HTTP_ERROR"
-            and details.get("status") == 400
-            and "effort" in str(exc).lower()
-        )
+        return self._on_bad_request is not None and not self.emitted_any and not self.stopped() and exc.code == "HTTP_ERROR" and details.get("status") == 400 and "effort" in str(exc).lower()
 
-    def connection_outcome(
-        self,
-        exc: Exception,
-        *,
-        fatal: bool = False,
-        attempt_charged: bool = False,
-        secrets: list[str] | None = None,
-        path: str = "",
-        model: str | None = None,
-        retry_log_message: str = "Retrying HTTP request on a fresh connection",
-        close_on_fatal: bool = False,
-    ) -> None:
+    def connection_outcome(self, exc: Exception, *, fatal: bool = False, attempt_charged: bool = False, secrets: list[str] | None = None, path: str = "", model: str | None = None, retry_log_message: str = "Retrying HTTP request on a fresh connection", close_on_fatal: bool = False) -> None:
         """Return to retry. Stop raises stopped_error(). Fatal loss raises NetworkError(code='CONNECTION_LOST')."""
         # stop() closes the socket, so the blocked read raises here. A latched
         # Stop (or cancel scope) is a user cancel whether or not a token was
@@ -429,24 +391,9 @@ class RetryBudget:
             attempt = self.charge_send(status=False)
 
         target = http_security.public_target(path)
-        self._transport.handle_connection_error(
-            exc,
-            path=target,
-            retries_left=self.sends_left,
-            retry_log_message=retry_log_message,
-            cancel=self._cancel,
-            status_callback=self._status_callback,
-            attempt=attempt,
-            model=model,
-            secrets=secrets,
-        )
+        self._transport.handle_connection_error(exc, path=target, retries_left=self.sends_left, retry_log_message=retry_log_message, cancel=self._cancel, status_callback=self._status_callback, attempt=attempt, model=model, secrets=secrets)
 
-    def run_with_retries(
-        self,
-        body: Any,
-        dispatch: Callable[[Any], tuple[Literal["again", "done"], Any]],
-        on_connection_error: Callable[[Exception], None],
-    ) -> Any:
+    def run_with_retries(self, body: Any, dispatch: Callable[[Any], tuple[Literal["again", "done"], Any]], on_connection_error: Callable[[Exception], None]) -> Any:
         """The single while True retry loop for all outbound HTTP requests."""
         while True:
             try:
@@ -558,14 +505,4 @@ def is_certificate_verify_error(e: BaseException) -> bool:
     if isinstance(reason, ssl.SSLCertVerificationError):
         return True
     msg = ("%s %s" % (e, reason or "")).lower()
-    return any(
-        marker in msg
-        for marker in (
-            "certificate_verify_failed",
-            "certificate verify failed",
-            "self-signed certificate",
-            "self signed certificate",
-            "unable to get local issuer certificate",
-            "hostname mismatch",
-        )
-    )
+    return any(marker in msg for marker in ("certificate_verify_failed", "certificate verify failed", "self-signed certificate", "self signed certificate", "unable to get local issuer certificate", "hostname mismatch"))

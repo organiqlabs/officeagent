@@ -37,6 +37,7 @@ def _research_config_side_effect(cfg_int, *, cache_enabled=True, cache_max_mb=50
         if key == "chat_max_tokens":
             return 2048
         return cfg_int(key)
+
     return side_effect
 
 
@@ -57,27 +58,16 @@ class TestDeepResearchParsers:
     def test_parse_search_queries_bare_strings(self):
         raw = '["foo bar", "climate policy"]'
         out = parse_search_queries_response(raw, 3)
-        assert out == [
-            {"query": "foo bar", "researchGoal": "Research: foo bar"},
-            {"query": "climate policy", "researchGoal": "Research: climate policy"}
-        ]
+        assert out == [{"query": "foo bar", "researchGoal": "Research: foo bar"}, {"query": "climate policy", "researchGoal": "Research: climate policy"}]
 
     def test_parse_research_results_json_duplicate_learnings(self):
-        raw = (
-            '{"learnings": ['
-            '{"insight": "Alpha found", "sourceUrl": "https://example.com/1"}, '
-            '{"insight": "Alpha found", "sourceUrl": "https://example.com/2"}'
-            ']}'
-        )
+        raw = '{"learnings": [{"insight": "Alpha found", "sourceUrl": "https://example.com/1"}, {"insight": "Alpha found", "sourceUrl": "https://example.com/2"}]}'
         out = parse_research_results_response(raw, 3)
         assert out["learnings"] == ["Alpha found", "Alpha found"]
         assert out["citations"]["Alpha found"] == ["https://example.com/1", "https://example.com/2"]
 
     def test_parse_research_results_json(self):
-        raw = (
-            '{"learnings": [{"insight": "Alpha found", "sourceUrl": "https://example.com"}], '
-            '"followUpQuestions": ["What about beta?"]}'
-        )
+        raw = '{"learnings": [{"insight": "Alpha found", "sourceUrl": "https://example.com"}], "followUpQuestions": ["What about beta?"]}'
         out = parse_research_results_response(raw, 3)
         assert out["learnings"] == ["Alpha found"]
         assert out["citations"]["Alpha found"] == ["https://example.com"]
@@ -85,11 +75,7 @@ class TestDeepResearchParsers:
 
     def test_parse_research_results_string_follow_up_is_not_character_split(self):
         for key in ("followUpQuestions", "questions"):
-            raw = (
-                '{"learnings": [{"insight": "Alpha found", "sourceUrl": "https://example.com"}], "'
-                + key
-                + '": "What about beta?"}'
-            )
+            raw = '{"learnings": [{"insight": "Alpha found", "sourceUrl": "https://example.com"}], "' + key + '": "What about beta?"}'
             out = parse_research_results_response(raw, 3)
             assert out["learnings"] == ["Alpha found"]
             assert out["followUpQuestions"] == []
@@ -105,10 +91,7 @@ class TestDeepResearchParsers:
     def test_parse_assessment_string_false_stop_is_not_true(self):
         # bool("false") is True; these tokens must not end the research loop.
         for token in ("false", "0", "no"):
-            raw = (
-                '{"score": 3, "knowledge_gaps": ["gap1"], "suggested_queries": ["q1"], "stop": "%s"}'
-                % token
-            )
+            raw = '{"score": 3, "knowledge_gaps": ["gap1"], "suggested_queries": ["q1"], "stop": "%s"}' % token
             assert parse_assessment_response(raw)["stop"] is False
         raw_true = '{"score": 9, "knowledge_gaps": [], "suggested_queries": [], "stop": "true"}'
         assert parse_assessment_response(raw_true)["stop"] is True
@@ -128,23 +111,12 @@ class TestDeepResearchParsers:
     def test_sub_query_citations_contribute_urls_not_learnings(self):
         learning = "Elevators need a counterweight"
         url = "https://example.com/elevators"
-        payload = (
-            '{"learnings": [{"insight": "%s", "sourceUrl": "%s"}], "followUpQuestions": []}'
-            % (learning, url)
-        )
+        payload = '{"learnings": [{"insight": "%s", "sourceUrl": "%s"}], "followUpQuestions": []}' % (learning, url)
 
         def llm_chat(messages, max_tokens=0):
             return payload
 
-        branch = _process_one_sub_query(
-            {"query": "elevator physics", "researchGoal": "mass"},
-            run_web_agent=lambda query, goal: "prose without a url",
-            llm_chat=llm_chat,
-            stop_checker=None,
-            acc=_ResearchAccumulator(),
-            progress=ResearchProgress(max_sub_queries=3),
-            status_callback=None,
-        )
+        branch = _process_one_sub_query({"query": "elevator physics", "researchGoal": "mass"}, run_web_agent=lambda query, goal: "prose without a url", llm_chat=llm_chat, stop_checker=None, acc=_ResearchAccumulator(), progress=ResearchProgress(max_sub_queries=3), status_callback=None)
         assert branch is not None
         assert url in branch["sources"]
         assert learning not in branch["sources"]
@@ -173,18 +145,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return self._llm_router(msgs)
 
-        result = run_deep_research(
-            "main topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            plain_text_format="Use plain text.",
-            initial_search_snippet="preview hit",
-            max_sub_queries=5,
-        )
+        result = run_deep_research("main topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, plain_text_format="Use plain text.", initial_search_snippet="preview hit", max_sub_queries=5)
         assert result == "Final synthesized report."
         assert len(calls) == 1
         assert calls[0][0] == "sub one"
@@ -197,16 +158,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return self._llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=cancelled_scope().is_cancelled,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            plain_text_format="plain",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=cancelled_scope().is_cancelled, status_callback=None, breadth=1, max_rounds=1, plain_text_format="plain")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         assert result.get("code") == "USER_STOPPED"
@@ -224,11 +176,7 @@ class TestRunDeepResearch:
             if "expert researcher analyzing search results" in combined:
                 return '{"learnings": [{"insight": "fact", "sourceUrl": "https://example.com"}]}'
             if "search queries" in combined and "JSON array" in combined:
-                return (
-                    '[{"query": "q1", "researchGoal": "g1"}, '
-                    '{"query": "q2", "researchGoal": "g2"}, '
-                    '{"query": "q3", "researchGoal": "g3"}]'
-                )
+                return '[{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}, {"query": "q3", "researchGoal": "g3"}]'
             if "extract key learnings" in combined:
                 return '{"learnings": [{"insight": "L", "sourceUrl": ""}], "followUpQuestions": []}'
             if "evaluate whether web research" in combined:
@@ -238,19 +186,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return llm_router(msgs)
 
-        run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=3,
-            max_rounds=1,
-            max_sub_queries=2,
-            concurrency=3,
-            plain_text_format="plain",
-            initial_search_snippet="x",
-        )
+        run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=3, max_rounds=1, max_sub_queries=2, concurrency=3, plain_text_format="plain", initial_search_snippet="x")
         assert call_count == 2
 
     def test_all_sub_queries_fail_returns_error_not_report(self):
@@ -260,18 +196,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return self._llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=3,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=3, plain_text_format="plain", initial_search_snippet="preview")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         assert "fetch failed" in str(result.get("message") or "")
@@ -287,53 +212,23 @@ class TestRunDeepResearch:
             if "expert researcher analyzing search results" in combined:
                 return '{"learnings": [{"insight": "fact", "sourceUrl": "https://example.com"}]}'
             if "search queries" in combined and "JSON array" in combined:
-                return (
-                    '[{"query": "q1", "researchGoal": "g1"}, '
-                    '{"query": "q2", "researchGoal": "g2"}]'
-                )
+                return '[{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}]'
             return self._llm_router(messages)
 
         def llm_chat(msgs, _max=None):
             return llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=2,
-            max_rounds=1,
-            max_sub_queries=5,
-            concurrency=2,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=2, max_rounds=1, max_sub_queries=5, concurrency=2, plain_text_format="plain", initial_search_snippet="preview")
         assert result == "Final synthesized report."
 
     def test_user_stopped_during_sub_agent_returns_stop_payload(self):
         def run_web_agent(_sub_query, _goal):
-            return {
-                "status": "error",
-                "code": "USER_STOPPED",
-                "message": "Web search stopped by user.",
-            }
+            return {"status": "error", "code": "USER_STOPPED", "message": "Web search stopped by user."}
 
         def llm_chat(msgs, _max=None):
             return self._llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=3,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=3, plain_text_format="plain", initial_search_snippet="preview")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         assert result.get("code") == "USER_STOPPED"
@@ -351,18 +246,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return llm_router(msgs)
 
-        result = run_deep_research(
-            "main topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=5,
-            plain_text_format="Use plain text.",
-            initial_search_snippet="preview hit",
-        )
+        result = run_deep_research("main topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=5, plain_text_format="Use plain text.", initial_search_snippet="preview hit")
         assert isinstance(result, dict)
         assert result.get("cacheable") is False
         assert result.get("status") == "ok"
@@ -386,18 +270,7 @@ class TestRunDeepResearch:
         def run_web_agent(sub_query, _goal=None, _history=None):
             return "Extracted failure context https://source.test for " + sub_query
 
-        result = run_deep_research(
-            "main topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=1,
-            plain_text_format="Use plain text.",
-            initial_search_snippet="preview hit",
-        )
+        result = run_deep_research("main topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=1, plain_text_format="Use plain text.", initial_search_snippet="preview hit")
         assert result == "Final synthesized report."
         assert extract_calls["n"] == 1
 
@@ -416,18 +289,7 @@ class TestRunDeepResearch:
         def run_web_agent(sub_query, _goal=None, _history=None):
             return ""
 
-        result = run_deep_research(
-            "main topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=1,
-            plain_text_format="Use plain text.",
-            initial_search_snippet="preview hit",
-        )
+        result = run_deep_research("main topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=1, plain_text_format="Use plain text.", initial_search_snippet="preview hit")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         # Empty sub-agent output with failed extraction counts as a failed branch.
@@ -453,10 +315,7 @@ class TestRunDeepResearch:
         def query_router(messages):
             combined = "\n".join(m["content"] for m in messages)
             if "search queries" in combined and "JSON array" in combined:
-                return (
-                    '[{"query": "q1", "researchGoal": "g1"}, '
-                    '{"query": "q2", "researchGoal": "g2"}]'
-                )
+                return '[{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}]'
             return llm_router(messages)
 
         def llm_chat(msgs, _max=None):
@@ -465,19 +324,7 @@ class TestRunDeepResearch:
         def run_web_agent(*_args):
             return "sub context"
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=2,
-            max_rounds=1,
-            max_sub_queries=5,
-            concurrency=1,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=2, max_rounds=1, max_sub_queries=5, concurrency=1, plain_text_format="plain", initial_search_snippet="preview")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         assert result.get("code") == "USER_STOPPED"
@@ -497,18 +344,7 @@ class TestRunDeepResearch:
         def run_web_agent(sub_query, _goal=None, _history=None):
             return "Sub-agent context for " + sub_query
 
-        result = run_deep_research(
-            "main topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            max_sub_queries=5,
-            plain_text_format="Use plain text.",
-            initial_search_snippet="preview hit",
-        )
+        result = run_deep_research("main topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, max_sub_queries=5, plain_text_format="Use plain text.", initial_search_snippet="preview hit")
         assert isinstance(result, dict)
         assert result.get("code") == "USER_STOPPED"
         assert "Finding X" not in str(result.get("message") or "")
@@ -538,32 +374,12 @@ class TestRunDeepResearch:
             return llm_router(msgs)
 
         assess_count["n"] = 0
-        run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=1,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=1, plain_text_format="plain", initial_search_snippet="preview")
         assert assess_count["n"] == 0
 
         # max_rounds = 2 -> 1 assessment
         assess_count["n"] = 0
-        run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=2,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=2, plain_text_format="plain", initial_search_snippet="preview")
         assert assess_count["n"] == 1
 
     def test_worker_clients_count_and_cleanup_breadth_4_concurrency_2(self):
@@ -594,19 +410,7 @@ class TestRunDeepResearch:
                 return '{"questions": ["q?"]}'
             return "Synthesized report."
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=supervisor_llm,
-            worker_factory=worker_factory,
-            stop_checker=None,
-            status_callback=None,
-            breadth=4,
-            max_rounds=1,
-            concurrency=2,
-            max_sub_queries=10,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=supervisor_llm, worker_factory=worker_factory, stop_checker=None, status_callback=None, breadth=4, max_rounds=1, concurrency=2, max_sub_queries=10, plain_text_format="plain", initial_search_snippet="preview")
         assert result == "Synthesized report."
         assert worker_created <= 2
         assert len(cleanup_calls) == worker_created
@@ -634,17 +438,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=2,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=2, plain_text_format="plain", initial_search_snippet="preview")
         assert queries_planned == ["repeated query"]
         assert result == "Report."
 
@@ -669,17 +463,7 @@ class TestRunDeepResearch:
         def llm_chat(msgs, _max=None):
             return llm_router(msgs)
 
-        result = run_deep_research(
-            "topic",
-            llm_chat=llm_chat,
-            worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-            stop_checker=None,
-            status_callback=None,
-            breadth=1,
-            max_rounds=3,
-            plain_text_format="plain",
-            initial_search_snippet="preview",
-        )
+        result = run_deep_research("topic", llm_chat=llm_chat, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=None, status_callback=None, breadth=1, max_rounds=3, plain_text_format="plain", initial_search_snippet="preview")
         assert isinstance(result, dict)
         assert result.get("status") == "error"
         assert "all fail" in str(result.get("message") or "")
@@ -815,10 +599,12 @@ def test_assess_research_coverage_parses_score():
     assert out["score"] == 8.0
     assert out["stop"] is True
 
+
 def test_assess_research_coverage_most_recent_40():
     def llm(msgs, _max):
         # We need a proper JSON dump since replace fails on newlines
         import json
+
         return json.dumps({"score": 8, "knowledge_gaps": [], "suggested_queries": [], "stop": True, "reasoning": msgs[1]["content"]})
 
     learnings = [f"Item {i}" for i in range(50)]
@@ -829,8 +615,10 @@ def test_assess_research_coverage_most_recent_40():
     assert "Item 10" in reasoning
     assert "Item 49" in reasoning
 
+
 def test_merge_branch_results_duplicate_learnings():
     from plugin.chatbot.web_research_deep import _merge_branch_results, _ResearchAccumulator
+
     acc = _ResearchAccumulator()
 
     branch1 = {"learnings": ["Alpha"], "citations": {"Alpha": ["url1"]}, "context": "", "sources": []}
@@ -876,20 +664,7 @@ def _deep_preview_params(approval_callback):
     model = MagicMock()
     model.api = api
     model.max_tokens = 32
-    return WebAgentRunParams(
-        smol_model=model,
-        max_steps=4,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=approval_callback,
-        chat_append_callback=None,
-        outer_query="topic",
-        cancel=SendCancellation(),
-    )
+    return WebAgentRunParams(smol_model=model, max_steps=4, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=approval_callback, chat_append_callback=None, outer_query="topic", cancel=SendCancellation())
 
 
 def test_deep_preview_reject_stops_the_run():
@@ -897,9 +672,7 @@ def test_deep_preview_reject_stops_the_run():
 
     for decision in (False, (False, None)):
         params = _deep_preview_params(lambda q, tool, args, decision=decision: decision)
-        with patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg, \
-             patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep, \
-             patch("plugin.framework.config.get_config", return_value=1):
+        with patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg, patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep, patch("plugin.framework.config.get_config", return_value=1):
             out = _run_deep_web_research(MagicMock(), "topic", params)
         answer, used_query = out
         assert isinstance(answer, dict)
@@ -924,12 +697,14 @@ def test_deep_preview_approval_uses_edited_query():
         captured["approval"] = sub_params.approval_callback
         return "sub"
 
-    with patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg, \
-         patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep, \
-         patch("plugin.framework.config.get_config", return_value=1), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()), \
-         patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()), \
-         patch("plugin.chatbot.web_research._run_web_agent", side_effect=_capture_agent):
+    with (
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg,
+        patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep,
+        patch("plugin.framework.config.get_config", return_value=1),
+        patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()),
+        patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()),
+        patch("plugin.chatbot.web_research._run_web_agent", side_effect=_capture_agent),
+    ):
         ddg.return_value.forward.return_value = "snippet text"
         out = _run_deep_web_research(MagicMock(), "topic", params)
         run_sub, _chat, _cleanup = run_deep.call_args.kwargs["worker_factory"]()
@@ -948,11 +723,13 @@ def test_deep_preview_search_honours_stop():
 
     params = _deep_preview_params(None)
     params.cancel.cancel()
-    with patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep, \
-         patch("plugin.framework.config.get_config", return_value=1), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()), \
-         patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()), \
-         patch("http.client.HTTPSConnection") as https_conn:
+    with (
+        patch("plugin.chatbot.web_research_deep.run_deep_research", return_value="report") as run_deep,
+        patch("plugin.framework.config.get_config", return_value=1),
+        patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()),
+        patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()),
+        patch("http.client.HTTPSConnection") as https_conn,
+    ):
         out = _run_deep_web_research(MagicMock(), "topic", params)
     assert out == ("report", "topic")
     https_conn.assert_not_called()
@@ -1035,15 +812,17 @@ def _execute_deep_with_recording_client(tmp_path, *, extract_raises: bool, synth
             return 0
         return 8
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.framework.config.get_api_config", return_value={"model": "test-model"}), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False), \
-         patch("plugin.framework.client.llm_client.LlmClient", _RecordingClient), \
-         patch("plugin.chatbot.smol_agent.LlmClient", _RecordingClient), \
-         patch("plugin.chatbot.web_research._run_web_agent", return_value="sub context"), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg:
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.framework.config.get_api_config", return_value={"model": "test-model"}),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False),
+        patch("plugin.framework.client.llm_client.LlmClient", _RecordingClient),
+        patch("plugin.chatbot.smol_agent.LlmClient", _RecordingClient),
+        patch("plugin.chatbot.web_research._run_web_agent", return_value="sub context"),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool") as ddg,
+    ):
         ddg.return_value.forward.return_value = "preview"
         result = WebResearchTool().execute(ctx, query="Execute a new search query", deep=True)
     return result, scope
@@ -1105,20 +884,11 @@ def test_process_one_sub_query_extracts_unique_urls_from_context():
         status_callback=None,
     )
     assert branch is not None
-    assert branch["sources"] == [
-        "https://a.test/1",
-        "https://b.test/2",
-    ]
+    assert branch["sources"] == ["https://a.test/1", "https://b.test/2"]
 
 
 def test_parse_assessment_response_prose_fallback():
-    assert parse_assessment_response("not json at all") == {
-        "score": 0.0,
-        "knowledge_gaps": [],
-        "suggested_queries": [],
-        "stop": False,
-        "reasoning": "",
-    }
+    assert parse_assessment_response("not json at all") == {"score": 0.0, "knowledge_gaps": [], "suggested_queries": [], "stop": False, "reasoning": ""}
 
 
 def _alive_deep_threads():
@@ -1127,18 +897,11 @@ def _alive_deep_threads():
 
 def _run_parallel(queries, run_web_agent, stop_checker, *, concurrency, llm_chat=None):
     if llm_chat is None:
+
         def llm_chat(_messages, _max_tokens):
             raise AssertionError("extraction started")
 
-    return _run_sub_queries_parallel(
-        queries,
-        worker_factory=lambda: (run_web_agent, llm_chat, lambda: None),
-        stop_checker=stop_checker,
-        acc=_ResearchAccumulator(),
-        concurrency=concurrency,
-        progress=ResearchProgress(max_sub_queries=5),
-        status_callback=None,
-    )
+    return _run_sub_queries_parallel(queries, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=stop_checker, acc=_ResearchAccumulator(), concurrency=concurrency, progress=ResearchProgress(max_sub_queries=5), status_callback=None)
 
 
 def test_stop_cancels_sub_query_that_has_not_started():
@@ -1151,12 +914,7 @@ def test_stop_cancels_sub_query_that_has_not_started():
         return "context"
 
     with pytest.raises(ToolExecutionError) as exc_info:
-        _run_parallel(
-            [{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}],
-            run_web_agent,
-            lambda: stop["on"],
-            concurrency=1,
-        )
+        _run_parallel([{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}], run_web_agent, lambda: stop["on"], concurrency=1)
     assert exc_info.value.code == "USER_STOPPED"
     assert calls == ["q1"]
     assert _alive_deep_threads() == []
@@ -1177,12 +935,7 @@ def test_stop_loop_returns_promptly_when_checker_flips(monkeypatch):
 
     def worker_thread():
         try:
-            _run_parallel(
-                [{"query": "q1", "researchGoal": "g1"}],
-                slow_web_agent,
-                lambda: {"code": "USER_STOPPED", "status": "error"} if stop["on"] else None,
-                concurrency=1,
-            )
+            _run_parallel([{"query": "q1", "researchGoal": "g1"}], slow_web_agent, lambda: {"code": "USER_STOPPED", "status": "error"} if stop["on"] else None, concurrency=1)
         except ToolExecutionError as exc:
             errors.append(exc)
 
@@ -1230,12 +983,7 @@ def test_stop_joins_the_running_pool_worker():
         return "ctx1"
 
     with pytest.raises(ToolExecutionError) as exc_info:
-        _run_parallel(
-            [{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}],
-            run_web_agent,
-            lambda: {"code": "USER_STOPPED", "status": "error"} if stop["on"] else None,
-            concurrency=2,
-        )
+        _run_parallel([{"query": "q1", "researchGoal": "g1"}, {"query": "q2", "researchGoal": "g2"}], run_web_agent, lambda: {"code": "USER_STOPPED", "status": "error"} if stop["on"] else None, concurrency=2)
     assert exc_info.value.code == "USER_STOPPED"
     assert finished["q2"] is True
     assert _alive_deep_threads() == []
@@ -1263,12 +1011,7 @@ def test_stop_join_is_bounded_when_a_worker_ignores_the_checker(monkeypatch):
 
     try:
         with pytest.raises(ToolExecutionError) as exc_info:
-            _run_parallel(
-                [{"query": "fast", "researchGoal": "g1"}, {"query": "stuck", "researchGoal": "g2"}],
-                run_web_agent,
-                lambda: stop["on"],
-                concurrency=2,
-            )
+            _run_parallel([{"query": "fast", "researchGoal": "g1"}, {"query": "stuck", "researchGoal": "g2"}], run_web_agent, lambda: stop["on"], concurrency=2)
         alive = _alive_deep_threads()
         assert exc_info.value.code == "USER_STOPPED"
         assert alive
@@ -1289,19 +1032,7 @@ def test_deep_workers_share_the_run_page_store():
     smol_model.api = parent_client
     smol_model.max_tokens = 2048
 
-    agent_params = WebAgentRunParams(
-        smol_model=smol_model,
-        max_steps=6,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="topic",
-    )
+    agent_params = WebAgentRunParams(smol_model=smol_model, max_steps=6, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="topic")
 
     captured_factory = []
     captured_params = []
@@ -1316,9 +1047,7 @@ def test_deep_workers_share_the_run_page_store():
         captured_params.append(params)
         return "sub-report"
 
-    with patch("plugin.chatbot.web_research_deep.run_deep_research", side_effect=fake_run_deep), \
-         patch("plugin.chatbot.smol_agent.create_smol_model", return_value=MagicMock()), \
-         patch("plugin.chatbot.web_research._run_web_agent", side_effect=fake_run_web_agent):
+    with patch("plugin.chatbot.web_research_deep.run_deep_research", side_effect=fake_run_deep), patch("plugin.chatbot.smol_agent.create_smol_model", return_value=MagicMock()), patch("plugin.chatbot.web_research._run_web_agent", side_effect=fake_run_web_agent):
         _run_deep_web_research(MagicMock(), "topic", agent_params)
 
     assert len(captured_factory) == 1

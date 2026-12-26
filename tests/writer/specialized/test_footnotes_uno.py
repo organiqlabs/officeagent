@@ -16,35 +16,12 @@ from plugin.doc.text_helpers import iter_elements
 from plugin.framework.config import get_config, save
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    native_writer_tool_context,
-    pinned_writer_tool_context,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, native_writer_tool_context, pinned_writer_tool_context, with_native_doc
 from plugin.writer import review_authors, write_report
 from plugin.writer.replace_refusals import OWN_FORMAT_CHANGE_WARNING
-from plugin.writer.specialized.footnotes import (
-    FootnotesDelete,
-    FootnotesEdit,
-    FootnotesInsert,
-    FootnotesSettingsGet,
-    FootnotesSettingsUpdate,
-)
+from plugin.writer.specialized.footnotes import FootnotesDelete, FootnotesEdit, FootnotesInsert, FootnotesSettingsGet, FootnotesSettingsUpdate
 from tests.writer.corpus_fixture import field, para, run, write_docx
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    add_range_bookmark,
-    clear_bookmarks,
-    insert_form_field,
-    list_redline_types,
-    list_redlines,
-    merged_portions,
-    portion_types,
-    recording_as,
-    reject_all_changes,
-    review_mode,
-)
+from tests.writer.doc_builders import accept_all_changes, add_range_bookmark, clear_bookmarks, insert_form_field, list_redline_types, list_redlines, merged_portions, portion_types, recording_as, reject_all_changes, review_mode
 
 
 def _insert_note(doc, note_type, text):
@@ -242,12 +219,7 @@ def test_footnote_insert_in_record_mode_rejects_to_no_note_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        res = FootnotesInsert().execute(
-            native_writer_tool_context(doc, ctx),
-            note="footnote",
-            text="inserted note",
-            occurrence=0,
-        )
+        res = FootnotesInsert().execute(native_writer_tool_context(doc, ctx), note="footnote", text="inserted note", occurrence=0)
     finally:
         save({"doc.agent_edit_review_mode": prev})
 
@@ -271,13 +243,7 @@ def test_footnote_edit_text_and_label_in_record_mode_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        res = FootnotesEdit().execute(
-            native_writer_tool_context(doc, ctx),
-            note="footnote",
-            index=0,
-            text="new body",
-            label="*",
-        )
+        res = FootnotesEdit().execute(native_writer_tool_context(doc, ctx), note="footnote", index=0, text="new body", label="*")
     finally:
         save({"doc.agent_edit_review_mode": prev})
 
@@ -302,19 +268,8 @@ def test_footnote_insert_and_edit_off_mode_no_tracked_or_warning_uno(ctx, doc):
     save({"doc.agent_edit_review_mode": "off"})
     try:
         tctx = native_writer_tool_context(doc, ctx)
-        ins_res = FootnotesInsert().execute(
-            tctx,
-            note="footnote",
-            text="plain note",
-            occurrence=0,
-        )
-        edit_res = FootnotesEdit().execute(
-            tctx,
-            note="footnote",
-            index=0,
-            text="updated note",
-            label="*",
-        )
+        ins_res = FootnotesInsert().execute(tctx, note="footnote", text="plain note", occurrence=0)
+        edit_res = FootnotesEdit().execute(tctx, note="footnote", index=0, text="updated note", label="*")
     finally:
         save({"doc.agent_edit_review_mode": prev})
 
@@ -372,8 +327,7 @@ def test_footnote_list_flags_note_with_struck_mark_uno(ctx, doc):
         doc.setPropertyValue("RecordChanges", False)
 
     res = TestingFactory.execute_tool(doc, ctx, "footnote_list", {"note": "footnote"}, doc_type="writer")
-    assert [(n["text"], n.get("pending_deletion", False)) for n in res["notes"]] == [
-        ("NOTE-KEEP body", False), ("NOTE-GONE body", True)], res
+    assert [(n["text"], n.get("pending_deletion", False)) for n in res["notes"]] == [("NOTE-KEEP body", False), ("NOTE-GONE body", True)], res
 
 
 @native_test
@@ -410,9 +364,7 @@ def test_footnote_edit_refuses_unrecorded_rewrite_over_pending_changes_uno(ctx, 
         assert listed["status"] == "ok", listed
 
         before_note = note.getString()
-        refused = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Changed note"
-        )
+        refused = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Changed note")
         assert refused.get("status") == "error", refused
         assert refused.get("code") == "MATCH_CROSSES_DELETION", refused
         assert note.getString() == before_note
@@ -530,46 +482,20 @@ def test_footnote_edit_label_only_with_unchanged_text_and_pending_changes_uno(ct
     assert listed["status"] == "ok", listed
     live_text = listed["notes"][0]["text"]
 
-    res = FootnotesEdit().execute(
-        tctx,
-        note="footnote",
-        index=0,
-        text=live_text,
-        label="*",
-    )
+    res = FootnotesEdit().execute(tctx, note="footnote", index=0, text=live_text, label="*")
     assert res["status"] == "ok", res
     assert fn.getLabel() == "*"
     assert doc.getRedlines().getCount() == redlines_before
 
 
 def _word_run(text: str, rpr: str = "") -> str:
-    return (
-        f'<w:r><w:rPr>{rpr}'
-        '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
-        '<w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'
-        f'<w:t xml:space="preserve">{text}</w:t></w:r>'
-    )
+    return f'<w:r><w:rPr>{rpr}<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r>'
 
 
 def _write_word_notes(path: Path) -> None:
     """Write a Word-style .docx holding formatted, field, two-paragraph, and hyperlink footnotes."""
-    body = (
-        para(
-            '<w:bookmarkStart w:id="50" w:name="_Ref1"/>'
-            + run("Definitions")
-            + '<w:bookmarkEnd w:id="50"/>',
-            "Heading1",
-        )
-        + para(
-            run("Notes")
-            + "".join(f'<w:r><w:footnoteReference w:id="{nid}"/></w:r>' for nid in (2, 3, 4, 5))
-            + run(".")
-        )
-    )
-    separators = (
-        '<w:footnote w:type="separator" w:id="0"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>'
-        '<w:footnote w:type="continuationSeparator" w:id="1"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
-    )
+    body = para('<w:bookmarkStart w:id="50" w:name="_Ref1"/>' + run("Definitions") + '<w:bookmarkEnd w:id="50"/>', "Heading1") + para(run("Notes") + "".join(f'<w:r><w:footnoteReference w:id="{nid}"/></w:r>' for nid in (2, 3, 4, 5)) + run("."))
+    separators = '<w:footnote w:type="separator" w:id="0"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="1"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
     ref = '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>'
     footnotes = (
         separators
@@ -613,14 +539,7 @@ def _runs(note) -> list[tuple[str, str, float, bool]]:
             text = portion.getString()
             if not text:
                 continue
-            out.append(
-                (
-                    text,
-                    portion.getPropertyValue("CharFontName"),
-                    portion.getPropertyValue("CharHeight"),
-                    portion.getPropertyValue("CharPosture").value == "ITALIC",
-                )
-            )
+            out.append((text, portion.getPropertyValue("CharFontName"), portion.getPropertyValue("CharHeight"), portion.getPropertyValue("CharPosture").value == "ITALIC"))
     return out
 
 
@@ -629,16 +548,8 @@ def test_footnote_edit_keeps_word_note_formatting_uno(ctx):
     """footnote_edit preserves Word direct fonts, sizes, and italics across untracked and recorded modes."""
     original = " See Smith v. Jones, 123 F.3d 456 (1999)."
     edited = " See Smith v. Jones, 123 F.3d 456 (2001)."
-    before_runs = [
-        (" See ", "Times New Roman", 9.0, False),
-        ("Smith v. Jones", "Times New Roman", 9.0, True),
-        (", 123 F.3d 456 (1999).", "Times New Roman", 9.0, False),
-    ]
-    after_runs = [
-        (" See ", "Times New Roman", 9.0, False),
-        ("Smith v. Jones", "Times New Roman", 9.0, True),
-        (", 123 F.3d 456 (2001).", "Times New Roman", 9.0, False),
-    ]
+    before_runs = [(" See ", "Times New Roman", 9.0, False), ("Smith v. Jones", "Times New Roman", 9.0, True), (", 123 F.3d 456 (1999).", "Times New Roman", 9.0, False)]
+    after_runs = [(" See ", "Times New Roman", 9.0, False), ("Smith v. Jones", "Times New Roman", 9.0, True), (", 123 F.3d 456 (2001).", "Times New Roman", 9.0, False)]
 
     # A skipped close_doc on Windows leaves the last copy locked.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -652,9 +563,7 @@ def test_footnote_edit_keeps_word_note_formatting_uno(ctx):
                 doc.setPropertyValue("RecordChanges", False)
                 note = doc.getFootnotes().getByIndex(0)
                 assert _runs(note) == before_runs
-                res = FootnotesEdit().execute(
-                    native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited
-                )
+                res = FootnotesEdit().execute(native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited)
                 assert res["status"] == "ok", res
                 assert "tracked" not in res, res
                 assert _runs(note) == after_runs
@@ -669,9 +578,7 @@ def test_footnote_edit_keeps_word_note_formatting_uno(ctx):
                 note = doc.getFootnotes().getByIndex(0)
                 doc.setPropertyValue("RecordChanges", True)
                 try:
-                    res = FootnotesEdit().execute(
-                        native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited
-                    )
+                    res = FootnotesEdit().execute(native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited)
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 assert res["status"] == "ok", res
@@ -686,9 +593,7 @@ def test_footnote_edit_keeps_word_note_formatting_uno(ctx):
         with review_mode("record"):
             with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path_review)), reuse=False) as doc:
                 note = doc.getFootnotes().getByIndex(0)
-                res = FootnotesEdit().execute(
-                    native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited
-                )
+                res = FootnotesEdit().execute(native_writer_tool_context(doc, ctx), note="footnote", index=0, text=edited)
                 assert res["status"] == "ok", res
                 assert res.get("tracked") is True, res
                 accept_all_changes(doc, ctx)
@@ -721,9 +626,7 @@ def test_footnote_edit_refuses_word_note_with_field_link_or_two_paragraphs_uno(c
                 before_text0 = note0.getString()
                 before_runs0 = _runs(note0)
                 undo_before = doc.getUndoManager().getAllUndoActionTitles()
-                refused = FootnotesEdit().execute(
-                    tctx, note="footnote", index=0, text="Completely different note."
-                )
+                refused = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Completely different note.")
                 assert refused["status"] == "error", refused
                 assert refused["code"] == "RICH_CONTENT_NOT_SUPPORTED", refused
                 assert note0.getString() == before_text0
@@ -732,9 +635,7 @@ def test_footnote_edit_refuses_word_note_with_field_link_or_two_paragraphs_uno(c
 
                 doc.setPropertyValue("RecordChanges", True)
                 try:
-                    recorded = FootnotesEdit().execute(
-                        tctx, note="footnote", index=0, text="Completely different note."
-                    )
+                    recorded = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Completely different note.")
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 assert recorded["status"] == "ok", recorded
@@ -763,9 +664,7 @@ def test_footnote_edit_refuses_other_authors_format_change_uno(ctx, doc):
 
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("record"):
-        res = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling", label="*"
-        )
+        res = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling", label="*")
         assert res["status"] == "error", res
         assert res["code"] == "MATCH_CROSSES_FORMAT_CHANGE", res
         assert note.getString() == "Smith v Jones 1999 ruling"
@@ -774,9 +673,7 @@ def test_footnote_edit_refuses_other_authors_format_change_uno(ctx, doc):
 
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        res_off = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling"
-        )
+        res_off = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling")
         assert res_off["status"] == "error", res_off
         assert res_off["code"] == "MATCH_CROSSES_FORMAT_CHANGE", res_off
         assert note.getString() == "Smith v Jones 1999 ruling"
@@ -784,9 +681,7 @@ def test_footnote_edit_refuses_other_authors_format_change_uno(ctx, doc):
 
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res_user = FootnotesEdit().execute(
-                tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling"
-            )
+            res_user = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling")
         finally:
             doc.setPropertyValue("RecordChanges", False)
         assert res_user["status"] == "error", res_user
@@ -818,9 +713,7 @@ def test_footnote_edit_over_own_format_change_flags_style_unreviewed_uno(ctx, do
 
     tctx = native_writer_tool_context(doc, ctx)
     with review_mode("record"):
-        res = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling"
-        )
+        res = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Smith v Jones 2001 ruling")
     assert res.get("status") == "ok", res
     assert res.get("style_unreviewed") is True, res
     assert OWN_FORMAT_CHANGE_WARNING in res.get("warnings", []), res
@@ -837,10 +730,7 @@ _NOTE_NUMBER_STYLES = (
 def _write_note_number_space_notes(path: Path) -> None:
     """Notes whose space or tab after the note number carries Word's "footnote reference" style."""
     body = para(run("Notes") + "".join(f'<w:r><w:footnoteReference w:id="{nid}"/></w:r>' for nid in (2, 3, 4)) + run("."))
-    separators = (
-        '<w:footnote w:type="separator" w:id="0"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>'
-        '<w:footnote w:type="continuationSeparator" w:id="1"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
-    )
+    separators = '<w:footnote w:type="separator" w:id="0"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="1"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
     styled = '<w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>'
     ref = f"<w:r>{styled}<w:footnoteRef/></w:r>"
     footnotes = (
@@ -909,9 +799,7 @@ def test_footnote_edit_word_note_number_space_uno(ctx):
                 note = doc.getFootnotes().getByIndex(0)
                 doc.setPropertyValue("RecordChanges", True)
                 try:
-                    res = FootnotesEdit().execute(
-                        native_writer_tool_context(doc, ctx), note="footnote", index=0, text=" Cf. Smith v Jones 2001."
-                    )
+                    res = FootnotesEdit().execute(native_writer_tool_context(doc, ctx), note="footnote", index=0, text=" Cf. Smith v Jones 2001.")
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 assert res["status"] == "ok", res
@@ -974,9 +862,7 @@ def test_search_insert_after_word_note_number_space_uno(ctx):
                 tctx = native_writer_tool_context(doc, ctx)
                 note = doc.getFootnotes().getByIndex(0)
 
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="Smith", content="See Smith"
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content="Smith", content="See Smith")
                 assert res["status"] == "ok", res
                 portions = _note_portions(note)
                 assert portions[0][:2] == (" ", "Footnote Symbol"), portions
@@ -984,9 +870,7 @@ def test_search_insert_after_word_note_number_space_uno(ctx):
 
                 doc.setPropertyValue("RecordChanges", True)
                 try:
-                    res_rec = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="See", content="Cf. See"
-                    )
+                    res_rec = ApplyDocumentContent().execute(tctx, target="search", old_content="See", content="Cf. See")
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 assert res_rec["status"] == "ok", res_rec
@@ -998,17 +882,11 @@ def test_search_insert_after_word_note_number_space_uno(ctx):
 
                 # Note 2 has a pre-styled word ("See" in Footnote Symbol); editing elsewhere must keep it.
                 note_pre = doc.getFootnotes().getByIndex(2)
-                assert any(
-                    p[0].lstrip().startswith("See") and p[1] == "Footnote Symbol" for p in _note_portions(note_pre)
-                ), _note_portions(note_pre)
-                res_pre = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="Smith.", content="Jones."
-                )
+                assert any(p[0].lstrip().startswith("See") and p[1] == "Footnote Symbol" for p in _note_portions(note_pre)), _note_portions(note_pre)
+                res_pre = ApplyDocumentContent().execute(tctx, target="search", old_content="Smith.", content="Jones.")
                 assert res_pre["status"] == "ok", res_pre
                 assert note_pre.getString() == " See Jones."
-                assert any(
-                    p[0].lstrip().startswith("See") and p[1] == "Footnote Symbol" for p in _note_portions(note_pre)
-                ), _note_portions(note_pre)
+                assert any(p[0].lstrip().startswith("See") and p[1] == "Footnote Symbol" for p in _note_portions(note_pre)), _note_portions(note_pre)
 
 
 @native_test
@@ -1036,26 +914,18 @@ def test_footnote_edit_beside_pending_changes_untracked_uno(ctx, doc):
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
 
-        ok_del = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Cf. Smith Jones ruling"
-        )
+        ok_del = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Cf. Smith Jones ruling")
         assert ok_del["status"] == "ok", ok_del
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
 
-        ref_del = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Entirely new note"
-        )
+        ref_del = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Entirely new note")
         assert ref_del["status"] == "error" and ref_del["code"] == "MATCH_CROSSES_DELETION", ref_del
 
-        ok_ins = FootnotesEdit().execute(
-            tctx, note="footnote", index=1, text="Cf. Smith Jones ruling today"
-        )
+        ok_ins = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Cf. Smith Jones ruling today")
         assert ok_ins["status"] == "ok", ok_ins
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
 
-        ref_ins = FootnotesEdit().execute(
-            tctx, note="footnote", index=1, text="Cf. Smith Jones ruling tomorrow"
-        )
+        ref_ins = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Cf. Smith Jones ruling tomorrow")
         assert ref_ins["status"] == "error" and ref_ins["code"] == "MATCH_IN_PENDING_INSERTION", ref_ins
 
     reject_all_changes(doc, ctx)
@@ -1098,28 +968,18 @@ def test_footnote_edit_untracked_rewrite_over_marks_uno(ctx, doc):
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
 
-        res_own = FootnotesEdit().execute(
-            tctx, note="footnote", index=0, text="Completely different note."
-        )
+        res_own = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Completely different note.")
         assert res_own["status"] == "ok", res_own
         assert note_own.getString() == "Completely different note."
         own_after = next(iter_elements(note_own.createEnumeration()))
-        assert all(
-            p.getPropertyValue("CharWeight") == 100.0
-            for p in iter_elements(own_after.createEnumeration())
-            if p.getPropertyValue("TextPortionType") == "Text"
-        )
+        assert all(p.getPropertyValue("CharWeight") == 100.0 for p in iter_elements(own_after.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text")
 
-        res_bm = FootnotesEdit().execute(
-            tctx, note="footnote", index=1, text="Completely different note."
-        )
+        res_bm = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Completely different note.")
         assert res_bm["status"] == "ok", res_bm
         assert note_bm.getString() == "Completely different note."
         assert "_GoBack" in doc.getBookmarks().getElementNames()
 
-        res_bold = FootnotesEdit().execute(
-            tctx, note="footnote", index=2, text="Completely different note."
-        )
+        res_bold = FootnotesEdit().execute(tctx, note="footnote", index=2, text="Completely different note.")
         assert res_bold["status"] == "error", res_bold
         assert res_bold["code"] == "RICH_CONTENT_NOT_SUPPORTED", res_bold
         assert note_bold.getString() == "Smith v Jones ruling 1999"
@@ -1156,36 +1016,20 @@ def test_footnote_edit_keeps_echoed_checkbox_and_dropdown_uno(ctx, doc):
         res_noop = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Agree \u2610 terms")
         assert res_noop["status"] == "ok", res_noop
         assert tuple(um.getAllUndoActionTitles() or ()) == titles_before_noop
-        assert _first_note_portions(note_cb) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " terms"),
-        ]
+        assert _first_note_portions(note_cb) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " terms")]
 
         res_cb = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Agree \u2610 to all terms")
         assert res_cb["status"] == "ok", res_cb
-        assert _first_note_portions(note_cb) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " to all terms"),
-        ]
+        assert _first_note_portions(note_cb) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " to all terms")]
 
         res_dd = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Pick Yes right now")
         assert res_dd["status"] == "ok", res_dd
-        assert _first_note_portions(note_dd) == [
-            ("Text", "Pick "),
-            ("TextFieldStartEnd", "Yes"),
-            ("Text", " right now"),
-        ]
+        assert _first_note_portions(note_dd) == [("Text", "Pick "), ("TextFieldStartEnd", "Yes"), ("Text", " right now")]
 
         res_ballot = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Agree \u2612 to all terms")
         assert res_ballot["status"] == "error", res_ballot
         assert res_ballot.get("code") == "OBJECT_IN_REPLACE_RANGE", res_ballot
-        assert _first_note_portions(note_cb) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " to all terms"),
-        ]
+        assert _first_note_portions(note_cb) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " to all terms")]
         assert cb_mark.getPropertyValue("Checked") is False
 
         res_ft = FootnotesEdit().execute(tctx, note="footnote", index=2, text="Enter Goods today")
@@ -1198,19 +1042,11 @@ def test_footnote_edit_keeps_echoed_checkbox_and_dropdown_uno(ctx, doc):
         res_at_field = FootnotesEdit().execute(tctx, note="footnote", index=3, text="Agree X terms")
         assert res_at_field["status"] == "error", res_at_field
         assert res_at_field.get("code") == "OBJECT_IN_REPLACE_RANGE", res_at_field
-        assert _first_note_portions(note_omit) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " terms"),
-        ]
+        assert _first_note_portions(note_omit) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " terms")]
 
         res_omit = FootnotesEdit().execute(tctx, note="footnote", index=3, text="Agree  to all terms")
         assert res_omit["status"] == "ok", res_omit
-        assert _first_note_portions(note_omit) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " to all terms"),
-        ]
+        assert _first_note_portions(note_omit) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " to all terms")]
 
 
 @native_test
@@ -1225,37 +1061,25 @@ def test_footnote_edit_records_around_echoed_checkbox_uno(ctx, doc):
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res_rej = FootnotesEdit().execute(
-                tctx, note="footnote", index=0, text="Agree \u2610 to all terms"
-            )
+            res_rej = FootnotesEdit().execute(tctx, note="footnote", index=0, text="Agree \u2610 to all terms")
             assert res_rej["status"] == "ok", res_rej
             assert res_rej.get("tracked") is True, res_rej
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
         reject_all_changes(doc, ctx)
-        assert _first_note_portions(note_reject) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " terms"),
-        ]
+        assert _first_note_portions(note_reject) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " terms")]
 
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res_acc = FootnotesEdit().execute(
-                tctx, note="footnote", index=1, text="Agree \u2610 to all terms"
-            )
+            res_acc = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Agree \u2610 to all terms")
             assert res_acc["status"] == "ok", res_acc
             assert res_acc.get("tracked") is True, res_acc
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
         accept_all_changes(doc, ctx)
-        assert _first_note_portions(note_accept) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " to all terms"),
-        ]
+        assert _first_note_portions(note_accept) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " to all terms")]
 
 
 @native_test
@@ -1270,32 +1094,20 @@ def test_footnote_edit_recorded_refuses_broad_rewrite_over_checkbox_uno(ctx, doc
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res_broad = FootnotesEdit().execute(
-                tctx, note="footnote", index=0, text="The Buyer accepts all conditions"
-            )
+            res_broad = FootnotesEdit().execute(tctx, note="footnote", index=0, text="The Buyer accepts all conditions")
             assert res_broad["status"] == "error", res_broad
             assert res_broad.get("code") == "OBJECT_IN_REPLACE_RANGE", res_broad
             assert list_redlines(doc) == []
-            assert _first_note_portions(note_broad) == [
-                ("Text", "Agree "),
-                ("TextFieldStartEnd", "\u2610"),
-                ("Text", " terms"),
-            ]
+            assert _first_note_portions(note_broad) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " terms")]
 
-            res_omit = FootnotesEdit().execute(
-                tctx, note="footnote", index=1, text="Agree  to all terms"
-            )
+            res_omit = FootnotesEdit().execute(tctx, note="footnote", index=1, text="Agree  to all terms")
             assert res_omit["status"] == "ok", res_omit
             assert res_omit.get("tracked") is True, res_omit
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
         accept_all_changes(doc, ctx)
-        assert _first_note_portions(note_omit) == [
-            ("Text", "Agree "),
-            ("TextFieldStartEnd", "\u2610"),
-            ("Text", " to all terms"),
-        ]
+        assert _first_note_portions(note_omit) == [("Text", "Agree "), ("TextFieldStartEnd", "\u2610"), ("Text", " to all terms")]
 
 
 @native_test
@@ -1323,12 +1135,7 @@ def test_footnote_list_shows_checkboxes_and_dropdown_uno(ctx, doc):
 
     res = FootnotesList().execute(native_writer_tool_context(doc, ctx), note="footnote")
     assert res["status"] == "ok", res
-    assert [n["text"] for n in res["notes"]] == [
-        "Agree \u2610 terms",
-        "Agree \u2612 terms",
-        "Pick Yes now",
-        "Keep \u2610 new",
-    ]
+    assert [n["text"] for n in res["notes"]] == ["Agree \u2610 terms", "Agree \u2612 terms", "Pick Yes now", "Keep \u2610 new"]
 
 
 @native_test
@@ -1367,11 +1174,7 @@ def test_footnote_update_settings_rejects_unknown_style_names_uno(ctx, doc):
     before = FootnotesSettingsGet().execute(tctx, note="footnote")["settings"]
 
     for prop in ("CharStyleName", "AnchorCharStyleName", "ParaStyleName", "PageStyleName"):
-        res = FootnotesSettingsUpdate().execute(
-            tctx,
-            note="footnote",
-            properties={"Prefix": "[", prop: "No such"},
-        )
+        res = FootnotesSettingsUpdate().execute(tctx, note="footnote", properties={"Prefix": "[", prop: "No such"})
         assert res["status"] == "error", (prop, res)
         assert res.get("code") == "STYLE_NOT_FOUND", (prop, res)
         assert res.get("updated_properties") == [], (prop, res)
@@ -1385,44 +1188,28 @@ def test_footnote_update_settings_rejects_unknown_style_names_uno(ctx, doc):
     # styles) with a Prefix change succeeds for both footnote and endnote.
     for note_kind in ("footnote", "endnote"):
         got = FootnotesSettingsGet().execute(tctx, note=note_kind)["settings"]
-        roundtrip = FootnotesSettingsUpdate().execute(
-            tctx,
-            note=note_kind,
-            properties={**got, "Prefix": "["},
-        )
+        roundtrip = FootnotesSettingsUpdate().execute(tctx, note=note_kind, properties={**got, "Prefix": "["})
         assert roundtrip["status"] == "ok", (note_kind, roundtrip)
         assert FootnotesSettingsGet().execute(tctx, note=note_kind)["settings"]["Prefix"] == "["
         # Reset Prefix so the checks below compare against "".
         assert FootnotesSettingsUpdate().execute(tctx, note=note_kind, properties={"Prefix": ""})["status"] == "ok"
 
     # A real style name still updates cleanly and reads back.
-    ok_fn = FootnotesSettingsUpdate().execute(
-        tctx,
-        note="footnote",
-        properties={"CharStyleName": "Emphasis", "ParaStyleName": "Standard"},
-    )
+    ok_fn = FootnotesSettingsUpdate().execute(tctx, note="footnote", properties={"CharStyleName": "Emphasis", "ParaStyleName": "Standard"})
     assert ok_fn["status"] == "ok", ok_fn
     after_fn = FootnotesSettingsGet().execute(tctx, note="footnote")["settings"]
     assert after_fn["CharStyleName"] == "Emphasis", after_fn
     assert after_fn["ParaStyleName"] == "Standard", after_fn
 
     # Passing "" for a style that is already set is still refused because LibreOffice cannot clear it.
-    bad_clear = FootnotesSettingsUpdate().execute(
-        tctx,
-        note="footnote",
-        properties={"Prefix": "[", "CharStyleName": ""},
-    )
+    bad_clear = FootnotesSettingsUpdate().execute(tctx, note="footnote", properties={"Prefix": "[", "CharStyleName": ""})
     assert bad_clear["status"] == "error" and bad_clear.get("code") == "STYLE_NOT_FOUND", bad_clear
     assert bad_clear.get("updated_properties") == [], bad_clear
     assert FootnotesSettingsGet().execute(tctx, note="footnote")["settings"]["Prefix"] == ""
 
     # CharacterStyles "Standard" and "No Character Style" are rejected upfront with a clear message.
     for root_name in ("Standard", "No Character Style"):
-        bad_std = FootnotesSettingsUpdate().execute(
-            tctx,
-            note="footnote",
-            properties={"Prefix": "[", "CharStyleName": root_name},
-        )
+        bad_std = FootnotesSettingsUpdate().execute(tctx, note="footnote", properties={"Prefix": "[", "CharStyleName": root_name})
         assert bad_std["status"] == "error" and bad_std.get("code") == "STYLE_NOT_FOUND", bad_std
         assert bad_std.get("updated_properties") == [], bad_std
         assert "root character style" in bad_std["message"] and "style_list" in bad_std["message"], bad_std
@@ -1434,11 +1221,7 @@ def test_footnote_update_settings_rejects_unknown_style_names_uno(ctx, doc):
     # updated_properties, whether both are changed together, the reset slot was sent unchanged,
     # or the reset slot was omitted (in either direction).
     for note_kind in ("footnote", "endnote"):
-        same_style = FootnotesSettingsUpdate().execute(
-            tctx,
-            note=note_kind,
-            properties={"CharStyleName": "Strong Emphasis", "AnchorCharStyleName": "Strong Emphasis"},
-        )
+        same_style = FootnotesSettingsUpdate().execute(tctx, note=note_kind, properties={"CharStyleName": "Strong Emphasis", "AnchorCharStyleName": "Strong Emphasis"})
         assert same_style["status"] == "error" and same_style.get("code") == "STYLE_NOT_FOUND", (note_kind, same_style)
         assert same_style.get("updated_properties") == ["AnchorCharStyleName"], (note_kind, same_style)
         assert "CharStyleName" in same_style["message"] and "did not keep" in same_style["message"], same_style
@@ -1450,11 +1233,7 @@ def test_footnote_update_settings_rejects_unknown_style_names_uno(ctx, doc):
     with TestingFactory.native_doc(ctx, doc_type="writer", reuse=False) as fresh:
         ftctx = native_writer_tool_context(fresh, ctx)
         assert FootnotesSettingsUpdate().execute(ftctx, note="footnote", properties={"CharStyleName": "Emphasis"})["status"] == "ok"
-        sent_unchanged = FootnotesSettingsUpdate().execute(
-            ftctx,
-            note="footnote",
-            properties={"CharStyleName": "Emphasis", "AnchorCharStyleName": "Emphasis"},
-        )
+        sent_unchanged = FootnotesSettingsUpdate().execute(ftctx, note="footnote", properties={"CharStyleName": "Emphasis", "AnchorCharStyleName": "Emphasis"})
         assert sent_unchanged["status"] == "error" and sent_unchanged.get("code") == "STYLE_NOT_FOUND", sent_unchanged
         assert sent_unchanged.get("updated_properties") == ["AnchorCharStyleName"], sent_unchanged
         assert "CharStyleName" in sent_unchanged["message"] and "did not keep" in sent_unchanged["message"], sent_unchanged
@@ -1471,11 +1250,7 @@ def test_footnote_update_settings_rejects_unknown_style_names_uno(ctx, doc):
             assert first_prop in omitted["message"] and "did not keep" in omitted["message"], (first_prop, omitted)
 
     # Endnote settings enforce the same upfront check.
-    bad_end = FootnotesSettingsUpdate().execute(
-        tctx,
-        note="endnote",
-        properties={"Suffix": "]", "PageStyleName": "No such"},
-    )
+    bad_end = FootnotesSettingsUpdate().execute(tctx, note="endnote", properties={"Suffix": "]", "PageStyleName": "No such"})
     assert bad_end["status"] == "error" and bad_end.get("code") == "STYLE_NOT_FOUND", bad_end
     assert bad_end.get("updated_properties") == [], bad_end
     assert "No such" in bad_end["message"] and "style_list" in bad_end["message"], bad_end

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pass criteria for the N=2 flag pin sketch. No soffice, no API."""
+
 from __future__ import annotations
 
 import sys
@@ -37,40 +38,17 @@ def test_b_write_must_start_during_a_sleep() -> None:
 
 
 def test_flag_documents_reject_cross_writes() -> None:
-    assert (
-        flag_document_failures(
-            a_text=TOKEN_A,
-            b_text=TOKEN_B + "\n",
-            a_has_shape=True,
-            b_has_shape=False,
-        )
-        == []
-    )
-    crossed = flag_document_failures(
-        a_text=TOKEN_A,
-        b_text=TOKEN_B,
-        a_has_shape=False,
-        b_has_shape=True,
-    )
+    assert flag_document_failures(a_text=TOKEN_A, b_text=TOKEN_B + "\n", a_has_shape=True, b_has_shape=False) == []
+    crossed = flag_document_failures(a_text=TOKEN_A, b_text=TOKEN_B, a_has_shape=False, b_has_shape=True)
     assert any("A .odt" in msg for msg in crossed)
     assert any("B .odt" in msg for msg in crossed)
-    text_cross = flag_document_failures(
-        a_text=TOKEN_A + "\n" + TOKEN_B,
-        b_text=TOKEN_A,
-        a_has_shape=True,
-        b_has_shape=False,
-    )
+    text_cross = flag_document_failures(a_text=TOKEN_A + "\n" + TOKEN_B, b_text=TOKEN_A, a_has_shape=True, b_has_shape=False)
     assert any("cross-write" in msg for msg in text_cross)
 
 
 def test_odt_shape_name_reads_content_xml(tmp_path: Path) -> None:
     path = tmp_path / "sample.odt"
-    xml = (
-        '<?xml version="1.0"?>'
-        '<office:document-content>'
-        f'<draw:rect draw:name="{SHAPE_NAME}"/>'
-        "</office:document-content>"
-    )
+    xml = f'<?xml version="1.0"?><office:document-content><draw:rect draw:name="{SHAPE_NAME}"/></office:document-content>'
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("content.xml", xml)
     assert odt_contains_shape_name(str(path), SHAPE_NAME)

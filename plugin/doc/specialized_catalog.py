@@ -1,5 +1,6 @@
 # WriterAgent - AI Writing Assistant for LibreOffice
 """Specialized domain catalog for delegate tools and MCP discovery."""
+
 from __future__ import annotations
 
 from collections import Counter
@@ -7,56 +8,22 @@ from typing import Any, NamedTuple, Sequence
 
 from plugin.doc.peer_message import PEER_WORK_TOOL_NAME
 from plugin.framework.constants import READ_DELEGATE_TOOL_NAME
-from plugin.framework.prompts import (
-    CALC_HIDDEN_SPECIALIZED_DOMAINS,
-    IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS,
-    SHAPE_UNITS_RULE,
-    WRITER_SIDEBAR_ONLY_DOMAINS,
-)
+from plugin.framework.prompts import CALC_HIDDEN_SPECIALIZED_DOMAINS, IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS, SHAPE_UNITS_RULE, WRITER_SIDEBAR_ONLY_DOMAINS
 from plugin.framework.tool import ToolSpecialBase, tool_supports_document
 
-_FOOTNOTES_DIRECT_HINT = (
-    "For footnote_insert: if the task quotes or names the document anchor "
-    "(e.g. a sentence), pass that exact string as insert_after so the "
-    "note is placed after that text."
-)
-_FOOTNOTES_LOOP_HINT = (
-    "For footnote_insert: if the task quotes or names the document anchor (e.g. a sentence), "
-    "pass that exact string as insert_after so the note is placed after that text; "
-    "the task executor cannot move the view cursor."
-)
-_CHARTS_CALC_HINT = (
-    "When creating a chart in Calc, you MUST specify the data range explicitly (e.g. data_range='A1:B10')."
-)
-_CHARTS_HEADERS_ROWS_HINT = (
-    "When creating or editing a chart in Writer or Draw/Impress, you MUST specify both the `headers` and `rows` parameters."
-)
-_CHARTS_NEUTRAL_HINT = (
-    "For charts: in Calc you MUST pass an explicit data range (e.g. "
-    "data_range='A1:B10'); in Writer or Draw/Impress you MUST pass both the "
-    "`headers` and `rows` parameters."
-)
+_FOOTNOTES_DIRECT_HINT = "For footnote_insert: if the task quotes or names the document anchor (e.g. a sentence), pass that exact string as insert_after so the note is placed after that text."
+_FOOTNOTES_LOOP_HINT = "For footnote_insert: if the task quotes or names the document anchor (e.g. a sentence), pass that exact string as insert_after so the note is placed after that text; the task executor cannot move the view cursor."
+_CHARTS_CALC_HINT = "When creating a chart in Calc, you MUST specify the data range explicitly (e.g. data_range='A1:B10')."
+_CHARTS_HEADERS_ROWS_HINT = "When creating or editing a chart in Writer or Draw/Impress, you MUST specify both the `headers` and `rows` parameters."
+_CHARTS_NEUTRAL_HINT = "For charts: in Calc you MUST pass an explicit data range (e.g. data_range='A1:B10'); in Writer or Draw/Impress you MUST pass both the `headers` and `rows` parameters."
 
-_SHAPES_HINT = (
-    f"{SHAPE_UNITS_RULE} "
-    'For arrowheads on lines or connectors, pass line_start="arrow" or line_end="arrow" ("none" clears) to shape_upsert, shape_connect, or each shape_create_diagram connection.'
-)
+_SHAPES_HINT = f'{SHAPE_UNITS_RULE} For arrowheads on lines or connectors, pass line_start="arrow" or line_end="arrow" ("none" clears) to shape_upsert, shape_connect, or each shape_create_diagram connection.'
 
 _INDEXES_HINT = "For a read-only table-of-contents request, report each entry's text and level (links only when asked)."
 
 _LOOP_HINTS: dict[str, dict[str | None, str]] = {
-    "footnotes": {
-        None: _FOOTNOTES_DIRECT_HINT,
-        "Writer": _FOOTNOTES_LOOP_HINT,
-        "Calc": _FOOTNOTES_LOOP_HINT,
-        "Draw": _FOOTNOTES_LOOP_HINT,
-    },
-    "charts": {
-        "Calc": _CHARTS_CALC_HINT,
-        "Writer": _CHARTS_HEADERS_ROWS_HINT,
-        "Draw": _CHARTS_HEADERS_ROWS_HINT,
-        None: _CHARTS_NEUTRAL_HINT,
-    },
+    "footnotes": {None: _FOOTNOTES_DIRECT_HINT, "Writer": _FOOTNOTES_LOOP_HINT, "Calc": _FOOTNOTES_LOOP_HINT, "Draw": _FOOTNOTES_LOOP_HINT},
+    "charts": {"Calc": _CHARTS_CALC_HINT, "Writer": _CHARTS_HEADERS_ROWS_HINT, "Draw": _CHARTS_HEADERS_ROWS_HINT, None: _CHARTS_NEUTRAL_HINT},
     "shapes": dict.fromkeys((None, "Writer", "Calc", "Draw"), _SHAPES_HINT),
     "indexes": dict.fromkeys((None, "Writer"), _INDEXES_HINT),
 }
@@ -77,14 +44,7 @@ def loop_hint(domain: str, agent_label: str | None) -> str:
     return _LOOP_HINTS.get(domain, {}).get(agent_label, "")
 
 
-def catalog_entries_from_base(
-    *,
-    agent_label: str | None = None,
-    ctx: Any = None,
-    for_discovery: bool = False,
-    for_mcp: bool = False,
-    uno_services: frozenset[str] = frozenset(),
-) -> list[dict[str, str]]:
+def catalog_entries_from_base(*, agent_label: str | None = None, ctx: Any = None, for_discovery: bool = False, for_mcp: bool = False, uno_services: frozenset[str] = frozenset()) -> list[dict[str, str]]:
     """Build ``[{domain, description}, …]`` for one specialized base class (delegate/MCP catalog).
 
     This is the single "bound for this document" filter, used by both the delegate description
@@ -135,21 +95,18 @@ def _special_base(agent_label: str | None) -> type[ToolSpecialBase]:
     # imports this module (import cycle); the Calc and Draw bases are cross-app.
     if agent_label == "Calc":
         from plugin.calc.base import ToolCalcSpecialBase
+
         return ToolCalcSpecialBase
     if agent_label == "Draw":
         from plugin.draw.base import ToolDrawSpecialBase
+
         return ToolDrawSpecialBase
     from plugin.writer.specialized_base import ToolWriterSpecialBase
+
     return ToolWriterSpecialBase
 
 
-def get_specialized_domain_catalog(
-    *,
-    agent_label: str | None,
-    ctx: Any = None,
-    for_discovery: bool = False,
-    for_mcp: bool = False,
-) -> list[dict[str, str]]:
+def get_specialized_domain_catalog(*, agent_label: str | None, ctx: Any = None, for_discovery: bool = False, for_mcp: bool = False) -> list[dict[str, str]]:
     """Full specialized domain catalog — same entries as sidebar/delegate domain hints.
 
     ``agent_label`` is ``Writer`` / ``Calc`` / ``Draw`` for one app, or ``None`` to merge
@@ -164,9 +121,7 @@ def get_specialized_domain_catalog(
     seen: dict[str, str] = {}
     # for_discovery must be forwarded. python is hidden on Calc chat only.
     for label in labels:
-        for entry in catalog_entries_from_base(
-            agent_label=label, ctx=ctx, for_discovery=for_discovery, for_mcp=for_mcp,
-        ):
+        for entry in catalog_entries_from_base(agent_label=label, ctx=ctx, for_discovery=for_discovery, for_mcp=for_mcp):
             dom = entry["domain"]
             desc = entry["description"]
             # labels iterates Writer, Calc, Draw; keep the first non-empty description so Writer wins cross-app merges regardless of length.
@@ -201,12 +156,7 @@ def format_domain_catalog(entries: Sequence[dict[str, str]]) -> str:
     return "; ".join(parts)
 
 
-def format_specialized_domains_description(
-    *,
-    agent_label: str | None = None,
-    ctx: Any = None,
-    uno_services: frozenset[str] = frozenset(),
-) -> str:
+def format_specialized_domains_description(*, agent_label: str | None = None, ctx: Any = None, uno_services: frozenset[str] = frozenset()) -> str:
     """Domain enum help for MCP/OpenAPI (more compact than the sidebar delegate description's catalog)."""
     entries = catalog_entries_from_base(agent_label=agent_label, ctx=ctx, for_mcp=True, uno_services=uno_services)
     domains = format_domain_catalog(entries)
@@ -270,11 +220,7 @@ def _is_error_result(result: Any) -> bool:
     return isinstance(result, dict) and result.get("status") == "error"
 
 
-def partition_tool_errors(
-    calls: Sequence[InnerToolCall],
-    *,
-    finished: bool,
-) -> tuple[list[InnerToolCall], list[InnerToolCall]]:
+def partition_tool_errors(calls: Sequence[InnerToolCall], *, finished: bool) -> tuple[list[InnerToolCall], list[InnerToolCall]]:
     """Partition tool error calls into unrecovered and recovered groups.
 
     An error call is considered recovered when a later call to the same tool name returned a
@@ -288,20 +234,8 @@ def partition_tool_errors(
     for idx, call in enumerate(calls):
         if not _is_error_result(call.result):
             continue
-        is_recovered = any(
-            later.name == call.name
-            and isinstance(later.result, dict)
-            and later.result.get("status") != "error"
-            for later in calls[idx + 1 :]
-        ) or (
-            finished
-            and call.name == PEER_WORK_TOOL_NAME
-            and any(
-                later.name == READ_DELEGATE_TOOL_NAME
-                and isinstance(later.result, dict)
-                and later.result.get("status") == "ok"
-                for later in calls[idx + 1 :]
-            )
+        is_recovered = any(later.name == call.name and isinstance(later.result, dict) and later.result.get("status") != "error" for later in calls[idx + 1 :]) or (
+            finished and call.name == PEER_WORK_TOOL_NAME and any(later.name == READ_DELEGATE_TOOL_NAME and isinstance(later.result, dict) and later.result.get("status") == "ok" for later in calls[idx + 1 :])
         )
         if is_recovered:
             recovered.append(call)
@@ -318,24 +252,12 @@ def record_edits(payload: dict[str, Any], calls: Sequence[InnerToolCall]) -> Non
     early, or failed. A nested delegation that failed after its own edits landed
     counts once, under the delegate tool's name; its inner tool names are not merged in.
     """
-    payload["edits"] = dict(
-        Counter(
-            c.name
-            for c in calls
-            if c.mutating and (not _is_error_result(c.result) or bool(c.result.get("edits")))
-        )
-    )
+    payload["edits"] = dict(Counter(c.name for c in calls if c.mutating and (not _is_error_result(c.result) or bool(c.result.get("edits")))))
     if not any(c.mutating for c in calls):
         payload["note"] = NO_EDIT_TOOL_NOTE
 
 
-def apply_inner_outcome(
-    payload: dict[str, Any],
-    final_ans: Any,
-    calls: Sequence[InnerToolCall],
-    *,
-    expect_edits: bool,
-) -> dict[str, Any]:
+def apply_inner_outcome(payload: dict[str, Any], final_ans: Any, calls: Sequence[InnerToolCall], *, expect_edits: bool) -> dict[str, Any]:
     """Set status, code, message, note, edits, and tool_errors on a sub-agent payload.
 
     Mutates and returns payload so the main agent sees an accurate report of what tools
@@ -380,10 +302,7 @@ def apply_inner_outcome(
     return payload
 
 
-def start_inner_payload(
-    final_ans: Any,
-    domains: Sequence[str],
-) -> dict[str, Any]:
+def start_inner_payload(final_ans: Any, domains: Sequence[str]) -> dict[str, Any]:
     """Shape the inner loop's final answer into the payload apply_inner_outcome then grades.
 
     An error dict (user stop, crash) is returned as the same object; apply_inner_outcome
@@ -402,16 +321,7 @@ def start_inner_payload(
     return payload
 
 
-def normalize_inner_result(
-    final_ans: Any,
-    domains: list[str],
-    calls: Sequence[InnerToolCall],
-) -> dict[str, Any]:
+def normalize_inner_result(final_ans: Any, domains: list[str], calls: Sequence[InnerToolCall]) -> dict[str, Any]:
     """Map inner domain agent results to the standard specialized tool response payload."""
     payload = start_inner_payload(final_ans, domains)
-    return apply_inner_outcome(
-        payload,
-        final_ans,
-        calls,
-        expect_edits=expects_edits(domains),
-    )
+    return apply_inner_outcome(payload, final_ans, calls, expect_edits=expects_edits(domains))

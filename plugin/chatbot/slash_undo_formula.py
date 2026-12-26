@@ -10,11 +10,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import plugin.framework.config as config
-from plugin.framework.errors import (
-    format_error_for_display,
-    format_error_message,
-    reraise_if_disposed,
-)
+from plugin.framework.errors import format_error_for_display, format_error_message, reraise_if_disposed
 from plugin.framework.i18n import N_, _
 from plugin.chatbot.send_state import spawn_scope
 from plugin.chatbot.tool_loop_actions import assign_send_outcome
@@ -91,39 +87,24 @@ def build_slash_formula_prompt(model: Any, description: str) -> tuple[str, str, 
     cursor.gotoEndOfUsedArea(True)
     used = cursor.getRangeAddress()
     used_label = format_range(used.StartColumn, used.StartRow, used.EndColumn, used.EndRow)
-    header_range = sheet.getCellRangeByPosition(
-        used.StartColumn,
-        used.StartRow,
-        used.EndColumn,
-        used.StartRow,
-    )
+    header_range = sheet.getCellRangeByPosition(used.StartColumn, used.StartRow, used.EndColumn, used.StartRow)
     header_row = _header_row_text(header_range)
 
     prompt = (
         _("Write exactly one LibreOffice Calc formula for this request: {0}").format(description.strip())
         + "\n\n"
-        + _("Target cell: {0} on sheet \"{1}\".").format(target, sheet_name)
+        + _('Target cell: {0} on sheet "{1}".').format(target, sheet_name)
         + "\n"
         + _("Used range: {0}.").format(used_label)
         + "\n"
         + _("Header row: {0}.").format(header_row or _("(empty)"))
         + "\n\n"
-        + _(
-            "Reply with the formula only. It must start with =. "
-            "Use English function names. No prose or markdown."
-        )
+        + _("Reply with the formula only. It must start with =. Use English function names. No prose or markdown.")
     )
     return prompt, target, cell
 
 
-def insert_slash_formula_on_main(
-    host: SlashHost,
-    *,
-    model: Any,
-    cell: Any,
-    target_addr: str,
-    chunks: list[str],
-) -> None:
+def insert_slash_formula_on_main(host: SlashHost, *, model: Any, cell: Any, target_addr: str, chunks: list[str]) -> None:
     # Lazy: UNO-free boundary (formula_dialect/doc undo import UNO helpers).
     from plugin.calc.formula_dialect import to_api
     from plugin.doc.agent_undo import record_agent_turn_after, record_agent_turn_before
@@ -191,9 +172,7 @@ def run_slash_formula_worker(host: SlashHost, *, ctx: Any, model: Any, descripti
         host.append_output("\n" + format_error_message(exc) + "\n")
         return
 
-    system_prompt = _(
-        "You write LibreOffice Calc formulas. Output a single formula starting with =, nothing else."
-    )
+    system_prompt = _("You write LibreOffice Calc formulas. Output a single formula starting with =, nothing else.")
     max_tokens = config.get_config("chatbot.extend_selection_max_tokens")
     chunks: list[str] = []
     cancel = spawn_scope(host)
@@ -203,13 +182,7 @@ def run_slash_formula_worker(host: SlashHost, *, ctx: Any, model: Any, descripti
             chunks.append(chunk_text)
 
     def on_done() -> None:
-        insert_slash_formula_on_main(
-            host,
-            model=model,
-            cell=cell,
-            target_addr=target_addr,
-            chunks=chunks,
-        )
+        insert_slash_formula_on_main(host, model=model, cell=cell, target_addr=target_addr, chunks=chunks)
 
     def on_error(exc: Any) -> None:
         assign_send_outcome(host, "error")
@@ -220,18 +193,7 @@ def run_slash_formula_worker(host: SlashHost, *, ctx: Any, model: Any, descripti
         host.append_output("\n" + _("Stopped.") + "\n")
 
     try:
-        stream_completion(
-            ctx,
-            client,
-            prompt,
-            system_prompt,
-            max_tokens,
-            apply_chunk,
-            on_done,
-            on_error,
-            cancel=cancel,
-            on_stopped_fn=on_stopped,
-        )
+        stream_completion(ctx, client, prompt, system_prompt, max_tokens, apply_chunk, on_done, on_error, cancel=cancel, on_stopped_fn=on_stopped)
     except Exception:
         assign_send_outcome(host, "error")
         log.exception("slash /formula failed")

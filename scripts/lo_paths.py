@@ -37,11 +37,7 @@ from plugin.framework.venv_env import VENV_ENV_KEYS  # noqa: E402
 # File names relative to the program dir (the one holding soffice).
 # Windows: unopkg.com is the console launcher; unopkg.exe is GUI-subsystem, so
 # its stdout and exit code cannot be captured.
-_NAMES = {
-    "win32": {"soffice": "soffice.exe", "unopkg": "unopkg.com", "python": "python.exe"},
-    "darwin": {"soffice": "soffice", "unopkg": "unopkg", "python": "../Resources/python"},
-    "linux": {"soffice": "soffice", "unopkg": "unopkg", "python": "python"},
-}
+_NAMES = {"win32": {"soffice": "soffice.exe", "unopkg": "unopkg.com", "python": "python.exe"}, "darwin": {"soffice": "soffice", "unopkg": "unopkg", "python": "../Resources/python"}, "linux": {"soffice": "soffice", "unopkg": "unopkg", "python": "python"}}
 
 # Linux distro and TDF tarball locations, tried after soffice on PATH.
 _LINUX_DIRS = ("/usr/lib/libreoffice/program", "/usr/lib64/libreoffice/program")
@@ -58,10 +54,7 @@ _LINUX_PYTHON_LIB_DIRS = ("/usr/lib", "/usr/lib64")
 
 # Standard macOS app locations.
 _DARWIN_APPLICATIONS_DIR = Path("/Applications")
-_DARWIN_CASKROOM_DIRS = (
-    Path("/opt/homebrew/Caskroom/libreoffice"),
-    Path("/usr/local/Caskroom/libreoffice"),
-)
+_DARWIN_CASKROOM_DIRS = (Path("/opt/homebrew/Caskroom/libreoffice"), Path("/usr/local/Caskroom/libreoffice"))
 
 _CHECK_EMPTY_MSG = """\
 error: LO_PYTHON is empty — no interpreter that can import uno was found.
@@ -142,10 +135,7 @@ def uno_link_dirs(venv_py: tuple[int, int] | None = None) -> tuple[Path | None, 
             resolved = Path(on_path).resolve()
             if resolved.name == "soffice" and resolved.parent.name == "MacOS" and resolved.parent.parent.name == "Contents":
                 darwin_apps.append(resolved.parent.parent.parent)
-        darwin_apps.extend([
-            Path("/Applications/LibreOffice.app"),
-            Path.home() / "Applications" / "LibreOffice.app",
-        ])
+        darwin_apps.extend([Path("/Applications/LibreOffice.app"), Path.home() / "Applications" / "LibreOffice.app"])
         for cask_root in _DARWIN_CASKROOM_DIRS:
             if cask_root.is_dir():
                 darwin_apps.extend(sorted(cask_root.glob("*/LibreOffice.app")))
@@ -204,13 +194,7 @@ def uno_link_dirs(venv_py: tuple[int, int] | None = None) -> tuple[Path | None, 
             probe_dir: Path | None = None
             if Path(_LINUX_SYSTEM_PYTHON).is_file():
                 try:
-                    probe = subprocess.run(
-                        [_LINUX_SYSTEM_PYTHON, "-c", "import uno; print(uno.__file__)"],
-                        capture_output=True,
-                        text=True,
-                        timeout=20,
-                        check=True,
-                    )
+                    probe = subprocess.run([_LINUX_SYSTEM_PYTHON, "-c", "import uno; print(uno.__file__)"], capture_output=True, text=True, timeout=20, check=True)
                     out_path = Path(probe.stdout.strip())
                     if out_path.is_file():
                         probe_dir = out_path.parent
@@ -279,12 +263,7 @@ def _probe_uno(interpreter: Path | str) -> bool:
     for key in VENV_ENV_KEYS:
         env.pop(key, None)
     try:
-        res = subprocess.run(
-            [str(interpreter), "-c", "import uno"],
-            env=env,
-            capture_output=True,
-            timeout=5,
-        )
+        res = subprocess.run([str(interpreter), "-c", "import uno"], env=env, capture_output=True, timeout=5)
         return res.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
@@ -295,20 +274,7 @@ def find_lo_python() -> Path | None:
     plat = _platform()
     if plat == "darwin":
         apps = _darwin_candidate_apps()
-        candidates = [
-            *(app / "Contents" / "Resources" / "python" for app in apps),
-            *(
-                app
-                / "Contents"
-                / "Frameworks"
-                / "LibreOfficePython.framework"
-                / "Versions"
-                / "Current"
-                / "bin"
-                / "python3"
-                for app in apps
-            ),
-        ]
+        candidates = [*(app / "Contents" / "Resources" / "python" for app in apps), *(app / "Contents" / "Frameworks" / "LibreOfficePython.framework" / "Versions" / "Current" / "bin" / "python3" for app in apps)]
         for cand in candidates:
             if cand.is_file():
                 return cand
@@ -339,29 +305,17 @@ def lo_python_env(interpreter: Path | str) -> dict[str, str]:
         paths_to_check.append(interp_path.resolve())
     except OSError:
         pass
-    app = next(
-        (p for candidate in paths_to_check for p in (candidate, *candidate.parents) if p.name.endswith(".app")),
-        None,
-    )
+    app = next((p for candidate in paths_to_check for p in (candidate, *candidate.parents) if p.name.endswith(".app")), None)
     if app is None:
         return {}
     contents = app / "Contents"
     rc = contents / "Resources" / "fundamentalrc"
     ini = contents / "Resources" / "fundamental.ini"
     fundamental = rc if rc.is_file() else (ini if ini.is_file() else rc)
-    return {
-        "UNO_PATH": str(contents / "MacOS"),
-        "URE_BOOTSTRAP": f"vnd.sun.star.pathname:{fundamental}",
-        "PYTHONPATH": f"{contents / 'Resources'}{os.pathsep}{contents / 'Frameworks'}",
-    }
+    return {"UNO_PATH": str(contents / "MacOS"), "URE_BOOTSTRAP": f"vnd.sun.star.pathname:{fundamental}", "PYTHONPATH": f"{contents / 'Resources'}{os.pathsep}{contents / 'Frameworks'}"}
 
 
-def build_child_env(
-    interpreter: Path | str,
-    *,
-    set_vars: dict[str, str] | None = None,
-    base_env: dict[str, str] | None = None,
-) -> dict[str, str]:
+def build_child_env(interpreter: Path | str, *, set_vars: dict[str, str] | None = None, base_env: dict[str, str] | None = None) -> dict[str, str]:
     """Construct execution environment for LibreOffice Python child process."""
     env = (base_env if base_env is not None else os.environ).copy()
     for key in VENV_ENV_KEYS:
@@ -423,13 +377,7 @@ def check_lo_python(args: argparse.Namespace | list[str]) -> int:
 
     interp = parsed.python.strip()
     print("LO_PYTHON=%s" % interp)
-    snippet = (
-        "from plugin.testing_runner import _ensure_libreoffice_python_path; "
-        "_ensure_libreoffice_python_path(); "
-        "import officehelper, uno; "
-        "print('officehelper=' + officehelper.__file__); "
-        "print('uno=' + uno.__file__)"
-    )
+    snippet = "from plugin.testing_runner import _ensure_libreoffice_python_path; _ensure_libreoffice_python_path(); import officehelper, uno; print('officehelper=' + officehelper.__file__); print('uno=' + uno.__file__)"
     env = build_child_env(interp)
     try:
         # The snippet imports ``plugin``, which ``-c`` finds only through the working directory.

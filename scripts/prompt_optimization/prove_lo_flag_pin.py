@@ -23,6 +23,7 @@ Usage (from the repo root; ``make manifest`` once so ``plugin/_manifest.py`` exi
 
 Do not set ``WRITERAGENT_TESTING=1``. A green run is headless only.
 """
+
 from __future__ import annotations
 
 import os
@@ -88,19 +89,10 @@ def b_write_during_a_sleep_failures(a_sleep: Span | None, b_write: Span | None) 
         return ["missing A sleep span or B setString span"]
     if a_sleep.start <= b_write.start < a_sleep.end:
         return []
-    return [
-        f"B setString [{b_write.start:.4f},{b_write.end:.4f}] did not start during "
-        f"A sleep [{a_sleep.start:.4f},{a_sleep.end:.4f}]"
-    ]
+    return [f"B setString [{b_write.start:.4f},{b_write.end:.4f}] did not start during A sleep [{a_sleep.start:.4f},{a_sleep.end:.4f}]"]
 
 
-def flag_document_failures(
-    *,
-    a_text: str,
-    b_text: str,
-    a_has_shape: bool,
-    b_has_shape: bool,
-) -> list[str]:
+def flag_document_failures(*, a_text: str, b_text: str, a_has_shape: bool, b_has_shape: bool) -> list[str]:
     """B keeps its string; the named shape is only in A's exported ``.odt``."""
     failures: list[str] = []
     if _text_lines(a_text) != [TOKEN_A]:
@@ -160,18 +152,7 @@ def _insert_named_shape() -> None:
     own = backend.acquire_document("writer")
     if active is None or not _same_document(active, own):
         raise RuntimeError("get_active_document(get_ctx()) is not the caller Writer document")
-    result = execute_tool(
-        "shape_upsert",
-        {
-            "action": "create",
-            "shape_type": "rectangle",
-            "name": SHAPE_NAME,
-            "x": 1000,
-            "y": 1000,
-            "width": 2000,
-            "height": 1000,
-        },
-    )
+    result = execute_tool("shape_upsert", {"action": "create", "shape_type": "rectangle", "name": SHAPE_NAME, "x": 1000, "y": 1000, "width": 2000, "height": 1000})
     if not isinstance(result, dict) or result.get("status") != "ok":
         raise RuntimeError(f"shape_upsert via host_rpc failed: {result!r}")
 
@@ -368,14 +349,7 @@ def evaluate_sketch(state: _Run) -> list[str]:
         failures.append("B .odt was not exported")
     else:
         b_has = odt_contains_shape_name(state.b_odt, SHAPE_NAME)
-    failures.extend(
-        flag_document_failures(
-            a_text=state.a_text,
-            b_text=state.b_text,
-            a_has_shape=a_has,
-            b_has_shape=b_has,
-        )
-    )
+    failures.extend(flag_document_failures(a_text=state.a_text, b_text=state.b_text, a_has_shape=a_has, b_has_shape=b_has))
     return failures
 
 

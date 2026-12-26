@@ -88,11 +88,7 @@ result = df
     data = res[1:]
     assert len(data) == 400
 
-    expected_df = pd.DataFrame({
-        "ints": list(range(400)),
-        "floats": [i * 0.5 for i in range(400)],
-        "strings": [f"row_{i}" for i in range(400)],
-    })
+    expected_df = pd.DataFrame({"ints": list(range(400)), "floats": [i * 0.5 for i in range(400)], "strings": [f"row_{i}" for i in range(400)]})
     expected_rows = expected_df.values.tolist()
     assert data == expected_rows
     for row in data:

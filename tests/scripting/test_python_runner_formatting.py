@@ -16,6 +16,7 @@ from plugin.scripting import python_runner as pr
 from plugin.scripting.python_runner import format_result_for_writer, format_elapsed_time, is_shape_tool_status_result
 from plugin.tests.testing_utils import DisposedException
 
+
 class TestPythonRunnerFormatting:
     def test_format_elapsed_time(self):
         # Minutes and seconds
@@ -26,7 +27,7 @@ class TestPythonRunnerFormatting:
         # Seconds and hundreds
         assert format_elapsed_time(1.0) == "1.00s"
         assert format_elapsed_time(3.45) == "3.45s"
-        assert format_elapsed_time(59.999) == "1m 0s" # rounded boundary case (1m 0s)
+        assert format_elapsed_time(59.999) == "1m 0s"  # rounded boundary case (1m 0s)
 
         # Milliseconds (1-999 ms)
         assert format_elapsed_time(0.999) == "999 ms"
@@ -37,13 +38,7 @@ class TestPythonRunnerFormatting:
         assert format_elapsed_time(0.0005) == "<1 ms"
         assert format_elapsed_time(0.0) == "<1 ms"
 
-    @pytest.mark.parametrize(
-        "value, expected, value_2, expected_2",
-        [
-            pytest.param("hello", "hello", 123, "123", id="test_format_string"),
-            pytest.param(0, "0", 0.0, "0.0", id="test_format_zero"),
-        ],
-    )
+    @pytest.mark.parametrize("value, expected, value_2, expected_2", [pytest.param("hello", "hello", 123, "123", id="test_format_string"), pytest.param(0, "0", 0.0, "0.0", id="test_format_zero")])
     def test_format_string(self, value, expected, value_2, expected_2):
         assert format_result_for_writer(value) == expected
         assert format_result_for_writer(value_2) == expected_2
@@ -54,27 +49,12 @@ class TestPythonRunnerFormatting:
         assert "<td>&lt;td&gt;</td>" in table
         assert "<td>a&amp;b</td>" in table
 
-
     def test_is_shape_tool_status_result(self):
-        assert (is_shape_tool_status_result({
-            "status": "ok",
-            "message": "Created star24",
-            "index": 0,
-            "page": 0,
-            "shape_count_after": 1,
-            "geometry_applied": True,
-        }))
-        assert (is_shape_tool_status_result({
-            "status": "ok",
-            "message": "Shape updated",
-            "page": 0,
-            "index": 1,
-            "name": "Box1",
-        }))
+        assert is_shape_tool_status_result({"status": "ok", "message": "Created star24", "index": 0, "page": 0, "shape_count_after": 1, "geometry_applied": True})
+        assert is_shape_tool_status_result({"status": "ok", "message": "Shape updated", "page": 0, "index": 1, "name": "Box1"})
         assert not (is_shape_tool_status_result({"title": "Hello", "summary": "world"}))
         assert not (is_shape_tool_status_result("Created star24"))
         assert not (is_shape_tool_status_result(None))
-
 
     def test_format_list_of_lists(self):
         data = [["A", "B"], [1, 2]]
@@ -127,12 +107,7 @@ class TestPythonRunnerFormatting:
 
     def test_format_complex_dict_order(self):
         # We now respect insertion order strictly.
-        data = {
-            "title": "My Title",
-            "data": [{"A": 1}],
-            "total": 100,
-            "summary_text": "Finish"
-        }
+        data = {"title": "My Title", "data": [{"A": 1}], "total": 100, "summary_text": "Finish"}
         res = format_result_for_writer(data)
 
         # Order should be: title, data, total, summary_text
@@ -155,12 +130,7 @@ class TestPythonRunnerFormatting:
         assert "<b>total:</b>" in res
 
     def test_format_priority_keys_non_string(self):
-        data = {
-            "title": 12345,
-            "summary": 99.9,
-            "message": True,
-            "result": {"nested": "value"}
-        }
+        data = {"title": 12345, "summary": 99.9, "message": True, "result": {"nested": "value"}}
         res = format_result_for_writer(data)
         assert "<p><b>12345</b></p>" in res
         assert "<p><b>99.9</b></p>" in res
@@ -254,106 +224,41 @@ def test_insert_result_into_calc_exception_propagates():
     with pytest.raises(RuntimeError, match="no controller"):
         insert_result_into_calc(doc, MagicMock(), 1)
 
+
 def test_finish_script_execution_skips_shape_status_dict():
     from plugin.scripting.python_runner import PreparedScript, _finish_script_execution
 
     doc = MagicMock()
-    prepared = PreparedScript(
-        ctx=MagicMock(),
-        doc=doc,
-        code="result = {}",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id=None,
-        script_session_id=None,
-    )
-    with (
-        patch("plugin.scripting.python_runner.get_post_venv_domains", return_value=()),
-        patch("plugin.scripting.python_runner.is_calc", return_value=True),
-        patch("plugin.scripting.python_runner.insert_cell_html_rich") as rich,
-    ):
-        _finish_script_execution(
-            prepared,
-            {
-                "status": "ok",
-                "result": {
-                    "status": "ok",
-                    "message": "Created star24",
-                    "index": 0,
-                    "page": 0,
-                    "shape_count_after": 1,
-                    "geometry_applied": True,
-                },
-            },
-        )
+    prepared = PreparedScript(ctx=MagicMock(), doc=doc, code="result = {}", t0=0.0, bindings=None, py_data=None, session_id=None, script_session_id=None)
+    with patch("plugin.scripting.python_runner.get_post_venv_domains", return_value=()), patch("plugin.scripting.python_runner.is_calc", return_value=True), patch("plugin.scripting.python_runner.insert_cell_html_rich") as rich:
+        _finish_script_execution(prepared, {"status": "ok", "result": {"status": "ok", "message": "Created star24", "index": 0, "page": 0, "shape_count_after": 1, "geometry_applied": True}})
     rich.assert_not_called()
 
 
 def _egress_spec(insert):
-    return SimpleNamespace(
-        post_venv_calc_only=False,
-        is_result=lambda value: True,
-        insert=insert,
-        format_ok=lambda **k: {},
-    )
+    return SimpleNamespace(post_venv_calc_only=False, is_result=lambda value: True, insert=insert, format_ok=lambda **k: {})
 
 
 def test_try_rps_post_venv_reraises_document_disposed():
     with pytest.raises(DocumentDisposedError):
-        pr.try_rps_post_venv(
-            _egress_spec(MagicMock(side_effect=DisposedException("gone"))),
-            ctx=MagicMock(),
-            doc=MagicMock(),
-            result_data={"a": 1},
-            t0=0.0,
-            stdout=None,
-        )
+        pr.try_rps_post_venv(_egress_spec(MagicMock(side_effect=DisposedException("gone"))), ctx=MagicMock(), doc=MagicMock(), result_data={"a": 1}, t0=0.0, stdout=None)
 
 
 def test_try_rps_post_venv_reports_ordinary_insert_error():
-    out = pr.try_rps_post_venv(
-        _egress_spec(MagicMock(side_effect=RuntimeError("boom"))),
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        result_data={"a": 1},
-        t0=0.0,
-        stdout=None,
-    )
+    out = pr.try_rps_post_venv(_egress_spec(MagicMock(side_effect=RuntimeError("boom"))), ctx=MagicMock(), doc=MagicMock(), result_data={"a": 1}, t0=0.0, stdout=None)
     assert out["ok"] is False
     assert "Failed to insert result" in out["message"]
 
 
 def test_finish_script_execution_reraises_document_disposed():
-    prepared = pr.PreparedScript(
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        code="x",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:x",
-        script_session_id=None,
-    )
-    with (
-        patch.object(pr, "is_calc", return_value=True),
-        patch.object(pr, "insert_result_into_calc", side_effect=DisposedException("gone")),
-    ):
+    prepared = pr.PreparedScript(ctx=MagicMock(), doc=MagicMock(), code="x", t0=0.0, bindings=None, py_data=None, session_id="rps:x", script_session_id=None)
+    with patch.object(pr, "is_calc", return_value=True), patch.object(pr, "insert_result_into_calc", side_effect=DisposedException("gone")):
         with pytest.raises(DocumentDisposedError):
             pr._finish_script_execution(prepared, {"status": "ok", "result": "hi"})
 
 
 def test_finish_script_execution_no_output_text_and_flag():
-    prepared = pr.PreparedScript(
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        code="x",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:x",
-        script_session_id=None,
-    )
+    prepared = pr.PreparedScript(ctx=MagicMock(), doc=MagicMock(), code="x", t0=0.0, bindings=None, py_data=None, session_id="rps:x", script_session_id=None)
     outcome = pr._finish_script_execution(prepared, {"status": "ok", "result": None, "stdout": ""})
     assert outcome["ok"] is True
     assert outcome["no_output"] is True
@@ -361,45 +266,17 @@ def test_finish_script_execution_no_output_text_and_flag():
 
 
 def test_finish_script_execution_unsupported_document_keeps_took_suffix():
-    prepared = pr.PreparedScript(
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        code="x",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:x",
-        script_session_id=None,
-    )
-    with (
-        patch.object(pr, "is_calc", return_value=False),
-        patch.object(pr, "is_writer", return_value=False),
-        patch.object(pr, "is_draw", return_value=False),
-    ):
+    prepared = pr.PreparedScript(ctx=MagicMock(), doc=MagicMock(), code="x", t0=0.0, bindings=None, py_data=None, session_id="rps:x", script_session_id=None)
+    with patch.object(pr, "is_calc", return_value=False), patch.object(pr, "is_writer", return_value=False), patch.object(pr, "is_draw", return_value=False):
         outcome = pr._finish_script_execution(prepared, {"status": "ok", "result": "hi"})
     assert outcome["ok"] is False
     assert re.match(r"^Unsupported document type for result insertion\. \(took .+\)$", outcome["message"])
 
 
 def test_finish_script_execution_cancelled_is_stopped_outcome():
-    prepared = pr.PreparedScript(
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        code="x = 1",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:x",
-        script_session_id=None,
-    )
-    with (
-        patch.object(pr, "insert_result_into_calc") as mock_calc,
-        patch.object(pr, "insert_content_at_position") as mock_writer,
-    ):
-        outcome = pr._finish_script_execution(
-            prepared,
-            {"status": "error", "code": "CANCELLED", "message": "Python worker stopped by user"},
-        )
+    prepared = pr.PreparedScript(ctx=MagicMock(), doc=MagicMock(), code="x = 1", t0=0.0, bindings=None, py_data=None, session_id="rps:x", script_session_id=None)
+    with patch.object(pr, "insert_result_into_calc") as mock_calc, patch.object(pr, "insert_content_at_position") as mock_writer:
+        outcome = pr._finish_script_execution(prepared, {"status": "error", "code": "CANCELLED", "message": "Python worker stopped by user"})
     assert outcome["ok"] is False
     assert outcome["stopped"] is True
     assert outcome["message"].startswith("Script stopped. (took ")
@@ -408,32 +285,14 @@ def test_finish_script_execution_cancelled_is_stopped_outcome():
 
 
 def test_finish_script_execution_stdout_only_skips_insert_on_draw_and_unsupported():
-    prepared = pr.PreparedScript(
-        ctx=MagicMock(),
-        doc=MagicMock(),
-        code="print('hi')",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:x",
-        script_session_id=None,
-    )
-    with (
-        patch.object(pr, "is_calc", return_value=False),
-        patch.object(pr, "is_writer", return_value=False),
-        patch.object(pr, "is_draw", return_value=True),
-        patch.object(pr, "msgbox") as mock_msgbox,
-    ):
+    prepared = pr.PreparedScript(ctx=MagicMock(), doc=MagicMock(), code="print('hi')", t0=0.0, bindings=None, py_data=None, session_id="rps:x", script_session_id=None)
+    with patch.object(pr, "is_calc", return_value=False), patch.object(pr, "is_writer", return_value=False), patch.object(pr, "is_draw", return_value=True), patch.object(pr, "msgbox") as mock_msgbox:
         draw_outcome = pr._finish_script_execution(prepared, {"status": "ok", "result": None, "stdout": "hi\n"})
     mock_msgbox.assert_not_called()
     assert draw_outcome["ok"] is True
     assert draw_outcome["stdout"] == "hi\n"
 
-    with (
-        patch.object(pr, "is_calc", return_value=False),
-        patch.object(pr, "is_writer", return_value=False),
-        patch.object(pr, "is_draw", return_value=False),
-    ):
+    with patch.object(pr, "is_calc", return_value=False), patch.object(pr, "is_writer", return_value=False), patch.object(pr, "is_draw", return_value=False):
         other_outcome = pr._finish_script_execution(prepared, {"status": "ok", "result": None, "stdout": "hi\n"})
     assert other_outcome["ok"] is True
     assert other_outcome["stdout"] == "hi\n"

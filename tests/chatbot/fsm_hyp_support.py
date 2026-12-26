@@ -9,31 +9,14 @@ from __future__ import annotations
 
 from hypothesis import strategies as st
 
-from plugin.chatbot.audio_recorder_state import (
-    AudioRecorderState,
-    DeviceReadyEvent,
-    ErrorOccurredEvent,
-    StartRequestedEvent,
-    StopRequestedEvent as AudioStopRequestedEvent,
-    _VALID_AUDIO_STATUSES,
-)
+from plugin.chatbot.audio_recorder_state import AudioRecorderState, DeviceReadyEvent, ErrorOccurredEvent, StartRequestedEvent, StopRequestedEvent as AudioStopRequestedEvent, _VALID_AUDIO_STATUSES
 from plugin.chatbot.send_state import SendButtonState, SendEvent, SendEventKind, SendMode
 from plugin.chatbot.tool_loop_state import EventKind as ToolEventKind
 from plugin.chatbot.tool_loop_state import ToolLoopEvent, ToolLoopState
 from tests.harness.vhs_budget import vhs_extensive
 
-_FSM_HYP_LIGHT = {
-    "send": 80,
-    "audio": 60,
-    "tool_loop": 60,
-    "sequences": 40,
-}
-_FSM_HYP_EXTENSIVE = {
-    "send": 800,
-    "audio": 600,
-    "tool_loop": 600,
-    "sequences": 400,
-}
+_FSM_HYP_LIGHT = {"send": 80, "audio": 60, "tool_loop": 60, "sequences": 40}
+_FSM_HYP_EXTENSIVE = {"send": 800, "audio": 600, "tool_loop": 600, "sequences": 400}
 
 
 def fsm_hypothesis_max_examples() -> dict[str, int]:
@@ -45,12 +28,7 @@ def fsm_hypothesis_max_examples() -> dict[str, int]:
 
 @st.composite
 def send_button_states(draw):
-    return SendButtonState(
-        mode=draw(st.sampled_from((SendMode.IDLE, SendMode.RECORDING, SendMode.BUSY))),
-        has_text=draw(st.booleans()),
-        has_audio=draw(st.booleans()),
-        audio_supported=draw(st.booleans()),
-    )
+    return SendButtonState(mode=draw(st.sampled_from((SendMode.IDLE, SendMode.RECORDING, SendMode.BUSY))), has_text=draw(st.booleans()), has_audio=draw(st.booleans()), audio_supported=draw(st.booleans()))
 
 
 @st.composite
@@ -80,19 +58,7 @@ def audio_recorder_events(draw):
 
 def pending_tool_call() -> st.SearchStrategy[dict]:
     """One OpenAI-shaped tool_call dict matching ``pending_tool_call_fields``."""
-    return st.fixed_dictionaries(
-        {
-            "id": st.sampled_from(("c1", "c2", "c3")),
-            "parsed_args": st.just({}),
-            "concurrent_ok": st.booleans(),
-            "function": st.fixed_dictionaries(
-                {
-                    "name": st.sampled_from(("noop", "web_search")),
-                    "arguments": st.just("{}"),
-                }
-            ),
-        }
-    )
+    return st.fixed_dictionaries({"id": st.sampled_from(("c1", "c2", "c3")), "parsed_args": st.just({}), "concurrent_ok": st.booleans(), "function": st.fixed_dictionaries({"name": st.sampled_from(("noop", "web_search")), "arguments": st.just("{}")})})
 
 
 def pending_tool_call_list(*, min_size: int = 0, max_size: int = 3) -> st.SearchStrategy[list]:
@@ -112,55 +78,20 @@ def tool_loop_states(draw):
         pending = draw(st.one_of(st.just([]), nonempty, nonempty))
     else:
         pending = draw(st.one_of(st.just([]), nonempty))
-    return ToolLoopState(
-        round_num=round_num,
-        pending_tools=pending,
-        max_rounds=max_rounds,
-        is_stopped=is_stopped,
-        in_flight=draw(st.integers(min_value=0, max_value=2)),
-        group_cap=draw(st.integers(min_value=1, max_value=3)),
-    )
+    return ToolLoopState(round_num=round_num, pending_tools=pending, max_rounds=max_rounds, is_stopped=is_stopped, in_flight=draw(st.integers(min_value=0, max_value=2)), group_cap=draw(st.integers(min_value=1, max_value=3)))
 
 
 @st.composite
 def tool_loop_events(draw):
     # Prefer kinds with simple data; STREAM_DONE / TOOL_RESULT use minimal payloads.
-    kind = draw(
-        st.sampled_from(
-            (
-                ToolEventKind.STOP_REQUESTED,
-                ToolEventKind.FINAL_DONE,
-                ToolEventKind.ERROR,
-                ToolEventKind.NEXT_TOOL,
-                ToolEventKind.STREAM_DONE,
-                ToolEventKind.TOOL_RESULT,
-            )
-        )
-    )
+    kind = draw(st.sampled_from((ToolEventKind.STOP_REQUESTED, ToolEventKind.FINAL_DONE, ToolEventKind.ERROR, ToolEventKind.NEXT_TOOL, ToolEventKind.STREAM_DONE, ToolEventKind.TOOL_RESULT)))
     if kind == ToolEventKind.FINAL_DONE:
         return ToolLoopEvent(kind, {"content": draw(st.sampled_from(("", "done", None)))})
     if kind == ToolEventKind.ERROR:
         return ToolLoopEvent(kind, {"message": draw(st.sampled_from(("err", "")))})
     if kind == ToolEventKind.STREAM_DONE:
         tool_calls = draw(st.one_of(st.just([]), pending_tool_call_list(min_size=1, max_size=2)))
-        return ToolLoopEvent(
-            kind,
-            {
-                "response": {"tool_calls": tool_calls, "content": "", "finish_reason": "stop"},
-                "parsed_tool_args": [{} for _ in tool_calls],
-                "concurrent_ok": draw(st.lists(st.booleans(), min_size=len(tool_calls), max_size=len(tool_calls))),
-            },
-        )
+        return ToolLoopEvent(kind, {"response": {"tool_calls": tool_calls, "content": "", "finish_reason": "stop"}, "parsed_tool_args": [{} for _ in tool_calls], "concurrent_ok": draw(st.lists(st.booleans(), min_size=len(tool_calls), max_size=len(tool_calls)))})
     if kind == ToolEventKind.TOOL_RESULT:
-        return ToolLoopEvent(
-            kind,
-            {
-                "call_id": "c1",
-                "func_name": "noop",
-                "func_args_str": "{}",
-                "func_args": {},
-                "result": '{"status": "ok"}',
-                "result_data": {"status": "ok"},
-            },
-        )
+        return ToolLoopEvent(kind, {"call_id": "c1", "func_name": "noop", "func_args_str": "{}", "func_args": {}, "result": '{"status": "ok"}', "result_data": {"status": "ok"}})
     return ToolLoopEvent(kind, {})

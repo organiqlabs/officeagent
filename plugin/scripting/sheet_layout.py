@@ -12,14 +12,11 @@ from __future__ import annotations
 
 from typing import Any
 
+
 def extract_sheet_layout(source: Any) -> dict[str, Any]:
     """Copy ``headers`` and ``header_row`` off a spec or packet dictionary."""
     if not isinstance(source, dict):
         return {}
     # Do not bool() or int() these fields on the host: bool("false") is True,
     # and int("abc") / int(None) raise before worker validation. Copy raw values.
-    return {
-        key: source[key]
-        for key in ("headers", "header_row")
-        if key in source
-    }
+    return {key: source[key] for key in ("headers", "header_row") if key in source}

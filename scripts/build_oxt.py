@@ -69,25 +69,17 @@ def get_always_include_plugin(base_dir):
             includes.append("plugin/plugin.yaml")
     return includes
 
-# Only included when --with-tests (make release)
-RELEASE_INCLUDE_PLUGIN = [
-    "plugin/testing_runner.py",
-    "plugin/testing/",
-    "plugin/tests/",
-    "tests/",
-]
 
-ALWAYS_INCLUDE_ROOT = [
-    "locales/",
-]
+# Only included when --with-tests (make release)
+RELEASE_INCLUDE_PLUGIN = ["plugin/testing_runner.py", "plugin/testing/", "plugin/tests/", "tests/"]
+
+ALWAYS_INCLUDE_ROOT = ["locales/"]
 
 
 # Generated files (XCS/XCU, XDL dialogs). One Dialogs/ tree only — a separate
 # lowercase dialogs/ collides with Dialogs/ on Windows case-insensitive FS and
 # wiped ChatPanelDialog.xdl during hot-deploy (empty sidebar).
-GENERATED_INCLUDES = [
-    "build/generated/Dialogs/",
-]
+GENERATED_INCLUDES = ["build/generated/Dialogs/"]
 
 BUNDLE_DIR = "build/bundle"
 
@@ -97,15 +89,7 @@ DEBUG_MENU_NODE_MARKER = 'oor:name="M17"'
 # Excluded from --no-recording builds (sidebar voice capture UI, state, and venv child).
 # Panel gates Record only on the `plugin.chatbot.audio_recorder` import;
 # `tests/scripts/test_build_oxt.py` pins that this list leaves no dangling or orphaned module.
-NO_RECORDING_FILES: tuple[str, ...] = (
-    "plugin/chatbot/audio_recorder.py",
-    "plugin/chatbot/audio_recorder_state.py",
-    "plugin/audio/recorder_service.py",
-    "plugin/audio/silence_detector.py",
-    "plugin/audio/venv/__init__.py",
-    "plugin/audio/venv/capture.py",
-    "plugin/audio/venv/record_main.py",
-)
+NO_RECORDING_FILES: tuple[str, ...] = ("plugin/chatbot/audio_recorder.py", "plugin/chatbot/audio_recorder_state.py", "plugin/audio/recorder_service.py", "plugin/audio/silence_detector.py", "plugin/audio/venv/__init__.py", "plugin/audio/venv/capture.py", "plugin/audio/venv/record_main.py")
 
 
 def resolve_bundle_path(base_dir, bundle_dir):
@@ -133,13 +117,7 @@ def _vendor_copy_ignore(_dir: str, names: list[str]) -> list[str]:
     return ignored
 
 
-def sync_vendor_into_lib(
-    vendor_dir: str,
-    lib_dir: str,
-    *,
-    prune_websockets: bool = True,
-    only: set[str] | frozenset[str] | None = None,
-) -> int:
+def sync_vendor_into_lib(vendor_dir: str, lib_dir: str, *, prune_websockets: bool = True, only: set[str] | frozenset[str] | None = None) -> int:
     """Copy ``vendor/`` package trees into a ``plugin/lib/`` directory.
 
     Hot-deploy rsyncs project ``plugin/`` into the LibreOffice cache. The OXT
@@ -189,7 +167,7 @@ def sync_vendor_into_lib(
     for entry in entries:
         if not entry.endswith(".dist-info") or entry.startswith(("_", ".")):
             continue
-        stem = entry[:-len(".dist-info")].split("-")[0]
+        stem = entry[: -len(".dist-info")].split("-")[0]
         if stem in copied_pkgs or stem.replace("-", "_") in copied_pkgs:
             src_path = os.path.join(vendor_dir, entry)
             dst_path = os.path.join(lib_dir, entry)
@@ -226,10 +204,7 @@ def should_exclude(path, with_tests=False):
     if any(path_norm.endswith(mod) for mod in DEBUG_ONLY_PLUGIN_MODULES):
         return not with_tests
     # gettext source/template only; runtime loads .mo (see plugin/framework/i18n.py)
-    if (
-        path_norm.startswith("locales/")
-        or path_norm.startswith("build/generated/locales/")
-    ) and (path_norm.endswith(".po") or path_norm.endswith(".pot")):
+    if (path_norm.startswith("locales/") or path_norm.startswith("build/generated/locales/")) and (path_norm.endswith(".po") or path_norm.endswith(".pot")):
         return True
     # SVG sources, attribution notes, and the README-only logo.jpg are dev-only;
     # the OXT ships the PNGs that menus, decks, and the Extension Manager load.
@@ -285,17 +260,13 @@ def remap_path(f):
     """Convert a project-relative path to its .oxt archive path."""
     f = f.replace(os.sep, "/")
     if f.startswith("extension/"):
-        return f[len("extension/"):]
+        return f[len("extension/") :]
     if f.startswith("build/generated/"):
-        return f[len("build/generated/"):]
+        return f[len("build/generated/") :]
     return f
 
 
-def resolve_archive_sources(
-    base_dir: str,
-    files: list[str],
-    remap_fn: "Callable[[str], str]" = remap_path,
-) -> list[tuple[str, str]]:
+def resolve_archive_sources(base_dir: str, files: list[str], remap_fn: "Callable[[str], str]" = remap_path) -> list[tuple[str, str]]:
     """Map source files to archive paths, collapsing identical duplicates and exiting on differing collisions."""
     resolved: dict[str, str] = {}
     for rel in files:
@@ -312,10 +283,7 @@ def resolve_archive_sources(
                         continue
             elif rel.endswith("/") and prev_rel.endswith("/"):
                 continue
-            print(
-                f"ERROR: Archive collision on '{arcname}': '{prev_rel}' and '{rel}' differ in content",
-                file=sys.stderr,
-            )
+            print(f"ERROR: Archive collision on '{arcname}': '{prev_rel}' and '{rel}' differ in content", file=sys.stderr)
             sys.exit(1)
         resolved[arcname] = rel
     return [(src_rel, arcname) for arcname, src_rel in resolved.items()]
@@ -382,15 +350,7 @@ def preflight_writeragent(base_dir: str) -> None:
         raise RuntimeError("Missing compiled translations (locales/*/*.mo). Run: make compile-translations")
 
     vendor_dir = os.path.join(base_dir, "vendor")
-    required_vendor_pkgs = [
-        "isodate",
-        "json_repair",
-        "latex2mathml",
-        "mathml_to_latex",
-        "snowballstemmer",
-        "websockets",
-        "defusedxml",
-    ]
+    required_vendor_pkgs = ["isodate", "json_repair", "latex2mathml", "mathml_to_latex", "snowballstemmer", "websockets", "defusedxml"]
     for pkg in required_vendor_pkgs:
         full = os.path.join(vendor_dir, pkg)
         if not os.path.isdir(full):
@@ -459,6 +419,7 @@ def _get_source_date_epoch_dt() -> tuple[int, int, int, int, int, int]:
     if epoch_str:
         try:
             import datetime
+
             dt = datetime.datetime.fromtimestamp(int(epoch_str), tz=datetime.timezone.utc)
             if dt.year >= 1980:
                 return (dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second)
@@ -511,15 +472,7 @@ def write_oxt_zip(bundle_path: str, output_path: str) -> int:
     return len(entries)
 
 
-def assemble_bundle(
-    base_dir,
-    modules=None,
-    no_recording=False,
-    with_tests=False,
-    dry_run_strip=False,
-    strip=False,
-    bundle_dir=BUNDLE_DIR,
-):
+def assemble_bundle(base_dir, modules=None, no_recording=False, with_tests=False, dry_run_strip=False, strip=False, bundle_dir=BUNDLE_DIR):
     """Copy all files into the bundle dir with final archive paths."""
     bundle_path = resolve_bundle_path(base_dir, bundle_dir)
 
@@ -587,8 +540,7 @@ def zip_bundle(base_dir, output, bundle_dir=BUNDLE_DIR):
     """Zip the bundle directory into the .oxt."""
     bundle_path = resolve_bundle_path(base_dir, bundle_dir)
     if not os.path.isdir(bundle_path):
-        print("ERROR: %s not found. Run without --repack first." % bundle_path,
-              file=sys.stderr)
+        print("ERROR: %s not found. Run without --repack first." % bundle_path, file=sys.stderr)
         return 1
 
     try:
@@ -610,30 +562,14 @@ def zip_bundle(base_dir, output, bundle_dir=BUNDLE_DIR):
 
 def main():
     parser = argparse.ArgumentParser(description="Build OfficeAgent .oxt extension")
-    parser.add_argument(
-        "--output", default="build/OfficeAgent.oxt",
-        help="Output file (default: build/OfficeAgent.oxt)")
-    parser.add_argument(
-        "--repack", action="store_true",
-        help="Only re-zip the bundle dir (skip assembly; see --bundle-dir)")
-    parser.add_argument(
-        "--no-recording", action="store_true",
-        help="Exclude voice recording: sidebar Record button and venv capture modules")
-    parser.add_argument(
-        "--no-tests", action="store_true",
-        help="Exclude plugin/tests/ and testing_runner.py (for release builds)")
-    parser.add_argument(
-        "--dry-run-strip", action="store_true",
-        help="Show what code would be stripped without actually removing it")
-    parser.add_argument(
-        "--strip", action="store_true",
-        help="Force stripping debug/obs code even if tests are included")
-    parser.add_argument(
-        "--bundle-dir", default=BUNDLE_DIR,
-        help="Bundle directory (default: build/bundle). Absolute path is used as-is.")
-    parser.add_argument(
-        "--skip-zip", action="store_true",
-        help="Assemble the bundle only; do not write an .oxt")
+    parser.add_argument("--output", default="build/OfficeAgent.oxt", help="Output file (default: build/OfficeAgent.oxt)")
+    parser.add_argument("--repack", action="store_true", help="Only re-zip the bundle dir (skip assembly; see --bundle-dir)")
+    parser.add_argument("--no-recording", action="store_true", help="Exclude voice recording: sidebar Record button and venv capture modules")
+    parser.add_argument("--no-tests", action="store_true", help="Exclude plugin/tests/ and testing_runner.py (for release builds)")
+    parser.add_argument("--dry-run-strip", action="store_true", help="Show what code would be stripped without actually removing it")
+    parser.add_argument("--strip", action="store_true", help="Force stripping debug/obs code even if tests are included")
+    parser.add_argument("--bundle-dir", default=BUNDLE_DIR, help="Bundle directory (default: build/bundle). Absolute path is used as-is.")
+    parser.add_argument("--skip-zip", action="store_true", help="Assemble the bundle only; do not write an .oxt")
     args = parser.parse_args()
 
     bundle_path = resolve_bundle_path(PROJECT_ROOT, args.bundle_dir)
@@ -645,14 +581,7 @@ def main():
             print(f"ERROR: {err}", file=sys.stderr)
             return 1
 
-        assemble_bundle(
-            PROJECT_ROOT,
-            no_recording=args.no_recording,
-            with_tests=not args.no_tests,
-            dry_run_strip=args.dry_run_strip,
-            strip=args.strip,
-            bundle_dir=args.bundle_dir,
-        )
+        assemble_bundle(PROJECT_ROOT, no_recording=args.no_recording, with_tests=not args.no_tests, dry_run_strip=args.dry_run_strip, strip=args.strip, bundle_dir=args.bundle_dir)
         try:
             verify_bundle_manifest(bundle_path, require_addons=True)
         except RuntimeError as err:

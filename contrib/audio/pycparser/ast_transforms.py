@@ -98,9 +98,7 @@ def fix_switch_cases(switch_node: c_ast.Switch) -> c_ast.Switch:
     return switch_node
 
 
-def _extract_nested_case(
-    case_node: c_ast.Case | c_ast.Default, stmts_list: List[c_ast.Node]
-) -> None:
+def _extract_nested_case(case_node: c_ast.Case | c_ast.Default, stmts_list: List[c_ast.Node]) -> None:
     """Recursively extract consecutive Case statements that are made nested
     by the parser and add them to the stmts_list.
     """
@@ -110,9 +108,7 @@ def _extract_nested_case(
         _extract_nested_case(cast("Any", nested), stmts_list)
 
 
-def fix_atomic_specifiers(
-    decl: c_ast.Decl | c_ast.Typedef,
-) -> c_ast.Decl | c_ast.Typedef:
+def fix_atomic_specifiers(decl: c_ast.Decl | c_ast.Typedef) -> c_ast.Decl | c_ast.Typedef:
     """Atomic specifiers like _Atomic(type) are unusually structured,
     conferring a qualifier upon the contained type.
 
@@ -144,9 +140,7 @@ def fix_atomic_specifiers(
     return decl
 
 
-def _fix_atomic_specifiers_once(
-    decl: c_ast.Decl | c_ast.Typedef,
-) -> Tuple[c_ast.Decl | c_ast.Typedef, bool]:
+def _fix_atomic_specifiers_once(decl: c_ast.Decl | c_ast.Typedef) -> Tuple[c_ast.Decl | c_ast.Typedef, bool]:
     """Performs one 'fix' round of atomic specifiers.
     Returns (modified_decl, found) where found is True iff a fix was made.
     """

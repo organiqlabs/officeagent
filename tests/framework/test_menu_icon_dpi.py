@@ -6,17 +6,7 @@ import pytest
 from PIL import Image
 
 from plugin.framework import menu_icon_dpi as m
-from plugin.framework.menu_icon_dpi import (
-    _AVAILABLE_PX,
-    _DECK_ICONS,
-    _DECK_PX_BY_MENU_PX,
-    STOCK_ICON_SEARCH,
-    apply_deck_icons,
-    load_menu_graphic,
-    menu_icon_filesystem_paths,
-    menu_icon_px_for_scale,
-    reset_menu_icon_dpi_cache,
-)
+from plugin.framework.menu_icon_dpi import _AVAILABLE_PX, _DECK_ICONS, _DECK_PX_BY_MENU_PX, STOCK_ICON_SEARCH, apply_deck_icons, load_menu_graphic, menu_icon_filesystem_paths, menu_icon_px_for_scale, reset_menu_icon_dpi_cache
 from tests.harness.strip_bundle import skip_if_release_build
 
 
@@ -24,10 +14,7 @@ def test_candidate_windows_skips_desktop_create_on_no_vcl():
     smgr = MagicMock()
     ctx = MagicMock()
     ctx.ServiceManager = smgr
-    with (
-        patch("plugin.framework.appearance.get_style_window", return_value=None),
-        patch("plugin.framework.menu_icon_dpi.desktop_create_is_unsafe", return_value=True),
-    ):
+    with patch("plugin.framework.appearance.get_style_window", return_value=None), patch("plugin.framework.menu_icon_dpi.desktop_create_is_unsafe", return_value=True):
         assert m._candidate_windows(ctx) == []
     smgr.createInstanceWithContext.assert_not_called()
 
@@ -47,6 +34,7 @@ def test_candidate_windows_skips_desktop_create_on_no_vcl():
 def test_menu_icon_px_matches_libreoffice_dpi_buckets(dpi, expected):
     scale = int(dpi * 1000 / 25.4) / 3780.0
     assert menu_icon_px_for_scale(scale) == expected
+
 
 def test_failed_probe_defaults_to_hidpi_large(monkeypatch):
     reset_menu_icon_dpi_cache()
@@ -70,10 +58,7 @@ def test_menu_icon_filename_picks_nearest_shipped(monkeypatch, tmp_path):
     for px in (16, 24):
         (tmp_path / ("running_%s.png" % px)).write_bytes(b"x")
 
-    monkeypatch.setattr(
-        "plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths",
-        lambda name: [str(tmp_path / name)],
-    )
+    monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
     assert m.menu_icon_filename("running", px=16) == "running_16.png"
     assert m.menu_icon_filename("running", px=32) == "running_24.png"
 
@@ -81,10 +66,7 @@ def test_menu_icon_filename_picks_nearest_shipped(monkeypatch, tmp_path):
 def test_menu_icon_filename_uses_only_32_when_that_is_all(monkeypatch, tmp_path):
     m.reset_menu_icon_dpi_cache()
     (tmp_path / "python_32.png").write_bytes(b"x")
-    monkeypatch.setattr(
-        "plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths",
-        lambda name: [str(tmp_path / name)],
-    )
+    monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
     # Even at 1×, only shipped size wins until smaller assets exist.
     assert m.menu_icon_filename("python", px=16) == "python_32.png"
 
@@ -92,10 +74,7 @@ def test_menu_icon_filename_uses_only_32_when_that_is_all(monkeypatch, tmp_path)
 def test_menu_icon_filename_caches_and_reset_clears(monkeypatch, tmp_path):
     reset_menu_icon_dpi_cache()
     (tmp_path / "running_16.png").write_bytes(b"x")
-    monkeypatch.setattr(
-        "plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths",
-        lambda name: [str(tmp_path / name)],
-    )
+    monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
 
     calls = {"count": 0}
     real_isfile = os.path.isfile
@@ -212,16 +191,7 @@ def test_macos_ignores_every_dpi_scale(monkeypatch, scale):
 
 
 @pytest.mark.parametrize("platform", ["linux", "win32"])
-@pytest.mark.parametrize(
-    "scale, expected",
-    [
-        (1.0, 16),
-        (1.323, 24),
-        (2.0, 32),
-        (2.5, 40),
-        (None, 32),
-    ],
-)
+@pytest.mark.parametrize("scale, expected", [(1.0, 16), (1.323, 24), (2.0, 32), (2.5, 40), (None, 32)])
 def test_non_mac_platforms_keep_dpi_probe(monkeypatch, platform, scale, expected):
     reset_menu_icon_dpi_cache()
     monkeypatch.setattr("sys.platform", platform)
@@ -242,10 +212,7 @@ def test_load_menu_graphic_caches_hits_not_misses():
     ctx = MagicMock()
     ctx.ServiceManager = smgr
 
-    with (
-        patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"),
-        patch("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", return_value=[]),
-    ):
+    with patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"), patch("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", return_value=[]):
         assert load_menu_graphic(ctx, "python_16.png") is graphic
         assert gp.queryGraphic.call_count == 1
         assert load_menu_graphic(ctx, "python_16.png") is graphic
@@ -271,10 +238,7 @@ def test_load_menu_graphic_queries_stock_url_directly():
     ctx = MagicMock()
     ctx.ServiceManager = smgr
 
-    with (
-        patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"),
-        patch("os.path.isfile", side_effect=AssertionError("stock icon must not check disk")),
-    ):
+    with patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"), patch("os.path.isfile", side_effect=AssertionError("stock icon must not check disk")):
         result = load_menu_graphic(ctx, STOCK_ICON_SEARCH)
 
     assert result is graphic
@@ -296,10 +260,7 @@ def test_load_menu_graphic_falls_back_to_disk_when_package_url_throws(tmp_path):
     ctx = MagicMock()
     ctx.ServiceManager = smgr
 
-    with (
-        patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"),
-        patch("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", return_value=[str(png)]),
-    ):
+    with patch("plugin.framework.menu_icon_dpi.get_extension_url", return_value="vnd.sun.star.extension://test"), patch("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", return_value=[str(png)]):
         result = load_menu_graphic(ctx, "python_16.png")
 
     assert result is graphic
@@ -358,53 +319,26 @@ def test_apply_deck_icons_skips_macos(monkeypatch):
     smgr.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "scale, px",
-    [
-        (1.0, 24),
-        (1.25, 24),
-        (1.5, 32),
-        (2.0, 48),
-        (2.5, 48),
-    ],
-)
+@pytest.mark.parametrize("scale, px", [(1.0, 24), (1.25, 24), (1.5, 32), (2.0, 48), (2.5, 48)])
 def test_apply_deck_icons_writes_bucket_size(monkeypatch, scale, px):
     reset_menu_icon_dpi_cache()
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr(m, "probe_vcl_dpi_scale", lambda ctx=None: scale)
-    access = _FakeDeckListAccess(
-        {
-            "WriterAgentDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png",
-            "LibrePyDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png",
-        }
-    )
+    access = _FakeDeckListAccess({"WriterAgentDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png", "LibrePyDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png"})
     smgr = _fake_smgr_for_access(access)
-    with (
-        patch.object(m, "get_service_manager", return_value=smgr),
-        patch.object(m, "resolve_package_extension_id", return_value="org.extension.librepy"),
-    ):
+    with patch.object(m, "get_service_manager", return_value=smgr), patch.object(m, "resolve_package_extension_id", return_value="org.extension.librepy"):
         apply_deck_icons(MagicMock())
 
     assert access.commits == 1
     for deck in ("WriterAgentDeck", "LibrePyDeck"):
-        assert access.getByName(deck).getPropertyValue("IconURL") == (
-            f"vnd.sun.star.extension://org.extension.librepy/assets/{_DECK_ICONS[deck][px]}"
-        )
+        assert access.getByName(deck).getPropertyValue("IconURL") == (f"vnd.sun.star.extension://org.extension.librepy/assets/{_DECK_ICONS[deck][px]}")
 
 
 def test_apply_deck_icons_skips_absent_deck_and_unchanged_value(monkeypatch):
     monkeypatch.setattr("sys.platform", "linux")
-    access = _FakeDeckListAccess(
-        {
-            "LibrePyDeck": "vnd.sun.star.extension://org.extension.librepy/assets/python_32.png",
-        }
-    )
+    access = _FakeDeckListAccess({"LibrePyDeck": "vnd.sun.star.extension://org.extension.librepy/assets/python_32.png"})
     smgr = _fake_smgr_for_access(access)
-    with (
-        patch.object(m, "resolve_menu_icon_pixel_size", return_value=24),
-        patch.object(m, "get_service_manager", return_value=smgr),
-        patch.object(m, "resolve_package_extension_id", return_value="org.extension.librepy"),
-    ):
+    with patch.object(m, "resolve_menu_icon_pixel_size", return_value=24), patch.object(m, "get_service_manager", return_value=smgr), patch.object(m, "resolve_package_extension_id", return_value="org.extension.librepy"):
         apply_deck_icons(MagicMock())
 
     assert access.commits == 0
@@ -417,20 +351,13 @@ def test_apply_deck_icons_logs_and_survives_config_failure(monkeypatch, caplog):
     prov.createInstanceWithArguments.side_effect = RuntimeError("config locked")
     smgr = MagicMock()
     smgr.createInstanceWithContext.return_value = prov
-    with (
-        patch.object(m, "get_service_manager", return_value=smgr),
-        patch.object(m, "resolve_package_extension_id", return_value="org.extension.writeragent"),
-        caplog.at_level(logging.ERROR, logger="writeragent.menu_icon_dpi"),
-    ):
+    with patch.object(m, "get_service_manager", return_value=smgr), patch.object(m, "resolve_package_extension_id", return_value="org.extension.writeragent"), caplog.at_level(logging.ERROR, logger="writeragent.menu_icon_dpi"):
         apply_deck_icons(MagicMock())
 
     assert any(r.levelno == logging.ERROR for r in caplog.records)
 
 
-@pytest.mark.parametrize(
-    "deck, px, asset",
-    [(deck, px, asset) for deck, assets in _DECK_ICONS.items() for px, asset in assets.items()],
-)
+@pytest.mark.parametrize("deck, px, asset", [(deck, px, asset) for deck, assets in _DECK_ICONS.items() for px, asset in assets.items()])
 def test_deck_icon_assets_ship_at_their_size(deck, px, asset):
     paths = [p for p in menu_icon_filesystem_paths(asset) if os.path.isfile(p)]
     assert paths, f"Missing asset {asset} for {deck} at {px} px"
@@ -444,14 +371,7 @@ def test_every_menu_bucket_has_a_deck_icon():
             assert _DECK_PX_BY_MENU_PX[px] in assets
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        ("eDP-1=1.5;", 1.5),
-        ("eDP-1=1.5;HDMI-1=2", 1.5),
-        (";eDP-1=1.5;", 1.5),
-    ],
-)
+@pytest.mark.parametrize("value, expected", [("eDP-1=1.5;", 1.5), ("eDP-1=1.5;HDMI-1=2", 1.5), (";eDP-1=1.5;", 1.5)])
 def test_probe_env_scale_qt_screen_scale_factors(monkeypatch, value, expected):
     monkeypatch.delenv("GDK_SCALE", raising=False)
     monkeypatch.delenv("QT_SCALE_FACTOR", raising=False)

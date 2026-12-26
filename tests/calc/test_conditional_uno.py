@@ -17,19 +17,10 @@ from com.sun.star.awt import FontWeight
 @with_native_doc("calc")
 def test_calc_conditional_formatting(ctx, doc):
     # Write some numbers
-    _execute_calc_tool(doc, ctx, "write_range", {"range": ["C20:C22"], "values": [
-        [10],
-        [20],
-        [30]
-    ]})
+    _execute_calc_tool(doc, ctx, "write_range", {"range": ["C20:C22"], "values": [[10], [20], [30]]})
 
     # 1. Add conditional formatting rule: highlight cells greater than 15
-    res_add = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C20:C22"],
-        "operator": "GREATER",
-        "formula1": "15",
-        "style": "Result"
-    })
+    res_add = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C20:C22"], "operator": "GREATER", "formula1": "15", "style": "Result"})
     assert res_add.get("status") == "ok", f"conditional_formatting_add failed: {res_add}"
 
     # 2. List formats to verify
@@ -53,12 +44,8 @@ def test_calc_conditional_formatting(ctx, doc):
     assert len(rules_after) == 0, f"Expected rules to be cleared, but found {len(rules_after)}"
 
     # 5. Add two rules to test removing by index
-    _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C20:C22"], "operator": "GREATER", "formula1": "10", "style": "Result"
-    })
-    _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C20:C22"], "operator": "LESS", "formula1": "5", "style": "Result"
-    })
+    _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C20:C22"], "operator": "GREATER", "formula1": "10", "style": "Result"})
+    _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C20:C22"], "operator": "LESS", "formula1": "5", "style": "Result"})
 
     # 6. Remove the first rule by index
     res_remove_idx = _execute_calc_tool(doc, ctx, "conditional_formatting_remove", {"range": ["C20:C22"], "rule_index": 0})
@@ -72,13 +59,7 @@ def test_calc_conditional_formatting(ctx, doc):
     # 8. BETWEEN + list round-trip (extended operator uses operator_code in list when available)
     _execute_calc_tool(doc, ctx, "conditional_formatting_remove", {"range": ["C20:C22"]})
     _execute_calc_tool(doc, ctx, "write_range", {"range": ["C20:C22"], "values": [[5], [10], [15]]})
-    res_between = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C20:C22"],
-        "operator": "BETWEEN",
-        "formula1": "6",
-        "formula2": "12",
-        "style": "Result",
-    })
+    res_between = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C20:C22"], "operator": "BETWEEN", "formula1": "6", "formula2": "12", "style": "Result"})
     assert res_between.get("status") == "ok", f"BETWEEN add failed: {res_between}"
     res_lb = _execute_calc_tool(doc, ctx, "conditional_formatting_list", {"range": ["C20:C22"]})
     br = res_lb.get("rules", [])
@@ -88,11 +69,7 @@ def test_calc_conditional_formatting(ctx, doc):
     # 9. DUPLICATE (LibreOffice ConditionOperator2) — empty formula1
     _execute_calc_tool(doc, ctx, "conditional_formatting_remove", {"range": ["E20:E22"]})
     _execute_calc_tool(doc, ctx, "write_range", {"range": ["E20:E22"], "values": [[1], [1], [2]]})
-    res_dup = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["E20:E22"],
-        "operator": "DUPLICATE",
-        "style": "Result",
-    })
+    res_dup = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["E20:E22"], "operator": "DUPLICATE", "style": "Result"})
     assert res_dup.get("status") == "ok", f"DUPLICATE add failed: {res_dup}"
     res_ld = _execute_calc_tool(doc, ctx, "conditional_formatting_list", {"range": ["E20:E22"]})
     dr = res_ld.get("rules", [])
@@ -104,16 +81,8 @@ def test_calc_conditional_formatting(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_calc_conditional_formula_source_position(ctx, doc):
-    _execute_calc_tool(doc, ctx, "write_range", {
-        "range": ["C5:C9"],
-        "values": [[50], [150], [80], [200], [90]],
-    })
-    res_add = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C5:C9"],
-        "operator": "FORMULA",
-        "formula1": "C5>100",
-        "style": "Result",
-    })
+    _execute_calc_tool(doc, ctx, "write_range", {"range": ["C5:C9"], "values": [[50], [150], [80], [200], [90]]})
+    res_add = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C5:C9"], "operator": "FORMULA", "formula1": "C5>100", "style": "Result"})
     assert res_add.get("status") == "ok"
     res_list = _execute_calc_tool(doc, ctx, "conditional_formatting_list", {"range": ["C5:C9"]})
     rules = res_list.get("rules", [])
@@ -125,17 +94,8 @@ def test_calc_conditional_formula_source_position(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_conditional_formatting_inline_style(ctx, doc):
-    _execute_calc_tool(doc, ctx, "write_range", {
-        "range": ["C1:C3"],
-        "values": [[10], [200], [50]],
-    })
-    res1 = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C1:C3"],
-        "operator": "GREATER",
-        "formula1": "100",
-        "bg_color": "red",
-        "bold": True,
-    })
+    _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1:C3"], "values": [[10], [200], [50]]})
+    res1 = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C1:C3"], "operator": "GREATER", "formula1": "100", "bg_color": "red", "bold": True})
     assert res1.get("status") == "ok", res1
     assert res1.get("style") == "WA CF bg #FF0000 bold"
     assert res1.get("style_created") is True
@@ -152,13 +112,7 @@ def test_conditional_formatting_inline_style(ctx, doc):
     assert len(rules) == 1
     assert rules[0]["style"] == "WA CF bg #FF0000 bold"
 
-    res2 = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {
-        "range": ["C1:C3"],
-        "operator": "LESS",
-        "formula1": "20",
-        "bg_color": "red",
-        "bold": True,
-    })
+    res2 = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["C1:C3"], "operator": "LESS", "formula1": "20", "bg_color": "red", "bold": True})
     assert res2.get("status") == "ok", res2
     assert res2.get("style") == "WA CF bg #FF0000 bold"
     assert res2.get("style_created") is False
@@ -170,22 +124,12 @@ def test_conditional_formatting_inline_style(ctx, doc):
 @with_native_doc("calc")
 def test_conditional_formatting_refused_on_protected_sheet_uno(ctx, doc):
     sheet = doc.getSheets().getByIndex(0)
-    res_seed = _execute_calc_tool(
-        doc,
-        ctx,
-        "conditional_formatting_add",
-        {"range": ["A1:A3"], "operator": "GREATER", "formula1": "5", "style": "Result"},
-    )
+    res_seed = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["A1:A3"], "operator": "GREATER", "formula1": "5", "style": "Result"})
     assert res_seed.get("status") == "ok", res_seed
 
     sheet.protect("")
     try:
-        res_add = _execute_calc_tool(
-            doc,
-            ctx,
-            "conditional_formatting_add",
-            {"range": ["B1:B3"], "operator": "GREATER", "formula1": "10", "bg_color": "#112233"},
-        )
+        res_add = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["B1:B3"], "operator": "GREATER", "formula1": "10", "bg_color": "#112233"})
         assert res_add.get("status") == "error" and res_add.get("code") == "CELLS_PROTECTED", res_add
         cell_styles = doc.getStyleFamilies().getByName("CellStyles")
         assert not cell_styles.hasByName("WA CF bg #112233")

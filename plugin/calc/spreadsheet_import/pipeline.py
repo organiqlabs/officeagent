@@ -118,16 +118,7 @@ def _label_reader(doc: Any) -> LabelReader:
     return read
 
 
-def run_sheet_conversion(
-    doc: Any,
-    source_sheet: Any,
-    *,
-    scope: Literal["sheet", "selection"] = "sheet",
-    output_mode: Literal["new_sheet", "in_place"] = "new_sheet",
-    vectorize: bool = True,
-    verify: bool = True,
-    statements: bool = True,
-) -> dict[str, Any]:
+def run_sheet_conversion(doc: Any, source_sheet: Any, *, scope: Literal["sheet", "selection"] = "sheet", output_mode: Literal["new_sheet", "in_place"] = "new_sheet", vectorize: bool = True, verify: bool = True, statements: bool = True) -> dict[str, Any]:
     """Convert *source_sheet* (or the selection) to =PY() formulas, on a copy of the sheet or in place; return {"status", "report", "summary", "failed_verifications"}.
 
     *statements* false keeps each cell's code one expression.
@@ -155,13 +146,7 @@ def run_sheet_conversion(
     # In shared kernel mode a name a cell sets stays for the whole workbook and could replace one of the
     # user's initialization script, so the inputs keep data[i] there.
     read_labels = None if python_session_mode() == "shared" else _label_reader(doc)
-    formulas, report = build_converted_output_model(
-        model,
-        vectorize=vectorize,
-        sheet_bounds=sheet_bounds,
-        read_labels=read_labels,
-        statements=statements,
-    )
+    formulas, report = build_converted_output_model(model, vectorize=vectorize, sheet_bounds=sheet_bounds, read_labels=read_labels, statements=statements)
 
     with UndoStepOrRollback(doc, _("Convert Sheet to Python")):
         target_sheet = source_sheet
@@ -192,9 +177,4 @@ def run_sheet_conversion(
             else:
                 doc.calculateAll()
 
-    return {
-        "status": "partial" if failed_verifications else "ok",
-        "report": report.to_dict(),
-        "summary": report.summary(),
-        "failed_verifications": failed_verifications,
-    }
+    return {"status": "partial" if failed_verifications else "ok", "report": report.to_dict(), "summary": report.summary(), "failed_verifications": failed_verifications}

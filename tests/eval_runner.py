@@ -71,10 +71,7 @@ class EvalRunner:
         system_prompt = _call_on_main(get_chat_system_prompt_for_document, self.doc, "")
         doc_context = _call_on_main(get_document_context_for_chat, self.doc, 8000, ctx=self.ctx)
 
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Document Context:\n{doc_context}\n\nTask: {task}"}
-        ]
+        messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": f"Document Context:\n{doc_context}\n\nTask: {task}"}]
 
         # Choose tools based on category
         registry = _call_on_main(get_tools)
@@ -101,6 +98,7 @@ class EvalRunner:
                 t_name = func.get("name")
                 t_args_str = func.get("arguments", "{}")
                 from plugin.framework.json_utils import safe_json_loads
+
                 t_args = safe_json_loads(t_args_str)
                 if not isinstance(t_args, dict):
                     t_args = {}
@@ -108,6 +106,7 @@ class EvalRunner:
                 # Execute the tool on the main thread (the HTTP turn is not).
                 try:
                     from plugin.framework.tool import ToolContext
+
                     tctx = ToolContext(self.doc, self.ctx, doc_type, {}, "eval")
 
                     def _run_tool(name=t_name, ctx=tctx, tool_args=t_args):
@@ -190,13 +189,14 @@ Respond with only 'YES' or 'NO' and a short reason on the next line.
             f"  Passed: {self.passed} / {total} ({acc:.1f}%)",
             f"  Total Cost: ${self.total_cost:.4f}",
             f"  Intelligence-per-Dollar (IpD): {ipd:.1f} pass/$",
-            f"  Avg Latency: {sum(r['latency'] for r in self.results)/len(self.results):.2f}s" if self.results else ""
+            f"  Avg Latency: {sum(r['latency'] for r in self.results) / len(self.results):.2f}s" if self.results else "",
         ]
         return "\n".join(filter(None, summary))
 
     def get_results(self):
         """Return the detailed results list."""
         return self.results
+
 
 def run_benchmark_suite(ctx, doc, model_name=None, categories=["Writer", "Calc"], *, on_test_finished=None):
     """Main entry point to run the suite. Ported from EVALUATION_PLAN_DETAILED.md.
@@ -278,10 +278,4 @@ def run_benchmark_suite(ctx, doc, model_name=None, categories=["Writer", "Calc"]
         runner.run_test("Multimodal: Spatial Audit", "Looking at this diagram, is the 'Database' icon correctly connected to the 'Web Server'?", category="Multimodal")
         runner.run_test("Multimodal: Infographic Summary", "Summarize the key takeaways from this infographic image into the document.", category="Multimodal")
 
-    return {
-        "passed": runner.passed,
-        "failed": runner.failed,
-        "total_cost": runner.total_cost,
-        "results": runner.get_results(),
-        "summary": runner.get_summary()
-    }
+    return {"passed": runner.passed, "failed": runner.failed, "total_cost": runner.total_cost, "results": runner.get_results(), "summary": runner.get_summary()}

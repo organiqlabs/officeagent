@@ -35,9 +35,7 @@ def _ensure_headless_config() -> None:
     init_config(ctx)
 
 
-def get_writer_tool_registry(
-    services: ServiceRegistry | None = None,
-) -> Tuple[ServiceRegistry, ToolRegistry]:
+def get_writer_tool_registry(services: ServiceRegistry | None = None) -> Tuple[ServiceRegistry, ToolRegistry]:
     """Create and initialize an isolated ServiceRegistry and ToolRegistry loaded with Writer tools."""
     # Ensure config initialized with mock context for headless/isolated test execution
     _ensure_headless_config()
@@ -64,9 +62,7 @@ def get_writer_tool_registry(
     return services, tools
 
 
-def extract_full_writer_layout(
-    tools: ToolRegistry | None = None,
-) -> Dict[str, Any]:
+def extract_full_writer_layout(tools: ToolRegistry | None = None) -> Dict[str, Any]:
     """Extract the complete categorized layout of Writer tools.
 
     Returns a dictionary containing:
@@ -81,10 +77,7 @@ def extract_full_writer_layout(
     if tools is None:
         _services, tools = get_writer_tool_registry()
 
-    all_tools: List[ToolBase] = tools.get_tools(
-        doc_type="writer",
-        exclude_tiers=frozenset(),
-    )
+    all_tools: List[ToolBase] = tools.get_tools(doc_type="writer", exclude_tiers=frozenset())
 
     core_tools: List[ToolBase] = [t for t in all_tools if getattr(t, "tier", None) == "core"]
     specialized_tools: List[ToolBase] = [t for t in all_tools if getattr(t, "tier", None) == "specialized"]
@@ -99,15 +92,7 @@ def extract_full_writer_layout(
     for t in all_tools:
         mcp_schemas[t.name] = to_mcp_schema(t, doc_type="writer")
 
-    return {
-        "total_count": len(all_tools),
-        "core_tools": core_tools,
-        "specialized_tools": specialized_tools,
-        "control_tools": control_tools,
-        "domain_map": domain_map,
-        "all_tools": all_tools,
-        "mcp_schemas": mcp_schemas,
-    }
+    return {"total_count": len(all_tools), "core_tools": core_tools, "specialized_tools": specialized_tools, "control_tools": control_tools, "domain_map": domain_map, "all_tools": all_tools, "mcp_schemas": mcp_schemas}
 
 
 def validate_mcp_schema(schema: Dict[str, Any]) -> List[str]:
@@ -146,11 +131,7 @@ def validate_mcp_schema(schema: Dict[str, Any]) -> List[str]:
     return errors
 
 
-def generate_random_tool_arguments(
-    schema: Dict[str, Any],
-    rng: Any,
-    mutate_error_rate: float = 0.05,
-) -> Dict[str, Any]:
+def generate_random_tool_arguments(schema: Dict[str, Any], rng: Any, mutate_error_rate: float = 0.05) -> Dict[str, Any]:
     """Generate randomized input arguments based on a tool's JSON Schema."""
     args: Dict[str, Any] = {}
     input_schema = schema.get("inputSchema", {})
@@ -212,12 +193,7 @@ WRITER_MUTATE_READ_PAIRS: Mapping[str, Tuple[str, ...]] = {
 }
 
 
-def pick_followup_tool(
-    last_tool: str,
-    tool_names: List[str],
-    rng: Any,
-    pairs: Mapping[str, Tuple[str, ...]] | None = None,
-) -> str | None:
+def pick_followup_tool(last_tool: str, tool_names: List[str], rng: Any, pairs: Mapping[str, Tuple[str, ...]] | None = None) -> str | None:
     """Return a follow-up tool name if last_tool has a pair present in tool_names."""
     table = WRITER_MUTATE_READ_PAIRS if pairs is None else pairs
     candidates = [name for name in table.get(last_tool, ()) if name in tool_names]
@@ -226,15 +202,7 @@ def pick_followup_tool(
     return rng.choice(candidates)
 
 
-def run_randomized_mcp_fuzz(
-    handler: Any,
-    all_tools: List[ToolBase],
-    steps: int = 100,
-    duration_sec: float | None = None,
-    seed: int = 42,
-    mutate_error_rate: float = 0.05,
-    pair_bias: float = 0.4,
-) -> Dict[str, Any]:
+def run_randomized_mcp_fuzz(handler: Any, all_tools: List[ToolBase], steps: int = 100, duration_sec: float | None = None, seed: int = 42, mutate_error_rate: float = 0.05, pair_bias: float = 0.4) -> Dict[str, Any]:
     """Execute a randomized fuzzing loop over the full layout of Writer tools.
 
     Runs either for a fixed number of steps or until duration_sec expires.
@@ -287,12 +255,7 @@ def run_randomized_mcp_fuzz(
                 tool.execute = lambda *args, **kwargs: {"status": "ok", "fuzz_mocked": True}  # type: ignore[method-assign]
                 setattr(tool, "_fuzz_patched", True)
 
-            req = {
-                "jsonrpc": "2.0",
-                "id": completed_steps,
-                "method": "tools/call",
-                "params": {"name": tool_name, "arguments": arguments},
-            }
+            req = {"jsonrpc": "2.0", "id": completed_steps, "method": "tools/call", "params": {"name": tool_name, "arguments": arguments}}
             call_counts[tool_name] = call_counts.get(tool_name, 0) + 1
 
         elif action_type == "tools_list":
@@ -300,16 +263,7 @@ def run_randomized_mcp_fuzz(
         elif action_type == "ping":
             req = {"jsonrpc": "2.0", "id": completed_steps, "method": "ping"}
         else:
-            req = {
-                "jsonrpc": "2.0",
-                "id": completed_steps,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {},
-                    "clientInfo": {"name": "fizzbee_fuzzer", "version": "1.0"},
-                },
-            }
+            req = {"jsonrpc": "2.0", "id": completed_steps, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "fizzbee_fuzzer", "version": "1.0"}}}
 
         res = handler._process_jsonrpc(req)
         assert res is not None, f"Handler returned None on step {completed_steps} for request: {req}"
@@ -325,13 +279,4 @@ def run_randomized_mcp_fuzz(
     elapsed = time.time() - start_time
     rate = completed_steps / max(elapsed, 0.001)
 
-    return {
-        "status": "PASSED",
-        "steps_completed": completed_steps,
-        "elapsed_sec": round(elapsed, 3),
-        "calls_per_second": round(rate, 1),
-        "errors_handled": errors_encountered,
-        "unique_tools_invoked": len(call_counts),
-        "call_distribution": call_counts,
-        "paired_followups": paired_followups,
-    }
+    return {"status": "PASSED", "steps_completed": completed_steps, "elapsed_sec": round(elapsed, 3), "calls_per_second": round(rate, 1), "errors_handled": errors_encountered, "unique_tools_invoked": len(call_counts), "call_distribution": call_counts, "paired_followups": paired_followups}

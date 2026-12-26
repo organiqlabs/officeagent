@@ -12,10 +12,7 @@ from scripts.generate_open_index import main
 
 
 def _write_plan(docs: Path, extra_bullet: str = "") -> None:
-    (docs / "plan.md").write_text(
-        f"# P\n\n## Open\n\n- `[feature S many]` Do it.\n{extra_bullet}",
-        encoding="utf-8",
-    )
+    (docs / "plan.md").write_text(f"# P\n\n## Open\n\n- `[feature S many]` Do it.\n{extra_bullet}", encoding="utf-8")
 
 
 def test_check_passes_without_untracked_csv(tmp_path: Path) -> None:

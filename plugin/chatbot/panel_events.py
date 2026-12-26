@@ -6,12 +6,7 @@ from typing import Any
 from plugin.chatbot.panel_resize import set_pos_size_if_changed
 from plugin.chatbot.send_state import ButtonAction
 from plugin.framework.errors import suppress_disposed
-from plugin.framework.logging import (
-    is_hung_status,
-    set_waiting_for_user,
-    format_tool_call_for_display,
-    format_tool_result_for_display,
-)
+from plugin.framework.logging import is_hung_status, set_waiting_for_user, format_tool_call_for_display, format_tool_result_for_display
 
 log = logging.getLogger(__name__)
 
@@ -109,14 +104,7 @@ class PanelEventsController:
         set_waiting_for_user(True)
         self._panel._approval_query_for_engine = query
         controls: dict[str, tuple[str, bool]] = {}
-        backup: dict[str, Any] = {
-            "actions": (
-                self._panel._button_action,
-                self._panel._stop_button_action,
-                self._panel._clear_button_action,
-            ),
-            "controls": controls,
-        }
+        backup: dict[str, Any] = {"actions": (self._panel._button_action, self._panel._stop_button_action, self._panel._clear_button_action), "controls": controls}
         self._panel._approval_ui_backup = backup
         self._panel._button_action = ButtonAction.ACCEPT
         self._panel._stop_button_action = ButtonAction.CHANGE
@@ -124,11 +112,7 @@ class PanelEventsController:
 
         cache = self._panel._mnemonic_cache()
         with suppress_disposed("begin_inline_web_approval", logger=log):
-            for key, ctrl, label in (
-                ("send", self._panel.send_control, _("Accept")),
-                ("stop", self._panel.stop_control, _("Change")),
-                ("clear", self._panel.clear_control, _("Reject")),
-            ):
+            for key, ctrl, label in (("send", self._panel.send_control, _("Accept")), ("stop", self._panel.stop_control, _("Change")), ("clear", self._panel.clear_control, _("Reject"))):
                 m = ctrl.getModel() if ctrl else None
                 if not m:
                     continue
@@ -164,19 +148,11 @@ class PanelEventsController:
         self._panel._approval_query_for_engine = None
         b = self._panel._approval_ui_backup
         self._panel._approval_ui_backup = None
-        (
-            self._panel._button_action,
-            self._panel._stop_button_action,
-            self._panel._clear_button_action,
-        ) = b["actions"]
+        (self._panel._button_action, self._panel._stop_button_action, self._panel._clear_button_action) = b["actions"]
         with suppress_disposed("finish_inline_web_approval restore", logger=log):
             cache = self._panel._mnemonic_cache()
             controls = b["controls"]
-            for key, ctrl in (
-                ("send", self._panel.send_control),
-                ("stop", self._panel.stop_control),
-                ("clear", self._panel.clear_control),
-            ):
+            for key, ctrl in (("send", self._panel.send_control), ("stop", self._panel.stop_control), ("clear", self._panel.clear_control)):
                 if key in controls:
                     model = ctrl.getModel() if ctrl else None
                     if not model:

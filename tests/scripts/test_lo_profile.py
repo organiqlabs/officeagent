@@ -51,6 +51,7 @@ g_ImplementationHelper.addImplementation(SeedTest, "org.extension.writeragent.Se
 # str(Path) so the expected argv uses backslashes on Windows, like the code under test.
 _UNOPKG = str(Path("/fake/bin/unopkg"))
 
+
 def _oxt(tmp_path: Path) -> Path:
     """Tiny extension with one Python component and a CalcAddIns.xcu, like OfficeAgent's."""
     oxt = tmp_path / "SeedTest.oxt"
@@ -205,11 +206,7 @@ def test_register_happy_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
 
     assert pids_queried == [None]
     assert killed == [[111, 222]]
-    assert calls == [
-        ([_UNOPKG, "remove", "id1"], None),
-        ([_UNOPKG, "remove", "id2"], None),
-        ([_UNOPKG, "add", str(oxt.resolve())], None),
-    ]
+    assert calls == [([_UNOPKG, "remove", "id1"], None), ([_UNOPKG, "remove", "id2"], None), ([_UNOPKG, "add", str(oxt.resolve())], None)]
     assert not lock1.exists()
     assert not lock2.exists()
     assert not pmap.exists()

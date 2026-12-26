@@ -73,15 +73,7 @@ Function Primes(n As Long, unused)
 End Function
 """
 _NUMBERS = (0, 1, 2.5, -7.5, 1234.567)
-_CASES = {
-    "Commission": (_NUMBERS, (0, 3)),
-    "Whole": (_NUMBERS, (2, -3)),
-    "Half": (_NUMBERS, _NUMBERS),
-    "Initials": (("", "ada lovelace", "a,b", "Mia"), (" ", ",")),
-    "Due": ((45351, 45657, 36526), (0, 1, 13, -5)),
-    "OptionPrice": ((0, 80, 100.5, 180), (90, 100)),
-    "Primes": ((1, 2, 30, 97), (0,)),
-}
+_CASES = {"Commission": (_NUMBERS, (0, 3)), "Whole": (_NUMBERS, (2, -3)), "Half": (_NUMBERS, _NUMBERS), "Initials": (("", "ada lovelace", "a,b", "Mia"), (" ", ",")), "Due": ((45351, 45657, 36526), (0, 1, 13, -5)), "OptionPrice": ((0, 80, 100.5, 180), (90, 100)), "Primes": ((1, 2, 30, 97), (0,))}
 
 
 @native_test

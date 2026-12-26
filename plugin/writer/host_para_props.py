@@ -24,14 +24,7 @@ from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence, cast
 import uno
 
 from plugin.doc.compound_undo import ControllerLock
-from plugin.doc.text_helpers import (
-    CLEARABLE_PARA_PROPERTIES,
-    enumerable_range,
-    iter_elements,
-    reset_properties_to_default,
-    set_paragraph_background,
-    visible_portions,
-)
+from plugin.doc.text_helpers import CLEARABLE_PARA_PROPERTIES, enumerable_range, iter_elements, reset_properties_to_default, set_paragraph_background, visible_portions
 from plugin.framework.errors import ToolExecutionError
 from plugin.framework.uno_context import supports_service, uno_any
 from . import html_import_styles, record_changes
@@ -39,21 +32,7 @@ from .edit_locks import BLOCKING_BREAK_TYPES, BREAK_CHECK_PROPS, direct_break_la
 from .math.math_mml_export import is_display_formula_paragraph
 
 
-_STAMPED_CHAR_STYLE_PROPS = (
-    "CharHeight",
-    "CharHeightAsian",
-    "CharHeightComplex",
-    "CharPosture",
-    "CharPostureAsian",
-    "CharPostureComplex",
-    "CharColor",
-    "CharWeight",
-    "CharWeightAsian",
-    "CharWeightComplex",
-    "CharFontName",
-    "CharFontNameAsian",
-    "CharFontNameComplex",
-)
+_STAMPED_CHAR_STYLE_PROPS = ("CharHeight", "CharHeightAsian", "CharHeightComplex", "CharPosture", "CharPostureAsian", "CharPostureComplex", "CharColor", "CharWeight", "CharWeightAsian", "CharWeightComplex", "CharFontName", "CharFontNameAsian", "CharFontNameComplex")
 
 # Direct paragraph properties in SwHTMLParser::CallParser's GetParaAttr item set
 # (sw/source/filter/html/swhtml.cxx:586-591: RES_PARATR_BEGIN..RES_PARATR_CONNECT_BORDER
@@ -99,20 +78,7 @@ _STAMPED_PARA_PROPERTIES = CLEARABLE_PARA_PROPERTIES + (
 
 # Direct paragraph properties outside swhtml.cxx:586-591 (copied by lcl_CopyStyle,
 # DocumentRedlineManager.cxx:433-436, or left on reused host paragraphs).
-_NON_STAMPED_PARA_PROPERTIES = (
-    "LeftBorder",
-    "RightBorder",
-    "TopBorder",
-    "BottomBorder",
-    "LeftBorderDistance",
-    "RightBorderDistance",
-    "TopBorderDistance",
-    "BottomBorderDistance",
-    "ParaShadowFormat",
-    "OutlineLevel",
-    "WritingMode",
-    "WritingModeAutomatic",
-)
+_NON_STAMPED_PARA_PROPERTIES = ("LeftBorder", "RightBorder", "TopBorder", "BottomBorder", "LeftBorderDistance", "RightBorderDistance", "TopBorderDistance", "BottomBorderDistance", "ParaShadowFormat", "OutlineLevel", "WritingMode", "WritingModeAutomatic")
 
 STAMPED_STYLE_PROPS = _STAMPED_CHAR_STYLE_PROPS + _STAMPED_PARA_PROPERTIES
 
@@ -125,26 +91,13 @@ ABSORB_PARA_PROPERTIES = _STAMPED_PARA_PROPERTIES + _NON_STAMPED_PARA_PROPERTIES
 # SwTextNode::MakeNewTextNode (sw/source/core/txtnode/ndtxt.cxx:3117-3163) strips break and page
 # style from appended nodes, and lcl_RstAttr (sw/source/core/doc/docfmt.cxx:120-216) will not
 # reset them anyway, so they are never part of the stamp.
-HOST_PARA_PROPERTIES = ABSORB_PARA_PROPERTIES + (
-    "BreakType",
-    "PageDescName",
-    "PageNumberOffset",
-)
+HOST_PARA_PROPERTIES = ABSORB_PARA_PROPERTIES + ("BreakType", "PageDescName", "PageNumberOffset")
 
 # UNO properties that share one Writer SfxPoolItem (RES_UL_SPACE, RES_BOX, RES_PARATR_ADJUST,
 # RES_PARATR_DROP, RES_PARATR_HYPHENZONE): resetting or setting one affects its siblings.
 _SHARED_ITEM_GROUPS = (
     frozenset({"ParaTopMargin", "ParaBottomMargin", "ParaContextMargin"}),
-    frozenset({
-        "LeftBorder",
-        "RightBorder",
-        "TopBorder",
-        "BottomBorder",
-        "LeftBorderDistance",
-        "RightBorderDistance",
-        "TopBorderDistance",
-        "BottomBorderDistance",
-    }),
+    frozenset({"LeftBorder", "RightBorder", "TopBorder", "BottomBorder", "LeftBorderDistance", "RightBorderDistance", "TopBorderDistance", "BottomBorderDistance"}),
     frozenset({"ParaAdjust", "ParaLastLineAdjust", "ParaExpandSingleWord"}),
     frozenset({"DropCapFormat", "DropCapWholeWord"}),
     frozenset(n for n in _STAMPED_PARA_PROPERTIES if "Hyphenation" in n),
@@ -153,11 +106,7 @@ _SHARED_ITEM_GROUPS = (
 
 # An indent measured in characters, as East Asian Word files have, reads as None under its plain name,
 # which cannot be written back. The unit name carries the number with its unit.
-_UNIT_PROPERTIES = {
-    "ParaLeftMargin": "ParaLeftMarginUnit",
-    "ParaRightMargin": "ParaRightMarginUnit",
-    "ParaFirstLineIndent": "ParaFirstLineIndentUnit",
-}
+_UNIT_PROPERTIES = {"ParaLeftMargin": "ParaLeftMarginUnit", "ParaRightMargin": "ParaRightMarginUnit", "ParaFirstLineIndent": "ParaFirstLineIndentUnit"}
 
 
 def supported_para_names(para: Any, names: Sequence[str]) -> tuple[str, ...]:
@@ -166,11 +115,7 @@ def supported_para_names(para: Any, names: Sequence[str]) -> tuple[str, ...]:
     return tuple(n for n in names if info.hasPropertyByName(n))
 
 
-_TYPED_SEQUENCE_PROPS = {
-    "ParaTabStops": "[]com.sun.star.style.TabStop",
-    "CharInteropGrabBag": "[]com.sun.star.beans.PropertyValue",
-    "ParaInteropGrabBag": "[]com.sun.star.beans.PropertyValue",
-}
+_TYPED_SEQUENCE_PROPS = {"ParaTabStops": "[]com.sun.star.style.TabStop", "CharInteropGrabBag": "[]com.sun.star.beans.PropertyValue", "ParaInteropGrabBag": "[]com.sun.star.beans.PropertyValue"}
 
 
 def set_para_props(target: Any, props: Mapping[str, Any]) -> None:
@@ -189,19 +134,11 @@ def set_para_props(target: Any, props: Mapping[str, Any]) -> None:
     """
     if not props:
         return
-    values = tuple(
-        uno_any(_TYPED_SEQUENCE_PROPS[n], v) if n in _TYPED_SEQUENCE_PROPS else v
-        for n, v in props.items()
-    )
+    values = tuple(uno_any(_TYPED_SEQUENCE_PROPS[n], v) if n in _TYPED_SEQUENCE_PROPS else v for n, v in props.items())
     uno.invoke(target, "setPropertyValues", cast("Any", (tuple(props), values)))
 
 
-def reset_para_props_preserving_siblings(
-    para: Any,
-    to_reset: Sequence[str],
-    *,
-    should_keep: Callable[[str, Any], bool],
-) -> None:
+def reset_para_props_preserving_siblings(para: Any, to_reset: Sequence[str], *, should_keep: Callable[[str, Any], bool]) -> None:
     """Reset *to_reset* on *para* while preserving direct siblings in shared ``SfxPoolItem`` groups."""
     if not to_reset:
         return
@@ -287,15 +224,7 @@ def imported_para_props(host: HostPara | None) -> dict[str, Any]:
     return {k: v for k, v in host.props.items() if k in ABSORB_PARA_PROPERTIES}
 
 
-def restore_host_para_props(
-    model: Any,
-    new_elems: Iterable[Any],
-    hosts: Sequence[HostPara | None],
-    content: str,
-    *,
-    stamped: Mapping[str, Any],
-    first_host_kept: bool,
-) -> None:
+def restore_host_para_props(model: Any, new_elems: Iterable[Any], hosts: Sequence[HostPara | None], content: str, *, stamped: Mapping[str, Any], first_host_kept: bool) -> None:
     """Restore saved direct paragraph properties onto *new_elems* and clear stamped values.
 
     *hosts* comes from ``range_host_paragraphs`` / ``host_paragraphs_from_elements`` before the
@@ -351,11 +280,7 @@ def restore_host_para_props(
             if not target_props and not stamped:
                 continue
             css = block_paras[para_idx] if para_idx < len(block_paras) else None
-            explicit_uno = (
-                {u for u, _unused in html_import_styles.parse_data_lo_para(css)[0].values()}
-                if css
-                else set()
-            )
+            explicit_uno = {u for u, _unused in html_import_styles.parse_data_lo_para(css)[0].values()} if css else set()
             # place_formulas centers a display formula's paragraph before this restore runs.
             # Treat that centering as content so it is neither reset as a stamp nor overwritten
             # by the host's ParaAdjust.
@@ -364,26 +289,11 @@ def restore_host_para_props(
             explicit_uno |= {_UNIT_PROPERTIES[name] for name in explicit_uno & _UNIT_PROPERTIES.keys()}
             check_names = tuple(dict.fromkeys((*target_props, *stamped)))
             current = direct_para_values(para, check_names)
-            to_reset = [
-                name
-                for name, stamp_val in stamped.items()
-                if name not in target_props
-                and name not in explicit_uno
-                and name in current
-                and current[name] == stamp_val
-            ]
+            to_reset = [name for name, stamp_val in stamped.items() if name not in target_props and name not in explicit_uno and name in current and current[name] == stamp_val]
             reset_set = set(to_reset)
             if to_reset:
-                reset_para_props_preserving_siblings(
-                    para,
-                    to_reset,
-                    should_keep=lambda sib, val: (
-                        sib not in target_props and (sib in explicit_uno or val != stamped.get(sib))
-                    ),
-                )
-            shared_with_touched = {
-                p for g in _SHARED_ITEM_GROUPS if g & (explicit_uno | reset_set) for p in g
-            }
+                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: (sib not in target_props and (sib in explicit_uno or val != stamped.get(sib))))
+            shared_with_touched = {p for g in _SHARED_ITEM_GROUPS if g & (explicit_uno | reset_set) for p in g}
             writes: dict[str, Any] = {}
             style_values: dict[str, Any] | None = None
             for name, value in target_props.items():
@@ -433,14 +343,7 @@ def _direct_para_breaks(props: Mapping[str, Any]) -> list[tuple[str, str, int | 
     return out
 
 
-def raise_if_direct_breaks_lost(
-    hosts: Sequence[HostPara | None],
-    new_elems: Sequence[Any] | Callable[[], Sequence[Any]],
-    *,
-    partial_last: bool = False,
-    code: str = "OBJECT_IN_REPLACE_RANGE",
-    full_document: bool = False,
-) -> None:
+def raise_if_direct_breaks_lost(hosts: Sequence[HostPara | None], new_elems: Sequence[Any] | Callable[[], Sequence[Any]], *, partial_last: bool = False, code: str = "OBJECT_IN_REPLACE_RANGE", full_document: bool = False) -> None:
     """Raise inside the write's undo group when an untracked replace drops a direct break or page style on paragraph 2+.
 
     *hosts* is the pre-clear element snapshot; index 0 keeps its host paragraph's break and
@@ -450,11 +353,7 @@ def raise_if_direct_breaks_lost(
     ``new_elems[-1]`` even when the total element count changed. Callers run this inside the
     write's undo group so raising rolls the edit back cleanly.
     """
-    expected = [
-        (idx, brks)
-        for idx in range(1, len(hosts))
-        if (host := hosts[idx]) is not None and (brks := _direct_para_breaks(host.props))
-    ]
+    expected = [(idx, brks) for idx in range(1, len(hosts)) if (host := hosts[idx]) is not None and (brks := _direct_para_breaks(host.props))]
     if not expected:
         return
     elems = list(new_elems) if isinstance(new_elems, Sequence) else list(new_elems())
@@ -476,7 +375,4 @@ def raise_if_direct_breaks_lost(
                 lost_labels.append(direct_break_label(kind_tag, val))
     if lost_labels:
         subject = ", ".join(dict.fromkeys(lost_labels))
-        raise ToolExecutionError(
-            object_lock_message(subject, code=code, full_document=full_document),
-            code=code,
-        )
+        raise ToolExecutionError(object_lock_message(subject, code=code, full_document=full_document), code=code)

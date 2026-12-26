@@ -59,31 +59,18 @@ def test_get_calc_context_for_chat_requires_ctx():
 
 
 def test_get_calc_context_for_chat_omits_leading_underscore_sheets():
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:B2",
-        "row_count": 2,
-        "col_count": 2,
-        "headers": ["A", "B"],
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:B2", "row_count": 2, "col_count": 2, "headers": ["A", "B"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
     model.getURL.return_value = "file:///tmp/demo.ods"
-    model.getSheets.return_value.getElementNames.return_value = (
-        "Sheet1",
-        "_foo",
-        "__Anonymous_Sheet_DB__0",
-    )
+    model.getSheets.return_value.getElementNames.return_value = ("Sheet1", "_foo", "__Anonymous_Sheet_DB__0")
     controller = MagicMock()
     controller.getSelection.return_value = None
     model.getCurrentController.return_value = controller
     bridge = MagicMock()
     bridge.get_active_sheet.return_value.getName.return_value = "Sheet1"
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer):
         text = get_calc_context_for_chat(model, ctx=object())
     assert "Sheets: ['Sheet1']" in text
     assert "_foo" not in text
@@ -118,9 +105,7 @@ def test_get_sheet_summary_header_normalization():
     addr = MagicMock(StartColumn=0, StartRow=0, EndColumn=4, EndRow=1)
     sheet.createCursor.return_value.getRangeAddress.return_value = addr
     header_range = sheet.getCellRangeByPosition.return_value
-    header_range.getDataArray.return_value = (
-        ("Name", 2024.0, 0.0, "A, B", ""),
-    )
+    header_range.getDataArray.return_value = (("Name", 2024.0, 0.0, "A, B", ""),)
 
     def _header_cell(col, _row):
         cell = MagicMock()
@@ -160,13 +145,7 @@ def test_get_sheet_summary_header_uses_display_string_for_formatted_dates():
 
 def test_get_calc_context_for_chat_caps_columns_at_100():
     headers = [f"Col{i}" for i in range(105)]
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:DA1",
-        "row_count": 1,
-        "col_count": 105,
-        "headers": headers,
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:DA1", "row_count": 1, "col_count": 105, "headers": headers}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
@@ -177,10 +156,7 @@ def test_get_calc_context_for_chat_caps_columns_at_100():
     controller = MagicMock()
     controller.getSelection.return_value = None
     model.getCurrentController.return_value = controller
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer):
         text = get_calc_context_for_chat(model, ctx=object())
     assert "Col0" in text
     assert "Col99" in text
@@ -189,13 +165,7 @@ def test_get_calc_context_for_chat_caps_columns_at_100():
 
 
 def test_get_calc_context_for_chat_truncation():
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:B10",
-        "row_count": 10,
-        "col_count": 2,
-        "headers": ["ColA", "ColB"],
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:B10", "row_count": 10, "col_count": 2, "headers": ["ColA", "ColB"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
@@ -207,10 +177,7 @@ def test_get_calc_context_for_chat_truncation():
     controller.getSelection.return_value = None
     model.getCurrentController.return_value = controller
 
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer):
         out = get_calc_context_for_chat(model, max_context=50, ctx=object())
         assert out.endswith("\n\n[... document truncated ...]")
         assert len(out) == 50 + len("\n\n[... document truncated ...]")
@@ -223,13 +190,7 @@ def test_get_calc_context_for_chat_truncation():
 
 
 def test_get_calc_context_for_chat_long_selection_truncation():
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:B10",
-        "row_count": 10,
-        "col_count": 2,
-        "headers": ["ColA", "ColB"],
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:B10", "row_count": 10, "col_count": 2, "headers": ["ColA", "ColB"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
@@ -247,32 +208,19 @@ def test_get_calc_context_for_chat_long_selection_truncation():
     inspector = MagicMock()
     inspector.read_range.return_value = [[{"value": "V" * 200}, {"value": "W" * 200}]]
 
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-        patch("plugin.calc.analyzer.CellInspector", return_value=inspector),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer), patch("plugin.calc.analyzer.CellInspector", return_value=inspector):
         out = get_calc_context_for_chat(model, max_context=150, ctx=object())
     assert out.endswith("\n\n[... document truncated ...]")
     assert len(out) == 150 + len("\n\n[... document truncated ...]")
 
 
 def test_get_calc_context_for_chat_hidden_active_sheet_omits_selection():
-    visible_summary = {
-        "sheet_name": "Sales",
-        "used_range": "A1:B2",
-        "row_count": 2,
-        "col_count": 2,
-        "headers": ["A", "B"],
-    }
+    visible_summary = {"sheet_name": "Sales", "used_range": "A1:B2", "row_count": 2, "col_count": 2, "headers": ["A", "B"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = visible_summary
     model = MagicMock()
     model.getURL.return_value = "file:///tmp/demo.ods"
-    model.getSheets.return_value.getElementNames.return_value = (
-        "__Anonymous_Sheet_DB__0",
-        "Sales",
-    )
+    model.getSheets.return_value.getElementNames.return_value = ("__Anonymous_Sheet_DB__0", "Sales")
     bridge = MagicMock()
     bridge.get_active_sheet.return_value.getName.return_value = "__Anonymous_Sheet_DB__0"
 
@@ -281,10 +229,7 @@ def test_get_calc_context_for_chat_hidden_active_sheet_omits_selection():
     controller.getSelection.return_value = selection
     model.getCurrentController.return_value = controller
 
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer):
         text = get_calc_context_for_chat(model, ctx=object())
 
     assert "Active Tab: __Anonymous_Sheet_DB__0 (internal; not summarized)" in text
@@ -298,13 +243,7 @@ def test_get_calc_context_for_chat_hidden_active_sheet_omits_selection():
 
 @pytest.mark.parametrize("scenario", ["none_controller", "selection_error", "read_range_error"])
 def test_get_calc_context_for_chat_selection_failure_preserves_summary(scenario):
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:B2",
-        "row_count": 2,
-        "col_count": 2,
-        "headers": ["A", "B"],
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:B2", "row_count": 2, "col_count": 2, "headers": ["A", "B"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
@@ -329,11 +268,7 @@ def test_get_calc_context_for_chat_selection_failure_preserves_summary(scenario)
     inspector = MagicMock()
     inspector.read_range.side_effect = RuntimeError("range read error")
 
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-        patch("plugin.calc.analyzer.CellInspector", return_value=inspector),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer), patch("plugin.calc.analyzer.CellInspector", return_value=inspector):
         text = get_calc_context_for_chat(model, ctx=object())
 
     assert "Active Sheet: Sheet1" in text
@@ -342,13 +277,7 @@ def test_get_calc_context_for_chat_selection_failure_preserves_summary(scenario)
 
 
 def test_get_calc_context_for_chat_disposed_from_read_range():
-    summary = {
-        "sheet_name": "Sheet1",
-        "used_range": "A1:B2",
-        "row_count": 2,
-        "col_count": 2,
-        "headers": ["A", "B"],
-    }
+    summary = {"sheet_name": "Sheet1", "used_range": "A1:B2", "row_count": 2, "col_count": 2, "headers": ["A", "B"]}
     analyzer = MagicMock()
     analyzer.get_sheet_summary.return_value = summary
     model = MagicMock()
@@ -365,11 +294,7 @@ def test_get_calc_context_for_chat_disposed_from_read_range():
     inspector = MagicMock()
     inspector.read_range.side_effect = DisposedException("object disposed")
 
-    with (
-        patch("plugin.calc.analyzer.CalcBridge", return_value=bridge),
-        patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer),
-        patch("plugin.calc.analyzer.CellInspector", return_value=inspector),
-    ):
+    with patch("plugin.calc.analyzer.CalcBridge", return_value=bridge), patch("plugin.calc.analyzer.SheetAnalyzer", return_value=analyzer), patch("plugin.calc.analyzer.CellInspector", return_value=inspector):
         with pytest.raises(DocumentDisposedError):
             get_calc_context_for_chat(model, ctx=object())
 
@@ -494,34 +419,21 @@ def test_get_sheet_summary_columns_with_letters():
     sheet.getName.return_value = "Sheet1"
 
     # Used area starts at column B (index 1) with a blank header in C.
-    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(
-        StartColumn=1, StartRow=1, EndColumn=3, EndRow=4
-    )
+    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(StartColumn=1, StartRow=1, EndColumn=3, EndRow=4)
     sheet.getCellRangeByPosition.return_value.getDataArray.return_value = (("Amount", "", "Notes"),)
     summary_b = SheetAnalyzer(bridge).get_sheet_summary(include_extras=False)
     assert summary_b["headers"] == ["Amount", None, "Notes"]
-    assert summary_b["columns"] == [
-        {"col": "B", "header": "Amount"},
-        {"col": "C", "header": None},
-        {"col": "D", "header": "Notes"},
-    ]
+    assert summary_b["columns"] == [{"col": "B", "header": "Amount"}, {"col": "C", "header": None}, {"col": "D", "header": "Notes"}]
 
     # Used area starts at column A (index 0).
-    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(
-        StartColumn=0, StartRow=0, EndColumn=1, EndRow=2
-    )
+    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(StartColumn=0, StartRow=0, EndColumn=1, EndRow=2)
     sheet.getCellRangeByPosition.return_value.getDataArray.return_value = (("Name", "Amt"),)
     summary_a = SheetAnalyzer(bridge).get_sheet_summary(include_extras=False)
     assert summary_a["headers"] == ["Name", "Amt"]
-    assert summary_a["columns"] == [
-        {"col": "A", "header": "Name"},
-        {"col": "B", "header": "Amt"},
-    ]
+    assert summary_a["columns"] == [{"col": "A", "header": "Name"}, {"col": "B", "header": "Amt"}]
 
     # Empty sheet does not fail (both single blank A1 and empty data array).
-    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(
-        StartColumn=0, StartRow=0, EndColumn=0, EndRow=0
-    )
+    sheet.createCursor.return_value.getRangeAddress.return_value = MagicMock(StartColumn=0, StartRow=0, EndColumn=0, EndRow=0)
     sheet.getCellRangeByPosition.return_value.getCellByPosition.return_value.getFormula.return_value = ""
     sheet.getCellRangeByPosition.return_value.getDataArray.return_value = (("",),)
     empty_a1 = SheetAnalyzer(bridge).get_sheet_summary(include_extras=False)

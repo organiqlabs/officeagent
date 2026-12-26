@@ -154,10 +154,7 @@ else:
         from com.sun.star.document import XDocumentEventListener as _XDocumentEventListenerParent
         from com.sun.star.sheet import XActivationEventListener as _XActivationEventListenerParent
         from com.sun.star.container import XContainerListener as _XContainerListenerParent
-        from com.sun.star.util import (
-            XCloseListener as _XCloseListenerParent,
-            XModifyListener as _XModifyListenerParent,
-        )
+        from com.sun.star.util import XCloseListener as _XCloseListenerParent, XModifyListener as _XModifyListenerParent
         from com.sun.star.frame import XTerminateListener as _XTerminateListenerParent
         from com.sun.star.frame import XStatusListener as _XStatusListenerParent
 
@@ -674,11 +671,7 @@ def controller_alive(controller: Any) -> bool:
 class _NewDocListener(BaseDocumentEventListener):
     """Global document-event listener dispatching to the installer's callbacks."""
 
-    def __init__(
-        self,
-        register_controller: Callable[[Any], None],
-        on_unload: Callable[[Any], None] | None = None,
-    ) -> None:
+    def __init__(self, register_controller: Callable[[Any], None], on_unload: Callable[[Any], None] | None = None) -> None:
         self._register_controller = register_controller
         self._on_unload = on_unload
 
@@ -708,13 +701,7 @@ class _NewDocListener(BaseDocumentEventListener):
             self._register_controller(source.getCurrentController())
 
 
-def install_view_doc_listener(
-    ctx: Any,
-    register_controller: Callable[[Any], None],
-    log_label: str,
-    *,
-    on_unload: Callable[[Any], None] | None = None,
-) -> Any:
+def install_view_doc_listener(ctx: Any, register_controller: Callable[[Any], None], log_label: str, *, on_unload: Callable[[Any], None] | None = None) -> Any:
     """Attach a global listener that invokes register_controller on view/load events.
 
     When on_unload is provided, OnUnload events pass the document model to that callback.

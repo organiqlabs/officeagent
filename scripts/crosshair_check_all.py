@@ -52,14 +52,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.crosshair_stream import (
-    PrevLineClock,
-    _TeeTextIO,
-    cover_fqns_for_module,
-    discover_deal_plugin_files,
-    emit_tagged_line,
-    run_crosshair,
-)
+from scripts.crosshair_stream import PrevLineClock, _TeeTextIO, cover_fqns_for_module, discover_deal_plugin_files, emit_tagged_line, run_crosshair
 
 DEFAULT_LOG = Path("build/crosshair-check-all.log")
 # Regular: short per-condition slices so many callables get poked inside the wall.
@@ -100,25 +93,10 @@ def resolve_check_budget(*, deep: bool = False, medium: bool = False) -> CheckBu
     if deep and medium:
         raise ValueError("--deep and --medium are mutually exclusive")
     if deep:
-        return CheckBudget(
-            mode="deep",
-            max_uninteresting=DEEP_MAX_UNINTERESTING,
-            per_condition_timeout=None,
-            module_wall_timeout=None,
-        )
+        return CheckBudget(mode="deep", max_uninteresting=DEEP_MAX_UNINTERESTING, per_condition_timeout=None, module_wall_timeout=None)
     if medium:
-        return CheckBudget(
-            mode="medium",
-            max_uninteresting=MEDIUM_MAX_UNINTERESTING,
-            per_condition_timeout=MEDIUM_PER_CONDITION_TIMEOUT_SEC,
-            module_wall_timeout=MEDIUM_MODULE_WALL_TIMEOUT_SEC,
-        )
-    return CheckBudget(
-        mode="regular",
-        max_uninteresting=REGULAR_MAX_UNINTERESTING,
-        per_condition_timeout=REGULAR_PER_CONDITION_TIMEOUT_SEC,
-        module_wall_timeout=REGULAR_MODULE_WALL_TIMEOUT_SEC,
-    )
+        return CheckBudget(mode="medium", max_uninteresting=MEDIUM_MAX_UNINTERESTING, per_condition_timeout=MEDIUM_PER_CONDITION_TIMEOUT_SEC, module_wall_timeout=MEDIUM_MODULE_WALL_TIMEOUT_SEC)
+    return CheckBudget(mode="regular", max_uninteresting=REGULAR_MAX_UNINTERESTING, per_condition_timeout=REGULAR_PER_CONDITION_TIMEOUT_SEC, module_wall_timeout=REGULAR_MODULE_WALL_TIMEOUT_SEC)
 
 
 def _posix_rel(path: Path) -> str:
@@ -141,10 +119,7 @@ def module_check_bounds(budget: CheckBudget, rel: str) -> tuple[int, int | None]
     """Per-module CrossHair bounds; regular mode tightens payload_codec only."""
     key = rel if rel.startswith("plugin/") else _schedule_key(Path(rel))
     if budget.mode == "regular" and key == PAYLOAD_CODEC_REL:
-        return (
-            PAYLOAD_CODEC_REGULAR_MAX_UNINTERESTING,
-            PAYLOAD_CODEC_REGULAR_PER_CONDITION_TIMEOUT_SEC,
-        )
+        return (PAYLOAD_CODEC_REGULAR_MAX_UNINTERESTING, PAYLOAD_CODEC_REGULAR_PER_CONDITION_TIMEOUT_SEC)
     return budget.max_uninteresting, budget.per_condition_timeout
 
 
@@ -187,62 +162,18 @@ def start_at_status_line(start_at: int, total: int) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CrossHair check all deal-instrumented plugin modules")
-    parser.add_argument(
-        "targets",
-        nargs="*",
-        help="Optional file paths (default: every plugin/**/*.py with a @deal.* decorator)",
-    )
-    parser.add_argument(
-        "--plugin-root",
-        type=Path,
-        default=Path("plugin"),
-        help="Plugin tree to scan when no targets given (default: plugin)",
-    )
-    parser.add_argument(
-        "--log",
-        type=Path,
-        default=DEFAULT_LOG,
-        help=f"Tee formatted output here (default: {DEFAULT_LOG})",
-    )
+    parser.add_argument("targets", nargs="*", help="Optional file paths (default: every plugin/**/*.py with a @deal.* decorator)")
+    parser.add_argument("--plugin-root", type=Path, default=Path("plugin"), help="Plugin tree to scan when no targets given (default: plugin)")
+    parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help=f"Tee formatted output here (default: {DEFAULT_LOG})")
     parser.add_argument("--list", action="store_true", help="Print discovered files and exit")
-    parser.add_argument(
-        "--start-at",
-        type=int,
-        default=1,
-        metavar="N",
-        help="1-based module index; skip files before N (default 1)",
-    )
+    parser.add_argument("--start-at", type=int, default=1, metavar="N", help="1-based module index; skip files before N (default 1)")
     parser.add_argument("-q", "--quiet", action="store_true", help="Only errors/fatals and final banner")
     parser.add_argument("--raw", action="store_true", help="Also print suppressed CrossHair -v spam")
     mode_group = parser.add_mutually_exclusive_group()
-    mode_group.add_argument(
-        "--medium",
-        action="store_true",
-        help=(
-            f"Medium mode: max_uninteresting_iterations={MEDIUM_MAX_UNINTERESTING}, "
-            f"per_condition_timeout={MEDIUM_PER_CONDITION_TIMEOUT_SEC}s, "
-            f"module_wall={MEDIUM_MODULE_WALL_TIMEOUT_SEC}s"
-        ),
-    )
-    mode_group.add_argument(
-        "--deep",
-        action="store_true",
-        help=(
-            f"Deep mode: max_uninteresting_iterations={DEEP_MAX_UNINTERESTING}, "
-            "no per_condition_timeout (default regular: "
-            f"{REGULAR_MAX_UNINTERESTING} iters / {REGULAR_PER_CONDITION_TIMEOUT_SEC}s)"
-        ),
-    )
-    parser.add_argument(
-        "--fail-fast",
-        action="store_true",
-        help="Stop after the first module that fails (default: continue and summarize)",
-    )
-    parser.add_argument(
-        "--include-skipped",
-        action="store_true",
-        help="Also analyze CROSSHAIR_CHECK_ALL_SKIP modules (engine-crash hosts)",
-    )
+    mode_group.add_argument("--medium", action="store_true", help=(f"Medium mode: max_uninteresting_iterations={MEDIUM_MAX_UNINTERESTING}, per_condition_timeout={MEDIUM_PER_CONDITION_TIMEOUT_SEC}s, module_wall={MEDIUM_MODULE_WALL_TIMEOUT_SEC}s"))
+    mode_group.add_argument("--deep", action="store_true", help=(f"Deep mode: max_uninteresting_iterations={DEEP_MAX_UNINTERESTING}, no per_condition_timeout (default regular: {REGULAR_MAX_UNINTERESTING} iters / {REGULAR_PER_CONDITION_TIMEOUT_SEC}s)"))
+    parser.add_argument("--fail-fast", action="store_true", help="Stop after the first module that fails (default: continue and summarize)")
+    parser.add_argument("--include-skipped", action="store_true", help="Also analyze CROSSHAIR_CHECK_ALL_SKIP modules (engine-crash hosts)")
     args = parser.parse_args(argv)
 
     budget = resolve_check_budget(deep=args.deep, medium=args.medium)
@@ -265,18 +196,9 @@ def main(argv: list[str] | None = None) -> int:
 
     rels = [_posix_rel(p) for p in files]
     full_count = len(files)
-    timeout_desc = (
-        "none" if budget.per_condition_timeout is None else f"{budget.per_condition_timeout}s"
-    )
-    wall_desc = (
-        "none" if budget.module_wall_timeout is None else f"{budget.module_wall_timeout}s"
-    )
-    print(
-        f"CrossHair check-all [{budget.mode}]: {full_count} module(s), one CrossHair process per FQN "
-        f"(max_uninteresting={budget.max_uninteresting}, "
-        f"per_condition_timeout={timeout_desc}, module_wall={wall_desc})",
-        flush=True,
-    )
+    timeout_desc = "none" if budget.per_condition_timeout is None else f"{budget.per_condition_timeout}s"
+    wall_desc = "none" if budget.module_wall_timeout is None else f"{budget.module_wall_timeout}s"
+    print(f"CrossHair check-all [{budget.mode}]: {full_count} module(s), one CrossHair process per FQN (max_uninteresting={budget.max_uninteresting}, per_condition_timeout={timeout_desc}, module_wall={wall_desc})", flush=True)
     if args.list:
         # --list is the directory of 1-based indices; ignore --start-at so a resume
         # lookup still shows 1..N rather than a suffix.
@@ -319,16 +241,10 @@ def main(argv: list[str] | None = None) -> int:
             tee.flush()
             fqns = cover_fqns_for_module(path, require_deal=True)
             if not fqns:
-                emit_tagged_line(
-                    tee, "CHECK SKIP", f"all callables off: {rel}", prev_clock=prev_clock
-                )
+                emit_tagged_line(tee, "CHECK SKIP", f"all callables off: {rel}", prev_clock=prev_clock)
                 continue
             max_uninteresting, per_condition_timeout = module_check_bounds(budget, rel)
-            wall = (
-                float(budget.module_wall_timeout)
-                if budget.module_wall_timeout is not None
-                else None
-            )
+            wall = float(budget.module_wall_timeout) if budget.module_wall_timeout is not None else None
             started = time.perf_counter()
             deadline = (started + wall) if wall and wall > 0 else None
             code = 0
@@ -338,43 +254,20 @@ def main(argv: list[str] | None = None) -> int:
                 if deadline is not None:
                     remaining = deadline - time.perf_counter()
                     if remaining <= 0:
-                        emit_tagged_line(
-                            tee,
-                            "CHECK TIMEOUT",
-                            f"wall {wall:g}s exceeded for {rel}",
-                            prev_clock=prev_clock,
-                        )
+                        emit_tagged_line(tee, "CHECK TIMEOUT", f"wall {wall:g}s exceeded for {rel}", prev_clock=prev_clock)
                         break
-                ch_args = [
-                    "-v",
-                    f"--max_uninteresting_iterations={max_uninteresting}",
-                ]
+                ch_args = ["-v", f"--max_uninteresting_iterations={max_uninteresting}"]
                 if per_condition_timeout is not None:
                     ch_args.append(f"--per_condition_timeout={per_condition_timeout}")
                 ch_args.extend(["--report_all", "--analysis_kind=deal", fqn])
-                fqn_code, stats = run_crosshair(
-                    "check",
-                    ch_args,
-                    "check",
-                    args.raw,
-                    args.quiet,
-                    out=tee,
-                    label=f"{rel} :: {fqn}",
-                    timeout_sec=remaining,
-                    prev_clock=prev_clock,
-                )
+                fqn_code, stats = run_crosshair("check", ch_args, "check", args.raw, args.quiet, out=tee, label=f"{rel} :: {fqn}", timeout_sec=remaining, prev_clock=prev_clock)
                 if stats.error_details:
                     details.extend(stats.error_details)
                 if fqn_code != 0:
                     code = fqn_code
             if code != 0:
                 failed.append((rel, details))
-                emit_tagged_line(
-                    tee,
-                    "CHECK ERROR",
-                    f"module failed: {rel} (exit {code})",
-                    prev_clock=prev_clock,
-                )
+                emit_tagged_line(tee, "CHECK ERROR", f"module failed: {rel} (exit {code})", prev_clock=prev_clock)
                 if args.fail_fast:
                     break
 

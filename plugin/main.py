@@ -33,10 +33,10 @@ from plugin.framework.uno_bootstrap import ensure_plugin_on_path
 # Shared sys.path setup for UNO-loaded entry points (plugin/, lib/, vendor/).
 ensure_plugin_on_path(
     __file__,
-    levels_up=2,                    # plugin/main.py → plugin/ → extension root
+    levels_up=2,  # plugin/main.py → plugin/ → extension root
     also_add_plugin_dir=True,
     also_add_lib=True,
-    also_add_vendor=True,           # root-level vendor/ when present (optional dev wheels)
+    also_add_vendor=True,  # root-level vendor/ when present (optional dev wheels)
 )
 
 # At import, config is not resolved, so the user-config half no-ops and only in-tree contrib/ is prepended.
@@ -64,11 +64,7 @@ from plugin.framework.logging import init_logging, log_exception
 
 
 from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
-from plugin.framework.uno_context import (
-    get_active_document,
-    get_ctx,
-    get_desktop,
-)
+from plugin.framework.uno_context import get_active_document, get_ctx, get_desktop
 
 EXTENSION_ID = EXTENSION_ID_WRITERAGENT
 
@@ -79,9 +75,7 @@ EXTENSION_ID = EXTENSION_ID_WRITERAGENT
 log = logging.getLogger(__name__)
 
 import plugin.app as app
-from plugin.bootstrap import (
-    MainBootstrapJob as BaseMainBootstrapJob,
-)
+from plugin.bootstrap import MainBootstrapJob as BaseMainBootstrapJob
 from plugin.framework.main_shared import ExtensionProtocolHandler, open_dialog_safely, register_action_handler, report_action_failure
 
 
@@ -133,9 +127,7 @@ def _subscribe_menu_updates(services: Any) -> None:
     # Subscribe to menu:update for dynamic menu text + icons.
     # publish is @background and warns if it runs on the main thread; this subscriber
     # always queues menu_status.publish with run_in_background.
-    services.get("events").subscribe(
-        "menu:update", lambda **kw: run_in_background(menu_status.publish)
-    )
+    services.get("events").subscribe("menu:update", lambda **kw: run_in_background(menu_status.publish))
 
 
 def _arm_webview_probe() -> None:
@@ -145,14 +137,7 @@ def _arm_webview_probe() -> None:
 
 
 def _writeragent_bootstrap_finish(ctx: Any) -> None:
-    app.writeragent_finish(
-        ctx,
-        install_terminate_listener=_install_terminate_listener,
-        subscribe_menu_updates=_subscribe_menu_updates,
-        post_apply_menu_icons=menu_icons.post_apply,
-        register_core_handlers=register_core_handlers,
-        arm_webview_probe=_arm_webview_probe,
-    )
+    app.writeragent_finish(ctx, install_terminate_listener=_install_terminate_listener, subscribe_menu_updates=_subscribe_menu_updates, post_apply_menu_icons=menu_icons.post_apply, register_core_handlers=register_core_handlers, arm_webview_probe=_arm_webview_probe)
 
 
 def _run_test_suite(module_name: str, test_name: str) -> None:
@@ -204,11 +189,7 @@ def register_core_handlers() -> None:
         ("RunDrawTests", "plugin.tests.draw.test_draw_uno", "draw.tests"),
     )
     for action, mod_name, test_name in test_suites:
-        register_action_handler(
-            "main",
-            action,
-            lambda frame=None, m=mod_name, t=test_name: _run_test_suite(m, t),
-        )
+        register_action_handler("main", action, lambda frame=None, m=mod_name, t=test_name: _run_test_suite(m, t))
     register_action_handler("main", "NoOp", lambda frame=None: None)
 
     from plugin.menu_handlers import register_common_handlers
@@ -217,6 +198,7 @@ def register_core_handlers() -> None:
 
     def _open_search_dialog(frame: Any = None) -> None:
         from plugin.embeddings.search_ui import show_search_dialog
+
         show_search_dialog(get_ctx())
 
     register_action_handler("embeddings", "search_dialog", _open_search_dialog)
@@ -355,14 +337,7 @@ class DispatchHandler(ExtensionProtocolHandler):
             from plugin.chatbot.dialogs import msgbox_with_report
             from plugin.framework.i18n import _
 
-            msgbox_with_report(
-                self.ctx,
-                _("Dispatch Error"),
-                str(e),
-                reportable=True,
-                report_title="Dispatch Error",
-                report_extra=str(e),
-            )
+            msgbox_with_report(self.ctx, _("Dispatch Error"), str(e), reportable=True, report_title="Dispatch Error", report_extra=str(e))
 
     def addStatusListener(self, Control: Any, URL: UnoURL) -> None:
         menu_status.add(Control, URL)
@@ -373,22 +348,16 @@ class DispatchHandler(ExtensionProtocolHandler):
 
 # pythonloader loads a static g_ImplementationHelper variable
 g_ImplementationHelper = unohelper.ImplementationHelper()
-g_ImplementationHelper.addImplementation(
-    MainBootstrapJob,
-    f"{EXTENSION_ID}.Main",
-    ("com.sun.star.task.Job",),
-)
+g_ImplementationHelper.addImplementation(MainBootstrapJob, f"{EXTENSION_ID}.Main", ("com.sun.star.task.Job",))
 g_ImplementationHelper.addImplementation(DispatchHandler, DispatchHandler.IMPL_NAME, DispatchHandler.SERVICE_NAMES)
+
 
 def bind() -> None:
     """Register OfficeAgent finish hooks (first call wins).
 
     Out-of-office hosts must call this before ``plugin.app.bootstrap`` or ``get_tools()``.
     """
-    app.bind_writeragent(
-        finish=_writeragent_bootstrap_finish,
-        register_prompt_hooks=_register_writeragent_prompt_hooks,
-    )
+    app.bind_writeragent(finish=_writeragent_bootstrap_finish, register_prompt_hooks=_register_writeragent_prompt_hooks)
 
 
 bind()

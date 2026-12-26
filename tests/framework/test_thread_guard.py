@@ -24,14 +24,7 @@ def _register_thread_violation_ui_for_tests() -> None:
     def _ui(ctx: Any, title: str, full_msg: str) -> None:
         from plugin.chatbot.dialogs import msgbox_with_report
 
-        msgbox_with_report(
-            ctx,
-            title,
-            full_msg,
-            reportable=True,
-            report_title="UNO thread violation",
-            report_extra=full_msg,
-        )
+        msgbox_with_report(ctx, title, full_msg, reportable=True, report_title="UNO thread violation", report_extra=full_msg)
 
     tg.set_thread_violation_ui(_ui)
 
@@ -141,12 +134,7 @@ def test_assert_logs_warning_when_guard_off_from_bg(monkeypatch, caplog):
     try:
         with caplog.at_level(logging.WARNING, logger=tg.log.name):
             tg.assert_main_thread("document_helpers.resolve")
-        assert any(
-            r.levelno == logging.WARNING
-            and tg.THREAD_VIOLATION_MARK in r.message
-            and "document_helpers.resolve" in r.message
-            for r in caplog.records
-        )
+        assert any(r.levelno == logging.WARNING and tg.THREAD_VIOLATION_MARK in r.message and "document_helpers.resolve" in r.message for r in caplog.records)
     finally:
         tg.GUARD_ON = was
         tg.set_background_task(None)

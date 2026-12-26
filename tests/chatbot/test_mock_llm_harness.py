@@ -11,27 +11,13 @@ from pathlib import Path
 import pytest
 
 from plugin.framework.client.model_fetcher import set_native_audio_support, set_native_vision_support
-from plugin.framework.config import (
-    api_key_slot_value,
-    get_config,
-    get_config_dict,
-    get_config_file_path,
-    get_current_endpoint,
-    save,
-)
+from plugin.framework.config import api_key_slot_value, get_config, get_config_dict, get_config_file_path, get_current_endpoint, save
 from plugin.framework.model_lru import update_lru_history
 from plugin.framework.url_utils import normalize_endpoint_url
-from tests.chatbot.mock_llm_harness import (
-    _config_backup_path,
-    start_mock_sidebar_session,
-    stop_mock_sidebar_session,
-)
+from tests.chatbot.mock_llm_harness import _config_backup_path, start_mock_sidebar_session, stop_mock_sidebar_session
 from tests.harness.strip_bundle import is_release_build
 
-pytestmark = pytest.mark.skipif(
-    is_release_build(),
-    reason="scripts.mock_llm_server is not available in stripped release builds",
-)
+pytestmark = pytest.mark.skipif(is_release_build(), reason="scripts.mock_llm_server is not available in stripped release builds")
 
 USER_URL = "https://api.example.com/v1"
 
@@ -59,14 +45,7 @@ def test_stop_restores_config_bytes_and_keystore(fake_keystore) -> None:
     keys_before = set(fake_keystore.store.keys())
     set_calls_before = fake_keystore.set_calls
 
-    session = start_mock_sidebar_session(
-        delay_ms=0,
-        offline=True,
-        extra_config={
-            "chatbot.librarian_invoked": True,
-            "chatbot.prompt_for_web_research": False,
-        },
-    )
+    session = start_mock_sidebar_session(delay_ms=0, offline=True, extra_config={"chatbot.librarian_invoked": True, "chatbot.prompt_for_web_research": False})
     try:
         assert get_current_endpoint() == session.base_url
         assert api_key_slot_value(session.base_url) == ""

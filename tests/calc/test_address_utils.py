@@ -9,20 +9,11 @@
 # (at your option) any later version.
 
 
-
 import pytest
 
 
 def test_address_utils():
-    from plugin.calc.address_utils import (
-        column_to_index,
-        format_address,
-        format_range,
-        index_to_column,
-        parse_address,
-        parse_range_string,
-        split_sheet_prefix,
-    )
+    from plugin.calc.address_utils import column_to_index, format_address, format_range, index_to_column, parse_address, parse_range_string, split_sheet_prefix
 
     assert column_to_index("A") == 0
     assert column_to_index("AA") == 26
@@ -42,6 +33,7 @@ def test_address_utils():
 
     try:
         import deal
+
         pre_err = (ValueError, deal.PreContractError)
     except Exception:
         pre_err = (ValueError,)
@@ -132,19 +124,7 @@ def test_quote_sheet_name_and_qualify_a1():
 
     assert quote_sheet_name("$Prices") == "'$Prices'"
     assert qualify_a1("$Prices", "A1") == "'$Prices'.A1"
-    for name in (
-        "Prices",
-        "$Prices",
-        "2024",
-        "Q1-2026",
-        "Data Sheet",
-        "O'Brien",
-        "Q1.Sales",
-        "Foo!Bar",
-        "Plan_B",
-        "Ünïcode",
-        "Cafe\u0301",
-    ):
+    for name in ("Prices", "$Prices", "2024", "Q1-2026", "Data Sheet", "O'Brien", "Q1.Sales", "Foo!Bar", "Plan_B", "Ünïcode", "Cafe\u0301"):
         assert split_sheet_prefix(qualify_a1(name, "A1")) == (name, "A1")
 
 
@@ -202,6 +182,7 @@ def test_format_range_and_format_range_address():
 
 def test_a1_cell_re_skips_function_and_sheet_names():
     from plugin.calc.address_utils import A1_CELL_RE
+
     assert A1_CELL_RE.findall("=LOG10(A1)+ATAN2(B2,C3)") == [("A", "1"), ("B", "2"), ("C", "3")]
     assert A1_CELL_RE.findall("=Sheet1.A1") == [("A", "1")]
     assert A1_CELL_RE.findall("=SUMX2MY2(A1:A5)") == [("A", "1"), ("A", "5")]
@@ -213,6 +194,7 @@ def test_a1_cell_re_skips_function_and_sheet_names():
 
 def test_parse_address_rejects_rows_past_calc_max():
     from plugin.calc.address_utils import MAX_ROW, parse_address, parse_range_string
+
     assert parse_address("A1048576") == (0, MAX_ROW)
     with pytest.raises(ValueError, match="1048577"):
         parse_address("A1048577")
@@ -222,6 +204,7 @@ def test_parse_address_rejects_rows_past_calc_max():
 
 def test_parse_address_rejects_misplaced_dollar_signs():
     from plugin.calc.address_utils import parse_address, parse_range_string
+
     for bad in ("A$1$", "A$B$1", "$A1$", "A1$B"):
         with pytest.raises(ValueError):
             parse_address(bad)
@@ -279,21 +262,7 @@ def test_is_cell_token():
     for valid in ("A1", "a1", "$A$1", "$a$1", "A$1", "$A1", "XFD1048576"):
         assert is_cell_token(valid), f"{valid} should be valid cell token"
 
-    for invalid in (
-        "XFE1",
-        "ZZZ1",
-        "A0",
-        "A1048577",
-        "Sales2024",
-        "Table1",
-        "A1:B2",
-        "Sheet1.A1",
-        "",
-        None,
-        "A$1$",
-        "R1C1",
-        "TaxRate",
-    ):
+    for invalid in ("XFE1", "ZZZ1", "A0", "A1048577", "Sales2024", "Table1", "A1:B2", "Sheet1.A1", "", None, "A$1$", "R1C1", "TaxRate"):
         assert not is_cell_token(invalid), f"{invalid} should not be valid cell token"
 
 

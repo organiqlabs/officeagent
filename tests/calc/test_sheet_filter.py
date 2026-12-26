@@ -15,13 +15,7 @@ import pytest
 from plugin.app import get_tools
 from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
 from plugin.calc.calc_utils import range_args
-from plugin.calc.sheet_filter import (
-    ApplySheetFilter,
-    ClearSheetFilter,
-    GetSheetFilter,
-    _build_filter_fields2,
-    _field_to_dict,
-)
+from plugin.calc.sheet_filter import ApplySheetFilter, ClearSheetFilter, GetSheetFilter, _build_filter_fields2, _field_to_dict
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -150,8 +144,7 @@ def test_get_sheet_filter_contains_header_disposal_propagates():
             return ps
         return None
 
-    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, \
-         patch("plugin.calc.sheet_filter.query_interface", side_effect=fake_query_interface):
+    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, patch("plugin.calc.sheet_filter.query_interface", side_effect=fake_query_interface):
         bridge_cls.return_value.resolve_range_or_address.return_value = cell_range
         tool = GetSheetFilter()
         with pytest.raises(DocumentDisposedError):
@@ -181,9 +174,9 @@ def test_field_greater_than_or_equal_range_width():
     fd = MagicMock()
     xf.createFilterDescriptor.return_value = fd
 
-    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, \
-         patch("plugin.calc.sheet_filter.query_interface") as qi_mock:
+    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, patch("plugin.calc.sheet_filter.query_interface") as qi_mock:
         bridge_cls.return_value.resolve_range_or_address.return_value = cell_range
+
         def fake_qi(obj, iface):
             if iface == "com.sun.star.sheet.XSheetFilterable":
                 return xf
@@ -192,6 +185,7 @@ def test_field_greater_than_or_equal_range_width():
             if iface == "com.sun.star.sheet.XSheetFilterDescriptor2":
                 return MagicMock()
             return None
+
         qi_mock.side_effect = fake_qi
 
         tool = ApplySheetFilter()
@@ -201,10 +195,7 @@ def test_field_greater_than_or_equal_range_width():
 
 
 def test_build_filter_fields2_and_readback():
-    criteria = [
-        {"field": 0, "operator": "EQUAL", "value": "val"},
-        {"field": 1, "operator": "GREATER", "value": 10, "connection": "OR"},
-    ]
+    criteria = [{"field": 0, "operator": "EQUAL", "value": "val"}, {"field": 1, "operator": "GREATER", "value": 10, "connection": "OR"}]
     with patch("plugin.calc.sheet_filter.uno") as uno_mock:
         uno_mock.createUnoStruct.side_effect = lambda name: SimpleNamespace()
         fields = _build_filter_fields2(criteria, range_width=5)
@@ -240,9 +231,7 @@ def test_apply_and_clear_sheet_filter_success():
     fd2 = MagicMock()
     xf.createFilterDescriptor.return_value = fd
 
-    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, \
-         patch("plugin.calc.sheet_filter.query_interface") as qi_mock, \
-         patch("plugin.calc.sheet_filter.uno") as uno_mock:
+    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, patch("plugin.calc.sheet_filter.query_interface") as qi_mock, patch("plugin.calc.sheet_filter.uno") as uno_mock:
         bridge_cls.return_value.resolve_range_or_address.return_value = cell_range
         uno_mock.createUnoStruct.side_effect = lambda name: SimpleNamespace()
 
@@ -254,18 +243,11 @@ def test_apply_and_clear_sheet_filter_success():
             if iface == "com.sun.star.sheet.XSheetFilterDescriptor2":
                 return fd2
             return None
+
         qi_mock.side_effect = fake_qi
 
         apply_tool = ApplySheetFilter()
-        res_apply = apply_tool.execute(
-            ctx,
-            range=["A1:D10"],
-            criteria=[
-                {"field": 0, "operator": "EQUAL", "value": "x"},
-                {"field": 1, "operator": "GREATER", "value": 5, "connection": "OR"},
-            ],
-            has_header=True,
-        )
+        res_apply = apply_tool.execute(ctx, range=["A1:D10"], criteria=[{"field": 0, "operator": "EQUAL", "value": "x"}, {"field": 1, "operator": "GREATER", "value": 5, "connection": "OR"}], has_header=True)
         assert res_apply == {"status": "ok", "range": "A1:D10", "criteria_count": 2}
         assert fd2.setFilterFields2.called
         assert xf.filter.called
@@ -283,20 +265,10 @@ def test_sheet_filter_registry_invalid_param_and_no_filter_call():
     fd = MagicMock()
     xf.createFilterDescriptor.return_value = fd
 
-    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, \
-         patch("plugin.calc.sheet_filter.query_interface") as qi_mock:
+    with patch("plugin.calc.sheet_filter.CalcBridge") as bridge_cls, patch("plugin.calc.sheet_filter.query_interface") as qi_mock:
         bridge_cls.return_value.resolve_range_or_address.return_value = cell_range
-        qi_mock.side_effect = lambda obj, iface: {
-            "com.sun.star.sheet.XSheetFilterable": xf,
-            "com.sun.star.beans.XPropertySet": MagicMock(),
-            "com.sun.star.sheet.XSheetFilterDescriptor2": MagicMock(),
-        }.get(iface)
-        res_apply = get_tools().get("sheet_apply_filter").execute_safe(
-            ctx,
-            range=["A1:B10"],
-            criteria=[{"field": 5, "operator": "EQUAL", "value": "x"}],
-            has_header=True,
-        )
+        qi_mock.side_effect = lambda obj, iface: {"com.sun.star.sheet.XSheetFilterable": xf, "com.sun.star.beans.XPropertySet": MagicMock(), "com.sun.star.sheet.XSheetFilterDescriptor2": MagicMock()}.get(iface)
+        res_apply = get_tools().get("sheet_apply_filter").execute_safe(ctx, range=["A1:B10"], criteria=[{"field": 5, "operator": "EQUAL", "value": "x"}], has_header=True)
     assert res_apply["status"] == "error"
     assert res_apply["code"] == "INVALID_PARAM"
     xf.filter.assert_not_called()
@@ -313,18 +285,7 @@ def test_sheet_filter_prepare_tool_call_keeps_numeric_value():
     from plugin.framework.tool import prepare_tool_call
 
     tool = get_tools().get("sheet_apply_filter")
-    prep = prepare_tool_call(
-        tool,
-        SimpleNamespace(doc_type="calc"),
-        "sheet_apply_filter",
-        {
-            "range": ["A1:B10"],
-            "criteria": [
-                {"field": 0, "operator": "GREATER", "value": 10},
-                {"field": 1, "operator": "EQUAL", "value": "5", "is_numeric": "true"},
-            ],
-        },
-    )
+    prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "sheet_apply_filter", {"range": ["A1:B10"], "criteria": [{"field": 0, "operator": "GREATER", "value": 10}, {"field": 1, "operator": "EQUAL", "value": "5", "is_numeric": "true"}]})
     assert prep.error is None
     c0 = parse_sheet_filter_criterion(prep.kwargs["criteria"][0], True)
     c1 = parse_sheet_filter_criterion(prep.kwargs["criteria"][1], False)
@@ -340,15 +301,7 @@ def test_sheet_filter_prepare_tool_call_rejects_nan_value():
     from plugin.framework.tool import prepare_tool_call
 
     tool = get_tools().get("sheet_apply_filter")
-    prep = prepare_tool_call(
-        tool,
-        SimpleNamespace(doc_type="calc"),
-        "sheet_apply_filter",
-        {
-            "range": ["A1:B10"],
-            "criteria": [{"field": 0, "operator": "GREATER", "value": float("nan")}],
-        },
-    )
+    prep = prepare_tool_call(tool, SimpleNamespace(doc_type="calc"), "sheet_apply_filter", {"range": ["A1:B10"], "criteria": [{"field": 0, "operator": "GREATER", "value": float("nan")}]})
     assert prep.error is None
     with pytest.raises(ToolExecutionError) as exc_info:
         parse_sheet_filter_criterion(prep.kwargs["criteria"][0], True)

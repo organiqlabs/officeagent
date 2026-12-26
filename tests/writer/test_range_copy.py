@@ -1,4 +1,5 @@
 """Unit tests for plugin/writer/range_copy.py."""
+
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -175,13 +176,7 @@ def test_every_para_writer_property_is_copied_by_range_reads(monkeypatch) -> Non
     writers = html_import_styles._para_writers()
     assert writers
 
-    samples = {
-        "text-align": "center",
-        "line-height": "150%",
-        "background-color": "#ff0000",
-        "char-background": "#d9d9d9",
-        "highlight": "#ffff00",
-    }
+    samples = {"text-align": "center", "line-height": "150%", "background-color": "#ff0000", "char-background": "#d9d9d9", "highlight": "#ffff00"}
     written_props: set[str] = set()
     for name, converter in writers.items():
         sample = samples.get(name, "1cm")
@@ -236,10 +231,7 @@ def test_copy_field_into_sets_offset():
     new_field.setPropertyValue.assert_any_call("NumberingType", 2)
 
     # Input fields copy Content and Hint; other services (e.g. TableFormula) do not.
-    for svc, expect_content in (
-        ("com.sun.star.text.textfield.Input", True),
-        ("com.sun.star.text.textfield.TableFormula", False),
-    ):
+    for svc, expect_content in (("com.sun.star.text.textfield.Input", True), ("com.sun.star.text.textfield.TableFormula", False)):
         fld = MagicMock()
         fld.getSupportedServiceNames.return_value = [svc]
         fld.getPropertyValue.side_effect = lambda name: {"Content": "val", "Hint": "hint"}.get(name)
@@ -257,22 +249,10 @@ def test_copy_field_into_copies_fixed_and_format_properties():
 
     for svc, vals, expected in (
         ("com.sun.star.text.textfield.FileName", {"FileFormat": 2, "IsFixed": False}, {"FileFormat": 2, "IsFixed": False}),
-        (
-            "com.sun.star.text.textfield.DateTime",
-            {"IsDate": True, "IsFixed": True, "DateTimeValue": "DT_STRUCT"},
-            {"IsDate": True, "IsFixed": True, "DateTimeValue": "DT_STRUCT"},
-        ),
-        (
-            "com.sun.star.text.textfield.Author",
-            {"FullName": True, "IsFixed": True, "Content": "Other Person"},
-            {"FullName": True, "IsFixed": True, "Content": "Other Person"},
-        ),
+        ("com.sun.star.text.textfield.DateTime", {"IsDate": True, "IsFixed": True, "DateTimeValue": "DT_STRUCT"}, {"IsDate": True, "IsFixed": True, "DateTimeValue": "DT_STRUCT"}),
+        ("com.sun.star.text.textfield.Author", {"FullName": True, "IsFixed": True, "Content": "Other Person"}, {"FullName": True, "IsFixed": True, "Content": "Other Person"}),
         ("com.sun.star.text.textfield.Chapter", {"ChapterFormat": 2, "Level": 1}, {"ChapterFormat": 2, "Level": 1}),
-        (
-            "com.sun.star.text.textfield.User",
-            {"NumberFormat": 10042, "IsShowFormula": False, "IsVisible": False, "IsFixedLanguage": True},
-            {"NumberFormat": 10042, "IsShowFormula": False, "IsVisible": False, "IsFixedLanguage": True},
-        ),
+        ("com.sun.star.text.textfield.User", {"NumberFormat": 10042, "IsShowFormula": False, "IsVisible": False, "IsFixedLanguage": True}, {"NumberFormat": 10042, "IsShowFormula": False, "IsVisible": False, "IsFixedLanguage": True}),
     ):
         src = MagicMock()
         src.getSupportedServiceNames.return_value = [svc]
@@ -371,14 +351,7 @@ def test_clone_graphics_keeps_automatic_name_when_taken():
 
 
 def test_writer_cell_name_roundtrips_with_writer_cell_position():
-    for col, row, expected in (
-        (0, 0, "A1"),
-        (25, 0, "Z1"),
-        (26, 2, "a3"),
-        (51, 9, "z10"),
-        (52, 0, "AA1"),
-        (53, 4, "AB5"),
-    ):
+    for col, row, expected in ((0, 0, "A1"), (25, 0, "Z1"), (26, 2, "a3"), (51, 9, "z10"), (52, 0, "AA1"), (53, 4, "AB5")):
         name = rc._writer_cell_name(col, row)
         assert name == expected
         assert rc.writer_cell_position(name) == (col, row)
@@ -402,9 +375,7 @@ def test_table_merge_plan_and_apply_merges_handle_staggered_and_irregular_grids(
         tbl = MagicMock()
         tbl.getPropertyValue.side_effect = lambda p: 10000 if p == "TableColumnRelativeSum" else None
         tbl.getRows.return_value = rows
-        tbl.getCellByName.side_effect = lambda n: SimpleNamespace(
-            getPropertyValue=lambda p, name=n: row_spans.get(name, 1) if p == "RowSpan" else None
-        )
+        tbl.getCellByName.side_effect = lambda n: SimpleNamespace(getPropertyValue=lambda p, name=n: row_spans.get(name, 1) if p == "RowSpan" else None)
         return tbl
 
     # Plain rectangular grid returns None (no merge replay needed).
@@ -419,11 +390,7 @@ def test_table_merge_plan_and_apply_merges_handle_staggered_and_irregular_grids(
     assert rc._table_merge_plan(plain, 2, ["A1.1.1", "B1"]) is None
 
     # Staggered merge: C1:C2 vertical + A2:B2 horizontal on a 2x3 grid.
-    staggered = _fake_table(
-        [[3333, 6666], [6666]],
-        ["A1", "B1", "C1", "A2"],
-        {"C1": 2},
-    )
+    staggered = _fake_table([[3333, 6666], [6666]], ["A1", "B1", "C1", "A2"], {"C1": 2})
     plan = rc._table_merge_plan(staggered, 2, ["A1", "B1", "C1", "A2"])
     assert plan is not None
     n_grid_cols, x_grid, rel_sum, merges = plan
@@ -499,10 +466,7 @@ def test_user_field_master_copies_content_or_value_by_is_expression():
     dest_masters.hasByName.return_value = False
     dest_doc.getTextFieldMasters.return_value = dest_masters
 
-    for is_expr, expected_prop, forbidden_prop, expected_val in (
-        (False, "Content", "Value", "Acme"),
-        (True, "Value", "Content", 42.0),
-    ):
+    for is_expr, expected_prop, forbidden_prop, expected_val in ((False, "Content", "Value", "Acme"), (True, "Value", "Content", 42.0)):
         src_master = MagicMock()
         vals = {"Name": "Client", "IsExpression": is_expr, "Content": "Acme", "Value": 42.0}
         src_master.getPropertyValue.side_effect = lambda p, v=vals: v[p]
@@ -512,9 +476,7 @@ def test_user_field_master_copies_content_or_value_by_is_expression():
         dest_doc.createInstance.return_value = dest_master
         new_field = MagicMock()
 
-        assert rc._attach_field_master(
-            src_doc, dest_doc, "com.sun.star.text.textfield.User", src_field, new_field
-        ) is True
+        assert rc._attach_field_master(src_doc, dest_doc, "com.sun.star.text.textfield.User", src_field, new_field) is True
         set_props = {c.args[0]: c.args[1] for c in dest_master.setPropertyValue.call_args_list}
         assert set_props[expected_prop] == expected_val
         assert forbidden_prop not in set_props

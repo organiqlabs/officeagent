@@ -28,20 +28,11 @@ import weakref
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import plugin.doc.udprops as udprops
-from plugin.framework.grammar_rule_ids import (
-    HARPER_RULE_PREFIX,
-    LANGUAGETOOL_RULE_PREFIX,
-    VALE_RULE_PREFIX,
-)
+from plugin.framework.grammar_rule_ids import HARPER_RULE_PREFIX, LANGUAGETOOL_RULE_PREFIX, VALE_RULE_PREFIX
 from plugin.framework.uno_context import get_runtime_uid, uno_same
 from plugin.framework.uno_listeners import BaseDocumentEventListener
 from plugin.writer.locale import grammar_settings
-from .grammar_proofread_locale import (
-    GRAMMAR_CACHE_MAX_CHARS,
-    GRAMMAR_CACHE_VERSION,
-    GRAMMAR_DOC_CACHE_UDPROP,
-    normalize_for_sentence_cache,
-)
+from .grammar_proofread_locale import GRAMMAR_CACHE_MAX_CHARS, GRAMMAR_CACHE_VERSION, GRAMMAR_DOC_CACHE_UDPROP, normalize_for_sentence_cache
 
 if TYPE_CHECKING:
     from plugin.writer.locale.ai_grammar_proofreader import WriterAgentAiGrammarProofreader
@@ -58,14 +49,7 @@ _LEGACY_LOCALE = ""
 
 
 # Storage key mapping for error objects to reduce JSON footprint.
-_ERROR_KEY_MAP = {
-    "n_error_start": "s",
-    "n_error_length": "l",
-    "suggestions": "g",
-    "short_comment": "c",
-    "full_comment": "f",
-    "rule_identifier": "r",
-}
+_ERROR_KEY_MAP = {"n_error_start": "s", "n_error_length": "l", "suggestions": "g", "short_comment": "c", "full_comment": "f", "rule_identifier": "r"}
 _REV_ERROR_KEY_MAP = {v: k for k, v in _ERROR_KEY_MAP.items()}
 
 
@@ -89,11 +73,8 @@ def _blob_model_id(data: dict[str, Any]) -> str | None:
         return raw
     return None
 
-_SNIFF_PREFIXES: tuple[tuple[str, str], ...] = (
-    (HARPER_RULE_PREFIX, "harper"),
-    (LANGUAGETOOL_RULE_PREFIX, "languagetool"),
-    (VALE_RULE_PREFIX, "vale"),
-)
+
+_SNIFF_PREFIXES: tuple[tuple[str, str], ...] = ((HARPER_RULE_PREFIX, "harper"), (LANGUAGETOOL_RULE_PREFIX, "languagetool"), (VALE_RULE_PREFIX, "vale"))
 
 
 def sniff_v2_cache_identity(data: dict[str, Any]) -> str | None:
@@ -125,6 +106,7 @@ def sniff_v2_cache_identity(data: dict[str, Any]) -> str | None:
     if len(found) != 1:
         return None
     return next(iter(found))
+
 
 # L1 tuple layout: fingerprint is index 0, errors is index 3. Getters still copy the list themselves.
 class SentenceCacheEntry(NamedTuple):
@@ -210,6 +192,7 @@ class GrammarRegistry:
             self.lang_detect_cache[norm] = lang
             if len(self.lang_detect_cache) > 1000:
                 self.lang_detect_cache.popitem(last=False)
+
 
 grammar_registry = GrammarRegistry()
 
@@ -355,11 +338,7 @@ class DocumentPersistence:
 
     def _reject_unknown_cache(self, version: object) -> None:
         """Drop a blob whose schema this build does not know how to read."""
-        log.warning(
-            "[grammar] DocumentPersistence: unknown cache version %r on doc_id=%s; clearing",
-            version,
-            self._short_id,
-        )
+        log.warning("[grammar] DocumentPersistence: unknown cache version %r on doc_id=%s; clearing", version, self._short_id)
         with self._lock:
             self._clear_rows_for_identity_switch_locked()
             self._blob_identity = None
@@ -403,16 +382,9 @@ class DocumentPersistence:
                     blob_identity = sniffed
                     load_entries = sniffed == current
                 else:
-                    log.debug(
-                        "[grammar] DocumentPersistence: dropping unclassifiable v2 cache on doc_id=%s",
-                        self._short_id,
-                    )
+                    log.debug("[grammar] DocumentPersistence: dropping unclassifiable v2 cache on doc_id=%s", self._short_id)
             elif version < 2:
-                log.debug(
-                    "[grammar] DocumentPersistence: ignoring old-version cache (v=%s) on doc_id=%s",
-                    version,
-                    self._short_id,
-                )
+                log.debug("[grammar] DocumentPersistence: ignoring old-version cache (v=%s) on doc_id=%s", version, self._short_id)
                 return
             else:
                 self._reject_unknown_cache(version)
@@ -477,14 +449,7 @@ class DocumentPersistence:
 
                 loaded_count = sum(len(by_loc) for by_loc in self._entries.values())
 
-            log.debug(
-                "[grammar] DocumentPersistence: loaded %s sentences from udprop (doc_id=%s, v=%s, blob=%s, current=%s)",
-                loaded_count,
-                self._short_id,
-                version,
-                blob_identity,
-                current,
-            )
+            log.debug("[grammar] DocumentPersistence: loaded %s sentences from udprop (doc_id=%s, v=%s, blob=%s, current=%s)", loaded_count, self._short_id, version, blob_identity, current)
         except Exception:
             log.exception("[grammar] DocumentPersistence: load user property failed")
 
@@ -532,22 +497,10 @@ class DocumentPersistence:
                 if self._teardown_done or model is None:
                     return
                 if self._blob_identity == _V2_LLM_PENDING:
-                    log.debug(
-                        "[grammar] DocumentPersistence: skip save; v2 LLM blob not yet adopted (doc_id=%s)",
-                        self._short_id,
-                    )
+                    log.debug("[grammar] DocumentPersistence: skip save; v2 LLM blob not yet adopted (doc_id=%s)", self._short_id)
                     return
-                if (
-                    self._session_identity is None
-                    and self._blob_identity
-                    and self._blob_identity != current
-                ):
-                    log.debug(
-                        "[grammar] DocumentPersistence: skip save; unused mismatched blob %s (current %s, doc_id=%s)",
-                        self._blob_identity,
-                        current,
-                        self._short_id,
-                    )
+                if self._session_identity is None and self._blob_identity and self._blob_identity != current:
+                    log.debug("[grammar] DocumentPersistence: skip save; unused mismatched blob %s (current %s, doc_id=%s)", self._blob_identity, current, self._short_id)
                     return
                 model_id = self._session_identity or self._blob_identity or current
                 ignored_rules_list = list(self._ignored_rules)
@@ -574,25 +527,13 @@ class DocumentPersistence:
 
             n_saved = sum(len(bucket["good"]) + len(bucket["bad"]) for bucket in locales_out.values())
 
-            payload_dict = {
-                "version": GRAMMAR_CACHE_VERSION,
-                "model": model_id,
-                "locales": locales_out,
-                "ignored_rules": ignored_rules_list,
-            }
+            payload_dict = {"version": GRAMMAR_CACHE_VERSION, "model": model_id, "locales": locales_out, "ignored_rules": ignored_rules_list}
             payload = json.dumps(payload_dict)
             if len(payload) > GRAMMAR_CACHE_MAX_CHARS:
                 log.warning("[grammar] DocumentPersistence: cache JSON too large (%s chars), skip write", len(payload))
                 return
             udprops.set_document_property(model, GRAMMAR_DOC_CACHE_UDPROP, payload)
-            log.debug(
-                "[grammar] DocumentPersistence: saved %s sentences (%s chars) to udprop (doc_id=%s, v=%s, model=%s)",
-                n_saved,
-                len(payload),
-                self._short_id,
-                GRAMMAR_CACHE_VERSION,
-                model_id,
-            )
+            log.debug("[grammar] DocumentPersistence: saved %s sentences (%s chars) to udprop (doc_id=%s, v=%s, model=%s)", n_saved, len(payload), self._short_id, GRAMMAR_CACHE_VERSION, model_id)
         except Exception:
             log.exception("[grammar] DocumentPersistence: save user property failed")
 
@@ -617,13 +558,7 @@ class DocumentPersistence:
         grammar_registry.remove_persistence_if(self._doc_id, self)
         self.model = None
 
-    def get(
-        self,
-        fp: str,
-        locale: str,
-        *,
-        adopt_legacy: bool = True,
-    ) -> list[dict[str, Any]] | None:
+    def get(self, fp: str, locale: str, *, adopt_legacy: bool = True) -> list[dict[str, Any]] | None:
         """Return errors for ``fp`` under ``locale``.
 
         Rows are keyed by (fingerprint, locale), so the same sentence under another
@@ -638,11 +573,7 @@ class DocumentPersistence:
         with self._lock:
             if self._blob_identity == _V2_LLM_PENDING:
                 return None
-            if (
-                self._session_identity is not None
-                and self._blob_identity is not None
-                and self._session_identity != self._blob_identity
-            ):
+            if self._session_identity is not None and self._blob_identity is not None and self._session_identity != self._blob_identity:
                 return None
             if adopt_legacy:
                 self._adopt_legacy_locked(fp, locale)

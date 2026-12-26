@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """MIPROv2 metric helpers (length penalty + live-student token attrs)."""
+
 from __future__ import annotations
 
 import sys

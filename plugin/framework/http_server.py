@@ -33,11 +33,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("writeragent.framework.http_server")
 
-__all__ = [
-    "DualStackThreadPoolHTTPServer",
-    "is_port_in_use_error",
-    "parse_content_length",
-]
+__all__ = ["DualStackThreadPoolHTTPServer", "is_port_in_use_error", "parse_content_length"]
 
 # errno.EADDRINUSE is 98 (Linux) / 48 (macOS); Windows uses winerror 10048 (WSAEADDRINUSE).
 _PORT_IN_USE_ERRNOS = frozenset({98, 48, 10048})
@@ -150,11 +146,7 @@ class _RequestThreads:
             except Exception as exc:
                 if not self._threads:
                     raise
-                log.warning(
-                    "HTTP worker start failed (%s); queueing on the %d live worker(s)",
-                    exc,
-                    len(self._threads),
-                )
+                log.warning("HTTP worker start failed (%s); queueing on the %d live worker(s)", exc, len(self._threads))
             fut: Future[Any] = Future()
             self._work_queue.put(_RequestWork(fut, fn, args))
             self._pending += 1
@@ -290,16 +282,7 @@ class DualStackThreadPoolHTTPServer(HTTPServer):
     socket: Socket
     ssl_ctx: ssl.SSLContext | None = None
 
-    def __init__(
-        self,
-        server_address: tuple[str, int],
-        RequestHandlerClass: Any,
-        bind_and_activate: bool = True,
-        max_threads: int = 8,
-        *,
-        thread_name_prefix: str = "http-worker",
-        max_queued: int = _DEFAULT_MAX_QUEUED,
-    ) -> None:
+    def __init__(self, server_address: tuple[str, int], RequestHandlerClass: Any, bind_and_activate: bool = True, max_threads: int = 8, *, thread_name_prefix: str = "http-worker", max_queued: int = _DEFAULT_MAX_QUEUED) -> None:
         self.sockets = []
         self._dual_is_shut_down = threading.Event()
         self._dual_shutdown_request = False
@@ -630,11 +613,7 @@ class DualStackThreadPoolHTTPServer(HTTPServer):
         except _AcceptQueueFull as exc:
             now = time.monotonic()
             if self._queue_warn_due(now):
-                log.warning(
-                    "Accept queue full (%d pending, cap %d); closing connection",
-                    exc.pending,
-                    exc.limit,
-                )
+                log.warning("Accept queue full (%d pending, cap %d); closing connection", exc.pending, exc.limit)
             self._close_rejected(request)
             return
         except Exception:

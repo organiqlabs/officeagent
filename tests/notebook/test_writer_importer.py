@@ -11,29 +11,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.doc.text_helpers import _STYLE_KEEPALIVE
-from plugin.notebook.layout import (
-    PARAGRAPH_BREAK,
-    STYLE_MD_H1,
-    STYLE_MD_H2,
-    STYLE_NOTEBOOK_IN,
-    STYLE_NOTEBOOK_OUT,
-    cap_from_style,
-    coerce_notebook_text,
-    format_in_prompt,
-    code_field_sizing,
-    insert_code_input_in_flow,
-    page_style,
-    prepare_display_text,
-    text_area_width_units,
-    text_width_from_style,
-)
-from plugin.notebook.layout import (
-    DEFAULT_WIDTH as _DEFAULT_WIDTH,
-    FIELD_HEIGHT_PAD as _FIELD_HEIGHT_PAD,
-    LINE_HEIGHT as _LINE_HEIGHT,
-    MAX_FIELD_HEIGHT as _MAX_FIELD_HEIGHT,
-    MIN_FIELD_HEIGHT as _MIN_FIELD_HEIGHT,
-)
+from plugin.notebook.layout import PARAGRAPH_BREAK, STYLE_MD_H1, STYLE_MD_H2, STYLE_NOTEBOOK_IN, STYLE_NOTEBOOK_OUT, cap_from_style, coerce_notebook_text, format_in_prompt, code_field_sizing, insert_code_input_in_flow, page_style, prepare_display_text, text_area_width_units, text_width_from_style
+from plugin.notebook.layout import DEFAULT_WIDTH as _DEFAULT_WIDTH, FIELD_HEIGHT_PAD as _FIELD_HEIGHT_PAD, LINE_HEIGHT as _LINE_HEIGHT, MAX_FIELD_HEIGHT as _MAX_FIELD_HEIGHT, MIN_FIELD_HEIGHT as _MIN_FIELD_HEIGHT
 from plugin.notebook.writer_importer import (
     _append_body_paragraph,
     _append_paragraph_break_at_end,
@@ -98,13 +77,7 @@ def test_format_error_strips_ansi():
     assert "\x1b" not in format_output_text(out)
 
 
-@pytest.mark.parametrize(
-    "output_type, mime_type, payload, expected",
-    [
-        pytest.param("execute_result", "text/plain", "42", "42", id="execute_result_plain"),
-        pytest.param("display_data", "image/png", "abc", "", id="image_empty_for_body"),
-    ],
-)
+@pytest.mark.parametrize("output_type, mime_type, payload, expected", [pytest.param("execute_result", "text/plain", "42", "42", id="execute_result_plain"), pytest.param("display_data", "image/png", "abc", "", id="image_empty_for_body")])
 def test_format_output_text_body(output_type, mime_type, payload, expected):
     out = {"output_type": output_type, "data": {mime_type: payload}}
     assert format_output_text(out) == expected
@@ -119,6 +92,7 @@ def test_prepare_display_text_truncates():
     display = _prepare_display_text(long_text)
     assert display.endswith(_TRUNCATION_SUFFIX)
     assert len(display) <= _MAX_IMPORT_TEXT_CHARS + 50
+
 
 def test_notebook_image_payload():
     data = {"image/png": "abc", "text/plain": "hi"}
@@ -139,13 +113,7 @@ def test_image_mime_from_bytes_webp_is_not_png():
     assert _webp_pixel_size(raw) == (32, 16)
 
 
-@pytest.mark.parametrize(
-    "mime_type, fallback_val",
-    [
-        pytest.param("image/webp", "webp", id="webp"),
-        pytest.param("image/gif", "gif", id="gif"),
-    ],
-)
+@pytest.mark.parametrize("mime_type, fallback_val", [pytest.param("image/webp", "webp", id="webp"), pytest.param("image/gif", "gif", id="gif")])
 def test_notebook_image_payload_fallback_when_no_png(mime_type, fallback_val):
     data = {mime_type: "abc", "text/plain": "hi"}
     assert _notebook_image_payload(data) == (mime_type, "abc")
@@ -159,12 +127,10 @@ def test_image_mime_from_bytes_gif_is_not_png():
     assert _image_mime_from_bytes(b"not-an-image", "badge.gif") == "image/gif"
     assert _gif_pixel_size(raw) == (32, 16)
 
+
 def test_png_pixel_size_1x1():
     # 1x1 PNG IHDR
-    raw = (
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
-        b"\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-    )
+    raw = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
     assert _png_pixel_size(raw) == (1, 1)
 
 
@@ -191,10 +157,7 @@ def test_format_output_plain_mime():
 
 def test_format_outputs_for_body_interleaves_image_then_stream():
     """Mixed [display image, print] must stay image-then-text, not text-then-images."""
-    outputs = [
-        {"output_type": "display_data", "data": {"image/png": "abc"}},
-        {"output_type": "stream", "name": "stdout", "text": "hello printed\n"},
-    ]
+    outputs = [{"output_type": "display_data", "data": {"image/png": "abc"}}, {"output_type": "stream", "name": "stdout", "text": "hello printed\n"}]
     segments = _format_outputs_for_body(outputs, 0)
     assert [kind for kind, _payload in segments] == ["image", "text"]
     assert segments[0][1] == ("image/png", "abc")
@@ -314,9 +277,7 @@ def test_insert_html_list_skips_pre_clear_numbering(monkeypatch):
 
     import plugin.notebook.writer_importer as wi
 
-    wi._insert_html_at_body_end(
-        doc, '<ol start="3"><li>Ask for help</li></ol>', lead_break=False, exit_list=True
-    )
+    wi._insert_html_at_body_end(doc, '<ol start="3"><li>Ask for help</li></ol>', lead_break=False, exit_list=True)
     assert events == [("promote", body_cursor, 3), ("insert",), ("promote", target_cursor, 3), ("clear",)]
 
 
@@ -333,11 +294,7 @@ def test_promote_para_to_outer_ol_nested_level():
     from plugin.notebook.writer_importer import _promote_para_to_outer_ol
 
     cursor = MagicMock()
-    props = {
-        "NumberingStyleName": "1698400711",
-        "NumberingLevel": 1,
-        "NumberingRules": object(),
-    }
+    props = {"NumberingStyleName": "1698400711", "NumberingLevel": 1, "NumberingRules": object()}
     cursor.getPropertyValue.side_effect = lambda name: props[name]
     assert _promote_para_to_outer_ol(cursor, start=3) is True
     cursor.setPropertyValue.assert_any_call("NumberingLevel", 0)
@@ -382,7 +339,7 @@ def test_looks_like_html_detects_tags():
     # <a>/<img> stay on the markdown path so mixed cells keep headings and lists.
     assert _looks_like_html('<a href="https://example.com">x</a>') is False
     assert _looks_like_html('<img src="../images/foo.png" alt="x"/>') is False
-    assert _looks_like_html("## Heading\n\n<img src=\"x.png\">\n") is False
+    assert _looks_like_html('## Heading\n\n<img src="x.png">\n') is False
     assert _looks_like_html("<div>raw</div>") is True
     assert _looks_like_html("## Plain markdown\n\nno tags") is False
 
@@ -410,14 +367,7 @@ def test_page_style_shared_by_width_and_height():
     assert _text_area_width_units(None) == _DEFAULT_WIDTH
 
     style = MagicMock()
-    style.getPropertyValue.side_effect = lambda name: {
-        "Width": 21000,
-        "LeftMargin": 2000,
-        "RightMargin": 2000,
-        "Height": 29700,
-        "TopMargin": 2000,
-        "BottomMargin": 2000,
-    }[name]
+    style.getPropertyValue.side_effect = lambda name: {"Width": 21000, "LeftMargin": 2000, "RightMargin": 2000, "Height": 29700, "TopMargin": 2000, "BottomMargin": 2000}[name]
     families = MagicMock()
     families.hasByName.side_effect = lambda name: name == "Standard"
     families.getByName.return_value = style
@@ -437,14 +387,7 @@ def test_page_style_shared_by_width_and_height():
 def test_page_style_reads_page_desc_name_from_first_paragraph():
     """Custom body page style wins. The document model has no PageDescName."""
     landscape = MagicMock(name="landscape")
-    landscape.getPropertyValue.side_effect = lambda name: {
-        "Width": 29700,
-        "LeftMargin": 1000,
-        "RightMargin": 1000,
-        "Height": 21000,
-        "TopMargin": 1000,
-        "BottomMargin": 1000,
-    }[name]
+    landscape.getPropertyValue.side_effect = lambda name: {"Width": 29700, "LeftMargin": 1000, "RightMargin": 1000, "Height": 21000, "TopMargin": 1000, "BottomMargin": 1000}[name]
     standard = MagicMock(name="standard")
     families = MagicMock()
 
@@ -572,14 +515,7 @@ def test_page_style_width_throws_falls_back_to_default_width():
 
 def test_import_resolves_page_style_once(tmp_path, monkeypatch):
     ipynb = tmp_path / "multi.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]},'
-        '{"cell_type":"code","metadata":{},"source":"y=2","outputs":[]},'
-        '{"cell_type":"markdown","metadata":{},"source":"![img](x.png)"}'
-        ']}',
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]},{"cell_type":"code","metadata":{},"source":"y=2","outputs":[]},{"cell_type":"markdown","metadata":{},"source":"![img](x.png)"}]}', encoding="utf-8")
     doc, _body_text, _cursor = _writer_doc_mock()
     page_style_calls = []
     real_page_style = _page_style
@@ -621,16 +557,7 @@ def test_create_import_para_style_keeps_style_alive_without_style_copy(monkeypat
     new_style = MagicMock()
     doc.createInstance.return_value = new_style
 
-    assert (
-        _create_import_para_style(
-            doc,
-            para_styles,
-            "OfficeAgent Notebook In",
-            parent_style="Text Body",
-            property_updates={},
-        )
-        is True
-    )
+    assert _create_import_para_style(doc, para_styles, "OfficeAgent Notebook In", parent_style="Text Body", property_updates={}) is True
     para_styles.insertByName.assert_called_once_with("OfficeAgent Notebook In", new_style)
     assert _STYLE_KEEPALIVE[-1] is new_style
 
@@ -753,10 +680,7 @@ def test_append_body_text_block_single_paragraph():
 
 def test_import_ipynb_to_writer_markdown_cell_stats(tmp_path, monkeypatch):
     ipynb = tmp_path / "tiny.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"hi"}]}',
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"hi"}]}', encoding="utf-8")
 
     doc, body_text, _ = _writer_doc_mock()
 
@@ -778,13 +702,7 @@ def test_import_ipynb_to_writer_markdown_cell_stats(tmp_path, monkeypatch):
 def test_import_ipynb_to_writer_does_not_pump_vcl_idle(tmp_path, monkeypatch):
     """Bulk import must not call ProcessEventsToIdle (LayoutIdle livelock)."""
     ipynb = tmp_path / "md.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"markdown","metadata":{},"source":"hi"},'
-        '{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"hi"},{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]}]}', encoding="utf-8")
     doc, _body, _cur = _writer_doc_mock()
     doc.createInstance.side_effect = lambda service: MagicMock()
 
@@ -796,10 +714,7 @@ def test_import_ipynb_to_writer_does_not_pump_vcl_idle(tmp_path, monkeypatch):
     flush = MagicMock()
     monkeypatch.setattr("plugin.notebook.layout.Size", FakeSize)
     monkeypatch.setattr("plugin.notebook.notebook_runner.flush_ui_idle", flush)
-    monkeypatch.setattr(
-        "plugin.notebook.notebook_controls.wire_all_notebook_run_buttons",
-        MagicMock(return_value=1),
-    )
+    monkeypatch.setattr("plugin.notebook.notebook_controls.wire_all_notebook_run_buttons", MagicMock(return_value=1))
     order: list[str] = []
     doc.lockControllers.side_effect = lambda: order.append("lock")
     doc.unlockControllers.side_effect = lambda: order.append("unlock")
@@ -868,13 +783,7 @@ def test_import_ipynb_code_cells_use_insert_text_content(tmp_path, monkeypatch):
 
 def test_import_ipynb_markdown_html_uses_insert_html(tmp_path, monkeypatch):
     ipynb = tmp_path / "html_md.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"markdown","metadata":{},"source":'
-        '"<a href=\\"https://colab.research.google.com/\\">Open</a>"}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"<a href=\\"https://colab.research.google.com/\\">Open</a>"}]}', encoding="utf-8")
 
     doc, body_text, _ = _writer_doc_mock()
     html_calls: list[str] = []
@@ -906,13 +815,7 @@ def test_import_ipynb_inserts_image_output(tmp_path, monkeypatch):
     # Minimal valid 1x1 PNG base64
     png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     ipynb = tmp_path / "img.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"plot()","outputs":['
-        '{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}}'
-        "]}]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"plot()","outputs":[{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}}]}]}', encoding="utf-8")
 
     doc, body_text, _ = _writer_doc_mock()
     insert_calls: list[Any] = []
@@ -925,10 +828,7 @@ def test_import_ipynb_inserts_image_output(tmp_path, monkeypatch):
     doc.createInstance.side_effect = lambda service: MagicMock()
     body_text.insertTextContent.side_effect = lambda cursor, content, absorb: insert_calls.append(content)
     monkeypatch.setattr("plugin.notebook.layout.Size", FakeSize)
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer.insert_image_at_locator",
-        lambda ctx, model, path, **kw: MagicMock(),
-    )
+    monkeypatch.setattr("plugin.notebook.writer_importer.insert_image_at_locator", lambda ctx, model, path, **kw: MagicMock())
 
     ctx = MagicMock()
     stats = import_ipynb_to_writer(doc, str(ipynb), ctx=ctx)
@@ -943,12 +843,7 @@ def test_import_image_then_stream_keeps_notebook_order(tmp_path, monkeypatch):
     png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     ipynb = tmp_path / "mixed.ipynb"
     ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"plot(); print(1)","outputs":['
-        '{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}},'
-        '{"output_type":"stream","name":"stdout","text":"hello printed\\n"}'
-        "]}]}",
-        encoding="utf-8",
+        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"plot(); print(1)","outputs":[{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}},{"output_type":"stream","name":"stdout","text":"hello printed\\n"}]}]}', encoding="utf-8"
     )
 
     doc, body_text, _ = _writer_doc_mock()
@@ -970,10 +865,7 @@ def test_import_image_then_stream_keeps_notebook_order(tmp_path, monkeypatch):
     body_text.insertString.side_effect = tracking_insert_string
     doc.createInstance.side_effect = lambda service: MagicMock()
     monkeypatch.setattr("plugin.notebook.layout.Size", FakeSize)
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer.insert_image_at_locator",
-        tracking_insert_image,
-    )
+    monkeypatch.setattr("plugin.notebook.writer_importer.insert_image_at_locator", tracking_insert_image)
 
     stats = import_ipynb_to_writer(doc, str(ipynb), ctx=MagicMock())
 
@@ -983,12 +875,7 @@ def test_import_image_then_stream_keeps_notebook_order(tmp_path, monkeypatch):
 
 def test_import_code_cell_without_outputs_has_no_output_heading(tmp_path, monkeypatch):
     ipynb = tmp_path / "code_only.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"x=1","outputs":[]}]}', encoding="utf-8")
 
     doc, body_text, _ = _writer_doc_mock(with_bookmarks=True)
 
@@ -1011,14 +898,7 @@ def test_import_code_cell_without_outputs_has_no_output_heading(tmp_path, monkey
     assert breaks.count(_PARAGRAPH_BREAK) >= 1
 
 
-@pytest.mark.parametrize(
-    "image_format, data, expected_mime",
-    [
-        pytest.param("svg", b"<svg></svg>", "image/svg+xml", id="svg"),
-        pytest.param("webp", b"RIFF", "image/webp", id="webp"),
-        pytest.param("gif", b"GIF89a", "image/gif", id="gif"),
-    ],
-)
+@pytest.mark.parametrize("image_format, data, expected_mime", [pytest.param("svg", b"<svg></svg>", "image/svg+xml", id="svg"), pytest.param("webp", b"RIFF", "image/webp", id="webp"), pytest.param("gif", b"GIF89a", "image/gif", id="gif")])
 def test_insert_run_image_mime(image_format, data, expected_mime):
     from plugin.notebook.writer_importer import insert_run_image
 
@@ -1033,20 +913,12 @@ def test_insert_run_image_mime(image_format, data, expected_mime):
 def test_append_paragraph_break_at_end_inserts_break():
     doc, body_text, body_cursor = _writer_doc_mock()
     _append_paragraph_break_at_end(doc)
-    body_text.insertControlCharacter.assert_called_once_with(
-        body_cursor, _PARAGRAPH_BREAK, False
-    )
+    body_text.insertControlCharacter.assert_called_once_with(body_cursor, _PARAGRAPH_BREAK, False)
 
 
 def test_import_ipynb_saves_registry_with_two_code_cells(tmp_path, monkeypatch):
     ipynb = tmp_path / "two_code.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"a=1","execution_count":1,"outputs":[]},'
-        '{"cell_type":"code","metadata":{},"source":"b=2","execution_count":2,"outputs":[]}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"a=1","execution_count":1,"outputs":[]},{"cell_type":"code","metadata":{},"source":"b=2","execution_count":2,"outputs":[]}]}', encoding="utf-8")
 
     doc, _, _ = _writer_doc_mock(with_bookmarks=True)
 
@@ -1081,12 +953,7 @@ def test_import_ipynb_saves_registry_with_two_code_cells(tmp_path, monkeypatch):
 
 def test_import_drops_bookmark_name_when_insert_fails(tmp_path, monkeypatch):
     ipynb = tmp_path / "one_code.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"a=1","execution_count":1,"outputs":[]}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"a=1","execution_count":1,"outputs":[]}]}', encoding="utf-8")
     doc, _, _ = _writer_doc_mock(with_bookmarks=True)
 
     class FakeSize:
@@ -1109,12 +976,7 @@ def test_import_drops_bookmark_name_when_insert_fails(tmp_path, monkeypatch):
 
 
 def test_iter_markdown_blocks_atx_and_paragraphs():
-    blocks = _iter_markdown_blocks(
-        "# A Small Introduction to NumPy\n\n"
-        "This is a compact version.\n\n"
-        "## 1. Creating Arrays\n\n"
-        "The primary data structure is the `ndarray`.\n"
-    )
+    blocks = _iter_markdown_blocks("# A Small Introduction to NumPy\n\nThis is a compact version.\n\n## 1. Creating Arrays\n\nThe primary data structure is the `ndarray`.\n")
     assert blocks[0] == ("h1", "A Small Introduction to NumPy")
     assert blocks[1] == ("p", "This is a compact version.")
     assert blocks[2] == ("h2", "1. Creating Arrays")
@@ -1147,15 +1009,7 @@ def test_import_small_numpy_notebook_fixture(monkeypatch):
     doc, body_text, body_cursor = _writer_doc_mock(with_bookmarks=True)
     para_styles = MagicMock()
     para_styles.hasByName.return_value = False
-    para_styles.getElementNames.return_value = [
-        "Text Body",
-        "Heading 1",
-        "Heading 2",
-        "Heading 3",
-        "Heading 4",
-        "Preformatted Text",
-        _STYLE_NOTEBOOK_IN,
-    ]
+    para_styles.getElementNames.return_value = ["Text Body", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Preformatted Text", _STYLE_NOTEBOOK_IN]
     families = MagicMock()
     families.getByName.return_value = para_styles
     doc.getStyleFamilies.return_value = families
@@ -1197,9 +1051,7 @@ def test_import_small_numpy_notebook_fixture(monkeypatch):
     assert "2. Array Operations" in inserted
     assert not any(str(t).lstrip().startswith("#") for t in inserted)
 
-    style_names = [
-        call.args[1] for call in body_cursor.setPropertyValue.call_args_list if call.args[0] == "ParaStyleName"
-    ]
+    style_names = [call.args[1] for call in body_cursor.setPropertyValue.call_args_list if call.args[0] == "ParaStyleName"]
     assert _STYLE_MD_H1 in style_names
     assert _STYLE_MD_H2 in style_names
 
@@ -1223,14 +1075,7 @@ def _list_item_texts(payload):
 
 
 def test_iter_markdown_blocks_lists():
-    blocks = _iter_markdown_blocks(
-        "Key terms:\n"
-        "* **Array** - A list of numbers.\n"
-        "* **Scalar** - A single number.\n"
-        "\n"
-        "* `np.array()`\n"
-        "* `np.ones()`\n"
-    )
+    blocks = _iter_markdown_blocks("Key terms:\n* **Array** - A list of numbers.\n* **Scalar** - A single number.\n\n* `np.array()`\n* `np.ones()`\n")
     assert blocks[0] == ("p", "Key terms:")
     assert blocks[1][0] == "ul"
     assert _list_item_texts(blocks[1][1])[0].startswith("**Array**")
@@ -1307,11 +1152,7 @@ def test_import_nested_lists_and_blockquotes_fixture(monkeypatch):
 
 def test_bourke_cells_5_and_8_direct():
     import json
-    from plugin.notebook.writer_importer import (
-        _iter_markdown_blocks,
-        _list_block_to_html,
-        _inline_markdown_to_html,
-    )
+    from plugin.notebook.writer_importer import _iter_markdown_blocks, _list_block_to_html, _inline_markdown_to_html
 
     ipynb_path = Path(__file__).resolve().parents[1] / "fixtures" / "introduction-to-numpy.ipynb"
     assert ipynb_path.is_file()
@@ -1363,11 +1204,7 @@ def test_bourke_cells_5_and_8_direct():
 
 
 def test_iter_markdown_blocks_list_continuation():
-    source = (
-        "* First line of item\n"
-        "  continuation line for item\n"
-        "* Second item\n"
-    )
+    source = "* First line of item\n  continuation line for item\n* Second item\n"
     blocks = _iter_markdown_blocks(source)
     assert len(blocks) == 1
     assert blocks[0][0] == "ul"
@@ -1389,11 +1226,7 @@ def test_append_markdown_cell_multi_paragraph_blockquote(monkeypatch):
 
     monkeypatch.setattr("plugin.writer.html_import.insert_html_fragment_at_cursor", fake_insert_html)
 
-    source = (
-        "> First paragraph in blockquote.\n"
-        ">\n"
-        "> Second paragraph in same blockquote.\n"
-    )
+    source = "> First paragraph in blockquote.\n>\n> Second paragraph in same blockquote.\n"
     _append_markdown_cell(doc, source, lead_break=False, budget=_RemoteImageBudget())
     assert len(html_calls) == 1
     html = html_calls[0]
@@ -1423,13 +1256,7 @@ def test_inline_markdown_bold_italic_code():
 
 def test_import_markdown_lists_and_bold_use_html(tmp_path, monkeypatch):
     ipynb = tmp_path / "lists.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"markdown","metadata":{},"source":'
-        '"Key terms:\\n* **Array** - A list.\\n* `np.array()`"}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"Key terms:\\n* **Array** - A list.\\n* `np.array()`"}]}', encoding="utf-8")
     doc, body_text, _ = _writer_doc_mock()
     html_calls: list[str] = []
 
@@ -1462,10 +1289,7 @@ def test_inline_markdown_nul_sentinel_inputs():
     assert _inline_markdown_to_html("\x00H99\x00 & more") == "H99 &amp; more"
     assert _inline_markdown_to_html("**`code` in bold**") == "<strong><code>code</code> in bold</strong>"
     assert _inline_markdown_to_html("*`code` in italic*") == "<em><code>code</code> in italic</em>"
-    assert (
-        _inline_markdown_to_html("use [`np.sort()`](https://numpy.org/sort).")
-        == 'use <a href="https://numpy.org/sort"><code>np.sort()</code></a>.'
-    )
+    assert _inline_markdown_to_html("use [`np.sort()`](https://numpy.org/sort).") == 'use <a href="https://numpy.org/sort"><code>np.sort()</code></a>.'
 
 
 def test_code_field_sizing_accounts_for_long_wrapped_lines():
@@ -1478,10 +1302,7 @@ def test_code_field_sizing_accounts_for_long_wrapped_lines():
     assert h_long > h_short
 
 
-_TINY_PNG = (
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
-    b"\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-)
+_TINY_PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
 
 
 def test_html_img_and_a_to_markdown_extracts_tags():
@@ -1574,9 +1395,9 @@ def test_import_mixed_html_img_cell_renders_markdown_and_image(tmp_path, monkeyp
         '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
         '{"cell_type":"markdown","metadata":{},"source":'
         '"## What is NumPy?\\n\\n'
-        '[NumPy](https://numpy.org/doc/stable/index.html) stands for numerical Python.\\n\\n'
+        "[NumPy](https://numpy.org/doc/stable/index.html) stands for numerical Python.\\n\\n"
         '<img src=\\"../images/tiny.png\\" alt=\\"tiny test image\\"/>\\n\\n'
-        '### Anatomy of an array\\n\\n'
+        "### Anatomy of an array\\n\\n"
         '* **Array** - A list of numbers."}'
         "]}",
         encoding="utf-8",
@@ -1614,9 +1435,7 @@ def test_import_mixed_html_img_cell_renders_markdown_and_image(tmp_path, monkeyp
     assert 'href="https://numpy.org/doc/stable/index.html"' in joined_html
     assert "<strong>Array</strong>" in joined_html
     assert embed_calls == ["../images/tiny.png"]
-    style_names = [
-        call.args[1] for call in body_cursor.setPropertyValue.call_args_list if call.args[0] == "ParaStyleName"
-    ]
+    style_names = [call.args[1] for call in body_cursor.setPropertyValue.call_args_list if call.args[0] == "ParaStyleName"]
     assert _STYLE_MD_H2 in style_names
 
 
@@ -1672,24 +1491,13 @@ def test_import_html_img_fixture_notebook(monkeypatch):
 
 def test_iter_markdown_blocks_fenced_code():
     src1 = "# Title\n```python\n# comment\n- not a list\n```\nAfter"
-    assert _iter_markdown_blocks(src1) == [
-        ("h1", "Title"),
-        ("pre", "# comment\n- not a list"),
-        ("p", "After"),
-    ]
+    assert _iter_markdown_blocks(src1) == [("h1", "Title"), ("pre", "# comment\n- not a list"), ("p", "After")]
 
     src2 = "# Title\n~~~\n# comment\n- not a list\n~~~\nAfter"
-    assert _iter_markdown_blocks(src2) == [
-        ("h1", "Title"),
-        ("pre", "# comment\n- not a list"),
-        ("p", "After"),
-    ]
+    assert _iter_markdown_blocks(src2) == [("h1", "Title"), ("pre", "# comment\n- not a list"), ("p", "After")]
 
     src_unclosed = "# Title\n```\n# comment\n- not a list"
-    assert _iter_markdown_blocks(src_unclosed) == [
-        ("h1", "Title"),
-        ("pre", "# comment\n- not a list"),
-    ]
+    assert _iter_markdown_blocks(src_unclosed) == [("h1", "Title"), ("pre", "# comment\n- not a list")]
 
     src_empty = "```\n\n```"
     assert _iter_markdown_blocks(src_empty) == []
@@ -1699,20 +1507,10 @@ def test_iter_markdown_blocks_fenced_code():
     assert not any(k == "pre" for k, _p in blocks)
     assert any(k == "p" for k, _p in blocks)
 
-    assert _iter_markdown_blocks("```\ncode\n  ```\nafter text\n") == [
-        ("pre", "code"),
-        ("p", "after text"),
-    ]
-    assert _iter_markdown_blocks("```\ncode\n    ```\nafter\n") == [
-        ("pre", "code\n    ```\nafter"),
-    ]
-    assert _iter_markdown_blocks("```code```\nafter text\n") == [
-        ("p", "```code```\nafter text"),
-    ]
-    assert _iter_markdown_blocks("~~~ `lang` ~~~\ncode\n~~~\nafter\n") == [
-        ("pre", "code"),
-        ("p", "after"),
-    ]
+    assert _iter_markdown_blocks("```\ncode\n  ```\nafter text\n") == [("pre", "code"), ("p", "after text")]
+    assert _iter_markdown_blocks("```\ncode\n    ```\nafter\n") == [("pre", "code\n    ```\nafter")]
+    assert _iter_markdown_blocks("```code```\nafter text\n") == [("p", "```code```\nafter text")]
+    assert _iter_markdown_blocks("~~~ `lang` ~~~\ncode\n~~~\nafter\n") == [("pre", "code"), ("p", "after")]
 
 
 def test_iter_markdown_blocks_atx_keeps_hash_in_word():
@@ -1896,24 +1694,15 @@ def test_fetch_remote_image_log_hides_url_secrets(monkeypatch, caplog):
 
 def test_import_cells_keeps_later_cell_when_one_cell_fails(tmp_path, monkeypatch):
     ipynb = tmp_path / "two.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"markdown","metadata":{},"source":"kept"},'
-        '{"cell_type":"code","metadata":{},"source":"boom","outputs":[]}'
-        "]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"markdown","metadata":{},"source":"kept"},{"cell_type":"code","metadata":{},"source":"boom","outputs":[]}]}', encoding="utf-8")
     doc, body_text, _cursor = _writer_doc_mock(with_bookmarks=True)
 
     def fail_field(*_args, **_kwargs):
         raise RuntimeError("field failed")
 
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer.insert_code_input_in_flow", fail_field)
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer.save_registry", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer.save_notebook_source_path", lambda *_a, **_k: None)
+    monkeypatch.setattr("plugin.notebook.writer_importer.insert_code_input_in_flow", fail_field)
+    monkeypatch.setattr("plugin.notebook.writer_importer.save_registry", lambda *_a, **_k: None)
+    monkeypatch.setattr("plugin.notebook.writer_importer.save_notebook_source_path", lambda *_a, **_k: None)
 
     stats = import_ipynb_to_writer(doc, str(ipynb))
     inserted = [call.args[1] for call in body_text.insertString.call_args_list]
@@ -1925,16 +1714,9 @@ def test_import_cells_keeps_later_cell_when_one_cell_fails(tmp_path, monkeypatch
 def test_import_failed_output_image_writes_placeholder(tmp_path, monkeypatch):
     png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     ipynb = tmp_path / "img.ipynb"
-    ipynb.write_text(
-        '{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":['
-        '{"cell_type":"code","metadata":{},"source":"plot()","outputs":['
-        '{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}}'
-        "]}]}",
-        encoding="utf-8",
-    )
+    ipynb.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[{"cell_type":"code","metadata":{},"source":"plot()","outputs":[{"output_type":"display_data","data":{"image/png":"' + png_b64 + '"}}]}]}', encoding="utf-8")
     doc, body_text, _cursor = _writer_doc_mock()
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer._insert_image_in_flow", lambda *_args, **_kwargs: False)
+    monkeypatch.setattr("plugin.notebook.writer_importer._insert_image_in_flow", lambda *_args, **_kwargs: False)
     monkeypatch.setattr("plugin.notebook.layout.Size", lambda w, h: None)
 
     stats = import_ipynb_to_writer(doc, str(ipynb))
@@ -1958,8 +1740,7 @@ def test_import_cells_closed_document_aborts(monkeypatch):
     def fail_append(*_args, **_kwargs):
         raise DisposedException("closed")
 
-    monkeypatch.setattr(
-        "plugin.notebook.writer_importer._append_body_paragraph", fail_append)
+    monkeypatch.setattr("plugin.notebook.writer_importer._append_body_paragraph", fail_append)
     doc = MagicMock()
     stats = {"cells": 0, "markdown": 0, "code": 0, "raw": 0, "shapes": 0, "images": 0, "outputs": 0, "controls": 0}
     with pytest.raises(DocumentDisposedError):
@@ -2127,11 +1908,7 @@ def test_import_cells_omits_registry_entry_when_control_insert_fails(monkeypatch
     from types import SimpleNamespace
     from plugin.notebook import writer_importer
 
-    cells = [
-        SimpleNamespace(cell_type="code", source="a = 1", outputs=[], execution_count=1),
-        SimpleNamespace(cell_type="code", source="b = 2", outputs=[], execution_count=2),
-        SimpleNamespace(cell_type="code", source="c = 3", outputs=[], execution_count=3),
-    ]
+    cells = [SimpleNamespace(cell_type="code", source="a = 1", outputs=[], execution_count=1), SimpleNamespace(cell_type="code", source="b = 2", outputs=[], execution_count=2), SimpleNamespace(cell_type="code", source="c = 3", outputs=[], execution_count=3)]
     nb = SimpleNamespace(cells=cells)
     doc, _body_text, _body_cursor = _writer_doc_mock()
     stats = {"cells": 0, "markdown": 0, "code": 0, "shapes": 0, "images": 0}
@@ -2157,13 +1934,7 @@ def test_import_cells_omits_registry_entry_when_control_insert_fails(monkeypatch
     monkeypatch.setattr(writer_importer, "insert_code_input_in_flow", fake_code_input)
     monkeypatch.setattr(writer_importer, "insert_output_start_bookmark", lambda *_a, **_k: True)
 
-    writer_importer._import_cells(
-        doc,
-        nb,
-        stats,
-        registry_state=state,
-        budget=writer_importer._RemoteImageBudget(),
-    )
+    writer_importer._import_cells(doc, nb, stats, registry_state=state, budget=writer_importer._RemoteImageBudget())
 
     assert [c.index for c in state.code_cells] == [2]
     assert [c.code_field_name for c in state.code_cells] == ["nb_cell_2_code"]

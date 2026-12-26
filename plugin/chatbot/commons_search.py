@@ -47,14 +47,10 @@ _SEARCH_CONNECT_TIMEOUT_SEC = 5
 _BUSY_ERROR_CODE = "cirrussearch-too-busy-error"
 _BUSY_RETRY_DELAYS_SEC: tuple[float, ...] = (1.0, 2.0, 3.0)
 
-_COMMONS_SITE_RE = re.compile(
-    r"(?i)\bsite:(?:www\.)?commons\.wikimedia\.org(?:/\S*)?(?=\s|$)"
-)
+_COMMONS_SITE_RE = re.compile(r"(?i)\bsite:(?:www\.)?commons\.wikimedia\.org(?:/\S*)?(?=\s|$)")
 _FILETYPE_OP_RE = re.compile(r"(?i)(?:(?<=\s)|^)filetype:\S+")
 # Trailing DDG image-search tokens such as ``jpg``; quoted phrases stay intact.
-_TRAILING_FILETYPE_RE = re.compile(
-    r"(?i)(?:(?<=\s)|^)(?:jpe?g|png|gif|svg|webp|tiff?|bmp|pdf|webm|ogv)\s*$"
-)
+_TRAILING_FILETYPE_RE = re.compile(r"(?i)(?:(?<=\s)|^)(?:jpe?g|png|gif|svg|webp|tiff?|bmp|pdf|webm|ogv)\s*$")
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -104,12 +100,7 @@ def _commons_error_code(payload: Any) -> str:
     return str(error.get("code") or "")
 
 
-def _fetch_commons_json(
-    params: dict[str, str],
-    *,
-    cancel: SendCancellation | None,
-    label: str,
-) -> tuple[Any, str | None]:
+def _fetch_commons_json(params: dict[str, str], *, cancel: SendCancellation | None, label: str) -> tuple[Any, str | None]:
     """GET the Commons API with the OfficeAgent user agent, retrying a busy CirrusSearch.
 
     HTTP 429/503 are retried inside ``sync_request`` by the shared transport
@@ -123,15 +114,7 @@ def _fetch_commons_json(
     attempts = len(_BUSY_RETRY_DELAYS_SEC) + 1
     for attempt in range(attempts):
         try:
-            payload = sync_request(
-                url,
-                None,
-                headers,
-                parse_json=True,
-                timeout=_SEARCH_READ_TIMEOUT_SEC,
-                connect_timeout=_SEARCH_CONNECT_TIMEOUT_SEC,
-                cancel=cancel,
-            )
+            payload = sync_request(url, None, headers, parse_json=True, timeout=_SEARCH_READ_TIMEOUT_SEC, connect_timeout=_SEARCH_CONNECT_TIMEOUT_SEC, cancel=cancel)
         except NetworkError as e:
             if e.code == "STOPPED":
                 return None, _SEARCH_STOPPED
@@ -147,13 +130,7 @@ def _fetch_commons_json(
             log.warning("%s: CirrusSearch still busy after %s attempts", label, attempts)
             return None, _SEARCH_UNAVAILABLE
         delay = _BUSY_RETRY_DELAYS_SEC[attempt]
-        log.warning(
-            "%s: CirrusSearch busy; retry %s/%s in %.1fs",
-            label,
-            attempt + 1,
-            len(_BUSY_RETRY_DELAYS_SEC),
-            delay,
-        )
+        log.warning("%s: CirrusSearch busy; retry %s/%s in %.1fs", label, attempt + 1, len(_BUSY_RETRY_DELAYS_SEC), delay)
         if not wait_abortable(delay, cancel):
             return None, _SEARCH_STOPPED
 
@@ -169,30 +146,13 @@ def _search_limit(max_results: int) -> str:
     return str(max(1, min(int(max_results), 50)))
 
 
-def search_commons(
-    query: str,
-    *,
-    max_results: int = 10,
-    cancel: SendCancellation | None = None,
-) -> str:
+def search_commons(query: str, *, max_results: int = 10, cancel: SendCancellation | None = None) -> str:
     """Search Commons File: pages and return titles plus description URLs."""
     rewritten = rewrite_commons_search_query(query)
     if not rewritten:
         return "No results found! Try a less restrictive/shorter query."
 
-    payload, error = _fetch_commons_json(
-        {
-            "action": "query",
-            "list": "search",
-            "srnamespace": "6",
-            "srsearch": rewritten,
-            "srlimit": _search_limit(max_results),
-            "format": "json",
-            "utf8": "1",
-        },
-        cancel=cancel,
-        label="commons search",
-    )
+    payload, error = _fetch_commons_json({"action": "query", "list": "search", "srnamespace": "6", "srsearch": rewritten, "srlimit": _search_limit(max_results), "format": "json", "utf8": "1"}, cancel=cancel, label="commons search")
     if error is not None:
         return error
 
@@ -247,32 +207,14 @@ def format_commons_image_results(query: str, hits: list[dict[str, str]], max_res
     return "\n".join(lines)
 
 
-def search_commons_images(
-    query: str,
-    *,
-    max_results: int = 10,
-    cancel: SendCancellation | None = None,
-) -> str:
+def search_commons_images(query: str, *, max_results: int = 10, cancel: SendCancellation | None = None) -> str:
     """Search Commons images and return file titles plus direct upload.wikimedia.org URLs."""
     rewritten = rewrite_commons_search_query(query)
     if not rewritten:
         return "No images found! Try a less restrictive/shorter query."
 
     payload, error = _fetch_commons_json(
-        {
-            "action": "query",
-            "generator": "search",
-            "gsrnamespace": "6",
-            "gsrsearch": rewritten,
-            "gsrlimit": _search_limit(max_results),
-            "prop": "imageinfo",
-            "iiprop": "url|mime",
-            "format": "json",
-            "formatversion": "2",
-            "utf8": "1",
-        },
-        cancel=cancel,
-        label="commons image search",
+        {"action": "query", "generator": "search", "gsrnamespace": "6", "gsrsearch": rewritten, "gsrlimit": _search_limit(max_results), "prop": "imageinfo", "iiprop": "url|mime", "format": "json", "formatversion": "2", "utf8": "1"}, cancel=cancel, label="commons image search"
     )
     if error is not None:
         return error

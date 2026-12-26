@@ -9,18 +9,12 @@
 # (at your option) any later version.
 
 
-
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.calc.error_detector import (
-    ErrorDetector,
-    formula_error_cells,
-    is_calc_error_display,
-    truncation_hint,
-)
+from plugin.calc.error_detector import ErrorDetector, formula_error_cells, is_calc_error_display, truncation_hint
 
 
 def test_is_calc_error_display_normalizes_known_tokens():
@@ -73,10 +67,7 @@ def test_generate_suggestion():
     sugg_532 = ErrorDetector._generate_suggestion({"error_code": 532, "code": "#DIV/0!", "description": ""}, [{"address": "B1", "value": 0}])
     assert "B1" in sugg_532
 
-    sugg_532_err_prec = ErrorDetector._generate_suggestion(
-        {"error_code": 532, "code": "#DIV/0!", "description": ""},
-        [{"address": "B2", "value": None, "type": "formula"}, {"address": "B3", "value": None, "type": "empty"}],
-    )
+    sugg_532_err_prec = ErrorDetector._generate_suggestion({"error_code": 532, "code": "#DIV/0!", "description": ""}, [{"address": "B2", "value": None, "type": "formula"}, {"address": "B3", "value": None, "type": "empty"}])
     assert "B2" not in sugg_532_err_prec
     assert "B3" in sugg_532_err_prec
 
@@ -223,13 +214,7 @@ def test_explain_error_reads_the_named_sheet():
     inspector.read_cell.assert_called_once_with("Sheet2.B1")
 
 
-@pytest.mark.parametrize(
-    ("total", "expected_count", "expected_truncated"),
-    [
-        (51, 50, True),
-        (2, 2, False),
-    ],
-)
+@pytest.mark.parametrize(("total", "expected_count", "expected_truncated"), [(51, 50, True), (2, 2, False)])
 def test_detect_and_explain_truncation_cap(total, expected_count, expected_truncated):
     detector = ErrorDetector(MagicMock(), MagicMock())
     detector.detect_errors = MagicMock(return_value=[{"address": f"A{i + 1}", "formula": "", "error": {}} for i in range(total)])

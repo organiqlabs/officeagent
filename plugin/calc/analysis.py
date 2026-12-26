@@ -29,11 +29,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE
-from plugin.framework.errors import (
-    ToolExecutionError,
-    reraise_if_disposed,
-    uno_read,
-)
+from plugin.framework.errors import ToolExecutionError, reraise_if_disposed, uno_read
 from plugin.framework.queue_executor import main
 from plugin.framework.tool import ToolBaseDummy
 from plugin.framework.uno_context import enum_has_more
@@ -279,11 +275,7 @@ class CalcDataToolArgs(NamedTuple):
     output_range: str | None
 
 
-def run_calc_data_tool(
-    ctx: ToolContext,
-    wiring_id: str,
-    kwargs: dict[str, Any],
-) -> tuple[CalcDataToolArgs, dict[str, Any]]:
+def run_calc_data_tool(ctx: ToolContext, wiring_id: str, kwargs: dict[str, Any]) -> tuple[CalcDataToolArgs, dict[str, Any]]:
     """Normalize shared data-tool arguments, enforce range-only domains, and run the helper.
 
     Runs on the calling worker. ``run_domain`` marshals only the sheet read to
@@ -304,22 +296,8 @@ def run_calc_data_tool(
     )
     # Range-only domains keep raw values out of the model context; see docs/calc/analysis-sub-agent.md "Data Handoff".
     if args.data is not None and ctx.active_domain in ("analysis", wiring_id):
-        raise ToolExecutionError(
-            f"The {ctx.active_domain} domain takes data_range (an A1 address string) only. "
-            "Do not pass raw data values; the host reads the range out-of-band.",
-            code="INVALID_PARAM",
-        )
-    result = run_domain(
-        wiring_id,
-        ctx.ctx,
-        ctx.doc,
-        helper=args.helper,
-        params=args.params,
-        data_range=args.data_range,
-        data=args.data,
-        headers=args.headers,
-        task_hint=args.task_hint,
-    )
+        raise ToolExecutionError(f"The {ctx.active_domain} domain takes data_range (an A1 address string) only. Do not pass raw data values; the host reads the range out-of-band.", code="INVALID_PARAM")
+    result = run_domain(wiring_id, ctx.ctx, ctx.doc, helper=args.helper, params=args.params, data_range=args.data_range, data=args.data, headers=args.headers, task_hint=args.task_hint)
     return args, result
 
 
@@ -339,12 +317,7 @@ def parse_output_anchor(output_range: str) -> tuple[str | None, int, int]:
     return sheet_name, col, row
 
 
-def write_anchor_result(
-    ctx: ToolContext,
-    result: dict[str, Any],
-    output_range: str | None,
-    insert_fn: Any,
-) -> dict[str, Any]:
+def write_anchor_result(ctx: ToolContext, result: dict[str, Any], output_range: str | None, insert_fn: Any) -> dict[str, Any]:
     """Write result to output anchor; no anchor, or a failed run, writes nothing.
 
     Records non-disposal write errors on the result and propagates disposal.
@@ -406,15 +379,7 @@ class AnalyzeDataTool(ToolBaseDummy):
             plot_result = None
             if should_auto_plot(helper=args.helper, auto_plot=auto_plot, task_hint=args.task_hint):
                 # Sub-agent worker thread: viz data reads use CalcBridge — marshal like plot_data.
-                plot_result = run_auto_plot_after_analysis(
-                    ctx.ctx,
-                    ctx.doc,
-                    analysis_helper=args.helper,
-                    analysis_result=result,
-                    analysis_params=args.params,
-                    data_range=args.data_range,
-                    task_hint=args.task_hint,
-                )
+                plot_result = run_auto_plot_after_analysis(ctx.ctx, ctx.doc, analysis_helper=args.helper, analysis_result=result, analysis_params=args.params, data_range=args.data_range, task_hint=args.task_hint)
             result = apply_auto_plot_result(result, plot_result, ctx.ctx, ctx.doc)
 
         return result

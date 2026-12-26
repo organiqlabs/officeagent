@@ -3,20 +3,10 @@
 from plugin.contrib.smolagents.memory import ActionStep, ToolCall
 from plugin.contrib.smolagents.models import MessageRole, get_tool_call_from_text
 from plugin.contrib.smolagents.monitoring import Timing
-from plugin.contrib.smolagents.utils import (
-    content_looks_like_tool_call,
-    coerce_final_answer_value,
-    parse_json_blob,
-    try_parse_implicit_final_answer_tool_call,
-)
+from plugin.contrib.smolagents.utils import content_looks_like_tool_call, coerce_final_answer_value, parse_json_blob, try_parse_implicit_final_answer_tool_call
 import pytest
 
-USER_LOG_SNIPPET = (
-    "Calling tools:\n"
-    "[{'id': 'call_019e8619a1967b11b7fccbbf', 'type': 'function', "
-    "'function': {'name': 'web_search', 'arguments': {'query': "
-    "'Cottage Inn Pizza Madison Heights Michigan 505 W Eleven Mile Rd phone number reviews'}}}]"
-)
+USER_LOG_SNIPPET = "Calling tools:\n[{'id': 'call_019e8619a1967b11b7fccbbf', 'type': 'function', 'function': {'name': 'web_search', 'arguments': {'query': 'Cottage Inn Pizza Madison Heights Michigan 505 W Eleven Mile Rd phone number reviews'}}}]"
 
 
 def test_parse_json_blob_python_repr_calling_tools_prefix():
@@ -29,9 +19,7 @@ def test_parse_json_blob_python_repr_calling_tools_prefix():
 def test_get_tool_call_from_text_openai_nested_python_repr():
     tc = get_tool_call_from_text(USER_LOG_SNIPPET, "name", "arguments")
     assert tc.function.name == "web_search"
-    assert tc.function.arguments == {
-        "query": "Cottage Inn Pizza Madison Heights Michigan 505 W Eleven Mile Rd phone number reviews"
-    }
+    assert tc.function.arguments == {"query": "Cottage Inn Pizza Madison Heights Michigan 505 W Eleven Mile Rd phone number reviews"}
 
 
 def test_get_tool_call_from_text_standard_action_json():
@@ -42,10 +30,7 @@ def test_get_tool_call_from_text_standard_action_json():
 
 
 def test_get_tool_call_from_text_openai_nested_double_quoted_json():
-    text = (
-        '{"id": "call_1", "type": "function", '
-        '"function": {"name": "web_search", "arguments": {"query": "test"}}}'
-    )
+    text = '{"id": "call_1", "type": "function", "function": {"name": "web_search", "arguments": {"query": "test"}}}'
     tc = get_tool_call_from_text(text, "name", "arguments")
     assert tc.function.name == "web_search"
     assert tc.function.arguments == {"query": "test"}
@@ -70,21 +55,16 @@ def test_try_parse_implicit_final_answer_mercury_style_blob():
     tc = try_parse_implicit_final_answer_tool_call(text, "final_answer")
     assert tc is not None
     assert tc.function.name == "final_answer"
-    assert tc.function.arguments == {
-        "answer": "<h1>Title</h1>\n<p>Body with \\(4.3\\) stars.</p>"
-    }
+    assert tc.function.arguments == {"answer": "<h1>Title</h1>\n<p>Body with \\(4.3\\) stars.</p>"}
 
 
 @pytest.mark.parametrize(
-    "value",
-    [
-        pytest.param('{"name": "web_search", "arguments": {"query": "pizza"}}', id="test_try_parse_implicit_final_answer_none_for_web_search_shape"),
-        pytest.param('{"name": "final_answer", "arguments": "Done."}', id="test_try_parse_implicit_final_answer_none_for_proper_tool_call"),
-    ],
+    "value", [pytest.param('{"name": "web_search", "arguments": {"query": "pizza"}}', id="test_try_parse_implicit_final_answer_none_for_web_search_shape"), pytest.param('{"name": "final_answer", "arguments": "Done."}', id="test_try_parse_implicit_final_answer_none_for_proper_tool_call")]
 )
 def test_try_parse_implicit_final_answer_none_for_web_search_shape(value):
     text = value
     assert try_parse_implicit_final_answer_tool_call(text, "final_answer") is None
+
 
 def test_content_looks_like_tool_call_false_for_answer_only_json():
     known = {"web_search", "final_answer"}
@@ -93,17 +73,7 @@ def test_content_looks_like_tool_call_false_for_answer_only_json():
 
 
 def test_action_step_to_messages_uses_action_json_not_calling_tools_repr():
-    step = ActionStep(
-        step_number=1,
-        timing=Timing(start_time=0.0),
-        tool_calls=[
-            ToolCall(
-                name="web_search",
-                arguments={"query": "Population Shanghai"},
-                id="call_1",
-            )
-        ],
-    )
+    step = ActionStep(step_number=1, timing=Timing(start_time=0.0), tool_calls=[ToolCall(name="web_search", arguments={"query": "Population Shanghai"}, id="call_1")])
     messages = step.to_messages()
     tool_msg = next(m for m in messages if m.role == MessageRole.TOOL_CALL)
     text = tool_msg.content[0]["text"]
@@ -146,20 +116,12 @@ def test_content_looks_like_tool_call_leaked_gemini_syntax(text: str, expected: 
             "岨call:default_api:web_search{queries:null,query:Liberty Pizza Berlin Potsdamer Strasse deep dish,recency:null}",
             id="leaked_gemini_web_search",
         ),
-        pytest.param(
-            'default_api.python_run_script(code=\'print({"answer":"done"})\')',
-            id="leaked_non_finish_call_with_answer_json",
-        ),
+        pytest.param('default_api.python_run_script(code=\'print({"answer":"done"})\')', id="leaked_non_finish_call_with_answer_json"),
     ],
 )
 def test_tool_calling_agent_retries_on_leaked_gemini_tool_call_text(leaked: str):
     from plugin.contrib.smolagents.agents import ToolCallingAgent
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        Model,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, Model
     from plugin.contrib.smolagents.monitoring import LogLevel
     from plugin.contrib.smolagents.utils import AgentParsingError
 
@@ -173,29 +135,10 @@ def test_tool_calling_agent_retries_on_leaked_gemini_tool_call_text(leaked: str)
             self.calls += 1
             if self.calls == 1:
                 return ChatMessage(role=MessageRole.ASSISTANT, content=leaked)
-            return ChatMessage(
-                role=MessageRole.ASSISTANT,
-                content="",
-                tool_calls=[
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(
-                            name="workflow_finished",
-                            arguments={"answer": "Recovered answer."},
-                        ),
-                        id="c1",
-                        type="function",
-                    )
-                ],
-            )
+            return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="workflow_finished", arguments={"answer": "Recovered answer."}), id="c1", type="function")])
 
     model = _StubModel()
-    agent = ToolCallingAgent(
-        tools=[],
-        model=model,
-        max_steps=3,
-        final_answer_tool_name="workflow_finished",
-        verbosity_level=LogLevel.OFF,
-    )
+    agent = ToolCallingAgent(tools=[], model=model, max_steps=3, final_answer_tool_name="workflow_finished", verbosity_level=LogLevel.OFF)
 
     assert agent.run("Find pizza") == "Recovered answer."
     assert model.calls == 2
@@ -206,24 +149,12 @@ def test_tool_calling_agent_retries_on_leaked_gemini_tool_call_text(leaked: str)
     assert action_steps[0].is_final_answer is False
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        'default_api.python_run_script(code=\'print({"answer":"done"})\')',
-        'call:default_api:web_search{"answer": "done"}',
-    ],
-)
+@pytest.mark.parametrize("text", ['default_api.python_run_script(code=\'print({"answer":"done"})\')', 'call:default_api:web_search{"answer": "done"}'])
 def test_try_parse_implicit_final_answer_ignores_leaked_non_finish_call(text: str):
     assert try_parse_implicit_final_answer_tool_call(text, "final_answer") is None
 
 
-@pytest.mark.parametrize(
-    ("text", "finish_tool"),
-    [
-        ('call:default_api:final_answer{"answer": "Paris"}', "final_answer"),
-        ('call:final_answer{"answer": "Paris"}', "reply_to_user"),
-    ],
-)
+@pytest.mark.parametrize(("text", "finish_tool"), [('call:default_api:final_answer{"answer": "Paris"}', "final_answer"), ('call:final_answer{"answer": "Paris"}', "reply_to_user")])
 def test_try_parse_implicit_final_answer_allows_leaked_finish_call(text: str, finish_tool: str):
     tc = try_parse_implicit_final_answer_tool_call(text, finish_tool)
     assert tc is not None

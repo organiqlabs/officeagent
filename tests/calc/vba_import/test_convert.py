@@ -50,16 +50,7 @@ def test_replace_calls_keeps_everything_else():
     formula = """=IF(C2>0;ROUND(FEE(B2*12;"x;)(");2);0)+SUM({1;2|"}"})+'a(b'.A1+(1+NOW())+FEE(FEE(A1);;2)+STDEV.S(A1)"""
     seen = []
     assert replace_calls(formula, lambda name, arguments: seen.append((name, arguments))) == formula
-    assert seen == [
-        ("FEE", ["B2*12", '"x;)("']),
-        ("ROUND", ['FEE(B2*12;"x;)(")', "2"]),
-        ("IF", ["C2>0", 'ROUND(FEE(B2*12;"x;)(");2)', "0"]),
-        ("SUM", ['{1;2|"}"}']),
-        ("NOW", []),
-        ("FEE", ["A1"]),
-        ("FEE", ["FEE(A1)", "", "2"]),
-        ("STDEV.S", ["A1"]),
-    ]
+    assert seen == [("FEE", ["B2*12", '"x;)("']), ("ROUND", ['FEE(B2*12;"x;)(")', "2"]), ("IF", ["C2>0", 'ROUND(FEE(B2*12;"x;)(");2)', "0"]), ("SUM", ['{1;2|"}"}']), ("NOW", []), ("FEE", ["A1"]), ("FEE", ["FEE(A1)", "", "2"]), ("STDEV.S", ["A1"])]
 
 
 class _NoFormats(_Workbook):
@@ -134,8 +125,8 @@ def test_new_formula(formula, expected):
     ("source", "kind"),
     [
         ("Function F(d): F = d + 30: End Function", Kind.NUMBER),
-        ("Function F(d As Double): F = \"Due \" & (d + 30): End Function", Kind.NUMBER),
-        ("Function F(d): F = \"Due \" & (d + 30): End Function", Kind.ANY),
+        ('Function F(d As Double): F = "Due " & (d + 30): End Function', Kind.NUMBER),
+        ('Function F(d): F = "Due " & (d + 30): End Function', Kind.ANY),
         ("Function F(d): F = G(d + 30): End Function\nFunction G(s As String): G = s: End Function", Kind.ANY),
     ],
 )

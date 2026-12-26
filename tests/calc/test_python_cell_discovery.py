@@ -6,11 +6,7 @@
 
 from __future__ import annotations
 
-from plugin.calc.python.cell_discovery import (
-    MAX_PYTHON_CELLS_FOUND,
-    discover_python_cells_on_sheet,
-    is_py_formula_text,
-)
+from plugin.calc.python.cell_discovery import MAX_PYTHON_CELLS_FOUND, discover_python_cells_on_sheet, is_py_formula_text
 from plugin.calc.python.formula_edit import PyFormula
 from plugin.tests.testing_utils import CalcDocStub, CalcSheetStub
 import pytest
@@ -52,12 +48,7 @@ def test_short_py_formula():
 
 
 def test_discover_python_cells_on_sheet_filters_non_py():
-    doc = CalcDocStub(
-        data=(
-            ('=PY("result = 1")',),
-            ("=A1+1",),
-        )
-    )
+    doc = CalcDocStub(data=(('=PY("result = 1")',), ("=A1+1",)))
     sheet = doc.getSheets().getByName("Sheet1")
 
     found = discover_python_cells_on_sheet(sheet).cells
@@ -67,12 +58,7 @@ def test_discover_python_cells_on_sheet_filters_non_py():
 
 
 def test_discover_python_cells_on_sheet_bulk_get_formulas():
-    doc = CalcDocStub(
-        data=(
-            ('=PY("result = 1")', "=SUM(A1:A2)"),
-            ("=B1+1", '=PY("result = 2")'),
-        )
-    )
+    doc = CalcDocStub(data=(('=PY("result = 1")', "=SUM(A1:A2)"), ("=B1+1", '=PY("result = 2")')))
     sheet = doc.getSheets().getByName("Sheet1")
 
     found = discover_python_cells_on_sheet(sheet).cells
@@ -101,15 +87,7 @@ def test_discover_101st_sets_truncated():
     assert discovery.truncated is True
 
 
-@pytest.mark.parametrize(
-    "sheet_name, expected",
-    [
-        ("Sheet1", "Sheet1.A1"),
-        ("Data.2024", "'Data.2024'.A1"),
-        ("Data Sheet", "'Data Sheet'.A1"),
-        ("O'Brien", "'O''Brien'.A1"),
-    ],
-)
+@pytest.mark.parametrize("sheet_name, expected", [("Sheet1", "Sheet1.A1"), ("Data.2024", "'Data.2024'.A1"), ("Data Sheet", "'Data Sheet'.A1"), ("O'Brien", "'O''Brien'.A1")])
 def test_cell_address_quotes_sheet_name(sheet_name, expected):
     from plugin.calc.navigation import normalize_cell_address
 

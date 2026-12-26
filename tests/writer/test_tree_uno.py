@@ -178,12 +178,7 @@ def test_chapter_number_on_off_and_locator_uno(ctx, doc):
     """Discussion #876: ListLabelString → optional chapter_number + locator."""
     from plugin.doc.document_helpers import resolve_locator
     from plugin.framework.errors import ToolExecutionError
-    from tests.writer.chapter_numbering_fixtures import (
-        EXPECTED_LABELS_SUFFIX_EMPTY,
-        disable_chapter_numbering,
-        enable_chapter_numbering,
-        insert_chapter_heading_fixture,
-    )
+    from tests.writer.chapter_numbering_fixtures import EXPECTED_LABELS_SUFFIX_EMPTY, disable_chapter_numbering, enable_chapter_numbering, insert_chapter_heading_fixture
 
     insert_chapter_heading_fixture(doc)
     tree_svc, events = _tree_svc_on_bus()
@@ -266,19 +261,9 @@ def test_chapter_number_on_off_and_locator_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_chapter_number_not_invented_from_literal_title_uno(ctx, doc):
     """A title like DOCUMENT 7 is not a chapter_number — only ListLabelString is."""
-    from tests.writer.chapter_numbering_fixtures import (
-        disable_chapter_numbering,
-        enable_chapter_numbering,
-        insert_chapter_heading_fixture,
-    )
+    from tests.writer.chapter_numbering_fixtures import disable_chapter_numbering, enable_chapter_numbering, insert_chapter_heading_fixture
 
-    insert_chapter_heading_fixture(
-        doc,
-        rows=(
-            ("Heading 1", "DOCUMENT 7: Vulnerability"),
-            ("Heading 2", "Geographical situation"),
-        ),
-    )
+    insert_chapter_heading_fixture(doc, rows=(("Heading 1", "DOCUMENT 7: Vulnerability"), ("Heading 2", "Geographical situation")))
     tree_svc, events = _tree_svc_on_bus()
     try:
         disable_chapter_numbering(doc)
@@ -314,12 +299,7 @@ def test_chapter_number_cache_refreshes_on_numbering_toggle_uno(ctx, doc):
     cache explicitly and miss that path.
     """
     from plugin.framework.errors import ToolExecutionError
-    from tests.writer.chapter_numbering_fixtures import (
-        EXPECTED_LABELS_SUFFIX_EMPTY,
-        disable_chapter_numbering,
-        enable_chapter_numbering,
-        insert_chapter_heading_fixture,
-    )
+    from tests.writer.chapter_numbering_fixtures import EXPECTED_LABELS_SUFFIX_EMPTY, disable_chapter_numbering, enable_chapter_numbering, insert_chapter_heading_fixture
 
     insert_chapter_heading_fixture(doc)
     disable_chapter_numbering(doc)
@@ -369,10 +349,7 @@ def test_chapter_number_cache_refreshes_on_numbering_toggle_uno(ctx, doc):
         enable_chapter_numbering(doc, suffix="", start_with=3)
         _drain_ui(ctx)
         assert doc.getText().getString() == body0
-        assert _character_count(doc) == count1, (
-            "start_with 1→3 must keep CharacterCount so this is the listener path "
-            "(count1=%s now=%s)" % (count1, _character_count(doc))
-        )
+        assert _character_count(doc) == count1, "start_with 1→3 must keep CharacterCount so this is the listener path (count1=%s now=%s)" % (count1, _character_count(doc))
         started = _heading_by_text(tree_svc.build_heading_tree(doc))
         assert started["Section Alpha"]["chapter_number"] == "3.1", started["Section Alpha"]
         assert started["Section Alpha"]["text"] == "Section Alpha"

@@ -11,18 +11,7 @@ import os
 from pathlib import Path
 import pytest
 
-from plugin.calc.ods_cache import (
-    CACHE_FORMAT_VERSION,
-    ODS_CACHE_DIRNAME,
-    cache_entry,
-    cache_key,
-    is_cacheable_office_source,
-    lookup_cached_ods,
-    meta_matches_source,
-    normalize_source_path,
-    source_stat,
-    write_sidecar_meta,
-)
+from plugin.calc.ods_cache import CACHE_FORMAT_VERSION, ODS_CACHE_DIRNAME, cache_entry, cache_key, is_cacheable_office_source, lookup_cached_ods, meta_matches_source, normalize_source_path, source_stat, write_sidecar_meta
 
 
 def _write_xlsx(path: Path, payload: bytes = b"PK\x03\x04xlsx") -> Path:
@@ -139,11 +128,6 @@ def test_normalize_source_path_resolves_symlink(tmp_path: Path):
 def test_meta_matches_source_rejects_wrong_path(tmp_path: Path):
     xlsx = _write_xlsx(tmp_path / "budget.xlsx")
     abs_path, mtime_ns, size = source_stat(str(xlsx))
-    meta = {
-        "cache_format_version": CACHE_FORMAT_VERSION,
-        "source_path": abs_path,
-        "mtime_ns": mtime_ns,
-        "size": size,
-    }
+    meta = {"cache_format_version": CACHE_FORMAT_VERSION, "source_path": abs_path, "mtime_ns": mtime_ns, "size": size}
     assert meta_matches_source(meta, abs_path, mtime_ns, size)
     assert not meta_matches_source(meta, abs_path + ".bak", mtime_ns, size)

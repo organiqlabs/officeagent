@@ -104,13 +104,7 @@ class Runner:
         # What ``drain`` calls once that script has ended.
         self._when_drained: Callable[[], Any] | None = None
 
-    def begin(
-        self,
-        timeout_seconds: float | None,
-        *,
-        deadline: float | None = None,
-        watchdog_delay: float = _WATCHDOG_DELAY_SEC,
-    ) -> None:
+    def begin(self, timeout_seconds: float | None, *, deadline: float | None = None, watchdog_delay: float = _WATCHDOG_DELAY_SEC) -> None:
         """Start a run on this thread. ``end`` has to follow, however the run goes."""
         self.thread_ident = threading.get_ident()
         self.limit_message = _limit_message(timeout_seconds)
@@ -239,13 +233,7 @@ class Runner:
         self._guard_sets.move_to_end(key)
         return guards
 
-    def call_on_thread(
-        self,
-        func: Callable[[], Any],
-        timeout_seconds: float,
-        *,
-        message: str | None = None,
-    ) -> Any:
+    def call_on_thread(self, func: Callable[[], Any], timeout_seconds: float, *, message: str | None = None) -> Any:
         """Call *func* on another thread and return its result, for when no alarm can be installed.
 
         The thread runs in a copy of the caller's context, so the policy and the embedding application's
@@ -444,10 +432,7 @@ def _name_error_text(exc: NameError, source: str, line: int, state: dict[Any, An
         name = unbound.group(1)
         # ast.walk goes outside in, so the last one is the function that failed and the others enclose it.
         around = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.lineno <= line <= (node.end_lineno or 0)]
-        if any(
-            name in _bound_names([function.args, *(node for node in function.body if node is not around[-1])])
-            for function in around[:-1]
-        ):
+        if any(name in _bound_names([function.args, *(node for node in function.body if node is not around[-1])]) for function in around[:-1]):
             return f"{text}. Add `nonlocal {name}` at the top of the function to change the outer function's {name}."
         if name in state:
             return f"{text}. Add `global {name}` at the top of the function to change the {name} outside it."
@@ -456,10 +441,7 @@ def _name_error_text(exc: NameError, source: str, line: int, state: dict[Any, An
     if type(name) is not str or text != f"name '{name}' is not defined":
         return text
     hint = active_host().name_hints.get(name)
-    if any(
-        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name and node.lineno <= line <= (node.end_lineno or 0)
-        for node in ast.walk(tree)
-    ):
+    if any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name and node.lineno <= line <= (node.end_lineno or 0) for node in ast.walk(tree)):
         text = f"Forbidden function evaluation: '{name}' is not among the explicitly allowed tools or defined/imported in the preceding code"
     if hint is None:
         text += _gates._close_match_hint(name, [other for other in state if other not in ("__builtins__", name)], label="variables")
@@ -475,10 +457,7 @@ def _failed_at(exc: Exception) -> tuple[int, int]:
             # This module can run on Python 3.10, which has no co_positions(); tb_lasti can be -1 before execution enters bytecode.
             positions = getattr(script, "co_positions", None)
             if positions is not None and trace.tb_lasti >= 0:
-                _line, _end, column, _end_column = next(
-                    itertools.islice(positions(), trace.tb_lasti // 2, None),
-                    (0, 0, 0, 0),
-                )
+                _line, _end, column, _end_column = next(itertools.islice(positions(), trace.tb_lasti // 2, None), (0, 0, 0, 0))
                 return trace.tb_lineno, column or 0
             return trace.tb_lineno, 0
         trace = trace.tb_next
@@ -582,11 +561,7 @@ def evaluate(
         outer = runner.value, runner.state
         handled = sys.exc_info()[1]
         if not in_a_cell:
-            runner.begin(
-                timeout_seconds,
-                deadline=deadline,
-                watchdog_delay=0.0 if deadline is not None or interrupt == "none" else _WATCHDOG_DELAY_SEC,
-            )
+            runner.begin(timeout_seconds, deadline=deadline, watchdog_delay=0.0 if deadline is not None or interrupt == "none" else _WATCHDOG_DELAY_SEC)
             if interrupt == "signal" and timeout_seconds is not None and threading.current_thread() is threading.main_thread():
                 _repeat_alarm(runner)
         runner.value, runner.state = None, state
@@ -655,12 +630,7 @@ def evaluate(
     if interrupt == "thread" and (deadline is not None or timeout_seconds is not None):
         wait = deadline - time.monotonic() if deadline is not None else timeout_seconds
         assert wait is not None
-        limited: Callable[[], Any] = functools.partial(
-            runner.call_on_thread,
-            run,
-            wait,
-            message=_limit_message(timeout_seconds),
-        )
+        limited: Callable[[], Any] = functools.partial(runner.call_on_thread, run, wait, message=_limit_message(timeout_seconds))
     elif timeout_seconds is None or interrupt == "none":
         limited = run
     else:
@@ -717,9 +687,7 @@ class SandboxExecutor:
         self.runner: Runner = Runner() if runner is None else runner
         self.custom_tools: dict[str, Any] = {}
         self.state: dict[Any, Any] = {"__name__": "__main__"}
-        self.max_print_outputs_length: int = (
-            _gates.DEFAULT_MAX_LEN_OUTPUT if max_print_outputs_length is None else max_print_outputs_length
-        )
+        self.max_print_outputs_length: int = _gates.DEFAULT_MAX_LEN_OUTPUT if max_print_outputs_length is None else max_print_outputs_length
         self.additional_authorized_imports = additional_authorized_imports
         # No check here that these modules are installed: one that is missing fails with
         # ModuleNotFoundError at the script's own import line.
@@ -846,14 +814,7 @@ class Executor:
         self._script_builtins = {}
         self._run_lock = threading.Lock()
 
-    def run(
-        self,
-        code: str,
-        *,
-        variables: Mapping[str, Any] | None = None,
-        filename: str = _gates.USER_CODE_FILE,
-        deadline: float | None = None,
-    ) -> Result:
+    def run(self, code: str, *, variables: Mapping[str, Any] | None = None, filename: str = _gates.USER_CODE_FILE, deadline: float | None = None) -> Result:
         """Run *code* in ``self.state`` under ``self.policy`` and return its value and printed text.
 
         A failure raises ``CodeError``, also for a ``SystemExit`` in the script, and a passed limit raises
@@ -862,19 +823,13 @@ class Executor:
         that exits while the script runs on the main thread looks like the script's exit and gives ``CodeError``.
         """
         if not self._run_lock.acquire(blocking=False):
-            raise InterpreterError(
-                "This executor is already running a script. Run the inner script on a second Executor that shares its runner."
-            )
+            raise InterpreterError("This executor is already running a script. Run the inner script on a second Executor that shares its runner.")
         try:
             # ``evaluate`` asks this too, but there the ``when_drained`` function of an ended script would overwrite
             # *variables*, and the audit window of this run would block its file access.
             if self.runner.still_running():
                 raise InterpreterError(_STILL_RUNNING)
-            static_tools: dict[str, Any] = {
-                **_gates.BASE_PYTHON_TOOLS,
-                **({"open": open} if self.policy.files else {}),
-                **self.functions,
-            }
+            static_tools: dict[str, Any] = {**_gates.BASE_PYTHON_TOOLS, **({"open": open} if self.policy.files else {}), **self.functions}
             if variables:
                 self.state.update(variables)
             opened = contextlib.nullcontext() if audit_window is None else audit_window(self.policy)

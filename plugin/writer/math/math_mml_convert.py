@@ -54,11 +54,7 @@ def _with_mathml_namespace(root: str) -> str:
     outside that namespace (XML_ELEMENT(MATH, ...) in starmath/source/mathml/mathmlimport.cxx)
     and returns an empty formula. Prefixed declarations such as xmlns:xlink stay.
     """
-    return _MATH_OPEN_TAG_RE.sub(
-        lambda m: '<math xmlns="%s"%s>' % (_MATHML_NS, _DEFAULT_XMLNS_RE.sub("", m.group(1))),
-        root,
-        count=1,
-    )
+    return _MATH_OPEN_TAG_RE.sub(lambda m: '<math xmlns="%s"%s>' % (_MATHML_NS, _DEFAULT_XMLNS_RE.sub("", m.group(1))), root, count=1)
 
 
 def math_root(fragment: str) -> str | None:
@@ -148,16 +144,8 @@ def convert_mathml_to_starmath(ctx: Any, mathml_fragment: str) -> MathConversion
             try:
                 formula = doc.getPropertyValue("Formula").strip()
                 if not formula:
-                    return MathConversionResult(
-                        False,
-                        None,
-                        "empty_formula_property: LibreOffice Math opened the file but returned no formula text (unsupported or invalid MathML for this build).",
-                    )
-                return MathConversionResult(
-                    True,
-                    collapse_starmath_newline_tokens_for_writer_embed(formula),
-                    None,
-                )
+                    return MathConversionResult(False, None, "empty_formula_property: LibreOffice Math opened the file but returned no formula text (unsupported or invalid MathML for this build).")
+                return MathConversionResult(True, collapse_starmath_newline_tokens_for_writer_embed(formula), None)
             finally:
                 best_effort(lambda: close_scratch_document(doc), "math doc close")
     except Exception as exc:

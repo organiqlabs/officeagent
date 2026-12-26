@@ -28,20 +28,7 @@ from plugin.writer.specialized.indexes import IndexesCreate
 from plugin.writer.style_apply import ApplyStyle, StyleFormatText, target_cursors
 from plugin.writer.styles import StyleUpdate
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    body_texts,
-    find_first,
-    insert_named_table,
-    list_redline_types,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reset_body,
-    review_mode,
-    strike_substring,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, body_texts, find_first, insert_named_table, list_redline_types, list_redlines, recording_as, reject_all_changes, reset_body, review_mode, strike_substring
 from tests.writer.roundtrip import roundtrip
 from com.sun.star.awt.FontSlant import ITALIC
 from com.sun.star.style.BreakType import PAGE_BEFORE
@@ -67,14 +54,19 @@ def _portion_fonts(text_obj):
             s = portion.getString()
             if not s:
                 continue
-            out.append((s, {
-                "CharFontName": str(portion.getPropertyValue("CharFontName")),
-                "CharFontNameAsian": str(portion.getPropertyValue("CharFontNameAsian")),
-                "CharFontNameComplex": str(portion.getPropertyValue("CharFontNameComplex")),
-                "CharHeight": float(portion.getPropertyValue("CharHeight")),
-                "CharWeight": float(portion.getPropertyValue("CharWeight")),
-                "ParaLeftMargin": int(el.getPropertyValue("ParaLeftMargin")),
-            }))
+            out.append(
+                (
+                    s,
+                    {
+                        "CharFontName": str(portion.getPropertyValue("CharFontName")),
+                        "CharFontNameAsian": str(portion.getPropertyValue("CharFontNameAsian")),
+                        "CharFontNameComplex": str(portion.getPropertyValue("CharFontNameComplex")),
+                        "CharHeight": float(portion.getPropertyValue("CharHeight")),
+                        "CharWeight": float(portion.getPropertyValue("CharWeight")),
+                        "ParaLeftMargin": int(el.getPropertyValue("ParaLeftMargin")),
+                    },
+                )
+            )
     return out
 
 
@@ -129,35 +121,20 @@ def test_style_format_text_asian_and_complex_slots_uno(ctx, doc):
     cur.setPropertyValue("CharFontName", "Liberation Serif")
     text.insertString(cur, "Latin 日本語 عربي", False)
 
-    res_asian = StyleFormatText().execute(
-        tool_ctx, properties={"CharFontNameAsian": "Noto Sans CJK JP"}, target="full_document",
-        all_matches=False,
-    )
+    res_asian = StyleFormatText().execute(tool_ctx, properties={"CharFontNameAsian": "Noto Sans CJK JP"}, target="full_document", all_matches=False)
     assert res_asian["status"] == "ok", res_asian
     fonts = _portion_fonts(text)[0][1]
     assert fonts["CharFontName"] == "Liberation Serif"
     assert fonts["CharFontNameAsian"] == "Noto Sans CJK JP"
 
-    res_complex = StyleFormatText().execute(
-        tool_ctx, properties={"CharFontNameComplex": "Noto Sans Arabic"}, target="full_document",
-        all_matches=False,
-    )
+    res_complex = StyleFormatText().execute(tool_ctx, properties={"CharFontNameComplex": "Noto Sans Arabic"}, target="full_document", all_matches=False)
     assert res_complex["status"] == "ok", res_complex
     fonts = _portion_fonts(text)[0][1]
     assert fonts["CharFontName"] == "Liberation Serif"
     assert fonts["CharFontNameAsian"] == "Noto Sans CJK JP"
     assert fonts["CharFontNameComplex"] == "Noto Sans Arabic"
 
-    res_all = StyleFormatText().execute(
-        tool_ctx,
-        properties={
-            "CharFontName": "Arial",
-            "CharFontNameAsian": "Arial",
-            "CharFontNameComplex": "Arial",
-        },
-        target="full_document",
-        all_matches=False,
-    )
+    res_all = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial", "CharFontNameAsian": "Arial", "CharFontNameComplex": "Arial"}, target="full_document", all_matches=False)
     assert res_all["status"] == "ok", res_all
     fonts = _portion_fonts(text)[0][1]
     assert fonts["CharFontName"] == "Arial"
@@ -180,10 +157,7 @@ def test_style_format_text_reset_shows_style_font_uno(ctx, doc):
     c_a1.setPropertyValue("CharFontName", "Liberation Serif")
     tbl.getCellByName("A1").getText().insertString(c_a1, "Cell", False)
 
-    su = StyleUpdate().execute(
-        tool_ctx, style="Standard", family="ParagraphStyles",
-        property_updates={"CharFontName": "DejaVu Sans"},
-    )
+    su = StyleUpdate().execute(tool_ctx, style="Standard", family="ParagraphStyles", property_updates={"CharFontName": "DejaVu Sans"})
     assert su["status"] == "ok", su
 
     res = StyleFormatText().execute(tool_ctx, reset=["CharFontName"], target="full_document", all_matches=False)
@@ -209,9 +183,7 @@ def test_style_format_text_search_all_matches_leaves_neighbours_uno(ctx, doc):
     c_a1.setPropertyValue("CharFontName", "Liberation Serif")
     tbl.getCellByName("A1").getText().insertString(c_a1, "alpha beta", False)
 
-    res = StyleFormatText().execute(
-        tool_ctx, properties={"CharFontName": "Arial"}, target="search", old_content="beta", all_matches=True,
-    )
+    res = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial"}, target="search", old_content="beta", all_matches=True)
     assert res["status"] == "ok", res
     assert res["applied_count"] == 2
     portions = _portion_fonts(text)
@@ -319,13 +291,7 @@ def test_style_format_text_paragraph_props_cover_paragraph_and_reset_in_one_undo
     orig_adjust_1 = paras[1].getPropertyValue("ParaAdjust")
     orig_margin_1 = int(paras[1].getPropertyValue("ParaLeftMargin"))
 
-    res = StyleFormatText().execute(
-        tool_ctx,
-        properties={"ParaAdjust": "center", "ParaLeftMargin": 1000, "CharWeight": 150.0},
-        target="search",
-        old_content="target",
-        all_matches=False,
-    )
+    res = StyleFormatText().execute(tool_ctx, properties={"ParaAdjust": "center", "ParaLeftMargin": 1000, "CharWeight": 150.0}, target="search", old_content="target", all_matches=False)
     assert res["status"] == "ok", res
     assert paras[0].getPropertyValue("ParaAdjust") == 3
     assert int(paras[0].getPropertyValue("ParaLeftMargin")) == 1000
@@ -340,13 +306,7 @@ def test_style_format_text_paragraph_props_cover_paragraph_and_reset_in_one_undo
 
     undo_mgr = doc.getUndoManager()
     undo_before = len(undo_mgr.getAllUndoActionTitles())
-    res_reset = StyleFormatText().execute(
-        tool_ctx,
-        reset=["ParaAdjust", "ParaLeftMargin", "CharWeight"],
-        target="search",
-        old_content="target",
-        all_matches=False,
-    )
+    res_reset = StyleFormatText().execute(tool_ctx, reset=["ParaAdjust", "ParaLeftMargin", "CharWeight"], target="search", old_content="target", all_matches=False)
     assert res_reset["status"] == "ok", res_reset
     assert len(undo_mgr.getAllUndoActionTitles()) == undo_before + 1
     assert paras[0].getPropertyValue("ParaAdjust") == orig_adjust_0
@@ -363,10 +323,7 @@ def test_style_format_text_unknown_name_leaves_document_unchanged_uno(ctx, doc):
     cur = text.createTextCursor()
     text.insertString(cur, "Keep plain", False)
 
-    res = StyleFormatText().execute(
-        tool_ctx, properties={"CharWeight": 150.0, "Bogus": 1}, target="full_document",
-        all_matches=False,
-    )
+    res = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "Bogus": 1}, target="full_document", all_matches=False)
     assert res["status"] == "error"
     assert res["code"] == "UNKNOWN_PROPERTY"
     assert all(p[1]["CharWeight"] == 100.0 for p in _portion_fonts(text))
@@ -383,9 +340,7 @@ def test_style_format_text_bad_value_leaves_document_unchanged_uno(ctx, doc):
 
     undo_mgr = doc.getUndoManager()
     undo_before = len(undo_mgr.getAllUndoActionTitles())
-    res = StyleFormatText().execute_safe(
-        tool_ctx, properties={"CharFontName": "Arial", "CharWeight": "bold"}, target="full_document"
-    )
+    res = StyleFormatText().execute_safe(tool_ctx, properties={"CharFontName": "Arial", "CharWeight": "bold"}, target="full_document")
     assert res["status"] == "error"
     assert "CharFontName" in res["message"] and "CharWeight" in res["message"]
     assert all(p[1]["CharFontName"] == "Liberation Serif" for p in _portion_fonts(text))
@@ -407,13 +362,7 @@ def test_style_format_text_mixed_set_and_reset_including_unrecordable_uno(ctx, d
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = StyleFormatText().execute(
-            tool_ctx,
-            properties={"CharWeight": 150.0, "BreakType": PAGE_BEFORE},
-            reset=["CharFontName", "CharStyleName"],
-            target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "BreakType": PAGE_BEFORE}, reset=["CharFontName", "CharStyleName"], target="full_document", all_matches=False)
         assert res["status"] == "ok", res
         assert res["tracked"] is True
         assert res["style_unreviewed"] is True
@@ -532,15 +481,7 @@ def test_apply_no_character_style_clears_visible_style_uno(ctx, doc):
     beta.setPropertyValue("CharStyleName", "Strong Emphasis")
     beta.setPropertyValue("CharPosture", ITALIC)
 
-    res = ApplyStyle().execute(
-        tool_ctx,
-        style="No Character Style",
-        family="CharacterStyles",
-        target="search",
-        old_content="beta",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    res = ApplyStyle().execute(tool_ctx, style="No Character Style", family="CharacterStyles", target="search", old_content="beta", all_matches=False, clear_direct="style_props")
     assert res["status"] == "ok", res
 
     def _beta_portion():
@@ -566,15 +507,7 @@ def test_apply_no_character_style_clears_visible_style_uno(ctx, doc):
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        rec_res = ApplyStyle().execute(
-            tool_ctx,
-            style="No Character Style",
-            family="CharacterStyles",
-            target="search",
-            old_content="beta",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        rec_res = ApplyStyle().execute(tool_ctx, style="No Character Style", family="CharacterStyles", target="search", old_content="beta", all_matches=False, clear_direct="style_props")
         assert rec_res["status"] == "ok", rec_res
         redlines = doc.getRedlines()
         assert redlines.getCount() == 1
@@ -616,10 +549,7 @@ def test_style_format_text_reset_char_style_name_is_rejectable_uno(ctx, doc):
         while enum_has_more(penum):
             p = penum.nextElement()
             if p.getPropertyValue("TextPortionType") == "Text":
-                portions[p.getString()] = (
-                    p.getPropertyValue("CharStyleName"),
-                    p.getPropertyValue("CharWeight"),
-                )
+                portions[p.getString()] = (p.getPropertyValue("CharStyleName"), p.getPropertyValue("CharWeight"))
         assert portions["code "] == ("Source Text", 100.0)
         assert portions["bold"] == ("Source Text", 150.0)
     finally:
@@ -642,7 +572,7 @@ def test_apply_style_single_target_is_one_undo_step_uno(ctx, doc):
 
     undo = doc.getUndoManager()
     undo.clear()
-    res = ApplyStyle().execute(tool_ctx, style="Heading 1", target="full_document", clear_direct="style_props", family='ParagraphStyles', all_matches=False)
+    res = ApplyStyle().execute(tool_ctx, style="Heading 1", target="full_document", clear_direct="style_props", family="ParagraphStyles", all_matches=False)
     assert res["status"] == "ok", res
     assert len(list(undo.getAllUndoActionTitles())) == 1
 
@@ -722,10 +652,7 @@ def test_style_format_text_para_back_color_reaches_tables_persists_and_resets_un
                 res.append(el)
             elif el.supportsService("com.sun.star.text.TextTable"):
                 ic = el.getCellByName("A1")
-                res.extend(
-                    p for p in iter_elements(ic.createEnumeration())
-                    if p.supportsService("com.sun.star.text.Paragraph")
-                )
+                res.extend(p for p in iter_elements(ic.createEnumeration()) if p.supportsService("com.sun.star.text.Paragraph"))
         return res
 
     body_items = list(iter_elements(doc.getText().createEnumeration()))
@@ -734,10 +661,7 @@ def test_style_format_text_para_back_color_reaches_tables_persists_and_resets_un
     assert body_items[2].supportsService("com.sun.star.text.Paragraph")
     assert body_items[2].getString() == ""
 
-    res_set = StyleFormatText().execute(
-        tool_ctx, properties={"ParaBackColor": "#FFE4C4"}, target="full_document",
-        all_matches=False,
-    )
+    res_set = StyleFormatText().execute(tool_ctx, properties={"ParaBackColor": "#FFE4C4"}, target="full_document", all_matches=False)
     assert res_set["status"] == "ok", res_set
     assert res_set["after"]["ParaBackColor"] == 0xFFE4C4
     for p in _all_paras(doc):
@@ -750,28 +674,20 @@ def test_style_format_text_para_back_color_reaches_tables_persists_and_resets_un
             url = uno.systemPathToFileUrl(path)
             doc.storeToURL(url, ())
             desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-            reloaded = desktop.loadComponentFromURL(
-                url, "_blank", 0, (create_property_value("Hidden", True),)
-            )
+            reloaded = desktop.loadComponentFromURL(url, "_blank", 0, (create_property_value("Hidden", True),))
             for p in _all_paras(reloaded):
                 assert int(p.getPropertyValue("ParaBackColor")) == 0xFFE4C4
         finally:
             if reloaded is not None:
                 TestingFactory.close_doc(reloaded)
 
-    res_reset = StyleFormatText().execute(
-        tool_ctx, reset=["ParaBackColor"], target="full_document",
-        all_matches=False,
-    )
+    res_reset = StyleFormatText().execute(tool_ctx, reset=["ParaBackColor"], target="full_document", all_matches=False)
     assert res_reset["status"] == "ok", res_reset
     assert res_reset["after"]["ParaBackColor"] == 0x00FF00
     for p in _all_paras(doc):
         assert int(p.getPropertyValue("ParaBackColor")) == 0x00FF00
 
-    res_trans = StyleFormatText().execute(
-        tool_ctx, properties={"ParaBackColor": "transparent"}, target="full_document",
-        all_matches=False,
-    )
+    res_trans = StyleFormatText().execute(tool_ctx, properties={"ParaBackColor": "transparent"}, target="full_document", all_matches=False)
     assert res_trans["status"] == "ok", res_trans
     assert res_trans["after"]["ParaBackColor"] == -1
     for p in _all_paras(doc):
@@ -781,13 +697,7 @@ def test_style_format_text_para_back_color_reaches_tables_persists_and_resets_un
     for p in _all_paras(doc):
         assert int(p.getPropertyValue("ParaBackColor")) == 0x00FF00
 
-    res_search = StyleFormatText().execute(
-        tool_ctx,
-        properties={"ParaBackColor": "#123456"},
-        target="search",
-        old_content="Outer cell",
-        all_matches=False,
-    )
+    res_search = StyleFormatText().execute(tool_ctx, properties={"ParaBackColor": "#123456"}, target="search", old_content="Outer cell", all_matches=False)
     assert res_search["status"] == "ok", res_search
     paras_after = _all_paras(doc)
     colored = [p for p in paras_after if int(p.getPropertyValue("ParaBackColor")) == 0x123456]
@@ -818,11 +728,7 @@ def test_apply_char_style_crossing_deletion_recording_vs_off_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        refused = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word here",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        refused = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word here", all_matches=False, clear_direct="style_props")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert refused["status"] == "error" and refused["code"] == "MATCH_CROSSES_DELETION", refused
@@ -831,22 +737,14 @@ def test_apply_char_style_crossing_deletion_recording_vs_off_uno(ctx, doc):
     # Paragraph styles turn recording off for the write and record only ParagraphFormat, leaving Delete intact.
     doc.setPropertyValue("RecordChanges", True)
     try:
-        para_ok = ApplyStyle().execute(
-            tool_ctx, style="Heading 1", family="ParagraphStyles", target="search", old_content="Word here",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        para_ok = ApplyStyle().execute(tool_ctx, style="Heading 1", family="ParagraphStyles", target="search", old_content="Word here", all_matches=False, clear_direct="style_props")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert para_ok["status"] == "ok", para_ok
     assert visible_range_text(doc, text) == "Word here"
     assert "Delete" in list_redline_types(doc)
 
-    applied = ApplyStyle().execute(
-        tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word here",
-        all_matches=False,
-        clear_direct='style_props',
-    )
+    applied = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word here", all_matches=False, clear_direct="style_props")
     assert applied["status"] == "ok", applied
     assert visible_range_text(doc, text) == "Word here"
     types = list_redline_types(doc)
@@ -857,11 +755,7 @@ def test_apply_char_style_crossing_deletion_recording_vs_off_uno(ctx, doc):
     strike_substring(doc, text, "OLD")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        multi_refused = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="First\nSecond",
-            all_matches=False,
-            clear_direct='style_props',
-        )
+        multi_refused = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="First\nSecond", all_matches=False, clear_direct="style_props")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert multi_refused["status"] == "error" and multi_refused["code"] == "MATCH_CROSSES_DELETION", multi_refused
@@ -875,12 +769,7 @@ def _para_portion_snapshot(para):
         portion = p_enum.nextElement()
         if str(portion.getPropertyValue("TextPortionType")) != "Text":
             continue
-        portions.append((
-            portion.getString(),
-            float(portion.getPropertyValue("CharHeight")),
-            float(portion.getPropertyValue("CharWeight")),
-            str(portion.getPropertyValue("CharStyleName")),
-        ))
+        portions.append((portion.getString(), float(portion.getPropertyValue("CharHeight")), float(portion.getPropertyValue("CharWeight")), str(portion.getPropertyValue("CharStyleName"))))
     return portions
 
 
@@ -889,22 +778,12 @@ def _redline_records(doc):
     r_enum = doc.getRedlines().createEnumeration()
     while enum_has_more(r_enum):
         rl = r_enum.nextElement()
-        records.append((
-            str(rl.getPropertyValue("RedlineType")),
-            str(rl.getPropertyValue("RedlineIdentifier")),
-        ))
+        records.append((str(rl.getPropertyValue("RedlineType")), str(rl.getPropertyValue("RedlineIdentifier"))))
     return records
 
 
 def _para_format_snapshot(doc):
-    return [
-        (
-            _para_portion_snapshot(p),
-            str(p.getPropertyValue("ParaStyleName")),
-            int(p.getPropertyValue("ParaAdjust")),
-        )
-        for p in body_paragraphs(doc.getText())
-    ]
+    return [(_para_portion_snapshot(p), str(p.getPropertyValue("ParaStyleName")), int(p.getPropertyValue("ParaAdjust"))) for p in body_paragraphs(doc.getText())]
 
 
 @native_test
@@ -915,16 +794,14 @@ def test_style_tools_refuse_while_undo_is_locked_uno(ctx):
     prev_review = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "off"})
     cases = [
-        ("apply_para", lambda tc: ApplyStyle().execute(tc, style="Heading 2", target="search", old_content="rest of clause", family='ParagraphStyles', all_matches=False, clear_direct='style_props')),
-        ("apply_char", lambda tc: ApplyStyle().execute(tc, style="Source Text", family="CharacterStyles", target="search", old_content="rest of clause", all_matches=False, clear_direct='style_props')),
+        ("apply_para", lambda tc: ApplyStyle().execute(tc, style="Heading 2", target="search", old_content="rest of clause", family="ParagraphStyles", all_matches=False, clear_direct="style_props")),
+        ("apply_char", lambda tc: ApplyStyle().execute(tc, style="Source Text", family="CharacterStyles", target="search", old_content="rest of clause", all_matches=False, clear_direct="style_props")),
         ("format_text", lambda tc: StyleFormatText().execute(tc, properties={"CharHeight": 20.0}, target="search", old_content="rest of clause", all_matches=False)),
     ]
     try:
         for recording in (False, True):
             for kind, call_tool in cases:
-                doc = desktop.loadComponentFromURL(
-                    "private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),)
-                )
+                doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),))
                 try:
                     text = doc.getText()
                     cur = text.createTextCursor()
@@ -975,12 +852,7 @@ def test_style_tools_refuse_while_undo_is_locked_uno(ctx):
                         assert doc.getRedlines().getCount() == 1
 
                     um.undo()
-                    assert _para_format_snapshot(doc) == snap_paras, (
-                        recording,
-                        kind,
-                        _para_format_snapshot(doc),
-                        snap_paras,
-                    )
+                    assert _para_format_snapshot(doc) == snap_paras, (recording, kind, _para_format_snapshot(doc), snap_paras)
 
                     um.undo()
                     assert "TYPED" not in doc.getText().getString()
@@ -1002,9 +874,7 @@ def test_apply_style_word_contract_one_undo_keeps_redlines_uno(ctx):
             docx_path = os.path.join(tmpdir, "contract.docx")
             docx_url = uno.systemPathToFileUrl(docx_path)
 
-            src = desktop.loadComponentFromURL(
-                "private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),)
-            )
+            src = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),))
             try:
                 text = src.getText()
                 cur = text.createTextCursor()
@@ -1032,36 +902,21 @@ def test_apply_style_word_contract_one_undo_keeps_redlines_uno(ctx):
                 TestingFactory.close_doc(src)
 
             for recording in (False, True):
-                doc = desktop.loadComponentFromURL(
-                    docx_url, "_blank", 0, (create_property_value("Hidden", True),)
-                )
+                doc = desktop.loadComponentFromURL(docx_url, "_blank", 0, (create_property_value("Hidden", True),))
                 try:
                     um = doc.getUndoManager()
                     assert um.isLocked() is False
                     doc.setPropertyValue("RecordChanges", recording)
 
                     paras_before = body_paragraphs(doc.getText())
-                    snap = [
-                        (
-                            str(p.getPropertyValue("ListLabelString")),
-                            int(p.getPropertyValue("ParaAdjust")),
-                            str(p.getPropertyValue("ParaStyleName")),
-                            _para_portion_snapshot(p),
-                        )
-                        for p in paras_before
-                    ]
+                    snap = [(str(p.getPropertyValue("ListLabelString")), int(p.getPropertyValue("ParaAdjust")), str(p.getPropertyValue("ParaStyleName")), _para_portion_snapshot(p)) for p in paras_before]
                     redlines_before = _redline_records(doc)
                     before_types = [t for t, _ in redlines_before]
                     assert before_types.count("Insert") == 2 and before_types.count("Delete") == 1
                     titles_before = tuple(um.getAllUndoActionTitles() or ())
 
                     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-                    res = ApplyStyle().execute(
-                        tool_ctx, style="Heading 1", target="search", old_content="Clause two target.",
-                        family='ParagraphStyles',
-                        all_matches=False,
-                        clear_direct='style_props',
-                    )
+                    res = ApplyStyle().execute(tool_ctx, style="Heading 1", target="search", old_content="Clause two target.", family="ParagraphStyles", all_matches=False, clear_direct="style_props")
                     assert res["status"] == "ok", res
                     assert len(um.getAllUndoActionTitles() or ()) == len(titles_before) + 1
 
@@ -1079,12 +934,7 @@ def test_apply_style_word_contract_one_undo_keeps_redlines_uno(ctx):
                     paras_undone = body_paragraphs(doc.getText())
                     assert len(paras_undone) == len(snap)
                     for idx, p in enumerate(paras_undone):
-                        got = (
-                            str(p.getPropertyValue("ListLabelString")),
-                            int(p.getPropertyValue("ParaAdjust")),
-                            str(p.getPropertyValue("ParaStyleName")),
-                            _para_portion_snapshot(p),
-                        )
+                        got = (str(p.getPropertyValue("ListLabelString")), int(p.getPropertyValue("ParaAdjust")), str(p.getPropertyValue("ParaStyleName")), _para_portion_snapshot(p))
                         assert got == snap[idx], (recording, idx, got, snap[idx])
                     redlines_undone = _redline_records(doc)
                     for orig in redlines_before:
@@ -1105,12 +955,7 @@ def test_style_format_text_nested_failure_does_not_claim_nothing_changed_uno(ctx
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
     with patch("plugin.writer.style_apply.set_paragraph_background", side_effect=RuntimeError("second step")):
-        res_alone = StyleFormatText().execute(
-            tool_ctx,
-            properties={"CharWeight": 150.0, "ParaBackColor": "#FFE4C4"},
-            target="full_document",
-            all_matches=False,
-        )
+        res_alone = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "ParaBackColor": "#FFE4C4"}, target="full_document", all_matches=False)
         assert res_alone["status"] == "error", res_alone
         assert "the change was rolled back" in res_alone["message"]
         cursor = text.createTextCursor()
@@ -1121,12 +966,7 @@ def test_style_format_text_nested_failure_does_not_claim_nothing_changed_uno(ctx
         outer = WriterCompoundUndo(doc, "Outer")
         assert outer.entered
         try:
-            res_nested = StyleFormatText().execute(
-                tool_ctx,
-                properties={"CharWeight": 150.0, "ParaBackColor": "#FFE4C4"},
-                target="full_document",
-                all_matches=False,
-            )
+            res_nested = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "ParaBackColor": "#FFE4C4"}, target="full_document", all_matches=False)
         finally:
             outer.close()
 
@@ -1171,12 +1011,7 @@ def test_style_format_text_full_document_covers_leading_tables_uno(ctx, doc):
     undo_before = len(undo_mgr.getAllUndoActionTitles())
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = StyleFormatText().execute(
-        tool_ctx,
-        properties={"CharFontName": "Arial", "ParaLeftMargin": 400},
-        target="full_document",
-        all_matches=False,
-    )
+    res = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial", "ParaLeftMargin": 400}, target="full_document", all_matches=False)
     assert res["status"] == "ok", res
     assert len(undo_mgr.getAllUndoActionTitles()) == undo_before + 1
 
@@ -1193,19 +1028,9 @@ def test_style_format_text_full_document_covers_leading_tables_uno(ctx, doc):
     undo_mgr.undo()
     assert {s: p["CharFontName"] for s, p in _portion_fonts(text)} == before_fonts
 
-    res_set = StyleFormatText().execute(
-        tool_ctx,
-        properties={"CharFontName": "Arial"},
-        target="full_document",
-        all_matches=False,
-    )
+    res_set = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial"}, target="full_document", all_matches=False)
     assert res_set["status"] == "ok", res_set
-    res_reset = StyleFormatText().execute(
-        tool_ctx,
-        reset=["CharFontName"],
-        target="full_document",
-        all_matches=False,
-    )
+    res_reset = StyleFormatText().execute(tool_ctx, reset=["CharFontName"], target="full_document", all_matches=False)
     assert res_reset["status"] == "ok", res_reset
     assert {s: p["CharFontName"] for s, p in _portion_fonts(text)} == before_fonts
 
@@ -1225,12 +1050,7 @@ def test_style_format_text_full_document_leading_table_tracked_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = StyleFormatText().execute(
-            tool_ctx,
-            properties={"CharFontName": "Arial", "ParaLeftMargin": 400},
-            target="full_document",
-            all_matches=False,
-        )
+        res = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial", "ParaLeftMargin": 400}, target="full_document", all_matches=False)
         assert res["status"] == "ok" and res.get("tracked") is True, res
         assert "style_unreviewed" not in res, res
         assert "Not fully recorded" not in (res.get("warning") or ""), res
@@ -1261,12 +1081,7 @@ def test_style_format_text_full_document_table_in_leading_section_uno(ctx, doc):
     assert first_el.getPropertyValue("TextSection") is not None
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = StyleFormatText().execute(
-        tool_ctx,
-        properties={"CharFontName": "Arial"},
-        target="full_document",
-        all_matches=False,
-    )
+    res = StyleFormatText().execute(tool_ctx, properties={"CharFontName": "Arial"}, target="full_document", all_matches=False)
     assert res["status"] == "ok", res
     portions = _portion_fonts(text)
     assert {s for s, _ in portions} >= {"SecLead", "AfterSec"}
@@ -1287,18 +1102,14 @@ def test_style_format_text_flags_link_retarget_and_foreign_insertion_uno(ctx, do
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        relinked = StyleFormatText().execute(
-            tool_ctx, properties={"HyperLinkURL": "http://changed.example/"}, target="search", old_content="two",
-        )
+        relinked = StyleFormatText().execute(tool_ctx, properties={"HyperLinkURL": "http://changed.example/"}, target="search", old_content="two")
         prior = review_authors.begin(ctx)
         try:
             assert review_authors.set_office_author(ctx, "Alice") is True
             text.insertString(text.getEnd(), " ALICE", False)
         finally:
             review_authors.end(ctx, prior)
-        foreign = StyleFormatText().execute(
-            tool_ctx, properties={"CharWeight": 150.0}, target="search", old_content="text. ALICE",
-        )
+        foreign = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0}, target="search", old_content="text. ALICE")
     finally:
         doc.setPropertyValue("RecordChanges", False)
 
@@ -1342,15 +1153,11 @@ def test_selection_format_refuses_recorded_format_over_deletion_uno(ctx, doc):
         tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
         doc.setPropertyValue("RecordChanges", True)
         try:
-            fmt_refused = StyleFormatText().execute(
-                tool_ctx, target="selection", properties={"CharPosture": 2}
-            )
+            fmt_refused = StyleFormatText().execute(tool_ctx, target="selection", properties={"CharPosture": 2})
             assert fmt_refused.get("status") == "error", fmt_refused
             assert fmt_refused.get("code") == "MATCH_CROSSES_DELETION", fmt_refused
 
-            style_refused = ApplyStyle().execute(
-                tool_ctx, family="CharacterStyles", style="Emphasis", target="selection"
-            )
+            style_refused = ApplyStyle().execute(tool_ctx, family="CharacterStyles", style="Emphasis", target="selection")
             assert style_refused.get("status") == "error", style_refused
             assert style_refused.get("code") == "MATCH_CROSSES_DELETION", style_refused
         finally:
@@ -1359,9 +1166,7 @@ def test_selection_format_refuses_recorded_format_over_deletion_uno(ctx, doc):
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Delete", "Alice")]
 
         # With RecordChanges off, formatting does not add a Format redline over the deletion.
-        unrec_ok = StyleFormatText().execute(
-            tool_ctx, target="selection", properties={"CharPosture": 2}
-        )
+        unrec_ok = StyleFormatText().execute(tool_ctx, target="selection", properties={"CharPosture": 2})
         assert unrec_ok.get("status") == "ok", unrec_ok
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Delete", "Alice")]
 
@@ -1395,9 +1200,7 @@ def test_style_format_text_warns_that_list_level_cannot_be_undone_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "off"})
     try:
-        res = StyleFormatText().execute(
-            tool_ctx, properties={"NumberingLevel": 1}, target="search", old_content="Cherry", all_matches=False,
-        )
+        res = StyleFormatText().execute(tool_ctx, properties={"NumberingLevel": 1}, target="search", old_content="Cherry", all_matches=False)
         assert res["status"] == "ok", res
         cherry = body_paragraphs(text)[2]
         assert cherry.getPropertyValue("NumberingLevel") == 1
@@ -1406,17 +1209,13 @@ def test_style_format_text_warns_that_list_level_cannot_be_undone_uno(ctx, doc):
         assert cherry.getPropertyValue("NumberingLevel") == 1, "LibreOffice now undoes NumberingLevel; drop the warning"
         assert "NumberingLevel" in res.get("warning", ""), res
 
-        res_plain = StyleFormatText().execute(
-            tool_ctx, properties={"CharWeight": 150.0}, target="search", old_content="Apple", all_matches=False,
-        )
+        res_plain = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0}, target="search", old_content="Apple", all_matches=False)
         assert res_plain["status"] == "ok", res_plain
         assert "warning" not in res_plain, res_plain
 
         # A numbering restart is undoable (SwUndoNumRuleStart), so it gets no warning and one Undo restores it.
         banana = body_paragraphs(text)[1]
-        res_restart = StyleFormatText().execute(
-            tool_ctx, properties={"ParaIsNumberingRestart": True}, target="search", old_content="Banana", all_matches=False,
-        )
+        res_restart = StyleFormatText().execute(tool_ctx, properties={"ParaIsNumberingRestart": True}, target="search", old_content="Banana", all_matches=False)
         assert res_restart["status"] == "ok", res_restart
         assert "warning" not in res_restart, res_restart
         assert banana.getPropertyValue("ParaIsNumberingRestart") is True
@@ -1488,9 +1287,7 @@ def test_full_document_char_style_while_recording_leaves_pending_deletion_uno(ct
     strike_substring(doc, doc.getText(), "DEL1 ", ctx=ctx, author="Alice")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with review_mode("record"):
-        res = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="full_document"
-        )
+        res = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="full_document")
     assert res.get("status") == "ok", res
     assert any(r["RedlineAuthor"] == "Alice" and r["type"] == "Delete" for r in list_redlines(doc))
     accept_all_changes(doc, ctx)
@@ -1519,12 +1316,8 @@ def test_all_matches_style_tools_report_skipped_crossing_matches_uno(ctx, doc):
     strike_substring(doc, doc.getText(), "OLD", ctx=ctx, author="Alice")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with review_mode("record"):
-        fmt_res = StyleFormatText().execute(
-            tool_ctx, target="search", old_content="Word", all_matches=True, properties={"CharWeight": 150.0}
-        )
-        sty_res = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word", all_matches=True
-        )
+        fmt_res = StyleFormatText().execute(tool_ctx, target="search", old_content="Word", all_matches=True, properties={"CharWeight": 150.0})
+        sty_res = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Word", all_matches=True)
     assert fmt_res.get("status") == "ok", fmt_res
     assert fmt_res.get("applied_count") == 1, fmt_res
     assert "1 more match(es)" in fmt_res.get("message", ""), fmt_res
@@ -1533,9 +1326,7 @@ def test_all_matches_style_tools_report_skipped_crossing_matches_uno(ctx, doc):
     assert "1 more match(es)" in sty_res.get("message", ""), sty_res
 
     with review_mode("off"):
-        off_res = StyleFormatText().execute(
-            tool_ctx, target="search", old_content="Word", all_matches=True, properties={"CharWeight": 150.0}
-        )
+        off_res = StyleFormatText().execute(tool_ctx, target="search", old_content="Word", all_matches=True, properties={"CharWeight": 150.0})
     assert off_res.get("status") == "ok", off_res
     assert off_res.get("applied_count") == 2, off_res
     assert "more match(es)" not in off_res.get("message", ""), off_res
@@ -1560,21 +1351,13 @@ def test_style_tools_refuse_protected_content_uno(ctx, doc):
     try:
         # 1. Single search match inside protected section is refused
         before_style = ps[1].getPropertyValue("ParaStyleName")
-        sty_res = ApplyStyle().execute(
-            tool_ctx, style="Heading 1", family="ParagraphStyles", target="search", old_content="Seller two"
-        )
+        sty_res = ApplyStyle().execute(tool_ctx, style="Heading 1", family="ParagraphStyles", target="search", old_content="Seller two")
         assert sty_res.get("status") == "error", sty_res
         assert sty_res.get("code") == "PROTECTED_SECTION", sty_res
         assert ps[1].getPropertyValue("ParaStyleName") == before_style
 
         # 2. all_matches formats outside match, skips inside, and notes 'Locked'
-        fmt_res = StyleFormatText().execute(
-            tool_ctx,
-            target="search",
-            old_content="Seller",
-            all_matches=True,
-            properties={"CharWeight": 150.0},
-        )
+        fmt_res = StyleFormatText().execute(tool_ctx, target="search", old_content="Seller", all_matches=True, properties={"CharWeight": 150.0})
         assert fmt_res.get("status") == "ok", fmt_res
         assert fmt_res.get("applied_count") == 1, fmt_res
         assert "'Locked'" in fmt_res.get("message", ""), fmt_res
@@ -1586,9 +1369,7 @@ def test_style_tools_refuse_protected_content_uno(ctx, doc):
         assert inside_cur.getPropertyValue("CharWeight") != 150.0
 
         # 3. Match inside protected table cell is refused
-        cell_res = StyleFormatText().execute(
-            tool_ctx, target="search", old_content="CellText", properties={"CharWeight": 150.0}
-        )
+        cell_res = StyleFormatText().execute(tool_ctx, target="search", old_content="CellText", properties={"CharWeight": 150.0})
         assert cell_res.get("status") == "error", cell_res
         assert cell_res.get("code") == "CELLS_PROTECTED", cell_res
 
@@ -1599,16 +1380,12 @@ def test_style_tools_refuse_protected_content_uno(ctx, doc):
         doc.getText().insertTextContent(first_cur, first_sec, True)
         first_sec.setPropertyValue("IsProtected", True)
         try:
-            beg_res = ApplyStyle().execute(
-                tool_ctx, style="Heading 1", family="ParagraphStyles", target="beginning"
-            )
+            beg_res = ApplyStyle().execute(tool_ctx, style="Heading 1", family="ParagraphStyles", target="beginning")
             assert beg_res.get("status") == "error", beg_res
             assert beg_res.get("code") == "PROTECTED_SECTION", beg_res
 
             # 5. target="full_document" is exempted even when the document opens with a protected section
-            full_res = StyleFormatText().execute(
-                tool_ctx, target="full_document", properties={"CharWeight": 150.0}
-            )
+            full_res = StyleFormatText().execute(tool_ctx, target="full_document", properties={"CharWeight": 150.0})
             assert full_res.get("status") == "ok", full_res
         finally:
             first_sec.setPropertyValue("IsProtected", False)
@@ -1633,9 +1410,7 @@ def test_target_cursors_splits_locked_matches_and_refuses_when_all_locked_uno(ct
     sec.setPropertyValue("IsProtected", True)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     try:
-        cursors, err, mode, skipped, locks = target_cursors(
-            tool_ctx, {"target": "search", "old_content": "Seller", "all_matches": True}
-        )
+        cursors, err, mode, skipped, locks = target_cursors(tool_ctx, {"target": "search", "old_content": "Seller", "all_matches": True})
         assert err is None, err
         assert [c.getString() for c in cursors] == ["Seller"]
         assert doc.getText().compareRegionStarts(cursors[0], ps[0]) == 0
@@ -1643,22 +1418,12 @@ def test_target_cursors_splits_locked_matches_and_refuses_when_all_locked_uno(ct
         assert [(lock.code, lock.subject) for lock in locks] == [("PROTECTED_SECTION", "Locked")] * 2, locks
         assert mode == MatchMode(True, False)
 
-        cursors_all, err_all, mode_all, skipped_all, locks_all = target_cursors(
-            tool_ctx, {"target": "search", "old_content": "Seller t", "all_matches": True}
-        )
+        cursors_all, err_all, mode_all, skipped_all, locks_all = target_cursors(tool_ctx, {"target": "search", "old_content": "Seller t", "all_matches": True})
         assert cursors_all == []
         assert locks_all == []
         assert skipped_all == 0
         assert mode_all == MatchMode(True, False)
-        assert err_all == {
-            "status": "error",
-            "code": "PROTECTED_SECTION",
-            "message": locks[0].message,
-            "applied": False,
-            "matched": True,
-            "matched_case_sensitive": True,
-            "matched_folded": False,
-        }, err_all
+        assert err_all == {"status": "error", "code": "PROTECTED_SECTION", "message": locks[0].message, "applied": False, "matched": True, "matched_case_sensitive": True, "matched_folded": False}, err_all
     finally:
         sec.setPropertyValue("IsProtected", False)
 
@@ -1676,9 +1441,7 @@ def test_style_tools_record_mode_change_is_one_tagged_change_uno(ctx, doc):
     orig_weight = find_first(doc, "Third formatted line.").getPropertyValue("CharWeight")
 
     with review_mode("record"):
-        res_char = ApplyStyle().execute(
-            tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="alpha"
-        )
+        res_char = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="alpha")
         rls_1 = list_redlines(doc)
         assert rls_1 and all(is_agent_token(r["RedlineComment"]) for r in rls_1), rls_1
         tokens_1 = {r["RedlineComment"] for r in rls_1}
@@ -1686,9 +1449,7 @@ def test_style_tools_record_mode_change_is_one_tagged_change_uno(ctx, doc):
         assert res_char["review_mode"] == "record", res_char
         assert len(tokens_1) == 1, rls_1
 
-        res_para = ApplyStyle().execute(
-            tool_ctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Second paragraph here."
-        )
+        res_para = ApplyStyle().execute(tool_ctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Second paragraph here.")
         rls_2 = list_redlines(doc)
         assert len(rls_2) > len(rls_1) and all(is_agent_token(r["RedlineComment"]) for r in rls_2), rls_2
         tokens_2 = {r["RedlineComment"] for r in rls_2} - tokens_1
@@ -1696,12 +1457,7 @@ def test_style_tools_record_mode_change_is_one_tagged_change_uno(ctx, doc):
         assert res_para["review_mode"] == "record", res_para
         assert len(tokens_2) == 1, rls_2
 
-        res_fmt = StyleFormatText().execute(
-            tool_ctx,
-            properties={"CharWeight": 150.0, "ParaAdjust": "center"},
-            target="search",
-            old_content="Third formatted line.",
-        )
+        res_fmt = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "ParaAdjust": "center"}, target="search", old_content="Third formatted line.")
         rls_3 = list_redlines(doc)
         assert len(rls_3) > len(rls_2) and all(is_agent_token(r["RedlineComment"]) for r in rls_3), rls_3
         tokens_3 = {r["RedlineComment"] for r in rls_3} - tokens_1 - tokens_2
@@ -1739,12 +1495,7 @@ def test_style_format_text_record_mode_flags_unrecorded_para_props_on_list_item_
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with review_mode("record"):
-        res = StyleFormatText().execute(
-            tool_ctx,
-            properties={"CharWeight": 150.0, "ParaAdjust": "center"},
-            target="search",
-            old_content="Cherry",
-        )
+        res = StyleFormatText().execute(tool_ctx, properties={"CharWeight": 150.0, "ParaAdjust": "center"}, target="search", old_content="Cherry")
         assert doc.getPropertyValue("RecordChanges") is False
     assert res["status"] == "ok", res
     assert res["tracked"] is True, res
@@ -1773,14 +1524,7 @@ def test_char_style_over_own_pending_insertion_folds_in_record_mode_uno(ctx, doc
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with review_mode("record"):
-        res = ApplyStyle().execute(
-            tool_ctx,
-            style="Emphasis",
-            family="CharacterStyles",
-            target="search",
-            old_content="INS",
-            all_matches=False,
-        )
+        res = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="INS", all_matches=False)
         assert res["status"] == "ok", res
 
     assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Insert", office_author)]
@@ -1810,20 +1554,11 @@ def test_style_tools_mid_batch_failure_rolls_back_in_off_and_record_uno(ctx, doc
             return orig_apply_one(self, *args, **kwargs)
 
         with review_mode(mode), patch.object(ApplyStyle, "_apply_one", failing_apply_one):
-            res = ApplyStyle().execute(
-                tool_ctx,
-                style="Emphasis",
-                family="CharacterStyles",
-                target="search",
-                old_content="Target",
-                all_matches=True,
-            )
+            res = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="search", old_content="Target", all_matches=True)
 
         assert res["status"] == "error", (mode, res)
         assert res["code"] == "TOOL_EXECUTION_ERROR", (mode, res)
-        assert res["message"].startswith(
-            "Failed to apply style 'Emphasis'; the change was rolled back"
-        ), (mode, res)
+        assert res["message"].startswith("Failed to apply style 'Emphasis'; the change was rolled back"), (mode, res)
         assert list_redlines(doc) == [], mode
         assert tuple(doc.getUndoManager().getAllUndoActionTitles() or ()) == (), mode
         assert doc.getPropertyValue("RecordChanges") is False, mode
@@ -1854,13 +1589,7 @@ def test_apply_style_full_document_covers_leading_table_uno(ctx, doc):
     undo_before = len(undo_mgr.getAllUndoActionTitles())
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyStyle().execute(
-        tool_ctx,
-        style="Quotations",
-        family="ParagraphStyles",
-        target="full_document",
-        clear_direct="style_props",
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Quotations", family="ParagraphStyles", target="full_document", clear_direct="style_props")
     assert res["status"] == "ok", res
     assert len(undo_mgr.getAllUndoActionTitles()) == undo_before + 1
     assert t1.getCellByName("A1").createEnumeration().nextElement().getPropertyValue("ParaStyleName") == "Quotations"
@@ -1869,13 +1598,7 @@ def test_apply_style_full_document_covers_leading_table_uno(ctx, doc):
     undo_mgr.undo()
     assert t1.getCellByName("A1").createEnumeration().nextElement().getPropertyValue("ParaStyleName") == before_a1
 
-    res_char = ApplyStyle().execute(
-        tool_ctx,
-        style="Emphasis",
-        family="CharacterStyles",
-        target="full_document",
-        clear_direct="none",
-    )
+    res_char = ApplyStyle().execute(tool_ctx, style="Emphasis", family="CharacterStyles", target="full_document", clear_direct="none")
     assert res_char["status"] == "ok", res_char
     a1_portion = t1.getCellByName("A1").createEnumeration().nextElement().createEnumeration().nextElement()
     assert a1_portion.getPropertyValue("CharStyleName") == "Emphasis"
@@ -1898,26 +1621,12 @@ def test_apply_style_search_skips_table_of_contents_uno(ctx, doc):
     toc_row = next(p for p in toc_paras if "Budget plan" in p.getString())
     title_style_before = toc_title.getPropertyValue("ParaStyleName")
 
-    res = ApplyStyle().execute(
-        tool_ctx,
-        style="Heading 2",
-        family="ParagraphStyles",
-        target="search",
-        old_content="Budget plan",
-        occurrence=0,
-    )
+    res = ApplyStyle().execute(tool_ctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Budget plan", occurrence=0)
     assert res["status"] == "ok", res
     assert heading.getPropertyValue("ParaStyleName") == "Heading 2"
     assert toc_row.getPropertyValue("ParaStyleName") == "Contents 1"
 
-    miss = ApplyStyle().execute(
-        tool_ctx,
-        style="Heading 2",
-        family="ParagraphStyles",
-        target="search",
-        old_content="Table of Contents",
-        occurrence=0,
-    )
+    miss = ApplyStyle().execute(tool_ctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Table of Contents", occurrence=0)
     assert miss["status"] == "error", miss
     assert miss["code"] == "OLD_CONTENT_NOT_FOUND", miss
     assert toc_title.getPropertyValue("ParaStyleName") == title_style_before

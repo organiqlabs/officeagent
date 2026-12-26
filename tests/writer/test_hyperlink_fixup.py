@@ -50,8 +50,7 @@ def test_substitute_if_present_uses_the_matched_text():
 def test_substitute_skips_the_outline_suffix_and_a_repeated_title():
     """str.replace would turn |outline into |outrow, and rename both copies of a repeated word."""
     assert substitute_if_present("#1.The line.|outline", "line", "row") == "#1.The row.|outline"
-    assert substitute_if_present(
-        "#1.outline of the method|outline", "outline", "summary") == "#1.summary of the method|outline"
+    assert substitute_if_present("#1.outline of the method|outline", "outline", "summary") == "#1.summary of the method|outline"
     assert substitute_if_present("#1.foo foo|outline", "foo", "bar") is None
 
 
@@ -101,8 +100,7 @@ class _Pos:
 
 
 class _Slice:
-    def __init__(self, text, url="", name="", target="", color=None, underline=None,
-                 text_type="Text", raise_props=False, direct=True, link_style=""):
+    def __init__(self, text, url="", name="", target="", color=None, underline=None, text_type="Text", raise_props=False, direct=True, link_style=""):
         self.text = text
         self.url = url
         self.name = name
@@ -171,7 +169,7 @@ class _Cursor:
         return _Pos(self.end)
 
     def getString(self):
-        return self.doc.text()[self.start:self.end]
+        return self.doc.text()[self.start : self.end]
 
     def gotoStartOfParagraph(self, expand):
         if expand:
@@ -426,31 +424,13 @@ def test_restore_ignores_a_marker_without_link_properties():
         # Two renames exceed a single-edit budget and are left unpaired
         ([(1, "A"), (1, "Keep"), (2, "B")], [(1, "A2"), (1, "Keep"), (2, "B2")], 1, {}, ["A", "B"]),
         # Two retitled headings in one edit may have swapped places
-        (
-            [(1, "Project scope"), (1, "Delivery costs")],
-            [(1, "Total delivery costs"), (1, "Agreed project scope")],
-            1,
-            {},
-            ["Project scope", "Delivery costs"],
-        ),
+        ([(1, "Project scope"), (1, "Delivery costs")], [(1, "Total delivery costs"), (1, "Agreed project scope")], 1, {}, ["Project scope", "Delivery costs"]),
         # Added heading changes count so A is left unpaired
         ([(1, "A"), (1, "B")], [(1, "A2"), (1, "B"), (1, "C")], 1, {}, ["A"]),
         # Removed heading changes count so remaining retitle is left unpaired
-        (
-            [(1, "Old annex"), (1, "Project scope"), (1, "Costs")],
-            [(1, "Agreed project scope"), (1, "Costs")],
-            1,
-            {},
-            ["Old annex", "Project scope"],
-        ),
+        ([(1, "Old annex"), (1, "Project scope"), (1, "Costs")], [(1, "Agreed project scope"), (1, "Costs")], 1, {}, ["Old annex", "Project scope"]),
         # Shifted series leaves Q1 results unpaired (every pair's old or new title is held by another heading)
-        (
-            [(1, "Q1 results"), (1, "Q2 results"), (1, "Q3 results")],
-            [(1, "Q2 results"), (1, "Q3 results"), (1, "Q4 results")],
-            3,
-            {},
-            ["Q1 results"],
-        ),
+        ([(1, "Q1 results"), (1, "Q2 results"), (1, "Q3 results")], [(1, "Q2 results"), (1, "Q3 results"), (1, "Q4 results")], 3, {}, ["Q1 results"]),
         # Level change gives none and is reported lost
         ([(1, "A")], [(2, "A2")], 1, {}, ["A"]),
         # A swap gives none
@@ -500,10 +480,7 @@ def test_restore_reports_a_dropped_link():
     doc.slices = [_Slice("New title")]
     reports = restore_outline_hyperlinks(doc, _match(doc, 0, 0), snapshot, "New title", None)
     assert doc.slices[0].url == ""
-    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports] == [
-        ("", False),
-        ("", False),
-    ]
+    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports] == [("", False), ("", False)]
 
     left2 = _Slice("Alpha ", "#1.Alpha Beta|outline")
     right2 = _Slice("Beta", "#1.Other|outline")
@@ -512,10 +489,7 @@ def test_restore_reports_a_dropped_link():
     snapshot2 = capture_outline_hyperlinks(_match(doc2, 0, 10))
     doc2.slices = [_Slice("New title"), tail2]
     reports2 = restore_outline_hyperlinks(doc2, _match(doc2, 0, 0), snapshot2, "New title", None)
-    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports2] == [
-        ("#1.New title|outline", True),
-        ("", False),
-    ]
+    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports2] == [("#1.New title|outline", True), ("", False)]
 
 
 def test_restore_whole_row_with_different_names_keeps_them():

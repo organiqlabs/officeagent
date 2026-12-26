@@ -19,15 +19,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-from plugin.framework.deal_shim import (
-    DEAL_MAX_CELL_REF,
-    DEAL_MAX_SHAPE_DIM,
-    DEAL_MAX_SOURCE,
-    ascii_bounded,
-    deal,
-    inverse_ensure,
-    str_bounded,
-)
+from plugin.framework.deal_shim import DEAL_MAX_CELL_REF, DEAL_MAX_SHAPE_DIM, DEAL_MAX_SOURCE, ascii_bounded, deal, inverse_ensure, str_bounded
 from plugin.calc.address_utils import is_cell_token, parse_address, quote_sheet_name, split_axis, split_sheet_prefix
 
 # Under pytest this is str_bounded (Unicode); under CrossHair it is ascii_bounded.
@@ -44,11 +36,7 @@ def _deal_range_addr_ok(s: object) -> bool:
 
 def _deal_data_args_ok(data_args: object) -> bool:
     """CrossHair domain for =PY() data-arg lists."""
-    return (
-        isinstance(data_args, list)
-        and len(data_args) <= DEAL_MAX_SHAPE_DIM
-        and all(_deal_range_addr_ok(x) for x in data_args)
-    )
+    return isinstance(data_args, list) and len(data_args) <= DEAL_MAX_SHAPE_DIM and all(_deal_range_addr_ok(x) for x in data_args)
 
 
 def _quoted_parse_result_ok(s: str, start: int, result: tuple[str, int] | None) -> bool:
@@ -68,13 +56,7 @@ def _parts_result_ok(result: Any) -> bool:
     prefix = getattr(result, "prefix", None)
     code = getattr(result, "code", None)
     data_suffix = getattr(result, "data_suffix", None)
-    return (
-        isinstance(prefix, str)
-        and prefix.endswith("(")
-        and isinstance(code, str)
-        and isinstance(data_suffix, str)
-        and data_suffix.endswith(")")
-    )
+    return isinstance(prefix, str) and prefix.endswith("(") and isinstance(code, str) and isinstance(data_suffix, str) and data_suffix.endswith(")")
 
 
 # Preferred display name for newly built formulas; PYTHON remains a backward-compatible alias.
@@ -622,45 +604,20 @@ class PyFormula:
             data_suffix = ")"
         else:
             return None
-        return PyFormula(
-            prefix=prefix,
-            code=code,
-            code_is_ref=code_is_ref,
-            data_suffix=data_suffix,
-            spelling=spelling,
-            code_was_quoted=code_was_quoted,
-        )
+        return PyFormula(prefix=prefix, code=code, code_is_ref=code_is_ref, data_suffix=data_suffix, spelling=spelling, code_was_quoted=code_was_quoted)
 
-    @deal.pre(
-        lambda self, code, *, data_args=None, **__: isinstance(self, PyFormula)
-        and str_bounded(code, DEAL_MAX_SOURCE + 256)
-        and (data_args is None or _deal_data_args_ok(data_args))
-    )
+    @deal.pre(lambda self, code, *, data_args=None, **__: isinstance(self, PyFormula) and str_bounded(code, DEAL_MAX_SOURCE + 256) and (data_args is None or _deal_data_args_ok(data_args)))
     @deal.post(lambda result: isinstance(result, str))
-    @deal.ensure(
-        lambda self, code, *args, result=None, data_args=None, **kwargs: isinstance(result, str)
-        and (data_args is not None or self.data_suffix in result)
-        and result.startswith(f'{self.prefix}"')
-    )
+    @deal.ensure(lambda self, code, *args, result=None, data_args=None, **kwargs: isinstance(result, str) and (data_args is not None or self.data_suffix in result) and result.startswith(f'{self.prefix}"'))
     def render(self, code: str, *, data_args: list[str] | None = None, separator: str = ";") -> str:
         # crosshair: off
         suffix = self.data_suffix if data_args is None else build_data_suffix(data_args, separator=separator)
         return assemble_python_formula(self.prefix, code, suffix, quoted=True)
 
     @staticmethod
-    @deal.pre(
-        lambda code, data_args=None, *args, **kw: str_bounded(code, DEAL_MAX_SOURCE + 256)
-        and (data_args is None or _deal_data_args_ok(data_args))
-    )
+    @deal.pre(lambda code, data_args=None, *args, **kw: str_bounded(code, DEAL_MAX_SOURCE + 256) and (data_args is None or _deal_data_args_ok(data_args)))
     @deal.ensure(lambda *args, result=None, **kwargs: isinstance(result, str) and result.endswith(")"))
-    def compose(
-        code: str,
-        data_args: list[str] | None = None,
-        *,
-        prefix: str | None = None,
-        code_is_ref: bool = False,
-        separator: str = ";",
-    ) -> str:
+    def compose(code: str, data_args: list[str] | None = None, *, prefix: str | None = None, code_is_ref: bool = False, separator: str = ";") -> str:
         # crosshair: off
         pfx = prefix if prefix is not None else f"={CALC_PYTHON_FN}("
         suffix = build_data_suffix([] if data_args is None else data_args, separator=separator)
@@ -704,12 +661,7 @@ def data_args_from_binding_text(parts: PyFormula | None, data_binding_text: str)
     return parse_data_binding_text(data_binding_text)
 
 
-def build_editor_formula_save(
-    *,
-    parsed_parts: PyFormula | None,
-    new_code: str,
-    data_binding_text: str | None = None,
-) -> str:
+def build_editor_formula_save(*, parsed_parts: PyFormula | None, new_code: str, data_binding_text: str | None = None) -> str:
     """Build ``=PY("…")`` for formula-mode save."""
     data_args = None if data_binding_text is None else data_args_from_binding_text(parsed_parts, data_binding_text)
     if parsed_parts is not None:

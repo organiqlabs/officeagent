@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """R7: the stdio<->HTTP MCP bridge must stay usable when LibreOffice is down (plug-and-play),
 and pass requests through when it is up. No LibreOffice required."""
+
 import importlib.util
 import io
 import json
@@ -15,16 +16,14 @@ import pytest
 
 _BRIDGE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "mcp_bridge.py")
 if not os.path.isfile(_BRIDGE_PATH):
-    pytest.skip(
-        "scripts/mcp_bridge.py not available (e.g., bundled release builds)",
-        allow_module_level=True,
-    )
+    pytest.skip("scripts/mcp_bridge.py not available (e.g., bundled release builds)", allow_module_level=True)
 _spec = importlib.util.spec_from_file_location("wa_mcp_bridge", _BRIDGE_PATH)
 bridge = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bridge)
 
 
 # ---- parse_response ----
+
 
 def test_parse_response_plain_json():
     assert bridge.parse_response('{"jsonrpc":"2.0","id":1,"result":{"ok":true}}')["result"]["ok"] is True
@@ -42,6 +41,7 @@ def test_parse_response_empty_raises():
 
 # ---- handle_request: LibreOffice UP (poster returns an envelope) ----
 
+
 def _up(msg):
     return {"jsonrpc": "2.0", "id": msg.get("id"), "result": {"echo": msg.get("method")}}
 
@@ -53,6 +53,7 @@ def test_passthrough_when_up():
 
 
 # ---- handle_request: LibreOffice DOWN (poster raises) ----
+
 
 def _down(msg):
     raise ConnectionRefusedError("LO not running")
@@ -106,6 +107,7 @@ def test_ping_empty_when_down():
 
 # ---- post_to_lo against a real local HTTP server (exercises the HTTP path + parse) ----
 
+
 class _Echo(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -137,13 +139,7 @@ def test_post_to_lo_real_http(monkeypatch):
 class _JsonRpcHttpError(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        out = json.dumps(
-            {
-                "jsonrpc": "2.0",
-                "id": body.get("id"),
-                "error": {"code": -32602, "message": "tools/call arguments.document_url must be a string"},
-            }
-        ).encode()
+        out = json.dumps({"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": "tools/call arguments.document_url must be a string"}}).encode()
         self.send_response(400)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -172,9 +168,7 @@ def test_handle_request_forwards_jsonrpc_error_on_http_4xx(monkeypatch):
     t.start()
     try:
         monkeypatch.setattr(bridge, "MCP_URL", f"http://127.0.0.1:{port}/mcp")
-        out = bridge.handle_request(
-            {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "x", "arguments": {"document_url": 5}}},
-        )
+        out = bridge.handle_request({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "x", "arguments": {"document_url": 5}}})
         assert out is not None
         assert out["id"] == 7
         assert out["error"]["code"] == -32602
@@ -191,9 +185,7 @@ def test_handle_request_maps_non_json_http_error_to_not_reachable(monkeypatch):
     t.start()
     try:
         monkeypatch.setattr(bridge, "MCP_URL", f"http://127.0.0.1:{port}/mcp")
-        out = bridge.handle_request(
-            {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "x", "arguments": {}}},
-        )
+        out = bridge.handle_request({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "x", "arguments": {}}})
         assert out is not None
         assert out["id"] == 8
         assert out["error"]["code"] == -32001
@@ -201,6 +193,8 @@ def test_handle_request_maps_non_json_http_error_to_not_reachable(monkeypatch):
         srv.shutdown()
         srv.server_close()
         t.join(timeout=2.0)
+
+
 # ---- stdio encoding: UTF-8 through the bridge on Windows ----
 
 # Shapes that turn into mojibake when UTF-8 bytes go through a cp1252 stream: a lowercase
@@ -258,10 +252,7 @@ def test_stdin_preserves_accents_after_pinning(monkeypatch):
     them with the ANSI codepage, so the corruption was baked in here -- before the
     HTTP layer, which decodes UTF-8 correctly, ever saw the request.
     """
-    line = json.dumps(
-        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"t": _ACCENTED}},
-        ensure_ascii=False,
-    ) + "\n"
+    line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"t": _ACCENTED}}, ensure_ascii=False) + "\n"
     stdin = _cp1252_stream(line.encode("utf-8"))
     monkeypatch.setattr(bridge.sys, "stdin", stdin)
     monkeypatch.setattr(bridge.sys, "stdout", _cp1252_stream())
@@ -275,13 +266,7 @@ def test_stdin_preserves_accents_after_pinning(monkeypatch):
 def test_watch_lo_relays_catalog_generation_and_down_to_up(monkeypatch):
     stop = threading.Event()
     monkeypatch.setattr(bridge, "_POLL_SECONDS", 0)
-    responses = iter([
-        {"status": "healthy", "tool_catalog_generation": 1},
-        {"status": "healthy", "tool_catalog_generation": 1},
-        {"status": "healthy", "tool_catalog_generation": 2},
-        None,
-        {"status": "healthy", "tool_catalog_generation": 2},
-    ])
+    responses = iter([{"status": "healthy", "tool_catalog_generation": 1}, {"status": "healthy", "tool_catalog_generation": 1}, {"status": "healthy", "tool_catalog_generation": 2}, None, {"status": "healthy", "tool_catalog_generation": 2}])
 
     def _fake_health():
         try:
@@ -296,20 +281,15 @@ def test_watch_lo_relays_catalog_generation_and_down_to_up(monkeypatch):
 
     bridge._watch_lo(stop)
 
-    assert written == [
-        {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"},
-        {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"},
-    ]
+    assert written == [{"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}, {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}]
 
 
 # ---- lone-surrogate intake gate ----
 
+
 def test_handle_request_rejects_lone_surrogate_escape():
     posted = []
-    msg = json.loads(
-        '{"jsonrpc":"2.0","id":7,"method":"tools/call",'
-        '"params":{"name":"apply_content","arguments":{"content":"Hello \\ud83d world"}}}'
-    )
+    msg = json.loads('{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"apply_content","arguments":{"content":"Hello \\ud83d world"}}}')
     out = bridge.handle_request(msg, poster=posted.append)
     assert posted == []
     assert out is not None
@@ -322,10 +302,7 @@ def test_handle_request_rejects_lone_surrogate_escape():
 
 def test_handle_request_rejects_surrogateescape_from_malformed_utf8_stdin(monkeypatch):
     posted = []
-    raw_line = (
-        b'{"jsonrpc":"2.0","id":8,"method":"tools/call",'
-        b'"params":{"name":"apply_content","arguments":{"content":"bad \x80 byte"}}}\n'
-    )
+    raw_line = b'{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"apply_content","arguments":{"content":"bad \x80 byte"}}}\n'
     stdin = _cp1252_stream(raw_line)
     monkeypatch.setattr(bridge.sys, "stdin", stdin)
     bridge._force_utf8_stdio()
@@ -355,11 +332,6 @@ def test_handle_request_drops_notification_and_sanitizes_surrogate_id():
 
 
 def test_handle_request_allows_valid_astral_unicode():
-    msg = {
-        "jsonrpc": "2.0",
-        "id": 9,
-        "method": "tools/call",
-        "params": {"name": "apply_content", "arguments": {"content": "A\U0001f600B \U0002000b"}},
-    }
+    msg = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "apply_content", "arguments": {"content": "A\U0001f600B \U0002000b"}}}
     out = bridge.handle_request(msg, poster=_up)
     assert out["result"]["echo"] == "tools/call"

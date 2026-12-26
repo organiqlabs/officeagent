@@ -38,14 +38,7 @@ def _minimal_value(spec: dict[str, Any]) -> Any:
     schema_type = spec.get("type")
     if isinstance(schema_type, list):
         schema_type = schema_type[0] if schema_type else "string"
-    return {
-        "string": "x",
-        "integer": 1,
-        "number": 1.0,
-        "boolean": False,
-        "array": [],
-        "object": {},
-    }.get(schema_type, "x")
+    return {"string": "x", "integer": 1, "number": 1.0, "boolean": False, "array": [], "object": {}}.get(schema_type, "x")
 
 
 def test_every_registered_schema_default_validates() -> None:
@@ -66,22 +59,14 @@ def test_every_registered_schema_default_validates() -> None:
                 if not (isinstance(spec, dict) and "default" in spec):
                     continue
                 default_val = spec["default"]
-                assert value_matches_type(default_val, spec.get("type")), (
-                    f"{tool.name} ({dt}): default {default_val!r} for {key!r} does not match type {spec.get('type')!r}"
-                )
+                assert value_matches_type(default_val, spec.get("type")), f"{tool.name} ({dt}): default {default_val!r} for {key!r} does not match type {spec.get('type')!r}"
                 if "enum" in spec:
-                    assert default_val in spec["enum"], (
-                        f"{tool.name} ({dt}): default {default_val!r} for {key!r} not in enum {spec['enum']!r}"
-                    )
+                    assert default_val in spec["enum"], f"{tool.name} ({dt}): default {default_val!r} for {key!r} not in enum {spec['enum']!r}"
                 defaults[key] = default_val
                 checked += 1
 
             if defaults:
-                req_kwargs = {
-                    key: _minimal_value(props[key])
-                    for key in required_keys(schema)
-                    if key not in defaults and isinstance(props.get(key), dict)
-                }
+                req_kwargs = {key: _minimal_value(props[key]) for key in required_keys(schema) if key not in defaults and isinstance(props.get(key), dict)}
                 ok, err = tool.validate({**req_kwargs, **defaults}, doc_type=dt)
                 assert ok, f"{tool.name} ({dt}): defaults failed validate(): {err}"
 
@@ -118,18 +103,10 @@ def test_page_index_params_come_from_the_factory() -> None:
                     continue
                 expected_prefix = page_index_param(name=key)["description"]
                 desc = spec.get("description", "")
-                assert desc.startswith(expected_prefix), (
-                    f"{tool.name} ({dt}) {key!r}: description {desc!r} does not start with {expected_prefix!r}"
-                )
+                assert desc.startswith(expected_prefix), f"{tool.name} ({dt}) {key!r}: description {desc!r} does not start with {expected_prefix!r}"
                 seen.add((tool.name, key))
 
-    expected_pairs = {
-        ("slide_move", "to_page"),
-        ("image_get", "page"),
-        ("chart_upsert", "page"),
-        ("form_create", "page"),
-        ("nav_goto_page", "page"),
-    }
+    expected_pairs = {("slide_move", "to_page"), ("image_get", "page"), ("chart_upsert", "page"), ("form_create", "page"), ("nav_goto_page", "page")}
     assert expected_pairs <= seen
 
 

@@ -22,24 +22,11 @@ from com.sun.star.container import NoSuchElementException
 
 from plugin.calc.address_utils import format_address, format_range, qualify_a1
 from plugin.calc.calc_utils import CELL_CONTENT_FLAGS, CELL_FLAG_FORMULA, EMPTY, NumberFormatCategories, resolve_document_locale, standard_temporal_format_keys
-from plugin.calc.datetime_wire import (
-    coalesce_temporal_apply_rects,
-    should_preserve_temporal_format,
-)
-from plugin.calc.python.addin_values import (
-    ERR_NA,
-    SpillValue,
-    coerce_spill_value,
-)
+from plugin.calc.datetime_wire import coalesce_temporal_apply_rects, should_preserve_temporal_format
+from plugin.calc.python.addin_values import ERR_NA, SpillValue, coerce_spill_value
 from plugin.calc.python.cell_discovery import is_py_formula_text
 from plugin.calc.python.diagnostics import diagnostics_workbook_key, get_diagnostics_store
-from plugin.calc.python.formula_locator_cache import (
-    FormulaOrigin,
-    collect_matching_formula_origins,
-    is_matching_py_formula,
-    iter_range_formula_texts,
-    locate_formula_cell_in_doc,
-)
+from plugin.calc.python.formula_locator_cache import FormulaOrigin, collect_matching_formula_origins, is_matching_py_formula, iter_range_formula_texts, locate_formula_cell_in_doc
 from plugin.calc.python.sheet_modify import ensure_sheet_modify_listener, migrate_sheet_rename, sheet_modify_scope
 from plugin.calc.python.workbook_state import SETTLE_DELAY_SEC, WorkbookState
 from plugin.doc.compound_undo import UndoLock
@@ -95,9 +82,7 @@ def _arm_sheet(ctx: Any, doc: Any, state: WorkbookState, sheet: Any, sheet_name:
         state.used_ends[sheet_name] = _used_end(sheet)
 
 
-def _advance_used_end(
-    state: WorkbookState, sheet: Any, sheet_name: str, before: tuple[int, int]
-) -> None:
+def _advance_used_end(state: WorkbookState, sheet: Any, sheet_name: str, before: tuple[int, int]) -> None:
     """Shift state.used_ends[sheet_name] by what our own write changed, preserving any pending structural delta."""
     after = _used_end(sheet)
     prev = state.used_ends.get(sheet_name)
@@ -148,10 +133,7 @@ def _rect_values(sheet: Any, row: int, col: int, rows: int, cols: int) -> tuple[
     """
     # The origin is excluded so reading it never triggers interpretation of the =PY() cell.
     coords = _neighbour_coords(row, col, rows, cols)
-    return uno_read(
-        lambda: tuple(sheet.getCellRangeByPosition(*c).getDataArray() for c in coords),
-        None,
-    )
+    return uno_read(lambda: tuple(sheet.getCellRangeByPosition(*c).getDataArray() for c in coords), None)
 
 
 def _cell_ok(new: Any, old: Any) -> bool:
@@ -169,12 +151,7 @@ def _rect_unchanged(sheet: Any, row: int, col: int, record: SpillRecord) -> bool
     # An emptied cell counts as unchanged so deleting the formula with part of its block still
     # clears the rest; a paste or Delete Cells that replaced the origin changes neighbours in the
     # same event (ScRangeToSequence::FillMixedArray returns "" for an empty cell).
-    return all(
-        _cell_ok(new_val, old_val)
-        for cur_sub, old_sub in zip(current, record.values, strict=True)
-        for cur_row, old_row in zip(cur_sub, old_sub, strict=True)
-        for new_val, old_val in zip(cur_row, old_row, strict=True)
-    )
+    return all(_cell_ok(new_val, old_val) for cur_sub, old_sub in zip(current, record.values, strict=True) for cur_row, old_row in zip(cur_sub, old_sub, strict=True) for new_val, old_val in zip(cur_row, old_row, strict=True))
 
 
 def _snapshot_grid(values: tuple[Any, ...], rows: int, cols: int) -> list[list[Any]]:
@@ -190,12 +167,7 @@ def _snapshot_grid(values: tuple[Any, ...], rows: int, cols: int) -> list[list[A
     return grid
 
 
-def _surviving_axis(
-    old_grid: list[list[Any]],
-    cur_grid: list[list[Any]],
-    del_count: int,
-    use_cols: int,
-) -> tuple[int, bool]:
+def _surviving_axis(old_grid: list[list[Any]], cur_grid: list[list[Any]], del_count: int, use_cols: int) -> tuple[int, bool]:
     """Return ``(surviving_rows, full_shift_matched)`` along axis 0 for ``use_cols`` columns.
 
     Returns ``(0, False)`` when row 0 itself mismatches so single-axis callers fall back to
@@ -224,13 +196,7 @@ def _surviving_axis(
     return (prefix, False)
 
 
-def _surviving_shape(
-    sheet: Any,
-    row: int,
-    col: int,
-    record: SpillRecord,
-    delta: tuple[int, int] | None,
-) -> tuple[int, int]:
+def _surviving_shape(sheet: Any, row: int, col: int, record: SpillRecord, delta: tuple[int, int] | None) -> tuple[int, int]:
     """Return the ``(rows, cols)`` of ``record`` that still belong to it after ``delta``.
 
     Only a negative used-area delta triggers shrinking: a row or column delete pulls user cells
@@ -245,12 +211,7 @@ def _surviving_shape(
     cur_grid = _snapshot_grid(current, record.rows, record.cols)
     rows, cols = record.rows, record.cols
 
-    if all(
-        _cell_ok(cur_grid[r][c], old_grid[r][c])
-        for r in range(rows)
-        for c in range(cols)
-        if (r, c) != (0, 0)
-    ):
+    if all(_cell_ok(cur_grid[r][c], old_grid[r][c]) for r in range(rows) for c in range(cols) if (r, c) != (0, 0)):
         return (rows, cols)
 
     del_rows = max(0, -delta[0])
@@ -279,13 +240,7 @@ def _surviving_shape(
     return (sr, sc_both)
 
 
-def _owned_rect(
-    sheet: Any,
-    row: int,
-    col: int,
-    record: SpillRecord | None,
-    delta: tuple[int, int] | None,
-) -> tuple[int, int]:
+def _owned_rect(sheet: Any, row: int, col: int, record: SpillRecord | None, delta: tuple[int, int] | None) -> tuple[int, int]:
     """Return the ``(rows, cols)`` rectangle ``record`` owns at ``(row, col)``, or ``(0, 0)`` if none."""
     if record is None or record.rows * record.cols <= 1:
         return (0, 0)
@@ -316,15 +271,7 @@ def _clear_rect(sheet: Any, row: int, col: int, rows: int, cols: int) -> bool:
     return cleared
 
 
-def _classify_orphan_record(
-    unchanged: bool,
-    origin_empty: bool,
-    formula_str: str,
-    matches: list[tuple[Any, int, int]],
-    frow: int,
-    fcol: int,
-    delta: tuple[int, int] | None,
-) -> tuple[str, tuple[int, int] | None]:
+def _classify_orphan_record(unchanged: bool, origin_empty: bool, formula_str: str, matches: list[tuple[Any, int, int]], frow: int, fcol: int, delta: tuple[int, int] | None) -> tuple[str, tuple[int, int] | None]:
     """Decide how cleanup_orphans handles a record whose origin formula no longer matches.
 
     Returns (action, new_coords) where action is one of:
@@ -371,13 +318,7 @@ def _used_end_delta(state: WorkbookState, sheet: Any, sheet_name: str) -> tuple[
     return (cur[0] - prev[0], cur[1] - prev[1])
 
 
-def cleanup_orphans(
-    state: WorkbookState,
-    sheet: Any,
-    *,
-    doc: Any,
-    sheet_name: str,
-) -> None:
+def cleanup_orphans(state: WorkbookState, sheet: Any, *, doc: Any, sheet_name: str) -> None:
     """Orphaned-spill cleanup: remap moved formula cells or clear deleted spill rectangles."""
     try:
         if not main.is_current():
@@ -413,15 +354,7 @@ def cleanup_orphans(
                     cell = sheet.getCellByPosition(fcol, frow)
                     formula_str = cell.getFormula()
                     matches = collect_matching_formula_origins(sheet, record.code, doc=doc) if record.code else []
-                    action, new_coords = _classify_orphan_record(
-                        _rect_unchanged(sheet, frow, fcol, record),
-                        cell.getType() == EMPTY,
-                        formula_str,
-                        matches,
-                        frow,
-                        fcol,
-                        delta,
-                    )
+                    action, new_coords = _classify_orphan_record(_rect_unchanged(sheet, frow, fcol, record), cell.getType() == EMPTY, formula_str, matches, frow, fcol, delta)
                     if action == "remap" and new_coords is not None:
                         to_remap.append(((sheet_name, frow, fcol), (sheet_name, new_coords[0], new_coords[1])))
                     elif action in ("drop", "drop_and_clear"):
@@ -439,16 +372,8 @@ def cleanup_orphans(
                                 _clear_rect(sheet, key[1], key[2], owned_r, owned_c)
                     for shrink_key, (new_r, new_c) in to_shrink:
                         shrink_rec = state.spills[shrink_key]
-                        state.spills[shrink_key] = SpillRecord(
-                            code=shrink_rec.code,
-                            rows=new_r,
-                            cols=new_c,
-                            values=_rect_values(sheet, shrink_key[1], shrink_key[2], new_r, new_c),
-                        )
-                    moved = [
-                        (new_k, state.spills.pop(old_k))
-                        for old_k, new_k in to_remap
-                    ]
+                        state.spills[shrink_key] = SpillRecord(code=shrink_rec.code, rows=new_r, cols=new_c, values=_rect_values(sheet, shrink_key[1], shrink_key[2], new_r, new_c))
+                    moved = [(new_k, state.spills.pop(old_k)) for old_k, new_k in to_remap]
                     for new_k, rec in moved:
                         state.spills[new_k] = rec
                     persist_spill_registry(doc, state)
@@ -487,11 +412,7 @@ def load_spill_registry_for_doc(doc: Any, state: WorkbookState) -> None:
                         reg_key = (sheet_name, frow, fcol)
                         if reg_key not in state.spills:
                             # Keep any in-memory record written this session (it is newer).
-                            state.spills[reg_key] = SpillRecord(
-                                code=code,
-                                rows=max(rows, 1),
-                                cols=max(cols, 1),
-                            )
+                            state.spills[reg_key] = SpillRecord(code=code, rows=max(rows, 1), cols=max(cols, 1))
         except Exception:
             log.warning("spill registry skipped malformed entry %r", key, exc_info=True)
     state.loaded = True
@@ -505,11 +426,7 @@ def save_spill_registry_for_doc(doc: Any, state: WorkbookState) -> None:
             return
         doc_spills: dict[str, Any] = {}
         for (sheet_name, frow, fcol), record in state.spills.items():
-            doc_spills[f"{sheet_name}:{frow},{fcol}"] = {
-                "code": record.code,
-                "rows": record.rows,
-                "cols": record.cols,
-            }
+            doc_spills[f"{sheet_name}:{frow},{fcol}"] = {"code": record.code, "rows": record.rows, "cols": record.cols}
         new_val = json.dumps(doc_spills)
         set_document_property(doc, SPILL_REGISTRY_PROP, new_val)
     except Exception:
@@ -527,10 +444,7 @@ def persist_spill_registry(doc: Any, state: WorkbookState) -> None:
 
 
 def _classify_spill_grid(grid: list[list[Any]], num_cols: int, null_dt: datetime.date) -> list[list[SpillValue]]:
-    return [
-        [coerce_spill_value(row[c] if c < len(row) else None, null_dt) for c in range(num_cols)]
-        for row in grid
-    ]
+    return [[coerce_spill_value(row[c] if c < len(row) else None, null_dt) for c in range(num_cols)] for row in grid]
 
 
 def _write_spill_values(sheet: Any, formula_row: int, formula_col: int, values: list[list[SpillValue]]) -> None:
@@ -546,15 +460,7 @@ def _write_spill_values(sheet: Any, formula_row: int, formula_col: int, values: 
 
     # Write error cells in coalesced blocks: per-cell setFormula took 7.2 s for 10,000 cells
     # over the UNO bridge vs. 0.07 s for one setFormulaArray.
-    decisions: list[list[Any]] = [
-        [
-            ("apply", v.error_code)
-            if (r_offset, c_offset) != (0, 0) and v.kind == "err" and v.error_code is not None and v.error_code != ERR_NA
-            else None
-            for c_offset, v in enumerate(row)
-        ]
-        for r_offset, row in enumerate(values)
-    ]
+    decisions: list[list[Any]] = [[("apply", v.error_code) if (r_offset, c_offset) != (0, 0) and v.kind == "err" and v.error_code is not None and v.error_code != ERR_NA else None for c_offset, v in enumerate(row)] for r_offset, row in enumerate(values)]
     for r0, r1, c0, c1, code in coalesce_temporal_apply_rects(decisions):
         formula = f"=#ERR{code}!"
         rows = r1 - r0 + 1
@@ -563,9 +469,7 @@ def _write_spill_values(sheet: Any, formula_row: int, formula_col: int, values: 
         err_range.setFormulaArray(((formula,) * cols,) * rows)
 
 
-def _apply_spill_temporal_formats(
-    doc: Any, sheet: Any, formula_row: int, formula_col: int, values: list[list[SpillValue]]
-) -> None:
+def _apply_spill_temporal_formats(doc: Any, sheet: Any, formula_row: int, formula_col: int, values: list[list[SpillValue]]) -> None:
     if not any(v.temporal_category is not None for row in values for v in row):
         return
     try:
@@ -605,14 +509,7 @@ def _spill_token(sheet_name: str, row: int, col: int) -> str:
     return f"spill:{sheet_name}:{row}:{col}"
 
 
-def _live_origin_sheet(
-    doc: Any,
-    sheet: Any,
-    sheet_name: str,
-    formula_row: int,
-    formula_col: int,
-    code: str,
-) -> tuple[Any, str] | None:
+def _live_origin_sheet(doc: Any, sheet: Any, sheet_name: str, formula_row: int, formula_col: int, code: str) -> tuple[Any, str] | None:
     """Resolve the current sheet (following renames) and verify the origin still matches ``code``."""
     try:
         sheet = doc.getSheets().getByName(sheet_name)
@@ -640,18 +537,7 @@ def _live_origin_sheet(
     return (sheet, sheet_name)
 
 
-def _clear_owned_and_shrink(
-    state: WorkbookState,
-    doc: Any,
-    sheet: Any,
-    sheet_name: str,
-    row: int,
-    col: int,
-    record: SpillRecord | None,
-    delta: tuple[int, int] | None,
-    *,
-    code: str,
-) -> bool:
+def _clear_owned_and_shrink(state: WorkbookState, doc: Any, sheet: Any, sheet_name: str, row: int, col: int, record: SpillRecord | None, delta: tuple[int, int] | None, *, code: str) -> bool:
     """Clear owned neighbor cells and shrink the spill record to 1 x 1 if clearing succeeded.
 
     Ownership is kept if a user formula is inside (``_owned_rect`` returns ``(0, 0)``) or if
@@ -670,14 +556,7 @@ def _clear_owned_and_shrink(
     return cleared
 
 
-def _clear_blocked_spill(
-    state: WorkbookState,
-    doc: Any,
-    sheet: Any,
-    sheet_name: str,
-    row: int,
-    col: int,
-) -> None:
+def _clear_blocked_spill(state: WorkbookState, doc: Any, sheet: Any, sheet_name: str, row: int, col: int) -> None:
     """Clear owned neighbor cells when a spill is blocked and shrink its record to 1 x 1.
 
     Excel empties a blocked spill's range; a user formula inside keeps the cells and
@@ -695,16 +574,7 @@ def _clear_blocked_spill(
     _clear_owned_and_shrink(state, doc, sheet, sheet_name, row, col, rec, delta, code=rec.code)
 
 
-def _release_blocked_spill(
-    sheet_name: str,
-    formula_row: int,
-    formula_col: int,
-    *,
-    doc: Any,
-    sheet: Any,
-    code: str,
-    key: str,
-) -> None:
+def _release_blocked_spill(sheet_name: str, formula_row: int, formula_col: int, *, doc: Any, sheet: Any, code: str, key: str) -> None:
     """Deferred UI-thread release for a spill that was blocked during interpretation."""
     try:
         if not main.is_current():
@@ -725,17 +595,7 @@ def _release_blocked_spill(
         log.exception("Error in _release_blocked_spill")
 
 
-def perform_deferred_spill(
-    sheet_name: str,
-    formula_row: int,
-    formula_col: int,
-    grid: list[list[Any]],
-    *,
-    doc: Any,
-    sheet: Any,
-    code: str,
-    key: str,
-) -> None:
+def perform_deferred_spill(sheet_name: str, formula_row: int, formula_col: int, grid: list[list[Any]], *, doc: Any, sheet: Any, code: str, key: str) -> None:
     """Clear old spilled cells and write new values deferred after rechecking collisions.
 
     Any moved or non-matching record the modify pass has not handled yet is remapped, cleared, or
@@ -778,9 +638,7 @@ def perform_deferred_spill(
                 # any record whose formula is no longer at this origin before this write decides
                 # what it owns.
                 previous_record = state.spills.get(reg_key)
-                foreign = previous_record is not None and not _origin_matches_record(
-                    sheet, formula_row, formula_col, previous_record, doc=doc
-                )
+                foreign = previous_record is not None and not _origin_matches_record(sheet, formula_row, formula_col, previous_record, doc=doc)
                 if foreign or _moved_record(state, sheet, sheet_name, formula_row, formula_col, doc=doc) is not None:
                     cleanup_orphans(state, sheet, doc=doc, sheet_name=sheet_name)
                 before = _used_end(sheet)
@@ -791,21 +649,9 @@ def perform_deferred_spill(
                 if num_rows == 0 or num_cols == 0:
                     # Empty grid clears any owned tail; if cleanup_orphans already dropped the
                     # record, _owned_rect returns (0, 0) so no stale 1 x 1 record is written.
-                    _clear_owned_and_shrink(
-                        state,
-                        doc,
-                        sheet,
-                        sheet_name,
-                        formula_row,
-                        formula_col,
-                        previous_record,
-                        delta,
-                        code=code,
-                    )
+                    _clear_owned_and_shrink(state, doc, sheet, sheet_name, formula_row, formula_col, previous_record, delta, code=code)
                     return
-                if _spill_is_blocked(
-                    doc, code, sheet, sheet_name, formula_row, formula_col, num_rows, num_cols, previous_record, delta
-                ):
+                if _spill_is_blocked(doc, code, sheet, sheet_name, formula_row, formula_col, num_rows, num_cols, previous_record, delta):
                     _clear_blocked_spill(state, doc, sheet, sheet_name, formula_row, formula_col)
                     return
                 owned_r, owned_c = _owned_rect(sheet, formula_row, formula_col, previous_record, delta)
@@ -818,12 +664,7 @@ def perform_deferred_spill(
 
                 values = _classify_spill_grid(grid, num_cols, null_dt)
                 _write_spill_values(sheet, formula_row, formula_col, values)
-                state.spills[reg_key] = SpillRecord(
-                    code=code,
-                    rows=num_rows,
-                    cols=num_cols,
-                    values=_rect_values(sheet, formula_row, formula_col, num_rows, num_cols),
-                )
+                state.spills[reg_key] = SpillRecord(code=code, rows=num_rows, cols=num_cols, values=_rect_values(sheet, formula_row, formula_col, num_rows, num_cols))
                 persist_spill_registry(doc, state)
                 _apply_spill_temporal_formats(doc, sheet, formula_row, formula_col, values)
                 _advance_used_end(state, sheet, sheet_name, before)
@@ -859,63 +700,20 @@ class PreparedSpill:
     code: str
 
 
-def _record_spill_blocked(
-    doc: Any,
-    code: str,
-    sheet_name: str,
-    row: int,
-    col: int,
-    num_rows: int,
-    num_cols: int,
-    blocker: tuple[int, int] | None,
-    *,
-    in_previous_rect: bool = False,
-) -> None:
+def _record_spill_blocked(doc: Any, code: str, sheet_name: str, row: int, col: int, num_rows: int, num_cols: int, blocker: tuple[int, int] | None, *, in_previous_rect: bool = False) -> None:
     """Record why a =PY spill was blocked in the diagnostics store."""
     if blocker is not None and in_previous_rect:
-        msg = (
-            f"#SPILL!: {format_address(blocker[0], blocker[1])} inside the previous spill "
-            "contains a formula; clear or move it so the spill can overwrite the range."
-        )
+        msg = f"#SPILL!: {format_address(blocker[0], blocker[1])} inside the previous spill contains a formula; clear or move it so the spill can overwrite the range."
     elif blocker is not None:
-        needed = qualify_a1(
-            sheet_name,
-            format_range(col, row, col + num_cols - 1, row + num_rows - 1, collapse_single=True),
-        )
-        msg = (
-            f"#SPILL!: the {num_rows} x {num_cols} result needs {needed}, "
-            f"but {format_address(blocker[0], blocker[1])} is not empty. "
-            "Nothing beside the formula was written; clear that cell or move the formula."
-        )
+        needed = qualify_a1(sheet_name, format_range(col, row, col + num_cols - 1, row + num_rows - 1, collapse_single=True))
+        msg = f"#SPILL!: the {num_rows} x {num_cols} result needs {needed}, but {format_address(blocker[0], blocker[1])} is not empty. Nothing beside the formula was written; clear that cell or move the formula."
     else:
         origin_ref = qualify_a1(sheet_name, format_address(col, row))
-        msg = (
-            f"#SPILL!: the {num_rows} x {num_cols} result from {origin_ref} "
-            "runs past the edge of the sheet. Move the formula up or left."
-        )
-    best_effort(
-        lambda: get_diagnostics_store().record(
-            workbook_key=diagnostics_workbook_key(doc),
-            code=code,
-            status="error",
-            message=msg,
-        ),
-        "record blocked spill",
-    )
+        msg = f"#SPILL!: the {num_rows} x {num_cols} result from {origin_ref} runs past the edge of the sheet. Move the formula up or left."
+    best_effort(lambda: get_diagnostics_store().record(workbook_key=diagnostics_workbook_key(doc), code=code, status="error", message=msg), "record blocked spill")
 
 
-def _spill_is_blocked(
-    doc: Any,
-    code: str,
-    sheet: Any,
-    sheet_name: str,
-    row: int,
-    col: int,
-    num_rows: int,
-    num_cols: int,
-    previous_record: SpillRecord | None,
-    delta: tuple[int, int] | None,
-) -> bool:
+def _spill_is_blocked(doc: Any, code: str, sheet: Any, sheet_name: str, row: int, col: int, num_rows: int, num_cols: int, previous_record: SpillRecord | None, delta: tuple[int, int] | None) -> bool:
     """Return True and record diagnostics if any target cell is out of bounds, occupied outside the
     owned part of ``previous_record``, or holds a user formula."""
     if num_rows == 0 or num_cols == 0:
@@ -925,17 +723,7 @@ def _spill_is_blocked(
     if previous_record is not None and previous_record.rows * previous_record.cols > 1:
         blocker = _user_formula_in_rect(sheet, row, col, previous_record.rows, previous_record.cols)
         if blocker is not None:
-            _record_spill_blocked(
-                doc=doc,
-                code=code,
-                sheet_name=sheet_name,
-                row=row,
-                col=col,
-                num_rows=num_rows,
-                num_cols=num_cols,
-                blocker=blocker,
-                in_previous_rect=True,
-            )
+            _record_spill_blocked(doc=doc, code=code, sheet_name=sheet_name, row=row, col=col, num_rows=num_rows, num_cols=num_cols, blocker=blocker, in_previous_rect=True)
             return True
     if num_rows * num_cols <= 1:
         return False
@@ -970,22 +758,10 @@ def _spill_is_blocked(
 
 def _origin_matches_record(sheet: Any, frow: int, fcol: int, record: SpillRecord, *, doc: Any) -> bool:
     formula = sheet.getCellByPosition(fcol, frow).getFormula()
-    return (
-        is_matching_py_formula(formula, record.code, sheet=sheet, doc=doc)
-        if record.code
-        else is_py_formula_text(formula)
-    )
+    return is_matching_py_formula(formula, record.code, sheet=sheet, doc=doc) if record.code else is_py_formula_text(formula)
 
 
-def _moved_record(
-    state: WorkbookState,
-    sheet: Any,
-    sheet_name: str,
-    row: int,
-    col: int,
-    *,
-    doc: Any,
-) -> SpillRecord | None:
+def _moved_record(state: WorkbookState, sheet: Any, sheet_name: str, row: int, col: int, *, doc: Any) -> SpillRecord | None:
     """Return this cell's record when rows or columns before it were inserted or deleted and
     cleanup_orphans has not remapped it yet; None when the cell already has its own record.
 
@@ -1025,14 +801,7 @@ def arm_spill_registry(ctx: Any, doc: Any, state: WorkbookState) -> None:
             record.values = _rect_values(sheet, frow, fcol, record.rows, record.cols)
 
 
-def prepare_auto_spill(
-    ctx: Any,
-    doc: Any,
-    state: WorkbookState,
-    origin: FormulaOrigin,
-    code: str,
-    grid_to_spill: list[list[Any]],
-) -> PreparedSpill | Literal["#SPILL!"] | None:
+def prepare_auto_spill(ctx: Any, doc: Any, state: WorkbookState, origin: FormulaOrigin, code: str, grid_to_spill: list[list[Any]]) -> PreparedSpill | Literal["#SPILL!"] | None:
     """Check spill collisions for an already-located formula origin (UNO / UI thread).
 
     Called with the origin already located and known not to be an array block
@@ -1059,11 +828,7 @@ def prepare_auto_spill(
     num_cols = max(len(row) for row in grid_to_spill) if num_rows > 0 else 0
     reg_key = (sheet_name, formula_row, formula_col)
     previous_record = _moved_record(state, sheet, sheet_name, formula_row, formula_col, doc=doc) or state.spills.get(reg_key)
-    if (
-        (num_rows == 0 or num_cols == 0)
-        and (previous_record is None or previous_record.rows * previous_record.cols <= 1)
-        and not state.has_pending_spill(reg_key)
-    ):
+    if (num_rows == 0 or num_cols == 0) and (previous_record is None or previous_record.rows * previous_record.cols <= 1) and not state.has_pending_spill(reg_key):
         # Plain scalar formulas with no multi-cell record or queued write must not arm a modify
         # listener or schedule a deferred write.
         return None
@@ -1075,26 +840,12 @@ def prepare_auto_spill(
 
     delta = _used_end_delta(state, sheet, sheet_name)
 
-    if _spill_is_blocked(
-        doc, code, sheet, sheet_name, formula_row, formula_col, num_rows, num_cols, previous_record, delta
-    ):
+    if _spill_is_blocked(doc, code, sheet, sheet_name, formula_row, formula_col, num_rows, num_cols, previous_record, delta):
         # Cells cannot be written during interpretation; scheduling on the shared token
         # replaces any pending write for this origin (even when no record exists yet) and
         # lets a later fitting recalculation replace or cancel the release.
         key = state.key
-        state.debounce.schedule(
-            _spill_token(sheet_name, formula_row, formula_col),
-            SETTLE_DELAY_SEC,
-            lambda: _release_blocked_spill(
-                sheet_name,
-                formula_row,
-                formula_col,
-                doc=doc,
-                sheet=sheet,
-                code=code,
-                key=key,
-            ),
-        )
+        state.debounce.schedule(_spill_token(sheet_name, formula_row, formula_col), SETTLE_DELAY_SEC, lambda: _release_blocked_spill(sheet_name, formula_row, formula_col, doc=doc, sheet=sheet, code=code, key=key))
         return "#SPILL!"
     return PreparedSpill(sheet_name, formula_row, formula_col, sheet=sheet, key=state.key, code=code)
 
@@ -1109,16 +860,7 @@ def queue_deferred_spill_write(state: WorkbookState, doc: Any, prepared: Prepare
         live_name = uno_read(prepared.sheet.getName, "") or prepared.sheet_name
         if not state.finish_pending_spill((live_name, prepared.formula_row, prepared.formula_col), gen):
             return
-        perform_deferred_spill(
-            prepared.sheet_name,
-            prepared.formula_row,
-            prepared.formula_col,
-            grid_to_spill,
-            doc=doc,
-            sheet=prepared.sheet,
-            code=prepared.code,
-            key=prepared.key,
-        )
+        perform_deferred_spill(prepared.sheet_name, prepared.formula_row, prepared.formula_col, grid_to_spill, doc=doc, sheet=prepared.sheet, code=prepared.code, key=prepared.key)
 
     state.debounce.schedule(token, SETTLE_DELAY_SEC, _write)
 
@@ -1160,16 +902,7 @@ def queue_off_main_auto_spill(ctx: Any, code: str, grid_to_spill: list[list[Any]
         reg_key = (prepared.sheet_name, prepared.formula_row, prepared.formula_col)
         state.debounce.cancel(_spill_token(*reg_key))
         state.supersede_pending_spill(reg_key)
-        perform_deferred_spill(
-            prepared.sheet_name,
-            prepared.formula_row,
-            prepared.formula_col,
-            grid_to_spill,
-            doc=doc,
-            sheet=prepared.sheet,
-            code=prepared.code,
-            key=prepared.key,
-        )
+        perform_deferred_spill(prepared.sheet_name, prepared.formula_row, prepared.formula_col, grid_to_spill, doc=doc, sheet=prepared.sheet, code=prepared.code, key=prepared.key)
 
     def _arm_on_ui() -> None:
         # UI callback must create state when known is empty (multi-doc spill).

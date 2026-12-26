@@ -84,7 +84,7 @@ def test_depth_cap(tmp_path: Path) -> None:
     deep5_dir.mkdir()
     code5 = ["def execute_python_addin(): step1()"]
     for i in range(1, 4):
-        code5.append(f"def step{i}(): step{i+1}()")
+        code5.append(f"def step{i}(): step{i + 1}()")
     code5.append("def step4(): main.call()")
     (deep5_dir / "deep5.py").write_text("\n".join(code5), encoding="utf-8")
 
@@ -96,7 +96,7 @@ def test_depth_cap(tmp_path: Path) -> None:
     deep20_dir.mkdir()
     code20 = ["def execute_python_addin(): step1()"]
     for i in range(1, 19):
-        code20.append(f"def step{i}(): step{i+1}()")
+        code20.append(f"def step{i}(): step{i + 1}()")
     code20.append("def step19(): main.call()")
     (deep20_dir / "deep20.py").write_text("\n".join(code20), encoding="utf-8")
 

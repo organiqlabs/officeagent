@@ -24,43 +24,16 @@ from typing import Any, Callable, IO, Generator, Literal
 
 from plugin.framework.config import configured_venv_path, get_config
 from plugin.framework.thread_guard import background
-from plugin.framework.constants import (
-    EMBEDDINGS_HEARTBEAT_GRACE_S,
-    HEARTBEAT_ABSOLUTE_CAP_SEC,
-    WORKER_POOL_DEFAULT,
-    WORKER_POOL_EMBEDDINGS,
-)
+from plugin.framework.constants import EMBEDDINGS_HEARTBEAT_GRACE_S, HEARTBEAT_ABSOLUTE_CAP_SEC, WORKER_POOL_DEFAULT, WORKER_POOL_EMBEDDINGS
 from plugin.framework.warm_child import CHILD_NOT_RUNNING, ChildSpec, Lease, WarmChild
-from plugin.scripting.config_limits import (
-    HOST_IPC_READ_GRACE_SEC,
-    VENV_IPC_WRITE_TIMEOUT_SEC,
-    WARM_WORKER_TIMEOUT_SEC,
-    embeddings_worker_timeout_sec,
-    python_exec_timeout,
-)
+from plugin.scripting.config_limits import HOST_IPC_READ_GRACE_SEC, VENV_IPC_WRITE_TIMEOUT_SEC, WARM_WORKER_TIMEOUT_SEC, embeddings_worker_timeout_sec, python_exec_timeout
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    EXEC_STARTED,
-    FRAME_HEARTBEAT,
-    FRAME_RESULT,
-    IpcFrameError,
-    IpcPartialFrameTimeout,
-    pack_pickle_frame,
-    read_frame_payload,
-    unpack_pickle_frame,
-    write_packed_frame_with_timeout,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, EXEC_STARTED, FRAME_HEARTBEAT, FRAME_RESULT, IpcFrameError, IpcPartialFrameTimeout, pack_pickle_frame, read_frame_payload, unpack_pickle_frame, write_packed_frame_with_timeout
 from plugin.scripting.host_rpc import handle_tool_call_frame, resolve_allowed_tools
 from plugin.scripting.payload_codec import HOST_UNPACK_ERRORS, host_unpack_data
 from plugin.scripting.venv.sandbox_request import SandboxRequest
 from plugin.framework.subprocess_env import scrub_subprocess_env
-from plugin.scripting.sandbox import (
-    detect_sandbox,
-    resolve_libreoffice_python,
-    resolve_venv_python,
-    wrap_command_for_sandbox,
-)
+from plugin.scripting.sandbox import detect_sandbox, resolve_libreoffice_python, resolve_venv_python, wrap_command_for_sandbox
 
 log = logging.getLogger(__name__)
 
@@ -79,22 +52,13 @@ _TIMEOUT_AFTER = " timed out after "
 _IO_LOCK_ACQUIRE_TIMEOUT_SEC = 600.0
 _IO_LOCK_POLL_SEC = 0.05
 
-_WORKER_REENTRY_MESSAGE = (
-    "This Python tool called back into the same worker and would deadlock the script pipe."
-)
-_WORKER_BUSY_MESSAGE = (
-    "Python worker is busy with another script; try again when it finishes."
-)
+_WORKER_REENTRY_MESSAGE = "This Python tool called back into the same worker and would deadlock the script pipe."
+_WORKER_BUSY_MESSAGE = "Python worker is busy with another script; try again when it finishes."
 
 
 def _worker_error(code: str, message: str, *, details: dict[str, Any] | None = None) -> dict[str, Any]:
     """Host-constructed error dict. Child payloads still go through ``_normalize_response``."""
-    return {
-        "status": "error",
-        "code": code,
-        "message": message,
-        "details": details or {},
-    }
+    return {"status": "error", "code": code, "message": message, "details": details or {}}
 
 
 def parse_worker_stdout_frame(payload: bytes) -> dict[str, Any]:
@@ -150,31 +114,17 @@ def _worker_error_message(exc: BaseException) -> str:
         return f"Python worker failed: timed out after {exc.timeout} seconds"
     text = str(exc)
     if text.startswith("Command ") and _TIMEOUT_AFTER in text:
-        return f"Python worker failed:{text[text.index(_TIMEOUT_AFTER):]}"
+        return f"Python worker failed:{text[text.index(_TIMEOUT_AFTER) :]}"
     return f"Python worker failed: {text}"
 
 
 def _maybe_dispatch_intermediate_response(
-    response: dict[str, Any],
-    *,
-    stdin_write: Callable[[bytes], None],
-    allowed_tools: frozenset[str] | None = None,
-    caller: str = "script",
-    on_worker_event: Callable[[dict[str, Any]], None] | None = None,
-    cancel: SendCancellation | None = None,
-    script_session_id: str | None = None,
+    response: dict[str, Any], *, stdin_write: Callable[[bytes], None], allowed_tools: frozenset[str] | None = None, caller: str = "script", on_worker_event: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None, script_session_id: str | None = None
 ) -> bool:
     """Handle tool_call (any build). ppt-master llm_request / worker_event only for that caller."""
     # Tool RPC is the shared venv→LO path (Run Python Script, chat python, ppt-master).
     # Handle it here so LibrePy / WriterAgent-without-ppt_master still round-trip.
-    if handle_tool_call_frame(
-        response,
-        stdin_write=stdin_write,
-        allowed_tools=allowed_tools,
-        caller=caller,
-        script_session_id=script_session_id,
-        cancel=cancel,
-    ):
+    if handle_tool_call_frame(response, stdin_write=stdin_write, allowed_tools=allowed_tools, caller=caller, script_session_id=script_session_id, cancel=cancel):
         return True
     # Only the ppt-master worker gets llm_request and worker_event dispatched.
     # Every other caller (scripts, =PY()) returns False here, so those scripts
@@ -190,12 +140,7 @@ def _maybe_dispatch_intermediate_response(
         if name != "plugin.ppt_master" and not name.startswith("plugin.ppt_master."):
             raise
         return False
-    return dispatch_worker_response(
-        response,
-        stdin_write=stdin_write,
-        on_worker_event=on_worker_event,
-        cancel=cancel,
-    )
+    return dispatch_worker_response(response, stdin_write=stdin_write, on_worker_event=on_worker_event, cancel=cancel)
 
 
 _HARNESS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "venv", "worker_harness.py")
@@ -258,6 +203,7 @@ def wrap_worker_command(cmd: list[str], *, env: dict[str, str] | None = None, cw
         return wrap_command_for_sandbox(cmd, env=env, cwd=cwd, watch_bus=True)
     unit = _SCOPE_UNIT_PREFIX + str(os.getpid()) + "-" + uuid.uuid4().hex[:12]
     return [exe, "--user", "--scope", "--quiet", "--collect", "--unit=" + unit, "--"] + cmd
+
 
 _instances: dict[str, PythonWorkerManager] = {}
 _registry_lock = threading.Lock()
@@ -450,13 +396,7 @@ class PythonWorkerManager:
             self._serving_tool_call = False
 
     @contextlib.contextmanager
-    def _io_session(
-        self,
-        cancel: SendCancellation | None = None,
-        *,
-        lease_wait_sec: float | None = None,
-        spawn: bool = True,
-    ) -> Generator[Lease | dict[str, Any], None, None]:
+    def _io_session(self, cancel: SendCancellation | None = None, *, lease_wait_sec: float | None = None, spawn: bool = True) -> Generator[Lease | dict[str, Any], None, None]:
         """Hold the warm-child pipe lock, or yield an error dict.
 
         When ``spawn`` is ``False``, a missing child yields ``CHILD_NOT_RUNNING``
@@ -480,14 +420,7 @@ class PythonWorkerManager:
             wait = max(0.0, acquire_end - time.monotonic())
             lease_acquired = False
             try:
-                with warm.lease(
-                    None,
-                    wait=wait,
-                    cancel=cancel,
-                    refuse=_take_refusal,
-                    poll_sec=_IO_LOCK_POLL_SEC,
-                    spawn=spawn,
-                ) as leased:
+                with warm.lease(None, wait=wait, cancel=cancel, refuse=_take_refusal, poll_sec=_IO_LOCK_POLL_SEC, spawn=spawn) as leased:
                     if isinstance(leased, dict):
                         if leased is refused:
                             yield leased
@@ -519,14 +452,7 @@ class PythonWorkerManager:
                 # wrap_worker_command runs at every ManagedSubprocess.start, so the same WarmChild now spawns without the scope.
                 continue
 
-    def _run_in_session(
-        self,
-        body: Callable[[Any], dict[str, Any] | RetryWithNewLease],
-        *,
-        cancel: SendCancellation | None = None,
-        lease_wait_sec: float | None = None,
-        spawn: bool = True,
-    ) -> dict[str, Any]:
+    def _run_in_session(self, body: Callable[[Any], dict[str, Any] | RetryWithNewLease], *, cancel: SendCancellation | None = None, lease_wait_sec: float | None = None, spawn: bool = True) -> dict[str, Any]:
         """Run *body* while this manager holds the pipe, or return the session error."""
         for attempt in range(2):
             with self._io_session(cancel, lease_wait_sec=lease_wait_sec, spawn=spawn) as session:
@@ -573,10 +499,7 @@ class PythonWorkerManager:
         """Prime auto-imports once per warm-child generation. Returns error dict or None."""
         if self._primed and self._primed_generation == leased.generation and self._is_worker_alive():
             return None
-        prime = self._execute_ipc_unlocked(
-            ExecRequest(code="result = None", timeout_sec=WARM_WORKER_TIMEOUT_SEC, cancel=cancel),
-            leased=leased,
-        )
+        prime = self._execute_ipc_unlocked(ExecRequest(code="result = None", timeout_sec=WARM_WORKER_TIMEOUT_SEC, cancel=cancel), leased=leased)
         if isinstance(prime, RetryWithNewLease):
             return prime.error
         if prime.get("status") != "ok":
@@ -632,18 +555,7 @@ class PythonWorkerManager:
         """Terminal IPC failure after the request may have run. Same text at each site."""
         return self._fail_no_replay("WORKER_IPC_ERROR", f"Python worker failed: {exc}{_SHARED_WORKER_RESTART_HINT}")
 
-    def _read_until_terminal(
-        self,
-        stdout: IO[bytes],
-        stdin: IO[bytes],
-        req: ExecRequest,
-        state: _TurnState,
-        *,
-        host_read_timeout_sec: float,
-        write_timeout_sec: float,
-        allowed_tools: frozenset[str] | None,
-        resolved_script_session_id: str | None,
-    ) -> Terminal | NotStarted | FailedAfterStart:
+    def _read_until_terminal(self, stdout: IO[bytes], stdin: IO[bytes], req: ExecRequest, state: _TurnState, *, host_read_timeout_sec: float, write_timeout_sec: float, allowed_tools: frozenset[str] | None, resolved_script_session_id: str | None) -> Terminal | NotStarted | FailedAfterStart:
         """Serve intermediate frames until a terminal one; flags go into *state*.
 
         *state* is the caller's object so its except handlers still see
@@ -653,19 +565,12 @@ class PythonWorkerManager:
         def _stdin_write(blob: bytes) -> None:
             state.dispatched_intermediate = True
             try:
-                self._write_packed_frame_with_timeout(
-                    stdin,
-                    blob,
-                    timeout_sec=write_timeout_sec,
-                    label="host RPC response",
-                )
+                self._write_packed_frame_with_timeout(stdin, blob, timeout_sec=write_timeout_sec, label="host RPC response")
             except subprocess.TimeoutExpired as exc:
                 # The worker requested host work before this write. Retrying the
                 # whole turn could duplicate UNO mutations already performed, so
                 # the read loop's no-replay outcome kills the worker.
-                raise RuntimeError(
-                    f"host RPC response timed out after {write_timeout_sec:g} seconds"
-                ) from exc
+                raise RuntimeError(f"host RPC response timed out after {write_timeout_sec:g} seconds") from exc
 
         def _closed_without_response() -> NotStarted | FailedAfterStart:
             stderr_out = self._drain_stderr()
@@ -682,21 +587,13 @@ class PythonWorkerManager:
                 if req.allow_heartbeat:
                     # Already unpickled, so this branch skips parse_worker_stdout_frame:
                     # a second unpack of a multi-megabyte result frame is pure CPU.
-                    response = self._read_response_with_heartbeats(
-                        stdout,
-                        host_read_timeout_sec,
-                        EMBEDDINGS_HEARTBEAT_GRACE_S,
-                        req.on_heartbeat,
-                        cancel=req.cancel,
-                    )
+                    response = self._read_response_with_heartbeats(stdout, host_read_timeout_sec, EMBEDDINGS_HEARTBEAT_GRACE_S, req.on_heartbeat, cancel=req.cancel)
                     if isinstance(response, FailedAfterStart):
                         return response
                     if response is None:
                         return _closed_without_response()
                 else:
-                    response_bytes = self._read_frame_bytes(
-                        stdout, host_read_timeout_sec, cancel=req.cancel
-                    )
+                    response_bytes = self._read_frame_bytes(stdout, host_read_timeout_sec, cancel=req.cancel)
                     if isinstance(response_bytes, FailedAfterStart):
                         return response_bytes
                     if not response_bytes:
@@ -716,15 +613,7 @@ class PythonWorkerManager:
                 if response.get("type") in ("tool_call", "llm_request", "worker_event"):
                     state.dispatched_intermediate = True
                 with self.serving_callback():
-                    is_intermediate = _maybe_dispatch_intermediate_response(
-                        response,
-                        stdin_write=_stdin_write,
-                        allowed_tools=allowed_tools,
-                        caller=req.caller,
-                        on_worker_event=req.on_worker_event,
-                        cancel=req.cancel,
-                        script_session_id=resolved_script_session_id,
-                    )
+                    is_intermediate = _maybe_dispatch_intermediate_response(response, stdin_write=_stdin_write, allowed_tools=allowed_tools, caller=req.caller, on_worker_event=req.on_worker_event, cancel=req.cancel, script_session_id=resolved_script_session_id)
                 if is_intermediate:
                     continue
                 return Terminal(response)
@@ -774,16 +663,7 @@ class PythonWorkerManager:
             return self._retry_after_kill(code, e)
 
         state = _TurnState()
-        outcome = self._read_until_terminal(
-            stdout,
-            stdin,
-            req,
-            state,
-            host_read_timeout_sec=host_read_timeout_sec,
-            write_timeout_sec=write_timeout_sec,
-            allowed_tools=allowed_tools,
-            resolved_script_session_id=resolved_script_session_id,
-        )
+        outcome = self._read_until_terminal(stdout, stdin, req, state, host_read_timeout_sec=host_read_timeout_sec, write_timeout_sec=write_timeout_sec, allowed_tools=allowed_tools, resolved_script_session_id=resolved_script_session_id)
 
         if isinstance(outcome, NotStarted):
             # Nothing ran (no exec_started, no tool frame), so a resend runs the script once.
@@ -796,11 +676,7 @@ class PythonWorkerManager:
                 return self._fail_no_replay("CANCELLED", "Python worker stopped by user")
             if outcome.kind == "read_timeout":
                 log.warning("Python worker read timed out: %s", outcome.error)
-                return self._fail_no_replay(
-                    "VENV_TIMEOUT",
-                    _worker_error_message(outcome.error) + _SHARED_WORKER_RESTART_HINT,
-                    details={"timeout_sec": timeout_sec},
-                )
+                return self._fail_no_replay("VENV_TIMEOUT", _worker_error_message(outcome.error) + _SHARED_WORKER_RESTART_HINT, details={"timeout_sec": timeout_sec})
             # kind "ipc": a rejected frame, a pipe error after the script may have run, or stdout
             # closed after start. Resending this id could run the script, or a tool it called, twice.
             log.warning("Python worker IPC failed (not replaying): %s", outcome.error)
@@ -812,11 +688,7 @@ class PythonWorkerManager:
         # back at read(). Return its message and keep the worker. After
         # exec_started or a tool frame the same reply fails the id check below,
         # which restarts the worker.
-        if (
-            response.get("id") == ""
-            and response.get("status") == "error"
-            and not state.may_have_run
-        ):
+        if response.get("id") == "" and response.get("status") == "error" and not state.may_have_run:
             message = response.get("message")
             text = message if isinstance(message, str) and message else "Invalid pickle request"
             log.warning("Python worker rejected the request frame (worker kept): %s", text)
@@ -827,15 +699,8 @@ class PythonWorkerManager:
             # consume another cell's result. A mismatch means the pipe is out of
             # step: kill the worker and do not replay. (Tool frames are checked by
             # exchange_tool_call in the child.)
-            log.warning(
-                "Python worker response id %r does not match request %r",
-                response.get("id"),
-                req_id,
-            )
-            return self._fail_no_replay(
-                "WORKER_IPC_ERROR",
-                f"Python worker response id mismatch.{_SHARED_WORKER_RESTART_HINT}",
-            )
+            log.warning("Python worker response id %r does not match request %r", response.get("id"), req_id)
+            return self._fail_no_replay("WORKER_IPC_ERROR", f"Python worker response id mismatch.{_SHARED_WORKER_RESTART_HINT}")
         try:
             # host_unpack_data runs after the script has finished, so a rejected
             # result fails without replay: replaying would run a tool that already
@@ -846,13 +711,7 @@ class PythonWorkerManager:
             log.warning("Python worker result rejected (not replaying): %s", e)
             return self._fail_ipc_no_replay(e)
 
-    def execute(
-        self,
-        request: ExecRequest,
-        *,
-        lease_wait_sec: float | None = None,
-        spawn: bool = True,
-    ) -> dict[str, Any]:
+    def execute(self, request: ExecRequest, *, lease_wait_sec: float | None = None, spawn: bool = True) -> dict[str, Any]:
         """Run *request* in the warm worker.
 
         Cold start is not charged against ``request.timeout_sec``: the spawn handshake
@@ -861,21 +720,9 @@ class PythonWorkerManager:
         returns ``CHILD_NOT_RUNNING`` instead of starting a child; ``request.pin`` is
         host-only.
         """
-        return self._run_in_session(
-            lambda leased: self._execute_ipc_unlocked(request, leased=leased),
-            cancel=request.cancel,
-            lease_wait_sec=lease_wait_sec,
-            spawn=spawn,
-        )
+        return self._run_in_session(lambda leased: self._execute_ipc_unlocked(request, leased=leased), cancel=request.cancel, lease_wait_sec=lease_wait_sec, spawn=spawn)
 
-    def execute_ppt_master_turn(
-        self,
-        payload: dict[str, Any],
-        *,
-        timeout_sec: int,
-        on_worker_event: Callable[[dict[str, Any]], None] | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> dict[str, Any]:
+    def execute_ppt_master_turn(self, payload: dict[str, Any], *, timeout_sec: int, on_worker_event: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
         """Run one PPT-Master sidebar turn in the venv worker (LLM + scripts + host UNO RPC).
 
         ``cancel`` is host-side only. ``data`` is pickled to the child,
@@ -883,24 +730,13 @@ class PythonWorkerManager:
         comes back; it is not on ``wire()``.
         """
         if importlib.util.find_spec("plugin.ppt_master") is None:
-            return _worker_error(
-                "WORKER_IPC_ERROR",
-                "PPT-Master is not available in this extension build.",
-            )
+            return _worker_error("WORKER_IPC_ERROR", "PPT-Master is not available in this extension build.")
         # payload's session_id is the sidebar frame's document. It goes on the
         # request, which is host-only: tool frames resolve the frame document
         # from it. ppt_master_turn does not use it as a Python namespace.
         raw_session = payload.get("session_id")
         session_id = raw_session.strip() if isinstance(raw_session, str) else ""
-        request = ExecRequest(
-            data=payload,
-            timeout_sec=timeout_sec,
-            action="ppt_master_turn",
-            session_id=session_id or None,
-            on_worker_event=on_worker_event,
-            cancel=cancel,
-            caller="ppt_master_venv",
-        )
+        request = ExecRequest(data=payload, timeout_sec=timeout_sec, action="ppt_master_turn", session_id=session_id or None, on_worker_event=on_worker_event, cancel=cancel, caller="ppt_master_venv")
         raw = self.execute(request)
         if raw.get("status") == "error":
             return raw
@@ -909,26 +745,12 @@ class PythonWorkerManager:
             return inner
         return {"status": "ok", "result": str(inner) if inner is not None else ""}
 
-    def _write_frame_with_timeout(
-        self,
-        stdin: IO[bytes],
-        message: Any,
-        *,
-        timeout_sec: float,
-        label: str,
-    ) -> None:
+    def _write_frame_with_timeout(self, stdin: IO[bytes], message: Any, *, timeout_sec: float, label: str) -> None:
         """Pack, then bound the pipe write. ``IpcFrameError`` means no byte was written."""
         frame = pack_pickle_frame(message, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         self._write_packed_frame_with_timeout(stdin, frame, timeout_sec=timeout_sec, label=label)
 
-    def _write_packed_frame_with_timeout(
-        self,
-        stdin: IO[bytes],
-        frame: bytes,
-        *,
-        timeout_sec: float,
-        label: str,
-    ) -> None:
+    def _write_packed_frame_with_timeout(self, stdin: IO[bytes], frame: bytes, *, timeout_sec: float, label: str) -> None:
         """Write a packed frame within *timeout_sec*.
 
         `TimeoutExpired` can leave a partial frame in the pipe; the caller kills
@@ -937,12 +759,7 @@ class PythonWorkerManager:
         `BrokenPipeError` from `is_alive`.
         """
         try:
-            write_packed_frame_with_timeout(
-                stdin,
-                frame,
-                timeout_sec,
-                is_alive=self._is_worker_alive,
-            )
+            write_packed_frame_with_timeout(stdin, frame, timeout_sec, is_alive=self._is_worker_alive)
         except subprocess.TimeoutExpired as exc:
             log.warning("%s write timed out after %ss; terminating Python worker", label, timeout_sec)
             raise subprocess.TimeoutExpired(cmd=self.exe, timeout=timeout_sec) from exc
@@ -952,35 +769,19 @@ class PythonWorkerManager:
             result = response.get("result")
             if result is not None:
                 result = host_unpack_data(result)
-            return {
-                "status": "ok",
-                "result": result,
-                "stdout": (response.get("stdout") or "").strip(),
-                "stderr": "",
-            }
+            return {"status": "ok", "result": result, "stdout": (response.get("stdout") or "").strip(), "stderr": ""}
         msg = response.get("message") or response.get("error") or "Unknown worker error"
         tb = response.get("traceback")
         if tb and isinstance(tb, str):
             msg = f"{msg}\n{tb.strip()}"
-        out = _worker_error(
-            response.get("code") or "VENV_EXEC_ERROR",
-            str(msg),
-            details=response.get("details") or {},
-        )
+        out = _worker_error(response.get("code") or "VENV_EXEC_ERROR", str(msg), details=response.get("details") or {})
         out["stdout"] = (response.get("stdout") or "").strip()
         # A user-code error carries only user_traceback, and it is not appended
         # to the message, which already names the failing line.
         out["traceback"] = str(tb or response.get("user_traceback") or "")
         return out
 
-    def _read_frame_bytes(
-        self,
-        stdout: IO[bytes],
-        timeout_sec: float,
-        cancel: SendCancellation | None = None,
-        *,
-        deadline: float | None = None,
-    ) -> bytes | FailedAfterStart:
+    def _read_frame_bytes(self, stdout: IO[bytes], timeout_sec: float, cancel: SendCancellation | None = None, *, deadline: float | None = None) -> bytes | FailedAfterStart:
         """Read one frame payload via ipc, returning FailedAfterStart on Stop.
 
         ipc owns the wait; this method maps Stop to FailedAfterStart, passes
@@ -988,16 +789,7 @@ class PythonWorkerManager:
         frame_label="venv worker frame".
         """
         try:
-            payload = read_frame_payload(
-                stdout,
-                float(timeout_sec),
-                deadline=deadline,
-                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-                frame_label="venv worker frame",
-                cmd=self.exe,
-                is_alive=self._is_worker_alive,
-                cancel=cancel,
-            )
+            payload = read_frame_payload(stdout, float(timeout_sec), deadline=deadline, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES, frame_label="venv worker frame", cmd=self.exe, is_alive=self._is_worker_alive, cancel=cancel)
         except (subprocess.TimeoutExpired, IpcPartialFrameTimeout):
             # ipc reports Stop as TimeoutExpired, including a mid-chunk stall
             # (IpcPartialFrameTimeout). Re-check cancel so Windows peek and
@@ -1007,14 +799,7 @@ class PythonWorkerManager:
             raise
         return payload or b""
 
-    def _read_response_with_heartbeats(
-        self,
-        stdout: IO[bytes],
-        timeout_sec: float,
-        grace_sec: float,
-        on_heartbeat: Callable[[dict[str, Any]], None] | None,
-        cancel: SendCancellation | None = None,
-    ) -> dict[str, Any] | None | FailedAfterStart:
+    def _read_response_with_heartbeats(self, stdout: IO[bytes], timeout_sec: float, grace_sec: float, on_heartbeat: Callable[[dict[str, Any]], None] | None, cancel: SendCancellation | None = None) -> dict[str, Any] | None | FailedAfterStart:
         # Heartbeats extend the wait only up to an absolute ceiling so endless heartbeat loops cannot hold the warm-child pipe lock forever.
         # _read_until_terminal starts a new ceiling after a non-heartbeat
         # frame. Trusted actions emit heartbeats until one result, so for
@@ -1040,9 +825,7 @@ class PythonWorkerManager:
             now = time.monotonic()
             if now >= deadline:
                 raise subprocess.TimeoutExpired(cmd=self.exe, timeout=timeout_label)
-            frame_bytes = self._read_frame_bytes(
-                stdout, timeout_label, cancel=cancel, deadline=deadline
-            )
+            frame_bytes = self._read_frame_bytes(stdout, timeout_label, cancel=cancel, deadline=deadline)
             if isinstance(frame_bytes, FailedAfterStart):
                 return frame_bytes
             if not frame_bytes:
@@ -1111,10 +894,7 @@ def shutdown_venv_workers_for_tests() -> None:
 # --- Public entrypoints ---
 
 
-def _resolve_worker_python(
-    *,
-    pool: str = WORKER_POOL_DEFAULT,
-) -> tuple[str | None, dict[str, Any] | None]:
+def _resolve_worker_python(*, pool: str = WORKER_POOL_DEFAULT) -> tuple[str | None, dict[str, Any] | None]:
     """Return (exe, error_response) for the configured venv / LO interpreter.
 
     Config is process-global (``get_config``), so no UNO context is needed.
@@ -1124,11 +904,7 @@ def _resolve_worker_python(
     # Embeddings cannot fall through to LibreOffice's Python. An empty path
     # is its own error; a configured path shares the venv lookup below.
     if embeddings and not venv_dir:
-        return None, _worker_error(
-            "VENV_NOT_FOUND",
-            "Embeddings require a configured Python venv (Settings → Python). "
-            "LibreOffice embedded Python cannot run sentence-transformers or langgraph.",
-        )
+        return None, _worker_error("VENV_NOT_FOUND", "Embeddings require a configured Python venv (Settings → Python). LibreOffice embedded Python cannot run sentence-transformers or langgraph.")
     if venv_dir:
         exe = resolve_venv_python(venv_dir)
         if not exe:
@@ -1139,20 +915,13 @@ def _resolve_worker_python(
         return exe, None
     exe = resolve_libreoffice_python()
     if not exe:
-        return None, _worker_error(
-            "VENV_NOT_FOUND",
-            "Could not resolve a Python interpreter (sys.executable missing, not a file, or not executable). "
-            "Set scripting.python_venv_path in Settings → Python for a dedicated venv, or fix the LibreOffice install.",
-        )
+        return None, _worker_error("VENV_NOT_FOUND", "Could not resolve a Python interpreter (sys.executable missing, not a file, or not executable). Set scripting.python_venv_path in Settings → Python for a dedicated venv, or fix the LibreOffice install.")
 
     log.debug("worker python: using process interpreter %s (no venv path set)", exe)
     return exe, None
 
 
-def get_worker_manager(
-    *,
-    pool: str = WORKER_POOL_DEFAULT,
-) -> tuple[PythonWorkerManager | None, dict[str, Any] | None]:
+def get_worker_manager(*, pool: str = WORKER_POOL_DEFAULT) -> tuple[PythonWorkerManager | None, dict[str, Any] | None]:
     """Return the warm manager for *pool*, or ``(None, error)``.
 
     No UNO context: config is process-global. ``assert`` is not the guard.
@@ -1222,12 +991,7 @@ def run_code_in_user_venv(
         allow_files = bool(get_config("scripting.python_allow_files"))
         allow_os = bool(get_config("scripting.python_allow_os"))
         extra_modules = get_config("scripting.python_extra_modules")
-        sandbox_policy = {
-            "network": allow_network,
-            "files": allow_files,
-            "os": allow_os,
-            "extra_modules": extra_modules,
-        }
+        sandbox_policy = {"network": allow_network, "files": allow_files, "os": allow_os, "extra_modules": extra_modules}
 
     return manager.execute(
         ExecRequest(
@@ -1252,12 +1016,7 @@ def run_code_in_user_venv(
     )
 
 
-def reset_python_session(
-    session_id: str,
-    *,
-    timeout_sec: int | None = None,
-    lease_wait_sec: float | None = None,
-) -> dict[str, Any]:
+def reset_python_session(session_id: str, *, timeout_sec: int | None = None, lease_wait_sec: float | None = None) -> dict[str, Any]:
     """Drop the shared-kernel executor for *session_id* in the warm worker.
 
     A missing or exited child returns ok; reset never starts or primes a worker.
@@ -1277,15 +1036,7 @@ def reset_python_session(
 
     # Calc OnUnload calls this on the UNO thread: a spawn + prime there can deadlock on
     # SolarMutex during teardown, and a dead child has no session to reset.
-    res = manager.execute(
-        ExecRequest(
-            timeout_sec=python_exec_timeout(timeout_sec),
-            session_id=session_id,
-            action="reset_session",
-        ),
-        lease_wait_sec=lease_wait_sec,
-        spawn=False,
-    )
+    res = manager.execute(ExecRequest(timeout_sec=python_exec_timeout(timeout_sec), session_id=session_id, action="reset_session"), lease_wait_sec=lease_wait_sec, spawn=False)
     if res.get("code") == CHILD_NOT_RUNNING:
         return {"status": "ok"}  # the child, and the session with it, is gone
     return res
@@ -1311,29 +1062,11 @@ def warm_venv_worker(pool: str = WORKER_POOL_DEFAULT) -> None:
             model = get_embedding_model()
             if model:
                 timeout_val = embeddings_worker_timeout_sec()
-                res = manager.execute(
-                    ExecRequest(
-                        action="run_trusted_action",
-                        data={
-                            "domain": "embeddings_index",
-                            "helper": "warm_embedder",
-                            "params": {"model": model},
-                        },
-                        timeout_sec=timeout_val,
-                        allow_heartbeat=True,
-                    )
-                )
+                res = manager.execute(ExecRequest(action="run_trusted_action", data={"domain": "embeddings_index", "helper": "warm_embedder", "params": {"model": model}}, timeout_sec=timeout_val, allow_heartbeat=True))
                 if res.get("status") != "ok":
                     log.warning("Embedding model pre-warm returned status %s: %s", res.get("status"), res.get("message"))
         except Exception:
             log.exception("Failed to warm embedding model")
 
 
-__all__ = [
-    "ExecRequest",
-    "PythonWorkerManager",
-    "get_worker_manager",
-    "reset_python_session",
-    "run_code_in_user_venv",
-    "warm_venv_worker",
-]
+__all__ = ["ExecRequest", "PythonWorkerManager", "get_worker_manager", "reset_python_session", "run_code_in_user_venv", "warm_venv_worker"]

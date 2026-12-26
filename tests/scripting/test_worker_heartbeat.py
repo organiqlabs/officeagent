@@ -10,21 +10,11 @@ import io
 import threading
 
 import plugin.framework.ipc
-from plugin.framework.ipc import (
-    EXEC_STARTED,
-    FRAME_HEARTBEAT,
-    FRAME_RESULT,
-    read_frame_payload,
-    read_pickle_frame,
-    write_pickle_frame,
-)
+from plugin.framework.ipc import EXEC_STARTED, FRAME_HEARTBEAT, FRAME_RESULT, read_frame_payload, read_pickle_frame, write_pickle_frame
 from plugin.scripting.host_tool_call import set_process_role
 from plugin.scripting.venv_worker import parse_worker_stdout_frame
 from plugin.scripting.venv import worker_harness
-from plugin.scripting.venv.worker_harness import (
-    emit_heartbeat,
-    write_result_frame,
-)
+from plugin.scripting.venv.worker_harness import emit_heartbeat, write_result_frame
 
 
 class _GateStream:
@@ -114,11 +104,7 @@ def test_main_waits_for_tool_call_lock_before_writing_frames(monkeypatch) -> Non
     monkeypatch.setattr(worker_harness, "_init_logging", lambda: None)
     monkeypatch.setattr(worker_harness, "claim_ipc_stdin", lambda: stdin)
     monkeypatch.setattr(worker_harness, "claim_ipc_channel", lambda: _ReadySignalStream())
-    monkeypatch.setattr(
-        worker_harness,
-        "_handle_request",
-        lambda request, stdout=None: {"status": "ok", "result": 42},
-    )
+    monkeypatch.setattr(worker_harness, "_handle_request", lambda request, stdout=None: {"status": "ok", "result": 42})
 
     t = threading.Thread(target=worker_harness.main)
     locked = plugin.framework.ipc._tool_call_lock.acquire(timeout=2.0)

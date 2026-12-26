@@ -37,9 +37,7 @@ from typing import Any, Iterator, TextIO
 # inner text is ``CHECK PROGRESS | Prev M:SS`` and is not padded.
 CHECK_TAG_WIDTH = 22
 
-CHECK_LINE = re.compile(
-    r"^(?P<file>.+\.py):(?P<line>\d+): (?P<level>error|info|warning): (?P<msg>.*)$"
-)
+CHECK_LINE = re.compile(r"^(?P<file>.+\.py):(?P<line>\d+): (?P<level>error|info|warning): (?P<msg>.*)$")
 COVER_EXAMPLE = re.compile(r"^[A-Za-z_][\w.]*\(")
 TRACE_LINE = re.compile(r"^(Traceback \(most recent call last\)|  File |TypeError:|ValueError:|IndexError:|KeyError:|AttributeError:)")
 TRACE_FILE = re.compile(r'^File "(?P<path>[^"]+\.py)", line (?P<line>\d+)')
@@ -79,17 +77,10 @@ class StreamStats:
 
     def summary(self, mode: str) -> str:
         if mode == "check":
-            return (
-                f"confirmed={self.confirmed} not_confirmed={self.not_confirmed} "
-                f"unable={self.unable} errors={self.check_errors} progress={self.progress}"
-            )
+            return f"confirmed={self.confirmed} not_confirmed={self.not_confirmed} unable={self.unable} errors={self.check_errors} progress={self.progress}"
         if mode == "cover":
             return f"examples={self.examples} explore={self.explore} errors={self.cover_errors}"
-        return (
-            f"check(confirmed={self.confirmed} not_confirmed={self.not_confirmed} "
-            f"unable={self.unable} errors={self.check_errors}) "
-            f"cover(examples={self.examples} explore={self.explore} errors={self.cover_errors})"
-        )
+        return f"check(confirmed={self.confirmed} not_confirmed={self.not_confirmed} unable={self.unable} errors={self.check_errors}) cover(examples={self.examples} explore={self.explore} errors={self.cover_errors})"
 
     @property
     def failure_count(self) -> int:
@@ -182,9 +173,7 @@ def classify_line(line: str, mode: str) -> ClassifiedLine | None:
 
     if mode in ("check", "auto"):
         if NO_CHECKABLE_FUNCTIONS in stripped:
-            return ClassifiedLine(
-                "CHECK SKIP", "no checkable contract (crosshair: off or unresolvable type hints)", stripped, show_stats=False
-            )
+            return ClassifiedLine("CHECK SKIP", "no checkable contract (crosshair: off or unresolvable type hints)", stripped, show_stats=False)
         match = CHECK_LINE.match(stripped)
         if match:
             # Keep path/line for jumping to the contract; prefer repo-relative when under plugin/.
@@ -304,26 +293,14 @@ class PrevLineClock:
         return prev
 
 
-def emit_tagged_line(
-    out: Any,
-    tag: str,
-    detail: str,
-    *,
-    prev_clock: PrevLineClock | None = None,
-) -> None:
+def emit_tagged_line(out: Any, tag: str, detail: str, *, prev_clock: PrevLineClock | None = None) -> None:
     """Write one ``[TAG] detail`` line, optionally stamping ``| Prev M:SS``."""
     prev_sec = prev_clock.take() if prev_clock is not None else None
     out.write(f"{format_check_bracket(tag, prev_sec)} {detail}\n")
     out.flush()
 
 
-def format_event(
-    classified: ClassifiedLine,
-    stats: StreamStats,
-    mode: str,
-    *,
-    prev_clock: PrevLineClock | None = None,
-) -> str:
+def format_event(classified: ClassifiedLine, stats: StreamStats, mode: str, *, prev_clock: PrevLineClock | None = None) -> str:
     prev_sec = prev_clock.take() if prev_clock is not None else None
     head = f"{format_check_bracket(classified.tag, prev_sec)} {classified.detail}"
     if not classified.show_stats:
@@ -332,15 +309,7 @@ def format_event(
     return f"{head}\n  -> {stats.summary(emode)}"
 
 
-def stream_lines(
-    lines: Iterator[str],
-    *,
-    mode: str,
-    out: TextIO,
-    raw: bool,
-    quiet: bool,
-    prev_clock: PrevLineClock | None = None,
-) -> StreamStats:
+def stream_lines(lines: Iterator[str], *, mode: str, out: TextIO, raw: bool, quiet: bool, prev_clock: PrevLineClock | None = None) -> StreamStats:
     stats = StreamStats()
     seen_progress: set[str] = set()
     # Cover-all already has per-module ``[COVER TIMING]``; never stamp ``| Prev``.
@@ -380,39 +349,22 @@ def print_error_summary(stats: StreamStats, out: TextIO) -> None:
     out.write("\n=== ERRORS TO FIX ===\n")
     for index, detail in enumerate(details, start=1):
         out.write(f"  {index}. {detail}\n")
-    out.write(
-        "  (contract `: error:` lines and CrossHairInternal crashes; "
-        "NOT_CONFIRMED/UNABLE are not listed)\n"
-    )
+    out.write("  (contract `: error:` lines and CrossHairInternal crashes; NOT_CONFIRMED/UNABLE are not listed)\n")
     out.flush()
 
 
-def print_banner(
-    stats: StreamStats,
-    mode: str,
-    exit_code: int,
-    out: TextIO,
-    *,
-    label: str | None = None,
-) -> None:
+def print_banner(stats: StreamStats, mode: str, exit_code: int, out: TextIO, *, label: str | None = None) -> None:
     mode_label = mode.upper()
     failed = stats.failure_count > 0 or exit_code not in (0,)
     status = "FAIL" if failed else "DONE"
     out.write(f"\n=== CrossHair {mode_label} {status} (exit {exit_code}) ===\n")
     if label:
         out.write(f"  {label}\n")
-    out.write(
-        f"  lines read: {stats.lines} (suppressed {stats.suppressed})\n"
-        f"  {stats.summary(mode)}\n"
-    )
+    out.write(f"  lines read: {stats.lines} (suppressed {stats.suppressed})\n  {stats.summary(mode)}\n")
     if mode in ("check", "auto"):
-        out.write(
-            "  check legend: PROGRESS=verbose milestone | CONFIRMED/NOT_CONFIRMED/UNABLE/ERROR=contract result\n"
-        )
+        out.write("  check legend: PROGRESS=verbose milestone | CONFIRMED/NOT_CONFIRMED/UNABLE/ERROR=contract result\n")
     if mode in ("cover", "auto"):
-        out.write(
-            "  cover legend: EXAMPLE=input that adds coverage | EXPLORE=path via log/exception\n"
-        )
+        out.write("  cover legend: EXAMPLE=input that adds coverage | EXPLORE=path via log/exception\n")
     print_error_summary(stats, out)
     out.flush()
 
@@ -466,11 +418,7 @@ def source_has_deal_decorator(source: str) -> bool:
         tree = ast.parse(source)
     except SyntaxError:
         return False
-    return any(
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        and any(_is_deal_decorator(dec) for dec in node.decorator_list)
-        for node in ast.walk(tree)
-    )
+    return any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and any(_is_deal_decorator(dec) for dec in node.decorator_list) for node in ast.walk(tree))
 
 
 def plugin_path_to_module_fqn(path: Path) -> str:
@@ -589,18 +537,7 @@ def _kill_crosshair_process(proc: subprocess.Popen[str]) -> None:
             pass
 
 
-def run_crosshair(
-    command: str,
-    crosshair_args: list[str],
-    mode: str,
-    raw: bool,
-    quiet: bool,
-    *,
-    out: Any = None,
-    label: str | None = None,
-    timeout_sec: float | None = None,
-    prev_clock: PrevLineClock | None = None,
-) -> tuple[int, StreamStats]:
+def run_crosshair(command: str, crosshair_args: list[str], mode: str, raw: bool, quiet: bool, *, out: Any = None, label: str | None = None, timeout_sec: float | None = None, prev_clock: PrevLineClock | None = None) -> tuple[int, StreamStats]:
     """Spawn CrossHair and stream output. Returns ``(exit_code, stats)``.
 
     When ``timeout_sec`` is set, kill the process group at the deadline and treat
@@ -623,20 +560,8 @@ def run_crosshair(
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     # New session so timeout can killpg CrossHair + solver children together.
-    wrapper_code = (
-        "import sys; sys.argv = sys.argv[1:]; "
-        "import scripts.crosshair_domains as cd; cd.install(); "
-        "import crosshair.main; crosshair.main.main()"
-    )
-    proc = subprocess.Popen(
-        [sys.executable, "-c", wrapper_code, "crosshair", command, *crosshair_args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-        start_new_session=True,
-        env=env,
-    )
+    wrapper_code = "import sys; sys.argv = sys.argv[1:]; import scripts.crosshair_domains as cd; cd.install(); import crosshair.main; crosshair.main.main()"
+    proc = subprocess.Popen([sys.executable, "-c", wrapper_code, "crosshair", command, *crosshair_args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True, env=env)
     assert proc.stdout is not None
     timed_out = False
     timer: threading.Timer | None = None
@@ -654,9 +579,7 @@ def run_crosshair(
         timer.daemon = True
         timer.start()
     try:
-        stats = stream_lines(
-            proc.stdout, mode=mode, out=dest, raw=raw, quiet=quiet, prev_clock=clock
-        )
+        stats = stream_lines(proc.stdout, mode=mode, out=dest, raw=raw, quiet=quiet, prev_clock=clock)
         proc_code = proc.wait()
     finally:
         if timer is not None:
@@ -665,9 +588,7 @@ def run_crosshair(
     if timed_out:
         target = label or " ".join(crosshair_args[-1:]) or command
         tag = "COVER TIMEOUT" if mode == "cover" else "CHECK TIMEOUT"
-        emit_tagged_line(
-            dest, tag, f"wall {timeout_sec:g}s exceeded for {target}", prev_clock=clock
-        )
+        emit_tagged_line(dest, tag, f"wall {timeout_sec:g}s exceeded for {target}", prev_clock=clock)
         # Prefer stream failure_count if CrossHair already emitted a hard error.
         exit_code = 1 if stats.failure_count > 0 else 0
         print_banner(stats, mode, exit_code, dest, label=label)
@@ -677,10 +598,7 @@ def run_crosshair(
         exit_code = 1
     elif proc_code not in (0, None):
         # CrossHair exited non-zero without a classified : error: (e.g. internal crash).
-        detail = (
-            f"CrossHair process exited {proc_code} without classified contract errors "
-            f"(engine crash or unexpected failure; re-run with --raw)"
-        )
+        detail = f"CrossHair process exited {proc_code} without classified contract errors (engine crash or unexpected failure; re-run with --raw)"
         emit_tagged_line(dest, "CHECK ERROR", detail, prev_clock=clock)
         stats.check_errors += 1
         stats.record_error(detail)
@@ -693,11 +611,7 @@ def run_crosshair(
 
 def _pipe_mode(mode: str, raw: bool, quiet: bool) -> int:
     if sys.stdin.isatty():
-        sys.stderr.write(
-            "Reading CrossHair output from stdin. Example:\n"
-            f"  crosshair {mode} -v --report_all TARGET 2>&1 | "
-            f"python scripts/crosshair_stream.py {mode}\n"
-        )
+        sys.stderr.write(f"Reading CrossHair output from stdin. Example:\n  crosshair {mode} -v --report_all TARGET 2>&1 | python scripts/crosshair_stream.py {mode}\n")
     stats = stream_lines(sys.stdin, mode=mode, out=sys.stdout, raw=raw, quiet=quiet)
     # Fail on analysis errors even when CrossHair itself exits 0 with --report_all.
     exit_code = 0 if stats.failure_count == 0 else 1
@@ -709,27 +623,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Filter CrossHair check/cover output (pipe crosshair -v through this script)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Examples:\n"
-            "  crosshair check -v --report_all plugin/scripting/payload_codec.py 2>&1 \\\n"
-            "      | python scripts/crosshair_stream.py check\n"
-            "  python scripts/crosshair_stream.py run check -- -v --report_all plugin/scripting/payload_codec.py\n"
-            "  make crosshair-check\n"
-        ),
+        epilog=("Examples:\n  crosshair check -v --report_all plugin/scripting/payload_codec.py 2>&1 \\\n      | python scripts/crosshair_stream.py check\n  python scripts/crosshair_stream.py run check -- -v --report_all plugin/scripting/payload_codec.py\n  make crosshair-check\n"),
     )
-    parser.add_argument(
-        "command",
-        nargs="?",
-        choices=("check", "cover", "run"),
-        help="check|cover = read stdin; run = spawn crosshair",
-    )
+    parser.add_argument("command", nargs="?", choices=("check", "cover", "run"), help="check|cover = read stdin; run = spawn crosshair")
     parser.add_argument("rest", nargs=argparse.REMAINDER, help="With run: crosshair args after --")
     parser.add_argument("-q", "--quiet", action="store_true", help="Only errors/fatals and final banner")
-    parser.add_argument(
-        "--raw",
-        action="store_true",
-        help="Also print suppressed lines as [RAW] (crosshair -v spam)",
-    )
+    parser.add_argument("--raw", action="store_true", help="Also print suppressed lines as [RAW] (crosshair -v spam)")
 
     args = parser.parse_args(argv)
 

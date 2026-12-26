@@ -16,19 +16,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_PARAGRAPH
 
 from plugin.doc.compound_undo import undo_titles
 from plugin.draw.bridge import DrawBridge
-from plugin.draw.shapes import (
-    AlignShapes,
-    DeleteShape,
-    DeleteShapesMany,
-    DistributeShapes,
-    GetDrawSummary,
-    GroupShapes,
-    PageGetInfo,
-    ShapeCount,
-    UngroupShape,
-    UpsertShape,
-    UpsertShapesMany,
-)
+from plugin.draw.shapes import AlignShapes, DeleteShape, DeleteShapesMany, DistributeShapes, GetDrawSummary, GroupShapes, PageGetInfo, ShapeCount, UngroupShape, UpsertShape, UpsertShapesMany
 from plugin.draw.tree import GetDrawTree, find_shape_on_page, shape_bbox
 from plugin.framework.scratch_writer import close_scratch_document
 from plugin.framework.tool import ToolContext
@@ -46,17 +34,7 @@ def _group_two_rectangles(ctx, doc, doc_type):
     upsert = UpsertShape()
     created_shapes = []
     for x in (1000, 5000):
-        created = upsert.execute(
-            tctx,
-            action="create",
-            shape_type="rectangle",
-            page=0,
-            x=x,
-            y=1000,
-            width=2000,
-            height=1500,
-            fill_color="red",
-        )
+        created = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=x, y=1000, width=2000, height=1500, fill_color="red")
         assert created.get("status") == "ok", f"{doc_type} create rectangle x={x}: {created!r}"
         created_shapes.append(settled_shape(page, created["index"]))
     result = GroupShapes().execute(tctx, indices=[start, start + 1], page=0)
@@ -120,16 +98,7 @@ def test_calc_shapes_target_active_sheet(ctx, doc):
 def test_writer_octagon_geometry_after_add(ctx, doc):
     """Writer reapplies CustomShapeGeometry after add so the geometry has Type plus Path or ViewBox."""
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="octagon",
-        page=0,
-        x=1000,
-        y=1000,
-        width=4000,
-        height=4000,
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="octagon", page=0, x=1000, y=1000, width=4000, height=4000)
     assert created.get("status") == "ok", f"create writer octagon: {created!r}"
     page = DrawBridge(doc).get_pages().getByIndex(0)
     shape = settled_shape(page, page.getCount() - 1)
@@ -148,17 +117,7 @@ def test_draw_octagon_geometry_after_add(ctx, doc):
     # Keep each settled wrapper alive across subsequent creates and GetDrawTree.
     shapes = []
     for idx, shape_type in enumerate(("octagon", "round-rectangle", "trapezoid")):
-        created = UpsertShape().execute(
-            tctx,
-            action="create",
-            shape_type=shape_type,
-            page=0,
-            x=1000 + idx * 5000,
-            y=1000,
-            width=4000,
-            height=4000,
-            fill_color="#FF0000",
-        )
+        created = UpsertShape().execute(tctx, action="create", shape_type=shape_type, page=0, x=1000 + idx * 5000, y=1000, width=4000, height=4000, fill_color="#FF0000")
         assert created.get("status") == "ok", f"create draw {shape_type}: {created!r}"
         shape = settled_shape(page, page.getCount() - 1)
         shapes.append(shape)
@@ -183,17 +142,7 @@ def test_impress_octagon_geometry_after_add(ctx, doc):
     """Impress reapplies CustomShapeGeometry after add so ViewBox and Path expand and shapes paint."""
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="impress", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="octagon",
-        page=0,
-        x=1000,
-        y=1000,
-        width=4000,
-        height=4000,
-        fill_color="#FF0000",
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="octagon", page=0, x=1000, y=1000, width=4000, height=4000, fill_color="#FF0000")
     assert created.get("status") == "ok", f"create impress octagon: {created!r}"
     shape = settled_shape(page, page.getCount() - 1)
     geom = {str(prop.Name): prop.Value for prop in shape.getPropertyValue("CustomShapeGeometry")}
@@ -210,16 +159,7 @@ def test_shape_upsert_axis_aligned_line(ctx, doc):
     """Horizontal and vertical lines have a zero side. Rectangles do not."""
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
-    horizontal = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=500,
-        y=500,
-        width=4000,
-        height=0,
-    )
+    horizontal = UpsertShape().execute(tctx, action="create", shape_type="line", page=0, x=500, y=500, width=4000, height=0)
     assert horizontal.get("status") == "ok", f"create horizontal line: {horizontal!r}"
     # Settle each newly created line and keep both wrappers alive through the test so an
     # async URP ~SvxShape release cannot detach a freshly fetched wrapper.
@@ -230,32 +170,14 @@ def test_shape_upsert_axis_aligned_line(ctx, doc):
     h_type = h_shape.getShapeType()
     assert "LineShape" in h_type, f"create horizontal line: shape_type={h_type!r}"
 
-    vertical = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=800,
-        y=800,
-        width=0,
-        height=2500,
-    )
+    vertical = UpsertShape().execute(tctx, action="create", shape_type="line", page=0, x=800, y=800, width=0, height=2500)
     assert vertical.get("status") == "ok", f"create vertical line: {vertical!r}"
     v_shape = settled_shape(page, vertical["index"])
     v_size = v_shape.getSize()
     assert v_size.Width == 0, f"create vertical line: size=({v_size.Width}, {v_size.Height})"
     assert v_size.Height == 2500, f"create vertical line: size=({v_size.Width}, {v_size.Height})"
 
-    rejected = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=100,
-        y=100,
-        width=4000,
-        height=0,
-    )
+    rejected = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, x=100, y=100, width=4000, height=0)
     assert rejected.get("status") == "error", rejected
 
 
@@ -267,31 +189,13 @@ def test_impress_shape_off_slide_warning(ctx, doc):
     upsert = UpsertShape()
 
     # Off-slide position x=30000 on standard ~28000-wide slide
-    res_off = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=30000,
-        y=1000,
-        width=2000,
-        height=1500,
-    )
+    res_off = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=30000, y=1000, width=2000, height=1500)
     assert res_off.get("status") == "ok", res_off
     assert "warnings" in res_off, res_off
     assert "Shape is outside the page bounds." in res_off["warnings"]
 
     # Normal position within slide boundaries has no warning
-    res_in = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=2000,
-        height=1500,
-    )
+    res_in = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=1000, width=2000, height=1500)
     assert res_in.get("status") == "ok", res_in
     assert "warnings" not in res_in, res_in
 
@@ -308,17 +212,7 @@ def test_draw_nested_group_shapes_summary_edit_delete(ctx, doc):
 
     # Create four text shapes
     for y, text in ((1000, "text1"), (3000, "text2"), (5000, "text3"), (7000, "text4")):
-        res = upsert.execute(
-            tctx,
-            action="create",
-            shape_type="text",
-            page=0,
-            x=1000,
-            y=y,
-            width=2000,
-            height=1000,
-            text=text,
-        )
+        res = upsert.execute(tctx, action="create", shape_type="text", page=0, x=1000, y=y, width=2000, height=1000, text=text)
         assert res.get("status") == "ok", res
 
     # Find rows by text to find the indices of the first two shapes
@@ -392,9 +286,7 @@ def test_draw_nested_group_shapes_summary_edit_delete(ctx, doc):
     del_res = delete_tool.execute(tctx, index=target_path, page=0)
     assert del_res.get("status") == "ok", f"delete {target_path!r}: {del_res!r}"
     assert page.getCount() == page_count_before, f"after delete {target_path!r}: page count={page.getCount()}"
-    assert parent_group.getCount() == inner_count_before - 1, (
-        f"after delete {target_path!r}: inner count={parent_group.getCount()} expected={inner_count_before - 1}"
-    )
+    assert parent_group.getCount() == inner_count_before - 1, f"after delete {target_path!r}: inner count={parent_group.getCount()} expected={inner_count_before - 1}"
 
     summary4 = summary_tool.execute(tctx, page=0)
     summary4_indices = [s["index"] for s in summary4["shapes"]]
@@ -409,16 +301,7 @@ def test_writer_align_two_rectangles(ctx, doc):
     start = page.getCount()
     upsert = UpsertShape()
     for x in (1000, 6000):
-        out = upsert.execute(
-            tctx,
-            action="create",
-            shape_type="rectangle",
-            page=0,
-            x=x,
-            y=1000,
-            width=2000,
-            height=1500,
-        )
+        out = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=x, y=1000, width=2000, height=1500)
         assert out.get("status") == "ok", out
     aligned = AlignShapes().execute(tctx, indices=[start, start + 1], alignment="left", page=0)
     assert aligned.get("status") == "ok", aligned
@@ -430,12 +313,7 @@ def test_calc_shape_diagram_one_node(ctx, doc):
     from plugin.draw.shapes import CreateDiagram
 
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="calc", services=None, caller="test")
-    out = CreateDiagram().execute(
-        tctx,
-        page=0,
-        layout="horizontal_flow",
-        nodes=[{"id": "a", "text": "Only"}],
-    )
+    out = CreateDiagram().execute(tctx, page=0, layout="horizontal_flow", nodes=[{"id": "a", "text": "Only"}])
     assert out.get("status") == "ok", out
 
 
@@ -465,17 +343,7 @@ def test_draw_shape_upsert_names_new_shapes(ctx, doc):
     assert actual_text == "x", f"post-edit text on {first['name']!r}: got={actual_text!r}"
 
     count_before = page.getCount()
-    dup = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=7000,
-        y=1000,
-        width=2000,
-        height=1500,
-        name=first["name"],
-    )
+    dup = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=7000, y=1000, width=2000, height=1500, name=first["name"])
     assert dup.get("status") == "error", f"duplicate name create: {dup!r}"
     assert dup.get("code") == "INVALID_PARAM", f"duplicate name code: {dup!r}"
     assert page.getCount() == count_before, f"page count after duplicate name: got={page.getCount()} expected={count_before}"
@@ -493,62 +361,28 @@ def test_shape_results_summarize_to_page_counts_uno(ctx, doc):
     start_count = page.getCount()
 
     upsert = UpsertShape()
-    r1 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=2000,
-        height=1200,
-        name="Start",
-    )
+    r1 = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=1000, width=2000, height=1200, name="Start")
     assert r1.get("status") == "ok", f"create Start rectangle: {r1!r}"
     r1_shape = settled_shape(page, r1["index"])
-    r2 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=5000,
-        y=1000,
-        width=2000,
-        height=1200,
-    )
+    r2 = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=5000, y=1000, width=2000, height=1200)
     assert r2.get("status") == "ok", f"create second rectangle: {r2!r}"
     r2_shape = settled_shape(page, r2["index"])
     r3 = ConnectShapes().execute(tctx, start=start_count + 1, end="Start", page=0)
     assert r3.get("status") == "ok", f"connect shapes: {r3!r}"
-    r4 = CreateDiagram().execute(
-        tctx,
-        page=0,
-        layout="horizontal_flow",
-        nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-        connections=[{"from": "a", "to": "b"}],
-    )
+    r4 = CreateDiagram().execute(tctx, page=0, layout="horizontal_flow", nodes=[{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], connections=[{"from": "a", "to": "b"}])
     assert r4.get("status") == "ok", f"create diagram: {r4!r}"
 
     assert UpsertShape.name and ConnectShapes.name and CreateDiagram.name
-    summary = summarize_shape_calls([
-        InnerToolCall(UpsertShape.name, r1, True),
-        InnerToolCall(UpsertShape.name, r2, True),
-        InnerToolCall(ConnectShapes.name, r3, True),
-        InnerToolCall(CreateDiagram.name, r4, True),
-    ])
+    summary = summarize_shape_calls([InnerToolCall(UpsertShape.name, r1, True), InnerToolCall(UpsertShape.name, r2, True), InnerToolCall(ConnectShapes.name, r3, True), InnerToolCall(CreateDiagram.name, r4, True)])
     assert summary["shapes_created"] == 4, f"summary shapes_created: {summary!r}"
     assert summary["connectors_created"] == 2, f"summary connectors_created: {summary!r}"
-    assert summary["shapes_created"] + summary["connectors_created"] == page.getCount() - start_count, (
-        f"summary total vs page count: summary={summary!r} delta={page.getCount() - start_count}"
-    )
+    assert summary["shapes_created"] + summary["connectors_created"] == page.getCount() - start_count, f"summary total vs page count: summary={summary!r} delta={page.getCount() - start_count}"
     assert summary["created_names"] == ["Start", r2["name"]], f"summary created_names: {summary!r}"
     assert summary["pages"] == [0], f"summary pages: {summary!r}"
     assert r1_shape.Name == "Start", f"r1 shape name: got={r1_shape.Name!r}"
     assert r2_shape.Name == r2["name"], f"held r2 shape name: got={r2_shape.Name!r} expected={r2['name']!r}"
     actual_r2_name = page.getByIndex(start_count + 1).Name
-    assert actual_r2_name == r2["name"] != "", (
-        f"r2 shape name at index {start_count + 1}: got={actual_r2_name!r} expected={r2['name']!r}"
-    )
+    assert actual_r2_name == r2["name"] != "", f"r2 shape name at index {start_count + 1}: got={actual_r2_name!r} expected={r2['name']!r}"
 
 
 @native_test
@@ -559,21 +393,7 @@ def test_shape_upsert_fill_and_line_style_enums(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    rect_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=3000,
-        height=2000,
-        fill_style="solid",
-        fill_color="#FF0000",
-        line_color="#0000FF",
-        line_width=100,
-        text="hi",
-    )
+    rect_res = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=1000, width=3000, height=2000, fill_style="solid", fill_color="#FF0000", line_color="#0000FF", line_width=100, text="hi")
     assert rect_res.get("status") == "ok", rect_res
     assert "warnings" not in rect_res, rect_res
     rect = settled_shape(page, rect_res["index"])
@@ -596,18 +416,7 @@ def test_shape_upsert_fill_and_line_style_enums(ctx, doc):
     assert abs(noline_res["bbox"]["width"] - 3000) <= 3, noline_res["bbox"]
     assert abs(noline_res["bbox"]["height"] - 2000) <= 3, noline_res["bbox"]
 
-    line_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=1000,
-        y=4000,
-        width=3000,
-        height=0,
-        line_color="#00FF00",
-        line_width=50,
-    )
+    line_res = upsert.execute(tctx, action="create", shape_type="line", page=0, x=1000, y=4000, width=3000, height=0, line_color="#00FF00", line_width=50)
     assert line_res.get("status") == "ok", line_res
     assert "warnings" not in line_res, line_res
     line = settled_shape(page, line_res["index"])
@@ -622,16 +431,7 @@ def test_shape_upsert_negative_size_and_line_direction(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    rtl_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=5000,
-        y=3000,
-        width=-2890,
-        height=0,
-    )
+    rtl_res = upsert.execute(tctx, action="create", shape_type="line", page=0, x=5000, y=3000, width=-2890, height=0)
     assert rtl_res.get("status") == "ok", rtl_res
     rtl_line = settled_shape(page, rtl_res["index"])
     assert (rtl_line.getPosition().X, rtl_line.getPosition().Y) == (2110, 3000)
@@ -639,16 +439,7 @@ def test_shape_upsert_negative_size_and_line_direction(ctx, doc):
     rtl_poly = [[(p.X, p.Y) for p in seq] for seq in rtl_line.getPropertyValue("PolyPolygon")]
     assert rtl_poly == [[(5000, 3000), (2110, 3000)]]
 
-    diag_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=5000,
-        y=3000,
-        width=-2000,
-        height=-1000,
-    )
+    diag_res = upsert.execute(tctx, action="create", shape_type="line", page=0, x=5000, y=3000, width=-2000, height=-1000)
     assert diag_res.get("status") == "ok", diag_res
     diag_line = settled_shape(page, diag_res["index"])
     assert (diag_line.getPosition().X, diag_line.getPosition().Y) == (3000, 2000)
@@ -656,16 +447,7 @@ def test_shape_upsert_negative_size_and_line_direction(ctx, doc):
     diag_poly = [[(p.X, p.Y) for p in seq] for seq in diag_line.getPropertyValue("PolyPolygon")]
     assert diag_poly == [[(5000, 3000), (3000, 2000)]]
 
-    rect_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=5000,
-        y=3000,
-        width=-2000,
-        height=-1000,
-    )
+    rect_res = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=5000, y=3000, width=-2000, height=-1000)
     assert rect_res.get("status") == "ok", rect_res
     rect = settled_shape(page, rect_res["index"])
     assert (rect.getPosition().X, rect.getPosition().Y) == (3000, 2000)
@@ -676,16 +458,7 @@ def test_shape_upsert_negative_size_and_line_direction(ctx, doc):
     assert (rect.getPosition().X, rect.getPosition().Y) == (1500, 2000)
     assert (rect.getSize().Width, rect.getSize().Height) == (1500, 1000)
 
-    line_edit = upsert.execute(
-        tctx,
-        action="edit",
-        page=0,
-        index=rtl_res["index"],
-        x=6000,
-        y=4000,
-        width=-1000,
-        height=500,
-    )
+    line_edit = upsert.execute(tctx, action="edit", page=0, index=rtl_res["index"], x=6000, y=4000, width=-1000, height=500)
     assert line_edit.get("status") == "ok", line_edit
     assert (rtl_line.getPosition().X, rtl_line.getPosition().Y) == (5000, 4000)
     assert (rtl_line.getSize().Width, rtl_line.getSize().Height) == (1000, 500)
@@ -701,16 +474,7 @@ def test_writer_shape_upsert_negative_line_direction(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    rtl_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="line",
-        page=0,
-        x=5000,
-        y=3000,
-        width=-2890,
-        height=0,
-    )
+    rtl_res = upsert.execute(tctx, action="create", shape_type="line", page=0, x=5000, y=3000, width=-2890, height=0)
     assert rtl_res.get("status") == "ok", f"create rtl line: {rtl_res!r}"
     # Settle after create and keep this wrapper alive across both follow-up edits so
     # SdrObject::getUnoShape (svx/source/svdraw/svdobj.cxx) reuses it instead of racing with
@@ -755,12 +519,7 @@ def _export_shape_svg(ctx, shape) -> str:
         out_path = os.path.join(tmpdir, "shape.svg")
         exporter = ctx.getServiceManager().createInstanceWithContext("com.sun.star.drawing.GraphicExportFilter", ctx)
         exporter.setSourceDocument(shape)
-        exporter.filter(
-            (
-                PropertyValue(Name="URL", Value=uno.systemPathToFileUrl(out_path)),
-                PropertyValue(Name="MediaType", Value="image/svg+xml"),
-            )
-        )
+        exporter.filter((PropertyValue(Name="URL", Value=uno.systemPathToFileUrl(out_path)), PropertyValue(Name="MediaType", Value="image/svg+xml")))
         with open(out_path, encoding="utf-8") as fh:
             return fh.read()
     finally:
@@ -812,23 +571,7 @@ def test_shape_upsert_text_style_and_alignment(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=8000,
-        height=4000,
-        text="Hi",
-        font_size=18,
-        bold=True,
-        italic=True,
-        h_align="left",
-        v_align="top",
-        corner_radius=500,
-    )
+    res = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=1000, width=8000, height=4000, text="Hi", font_size=18, bold=True, italic=True, h_align="left", v_align="top", corner_radius=500)
     assert res.get("status") == "ok", res
     assert not res.get("warnings"), res
 
@@ -850,16 +593,7 @@ def test_shape_upsert_text_style_and_alignment(ctx, doc):
     assert x0 < 8000 // 4, positions
     assert y0 < 4000 // 2, positions
 
-    edit_res = upsert.execute(
-        tctx,
-        action="edit",
-        page=0,
-        index=res["index"],
-        bold=False,
-        h_align="right",
-        v_align="bottom",
-        corner_radius=0,
-    )
+    edit_res = upsert.execute(tctx, action="edit", page=0, index=res["index"], bold=False, h_align="right", v_align="bottom", corner_radius=0)
     assert edit_res.get("status") == "ok", edit_res
     assert not edit_res.get("warnings"), edit_res
     for _para, port in _iter_paragraphs_and_portions(shape):
@@ -877,17 +611,7 @@ def test_shape_upsert_text_style_and_alignment(ctx, doc):
 @with_native_doc("draw")
 def test_shape_upsert_corner_radius_on_ellipse_warns(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="ellipse",
-        page=0,
-        x=1000,
-        y=1000,
-        width=4000,
-        height=2000,
-        corner_radius=300,
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="ellipse", page=0, x=1000, y=1000, width=4000, height=2000, corner_radius=300)
     assert res.get("status") == "ok", res
     warnings = res.get("warnings") or []
     assert any("corner_radius" in str(w) for w in warnings), res
@@ -900,42 +624,21 @@ def test_shape_upsert_round_rectangle_corner_radius(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    default_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="round-rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=4000,
-        height=2000,
-    )
+    default_res = upsert.execute(tctx, action="create", shape_type="round-rectangle", page=0, x=1000, y=1000, width=4000, height=2000)
     assert default_res.get("status") == "ok", f"create default round-rectangle: {default_res!r}"
     assert not default_res.get("warnings"), f"create default round-rectangle warnings: {default_res!r}"
     # Settle and hold default_shape across the second create (ensure_shape_name scans the page)
     # and across SVG export so GraphicExportFilter.setSourceDocument receives a live wrapper.
     default_shape = settled_shape(page, default_res["index"])
 
-    custom_res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="round-rectangle",
-        page=0,
-        x=1000,
-        y=4000,
-        width=4000,
-        height=2000,
-        corner_radius=300,
-    )
+    custom_res = upsert.execute(tctx, action="create", shape_type="round-rectangle", page=0, x=1000, y=4000, width=4000, height=2000, corner_radius=300)
     assert custom_res.get("status") == "ok", f"create custom round-rectangle: {custom_res!r}"
     assert not custom_res.get("warnings"), f"create custom round-rectangle warnings: {custom_res!r}"
     custom_shape = settled_shape(page, custom_res["index"])
 
     default_dist = _svg_corner_distance(ctx, default_shape)
     custom_dist = _svg_corner_distance(ctx, custom_shape)
-    assert 0 < custom_dist < default_dist, (
-        f"round-rectangle corner distance: custom={custom_dist!r} default={default_dist!r}"
-    )
+    assert 0 < custom_dist < default_dist, f"round-rectangle corner distance: custom={custom_dist!r} default={default_dist!r}"
 
 
 def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
@@ -944,18 +647,7 @@ def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
     upsert = UpsertShape()
 
     # 1. Short label: centred horizontally and vertically with no warnings.
-    res1 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=1000,
-        width=8000,
-        height=4000,
-        text="Hi",
-        font_size=18,
-    )
+    res1 = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=1000, width=8000, height=4000, text="Hi", font_size=18)
     assert res1.get("status") == "ok", res1
     assert not res1.get("warnings"), res1
     shape1 = settled_shape(page, res1["index"])
@@ -966,39 +658,14 @@ def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
 
     # 2. Long label with defaults: wraps across multiple lines.
     long_text = "Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima"
-    res2 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=6000,
-        width=8000,
-        height=4000,
-        text=long_text,
-        font_size=18,
-    )
+    res2 = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=6000, width=8000, height=4000, text=long_text, font_size=18)
     assert res2.get("status") == "ok", res2
     shape2 = settled_shape(page, res2["index"])
     pos2 = _svg_text_positions(ctx, shape2)
     assert len({y for _x, y in pos2}) >= 2, pos2
 
     # 3. Explicit overrides: top-left and unwrapped.
-    res3 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=11000,
-        width=8000,
-        height=4000,
-        text=long_text,
-        font_size=18,
-        h_align="left",
-        v_align="top",
-        wrap_text=False,
-    )
+    res3 = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=11000, width=8000, height=4000, text=long_text, font_size=18, h_align="left", v_align="top", wrap_text=False)
     assert res3.get("status") == "ok", res3
     shape3 = settled_shape(page, res3["index"])
     pos3 = _svg_text_positions(ctx, shape3)
@@ -1007,32 +674,14 @@ def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
     assert pos3[0][1] < 1500, pos3
 
     # 4. Create empty (no text, no font_size), then edit text: keeps size and centring.
-    res4 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=16000,
-        width=8000,
-        height=4000,
-    )
+    res4 = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=16000, width=8000, height=4000)
     assert res4.get("status") == "ok", f"{doc_type} create empty flowchart-process: {res4!r}"
     # Keep shape4 alive across the follow-up edit so SdrObject::getUnoShape reuses it.
     shape4 = settled_shape(page, res4["index"])
     sz4 = shape4.getSize()
-    assert abs(sz4.Width - 8000) <= 2 and abs(sz4.Height - 4000) <= 2, (
-        f"{doc_type} empty flowchart-process size: ({sz4.Width}, {sz4.Height})"
-    )
+    assert abs(sz4.Width - 8000) <= 2 and abs(sz4.Height - 4000) <= 2, f"{doc_type} empty flowchart-process size: ({sz4.Width}, {sz4.Height})"
 
-    res4_edit = upsert.execute(
-        tctx,
-        action="edit",
-        index=res4["index"],
-        page=0,
-        text="Hi",
-        font_size=18,
-    )
+    res4_edit = upsert.execute(tctx, action="edit", index=res4["index"], page=0, text="Hi", font_size=18)
     assert res4_edit.get("status") == "ok", f"{doc_type} edit empty flowchart-process: {res4_edit!r}"
     pos4 = _svg_text_positions(ctx, shape4)
     assert len(pos4) == 1, f"{doc_type} post-edit text positions: {pos4!r}"
@@ -1042,18 +691,7 @@ def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
     # 5. rectangle and ellipse wrap long labels inside the shape at a fixed font_size.
     shapes5 = []
     for idx, shape_type in enumerate(("rectangle", "ellipse")):
-        res5 = upsert.execute(
-            tctx,
-            action="create",
-            shape_type=shape_type,
-            page=0,
-            x=10000,
-            y=1000 + idx * 5000,
-            width=8000,
-            height=4000,
-            text=long_text,
-            font_size=18,
-        )
+        res5 = upsert.execute(tctx, action="create", shape_type=shape_type, page=0, x=10000, y=1000 + idx * 5000, width=8000, height=4000, text=long_text, font_size=18)
         assert res5.get("status") == "ok", f"{doc_type} create {shape_type}: {res5!r}"
         shape5 = settled_shape(page, res5["index"])
         shapes5.append(shape5)
@@ -1062,16 +700,7 @@ def _check_custom_shape_text_defaults(ctx, doc, doc_type: str) -> None:
         assert all(x >= 0 for x, _y in pos5), f"{doc_type} {shape_type} negative x: {pos5!r}"
 
     # 6. Empty custom shape keeps its size even after a raw setString("Hi").
-    res6 = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=10000,
-        y=11000,
-        width=8000,
-        height=4000,
-    )
+    res6 = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=10000, y=11000, width=8000, height=4000)
     assert res6.get("status") == "ok", res6
     shape6 = settled_shape(page, res6["index"])
     shape6.setString("Hi")
@@ -1086,16 +715,7 @@ def test_fill_draw_fields_keeps_custom_shape_center(ctx, doc):
 
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=1000,
-        width=8000,
-        height=4000,
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=1000, width=8000, height=4000)
     assert created.get("status") == "ok", f"create flowchart-process: {created!r}"
     # Settle after create and hold the wrapper across FillDrawFields and SVG export.
     shape = settled_shape(page, created["index"])
@@ -1160,16 +780,7 @@ def test_impress_custom_shape_text_defaults(ctx, doc):
 def test_draw_custom_shape_empty_save_reload_keeps_center(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     upsert = UpsertShape()
-    res = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=1000,
-        width=8000,
-        height=4000,
-    )
+    res = upsert.execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=1000, width=8000, height=4000)
     assert res.get("status") == "ok", res
 
     tmpdir = tempfile.mkdtemp(prefix="shape_reload_")
@@ -1180,25 +791,13 @@ def test_draw_custom_shape_empty_save_reload_keeps_center(ctx, doc):
         out_path = os.path.join(tmpdir, "shape.odg")
         doc.storeToURL(uno.systemPathToFileUrl(out_path), ())
         desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-        reloaded = desktop.loadComponentFromURL(
-            uno.systemPathToFileUrl(out_path),
-            "_blank",
-            0,
-            (PropertyValue(Name="Hidden", Value=True),),
-        )
+        reloaded = desktop.loadComponentFromURL(uno.systemPathToFileUrl(out_path), "_blank", 0, (PropertyValue(Name="Hidden", Value=True),))
         tctx2 = ToolContext(doc=reloaded, ctx=ctx, doc_type="draw", services=None, caller="test")
         # Hold the reloaded shape wrapper across the edit and SVG export so SdrObject::getUnoShape
         # reuses it instead of racing with an async URP ~SvxShape release.
         page2 = DrawBridge(reloaded).get_pages().getByIndex(0)
         reloaded_shape = page2.getByIndex(res["index"])
-        res_edit = upsert.execute(
-            tctx2,
-            action="edit",
-            index=res["index"],
-            page=0,
-            text="Hi",
-            font_size=18,
-        )
+        res_edit = upsert.execute(tctx2, action="edit", index=res["index"], page=0, text="Hi", font_size=18)
         assert res_edit.get("status") == "ok", f"edit reloaded shape index={res['index']}: {res_edit!r}"
         pos = _svg_text_positions(ctx, reloaded_shape)
         assert len(pos) == 1, f"reloaded text positions: {pos!r}"
@@ -1225,27 +824,17 @@ def test_impress_empty_placeholder_h_align_stays_empty(ctx, doc):
     # (svx/source/unodraw/unoshape.cxx) can detach a newer wrapper, making SdXShape::getPropertyValue
     # (sd/source/ui/unoidl/unoobj.cxx) return None for IsEmptyPresentationObject.
     shapes = [page.getByIndex(i) for i in range(page.getCount())]
-    title_idx = next(
-        (i for i, shape in enumerate(shapes) if "TitleTextShape" in shape.getShapeType()),
-        None,
-    )
-    assert title_idx is not None, (
-        f"locate title placeholder on slide 0: no TitleTextShape in "
-        f"{[(i, shape.getShapeType()) for i, shape in enumerate(shapes)]!r}"
-    )
+    title_idx = next((i for i, shape in enumerate(shapes) if "TitleTextShape" in shape.getShapeType()), None)
+    assert title_idx is not None, f"locate title placeholder on slide 0: no TitleTextShape in {[(i, shape.getShapeType()) for i, shape in enumerate(shapes)]!r}"
     title = shapes[title_idx]
     shape_type = title.getShapeType()
 
     before = title.getPropertyValue("IsEmptyPresentationObject")
-    assert before is True, (
-        f"pre-edit shape index={title_idx} type={shape_type!r}: IsEmptyPresentationObject={before!r}"
-    )
+    assert before is True, f"pre-edit shape index={title_idx} type={shape_type!r}: IsEmptyPresentationObject={before!r}"
     res = UpsertShape().execute(tctx, action="edit", index=title_idx, page=0, h_align="center")
     assert res.get("status") == "ok", f"edit h_align on shape index={title_idx} type={shape_type!r}: {res!r}"
     after = title.getPropertyValue("IsEmptyPresentationObject")
-    assert after is True, (
-        f"post-edit shape index={title_idx} type={shape_type!r}: IsEmptyPresentationObject={after!r}"
-    )
+    assert after is True, f"post-edit shape index={title_idx} type={shape_type!r}: IsEmptyPresentationObject={after!r}"
 
 
 @native_test
@@ -1253,18 +842,7 @@ def test_impress_empty_placeholder_h_align_stays_empty(ctx, doc):
 def test_shape_upsert_wrap_text_off_draw_custom_shape(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="flowchart-process",
-        page=0,
-        x=1000,
-        y=1000,
-        width=6000,
-        height=3000,
-        text="Hello world",
-        wrap_text=False,
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="flowchart-process", page=0, x=1000, y=1000, width=6000, height=3000, text="Hello world", wrap_text=False)
     assert res.get("status") == "ok", res
     shape = settled_shape(page, res["index"])
     assert shape.getPropertyValue("TextWordWrap") is False
@@ -1283,18 +861,7 @@ def test_shape_upsert_arrowheads_line_and_connector(ctx, doc):
     # SdrObject::getUnoShape reuses them instead of racing with an async URP ~SvxShape release.
     shapes = []
     for shape_type, y in (("line", 1000), ("connector", 3000)):
-        created = upsert.execute(
-            tctx,
-            action="create",
-            shape_type=shape_type,
-            page=0,
-            x=1000,
-            y=y,
-            width=4000,
-            height=0 if shape_type == "line" else 1000,
-            line_end="arrow",
-            line_start="none",
-        )
+        created = upsert.execute(tctx, action="create", shape_type=shape_type, page=0, x=1000, y=y, width=4000, height=0 if shape_type == "line" else 1000, line_end="arrow", line_start="none")
         assert created.get("status") == "ok", f"create {shape_type}: {created!r}"
         shape = settled_shape(page, created["index"])
         shapes.append(shape)
@@ -1317,14 +884,7 @@ def test_shape_upsert_arrowheads_line_and_connector(ctx, doc):
         assert style.get("LineEndName") == "Arrow", f"tree after create index={idx}: style={style!r}"
         assert "LineStartName" not in style, f"tree after create index={idx}: style={style!r}"
 
-    edited = upsert.execute(
-        tctx,
-        action="edit",
-        index=0,
-        page=0,
-        line_end="none",
-        line_start="arrow",
-    )
+    edited = upsert.execute(tctx, action="edit", index=0, page=0, line_end="none", line_start="arrow")
     assert edited.get("status") == "ok", f"edit line: {edited!r}"
     line_shape = shapes[0]
     edit_end_name = line_shape.getPropertyValue("LineEndName")
@@ -1353,16 +913,7 @@ def test_shape_connect_arrowhead_uno(ctx, doc):
     upsert = UpsertShape()
     rect_shapes = []
     for x in (1000, 6000):
-        res = upsert.execute(
-            tctx,
-            action="create",
-            shape_type="rectangle",
-            page=0,
-            x=x,
-            y=1000,
-            width=2000,
-            height=1000,
-        )
+        res = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=x, y=1000, width=2000, height=1000)
         assert res.get("status") == "ok", f"create rectangle x={x}: {res!r}"
         rect_shapes.append(settled_shape(page, res["index"]))
 
@@ -1395,23 +946,7 @@ def test_shape_create_diagram_arrowheads_uno(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
     tool = CreateDiagram()
-    prep = prepare_tool_call(
-        tool,
-        tctx,
-        "shape_create_diagram",
-        {
-            "layout": "horizontal_flow",
-            "nodes": [
-                {"id": "a", "text": "A"},
-                {"id": "b", "text": "B"},
-                {"id": "c", "text": "C"},
-            ],
-            "connections": [
-                {"from": "a", "to": "b", "line_end": "arrow"},
-                {"from": "b", "to": "c"},
-            ],
-        },
-    )
+    prep = prepare_tool_call(tool, tctx, "shape_create_diagram", {"layout": "horizontal_flow", "nodes": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}], "connections": [{"from": "a", "to": "b", "line_end": "arrow"}, {"from": "b", "to": "c"}]})
     assert prep.error is None, prep.error
     out = tool.execute(tctx, **prep.kwargs)
     assert out.get("status") == "ok", out
@@ -1466,21 +1001,7 @@ def test_shape_integer_colors_and_nested_arrowhead_uno(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
 
     upsert = UpsertShape()
-    prep_shape = prepare_tool_call(
-        upsert,
-        tctx,
-        "shape_upsert",
-        {
-            "action": "create",
-            "shape_type": "rectangle",
-            "x": 1000,
-            "y": 1000,
-            "width": 2000,
-            "height": 1000,
-            "line_color": 255,
-            "fill_color": 0,
-        },
-    )
+    prep_shape = prepare_tool_call(upsert, tctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 2000, "height": 1000, "line_color": 255, "fill_color": 0})
     assert prep_shape.error is None, prep_shape.error
     res_shape = upsert.execute(tctx, **prep_shape.kwargs)
     assert res_shape.get("status") == "ok", res_shape
@@ -1489,16 +1010,7 @@ def test_shape_integer_colors_and_nested_arrowhead_uno(ctx, doc):
     assert int(shape.getPropertyValue("FillColor")) == 0
 
     diagram = CreateDiagram()
-    prep_diag = prepare_tool_call(
-        diagram,
-        tctx,
-        "shape_create_diagram",
-        {
-            "layout": "horizontal_flow",
-            "nodes": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
-            "connections": [{"from": "a", "to": "b", "line_end": "Arrow", "line_color": 255}],
-        },
-    )
+    prep_diag = prepare_tool_call(diagram, tctx, "shape_create_diagram", {"layout": "horizontal_flow", "nodes": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}], "connections": [{"from": "a", "to": "b", "line_end": "Arrow", "line_color": 255}]})
     assert prep_diag.error is None, prep_diag.error
     res_diag = diagram.execute(tctx, **prep_diag.kwargs)
     assert res_diag.get("status") == "ok", res_diag
@@ -1513,9 +1025,7 @@ def _check_group_index_and_duplicates(ctx, doc, doc_type):
     # Keep settled wrappers alive across subsequent creates, error checks, GroupShapes, and rename.
     created_shapes = []
     for i, name in enumerate(("A", "B", "C", "D")):
-        created = UpsertShape().execute(
-            tctx, action="create", shape_type="rectangle", page=0, name=name, x=1000 + 3000 * i, y=1000, width=2000, height=1500
-        )
+        created = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, name=name, x=1000 + 3000 * i, y=1000, width=2000, height=1500)
         assert created["status"] == "ok", f"{doc_type} create {name}: {created!r}"
         created_shapes.append(settled_shape(page, created["index"]))
 
@@ -1534,10 +1044,7 @@ def _check_group_index_and_duplicates(ctx, doc, doc_type):
     assert result["index"] == 1, f"{doc_type} group index: {result!r}"
     group = settled_shape(page, result["index"])
     assert "GroupShape" in group.getShapeType(), f"{doc_type} group shape type: {group.getShapeType()!r}"
-    assert group.Name == result["name"], (
-        f"group.Name={group.Name!r} != result={result!r}; "
-        f"page={[page.getByIndex(i).Name for i in range(page.getCount())]!r}"
-    )
+    assert group.Name == result["name"], f"group.Name={group.Name!r} != result={result!r}; page={[page.getByIndex(i).Name for i in range(page.getCount())]!r}"
     group_member_names = sorted(group.getByIndex(i).Name for i in range(group.getCount()))
     assert group_member_names == ["A", "C"], f"{doc_type} group members: {group_member_names!r}"
     # An edit by the returned index must reach the group and leave D, the last shape, alone.
@@ -1775,16 +1282,12 @@ def test_writer_inline_shape_upsert_x_refused_uno(ctx, doc):
         ok_child_neg_w = UpsertShape().execute(gtctx, action="edit", index="0.1", width=-1500)
         assert ok_child_neg_w["status"] == "ok", f"edit group child 0.1 neg width: {ok_child_neg_w!r}"
         assert abs(child.getSize().Width - 1500) <= 2, f"child 0.1 width: {child.getSize().Width}"
-        assert abs((x_before_neg_w - child.getPosition().X) - 1500) <= 5, (
-            f"child 0.1 x shift: before={x_before_neg_w} after={child.getPosition().X}"
-        )
+        assert abs((x_before_neg_w - child.getPosition().X) - 1500) <= 5, f"child 0.1 x shift: before={x_before_neg_w} after={child.getPosition().X}"
 
         assert child0.getPosition().X != child.getPosition().X
         ok_align = AlignShapes().execute(gtctx, indices=["0.0", "0.1"], alignment="left")
         assert ok_align["status"] == "ok", f"align group children left: {ok_align!r}"
-        assert child0.getPosition().X == child.getPosition().X, (
-            f"aligned x mismatch: child0={child0.getPosition().X} child1={child.getPosition().X}"
-        )
+        assert child0.getPosition().X == child.getPosition().X, f"aligned x mismatch: child0={child0.getPosition().X} child1={child.getPosition().X}"
     finally:
         child = None
         child0 = None
@@ -1811,16 +1314,7 @@ def _create_three_rect_group(tctx, page, doc_type):
     created_indices = []
     created_shapes = []
     for x in (1000, 4000, 7000):
-        created = UpsertShape().execute(
-            tctx,
-            action="create",
-            shape_type="rectangle",
-            page=0,
-            x=x,
-            y=1000,
-            width=1500,
-            height=1200,
-        )
+        created = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, x=x, y=1000, width=1500, height=1200)
         assert created["status"] == "ok", f"{doc_type} create rectangle x={x}: {created!r}"
         created_indices.append(created["index"])
         created_shapes.append(settled_shape(page, created["index"]))
@@ -1844,13 +1338,9 @@ def _assert_delete_group_member_undo_warning(ctx, doc, doc_type):
     res_member = DeleteShape().execute(tctx, index=f"{group_idx}.1", page=0)
     assert res_member["status"] == "ok", f"{doc_type} delete member {group_idx}.1: {res_member!r}"
     count_after_member = group.getCount()
-    assert count_after_member == 2, (
-        f"{doc_type} after delete member {group_idx}.1: getCount()={count_after_member!r}"
-    )
+    assert count_after_member == 2, f"{doc_type} after delete member {group_idx}.1: getCount()={count_after_member!r}"
     titles_after_member = undo_titles(doc)
-    assert titles_after_member == titles_before, (
-        f"{doc_type} after delete member {group_idx}.1: undo_titles={titles_after_member!r} expected={titles_before!r}"
-    )
+    assert titles_after_member == titles_before, f"{doc_type} after delete member {group_idx}.1: undo_titles={titles_after_member!r} expected={titles_before!r}"
     assert "warning" in res_member, f"{doc_type} delete member {group_idx}.1: missing warning in {res_member!r}"
 
     titles_before_group = undo_titles(doc)
@@ -1858,26 +1348,18 @@ def _assert_delete_group_member_undo_warning(ctx, doc, doc_type):
     assert res_group["status"] == "ok", f"{doc_type} delete group index={group_idx}: {res_group!r}"
     assert "warning" not in res_group, f"{doc_type} delete group index={group_idx}: unexpected warning in {res_group!r}"
     titles_after_group = undo_titles(doc)
-    assert len(titles_after_group) == len(titles_before_group) + 1, (
-        f"{doc_type} after delete group index={group_idx}: undo_titles={titles_after_group!r} before={titles_before_group!r}"
-    )
+    assert len(titles_after_group) == len(titles_before_group) + 1, f"{doc_type} after delete group index={group_idx}: undo_titles={titles_after_group!r} before={titles_before_group!r}"
     count_after_delete = page.getCount()
-    assert count_after_delete == start, (
-        f"{doc_type} after delete group index={group_idx}: page.getCount()={count_after_delete!r} expected={start!r}"
-    )
+    assert count_after_delete == start, f"{doc_type} after delete group index={group_idx}: page.getCount()={count_after_delete!r} expected={start!r}"
 
     doc.getUndoManager().undo()
     count_after_undo = page.getCount()
-    assert count_after_undo == start + 1, (
-        f"{doc_type} after undo delete group index={group_idx}: page.getCount()={count_after_undo!r} expected={start + 1!r}"
-    )
+    assert count_after_undo == start + 1, f"{doc_type} after undo delete group index={group_idx}: page.getCount()={count_after_undo!r} expected={start + 1!r}"
     # Writer's SwFmDrawPage::remove (sw/source/core/unocore/unodraw.cxx) detaches the old
     # SwXShape, so refetch the restored group; Draw and Calc reuse the held group wrapper here.
     restored_group = page.getByIndex(group_idx)
     restored_count = restored_group.getCount()
-    assert restored_count == 2, (
-        f"{doc_type} after undo delete group index={group_idx}: restored getCount()={restored_count!r}"
-    )
+    assert restored_count == 2, f"{doc_type} after undo delete group index={group_idx}: restored getCount()={restored_count!r}"
 
 
 @native_test
@@ -1905,16 +1387,7 @@ def test_writer_delete_group_member_while_recording_uno(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     group_idx, _group, _created_shapes = _create_three_rect_group(tctx, page, "writer")
 
-    solo = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=4000,
-        width=1500,
-        height=1200,
-    )
+    solo = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=4000, width=1500, height=1200)
     assert solo["status"] == "ok", f"writer create solo rectangle: {solo!r}"
     solo_idx = solo["index"]
     # Held so DeleteShape reuses this wrapper (SdrObject::getUnoShape).
@@ -1932,14 +1405,10 @@ def test_writer_delete_group_member_while_recording_uno(ctx, doc):
         res_solo = DeleteShape().execute(tctx, index=solo_idx, page=0)
         assert res_solo["status"] == "ok", f"writer delete solo index={solo_idx} while recording: {res_solo!r}"
         assert res_solo["tracked"] is False, f"writer delete solo tracked: {res_solo!r}"
-        assert page.getCount() == count_before_solo_delete - 1, (
-            f"writer page count after solo delete: got={page.getCount()} expected={count_before_solo_delete - 1}"
-        )
+        assert page.getCount() == count_before_solo_delete - 1, f"writer page count after solo delete: got={page.getCount()} expected={count_before_solo_delete - 1}"
 
         doc.getUndoManager().undo()
-        assert page.getCount() == count_before_solo_delete, (
-            f"writer page count after undo solo delete: got={page.getCount()} expected={count_before_solo_delete}"
-        )
+        assert page.getCount() == count_before_solo_delete, f"writer page count after undo solo delete: got={page.getCount()} expected={count_before_solo_delete}"
     finally:
         doc.setPropertyValue("RecordChanges", was_recording)
 
@@ -1958,16 +1427,7 @@ def test_writer_inline_shape_align_distribute_uno(ctx, doc):
         inline_shapes.append(shape)
 
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
-    rect_res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=6000,
-        y=2000,
-        width=2000,
-        height=1500,
-    )
+    rect_res = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, x=6000, y=2000, width=2000, height=1500)
     assert rect_res["status"] == "ok", f"create rectangle: {rect_res!r}"
     page = doc.getDrawPage()
     rect = settled_shape(page, rect_res["index"])
@@ -2008,16 +1468,7 @@ def test_writer_shape_summary_lists_frames_without_geometry_uno(ctx, doc):
     frame.setName("Frame1")
 
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
-    rect = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=4000,
-        y=2000,
-        width=2000,
-        height=1500,
-    )
+    rect = UpsertShape().execute(tctx, action="create", shape_type="rectangle", page=0, x=4000, y=2000, width=2000, height=1500)
     assert rect["status"] == "ok", rect
 
     summary = GetDrawSummary().execute(tctx)
@@ -2036,14 +1487,7 @@ def test_writer_shape_summary_lists_frames_without_geometry_uno(ctx, doc):
 
 def _assert_polygon_placement(ctx, doc, doc_type):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type=doc_type, services=None, caller="test")
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="poly_closed",
-        points=[[1000, 1000], [5000, 1000], [3000, 4000]],
-        line_style="none",
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="poly_closed", points=[[1000, 1000], [5000, 1000], [3000, 4000]], line_style="none")
     assert res["status"] == "ok", res
     summary = GetDrawSummary().execute(tctx, match="poly_closed")
     assert len(summary["shapes"]) == 1
@@ -2061,14 +1505,7 @@ def _assert_polygon_placement(ctx, doc, doc_type):
         lm = PageGetInfo().execute(tctx)["margins"]["left"]
         assert abs((frame.X - lm) - 1501) <= 2
 
-    open_res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        closed=False,
-        name="poly_open",
-        points=[[1000, 1000], [3000, 2000], [4000, 1500]],
-    )
+    open_res = UpsertShape().execute(tctx, action="create", shape_type="polygon", closed=False, name="poly_open", points=[[1000, 1000], [3000, 2000], [4000, 1500]])
     assert open_res["status"] == "ok", open_res
     open_row = GetDrawSummary().execute(tctx, match="poly_open")["shapes"][0]
     assert "PolyLineShape" in open_row["type"]
@@ -2081,35 +1518,9 @@ def _assert_polygon_placement(ctx, doc, doc_type):
     pts_b = [[1000, 2500], [3137, 2500], [3137, 2917]]
     pts_c = [[3137, 2500], [5000, 2500], [3137, 2917]]
     page = DrawBridge(doc).get_pages().getByIndex(0)
-    adj_a = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="adj_a",
-        points=pts_a,
-        fill_color="#FF0000",
-        line_style="none",
-    )
-    adj_b = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="adj_b",
-        points=pts_b,
-        fill_color="#00FF00",
-        line_color="#0000FF",
-        line_width=200,
-        line_style="none",
-    )
-    adj_c = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="adj_c",
-        points=pts_c,
-        fill_color="#0000FF",
-        line_style="none",
-    )
+    adj_a = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="adj_a", points=pts_a, fill_color="#FF0000", line_style="none")
+    adj_b = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="adj_b", points=pts_b, fill_color="#00FF00", line_color="#0000FF", line_width=200, line_style="none")
+    adj_c = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="adj_c", points=pts_c, fill_color="#0000FF", line_style="none")
     for adj_res in (adj_a, adj_b, adj_c):
         assert adj_res["status"] == "ok", adj_res
     shape_a = settled_shape(page, adj_a["index"])
@@ -2155,13 +1566,7 @@ def test_polygon_points_edit_failure_keeps_position_writer_uno(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
     page = DrawBridge(doc).get_pages().getByIndex(0)
 
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="keep",
-        points=[[3000, 4000], [6000, 4000], [4500, 6000]],
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="keep", points=[[3000, 4000], [6000, 4000], [4500, 6000]])
     assert res["status"] == "ok", res
 
     shape = settled_shape(page, res["index"])
@@ -2170,12 +1575,7 @@ def test_polygon_points_edit_failure_keeps_position_writer_uno(ctx, doc):
 
     raised = False
     try:
-        UpsertShape().execute(
-            tctx,
-            action="edit",
-            index=res["index"],
-            points=[[0, 0], [2**40, 0], [100, 100]],
-        )
+        UpsertShape().execute(tctx, action="edit", index=res["index"], points=[[0, 0], [2**40, 0], [100, 100]])
     except Exception:
         raised = True
     assert raised, "expected out-of-range point coordinate to raise"
@@ -2201,15 +1601,7 @@ def test_polygon_batch_placement_writer_uno(ctx, doc):
     pts_b = [[1000, 2500], [3137, 2500], [3137, 2917]]
     pts_c = [[3137, 2500], [5000, 2500], [3137, 2917]]
 
-    single = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="polygon",
-        name="single_ref",
-        points=pts_a,
-        fill_color="#FF0000",
-        line_style="none",
-    )
+    single = UpsertShape().execute(tctx, action="create", shape_type="polygon", name="single_ref", points=pts_a, fill_color="#FF0000", line_style="none")
     assert single["status"] == "ok", single
     ref_shape = settled_shape(page, single["index"])
     ref_poly = [(p.X, p.Y) for p in ref_shape.getPropertyValue("PolyPolygon")[0][:3]]
@@ -2242,12 +1634,7 @@ def test_polygon_batch_placement_writer_uno(ctx, doc):
     assert [(x - ox, y - oy) for x, y in poly_line] == [(5000, 3000), (3000, 3000)]
 
     rows = {row["name"]: row for row in GetDrawSummary().execute(tctx, match="batch_*")["shapes"]}
-    expected_xy = {
-        "batch_a": (1000, 1000),
-        "batch_b": (1000, 2500),
-        "batch_c": (3137, 2500),
-        "batch_line": (3000, 3000),
-    }
+    expected_xy = {"batch_a": (1000, 1000), "batch_b": (1000, 2500), "batch_c": (3137, 2500), "batch_line": (3000, 3000)}
     for name, (ex, ey) in expected_xy.items():
         row = rows[name]
         assert abs(row["x"] - ex) <= 1 and abs(row["y"] - ey) <= 1, (name, row, (ex, ey))
@@ -2261,16 +1648,7 @@ def test_polygon_placement_draw_uno(ctx, doc):
 
 def _assert_rotated_bbox(ctx, doc, doc_type):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type=doc_type, services=None, caller="test")
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        x=1000,
-        y=1000,
-        width=4000,
-        height=2000,
-        rotation_angle=30,
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="rectangle", x=1000, y=1000, width=4000, height=2000, rotation_angle=30)
     assert res["status"] == "ok", res
     bbox = res["bbox"]
     assert bbox["width"] >= 4465, bbox
@@ -2398,21 +1776,7 @@ def test_flip_h_right_triangle_draw_uno(ctx, doc):
 
 def _assert_gradient_and_transparency(ctx, doc, doc_type):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type=doc_type, services=None, caller="test")
-    res = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="grad_box",
-        x=1000,
-        y=1000,
-        width=3000,
-        height=2000,
-        gradient=["red", "green", "blue"],
-        gradient_angle=45,
-        transparency=40,
-        line_color="black",
-        line_style="none",
-    )
+    res = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="grad_box", x=1000, y=1000, width=3000, height=2000, gradient=["red", "green", "blue"], gradient_angle=45, transparency=40, line_color="black", line_style="none")
     assert res["status"] == "ok", res
     page = DrawBridge(doc).get_pages().getByIndex(0)
     shape = settled_shape(page, res["index"])
@@ -2689,11 +2053,7 @@ def test_delete_many_skips_members_when_group_also_matched_uno(ctx, doc):
 def test_upsert_many_updates_indices_after_z_reorder_uno(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="draw", services=None, caller="test")
     res = UpsertShapesMany().execute(
-        tctx,
-        shapes=[
-            {"action": "create", "shape_type": "rectangle", "name": "shape_a", "x": 1000, "y": 1000, "width": 2000, "height": 1500},
-            {"action": "create", "shape_type": "rectangle", "name": "shape_b", "x": 2000, "y": 2000, "width": 2000, "height": 1500, "z": "back"},
-        ],
+        tctx, shapes=[{"action": "create", "shape_type": "rectangle", "name": "shape_a", "x": 1000, "y": 1000, "width": 2000, "height": 1500}, {"action": "create", "shape_type": "rectangle", "name": "shape_b", "x": 2000, "y": 2000, "width": 2000, "height": 1500, "z": "back"}]
     )
     assert res["status"] == "ok", res
     assert not doc.hasControllersLocked()
@@ -2713,13 +2073,7 @@ def test_upsert_many_duplicate_name_rename_reports_tracked_index_uno(ctx, doc):
     page.getByIndex(0).Name = "Dup"
     page.getByIndex(1).Name = "Dup"
 
-    res = UpsertShapesMany().execute(
-        tctx,
-        shapes=[
-            {"action": "edit", "index": 1, "x": 4500},
-            {"action": "edit", "index": 1, "name": "Renamed"},
-        ],
-    )
+    res = UpsertShapesMany().execute(tctx, shapes=[{"action": "edit", "index": 1, "x": 4500}, {"action": "edit", "index": 1, "name": "Renamed"}])
     assert res["status"] == "ok", res
     assert res["shapes"][0]["index"] == 1
     assert page.getByIndex(res["shapes"][0]["index"]).Name == "Renamed"
@@ -2733,13 +2087,7 @@ def test_upsert_many_auto_name_uses_batch_cache_after_rename_uno(ctx, doc):
     assert r["status"] == "ok", r
     assert r["name"] == "Shape1"
 
-    res = UpsertShapesMany().execute(
-        tctx,
-        shapes=[
-            {"action": "edit", "index": 0, "name": "Renamed"},
-            {"action": "create", "shape_type": "rectangle", "x": 4000, "y": 1000, "width": 1000, "height": 1000},
-        ],
-    )
+    res = UpsertShapesMany().execute(tctx, shapes=[{"action": "edit", "index": 0, "name": "Renamed"}, {"action": "create", "shape_type": "rectangle", "x": 4000, "y": 1000, "width": 1000, "height": 1000}])
     assert res["status"] == "ok", res
     assert res["shapes"][1]["name"] == "Shape2"
     page = DrawBridge(doc).get_pages().getByIndex(0)
@@ -2768,30 +2116,13 @@ def test_group_match_ignores_existing_group_members_uno(ctx, doc):
 
 def _assert_rotation_origin(ctx, doc, doc_type: str) -> None:
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type=doc_type, services=None, caller="test")
-    r1 = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="arm",
-        x=6000,
-        y=5000,
-        width=4000,
-        height=2000,
-        rotation_angle=90,
-        rotation_origin="top_left",
-    )
+    r1 = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="arm", x=6000, y=5000, width=4000, height=2000, rotation_angle=90, rotation_origin="top_left")
     assert r1["status"] == "ok", r1
     b1 = r1["bbox"]
     assert abs(b1["x"] - 6000) <= 120 and abs(b1["y"] - 1000) <= 120, b1
     assert abs(b1["width"] - 2000) <= 120 and abs(b1["height"] - 4000) <= 120, b1
 
-    r1_edit = UpsertShape().execute(
-        tctx,
-        action="edit",
-        name="arm",
-        rotation_angle=180,
-        rotation_origin="top_left",
-    )
+    r1_edit = UpsertShape().execute(tctx, action="edit", name="arm", rotation_angle=180, rotation_origin="top_left")
     assert r1_edit["status"] == "ok", r1_edit
     b1e = r1_edit["bbox"]
     assert abs(b1e["x"] - 2000) <= 120 and abs(b1e["y"] - 3000) <= 120, b1e
@@ -2802,18 +2133,7 @@ def _assert_rotation_origin(ctx, doc, doc_type: str) -> None:
     assert abs(row["width"] - 4000) <= 5 and abs(row["height"] - 2000) <= 5, row
     assert row["rotation_angle"] == 180, row
 
-    r2 = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="pivot_pt",
-        x=12000,
-        y=5000,
-        width=4000,
-        height=2000,
-        rotation_angle=90,
-        rotation_origin=[12000, 7000],
-    )
+    r2 = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="pivot_pt", x=12000, y=5000, width=4000, height=2000, rotation_angle=90, rotation_origin=[12000, 7000])
     assert r2["status"] == "ok", r2
     b2 = r2["bbox"]
     assert abs(b2["x"] - 10000) <= 120 and abs(b2["y"] - 3000) <= 120, b2
@@ -2834,17 +2154,7 @@ def test_rotation_origin_draw_uno(ctx, doc):
 
 def _assert_rotated_summary_and_edit(ctx, doc, doc_type: str) -> None:
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type=doc_type, services=None, caller="test")
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="rot30",
-        x=1000,
-        y=1000,
-        width=4000,
-        height=2000,
-        rotation_angle=30,
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="rot30", x=1000, y=1000, width=4000, height=2000, rotation_angle=30)
     assert created["status"] == "ok", created
     bbox0 = created["bbox"]
 
@@ -2853,15 +2163,7 @@ def _assert_rotated_summary_and_edit(ctx, doc, doc_type: str) -> None:
     assert abs(row["width"] - 4000) <= 3 and abs(row["height"] - 2000) <= 3, row
     assert row["rotation_angle"] == 30, row
 
-    rt = UpsertShape().execute(
-        tctx,
-        action="edit",
-        name="rot30",
-        x=row["x"],
-        y=row["y"],
-        width=row["width"],
-        height=row["height"],
-    )
+    rt = UpsertShape().execute(tctx, action="edit", name="rot30", x=row["x"], y=row["y"], width=row["width"], height=row["height"])
     assert rt["status"] == "ok", rt
     assert abs(rt["bbox"]["x"] - bbox0["x"]) <= 3 and abs(rt["bbox"]["y"] - bbox0["y"]) <= 3, (bbox0, rt["bbox"])
     assert abs(rt["bbox"]["width"] - bbox0["width"]) <= 3 and abs(rt["bbox"]["height"] - bbox0["height"]) <= 3
@@ -2896,18 +2198,7 @@ def test_upsert_many_batch_and_group_by_name_writer_uno(ctx, doc):
     base = ShapeCount().execute(tctx)["count"]
 
     items = [
-        {
-            "action": "create",
-            "shape_type": "right-triangle",
-            "name": f"tri_{i}",
-            "x": 1000 + (i % 5) * 1600,
-            "y": 1000 + (i // 5) * 1600,
-            "width": 1400,
-            "height": 1400,
-            **({"text": "Label"} if i == 2 else {}),
-            **({"rotation_angle": 30} if i == 4 else {}),
-            **({"z": "back"} if i == 7 else {}),
-        }
+        {"action": "create", "shape_type": "right-triangle", "name": f"tri_{i}", "x": 1000 + (i % 5) * 1600, "y": 1000 + (i // 5) * 1600, "width": 1400, "height": 1400, **({"text": "Label"} if i == 2 else {}), **({"rotation_angle": 30} if i == 4 else {}), **({"z": "back"} if i == 7 else {})}
         for i in range(10)
     ]
     batch = UpsertShapesMany().execute(tctx, shapes=items)
@@ -2925,18 +2216,11 @@ def test_upsert_many_batch_and_group_by_name_writer_uno(ctx, doc):
         # Writer stores geometry in twips and BoundRect converts to 1/100 mm, so allow
         # 1 unit for readback rounding; rotated tri_4 pins the post-layout refresh in
         # UpsertShapesMany (~250 units off pre-layout).
-        assert all(
-            abs(entry["bbox"][k] - live_bbox[k]) <= 1
-            for k in ("x", "y", "width", "height")
-        ), (entry["name"], entry["bbox"], live_bbox)
+        assert all(abs(entry["bbox"][k] - live_bbox[k]) <= 1 for k in ("x", "y", "width", "height")), (entry["name"], entry["bbox"], live_bbox)
 
     # Duplicate explicit Name inside the same batch fails via the name cache, rolls back, and unlocks.
     dup_batch = UpsertShapesMany().execute(
-        tctx,
-        shapes=[
-            {"action": "create", "shape_type": "rectangle", "name": "dup_in_batch", "x": 1000, "y": 5000, "width": 1000, "height": 1000},
-            {"action": "create", "shape_type": "rectangle", "name": "dup_in_batch", "x": 2500, "y": 5000, "width": 1000, "height": 1000},
-        ],
+        tctx, shapes=[{"action": "create", "shape_type": "rectangle", "name": "dup_in_batch", "x": 1000, "y": 5000, "width": 1000, "height": 1000}, {"action": "create", "shape_type": "rectangle", "name": "dup_in_batch", "x": 2500, "y": 5000, "width": 1000, "height": 1000}]
     )
     assert dup_batch["status"] == "error", dup_batch
     assert not doc.hasControllersLocked()
@@ -2953,13 +2237,7 @@ def test_upsert_many_batch_and_group_by_name_writer_uno(ctx, doc):
     assert page.getByIndex(grp["index"]).getCount() == 10
 
     # Delete a small batch by Name.
-    extra = UpsertShapesMany().execute(
-        tctx,
-        shapes=[
-            {"action": "create", "shape_type": "rectangle", "name": "del_a", "x": 1000, "y": 7000, "width": 1000, "height": 1000},
-            {"action": "create", "shape_type": "rectangle", "name": "del_b", "x": 2500, "y": 7000, "width": 1000, "height": 1000},
-        ],
-    )
+    extra = UpsertShapesMany().execute(tctx, shapes=[{"action": "create", "shape_type": "rectangle", "name": "del_a", "x": 1000, "y": 7000, "width": 1000, "height": 1000}, {"action": "create", "shape_type": "rectangle", "name": "del_b", "x": 2500, "y": 7000, "width": 1000, "height": 1000}])
     assert extra["status"] == "ok", extra
     del_res = DeleteShapesMany().execute(tctx, indices=["del_a", "del_b"])
     assert del_res["status"] == "ok" and del_res["deleted"] == 2, del_res
@@ -2974,15 +2252,7 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
     base = ShapeCount().execute(tctx)["count"]
 
     # Unnamed single creates report the new end slot and unique Writer-assigned Names.
-    first = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        x=1000,
-        y=1000,
-        width=1500,
-        height=1000,
-    )
+    first = UpsertShape().execute(tctx, action="create", shape_type="rectangle", x=1000, y=1000, width=1500, height=1000)
     assert first["status"] == "ok", first
     assert first["index"] == base
     assert first["shape_count_after"] == base + 1
@@ -2990,16 +2260,7 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
     live_first = settled_shape(page, first["index"])
     assert live_first.Name == first["name"]
 
-    second = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="ellipse",
-        x=3000,
-        y=1000,
-        width=1500,
-        height=1000,
-        rotation_angle=0,
-    )
+    second = UpsertShape().execute(tctx, action="create", shape_type="ellipse", x=3000, y=1000, width=1500, height=1000, rotation_angle=0)
     assert second["status"] == "ok", second
     assert second["index"] == base + 1
     assert second["shape_count_after"] == base + 2
@@ -3009,17 +2270,7 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
     assert live_second.getPropertyValue("RotateAngle") == 0
 
     # Explicit unique Name succeeds; duplicate explicit Name is rejected.
-    named = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="single_explicit",
-        x=5000,
-        y=1000,
-        width=1500,
-        height=1000,
-        rotation_angle=45,
-    )
+    named = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="single_explicit", x=5000, y=1000, width=1500, height=1000, rotation_angle=45)
     assert named["status"] == "ok", named
     assert named["index"] == base + 2
     assert named["shape_count_after"] == base + 3
@@ -3027,16 +2278,7 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
     live_named = settled_shape(page, named["index"])
     assert live_named.Name == "single_explicit"
 
-    dup = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="single_explicit",
-        x=7000,
-        y=1000,
-        width=1500,
-        height=1000,
-    )
+    dup = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="single_explicit", x=7000, y=1000, width=1500, height=1000)
     assert dup["status"] == "error" and dup["code"] == "INVALID_PARAM", dup
     assert ShapeCount().execute(tctx)["count"] == base + 3
 
@@ -3046,32 +2288,14 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
     assert live_named.getPropertyValue("RotateAngle") == 0
 
     # Create with explicit z='back' lands at slot 0; a following create without z appends at the end.
-    back = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="single_back",
-        x=1000,
-        y=3000,
-        width=1500,
-        height=1000,
-        z="back",
-    )
+    back = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="single_back", x=1000, y=3000, width=1500, height=1000, z="back")
     assert back["status"] == "ok", back
     assert back["index"] == 0
     assert back["shape_count_after"] == base + 4
     live_back = settled_shape(page, 0)
     assert live_back.Name == "single_back"
 
-    tail = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        x=3000,
-        y=3000,
-        width=1500,
-        height=1000,
-    )
+    tail = UpsertShape().execute(tctx, action="create", shape_type="rectangle", x=3000, y=3000, width=1500, height=1000)
     assert tail["status"] == "ok", tail
     assert tail["index"] == base + 4
     assert tail["shape_count_after"] == base + 5
@@ -3084,18 +2308,7 @@ def test_single_upsert_create_index_names_and_zero_rotation_writer_uno(ctx, doc)
 def test_single_upsert_create_one_undo_writer_uno(ctx, doc):
     tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=None, caller="test")
     base = ShapeCount().execute(tctx)["count"]
-    created = UpsertShape().execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        name="single_undo_box",
-        x=1000,
-        y=1000,
-        width=2000,
-        height=1500,
-        text="Hello",
-        fill_color="#336699",
-    )
+    created = UpsertShape().execute(tctx, action="create", shape_type="rectangle", name="single_undo_box", x=1000, y=1000, width=2000, height=1500, text="Hello", fill_color="#336699")
     assert created["status"] == "ok", created
     assert ShapeCount().execute(tctx)["count"] == base + 1
     titles_before = undo_titles(doc)
@@ -3111,18 +2324,7 @@ def test_shape_upsert_line_color_preserves_dashed_outline_uno(ctx, doc):
     page = DrawBridge(doc).get_pages().getByIndex(0)
     upsert = UpsertShape()
 
-    created = upsert.execute(
-        tctx,
-        action="create",
-        shape_type="rectangle",
-        page=0,
-        x=1000,
-        y=1000,
-        width=3000,
-        height=2000,
-        line_color="#0000FF",
-        line_width=100,
-    )
+    created = upsert.execute(tctx, action="create", shape_type="rectangle", page=0, x=1000, y=1000, width=3000, height=2000, line_color="#0000FF", line_width=100)
     assert created.get("status") == "ok", created
     shape = settled_shape(page, created["index"])
     dash_style = uno.Enum("com.sun.star.drawing.LineStyle", "DASH")

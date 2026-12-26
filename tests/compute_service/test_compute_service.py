@@ -274,13 +274,7 @@ class TestJsonEgressUnit:
 
         # Image payload bytes stay base64-encoded while standalone bytes/bytearray/complex/sets convert.
         img = {"__wa_payload__": "image", "format": "png", "data": b"\x89PNG"}
-        out = normalize_execute_response(
-            {
-                "status": "ok",
-                "result": {"plot": img, "raw": b"abc", "buf": bytearray(b"xy"), "z": 1 + 2j, "tags": {2, 1}, "frozen": frozenset({"b", "a"})},
-                "stdout": "",
-            }
-        )
+        out = normalize_execute_response({"status": "ok", "result": {"plot": img, "raw": b"abc", "buf": bytearray(b"xy"), "z": 1 + 2j, "tags": {2, 1}, "frozen": frozenset({"b", "a"})}, "stdout": ""})
         assert out["status"] == "ok"
         assert out["result"] == {"plot": None, "raw": "b'abc'", "buf": "bytearray(b'xy')", "z": "(1+2j)", "tags": [1, 2], "frozen": ["a", "b"]}
         assert len(out["images"]) == 1
@@ -831,17 +825,7 @@ class TestComputeSettings:
         assert status.startswith("403")
         assert body.get("code") == "CROSS_ORIGIN_REFUSED"
 
-    @pytest.mark.parametrize(
-        ("host", "allowed"),
-        [
-            ("[::1]", True),
-            ("[::1]:8000", True),
-            ("[::1]evil.com", False),
-            ("[::1", False),
-            ("[::1]:", False),
-            ("[::1]:evil", False),
-        ],
-    )
+    @pytest.mark.parametrize(("host", "allowed"), [("[::1]", True), ("[::1]:8000", True), ("[::1]evil.com", False), ("[::1", False), ("[::1]:", False), ("[::1]:evil", False)])
     def test_keyless_bracketed_ipv6_host_validation(self, host: str, allowed: bool) -> None:
         app = create_wsgi_app(ComputeSettings(), reset_fn=lambda sid, **_kw: {"status": "ok"})
         status, _headers, body = _wsgi_post(app, b"{}", headers={"Host": host})
@@ -954,14 +938,7 @@ class TestComputeSettings:
         with pytest.raises(ConfigError, match="Unknown images key 'quality'"):
             load_settings(config_path=cfg, environ={"PYTHON_COMPUTE_HOST": "127.0.0.1"})
 
-    @pytest.mark.parametrize(
-        ("payload", "match"),
-        [
-            ({"port": 8123, "workers": 3}, "Unknown config key 'port'"),
-            ({"limits": {"unknown_limit": 5}}, "Unknown limits key 'unknown_limit'"),
-            ({"engine": {"compiled": True}}, "Unknown config key 'engine'"),
-        ],
-    )
+    @pytest.mark.parametrize(("payload", "match"), [({"port": 8123, "workers": 3}, "Unknown config key 'port'"), ({"limits": {"unknown_limit": 5}}, "Unknown limits key 'unknown_limit'"), ({"engine": {"compiled": True}}, "Unknown config key 'engine'")])
     def test_unknown_config_keys_rejected(self, tmp_path, payload: dict[str, Any], match: str) -> None:
         cfg = tmp_path / "unknown.json"
         cfg.write_text(json.dumps(payload), encoding="utf-8")
@@ -1359,14 +1336,7 @@ class TestRequestBodyLimits:
         def start_response(status: str, _headers: list) -> None:
             status_holder.append(status)
 
-        environ = {
-            "PATH_INFO": "/v1/session/reset",
-            "REQUEST_METHOD": "POST",
-            "QUERY_STRING": "session_id=s1",
-            "CONTENT_LENGTH": raw_len,
-            "HTTP_HOST": "127.0.0.1",
-            "wsgi.input": io.BytesIO(b'{"id":"r1"}'),
-        }
+        environ = {"PATH_INFO": "/v1/session/reset", "REQUEST_METHOD": "POST", "QUERY_STRING": "session_id=s1", "CONTENT_LENGTH": raw_len, "HTTP_HOST": "127.0.0.1", "wsgi.input": io.BytesIO(b'{"id":"r1"}')}
         body = b"".join(app(environ, start_response))
         assert status_holder[0].startswith("400")
         parsed = json.loads(body)
@@ -1425,13 +1395,7 @@ class TestRequestBodyLimits:
         def start_response(status: str, _headers: list) -> None:
             status_holder.append(status)
 
-        environ: dict[str, Any] = {
-            "PATH_INFO": "/v1/session/reset",
-            "REQUEST_METHOD": "POST",
-            "QUERY_STRING": "session_id=s1",
-            "HTTP_HOST": "127.0.0.1",
-            "wsgi.input": io.BytesIO(b""),
-        }
+        environ: dict[str, Any] = {"PATH_INFO": "/v1/session/reset", "REQUEST_METHOD": "POST", "QUERY_STRING": "session_id=s1", "HTTP_HOST": "127.0.0.1", "wsgi.input": io.BytesIO(b"")}
         if raw_len is not None:
             environ["CONTENT_LENGTH"] = raw_len
         body = b"".join(app(environ, start_response))
@@ -1500,14 +1464,7 @@ class TestRequestBodyLimits:
 
 
 class TestSessionResetHttp:
-    @pytest.mark.parametrize(
-        ("query", "payload", "expected_id"),
-        [
-            ("", b"{}", None),
-            ("session_id=", b'{"id": "empty-sid"}', "empty-sid"),
-            ("session_id=%20", b"{}", None),
-        ],
-    )
+    @pytest.mark.parametrize(("query", "payload", "expected_id"), [("", b"{}", None), ("session_id=", b'{"id": "empty-sid"}', "empty-sid"), ("session_id=%20", b"{}", None)])
     def test_invalid_session_id_is_400(self, query: str, payload: bytes, expected_id: str | None) -> None:
         app = create_wsgi_app(ComputeSettings(), reset_fn=lambda sid, **_kw: {"status": "ok"})
         status, _headers, body = _wsgi_post(app, payload, query=query)
@@ -1601,9 +1558,7 @@ class TestSessionResetHttp:
             pytest.param("SERVICE_SHUTDOWN", "503", "ex-down", id="shutdown-503"),
         ],
     )
-    def test_execute_error_code_status_mapping(
-        self, code: str, expected_status: str, req_id: str | None
-    ) -> None:
+    def test_execute_error_code_status_mapping(self, code: str, expected_status: str, req_id: str | None) -> None:
         def fail_fn(**_kwargs):
             return {"status": "error", "code": code, "error": code}
 
@@ -1771,9 +1726,7 @@ class TestSessionResetHttp:
             (b'{"timeout_ms": 1e9999}', "Invalid multipart vision body", None),
         ],
     )
-    def test_vision_invalid_multipart_meta_is_400(
-        self, meta_bytes: bytes, expected_error: str, expected_code: str | None
-    ) -> None:
+    def test_vision_invalid_multipart_meta_is_400(self, meta_bytes: bytes, expected_error: str, expected_code: str | None) -> None:
         """Non-finite numbers or non-scalar ids in multipart meta return JSON 400."""
 
         app = create_wsgi_app(ComputeSettings(ocr_workers=1))
@@ -2156,9 +2109,7 @@ def test_admission_permits_leave_two_listeners() -> None:
         pytest.param({"status": "error", "code": "FILE_PATH_DENIED", "error": "denied"}, "path-1", "400", "FILE_PATH_DENIED", id="file-path-denied-400"),
     ],
 )
-def test_send_execution_result_status_mapping(
-    payload: dict[str, Any], req_id: str, expected_status: str, expected_code: str
-) -> None:
+def test_send_execution_result_status_mapping(payload: dict[str, Any], req_id: str, expected_status: str, expected_code: str) -> None:
     """_send_execution_result maps result codes and empty result_json to HTTP statuses."""
     from compute_service.server import _send_execution_result
 
@@ -2599,10 +2550,7 @@ def test_start_docker_rejects_bad_port(tmp_path, port: str) -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell script")
-@pytest.mark.parametrize(
-    ("env_extra", "expected_mem"),
-    [({}, "1g"), ({"PYTHON_COMPUTE_MEMORY": "256m"}, "256m")],
-)
+@pytest.mark.parametrize(("env_extra", "expected_mem"), [({}, "1g"), ({"PYTHON_COMPUTE_MEMORY": "256m"}, "256m")])
 def test_start_docker_memory_default_and_override(tmp_path, env_extra: dict[str, str], expected_mem: str) -> None:
     """Default memory is 1g, and swap is pinned to the same value.
 
@@ -2616,10 +2564,7 @@ def test_start_docker_memory_default_and_override(tmp_path, env_extra: dict[str,
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell script")
-@pytest.mark.parametrize(
-    ("env_extra", "expected_port"),
-    [({}, "8000"), ({"PYTHON_COMPUTE_PORT": "9001"}, "9001")],
-)
+@pytest.mark.parametrize(("env_extra", "expected_port"), [({}, "8000"), ({"PYTHON_COMPUTE_PORT": "9001"}, "9001")])
 def test_start_docker_publishes_python_compute_port(tmp_path, env_extra: dict[str, str], expected_port: str) -> None:
     """PYTHON_COMPUTE_PORT is both the published port and the listener."""
     proc, lines, _uid, _gid = _run_start_docker(tmp_path, {"PYTHON_COMPUTE_API_KEY": "k", **env_extra})
@@ -3158,14 +3103,7 @@ def test_app_close_connection_on_request_conn_reaches_handler_after_run() -> Non
     req_handler.server = MagicMock()
     req_handler.server.server_name = "127.0.0.1"
     req_handler.server.server_port = 8765
-    req_handler.server.base_environ = {
-        "SERVER_NAME": "127.0.0.1",
-        "GATEWAY_INTERFACE": "CGI/1.1",
-        "SERVER_PORT": "8765",
-        "REMOTE_HOST": "",
-        "CONTENT_LENGTH": "",
-        "SCRIPT_NAME": "",
-    }
+    req_handler.server.base_environ = {"SERVER_NAME": "127.0.0.1", "GATEWAY_INTERFACE": "CGI/1.1", "SERVER_PORT": "8765", "REMOTE_HOST": "", "CONTENT_LENGTH": "", "SCRIPT_NAME": ""}
     req_handler.server.get_app.return_value = closing_app
 
     req_handler.handle()
@@ -3544,13 +3482,7 @@ def test_close_if_unread_body_sites() -> None:
     """A declared body left unread sets close_connection across all endpoints."""
     app = create_wsgi_app(ComputeSettings())
 
-    test_cases = [
-        ("GET", "/health", "5", "200 OK", True, None),
-        ("POST", "/health", "5", "405 Method Not Allowed", True, "GET"),
-        ("POST", "/nope", "5", "404 Not Found", True, None),
-        ("GET", "/v1/execute", "5", "405 Method Not Allowed", True, "POST"),
-        ("GET", "/health", None, "200 OK", False, None),
-    ]
+    test_cases = [("GET", "/health", "5", "200 OK", True, None), ("POST", "/health", "5", "405 Method Not Allowed", True, "GET"), ("POST", "/nope", "5", "404 Not Found", True, None), ("GET", "/v1/execute", "5", "405 Method Not Allowed", True, "POST"), ("GET", "/health", None, "200 OK", False, None)]
 
     for method, path, content_len, expected_status, expected_close, expected_allow in test_cases:
         status_holder: list[str] = []
@@ -3560,12 +3492,7 @@ def test_close_if_unread_body_sites() -> None:
             status_holder.append(status)
             headers_holder.append(headers)
 
-        environ: dict[str, Any] = {
-            "REQUEST_METHOD": method,
-            "PATH_INFO": path,
-            "HTTP_HOST": "127.0.0.1",
-            "wsgi.input": io.BytesIO(b"12345" if content_len else b""),
-        }
+        environ: dict[str, Any] = {"REQUEST_METHOD": method, "PATH_INFO": path, "HTTP_HOST": "127.0.0.1", "wsgi.input": io.BytesIO(b"12345" if content_len else b"")}
         if content_len is not None:
             environ["CONTENT_LENGTH"] = content_len
 

@@ -15,10 +15,7 @@ def test_json_history_roundtrip_and_no_temp_leftovers(tmp_path):
     history = JSONHistory("session_abc", str(tmp_path / "writeragent_history.db"))
     history.add_message("user", "Hello JSON!")
     history.add_message("assistant", "Thinking...")
-    assert history.get_messages() == [
-        {"role": "user", "content": "Hello JSON!"},
-        {"role": "assistant", "content": "Thinking..."},
-    ]
+    assert history.get_messages() == [{"role": "user", "content": "Hello JSON!"}, {"role": "assistant", "content": "Thinking..."}]
     leftovers = [name for name in os.listdir(history.history_dir) if name.startswith(".history-")]
     assert leftovers == []
 
@@ -68,11 +65,7 @@ def test_message_to_dict_plain_row_and_media_markers():
 
     text = message_to_dict("user", "hello")
     assert text == {"role": "user", "content": "hello"}
-    marked = message_to_dict("user", [
-        {"type": "text", "text": "see"},
-        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
-        {"type": "input_audio"},
-    ])
+    marked = message_to_dict("user", [{"type": "text", "text": "see"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}, {"type": "input_audio"}])
     assert marked["content"] == f"see {AUDIO_ATTACHED_PLACEHOLDER} [Image Attached]"
     assert "AAAA" not in marked["content"]
 
@@ -89,12 +82,7 @@ def test_message_to_dict_null_or_non_str_text_part():
     """A present text key of None used to TypeError inside " ".join before add_message's try."""
     from plugin.chatbot.history_db import message_to_dict
 
-    row = message_to_dict("user", [
-        {"type": "text", "text": None},
-        {"type": "text", "text": "keep"},
-        {"type": "text"},
-        {"type": "text", "text": 12},
-    ])
+    row = message_to_dict("user", [{"type": "text", "text": None}, {"type": "text", "text": "keep"}, {"type": "text"}, {"type": "text", "text": 12}])
     assert row["content"] == "keep\n12"
 
 
@@ -303,10 +291,7 @@ def test_sqlite_skips_undecodable_row(tmp_path):
     history = SQLite3History("sid", db_path)
     history.add_message("user", "keep")
     with sqlite3.connect(db_path) as conn:
-        conn.execute(
-            "INSERT INTO message_store (session_id, message) VALUES (?, ?)",
-            ("sid", "{not json"),
-        )
+        conn.execute("INSERT INTO message_store (session_id, message) VALUES (?, ?)", ("sid", "{not json"))
         conn.commit()
     history.add_message("assistant", "also")
     loaded = history.get_messages()
@@ -371,25 +356,17 @@ def test_sqlite_update_last_user_content(tmp_path):
 
     # Fetch original row ids for history
     with sqlite3.connect(db_path) as conn:
-        rows_before = conn.execute(
-            "SELECT id, message FROM message_store WHERE session_id = 'sid_main' ORDER BY id ASC"
-        ).fetchall()
+        rows_before = conn.execute("SELECT id, message FROM message_store WHERE session_id = 'sid_main' ORDER BY id ASC").fetchall()
     asst_id_before = rows_before[2][0]
 
     history.update_last_user_content("updated user query")
 
     with sqlite3.connect(db_path) as conn:
-        rows_after = conn.execute(
-            "SELECT id, message FROM message_store WHERE session_id = 'sid_main' ORDER BY id ASC"
-        ).fetchall()
+        rows_after = conn.execute("SELECT id, message FROM message_store WHERE session_id = 'sid_main' ORDER BY id ASC").fetchall()
     asst_id_after = rows_after[2][0]
 
     assert asst_id_after == asst_id_before
-    assert history.get_messages() == [
-        {"role": "system", "content": "sys prompt"},
-        {"role": "user", "content": "updated user query"},
-        {"role": "assistant", "content": "response text"},
-    ]
+    assert history.get_messages() == [{"role": "system", "content": "sys prompt"}, {"role": "user", "content": "updated user query"}, {"role": "assistant", "content": "response text"}]
     assert other.get_messages() == [{"role": "user", "content": "other query"}]
 
 
@@ -401,11 +378,7 @@ def test_json_update_last_user_content(tmp_path):
 
     history.update_last_user_content("modified user")
 
-    assert history.get_messages() == [
-        {"role": "system", "content": "sys prompt"},
-        {"role": "user", "content": "modified user"},
-        {"role": "assistant", "content": "asst text"},
-    ]
+    assert history.get_messages() == [{"role": "system", "content": "sys prompt"}, {"role": "user", "content": "modified user"}, {"role": "assistant", "content": "asst text"}]
 
 
 def test_fork_doc_chat_history_ignores_system_only_destination(tmp_path, monkeypatch):

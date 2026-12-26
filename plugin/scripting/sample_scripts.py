@@ -19,20 +19,12 @@ if TYPE_CHECKING:
 
 _SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
 
-SAMPLE_FILES: tuple[tuple[str, str], ...] = (
-    ("LowPolySunset", "low_poly_sunset.py"),
-    ("Penguin E-Bike", "penguin_ebike.py"),
-)
+SAMPLE_FILES: tuple[tuple[str, str], ...] = (("LowPolySunset", "low_poly_sunset.py"), ("Penguin E-Bike", "penguin_ebike.py"))
 
 SAMPLES_DISPLAY_PREFIX = next(row.display_prefix for row in PICKER_WIRING if row.origin == SCRIPT_ORIGIN_SAMPLES)
 
 # LowPolySunset spans full Draw-page width, so Writer defaults to the more compact Penguin E-Bike.
-_DEFAULT_SAMPLE_BY_DOC_TYPE: dict[DocumentType, str] = {
-    DocumentType.WRITER: "Penguin E-Bike",
-    DocumentType.CALC: "LowPolySunset",
-    DocumentType.DRAW: "LowPolySunset",
-    DocumentType.IMPRESS: "LowPolySunset",
-}
+_DEFAULT_SAMPLE_BY_DOC_TYPE: dict[DocumentType, str] = {DocumentType.WRITER: "Penguin E-Bike", DocumentType.CALC: "LowPolySunset", DocumentType.DRAW: "LowPolySunset", DocumentType.IMPRESS: "LowPolySunset"}
 
 _SUPPORTED_DOC_TYPES = frozenset((DocumentType.WRITER, DocumentType.CALC, DocumentType.DRAW, DocumentType.IMPRESS))
 

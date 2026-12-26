@@ -11,6 +11,7 @@ MID/downstream on the post-disconnect path, and a single emphasized Solar AC
 Disconnect. Does not invent a partial score; ``agent_score`` stays binary from
 hard fails.
 """
+
 from __future__ import annotations
 
 import sys
@@ -34,10 +35,7 @@ from oracles import (  # noqa: E402
 )
 
 SOLAR_SLD_TASK_ID = "solar_sld_gen"
-_STRING_FAILURE = (
-    "solar_sld_gen requires the headless LO backend; "
-    "the string simulator has no connector routing or page layout"
-)
+_STRING_FAILURE = "solar_sld_gen requires the headless LO backend; the string simulator has no connector routing or page layout"
 _WANT_BOXES = 10
 _WANT_CONNECTORS = 9
 
@@ -67,9 +65,7 @@ def _geometry(node: dict[str, Any]) -> tuple[float, float] | None:
     return None
 
 
-def _role_positions(
-    nodes: list[dict[str, Any]],
-) -> dict[str, list[tuple[float, float]]]:
+def _role_positions(nodes: list[dict[str, Any]]) -> dict[str, list[tuple[float, float]]]:
     out: dict[str, list[tuple[float, float]]] = {}
     for node in nodes:
         if not isinstance(node, dict):
@@ -100,33 +96,15 @@ def _soft_layout(nodes: list[dict[str, Any]]) -> list[str]:
     meter_x = _mean_x("meter")
     source_xs = [x for x in (util_x, meter_x) if x is not None]
     source_x = min(source_xs) if source_xs else None
-    load_xs = [
-        x
-        for x in (
-            _mean_x("backup_subpanel"),
-            _mean_x("main_panel"),
-        )
-        if x is not None
-    ]
+    load_xs = [x for x in (_mean_x("backup_subpanel"), _mean_x("main_panel")) if x is not None]
     load_x = max(load_xs) if load_xs else None
     if source_x is not None and load_x is not None and source_x > load_x + 500:
         # Also accept top→bottom (source above loads).
         util_ys = [p[1] for p in (positions.get("utility") or [])]
-        load_ys = [
-            p[1]
-            for role in ("backup_subpanel", "main_panel")
-            for p in (positions.get(role) or [])
-        ]
-        top_down = (
-            util_ys
-            and load_ys
-            and (sum(util_ys) / len(util_ys)) < (sum(load_ys) / len(load_ys)) - 500
-        )
+        load_ys = [p[1] for role in ("backup_subpanel", "main_panel") for p in (positions.get(role) or [])]
+        top_down = util_ys and load_ys and (sum(util_ys) / len(util_ys)) < (sum(load_ys) / len(load_ys)) - 500
         if not top_down:
-            soft.append(
-                "layout soft: source (utility/meter) not clearly before loads "
-                "(prefer left→right or top→bottom source→load)"
-            )
+            soft.append("layout soft: source (utility/meter) not clearly before loads (prefer left→right or top→bottom source→load)")
 
     main_x = _mean_x("main_panel")
     mid_x = _mean_x("controller")
@@ -135,20 +113,10 @@ def _soft_layout(nodes: list[dict[str, Any]]) -> list[str]:
         # Main should sit closer to utility than the MID does (utility side of
         # the Solar AC Disconnect / post-disconnect MID path).
         if abs(main_x - source_x) > abs(mid_x - source_x) + 1500:
-            soft.append(
-                "layout soft: main panel not on utility side of MID "
-                f"(main_x={main_x:.0f}, mid_x={mid_x:.0f}, source_x={source_x:.0f})"
-            )
-    if (
-        main_x is not None
-        and acd_x is not None
-        and mid_x is not None
-        and source_x is not None
-    ):
+            soft.append(f"layout soft: main panel not on utility side of MID (main_x={main_x:.0f}, mid_x={mid_x:.0f}, source_x={source_x:.0f})")
+    if main_x is not None and acd_x is not None and mid_x is not None and source_x is not None:
         # Prefer Main → ACD → MID along the source→load axis.
-        if not (main_x <= acd_x + 500 and acd_x <= mid_x + 500) and not (
-            mid_x <= acd_x + 500 and acd_x <= main_x + 500
-        ):
+        if not (main_x <= acd_x + 500 and acd_x <= mid_x + 500) and not (mid_x <= acd_x + 500 and acd_x <= main_x + 500):
             # Accept top→bottom stacking as an alternate readable order.
             main_ys = [p[1] for p in (positions.get("main_panel") or [])]
             acd_ys = [p[1] for p in (positions.get("ac_disconnect") or [])]
@@ -158,15 +126,9 @@ def _soft_layout(nodes: list[dict[str, Any]]) -> list[str]:
                 my = sum(main_ys) / len(main_ys)
                 ay = sum(acd_ys) / len(acd_ys)
                 iy = sum(mid_ys) / len(mid_ys)
-                stacked = (my <= ay + 500 and ay <= iy + 500) or (
-                    iy <= ay + 500 and ay <= my + 500
-                )
+                stacked = (my <= ay + 500 and ay <= iy + 500) or (iy <= ay + 500 and ay <= my + 500)
             if not stacked:
-                soft.append(
-                    "layout soft: Solar AC Disconnect not between main panel "
-                    "and MID on the post-disconnect path "
-                    f"(main_x={main_x:.0f}, acd_x={acd_x:.0f}, mid_x={mid_x:.0f})"
-                )
+                soft.append(f"layout soft: Solar AC Disconnect not between main panel and MID on the post-disconnect path (main_x={main_x:.0f}, acd_x={acd_x:.0f}, mid_x={mid_x:.0f})")
 
     # Single emphasized Solar AC Disconnect (ignore long legend/notes boxes).
     ac_boxes = []
@@ -183,24 +145,14 @@ def _soft_layout(nodes: list[dict[str, Any]]) -> list[str]:
     if len(ac_boxes) == 0:
         soft.append("layout soft: no Solar AC Disconnect box counted for emphasis")
     elif len(ac_boxes) > 1:
-        soft.append(
-            f"layout soft: {len(ac_boxes)} Solar AC Disconnect labels "
-            "(prefer a single emphasized disconnect)"
-        )
+        soft.append(f"layout soft: {len(ac_boxes)} Solar AC Disconnect labels (prefer a single emphasized disconnect)")
     return soft
 
 
-def score_solar_sld_example(
-    final_document: str,
-    *,
-    backend: str,
-) -> SolarSldScore:
+def score_solar_sld_example(final_document: str, *, backend: str) -> SolarSldScore:
     """Hard oracle + soft layout notes. String backend fails closed."""
     if backend != "lo":
-        return SolarSldScore(
-            failures=[_STRING_FAILURE],
-            summary=_STRING_FAILURE,
-        )
+        return SolarSldScore(failures=[_STRING_FAILURE], summary=_STRING_FAILURE)
     failures = check_oracle(SOLAR_SLD_TASK_ID, final_document or "")
     data = parse_json_export(final_document or "") or {}
     nodes = draw_nodes(data)
@@ -208,29 +160,13 @@ def score_solar_sld_example(
     connectors = len(draw_connectors(nodes))
     soft: list[str] = []
     if boxes != _WANT_BOXES and boxes >= _SOLAR_BOX_FLOOR:
-        soft.append(
-            f"labeled boxes {boxes} != {_WANT_BOXES} "
-            f"(soft: >= {_SOLAR_BOX_FLOOR} still passes)"
-        )
+        soft.append(f"labeled boxes {boxes} != {_WANT_BOXES} (soft: >= {_SOLAR_BOX_FLOOR} still passes)")
     if connectors != _WANT_CONNECTORS and connectors >= _SOLAR_CONN_FLOOR:
-        soft.append(
-            f"connectors {connectors} != {_WANT_CONNECTORS} "
-            f"(soft: >= {_SOLAR_CONN_FLOOR} still passes)"
-        )
+        soft.append(f"connectors {connectors} != {_WANT_CONNECTORS} (soft: >= {_SOLAR_CONN_FLOOR} still passes)")
     soft.extend(_soft_layout(nodes))
-    summary = (
-        f"solar_sld_gen passed={not failures} boxes={boxes} "
-        f"connectors={connectors}"
-    )
+    summary = f"solar_sld_gen passed={not failures} boxes={boxes} connectors={connectors}"
     if soft:
         summary += " soft=" + "; ".join(soft)
     if failures:
         summary += " failures=" + "; ".join(failures)
-    return SolarSldScore(
-        failures=failures,
-        soft=soft,
-        summary=summary,
-        passed=not failures,
-        box_count=boxes,
-        connector_count=connectors,
-    )
+    return SolarSldScore(failures=failures, soft=soft, summary=summary, passed=not failures, box_count=boxes, connector_count=connectors)

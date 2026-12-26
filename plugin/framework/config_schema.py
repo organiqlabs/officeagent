@@ -297,14 +297,7 @@ _DEFAULT_PYTHON_SCRIPTS = {
 # ``if __name__ == "__main__": run()`` is the previous function-wrapped sample —
 # Run Python Script already execs at module top-level with ``__name__ == "__main__"``.
 # Proxy method renames (WA-API-NAMES) also retire the sample's old call names.
-_LEGACY_UNIVERSAL_SAMPLE_MARKERS = (
-    'cell_address="A1"',
-    "wa.shape.upsert_shape(",
-    "Hello from Python SDK",
-    'if __name__ == "__main__":\n    run()',
-    "wa.writer.apply_document_content(",
-    "wa.calc.insert_cell_html(",
-)
+_LEGACY_UNIVERSAL_SAMPLE_MARKERS = ('cell_address="A1"', "wa.shape.upsert_shape(", "Hello from Python SDK", 'if __name__ == "__main__":\n    run()', "wa.writer.apply_document_content(", "wa.calc.insert_cell_html(")
 
 
 # Default endpoint normalizer.
@@ -522,15 +515,7 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
             out[k] = "-1" if k == "seed" else ""
 
     # 2. Non-dict map reset
-    for dict_key in (
-        "openrouter_chat_extra",
-        "reasoning_effort",
-        "api_keys_by_endpoint",
-        "audio_support_map",
-        "vision_support_map",
-        "saved_python_scripts",
-        "doc.grammar_proofreader_model",
-    ):
+    for dict_key in ("openrouter_chat_extra", "reasoning_effort", "api_keys_by_endpoint", "audio_support_map", "vision_support_map", "saved_python_scripts", "doc.grammar_proofreader_model"):
         if dict_key in out and not isinstance(out[dict_key], dict):
             log.warning("Invalid %s (not a dict), resetting to {}", dict_key)
             out[dict_key] = {}
@@ -586,11 +571,7 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
             try:
                 coerced_val = parser(val)
             except ValueError as exc:
-                raise _schema_validation_error(
-                    schema,
-                    f"Invalid configuration value for {key}: not an {'integer' if schema_type == 'int' else 'number'}",
-                    {"key": key, "value": val, "reason": "parse"},
-                ) from exc
+                raise _schema_validation_error(schema, f"Invalid configuration value for {key}: not an {'integer' if schema_type == 'int' else 'number'}", {"key": key, "value": val, "reason": "parse"}) from exc
 
             out_of_range = False
             try:
@@ -604,20 +585,12 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
                 pass
 
             if out_of_range:
-                raise _schema_validation_error(
-                    schema,
-                    f"Invalid configuration value for {key}: out of range",
-                    {"key": key, "value": val},
-                )
+                raise _schema_validation_error(schema, f"Invalid configuration value for {key}: out of range", {"key": key, "value": val})
             out[key] = coerced_val
 
         elif schema_type == "boolean":
             if not _strict_bool_ok(val):
-                raise ConfigValidationError(
-                    f"Invalid configuration value for {key}: not a boolean",
-                    code="CONFIG_INVALID_VALUE",
-                    details={"key": key, "value": val},
-                )
+                raise ConfigValidationError(f"Invalid configuration value for {key}: not a boolean", code="CONFIG_INVALID_VALUE", details={"key": key, "value": val})
             out[key] = as_bool(val)
 
         elif schema_type == "list":
@@ -626,11 +599,7 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
             elif isinstance(val, str) and val.strip():
                 out[key] = [val.strip()]
             else:
-                raise ConfigValidationError(
-                    f"Invalid configuration value for {key}: not a list",
-                    code="CONFIG_INVALID_VALUE",
-                    details={"key": key, "value": val},
-                )
+                raise ConfigValidationError(f"Invalid configuration value for {key}: not a list", code="CONFIG_INVALID_VALUE", details={"key": key, "value": val})
 
         elif schema_type == "string":
             out[key] = "" if val is None else str(val)

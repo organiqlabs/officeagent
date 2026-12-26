@@ -140,13 +140,8 @@ class TestFormulaPoolSupervisor:
         assert res.get("status") == "ok"
 
     def test_execute_payload_carries_image_formats_and_calc_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(
-            "compute_service.worker_base.BaseProcessWorker.respawn",
-            lambda self, timeout_sec=0.0, deadline=None: None,
-        )
-        pool = FormulaProcessPool(
-            settings=ComputeSettings(workers=1, idle_worker_ttl_sec=0, image_formats=("jpeg", "png"))
-        )
+        monkeypatch.setattr("compute_service.worker_base.BaseProcessWorker.respawn", lambda self, timeout_sec=0.0, deadline=None: None)
+        pool = FormulaProcessPool(settings=ComputeSettings(workers=1, idle_worker_ttl_sec=0, image_formats=("jpeg", "png")))
         seen: dict[str, Any] = {}
 
         def _execute(payload: dict[str, Any], timeout_sec: float, *, req_id: str | None = None) -> dict[str, Any]:
@@ -1188,7 +1183,6 @@ class TestFormulaPoolSupervisor:
         finally:
             pool.shutdown()
 
-
     def test_shared_session_balances_across_least_loaded_worker(self) -> None:
         """New shared sessions must be assigned to the worker holding the fewest active sessions."""
         pool = FormulaProcessPool(settings=ComputeSettings(workers=2, default_timeout_sec=15))
@@ -1917,20 +1911,8 @@ def test_idle_ttl_zero_or_none_does_not_start_reaper(monkeypatch: pytest.MonkeyP
         pool_none.shutdown()
 
 
-@pytest.mark.parametrize(
-    ("make_deadline", "expected_alarm"),
-    [
-        pytest.param(lambda: Deadline(2.0), 2, id="full-remaining-second"),
-        pytest.param(
-            lambda: Deadline.from_absolute(1.0, time.monotonic() + 0.3),
-            1,
-            id="lifts-one-second-budget-once",
-        ),
-    ],
-)
-def test_run_execution_alarm_budget(
-    monkeypatch: pytest.MonkeyPatch, make_deadline, expected_alarm: int
-) -> None:
+@pytest.mark.parametrize(("make_deadline", "expected_alarm"), [pytest.param(lambda: Deadline(2.0), 2, id="full-remaining-second"), pytest.param(lambda: Deadline.from_absolute(1.0, time.monotonic() + 0.3), 1, id="lifts-one-second-budget-once")])
+def test_run_execution_alarm_budget(monkeypatch: pytest.MonkeyPatch, make_deadline, expected_alarm: int) -> None:
     """_run_execution arms the expected child alarm and host IPC grace."""
     from compute_service.worker_base import BaseProcessWorker
     from plugin.scripting.config_limits import HOST_IPC_READ_GRACE_SEC
@@ -2394,11 +2376,7 @@ def test_new_session_presend_timeout_does_not_insert_stale_row() -> None:
             nonlocal fail_next
             if fail_next:
                 fail_next = False
-                return {
-                    "status": "error",
-                    "code": ec.EXECUTION_TIMEOUT,
-                    "error": "Execution exceeded maximum timeout of 1 second.",
-                }
+                return {"status": "error", "code": ec.EXECUTION_TIMEOUT, "error": "Execution exceeded maximum timeout of 1 second."}
             return real_execute(*args, **kwargs)
 
         worker.execute = mock_execute  # type: ignore[method-assign]

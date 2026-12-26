@@ -11,13 +11,7 @@ from plugin.writer.structural import CloneHeadingBlock, NavGotoPage, _resolve_pa
 
 
 def _doc():
-    return WriterDocStub(
-        [
-            ElementStub("Preamble"),
-            ElementStub("Alpha", outline_level=1),
-            ElementStub("body"),
-        ]
-    )
+    return WriterDocStub([ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body")])
 
 
 def _ctx(doc):
@@ -130,12 +124,7 @@ def test_clone_heading_block_with_table(monkeypatch):
             return super().getPropertyValue(name)
 
     table = TableStub()
-    elements = [
-        ParaStub("Heading A", outline_level=1, style="Heading 1"),
-        ParaStub("Body text", outline_level=0, style="Standard"),
-        table,
-        ParaStub("Heading B", outline_level=1, style="Heading 1"),
-    ]
+    elements = [ParaStub("Heading A", outline_level=1, style="Heading 1"), ParaStub("Body text", outline_level=0, style="Standard"), table, ParaStub("Heading B", outline_level=1, style="Heading 1")]
     doc = WriterDocStub(elements)
     inserted_strings = []
     created_cursors = []

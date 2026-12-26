@@ -24,7 +24,4 @@ def __getattr__(name: str) -> Any:
         raise AttributeError(name)
     if name in __all__:
         raise AttributeError(f"writeragent.{name} is only available while a Python script is running.")
-    raise AttributeError(
-        f"writeragent.{name} is not available in this build. "
-        "Document tool APIs require OfficeAgent; use wa.scripts / wa.doc for named scripts."
-    )
+    raise AttributeError(f"writeragent.{name} is not available in this build. Document tool APIs require OfficeAgent; use wa.scripts / wa.doc for named scripts.")

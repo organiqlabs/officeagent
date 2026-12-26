@@ -55,29 +55,14 @@ from typing import Any, TypeGuard, cast
 
 from com.sun.star.uno import RuntimeException
 
-from plugin.calc.datetime_wire import (
-    datetime_serial,
-    duration_serial_from_iso,
-    match_iso_duration,
-    parse_iso_temporal,
-    time_day_fraction,
-)
+from plugin.calc.datetime_wire import datetime_serial, duration_serial_from_iso, match_iso_duration, parse_iso_temporal, time_day_fraction
 from plugin.framework.errors import format_error_message
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import uno_any
 
 log = logging.getLogger(__name__)
 
-_CALC_ERROR_TOKEN_CODES: dict[str, int] = {
-    "#VALUE!": 519,
-    "#NUM!": 503,
-    "#DIV/0!": 532,
-    "#N/A": 0x7FFF,
-    "#N/A N/A": 0x7FFF,
-    "#REF!": 524,
-    "#NAME?": 525,
-    "#NULL!": 521,
-}
+_CALC_ERROR_TOKEN_CODES: dict[str, int] = {"#VALUE!": 519, "#NUM!": 503, "#DIV/0!": 532, "#N/A": 0x7FFF, "#N/A N/A": 0x7FFF, "#REF!": 524, "#NAME?": 525, "#NULL!": 521}
 
 # Same spelling as coerce._ERR_NUMBER_RE in the worker.
 _ERR_NUMBER_RE = re.compile(r"Err:([0-9]{3})", re.IGNORECASE)
@@ -319,13 +304,7 @@ def is_failed_run_text(text: str) -> bool:
 
     User code that returns such text itself is indistinguishable and counts too.
     """
-    prefixes = (
-        "Error:",
-        _venv_not_found_text(),
-        _timed_out_text(),
-        _error_text_template().partition("{0}")[0].strip(),
-        _main_thread_timeout_template().partition("{0}")[0].strip(),
-    )
+    prefixes = ("Error:", _venv_not_found_text(), _timed_out_text(), _error_text_template().partition("{0}")[0].strip(), _main_thread_timeout_template().partition("{0}")[0].strip())
     # An empty prefix would match everything.
     return text.startswith(tuple(p for p in prefixes if p))
 

@@ -27,11 +27,7 @@ from unittest.mock import MagicMock
 
 from plugin.framework.service import ServiceRegistry
 from plugin.mcp_server.mcp_protocol import MCPProtocolHandler
-from tests.mcp_server.writer_full_layout import (
-    extract_full_writer_layout,
-    get_writer_tool_registry,
-    run_randomized_mcp_fuzz,
-)
+from tests.mcp_server.writer_full_layout import extract_full_writer_layout, get_writer_tool_registry, run_randomized_mcp_fuzz
 
 
 def log(msg: str = "") -> None:
@@ -46,12 +42,7 @@ def main():
     parser.add_argument("--duration", type=float, default=None, help="Duration in seconds to run (overrides --steps)")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility (default: 42)")
     parser.add_argument("--mutate-rate", type=float, default=0.08, help="Malformed argument mutation rate (default: 0.08)")
-    parser.add_argument(
-        "--pair-bias",
-        type=float,
-        default=0.4,
-        help="After a nested mutate, probability of a read/apply follow-up (0 disables; default 0.4)",
-    )
+    parser.add_argument("--pair-bias", type=float, default=0.4, help="After a nested mutate, probability of a read/apply follow-up (0 disables; default 0.4)")
     parser.add_argument("--verbose", action="store_true", help="Print tool call distribution breakdown")
     args = parser.parse_args()
 
@@ -73,10 +64,7 @@ def main():
     services.register("main_thread", main_thread)
 
     config_svc = MagicMock()
-    config_dict = {
-        "mcp_enabled": True,
-        "mcp_port": 18765,
-    }
+    config_dict = {"mcp_enabled": True, "mcp_port": 18765}
     config_svc.proxy_for.return_value = config_dict
     config_svc.get.side_effect = lambda k, d=None: config_dict.get(k, config_dict.get(k.split(".")[-1], d))
     services.register("config", config_svc)
@@ -98,23 +86,13 @@ def main():
     log(f"Loaded {len(all_tools)} {app_name} tools ({len(layout['core_tools'])} core, {len(layout['specialized_tools'])} specialized across {len(layout['domain_map'])} domains).")
 
     mode_str = f"duration={args.duration}s" if args.duration else f"steps={args.steps}"
-    log(
-        f"Starting FizzBee randomized MCP fuzzing ({mode_str}, seed={args.seed}, "
-        f"mutation_rate={args.mutate_rate}, pair_bias={args.pair_bias})..."
-    )
+    log(f"Starting FizzBee randomized MCP fuzzing ({mode_str}, seed={args.seed}, mutation_rate={args.mutate_rate}, pair_bias={args.pair_bias})...")
 
     try:
-        result = run_randomized_mcp_fuzz(
-            handler=handler,
-            all_tools=all_tools,
-            steps=args.steps,
-            duration_sec=args.duration,
-            seed=args.seed,
-            mutate_error_rate=args.mutate_rate,
-            pair_bias=args.pair_bias,
-        )
+        result = run_randomized_mcp_fuzz(handler=handler, all_tools=all_tools, steps=args.steps, duration_sec=args.duration, seed=args.seed, mutate_error_rate=args.mutate_rate, pair_bias=args.pair_bias)
     except Exception as e:
         import traceback
+
         log(f"\nEXCEPTION OCCURRED: {e}\n{traceback.format_exc()}")
         return 1
 

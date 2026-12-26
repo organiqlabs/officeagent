@@ -79,7 +79,7 @@ def _a1_in_bounds(span: str) -> bool:
     for part in span.split(":"):
         part = part.replace("$", "")
         letters = part.rstrip("0123456789")
-        digits = part[len(letters):]
+        digits = part[len(letters) :]
         if letters and (len(letters) > 3 or column_to_index(letters) > MAX_COL):
             return False
         if digits and not 1 <= int(digits) <= MAX_ROW + 1:
@@ -91,14 +91,7 @@ def _unresolved(raw: str, note: str = "") -> ResolvedDep:
     return ResolvedDep(original=raw, a1="", kind="unresolved", note=note)
 
 
-def _anchor_snapshot(
-    raw: str,
-    anchor: str,
-    model: ExcelWorkbookModel,
-    sheet_hint: str,
-    *,
-    label: str,
-) -> ResolvedDep:
+def _anchor_snapshot(raw: str, anchor: str, model: ExcelWorkbookModel, sheet_hint: str, *, label: str) -> ResolvedDep:
     snap = _lookup_anchor(model, anchor, sheet_hint=sheet_hint)
     if snap:
         return ResolvedDep(original=raw, a1=snap, kind="anchor_snapshot", note=f"{label} → {snap}")

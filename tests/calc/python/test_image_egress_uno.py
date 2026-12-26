@@ -71,11 +71,7 @@ def _autocalc_off(doc: Any) -> Iterator[None]:
 @with_native_doc("calc")
 def test_reanchored_plot_slots_chain_reuse_and_sweep_uno(ctx, doc):
     """Live Calc re-anchors slots beyond the formula cell; the owner tag still finds them."""
-    from plugin.calc.python.image_egress import (
-        _anchored_plot_slots,
-        _insert_image_result_on_sheet_impl,
-        _read_plot_tag,
-    )
+    from plugin.calc.python.image_egress import _anchored_plot_slots, _insert_image_result_on_sheet_impl, _read_plot_tag
 
     sheet = doc.getSheets().getByIndex(0)
     draw_page = sheet.getDrawPage()
@@ -84,9 +80,7 @@ def test_reanchored_plot_slots_chain_reuse_and_sweep_uno(ctx, doc):
     controller.setActiveSheet(sheet)
     # With no formula code, the selected cell is the plot owner.
     controller.select(cell)
-    payloads = [
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(3)
-    ]
+    payloads = [{"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(3)]
 
     def run(count: int) -> list:
         for i in range(count):
@@ -122,9 +116,7 @@ def test_plot_follows_formula_after_row_and_column_insert_uno(ctx, doc):
     draw_page = sheet.getDrawPage()
     controller = doc.getCurrentController()
     controller.setActiveSheet(sheet)
-    payloads = [
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(2)
-    ]
+    payloads = [{"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(2)]
 
     inserted_row = False
     inserted_col = False
@@ -205,11 +197,7 @@ def test_dragged_plot_is_refreshed_in_place_uno(ctx, doc):
 @with_native_doc("calc")
 def test_pasted_plot_copy_survives_recalc_uno(ctx, doc):
     """A copy-pasted plot gets a non-slot name from Calc and survives recalc."""
-    from plugin.calc.python.image_egress import (
-        _insert_image_result_on_sheet_impl,
-        _plot_slot_index,
-        _read_plot_tag,
-    )
+    from plugin.calc.python.image_egress import _insert_image_result_on_sheet_impl, _plot_slot_index, _read_plot_tag
 
     sheet = doc.getSheets().getByIndex(0)
     draw_page = sheet.getDrawPage()
@@ -263,9 +251,7 @@ def test_py_plot_joins_formula_undo_step_uno(ctx, doc):
     code = "result = 4107"
     formula = f'=PY("{code}")'
 
-    payloads = [
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(3)
-    ]
+    payloads = [{"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10)} for i in range(3)]
 
     def place(count: int) -> None:
         for i in range(count):
@@ -285,10 +271,7 @@ def test_py_plot_joins_formula_undo_step_uno(ctx, doc):
             place(2)
             assert list(um.getAllUndoActionTitles()) == undo_titles
             assert draw_page.getCount() == 2
-            assert [draw_page.getByIndex(i).getPropertyValue("Name").split(" ")[0] for i in range(2)] == [
-                "WriterAgentPlot",
-                "WriterAgentPlot_2",
-            ]
+            assert [draw_page.getByIndex(i).getPropertyValue("Name").split(" ")[0] for i in range(2)] == ["WriterAgentPlot", "WriterAgentPlot_2"]
 
             # Step 2: Undo removes formula and plots.
             um.undo()
@@ -424,13 +407,7 @@ def test_tool_plot_insert_is_one_undo_step_uno(ctx, doc):
     def shape_facts(shape) -> tuple:
         pos = shape.getPosition()
         size = shape.getSize()
-        return (
-            shape.getPropertyValue("Name"),
-            _cell_address_key(shape.getPropertyValue("Anchor")),
-            (pos.X, pos.Y),
-            (size.Width, size.Height),
-            shape.getPropertyValue("Graphic").SizePixel.Width,
-        )
+        return (shape.getPropertyValue("Name"), _cell_address_key(shape.getPropertyValue("Anchor")), (pos.X, pos.Y), (size.Width, size.Height), shape.getPropertyValue("Graphic").SizePixel.Width)
 
     _insert_image_result_on_sheet_impl(p0, doc=doc, image_index=0, image_count=2)
     _insert_image_result_on_sheet_impl(p1, doc=doc, image_index=1, image_count=2)
@@ -651,10 +628,7 @@ def test_clear_image_results_on_sheet_removes_slots_without_undo_uno(ctx, doc):
     draw_page = sheet.getDrawPage()
     um = doc.getUndoManager()
     code = "result = [f1, f2]"
-    payloads = [
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(20, 10)},
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(24, 12)},
-    ]
+    payloads = [{"__wa_payload__": "image", "format": "png", "data": png_bytes(20, 10)}, {"__wa_payload__": "image", "format": "png", "data": png_bytes(24, 12)}]
     b3 = sheet.getCellByPosition(1, 2)
     try:
         while draw_page.getCount():
@@ -692,10 +666,7 @@ def test_plot_slots_survive_xlsx_reload_uno(ctx, doc):
     draw_page = sheet.getDrawPage()
     um = doc.getUndoManager()
     code = "result = [f1, f2, f3]"
-    payloads = [
-        {"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10 + i)}
-        for i in range(3)
-    ]
+    payloads = [{"__wa_payload__": "image", "format": "png", "data": png_bytes(20 + i, 10 + i)} for i in range(3)]
     b3 = sheet.getCellByPosition(1, 2)
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     hidden_prop = PropertyValue()
@@ -836,11 +807,7 @@ def _writeragent_plots(page):
     ``settled_shapes`` waits out ``SvxShape::~SvxShape`` on the bridge release
     thread before the page is walked (docs/framework/uno-test-lifecycle.md).
     """
-    return [
-        shape
-        for shape in settled_shapes(page)
-        if str(shape.getPropertyValue("Name")).startswith("WriterAgentPlot")
-    ]
+    return [shape for shape in settled_shapes(page) if str(shape.getPropertyValue("Name")).startswith("WriterAgentPlot")]
 
 
 @native_test

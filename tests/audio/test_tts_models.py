@@ -17,21 +17,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.audio.model_cache_paths import (
-    KOKORO_MODEL_FILENAME,
-    KOKORO_VOICES_FILENAME,
-)
-from plugin.audio.tts_models import (
-    _KOKORO_RELEASE_BASE,
-    PIPER_ONNX_MIN_BYTES,
-    _download_piper_pair,
-    _download_to,
-    _next_item,
-    _piper_pair_ready,
-    DownloadOutcome,
-    resolve_kokoro_model_files,
-    resolve_piper_model_file,
-)
+from plugin.audio.model_cache_paths import KOKORO_MODEL_FILENAME, KOKORO_VOICES_FILENAME
+from plugin.audio.tts_models import _KOKORO_RELEASE_BASE, PIPER_ONNX_MIN_BYTES, _download_piper_pair, _download_to, _next_item, _piper_pair_ready, DownloadOutcome, resolve_kokoro_model_files, resolve_piper_model_file
 from plugin.audio.tts_service import Utterance
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 
@@ -39,10 +26,7 @@ from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 @pytest.fixture(autouse=True)
 def _no_retry_backoff(monkeypatch):
     """Skip retry backoff sleeps while preserving cancellation checks."""
-    monkeypatch.setattr(
-        "plugin.audio.tts_models._sleep_cancellable",
-        lambda unused_duration, cancel: not is_cancelled(cancel),
-    )
+    monkeypatch.setattr("plugin.audio.tts_models._sleep_cancellable", lambda unused_duration, cancel: not is_cancelled(cancel))
 
 
 def _isolate_home_cache(tmp_path, monkeypatch):
@@ -258,9 +242,7 @@ def test_overlapping_downloads_cancel_owner_waiter_becomes_owner(tmp_path):
 
     def run_owner():
         nonlocal outcome_owner
-        outcome_owner = _download_to(
-            "https://example.com/model", str(dest), cancel=cancel_owner
-        )
+        outcome_owner = _download_to("https://example.com/model", str(dest), cancel=cancel_owner)
 
     def run_waiter():
         nonlocal outcome_waiter
@@ -345,10 +327,7 @@ def test_resolve_piper_model_file_reports_lessac_fallback(tmp_path, monkeypatch)
         resolved = resolve_piper_model_file("de_DE-thorsten-medium", on_status=messages.append)
 
     assert resolved == str(cache_dir / "en_US-lessac-medium.onnx")
-    assert messages == [
-        "Downloading Piper voice Thorsten…",
-        "Couldn't download Thorsten; using Lessac",
-    ]
+    assert messages == ["Downloading Piper voice Thorsten…", "Couldn't download Thorsten; using Lessac"]
 
 
 def test_resolve_piper_model_file_reports_os_speech_fallback_and_returns_none(tmp_path, monkeypatch):
@@ -367,16 +346,12 @@ def test_resolve_kokoro_model_files_reports_download_failure(tmp_path, monkeypat
     messages: list[str] = []
     _kokoro_cache(tmp_path, monkeypatch)
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), \
-         patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
         model_path, voices_path = resolve_kokoro_model_files(on_status=messages.append)
 
     assert model_path.endswith("kokoro-v1.0.onnx")
     assert voices_path.endswith("voices-v1.0.bin")
-    assert messages == [
-        "Downloading Kokoro voice model…",
-        "Couldn't download Kokoro; using OS speech",
-    ]
+    assert messages == ["Downloading Kokoro voice model…", "Couldn't download Kokoro; using OS speech"]
 
 
 def test_resolve_kokoro_model_files_downloads_multilingual_release(tmp_path, monkeypatch):
@@ -390,15 +365,11 @@ def test_resolve_kokoro_model_files_downloads_multilingual_release(tmp_path, mon
             handle.write(b"asset")
         return DownloadOutcome.OK
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
         model_path, voices_path = resolve_kokoro_model_files()
 
     urls = [url for url, _dest in downloaded]
-    assert urls == [
-        f"{_KOKORO_RELEASE_BASE}/{KOKORO_VOICES_FILENAME}",
-        f"{_KOKORO_RELEASE_BASE}/{KOKORO_MODEL_FILENAME}",
-    ]
+    assert urls == [f"{_KOKORO_RELEASE_BASE}/{KOKORO_VOICES_FILENAME}", f"{_KOKORO_RELEASE_BASE}/{KOKORO_MODEL_FILENAME}"]
     assert model_path == str(cache_dir / "kokoro-v1.0.onnx")
     assert voices_path == str(cache_dir / "voices-v1.0.bin")
 
@@ -417,16 +388,12 @@ def test_resolve_kokoro_model_files_supersedes_english_only_cache(tmp_path, monk
             handle.write(b"new")
         return DownloadOutcome.OK
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
         model_path, voices_path = resolve_kokoro_model_files()
 
     assert model_path == str(cache_dir / "kokoro-v1.0.onnx")
     assert voices_path == str(cache_dir / "voices-v1.0.bin")
-    assert downloaded == [
-        f"{_KOKORO_RELEASE_BASE}/{KOKORO_VOICES_FILENAME}",
-        f"{_KOKORO_RELEASE_BASE}/{KOKORO_MODEL_FILENAME}",
-    ]
+    assert downloaded == [f"{_KOKORO_RELEASE_BASE}/{KOKORO_VOICES_FILENAME}", f"{_KOKORO_RELEASE_BASE}/{KOKORO_MODEL_FILENAME}"]
     assert (cache_dir / "kokoro-v0_19.onnx").read_bytes() == b"old-model"
     assert (cache_dir / "voices.bin").read_bytes() == b"old-voices"
 
@@ -441,8 +408,7 @@ def test_resolve_kokoro_model_files_reuses_v1_cache(tmp_path, monkeypatch):
     (cache_dir / "kokoro-v1.0.onnx").write_bytes(b"model")
     (cache_dir / "voices-v1.0.bin").write_bytes(b"voices")
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to") as download_mock:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to") as download_mock:
         model_path, voices_path = resolve_kokoro_model_files()
 
     download_mock.assert_not_called()
@@ -456,10 +422,7 @@ def test_resolve_kokoro_model_files_honors_env_overrides(tmp_path):
     model.write_bytes(b"m")
     voices.write_bytes(b"v")
 
-    with patch.dict(
-        "os.environ",
-        {"KOKORO_MODEL_PATH": str(model), "KOKORO_VOICES_PATH": str(voices)},
-    ), patch("plugin.audio.tts_models._download_to") as download_mock:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": str(model), "KOKORO_VOICES_PATH": str(voices)}), patch("plugin.audio.tts_models._download_to") as download_mock:
         model_path, voices_path = resolve_kokoro_model_files()
 
     download_mock.assert_not_called()
@@ -476,8 +439,7 @@ def test_resolve_kokoro_model_files_reuses_pipecat_without_download(tmp_path, mo
     (pipecat / "kokoro-v1.0.onnx").write_bytes(b"model")
     (pipecat / "voices-v1.0.bin").write_bytes(b"voices")
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to") as download_mock:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to") as download_mock:
         model_path, voices_path = resolve_kokoro_model_files()
 
     download_mock.assert_not_called()
@@ -501,8 +463,7 @@ def test_resolve_kokoro_model_files_downloads_missing_sibling_beside_probe_hit(t
             handle.write(b"voices")
         return DownloadOutcome.OK
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to", side_effect=_fake_download_to):
         model_path, voices_path = resolve_kokoro_model_files()
 
     assert model_path == str(pipecat / "kokoro-v1.0.onnx")
@@ -681,8 +642,7 @@ def test_zero_byte_canonical_kokoro_triggers_download(tmp_path, monkeypatch):
             f.write(b"m")
         return DownloadOutcome.OK
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
         resolve_kokoro_model_files()
 
     assert download_called
@@ -696,8 +656,7 @@ def test_kokoro_env_override_1_byte_returned_as_is(tmp_path, monkeypatch):
     custom_model = tmp_path / "custom.onnx"
     custom_model.write_bytes(b"x")
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": str(custom_model), "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("urllib.request.urlopen") as mock_url:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": str(custom_model), "KOKORO_VOICES_PATH": ""}, clear=False), patch("urllib.request.urlopen") as mock_url:
         m_path, v_path = resolve_kokoro_model_files()
 
     mock_url.assert_not_called()
@@ -711,8 +670,7 @@ def test_kokoro_missing_override_never_downloads(tmp_path, monkeypatch):
     monkeypatch.setattr("plugin.audio.tts_models.KOKORO_VOICES_MIN_BYTES", 1)
     missing_model = tmp_path / "missing-custom.onnx"
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": str(missing_model), "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to") as download_mock:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": str(missing_model), "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to") as download_mock:
         m_path, _v_path = resolve_kokoro_model_files()
 
     download_mock.assert_not_called()
@@ -728,8 +686,7 @@ def test_kokoro_tilde_small_override_never_overwritten(tmp_path, monkeypatch):
     custom_model.parent.mkdir(parents=True)
     custom_model.write_bytes(b"small")
 
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "~/models/custom.onnx", "KOKORO_VOICES_PATH": ""}, clear=False), \
-         patch("plugin.audio.tts_models._download_to") as download_mock:
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "~/models/custom.onnx", "KOKORO_VOICES_PATH": ""}, clear=False), patch("plugin.audio.tts_models._download_to") as download_mock:
         m_path, _v_path = resolve_kokoro_model_files()
 
     download_mock.assert_not_called()
@@ -843,8 +800,7 @@ def test_disk_space_below_floor_emits_status_and_remembers_failure(tmp_path, mon
 
     utt = tts._begin_utterance()
     try:
-        with patch("shutil.disk_usage", return_value=mock_usage), \
-             patch("urllib.request.urlopen") as mock_url:
+        with patch("shutil.disk_usage", return_value=mock_usage), patch("urllib.request.urlopen") as mock_url:
             resolve_kokoro_model_files(on_status=messages.append, utt=utt)
 
         mock_url.assert_not_called()
@@ -870,8 +826,7 @@ def test_piper_disk_space_budgets_only_missing_half(tmp_path, monkeypatch):
         return DownloadOutcome.OK
 
     messages: list[str] = []
-    with patch("shutil.disk_usage", return_value=MagicMock(free=50_000)), \
-         patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
+    with patch("shutil.disk_usage", return_value=MagicMock(free=50_000)), patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
         resolved = resolve_piper_model_file("de_DE-thorsten-medium", on_status=messages.append)
 
     assert resolved == str(onnx_path)
@@ -883,8 +838,7 @@ def test_piper_disk_space_budgets_only_missing_half(tmp_path, monkeypatch):
     dests.clear()
     messages.clear()
 
-    with patch("shutil.disk_usage", return_value=MagicMock(free=50_000)), \
-         patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
+    with patch("shutil.disk_usage", return_value=MagicMock(free=50_000)), patch("plugin.audio.tts_models._download_to", side_effect=fake_download):
         resolved_empty = resolve_piper_model_file("de_DE-thorsten-medium", on_status=messages.append)
 
     assert resolved_empty is None
@@ -912,19 +866,14 @@ def test_kokoro_terminal_failures_reach_call_not_progress(tmp_path, monkeypatch)
     _kokoro_cache(tmp_path, monkeypatch)
 
     sink, events = _recording_sink()
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), \
-         patch("shutil.disk_usage", return_value=MagicMock(free=100)):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), patch("shutil.disk_usage", return_value=MagicMock(free=100)):
         resolve_kokoro_model_files(on_status=sink)
     assert events == [("call", "Not enough disk space to download the voice model.")]
 
     sink2, events2 = _recording_sink()
-    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), \
-         patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+    with patch.dict("os.environ", {"KOKORO_MODEL_PATH": "", "KOKORO_VOICES_PATH": ""}), patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
         resolve_kokoro_model_files(on_status=sink2)
-    assert events2 == [
-        ("progress", "Downloading Kokoro voice model…"),
-        ("call", "Couldn't download Kokoro; using OS speech"),
-    ]
+    assert events2 == [("progress", "Downloading Kokoro voice model…"), ("call", "Couldn't download Kokoro; using OS speech")]
 
 
 def test_piper_terminal_failures_reach_call_not_progress(tmp_path, monkeypatch):
@@ -945,10 +894,7 @@ def test_piper_terminal_failures_reach_call_not_progress(tmp_path, monkeypatch):
     with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
         resolved = resolve_piper_model_file("de_DE-thorsten-medium", on_status=sink2)
     assert resolved == str(cache_dir / "en_US-lessac-medium.onnx")
-    assert events2 == [
-        ("progress", "Downloading Piper voice Thorsten…"),
-        ("call", "Couldn't download Thorsten; using Lessac"),
-    ]
+    assert events2 == [("progress", "Downloading Piper voice Thorsten…"), ("call", "Couldn't download Thorsten; using Lessac")]
 
     # Lessac not cached and both fail: progress Thorsten, progress Lessac, call OS speech.
     (cache_dir / "en_US-lessac-medium.onnx").unlink()
@@ -956,22 +902,14 @@ def test_piper_terminal_failures_reach_call_not_progress(tmp_path, monkeypatch):
     sink3, events3 = _recording_sink()
     with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
         assert resolve_piper_model_file("de_DE-thorsten-medium", on_status=sink3) is None
-    assert events3 == [
-        ("progress", "Downloading Piper voice Thorsten…"),
-        ("progress", "Downloading Piper voice Lessac…"),
-        ("call", "Couldn't download Thorsten; using OS speech"),
-    ]
+    assert events3 == [("progress", "Downloading Piper voice Thorsten…"), ("progress", "Downloading Piper voice Lessac…"), ("call", "Couldn't download Thorsten; using OS speech")]
 
     # Lessac not cached and fallback hits low disk space: notice goes to __call__.
     sink4, events4 = _recording_sink()
     disk_calls = iter([MagicMock(free=10**12), MagicMock(free=0)])
-    with patch("shutil.disk_usage", side_effect=lambda _p: next(disk_calls)), \
-         patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+    with patch("shutil.disk_usage", side_effect=lambda _p: next(disk_calls)), patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
         assert resolve_piper_model_file("de_DE-thorsten-medium", on_status=sink4) is None
-    assert events4 == [
-        ("progress", "Downloading Piper voice Thorsten…"),
-        ("call", "Not enough disk space to download the voice model."),
-    ]
+    assert events4 == [("progress", "Downloading Piper voice Thorsten…"), ("call", "Not enough disk space to download the voice model.")]
 
     # Lessac not cached and fallback download succeeds: progress, progress, clear, call "using Lessac".
     sink5, events5 = _recording_sink()
@@ -986,12 +924,7 @@ def test_piper_terminal_failures_reach_call_not_progress(tmp_path, monkeypatch):
     with patch("plugin.audio.tts_models._download_to", side_effect=_lessac_only):
         resolved5 = resolve_piper_model_file("de_DE-thorsten-medium", on_status=sink5)
     assert resolved5 == str(cache_dir / "en_US-lessac-medium.onnx")
-    assert events5 == [
-        ("progress", "Downloading Piper voice Thorsten…"),
-        ("progress", "Downloading Piper voice Lessac…"),
-        ("clear", ""),
-        ("call", "Couldn't download Thorsten; using Lessac"),
-    ]
+    assert events5 == [("progress", "Downloading Piper voice Thorsten…"), ("progress", "Downloading Piper voice Lessac…"), ("clear", ""), ("call", "Couldn't download Thorsten; using Lessac")]
 
 
 def test_percent_callbacks_throttled(tmp_path):
@@ -1028,39 +961,24 @@ def test_download_to_text_ok_controls_text_and_json_content_types(tmp_path):
     def make_resp(body: bytes, content_type: str) -> _FakeResponse:
         return _FakeResponse(body, {"Content-Type": content_type})
 
-    with patch(
-        "urllib.request.urlopen",
-        return_value=make_resp(b'{"audio": {"sample_rate": 22050}}', "text/plain; charset=utf-8"),
-    ):
+    with patch("urllib.request.urlopen", return_value=make_resp(b'{"audio": {"sample_rate": 22050}}', "text/plain; charset=utf-8")):
         assert _download_to("https://example.com/v.json", str(json_dest), text_ok=True) is DownloadOutcome.OK
     assert json_dest.read_bytes() == b'{"audio": {"sample_rate": 22050}}'
 
     json_dest.unlink()
-    with patch(
-        "urllib.request.urlopen",
-        return_value=make_resp(b'{"audio": {"sample_rate": 22050}}', "application/json; charset=utf-8"),
-    ):
+    with patch("urllib.request.urlopen", return_value=make_resp(b'{"audio": {"sample_rate": 22050}}', "application/json; charset=utf-8")):
         assert _download_to("https://example.com/v.json", str(json_dest), text_ok=True) is DownloadOutcome.OK
 
     json_dest.unlink()
-    with patch(
-        "urllib.request.urlopen",
-        return_value=make_resp(b"<html>error</html>", "text/html; charset=utf-8"),
-    ):
+    with patch("urllib.request.urlopen", return_value=make_resp(b"<html>error</html>", "text/html; charset=utf-8")):
         assert _download_to("https://example.com/v.json", str(json_dest), text_ok=True) is DownloadOutcome.FAILED
     assert not json_dest.exists()
 
-    with patch(
-        "urllib.request.urlopen",
-        return_value=make_resp(b"not-a-model", "text/plain; charset=utf-8"),
-    ):
+    with patch("urllib.request.urlopen", return_value=make_resp(b"not-a-model", "text/plain; charset=utf-8")):
         assert _download_to("https://example.com/v.onnx", str(model_dest)) is DownloadOutcome.FAILED
     assert not model_dest.exists()
 
-    with patch(
-        "urllib.request.urlopen",
-        return_value=make_resp(b'{"error": "rate limited"}', "application/json"),
-    ):
+    with patch("urllib.request.urlopen", return_value=make_resp(b'{"error": "rate limited"}', "application/json")):
         assert _download_to("https://example.com/v.json", str(json_dest)) is DownloadOutcome.FAILED
     assert not json_dest.exists()
 
@@ -1234,12 +1152,7 @@ def _start_stalling_server(resume):
                     if not data:
                         break
                     buf += data
-                header = (
-                    f"HTTP/1.1 200 OK\r\n"
-                    f"Content-Type: application/octet-stream\r\n"
-                    f"Content-Length: {len(_STALL_BODY)}\r\n"
-                    f"Connection: close\r\n\r\n"
-                ).encode("ascii")
+                header = (f"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len(_STALL_BODY)}\r\nConnection: close\r\n\r\n").encode("ascii")
                 try:
                     conn.sendall(header + _STALL_BODY[: 256 * 1024])
                     resume()

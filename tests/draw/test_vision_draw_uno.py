@@ -14,13 +14,7 @@ from unittest.mock import patch
 from plugin.doc.visual_helpers import graphic_objects_in_selection
 from plugin.framework.errors import DocumentDisposedError
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    _windows_should_skip_draw_family_close,
-    close_draw_family_doc,
-    settle_after_draw_family_close,
-    unique_png_bytes,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import _windows_should_skip_draw_family_close, close_draw_family_doc, settle_after_draw_family_close, unique_png_bytes, with_native_doc
 from plugin.vision.vision_runner import run_and_insert_vision_for_selection
 from plugin.writer.images.image_tools import insert_image_at_locator
 
@@ -60,12 +54,7 @@ def test_draw_vision_unnamed_selected_graphic(ctx, doc):
             return {"status": "ok", "helper": "extract_text", "full_text": "draw ocr", "html": "<p>draw ocr</p>"}
 
         with patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision):
-            result = run_and_insert_vision_for_selection(
-                ctx,
-                doc,
-                helper="extract_text",
-                insert_into_document=False,
-            )
+            result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", insert_into_document=False)
         assert result.get("status") == "ok", result
         assert captured, "run_vision was not called"
     finally:
@@ -102,17 +91,8 @@ def test_draw_vision_unnamed_keeps_discovered_shape_across_selection_change_uno(
             del context, cancel
             return {"status": "ok", "helper": "extract_text", "full_text": "draw ocr", "html": "<p>draw ocr</p>"}
 
-        with (
-            patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=wrapped_export),
-            patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision),
-        ):
-            result = run_and_insert_vision_for_selection(
-                ctx,
-                doc,
-                helper="extract_text",
-                insert_into_document=False,
-                on_discovered=lambda _discovered: _select_shape(doc, shape_b),
-            )
+        with patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=wrapped_export), patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision):
+            result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", insert_into_document=False, on_discovered=lambda _discovered: _select_shape(doc, shape_b))
 
         assert result.get("status") == "ok", result
         assert exported_objs == [shape_a]
@@ -146,13 +126,7 @@ def test_draw_vision_named_kept_shape_closed_doc_raises_disposed_uno(ctx, doc):
 
         with patch("plugin.vision.vision_runner.run_vision") as mock_run_vision:
             try:
-                run_and_insert_vision_for_selection(
-                    ctx,
-                    doc,
-                    helper="extract_text",
-                    insert_into_document=False,
-                    on_discovered=close_on_discovered,
-                )
+                run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", insert_into_document=False, on_discovered=close_on_discovered)
                 raise AssertionError("Expected DocumentDisposedError")
             except DocumentDisposedError:
                 pass

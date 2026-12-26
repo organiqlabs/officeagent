@@ -14,18 +14,7 @@ import pytest
 
 from plugin.chatbot.send_state import SendEventKind
 from plugin.chatbot.slash_commands import KEY_ESCAPE, KEY_RETURN, KEY_TAB, KEY_UP, SlashResult
-from plugin.chatbot.slash_popup import (
-    SlashPopupController,
-    _POPUP_MAX_ROWS,
-    _POPUP_ROW_PX,
-    _above_ready_rect,
-    _create_ask_peer_listbox,
-    _hscroll_height,
-    _list_height,
-    _overlay_height,
-    _printable_key_char,
-    _row_index_at_y,
-)
+from plugin.chatbot.slash_popup import SlashPopupController, _POPUP_MAX_ROWS, _POPUP_ROW_PX, _above_ready_rect, _create_ask_peer_listbox, _hscroll_height, _list_height, _overlay_height, _printable_key_char, _row_index_at_y
 
 
 @pytest.fixture(autouse=True)
@@ -117,11 +106,7 @@ class _Query:
 _orig_create_ask_peer_listbox = _create_ask_peer_listbox
 
 
-def _stub_create_ask_peer_listbox(
-    query_control: Any,
-    parent_control: Any = None,
-    send_listener: Any = None,
-) -> Any:
+def _stub_create_ask_peer_listbox(query_control: Any, parent_control: Any = None, send_listener: Any = None) -> Any:
     if getattr(query_control, "_stub_overlay", False):
         new_box = _ListBox()
         host = _Win()
@@ -169,15 +154,7 @@ def _controller(lru: list[str] | None = None) -> tuple[SlashPopupController, Any
     query = _Query()
     query._stub_overlay = True
     query._stub_boxes = []
-    send = SimpleNamespace(
-        query_control=query,
-        slash_popup=None,
-        sync_has_text_from_query=MagicMock(),
-        cached_doc_type=None,
-        dispatch=MagicMock(),
-        frame=None,
-        status_control=None,
-    )
+    send = SimpleNamespace(query_control=query, slash_popup=None, sync_has_text_from_query=MagicMock(), cached_doc_type=None, dispatch=MagicMock(), frame=None, status_control=None)
     with patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=lru or []):
         popup = SlashPopupController(placeholder, send, query)
     query._on_text = popup.on_query_text
@@ -285,10 +262,7 @@ def test_chat_panel_xdl_uses_menulist_for_slash_popup():
 
     root = Path(__file__).resolve().parents[2]
     # Repo: extension/Dialogs/; make release bundle: Dialogs/ at OXT root.
-    candidates = (
-        root / "extension" / "Dialogs" / "ChatPanelDialog.xdl",
-        root / "Dialogs" / "ChatPanelDialog.xdl",
-    )
+    candidates = (root / "extension" / "Dialogs" / "ChatPanelDialog.xdl", root / "Dialogs" / "ChatPanelDialog.xdl")
     xdl = next((p for p in candidates if p.is_file()), None)
     if xdl is None:
         pytest.skip("ChatPanelDialog.xdl not in this tree")
@@ -303,10 +277,7 @@ def test_create_ask_peer_listbox_none_without_peer():
 
 
 def test_combo_placeholder_is_hidden_and_not_used_as_menu():
-    combo = SimpleNamespace(
-        getModel=lambda: SimpleNamespace(getSupportedServiceNames=lambda: ("com.sun.star.awt.UnoControlComboBoxModel",)),
-        visible=True,
-    )
+    combo = SimpleNamespace(getModel=lambda: SimpleNamespace(getSupportedServiceNames=lambda: ("com.sun.star.awt.UnoControlComboBoxModel",)), visible=True)
     combo.setVisible = lambda v: setattr(combo, "visible", v)
     query = _Query()
     send = SimpleNamespace(query_control=query, slash_popup=None)
@@ -381,17 +352,10 @@ def test_enter_exact_continue_send_starts_send_when_has_text_was_false():
     send = popup.send_listener
     query = popup.query_control
     query.text = "/summarize"
-    send.sidebar_state = SimpleNamespace(
-        send=SendButtonState(SendMode.IDLE, has_text=False, has_audio=False, audio_supported=True)
-    )
+    send.sidebar_state = SimpleNamespace(send=SendButtonState(SendMode.IDLE, has_text=False, has_audio=False, audio_supported=True))
 
     def sync_has_text() -> None:
-        send.sidebar_state = SimpleNamespace(
-            send=next_state(
-                send.sidebar_state.send,
-                SendEvent(SendEventKind.TEXT_UPDATED, has_text=True),
-            ).state
-        )
+        send.sidebar_state = SimpleNamespace(send=next_state(send.sidebar_state.send, SendEvent(SendEventKind.TEXT_UPDATED, has_text=True)).state)
 
     send.sync_has_text_from_query = sync_has_text
     events: list[SendEvent] = []
@@ -627,10 +591,7 @@ def test_query_text_post_timeout_does_not_run_inline():
     def _timeout(*_args, **_kwargs):
         raise TimeoutError("marshal post timed out")
 
-    with patch(
-        "plugin.framework.queue_executor.main.post",
-        side_effect=_timeout,
-    ):
+    with patch("plugin.framework.queue_executor.main.post", side_effect=_timeout):
         popup.on_query_text("hello")  # prefix is None → defer hide
         popup.on_query_text("/zzz-not-a-command")  # no command starts with zzz → defer hide
         popup.on_query_text("/")  # matches → defer _show_matches
@@ -984,10 +945,7 @@ def test_queued_show_matches_after_dispose_creates_no_overlay():
     with (
         patch("plugin.chatbot.slash_popup._defer_to_next_turn", side_effect=lambda fn, *a: queued.append((fn, a))),
         patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]),
-        patch(
-            "plugin.chatbot.slash_popup._create_ask_peer_listbox",
-            return_value=(box, floater, (0, 0)),
-        ) as create_overlay,
+        patch("plugin.chatbot.slash_popup._create_ask_peer_listbox", return_value=(box, floater, (0, 0))) as create_overlay,
     ):
         assert popup.on_query_text("/") is True
         assert len(queued) == 1
@@ -1008,11 +966,7 @@ def test_queued_hide_and_accept_after_dispose_do_nothing():
     with patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]):
         popup.on_query_text("/")
 
-    with (
-        patch("plugin.chatbot.slash_popup._defer_to_next_turn", side_effect=lambda fn, *a: queued.append((fn, a))),
-        patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]),
-        patch("plugin.chatbot.slash_popup.run_slash_command") as run_cmd,
-    ):
+    with patch("plugin.chatbot.slash_popup._defer_to_next_turn", side_effect=lambda fn, *a: queued.append((fn, a))), patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]), patch("plugin.chatbot.slash_popup.run_slash_command") as run_cmd:
         # Queue deferred hide, exact accept, and completion accept, then dispose before flushing.
         popup.on_query_text("")
         popup.query_control.text = "/help"
@@ -1050,10 +1004,7 @@ def test_overlay_keystroke_creates_one_overlay_per_keystroke():
     with (
         patch("plugin.chatbot.slash_popup._defer_to_next_turn", side_effect=lambda fn, *a: queued.append((fn, a))),
         patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]),
-        patch(
-            "plugin.chatbot.slash_popup._create_ask_peer_listbox",
-            return_value=(box, floater, (0, 0)),
-        ) as create_overlay,
+        patch("plugin.chatbot.slash_popup._create_ask_peer_listbox", return_value=(box, floater, (0, 0))) as create_overlay,
     ):
         assert popup.handle_key(0, 0, "h", from_overlay=True) is True
         assert len(queued) == 1
@@ -1100,10 +1051,7 @@ def test_non_slash_text_while_open_queues_hide():
 def test_pending_show_followed_by_non_slash_text_leaves_popup_closed():
     popup, _box = _controller()
     posted, capture = _capture_posts()
-    with (
-        patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]),
-        patch("plugin.framework.queue_executor.main.post", side_effect=capture),
-    ):
+    with patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]), patch("plugin.framework.queue_executor.main.post", side_effect=capture):
         assert popup.on_query_text("/he") is True
         assert popup.on_query_text("hello") is False
     assert len(posted) == 2
@@ -1115,10 +1063,7 @@ def test_pending_show_followed_by_non_slash_text_leaves_popup_closed():
 def test_hide_after_drained_hide_still_follows_later_queued_show():
     popup, _box = _controller()
     posted, capture = _capture_posts()
-    with (
-        patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]),
-        patch("plugin.framework.queue_executor.main.post", side_effect=capture),
-    ):
+    with patch("plugin.chatbot.slash_popup.load_slash_lru", return_value=[]), patch("plugin.framework.queue_executor.main.post", side_effect=capture):
         assert popup.on_query_text("/h") is True
         assert popup.on_query_text("hello") is False
         assert popup.on_query_text("/he") is True

@@ -68,14 +68,7 @@ from tests.writer.corpus_fixture import (
     write_word_shapes,
     write_word_shared_abstract,
 )
-from tests.writer.doc_builders import (
-    add_comment,
-    body_elements,
-    body_paragraphs,
-    insert_named_table,
-    reject_all_changes,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import add_comment, body_elements, body_paragraphs, insert_named_table, reject_all_changes, seed_styled_body
 from tests.writer.roundtrip import (
     RecordedOutcomeError,
     RecordOp,
@@ -101,15 +94,7 @@ _KEEP_STYLES: list[Any] = []
 
 _NUM = "Numbering 123"
 _LIST_PROPS = {"NumberingStyleName": _NUM}
-_PARA_PROPS = (
-    "NumberingStyleName",
-    "NumberingLevel",
-    "ListId",
-    "ParaIsNumberingRestart",
-    "NumberingStartValue",
-    "NumberingIsNumber",
-    "ParaAdjust",
-)
+_PARA_PROPS = ("NumberingStyleName", "NumberingLevel", "ListId", "ParaIsNumberingRestart", "NumberingStartValue", "NumberingIsNumber", "ParaAdjust")
 _MATH_CLSID = "078B7ABA-54FC-457F-8551-6147e776a997"
 _ARABIC = 4
 _LOWER_LETTER = 1
@@ -294,14 +279,7 @@ def _border_line(width: int = 50, color: int = 0x112233) -> Any:
 
 
 def _build_body_text(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Body bold here"),
-            ("Text body", "Justified", {"ParaAdjust": 2}),
-            ("Standard", "Closing"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Body bold here"), ("Text body", "Justified", {"ParaAdjust": 2}), ("Standard", "Closing")])
     _format(doc, paras[0], 0, 4, "CharWeight", 150.0)
 
 
@@ -313,12 +291,7 @@ def _build_whole_paragraph_format(doc: Any) -> None:
 
 def _build_char_formats(doc: Any) -> None:
     paras = _seed(doc, [("Standard", "Italic under red link plain")])
-    for start, length, prop, val in (
-        (0, 6, "CharPosture", ITALIC),
-        (7, 5, "CharUnderline", 1),
-        (13, 3, "CharColor", 0xFF0000),
-        (17, 4, "HyperLinkURL", "https://example.com/"),
-    ):
+    for start, length, prop, val in ((0, 6, "CharPosture", ITALIC), (7, 5, "CharUnderline", 1), (13, 3, "CharColor", 0xFF0000), (17, 4, "HyperLinkURL", "https://example.com/")):
         _format(doc, paras[0], start, length, prop, val)
 
 
@@ -351,39 +324,17 @@ def _style_case(style_name: str, **props: Any) -> Callable[[Any], None]:
 
 def _build_numbered_style_pn(doc: Any) -> None:
     _paragraph_style(doc, "Numbered Clause", NumberingStyleName=_NUM)
-    _seed(
-        doc,
-        [
-            ("Numbered Clause", "Clause A"),
-            ("Numbered Clause", "Clause B justified", {"ParaAdjust": 2}),
-            ("Numbered Clause", "Clause C"),
-        ],
-    )
+    _seed(doc, [("Numbered Clause", "Clause A"), ("Numbered Clause", "Clause B justified", {"ParaAdjust": 2}), ("Numbered Clause", "Clause C")])
 
 
 def _build_numbered_style_off(doc: Any) -> None:
     _paragraph_style(doc, "Numbered Clause", NumberingStyleName=_NUM)
-    _seed(
-        doc,
-        [
-            ("Numbered Clause", "Clause A"),
-            ("Numbered Clause", "No number", {"NumberingStyleName": ""}),
-            ("Numbered Clause", "Clause B"),
-        ],
-    )
+    _seed(doc, [("Numbered Clause", "Clause A"), ("Numbered Clause", "No number", {"NumberingStyleName": ""}), ("Numbered Clause", "Clause B")])
 
 
 def _build_list_paragraph_style(doc: Any) -> None:
     _paragraph_style(doc, "List Paragraph", ParaLeftMargin=1270)
-    _seed(
-        doc,
-        [
-            ("Standard", "Intro"),
-            ("List Paragraph", "LP one", _LIST_PROPS),
-            ("List Paragraph", "LP two", _LIST_PROPS),
-            ("Standard", "Outro"),
-        ],
-    )
+    _seed(doc, [("Standard", "Intro"), ("List Paragraph", "LP one", _LIST_PROPS), ("List Paragraph", "LP two", _LIST_PROPS), ("Standard", "Outro")])
 
 
 def _build_image_in_list_item(doc: Any) -> None:
@@ -418,14 +369,7 @@ def _build_frame_at_paragraph(doc: Any) -> None:
 
 def _build_table(doc: Any) -> None:
     _seed(doc, [("Standard", "Before"), ("Standard", "After")])
-    insert_named_table(
-        doc,
-        "RTTable",
-        2,
-        2,
-        {"A1": "a", "B1": "b", "A2": "c", "B2": "d"},
-        at=body_elements(doc.getText())[0].getEnd(),
-    )
+    insert_named_table(doc, "RTTable", 2, 2, {"A1": "a", "B1": "b", "A2": "c", "B2": "d"}, at=body_elements(doc.getText())[0].getEnd())
 
 
 # --- Widened fixture builders (section 6 matrix) ---------------------------
@@ -457,18 +401,7 @@ def _build_hier3_named_list(doc: Any) -> None:
 
 
 def _build_auto_list_alpha(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph"),
-            ("Standard", "Alpha item"),
-            ("Standard", "Bravo item"),
-            ("Standard", "Interrupting paragraph"),
-            ("Standard", "Charlie item"),
-            ("Standard", "Delta item"),
-            ("Standard", "Outro paragraph"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph"), ("Standard", "Alpha item"), ("Standard", "Bravo item"), ("Standard", "Interrupting paragraph"), ("Standard", "Charlie item"), ("Standard", "Delta item"), ("Standard", "Outro paragraph")])
     rules = doc.createInstance("com.sun.star.text.NumberingRules")
     _set_level(rules, 0, NumberingType=_LOWER_LETTER, Prefix="(", Suffix=")", ListFormat="(%1%)")
     paras[1].setPropertyValue("NumberingRules", rules)
@@ -480,16 +413,7 @@ def _build_auto_list_alpha(doc: Any) -> None:
 
 
 def _build_apply_content_ol(ctx: Any, doc: Any) -> None:
-    res = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "apply_content",
-        {
-            "target": "full_document",
-            "content": "<p>Intro line</p><ol><li>Step one</li><li>Step two</li><li>Step three</li></ol><p>Outro line</p>",
-        },
-        doc_type="writer",
-    )
+    res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": "<p>Intro line</p><ol><li>Step one</li><li>Step two</li><li>Step three</li></ol><p>Outro line</p>"}, doc_type="writer")
     assert res.get("status") == "ok", res
 
 
@@ -519,26 +443,11 @@ def _build_list_in_cell_frame_footnote(doc: Any) -> None:
 
 
 def _build_doc_ending_in_list(doc: Any) -> None:
-    _seed(
-        doc,
-        [
-            ("Standard", "Opening line"),
-            ("Standard", "First item", _LIST_PROPS),
-            ("Standard", "Second item", _LIST_PROPS),
-            ("Standard", "Last item", _LIST_PROPS),
-        ],
-    )
+    _seed(doc, [("Standard", "Opening line"), ("Standard", "First item", _LIST_PROPS), ("Standard", "Second item", _LIST_PROPS), ("Standard", "Last item", _LIST_PROPS)])
 
 
 def _build_para_direct_props(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Text body", "Alpha plain paragraph."),
-            ("Text body", "Bravo carries direct properties."),
-            ("Text body", "Charlie plain paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Text body", "Alpha plain paragraph."), ("Text body", "Bravo carries direct properties."), ("Text body", "Charlie plain paragraph.")])
     p = paras[1]
     p.setPropertyValue("ParaKeepTogether", True)
     p.setPropertyValue("ParaSplit", False)
@@ -555,15 +464,7 @@ def _build_para_direct_props(doc: Any) -> None:
 
 
 def _build_para_bordered_pair(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Before box"),
-            ("Standard", "Boxed one paragraph"),
-            ("Standard", "Boxed two paragraph"),
-            ("Standard", "After box"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Before box"), ("Standard", "Boxed one paragraph"), ("Standard", "Boxed two paragraph"), ("Standard", "After box")])
     border = _border_line()
     for p in (paras[1], paras[2]):
         for side in ("LeftBorder", "RightBorder", "TopBorder", "BottomBorder"):
@@ -576,14 +477,7 @@ def _build_para_whole_highlight(doc: Any) -> None:
 
 
 def _build_footnote_mid_and_end(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST note text and end."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST note text and end."), ("Standard", "Tail paragraph.")])
     fn1 = doc.createInstance("com.sun.star.text.Footnote")
     doc.getText().insertTextContent(_at(paras[1], 9), fn1, False)
     fn1.getText().setString("Mid footnote body.")
@@ -596,10 +490,7 @@ def _build_footnote_mid_and_end(doc: Any) -> None:
 
 
 def _build_ten_footnotes(doc: Any) -> None:
-    rows = [("Standard", f"Clause {i} text.") for i in range(1, 10)] + [
-        ("Standard", "Tenth note clause here."),
-        ("Standard", "Closing paragraph."),
-    ]
+    rows = [("Standard", f"Clause {i} text.") for i in range(1, 10)] + [("Standard", "Tenth note clause here."), ("Standard", "Closing paragraph.")]
     paras = _seed(doc, rows)
     for i in range(10):
         fn = doc.createInstance("com.sun.star.text.Footnote")
@@ -608,27 +499,13 @@ def _build_ten_footnotes(doc: Any) -> None:
 
 
 def _build_comments_point_and_range(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Point comment paragraph here."),
-            ("Standard", "HOST commented target phrase and tail."),
-            ("Standard", "Closing paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Point comment paragraph here."), ("Standard", "HOST commented target phrase and tail."), ("Standard", "Closing paragraph.")])
     add_comment(doc, _at(paras[0], 5), "Alice", "Point note")
     add_comment(doc, _at(paras[1], 15, len("target phrase")), "Bob", "Range note")
 
 
 def _build_range_bookmark_xref(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Heading 1", "Target Clause"),
-            ("Standard", "HOST reference sees clause here."),
-            ("Standard", "Closing paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Heading 1", "Target Clause"), ("Standard", "HOST reference sees clause here."), ("Standard", "Closing paragraph.")])
     bm = doc.createInstance("com.sun.star.text.Bookmark")
     bm.setName("_RefTarget")
     doc.getText().insertTextContent(_at(paras[0], 0, len("Target Clause")), bm, True)
@@ -637,14 +514,7 @@ def _build_range_bookmark_xref(doc: Any) -> None:
 
 
 def _build_fields_date_page_user(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST fields date  page  client  end."),
-            ("Standard", "Closing paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST fields date  page  client  end."), ("Standard", "Closing paragraph.")])
     dt = DateTime()
     dt.Year, dt.Month, dt.Day, dt.Hours, dt.Minutes = 2020, 2, 3, 4, 5
     _add_field(doc, _at(paras[1], 17), "DateTime", IsFixed=True, IsDate=True, DateTimeValue=dt)
@@ -654,14 +524,7 @@ def _build_fields_date_page_user(doc: Any) -> None:
 
 
 def _build_fields_fixed_date_page(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST fields date  page  end."),
-            ("Standard", "Closing paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST fields date  page  end."), ("Standard", "Closing paragraph.")])
     dt = DateTime()
     dt.Year, dt.Month, dt.Day, dt.Hours, dt.Minutes = 2020, 2, 3, 4, 5
     _add_field(doc, _at(paras[1], 17), "DateTime", IsFixed=True, IsDate=True, DateTimeValue=dt)
@@ -671,14 +534,7 @@ def _build_fields_fixed_date_page(doc: Any) -> None:
 
 def _build_table_rich_heading(doc: Any) -> None:
     _seed(doc, [("Standard", "Before table"), ("Standard", "After table"), ("Standard", "Tail paragraph")])
-    tbl = insert_named_table(
-        doc,
-        "RichTable",
-        3,
-        2,
-        {"A1": "Item", "B1": "Amount", "A2": "Design", "B2": "100", "A3": "Build", "B3": "200"},
-        at=body_elements(doc.getText())[0].getEnd(),
-    )
+    tbl = insert_named_table(doc, "RichTable", 3, 2, {"A1": "Item", "B1": "Amount", "A2": "Design", "B2": "100", "A3": "Build", "B3": "200"}, at=body_elements(doc.getText())[0].getEnd())
     tbl.setPropertyValue("RepeatHeadline", True)
     tbl.setPropertyValue("HeaderRowCount", 1)
     for cname in ("A1", "B1"):
@@ -697,14 +553,7 @@ def _build_table_number_formula(doc: Any) -> None:
 
 def _build_table_merged_header(doc: Any) -> None:
     _seed(doc, [("Standard", "Before merge"), ("Standard", "After merge"), ("Standard", "Tail paragraph")])
-    tbl = insert_named_table(
-        doc,
-        "MergedTable",
-        3,
-        3,
-        {"A1": "Banner", "C1": "Notes", "A2": "r2c1", "B2": "r2c2", "C2": "r2c3", "A3": "r3c1", "B3": "r3c2", "C3": "r3c3"},
-        at=body_elements(doc.getText())[0].getEnd(),
-    )
+    tbl = insert_named_table(doc, "MergedTable", 3, 3, {"A1": "Banner", "C1": "Notes", "A2": "r2c1", "B2": "r2c2", "C2": "r2c3", "A3": "r3c1", "B3": "r3c2", "C3": "r3c3"}, at=body_elements(doc.getText())[0].getEnd())
     cur = tbl.createCursorByCellName("A1")
     cur.goRight(1, True)
     cur.mergeRange()
@@ -742,15 +591,7 @@ def _build_image_at_page(doc: Any) -> None:
 
 
 def _build_frame_as_and_at_char(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST frames paragraph here."),
-            ("Standard", "Blank frame host."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST frames paragraph here."), ("Standard", "Blank frame host."), ("Standard", "Tail paragraph.")])
     _frame(doc, _at(paras[1], 4), AS_CHARACTER, text="Inline frame", name="InlineBox")
     _frame(doc, _at(paras[1], 12), AT_CHARACTER, text="Char frame", name="CharBox")
     fr = _frame(doc, paras[2].getEnd(), AT_PARAGRAPH, text="", name="BlankBox")
@@ -763,14 +604,7 @@ def _build_frame_as_and_at_char(doc: Any) -> None:
 
 
 def _build_frame_at_char_in_match(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "Framed clause here."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "Framed clause here."), ("Standard", "Tail paragraph.")])
     _frame(doc, _at(paras[1], 3), AT_CHARACTER, text="Char frame", name="CharBox")
 
 
@@ -786,20 +620,8 @@ def _build_custom_shape_text(doc: Any) -> None:
 
 
 def _build_math_formulas(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "HOST math ( ) and word  tail."),
-            ("Standard", ""),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
-    for where, formula in (
-        (_at(paras[1], 11), "a^2 + b^2 = c^2"),
-        (_at(paras[1], 23), "x + y"),
-        (_at(paras[2], 0), "E = m c^2"),
-    ):
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "HOST math ( ) and word  tail."), ("Standard", ""), ("Standard", "Tail paragraph.")])
+    for where, formula in ((_at(paras[1], 11), "a^2 + b^2 = c^2"), (_at(paras[1], 23), "x + y"), (_at(paras[2], 0), "E = m c^2")):
         obj = doc.createInstance("com.sun.star.text.TextEmbeddedObject")
         obj.setPropertyValue("CLSID", _MATH_CLSID)
         obj.setPropertyValue("AnchorType", AS_CHARACTER)
@@ -810,18 +632,7 @@ def _build_math_formulas(doc: Any) -> None:
 def _build_page_breaks_seven(doc: Any) -> None:
     wide = _page_style(doc, "Wide", IsLandscape=True, Width=29700, Height=21000)
     _set_columns(wide, 2)
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Alpha one"),
-            ("Standard", "Beta two"),
-            ("Standard", "Gamma three"),
-            ("Standard", "Delta four"),
-            ("Standard", "Epsilon five"),
-            ("Standard", "Zeta six"),
-            ("Standard", "Eta seven"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Alpha one"), ("Standard", "Beta two"), ("Standard", "Gamma three"), ("Standard", "Delta four"), ("Standard", "Epsilon five"), ("Standard", "Zeta six"), ("Standard", "Eta seven")])
     paras[1].setPropertyValue("BreakType", PAGE_BEFORE)
     paras[2].setPropertyValue("PageDescName", "Wide")
     paras[2].setPropertyValue("PageNumberOffset", 5)
@@ -831,17 +642,7 @@ def _build_page_breaks_seven(doc: Any) -> None:
 
 
 def _build_sections_plain_hidden_lead(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Lead one"),
-            ("Standard", "Plain one"),
-            ("Standard", "Plain two"),
-            ("Standard", "Plain three"),
-            ("Standard", "Hidden one"),
-            ("Standard", "Tail para"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Lead one"), ("Standard", "Plain one"), ("Standard", "Plain two"), ("Standard", "Plain three"), ("Standard", "Hidden one"), ("Standard", "Tail para")])
     _add_section(doc, "SecLead", paras[0])
     sec = _add_section(doc, "SecCols", paras[1], paras[3])
     _set_columns(sec, 2)
@@ -864,38 +665,13 @@ def _build_header_tabs_fields(doc: Any) -> None:
 
 
 def _build_text_spaces_and_tabs(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", " leading space"),
-            ("Standard", "trailing space "),
-            ("Standard", "        eight spaces"),
-            ("Standard", "Name:\tvalue one"),
-            ("Standard", "ColA\tColB\tColC\tColD"),
-            ("Standard", "Closing paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Standard", " leading space"), ("Standard", "trailing space "), ("Standard", "        eight spaces"), ("Standard", "Name:\tvalue one"), ("Standard", "ColA\tColB\tColC\tColD"), ("Standard", "Closing paragraph.")])
     uno.invoke(paras[3], "setPropertyValue", ("ParaTabStops", uno.Any("[]com.sun.star.style.TabStop", (_tab_stop(4000),))))
-    uno.invoke(
-        paras[4],
-        "setPropertyValue",
-        ("ParaTabStops", uno.Any("[]com.sun.star.style.TabStop", (_tab_stop(3000), _tab_stop(6000), _tab_stop(9000)))),
-    )
+    uno.invoke(paras[4], "setPropertyValue", ("ParaTabStops", uno.Any("[]com.sun.star.style.TabStop", (_tab_stop(3000), _tab_stop(6000), _tab_stop(9000)))))
 
 
 def _build_text_escapes_and_breaks(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", r"Path C:\new\table.txt and \(x\) and co" + "\xad" + "operate."),
-            ("Standard", "Line break trail"),
-            ("Standard", ""),
-            ("Standard", "one "),
-            ("Standard", ""),
-            ("Standard", ""),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "Intro paragraph."), ("Standard", r"Path C:\new\table.txt and \(x\) and co" + "\xad" + "operate."), ("Standard", "Line break trail"), ("Standard", ""), ("Standard", "one "), ("Standard", ""), ("Standard", "")])
     text = doc.getText()
     # Break-only paragraph and space after a break: write-back must keep both (#4308).
     text.insertControlCharacter(paras[2].getEnd(), LINE_BREAK, False)
@@ -905,25 +681,11 @@ def _build_text_escapes_and_breaks(doc: Any) -> None:
 
 
 def _build_text_unicode_astral(doc: Any) -> None:
-    _seed(
-        doc,
-        [
-            ("Standard", "Intro paragraph."),
-            ("Standard", "A\U0001f600B cafe\u0301 \U0002000b Section\xa04 10\u202f000."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    _seed(doc, [("Standard", "Intro paragraph."), ("Standard", "A\U0001f600B cafe\u0301 \U0002000b Section\xa04 10\u202f000."), ("Standard", "Tail paragraph.")])
 
 
 def _build_ruby_japanese(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Standard", "行いを正す。"),
-            ("Standard", "その言い方は失礼です。"),
-            ("Standard", "学校に行く。"),
-        ],
-    )
+    paras = _seed(doc, [("Standard", "行いを正す。"), ("Standard", "その言い方は失礼です。"), ("Standard", "学校に行く。")])
     _format(doc, paras[1], 2, 1, "RubyText", "い")
     _format(doc, paras[2], 3, 1, "RubyText", "い")
 
@@ -931,40 +693,15 @@ def _build_ruby_japanese(doc: Any) -> None:
 def _build_empty_heading(doc: Any) -> None:
     rules = doc.getChapterNumberingRules()
     _set_level(rules, 0, NumberingType=_ARABIC, Suffix=".", ListFormat="%1%.")
-    _seed(
-        doc,
-        [
-            ("Heading 1", "Chapter One"),
-            ("Heading 1", ""),
-            ("Heading 1", "Chapter Two"),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    _seed(doc, [("Heading 1", "Chapter One"), ("Heading 1", ""), ("Heading 1", "Chapter Two"), ("Standard", "Tail paragraph.")])
 
 
 def _build_list_numbered_headings(doc: Any) -> None:
-    _seed(
-        doc,
-        [
-            ("Heading 1", "Chapter One", {"NumberingStyleName": _NUM, "NumberingLevel": 0}),
-            ("Standard", "Body one."),
-            ("Heading 2", "Section A", {"NumberingStyleName": _NUM, "NumberingLevel": 1}),
-            ("Standard", "Body two."),
-        ],
-    )
+    _seed(doc, [("Heading 1", "Chapter One", {"NumberingStyleName": _NUM, "NumberingLevel": 0}), ("Standard", "Body one."), ("Heading 2", "Section A", {"NumberingStyleName": _NUM, "NumberingLevel": 1}), ("Standard", "Body two.")])
 
 
 def _build_toc_in_middle(doc: Any) -> None:
-    paras = _seed(
-        doc,
-        [
-            ("Heading 1", "Overview"),
-            ("Standard", "Before TOC paragraph."),
-            ("Standard", "Between TOC and target."),
-            ("Standard", "After TOC paragraph."),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    paras = _seed(doc, [("Heading 1", "Overview"), ("Standard", "Before TOC paragraph."), ("Standard", "Between TOC and target."), ("Standard", "After TOC paragraph."), ("Standard", "Tail paragraph.")])
     toc = doc.createInstance("com.sun.star.text.ContentIndex")
     toc.setPropertyValue("Title", "Contents")
     toc.setPropertyValue("CreateFromOutline", True)
@@ -988,83 +725,15 @@ CASES: tuple[Case, ...] = (
     Case("style_apostrophe", build=_style_case("Client’s Style"), host="Styled"),
     Case("style_non_ascii", build=_style_case("Ünïcode Ştyle"), host="Styled"),
     Case("style_literal_escape", build=_style_case("A_20_B"), host="Styled"),
-    Case(
-        "simple_list",
-        build=lambda d: _seed(d, [("Standard", "Before"), ("Standard", "One", _LIST_PROPS), ("Standard", "Two", _LIST_PROPS), ("Standard", "After")]),
-        host="Two",
-    ),
-    Case(
-        "nested_list",
-        build=lambda d: _seed(
-            d,
-            [
-                ("Standard", "A", _LIST_PROPS),
-                ("Standard", "A.a", {**_LIST_PROPS, "NumberingLevel": 1}),
-                ("Standard", "A.a.i", {**_LIST_PROPS, "NumberingLevel": 2}),
-                ("Standard", "B", _LIST_PROPS),
-            ],
-        ),
-        host="A.a.i",
-    ),
-    Case(
-        "restart_same_list",
-        build=lambda d: _seed(
-            d,
-            [
-                ("Standard", "L1 one", _LIST_PROPS),
-                ("Standard", "L1 two", _LIST_PROPS),
-                ("Standard", "L2 one", {**_LIST_PROPS, "ParaIsNumberingRestart": True}),
-                ("Standard", "L2 two", _LIST_PROPS),
-            ],
-        ),
-        host="L2 one",
-    ),
-    Case(
-        "adjacent_list_ids",
-        build=lambda d: _seed(
-            d,
-            [
-                ("Standard", "L1 one", _LIST_PROPS),
-                ("Standard", "L1 two", _LIST_PROPS),
-                ("Standard", "L2 one", {**_LIST_PROPS, "ListId": "rt_list_b"}),
-                ("Standard", "L2 two", {**_LIST_PROPS, "ListId": "rt_list_b"}),
-            ],
-        ),
-        host="L2 one",
-    ),
-    Case(
-        "new_list_next_to_existing",
-        build=lambda d: _seed(
-            d,
-            [
-                ("Standard", "N one", _LIST_PROPS),
-                ("Standard", "N two", _LIST_PROPS),
-                ("Standard", "B one", {"NumberingStyleName": "List 1"}),
-                ("Standard", "B two", {"NumberingStyleName": "List 1"}),
-            ],
-        ),
-        host="B one",
-    ),
-    Case(
-        "unnumbered_entry",
-        build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "unnumbered", {**_LIST_PROPS, "NumberingIsNumber": False}), ("Standard", "Two", _LIST_PROPS)]),
-        host="unnumbered",
-    ),
-    Case(
-        "interrupted_list",
-        build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "Middle"), ("Standard", "Two", _LIST_PROPS)]),
-        host="Middle",
-    ),
-    Case(
-        "start_value",
-        build=lambda d: _seed(d, [("Standard", "Five", {**_LIST_PROPS, "ParaIsNumberingRestart": True, "NumberingStartValue": 5}), ("Standard", "Six", _LIST_PROPS)]),
-        host="Five",
-    ),
-    Case(
-        "empty_list_item",
-        build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "", _LIST_PROPS), ("Standard", "Three", _LIST_PROPS)]),
-        host="Three",
-    ),
+    Case("simple_list", build=lambda d: _seed(d, [("Standard", "Before"), ("Standard", "One", _LIST_PROPS), ("Standard", "Two", _LIST_PROPS), ("Standard", "After")]), host="Two"),
+    Case("nested_list", build=lambda d: _seed(d, [("Standard", "A", _LIST_PROPS), ("Standard", "A.a", {**_LIST_PROPS, "NumberingLevel": 1}), ("Standard", "A.a.i", {**_LIST_PROPS, "NumberingLevel": 2}), ("Standard", "B", _LIST_PROPS)]), host="A.a.i"),
+    Case("restart_same_list", build=lambda d: _seed(d, [("Standard", "L1 one", _LIST_PROPS), ("Standard", "L1 two", _LIST_PROPS), ("Standard", "L2 one", {**_LIST_PROPS, "ParaIsNumberingRestart": True}), ("Standard", "L2 two", _LIST_PROPS)]), host="L2 one"),
+    Case("adjacent_list_ids", build=lambda d: _seed(d, [("Standard", "L1 one", _LIST_PROPS), ("Standard", "L1 two", _LIST_PROPS), ("Standard", "L2 one", {**_LIST_PROPS, "ListId": "rt_list_b"}), ("Standard", "L2 two", {**_LIST_PROPS, "ListId": "rt_list_b"})]), host="L2 one"),
+    Case("new_list_next_to_existing", build=lambda d: _seed(d, [("Standard", "N one", _LIST_PROPS), ("Standard", "N two", _LIST_PROPS), ("Standard", "B one", {"NumberingStyleName": "List 1"}), ("Standard", "B two", {"NumberingStyleName": "List 1"})]), host="B one"),
+    Case("unnumbered_entry", build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "unnumbered", {**_LIST_PROPS, "NumberingIsNumber": False}), ("Standard", "Two", _LIST_PROPS)]), host="unnumbered"),
+    Case("interrupted_list", build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "Middle"), ("Standard", "Two", _LIST_PROPS)]), host="Middle"),
+    Case("start_value", build=lambda d: _seed(d, [("Standard", "Five", {**_LIST_PROPS, "ParaIsNumberingRestart": True, "NumberingStartValue": 5}), ("Standard", "Six", _LIST_PROPS)]), host="Five"),
+    Case("empty_list_item", build=lambda d: _seed(d, [("Standard", "One", _LIST_PROPS), ("Standard", "", _LIST_PROPS), ("Standard", "Three", _LIST_PROPS)]), host="Three"),
     Case("list_paragraph_style", build=_build_list_paragraph_style, host="LP two"),
     Case("numbered_style_pn", build=_build_numbered_style_pn, host="Clause B"),
     Case("numbered_style_numbering_off", build=_build_numbered_style_off, host="No number"),
@@ -1078,18 +747,7 @@ CASES: tuple[Case, ...] = (
     Case("word_lists_docx", write=write_word_lists, host="Second"),
     Case("letter_docx", write=LETTER.write, host="agreement"),
     # Word-origin .docx fixtures
-    Case(
-        "word_contract_docx",
-        write=write_word_contract,
-        host="ACME Corp",
-        edit_word=("ACME", "Beta"),
-        plain_paragraph=(
-            '"Supplier" means Beta Corp - the seller\'s parent.',
-            '"Supplier" means Delta Corp - the seller\'s parent.',
-            "Beta",
-            "Delta",
-        ),
-    ),
+    Case("word_contract_docx", write=write_word_contract, host="ACME Corp", edit_word=("ACME", "Beta"), plain_paragraph=('"Supplier" means Beta Corp - the seller\'s parent.', '"Supplier" means Delta Corp - the seller\'s parent.', "Beta", "Delta")),
     Case("word_legal_headings_docx", write=write_word_legal_headings, host="Direct outline"),
     Case("word_shared_abstract_docx", write=write_word_shared_abstract, host="Beta two"),
     Case("word_sections_docx", write=write_word_sections, host="Clause three"),
@@ -1114,18 +772,7 @@ CASES: tuple[Case, ...] = (
     # Notes and fields
     Case("footnote_mid_and_end", build=_build_footnote_mid_and_end, host="HOST note", edit_word=("HOST", "HOSTx")),
     Case("ten_footnotes", build=_build_ten_footnotes, host="clause here", edit_word=("Tenth", "Tenthx")),
-    Case(
-        "comments_point_and_range",
-        build=_build_comments_point_and_range,
-        host="HOST commented",
-        edit_word=("HOST", "HOSTx"),
-        plain_paragraph=(
-            "HOSTx commented target phrase and tail.",
-            "HOSTxx commented target phrase and tail.",
-            "HOSTx",
-            "HOSTxx",
-        ),
-    ),
+    Case("comments_point_and_range", build=_build_comments_point_and_range, host="HOST commented", edit_word=("HOST", "HOSTx"), plain_paragraph=("HOSTx commented target phrase and tail.", "HOSTxx commented target phrase and tail.", "HOSTx", "HOSTxx")),
     Case("range_bookmark_xref", build=_build_range_bookmark_xref, host="HOST reference", edit_word=("HOST", "HOSTx")),
     Case("fields_date_page_user", build=_build_fields_date_page_user, host="HOST fields", edit_word=("HOST", "HOSTx")),
     Case("fields_fixed_date_page", build=_build_fields_fixed_date_page, host="HOST fields", edit_word=("HOST", "HOSTx")),
@@ -1156,26 +803,16 @@ CASES: tuple[Case, ...] = (
 )
 
 # Real redlined DOCX corpus documents, exercised under paragraph and span round trips.
-REDLINED_CORPUS_CASES: tuple[Case, ...] = (
-    Case("corpus_contract_docx", write=CONTRACT.write),
-    Case("corpus_row_changes_docx", write=ROW_CHANGES.write),
-    Case("corpus_notes_docx", write=NOTES.write),
-)
+REDLINED_CORPUS_CASES: tuple[Case, ...] = (Case("corpus_contract_docx", write=CONTRACT.write), Case("corpus_row_changes_docx", write=ROW_CHANGES.write), Case("corpus_notes_docx", write=NOTES.write))
 
 # The untracked plain check expects the edited word inside one text run, so a word
 # around an at-character frame runs only recorded, where Accept All must keep the frame.
-RECORD_PLAIN_CASES: tuple[Case, ...] = (
-    Case(
-        "frame_at_char_in_match",
-        build=_build_frame_at_char_in_match,
-        host="Framed clause",
-        edit_word=("Framed clause", "Framed sentence"),
-    ),
-)
+RECORD_PLAIN_CASES: tuple[Case, ...] = (Case("frame_at_char_in_match", build=_build_frame_at_char_in_match, host="Framed clause", edit_word=("Framed clause", "Framed sentence")),)
 
 # --- Strict xfail table keyed (fixture, op) -> Xfail(reason, match) --------
 # Old master xfails without a dedicated finding id keep their plain-words reason with no id.
 # *match* is a substring of the failure message; a failure without it is WRONG-XFAIL.
+
 
 class Xfail(NamedTuple):
     """A known failure: *reason* names it and *match* is text its failure message must contain."""
@@ -1184,64 +821,22 @@ class Xfail(NamedTuple):
     match: str
 
 
-_ADJACENT_IDS = Xfail(
-    "adjacent lists with separate list ids are written back as one list",
-    "ParaIsNumberingRestart: False -> True",
-)
-_PARA_WIDE_CHAR = Xfail(
-    "formatting over a whole paragraph reads back only in data-lo-para, which writes do not apply",
-    "body[0].runs",
-)
+_ADJACENT_IDS = Xfail("adjacent lists with separate list ids are written back as one list", "ParaIsNumberingRestart: False -> True")
+_PARA_WIDE_CHAR = Xfail("formatting over a whole paragraph reads back only in data-lo-para, which writes do not apply", "body[0].runs")
 _SUPER = Xfail("CHARACTER-03: superscript is dropped on read/write", "body[0].runs: length 3 -> 1")
-_RUBY_OKURIGANA = Xfail(
-    "SCRIPTS-02: range/selection ruby placement deletes repeated okurigana",
-    "その言方は",
-)
-_CJK_EMPHASIS_LANG = Xfail(
-    "SCRIPTS-04: CJK emphasis mark and Asian run language are dropped on read/write",
-    "runs[0][1][30]: 1 -> 0",
-)
-_OLD_NOT_FOUND = Xfail(
-    "ADDRESSING-12: a range read of a paragraph with footnotes appends the note bodies as paragraphs, so the read sent back as old_content is not found",
-    "_NOT_FOUND'",
-)
-_COMMENTS_FULL = Xfail(
-    "NOTES-02: comments become [ANNOTATION: ...] body text on block/full write",
-    "[ANNOTATION:",
-)
-_RECORD_COMMENT_POINT = Xfail(
-    "a recorded write keeps a comment whose anchor text it struck, but Accept All leaves it as a point comment where the struck text was",
-    "comments[",
-)
-_RECORD_FRAME_RENAMED = Xfail(
-    "FRAMES-08: recorded block write recreates frames under new names",
-    "frames[0][0]: '",
-)
-_RECORD_REGION_EXTRA_PARA = Xfail(
-    "STYLES-09: recorded header/footer write leaves an extra empty paragraph after Accept All",
-    "', ''])",
-)
-_RECORD_LIST_JOIN = Xfail(
-    "recorded selection write renumbers adjacent lists after Accept All",
-    "ListLabelString",
-)
+_RUBY_OKURIGANA = Xfail("SCRIPTS-02: range/selection ruby placement deletes repeated okurigana", "その言方は")
+_CJK_EMPHASIS_LANG = Xfail("SCRIPTS-04: CJK emphasis mark and Asian run language are dropped on read/write", "runs[0][1][30]: 1 -> 0")
+_OLD_NOT_FOUND = Xfail("ADDRESSING-12: a range read of a paragraph with footnotes appends the note bodies as paragraphs, so the read sent back as old_content is not found", "_NOT_FOUND'")
+_COMMENTS_FULL = Xfail("NOTES-02: comments become [ANNOTATION: ...] body text on block/full write", "[ANNOTATION:")
+_RECORD_COMMENT_POINT = Xfail("a recorded write keeps a comment whose anchor text it struck, but Accept All leaves it as a point comment where the struck text was", "comments[")
+_RECORD_FRAME_RENAMED = Xfail("FRAMES-08: recorded block write recreates frames under new names", "frames[0][0]: '")
+_RECORD_REGION_EXTRA_PARA = Xfail("STYLES-09: recorded header/footer write leaves an extra empty paragraph after Accept All", "', ''])")
+_RECORD_LIST_JOIN = Xfail("recorded selection write renumbers adjacent lists after Accept All", "ListLabelString")
 # The untracked header snapshot includes table Width.
-_HEADER_TABLE_STYLES = Xfail(
-    "header table layout and cell styles change on page_set_header_footer_text",
-    "HeaderText[0].Width: ",
-)
-_BIDI_SLOTS = Xfail(
-    "SCRIPTS-06: Complex/Asian run font, size and weight slots are lost",
-    "body[2].runs: length 2 -> 1",
-)
-_LISTS_01 = Xfail(
-    "LISTS-01: multi-block write across nested Word list drops level or splits paragraph",
-    "'Secondx', ''",
-)
-_TRAILING_SPACE_DOUBLED = Xfail(
-    "a list item ending in a space before an image is written back from its read block with the space doubled",
-    "-> 'Two with pic  '",
-)
+_HEADER_TABLE_STYLES = Xfail("header table layout and cell styles change on page_set_header_footer_text", "HeaderText[0].Width: ")
+_BIDI_SLOTS = Xfail("SCRIPTS-06: Complex/Asian run font, size and weight slots are lost", "body[2].runs: length 2 -> 1")
+_LISTS_01 = Xfail("LISTS-01: multi-block write across nested Word list drops level or splits paragraph", "'Secondx', ''")
+_TRAILING_SPACE_DOUBLED = Xfail("a list item ending in a space before an image is written back from its read block with the space doubled", "-> 'Two with pic  '")
 
 # Guarded cases that report n/a (CODE) rather than XFAIL under R7/R4:
 # search: word_shapes_docx, comments_point_and_range, word_content_controls_docx,
@@ -1320,117 +915,82 @@ XFAILS: dict[tuple[str, RoundTripOp | RecordOp], Xfail] = {
     ("letter_docx", "header"): _HEADER_TABLE_STYLES,
 }
 
-XFAILS.update({
-    # --- Record mode: full ---
-    ("empty_heading", "record_full"): Xfail("HEADINGS-01: empty heading is deleted on full write", "body[1].text: '' -> 'Chapter Two'"),
-    ("comments_point_and_range", "record_full"): _COMMENTS_FULL,
-    ("empty_list_item", "record_full"): Xfail("LISTS-11: an empty list item gains a space on recorded full write", "['One', ' ', 'Three'"),
-    ("frame_as_and_at_char", "record_full"): _RECORD_FRAME_RENAMED,
-    ("frame_at_paragraph", "record_full"): _RECORD_FRAME_RENAMED,
-    ("frame_in_list_item", "record_full"): _RECORD_FRAME_RENAMED,
-    ("image_at_page", "record_full"): Xfail("FRAMES-13: page-anchored picture adds a paragraph at the top on recorded full write", "[' ', 'Intro paragraph.'"),
-    ("table_nested_and_multipar", "record_full"): Xfail("recorded full write misplaces nested table after Accept All", "'ListLabelString': ''}, ('table', [('A1', [{'text': 'Inside nested'"),
-    ("word_contract_docx", "record_full"): _COMMENTS_FULL,
-    ("word_sections_docx", "record_full"): Xfail(
-        "recorded full write changes footer page count after Accept All",
-        "page_regions.Standard/FooterText[0].text: 'Page 3 of 7' -> 'Page 3 of 9'",
-    ),
-    # --- Record mode: paragraph ---
-    ("comments_point_and_range", "record_paragraph"): _RECORD_COMMENT_POINT,
-    ("word_contract_docx", "record_paragraph"): _RECORD_COMMENT_POINT,
-    ("corpus_notes_docx", "record_paragraph"): _RECORD_COMMENT_POINT,
-    ("sections_plain_hidden_lead", "record_paragraph"): Xfail("selection read of a hidden section returns empty content", "content is empty"),
-    ("frame_as_and_at_char", "record_paragraph"): _RECORD_FRAME_RENAMED,
-    ("frame_at_paragraph", "record_paragraph"): _RECORD_FRAME_RENAMED,
-    ("frame_in_list_item", "record_paragraph"): _RECORD_FRAME_RENAMED,
-    ("ruby_japanese", "record_paragraph"): _RUBY_OKURIGANA,
-    ("adjacent_list_ids", "record_paragraph"): _RECORD_LIST_JOIN,
-    ("new_list_next_to_existing", "record_paragraph"): _RECORD_LIST_JOIN,
-    ("word_shared_abstract_docx", "record_paragraph"): _RECORD_LIST_JOIN,
-    ("corpus_contract_docx", "record_paragraph"): Xfail(
-        "recorded paragraph write restyles an empty paragraph as Heading 1 after Accept All",
-        "Heading 1",
-    ),
-    # --- Record mode: search ---
-    ("frame_in_list_item", "record_search"): _RECORD_FRAME_RENAMED,
-    ("image_in_list_item", "record_search"): _TRAILING_SPACE_DOUBLED,
-    ("comments_point_and_range", "record_search"): _COMMENTS_FULL,
-    ("frame_as_and_at_char", "record_search"): Xfail(
-        "FRAMES-08: recorded block write recreates frames under new names",
-        "frames[1][0]: '",
-    ),
-    # --- Record mode: edit3 ---
-    ("word_lists_docx", "record_edit3"): _LISTS_01,
-    ("frame_as_and_at_char", "record_edit3"): _RECORD_FRAME_RENAMED,
-    ("comments_point_and_range", "record_edit3"): _COMMENTS_FULL,
-    ("frame_in_list_item", "record_edit3"): _RECORD_FRAME_RENAMED,
-    ("auto_list_alpha", "record_edit3"): Xfail(
-        "recorded edit3 write numbers the non-list paragraph before the edited item after Accept All",
-        "ListLabelString",
-    ),
-    # --- Record mode: range ---
-    ("comments_point_and_range", "record_range"): _RECORD_COMMENT_POINT,
-    ("image_in_list_item", "record_range"): _TRAILING_SPACE_DOUBLED,
-    ("frame_in_list_item", "record_range"): _RECORD_FRAME_RENAMED,
-    ("footnote_mid_and_end", "record_range"): _OLD_NOT_FOUND,
-    ("ten_footnotes", "record_range"): _OLD_NOT_FOUND,
-    ("ruby_japanese", "record_range"): _RUBY_OKURIGANA,
-    # --- Record mode: plain ---
-    ("comments_point_and_range", "record_plain"): _RECORD_COMMENT_POINT,
-    # --- Record mode: list ---
-    ("empty_list_item", "record_list"): Xfail("LISTS-11: an empty list item gains a space on recorded list write", "['One', ' ', 'Three'"),
-    ("frame_in_list_item", "record_list"): _RECORD_FRAME_RENAMED,
-    ("adjacent_list_ids", "record_list"): _RECORD_LIST_JOIN,
-    # --- Record mode: span ---
-    ("comments_point_and_range", "record_span"): _RECORD_COMMENT_POINT,
-    ("word_contract_docx", "record_span"): _RECORD_COMMENT_POINT,
-    ("new_list_next_to_existing", "record_span"): Xfail("selection read of a partial list item turns the leading space into nbsp", "'N\\xa0one'"),
-    ("empty_list_item", "record_span"): Xfail("LISTS-11: an empty list item gains a space on recorded span write", "body[1].text: '' -> ' '"),
-    ("frame_in_list_item", "record_span"): _RECORD_FRAME_RENAMED,
-    ("word_sections_docx", "record_span"): Xfail(
-        "recorded span write changes footer page count after Accept All",
-        "page_regions.Standard/FooterText[0].text: 'Page 3 of 7' -> 'Page 3 of 9'",
-    ),
-    ("table_nested_and_multipar", "record_span"): Xfail("recorded span write misplaces nested table after Accept All", "['Right', ('table'"),
-    ("ruby_japanese", "record_span"): _RUBY_OKURIGANA,
-    ("empty_heading", "record_span"): Xfail("HEADINGS-01: empty heading is deleted on recorded span write", "-> ['Chapter One', 'Chapter Two'"),
-    # --- Record mode: header & footer ---
-    ("word_sections_docx", "record_header"): _RECORD_REGION_EXTRA_PARA,
-    ("header_tabs_fields", "record_header"): _RECORD_REGION_EXTRA_PARA,
-    ("letter_docx", "record_footer"): _RECORD_REGION_EXTRA_PARA,
-    ("word_sections_docx", "record_footer"): _RECORD_REGION_EXTRA_PARA,
-})
+XFAILS.update(
+    {
+        # --- Record mode: full ---
+        ("empty_heading", "record_full"): Xfail("HEADINGS-01: empty heading is deleted on full write", "body[1].text: '' -> 'Chapter Two'"),
+        ("comments_point_and_range", "record_full"): _COMMENTS_FULL,
+        ("empty_list_item", "record_full"): Xfail("LISTS-11: an empty list item gains a space on recorded full write", "['One', ' ', 'Three'"),
+        ("frame_as_and_at_char", "record_full"): _RECORD_FRAME_RENAMED,
+        ("frame_at_paragraph", "record_full"): _RECORD_FRAME_RENAMED,
+        ("frame_in_list_item", "record_full"): _RECORD_FRAME_RENAMED,
+        ("image_at_page", "record_full"): Xfail("FRAMES-13: page-anchored picture adds a paragraph at the top on recorded full write", "[' ', 'Intro paragraph.'"),
+        ("table_nested_and_multipar", "record_full"): Xfail("recorded full write misplaces nested table after Accept All", "'ListLabelString': ''}, ('table', [('A1', [{'text': 'Inside nested'"),
+        ("word_contract_docx", "record_full"): _COMMENTS_FULL,
+        ("word_sections_docx", "record_full"): Xfail("recorded full write changes footer page count after Accept All", "page_regions.Standard/FooterText[0].text: 'Page 3 of 7' -> 'Page 3 of 9'"),
+        # --- Record mode: paragraph ---
+        ("comments_point_and_range", "record_paragraph"): _RECORD_COMMENT_POINT,
+        ("word_contract_docx", "record_paragraph"): _RECORD_COMMENT_POINT,
+        ("corpus_notes_docx", "record_paragraph"): _RECORD_COMMENT_POINT,
+        ("sections_plain_hidden_lead", "record_paragraph"): Xfail("selection read of a hidden section returns empty content", "content is empty"),
+        ("frame_as_and_at_char", "record_paragraph"): _RECORD_FRAME_RENAMED,
+        ("frame_at_paragraph", "record_paragraph"): _RECORD_FRAME_RENAMED,
+        ("frame_in_list_item", "record_paragraph"): _RECORD_FRAME_RENAMED,
+        ("ruby_japanese", "record_paragraph"): _RUBY_OKURIGANA,
+        ("adjacent_list_ids", "record_paragraph"): _RECORD_LIST_JOIN,
+        ("new_list_next_to_existing", "record_paragraph"): _RECORD_LIST_JOIN,
+        ("word_shared_abstract_docx", "record_paragraph"): _RECORD_LIST_JOIN,
+        ("corpus_contract_docx", "record_paragraph"): Xfail("recorded paragraph write restyles an empty paragraph as Heading 1 after Accept All", "Heading 1"),
+        # --- Record mode: search ---
+        ("frame_in_list_item", "record_search"): _RECORD_FRAME_RENAMED,
+        ("image_in_list_item", "record_search"): _TRAILING_SPACE_DOUBLED,
+        ("comments_point_and_range", "record_search"): _COMMENTS_FULL,
+        ("frame_as_and_at_char", "record_search"): Xfail("FRAMES-08: recorded block write recreates frames under new names", "frames[1][0]: '"),
+        # --- Record mode: edit3 ---
+        ("word_lists_docx", "record_edit3"): _LISTS_01,
+        ("frame_as_and_at_char", "record_edit3"): _RECORD_FRAME_RENAMED,
+        ("comments_point_and_range", "record_edit3"): _COMMENTS_FULL,
+        ("frame_in_list_item", "record_edit3"): _RECORD_FRAME_RENAMED,
+        ("auto_list_alpha", "record_edit3"): Xfail("recorded edit3 write numbers the non-list paragraph before the edited item after Accept All", "ListLabelString"),
+        # --- Record mode: range ---
+        ("comments_point_and_range", "record_range"): _RECORD_COMMENT_POINT,
+        ("image_in_list_item", "record_range"): _TRAILING_SPACE_DOUBLED,
+        ("frame_in_list_item", "record_range"): _RECORD_FRAME_RENAMED,
+        ("footnote_mid_and_end", "record_range"): _OLD_NOT_FOUND,
+        ("ten_footnotes", "record_range"): _OLD_NOT_FOUND,
+        ("ruby_japanese", "record_range"): _RUBY_OKURIGANA,
+        # --- Record mode: plain ---
+        ("comments_point_and_range", "record_plain"): _RECORD_COMMENT_POINT,
+        # --- Record mode: list ---
+        ("empty_list_item", "record_list"): Xfail("LISTS-11: an empty list item gains a space on recorded list write", "['One', ' ', 'Three'"),
+        ("frame_in_list_item", "record_list"): _RECORD_FRAME_RENAMED,
+        ("adjacent_list_ids", "record_list"): _RECORD_LIST_JOIN,
+        # --- Record mode: span ---
+        ("comments_point_and_range", "record_span"): _RECORD_COMMENT_POINT,
+        ("word_contract_docx", "record_span"): _RECORD_COMMENT_POINT,
+        ("new_list_next_to_existing", "record_span"): Xfail("selection read of a partial list item turns the leading space into nbsp", "'N\\xa0one'"),
+        ("empty_list_item", "record_span"): Xfail("LISTS-11: an empty list item gains a space on recorded span write", "body[1].text: '' -> ' '"),
+        ("frame_in_list_item", "record_span"): _RECORD_FRAME_RENAMED,
+        ("word_sections_docx", "record_span"): Xfail("recorded span write changes footer page count after Accept All", "page_regions.Standard/FooterText[0].text: 'Page 3 of 7' -> 'Page 3 of 9'"),
+        ("table_nested_and_multipar", "record_span"): Xfail("recorded span write misplaces nested table after Accept All", "['Right', ('table'"),
+        ("ruby_japanese", "record_span"): _RUBY_OKURIGANA,
+        ("empty_heading", "record_span"): Xfail("HEADINGS-01: empty heading is deleted on recorded span write", "-> ['Chapter One', 'Chapter Two'"),
+        # --- Record mode: header & footer ---
+        ("word_sections_docx", "record_header"): _RECORD_REGION_EXTRA_PARA,
+        ("header_tabs_fields", "record_header"): _RECORD_REGION_EXTRA_PARA,
+        ("letter_docx", "record_footer"): _RECORD_REGION_EXTRA_PARA,
+        ("word_sections_docx", "record_footer"): _RECORD_REGION_EXTRA_PARA,
+    }
+)
 
-_REJECT_XREF = (
-    "the clipped `_Ref` bookmark sits inside the insertion and Reject All deletes it "
-    "(isDeleteMark); accepted cost of #4401"
-)
-_REJECT_XREF_TRUNC = (
-    "the ODT store's redline Hide/Show (SwXMLWriter::Write_ -> SwRangeRedline::MoveToSection / MoveFromSection) "
-    "truncates cross-references to the first character on Reject All, in session and after reload; with no store "
-    "or a DOCX store Reject All restores them"
-)
-_REJECT_ODT_STRUCK_PARA = Xfail(
-    "ODT reload adds an empty paragraph inside the struck text (content controls, fieldmark, "
-    "footnote and REF field in the deletion); live Reject All after the ODT save adds none",
-    "', '', '",
-)
+_REJECT_XREF = "the clipped `_Ref` bookmark sits inside the insertion and Reject All deletes it (isDeleteMark); accepted cost of #4401"
+_REJECT_XREF_TRUNC = "the ODT store's redline Hide/Show (SwXMLWriter::Write_ -> SwRangeRedline::MoveToSection / MoveFromSection) truncates cross-references to the first character on Reject All, in session and after reload; with no store or a DOCX store Reject All restores them"
+_REJECT_ODT_STRUCK_PARA = Xfail("ODT reload adds an empty paragraph inside the struck text (content controls, fieldmark, footnote and REF field in the deletion); live Reject All after the ODT save adds none", "', '', '")
 # Names the ODT reload only. The shared struck-paragraph reason also claims a
 # live Reject All after the ODT save result, which this row does not have.
-_REJECT_ODT_CC_EDIT3 = Xfail(
-    "ODT reload adds an empty paragraph inside the struck content-control text",
-    "typed value end.', '', 'Block content control",
-)
-_REJECT_TABLE_SPLIT = (
-    "the post-import cleanup edit inside a cell of the new table (_clear_empty_paragraph_marks) "
-    "splits the Insert redline per section (SwRedlineTable::InsertWithValidRanges), so the "
-    "paragraph before the table has no tracked break and Reject All empties it instead of removing it"
-)
-_REJECT_WORD_SHAPES = Xfail(
-    "after ODT reload Reject All detaches the pasted Word text boxes from their shapes, "
-    "leaving plain frames; live Reject All after the ODT save keeps the text-box links",
-    "frames: length 0 -> ",
-)
+_REJECT_ODT_CC_EDIT3 = Xfail("ODT reload adds an empty paragraph inside the struck content-control text", "typed value end.', '', 'Block content control")
+_REJECT_TABLE_SPLIT = "the post-import cleanup edit inside a cell of the new table (_clear_empty_paragraph_marks) splits the Insert redline per section (SwRedlineTable::InsertWithValidRanges), so the paragraph before the table has no tracked break and Reject All empties it instead of removing it"
+_REJECT_WORD_SHAPES = Xfail("after ODT reload Reject All detaches the pasted Word text boxes from their shapes, leaving plain frames; live Reject All after the ODT save keeps the text-box links", "frames: length 0 -> ")
 _REJECT_PARA_SHIFT = (
     "recorded per-paragraph selection writes: after an ODT store (SwXMLWriter::Write_ hides and re-shows each "
     "deletion), Reject All gives each paragraph the next paragraph's style and list state, live and after reload; "
@@ -1440,26 +1000,11 @@ _REJECT_PARA_SHIFT = (
 # paragraphs differ in ParaStyleName, list label when they differ only in numbering.
 _REJECT_PARA_STYLE = Xfail(_REJECT_PARA_SHIFT, "ParaStyleName")
 _REJECT_PARA_LABEL = Xfail(_REJECT_PARA_SHIFT, "ListLabelString")
-_REJECT_START_VALUE = Xfail(
-    "Reject All drops the start value of a restarted list item (5. becomes 1.)",
-    "ListLabelString",
-)
-_REJECT_ODT_LIST = Xfail(
-    "CONT-02: after ODT save and reload, Reject All gives the struck paragraph the next paragraph's list numbering",
-    "ListLabelString",
-)
-_REJECT_NEXT_PARA_NUMBERED = Xfail(
-    "after an ODT save, Reject All of a recorded write that ends on the last list item numbers the paragraph after the list",
-    "ListLabelString",
-)
-_REJECT_LIST_JOIN = Xfail(
-    "after an ODT save, Reject All of a recorded list write renumbers adjacent lists",
-    "ListLabelString",
-)
-_REJECT_HEADING_NUMBER = Xfail(
-    "Reject All of a recorded write after a numbered heading drops the heading's number",
-    "ListLabelString",
-)
+_REJECT_START_VALUE = Xfail("Reject All drops the start value of a restarted list item (5. becomes 1.)", "ListLabelString")
+_REJECT_ODT_LIST = Xfail("CONT-02: after ODT save and reload, Reject All gives the struck paragraph the next paragraph's list numbering", "ListLabelString")
+_REJECT_NEXT_PARA_NUMBERED = Xfail("after an ODT save, Reject All of a recorded write that ends on the last list item numbers the paragraph after the list", "ListLabelString")
+_REJECT_LIST_JOIN = Xfail("after an ODT save, Reject All of a recorded list write renumbers adjacent lists", "ListLabelString")
+_REJECT_HEADING_NUMBER = Xfail("Reject All of a recorded write after a numbered heading drops the heading's number", "ListLabelString")
 
 # Known Reject All failures on record_* ops, checked on an ODT-reloaded copy. The same
 # mark covers live Reject All after the harness's ODT save (`SESSION_REJECT_XFAILS`)
@@ -1534,10 +1079,7 @@ REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {
         )
     },
     ("start_value", "record_paragraph"): _REJECT_START_VALUE,
-    ("corpus_contract_docx", "record_paragraph"): Xfail(
-        "Reject All of recorded paragraph writes on the redlined contract drops clause heading numbers",
-        "ListLabelString",
-    ),
+    ("corpus_contract_docx", "record_paragraph"): Xfail("Reject All of recorded paragraph writes on the redlined contract drops clause heading numbers", "ListLabelString"),
     # --- Record mode: edit3 ---
     ("word_contract_docx", "record_edit3"): Xfail(_REJECT_XREF, "Clause Error: Reference source not found of this"),
     ("word_shapes_docx", "record_edit3"): _REJECT_WORD_SHAPES,
@@ -1554,29 +1096,20 @@ REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {
     ("new_list_next_to_existing", "record_list"): _REJECT_LIST_JOIN,
     ("word_shared_abstract_docx", "record_list"): _REJECT_NEXT_PARA_NUMBERED,
     ("auto_list_alpha", "record_list"): _REJECT_NEXT_PARA_NUMBERED,
-    ("list_numbered_headings", "record_list"): Xfail(
-        "after an ODT save, Reject All of a recorded list write restyles the heading before the list as Standard",
-        "-> 'Standard'",
-    ),
+    ("list_numbered_headings", "record_list"): Xfail("after an ODT save, Reject All of a recorded list write restyles the heading before the list as Standard", "-> 'Standard'"),
     # --- Record mode: span ---
     ("word_contract_docx", "record_span"): Xfail(_REJECT_XREF_TRUNC, "Clause D of this"),
     ("word_sections_docx", "record_span"): Xfail(
-        "after an ODT save, Reject All's paragraph joins (sw_JoinText) move PageDescName 'Converted1' onto "
-        "'Portrait last para', so header/footer page fields shift; page styles are correct right after the write",
+        "after an ODT save, Reject All's paragraph joins (sw_JoinText) move PageDescName 'Converted1' onto 'Portrait last para', so header/footer page fields shift; page styles are correct right after the write",
         "page_regions.Converted1/HeaderText[0].text: 'Contract header\\tPage 4' -> 'Contract header\\tPage 5'",
     ),
     ("word_shapes_docx", "record_span"): _REJECT_WORD_SHAPES,
     ("word_bidi_docx", "record_span"): Xfail(
-        "LibreOffice splits the Insert redline per paragraph (split site in SwReader::Read not yet traced), "
-        "so the new table's cell inserts never flag the row (lcl_setRowNotTracked); "
-        "Reject All empties the cells, keeps the table and leaves the host paragraph split around it",
-        "-> ['E', ('table'",
+        "LibreOffice splits the Insert redline per paragraph (split site in SwReader::Read not yet traced), so the new table's cell inserts never flag the row (lcl_setRowNotTracked); Reject All empties the cells, keeps the table and leaves the host paragraph split around it", "-> ['E', ('table'"
     ),
     ("range_bookmark_xref", "record_span"): Xfail(_REJECT_XREF_TRUNC, "sees clause There.'"),
     ("table_nested_and_multipar", "record_span"): Xfail(
-        "the post-import cleanup edit inside a cell of the new table (_clear_empty_paragraph_marks) "
-        "splits the Insert redline per section (SwRedlineTable::InsertWithValidRanges), so the "
-        "paragraph before the table has no tracked break and Reject All splits it after its first character",
+        "the post-import cleanup edit inside a cell of the new table (_clear_empty_paragraph_marks) splits the Insert redline per section (SwRedlineTable::InsertWithValidRanges), so the paragraph before the table has no tracked break and Reject All splits it after its first character",
         "-> ['B', 'efore nested'",
     ),
     ("simple_list", "record_span"): _REJECT_NEXT_PARA_NUMBERED,
@@ -1591,11 +1124,7 @@ REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {
     ("apply_content_ol", "record_span"): _REJECT_ODT_LIST,
     ("list_numbered_headings", "record_span"): _REJECT_HEADING_NUMBER,
     # --- Record mode: header ---
-    ("letter_docx", "record_header"): Xfail(
-        "Reject All cannot remove the new header table because a cell holds the picture "
-        "(lcl_DeleteTrackedTableRow needs SwTableLine::IsEmpty); the blank paragraph before the original table stays with it",
-        "HeaderText: length 2 -> 4",
-    ),
+    ("letter_docx", "record_header"): Xfail("Reject All cannot remove the new header table because a cell holds the picture (lcl_DeleteTrackedTableRow needs SwTableLine::IsEmpty); the blank paragraph before the original table stays with it", "HeaderText: length 2 -> 4"),
 }
 
 # Reject marks that appear only on the ODT-reloaded copy; live Reject All after the ODT save passes on those rows.
@@ -1605,9 +1134,7 @@ _ODT_ONLY_REJECTS = (_REJECT_ODT_LIST, _REJECT_WORD_SHAPES, _REJECT_ODT_STRUCK_P
 # any Reject All (instead of the ODT-only extra struck paragraph); it matches `_REJECT_PARA_STYLE`
 # (`"ParaStyleName"`) because the ODT-store style shift is present in the diff alongside the
 # cross-reference loss.
-SESSION_REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {
-    key: mark for key, mark in REJECT_XFAILS.items() if mark not in _ODT_ONLY_REJECTS
-}
+SESSION_REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {key: mark for key, mark in REJECT_XFAILS.items() if mark not in _ODT_ONLY_REJECTS}
 SESSION_REJECT_XFAILS[("word_content_controls_docx", "record_paragraph")] = _REJECT_PARA_STYLE
 
 # These rows compare live Reject All on a never-saved fresh copy with live Reject All on a
@@ -1632,9 +1159,7 @@ UNSAVED_REJECT_XFAILS: dict[tuple[str, RecordOp], Xfail] = {
         ("letter_docx", "record_header"),
     )
 }
-UNSAVED_REJECT_XFAILS[("word_content_controls_docx", "record_paragraph")] = Xfail(
-    _REJECT_XREF, "See note1 and clause Error: Reference source not found"
-)
+UNSAVED_REJECT_XFAILS[("word_content_controls_docx", "record_paragraph")] = Xfail(_REJECT_XREF, "See note1 and clause Error: Reference source not found")
 
 
 @contextlib.contextmanager
@@ -1699,17 +1224,7 @@ def _run(ctx: Any, op: RoundTripOp, cases: Sequence[Case] = CASES, *, record: bo
         guards: list[str] = []
         try:
             with _case_doc(ctx, case) as doc:
-                writes = assert_roundtrip(
-                    ctx,
-                    doc,
-                    op,
-                    host=case.host,
-                    edit_word=case.edit_word,
-                    plain_paragraph=case.plain_paragraph,
-                    guard_out=guards,
-                    record=record,
-                    fresh_copy=functools.partial(_case_doc, ctx, case) if record else None,
-                )
+                writes = assert_roundtrip(ctx, doc, op, host=case.host, edit_word=case.edit_word, plain_paragraph=case.plain_paragraph, guard_out=guards, record=record, fresh_copy=functools.partial(_case_doc, ctx, case) if record else None)
         except RecordedOutcomeError as exc:
             for outcome, mark in marks.items():
                 status = _classify(problems, f"{case.name} ({outcome})", exc.failed.get(outcome), mark)
@@ -1881,13 +1396,7 @@ def test_roundtrip_unsaved_reject_runs_on_a_fresh_copy_uno(ctx: Any) -> None:
     start = next(case for case in CASES if case.name == "start_value")
     with _case_doc(ctx, start) as doc:
         try:
-            assert_roundtrip(
-                ctx,
-                doc,
-                "full",
-                record=True,
-                fresh_copy=functools.partial(_case_doc, ctx, start),
-            )
+            assert_roundtrip(ctx, doc, "full", record=True, fresh_copy=functools.partial(_case_doc, ctx, start))
         except RecordedOutcomeError as exc:
             assert "unsaved" in exc.failed, exc.failed
             assert "ListLabelString" in exc.failed["unsaved"], exc.failed["unsaved"]
@@ -1897,13 +1406,7 @@ def test_roundtrip_unsaved_reject_runs_on_a_fresh_copy_uno(ctx: Any) -> None:
     body = next(case for case in CASES if case.name == "body_text")
     with _case_doc(ctx, body) as doc:
         try:
-            assert_roundtrip(
-                ctx,
-                doc,
-                "paragraph",
-                record=True,
-                fresh_copy=functools.partial(_case_doc, ctx, body),
-            )
+            assert_roundtrip(ctx, doc, "paragraph", record=True, fresh_copy=functools.partial(_case_doc, ctx, body))
         except RecordedOutcomeError as exc:
             assert "unsaved" not in exc.failed, exc.failed.get("unsaved")
 
@@ -1944,9 +1447,7 @@ def test_roundtrip_after_search_edit_uno(ctx: Any, doc: Any) -> None:
     """Both entry points: a search edit leaves a document that still round-trips."""
     _build_body_text(doc)
     assert_roundtrip(ctx, doc)
-    res = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "search", "old_content": "Closing", "content": "Final"}, doc_type="writer"
-    )
+    res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Closing", "content": "Final"}, doc_type="writer")
     assert res.get("status") == "ok", res
 
 
@@ -2052,10 +1553,7 @@ def test_roundtrip_recorded_outcomes_and_edits_uno(ctx: Any) -> None:
     del ctx
     expected = _state("A")
     try:
-        _check_recorded_outcomes(
-            "full",
-            [("accept", expected, _state("B")), ("reject", expected, _state("C"))],
-        )
+        _check_recorded_outcomes("full", [("accept", expected, _state("B")), ("reject", expected, _state("C"))])
     except RecordedOutcomeError as exc:
         assert set(exc.failed) == {"accept", "reject"}
         assert "after Accept All" in exc.failed["accept"]
@@ -2064,20 +1562,14 @@ def test_roundtrip_recorded_outcomes_and_edits_uno(ctx: Any) -> None:
         raise AssertionError("expected RecordedOutcomeError when both outcomes differ")
 
     try:
-        _check_recorded_outcomes(
-            "span",
-            [("accept", expected, _state("A")), ("reject", expected, _state("C"))],
-        )
+        _check_recorded_outcomes("span", [("accept", expected, _state("A")), ("reject", expected, _state("C"))])
     except RecordedOutcomeError as exc:
         assert list(exc.failed) == ["reject"]
         assert "after Reject All" in exc.failed["reject"]
     else:
         raise AssertionError("expected RecordedOutcomeError when reject differs")
 
-    _check_recorded_outcomes(
-        "full",
-        [("accept", expected, _state("A")), ("reject", expected, _state("A"))],
-    )
+    _check_recorded_outcomes("full", [("accept", expected, _state("A")), ("reject", expected, _state("A"))])
 
     mismatched_state = _state("Before", "alpha neighbor", "HOST alpha")
     try:
@@ -2092,10 +1584,7 @@ def test_roundtrip_recorded_outcomes_and_edits_uno(ctx: Any) -> None:
     assert [entry["text"] for entry in updated["body"]] == ["Before", "HOST beta", "After"]
     assert [entry["text"] for entry in clean_state["body"]] == ["Before", "HOST alpha", "After"]
 
-    sequential = _apply_text_edits(
-        clean_state,
-        [(1, "HOST alpha", "alpha", "beta"), (1, "HOST beta", "HOST beta", "DONE beta")],
-    )
+    sequential = _apply_text_edits(clean_state, [(1, "HOST alpha", "alpha", "beta"), (1, "HOST beta", "HOST beta", "DONE beta")])
     assert [entry["text"] for entry in sequential["body"]] == ["Before", "DONE beta", "After"]
 
 
@@ -2119,25 +1608,13 @@ def test_roundtrip_accept_allows_leftover_empty_paragraph_only_after_the_write_u
     assert drop([_p("A"), _p(""), _p("B")], [_p("A"), _p(""), _p(""), _p("B")], [1]) == [_p("A"), _p(""), _p("B")]
     assert drop([_p("A"), _p("B")], [_p("A"), _p(""), _p("B"), _p("")], [1, None]) == [_p("A"), _p("B")]
     # The leftover is removed; the later item keeps the label the write left on it.
-    assert drop(
-        [_p("A", "1."), _p("B", "2.")],
-        [_p("A", "1."), _p("", "2."), _p("B", "3.")],
-        [1],
-    ) == [_p("A", "1."), _p("B", "3.")]
+    assert drop([_p("A", "1."), _p("B", "2.")], [_p("A", "1."), _p("", "2."), _p("B", "3.")], [1]) == [_p("A", "1."), _p("B", "3.")]
     expected_table = ("table", [("A1", [_p("cell", style="Table Heading")])])
     actual_table = ("table", [("A1", [_p("cell", style="Table Contents")])])
     assert drop([expected_table], [actual_table, _p("")], [None]) == [actual_table]
     # The leftover comes before an empty paragraph of another style.
-    assert drop(
-        [_p("X"), _p("", style="Heading 1"), _p("Y")],
-        [_p("X"), _p(""), _p("", style="Heading 1"), _p("Y")],
-        [1],
-    ) == [_p("X"), _p("", style="Heading 1"), _p("Y")]
-    assert drop(
-        [_p("A"), _p(""), _p("B")],
-        [_p("A"), _p("", style="Heading 1"), _p("B")],
-        [1],
-    ) == [_p("A"), _p("", style="Heading 1"), _p("B")]
+    assert drop([_p("X"), _p("", style="Heading 1"), _p("Y")], [_p("X"), _p(""), _p("", style="Heading 1"), _p("Y")], [1]) == [_p("X"), _p("", style="Heading 1"), _p("Y")]
+    assert drop([_p("A"), _p(""), _p("B")], [_p("A"), _p("", style="Heading 1"), _p("B")], [1]) == [_p("A"), _p("", style="Heading 1"), _p("B")]
 
     # Slots are Accept-baseline indices. A wholly struck paragraph earlier in the live
     # body must not leave the slot one past the written paragraph.
@@ -2150,25 +1627,12 @@ def test_roundtrip_accept_allows_leftover_empty_paragraph_only_after_the_write_u
     assert slots([_p("A"), _p("A"), _p("C")], ["A", "X", "A", "C"], [0], {1}) == [1]
     assert slots([_p("A"), _p("A"), _p("C")], ["A", "X", "A", "C"], [2], {1}) == [2]
     # The written paragraph's own deleted words are gone from the baseline.
-    assert slots(
-        [_p("A"), _p("warehouse."), _p("End.")],
-        ["A", "X", "Delivery occurs at the old warehouse.", "End."],
-        [2],
-        {1},
-    ) == [2]
+    assert slots([_p("A"), _p("warehouse."), _p("End.")], ["A", "X", "Delivery occurs at the old warehouse.", "End."], [2], {1}) == [2]
     assert slots([_p("A"), _p("B")], ["A", "B"], [0, 1], set()) == [1, None]
     # Repeated text: the first live "B" is the first baseline "B", so the leftover sits after it.
     assert slots([_p("A"), _p("B"), _p("B"), _p("C")], ["deleted", "A", "B", "B", "C"], [2], {0}) == [2]
-    assert drop(
-        [_p("A"), _p("B"), _p("B"), _p("C")],
-        [_p("A"), _p("B"), _p(""), _p("B"), _p("C")],
-        [2],
-    ) == [_p("A"), _p("B"), _p("B"), _p("C")]
-    assert drop(
-        [_p("A"), _p("B"), _p("B"), _p("C")],
-        [_p("A"), _p("B"), _p("B"), _p(""), _p("C")],
-        [2],
-    ) == [_p("A"), _p("B"), _p("B"), _p(""), _p("C")]
+    assert drop([_p("A"), _p("B"), _p("B"), _p("C")], [_p("A"), _p("B"), _p(""), _p("B"), _p("C")], [2]) == [_p("A"), _p("B"), _p("B"), _p("C")]
+    assert drop([_p("A"), _p("B"), _p("B"), _p("C")], [_p("A"), _p("B"), _p("B"), _p(""), _p("C")], [2]) == [_p("A"), _p("B"), _p("B"), _p(""), _p("C")]
     # A struck paragraph Accept All keeps as "" still occupies a baseline index.
     assert slots([_p(""), _p("B"), _p("B"), _p("C")], ["X", "B", "B", "C"], [2], {0}) == [3]
 
@@ -2209,10 +1673,7 @@ def test_roundtrip_outcome_state_reads_style_and_label_uno(ctx: Any) -> None:
         state = outcome_state(snapshot(doc))
         body = state["body"]
         assert body[0]["ParaStyleName"] == "Heading 1"
-        assert body[1:] == [
-            {"text": "One", "ParaStyleName": "Standard", "ListLabelString": "1."},
-            {"text": "Two", "ParaStyleName": "Standard", "ListLabelString": "2."},
-        ]
+        assert body[1:] == [{"text": "One", "ParaStyleName": "Standard", "ListLabelString": "1."}, {"text": "Two", "ParaStyleName": "Standard", "ListLabelString": "2."}]
         actual = copy.deepcopy(state)
         actual["body"][2]["ListLabelString"] = "1."
         try:
@@ -2234,9 +1695,7 @@ def test_roundtrip_full_keeps_paragraph_anchored_frame_uno(ctx: Any) -> None:
         before = snapshot(doc, include_direct=False, wide=True)
         read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
         assert read.get("status") == "ok", read
-        wrote = TestingFactory.execute_tool(
-            doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer"
-        )
+        wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer")
         assert wrote.get("status") == "ok", wrote
         after = snapshot(doc, include_direct=False, wide=True)
         diffs = [d for d in differences(before, after) if not d.startswith("body[0].ParaBottomMargin:")]
@@ -2266,11 +1725,7 @@ def test_roundtrip_record_at_paragraph_frame_reject_uno(ctx: Any) -> None:
         span = block_span_for(content_str(read.get("content")), "Two with frame")
         assert span is not None
         para = body_elements(doc.getText())[1]
-        wrote = TestingFactory.execute_tool(
-            doc, ctx, "apply_content",
-            {"target": "search", "old_content": para.getString(), "content": span[2]},
-            doc_type="writer",
-        )
+        wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": para.getString(), "content": span[2]}, doc_type="writer")
         assert wrote.get("status") == "ok", wrote
         reject_all_changes(doc, ctx)
         assert sorted(doc.getTextFrames().getElementNames()) == ["Frame1"]

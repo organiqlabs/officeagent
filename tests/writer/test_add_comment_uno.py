@@ -36,12 +36,7 @@ def _annotations(doc):
         field = enum.nextElement()
         if not field.supportsService("com.sun.star.text.textfield.Annotation"):
             continue
-        out.append({
-            "content": field.getPropertyValue("Content"),
-            "name": field.getPropertyValue("Name"),
-            "parent_name": field.getPropertyValue("ParentName") or "",
-            "resolved": bool(field.getPropertyValue("Resolved")),
-        })
+        out.append({"content": field.getPropertyValue("Content"), "name": field.getPropertyValue("Name"), "parent_name": field.getPropertyValue("ParentName") or "", "resolved": bool(field.getPropertyValue("Resolved"))})
     return out
 
 

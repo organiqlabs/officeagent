@@ -11,13 +11,7 @@ import logging
 import re
 from typing import Any, Iterator, NamedTuple, Sequence
 
-from plugin.doc.text_helpers import (
-    FAILED,
-    DeletionState,
-    TrackedDeletions,
-    iter_portions,
-    iter_xtext_paragraphs,
-)
+from plugin.doc.text_helpers import FAILED, DeletionState, TrackedDeletions, iter_portions, iter_xtext_paragraphs
 from plugin.framework.errors import best_effort, uno_read
 from plugin.writer.xhtml_style_postprocess import visible_html_text
 
@@ -36,15 +30,7 @@ _RUBY_ALIGN_RE = re.compile(r"ruby-align\s*:\s*([a-z-]+)", re.IGNORECASE)
 _RUBY_STYLE_ATTR_RE = re.compile(r'data-lo-ruby-style\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.IGNORECASE)
 _CSS_TO_RUBY_POSITION = {"over": 0, "under": 1, "inter-character": 2}
 _RUBY_ADJUST_TO_CSS = {1: "center", 2: "end", 3: "space-between", 4: "space-around"}
-_CSS_TO_RUBY_ADJUST = {
-    "left": 0,
-    "start": 0,
-    "center": 1,
-    "right": 2,
-    "end": 2,
-    "space-between": 3,
-    "space-around": 4,
-}
+_CSS_TO_RUBY_ADJUST = {"left": 0, "start": 0, "center": 1, "right": 2, "end": 2, "space-between": 3, "space-around": 4}
 RUBY_TOKEN_RE = re.compile(r"\[\[WA-RUBY:([a-zA-Z0-9]+):(\d+)\]\]")
 
 
@@ -111,13 +97,7 @@ def _reading_after(html: str, end: int, reading: str) -> int | None:
     return None
 
 
-def _ruby_markup(
-    base: str,
-    reading: str,
-    position: int = 0,
-    adjust: int = 0,
-    char_style: str = "",
-) -> str:
+def _ruby_markup(base: str, reading: str, position: int = 0, adjust: int = 0, char_style: str = "") -> str:
     css_parts: list[str] = []
     if position == 2:
         css_parts.append("ruby-position: inter-character")
@@ -179,9 +159,7 @@ def inject_ruby_into_html(html: str, spans: Sequence[RubySpan]) -> str:
     return "".join(parts)
 
 
-def _iter_ruby_spans_in_paragraph(
-    para: Any, state: DeletionState | None = None
-) -> Iterator[RubySpan]:
+def _iter_ruby_spans_in_paragraph(para: Any, state: DeletionState | None = None) -> Iterator[RubySpan]:
     """Yield ``RubySpan`` for each Ruby start/end pair in *para*.
 
     Writer stores ruby as ``TextPortionType="Ruby"`` marks: the start has
@@ -234,15 +212,9 @@ def _iter_ruby_spans_in_paragraph(
         offset += len(chunk)
 
 
-def ruby_spans_in_window(
-    para: Any, trim_start: int, trim_end: int, state: DeletionState
-) -> list[RubySpan]:
+def ruby_spans_in_window(para: Any, trim_start: int, trim_end: int, state: DeletionState) -> list[RubySpan]:
     """Ruby pairs whose entire base lies inside the copied visible-text window."""
-    return [
-        span
-        for span in _iter_ruby_spans_in_paragraph(para, state=state)
-        if span.start >= trim_start and span.end <= trim_end
-    ]
+    return [span for span in _iter_ruby_spans_in_paragraph(para, state=state) if span.start >= trim_start and span.end <= trim_end]
 
 
 def inject_ruby_from_model(model: Any, content: str, fodt_has_ruby: bool | None = None) -> str:
@@ -256,11 +228,7 @@ def inject_ruby_from_model(model: Any, content: str, fodt_has_ruby: bool | None 
 
     def _collect() -> list[RubySpan]:
         body = model.getText()
-        return [
-            span
-            for para, state in iter_xtext_paragraphs(body, TrackedDeletions(model).state_at(body))
-            for span in _iter_ruby_spans_in_paragraph(para, state=state)
-        ]
+        return [span for para, state in iter_xtext_paragraphs(body, TrackedDeletions(model).state_at(body)) for span in _iter_ruby_spans_in_paragraph(para, state=state)]
 
     spans = best_effort(_collect, "inject_ruby_from_model: portion walk failed")
     if spans is None:

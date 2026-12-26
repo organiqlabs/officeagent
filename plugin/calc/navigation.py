@@ -60,6 +60,7 @@ class CellLinkSpanRegistry:
             return
         key = id(control)
         if key not in self._refs:
+
             def _on_gc(ref: weakref.ref[Any], k: int = key) -> None:
                 self._evict(k, ref)
 
@@ -377,10 +378,6 @@ def attach_calc_cell_link_listener(control: Any, get_calc_doc: Callable[[], Any 
 
     listener = _CalcCellLinkMouseListener()
     control.addMouseListener(listener)
-    listener.status_dispatch = best_effort(
-        lambda: _add_caret_font_status_listener(control, listener), "cell link: caret status listener"
-    )
+    listener.status_dispatch = best_effort(lambda: _add_caret_font_status_listener(control, listener), "cell link: caret status listener")
     _CELL_LINK_LISTENERS[ctrl_id] = listener
-    log.debug(
-        "attached calc cell link mouse listener control=%s caret_status=%s", ctrl_id, listener.status_dispatch is not None
-    )
+    log.debug("attached calc cell link mouse listener control=%s caret_status=%s", ctrl_id, listener.status_dispatch is not None)

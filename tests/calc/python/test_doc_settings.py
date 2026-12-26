@@ -19,15 +19,7 @@ class _SettingsDoc:
     """A Calc document model that answers the setting reads and counts them."""
 
     def __init__(self, **props: Any) -> None:
-        self.props = {
-            "Wildcards": True,
-            "RegularExpressions": False,
-            "IgnoreCase": True,
-            "MatchWholeCell": True,
-            "CalcAsShown": False,
-            "CharLocale": SimpleNamespace(Language="it", Country="IT", Variant=""),
-            **props,
-        }
+        self.props = {"Wildcards": True, "RegularExpressions": False, "IgnoreCase": True, "MatchWholeCell": True, "CalcAsShown": False, "CharLocale": SimpleNamespace(Language="it", Country="IT", Variant=""), **props}
         self.reads = 0
 
     def getPropertyValue(self, name: str) -> Any:
@@ -41,9 +33,7 @@ class _SettingsDoc:
 class _LocaleData:
     def getLocaleItem(self, locale: Any) -> Any:
         assert (locale.Language, locale.Country) == ("de", "DE")
-        return SimpleNamespace(
-            decimalSeparator=",", thousandSeparator=".", dateSeparator=".", timeSeparator=":", time100SecSeparator=",", LongDateDayOfWeekSeparator=", ", timeAM="AM", timePM="PM"
-        )
+        return SimpleNamespace(decimalSeparator=",", thousandSeparator=".", dateSeparator=".", timeSeparator=":", time100SecSeparator=",", LongDateDayOfWeekSeparator=", ", timeAM="AM", timePM="PM")
 
     def getReservedWord(self, _locale: Any) -> tuple[str, ...]:
         return ("wahr", "falsch", "1. Quartal", "2. Quartal", "3. Quartal", "4. Quartal", "oben", "unten", "Q1", "Q2", "Q3", "Q4")
@@ -58,17 +48,10 @@ class _LocaleData:
         month = SimpleNamespace(FullName="Januar", AbbrevName="Jan", NarrowName="J")
         partitive = SimpleNamespace(FullName="Januars", AbbrevName="Jan", NarrowName="J")
         days = (SimpleNamespace(ID="sun", FullName="Sonntag", AbbrevName="So"), SimpleNamespace(ID="mon", FullName="Montag", AbbrevName="Mo"))
-        return (
-            SimpleNamespace(
-                Default=True, Name="gregorian", Months=(month,), GenitiveMonths=(month,), PartitiveMonths=(partitive,), Days=days, StartOfWeek="mon", MinimumNumberOfDaysForFirstWeek=4
-            ),
-        )
+        return (SimpleNamespace(Default=True, Name="gregorian", Months=(month,), GenitiveMonths=(month,), PartitiveMonths=(partitive,), Days=days, StartOfWeek="mon", MinimumNumberOfDaysForFirstWeek=4),)
 
     def getAllCurrencies2(self, _locale: Any) -> tuple[Any, ...]:
-        return (
-            SimpleNamespace(Default=False, Symbol="DM", BankSymbol="DEM", UsedInCompatibleFormatCodes=True),
-            SimpleNamespace(Default=True, Symbol="€", BankSymbol="EUR", UsedInCompatibleFormatCodes=False),
-        )
+        return (SimpleNamespace(Default=False, Symbol="DM", BankSymbol="DEM", UsedInCompatibleFormatCodes=True), SimpleNamespace(Default=True, Symbol="€", BankSymbol="EUR", UsedInCompatibleFormatCodes=False))
 
 
 class _Configuration:
@@ -94,12 +77,7 @@ def _ctx(locale_data: Any, configuration: _Configuration | None = None) -> Any:
 
 @pytest.mark.parametrize(
     ("props", "expected"),
-    [
-        pytest.param({}, "", id="calc_default"),
-        pytest.param({"Wildcards": False, "RegularExpressions": True, "IgnoreCase": False}, "r", id="regex_case_sensitive"),
-        pytest.param({"Wildcards": False}, "p", id="plain"),
-        pytest.param({"MatchWholeCell": False}, "wx", id="part_of_cell"),
-    ],
+    [pytest.param({}, "", id="calc_default"), pytest.param({"Wildcards": False, "RegularExpressions": True, "IgnoreCase": False}, "r", id="regex_case_sensitive"), pytest.param({"Wildcards": False}, "p", id="plain"), pytest.param({"MatchWholeCell": False}, "wx", id="part_of_cell")],
 )
 def test_document_search_mode_reads_the_document_settings(props, expected):
     assert document_search_mode(_SettingsDoc(**props)) == expected

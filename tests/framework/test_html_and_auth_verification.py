@@ -18,10 +18,7 @@ from plugin.framework.html_stripper import StreamingHTMLStripper, strip_html_tag
 from tests.harness.strip_bundle import deal_pre_present
 
 
-_PLAIN_SEGMENT = st.text(
-    alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="<>&", max_codepoint=127),
-    max_size=40,
-)
+_PLAIN_SEGMENT = st.text(alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="<>&", max_codepoint=127), max_size=40)
 _TAG_NAMES = st.sampled_from(["p", "div", "b", "i", "em", "strong", "span", "a", "h1", "li", "ul", "code", "pre"])
 
 
@@ -49,12 +46,7 @@ def _tagged_html_with_plain_parts(draw: st.DrawFn) -> tuple[str, str]:
             parts_plain.append(plain)
         else:
             discard_tag = draw(st.sampled_from(["script", "style"]))
-            body = draw(
-                st.text(
-                    alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="<>&\n", max_codepoint=127),
-                    max_size=40,
-                )
-            )
+            body = draw(st.text(alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="<>&\n", max_codepoint=127), max_size=40))
             parts_html.append(f"<{discard_tag}>{body}</{discard_tag}>{plain}")
             parts_plain.append(plain)
     return "".join(parts_html), "".join(parts_plain)
@@ -71,10 +63,7 @@ def test_hypothesis_strip_html_tags_removes_real_tags(sample: tuple[str, str]) -
     assert ">" not in res
 
 
-@given(
-    text=st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=DEAL_MAX_HTML_CHUNK),
-    data=st.data(),
-)
+@given(text=st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=DEAL_MAX_HTML_CHUNK), data=st.data())
 @settings(max_examples=100)
 def test_hypothesis_strip_html_tags_no_crash_on_malformed_markup(text: str, data: st.DataObject) -> None:
     # Two-chunk streaming across any split point must match whole-string stripping on malformed markup.

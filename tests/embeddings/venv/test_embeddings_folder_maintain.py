@@ -35,16 +35,8 @@ def test_maintain_cold_calls_heartbeat_and_ingest(tmp_path: Path):
 
     with patch.object(embeddings_folder_maintain.CorpusMeta, "load", return_value=MagicMock(needs_cold_rebuild=MagicMock(return_value=True))):
         with patch("plugin.embeddings.venv.embeddings_folder_maintain.clear_folder_cache") as clear_mock:
-            with patch(
-                "plugin.embeddings.venv.embeddings_folder_maintain._ingest_rows",
-                return_value={"upserted": 1},
-            ) as ingest_mock:
-                result = embeddings_folder_maintain.maintain_folder_index(
-                    str(tmp_path),
-                    embedding_model="all-MiniLM-L6-v2",
-                    mode="cold",
-                    heartbeat_fn=heartbeats.append,
-                )
+            with patch("plugin.embeddings.venv.embeddings_folder_maintain._ingest_rows", return_value={"upserted": 1}) as ingest_mock:
+                result = embeddings_folder_maintain.maintain_folder_index(str(tmp_path), embedding_model="all-MiniLM-L6-v2", mode="cold", heartbeat_fn=heartbeats.append)
     clear_mock.assert_called_once()
     ingest_mock.assert_called_once()
     assert result["mode"] == "cold"
@@ -62,56 +54,24 @@ def test_maintain_incremental_skips_fresh_file(tmp_path: Path):
     # schema_version must match EMBEDDINGS_SCHEMA_VERSION. A legacy version makes
     # maybe_upgrade_legacy_index wipe corpus.db before the incremental pass, so a
     # file that is already indexed looks stale and is re-embedded.
-    meta.write_text(
-        f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}',
-        encoding="utf-8",
-    )
+    meta.write_text(f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}', encoding="utf-8")
 
     from plugin.embeddings.embeddings_fs import content_hash
-    from plugin.embeddings.venv.embeddings_sqlite import (
-        connect_corpus_db,
-        ensure_schema,
-        mark_file_indexed_in_db,
-        upsert_chunk_with_vector,
-    )
+    from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, ensure_schema, mark_file_indexed_in_db, upsert_chunk_with_vector
     from plugin.framework.url_utils import path_to_file_url
 
     doc_url = path_to_file_url(str(doc))
     conn = connect_corpus_db(db_path)
     try:
         ensure_schema(conn, dim=4, with_fts=False, with_vec=True, model="all-MiniLM-L6-v2")
-        upsert_chunk_with_vector(
-            conn,
-            {
-                "doc_url": doc_url,
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 4,
-                "content_hash": content_hash("same"),
-                "text": "same",
-                "file_mtime": doc.stat().st_mtime,
-            },
-            [0.1, 0.2, 0.3, 0.4],
-            model="all-MiniLM-L6-v2",
-            with_fts=False,
-            with_vec=True,
-        )
+        upsert_chunk_with_vector(conn, {"doc_url": doc_url, "para_index": 0, "char_start": 0, "char_end": 4, "content_hash": content_hash("same"), "text": "same", "file_mtime": doc.stat().st_mtime}, [0.1, 0.2, 0.3, 0.4], model="all-MiniLM-L6-v2", with_fts=False, with_vec=True)
         conn.commit()
-        mark_file_indexed_in_db(
-            conn,
-            doc_url,
-            doc.stat().st_mtime,
-            indexed_at=doc.stat().st_mtime,
-        )
+        mark_file_indexed_in_db(conn, doc_url, doc.stat().st_mtime, indexed_at=doc.stat().st_mtime)
     finally:
         conn.close()
 
     with patch("plugin.embeddings.venv.embeddings_folder_maintain._ingest_rows") as ingest_mock:
-        result = embeddings_folder_maintain.maintain_folder_index(
-            str(tmp_path),
-            embedding_model="all-MiniLM-L6-v2",
-            mode="incremental",
-        )
+        result = embeddings_folder_maintain.maintain_folder_index(str(tmp_path), embedding_model="all-MiniLM-L6-v2", mode="incremental")
     ingest_mock.assert_not_called()
     assert result["mode"] == "incremental"
     assert result["indexed_paragraphs"] == 0
@@ -123,10 +83,7 @@ def test_incremental_refresh_marks_stale_on_embed_failure(tmp_path: Path):
     meta = tmp_path / "writeragent_embeddings" / "corpus_meta.json"
     db_path = tmp_path / "writeragent_embeddings" / "corpus.db"
     meta.parent.mkdir(parents=True)
-    meta.write_text(
-        f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}',
-        encoding="utf-8",
-    )
+    meta.write_text(f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}', encoding="utf-8")
     import sqlite3
     from plugin.embeddings.venv.embeddings_sqlite import ensure_schema, mark_file_indexed_in_db, insert_paragraph_rows, get_file_index_info
 
@@ -194,10 +151,7 @@ def test_incremental_refresh_removes_deleted_files(tmp_path: Path):
     meta = tmp_path / "writeragent_embeddings" / "corpus_meta.json"
     db_path = tmp_path / "writeragent_embeddings" / "corpus.db"
     meta.parent.mkdir(parents=True)
-    meta.write_text(
-        f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}',
-        encoding="utf-8",
-    )
+    meta.write_text(f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}', encoding="utf-8")
 
     import sqlite3
     from plugin.embeddings.venv.embeddings_sqlite import ensure_schema, mark_file_indexed_in_db, insert_paragraph_rows, get_file_index_info
@@ -236,14 +190,11 @@ def test_incremental_refresh_removes_deleted_files(tmp_path: Path):
 
 def test_incremental_refresh_handles_empty_text_files(tmp_path: Path):
     doc = tmp_path / "a.odt"
-    _write_min_odt(doc, "") # Empty text
+    _write_min_odt(doc, "")  # Empty text
     meta = tmp_path / "writeragent_embeddings" / "corpus_meta.json"
     db_path = tmp_path / "writeragent_embeddings" / "corpus.db"
     meta.parent.mkdir(parents=True)
-    meta.write_text(
-        f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}',
-        encoding="utf-8",
-    )
+    meta.write_text(f'{{"schema_version":"{EMBEDDINGS_SCHEMA_VERSION}","embedding_model":"all-MiniLM-L6-v2","chunk_count":"1"}}', encoding="utf-8")
 
     import sqlite3
     from plugin.embeddings.venv.embeddings_sqlite import ensure_schema, mark_file_indexed_in_db, insert_paragraph_rows, get_file_index_info
@@ -295,11 +246,13 @@ def test_zvec_incremental_maintain_skips_matching_mtime_doc(tmp_path: Path):
     mock_coll.query.return_value = [_DocWithField(doc.stat().st_mtime)]
     mock_coll.__len__ = MagicMock(return_value=5)
 
-    with patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True), \
-         patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()), \
-         patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}), \
-         patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"), \
-         patch("plugin.embeddings.embeddings_fs.indexable_chunks_from_path") as mock_extract:
+    with (
+        patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True),
+        patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()),
+        patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}),
+        patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"),
+        patch("plugin.embeddings.embeddings_fs.indexable_chunks_from_path") as mock_extract,
+    ):
         res = maintain_folder_zvec(str(tmp_path), "m", mode="incremental")
         assert res["mode"] == "zvec"
         mock_coll.query.assert_called_once()
@@ -319,10 +272,12 @@ def test_zvec_incremental_maintain_does_not_skip_with_existing_meta(tmp_path: Pa
     mock_coll = MagicMock()
     mock_coll.query.return_value = [{"file_mtime": doc.stat().st_mtime}]
     mock_coll.__len__ = MagicMock(return_value=5)
-    with patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True), \
-         patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()), \
-         patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}), \
-         patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"):
+    with (
+        patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True),
+        patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()),
+        patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}),
+        patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"),
+    ):
         res = maintain_folder_zvec(str(tmp_path), "m", mode="incremental")
         assert res["mode"] == "zvec"
         mock_coll.query.assert_called()
@@ -343,11 +298,13 @@ def test_zvec_incremental_maintain_delete_failure_skips_file(tmp_path: Path):
     mock_coll.__len__ = MagicMock(return_value=5)
     mock_coll.delete_by_filter.side_effect = RuntimeError("disk locked")
 
-    with patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True), \
-         patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()), \
-         patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}), \
-         patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"), \
-         patch("plugin.embeddings.venv.embeddings_zvec.zvec_ingest_rows") as mock_ingest:
+    with (
+        patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True),
+        patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()),
+        patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}),
+        patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"),
+        patch("plugin.embeddings.venv.embeddings_zvec.zvec_ingest_rows") as mock_ingest,
+    ):
         res = maintain_folder_zvec(str(tmp_path), "m", mode="incremental")
         assert res["mode"] == "zvec"
         assert res["indexed_paragraphs"] == 0
@@ -366,12 +323,14 @@ def test_zvec_maintain_stale_purge_failed_delete_skips_sqlite_removal(tmp_path: 
     mock_coll = MagicMock()
     mock_coll.delete_by_filter.side_effect = RuntimeError("purge I/O error")
 
-    with patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True), \
-         patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()), \
-         patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}), \
-         patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"), \
-         patch("plugin.embeddings.venv.embeddings_sqlite.get_all_indexed_urls_in_db", return_value=["file:///tmp/removed.odt"]), \
-         patch("plugin.embeddings.venv.embeddings_sqlite.remove_file_from_index_in_db") as mock_remove:
+    with (
+        patch("plugin.embeddings.venv.embeddings_zvec.HAS_ZVEC", True),
+        patch("plugin.embeddings.venv.embeddings_zvec.zvec", MagicMock()),
+        patch("plugin.embeddings.venv.embeddings_zvec._COLL_CACHE", {str(meta_dir / "zvec_collection"): mock_coll}),
+        patch("plugin.embeddings.embeddings_cache.zvec_collection_path", return_value=meta_dir / "zvec_collection"),
+        patch("plugin.embeddings.venv.embeddings_sqlite.get_all_indexed_urls_in_db", return_value=["file:///tmp/removed.odt"]),
+        patch("plugin.embeddings.venv.embeddings_sqlite.remove_file_from_index_in_db") as mock_remove,
+    ):
         res = maintain_folder_zvec(str(tmp_path), "m", mode="incremental")
         assert res["mode"] == "zvec"
         mock_coll.delete_by_filter.assert_called_once()
@@ -383,17 +342,7 @@ def _write_populated_meta(listing, model: str, *, sqlite: bool = True, collectio
     base.mkdir(parents=True, exist_ok=True)
     if sqlite:
         (base / "corpus.db").write_text("sqlite", encoding="utf-8")
-    (base / "corpus_meta.json").write_text(
-        json.dumps(
-            {
-                "schema_version": EMBEDDINGS_SCHEMA_VERSION,
-                "embedding_model": model,
-                "chunk_count": chunk_count,
-                "dim": "384",
-            }
-        ),
-        encoding="utf-8",
-    )
+    (base / "corpus_meta.json").write_text(json.dumps({"schema_version": EMBEDDINGS_SCHEMA_VERSION, "embedding_model": model, "chunk_count": chunk_count, "dim": "384"}), encoding="utf-8")
     if collection:
         store = base / collection
         store.mkdir()
@@ -401,37 +350,16 @@ def _write_populated_meta(listing, model: str, *, sqlite: bool = True, collectio
 
 
 def _chunk(doc_url: str, para_index: int, text: str) -> ParagraphChunk:
-    return ParagraphChunk(
-        doc_url=doc_url,
-        para_index=para_index,
-        char_start=0,
-        char_end=len(text),
-        text=text,
-        content_hash=f"hash-{para_index}",
-        file_mtime=1.0,
-        doc_path="",
-    )
+    return ParagraphChunk(doc_url=doc_url, para_index=para_index, char_start=0, char_end=len(text), text=text, content_hash=f"hash-{para_index}", file_mtime=1.0, doc_path="")
 
 
 def test_cold_build_ingests_one_file_at_a_time(tmp_path):
     """Cold build should not accumulate the whole folder before a single ingest RPC."""
     listing_root = str(tmp_path)
-    files = [
-        WriterFileEntry(path="/a.odt", url="file:///a.odt", modified=1.0, name="a.odt"),
-        WriterFileEntry(path="/b.odt", url="file:///b.odt", modified=2.0, name="b.odt"),
-    ]
+    files = [WriterFileEntry(path="/a.odt", url="file:///a.odt", modified=1.0, name="a.odt"), WriterFileEntry(path="/b.odt", url="file:///b.odt", modified=2.0, name="b.odt")]
     ingest_calls: list[int] = []
 
-    def _fake_ingest_rows(
-        root: str,
-        model: str,
-        rows: list,
-        *,
-        delete_keys=None,
-        build_fts: bool,
-        build_vectors: bool,
-        **kwargs,
-    ) -> dict:
+    def _fake_ingest_rows(root: str, model: str, rows: list, *, delete_keys=None, build_fts: bool, build_vectors: bool, **kwargs) -> dict:
         del root, model, delete_keys, build_fts, build_vectors
         ingest_calls.append(len(rows))
         return {"indexed": len(rows), "upserted": len(rows)}
@@ -448,14 +376,7 @@ def test_cold_build_ingests_one_file_at_a_time(tmp_path):
         patch.object(embeddings_folder_maintain, "corpus_db_path", return_value=db_path),
         patch.object(embeddings_folder_maintain.CorpusMeta, "write_row_count"),
     ):
-        result = embeddings_folder_maintain._cold_build(
-            listing_root,
-            "test-model",
-            files,
-            HeartbeatThrottle(None),
-            build_fts=True,
-            build_vectors=True,
-        )
+        result = embeddings_folder_maintain._cold_build(listing_root, "test-model", files, HeartbeatThrottle(None), build_fts=True, build_vectors=True)
 
     assert ingest_calls == [1, 1]
     assert sync_mock.call_count == 2
@@ -478,14 +399,7 @@ def test_cold_build_skips_ingest_for_empty_files(tmp_path):
         patch.object(embeddings_folder_maintain, "corpus_db_path", return_value=tmp_path / "writeragent_embeddings" / "corpus.db"),
         patch.object(embeddings_folder_maintain.CorpusMeta, "write_row_count"),
     ):
-        result = embeddings_folder_maintain._cold_build(
-            listing_root,
-            "test-model",
-            files,
-            HeartbeatThrottle(None),
-            build_fts=False,
-            build_vectors=False,
-        )
+        result = embeddings_folder_maintain._cold_build(listing_root, "test-model", files, HeartbeatThrottle(None), build_fts=False, build_vectors=False)
 
     ingest_mock.assert_not_called()
     sync_mock.assert_called_once()
@@ -494,17 +408,8 @@ def test_cold_build_skips_ingest_for_empty_files(tmp_path):
 
 def test_model_change_forces_cold_even_when_incremental(tmp_path):
     _write_populated_meta(tmp_path, "old-model")
-    with (
-        patch.object(embeddings_folder_maintain, "guess_indexable_paths", return_value=[]),
-        patch.object(embeddings_folder_maintain, "_cold_build", return_value={"mode": "cold"}) as cold,
-        patch.object(embeddings_folder_maintain, "_incremental_refresh") as incremental,
-    ):
-        result = embeddings_folder_maintain.maintain_folder_corpus(
-            str(tmp_path),
-            embedding_model="new-model",
-            search_mode="embeddings",
-            mode="incremental",
-        )
+    with patch.object(embeddings_folder_maintain, "guess_indexable_paths", return_value=[]), patch.object(embeddings_folder_maintain, "_cold_build", return_value={"mode": "cold"}) as cold, patch.object(embeddings_folder_maintain, "_incremental_refresh") as incremental:
+        result = embeddings_folder_maintain.maintain_folder_corpus(str(tmp_path), embedding_model="new-model", search_mode="embeddings", mode="incremental")
     cold.assert_called_once()
     incremental.assert_not_called()
     assert result["mode"] == "cold"
@@ -523,19 +428,8 @@ def test_resolve_mode_model_change_and_non_dict_meta(tmp_path):
 
 def test_zvec_model_change_clears_collection_before_maintain(tmp_path):
     _write_populated_meta(tmp_path, "old-model")
-    with (
-        patch(
-            "plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec",
-            return_value={"mode": "zvec"},
-        ) as zvec,
-        patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear,
-    ):
-        embeddings_folder_maintain.maintain_folder_corpus(
-            str(tmp_path),
-            embedding_model="new-model",
-            search_mode="zvec",
-            mode="auto",
-        )
+    with patch("plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec", return_value={"mode": "zvec"}) as zvec, patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear:
+        embeddings_folder_maintain.maintain_folder_corpus(str(tmp_path), embedding_model="new-model", search_mode="zvec", mode="auto")
     clear.assert_called_once_with(str(tmp_path))
     zvec.assert_called_once()
 
@@ -543,57 +437,24 @@ def test_zvec_model_change_clears_collection_before_maintain(tmp_path):
 def test_zvec_same_model_does_not_clear_when_corpus_db_missing(tmp_path):
     """A zvec store has no corpus.db. Auto maintain must not cold-wipe it."""
     _write_populated_meta(tmp_path, "old-model", sqlite=False, collection="zvec")
-    with (
-        patch(
-            "plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec",
-            return_value={"mode": "zvec"},
-        ) as zvec,
-        patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear,
-    ):
-        embeddings_folder_maintain.maintain_folder_corpus(
-            str(tmp_path),
-            embedding_model="old-model",
-            search_mode="zvec",
-            mode="auto",
-        )
+    with patch("plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec", return_value={"mode": "zvec"}) as zvec, patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear:
+        embeddings_folder_maintain.maintain_folder_corpus(str(tmp_path), embedding_model="old-model", search_mode="zvec", mode="auto")
     clear.assert_not_called()
     zvec.assert_called_once()
 
 
 def test_lancedb_same_model_does_not_clear_when_corpus_db_missing(tmp_path):
     _write_populated_meta(tmp_path, "old-model", sqlite=False, collection="lancedb")
-    with (
-        patch(
-            "plugin.embeddings.venv.embeddings_lancedb.maintain_folder_lancedb",
-            return_value={"mode": "lancedb"},
-        ) as lance,
-        patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear,
-    ):
-        embeddings_folder_maintain.maintain_folder_corpus(
-            str(tmp_path),
-            embedding_model="old-model",
-            search_mode="lancedb",
-            mode="auto",
-        )
+    with patch("plugin.embeddings.venv.embeddings_lancedb.maintain_folder_lancedb", return_value={"mode": "lancedb"}) as lance, patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear:
+        embeddings_folder_maintain.maintain_folder_corpus(str(tmp_path), embedding_model="old-model", search_mode="lancedb", mode="auto")
     clear.assert_not_called()
     lance.assert_called_once()
 
 
 def test_zvec_missing_collection_is_cold(tmp_path):
     _write_populated_meta(tmp_path, "old-model", sqlite=False)
-    with (
-        patch(
-            "plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec",
-            return_value={"mode": "zvec"},
-        ),
-        patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear,
-    ):
-        embeddings_folder_maintain.maintain_folder_corpus(
-            str(tmp_path),
-            embedding_model="old-model",
-            search_mode="zvec",
-            mode="auto",
-        )
+    with patch("plugin.embeddings.venv.embeddings_zvec.maintain_folder_zvec", return_value={"mode": "zvec"}), patch.object(embeddings_folder_maintain, "clear_folder_cache") as clear:
+        embeddings_folder_maintain.maintain_folder_corpus(str(tmp_path), embedding_model="old-model", search_mode="zvec", mode="auto")
     clear.assert_called_once_with(str(tmp_path))
 
 
@@ -616,15 +477,7 @@ def test_incremental_same_model_vector_gap_requests_backfill(tmp_path):
         patch.object(embeddings_folder_maintain.CorpusMeta, "write_row_count"),
         patch.object(embeddings_folder_maintain, "_ingest_rows", return_value={"indexed": 2, "upserted": 2}) as ingest,
     ):
-        embeddings_folder_maintain._incremental_refresh(
-            str(tmp_path),
-            "all-MiniLM-L6-v2",
-            [],
-            HeartbeatThrottle(None),
-            build_fts=True,
-            build_vectors=True,
-            search_mode="embeddings",
-        )
+        embeddings_folder_maintain._incremental_refresh(str(tmp_path), "all-MiniLM-L6-v2", [], HeartbeatThrottle(None), build_fts=True, build_vectors=True, search_mode="embeddings")
     ingest.assert_called_once()
     assert ingest.call_args.args[2] == []
     assert ingest.call_args.kwargs["fill_vector_gaps"] is True
@@ -642,15 +495,7 @@ def test_incremental_skips_backfill_when_vectors_present(tmp_path):
         patch.object(embeddings_folder_maintain.CorpusMeta, "write_row_count"),
         patch.object(embeddings_folder_maintain, "_ingest_rows") as ingest,
     ):
-        embeddings_folder_maintain._incremental_refresh(
-            str(tmp_path),
-            "all-MiniLM-L6-v2",
-            [],
-            HeartbeatThrottle(None),
-            build_fts=False,
-            build_vectors=True,
-            search_mode="embeddings",
-        )
+        embeddings_folder_maintain._incremental_refresh(str(tmp_path), "all-MiniLM-L6-v2", [], HeartbeatThrottle(None), build_fts=False, build_vectors=True, search_mode="embeddings")
     ingest.assert_not_called()
 
 
@@ -661,37 +506,15 @@ def test_incremental_gap_probe_empty_corpus_without_vec_table(tmp_path):
         patch.object(embeddings_folder_maintain, "corpus_chunk_count", return_value=0),
         patch.object(embeddings_folder_maintain.CorpusMeta, "write_row_count"),
         patch.object(embeddings_folder_maintain, "_ingest_rows") as ingest,
-        patch(
-            "plugin.embeddings.venv.embeddings_sqlite._load_vec_extension",
-            side_effect=AssertionError("must not load vec when vec table is absent"),
-        ),
+        patch("plugin.embeddings.venv.embeddings_sqlite._load_vec_extension", side_effect=AssertionError("must not load vec when vec table is absent")),
     ):
-        embeddings_folder_maintain._incremental_refresh(
-            str(tmp_path),
-            "all-MiniLM-L6-v2",
-            [],
-            HeartbeatThrottle(None),
-            build_fts=False,
-            build_vectors=True,
-            search_mode="embeddings",
-        )
+        embeddings_folder_maintain._incremental_refresh(str(tmp_path), "all-MiniLM-L6-v2", [], HeartbeatThrottle(None), build_fts=False, build_vectors=True, search_mode="embeddings")
     ingest.assert_not_called()
 
 
 def test_fill_vector_gaps_uses_sqlite_ingest(tmp_path):
-    with (
-        patch.object(embeddings_folder_maintain, "ingest_paragraphs", return_value={"indexed": 1}) as ingest,
-        patch("plugin.embeddings.venv.embeddings_llama_index.llama_index_ingest") as llama,
-    ):
-        embeddings_folder_maintain._ingest_rows(
-            str(tmp_path),
-            "model",
-            [],
-            build_fts=False,
-            build_vectors=True,
-            search_mode="llama_index",
-            fill_vector_gaps=True,
-        )
+    with patch.object(embeddings_folder_maintain, "ingest_paragraphs", return_value={"indexed": 1}) as ingest, patch("plugin.embeddings.venv.embeddings_llama_index.llama_index_ingest") as llama:
+        embeddings_folder_maintain._ingest_rows(str(tmp_path), "model", [], build_fts=False, build_vectors=True, search_mode="llama_index", fill_vector_gaps=True)
     ingest.assert_called_once()
     assert ingest.call_args.kwargs["fill_vector_gaps"] is True
     llama.assert_not_called()

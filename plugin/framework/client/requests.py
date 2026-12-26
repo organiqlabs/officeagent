@@ -20,11 +20,7 @@ import logging
 import threading
 from typing import Any, final
 
-from plugin.framework.send_cancellation import (
-    SendCancellation,
-    acquire_unless_cancelled,
-    is_cancelled,
-)
+from plugin.framework.send_cancellation import SendCancellation, acquire_unless_cancelled, is_cancelled
 
 from .http_security import origin_and_path
 from .http_transport import LlmHttpTransport
@@ -44,22 +40,14 @@ class _SyncTransport:
     def __init__(self, origin: str, timeout: float, connect_timeout: float | None) -> None:
         self.lock = threading.Lock()
         self.timeout = timeout
-        self.transport = LlmHttpTransport(
-            lambda: origin,
-            lambda: self.timeout,
-            connect_timeout=connect_timeout,
-        )
+        self.transport = LlmHttpTransport(lambda: origin, lambda: self.timeout, connect_timeout=connect_timeout)
 
 
 _SYNC_TRANSPORTS_LOCK = threading.Lock()
 _SYNC_TRANSPORTS: dict[tuple[str, float | None], _SyncTransport] = {}
 
 
-def _get_shared_transport(
-    origin: str,
-    timeout: float,
-    connect_timeout: float | None,
-) -> _SyncTransport:
+def _get_shared_transport(origin: str, timeout: float, connect_timeout: float | None) -> _SyncTransport:
     key = (origin, None if connect_timeout is None else float(connect_timeout))
     with _SYNC_TRANSPORTS_LOCK:
         entry = _SYNC_TRANSPORTS.get(key)
@@ -155,18 +143,7 @@ def sync_request(
         if cancel is not None:
             cancel.register_on_cancel(entry.transport.close)
         try:
-            result = entry.transport.exchange(
-                method,
-                path,
-                data,
-                headers,
-                cancel=cancel,
-                status_callback=status_callback,
-                parse_json=parse_json,
-                max_bytes=max_bytes,
-                ok_statuses=ok_statuses,
-                error_source=origin,
-            )
+            result = entry.transport.exchange(method, path, data, headers, cancel=cancel, status_callback=status_callback, parse_json=parse_json, max_bytes=max_bytes, ok_statuses=ok_statuses, error_source=origin)
         finally:
             if cancel is not None:
                 cancel.unregister_on_cancel(entry.transport.close)

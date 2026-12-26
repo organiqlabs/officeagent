@@ -20,13 +20,7 @@ from tests.harness.strip_bundle import skip_if_release_build
 
 
 class _FakeHandler:
-    def __init__(
-        self,
-        headers: Any = None,
-        client_address: tuple[str, int] = ("127.0.0.1", 53112),
-        command: str = "POST",
-        path: str = "/mcp",
-    ) -> None:
+    def __init__(self, headers: Any = None, client_address: tuple[str, int] = ("127.0.0.1", 53112), command: str = "POST", path: str = "/mcp") -> None:
         self.headers = headers
         self.client_address = client_address
         self.command = command

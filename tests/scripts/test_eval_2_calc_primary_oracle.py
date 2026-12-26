@@ -83,10 +83,7 @@ def write_ods(path: Path, sheets: dict[str, list[tuple[Any, ...]]]) -> Path:
 
 def _formulas(n: int = MIN_FORMULAS) -> list[tuple[Any, ...]]:
     """Distinct relative formulas so the pin check stays quiet."""
-    return [
-        ({"formula": f"of:=[.B{idx + 2}]", "text": str(idx)},)
-        for idx in range(n)
-    ]
+    return [({"formula": f"of:=[.B{idx + 2}]", "text": str(idx)},) for idx in range(n)]
 
 
 def _label_rows() -> list[tuple[Any, ...]]:
@@ -122,17 +119,7 @@ def test_pass_minimal_good_model(tmp_path: Path) -> None:
 
 
 def test_fail_empty_create_sheet_tabs(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "empty-tabs.ods",
-        {
-            "Raw Data": [("Branch",), ("Branch 1",)],
-            "IS Comparison": [("header",)],
-            "Monthly Trend": [("header",)],
-            "Branch Ranking": [("header",)],
-            "Regional View": [("header",)],
-            "Metrics": [("header",)],
-        },
-    )
+    path = write_ods(tmp_path / "empty-tabs.ods", {"Raw Data": [("Branch",), ("Branch 1",)], "IS Comparison": [("header",)], "Monthly Trend": [("header",)], "Branch Ranking": [("header",)], "Regional View": [("header",)], "Metrics": [("header",)]})
     result = score_workbook(path)
     assert not result.passed
     assert result.schedule_sheets == 0
@@ -140,13 +127,7 @@ def test_fail_empty_create_sheet_tabs(tmp_path: Path) -> None:
 
 
 def test_fail_too_few_schedule_sheets(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "two-tabs.ods",
-        {
-            "Raw Data": [("Account",), ("Revenue",)],
-            "IS Comparison": [("line", "value"), *_label_rows(), *_formulas()],
-        },
-    )
+    path = write_ods(tmp_path / "two-tabs.ods", {"Raw Data": [("Account",), ("Revenue",)], "IS Comparison": [("line", "value"), *_label_rows(), *_formulas()]})
     result = score_workbook(path)
     assert not result.passed
     assert any("populated schedule sheets" in item for item in result.failures)
@@ -156,15 +137,7 @@ def test_fail_pinned_relative_formula(tmp_path: Path) -> None:
     # Column B only: identical relative formula, so fill-down did not adjust.
     pinned = [("", {"formula": "of:=[.B2]", "text": "1"}) for _unused in range(4)]
     path = write_ods(
-        tmp_path / "pinned.ods",
-        {
-            "Raw Data": [("Account",), ("Revenue",)],
-            "IS Comparison": [("line", "value"), *_label_rows(), *pinned, *_formulas()],
-            "Monthly Trend": _bare(("row", 1)),
-            "Branch Ranking": _bare(("row", 1)),
-            "Regional View": _bare(("row", 1)),
-            "Metrics": _bare(("row", 1)),
-        },
+        tmp_path / "pinned.ods", {"Raw Data": [("Account",), ("Revenue",)], "IS Comparison": [("line", "value"), *_label_rows(), *pinned, *_formulas()], "Monthly Trend": _bare(("row", 1)), "Branch Ranking": _bare(("row", 1)), "Regional View": _bare(("row", 1)), "Metrics": _bare(("row", 1))}
     )
     result = score_workbook(path)
     assert not result.passed
@@ -174,15 +147,7 @@ def test_fail_pinned_relative_formula(tmp_path: Path) -> None:
 def test_absolute_formula_repeat_is_not_pin(tmp_path: Path) -> None:
     absolute = [("", {"formula": "of:=[.$B$2]", "text": "1"}) for _unused in range(4)]
     path = write_ods(
-        tmp_path / "absolute.ods",
-        {
-            "Raw Data": [("Account",), ("Revenue",)],
-            "IS Comparison": [("line", "value"), *_label_rows(), *absolute, *_formulas()],
-            "Monthly Trend": _bare(("row", 1)),
-            "Branch Ranking": _bare(("row", 1)),
-            "Regional View": _bare(("row", 1)),
-            "Metrics": _bare(("row", 1)),
-        },
+        tmp_path / "absolute.ods", {"Raw Data": [("Account",), ("Revenue",)], "IS Comparison": [("line", "value"), *_label_rows(), *absolute, *_formulas()], "Monthly Trend": _bare(("row", 1)), "Branch Ranking": _bare(("row", 1)), "Regional View": _bare(("row", 1)), "Metrics": _bare(("row", 1))}
     )
     result = score_workbook(path)
     assert result.passed, result.failures
@@ -198,9 +163,7 @@ def test_fail_arpu_orders_without_units(tmp_path: Path) -> None:
             "Monthly Trend": _bare(("row", 1)),
             "Branch Ranking": _bare(("row", 1)),
             "Regional View": _bare(("row", 1)),
-            "Metrics": _bare(
-                ("ARPU", {"formula": "of:=[.A2]/Orders", "text": "9"}),
-            ),
+            "Metrics": _bare(("ARPU", {"formula": "of:=[.A2]/Orders", "text": "9"})),
         },
     )
     result = score_workbook(path)
@@ -210,17 +173,7 @@ def test_fail_arpu_orders_without_units(tmp_path: Path) -> None:
 
 def test_fail_husk_dominated(tmp_path: Path) -> None:
     husk = ("#DIV/0!", "Err:507", "Error: boom")
-    path = write_ods(
-        tmp_path / "husks.ods",
-        {
-            "Raw Data": [("Account",), ("Revenue",)],
-            "IS Comparison": [("h",), husk, husk],
-            "Monthly Trend": [("h",), husk],
-            "Branch Ranking": [("h",), husk],
-            "Regional View": [("h",), husk],
-            "Metrics": [("h",), husk],
-        },
-    )
+    path = write_ods(tmp_path / "husks.ods", {"Raw Data": [("Account",), ("Revenue",)], "IS Comparison": [("h",), husk, husk], "Monthly Trend": [("h",), husk], "Branch Ranking": [("h",), husk], "Regional View": [("h",), husk], "Metrics": [("h",), husk]})
     result = score_workbook(path)
     assert not result.passed
     assert any("husk-dominated" in item for item in result.failures)
@@ -229,17 +182,7 @@ def test_fail_husk_dominated(tmp_path: Path) -> None:
 def test_fail_missing_factor_token(tmp_path: Path) -> None:
     labels = [label for label in _LABELS if "Backlog" not in label]
     rows = [("line", "value"), *[(label,) for label in labels], *_formulas()]
-    path = write_ods(
-        tmp_path / "no-backlog.ods",
-        {
-            "Raw Data": [("Account",), ("Revenue",)],
-            "IS Comparison": rows,
-            "Monthly Trend": _bare(("row", 1)),
-            "Branch Ranking": _bare(("row", 1)),
-            "Regional View": _bare(("row", 1)),
-            "Metrics": _bare(("row", 1)),
-        },
-    )
+    path = write_ods(tmp_path / "no-backlog.ods", {"Raw Data": [("Account",), ("Revenue",)], "IS Comparison": rows, "Monthly Trend": _bare(("row", 1)), "Branch Ranking": _bare(("row", 1)), "Regional View": _bare(("row", 1)), "Metrics": _bare(("row", 1))})
     result = score_workbook(path)
     assert not result.passed
     assert any("Project Backlog" in item for item in result.failures)
@@ -271,15 +214,7 @@ def test_headed_score_routes_to_calc_primary_oracle(tmp_path: Path, capsys: pyte
 
 def test_raw_fixture_alone_is_not_a_pass() -> None:
     """The staged Raw Data ODS has no schedule sheets — fail closed."""
-    fixture = (
-        Path(__file__).resolve().parents[2]
-        / "docs"
-        / "eval"
-        / "eval-2"
-        / "calc-primary-model"
-        / "fixtures"
-        / "Raw Data for Branch Profitability Final.ods"
-    )
+    fixture = Path(__file__).resolve().parents[2] / "docs" / "eval" / "eval-2" / "calc-primary-model" / "fixtures" / "Raw Data for Branch Profitability Final.ods"
     if not fixture.is_file():
         pytest.skip("calc-primary fixture not checked out")
     result = score_workbook(fixture)

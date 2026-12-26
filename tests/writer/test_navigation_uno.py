@@ -238,8 +238,6 @@ def test_surroundings_keeps_content_control_text_uno(ctx, doc):
     ctl = doc.createInstance("com.sun.star.text.ContentControl")
     text.insertTextContent(ctl_cur, ctl, True)
 
-    res = NavSurroundings().execute(
-        MockContext(doc, ctx), locator="paragraph:0", radius=0, include=["paragraphs"]
-    )
+    res = NavSurroundings().execute(MockContext(doc, ctx), locator="paragraph:0", radius=0, include=["paragraphs"])
     assert res.get("status") == "ok", res
     assert res["paragraphs"] == [{"para_index": 0, "text": "Name: John", "outline_level": 0}]

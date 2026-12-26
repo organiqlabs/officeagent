@@ -23,11 +23,7 @@ import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml  # trusted smal
 from dataclasses import dataclass
 from typing import Any
 
-from plugin.framework.constants import (
-    EXTENSION_ID_LIBREHARPER,
-    EXTENSION_ID_LIBREPY,
-    EXTENSION_ID_WRITERAGENT,
-)
+from plugin.framework.constants import EXTENSION_ID_LIBREHARPER, EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT
 from plugin.framework.thread_guard import background
 
 log = logging.getLogger(__name__)
@@ -49,21 +45,9 @@ class UpdateCheckProfile:
 
 
 UPDATE_CHECK_PROFILES: dict[str, UpdateCheckProfile] = {
-    EXTENSION_ID_WRITERAGENT: UpdateCheckProfile(
-        display_name="OfficeAgent",
-        update_xml_url=f"{_GITHUB_RAW}/update.xml",
-        config_key_epoch="extension_update_check_epoch",
-    ),
-    EXTENSION_ID_LIBREPY: UpdateCheckProfile(
-        display_name="LibrePy",
-        update_xml_url=f"{_GITHUB_RAW}/update-librepy.xml",
-        config_key_epoch="librepy_update_check_epoch",
-    ),
-    EXTENSION_ID_LIBREHARPER: UpdateCheckProfile(
-        display_name="LibreHarper",
-        update_xml_url=f"{_GITHUB_RAW}/update-libreharper.xml",
-        config_key_epoch="libreharper_update_check_epoch",
-    ),
+    EXTENSION_ID_WRITERAGENT: UpdateCheckProfile(display_name="OfficeAgent", update_xml_url=f"{_GITHUB_RAW}/update.xml", config_key_epoch="extension_update_check_epoch"),
+    EXTENSION_ID_LIBREPY: UpdateCheckProfile(display_name="LibrePy", update_xml_url=f"{_GITHUB_RAW}/update-librepy.xml", config_key_epoch="librepy_update_check_epoch"),
+    EXTENSION_ID_LIBREHARPER: UpdateCheckProfile(display_name="LibreHarper", update_xml_url=f"{_GITHUB_RAW}/update-libreharper.xml", config_key_epoch="libreharper_update_check_epoch"),
 }
 
 
@@ -113,14 +97,7 @@ def schedule_extension_update_check_once(ctx: Any, extension_id: str) -> None:
     from plugin.framework.worker_pool import run_in_background
 
     log.debug("extension update check: scheduling background worker for %s", extension_id)
-    run_in_background(
-        run_extension_update_check,
-        ctx,
-        profile,
-        extension_id,
-        name=f"extension_update_check_{profile.display_name}",
-        dedicated=True,
-    )
+    run_in_background(run_extension_update_check, ctx, profile, extension_id, name=f"extension_update_check_{profile.display_name}", dedicated=True)
 
 
 def reset_extension_update_check_schedule_for_tests() -> None:
@@ -140,24 +117,13 @@ def run_extension_update_check(ctx: Any, profile: UpdateCheckProfile, extension_
 
     retry_delay: float | None = None
     try:
-        log.debug(
-            "extension update check: worker started (product=%s local EXTENSION_VERSION=%r, url=%s)",
-            profile.display_name,
-            EXTENSION_VERSION,
-            profile.update_xml_url,
-        )
+        log.debug("extension update check: worker started (product=%s local EXTENSION_VERSION=%r, url=%s)", profile.display_name, EXTENSION_VERSION, profile.update_xml_url)
         now = time.time()
 
         last_ts = float(get_config(profile.config_key_epoch) or 0.0)
         age = now - last_ts
         if age < _WEEK_SECONDS:
-            log.info(
-                "extension update check: skipped %s (last attempt %.1f h ago; next fetch in %.1f h). Remove key %r from writeragent.json to force a run sooner.",
-                profile.display_name,
-                age / 3600.0,
-                (_WEEK_SECONDS - age) / 3600.0,
-                profile.config_key_epoch,
-            )
+            log.info("extension update check: skipped %s (last attempt %.1f h ago; next fetch in %.1f h). Remove key %r from writeragent.json to force a run sooner.", profile.display_name, age / 3600.0, (_WEEK_SECONDS - age) / 3600.0, profile.config_key_epoch)
             return
 
         retry_delay = _FAILURE_RETRY_SECONDS
@@ -170,11 +136,7 @@ def run_extension_update_check(ctx: Any, profile: UpdateCheckProfile, extension_
         ident, remote_ver = parse_update_xml(raw)
         log.debug("extension update check: parsed identifier=%r remote_version=%r", ident, remote_ver)
         if ident != extension_id:
-            log.info(
-                "extension update check: identifier mismatch (got %r, expected %r), not notifying",
-                ident,
-                extension_id,
-            )
+            log.info("extension update check: identifier mismatch (got %r, expected %r), not notifying", ident, extension_id)
             return
         if not remote_ver:
             log.info("extension update check: no version in XML, not notifying")
@@ -187,11 +149,7 @@ def run_extension_update_check(ctx: Any, profile: UpdateCheckProfile, extension_
             return
         retry_delay = _WEEK_SECONDS
         if lt is None or rt <= lt:
-            log.info(
-                "extension update check: not notifying (remote %s is not newer than local %s)",
-                remote_ver,
-                EXTENSION_VERSION,
-            )
+            log.info("extension update check: not notifying (remote %s is not newer than local %s)", remote_ver, EXTENSION_VERSION)
             return
 
         from plugin.framework.i18n import _
@@ -200,17 +158,10 @@ def run_extension_update_check(ctx: Any, profile: UpdateCheckProfile, extension_
 
         def _show() -> None:
             title = _("Update available")
-            message = _(
-                "A newer %(name)s (%(version)s) is available. Use Tools → Extension Manager to check for updates and install the latest extension."
-            ) % {"name": product_name, "version": remote_ver}
+            message = _("A newer %(name)s (%(version)s) is available. Use Tools → Extension Manager to check for updates and install the latest extension.") % {"name": product_name, "version": remote_ver}
             msgbox(ctx, title, message)
 
-        log.info(
-            "extension update check: posting update dialog for %s (remote %s > local %s)",
-            product_name,
-            remote_ver,
-            EXTENSION_VERSION,
-        )
+        log.info("extension update check: posting update dialog for %s (remote %s > local %s)", product_name, remote_ver, EXTENSION_VERSION)
         # A throwaway MainThread is not drained by pump_ui_idle. If
         # AsyncCallback is not ready, post() parks the dialog on that
         # instance and the object is collected. main is pumped.

@@ -52,12 +52,7 @@ LIBREHARPER_BUNDLE_DIR = "build/bundle-libreharper"
 LIBREHARPER_EXTENSION_ID = "org.extension.libreharper"
 LIBREHARPER_MANIFEST = "build/generated/_manifest_libreharper.py"
 
-LIBREHARPER_EXTENSION_INCLUDES = [
-    "extension-harper/description.xml",
-    "extension-harper/META-INF/",
-    "extension-harper/registry/",
-    "extension/assets/extension_icon.png",
-]
+LIBREHARPER_EXTENSION_INCLUDES = ["extension-harper/description.xml", "extension-harper/META-INF/", "extension-harper/registry/", "extension/assets/extension_icon.png"]
 
 REQUIRED_LIBREHARPER_ARCHIVE_PATHS: tuple[str, ...] = (
     "META-INF/manifest.xml",
@@ -77,15 +72,7 @@ REQUIRED_LIBREHARPER_ARCHIVE_PATHS: tuple[str, ...] = (
 LIBREHARPER_LOCALES_SOURCE = "locales"
 LIBREHARPER_MO_NAME = "writeragent.mo"
 
-FORBIDDEN_LIBREHARPER_ARCHIVE_PATHS: tuple[str, ...] = (
-    "plugin/chatbot/panel_factory.py",
-    "plugin/chatbot/__init__.py",
-    "Dialogs/ChatPanelDialog.xdl",
-    "registry/org/openoffice/Office/UI/Factories.xcu",
-    "registry/org/openoffice/Office/UI/Sidebar.xcu",
-    "Addons.xcu",
-    "Jobs.xcu",
-)
+FORBIDDEN_LIBREHARPER_ARCHIVE_PATHS: tuple[str, ...] = ("plugin/chatbot/panel_factory.py", "plugin/chatbot/__init__.py", "Dialogs/ChatPanelDialog.xdl", "registry/org/openoffice/Office/UI/Factories.xcu", "registry/org/openoffice/Office/UI/Sidebar.xcu", "Addons.xcu", "Jobs.xcu")
 
 
 class LibreHarperBuildError(Exception):
@@ -124,10 +111,7 @@ def validate_libreharper_bundle(bundle_path: str) -> None:
         if not os.path.isfile(full):
             raise LibreHarperBuildError(f"LibreHarper bundle missing required file: {rel}")
 
-    stub_checks = (
-        ("plugin/writer/__init__.py", LIBREHARPER_WRITER_INIT),
-        ("plugin/doc/__init__.py", LIBREHARPER_DOC_INIT),
-    )
+    stub_checks = (("plugin/writer/__init__.py", LIBREHARPER_WRITER_INIT), ("plugin/doc/__init__.py", LIBREHARPER_DOC_INIT))
     for rel, expected in stub_checks:
         full = os.path.join(bundle_path, rel.replace("/", os.sep))
         with open(full, encoding="utf-8") as fh:
@@ -181,14 +165,10 @@ def validate_libreharper_bundle(bundle_path: str) -> None:
 
     id_val = id_elem.attrib.get("value") if id_elem is not None else None
     if id_val != LIBREHARPER_EXTENSION_ID:
-        raise LibreHarperBuildError(
-            f"description.xml identifier '{id_val}' != '{LIBREHARPER_EXTENSION_ID}'"
-        )
+        raise LibreHarperBuildError(f"description.xml identifier '{id_val}' != '{LIBREHARPER_EXTENSION_ID}'")
     ver_val = ver_elem.attrib.get("value") if ver_elem is not None else None
     if ver_val != EXTENSION_VERSION:
-        raise LibreHarperBuildError(
-            f"description.xml version '{ver_val}' != '{EXTENSION_VERSION}'"
-        )
+        raise LibreHarperBuildError(f"description.xml version '{ver_val}' != '{EXTENSION_VERSION}'")
 
     manifest_py = os.path.join(bundle_path, "plugin", "_manifest.py")
     with open(manifest_py, encoding="utf-8") as fh:
@@ -213,9 +193,7 @@ def validate_libreharper_bundle(bundle_path: str) -> None:
     grammar_cfg = cfg.get("grammar_proofreader_enabled", {}) if isinstance(cfg, dict) else {}
     default_provider = grammar_cfg.get("default") if isinstance(grammar_cfg, dict) else None
     if default_provider != "harper":
-        raise LibreHarperBuildError(
-            f"plugin/_manifest.py grammar_proofreader_enabled default is '{default_provider}', expected 'harper'"
-        )
+        raise LibreHarperBuildError(f"plugin/_manifest.py grammar_proofreader_enabled default is '{default_provider}', expected 'harper'")
 
 
 def _compile_libreharper_locales(base_dir: str, bundle_path: str, plugin_paths: list[str]) -> int:
@@ -283,16 +261,11 @@ def _preflight_libreharper(base_dir: str, plugin_paths: list[str]) -> None:
 
     missing_imports = missing_module_level_plugin_imports(base_dir, plugin_paths)
     if missing_imports:
-        raise LibreHarperBuildError(
-            "LibreHarper bundle missing required plugin imports:\n  " + "\n  ".join(missing_imports)
-        )
+        raise LibreHarperBuildError("LibreHarper bundle missing required plugin imports:\n  " + "\n  ".join(missing_imports))
 
     dual_missing = missing_dual_install_imports(base_dir, plugin_paths)
     if dual_missing:
-        raise LibreHarperBuildError(
-            "LibreHarper dual-install missing required imports from plugin/chatbot/__init__.py:\n  "
-            + "\n  ".join(dual_missing)
-        )
+        raise LibreHarperBuildError("LibreHarper dual-install missing required imports from plugin/chatbot/__init__.py:\n  " + "\n  ".join(dual_missing))
 
 
 def assemble_libreharper_bundle(base_dir: str, *, strip: bool = True) -> int:
@@ -319,17 +292,9 @@ def assemble_libreharper_bundle(base_dir: str, *, strip: bool = True) -> int:
 
     files = collect_files(base_dir, include, with_tests=False)
     # Harper must not register ChatPanelFactory / WriterAgentDeck / ChatPanel XDL.
-    leaked = [
-        rel
-        for rel in files
-        if is_libreharper_forbidden_chat_ui(rel)
-        or is_libreharper_forbidden_chat_ui(_libreharper_remap_path(rel))
-    ]
+    leaked = [rel for rel in files if is_libreharper_forbidden_chat_ui(rel) or is_libreharper_forbidden_chat_ui(_libreharper_remap_path(rel))]
     if leaked:
-        raise LibreHarperBuildError(
-            "LibreHarper bundle must not include OfficeAgent ChatPanel UI: %s"
-            % ", ".join(leaked)
-        )
+        raise LibreHarperBuildError("LibreHarper bundle must not include OfficeAgent ChatPanel UI: %s" % ", ".join(leaked))
 
     sources = resolve_archive_sources(base_dir, files, _libreharper_remap_path)
     count = 0
@@ -343,24 +308,13 @@ def assemble_libreharper_bundle(base_dir: str, *, strip: bool = True) -> int:
             shutil.copy2(src, dst)
         count += 1
 
-    shutil.copy2(
-        manifest_src,
-        os.path.join(bundle_path, "plugin", "_manifest.py"),
-    )
+    shutil.copy2(manifest_src, os.path.join(bundle_path, "plugin", "_manifest.py"))
     count += 1
 
     vendor_dir = os.path.join(base_dir, "vendor")
-    vendor_count = sync_vendor_into_lib(
-        vendor_dir,
-        os.path.join(bundle_path, "plugin", "lib"),
-        prune_websockets=False,
-        only=LIBREHARPER_VENDOR_PACKAGES,
-    )
+    vendor_count = sync_vendor_into_lib(vendor_dir, os.path.join(bundle_path, "plugin", "lib"), prune_websockets=False, only=LIBREHARPER_VENDOR_PACKAGES)
     if vendor_count:
-        print(
-            "Vendored %d packages into plugin/lib/ (%s)"
-            % (vendor_count, ", ".join(sorted(LIBREHARPER_VENDOR_PACKAGES)))
-        )
+        print("Vendored %d packages into plugin/lib/ (%s)" % (vendor_count, ", ".join(sorted(LIBREHARPER_VENDOR_PACKAGES))))
 
     locale_count = _compile_libreharper_locales(base_dir, bundle_path, plugin_paths)
     if locale_count == 0:
@@ -381,19 +335,14 @@ def assemble_libreharper_bundle(base_dir: str, *, strip: bool = True) -> int:
 
     validate_libreharper_bundle(bundle_path)
 
-    print(
-        "Assembled %d files in %s (%d plugin modules)"
-        % (count, LIBREHARPER_BUNDLE_DIR, len(plugin_paths))
-    )
+    print("Assembled %d files in %s (%d plugin modules)" % (count, LIBREHARPER_BUNDLE_DIR, len(plugin_paths)))
     return count
 
 
 def zip_libreharper_bundle(base_dir: str, output: str) -> int:
     bundle_path = os.path.join(base_dir, LIBREHARPER_BUNDLE_DIR)
     if not os.path.isdir(bundle_path):
-        raise LibreHarperBuildError(
-            f"{LIBREHARPER_BUNDLE_DIR} not found. Run without --repack first."
-        )
+        raise LibreHarperBuildError(f"{LIBREHARPER_BUNDLE_DIR} not found. Run without --repack first.")
 
     validate_libreharper_bundle(bundle_path)
 
@@ -421,10 +370,7 @@ def main() -> int:
 
     try:
         if not args.repack:
-            assembled = assemble_libreharper_bundle(
-                PROJECT_ROOT,
-                strip=not args.no_strip,
-            )
+            assembled = assemble_libreharper_bundle(PROJECT_ROOT, strip=not args.no_strip)
             if assembled == 0:
                 return 1
 

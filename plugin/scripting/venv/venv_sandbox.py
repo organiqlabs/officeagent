@@ -35,27 +35,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from plugin.scripting.venv.sandbox_request import SandboxRequest
 
-from plugin.contrib.compiled_python_executor import (
-    ExecutionTimeoutError,
-    InterpreterError,
-    USER_CODE_FILE,
-    print_outputs_from_state,
-    refused_import,
-)
+from plugin.contrib.compiled_python_executor import ExecutionTimeoutError, InterpreterError, USER_CODE_FILE, print_outputs_from_state, refused_import
 from plugin.contrib.compiled_python_executor import audit
-from plugin.scripting.session_key import (
-    SessionKey,
-    SessionKind,
-)
-from plugin.scripting.payload_codec import (
-    ForceBinary,
-    describe_wire_value,
-    find_image_payloads,
-    is_calc_range_payload,
-    is_multi_data,
-    is_split_grid,
-    pack_multi_data_envelope,
-)
+from plugin.scripting.session_key import SessionKey, SessionKind
+from plugin.scripting.payload_codec import ForceBinary, describe_wire_value, find_image_payloads, is_calc_range_payload, is_multi_data, is_split_grid, pack_multi_data_envelope
 from plugin.scripting.calc_range import materialize_inputs
 from plugin.scripting.excel_xl import make_xl
 from plugin.scripting.named_scripts import named_scripts_for
@@ -68,14 +51,7 @@ from plugin.framework.constants import auto_imports
 from plugin.scripting.venv.results import error_result
 from plugin.scripting.venv.script_runner import RUNNER
 from plugin.scripting.sandbox_imports import NAME_HINTS, install_alias_authorizer, parse_extra_modules
-from plugin.contrib.compiled_python_executor.policy import (
-    FILE_BLOCKED_MODULES,
-    NETWORK_BLOCKED_MODULES,
-    PROCESS_MODULES,
-    SandboxPolicy,
-    build_sandbox_policy,
-    context_store,
-)
+from plugin.contrib.compiled_python_executor.policy import FILE_BLOCKED_MODULES, NETWORK_BLOCKED_MODULES, PROCESS_MODULES, SandboxPolicy, build_sandbox_policy, context_store
 
 log = logging.getLogger(__name__)
 
@@ -113,9 +89,7 @@ class SessionStore:
             return True
         return rec.executor.policy == policy
 
-    def _drop_if_policy_mismatch_unlocked(
-        self, key: SessionKey, policy: SandboxPolicy
-    ) -> None:
+    def _drop_if_policy_mismatch_unlocked(self, key: SessionKey, policy: SandboxPolicy) -> None:
         if not self._policy_current(self._records.get(key), policy):
             self._drop_unlocked(key)
 
@@ -123,11 +97,7 @@ class SessionStore:
         rec = self._records.get(key)
         if rec is None:
             return
-        if (
-            rec.executor is None
-            and rec.init_script_hash is None
-            and rec.seeded_digest is None
-        ):
+        if rec.executor is None and rec.init_script_hash is None and rec.seeded_digest is None:
             self._records.pop(key, None)
 
     def _forget_cell_unlocked(self, cell_key: SessionKey) -> None:
@@ -147,12 +117,7 @@ class SessionStore:
             rec = self._records.get(SessionKey.parse(session_id))
             return rec.seeded_digest if rec else None
 
-    def init_is_current(
-        self,
-        init_session_id: str,
-        script_digest: str,
-        policy: SandboxPolicy,
-    ) -> bool:
+    def init_is_current(self, init_session_id: str, script_digest: str, policy: SandboxPolicy) -> bool:
         """Return True when init already ran for *script_digest* (refresh isolated LRU)."""
         with self._lock:
             key = SessionKey.parse(init_session_id)
@@ -207,12 +172,7 @@ class SessionStore:
         with self._lock:
             self._clear_init_unlocked(SessionKey.parse(init_session_id))
 
-    def get_or_create(
-        self,
-        session_id: str,
-        *,
-        policy: SandboxPolicy,
-    ) -> tuple[SandboxExecutor, bool]:
+    def get_or_create(self, session_id: str, *, policy: SandboxPolicy) -> tuple[SandboxExecutor, bool]:
         with self._lock:
             key = SessionKey.parse(session_id)
             self._drop_if_policy_mismatch_unlocked(key, policy)
@@ -285,9 +245,7 @@ class SessionStore:
 
     def drop_if_policy_mismatch(self, session_id: str, policy: SandboxPolicy) -> None:
         with self._lock:
-            self._drop_if_policy_mismatch_unlocked(
-                SessionKey.parse(session_id), policy
-            )
+            self._drop_if_policy_mismatch_unlocked(SessionKey.parse(session_id), policy)
 
 
 SESSIONS = SessionStore()
@@ -367,14 +325,7 @@ def _inject_session_duckdb(executor: SandboxExecutor) -> None:
     executor.custom_tools.update(helpers)
 
 
-_CELL_OWNED_NAMES = (
-    "result",
-    "data",
-    "ranges",
-    "xl",
-    "scoped_dir",
-    *_DUCKDB_HELPER_NAMES,
-)
+_CELL_OWNED_NAMES = ("result", "data", "ranges", "xl", "scoped_dir", *_DUCKDB_HELPER_NAMES)
 _INIT_STATE_SKIP_KEYS = frozenset(_CELL_OWNED_NAMES)
 
 
@@ -387,21 +338,13 @@ class CellNamespace:
         self.executor = executor
 
     @classmethod
-    def fresh(
-        cls,
-        policy: SandboxPolicy,
-    ) -> CellNamespace:
+    def fresh(cls, policy: SandboxPolicy) -> CellNamespace:
         return cls(_new_executor(policy=policy))
 
     def seed(self, init_session_id: str, *, copy_values: bool = False) -> None:
         _seed_executor_from_init(self.executor, init_session_id, copy_values=copy_values)
 
-    def seed_shared(
-        self,
-        session_id: str,
-        init_session_id: str,
-        init_script_hash: str | None,
-    ) -> None:
+    def seed_shared(self, session_id: str, init_session_id: str, init_script_hash: str | None) -> None:
         """Copy init bindings into a shared executor once per init digest.
 
         ``send_variables`` is ``state.update``, so seeding on every cell would
@@ -416,13 +359,7 @@ class CellNamespace:
         _seed_executor_from_init(self.executor, init_session_id)
         SESSIONS.set_seeded_digest(session_id, digest)
 
-    def bind(
-        self,
-        *,
-        code: str = "",
-        data: Any = None,
-        bindings: dict[str, Any] | None = None,
-    ) -> None:
+    def bind(self, *, code: str = "", data: Any = None, bindings: dict[str, Any] | None = None) -> None:
         inject_auto_imports(self.executor, code)
         ranges = _inject_data(self.executor, data)
         _inject_excel_xl(self.executor, ranges)
@@ -455,22 +392,14 @@ def _missing_auto_imports(code: str) -> Iterator[tuple[str, str, str]]:
             continue
         # A cell that fails to parse never runs, but the executor is reused,
         # so its imports fall back to a substring test.
-        imported_already = (
-            _code_says_imported(code, module_name)
-            if scanned is None
-            else _code_imports_module(scanned[1], module_name)
-        )
+        imported_already = _code_says_imported(code, module_name) if scanned is None else _code_imports_module(scanned[1], module_name)
         if not imported_already:
             yield module_name, alias, import_stmt
 
 
 def apply_auto_imports(code: str) -> tuple[str, int]:
     """Prepend imports from AUTO_IMPORTS if missing and available. Returns (new_code, lines_added)."""
-    prepended_lines = [
-        import_stmt
-        for module_name, _alias, import_stmt in _missing_auto_imports(code)
-        if optional_import.optional_module(module_name) is not None
-    ]
+    prepended_lines = [import_stmt for module_name, _alias, import_stmt in _missing_auto_imports(code) if optional_import.optional_module(module_name) is not None]
     if not prepended_lines:
         return code, 0
     return "\n".join(prepended_lines) + "\n" + code, len(prepended_lines)
@@ -491,12 +420,7 @@ def _is_dunder(name: str) -> bool:
 
 
 def _named_lambda(node: ast.AST) -> tuple[str, ast.Lambda] | None:
-    if (
-        isinstance(node, ast.Assign)
-        and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and isinstance(node.value, ast.Lambda)
-    ):
+    if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Lambda):
         return node.targets[0].id, node.value
     if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and isinstance(node.value, ast.Lambda):
         return node.target.id, node.value
@@ -551,6 +475,7 @@ def _called_global_stores(code: str, tree: ast.Module) -> set[str]:
     A function or method the cell never uses does not count: its store would make an old ``result`` the value of
     the cell or hide an auto-import. When in doubt the scan counts the store so a running store is not missed.
     """
+
     def direct_globals(table: symtable.SymbolTable) -> set[str]:
         return {symbol.get_name() for symbol in table.get_symbols() if symbol.is_declared_global() and symbol.is_assigned()}
 
@@ -620,11 +545,7 @@ def _called_global_stores(code: str, tree: ast.Module) -> set[str]:
         for method_entry in list(waiting_methods):
             cls_name, own_refs, own_attrs, method = method_entry
             method_name = method.get_name()
-            if (
-                method_name in own_refs
-                or method_name in own_attrs
-                or (cls_name in used and (method_name in used_attrs or _is_dunder(method_name)))
-            ):
+            if method_name in own_refs or method_name in own_attrs or (cls_name in used and (method_name in used_attrs or _is_dunder(method_name))):
                 waiting_methods.remove(method_entry)
                 pending_running.append(method)
                 progressed = True
@@ -719,12 +640,7 @@ def inject_auto_imports(executor: SandboxExecutor, code: str) -> None:
         executor.send_variables(bindings)
 
 
-def serialize_result(
-    obj: Any,
-    *,
-    force: ForceBinary = "auto",
-    image_formats: tuple[str, ...] | None = None,
-) -> Any:
+def serialize_result(obj: Any, *, force: ForceBinary = "auto", image_formats: tuple[str, ...] | None = None) -> Any:
     """Convert numpy/pandas and containers to JSON-safe values (split_grid for large numeric/mixed arrays).
 
     DataFrames (and named Series) are returned as a dataframe envelope with 'columns' and 'data'
@@ -738,10 +654,7 @@ def serialize_result(
         # The caller shows an open figure instead, or the cell error names the type; neither is a host fault to log.
         raise
     except Exception:
-        log.exception(
-            "venv_sandbox serialize_result failed for value %s",
-            describe_wire_value(obj),
-        )
+        log.exception("venv_sandbox serialize_result failed for value %s", describe_wire_value(obj))
         raise
 
 
@@ -783,18 +696,11 @@ def _capture_open_figures_payload() -> tuple[dict[str, Any] | None, str]:
         _close_open_figures()
 
 
-def _new_executor(
-    policy: SandboxPolicy,
-) -> SandboxExecutor:
+def _new_executor(policy: SandboxPolicy) -> SandboxExecutor:
     # The base tools have no open; additional_functions adds it to them.
     additional_functions: dict[str, Callable[..., Any]] | None = {"open": open} if policy.files else None
     # timeout_seconds uses the vendored default until _arm_alarm writes it before each run.
-    return SandboxExecutor(
-        additional_authorized_imports=[],
-        additional_functions=additional_functions,
-        policy=policy,
-        runner=RUNNER,
-    )
+    return SandboxExecutor(additional_authorized_imports=[], additional_functions=additional_functions, policy=policy, runner=RUNNER)
 
 
 def _snapshot_init_bindings(init_session_id: str) -> dict[str, Any]:
@@ -803,15 +709,7 @@ def _snapshot_init_bindings(init_session_id: str) -> dict[str, Any]:
     if executor is None:
         return {}
     # The '_' prefix test also keeps __name__ out of the next cell.
-    return {
-        key: value
-        for key, value in executor.state.items()
-        if (
-            isinstance(key, str)
-            and key not in _INIT_STATE_SKIP_KEYS
-            and not key.startswith("_")
-        )
-    }
+    return {key: value for key, value in executor.state.items() if (isinstance(key, str) and key not in _INIT_STATE_SKIP_KEYS and not key.startswith("_"))}
 
 
 def _snapshot_init_custom_tools(init_session_id: str) -> dict[str, Any]:
@@ -844,12 +742,7 @@ def _copy_isolated_seed_value(value: Any) -> Any:
         return value
 
 
-def _seed_executor_from_init(
-    executor: SandboxExecutor,
-    init_session_id: str,
-    *,
-    copy_values: bool = False,
-) -> None:
+def _seed_executor_from_init(executor: SandboxExecutor, init_session_id: str, *, copy_values: bool = False) -> None:
     SESSIONS.restore_init_state(init_session_id)
     bindings = _snapshot_init_bindings(init_session_id)
     if copy_values and bindings:
@@ -921,15 +814,7 @@ def _format_base_exception(executor: SandboxExecutor, exc: BaseException, deadli
         return None, type(exc).__name__
 
 
-def _ensure_init_executed(
-    init_session_id: str,
-    init_script: str,
-    *,
-    timeout_sec: int,
-    deadline: float,
-    init_script_hash: str,
-    policy: SandboxPolicy,
-) -> dict[str, Any] | None:
+def _ensure_init_executed(init_session_id: str, init_script: str, *, timeout_sec: int, deadline: float, init_script_hash: str, policy: SandboxPolicy) -> dict[str, Any] | None:
     """Run *init_script* once in the persistent init session. Returns error dict or None."""
     script = init_script.strip()
 
@@ -945,9 +830,7 @@ def _ensure_init_executed(
     spent = _arm_alarm(init_executor, deadline, timeout_sec)
     if spent is not None:
         return spent
-    result = _run_on_executor(
-        init_executor, script, timeout_sec=timeout_sec, deadline=deadline, result_optional=True, filename=_INIT_SCRIPT_FILE
-    )
+    result = _run_on_executor(init_executor, script, timeout_sec=timeout_sec, deadline=deadline, result_optional=True, filename=_INIT_SCRIPT_FILE)
     if result.get("status") != "ok":
         SESSIONS.abort_init(init_session_id)
         return result
@@ -1053,16 +936,7 @@ def _is_non_value_result(obj: Any) -> bool:
     figure is open. Import statements already return None, so a module
     expression also errors when no pyplot figure is open.
     """
-    return isinstance(
-        obj,
-        (
-            types.FunctionType,
-            types.BuiltinFunctionType,
-            types.BuiltinMethodType,
-            types.MethodType,
-            type,
-        ),
-    )
+    return isinstance(obj, (types.FunctionType, types.BuiltinFunctionType, types.BuiltinMethodType, types.MethodType, type))
 
 
 def _returned_figures(obj: Any) -> list[Any]:
@@ -1153,13 +1027,7 @@ def _close_open_figures() -> None:
         log.debug("failed to close pyplot figures", exc_info=True)
 
 
-def _serialize_cell_result(
-    result: Any,
-    *,
-    force: ForceBinary = "auto",
-    one_figure: bool = False,
-    image_formats: tuple[str, ...] | None = None,
-) -> tuple[Any, str]:
+def _serialize_cell_result(result: Any, *, force: ForceBinary = "auto", one_figure: bool = False, image_formats: tuple[str, ...] | None = None) -> tuple[Any, str]:
     """Serialize *result*, swapping in matplotlib figures when that is the output.
 
     A cell that ends in a ``def`` or ``class`` evaluates to that object; those non-values are
@@ -1188,11 +1056,7 @@ def _serialize_cell_result(
 
     if one_figure:
         fig = _cell_figure(result)
-        serialized = (
-            plot_image_payload(fig, formats=image_formats)
-            if fig is not None
-            else serialize_result(result, force=force, image_formats=image_formats)
-        )
+        serialized = plot_image_payload(fig, formats=image_formats) if fig is not None else serialize_result(result, force=force, image_formats=image_formats)
         _close_open_figures()
         return serialized, ""
 
@@ -1228,26 +1092,11 @@ def _serialize_cell_result(
 
 
 _ERROR_FIX_HINTS: tuple[tuple[str, str], ...] = (
-    (
-        "unsupported operand type(s) for +: 'int' and 'list'",
-        "builtin sum() over 2-D data (one list per row) adds whole rows; use np.sum(data), or np.sum(data, axis=0) per column",
-    ),
-    (
-        "The axis argument to unique is not supported for dtype object",
-        "cells that mix text and numbers make an object array; for unique rows use data.to_pandas().drop_duplicates()",
-    ),
-    (
-        "not supported between instances of",
-        "cells of different types (text, numbers, blanks as None) cannot be compared; use data.to_pandas() (drop_duplicates / sort_values) or filter the values first",
-    ),
-    (
-        "Forbidden access to type: function",
-        "function type objects are refused; use callable(x) or inspect.isfunction(x) instead of type(x) or isinstance(x, types.FunctionType)",
-    ),
-    (
-        "Another thread is running a script on this runner",
-        "a named library (wa.scripts / wa.doc) cannot load for the first time on a thread the cell started; use it once before starting the threads",
-    ),
+    ("unsupported operand type(s) for +: 'int' and 'list'", "builtin sum() over 2-D data (one list per row) adds whole rows; use np.sum(data), or np.sum(data, axis=0) per column"),
+    ("The axis argument to unique is not supported for dtype object", "cells that mix text and numbers make an object array; for unique rows use data.to_pandas().drop_duplicates()"),
+    ("not supported between instances of", "cells of different types (text, numbers, blanks as None) cannot be compared; use data.to_pandas() (drop_duplicates / sort_values) or filter the values first"),
+    ("Forbidden access to type: function", "function type objects are refused; use callable(x) or inspect.isfunction(x) instead of type(x) or isinstance(x, types.FunctionType)"),
+    ("Another thread is running a script on this runner", "a named library (wa.scripts / wa.doc) cannot load for the first time on a thread the cell started; use it once before starting the threads"),
 )
 
 
@@ -1298,17 +1147,7 @@ def _clean_up_failed_cell(executor: SandboxExecutor, prior_result: Any, deadline
         log.debug("venv_sandbox _close_open_figures failed during cell cleanup", exc_info=True)
 
 
-def _fail_cell(
-    executor: SandboxExecutor,
-    prior_result: Any,
-    message: str,
-    *,
-    code: str | None = None,
-    stdout: str = "",
-    include_traceback: bool = False,
-    user_traceback: str = "",
-    deadline: float,
-) -> dict[str, Any]:
+def _fail_cell(executor: SandboxExecutor, prior_result: Any, message: str, *, code: str | None = None, stdout: str = "", include_traceback: bool = False, user_traceback: str = "", deadline: float) -> dict[str, Any]:
     """Restore the pre-cell ``result``, close figures, and return an error dict.
 
     *user_traceback* holds only the user's frames, never a host path, so
@@ -1340,18 +1179,7 @@ def cell_rebound_result(code: str, prior: Any, current: Any) -> bool:
     return current is not prior or _module_binds_name(code, "result")
 
 
-def _run_on_executor(
-    executor: SandboxExecutor,
-    code: str,
-    *,
-    timeout_sec: int,
-    deadline: float,
-    force: ForceBinary = "auto",
-    result_optional: bool = False,
-    filename: str = USER_CODE_FILE,
-    one_figure: bool = False,
-    image_formats: tuple[str, ...] | None = None,
-) -> dict[str, Any]:
+def _run_on_executor(executor: SandboxExecutor, code: str, *, timeout_sec: int, deadline: float, force: ForceBinary = "auto", result_optional: bool = False, filename: str = USER_CODE_FILE, one_figure: bool = False, image_formats: tuple[str, ...] | None = None) -> dict[str, Any]:
     """Run *code* and build the reply. *deadline* is when the request's *timeout_sec* are over."""
 
     def timed_out(exc: ExecutionTimeoutError) -> dict[str, Any]:
@@ -1361,15 +1189,7 @@ def _run_on_executor(
         # That can store ``result`` or open figures. pyplot is shared by all sessions, so the next cell of any of them
         # would return such a figure as its value. The cleanup therefore runs again once the script has ended.
         executor.runner.when_drained(lambda: _clean_up_failed_cell(executor, prior_result, deadline))
-        return _fail_cell(
-            executor,
-            prior_result,
-            message,
-            code="EXECUTION_TIMEOUT",
-            stdout=print_outputs_from_state(executor.state),
-            user_traceback=exc.user_traceback.replace(str(exc), message),
-            deadline=deadline,
-        )
+        return _fail_cell(executor, prior_result, message, code="EXECUTION_TIMEOUT", stdout=print_outputs_from_state(executor.state), user_traceback=exc.user_traceback.replace(str(exc), message), deadline=deadline)
 
     # Keep ``result`` in the namespace. Egress uses it when this cell stored
     # the name. Popping it after every cell would make ``result * 2`` in a
@@ -1406,21 +1226,12 @@ def _run_on_executor(
         else:
             # A value of a script's own class runs its methods here.
             with executor.time_limited(_time_left(deadline)):
-                serialized, extra_stdout = _serialize_cell_result(
-                    result,
-                    force=force,
-                    one_figure=one_figure,
-                    image_formats=image_formats,
-                )
+                serialized, extra_stdout = _serialize_cell_result(result, force=force, one_figure=one_figure, image_formats=image_formats)
 
         if is_split_grid(serialized):
             log.debug("venv_sandbox worker result %s", describe_wire_value(serialized))
         stdout = (code_output.logs or "") + extra_stdout
-        return {
-            "status": "ok",
-            "result": serialized,
-            "stdout": stdout,
-        }
+        return {"status": "ok", "result": serialized, "stdout": stdout}
     except UserStopped as e:
         # UserStopped is BaseException, so a script's ``except Exception`` does not swallow it.
         # Wrapping host USER_STOPPED in RuntimeError lets the script keep
@@ -1443,14 +1254,7 @@ def _run_on_executor(
         hinted_message, hint = _with_fix_hint(raw_message)
         if user_tb and hint:
             user_tb = f"{user_tb}\nHint: {hint}"
-        return _fail_cell(
-            executor,
-            prior_result,
-            hinted_message,
-            stdout=print_outputs_from_state(executor.state),
-            user_traceback=user_tb,
-            deadline=deadline,
-        )
+        return _fail_cell(executor, prior_result, hinted_message, stdout=print_outputs_from_state(executor.state), user_traceback=user_tb, deadline=deadline)
     except BaseException as e:
         # An Exception here is a pickle-boundary failure, raised after the executor
         # returns. The others are SystemExit, KeyboardInterrupt, GeneratorExit and a
@@ -1464,15 +1268,7 @@ def _run_on_executor(
         # The cell's prints are already in _print_outputs; pass them as stdout
         # or they are lost.
         err_code, message = _format_base_exception(executor, e, deadline, timeout_sec)
-        return _fail_cell(
-            executor,
-            prior_result,
-            message,
-            code=err_code,
-            stdout=print_outputs_from_state(executor.state),
-            include_traceback=err_code is None,
-            deadline=deadline,
-        )
+        return _fail_cell(executor, prior_result, message, code=err_code, stdout=print_outputs_from_state(executor.state), include_traceback=err_code is None, deadline=deadline)
 
 
 def _restore_prior_result(executor: SandboxExecutor, prior_result: Any) -> None:
@@ -1484,18 +1280,10 @@ def _restore_prior_result(executor: SandboxExecutor, prior_result: Any) -> None:
 
 
 # Same wording as _blocked_import_hint, which is not wrapped in _() either.
-_AUDIT_REASONS = {
-    "files": "file access is blocked unless 'Allow file access' is on in Settings",
-    "process": "running programs is blocked unless 'Allow OS access' is on in Settings",
-    "network": "networking is blocked unless 'Allow network access' is on in Settings",
-}
+_AUDIT_REASONS = {"files": "file access is blocked unless 'Allow file access' is on in Settings", "process": "running programs is blocked unless 'Allow OS access' is on in Settings", "network": "networking is blocked unless 'Allow network access' is on in Settings"}
 
 
-def run_sandboxed_code(
-    req: SandboxRequest,
-    *,
-    force: ForceBinary = "auto",
-) -> dict[str, Any]:
+def run_sandboxed_code(req: SandboxRequest, *, force: ForceBinary = "auto") -> dict[str, Any]:
     """Run ``req.code`` in a ``SandboxExecutor``.
 
     Without ``req.session_id``, each call uses a new namespace. With ``req.session_id``,
@@ -1521,12 +1309,7 @@ def run_sandboxed_code(
         raw_extra = policy_dict.get("extra_modules") or ""
         if not isinstance(raw_extra, str):
             return error_result(message="sandbox_policy.extra_modules must be a comma-separated string", stdout="")
-        policy = build_sandbox_policy(
-            network=bool(policy_dict.get("network", False)),
-            files=bool(policy_dict.get("files", False)),
-            os_=bool(policy_dict.get("os", False)),
-            extra=parse_extra_modules(raw_extra),
-        )
+        policy = build_sandbox_policy(network=bool(policy_dict.get("network", False)), files=bool(policy_dict.get("files", False)), os_=bool(policy_dict.get("os", False)), extra=parse_extra_modules(raw_extra))
     except ValueError as e:
         return error_result(message=str(e), stdout="")
 
@@ -1544,13 +1327,7 @@ def run_sandboxed_code(
         return _run_request(req, policy, force=force, deadline=deadline)
 
 
-def _run_request(
-    req: SandboxRequest,
-    policy: SandboxPolicy,
-    *,
-    force: ForceBinary,
-    deadline: float,
-) -> dict[str, Any]:
+def _run_request(req: SandboxRequest, policy: SandboxPolicy, *, force: ForceBinary, deadline: float) -> dict[str, Any]:
     # The calc.* helpers read the calling document's settings from this variable. Set here, before
     # the init script and the timeout fallback's copy_context(), so both see the same settings.
     settings = DocSettings.from_wire(req.calc_settings)
@@ -1573,21 +1350,12 @@ def _run_request(
             init_sid = None
 
         if init_sid:
-            init_err = _ensure_init_executed(
-                init_sid,
-                req.init_script or "",
-                timeout_sec=req.timeout_sec,
-                deadline=deadline,
-                init_script_hash=init_digest,
-                policy=policy,
-            )
+            init_err = _ensure_init_executed(init_sid, req.init_script or "", timeout_sec=req.timeout_sec, deadline=deadline, init_script_hash=init_digest, policy=policy)
             if init_err is not None:
                 return init_err
 
         if req.session_id:
-            executor, created = SESSIONS.get_or_create(
-                req.session_id, policy=policy
-            )
+            executor, created = SESSIONS.get_or_create(req.session_id, policy=policy)
             ns = CellNamespace(executor)
             if init_sid:
                 ns.seed_shared(req.session_id, init_sid, init_digest)
@@ -1613,15 +1381,7 @@ def _run_request(
                 spent["namespace_created"] = created
             return spent
 
-        raw = _run_on_executor(
-            executor,
-            req.code,
-            timeout_sec=req.timeout_sec,
-            deadline=deadline,
-            force=force,
-            one_figure=req.one_figure,
-            image_formats=req.image_formats,
-        )
+        raw = _run_on_executor(executor, req.code, timeout_sec=req.timeout_sec, deadline=deadline, force=force, one_figure=req.one_figure, image_formats=req.image_formats)
         if req.session_id:
             raw["namespace_created"] = created
         return raw

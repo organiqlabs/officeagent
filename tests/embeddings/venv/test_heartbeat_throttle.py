@@ -15,10 +15,7 @@ def test_ping_suppresses_until_interval():
     recorded: list[dict[str, str]] = []
     hb = HeartbeatThrottle(recorded.append)
 
-    with patch(
-        "plugin.embeddings.venv.heartbeat_throttle.time.monotonic",
-        side_effect=[0.0, 1.0, 5.0],
-    ):
+    with patch("plugin.embeddings.venv.heartbeat_throttle.time.monotonic", side_effect=[0.0, 1.0, 5.0]):
         hb.emit({"phase": "a"})
         assert recorded == [{"phase": "a"}]
         hb.emit({"phase": "b"})
@@ -31,10 +28,7 @@ def test_force_bypasses_interval():
     recorded: list[dict[str, str]] = []
     hb = HeartbeatThrottle(recorded.append)
 
-    with patch(
-        "plugin.embeddings.venv.heartbeat_throttle.time.monotonic",
-        side_effect=[0.0, 0.0],
-    ):
+    with patch("plugin.embeddings.venv.heartbeat_throttle.time.monotonic", side_effect=[0.0, 0.0]):
         hb.emit({"phase": "a"})
         hb.emit({"phase": "forced"}, immediate=True)
         assert recorded == [{"phase": "a"}, {"phase": "forced"}]

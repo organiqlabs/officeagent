@@ -260,11 +260,7 @@ def test_merge_vertical_apply_rects_preserve_gap_splits():
 
 def test_coalesce_temporal_apply_rects_block_and_s25_join():
     apply_k = ("apply", 5)
-    decisions = [
-        [apply_k, apply_k, apply_k],
-        [apply_k, "empty", apply_k],
-        [apply_k, apply_k, apply_k],
-    ]
+    decisions = [[apply_k, apply_k, apply_k], [apply_k, "empty", apply_k], [apply_k, apply_k, apply_k]]
     # Empty joins agreeing neighbors → full 3x3 apply → one rect.
     assert coalesce_temporal_apply_rects(decisions) == [(0, 2, 0, 2, 5)]
 

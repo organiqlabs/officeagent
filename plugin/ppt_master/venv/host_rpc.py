@@ -45,14 +45,7 @@ def handle_llm_request(payload: dict[str, Any]) -> dict[str, Any]:
             max_tokens = get_config("chat_max_tokens")
 
         client = LlmClient(get_api_config(), ctx, cancel=cancel)
-        result = client.request_with_tools(
-            messages,
-            max_tokens=int(max_tokens),
-            tools=tools if tools else None,
-            model=model,
-            prepend_dev_build_system_prefix=False,
-            cancel=cancel,
-        )
+        result = client.request_with_tools(messages, max_tokens=int(max_tokens), tools=tools if tools else None, model=model, prepend_dev_build_system_prefix=False, cancel=cancel)
         if not isinstance(result, dict):
             raise TypeError("LLM response is not a dictionary")
 
@@ -61,16 +54,7 @@ def handle_llm_request(payload: dict[str, Any]) -> dict[str, Any]:
         if is_stopped:
             return user_stopped_payload("Stopped by user.")
 
-        return {
-            "status": "ok",
-            "result": {
-                "role": result.get("role", "assistant"),
-                "content": result.get("content") or "",
-                "tool_calls": result.get("tool_calls"),
-                "finish_reason": result.get("finish_reason"),
-                "usage": result.get("usage"),
-            },
-        }
+        return {"status": "ok", "result": {"role": result.get("role", "assistant"), "content": result.get("content") or "", "tool_calls": result.get("tool_calls"), "finish_reason": result.get("finish_reason"), "usage": result.get("usage")}}
 
     # resolve_exception_message, not str(exc): this runs on the pipe holder (see errors._exception_text).
     except Exception as exc:
@@ -83,13 +67,7 @@ def handle_llm_request(payload: dict[str, Any]) -> dict[str, Any]:
         return format_error_payload(ToolExecutionError(text))
 
 
-def dispatch_worker_response(
-    response: dict[str, Any],
-    *,
-    stdin_write: Callable[[bytes], None],
-    on_worker_event: Callable[[dict[str, Any]], None] | None = None,
-    cancel: SendCancellation | None = None,
-) -> bool:
+def dispatch_worker_response(response: dict[str, Any], *, stdin_write: Callable[[bytes], None], on_worker_event: Callable[[dict[str, Any]], None] | None = None, cancel: SendCancellation | None = None) -> bool:
     """Handle intermediate worker frames. Returns True if caller should keep reading."""
     frame_type = response.get("type")
     if frame_type == "worker_event":
@@ -131,16 +109,10 @@ def dispatch_worker_response(
             frame = pack_pickle_frame(llm_response, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         except IpcFrameError as exc:
             # Oversized LLM replies must pack under DEFAULT_MAX_PAYLOAD_BYTES or the next frame read is corrupt.
-            frame = pack_pickle_frame(
-                {"status": "error", "id": call_id, "message": str(exc), "error": str(exc)},
-                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-            )
+            frame = pack_pickle_frame({"status": "error", "id": call_id, "message": str(exc), "error": str(exc)}, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         except Exception as exc:
             # Unpicklable LLM reply.
-            frame = pack_pickle_frame(
-                {"status": "error", "id": call_id, "message": f"Result not serializable: {exc}", "error": f"Result not serializable: {exc}"},
-                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-            )
+            frame = pack_pickle_frame({"status": "error", "id": call_id, "message": f"Result not serializable: {exc}", "error": f"Result not serializable: {exc}"}, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         try:
             stdin_write(frame)
         except (OSError, ValueError):

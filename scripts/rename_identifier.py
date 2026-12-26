@@ -131,12 +131,7 @@ def _line_indent(source: str, lineno: int) -> str:
     return line[: len(line) - len(line.lstrip())]
 
 
-def rewrite_import_from(
-    original: str,
-    from_module: str,
-    to_module: str,
-    names: frozenset[str],
-) -> str | None:
+def rewrite_import_from(original: str, from_module: str, to_module: str, names: frozenset[str]) -> str | None:
     """Retarget ``from from_module import …`` names listed in *names*.
 
     Exclusive statements change module. Mixed statements split into two imports.
@@ -163,18 +158,12 @@ def rewrite_import_from(
         indent = _line_indent(original, node.lineno)
         if not kept:
             stmt_text = original[start:end]
-            new_stmt = stmt_text.replace(
-                f"from {from_module} import",
-                f"from {to_module} import",
-                1,
-            )
+            new_stmt = stmt_text.replace(f"from {from_module} import", f"from {to_module} import", 1)
             if not new_stmt.endswith("\n") and original[end - 1 : end] == "\n":
                 new_stmt += "\n"
             replacements.append((start, end, new_stmt))
             continue
-        new_block = _format_from_import(to_module, moved, indent) + _format_from_import(
-            from_module, kept, indent
-        )
+        new_block = _format_from_import(to_module, moved, indent) + _format_from_import(from_module, kept, indent)
         replacements.append((start, end, new_block))
 
     text = original
@@ -191,9 +180,7 @@ def rewrite_import_from(
     return text
 
 
-_IMPORT_IN_TEXT_RE = re.compile(
-    r"from (?P<mod>[A-Za-z_][A-Za-z0-9_.]*) import (?P<names>[A-Za-z0-9_, ]+)"
-)
+_IMPORT_IN_TEXT_RE = re.compile(r"from (?P<mod>[A-Za-z_][A-Za-z0-9_.]*) import (?P<names>[A-Za-z0-9_, ]+)")
 
 
 def _imported_root_names(names_blob: str) -> list[str]:
@@ -206,12 +193,7 @@ def _imported_root_names(names_blob: str) -> list[str]:
     return out
 
 
-def _rewrite_import_strings(
-    original: str,
-    from_module: str,
-    to_module: str,
-    names: frozenset[str],
-) -> str | None:
+def _rewrite_import_strings(original: str, from_module: str, to_module: str, names: frozenset[str]) -> str | None:
     """Rewrite exclusive ``from <from> import …`` text (real imports already handled, plus strings)."""
 
     def repl(match: re.Match[str]) -> str:
@@ -242,14 +224,7 @@ def process_file(path: Path, old: str, new: str, *, dry_run: bool) -> bool:
     return True
 
 
-def process_import_file(
-    path: Path,
-    from_module: str,
-    to_module: str,
-    names: frozenset[str],
-    *,
-    dry_run: bool,
-) -> bool:
+def process_import_file(path: Path, from_module: str, to_module: str, names: frozenset[str], *, dry_run: bool) -> bool:
     original = path.read_text(encoding="utf-8")
     updated = rewrite_import_from(original, from_module, to_module, names)
     if updated is None:
@@ -300,13 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         names = frozenset(args.names)
         n = 0
         for path in paths:
-            if process_import_file(
-                path,
-                args.import_from,
-                args.import_to,
-                names,
-                dry_run=args.dry_run,
-            ):
+            if process_import_file(path, args.import_from, args.import_to, names, dry_run=args.dry_run):
                 n += 1
         print(f"{'Would update' if args.dry_run else 'Updated'} {n} file(s)")
         return 0

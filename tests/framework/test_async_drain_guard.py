@@ -3,17 +3,7 @@ from __future__ import annotations
 import threading
 
 import pytest
-from plugin.framework.async_drain_guard import (
-    NestedDrainOwnerError,
-    acquire_drain_owner,
-    add_drain_idle_callback,
-    drain_owner_scope,
-    get_drain_depth,
-    get_drain_owner,
-    owner_may_pump_vcl,
-    release_drain_owner,
-    reset_sentry_state,
-)
+from plugin.framework.async_drain_guard import NestedDrainOwnerError, acquire_drain_owner, add_drain_idle_callback, drain_owner_scope, get_drain_depth, get_drain_owner, owner_may_pump_vcl, release_drain_owner, reset_sentry_state
 import plugin.framework.async_drain_guard as guard
 
 

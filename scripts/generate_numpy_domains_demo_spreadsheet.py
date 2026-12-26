@@ -10,6 +10,7 @@ Covers Analysis, Viz, Math, Quant, Optimize, Units helpers plus Goal Seek/Solver
 Usage (from repo root):
     python scripts/generate_numpy_domains_demo_spreadsheet.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -70,19 +71,7 @@ class BlockLayout:
 
     def header(self) -> list[str]:
         col_names = [f"col_{i + 1}" for i in range(self.max_input_cols)]
-        return [
-            "test_id",
-            "domain",
-            "helper",
-            "description",
-            *col_names,
-            "params",
-            "expected_scalar",
-            "python_formula",
-            "script_hint",
-            "chat_prompt",
-            "notes",
-        ]
+        return ["test_id", "domain", "helper", "description", *col_names, "params", "expected_scalar", "python_formula", "script_hint", "chat_prompt", "notes"]
 
 
 def calc_col_letter(col_index: int) -> str:
@@ -142,13 +131,7 @@ def _substitute_data_range(text: str | None, data_range: str, sheet_name: str) -
     return text.replace("<DATA_RANGE>", full_range)
 
 
-def block_rows(
-    layout: BlockLayout,
-    case: DomainDemoCase,
-    block_top: int,
-    *,
-    sheet_name: str,
-) -> list[list[Any]]:
+def block_rows(layout: BlockLayout, case: DomainDemoCase, block_top: int, *, sheet_name: str) -> list[list[Any]]:
     grid = case.input_grid or []
     nrows, ncols = grid_dimensions(grid)
     data_top = block_top + 1 if nrows else block_top
@@ -187,11 +170,7 @@ def block_rows(
     return lines
 
 
-def matplotlib_block_rows(
-    layout: BlockLayout,
-    block: MatplotlibDemoBlock,
-    block_top: int,
-) -> list[list[Any]]:
+def matplotlib_block_rows(layout: BlockLayout, block: MatplotlibDemoBlock, block_top: int) -> list[list[Any]]:
     grid = block.input_grid or []
     nrows, ncols = grid_dimensions(grid)
     data_top = block_top + 1 if nrows else block_top
@@ -220,12 +199,7 @@ def matplotlib_block_rows(
     return lines
 
 
-def build_domain_sheet_rows(
-    domain: DomainName,
-    *,
-    sheet_name: str,
-    extra_matplotlib: bool = False,
-) -> tuple[BlockLayout, list[list[Any]]]:
+def build_domain_sheet_rows(domain: DomainName, *, sheet_name: str, extra_matplotlib: bool = False) -> tuple[BlockLayout, list[list[Any]]]:
     layout = BlockLayout()
     cases = cases_for_domain(domain)
     out: list[list[Any]] = [layout.header()]
@@ -410,11 +384,7 @@ def write_workbook(path: Path) -> None:
 
     for domain in DOMAIN_SHEET_ORDER:
         sheet_name = domain
-        layout, rows = build_domain_sheet_rows(
-            domain,
-            sheet_name=sheet_name,
-            extra_matplotlib=(domain == "viz"),
-        )
+        layout, rows = build_domain_sheet_rows(domain, sheet_name=sheet_name, extra_matplotlib=(domain == "viz"))
         _write_ods_sheet_from_rows(doc, sheet_name, rows, layout)
 
     _write_goal_seek_solver_ods(doc)

@@ -54,27 +54,14 @@ def _child_env() -> dict[str, str]:
 class KokoroProcessPool:
     """Single warm Kokoro worker registered with the warm-child Supervisor."""
 
-    def __init__(
-        self,
-        python_executable: str,
-        *,
-        script_path: str | None = None,
-        idle_worker_ttl_sec: float | None = _DEFAULT_IDLE_TTL_SEC,
-        supervisor: Supervisor | None = None,
-    ) -> None:
+    def __init__(self, python_executable: str, *, script_path: str | None = None, idle_worker_ttl_sec: float | None = _DEFAULT_IDLE_TTL_SEC, supervisor: Supervisor | None = None) -> None:
         self.python_executable: str = python_executable
         self.script_path: str = script_path or SCRIPT_PATH
         self.job_timeout_sec: float = _DEFAULT_JOB_TIMEOUT_SEC
         ttl = idle_worker_ttl_sec
         if ttl is not None and ttl <= 0:
             ttl = None
-        spec = ChildSpec(
-            name="kokoro",
-            argv=[python_executable, self.script_path],
-            env=_child_env(),
-            command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True),
-            idle_ttl_sec=ttl,
-        )
+        spec = ChildSpec(name="kokoro", argv=[python_executable, self.script_path], env=_child_env(), command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True), idle_ttl_sec=ttl)
         sup = supervisor if supervisor is not None else warm_supervisor
         self._warm: WarmChild = WarmChild(spec, supervisor=sup)
         self._job_lock: threading.Lock = threading.Lock()
@@ -83,12 +70,7 @@ class KokoroProcessPool:
         self._job_live: bool = False
         self._seen_warnings: dict[str, None] = {}
 
-    def execute(
-        self,
-        payload: dict[str, Any],
-        timeout_sec: float | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> dict[str, Any]:
+    def execute(self, payload: dict[str, Any], timeout_sec: float | None = None, cancel: SendCancellation | None = None) -> dict[str, Any]:
         """Run one Kokoro job. Spawns the child on first use and after a crash."""
         eff_timeout = float(self.job_timeout_sec if timeout_sec is None else timeout_sec)
         with self._job_lock:

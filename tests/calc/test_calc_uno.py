@@ -24,6 +24,7 @@ because there are no ``@native_test`` functions here.
 ``testing_runner`` not to execute this file as its own native suite (would be
 wrong/empty without the menu-specific ``calc.tests`` name mapping).
 """
+
 import importlib
 from typing import Any
 
@@ -31,11 +32,7 @@ from typing import Any
 SKIP_NATIVE_RUN_ALL = True
 
 # Curated split: smaller core smoke vs broader Calc API coverage (adjust here only).
-CALC_MENU_UNIT_MODULES: tuple[str, ...] = (
-    "plugin.tests.calc.test_base_uno",
-    "plugin.tests.calc.test_cells_uno",
-    "plugin.tests.calc.test_formulas_uno",
-)
+CALC_MENU_UNIT_MODULES: tuple[str, ...] = ("plugin.tests.calc.test_base_uno", "plugin.tests.calc.test_cells_uno", "plugin.tests.calc.test_formulas_uno")
 
 CALC_MENU_INTEGRATION_MODULES: tuple[str, ...] = (
     "plugin.tests.calc.test_analyzer_uno",

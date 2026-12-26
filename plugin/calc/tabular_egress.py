@@ -40,12 +40,7 @@ def append_key_value_block(rows: list[list[Any]], title: str, mapping: dict[str,
             rows.append([str(key), to_calc_compatible(val)])
 
 
-def append_table_rows(
-    rows: list[list[Any]],
-    columns: Any,
-    table_rows: Any,
-    cell: Callable[[Any], Any],
-) -> None:
+def append_table_rows(rows: list[list[Any]], columns: Any, table_rows: Any, cell: Callable[[Any], Any]) -> None:
     """Append column headers and data rows using the provided cell coercion function."""
     if isinstance(columns, list) and columns:
         rows.append([str(c) for c in columns])
@@ -123,14 +118,7 @@ def format_tabular_helper_for_calc(result: dict[str, Any], *, domain_label: str,
     return rows
 
 
-def insert_tabular_result_into_calc(
-    doc: Any,
-    grid: list[list[Any]],
-    *,
-    sheet_name: str | None = None,
-    start_col: int | None = None,
-    start_row: int | None = None,
-) -> int:
+def insert_tabular_result_into_calc(doc: Any, grid: list[list[Any]], *, sheet_name: str | None = None, start_col: int | None = None, start_row: int | None = None) -> int:
     """Write *grid* starting at *start_col*/*start_row* (or selection). Returns row count."""
     if start_col is None or start_row is None:
         controller = doc.getCurrentController()

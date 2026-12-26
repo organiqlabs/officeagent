@@ -11,15 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.mcp_server import mcp_ui
-from plugin.mcp_server.mcp_ui import (
-    CopyMcpConfigListener,
-    build_mcp_config_snippet,
-    clear_active_settings_dialog,
-    clear_tested_provider_tunnel_url,
-    remember_tested_tunnel_url,
-    set_active_settings_dialog,
-    sync_mcp_config_snippet,
-)
+from plugin.mcp_server.mcp_ui import CopyMcpConfigListener, build_mcp_config_snippet, clear_active_settings_dialog, clear_tested_provider_tunnel_url, remember_tested_tunnel_url, set_active_settings_dialog, sync_mcp_config_snippet
 from plugin.mcp_server.tunnel import TunnelManager
 
 
@@ -60,11 +52,7 @@ class TestMcpUi:
                 return btn_ctrl
             return None
 
-        with (
-            patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_mock),
-            patch("plugin.mcp_server.mcp_ui.get_control_text", return_value='{"test": 1}'),
-            patch("plugin.mcp_server.mcp_ui.sync_mcp_config_snippet"),
-        ):
+        with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_mock), patch("plugin.mcp_server.mcp_ui.get_control_text", return_value='{"test": 1}'), patch("plugin.mcp_server.mcp_ui.sync_mcp_config_snippet"):
             listener = CopyMcpConfigListener(ctx, dlg)
             listener.on_action_performed(MagicMock())
 
@@ -91,12 +79,7 @@ def _snippet_dialog(provider: str = "cloudflare", port: int = 19000, tunnel_on: 
     checkbox.State = checkbox.getState.return_value
     provider_ctrl = MagicMock()
     provider_ctrl.getText.return_value = provider
-    controls = {
-        "mcp__client_config_snippet": snippet,
-        "mcp__mcp_port": port_ctrl,
-        "mcp__tunnel_enabled": checkbox,
-        "mcp__tunnel_provider": provider_ctrl,
-    }
+    controls = {"mcp__client_config_snippet": snippet, "mcp__mcp_port": port_ctrl, "mcp__tunnel_enabled": checkbox, "mcp__tunnel_provider": provider_ctrl}
     dlg = MagicMock()
     dlg.getControl.side_effect = lambda name: controls.get(name)
     return dlg, snippet
@@ -145,13 +128,7 @@ def test_sync_shows_selected_provider_hint_and_default_url() -> None:
         provider_ctrl = MagicMock()
         provider_ctrl.getText.return_value = "bore"
         token_ctrl = MagicMock()
-        controls = {
-            "mcp__client_config_snippet": snippet,
-            "mcp__mcp_port": port_ctrl,
-            "mcp__tunnel_enabled": checkbox,
-            "mcp__tunnel_provider": provider_ctrl,
-            "mcp__tunnel_provider_token": token_ctrl,
-        }
+        controls = {"mcp__client_config_snippet": snippet, "mcp__mcp_port": port_ctrl, "mcp__tunnel_enabled": checkbox, "mcp__tunnel_provider": provider_ctrl, "mcp__tunnel_provider_token": token_ctrl}
         dlg = MagicMock()
         dlg.getControl.side_effect = lambda name: controls.get(name)
 
@@ -185,10 +162,7 @@ def test_tunnel_stop_and_failure_clear_snippet_cache(monkeypatch) -> None:
         return proc
 
     try:
-        with (
-            patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
-            patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_async_process),
-        ):
+        with patch("plugin.mcp_server.tunnel.binary_available", return_value=None), patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_fake_async_process):
             mgr = TunnelManager()
             assert mgr.start(18765, "cloudflare") is True
             assert mcp_ui._tested_provider_tunnel_urls["cloudflare"] == "https://live.trycloudflare.com/mcp"
@@ -433,12 +407,7 @@ def test_build_mcp_config_snippet_with_custom_and_local_url():
 
 
 def test_sync_mcp_config_snippet_reacts_to_checkbox_and_custom_url():
-    from plugin.mcp_server.mcp_ui import (
-        remember_tested_tunnel_url,
-        sync_mcp_config_snippet,
-        McpSnippetListener,
-        _tested_provider_tunnel_urls,
-    )
+    from plugin.mcp_server.mcp_ui import remember_tested_tunnel_url, sync_mcp_config_snippet, McpSnippetListener, _tested_provider_tunnel_urls
 
     _tested_provider_tunnel_urls.clear()
 
@@ -454,12 +423,7 @@ def test_sync_mcp_config_snippet_reacts_to_checkbox_and_custom_url():
     mock_provider = MagicMock()
     mock_provider.getText.return_value = "cloudflare"
 
-    controls = {
-        "mcp__client_config_snippet": mock_snippet,
-        "mcp__mcp_port": mock_port,
-        "mcp__tunnel_enabled": mock_checkbox,
-        "mcp__tunnel_provider": mock_provider,
-    }
+    controls = {"mcp__client_config_snippet": mock_snippet, "mcp__mcp_port": mock_port, "mcp__tunnel_enabled": mock_checkbox, "mcp__tunnel_provider": mock_provider}
     mock_dlg.getControl.side_effect = lambda k: controls.get(k)
 
     # 1. Unchecked checkbox -> local URL
@@ -525,10 +489,7 @@ def test_sync_mcp_config_snippet_reacts_to_checkbox_and_custom_url():
 
 
 def test_build_and_sync_mcp_config_snippet_respects_host_and_ssl(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.mcp_server.mcp_ui.get_config",
-        lambda k, d=None: {"mcp.host": "127.0.0.1", "mcp.use_ssl": True, "mcp.mcp_port": 18765}.get(k, d),
-    )
+    monkeypatch.setattr("plugin.mcp_server.mcp_ui.get_config", lambda k, d=None: {"mcp.host": "127.0.0.1", "mcp.use_ssl": True, "mcp.mcp_port": 18765}.get(k, d))
     parsed = json.loads(build_mcp_config_snippet())
     assert parsed["mcpServers"]["libreoffice"]["url"] == "https://127.0.0.1:18765/mcp"
 
@@ -540,11 +501,7 @@ def test_build_and_sync_mcp_config_snippet_respects_host_and_ssl(monkeypatch):
     mock_snippet = MagicMock()
 
     def _get_opt(_d, name):
-        return {
-            "mcp__tunnel_enabled": mock_checkbox,
-            "mcp__mcp_port": mock_port,
-            "mcp__client_config_snippet": mock_snippet,
-        }.get(name)
+        return {"mcp__tunnel_enabled": mock_checkbox, "mcp__mcp_port": mock_port, "mcp__client_config_snippet": mock_snippet}.get(name)
 
     with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=_get_opt):
         sync_mcp_config_snippet(mock_dlg)
@@ -556,19 +513,13 @@ def test_build_and_sync_mcp_config_snippet_respects_host_and_ssl(monkeypatch):
 
 @pytest.mark.parametrize("wildcard_host", ["", "0.0.0.0", "::"])
 def test_build_mcp_config_snippet_maps_wildcard_host_to_localhost(monkeypatch, wildcard_host):
-    monkeypatch.setattr(
-        "plugin.mcp_server.mcp_ui.get_config",
-        lambda k, d=None: {"mcp.host": wildcard_host, "mcp.use_ssl": False, "mcp.mcp_port": 18765}.get(k, d),
-    )
+    monkeypatch.setattr("plugin.mcp_server.mcp_ui.get_config", lambda k, d=None: {"mcp.host": wildcard_host, "mcp.use_ssl": False, "mcp.mcp_port": 18765}.get(k, d))
     parsed = json.loads(build_mcp_config_snippet())
     assert parsed["mcpServers"]["libreoffice"]["url"] == "http://localhost:18765/mcp"
 
 
 def test_build_mcp_config_snippet_brackets_ipv6_host(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.mcp_server.mcp_ui.get_config",
-        lambda k, d=None: {"mcp.host": "::1", "mcp.use_ssl": False, "mcp.mcp_port": 18765}.get(k, d),
-    )
+    monkeypatch.setattr("plugin.mcp_server.mcp_ui.get_config", lambda k, d=None: {"mcp.host": "::1", "mcp.use_ssl": False, "mcp.mcp_port": 18765}.get(k, d))
     parsed = json.loads(build_mcp_config_snippet())
     assert parsed["mcpServers"]["libreoffice"]["url"] == "http://[::1]:18765/mcp"
 

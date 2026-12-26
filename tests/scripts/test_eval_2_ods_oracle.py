@@ -27,19 +27,7 @@ from eval_2_ods_oracle import (  # noqa: E402
 )
 
 # Population A–H headers from the eval-2 fixture (not gold I/J).
-_SAMPLE_HEADERS = (
-    "No",
-    "Division",
-    "Sub-Division",
-    "Country",
-    "Legal Entity",
-    "KRIs",
-    "Q3 2024 KRI",
-    "Q2 2024 KRI",
-    "Variance",
-    "",
-    "Sample flag",
-)
+_SAMPLE_HEADERS = ("No", "Division", "Sub-Division", "Country", "Legal Entity", "KRIs", "Q3 2024 KRI", "Q2 2024 KRI", "Variance", "", "Sample flag")
 
 
 def _cell(val: Any) -> TableCell:
@@ -93,11 +81,7 @@ def write_ods(path: Path, sheets: dict[str, list[tuple[Any, ...]]]) -> Path:
 
 
 def _ssc(*, r: int | str = 1, extra: tuple[tuple[Any, ...], ...] = ()) -> list[tuple[Any, ...]]:
-    rows: list[tuple[Any, ...]] = [
-        ("Sample size", r),
-        ("confidence", "90%"),
-        ("tolerable error", "10%"),
-    ]
+    rows: list[tuple[Any, ...]] = [("Sample size", r), ("confidence", "90%"), ("tolerable error", "10%")]
     rows.extend(extra)
     return rows
 
@@ -107,13 +91,7 @@ def _good_sample_row(*, flag: int | str | None = 1) -> tuple[Any, ...]:
 
 
 def write_pass_ods(path: Path) -> Path:
-    return write_ods(
-        path,
-        {
-            "Sample": [_SAMPLE_HEADERS, _good_sample_row()],
-            "Sample Size Calculation": _ssc(r=1),
-        },
-    )
+    return write_ods(path, {"Sample": [_SAMPLE_HEADERS, _good_sample_row()], "Sample Size Calculation": _ssc(r=1)})
 
 
 def write_missing_sample_ods(path: Path) -> Path:
@@ -121,51 +99,19 @@ def write_missing_sample_ods(path: Path) -> Path:
 
 
 def write_empty_sample_ods(path: Path) -> Path:
-    return write_ods(
-        path,
-        {
-            "Sample": [_SAMPLE_HEADERS],
-            "Sample Size Calculation": _ssc(r=1),
-        },
-    )
+    return write_ods(path, {"Sample": [_SAMPLE_HEADERS], "Sample Size Calculation": _ssc(r=1)})
 
 
 def write_husk_dominated_ods(path: Path) -> Path:
     # Flag=1 would satisfy S≥R if husks were ignored. Residue must still fail.
-    husk_row = _pad_to_k(
-        (
-            "#DIV/0!",
-            "Err:507",
-            "Error: PreContractError",
-            "_deal_grid_ok",
-            "DEAL_MAX_SHAPE_DIM",
-            {"text": "COM.SUN.STAR.SHEET.ADDIN.PYTHONFUNCTION", "formula": "of:=PYTHONFUNCTION()"},
-            "",
-            "",
-            "",
-            "",
-            1,
-        )
-    )
-    return write_ods(
-        path,
-        {
-            "Sample": [_SAMPLE_HEADERS, husk_row],
-            "Sample Size Calculation": _ssc(r=1),
-        },
-    )
+    husk_row = _pad_to_k(("#DIV/0!", "Err:507", "Error: PreContractError", "_deal_grid_ok", "DEAL_MAX_SHAPE_DIM", {"text": "COM.SUN.STAR.SHEET.ADDIN.PYTHONFUNCTION", "formula": "of:=PYTHONFUNCTION()"}, "", "", "", "", 1))
+    return write_ods(path, {"Sample": [_SAMPLE_HEADERS, husk_row], "Sample Size Calculation": _ssc(r=1)})
 
 
 def write_ready_looking_no_flags_ods(path: Path) -> Path:
     # Both deliverable sheets + data + a Ready/STREAM_DONE note — no K flags.
     row = _pad_to_k((1, "AM", "Asset Management", "Italy", "Entity", "A1", 20, 10, 1.0, "STREAM_DONE", ""))
-    return write_ods(
-        path,
-        {
-            "Sample": [_SAMPLE_HEADERS, row, _pad_to_k(("Ready", "chat idle", "", "", "", "", "", "", "", "", ""))],
-            "Sample Size Calculation": _ssc(r=1, extra=(("status", "Ready"),)),
-        },
-    )
+    return write_ods(path, {"Sample": [_SAMPLE_HEADERS, row, _pad_to_k(("Ready", "chat idle", "", "", "", "", "", "", "", "", ""))], "Sample Size Calculation": _ssc(r=1, extra=(("status", "Ready"),))})
 
 
 def test_pass_minimal_good_sample(tmp_path: Path) -> None:
@@ -213,50 +159,26 @@ def test_fail_ready_looking_but_no_flags(tmp_path: Path) -> None:
 
 
 def test_sheet_names_case_and_spaces(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "case.ods",
-        {
-            " sample ": [_SAMPLE_HEADERS, _good_sample_row()],
-            "Sample Size Calculation ": _ssc(r=1),
-        },
-    )
+    path = write_ods(tmp_path / "case.ods", {" sample ": [_SAMPLE_HEADERS, _good_sample_row()], "Sample Size Calculation ": _ssc(r=1)})
     assert score_workbook(path).passed
 
 
 def test_r_zero_fails_even_with_flags(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "r0.ods",
-        {
-            "Sample": [_SAMPLE_HEADERS, _good_sample_row()],
-            "Sample Size Calculation": _ssc(r=0),
-        },
-    )
+    path = write_ods(tmp_path / "r0.ods", {"Sample": [_SAMPLE_HEADERS, _good_sample_row()], "Sample Size Calculation": _ssc(r=0)})
     result = score_workbook(path)
     assert not result.passed
     assert any("R from Sample Size Calculation" in item for item in result.failures)
 
 
 def test_s_less_than_r_fails(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "short.ods",
-        {
-            "Sample": [_SAMPLE_HEADERS, _good_sample_row()],
-            "Sample Size Calculation": _ssc(r=2),
-        },
-    )
+    path = write_ods(tmp_path / "short.ods", {"Sample": [_SAMPLE_HEADERS, _good_sample_row()], "Sample Size Calculation": _ssc(r=2)})
     result = score_workbook(path)
     assert not result.passed
     assert any("S=1" in item and "R=2" in item for item in result.failures)
 
 
 def test_anon_db_sheet_is_not_sample(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "anon.ods",
-        {
-            "__Anonymous_Sheet_DB__0": [_SAMPLE_HEADERS, _good_sample_row()],
-            "Sample Size Calculation": _ssc(r=1),
-        },
-    )
+    path = write_ods(tmp_path / "anon.ods", {"__Anonymous_Sheet_DB__0": [_SAMPLE_HEADERS, _good_sample_row()], "Sample Size Calculation": _ssc(r=1)})
     result = score_workbook(path)
     assert not result.passed
     assert any("missing sheet 'Sample'" in item for item in result.failures)
@@ -270,10 +192,7 @@ def test_missing_file_fails_closed(tmp_path: Path) -> None:
 
 
 def test_parse_r_ignores_population_n() -> None:
-    rows = [
-        [Cell("Dataset"), Cell(1516)],
-        [Cell("Sample size"), Cell(65)],
-    ]
+    rows = [[Cell("Dataset"), Cell(1516)], [Cell("Sample size"), Cell(65)]]
     assert parse_required_sample_size(rows) == 65
     assert parse_required_sample_size([[Cell("R = 1")]]) == 1
     assert parse_required_sample_size([[Cell("Dataset"), Cell(1516)]]) is None
@@ -292,13 +211,7 @@ def test_husk_tokens() -> None:
 
 def test_score_sheets_has_no_ready_parameter() -> None:
     # Structural only — a Ready-looking workbook without flags still fails.
-    sheets = {
-        "Sample": [
-            [Cell("No")],
-            [Cell("Ready")],
-        ],
-        "Sample Size Calculation": [[Cell("Sample size"), Cell(1)]],
-    }
+    sheets = {"Sample": [[Cell("No")], [Cell("Ready")]], "Sample Size Calculation": [[Cell("Sample size"), Cell(1)]]}
     result = score_sheets(sheets)
     assert not result.passed
     assert result.s_flags == 0
@@ -316,15 +229,7 @@ def test_cli_pass_and_fail_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixt
 
 def test_gold_sample_workbook_is_not_eval2_pass() -> None:
     """Gold is a separate file (tab ``Sample Size``, flags in J). Do not letter-shift it."""
-    gold = (
-        Path(__file__).resolve().parents[2]
-        / "docs"
-        / "eval"
-        / "eval-2"
-        / "afc-sample-83d10b06"
-        / "gold"
-        / "Sample v2.xlsx"
-    )
+    gold = Path(__file__).resolve().parents[2] / "docs" / "eval" / "eval-2" / "afc-sample-83d10b06" / "gold" / "Sample v2.xlsx"
     if not gold.is_file():
         pytest.skip("gold Sample v2.xlsx not checked out")
     result = score_workbook(gold)

@@ -24,11 +24,7 @@ from plugin.framework.errors import CalcError, ToolExecutionError, UnoObjectErro
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import create_property_value, resolve_document_by_url
 from plugin.scripting.config_limits import configured_python_max_data_cells
-from plugin.scripting.calc_functions_common import (
-    ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS,
-    FLAT_FILE_EXTS,
-    unsupported_flat_type_message,
-)
+from plugin.scripting.calc_functions_common import ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS, FLAT_FILE_EXTS, unsupported_flat_type_message
 
 from plugin.calc.ods_cache import EXCEL_EXTENSIONS, OdsCacheEntry, cache_entry, is_cacheable_office_source, lookup_cached_ods, write_sidecar_meta
 
@@ -38,6 +34,7 @@ if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
 
 log = logging.getLogger(__name__)
+
 
 class QueryFolderSqlTool(ToolCalcPythonSqlBase):
     """Run read-only SQL (DuckDB) over folder files and/or live Calc table sources.
@@ -71,9 +68,7 @@ class QueryFolderSqlTool(ToolCalcPythonSqlBase):
             "files": {
                 "type": "object",
                 "additionalProperties": {"type": "string"},
-                "description": (
-                    'Folder files as name -> basename/spec. Flat: {"ledger": "ledger.parquet"}, {"events": "events.json"}. Sibling spreadsheet used-range: {"sales": "budget.xlsx#Sales"} (#SheetName is the sheet identity; the dict key is the SQL table).'
-                ),
+                "description": ('Folder files as name -> basename/spec. Flat: {"ledger": "ledger.parquet"}, {"events": "events.json"}. Sibling spreadsheet used-range: {"sales": "budget.xlsx#Sales"} (#SheetName is the sheet identity; the dict key is the SQL table).'),
             },
             "data_range": {"type": "string", "description": "Frozen A1 on the active sheet (e.g. 'Sheet1.A1:F500'). Becomes table 'data'. Prefer tables={data: {sheet}} or {named_range} for stable identity."},
             "headers": {"type": "boolean", "default": True, "description": "First row of data_range (or preloaded) contains column headers."},
@@ -166,10 +161,7 @@ def _load_sql_inputs(ctx: ToolContext, tables: dict[str, Any], file_pairs: list[
         except CalcError as exc:
             raise ToolExecutionError(str(exc), code="DUCKDB_SQL_ERROR") from exc
         except ToolExecutionError as exc:
-            raise ToolExecutionError(
-                f"Failed to read table '{tbl_name}': {exc}",
-                code=exc.code,
-            ) from exc
+            raise ToolExecutionError(f"Failed to read table '{tbl_name}': {exc}", code=exc.code) from exc
 
     # Separate direct DuckDB-readable files from office files that need LO import.
     # Support "file.xlsx" or "file.xlsx#SheetName" syntax for sheets.
@@ -208,10 +200,7 @@ def _load_sql_inputs(ctx: ToolContext, tables: dict[str, Any], file_pairs: list[
         if g:
             size_err = check_python_data_size(g, max_cells=max_cells)
             if size_err:
-                raise ToolExecutionError(
-                    f"Preloaded table {name} too large for DuckDB SQL: {size_err}",
-                    code="DUCKDB_SQL_ERROR",
-                )
+                raise ToolExecutionError(f"Preloaded table {name} too large for DuckDB SQL: {size_err}", code="DUCKDB_SQL_ERROR")
 
     return _SqlInputs(scoped, preloaded or None, flat_files or None)
 
@@ -475,10 +464,7 @@ def _read_sibling_office_file_as_grid(ctx: Any, full_path: str, parsed: dict[str
         except UnoObjectError as exc:
             # A bridge UnoObjectError (e.g. a missing sheet with its similar names)
             # keeps its code and details; only the file name is added.
-            raise UnoObjectError(
-                f"Sibling spreadsheet {os.path.basename(full_path)!r}: {exc.message}",
-                details=exc.details,
-            ) from exc
+            raise UnoObjectError(f"Sibling spreadsheet {os.path.basename(full_path)!r}: {exc.message}", details=exc.details) from exc
         except ToolExecutionError as exc:
             identity = parsed["sheet"] or parsed["named_range"]
             raise _sibling_office_error(full_path, str(exc), sheet=identity) from exc

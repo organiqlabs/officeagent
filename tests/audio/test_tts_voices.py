@@ -26,11 +26,7 @@ from plugin.audio.tts_voices import (
     voice_choice_to_id,
     voice_options_for_provider,
 )
-from plugin.audio.voice_catalog import (
-    KOKORO_CATALOG_ITEMS as _KOKORO_CATALOG_ITEMS,
-    LOCALE_TO_PIPER_DEFAULT,
-    PIPER_VOICE_MODELS as _PIPER_VOICE_MODELS,
-)
+from plugin.audio.voice_catalog import KOKORO_CATALOG_ITEMS as _KOKORO_CATALOG_ITEMS, LOCALE_TO_PIPER_DEFAULT, PIPER_VOICE_MODELS as _PIPER_VOICE_MODELS
 from plugin.framework.client import model_fetcher as cfg
 
 
@@ -74,7 +70,7 @@ def test_get_voice_family():
 def test_scoped_voice_family_validation():
     """get_scoped_tts_voice validates that a voice belongs to openrouter/together family."""
     store = {
-        "audio.tts_voice_openrouter": "af_sky",  # Kokoro voice, invalid for openrouter
+        "audio.tts_voice_openrouter": "af_sky"  # Kokoro voice, invalid for openrouter
     }
     with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: store.get(k, d)):
         with patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"):
@@ -93,27 +89,16 @@ def test_together_voice_options_read_the_cache_and_do_not_fetch():
     cfg._catalog_memos.clear()
     cfg._tts_supported_voices.clear()
     cfg._tts_response_format.clear()
-    cfg.remember_tts_supported_voices(
-        "canopylabs/orpheus-3b-0.1-ft",
-        ["tara", "leah"],
-    )
+    cfg.remember_tts_supported_voices("canopylabs/orpheus-3b-0.1-ft", ["tara", "leah"])
     try:
         with patch("plugin.framework.client.requests.sync_request") as mock_sync:
-            options = voice_options_for_provider(
-                "endpoint",
-                "canopylabs/orpheus-3b-0.1-ft",
-                endpoint="https://api.together.xyz",
-            )
+            options = voice_options_for_provider("endpoint", "canopylabs/orpheus-3b-0.1-ft", endpoint="https://api.together.xyz")
             mock_sync.assert_not_called()
         assert [opt["value"] for opt in options] == ["leah", "tara"]
         assert options[0]["label"] == "leah"
 
         with patch("plugin.framework.client.requests.sync_request") as mock_sync:
-            cartesia = voice_options_for_provider(
-                "endpoint",
-                "cartesia/sonic",
-                endpoint="https://api.together.xyz",
-            )
+            cartesia = voice_options_for_provider("endpoint", "cartesia/sonic", endpoint="https://api.together.xyz")
             mock_sync.assert_not_called()
         assert cartesia == []
 
@@ -182,24 +167,15 @@ def test_piper_default_picks_female_ahead_of_an_earlier_male():
     male = ("x.onnx", "x.onnx.json", "xx_XX", "xx_XX-bob-medium (Test Male - Bob)")
     female = ("x.onnx", "x.onnx.json", "xx_XX", "xx_XX-ann-medium (Test Female - Ann)")
     only_male = ("y.onnx", "y.onnx.json", "yy_YY", "yy_YY-carl-medium (Test Male - Carl)")
-    with patch.dict(
-        _PIPER_VOICE_MODELS,
-        {"xx_XX-bob-medium": male, "xx_XX-ann-medium": female, "yy_YY-carl-medium": only_male},
-        clear=True,
-    ):
+    with patch.dict(_PIPER_VOICE_MODELS, {"xx_XX-bob-medium": male, "xx_XX-ann-medium": female, "yy_YY-carl-medium": only_male}, clear=True):
         assert get_default_voice_for_locale("piper", "xx_XX") == "xx_XX-ann-medium"
         assert get_default_voice_for_locale("piper", "yy") == "yy_YY-carl-medium"
         assert get_default_voice_for_locale("piper", "zz_ZZ") == "en_US-lessac-medium"
 
 
 def test_kokoro_gap_language_uses_first_female():
-    gap = list(_KOKORO_CATALOG_ITEMS) + [
-        {"value": "sm_bob", "label": "sm_bob (Kokoro Swedish Male - Bob)", "lang": "sv"},
-        {"value": "sf_anna", "label": "sf_anna (Kokoro Swedish Female - Anna)", "lang": "sv"},
-    ]
-    male_only = list(_KOKORO_CATALOG_ITEMS) + [
-        {"value": "sm_bob", "label": "sm_bob (Kokoro Swedish Male - Bob)", "lang": "sv"},
-    ]
+    gap = list(_KOKORO_CATALOG_ITEMS) + [{"value": "sm_bob", "label": "sm_bob (Kokoro Swedish Male - Bob)", "lang": "sv"}, {"value": "sf_anna", "label": "sf_anna (Kokoro Swedish Female - Anna)", "lang": "sv"}]
+    male_only = list(_KOKORO_CATALOG_ITEMS) + [{"value": "sm_bob", "label": "sm_bob (Kokoro Swedish Male - Bob)", "lang": "sv"}]
     with patch("plugin.audio.tts_voices._KOKORO_CATALOG_ITEMS", gap):
         assert get_default_voice_for_locale("kokoro", "sv_SE") == "sf_anna"
         assert get_default_voice_for_locale("kokoro", "en_US") == "af_sky"
@@ -213,17 +189,11 @@ def test_saved_scoped_voice_beats_locale_default():
     with patch("plugin.framework.config.get_config", side_effect=lambda key, default=None: empty.get(key, default)):
         assert get_scoped_tts_voice("piper", locale="fr_FR") == "fr_FR-siwis-medium"
 
-    store = {
-        "audio.tts_voice_piper": "de_DE-thorsten-medium",
-        "audio.tts_voice": "alloy",
-    }
+    store = {"audio.tts_voice_piper": "de_DE-thorsten-medium", "audio.tts_voice": "alloy"}
     with patch("plugin.framework.config.get_config", side_effect=lambda key, default=None: store.get(key, default)):
         assert get_scoped_tts_voice("piper", locale="fr_FR") == "de_DE-thorsten-medium"
 
-    store = {
-        "audio.tts_voice_kokoro": "af_sarah",
-        "audio.tts_voice": "alloy",
-    }
+    store = {"audio.tts_voice_kokoro": "af_sarah", "audio.tts_voice": "alloy"}
     with patch("plugin.framework.config.get_config", side_effect=lambda key, default=None: store.get(key, default)):
         assert get_scoped_tts_voice("kokoro", locale="es_ES") == "af_sarah"
 
@@ -244,12 +214,8 @@ def test_get_voice_catalog_locale_prioritized():
 
 
 def test_piper_and_kokoro_voice_list_shows_parenthetical_only():
-    assert catalog_voice_display_label(
-        "en_US-lessac-medium (US English Female - Lessac)"
-    ) == "US English Female - Lessac"
-    assert catalog_voice_display_label(
-        "af_heart (Kokoro US Female - Heart)"
-    ) == "US Female - Heart"
+    assert catalog_voice_display_label("en_US-lessac-medium (US English Female - Lessac)") == "US English Female - Lessac"
+    assert catalog_voice_display_label("af_heart (Kokoro US Female - Heart)") == "US Female - Heart"
     assert catalog_voice_display_label("af_heart (US Female - Heart)") == "US Female - Heart"
     assert catalog_voice_display_label("Kore") == "Kore"
     assert catalog_voice_display_label("leah") == "leah"
@@ -268,9 +234,7 @@ def test_piper_and_kokoro_voice_list_shows_parenthetical_only():
     assert piper_by["en_US-lessac-medium"] == "US English Female - Lessac"
     assert "en_US-lessac-medium" not in piper_by["en_US-lessac-medium"]
     assert voice_choice_to_id("US English Female - Lessac", piper) == "en_US-lessac-medium"
-    assert voice_choice_to_id(
-        "en_US-lessac-medium (US English Female - Lessac)", piper,
-    ) == "en_US-lessac-medium"
+    assert voice_choice_to_id("en_US-lessac-medium (US English Female - Lessac)", piper) == "en_US-lessac-medium"
 
     shared = "French Female - Siwis"
     assert voice_choice_to_id(shared, kokoro) == "ff_siwis"
@@ -300,14 +264,10 @@ def test_voice_short_name_strips_label_suffix():
 
 def test_settings_voice_options_match_catalog_for_provider():
     def _cfg(key, default=None):
-        values = {
-            "audio.tts_provider": "piper",
-            "audio.tts_model": "",
-        }
+        values = {"audio.tts_provider": "piper", "audio.tts_model": ""}
         return values.get(key, default)
 
-    with patch("plugin.framework.config.get_config", side_effect=_cfg), \
-         patch("plugin.framework.i18n.get_active_locale", return_value="de_DE"):
+    with patch("plugin.framework.config.get_config", side_effect=_cfg), patch("plugin.framework.i18n.get_active_locale", return_value="de_DE"):
         options = settings_voice_options(None)
 
     assert options == get_voice_catalog("piper", "de_DE")
@@ -326,27 +286,16 @@ def test_endpoint_voice_options_follow_cached_openrouter_voices():
         assert get_voice_family("endpoint", "hexgrad/Kokoro-82M") == "kokoro"
         assert get_voice_family("kokoro") == "kokoro"
         assert get_voice_family("piper") == "piper"
-        assert voice_options_for_provider("endpoint", gemini) == [
-            {"value": "Kore", "label": "Kore"},
-            {"value": "Puck", "label": "Puck"},
-            {"value": "Zephyr", "label": "Zephyr"},
-        ]
+        assert voice_options_for_provider("endpoint", gemini) == [{"value": "Kore", "label": "Kore"}, {"value": "Puck", "label": "Puck"}, {"value": "Zephyr", "label": "Zephyr"}]
         assert voice_options_for_provider("piper", "") == get_voice_catalog("piper")
         assert voice_options_for_provider("kokoro", "") == get_voice_catalog("kokoro")
         assert voice_options_for_provider("endpoint", "hexgrad/Kokoro-82M") == get_voice_catalog("kokoro")
         kokoro_labels = [row["label"] for row in get_voice_catalog("kokoro", "en_US")]
         assert kokoro_labels != sorted(kokoro_labels, key=str.casefold)
         cfg.remember_tts_supported_voices("case-model", ["nova", "Alloy", "echo"])
-        assert [row["label"] for row in voice_options_for_provider("endpoint", "case-model")] == [
-            "Alloy",
-            "echo",
-            "nova",
-        ]
+        assert [row["label"] for row in voice_options_for_provider("endpoint", "case-model")] == ["Alloy", "echo", "nova"]
 
-        store = {
-            "audio.tts_voice_openrouter": "alloy",
-            "audio.tts_voice": "alloy",
-        }
+        store = {"audio.tts_voice_openrouter": "alloy", "audio.tts_voice": "alloy"}
 
         def _cfg(key, default=None):
             return store.get(key, default)
@@ -367,8 +316,7 @@ def test_endpoint_voice_options_follow_cached_openrouter_voices():
         cfg._tts_response_format.clear()
         with patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"):
             assert voice_options_for_provider("endpoint", gemini) == []
-        with patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"), \
-             patch("plugin.framework.client.requests.sync_request") as mock_sync:
+        with patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"), patch("plugin.framework.client.requests.sync_request") as mock_sync:
             rows = voice_options_for_provider("endpoint", "openai/tts-1")
             mock_sync.assert_not_called()
             assert rows == []
@@ -447,8 +395,7 @@ def test_cold_openrouter_gemini_no_alloy():
     cfg._catalog_memos.clear()
     cfg._tts_supported_voices.clear()
     cfg._tts_response_format.clear()
-    with patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.config.get_config", return_value=""):
+    with patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.framework.config.get_config", return_value=""):
         ctx = resolve_voice_context("endpoint", gemini, endpoint="https://openrouter.ai/api")
         assert isinstance(ctx, VoiceContext)
         assert ctx.family == "openrouter"
@@ -482,8 +429,7 @@ def test_together_non_kokoro_no_voices_is_editable_and_empty():
     cfg._catalog_memos.clear()
     cfg._tts_supported_voices.clear()
     cfg._tts_response_format.clear()
-    with patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"), \
-         patch("plugin.framework.config.get_config", return_value=""):
+    with patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"), patch("plugin.framework.config.get_config", return_value=""):
         ctx = resolve_voice_context("endpoint", cartesia, endpoint="https://api.together.xyz")
         assert ctx.family == "together"
         assert ctx.rows == ()
@@ -655,19 +601,11 @@ def test_get_scoped_tts_voice_openrouter_proxy_keeps_scoped_and_filters_generic(
     cfg._catalog_memos.clear()
     try:
         with patch("plugin.framework.config.get_current_endpoint", return_value=proxy):
-            store_scoped = {
-                "is_openrouter": True,
-                "audio.tts_voice_openrouter": "nova",
-                "audio.tts_voice": "nova",
-            }
+            store_scoped = {"is_openrouter": True, "audio.tts_voice_openrouter": "nova", "audio.tts_voice": "nova"}
             with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: store_scoped.get(k, d)):
                 assert get_scoped_tts_voice("endpoint", model, endpoint=proxy) == "nova"
 
-            store_generic = {
-                "is_openrouter": True,
-                "audio.tts_voice_openrouter": "",
-                "audio.tts_voice": "alloy",
-            }
+            store_generic = {"is_openrouter": True, "audio.tts_voice_openrouter": "", "audio.tts_voice": "alloy"}
             with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: store_generic.get(k, d)):
                 assert get_scoped_tts_voice("endpoint", model, endpoint=proxy) == ""
     finally:

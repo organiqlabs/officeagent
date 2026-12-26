@@ -3,10 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 from plugin.scripting.config_limits import SELF_CHECK_IMPORT_PROBE_TIMEOUT_SEC
-from plugin.scripting.venv_diagnostics import (
-    _run_named_json_probe as orig_named_probe,
-    run_venv_self_check_with_progress,
-)
+from plugin.scripting.venv_diagnostics import _run_named_json_probe as orig_named_probe, run_venv_self_check_with_progress
 from plugin.scripting.venv_worker import ExecRequest
 
 
@@ -32,26 +29,11 @@ def test_run_venv_self_check_with_progress_emits_grouped_present_missing() -> No
         patch(
             "plugin.scripting.venv_diagnostics._run_named_json_probe",
             side_effect=lambda exe, name, timeout=None: (
-                ({"spacy": "present", "textdescriptives": None, "transformers": None}, None)
-                if name == "nlp"
-                else (
-                    ({"docling": "present"}, None)
-                    if name == "vision"
-                    else (
-                        ({"envwrap": "present", "sqlite_vec": "present"}, None)
-                        if name == "vector_search"
-                        else orig_named_probe(exe, name)
-                    )
-                )
+                ({"spacy": "present", "textdescriptives": None, "transformers": None}, None) if name == "nlp" else (({"docling": "present"}, None) if name == "vision" else (({"envwrap": "present", "sqlite_vec": "present"}, None) if name == "vector_search" else orig_named_probe(exe, name)))
             ),
         ),
     ):
-        ok, msg = run_venv_self_check_with_progress(
-            "/fake/python",
-            displays.append,
-            on_status=statuses.append,
-            extra_lines_after_header=("Cython Accelerator: Active (Optimized)",),
-        )
+        ok, msg = run_venv_self_check_with_progress("/fake/python", displays.append, on_status=statuses.append, extra_lines_after_header=("Cython Accelerator: Active (Optimized)",))
 
     assert ok is True
     assert "responds OK" in msg
@@ -90,14 +72,7 @@ def test_run_venv_self_check_with_progress_continues_after_sandbox_probe_error()
 
     with (
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
-        patch(
-            "plugin.scripting.venv_diagnostics._run_named_json_probe",
-            side_effect=lambda exe, name, timeout=None: (
-                ({"docling": "present"}, None)
-                if name == "vision"
-                else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name))
-            ),
-        ),
+        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: (({"docling": "present"}, None) if name == "vision" else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name)))),
     ):
         ok, msg = run_venv_self_check_with_progress("/fake/python", displays.append)
 
@@ -118,23 +93,9 @@ def test_run_venv_self_check_with_progress_skips_audio_and_vector_search() -> No
     mock_mgr = MagicMock()
     mock_mgr.execute.side_effect = fake_execute
 
-    mock_runner = MagicMock(
-        side_effect=lambda exe, name, timeout=None: (
-            ({"docling": "present"}, None)
-            if name == "vision"
-            else (({}, None) if name == "nlp" else orig_named_probe(exe, name))
-        )
-    )
-    with (
-        patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
-        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", mock_runner),
-    ):
-        ok, msg = run_venv_self_check_with_progress(
-            "/fake/python",
-            displays.append,
-            include_vector_search=False,
-            include_audio=False,
-        )
+    mock_runner = MagicMock(side_effect=lambda exe, name, timeout=None: (({"docling": "present"}, None) if name == "vision" else (({}, None) if name == "nlp" else orig_named_probe(exe, name))))
+    with patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr), patch("plugin.scripting.venv_diagnostics._run_named_json_probe", mock_runner):
+        ok, msg = run_venv_self_check_with_progress("/fake/python", displays.append, include_vector_search=False, include_audio=False)
 
     assert ok is True
     called_names = [call.args[1] for call in mock_runner.call_args_list]
@@ -164,18 +125,7 @@ def test_partial_group_title_is_translated(monkeypatch) -> None:
 
     with (
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
-        patch(
-            "plugin.scripting.venv_diagnostics._run_named_json_probe",
-            side_effect=lambda exe, name, timeout=None: (
-                ({"sounddevice": "present", "input_device": "present"}, None)
-                if name == "audio"
-                else (
-                    ({}, None)
-                    if name in {"nlp", "vector_search", "vision"}
-                    else orig_named_probe(exe, name)
-                )
-            ),
-        ),
+        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: (({"sounddevice": "present", "input_device": "present"}, None) if name == "audio" else (({}, None) if name in {"nlp", "vector_search", "vision"} else orig_named_probe(exe, name)))),
     ):
         ok, _msg = run_venv_self_check_with_progress("/fake/python", displays.append)
 

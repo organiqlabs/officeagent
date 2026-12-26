@@ -47,19 +47,12 @@ MAX_CONTEXT_WORDS = 25000
 # the join finishes. One stuck in HTTP must not hold the send forever.
 _STOP_POOL_JOIN_SEC = 30.0
 
-JSON_BLOCK_PATTERNS = [
-    re.compile(r"```(?:json)?\s*(?P<payload>[\s\S]*?)```", re.IGNORECASE),
-    re.compile(r"(?P<payload>\[[\s\S]*\])"),
-    re.compile(r"(?P<payload>\{[\s\S]*\})"),
-]
+JSON_BLOCK_PATTERNS = [re.compile(r"```(?:json)?\s*(?P<payload>[\s\S]*?)```", re.IGNORECASE), re.compile(r"(?P<payload>\[[\s\S]*\])"), re.compile(r"(?P<payload>\{[\s\S]*\})")]
 
 QUERY_LINE_PATTERN = re.compile(r"^(?:[-*]|\d+[.)])?\s*Query:\s*(?P<query>.+)$", re.IGNORECASE)
 GOAL_LINE_PATTERN = re.compile(r"^(?:[-*]|\d+[.)])?\s*(?:Goal|Research Goal):\s*(?P<goal>.+)$", re.IGNORECASE)
 QUESTION_LINE_PATTERN = re.compile(r"^(?:[-*]|\d+[.)])?\s*(?:Question:\s*)?(?P<question>.+\?)$", re.IGNORECASE)
-LEARNING_LINE_PATTERN = re.compile(
-    r"^(?:[-*]|\d+[.)])?\s*Learning(?:\s*\[(?P<citation>[^\]]+)\])?:\s*(?P<learning>.+)$",
-    re.IGNORECASE,
-)
+LEARNING_LINE_PATTERN = re.compile(r"^(?:[-*]|\d+[.)])?\s*Learning(?:\s*\[(?P<citation>[^\]]+)\])?:\s*(?P<learning>.+)$", re.IGNORECASE)
 URL_PATTERN = re.compile(r"https?://[^\s\]\)>\",;]+")
 
 WebAgentRunner = Callable[[str, str], str | dict[str, Any] | None]
@@ -163,11 +156,7 @@ def parse_research_results_response(response: str, num_learnings: int) -> dict[s
         # follow_up_payload must be a list before iteration; bare strings and dict keys are invalid.
         questions = _clean_str_list(follow_up_payload)
         if learnings or questions:
-            return {
-                "learnings": learnings[:num_learnings],
-                "followUpQuestions": questions[:num_learnings],
-                "citations": citations,
-            }
+            return {"learnings": learnings[:num_learnings], "followUpQuestions": questions[:num_learnings], "citations": citations}
 
     line_learnings: list[str] = []
     line_questions: list[str] = []
@@ -192,18 +181,10 @@ def parse_research_results_response(response: str, num_learnings: int) -> dict[s
                     line_citations.setdefault(learning, []).append(citation)
         elif question_match:
             line_questions.append(question_match.group("question").strip())
-    return {
-        "learnings": line_learnings[:num_learnings],
-        "followUpQuestions": line_questions[:num_learnings],
-        "citations": line_citations,
-    }
+    return {"learnings": line_learnings[:num_learnings], "followUpQuestions": line_questions[:num_learnings], "citations": line_citations}
 
 
-def _trim_evidence(
-    learnings: list[str],
-    context_chunks: list[str],
-    max_words: int = MAX_CONTEXT_WORDS,
-) -> tuple[list[str], list[str]]:
+def _trim_evidence(learnings: list[str], context_chunks: list[str], max_words: int = MAX_CONTEXT_WORDS) -> tuple[list[str], list[str]]:
     total_words = 0
     trimmed_learnings: list[str] = []
     for item in learnings:
@@ -255,15 +236,7 @@ class ResearchProgress:
 
     def status_text(self) -> str:
         q = (self.current_query or "")[:50]
-        return (
-            _("Deep research round {round}/{rounds}, query {started}/{max}").format(
-                round=self.current_round,
-                rounds=self.max_rounds,
-                started=self.started_queries,
-                max=self.max_sub_queries,
-            )
-            + (f": {q}..." if q else "")
-        )
+        return _("Deep research round {round}/{rounds}, query {started}/{max}").format(round=self.current_round, rounds=self.max_rounds, started=self.started_queries, max=self.max_sub_queries) + (f": {q}..." if q else "")
 
 
 @dataclass
@@ -277,13 +250,7 @@ class _ResearchAccumulator:
 
 
 def parse_assessment_response(response: str) -> dict[str, Any]:
-    out: dict[str, Any] = {
-        "score": 0.0,
-        "knowledge_gaps": [],
-        "suggested_queries": [],
-        "stop": False,
-        "reasoning": "",
-    }
+    out: dict[str, Any] = {"score": 0.0, "knowledge_gaps": [], "suggested_queries": [], "stop": False, "reasoning": ""}
     parsed = _load_repaired_json(response)
     if isinstance(parsed, dict):
         try:
@@ -301,33 +268,15 @@ def parse_assessment_response(response: str) -> dict[str, Any]:
 
 def _format_cited_learnings(learnings: list[str], citations: dict[str, list[str]]) -> list[str]:
     """Attach source URLs to each learning (assessment and synthesis share the format)."""
-    return [
-        f"{learning} [Sources: {', '.join(citations[learning])}]"
-        if citations.get(learning)
-        else learning
-        for learning in learnings
-    ]
+    return [f"{learning} [Sources: {', '.join(citations[learning])}]" if citations.get(learning) else learning for learning in learnings]
 
 
-def assess_research_coverage(
-    llm_chat: LlmChatFn,
-    original_query: str,
-    learnings: list[str],
-    citations: dict[str, list[str]],
-    *,
-    quality_threshold: int,
-) -> dict[str, Any]:
+def assess_research_coverage(llm_chat: LlmChatFn, original_query: str, learnings: list[str], citations: dict[str, list[str]], *, quality_threshold: int) -> dict[str, Any]:
     unique_learnings = list(dict.fromkeys(learnings))
     cited = _format_cited_learnings(unique_learnings[-40:], citations)
     evidence = "\n".join(cited) or "(No learnings yet.)"
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "You evaluate whether web research sufficiently answers the user's question. "
-                "Return valid JSON only."
-            ),
-        },
+        {"role": "system", "content": ("You evaluate whether web research sufficiently answers the user's question. Return valid JSON only.")},
         {
             "role": "user",
             "content": (
@@ -349,20 +298,14 @@ def assess_research_coverage(
 def generate_search_queries(llm_chat: LlmChatFn, query: str, num_queries: int) -> list[dict[str, str]]:
     current_time = now_aware().strftime("%A, %Y-%m-%d %H:%M:%S")
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are an expert researcher generating search queries. "
-                "Return valid JSON only. Do not include markdown, code fences, bullets, numbering, or prose."
-            ),
-        },
+        {"role": "system", "content": ("You are an expert researcher generating search queries. Return valid JSON only. Do not include markdown, code fences, bullets, numbering, or prose.")},
         {
             "role": "user",
             "content": (
                 f"Given the following prompt, generate {num_queries} unique search queries to research the topic thoroughly. "
                 "For each query, provide a research goal.\n\n"
                 "Each query should cover a different aspect, time period, or perspective of the topic.\n\n"
-                'Return ONLY a JSON array of objects using this exact schema:\n'
+                "Return ONLY a JSON array of objects using this exact schema:\n"
                 '[{"query": "<search query>", "researchGoal": "<research goal>"}]\n\n'
                 f"Current time: {current_time}. Prefer recent information; where the topic is fast-changing, "
                 "word the queries to surface up-to-date results.\n\n"
@@ -376,10 +319,7 @@ def generate_search_queries(llm_chat: LlmChatFn, query: str, num_queries: int) -
 
 def process_research_results(llm_chat: LlmChatFn, query: str, context: str, num_learnings: int = 3) -> dict[str, Any]:
     messages = [
-        {
-            "role": "system",
-            "content": "You are an expert researcher analyzing search results. Return valid JSON only.",
-        },
+        {"role": "system", "content": "You are an expert researcher analyzing search results. Return valid JSON only."},
         {
             "role": "user",
             "content": (
@@ -396,51 +336,22 @@ def process_research_results(llm_chat: LlmChatFn, query: str, context: str, num_
     return parse_research_results_response(response, num_learnings)
 
 
-def synthesize_deep_report(
-    llm_chat: LlmChatFn,
-    query: str,
-    learnings: list[str],
-    context_chunks: list[str],
-    plain_text_format: str,
-    *,
-    sources: list[str],
-) -> str:
+def synthesize_deep_report(llm_chat: LlmChatFn, query: str, learnings: list[str], context_chunks: list[str], plain_text_format: str, *, sources: list[str]) -> str:
     trimmed_learnings, trimmed_chunks = _trim_evidence(learnings, context_chunks)
     evidence = "\n\n".join(trimmed_learnings + trimmed_chunks)
     source_block = ""
     if sources:
         source_block = "\n\nSources consulted:\n" + "\n".join(f"- {u}" for u in sources[:50])
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are an expert research writer. Synthesize the collected evidence into one comprehensive "
-                "plain-text research report. Use only the provided evidence; cite sources inline when URLs appear."
-            ),
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Original research request:\n{query}\n\n"
-                f"Collected evidence:\n{evidence}{source_block}\n\n"
-                f"{plain_text_format}\n"
-                "Write the full report as plain text (no markdown code fences)."
-            ),
-        },
+        {"role": "system", "content": ("You are an expert research writer. Synthesize the collected evidence into one comprehensive plain-text research report. Use only the provided evidence; cite sources inline when URLs appear.")},
+        {"role": "user", "content": (f"Original research request:\n{query}\n\nCollected evidence:\n{evidence}{source_block}\n\n{plain_text_format}\nWrite the full report as plain text (no markdown code fences).")},
     ]
     return llm_chat(messages, 4096)
 
 
-def _partial_report_from_evidence(
-    query: str,
-    cited_learnings: list[str],
-    sources: list[str],
-) -> str:
+def _partial_report_from_evidence(query: str, cited_learnings: list[str], sources: list[str]) -> str:
     """Plain-text fallback when the synthesis LLM call fails."""
-    lines = [
-        _("Research notes (automatic synthesis failed) for: {query}").format(query=query),
-        "",
-    ]
+    lines = [_("Research notes (automatic synthesis failed) for: {query}").format(query=query), ""]
     lines.extend(cited_learnings)
     sources_consulted = sources[:50]
     if sources_consulted:
@@ -455,10 +366,7 @@ def _coerce_agent_result(result: str | dict[str, Any] | None) -> str:
         return ""
     if isinstance(result, dict):
         if result.get("status") == "error":
-            raise ToolExecutionError(
-                str(result.get("message") or "Sub-query research failed."),
-                code=str(result.get("code") or "TOOL_EXECUTION_ERROR"),
-            )
+            raise ToolExecutionError(str(result.get("message") or "Sub-query research failed."), code=str(result.get("code") or "TOOL_EXECUTION_ERROR"))
         if result.get("status") == "ok" or "result" in result:
             val = result.get("result")
             return str(val) if val is not None else ""
@@ -478,16 +386,7 @@ def _merge_branch_results(acc: _ResearchAccumulator, branch: dict[str, Any]) -> 
             acc.sources.append(url)
 
 
-def _process_one_sub_query(
-    serp_query: dict[str, str],
-    *,
-    run_web_agent: WebAgentRunner,
-    llm_chat: LlmChatFn,
-    stop_checker: StopChecker,
-    acc: _ResearchAccumulator,
-    progress: ResearchProgress,
-    status_callback: StatusCallback,
-) -> dict[str, Any] | None:
+def _process_one_sub_query(serp_query: dict[str, str], *, run_web_agent: WebAgentRunner, llm_chat: LlmChatFn, stop_checker: StopChecker, acc: _ResearchAccumulator, progress: ResearchProgress, status_callback: StatusCallback) -> dict[str, Any] | None:
     _check_stopped(stop_checker)
 
     sub_query = serp_query["query"]
@@ -527,33 +426,12 @@ def _process_one_sub_query(
 
     # parse_research_results_response stores {learning sentence: list[source url]}.
     citation_map = results.get("citations") or {}
-    sources = list(
-        dict.fromkeys(
-            [
-                *URL_PATTERN.findall(sub_context),
-                *(u for urls in citation_map.values() for u in urls if u),
-            ]
-        )
-    )
+    sources = list(dict.fromkeys([*URL_PATTERN.findall(sub_context), *(u for urls in citation_map.values() for u in urls if u)]))
 
-    return {
-        "learnings": results.get("learnings") or [],
-        "citations": citation_map,
-        "context": sub_context,
-        "sources": sources,
-    }
+    return {"learnings": results.get("learnings") or [], "citations": citation_map, "context": sub_context, "sources": sources}
 
 
-def _run_sub_queries_parallel(
-    serp_queries: list[dict[str, str]],
-    *,
-    worker_factory: WorkerFactory,
-    stop_checker: StopChecker,
-    acc: _ResearchAccumulator,
-    concurrency: int,
-    progress: ResearchProgress,
-    status_callback: StatusCallback,
-) -> dict[str, Any] | None:
+def _run_sub_queries_parallel(serp_queries: list[dict[str, str]], *, worker_factory: WorkerFactory, stop_checker: StopChecker, acc: _ResearchAccumulator, concurrency: int, progress: ResearchProgress, status_callback: StatusCallback) -> dict[str, Any] | None:
     if not serp_queries:
         return None
 
@@ -573,25 +451,14 @@ def _run_sub_queries_parallel(
                 except queue.Empty:
                     break
                 try:
-                    branch = _process_one_sub_query(
-                        sq,
-                        run_web_agent=task_run_web_agent,
-                        llm_chat=task_llm_chat,
-                        stop_checker=stop_checker,
-                        acc=acc,
-                        progress=progress,
-                        status_callback=status_callback,
-                    )
+                    branch = _process_one_sub_query(sq, run_web_agent=task_run_web_agent, llm_chat=task_llm_chat, stop_checker=stop_checker, acc=acc, progress=progress, status_callback=status_callback)
                     result_q.put((sq, branch))
                 except Exception as exc:
                     result_q.put((sq, exc))
         finally:
             worker_cleanup()
 
-    handles = [
-        run_in_background(_worker_fn, name=f"deep-research-{idx}", dedicated=True)
-        for idx in range(workers)
-    ]
+    handles = [run_in_background(_worker_fn, name=f"deep-research-{idx}", dedicated=True) for idx in range(workers)]
 
     completed = 0
     total = len(serp_queries)
@@ -635,26 +502,11 @@ def _run_sub_queries_parallel(
             handle.join(timeout=max(0.0, remaining))
         stuck = [h for h in handles if h.is_alive()]
         if stuck:
-            log.warning(
-                "deep_research: %d pool worker(s) still in HTTP after %.0fs Stop join",
-                len(stuck),
-                _STOP_POOL_JOIN_SEC,
-            )
+            log.warning("deep_research: %d pool worker(s) still in HTTP after %.0fs Stop join", len(stuck), _STOP_POOL_JOIN_SEC)
 
 
 def _run_adaptive_research_loop(
-    combined_query: str,
-    original_query: str,
-    *,
-    llm_chat: LlmChatFn,
-    worker_factory: WorkerFactory,
-    stop_checker: StopChecker,
-    status_callback: StatusCallback,
-    breadth: int,
-    max_rounds: int,
-    concurrency: int,
-    max_sub_queries: int,
-    quality_threshold: int,
+    combined_query: str, original_query: str, *, llm_chat: LlmChatFn, worker_factory: WorkerFactory, stop_checker: StopChecker, status_callback: StatusCallback, breadth: int, max_rounds: int, concurrency: int, max_sub_queries: int, quality_threshold: int
 ) -> dict[str, Any]:
     acc = _ResearchAccumulator()
     progress = ResearchProgress(max_rounds=max_rounds, max_sub_queries=max_sub_queries)
@@ -694,15 +546,7 @@ def _run_adaptive_research_loop(
         learnings_before = len(acc.learnings)
         chunks_before = len(acc.context_chunks)
 
-        loop_error = _run_sub_queries_parallel(
-            serp_queries,
-            worker_factory=worker_factory,
-            stop_checker=stop_checker,
-            acc=acc,
-            concurrency=concurrency,
-            progress=progress,
-            status_callback=status_callback,
-        )
+        loop_error = _run_sub_queries_parallel(serp_queries, worker_factory=worker_factory, stop_checker=stop_checker, acc=acc, concurrency=concurrency, progress=progress, status_callback=status_callback)
         if loop_error is not None:
             return {"error": loop_error}
 
@@ -718,13 +562,7 @@ def _run_adaptive_research_loop(
         if round_num < max_rounds:
             if status_callback:
                 status_callback(_("Deep research: assessing coverage..."))
-            assessment = assess_research_coverage(
-                llm_chat,
-                original_query,
-                acc.learnings,
-                acc.citations,
-                quality_threshold=quality_threshold,
-            )
+            assessment = assess_research_coverage(llm_chat, original_query, acc.learnings, acc.citations, quality_threshold=quality_threshold)
             score = assessment["score"]
             gaps = assessment["knowledge_gaps"]
             next_gap_queries = assessment["suggested_queries"] or gaps
@@ -736,28 +574,11 @@ def _run_adaptive_research_loop(
             log.info("deep_research: stopping after round %s (reached max rounds %s)", round_num, max_rounds)
 
     unique_learnings = list(dict.fromkeys(acc.learnings))
-    return {
-        "learnings": unique_learnings,
-        "citations": acc.citations,
-        "context": acc.context_chunks,
-        "sources": list(acc.sources),
-    }
+    return {"learnings": unique_learnings, "citations": acc.citations, "context": acc.context_chunks, "sources": list(acc.sources)}
 
 
 def run_deep_research(
-    query: str,
-    *,
-    llm_chat: LlmChatFn,
-    worker_factory: WorkerFactory,
-    stop_checker: StopChecker,
-    status_callback: StatusCallback,
-    breadth: int,
-    plain_text_format: str,
-    initial_search_snippet: str = "",
-    max_rounds: int = 3,
-    concurrency: int = 2,
-    max_sub_queries: int = 14,
-    quality_threshold: int = 7,
+    query: str, *, llm_chat: LlmChatFn, worker_factory: WorkerFactory, stop_checker: StopChecker, status_callback: StatusCallback, breadth: int, plain_text_format: str, initial_search_snippet: str = "", max_rounds: int = 3, concurrency: int = 2, max_sub_queries: int = 14, quality_threshold: int = 7
 ) -> str | dict[str, Any]:
     """Run adaptive multi-round deep research; returns report string or error payload dict."""
     try:
@@ -767,17 +588,7 @@ def run_deep_research(
         combined_query += f"Preview search results:\n{search_snippet}\n"
 
         loop_result = _run_adaptive_research_loop(
-            combined_query,
-            query,
-            llm_chat=llm_chat,
-            worker_factory=worker_factory,
-            stop_checker=stop_checker,
-            status_callback=status_callback,
-            breadth=breadth,
-            max_rounds=max_rounds,
-            concurrency=concurrency,
-            max_sub_queries=max_sub_queries,
-            quality_threshold=quality_threshold,
+            combined_query, query, llm_chat=llm_chat, worker_factory=worker_factory, stop_checker=stop_checker, status_callback=status_callback, breadth=breadth, max_rounds=max_rounds, concurrency=concurrency, max_sub_queries=max_sub_queries, quality_threshold=quality_threshold
         )
         if loop_result.get("error"):
             return loop_result["error"]
@@ -791,9 +602,7 @@ def run_deep_research(
             # A failed extraction drops only the extracted learnings; the sub-agent
             # report in ``context`` is still evidence. Error only when both are empty,
             # or the run would synthesize from nothing.
-            return format_error_payload(
-                ToolExecutionError(_("Web research collected no usable evidence."))
-            )
+            return format_error_payload(ToolExecutionError(_("Web research collected no usable evidence.")))
 
         cited_learnings = _format_cited_learnings(learnings, citations)
 
@@ -803,25 +612,13 @@ def run_deep_research(
         _check_stopped(stop_checker)
 
         try:
-            return synthesize_deep_report(
-                llm_chat,
-                query,
-                cited_learnings,
-                context_chunks,
-                plain_text_format,
-                sources=sources,
-            )
+            return synthesize_deep_report(llm_chat, query, cited_learnings, context_chunks, plain_text_format, sources=sources)
         except Exception as exc:
             # Synthesis timeouts still return raw notes (except USER_STOPPED) so the cache can retry.
             if _is_user_stopped(exc):
                 raise
             log.exception("deep_research: synthesis failed; returning collected evidence")
-            return {
-                "status": "ok",
-                "message": _("Web research completed."),
-                "result": _partial_report_from_evidence(query, cited_learnings, sources),
-                "cacheable": False,
-            }
+            return {"status": "ok", "message": _("Web research completed."), "result": _partial_report_from_evidence(query, cited_learnings, sources), "cacheable": False}
     except ToolExecutionError as exc:
         # Planning, a sub-query, or synthesis can raise USER_STOPPED.
         # execute() only caches status "ok", so the stopped payload must be

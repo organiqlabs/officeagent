@@ -10,12 +10,7 @@ import threading
 import time
 from typing import Any
 from plugin.framework.errors import user_stopped_payload
-from plugin.chatbot.debug_hooks.common import (
-    _read_json_dict,
-    _remove_quiet,
-    _tmp_state_path,
-    write_json_state,
-)
+from plugin.chatbot.debug_hooks.common import _read_json_dict, _remove_quiet, _tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -34,6 +29,7 @@ _FAKE_VISION_ORIG: dict[tuple[Any, str], Any] = {}
 _FAKE_VISION_STATE: dict[str, Any] = {}
 FAKE_VISION_MODES = ("ok", "fail_second", "timeout", "slow", "export_fail", "unavailable", "off")
 
+
 def read_fake_vision_state() -> dict[str, Any]:
     """URP side: ``{"mode", "calls": [{"image_name", "status"}...]}`` or ``{}``."""
     return _read_json_dict(_tmp_state_path(_FAKE_VISION_NAME))
@@ -50,6 +46,7 @@ def fake_ocr_text(image_name: str) -> str:
 
 def _apply_fake_vision(mode: str) -> None:
     from plugin.chatbot.sidebar_test_hooks import _require_debug
+
     _require_debug()
     if mode not in FAKE_VISION_MODES:
         raise ValueError(f"unknown fake vision mode {mode!r}")
@@ -83,8 +80,7 @@ def _apply_fake_vision(mode: str) -> None:
             _patch(runner, "export_graphic_object_to_bytes", _no_export)
             _patch(image_tools, "export_graphic_object_to_bytes", _no_export)
 
-        def _fake_run_vision(ctx: Any, spec: Any, image: Any = None, *, context: dict[str, Any] | None = None,
-                             cancel: Any = None) -> dict[str, Any]:
+        def _fake_run_vision(ctx: Any, spec: Any, image: Any = None, *, context: dict[str, Any] | None = None, cancel: Any = None) -> dict[str, Any]:
             from plugin.framework.send_cancellation import is_cancelled
 
             name = str((context or {}).get("image_name") or "")
@@ -108,8 +104,7 @@ def _apply_fake_vision(mode: str) -> None:
                 text = fake_ocr_text(name)
                 result = {"status": "ok", "helper": "extract_structure", "full_text": text, "html": f"<p>{text}</p>"}
             with _FAKE_VISION_LOCK:
-                _FAKE_VISION_STATE["calls"].append({"image_name": name, "status": result["status"],
-                                                    "bytes": len(image or b"")})
+                _FAKE_VISION_STATE["calls"].append({"image_name": name, "status": result["status"], "bytes": len(image or b"")})
                 _write_fake_vision_state()
             return result
 
@@ -119,6 +114,7 @@ def _apply_fake_vision(mode: str) -> None:
 def set_fake_vision(mode: str, *, ctx: Any = None) -> dict[str, Any]:
     """URP client: switch the soffice fake vision backend (``FAKE_VISION_MODES``)."""
     from plugin.chatbot.sidebar_test_hooks import _require_debug, execute_debug_sidebar_op
+
     _require_debug()
     if mode not in FAKE_VISION_MODES:
         raise ValueError(f"unknown fake vision mode {mode!r}")
@@ -129,13 +125,12 @@ def set_fake_vision(mode: str, *, ctx: Any = None) -> dict[str, Any]:
     return state
 
 
-
 @register_op_handler
 def _fake_vision_op(sl: Any, op: str) -> bool:
     if not op.startswith("FAKE_VISION_"):
         return False
     from plugin.chatbot.sidebar_test_hooks import _write_debug_snapshot
 
-    _apply_fake_vision(op[len("FAKE_VISION_"):].lower())
+    _apply_fake_vision(op[len("FAKE_VISION_") :].lower())
     _write_debug_snapshot(sl)
     return True

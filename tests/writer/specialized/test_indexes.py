@@ -56,15 +56,7 @@ def test_resolve_bibliographic_type():
 
 
 def test_collect_bibliography_field_pairs_defaults_identifier_from_text():
-    pairs = dict(collect_bibliography_field_pairs({
-        "text": "Smith2024",
-        "author": "Smith, J.",
-        "title": "Climate Notes",
-        "year": 2024,
-        "pages": "12-15",
-        "bibliographic_type": "book",
-        "zotero_key": "ABCD1234",
-    }))
+    pairs = dict(collect_bibliography_field_pairs({"text": "Smith2024", "author": "Smith, J.", "title": "Climate Notes", "year": 2024, "pages": "12-15", "bibliographic_type": "book", "zotero_key": "ABCD1234"}))
     assert pairs["Identifier"] == "Smith2024"
     assert pairs["Author"] == "Smith, J."
     assert pairs["Title"] == "Climate Notes"
@@ -75,11 +67,7 @@ def test_collect_bibliography_field_pairs_defaults_identifier_from_text():
 
 
 def test_collect_bibliography_field_pairs_identifier_overrides_text():
-    pairs = dict(collect_bibliography_field_pairs({
-        "text": "ignored",
-        "identifier": "Doe2025",
-        "fields": {"ISBN": "978-0-00", "Unknown": "x"},
-    }))
+    pairs = dict(collect_bibliography_field_pairs({"text": "ignored", "identifier": "Doe2025", "fields": {"ISBN": "978-0-00", "Unknown": "x"}}))
     assert pairs["Identifier"] == "Doe2025"
     assert pairs["ISBN"] == "978-0-00"
     assert "Unknown" not in pairs
@@ -91,12 +79,7 @@ def test_fields_sequence_to_dict_skips_empty():
             self.Name = name
             self.Value = value
 
-    mapped = fields_sequence_to_dict((
-        PV("Identifier", "Smith2024"),
-        PV("Author", ""),
-        PV("Title", "Climate"),
-        PV("BibiliographicType", 1),
-    ))
+    mapped = fields_sequence_to_dict((PV("Identifier", "Smith2024"), PV("Author", ""), PV("Title", "Climate"), PV("BibiliographicType", 1)))
     assert mapped == {"Identifier": "Smith2024", "Title": "Climate", "BibiliographicType": 1}
 
 
@@ -181,6 +164,7 @@ def test_indexes_create_invalid_kind():
     assert ok is False
     assert message is not None and "kind" in message
 
+
 def test_indexes_add_mark_invalid_kind():
     tool = IndexesAddMark()
     ok, message = tool.validate({"text": "term", "kind": "unknown"})
@@ -202,13 +186,7 @@ def test_indexes_list_cites_filters_bibliography_fields():
             self.Name = name
             self.Value = value
 
-    cite_field.getPropertyValue.return_value = (
-        PV("Identifier", "Smith2024"),
-        PV("Author", "Smith, J."),
-        PV("Title", "Climate Notes"),
-        PV("Year", "2024"),
-        PV("BibiliographicType", 1),
-    )
+    cite_field.getPropertyValue.return_value = (PV("Identifier", "Smith2024"), PV("Author", "Smith, J."), PV("Title", "Climate Notes"), PV("Year", "2024"), PV("BibiliographicType", 1))
     cite_field.getPresentation.return_value = "[Smith2024]"
     fields_enum.hasMoreElements.side_effect = [True, True, False]
     fields_enum.nextElement.side_effect = [page_field, cite_field]
@@ -357,9 +335,7 @@ def test_delete_toc_entry_rolls_back_when_protection_restore_fails():
     text = MagicMock()
     anchor.getText.return_value = text
     idx.getAnchor.return_value = anchor
-    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), \
-         patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), \
-         patch("plugin.writer.specialized.indexes._remove_paragraph") as remove:
+    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), patch("plugin.writer.specialized.indexes._remove_paragraph") as remove:
         res = tool.execute(ctx, old_content="Alpha title")
     assert res["status"] == "error"
     assert "protection" in res["message"]
@@ -374,8 +350,7 @@ def test_delete_toc_entry_undo_unavailable_does_not_unprotect():
     ctx, _doc, idx, mgr = _one_toc_context()
     mgr.isLocked.return_value = True
     para = _TocPara("Contents 1", "Alpha title\t1")
-    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), \
-         patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para):
+    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para):
         res = tool.execute(ctx, old_content="Alpha title")
     assert res["status"] == "error"
     assert res["code"] == "UNDO_UNAVAILABLE"
@@ -418,12 +393,8 @@ def test_insert_toc_entry_param_errors_and_dry_run():
     mgr.enterUndoContext.assert_not_called()
 
     with patch("plugin.writer.specialized.indexes._paragraphs_in_anchor", return_value=[sibling]):
-        leveled = tool.execute(
-            ctx, content="Gamma title", page="4", level=2, dry_run=True,
-            hyperlink_url="#1.Gamma title|outline", position="end")
-        table_link = tool.execute(
-            ctx, content="Annex cover", page="9", dry_run=True,
-            hyperlink_url="#Taula69|table", position="end")
+        leveled = tool.execute(ctx, content="Gamma title", page="4", level=2, dry_run=True, hyperlink_url="#1.Gamma title|outline", position="end")
+        table_link = tool.execute(ctx, content="Annex cover", page="9", dry_run=True, hyperlink_url="#Taula69|table", position="end")
     assert leveled["status"] == "ok", leveled
     assert leveled["text_after"] == "Gamma title\t4"
     assert leveled["page_from_sibling"] is False
@@ -551,27 +522,18 @@ def test_list_toc_entries_reads_rows_not_the_full_export():
     count = 800
     for i in range(count):
         level = 3 if i % 5 == 0 else 1
-        rows.append(_IndexPara(
-            "Section %d\t%d" % (i, i + 1),
-            "Contents %d" % level,
-            ["#%d.Section %d|outline" % (level, i)],
-            True,
-        ))
+        rows.append(_IndexPara("Section %d\t%d" % (i, i + 1), "Contents %d" % level, ["#%d.Section %d|outline" % (level, i)], True))
     rows.append(_IndexPara("Body only heading", "Heading 1", ["#body|outline"], False))
-    rows.append(_IndexPara(
-        "Bookmark row\t9", "Contents 2", ["#__RefHeading___Toc999"], True))
-    rows.append(_IndexPara(
-        "Linked both\t2",
-        "Contents 1",
-        ["https://example.invalid/toc", "#1.Linked both|outline"],
-        True,
-    ))
+    rows.append(_IndexPara("Bookmark row\t9", "Contents 2", ["#__RefHeading___Toc999"], True))
+    rows.append(_IndexPara("Linked both\t2", "Contents 1", ["https://example.invalid/toc", "#1.Linked both|outline"], True))
     _attach_index_rows(ctx, idx, rows)
     idx.update.side_effect = AssertionError("ContentIndex.update")
 
-    with patch("plugin.writer.html_export._export_xhtml", side_effect=AssertionError("xhtml export")) as export_xhtml, \
-         patch("plugin.writer.html_export.document_to_content", side_effect=AssertionError("full export")) as export_doc, \
-         patch("plugin.writer.get_document_content.GetDocumentContent.execute", side_effect=AssertionError("get_content")) as export_tool:
+    with (
+        patch("plugin.writer.html_export._export_xhtml", side_effect=AssertionError("xhtml export")) as export_xhtml,
+        patch("plugin.writer.html_export.document_to_content", side_effect=AssertionError("full export")) as export_doc,
+        patch("plugin.writer.get_document_content.GetDocumentContent.execute", side_effect=AssertionError("get_content")) as export_tool,
+    ):
         listed = tool.execute(ctx, include_links=True)
 
     assert listed["status"] == "ok", listed
@@ -582,11 +544,7 @@ def test_list_toc_entries_reads_rows_not_the_full_export():
     assert export_tool.call_count == 0
     ctx.doc.storeToURL.assert_not_called()
     first = listed["entries"][0]
-    assert first == {
-        "text": "Section 0\t1",
-        "level": 3,
-        "hyperlink_url": "#3.Section 0|outline",
-    }
+    assert first == {"text": "Section 0\t1", "level": 3, "hyperlink_url": "#3.Section 0|outline"}
     plain = listed["entries"][1]
     assert plain["text"] == "Section 1\t2"
     assert plain["level"] == 1
@@ -650,6 +608,7 @@ def test_list_toc_entries_rejects_a_missing_or_non_toc_index():
     assert unreadable["code"] == "TOOL_EXECUTION_ERROR"
     toc.update.assert_not_called()
 
+
 def test_resolve_bibliographic_type_numeric_range():
     assert resolve_bibliographic_type(17) == 17
     assert resolve_bibliographic_type("21") == 21
@@ -662,13 +621,11 @@ def test_resolve_bibliographic_type_numeric_range():
     assert resolve_bibliographic_type(99) is None
     assert resolve_bibliographic_type(True) is None
     assert resolve_bibliographic_type("custom5") == 21
-    omitted = dict(collect_bibliography_field_pairs({
-        "bibliographic_type": 99,
-        "fields": {"BibiliographicType": -1},
-    }))
+    omitted = dict(collect_bibliography_field_pairs({"bibliographic_type": 99, "fields": {"BibiliographicType": -1}}))
     assert "BibiliographicType" not in omitted
     stored = dict(collect_bibliography_field_pairs({"bibliographic_type": 21}))
     assert stored["BibiliographicType"] == 21
+
 
 def test_indexes_refresh_toc_entry_collapses_newlines():
     tool = IndexesRefreshTocEntry()
@@ -679,8 +636,7 @@ def test_indexes_refresh_toc_entry_collapses_newlines():
     idx.getServiceName.return_value = "com.sun.star.text.ContentIndex"
     doc.getDocumentIndexes.return_value.getByIndex.return_value = idx
 
-    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(MagicMock(), None)), \
-         patch("plugin.writer.specialized.indexes.IndexesRefreshTocEntry._preview", return_value={"status": "ok"}) as mock_preview:
+    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(MagicMock(), None)), patch("plugin.writer.specialized.indexes.IndexesRefreshTocEntry._preview", return_value={"status": "ok"}) as mock_preview:
         res = tool.execute(ctx, old_content="term", content="with\nnewlines\r", hyperlink_url="http://\nurl\r", dry_run=True)
         assert res["status"] == "ok"
         _, passed_content, passed_override = mock_preview.call_args.args
@@ -766,9 +722,7 @@ def test_delete_toc_rollback_failure_keeps_the_cause():
     anchor = MagicMock()
     anchor.getText.return_value = MagicMock()
     idx.getAnchor.return_value = anchor
-    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), \
-         patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), \
-         patch("plugin.writer.specialized.indexes._remove_paragraph"):
+    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), patch("plugin.writer.specialized.indexes._remove_paragraph"):
         res = tool.execute(ctx, old_content="Alpha title")
     assert res["status"] == "error"
     assert res["code"] == "ROLLBACK_FAILED"
@@ -783,9 +737,7 @@ def test_delete_toc_disposal_is_document_disposed():
     anchor = MagicMock()
     anchor.getText.return_value = MagicMock()
     idx.getAnchor.return_value = anchor
-    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), \
-         patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), \
-         patch("plugin.writer.specialized.indexes._remove_paragraph", side_effect=DisposedException("gone")):
+    with patch("plugin.writer.specialized.indexes.toc_match", return_value=(para, None)), patch("plugin.writer.specialized.indexes._paragraph_element", return_value=para), patch("plugin.writer.specialized.indexes._remove_paragraph", side_effect=DisposedException("gone")):
         res = tool.execute_safe(ctx, old_content="Alpha title")
     assert res["status"] == "error"
     assert res["code"] == "DOCUMENT_DISPOSED"
@@ -984,10 +936,7 @@ def test_indexes_create_search_locked_undo_does_not_delete():
 
 
 def test_indexes_create_search_rollback_failure_keeps_the_cause():
-    tool, ctx, cursor, _mgr = _search_create_undo(
-        insert_error=RuntimeError("insert failed"),
-        undo_error=RuntimeError("undo broke"),
-    )
+    tool, ctx, cursor, _mgr = _search_create_undo(insert_error=RuntimeError("insert failed"), undo_error=RuntimeError("undo broke"))
     with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor):
         res = tool.execute(ctx, kind="toc", target="search", old_content="placeholder", create_from_outline=True)
     assert res["status"] == "error"
@@ -1022,16 +971,7 @@ def test_commit_toc_mutation_mutate_exception_propagates_even_if_restore_protect
 
     idx.setPropertyValue.side_effect = set_pv
 
-    res = _commit_toc_mutation(
-        doc,
-        MagicMock(),
-        idx,
-        bad_mutate,
-        {},
-        False,
-        failure_message="Edit failed: %s",
-        failure_code="CUSTOM_MUTATE_FAIL",
-    )
+    res = _commit_toc_mutation(doc, MagicMock(), idx, bad_mutate, {}, False, failure_message="Edit failed: %s", failure_code="CUSTOM_MUTATE_FAIL")
     assert res is not None
     assert res["status"] == "error"
     assert res["code"] == "CUSTOM_MUTATE_FAIL"
@@ -1057,15 +997,7 @@ def test_commit_toc_mutation_restore_protect_failure_returns_error(_run_session)
 
     idx.setPropertyValue.side_effect = set_pv
 
-    res = _commit_toc_mutation(
-        doc,
-        MagicMock(),
-        idx,
-        good_mutate,
-        {},
-        False,
-        failure_message="Edit failed: %s",
-    )
+    res = _commit_toc_mutation(doc, MagicMock(), idx, good_mutate, {}, False, failure_message="Edit failed: %s")
     assert res is not None
     assert res["status"] == "error"
     assert res["message"] == "Edit failed: %s (Could not restore table-of-contents protection.)."
@@ -1105,9 +1037,7 @@ def test_toc_match_filters_each_pass():
     def fake_iter(d, s, mode, deletions, after=None, all_candidates=False, allow_nfd=False):
         yield outside if mode.case_sensitive else inside
 
-    with patch("plugin.writer.search_find.iter_literal_ranges", side_effect=fake_iter), \
-         patch("plugin.writer.specialized.indexes._contained", side_effect=lambda t, a, f: f is inside), \
-         patch("plugin.writer.specialized.indexes._para_style_name", return_value="Contents 1"):
+    with patch("plugin.writer.search_find.iter_literal_ranges", side_effect=fake_iter), patch("plugin.writer.specialized.indexes._contained", side_effect=lambda t, a, f: f is inside), patch("plugin.writer.specialized.indexes._para_style_name", return_value="Contents 1"):
         hit, err = toc_match(doc, anchor, "board", 0)
         assert err is None
         assert hit is inside
@@ -1150,12 +1080,7 @@ def test_char_props_clones_direct_formatting_and_link_styles():
             return FakeUnoEnum(self.portions)
 
     p_redline = _Portion("marker", portion_type="Redline")
-    p_text = _Portion(
-        "Heading title",
-        portion_type="Text",
-        direct_props={"CharColor": 0x0000FF},
-        link_style="Index Link",
-    )
+    p_text = _Portion("Heading title", portion_type="Text", direct_props={"CharColor": 0x0000FF}, link_style="Index Link")
     para = _Para([p_redline, p_text])
 
     # With link: copies direct CharColor and link styles
@@ -1182,11 +1107,7 @@ def test_indexes_add_mark_flags_tracked_only_when_recorded(recording: bool, kind
     ctx = MagicMock()
     cursor = MagicMock()
     cursor.getText.return_value.createTextCursorByRange.return_value.getPropertyValue.return_value = None
-    with (
-        patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor),
-        patch("plugin.writer.recorded_edit.is_recording_changes", return_value=recording),
-        patch("plugin.writer.edit_review.is_recording_changes", return_value=recording),
-    ):
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor), patch("plugin.writer.recorded_edit.is_recording_changes", return_value=recording), patch("plugin.writer.edit_review.is_recording_changes", return_value=recording):
         res = tool.execute(ctx, text="Key", kind=kind, target="selection")
 
     assert res["status"] == "ok"
@@ -1198,18 +1119,8 @@ def test_indexes_add_mark_flags_tracked_only_when_recorded(recording: bool, kind
         assert "pending_review" not in res
 
 
-@pytest.mark.parametrize(
-    ("target", "recording", "collapsed", "expect_pending"),
-    [
-        ("search", True, False, True),
-        ("search", True, True, False),
-        ("search", False, False, False),
-        ("beginning", True, True, False),
-    ],
-)
-def test_indexes_create_pending_review_only_for_recorded_search_strike(
-    target: str, recording: bool, collapsed: bool, expect_pending: bool
-):
+@pytest.mark.parametrize(("target", "recording", "collapsed", "expect_pending"), [("search", True, False, True), ("search", True, True, False), ("search", False, False, False), ("beginning", True, True, False)])
+def test_indexes_create_pending_review_only_for_recorded_search_strike(target: str, recording: bool, collapsed: bool, expect_pending: bool):
     tool = IndexesCreate()
     ctx = MagicMock()
     doc = ctx.doc
@@ -1237,11 +1148,7 @@ def test_toc_row_link_and_look_see_portions_inside_content_control():
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
     inner = MagicMock()
-    inner.getPropertyValue.side_effect = lambda name: {
-        "TextPortionType": "Text",
-        "HyperLinkURL": "#1.Intro|outline",
-        "CharWeight": 150.0,
-    }.get(name)
+    inner.getPropertyValue.side_effect = lambda name: {"TextPortionType": "Text", "HyperLinkURL": "#1.Intro|outline", "CharWeight": 150.0}.get(name)
     inner.getString.return_value = "Intro"
     inner.getPropertyState.return_value = MagicMock(value="DIRECT_VALUE")
     cc = FakeUnoPortion("ContentControl", inner=[inner])
@@ -1259,14 +1166,12 @@ def test_refresh_toc_entry_capture_failure_and_disposal():
     found = MagicMock()
     found.getText.return_value.createTextCursorByRange.side_effect = RuntimeError("boom")
 
-    with patch("plugin.writer.specialized.indexes._locate_toc_entry", return_value=(idx, MagicMock(), found, None)), \
-         patch("plugin.writer.specialized.indexes.replace_refusal", return_value=(None, False)):
+    with patch("plugin.writer.specialized.indexes._locate_toc_entry", return_value=(idx, MagicMock(), found, None)), patch("plugin.writer.specialized.indexes.replace_refusal", return_value=(None, False)):
         res = tool.execute_safe(ctx, old_content="Old", content="New")
     assert res["status"] == "error"
     assert res["code"] == "HYPERLINK_UPDATE_FAILED"
 
     found.getText.return_value.createTextCursorByRange.side_effect = DisposedException("gone")
-    with patch("plugin.writer.specialized.indexes._locate_toc_entry", return_value=(idx, MagicMock(), found, None)), \
-         patch("plugin.writer.specialized.indexes.replace_refusal", return_value=(None, False)):
+    with patch("plugin.writer.specialized.indexes._locate_toc_entry", return_value=(idx, MagicMock(), found, None)), patch("plugin.writer.specialized.indexes.replace_refusal", return_value=(None, False)):
         with pytest.raises(DocumentDisposedError):
             tool.execute(ctx, old_content="Old", content="New")

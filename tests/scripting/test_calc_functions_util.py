@@ -14,10 +14,7 @@ import pytest
 
 import plugin.scripting.calc_functions as calc
 from plugin.scripting.calc_range import CalcRange
-from plugin.scripting.venv.calc_functions_a_c import (
-    _int_bitwise,
-    _int_shift,
-)
+from plugin.scripting.venv.calc_functions_a_c import _int_bitwise, _int_shift
 from plugin.scripting.venv.calc_functions_d_h import _dollar_frac
 from plugin.scripting.venv.calc_functions_t_z import _find_match_index
 from plugin.scripting.venv.doc_settings import DocSettings, reset_doc_settings, set_doc_settings
@@ -65,7 +62,6 @@ from plugin.scripting.venv.calc_functions_util import (
     multi_criteria_mask,
     number_text,
 )
-
 
 
 def test_npf_result_valid_and_invalid():
@@ -137,11 +133,11 @@ def test_find_match_index():
     # Numeric next smaller / larger
     num_arr = [10, 20, 30, 40]
     assert _find_match_index(25, num_arr, match_mode=-1) == 1  # 20
-    assert _find_match_index(25, num_arr, match_mode=1) == 2   # 30
+    assert _find_match_index(25, num_arr, match_mode=1) == 2  # 30
 
     # Wildcard
-    assert _find_match_index("c*", arr, match_mode=2) == 2     # cherry
-    assert _find_match_index("?ate", arr, match_mode=2) == 3   # date
+    assert _find_match_index("c*", arr, match_mode=2) == 2  # cherry
+    assert _find_match_index("?ate", arr, match_mode=2) == 3  # date
 
 
 def test_string_position_out_of_range_returns_minus_one():
@@ -213,12 +209,11 @@ def test_build_holiday_set():
 
 
 def test_parse_weekend():
-
     # Standard numeric weekend codes
-    assert parse_weekend(1) == {5, 6}   # Sat, Sun
-    assert parse_weekend(2) == {6, 0}   # Sun, Mon
-    assert parse_weekend(11) == {6}     # Sun only
-    assert parse_weekend(17) == {5}     # Sat only
+    assert parse_weekend(1) == {5, 6}  # Sat, Sun
+    assert parse_weekend(2) == {6, 0}  # Sun, Mon
+    assert parse_weekend(11) == {6}  # Sun only
+    assert parse_weekend(17) == {5}  # Sat only
 
     # String masks (7 chars: 1 = non-working, 0 = working, Monday-first)
     assert parse_weekend("0000011") == {5, 6}
@@ -608,22 +603,7 @@ def test_orient_columns():
     assert _orient_columns(arr_0d, y_1d, 1, axis=1).shape == (1, 1)
 
 
-@pytest.mark.parametrize(
-    ("val", "expected"),
-    [
-        (None, False),
-        ("", False),
-        (" FALSE", False),
-        ("False", False),
-        ("0", False),
-        (0.0, False),
-        ("TRUE", True),
-        ("true", True),
-        ("1", True),
-        (2, True),
-        (True, True),
-    ],
-)
+@pytest.mark.parametrize(("val", "expected"), [(None, False), ("", False), (" FALSE", False), ("False", False), ("0", False), (0.0, False), ("TRUE", True), ("true", True), ("1", True), (2, True), (True, True)])
 def test_as_nonzero_reads_calc_getbool(val, expected):
     assert as_nonzero(val) is expected
 
@@ -650,21 +630,7 @@ def test_argument_error_unwraps_one_cell_nan():
     assert argument_error(CalcRange([["#DIV/0!"]])) == "#DIV/0!"
 
 
-@pytest.mark.parametrize(
-    ("crit", "expected_count", "expected_sum"),
-    [
-        ("Err:502", 1, 1.0),
-        ("#DIV/0!", 1, 2.0),
-        ("=", 1, 4.0),
-        ("", 1, 4.0),
-        ("<>", 6, 123.0),
-        ("<>Err:502", 6, 126.0),
-        ("<>#DIV/0!", 6, 125.0),
-        ("Err*", 1, 1.0),
-        (">a", 1, 16.0),
-        ("<z", 1, 16.0),
-    ],
-)
+@pytest.mark.parametrize(("crit", "expected_count", "expected_sum"), [("Err:502", 1, 1.0), ("#DIV/0!", 1, 2.0), ("=", 1, 4.0), ("", 1, 4.0), ("<>", 6, 123.0), ("<>Err:502", 6, 126.0), ("<>#DIV/0!", 6, 125.0), ("Err*", 1, 1.0), (">a", 1, 16.0), ("<z", 1, 16.0)])
 def test_criteria_compare_errors_as_text(crit: str, expected_count: int, expected_sum: float):
     """Calc compares error cells by displayed text (ScQueryEvaluator::isQueryByValueForCell, getCellString in sc/source/core/data/queryevaluator.cxx)."""
     from plugin.scripting.venv import calc_functions as calc
@@ -675,18 +641,7 @@ def test_criteria_compare_errors_as_text(crit: str, expected_count: int, expecte
     assert calc.sumif(data, crit, weights) == expected_sum
 
 
-@pytest.mark.parametrize(
-    ("x", "expected"),
-    [
-        (0.29 * 100, 29),
-        (-0.5, -1),
-        (-1e-17, -1),
-        (2.9999999999999996, 3),
-        (2.9999999999, 2),
-        (1234567890123.9995, 1234567890123),
-        (9007199254740991.0, 9007199254740991),
-    ],
-)
+@pytest.mark.parametrize(("x", "expected"), [(0.29 * 100, 29), (-0.5, -1), (-1e-17, -1), (2.9999999999999996, 3), (2.9999999999, 2), (1234567890123.9995, 1234567890123), (9007199254740991.0, 9007199254740991)])
 def test_approx_floor(x: float, expected: int):
     assert approx_floor(x) == expected
 
@@ -698,18 +653,7 @@ def test_approx_floor_non_finite():
         approx_floor(float("nan"))
 
 
-@pytest.mark.parametrize(
-    ("a", "b", "expected"),
-    [
-        (0.1 + 0.2, 0.3, True),
-        (0.3, 0.30001, False),
-        (1e15, 1e15 + 1, False),
-        (0.0, 1e-300, False),
-        (5.0, float("inf"), False),
-        (1.7e308, -1.7e308, False),
-        (float("inf"), float("inf"), True),
-    ],
-)
+@pytest.mark.parametrize(("a", "b", "expected"), [(0.1 + 0.2, 0.3, True), (0.3, 0.30001, False), (1e15, 1e15 + 1, False), (0.0, 1e-300, False), (5.0, float("inf"), False), (1.7e308, -1.7e308, False), (float("inf"), float("inf"), True)])
 def test_approx_equal(a: float, b: float, expected: bool):
     assert _approx_equal(a, b) is expected
 
@@ -820,17 +764,7 @@ def test_cell_text_drops_the_point_zero_of_a_whole_number_float():
     assert cell_text(" 7 ") == " 7 "
 
 
-@pytest.mark.parametrize(
-    ("value", "expected_token"),
-    [
-        (float("nan"), "#NUM!"),
-        (ILLEGAL_ARGUMENT_NAN, "Err:502"),
-        (NA_NAN, "#N/A"),
-        ("#REF!", "#REF!"),
-        ("Err:502", "Err:502"),
-        (CalcRange([[DIV0_NAN]]), "#DIV/0!"),
-    ],
-)
+@pytest.mark.parametrize(("value", "expected_token"), [(float("nan"), "#NUM!"), (ILLEGAL_ARGUMENT_NAN, "Err:502"), (NA_NAN, "#N/A"), ("#REF!", "#REF!"), ("Err:502", "Err:502"), (CalcRange([[DIV0_NAN]]), "#DIV/0!")])
 def test_py_str_raises_calc_error_value_on_errors(value, expected_token):
     with pytest.raises(CalcErrorValue) as exc_info:
         py_str(value)

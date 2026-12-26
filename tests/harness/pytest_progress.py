@@ -71,9 +71,7 @@ def _emit_make_pytest_progress(msg: str) -> None:
 
 
 def _make_pytest_progress_enabled() -> bool:
-    return os.environ.get("WRITERAGENT_PYTEST_PROGRESS") == "1" and not os.environ.get(
-        "PYTEST_XDIST_WORKER"
-    )
+    return os.environ.get("WRITERAGENT_PYTEST_PROGRESS") == "1" and not os.environ.get("PYTEST_XDIST_WORKER")
 
 
 def _idle_pytest_progress_loop() -> None:
@@ -87,20 +85,14 @@ def _idle_pytest_progress_loop() -> None:
         last = _pytest_progress_last_emit
         if done and (time.monotonic() - last) >= _PYTEST_PROGRESS_IDLE_SEC:
             leftover = sorted(_pytest_progress_inflight)
-            _emit_make_pytest_progress(
-                format_idle_pytest_progress(done, nodeid, leftover)
-            )
+            _emit_make_pytest_progress(format_idle_pytest_progress(done, nodeid, leftover))
 
 
 def _start_idle_pytest_progress() -> None:
     global _pytest_progress_stop, _pytest_progress_thread
     _stop_idle_pytest_progress()
     _pytest_progress_stop = threading.Event()
-    _pytest_progress_thread = threading.Thread(
-        target=_idle_pytest_progress_loop,
-        name="pytest-progress-idle",
-        daemon=True,
-    )
+    _pytest_progress_thread = threading.Thread(target=_idle_pytest_progress_loop, name="pytest-progress-idle", daemon=True)
     _pytest_progress_thread.start()
 
 
@@ -172,6 +164,4 @@ def on_sessionfinish(exitstatus: int) -> None:
     """Stop the idle heartbeat thread and emit the final done summary."""
     if _make_pytest_progress_enabled():
         _stop_idle_pytest_progress()
-        _emit_make_pytest_progress(
-            f"pytest: done {_pytest_progress_done} exit={exitstatus}"
-        )
+        _emit_make_pytest_progress(f"pytest: done {_pytest_progress_done} exit={exitstatus}")

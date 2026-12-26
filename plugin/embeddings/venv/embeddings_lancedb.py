@@ -144,14 +144,7 @@ def lancedb_ingest_rows(db_path: str, meta_path: str, model_name: str, rows: lis
     from plugin.embeddings.embeddings_cache import SCHEMA_VERSION, CorpusMeta
 
     meta_p = Path(str(meta_path))
-    CorpusMeta.load(meta_p).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=model_name,
-        dim=dim or 0,
-        chunk_count=count,
-        storage_backend="lancedb",
-        updated_at=str(time.time()),
-    ).save(meta_p)
+    CorpusMeta.load(meta_p).update(schema_version=SCHEMA_VERSION, embedding_model=model_name, dim=dim or 0, chunk_count=count, storage_backend="lancedb", updated_at=str(time.time())).save(meta_p)
 
     return {"indexed": len(rows), "upserted": len(rows), "dim": dim, "storage_backend": "lancedb"}
 
@@ -281,12 +274,7 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
     if dim <= 0:
         dim = 384
 
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=embedding_model,
-        dim=dim,
-        storage_backend="lancedb",
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, storage_backend="lancedb").save(meta_path)
 
     # Purge deleted files
     current_urls = {entry.url for entry in files}
@@ -370,14 +358,7 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
     except Exception:
         final_count = indexed
 
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        embedding_model=embedding_model,
-        dim=dim,
-        chunk_count=final_count,
-        storage_backend="lancedb",
-        updated_at=str(time.time()),
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, chunk_count=final_count, storage_backend="lancedb", updated_at=str(time.time())).save(meta_path)
 
     _hb.emit({"phase": "done", "mode": mode, "indexed_paragraphs": indexed, "upserted": upserted_total}, immediate=True)
 

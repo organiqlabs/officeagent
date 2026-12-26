@@ -41,12 +41,7 @@ LIBREPY_POT = os.path.join(PROJECT_ROOT, "build", "generated", "librepy.pot")
 LIBREPY_LOCALES_OUT = os.path.join(PROJECT_ROOT, "build", "generated", "locales")
 SOURCE_LOCALES = os.path.join(PROJECT_ROOT, "locales")
 
-_XDL_ATTR_PATTERNS = (
-    r'dlg:value="([^"]+)"',
-    r'dlg:title="([^"]+)"',
-    r'dlg:label="([^"]+)"',
-    r'dlg:stringitem="([^"]+)"',
-)
+_XDL_ATTR_PATTERNS = (r'dlg:value="([^"]+)"', r'dlg:title="([^"]+)"', r'dlg:label="([^"]+)"', r'dlg:stringitem="([^"]+)"')
 
 
 def _xdl_paths(root: str = PROJECT_ROOT) -> list[str]:
@@ -132,10 +127,7 @@ def _extract_python_msgids(py_files: list[str]) -> set[str]:
 
 def _write_pot(msgids: set[str], pot_path: str) -> None:
     pot = polib.POFile()
-    pot.metadata = {
-        "Content-Type": "text/plain; charset=UTF-8",
-        "Language": "",
-    }
+    pot.metadata = {"Content-Type": "text/plain; charset=UTF-8", "Language": ""}
     for msgid in sorted(msgids):
         pot.append(polib.POEntry(msgid=msgid, msgstr=""))
     os.makedirs(os.path.dirname(pot_path), exist_ok=True)
@@ -233,11 +225,7 @@ def _filter_and_compile_locales(allow_msgids: set[str]) -> int:
 
 
 def build_librepy_locales() -> int:
-    py_files = [
-        os.path.join(PROJECT_ROOT, rel)
-        for rel in collect_librepy_plugin_paths(PROJECT_ROOT)
-        if rel.endswith(".py")
-    ]
+    py_files = [os.path.join(PROJECT_ROOT, rel) for rel in collect_librepy_plugin_paths(PROJECT_ROOT) if rel.endswith(".py")]
     xdl_strings = _extract_xdl_strings(_xdl_paths())
     py_msgids = _extract_python_msgids(py_files)
     _write_pot(py_msgids | xdl_strings, LIBREPY_POT)
@@ -246,10 +234,7 @@ def build_librepy_locales() -> int:
     locale_count = _filter_and_compile_locales(allow)
 
     pot_count = len(allow)
-    print(
-        "build_librepy_locales: %s (%d msgids, +%d from YAML, %d locales)"
-        % (LIBREPY_POT, pot_count, yaml_added, locale_count)
-    )
+    print("build_librepy_locales: %s (%d msgids, +%d from YAML, %d locales)" % (LIBREPY_POT, pot_count, yaml_added, locale_count))
     if locale_count == 0:
         print("error: no locale catalogs compiled", file=sys.stderr)
         return 1

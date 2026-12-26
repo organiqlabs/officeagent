@@ -34,13 +34,7 @@ from typing import Any, ClassVar
 from plugin.chatbot.smol_agent import InnerCallRecorder, run_inner_tool_agent
 from plugin.doc.document_research import filter_document_research_discovery_tools
 from plugin.doc.peer_message import filter_peer_tools_for_specialized
-from plugin.doc.specialized_catalog import (
-    FINISH_TOOL_NAME,
-    InnerToolCall,
-    catalog_entries_from_base,
-    loop_hint,
-    normalize_inner_result,
-)
+from plugin.doc.specialized_catalog import FINISH_TOOL_NAME, InnerToolCall, catalog_entries_from_base, loop_hint, normalize_inner_result
 from plugin.doc.specialized_shapes_context import format_shapes_canvas_context
 from plugin.framework.doc_type import agent_label
 from plugin.framework.errors import make_tool_error, user_stopped_payload
@@ -48,10 +42,7 @@ from plugin.framework.prompts import DELEGATE_ANCHOR_RULE, sub_agent_review_rule
 from plugin.framework.queue_executor import main
 from plugin.framework.send_cancellation import SendCancelled, is_cancelled
 from plugin.framework.tool import ToolBase, ToolContext
-from plugin.scripting.host_rpc import (
-    format_script_api_catalog,
-    inner_script_tool_domain,
-)
+from plugin.scripting.host_rpc import format_script_api_catalog, inner_script_tool_domain
 
 log = logging.getLogger(__name__)
 
@@ -100,16 +91,9 @@ def validate_requested_domains(names: list[str], agent_label: str, uno_ctx: Any 
         extra = ""
         if rejected_python:
             extra = " The python domain cannot be nested (this agent already has venv and symbolic tools)."
-        return (
-            f"Unknown specialized domain(s) for {agent_label}: {', '.join(unknown)}.{extra} Known domains: {known}.",
-            "UNKNOWN_SPECIALIZED_DOMAIN",
-        )
+        return (f"Unknown specialized domain(s) for {agent_label}: {', '.join(unknown)}.{extra} Known domains: {known}.", "UNKNOWN_SPECIALIZED_DOMAIN")
     if rejected_python:
-        return (
-            "Cannot nest the python domain. This agent already has venv, symbolic math, and python helpers. "
-            "Pass other specialized domains in domains (for example shapes, footnotes, tables, sheets).",
-            "PYTHON_DOMAIN_NOT_NESTED",
-        )
+        return ("Cannot nest the python domain. This agent already has venv, symbolic math, and python helpers. Pass other specialized domains in domains (for example shapes, footnotes, tables, sheets).", "PYTHON_DOMAIN_NOT_NESTED")
     return None, None
 
 
@@ -135,14 +119,7 @@ def gather_domain_tools(parent_ctx: ToolContext, domains: list[str]) -> list[Too
         finish: list[ToolBase] = []
         seen: set[str] = set()
         for domain in domains:
-            found = registry.get_tools(
-                doc=parent_ctx.doc,
-                doc_type=parent_ctx.doc_type,
-                active_domain=domain,
-                exclude_tiers=(),
-                ctx=parent_ctx.ctx,
-                uno_services_supported=parent_ctx.uno_services_supported,
-            )
+            found = registry.get_tools(doc=parent_ctx.doc, doc_type=parent_ctx.doc_type, active_domain=domain, exclude_tiers=(), ctx=parent_ctx.ctx, uno_services_supported=parent_ctx.uno_services_supported)
             if domain == "document_research":
                 try:
                     found = _filter_document_research_tools(list(found), parent_ctx)
@@ -186,11 +163,7 @@ def _inner_context(parent_ctx: ToolContext, domains: list[str]) -> ToolContext:
     ``active_domain`` stays ``None`` and ``read_only_target`` stays ``False`` so
     the inner loop does not inherit the outer python domain or a read-only parent.
     """
-    return parent_ctx.derive(
-        active_domain=None,
-        read_only_target=False,
-        python_tool_domain=inner_script_tool_domain(domains),
-    )
+    return parent_ctx.derive(active_domain=None, read_only_target=False, python_tool_domain=inner_script_tool_domain(domains))
 
 
 def _domain_loop_hints(parent_ctx: ToolContext, domains: list[str], agent_label: str) -> str:
@@ -205,6 +178,7 @@ def _domain_loop_hints(parent_ctx: ToolContext, domains: list[str], agent_label:
         if hint:
             parts.append(" " + hint)
     if "shapes" in domains:
+
         def _get_canvas() -> str:
             return format_shapes_canvas_context(parent_ctx.doc)
 
@@ -220,10 +194,7 @@ def run_inner_domain_tool_agent(parent_ctx: ToolContext, domains: list[str], tas
     ordered = gather_domain_tools(parent_ctx, domains)
     domain_tools = [tool for tool in ordered if tool.name != FINISH_TOOL_NAME]
     if not domain_tools:
-        return make_tool_error(
-            f"No specialized tools found for domains: {', '.join(domains)}.",
-            code="NO_DOMAIN_TOOLS",
-        )
+        return make_tool_error(f"No specialized tools found for domains: {', '.join(domains)}.", code="NO_DOMAIN_TOOLS")
 
     inner_ctx = _inner_context(parent_ctx, domains)
     inner_calls: list[InnerToolCall] = []
@@ -272,17 +243,7 @@ def run_inner_domain_tool_agent(parent_ctx: ToolContext, domains: list[str], tas
         if sc:
             sc(f"Domain tool: {step.name}...")
 
-    final_ans = run_inner_tool_agent(
-        inner_ctx,
-        smol_tools,
-        instructions=instructions,
-        examples_key=examples_key,
-        final_answer_tool_name=FINISH_TOOL_NAME,
-        task=task,
-        stop_message=_DOMAIN_STOPPED_MSG,
-        error_prefix="Domain tool agent failed",
-        tool_call_handler=tool_call_handler,
-    )
+    final_ans = run_inner_tool_agent(inner_ctx, smol_tools, instructions=instructions, examples_key=examples_key, final_answer_tool_name=FINISH_TOOL_NAME, task=task, stop_message=_DOMAIN_STOPPED_MSG, error_prefix="Domain tool agent failed", tool_call_handler=tool_call_handler)
     return normalize_inner_result(final_ans, domains, inner_calls)
 
 
@@ -314,19 +275,8 @@ class DelegateToolDomains(ToolBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "domains": {
-                "type": "array",
-                "minItems": 1,
-                "items": {"type": "string"},
-                "description": (
-                    "Specialized domain names to inject (at least one). "
-                    "Examples: shapes, footnotes, tables, sheets, ranges. Not python."
-                ),
-            },
-            "task": {
-                "type": "string",
-                "description": "What the inner agent should accomplish with those domain tools.",
-            },
+            "domains": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": ("Specialized domain names to inject (at least one). Examples: shapes, footnotes, tables, sheets, ranges. Not python.")},
+            "task": {"type": "string", "description": "What the inner agent should accomplish with those domain tools."},
         },
         "required": ["domains", "task"],
     }

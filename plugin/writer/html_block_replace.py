@@ -25,30 +25,11 @@ from typing import Any, Collection, NamedTuple, Sequence
 
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 
-from plugin.doc.text_helpers import (
-    anchors_paragraph_objects,
-    char_value_compares_by_identity,
-    enumerable_range,
-    imported_span,
-    insert_start_anchor,
-    insert_start_from_anchor,
-    iter_elements,
-    language_at_start,
-    reset_direct_char_formatting,
-    uniform_font,
-)
+from plugin.doc.text_helpers import anchors_paragraph_objects, char_value_compares_by_identity, enumerable_range, imported_span, insert_start_anchor, insert_start_from_anchor, iter_elements, language_at_start, reset_direct_char_formatting, uniform_font
 from plugin.framework.errors import reraise_if_disposed, uno_read
 from plugin.framework.uno_context import supports_service
 from . import field_restore, host_para_props, html_export, html_import, html_import_styles, record_changes, write_report
-from .bookmark_restore import (
-    RecordedRangeBookmark,
-    bookmarks_in_range,
-    dispose_bookmarks,
-    extend_recorded_bookmarks,
-    recorded_range_bookmarks,
-    restore_omitted_replaced_bookmarks,
-    struck_bookmark_names,
-)
+from .bookmark_restore import RecordedRangeBookmark, bookmarks_in_range, dispose_bookmarks, extend_recorded_bookmarks, recorded_range_bookmarks, restore_omitted_replaced_bookmarks, struck_bookmark_names
 from .edit_locks import FORM_FIELD_PORTIONS, range_paragraph_edges, sections_at
 from .record_changes import deletion_author_or_noop, strike_keeping_comments
 
@@ -57,33 +38,18 @@ log = logging.getLogger("writeragent.writer")
 
 def content_ends_with_table(content: str) -> bool:
     """True when *content* ends with ``</table>`` (ignoring wrapper close tags, comments, and whitespace)."""
-    return bool(
-        re.search(
-            r"</table>(?:\s|<!--[\s\S]*?-->|</(?:div|body|html|section|article|main|aside)>)*$",
-            content,
-            re.IGNORECASE,
-        )
-    )
+    return bool(re.search(r"</table>(?:\s|<!--[\s\S]*?-->|</(?:div|body|html|section|article|main|aside)>)*$", content, re.IGNORECASE))
 
 
 def _direct_list_tag(cursor: Any) -> str | None:
     """``"ol"`` or ``"ul"`` when *cursor*'s paragraph is in a list set directly on it, else None."""
     para = next(iter_elements(cursor.createEnumeration()), None)
-    if (
-        para is None
-        or not para.getPropertyValue("NumberingIsNumber")
-        or para.getPropertyState("NumberingStyleName").value != "DIRECT_VALUE"
-    ):
+    if para is None or not para.getPropertyValue("NumberingIsNumber") or para.getPropertyState("NumberingStyleName").value != "DIRECT_VALUE":
         return None
     return "ol" if para.getPropertyValue("ListLabelString") else "ul"
 
 
-def _rejoin_first_list(
-    model: Any,
-    elems: Sequence[Any],
-    records: Sequence[html_import_styles.BlockRecord],
-    explicit_auto_rules: Collection[str],
-) -> None:
+def _rejoin_first_list(model: Any, elems: Sequence[Any], records: Sequence[html_import_styles.BlockRecord], explicit_auto_rules: Collection[str]) -> None:
     """Put later items of a kept-layout list back onto the first item's list rule and ``ListId``.
 
     ``SwHTMLParser::NewNumberBulletListItem`` (``sw/source/filter/html/htmlnumreader.cxx``)
@@ -111,12 +77,7 @@ def _rejoin_first_list(
         auto_rule = el.getPropertyValue("NumberingStyleName")
         start_idx = idx
         break
-    if (
-        not auto_rule
-        or auto_rule == num_style
-        or auto_rule in explicit_auto_rules
-        or auto_rule in html_export.named_list_styles(model)
-    ):
+    if not auto_rule or auto_rule == num_style or auto_rule in explicit_auto_rules or auto_rule in html_export.named_list_styles(model):
         return
     names = ("ListId", "NumberingStyleName")
     with record_changes.record_changes(model, False):
@@ -141,13 +102,7 @@ def _host_styles(rng: Any) -> list[html_import_styles.HostStyle | None]:
     ``get_content`` gives a heading an ``<h1>``-``<h6>`` tag, so a ``<p>`` in its place asks for body text.
     Tables are left out, as they are from the new content's blocks.
     """
-    return [
-        html_import_styles.HostStyle(el.getPropertyValue("ParaStyleName"), bool(el.getPropertyValue("ListId")))
-        if el.getPropertyValue("OutlineLevel") == 0
-        else None
-        for el in iter_elements(enumerable_range(rng).createEnumeration())
-        if supports_service(el, "com.sun.star.text.Paragraph")
-    ]
+    return [html_import_styles.HostStyle(el.getPropertyValue("ParaStyleName"), bool(el.getPropertyValue("ListId"))) if el.getPropertyValue("OutlineLevel") == 0 else None for el in iter_elements(enumerable_range(rng).createEnumeration()) if supports_service(el, "com.sun.star.text.Paragraph")]
 
 
 def _elements_from(text_obj: Any, anchor: Any, end: Any) -> list[Any]:
@@ -187,11 +142,7 @@ def elements_before_import(text_obj: Any, anchor: Any, cursor: Any) -> int:
     import opens the next paragraph so *anchor*'s paragraph is also old; a mid-paragraph anchor's
     paragraph is the partial write's first imported element and is kept in the span.
     """
-    tables = sum(
-        1
-        for el in _elements_from(text_obj, anchor, cursor.getStart())
-        if not supports_service(el, "com.sun.star.text.Paragraph")
-    )
+    tables = sum(1 for el in _elements_from(text_obj, anchor, cursor.getStart()) if not supports_service(el, "com.sun.star.text.Paragraph"))
     return tables + int(anchor is not None and anchor.isEndOfParagraph())
 
 
@@ -208,11 +159,7 @@ def _direct_uniform_font(rng: Any) -> dict[str, Any]:
     """Direct-only subset of ``uniform_font(rng)`` so style-inherited fonts are not stamped."""
     para = next(iter_elements(rng.createEnumeration()), None)
     sources = (para, rng) if para is not None else (rng,)
-    return {
-        name: value
-        for name, value in uniform_font(rng).items()
-        if any(src.getPropertyState(name).value == "DIRECT_VALUE" for src in sources)
-    }
+    return {name: value for name, value in uniform_font(rng).items() if any(src.getPropertyState(name).value == "DIRECT_VALUE" for src in sources)}
 
 
 def _range_paragraphs(rng: Any) -> list[Any]:
@@ -221,11 +168,7 @@ def _range_paragraphs(rng: Any) -> list[Any]:
     Enumerates through ``enumerable_range`` so a range inside a table cell yields the cell's
     paragraphs rather than the outer table.
     """
-    return [
-        el
-        for el in iter_elements(enumerable_range(rng).createEnumeration())
-        if not supports_service(el, "com.sun.star.text.TextTable")
-    ]
+    return [el for el in iter_elements(enumerable_range(rng).createEnumeration()) if not supports_service(el, "com.sun.star.text.TextTable")]
 
 
 def _apply_char_items(cursor: Any, char_items: Sequence[tuple[str, Any]]) -> None:
@@ -244,38 +187,17 @@ def _apply_char_items(cursor: Any, char_items: Sequence[tuple[str, Any]]) -> Non
                 log.debug("restore char prop %s failed", name, exc_info=True)
 
 
-def _snapshot_struck_paragraphs(
-    text_obj: Any,
-    rng: Any,
-    *,
-    skip_first: bool = False,
-    first_fmt: dict[str, Any] | None = None,
-) -> tuple[tuple[Any, dict[str, Any]], ...]:
+def _snapshot_struck_paragraphs(text_obj: Any, rng: Any, *, skip_first: bool = False, first_fmt: dict[str, Any] | None = None) -> tuple[tuple[Any, dict[str, Any]], ...]:
     """Snapshot ``(SwXParagraph, fmt)`` pairs for struck paragraphs that ``lcl_CopyStyle`` will overwrite."""
     paras = _range_paragraphs(rng)
     if skip_first:
         paras = paras[1:]
     if not paras:
         return ()
-    return tuple(
-        (
-            p,
-            first_fmt
-            if idx == 0 and first_fmt is not None
-            else html_import.paragraph_format(text_obj.createTextCursorByRange(p.getStart())),
-        )
-        for idx, p in enumerate(paras)
-    )
+    return tuple((p, first_fmt if idx == 0 and first_fmt is not None else html_import.paragraph_format(text_obj.createTextCursorByRange(p.getStart()))) for idx, p in enumerate(paras))
 
 
-def _restore_struck_paragraphs(
-    model: Any,
-    text_obj: Any,
-    struck: Any,
-    snapshots: Sequence[tuple[Any, dict[str, Any]]],
-    *,
-    skip_first: bool = False,
-) -> None:
+def _restore_struck_paragraphs(model: Any, text_obj: Any, struck: Any, snapshots: Sequence[tuple[Any, dict[str, Any]]], *, skip_first: bool = False) -> None:
     """Restore each surviving struck paragraph's style, direct properties, numbering, and lost ``Char*``.
 
     When a recorded deletion starts inside a paragraph and crosses at least one
@@ -329,11 +251,7 @@ def _restore_struck_paragraphs(
     with record_changes.record_changes(model, False):
         for para, fmt in pairs:
             html_import.restore_paragraph_format(model, text_obj.createTextCursorByRange(para.getStart()), fmt)
-            para_val = {
-                n: cur
-                for n, v in fmt.items()
-                if n.startswith("Char") and (cur := para.getPropertyValue(n)) != v
-            }
+            para_val = {n: cur for n, v in fmt.items() if n.startswith("Char") and (cur := para.getPropertyValue(n)) != v}
             if not para_val:
                 continue
             char_items = [(n, fmt[n]) for n in para_val]
@@ -345,23 +263,12 @@ def _restore_struck_paragraphs(
                     continue
                 # Object-valued reads (char_value_compares_by_identity) are skipped,
                 # so theme colours are left off portions rather than reset to automatic.
-                portion_items = [
-                    (n, v) for n, v in char_items
-                    if not char_value_compares_by_identity(n, para_val[n])
-                    and portion.getPropertyValue(n) == para_val[n]
-                ]
+                portion_items = [(n, v) for n, v in char_items if not char_value_compares_by_identity(n, para_val[n]) and portion.getPropertyValue(n) == para_val[n]]
                 if portion_items:
                     _apply_char_items(text_obj.createTextCursorByRange(portion), portion_items)
 
 
-def _deletion_shape(
-    model: Any,
-    text_obj: Any,
-    rng: Any,
-    *,
-    ends_with_table: bool = False,
-    prefer_following: bool = False,
-) -> tuple[str, Any, bool]:
+def _deletion_shape(model: Any, text_obj: Any, rng: Any, *, ends_with_table: bool = False, prefer_following: bool = False) -> tuple[str, Any, bool]:
     """Choose ``('previous' | 'following' | 'text', doomed_range, import_first)`` for a recorded whole-paragraph deletion.
 
     *import_first* opens the import at the predecessor's end, before the struck break (the
@@ -389,10 +296,7 @@ def _deletion_shape(
         prev = text_obj.createTextCursorByRange(rng.getStart())
         if prev.goLeft(1, True) and prev.getString() in html_import.PARAGRAPH_BREAKS:
             # SwRangeRedline::HasValidRange (sw/source/core/doc/docredln.cxx) rejects a deletion whose ends lie in different sections.
-            same_section = (
-                [s.getName() for s in sections_at(prev.getStart())]
-                == [s.getName() for s in sections_at(rng.getStart())]
-            )
+            same_section = [s.getName() for s in sections_at(prev.getStart())] == [s.getName() for s in sections_at(rng.getStart())]
             if same_section and not record_changes.has_redline_covering(model, prev):
                 doomed = text_obj.createTextCursorByRange(prev.getStart())
                 doomed.gotoRange(rng.getEnd(), True)
@@ -402,10 +306,7 @@ def _deletion_shape(
                 # any AT_PARAGRAPH object off the predecessor when the deletion starts at its end.
                 # When the struck text keeps a comment, the import paragraph opens at the
                 # predecessor's end before the struck break, so the predecessor keeps its objects.
-                if has_comments or (
-                    not prefer_following
-                    and not anchors_paragraph_objects(html_import.paragraph_at(text_obj, prev))
-                ):
+                if has_comments or (not prefer_following and not anchors_paragraph_objects(html_import.paragraph_at(text_obj, prev))):
                     return "previous", doomed, False
                 # The fallbacks below open the new paragraph at this paragraph's start, where
                 # LibreOffice joins it to the recording author's own pending insertion that ends
@@ -418,10 +319,7 @@ def _deletion_shape(
         if following.goRight(1, True) and following.getString() in html_import.PARAGRAPH_BREAKS:
             following_para = text_obj.createTextCursorByRange(following.getEnd())
             # SwRangeRedline::HasValidRange (sw/source/core/doc/docredln.cxx) rejects a deletion whose ends lie in different sections.
-            same_section = (
-                [s.getName() for s in sections_at(rng.getEnd())]
-                == [s.getName() for s in sections_at(following.getEnd())]
-            )
+            same_section = [s.getName() for s in sections_at(rng.getEnd())] == [s.getName() for s in sections_at(following.getEnd())]
             if same_section and not html_import.starts_new_page(following_para) and not record_changes.has_redline_overlapping(model, rng):
                 doomed = text_obj.createTextCursorByRange(rng.getStart())
                 doomed.gotoRange(following.getEnd(), True)
@@ -429,16 +327,7 @@ def _deletion_shape(
     return "text", rng, False
 
 
-def _replace_whole_paragraphs(
-    model: Any,
-    ctx: Any,
-    rng: Any,
-    content: str,
-    *,
-    hosts: Sequence[host_para_props.HostPara | None],
-    old_table_names: Sequence[str] = (),
-    break_error_code: str = "OBJECT_IN_REPLACE_RANGE",
-) -> write_report.WriteReport:
+def _replace_whole_paragraphs(model: Any, ctx: Any, rng: Any, content: str, *, hosts: Sequence[host_para_props.HostPara | None], old_table_names: Sequence[str] = (), break_error_code: str = "OBJECT_IN_REPLACE_RANGE") -> write_report.WriteReport:
     """Replace whole-paragraph *rng* with block *content*, recorded or not.
 
     ``SwHTMLParser::CallParser`` (``sw/source/filter/html/swhtml.cxx``) places
@@ -534,9 +423,7 @@ def _replace_whole_paragraphs(
     list_items = len(host_styles) if host_styles and all(h is not None and h.in_list for h in host_styles) else 1
     layout = html_import_styles.first_block_layout(content, host_style, list_tag, list_items)
     keep_layout = layout.keep_layout
-    auto_list_rules = html_import_styles.collect_auto_list_rules(
-        model, text_obj, content, extracted=layout.extracted
-    )
+    auto_list_rules = html_import_styles.collect_auto_list_rules(model, text_obj, content, extracted=layout.extracted)
     kept_char = language_at_start(rng)
     if keep_layout:
         kept_char |= _direct_uniform_font(text_obj.createTextCursorByRange(rng))
@@ -560,13 +447,7 @@ def _replace_whole_paragraphs(
         # "previous" (importing before the struck break) or "text". When that predecessor ends in the
         # recording author's own pending insertion, the import opens at the predecessor's end instead,
         # so Reject All keeps the break and the predecessor's objects.
-        shape, doomed, import_first = _deletion_shape(
-            model,
-            text_obj,
-            rng,
-            ends_with_table=content_ends_with_table(content),
-            prefer_following=any(b.para_index == 0 for b in extend_bms),
-        )
+        shape, doomed, import_first = _deletion_shape(model, text_obj, rng, ends_with_table=content_ends_with_table(content), prefer_following=any(b.para_index == 0 for b in extend_bms))
         if shape == "previous":
             struck_fmts = _snapshot_struck_paragraphs(text_obj, rng, first_fmt=fmt)
             # ODF export hides and re-shows redlines (SwXMLWriter::Write_,
@@ -653,70 +534,30 @@ def _replace_whole_paragraphs(
             # (unoparagraph.cxx) clears it via SwDoc::ResetAttrs (docfmt.cxx).
             with record_changes.record_changes(model, False):
                 para.setPropertyToDefault("CharHeight")
-    report = html_import.import_and_drop_leftover(
-        model,
-        ctx,
-        cursor,
-        content,
-        replaced_bookmarks=replaced_bm_names,
-        struck_bookmarks=struck_bm_names,
-        auto_list_rules=auto_list_rules,
-        old_table_names=old_table_names,
-        host_styles=host_styles,
-    )
+    report = html_import.import_and_drop_leftover(model, ctx, cursor, content, replaced_bookmarks=replaced_bm_names, struck_bookmarks=struck_bm_names, auto_list_rules=auto_list_rules, old_table_names=old_table_names, host_styles=host_styles)
     first_host = hosts[0] if hosts else None
     whole_hosts = hosts if keep_layout else (None, *hosts[1:])
     whole_stamped = host_para_props.imported_para_props(first_host) if keep_layout else {}
     new_elems: list[Any] | None = None
     if host_para_props.hosts_have_props(whole_hosts) or whole_stamped:
         new_elems = elements_in_span(text_obj, anchor, cursor, skip=skip)
-        host_para_props.restore_host_para_props(
-            model,
-            new_elems,
-            whole_hosts,
-            content,
-            stamped=whole_stamped,
-            first_host_kept=True,
-        )
+        host_para_props.restore_host_para_props(model, new_elems, whole_hosts, content, stamped=whole_stamped, first_host_kept=True)
     if layout.rejoin_list:
         if new_elems is None:
             new_elems = elements_in_span(text_obj, anchor, cursor, skip=skip)
         _rejoin_first_list(model, new_elems, layout.extracted.records, auto_list_rules.values())
     if kept_fields is not None and report.added_content:
-        field_restore.restore_flattened_fields(
-            model,
-            text_obj,
-            kept_fields,
-            elements_in_span(text_obj, anchor, cursor, skip=skip) if new_elems is None else new_elems,
-        )
+        field_restore.restore_flattened_fields(model, text_obj, kept_fields, elements_in_span(text_obj, anchor, cursor, skip=skip) if new_elems is None else new_elems)
     if not recording:
-        host_para_props.raise_if_direct_breaks_lost(
-            hosts,
-            (lambda: elements_in_span(text_obj, anchor, cursor, skip=skip)) if new_elems is None else new_elems,
-            code=break_error_code,
-        )
+        host_para_props.raise_if_direct_breaks_lost(hosts, (lambda: elements_in_span(text_obj, anchor, cursor, skip=skip)) if new_elems is None else new_elems, code=break_error_code)
     if recording and extend_bms and report.added_content:
-        extend_recorded_bookmarks(
-            model,
-            text_obj,
-            extend_bms,
-            anchor,
-            cursor,
-            markers=report.bookmark_markers,
-            block=True,
-            before_struck=struck_first,
-        )
+        extend_recorded_bookmarks(model, text_obj, extend_bms, anchor, cursor, markers=report.bookmark_markers, block=True, before_struck=struck_first)
     elif not recording and saved_bookmarks:
         restore_omitted_replaced_bookmarks(model, text_obj, anchor, cursor, saved_bookmarks)
     return report
 
 
-def lo_style_for_replaced_range(
-    content: str,
-    text_range: Any,
-    *,
-    edges: tuple[bool, bool] | None = None,
-) -> tuple[bool, write_report.StyleSkipCode | None]:
+def lo_style_for_replaced_range(content: str, text_range: Any, *, edges: tuple[bool, bool] | None = None) -> tuple[bool, write_report.StyleSkipCode | None]:
     """Determine whether to apply block data-lo-style, data-lo-list*, or data-lo-para on a replaced range.
 
     Whole-paragraph selections apply all block attributes. Partial selections mask the partial
@@ -739,16 +580,7 @@ def lo_style_for_replaced_range(
     return has_unmasked, "STYLE_IGNORED_PARTIAL_MATCH" if has_masked else None
 
 
-def insert_into_empty_paragraph(
-    model: Any,
-    ctx: Any,
-    cursor: Any,
-    content: str,
-    *,
-    apply_styles: bool,
-    recording: bool,
-    old_table_names: Sequence[str] = (),
-) -> write_report.WriteReport:
+def insert_into_empty_paragraph(model: Any, ctx: Any, cursor: Any, content: str, *, apply_styles: bool, recording: bool, old_table_names: Sequence[str] = ()) -> write_report.WriteReport:
     """Import *content* into an empty paragraph, opening a fresh paragraph when recording."""
     # Recording: the import would reuse the empty paragraph's node, and Reject's join keeps that
     # node with the imported style (sw_GetJoinFlags, docedt.cxx), so the content goes
@@ -760,15 +592,7 @@ def insert_into_empty_paragraph(
     # Not recording: the content takes the empty line; the leftover would otherwise
     # stay behind in the follow style of the paragraph
     # (SwTextNode::MakeNewTextNode, ndtxt.cxx).
-    return html_import.import_and_drop_leftover(
-        model,
-        ctx,
-        cursor,
-        content,
-        apply_styles=apply_styles,
-        merge_forward_after_table=not recording,
-        old_table_names=old_table_names,
-    )
+    return html_import.import_and_drop_leftover(model, ctx, cursor, content, apply_styles=apply_styles, merge_forward_after_table=not recording, old_table_names=old_table_names)
 
 
 class BlockReplacePlan(NamedTuple):
@@ -788,9 +612,7 @@ class BlockReplacePlan(NamedTuple):
     kept_fields: field_restore.RangeFields | None = None
 
 
-def block_range_replace_flags(
-    model: Any, rng: Any, content: str
-) -> BlockReplacePlan:
+def block_range_replace_flags(model: Any, rng: Any, content: str) -> BlockReplacePlan:
     """Compute replacement flags and pre-clear tail formatting, and snapshot every covered paragraph.
 
     Read these before *rng* is cleared. When ``whole_paragraphs`` is False the caller empties
@@ -814,16 +636,8 @@ def block_range_replace_flags(
     # paragraph_format captures BreakType/PageDescName/PageNumberOffset via HOST_PARA_PROPERTIES
     # so the rejoined tail keeps its break/page style; untracked writes verify restoration via
     # raise_if_direct_breaks_lost inside the undo group and roll back if any break is lost.
-    end_fmt = (
-        html_import.paragraph_format(text_obj.createTextCursorByRange(rng.getEnd()))
-        if skip_last
-        else None
-    )
-    auto_list_rules = (
-        html_import_styles.collect_auto_list_rules(model, text_obj, content)
-        if apply_styles
-        else None
-    )
+    end_fmt = html_import.paragraph_format(text_obj.createTextCursorByRange(rng.getEnd())) if skip_last else None
+    auto_list_rules = html_import_styles.collect_auto_list_rules(model, text_obj, content) if apply_styles else None
     if recording:
         rec_bms = tuple(recorded_range_bookmarks(model, rng))
         struck_bms = struck_bookmark_names(bookmarks_in_range(rng), rec_bms)
@@ -832,41 +646,16 @@ def block_range_replace_flags(
         # (tdf#119571, DocumentRedlineManager.cxx) runs lcl_CopyStyle from the first paragraph
         # onto every subsequent non-table paragraph in rng; snapshot them so
         # import_block_range_replace can restore them untracked after the caller's clear.
-        struck_fmts = (
-            _snapshot_struck_paragraphs(text_obj, rng, skip_first=True)
-            if skip_first
-            else ()
-        )
+        struck_fmts = _snapshot_struck_paragraphs(text_obj, rng, skip_first=True) if skip_first else ()
     else:
         rec_bms = ()
         struck_bms = frozenset()
         struck_fmts = ()
         kept_fields = None
-    return BlockReplacePlan(
-        apply_styles,
-        False,
-        note,
-        skip_first,
-        skip_last,
-        end_fmt,
-        auto_list_rules,
-        hosts,
-        rec_bms,
-        struck_bms,
-        struck_fmts,
-        kept_fields,
-    )
+    return BlockReplacePlan(apply_styles, False, note, skip_first, skip_last, end_fmt, auto_list_rules, hosts, rec_bms, struck_bms, struck_fmts, kept_fields)
 
 
-def _rejoin_recorded_tail(
-    model: Any,
-    text_obj: Any,
-    tail: Any,
-    *,
-    end_fmt: dict[str, Any] | None,
-    first_anchor: Any,
-    distinct_start_host: bool,
-) -> None:
+def _rejoin_recorded_tail(model: Any, text_obj: Any, tail: Any, *, end_fmt: dict[str, Any] | None, first_anchor: Any, distinct_start_host: bool) -> None:
     """Join the host paragraph's tail onto the last imported block of a recorded partial block write.
 
     ``SwHTMLParser::CallParser`` (sw/source/filter/html/swhtml.cxx) ends block HTML with a paragraph
@@ -894,9 +683,7 @@ def _rejoin_recorded_tail(
         return
     fmt: dict[str, Any] | None = end_fmt
     if distinct_start_host:
-        first_para = text_obj.createTextCursorByRange(
-            insert_start_from_anchor(text_obj, first_anchor, after).getStart()
-        )
+        first_para = text_obj.createTextCursorByRange(insert_start_from_anchor(text_obj, first_anchor, after).getStart())
         first_para.gotoStartOfParagraph(False)
         after_para = text_obj.createTextCursorByRange(after.getStart())
         after_para.gotoStartOfParagraph(False)
@@ -908,28 +695,10 @@ def _rejoin_recorded_tail(
         html_import.restore_paragraph_format(model, after, fmt)
 
 
-def import_block_range_replace(
-    model: Any,
-    ctx: Any,
-    rng: Any,
-    cursor: Any,
-    content: str,
-    plan: BlockReplacePlan,
-    *,
-    old_table_names: Sequence[str] = (),
-    break_error_code: str = "OBJECT_IN_REPLACE_RANGE",
-) -> write_report.WriteReport:
+def import_block_range_replace(model: Any, ctx: Any, rng: Any, cursor: Any, content: str, plan: BlockReplacePlan, *, old_table_names: Sequence[str] = (), break_error_code: str = "OBJECT_IN_REPLACE_RANGE") -> write_report.WriteReport:
     """Import block/mixed *content* into *rng* after ``block_range_replace_flags`` and the caller's clear."""
     if plan.whole_paragraphs:
-        report = _replace_whole_paragraphs(
-            model,
-            ctx,
-            rng,
-            content,
-            hosts=plan.hosts,
-            old_table_names=old_table_names,
-            break_error_code=break_error_code,
-        )
+        report = _replace_whole_paragraphs(model, ctx, rng, content, hosts=plan.hosts, old_table_names=old_table_names, break_error_code=break_error_code)
     else:
         text_obj = cursor.getText()
         recording = record_changes.is_recording_changes(model)
@@ -980,23 +749,14 @@ def import_block_range_replace(
                 if plan.end_fmt is not None:
                     tail_pos = text_obj.createTextCursorByRange(iso.right_mark.getEnd())
             elif report.added_content and recording:
-                _rejoin_recorded_tail(
-                    model,
-                    text_obj,
-                    cursor,
-                    end_fmt=plan.end_fmt,
-                    first_anchor=first_anchor,
-                    distinct_start_host=not after_struck and len(plan.hosts) > 1,
-                )
+                _rejoin_recorded_tail(model, text_obj, cursor, end_fmt=plan.end_fmt, first_anchor=first_anchor, distinct_start_host=not after_struck and len(plan.hosts) > 1)
         # Rejoining the tail leaves the merged last paragraph with the imported block's format, so
         # restore the tail's original style, direct properties, and numbering (ListId, level, restart)
         # like a paste. Skip when the tail stayed in the first imported paragraph (single-paragraph
         # replace keeps the leading host paragraph). While recording, tail_pos is None and
         # _rejoin_recorded_tail handles the restore above.
         if plan.end_fmt is not None and tail_pos is not None:
-            first_para = text_obj.createTextCursorByRange(
-                insert_start_from_anchor(text_obj, first_anchor, cursor).getStart()
-            )
+            first_para = text_obj.createTextCursorByRange(insert_start_from_anchor(text_obj, first_anchor, cursor).getStart())
             first_para.gotoStartOfParagraph(False)
             tail_para = text_obj.createTextCursorByRange(tail_pos.getStart())
             tail_para.gotoStartOfParagraph(False)
@@ -1011,50 +771,21 @@ def import_block_range_replace(
         # slot 0 takes hosts[0], and later elements are unmapped on count mismatch.
         if len(plan.hosts) > 1:
             tail = 1 if plan.skip_last_style else 0
-            partial_hosts = (
-                None if plan.skip_first_style else plan.hosts[0],
-                *plan.hosts[1 : len(plan.hosts) - tail],
-            )
+            partial_hosts = (None if plan.skip_first_style else plan.hosts[0], *plan.hosts[1 : len(plan.hosts) - tail])
             partial_stamped = host_para_props.imported_para_props(target)
             new_elems: list[Any] | None = None
             if host_para_props.hosts_have_props(partial_hosts) or partial_stamped:
                 new_elems = elements_in_span(text_obj, first_anchor, cursor, skip=skip)
-                host_para_props.restore_host_para_props(
-                    model,
-                    new_elems[: len(new_elems) - tail],
-                    partial_hosts,
-                    content,
-                    stamped=partial_stamped,
-                    first_host_kept=True,
-                )
+                host_para_props.restore_host_para_props(model, new_elems[: len(new_elems) - tail], partial_hosts, content, stamped=partial_stamped, first_host_kept=True)
             if not recording:
-                host_para_props.raise_if_direct_breaks_lost(
-                    plan.hosts,
-                    (lambda: elements_in_span(text_obj, first_anchor, cursor, skip=skip)) if new_elems is None else new_elems,
-                    partial_last=plan.skip_last_style,
-                    code=break_error_code,
-                )
+                host_para_props.raise_if_direct_breaks_lost(plan.hosts, (lambda: elements_in_span(text_obj, first_anchor, cursor, skip=skip)) if new_elems is None else new_elems, partial_last=plan.skip_last_style, code=break_error_code)
         # Snapshot was taken in block_range_replace_flags before the caller cleared rng.
         # _rejoin_recorded_tail has already deleted the import's trailing break, so
         # imported_span holds only the imported text with boundary paragraphs clipped.
         if plan.kept_fields is not None and report.added_content:
-            field_restore.restore_flattened_fields(
-                model,
-                text_obj,
-                plan.kept_fields,
-                list(iter_elements(imported_span(text_obj, first_anchor, cursor).createEnumeration())),
-            )
+            field_restore.restore_flattened_fields(model, text_obj, plan.kept_fields, list(iter_elements(imported_span(text_obj, first_anchor, cursor).createEnumeration())))
         if plan.recorded_bookmarks and report.added_content:
-            extend_recorded_bookmarks(
-                model,
-                text_obj,
-                plan.recorded_bookmarks,
-                first_anchor,
-                cursor,
-                markers=report.bookmark_markers,
-                block=len(plan.hosts) > 1,
-                partial_first=plan.skip_first_style,
-            )
+            extend_recorded_bookmarks(model, text_obj, plan.recorded_bookmarks, first_anchor, cursor, markers=report.bookmark_markers, block=len(plan.hosts) > 1, partial_first=plan.skip_first_style)
     if plan.note:
         report.style_skips.append(plan.note)
     return report

@@ -17,14 +17,7 @@ def register_framework_ui_hooks() -> None:
     def _thread_violation_ui(uno_ctx: Any, title: str, full_msg: str) -> None:
         from plugin.chatbot.dialogs import msgbox_with_report
 
-        msgbox_with_report(
-            uno_ctx,
-            title,
-            full_msg,
-            reportable=True,
-            report_title="UNO thread violation",
-            report_extra=full_msg,
-        )
+        msgbox_with_report(uno_ctx, title, full_msg, reportable=True, report_title="UNO thread violation", report_extra=full_msg)
 
     set_thread_violation_ui(_thread_violation_ui)
 
@@ -33,14 +26,7 @@ def register_framework_ui_hooks() -> None:
         from plugin.framework.i18n import _
         from plugin.framework.uno_context import get_ctx
 
-        msgbox_with_report(
-            uno_ctx or get_ctx(),
-            _("Error"),
-            detail,
-            reportable=True,
-            report_title=report_title,
-            report_extra=str(exc),
-        )
+        msgbox_with_report(uno_ctx or get_ctx(), _("Error"), detail, reportable=True, report_title=report_title, report_extra=str(exc))
 
     set_action_error_ui(_action_error_ui)
 

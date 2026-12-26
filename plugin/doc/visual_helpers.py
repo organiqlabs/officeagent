@@ -24,14 +24,7 @@ if TYPE_CHECKING:
 from com.sun.star.awt import Point
 from com.sun.star.awt.FontSlant import ITALIC, NONE
 
-from plugin.framework.doc_type import (
-    DOCUMENT_SERVICES,
-    WEB_DOCUMENT_SERVICE,
-    DocumentType,
-    doc_type_label_for_enum,
-    get_document_type,
-    is_writer,
-)
+from plugin.framework.doc_type import DOCUMENT_SERVICES, WEB_DOCUMENT_SERVICE, DocumentType, doc_type_label_for_enum, get_document_type, is_writer
 from plugin.doc.compound_undo import UndoLock
 from plugin.doc.text_helpers import FAILED, KeepViewSelection
 from plugin.framework.color import parse_color_to_uno_int
@@ -44,21 +37,13 @@ log = logging.getLogger(__name__)
 WRITER_GRAPHIC_SERVICE = "com.sun.star.text.TextGraphicObject"
 _TEXT_GRAPHIC_SERVICE = "com.sun.star.text.GraphicObject"
 DRAW_GRAPHIC_SERVICE = "com.sun.star.drawing.GraphicObjectShape"
-TRACKED_IMAGE_DELETE_MESSAGE = (
-    "Image marked for deletion as a tracked change: it stays in the document until the user accepts the change."
-)
+TRACKED_IMAGE_DELETE_MESSAGE = "Image marked for deletion as a tracked change: it stays in the document until the user accepts the change."
 
 SHAPE_TOOL_UNO_SERVICES = list(DOCUMENT_SERVICES)
 
 # IDL order of com.sun.star.text.TextContentAnchorType. image_set_properties
 # and frame_set_properties write these same integers.
-_ANCHOR_TYPE_INDEX = {
-    "AT_PARAGRAPH": 0,
-    "AS_CHARACTER": 1,
-    "AT_PAGE": 2,
-    "AT_FRAME": 3,
-    "AT_CHARACTER": 4,
-}
+_ANCHOR_TYPE_INDEX = {"AT_PARAGRAPH": 0, "AS_CHARACTER": 1, "AT_PAGE": 2, "AT_FRAME": 3, "AT_CHARACTER": 4}
 
 
 def anchor_type_index(raw: Any) -> int | None:
@@ -209,16 +194,7 @@ def _font_slant(italic: bool) -> Any:
     return ITALIC if italic else NONE
 
 
-def apply_character_properties(
-    target: Any,
-    *,
-    font_name: str | None = None,
-    font_size_pt: float | int | None = None,
-    bold: bool | None = None,
-    italic: bool | None = None,
-    color: Any = None,
-    underline: int | None = None,
-) -> dict[str, bool]:
+def apply_character_properties(target: Any, *, font_name: str | None = None, font_size_pt: float | int | None = None, bold: bool | None = None, italic: bool | None = None, color: Any = None, underline: int | None = None) -> dict[str, bool]:
     """Batch-set common Char* properties via :func:`safe_set_property`.
 
     Returns a map of UNO property name → whether the set succeeded. Missing keys
@@ -490,12 +466,7 @@ class GraphicEntry(tuple[str, Any]):
 class AmbiguousGraphicNameError(ValueError):
     """Raised when looking up a graphic by name matches multiple objects across sheets or on a Writer draw page."""
 
-    def __init__(
-        self,
-        message: str,
-        sheet_indices: list[int] | None = None,
-        shape_indices: list[int] | None = None,
-    ) -> None:
+    def __init__(self, message: str, sheet_indices: list[int] | None = None, shape_indices: list[int] | None = None) -> None:
         super().__init__(message)
         self.sheet_indices: list[int] = sheet_indices or []
         self.shape_indices: list[int] = shape_indices or []
@@ -673,20 +644,13 @@ def _delete_writer_graphic_tracked(ctx: Any, doc: Any, graphic: Any) -> None:
             with KeepViewSelection(controller):
                 controller.select(graphic)
                 sel = controller.getSelection()
-                if (
-                    sel is not None
-                    and sel.supportsService(WRITER_GRAPHIC_SERVICE)
-                    and sel.getName() == graphic.getName()
-                ):
+                if sel is not None and sel.supportsService(WRITER_GRAPHIC_SERVICE) and sel.getName() == graphic.getName():
                     result = execute_dispatch(ctx, controller, ".uno:Delete")
         except Exception as exc:
             reraise_if_disposed(exc)
             raise ToolExecutionError(_("Could not delete the image: %s") % exc, code="IMAGE_DELETE_FAILED") from exc
     if result is None or result.State != _DISPATCH_SUCCESS:
-        raise ToolExecutionError(
-            _("LibreOffice cannot record deleting this image as a tracked change, so it was kept. Ask the user to delete it."),
-            code="IMAGE_DELETE_NOT_TRACKABLE",
-        )
+        raise ToolExecutionError(_("LibreOffice cannot record deleting this image as a tracked change, so it was kept. Ask the user to delete it."), code="IMAGE_DELETE_NOT_TRACKABLE")
 
 
 def delete_graphic(ctx: Any, doc: Any, graphic: Any) -> bool:
@@ -715,19 +679,10 @@ def delete_graphic(ctx: Any, doc: Any, graphic: Any) -> bool:
     return False
 
 
-def get_graphic_object_by_name(
-    doc: Any,
-    image_name: str,
-    doc_type: str | None = None,
-    sheet_index: int | None = None,
-) -> Any | None:
+def get_graphic_object_by_name(doc: Any, image_name: str, doc_type: str | None = None, sheet_index: int | None = None) -> Any | None:
     if not image_name:
         return None
-    matches = [
-        (item[1], item.sheet_index, item.shape_index)
-        for item in list_graphic_objects(doc, doc_type=doc_type)
-        if item[0] == image_name
-    ]
+    matches = [(item[1], item.sheet_index, item.shape_index) for item in list_graphic_objects(doc, doc_type=doc_type) if item[0] == image_name]
     if sheet_index is not None:
         return next((graphic for graphic, idx, _shape_idx in matches if idx == sheet_index), None)
     if len(matches) == 1:
@@ -736,24 +691,14 @@ def get_graphic_object_by_name(
         return None
     sheet_indices = [idx for _g, idx, _s in matches if idx is not None]
     if sheet_indices:
-        raise AmbiguousGraphicNameError(
-            f"Several shapes named '{image_name}' (sheets {sheet_indices}); specify sheet_index.",
-            sheet_indices=sheet_indices,
-        )
+        raise AmbiguousGraphicNameError(f"Several shapes named '{image_name}' (sheets {sheet_indices}); specify sheet_index.", sheet_indices=sheet_indices)
     shape_indices = [s for _g, _idx, s in matches if s is not None]
     idx_info = f" at draw-page indexes {', '.join(str(i) for i in shape_indices)}" if shape_indices else ""
-    raise AmbiguousGraphicNameError(
-        f"Several objects named '{image_name}'{idx_info}; rename one with shape_upsert(action='edit', index=N, name=...) or delete one with shape_delete(index=N).",
-        shape_indices=shape_indices,
-    )
+    raise AmbiguousGraphicNameError(f"Several objects named '{image_name}'{idx_info}; rename one with shape_upsert(action='edit', index=N, name=...) or delete one with shape_delete(index=N).", shape_indices=shape_indices)
 
 
 def no_image_selected_error(doc: Any) -> ToolExecutionError:
-    message = (
-        _("Select an embedded image (or a range containing images), then Run again.")
-        if is_writer(doc)
-        else _("Select an embedded image, then Run again.")
-    )
+    message = _("Select an embedded image (or a range containing images), then Run again.") if is_writer(doc) else _("Select an embedded image, then Run again.")
     return ToolExecutionError(message, code="NO_IMAGE_SELECTED")
 
 
@@ -767,11 +712,7 @@ def find_image(doc: Any, image_name: str, graphic: Any | None = None) -> Any:
     if image_name:
         found = get_graphic_object_by_name(doc, image_name)
         if found is None:
-            raise ToolExecutionError(
-                _("Image '{name}' not found. Use image_list or leave image_name empty and select the graphic.").format(name=image_name),
-                code="IMAGE_NOT_FOUND",
-                details={"image_name": image_name},
-            )
+            raise ToolExecutionError(_("Image '{name}' not found. Use image_list or leave image_name empty and select the graphic.").format(name=image_name), code="IMAGE_NOT_FOUND", details={"image_name": image_name})
         return found
     found = selected_graphic_object(doc)
     if found is None:

@@ -9,17 +9,7 @@ import uno
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from plugin.writer.specialized.sections import (
-    SectionCreate,
-    SectionDelete,
-    SectionGetInfo,
-    SectionRename,
-    SectionSetColumns,
-    SectionSetMargins,
-    SectionSetPassword,
-    SectionSetProtection,
-    SectionSetVisibility,
-)
+from plugin.writer.specialized.sections import SectionCreate, SectionDelete, SectionGetInfo, SectionRename, SectionSetColumns, SectionSetMargins, SectionSetPassword, SectionSetProtection, SectionSetVisibility
 from tests.writer.doc_builders import body_paragraphs, body_texts
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 
@@ -75,12 +65,7 @@ def test_section_create_keeps_paragraphs_uno(ctx, doc):
     assert paras_after[2].getPropertyValue("TextSection").getName() == "Cols"
     assert paras_after[3].getPropertyValue("TextSection") is None
 
-    res_tail = SectionCreate().execute(
-        tctx,
-        name="Tail",
-        locator="paragraph:4",
-        end_locator="paragraph:5",
-    )
+    res_tail = SectionCreate().execute(tctx, name="Tail", locator="paragraph:4", end_locator="paragraph:5")
     assert res_tail["status"] == "ok"
     paras_tail = body_paragraphs(doc.getText())
     assert paras_tail[4].getPropertyValue("TextSection").getName() == "Tail"
@@ -90,12 +75,7 @@ def test_section_create_keeps_paragraphs_uno(ctx, doc):
     assert dup["status"] == "error"
     assert doc.getTextSections().getCount() == 2
 
-    overlap = SectionCreate().execute(
-        tctx,
-        name="Overlap",
-        locator="paragraph:2",
-        end_locator="paragraph:3",
-    )
+    overlap = SectionCreate().execute(tctx, name="Overlap", locator="paragraph:2", end_locator="paragraph:3")
     assert overlap["status"] == "error"
     assert overlap["code"] == "CREATE_SECTION_FAILED"
     assert doc.getTextSections().getCount() == 2
@@ -117,18 +97,10 @@ def test_section_columns_and_protection_saved_uno(ctx, doc):
     text_ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
     style_ns = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
     fo_ns = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
-    cols_elem = next(
-        el
-        for el in root.iter(f"{{{text_ns}}}section")
-        if el.attrib.get(f"{{{text_ns}}}name") == "Cols"
-    )
+    cols_elem = next(el for el in root.iter(f"{{{text_ns}}}section") if el.attrib.get(f"{{{text_ns}}}name") == "Cols")
     assert cols_elem.attrib.get(f"{{{text_ns}}}protected") == "true"
     style_name = cols_elem.attrib[f"{{{text_ns}}}style-name"]
-    style_elem = next(
-        el
-        for el in root.iter(f"{{{style_ns}}}style")
-        if el.attrib.get(f"{{{style_ns}}}name") == style_name
-    )
+    style_elem = next(el for el in root.iter(f"{{{style_ns}}}style") if el.attrib.get(f"{{{style_ns}}}name") == style_name)
     columns_elem = style_elem.find(f".//{{{style_ns}}}columns")
     assert columns_elem is not None
     assert columns_elem.attrib.get(f"{{{fo_ns}}}column-count") == "2"
@@ -297,9 +269,7 @@ def test_section_password_round_trip_uno(ctx, doc):
 
     xml_after = _save_odt_content_xml(doc)
     root_after = ET.fromstring(xml_after)
-    sec_elem_after = next(
-        el for el in root_after.iter(f"{{{text_ns}}}section") if el.attrib.get(f"{{{text_ns}}}name") == "Secret"
-    )
+    sec_elem_after = next(el for el in root_after.iter(f"{{{text_ns}}}section") if el.attrib.get(f"{{{text_ns}}}name") == "Secret")
     assert f"{{{text_ns}}}protection-key" not in sec_elem_after.attrib
 
 
@@ -566,9 +536,7 @@ def test_section_create_refuses_protected_content_uno(ctx, doc):
         assert inside["code"] == "PROTECTED_SECTION", inside
         assert not doc.getTextSections().hasByName("New")
 
-        enclosing = SectionCreate().execute(
-            tctx, name="New", locator="paragraph:0", end_locator="paragraph:2"
-        )
+        enclosing = SectionCreate().execute(tctx, name="New", locator="paragraph:0", end_locator="paragraph:2")
         assert enclosing["status"] == "error", enclosing
         assert enclosing["code"] == "PROTECTED_SECTION", enclosing
         assert not doc.getTextSections().hasByName("New")
@@ -627,15 +595,9 @@ def test_section_set_columns_omitted_spacing_same_count_preserves_custom_layout_
     text_cols.setColumns(tuple(cols))
     sec.setPropertyValue("TextColumns", text_cols)
 
-    expected = [
-        (c.Width, c.LeftMargin, c.RightMargin)
-        for c in sec.getPropertyValue("TextColumns").getColumns()
-    ]
+    expected = [(c.Width, c.LeftMargin, c.RightMargin) for c in sec.getPropertyValue("TextColumns").getColumns()]
 
     res = SectionSetColumns().execute(tctx, name="CustomCols", column_count=3)
     assert res["status"] == "ok", res
-    actual = [
-        (c.Width, c.LeftMargin, c.RightMargin)
-        for c in sec.getPropertyValue("TextColumns").getColumns()
-    ]
+    actual = [(c.Width, c.LeftMargin, c.RightMargin) for c in sec.getPropertyValue("TextColumns").getColumns()]
     assert actual == expected

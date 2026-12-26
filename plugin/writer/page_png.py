@@ -40,18 +40,14 @@ def write_page_png(page: int, export: Callable[[str], None]) -> tuple[bytes | No
             best_effort(lambda: os.remove(tmp_path), "page render: remove temp png failed")
 
 
-def export_current_page_png(
-    doc: Any,
-    page: int,
-    *,
-    pixel_size: tuple[int, int] | None = None,
-) -> tuple[bytes | None, str | None]:
+def export_current_page_png(doc: Any, page: int, *, pixel_size: tuple[int, int] | None = None) -> tuple[bytes | None, str | None]:
     """Export the page of *doc*'s view cursor (or page 1 when the view has no view cursor) to PNG.
 
     Uses ``DocumentToGraphicRenderer::getCurrentPageWriter``
     (``svtools/source/filter/DocumentToGraphicRenderer.cxx``), which falls back to page 1 when
     there is no view cursor. *page* only names the page in error text.
     """
+
     def export(tmp_path: str) -> None:
         url = uno.systemPathToFileUrl(tmp_path)
         if pixel_size is None:
@@ -61,24 +57,8 @@ def export_current_page_png(
         # FilterData must travel as a typed Any through uno.invoke; a plain tuple is dropped and the
         # page renders at 96 DPI (same as image_mark.bake). GraphicExportFilter ignores the
         # target unless both PixelWidth and PixelHeight are non-zero (GraphicExportFilter.cxx filterRenderDocument).
-        filter_data = uno_any(
-            "[]com.sun.star.beans.PropertyValue",
-            (PropertyValue(Name="PixelWidth", Value=w), PropertyValue(Name="PixelHeight", Value=h)),
-        )
-        uno.invoke(
-            unwrap_uno(doc),
-            "storeToURL",
-            cast(
-                "tuple[Any, ...]",
-                (
-                    url,
-                    (
-                        PropertyValue(Name="FilterName", Value="writer_png_Export"),
-                        PropertyValue(Name="FilterData", Value=filter_data),
-                    ),
-                ),
-            ),
-        )
+        filter_data = uno_any("[]com.sun.star.beans.PropertyValue", (PropertyValue(Name="PixelWidth", Value=w), PropertyValue(Name="PixelHeight", Value=h)))
+        uno.invoke(unwrap_uno(doc), "storeToURL", cast("tuple[Any, ...]", (url, (PropertyValue(Name="FilterName", Value="writer_png_Export"), PropertyValue(Name="FilterData", Value=filter_data)))))
 
     return write_page_png(page, export)
 

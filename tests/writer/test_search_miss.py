@@ -3,13 +3,10 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Search miss diagnostics. No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 
-from plugin.writer.search_miss import (
-    build_search_not_found_response,
-    closest_mismatch,
-    old_content_covers_most,
-)
+from plugin.writer.search_miss import build_search_not_found_response, closest_mismatch, old_content_covers_most
 
 
 def test_not_found_hints_at_pending_tracked_deletions():
@@ -138,15 +135,8 @@ def test_build_search_not_found_response_oversized_with_near_miss():
     doc.getRedlines.return_value.hasElements.return_value = False
     # 120-char needle is > half of 200-char doc, but has a closest mismatch
     needle = "A" * 120
-    closest = {
-        "closest_match": "A" * 16 + "…",
-        "diff_at": 119,
-        "message": "closest match starts '...', differs at character 119: A vs B",
-    }
-    with (
-        patch("plugin.writer.search_miss.get_document_length", return_value=200),
-        patch("plugin.writer.search_miss.search_closest_mismatch", return_value=closest),
-    ):
+    closest = {"closest_match": "A" * 16 + "…", "diff_at": 119, "message": "closest match starts '...', differs at character 119: A vs B"}
+    with patch("plugin.writer.search_miss.get_document_length", return_value=200), patch("plugin.writer.search_miss.search_closest_mismatch", return_value=closest):
         resp = build_search_not_found_response(doc, needle, refuse_oversized=True)
     assert resp["status"] == "error"
     assert "target='full_document'" not in resp["message"]
@@ -154,10 +144,7 @@ def test_build_search_not_found_response_oversized_with_near_miss():
     assert resp.get("oversized") is not True
 
     # When no closest mismatch is found, oversized refusal triggers
-    with (
-        patch("plugin.writer.search_miss.get_document_length", return_value=200),
-        patch("plugin.writer.search_miss.search_closest_mismatch", return_value=None),
-    ):
+    with patch("plugin.writer.search_miss.get_document_length", return_value=200), patch("plugin.writer.search_miss.search_closest_mismatch", return_value=None):
         resp_oversized = build_search_not_found_response(doc, needle, refuse_oversized=True)
     assert resp_oversized["status"] == "error"
     assert "target='full_document'" in resp_oversized["message"]
@@ -191,10 +178,7 @@ def test_build_search_not_found_response_explains_field_or_object_in_visible_tex
 
 
 def test_search_not_found_note_uses_caller_subject_and_caps_kinds_separately():
-    from plugin.writer.search_miss import (
-        _MISS_ANCHOR_SCAN_LIMIT,
-        build_search_not_found_response,
-    )
+    from plugin.writer.search_miss import _MISS_ANCHOR_SCAN_LIMIT, build_search_not_found_response
 
     class _Cur:
         def __init__(self, left: str, right: str, side: str) -> None:
@@ -300,11 +284,7 @@ def test_search_not_found_note_uses_caller_subject_and_caps_kinds_separately():
     field_obj = _Obj(_Anchor("Page ", "A", " of the deal."))
     doc = _Doc(unrelated, [field_obj])
 
-    with (
-        patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None),
-        patch("plugin.writer.search_miss.get_search_miss_haystack", return_value="Page A of the deal."),
-        patch("plugin.writer.search_miss.document_has_tracked_deletions", return_value=False),
-    ):
+    with patch("plugin.writer.search_miss.drawing_shape_containing", return_value=None), patch("plugin.writer.search_miss.get_search_miss_haystack", return_value="Page A of the deal."), patch("plugin.writer.search_miss.document_has_tracked_deletions", return_value=False):
         resp = build_search_not_found_response(doc, "Page of the", subject="search_text")
 
     assert resp["code"] == "OLD_CONTENT_NOT_FOUND"
@@ -314,10 +294,7 @@ def test_search_not_found_note_uses_caller_subject_and_caps_kinds_separately():
 
 
 def test_iter_miss_anchors_counts_comments_toward_field_cap():
-    from plugin.writer.search_miss import (
-        _MISS_ANCHOR_SCAN_LIMIT,
-        _iter_miss_anchors,
-    )
+    from plugin.writer.search_miss import _MISS_ANCHOR_SCAN_LIMIT, _iter_miss_anchors
 
     class _Field:
         def __init__(self, is_comment: bool) -> None:

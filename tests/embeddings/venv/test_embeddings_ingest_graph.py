@@ -22,12 +22,7 @@ def test_ingest_paragraphs_invokes_graph(tmp_path):
         mock_graph = MagicMock()
         mock_graph.invoke.return_value = {"upserted": 1, "dim": 384}
         mock_graph_factory.return_value = mock_graph
-        result = embeddings_ingest_graph.ingest_paragraphs(
-            str(tmp_path / "corpus.db"),
-            str(meta_path),
-            "all-MiniLM-L6-v2",
-            [{"text": "hello", "doc_url": "file:///a.odt", "para_index": 0, "content_hash": "h", "file_mtime": 1.0}],
-        )
+        result = embeddings_ingest_graph.ingest_paragraphs(str(tmp_path / "corpus.db"), str(meta_path), "all-MiniLM-L6-v2", [{"text": "hello", "doc_url": "file:///a.odt", "para_index": 0, "content_hash": "h", "file_mtime": 1.0}])
     assert result["indexed"] == 1
     assert result["storage_backend"] == "sqlite_vec"
 
@@ -43,31 +38,28 @@ def test_ingest_paragraphs_empty_rows_skip_graph_unless_filling_gaps(tmp_path):
         mock_graph = MagicMock()
         mock_graph.invoke.return_value = {"upserted": 2, "dim": 4}
         mock_graph_factory.return_value = mock_graph
-        filled = embeddings_ingest_graph.ingest_paragraphs(
-            db_path,
-            str(meta_path),
-            "all-MiniLM-L6-v2",
-            [],
-            fill_vector_gaps=True,
-        )
+        filled = embeddings_ingest_graph.ingest_paragraphs(db_path, str(meta_path), "all-MiniLM-L6-v2", [], fill_vector_gaps=True)
     assert filled["indexed"] == 2
     mock_graph.invoke.assert_called_once()
 
+
 def test_embed_and_upsert_batches_emits_heartbeats():
     mock_heartbeats = []
+
     def _hb(payload):
         mock_heartbeats.append(payload)
 
     # We mock enough to run the batching logic inside embed_and_upsert_batches.
-    with patch("plugin.embeddings.venv.embeddings_ingest_graph.connect_corpus_db") as mock_connect, \
-         patch("plugin.embeddings.venv.embeddings_sqlite._load_vec_extension"), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph.CorpusMeta.load", return_value=MagicMock(is_valid=True, dim=384)), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph.ensure_schema"), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph.embed_texts", return_value={"dim": 384, "vectors": [[0.1]*384]*2}), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph.upsert_chunk_with_vector"), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph.corpus_chunk_count", return_value=2), \
-         patch("plugin.embeddings.venv.embeddings_ingest_graph._write_meta"):
-
+    with (
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.connect_corpus_db") as mock_connect,
+        patch("plugin.embeddings.venv.embeddings_sqlite._load_vec_extension"),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.CorpusMeta.load", return_value=MagicMock(is_valid=True, dim=384)),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.ensure_schema"),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.embed_texts", return_value={"dim": 384, "vectors": [[0.1] * 384] * 2}),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.upsert_chunk_with_vector"),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph.corpus_chunk_count", return_value=2),
+        patch("plugin.embeddings.venv.embeddings_ingest_graph._write_meta"),
+    ):
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchone.return_value = None
         mock_conn.execute.return_value.fetchall.return_value = []
@@ -79,11 +71,8 @@ def test_embed_and_upsert_batches_emits_heartbeats():
             "model": "dummy-model",
             "build_fts": True,
             "build_vectors": True,
-            "chunks": [
-                {"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 10, "text": "hello"},
-                {"doc_url": "file:///a.odt", "para_index": 1, "char_start": 0, "char_end": 10, "text": "world"},
-            ],
-            "heartbeat_fn": _hb
+            "chunks": [{"doc_url": "file:///a.odt", "para_index": 0, "char_start": 0, "char_end": 10, "text": "hello"}, {"doc_url": "file:///a.odt", "para_index": 1, "char_start": 0, "char_end": 10, "text": "world"}],
+            "heartbeat_fn": _hb,
         }
 
         # Override batch size for test
@@ -99,14 +88,8 @@ def test_write_meta_preserves_host_fields(tmp_path):
     from plugin.embeddings.venv.embeddings_ingest_graph import _write_meta
 
     meta_path = tmp_path / "corpus_meta.json"
-    meta_path.write_text(
-        json.dumps({"row_count": "100", "host_token": "secret123"}),
-        encoding="utf-8",
-    )
-    state = {
-        "meta_path": str(meta_path),
-        "model": "test-model-name",
-    }
+    meta_path.write_text(json.dumps({"row_count": "100", "host_token": "secret123"}), encoding="utf-8")
+    state = {"meta_path": str(meta_path), "model": "test-model-name"}
     _write_meta(state, chunk_count_override=42, dim=384)
 
     saved = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -201,24 +184,7 @@ def test_cold_model_metadata_swallows_pysqlite3_operational_error(tmp_path, monk
     meta_path = tmp_path / "corpus_meta.json"
     meta_path.write_text(json.dumps({"embedding_model": "all-MiniLM-L6-v2"}), encoding="utf-8")
     db_path = tmp_path / "corpus.db"
-    state = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": "all-MiniLM-L6-v2",
-        "build_fts": True,
-        "build_vectors": True,
-        "chunks": [
-            {
-                "doc_url": "file:///tmp/a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 12,
-                "content_hash": "abc",
-                "text": "hello world",
-            }
-        ],
-        "delete_keys": [],
-    }
+    state = {"db_path": str(db_path), "meta_path": str(meta_path), "model": "all-MiniLM-L6-v2", "build_fts": True, "build_vectors": True, "chunks": [{"doc_url": "file:///tmp/a.odt", "para_index": 0, "char_start": 0, "char_end": 12, "content_hash": "abc", "text": "hello world"}], "delete_keys": []}
     delete_stale(state)
 
     conn = connect_corpus_db(db_path)
@@ -231,14 +197,7 @@ def test_cold_model_metadata_swallows_pysqlite3_operational_error(tmp_path, monk
         conn.close()
 
     # embed_and_upsert_batches hits the same lookup before any vec0 DDL.
-    empty = {
-        "db_path": str(tmp_path / "embed.db"),
-        "meta_path": str(meta_path),
-        "model": "all-MiniLM-L6-v2",
-        "build_fts": False,
-        "build_vectors": True,
-        "chunks": [],
-    }
+    empty = {"db_path": str(tmp_path / "embed.db"), "meta_path": str(meta_path), "model": "all-MiniLM-L6-v2", "build_fts": False, "build_vectors": True, "chunks": []}
     assert embed_and_upsert_batches(empty) == {"upserted": 0, "dim": 0}
 
 
@@ -248,24 +207,7 @@ def test_delete_stale_skips_vec_schema_until_dim_known(tmp_path):
     meta_path = tmp_path / "corpus_meta.json"
     meta_path.write_text(json.dumps({"embedding_model": "all-MiniLM-L6-v2"}), encoding="utf-8")
 
-    state = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": "all-MiniLM-L6-v2",
-        "build_fts": True,
-        "build_vectors": True,
-        "chunks": [
-            {
-                "doc_url": "file:///tmp/a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 12,
-                "content_hash": "abc",
-                "text": "hello world",
-            }
-        ],
-        "delete_keys": [],
-    }
+    state = {"db_path": str(db_path), "meta_path": str(meta_path), "model": "all-MiniLM-L6-v2", "build_fts": True, "build_vectors": True, "chunks": [{"doc_url": "file:///tmp/a.odt", "para_index": 0, "char_start": 0, "char_end": 12, "content_hash": "abc", "text": "hello world"}], "delete_keys": []}
     delete_stale(state)
 
     conn = connect_corpus_db(db_path)
@@ -301,37 +243,15 @@ def test_embed_and_upsert_batches_calls_embed_in_windows(tmp_path, monkeypatch):
     meta_path = tmp_path / "corpus_meta.json"
     meta_path.write_text(json.dumps({"embedding_model": "test-model"}), encoding="utf-8")
 
-    chunks = [
-        {
-            "doc_url": "file:///tmp/a.odt",
-            "para_index": i,
-            "char_start": 0,
-            "char_end": 4,
-            "content_hash": f"h{i}",
-            "text": f"text{i}",
-        }
-        for i in range(5)
-    ]
-    state = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": "test-model",
-        "build_fts": False,
-        "build_vectors": True,
-        "chunks": chunks,
-    }
+    chunks = [{"doc_url": "file:///tmp/a.odt", "para_index": i, "char_start": 0, "char_end": 4, "content_hash": f"h{i}", "text": f"text{i}"} for i in range(5)]
+    state = {"db_path": str(db_path), "meta_path": str(meta_path), "model": "test-model", "build_fts": False, "build_vectors": True, "chunks": chunks}
 
     embed_calls: list[list[str]] = []
 
     def _fake_embed(model: str, texts: list[str], **kwargs: object) -> dict:
         embed_calls.append(list(texts))
         dim = 4
-        return {
-            "model": model,
-            "dim": dim,
-            "vectors": [[0.1, 0.2, 0.3, 0.4] for _ in texts],
-            "indices": list(range(len(texts))),
-        }
+        return {"model": model, "dim": dim, "vectors": [[0.1, 0.2, 0.3, 0.4] for _ in texts], "indices": list(range(len(texts)))}
 
     with patch("plugin.embeddings.venv.embeddings_ingest_graph.embed_texts", side_effect=_fake_embed):
         result = embed_and_upsert_batches(state)
@@ -367,23 +287,7 @@ def test_embed_fts_only_does_not_reupsert_orphan_chunks_without_vectors(tmp_path
     finally:
         conn.close()
 
-    state = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": "test-model",
-        "build_fts": True,
-        "build_vectors": False,
-        "chunks": [
-            {
-                "doc_url": "file:///new.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 3,
-                "content_hash": "n1",
-                "text": "new",
-            }
-        ],
-    }
+    state = {"db_path": str(db_path), "meta_path": str(meta_path), "model": "test-model", "build_fts": True, "build_vectors": False, "chunks": [{"doc_url": "file:///new.odt", "para_index": 0, "char_start": 0, "char_end": 3, "content_hash": "n1", "text": "new"}]}
     result = embed_and_upsert_batches(state)
     assert result["upserted"] == 1
     conn = connect_corpus_db(db_path)
@@ -435,31 +339,10 @@ def test_relative_age_expiry_cleanup(tmp_path):
         conn.close()
 
     # 2. Run embed_and_upsert_batches for active-model
-    state = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": "active-model",
-        "build_fts": False,
-        "build_vectors": True,
-        "chunks": [
-            {
-                "doc_url": "file:///tmp/a.odt",
-                "para_index": 0,
-                "char_start": 0,
-                "char_end": 4,
-                "content_hash": "h0",
-                "text": "text0",
-            }
-        ],
-    }
+    state = {"db_path": str(db_path), "meta_path": str(meta_path), "model": "active-model", "build_fts": False, "build_vectors": True, "chunks": [{"doc_url": "file:///tmp/a.odt", "para_index": 0, "char_start": 0, "char_end": 4, "content_hash": "h0", "text": "text0"}]}
 
     def _fake_embed(model: str, texts: list[str], **kwargs: object) -> dict:
-        return {
-            "model": model,
-            "dim": 4,
-            "vectors": [[0.1, 0.2, 0.3, 0.4] for _ in texts],
-            "indices": list(range(len(texts))),
-        }
+        return {"model": model, "dim": 4, "vectors": [[0.1, 0.2, 0.3, 0.4] for _ in texts], "indices": list(range(len(texts)))}
 
     with patch("plugin.embeddings.venv.embeddings_ingest_graph.embed_texts", side_effect=_fake_embed):
         embed_and_upsert_batches(state)

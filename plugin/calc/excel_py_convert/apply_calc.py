@@ -42,10 +42,7 @@ def apply_dag_formulas_to_calc_doc(doc: Any, report: ConversionReport) -> list[s
         if array_ref:
             bounds = a1_span_bounds(array_ref)
             a_row, a_col = row_col_1based(cell.cell)
-            if bounds is None or not (
-                bounds[0][0] <= a_col <= bounds[1][0]
-                and bounds[0][1] <= a_row <= bounds[1][1]
-            ):
+            if bounds is None or not (bounds[0][0] <= a_col <= bounds[1][0] and bounds[0][1] <= a_row <= bounds[1][1]):
                 errors.append(f"{cell.sheet}!{cell.cell}: invalid array_ref {array_ref!r}")
                 continue
             (c1, r1), (c2, r2) = bounds

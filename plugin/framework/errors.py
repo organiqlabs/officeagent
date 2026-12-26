@@ -36,24 +36,9 @@ from plugin.framework.deal_shim import DEAL_MAX_MSGID, deal
 
 log = logging.getLogger("writeragent.errors")
 
-_FILESYSTEM_ERRNOS: frozenset[int] = frozenset(
-    val
-    for name in ("ENOSPC", "ENOTEMPTY", "EROFS", "EDQUOT", "EFBIG", "ENAMETOOLONG", "EBUSY")
-    if (val := getattr(errno, name, None)) is not None
-)
-_TRANSPORT_ERRNOS: frozenset[int] = frozenset(
-    val
-    for name in ("EHOSTUNREACH", "ENETUNREACH", "EINTR")
-    if (val := getattr(errno, name, None)) is not None
-)
-_FILESYSTEM_CLASSES: tuple[type[BaseException], ...] = (
-    FileNotFoundError,
-    PermissionError,
-    IsADirectoryError,
-    NotADirectoryError,
-    FileExistsError,
-    BlockingIOError,
-)
+_FILESYSTEM_ERRNOS: frozenset[int] = frozenset(val for name in ("ENOSPC", "ENOTEMPTY", "EROFS", "EDQUOT", "EFBIG", "ENAMETOOLONG", "EBUSY") if (val := getattr(errno, name, None)) is not None)
+_TRANSPORT_ERRNOS: frozenset[int] = frozenset(val for name in ("EHOSTUNREACH", "ENETUNREACH", "EINTR") if (val := getattr(errno, name, None)) is not None)
+_FILESYSTEM_CLASSES: tuple[type[BaseException], ...] = (FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError, FileExistsError, BlockingIOError)
 
 
 def similar_names(wanted: str, names: list[str]) -> list[str]:
@@ -422,10 +407,7 @@ def format_error_message(e: BaseException) -> str:
             return _("Connection Refused. Is your local AI server (Ollama/LM Studio) running?")
         if "getaddrinfo failed" in rl:
             return _("DNS Error. Could not resolve the endpoint URL.")
-        if (
-            isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, socket.gaierror, socket.herror))
-            or getattr(e, "errno", None) in _TRANSPORT_ERRNOS
-        ):
+        if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, socket.gaierror, socket.herror)) or getattr(e, "errno", None) in _TRANSPORT_ERRNOS:
             return _("Connection Error: {0}").format(reason)
 
     lower = msg.lower()
@@ -459,20 +441,11 @@ def format_error_for_display(e: Any) -> str:
     return _("Error: {0}").format(message)
 
 
-_RESERVED_TOOL_ERROR_KEYS: frozenset[str] = frozenset(
-    {"status", "code", "message", "details", "suggested_call"}
-)
+_RESERVED_TOOL_ERROR_KEYS: frozenset[str] = frozenset({"status", "code", "message", "details", "suggested_call"})
 
 
 @deal.post(lambda result: isinstance(result, dict) and result.get("status") == "error" and "code" in result and "message" in result)
-def make_tool_error(
-    message: Any,
-    code: str = "TOOL_EXECUTION_ERROR",
-    *,
-    suggested_call: SuggestedCall | None = None,
-    top_level: Mapping[str, Any] | None = None,
-    **details: Any,
-) -> dict[str, Any]:
+def make_tool_error(message: Any, code: str = "TOOL_EXECUTION_ERROR", *, suggested_call: SuggestedCall | None = None, top_level: Mapping[str, Any] | None = None, **details: Any) -> dict[str, Any]:
     """Central factory for all standardized tool error payloads.
 
     A long UNO or provider string is a runtime message. Construction goes
@@ -487,10 +460,7 @@ def make_tool_error(
         forbidden = set(top_level).intersection(_RESERVED_TOOL_ERROR_KEYS)
         if forbidden:
             raise ValueError(f"top_level cannot override reserved error keys: {sorted(forbidden)}")
-    payload = format_error_payload(
-        ToolExecutionError(message, code=code, details=details),
-        suggested_call=suggested_call,
-    )
+    payload = format_error_payload(ToolExecutionError(message, code=code, details=details), suggested_call=suggested_call)
     if top_level:
         payload.update(top_level)
     return payload
@@ -500,12 +470,7 @@ _RESERVED_TOOL_OK_KEYS: frozenset[str] = frozenset({"status", "code", "details"}
 
 
 @deal.post(lambda result: isinstance(result, dict) and result.get("status") == "ok")
-def make_tool_ok(
-    *,
-    warnings: Sequence[Diagnostic | str] = (),
-    suggested_call: SuggestedCall | None = None,
-    **fields: Any,
-) -> dict[str, Any]:
+def make_tool_ok(*, warnings: Sequence[Diagnostic | str] = (), suggested_call: SuggestedCall | None = None, **fields: Any) -> dict[str, Any]:
     """Central factory for successful tool results (the twin of make_tool_error).
 
     Builds ``{"status": "ok", **fields}`` keeping ``fields`` in call order
@@ -530,9 +495,7 @@ def make_tool_ok(
     return payload
 
 
-def append_warnings(
-    result: dict[str, Any], items: Sequence[Diagnostic | str]
-) -> dict[str, Any]:
+def append_warnings(result: dict[str, Any], items: Sequence[Diagnostic | str]) -> dict[str, Any]:
     """Append warnings to a successful result (creates the list); errors and empty input are untouched."""
     if not items or result.get("status") != "ok":
         return result
@@ -611,12 +574,7 @@ def uno_disposal_message(exc: BaseException) -> str:
     return msg
 
 
-def reraise_if_disposed(
-    exc: BaseException,
-    message: str = "Document disposed during operation",
-    *,
-    object_type: str = "document",
-) -> None:
+def reraise_if_disposed(exc: BaseException, message: str = "Document disposed during operation", *, object_type: str = "document") -> None:
     """Disposed UNO is a closed document or component, not a generic tool failure."""
     if isinstance(exc, DocumentDisposedError):
         raise exc
@@ -650,11 +608,7 @@ def uno_write(fn: Callable[[], Any]) -> bool:
 
 
 def _raise_disposed_during(name: str, exc: BaseException) -> NoReturn:
-    raise DocumentDisposedError(
-        f"UNO object disposed during {name}",
-        object_type=name,
-        details={"original_error": resolve_exception_message(exc)},
-    ) from exc
+    raise DocumentDisposedError(f"UNO object disposed during {name}", object_type=name, details={"original_error": resolve_exception_message(exc)}) from exc
 
 
 def uno_call(fn: Callable[[], _T], what: str) -> _T:

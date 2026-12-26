@@ -7,12 +7,7 @@
 
 import pytest
 
-from plugin.calc.sheet_filter_criteria import (
-    FilterCriterion,
-    filter_connection_code,
-    parse_sheet_filter_criterion,
-    resolve_filter_operator_code,
-)
+from plugin.calc.sheet_filter_criteria import FilterCriterion, filter_connection_code, parse_sheet_filter_criterion, resolve_filter_operator_code
 from plugin.framework.deal_shim import DEAL_MAX_TOKEN
 from plugin.framework.errors import ToolExecutionError
 
@@ -103,10 +98,7 @@ def test_criterion_strict_parsing_rejections() -> None:
 
 
 @pytest.mark.verification
-@pytest.mark.parametrize(
-    "conn, expected",
-    [("AND", 0), ("and", 0), (None, 0), ("OR", 1), ("or", 1)],
-)
+@pytest.mark.parametrize("conn, expected", [("AND", 0), ("and", 0), (None, 0), ("OR", 1), ("or", 1)])
 def test_filter_connection_code_valid(conn: str | None, expected: int) -> None:
     assert filter_connection_code(conn) == expected
 
@@ -120,18 +112,7 @@ def test_filter_connection_code_invalid() -> None:
 
 # Values are FilterOperator2 IDL constants; _NAME_TO_CODE is derived from label order, so a reordered label must fail here.
 @pytest.mark.verification
-@pytest.mark.parametrize(
-    "op, expected",
-    [
-        ("EQUAL", 2),
-        ("NOT_EQUAL", 3),
-        (" not-equal ", 3),
-        ("GREATER", 4),
-        ("LESS", 6),
-        ("CONTAINS", 12),
-        ("BEGINS_WITH", 14),
-    ],
-)
+@pytest.mark.parametrize("op, expected", [("EQUAL", 2), ("NOT_EQUAL", 3), (" not-equal ", 3), ("GREATER", 4), ("LESS", 6), ("CONTAINS", 12), ("BEGINS_WITH", 14)])
 def test_resolve_filter_operator_code_valid(op: str, expected: int) -> None:
     assert resolve_filter_operator_code(op) == expected
 

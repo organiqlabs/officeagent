@@ -181,15 +181,7 @@ def _left_label(grid: Grid, ref: _Ref) -> str | None:
     return _at(grid, col, ref.row) if col >= 0 else None
 
 
-def _ref_name(
-    ref: _Ref,
-    grid: Grid | None,
-    own_sheet: str,
-    formula_row: int,
-    filled_right: bool,
-    filled_down: bool,
-    header_cache: dict[tuple[str, int], _ColumnHeaders],
-) -> str | None:
+def _ref_name(ref: _Ref, grid: Grid | None, own_sheet: str, formula_row: int, filled_right: bool, filled_down: bool, header_cache: dict[tuple[str, int], _ColumnHeaders]) -> str | None:
     tall, wide = ref.end_row > ref.row, ref.end_col > ref.col
     on_own_sheet = ref.sheet.upper() == own_sheet.upper()
     if tall and wide:
@@ -225,15 +217,7 @@ def _endings(first: _Ref, second: _Ref) -> tuple[str, str] | None:
     return {(0, 1): ("_above", ""), (0, -1): ("", "_above"), (1, 0): ("_left", ""), (-1, 0): ("", "_left")}.get(step)
 
 
-def _input_names(
-    refs: Sequence[_Ref | str],
-    grids: Mapping[str, Grid | None],
-    own_sheet: str,
-    formula_row: int,
-    filled_right: bool,
-    filled_down: bool,
-    header_cache: dict[tuple[str, int], _ColumnHeaders],
-) -> list[str | None]:
+def _input_names(refs: Sequence[_Ref | str], grids: Mapping[str, Grid | None], own_sheet: str, formula_row: int, filled_right: bool, filled_down: bool, header_cache: dict[tuple[str, int], _ColumnHeaders]) -> list[str | None]:
     names: list[str | None] = []
     for ref in refs:
         if not isinstance(ref, str):
@@ -253,9 +237,7 @@ def _input_names(
     return names if named * 2 >= len(names) else [None] * len(names)
 
 
-def sheet_input_names(
-    formulas: Mapping[str, tuple[str, Sequence[str]]], own_sheet: str, read_labels: LabelReader, sheet_bounds: Mapping[str, tuple[int, int]] | None = None
-) -> dict[str, list[str | None]]:
+def sheet_input_names(formulas: Mapping[str, tuple[str, Sequence[str]]], own_sheet: str, read_labels: LabelReader, sheet_bounds: Mapping[str, tuple[int, int]] | None = None) -> dict[str, list[str | None]]:
     """For each formula (address -> its code and data ranges), a name for each input, or None where it keeps data[i].
 
     The cells of one filled run get the names of its first cell, so the run keeps one text.

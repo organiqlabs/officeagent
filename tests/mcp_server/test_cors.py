@@ -212,16 +212,7 @@ def test_merge_allow_headers_accepts_long_or_odd_request():
     assert "Content-Type" in merge_allow_headers("Content-Type; X-Evil")
 
 
-@pytest.mark.parametrize(
-    "origin",
-    [
-        "http://localhost",
-        "http://localhost:3000",
-        "http://127.0.0.1",
-        "https://127.0.0.1",
-        "http://[::1]",
-    ],
-)
+@pytest.mark.parametrize("origin", ["http://localhost", "http://localhost:3000", "http://127.0.0.1", "https://127.0.0.1", "http://[::1]"])
 def test_is_safe_origin_localhost(origin):
     assert is_safe_origin(origin)
     assert not is_safe_origin("http://localhost.attacker.com")
@@ -280,15 +271,7 @@ def _expose_headers(response) -> str:
 
 def test_options_mcp_returns_204_empty_body(mcp_server):
     """OPTIONS /mcp is a valid CORS preflight with no response body."""
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Origin": "http://localhost:3000",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type, mcp-protocol-version",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type, mcp-protocol-version"})
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 204
         assert response.read() == b""
@@ -302,15 +285,7 @@ def test_options_mcp_returns_204_empty_body(mcp_server):
 
 
 def test_options_mcp_allow_headers_title_case_preflight(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Origin": "http://localhost:3000",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version"})
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 204
         allow_headers = response.headers.get("Access-Control-Allow-Headers", "")
@@ -318,11 +293,7 @@ def test_options_mcp_allow_headers_title_case_preflight(mcp_server):
 
 
 def test_options_mcp_expose_headers(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={"Origin": "http://127.0.0.1:8080", "Access-Control-Request-Method": "POST"},
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": "http://127.0.0.1:8080", "Access-Control-Request-Method": "POST"})
     with urllib.request.urlopen(req, timeout=5) as response:
         expose = _expose_headers(response)
         assert "Mcp-Session-Id" in expose
@@ -333,15 +304,7 @@ def test_options_mcp_private_origin_without_explicit_list(mcp_server):
     """localai.local allowed via cors_allow_private_origins rule, not explicit list."""
     set_extra_allowed_origins([])
     set_allow_private_origins(True)
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Origin": "https://localai.local",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": "https://localai.local", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 204
         assert response.headers.get("Access-Control-Allow-Origin") == "https://localai.local"
@@ -350,15 +313,7 @@ def test_options_mcp_private_origin_without_explicit_list(mcp_server):
 def test_options_mcp_extra_allowed_origin(mcp_server):
     set_extra_allowed_origins(["https://localai.local"])
     try:
-        req = urllib.request.Request(
-            f"{mcp_server}/mcp",
-            method="OPTIONS",
-            headers={
-                "Origin": "https://localai.local",
-                "Access-Control-Request-Method": "POST",
-                "Access-Control-Request-Headers": "content-type",
-            },
-        )
+        req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": "https://localai.local", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
         with urllib.request.urlopen(req, timeout=5) as response:
             assert response.status == 204
             assert response.headers.get("Access-Control-Allow-Origin") == "https://localai.local"
@@ -373,40 +328,18 @@ def _assert_forbidden_origin(err: urllib.error.HTTPError) -> None:
     assert err.headers.get("Access-Control-Allow-Methods") is None
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        pytest.param("http://example.com", id="test_options_mcp_unsafe_origin_no_allow_origin"),
-        pytest.param("http://example.com/?x", id="test_options_mcp_junk_origin_is_403_not_500"),
-        pytest.param("http://host:99999", id="test_options_mcp_bad_port_origin_is_403"),
-    ],
-)
+@pytest.mark.parametrize("value", [pytest.param("http://example.com", id="test_options_mcp_unsafe_origin_no_allow_origin"), pytest.param("http://example.com/?x", id="test_options_mcp_junk_origin_is_403_not_500"), pytest.param("http://host:99999", id="test_options_mcp_bad_port_origin_is_403")])
 def test_options_mcp_unsafe_origin_no_allow_origin(mcp_server, value):
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Origin": value,
-            "Access-Control-Request-Method": "POST",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": value, "Access-Control-Request-Method": "POST"})
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     _assert_forbidden_origin(exc_info.value)
 
+
 def test_post_mcp_unsafe_origin_is_403_without_jsonrpc(mcp_server):
     before = mcp_session.current_session_id()
-    payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "evil", "version": "0"}},
-    }
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="POST",
-        data=json.dumps(payload).encode("utf-8"),
-    )
+    payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "evil", "version": "0"}}}
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=json.dumps(payload).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     req.add_header("Origin", "https://evil.example")
     with pytest.raises(urllib.error.HTTPError) as exc_info:
@@ -419,11 +352,7 @@ def test_post_mcp_unsafe_origin_is_403_without_jsonrpc(mcp_server):
 
 def test_post_mcp_no_origin_still_succeeds(mcp_server):
     payload = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="POST",
-        data=json.dumps(payload).encode("utf-8"),
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=json.dumps(payload).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 200
@@ -432,22 +361,14 @@ def test_post_mcp_no_origin_still_succeeds(mcp_server):
 
 
 def test_get_health_unsafe_origin_is_403(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="GET",
-        headers={"Origin": "https://evil.example"},
-    )
+    req = urllib.request.Request(f"{mcp_server}/health", method="GET", headers={"Origin": "https://evil.example"})
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     _assert_forbidden_origin(exc_info.value)
 
 
 def test_post_debug_unsafe_origin_is_403(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/debug",
-        method="POST",
-        data=json.dumps({"action": "services"}).encode("utf-8"),
-    )
+    req = urllib.request.Request(f"{mcp_server}/debug", method="POST", data=json.dumps({"action": "services"}).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     req.add_header("Origin", "https://evil.example")
     with pytest.raises(urllib.error.HTTPError) as exc_info:
@@ -456,11 +377,7 @@ def test_post_debug_unsafe_origin_is_403(mcp_server):
 
 
 def test_options_mcp_no_origin_header(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={"Access-Control-Request-Method": "POST"},
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Access-Control-Request-Method": "POST"})
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 204
         assert response.headers.get("Access-Control-Allow-Origin") is None
@@ -469,14 +386,7 @@ def test_options_mcp_no_origin_header(mcp_server):
 
 
 def test_options_health_preflight(mcp_server):
-    req = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="OPTIONS",
-        headers={
-            "Origin": "http://localhost:3000",
-            "Access-Control-Request-Method": "GET",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/health", method="OPTIONS", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"})
     with urllib.request.urlopen(req, timeout=5) as response:
         assert response.status == 204
         assert "mcp-protocol-version" in response.headers.get("Access-Control-Allow-Headers", "").lower()
@@ -501,12 +411,7 @@ def test_post_mcp_cors_includes_x_document_url(mcp_server):
 
 
 def test_post_initialize_cors_expose_and_session(mcp_server):
-    payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}},
-    }
+    payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}}
     data_bytes = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=data_bytes)
     req.add_header("Content-Type", "application/json")
@@ -523,15 +428,7 @@ def test_post_initialize_cors_expose_and_session(mcp_server):
 
 def test_preflight_then_post_tools_list(mcp_server):
     origin = "http://localhost:3000"
-    preflight = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Origin": origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version, Mcp-Session-Id",
-        },
-    )
+    preflight = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version, Mcp-Session-Id"})
     with urllib.request.urlopen(preflight, timeout=5) as response:
         assert response.status == 204
         assert response.headers.get("Access-Control-Allow-Origin") == origin
@@ -589,14 +486,7 @@ def test_post_unsupported_protocol_version_drains_body_without_tcp_rst(mcp_serve
     # Large enough (512 KiB, under MCP_HTTP_MAX_BODY_BYTES) to exceed socket
     # buffers so unread bytes trigger a TCP RST unless the server drains them.
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping", "pad": "x" * 524288}).encode("utf-8")
-    headers = (
-        f"POST /mcp HTTP/1.1\r\n"
-        f"Host: {parsed.hostname}:{parsed.port}\r\n"
-        f"Content-Type: application/json\r\n"
-        f"Content-Length: {len(body)}\r\n"
-        f"Mcp-Protocol-Version: 2099-01-01\r\n"
-        f"Connection: close\r\n\r\n"
-    ).encode("ascii")
+    headers = (f"POST /mcp HTTP/1.1\r\nHost: {parsed.hostname}:{parsed.port}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nMcp-Protocol-Version: 2099-01-01\r\nConnection: close\r\n\r\n").encode("ascii")
     with socket.create_connection((parsed.hostname, parsed.port), timeout=5) as sock:
         sock.sendall(headers)
         sock.sendall(body)
@@ -621,36 +511,20 @@ def test_dns_rebinding_protection_rejects_untrusted_host_header(mcp_server):
     parsed = urllib.parse.urlparse(mcp_server)
 
     # Untrusted Host header
-    req = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="GET",
-        headers={"Host": "evil.attacker.com"},
-    )
+    req = urllib.request.Request(f"{mcp_server}/health", method="GET", headers={"Host": "evil.attacker.com"})
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     assert exc_info.value.code == 403
 
     # Valid loopback Host header with port
-    req_good = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="GET",
-        headers={"Host": f"localhost:{parsed.port}"},
-    )
+    req_good = urllib.request.Request(f"{mcp_server}/health", method="GET", headers={"Host": f"localhost:{parsed.port}"})
     with urllib.request.urlopen(req_good, timeout=5) as resp:
         assert resp.status == 200
 
 
 def test_dns_rebinding_protection_options_preflight(mcp_server):
     """OPTIONS preflight with untrusted Host header must return 403 Forbidden."""
-    req = urllib.request.Request(
-        f"{mcp_server}/mcp",
-        method="OPTIONS",
-        headers={
-            "Host": "evil.attacker.com",
-            "Access-Control-Request-Method": "POST",
-            "Origin": "http://localhost:3000",
-        },
-    )
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="OPTIONS", headers={"Host": "evil.attacker.com", "Access-Control-Request-Method": "POST", "Origin": "http://localhost:3000"})
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req, timeout=5)
     assert exc_info.value.code == 403
@@ -659,20 +533,12 @@ def test_dns_rebinding_protection_options_preflight(mcp_server):
 def test_dns_rebinding_protection_allows_configured_tunnel_host_live(mcp_server, monkeypatch):
     """Configured tunnel host must be permitted through the Host header check on live server."""
     monkeypatch.setattr("plugin.mcp_server.cors.get_configured_tunnel_host", lambda: "tunnel.example.com")
-    req = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="GET",
-        headers={"Host": "tunnel.example.com"},
-    )
+    req = urllib.request.Request(f"{mcp_server}/health", method="GET", headers={"Host": "tunnel.example.com"})
     with urllib.request.urlopen(req, timeout=5) as resp:
         assert resp.status == 200
 
     # Untrusted host still rejected even with tunnel host configured
-    req_bad = urllib.request.Request(
-        f"{mcp_server}/health",
-        method="GET",
-        headers={"Host": "evil.attacker.com"},
-    )
+    req_bad = urllib.request.Request(f"{mcp_server}/health", method="GET", headers={"Host": "evil.attacker.com"})
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req_bad, timeout=5)
     assert exc_info.value.code == 403
@@ -739,19 +605,7 @@ def test_normalize_origins_list_bad_and_empty_inputs():
     assert normalize_origins_list(["https://example.com", 123, ""]) == ["https://example.com"]
 
 
-@pytest.mark.parametrize(
-    "bad_or_empty",
-    [
-        {},
-        "",
-        [],
-        None,
-        123,
-        False,
-        {"not": "a list"},
-        ["https://valid.example.com", "", 42, "not a url"],
-    ],
-)
+@pytest.mark.parametrize("bad_or_empty", [{}, "", [], None, 123, False, {"not": "a list"}, ["https://valid.example.com", "", 42, "not a url"]])
 def test_reload_cors_bad_or_empty_origins_does_not_crash(bad_or_empty):
     def fake_get(key):
         if key == "mcp.cors_allowed_origins":

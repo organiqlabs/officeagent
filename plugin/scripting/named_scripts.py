@@ -133,13 +133,7 @@ def _function_import_time_call_lines(node: ast.FunctionDef) -> list[int]:
     for kw_default in node.args.kw_defaults:
         _flag_line(lines, kw_default, effect=True)
     _flag_line(lines, node.returns, effect=True)
-    for arg in (
-        *node.args.posonlyargs,
-        *node.args.args,
-        *node.args.kwonlyargs,
-        node.args.vararg,
-        node.args.kwarg,
-    ):
+    for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, node.args.vararg, node.args.kwarg):
         if arg is not None:
             _flag_line(lines, arg.annotation, effect=True)
     return lines
@@ -180,12 +174,7 @@ def _class_import_time_call_lines(node: ast.ClassDef) -> list[int]:
                 _flag_line(lines, stmt)
         elif isinstance(stmt, ast.Pass):
             continue
-        elif (
-            isinstance(stmt, ast.Expr)
-            and stmt is node.body[0]
-            and isinstance(stmt.value, ast.Constant)
-            and isinstance(stmt.value.value, str)
-        ):
+        elif isinstance(stmt, ast.Expr) and stmt is node.body[0] and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
             # A docstring.
             continue
         else:
@@ -312,12 +301,7 @@ def load_named_script(origin: str, name: str, executor: Any) -> Any:
     if key in cache and key in checked:
         return cache[key][1]
     known_hash = cache[key][0] if key in cache else None
-    payload = call_host_tool(
-        GET_NAMED_PYTHON_SCRIPT,
-        name=name,
-        origin=origin,
-        known_hash=known_hash,
-    )
+    payload = call_host_tool(GET_NAMED_PYTHON_SCRIPT, name=name, origin=origin, known_hash=known_hash)
     if not isinstance(payload, dict):
         raise RuntimeError(f"Invalid named-script payload for {name!r}")
     if payload.get("unchanged") and key in cache:
@@ -356,11 +340,7 @@ class ScriptLibrary:
         return _current_executor() or self._executor
 
     def _names(self) -> list[str]:
-        listing = _executor_slot(
-            self._resolve_executor(),
-            "_named_script_listing",
-            lambda: call_host_tool(LIST_NAMED_PYTHON_SCRIPTS),
-        )
+        listing = _executor_slot(self._resolve_executor(), "_named_script_listing", lambda: call_host_tool(LIST_NAMED_PYTHON_SCRIPTS))
         return list(listing.get(self._origin) or [])
 
     def _ident_map_now(self) -> dict[str, list[str]]:
@@ -378,10 +358,7 @@ class ScriptLibrary:
         if not titles:
             raise AttributeError(f"No {self._origin} script sanitizes to {item!r}")
         if len(titles) > 1:
-            raise AttributeError(
-                f"Multiple {self._origin} scripts map to {item!r}: {titles!r}. "
-                "Use wa.scripts[title] / wa.doc[title] with the stored name."
-            )
+            raise AttributeError(f"Multiple {self._origin} scripts map to {item!r}: {titles!r}. Use wa.scripts[title] / wa.doc[title] with the stored name.")
         return load_named_script(self._origin, titles[0], executor=self._resolve_executor())
 
     def __getitem__(self, name: str) -> Any:

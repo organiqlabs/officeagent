@@ -18,35 +18,20 @@ from plugin.calc.python.spill import perform_deferred_spill
 from plugin.calc.python.workbook_state import WorkbookState
 from plugin.framework.queue_executor import main
 from plugin.tests.testing_utils import CalcDocStub
-from tests.calc.python.calc_workbook_test_access import (
-    SPILL_REGISTRY,
-    ctx_with_doc as _ctx_with_doc,
-    reset_calc_workbook_states,
-)
+from tests.calc.python.calc_workbook_test_access import SPILL_REGISTRY, ctx_with_doc as _ctx_with_doc, reset_calc_workbook_states
 
 
 def _seen_record(sheet: Any, row: int, col: int, code: str, rows: int, cols: int) -> _spill.SpillRecord:
-    return _spill.SpillRecord(
-        code=code,
-        rows=rows,
-        cols=cols,
-        values=_spill._rect_values(sheet, row, col, rows, cols),
-    )
+    return _spill.SpillRecord(code=code, rows=rows, cols=cols, values=_spill._rect_values(sheet, row, col, rows, cols))
 
 
 def test_perform_deferred_spill_applies_standard_keys_to_temporal_neighbours(monkeypatch: pytest.MonkeyPatch) -> None:
     formats = MagicMock()
     formats.getStandardFormat.side_effect = lambda fmt_type, _loc: {2: 37, 4: 63, 6: 70}[fmt_type]
     formats.getFormatIndex.return_value = 64
-    formats.getByKey.side_effect = lambda key: SimpleNamespace(
-        getPropertyValue=lambda prop: 2 if key == 40 and prop == "Type" else 16
-    )
+    formats.getByKey.side_effect = lambda key: SimpleNamespace(getPropertyValue=lambda prop: 2 if key == 40 and prop == "Type" else 16)
 
-    doc = CalcDocStub(
-        url="file:///spill_fmt.ods",
-        props={"RuntimeUID": "uid-spill-fmt", "CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")},
-        number_formats=formats,
-    )
+    doc = CalcDocStub(url="file:///spill_fmt.ods", props={"RuntimeUID": "uid-spill-fmt", "CharLocale": SimpleNamespace(Language="en", Country="US", Variant="")}, number_formats=formats)
     sheet = doc.getSheets().getByName("Sheet1")
     code = "grid"
     sheet.getCellByPosition(0, 0).setFormula(f'=PY("{code}")')
@@ -57,21 +42,8 @@ def test_perform_deferred_spill_applies_standard_keys_to_temporal_neighbours(mon
     state = WorkbookState.for_doc(doc)
     assert state is not None
     try:
-        grid = [
-            ["2026-08-08", "PT30H"],
-            ["x", "2026-08-08T12:00:00"],
-            ["2026-08-08", 5],
-        ]
-        perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            grid,
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=state.key,
-        )
+        grid = [["2026-08-08", "PT30H"], ["x", "2026-08-08T12:00:00"], ["2026-08-08", 5]]
+        perform_deferred_spill("Sheet1", 0, 0, grid, doc=doc, sheet=sheet, code=code, key=state.key)
 
         # B1 (col 1, row 0): duration 1.25 with elapsed key 64
         b1 = sheet.getCellByPosition(1, 0)
@@ -105,10 +77,7 @@ def test_perform_deferred_spill_applies_standard_keys_to_temporal_neighbours(mon
 
 
 def test_perform_deferred_spill_error_and_empty_neighbours_record_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
-    doc = CalcDocStub(
-        url="file:///spill_err.ods",
-        props={"RuntimeUID": "uid-spill-err"},
-    )
+    doc = CalcDocStub(url="file:///spill_err.ods", props={"RuntimeUID": "uid-spill-err"})
     sheet = doc.getSheets().getByName("Sheet1")
     code = "errs"
     sheet.getCellByPosition(0, 0).setFormula(f'=PY("{code}")')
@@ -117,20 +86,8 @@ def test_perform_deferred_spill_error_and_empty_neighbours_record_kinds(monkeypa
     state = WorkbookState.for_doc(doc)
     assert state is not None
     try:
-        grid = [
-            [1, "#N/A"],
-            ["#VALUE!", ""],
-        ]
-        perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            grid,
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=state.key,
-        )
+        grid = [[1, "#N/A"], ["#VALUE!", ""]]
+        perform_deferred_spill("Sheet1", 0, 0, grid, doc=doc, sheet=sheet, code=code, key=state.key)
 
         # B1 (#N/A): no =#ERR formula written
         assert sheet.getCellByPosition(1, 0).getFormula() == ""
@@ -165,23 +122,11 @@ def test_load_and_save_spill_registry(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def mock_get_prop(model, name, default=None):
         if name == "WriterAgentSpillRegistry":
-            return saved_payload if saved_payload is not None else json.dumps({
-                "Sheet1:1,1": {
-                    "code": "orig_code",
-                    "cells": [
-                        {"r": 2, "c": 1, "t": "n", "v": 20.0},
-                        {"r": 3, "c": 1, "t": "n", "v": 30.0},
-                    ],
-                },
-                "Sheet1:0,0": {
-                    "code": "nan_code",
-                    "cells": [{"r": 1, "c": 0, "t": "n", "v": "nan"}],
-                },
-                "Sheet1:5,5": {
-                    "code": "empty_code",
-                    "cells": [],
-                },
-            })
+            return (
+                saved_payload
+                if saved_payload is not None
+                else json.dumps({"Sheet1:1,1": {"code": "orig_code", "cells": [{"r": 2, "c": 1, "t": "n", "v": 20.0}, {"r": 3, "c": 1, "t": "n", "v": 30.0}]}, "Sheet1:0,0": {"code": "nan_code", "cells": [{"r": 1, "c": 0, "t": "n", "v": "nan"}]}, "Sheet1:5,5": {"code": "empty_code", "cells": []}})
+            )
         return default
 
     def mock_set_prop(model, name, value):
@@ -215,11 +160,7 @@ def test_load_and_save_spill_registry(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert saved_payload is not None
     data = json.loads(saved_payload)
-    assert data["Sheet1:1,1"] == {
-        "code": "some_code",
-        "rows": 3,
-        "cols": 1,
-    }
+    assert data["Sheet1:1,1"] == {"code": "some_code", "rows": 3, "cols": 1}
 
     # Reload the new rectangle format
     reset_calc_workbook_states()
@@ -296,20 +237,8 @@ def test_untitled_docs_do_not_share_spill_registry(monkeypatch: pytest.MonkeyPat
 
         SPILL_REGISTRY[key1] = SpillRecord(code="untitled_spill_a", rows=3, cols=1)
         _spill.save_spill_registry_for_doc(doc1, WorkbookState.for_doc(doc1))
-        assert json.loads(stored[id(doc1)]) == {
-            "Sheet1:1,1": {
-                "code": "untitled_spill_a",
-                "rows": 3,
-                "cols": 1,
-            }
-        }
-        assert json.loads(stored[id(doc2)]) == {
-            "Sheet1:1,1": {
-                "code": "untitled_spill_b",
-                "rows": 9,
-                "cols": 9,
-            }
-        }
+        assert json.loads(stored[id(doc1)]) == {"Sheet1:1,1": {"code": "untitled_spill_a", "rows": 3, "cols": 1}}
+        assert json.loads(stored[id(doc2)]) == {"Sheet1:1,1": {"code": "untitled_spill_b", "rows": 9, "cols": 9}}
 
         # Book 1's modify clears only book 1, even though both sheets are Sheet1.
         sheet1.getCellByPosition(1, 1).setFormula("")
@@ -324,16 +253,12 @@ def test_untitled_docs_do_not_share_spill_registry(monkeypatch: pytest.MonkeyPat
         assert (SPILL_REGISTRY[key2].rows, SPILL_REGISTRY[key2].cols) == (9, 9)
 
         # A scheduled identity from book 1 must not write book 2.
-        _spill.perform_deferred_spill(
-            "Sheet1", 1, 1, [[8], [9]], doc=doc2, sheet=sheet2, code="untitled_spill_b", key="uid-spill-1"
-        )
+        _spill.perform_deferred_spill("Sheet1", 1, 1, [[8], [9]], doc=doc2, sheet=sheet2, code="untitled_spill_b", key="uid-spill-1")
         assert sheet2.getCellByPosition(1, 2).getValue() in (0, 0.0)
         assert ("", "Sheet1", 1, 1) not in SPILL_REGISTRY
 
         # Matching lifecycle key spills this book.
-        _spill.perform_deferred_spill(
-            "Sheet1", 1, 1, [[3], [4]], doc=doc2, sheet=sheet2, code="untitled_spill_b", key="uid-spill-2"
-        )
+        _spill.perform_deferred_spill("Sheet1", 1, 1, [[3], [4]], doc=doc2, sheet=sheet2, code="untitled_spill_b", key="uid-spill-2")
         assert sheet2.getCellByPosition(1, 2).getValue() == 4.0
         assert ("", "Sheet1", 1, 1) not in SPILL_REGISTRY
         assert ("uid-spill-2", "Sheet1", 1, 1) in SPILL_REGISTRY
@@ -412,9 +337,7 @@ def test_spill_orphan_cleanup_saves_sheet_owner_not_active_doc(monkeypatch: pyte
         SPILL_REGISTRY.pop(key, None)
 
 
-def test_calc_spill_modify_listener_drops_without_clearing_when_formula_only_contains_py(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_calc_spill_modify_listener_drops_without_clearing_when_formula_only_contains_py(monkeypatch: pytest.MonkeyPatch) -> None:
     """=PYMT and other formulas that merely contain PY/PYTHON drop the record without clearing."""
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     from plugin.tests.testing_utils import CalcSheetStub
@@ -516,9 +439,7 @@ def test_perform_deferred_spill_aborts_when_formula_replaced(monkeypatch: pytest
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
     state = WorkbookState.for_doc(doc)
     assert state is not None
-    _spill.perform_deferred_spill(
-        "Sheet1", 0, 0, [["x", "y"]], doc=doc, sheet=sheet, code="result = 1", key=state.key
-    )
+    _spill.perform_deferred_spill("Sheet1", 0, 0, [["x", "y"]], doc=doc, sheet=sheet, code="result = 1", key=state.key)
     b1 = sheet.getCellByPosition(1, 0)
     assert b1.getString() == ""
     assert b1.getValue() == 0
@@ -589,14 +510,7 @@ def test_prepare_auto_spill_records_why_it_is_blocked() -> None:
     assert state is not None
     doc_id = "uid-spill-blocked-diag"
     try:
-        res = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "code_spill",
-            [[1, 2], [3, 4]],
-        )
+        res = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "code_spill", [[1, 2], [3, 4]])
         assert res == "#SPILL!"
         entry = get_diagnostics_store().latest_for_code(diagnostics_workbook_key(doc), "code_spill")
         assert entry is not None
@@ -628,16 +542,7 @@ def test_perform_deferred_spill_fallback_to_passed_sheet_when_getbyname_raises(m
 
     grid = [[1, 2], [3, 4]]
 
-    _spill.perform_deferred_spill(
-        "Sheet1",
-        0,
-        0,
-        grid,
-        doc=doc,
-        sheet=passed_sheet,
-        code="result = [[1, 2], [3, 4]]",
-        key=WorkbookState.for_doc(doc).key,
-    )
+    _spill.perform_deferred_spill("Sheet1", 0, 0, grid, doc=doc, sheet=passed_sheet, code="result = [[1, 2], [3, 4]]", key=WorkbookState.for_doc(doc).key)
 
     assert passed_sheet.getCellByPosition(1, 0).getValue() == 2.0
     assert passed_sheet.getCellByPosition(0, 1).getValue() == 3.0
@@ -713,9 +618,7 @@ def test_spill_cut_paste_drops_record_and_leaves_block(monkeypatch: pytest.Monke
 
 
 @pytest.mark.parametrize("user_formula", ["=SUM(1)", "=1/0"])
-def test_spill_clear_keeps_block_when_user_formula_inside(
-    monkeypatch: pytest.MonkeyPatch, user_formula: str
-) -> None:
+def test_spill_clear_keeps_block_when_user_formula_inside(monkeypatch: pytest.MonkeyPatch, user_formula: str) -> None:
     """A user formula inside the rectangle prevents clearing when the origin formula is deleted."""
     from plugin.tests.testing_utils import CalcSheetStub
 
@@ -756,22 +659,13 @@ def test_perform_deferred_spill_writes_nan_column_as_err_block(monkeypatch: pyte
 
     sheet = CalcSheetStub("Sheet1")
     doc = CalcDocStub(sheets=[sheet], url="file:///nan_block.ods")
-    sheet.getCellByPosition(0, 0).setFormula('=PY("result = [[1, float(\'nan\'), float(\'inf\')], [2, float(\'nan\'), float(\'-inf\')]]")')
+    sheet.getCellByPosition(0, 0).setFormula("=PY(\"result = [[1, float('nan'), float('inf')], [2, float('nan'), float('-inf')]]\")")
 
     reset_calc_workbook_states()
     st = WorkbookState.for_doc(doc)
     assert st is not None
     try:
-        perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            [[1.0, float("nan"), float("inf")], [2.0, float("nan"), float("-inf")]],
-            doc=doc,
-            sheet=sheet,
-            code="result = [[1, float('nan'), float('inf')], [2, float('nan'), float('-inf')]]",
-            key=st.key,
-        )
+        perform_deferred_spill("Sheet1", 0, 0, [[1.0, float("nan"), float("inf")], [2.0, float("nan"), float("-inf")]], doc=doc, sheet=sheet, code="result = [[1, float('nan'), float('inf')], [2, float('nan'), float('-inf')]]", key=st.key)
         assert sheet.getCellByPosition(1, 0).getFormula() == "=#ERR503!"
         assert sheet.getCellByPosition(1, 1).getFormula() == "=#ERR503!"
         assert sheet.getCellByPosition(2, 0).getFormula() == "=#ERR503!"
@@ -784,15 +678,8 @@ def test_perform_deferred_spill_writes_nan_column_as_err_block(monkeypatch: pyte
 
 
 def test_load_spill_registry_skips_malformed_entry(monkeypatch: pytest.MonkeyPatch) -> None:
-    payload = json.dumps({
-        "Sheet1:1,1": [[2, 1]],
-        "Sheet1:x,1": [[0, 0]],
-        "Sheet1:4,4": {"code": "later", "cells": [{"r": 5, "c": 4, "t": "n", "v": 1.0}]},
-    })
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default,
-    )
+    payload = json.dumps({"Sheet1:1,1": [[2, 1]], "Sheet1:x,1": [[0, 0]], "Sheet1:4,4": {"code": "later", "cells": [{"r": 5, "c": 4, "t": "n", "v": 1.0}]}})
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default)
     doc = CalcDocStub(url="file:///fake_malformed.ods")
 
     reset_calc_workbook_states()
@@ -871,29 +758,13 @@ def test_perform_deferred_spill_aborts_on_late_collision(monkeypatch: pytest.Mon
     assert state is not None
     doc_id = "uid-spill-late-collision"
     try:
-        prep = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "code_late",
-            [[1, 2], [3, 4]],
-        )
+        prep = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "code_late", [[1, 2], [3, 4]])
         assert isinstance(prep, _spill.PreparedSpill)
 
         # User fills B2 before the deferred write fires.
         sheet.getCellByPosition(1, 1).setValue(99)
 
-        _spill.perform_deferred_spill(
-            prep.sheet_name,
-            prep.formula_row,
-            prep.formula_col,
-            [[1, 2], [3, 4]],
-            doc=doc,
-            sheet=sheet,
-            code=prep.code,
-            key=prep.key,
-        )
+        _spill.perform_deferred_spill(prep.sheet_name, prep.formula_row, prep.formula_col, [[1, 2], [3, 4]], doc=doc, sheet=sheet, code=prep.code, key=prep.key)
 
         assert sheet.getCellByPosition(1, 1).getValue() == 99
         assert sheet.getCellByPosition(1, 0).getType() == _spill.EMPTY
@@ -919,23 +790,10 @@ def test_perform_deferred_spill_allows_owned_spill_overwrite(monkeypatch: pytest
 
     state = WorkbookState.for_doc(doc)
     assert state is not None
-    state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(
-        code="code_owned",
-        rows=1,
-        cols=2,
-    )
+    state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="code_owned", rows=1, cols=2)
     doc_id = "uid-spill-owned"
     try:
-        _spill.perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            [[1, 20]],
-            doc=doc,
-            sheet=sheet,
-            code="code_owned",
-            key=state.key,
-        )
+        _spill.perform_deferred_spill("Sheet1", 0, 0, [[1, 20]], doc=doc, sheet=sheet, code="code_owned", key=state.key)
         assert sheet.getCellByPosition(1, 0).getValue() == 20
     finally:
         for key in [k for k in SPILL_REGISTRY if k[0] == doc_id]:
@@ -955,35 +813,15 @@ def test_perform_deferred_spill_late_collision_clears_old_spill(monkeypatch: pyt
 
     state = WorkbookState.for_doc(doc)
     assert state is not None
-    state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(
-        code="code_grow",
-        rows=1,
-        cols=2,
-    )
+    state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="code_grow", rows=1, cols=2)
     doc_id = "uid-spill-late-clear"
     try:
-        prep = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "code_grow",
-            [[1, 2], [3, 4]],
-        )
+        prep = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "code_grow", [[1, 2], [3, 4]])
         assert isinstance(prep, _spill.PreparedSpill)
 
         sheet.getCellByPosition(1, 1).setValue(99)
 
-        _spill.perform_deferred_spill(
-            prep.sheet_name,
-            prep.formula_row,
-            prep.formula_col,
-            [[1, 2], [3, 4]],
-            doc=doc,
-            sheet=sheet,
-            code=prep.code,
-            key=prep.key,
-        )
+        _spill.perform_deferred_spill(prep.sheet_name, prep.formula_row, prep.formula_col, [[1, 2], [3, 4]], doc=doc, sheet=sheet, code=prep.code, key=prep.key)
 
         assert sheet.getCellByPosition(1, 0).getType() == _spill.EMPTY
         assert sheet.getCellByPosition(1, 1).getValue() == 99
@@ -1019,14 +857,7 @@ def test_prepare_auto_spill_blocked_clears_owned_cells_after_settle(monkeypatch:
     state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="c", rows=2, cols=1)
     doc_id = "uid-spill-prep-clear"
     try:
-        res = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "c",
-            [[1], [2], [3]],
-        )
+        res = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "c", [[1], [2], [3]])
         assert res == "#SPILL!"
         # Nothing is written during formula interpretation.
         assert sheet.getCellByPosition(0, 1).getValue() == 10
@@ -1046,9 +877,7 @@ def test_prepare_auto_spill_blocked_clears_owned_cells_after_settle(monkeypatch:
         WorkbookState.forget_key(doc_id)
 
 
-def test_blocked_spill_skips_clear_when_record_belongs_to_different_formula(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_blocked_spill_skips_clear_when_record_belongs_to_different_formula(monkeypatch: pytest.MonkeyPatch) -> None:
     from plugin.calc.python.formula_locator_cache import FormulaOrigin
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1065,14 +894,7 @@ def test_blocked_spill_skips_clear_when_record_belongs_to_different_formula(
     state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="p", rows=3, cols=1)
     doc_id = "uid-spill-mismatch"
     try:
-        res = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "q",
-            [[1], [2], [3], [4]],
-        )
+        res = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "q", [[1], [2], [3], [4]])
         assert res == "#SPILL!"
         state.debounce.flush_for_tests("spill:Sheet1:0:0")
 
@@ -1103,14 +925,7 @@ def test_off_main_fitting_spill_cancels_pending_release(monkeypatch: pytest.Monk
     state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="c_fit", rows=2, cols=1)
     doc_id = "uid-offmain-cancel"
     try:
-        res = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "c_fit",
-            [[1], [2], [3]],
-        )
+        res = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "c_fit", [[1], [2], [3]])
         assert res == "#SPILL!"
         assert "spill:Sheet1:0:0" in state.debounce.pending_for_tests()
 
@@ -1147,26 +962,10 @@ def test_perform_deferred_spill_overwrites_user_value_in_rect(monkeypatch: pytes
     state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="code_user_edit", rows=1, cols=2)
     doc_id = "uid-spill-user-edit"
     try:
-        prep = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            state,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "code_user_edit",
-            [[1, 20]],
-        )
+        prep = _spill.prepare_auto_spill(MagicMock(), doc, state, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "code_user_edit", [[1, 20]])
         assert isinstance(prep, _spill.PreparedSpill)
 
-        _spill.perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            [[1, 20]],
-            doc=doc,
-            sheet=sheet,
-            code="code_user_edit",
-            key=state.key,
-        )
+        _spill.perform_deferred_spill("Sheet1", 0, 0, [[1, 20]], doc=doc, sheet=sheet, code="code_user_edit", key=state.key)
         assert sheet.getCellByPosition(1, 0).getValue() == 20
     finally:
         for key in [k for k in SPILL_REGISTRY if k[0] == doc_id]:
@@ -1188,16 +987,7 @@ def test_perform_deferred_spill_shrink_clears_old_rect(monkeypatch: pytest.Monke
     state.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="code_shrink", rows=1, cols=4)
     doc_id = "uid-spill-shrink-user"
     try:
-        _spill.perform_deferred_spill(
-            "Sheet1",
-            0,
-            0,
-            [[1, 99]],
-            doc=doc,
-            sheet=sheet,
-            code="code_shrink",
-            key=state.key,
-        )
+        _spill.perform_deferred_spill("Sheet1", 0, 0, [[1, 99]], doc=doc, sheet=sheet, code="code_shrink", key=state.key)
         assert sheet.getCellByPosition(1, 0).getValue() == 99
         assert sheet.getCellByPosition(2, 0).getType() == 0
         assert sheet.getCellByPosition(3, 0).getType() == 0
@@ -1299,14 +1089,7 @@ def test_prepare_auto_spill_blocks_on_user_formula_in_rect(monkeypatch: pytest.M
     assert st is not None
     st.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="uf_code", rows=2, cols=2)
     try:
-        res = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "uf_code",
-            [[1, 2], [3, 4]],
-        )
+        res = _spill.prepare_auto_spill(MagicMock(), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "uf_code", [[1, 2], [3, 4]])
         assert res == "#SPILL!"
         entry = get_diagnostics_store().latest_for_code(diagnostics_workbook_key(doc), "uf_code")
         assert entry is not None and "B1" in entry.message and "previous spill" in entry.message
@@ -1318,25 +1101,11 @@ def test_prepare_auto_spill_blocks_on_user_formula_in_rect(monkeypatch: pytest.M
 
         # User error formula =1/0 also blocks (text-only guard).
         sheet.getCellByPosition(1, 0).setFormula("=1/0")
-        assert _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "uf_code",
-            [[1, 2]],
-        ) == "#SPILL!"
+        assert _spill.prepare_auto_spill(MagicMock(), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "uf_code", [[1, 2]]) == "#SPILL!"
 
         # Error literal in B1 does not block.
         sheet.getCellByPosition(1, 0).setFormula("=#ERR519!")
-        res2 = _spill.prepare_auto_spill(
-            MagicMock(),
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0),
-            "uf_code",
-            [[1, 2]],
-        )
+        res2 = _spill.prepare_auto_spill(MagicMock(), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "uf_code", [[1, 2]])
         assert isinstance(res2, _spill.PreparedSpill)
     finally:
         WorkbookState.forget_key("uid-uf-block")
@@ -1372,15 +1141,8 @@ def test_arm_spill_registry_loads_and_arms_sheets(monkeypatch: pytest.MonkeyPatc
     s2.getCellByPosition(1, 2).setValue(20.0)
     doc = CalcDocStub(sheets=[s1, s2], url="file:///arm-sheets.ods", props={"RuntimeUID": "uid-arm-sheets"})
 
-    payload = json.dumps({
-        "Sheet1:0,0": {"code": "a", "rows": 2, "cols": 1},
-        "Sheet2:0,0": {"code": "b", "rows": 3, "cols": 2},
-        "MissingSheet:0,0": {"code": "c", "rows": 2, "cols": 1},
-    })
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda _model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default,
-    )
+    payload = json.dumps({"Sheet1:0,0": {"code": "a", "rows": 2, "cols": 1}, "Sheet2:0,0": {"code": "b", "rows": 3, "cols": 2}, "MissingSheet:0,0": {"code": "c", "rows": 2, "cols": 1}})
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda _model, name, default=None: payload if name == "WriterAgentSpillRegistry" else default)
 
     st = WorkbookState.for_doc(doc)
     assert st is not None
@@ -1419,9 +1181,7 @@ def test_spill_constant_over_origin_drops_without_clearing(monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize("origin_formula", ["", '=PY("other")'])
-def test_spill_stale_loaded_record_drops_without_clearing(
-    monkeypatch: pytest.MonkeyPatch, origin_formula: str
-) -> None:
+def test_spill_stale_loaded_record_drops_without_clearing(monkeypatch: pytest.MonkeyPatch, origin_formula: str) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1444,9 +1204,7 @@ def test_spill_stale_loaded_record_drops_without_clearing(
 
 
 @pytest.mark.parametrize("neighbour_changed", [False, True])
-def test_spill_code_edit_with_nonzero_delta_keeps_record(
-    monkeypatch: pytest.MonkeyPatch, neighbour_changed: bool
-) -> None:
+def test_spill_code_edit_with_nonzero_delta_keeps_record(monkeypatch: pytest.MonkeyPatch, neighbour_changed: bool) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1514,16 +1272,7 @@ def test_perform_deferred_spill_preserves_pending_delta(monkeypatch: pytest.Monk
     sheet.getCellByPosition(0, 3).setFormula('=PY("a")')
     sheet.getCellByPosition(0, 4).setFormula('=PY("b")')
 
-    _spill.perform_deferred_spill(
-        "Sheet1",
-        4,
-        0,
-        [[1], [2], [3]],
-        doc=doc,
-        sheet=sheet,
-        code="b",
-        key=st.key,
-    )
+    _spill.perform_deferred_spill("Sheet1", 4, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code="b", key=st.key)
 
     # B's write extended used_end from (4, 0) to (6, 0) (+2 rows); witness advances (3+2, 0) = (5, 0).
     assert st.used_ends["Sheet1"] == (5, 0)
@@ -1607,9 +1356,7 @@ def test_spill_adjacent_records_remap_both_directions(monkeypatch: pytest.Monkey
 
 
 @pytest.mark.parametrize("used_end", [(2, 0), (3, 0), (1, 0)])
-def test_moved_formula_respills_before_modify_pass(
-    monkeypatch: pytest.MonkeyPatch, used_end: tuple[int, int]
-) -> None:
+def test_moved_formula_respills_before_modify_pass(monkeypatch: pytest.MonkeyPatch, used_end: tuple[int, int]) -> None:
     from plugin.calc.python.formula_locator_cache import FormulaOrigin
     from plugin.tests.testing_utils import CalcSheetStub
 
@@ -1642,29 +1389,13 @@ def test_moved_formula_respills_before_modify_pass(
         st.used_ends["Sheet1"] = used_end
 
         grid = [[10], [20], [30]]
-        prepared = _spill.prepare_auto_spill(
-            _ctx_with_doc(doc),
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, "Sheet1", 1, 0),
-            code,
-            grid,
-        )
+        prepared = _spill.prepare_auto_spill(_ctx_with_doc(doc), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 1, 0), code, grid)
         if used_end == (2, 0):
             assert isinstance(prepared, _spill.PreparedSpill)
             assert saved == []
             assert sheet.getCellByPosition(0, 2).getValue() == 2.0
 
-            perform_deferred_spill(
-                "Sheet1",
-                1,
-                0,
-                grid,
-                doc=doc,
-                sheet=sheet,
-                code=code,
-                key=st.key,
-            )
+            perform_deferred_spill("Sheet1", 1, 0, grid, doc=doc, sheet=sheet, code=code, key=st.key)
             st.flush_spill_registry()
             assert sheet.getCellByPosition(0, 3).getValue() == 30.0
             assert list(json.loads(saved[-1]).keys()) == ["Sheet1:1,0"]
@@ -1715,9 +1446,7 @@ def test_blocked_growth_reports_first_cell_outside_owned_rect() -> None:
 
 
 @pytest.mark.parametrize("origin_formula", ["", '=PY("other")'])
-def test_spill_clear_skips_cells_replaced_with_origin(
-    monkeypatch: pytest.MonkeyPatch, origin_formula: str
-) -> None:
+def test_spill_clear_skips_cells_replaced_with_origin(monkeypatch: pytest.MonkeyPatch, origin_formula: str) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1799,9 +1528,7 @@ def test_spill_clear_includes_value_edited_in_earlier_pass(monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize("remembered", [(((2.0,),), ((3.0,),)), None])
-def test_respill_keeps_cells_of_another_formulas_record(
-    monkeypatch: pytest.MonkeyPatch, remembered: tuple[Any, ...] | None
-) -> None:
+def test_respill_keeps_cells_of_another_formulas_record(monkeypatch: pytest.MonkeyPatch, remembered: tuple[Any, ...] | None) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1817,16 +1544,7 @@ def test_respill_keeps_cells_of_another_formulas_record(
     st.used_ends["Sheet1"] = _spill._used_end(sheet)
     st.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="x", rows=2, cols=2, values=remembered)
 
-    _spill.perform_deferred_spill(
-        "Sheet1",
-        0,
-        0,
-        [[8, 9], [10, 11]],
-        doc=doc,
-        sheet=sheet,
-        code="other",
-        key=st.key,
-    )
+    _spill.perform_deferred_spill("Sheet1", 0, 0, [[8, 9], [10, 11]], doc=doc, sheet=sheet, code="other", key=st.key)
 
     assert ("Sheet1", 0, 0) not in st.spills
     assert sheet.getCellByPosition(1, 0).getValue() == 100.0
@@ -1849,16 +1567,7 @@ def test_respill_after_code_edit_takes_over_unchanged_rect(monkeypatch: pytest.M
     st.used_ends["Sheet1"] = _spill._used_end(sheet)
     st.spills[("Sheet1", 0, 0)] = _seen_record(sheet, 0, 0, "old", 3, 1)
 
-    _spill.perform_deferred_spill(
-        "Sheet1",
-        0,
-        0,
-        [[10], [20]],
-        doc=doc,
-        sheet=sheet,
-        code="new",
-        key=st.key,
-    )
+    _spill.perform_deferred_spill("Sheet1", 0, 0, [[10], [20]], doc=doc, sheet=sheet, code="new", key=st.key)
 
     rec = st.spills[("Sheet1", 0, 0)]
     assert rec.code == "new"
@@ -1889,14 +1598,7 @@ def test_respill_after_code_edit_takes_over_unchanged_rect(monkeypatch: pytest.M
         (2, 1, "", (0, 0), (99.0,), (2, 1)),
     ],
 )
-def test_owned_rect_rules(
-    rows: int,
-    cols: int,
-    neighbour_formula: str,
-    delta: tuple[int, int],
-    values_override: tuple[float, ...] | None,
-    expected: tuple[int, int],
-) -> None:
+def test_owned_rect_rules(rows: int, cols: int, neighbour_formula: str, delta: tuple[int, int], values_override: tuple[float, ...] | None, expected: tuple[int, int]) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     sheet = CalcSheetStub("Sheet1")
@@ -1921,9 +1623,7 @@ def test_owned_rect_rules(
     assert _spill._owned_rect(sheet, 0, 0, rec, delta) == expected
 
 
-def test_cleanup_orphans_shrinks_record_on_negative_delta_with_changed_values(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_cleanup_orphans_shrinks_record_on_negative_delta_with_changed_values(monkeypatch: pytest.MonkeyPatch) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
@@ -1978,9 +1678,7 @@ def test_prepare_auto_spill_after_code_edit_before_modify_pass(monkeypatch: pyte
     st.used_ends["Sheet1"] = _spill._used_end(sheet)
 
     origin_cell.setFormula('=PY("new")')
-    prepared = _spill.prepare_auto_spill(
-        _ctx_with_doc(doc), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "new", [[10], [20], [30]]
-    )
+    prepared = _spill.prepare_auto_spill(_ctx_with_doc(doc), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", 0, 0), "new", [[10], [20], [30]])
     assert isinstance(prepared, _spill.PreparedSpill)
 
     # Also cover the "keep" path (code edit + positive used-area growth) through perform_deferred_spill.
@@ -2040,11 +1738,7 @@ def test_perform_deferred_spill_code_in_cell_ref(monkeypatch: pytest.MonkeyPatch
     from plugin.calc.python.formula_locator_cache import FormulaOrigin, locate_formula_cell_in_doc
     from plugin.tests.testing_utils import CalcSheetStub
 
-    doc = CalcDocStub(
-        sheets=[CalcSheetStub("Sheet1"), CalcSheetStub("Sheet2")],
-        url="file:///code_in_cell.ods",
-        props={"RuntimeUID": "uid-code-in-cell"},
-    )
+    doc = CalcDocStub(sheets=[CalcSheetStub("Sheet1"), CalcSheetStub("Sheet2")], url="file:///code_in_cell.ods", props={"RuntimeUID": "uid-code-in-cell"})
     sheet1 = doc.getSheets().getByName("Sheet1")
     sheet2 = doc.getSheets().getByName("Sheet2")
     code_same = "[[1, 2], [3, 4]]"
@@ -2062,9 +1756,7 @@ def test_perform_deferred_spill_code_in_cell_ref(monkeypatch: pytest.MonkeyPatch
     try:
         loc_same = locate_formula_cell_in_doc(doc, code_same)
         assert loc_same is not None
-        prep_same = _spill.prepare_auto_spill(
-            _ctx_with_doc(doc), doc, state, FormulaOrigin.from_located(loc_same), code_same, [[1, 2], [3, 4]]
-        )
+        prep_same = _spill.prepare_auto_spill(_ctx_with_doc(doc), doc, state, FormulaOrigin.from_located(loc_same), code_same, [[1, 2], [3, 4]])
         assert isinstance(prep_same, _spill.PreparedSpill)
         perform_deferred_spill("Sheet1", 0, 0, [[1, 2], [3, 4]], doc=doc, sheet=sheet1, code=code_same, key=state.key)
         assert sheet1.getCellByPosition(1, 0).getValue() == 2.0
@@ -2125,9 +1817,7 @@ def test_load_spill_registry_failure_does_not_mark_loaded_or_clobber_save(monkey
             assert ("Sheet1", 0, 0) in st.spills
 
             _spill.save_spill_registry_for_doc(doc, st)
-            assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {
-                "Sheet1:0,0": {"code": "x", "rows": 2, "cols": 1}
-            }
+            assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {"Sheet1:0,0": {"code": "x", "rows": 2, "cols": 1}}
         finally:
             WorkbookState.forget_key(st.key)
 
@@ -2135,17 +1825,10 @@ def test_load_spill_registry_failure_does_not_mark_loaded_or_clobber_save(monkey
 def test_cleanup_orphans_loads_registry_before_dropping_records(monkeypatch: pytest.MonkeyPatch) -> None:
     from plugin.tests.testing_utils import CalcSheetStub
 
-    doc = CalcDocStub(
-        sheets=[CalcSheetStub("Sheet1"), CalcSheetStub("Sheet2")],
-        url="file:///cleanup_loads.ods",
-        props={"RuntimeUID": "uid-cleanup-loads"},
-    )
+    doc = CalcDocStub(sheets=[CalcSheetStub("Sheet1"), CalcSheetStub("Sheet2")], url="file:///cleanup_loads.ods", props={"RuntimeUID": "uid-cleanup-loads"})
     sheet1 = doc.getSheets().getByName("Sheet1")
     bag = doc.getDocumentProperties().UserDefinedProperties
-    bag.values["WriterAgentSpillRegistry"] = json.dumps({
-        "Sheet1:0,0": {"code": "x", "rows": 2, "cols": 1},
-        "Sheet2:0,0": {"code": "y", "rows": 3, "cols": 1},
-    })
+    bag.values["WriterAgentSpillRegistry"] = json.dumps({"Sheet1:0,0": {"code": "x", "rows": 2, "cols": 1}, "Sheet2:0,0": {"code": "y", "rows": 3, "cols": 1}})
 
     monkeypatch.setattr(main, "is_current", lambda: True)
     reset_calc_workbook_states()
@@ -2162,9 +1845,7 @@ def test_cleanup_orphans_loads_registry_before_dropping_records(monkeypatch: pyt
         assert state.loaded
         assert ("Sheet1", 0, 0) not in state.spills
         assert ("Sheet2", 0, 0) in state.spills
-        assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {
-            "Sheet2:0,0": {"code": "y", "rows": 3, "cols": 1}
-        }
+        assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {"Sheet2:0,0": {"code": "y", "rows": 3, "cols": 1}}
 
         WorkbookState.forget_key(state.key)
         reloaded_state = WorkbookState.for_doc(doc)
@@ -2194,9 +1875,7 @@ def test_load_spill_registry_unparsable_payload_marks_loaded_and_allows_recovery
 
             st.spills[("Sheet1", 0, 0)] = _spill.SpillRecord(code="recovered", rows=2, cols=1)
             _spill.save_spill_registry_for_doc(doc, st)
-            assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {
-                "Sheet1:0,0": {"code": "recovered", "rows": 2, "cols": 1}
-            }
+            assert json.loads(bag.values["WriterAgentSpillRegistry"]) == {"Sheet1:0,0": {"code": "recovered", "rows": 2, "cols": 1}}
         finally:
             WorkbookState.forget_key(st.key)
 
@@ -2234,22 +1913,11 @@ def test_multiple_spill_writes_save_registry_once(monkeypatch: pytest.MonkeyPatc
     assert st is not None
 
     try:
-        specs = [
-            (0, 0, "c0", [[1], [2]]),
-            (0, 3, "c1", [[3], [4], [5]]),
-            (0, 6, "c2", [[6, 7]]),
-        ]
+        specs = [(0, 0, "c0", [[1], [2]]), (0, 3, "c1", [[3], [4], [5]]), (0, 6, "c2", [[6, 7]])]
         for row, col, code, grid in specs:
             origin_cell = sheet.getCellByPosition(col, row)
             origin_cell.setFormula(f'=PY("{code}")')
-            prepared = _spill.prepare_auto_spill(
-                MagicMock(),
-                doc,
-                st,
-                FormulaOrigin(sheet, origin_cell, "Sheet1", row, col),
-                code,
-                grid,
-            )
+            prepared = _spill.prepare_auto_spill(MagicMock(), doc, st, FormulaOrigin(sheet, origin_cell, "Sheet1", row, col), code, grid)
             assert isinstance(prepared, _spill.PreparedSpill)
             _spill.queue_deferred_spill_write(st, doc, prepared, grid)
             st.debounce.flush_for_tests(f"spill:Sheet1:{row}:{col}")
@@ -2263,11 +1931,7 @@ def test_multiple_spill_writes_save_registry_once(monkeypatch: pytest.MonkeyPatc
 
         st.debounce.flush_for_tests("spill-registry")
         assert len(saved_payloads) == 1
-        assert json.loads(saved_payloads[0]) == {
-            "Sheet1:0,0": {"code": "c0", "rows": 2, "cols": 1},
-            "Sheet1:0,3": {"code": "c1", "rows": 3, "cols": 1},
-            "Sheet1:0,6": {"code": "c2", "rows": 1, "cols": 2},
-        }
+        assert json.loads(saved_payloads[0]) == {"Sheet1:0,0": {"code": "c0", "rows": 2, "cols": 1}, "Sheet1:0,3": {"code": "c1", "rows": 3, "cols": 1}, "Sheet1:0,6": {"code": "c2", "rows": 1, "cols": 2}}
         assert "spill-registry" not in st.debounce.pending_for_tests()
         st.flush_spill_registry()
         assert len(saved_payloads) == 1

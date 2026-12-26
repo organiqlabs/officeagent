@@ -19,10 +19,7 @@ def test_embeddings_fs_import_stays_uno_free():
     import subprocess
     import sys
 
-    code = (
-        "import plugin.embeddings.embeddings_fs, plugin.framework.url_utils, sys; "
-        "assert 'uno' not in sys.modules"
-    )
+    code = "import plugin.embeddings.embeddings_fs, plugin.framework.url_utils, sys; assert 'uno' not in sys.modules"
     subprocess.check_call([sys.executable, "-c", code])
 
 
@@ -95,6 +92,8 @@ def test_path_uses_prose_chunking_by_extension():
     assert embeddings_fs.path_uses_prose_chunking("/tmp/doc.md") is True
     assert embeddings_fs.path_uses_prose_chunking("/tmp/Budget.ods") is False
     assert embeddings_fs.path_uses_prose_chunking("/tmp/deck.odp") is False
+
+
 def test_guess_indexable_paths_includes_ods_and_office(tmp_path: Path):
     (tmp_path / "notes.txt").write_text("hello", encoding="utf-8")
     (tmp_path / "notes.md").write_text("hello", encoding="utf-8")
@@ -211,20 +210,9 @@ def test_indexable_chunks_from_path_skips_corrupt_odt(tmp_path: Path):
 def test_indexable_chunks_from_path_extracts_prose_once(tmp_path: Path, monkeypatch):
     doc_path = tmp_path / "sample.odt"
     doc_path.write_bytes(b"placeholder")
-    monkeypatch.setattr(
-        embeddings_fs,
-        "extract_indexable_passages",
-        lambda _path: (_ for _ in ()).throw(AssertionError("should not extract passages separately")),
-    )
-    monkeypatch.setattr(
-        embeddings_fs,
-        "extract_indexable_passage_runs",
-        lambda _path: [("Hello world.", [embeddings_fs.LocaleTextRun(0, 12, "en-US")])],
-    )
-    monkeypatch.setattr(
-        "plugin.embeddings.embeddings_locale.resolve_document_locale_bcp47",
-        lambda _path, body_sample="": "en-US",
-    )
+    monkeypatch.setattr(embeddings_fs, "extract_indexable_passages", lambda _path: (_ for _ in ()).throw(AssertionError("should not extract passages separately")))
+    monkeypatch.setattr(embeddings_fs, "extract_indexable_passage_runs", lambda _path: [("Hello world.", [embeddings_fs.LocaleTextRun(0, 12, "en-US")])])
+    monkeypatch.setattr("plugin.embeddings.embeddings_locale.resolve_document_locale_bcp47", lambda _path, body_sample="": "en-US")
     count, chunks = embeddings_fs.indexable_chunks_from_path(str(doc_path))
     assert count == 1
     assert chunks is not None and len(chunks) == 1

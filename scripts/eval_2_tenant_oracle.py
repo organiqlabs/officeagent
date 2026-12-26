@@ -12,6 +12,7 @@ Usage:
   .venv/bin/python scripts/eval_2_tenant_oracle.py path/to/final_memo.odt
   .venv/bin/python scripts/eval_2_headed.py --task tenant-retention --score path/to/final_memo.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,10 +31,7 @@ _WORD_MIN = 180
 # Table-heavy headed memos land ~1500 words; 1400 was a false-FAIL on format.
 _WORD_MAX = 1800
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _HARBORVIEW_RE = re.compile(r"harborview\s+flats", re.I)
 _STAMFORD_RE = re.compile(r"stamford", re.I)
 _TEN_PCT_RE = re.compile(r"10\s*%")
@@ -44,10 +42,7 @@ _RENT_PCT_RE = re.compile(r"45(?:\.0+)?\s*%|45\s+percent", re.I)
 _RENT_THEME_RE = re.compile(r"rent\s+increase|price\s+sensitivity", re.I)
 _COMMUNITY_COUNT_RE = re.compile(r"5\s*/\s*20|5\s+out\s+of\s+20|5\s+of\s+20", re.I)
 _COMMUNITY_PCT_RE = re.compile(r"25(?:\.0+)?\s*%|25\s+percent", re.I)
-_COMMUNITY_THEME_RE = re.compile(
-    r"lack\s+of\s+community|feeling\s+disconnected|disconnected",
-    re.I,
-)
+_COMMUNITY_THEME_RE = re.compile(r"lack\s+of\s+community|feeling\s+disconnected|disconnected", re.I)
 # Survey N lives in prose or a caption, not always glued to 9/20.
 _SURVEY_N20_RE = re.compile(
     r"(?i)"
@@ -153,13 +148,7 @@ def _digit_near_theme(text: str, theme_re: re.Pattern[str], digit: int) -> bool:
     return False
 
 
-def _has_survey_count(
-    text: str,
-    *,
-    digit: int,
-    literal_re: re.Pattern[str],
-    theme_re: re.Pattern[str],
-) -> bool:
+def _has_survey_count(text: str, *, digit: int, literal_re: re.Pattern[str], theme_re: re.Pattern[str]) -> bool:
     """Literal ``9/20`` / ``9 of 20``, or split table: digit near theme + N=20.
 
     Writer tables put the count in one cell and the percent in the next, so
@@ -202,17 +191,13 @@ def score_text(text: str, *, para_count: int) -> OracleResult:
         failures.append("missing community engagement section")
     if not _RENT_THEME_RE.search(text):
         failures.append("missing rent-increase theme")
-    if not _has_survey_count(
-        text, digit=9, literal_re=_RENT_COUNT_RE, theme_re=_RENT_THEME_RE
-    ):
+    if not _has_survey_count(text, digit=9, literal_re=_RENT_COUNT_RE, theme_re=_RENT_THEME_RE):
         failures.append("missing rent-increase 9/20 count")
     if not _RENT_PCT_RE.search(text):
         failures.append("missing rent-increase 45%")
     if not _COMMUNITY_THEME_RE.search(text):
         failures.append("missing lack of community / disconnected theme")
-    if not _has_survey_count(
-        text, digit=5, literal_re=_COMMUNITY_COUNT_RE, theme_re=_COMMUNITY_THEME_RE
-    ):
+    if not _has_survey_count(text, digit=5, literal_re=_COMMUNITY_COUNT_RE, theme_re=_COMMUNITY_THEME_RE):
         failures.append("missing community 5/20 count")
     if not _COMMUNITY_PCT_RE.search(text):
         failures.append("missing community 25%")
@@ -230,12 +215,7 @@ def score_text(text: str, *, para_count: int) -> OracleResult:
         failures.append("missing month-to-month premium")
     if not _TWO_EVENTS_RE.search(text):
         failures.append("missing two events")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        word_count=words,
-        para_count=para_count,
-    )
+    return OracleResult(passed=not failures, failures=failures, word_count=words, para_count=para_count)
 
 
 def score_memo(path: Path | str) -> OracleResult:
@@ -253,10 +233,7 @@ def score_memo(path: Path | str) -> OracleResult:
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        f"  words: {result.word_count}  paras: {result.para_count}",
-    ]
+    lines = [status, f"  words: {result.word_count}  paras: {result.para_count}"]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)

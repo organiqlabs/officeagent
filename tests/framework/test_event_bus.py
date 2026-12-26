@@ -2,6 +2,7 @@ import gc
 import threading
 from plugin.framework.event_bus import EventBus, get_event_bus
 
+
 def test_subscribe_emit():
     bus = EventBus()
     received = []
@@ -13,6 +14,7 @@ def test_subscribe_emit():
     bus.emit("test:event", event_data="hello")
 
     assert received == ["hello"]
+
 
 def test_unsubscribe():
     bus = EventBus()
@@ -26,6 +28,7 @@ def test_unsubscribe():
     bus.emit("test:event", event_data="hello")
 
     assert received == []
+
 
 def test_weakref_subscribe():
     bus = EventBus()
@@ -45,12 +48,14 @@ def test_weakref_subscribe():
     gc.collect()
 
     bus.emit("test:event", event_data="second")
-    assert received == ["first"] # unchanged
+    assert received == ["first"]  # unchanged
+
 
 def test_get_event_bus_singleton():
     bus1 = get_event_bus()
     bus2 = get_event_bus()
     assert bus1 is bus2
+
 
 def test_emit_swallows_exception():
     bus = EventBus()
@@ -70,18 +75,22 @@ def test_emit_swallows_exception():
     # Exception was swallowed, good handler still ran
     assert received == ["good"]
 
+
 def test_emit_no_subscribers():
     bus = EventBus()
     # Should simply return without error
     bus.emit("nonexistent:event", data=123)
 
+
 def test_unsubscribe_nonexistent_event():
     bus = EventBus()
+
     def handler():
         pass
 
     # Should simply return without error
     bus.unsubscribe("nonexistent:event", handler)
+
 
 def test_unsubscribe_nonexistent_handler():
     bus = EventBus()
@@ -99,6 +108,7 @@ def test_unsubscribe_nonexistent_handler():
 
     bus.emit("test:event")
     assert called == [1]
+
 
 def test_multiple_subscribers():
     bus = EventBus()
@@ -273,6 +283,7 @@ def test_weakref_subscribe_callable():
     def make_handler():
         def _handler(event_data):
             received.append(event_data)
+
         return _handler
 
     handler = make_handler()
@@ -312,7 +323,6 @@ def test_get_event_bus_reuses_bus_with_same_qualified_name():
             delattr(sys, "_writeragent_event_bus")
         else:
             setattr(sys, "_writeragent_event_bus", saved)
-
 
 
 def test_subscribe_weak_builtin_inline_survives_gc():

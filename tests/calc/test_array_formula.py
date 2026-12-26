@@ -26,26 +26,23 @@ def test_sum_of_filter_is_scalar_top_level(value, value_2, value_3, expected):
     assert _top_level_calls(value) == [value_2]
     assert returns_array(value_3) is expected
 
+
 def test_plain_arithmetic_is_not_array():
     assert returns_array("=A1+A2") is False
     assert _top_level_calls("=A1+A2") == []
 
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param('="FILTER("', '="FILTER("', id="test_quoted_filter_is_not_a_call"),
-        pytest.param('="He said ""FILTER("""', '="He said ""FILTER("""', id="test_escaped_quotes_do_not_open_a_call"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param('="FILTER("', '="FILTER("', id="test_quoted_filter_is_not_a_call"), pytest.param('="He said ""FILTER("""', '="He said ""FILTER("""', id="test_escaped_quotes_do_not_open_a_call")])
 def test_quoted_filter_is_not_a_call(value, value_2):
     assert _top_level_calls(value) == []
     assert returns_array(value_2) is False
+
 
 def test_py_formula_is_not_array_even_if_string_mentions_filter():
     formula = '=PY("result = data[data.flag]; FILTER leftover"; A1:B9)'
     assert _top_level_calls(formula) == ["PY"]
     assert returns_array(formula) is False
+
 
 def test_forced_overrides_detection():
     assert returns_array("=A1+A2", forced=True) is True
@@ -56,8 +53,8 @@ def test_forced_overrides_detection():
 def test_nested_array_calls_and_passthroughs():
     assert returns_array('=IF(A1;SORT(B1:B9);"")') is True
     assert returns_array('=IFERROR(SORT(B1:B9);"")') is True
-    assert returns_array('=LET(x;1;SORT(B1:B9))') is True
-    assert returns_array('=_xlfn.SORT(B1:B9)') is True
+    assert returns_array("=LET(x;1;SORT(B1:B9))") is True
+    assert returns_array("=_xlfn.SORT(B1:B9)") is True
     assert returns_array("=SUM(FILTER(A1:A9;B1:B9>0))") is False
 
 
@@ -79,10 +76,7 @@ def test_result_range_clamps_bounds():
         plan_target(0, MAX_ROW, 0, MAX_ROW, 2, 1)
 
 
-@pytest.mark.parametrize(
-    "func_name",
-    ["LINEST", "LOGEST", "TREND", "GROWTH", "MUNIT", "TEXTSPLIT"],
-)
+@pytest.mark.parametrize("func_name", ["LINEST", "LOGEST", "TREND", "GROWTH", "MUNIT", "TEXTSPLIT"])
 def test_missing_array_returners(func_name):
     assert returns_array(f"={func_name}(A1:B2)") is True
 
@@ -99,16 +93,7 @@ def test_plan_target_rejects_explicit_range_over_cell_limit():
     assert (target.right, target.bottom) == (9, MAX_ARRAY_CELLS // 10 - 1)
 
 
-@pytest.mark.parametrize(
-    ("rows", "cols", "height", "width", "expect_repeated", "expect_na"),
-    [
-        (1, 1, 3, 1, True, False),
-        (1, 2, 3, 2, True, False),
-        (2, 2, 4, 2, False, True),
-        (2, 1, 4, 2, True, True),
-        (3, 2, 3, 2, False, False),
-    ],
-)
+@pytest.mark.parametrize(("rows", "cols", "height", "width", "expect_repeated", "expect_na"), [(1, 1, 3, 1, True, False), (1, 2, 3, 2, True, False), (2, 2, 4, 2, False, True), (2, 1, 4, 2, True, True), (3, 2, 3, 2, False, False)])
 def test_plan_target_smaller_result_notes(rows, cols, height, width, expect_repeated, expect_na):
     from plugin.calc.array_formula import plan_target
 

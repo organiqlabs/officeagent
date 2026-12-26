@@ -11,13 +11,7 @@ import sys
 
 
 import plugin.ppt_master.paths as ppt_paths
-from plugin.ppt_master.paths import (
-    _configured_data_root,
-    apply_data_root_env,
-    data_root_status_for_path,
-    find_data_root_in_site_packages,
-    resolve_data_root,
-)
+from plugin.ppt_master.paths import _configured_data_root, apply_data_root_env, data_root_status_for_path, find_data_root_in_site_packages, resolve_data_root
 
 
 def _make_outer_clone_layout(tmp_path: Path) -> tuple[Path, Path]:

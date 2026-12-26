@@ -42,10 +42,7 @@ class HermesBackend(ACPBackend):
     display_name = "Hermes"
     binary_name = "hermes"
     default_extra_args = ("acp",)
-    api_key_env_by_provider = {
-        "openrouter": "OPENROUTER_API_KEY",
-        "openai": "OPENAI_API_KEY",
-    }
+    api_key_env_by_provider = {"openrouter": "OPENROUTER_API_KEY", "openai": "OPENAI_API_KEY"}
 
 
 @final
@@ -99,19 +96,9 @@ class AntigravityBackend(ACPBackend):
     default_extra_args = ("acp",)
 
 
-_ACP_BACKENDS: tuple[type[ACPBackend], ...] = (
-    HermesBackend,
-    ClaudeBackend,
-    VibeBackend,
-    GrokBackend,
-    OpenCodeBackend,
-    AntigravityBackend,
-)
+_ACP_BACKENDS: tuple[type[ACPBackend], ...] = (HermesBackend, ClaudeBackend, VibeBackend, GrokBackend, OpenCodeBackend, AntigravityBackend)
 
-AGENT_BACKEND_REGISTRY: dict[str, type[AgentBackend]] = {
-    "builtin": BuiltinBackend,
-    **{cls.backend_id: cls for cls in _ACP_BACKENDS},
-}
+AGENT_BACKEND_REGISTRY: dict[str, type[AgentBackend]] = {"builtin": BuiltinBackend, **{cls.backend_id: cls for cls in _ACP_BACKENDS}}
 
 
 def normalize_backend_id(backend_id: Any) -> str:

@@ -35,13 +35,7 @@ def test_units_templates_cover_shipped_helpers():
         assert f"from writeragent.scripting.units import {helper}" in code
 
 
-@pytest.mark.parametrize(
-    ("wiring_id", "spec_domain", "module_path"),
-    [
-        ("math", "symbolic", "writeragent.scripting.symbolic"),
-        ("viz", "viz", "writeragent.scripting.viz"),
-    ],
-)
+@pytest.mark.parametrize(("wiring_id", "spec_domain", "module_path"), [("math", "symbolic", "writeragent.scripting.symbolic"), ("viz", "viz", "writeragent.scripting.viz")])
 def test_shipped_helper_templates_import_from_domain(wiring_id, spec_domain, module_path):
     shipped = {s.name for s in specs(spec_domain) if s.ship}
     templates = get_domain_wiring(wiring_id).templates()
@@ -62,14 +56,7 @@ def test_text_templates_cover_shipped_helpers():
         assert f'"helper": "{helper}"' in code or f"'helper': '{helper}'" in code
 
 
-@pytest.mark.parametrize(
-    "wiring_id,helper_names,module_path,import_name",
-    [
-        ("forecast", FORECAST_HELPERS, "writeragent.scripting.forecast", None),
-        ("optimize", OPTIMIZE_HELPERS, "writeragent.scripting.optimize", None),
-        ("quant", QUANT_HELPERS, "writeragent.scripting.quant", "run_quant"),
-    ],
-)
+@pytest.mark.parametrize("wiring_id,helper_names,module_path,import_name", [("forecast", FORECAST_HELPERS, "writeragent.scripting.forecast", None), ("optimize", OPTIMIZE_HELPERS, "writeragent.scripting.optimize", None), ("quant", QUANT_HELPERS, "writeragent.scripting.quant", "run_quant")])
 def test_per_helper_templates_are_executable(wiring_id, helper_names, module_path, import_name):
     templates = get_domain_wiring(wiring_id).templates()
     for helper in helper_names:
@@ -111,11 +98,7 @@ def _assert_template_is_python_and_binds(code: str) -> None:
 
 
 def test_shipped_templates_bind_child_signatures():
-    codes = [
-        code
-        for wid in ("analysis", "text", "units", "math", "viz", "forecast", "optimize", "quant")
-        for code in get_domain_wiring(wid).templates().values()
-    ]
+    codes = [code for wid in ("analysis", "text", "units", "math", "viz", "forecast", "optimize", "quant") for code in get_domain_wiring(wid).templates().values()]
     assert codes
     for code in codes:
         assert code

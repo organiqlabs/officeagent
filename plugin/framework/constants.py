@@ -60,6 +60,7 @@ def truncate_chat_context(text: str, limit: Any) -> str:
         return text[:lim] + CHAT_DOCUMENT_TRUNCATED_MARKER
     return text
 
+
 # Canonical comment workflow task prefixes for reviewer/agent tasks.
 WORKFLOW_TASK_PREFIXES: tuple[str, ...] = ("TODO-AI", "FIX", "QUESTION", "VALIDATION", "NOTE")
 
@@ -92,13 +93,7 @@ WORKER_POOL_DIAGNOSTICS = "diagnostics"
 # PATH: the UB Mannheim installer on Windows does not edit PATH, and macOS apps started from Finder
 # get only /usr/bin:/bin:/usr/sbin:/sbin, which misses Homebrew (/opt/homebrew, /usr/local) and
 # MacPorts (/opt/local). Used by the vision worker and by Settings → Python → Test.
-TESSERACT_PROGRAMS: tuple[str, ...] = (
-    "tesseract",
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
-    "/opt/homebrew/bin/tesseract",
-    "/usr/local/bin/tesseract",
-    "/opt/local/bin/tesseract",
-)
+TESSERACT_PROGRAMS: tuple[str, ...] = ("tesseract", r"C:\Program Files\Tesseract-OCR\tesseract.exe", "/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract", "/opt/local/bin/tesseract")
 
 
 # Model capabilities bitmasks (compatible with OnlyOfficeAI values)
@@ -110,7 +105,6 @@ class ModelCapability(IntFlag):
     AUDIO = 8
     VISION = 128
     TOOLS = 256
-
 
 
 # Browser-style user agent for ordinary pages fetched by visit_webpage.

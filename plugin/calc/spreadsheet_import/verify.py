@@ -41,26 +41,13 @@ def _values_equal(expected: Any, actual: Any) -> tuple[bool, str]:
         return expected == actual, f"other {expected!r} vs {actual!r}"
 
 
-def verify_converted_cells(
-    source: SheetModel,
-    formulas: Mapping[str, str],
-    report: ConversionReport,
-    *,
-    actual_values: dict[str, Any],
-) -> list[VerifyMismatch]:
+def verify_converted_cells(source: SheetModel, formulas: Mapping[str, str], report: ConversionReport, *, actual_values: dict[str, Any]) -> list[VerifyMismatch]:
     """Compare converted cell values against the source ingest oracle."""
     failed: list[VerifyMismatch] = []
     for addr in report.converted:
         formula = formulas.get(addr)
         if not formula or not is_py_formula_text(formula):
-            failed.append(
-                VerifyMismatch(
-                    address=addr,
-                    expected="=PY(...)",
-                    actual=formula,
-                    message="missing PY formula",
-                )
-            )
+            failed.append(VerifyMismatch(address=addr, expected="=PY(...)", actual=formula, message="missing PY formula"))
             continue
         expected = source.cells[addr].value
         actual = actual_values[addr]

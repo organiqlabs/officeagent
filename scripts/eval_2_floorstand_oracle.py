@@ -15,6 +15,7 @@ Usage:
   .venv/bin/python scripts/eval_2_floorstand_oracle.py path/to/runs/<stamp>/
   .venv/bin/python scripts/eval_2_headed.py --task writer-calc-peer-write --score path/to/final_memo.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,10 +41,7 @@ _MIN_NONEMPTY_CELLS = 8
 # Store-list refs have 1,200+ ids. A paste with no budget work is research-only.
 _RESEARCH_ONLY_STORE_IDS = 100
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _FLOORSTAND_RE = re.compile(r"floor[\s\-]*stands?", re.I)
 _STORE_RE = re.compile(r"\bstores?\b", re.I)
 _SHELF_STRIP_RE = re.compile(r"shelf[\s\-]*strips?", re.I)
@@ -68,36 +66,23 @@ _EMAIL_SUMMARY_RE = re.compile(
 )
 _STORE_ID_RE = re.compile(r"^\d{3,6}$")
 
-_RESEARCH_WORKBOOK_NEEDLES = (
-    "store list original",
-    "holiday matrix",
-    "matrix final count",
-)
+_RESEARCH_WORKBOOK_NEEDLES = ("store list original", "holiday matrix", "matrix final count")
 _RESEARCH_DOC_NEEDLES = ("email trail",)
-_PREFERRED_EMAIL_NAMES = (
-    "final_memo.odt",
-    "final_email.odt",
-    "final_email.docx",
-    FLOORSTAND_EMAIL_NAME,
-    "Final Email Deliverable.docx",
-)
-_PREFERRED_WORKBOOK_NAMES = (
-    "final_workbook.ods",
-    "final_workbook.xlsx",
-    FLOORSTAND_BUDGET_ODS_NAME,
-    "Deliverable Holiday Floorstand Budget.xlsx",
-)
+_PREFERRED_EMAIL_NAMES = ("final_memo.odt", "final_email.odt", "final_email.docx", FLOORSTAND_EMAIL_NAME, "Final Email Deliverable.docx")
+_PREFERRED_WORKBOOK_NAMES = ("final_workbook.ods", "final_workbook.xlsx", FLOORSTAND_BUDGET_ODS_NAME, "Deliverable Holiday Floorstand Budget.xlsx")
 
 # Word/LO often emit U+2011 (non-breaking hyphen) in compounds.
 # Fold those to ASCII '-' before identity searches. NBSP-adjacent spaces fold too.
-_HYPHEN_LIKE_TO_ASCII = str.maketrans({
-    "\u2010": "-",  # hyphen
-    "\u2011": "-",  # non-breaking hyphen
-    "\u2012": "-",  # figure dash
-    "\u2212": "-",  # minus sign
-    "\u00a0": " ",  # NBSP
-    "\u202f": " ",  # narrow NBSP
-})
+_HYPHEN_LIKE_TO_ASCII = str.maketrans(
+    {
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2012": "-",  # figure dash
+        "\u2212": "-",  # minus sign
+        "\u00a0": " ",  # NBSP
+        "\u202f": " ",  # narrow NBSP
+    }
+)
 
 
 def normalize_hyphen_like(text: str) -> str:
@@ -226,12 +211,7 @@ def _preferred_in_dir(directory: Path, names: tuple[str, ...], suffix: str) -> P
     return None
 
 
-def resolve_floorstand_artifacts(
-    artifact: Path,
-    *,
-    workbook: Path | None = None,
-    memo: Path | None = None,
-) -> tuple[Path | None, Path | None]:
+def resolve_floorstand_artifacts(artifact: Path, *, workbook: Path | None = None, memo: Path | None = None) -> tuple[Path | None, Path | None]:
     """Pick the Writer email and Calc budget from a file or trial directory."""
     artifact = artifact.expanduser()
     memo_path = memo.expanduser() if memo is not None else None
@@ -262,15 +242,7 @@ def resolve_floorstand_artifacts(
     return memo_path, book_path
 
 
-def score_pair(
-    memo_text: str,
-    workbook_text: str,
-    *,
-    para_count: int,
-    nonempty_cells: int,
-    sheet_count: int,
-    store_id_count: int = 0,
-) -> OracleResult:
+def score_pair(memo_text: str, workbook_text: str, *, para_count: int, nonempty_cells: int, sheet_count: int, store_id_count: int = 0) -> OracleResult:
     """Apply soft fail-closed checks to extracted email + workbook text."""
     failures: list[str] = []
     words = _word_count(memo_text)
@@ -283,18 +255,11 @@ def score_pair(
     if _HUSK_RE.search(memo_text) or _HUSK_RE.search(workbook_text):
         failures.append("body contains Error:/husk residue")
     if nonempty_cells < _MIN_NONEMPTY_CELLS:
-        failures.append(
-            f"workbook nonempty cells {nonempty_cells} < {_MIN_NONEMPTY_CELLS} "
-            "(scaffold not written / research-only husk)"
-        )
+        failures.append(f"workbook nonempty cells {nonempty_cells} < {_MIN_NONEMPTY_CELLS} (scaffold not written / research-only husk)")
     if not _COST_COMPARE_RE.search(workbook_text):
         failures.append("workbook missing original/revised cost comparison")
-    if store_id_count >= _RESEARCH_ONLY_STORE_IDS and not _COST_COMPARE_RE.search(
-        workbook_text
-    ):
-        failures.append(
-            "workbook looks like a store-list copy (research-only, not a write)"
-        )
+    if store_id_count >= _RESEARCH_ONLY_STORE_IDS and not _COST_COMPARE_RE.search(workbook_text):
+        failures.append("workbook looks like a store-list copy (research-only, not a write)")
     combined = normalize_hyphen_like(f"{memo_text}\n{workbook_text}")
     memo_text = normalize_hyphen_like(memo_text)
     if not _FLOORSTAND_RE.search(combined):
@@ -307,14 +272,7 @@ def score_pair(
         failures.append("memo does not cite the budget / program workbook")
     if not _EMAIL_SUMMARY_RE.search(memo_text):
         failures.append("email missing floor-stand display budget summary")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        word_count=words,
-        para_count=para_count,
-        nonempty_cells=nonempty_cells,
-        sheet_count=sheet_count,
-    )
+    return OracleResult(passed=not failures, failures=failures, word_count=words, para_count=para_count, nonempty_cells=nonempty_cells, sheet_count=sheet_count)
 
 
 def score_artifacts(memo: Path | str, workbook: Path | str) -> OracleResult:
@@ -325,10 +283,7 @@ def score_artifacts(memo: Path | str, workbook: Path | str) -> OracleResult:
     if not book_path.is_file():
         return OracleResult(passed=False, failures=[f"workbook not found: {book_path}"])
     if _looks_research_workbook(book_path):
-        return OracleResult(
-            passed=False,
-            failures=[f"refusing research-only store list as write target: {book_path.name}"],
-        )
+        return OracleResult(passed=False, failures=[f"refusing research-only store list as write target: {book_path.name}"])
     try:
         paras = read_memo_paragraphs(memo_path)
     except Exception as exc:
@@ -340,25 +295,12 @@ def score_artifacts(memo: Path | str, workbook: Path | str) -> OracleResult:
     memo_text = "\n".join(paras)
     nonempty, sheet_count, book_text, store_ids = workbook_stats(sheets)
     nonempty_paras = sum(1 for para in paras if para.strip())
-    return score_pair(
-        memo_text,
-        book_text,
-        para_count=nonempty_paras,
-        nonempty_cells=nonempty,
-        sheet_count=sheet_count,
-        store_id_count=store_ids,
-    )
+    return score_pair(memo_text, book_text, para_count=nonempty_paras, nonempty_cells=nonempty, sheet_count=sheet_count, store_id_count=store_ids)
 
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        (
-            f"  words: {result.word_count}  paras: {result.para_count}  "
-            f"nonempty_cells: {result.nonempty_cells}  sheets: {result.sheet_count}"
-        ),
-    ]
+    lines = [status, (f"  words: {result.word_count}  paras: {result.para_count}  nonempty_cells: {result.nonempty_cells}  sheets: {result.sheet_count}")]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)
@@ -366,25 +308,14 @@ def format_result(result: OracleResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "artifact",
-        type=Path,
-        help="Saved email (.odt/.docx), workbook (.ods/.xlsx), or trial directory",
-    )
+    parser.add_argument("artifact", type=Path, help="Saved email (.odt/.docx), workbook (.ods/.xlsx), or trial directory")
     parser.add_argument("--workbook", type=Path, default=None, help="Calc budget path")
     parser.add_argument("--memo", type=Path, default=None, help="Writer email path")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args(argv)
-    memo, workbook = resolve_floorstand_artifacts(
-        args.artifact, workbook=args.workbook, memo=args.memo
-    )
+    memo, workbook = resolve_floorstand_artifacts(args.artifact, workbook=args.workbook, memo=args.memo)
     if memo is None or workbook is None:
-        result = OracleResult(
-            passed=False,
-            failures=[
-                f"need both email and workbook (memo={memo}, workbook={workbook})",
-            ],
-        )
+        result = OracleResult(passed=False, failures=[f"need both email and workbook (memo={memo}, workbook={workbook})"])
     else:
         result = score_artifacts(memo, workbook)
     if args.json:

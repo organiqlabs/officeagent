@@ -16,14 +16,7 @@ FULL_JSON = REPO / "pyrightconfig.full.json"
 
 # Keys that must match between [tool.basedpyright] and pyrightconfig.full.json
 # except useLibraryCodeForTypes (false daily, true on make typecheck-full).
-_SYNC_KEYS = (
-    "typeCheckingMode",
-    "pythonVersion",
-    "venvPath",
-    "venv",
-    "include",
-    "exclude",
-)
+_SYNC_KEYS = ("typeCheckingMode", "pythonVersion", "venvPath", "venv", "include", "exclude")
 
 
 def _basedpyright_tool() -> dict:

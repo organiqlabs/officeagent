@@ -10,11 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.scripting.document_scripts import (
-    build_python_eval_init_kwargs,
-    get_calc_init_script,
-    set_calc_init_script,
-)
+from plugin.scripting.document_scripts import build_python_eval_init_kwargs, get_calc_init_script, set_calc_init_script
 from plugin.scripting.named_scripts import script_body_hash
 from plugin.scripting.venv import venv_sandbox as vs
 from plugin.scripting.venv.venv_sandbox import reset_sandbox_session
@@ -27,6 +23,7 @@ pytestmark = pytest.mark.usefixtures("fresh_sandbox_sessions")
 def test_get_set_calc_init_script_roundtrip():
     from plugin.scripting.document_scripts import DOCUMENT_SCRIPTS_UDPROP, set_document_scripts
     import json
+
     props = UserDefinedProperties()
     doc = DocWithUserDefinedProperties(props)
     assert get_calc_init_script(doc) == ""
@@ -53,23 +50,11 @@ def test_init_script_runs_once_in_isolated_mode():
     h = script_body_hash(init_code)
 
     with patch.object(vs, "_run_on_executor", wraps=vs._run_on_executor) as mock_run:
-        r1 = sandbox_run(
-            "result = HELPER + 1",
-            session_id=None,
-            init_script=init_code,
-            init_session_id=init_sid,
-            init_script_hash=h,
-        )
+        r1 = sandbox_run("result = HELPER + 1", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
         assert r1["status"] == "ok", r1.get("message")
         assert r1["result"] == 42
 
-        r2 = sandbox_run(
-            "result = HELPER + 1",
-            session_id=None,
-            init_script=init_code,
-            init_session_id=init_sid,
-            init_script_hash=h,
-        )
+        r2 = sandbox_run("result = HELPER + 1", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
         assert r2["status"] == "ok"
         assert r2["result"] == 42
 
@@ -83,14 +68,10 @@ def test_init_script_runs_once_in_isolated_mode():
 
 def test_numpy_load_allow_pickle_and_ctypeslib_rejected():
     pytest.importorskip("numpy")
-    loaded = sandbox_run(
-        "import numpy as np\nresult = np.load('/no/such.npy', allow_pickle=True)"
-    )
+    loaded = sandbox_run("import numpy as np\nresult = np.load('/no/such.npy', allow_pickle=True)")
     assert loaded["status"] == "error"
     assert "allow_pickle" in loaded.get("message", "")
-    ctypes_call = sandbox_run(
-        "import numpy as np\nresult = np.ctypeslib.load_library('nope', '.')"
-    )
+    ctypes_call = sandbox_run("import numpy as np\nresult = np.ctypeslib.load_library('nope', '.')")
     assert ctypes_call["status"] == "error"
     assert "Forbidden call" in ctypes_call.get("message", "")
 
@@ -114,22 +95,10 @@ def test_shared_kernel_keeps_cell_override_of_init_name():
     cell_sid = "calc:wb-override"
     init_code = "FACTOR = 10"
     h = script_body_hash(init_code)
-    first = sandbox_run(
-        "FACTOR = 99\nresult = FACTOR",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    first = sandbox_run("FACTOR = 99\nresult = FACTOR", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert first["status"] == "ok", first.get("message")
     assert first["result"] == 99
-    second = sandbox_run(
-        "result = FACTOR",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    second = sandbox_run("result = FACTOR", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert second["status"] == "ok", second.get("message")
     assert second["result"] == 99
 
@@ -138,20 +107,8 @@ def test_isolated_cell_reseeds_init_name_every_run():
     init_sid = "calc:wb-iso-override:init"
     init_code = "FACTOR = 10"
     h = script_body_hash(init_code)
-    sandbox_run(
-        "FACTOR = 99\nresult = FACTOR",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
-    second = sandbox_run(
-        "result = FACTOR",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("FACTOR = 99\nresult = FACTOR", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
+    second = sandbox_run("result = FACTOR", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert second["status"] == "ok", second.get("message")
     assert second["result"] == 10
 
@@ -161,20 +118,8 @@ def test_init_visible_in_shared_kernel():
     cell_sid = "calc:wb-shared"
     init_code = "BASE = 10"
     h = script_body_hash(init_code)
-    sandbox_run(
-        "result = BASE + 1",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
-    r = sandbox_run(
-        "result = BASE + 5",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("result = BASE + 1", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
+    r = sandbox_run("result = BASE + 5", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r["status"] == "ok"
     assert r["result"] == 15
 
@@ -190,12 +135,7 @@ def test_isolated_init_function_shares_the_seed():
     init_sid = "calc:wb-iso-fn:init"
     init_code = "items = []\ndef add(x):\n    items.append(x)"
     h = script_body_hash(init_code)
-    kwargs = {
-        "session_id": None,
-        "init_script": init_code,
-        "init_session_id": init_sid,
-        "init_script_hash": h,
-    }
+    kwargs = {"session_id": None, "init_script": init_code, "init_session_id": init_sid, "init_script_hash": h}
     first = sandbox_run("add(1)", **kwargs)
     assert first["status"] == "ok", first.get("message")
     second = sandbox_run("result = list(items)", **kwargs)
@@ -223,15 +163,8 @@ def test_isolated_init_mutation_does_not_leak():
 
 
 def test_reset_non_calc_session_drops_init_companion():
-
     init_sid = "online-wb:init"
-    sandbox_run(
-        "result = MAGIC",
-        session_id="online-wb",
-        init_script="MAGIC = 1",
-        init_session_id=init_sid,
-        init_script_hash="h",
-    )
+    sandbox_run("result = MAGIC", session_id="online-wb", init_script="MAGIC = 1", init_session_id=init_sid, init_script_hash="h")
     assert vs.SESSIONS.executor(init_sid) is not None
     assert reset_sandbox_session("online-wb")["status"] == "ok"
     assert vs.SESSIONS.executor(init_sid) is None
@@ -242,64 +175,32 @@ def test_isolated_cells_do_not_share_cell_assignments():
     init_sid = "calc:wb-iso-vars:init"
     init_code = "BASE = 0"
     h = script_body_hash(init_code)
-    sandbox_run(
-        "x = 7\nresult = x",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
-    r = sandbox_run(
-        "result = x",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("x = 7\nresult = x", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
+    r = sandbox_run("result = x", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r["status"] == "error"
 
 
 def test_reset_clears_init_session():
-
     init_sid = "calc:wb-reset:init"
     cell_sid = "calc:wb-reset"
     init_code = "INIT_RUNS = 1\nMAGIC = 3"
     h = script_body_hash(init_code)
-    sandbox_run(
-        "result = MAGIC",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("result = MAGIC", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert vs.SESSIONS.executor(init_sid) is not None
     assert reset_sandbox_session(cell_sid)["status"] == "ok"
     assert vs.SESSIONS.executor(init_sid) is None
-    sandbox_run(
-        "result = MAGIC",
-        session_id=None,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("result = MAGIC", session_id=None, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     rerun_exec = vs.SESSIONS.executor(init_sid)
     assert rerun_exec is not None
     assert rerun_exec.state.get("INIT_RUNS") == 1
 
 
 def test_reset_clears_from_init_session_id():
-
     init_sid = "calc:wb-reset-init:init"
     cell_sid = "calc:wb-reset-init"
     init_code = "INIT_RUNS = 1\nMAGIC = 7"
     h = script_body_hash(init_code)
-    sandbox_run(
-        "result = MAGIC",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    sandbox_run("result = MAGIC", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert vs.SESSIONS.executor(init_sid) is not None
     assert vs.SESSIONS.executor(cell_sid) is not None
     assert reset_sandbox_session(init_sid)["status"] == "ok"
@@ -325,10 +226,7 @@ def test_run_code_forwards_init_kwargs():
     props = UserDefinedProperties()
     doc = DocWithUserDefinedProperties(props)
     set_calc_init_script(doc, "x = 1")
-    with (
-        patch("plugin.scripting.venv_worker.get_worker_manager") as mock_mgr,
-        patch("plugin.scripting.session_manager.mint_document_key", return_value="k"),
-    ):
+    with patch("plugin.scripting.venv_worker.get_worker_manager") as mock_mgr, patch("plugin.scripting.session_manager.mint_document_key", return_value="k"):
         manager = MagicMock()
         mock_mgr.return_value = (manager, None)
         manager.execute.return_value = {"status": "ok", "result": 1}
@@ -356,23 +254,13 @@ def test_workbook_session_id_recursion_off_main_thread(monkeypatch: pytest.Monke
     assert res is None
 
 
-@pytest.mark.parametrize(
-    ("cell_sid", "init_sid"),
-    [("calc:wb-func-shared", "calc:wb-func-shared:init"), (None, "calc:wb-func-iso:init")],
-    ids=["shared", "isolated"],
-)
+@pytest.mark.parametrize(("cell_sid", "init_sid"), [("calc:wb-func-shared", "calc:wb-func-shared:init"), (None, "calc:wb-func-iso:init")], ids=["shared", "isolated"])
 def test_init_helper_function_callable(cell_sid, init_sid):
     """Functions defined via `def` in INIT scripts must be callable in shared and isolated cells."""
     init_code = "def double(x):\n    return x * 2\nFACTOR = 10"
     h = script_body_hash(init_code)
 
-    r1 = sandbox_run(
-        "result = double(21)",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    r1 = sandbox_run("result = double(21)", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r1["status"] == "ok", r1.get("message")
     assert r1["result"] == 42
 
@@ -382,13 +270,7 @@ def test_init_globals_visible_in_first_shared_cell():
     init_code = "def double(x):\n    return x * 2\nFACTOR = 10"
     h = script_body_hash(init_code)
 
-    r = sandbox_run(
-        "result = 3 * FACTOR",
-        session_id="calc:wb-func-shared-globals",
-        init_script=init_code,
-        init_session_id="calc:wb-func-shared-globals:init",
-        init_script_hash=h,
-    )
+    r = sandbox_run("result = 3 * FACTOR", session_id="calc:wb-func-shared-globals", init_script=init_code, init_session_id="calc:wb-func-shared-globals:init", init_script_hash=h)
     assert r["status"] == "ok", r.get("message")
     assert r["result"] == 30
 
@@ -400,25 +282,13 @@ def test_reset_re_seeds_init_helper_function():
     init_code = "def double(x):\n    return x * 2\nFACTOR = 10"
     h = script_body_hash(init_code)
 
-    r1 = sandbox_run(
-        "result = double(21)",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    r1 = sandbox_run("result = double(21)", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r1["status"] == "ok", r1.get("message")
     assert r1["result"] == 42
 
     reset_sandbox_session(cell_sid)
 
-    r2 = sandbox_run(
-        "result = double(3)",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    r2 = sandbox_run("result = double(3)", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r2["status"] == "ok", r2.get("message")
     assert r2["result"] == 6
 
@@ -430,47 +300,27 @@ def test_init_helper_chained_and_imports():
     init_code = "import math\n\ndef add(a, b):\n    return a + b\n\ndef circle_area(r):\n    return math.pi * r * r\n\ndef double_add(x):\n    return add(x, x)"
     h = script_body_hash(init_code)
 
-    r1 = sandbox_run(
-        "result = double_add(7)",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    r1 = sandbox_run("result = double_add(7)", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r1["status"] == "ok", r1.get("message")
     assert r1["result"] == 14
 
-    r2 = sandbox_run(
-        "result = round(circle_area(2), 2)",
-        session_id=cell_sid,
-        init_script=init_code,
-        init_session_id=init_sid,
-        init_script_hash=h,
-    )
+    r2 = sandbox_run("result = round(circle_area(2), 2)", session_id=cell_sid, init_script=init_code, init_session_id=init_sid, init_script_hash=h)
     assert r2["status"] == "ok", r2.get("message")
     assert r2["result"] == 12.57
 
 
 def test_numpy_compiler_and_testing_prefixes_rejected():
-    from plugin.contrib.compiled_python_executor._gates import (
-        InterpreterError,
-        _maybe_wrap_callable,
-    )
+    from plugin.contrib.compiled_python_executor._gates import InterpreterError, _maybe_wrap_callable
 
     def _fake(module: str, name: str):
         def fn(*_a, **_k):
             return None
+
         fn.__module__ = module
         fn.__name__ = name
         return fn
 
-    for module, name in (
-        ("numpy.f2py", "run_main"),
-        ("numpy.f2py.f2py2e", "run_compile"),
-        ("numpy.distutils", "core"),
-        ("numpy.distutils.core", "setup"),
-        ("numpy.testing", "assert_equal"),
-    ):
+    for module, name in (("numpy.f2py", "run_main"), ("numpy.f2py.f2py2e", "run_compile"), ("numpy.distutils", "core"), ("numpy.distutils.core", "setup"), ("numpy.testing", "assert_equal")):
         with pytest.raises(InterpreterError, match="Forbidden call"):
             _maybe_wrap_callable(_fake(module, name))()
 
@@ -484,91 +334,44 @@ def test_missing_init_hash_reruns_when_script_changes():
     init_sid = "calc:wb-nohash:init"
     cell_sid = "calc:wb-nohash"
     with patch.object(vs, "_run_on_executor", wraps=vs._run_on_executor) as mock_run:
-        first = sandbox_run(
-            "FACTOR = 99\nresult = FACTOR",
-            session_id=cell_sid,
-            init_script="FACTOR = 10",
-            init_session_id=init_sid,
-        )
+        first = sandbox_run("FACTOR = 99\nresult = FACTOR", session_id=cell_sid, init_script="FACTOR = 10", init_session_id=init_sid)
         assert first["status"] == "ok", first.get("message")
         assert first["result"] == 99
-        second = sandbox_run(
-            "result = FACTOR",
-            session_id=cell_sid,
-            init_script="FACTOR = 10",
-            init_session_id=init_sid,
-        )
+        second = sandbox_run("result = FACTOR", session_id=cell_sid, init_script="FACTOR = 10", init_session_id=init_sid)
         assert second["status"] == "ok", second.get("message")
         assert second["result"] == 99
         # One init execution plus two cells. The same script must not re-run.
         assert mock_run.call_count == 3
 
-    edited = sandbox_run(
-        "result = FACTOR",
-        session_id=cell_sid,
-        init_script="FACTOR = 7",
-        init_session_id=init_sid,
-    )
+    edited = sandbox_run("result = FACTOR", session_id=cell_sid, init_script="FACTOR = 7", init_session_id=init_sid)
     assert edited["status"] == "ok", edited.get("message")
     assert edited["result"] == 7
 
 
 def test_missing_init_hash_isolated_sees_edited_script():
     init_sid = "calc:wb-nohash-iso:init"
-    first = sandbox_run(
-        "result = FACTOR",
-        session_id=None,
-        init_script="FACTOR = 10",
-        init_session_id=init_sid,
-    )
+    first = sandbox_run("result = FACTOR", session_id=None, init_script="FACTOR = 10", init_session_id=init_sid)
     assert first["status"] == "ok", first.get("message")
     assert first["result"] == 10
-    second = sandbox_run(
-        "result = FACTOR",
-        session_id=None,
-        init_script="FACTOR = 4",
-        init_session_id=init_sid,
-    )
+    second = sandbox_run("result = FACTOR", session_id=None, init_script="FACTOR = 4", init_session_id=init_sid)
     assert second["status"] == "ok", second.get("message")
     assert second["result"] == 4
 
 
 def test_init_class_instance_is_seeded():
-    init_code = (
-        "class Helper:\n"
-        "    def scale(self, x):\n"
-        "        return x * 2\n"
-        "h = Helper()\n"
-    )
+    init_code = "class Helper:\n    def scale(self, x):\n        return x * 2\nh = Helper()\n"
     h_digest = script_body_hash(init_code)
 
-    shared = sandbox_run(
-        "result = h.scale(3)",
-        session_id="calc:init-class",
-        init_script=init_code,
-        init_session_id="calc:init-class:init",
-        init_script_hash=h_digest,
-        timeout_sec=8,
-    )
+    shared = sandbox_run("result = h.scale(3)", session_id="calc:init-class", init_script=init_code, init_session_id="calc:init-class:init", init_script_hash=h_digest, timeout_sec=8)
     assert shared["status"] == "ok", shared.get("message")
     assert shared["result"] == 6
 
-    isolated = sandbox_run(
-        "result = h.scale(4)",
-        session_id=None,
-        init_script=init_code,
-        init_session_id="calc:init-class-iso:init",
-        init_script_hash=h_digest,
-        timeout_sec=8,
-    )
+    isolated = sandbox_run("result = h.scale(4)", session_id=None, init_script=init_code, init_session_id="calc:init-class-iso:init", init_script_hash=h_digest, timeout_sec=8)
     assert isolated["status"] == "ok", isolated.get("message")
     assert isolated["result"] == 8
 
 
-@pytest.mark.parametrize(
-    "case",
-    ["never_stored", "cleared", "whitespace", "empty_init_over_legacy"],
-)
+@pytest.mark.parametrize("case", ["never_stored", "cleared", "whitespace", "empty_init_over_legacy"])
 def test_removed_init_names_session_for_shared_only(case: str) -> None:
     from plugin.scripting.document_scripts import set_document_scripts
 
@@ -587,14 +390,7 @@ def test_removed_init_names_session_for_shared_only(case: str) -> None:
         assert build_python_eval_init_kwargs(doc) == {}
 
 
-@pytest.mark.parametrize(
-    "raw_payload",
-    [
-        "{bad json",
-        '{"version":99,"scripts":{}}',
-        '{"scripts":{}}',
-    ],
-)
+@pytest.mark.parametrize("raw_payload", ["{bad json", '{"version":99,"scripts":{}}', '{"scripts":{}}'])
 def test_unreadable_script_map_does_not_name_init_session(raw_payload: str) -> None:
     from plugin.doc.udprops import set_document_property
     from plugin.scripting.document_scripts import DOCUMENT_SCRIPTS_UDPROP

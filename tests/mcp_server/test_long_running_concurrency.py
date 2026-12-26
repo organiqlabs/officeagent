@@ -170,9 +170,7 @@ def test_long_running_mutating_same_document_serializes(is_mutation, err_msg, ex
     errors = _run_concurrent(handler._run_tool, ["file:///same.odt"] * 2)
 
     assert not errors, err_msg % errors
-    assert reg.max_concurrency == expected_concurrency, (
-        count_msg % reg.max_concurrency
-    )
+    assert reg.max_concurrency == expected_concurrency, count_msg % reg.max_concurrency
 
 
 @pytest.mark.parametrize(
@@ -190,9 +188,8 @@ def test_long_running_mutating_different_documents_run_concurrently(doc_url_a, d
     errors = _run_concurrent(handler._run_tool, [doc_url_a, doc_url_b])
 
     assert not errors, "long_running should not error: %s" % errors
-    assert reg.max_concurrency == expected_concurrency, (
-        count_msg % reg.max_concurrency
-    )
+    assert reg.max_concurrency == expected_concurrency, count_msg % reg.max_concurrency
+
 
 def test_long_running_tool_can_opt_out_of_document_lock():
     reg = _Registry(is_mutation=True, lock_required=False, is_async=True)
@@ -201,9 +198,8 @@ def test_long_running_tool_can_opt_out_of_document_lock():
     errors = _run_concurrent(handler._run_tool, ["file:///same.odt"] * 2)
 
     assert not errors, "long_running should not error: %s" % errors
-    assert reg.max_concurrency == 2, (
-        "expected CONCURRENT (2) when the tool opts out of the lock, got %d" % reg.max_concurrency
-    )
+    assert reg.max_concurrency == 2, "expected CONCURRENT (2) when the tool opts out of the lock, got %d" % reg.max_concurrency
+
 
 def test_unknown_tool_is_rejected_up_front_without_executing():
     """Unknown tool names must return UNKNOWN_TOOL before the mutation gate or registry run,
@@ -260,9 +256,7 @@ def test_cross_path_long_running_and_backpressure_same_document_serializes():
     t2.join()
 
     assert not errors, "cross-path should not error: %s" % errors
-    assert reg.max_concurrency == 1, (
-        "expected SERIALIZED (1) across long-running + backpressure, got %d" % reg.max_concurrency
-    )
+    assert reg.max_concurrency == 1, "expected SERIALIZED (1) across long-running + backpressure, got %d" % reg.max_concurrency
 
 
 class _DepthMainThread:
@@ -299,13 +293,7 @@ def _spawn_tool_thread(handler, tool_name: str, document_url: str, errors: list[
     return thread
 
 
-def _wait_until_blocked_off_main(
-    main: _DepthMainThread,
-    release: threading.Event,
-    threads: list[threading.Thread],
-    entered_fn,
-    fail_msg: str,
-) -> None:
+def _wait_until_blocked_off_main(main: _DepthMainThread, release: threading.Event, threads: list[threading.Thread], entered_fn, fail_msg: str) -> None:
     deadline = time.perf_counter() + 2.0
     while time.perf_counter() < deadline:
         with main._lock:
@@ -355,13 +343,7 @@ def test_backpressure_waits_for_document_gate_off_the_main_thread():
     assert long_in_body.wait(timeout=2), "long-running tool never acquired the gate"
     t_bp = _spawn_tool_thread(handler, "fast_tool", "file:///same.odt", errors, "bp")
 
-    _wait_until_blocked_off_main(
-        main,
-        release,
-        [t_long, t_bp],
-        lambda: bool(body_depth),
-        "backpressure never reached the off-thread gate wait",
-    )
+    _wait_until_blocked_off_main(main, release, [t_long, t_bp], lambda: bool(body_depth), "backpressure never reached the off-thread gate wait")
     with main._lock:
         assert main.depth == 0
     assert not body_depth
@@ -450,13 +432,7 @@ def test_gate_wait_does_not_hold_global_semaphore():
     assert long_in_body.wait(timeout=2), "long-running tool never reached body"
 
     t_fast_a = _spawn_tool_thread(handler, "fast_a", "file:///a.odt", errors, "fast_a")
-    _wait_until_blocked_off_main(
-        main,
-        release,
-        [t_long, t_fast_a],
-        a_entered.is_set,
-        "fast_a never reached the off-thread gate wait",
-    )
+    _wait_until_blocked_off_main(main, release, [t_long, t_fast_a], a_entered.is_set, "fast_a never reached the off-thread gate wait")
 
     t_fast_b = _spawn_tool_thread(handler, "fast_b", "file:///b.odt", errors, "fast_b")
 

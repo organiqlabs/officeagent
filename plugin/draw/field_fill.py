@@ -64,14 +64,7 @@ def _locate_shape(page: Any, node: dict[str, Any]) -> tuple[Any | None, str | No
     return shape, err
 
 
-def resolve_field_node(
-    tree: list[dict[str, Any]],
-    *,
-    name: str | None = None,
-    index: int | None = None,
-    path_index: str | None = None,
-    label_hint: str | None = None,
-) -> tuple[dict[str, Any] | None, str | None]:
+def resolve_field_node(tree: list[dict[str, Any]], *, name: str | None = None, index: int | None = None, path_index: str | None = None, label_hint: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """Pick a tree node for a fill request.
 
     Precedence: name first (stable address; index/path_index only disambiguate
@@ -100,12 +93,7 @@ def resolve_field_node(
                 narrowed = [n for n in name_hits if n.get("index") == parsed_index]
             if narrowed:
                 name_hits = narrowed
-        return _pick_unique(
-            name_hits,
-            "No shape named %r on this page." % wanted_name,
-            "Several shapes named %r; pass path_index or index: %s."
-            % (wanted_name, ", ".join(_node_address(n) for n in name_hits)),
-        )
+        return _pick_unique(name_hits, "No shape named %r on this page." % wanted_name, "Several shapes named %r; pass path_index or index: %s." % (wanted_name, ", ".join(_node_address(n) for n in name_hits)))
 
     if wanted_path is not None:
         for node in flat:
@@ -124,11 +112,7 @@ def resolve_field_node(
     hint = (label_hint or "").strip().lower()
     if hint:
         hint_hits = [n for n in flat if n.get("fillable") and (n.get("label_hint") or "").strip().lower() == hint]
-        return _pick_unique(
-            hint_hits,
-            "No fillable shape with label_hint %r." % label_hint,
-            "Several fillable shapes match label_hint %r; pass name, index, or path_index." % label_hint,
-        )
+        return _pick_unique(hint_hits, "No fillable shape with label_hint %r." % label_hint, "Several fillable shapes match label_hint %r; pass name, index, or path_index." % label_hint)
 
     return None, "Each field needs name, index, path_index, or label_hint."
 
@@ -201,27 +185,15 @@ class FillDrawFields(ToolDrawShapeBase):
             "page": DRAW_PAGE_PROPERTY,
             "fields": {
                 "type": "array",
-                "description": (
-                    "Fields to write. Target precedence: name (preferred; disambiguated by path_index or index), "
-                    "path_index, index, or label_hint. Each item needs a value."
-                ),
+                "description": ("Fields to write. Target precedence: name (preferred; disambiguated by path_index or index), path_index, index, or label_hint. Each item needs a value."),
                 "items": {
                     "type": "object",
                     "properties": {
                         "name": {"type": "string", "description": "Shape Name or Control.Name from shape_get_tree."},
-                        "index": {
-                            "type": "integer",
-                            "description": "0-based draw-page shape index (fragile when non-fields sit between boxes; disambiguates duplicate names).",
-                        },
-                        "path_index": {
-                            "type": "string",
-                            "description": 'Dotted path from shape_get_tree for a shape inside a group (e.g. "2.0"); use when the group child has no name.',
-                        },
+                        "index": {"type": "integer", "description": "0-based draw-page shape index (fragile when non-fields sit between boxes; disambiguates duplicate names)."},
+                        "path_index": {"type": "string", "description": 'Dotted path from shape_get_tree for a shape inside a group (e.g. "2.0"); use when the group child has no name.'},
                         "label_hint": {"type": "string", "description": "Neighbor label from shape_get_tree (left/above heuristic)."},
-                        "value": {
-                            "type": ["string", "number", "boolean", "null"],
-                            "description": "Value to write (text, or checkbox/radio State 0/1/yes/no). Explicit null clears a text box; omitting 'value' reports an error.",
-                        },
+                        "value": {"type": ["string", "number", "boolean", "null"], "description": "Value to write (text, or checkbox/radio State 0/1/yes/no). Explicit null clears a text box; omitting 'value' reports an error."},
                     },
                     "required": ["value"],
                 },
@@ -249,32 +221,14 @@ class FillDrawFields(ToolDrawShapeBase):
             if "value" not in raw:
                 results.append({"ok": False, "error": "Field %s has no 'value' (use null to clear a text box)." % i})
                 continue
-            node, err = resolve_field_node(
-                tree,
-                name=raw.get("name"),
-                index=raw.get("index"),
-                path_index=raw.get("path_index"),
-                label_hint=raw.get("label_hint"),
-            )
+            node, err = resolve_field_node(tree, name=raw.get("name"), index=raw.get("index"), path_index=raw.get("path_index"), label_hint=raw.get("label_hint"))
             if err:
-                results.append({
-                    "ok": False,
-                    "error": err,
-                    "name": raw.get("name"),
-                    "index": raw.get("index"),
-                    "path_index": raw.get("path_index"),
-                    "label_hint": raw.get("label_hint"),
-                })
+                results.append({"ok": False, "error": err, "name": raw.get("name"), "index": raw.get("index"), "path_index": raw.get("path_index"), "label_hint": raw.get("label_hint")})
                 continue
             assert node is not None
             shape, find_err = _locate_shape(page, node)
             if find_err:
-                results.append({
-                    "ok": False,
-                    "error": find_err,
-                    "name": node.get("name"),
-                    "index": node.get("index"),
-                })
+                results.append({"ok": False, "error": find_err, "name": node.get("name"), "index": node.get("index")})
                 continue
             assert shape is not None
             applied, detail = apply_fill_value(shape, raw["value"])

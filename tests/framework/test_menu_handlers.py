@@ -18,10 +18,7 @@ def test_reset_python_session_action_in_background() -> None:
         patch("plugin.framework.uno_context.get_ctx", return_value=ctx),
         patch("plugin.framework.worker_pool.run_in_background") as m_run,
         patch("plugin.scripting.session_manager.reset_workbook_python_session") as m_reset,
-        patch(
-            "plugin.menu_handlers.register_action_handler",
-            side_effect=lambda mod, act, fn: registered.__setitem__((mod, act), fn),
-        ),
+        patch("plugin.menu_handlers.register_action_handler", side_effect=lambda mod, act, fn: registered.__setitem__((mod, act), fn)),
     ):
         register_common_handlers()
         reset_func = registered[("scripting", "reset_python_session")]
@@ -46,10 +43,7 @@ def test_register_common_handlers_registers_calc_converters() -> None:
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
         patch("plugin.menu_handlers.install_office_hooks"),
         patch("plugin.menu_handlers.open_dialog_safely") as m_open,
-        patch(
-            "plugin.menu_handlers.register_action_handler",
-            side_effect=lambda mod, act, fn: registered.__setitem__((mod, act), fn),
-        ),
+        patch("plugin.menu_handlers.register_action_handler", side_effect=lambda mod, act, fn: registered.__setitem__((mod, act), fn)),
     ):
         register_common_handlers()
 
@@ -60,13 +54,5 @@ def test_register_common_handlers_registers_calc_converters() -> None:
         vba_handler(frame)
 
         assert m_open.call_count == 2
-        assert m_open.call_args_list[0].args == (
-            show_import_dialog,
-            "Failed to open Convert Sheet to Python dialog",
-            frame,
-        )
-        assert m_open.call_args_list[1].args == (
-            show_vba_dialog,
-            "Failed to open Convert VBA Functions to Python dialog",
-            frame,
-        )
+        assert m_open.call_args_list[0].args == (show_import_dialog, "Failed to open Convert Sheet to Python dialog", frame)
+        assert m_open.call_args_list[1].args == (show_vba_dialog, "Failed to open Convert VBA Functions to Python dialog", frame)

@@ -9,6 +9,7 @@ Hard pass/fail stays in ``oracles.oracle_org_chart_gen`` (names, ~8/10 boxes,
 shortfalls are soft — same idea as under-counted stars on the flag row.
 Does not invent a partial score; ``agent_score`` stays binary from hard fails.
 """
+
 from __future__ import annotations
 
 import sys
@@ -30,10 +31,7 @@ from oracles import (  # noqa: E402
 )
 
 ORG_CHART_TASK_ID = "org_chart_gen"
-_STRING_FAILURE = (
-    "org_chart_gen requires the headless LO backend; "
-    "the string simulator has no connector routing or page layout"
-)
+_STRING_FAILURE = "org_chart_gen requires the headless LO backend; the string simulator has no connector routing or page layout"
 _WANT_BOXES = 10
 _WANT_CONNECTORS = 9
 
@@ -48,17 +46,10 @@ class OrgChartScore:
     connector_count: int = 0
 
 
-def score_org_chart_example(
-    final_document: str,
-    *,
-    backend: str,
-) -> OrgChartScore:
+def score_org_chart_example(final_document: str, *, backend: str) -> OrgChartScore:
     """Hard oracle + soft exact-count notes. String backend fails closed."""
     if backend != "lo":
-        return OrgChartScore(
-            failures=[_STRING_FAILURE],
-            summary=_STRING_FAILURE,
-        )
+        return OrgChartScore(failures=[_STRING_FAILURE], summary=_STRING_FAILURE)
     failures = check_oracle(ORG_CHART_TASK_ID, final_document or "")
     data = parse_json_export(final_document or "") or {}
     nodes = draw_nodes(data)
@@ -66,28 +57,12 @@ def score_org_chart_example(
     connectors = len(draw_connectors(nodes))
     soft: list[str] = []
     if boxes != _WANT_BOXES and boxes >= _ORG_CHART_BOX_FLOOR:
-        soft.append(
-            f"labeled boxes {boxes} != {_WANT_BOXES} "
-            f"(soft: >= {_ORG_CHART_BOX_FLOOR} still passes)"
-        )
+        soft.append(f"labeled boxes {boxes} != {_WANT_BOXES} (soft: >= {_ORG_CHART_BOX_FLOOR} still passes)")
     if connectors != _WANT_CONNECTORS and connectors >= _ORG_CHART_CONN_FLOOR:
-        soft.append(
-            f"connectors {connectors} != {_WANT_CONNECTORS} "
-            f"(soft: >= {_ORG_CHART_CONN_FLOOR} still passes)"
-        )
-    summary = (
-        f"org_chart_gen passed={not failures} boxes={boxes} "
-        f"connectors={connectors}"
-    )
+        soft.append(f"connectors {connectors} != {_WANT_CONNECTORS} (soft: >= {_ORG_CHART_CONN_FLOOR} still passes)")
+    summary = f"org_chart_gen passed={not failures} boxes={boxes} connectors={connectors}"
     if soft:
         summary += " soft=" + "; ".join(soft)
     if failures:
         summary += " failures=" + "; ".join(failures)
-    return OrgChartScore(
-        failures=failures,
-        soft=soft,
-        summary=summary,
-        passed=not failures,
-        box_count=boxes,
-        connector_count=connectors,
-    )
+    return OrgChartScore(failures=failures, soft=soft, summary=summary, passed=not failures, box_count=boxes, connector_count=connectors)

@@ -13,7 +13,6 @@ import pytest
 from plugin.framework.send_cancellation import SendCancellation
 
 
-
 from plugin.framework.stream_batch import BatchingStreamQueue, DeadlineThread, StreamQueueKind
 from plugin.framework.async_stream import DrainOutcome, StreamQueue, run_stream_drain_loop
 from plugin.framework.worker_pool import run_in_background
@@ -22,7 +21,6 @@ from plugin.tests.testing_utils import cancelled_scope
 
 
 class TestAsyncStreamErrorHandling:
-
     def test_stream_drain_loop_success(self):
         q = queue.Queue()
         toolkit = MagicMock()
@@ -31,14 +29,14 @@ class TestAsyncStreamErrorHandling:
         on_error = MagicMock()
         on_stream_done = MagicMock()
         on_stopped = MagicMock()
-        q.put((StreamQueueKind.CHUNK, 'hello '))
-        q.put((StreamQueueKind.THINKING, 'thinking...'))
-        q.put((StreamQueueKind.STREAM_DONE, 'final'))
+        q.put((StreamQueueKind.CHUNK, "hello "))
+        q.put((StreamQueueKind.THINKING, "thinking..."))
+        q.put((StreamQueueKind.STREAM_DONE, "final"))
         run_stream_drain_loop(q, toolkit, outcome, on_chunk, on_stream_done, on_stopped, on_error)
         assert outcome.done is True
-        on_chunk.assert_any_call('hello ', False)
-        on_chunk.assert_any_call('thinking...', True)
-        on_stream_done.assert_called_once_with((StreamQueueKind.STREAM_DONE, 'final'))
+        on_chunk.assert_any_call("hello ", False)
+        on_chunk.assert_any_call("thinking...", True)
+        on_stream_done.assert_called_once_with((StreamQueueKind.STREAM_DONE, "final"))
         on_error.assert_not_called()
 
     def test_stream_drain_loop_processing_error(self):
@@ -48,14 +46,15 @@ class TestAsyncStreamErrorHandling:
         on_error = MagicMock()
 
         def faulty_on_chunk(data, is_thinking):
-            raise ValueError('Processing failed')
-        q.put((StreamQueueKind.CHUNK, 'bad data'))
+            raise ValueError("Processing failed")
+
+        q.put((StreamQueueKind.CHUNK, "bad data"))
         run_stream_drain_loop(q, toolkit, outcome, faulty_on_chunk, MagicMock(), MagicMock(), on_error)
         assert outcome.done is True
         assert on_error.call_count == 1
         error_payload = on_error.call_args[0][0]
-        assert error_payload['status'] == 'error'
-        assert 'Processing failed' in error_payload['message']
+        assert error_payload["status"] == "error"
+        assert "Processing failed" in error_payload["message"]
 
 
 def _run_with_failing_handler(monkeypatch, kind, items, make_on_error):
@@ -85,45 +84,15 @@ def _run_with_failing_handler(monkeypatch, kind, items, make_on_error):
     monkeypatch.setitem(async_stream._DISPATCH, kind, boom_handler)
 
     outcome = DrainOutcome()
-    async_stream.run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda text, _is_thinking: applied.append(text),
-        on_stream_done=lambda item: done_calls.append(item) or True,
-        on_stopped=lambda: None,
-        on_error=make_on_error(q, errors),
-    )
+    async_stream.run_stream_drain_loop(q, None, outcome, lambda text, _is_thinking: applied.append(text), on_stream_done=lambda item: done_calls.append(item) or True, on_stopped=lambda: None, on_error=make_on_error(q, errors))
     return outcome, calls[0], errors, applied, done_calls
 
 
 @pytest.mark.parametrize(
     ("kind", "items", "expected_text", "unexpected_text"),
     [
-        pytest.param(
-            StreamQueueKind.CHUNK,
-            [
-                (StreamQueueKind.CHUNK, "one"),
-                (StreamQueueKind.CHUNK, "two"),
-                (StreamQueueKind.CHUNK, "three"),
-                (StreamQueueKind.STREAM_DONE, None),
-            ],
-            "one",
-            "three",
-            id="chunk",
-        ),
-        pytest.param(
-            StreamQueueKind.THINKING,
-            [
-                (StreamQueueKind.THINKING, "hmm"),
-                (StreamQueueKind.THINKING, "nope"),
-                (StreamQueueKind.THINKING, "later"),
-                (StreamQueueKind.STREAM_DONE, None),
-            ],
-            "hmm",
-            "later",
-            id="thinking",
-        ),
+        pytest.param(StreamQueueKind.CHUNK, [(StreamQueueKind.CHUNK, "one"), (StreamQueueKind.CHUNK, "two"), (StreamQueueKind.CHUNK, "three"), (StreamQueueKind.STREAM_DONE, None)], "one", "three", id="chunk"),
+        pytest.param(StreamQueueKind.THINKING, [(StreamQueueKind.THINKING, "hmm"), (StreamQueueKind.THINKING, "nope"), (StreamQueueKind.THINKING, "later"), (StreamQueueKind.STREAM_DONE, None)], "hmm", "later", id="thinking"),
     ],
 )
 def test_process_batch_handler_raises_ends_batch(monkeypatch, kind, items, expected_text, unexpected_text):
@@ -132,12 +101,7 @@ def test_process_batch_handler_raises_ends_batch(monkeypatch, kind, items, expec
     STREAM_DONE is already in the dequeued items list; job_done + break skips it
     rather than leaving it on the queue. Do not assert q still holds STREAM_DONE.
     """
-    outcome, calls, errors, applied, done_calls = _run_with_failing_handler(
-        monkeypatch,
-        kind,
-        items,
-        lambda _q, errors: lambda e: errors.append(e),
-    )
+    outcome, calls, errors, applied, done_calls = _run_with_failing_handler(monkeypatch, kind, items, lambda _q, errors: lambda e: errors.append(e))
     assert outcome.done is True
     assert calls == 2
     assert len(errors) == 1
@@ -151,23 +115,17 @@ def test_process_batch_handler_raises_ends_batch(monkeypatch, kind, items, expec
 
 def test_process_batch_handler_error_on_error_true_drops_batch_tail(monkeypatch):
     """on_error returning True keeps the drain and drops the failed attempt's tail."""
-    items = [
-        (StreamQueueKind.CHUNK, "one"),
-        (StreamQueueKind.CHUNK, "two"),
-        (StreamQueueKind.CHUNK, "three"),
-        (StreamQueueKind.STREAM_DONE, "stale-done"),
-    ]
+    items = [(StreamQueueKind.CHUNK, "one"), (StreamQueueKind.CHUNK, "two"), (StreamQueueKind.CHUNK, "three"), (StreamQueueKind.STREAM_DONE, "stale-done")]
 
     def make_on_error(q, errors):
         def on_error(e):
             errors.append(e)
             q.put((StreamQueueKind.STREAM_DONE, "replacement"))
             return True
+
         return on_error
 
-    outcome, _calls, errors, applied, done_calls = _run_with_failing_handler(
-        monkeypatch, StreamQueueKind.CHUNK, items, make_on_error
-    )
+    outcome, _calls, errors, applied, done_calls = _run_with_failing_handler(monkeypatch, StreamQueueKind.CHUNK, items, make_on_error)
     assert outcome.done is True
     assert len(errors) == 1
     assert len(done_calls) == 1
@@ -179,21 +137,16 @@ def test_process_batch_handler_error_on_error_true_drops_batch_tail(monkeypatch)
 
 def test_process_batch_handler_error_on_error_raises_still_sets_job_done(monkeypatch):
     """A raising on_error must still set job_done and must not be retried by the outer catch."""
-    items = [
-        (StreamQueueKind.CHUNK, "one"),
-        (StreamQueueKind.CHUNK, "two"),
-        (StreamQueueKind.STREAM_DONE, None),
-    ]
+    items = [(StreamQueueKind.CHUNK, "one"), (StreamQueueKind.CHUNK, "two"), (StreamQueueKind.STREAM_DONE, None)]
 
     def make_on_error(_q, errors):
         def on_error(e):
             errors.append(e)
             raise RuntimeError("on_error error")
+
         return on_error
 
-    outcome, _calls, errors, _applied, _done_calls = _run_with_failing_handler(
-        monkeypatch, StreamQueueKind.CHUNK, items, make_on_error
-    )
+    outcome, _calls, errors, _applied, _done_calls = _run_with_failing_handler(monkeypatch, StreamQueueKind.CHUNK, items, make_on_error)
     assert outcome.done is True
     assert len(errors) == 1
 
@@ -213,13 +166,7 @@ def test_idle_stop_closes_open_thinking():
     cancel.is_cancelled = is_cancelled  # type: ignore
 
     outcome = DrainOutcome()
-    run_stream_drain_loop(
-        q, None, outcome, lambda text, _is_thinking: applied.append(text),
-        on_stream_done=lambda _i: True,
-        on_stopped=lambda: stopped.append(True),
-        on_error=lambda _e: None,
-        cancel=cancel,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda text, _is_thinking: applied.append(text), on_stream_done=lambda _i: True, on_stopped=lambda: stopped.append(True), on_error=lambda _e: None, cancel=cancel)
     assert stopped == [True]
     assert outcome.done is True
     joined = "".join(applied)
@@ -244,14 +191,7 @@ def test_async_worker_flushes_batching_stream_queue():
         worker_q.put((StreamQueueKind.CHUNK, "kept"))
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-        run_async_worker_with_drain(
-            ctx,
-            worker,
-            lambda text, _is_thinking: applied.append(text),
-            lambda _item: None,
-            lambda _e: None,
-            q=batched,
-        )
+        run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, lambda _e: None, q=batched)
 
     assert applied == ["kept"]
 
@@ -274,15 +214,7 @@ def test_async_worker_stop_flushes_batcher_before_worker_returns():
 
     try:
         with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-            run_async_worker_with_drain(
-                ctx,
-                worker,
-                lambda text, _is_thinking: applied.append(text),
-                lambda _item: None,
-                lambda _e: None,
-                cancel=cancel,
-                q=batched,
-            )
+            run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, lambda _e: None, cancel=cancel, q=batched)
         assert applied == ["kept"]
         assert not release.is_set()
     finally:
@@ -312,14 +244,7 @@ def test_batcher_flush_error_still_emits_error_and_unpatches():
     def run() -> None:
         try:
             with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-                run_async_worker_with_drain(
-                    ctx,
-                    worker,
-                    lambda text, _is_thinking: None,
-                    lambda _item: None,
-                    errors.append,
-                    q=batched,
-                )
+                run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: None, lambda _item: None, errors.append, q=batched)
         finally:
             done.set()
 
@@ -359,14 +284,7 @@ def test_stop_on_first_batch_item_applies_pulled_display_text():
         return True
 
     outcome = DrainOutcome()
-    run_stream_drain_loop(
-        q, None, outcome, lambda text, is_thinking: applied.append((text, is_thinking)),
-        on_stream_done=on_stream_done,
-        on_stopped=lambda: stopped.append(True),
-        on_error=lambda _e: None,
-        on_status_fn=statuses.append,
-        cancel=cancel,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda text, is_thinking: applied.append((text, is_thinking)), on_stream_done=on_stream_done, on_stopped=lambda: stopped.append(True), on_error=lambda _e: None, on_status_fn=statuses.append, cancel=cancel)
     assert outcome.done is True
     assert stopped == [True]
     assert statuses == []
@@ -388,14 +306,7 @@ def test_stop_tail_drops_string_kind():
 
     cancel.is_cancelled = is_cancelled  # type: ignore
 
-    outcome, applied_pairs, errors, stopped, _done = _drain(
-        [
-            (StreamQueueKind.CHUNK, "hello"),
-            ("chunk", "bad"),
-            (StreamQueueKind.STREAM_DONE, "nope"),
-        ],
-        cancel=cancel,
-    )
+    outcome, applied_pairs, errors, stopped, _done = _drain([(StreamQueueKind.CHUNK, "hello"), ("chunk", "bad"), (StreamQueueKind.STREAM_DONE, "nope")], cancel=cancel)
     applied = [text for text, _is_thinking in applied_pairs]
     assert outcome.done is True
     assert stopped == [True]
@@ -412,14 +323,7 @@ def test_stop_applies_flushed_batcher_text():
         q.put((StreamQueueKind.CHUNK, "kept"))
 
     outcome = DrainOutcome()
-    run_stream_drain_loop(
-        q, None, outcome, lambda text, _is_thinking: applied.append(text),
-        on_stream_done=lambda _i: True,
-        on_stopped=lambda: None,
-        on_error=lambda _e: None,
-        cancel=cancelled_scope(),
-        flush_pending=flush_pending,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda text, _is_thinking: applied.append(text), on_stream_done=lambda _i: True, on_stopped=lambda: None, on_error=lambda _e: None, cancel=cancelled_scope(), flush_pending=flush_pending)
     assert outcome.done is True
     assert applied == ["kept"]
 
@@ -470,11 +374,7 @@ def test_pump_ui_idle_still_pumps_vcl_under_drain_owner():
 def test_pump_ui_idle_skips_vcl_when_drain_depth_gt_1_but_drains_queue():
     """Same-owner re-entry must not pump VCL again, and must still run queued work."""
     from plugin.framework import queue_executor as qe
-    from plugin.framework.async_drain_guard import (
-        drain_owner_scope,
-        get_drain_depth,
-        reset_sentry_state,
-    )
+    from plugin.framework.async_drain_guard import drain_owner_scope, get_drain_depth, reset_sentry_state
 
     reset_sentry_state()
     toolkit = DummyToolkit()
@@ -500,15 +400,7 @@ def test_nested_stream_drain_rejected():
     q: queue.Queue = queue.Queue()
 
     with drain_owner_scope("outer"):
-        run_stream_drain_loop(
-            q,
-            DummyToolkit(),
-            outcome,
-            lambda _t, _th: None,
-            on_stream_done=lambda _i: True,
-            on_stopped=lambda: None,
-            on_error=errors.append,
-        )
+        run_stream_drain_loop(q, DummyToolkit(), outcome, lambda _t, _th: None, on_stream_done=lambda _i: True, on_stopped=lambda: None, on_error=errors.append)
 
     assert outcome.done is True
     assert errors
@@ -552,13 +444,7 @@ def test_async_worker_nests_under_live_stream_owner():
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()):
         with drain_owner_scope("stream"):
-            run_async_worker_with_drain(
-                MagicMock(),
-                worker,
-                lambda text, _is_thinking: applied.append(text),
-                lambda _item: None,
-                errors.append,
-            )
+            run_async_worker_with_drain(MagicMock(), worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, errors.append)
     assert started == [1]
     assert applied == ["kept"]
     assert errors == []
@@ -574,16 +460,7 @@ def test_approval_handler_failure_ends_drain_and_sets_event():
     def boom(_item: object) -> None:
         raise RuntimeError("dialog failed")
 
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda _t, _th: None,
-        on_stream_done=lambda _i: True,
-        on_stopped=lambda: None,
-        on_error=errors.append,
-        on_approval_required=boom,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda _t, _th: None, on_stream_done=lambda _i: True, on_stopped=lambda: None, on_error=errors.append, on_approval_required=boom)
     assert outcome.done is True
     assert event.is_set()
     assert errors
@@ -602,16 +479,7 @@ def test_approval_without_handler_sets_event_and_keeps_draining():
         done.append(item)
         return True
 
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda _t, _th: None,
-        on_stream_done=on_stream_done,
-        on_stopped=lambda: None,
-        on_error=lambda _e: None,
-        on_approval_required=None,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda _t, _th: None, on_stream_done=on_stream_done, on_stopped=lambda: None, on_error=lambda _e: None, on_approval_required=None)
     assert event.is_set()
     assert outcome.done is True
     assert done and done[0][1] == "after"
@@ -636,17 +504,7 @@ def test_stop_sets_approval_event_without_dialog():
     cancel.is_cancelled = is_cancelled  # type: ignore
 
     outcome = DrainOutcome()
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda _text, _th: None,
-        on_stream_done=lambda _item: True,
-        on_stopped=lambda: stopped.append(True),
-        on_error=lambda _e: None,
-        on_approval_required=dialogs.append,
-        cancel=cancel,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda _text, _th: None, on_stream_done=lambda _item: True, on_stopped=lambda: stopped.append(True), on_error=lambda _e: None, on_approval_required=dialogs.append, cancel=cancel)
     assert outcome.done is True
     assert stopped == [True]
     assert event.is_set()
@@ -666,20 +524,10 @@ def test_error_item_on_error_raise_is_not_called_twice():
         raise RuntimeError("on_error error")
 
     outcome = DrainOutcome()
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda text, _th: applied.append(text),
-        on_stream_done=lambda _item: True,
-        on_stopped=lambda: None,
-        on_error=on_error,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda text, _th: applied.append(text), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=on_error)
     assert outcome.done is True
     assert errors == [{"message": "boom"}]
     assert applied == []
-
-
 
 
 def test_run_stream_drain_loop_idle_unblocks_marshaled_worker():
@@ -705,15 +553,7 @@ def test_run_stream_drain_loop_idle_unblocks_marshaled_worker():
                     outcome.done = True
                     return True
 
-                run_stream_drain_loop(
-                    stream_q,
-                    DummyToolkit(),
-                    outcome,
-                    lambda _t, _th: None,
-                    on_stream_done=stream_done,
-                    on_stopped=lambda: None,
-                    on_error=lambda _e: None,
-                )
+                run_stream_drain_loop(stream_q, DummyToolkit(), outcome, lambda _t, _th: None, on_stream_done=stream_done, on_stopped=lambda: None, on_error=lambda _e: None)
                 assert marshal_done.is_set()
                 assert outcome.done
             finally:

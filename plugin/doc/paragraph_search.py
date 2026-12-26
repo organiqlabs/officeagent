@@ -19,12 +19,7 @@ from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 from plugin.framework.uno_context import supports_service
 
 
-def compile_search_pattern(
-    pattern: str,
-    *,
-    regex: bool = False,
-    case_sensitive: bool = False,
-) -> re_mod.Pattern[str]:
+def compile_search_pattern(pattern: str, *, regex: bool = False, case_sensitive: bool = False) -> re_mod.Pattern[str]:
     """Compile a search pattern into a regex Pattern.
 
     Literal text is escaped, so one compiled matcher serves both modes.
@@ -37,16 +32,7 @@ def compile_search_pattern(
         raise ValueError(f"Invalid regex: {e}") from e
 
 
-def search_paragraph_texts(
-    pattern: str,
-    para_texts: list[str],
-    *,
-    regex: bool = False,
-    case_sensitive: bool = False,
-    max_results: int = 20,
-    context_paragraphs: int = 1,
-    cancel: SendCancellation | None = None,
-) -> tuple[list[dict[str, Any]], bool]:
+def search_paragraph_texts(pattern: str, para_texts: list[str], *, regex: bool = False, case_sensitive: bool = False, max_results: int = 20, context_paragraphs: int = 1, cancel: SendCancellation | None = None) -> tuple[list[dict[str, Any]], bool]:
     """Search *para_texts* for *pattern*; return (matches up to max_results, truncated).
 
     truncated is True when another hit exists beyond the returned matches.
@@ -94,6 +80,7 @@ def _anchor_contains_point(text_obj: Any, match_start: Any, element: Any) -> boo
     Used only for non-paragraph slots (tables). The element itself is not an
     ``XTextRange``; its anchor is.
     """
+
     def _check() -> bool:
         anchor = element.getAnchor()
         # compareRegionStarts: 1 if the first starts before the second, 0 if equal, -1 if after.
@@ -106,13 +93,7 @@ def _anchor_contains_point(text_obj: Any, match_start: Any, element: Any) -> boo
     return uno_read(_check, False)
 
 
-def _index_outside_paragraphs(
-    text_obj: Any,
-    match_start: Any,
-    para_ranges: list[Any],
-    entries: list[tuple[int, Any]],
-    low: int,
-) -> int | None:
+def _index_outside_paragraphs(text_obj: Any, match_start: Any, para_ranges: list[Any], entries: list[tuple[int, Any]], low: int) -> int | None:
     """Map a point that is not inside any paragraph onto the table in that gap.
 
     A table anchor starts after the previous paragraph's end and before the
@@ -136,12 +117,7 @@ def paragraph_entries(para_ranges: list[Any]) -> list[tuple[int, Any]]:
     return [(idx, para) for idx, para in enumerate(para_ranges) if supports_service(para, PARAGRAPH_SERVICE)]
 
 
-def find_paragraph_for_range(
-    match_range: Any,
-    para_ranges: list[Any],
-    text_obj: Any = None,
-    entries: list[tuple[int, Any]] | None = None,
-) -> int | None:
+def find_paragraph_for_range(match_range: Any, para_ranges: list[Any], text_obj: Any = None, entries: list[tuple[int, Any]] | None = None) -> int | None:
     # text_obj is typed Any, not Any | None, so the checker does not flag
     # compareRegionStarts as optional access; None is still the default.
     """Return the enumeration index of the element that contains *match_range*, or None when it cannot be placed.
@@ -183,12 +159,7 @@ def find_paragraph_for_range(
         return None
 
 
-def paragraph_index_for_anchor(
-    anchor: Any,
-    para_ranges: list[Any],
-    text_obj: Any = None,
-    entries: list[tuple[int, Any]] | None = None,
-) -> int | None:
+def paragraph_index_for_anchor(anchor: Any, para_ranges: list[Any], text_obj: Any = None, entries: list[tuple[int, Any]] | None = None) -> int | None:
     """Return the confirmed 0-based paragraph index for *anchor*, or None when unplaced."""
     if text_obj is None:
         try:

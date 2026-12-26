@@ -7,13 +7,7 @@ from typing import Any
 from plugin.chatbot.dialogs import get_optional as get_optional_control, get_control_text, set_control_text, set_control_visible, translate_dialog
 from plugin.chatbot.panel_resize import PanelResizeListener
 from plugin.framework.config import get_config
-from plugin.framework.doc_type import (
-    is_calc,
-    doc_type_label_for_enum,
-    doc_type_title_for_label,
-    get_document_type,
-    get_document_uno_services,
-)
+from plugin.framework.doc_type import is_calc, doc_type_label_for_enum, doc_type_title_for_label, get_document_type, get_document_uno_services
 from plugin.framework.errors import best_effort, suppress_disposed
 from plugin.framework.i18n import _
 from plugin.framework.event_bus import get_event_bus
@@ -22,24 +16,10 @@ from plugin.framework.logging import init_logging
 log = logging.getLogger(__name__)
 
 
-_LEAVE_QUERY_CONTROL_NAMES: tuple[str, ...] = (
-    "stop",
-    "clear",
-    "send",
-    "btn_settings",
-    "btn_python",
-    "btn_latex",
-    "btn_search",
-    "btn_hamburger",
-    "chat_mode_selector",
-    "model_selector",
-)
+_LEAVE_QUERY_CONTROL_NAMES: tuple[str, ...] = ("stop", "clear", "send", "btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "chat_mode_selector", "model_selector")
 
 
-def _install_frame_session_listeners(
-    session: Any,
-    controls: dict[str, Any],
-) -> None:
+def _install_frame_session_listeners(session: Any, controls: dict[str, Any]) -> None:
     """Pin Ask and attach this frame's focus and click listeners.
 
     Re-raise a ``UNO thread violation`` ``RuntimeError``. ``install``
@@ -88,21 +68,10 @@ def _pin_button_width(ctrl: Any, labels: list[str]) -> None:
             ctrl.setPosSize(r.X, r.Y, wmax, r.Height, 15)
 
 
-def setup_rich_control_ready(
-    panel: Any,
-    root_window: Any,
-    controls: dict[str, Any],
-    initial_mode: Any,
-    model: Any,
-    rich_control: Any,
-) -> None:
+def setup_rich_control_ready(panel: Any, root_window: Any, controls: dict[str, Any], initial_mode: Any, model: Any, rich_control: Any) -> None:
     """Initialize rich text widget and wire listeners when rich control is ready."""
     log.info("[RICH-CONTROL] on_rich_control_ready control=%s", bool(rich_control))
-    from plugin.chatbot.rich_text_control import (
-        RichTextChatWidget,
-        log_rich_control_context,
-        log_rich_scroll,
-    )
+    from plugin.chatbot.rich_text_control import RichTextChatWidget, log_rich_control_context, log_rich_scroll
 
     def _calc_doc_from_panel() -> Any | None:
         sl = panel.send_listener
@@ -121,20 +90,10 @@ def setup_rich_control_ready(
 
     session = panel.frame_session
     restore_focus = session.restore_focus if session is not None else None
-    widget = RichTextChatWidget(
-        panel.ctx,
-        rich_control,
-        style_window=root_window,
-        query=controls.get("query"),
-        restore_focus=restore_focus,
-        cell_link_sheet_names=_calc_sheet_names if is_calc(model) else None,
-    )
+    widget = RichTextChatWidget(panel.ctx, rich_control, style_window=root_window, query=controls.get("query"), restore_focus=restore_focus, cell_link_sheet_names=_calc_sheet_names if is_calc(model) else None)
     panel.rich_text_widget = widget
     if session is not None:
-        _install_frame_session_listeners(
-            session,
-            controls,
-        )
+        _install_frame_session_listeners(session, controls)
     controls["response_rich"] = rich_control
     rl = panel.toolpanel.resize_listener if panel.toolpanel else None
     if rl:
@@ -171,11 +130,7 @@ def setup_rich_control_ready(
         rl.on_control_replaced = _on_control_replaced
 
     set_control_visible(controls.get("response"), False)
-    log_rich_control_context(
-        "hide_plain",
-        ok=1,
-        response=int(bool(controls.get("response"))),
-    )
+    log_rich_control_context("hide_plain", ok=1, response=int(bool(controls.get("response"))))
     if rl:
         log_rich_scroll("on_ready_step", step="relayout")
         rl.relayout_now(root_window)
@@ -209,12 +164,7 @@ def _wire_query_listeners(controls: dict[str, Any], send_listener: Any, root_win
         if slash_ctrl is not None:
             from plugin.chatbot.slash_popup import SlashPopupController
 
-            send_listener.slash_popup = SlashPopupController(
-                slash_ctrl,
-                send_listener,
-                query_ctrl,
-                overlay_parent=root_window,
-            )
+            send_listener.slash_popup = SlashPopupController(slash_ctrl, send_listener, query_ctrl, overlay_parent=root_window)
             log.info("slash popup attached to Ask field")
 
         from plugin.chatbot.skill_popup import SkillPopupController
@@ -332,10 +282,7 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
     _wire_query_listeners(controls, send_listener, root_window)
 
     if self.frame_session is not None:
-        _install_frame_session_listeners(
-            self.frame_session,
-            controls,
-        )
+        _install_frame_session_listeners(self.frame_session, controls)
 
     if controls["status"]:
         with suppress_disposed("set status text on init", logger=log, exc_info=True):
@@ -409,16 +356,7 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
             from plugin.chatbot.rich_text_control import RichTextControlListener, log_rich_control_context
 
             rich_control_listener = RichTextControlListener(
-                self.ctx,
-                root_window,
-                controls["response"],
-                lambda rc: setup_rich_control_ready(self, root_window, controls, initial_mode, model, rc),
-                restore_focus=_restore_focus,
-                placeholder_rect_fn=lambda: (
-                    _resize.last_response_rect
-                    if _resize
-                    else None
-                ),
+                self.ctx, root_window, controls["response"], lambda rc: setup_rich_control_ready(self, root_window, controls, initial_mode, model, rc), restore_focus=_restore_focus, placeholder_rect_fn=lambda: (_resize.last_response_rect if _resize else None)
             )
             self._rich_control_listener = rich_control_listener
             root_window.addWindowListener(rich_control_listener)

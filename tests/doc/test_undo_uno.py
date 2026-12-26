@@ -17,6 +17,7 @@ def _replace_fn(doc, old, new):
         cursor = found.getText().createTextCursorByRange(found)
         cursor.setString("")
         found.getText().insertString(cursor, new, False)
+
     return fn
 
 

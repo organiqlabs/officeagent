@@ -1,4 +1,3 @@
-
 from plugin.doc.paragraph_search import find_paragraph_for_range, get_paragraph_ranges
 from plugin.doc.text_helpers import normalize_linebreaks, read_visible_body, visible_body_range
 from plugin.writer.html_import import insert_html_fragment_at_cursor
@@ -31,9 +30,7 @@ def test_visible_body_range(ctx, doc):
     expected_text = visible_text[start_idx:end_idx]
 
     assert found.text == expected_text
-    assert selected_text == expected_text, (
-        f"visible_body_range mismatch. Expected '{expected_text}', got '{selected_text}'"
-    )
+    assert selected_text == expected_text, f"visible_body_range mismatch. Expected '{expected_text}', got '{selected_text}'"
 
 
 @native_test

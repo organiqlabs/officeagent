@@ -20,32 +20,18 @@ LIBREPY_POT = _REPO / "build" / "generated" / "librepy.pot"
 FULL_POT = _REPO / "locales" / "writeragent.pot"
 LIBREPY_LOCALES = _REPO / "build" / "generated" / "locales"
 
-pytestmark = [
-    pytest.mark.xdist_group("serial_build"),
-]
+pytestmark = [pytest.mark.xdist_group("serial_build")]
 
 
 def _ensure_manifest_core() -> None:
     build_script = _REPO / "scripts" / "build_librepy_oxt.py"
-    subprocess.run(
-        [
-            sys.executable,
-            str(build_script),
-            "--manifest-only",
-        ],
-        cwd=_REPO,
-        check=True,
-    )
+    subprocess.run([sys.executable, str(build_script), "--manifest-only"], cwd=_REPO, check=True)
 
 
 def _ensure_librepy_locales() -> None:
     if not LIBREPY_POT.is_file():
         _ensure_manifest_core()
-        subprocess.run(
-            [sys.executable, str(_REPO / "scripts" / "build_librepy_locales.py")],
-            cwd=_REPO,
-            check=True,
-        )
+        subprocess.run([sys.executable, str(_REPO / "scripts" / "build_librepy_locales.py")], cwd=_REPO, check=True)
 
 
 @pytest.fixture(scope="module")
@@ -96,15 +82,7 @@ def test_build_librepy_locales_does_not_invoke_gnu_gettext() -> None:
 
 def test_extract_python_msgids_reads_underscore_calls(tmp_path: Path) -> None:
     src = tmp_path / "sample.py"
-    src.write_text(
-        '_( "Plain" )\n'
-        "_('BoldBit')\n"
-        '_(\n    "multiline"\n)\n'
-        'N_("Kept")\n'
-        'not_a_call = "skip_var"\n'
-        'other("skip")\n',
-        encoding="utf-8",
-    )
+    src.write_text('_( "Plain" )\n_(\'BoldBit\')\n_(\n    "multiline"\n)\nN_("Kept")\nnot_a_call = "skip_var"\nother("skip")\n', encoding="utf-8")
     assert _extract_python_msgids([str(src)]) == {"Plain", "BoldBit", "multiline", "Kept"}
 
 
@@ -135,20 +113,6 @@ def test_merge_librepy_yaml_into_pot_includes_menu_titles_without_manifest(tmp_p
     added = _merge_librepy_yaml_into_pot(str(pot_path))
     assert added > 0
     msgids = {e.msgid for e in polib.pofile(str(pot_path)) if e.msgid}
-    for expected in (
-        "Run Python Script...",
-        "Edit Python in Cell...",
-        "Convert Sheet to Python...",
-        "Convert VBA Functions to Python...",
-        "Insert LaTeX Math...",
-        "Text Analytics...",
-        "Settings",
-        "OCR settings...",
-        "Reset Python Session",
-        "Run All",
-        "Run From Here",
-        "Stop",
-        "Report bug...",
-    ):
+    for expected in ("Run Python Script...", "Edit Python in Cell...", "Convert Sheet to Python...", "Convert VBA Functions to Python...", "Insert LaTeX Math...", "Text Analytics...", "Settings", "OCR settings...", "Reset Python Session", "Run All", "Run From Here", "Stop", "Report bug..."):
         assert expected in msgids, f"missing menu title {expected!r} in LibrePy pot"
     assert "OfficeAgent global settings" not in msgids

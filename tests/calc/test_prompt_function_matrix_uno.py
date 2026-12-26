@@ -71,15 +71,13 @@ def test_live_array_formula_block_and_recalc(ctx, doc):
             sheet.getCellRangeByPosition(4, 0, 4, 4).setArrayFormula('=PYTHON("result = [7, 8]")')
 
             # 3x2 mixed block: number, text, bool, None, and error tokens.
-            sheet.getCellRangeByPosition(5, 0, 6, 2).setArrayFormula(
-                '=PYTHON("result = [[1, \'a\'], [True, None], [\'#DIV/0!\', \'#N/A\']]")'
-            )
+            sheet.getCellRangeByPosition(5, 0, 6, 2).setArrayFormula("=PYTHON(\"result = [[1, 'a'], [True, None], ['#DIV/0!', '#N/A']]\")")
 
             # All-text block: strings are interned via [][]string so Calc equality and COUNTIF match.
-            sheet.getCellRangeByPosition(7, 0, 7, 1).setArrayFormula('=PYTHON("result = [\'North\', \'South\']")')
+            sheet.getCellRangeByPosition(7, 0, 7, 1).setArrayFormula("=PYTHON(\"result = ['North', 'South']\")")
             sheet.getCellByPosition(8, 0).setFormula('=H1="North"')
             sheet.getCellByPosition(8, 1).setFormula('=COUNTIF(H1:H2;"North")')
-            sheet.getCellByPosition(8, 2).setFormula('=H1=H2')
+            sheet.getCellByPosition(8, 2).setFormula("=H1=H2")
 
             # Scalar aggregation over a Python list in an ordinary cell.
             sheet.getCellByPosition(9, 0).setFormula('=SUM(PYTHON("result = [1, 2, 3, 10]"))')
@@ -93,10 +91,7 @@ def test_live_array_formula_block_and_recalc(ctx, doc):
 
             for _idx in range(3):
                 doc.calculateAll()
-                got = {
-                    col: tuple(_shown(sheet, ord(col) - ord("A"), row) for row in range(len(rows)))
-                    for col, rows in expected.items()
-                }
+                got = {col: tuple(_shown(sheet, ord(col) - ord("A"), row) for row in range(len(rows))) for col, rows in expected.items()}
                 assert got == expected
     finally:
         st = WorkbookState.known(doc)
@@ -149,45 +144,19 @@ def test_array_blocks_survive_save_and_reload(ctx, doc):
     from tests.calc.python.test_function_uno import _wait_spill_settled
 
     is_matrix = libreoffice_version(ctx) >= (26, 8)
-    expected = (
-        {
-            "A": ("10", "20", "30", "40"),
-            "B": ("North", "South"),
-            "C": ("1", "1", "Err:532"),
-            "D": ("a", "", "Err:32767"),
-            "E": ("10", "20", "30"),
-        }
-        if is_matrix
-        else {
-            "A": ("10", "10", "10", "10"),
-            "B": ("North", "North"),
-            "C": ("1", "1", "1"),
-            "D": ("1", "1", "1"),
-            "E": ("10", "10", "10"),
-        }
-    )
-    block_ranges = (
-        (0, 0, 0, 3),
-        (1, 0, 1, 1),
-        (2, 0, 3, 2),
-        (4, 0, 4, 2),
-    )
+    expected = {"A": ("10", "20", "30", "40"), "B": ("North", "South"), "C": ("1", "1", "Err:532"), "D": ("a", "", "Err:32767"), "E": ("10", "20", "30")} if is_matrix else {"A": ("10", "10", "10", "10"), "B": ("North", "North"), "C": ("1", "1", "1"), "D": ("1", "1", "1"), "E": ("10", "10", "10")}
+    block_ranges = ((0, 0, 0, 3), (1, 0, 1, 1), (2, 0, 3, 2), (4, 0, 4, 2))
 
     sheet = doc.getCurrentController().getActiveSheet()
     try:
         with repo_venv_in_profile():
             sheet.getCellRangeByPosition(0, 0, 0, 3).setArrayFormula('=PYTHON("result = [10, 20, 30, 40]")')
-            sheet.getCellRangeByPosition(1, 0, 1, 1).setArrayFormula('=PYTHON("result = [\'North\', \'South\']")')
-            sheet.getCellRangeByPosition(2, 0, 3, 2).setArrayFormula(
-                '=PYTHON("result = [[1, \'a\'], [True, None], [\'#DIV/0!\', \'#N/A\']]")'
-            )
+            sheet.getCellRangeByPosition(1, 0, 1, 1).setArrayFormula("=PYTHON(\"result = ['North', 'South']\")")
+            sheet.getCellRangeByPosition(2, 0, 3, 2).setArrayFormula("=PYTHON(\"result = [[1, 'a'], [True, None], ['#DIV/0!', '#N/A']]\")")
             sheet.getCellRangeByPosition(4, 0, 4, 2).setArrayFormula('=PYTHON("result = data"; A1:A3)')
             doc.calculateAll()
 
-            got_live = {
-                col: tuple(_shown(sheet, ord(col) - ord("A"), row) for row in range(len(rows)))
-                for col, rows in expected.items()
-            }
+            got_live = {col: tuple(_shown(sheet, ord(col) - ord("A"), row) for row in range(len(rows))) for col, rows in expected.items()}
             assert got_live == expected, f"live mismatch: {got_live!r} != {expected!r}"
 
             desktop = get_desktop(ctx)
@@ -198,25 +167,14 @@ def test_array_blocks_survive_save_and_reload(ctx, doc):
                     path = os.path.join(tmpdir, f"array_blocks.{ext}")
                     url = uno.systemPathToFileUrl(path)
                     doc.storeToURL(url, (PropertyValue(Name="FilterName", Value=filter_name),))
-                    reloaded = desktop.loadComponentFromURL(
-                        url,
-                        "_blank",
-                        0,
-                        (PropertyValue(Name="Hidden", Value=True),),
-                    )
+                    reloaded = desktop.loadComponentFromURL(url, "_blank", 0, (PropertyValue(Name="Hidden", Value=True),))
                     try:
                         rsheet = reloaded.getSheets().getByIndex(0)
-                        got_load = {
-                            col: tuple(_shown(rsheet, ord(col) - ord("A"), row) for row in range(len(rows)))
-                            for col, rows in expected.items()
-                        }
+                        got_load = {col: tuple(_shown(rsheet, ord(col) - ord("A"), row) for row in range(len(rows))) for col, rows in expected.items()}
                         assert got_load == expected, f"{ext} load mismatch: {got_load}"
 
                         reloaded.calculateAll()
-                        got_recalc = {
-                            col: tuple(_shown(rsheet, ord(col) - ord("A"), row) for row in range(len(rows)))
-                            for col, rows in expected.items()
-                        }
+                        got_recalc = {col: tuple(_shown(rsheet, ord(col) - ord("A"), row) for row in range(len(rows))) for col, rows in expected.items()}
                         assert got_recalc == expected, f"{ext} recalc mismatch: {got_recalc}"
 
                         for c1, r1, c2, r2 in block_ranges:

@@ -16,12 +16,7 @@ from com.sun.star.task import XInteractionHandler
 
 from plugin.doc.document_file_tools import DocumentExport, DocumentOpen, DocumentSave
 from plugin.framework.errors import UnoObjectError
-from plugin.framework.uno_context import (
-    create_property_value,
-    get_desktop,
-    get_runtime_uid,
-    resolve_document_by_url,
-)
+from plugin.framework.uno_context import create_property_value, get_desktop, get_runtime_uid, resolve_document_by_url
 from plugin.framework.url_utils import path_to_file_url
 from plugin.testing_runner import native_test
 from tests.testing_utils import TestingFactory, with_native_doc
@@ -158,16 +153,8 @@ def test_document_open_refuses_master_document_uno(ctx, doc):
     desktop = get_desktop(ctx)
     odm_model = None
     try:
-        odm_model = desktop.loadComponentFromURL(
-            "private:factory/swriter/GlobalDocument",
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
-        odm_model.storeAsURL(
-            path_to_file_url(odm_path),
-            (create_property_value("FilterName", "writerglobal8"),),
-        )
+        odm_model = desktop.loadComponentFromURL("private:factory/swriter/GlobalDocument", "_blank", 0, (create_property_value("Hidden", True),))
+        odm_model.storeAsURL(path_to_file_url(odm_path), (create_property_value("FilterName", "writerglobal8"),))
         TestingFactory.close_doc(odm_model)
         odm_model = None
 
@@ -294,10 +281,7 @@ def test_document_export_csv_named_sheet_uno(ctx):
             res1 = DocumentExport().execute(tool_ctx, path=out1, sheet=s1.getName())
             assert res1["status"] == "ok", res1
             ref1 = os.path.join(tmp_dir, "ref1.csv")
-            doc.storeToURL(
-                path_to_file_url(ref1),
-                (create_property_value("FilterName", "Text - txt - csv (StarCalc)"),),
-            )
+            doc.storeToURL(path_to_file_url(ref1), (create_property_value("FilterName", "Text - txt - csv (StarCalc)"),))
             with open(out1, "rb") as f_got, open(ref1, "rb") as f_ref:
                 assert f_got.read() == f_ref.read()
 
@@ -333,12 +317,7 @@ def test_document_export_and_save_refuse_open_paths_uno(ctx):
 
             tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
             desktop = get_desktop(ctx)
-            hidden_doc = desktop.loadComponentFromURL(
-                "private:factory/swriter",
-                "_blank",
-                0,
-                (create_property_value("Hidden", True),),
-            )
+            hidden_doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (create_property_value("Hidden", True),))
             htext = hidden_doc.getText()
             htext.insertString(htext.createTextCursor(), "intruder", False)
             hidden_ctx = TestingFactory.create_context(doc=hidden_doc, ctx=ctx, env="native")
@@ -430,16 +409,7 @@ def test_document_export_single_sheet_csv_keeps_filter_options_uno(ctx):
     try:
         with open(src_csv, "w", encoding="utf-8") as f:
             f.write("a;b\n1;2\n")
-        csv_doc = desktop.loadComponentFromURL(
-            path_to_file_url(src_csv),
-            "_blank",
-            0,
-            (
-                create_property_value("FilterName", "Text - txt - csv (StarCalc)"),
-                create_property_value("FilterOptions", "59,34,UTF-8,1"),
-                create_property_value("Hidden", True),
-            ),
-        )
+        csv_doc = desktop.loadComponentFromURL(path_to_file_url(src_csv), "_blank", 0, (create_property_value("FilterName", "Text - txt - csv (StarCalc)"), create_property_value("FilterOptions", "59,34,UTF-8,1"), create_property_value("Hidden", True)))
         tool_ctx = TestingFactory.create_context(doc=csv_doc, ctx=ctx, env="native")
         res = DocumentExport().execute(tool_ctx, path=out_csv)
         assert res["status"] == "ok", res
@@ -454,6 +424,8 @@ def test_document_export_single_sheet_csv_keeps_filter_options_uno(ctx):
         if csv_doc is not None:
             TestingFactory.close_doc(csv_doc)
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 class _SpyInteractionHandler(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
     def __init__(self) -> None:
         self.called = 0
@@ -477,22 +449,11 @@ def test_document_save_refuses_file_changed_on_disk_uno(ctx, doc):
     try:
         text = doc.getText()
         text.insertString(text.createTextCursor(), "initial", False)
-        doc.storeToURL(
-            path_to_file_url(target),
-            (create_property_value("FilterName", "writer8"),),
-        )
+        doc.storeToURL(path_to_file_url(target), (create_property_value("FilterName", "writer8"),))
 
         spy = _SpyInteractionHandler()
         desktop = get_desktop(ctx)
-        loaded = desktop.loadComponentFromURL(
-            path_to_file_url(target),
-            "_blank",
-            0,
-            (
-                create_property_value("Hidden", True),
-                create_property_value("InteractionHandler", spy),
-            ),
-        )
+        loaded = desktop.loadComponentFromURL(path_to_file_url(target), "_blank", 0, (create_property_value("Hidden", True), create_property_value("InteractionHandler", spy)))
         assert loaded is not None
         with open(target, "rb") as f:
             orig_bytes = f.read()
@@ -541,10 +502,7 @@ def test_document_export_and_save_refuse_locked_target_uno(ctx, doc):
         text.insertString(text.createTextCursor(), "content", False)
         orig_url = doc.getURL()
         tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-        for lock_entry in (
-            "Someone Else,other,otherhost,24.11.2026 10:00,file:///x;",
-            f"Test User,{getpass.getuser()},otherhost,24.11.2026 10:00,file:///other-profile;",
-        ):
+        for lock_entry in ("Someone Else,other,otherhost,24.11.2026 10:00,file:///x;", f"Test User,{getpass.getuser()},otherhost,24.11.2026 10:00,file:///other-profile;"):
             with open(lock_file, "w", encoding="utf-8") as f:
                 f.write(lock_entry)
 
@@ -573,10 +531,7 @@ def test_document_save_own_path_keeps_password_uno(ctx):
         try:
             text = doc.getText()
             text.insertString(text.createTextCursor(), "top secret", False)
-            doc.storeAsURL(
-                path_to_file_url(target),
-                (create_property_value("Password", "pass123"),),
-            )
+            doc.storeAsURL(path_to_file_url(target), (create_property_value("Password", "pass123"),))
             cursor = text.createTextCursor()
             cursor.gotoEnd(False)
             text.insertString(cursor, " edited", False)

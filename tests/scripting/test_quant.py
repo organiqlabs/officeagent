@@ -64,19 +64,7 @@ def test_fetch_historical_data_calc_range(monkeypatch):
 
 def test_portfolio_tearsheet_portfolio_returns_grid():
     pytest.importorskip("quantstats")
-    grid = [
-        ["AAPL", "MSFT", "GOOG"],
-        [0.01, 0.008, 0.012],
-        [0.02, -0.01, 0.025],
-        [-0.005, 0.015, 0.01],
-        [0.012, 0.005, -0.008],
-        [0.008, 0.02, 0.015],
-        [0.015, -0.005, 0.02],
-        [-0.01, 0.012, 0.005],
-        [0.02, 0.008, 0.018],
-        [0.005, 0.015, -0.002],
-        [0.01, 0.01, 0.01],
-    ]
+    grid = [["AAPL", "MSFT", "GOOG"], [0.01, 0.008, 0.012], [0.02, -0.01, 0.025], [-0.005, 0.015, 0.01], [0.012, 0.005, -0.008], [0.008, 0.02, 0.015], [0.015, -0.005, 0.02], [-0.01, 0.012, 0.005], [0.02, 0.008, 0.018], [0.005, 0.015, -0.002], [0.01, 0.01, 0.01]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     assert result["helper"] == "portfolio_tearsheet"
@@ -87,12 +75,7 @@ def test_portfolio_tearsheet_portfolio_returns_grid():
 
 def test_portfolio_tearsheet_with_date_column_and_single_column_param():
     pytest.importorskip("quantstats")
-    grid = [
-        ["Date", "AAPL", "MSFT"],
-        ["2024-01-01", 0.01, 0.02],
-        ["2024-01-02", 0.02, -0.01],
-        ["2024-01-03", -0.005, 0.015],
-    ]
+    grid = [["Date", "AAPL", "MSFT"], ["2024-01-01", 0.01, 0.02], ["2024-01-02", 0.02, -0.01], ["2024-01-03", -0.005, 0.015]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {"column": "MSFT"}}, data=grid)
     assert result["status"] == "ok"
     assert "metrics" in result
@@ -100,11 +83,7 @@ def test_portfolio_tearsheet_with_date_column_and_single_column_param():
 
 def test_portfolio_tearsheet_invalid_data():
     pytest.importorskip("quantstats")
-    grid = [
-        ["HeaderA", "HeaderB"],
-        ["text1", "text2"],
-        ["text3", "text4"],
-    ]
+    grid = [["HeaderA", "HeaderB"], ["text1", "text2"], ["text3", "text4"]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "error"
     assert result["code"] == "INVALID_DATA"
@@ -123,10 +102,7 @@ def test_technical_analysis_missing_column_sets_helper(monkeypatch):
         return real_import(name, package)
 
     monkeypatch.setattr("plugin.scripting.venv.quant.importlib.import_module", _fake_import)
-    result = venv_run_quant(
-        {"helper": "technical_analysis", "params": {}},
-        data=[["Open"], [1.0]],
-    )
+    result = venv_run_quant({"helper": "technical_analysis", "params": {}}, data=[["Open"], [1.0]])
     assert result["status"] == "error"
     assert result["code"] == "MISSING_COLUMN"
     assert result["helper"] == "technical_analysis"
@@ -136,19 +112,7 @@ def test_technical_analysis_missing_column_sets_helper(monkeypatch):
 
 def test_efficient_frontier_treats_grid_as_returns():
     pytest.importorskip("pypfopt")
-    grid = [
-        ["AAPL", "MSFT", "GOOG"],
-        [0.01, 0.008, 0.012],
-        [0.02, -0.01, 0.025],
-        [-0.005, 0.015, 0.01],
-        [0.012, 0.005, -0.008],
-        [0.008, 0.02, 0.015],
-        [0.015, -0.005, 0.02],
-        [-0.01, 0.012, 0.005],
-        [0.02, 0.008, 0.018],
-        [0.005, 0.015, -0.002],
-        [0.01, 0.01, 0.01],
-    ]
+    grid = [["AAPL", "MSFT", "GOOG"], [0.01, 0.008, 0.012], [0.02, -0.01, 0.025], [-0.005, 0.015, 0.01], [0.012, 0.005, -0.008], [0.008, 0.02, 0.015], [0.015, -0.005, 0.02], [-0.01, 0.012, 0.005], [0.02, 0.008, 0.018], [0.005, 0.015, -0.002], [0.01, 0.01, 0.01]]
     result = venv_run_quant({"helper": "efficient_frontier", "params": {}}, data=grid)
     assert result["status"] == "ok", result
     weights = result["weights"]
@@ -158,7 +122,6 @@ def test_efficient_frontier_treats_grid_as_returns():
 
 
 def test_is_quant_result_uses_helper_names_not_fetch_prefix():
-
     is_quant_result = get_domain_wiring("quant").is_result
     assert is_quant_result({"status": "ok", "helper": "fetch_historical_data"}) is True
     assert is_quant_result({"status": "ok", "helper": "fetch_not_a_helper"}) is False
@@ -187,10 +150,7 @@ def test_portfolio_tearsheet_bad_column(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "quantstats", MagicMock())
     grid = [["Date", "AAPL", "MSFT"], ["2024-01-01", 0.01, 0.02]]
-    result = venv_run_quant(
-        {"helper": "portfolio_tearsheet", "params": {"column": "NonExistent"}},
-        data=grid,
-    )
+    result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {"column": "NonExistent"}}, data=grid)
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
     assert "NonExistent" in result["message"]
@@ -219,12 +179,7 @@ def test_portfolio_tearsheet_nat_dates_dropped(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
 
-    grid = [
-        ["Date", "AAPL"],
-        ["2024-01-01", 0.01],
-        ["not-a-date", 0.02],
-        ["2024-01-02", 0.03],
-    ]
+    grid = [["Date", "AAPL"], ["2024-01-01", 0.01], ["not-a-date", 0.02], ["2024-01-02", 0.03]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     passed_series = mock_qs.reports.metrics.call_args[0][0]
@@ -239,12 +194,7 @@ def test_portfolio_tearsheet_parses_calc_serial_dates(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
 
-    grid = [
-        ["Date", "AAPL"],
-        [45292.0, 0.01],
-        [45294.0, -0.01],
-        [45293.0, 0.02],
-    ]
+    grid = [["Date", "AAPL"], [45292.0, 0.01], [45294.0, -0.01], [45293.0, 0.02]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     assert "warning" not in result
@@ -262,11 +212,7 @@ def test_portfolio_tearsheet_parses_year_column(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
 
-    grid = [
-        ["Date", "AAPL"],
-        [2020, 0.10],
-        [2019, 0.20],
-    ]
+    grid = [["Date", "AAPL"], [2020, 0.10], [2019, 0.20]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     passed_series = mock_qs.reports.metrics.call_args[0][0]
@@ -283,11 +229,7 @@ def test_portfolio_tearsheet_drops_extra_datetime_column(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
 
-    grid = [
-        ["Date", "Period", "AAPL", "MSFT"],
-        ["2024-01-02", "2024-01-02", 0.02, 0.04],
-        ["2024-01-01", "2024-01-01", 0.01, 0.03],
-    ]
+    grid = [["Date", "Period", "AAPL", "MSFT"], ["2024-01-02", "2024-01-02", 0.02, 0.04], ["2024-01-01", "2024-01-01", 0.01, 0.03]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     assert "warning" not in result
@@ -323,23 +265,13 @@ def test_portfolio_tearsheet_mixed_date_formats_with_junk(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
 
-    grid = [
-        ["Date", "AAPL"],
-        ["2024-01-03", 0.03],
-        ["01/01/2024", 0.01],
-        ["notes", 0.09],
-        ["2024-01-02 15:30:00", 0.02],
-    ]
+    grid = [["Date", "AAPL"], ["2024-01-03", 0.03], ["01/01/2024", 0.01], ["notes", 0.09], ["2024-01-02 15:30:00", 0.02]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok"
     passed_series = mock_qs.reports.metrics.call_args[0][0]
     assert len(passed_series) == 3
     assert list(passed_series.values) == [0.01, 0.02, 0.03]
-    assert [ts.strftime("%Y-%m-%d %H:%M:%S") for ts in passed_series.index] == [
-        "2024-01-01 00:00:00",
-        "2024-01-02 15:30:00",
-        "2024-01-03 00:00:00",
-    ]
+    assert [ts.strftime("%Y-%m-%d %H:%M:%S") for ts in passed_series.index] == ["2024-01-01 00:00:00", "2024-01-02 15:30:00", "2024-01-03 00:00:00"]
 
 
 def test_portfolio_tearsheet_metrics_series(monkeypatch):
@@ -372,10 +304,7 @@ def test_technical_analysis_string_indicator_and_headers_false(monkeypatch):
     # String indicator is normalized to list and Close column works with headers=False
     grid = [[100.0], [105.0], [110.0]]
     # With headers=False and no column named Close, it reports MISSING_COLUMN instead of AttributeError on c.lower()
-    result = venv_run_quant(
-        {"helper": "technical_analysis", "params": {"indicators": "rsi"}, "headers": False},
-        data=grid,
-    )
+    result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": "rsi"}, "headers": False}, data=grid)
     assert result["status"] == "error"
     assert result["code"] == "MISSING_COLUMN"
 
@@ -385,10 +314,7 @@ def test_technical_analysis_unknown_indicator(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "pandas_ta", object())
     grid = [["Close"], [100.0]]
-    result = venv_run_quant(
-        {"helper": "technical_analysis", "params": {"indicators": ["rsi", "invalid_indicator"]}},
-        data=grid,
-    )
+    result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": ["rsi", "invalid_indicator"]}}, data=grid)
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
     assert "invalid_indicator" in result["message"]
@@ -408,18 +334,8 @@ def test_efficient_frontier_honors_params_and_case_insensitive_date(monkeypatch)
     monkeypatch.setitem(sys.modules, "pypfopt.expected_returns", MagicMock(mean_historical_return=MagicMock()))
     monkeypatch.setitem(sys.modules, "pypfopt.risk_models", MagicMock(CovarianceShrinkage=MagicMock()))
 
-    grid = [
-        ["DATETIME", "A", "B"],
-        ["2024-01-01", 0.01, 0.02],
-        ["2024-01-02", 0.02, -0.01],
-    ]
-    result = venv_run_quant(
-        {
-            "helper": "efficient_frontier",
-            "params": {"risk_free_rate": 0.03, "weight_bounds": [0.1, 0.9]},
-        },
-        data=grid,
-    )
+    grid = [["DATETIME", "A", "B"], ["2024-01-01", 0.01, 0.02], ["2024-01-02", 0.02, -0.01]]
+    result = venv_run_quant({"helper": "efficient_frontier", "params": {"risk_free_rate": 0.03, "weight_bounds": [0.1, 0.9]}}, data=grid)
     assert result["status"] == "ok"
     assert "warning" not in result
     mock_ef_class.assert_called_once()
@@ -461,17 +377,9 @@ def test_technical_analysis_sorts_newest_first(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "pandas_ta", object())
-    grid = [
-        ["Date", "Close"],
-        ["2024-01-03", 30.0],
-        ["2024-01-01", 10.0],
-        ["2024-01-02", 20.0],
-    ]
+    grid = [["Date", "Close"], ["2024-01-03", 30.0], ["2024-01-01", 10.0], ["2024-01-02", 20.0]]
     with _fake_ta_accessor() as seen:
-        result = venv_run_quant(
-            {"helper": "technical_analysis", "params": {"indicators": ["macd"]}},
-            data=grid,
-        )
+        result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": ["macd"]}}, data=grid)
     assert result["status"] == "ok", result
     assert seen == [[10.0, 20.0, 30.0]]
     assert result["table"]["rows"][0][0] == "2024-01-01"
@@ -482,23 +390,13 @@ def test_technical_analysis_sorts_mixed_serial_and_text(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "pandas_ta", object())
-    grid = [
-        ["Date", "Close"],
-        [45293, 20.0],
-        ["2024-01-01", 10.0],
-        ["not-a-date", 99.0],
-        [45294, 30.0],
-    ]
+    grid = [["Date", "Close"], [45293, 20.0], ["2024-01-01", 10.0], ["not-a-date", 99.0], [45294, 30.0]]
     with _fake_ta_accessor() as seen:
-        result = venv_run_quant(
-            {"helper": "technical_analysis", "params": {"indicators": ["macd"]}},
-            data=grid,
-        )
+        result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": ["macd"]}}, data=grid)
     assert result["status"] == "ok", result
     assert seen == [[10.0, 20.0, 30.0, 99.0]]
     rows = result["table"]["rows"]
     assert [r[0] for r in rows] == ["2024-01-01", 45293, 45294, "not-a-date"]
-
 
 
 def test_technical_analysis_warmup_nan_becomes_none(monkeypatch):
@@ -506,10 +404,7 @@ def test_technical_analysis_warmup_nan_becomes_none(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "pandas_ta", object())
     with _fake_ta_accessor():
-        result = venv_run_quant(
-            {"helper": "technical_analysis", "params": {"indicators": ["macd"]}},
-            data=[["Close"], [1.0], [2.0]],
-        )
+        result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": ["macd"]}}, data=[["Close"], [1.0], [2.0]])
     assert result["status"] == "ok", result
     assert result["table"]["rows"][0][-1] is None
 
@@ -523,10 +418,7 @@ def test_technical_analysis_flattens_tuple_column_labels(monkeypatch):
     # Mixed tuple label alongside string "Close" (a full MultiIndex would fail the Close lookup).
     df.columns = ["Close", ("Extra", "AAPL")]
     with _fake_ta_accessor():
-        result = venv_run_quant(
-            {"helper": "technical_analysis", "params": {"indicators": ["macd"]}},
-            data=df,
-        )
+        result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": ["macd"]}}, data=df)
     assert result["status"] == "ok", result
     assert result["table"]["columns"][:2] == ["Close", "Extra / AAPL"]
 
@@ -535,10 +427,7 @@ def test_fetch_historical_data_nan_and_nat_become_none(monkeypatch):
     import sys
     import pandas as pd
 
-    df = pd.DataFrame(
-        {"Close": [float("nan"), 102.5]},
-        index=pd.DatetimeIndex([pd.NaT, pd.Timestamp("2024-01-02")], name="Date"),
-    )
+    df = pd.DataFrame({"Close": [float("nan"), 102.5]}, index=pd.DatetimeIndex([pd.NaT, pd.Timestamp("2024-01-02")], name="Date"))
     fake_yf = MagicMock()
     fake_yf.download.return_value = df
     monkeypatch.setitem(sys.modules, "yfinance", fake_yf)
@@ -568,10 +457,7 @@ def test_technical_analysis_rejects_non_list_indicators(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "pandas_ta", object())
-    result = venv_run_quant(
-        {"helper": "technical_analysis", "params": {"indicators": 1}},
-        data=[["Close"], [1.0]],
-    )
+    result = venv_run_quant({"helper": "technical_analysis", "params": {"indicators": 1}}, data=[["Close"], [1.0]])
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
 
@@ -583,13 +469,7 @@ def test_portfolio_tearsheet_sorts_and_averages_duplicate_dates(monkeypatch):
     mock_qs = MagicMock()
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
-    grid = [
-        ["Date", "AAPL"],
-        ["2024-01-03", 0.03],
-        ["2024-01-01", 0.01],
-        ["2024-01-01", 0.05],
-        ["2024-01-02", 0.02],
-    ]
+    grid = [["Date", "AAPL"], ["2024-01-03", 0.03], ["2024-01-01", 0.01], ["2024-01-01", 0.05], ["2024-01-02", 0.02]]
     result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {}}, data=grid)
     assert result["status"] == "ok", result
     series = mock_qs.reports.metrics.call_args[0][0]
@@ -609,10 +489,7 @@ def test_portfolio_tearsheet_string_matches_int_column(monkeypatch):
     mock_qs.reports.metrics.return_value = pd.DataFrame({"val": [0.05]}, index=["Cumulative Return"])
     monkeypatch.setitem(sys.modules, "quantstats", mock_qs)
     frame = pd.DataFrame({0: [0.01, 0.02], 1: [0.03, -0.01]})
-    result = venv_run_quant(
-        {"helper": "portfolio_tearsheet", "params": {"column": "0"}},
-        data=frame,
-    )
+    result = venv_run_quant({"helper": "portfolio_tearsheet", "params": {"column": "0"}}, data=frame)
     assert result["status"] == "ok", result
     series = mock_qs.reports.metrics.call_args[0][0]
     assert [float(v) for v in series.tolist()] == [0.01, 0.02]
@@ -645,19 +522,13 @@ def test_fetch_keeps_ticker_in_multiindex_columns(monkeypatch):
     import sys
     import pandas as pd
 
-    frame = pd.DataFrame(
-        [[1.0, 2.0]],
-        columns=pd.MultiIndex.from_tuples([("Close", "AAPL"), ("Close", "MSFT")]),
-        index=pd.to_datetime(["2024-01-01"]),
-    )
+    frame = pd.DataFrame([[1.0, 2.0]], columns=pd.MultiIndex.from_tuples([("Close", "AAPL"), ("Close", "MSFT")]), index=pd.to_datetime(["2024-01-01"]))
     frame.index.name = "Date"
     fake_yf = MagicMock()
     fake_yf.download.return_value = frame
     monkeypatch.setitem(sys.modules, "yfinance", fake_yf)
 
-    result = venv_run_quant(
-        {"helper": "fetch_historical_data", "params": {"tickers": ["AAPL", "MSFT"]}},
-    )
+    result = venv_run_quant({"helper": "fetch_historical_data", "params": {"tickers": ["AAPL", "MSFT"]}})
     assert result["status"] == "ok", result
     assert result["table"]["columns"] == ["Date", "Close / AAPL", "Close / MSFT"]
 
@@ -736,11 +607,7 @@ def _install_frontier_mocks(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 def test_efficient_frontier_rejects_bad_bounds_and_rate(monkeypatch):
     mock_ef_class = _install_frontier_mocks(monkeypatch)
-    grid = [
-        ["A", "B"],
-        [0.01, 0.02],
-        [0.02, -0.01],
-    ]
+    grid = [["A", "B"], [0.01, 0.02], [0.02, -0.01]]
     for bad_params in (
         {"weight_bounds": [0.1]},
         {"weight_bounds": [True, 1.0]},
@@ -762,10 +629,7 @@ def test_efficient_frontier_rejects_bad_bounds_and_rate(monkeypatch):
 
 def test_efficient_frontier_rejects_fewer_than_two_rows(monkeypatch):
     mock_ef_class = _install_frontier_mocks(monkeypatch)
-    grid = [
-        ["A", "B"],
-        [0.01, 0.02],
-    ]
+    grid = [["A", "B"], [0.01, 0.02]]
     result = venv_run_quant({"helper": "efficient_frontier", "params": {}}, data=grid)
     assert result["status"] == "error"
     assert result["code"] == "INVALID_DATA"
@@ -777,12 +641,7 @@ def test_efficient_frontier_drops_incomplete_rows(monkeypatch):
 
     _install_frontier_mocks(monkeypatch)
     mean = sys.modules["pypfopt.expected_returns"].mean_historical_return
-    grid = [
-        ["A", "B"],
-        [0.01, 0.02],
-        [0.02, float("nan")],
-        [0.03, 0.01],
-    ]
+    grid = [["A", "B"], [0.01, 0.02], [0.02, float("nan")], [0.03, 0.01]]
     result = venv_run_quant({"helper": "efficient_frontier", "params": {}}, data=grid)
     assert result["status"] == "ok", result
     passed = mean.call_args[0][0]
@@ -796,11 +655,7 @@ def test_efficient_frontier_drops_empty_column(monkeypatch):
 
     _install_frontier_mocks(monkeypatch)
     mean = sys.modules["pypfopt.expected_returns"].mean_historical_return
-    grid = [
-        ["A", "B", "C"],
-        [0.01, float("nan"), 0.02],
-        [0.03, float("nan"), 0.01],
-    ]
+    grid = [["A", "B", "C"], [0.01, float("nan"), 0.02], [0.03, float("nan"), 0.01]]
     result = venv_run_quant({"helper": "efficient_frontier", "params": {}}, data=grid)
     assert result["status"] == "ok", result
     passed = mean.call_args[0][0]
@@ -811,15 +666,8 @@ def test_efficient_frontier_drops_empty_column(monkeypatch):
 
 def test_efficient_frontier_accepts_none_bounds(monkeypatch):
     mock_ef_class = _install_frontier_mocks(monkeypatch)
-    grid = [
-        ["A", "B"],
-        [0.01, 0.02],
-        [0.02, -0.01],
-    ]
-    result = venv_run_quant(
-        {"helper": "efficient_frontier", "params": {"weight_bounds": [None, None]}},
-        data=grid,
-    )
+    grid = [["A", "B"], [0.01, 0.02], [0.02, -0.01]]
+    result = venv_run_quant({"helper": "efficient_frontier", "params": {"weight_bounds": [None, None]}}, data=grid)
     assert result["status"] == "ok", result
     assert mock_ef_class.call_args[1]["weight_bounds"] == (None, None)
     assert "warning" not in result
@@ -831,14 +679,7 @@ def test_efficient_frontier_drops_datetime_and_keeps_year(monkeypatch):
 
     _install_frontier_mocks(monkeypatch)
     mean = sys.modules["pypfopt.expected_returns"].mean_historical_return
-    df = pd.DataFrame({
-        "Date": pd.to_datetime(["2024-01-01", "2024-01-02"]),
-        "When": pd.to_datetime(["2024-01-01", "2024-01-02"], utc=True),
-        "Delta": pd.to_timedelta(["1 days", "2 days"]),
-        "Year": [2024, 2024],
-        "AAPL": [0.01, 0.02],
-        "MSFT": [0.03, 0.04],
-    })
+    df = pd.DataFrame({"Date": pd.to_datetime(["2024-01-01", "2024-01-02"]), "When": pd.to_datetime(["2024-01-01", "2024-01-02"], utc=True), "Delta": pd.to_timedelta(["1 days", "2 days"]), "Year": [2024, 2024], "AAPL": [0.01, 0.02], "MSFT": [0.03, 0.04]})
     result = venv_run_quant({"helper": "efficient_frontier", "params": {}}, data=df)
     assert result["status"] == "ok", result
     passed = mean.call_args[0][0]

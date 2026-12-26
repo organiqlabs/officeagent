@@ -6,12 +6,7 @@
 
 import time
 
-from plugin.writer.math.html_math_segment import (
-    html_fragment_contains_mathml,
-    html_fragment_contains_mixed_math,
-    html_fragment_contains_tex_math,
-    segment_html_with_mixed_math,
-)
+from plugin.writer.math.html_math_segment import html_fragment_contains_mathml, html_fragment_contains_mixed_math, html_fragment_contains_tex_math, segment_html_with_mixed_math
 
 
 class TestHtmlMathSegment:
@@ -28,7 +23,7 @@ class TestHtmlMathSegment:
         assert segs[0].text == "<p>hi</p>"
 
     def test_order_mixed_inline(self):
-        html = '<p>Before <math><mi>a</mi></math> after.</p>'
+        html = "<p>Before <math><mi>a</mi></math> after.</p>"
         segs = segment_html_with_mixed_math(html)
         assert [s.kind for s in segs] == ["html", "math", "html"]
         assert segs[0].text == "<p>Before "
@@ -50,11 +45,7 @@ class TestHtmlMathSegment:
         assert segs[0].display_block
 
     def test_katex_wrapper_preserved(self):
-        wrapped = (
-            '<span class="katex">'
-            '<math><semantics><mi>x</mi></semantics></math>'
-            "</span>"
-        )
+        wrapped = '<span class="katex"><math><semantics><mi>x</mi></semantics></math></span>'
         segs = segment_html_with_mixed_math(wrapped)
         kinds = [s.kind for s in segs]
         assert kinds == ["html", "math", "html"]
@@ -108,18 +99,14 @@ class TestHtmlMathSegment:
         assert segs[0].display_block
 
     def test_mathml_before_tex_in_stream(self):
-        h = r'<math><mi>a</mi></math> then $\pi$'
+        h = r"<math><mi>a</mi></math> then $\pi$"
         segs = segment_html_with_mixed_math(h)
         assert [s.kind for s in segs] == ["math", "html", "tex"]
         assert segs[0].text.lower().startswith("<math")
 
     def test_currency_does_not_open_tex(self):
         """``R$ 1.234,56`` pairs must stay prose (issue: Writer inserted a formula)."""
-        brl = (
-            "<p>Requer a condena\u00e7\u00e3o em R$ 12.798,82, como montante "
-            "indenizat\u00f3rio, evitando-se, assim, o enriquecimento, al\u00e9m "
-            "de R$ 500,00 de custas.</p>"
-        )
+        brl = "<p>Requer a condena\u00e7\u00e3o em R$ 12.798,82, como montante indenizat\u00f3rio, evitando-se, assim, o enriquecimento, al\u00e9m de R$ 500,00 de custas.</p>"
         assert not (html_fragment_contains_tex_math(brl))
         assert not (html_fragment_contains_mixed_math(brl))
         segs = segment_html_with_mixed_math(brl)
@@ -127,13 +114,7 @@ class TestHtmlMathSegment:
         assert segs[0].text == brl
 
     def test_currency_shapes_are_not_tex(self):
-        for text in (
-            "R$12.798,82 e R$500,00",
-            "US$ 1,00 at\u00e9 US$ 9,00",
-            "custa 100$ ou 200$",
-            "total: $ 5,00 e $ 9,00",
-            "$.50 e $.75",
-        ):
+        for text in ("R$12.798,82 e R$500,00", "US$ 1,00 at\u00e9 US$ 9,00", "custa 100$ ou 200$", "total: $ 5,00 e $ 9,00", "$.50 e $.75"):
             assert not (html_fragment_contains_tex_math(text))
             assert [s.kind for s in segment_html_with_mixed_math(text)] == ["html"]
 
@@ -167,7 +148,7 @@ class TestHtmlMathSegment:
         assert [s.kind for s in segment_html_with_mixed_math(spaced)] == ["html"]
 
     def test_tex_before_mathml(self):
-        h = r'$\pi$<math><mi>x</mi></math>'
+        h = r"$\pi$<math><mi>x</mi></math>"
         segs = segment_html_with_mixed_math(h)
         assert [s.kind for s in segs] == ["tex", "math"]
         assert segs[0].text == r"\pi"
@@ -264,14 +245,7 @@ class TestHtmlMarkupIsNotMath:
         assert segs[0].text == decoded
 
     def test_pre_and_nested_pre_code_are_literal(self):
-        cases = (
-            "<pre>\n$$x^2$$\n\\(a^2+b^2=c^2\\)\n\\[y\\]\n$z$\n</pre>",
-            r"<pre><code>$$x^2$$ \(a\) \[b\] $c$</code></pre>",
-            '<pre class="listing"><code class="language-tex">$$x^2$$</code></pre>',
-            "<CODE>$$x^2$$</CoDe>",
-            "<code><math><mi>x</mi></math></code>",
-            r"<p>Example <code>$x^2$ \(y\)</p>",
-        )
+        cases = ("<pre>\n$$x^2$$\n\\(a^2+b^2=c^2\\)\n\\[y\\]\n$z$\n</pre>", r"<pre><code>$$x^2$$ \(a\) \[b\] $c$</code></pre>", '<pre class="listing"><code class="language-tex">$$x^2$$</code></pre>', "<CODE>$$x^2$$</CoDe>", "<code><math><mi>x</mi></math></code>", r"<p>Example <code>$x^2$ \(y\)</p>")
         for h in cases:
             assert html_fragment_contains_mixed_math(h) is False
             segs = segment_html_with_mixed_math(h)
@@ -309,13 +283,7 @@ class TestHtmlMarkupIsNotMath:
         assert [s.text for s in segs4 if s.kind == "tex"] == ["x<code", "z"]
 
     def test_calc_references_are_not_tex(self):
-        cases = (
-            "Select $A:$B",
-            "Use $A$1:$B$2",
-            "=SUM($A$1:$A$10)",
-            "Sum $A1+$B1",
-            "<p>Use $A$1:$B$2</p>",
-        )
+        cases = ("Select $A:$B", "Use $A$1:$B$2", "=SUM($A$1:$A$10)", "Sum $A1+$B1", "<p>Use $A$1:$B$2</p>")
         for frag in cases:
             assert html_fragment_contains_tex_math(frag) is False
             segs = segment_html_with_mixed_math(frag)
@@ -326,12 +294,7 @@ class TestHtmlMarkupIsNotMath:
         segs = segment_html_with_mixed_math("Select $A:$B, then $x^2$.")
         assert [s.text for s in segs if s.kind == "tex"] == ["x^2"]
 
-        for tex_frag, expected in (
-            ("$H2$", "H2"),
-            ("$A$", "A"),
-            ("$k$th", "k"),
-            ("$A:B$", "A:B"),
-        ):
+        for tex_frag, expected in (("$H2$", "H2"), ("$A$", "A"), ("$k$th", "k"), ("$A:B$", "A:B")):
             assert html_fragment_contains_tex_math(tex_frag) is True
             got = segment_html_with_mixed_math(tex_frag)
             assert [s.text for s in got if s.kind == "tex"] == [expected]
@@ -348,11 +311,7 @@ class TestMathPlaceholders:
         html = r"<p>a \(x\) b \(y\) c <math><mi>z</mi></math></p>"
         out, formulas = math_placeholders(html, "n1")
         assert out == "<p>a [[WA-MATH:n1:0]] b [[WA-MATH:n1:1]] c [[WA-MATH:n1:2]]</p>"
-        assert [(f.kind, f.text, f.display_block) for f in formulas] == [
-            ("tex", "x", False),
-            ("tex", "y", False),
-            ("math", "<math><mi>z</mi></math>", False),
-        ]
+        assert [(f.kind, f.text, f.display_block) for f in formulas] == [("tex", "x", False), ("tex", "y", False), ("math", "<math><mi>z</mi></math>", False)]
 
     def test_whitespace_beside_display_math(self):
         from plugin.writer.math.html_math_segment import math_placeholders

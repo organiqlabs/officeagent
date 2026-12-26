@@ -46,6 +46,8 @@ def uno_worker_chunks(files: Sequence[str]) -> list[list[str]]:
     """Split *files* into per-worker groups: one group at <= UNO_PARALLEL_THRESHOLD files, else duration-packed across UNO_SHARD_COUNT workers."""
     items = list(files)
     return [items] if len(items) <= UNO_PARALLEL_THRESHOLD else pack_uno_subset(items, UNO_SHARD_COUNT)
+
+
 # Give a terminated worker (and uno-probe's exit trap) time to stop its soffice before force-kill.
 _STOP_WAIT_SEC = 5.0
 _INTERRUPT_LOG_TAIL_LINES = 60
@@ -119,13 +121,7 @@ def _read_log_text(path: Path) -> str:
         return f"(could not read worker log {path}: {exc})\n"
 
 
-def _dump_interrupted_logs(
-    specs: Sequence[WorkerSpec],
-    log_paths: dict[int, Path],
-    *,
-    label: str,
-    stream: TextIO,
-) -> None:
+def _dump_interrupted_logs(specs: Sequence[WorkerSpec], log_paths: dict[int, Path], *, label: str, stream: TextIO) -> None:
     """Print the tail and path of every worker log after Ctrl-C / SIGTERM."""
     total = len(specs)
     for spec in specs:
@@ -135,21 +131,13 @@ def _dump_interrupted_logs(
         text = _read_log_text(path)
         lines = text.splitlines()
         shown = lines[-_INTERRUPT_LOG_TAIL_LINES:]
-        print(
-            f"\n=== {label}: worker {spec.index}/{total} interrupted (last {len(shown)} of {len(lines)} lines, log: {path}) ===",
-            file=stream,
-            flush=True,
-        )
+        print(f"\n=== {label}: worker {spec.index}/{total} interrupted (last {len(shown)} of {len(lines)} lines, log: {path}) ===", file=stream, flush=True)
         if shown:
             stream.write("\n".join(shown) + "\n")
             stream.flush()
 
 
-def run_workers(
-    specs: Sequence[WorkerSpec],
-    *,
-    label: str = "uno-parallel",
-) -> tuple[list[WorkerResult], Path | None]:
+def run_workers(specs: Sequence[WorkerSpec], *, label: str = "uno-parallel") -> tuple[list[WorkerResult], Path | None]:
     """Run one or more UNO workers and return ``(results, log_dir)``.
 
     A single worker inherits stdout/stderr and streams live. Multiple workers
@@ -172,18 +160,12 @@ def run_workers(
         log_dir = Path(tempfile.mkdtemp(prefix=f"writeragent-{label}-logs-")).resolve()
         total_files = sum(len(spec.files) for spec in spec_list)
         scope = f"{total_files} UNO file(s)" if total_files else f"{total_workers} UNO shard(s)"
-        print(
-            f"{label}: running {scope} across {total_workers} parallel workers (logs: {log_dir})",
-            flush=True,
-        )
+        print(f"{label}: running {scope} across {total_workers} parallel workers (logs: {log_dir})", flush=True)
         for spec in spec_list:
             log_path = log_dir / f"worker-{spec.index}.log"
             log_paths[spec.index] = log_path
             suffix = f" ({spec.timeout_label})" if spec.timeout_label else ""
-            print(
-                f"  worker {spec.index}/{total_workers}{suffix} -> {log_path} ({_describe_spec(spec)})",
-                flush=True,
-            )
+            print(f"  worker {spec.index}/{total_workers}{suffix} -> {log_path} ({_describe_spec(spec)})", flush=True)
 
     prev_sigterm = None
     install_sigterm = threading.current_thread() is threading.main_thread()
@@ -204,46 +186,25 @@ def run_workers(
             if log_path is not None:
                 try:
                     with log_path.open("w", encoding="utf-8") as handle:
-                        proc = subprocess.Popen(
-                            spec.cmd,
-                            cwd=spec.cwd,
-                            env=spec.env,
-                            stdout=handle,
-                            stderr=subprocess.STDOUT,
-                            text=True,
-                        )
+                        proc = subprocess.Popen(spec.cmd, cwd=spec.cwd, env=spec.env, stdout=handle, stderr=subprocess.STDOUT, text=True)
                     launched.append((spec, proc))
                 except OSError as exc:
                     msg = f"error: failed to launch worker {spec.index}: {exc}\n"
                     log_path.write_text(msg, encoding="utf-8")
-                    results_by_index[spec.index] = WorkerResult(
-                        spec.index, spec.files, 1, log_path, spec.timeout_label, spec.target_label
-                    )
+                    results_by_index[spec.index] = WorkerResult(spec.index, spec.files, 1, log_path, spec.timeout_label, spec.target_label)
             else:
                 try:
                     proc = subprocess.Popen(spec.cmd, cwd=spec.cwd, env=spec.env, text=True)
                     launched.append((spec, proc))
                 except OSError as exc:
                     print(f"error: failed to execute {spec.cmd[0]}: {exc}", file=sys.stderr, flush=True)
-                    results_by_index[spec.index] = WorkerResult(
-                        spec.index, spec.files, 1, None, spec.timeout_label, spec.target_label
-                    )
+                    results_by_index[spec.index] = WorkerResult(spec.index, spec.files, 1, None, spec.timeout_label, spec.target_label)
 
         for spec, proc in launched:
             rc = int(proc.wait())
-            results_by_index[spec.index] = WorkerResult(
-                spec.index,
-                spec.files,
-                rc,
-                log_paths.get(spec.index),
-                spec.timeout_label,
-                spec.target_label,
-            )
+            results_by_index[spec.index] = WorkerResult(spec.index, spec.files, rc, log_paths.get(spec.index), spec.timeout_label, spec.target_label)
             if total_workers > 1:
-                print(
-                    f"{label}: worker {spec.index}/{total_workers} finished (exit {rc})",
-                    flush=True,
-                )
+                print(f"{label}: worker {spec.index}/{total_workers} finished (exit {rc})", flush=True)
     except BaseException:
         interrupted = True
         raise
@@ -261,12 +222,7 @@ def run_workers(
     return ordered, log_dir
 
 
-def report_worker_results(
-    results: Sequence[WorkerResult],
-    *,
-    label: str = "uno-parallel",
-    log_dir: Path | None = None,
-) -> int:
+def report_worker_results(results: Sequence[WorkerResult], *, label: str = "uno-parallel", log_dir: Path | None = None) -> int:
     """Print grouped per-worker logs and return 0 only when every worker succeeded.
 
     Clean passes remove *log_dir* after printing; failures leave it on disk for
@@ -279,10 +235,7 @@ def report_worker_results(
         for res in ordered:
             status = "PASS" if res.returncode == 0 else f"FAIL (exit {res.returncode})"
             detail = res.target_label or f"{len(res.files)} files"
-            print(
-                f"\n=== {label}: worker {res.index}/{total_workers} ({detail}, {status}) ===",
-                flush=True,
-            )
+            print(f"\n=== {label}: worker {res.index}/{total_workers} ({detail}, {status}) ===", flush=True)
             if res.log_path is not None:
                 text = _read_log_text(res.log_path)
                 if text:
@@ -303,11 +256,7 @@ def report_worker_results(
     for res in failed:
         worker_tag = f"worker {res.index}/{total_workers}"
         if res.returncode == 124 and res.timeout_label:
-            print(
-                f"{label}: {worker_tag} timed out after {res.timeout_label} (exit 124)",
-                file=sys.stderr,
-                flush=True,
-            )
+            print(f"{label}: {worker_tag} timed out after {res.timeout_label} (exit 124)", file=sys.stderr, flush=True)
         else:
             print(f"{label}: {worker_tag} failed (exit {res.returncode})", file=sys.stderr, flush=True)
         if res.log_path is not None:
@@ -375,36 +324,13 @@ def make_worker_tempdir(idx: int) -> Path:
     return Path(tempfile.mkdtemp(prefix=f"{_WORKER_TMP_PREFIX}{os.getpid()}-{idx}-")).resolve()
 
 
-def _make_lo_worker_spec(
-    idx: int,
-    *,
-    lo_python: str,
-    base_env: dict[str, str],
-    repo_root: Path,
-    runner_args: list[str],
-    files: list[str],
-    target_label: str = "",
-) -> WorkerSpec:
+def _make_lo_worker_spec(idx: int, *, lo_python: str, base_env: dict[str, str], repo_root: Path, runner_args: list[str], files: list[str], target_label: str = "") -> WorkerSpec:
     worker_tmp = make_worker_tempdir(idx)
     cmd = [lo_python, "-u", "-m", "plugin.testing_runner", *runner_args]
-    return WorkerSpec(
-        index=idx,
-        files=files,
-        cmd=cmd,
-        env=worker_tempdir_env(base_env, worker_tmp),
-        cwd=repo_root,
-        cleanup=lambda: cleanup_worker_tempdir(worker_tmp),
-        target_label=target_label,
-    )
+    return WorkerSpec(index=idx, files=files, cmd=cmd, env=worker_tempdir_env(base_env, worker_tmp), cwd=repo_root, cleanup=lambda: cleanup_worker_tempdir(worker_tmp), target_label=target_label)
 
 
-def run_lo_uno_files(
-    files: Sequence[str],
-    *,
-    lo_python: str,
-    repo_root: Path = REPO_ROOT,
-    all_shards: bool = False,
-) -> int:
+def run_lo_uno_files(files: Sequence[str], *, lo_python: str, repo_root: Path = REPO_ROOT, all_shards: bool = False) -> int:
     """Run UNO tests via ``plugin.testing_runner`` (1 process at <=6 files, parallel workers above)."""
     items = list(files)
     if not all_shards and not items:
@@ -416,30 +342,11 @@ def run_lo_uno_files(
     try:
         if all_shards:
             for idx in range(1, UNO_SHARD_COUNT + 1):
-                specs.append(
-                    _make_lo_worker_spec(
-                        idx,
-                        lo_python=lo_python,
-                        base_env=base_env,
-                        repo_root=repo_root,
-                        runner_args=["--shard", str(idx)],
-                        files=[],
-                        target_label=f"--shard {idx}/{UNO_SHARD_COUNT}",
-                    )
-                )
+                specs.append(_make_lo_worker_spec(idx, lo_python=lo_python, base_env=base_env, repo_root=repo_root, runner_args=["--shard", str(idx)], files=[], target_label=f"--shard {idx}/{UNO_SHARD_COUNT}"))
         else:
             chunks = uno_worker_chunks(items)
             for idx, chunk in enumerate(chunks, start=1):
-                specs.append(
-                    _make_lo_worker_spec(
-                        idx,
-                        lo_python=lo_python,
-                        base_env=base_env,
-                        repo_root=repo_root,
-                        runner_args=[str(repo_root / rel) for rel in chunk],
-                        files=chunk,
-                    )
-                )
+                specs.append(_make_lo_worker_spec(idx, lo_python=lo_python, base_env=base_env, repo_root=repo_root, runner_args=[str(repo_root / rel) for rel in chunk], files=chunk))
     except BaseException:
         for spec in specs:
             if spec.cleanup is not None:
@@ -454,11 +361,7 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
     """CLI entry point used by ``make test-uno`` for incremental and full-fallback UNO runs."""
     parser = argparse.ArgumentParser(description="Run UNO tests via plugin.testing_runner (parallel above 6 files).")
     parser.add_argument("--lo-python", required=True, help="LibreOffice Python interpreter path.")
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Run the full UNO suite across all runner shards (--shard 1..N).",
-    )
+    parser.add_argument("--all", action="store_true", help="Run the full UNO suite across all runner shards (--shard 1..N).")
     parser.add_argument("files", nargs="*", help="UNO test file paths (relative to repo root or absolute).")
     args = parser.parse_args(argv)
 

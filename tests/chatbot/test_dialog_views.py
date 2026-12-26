@@ -3,10 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.dialog_views import (
-    SettingsDialog,
-    setup_module_tabs,
-)
+from plugin.chatbot.dialog_views import SettingsDialog, setup_module_tabs
 from plugin.framework.client.model_fetcher import ENDPOINT_PRESETS
 from plugin.tests.testing_utils import DisposedException
 from tests.harness.strip_bundle import skip_if_release_build
@@ -22,13 +19,7 @@ class TestInputBoxExtraTokens:
         extra_tokens_ctrl = MagicMock()
 
         def get_control(name):
-            controls = {
-                "label": MagicMock(),
-                "edit": edit_ctrl,
-                "prompt_selector": prompt_ctrl,
-                "extend_max_tokens": extend_tokens_ctrl,
-                "edit_extra_tokens": extra_tokens_ctrl,
-            }
+            controls = {"label": MagicMock(), "edit": edit_ctrl, "prompt_selector": prompt_ctrl, "extend_max_tokens": extend_tokens_ctrl, "edit_extra_tokens": extra_tokens_ctrl}
             return controls[name]
 
         dlg.getControl.side_effect = get_control
@@ -48,9 +39,7 @@ class TestInputBoxExtraTokens:
     @patch("plugin.chatbot.dialog_views.populate_combobox_with_lru")
     @patch("plugin.chatbot.dialog_views.load_writeragent_dialog")
     @patch("plugin.chatbot.dialog_views.init_logging")
-    def test_input_box_loads_selection_token_fields_from_config(
-        self, _init_log, mock_load, _populate,
-    ):
+    def test_input_box_loads_selection_token_fields_from_config(self, _init_log, mock_load, _populate):
         from plugin.chatbot.dialog_views import input_box
 
         ctx = MagicMock()
@@ -60,14 +49,9 @@ class TestInputBoxExtraTokens:
         def config_side_effect(key):
             if key == "additional_instructions":
                 return ""
-            return {
-                "chatbot.extend_selection_max_tokens": 1200,
-                "chatbot.edit_selection_max_new_tokens": 750,
-            }[key]
+            return {"chatbot.extend_selection_max_tokens": 1200, "chatbot.edit_selection_max_new_tokens": 750}[key]
 
-        with patch("plugin.chatbot.dialog_views.get_config", side_effect=config_side_effect), \
-             patch("plugin.chatbot.dialog_views.set_control_text") as mock_set_text, \
-             patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect):
+        with patch("plugin.chatbot.dialog_views.get_config", side_effect=config_side_effect), patch("plugin.chatbot.dialog_views.set_control_text") as mock_set_text, patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect):
             result = input_box(ctx, "msg", "title", "")
 
         mock_load.assert_called_once_with("EditInputDialog", ctx)
@@ -75,16 +59,11 @@ class TestInputBoxExtraTokens:
         mock_set_text.assert_any_call(extend_tokens_ctrl, "1200")
         mock_set_text.assert_any_call(extra_tokens_ctrl, "750")
 
-    @pytest.mark.parametrize(
-        ("extend_tokens", "extra_tokens"),
-        [("1500", "250"), ("1", "99999")],
-    )
+    @pytest.mark.parametrize(("extend_tokens", "extra_tokens"), [("1500", "250"), ("1", "99999")])
     @patch("plugin.chatbot.dialog_views.populate_combobox_with_lru")
     @patch("plugin.chatbot.dialog_views.load_writeragent_dialog")
     @patch("plugin.chatbot.dialog_views.init_logging")
-    def test_input_box_saves_selection_token_fields_on_ok(
-        self, _init_log, mock_load, _populate, extend_tokens, extra_tokens,
-    ):
+    def test_input_box_saves_selection_token_fields_on_ok(self, _init_log, mock_load, _populate, extend_tokens, extra_tokens):
         from plugin.chatbot.dialog_views import input_box
 
         ctx = MagicMock()
@@ -99,16 +78,11 @@ class TestInputBoxExtraTokens:
                 return extra_tokens
             return "rewrite this"
 
-        with patch("plugin.chatbot.dialog_views.get_control_text", side_effect=control_text_side_effect), \
-             patch("plugin.chatbot.dialog_views.save") as mock_save, \
-             patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect):
+        with patch("plugin.chatbot.dialog_views.get_control_text", side_effect=control_text_side_effect), patch("plugin.chatbot.dialog_views.save") as mock_save, patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect):
             text, _prompt = input_box(ctx, "msg", "title", "")
 
         assert text == "rewrite this"
-        mock_save.assert_called_once_with({
-            "chatbot.extend_selection_max_tokens": extend_tokens,
-            "chatbot.edit_selection_max_new_tokens": extra_tokens,
-        })
+        mock_save.assert_called_once_with({"chatbot.extend_selection_max_tokens": extend_tokens, "chatbot.edit_selection_max_new_tokens": extra_tokens})
 
     @patch("plugin.chatbot.dialog_views.init_logging")
     def test_input_box_raises_when_dialog_missing(self, _init_log):
@@ -122,9 +96,7 @@ class TestInputBoxExtraTokens:
 
     @patch("plugin.chatbot.dialog_views.load_writeragent_dialog")
     @patch("plugin.chatbot.dialog_views.init_logging")
-    def test_input_box_model_selector_skips_remote_fetch(
-        self, _init_log, mock_load,
-    ):
+    def test_input_box_model_selector_skips_remote_fetch(self, _init_log, mock_load):
         """Edit/Extend must not fetch /v1/models on the UI thread."""
         from plugin.chatbot.dialog_views import input_box
 
@@ -140,10 +112,12 @@ class TestInputBoxExtraTokens:
                 return model_selector
             return None
 
-        with patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect), \
-             patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value="http://127.0.0.1:9"), \
-             patch("plugin.chatbot.dialog_views.get_text_model", return_value="llama3"), \
-             patch("plugin.framework.client.requests.sync_request") as mock_sync:
+        with (
+            patch("plugin.chatbot.dialog_views.get_optional", side_effect=optional_side_effect),
+            patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value="http://127.0.0.1:9"),
+            patch("plugin.chatbot.dialog_views.get_text_model", return_value="llama3"),
+            patch("plugin.framework.client.requests.sync_request") as mock_sync,
+        ):
             input_box(ctx, "msg", "title", "")
 
         mock_sync.assert_not_called()
@@ -161,27 +135,15 @@ class TestSettingsDialogLoad:
 
 
 class TestSettingsInitialModelsFetch:
-    @pytest.mark.parametrize(
-        ("endpoint", "api_key", "expected_scheduled"),
-        [
-            ("https://openrouter.ai/api", "sk-test", True),
-            ("https://openrouter.ai/api", "", False),
-            ("http://localhost:11434", None, True),
-        ],
-    )
-    def test_schedule_initial_models_fetch(
-        self, endpoint: str, api_key: str | None, expected_scheduled: bool,
-    ):
+    @pytest.mark.parametrize(("endpoint", "api_key", "expected_scheduled"), [("https://openrouter.ai/api", "sk-test", True), ("https://openrouter.ai/api", "", False), ("http://localhost:11434", None, True)])
+    def test_schedule_initial_models_fetch(self, endpoint: str, api_key: str | None, expected_scheduled: bool):
         dlg = SettingsDialog(MagicMock())
         listener = MagicMock()
         dlg._endpoint_listener = listener
         if api_key is None:
             dlg._schedule_initial_models_fetch(endpoint)
         else:
-            with (
-                patch("plugin.chatbot.dialog_views.api_key_needs_keystore_read", return_value=False),
-                patch("plugin.chatbot.dialog_views.cached_api_key_for_endpoint", return_value=api_key),
-            ):
+            with patch("plugin.chatbot.dialog_views.api_key_needs_keystore_read", return_value=False), patch("plugin.chatbot.dialog_views.cached_api_key_for_endpoint", return_value=api_key):
                 dlg._schedule_initial_models_fetch(endpoint)
         if expected_scheduled:
             listener._schedule_debounced_models_fetch.assert_called_once()
@@ -196,8 +158,8 @@ class TestEndpointCombinedListener:
         dialog = MagicMock()
         ctx = MagicMock()
         combo = MagicMock()
-        combo.getText.return_value = 'https://openrouter.ai/api'
-        combo.getItem.return_value = 'OpenRouter'
+        combo.getText.return_value = "https://openrouter.ai/api"
+        combo.getItem.return_value = "OpenRouter"
 
         listener = EndpointCombinedListener(dialog, ctx, combo)
         apply_calls = []
@@ -227,8 +189,8 @@ class TestEndpointCombinedListener:
             listener.itemStateChanged(event)
 
         assert len(apply_calls) == 1
-        assert apply_calls[0][0][0] == 'https://openrouter.ai/api'
-        assert apply_calls[0][1].get('models') is None
+        assert apply_calls[0][0][0] == "https://openrouter.ai/api"
+        assert apply_calls[0][1].get("models") is None
         assert len(bg_calls) == 1
         assert bg_calls[0][2] == "cartesia/sonic-2"
         assert bg_calls[0][0] == listener._debounce_gen - 50
@@ -239,8 +201,8 @@ class TestEndpointCombinedListener:
         dialog = MagicMock()
         ctx = MagicMock()
         combo = MagicMock()
-        combo.getText.return_value = 'http://localhost:11434'
-        combo.getItem.return_value = 'Local (Ollama)'
+        combo.getText.return_value = "http://localhost:11434"
+        combo.getItem.return_value = "Local (Ollama)"
 
         listener = EndpointCombinedListener(dialog, ctx, combo)
         apply_calls = []
@@ -257,7 +219,7 @@ class TestEndpointCombinedListener:
             listener.itemStateChanged(event)
 
         assert len(apply_calls) == 1
-        assert apply_calls[0][1].get('models') is None
+        assert apply_calls[0][1].get("models") is None
         listener._bg_fetch.assert_called_once()
 
     def test_debounced_fetch_with_bad_port_does_not_raise(self):
@@ -266,11 +228,9 @@ class TestEndpointCombinedListener:
         dialog = MagicMock()
         ctx = MagicMock()
         combo = MagicMock()
-        combo.getText.return_value = 'http://localhost:1a'
+        combo.getText.return_value = "http://localhost:1a"
         listener = EndpointCombinedListener(dialog, ctx, combo)
-        with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()) as mock_bg, \
-             patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), \
-             patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False):
+        with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()) as mock_bg, patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False):
             listener._schedule_debounced_models_fetch()
             try:
                 assert listener._timer is not None
@@ -289,39 +249,38 @@ class TestEndpointCombinedListener:
         listener = EndpointCombinedListener(dialog, ctx, combo)
 
         text_ctrl = MagicMock()
-        text_ctrl.getText.return_value = ''
+        text_ctrl.getText.return_value = ""
         stt_ctrl = MagicMock()
-        stt_ctrl.getText.return_value = ''
+        stt_ctrl.getText.return_value = ""
         image_ctrl = MagicMock()
-        image_ctrl.getText.return_value = ''
+        image_ctrl.getText.return_value = ""
 
         def get_optional_side_effect(dlg, name):
-            return {'text_model': text_ctrl, 'audio__stt_model': stt_ctrl, 'image_model': image_ctrl, 'api_key': None}.get(name)
+            return {"text_model": text_ctrl, "audio__stt_model": stt_ctrl, "image_model": image_ctrl, "api_key": None}.get(name)
 
         populate_calls = []
 
         def track_populate(ctrl, current, lru_key, endpoint, **kwargs):
-            populate_calls.append({'lru_key': lru_key, 'remote_models': kwargs.get('remote_models')})
+            populate_calls.append({"lru_key": lru_key, "remote_models": kwargs.get("remote_models")})
 
-        speech_ids = ['mistralai/voxtral-mini-transcribe', 'openai/whisper-large-v3']
-        with patch('plugin.chatbot.dialog_views.get_optional', side_effect=get_optional_side_effect), \
-             patch('plugin.framework.config.get_config', return_value=''), \
-             patch('plugin.framework.config.get_current_endpoint', return_value='http://localhost:11434'), \
-             patch('plugin.chatbot.dialog_views.cached_stt_models', side_effect=lambda endpoint, api_key_override=None: list(speech_ids)), \
-             patch('plugin.chatbot.dialog_views.cached_image_models', side_effect=lambda endpoint, api_key_override=None: []), \
-             patch('plugin.chatbot.dialog_views.populate_combobox_with_lru', side_effect=track_populate):
-            listener._apply_dropdowns(
-                'https://openrouter.ai/api',
-                models=['openrouter/fusion', 'openai/gpt-oss-120b'],
-            )
+        speech_ids = ["mistralai/voxtral-mini-transcribe", "openai/whisper-large-v3"]
+        with (
+            patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+            patch("plugin.framework.config.get_config", return_value=""),
+            patch("plugin.framework.config.get_current_endpoint", return_value="http://localhost:11434"),
+            patch("plugin.chatbot.dialog_views.cached_stt_models", side_effect=lambda endpoint, api_key_override=None: list(speech_ids)),
+            patch("plugin.chatbot.dialog_views.cached_image_models", side_effect=lambda endpoint, api_key_override=None: []),
+            patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate),
+        ):
+            listener._apply_dropdowns("https://openrouter.ai/api", models=["openrouter/fusion", "openai/gpt-oss-120b"])
 
-        stt_calls = [c for c in populate_calls if c['lru_key'] == 'audio_model_lru']
-        text_calls = [c for c in populate_calls if c['lru_key'] == 'model_lru']
+        stt_calls = [c for c in populate_calls if c["lru_key"] == "audio_model_lru"]
+        text_calls = [c for c in populate_calls if c["lru_key"] == "model_lru"]
         assert len(stt_calls) == 1
-        assert stt_calls[0]['remote_models'] == speech_ids
-        assert 'openrouter/fusion' not in stt_calls[0]['remote_models']
+        assert stt_calls[0]["remote_models"] == speech_ids
+        assert "openrouter/fusion" not in stt_calls[0]["remote_models"]
         assert len(text_calls) == 1
-        assert text_calls[0]['remote_models'] is not None
+        assert text_calls[0]["remote_models"] is not None
 
     def test_apply_dropdowns_clears_combo_current_on_provider_switch(self):
         """Provider change must not seed populate with leftover foreign slugs."""
@@ -333,37 +292,30 @@ class TestEndpointCombinedListener:
         listener = EndpointCombinedListener(dialog, ctx, combo)
 
         text_ctrl = MagicMock()
-        text_ctrl.getText.return_value = 'inception/mercury-2.5'
+        text_ctrl.getText.return_value = "inception/mercury-2.5"
         stt_ctrl = MagicMock()
-        stt_ctrl.getText.return_value = 'mistralai/voxtral-mini-transcribe'
+        stt_ctrl.getText.return_value = "mistralai/voxtral-mini-transcribe"
         image_ctrl = MagicMock()
-        image_ctrl.getText.return_value = 'openai/gpt-5-image'
+        image_ctrl.getText.return_value = "openai/gpt-5-image"
         api_key_ctrl = MagicMock()
-        api_key_ctrl.getText.return_value = 'tg-key'
+        api_key_ctrl.getText.return_value = "tg-key"
 
         def get_optional_side_effect(dlg, name):
-            return {
-                'text_model': text_ctrl,
-                'audio__stt_model': stt_ctrl,
-                'image_model': image_ctrl,
-                'api_key': api_key_ctrl,
-            }.get(name)
+            return {"text_model": text_ctrl, "audio__stt_model": stt_ctrl, "image_model": image_ctrl, "api_key": api_key_ctrl}.get(name)
 
         populate_calls = []
 
         def track_populate(ctrl, current, lru_key, endpoint, **kwargs):
-            populate_calls.append({'lru_key': lru_key, 'current': current, 'endpoint': endpoint})
+            populate_calls.append({"lru_key": lru_key, "current": current, "endpoint": endpoint})
 
-        with patch('plugin.chatbot.dialog_views.get_optional', side_effect=get_optional_side_effect), \
-             patch('plugin.framework.config.get_current_endpoint', return_value='https://openrouter.ai/api'), \
-             patch('plugin.chatbot.dialog_views.populate_combobox_with_lru', side_effect=track_populate):
-            listener._apply_dropdowns('https://api.together.xyz', models=None)
+        with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate):
+            listener._apply_dropdowns("https://api.together.xyz", models=None)
 
-        by_key = {c['lru_key']: c for c in populate_calls}
-        assert by_key['model_lru']['current'] == ''
-        assert by_key['audio_model_lru']['current'] == ''
-        assert by_key['image_model_lru']['current'] == ''
-        assert by_key['model_lru']['endpoint'] == 'https://api.together.xyz'
+        by_key = {c["lru_key"]: c for c in populate_calls}
+        assert by_key["model_lru"]["current"] == ""
+        assert by_key["audio_model_lru"]["current"] == ""
+        assert by_key["image_model_lru"]["current"] == ""
+        assert by_key["model_lru"]["endpoint"] == "https://api.together.xyz"
 
     def test_apply_dropdowns_drops_openrouter_slug_from_together_list(self):
         """Regression: uncatalogued OpenRouter LRU ids must not reappear on Together."""
@@ -374,49 +326,44 @@ class TestEndpointCombinedListener:
         combo = MagicMock()
         listener = EndpointCombinedListener(dialog, ctx, combo)
 
-        sticky = 'inception/mercury-2.5'
+        sticky = "inception/mercury-2.5"
         text_ctrl = MagicMock()
         text_ctrl.getText.return_value = sticky
         text_ctrl.getItemCount.return_value = 0
         stt_ctrl = MagicMock()
         # Voxtral is OpenRouter's STT default. Whisper Large v3 is a Together catalog id.
-        stt_sticky = 'mistralai/voxtral-mini-transcribe'
+        stt_sticky = "mistralai/voxtral-mini-transcribe"
         stt_ctrl.getText.return_value = stt_sticky
         stt_ctrl.getItemCount.return_value = 0
         image_ctrl = MagicMock()
-        image_ctrl.getText.return_value = 'openai/gpt-5-image'
+        image_ctrl.getText.return_value = "openai/gpt-5-image"
         image_ctrl.getItemCount.return_value = 0
         api_key_ctrl = MagicMock()
-        api_key_ctrl.getText.return_value = 'tg-key'
+        api_key_ctrl.getText.return_value = "tg-key"
         listener._user_edited_key = True
 
         def get_optional_side_effect(dlg, name):
-            return {
-                'text_model': text_ctrl,
-                'audio__stt_model': stt_ctrl,
-                'image_model': image_ctrl,
-                'api_key': api_key_ctrl,
-            }.get(name)
+            return {"text_model": text_ctrl, "audio__stt_model": stt_ctrl, "image_model": image_ctrl, "api_key": api_key_ctrl}.get(name)
 
         def mock_get_config(key, default=None):
-            return [] if isinstance(key, str) and 'lru' in key else ('' if default is None else default)
+            return [] if isinstance(key, str) and "lru" in key else ("" if default is None else default)
 
-        with patch('plugin.chatbot.dialog_views.get_optional', side_effect=get_optional_side_effect):
-            with patch('plugin.framework.config.get_current_endpoint', return_value='https://openrouter.ai/api'):
-                with patch('plugin.chatbot.config_ui_helpers.get_config', side_effect=mock_get_config):
-                    listener._apply_dropdowns('https://api.together.xyz', models=None)
+        with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect):
+            with patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"):
+                with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=mock_get_config):
+                    listener._apply_dropdowns("https://api.together.xyz", models=None)
 
         text_items = list(text_ctrl.addItems.call_args[0][0])
         assert sticky not in text_items
         assert text_ctrl.setText.call_args[0][0] != sticky
-        assert 'MiniMaxAI/MiniMax-M3' in text_items
+        assert "MiniMaxAI/MiniMax-M3" in text_items
 
         stt_items = list(stt_ctrl.addItems.call_args[0][0])
         assert stt_sticky not in stt_items
-        assert 'nvidia/parakeet-tdt-0.6b-v3' in stt_items
-        assert 'openai/whisper-large-v3' in stt_items
+        assert "nvidia/parakeet-tdt-0.6b-v3" in stt_items
+        assert "openai/whisper-large-v3" in stt_items
         image_items = list(image_ctrl.addItems.call_args[0][0])
-        assert 'openai/gpt-5-image' not in image_items
+        assert "openai/gpt-5-image" not in image_items
 
 
 class TestSettingsEnhancements:
@@ -435,18 +382,11 @@ class TestSettingsEnhancements:
         api_key_ctrl.getText.return_value = "sk-test-key"
 
         def get_control_side_effect(name):
-            return {
-                "btn_test_conn": btn_ctrl,
-                "lbl_test_status": status_ctrl,
-                "endpoint": endpoint_ctrl,
-                "api_key": api_key_ctrl,
-            }.get(name)
+            return {"btn_test_conn": btn_ctrl, "lbl_test_status": status_ctrl, "endpoint": endpoint_ctrl, "api_key": api_key_ctrl}.get(name)
 
         dlg.getControl.side_effect = get_control_side_effect
 
-        with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **kwargs: fn()), \
-             patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), \
-             patch("plugin.chatbot.dialog_views.get_control_text", side_effect=lambda c: c.getText.return_value):
+        with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **kwargs: fn()), patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()), patch("plugin.chatbot.dialog_views.get_control_text", side_effect=lambda c: c.getText.return_value):
             ep_listener = MagicMock()
             ep_listener._api_key_override.return_value = "sk-test-key"
             listener = TestConnectionListener(ctx, dlg, ep_listener)
@@ -466,16 +406,11 @@ class TestSettingsEnhancements:
         ep_listener = MagicMock()
 
         def get_control_side_effect(name):
-            return {
-                "endpoint": endpoint_ctrl,
-                "api_key": api_key_ctrl,
-            }.get(name)
+            return {"endpoint": endpoint_ctrl, "api_key": api_key_ctrl}.get(name)
 
         dlg.getControl.side_effect = get_control_side_effect
 
-        listener = ProviderStarterListener(
-            ctx, dlg, "https://api.together.xyz", "https://api.together.ai/settings/api-keys", lambda: ep_listener,
-        )
+        listener = ProviderStarterListener(ctx, dlg, "https://api.together.xyz", "https://api.together.ai/settings/api-keys", lambda: ep_listener)
         listener.on_action_performed(MagicMock())
 
         endpoint_ctrl.setText.assert_called_with("https://api.together.xyz")
@@ -502,8 +437,7 @@ class TestSettingsEnhancements:
                 return btn_ctrl
             return None
 
-        with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_side_effect), \
-             patch("plugin.mcp_server.mcp_ui.get_control_text", return_value='{"mcpServers": {}}'):
+        with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_side_effect), patch("plugin.mcp_server.mcp_ui.get_control_text", return_value='{"mcpServers": {}}'):
             listener = CopyMcpConfigListener(ctx, dlg)
             listener.on_action_performed(MagicMock())
 
@@ -525,8 +459,7 @@ class TestSettingsEnhancements:
                 return port_ctrl
             return None
 
-        with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_side_effect), \
-             patch("plugin.mcp_server.mcp_ui.set_control_text") as mock_set_text:
+        with patch("plugin.mcp_server.mcp_ui.get_optional", side_effect=optional_side_effect), patch("plugin.mcp_server.mcp_ui.set_control_text") as mock_set_text:
             listener = McpSnippetListener(dlg)
             listener.textChanged(MagicMock())
 
@@ -551,12 +484,7 @@ def test_sync_mcp_config_snippet_writes_template_without_a_poll() -> None:
     checkbox.getState.return_value = 1
     provider = MagicMock()
     provider.getText.return_value = "cloudflare"
-    controls = {
-        "mcp__client_config_snippet": snippet,
-        "mcp__mcp_port": port,
-        "mcp__tunnel_enabled": checkbox,
-        "mcp__tunnel_provider": provider,
-    }
+    controls = {"mcp__client_config_snippet": snippet, "mcp__mcp_port": port, "mcp__tunnel_enabled": checkbox, "mcp__tunnel_provider": provider}
     dlg = MagicMock()
     dlg.getControl.side_effect = lambda name: controls.get(name)
 
@@ -567,9 +495,7 @@ def test_sync_mcp_config_snippet_writes_template_without_a_poll() -> None:
     tunnel.mcp_public_url.return_value = ""
 
     try:
-        with patch("plugin.mcp_server.current_tunnel", return_value=tunnel), \
-             patch("time.sleep") as mock_sleep, \
-             patch("plugin.framework.worker_pool.run_in_background") as background:
+        with patch("plugin.mcp_server.current_tunnel", return_value=tunnel), patch("time.sleep") as mock_sleep, patch("plugin.framework.worker_pool.run_in_background") as background:
             mcp_ui.sync_mcp_config_snippet(dlg)
             mcp_ui.sync_mcp_config_snippet(dlg)
         mock_sleep.assert_not_called()
@@ -593,21 +519,13 @@ class TestProviderButtonIcons:
     def test_provider_icon_maps_menu_dpi_to_48_on_hidpi(self):
         from plugin.chatbot.dialog_views import provider_icon_filename
 
-        with patch(
-            "plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=32
-        ):
+        with patch("plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=32):
             assert provider_icon_filename("openrouter", ctx=MagicMock()) == "openrouter_48.png"
-        with patch(
-            "plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=16
-        ):
+        with patch("plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=16):
             assert provider_icon_filename("openrouter", ctx=MagicMock()) == "openrouter_16.png"
-        with patch(
-            "plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=24
-        ):
+        with patch("plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=24):
             assert provider_icon_filename("openrouter", ctx=MagicMock()) == "openrouter_32.png"
-        with patch(
-            "plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=40
-        ):
+        with patch("plugin.chatbot.dialog_views.resolve_menu_icon_pixel_size", return_value=40):
             assert provider_icon_filename("openrouter", ctx=MagicMock()) == "openrouter_48.png"
 
     def test_apply_sets_image_url_from_extension_assets(self):
@@ -618,9 +536,7 @@ class TestProviderButtonIcons:
         model = MagicMock()
         ctrl.getModel.return_value = model
 
-        with patch("plugin.chatbot.dialog_views.get_extension_url", return_value="file:///tmp/oxt"), patch(
-            "plugin.chatbot.dialog_views.provider_icon_filename", return_value="openrouter_16.png"
-        ):
+        with patch("plugin.chatbot.dialog_views.get_extension_url", return_value="file:///tmp/oxt"), patch("plugin.chatbot.dialog_views.provider_icon_filename", return_value="openrouter_16.png"):
             apply_provider_button_icon(ctrl, ctx, "openrouter")
 
         assert model.ImageURL == "file:///tmp/oxt/assets/openrouter_16.png"
@@ -634,9 +550,7 @@ class TestProviderButtonIcons:
         model = MagicMock()
         ctrl.getModel.return_value = model
 
-        with patch("plugin.chatbot.dialog_views.get_extension_url", return_value="file:///tmp/oxt"), patch(
-            "plugin.chatbot.dialog_views.provider_icon_filename", return_value="nvidia_32.png"
-        ) as pick:
+        with patch("plugin.chatbot.dialog_views.get_extension_url", return_value="file:///tmp/oxt"), patch("plugin.chatbot.dialog_views.provider_icon_filename", return_value="nvidia_32.png") as pick:
             apply_provider_button_icon(ctrl, ctx, "nvidia")
 
         pick.assert_called_once_with("nvidia", ctx=ctx)
@@ -658,9 +572,7 @@ class TestRecheckGrammarListener:
         from plugin.chatbot.dialog_views import RecheckGrammarListener
 
         ctx = MagicMock()
-        with patch(
-            "plugin.writer.locale.grammar_proofread_cache.recheck_active_document_grammar"
-        ) as recheck:
+        with patch("plugin.writer.locale.grammar_proofread_cache.recheck_active_document_grammar") as recheck:
             RecheckGrammarListener(ctx).on_action_performed(MagicMock())
         recheck.assert_called_once_with(ctx)
 
@@ -694,11 +606,7 @@ def test_ppt_master_data_test_uses_modal_probe() -> None:
         return True, "ok"
 
     listener = PptMasterDataTestListener(fake_ctx, fake_dlg)
-    with (
-        patch("plugin.chatbot.dialog_views.get_optional", return_value=None),
-        patch("plugin.chatbot.dialog_views.VenvProbeProgressDialog", _FakeProgress),
-        patch("plugin.ppt_master.paths.probe_data_path_with_progress", side_effect=fake_probe),
-    ):
+    with patch("plugin.chatbot.dialog_views.get_optional", return_value=None), patch("plugin.chatbot.dialog_views.VenvProbeProgressDialog", _FakeProgress), patch("plugin.ppt_master.paths.probe_data_path_with_progress", side_effect=fake_probe):
         listener.on_action_performed(MagicMock())
 
     assert "progress_run_modal" in order
@@ -807,13 +715,7 @@ def test_populate_fields_skips_one_missing_control() -> None:
     view._dlg = dlg
 
     with patch("plugin.chatbot.dialog_views.populate_combobox_with_lru") as mock_lru:
-        view._populate_fields(
-            [
-                {"name": "not_in_xdl", "value": "x"},
-                {"name": "text_model", "value": "llama3"},
-            ],
-            "http://localhost:11434",
-        )
+        view._populate_fields([{"name": "not_in_xdl", "value": "x"}, {"name": "text_model", "value": "llama3"}], "http://localhost:11434")
     mock_lru.assert_called_once()
     assert mock_lru.call_args.args[0] is text_ctrl
 
@@ -835,10 +737,7 @@ def test_extract_results_skips_control_that_raises() -> None:
     dlg.getControl.side_effect = get_control
     view = SettingsDialog(MagicMock())
     view._dlg = dlg
-    result = view._extract_results([
-        {"name": "not_in_xdl"},
-        {"name": "endpoint"},
-    ])
+    result = view._extract_results([{"name": "not_in_xdl"}, {"name": "endpoint"}])
     assert result == {"endpoint": "hello"}
 
 
@@ -850,10 +749,7 @@ def test_populate_fields_text_model_does_not_fetch_remote() -> None:
     view._dlg = dlg
 
     with patch("plugin.framework.client.requests.sync_request") as mock_sync:
-        view._populate_fields(
-            [{"name": "text_model", "value": "llama3"}],
-            "http://localhost:11434",
-        )
+        view._populate_fields([{"name": "text_model", "value": "llama3"}], "http://localhost:11434")
     mock_sync.assert_not_called()
 
 
@@ -872,16 +768,15 @@ def test_sync_api_key_keeps_typed_key_when_url_changes() -> None:
 
     listener = EndpointCombinedListener(MagicMock(), MagicMock(), combo)
     listener._synced_endpoint = "https://api.groq.com/openai/v1"
-    saved = {
-        "https://api.groq.com/openai/v1": "sk-saved",
-        "https://api.groq.com/openai/v1x": "sk-other",
-    }
+    saved = {"https://api.groq.com/openai/v1": "sk-saved", "https://api.groq.com/openai/v1x": "sk-other"}
 
-    with patch("plugin.chatbot.dialog_views.cached_api_key_for_endpoint", side_effect=lambda url: saved.get(url, "")), \
-         patch("plugin.chatbot.dialog_views.api_key_field_text", side_effect=lambda url: saved.get(url, "")), \
-         patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.chatbot.dialog_views.set_control_text") as mock_set, \
-         patch("plugin.chatbot.dialog_views.get_control_text", return_value="sk-pasted"):
+    with (
+        patch("plugin.chatbot.dialog_views.cached_api_key_for_endpoint", side_effect=lambda url: saved.get(url, "")),
+        patch("plugin.chatbot.dialog_views.api_key_field_text", side_effect=lambda url: saved.get(url, "")),
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+        patch("plugin.chatbot.dialog_views.set_control_text") as mock_set,
+        patch("plugin.chatbot.dialog_views.get_control_text", return_value="sk-pasted"),
+    ):
         combo.getText.return_value = "https://api.groq.com/openai/v1x"
         try:
             listener.textChanged(MagicMock())
@@ -910,24 +805,20 @@ def test_sync_api_key_preset_loads_saved_key() -> None:
     listener._synced_endpoint = "https://api.groq.com/openai/v1"
     listener._apply_catalog = MagicMock()
 
-    with patch("plugin.chatbot.dialog_views.api_key_field_text", side_effect=lambda url: "sk-together" if "together" in url else "sk-groq"), \
-         patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.chatbot.dialog_views.set_control_text") as mock_set, \
-         patch("plugin.chatbot.dialog_views.get_control_text", return_value="sk-pasted"):
+    with (
+        patch("plugin.chatbot.dialog_views.api_key_field_text", side_effect=lambda url: "sk-together" if "together" in url else "sk-groq"),
+        patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+        patch("plugin.chatbot.dialog_views.set_control_text") as mock_set,
+        patch("plugin.chatbot.dialog_views.get_control_text", return_value="sk-pasted"),
+    ):
         event = MagicMock()
         event.Selected = 0
         listener.itemStateChanged(event)
     mock_set.assert_called_once_with(api, "sk-together")
 
 
-@pytest.mark.parametrize(
-    ("ctrl_name", "initial_val", "lru_key"),
-    [
-        pytest.param("audio__stt_model", "whisper-1", "audio_model_lru", id="stt"),
-        pytest.param("audio__tts_model", "", "tts_model_lru", id="tts"),
-    ],
-)
+@pytest.mark.parametrize(("ctrl_name", "initial_val", "lru_key"), [pytest.param("audio__stt_model", "whisper-1", "audio_model_lru", id="stt"), pytest.param("audio__tts_model", "", "tts_model_lru", id="tts")])
 def test_populate_fields_wires_audio_model_lru(ctrl_name: str, initial_val: str, lru_key: str) -> None:
     dlg = MagicMock()
     ctrl = MagicMock()
@@ -939,10 +830,7 @@ def test_populate_fields_wires_audio_model_lru(ctrl_name: str, initial_val: str,
 
     with patch("plugin.chatbot.dialog_views.populate_combobox_with_lru") as mock_lru:
         view._populate_fields(field_specs, "https://openrouter.ai/api")
-        mock_lru.assert_called_once_with(
-            ctrl, initial_val, lru_key, "https://openrouter.ai/api",
-            api_key_override="",
-        )
+        mock_lru.assert_called_once_with(ctrl, initial_val, lru_key, "https://openrouter.ai/api", api_key_override="")
 
 
 def test_apply_dropdowns_updates_tts_combobox() -> None:
@@ -968,14 +856,13 @@ def test_apply_dropdowns_updates_tts_combobox() -> None:
 
     with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect):
         speech_ids = ["hexgrad/kokoro-82m", "microsoft/mai-voice-2"]
-        with patch("plugin.framework.config.get_config", return_value=""), \
-             patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-             patch("plugin.chatbot.dialog_views.cached_tts_models", side_effect=lambda endpoint, api_key_override=None: list(speech_ids)), \
-             patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate):
-            listener._apply_dropdowns(
-                "https://openrouter.ai/api",
-                models=["openrouter/fusion"],
-            )
+        with (
+            patch("plugin.framework.config.get_config", return_value=""),
+            patch("plugin.framework.config.get_current_endpoint", return_value="https://openrouter.ai/api"),
+            patch("plugin.chatbot.dialog_views.cached_tts_models", side_effect=lambda endpoint, api_key_override=None: list(speech_ids)),
+            patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate),
+        ):
+            listener._apply_dropdowns("https://openrouter.ai/api", models=["openrouter/fusion"])
 
     tts_calls = [c for c in populate_calls if c["lru_key"] == "tts_model_lru"]
     assert len(tts_calls) == 1
@@ -1003,36 +890,23 @@ def test_apply_dropdowns_together_speech_uses_serverless_catalog() -> None:
     def track_populate(ctrl, current, lru_key, endpoint, **kwargs):
         populate_calls.append({"lru_key": lru_key, "remote_models": kwargs.get("remote_models")})
 
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"), \
-         patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate), \
-         patch("plugin.chatbot.dialog_views.fetch_available_tts_models", return_value=["should-not-be-used"]), \
-         patch("plugin.chatbot.dialog_views.fetch_available_stt_models", return_value=["should-not-be-used"]):
-        listener._apply_dropdowns(
-            "https://api.together.xyz",
-            models=["openai/gpt-oss-120b", "cartesia/sonic", "cartesia/sonic-4"],
-        )
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+        patch("plugin.framework.config.get_current_endpoint", return_value="https://api.together.xyz"),
+        patch("plugin.chatbot.dialog_views.populate_combobox_with_lru", side_effect=track_populate),
+        patch("plugin.chatbot.dialog_views.fetch_available_tts_models", return_value=["should-not-be-used"]),
+        patch("plugin.chatbot.dialog_views.fetch_available_stt_models", return_value=["should-not-be-used"]),
+    ):
+        listener._apply_dropdowns("https://api.together.xyz", models=["openai/gpt-oss-120b", "cartesia/sonic", "cartesia/sonic-4"])
 
     by_key = {c["lru_key"]: c["remote_models"] for c in populate_calls}
     tts_ids = by_key["tts_model_lru"]
     stt_ids = by_key["audio_model_lru"]
     assert "openai/gpt-oss-120b" not in tts_ids
     assert "should-not-be-used" not in tts_ids
-    for mid in (
-        "hexgrad/Kokoro-82M",
-        "cartesia/sonic",
-        "cartesia/sonic-2",
-        "cartesia/sonic-3",
-        "canopylabs/orpheus-3b-0.1-ft",
-        "cartesia/sonic-4",
-    ):
+    for mid in ("hexgrad/Kokoro-82M", "cartesia/sonic", "cartesia/sonic-2", "cartesia/sonic-3", "canopylabs/orpheus-3b-0.1-ft", "cartesia/sonic-4"):
         assert mid in tts_ids
-    for mid in (
-        "nvidia/parakeet-tdt-0.6b-v3",
-        "openai/whisper-large-v3",
-        "nvidia/nemotron-3-asr-streaming-0.6b",
-        "nvidia/nemotron-3.5-asr-streaming-0.6b",
-    ):
+    for mid in ("nvidia/parakeet-tdt-0.6b-v3", "openai/whisper-large-v3", "nvidia/nemotron-3-asr-streaming-0.6b", "nvidia/nemotron-3.5-asr-streaming-0.6b"):
         assert mid in stt_ids
     assert "hexgrad/Kokoro-82M" not in stt_ids
 
@@ -1049,23 +923,10 @@ def test_apply_dropdowns_openrouter_tts_lists_speech_models() -> None:
 
     payload = {
         "data": [
-            {
-                "id": "hexgrad/kokoro-82m",
-                "architecture": {"output_modalities": ["speech"]},
-                "supported_voices": ["af_bella", {"id": "af_heart"}],
-            },
-            {
-                "id": "x-ai/grok-voice-tts-1.0",
-                "architecture": {"output_modalities": ["speech"]},
-            },
-            {
-                "id": "microsoft/mai-voice-2",
-                "architecture": {"output_modalities": ["speech"]},
-            },
-            {
-                "id": "google/lyria-3-pro-preview",
-                "architecture": {"output_modalities": ["audio"]},
-            },
+            {"id": "hexgrad/kokoro-82m", "architecture": {"output_modalities": ["speech"]}, "supported_voices": ["af_bella", {"id": "af_heart"}]},
+            {"id": "x-ai/grok-voice-tts-1.0", "architecture": {"output_modalities": ["speech"]}},
+            {"id": "microsoft/mai-voice-2", "architecture": {"output_modalities": ["speech"]}},
+            {"id": "google/lyria-3-pro-preview", "architecture": {"output_modalities": ["audio"]}},
         ]
     }
 
@@ -1086,25 +947,22 @@ def test_apply_dropdowns_openrouter_tts_lists_speech_models() -> None:
         return ""
 
     try:
-        with patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-             patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
+        with patch("plugin.framework.client.model_fetcher.get_config", return_value=""), patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"), patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
             # The modality GET belongs in the background fetch, which fills the cache.
             cfg.fetch_available_tts_models("https://openrouter.ai/api")
             assert any("output_modalities=speech" in call.args[0] for call in mock_sync.call_args_list)
             assert not any("output_modalities=audio" in call.args[0] for call in mock_sync.call_args_list)
             mock_sync.reset_mock()
-        with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-             patch("plugin.chatbot.dialog_views.get_config", side_effect=mock_get_config), \
-             patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-             patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-             patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
-            listener._apply_dropdowns(
-                "https://openrouter.ai/api",
-                models=["openrouter/fusion"],
-            )
+        with (
+            patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+            patch("plugin.chatbot.dialog_views.get_config", side_effect=mock_get_config),
+            patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value="https://openrouter.ai/api"),
+            patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=mock_get_config),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://openrouter.ai/api"),
+            patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync,
+        ):
+            listener._apply_dropdowns("https://openrouter.ai/api", models=["openrouter/fusion"])
             mock_sync.assert_not_called()
         items = list(tts_ctrl.addItems.call_args[0][0])
         assert "hexgrad/kokoro-82m" in items
@@ -1126,22 +984,21 @@ def test_bg_fetch_together_warms_voices() -> None:
     listener = EndpointCombinedListener(MagicMock(), MagicMock(), MagicMock())
     listener._debounce_gen = 1
 
-    with patch("plugin.chatbot.dialog_views.fetch_available_models", return_value=["cartesia/sonic"]), \
-         patch("plugin.chatbot.dialog_views.fetch_available_image_models", return_value=[]), \
-         patch("plugin.chatbot.dialog_views.fetch_available_tts_models", return_value=None), \
-         patch("plugin.chatbot.dialog_views.fetch_available_stt_models", return_value=None), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None), \
-         patch("plugin.chatbot.dialog_views.get_optional", return_value=None), \
-         patch("plugin.chatbot.dialog_views.fetch_together_tts_voices") as mock_voices:
+    with (
+        patch("plugin.chatbot.dialog_views.fetch_available_models", return_value=["cartesia/sonic"]),
+        patch("plugin.chatbot.dialog_views.fetch_available_image_models", return_value=[]),
+        patch("plugin.chatbot.dialog_views.fetch_available_tts_models", return_value=None),
+        patch("plugin.chatbot.dialog_views.fetch_available_stt_models", return_value=None),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None),
+        patch("plugin.chatbot.dialog_views.get_optional", return_value=None),
+        patch("plugin.chatbot.dialog_views.fetch_together_tts_voices") as mock_voices,
+    ):
         listener._bg_fetch(1, "https://api.together.xyz")
         mock_voices.assert_called_once()
         assert mock_voices.call_args.args[0] == "https://api.together.xyz"
         mock_voices.reset_mock()
         listener._bg_fetch(1, "https://api.together.xyz", "cartesia/sonic-2")
-        assert [call.kwargs.get("model_id") for call in mock_voices.call_args_list] == [
-            "cartesia/sonic-2",
-            None,
-        ]
+        assert [call.kwargs.get("model_id") for call in mock_voices.call_args_list] == ["cartesia/sonic-2", None]
         mock_voices.reset_mock()
         listener._bg_fetch(1, "https://openrouter.ai/api", "cartesia/sonic-2")
         mock_voices.assert_not_called()
@@ -1178,10 +1035,12 @@ def test_warm_openrouter_catalog_does_not_http_until_test_connection() -> None:
 
     cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
     try:
-        with patch("plugin.framework.client.requests.sync_request", side_effect=body) as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-             patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value=endpoint):
+        with (
+            patch("plugin.framework.client.requests.sync_request", side_effect=body) as mock_sync,
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+            patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value=endpoint),
+        ):
             cfg.fetch_available_models(endpoint, api_key_override=key)
             cfg.fetch_available_image_models(endpoint, api_key_override=key)
             cfg.fetch_available_tts_models(endpoint, api_key_override=key)
@@ -1203,9 +1062,7 @@ def test_warm_openrouter_catalog_does_not_http_until_test_connection() -> None:
 
             listener.force_catalog_refresh = force_refresh
 
-            with patch("plugin.chatbot.quick_setup.check_endpoint_connection", return_value=(True, "ok", [])), \
-                 patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()), \
-                 patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None):
+            with patch("plugin.chatbot.quick_setup.check_endpoint_connection", return_value=(True, "ok", [])), patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()), patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None):
                 TestConnectionListener(MagicMock(), MagicMock(), listener).on_action_performed(MagicMock())
 
             assert rechecked == [True]
@@ -1227,9 +1084,7 @@ def test_close_cancels_catalog_fetch_that_has_not_started() -> None:
     combo = MagicMock()
     combo.getText.return_value = "https://openrouter.ai/api"
     listener = EndpointCombinedListener(MagicMock(), MagicMock(), combo)
-    with patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False), \
-         patch("plugin.chatbot.dialog_views.fetch_available_models") as mock_fetch, \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()):
+    with patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False), patch("plugin.chatbot.dialog_views.fetch_available_models") as mock_fetch, patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()):
         listener._schedule_debounced_models_fetch()
         timer = listener._timer
         try:
@@ -1251,16 +1106,7 @@ class _SyncTtsUiResult(NamedTuple):
     sync_request: MagicMock
 
 
-def _run_sync_tts_ui(
-    provider: str,
-    model_id: str,
-    visible_voice: str,
-    *,
-    endpoint: str | None = None,
-    stored: dict[str, str] | None = None,
-    config_fn=None,
-    cached_voices: dict[str, list[str]] | None = None,
-) -> _SyncTtsUiResult:
+def _run_sync_tts_ui(provider: str, model_id: str, visible_voice: str, *, endpoint: str | None = None, stored: dict[str, str] | None = None, config_fn=None, cached_voices: dict[str, list[str]] | None = None) -> _SyncTtsUiResult:
     """Run ``sync_tts_ui`` with mocked controls and clean TTS catalog caches."""
     from plugin.chatbot.dialog_views import sync_tts_ui
     from plugin.framework.client import model_fetcher as cfg
@@ -1300,20 +1146,15 @@ def _run_sync_tts_ui(
     if cached_voices:
         for mid, voices in cached_voices.items():
             cfg.remember_tts_supported_voices(mid, voices)
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.chatbot.dialog_views.set_control_enabled") as mock_set_enabled, \
-         patch("plugin.framework.client.requests.sync_request") as mock_sync, \
-         patch("plugin.framework.config.save", side_effect=lambda k, v, **kwargs: stored_map.__setitem__(k, v)), \
-         patch("plugin.chatbot.dialog_views.get_config", side_effect=cfg_reader):
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+        patch("plugin.chatbot.dialog_views.set_control_enabled") as mock_set_enabled,
+        patch("plugin.framework.client.requests.sync_request") as mock_sync,
+        patch("plugin.framework.config.save", side_effect=lambda k, v, **kwargs: stored_map.__setitem__(k, v)),
+        patch("plugin.chatbot.dialog_views.get_config", side_effect=cfg_reader),
+    ):
         sync_tts_ui(dlg)
-    return _SyncTtsUiResult(
-        voice_ctrl=voice_ctrl,
-        voice_model=voice_model,
-        model_ctrl=model_ctrl,
-        set_enabled=mock_set_enabled,
-        stored=stored_map,
-        sync_request=mock_sync,
-    )
+    return _SyncTtsUiResult(voice_ctrl=voice_ctrl, voice_model=voice_model, model_ctrl=model_ctrl, set_enabled=mock_set_enabled, stored=stored_map, sync_request=mock_sync)
 
 
 @pytest.fixture
@@ -1332,13 +1173,7 @@ def clear_tts_caches():
 def test_tts_settings_listener_together_cache_miss_does_not_http(clear_tts_caches: Any) -> None:
     """Opening Speech with a cold Together voice cache must not GET /v1/voices."""
     del clear_tts_caches
-    r = _run_sync_tts_ui(
-        "Current Chat Endpoint (/audio/speech)",
-        "cartesia/sonic-2",
-        "alloy",
-        endpoint="Together AI",
-        config_fn=lambda _k, _d=None: "",
-    )
+    r = _run_sync_tts_ui("Current Chat Endpoint (/audio/speech)", "cartesia/sonic-2", "alloy", endpoint="Together AI", config_fn=lambda _k, _d=None: "")
     r.sync_request.assert_not_called()
     r.voice_ctrl.setText.assert_not_called()
 
@@ -1348,14 +1183,7 @@ def test_tts_settings_listener_together_voices_replace_alloy(clear_tts_caches: A
     del clear_tts_caches
     from plugin.framework.client import model_fetcher as cfg
 
-    r = _run_sync_tts_ui(
-        "Current Chat Endpoint (/audio/speech)",
-        "cartesia/sonic-2",
-        "alloy",
-        endpoint="Together AI",
-        config_fn=lambda _k, _d=None: "",
-        cached_voices={"cartesia/sonic-2": ["voice-uuid-2", "voice-uuid-1"]},
-    )
+    r = _run_sync_tts_ui("Current Chat Endpoint (/audio/speech)", "cartesia/sonic-2", "alloy", endpoint="Together AI", config_fn=lambda _k, _d=None: "", cached_voices={"cartesia/sonic-2": ["voice-uuid-2", "voice-uuid-1"]})
     r.sync_request.assert_not_called()
     # API order is uuid-2 then uuid-1. The combo sorts labels; the cache does not.
     assert list(r.voice_model.StringItemList) == ["voice-uuid-1", "voice-uuid-2"]
@@ -1401,12 +1229,7 @@ def test_tts_settings_listener_promotes_raw_voice_id_to_catalog_label(clear_tts_
 def test_tts_settings_listener_uses_cached_openrouter_voices(clear_tts_caches: Any):
     del clear_tts_caches
     model_id = "google/gemini-2.5-flash-preview-tts"
-    r = _run_sync_tts_ui(
-        "LLM Endpoint",
-        model_id,
-        "alloy (OpenAI Neutral)",
-        cached_voices={model_id: ["Zephyr", "Puck", "Kore"]},
-    )
+    r = _run_sync_tts_ui("LLM Endpoint", model_id, "alloy (OpenAI Neutral)", cached_voices={model_id: ["Zephyr", "Puck", "Kore"]})
     assert list(r.voice_model.StringItemList) == ["Kore", "Puck", "Zephyr"]
     assert r.voice_ctrl.setText.call_args[0][0] == "Kore"
     assert "audio.tts_voice_openrouter" not in r.stored
@@ -1421,13 +1244,7 @@ def test_tts_settings_listener_prefers_aoede_for_gemini(clear_tts_caches: Any):
 
     def sync(model_id: str, visible: str, stored_voice: str, voices: list[str] | None = None) -> tuple[str, dict[str, str], tuple[str, ...]]:
         vlist = ["Zephyr", "Achernar", "Aoede"] if voices is None else voices
-        r = _run_sync_tts_ui(
-            "LLM Endpoint",
-            model_id,
-            visible,
-            stored={"audio.tts_voice_openrouter": stored_voice},
-            cached_voices={gemini: vlist, grok: vlist},
-        )
+        r = _run_sync_tts_ui("LLM Endpoint", model_id, visible, stored={"audio.tts_voice_openrouter": stored_voice}, cached_voices={gemini: vlist, grok: vlist})
         shown = r.voice_ctrl.setText.call_args[0][0] if r.voice_ctrl.setText.called else visible
         return shown, r.stored, tuple(r.voice_model.StringItemList)
 
@@ -1468,16 +1285,11 @@ def test_tts_settings_listener_keeps_voice_when_remote_list_is_sorted(clear_tts_
     """Re-sorting the endpoint combo must not replace a voice that is still listed."""
     del clear_tts_caches
     model_id = "google/gemini-2.5-flash-preview-tts"
-    r = _run_sync_tts_ui(
-        "LLM Endpoint",
-        model_id,
-        "Puck",
-        stored={"audio.tts_voice_openrouter": "Puck"},
-        cached_voices={model_id: ["Zephyr", "Puck", "Kore"]},
-    )
+    r = _run_sync_tts_ui("LLM Endpoint", model_id, "Puck", stored={"audio.tts_voice_openrouter": "Puck"}, cached_voices={model_id: ["Zephyr", "Puck", "Kore"]})
     assert list(r.voice_model.StringItemList) == ["Kore", "Puck", "Zephyr"]
     r.voice_ctrl.setText.assert_not_called()
     assert r.stored.get("audio.tts_voice_openrouter") == "Puck"
+
 
 def test_tts_test_voice_progress_uses_modeless_box_not_msgbox():
     from plugin.chatbot.dialog_views import TtsTestVoiceListener, _TtsTestStatusSink
@@ -1487,10 +1299,7 @@ def test_tts_test_voice_progress_uses_modeless_box_not_msgbox():
     box = MagicMock()
     box._closed = False
 
-    with patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *a, **k: fn(*a, **k)), \
-         patch.object(listener, "_show_progress") as show, \
-         patch.object(listener, "_close_progress") as close, \
-         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
+    with patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *a, **k: fn(*a, **k)), patch.object(listener, "_show_progress") as show, patch.object(listener, "_close_progress") as close, patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
         sink.progress("Downloading Piper voice Alba…")
         sink.clear()
         sink("Speech request failed (400): bad format")
@@ -1502,7 +1311,6 @@ def test_tts_test_voice_progress_uses_modeless_box_not_msgbox():
 
 
 def test_tts_test_voice_status_shows_http_body():
-
     from plugin.chatbot.dialog_views import TtsTestVoiceListener
 
     listener = TtsTestVoiceListener(MagicMock(), MagicMock())
@@ -1511,13 +1319,15 @@ def test_tts_test_voice_status_shows_http_body():
         del args
         kwargs["on_status"]("Speech request failed (400): response_format must be pcm")
 
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()), \
-         patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1), \
-         patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"), \
-         patch("plugin.audio.tts_service.speak_text_async", side_effect=_speak), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)), \
-         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()),
+        patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1),
+        patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"),
+        patch("plugin.audio.tts_service.speak_text_async", side_effect=_speak),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+    ):
         listener.on_action_performed(None)
 
     mock_msgbox.assert_called_once()
@@ -1558,12 +1368,14 @@ def test_tts_test_voice_listener_speaks_localized_sample():
     from plugin.chatbot.dialog_views import TtsTestVoiceListener
 
     listener = TtsTestVoiceListener(MagicMock(), MagicMock())
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()), \
-         patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1), \
-         patch("plugin.audio.tts_voices.tts_test_sample", return_value="こんにちは、OfficeAgent です。"), \
-         patch("plugin.audio.tts_service.speak_text_async") as mock_speak, \
-         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()),
+        patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1),
+        patch("plugin.audio.tts_voices.tts_test_sample", return_value="こんにちは、OfficeAgent です。"),
+        patch("plugin.audio.tts_service.speak_text_async") as mock_speak,
+        patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+    ):
         listener.on_action_performed(None)
 
     mock_msgbox.assert_not_called()
@@ -1584,12 +1396,14 @@ def test_tts_test_voice_resolves_parenthetical_to_voice_id():
 
     listener = TtsTestVoiceListener(MagicMock(), MagicMock())
     controls = _tts_test_controls(voice="Japanese Female - Alpha")
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=controls), \
-         patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1), \
-         patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"), \
-         patch("plugin.audio.tts_service.speak_text_async") as mock_speak, \
-         patch("plugin.chatbot.dialog_views.msgbox"):
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=controls),
+        patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1),
+        patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"),
+        patch("plugin.audio.tts_service.speak_text_async") as mock_speak,
+        patch("plugin.chatbot.dialog_views.msgbox"),
+    ):
         listener.on_action_performed(None)
 
     assert mock_speak.call_args.kwargs["voice"] == "jf_alpha"
@@ -1599,11 +1413,13 @@ def test_tts_test_voice_listener_disabled_does_not_speak():
     from plugin.chatbot.dialog_views import TtsTestVoiceListener
 
     listener = TtsTestVoiceListener(MagicMock(), MagicMock())
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls(enabled=0)), \
-         patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=0), \
-         patch("plugin.audio.tts_service.speak_text_async") as mock_speak, \
-         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls(enabled=0)),
+        patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=0),
+        patch("plugin.audio.tts_service.speak_text_async") as mock_speak,
+        patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+    ):
         listener.on_action_performed(None)
 
     mock_speak.assert_not_called()
@@ -1615,12 +1431,14 @@ def test_tts_test_voice_listener_speak_error_stays_in_dialog():
     from plugin.chatbot.dialog_views import TtsTestVoiceListener
 
     listener = TtsTestVoiceListener(MagicMock(), MagicMock())
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()), \
-         patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
-         patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1), \
-         patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"), \
-         patch("plugin.audio.tts_service.speak_text_async", side_effect=RuntimeError("no audio")), \
-         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()),
+        patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True),
+        patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1),
+        patch("plugin.audio.tts_voices.tts_test_sample", return_value="Hello"),
+        patch("plugin.audio.tts_service.speak_text_async", side_effect=RuntimeError("no audio")),
+        patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+    ):
         listener.on_action_performed(None)
 
     mock_msgbox.assert_called_once()
@@ -1650,28 +1468,20 @@ def test_voice_combo_change_does_not_write_config_until_ok():
         return None
 
     stored: dict[str, str] = {}
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.framework.config.save", side_effect=lambda k, v, **kwargs: stored.__setitem__(k, v)):
+    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), patch("plugin.framework.config.save", side_effect=lambda k, v, **kwargs: stored.__setitem__(k, v)):
         sync_tts_ui(dlg)
     assert "audio.tts_voice" not in stored
     assert "audio.tts_voice_piper" not in stored
 
-    specs = [
-        {
-            "name": "audio__tts_provider",
-            "options": [{"value": "piper", "label": "Piper (Local Fast Neural, CPU)"}],
-        },
-        {"name": "audio__tts_voice"},
-    ]
+    specs = [{"name": "audio__tts_provider", "options": [{"value": "piper", "label": "Piper (Local Fast Neural, CPU)"}]}, {"name": "audio__tts_voice"}]
     saved: dict[str, str] = {}
-    with patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs), \
-         patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: saved.update(values)) as batch, \
-         patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"), \
-         patch("plugin.framework.config.save") as tts_set:
-        apply_settings_result(MagicMock(), {
-            "audio__tts_provider": "Piper (Local Fast Neural, CPU)",
-            "audio__tts_voice": "US English Female - Amy",
-        })
+    with (
+        patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=specs),
+        patch("plugin.chatbot.settings_dialog.save", side_effect=lambda values: saved.update(values)) as batch,
+        patch("plugin.chatbot.settings_dialog.get_current_endpoint", return_value="https://openrouter.ai/api"),
+        patch("plugin.framework.config.save") as tts_set,
+    ):
+        apply_settings_result(MagicMock(), {"audio__tts_provider": "Piper (Local Fast Neural, CPU)", "audio__tts_voice": "US English Female - Amy"})
     tts_set.assert_not_called()
     batch.assert_called_once()
     assert saved.get("audio.tts_voice_piper") == "en_US-amy-medium"
@@ -1692,19 +1502,12 @@ def test_extract_results_skips_missing_control_and_reads_checkbox_bool():
         def getState(self):
             return 1
 
-    controls = {
-        "endpoint": _Text(),
-        "image_auto_gallery": _Box(),
-    }
+    controls = {"endpoint": _Text(), "image_auto_gallery": _Box()}
     view = SettingsDialog(MagicMock())
     dlg = MagicMock()
     dlg.getControl.side_effect = lambda name: controls.get(name)
     view._dlg = dlg
-    result = view._extract_results([
-        {"name": "endpoint"},
-        {"name": "image_auto_gallery", "type": "bool"},
-        {"name": "text_analytics_sentiment_model"},
-    ])
+    result = view._extract_results([{"name": "endpoint"}, {"name": "image_auto_gallery", "type": "bool"}, {"name": "text_analytics_sentiment_model"}])
     assert result["endpoint"] == "hello"
     assert result["image_auto_gallery"] is True
     assert "text_analytics_sentiment_model" not in result
@@ -1724,13 +1527,7 @@ def test_stt_settings_listener_enables_one_model_control() -> None:
     local_model = MagicMock()
     endpoint_label = MagicMock()
     local_label = MagicMock()
-    controls = {
-        "audio__stt_provider": prov,
-        "audio__stt_model": endpoint_model,
-        "audio__stt_local_model": local_model,
-        "label_audio__stt_model": endpoint_label,
-        "label_audio__stt_local_model": local_label,
-    }
+    controls = {"audio__stt_provider": prov, "audio__stt_model": endpoint_model, "audio__stt_local_model": local_model, "label_audio__stt_model": endpoint_label, "label_audio__stt_local_model": local_label}
 
     def get_optional_side_effect(d, name):
         del d
@@ -1741,8 +1538,7 @@ def test_stt_settings_listener_enables_one_model_control() -> None:
     def set_enabled(ctrl, flag):
         enabled[ctrl] = flag
 
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.chatbot.dialog_views.set_control_enabled", side_effect=set_enabled):
+    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), patch("plugin.chatbot.dialog_views.set_control_enabled", side_effect=set_enabled):
         prov.getText.return_value = "LLM Endpoint"
         sync_stt_ui(dlg)
         assert enabled[endpoint_model] is True
@@ -1768,11 +1564,7 @@ def test_acp_model_field_enabled_only_for_acp_backend() -> None:
     backend_ctrl = MagicMock()
     model_ctrl = MagicMock()
     model_label = MagicMock()
-    controls = {
-        "agent_backend__backend_id": backend_ctrl,
-        "agent_backend__model": model_ctrl,
-        "label_agent_backend__model": model_label,
-    }
+    controls = {"agent_backend__backend_id": backend_ctrl, "agent_backend__model": model_ctrl, "label_agent_backend__model": model_label}
 
     def get_optional_side_effect(d, name):
         del d
@@ -1783,8 +1575,7 @@ def test_acp_model_field_enabled_only_for_acp_backend() -> None:
     def set_enabled(ctrl, flag):
         enabled[ctrl] = flag
 
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-         patch("plugin.chatbot.dialog_views.set_control_enabled", side_effect=set_enabled):
+    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), patch("plugin.chatbot.dialog_views.set_control_enabled", side_effect=set_enabled):
         backend_ctrl.getText.return_value = "Built-in"
         sync_acp_model_ui(dlg)
         assert enabled[model_ctrl] is False
@@ -1832,19 +1623,20 @@ def test_api_key_keystroke_does_not_write_and_warm_open_does_not_fetch():
     cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
     listener = None
     try:
-        with patch("plugin.framework.client.requests.sync_request", return_value={"data": [{"id": "llama3"}]}) as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value={"data": [{"id": "llama3"}]}) as mock_sync, patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
             cfg.fetch_available_models(endpoint, api_key_override=key)
             assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key)
             mock_sync.reset_mock()
 
             listener = EndpointCombinedListener(MagicMock(), MagicMock(), combo)
             fetches: list[str] = []
-            with patch("plugin.chatbot.dialog_views.fetch_available_models", side_effect=lambda *args, **kwargs: fetches.append("fetch") or ["llama3"]), \
-                 patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), \
-                 patch("plugin.chatbot.dialog_views.set_control_text") as mock_set, \
-                 patch("plugin.chatbot.dialog_views.get_control_text", return_value=key), \
-                 patch("plugin.framework.config.save") as save:
+            with (
+                patch("plugin.chatbot.dialog_views.fetch_available_models", side_effect=lambda *args, **kwargs: fetches.append("fetch") or ["llama3"]),
+                patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+                patch("plugin.chatbot.dialog_views.set_control_text") as mock_set,
+                patch("plugin.chatbot.dialog_views.get_control_text", return_value=key),
+                patch("plugin.framework.config.save") as save,
+            ):
                 listener._schedule_debounced_models_fetch()
                 ApiKeyTextListener(listener).textChanged(MagicMock())
                 listener.textChanged(MagicMock())
@@ -1853,8 +1645,7 @@ def test_api_key_keystroke_does_not_write_and_warm_open_does_not_fetch():
                 save.assert_not_called()
                 mock_set.assert_not_called()
 
-                with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()), \
-                     patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None):
+                with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()), patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None):
                     listener.force_catalog_refresh()
                 assert fetches
                 mock_sync.assert_not_called()
@@ -1875,9 +1666,7 @@ def test_bg_fetch_receives_typed_api_key():
     listener._sync_api_key = MagicMock()
     listener._apply_dropdowns = MagicMock()
 
-    with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()), \
-         patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False), \
-         patch.object(listener, "_bg_fetch") as mock_bg_fetch:
+    with patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, name=None: fn()), patch("plugin.chatbot.dialog_views.settings_catalog_is_warm", return_value=False), patch.object(listener, "_bg_fetch") as mock_bg_fetch:
         listener.force_catalog_refresh()
         assert mock_bg_fetch.call_count == 1
         args, kwargs = mock_bg_fetch.call_args
@@ -1945,25 +1734,10 @@ def test_settings_starter_buttons_read_urls_from_endpoint_presets():
         return wired
 
     real_urls = dict(ENDPOINT_PRESETS)
-    assert _wire(ENDPOINT_PRESETS) == {
-        "btn_openrouter": real_urls["OpenRouter"],
-        "btn_together": real_urls["Together AI"],
-        "btn_hf": real_urls["Hugging Face"],
-        "btn_nvidia": real_urls["NVIDIA NIM"],
-    }
+    assert _wire(ENDPOINT_PRESETS) == {"btn_openrouter": real_urls["OpenRouter"], "btn_together": real_urls["Together AI"], "btn_hf": real_urls["Hugging Face"], "btn_nvidia": real_urls["NVIDIA NIM"]}
 
-    sentinel_presets = [
-        ("OpenRouter", "https://sentinel.example/openrouter"),
-        ("Together AI", "https://sentinel.example/together"),
-        ("Hugging Face", "https://sentinel.example/hf"),
-        ("NVIDIA NIM", "https://sentinel.example/nvidia"),
-    ]
-    assert _wire(sentinel_presets) == {
-        "btn_openrouter": "https://sentinel.example/openrouter",
-        "btn_together": "https://sentinel.example/together",
-        "btn_hf": "https://sentinel.example/hf",
-        "btn_nvidia": "https://sentinel.example/nvidia",
-    }
+    sentinel_presets = [("OpenRouter", "https://sentinel.example/openrouter"), ("Together AI", "https://sentinel.example/together"), ("Hugging Face", "https://sentinel.example/hf"), ("NVIDIA NIM", "https://sentinel.example/nvidia")]
+    assert _wire(sentinel_presets) == {"btn_openrouter": "https://sentinel.example/openrouter", "btn_together": "https://sentinel.example/together", "btn_hf": "https://sentinel.example/hf", "btn_nvidia": "https://sentinel.example/nvidia"}
 
 
 def test_settings_cleanup_detaches_each_listener_and_disposes():
@@ -1979,10 +1753,7 @@ def test_settings_cleanup_detaches_each_listener_and_disposes():
     listener1 = MagicMock()
     ctrl2 = MagicMock()
     listener2 = MagicMock()
-    dialog._attached = [
-        (ctrl1, "removeActionListener", listener1),
-        (ctrl2, "removeTextListener", listener2),
-    ]
+    dialog._attached = [(ctrl1, "removeActionListener", listener1), (ctrl2, "removeTextListener", listener2)]
 
     dialog._cleanup()
 
@@ -2048,10 +1819,7 @@ def test_settings_cleanup_disposed_control_still_detaches_others_and_disposes():
     other_ctrl = MagicMock()
     listener2 = MagicMock()
 
-    dialog._attached = [
-        (ctrl1, "removeActionListener", listener1),
-        (other_ctrl, "removeActionListener", listener2),
-    ]
+    dialog._attached = [(ctrl1, "removeActionListener", listener1), (other_ctrl, "removeActionListener", listener2)]
 
     with patch("plugin.chatbot.dialog_views.clear_active_settings_dialog") as mock_clear:
         dialog._cleanup()
@@ -2123,10 +1891,7 @@ def test_settings_ok_makes_mcp_servers_list_tools_again():
 
 def test_setup_module_tabs_wiring_error_propagates():
     dlg = MagicMock()
-    with patch(
-        "plugin.chatbot.settings_tab_order.iter_settings_tab_modules",
-        side_effect=RuntimeError("Tab wiring error"),
-    ):
+    with patch("plugin.chatbot.settings_tab_order.iter_settings_tab_modules", side_effect=RuntimeError("Tab wiring error")):
         with pytest.raises(RuntimeError, match="Tab wiring error"):
             setup_module_tabs(dlg)
 
@@ -2146,10 +1911,7 @@ def test_stt_provider_item_listener_sync_ui(caplog):
 
     # Exception in visibility application is swallowed by best_effort and recorded
     caplog.clear()
-    with (
-        patch("plugin.chatbot.dialog_views._apply_stt_model_visibility", side_effect=RuntimeError("boom")) as mock_apply,
-        caplog.at_level("DEBUG", logger="writeragent.errors"),
-    ):
+    with patch("plugin.chatbot.dialog_views._apply_stt_model_visibility", side_effect=RuntimeError("boom")) as mock_apply, caplog.at_level("DEBUG", logger="writeragent.errors"):
         sync_stt_ui(dlg)
     mock_apply.assert_called_once()
     assert any(r.exc_info is not None for r in caplog.records)
@@ -2208,10 +1970,7 @@ def test_settings_dialog_retries_on_config_validation_error() -> None:
         patch("plugin.chatbot.settings_dialog.get_settings_field_specs", return_value=[]),
         patch("plugin.chatbot.dialog_views.get_current_endpoint", return_value="https://api.test"),
         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
-        patch(
-            "plugin.chatbot.settings_dialog.apply_settings_result",
-            side_effect=ConfigValidationError("invalid timeout"),
-        ) as mock_apply,
+        patch("plugin.chatbot.settings_dialog.apply_settings_result", side_effect=ConfigValidationError("invalid timeout")) as mock_apply,
     ):
         view._dlg = dlg
         res = view.show()
@@ -2293,10 +2052,7 @@ def test_provider_icon_filename(monkeypatch, tmp_path):
 
     m.reset_menu_icon_dpi_cache()
     # Fallback when none found is _48.png
-    monkeypatch.setattr(
-        "plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths",
-        lambda name: [str(tmp_path / name)],
-    )
+    monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
     assert provider_icon_filename("openrouter", px=16) == "openrouter_48.png"
 
     # Candidates 16/32/48 and tie-break
@@ -2323,11 +2079,13 @@ def test_test_connection_uses_endpoint_listener_key():
     ep_listener = MagicMock()
     ep_listener._api_key_override.return_value = ""
     listener = TestConnectionListener(MagicMock(), MagicMock(), ep_listener)
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda dlg, name: controls.get(name)), \
-         patch("plugin.chatbot.dialog_views.get_control_text", side_effect=lambda c, *a, **k: c.getText()), \
-         patch("plugin.chatbot.quick_setup.check_endpoint_connection", side_effect=lambda ep, key: sent.append((ep, key)) or (True, "ok")), \
-         patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None):
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda dlg, name: controls.get(name)),
+        patch("plugin.chatbot.dialog_views.get_control_text", side_effect=lambda c, *a, **k: c.getText()),
+        patch("plugin.chatbot.quick_setup.check_endpoint_connection", side_effect=lambda ep, key: sent.append((ep, key)) or (True, "ok")),
+        patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: None),
+    ):
         listener.on_action_performed(None)
     assert sent and sent[0][1] == ""
 
@@ -2347,8 +2105,7 @@ def test_key_storage_label_follows_endpoint(fake_keystore):
     dlg = MagicMock()
     dlg.getControl.side_effect = lambda name: {"label_api_key": lbl_ctrl}.get(name)
 
-    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda d, name: {"label_api_key": lbl_ctrl}.get(name)), \
-         patch("plugin.chatbot.dialog_views.set_control_text", side_effect=lambda c, t: c.setText(t)):
+    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda d, name: {"label_api_key": lbl_ctrl}.get(name)), patch("plugin.chatbot.dialog_views.set_control_text", side_effect=lambda c, t: c.setText(t)):
         EndpointCombinedListener(dlg, MagicMock(), combo_ctrl)
         assert "Fake Store" in lbl_ctrl.setText.call_args.args[0]
 
@@ -2424,19 +2181,8 @@ def test_ref_in_key_field_is_not_used_as_a_key() -> None:
 
     view = SettingsDialog(MagicMock())
     view._dlg = MagicMock()
-    with (
-        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
-        patch("plugin.chatbot.dialog_views.populate_combobox_with_lru") as mock_open_pop,
-        patch("plugin.chatbot.dialog_views.sync_mcp_config_snippet"),
-        patch.object(view, "_setup_audio_listeners"),
-    ):
-        view._populate_fields(
-            [
-                {"name": "api_key", "value": "keystore:deadbeef"},
-                {"name": "text_model", "value": "llama-3"},
-            ],
-            "https://api.groq.com/openai/v1",
-        )
+    with patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect), patch("plugin.chatbot.dialog_views.populate_combobox_with_lru") as mock_open_pop, patch("plugin.chatbot.dialog_views.sync_mcp_config_snippet"), patch.object(view, "_setup_audio_listeners"):
+        view._populate_fields([{"name": "api_key", "value": "keystore:deadbeef"}, {"name": "text_model", "value": "llama-3"}], "https://api.groq.com/openai/v1")
         assert mock_open_pop.call_args.kwargs["api_key_override"] == ""
 
 
@@ -2537,10 +2283,7 @@ def test_settings_open_with_ref_defers_keystore_read_to_worker(fake_keystore) ->
         patch("plugin.chatbot.settings_fields.run_in_background", side_effect=lambda fn, *_a, **_kw: workers.append(fn)),
         patch("plugin.chatbot.settings_fields.main.post", side_effect=lambda fn: fn()),
     ):
-        specs = [
-            {"name": "endpoint", "value": endpoint},
-            {"name": "api_key", "value": ref},
-        ]
+        specs = [{"name": "endpoint", "value": endpoint}, {"name": "api_key", "value": ref}]
         view._populate_fields(specs, endpoint)
         assert view._endpoint_listener is not None
         with patch.object(view._endpoint_listener, "_start_bg_fetch") as mock_bg:
@@ -2590,9 +2333,7 @@ def test_provider_starter_different_endpoint_syncs_and_starts_read(fake_keystore
     ak_state["val"] = "sk-typed-for-a"
     listener._user_edited_key = True
 
-    starter = ProviderStarterListener(
-        MagicMock(), MagicMock(), together, "https://api.together.ai/settings/api-keys", get_listener=lambda: listener,
-    )
+    starter = ProviderStarterListener(MagicMock(), MagicMock(), together, "https://api.together.ai/settings/api-keys", get_listener=lambda: listener)
     workers: list[Any] = []
     with (
         patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda _d, n: ctrls.get(n)),
@@ -2632,9 +2373,7 @@ def test_provider_starter_same_endpoint_retries_read(fake_keystore) -> None:
 
     listener = EndpointCombinedListener(MagicMock(), MagicMock(), ep_ctrl)
     listener._synced_endpoint = together
-    starter = ProviderStarterListener(
-        MagicMock(), MagicMock(), together, "https://api.together.ai/settings/api-keys", get_listener=lambda: listener,
-    )
+    starter = ProviderStarterListener(MagicMock(), MagicMock(), together, "https://api.together.ai/settings/api-keys", get_listener=lambda: listener)
     workers: list[Any] = []
     with (
         patch("plugin.chatbot.dialog_views.get_optional", side_effect=lambda _d, n: ctrls.get(n)),
@@ -2740,11 +2479,7 @@ def test_settings_show_starts_config_secret_read(fake_keystore) -> None:
     from plugin.framework.config import get_config, save
 
     endpoint = "https://openrouter.ai/api"
-    save({
-        "endpoint": endpoint,
-        "api_keys_by_endpoint": {endpoint: "sk-show-secret"},
-        "mcp.tunnel_provider_token": "tok-tunnel-secret",
-    })
+    save({"endpoint": endpoint, "api_keys_by_endpoint": {endpoint: "sk-show-secret"}, "mcp.tunnel_provider_token": "tok-tunnel-secret"})
     api_ref = get_config("api_keys_by_endpoint")[endpoint]
     tok_ref = get_config("mcp.tunnel_provider_token")
     keystore.reset_for_tests(fake_keystore)
@@ -2781,16 +2516,8 @@ def test_settings_show_starts_config_secret_read(fake_keystore) -> None:
     ep_ctrl = _Ctrl(endpoint)
     ak_ctrl = _Ctrl("")
     tok_ctrl = _Ctrl("")
-    ctrls = {
-        "endpoint": ep_ctrl,
-        "api_key": ak_ctrl,
-        "mcp__tunnel_provider_token": tok_ctrl,
-    }
-    specs = [
-        {"name": "endpoint", "value": endpoint},
-        {"name": "api_key", "value": api_ref},
-        {"name": "mcp__tunnel_provider_token", "config_key": "mcp.tunnel_provider_token", "value": tok_ref},
-    ]
+    ctrls = {"endpoint": ep_ctrl, "api_key": ak_ctrl, "mcp__tunnel_provider_token": tok_ctrl}
+    specs = [{"name": "endpoint", "value": endpoint}, {"name": "api_key", "value": api_ref}, {"name": "mcp__tunnel_provider_token", "config_key": "mcp.tunnel_provider_token", "value": tok_ref}]
 
     workers: list[Any] = []
     view = SettingsDialog(MagicMock())
@@ -2930,14 +2657,7 @@ def test_apply_dropdowns_uses_single_api_key_override() -> None:
     api_ctrl.getText.return_value = "keystore:deadbeef"
 
     def _run(controls: dict[str, Any], *, pending_ref: str | None, models: Any) -> dict[str, list[Any]]:
-        seen: dict[str, list[Any]] = {
-            "override": [],
-            "drop": [],
-            "image": [],
-            "stt": [],
-            "tts": [],
-            "pop": [],
-        }
+        seen: dict[str, list[Any]] = {"override": [], "drop": [], "image": [], "stt": [], "tts": [], "pop": []}
         listener = EndpointCombinedListener(MagicMock(), MagicMock(), combo)
         listener._pending_key_ref = pending_ref
         with (
@@ -2956,12 +2676,7 @@ def test_apply_dropdowns_uses_single_api_key_override() -> None:
             listener._apply_dropdowns(endpoint, models=models)
         return seen
 
-    base_controls: dict[str, Any] = {
-        "text_model": text_ctrl,
-        "audio__stt_model": stt_ctrl,
-        "audio__tts_model": tts_ctrl,
-        "image_model": image_ctrl,
-    }
+    base_controls: dict[str, Any] = {"text_model": text_ctrl, "audio__stt_model": stt_ctrl, "audio__tts_model": tts_ctrl, "image_model": image_ctrl}
     # Missing api_key control -> None everywhere (use saved key).
     missing = _run(base_controls, pending_ref=None, models=["m1"])
     assert missing["override"] == [None]

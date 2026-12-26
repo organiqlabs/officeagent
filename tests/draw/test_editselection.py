@@ -19,19 +19,11 @@ def _restore_drain_idle_callbacks():
         yield
     finally:
         with guard._drain_lock:
-            guard._drain_idle_callbacks[:] = [
-                cb for cb in guard._drain_idle_callbacks
-                if cb in saved or getattr(cb, "__module__", None) != "plugin.chatbot.selection"
-            ]
+            guard._drain_idle_callbacks[:] = [cb for cb in guard._drain_idle_callbacks if cb in saved or getattr(cb, "__module__", None) != "plugin.chatbot.selection"]
 
 
 def _config(key):
-    return {
-        "extend_selection_system_prompt": "extend system",
-        "edit_selection_system_prompt": "edit system",
-        "chatbot.extend_selection_max_tokens": 50,
-        "chatbot.edit_selection_max_new_tokens": 7,
-    }.get(key, 0 if "max" in key else "")
+    return {"extend_selection_system_prompt": "extend system", "edit_selection_system_prompt": "edit system", "chatbot.extend_selection_max_tokens": 50, "chatbot.edit_selection_max_new_tokens": 7}.get(key, 0 if "max" in key else "")
 
 
 class _TextShape:
@@ -142,21 +134,10 @@ def _pump_idle() -> None:
 def run_draw_stream():
     from plugin.draw.editselection import do_draw_extend_edit
 
-    def _run(
-        selection,
-        *,
-        is_edit: bool,
-        preset_instruction: str = "",
-        chunk: str | None = None,
-        post_main: bool = False,
-        on_stream=None,
-        extra_patches=(),
-    ):
+    def _run(selection, *, is_edit: bool, preset_instruction: str = "", chunk: str | None = None, post_main: bool = False, on_stream=None, extra_patches=()):
         stream_calls: list[str] = []
 
-        def fake_run_stream(
-            _ctx, _client, prompt, _system_prompt, _max_tokens, apply_chunk_fn, on_done_fn, on_error_fn, stop_checker=None, **_unused
-        ):
+        def fake_run_stream(_ctx, _client, prompt, _system_prompt, _max_tokens, apply_chunk_fn, on_done_fn, on_error_fn, stop_checker=None, **_unused):
             stream_calls.append(prompt)
             if on_stream is not None:
                 on_stream(apply_chunk_fn, on_done_fn, on_error_fn)
@@ -187,15 +168,7 @@ def test_draw_edit_one_shape_prompt_undo_and_agent_turns(run_draw_stream):
     before = MagicMock()
     after = MagicMock()
     stream_calls, model, um = run_draw_stream(
-        _ShapeCollection([shape]),
-        is_edit=True,
-        preset_instruction="Fix spelling.",
-        chunk="Hi",
-        post_main=True,
-        extra_patches=(
-            patch("plugin.draw.editselection.record_agent_turn_before", before),
-            patch("plugin.draw.editselection.record_agent_turn_after", after),
-        ),
+        _ShapeCollection([shape]), is_edit=True, preset_instruction="Fix spelling.", chunk="Hi", post_main=True, extra_patches=(patch("plugin.draw.editselection.record_agent_turn_before", before), patch("plugin.draw.editselection.record_agent_turn_after", after))
     )
 
     assert "Text to rewrite:\nHello" in stream_calls[0]
@@ -221,9 +194,7 @@ def test_draw_extend_appends_to_original(run_draw_stream):
 def test_draw_two_shapes_two_streams_one_undo(run_draw_stream):
     first = _TextShape("A")
     second = _TextShape("B")
-    stream_calls, _model, um = run_draw_stream(
-        _ShapeCollection([first, second]), is_edit=False, chunk="!", post_main=True
-    )
+    stream_calls, _model, um = run_draw_stream(_ShapeCollection([first, second]), is_edit=False, chunk="!", post_main=True)
     assert stream_calls == ["A", "B"]
     assert um.leaves == 1
 
@@ -243,18 +214,8 @@ def test_draw_no_selection_allow_whole_document_notifies_sidebar():
     sidebar: list[str] = []
     run = MagicMock()
 
-    with patch("plugin.draw.editselection.controller_selection", return_value=None), \
-         patch("plugin.draw.editselection.get_config", side_effect=_config), \
-         patch("plugin.draw.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.draw.editselection.stream_completion_tasks", run):
-        do_draw_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar.append,
-            allow_whole_document=True,
-        )
+    with patch("plugin.draw.editselection.controller_selection", return_value=None), patch("plugin.draw.editselection.get_config", side_effect=_config), patch("plugin.draw.editselection.create_validated_client", return_value=object()), patch("plugin.draw.editselection.stream_completion_tasks", run):
+        do_draw_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar.append, allow_whole_document=True)
 
     assert sidebar == [_("Select a text shape.")]
     run.assert_not_called()
@@ -265,9 +226,7 @@ def test_draw_no_selection_without_sidebar_msgbox():
 
     model = MagicMock()
 
-    with patch("plugin.draw.editselection.controller_selection", return_value=None), \
-         patch("plugin.draw.editselection.get_config", side_effect=_config), \
-         patch("plugin.draw.editselection.msgbox") as msgbox:
+    with patch("plugin.draw.editselection.controller_selection", return_value=None), patch("plugin.draw.editselection.get_config", side_effect=_config), patch("plugin.draw.editselection.msgbox") as msgbox:
         do_draw_extend_edit(MagicMock(), model, is_edit=False)
 
     msgbox.assert_called_once()
@@ -278,9 +237,7 @@ def test_draw_group_rewrites_children_not_group(run_draw_stream):
     child1 = _TextShape("one")
     child2 = _TextShape("two")
     group = _GroupShape([child1, child2])
-    stream_calls, _model, _um = run_draw_stream(
-        _ShapeCollection([group]), is_edit=False, chunk="!", post_main=True
-    )
+    stream_calls, _model, _um = run_draw_stream(_ShapeCollection([group]), is_edit=False, chunk="!", post_main=True)
     assert stream_calls == ["one", "two"]
     assert not hasattr(group, "setString")
 
@@ -291,17 +248,8 @@ def test_draw_table_only_no_stream_table_notice():
     table = _TableShape()
     sidebar: list[str] = []
 
-    with _draw_model(_ShapeCollection([table])) as (model, unused_um), \
-         patch("plugin.draw.editselection.get_config", side_effect=_config), \
-         patch("plugin.draw.editselection.create_validated_client", return_value=object()), \
-         patch("plugin.draw.editselection.stream_completion_tasks") as run:
-        do_draw_extend_edit(
-            MagicMock(),
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=sidebar.append,
-        )
+    with _draw_model(_ShapeCollection([table])) as (model, unused_um), patch("plugin.draw.editselection.get_config", side_effect=_config), patch("plugin.draw.editselection.create_validated_client", return_value=object()), patch("plugin.draw.editselection.stream_completion_tasks") as run:
+        do_draw_extend_edit(MagicMock(), model, is_edit=True, preset_instruction="proofread", sidebar_notify=sidebar.append)
 
     assert sidebar == [_("Select a text shape. Tables are not rewritten.")]
     run.assert_not_called()
@@ -310,9 +258,7 @@ def test_draw_table_only_no_stream_table_notice():
 def test_draw_table_plus_text_rewrites_text_only(run_draw_stream):
     table = _TableShape()
     text = _TextShape("Hello")
-    stream_calls, _model, _um = run_draw_stream(
-        _ShapeCollection([table, text]), is_edit=True, preset_instruction="proofread", chunk="Hi"
-    )
+    stream_calls, _model, _um = run_draw_stream(_ShapeCollection([table, text]), is_edit=True, preset_instruction="proofread", chunk="Hi")
     assert len(stream_calls) == 1
     assert "Text to rewrite:\nHello" in stream_calls[0]
 
@@ -340,9 +286,7 @@ def test_draw_text_cursor_rewrites_whole_shape_text(run_draw_stream):
     assert saw_table is False
     assert targets == [(shape, "Hello world")]
 
-    stream_calls, _model, _um = run_draw_stream(
-        cursor, is_edit=True, preset_instruction="proofread", chunk="Hi"
-    )
+    stream_calls, _model, _um = run_draw_stream(cursor, is_edit=True, preset_instruction="proofread", chunk="Hi")
     assert "Text to rewrite:\nHello world" in stream_calls[0]
     assert shape.getString() == "Hi"
 
@@ -363,14 +307,7 @@ def test_draw_second_shape_error_restores_and_undo_closes(run_draw_stream):
             apply_chunk_fn("TWO", False)
             on_error_fn(RuntimeError("fail"))
 
-    _calls, _model, um = run_draw_stream(
-        _ShapeCollection([first, second]),
-        is_edit=True,
-        preset_instruction="proofread",
-        post_main=True,
-        on_stream=on_stream,
-        extra_patches=(patch("plugin.draw.editselection.msgbox", msgbox),),
-    )
+    _calls, _model, um = run_draw_stream(_ShapeCollection([first, second]), is_edit=True, preset_instruction="proofread", post_main=True, on_stream=on_stream, extra_patches=(patch("plugin.draw.editselection.msgbox", msgbox),))
 
     assert first.getString() == "ONE"
     assert second.getString() == "two"
@@ -387,15 +324,7 @@ def test_draw_max_shapes_cap_msgbox(run_draw_stream):
 
     shapes = [_TextShape(str(i)) for i in range(3)]
     msgbox = MagicMock()
-    stream_calls, _model, _um = run_draw_stream(
-        _ShapeCollection(shapes),
-        is_edit=False,
-        post_main=True,
-        extra_patches=(
-            patch.object(mod, "_MAX_SHAPES", 2),
-            patch("plugin.draw.editselection.msgbox", msgbox),
-        ),
-    )
+    stream_calls, _model, _um = run_draw_stream(_ShapeCollection(shapes), is_edit=False, post_main=True, extra_patches=(patch.object(mod, "_MAX_SHAPES", 2), patch("plugin.draw.editselection.msgbox", msgbox)))
     assert len(stream_calls) == 2
     msgbox.assert_called_once()
     assert msgbox.call_args[0][2] == _("Only the first {0} non-empty shapes are edited.").format(2)
@@ -406,15 +335,7 @@ def test_draw_max_shapes_exact_count_no_msgbox(run_draw_stream):
 
     shapes = [_TextShape(str(i)) for i in range(2)]
     msgbox = MagicMock()
-    stream_calls, _model, _um = run_draw_stream(
-        _ShapeCollection(shapes),
-        is_edit=False,
-        post_main=True,
-        extra_patches=(
-            patch.object(mod, "_MAX_SHAPES", 2),
-            patch("plugin.draw.editselection.msgbox", msgbox),
-        ),
-    )
+    stream_calls, _model, _um = run_draw_stream(_ShapeCollection(shapes), is_edit=False, post_main=True, extra_patches=(patch.object(mod, "_MAX_SHAPES", 2), patch("plugin.draw.editselection.msgbox", msgbox)))
     assert len(stream_calls) == 2
     msgbox.assert_not_called()
 

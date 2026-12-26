@@ -13,10 +13,7 @@ import tempfile as tempfile_mod
 
 import pytest
 
-from plugin.doc.temp_files import (
-    _resolve_temp_dir,
-    with_temp_buffer,
-)
+from plugin.doc.temp_files import _resolve_temp_dir, with_temp_buffer
 from tests.uno_fakes import PyUnoSimulatedException
 
 

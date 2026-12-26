@@ -42,10 +42,7 @@ def main() -> int:
     host_config_dir = Path(tempfile.gettempdir()) / "writeragent-out-of-office-host"
     host_config_dir.mkdir(parents=True, exist_ok=True)
 
-    app.bind_writeragent(
-        finish=app.writeragent_finish,
-        register_prompt_hooks=register_writeragent_prompt_hooks,
-    )
+    app.bind_writeragent(finish=app.writeragent_finish, register_prompt_hooks=register_writeragent_prompt_hooks)
     app.bootstrap(config_path=host_config_dir / "writeragent.json")
     tools = app.get_tools()
     names = list(tools.tool_names)

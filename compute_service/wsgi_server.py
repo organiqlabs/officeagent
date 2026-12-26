@@ -138,11 +138,7 @@ class ComputeServerHandler(ServerHandler):
         req_handler = getattr(h, "request_handler", None)
         # HTTP/1.0 keep-alive is opt-in on the response. This server does not
         # advertise it, so the socket closes with the response.
-        close_conn = (
-            h.environ.get("SERVER_PROTOCOL") == "HTTP/1.0"
-            or request_conn(h.environ).close_connection
-            or bool(getattr(req_handler, "close_connection", False))
-        )
+        close_conn = h.environ.get("SERVER_PROTOCOL") == "HTTP/1.0" or request_conn(h.environ).close_connection or bool(getattr(req_handler, "close_connection", False))
         # write() sets bytes_sent to the first block before send_headers. A
         # length that does not match that block cannot keep the socket.
         try:
@@ -264,10 +260,7 @@ class DeadlineRequestHandler(WSGIRequestHandler):
         if isinstance(raw_len, str):
             environ["CONTENT_LENGTH"] = raw_len.strip(" \t")
         # Keyed by the socket object: an ``id()`` key is reused after close, so a later accept would inherit the stamp.
-        environ[WSGI_REQUEST_CONN] = RequestConn(
-            connection=self.connection,
-            accept_time=cast("Any", self.server)._accept_times.get(self.connection),
-        )
+        environ[WSGI_REQUEST_CONN] = RequestConn(connection=self.connection, accept_time=cast("Any", self.server)._accept_times.get(self.connection))
         return environ
 
 

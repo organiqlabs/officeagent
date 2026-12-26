@@ -51,23 +51,10 @@ def test_calc_unnamed_image_keeps_discovered_shape_across_selection_change_uno(c
         del context, cancel
         captured_bytes.append(png_bytes)
         controller.select(shape_b)
-        return {
-            "status": "ok",
-            "helper": "extract_structure",
-            "full_text": "hello",
-            "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}],
-            "tables": [],
-            "html": "<p>hello</p>",
-        }
+        return {"status": "ok", "helper": "extract_structure", "full_text": "hello", "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}], "tables": [], "html": "<p>hello</p>"}
 
     with patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision):
-        result = run_and_insert_vision_for_selection(
-            ctx,
-            doc,
-            helper="extract_structure",
-            params={"delete_image_after_insert": False},
-            insert_into_document=True,
-        )
+        result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", params={"delete_image_after_insert": False}, insert_into_document=True)
 
     assert result.get("status") == "ok", result
     assert captured_bytes == [expected_bytes_a]
@@ -97,23 +84,10 @@ def test_calc_duplicate_name_across_sheets_inserts_and_deletes_selected_with_one
     def fake_run_vision(_ctx: Any, _spec: dict[str, Any], png_bytes: bytes, context: dict[str, Any] | None = None, cancel: Any = None):
         del context, cancel
         captured_bytes.append(png_bytes)
-        return {
-            "status": "ok",
-            "helper": "extract_structure",
-            "full_text": "hello",
-            "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}],
-            "tables": [],
-            "html": "<p>hello</p>",
-        }
+        return {"status": "ok", "helper": "extract_structure", "full_text": "hello", "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}], "tables": [], "html": "<p>hello</p>"}
 
     with patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision):
-        result = run_and_insert_vision_for_selection(
-            ctx,
-            doc,
-            helper="extract_structure",
-            params={"delete_image_after_insert": True},
-            insert_into_document=True,
-        )
+        result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", params={"delete_image_after_insert": True}, insert_into_document=True)
 
     assert result.get("status") == "ok", result
     assert result.get("deleted_images") == ["Pic"]
@@ -143,23 +117,10 @@ def test_calc_unnamed_image_deletes_discovered_shape_after_selection_change_uno(
     def fake_run_vision(_ctx: Any, _spec: dict[str, Any], _png_bytes: bytes, context: dict[str, Any] | None = None, cancel: Any = None):
         del context, cancel
         controller.select(shape_b)
-        return {
-            "status": "ok",
-            "helper": "extract_structure",
-            "full_text": "hello",
-            "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}],
-            "tables": [],
-            "html": "<p>hello</p>",
-        }
+        return {"status": "ok", "helper": "extract_structure", "full_text": "hello", "blocks": [{"type": "text", "text": "hello", "box": [0, 0, 10, 10]}], "tables": [], "html": "<p>hello</p>"}
 
     with patch("plugin.vision.vision_runner.run_vision", side_effect=fake_run_vision):
-        result = run_and_insert_vision_for_selection(
-            ctx,
-            doc,
-            helper="extract_structure",
-            params={"delete_image_after_insert": True},
-            insert_into_document=True,
-        )
+        result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", params={"delete_image_after_insert": True}, insert_into_document=True)
 
     assert result.get("status") == "ok", result
     assert result.get("deleted_images") == [""]

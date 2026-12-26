@@ -6,15 +6,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 
-from plugin.chatbot.brainstorming import (
-    BrainstormResearchWeb,
-    BrainstormingSessionTool,
-    SaveDesignSpec,
-)
-from plugin.chatbot.sub_agent_tools import (
-    collect_sub_agent_tools,
-    normalize_html_content_array,
-)
+from plugin.chatbot.brainstorming import BrainstormResearchWeb, BrainstormingSessionTool, SaveDesignSpec
+from plugin.chatbot.sub_agent_tools import collect_sub_agent_tools, normalize_html_content_array
 from plugin.framework.tool import ToolContext, ToolRegistry
 
 
@@ -54,12 +47,7 @@ def test_collect_brainstorming_tools_merges_doc_research_reads():
     registry.register(SaveDesignSpec())
     registry.register(ListNearbyFiles())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "brainstorming")}
     assert "brainstorming_search_web" in names
     assert "brainstorming_save_design_spec" in names
@@ -74,12 +62,7 @@ def test_collect_brainstorming_tools_excludes_specialized_workflow_finished():
     registry.register(SaveDesignSpec())
     registry.register(SpecializedWorkflowFinished())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     names = {t.name for t in collect_sub_agent_tools(ctx, "brainstorming")}
     assert "brainstorming_search_web" in names
     assert "brainstorming_save_design_spec" in names
@@ -100,12 +83,7 @@ def test_brainstorming_session_tool_returns_ok(mock_instr, mock_examples, mock_b
     registry.register(BrainstormResearchWeb())
     registry.register(SaveDesignSpec())
 
-    ctx = ToolContext(
-        doc=MagicMock(),
-        ctx=MagicMock(),
-        doc_type="writer",
-        services={"tools": registry},
-    )
+    ctx = ToolContext(doc=MagicMock(), ctx=MagicMock(), doc_type="writer", services={"tools": registry})
     tool = BrainstormingSessionTool()
     result = tool.execute(ctx, query="hello", history_text="", topic="topic")
     assert result["status"] == "ok"

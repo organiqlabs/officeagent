@@ -16,6 +16,7 @@ HTML apply/search stays on a string so existing oracles keep working. Blocks,
 connections, and formula dests are parsed or recorded so style, comments,
 flowchart edges, and =PY placement can be scored honestly.
 """
+
 from __future__ import annotations
 
 import math
@@ -28,32 +29,10 @@ from plugin.calc.address_utils import split_sheet_prefix
 from plugin.calc.datetime_wire import match_iso_duration, match_iso_temporal
 from plugin.calc.formula_fill import expand_single_formula
 from plugin.calc.inspector import grid_to_rows
-from plugin.calc.manipulator import (
-    SortKey,
-    delimited_text_message,
-    first_ragged_row,
-    grid_mismatch_message,
-    parse_json_array_string,
-    sort_done_message,
-    sort_keys_width_error,
-    sort_unchanged_message,
-    values_length_mismatch_message,
-    write_values_grid_cell_error,
-    parse_then_by,
-)
+from plugin.calc.manipulator import SortKey, delimited_text_message, first_ragged_row, grid_mismatch_message, parse_json_array_string, sort_done_message, sort_keys_width_error, sort_unchanged_message, values_length_mismatch_message, write_values_grid_cell_error, parse_then_by
 from plugin.writer.search_normalize import prepare_old_content
 from plugin.writer.search_options import case_ladder, parse_non_negative_int
-from plugin.draw.tree import (
-    build_shape_tree,
-    custom_shape_geometry,
-    ensure_shape_name,
-    find_shape_on_page,
-    iter_shape_addresses,
-    normalize_negative_span,
-    page_shape_names,
-    resolve_shape_ref,
-    short_shape_type,
-)
+from plugin.draw.tree import build_shape_tree, custom_shape_geometry, ensure_shape_name, find_shape_on_page, iter_shape_addresses, normalize_negative_span, page_shape_names, resolve_shape_ref, short_shape_type
 from plugin.framework.errors import available_miss_details, make_tool_error
 from plugin.writer.html_import_prep import parse_html_fragment_list, parse_plain_string_list
 
@@ -110,11 +89,7 @@ def _find_spans(text: str, needle: str, case_sensitive: bool | None) -> list[tup
 
 
 def _old_content_not_found(many: bool, **extra: Any) -> dict[str, Any]:
-    msg = (
-        "Replaced 0 occurrence(s). No matches found. Try a shorter substring."
-        if many
-        else "old_content not found in document. Try a shorter, unique substring."
-    )
+    msg = "Replaced 0 occurrence(s). No matches found. Try a shorter substring." if many else "old_content not found in document. Try a shorter, unique substring."
     return make_tool_error(msg, code="OLD_CONTENT_NOT_FOUND", top_level={"replaced_count": 0, **extra})
 
 
@@ -190,11 +165,7 @@ def normalize_apply_content(content: Any, old_content: Any = None) -> str:
 
 
 def unsupported_in_eval(name: str) -> dict[str, Any]:
-    return {
-        "status": "error",
-        "code": "unsupported_in_eval",
-        "message": f"{name} is not implemented in the string harness",
-    }
+    return {"status": "error", "code": "unsupported_in_eval", "message": f"{name} is not implemented in the string harness"}
 
 
 class _BlockParser(HTMLParser):
@@ -257,15 +228,7 @@ class _BlockParser(HTMLParser):
             return
         text = "".join(self._buf)
         comments = [{"anchor": "", "text": m.group(1)} for m in _COMMENT_RE.finditer(text)]
-        self.blocks.append(
-            {
-                "type": self._kind or "paragraph",
-                "text": text,
-                "style": self._style or "Default",
-                "level": self._level,
-                "comments": comments,
-            }
-        )
+        self.blocks.append({"type": self._kind or "paragraph", "text": text, "style": self._style or "Default", "level": self._level, "comments": comments})
         self._kind = ""
         self._level = 0
         self._style = "Default"
@@ -280,38 +243,14 @@ def parse_html_blocks(html: str) -> list[dict[str, Any]]:
     raw = html or ""
     if "<" not in raw:
         comments = [{"anchor": "", "text": m.group(1)} for m in _COMMENT_RE.finditer(raw)]
-        return [
-            {
-                "type": "paragraph",
-                "text": raw,
-                "style": "Default",
-                "level": 0,
-                "comments": comments,
-            }
-        ]
+        return [{"type": "paragraph", "text": raw, "style": "Default", "level": 0, "comments": comments}]
     parser = _BlockParser()
     try:
         parser.feed(raw)
         parser.close()
     except Exception:
-        return [
-            {
-                "type": "paragraph",
-                "text": raw,
-                "style": "Default",
-                "level": 0,
-                "comments": [],
-            }
-        ]
-    return parser.blocks or [
-        {
-            "type": "paragraph",
-            "text": raw,
-            "style": "Default",
-            "level": 0,
-            "comments": [],
-        }
-    ]
+        return [{"type": "paragraph", "text": raw, "style": "Default", "level": 0, "comments": []}]
+    return parser.blocks or [{"type": "paragraph", "text": raw, "style": "Default", "level": 0, "comments": []}]
 
 
 class WriterWorld:
@@ -356,21 +295,14 @@ class WriterWorld:
             text = self._html
         if max_chars is not None and len(text) > max_chars:
             text = text[:max_chars] + "\n\n[... truncated ...]"
-        return {
-            "status": "ok",
-            "content": text,
-            "length": len(text),
-            "document_length": len(self._html),
-        }
+        return {"status": "ok", "content": text, "length": len(text), "document_length": len(self._html)}
 
     def apply_content(self, **kwargs: Any) -> dict[str, Any]:
         old_content = kwargs.get("old_content")
         start_anchor = kwargs.get("start_anchor")
         end_anchor = kwargs.get("end_anchor")
         target = kwargs.get("target")
-        if not target and (
-            old_content is not None or start_anchor is not None or end_anchor is not None
-        ):
+        if not target and (old_content is not None or start_anchor is not None or end_anchor is not None):
             target = "search"
         if start_anchor is not None or end_anchor is not None:
             return unsupported_in_eval("apply_content start_anchor/end_anchor")
@@ -385,31 +317,18 @@ class WriterWorld:
             if (kwargs.get("hyperlink_url") or "").strip():
                 return unsupported_in_eval("apply_content hyperlink_url")
         if not target:
-            return make_tool_error(
-                "Provide a target ('beginning', 'end', 'selection', 'full_document', 'search') "
-                "or old_content for find-and-replace.",
-                code="INVALID_PARAM",
-            )
+            return make_tool_error("Provide a target ('beginning', 'end', 'selection', 'full_document', 'search') or old_content for find-and-replace.", code="INVALID_PARAM")
         if target == "search" and old_content is None:
-            return make_tool_error(
-                "target='search' requires old_content or start_anchor and end_anchor.",
-                code="INVALID_PARAM",
-            )
+            return make_tool_error("target='search' requires old_content or start_anchor and end_anchor.", code="INVALID_PARAM")
 
         all_matches = bool(kwargs.get("all_matches"))
         occurrence = kwargs.get("occurrence")
         occ_idx: int | None = None
         if occurrence is not None:
             if target != "search":
-                return make_tool_error(
-                    "occurrence only applies to target='search'.",
-                    code="INVALID_PARAM",
-                )
+                return make_tool_error("occurrence only applies to target='search'.", code="INVALID_PARAM")
             if all_matches:
-                return make_tool_error(
-                    "occurrence cannot be combined with all_matches=true.",
-                    code="INVALID_PARAM",
-                )
+                return make_tool_error("occurrence cannot be combined with all_matches=true.", code="INVALID_PARAM")
             occ_idx, occ_err = parse_non_negative_int(occurrence)
             if occ_err:
                 return make_tool_error(occ_err, code="INVALID_PARAM")
@@ -424,12 +343,7 @@ class WriterWorld:
             from plugin.writer.html_import_styles import summarize_written_blocks
 
             summary = summarize_written_blocks(content)
-            return {
-                "status": "ok",
-                "message": "Replaced entire document.",
-                "paragraph_count": summary["paragraph_count"],
-                "headings": summary["headings"],
-            }
+            return {"status": "ok", "message": "Replaced entire document.", "paragraph_count": summary["paragraph_count"], "headings": summary["headings"]}
         if target == "end":
             self._html = self._html + content
             self._sync_blocks()
@@ -456,26 +370,14 @@ class WriterWorld:
                 html = html[:start] + content + html[end:]
             self._html = html
             self._sync_blocks()
-            return {
-                "status": "ok",
-                "message": "Replaced %d occurrence(s)." % len(spans),
-                "replaced_count": len(spans),
-            }
+            return {"status": "ok", "message": "Replaced %d occurrence(s)." % len(spans), "replaced_count": len(spans)}
         chosen = occ_idx if occ_idx is not None else 0
         if chosen >= len(spans):
-            return make_tool_error(
-                _occurrence_message(chosen, len(spans)),
-                code="OCCURRENCE_OUT_OF_RANGE",
-                count=len(spans),
-            )
+            return make_tool_error(_occurrence_message(chosen, len(spans)), code="OCCURRENCE_OUT_OF_RANGE", count=len(spans))
         start, end = spans[chosen]
         self._html = self._html[:start] + content + self._html[end:]
         self._sync_blocks()
-        res: dict[str, Any] = {
-            "status": "ok",
-            "message": "Replaced 1 occurrence (by old_content).",
-            "replaced_count": 1,
-        }
+        res: dict[str, Any] = {"status": "ok", "message": "Replaced 1 occurrence (by old_content).", "replaced_count": 1}
         if occ_idx is not None:
             res["occurrence"] = occ_idx
         return res
@@ -491,19 +393,8 @@ class WriterWorld:
         if kwargs["regex"]:
             return unsupported_in_eval("search regex=true")
         spans = _find_spans(self._html, pattern, kwargs["case_sensitive"])[:limit]
-        ranges = [
-            {"start": start, "end": end, "text": self._html[start:end]}
-            for start, end in spans
-        ]
-        matches = [
-            {
-                "location": "body",
-                "text": item["text"],
-                "start": item["start"],
-                "end": item["end"],
-            }
-            for item in ranges
-        ]
+        ranges = [{"start": start, "end": end, "text": self._html[start:end]} for start, end in spans]
+        matches = [{"location": "body", "text": item["text"], "start": item["start"], "end": item["end"]} for item in ranges]
         return {"status": "ok", "ranges": ranges, "matches": matches}
 
     def comment_add(self, **kwargs: Any) -> dict[str, Any]:
@@ -518,36 +409,19 @@ class WriterWorld:
             return make_tool_error("Provide search.")
         occ_val, occ_err = parse_non_negative_int(kwargs.get("occurrence"))
         if occ_err:
-            return make_tool_error(
-                occ_err,
-                code="INVALID_PARAM",
-                top_level={"matched": False, "comment_added": False},
-            )
+            return make_tool_error(occ_err, code="INVALID_PARAM", top_level={"matched": False, "comment_added": False})
         occurrence = occ_val or 0
         spans = _find_spans(self._html, search, kwargs.get("case_sensitive"))
         if not spans:
-            return make_tool_error(
-                "search not found in document. Try a shorter, unique substring.",
-                code="OLD_CONTENT_NOT_FOUND",
-                top_level={"replaced_count": 0, "matched": False, "comment_added": False},
-            )
+            return make_tool_error("search not found in document. Try a shorter, unique substring.", code="OLD_CONTENT_NOT_FOUND", top_level={"replaced_count": 0, "matched": False, "comment_added": False})
         if occurrence >= len(spans):
-            return make_tool_error(
-                _occurrence_message(occurrence, len(spans)),
-                code="OCCURRENCE_OUT_OF_RANGE",
-                top_level={"matched": False, "comment_added": False},
-            )
+            return make_tool_error(_occurrence_message(occurrence, len(spans)), code="OCCURRENCE_OUT_OF_RANGE", top_level={"matched": False, "comment_added": False})
         start, end = spans[occurrence]
         anchor_text = self._html[start:end]
         insert = f" [{content}]"
         self._html = self._html[:end] + insert + self._html[end:]
         self._sync_blocks()
-        return {
-            "status": "ok",
-            "comment_added": True,
-            "matched": True,
-            "anchor_text": anchor_text,
-        }
+        return {"status": "ok", "comment_added": True, "matched": True, "anchor_text": anchor_text}
 
     def apply_style(self, **kwargs: Any) -> dict[str, Any]:
         """Map production apply_style onto HTML tags / data-lo-style (no UNO families)."""
@@ -560,20 +434,12 @@ class WriterWorld:
         target = kwargs.get("target", "selection")
         if kwargs["clear_direct"] == "all":
             if target == "full_document":
-                return make_tool_error(
-                    "clear_direct='all' is not allowed with target='full_document'.",
-                    code="INVALID_PARAM",
-                )
+                return make_tool_error("clear_direct='all' is not allowed with target='full_document'.", code="INVALID_PARAM")
             return unsupported_in_eval("apply_style clear_direct=all")
 
         if target == "full_document":
             if style_name.casefold() == "quotations":
-                html = re.sub(
-                    r'data-lo-style\s*=\s*["\']Default["\']',
-                    'data-lo-style="Quotations"',
-                    self._html,
-                    flags=re.I,
-                )
+                html = re.sub(r'data-lo-style\s*=\s*["\']Default["\']', 'data-lo-style="Quotations"', self._html, flags=re.I)
                 self.set_html(html)
                 return {"status": "ok", "message": "Applied Quotations to Default paragraphs."}
             return unsupported_in_eval("apply_style target=full_document")
@@ -581,11 +447,7 @@ class WriterWorld:
             return unsupported_in_eval(f"apply_style target={target}")
         needle = prepare_old_content(kwargs.get("old_content"))
         if not needle:
-            return make_tool_error(
-                "target='search' requires old_content.",
-                code="INVALID_PARAM",
-                top_level={"applied": False, "matched": False},
-            )
+            return make_tool_error("target='search' requires old_content.", code="INVALID_PARAM", top_level={"applied": False, "matched": False})
         if "\n" in needle:
             return unsupported_in_eval("apply_style old_content across paragraphs")
 
@@ -597,9 +459,7 @@ class WriterWorld:
         hits = [text.count("\n", 0, start) for start, _end in _find_spans(text, needle, kwargs.get("case_sensitive"))]
         occurrence = kwargs.get("occurrence")
         if not hits:
-            return _old_content_not_found(
-                kwargs["all_matches"] or occurrence is not None, target="search", applied=False, matched=False
-            )
+            return _old_content_not_found(kwargs["all_matches"] or occurrence is not None, target="search", applied=False, matched=False)
         if occurrence is not None:
             if not 0 <= occurrence < len(hits):
                 return make_tool_error(_occurrence_message(occurrence, len(hits)), code="OCCURRENCE_OUT_OF_RANGE")
@@ -610,16 +470,7 @@ class WriterWorld:
             start, end, attrs, inner = blocks[idx]
             html = html[:start] + _restyle_block(attrs, inner, style_name) + html[end:]
         self.set_html(html)
-        return {
-            "status": "ok",
-            "style_name": style_name,
-            "family": family,
-            "target": "search",
-            "applied": True,
-            "matched": True,
-            "applied_count": len(hits),
-            "message": f"Applied style '{style_name}' ({family}) to {len(hits)} match(es).",
-        }
+        return {"status": "ok", "style_name": style_name, "family": family, "target": "search", "applied": True, "matched": True, "applied_count": len(hits), "message": f"Applied style '{style_name}' ({family}) to {len(hits)} match(es)."}
 
 
 # Same resolution as _execute_upsert_shape in plugin/draw/shapes.py: these names are UNO
@@ -682,10 +533,7 @@ class _SimShape(_SimNode):
         self._box = (0, 0, 0, 0)
         if preset:
             # build_shape_tree flags a CustomShape with neither Path nor ViewBox as unpainted.
-            self.props["CustomShapeGeometry"] = (
-                SimpleNamespace(Name="Type", Value=preset),
-                SimpleNamespace(Name="ViewBox", Value=(0, 0, 21600, 21600)),
-            )
+            self.props["CustomShapeGeometry"] = (SimpleNamespace(Name="Type", Value=preset), SimpleNamespace(Name="ViewBox", Value=(0, 0, 21600, 21600)))
 
     def getString(self) -> str:
         return self.text
@@ -805,13 +653,7 @@ class DrawWorld:
         connector.props.update(props)
         self.page.items.append(connector)
         ensure_shape_name(self.page, connector)
-        return {
-            "status": "ok",
-            "message": f"Connected shape {addresses[0]} to {addresses[1]}",
-            "index": self.page.getCount() - 1,
-            "name": connector.Name,
-            "page": 0,
-        }
+        return {"status": "ok", "message": f"Connected shape {addresses[0]} to {addresses[1]}", "index": self.page.getCount() - 1, "name": connector.Name, "page": 0}
 
     def shape_group(self, *, indices: list[Any], **_args: Any) -> dict[str, Any]:
         if len(indices) < 2:
@@ -844,15 +686,7 @@ class DrawWorld:
         rows = []
         for addr, shape, _parent in iter_shape_addresses(self.page):
             x, y, width, height = shape.box()
-            row: dict[str, Any] = {
-                "index": addr if "." in addr else int(addr),
-                "name": shape.Name,
-                "type": shape.getShapeType(),
-                "x": x,
-                "y": y,
-                "width": width,
-                "height": height,
-            }
+            row: dict[str, Any] = {"index": addr if "." in addr else int(addr), "name": shape.Name, "type": shape.getShapeType(), "x": x, "y": y, "width": width, "height": height}
             preset = custom_shape_geometry(shape).get("Type")
             if preset:
                 row["custom_shape_type"] = preset
@@ -881,15 +715,7 @@ def _calc_sort_key(raw: Any, ascending: bool) -> tuple[int, Any]:
 class CalcWorld:
     """Calc grid plus formula text, write dests, and read ranges."""
 
-    __slots__ = (
-        "_grid",
-        "_headers",
-        "sheets",
-        "formulas",
-        "writes",
-        "reads",
-        "active_sheet",
-    )
+    __slots__ = ("_grid", "_headers", "sheets", "formulas", "writes", "reads", "active_sheet")
 
     def __init__(self, initial: str = "") -> None:
         self._grid: list[list[Any]] = []
@@ -925,14 +751,7 @@ class CalcWorld:
         del unused
         rows = len(self._grid)
         cols = len(self._grid[0]) if self._grid else 0
-        return {
-            "status": "ok",
-            "sheet_name": self.active_sheet,
-            "row_count": rows,
-            "col_count": cols,
-            "headers": self._headers,
-            "grid": self._grid,
-        }
+        return {"status": "ok", "sheet_name": self.active_sheet, "row_count": rows, "col_count": cols, "headers": self._headers, "grid": self._grid}
 
     def _inspector_grid(self, rng: str) -> list[list[dict[str, Any]]]:
         """Build the same per-cell dict grid ``CellInspector.read_range`` would return (sans UNO)."""
@@ -970,12 +789,7 @@ class CalcWorld:
                                 cell_type = "text"
                     else:
                         cell_type = "value"
-                cell_info: dict[str, Any] = {
-                    "address": addr,
-                    "value": val,
-                    "formula": formula_text,
-                    "type": cell_type,
-                }
+                cell_info: dict[str, Any] = {"address": addr, "value": val, "formula": formula_text, "type": cell_type}
                 row_data.append(cell_info)
             out.append(row_data)
         return out
@@ -986,17 +800,7 @@ class CalcWorld:
             return make_tool_error("range is required", code="INVALID_PARAM")
         range_strs = [str(r) for r in ranges]
         self.reads.append(range_strs)
-        return {
-            "status": "ok",
-            "result": [
-                {
-                    "status": "ok",
-                    "range": rng,
-                    "result": [grid_to_rows(self._inspector_grid(rng), range_name=rng)],
-                }
-                for rng in range_strs
-            ],
-        }
+        return {"status": "ok", "result": [{"status": "ok", "range": rng, "result": [grid_to_rows(self._inspector_grid(rng), range_name=rng)]} for rng in range_strs]}
 
     def sort_range(self, **kwargs: Any) -> dict[str, Any]:
         """Stable sort over the given range(s) (sort_column and then_by columns are 0-based within range)."""
@@ -1005,10 +809,7 @@ class CalcWorld:
         has_header = kwargs["has_header"]
         then_by = parse_then_by(kwargs.get("then_by", []))
         if then_by is None:
-            return make_tool_error(
-                'then_by must be a list of {"column": <integer >= 0>, "ascending": true|false} objects',
-                code="INVALID_PARAM",
-            )
+            return make_tool_error('then_by must be a list of {"column": <integer >= 0>, "ascending": true|false} objects', code="INVALID_PARAM")
 
         ranges = kwargs["range"]
         if not ranges:
@@ -1037,21 +838,11 @@ class CalcWorld:
                 results.append(sort_unchanged_message(range_str, keys))
                 continue
 
-            slices = [
-                [
-                    self._grid[r][c] if c < len(self._grid[r]) else ""
-                    for c in range(c0, c1 + 1)
-                ]
-                for r in range(data_r0, data_r1 + 1)
-            ]
+            slices = [[self._grid[r][c] if c < len(self._grid[r]) else "" for c in range(c0, c1 + 1)] for r in range(data_r0, data_r1 + 1)]
             key_cols = list(dict.fromkeys(c for c, _unused in keys))
             before = [[s[c] for s in slices] for c in key_cols]
 
-            slices.sort(
-                key=lambda row: tuple(
-                    _calc_sort_key(row[c] if len(row) > c else "", a) for c, a in keys
-                )
-            )
+            slices.sort(key=lambda row: tuple(_calc_sort_key(row[c] if len(row) > c else "", a) for c, a in keys))
             after = [[s[c] for s in slices] for c in key_cols]
             for offset, row_slice in enumerate(slices):
                 grid_row = self._grid[data_r0 + offset]
@@ -1068,16 +859,10 @@ class CalcWorld:
         if self._grid:
             self._headers = [str(c) if c is not None else "" for c in self._grid[0]]
         self.sheets[self.active_sheet] = self._grid
-        return {
-            "status": "ok",
-            "message": " ".join(results),
-            "sorted_rows": total_sorted_rows,
-        }
+        return {"status": "ok", "message": " ".join(results), "sorted_rows": total_sorted_rows}
 
     @staticmethod
-    def _plan_eval_write(
-        rng: str, raw_values: Any
-    ) -> tuple[list[Any], tuple[int, int, int, int]] | dict[str, Any]:
+    def _plan_eval_write(rng: str, raw_values: Any) -> tuple[list[Any], tuple[int, int, int, int]] | dict[str, Any]:
         c0, r0, c1, r1 = parse_a1_range(rng)
         num_rows = r1 - r0 + 1
         num_cols = c1 - c0 + 1
@@ -1109,15 +894,9 @@ class CalcWorld:
             r_cnt, c_cnt = len(values), len(values[0])
             bad_row = first_ragged_row(values)
             if total > 1 and (bad_row is not None or (r_cnt, c_cnt) != (num_rows, num_cols)):
-                return make_tool_error(
-                    grid_mismatch_message(rng, values, num_rows, num_cols, (c0, r0), bad_row),
-                    code="CALC_ERROR",
-                )
+                return make_tool_error(grid_mismatch_message(rng, values, num_rows, num_cols, (c0, r0), bad_row), code="CALC_ERROR")
         elif len(values) != total and not scalar:
-            return make_tool_error(
-                values_length_mismatch_message(rng, len(values), total, num_rows, num_cols),
-                code="CALC_ERROR",
-            )
+            return make_tool_error(values_length_mismatch_message(rng, len(values), total, num_rows, num_cols), code="CALC_ERROR")
         if not scalar:
             cell_err = write_values_grid_cell_error(values)
             if cell_err:
@@ -1126,10 +905,7 @@ class CalcWorld:
             return (values, (c0, r0, c1, r1))
         if total == 1:
             if bad_row is not None:
-                return make_tool_error(
-                    grid_mismatch_message(rng, values, 1, 1, (c0, r0), bad_row),
-                    code="CALC_ERROR",
-                )
+                return make_tool_error(grid_mismatch_message(rng, values, 1, 1, (c0, r0), bad_row), code="CALC_ERROR")
             c1 = c0 + c_cnt - 1
             r1 = r0 + r_cnt - 1
         return ([v for row in values for v in row], (c0, r0, c1, r1))
@@ -1145,10 +921,7 @@ class CalcWorld:
             return make_tool_error("values is required when source is omitted", code="INVALID_PARAM")
         if kwargs.get("array") and isinstance(raw_values, str) and raw_values not in ("", "[]", "{}"):
             if not raw_values.startswith("="):
-                return make_tool_error(
-                    "array=true needs a formula starting with '='.",
-                    code="CALC_ERROR",
-                )
+                return make_tool_error("array=true needs a formula starting with '='.", code="CALC_ERROR")
             return unsupported_in_eval("write_range array=true")
         written = 0
         dests: list[str] = []
@@ -1166,22 +939,10 @@ class CalcWorld:
         formula_text = ""
         if isinstance(raw_values, str) and raw_values.lstrip().startswith("="):
             formula_text = raw_values
-        self.writes.append(
-            {
-                "range": [str(r) for r in ranges],
-                "dests": dests,
-                "formula": formula_text,
-                "values": recorded_values,
-            }
-        )
+        self.writes.append({"range": [str(r) for r in ranges], "dests": dests, "formula": formula_text, "values": recorded_values})
         return {"status": "ok", "message": "Wrote cell range", "written": written, "dests": dests}
 
-    def _write_a1_range_bounds(
-        self,
-        bounds: tuple[int, int, int, int],
-        values: list[Any],
-        raw_values: Any,
-    ) -> int:
+    def _write_a1_range_bounds(self, bounds: tuple[int, int, int, int], values: list[Any], raw_values: Any) -> int:
         c0, r0, c1, r1 = bounds
         cells: list[tuple[int, int]] = []
         for row_i in range(r0, r1 + 1):
@@ -1239,15 +1000,4 @@ class CalcWorld:
         return min(len(fill), len(cells))
 
     def snapshot(self) -> dict[str, Any]:
-        return {
-            "status": "ok",
-            "snapshot": True,
-            "sheet": self.active_sheet,
-            "headers": self._headers,
-            "rows": self._grid,
-            "grid": self._grid,
-            "row_count": len(self._grid),
-            "formulas": dict(self.formulas),
-            "writes": list(self.writes),
-            "reads": list(self.reads),
-        }
+        return {"status": "ok", "snapshot": True, "sheet": self.active_sheet, "headers": self._headers, "rows": self._grid, "grid": self._grid, "row_count": len(self._grid), "formulas": dict(self.formulas), "writes": list(self.writes), "reads": list(self.reads)}

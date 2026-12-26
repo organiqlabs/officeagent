@@ -14,14 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-from plugin.chatbot.rich_text_control import (
-    _apply_rich_control_geometry,
-    is_automatic_char_color,
-    append_text_chunk,
-    clear_control,
-    reveal_rich_control_caret,
-    rollback_rich_insert,
-)
+from plugin.chatbot.rich_text_control import _apply_rich_control_geometry, is_automatic_char_color, append_text_chunk, clear_control, reveal_rich_control_caret, rollback_rich_insert
 
 
 class TestRichControlHelpers:
@@ -42,13 +35,7 @@ class TestRichControlHelpers:
         assert bw == 100 - 2 * RICH_CONTROL_EDGE_INSET
         assert bh == 200 - 2 * RICH_CONTROL_EDGE_INSET
 
-    @pytest.mark.parametrize(
-        "ps_size, placeholder_rect, expected_rect",
-        [
-            pytest.param((4, 16, 142, 110), (10, 30, 400, 350), (10, 30, 400, 350), id="authoritative_placeholder"),
-            pytest.param((4, 16, 400, 110), None, (4, 16, 400, 110), id="fallback_ps"),
-        ],
-    )
+    @pytest.mark.parametrize("ps_size, placeholder_rect, expected_rect", [pytest.param((4, 16, 142, 110), (10, 30, 400, 350), (10, 30, 400, 350), id="authoritative_placeholder"), pytest.param((4, 16, 400, 110), None, (4, 16, 400, 110), id="fallback_ps")])
     def test_content_bounds_placeholder_and_fallback(self, ps_size, placeholder_rect, expected_rect):
         from plugin.chatbot.rich_text_control import RICH_CONTROL_EDGE_INSET, _content_bounds_for_rich_control
 
@@ -118,11 +105,7 @@ class TestRichControlHelpers:
         result = _create_rich_control_peer(smgr, MagicMock(), MagicMock(), MagicMock(), parent_window)
 
         assert result is control
-        hide_calls = [
-            call.args[1]
-            for call in peer.setProperty.call_args_list
-            if len(call.args) >= 2 and call.args[0] == "HideInactiveSelection"
-        ]
+        hide_calls = [call.args[1] for call in peer.setProperty.call_args_list if len(call.args) >= 2 and call.args[0] == "HideInactiveSelection"]
         assert hide_calls == [False, True]
 
     def test_dialog_embedded_rich_control_pushes_hidden_selection_mode(self):
@@ -139,16 +122,11 @@ class TestRichControlHelpers:
         root_window.getModel.return_value = dlg_model
         root_window.getControl.return_value = control
 
-        with patch("plugin.chatbot.rich_text_control._content_bounds_for_rich_control", return_value=(0, 0, 10, 10)), \
-             patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0xD8D9DA, 0x2A6099, 0x1E293B)):
+        with patch("plugin.chatbot.rich_text_control._content_bounds_for_rich_control", return_value=(0, 0, 10, 10)), patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0xD8D9DA, 0x2A6099, 0x1E293B)):
             result = _try_dialog_embedded_rich_control(root_window, MagicMock())
 
         assert result is control
-        hide_calls = [
-            call.args[1]
-            for call in peer.setProperty.call_args_list
-            if len(call.args) >= 2 and call.args[0] == "HideInactiveSelection"
-        ]
+        hide_calls = [call.args[1] for call in peer.setProperty.call_args_list if len(call.args) >= 2 and call.args[0] == "HideInactiveSelection"]
         assert hide_calls == [False, True]
 
 
@@ -166,11 +144,13 @@ class TestAppendTextChunk:
         control.getModel.return_value = model
         style_window = MagicMock()
 
-        with patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)), \
-             patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor") as mock_insert, \
-             patch("plugin.chatbot.rich_text_control.reveal_rich_control_caret"), \
-             patch("plugin.chatbot.rich_text_control.focus_preserved", _immediate_focus), \
-             patch("plugin.chatbot.rich_text_control._select_all_collapsed"):
+        with (
+            patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)),
+            patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor") as mock_insert,
+            patch("plugin.chatbot.rich_text_control.reveal_rich_control_caret"),
+            patch("plugin.chatbot.rich_text_control.focus_preserved", _immediate_focus),
+            patch("plugin.chatbot.rich_text_control._select_all_collapsed"),
+        ):
             append_text_chunk(control, " tail", style_window=style_window)
 
         cursor.gotoEnd.assert_called_once()
@@ -188,9 +168,7 @@ class TestAppendTextChunk:
         sel = MagicMock()
         model.createTextCursor.return_value = sel
 
-        insert_string_at_rich_cursor(
-            model, cursor, "Col A\tCol B", 0x1E293B, bold=True, underline=True,
-        )
+        insert_string_at_rich_cursor(model, cursor, "Col A\tCol B", 0x1E293B, bold=True, underline=True)
 
         model.insertString.assert_called_once_with(cursor, "Col A\tCol B", False)
         assert sel.CharWeight == 150.0
@@ -210,9 +188,7 @@ class TestAppendTextChunk:
         sel = MagicMock()
         model.createTextCursor.return_value = sel
 
-        insert_string_at_rich_cursor(
-            model, cursor, "stream\tplain", 0x1E293B, bold=False, underline=False,
-        )
+        insert_string_at_rich_cursor(model, cursor, "stream\tplain", 0x1E293B, bold=False, underline=False)
 
         model.insertString.assert_called_once_with(cursor, "stream\tplain", False)
         assert sel.CharWeight == CHAT_FONT_WEIGHT
@@ -225,10 +201,12 @@ class TestAppendTextChunk:
         model = MagicMock(Text="hello", ReadOnly=True)
         control.getModel.return_value = model
 
-        with patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor") as mock_insert, \
-             patch("plugin.chatbot.rich_text_control.process_events_to_idle") as mock_idle, \
-             patch("plugin.chatbot.rich_text_control.set_prop") as mock_prop, \
-             patch("plugin.chatbot.rich_text_control.focus_preserved", _immediate_focus):
+        with (
+            patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor") as mock_insert,
+            patch("plugin.chatbot.rich_text_control.process_events_to_idle") as mock_idle,
+            patch("plugin.chatbot.rich_text_control.set_prop") as mock_prop,
+            patch("plugin.chatbot.rich_text_control.focus_preserved", _immediate_focus),
+        ):
             reveal_rich_control_caret(control, ctx=MagicMock(), reason="unit")
 
         control.setFocus.assert_called_once()
@@ -247,14 +225,14 @@ class TestAppendTextChunk:
         control.getModel.return_value = model
 
         restore = MagicMock()
-        with patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)), \
-             patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor"), \
-             patch("plugin.chatbot.rich_text_control.reveal_rich_control_caret") as mock_reveal, \
-             patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll, \
-             patch("plugin.chatbot.rich_text_control.process_events_to_idle") as mock_idle:
-            append_text_chunk(
-                control, " tail", style_window=MagicMock(), ctx=MagicMock(), restore_focus=restore,
-            )
+        with (
+            patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)),
+            patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor"),
+            patch("plugin.chatbot.rich_text_control.reveal_rich_control_caret") as mock_reveal,
+            patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll,
+            patch("plugin.chatbot.rich_text_control.process_events_to_idle") as mock_idle,
+        ):
+            append_text_chunk(control, " tail", style_window=MagicMock(), ctx=MagicMock(), restore_focus=restore)
 
         mock_idle.assert_called()
         # A forced pump nests an unbounded PE2I inside the drain slice.
@@ -277,10 +255,12 @@ class TestAppendTextChunk:
         control.getModel.return_value = model
         toolkit = MagicMock()
 
-        with patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)), \
-             patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor"), \
-             patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"), \
-             patch("plugin.framework.vcl_pumping.get_toolkit", return_value=toolkit):
+        with (
+            patch("plugin.chatbot.rich_text.get_theme_colors", return_value=(0, 0, 0x1E293B)),
+            patch("plugin.chatbot.rich_text_control.insert_string_at_rich_cursor"),
+            patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"),
+            patch("plugin.framework.vcl_pumping.get_toolkit", return_value=toolkit),
+        ):
             with drain_owner_scope("stream"):
                 append_text_chunk(control, " tail", style_window=MagicMock(), ctx=MagicMock())
             toolkit.processEventsToIdle.assert_not_called()
@@ -348,8 +328,7 @@ class TestAppendTextChunk:
         placeholder = MagicMock()
         placeholder.getPosSize.return_value = SimpleNamespace(X=4, Y=16, Width=200, Height=300)
 
-        with patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll, \
-             patch.object(rtc.log, "warning") as mock_warn:
+        with patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll, patch.object(rtc.log, "warning") as mock_warn:
             res = sync_rich_control_bounds(rich, None, placeholder)
 
         mock_scroll.assert_called_once()
@@ -368,8 +347,7 @@ class TestAppendTextChunk:
         placeholder = MagicMock()
         placeholder.getPosSize.return_value = SimpleNamespace(X=4, Y=16, Width=200, Height=300)
 
-        with patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll, \
-             patch("plugin.chatbot.rich_text_control._try_dialog_embedded_rich_control", return_value=None) as mock_reinsert:
+        with patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail") as mock_scroll, patch("plugin.chatbot.rich_text_control._try_dialog_embedded_rich_control", return_value=None) as mock_reinsert:
             res = sync_rich_control_bounds(rich, None, placeholder)
 
         mock_scroll.assert_not_called()
@@ -422,12 +400,13 @@ class TestAppendTextChunk:
     def test_truncate_control_from_emoji(self):
         control = MagicMock()
         # "\U0001F600ab" length is 4 in UTF-16
-        model = MagicMock(Text="\U0001F600ab")
+        model = MagicMock(Text="\U0001f600ab")
         cursor = MagicMock()
         model.createTextCursor.return_value = cursor
         control.getModel.return_value = model
 
         from plugin.chatbot.rich_text_control import get_control_text_length
+
         assert get_control_text_length(control) == 4
 
         rollback_rich_insert(control, 2)
@@ -448,13 +427,8 @@ class TestAppendTextChunk:
         rollback_rich_insert(control, 40000)
 
         from unittest.mock import call
-        cursor.goRight.assert_has_calls([
-            call(8192, False),
-            call(8192, False),
-            call(8192, False),
-            call(8192, False),
-            call(7232, False),
-        ])
+
+        cursor.goRight.assert_has_calls([call(8192, False), call(8192, False), call(8192, False), call(8192, False), call(7232, False)])
         cursor.gotoEnd.assert_called_once_with(True)
         cursor.setString.assert_called_once_with("")
 
@@ -479,24 +453,21 @@ class TestRichTextChatWidget:
 
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         session = MagicMock(history_notice="")
-        session.messages = [
-            {"role": "user", "content": "q"},
-            {"role": "assistant", "content": "Hel", "_open_transcript": True},
-        ]
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain:
+        session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Hel", "_open_transcript": True}]
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain:
             widget.stream_session(session)
         paint.assert_called_once()
         assert paint.call_args[0][2] == [("user", "q")]
         assert plain.call_args[0][1] == [("assistant", "Hel")]
 
         session.messages[-1]["content"] = "Hello"
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=12), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.plain_fallback_text") as fallback, \
-             patch("plugin.chatbot.rich_text_control.append_text_chunk") as chunk, \
-             patch("plugin.chatbot.rich_text_control.ChatTheme"):
+        with (
+            patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=12),
+            patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint,
+            patch("plugin.chatbot.rich_text_paste.plain_fallback_text") as fallback,
+            patch("plugin.chatbot.rich_text_control.append_text_chunk") as chunk,
+            patch("plugin.chatbot.rich_text_control.ChatTheme"),
+        ):
             widget.stream_session(session)
         paint.assert_not_called()
         fallback.assert_not_called()
@@ -518,11 +489,13 @@ class TestRichTextChatWidget:
         widget = self._streaming_widget([("user", "q"), ("assistant", "<think>x</think>Hel")], 1, 10)
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Hello"}]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_control.clear_control") as clear, \
-             patch("plugin.chatbot.rich_text_paste.plain_fallback_text", side_effect=lambda t: t), \
-             patch("plugin.chatbot.rich_text_control.rollback_rich_insert") as rollback, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain:
+        with (
+            patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint,
+            patch("plugin.chatbot.rich_text_control.clear_control") as clear,
+            patch("plugin.chatbot.rich_text_paste.plain_fallback_text", side_effect=lambda t: t),
+            patch("plugin.chatbot.rich_text_control.rollback_rich_insert") as rollback,
+            patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain,
+        ):
             widget.stream_session(session)
         paint.assert_not_called()
         clear.assert_not_called()
@@ -534,14 +507,8 @@ class TestRichTextChatWidget:
         """A user row that opens the turn joins the formatted prefix at the new length."""
         widget = self._streaming_widget([("user", "a"), ("assistant", "b")], 2, 20)
         session = MagicMock(history_notice="")
-        session.messages = [
-            {"role": "user", "content": "a"},
-            {"role": "assistant", "content": "b"},
-            {"role": "user", "content": "c"},
-        ]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.append_formatted_row", return_value=True) as rich, \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=30):
+        session.messages = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}, {"role": "user", "content": "c"}]
+        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_paste.append_formatted_row", return_value=True) as rich, patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=30):
             widget.stream_session(session)
         paint.assert_not_called()
         assert rich.call_args[0][2] == "c"
@@ -554,9 +521,7 @@ class TestRichTextChatWidget:
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Hel"}]
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=None), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain:
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=None), patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain:
             widget.stream_session(session)
         assert paint.call_args[0][2] == [("user", "q"), ("assistant", "Hel")]
         plain.assert_not_called()
@@ -576,15 +541,8 @@ class TestRichTextChatWidget:
         with patch("plugin.chatbot.rich_text_control.append_text_chunk"):
             widget.append_chunk("\n[Stopped by user]\n")
         session = MagicMock(history_notice="")
-        session.messages = [
-            {"role": "user", "content": "q"},
-            {"role": "assistant", "content": "par"},
-            {"role": "assistant", "content": "\n[Stopped by user]\n"},
-            {"role": "user", "content": "q2"},
-        ]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain, \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
+        session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "par"}, {"role": "assistant", "content": "\n[Stopped by user]\n"}, {"role": "user", "content": "q2"}]
+        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_paste.plain_append_messages") as plain, patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
             widget.stream_session(session)
         paint.assert_not_called()
         # The stop line now shows inside the stopped answer, so the tail is
@@ -598,14 +556,11 @@ class TestRichTextChatWidget:
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         session = MagicMock(history_notice="")
         session.messages = []
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=106), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=106), patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
             widget.paint_session(session, "Hi there")
         assert paint.call_args[0][2] == [("assistant", "Hi there")]
         session.messages = [{"role": "user", "content": "q"}]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_paste.append_formatted_row", return_value=True) as rich, \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=140):
+        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_paste.append_formatted_row", return_value=True) as rich, patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=140):
             widget.stream_session(session)
         paint.assert_not_called()
         assert rich.call_args[0][2] == "q"
@@ -616,8 +571,7 @@ class TestRichTextChatWidget:
         from plugin.chatbot.rich_text_control import RichTextChatWidget
 
         widget = RichTextChatWidget(MagicMock(), MagicMock())
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=50), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items"):
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=50), patch("plugin.chatbot.rich_text_paste.paint_message_items"):
             widget.clear_and_greeting("Hello")
         assert widget._formatted_prefix_ok([("assistant", "Hello"), ("user", "q")]) is True
         assert widget._greeting == "Hello"
@@ -629,8 +583,7 @@ class TestRichTextChatWidget:
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}]
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
             widget.paint_session(session, "Hi there")
             widget.paint_session(session)
         assert paint.call_args[0][2] == [("assistant", "Hi there"), ("user", "q")]
@@ -646,8 +599,7 @@ class TestRichTextChatWidget:
         session.clear()
 
         widget = RichTextChatWidget(MagicMock(), MagicMock())
-        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
+        with patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=10), patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint:
             widget.paint_session(session, "Welcome")
 
         assert paint.call_args[0][2] == [("assistant", "Welcome"), ("assistant", session.history_notice)]
@@ -658,12 +610,14 @@ class TestRichTextChatWidget:
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Hello"}]
         calls = []
-        with patch("plugin.chatbot.rich_text_control.rollback_rich_insert"), \
-             patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"), \
-             patch("plugin.chatbot.rich_text_paste.append_formatted_rows"), \
-             patch("plugin.chatbot.rich_text_control.force_rich_full_reformat", side_effect=lambda c: calls.append("reformat")), \
-             patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail", side_effect=lambda *a, **k: calls.append("scroll")), \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=20):
+        with (
+            patch("plugin.chatbot.rich_text_control.rollback_rich_insert"),
+            patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"),
+            patch("plugin.chatbot.rich_text_paste.append_formatted_rows"),
+            patch("plugin.chatbot.rich_text_control.force_rich_full_reformat", side_effect=lambda c: calls.append("reformat")),
+            patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail", side_effect=lambda *a, **k: calls.append("scroll")),
+            patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=20),
+        ):
             assert widget.rerender_last_assistant_if_html(session) is True
         assert calls == ["reformat", "scroll"]
 
@@ -672,13 +626,15 @@ class TestRichTextChatWidget:
         widget = self._streaming_widget([("user", "q"), ("assistant", "Hel")], 1, 10)
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "<b>Hello</b>"}]
-        with patch.object(widget, "paint_session") as full, \
-             patch("plugin.chatbot.rich_text_control.rollback_rich_insert") as rollback, \
-             patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"), \
-             patch("plugin.chatbot.rich_text_paste.append_formatted_rows") as rich, \
-             patch("plugin.chatbot.rich_text_control.force_rich_full_reformat"), \
-             patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"), \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=25):
+        with (
+            patch.object(widget, "paint_session") as full,
+            patch("plugin.chatbot.rich_text_control.rollback_rich_insert") as rollback,
+            patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"),
+            patch("plugin.chatbot.rich_text_paste.append_formatted_rows") as rich,
+            patch("plugin.chatbot.rich_text_control.force_rich_full_reformat"),
+            patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"),
+            patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=25),
+        ):
             assert widget.rerender_last_assistant_if_html(session) is True
         full.assert_not_called()
         rollback.assert_called_once_with(widget.control, 10)
@@ -690,8 +646,7 @@ class TestRichTextChatWidget:
 
         widget = RichTextChatWidget(MagicMock(), MagicMock(), cell_link_sheet_names=lambda: ["Sheet1"])
         raw = [("user", "<p>Sheet1.B2</p>"), ("assistant", "<p>Total in Sheet1.B2</p>")]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
+        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
             widget._paint_items(raw)
         painted = paint.call_args[0][2]
         assert painted[0] == ("user", "<p>Sheet1.B2</p>")
@@ -703,8 +658,7 @@ class TestRichTextChatWidget:
 
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         raw = [("user", "<p>Sheet1.B2</p>"), ("assistant", "<p>Total in Sheet1.B2</p>")]
-        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
+        with patch("plugin.chatbot.rich_text_paste.paint_message_items") as paint, patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=40):
             widget._paint_items(raw)
         assert paint.call_args[0][2] == raw
 
@@ -713,14 +667,16 @@ class TestRichTextChatWidget:
         widget.cell_link_sheet_names = lambda: ["Sheet1"]
         session = MagicMock(history_notice="")
         session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "<p>See Sheet1.B2</p>"}]
-        with patch("plugin.chatbot.rich_text_control.rollback_rich_insert"), \
-             patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"), \
-             patch("plugin.chatbot.rich_text_paste.append_formatted_rows") as rich, \
-             patch("plugin.chatbot.rich_text_control.force_rich_full_reformat"), \
-             patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"), \
-             patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=25):
+        with (
+            patch("plugin.chatbot.rich_text_control.rollback_rich_insert"),
+            patch("plugin.chatbot.rich_text_paste.ensure_blank_line_after_tail"),
+            patch("plugin.chatbot.rich_text_paste.append_formatted_rows") as rich,
+            patch("plugin.chatbot.rich_text_control.force_rich_full_reformat"),
+            patch("plugin.chatbot.rich_text_control.scroll_rich_to_tail"),
+            patch("plugin.chatbot.rich_text_control.get_control_text_length", return_value=25),
+        ):
             assert widget.rerender_last_assistant_if_html(session) is True
-        assert 'cell://Sheet1.B2' in rich.call_args[0][2][0][1]
+        assert "cell://Sheet1.B2" in rich.call_args[0][2][0][1]
 
     def test_rerender_skips_when_there_is_no_assistant_row(self):
         from plugin.chatbot.rich_text_control import RichTextChatWidget
@@ -749,8 +705,7 @@ class TestRichTextChatWidget:
 
         widget = RichTextChatWidget(MagicMock(), MagicMock())
         session = MagicMock()
-        with patch("plugin.chatbot.chat_session.session_history_items", return_value=[("user", "hi")]), \
-             patch("plugin.chatbot.rich_text_paste.paint_message_items") as mock_paint:
+        with patch("plugin.chatbot.chat_session.session_history_items", return_value=[("user", "hi")]), patch("plugin.chatbot.rich_text_paste.paint_message_items") as mock_paint:
             widget.paint_session(session, greeting="Hello")
         mock_paint.assert_called_once()
         assert mock_paint.call_args.args[2] == [("user", "hi")]
@@ -773,8 +728,7 @@ class TestRichControlListenerInit:
         root = MagicMock()
         root.getPeer.return_value = None
         listener = RichTextControlListener(MagicMock(), root, MagicMock(), MagicMock())
-        with patch("plugin.framework.queue_executor.main.post") as mock_post, \
-             patch.object(listener, "_begin_deferred_init") as mock_begin:
+        with patch("plugin.framework.queue_executor.main.post") as mock_post, patch.object(listener, "_begin_deferred_init") as mock_begin:
             listener.on_window_shown(MagicMock())
         mock_post.assert_not_called()
         mock_begin.assert_not_called()

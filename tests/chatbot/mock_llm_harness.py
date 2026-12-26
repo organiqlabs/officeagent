@@ -21,12 +21,7 @@ from urllib.parse import urlsplit
 from tests.harness.uno_profile_config import settle_soffice_config
 
 try:
-    from scripts.mock_llm_server import (
-        MOCK_MODEL_ID,
-        CompletionRule,
-        MockLLMConfig,
-        make_handler_class,
-    )
+    from scripts.mock_llm_server import MOCK_MODEL_ID, CompletionRule, MockLLMConfig, make_handler_class
 except ImportError:
     MOCK_MODEL_ID = "mock-model"
     CompletionRule = Any  # type: ignore[assignment,misc]
@@ -145,10 +140,7 @@ def _restore_config_backup(*, only_if_still_mock: bool) -> bool:
         else:
             raise ValueError("invalid config_b64 value")
     except (ValueError, KeyError, UnicodeDecodeError, binascii.Error) as exc:
-        print(
-            f"mock_llm_harness: dropping malformed backup {backup_path} ({exc})",
-            file=sys.stderr,
-        )
+        print(f"mock_llm_harness: dropping malformed backup {backup_path} ({exc})", file=sys.stderr)
         try:
             os.remove(backup_path)
         except FileNotFoundError:
@@ -170,10 +162,7 @@ def _restore_config_backup(*, only_if_still_mock: bool) -> bool:
             fw_config._invalidate_config_cache()
         restored = True
     else:
-        print(
-            f"mock_llm_harness: dropping stale backup {backup_path} (config no longer points at mock)",
-            file=sys.stderr,
-        )
+        print(f"mock_llm_harness: dropping stale backup {backup_path} (config no longer points at mock)", file=sys.stderr)
     try:
         os.remove(backup_path)
     except FileNotFoundError:
@@ -184,13 +173,7 @@ def _restore_config_backup(*, only_if_still_mock: bool) -> bool:
 class MockSidebarSession:
     """Running mock LLM handle for a live sidebar session."""
 
-    def __init__(
-        self,
-        httpd: ThreadingHTTPServer,
-        thread: threading.Thread,
-        base_url: str,
-        config: MockLLMConfig,
-    ) -> None:
+    def __init__(self, httpd: ThreadingHTTPServer, thread: threading.Thread, base_url: str, config: MockLLMConfig) -> None:
         self.httpd = httpd
         self.thread = thread
         self.base_url = base_url
@@ -198,13 +181,7 @@ class MockSidebarSession:
         self.config = config
 
 
-def start_mock_sidebar_session(
-    *,
-    delay_ms: int = 20,
-    offline: bool = True,
-    extra_config: dict[str, Any] | None = None,
-    **flags: Any,
-) -> MockSidebarSession:
+def start_mock_sidebar_session(*, delay_ms: int = 20, offline: bool = True, extra_config: dict[str, Any] | None = None, **flags: Any) -> MockSidebarSession:
     """Bind an ephemeral mock and point config at ``writeragent-mock``."""
     from plugin.framework.client.model_fetcher import set_text_model
     from plugin.framework.config import save
@@ -440,9 +417,7 @@ def finish_immediately_after_peer_sends(captures: list[dict[str, Any]]) -> bool:
             saw_send = True
             sends += 1
             continue
-        if saw_send and (
-            "workflow_finished" in tools or "final_answer" in tools
-        ):
+        if saw_send and ("workflow_finished" in tools or "final_answer" in tools):
             finished_after += 1
             saw_send = False
     return sends > 0 and finished_after >= sends

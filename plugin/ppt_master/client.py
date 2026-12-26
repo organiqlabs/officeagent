@@ -21,14 +21,7 @@ from plugin.ppt_master.adapter.uno_template_fill import apply_fill_plan_file
 from plugin.ppt_master.pptx_build import ensure_project_pptx, find_project_pptx
 
 
-def export_project_to_doc(
-    doc: Any,
-    project_path: str | Path,
-    ctx: Any | None = None,
-    *,
-    data_root: Path,
-    cancel: SendCancellation | None = None,
-) -> dict[str, Any]:
+def export_project_to_doc(doc: Any, project_path: str | Path, ctx: Any | None = None, *, data_root: Path, cancel: SendCancellation | None = None) -> dict[str, Any]:
     """Export a ppt-master project into *doc* via PPTX → LO ODP import.
 
     ``ExportPresentationProject.execute`` sets the ppt-master data root once before calling this;
@@ -45,24 +38,11 @@ def export_project_to_doc(
 
     pptx_path, build_err = ensure_project_pptx(project_path, data_root, cancel=cancel)
     if pptx_path is None:
-        return format_error_payload(
-            ToolExecutionError(
-                build_err or "PPTX not available.",
-                code="PPTX_BUILD_FAILED",
-            )
-        )
+        return format_error_payload(ToolExecutionError(build_err or "PPTX not available.", code="PPTX_BUILD_FAILED"))
 
     mirror_odp = project_path / "exports" / f"{pptx_path.stem}.odp"
 
-    return main.call(
-        lambda: import_pptx_to_doc(
-            ctx,
-            doc,
-            pptx_path,
-            clear_existing=True,
-            save_mirror_odp=mirror_odp,
-        )
-    )
+    return main.call(lambda: import_pptx_to_doc(ctx, doc, pptx_path, clear_existing=True, save_mirror_odp=mirror_odp))
 
 
 def apply_template_fill(doc: Any, plan_path: str | Path) -> dict[str, Any]:
@@ -82,12 +62,4 @@ def validate_project_structure(project_path: str | Path) -> dict[str, Any]:
     has_svg = (path / "svg_final").is_dir() or (path / "svg_output").is_dir()
     has_spec = (path / "design_spec.md").is_file() or (path / "spec_lock.md").is_file()
     pptx = find_project_pptx(path)
-    return {
-        "status": "ok",
-        "path": str(path),
-        "has_svg": has_svg,
-        "has_exports_pptx": pptx is not None,
-        "exports_pptx": str(pptx) if pptx is not None else None,
-        "has_design_spec": has_spec,
-        "has_sources": (path / "sources").is_dir(),
-    }
+    return {"status": "ok", "path": str(path), "has_svg": has_svg, "has_exports_pptx": pptx is not None, "exports_pptx": str(pptx) if pptx is not None else None, "has_design_spec": has_spec, "has_sources": (path / "sources").is_dir()}

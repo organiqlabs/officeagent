@@ -9,14 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    IpcFrameError,
-    get_child_ipc_stdin,
-    get_child_ipc_stream,
-    read_pickle_frame,
-    write_pickle_frame,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcFrameError, get_child_ipc_stdin, get_child_ipc_stream, read_pickle_frame, write_pickle_frame
 
 
 def _write_frame(payload: dict[str, Any]) -> None:
@@ -26,25 +19,15 @@ def _write_frame(payload: dict[str, Any]) -> None:
         write_pickle_frame(stream, payload)
     except IpcFrameError as exc:
         # Oversized outbound frames get a small error reply so the host pipe does not retain garbage bytes.
-        error_frame: dict[str, Any] = {
-            "status": "error",
-            "message": str(exc),
-            "error": str(exc),
-        }
+        error_frame: dict[str, Any] = {"status": "error", "message": str(exc), "error": str(exc)}
         if "id" in payload:
             error_frame["id"] = payload["id"]
-        write_pickle_frame(
-            stream,
-            error_frame,
-            max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-        )
+        write_pickle_frame(stream, error_frame, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
 
 
 def _read_host_response(context: str) -> dict[str, Any]:
     try:
-        response = read_pickle_frame(
-            get_child_ipc_stdin(), require_dict=True, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES
-        )
+        response = read_pickle_frame(get_child_ipc_stdin(), require_dict=True, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
     except IpcFrameError as exc:
         # A truncated or bad frame means the host link is gone; callers expect ConnectionError.
         raise ConnectionError(f"Lost connection to LibreOffice host during {context}: {exc}") from exc
@@ -86,20 +69,10 @@ def rpc_tool(tool_name: str, **kwargs: Any) -> Any:
     return response.get("result")
 
 
-def rpc_llm(
-    *,
-    messages: list[dict[str, Any]],
-    tools: list[dict[str, Any]] | None = None,
-    model: str | None = None,
-    max_tokens: int | None = None,
-) -> dict[str, Any]:
+def rpc_llm(*, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None, model: str | None = None, max_tokens: int | None = None) -> dict[str, Any]:
     """Request an LLM completion from the host (API keys remain on host)."""
     call_id = str(uuid.uuid4())
-    frame: dict[str, Any] = {
-        "type": "llm_request",
-        "id": call_id,
-        "messages": messages,
-    }
+    frame: dict[str, Any] = {"type": "llm_request", "id": call_id, "messages": messages}
     if tools:
         frame["tools"] = tools
     if model:

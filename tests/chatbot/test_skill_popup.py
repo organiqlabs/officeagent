@@ -32,14 +32,7 @@ def _controller() -> tuple[SkillPopupController, _Query, _StubBoxProxy]:
     query = _Query()
     query._stub_overlay = True
     query._stub_boxes = []
-    send = SimpleNamespace(
-        query_control=query,
-        skill_popup=None,
-        dispatch=MagicMock(),
-        frame=None,
-        status_control=None,
-        ctx=None,
-    )
+    send = SimpleNamespace(query_control=query, skill_popup=None, dispatch=MagicMock(), frame=None, status_control=None, ctx=None)
     popup = SkillPopupController(send, query)
     query._on_text = popup.on_query_text
     send.skill_popup = popup

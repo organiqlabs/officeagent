@@ -10,10 +10,7 @@ import sys
 
 import pytest
 
-from plugin.scripting.payload_codec import (
-    PAYLOAD_IMAGE,
-    is_image_payload,
-)
+from plugin.scripting.payload_codec import PAYLOAD_IMAGE, is_image_payload
 
 PNG_MAGIC = b"\x89PNG"
 
@@ -90,10 +87,7 @@ def test_implicit_open_figure_capture(value):
     pytest.importorskip("matplotlib")
     from tests.scripting.sandbox_support import sandbox_run
 
-    res = sandbox_run(
-        value,
-        timeout_sec=30,
-    )
+    res = sandbox_run(value, timeout_sec=30)
     assert res["status"] == "ok"
     assert is_image_payload(res["result"])
     assert res["result"]["format"] == "svg"
@@ -116,11 +110,7 @@ def test_multiple_open_figures_captured_individually():
     from tests.scripting.sandbox_support import sandbox_run
     from plugin.scripting.payload_codec import is_multi_data
 
-    code = (
-        "import matplotlib.pyplot as plt\n"
-        "plt.figure()\nplt.plot([1])\n"
-        "plt.figure()\nplt.plot([2, 3])\n"
-    )
+    code = "import matplotlib.pyplot as plt\nplt.figure()\nplt.plot([1])\nplt.figure()\nplt.plot([2, 3])\n"
     res = sandbox_run(code, timeout_sec=30)
     assert res["status"] == "ok"
     assert is_multi_data(res["result"])
@@ -160,10 +150,7 @@ def test_seaborn_implicit_figure():
     pytest.importorskip("seaborn")
     from tests.scripting.sandbox_support import sandbox_run
 
-    res = sandbox_run(
-        "import seaborn as sns\nsns.lineplot(x=[1, 2, 3], y=[1, 4, 9])\n",
-        timeout_sec=30,
-    )
+    res = sandbox_run("import seaborn as sns\nsns.lineplot(x=[1, 2, 3], y=[1, 4, 9])\n", timeout_sec=30)
     assert res["status"] == "ok"
     assert is_image_payload(res["result"])
 

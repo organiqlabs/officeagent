@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared (final_k, fetch_k) sizing for hybrid retrieve + rerank pipelines."""
+
 from __future__ import annotations
 
 _MAX_FINAL_K = 30
@@ -18,7 +19,4 @@ def hybrid_retrieval_pool(k: int) -> tuple[int, int]:
     return final_k, fetch_k
 
 
-__all__ = [
-    "MIN_FETCH_K",
-    "hybrid_retrieval_pool",
-]
+__all__ = ["MIN_FETCH_K", "hybrid_retrieval_pool"]

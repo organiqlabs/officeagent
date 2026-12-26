@@ -396,12 +396,7 @@ def npv(rate: Any, *args: Any) -> float | str:
         err = next((e for e in (argument_error(arg) for arg in args) if e is not None), None)
     if err is not None:
         return err
-    cells = [
-        v
-        for arg in args
-        for v in np.asarray(arg.values if isinstance(arg, CalcRange) else aggregate_value(arg), dtype=object).ravel()
-        if not is_range_blank(v)
-    ]
+    cells = [v for arg in args for v in np.asarray(arg.values if isinstance(arg, CalcRange) else aggregate_value(arg), dtype=object).ravel() if not is_range_blank(v)]
     r = cell_float(rate)
     res = 0.0
     period = 0
@@ -435,11 +430,7 @@ def numbers(*args: Any) -> np.ndarray:
             return arr[~np.isnan(arr)]
     # A logical cell arrives as its number, so a bool inside a reference is not a cell's logical
     # and is skipped like text. A direct or computed TRUE still counts as 1.
-    cleaned = [
-        [v for v in np.asarray(a.values, dtype=object).ravel() if not isinstance(v, (bool, np.bool_))]
-        if isinstance(a, CalcRange) else aggregate_value(a)
-        for a in args
-    ]
+    cleaned = [[v for v in np.asarray(a.values, dtype=object).ravel() if not isinstance(v, (bool, np.bool_))] if isinstance(a, CalcRange) else aggregate_value(a) for a in args]
     return extract_numeric_array(*cleaned, ignore_bool=False, propagate_nan=False)
 
 
@@ -497,13 +488,7 @@ def or_(*args: Any) -> bool | float | str:
     return any(bits)
 
 
-def _parse_odd_args(
-    settlement: Any,
-    maturity: Any,
-    before: tuple[Any, ...],
-    frequency: Any,
-    basis: Any,
-) -> tuple[float, float, float, int, tuple[float, ...]] | None:
+def _parse_odd_args(settlement: Any, maturity: Any, before: tuple[Any, ...], frequency: Any, basis: Any) -> tuple[float, float, float, int, tuple[float, ...]] | None:
     """Shared ODDFPRICE / ODDFYIELD / ODDLPRICE header, or None for NaN.
 
     Float settlement, maturity, each extra, frequency, then int(float(basis)),
@@ -532,11 +517,7 @@ def oddfprice(settlement: Any, maturity: Any, issue: Any, first_coupon: Any, rat
     # non-numeric date is NaN from that conversion. They are not range-checked,
     # and they do not change this price.
     # isFreqInvalid (analysisdefs.hxx): frequency must be 1, 2, or 4; basis in 0..4.
-    parsed = _parse_odd_args(
-        settlement, maturity,
-        (issue, first_coupon, rate, yld, redemption),
-        frequency, basis,
-    )
+    parsed = _parse_odd_args(settlement, maturity, (issue, first_coupon, rate, yld, redemption), frequency, basis)
     if parsed is None:
         return float("nan")
     s, m, f, b, extra = parsed
@@ -554,9 +535,9 @@ def oddfprice(settlement: Any, maturity: Any, issue: Any, first_coupon: Any, rat
         return float("nan")
 
     c = 100 * r / f
-    price = sum(c / (discount_base ** i) for i in range(1, int(n) + 1))
+    price = sum(c / (discount_base**i) for i in range(1, int(n) + 1))
     # A negative base raised to a float is a Python complex and does not raise.
-    tail = discount_base ** n
+    tail = discount_base**n
     if isinstance(tail, complex) or tail == 0:
         return float("nan")
     price += red / tail
@@ -568,11 +549,7 @@ def oddfyield(settlement: Any, maturity: Any, issue: Any, first_coupon: Any, rat
     # Y = (C + (F-P)/n) / ((F+P)/2). GetOddfyield throws unconditionally.
     # A legal frequency does not enter this approximation.
     # isFreqInvalid (analysisdefs.hxx): frequency must be 1, 2, or 4; basis in 0..4.
-    parsed = _parse_odd_args(
-        settlement, maturity,
-        (issue, first_coupon, rate, pr, redemption),
-        frequency, basis,
-    )
+    parsed = _parse_odd_args(settlement, maturity, (issue, first_coupon, rate, pr, redemption), frequency, basis)
     if parsed is None:
         return float("nan")
     s, m, b, extra = parsed[0], parsed[1], parsed[3], parsed[4]
@@ -592,11 +569,7 @@ def oddfyield(settlement: Any, maturity: Any, issue: Any, first_coupon: Any, rat
 @propagate_errors
 def oddlprice(settlement: Any, maturity: Any, last_interest: Any, rate: Any, yld: Any, redemption: Any, frequency: Any, basis: Any = 0) -> float:
     # isFreqInvalid (analysisdefs.hxx): frequency must be 1, 2, or 4; basis in 0..4.
-    parsed = _parse_odd_args(
-        settlement, maturity,
-        (last_interest, rate, yld, redemption),
-        frequency, basis,
-    )
+    parsed = _parse_odd_args(settlement, maturity, (last_interest, rate, yld, redemption), frequency, basis)
     if parsed is None:
         return float("nan")
     s, m, b, extra = parsed[0], parsed[1], parsed[3], parsed[4]
@@ -607,13 +580,7 @@ def oddlprice(settlement: Any, maturity: Any, last_interest: Any, rate: Any, yld
     span_last_mat = yearfrac(li, m, b)
     span_set_mat = yearfrac(s, m, b)
     span_last_set = yearfrac(li, s, b)
-    if (
-        not math.isfinite(span_last_mat)
-        or not math.isfinite(span_set_mat)
-        or not math.isfinite(span_last_set)
-        or span_last_mat <= 0
-        or span_set_mat <= 0
-    ):
+    if not math.isfinite(span_last_mat) or not math.isfinite(span_set_mat) or not math.isfinite(span_last_set) or span_last_mat <= 0 or span_set_mat <= 0:
         return float("nan")
     denom = 1.0 + span_set_mat * y
     if denom == 0.0:
@@ -913,10 +880,7 @@ def regex(text: Any, expr: Any, replacement: Any = OMITTED, flags: Any = "") -> 
             return text_str
         if replacement is OMITTED:
             # "g" with no replacement does not comma-join every match.
-            match = next(
-                islice(re.finditer(expr_str, text_str, flags=re_flags), occurrence - 1, None),
-                None,
-            )
+            match = next(islice(re.finditer(expr_str, text_str, flags=re_flags), occurrence - 1, None), None)
             if match is None:
                 return "#N/A"
             return match.group(0)
@@ -1305,7 +1269,6 @@ def steyx(data_y: Any, data_x: Any) -> float:
     return float(math.sqrt(resid / (n - 2)))
 
 
-
 @propagate_errors
 def replace(text: Any, start: Any, count: Any, new_text: Any) -> str | float:
     # ScInterpreter::ScReplace (interpr1.cxx): GetStringPositionArgument; start < 1 or count < 0 is Err:502.
@@ -1315,6 +1278,7 @@ def replace(text: Any, start: Any, count: Any, new_text: Any) -> str | float:
         return ILLEGAL_ARGUMENT_NAN
     s = cell_text(text)
     return s[: pos - 1] + cell_text(new_text) + s[pos - 1 + n :]
+
 
 @propagate_errors
 def substitute(text: Any, old_text: Any, new_text: Any, instance: Any = OMITTED) -> str | float:
@@ -1441,6 +1405,7 @@ def sumifs(sr: Any, *args: Any) -> float | str:
     res = criteria_reduce(sr, pairs, sum)
     return float("nan") if res is None else res
 
+
 _SUM_NUMBER_KINDS = frozenset("biuf")
 _SUM_CELL_TYPES = frozenset({int, float})
 
@@ -1462,11 +1427,7 @@ def _sum_numbers(arg: Any) -> list[Any]:
         except TypeError:
             pass
     values = flatten_range(arg) if is_range_like(arg) else [arg]
-    return [
-        error_nan(v) if isinstance(v, str) and is_error_token(v) else v
-        for v in values
-        if type(v) in _SUM_CELL_TYPES or isinstance(v, (np.integer, np.floating)) or (isinstance(v, str) and is_error_token(v))
-    ]
+    return [error_nan(v) if isinstance(v, str) and is_error_token(v) else v for v in values if type(v) in _SUM_CELL_TYPES or isinstance(v, (np.integer, np.floating)) or (isinstance(v, str) and is_error_token(v))]
 
 
 def sum_(*args: Any) -> float | str:
@@ -1538,9 +1499,7 @@ def sum_scalar(value: Any, reference: bool = False) -> Any:
         if value.dtype.kind == "b":
             return value.astype(float)
         if value.dtype == object:
-            return np.array(
-                [float(v) if isinstance(v, (bool, np.bool_)) else v for v in value.ravel()], dtype=object
-            )
+            return np.array([float(v) if isinstance(v, (bool, np.bool_)) else v for v in value.ravel()], dtype=object)
         return value
     if isinstance(value, str):
         # A quoted text from the formula is text even when it spells an error.

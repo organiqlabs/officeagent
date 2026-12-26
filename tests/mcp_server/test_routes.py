@@ -13,16 +13,7 @@ import pytest
 
 from plugin.mcp_server.routes import HttpRouteRegistry
 
-_SAMPLE_ROUTES = (
-    ("POST", "/mcp"),
-    ("GET", "/mcp"),
-    ("DELETE", "/mcp"),
-    ("POST", "/sse"),
-    ("POST", "/messages"),
-    ("GET", "/sse"),
-    ("GET", "/debug"),
-    ("POST", "/debug"),
-)
+_SAMPLE_ROUTES = (("POST", "/mcp"), ("GET", "/mcp"), ("DELETE", "/mcp"), ("POST", "/sse"), ("POST", "/messages"), ("GET", "/sse"), ("GET", "/debug"), ("POST", "/debug"))
 
 
 def _handler(body, headers, query):
@@ -119,12 +110,7 @@ def test_mcp_module_toggle_keeps_route_snapshots_consistent(monkeypatch) -> None
     from plugin.mcp_server import McpModule
 
     services = MagicMock()
-    services.config.proxy_for.return_value = {
-        "mcp_enabled": False,
-        "mcp_port": 18765,
-        "host": "127.0.0.1",
-        "use_ssl": False,
-    }
+    services.config.proxy_for.return_value = {"mcp_enabled": False, "mcp_port": 18765, "host": "127.0.0.1", "use_ssl": False}
     monkeypatch.setattr("plugin.mcp_server.reload_cors_policy_from_config", lambda *_a, **_k: None)
 
     mod = McpModule()
@@ -179,13 +165,7 @@ def test_register_mcp_routes_watches_open_document_types(monkeypatch):
     from plugin.mcp_server import McpModule
 
     services = MagicMock()
-    monkeypatch.setattr("plugin.mcp_server.get_config", lambda key: {
-        "mcp.mcp_enabled": False,
-        "mcp.mcp_port": 18765,
-        "mcp.host": "127.0.0.1",
-        "mcp.use_ssl": False,
-        "mcp.tunnel_enabled": False,
-    }.get(key))
+    monkeypatch.setattr("plugin.mcp_server.get_config", lambda key: {"mcp.mcp_enabled": False, "mcp.mcp_port": 18765, "mcp.host": "127.0.0.1", "mcp.use_ssl": False, "mcp.tunnel_enabled": False}.get(key))
     monkeypatch.setattr("plugin.mcp_server.reload_cors_policy_from_config", lambda *_a, **_k: None)
 
     mod = McpModule()
@@ -214,13 +194,7 @@ def test_get_debug_route_reads_client_address(monkeypatch):
 
     monkeypatch.setattr("plugin.mcp_server.mcp_protocol.secrets.token_urlsafe", lambda _n: "known-token")
     monkeypatch.setattr("plugin.mcp_server.reload_cors_policy_from_config", lambda *_a, **_k: None)
-    monkeypatch.setattr("plugin.mcp_server.get_config", lambda key: {
-        "mcp.mcp_enabled": False,
-        "mcp.mcp_port": 18765,
-        "mcp.host": "127.0.0.1",
-        "mcp.use_ssl": False,
-        "mcp.tunnel_enabled": False,
-    }.get(key))
+    monkeypatch.setattr("plugin.mcp_server.get_config", lambda key: {"mcp.mcp_enabled": False, "mcp.mcp_port": 18765, "mcp.host": "127.0.0.1", "mcp.use_ssl": False, "mcp.tunnel_enabled": False}.get(key))
 
     services = MagicMock()
     mod = McpModule()

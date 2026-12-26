@@ -27,18 +27,7 @@ class ClonedShape(NamedTuple):
     empty_group_message: str | None  # set, not raised
 
 
-TEXT_CHAR_PROPS: tuple[str, ...] = (
-    "CharHeight",
-    "CharFontName",
-    "CharWeight",
-    "CharPosture",
-    "CharColor",
-    "CharUnderline",
-    "CharStrikeout",
-    "CharEscapement",
-    "CharKerning",
-    "CharLetterSpacing",
-)
+TEXT_CHAR_PROPS: tuple[str, ...] = ("CharHeight", "CharFontName", "CharWeight", "CharPosture", "CharColor", "CharUnderline", "CharStrikeout", "CharEscapement", "CharKerning", "CharLetterSpacing")
 
 SHAPE_CLONE_PROPS: tuple[str, ...] = (
     "Name",
@@ -73,11 +62,7 @@ SHAPE_CLONE_PROPS: tuple[str, ...] = (
 
 _FILL_STYLE_NAMES = {0: "none", 1: "solid", 2: "gradient", 3: "hatch", 4: "bitmap"}
 
-FILL_STYLE_PROPS: dict[str, tuple[str, str | None]] = {
-    "solid": ("FillColor", None),
-    "gradient": ("FillGradient", "FillTransparenceGradient"),
-    "hatch": ("FillHatch", None),
-}
+FILL_STYLE_PROPS: dict[str, tuple[str, str | None]] = {"solid": ("FillColor", None), "gradient": ("FillGradient", "FillTransparenceGradient"), "hatch": ("FillHatch", None)}
 
 
 def fill_style_kind(val: Any) -> str:
@@ -152,13 +137,7 @@ def copy_prop(dest: Any, src: Any, name: str) -> str:
     return "rejected"
 
 
-def reimport_graphic(
-    uno_ctx: Any,
-    src_shape: Any,
-    dest_shape: Any,
-    *,
-    image_path: str | None = None,
-) -> bool:
+def reimport_graphic(uno_ctx: Any, src_shape: Any, dest_shape: Any, *, image_path: str | None = None) -> bool:
     """Attach a graphic without sharing the Hidden source SfxItemPool (shared by design chrome and ppt_master)."""
     if uno_ctx is None:
         return False
@@ -195,13 +174,7 @@ def reimport_graphic(
         try:
             os.close(fd)
             url = path_to_file_url(path)
-            provider.storeGraphic(
-                graphic,
-                (
-                    create_property_value("URL", url),
-                    create_property_value("MimeType", mime),
-                ),
-            )
+            provider.storeGraphic(graphic, (create_property_value("URL", url), create_property_value("MimeType", mime)))
             new_graphic = provider.queryGraphic((create_property_value("URL", url),))
             if new_graphic is None or new_graphic is graphic:
                 continue
@@ -219,17 +192,7 @@ def reimport_graphic(
     return False
 
 
-def _fill_clone(
-    dest_doc: Any,
-    clone: Any,
-    src_shape: Any,
-    shape_type: str,
-    *,
-    uno_ctx: Any,
-    image_paths: list[str | None] | None,
-    shape_index: int,
-    warnings: list[str] | None,
-) -> ClonedShape:
+def _fill_clone(dest_doc: Any, clone: Any, src_shape: Any, shape_type: str, *, uno_ctx: Any, image_paths: list[str | None] | None, shape_index: int, warnings: list[str] | None) -> ClonedShape:
     """Copy *src_shape* onto *clone*, which is already in its container."""
     warn_start = len(warnings) if warnings is not None else 0
 
@@ -260,12 +223,7 @@ def _fill_clone(
     graphic_reimports = 0
     if "GraphicObject" in shape_type:
         img_path = image_paths.pop(0) if image_paths else None
-        reimported = reimport_graphic(
-            uno_ctx,
-            src_shape,
-            clone,
-            image_path=img_path,
-        )
+        reimported = reimport_graphic(uno_ctx, src_shape, clone, image_path=img_path)
         graphic_shapes += 1
         if reimported:
             graphic_reimports += 1
@@ -281,15 +239,7 @@ def _fill_clone(
         empty_group_message: str | None = None
         for child_idx in range(src_child_count):
             src_child = src_shape.getByIndex(child_idx)
-            child_result = clone_shape(
-                dest_doc,
-                clone,
-                src_child,
-                uno_ctx=uno_ctx,
-                image_paths=image_paths,
-                shape_index=child_idx,
-                warnings=warnings,
-            )
+            child_result = clone_shape(dest_doc, clone, src_child, uno_ctx=uno_ctx, image_paths=image_paths, shape_index=child_idx, warnings=warnings)
             graphic_shapes += child_result.graphic_shapes
             graphic_reimports += child_result.graphic_reimports
             if child_result.empty_group_message is not None:
@@ -303,17 +253,9 @@ def _fill_clone(
                     raise
                 dest_child_count = 0
             if src_child_count > 0 and dest_child_count == 0:
-                empty_group_message = (
-                    f"Cloned group on shape {shape_index} has no children (expected {src_child_count})."
-                )
+                empty_group_message = f"Cloned group on shape {shape_index} has no children (expected {src_child_count})."
         if empty_group_message is not None:
-            return ClonedShape(
-                shape=clone,
-                shape_type=shape_type,
-                graphic_shapes=graphic_shapes,
-                graphic_reimports=graphic_reimports,
-                empty_group_message=empty_group_message,
-            )
+            return ClonedShape(shape=clone, shape_type=shape_type, graphic_shapes=graphic_shapes, graphic_reimports=graphic_reimports, empty_group_message=empty_group_message)
 
     try:
         src_get_text: Any = getattr(src_shape, "getText", None)
@@ -352,25 +294,10 @@ def _fill_clone(
     copy_prop(clone, src_shape, "Position")
     copy_prop(clone, src_shape, "Size")
     log.debug("clone_shape index=%s type=%s warnings=%s", shape_index, shape_type, warnings[warn_start:] if warnings is not None else [])
-    return ClonedShape(
-        shape=clone,
-        shape_type=shape_type,
-        graphic_shapes=graphic_shapes,
-        graphic_reimports=graphic_reimports,
-        empty_group_message=None,
-    )
+    return ClonedShape(shape=clone, shape_type=shape_type, graphic_shapes=graphic_shapes, graphic_reimports=graphic_reimports, empty_group_message=None)
 
 
-def clone_shape(
-    dest_doc: Any,
-    dest_container: Any,
-    src_shape: Any,
-    *,
-    uno_ctx: Any = None,
-    image_paths: list[str | None] | None = None,
-    shape_index: int = 0,
-    warnings: list[str] | None = None,
-) -> ClonedShape:
+def clone_shape(dest_doc: Any, dest_container: Any, src_shape: Any, *, uno_ctx: Any = None, image_paths: list[str | None] | None = None, shape_index: int = 0, warnings: list[str] | None = None) -> ClonedShape:
     """Create a dest-owned shape, add it, then copy visual props + geometry.
 
     A clone that fails part way (other than by disposal) is removed from *dest_container* before the error propagates.
@@ -397,16 +324,7 @@ def clone_shape(
 
     dest_container.add(clone)
     try:
-        return _fill_clone(
-            dest_doc,
-            clone,
-            src_shape,
-            shape_type,
-            uno_ctx=uno_ctx,
-            image_paths=image_paths,
-            shape_index=shape_index,
-            warnings=warnings,
-        )
+        return _fill_clone(dest_doc, clone, src_shape, shape_type, uno_ctx=uno_ctx, image_paths=image_paths, shape_index=shape_index, warnings=warnings)
     except Exception as exc:
         # Skip cleanup when disposed (container is gone); best_effort keeps the original clone error on top.
         if not is_disposal(exc):

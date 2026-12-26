@@ -19,10 +19,7 @@ def test_get_tool_json_schema_normalizes_nullable_scalars():
     class DummyImageTool(Tool):
         name = "image_generate"
         description = "Generate an image"
-        inputs = {
-            "prompt": {"type": "string", "description": "The prompt", "nullable": False},
-            "source_image": {"type": "string", "description": "Optional image", "nullable": True},
-        }
+        inputs = {"prompt": {"type": "string", "description": "The prompt", "nullable": False}, "source_image": {"type": "string", "description": "Optional image", "nullable": True}}
         output_type = "string"
         skip_forward_signature_validation = True
 
@@ -42,12 +39,7 @@ def test_get_tool_json_schema_normalizes_nullable_scalars():
 def test_tool_call_observation_json_for_dict_and_list():
     from plugin.contrib.smolagents.agents import ToolCallingAgent, ToolOutput
     from plugin.contrib.smolagents.memory import ActionStep
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.contrib.smolagents.tools import Tool
 
     results: dict[str, Any] = {}
@@ -66,11 +58,7 @@ def test_tool_call_observation_json_for_dict_and_list():
     agent = ToolCallingAgent(tools=[tool], model=MagicMock(), final_answer_tool_name="final_answer")
 
     def run_call(call_id: str, key_arg: str) -> ToolOutput:
-        tc = ChatMessageToolCall(
-            function=ChatMessageToolCallFunction(name="custom_tool", arguments={"key": key_arg}),
-            id=call_id,
-            type="function",
-        )
+        tc = ChatMessageToolCall(function=ChatMessageToolCallFunction(name="custom_tool", arguments={"key": key_arg}), id=call_id, type="function")
         msg = ChatMessage(role=MessageRole.ASSISTANT, tool_calls=[tc])
         outputs = list(agent.process_tool_calls(msg, ActionStep(step_number=1, timing=MagicMock())))
         tool_outs = [o for o in outputs if isinstance(o, ToolOutput)]

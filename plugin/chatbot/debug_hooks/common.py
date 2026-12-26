@@ -75,24 +75,10 @@ def _fake_child_python() -> str:
     return resolve_libreoffice_python() or sys.executable
 
 
-def _fresh_or_update_fake_state(
-    state: dict[str, Any], mode: str, saved: dict[str, Any] | None, **extra: Any
-) -> dict[str, Any]:
+def _fresh_or_update_fake_state(state: dict[str, Any], mode: str, saved: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
     saved_copy = dict(saved) if saved is not None else None
     if not state or state.get("mode") != mode:
-        new_state: dict[str, Any] = {
-            "mode": mode,
-            "interpreter": _fake_child_python(),
-            "spawn_count": 0,
-            "pids": [],
-            "alive": [],
-            "returncodes": {},
-            "overlap_spawns": 0,
-            "max_alive": 0,
-            "argv0s": [],
-            "requested_basenames": [],
-            "saved": saved_copy,
-        }
+        new_state: dict[str, Any] = {"mode": mode, "interpreter": _fake_child_python(), "spawn_count": 0, "pids": [], "alive": [], "returncodes": {}, "overlap_spawns": 0, "max_alive": 0, "argv0s": [], "requested_basenames": [], "saved": saved_copy}
         new_state.update(extra)
         return new_state
     state["saved"] = saved_copy

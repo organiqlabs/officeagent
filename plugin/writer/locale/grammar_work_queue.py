@@ -118,16 +118,7 @@ def next_enqueue_seq() -> int:
     return next(_ENQUEUE_SEQ_COUNTER)
 
 
-def enqueue_misses(
-    work_queue: Any,
-    ctx: Any,
-    a_doc_id: str,
-    loc_key: str,
-    uncached_spans: list[tuple[int, int, str]],
-    provider: str,
-    checker_identity: str,
-    paragraph_text: str,
-) -> None:
+def enqueue_misses(work_queue: Any, ctx: Any, a_doc_id: str, loc_key: str, uncached_spans: list[tuple[int, int, str]], provider: str, checker_identity: str, paragraph_text: str) -> None:
     """Enqueue uncached sentences for background processing."""
     count = len(uncached_spans)
     if count:
@@ -137,32 +128,8 @@ def enqueue_misses(
         seq = next_enqueue_seq()
         complete_sentence = looks_complete_sentence(sent_text)
         inflight_key = grammar_inflight_key(a_doc_id, loc_key, sent_text, complete_sentence)
-        grammar_obs(
-            "do_proofreading_enqueue",
-            doc_id=a_doc_id,
-            grammar_bcp47=loc_key,
-            inflight_key=inflight_key,
-            enqueue_seq=seq,
-            n_start=sent_start,
-            n_end=sent_end,
-            slice_len=len(sent_text),
-            partial_sentence_arg=not complete_sentence,
-        )
-        work_queue.enqueue(
-            GrammarWorkItem(
-                ctx=ctx,
-                text=sent_text,
-                grammar_bcp47=loc_key,
-                partial_sentence=not complete_sentence,
-                doc_id=a_doc_id,
-                inflight_key=inflight_key,
-                enqueue_seq=seq,
-                provider=provider,
-                n_start=sent_start,
-                checker_identity=checker_identity,
-                paragraph_text=paragraph_text,
-            )
-        )
+        grammar_obs("do_proofreading_enqueue", doc_id=a_doc_id, grammar_bcp47=loc_key, inflight_key=inflight_key, enqueue_seq=seq, n_start=sent_start, n_end=sent_end, slice_len=len(sent_text), partial_sentence_arg=not complete_sentence)
+        work_queue.enqueue(GrammarWorkItem(ctx=ctx, text=sent_text, grammar_bcp47=loc_key, partial_sentence=not complete_sentence, doc_id=a_doc_id, inflight_key=inflight_key, enqueue_seq=seq, provider=provider, n_start=sent_start, checker_identity=checker_identity, paragraph_text=paragraph_text))
 
 
 class GrammarWorkQueue:
@@ -186,31 +153,18 @@ class GrammarWorkQueue:
             latest = self._latest_seq.get(inflight_key)
             return latest is not None and enqueue_seq < latest
 
-    def filter_stale_and_group(
-        self,
-        items: list[GrammarWorkItem],
-    ) -> dict[tuple[str, str, str, str], list[GrammarWorkItem]]:
+    def filter_stale_and_group(self, items: list[GrammarWorkItem]) -> dict[tuple[str, str, str, str], list[GrammarWorkItem]]:
         """Drop stale items and group the rest by ``(doc_id, grammar_bcp47, provider, checker_identity)``."""
         groups: dict[tuple[str, str, str, str], list[GrammarWorkItem]] = defaultdict(list)
         stale_count = 0
         for item in items:
             if self.inflight_superseded(item.inflight_key, item.enqueue_seq):
-                grammar_obs(
-                    "queue_stale_skip",
-                    doc_id=item.doc_id,
-                    locale=item.grammar_bcp47,
-                    seq=item.enqueue_seq,
-                    inflight_key=item.inflight_key,
-                )
+                grammar_obs("queue_stale_skip", doc_id=item.doc_id, locale=item.grammar_bcp47, seq=item.enqueue_seq, inflight_key=item.inflight_key)
                 stale_count += 1
                 continue
             groups[(item.doc_id, item.grammar_bcp47, item.provider, item.checker_identity)].append(item)
         if stale_count > 0:
-            grammar_obs(
-                "batch_stats",
-                sentences_stale_skipped=stale_count,
-                survivor_count=sum(len(v) for v in groups.values()),
-            )
+            grammar_obs("batch_stats", sentences_stale_skipped=stale_count, survivor_count=sum(len(v) for v in groups.values()))
         return dict(groups)
 
     def note_inflight_generation(self, inflight_key: str, enqueue_seq: int, checker_identity: str) -> bool:
@@ -278,20 +232,9 @@ class GrammarWorkQueue:
         if item.partial_sentence:
             newer_seq = self._record_generation(item.inflight_key, item.enqueue_seq, item.checker_identity)
             if newer_seq is not None:
-                log.error(
-                    "[grammar] queue enqueue: out-of-order seq detected for key=%s: incoming seq=%s < latest seq=%s; stale detection may be unreliable",
-                    item.inflight_key,
-                    item.enqueue_seq,
-                    newer_seq,
-                )
+                log.error("[grammar] queue enqueue: out-of-order seq detected for key=%s: incoming seq=%s < latest seq=%s; stale detection may be unreliable", item.inflight_key, item.enqueue_seq, newer_seq)
         elif self._keep_current_complete_generation(item.inflight_key, item.enqueue_seq, item.checker_identity):
-            grammar_obs(
-                "queue_duplicate_complete",
-                doc_id=item.doc_id,
-                locale=item.grammar_bcp47,
-                seq=item.enqueue_seq,
-                inflight_key=item.inflight_key,
-            )
+            grammar_obs("queue_duplicate_complete", doc_id=item.doc_id, locale=item.grammar_bcp47, seq=item.enqueue_seq, inflight_key=item.inflight_key)
         grammar_obs(
             "queue_enqueue",
             sentences_queued=1,
@@ -361,20 +304,10 @@ class GrammarWorkQueue:
             # Cycle: grammar_worker imports GrammarWorkItem and GrammarWorkQueue from this module at its top.
             import plugin.writer.locale.grammar_worker as grammar_worker
 
-            grammar_obs(
-                "queue_drain_batch",
-                batch_size=len(batch),
-                seqs=tuple(x.enqueue_seq for x in batch),
-                keys=tuple(x.inflight_key for x in batch),
-            )
+            grammar_obs("queue_drain_batch", batch_size=len(batch), seqs=tuple(x.enqueue_seq for x in batch), keys=tuple(x.inflight_key for x in batch))
             groups = self.filter_stale_and_group(batch)
             for (doc_id, locale, _prov, _ident), group_items in groups.items():
-                grammar_obs(
-                    "queue_execute_batch",
-                    doc_id=doc_id,
-                    locale=locale,
-                    item_count=len(group_items),
-                )
+                grammar_obs("queue_execute_batch", doc_id=doc_id, locale=locale, item_count=len(group_items))
                 grammar_worker.run_llm_and_cache_batch(group_items, grammar_queue_instance=self)
 
         def _slurp(deadline: float) -> bool:

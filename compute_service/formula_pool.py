@@ -90,15 +90,7 @@ class FormulaProcessPool(BaseProcessPool):
         self._sessions: dict[str, _Session] = {}
         self._session_locks: dict[str, _SessionGate] = {}
         self._recycling: set[BaseProcessWorker] = set()
-        super().__init__(
-            script_path=_WORKER_SCRIPT,
-            num_workers=cfg.workers,
-            default_timeout_sec=cfg.default_timeout_sec,
-            max_tasks=cfg.worker_max_tasks,
-            worker_name="Formula worker",
-            idle_worker_ttl_sec=cfg.idle_worker_ttl_sec,
-            max_payload_bytes=COMPUTE_MAX_PAYLOAD_BYTES,
-        )
+        super().__init__(script_path=_WORKER_SCRIPT, num_workers=cfg.workers, default_timeout_sec=cfg.default_timeout_sec, max_tasks=cfg.worker_max_tasks, worker_name="Formula worker", idle_worker_ttl_sec=cfg.idle_worker_ttl_sec, max_payload_bytes=COMPUTE_MAX_PAYLOAD_BYTES)
 
     def _clear_pool_state_unlocked(self) -> None:
         # A pool kept after shutdown advertises no sessions.
@@ -337,14 +329,7 @@ class FormulaProcessPool(BaseProcessPool):
             target_worker = self._select_shared_worker(session_id)
         return _SharedAdmission(worker=target_worker, had_binding=had_binding)
 
-    def _run_execution(
-        self,
-        leased: BaseProcessWorker,
-        payload: dict[str, Any],
-        clock: Deadline,
-        req_id: str | None,
-        expect_namespace: bool = False,
-    ) -> dict[str, Any]:
+    def _run_execution(self, leased: BaseProcessWorker, payload: dict[str, Any], clock: Deadline, req_id: str | None, expect_namespace: bool = False) -> dict[str, Any]:
         """Send execution payload to leased worker and return response envelope.
 
         The caller already checked *clock* after the lease. The child alarm is
@@ -360,23 +345,12 @@ class FormulaProcessPool(BaseProcessPool):
         host_timeout = child_alarm + HOST_IPC_READ_GRACE_SEC
         return leased.execute(payload, timeout_sec=host_timeout, req_id=req_id)
 
-    def _finalize_session(
-        self,
-        leased: BaseProcessWorker,
-        session_id: str | None,
-        *,
-        result: dict[str, Any] | None = None,
-    ) -> None:
+    def _finalize_session(self, leased: BaseProcessWorker, session_id: str | None, *, result: dict[str, Any] | None = None) -> None:
         """Record the session (the only insert into ``_sessions``) after a cell ran, then release *leased*."""
         try:
             with self._cond:
                 # shutdown() already cleared _sessions; an execute still in flight must not re-insert its row.
-                if (
-                    not self._is_shutdown
-                    and session_id is not None
-                    and result is not None
-                    and result.get("code") not in ec.UNRUN_RESULT_CODES
-                ):
+                if not self._is_shutdown and session_id is not None and result is not None and result.get("code") not in ec.UNRUN_RESULT_CODES:
                     now = time.monotonic()
                     sess = self._sessions.get(session_id)
                     # An existing row whose child is gone goes stale so the next call reports session_reset.
@@ -390,31 +364,12 @@ class FormulaProcessPool(BaseProcessPool):
                                 sess.stale_since = now
                         else:
                             sess.stale_since = None
-                    elif not (
-                        leased.child is None
-                        and result.get("code") == ec.EXECUTION_TIMEOUT
-                        and result.get("result_json") is None
-                    ):
-                        self._sessions[session_id] = _Session(
-                            worker=leased,
-                            child=leased.child,
-                            stale_since=now if leased.child is None else None,
-                        )
+                    elif not (leased.child is None and result.get("code") == ec.EXECUTION_TIMEOUT and result.get("result_json") is None):
+                        self._sessions[session_id] = _Session(worker=leased, child=leased.child, stale_since=now if leased.child is None else None)
         finally:
             self.release_worker(leased)
 
-    def execute(
-        self,
-        code: str,
-        *,
-        data_json: bytes | None = None,
-        session_id: str | None = None,
-        init_script: str | None = None,
-        req_id: str | None = None,
-        deadline: Deadline,
-        reset_to_init: bool = False,
-        calc_settings: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    def execute(self, code: str, *, data_json: bytes | None = None, session_id: str | None = None, init_script: str | None = None, req_id: str | None = None, deadline: Deadline, reset_to_init: bool = False, calc_settings: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute formula code on an appropriate worker subprocess.
 
         One execution convention: raw ``data_json`` bytes in, the worker's envelope
@@ -442,13 +397,7 @@ class FormulaProcessPool(BaseProcessPool):
         if deadline.usable() is None:
             return error_dict(ec.QUEUE_TIMEOUT, "Request deadline expired before a worker lease.", req_id=req_id)
 
-        payload: dict[str, Any] = {
-            "id": req_id,
-            "code": code,
-            "session_id": session_id,
-            "init_script": init_script,
-            "image_formats": list(self._image_formats),
-        }
+        payload: dict[str, Any] = {"id": req_id, "code": code, "session_id": session_id, "init_script": init_script, "image_formats": list(self._image_formats)}
         if data_json is not None:
             payload["data_json"] = bytes(data_json)
         if reset_to_init and session_id is not None:
@@ -457,9 +406,7 @@ class FormulaProcessPool(BaseProcessPool):
             payload["calc_settings"] = calc_settings
 
         gate = (
-            self._session_gate(session_id, max(deadline.left(), 0.0))
-            if session_id is not None
-            else nullcontext(True)  # None would look like a gate miss
+            self._session_gate(session_id, max(deadline.left(), 0.0)) if session_id is not None else nullcontext(True)  # None would look like a gate miss
         )
         with gate as entered:
             if not entered:
@@ -491,13 +438,7 @@ class FormulaProcessPool(BaseProcessPool):
                 if deadline.usable() is None:
                     result = error_dict(ec.QUEUE_TIMEOUT, "Request deadline expired before a worker lease.", req_id=req_id)
                     return result
-                result = self._run_execution(
-                    leased,
-                    payload=payload,
-                    clock=deadline,
-                    req_id=req_id,
-                    expect_namespace=(admission is not None and admission.had_binding),
-                )
+                result = self._run_execution(leased, payload=payload, clock=deadline, req_id=req_id, expect_namespace=(admission is not None and admission.had_binding))
                 return result
             finally:
                 self._finalize_session(leased, session_id, result=result)

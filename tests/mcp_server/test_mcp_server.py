@@ -10,6 +10,7 @@ from plugin.mcp_server.server import HttpServer, HttpTransport, drain_request_bo
 from tests.harness.strip_bundle import skip_if_release_build
 from tests.mcp_server.conftest import MockHandler
 
+
 def test_handle_mcp_post_unsupported_protocol_drains_and_closes():
     """400 protocol-version rejection must drain the body, close cleanly, and frame the JSON."""
     services = MagicMock()
@@ -89,12 +90,7 @@ def test_drain_request_body_other_error_propagates():
 
 def test_write_http_json_and_close_drains_and_sends_connection_close():
     handler = MockHandler({"Content-Length": "5"}, b"hello")
-    write_http_json_and_close(
-        handler,
-        400,
-        {"error": "bad"},
-        extra_headers=lambda h: h.send_header("X-Test", "1"),
-    )
+    write_http_json_and_close(handler, 400, {"error": "bad"}, extra_headers=lambda h: h.send_header("X-Test", "1"))
     assert handler.sent_responses == [400]
     assert handler.rfile.read() == b""
     assert handler.close_connection is True
@@ -185,14 +181,11 @@ def test_handle_mcp_post_routing():
     mcp_protocol = MCPProtocolHandler(services)
 
     # We patch _handle_mcp to just record the call, to verify parameters
-    with patch.object(mcp_protocol, '_handle_mcp') as mock_handle_mcp:
+    with patch.object(mcp_protocol, "_handle_mcp") as mock_handle_mcp:
         body_data = {"jsonrpc": "2.0", "method": "test"}
         body_bytes = json.dumps(body_data).encode("utf-8")
 
-        headers = {
-            "Content-Length": str(len(body_bytes)),
-            "X-Document-URL": "file:///test/doc.odt"
-        }
+        headers = {"Content-Length": str(len(body_bytes)), "X-Document-URL": "file:///test/doc.odt"}
 
         handler = MockHandler(headers, body_bytes)
 
@@ -208,12 +201,13 @@ def test_handle_mcp_post_routing():
         # Verify X-Document-URL logic
         assert kwargs.get("document_url") == "file:///test/doc.odt"
 
+
 def test_handle_mcp_post_no_doc_url():
     """Test handle_mcp_post with missing X-Document-URL header."""
     services = MagicMock()
     mcp_protocol = MCPProtocolHandler(services)
 
-    with patch.object(mcp_protocol, '_handle_mcp') as mock_handle_mcp:
+    with patch.object(mcp_protocol, "_handle_mcp") as mock_handle_mcp:
         body_bytes = b'{"jsonrpc": "2.0", "method": "test"}'
         headers = {"Content-Length": str(len(body_bytes))}
         handler = MockHandler(headers, body_bytes)
@@ -223,13 +217,14 @@ def test_handle_mcp_post_no_doc_url():
         args, kwargs = mock_handle_mcp.call_args
         assert kwargs.get("document_url") is None
 
+
 def test_handle_mcp_post_invalid_json():
     """Test handle_mcp_post with invalid JSON body."""
     services = MagicMock()
     mcp_protocol = MCPProtocolHandler(services)
 
-    with patch.object(mcp_protocol, '_handle_mcp') as mock_handle_mcp:
-        body_bytes = b'{invalid_json}'
+    with patch.object(mcp_protocol, "_handle_mcp") as mock_handle_mcp:
+        body_bytes = b"{invalid_json}"
         headers = {"Content-Length": str(len(body_bytes))}
         handler = MockHandler(headers, body_bytes)
 
@@ -245,15 +240,11 @@ def test_handle_mcp_post_invalid_json():
         assert response_data.get("status") == "error"
         assert response_data.get("code") == "PARSE_ERROR"
 
+
 def test_send_cors_headers_preflight_mode():
     from plugin.mcp_server.cors import send_cors_headers
 
-    handler = MockHandler(
-        {
-            "Origin": "http://localhost:3000",
-            "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version",
-        }
-    )
+    handler = MockHandler({"Origin": "http://localhost:3000", "Access-Control-Request-Headers": "content-type, Mcp-Protocol-Version"})
     send_cors_headers(handler, preflight=True)
     headers_dict = dict(handler.sent_headers)
     assert headers_dict.get("Access-Control-Max-Age") == "86400"
@@ -300,12 +291,13 @@ def test_handle_mcp_post_missing_content_length():
     assert response_data["error"].get("code") == -32600
     assert "Invalid JSON-RPC" in response_data["error"].get("message", "")
 
+
 def test_handle_mcp_post_negative_content_length():
     """Test negative Content-Length header returns a 400 Bad Request error."""
     services = MagicMock()
     mcp_protocol = MCPProtocolHandler(services)
 
-    with patch.object(mcp_protocol, '_handle_mcp') as mock_handle_mcp:
+    with patch.object(mcp_protocol, "_handle_mcp") as mock_handle_mcp:
         body_bytes = b'{"jsonrpc": "2.0", "method": "test"}'
         headers = {"Content-Length": "-100"}
         handler = MockHandler(headers, body_bytes)
@@ -454,10 +446,7 @@ def test_read_json_body_rejects_chunked_and_drains_bounded():
     assert _has_connection_close(chunked)
 
     ping_bytes = b'{"jsonrpc":"2.0","method":"ping"}'
-    with_both = _bare_generic_handler(
-        {"Content-Length": str(len(ping_bytes)), "Transfer-Encoding": "Chunked"},
-        ping_bytes,
-    )
+    with_both = _bare_generic_handler({"Content-Length": str(len(ping_bytes)), "Transfer-Encoding": "Chunked"}, ping_bytes)
     assert read_json_body(with_both) is None
     assert with_both.rfile.read() == b""
     status, body = _response_json(with_both)
@@ -467,10 +456,7 @@ def test_read_json_body_rejects_chunked_and_drains_bounded():
     assert with_both.close_connection is True
     assert _has_connection_close(with_both)
 
-    identity = _bare_generic_handler(
-        {"Transfer-Encoding": "identity", "Content-Length": str(len(b"{}"))},
-        b"{}",
-    )
+    identity = _bare_generic_handler({"Transfer-Encoding": "identity", "Content-Length": str(len(b"{}"))}, b"{}")
     assert read_json_body(identity) == {}
 
 
@@ -521,11 +507,7 @@ def test_write_http_json_and_close_shuts_down_write_side_and_caps_drain():
     assert known_events[1].startswith("timeout:")
 
 
-@pytest.mark.parametrize(
-    "headers",
-    [{"Transfer-Encoding": "chunked"}, {"Content-Length": "1024"}],
-    ids=["chunked", "known_length"],
-)
+@pytest.mark.parametrize("headers", [{"Transfer-Encoding": "chunked"}, {"Content-Length": "1024"}], ids=["chunked", "known_length"])
 def test_drain_request_body_discard_stops_at_total_deadline(monkeypatch, headers):
     import socket
     import threading
@@ -551,11 +533,7 @@ def test_drain_request_body_discard_stops_at_total_deadline(monkeypatch, headers
 
     sender = threading.Thread(target=_trickle, daemon=True)
     rfile = a.makefile("rb", -1)
-    handler = SimpleNamespace(
-        headers=headers,
-        connection=a,
-        rfile=rfile,
-    )
+    handler = SimpleNamespace(headers=headers, connection=a, rfile=rfile)
     sender.start()
     try:
         drain_request_body(handler)
@@ -600,28 +578,7 @@ def test_cors_write_forbidden_writes_403_before_shutdown_and_drain():
 
 @pytest.mark.parametrize(
     ("headers_text", "body", "expected_status"),
-    [
-        (
-            "Transfer-Encoding: chunked\r\n",
-            b"5\r\nhello\r\n0\r\n\r\n",
-            400,
-        ),
-        (
-            f"Content-Length: {4 * 1024 * 1024 + 1024}\r\n",
-            b"x" * (4 * 1024 * 1024 + 1024),
-            413,
-        ),
-        (
-            "Content-Length: -1\r\n",
-            b"{}",
-            400,
-        ),
-        (
-            "Content-Length: not-a-number\r\n",
-            b"x" * 16384,
-            400,
-        ),
-    ],
+    [("Transfer-Encoding: chunked\r\n", b"5\r\nhello\r\n0\r\n\r\n", 400), (f"Content-Length: {4 * 1024 * 1024 + 1024}\r\n", b"x" * (4 * 1024 * 1024 + 1024), 413), ("Content-Length: -1\r\n", b"{}", 400), ("Content-Length: not-a-number\r\n", b"x" * 16384, 400)],
     ids=["chunked_400", "oversized_413", "negative_length_400", "invalid_length_400"],
 )
 def test_read_json_body_refusals_deliver_response_over_tcp_without_rst(headers_text, body, expected_status):
@@ -639,13 +596,7 @@ def test_read_json_body_refusals_deliver_response_over_tcp_without_rst(headers_t
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     try:
-        req_head = (
-            f"POST /echo HTTP/1.1\r\n"
-            f"Host: 127.0.0.1:{port}\r\n"
-            f"Content-Type: application/json\r\n"
-            f"{headers_text}"
-            f"Connection: close\r\n\r\n"
-        ).encode("ascii")
+        req_head = (f"POST /echo HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n{headers_text}Connection: close\r\n\r\n").encode("ascii")
         with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
             sock.sendall(req_head)
             sock.sendall(body)
@@ -808,7 +759,7 @@ def test_handle_mcp_post_truncated_json():
     services = MagicMock()
     mcp_protocol = MCPProtocolHandler(services)
 
-    with patch.object(mcp_protocol, '_handle_mcp') as mock_handle_mcp:
+    with patch.object(mcp_protocol, "_handle_mcp") as mock_handle_mcp:
         # A valid json but we say it's much longer than it is.
         # Wait, if we use a valid json but rfile.read returns it, it might still parse valid!
         # Let's provide an actual truncated json.
@@ -824,6 +775,7 @@ def test_handle_mcp_post_truncated_json():
         response_data = json.loads(handler.wfile.getvalue().decode("utf-8"))
         assert response_data.get("status") == "error"
         assert response_data.get("code") == "PARSE_ERROR"
+
 
 def test_handle_mcp_invalid_json_rpc():
     """Test when JSON-RPC method format is unknown or invalid.
@@ -848,6 +800,7 @@ def test_handle_mcp_invalid_json_rpc():
     assert response_data["error"].get("code") == -32601  # Method not found
     assert "Unknown method" in response_data["error"].get("message", "")
 
+
 def test_handle_mcp_raises():
     """Ensure when _handle_mcp raises or its internal handler raises,
     the server returns a stable error envelope (500)."""
@@ -855,7 +808,7 @@ def test_handle_mcp_raises():
     mcp_protocol = MCPProtocolHandler(services)
 
     # We patch _mcp_ping (a valid method) to raise an exception
-    with patch.object(mcp_protocol, '_mcp_ping', side_effect=Exception("Test Internal Error")):
+    with patch.object(mcp_protocol, "_mcp_ping", side_effect=Exception("Test Internal Error")):
         body_data = {"jsonrpc": "2.0", "method": "ping", "id": 42}
         body_bytes = json.dumps(body_data).encode("utf-8")
         headers = {"Content-Length": str(len(body_bytes))}

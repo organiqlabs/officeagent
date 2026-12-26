@@ -39,31 +39,128 @@ _DISCARD_ELEMENTS = frozenset({"script", "style"})
 # (``<user@example.com>``), or a known name glued to a non-delimiter
 # (``<a@b.com>``, ``<b, c>``, ``<em@x>``). ``b`` / ``i`` / ``script`` stay in
 # this set so formatting and script-body removal are unchanged.
-_HTML_ELEMENTS = frozenset({
-    "a", "abbr", "acronym", "address", "area", "article", "aside", "audio",
-    "b", "base", "bdi", "bdo", "big", "blockquote", "body", "br", "button",
-    "canvas", "caption", "center", "cite", "code", "col", "colgroup",
-    "data", "datalist", "dd", "del", "details", "dfn", "dialog", "div", "dl", "dt",
-    "em", "embed",
-    "fieldset", "figcaption", "figure", "font", "footer", "form",
-    "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html",
-    "i", "iframe", "img", "input", "ins",
-    "kbd",
-    "label", "legend", "li", "link",
-    "main", "map", "mark", "menu", "meta", "meter",
-    "nav", "noscript",
-    "object", "ol", "optgroup", "option", "output",
-    "p", "picture", "pre", "progress",
-    "q",
-    "rp", "rt", "ruby",
-    "s", "samp", "script", "search", "section", "select", "slot", "small",
-    "source", "span", "strike", "strong", "style", "sub", "summary", "sup",
-    "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead",
-    "time", "title", "tr", "track", "tt",
-    "u", "ul",
-    "var", "video",
-    "wbr",
-})
+_HTML_ELEMENTS = frozenset(
+    {
+        "a",
+        "abbr",
+        "acronym",
+        "address",
+        "area",
+        "article",
+        "aside",
+        "audio",
+        "b",
+        "base",
+        "bdi",
+        "bdo",
+        "big",
+        "blockquote",
+        "body",
+        "br",
+        "button",
+        "canvas",
+        "caption",
+        "center",
+        "cite",
+        "code",
+        "col",
+        "colgroup",
+        "data",
+        "datalist",
+        "dd",
+        "del",
+        "details",
+        "dfn",
+        "dialog",
+        "div",
+        "dl",
+        "dt",
+        "em",
+        "embed",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "font",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "head",
+        "header",
+        "hgroup",
+        "hr",
+        "html",
+        "i",
+        "iframe",
+        "img",
+        "input",
+        "ins",
+        "kbd",
+        "label",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "map",
+        "mark",
+        "menu",
+        "meta",
+        "meter",
+        "nav",
+        "noscript",
+        "object",
+        "ol",
+        "optgroup",
+        "option",
+        "output",
+        "p",
+        "picture",
+        "pre",
+        "progress",
+        "q",
+        "rp",
+        "rt",
+        "ruby",
+        "s",
+        "samp",
+        "script",
+        "search",
+        "section",
+        "select",
+        "slot",
+        "small",
+        "source",
+        "span",
+        "strike",
+        "strong",
+        "style",
+        "sub",
+        "summary",
+        "sup",
+        "table",
+        "tbody",
+        "td",
+        "template",
+        "textarea",
+        "tfoot",
+        "th",
+        "thead",
+        "time",
+        "title",
+        "tr",
+        "track",
+        "tt",
+        "u",
+        "ul",
+        "var",
+        "video",
+        "wbr",
+    }
+)
 # The limit stops prose such as ``2 < 3`` from swallowing the text after it.
 # It does not count quoted values of a real element's tag, which can be any length
 # (data-URI images, long links).
@@ -125,7 +222,7 @@ def _parse_tag(buf: str) -> _Tag:
         else:
             break
     name = "".join(name_chars)
-    rest = inner[len(name):]
+    rest = inner[len(name) :]
     stripped = rest.rstrip()
     is_empty = False
     if not is_close and stripped.endswith("/"):
@@ -153,10 +250,7 @@ def _long_value_end(text: str, start: int, quote: str, tag_so_far: str) -> int:
 _TAG_TAIL = re.compile(r"""(?:[^<>"']|"[^"]*"|'[^']*')*>""")
 
 
-def _scan_markup(
-    text: str,
-    skip_bodies: Mapping[str, re.Pattern[str]] | None = None,
-) -> Iterator[tuple[str, _Tag | None]]:
+def _scan_markup(text: str, skip_bodies: Mapping[str, re.Pattern[str]] | None = None) -> Iterator[tuple[str, _Tag | None]]:
     """Split *text* into runs in order, for whole-string callers.
 
     Yields ``(run, None)`` for text; a run that starts with ``<`` is a rejected or unclosed tag buffer
@@ -212,11 +306,7 @@ def _scan_markup(
                 end_re = skip_bodies.get(tag.name)
                 if end_re is not None:
                     close = end_re.search(text, i)
-                    i = run_start = (
-                        close.start()
-                        if close is not None and _TAG_TAIL.match(text, close.end()) is not None
-                        else n
-                    )
+                    i = run_start = close.start() if close is not None and _TAG_TAIL.match(text, close.end()) is not None else n
         else:
             tag_buf += char
             if _tag_rejected(tag_buf, skipped):
@@ -464,18 +554,8 @@ def strip_html_tags(text: str) -> str:
 
 
 # Raw-text end tokens matching HTMLParser::GetNextRawToken (svtools/source/svhtml/parhtml.cxx).
-_SEARCH_DISCARD_TAGS: dict[str, re.Pattern[str]] = {
-    "script": re.compile(r"</script(?![\w:-])", re.IGNORECASE),
-    "style": re.compile(r"</(?:style|head)(?![\w:-])|<body(?![\w:-])", re.IGNORECASE),
-}
-_SEARCH_BLOCK_TAGS = frozenset({
-    "p", "div", "h1", "h2", "h3", "h4", "h5", "h6",
-    "li", "ul", "ol",
-    "blockquote", "pre",
-    "table", "thead", "tbody", "tfoot", "tr", "td", "th",
-    "hr", "section", "article", "header", "footer", "nav", "aside",
-    "figure", "figcaption", "dd", "dt", "dl",
-})
+_SEARCH_DISCARD_TAGS: dict[str, re.Pattern[str]] = {"script": re.compile(r"</script(?![\w:-])", re.IGNORECASE), "style": re.compile(r"</(?:style|head)(?![\w:-])|<body(?![\w:-])", re.IGNORECASE)}
+_SEARCH_BLOCK_TAGS = frozenset({"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "blockquote", "pre", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "hr", "section", "article", "header", "footer", "nav", "aside", "figure", "figcaption", "dd", "dt", "dl"})
 
 
 @deal.post(lambda result: isinstance(result, str))

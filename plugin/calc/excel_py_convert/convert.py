@@ -33,10 +33,7 @@ from plugin.calc.excel_py_convert.models import ConversionReport, DagCellMeta, D
 from plugin.calc.excel_py_convert.parse_dag_formulas import iter_dag_py_formulas_xlsx
 from plugin.calc.excel_py_convert.parse_excel_ooxml import load_excel_model
 from plugin.calc.excel_py_convert.to_dag import convert_model_to_dag
-from plugin.calc.excel_py_convert.to_excel import (
-    convert_dag_cells_to_excel,
-    convert_dag_report_to_excel,
-)
+from plugin.calc.excel_py_convert.to_excel import convert_dag_cells_to_excel, convert_dag_report_to_excel
 from plugin.calc.python.xl_static_rewrite import P_TOKEN_RE
 from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy, policy_blocked_imports
 from plugin.scripting.sandbox_imports import import_authorized
@@ -77,11 +74,7 @@ def collect_safety_warnings(code: str) -> list[str]:
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "xl":
             # xl("%Pn%") is the intentional sandbox bridge (pattern owned by xl_static_rewrite.P_TOKEN_RE); warn on live reads/dynamic forms.
             ref = node.args[0] if node.args else None
-            if not (
-                isinstance(ref, ast.Constant)
-                and isinstance(ref.value, str)
-                and P_TOKEN_RE.match(ref.value.strip())
-            ):
+            if not (isinstance(ref, ast.Constant) and isinstance(ref.value, str) and P_TOKEN_RE.match(ref.value.strip())):
                 warnings.append('non-binding xl() call (sandbox xl only resolves "%Pn%" formula bindings; no live sheet reads)')
     return list(dict.fromkeys(warnings))
 

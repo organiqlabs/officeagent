@@ -70,6 +70,7 @@ class _FakeWindow:
         if self.raises:
             raise RuntimeError("Disposed window")
         from types import SimpleNamespace
+
         return SimpleNamespace(Width=self.w, Height=self.h)
 
     def setPosSize(self, x: int, y: int, w: int, h: int, flags: int):

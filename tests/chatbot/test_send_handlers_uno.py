@@ -115,9 +115,7 @@ def test_direct_image_source_arg_selection_when_graphic_selected(ctx, doc):
 @with_native_doc("writer")
 def test_do_send_direct_image_omits_source_image_without_selection(ctx, doc):
     host = _DirectImageHost(ctx)
-    registry = _drive_direct_image_send(
-        host, doc, {"status": "done", "message": "Image generated successfully"}
-    )
+    registry = _drive_direct_image_send(host, doc, {"status": "done", "message": "Image generated successfully"})
     registry.execute.assert_called_once()
     kwargs = registry.execute.call_args.kwargs
     assert kwargs["prompt"] == "make it look like a wizard"
@@ -129,9 +127,7 @@ def test_do_send_direct_image_omits_source_image_without_selection(ctx, doc):
 def test_do_send_direct_image_passes_source_image_when_graphic_selected(ctx, doc):
     _insert_and_select_graphic(ctx, doc)
     host = _DirectImageHost(ctx)
-    registry = _drive_direct_image_send(
-        host, doc, {"status": "done", "message": "Image edited successfully"}
-    )
+    registry = _drive_direct_image_send(host, doc, {"status": "done", "message": "Image edited successfully"})
     registry.execute.assert_called_once()
     args, kwargs = registry.execute.call_args
     assert args[0] == "image_generate"

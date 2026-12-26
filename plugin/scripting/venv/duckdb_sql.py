@@ -26,22 +26,9 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from plugin.scripting.venv.venv_sandbox import SandboxRun
 
-from plugin.scripting.calc_functions_common import (
-    ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS,
-    FLAT_CSV_EXTS,
-    FLAT_FILE_EXTS,
-    FLAT_JSON_EXTS,
-    FLAT_PARQUET_EXTS,
-    unsupported_flat_type_message,
-)
-from plugin.scripting.session_key import (
-    PERSISTABLE_KINDS,
-    SessionKey,
-)
-from plugin.scripting.venv.coerce import (
-    resolve_df,
-    table_from_df,
-)
+from plugin.scripting.calc_functions_common import ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS, FLAT_CSV_EXTS, FLAT_FILE_EXTS, FLAT_JSON_EXTS, FLAT_PARQUET_EXTS, unsupported_flat_type_message
+from plugin.scripting.session_key import PERSISTABLE_KINDS, SessionKey
+from plugin.scripting.venv.coerce import resolve_df, table_from_df
 from plugin.scripting.venv.results import error_result, ok_result
 
 log = logging.getLogger(__name__)
@@ -101,10 +88,7 @@ def _assert_under_scoped_dir(scoped_dir: str, path: str) -> str:
     base = os.path.realpath(scoped_dir)
     rp = os.path.realpath(path)
     if rp == base or not rp.startswith(base + os.sep):
-        raise SqlError(
-            "READONLY_VIOLATION",
-            f"path outside scoped_dir: {os.path.basename(path)}",
-        )
+        raise SqlError("READONLY_VIOLATION", f"path outside scoped_dir: {os.path.basename(path)}")
     return rp
 
 
@@ -131,10 +115,7 @@ def resolve_flat_file_path(scoped_dir: str, spec: str) -> str:
         raise SqlError("UNSUPPORTED_FILE_TYPE", unsupported_flat_type_message(bn, ext))
     candidate = os.path.join(os.path.realpath(scoped_dir), bn)
     if not os.path.isfile(candidate):
-        raise SqlError(
-            "MISSING_FILE",
-            f"Folder file {bn!r} was not found under the document folder",
-        )
+        raise SqlError("MISSING_FILE", f"Folder file {bn!r} was not found under the document folder")
     return _assert_under_scoped_dir(scoped_dir, candidate)
 
 
@@ -279,19 +260,13 @@ def _quote_duckdb_ident(name: str) -> str:
 
 def _main_catalog_entries(raw: Any, name: str) -> list[tuple[str, str]]:
     # DuckDB resolves identifiers case-insensitively, so the lookup must too.
-    sql = (
-        "SELECT table_catalog, table_type FROM information_schema.tables "
-        "WHERE table_schema = 'main' AND lower(table_name) = lower(?)"
-    )
+    sql = "SELECT table_catalog, table_type FROM information_schema.tables WHERE table_schema = 'main' AND lower(table_name) = lower(?)"
     rows = raw.execute(sql, [name]).fetchall()
     return [(str(r[0]), str(r[1])) for r in rows]
 
 
 def _memory_view_definition(raw: Any, name: str) -> str | None:
-    sql = (
-        "SELECT view_definition FROM information_schema.views "
-        "WHERE table_catalog = 'memory' AND table_schema = 'main' AND table_name = ?"
-    )
+    sql = "SELECT view_definition FROM information_schema.views WHERE table_catalog = 'memory' AND table_schema = 'main' AND table_name = ?"
     try:
         rows = raw.execute(sql, [name]).fetchall()
     except _require_duckdb().Error:
@@ -333,11 +308,7 @@ def _drop_catalog_name(raw: Any, name: str) -> None:
     _unregister(raw, name)
 
 
-def invalidate_session_tables(
-    names: list[str] | tuple[str, ...] | None = None,
-    *,
-    session_id: str | None = None,
-) -> None:
+def invalidate_session_tables(names: list[str] | tuple[str, ...] | None = None, *, session_id: str | None = None) -> None:
     """Drop registered relations, views, or tables, or close the session catalog when *names* is omitted.
 
     Drops a register() relation, a CREATE VIEW, or a CREATE TABLE. A flat-file
@@ -644,19 +615,10 @@ def _raise_if_write_or_escape(sql: str) -> None:
 
 
 def _truncation_warning(total: int) -> str:
-    return (
-        f"Result truncated: showing {MAX_TABLE_ROWS} of {total} rows "
-        f"(MAX_TABLE_ROWS={MAX_TABLE_ROWS}). This is not the full result — "
-        f"add LIMIT or aggregate to see the complete set."
-    )
+    return f"Result truncated: showing {MAX_TABLE_ROWS} of {total} rows (MAX_TABLE_ROWS={MAX_TABLE_ROWS}). This is not the full result — add LIMIT or aggregate to see the complete set."
 
 
-def _ok_sql_result(
-    helper: str,
-    df: Any,
-    *,
-    files_used: list[str] | None = None,
-) -> dict[str, Any]:
+def _ok_sql_result(helper: str, df: Any, *, files_used: list[str] | None = None) -> dict[str, Any]:
     """Shape a SQL DataFrame like analysis helpers: tables + flags + metrics."""
     table = table_from_df(df, name="sql_result", max_rows=MAX_TABLE_ROWS)
     # table_from_df already sets truncated / total_rows; keep columns/rows at
@@ -675,12 +637,7 @@ def _ok_sql_result(
         "files_used": files_used or [],
         "tables": [table],
         "flags": flags,
-        "metrics": {
-            "returned_rows": len(rows),
-            "total_rows": total,
-            "row_cap": MAX_TABLE_ROWS,
-            "truncated": truncated,
-        },
+        "metrics": {"returned_rows": len(rows), "total_rows": total, "row_cap": MAX_TABLE_ROWS, "truncated": truncated},
     }
     if warning:
         payload["warning"] = warning
@@ -727,32 +684,19 @@ def _register_preloaded(con: Any, preloaded: dict[str, Any] | None) -> None:
                 # preloaded again. Do not treat a live catalog hit as a
                 # collision here.
                 if stem in preloaded or stem in registered_stems:
-                    log.warning(
-                        "Skipping stem alias %r for %r: name collision",
-                        stem,
-                        orig_name,
-                    )
+                    log.warning("Skipping stem alias %r for %r: name collision", stem, orig_name)
                 else:
                     try:
                         _register_relation(con, stem, coerced.df)
                         registered_stems.add(stem)
                     except Exception as alias_err:
-                        log.warning(
-                            "Failed to register stem alias %r for %r: %s",
-                            stem,
-                            orig_name,
-                            alias_err,
-                        )
+                        log.warning("Failed to register stem alias %r for %r: %s", stem, orig_name, alias_err)
         except Exception as reg_err:
             log.warning("Failed to register preloaded table %s: %s", orig_name, reg_err)
             raise
 
 
-def _register_flat_files(
-    con: Any,
-    flat_files: dict[str, str],
-    scoped_dir: str,
-) -> list[str]:
+def _register_flat_files(con: Any, flat_files: dict[str, str], scoped_dir: str) -> list[str]:
     raw = _raw_duckdb(con)
     created_stems: set[str] = set()
     bound_stems: list[str] = []
@@ -763,10 +707,7 @@ def _register_flat_files(
         try:
             rel = _read_flat_relation(raw, p)
         except Exception as flat_err:
-            raise SqlError(
-                "FLAT_FILE_READ_ERROR",
-                f"Could not read {os.path.basename(p)!r} as table {name!r}: {flat_err}",
-            ) from flat_err
+            raise SqlError("FLAT_FILE_READ_ERROR", f"Could not read {os.path.basename(p)!r} as table {name!r}: {flat_err}") from flat_err
 
         # The flat file is copied into memory before external access is turned
         # off, or a later query on it fails. That copy is made before the old
@@ -818,16 +759,7 @@ def _register_flat_files(
 
 # Shared by query_folder_sql and query_folder_df. query_folder_df needs the
 # full frame, not a MAX_TABLE_ROWS slice, and the original SqlError code.
-def _execute(
-    scoped_dir: str | None,
-    sql: str,
-    files: list[str] | dict[str, str] | None = None,
-    preloaded: dict[str, Any] | None = None,
-    flat_files: dict[str, str] | None = None,
-    *,
-    session_id: str | None = None,
-    helper: str = "query_folder_sql",
-) -> tuple[Any, list[str]]:
+def _execute(scoped_dir: str | None, sql: str, files: list[str] | dict[str, str] | None = None, preloaded: dict[str, Any] | None = None, flat_files: dict[str, str] | None = None, *, session_id: str | None = None, helper: str = "query_folder_sql") -> tuple[Any, list[str]]:
     """Execute SQL against preloaded tables and scoped folder files, returning (df, used_files)."""
     _require_duckdb(helper)
     scoped_dir = _jail_folder(scoped_dir)
@@ -857,10 +789,7 @@ def _execute(
         raise SqlError("READONLY_VIOLATION", _READONLY_VIOLATION_MESSAGE)
 
     if not scoped_dir and (normalized_files or flat_files):
-        raise SqlError(
-            "MISSING_SCOPED_DIR",
-            "scoped_dir is required for file-based queries (resolved on host)",
-        )
+        raise SqlError("MISSING_SCOPED_DIR", "scoped_dir is required for file-based queries (resolved on host)")
 
     base = os.path.realpath(scoped_dir) if scoped_dir else None
 
@@ -927,36 +856,17 @@ def _handle_sql_error(exc: Exception, helper: str) -> dict[str, Any]:
     return error_result("DUCKDB_ERROR", str(exc), helper=helper)
 
 
-def query_folder_df(
-    sql: str,
-    files: list[str] | dict[str, str] | None = None,
-    scoped_dir: str | None = None,
-    *,
-    preloaded: dict[str, Any] | None = None,
-    session_id: str | None = None,
-) -> Any:
+def query_folder_df(sql: str, files: list[str] | dict[str, str] | None = None, scoped_dir: str | None = None, *, preloaded: dict[str, Any] | None = None, session_id: str | None = None) -> Any:
     """Run read-only SQL against folder files or preloaded tables, returning a DataFrame.
 
     Raises SqlError on failure. Inside a sandboxed cell, ``scoped_dir`` is ignored and the document folder the host bound is used.
     """
     helper = "query_folder_df"
-    df, _used = _execute(
-        scoped_dir,
-        sql,
-        files=files,
-        preloaded=preloaded,
-        session_id=session_id,
-        helper=helper,
-    )
+    df, _used = _execute(scoped_dir, sql, files=files, preloaded=preloaded, session_id=session_id, helper=helper)
     return df
 
 
-def run_sql(
-    sql: str,
-    con: Any | None = None,
-    *,
-    session_id: str | None = None,
-) -> dict[str, Any]:
+def run_sql(sql: str, con: Any | None = None, *, session_id: str | None = None) -> dict[str, Any]:
     """Guarded SQL for ``=PY()``: a result dict capped at ``MAX_TABLE_ROWS`` rows with ``truncated`` / ``warning`` set when cut; a SqlError becomes an error dict."""
     helper = "run_sql"
     _require_duckdb(helper)
@@ -986,15 +896,7 @@ def run_sql(
             _close_connection(acquired)
 
 
-def query_folder_sql(
-    scoped_dir: str | None,
-    sql: str,
-    files: list[str] | dict[str, str] | None = None,
-    preloaded: dict[str, Any] | None = None,
-    flat_files: dict[str, str] | None = None,
-    *,
-    session_id: str | None = None,
-) -> dict[str, Any]:
+def query_folder_sql(scoped_dir: str | None, sql: str, files: list[str] | dict[str, str] | None = None, preloaded: dict[str, Any] | None = None, flat_files: dict[str, str] | None = None, *, session_id: str | None = None) -> dict[str, Any]:
     """Run read-only SQL against scoped folder files + preloaded tables (from sibling spreadsheets or live ranges).
 
     Inside a sandboxed cell, ``scoped_dir`` is ignored and the document folder the host bound is used.
@@ -1015,15 +917,7 @@ def query_folder_sql(
     """
     helper = "query_folder_sql"
     try:
-        df, used = _execute(
-            scoped_dir,
-            sql,
-            files=files,
-            preloaded=preloaded,
-            flat_files=flat_files,
-            session_id=session_id,
-            helper=helper,
-        )
+        df, used = _execute(scoped_dir, sql, files=files, preloaded=preloaded, flat_files=flat_files, session_id=session_id, helper=helper)
         return _ok_sql_result(helper, df, files_used=used)
     except Exception as exc:
         return _handle_sql_error(exc, helper)

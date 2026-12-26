@@ -124,17 +124,7 @@ def convert_semgrep_yaml_to_pyspector_toml(yaml_path: Path) -> str:
         safe_msg = msg.replace('"', '\\"')
         safe_exclude = exclude_pat_str.replace('"', '\\"')
 
-        toml_rule = (
-            f"[[rule]]\n"
-            f'id = "{rule_id}"\n'
-            f'description = "{safe_msg}"\n'
-            f'severity = "{severity}"\n'
-            f'confidence = "High"\n'
-            f'remediation = "{safe_msg}"\n'
-            f'pattern = "{safe_pattern}"\n'
-            f'file_pattern = "*.py"\n'
-            f'exclude_pattern = ".*#.*nosemgrep.*"\n'
-        )
+        toml_rule = f'[[rule]]\nid = "{rule_id}"\ndescription = "{safe_msg}"\nseverity = "{severity}"\nconfidence = "High"\nremediation = "{safe_msg}"\npattern = "{safe_pattern}"\nfile_pattern = "*.py"\nexclude_pattern = ".*#.*nosemgrep.*"\n'
 
         if safe_exclude:
             toml_rule += f'exclude_file_pattern = "{safe_exclude}"\n'
@@ -147,10 +137,7 @@ def convert_semgrep_yaml_to_pyspector_toml(yaml_path: Path) -> str:
 def get_converted_semgrep_rules(rule_files: Sequence[Path] | None = None) -> str:
     """Load and convert all project semgrep YAML rules to PySpector TOML format."""
     if rule_files is None:
-        rule_files = [
-            SEMGREP_DIR / "uno_thread_safety.yml",
-            SEMGREP_DIR / "writeragent_security.yml",
-        ]
+        rule_files = [SEMGREP_DIR / "uno_thread_safety.yml", SEMGREP_DIR / "writeragent_security.yml"]
 
     blocks = []
     for path in rule_files:

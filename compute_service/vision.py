@@ -45,15 +45,7 @@ class VisionProcessPool(BaseProcessPool):
         # The pool frame cap must cover the 32 MiB HTTP body cap; the 16 MiB
         # IPC default would reject a body the HTTP layer accepted.
         # A read timeout kills the child. The next lease respawns it.
-        super().__init__(
-            script_path=_WORKER_SCRIPT,
-            num_workers=cfg.ocr_workers,
-            default_timeout_sec=cfg.ocr_timeout_sec,
-            max_tasks=cfg.ocr_max_tasks,
-            worker_name="Vision worker",
-            idle_worker_ttl_sec=cfg.idle_worker_ttl_sec,
-            max_payload_bytes=COMPUTE_MAX_PAYLOAD_BYTES,
-        )
+        super().__init__(script_path=_WORKER_SCRIPT, num_workers=cfg.ocr_workers, default_timeout_sec=cfg.ocr_timeout_sec, max_tasks=cfg.ocr_max_tasks, worker_name="Vision worker", idle_worker_ttl_sec=cfg.idle_worker_ttl_sec, max_payload_bytes=COMPUTE_MAX_PAYLOAD_BYTES)
 
     def execute(
         self,
@@ -81,15 +73,7 @@ class VisionProcessPool(BaseProcessPool):
 
         # Only None means "use the default". Zero is an explicit timeout.
         clock = deadline if deadline is not None else Deadline(float(self.default_timeout_sec if timeout_sec is None else timeout_sec))
-        payload = {
-            "id": req_id,
-            "helper": helper,
-            "image_bytes": image,
-            "file_path": file_path,
-            "params": params,
-            "allow_paths": allow_paths,
-            "max_body_bytes": self.max_body_bytes,
-        }
+        payload = {"id": req_id, "helper": helper, "image_bytes": image, "file_path": file_path, "params": params, "allow_paths": allow_paths, "max_body_bytes": self.max_body_bytes}
 
         if clock.usable() is None:
             return error_dict(ec.VISION_POOL_BUSY, _VISION_POOL_BUSY, req_id=req_id)
@@ -161,11 +145,7 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
             # proxy does not treat a permanent backend gap as a normal OCR result.
             backend = _missing_module_from_vision_result(res)
             if backend is not None:
-                return error_dict(
-                    ec.VISION_BACKEND_MISSING,
-                    _ocr_backend_missing_message(backend),
-                    req_id=req_id,
-                )
+                return error_dict(ec.VISION_BACKEND_MISSING, _ocr_backend_missing_message(backend), req_id=req_id)
         if res.get("status") == "error":
             # run_vision returns error_result() with "message"; compute_service HTTP wire uses "error".
             res["error"] = str(res.pop("message", "") or "Vision helper failed.")

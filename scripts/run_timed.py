@@ -8,6 +8,7 @@
 Used by ``make typecheck`` so parallel checkers (ty/mypy/basedpyright/pyspector
 and opengrep/bandit) keep running concurrently without interleaving banners.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -22,14 +23,7 @@ def main(argv: list[str]) -> int:
     label, cmd = argv[0], argv[1:]
     t0 = time.monotonic()
     # UTF-8: Windows typecheck children (pyspector banner) emit non-cp1252 text.
-    proc = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     body = proc.stdout or ""
     if body and not body.endswith("\n"):
         body += "\n"

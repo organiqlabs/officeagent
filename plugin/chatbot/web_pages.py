@@ -117,14 +117,8 @@ def _domain_turn(domain: str, give_up: threading.Event) -> Generator[bool]:
                 del _DOMAIN_TURNS[domain]
 
 
-VISIT_WEBPAGE_DESCRIPTION = (
-    "Fetches one to five web pages at once and returns their text. A long page is split into "
-    "numbered parts; its result then holds part 1 and the number of parts, and read_page / find_in_page read the rest."
-)
-VISIT_WEBPAGE_SINGLE_DESCRIPTION = (
-    "Fetches a web page and returns its text. A long page is split into "
-    "numbered parts; its result then holds part 1 and the number of parts, and read_page / find_in_page read the rest."
-)
+VISIT_WEBPAGE_DESCRIPTION = "Fetches one to five web pages at once and returns their text. A long page is split into numbered parts; its result then holds part 1 and the number of parts, and read_page / find_in_page read the rest."
+VISIT_WEBPAGE_SINGLE_DESCRIPTION = "Fetches a web page and returns its text. A long page is split into numbered parts; its result then holds part 1 and the number of parts, and read_page / find_in_page read the rest."
 
 
 def visit_webpage_description() -> str:
@@ -135,19 +129,8 @@ def visit_webpage_description() -> str:
 def visit_webpage_inputs() -> dict[str, dict[str, Any]]:
     """Return the smolagents input schema for visit_webpage."""
     if PARALLEL_WEB_FETCH:
-        return {
-            "urls": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "One to five http or https URLs to visit.",
-            }
-        }
-    return {
-        "url": {
-            "type": "string",
-            "description": "The http or https URL to visit.",
-        }
-    }
+        return {"urls": {"type": "array", "items": {"type": "string"}, "description": "One to five http or https URLs to visit."}}
+    return {"url": {"type": "string", "description": "The http or https URL to visit."}}
 
 
 def url_key(url: str) -> str:
@@ -156,10 +139,7 @@ def url_key(url: str) -> str:
 
 
 BROWSER_VISIT_ERROR_PREFIX = "Error visiting webpage via browser:"
-_FETCH_ERROR_PREFIXES = (
-    VISIT_ERROR_PREFIX,
-    BROWSER_VISIT_ERROR_PREFIX,
-)
+_FETCH_ERROR_PREFIXES = (VISIT_ERROR_PREFIX, BROWSER_VISIT_ERROR_PREFIX)
 
 
 def is_page_text(text: str) -> bool:
@@ -239,12 +219,7 @@ class PageStore:
     _budget_chars: int
     _part_chars: int
 
-    def __init__(
-        self,
-        *,
-        max_pages: int = _MAX_PAGES,
-        budget_chars: int = DEFAULT_PAGE_BUDGET_CHARS,
-    ) -> None:
+    def __init__(self, *, max_pages: int = _MAX_PAGES, budget_chars: int = DEFAULT_PAGE_BUDGET_CHARS) -> None:
         self._lock = threading.Lock()
         self._pages = {}
         self._max_pages = max_pages
@@ -289,12 +264,7 @@ def _render_part(url: str, page: StoredPage, number: int) -> str:
     The header starts with "URL: " so is_page_text treats it as valid text.
     """
     body = page.part(number).rstrip("\n")
-    return (
-        f"URL: {url}\n"
-        f"Part {number} of {page.part_count} ({len(page.text)} characters in total). "
-        "read_page(url, part) returns another part; find_in_page(url, text) shows where a phrase appears.\n\n"
-        f"{body}"
-    )
+    return f"URL: {url}\nPart {number} of {page.part_count} ({len(page.text)} characters in total). read_page(url, part) returns another part; find_in_page(url, text) shows where a phrase appears.\n\n{body}"
 
 
 def _format_page(url: str, page: StoredPage, whole_limit: int) -> str:
@@ -305,12 +275,7 @@ def _format_page(url: str, page: StoredPage, whole_limit: int) -> str:
     if len(part1) <= whole_limit:
         return _render_part(url, page, 1)
     body = _clip_at_newline(part1, whole_limit).rstrip("\n")
-    return (
-        f"URL: {url}\n"
-        f"Part 1 of {page.part_count} ({len(page.text)} characters in total; showing first {len(body)}). "
-        "read_page(url, 1) returns full part 1; find_in_page(url, text) shows where a phrase appears.\n\n"
-        f"{body}"
-    )
+    return f"URL: {url}\nPart 1 of {page.part_count} ({len(page.text)} characters in total; showing first {len(body)}). read_page(url, 1) returns full part 1; find_in_page(url, text) shows where a phrase appears.\n\n{body}"
 
 
 class PagedVisitTool(Tool):
@@ -327,14 +292,7 @@ class PagedVisitTool(Tool):
     _stop_checker: Callable[[], bool] | None
     _wait_sec: float
 
-    def __init__(
-        self,
-        inner: Tool,
-        pages: PageStore,
-        stop_checker: Callable[[], bool] | None = None,
-        *,
-        wait_sec: float = _VISIT_WAIT_SEC,
-    ) -> None:
+    def __init__(self, inner: Tool, pages: PageStore, stop_checker: Callable[[], bool] | None = None, *, wait_sec: float = _VISIT_WAIT_SEC) -> None:
         # Re-read the flag so the active PARALLEL_WEB_FETCH mode applies at construction.
         self.description = visit_webpage_description()
         self.inputs = visit_webpage_inputs()
@@ -465,10 +423,7 @@ class ReadPageTool(Tool):
 
     name: str = "read_page"
     description: str = "Returns one numbered part of the text of a page fetched with visit_webpage."
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "url": {"type": "string", "description": "The url passed to visit_webpage."},
-        "part": {"type": "integer", "description": "Part number, starting at 1."},
-    }
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"url": {"type": "string", "description": "The url passed to visit_webpage."}, "part": {"type": "integer", "description": "Part number, starting at 1."}}
     output_type: str = "string"
     _pages: PageStore
 
@@ -512,19 +467,8 @@ class FindInPageTool(Tool):
     """Searches one fetched page, or every fetched page, for a phrase and returns matching snippets with part numbers."""
 
     name: str = "find_in_page"
-    description: str = (
-        "Searches the full text of fetched pages for a phrase (case-insensitive, exact characters) "
-        "and returns each match with the text around it and its part number. "
-        "Without url, it searches every page fetched so far."
-    )
-    inputs: dict[str, dict[str, str | type[Any] | bool]] = {
-        "text": {"type": "string", "description": "The phrase to find."},
-        "url": {
-            "type": "string",
-            "description": "The url passed to visit_webpage. Omit to search all fetched pages.",
-            "nullable": True,
-        },
-    }
+    description: str = "Searches the full text of fetched pages for a phrase (case-insensitive, exact characters) and returns each match with the text around it and its part number. Without url, it searches every page fetched so far."
+    inputs: dict[str, dict[str, str | type[Any] | bool]] = {"text": {"type": "string", "description": "The phrase to find."}, "url": {"type": "string", "description": "The url passed to visit_webpage. Omit to search all fetched pages.", "nullable": True}}
     output_type: str = "string"
     _pages: PageStore
 

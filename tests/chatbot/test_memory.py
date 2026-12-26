@@ -4,14 +4,8 @@ import shutil
 import tempfile
 from unittest.mock import patch
 
-from plugin.chatbot.memory import (
-    MemoryStore,
-    MemoryTool,
-    UPSERT_MEMORY_CHAT_VALUE_MAX,
-    format_upsert_memory_chat_line,
-    upsert_memory_arguments_dict,
-    user_profile_exists,
-)
+from plugin.chatbot.memory import MemoryStore, MemoryTool, UPSERT_MEMORY_CHAT_VALUE_MAX, format_upsert_memory_chat_line, upsert_memory_arguments_dict, user_profile_exists
+
 
 class _ToolContextLike:
     def __init__(self, inner_ctx):
@@ -96,9 +90,7 @@ class TestMemory:
         assert len(line) < len(long_val) + 80
 
     def test_format_upsert_memory_chat_line_json_string(self):
-        line = format_upsert_memory_chat_line(
-            '{"key": "a", "content": "b"}'
-        )
+        line = format_upsert_memory_chat_line('{"key": "a", "content": "b"}')
         assert "'a'" in line
         assert "'b'" in line
 
@@ -146,6 +138,7 @@ def test_memory_tool_insert_update_and_nested_key(tmp_path):
         data = json.loads(store.read())
         assert data["editor"]["vim"] == "Yes"
         assert data["favorite_language"] == "Rust"
+
 
 class TestMemoryAtomicWrite:
     def test_write_is_atomic_and_cleans_temp_files(self, tmp_path):
@@ -195,9 +188,7 @@ def test_upsert_null_content_pops_key(tmp_path):
 
 
 def test_write_replaces_without_fsync(tmp_path):
-    with patch("plugin.chatbot.memory.user_config_dir", return_value=str(tmp_path)), patch(
-        "plugin.framework.config.os.fsync"
-    ) as mock_fsync, patch("plugin.framework.config.os.replace", wraps=os.replace) as mock_replace:
+    with patch("plugin.chatbot.memory.user_config_dir", return_value=str(tmp_path)), patch("plugin.framework.config.os.fsync") as mock_fsync, patch("plugin.framework.config.os.replace", wraps=os.replace) as mock_replace:
         store = MemoryStore()
         store.write('{"name": "Ada"}')
     mock_fsync.assert_not_called()

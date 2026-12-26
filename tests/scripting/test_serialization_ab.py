@@ -21,11 +21,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings, example, assume, HealthCheck
 
-from plugin.scripting.payload_codec import (
-    child_unpack_split_grid,
-    host_pack_data,
-    is_split_grid,
-)
+from plugin.scripting.payload_codec import child_unpack_split_grid, host_pack_data, is_split_grid
 
 from plugin.scripting.venv_worker import shutdown_venv_workers_for_tests
 from tests.scripting.payload_codec_test_support import MIXED_WITH_ZIP, NUMERIC_4X4
@@ -114,21 +110,11 @@ def test_venv_transform_parity(case: VenvTransformCase) -> None:
     if case.use_subprocess:
         shutdown_venv_workers_for_tests()
         try:
-            assert_venv_always_never_parity(
-                case.grid,
-                case.code,
-                use_subprocess=case.use_subprocess,
-                label=case.id,
-            )
+            assert_venv_always_never_parity(case.grid, case.code, use_subprocess=case.use_subprocess, label=case.id)
         finally:
             shutdown_venv_workers_for_tests()
     else:
-        assert_venv_always_never_parity(
-            case.grid,
-            case.code,
-            use_subprocess=case.use_subprocess,
-            label=case.id,
-        )
+        assert_venv_always_never_parity(case.grid, case.code, use_subprocess=case.use_subprocess, label=case.id)
 
 
 @pytest.mark.parametrize("case", _cases(), ids=_case_id)
@@ -155,12 +141,7 @@ def test_venv_subprocess_numeric_sum() -> None:
     pytest.importorskip("numpy")
     shutdown_venv_workers_for_tests()
     try:
-        result, _ = assert_venv_always_never_parity(
-            NUMERIC_4X4,
-            VENV_CODE_SUM,
-            use_subprocess=True,
-            label="subprocess numeric sum",
-        )
+        result, _ = assert_venv_always_never_parity(NUMERIC_4X4, VENV_CODE_SUM, use_subprocess=True, label="subprocess numeric sum")
         assert result == pytest.approx(264.0)
     finally:
         shutdown_venv_workers_for_tests()
@@ -172,12 +153,7 @@ def test_venv_subprocess_mixed_echo() -> None:
     pytest.importorskip("numpy")
     shutdown_venv_workers_for_tests()
     try:
-        assert_venv_always_never_parity(
-            MIXED_WITH_ZIP,
-            VENV_CODE_ECHO,
-            use_subprocess=True,
-            label="subprocess mixed echo",
-        )
+        assert_venv_always_never_parity(MIXED_WITH_ZIP, VENV_CODE_ECHO, use_subprocess=True, label="subprocess mixed echo")
     finally:
         shutdown_venv_workers_for_tests()
 
@@ -294,6 +270,7 @@ def test_hypothesis_fancier_result_roundtrip(result: Any) -> None:
             return {k: normalize(v) for k, v in val.items()}
         try:
             import math
+
             if math.isnan(val):
                 return "NaN_sentinel"
         except (TypeError, ValueError):

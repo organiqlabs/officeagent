@@ -11,20 +11,12 @@ import time
 from plugin.framework.queue_executor import main
 from typing import Any
 
-from plugin.chatbot.dialogs import (
-    ModelessWindowClosingListener,
-    close_modeless_dialog,
-    load_writeragent_dialog_detail,
-    msgbox,
-)
+from plugin.chatbot.dialogs import ModelessWindowClosingListener, close_modeless_dialog, load_writeragent_dialog_detail, msgbox
 from plugin.chatbot.slash_commands import KEY_RETURN
 from plugin.framework.i18n import _
 from plugin.framework.thread_guard import main_thread_only
 from plugin.framework.uno_context import get_active_document
-from plugin.framework.uno_listeners import (
-    BaseActionListener,
-    BaseKeyListener,
-)
+from plugin.framework.uno_listeners import BaseActionListener, BaseKeyListener
 from plugin.framework.worker_pool import run_in_background
 import plugin.embeddings.embeddings_service as embeddings_service
 
@@ -33,13 +25,7 @@ from plugin.scripting.venv_worker import warm_venv_worker
 log = logging.getLogger(__name__)
 
 
-def format_index_heartbeat_line(
-    filename: str,
-    *,
-    paragraphs: int,
-    chunks: int,
-    elapsed_sec: float,
-) -> str:
+def format_index_heartbeat_line(filename: str, *, paragraphs: int, chunks: int, elapsed_sec: float) -> str:
     """Format one per-file rebuild progress line (native paragraphs + embed chunks)."""
     para_label = "paragraph" if paragraphs == 1 else "paragraphs"
     chunk_label = "chunk" if chunks == 1 else "chunks"
@@ -118,6 +104,7 @@ class SearchDialog:
 
             # Pre-warm the venv worker in the background asynchronously after the dialog is visible
             from plugin.framework.constants import WORKER_POOL_EMBEDDINGS
+
             run_in_background(warm_venv_worker, WORKER_POOL_EMBEDDINGS, name="warm-venv-worker", dedicated=True)
 
         except Exception:
@@ -174,10 +161,7 @@ class SearchDialog:
         def _apply_cache_status() -> None:
             def _get_status() -> str:
                 try:
-                    from plugin.embeddings.embeddings_cache import (
-                        folder_store,
-                        resolve_index_context,
-                    )
+                    from plugin.embeddings.embeddings_cache import folder_store, resolve_index_context
 
                     doc = get_active_document(ctx)
                     if not doc:
@@ -250,10 +234,7 @@ class SearchDialog:
                 doc, (folder_key, db_path, meta_path, listing_root) = resolved
 
                 if not folder_search_enabled():
-                    self._finish(
-                        _("Cross-file search is disabled. Enable Embeddings + FTS in Settings → Embeddings."),
-                        "BtnSearch",
-                    )
+                    self._finish(_("Cross-file search is disabled. Enable Embeddings + FTS in Settings → Embeddings."), "BtnSearch")
                     return
 
                 if folder_key is None or db_path is None or meta_path is None:
@@ -270,21 +251,10 @@ class SearchDialog:
                         search_path = None
                 if search_path is None:
                     main.call(ensure_index_wakeup, ctx, doc)
-                    self._finish(
-                        _("Folder index is building in the background. Please retry search shortly."),
-                        "BtnSearch",
-                    )
+                    self._finish(_("Folder index is building in the background. Please retry search shortly."), "BtnSearch")
                     return
 
-                result = hybrid_search(
-                    ctx,
-                    search_path,
-                    str(query),
-                    k,
-                    model=model,
-                    near_slop=10,
-                    doc_url_filter=None,
-                )
+                result = hybrid_search(ctx, search_path, str(query), k, model=model, near_slop=10, doc_url_filter=None)
                 hits = list(result.get("hits") or [])
                 main.call(ensure_index_wakeup, ctx, doc)
 
@@ -356,12 +326,7 @@ class SearchDialog:
                         payload_paragraphs, payload_chunks = heartbeat_counts_from_payload(payload)
                         paragraphs = payload_paragraphs or info["paragraphs"]
                         chunks = payload_chunks or info["chunks"]
-                        line = format_index_heartbeat_line(
-                            str(file),
-                            paragraphs=paragraphs,
-                            chunks=chunks,
-                            elapsed_sec=elapsed,
-                        )
+                        line = format_index_heartbeat_line(str(file), paragraphs=paragraphs, chunks=chunks, elapsed_sec=elapsed)
 
                         def ui_update() -> None:
                             try:
@@ -385,14 +350,7 @@ class SearchDialog:
 
                 # Use the service function (mocked in tests) to rebuild the cache
                 try:
-                    embeddings_service.maintain_folder_index(
-                        ctx,
-                        listing_root,
-                        model=model,
-                        mode="cold",
-                        search_mode=configured_folder_search_mode(),
-                        heartbeat_fn=heartbeat_fn,
-                    )
+                    embeddings_service.maintain_folder_index(ctx, listing_root, model=model, mode="cold", search_mode=configured_folder_search_mode(), heartbeat_fn=heartbeat_fn)
                     self._finish(_("Cache rebuild completed successfully."), "BtnRebuild")
                 except Exception as exc:
                     log.exception("maintain_folder_index failed during rebuild")

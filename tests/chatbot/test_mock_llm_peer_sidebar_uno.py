@@ -17,15 +17,7 @@ from typing import Any
 
 from plugin.testing_runner import native_test, setup, teardown
 
-from tests.chatbot.mock_llm_harness import (
-    calc_total_formula,
-    find_open_writer,
-    finish_immediately_after_peer_sends,
-    open_calc_for_dual_sidebar,
-    seed_budget_sheet,
-    start_mock_sidebar_session,
-    stop_mock_sidebar_session,
-)
+from tests.chatbot.mock_llm_harness import calc_total_formula, find_open_writer, finish_immediately_after_peer_sends, open_calc_for_dual_sidebar, seed_budget_sheet, start_mock_sidebar_session, stop_mock_sidebar_session
 
 _session = None
 _calc_doc = None
@@ -55,22 +47,11 @@ def _setup_peer(ctx):
     # Point JSON at the mock before showing either deck; fold test flags into the
     # same start save so the single 2s OXT settle covers them too.
     # librarian_invoked alone makes a new deck open in Chat, so the suite leaves the user's USER.md alone.
-    _session = start_mock_sidebar_session(
-        delay_ms=20,
-        offline=True,
-        extra_config={
-            "chatbot.librarian_invoked": True,
-            "chatbot.prompt_for_web_research": False,
-        },
-    )
+    _session = start_mock_sidebar_session(delay_ms=20, offline=True, extra_config={"chatbot.librarian_invoked": True, "chatbot.prompt_for_web_research": False})
 
     import plugin.chatbot.sidebar_test_hooks  # noqa: F401
 
-    from plugin.chatbot.sidebar_test_hooks import (
-        adopt_chat_sidebar,
-        desktop_from_ctx,
-        ensure_sidebar_chat_mode,
-    )
+    from plugin.chatbot.sidebar_test_hooks import adopt_chat_sidebar, desktop_from_ctx, ensure_sidebar_chat_mode
     from plugin.framework.doc_type import is_writer
     from plugin.framework.uno_context import get_runtime_uid
 
@@ -224,14 +205,7 @@ def _listener_transcript(which: str) -> str:
 
 
 def _send(which: str, text: str, timeout: float = 90.0) -> None:
-    from plugin.chatbot.sidebar_test_hooks import (
-        press_send,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-        wait_controls_send_finished,
-        wait_idle,
-    )
+    from plugin.chatbot.sidebar_test_hooks import press_send, set_query_text, set_query_text_via_controls, uno_click, wait_controls_send_finished, wait_idle
 
     sl = _listener(which)
     controls = _controls(which)
@@ -246,12 +220,7 @@ def _send(which: str, text: str, timeout: float = 90.0) -> None:
     set_query_text_via_controls(controls, text)
     time.sleep(0.2)
     uno_click(controls["send"])
-    finished = wait_controls_send_finished(
-        controls,
-        timeout=min(timeout, 25.0),
-        transcript_fn=lambda: _transcript(which),
-        before=before,
-    )
+    finished = wait_controls_send_finished(controls, timeout=min(timeout, 25.0), transcript_fn=lambda: _transcript(which), before=before)
     body = _transcript(which)
     if not finished and "[delegate" in body and ": done]" in body:
         # Wrapup HTML / Stop Enabled can lag after workflow_finished.
@@ -278,12 +247,7 @@ def _focus_doc(which: str) -> None:
 
 def _click_send(which: str, text: str) -> None:
     """Fire Send without waiting (P3: start Writer ramble while Calc replies)."""
-    from plugin.chatbot.sidebar_test_hooks import (
-        press_send,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-    )
+    from plugin.chatbot.sidebar_test_hooks import press_send, set_query_text, set_query_text_via_controls, uno_click
 
     _focus_doc(which)
     sl = _listener(which)
@@ -466,27 +430,21 @@ def test_p1_total_row_peer_roundtrip(ctx):
     # Inject-now / start-later: Writer is Ready before Calc's extracted send begins.
     time.sleep(0.6)
     _kick_pending_in_soffice(ctx)
-    assert _wait_calc_envelope(timeout=60.0), (
-        "Calc never received the envelope after Writer Ready: writer_uid=%s calc_uid=%s "
-        "writer_busy=%s calc_busy=%s decided=%r writer=%r calc=%r"
-        % (
-            getattr(_session, "writer_uid", ""),
-            getattr(_session, "calc_uid", ""),
-            _is_busy("writer"),
-            _is_busy("calc"),
-            _capture_tools(),
-            _transcript("writer")[-300:],
-            _transcript("calc")[-300:],
-        )
+    assert _wait_calc_envelope(timeout=60.0), "Calc never received the envelope after Writer Ready: writer_uid=%s calc_uid=%s writer_busy=%s calc_busy=%s decided=%r writer=%r calc=%r" % (
+        getattr(_session, "writer_uid", ""),
+        getattr(_session, "calc_uid", ""),
+        _is_busy("writer"),
+        _is_busy("calc"),
+        _capture_tools(),
+        _transcript("writer")[-300:],
+        _transcript("calc")[-300:],
     )
     # First idle beat is Writer Ready; Calc reply + Writer follow-up start later.
     deadline = time.monotonic() + 90.0
     while time.monotonic() <= deadline:
         decided = [name for row in _capture_tools() for name in row]
         peer_sends = sum(1 for n in decided if n in ("peer_send_work", "peer_send_result"))
-        if peer_sends >= 2 and (
-            "write_range" in decided or "delegate_to_subagent" in decided
-        ):
+        if peer_sends >= 2 and ("write_range" in decided or "delegate_to_subagent" in decided):
             _wait_both_idle(timeout=8.0)
             break
         time.sleep(0.25)
@@ -495,21 +453,11 @@ def test_p1_total_row_peer_roundtrip(ctx):
     calc_txt = _transcript("calc")
     assert "[Peer work from:" in calc_txt, "Calc never received the envelope: %r" % calc_txt[-400:]
     formula = calc_total_formula(_session.calc_doc)
-    assert "SUM" in formula.upper() or "Total" in calc_txt or "total" in writer_txt.lower(), (
-        "Calc did not write a Total row: formula=%r calc=%r" % (formula, calc_txt[-300:])
-    )
-    assert "[Peer work from:" in writer_txt or "Total" in writer_txt or "total" in writer_txt.lower(), (
-        "Writer follow-up never saw the reply: %r fresh=%r" % (writer_txt[-400:], _listener_transcript("writer")[-400:])
-    )
+    assert "SUM" in formula.upper() or "Total" in calc_txt or "total" in writer_txt.lower(), "Calc did not write a Total row: formula=%r calc=%r" % (formula, calc_txt[-300:])
+    assert "[Peer work from:" in writer_txt or "Total" in writer_txt or "total" in writer_txt.lower(), "Writer follow-up never saw the reply: %r fresh=%r" % (writer_txt[-400:], _listener_transcript("writer")[-400:])
     snaps = _captures()
-    assert finish_immediately_after_peer_sends(snaps), "specialized did not finish immediately after accepted: %r" % [
-        row.get("decided_tools") for row in snaps
-    ]
-    assert not _outer_advertised_send_peer(), "outer main advertised peer send tools: %r" % [
-        row.get("advertised_tools") for row in snaps
-        if "peer_send_work" in (row.get("advertised_tools") or [])
-        or "peer_send_result" in (row.get("advertised_tools") or [])
-    ]
+    assert finish_immediately_after_peer_sends(snaps), "specialized did not finish immediately after accepted: %r" % [row.get("decided_tools") for row in snaps]
+    assert not _outer_advertised_send_peer(), "outer main advertised peer send tools: %r" % [row.get("advertised_tools") for row in snaps if "peer_send_work" in (row.get("advertised_tools") or []) or "peer_send_result" in (row.get("advertised_tools") or [])]
     decided = [name for row in snaps for name in (row.get("decided_tools") or [])]
     assert "peer_send_work" in decided or "peer_send_result" in decided
     assert "write_range" in decided or "SUM" in formula.upper()
@@ -572,12 +520,8 @@ def test_p2_wait_after_accepted_deadlocks_peer(ctx):
     formula_started = any("write_range" in row for row in decided)
     try:
         assert saw_send, "specialized never called a peer send tool: %r" % decided
-        assert saw_wait_loop or _is_busy("writer"), (
-            "specialized did not stay in the wait loop after accepted: decided=%r" % decided
-        )
-        assert not formula_started, (
-            "peer started (write_range) while specialized waited: decided=%r" % decided
-        )
+        assert saw_wait_loop or _is_busy("writer"), "specialized did not stay in the wait loop after accepted: decided=%r" % decided
+        assert not formula_started, "peer started (write_range) while specialized waited: decided=%r" % decided
         assert not finished_after_send
     finally:
         _session.config.scenario = "none"
@@ -619,18 +563,13 @@ def test_p3_writer_busy_queues_calc_reply(ctx):
     writer_ready = False
     while time.monotonic() <= deadline:
         decided = [name for row in _capture_tools() for name in row]
-        if (("peer_send_work" in decided or "peer_send_result" in decided) and not _is_busy("writer")):
+        if ("peer_send_work" in decided or "peer_send_result" in decided) and not _is_busy("writer"):
             writer_ready = True
             break
         time.sleep(0.08)
-    assert writer_ready, "Writer first ask never finished: decided=%r writer=%r" % (
-        _capture_tools(),
-        _transcript("writer")[-300:],
-    )
+    assert writer_ready, "Writer first ask never finished: decided=%r writer=%r" % (_capture_tools(), _transcript("writer")[-300:])
     ready_txt = _transcript("writer")
-    assert "Total row written" not in ready_txt, (
-        "Calc already replied while Writer was idle after first ask: %r" % ready_txt[-300:]
-    )
+    assert "Total row written" not in ready_txt, "Calc already replied while Writer was idle after first ask: %r" % ready_txt[-300:]
     sends_at_ready = sum(1 for row in _capture_tools() for name in row if name in ("peer_send_work", "peer_send_result"))
 
     # hang the stream half-closes the socket (Writer Readys immediately).
@@ -650,10 +589,7 @@ def test_p3_writer_busy_queues_calc_reply(ctx):
             clicked_again = True
         time.sleep(0.08)
     if not (ramble_on and _is_busy("writer")):
-        raise unittest.SkipTest(
-            "P3 live: Writer ramble Send did not start after Ready "
-            "(dual-deck URP). Units test_p3_* still lock busy-then-queue."
-        )
+        raise unittest.SkipTest("P3 live: Writer ramble Send did not start after Ready (dual-deck URP). Units test_p3_* still lock busy-then-queue.")
     busy_txt = _transcript("writer")
     _kick_pending_in_soffice(ctx)
 
@@ -680,22 +616,14 @@ def test_p3_writer_busy_queues_calc_reply(ctx):
                 # Give execute a beat after decide, but do not wait past word199.
                 time.sleep(0.35)
                 writer_txt = _transcript("writer")
-                if (not finished) and "word" in writer_txt and (
-                    "Total row written" in writer_txt
-                    or writer_txt.count("[Peer work from:") > busy_txt.count("[Peer work from:")
-                ):
+                if (not finished) and "word" in writer_txt and ("Total row written" in writer_txt or writer_txt.count("[Peer work from:") > busy_txt.count("[Peer work from:")):
                     injected_mid = True
                 break
         time.sleep(0.12)
     try:
         assert calc_replied, "Calc never sent the reply: decided=%r" % _capture_tools()
-        assert saw_mid, "Writer ramble never painted mid-stream: %r fresh=%r" % (
-            writer_txt[-300:],
-            _listener_transcript("writer")[-300:],
-        )
-        assert not injected_mid, (
-            "Calc reply injected while Writer ramble was still streaming: %r" % writer_txt[-300:]
-        )
+        assert saw_mid, "Writer ramble never painted mid-stream: %r fresh=%r" % (writer_txt[-300:], _listener_transcript("writer")[-300:])
+        assert not injected_mid, "Calc reply injected while Writer ramble was still streaming: %r" % writer_txt[-300:]
         decided = [name for row in _capture_tools() for name in row]
         assert "apply_content" not in decided
     finally:
@@ -710,18 +638,11 @@ def test_p3_writer_busy_queues_calc_reply(ctx):
     while time.monotonic() <= deadline:
         writer_txt = _transcript("writer")
         decided = [name for row in _capture_tools() for name in row]
-        if (
-            "Total row written" in writer_txt
-            or writer_txt.count("[Peer work from:") > busy_txt.count("[Peer work from:")
-            or "apply_content" in decided
-        ):
+        if "Total row written" in writer_txt or writer_txt.count("[Peer work from:") > busy_txt.count("[Peer work from:") or "apply_content" in decided:
             drained = True
             break
         time.sleep(0.25)
     _wait_both_idle(timeout=30.0)
     writer_txt = _transcript("writer")
     decided = [name for row in _capture_tools() for name in row]
-    assert drained or "[Peer work from:" in writer_txt or "Total" in writer_txt, (
-        "queued Calc reply never started after Writer Ready: writer=%r decided=%r"
-        % (writer_txt[-300:], decided)
-    )
+    assert drained or "[Peer work from:" in writer_txt or "Total" in writer_txt, "queued Calc reply never started after Writer Ready: writer=%r decided=%r" % (writer_txt[-300:], decided)

@@ -138,10 +138,7 @@ class ListCalcFunctions(ToolBase):
                 continue
 
             arguments = func_data.get("Arguments") or ()
-            arg_list = [
-                {"name": a.Name, "description": a.Description, "optional": a.IsOptional}
-                for a in arguments
-            ]
+            arg_list = [{"name": a.Name, "description": a.Description, "optional": a.IsOptional} for a in arguments]
 
             matched_functions.append({"name": name, "description": desc, "category_id": func_data.get("Category", 0), "arguments": arg_list})
         log.info("Found %d matching Calc functions for filter '%s'", len(matched_functions), filter_str)
@@ -170,7 +167,10 @@ class EvaluateFormula(ToolCalcErrorBase):
     description: str = "Evaluates a Calc formula on a temporary duplicate sheet and returns the result or error, without modifying the active sheets."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {"formula": {"type": "string", "description": "The formula to evaluate, e.g. '=SUM(A1:B2)' or '=A1*1.1'."}, "cell": {"type": "string", "default": _EVAL_CONTEXT_CELL, "description": "Optional bare cell on the copied active sheet whose coordinate is the formula context, e.g. 'C5'. A sheet prefix is ignored. A defined name is rejected."}},
+        "properties": {
+            "formula": {"type": "string", "description": "The formula to evaluate, e.g. '=SUM(A1:B2)' or '=A1*1.1'."},
+            "cell": {"type": "string", "default": _EVAL_CONTEXT_CELL, "description": "Optional bare cell on the copied active sheet whose coordinate is the formula context, e.g. 'C5'. A sheet prefix is ignored. A defined name is rejected."},
+        },
         "required": ["formula"],
     }
     uno_services: list[str] | None = [CALC_DOCUMENT_SERVICE]
@@ -234,14 +234,7 @@ class EvaluateFormula(ToolCalcErrorBase):
                 result["warning"] = cleanup_msg
             return result
 
-    def _evaluate_on_copy(
-        self,
-        sheet: Any,
-        col: int,
-        row: int,
-        formula_string: str,
-        cell_address: str,
-    ) -> dict[str, Any]:
+    def _evaluate_on_copy(self, sheet: Any, col: int, row: int, formula_string: str, cell_address: str) -> dict[str, Any]:
         # getCellByPosition stays on this sheet. getCellRangeByName would
         # follow Sheet1.C5 or a defined name back to the live workbook.
         try:
@@ -258,28 +251,17 @@ class EvaluateFormula(ToolCalcErrorBase):
 
         error_code = cell.Error
         if error_code != 0:
-            return self._tool_error(
-                formula_evaluation_error_message(error_code),
-                code="CALC_ERROR",
-                top_level={"error_code": error_code},
-            )
+            return self._tool_error(formula_evaluation_error_message(error_code), code="CALC_ERROR", top_level={"error_code": error_code})
 
-        result, result_type_str = cell_value_and_type(
-            cell, formula_error_as_string=False, empty_as_none=False
-        )
+        result, result_type_str = cell_value_and_type(cell, formula_error_as_string=False, empty_as_none=False)
 
         eval_result = make_tool_ok(formula=formula_string, result=result, result_type=result_type_str)
         if returns_array(formula_string):
             eval_result["requires_array"] = True
             # write_range refuses a nested =PY array formula (_refuse_py_array_write).
             if nests_py_call(formula_string):
-                action = (
-                    "Write =PY to its own cell and use the cells it fills, "
-                    "or do the whole calculation in one =PY."
-                )
+                action = "Write =PY to its own cell and use the cells it fills, or do the whole calculation in one =PY."
             else:
                 action = "Write it with write_range to get the full result."
-            eval_result["note"] = (
-                f"Calc does not spill arrays: only the top-left value is reported. {action}"
-            )
+            eval_result["note"] = f"Calc does not spill arrays: only the top-left value is reported. {action}"
         return eval_result

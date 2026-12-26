@@ -144,9 +144,7 @@ def _rename_on_line(line: str, cols: list[int]) -> str:
             if idx < 0:
                 continue
             start = idx + 4
-            if start < len(line) and line[start] == "_" and (
-                start + 1 == len(line) or not (line[start + 1].isalnum() or line[start + 1] == "_")
-            ):
+            if start < len(line) and line[start] == "_" and (start + 1 == len(line) or not (line[start + 1].isalnum() or line[start + 1] == "_")):
                 spans.append((start, start + 1, name))
             continue
         if col >= len(line) or line[col] != "_":
@@ -207,12 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="Print changes without writing")
     ap.add_argument("--check", action="store_true", help="Print changes without writing; exit 1 if any file needs one")
-    ap.add_argument(
-        "--root",
-        type=Path,
-        default=REPO_ROOT,
-        help="Repo root (default: parent of scripts/)",
-    )
+    ap.add_argument("--root", type=Path, default=REPO_ROOT, help="Repo root (default: parent of scripts/)")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     check: bool = args.check

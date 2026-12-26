@@ -90,31 +90,8 @@ def test_accumulate_delta_appends_entry_without_index_or_id():
 
 def test_accumulate_delta_google_parallel_tool_calls_without_index():
     acc: dict[object, object] = {}
-    accumulate_delta(
-        acc,
-        {
-            "role": "assistant",
-            "tool_calls": [
-                {
-                    "id": "call_1",
-                    "type": "function",
-                    "function": {"name": "page_get_objects", "arguments": '{"page":0}'},
-                }
-            ],
-        },
-    )
-    accumulate_delta(
-        acc,
-        {
-            "tool_calls": [
-                {
-                    "id": "call_7244459947610570831",
-                    "type": "function",
-                    "function": {"name": "page_get_objects", "arguments": '{"page":0}'},
-                }
-            ]
-        },
-    )
+    accumulate_delta(acc, {"role": "assistant", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "page_get_objects", "arguments": '{"page":0}'}}]})
+    accumulate_delta(acc, {"tool_calls": [{"id": "call_7244459947610570831", "type": "function", "function": {"name": "page_get_objects", "arguments": '{"page":0}'}}]})
     calls = coalesce_split_tool_calls(acc["tool_calls"])
     assert len(calls) == 2
     assert calls[0]["id"] == "call_1"
@@ -127,29 +104,8 @@ def test_accumulate_delta_google_parallel_tool_calls_without_index():
 
 def test_accumulate_delta_same_id_without_index_merges():
     acc: dict[object, object] = {}
-    accumulate_delta(
-        acc,
-        {
-            "tool_calls": [
-                {
-                    "id": "call_1",
-                    "type": "function",
-                    "function": {"name": "lookup", "arguments": '{"q":'},
-                }
-            ]
-        },
-    )
-    accumulate_delta(
-        acc,
-        {
-            "tool_calls": [
-                {
-                    "id": "call_1",
-                    "function": {"arguments": '"x"}'},
-                }
-            ]
-        },
-    )
+    accumulate_delta(acc, {"tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "lookup", "arguments": '{"q":'}}]})
+    accumulate_delta(acc, {"tool_calls": [{"id": "call_1", "function": {"arguments": '"x"}'}}]})
     calls = acc["tool_calls"]
     assert isinstance(calls, list)
     assert len(calls) == 1
@@ -160,24 +116,8 @@ def test_accumulate_delta_same_id_without_index_merges():
 
 def test_accumulate_delta_multiple_no_index_calls_in_one_chunk_then_follow_up():
     acc: dict[object, object] = {}
-    accumulate_delta(
-        acc,
-        {
-            "tool_calls": [
-                {"id": "c1", "type": "function", "function": {"name": "first", "arguments": '{"a":1}'}},
-                {"id": "c2", "type": "function", "function": {"name": "second", "arguments": '{"b":'}},
-            ]
-        },
-    )
-    accumulate_delta(
-        acc,
-        {
-            "tool_calls": [
-                {"id": "c2", "function": {"arguments": "2}"}},
-                {"id": "c3", "type": "function", "function": {"name": "third", "arguments": "{}"}},
-            ]
-        },
-    )
+    accumulate_delta(acc, {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "first", "arguments": '{"a":1}'}}, {"id": "c2", "type": "function", "function": {"name": "second", "arguments": '{"b":'}}]})
+    accumulate_delta(acc, {"tool_calls": [{"id": "c2", "function": {"arguments": "2}"}}, {"id": "c3", "type": "function", "function": {"name": "third", "arguments": "{}"}}]})
     calls = acc["tool_calls"]
     assert isinstance(calls, list)
     assert len(calls) == 3
@@ -206,23 +146,7 @@ def test_accumulate_delta_rejects_non_plain_dict():
 
 
 def test_coalesce_split_tool_calls_merges_empty_name_continuation():
-    tool_calls = [
-        {
-            "index": 0,
-            "id": "chatcmpl-tool-abc",
-            "type": "function",
-            "function": {
-                "name": "delegate_to_subagent",
-                "arguments": '{"message": "back to the Writer',
-            },
-        },
-        {
-            "index": 1,
-            "id": "",
-            "type": "function",
-            "function": {"name": "", "arguments": ' sidebar."\n}'},
-        },
-    ]
+    tool_calls = [{"index": 0, "id": "chatcmpl-tool-abc", "type": "function", "function": {"name": "delegate_to_subagent", "arguments": '{"message": "back to the Writer'}}, {"index": 1, "id": "", "type": "function", "function": {"name": "", "arguments": ' sidebar."\n}'}}]
     out = coalesce_split_tool_calls(tool_calls)
     assert len(out) == 1
     assert out[0]["id"] == "chatcmpl-tool-abc"
@@ -234,22 +158,7 @@ def test_coalesce_split_tool_calls_merges_empty_name_continuation():
 def test_coalesce_split_tool_calls_merges_cerebras_lookup_stream_split():
     # Same OpenRouter/Cerebras gpt-oss shape as the client stream fixture:
     # new index, empty id/name, remainder of arguments.
-    out = coalesce_split_tool_calls(
-        [
-            {
-                "index": 0,
-                "id": "call_1",
-                "type": "function",
-                "function": {"name": "lookup", "arguments": '{"query":"part'},
-            },
-            {
-                "index": 1,
-                "id": "",
-                "type": "function",
-                "function": {"name": "", "arguments": ' two"}'},
-            },
-        ]
-    )
+    out = coalesce_split_tool_calls([{"index": 0, "id": "call_1", "type": "function", "function": {"name": "lookup", "arguments": '{"query":"part'}}, {"index": 1, "id": "", "type": "function", "function": {"name": "", "arguments": ' two"}'}}])
     assert len(out) == 1
     assert out[0]["id"] == "call_1"
     assert out[0]["function"]["name"] == "lookup"
@@ -258,17 +167,13 @@ def test_coalesce_split_tool_calls_merges_cerebras_lookup_stream_split():
 
 
 def test_coalesce_split_tool_calls_lone_empty_name_dropped():
-    assert coalesce_split_tool_calls([
-        {"index": 0, "id": "", "function": {"name": "", "arguments": " orphan"}},
-    ]) == []
+    assert coalesce_split_tool_calls([{"index": 0, "id": "", "function": {"name": "", "arguments": " orphan"}}]) == []
     assert coalesce_split_tool_calls(None) == []
     assert coalesce_split_tool_calls([]) == []
 
 
 def test_coalesce_strips_harmony_suffix_from_tool_name():
-    out = coalesce_split_tool_calls([
-        {"id": "c1", "function": {"name": "read_range<|channel|>commentary", "arguments": "{}"}},
-    ])
+    out = coalesce_split_tool_calls([{"id": "c1", "function": {"name": "read_range<|channel|>commentary", "arguments": "{}"}}])
     assert len(out) == 1
     assert out[0]["id"] == "c1"
     assert out[0]["function"]["name"] == "read_range"
@@ -276,10 +181,7 @@ def test_coalesce_strips_harmony_suffix_from_tool_name():
 
 
 def test_coalesce_keeps_tag_only_name_as_its_own_call():
-    out = coalesce_split_tool_calls([
-        {"id": "c1", "function": {"name": "a", "arguments": "{"}},
-        {"id": "c2", "function": {"name": "<|channel|>x", "arguments": "}"}},
-    ])
+    out = coalesce_split_tool_calls([{"id": "c1", "function": {"name": "a", "arguments": "{"}}, {"id": "c2", "function": {"name": "<|channel|>x", "arguments": "}"}}])
     assert len(out) == 2
     assert out[0]["function"]["name"] == "a"
     assert out[0]["function"]["arguments"] == "{"

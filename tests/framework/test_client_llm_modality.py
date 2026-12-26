@@ -4,11 +4,7 @@ import ssl
 import pytest
 from plugin.framework.client.llm_client import LlmClient
 from plugin.framework.errors import format_error_message
-from plugin.framework.client.errors import (
-    is_audio_unsupported_error,
-    is_image_unsupported_error,
-    format_http_error_response,
-)
+from plugin.framework.client.errors import is_audio_unsupported_error, is_image_unsupported_error, format_http_error_response
 from plugin.tests.testing_utils import cancelled_scope
 
 
@@ -39,6 +35,7 @@ def test_is_image_unsupported_error():
     # Negative cases
     assert is_image_unsupported_error("Connection timed out") is False
     assert is_image_unsupported_error("HTTP Error 401: Unauthorized") is False
+
 
 @patch("plugin.framework.client.llm_client.LlmClient._request_json")
 def test_transcribe_audio_uses_sync_request_fallback(mock_sync):
@@ -77,6 +74,7 @@ def test_transcribe_audio_uses_sync_request_fallback(mock_sync):
         assert boundary.encode("utf-8") in body
         assert b'name="file"; filename="dummy.wav"' in body
         assert b'name="model"' in body
+
 
 @patch("plugin.framework.client.llm_client.LlmClient.chat_completion_sync")
 def test_transcribe_audio_uses_native_audio(mock_sync_chat):
@@ -119,14 +117,7 @@ def test_transcribe_audio_user_stop_does_not_hit_stt_endpoint(mock_sync_chat, mo
     assert not mock_request_json.called
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        ValueError("bad native-audio parse"),
-        json.JSONDecodeError("Expecting value", "doc", 0),
-        RuntimeError("native-audio programming error"),
-    ],
-)
+@pytest.mark.parametrize("exc", [ValueError("bad native-audio parse"), json.JSONDecodeError("Expecting value", "doc", 0), RuntimeError("native-audio programming error")])
 @patch("plugin.framework.client.llm_client.LlmClient._request_json")
 @patch("plugin.framework.client.llm_client.LlmClient.chat_completion_sync")
 def test_transcribe_audio_non_network_errors_do_not_hit_stt(mock_sync_chat, mock_request_json, exc):
@@ -195,15 +186,7 @@ def test_transcribe_audio_openrouter_uses_json_body(mock_sync):
     ctx = MagicMock()
 
     with patch("plugin.framework.client.model_fetcher.has_native_audio", return_value=False):
-        client = LlmClient(
-            {
-                "endpoint": "https://openrouter.ai/api",
-                "stt_model": "mistralai/voxtral-mini-transcribe",
-                "is_openrouter": True,
-                "api_key": "test-key",
-            },
-            ctx,
-        )
+        client = LlmClient({"endpoint": "https://openrouter.ai/api", "stt_model": "mistralai/voxtral-mini-transcribe", "is_openrouter": True, "api_key": "test-key"}, ctx)
 
         m = mock_open(read_data=b"dummy audio data")
         with patch("builtins.open", m):
@@ -219,6 +202,7 @@ def test_transcribe_audio_openrouter_uses_json_body(mock_sync):
         assert body["input_audio"]["format"] == "wav"
         assert body["input_audio"]["data"]  # base64 payload present
 
+
 def test_llm_client_chat_with_tools_normalizes():
     """
     Test that request_with_tools normalizes standard chat completion responses.
@@ -229,16 +213,7 @@ def test_llm_client_chat_with_tools_normalizes():
     # Mock HTTP response
     mock_response = MagicMock()
     mock_response.status = 200
-    mock_response.read.return_value = json.dumps({
-        "choices": [{
-            "message": {
-                "role": "assistant",
-                "content": "Sure, calling tool.",
-                "tool_calls": [{"id": "1", "type": "function", "function": {"name": "hello"}}]
-            },
-            "finish_reason": "tool_calls"
-        }]
-    }).encode("utf-8")
+    mock_response.read.return_value = json.dumps({"choices": [{"message": {"role": "assistant", "content": "Sure, calling tool.", "tool_calls": [{"id": "1", "type": "function", "function": {"name": "hello"}}]}, "finish_reason": "tool_calls"}]}).encode("utf-8")
 
     with patch.object(client._transport, "send", return_value=mock_response):
         result = client.request_with_tools([{"role": "user", "content": "Hi"}])
@@ -247,6 +222,7 @@ def test_llm_client_chat_with_tools_normalizes():
         assert result["content"] == "Sure, calling tool."
         assert len(result["tool_calls"]) == 1
         assert result["tool_calls"][0]["function"]["name"] == "hello"
+
 
 def test_llm_client_chat_with_tools_normalizes_done_reason():
     """
@@ -258,19 +234,14 @@ def test_llm_client_chat_with_tools_normalizes_done_reason():
 
     mock_response = MagicMock()
     mock_response.status = 200
-    mock_response.read.return_value = json.dumps({
-        "done_reason": "stop",
-        "message": {
-            "role": "assistant",
-            "content": "Done reasoning."
-        }
-    }).encode("utf-8")
+    mock_response.read.return_value = json.dumps({"done_reason": "stop", "message": {"role": "assistant", "content": "Done reasoning."}}).encode("utf-8")
 
     with patch.object(client._transport, "send", return_value=mock_response):
         result = client.request_with_tools([{"role": "user", "content": "Hi"}])
 
         assert result["finish_reason"] == "stop"
         assert result["content"] == "Done reasoning."
+
 
 def test_format_error_message_edge_cases():
     """
@@ -301,17 +272,12 @@ def test_format_error_message_edge_cases():
     assert '{ "broken json' in msg_3
 
     # Together AI: error.message is a nested object (must not raise TypeError on concat)
-    together_err = json.dumps({
-        "id": "test-id",
-        "error": {
-            "message": {
-                "message": "Invalid JSON data: Failed to deserialize the JSON body into the target type: messages[1]: data did not match any variant of untagged enum MessageContent",
-                "type": "invalid_request_error",
-                "code": "json_data_error",
-            },
-            "type": "invalid_request_error",
-        },
-    })
+    together_err = json.dumps(
+        {
+            "id": "test-id",
+            "error": {"message": {"message": "Invalid JSON data: Failed to deserialize the JSON body into the target type: messages[1]: data did not match any variant of untagged enum MessageContent", "type": "invalid_request_error", "code": "json_data_error"}, "type": "invalid_request_error"},
+        }
+    )
     msg_4 = format_http_error_response(400, "Bad Request", together_err)
     assert "400" in msg_4
     assert "MessageContent" in msg_4 or "deserialize" in msg_4

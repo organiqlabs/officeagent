@@ -26,18 +26,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Iterable, Iterator, Literal, NamedTuple, Sequence, TypedDict
 
-from plugin.doc.text_helpers import (
-    CLEARABLE_PARA_PROPERTIES,
-    PARA_FILL_PROPERTIES,
-    PROPERTY_READONLY,
-    char_value_compares_by_identity,
-    cursor_spanning_range,
-    iter_elements_limited,
-    iter_held_redlines,
-    record_walk_cap,
-    reset_properties_to_default,
-    writable_char_names,
-)
+from plugin.doc.text_helpers import CLEARABLE_PARA_PROPERTIES, PARA_FILL_PROPERTIES, PROPERTY_READONLY, char_value_compares_by_identity, cursor_spanning_range, iter_elements_limited, iter_held_redlines, record_walk_cap, reset_properties_to_default, writable_char_names
 from plugin.framework.errors import ToolExecutionError, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import create_property_value, uno_any
 from plugin.writer.recorded_edit import flag_style_unreviewed
@@ -49,9 +38,7 @@ log = logging.getLogger("writeragent.writer")
 
 FONT_NAME_PROPERTIES = ("CharFontName", "CharFontNameAsian", "CharFontNameComplex")
 
-STYLE_GOVERNED_CHAR_PROPERTIES = FONT_NAME_PROPERTIES + (
-    "CharHeight", "CharHeightAsian", "CharHeightComplex",
-)
+STYLE_GOVERNED_CHAR_PROPERTIES = FONT_NAME_PROPERTIES + ("CharHeight", "CharHeightAsian", "CharHeightComplex")
 
 # Every name is one SwUnoCursorHelper::makeRedline accepts and lcl_RejectRedline restores.
 # Names sharing one pool item must all be listed, because SfxItemPropertySet::setPropertyValue
@@ -60,45 +47,109 @@ STYLE_GOVERNED_CHAR_PROPERTIES = FONT_NAME_PROPERTIES + (
 # Never add PageNumberOffset: capturing it alone drops PageDescName, which Reject otherwise keeps.
 # FillBitmapSizeX/Y are not in PARA_FILL_PROPERTIES, so a direct tile size is reported as not captured.
 REVERT_PARA_PROPERTIES = CLEARABLE_PARA_PROPERTIES + (
-    "ParaLeftMarginUnit", "ParaRightMarginUnit", "ParaFirstLineIndentUnit", "ParaIsAutoFirstLineIndent",
-    "ParaContextMargin", "ParaLineSpacing", "ParaTabStops", "ParaVertAlignment", "ParaWidows", "ParaOrphans", "OutlineLevel",
-    "ParaExpandSingleWord", "ParaLastLineAdjust", "ParaComposer",
-    "ParaWordSpacing", "ParaWordSpacingMinimum", "ParaWordSpacingMaximum",
-    "ParaLetterSpacingMinimum", "ParaLetterSpacingMaximum", "ParaScaleWidthMinimum", "ParaScaleWidthMaximum",
-    "ParaIsHyphenation", "ParaHyphenationNoCaps", "ParaHyphenationNoLastWord",
-    "ParaHyphenationMaxLeadingChars", "ParaHyphenationMaxTrailingChars",
-    "ParaHyphenationCompoundMinLeadingChars", "ParaHyphenationCompoundMinTrailingChars",
-    "ParaHyphenationMaxHyphens", "ParaHyphenationMinWordLength",
-    "ParaHyphenationZone", "ParaHyphenationZoneAlways", "ParaHyphenationZoneColumn", "ParaHyphenationZonePage", "ParaHyphenationZoneSpread",
-    "ParaHyphenationKeep", "ParaHyphenationKeepType", "ParaHyphenationKeepLine",
-    "ParaRegisterModeActive", "ParaLineNumberCount", "ParaLineNumberStartValue",
-    "ParaIsHangingPunctuation", "ParaIsCharacterDistance", "ParaIsForbiddenRules", "SnapToGrid", "ParaIsConnectBorder",
+    "ParaLeftMarginUnit",
+    "ParaRightMarginUnit",
+    "ParaFirstLineIndentUnit",
+    "ParaIsAutoFirstLineIndent",
+    "ParaContextMargin",
+    "ParaLineSpacing",
+    "ParaTabStops",
+    "ParaVertAlignment",
+    "ParaWidows",
+    "ParaOrphans",
+    "OutlineLevel",
+    "ParaExpandSingleWord",
+    "ParaLastLineAdjust",
+    "ParaComposer",
+    "ParaWordSpacing",
+    "ParaWordSpacingMinimum",
+    "ParaWordSpacingMaximum",
+    "ParaLetterSpacingMinimum",
+    "ParaLetterSpacingMaximum",
+    "ParaScaleWidthMinimum",
+    "ParaScaleWidthMaximum",
+    "ParaIsHyphenation",
+    "ParaHyphenationNoCaps",
+    "ParaHyphenationNoLastWord",
+    "ParaHyphenationMaxLeadingChars",
+    "ParaHyphenationMaxTrailingChars",
+    "ParaHyphenationCompoundMinLeadingChars",
+    "ParaHyphenationCompoundMinTrailingChars",
+    "ParaHyphenationMaxHyphens",
+    "ParaHyphenationMinWordLength",
+    "ParaHyphenationZone",
+    "ParaHyphenationZoneAlways",
+    "ParaHyphenationZoneColumn",
+    "ParaHyphenationZonePage",
+    "ParaHyphenationZoneSpread",
+    "ParaHyphenationKeep",
+    "ParaHyphenationKeepType",
+    "ParaHyphenationKeepLine",
+    "ParaRegisterModeActive",
+    "ParaLineNumberCount",
+    "ParaLineNumberStartValue",
+    "ParaIsHangingPunctuation",
+    "ParaIsCharacterDistance",
+    "ParaIsForbiddenRules",
+    "SnapToGrid",
+    "ParaIsConnectBorder",
     *PARA_FILL_PROPERTIES,
-    "LeftBorder", "RightBorder", "TopBorder", "BottomBorder",
-    "LeftBorderComplexColor", "RightBorderComplexColor", "TopBorderComplexColor", "BottomBorderComplexColor",
-    "LeftBorderDistance", "RightBorderDistance", "TopBorderDistance", "BottomBorderDistance",
-    "DropCapFormat", "DropCapWholeWord", "ParaShadowFormat", "BreakType", "WritingMode", "WritingModeAutomatic",
+    "LeftBorder",
+    "RightBorder",
+    "TopBorder",
+    "BottomBorder",
+    "LeftBorderComplexColor",
+    "RightBorderComplexColor",
+    "TopBorderComplexColor",
+    "BottomBorderComplexColor",
+    "LeftBorderDistance",
+    "RightBorderDistance",
+    "TopBorderDistance",
+    "BottomBorderDistance",
+    "DropCapFormat",
+    "DropCapWholeWord",
+    "ParaShadowFormat",
+    "BreakType",
+    "WritingMode",
+    "WritingModeAutomatic",
 )
 
 # Direct names that need no report when not captured.
-_UNREPORTED_PARA_PROPERTIES = frozenset({
-    # Restored through NumberingRules / ParaStyleName, or kept by Reject (lcl_RstAttr, docfmt.cxx).
-    "ParaStyleName", "NumberingRules", "NumberingStyleName", "PageDescName", "PageNumberOffset",
-    # Second names for captured items.
-    "BorderDistance", "ParaBackTransparent", "ParaBackgroundComplexColor", "ParaBackGraphic",
-    "ParaBackGraphicFilter", "ParaBackGraphicLocation", "ParaBackGraphicURL",
-    "FillBitmapMode", "FillBitmapName", "FillBitmapURL", "FillGradientName", "FillHatchName",
-    "FillTransparenceGradientName",
-    # File metadata and legacy attributes without a visible effect.
-    "FillColor2", "ParRsid", "ParaInteropGrabBag", "OutlineContentVisible",
-    "ParaUserDefinedAttributes", "TextUserDefinedAttributes",
-})
+_UNREPORTED_PARA_PROPERTIES = frozenset(
+    {
+        # Restored through NumberingRules / ParaStyleName, or kept by Reject (lcl_RstAttr, docfmt.cxx).
+        "ParaStyleName",
+        "NumberingRules",
+        "NumberingStyleName",
+        "PageDescName",
+        "PageNumberOffset",
+        # Second names for captured items.
+        "BorderDistance",
+        "ParaBackTransparent",
+        "ParaBackgroundComplexColor",
+        "ParaBackGraphic",
+        "ParaBackGraphicFilter",
+        "ParaBackGraphicLocation",
+        "ParaBackGraphicURL",
+        "FillBitmapMode",
+        "FillBitmapName",
+        "FillBitmapURL",
+        "FillGradientName",
+        "FillHatchName",
+        "FillTransparenceGradientName",
+        # File metadata and legacy attributes without a visible effect.
+        "FillColor2",
+        "ParRsid",
+        "ParaInteropGrabBag",
+        "OutlineContentVisible",
+        "ParaUserDefinedAttributes",
+        "TextUserDefinedAttributes",
+    }
+)
 _MARGIN_UNIT_PROPERTIES = frozenset({"ParaLeftMarginUnit", "ParaRightMarginUnit", "ParaFirstLineIndentUnit"})
 
 # Must cover everything style_props clears so the report echoes every dropped slot.
-REPORTED_CHAR_PROPERTIES = STYLE_GOVERNED_CHAR_PROPERTIES + (
-    "CharWeight", "CharPosture", "CharColor",
-)
+REPORTED_CHAR_PROPERTIES = STYLE_GOVERNED_CHAR_PROPERTIES + ("CharWeight", "CharPosture", "CharColor")
 
 CAPTURE_PARA_LIMIT = 200000
 CAPTURE_PORTION_LIMIT = 50000
@@ -135,9 +186,9 @@ class ParagraphStyleApplyReport(TypedDict, total=False):
 
 
 class _ParagraphRevert(NamedTuple):
-    cursor: Any                  # spans the paragraph
+    cursor: Any  # spans the paragraph
     properties: tuple[Any, ...]  # PropertyValues for RedlineRevertProperties
-    recorded: bool               # already has a ParagraphFormat redline
+    recorded: bool  # already has a ParagraphFormat redline
     numbered: bool
     unrestorable: tuple[str, ...]
 
@@ -237,21 +288,10 @@ def _comparable_char_value(name: str, value: Any) -> Any:
 
 def _direct_char_names(ranges: Iterable[Any], names: Sequence[str]) -> frozenset[str]:
     """The *names* set directly on any of *ranges*."""
-    return frozenset(
-        name
-        for rng in ranges
-        for name, state in zip(names, rng.getPropertyStates(tuple(names)))
-        if state.value == "DIRECT_VALUE"
-    )
+    return frozenset(name for rng in ranges for name, state in zip(names, rng.getPropertyStates(tuple(names))) if state.value == "DIRECT_VALUE")
 
 
-def _capture_direct_char_overrides(
-    doc: Any,
-    cursor: Any,
-    style_cache: dict[Any, Any],
-    *,
-    inherited_names: frozenset[str] | None = None,
-) -> tuple[list[tuple[Any, dict[str, Any]]], int, list[str]]:
+def _capture_direct_char_overrides(doc: Any, cursor: Any, style_cache: dict[Any, Any], *, inherited_names: frozenset[str] | None = None) -> tuple[list[tuple[Any, dict[str, Any]]], int, list[str]]:
     """Capture direct character formatting overrides within *cursor*.
 
     The walk follows one rule: read it; on failure count one and skip; disposal re-raises.
@@ -349,10 +389,7 @@ def _capture_direct_char_overrides(
 def _has_paragraph_format_redline(para: Any) -> bool:
     portion_enum = para.createEnumeration()
     for portion in iter_elements_limited(portion_enum, CAPTURE_PORTION_LIMIT):
-        if (
-            portion.getPropertyValue("TextPortionType") == "Redline"
-            and portion.getPropertyValue("RedlineType") == "ParagraphFormat"
-        ):
+        if portion.getPropertyValue("TextPortionType") == "Redline" and portion.getPropertyValue("RedlineType") == "ParagraphFormat":
             return True
     return False
 
@@ -400,20 +437,13 @@ def flag_stacked_format_redlines(res: dict[str, Any], doc: Any, cursors: list[An
     is flagged too. Nothing is walked without a ``ParagraphFormat`` redline in the document.
     """
     try:
-        if not any(
-            rl.getPropertyValue("RedlineType") == "ParagraphFormat"
-            for rl in iter_held_redlines(doc.getRedlines())
-        ):
+        if not any(rl.getPropertyValue("RedlineType") == "ParagraphFormat" for rl in iter_held_redlines(doc.getRedlines())):
             return
         for cursor in cursors:
             for para in _capture_paragraphs(_CountingReader(), expand_to_full_paragraphs(cursor).createEnumeration(), []):
                 if _format_reject_drops_paragraph_restore(para):
                     res["style_unreviewed"] = True
-                    msg = (
-                        "Rejecting all changes may drop direct formatting (indents, alignment, bold or other "
-                        "character formatting) from before the tracked changes, because a tracked character "
-                        "change covers a whole paragraph that also has a tracked paragraph change."
-                    )
+                    msg = "Rejecting all changes may drop direct formatting (indents, alignment, bold or other character formatting) from before the tracked changes, because a tracked character change covers a whole paragraph that also has a tracked paragraph change."
                     existing = res.get("warning")
                     res["warning"] = f"{existing} {msg}" if existing else msg
                     return
@@ -425,11 +455,7 @@ def flag_stacked_format_redlines(res: dict[str, Any], doc: Any, cursors: list[An
 
 def flag_foreign_insertion(res: dict[str, Any], doc: Any) -> None:
     """Warn that the format covered another author's pending insertion, which Reject All now keeps."""
-    msg = (
-        "Part of this text is another author's pending insertion. LibreOffice records formatting over it "
-        "by turning that insertion into a format change, so rejecting all changes keeps the inserted text. "
-        "Tell the user."
-    )
+    msg = "Part of this text is another author's pending insertion. LibreOffice records formatting over it by turning that insertion into a format change, so rejecting all changes keeps the inserted text. Tell the user."
     existing = res.get("warning")
     res["warning"] = f"{existing} {msg}" if existing else msg
     flag_style_unreviewed(res, doc)
@@ -437,10 +463,7 @@ def flag_foreign_insertion(res: dict[str, Any], doc: Any) -> None:
 
 def _paragraph_property_names(para: Any) -> tuple[str, ...]:
     """Writable paragraph-level property names (all paragraphs share one property map)."""
-    return tuple(
-        p.Name for p in para.getPropertySetInfo().getProperties()
-        if not p.Attributes & PROPERTY_READONLY and not is_text_property(p.Name)
-    )
+    return tuple(p.Name for p in para.getPropertySetInfo().getProperties() if not p.Attributes & PROPERTY_READONLY and not is_text_property(p.Name))
 
 
 def _revert_value(name: str, value: Any) -> Any:
@@ -472,10 +495,7 @@ def paragraph_revert_states(capture_cursor: Any, style_name: str | None = None) 
         direct = {n for n, s in zip(names, para.getPropertyStates(names)) if s.value == "DIRECT_VALUE"}
         # Void: e.g. a margin set in character units has a value only under its *Unit name.
         captured = [(n, v) for n in REVERT_PARA_PROPERTIES if n in direct and (v := para.getPropertyValue(n)) is not None]
-        unrestorable = tuple(
-            n for n in sorted(direct.difference(REVERT_PARA_PROPERTIES, _UNREPORTED_PARA_PROPERTIES))
-            if para.getPropertyValue(n) not in (None, "")
-        )
+        unrestorable = tuple(n for n in sorted(direct.difference(REVERT_PARA_PROPERTIES, _UNREPORTED_PARA_PROPERTIES)) if para.getPropertyValue(n) not in (None, ""))
         if style_name is not None and old_style == style_name and not captured and not unrestorable:
             continue
         # ParaStyleName must stay first (unknown names stop makeRedline's loop; empty falls back to default).
@@ -488,16 +508,8 @@ def paragraph_revert_states(capture_cursor: Any, style_name: str | None = None) 
         # NumberingRules reads as direct for every paragraph in a list, headings included
         # (the Outline list). Reject runs DelNumRules, which drops level, restart and the
         # numbered flag.
-        numbered = bool(para.getPropertyValue("ListLabelString")) or (
-            "NumberingRules" in direct
-        )
-        states.append(_ParagraphRevert(
-            cursor=cursor_spanning_range(para),
-            properties=tuple(props),
-            recorded=_has_paragraph_format_redline(para),
-            numbered=numbered,
-            unrestorable=unrestorable,
-        ))
+        numbered = bool(para.getPropertyValue("ListLabelString")) or ("NumberingRules" in direct)
+        states.append(_ParagraphRevert(cursor=cursor_spanning_range(para), properties=tuple(props), recorded=_has_paragraph_format_redline(para), numbered=numbered, unrestorable=unrestorable))
     return states, bool(read.failures or notes)
 
 
@@ -540,16 +552,7 @@ def record_paragraph_formats(states: list[_ParagraphRevert], author: str) -> tup
     return recorded, failed, unrestorable
 
 
-def apply_paragraph_style_preserving_direct_char(
-    doc: Any,
-    cursor: Any,
-    style_name: str,
-    clear_direct: Literal["none", "style_props", "all"] = "none",
-    style_cache: dict[Any, Any] | None = None,
-    *,
-    author: str | None = None,
-    inherited_names: frozenset[str] | None = None,
-) -> ParagraphStyleApplyReport:
+def apply_paragraph_style_preserving_direct_char(doc: Any, cursor: Any, style_name: str, clear_direct: Literal["none", "style_props", "all"] = "none", style_cache: dict[Any, Any] | None = None, *, author: str | None = None, inherited_names: frozenset[str] | None = None) -> ParagraphStyleApplyReport:
     """Set *cursor*'s ParaStyleName to *style_name*, deciding what happens to direct formatting.
 
     Setting ParaStyleName to a DIFFERENT style resets hand-set Char* properties to that style's
@@ -589,15 +592,10 @@ def apply_paragraph_style_preserving_direct_char(
         style_cache = {}
 
     capture_cursor = expand_to_full_paragraphs(cursor)
-    overrides, capture_failures, walk_notes = _capture_direct_char_overrides(
-        doc, capture_cursor, style_cache, inherited_names=inherited_names
-    )
+    overrides, capture_failures, walk_notes = _capture_direct_char_overrides(doc, capture_cursor, style_cache, inherited_names=inherited_names)
     found = _summarize_char_overrides(overrides)
     states, revert_incomplete = paragraph_revert_states(capture_cursor, style_name) if author is not None else ([], False)
-    report: ParagraphStyleApplyReport = {
-        "direct_formatting": "preserved" if clear_direct == "none" else "cleared",
-        "clear_direct": clear_direct,
-    }
+    report: ParagraphStyleApplyReport = {"direct_formatting": "preserved" if clear_direct == "none" else "cleared", "clear_direct": clear_direct}
     # Recording is off for the write: LibreOffice would record the Char* restore as Format
     # redlines whose Reject keeps the new style, or, on a paragraph the edit just inserted
     # (HTML import data-lo-style), keeps the inserted text.
@@ -631,10 +629,7 @@ def apply_paragraph_style_preserving_direct_char(
             removed = {k: v for k, v in found.items() if clear_direct == "all" or k in skip}
             if removed:
                 report["removed_char_overrides"] = removed
-            char_targets = (
-                STYLE_GOVERNED_CHAR_PROPERTIES if clear_direct == "style_props"
-                else sorted({n for _pc, props in overrides for n in props})
-            )
+            char_targets = STYLE_GOVERNED_CHAR_PROPERTIES if clear_direct == "style_props" else sorted({n for _pc, props in overrides for n in props})
             report["cleared_char_properties"] = reset_properties_to_default(capture_cursor, char_targets)
             report["cleared_paragraph_properties"] = reset_properties_to_default(capture_cursor, CLEARABLE_PARA_PROPERTIES)
 
@@ -643,9 +638,7 @@ def apply_paragraph_style_preserving_direct_char(
             report["tracked"] = recorded > 0
             unreviewed_notes: list[str] = []
             if report.get("removed_char_overrides") or (clear_direct == "all" and bool(overrides)):
-                unreviewed_notes.append(
-                    "The cleared direct font or character formatting is not a tracked change and cannot be rejected."
-                )
+                unreviewed_notes.append("The cleared direct font or character formatting is not a tracked change and cannot be rejected.")
             # Rejecting a ParagraphFormat redline resets the list attributes and runs DelNumRules
             # (lcl_RejectRedline, DocumentRedlineManager.cxx), so a list item comes back at the top
             # level. The redline is still recorded: LibreOffice records nothing for a style change
@@ -658,9 +651,7 @@ def apply_paragraph_style_preserving_direct_char(
             # Empty paragraphs are not flagged when at least one paragraph was recorded,
             # because LibreOffice records nothing for them either.
             if failed or revert_incomplete or (states and recorded == 0):
-                unreviewed_notes.append(
-                    "Some paragraphs (for example empty ones) were restyled without a tracked change."
-                )
+                unreviewed_notes.append("Some paragraphs (for example empty ones) were restyled without a tracked change.")
             if unreviewed_notes:
                 report["style_unreviewed"] = True
                 walk_notes.extend(unreviewed_notes)

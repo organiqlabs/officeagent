@@ -130,25 +130,15 @@ class _StubController:
 
 
 def test_register_controller_dedups_by_uno_identity(monkeypatch, review_registry):
-    monkeypatch.setattr(
-        "plugin.writer.review_view_attachment.uno_same",
-        lambda a, b: a is not None and b is not None and getattr(a, "ident", None) == getattr(b, "ident", None),
-    )
+    monkeypatch.setattr("plugin.writer.review_view_attachment.uno_same", lambda a, b: a is not None and b is not None and getattr(a, "ident", None) == getattr(b, "ident", None))
     model = MagicMock()
     model.supportsService.return_value = True
 
     ctrl1 = _StubController("ctrl-1", model)
     ctrl2 = _StubController("ctrl-1", model)
 
-    monkeypatch.setattr(
-        change_context_menu,
-        "make_interceptor",
-        lambda m: SimpleNamespace(model=m),
-    )
-    monkeypatch.setattr(
-        "plugin.writer.review_click_popup.ClickReviewHandler",
-        lambda m, detach: MagicMock(),
-    )
+    monkeypatch.setattr(change_context_menu, "make_interceptor", lambda m: SimpleNamespace(model=m))
+    monkeypatch.setattr("plugin.writer.review_click_popup.ClickReviewHandler", lambda m, detach: MagicMock())
 
     rva.register_controller(ctrl1)
     assert len(ctrl1.registered) == 1
@@ -159,12 +149,7 @@ def test_register_controller_dedups_by_uno_identity(monkeypatch, review_registry
     assert len(_registered_controllers(review_registry)) == 1
 
 
-def _seed_controller_hooks(
-    registry: dict[str, Any],
-    controller: Any,
-    interceptor: Any,
-    click_handler: Any | None = None,
-) -> None:
+def _seed_controller_hooks(registry: dict[str, Any], controller: Any, interceptor: Any, click_handler: Any | None = None) -> None:
     handler = click_handler if click_handler is not None else MagicMock()
     model = getattr(interceptor, "model", None)
     key = rva.attachment_key(model) if model is not None else "test:%d" % id(controller)
@@ -242,45 +227,29 @@ def uno_menu_stubs(monkeypatch):
     monkeypatch.setattr(change_context_menu, "CONTINUE_MODIFIED", continue_modified_sentinel)
     monkeypatch.setattr(change_context_menu, "_interceptor_cls", None)
 
-    return SimpleNamespace(
-        ignored=ignored_sentinel,
-        continue_modified=continue_modified_sentinel,
-    )
+    return SimpleNamespace(ignored=ignored_sentinel, continue_modified=continue_modified_sentinel)
 
 
 def test_build_menu_ignored_without_agent_changes(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (0, True),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (0, True))
     container = MagicMock()
     event = SimpleNamespace(ActionTriggerContainer=container)
-    res = change_context_menu._build_menu(
-        MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified
-    )
+    res = change_context_menu._build_menu(MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified)
     assert res is uno_menu_stubs.ignored
     container.createInstance.assert_not_called()
 
 
 def test_build_menu_unreliable_scan_still_shows(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (0, False),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (0, False))
     container = MagicMock()
     container.getCount.return_value = 0
     event = SimpleNamespace(ActionTriggerContainer=container)
-    res = change_context_menu._build_menu(
-        MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified
-    )
+    res = change_context_menu._build_menu(MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified)
     assert res is uno_menu_stubs.continue_modified
 
 
 def test_build_menu_inserts_separator_and_two_triggers(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (1, True),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (1, True))
     separator = MagicMock(name="separator")
     accept = MagicMock(name="accept")
     reject = MagicMock(name="reject")
@@ -299,9 +268,7 @@ def test_build_menu_inserts_separator_and_two_triggers(uno_menu_stubs, monkeypat
     container.createInstance.side_effect = _create_instance
 
     event = SimpleNamespace(ActionTriggerContainer=container)
-    res = change_context_menu._build_menu(
-        MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified
-    )
+    res = change_context_menu._build_menu(MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified)
     assert res is uno_menu_stubs.continue_modified
 
     container.insertByIndex.assert_any_call(3, separator)
@@ -314,37 +281,24 @@ def test_build_menu_inserts_separator_and_two_triggers(uno_menu_stubs, monkeypat
 
 
 def test_build_menu_ignored_without_create_instance_container(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (1, True),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (1, True))
     container = SimpleNamespace()
     event = SimpleNamespace(ActionTriggerContainer=container)
-    res = change_context_menu._build_menu(
-        MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified
-    )
+    res = change_context_menu._build_menu(MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified)
     assert res is uno_menu_stubs.ignored
 
 
 def test_build_menu_exception_returns_ignored(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (1, True),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (1, True))
     container = MagicMock()
     container.createInstance.side_effect = RuntimeError("failure")
     event = SimpleNamespace(ActionTriggerContainer=container)
-    res = change_context_menu._build_menu(
-        MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified
-    )
+    res = change_context_menu._build_menu(MagicMock(), event, uno_menu_stubs.ignored, uno_menu_stubs.continue_modified)
     assert res is uno_menu_stubs.ignored
 
 
 def test_interceptor_passes_uno_enums(uno_menu_stubs, monkeypatch):
-    monkeypatch.setattr(
-        "plugin.writer.review_scan.agent_change_presence",
-        lambda m, stop_at_first=True: (0, True),
-    )
+    monkeypatch.setattr("plugin.writer.review_scan.agent_change_presence", lambda m, stop_at_first=True: (0, True))
     model = MagicMock()
     interceptor = change_context_menu.make_interceptor(model)
     container = MagicMock()

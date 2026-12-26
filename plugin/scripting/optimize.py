@@ -22,9 +22,4 @@ install_lazy_exports(globals(), "optimize", _OPTIMIZE_VENV_EXPORTS)
 
 # --- Egress ---
 
-insert_optimize_result_into_calc = functools.partial(
-    insert_helper_result_into_calc,
-    domain_label="Optimization",
-    default_helper="optimization",
-    failed_message="Optimization failed.",
-)
+insert_optimize_result_into_calc = functools.partial(insert_helper_result_into_calc, domain_label="Optimization", default_helper="optimization", failed_message="Optimization failed.")

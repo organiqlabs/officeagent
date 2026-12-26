@@ -11,13 +11,7 @@ import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    enumerable_range,
-    get_string_without_tracked_deletions,
-    iter_elements,
-    iter_xtext_paragraphs,
-)
+from plugin.doc.text_helpers import TrackedDeletions, enumerable_range, get_string_without_tracked_deletions, iter_elements, iter_xtext_paragraphs
 from plugin.framework.errors import Diagnostic, similar_names, uno_read
 from plugin.writer import shape_text_search, xhtml_style_postprocess as xhtml_post
 from plugin.writer.html_import_styles import written_heading_texts
@@ -58,10 +52,7 @@ def document_headings(doc: Any) -> list[tuple[int, str]]:
             is_heading = level > 0
             if not is_heading and not deletions:
                 continue
-            text = uno_read(
-                lambda: get_string_without_tracked_deletions(para, state),
-                "",
-            )
+            text = uno_read(lambda: get_string_without_tracked_deletions(para, state), "")
             if is_heading and text:
                 headings.append((level, text))
     return headings
@@ -69,10 +60,7 @@ def document_headings(doc: Any) -> list[tuple[int, str]]:
 
 def _touches_heading(text_range: Any) -> bool:
     """True when any paragraph intersecting *text_range* has ``OutlineLevel > 0``."""
-    enum = uno_read(
-        lambda: enumerable_range(text_range).createEnumeration(),
-        None,
-    )
+    enum = uno_read(lambda: enumerable_range(text_range).createEnumeration(), None)
     if enum is None:
         return False
     for para in iter_elements(enum):
@@ -89,12 +77,7 @@ def headings_if_touched(doc: Any, ranges: list[Any]) -> list[tuple[int, str]] | 
     return None
 
 
-def retarget_renamed_links(
-    session: EditReviewSession,
-    doc: Any,
-    before: list[tuple[int, str]] | None,
-    edits: int = 1,
-) -> tuple[int, dict[str, StaleReason]]:
+def retarget_renamed_links(session: EditReviewSession, doc: Any, before: list[tuple[int, str]] | None, edits: int = 1) -> tuple[int, dict[str, StaleReason]]:
     """Retarget outline links when *before* headings were renamed or removed, returning ``(count, stale)`` where *stale* maps URL to reason.
 
     *edits* is the number of places the edit replaced.
@@ -133,25 +116,14 @@ def _compile_heading_id_pattern(heading: str) -> re.Pattern[str]:
     # "a_Article_II__Title"), or punctuation-wrapped ("a__a__Title" for "(a)",
     # "a___1__Title" for "§ 1."). A leading "_" requires a closing "_" before the separator
     # so an unnumbered heading like "a__2024_Review" does not match "Review".
-    return re.compile(
-        r"a_(?:[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_*|_+[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_+)?_"
-        + xhtml_post.heading_id_pattern(heading)
-    )
+    return re.compile(r"a_(?:[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_*|_+[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_+)?_" + xhtml_post.heading_id_pattern(heading))
 
 
-_LINK_TARGET_ADVICE = (
-    'Use the exact heading text, href="#Heading text|outline", or give the target element '
-    "an id and link to that."
-)
+_LINK_TARGET_ADVICE = 'Use the exact heading text, href="#Heading text|outline", or give the target element an id and link to that.'
 _MAX_CLOSEST_HEADING_SUGGESTIONS = 10
 
 
-def resolve_heading_links(
-    content: str,
-    document_headings: Iterable[str],
-    *,
-    is_bookmark: Callable[[str], bool],
-) -> tuple[str, list[Diagnostic]]:
+def resolve_heading_links(content: str, document_headings: Iterable[str], *, is_bookmark: Callable[[str], bool]) -> tuple[str, list[Diagnostic]]:
     """Rewrite bare href="#Heading" anchors to href="#Heading|outline" when the fragment
     matches a heading (exact, unique case-insensitive, or unique export anchor id ``a__…``);
     return the rewritten HTML and one LINK_TARGET_NOT_FOUND warning per distinct fragment
@@ -163,20 +135,11 @@ def resolve_heading_links(
 
     # Targets matching an element id or anchor name within written HTML are preserved so
     # bookmark-based jumps succeed natively (sw/source/filter/html/htmlgrin.cxx:1370 InsertBookmark).
-    id_names: set[str] = {
-        " ".join(unquote(html_mod.unescape(m.group(2))).split())
-        for m in _ID_NAME_RE.finditer(content)
-    }
+    id_names: set[str] = {" ".join(unquote(html_mod.unescape(m.group(2))).split()) for m in _ID_NAME_RE.finditer(content)}
 
     # Collect normalized heading texts from written content and document headings.
-    heading_set: set[str] = {
-        " ".join(h.split())
-        for h in written_heading_texts(content)
-    }
-    heading_set.update(
-        " ".join(h.split())
-        for h in document_headings
-    )
+    heading_set: set[str] = {" ".join(h.split()) for h in written_heading_texts(content)}
+    heading_set.update(" ".join(h.split()) for h in document_headings)
     heading_set.discard("")
 
     diagnostics: list[Diagnostic] = []
@@ -219,10 +182,7 @@ def resolve_heading_links(
 
         if name.startswith("a_"):
             if heading_patterns is None:
-                heading_patterns = [
-                    (h, _compile_heading_id_pattern(h))
-                    for h in _get_sorted_headings()
-                ]
+                heading_patterns = [(h, _compile_heading_id_pattern(h)) for h in _get_sorted_headings()]
             id_matches = [h for h, pat in heading_patterns if pat.fullmatch(name) is not None]
             if id_matches:
                 # heading_id_pattern matches one id character per heading character, so the
@@ -264,29 +224,15 @@ def resolve_heading_links(
             seen_missing.add(name)
             if ambiguous:
                 candidates = ", ".join(f'"{h}"' for h in ambiguous)
-                msg = (
-                    f'Link target "#{name}" matches several headings: {candidates}. '
-                    f"{_LINK_TARGET_ADVICE}"
-                )
+                msg = f'Link target "#{name}" matches several headings: {candidates}. {_LINK_TARGET_ADVICE}'
             else:
                 closest: list[str] = []
                 if closest_lookups < _MAX_CLOSEST_HEADING_SUGGESTIONS:
                     closest_lookups += 1
                     closest = similar_names(name, _get_sorted_headings())
-                closest_suffix = (
-                    " Closest headings: " + ", ".join(f'"{h}"' for h in closest) + "."
-                    if closest
-                    else ""
-                )
-                msg = (
-                    f'Link target "#{name}" matches no heading or bookmark and will not jump anywhere. '
-                    f"{_LINK_TARGET_ADVICE}{closest_suffix}"
-                )
-            diagnostics.append({
-                "code": LINK_TARGET_NOT_FOUND,
-                "link_target": f"#{name}",
-                "message": msg,
-            })
+                closest_suffix = " Closest headings: " + ", ".join(f'"{h}"' for h in closest) + "." if closest else ""
+                msg = f'Link target "#{name}" matches no heading or bookmark and will not jump anywhere. {_LINK_TARGET_ADVICE}{closest_suffix}'
+            diagnostics.append({"code": LINK_TARGET_NOT_FOUND, "link_target": f"#{name}", "message": msg})
         return m.group(0)
 
     rewritten = _HREF_FRAGMENT_RE.sub(_replace_link, content)

@@ -46,11 +46,7 @@ def test_get_real_interface_create_goes_through_main_thread_hop():
         el.toolpanel = panel
         return None
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=fake_hop),
-        patch("plugin.librepy.panel_factory.get_extension_url") as url,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=fake_hop), patch("plugin.librepy.panel_factory.get_extension_url") as url:
         result = el.getRealInterface()
     url.assert_not_called()
     assert result is panel
@@ -66,18 +62,11 @@ def test_get_real_interface_create_runs_on_hop():
 
     with (
         patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=lambda fn, *args, **kwargs: fn(),
-        ) as hop,
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn()) as hop,
         patch("plugin.librepy.panel_factory._ensure_paths"),
         patch("plugin.librepy.panel_factory.apply_deck_icons") as deck_icons,
-        patch.object(
-            el, "_getOrCreatePanelRootWindow", return_value=root
-        ),
-        patch(
-            "plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller
-        ),
+        patch.object(el, "_getOrCreatePanelRootWindow", return_value=root),
+        patch("plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller),
     ):
         result = el.getRealInterface()
 
@@ -115,15 +104,12 @@ def test_get_real_interface_clears_toolpanel_and_retries():
         ctrl.resize_listener = MagicMock(name="resize")
         return ctrl
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ), patch("plugin.librepy.panel_factory._ensure_paths"), patch(
-        "plugin.librepy.panel_factory.apply_deck_icons"
-    ), patch.object(
-        el, "_getOrCreatePanelRootWindow", return_value=root
-    ), patch(
-        "plugin.librepy.python_sidebar.PythonSidebarController", side_effect=factory
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.librepy.panel_factory._ensure_paths"),
+        patch("plugin.librepy.panel_factory.apply_deck_icons"),
+        patch.object(el, "_getOrCreatePanelRootWindow", return_value=root),
+        patch("plugin.librepy.python_sidebar.PythonSidebarController", side_effect=factory),
     ):
         with pytest.raises(UnoObjectError):
             el.getRealInterface()
@@ -142,15 +128,12 @@ def test_get_real_interface_second_create_panel_is_noop():
     root.getPosSize.return_value = MagicMock(Width=200, Height=400)
     controller = MagicMock(name="controller")
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ), patch("plugin.librepy.panel_factory._ensure_paths"), patch(
-        "plugin.librepy.panel_factory.apply_deck_icons"
-    ), patch.object(
-        el, "_getOrCreatePanelRootWindow", return_value=root
-    ), patch(
-        "plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.librepy.panel_factory._ensure_paths"),
+        patch("plugin.librepy.panel_factory.apply_deck_icons"),
+        patch.object(el, "_getOrCreatePanelRootWindow", return_value=root),
+        patch("plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller),
     ):
         panel1 = el.getRealInterface()
         assert panel1 is not None
@@ -191,15 +174,12 @@ def test_null_create_container_window_raises_and_retries():
     controller = MagicMock(name="controller")
     controller.resize_listener = None
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ), patch("plugin.librepy.panel_factory._ensure_paths"), patch(
-        "plugin.librepy.panel_factory.apply_deck_icons"
-    ), patch(
-        "plugin.librepy.panel_factory.get_extension_url", return_value="file:///ext"
-    ), patch(
-        "plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.librepy.panel_factory._ensure_paths"),
+        patch("plugin.librepy.panel_factory.apply_deck_icons"),
+        patch("plugin.librepy.panel_factory.get_extension_url", return_value="file:///ext"),
+        patch("plugin.librepy.python_sidebar.PythonSidebarController", return_value=controller),
     ):
         with pytest.raises(UnoObjectError) as raised:
             el.getRealInterface()
@@ -234,16 +214,13 @@ def test_window_on_disposing_nulls_toolpanel_and_rebuilds():
     controller1 = MagicMock(name="controller1")
     controller2 = MagicMock(name="controller2")
 
-    with patch(
-        "plugin.framework.queue_executor.main.call",
-        side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs),
-    ), patch("plugin.librepy.panel_factory._ensure_paths"), patch(
-        "plugin.librepy.panel_factory.apply_deck_icons"
-    ), patch.object(
-        el, "_getOrCreatePanelRootWindow", return_value=root
-    ), patch(
-        "plugin.librepy.python_sidebar.PythonSidebarController", side_effect=[controller1, controller2]
-    ) as mock_ctrl_cls:
+    with (
+        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *args, **kwargs: fn(*args, **kwargs)),
+        patch("plugin.librepy.panel_factory._ensure_paths"),
+        patch("plugin.librepy.panel_factory.apply_deck_icons"),
+        patch.object(el, "_getOrCreatePanelRootWindow", return_value=root),
+        patch("plugin.librepy.python_sidebar.PythonSidebarController", side_effect=[controller1, controller2]) as mock_ctrl_cls,
+    ):
         panel1 = el.getRealInterface()
         assert el.toolpanel is not None
         assert el.controller is controller1

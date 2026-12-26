@@ -10,6 +10,7 @@ shape.Name); Draw does not merge or split cells. Writer cell text is replaced in
 (keeping run formatting) and is recorded as a tracked change while Track Changes or review
 mode is on.
 """
+
 import logging
 from typing import Any, Callable, TypeVar
 
@@ -18,13 +19,7 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 _T = TypeVar("_T")
 
 from plugin.doc.compound_undo import UndoStepOrRollback
-from plugin.doc.text_helpers import (
-    FAILED,
-    TrackedDeletions,
-    cell_paragraphs,
-    get_string_without_tracked_deletions,
-    normalize_linebreaks,
-)
+from plugin.doc.text_helpers import FAILED, TrackedDeletions, cell_paragraphs, get_string_without_tracked_deletions, normalize_linebreaks
 from plugin.draw import tables as draw_tables
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE, is_draw
 from plugin.framework.errors import ToolExecutionError, format_error_payload, is_disposal, make_tool_error, uno_read
@@ -33,49 +28,19 @@ from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import resolve_uno_context
 from plugin.writer import review_authors, write_report
 from plugin.writer.edit_review import EditReviewSession
-from plugin.writer.recorded_edit import (
-    flag_tracked,
-    flag_unrejectable_style,
-    flag_untracked,
-    record_write,
-    review_recording_enabled,
-    run_in_undo_group,
-)
-from plugin.writer.edit_locks import (
-    ZERO_RANGE_TEXT_PORTIONS,
-    guard_value_or_formula_cell,
-    inventory_range_objects,
-    is_value_or_formula_cell,
-    plain_text_blockers,
-    range_replace_lock,
-    refuse_form_field_in_ranges,
-)
+from plugin.writer.recorded_edit import flag_tracked, flag_unrejectable_style, flag_untracked, record_write, review_recording_enabled, run_in_undo_group
+from plugin.writer.edit_locks import ZERO_RANGE_TEXT_PORTIONS, guard_value_or_formula_cell, inventory_range_objects, is_value_or_formula_cell, plain_text_blockers, range_replace_lock, refuse_form_field_in_ranges
 from plugin.writer.surgical_replace import record_preserve_replace
 from plugin.writer.format_preserving_replace import raise_if_struck_note_kept
-from plugin.writer.record_changes import (
-    is_recording_changes,
-    overlapping_redline_authors,
-    range_portions,
-    redline_spans,
-)
-from plugin.writer.replace_refusals import (
-    FormatChangeGuard,
-    OWN_FORMAT_CHANGE_WARNING,
-    unrecorded_replace_refusals,
-)
+from plugin.writer.record_changes import is_recording_changes, overlapping_redline_authors, range_portions, redline_spans
+from plugin.writer.replace_refusals import FormatChangeGuard, OWN_FORMAT_CHANGE_WARNING, unrecorded_replace_refusals
 
 from ..match_location import describe_match_location
 from ..range_copy import tracked_row_of, writer_cell_position  # range_copy and table_nesting also ship in LibrePy and must not import this module.
 from ..specialized_base import ToolWriterTableBase, enum_param
 from ..table_grid import band_cell_names, column_grid, get_table, nesting_for, not_nested, row_spanning_cells, text_tables, wide_box, writer_named_cells, writer_nesting
 from ..table_helpers import check_grid, edit_table_band, fill_table_cells, table_dims
-from ..table_nesting import (
-    TablesKeptApart,
-    cell_hosted_table_names,
-    cell_plain_siblings,
-    host_paragraphs,
-    set_host_paragraphs,
-)
+from ..table_nesting import TablesKeptApart, cell_hosted_table_names, cell_plain_siblings, host_paragraphs, set_host_paragraphs
 from ..table_protection import edit_lock
 from ..table_redlines import (
     EMPTY_ROW_ANCHOR,
@@ -119,10 +84,7 @@ _ROW_INSERTION_REFUSAL = (
     "changed. Tell the user; with Track Changes on the write is recorded and rejecting the insertion still "
     "removes the row. Do not accept or reject the insertion yourself."
 )
-_SELECTION_NOT_TEXT = (
-    "The selection is not text (a frame, shape, other object or block of cells is selected); nothing was changed. "
-    "Put the cursor in the body text, or pass parent and cell to nest the table in an existing table cell."
-)
+_SELECTION_NOT_TEXT = "The selection is not text (a frame, shape, other object or block of cells is selected); nothing was changed. Put the cursor in the body text, or pass parent and cell to nest the table in an existing table cell."
 _CURSOR_NOT_IN_BODY = (
     "table_insert only inserts into body text, but the cursor is elsewhere: %s. Nothing was changed. "
     "Move the cursor into the body text, or pass parent and cell to nest the table in an existing table cell. "
@@ -132,28 +94,17 @@ _CURSOR_NOT_IN_BODY = (
 )
 
 
-def _refuse_unrecorded_row_write(
-    doc: Any, uno_ctx: Any, text_range: Any, cell_name: str, name: str
-) -> None:
+def _refuse_unrecorded_row_write(doc: Any, uno_ctx: Any, text_range: Any, cell_name: str, name: str) -> None:
     """Raise ToolExecutionError when an unrecorded write lands in another author's inserted row."""
     # An untracked write into any cell of a pending row keeps that row on Reject All (observed by
     # probe; no single SwTableLine::UpdateTextChangesOnly branch pins it). Rows by the agent or
     # office user are left editable by decision, whereas text insertions above are a separate case.
     row = tracked_row_of(text_range)
-    if (
-        row is not None
-        and row_pending_insertion(doc, row[0], row[1], redline_spans(doc))
-        and (
-            overlapping_redline_authors(doc, cells_of_row(row[0], row[1]), "Insert")
-            - {review_authors.INSERT_AUTHOR, review_authors.office_author(uno_ctx)}
-        )
-    ):
+    if row is not None and row_pending_insertion(doc, row[0], row[1], redline_spans(doc)) and (overlapping_redline_authors(doc, cells_of_row(row[0], row[1]), "Insert") - {review_authors.INSERT_AUTHOR, review_authors.office_author(uno_ctx)}):
         raise ToolExecutionError(_ROW_INSERTION_REFUSAL % (cell_name, name), code="MATCH_IN_PENDING_INSERTION")
 
 
-def _refuse_unrecorded_cell_ranges(
-    doc: Any, deletions: TrackedDeletions, ranges: list[Any], cell_name: str, name: str
-) -> None:
+def _refuse_unrecorded_cell_ranges(doc: Any, deletions: TrackedDeletions, ranges: list[Any], cell_name: str, name: str) -> None:
     """Raise ToolExecutionError when unrecorded writes over *ranges* would alter a pending change."""
     for code in unrecorded_replace_refusals(doc, deletions, ranges):
         if code is not None:
@@ -162,15 +113,9 @@ def _refuse_unrecorded_cell_ranges(
 
 
 _STRUCK_ROW_REFUSAL = (
-    "Cell %s of table '%s' is in a row that is pending deletion as a tracked change (table_get_cells "
-    "lists it in deleted_rows). Writing into it would keep the row when the user accepts the deletion, "
-    "so the cell was not changed. Tell the user; do not accept or reject the deletion yourself."
+    "Cell %s of table '%s' is in a row that is pending deletion as a tracked change (table_get_cells lists it in deleted_rows). Writing into it would keep the row when the user accepts the deletion, so the cell was not changed. Tell the user; do not accept or reject the deletion yourself."
 )
-_CELL_FORM_FIELD_REFUSAL = (
-    "This multi-line table_set_cell write would strike or delete a checkbox or drop-down in the cell, "
-    "so the cell was not changed. table_get_cells shows each one as ☐, ☒ or its chosen entry: keep "
-    "that glyph or entry and the line it is on, and change only the words beside it."
-)
+_CELL_FORM_FIELD_REFUSAL = "This multi-line table_set_cell write would strike or delete a checkbox or drop-down in the cell, so the cell was not changed. table_get_cells shows each one as ☐, ☒ or its chosen entry: keep that glyph or entry and the line it is on, and change only the words beside it."
 _STRUCK_FORM_FIELD_APPEND_REFUSAL = (
     "The last line of this cell holds a checkbox or drop-down that is pending deletion as a tracked "
     "change. LibreOffice cannot accept or reject a line added after it once the document is saved, "
@@ -187,21 +132,12 @@ def _require_table(doc: Any, name: str) -> Any:
 
 
 def _draw_ok(entry: dict[str, Any], name: str, **extra: Any) -> dict[str, Any]:
-    return {
-        "status": "ok",
-        "table_name": entry.get("name") or name,
-        "page": entry.get("page"),
-        "index": entry.get("index"),
-        **extra,
-    }
+    return {"status": "ok", "table_name": entry.get("name") or name, "page": entry.get("page"), "index": entry.get("index"), **extra}
 
 
 def _draw_result_or_error(result: dict[str, Any], default_message: str) -> dict[str, Any]:
     if result.get("status") != "ok":
-        return make_tool_error(
-            str(result.get("message") or default_message),
-            code=str(result.get("code") or "TOOL_EXECUTION_ERROR"),
-        )
+        return make_tool_error(str(result.get("message") or default_message), code=str(result.get("code") or "TOOL_EXECUTION_ERROR"))
     return result
 
 
@@ -224,14 +160,7 @@ def _writer_grid_ok(table: Any, name: str, **extra: Any) -> dict[str, Any]:
     address the next edit by these names, not the ones it read before.
     """
     rows, cols = table_dims(table)
-    return {
-        "status": "ok",
-        "table_name": name,
-        **extra,
-        "rows": rows,
-        "cols": cols,
-        "cell_names": writer_named_cells(table),
-    }
+    return {"status": "ok", "table_name": name, **extra, "rows": rows, "cols": cols, "cell_names": writer_named_cells(table)}
 
 
 def _resolve_writer_cells(doc: Any, name: str, raw_cells: list[str]) -> tuple[Any, list[str]]:
@@ -254,11 +183,7 @@ def _unknown_cell_message(cell_raw: str, table_name: str, names: list[str]) -> s
         sample = ", ".join(names)
     else:
         sample = "%s, …, %s" % (", ".join(names[:8]), names[-1])
-    return "Cell '%s' not in table '%s'. Its cells are: %s." % (
-        cell_raw,
-        table_name,
-        sample,
-    )
+    return "Cell '%s' not in table '%s'. Its cells are: %s." % (cell_raw, table_name, sample)
 
 
 def _cell_content(cell: Any) -> str | None:
@@ -282,22 +207,11 @@ def _cell_content(cell: Any) -> str | None:
 
 def _row_refusal(cell_name: str, row_span: int, content: str) -> str:
     """Refusal message for deleting a row where a spanning non-empty cell starts."""
-    prefix = (
-        "Cannot delete this row: cell '%s' starts in it and spans %d rows, "
-        "so its content (%s) would be deleted too. " % (cell_name, row_span, content)
-    )
+    prefix = "Cannot delete this row: cell '%s' starts in it and spans %d rows, so its content (%s) would be deleted too. " % (cell_name, row_span, content)
     call = split_rows_call(row_span)
     if content == _TEXT_CONTENT:
-        return prefix + (
-            "Split it with %s, copy the text to keep into a lower part with table_set_cell "
-            "(addresses from the returned cell_names), then delete the row. If table_get_cells "
-            "shows the cell empty, its text is a pending tracked deletion: ask the user to accept "
-            "or reject it first." % call
-        )
-    return prefix + (
-        "table_set_cell cannot move that, so ask the user to move it out of the row. "
-        "If the user agrees to lose it, split the cell with %s, then delete the row." % call
-    )
+        return prefix + ("Split it with %s, copy the text to keep into a lower part with table_set_cell (addresses from the returned cell_names), then delete the row. If table_get_cells shows the cell empty, its text is a pending tracked deletion: ask the user to accept or reject it first." % call)
+    return prefix + ("table_set_cell cannot move that, so ask the user to move it out of the row. If the user agrees to lose it, split the cell with %s, then delete the row." % call)
 
 
 def _column_refusal(table: Any, idx: int) -> str | None:
@@ -306,19 +220,13 @@ def _column_refusal(table: Any, idx: int) -> str | None:
     if idx >= max(len(row) for row in grid):
         return None  # check_table_band reports the plain out-of-range index
     if idx >= len(grid[0]):
-        reason = (
-            "Cannot delete column %d: a Writer column index counts the cells of the first row, "
-            "and the first row has only %d." % (idx, len(grid[0]))
-        )
+        reason = "Cannot delete column %d: a Writer column index counts the cells of the first row, and the first row has only %d." % (idx, len(grid[0]))
     else:
         wide = wide_box(grid, idx)
         if wide is None:
             return None
         row, col, span, doomed = wide
-        reason = (
-            "Cannot delete this column: cell '%s' spans %d columns, so %d columns "
-            "would be deleted." % (grid[row][col][0], span, doomed)
-        )
+        reason = "Cannot delete this column: cell '%s' spans %d columns, so %d columns would be deleted." % (grid[row][col][0], span, doomed)
     return reason + (
         " Do not split cells to get around this: table_split_cell makes equal-width parts that may not "
         "line up with the other rows' columns, and the split is not recorded as a tracked change. "
@@ -390,14 +298,7 @@ class TableList(ToolWriterTableBase):
             cell_count = cell_counts.get(name)
             if cell_count is None:
                 cell_count = rows * cols
-            entry = {
-                "name": name,
-                "rows": rows,
-                "cols": cols,
-                "cell_count": cell_count,
-                "nesting": nesting_by_name[name],
-                "nested_in_cells": hosted.get(name, {}),
-            }
+            entry = {"name": name, "rows": rows, "cols": cols, "cell_count": cell_count, "nesting": nesting_by_name[name], "nested_in_cells": hosted.get(name, {})}
             deleted_rows = pending_deleted_rows(ctx.doc, table_obj)
             if deleted_rows:
                 entry["deleted_rows"] = deleted_rows
@@ -439,10 +340,7 @@ class TableGetCells(ToolWriterTableBase):
         "type": "object",
         "properties": {
             "name": {"type": "string", "description": "Table name from table_list."},
-            "cell": {
-                "type": "string",
-                "description": "Optional. One A1-style address; return that cell only.",
-            },
+            "cell": {"type": "string", "description": "Optional. One A1-style address; return that cell only."},
             "page": _PAGE_PROPERTY,
             "index": {"type": "integer", "description": "Draw/Impress: shape index on the page."},
         },
@@ -492,19 +390,8 @@ class TableGetCells(ToolWriterTableBase):
                         raise
                     log.warning("table_get_cells: could not read cell '%s' in table '%s': %s", cell_name, name, exc)
             if resolved and resolved not in cells:
-                return self._tool_error(
-                    "Could not read cell '%s' in table '%s'." % (cell_raw, name)
-                )
-            writer_payload: dict[str, Any] = {
-                "status": "ok",
-                "table_name": name,
-                "rows": rows,
-                "cols": cols,
-                "cell_names": list(cells),
-                "cells": cells,
-                "nesting": nesting_for(ctx.doc, table, name),
-                "nested_in_cells": nested_in_cells,
-            }
+                return self._tool_error("Could not read cell '%s' in table '%s'." % (cell_raw, name))
+            writer_payload: dict[str, Any] = {"status": "ok", "table_name": name, "rows": rows, "cols": cols, "cell_names": list(cells), "cells": cells, "nesting": nesting_for(ctx.doc, table, name), "nested_in_cells": nested_in_cells}
             if resolved:
                 writer_payload["cell"] = resolved
             deleted_rows = pending_deleted_rows(ctx.doc, table)
@@ -515,18 +402,7 @@ class TableGetCells(ToolWriterTableBase):
             return self._tool_error(str(ve))
 
 
-def _set_plain_cell_paragraphs(
-    session: EditReviewSession,
-    doc: Any,
-    cell: Any,
-    paras: list[Any],
-    new_text: str,
-    deletions: TrackedDeletions,
-    *,
-    recording: bool,
-    para0_start: Any = None,
-    before_write: Callable[[list[Any]], None],
-) -> write_report.FormattingOutcome:
+def _set_plain_cell_paragraphs(session: EditReviewSession, doc: Any, cell: Any, paras: list[Any], new_text: str, deletions: TrackedDeletions, *, recording: bool, para0_start: Any = None, before_write: Callable[[list[Any]], None]) -> write_report.FormattingOutcome:
     """Write *new_text* lines onto *cell* paragraph by paragraph so ``\\n`` never merges paragraphs.
 
     If any differing line's raw text already equals its requested line, returns
@@ -556,10 +432,7 @@ def _set_plain_cell_paragraphs(
     shown = [deletions.text_of(_line(i)) for i in range(common)]
     # A differing line whose raw text already matches holds the requested text only as another
     # author's pending deletion; writing the other lines would report ok while Accept All drops it.
-    if any(
-        shown[i] != lines[i] and normalize_linebreaks(_line(i).getString()) == lines[i]
-        for i in range(common)
-    ):
+    if any(shown[i] != lines[i] and normalize_linebreaks(_line(i).getString()) == lines[i] for i in range(common)):
         return write_report.FORMATTING_UNCHANGED
     # Recorded append after a line whose checkbox or drop-down is pending deletion makes
     # LibreOffice's Accept All and Reject All throw std::out_of_range after any ODF export,
@@ -567,10 +440,7 @@ def _set_plain_cell_paragraphs(
     # Probed safe with Track Changes off (untracked paragraph breaks survive export + Accept/Reject).
     # *deletions* holds the redlines from before this edit; _write_check stops this edit from
     # striking a field itself.
-    if recording and len(lines) > len(paras) and any(
-        deletions.overlaps(field)
-        for field in range_portions(_line(len(paras) - 1), ZERO_RANGE_TEXT_PORTIONS)
-    ):
+    if recording and len(lines) > len(paras) and any(deletions.overlaps(field) for field in range_portions(_line(len(paras) - 1), ZERO_RANGE_TEXT_PORTIONS)):
         raise ToolExecutionError(_STRUCK_FORM_FIELD_APPEND_REFUSAL, code="OBJECT_IN_REPLACE_RANGE")
     # setString("") on trimmed paragraphs would delete any checkbox or drop-down with no trace
     # when Track Changes is off; the shared engine refuses to erase a paragraph holding an object
@@ -592,15 +462,14 @@ def _set_plain_cell_paragraphs(
     report = write_report.WriteReport(formatting=write_report.FORMATTING_UNCHANGED)
     for i in range(common):
         if shown[i] != lines[i]:
-            line_outcome = record_preserve_replace(
-                session, doc, _line(i), lines[i], session.enabled, before_write=_write_check
-            )
+            line_outcome = record_preserve_replace(session, doc, _line(i), lines[i], session.enabled, before_write=_write_check)
             report.note_formatting(line_outcome)
     if len(lines) > len(paras):
+
         def _append_lines() -> None:
             cur = cell.createTextCursor()
             cur.gotoEnd(False)
-            for line in lines[len(paras):]:
+            for line in lines[len(paras) :]:
                 cell.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
                 cur.gotoEnd(False)
                 cell.insertString(cur, line, False)
@@ -616,13 +485,7 @@ def _set_plain_cell_paragraphs(
     return report.formatting
 
 
-def _set_host_cell_paragraphs(
-    session: EditReviewSession,
-    doc: Any,
-    cell: Any,
-    hosts: list[Any],
-    new_text: str,
-) -> write_report.FormattingOutcome:
+def _set_host_cell_paragraphs(session: EditReviewSession, doc: Any, cell: Any, hosts: list[Any], new_text: str) -> write_report.FormattingOutcome:
     """Rewrite a nested-table host cell's own paragraphs with Track Changes off, keeping run formatting.
 
     Targets non-empty host paragraphs first (or ``hosts[0]`` when all host paragraphs are empty)
@@ -656,9 +519,7 @@ def _set_host_cell_paragraphs(
         if old != chunk:
             span = cell.createTextCursorByRange(para.getStart())
             span.gotoRange(para.getEnd(), True)
-            outcome = record_preserve_replace(
-                session, doc, span, chunk, session.enabled, allow_host_cell=True
-            )
+            outcome = record_preserve_replace(session, doc, span, chunk, session.enabled, allow_host_cell=True)
             report.note_formatting(outcome)
     if pos < len(lines):
         tail = targets[-1]
@@ -716,31 +577,17 @@ class TableSetCell(ToolWriterTableBase):
             if is_draw(ctx.doc):
                 entry = draw_tables.resolve_draw_table(ctx.doc, name=name, page=kwargs.get("page"), index=kwargs.get("index"))
                 old, new = draw_tables.set_draw_cell(entry, cell_raw, text)
-                return _draw_ok(
-                    entry,
-                    name,
-                    cell=cell_raw,
-                    old_text=old,
-                    new_text=new,
-                )
+                return _draw_ok(entry, name, cell=cell_raw, old_text=old, new_text=new)
             table = _require_table(ctx.doc, name)
             names = writer_named_cells(table)
             cell_name = _resolve_cell_name(cell_raw, names)
             if cell_name is None:
-                return self._tool_error(
-                    _unknown_cell_message(cell_raw, name, names)
-                )
+                return self._tool_error(_unknown_cell_message(cell_raw, name, names))
             cell = table.getCellByName(cell_name)
             nested = cell_hosted_table_names(cell)
             deletions = TrackedDeletions(ctx.doc)
             new = text
-            result: dict[str, Any] = {
-                "status": "ok",
-                "table_name": name,
-                "cell": cell_name,
-                "old_text": _cell_text(deletions, cell, nested),
-                "new_text": new,
-            }
+            result: dict[str, Any] = {"status": "ok", "table_name": name, "cell": cell_name, "old_text": _cell_text(deletions, cell, nested), "new_text": new}
             if nested:
                 result["nested_tables"] = nested
             # DocInsertStringSplitCR (sw/source/core/unocore/unocrsrhelper.cxx) splits on '\r' and
@@ -760,16 +607,9 @@ class TableSetCell(ToolWriterTableBase):
                     # Checkboxes and drop-downs are written around by record_preserve_replace
                     # (form_field_gaps), and _set_plain_cell_paragraphs refuses writes that would
                     # strike or drop one.
-                    blockers = plain_text_blockers(
-                        ctx.doc, cell, check_paragraphs=False, include_shown_form_fields=False
-                    )
+                    blockers = plain_text_blockers(ctx.doc, cell, check_paragraphs=False, include_shown_form_fields=False)
                     if blockers:
-                        return self._tool_error(
-                            "Cannot edit cell %s of table '%s' with table_set_cell because it contains "
-                            "more than plain text (%s). Use apply_content with target='search' and "
-                            "old_content instead." % (cell_name, name, ", ".join(blockers)),
-                            code="RICH_CONTENT_NOT_SUPPORTED",
-                        )
+                        return self._tool_error("Cannot edit cell %s of table '%s' with table_set_cell because it contains more than plain text (%s). Use apply_content with target='search' and old_content instead." % (cell_name, name, ", ".join(blockers)), code="RICH_CONTENT_NOT_SUPPORTED")
             uno_ctx = resolve_uno_context(ctx)
             session = EditReviewSession(ctx.doc, uno_ctx, enabled=review_recording_enabled())
             format_guard = FormatChangeGuard(ctx.doc)
@@ -825,27 +665,12 @@ class TableSetCell(ToolWriterTableBase):
                 # in-place replace would keep them, and Writer would recompute the cell text over
                 # the edit.
                 if is_value_or_formula_cell(cell):
-                    guard_value_or_formula_cell(
-                        ctx.doc,
-                        cell,
-                        recording=recording,
-                        cell_label="Cell %s of table '%s'" % (cell_name, name),
-                    )
+                    guard_value_or_formula_cell(ctx.doc, cell, recording=recording, cell_label="Cell %s of table '%s'" % (cell_name, name))
                     _before_write([cell])
                     session.record_mutation(lambda: cell.setString(normalized_new))
                     return write_report.FORMATTING_RESET, recording
                 if paras and (len(paras) > 1 or "\n" in normalized_new):
-                    outcome = _set_plain_cell_paragraphs(
-                        session,
-                        ctx.doc,
-                        cell,
-                        paras,
-                        normalized_new,
-                        deletions,
-                        recording=recording,
-                        para0_start=span.getStart(),
-                        before_write=_before_write,
-                    )
+                    outcome = _set_plain_cell_paragraphs(session, ctx.doc, cell, paras, normalized_new, deletions, recording=recording, para0_start=span.getStart(), before_write=_before_write)
                 elif normalize_linebreaks(span.getString()) == normalized_new:
                     # Raw text already matches (struck deletions or an omitted checkbox/drop-down
                     # make visible text differ): skip so record_preserve_replace does not insert a
@@ -858,36 +683,17 @@ class TableSetCell(ToolWriterTableBase):
                     # so a whole-cell strike that would retype a kept footnote or endnote number as
                     # text refuses (OBJECT_IN_REPLACE_RANGE); a recorded strike never appends to it.
                     # With Track Changes off it stays None so a dropped note still refuses there.
-                    outcome = record_preserve_replace(
-                        session,
-                        ctx.doc,
-                        span,
-                        normalized_new,
-                        session.enabled,
-                        before_write=_before_write,
-                        deleted_notes=[] if recording else None,
-                    )
+                    outcome = record_preserve_replace(session, ctx.doc, span, normalized_new, session.enabled, before_write=_before_write, deleted_notes=[] if recording else None)
                 # Refuse when a pending deletion overlaps the cell; otherwise the cell already
                 # reads as requested, because getString() omits a checkbox or drop-down or the
                 # new text shows them unchanged.
                 if outcome == write_report.FORMATTING_UNCHANGED:
                     if not deletions.overlaps(span):
                         return outcome, False
-                    raise ToolExecutionError(
-                        "Cell %s of table '%s' already holds this text as a pending tracked deletion, "
-                        "so nothing was written. To bring it back the user rejects that deletion; "
-                        "do not accept or reject it yourself." % (cell_name, name),
-                        code="CELL_TEXT_IS_PENDING_DELETION",
-                    )
+                    raise ToolExecutionError("Cell %s of table '%s' already holds this text as a pending tracked deletion, so nothing was written. To bring it back the user rejects that deletion; do not accept or reject it yourself." % (cell_name, name), code="CELL_TEXT_IS_PENDING_DELETION")
                 return outcome, recording
 
-            outcome, recorded = run_in_undo_group(
-                ctx.doc,
-                session,
-                _apply,
-                title=_("OfficeAgent: Set table cell"),
-                what="this table cell edit",
-            )
+            outcome, recorded = run_in_undo_group(ctx.doc, session, _apply, title=_("OfficeAgent: Set table cell"), what="this table cell edit")
             write_report.apply_formatting_outcome(result, outcome)
             if format_guard.own:
                 flag_unrejectable_style(result, OWN_FORMAT_CHANGE_WARNING)
@@ -931,15 +737,9 @@ class ManageTableStructure(ToolWriterTableBase):
             "action": enum_param(["insert", "delete"], "insert or delete one band member."),
             "axis": enum_param(["row", "column"], "Whether to edit rows or columns."),
             "name": {"type": "string", "description": "Table name from table_list."},
-            "index": {
-                "type": "integer",
-                "description": "0-based row or column index (insert at count = append).",
-            },
+            "index": {"type": "integer", "description": "0-based row or column index (insert at count = append)."},
             "page": _PAGE_PROPERTY,
-            "shape_index": {
-                "type": "integer",
-                "description": "Draw/Impress: table shape index (not the row/column index).",
-            },
+            "shape_index": {"type": "integer", "description": "Draw/Impress: table shape index (not the row/column index)."},
         },
         "required": ["action", "axis", "index"],
     }
@@ -955,12 +755,7 @@ class ManageTableStructure(ToolWriterTableBase):
         insert = action == "insert"
         try:
             if is_draw(ctx.doc):
-                entry = draw_tables.resolve_draw_table(
-                    ctx.doc,
-                    name=name,
-                    page=kwargs.get("page"),
-                    index=kwargs.get("shape_index"),
-                )
+                entry = draw_tables.resolve_draw_table(ctx.doc, name=name, page=kwargs.get("page"), index=kwargs.get("shape_index"))
                 rows, cols = draw_tables.manage_draw_structure(entry, action, axis_arg, idx)
                 return _draw_ok(entry, name, rows=rows, cols=cols)
             table = _require_table(ctx.doc, name)
@@ -978,8 +773,7 @@ class ManageTableStructure(ToolWriterTableBase):
                         "Cannot delete this %s: it contains nested table(s) %s. If the user wants them gone too, "
                         "delete them first with table_delete (name=...), then delete the %s; a nested table whose "
                         "deletion is recorded as a tracked change stays until the user accepts it. Otherwise leave "
-                        "the %s and edit its other cells with table_set_cell."
-                        % (axis_arg, ", ".join(nested), axis_arg, axis_arg)
+                        "the %s and edit its other cells with table_set_cell." % (axis_arg, ", ".join(nested), axis_arg, axis_arg)
                     )
                 # SwDoc::DeleteRow / DeleteCol (ndtbl.cxx) skip protected cells silently.
                 if (lock := edit_lock(ctx.doc, table.getCellByName(band_names[0]), cells=band_names, table=table)) is not None:
@@ -990,10 +784,7 @@ class ManageTableStructure(ToolWriterTableBase):
                     for cell_name, row_span in row_spanning_cells(table, idx):
                         found = _cell_content(table.getCellByName(cell_name))
                         if found is not None:
-                            return self._tool_error(
-                                _row_refusal(cell_name, row_span, found),
-                                code="ROW_HAS_SPANNING_CELL",
-                            )
+                            return self._tool_error(_row_refusal(cell_name, row_span, found), code="ROW_HAS_SPANNING_CELL")
             # Outside the idx < count and count > 1 block because count is row 0's box count (SwXTableColumns::getCount).
             if not insert and axis_arg == "column":
                 refusal = _column_refusal(table, idx)
@@ -1019,10 +810,7 @@ class ManageTableStructure(ToolWriterTableBase):
                     # protected cell merged from above is not in the band's names but may still block.
                     if band.getCount() == count:
                         raise ToolExecutionError(
-                            "LibreOffice left this %s in place. A protected merged cell may reach into it "
-                            "(the user can clear that with Table > Unprotect Cells), or the table may be a DDE link. "
-                            "Leave it and tell the user; other rows and columns can still be deleted."
-                            % axis_arg,
+                            "LibreOffice left this %s in place. A protected merged cell may reach into it (the user can clear that with Table > Unprotect Cells), or the table may be a DDE link. Leave it and tell the user; other rows and columns can still be deleted." % axis_arg,
                             code="TABLE_BAND_NOT_DELETED",
                         )
                     return False
@@ -1037,11 +825,7 @@ class ManageTableStructure(ToolWriterTableBase):
             if tracked and insert:
                 flag_tracked(result)
             elif tracked:
-                result["message"] = (
-                    "%s marked for deletion as a tracked change: it stays in the table, "
-                    "so later indexes do not shift, until the user accepts."
-                    % label
-                )
+                result["message"] = "%s marked for deletion as a tracked change: it stays in the table, so later indexes do not shift, until the user accepts." % label
                 flag_tracked(result)
             return result
         except ValueError as ve:
@@ -1059,10 +843,7 @@ def _block_cell_names(table: Any, first: str, last: str) -> list[str]:
         return [first, last]
     c0, r0 = min(p1[0], p2[0]), min(p1[1], p2[1])
     c1, r1 = max(p1[0], p2[0]), max(p1[1], p2[1])
-    return [
-        n for n in writer_named_cells(table)
-        if (pos := writer_cell_position(n)) is not None and c0 <= pos[0] <= c1 and r0 <= pos[1] <= r1
-    ]
+    return [n for n in writer_named_cells(table) if (pos := writer_cell_position(n)) is not None and c0 <= pos[0] <= c1 and r0 <= pos[1] <= r1]
 
 
 class TableMergeCells(ToolWriterTableBase):
@@ -1082,13 +863,7 @@ class TableMergeCells(ToolWriterTableBase):
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Table name from table_list."},
-            "cell_range": {
-                "type": "string",
-                "description": "Two corner addresses joined by ':', e.g. 'A1:B2' (either order).",
-            },
-        },
+        "properties": {"name": {"type": "string", "description": "Table name from table_list."}, "cell_range": {"type": "string", "description": "Two corner addresses joined by ':', e.g. 'A1:B2' (either order)."}},
         "required": ["name", "cell_range"],
     }
 
@@ -1096,10 +871,7 @@ class TableMergeCells(ToolWriterTableBase):
         name = kwargs["name"].strip()
         corners = [part.strip() for part in kwargs["cell_range"].split(":")]
         if len(corners) != 2 or not all(corners):
-            return self._tool_error(
-                "cell_range must be two cell addresses joined by ':', e.g. 'A1:B2'.",
-                code="INVALID_PARAM",
-            )
+            return self._tool_error("cell_range must be two cell addresses joined by ':', e.g. 'A1:B2'.", code="INVALID_PARAM")
         try:
             table, (first, last) = _resolve_writer_cells(ctx.doc, name, corners)
         except ValueError as ve:
@@ -1115,19 +887,10 @@ class TableMergeCells(ToolWriterTableBase):
         # are never recorded as tracked changes; this is not wrapped in record_write.
         # mergeRange returns False on a DDE table or an old-model table whose block LibreOffice rejects.
         if not (cursor.gotoCellByName(last, True) and cursor.mergeRange()):
-            return self._tool_error(
-                "LibreOffice could not merge %s:%s in table '%s'. "
-                "Leave the cells as they are and edit their text with table_set_cell."
-                % (first, last, name)
-            )
+            return self._tool_error("LibreOffice could not merge %s:%s in table '%s'. Leave the cells as they are and edit their text with table_set_cell." % (first, last, name))
         # After mergeRange the cursor sits on the merged box, so getRangeName() is its name.
         result = _writer_grid_ok(table, name, merged_cell=str(cursor.getRangeName()))
-        flag_untracked(
-            result,
-            ctx.doc,
-            _("LibreOffice cannot record merging table cells as a tracked change, so the cells were merged directly "
-              "and rejecting changes does not split them again (Ctrl+Z undoes it). Tell the user."),
-        )
+        flag_untracked(result, ctx.doc, _("LibreOffice cannot record merging table cells as a tracked change, so the cells were merged directly and rejecting changes does not split them again (Ctrl+Z undoes it). Tell the user."))
         return result
 
 
@@ -1150,16 +913,8 @@ class TableSplitCell(ToolWriterTableBase):
         "properties": {
             "name": {"type": "string", "description": "Table name from table_list."},
             "cell": {"type": "string", "description": "A1-style cell address from cell_names."},
-            "direction": enum_param(
-                ["rows", "columns"],
-                "rows stacks the parts top to bottom; columns puts them side by side.",
-            ),
-            "parts": {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 20,
-                "description": "Number of cells the cell becomes (2-20).",
-            },
+            "direction": enum_param(["rows", "columns"], "rows stacks the parts top to bottom; columns puts them side by side."),
+            "parts": {"type": "integer", "minimum": 2, "maximum": 20, "description": "Number of cells the cell becomes (2-20)."},
         },
         "required": ["name", "cell", "direction", "parts"],
     }
@@ -1188,25 +943,14 @@ class TableSplitCell(ToolWriterTableBase):
         # records the new rows and Reject All removes them; SwTable::SplitCol (tblrwcl.cxx) records
         # nothing. A legacy old-model table splits rows through OldSplitRow (tblrwcl.cxx), which also
         # records nothing, but UNO does not expose the table model, so such a split is reported tracked.
-        split, recorded = record_write(
-            ctx.doc, resolve_uno_context(ctx), lambda: cursor.splitRange(parts - 1, direction == "rows")
-        )
+        split, recorded = record_write(ctx.doc, resolve_uno_context(ctx), lambda: cursor.splitRange(parts - 1, direction == "rows"))
         if not split:
-            return self._tool_error(
-                "LibreOffice could not split cell %s in table '%s'. "
-                "Leave the cells as they are and edit their text with table_set_cell."
-                % (cell_name, name)
-            )
+            return self._tool_error("LibreOffice could not split cell %s in table '%s'. Leave the cells as they are and edit their text with table_set_cell." % (cell_name, name))
         result = _writer_grid_ok(table, name, cell=cell_name, direction=direction, parts=parts)
         if recorded and direction == "rows":
             flag_tracked(result)
         else:
-            flag_untracked(
-                result,
-                ctx.doc,
-                _("LibreOffice records splitting a table cell into rows but not into columns, so this split "
-                  "was made directly and rejecting changes does not undo it (Ctrl+Z does). Tell the user."),
-            )
+            flag_untracked(result, ctx.doc, _("LibreOffice records splitting a table cell into rows but not into columns, so this split was made directly and rejecting changes does not undo it (Ctrl+Z does). Tell the user."))
         return result
 
 
@@ -1224,19 +968,9 @@ class TableInsert(ToolWriterTableBase):
         "properties": {
             "rows": {"type": "integer", "description": "Number of rows"},
             "columns": {"type": "integer", "description": "Number of columns"},
-            "data": {
-                "type": "array",
-                "items": {"type": "array", "items": {"type": "string"}},
-                "description": "2D cell strings",
-            },
-            "parent": {
-                "type": "string",
-                "description": "Writer: host table name from table_list (requires cell).",
-            },
-            "cell": {
-                "type": "string",
-                "description": "Writer: A1-style host cell (requires parent).",
-            },
+            "data": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": "2D cell strings"},
+            "parent": {"type": "string", "description": "Writer: host table name from table_list (requires cell)."},
+            "cell": {"type": "string", "description": "Writer: A1-style host cell (requires parent)."},
             "page": page_index_param("Draw/Impress only; the active page if omitted."),
             "x": {"type": "integer", "description": "Draw/Impress: X position, 1/100 mm (default: 3000)"},
             "y": {"type": "integer", "description": "Draw/Impress: Y position, 1/100 mm (default: 4000)"},
@@ -1329,15 +1063,7 @@ class TableInsert(ToolWriterTableBase):
             uno_ctx = resolve_uno_context(ctx)
             _unused, recording = record_write(doc, uno_ctx, _apply)
 
-            res: dict[str, Any] = {
-                "status": "ok",
-                "message": "Table inserted",
-                "table_name": created_name,
-                "rows": rows,
-                "columns": columns,
-                "cells_written": written_cells,
-                "nesting": {"is_nested": True, "parent_table": parent, "parent_cell": host_cell_name} if parent else not_nested(),
-            }
+            res: dict[str, Any] = {"status": "ok", "message": "Table inserted", "table_name": created_name, "rows": rows, "columns": columns, "cells_written": written_cells, "nesting": {"is_nested": True, "parent_table": parent, "parent_cell": host_cell_name} if parent else not_nested()}
             if recording:
                 flag_tracked(res)
             return res
@@ -1353,24 +1079,14 @@ class TableDelete(ToolWriterTableBase):
         "the intentional remove (table_set_cell only rewrites the host paragraphs and keeps nested tables). "
         "Draw/Impress: removes the TableShape from the page."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Table name from table_list."},
-            "page": _PAGE_PROPERTY,
-            "index": {"type": "integer", "description": "Draw/Impress: shape index on the page."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Table name from table_list."}, "page": _PAGE_PROPERTY, "index": {"type": "integer", "description": "Draw/Impress: shape index on the page."}}, "required": []}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         name = str(kwargs.get("name") or "").strip()
         try:
             if is_draw(ctx.doc):
-                result = draw_tables.delete_draw_table(
-                    ctx.doc, name=name, page=kwargs.get("page"), index=kwargs.get("index")
-                )
+                result = draw_tables.delete_draw_table(ctx.doc, name=name, page=kwargs.get("page"), index=kwargs.get("index"))
                 return _draw_result_or_error(result, "Delete failed")
             table = _require_table(ctx.doc, name)
             nesting = nesting_for(ctx.doc, table, name)
@@ -1384,19 +1100,11 @@ class TableDelete(ToolWriterTableBase):
                 return delete_writer_table(ctx.doc, uno_ctx, table, name)
 
             tracked, _recorded = _mutate_or_rollback(ctx.doc, uno_ctx, _("OfficeAgent: Delete table"), _apply)
-            result = {
-                "status": "ok",
-                "message": "Table deleted",
-                "table_name": name,
-                "nesting": nesting,
-            }
+            result = {"status": "ok", "message": "Table deleted", "table_name": name, "nesting": nesting}
             if tracked and nothing_new_struck(ctx.doc, struck_before):
                 return already_struck_result(result, "Table '%s'" % name)
             if tracked:
-                result["message"] = (
-                    "Table marked for deletion as a tracked change: it stays in the document, "
-                    "struck through, until the user accepts the change."
-                )
+                result["message"] = "Table marked for deletion as a tracked change: it stays in the document, struck through, until the user accepts the change."
                 flag_tracked(result)
             return result
         except ValueError as ve:

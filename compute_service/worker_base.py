@@ -109,10 +109,7 @@ class PoolSingleton(Generic[_PoolT]):
             pool.shutdown()
 
 
-def bind_pool_singleton(
-    holder: PoolSingleton[_PoolT],
-    factory: Callable[[_SettingsT | None], _PoolT],
-) -> tuple[Callable[[_SettingsT | None], _PoolT], Callable[..., None]]:
+def bind_pool_singleton(holder: PoolSingleton[_PoolT], factory: Callable[[_SettingsT | None], _PoolT]) -> tuple[Callable[[_SettingsT | None], _PoolT], Callable[..., None]]:
     """``get(settings)`` and ``shutdown(*, permanent=False)`` for one process-wide pool.
 
     With *permanent* on shutdown, a later ``get`` raises instead of building a new pool.
@@ -142,16 +139,7 @@ class BaseProcessPool:
     _cond: threading.Condition
     _reaper_stop_event: threading.Event
 
-    def __init__(
-        self,
-        script_path: str,
-        num_workers: int = 1,
-        default_timeout_sec: int = 30,
-        max_tasks: int = 500,
-        worker_name: str = "Worker",
-        idle_worker_ttl_sec: float | None = None,
-        max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
-    ) -> None:
+    def __init__(self, script_path: str, num_workers: int = 1, default_timeout_sec: int = 30, max_tasks: int = 500, worker_name: str = "Worker", idle_worker_ttl_sec: float | None = None, max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES) -> None:
         self.script_path = script_path
         self.num_workers = num_workers
         self.default_timeout_sec = default_timeout_sec
@@ -237,11 +225,7 @@ class BaseProcessPool:
             # Drop dead pids before the TTL pass so lease_any cannot pop them.
             # A dead pid is not idle: the next lease performs the handshake.
             self._prune_dead_idle_unlocked()
-            idle_hits = (
-                [w for w, last_active in self._idle.items() if now - last_active >= idle_ttl]
-                if idle_ttl is not None and idle_ttl > 0
-                else []
-            )
+            idle_hits = [w for w, last_active in self._idle.items() if now - last_active >= idle_ttl] if idle_ttl is not None and idle_ttl > 0 else []
             for w in idle_hits:
                 self._idle.pop(w, None)
                 # Hold the lease across the reap so lease_any/lease_specific
@@ -318,6 +302,7 @@ class BaseProcessPool:
         release idles the worker only after that handshake or after a
         response frame is consumed.
         """
+
         def _pick() -> BaseProcessWorker | None:
             claimed = self._pick_idle_worker()
             if claimed is not None:
@@ -335,6 +320,7 @@ class BaseProcessPool:
 
     def lease_specific(self, worker: BaseProcessWorker, timeout_sec: float) -> BaseProcessWorker | None:
         """Acquire *worker* when it is idle, or once its process has exited."""
+
         def _pick() -> BaseProcessWorker | None:
             if worker in self._idle:
                 self._idle.pop(worker, None)

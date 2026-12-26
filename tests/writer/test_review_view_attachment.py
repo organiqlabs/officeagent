@@ -8,6 +8,7 @@ The listener must be torn down when the document is disposed even if the OnUnloa
 never reaches us (crash / force-close / a failed event-listener install) -- otherwise the listener
 and its registry entry leak, and a later document that reuses the RuntimeUID would be skipped.
 """
+
 from unittest.mock import MagicMock, patch
 
 import plugin.writer.review_view_attachment as rva
@@ -83,9 +84,7 @@ def test_toolbar_docks_once_per_document(review_registry):
     model.getRuntimeUID.return_value = "uid-D"
     key = _doc_key("uid-D")
     rva._get_or_create(model)
-    with patch("plugin.writer.review_view_attachment.layout_manager", return_value=MagicMock()), \
-         patch("plugin.writer.review_view_attachment._dock_top") as dock, \
-         patch("plugin.writer.review_view_attachment.agent_change_presence", side_effect=[(1, True), (0, True), (1, True)]):
+    with patch("plugin.writer.review_view_attachment.layout_manager", return_value=MagicMock()), patch("plugin.writer.review_view_attachment._dock_top") as dock, patch("plugin.writer.review_view_attachment.agent_change_presence", side_effect=[(1, True), (0, True), (1, True)]):
         rva.refresh_review_toolbar(model)
         rva.refresh_review_toolbar(model)
         rva.refresh_review_toolbar(model)
@@ -99,6 +98,7 @@ def test_toolbar_docks_once_per_document(review_registry):
 # forced a synchronous repaint that re-entered the half-updated comment box and
 # crashed; LibreOffice's emergency-save dialog then hung the app (11 .hang reports
 # on one machine in one night, all in sw::sidebarwindows::SidebarTextControl).
+
 
 def _visible_toolbar_patch(visible=True):
     lm = MagicMock()
@@ -119,8 +119,7 @@ def _reset_pending():
 
 def _capture_posts():
     posted = []
-    return posted, patch("plugin.framework.queue_executor.main.post",
-                         side_effect=lambda fn, *a, **k: posted.append((fn, a)))
+    return posted, patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn, *a, **k: posted.append((fn, a)))
 
 
 def test_modified_does_not_recount_synchronously():
@@ -227,10 +226,7 @@ def test_dock_failure_is_retried_on_the_next_show(review_registry):
     model = FakeModel("uid-dock")
     key = _doc_key("uid-dock")
     lm = MagicMock()
-    with patch.object(rva, "layout_manager", return_value=lm), \
-         patch.object(rva, "_dock_top", side_effect=[False, True]) as dock, \
-         patch("plugin.writer.review_view_attachment.agent_change_presence",
-               side_effect=[(1, True), (0, True), (1, True)]):
+    with patch.object(rva, "layout_manager", return_value=lm), patch.object(rva, "_dock_top", side_effect=[False, True]) as dock, patch("plugin.writer.review_view_attachment.agent_change_presence", side_effect=[(1, True), (0, True), (1, True)]):
         rva.refresh_review_toolbar(model)
         assert not review_registry.get(key, rva.ReviewViewAttachment(key, model)).toolbar_docked
         rva.refresh_review_toolbar(model)
@@ -250,8 +246,7 @@ def test_dock_top_returns_boolean():
 def test_refresh_review_toolbar_show_hide_unreliable():
     lm = MagicMock()
     model = FakeModel("uid-sh")
-    with patch.object(rva, "layout_manager", return_value=lm), \
-         patch.object(rva, "_dock_top", return_value=True):
+    with patch.object(rva, "layout_manager", return_value=lm), patch.object(rva, "_dock_top", return_value=True):
         # 1 pending change -> show
         with patch("plugin.writer.review_view_attachment.agent_change_presence", return_value=(1, True)):
             rva.refresh_review_toolbar(model)
@@ -300,10 +295,7 @@ class FakeController:
 
 
 def test_registration_dedup_and_detach(monkeypatch, review_registry) -> None:
-    monkeypatch.setattr(
-        "plugin.writer.change_context_menu.make_interceptor",
-        lambda m: MagicMock(model=m),
-    )
+    monkeypatch.setattr("plugin.writer.change_context_menu.make_interceptor", lambda m: MagicMock(model=m))
     model = MagicMock()
     model.supportsService.return_value = True
     ctrl = FakeController(model=model)
@@ -329,10 +321,7 @@ def test_registration_dedup_and_detach(monkeypatch, review_registry) -> None:
 def test_handler_disposing_calls_remove_mouse_click_handler(monkeypatch, review_registry) -> None:
     from plugin.writer import review_click_popup
 
-    monkeypatch.setattr(
-        "plugin.writer.change_context_menu.make_interceptor",
-        lambda m: MagicMock(model=m),
-    )
+    monkeypatch.setattr("plugin.writer.change_context_menu.make_interceptor", lambda m: MagicMock(model=m))
     model = MagicMock()
     model.supportsService.return_value = True
     ctrl = FakeController(model=model)
@@ -350,10 +339,7 @@ def test_handler_disposing_calls_remove_mouse_click_handler(monkeypatch, review_
 def test_cleanup_disposed_controllers(monkeypatch, review_registry) -> None:
     from plugin.writer import review_click_popup
 
-    monkeypatch.setattr(
-        "plugin.writer.change_context_menu.make_interceptor",
-        lambda m: MagicMock(model=m),
-    )
+    monkeypatch.setattr("plugin.writer.change_context_menu.make_interceptor", lambda m: MagicMock(model=m))
     live_model = MagicMock()
     live_model.supportsService.return_value = True
     live_ctrl = FakeController(model=live_model)
@@ -366,9 +352,7 @@ def test_cleanup_disposed_controllers(monkeypatch, review_registry) -> None:
 
     rva.register_controller(live_ctrl)
     key = rva.attachment_key(live_model)
-    review_registry[key].controllers.append(
-        (dead_ctrl, MagicMock(), review_click_popup.ClickReviewHandler(live_model, rva.detach_click_handler))
-    )
+    review_registry[key].controllers.append((dead_ctrl, MagicMock(), review_click_popup.ClickReviewHandler(live_model, rva.detach_click_handler)))
     assert len(_click_handlers(review_registry)) == 2
 
     rva.cleanup_disposed_controllers()

@@ -5,20 +5,15 @@ import os
 from pathlib import Path
 from typing import Any
 
-from plugin.chatbot.web_research import (
-    norm_research_query,
-    WebResearchToolCallingAgent,
-)
+from plugin.chatbot.web_research import norm_research_query, WebResearchToolCallingAgent
 from plugin.contrib.smolagents.memory import ToolCall
 from plugin.contrib.smolagents.agents import ToolCallingAgent
-from plugin.contrib.smolagents.models import (
-    ChatMessage,
-    MessageRole,
-)
+from plugin.contrib.smolagents.models import ChatMessage, MessageRole
 from unittest.mock import MagicMock, patch
 
 import pytest
 from tests.harness.smol_messages import flatten_messages
+
 
 def _research_config_side_effect(cfg_int, *, cache_enabled=True, cache_max_mb=50):
     def side_effect(key: str):
@@ -33,6 +28,7 @@ def _research_config_side_effect(cfg_int, *, cache_enabled=True, cache_max_mb=50
         if key == "chat_max_tokens":
             return 2048
         return cfg_int(key)
+
     return side_effect
 
 
@@ -53,6 +49,7 @@ def test_cache_hit_does_not_stream_chat_append_callback():
     ctx.chat_append_callback = chat_lines.append
 
     import tempfile
+
     with tempfile.TemporaryDirectory() as td:
         db_file = os.path.join(td, "writeragent_web_cache.db")
         _web_cache_set(db_file, "research", "caching unique", "Cached Answer Content", 50 * 1024 * 1024)
@@ -66,14 +63,17 @@ def test_cache_hit_does_not_stream_chat_append_callback():
                 return 8
             return 50
 
-        with patch("plugin.framework.config.user_config_dir", return_value=td), \
-             patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-             patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-             patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")):
+        with (
+            patch("plugin.framework.config.user_config_dir", return_value=td),
+            patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+            patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+            patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        ):
             tool = WebResearchTool()
             res = tool.execute(ctx, query="Search for caching test unique info")
             assert res.get("research_cache_event") == "hit"
             assert chat_lines == []
+
 
 # =============================================================================
 # Web research query override tests (from test_web_research_query_override.py)
@@ -83,91 +83,58 @@ def test_cache_hit_does_not_stream_chat_append_callback():
 def test_web_search_query_from_dict():
     captured: list[str] = []
     step = ToolCall(name="web_search", arguments={"query": "hello"}, id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1],
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1])
     assert captured == ["hello"]
 
     captured.clear()
     step_empty = ToolCall(name="web_search", arguments={}, id="t1")
-    _run_web_search_tool_call_handler(
-        step=step_empty,
-        approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1],
-    )
+    _run_web_search_tool_call_handler(step=step_empty, approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1])
     assert captured == [""]
 
 
 def test_web_search_query_from_json_string():
     captured: list[str] = []
     step = ToolCall(name="web_search", arguments='{"query": "from json"}', id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1],
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1])
     assert captured == ["from json"]
 
 
 def test_web_search_query_from_invalid_string():
     captured: list[str] = []
     step = ToolCall(name="web_search", arguments="not json", id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1],
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1])
     assert captured == [""]
 
     captured.clear()
     step_none = ToolCall(name="web_search", arguments=None, id="t1")
-    _run_web_search_tool_call_handler(
-        step=step_none,
-        approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1],
-    )
+    _run_web_search_tool_call_handler(step=step_none, approval_callback=lambda q, tool, args: (captured.append(q), (True, None))[1])
     assert captured == [""]
 
 
 def test_apply_override_dict_mutable():
     original = {"query": "old", "x": 1}
     step = ToolCall(name="web_search", arguments=original, id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (True, "new"),
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (True, "new"))
     assert step.arguments is original
     assert step.arguments == {"query": "new", "x": 1}
 
 
-@pytest.mark.parametrize(
-    "arguments, value, value_2",
-    [
-        pytest.param('{"query": "old"}', "edited", "edited", id="test_apply_override_json_string"),
-        pytest.param("<<<", "only-override", "only-override", id="test_apply_override_invalid_json_string"),
-    ],
-)
+@pytest.mark.parametrize("arguments, value, value_2", [pytest.param('{"query": "old"}', "edited", "edited", id="test_apply_override_json_string"), pytest.param("<<<", "only-override", "only-override", id="test_apply_override_invalid_json_string")])
 def test_apply_override_json_string(arguments, value, value_2):
     step = ToolCall(name="web_search", arguments=arguments, id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (True, value),
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (True, value))
     assert step.arguments == {"query": value_2}
 
 
 def test_apply_override_json_string_keeps_recency():
     step = ToolCall(name="web_search", arguments='{"query": "old", "recency": "week"}', id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (True, "edited"),
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (True, "edited"))
     assert step.arguments == {"query": "edited", "recency": "week"}
 
 
 def test_apply_override_non_dict_non_string():
     step = ToolCall(name="web_search", arguments=["list"], id="t1")
-    _run_web_search_tool_call_handler(
-        step=step,
-        approval_callback=lambda q, tool, args: (True, "fallback"),
-    )
+    _run_web_search_tool_call_handler(step=step, approval_callback=lambda q, tool, args: (True, "fallback"))
     assert step.arguments == {"query": "fallback"}
 
 
@@ -176,14 +143,7 @@ def test_apply_override_non_dict_non_string():
 # =============================================================================
 
 
-def _run_web_search_tool_call_handler(
-    *,
-    outer_query: str = "user query",
-    search_query: str = "engine query",
-    approval_callback=None,
-    chat_lines: list[str] | None = None,
-    step: Any = None,
-):
+def _run_web_search_tool_call_handler(*, outer_query: str = "user query", search_query: str = "engine query", approval_callback=None, chat_lines: list[str] | None = None, step: Any = None):
     """Invoke only the web_search branch of _run_web_agent's tool_call_handler."""
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
 
@@ -193,19 +153,7 @@ def _run_web_search_tool_call_handler(
     def _chat_append(text: str) -> None:
         captured_chat.append(text)
 
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=5,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=approval_callback,
-        chat_append_callback=_chat_append,
-        outer_query=outer_query,
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=5, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=approval_callback, chat_append_callback=_chat_append, outer_query=outer_query)
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         if tool_call_handler:
@@ -213,11 +161,13 @@ def _run_web_search_tool_call_handler(
             handler_results.append(tool_call_handler(call_step))
         return "done"
 
-    with patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"), \
-         patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"):
+    with (
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"),
+        patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"),
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = fake_execute_safe
         _run_web_agent(MagicMock(), outer_query, None, params)
 
@@ -232,12 +182,7 @@ def test_web_search_preview_shown_before_approval_returns():
         approval_called_after_chat.append(len(chat_lines) > 0 and query_for_engine in chat_lines[0])
         return True, None
 
-    chat_lines, _ = _run_web_search_tool_call_handler(
-        outer_query="What is Python?",
-        search_query="latest Python release",
-        approval_callback=approval_cb,
-        chat_lines=chat_lines,
-    )
+    chat_lines, _ = _run_web_search_tool_call_handler(outer_query="What is Python?", search_query="latest Python release", approval_callback=approval_cb, chat_lines=chat_lines)
     assert approval_called_after_chat == [True]
     assert len(chat_lines) == 1
     assert "latest Python release" in chat_lines[0]
@@ -249,39 +194,20 @@ def test_web_research_tool_call_handler_shows_url_masks_secret_keys():
     from plugin.contrib.smolagents.memory import ToolCall
 
     thinking_lines: list[str] = []
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=5,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=thinking_lines.append,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="Check docs",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=5, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=thinking_lines.append, approval_callback=None, chat_append_callback=None, outer_query="Check docs")
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         if tool_call_handler:
-            tool_call_handler(
-                ToolCall(
-                    name="visit_webpage",
-                    arguments={
-                        "url": "https://user:pw-web-secret@example.com/docs?token=tok-web-secret&page=2",
-                        "api_key": "supersecret123",
-                    },
-                    id="t1",
-                )
-            )
+            tool_call_handler(ToolCall(name="visit_webpage", arguments={"url": "https://user:pw-web-secret@example.com/docs?token=tok-web-secret&page=2", "api_key": "supersecret123"}, id="t1"))
         return "done"
 
-    with patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"), \
-         patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"):
+    with (
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"),
+        patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"),
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = fake_execute_safe
         _run_web_agent(MagicMock(), "Check docs", None, params)
 
@@ -300,11 +226,7 @@ def test_web_search_reject_keeps_preview_in_chat():
     def approval_cb(query_for_engine, tool, args):
         return False, None
 
-    chat_lines, results = _run_web_search_tool_call_handler(
-        search_query="blocked query",
-        approval_callback=approval_cb,
-        chat_lines=chat_lines,
-    )
+    chat_lines, results = _run_web_search_tool_call_handler(search_query="blocked query", approval_callback=approval_cb, chat_lines=chat_lines)
     assert len(chat_lines) == 1
     assert "blocked query" in chat_lines[0]
     assert results and results[0].get("code") == "USER_STOPPED"
@@ -316,41 +238,21 @@ def test_web_search_change_appends_second_preview():
     def approval_cb(query_for_engine, tool, args):
         return True, "edited query"
 
-    chat_lines, _ = _run_web_search_tool_call_handler(
-        search_query="original query",
-        approval_callback=approval_cb,
-        chat_lines=chat_lines,
-    )
+    chat_lines, _ = _run_web_search_tool_call_handler(search_query="original query", approval_callback=approval_cb, chat_lines=chat_lines)
     assert len(chat_lines) == 2
     assert "original query" in chat_lines[0]
     assert "edited query" in chat_lines[1]
 
 
 def test_web_search_no_prompt_dedup_when_matches_outer_query():
-    chat_lines, _ = _run_web_search_tool_call_handler(
-        outer_query="best pizza madison",
-        search_query="best pizza madison",
-        chat_lines=[],
-    )
+    chat_lines, _ = _run_web_search_tool_call_handler(outer_query="best pizza madison", search_query="best pizza madison", chat_lines=[])
     assert chat_lines == []
 
 
 def test_visit_handler_leaves_page_store_empty():
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
 
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=5,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="topic",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=5, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="topic")
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         step = ToolCall(name="visit_webpage", arguments={"urls": ["https://example.com/a/"]}, id="v1")
@@ -358,11 +260,13 @@ def test_visit_handler_leaves_page_store_empty():
         assert tool_call_handler(step) is None
         return "done"
 
-    with patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"), \
-         patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"):
+    with (
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"),
+        patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"),
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = fake_execute_safe
         _run_web_agent(MagicMock(), "topic", None, params)
 
@@ -404,30 +308,14 @@ def test_web_research_agent_accepts_urls_array_when_parallel_flag_off(monkeypatc
         agent.execute_tool_call("visit_webpage", {"urls": ["https://err.test/1"]})
 
 
-@pytest.mark.parametrize(
-    ("url", "expected"),
-    [("https://example.com/a/", "Read: example.com..."), ("https://www.bbc.co.uk/news", "Read: bbc.co.uk...")],
-)
+@pytest.mark.parametrize(("url", "expected"), [("https://example.com/a/", "Read: example.com..."), ("https://www.bbc.co.uk/news", "Read: bbc.co.uk...")])
 def test_web_research_single_url_status_callback(monkeypatch, url, expected):
     from plugin.chatbot import web_pages
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
 
     monkeypatch.setattr(web_pages, "PARALLEL_WEB_FETCH", False)
     statuses: list[str] = []
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=4,
-        cancel=None,
-        cache_path="",
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=statuses.append,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="topic",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=4, cancel=None, cache_path="", cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=statuses.append, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="topic")
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         step = ToolCall(name="visit_webpage", arguments={"url": url}, id="v1")
@@ -435,11 +323,13 @@ def test_web_research_single_url_status_callback(monkeypatch, url, expected):
         assert tool_call_handler(step) is None
         return "done"
 
-    with patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"), \
-         patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"):
+    with (
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"),
+        patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"),
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = fake_execute_safe
         _run_web_agent(MagicMock(), "topic", None, params)
 
@@ -450,39 +340,21 @@ def test_find_all_pages_status_is_not_blank():
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
 
     statuses: list[str] = []
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=4,
-        cancel=None,
-        cache_path="",
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=statuses.append,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="topic",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=4, cancel=None, cache_path="", cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=statuses.append, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="topic")
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         assert tool_call_handler is not None
-        for idx, args in enumerate(
-            [
-                {"text": "x"},
-                {"text": "x", "url": None},
-                {"text": "x", "url": "  "},
-                {"text": "x", "url": "https://example.com/a"},
-            ]
-        ):
+        for idx, args in enumerate([{"text": "x"}, {"text": "x", "url": None}, {"text": "x", "url": "  "}, {"text": "x", "url": "https://example.com/a"}]):
             assert tool_call_handler(ToolCall(name="find_in_page", arguments=args, id=f"f{idx}")) is None
         return "done"
 
-    with patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"), \
-         patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"):
+    with (
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent"),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.contrib.smolagents.default_tools.DuckDuckGoSearchTool"),
+        patch("plugin.contrib.smolagents.default_tools.VisitWebpageTool"),
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = fake_execute_safe
         _run_web_agent(MagicMock(), "topic", None, params)
 
@@ -493,7 +365,6 @@ def test_find_all_pages_status_is_not_blank():
 
 
 def test_cdp_visit_uses_a_private_target(monkeypatch):
-
     from plugin.chatbot.web_research import CdpPageDriver, VisitWebpageBrowserTool
 
     calls: list[tuple[str, str | None]] = []
@@ -656,11 +527,7 @@ def test_firefox_begin_dispatches_to_bidi_and_finish_closes_it(_isolated_browser
     from plugin.chatbot import web_research as wr
 
     fake_client = MagicMock()
-    with (
-        patch("plugin.chatbot.web_research_firefox.begin_firefox_bidi", return_value=fake_client) as mock_begin,
-        patch("plugin.chatbot.web_research_firefox.close_firefox_bidi") as mock_close_bidi,
-        patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser") as mock_cleanup,
-    ):
+    with patch("plugin.chatbot.web_research_firefox.begin_firefox_bidi", return_value=fake_client) as mock_begin, patch("plugin.chatbot.web_research_firefox.close_firefox_bidi") as mock_close_bidi, patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser") as mock_cleanup:
         assert wr._begin_shared_browser("firefox") is fake_client
         mock_begin.assert_called_once_with()
         wr._browser_refcount.finish()
@@ -672,11 +539,7 @@ def test_firefox_begin_dispatches_to_bidi_and_finish_closes_it(_isolated_browser
 def test_second_process_is_refused_while_profile_is_held(browser_type, _isolated_browser_refcount):
     from plugin.chatbot import web_research as wr
 
-    with (
-        patch("plugin.contrib.cdp.browser_cdp_tool.get_local_cdp_url", return_value="ws://shared") as mock_cdp,
-        patch("plugin.chatbot.web_research_firefox.begin_firefox_bidi", return_value=MagicMock()) as mock_bidi,
-        patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser") as mock_cleanup,
-    ):
+    with patch("plugin.contrib.cdp.browser_cdp_tool.get_local_cdp_url", return_value="ws://shared") as mock_cdp, patch("plugin.chatbot.web_research_firefox.begin_firefox_bidi", return_value=MagicMock()) as mock_bidi, patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser") as mock_cleanup:
         with wr._profile_lock(browser_type):
             with pytest.raises(RuntimeError, match=f"the {browser_type} research profile is in use"):
                 wr._begin_shared_browser(browser_type)
@@ -720,10 +583,7 @@ def test_profile_lock_is_held_until_the_browser_is_closed(_isolated_browser_refc
     with wr._profile_lock("chrome"):
         pass
 
-    with (
-        patch("plugin.contrib.cdp.browser_cdp_tool.get_local_cdp_url", side_effect=RuntimeError("boom")),
-        patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser"),
-    ):
+    with patch("plugin.contrib.cdp.browser_cdp_tool.get_local_cdp_url", side_effect=RuntimeError("boom")), patch("plugin.contrib.cdp.browser_cdp_tool.cleanup_local_browser"):
         with pytest.raises(RuntimeError, match="boom"):
             wr._begin_shared_browser("chrome")
     with wr._profile_lock("chrome"):
@@ -775,13 +635,7 @@ def test_other_browser_type_refused_while_one_is_in_use(_isolated_browser_refcou
             browser_cdp_tool._LOCAL_BROWSER = None
 
 
-@pytest.mark.parametrize(
-    "exc, expect_warning",
-    [
-        (ImportError("No module named 'websockets'"), True),
-        (RuntimeError("Firefox refused"), False),
-    ],
-)
+@pytest.mark.parametrize("exc, expect_warning", [(ImportError("No module named 'websockets'"), True), (RuntimeError("Firefox refused"), False)])
 def test_firefox_import_error_warns_chat_while_runtime_error_is_silent(exc, expect_warning):
     from plugin.chatbot.web_research import WebResearchTool
     from plugin.tests.testing_utils import MockContext
@@ -824,12 +678,7 @@ def test_firefox_import_error_warns_chat_while_runtime_error_is_silent(exc, expe
 
 
 def test_web_search_prompt_shows_preview_even_when_matches_outer_query():
-    chat_lines, _ = _run_web_search_tool_call_handler(
-        outer_query="best pizza madison",
-        search_query="best pizza madison",
-        approval_callback=lambda q, tool, args: (True, None),
-        chat_lines=[],
-    )
+    chat_lines, _ = _run_web_search_tool_call_handler(outer_query="best pizza madison", search_query="best pizza madison", approval_callback=lambda q, tool, args: (True, None), chat_lines=[])
     assert len(chat_lines) == 1
     assert "best pizza madison" in chat_lines[0]
 
@@ -904,14 +753,16 @@ def test_web_research_caching_logic(tmp_path):
             return 8
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")):
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+    ):
         # Pre-populate the cache using _web_cache_set
         from plugin.contrib.smolagents.default_tools import _web_cache_set
+
         _web_cache_set(db_file, "research", "caching unique", "Cached Answer Content", 50 * 1024 * 1024)
 
         tool = WebResearchTool()
@@ -955,13 +806,15 @@ def test_web_research_cache_lookup_uses_embedding_threshold(tmp_path):
         captured["kwargs"] = kwargs
         return ("hit_embedding", "english|cached similar", 0.78, "Cached Answer Content")
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_backfill"), \
-         patch("plugin.chatbot.web_research.lookup_research_cache", side_effect=fake_lookup):
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_backfill"),
+        patch("plugin.chatbot.web_research.lookup_research_cache", side_effect=fake_lookup),
+    ):
         res = WebResearchTool().execute(ctx, query="Search for caching test unique info")
 
     assert res["status"] == "ok"
@@ -984,6 +837,7 @@ def test_web_research_caching_write(tmp_path):
 
     # Ensure empty db exists by writing something and checking
     from plugin.contrib.smolagents.default_tools import _web_cache_set
+
     _web_cache_set(db_file, "research", "dummy", "val", 1024 * 1024)
 
     def _cfg_int(key):
@@ -995,14 +849,15 @@ def test_web_research_caching_write(tmp_path):
             return 8
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec:
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
+    ):
         mock_exec.return_value.execute_safe.return_value = "Live Searched Output"
 
         tool = WebResearchTool()
@@ -1040,14 +895,15 @@ def test_web_research_empty_agent_result_is_an_error(tmp_path, agent_result):
             return 8
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research._write_research_cache") as mock_write_cache, \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec:
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research._write_research_cache") as mock_write_cache,
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
+    ):
         mock_exec.return_value.execute_safe.return_value = agent_result
 
         tool = WebResearchTool()
@@ -1088,12 +944,14 @@ def test_deep_and_shallow_execute_do_not_share_cache_rows(tmp_path):
     _web_cache_set(db_file, "research", word_key, "BARE SHALLOW", 50 * 1024 * 1024)
     _web_cache_set(db_file, "research", shallow_key, "PREFIXED SHALLOW", 50 * 1024 * 1024)
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False), \
-         patch("plugin.chatbot.web_research._run_deep_web_research", return_value=("DEEP REPORT", query)) as mock_deep:
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False),
+        patch("plugin.chatbot.web_research._run_deep_web_research", return_value=("DEEP REPORT", query)) as mock_deep,
+    ):
         deep_res = WebResearchTool().execute(ctx, query=query, deep=True)
 
     assert deep_res["status"] == "ok"
@@ -1103,12 +961,14 @@ def test_deep_and_shallow_execute_do_not_share_cache_rows(tmp_path):
     assert _web_cache_get(db_file, "research", word_key, max_age_days=30) == "BARE SHALLOW"
     assert _web_cache_get(db_file, "research", shallow_key, max_age_days=30) == "PREFIXED SHALLOW"
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False), \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec:
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False),
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
+    ):
         mock_exec.return_value.execute_safe.return_value = "LIVE SHALLOW"
         shallow_res = WebResearchTool().execute(ctx, query=query)
 
@@ -1125,8 +985,7 @@ def test_write_research_cache_enqueues_embedding_backfill(tmp_path):
     ctx.ctx = object()
     db_file = str(tmp_path / "writeragent_web_cache.db")
 
-    with patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_backfill") as enqueue_backfill, \
-         patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_for_row") as enqueue_row:
+    with patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_backfill") as enqueue_backfill, patch("plugin.chatbot.web_research.enqueue_research_cache_embedding_for_row") as enqueue_row:
         fields = _write_research_cache(ctx, db_file, "execute", "Live Searched Output", 50, 30, "english", embedding_text="execute ordered")
 
     assert fields["research_cache_event"] == "saved"
@@ -1156,12 +1015,13 @@ def test_web_research_caching_disabled_bypasses_cache(tmp_path):
             return 8
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_enabled=False)), \
-         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec:
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_enabled=False)),
+        patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
+    ):
         mock_exec.return_value.execute_safe.return_value = "Live Searched Output"
 
         tool = WebResearchTool()
@@ -1195,13 +1055,14 @@ def test_web_research_cache_max_zero_does_not_serve_a_stale_report(tmp_path):
             return 8
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_max_mb=0)), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research.lookup_research_cache") as lookup, \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec:
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_max_mb=0)),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research.lookup_research_cache") as lookup,
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
+    ):
         mock_exec.return_value.execute_safe.return_value = "Live Searched Output"
         res = WebResearchTool().execute(ctx, query="Search for caching test unique info")
 
@@ -1253,17 +1114,21 @@ class _FakeUrlopenResponse:
 
 def test_visit_webpage_rejects_non_http_urls(tmp_path):
     from plugin.contrib.smolagents.default_tools import VisitWebpageTool
+
     tool = VisitWebpageTool(cache_max_age_days=30, cache_path=str(tmp_path / "writeragent_web_cache.db"), cache_max_mb=10)
     assert "Error fetching the webpage" in tool.forward("file:///etc/passwd")
     assert "Error fetching the webpage" in tool.forward("chrome://version")
     assert "Error fetching the webpage" in tool.forward("javascript:alert(1)")
 
+
 def test_cdp_visit_rejects_non_http_urls():
     from plugin.chatbot.web_research import CdpPageDriver, VisitWebpageBrowserTool
+
     tool = VisitWebpageBrowserTool(CdpPageDriver())
     assert "Error visiting webpage via browser: URL must use http or https scheme." in tool.forward("file:///etc/passwd")
     assert "Error visiting webpage via browser: URL must use http or https scheme." in tool.forward("chrome://version")
     assert "Error visiting webpage via browser: URL must use http or https scheme." in tool.forward("javascript:alert(1)")
+
 
 def test_visit_webpage_does_not_cache_fetch_errors(tmp_path):
     """Transient fetch failures must not poison the page cache."""
@@ -1299,12 +1164,7 @@ def test_visit_webpage_still_caches_successful_fetch(tmp_path):
 
 def test_get_research_completion_instruction():
     """Verify document-type-tailored research completion instructions."""
-    from plugin.framework.prompts import (
-        get_research_completion_instruction,
-        RESEARCH_COMPLETION_INSTRUCTION_WRITER,
-        RESEARCH_COMPLETION_INSTRUCTION_CALC,
-        RESEARCH_COMPLETION_INSTRUCTION_DRAW,
-    )
+    from plugin.framework.prompts import get_research_completion_instruction, RESEARCH_COMPLETION_INSTRUCTION_WRITER, RESEARCH_COMPLETION_INSTRUCTION_CALC, RESEARCH_COMPLETION_INSTRUCTION_DRAW
 
     assert get_research_completion_instruction("writer") == RESEARCH_COMPLETION_INSTRUCTION_WRITER
     assert get_research_completion_instruction("calc") == RESEARCH_COMPLETION_INSTRUCTION_CALC
@@ -1336,12 +1196,13 @@ def test_web_research_tool_includes_instruction_in_result(tmp_path):
     ctx.ctx = MockContext()
     ctx.doc_type = "calc"
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", return_value=30), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.chatbot.web_research._run_web_agent", return_value="Live research result text"):
-
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", return_value=30),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.chatbot.web_research._run_web_agent", return_value="Live research result text"),
+    ):
         tool = WebResearchTool()
         res = tool.execute(ctx, query="Calculate revenue trends")
         assert res["status"] == "ok"
@@ -1355,12 +1216,7 @@ def test_uncacheable_deep_notes_are_returned_and_not_stored(tmp_path, status):
     from plugin.contrib.smolagents.default_tools import _web_cache_list_keys
     from plugin.tests.testing_utils import MockContext
 
-    notes = {
-        "status": status,
-        "message": "Web research completed.",
-        "result": "Research notes (automatic synthesis failed) for: topic\n\nFinding X",
-        "cacheable": False,
-    }
+    notes = {"status": status, "message": "Web research completed.", "result": "Research notes (automatic synthesis failed) for: topic\n\nFinding X", "cacheable": False}
     ctx = MagicMock()
     ctx.ctx = MockContext()
     ctx.doc = None
@@ -1377,13 +1233,15 @@ def test_uncacheable_deep_notes_are_returned_and_not_stored(tmp_path, status):
             return 30
         return 50
 
-    with patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)), \
-         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")), \
-         patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()), \
-         patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()), \
-         patch("plugin.chatbot.web_research._run_deep_web_research", return_value=(dict(notes), "topic ratings")):
+    with (
+        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
+        patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
+        patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()),
+        patch("plugin.chatbot.smol_agent.WriterAgentSmolModel", return_value=MagicMock()),
+        patch("plugin.chatbot.web_research._run_deep_web_research", return_value=(dict(notes), "topic ratings")),
+    ):
         res = WebResearchTool().execute(ctx, query="topic ratings", deep=True)
 
     assert res["status"] == status
@@ -1392,6 +1250,7 @@ def test_uncacheable_deep_notes_are_returned_and_not_stored(tmp_path, status):
     assert "cacheable" not in res
     db_file = str(tmp_path / "writeragent_web_cache.db")
     assert _web_cache_list_keys(db_file, "research", 30) == []
+
 
 def test_chromium_cdp_enabled():
     from plugin.chatbot.web_research import WebResearchTool
@@ -1421,20 +1280,22 @@ def test_chromium_cdp_enabled():
 
     fake_driver = MagicMock()
 
-    with patch("plugin.framework.config.get_config", side_effect=mock_get_config), \
-         patch("plugin.chatbot.web_research._begin_shared_browser", return_value=fake_driver) as mock_begin, \
-         patch.object(wr._browser_refcount, "finish") as mock_finish, \
-         patch("plugin.chatbot.web_research._run_web_agent", return_value={"status": "ok", "result": "done"}) as mock_run, \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.client.llm_client.LlmClient"):
+    with (
+        patch("plugin.framework.config.get_config", side_effect=mock_get_config),
+        patch("plugin.chatbot.web_research._begin_shared_browser", return_value=fake_driver) as mock_begin,
+        patch.object(wr._browser_refcount, "finish") as mock_finish,
+        patch("plugin.chatbot.web_research._run_web_agent", return_value={"status": "ok", "result": "done"}) as mock_run,
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.llm_client.LlmClient"),
+    ):
+        WebResearchTool().execute(ctx, query="test query")
 
-         WebResearchTool().execute(ctx, query="test query")
+        mock_begin.assert_called_once_with("chromium")
+        mock_finish.assert_called_once()
 
-         mock_begin.assert_called_once_with("chromium")
-         mock_finish.assert_called_once()
+        agent_params = mock_run.call_args.args[3]
+        assert agent_params.browser is fake_driver
 
-         agent_params = mock_run.call_args.args[3]
-         assert agent_params.browser is fake_driver
 
 def test_cdp_connection_leak_early_exception():
     from plugin.chatbot.web_research import WebResearchTool
@@ -1465,19 +1326,20 @@ def test_cdp_connection_leak_early_exception():
 
     import plugin.chatbot.web_research as wr
 
-    with patch("plugin.framework.config.get_config", side_effect=mock_get_config), \
-         patch("plugin.chatbot.web_research._begin_shared_browser", return_value=MagicMock()) as mock_begin, \
-         patch.object(wr._browser_refcount, "finish") as mock_finish, \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.chatbot.web_research._run_web_agent", side_effect=FakeException("Early crash")), \
-         patch("plugin.framework.client.llm_client.LlmClient"):
+    with (
+        patch("plugin.framework.config.get_config", side_effect=mock_get_config),
+        patch("plugin.chatbot.web_research._begin_shared_browser", return_value=MagicMock()) as mock_begin,
+        patch.object(wr._browser_refcount, "finish") as mock_finish,
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.chatbot.web_research._run_web_agent", side_effect=FakeException("Early crash")),
+        patch("plugin.framework.client.llm_client.LlmClient"),
+    ):
+        with pytest.raises(FakeException):
+            WebResearchTool().execute(ctx, query="test query")
 
-         with pytest.raises(FakeException):
-             WebResearchTool().execute(ctx, query="test query")
-
-         mock_begin.assert_called_once_with("chrome")
-         # Important: Even though the exception was raised during LlmClient setup, finish must be called
-         mock_finish.assert_called_once()
+        mock_begin.assert_called_once_with("chrome")
+        # Important: Even though the exception was raised during LlmClient setup, finish must be called
+        mock_finish.assert_called_once()
 
 
 def test_web_research_uses_ctx_approval_callback_as_given():
@@ -1503,12 +1365,7 @@ def test_web_research_uses_ctx_approval_callback_as_given():
             return 2048
         return 0
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=_cfg),
-        patch("plugin.framework.config.get_api_config", return_value={}),
-        patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_run),
-        patch("plugin.framework.client.llm_client.LlmClient"),
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=_cfg), patch("plugin.framework.config.get_api_config", return_value={}), patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_run), patch("plugin.framework.client.llm_client.LlmClient"):
         res = WebResearchTool().execute(ctx, query="test query")
     assert res["status"] == "ok"
     assert captured["approval_callback"] is cb
@@ -1537,12 +1394,7 @@ def test_web_research_is_off_main_chat_and_mcp_lists(doc_type: str) -> None:
     assert tool is not None
 
     for mode in ("delegate", "direct_discovery", "direct_flat"):
-        schemas = reg.get_schemas(
-            "mcp",
-            doc_type=doc_type,
-            uno_services_supported=services,
-            exclude_tiers=_exclude_tiers(mode, listing=True),
-        )
+        schemas = reg.get_schemas("mcp", doc_type=doc_type, uno_services_supported=services, exclude_tiers=_exclude_tiers(mode, listing=True))
         mcp_names = {s["name"] for s in schemas}
         assert "web_research" not in mcp_names
         assert "delegate_to_subagent" in mcp_names
@@ -1575,9 +1427,7 @@ def test_web_research_still_runs_through_delegate_sidebar_and_wa_proxy() -> None
     if not is_release_build():
         from scripts.generate_tool_proxies import domain_tools
 
-        core_proxy_tools = domain_tools(
-            reg.get_tools(filter_doc_type=False, exclude_tiers=frozenset({"specialized_control"}))
-        )["core"]
+        core_proxy_tools = domain_tools(reg.get_tools(filter_doc_type=False, exclude_tiers=frozenset({"specialized_control"})))["core"]
         assert "web_research" in core_proxy_tools
 
 
@@ -1591,19 +1441,7 @@ def test_web_agent_tools_read_stored_parts_beyond_old_cap():
     html = f"<html><body>{body_paras}<p>TAILMARKER</p></body></html>".encode("utf-8")
     assert len(html) > 140_000
 
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=5,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="find tailmarker",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=5, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="find tailmarker")
 
     captured_tools: list[dict[str, Any]] = []
     find_results: list[str] = []
@@ -1626,10 +1464,12 @@ def test_web_agent_tools_read_stored_parts_beyond_old_cap():
         read_results.append(tools_by_name["read_page"].forward(url, 1))
         return "done"
 
-    with patch("urllib.request.urlopen", return_value=_FakeUrlopenResponse(html)) as mock_open, \
-         patch("plugin.chatbot.web_research.WebResearchToolCallingAgent", side_effect=capture_agent), \
-         patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""), \
-         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls:
+    with (
+        patch("urllib.request.urlopen", return_value=_FakeUrlopenResponse(html)) as mock_open,
+        patch("plugin.chatbot.web_research.WebResearchToolCallingAgent", side_effect=capture_agent),
+        patch("plugin.chatbot.smol_examples.get_examples_block", return_value=""),
+        patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exe_cls,
+    ):
         mock_exe_cls.return_value.execute_safe.side_effect = first_execute
         _run_web_agent(MagicMock(), "find tailmarker", None, params)
         mock_open.assert_called_once()
@@ -1652,13 +1492,15 @@ def test_cdp_visit_keeps_text_up_to_page_cap(monkeypatch):
     long_value = "A" * 250_000
     # open_tab, navigate, then two equal page_text reads (the settle poll),
     # then close_tab's response.
-    responses = iter([
-        json.dumps({"success": True, "result": {"targetId": "tab-cap"}}),
-        json.dumps({"success": True}),
-        json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
-        json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
-        json.dumps({"success": True}),
-    ])
+    responses = iter(
+        [
+            json.dumps({"success": True, "result": {"targetId": "tab-cap"}}),
+            json.dumps({"success": True}),
+            json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
+            json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
+            json.dumps({"success": True}),
+        ]
+    )
     monkeypatch.setattr("plugin.contrib.cdp.browser_cdp_tool.browser_cdp", lambda *a, **kw: next(responses))
     monkeypatch.setattr("time.sleep", lambda _s: None)
 
@@ -1682,13 +1524,7 @@ def _web_research_ctx(chat_append_callback: Any = None) -> MagicMock:
     return ctx
 
 
-def _execute_web_research_with_window(
-    api_config: dict[str, Any],
-    resolved_window: int | None,
-    *,
-    deep: bool = False,
-    chat_append_callback: Any = None,
-):
+def _execute_web_research_with_window(api_config: dict[str, Any], resolved_window: int | None, *, deep: bool = False, chat_append_callback: Any = None):
     from plugin.chatbot.web_research import WebResearchTool
 
     ctx = _web_research_ctx(chat_append_callback)
@@ -1738,9 +1574,7 @@ def _execute_web_research_with_window(
 )
 def test_web_research_sizes_page_store_from_context_window(api_config, resolved_window, expected_budget, expected_part):
     chat_lines: list[str] = []
-    res, captured, mock_resolve, _shallow, _deep = _execute_web_research_with_window(
-        api_config, resolved_window, chat_append_callback=chat_lines.append
-    )
+    res, captured, mock_resolve, _shallow, _deep = _execute_web_research_with_window(api_config, resolved_window, chat_append_callback=chat_lines.append)
     assert res["status"] == "ok"
     mock_resolve.assert_called_once_with(captured["api"])
     assert captured["pages"].budget_chars == expected_budget
@@ -1749,21 +1583,10 @@ def test_web_research_sizes_page_store_from_context_window(api_config, resolved_
 
 
 @pytest.mark.parametrize("deep", [False, True])
-@pytest.mark.parametrize(
-    "resolved_window, expected_budget",
-    [
-        pytest.param(2_048, 2_000, id="known-2k"),
-        pytest.param(4_096, 2_048, id="known-4k"),
-    ],
-)
+@pytest.mark.parametrize("resolved_window, expected_budget", [pytest.param(2_048, 2_000, id="known-2k"), pytest.param(4_096, 2_048, id="known-4k")])
 def test_web_research_runs_with_small_reported_window(deep, resolved_window, expected_budget):
     chat_lines: list[str] = []
-    res, captured, mock_resolve, mock_shallow, mock_deep = _execute_web_research_with_window(
-        {"endpoint": "http://localhost:11434", "model": "gemma4"},
-        resolved_window,
-        deep=deep,
-        chat_append_callback=chat_lines.append,
-    )
+    res, captured, mock_resolve, mock_shallow, mock_deep = _execute_web_research_with_window({"endpoint": "http://localhost:11434", "model": "gemma4"}, resolved_window, deep=deep, chat_append_callback=chat_lines.append)
     assert res["status"] == "ok"
     mock_resolve.assert_called_once()
     if deep:
@@ -1777,13 +1600,7 @@ def test_web_research_runs_with_small_reported_window(deep, resolved_window, exp
     assert str(resolved_window) in chat_lines[0]
 
 
-@pytest.mark.parametrize(
-    "resolved_window, expect_cached",
-    [
-        pytest.param(4_096, False, id="small-not-cached"),
-        pytest.param(8_192, True, id="recommended-cached"),
-    ],
-)
+@pytest.mark.parametrize("resolved_window, expect_cached", [pytest.param(4_096, False, id="small-not-cached"), pytest.param(8_192, True, id="recommended-cached")])
 def test_web_research_small_window_result_is_not_cached(tmp_path, resolved_window, expect_cached):
     from plugin.chatbot.web_research import WebResearchTool
 
@@ -1820,11 +1637,7 @@ def test_web_research_small_window_result_is_not_cached(tmp_path, resolved_windo
 
 
 def test_deep_web_research_uses_sized_page_store():
-    res, captured, mock_resolve, _shallow, _deep = _execute_web_research_with_window(
-        {"endpoint": "https://api.example/v1", "model": "m"},
-        32_768,
-        deep=True,
-    )
+    res, captured, mock_resolve, _shallow, _deep = _execute_web_research_with_window({"endpoint": "https://api.example/v1", "model": "m"}, 32_768, deep=True)
     assert res["status"] == "ok"
     mock_resolve.assert_called_once()
     assert captured["pages"].budget_chars == 16_384
@@ -1837,19 +1650,7 @@ def test_web_research_prompt_overhead_fits_within_recommended_window():
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
     from plugin.contrib.smolagents.models import get_tool_json_schema
 
-    params = WebAgentRunParams(
-        smol_model=MagicMock(),
-        max_steps=25,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="topic",
-    )
+    params = WebAgentRunParams(smol_model=MagicMock(), max_steps=25, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="topic")
     captured_agent: list[Any] = []
 
     def _capture(agent, _task, **_kwargs):
@@ -1869,40 +1670,11 @@ def test_web_research_prompt_overhead_fits_within_recommended_window():
 
 def test_run_web_agent_prints_redacted_task_and_steps(capsys):
     from plugin.chatbot.web_research import WebAgentRunParams, _run_web_agent
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
 
     smol_model = MagicMock()
-    smol_model.generate.side_effect = [
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="final_answer", arguments={"answer": "web-answer"}),
-                    id="call_1",
-                    type="function",
-                )
-            ],
-        )
-    ]
-    params = WebAgentRunParams(
-        smol_model=smol_model,
-        max_steps=5,
-        cache_path=None,
-        cache_max_mb=0,
-        cache_max_age_days=30,
-        browser=None,
-        status_callback=None,
-        append_thinking_callback=None,
-        approval_callback=None,
-        chat_append_callback=None,
-        outer_query="secret-query",
-    )
+    smol_model.generate.side_effect = [ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="final_answer", arguments={"answer": "web-answer"}), id="call_1", type="function")])]
+    params = WebAgentRunParams(smol_model=smol_model, max_steps=5, cache_path=None, cache_max_mb=0, cache_max_age_days=30, browser=None, status_callback=None, append_thinking_callback=None, approval_callback=None, chat_append_callback=None, outer_query="secret-query")
     ctx = MagicMock()
     ctx.send_cancellation = None
 
@@ -1948,40 +1720,13 @@ def test_web_research_agent_keeps_partial_observations_and_step_budget():
             return ChatMessage(
                 role=MessageRole.ASSISTANT,
                 content="",
-                tool_calls=[
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(name="search_web", arguments={"q": "alpha"}),
-                        id="c1",
-                        type="function",
-                    ),
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(name="no_such_tool", arguments={}),
-                        id="c2",
-                        type="function",
-                    ),
-                ],
+                tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="search_web", arguments={"q": "alpha"}), id="c1", type="function"), ChatMessageToolCall(function=ChatMessageToolCallFunction(name="no_such_tool", arguments={}), id="c2", type="function")],
             )
-        return ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="final_answer", arguments={"answer": "ok"}),
-                    id="c3",
-                    type="function",
-                )
-            ],
-        )
+        return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="final_answer", arguments={"answer": "ok"}), id="c3", type="function")])
 
     model = MagicMock()
     model.generate.side_effect = _gen
-    agent = WebResearchToolCallingAgent(
-        tools=[_SearchTool(), _FinalTool()],
-        model=model,
-        max_steps=4,
-        final_answer_tool_name="final_answer",
-        verbosity_level=LogLevel.OFF,
-    )
+    agent = WebResearchToolCallingAgent(tools=[_SearchTool(), _FinalTool()], model=model, max_steps=4, final_answer_tool_name="final_answer", verbosity_level=LogLevel.OFF)
 
     assert agent.run("q") == "ok"
     assert "results for alpha" in seen[1]
@@ -1990,13 +1735,7 @@ def test_web_research_agent_keeps_partial_observations_and_step_budget():
 
 def test_web_research_agent_retries_on_leaked_gemini_tool_call_text():
     from plugin.contrib.smolagents.memory import ActionStep
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-        Model,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole, Model
     from plugin.contrib.smolagents.monitoring import LogLevel
     from plugin.contrib.smolagents.tools import Tool
     from plugin.contrib.smolagents.utils import AgentParsingError
@@ -2024,42 +1763,11 @@ def test_web_research_agent_retries_on_leaked_gemini_tool_call_text():
             if self.calls == 1:
                 return ChatMessage(role=MessageRole.ASSISTANT, content=leaked)
             if self.calls == 2:
-                return ChatMessage(
-                    role=MessageRole.ASSISTANT,
-                    content="",
-                    tool_calls=[
-                        ChatMessageToolCall(
-                            function=ChatMessageToolCallFunction(
-                                name="web_search",
-                                arguments={"query": "Liberty Pizza Berlin Potsdamer Strasse deep dish"},
-                            ),
-                            id="c1",
-                            type="function",
-                        )
-                    ],
-                )
-            return ChatMessage(
-                role=MessageRole.ASSISTANT,
-                content="",
-                tool_calls=[
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(
-                            name="final_answer",
-                            arguments={"answer": "Liberty Pizza Berlin serves deep dish pizza on Potsdamer Strasse."},
-                        ),
-                        id="c2",
-                        type="function",
-                    )
-                ],
-            )
+                return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="web_search", arguments={"query": "Liberty Pizza Berlin Potsdamer Strasse deep dish"}), id="c1", type="function")])
+            return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="final_answer", arguments={"answer": "Liberty Pizza Berlin serves deep dish pizza on Potsdamer Strasse."}), id="c2", type="function")])
 
     model = _StubModel()
-    agent = WebResearchToolCallingAgent(
-        tools=[_SearchTool()],
-        model=model,
-        max_steps=4,
-        verbosity_level=LogLevel.OFF,
-    )
+    agent = WebResearchToolCallingAgent(tools=[_SearchTool()], model=model, max_steps=4, verbosity_level=LogLevel.OFF)
 
     result = agent.run("Does Liberty Pizza Berlin serve deep dish?")
     assert result == "Liberty Pizza Berlin serves deep dish pizza on Potsdamer Strasse."
@@ -2076,27 +1784,13 @@ def test_web_research_agent_accepts_plain_text_final_answer():
     class _PlainTextModel(Model):
         def generate(self, messages, **kwargs):
             del messages, kwargs
-            return ChatMessage(
-                role=MessageRole.ASSISTANT,
-                content="Liberty Pizza Berlin is located on Potsdamer Strasse. Call: 030-123456.",
-            )
+            return ChatMessage(role=MessageRole.ASSISTANT, content="Liberty Pizza Berlin is located on Potsdamer Strasse. Call: 030-123456.")
 
-    agent = WebResearchToolCallingAgent(
-        tools=[],
-        model=_PlainTextModel(),
-        max_steps=3,
-        verbosity_level=LogLevel.OFF,
-    )
+    agent = WebResearchToolCallingAgent(tools=[], model=_PlainTextModel(), max_steps=3, verbosity_level=LogLevel.OFF)
     assert agent.run("Liberty Pizza Berlin") == "Liberty Pizza Berlin is located on Potsdamer Strasse. Call: 030-123456."
 
 
-@pytest.mark.parametrize(
-    "deep, expected_steps",
-    [
-        pytest.param(False, 7, id="quick-uses-max-web-research-steps"),
-        pytest.param(True, 19, id="deep-keeps-max-tool-rounds"),
-    ],
-)
+@pytest.mark.parametrize("deep, expected_steps", [pytest.param(False, 7, id="quick-uses-max-web-research-steps"), pytest.param(True, 19, id="deep-keeps-max-tool-rounds")])
 def test_web_research_step_cap_config_key(deep: bool, expected_steps: int) -> None:
     """Quick web research reads chatbot.max_web_research_steps; deep keeps chatbot.max_tool_rounds."""
     from plugin.chatbot.web_research import WebResearchTool
@@ -2113,12 +1807,7 @@ def test_web_research_step_cap_config_key(deep: bool, expected_steps: int) -> No
         return "deep ok", query_str
 
     def _cfg(key: str):
-        values = {
-            "chatbot.max_web_research_steps": 7,
-            "chatbot.max_tool_rounds": 19,
-            "chat_max_tokens": 2048,
-            "chatbot.web_research_browser": "off",
-        }
+        values = {"chatbot.max_web_research_steps": 7, "chatbot.max_tool_rounds": 19, "chat_max_tokens": 2048, "chatbot.web_research_browser": "off"}
         # Unrelated keys intentionally default to 0 to disable cache and optional toggles.
         return values.get(key, 0)
 

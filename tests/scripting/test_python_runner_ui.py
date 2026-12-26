@@ -18,12 +18,7 @@ from plugin.framework import queue_executor as qe
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.scripting import python_runner as pr
 from plugin.scripting import python_runner_ui as ui
-from plugin.scripting.document_scripts import (
-    DocumentScriptError,
-    DocumentScriptErrorCode,
-    get_document_scripts,
-    set_document_scripts,
-)
+from plugin.scripting.document_scripts import DocumentScriptError, DocumentScriptErrorCode, get_document_scripts, set_document_scripts
 from tests.doc.udprops_fakes import DocWithUserDefinedProperties, UserDefinedProperties
 from plugin.tests.testing_utils import DisposedException
 
@@ -74,15 +69,7 @@ def test_report_script_dialog_error_bare_runtime_exception_shows_its_text():
     mock_set_text.assert_called_once_with(lbl, "live error")
 
 
-@pytest.mark.parametrize(
-    ("toolkit_teardown", "set_visible_raises", "expected_dispose_calls"),
-    [
-        (True, False, 0),
-        (False, False, 1),
-        (False, True, 1),
-    ],
-    ids=["toolkit_teardown", "close_button", "set_visible_disposed"],
-)
+@pytest.mark.parametrize(("toolkit_teardown", "set_visible_raises", "expected_dispose_calls"), [(True, False, 0), (False, False, 1), (False, True, 1)], ids=["toolkit_teardown", "close_button", "set_visible_disposed"])
 def test_native_dialog_close(toolkit_teardown, set_visible_raises, expected_dispose_calls):
     inst = ui.NativePythonScriptDialog.__new__(ui.NativePythonScriptDialog)
     inst._closed = False
@@ -111,10 +98,7 @@ def test_start_native_script_run_returns_before_venv_wait():
         scheduled["func"] = func
         return MagicMock()
 
-    with (
-        patch.object(pr, "run_in_background", side_effect=_capture),
-        patch("plugin.scripting.python_runner._run_prepared_rps") as mock_run,
-    ):
+    with patch.object(pr, "run_in_background", side_effect=_capture), patch("plugin.scripting.python_runner._run_prepared_rps") as mock_run:
         pr.start_native_script_run(ctx, doc, "result = 1", on_complete=completed.append)
     mock_run.assert_not_called()
     assert completed == []
@@ -178,16 +162,7 @@ def test_start_native_script_run_worker_splits_main_and_venv():
         assert passed_ctx is ctx
         assert passed_doc is doc
         assert data_range is None
-        return pr.PreparedScript(
-            ctx=passed_ctx,
-            doc=passed_doc,
-            code=code,
-            t0=0.0,
-            bindings=None,
-            py_data=None,
-            session_id="rps:doc",
-            script_session_id=None,
-        )
+        return pr.PreparedScript(ctx=passed_ctx, doc=passed_doc, code=code, t0=0.0, bindings=None, py_data=None, session_id="rps:doc", script_session_id=None)
 
     def _run(prepared, *, cancel=None):
         order.append("venv")
@@ -233,15 +208,8 @@ def test_start_native_script_run_forwards_data_range():
         func()
         return MagicMock()
 
-    with (
-        _deliver_posted_native_run(),
-        patch.object(pr, "run_in_background", side_effect=_inline),
-        patch("plugin.scripting.python_runner._prepare_rps_execution", side_effect=_prepare),
-        patch("plugin.scripting.python_runner._run_prepared_rps") as mock_run,
-    ):
-        pr.start_native_script_run(
-            ctx, doc, "result = 1", on_complete=seen.append, data_range="A1:B2"
-        )
+    with _deliver_posted_native_run(), patch.object(pr, "run_in_background", side_effect=_inline), patch("plugin.scripting.python_runner._prepare_rps_execution", side_effect=_prepare), patch("plugin.scripting.python_runner._run_prepared_rps") as mock_run:
+        pr.start_native_script_run(ctx, doc, "result = 1", on_complete=seen.append, data_range="A1:B2")
 
     mock_run.assert_not_called()
     assert seen == [{"ok": True, "status_ok_text": "bound"}]
@@ -253,16 +221,7 @@ def test_start_native_script_run_reports_venv_failure():
     seen = []
 
     def _prepare(passed_ctx, passed_doc, code, *, data_range=None, pin_token=None):
-        return pr.PreparedScript(
-            ctx=passed_ctx,
-            doc=passed_doc,
-            code=code,
-            t0=0.0,
-            bindings=None,
-            py_data=None,
-            session_id="",
-            script_session_id=None,
-        )
+        return pr.PreparedScript(ctx=passed_ctx, doc=passed_doc, code=code, t0=0.0, bindings=None, py_data=None, session_id="", script_session_id=None)
 
     def _inline(func, *args, **kwargs):
         func()
@@ -287,10 +246,7 @@ def test_start_native_script_run_scheduling_failure_raises_without_delivering():
     doc = MagicMock()
     seen = []
 
-    with (
-        _deliver_posted_native_run(),
-        patch.object(pr, "run_in_background", side_effect=RuntimeError("thread pool full")),
-    ):
+    with _deliver_posted_native_run(), patch.object(pr, "run_in_background", side_effect=RuntimeError("thread pool full")):
         with pytest.raises(RuntimeError, match="thread pool full"):
             pr.start_native_script_run(ctx, doc, "result = 1", on_complete=seen.append)
 
@@ -306,28 +262,13 @@ def test_start_native_script_run_releases_pin_when_finish_is_not_run():
         func()
         return MagicMock()
 
-    prepared = pr.PreparedScript(
-        ctx=ctx,
-        doc=doc,
-        code="result = 1",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:leak",
-        script_session_id="doc:leak",
-    )
+    prepared = pr.PreparedScript(ctx=ctx, doc=doc, code="result = 1", t0=0.0, bindings=None, py_data=None, session_id="rps:leak", script_session_id="doc:leak")
 
     with (
         _deliver_posted_native_run(),
         patch.object(pr, "run_in_background", side_effect=_inline),
         patch("plugin.scripting.python_runner.pin_script_document", return_value="doc:leak"),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=[
-                prepared,
-                TimeoutError("Main-thread execution of _finish_rps_execution timed out after 30.0s"),
-            ],
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=[prepared, TimeoutError("Main-thread execution of _finish_rps_execution timed out after 30.0s")]),
         patch("plugin.scripting.python_runner._run_prepared_rps", return_value={"status": "ok", "result": 1}),
         patch("plugin.scripting.python_runner.release_script_document") as mock_release,
     ):
@@ -347,27 +288,12 @@ def test_start_native_script_run_finish_failure_carries_traceback():
         func()
         return MagicMock()
 
-    prepared = pr.PreparedScript(
-        ctx=ctx,
-        doc=doc,
-        code="result = 1",
-        t0=0.0,
-        bindings=None,
-        py_data=None,
-        session_id="rps:err",
-        script_session_id=None,
-    )
+    prepared = pr.PreparedScript(ctx=ctx, doc=doc, code="result = 1", t0=0.0, bindings=None, py_data=None, session_id="rps:err", script_session_id=None)
 
     with (
         _deliver_posted_native_run(),
         patch.object(pr, "run_in_background", side_effect=_inline),
-        patch(
-            "plugin.framework.queue_executor.main.call",
-            side_effect=[
-                prepared,
-                RuntimeError("insert blew up"),
-            ],
-        ),
+        patch("plugin.framework.queue_executor.main.call", side_effect=[prepared, RuntimeError("insert blew up")]),
         patch("plugin.scripting.python_runner._run_prepared_rps", return_value={"status": "ok", "result": 1}),
     ):
         pr.start_native_script_run(ctx, doc, "result = 1", on_complete=seen.append)
@@ -404,17 +330,9 @@ def test_report_run_outcome_shows_stdout_alongside_result():
     """A returned value is inserted; printed text still belongs in the Output box."""
     ctx = MagicMock()
     lbl = MagicMock()
-    outcome = {
-        "ok": True,
-        "status_ok_text": "Script executed successfully.",
-        "result": 1,
-        "stdout": "printed line",
-    }
+    outcome = {"ok": True, "status_ok_text": "Script executed successfully.", "result": 1, "stdout": "printed line"}
 
-    with (
-        patch.object(ui, "msgbox") as mock_msgbox,
-        patch.object(ui, "set_control_text") as mock_set_text,
-    ):
+    with patch.object(ui, "msgbox") as mock_msgbox, patch.object(ui, "set_control_text") as mock_set_text:
         ui._report_run_outcome(ctx, lbl, outcome)
 
     mock_msgbox.assert_called_once()
@@ -467,6 +385,7 @@ def test_report_run_outcome_error_skips_status_label():
     mock_msgbox.assert_called_once()
     mock_set_text.assert_not_called()
 
+
 def test_save_current_script_readonly_document_fails():
     props = UserDefinedProperties()
     doc = DocWithUserDefinedProperties(props)
@@ -509,10 +428,7 @@ def test_save_current_script_document_success():
     inst._current_scripts = {"[Doc] foo": "old"}
     inst._script_origin_map = {}
 
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("foo", ui.SCRIPT_ORIGIN_DOCUMENT)),
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"), patch.object(ui, "resolve_script_picker_entry", return_value=("foo", ui.SCRIPT_ORIGIN_DOCUMENT)):
         res = inst._save_current_script("new")
 
     assert res.text == "Script 'foo' saved to this document."
@@ -528,11 +444,7 @@ def test_save_current_script_builtin_does_not_enter_catalog():
     inst._current_scripts = {}
     inst._script_origin_map = {}
 
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="[Vision] extract_text"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("extract_text", "vision")),
-        patch.object(ui, "save_script_to_origin") as mock_save,
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="[Vision] extract_text"), patch.object(ui, "resolve_script_picker_entry", return_value=("extract_text", "vision")), patch.object(ui, "save_script_to_origin") as mock_save:
         res = inst._save_current_script("new code")
 
     assert res.channel == "builtin"
@@ -550,10 +462,7 @@ def test_save_current_script_only_if_changed_ignores_trailing_newline():
     inst._current_scripts = {"[Samples] LowPolySunset": "line1\n"}
     inst._script_origin_map = {"[Samples] LowPolySunset": "samples"}
 
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="[Samples] LowPolySunset"),
-        patch.object(ui, "save_script_to_origin") as mock_save,
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="[Samples] LowPolySunset"), patch.object(ui, "save_script_to_origin") as mock_save:
         res = inst._save_current_script("line1", only_if_changed=True)
 
     assert res == ui._ScriptSaveResult(None, None)
@@ -568,11 +477,7 @@ def test_save_current_script_failure_leaves_catalog_unchanged():
     inst._script_origin_map = {}
 
     err = DocumentScriptError("too big", DocumentScriptErrorCode.TOO_LARGE)
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("foo", ui.SCRIPT_ORIGIN_DOCUMENT)),
-        patch.object(ui, "save_script_to_origin", return_value=err) as mock_save,
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"), patch.object(ui, "resolve_script_picker_entry", return_value=("foo", ui.SCRIPT_ORIGIN_DOCUMENT)), patch.object(ui, "save_script_to_origin", return_value=err) as mock_save:
         res = inst._save_current_script("rejected")
 
     assert res.channel == "modal"
@@ -588,11 +493,7 @@ def test_save_current_script_user_success_updates_catalog():
     inst._current_scripts = {}
     inst._script_origin_map = {}
 
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="Mine"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("Mine", ui.SCRIPT_ORIGIN_USER)),
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save,
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="Mine"), patch.object(ui, "resolve_script_picker_entry", return_value=("Mine", ui.SCRIPT_ORIGIN_USER)), patch.object(ui, "save_script_to_origin", return_value=None) as mock_save:
         res = inst._save_current_script("new code")
 
     assert res.channel is None
@@ -608,15 +509,8 @@ def test_save_current_script_reports_user_script_error():
     inst._current_scripts = {}
     inst._script_origin_map = {}
 
-    err_msg = DocumentScriptError(
-        "'[Doc] foo' starts with a reserved prefix.",
-        DocumentScriptErrorCode.RESERVED_NAME,
-    )
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("[Doc] foo", ui.SCRIPT_ORIGIN_USER)),
-        patch.object(ui, "save_script_to_origin", return_value=err_msg) as mock_save,
-    ):
+    err_msg = DocumentScriptError("'[Doc] foo' starts with a reserved prefix.", DocumentScriptErrorCode.RESERVED_NAME)
+    with patch.object(ui, "_picker_selected_name", return_value="[Doc] foo"), patch.object(ui, "resolve_script_picker_entry", return_value=("[Doc] foo", ui.SCRIPT_ORIGIN_USER)), patch.object(ui, "save_script_to_origin", return_value=err_msg) as mock_save:
         res = inst._save_current_script("new code")
 
     assert res.channel == "modal"
@@ -633,23 +527,9 @@ def test_store_script_reports_user_script_error():
     dlg.getControl.return_value = lbl_ctrl
     inst._dlg = dlg
 
-    err_msg = DocumentScriptError(
-        "'[Doc] foo' starts with a reserved prefix.",
-        DocumentScriptErrorCode.RESERVED_NAME,
-    )
-    with (
-        patch.object(ui, "get_user_scripts", return_value={}),
-        patch.object(ui, "save_user_script", return_value=err_msg),
-        patch.object(ui, "set_control_text") as mock_set_text,
-    ):
-        ret = inst._store_script(
-            "[Doc] foo",
-            "x",
-            attach_to_document=False,
-            dialog_title="t",
-            doc_success_msg="%s",
-            user_success_msg="%s",
-        )
+    err_msg = DocumentScriptError("'[Doc] foo' starts with a reserved prefix.", DocumentScriptErrorCode.RESERVED_NAME)
+    with patch.object(ui, "get_user_scripts", return_value={}), patch.object(ui, "save_user_script", return_value=err_msg), patch.object(ui, "set_control_text") as mock_set_text:
+        ret = inst._store_script("[Doc] foo", "x", attach_to_document=False, dialog_title="t", doc_success_msg="%s", user_success_msg="%s")
 
     assert ret is False
     mock_set_text.assert_called_once_with(lbl_ctrl, err_msg)
@@ -682,19 +562,7 @@ def _setup_dialog_and_listeners(doc=None, code="result = 1"):
     btn_cancel = MagicMock()
     script_select = MagicMock()
 
-    controls = {
-        "CodeEdit": code_ctrl,
-        "InstructionLbl": lbl_ctrl,
-        "BtnRun": btn_run,
-        "BtnSave": btn_save,
-        "BtnNew": btn_new,
-        "BtnSaveAs": btn_save_as,
-        "BtnDelete": btn_delete,
-        "BtnExport": btn_export,
-        "BtnImport": btn_import,
-        "BtnCancel": btn_cancel,
-        "ScriptSelect": script_select,
-    }
+    controls = {"CodeEdit": code_ctrl, "InstructionLbl": lbl_ctrl, "BtnRun": btn_run, "BtnSave": btn_save, "BtnNew": btn_new, "BtnSaveAs": btn_save_as, "BtnDelete": btn_delete, "BtnExport": btn_export, "BtnImport": btn_import, "BtnCancel": btn_cancel, "ScriptSelect": script_select}
     dlg.getControl.side_effect = lambda name: controls.get(name)
     inst._dlg = dlg
     inst._select_ctrl = script_select
@@ -706,6 +574,7 @@ def _setup_dialog_and_listeners(doc=None, code="result = 1"):
         def _make_adder(btn_mock=mock_btn, button_name=name):
             def _add(listener):
                 action_listeners[button_name] = listener
+
             btn_mock.addActionListener.side_effect = _add
 
         _make_adder()
@@ -727,11 +596,7 @@ def test_run_ok_save_shows_running_and_no_save_box():
     save_result = ui._ScriptSaveResult("Script 'Mine' saved successfully.", None)
     lbl = controls["InstructionLbl"]
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=save_result),
-        patch.object(pr, "start_native_script_run") as mock_start_run,
-        patch.object(ui, "msgbox") as mock_msgbox,
-    ):
+    with patch.object(inst, "_save_current_script", return_value=save_result), patch.object(pr, "start_native_script_run") as mock_start_run, patch.object(ui, "msgbox") as mock_msgbox:
         trigger("BtnRun")
 
     mock_msgbox.assert_not_called()
@@ -755,12 +620,7 @@ def test_run_builtin_keeps_warning_on_the_label():
     def _fake_report_outcome(ctx, lbl_ctrl, outcome):
         lbl_ctrl.setText(outcome.get("status_ok_text"))
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=save_result),
-        patch.object(pr, "start_native_script_run", side_effect=_capture_run) as mock_start_run,
-        patch.object(ui, "msgbox") as mock_msgbox,
-        patch.object(ui, "_report_run_outcome", side_effect=_fake_report_outcome),
-    ):
+    with patch.object(inst, "_save_current_script", return_value=save_result), patch.object(pr, "start_native_script_run", side_effect=_capture_run) as mock_start_run, patch.object(ui, "msgbox") as mock_msgbox, patch.object(ui, "_report_run_outcome", side_effect=_fake_report_outcome):
         trigger("BtnRun")
         mock_msgbox.assert_not_called()
         assert "Running..." not in [call.args[0] for call in lbl.setText.call_args_list]
@@ -778,12 +638,7 @@ def test_run_builtin_keeps_warning_on_the_label():
     def _capture_run2(ctx, doc, code, *, on_complete, **kwargs):
         captured_on_complete2["callback"] = on_complete
 
-    with (
-        patch.object(inst2, "_save_current_script", return_value=save_result),
-        patch.object(pr, "start_native_script_run", side_effect=_capture_run2),
-        patch.object(ui, "msgbox") as mock_msgbox,
-        patch.object(ui, "_report_run_outcome"),
-    ):
+    with patch.object(inst2, "_save_current_script", return_value=save_result), patch.object(pr, "start_native_script_run", side_effect=_capture_run2), patch.object(ui, "msgbox") as mock_msgbox, patch.object(ui, "_report_run_outcome"):
         trigger2("BtnRun")
         captured_on_complete2["callback"]({"ok": False, "message": "boom"})
 
@@ -792,14 +647,8 @@ def test_run_builtin_keeps_warning_on_the_label():
 
 def test_save_builtin_sample_clears_unsaved_edits_and_delete_is_blocked(tmp_path):
     inst, controls, trigger = _setup_dialog_and_listeners()
-    inst._current_scripts = {
-        "[Samples] LowPolySunset": "orig = 1",
-        "[Samples] Penguin E-Bike": "ebike = 1",
-    }
-    inst._script_origin_map = {
-        "[Samples] LowPolySunset": "samples",
-        "[Samples] Penguin E-Bike": "samples",
-    }
+    inst._current_scripts = {"[Samples] LowPolySunset": "orig = 1", "[Samples] Penguin E-Bike": "ebike = 1"}
+    inst._script_origin_map = {"[Samples] LowPolySunset": "samples", "[Samples] Penguin E-Bike": "samples"}
     inst._active_script_name = "[Samples] LowPolySunset"
     controls["ScriptSelect"].getSelectedItemPos.return_value = 0
     controls["ScriptSelect"].getItems.return_value = ["[Samples] LowPolySunset", "[Samples] Penguin E-Bike"]
@@ -808,10 +657,7 @@ def test_save_builtin_sample_clears_unsaved_edits_and_delete_is_blocked(tmp_path
     sample_file = tmp_path / "low_poly_sunset.py"
     sample_file.write_text("orig = 1", encoding="utf-8")
 
-    with (
-        patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(tmp_path)),
-        patch.object(ui, "confirm_unsaved_script_edit") as mock_confirm,
-    ):
+    with patch("plugin.scripting.sample_scripts._SAMPLES_DIR", str(tmp_path)), patch.object(ui, "confirm_unsaved_script_edit") as mock_confirm:
         trigger("BtnSave")
         assert sample_file.read_text(encoding="utf-8") == "edited = 2"
         assert inst._has_unsaved_edits() is False
@@ -831,10 +677,7 @@ def test_native_export_writes_selected_user_script(tmp_path):
     controls["ScriptSelect"].getItems.return_value = ["Mine"]
     dest = tmp_path / "mine.py"
 
-    with (
-        patch.object(ui, "pick_script_file", return_value=str(dest)) as mock_pick,
-        patch.object(ui, "export_user_script", return_value=None) as mock_export,
-    ):
+    with patch.object(ui, "pick_script_file", return_value=str(dest)) as mock_pick, patch.object(ui, "export_user_script", return_value=None) as mock_export:
         trigger("BtnExport")
 
     mock_pick.assert_called_once()
@@ -864,11 +707,7 @@ def test_native_import_refreshes_dropdown_on_imported_script(tmp_path):
     src = tmp_path / "Imported.py"
     src.write_text("b = 2", encoding="utf-8")
 
-    with (
-        patch.object(ui, "pick_script_file", return_value=str(src)),
-        patch.object(ui, "import_user_script", return_value=("Imported", None)) as mock_import,
-        patch.object(inst, "_refresh_script_dropdown") as mock_refresh,
-    ):
+    with patch.object(ui, "pick_script_file", return_value=str(src)), patch.object(ui, "import_user_script", return_value=("Imported", None)) as mock_import, patch.object(inst, "_refresh_script_dropdown") as mock_refresh:
         trigger("BtnImport")
 
     mock_import.assert_called_once_with(str(src))
@@ -889,11 +728,7 @@ def test_run_modal_save_boxes_then_runs():
     def _fake_start_run(ctx, doc, code, *, on_complete, **kwargs):
         order.append("start_run")
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=save_result),
-        patch.object(ui, "msgbox", side_effect=_fake_msgbox),
-        patch.object(pr, "start_native_script_run", side_effect=_fake_start_run),
-    ):
+    with patch.object(inst, "_save_current_script", return_value=save_result), patch.object(ui, "msgbox", side_effect=_fake_msgbox), patch.object(pr, "start_native_script_run", side_effect=_fake_start_run):
         trigger("BtnRun")
 
     assert order == [("msgbox", "Save", modal_text), "start_run"]
@@ -928,10 +763,7 @@ def test_run_readonly_document_boxes_then_runs():
     ):
         trigger("BtnRun")
 
-    assert order == [
-        ("msgbox", "Save", "Document is read-only or properties cannot be written."),
-        ("start_run", doc, "result = 2"),
-    ]
+    assert order == [("msgbox", "Save", "Document is read-only or properties cannot be written."), ("start_run", doc, "result = 2")]
     assert get_document_scripts(doc) == {"MyDocScript": "old"}
     user_writes = [c for c in mock_save.call_args_list if c.args and "saved_python_scripts" in c.args[0]]
     assert user_writes == []
@@ -944,17 +776,11 @@ def test_run_completion_after_close_touches_nothing():
     def _capture_run(ctx, doc, code, *, on_complete, **kwargs):
         captured_on_complete["callback"] = on_complete
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)),
-        patch.object(pr, "start_native_script_run", side_effect=_capture_run),
-    ):
+    with patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)), patch.object(pr, "start_native_script_run", side_effect=_capture_run):
         trigger("BtnRun")
 
     inst._closed = True
-    with (
-        patch.object(ui, "msgbox") as mock_msgbox,
-        patch.object(ui, "set_control_text") as mock_set_text,
-    ):
+    with patch.object(ui, "msgbox") as mock_msgbox, patch.object(ui, "set_control_text") as mock_set_text:
         captured_on_complete["callback"]({"ok": False, "message": "boom"})
 
     mock_msgbox.assert_not_called()
@@ -1007,12 +833,7 @@ def test_save_button_always_saves_unchanged_text():
     inst, controls, trigger = _setup_dialog_and_listeners(code="result = 1")
     inst._current_scripts = {"Mine": "result = 1"}
 
-    with (
-        patch.object(ui, "_picker_selected_name", return_value="Mine"),
-        patch.object(ui, "resolve_script_picker_entry", return_value=("Mine", ui.SCRIPT_ORIGIN_USER)),
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save,
-        patch.object(ui, "msgbox") as mock_msgbox,
-    ):
+    with patch.object(ui, "_picker_selected_name", return_value="Mine"), patch.object(ui, "resolve_script_picker_entry", return_value=("Mine", ui.SCRIPT_ORIGIN_USER)), patch.object(ui, "save_script_to_origin", return_value=None) as mock_save, patch.object(ui, "msgbox") as mock_msgbox:
         trigger("BtnSave")
 
     mock_save.assert_called_once()
@@ -1024,10 +845,7 @@ def test_delete_user_script_failure_does_not_claim_success():
     inst._current_scripts = {"Mine": "result = 1"}
     inst._active_script_name = "Mine"
     lbl = controls["InstructionLbl"]
-    del_err = DocumentScriptError(
-        "Script 'Mine' does not exist in My Scripts.",
-        DocumentScriptErrorCode.NOT_FOUND,
-    )
+    del_err = DocumentScriptError("Script 'Mine' does not exist in My Scripts.", DocumentScriptErrorCode.NOT_FOUND)
 
     with (
         patch.object(ui, "_picker_selected_name", return_value="Mine"),
@@ -1131,11 +949,7 @@ def test_prepare_rps_session_failure_releases_pin():
     ctx = MagicMock()
     doc = MagicMock()
 
-    with (
-        patch("plugin.scripting.session_manager.pin_script_document", return_value="doc:tok"),
-        patch("plugin.scripting.session_manager.release_script_document") as mock_release,
-        patch("plugin.scripting.python_runner.rps_session_id", side_effect=RuntimeError("session lookup failed")),
-    ):
+    with patch("plugin.scripting.session_manager.pin_script_document", return_value="doc:tok"), patch("plugin.scripting.session_manager.release_script_document") as mock_release, patch("plugin.scripting.python_runner.rps_session_id", side_effect=RuntimeError("session lookup failed")):
         outcome = execute_and_insert_result(ctx, doc, "x = 1")
 
     assert outcome.get("ok") is False
@@ -1152,19 +966,7 @@ def test_execute_and_insert_result_releases_pin_when_venv_raises():
     with (
         patch("plugin.scripting.session_manager.pin_script_document", return_value="doc:tok"),
         patch("plugin.scripting.session_manager.release_script_document") as mock_release,
-        patch(
-            "plugin.scripting.python_runner._prepare_rps_execution",
-            return_value=PreparedScript(
-                ctx=ctx,
-                doc=MagicMock(),
-                code="bad()",
-                t0=0.0,
-                bindings=None,
-                py_data=None,
-                session_id="rps:t",
-                script_session_id=None,
-            ),
-        ),
+        patch("plugin.scripting.python_runner._prepare_rps_execution", return_value=PreparedScript(ctx=ctx, doc=MagicMock(), code="bad()", t0=0.0, bindings=None, py_data=None, session_id="rps:t", script_session_id=None)),
         patch("plugin.scripting.python_runner._run_prepared_rps", side_effect=RuntimeError("boom")),
     ):
         outcome = execute_and_insert_result(ctx, doc, "x = 1")
@@ -1189,21 +991,13 @@ def _setup_dirty_dialog(scripts: dict[str, str], active_name: str, edited_code: 
 
 @pytest.mark.parametrize("choice", ["cancel", "discard", "save"])
 def test_native_dialog_switch_prompts_when_dirty(choice: str):
-    inst, controls, _trigger, item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n", "Beta": "b = 2\n"},
-        active_name="Alpha",
-        edited_code="a = 99",
-    )
+    inst, controls, _trigger, item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n", "Beta": "b = 2\n"}, active_name="Alpha", edited_code="a = 99")
     select_ctrl = controls["ScriptSelect"]
     code_ctrl = controls["CodeEdit"]
     # Simulate UNO updating selection before itemStateChanged fires.
     select_ctrl.getSelectedItemPos.return_value = 1
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask,
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin,
-        patch.object(ui, "save") as mock_cfg_save,
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask, patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin, patch.object(ui, "save") as mock_cfg_save:
         item_listener.itemStateChanged(MagicMock())
 
     mock_ask.assert_called_once()
@@ -1228,17 +1022,9 @@ def test_native_dialog_switch_prompts_when_dirty(choice: str):
 
 @pytest.mark.parametrize("choice", ["cancel", "discard", "save"])
 def test_native_dialog_new_prompts_when_dirty(choice: str):
-    inst, _controls, trigger, _item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n"},
-        active_name="Alpha",
-        edited_code="a = 99",
-    )
+    inst, _controls, trigger, _item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n"}, active_name="Alpha", edited_code="a = 99")
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask,
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin,
-        patch.object(ui, "show_new_script_dialog", return_value=None) as mock_new_dlg,
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask, patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin, patch.object(ui, "show_new_script_dialog", return_value=None) as mock_new_dlg:
         trigger("BtnNew")
 
     mock_ask.assert_called_once()
@@ -1254,20 +1040,12 @@ def test_native_dialog_new_prompts_when_dirty(choice: str):
 
 
 def test_native_dialog_clean_switch_and_new_do_not_prompt():
-    inst, controls, trigger, item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n", "Beta": "b = 2\n"},
-        active_name="Alpha",
-        edited_code="a = 1",
-    )
+    inst, controls, trigger, item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n", "Beta": "b = 2\n"}, active_name="Alpha", edited_code="a = 1")
     select_ctrl = controls["ScriptSelect"]
     code_ctrl = controls["CodeEdit"]
     select_ctrl.getSelectedItemPos.return_value = 1
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit") as mock_ask,
-        patch.object(ui, "save") as mock_cfg_save,
-        patch.object(ui, "show_new_script_dialog", return_value=None) as mock_new_dlg,
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit") as mock_ask, patch.object(ui, "save") as mock_cfg_save, patch.object(ui, "show_new_script_dialog", return_value=None) as mock_new_dlg:
         item_listener.itemStateChanged(MagicMock())
         assert inst._active_script_name == "Beta"
         code_ctrl.setText.assert_called_once_with("b = 2\n")
@@ -1282,11 +1060,7 @@ def test_native_dialog_clean_switch_and_new_do_not_prompt():
 
 @pytest.mark.parametrize("choice", ["cancel", "discard", "save"])
 def test_native_dialog_delete_prompts_when_dirty(choice: str):
-    inst, _controls, trigger, _item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n"},
-        active_name="Alpha",
-        edited_code="a = 99",
-    )
+    inst, _controls, trigger, _item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n"}, active_name="Alpha", edited_code="a = 99")
 
     with (
         patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask,
@@ -1318,20 +1092,12 @@ def test_native_dialog_delete_prompts_when_dirty(choice: str):
 @pytest.mark.parametrize("modeless", [False, True])
 @pytest.mark.parametrize("choice", ["cancel", "discard", "save"])
 def test_native_dialog_cancel_prompts_when_dirty(choice: str, modeless: bool):
-    inst, _controls, trigger, _item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n"},
-        active_name="Alpha",
-        edited_code="a = 99",
-    )
+    inst, _controls, trigger, _item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n"}, active_name="Alpha", edited_code="a = 99")
     inst._modeless = modeless
     dlg = inst._dlg
     assert dlg is not None
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask,
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin,
-        patch.object(inst, "close") as mock_close,
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask, patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin, patch.object(inst, "close") as mock_close:
         trigger("BtnCancel")
 
     mock_ask.assert_called_once()
@@ -1351,18 +1117,11 @@ def test_native_dialog_cancel_prompts_when_dirty(choice: str, modeless: bool):
 
 
 def test_native_dialog_clean_delete_and_cancel_do_not_prompt():
-    inst, _controls, trigger, _item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n"},
-        active_name="Alpha",
-        edited_code="a = 1",
-    )
+    inst, _controls, trigger, _item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n"}, active_name="Alpha", edited_code="a = 1")
     dlg = inst._dlg
     assert dlg is not None
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit") as mock_ask,
-        patch.object(ui, "show_approval_dialog", return_value=False),
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit") as mock_ask, patch.object(ui, "show_approval_dialog", return_value=False):
         trigger("BtnDelete")
         trigger("BtnCancel")
 
@@ -1372,20 +1131,13 @@ def test_native_dialog_clean_delete_and_cancel_do_not_prompt():
 
 @pytest.mark.parametrize("choice", ["cancel", "discard", "save"])
 def test_native_dialog_window_closing_prompts_when_dirty(choice: str):
-    inst, _controls, _trigger, _item_listener = _setup_dirty_dialog(
-        {"Alpha": "a = 1\n"},
-        active_name="Alpha",
-        edited_code="a = 99",
-    )
+    inst, _controls, _trigger, _item_listener = _setup_dirty_dialog({"Alpha": "a = 1\n"}, active_name="Alpha", edited_code="a = 99")
     inst._modeless = True
     dlg = inst._dlg
     assert dlg is not None
     listener = ModelessWindowClosingListener(inst)
 
-    with (
-        patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask,
-        patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin,
-    ):
+    with patch.object(ui, "confirm_unsaved_script_edit", return_value=choice) as mock_ask, patch.object(ui, "save_script_to_origin", return_value=None) as mock_save_origin:
         listener.on_window_closing(MagicMock())
 
     mock_ask.assert_called_once()
@@ -1408,12 +1160,7 @@ def test_native_dialog_window_closing_prompts_when_dirty(choice: str):
 
 @pytest.mark.parametrize(
     ("service_name", "saved_name", "expected"),
-    [
-        ("com.sun.star.text.TextDocument", "", "[Samples] Penguin E-Bike"),
-        ("com.sun.star.sheet.SpreadsheetDocument", "", "[Samples] LowPolySunset"),
-        ("com.sun.star.drawing.DrawingDocument", "Missing", "[Samples] LowPolySunset"),
-        ("com.sun.star.text.TextDocument", "Alpha", "Alpha"),
-    ],
+    [("com.sun.star.text.TextDocument", "", "[Samples] Penguin E-Bike"), ("com.sun.star.sheet.SpreadsheetDocument", "", "[Samples] LowPolySunset"), ("com.sun.star.drawing.DrawingDocument", "Missing", "[Samples] LowPolySunset"), ("com.sun.star.text.TextDocument", "Alpha", "Alpha")],
 )
 def test_refresh_script_dropdown_uses_doc_type_default_or_saved(service_name: str, saved_name: str, expected: str):
     doc = MagicMock()
@@ -1424,12 +1171,7 @@ def test_refresh_script_dropdown_uses_doc_type_default_or_saved(service_name: st
     merged = {n: f"# {n}" for n in names}
     origin_map = {"Alpha": "user", "[Samples] LowPolySunset": "samples", "[Samples] Penguin E-Bike": "samples"}
 
-    with (
-        patch.object(ui, "get_user_scripts", return_value={"Alpha": "# Alpha"}),
-        patch.object(ui, "build_xdl_script_picker_state", return_value=(names, merged, origin_map)),
-        patch.object(ui, "get_config", return_value=saved_name),
-        patch.object(ui, "save"),
-    ):
+    with patch.object(ui, "get_user_scripts", return_value={"Alpha": "# Alpha"}), patch.object(ui, "build_xdl_script_picker_state", return_value=(names, merged, origin_map)), patch.object(ui, "get_config", return_value=saved_name), patch.object(ui, "save"):
         inst._refresh_script_dropdown()
 
     assert inst._active_script_name == expected
@@ -1445,11 +1187,7 @@ def test_run_button_becomes_stop_and_stop_cancels_the_run():
         captured["on_complete"] = on_complete
         captured["cancel"] = cancel
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)),
-        patch.object(pr, "start_native_script_run", side_effect=_capture_run) as mock_start,
-        patch.object(ui, "msgbox") as mock_msgbox,
-    ):
+    with patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)), patch.object(pr, "start_native_script_run", side_effect=_capture_run) as mock_start, patch.object(ui, "msgbox") as mock_msgbox:
         trigger("BtnRun")
         btn_run.setText.assert_called_with("Stop")
         cancel = captured["cancel"]
@@ -1473,11 +1211,7 @@ def test_run_start_failure_restores_run_button():
     inst, controls, trigger = _setup_dialog_and_listeners()
     btn_run = controls["BtnRun"]
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)),
-        patch.object(pr, "start_native_script_run", side_effect=RuntimeError("pool dead")),
-        patch.object(ui, "msgbox") as mock_msgbox,
-    ):
+    with patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)), patch.object(pr, "start_native_script_run", side_effect=RuntimeError("pool dead")), patch.object(ui, "msgbox") as mock_msgbox:
         trigger("BtnRun")
 
     mock_msgbox.assert_called_once()
@@ -1493,16 +1227,7 @@ def test_start_native_script_run_passes_cancel_to_venv_wait():
     completed: list[dict[str, Any]] = []
 
     def _prepare(passed_ctx, passed_doc, code, *, data_range=None, pin_token=None):
-        return pr.PreparedScript(
-            ctx=passed_ctx,
-            doc=passed_doc,
-            code=code,
-            t0=0.0,
-            bindings=None,
-            py_data=None,
-            session_id="rps:doc",
-            script_session_id=None,
-        )
+        return pr.PreparedScript(ctx=passed_ctx, doc=passed_doc, code=code, t0=0.0, bindings=None, py_data=None, session_id="rps:doc", script_session_id=None)
 
     def _run(prepared, *, cancel=None):
         seen_cancel.append(cancel)
@@ -1512,12 +1237,7 @@ def test_start_native_script_run_passes_cancel_to_venv_wait():
         func()
         return MagicMock()
 
-    with (
-        _deliver_posted_native_run(),
-        patch.object(pr, "run_in_background", side_effect=_inline),
-        patch("plugin.scripting.python_runner._prepare_rps_execution", side_effect=_prepare),
-        patch("plugin.scripting.python_runner._run_prepared_rps", side_effect=_run),
-    ):
+    with _deliver_posted_native_run(), patch.object(pr, "run_in_background", side_effect=_inline), patch("plugin.scripting.python_runner._prepare_rps_execution", side_effect=_prepare), patch("plugin.scripting.python_runner._run_prepared_rps", side_effect=_run):
         pr.start_native_script_run(ctx, doc, "result = 1", on_complete=completed.append, cancel=scope)
 
     assert seen_cancel == [scope]
@@ -1531,10 +1251,7 @@ def test_report_run_outcome_stopped_has_no_msgbox():
     lbl = MagicMock()
     outcome = {"ok": False, "stopped": True, "message": "Script stopped. (took 1.00s)"}
 
-    with (
-        patch.object(ui, "msgbox") as mock_msgbox,
-        patch.object(ui, "set_control_text") as mock_set_text,
-    ):
+    with patch.object(ui, "msgbox") as mock_msgbox, patch.object(ui, "set_control_text") as mock_set_text:
         ui._report_run_outcome(ctx, lbl, outcome)
 
     mock_msgbox.assert_not_called()
@@ -1544,10 +1261,7 @@ def test_report_run_outcome_stopped_has_no_msgbox():
 def test_close_and_cancel_and_modal_execute_exit_cancel_active_run():
     # 1. close() cancels active run.
     inst_close, _controls, trigger_close = _setup_dialog_and_listeners()
-    with (
-        patch.object(inst_close, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)),
-        patch.object(pr, "start_native_script_run"),
-    ):
+    with patch.object(inst_close, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)), patch.object(pr, "start_native_script_run"):
         trigger_close("BtnRun")
     cancel_close = inst_close._run_cancel
     assert cancel_close is not None and not cancel_close.is_cancelled()
@@ -1557,11 +1271,7 @@ def test_close_and_cancel_and_modal_execute_exit_cancel_active_run():
     # 2. _on_cancel() in modeless mode routes through close() and cancels active run.
     inst_btn, _controls, trigger_btn = _setup_dialog_and_listeners()
     inst_btn._modeless = True
-    with (
-        patch.object(inst_btn, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)),
-        patch.object(pr, "start_native_script_run"),
-        patch.object(inst_btn, "_confirm_unsaved_before_replace", return_value=True),
-    ):
+    with patch.object(inst_btn, "_save_current_script", return_value=ui._ScriptSaveResult(None, None)), patch.object(pr, "start_native_script_run"), patch.object(inst_btn, "_confirm_unsaved_before_replace", return_value=True):
         trigger_btn("BtnRun")
         cancel_btn = inst_btn._run_cancel
         assert cancel_btn is not None and not cancel_btn.is_cancelled()
@@ -1579,12 +1289,7 @@ def test_close_and_cancel_and_modal_execute_exit_cancel_active_run():
         return 0
 
     dlg.execute.side_effect = _simulate_execute_with_active_run
-    with (
-        patch.object(ui, "load_writeragent_dialog_detail", return_value=(dlg, None)),
-        patch.object(ui, "run_in_background"),
-        patch.object(inst_modal, "_refresh_script_dropdown"),
-        patch.object(inst_modal, "_wire_listeners"),
-    ):
+    with patch.object(ui, "load_writeragent_dialog_detail", return_value=(dlg, None)), patch.object(ui, "run_in_background"), patch.object(inst_modal, "_refresh_script_dropdown"), patch.object(inst_modal, "_wire_listeners"):
         assert inst_modal._open() is None
     assert inst_modal._run_cancel is not None
     assert inst_modal._run_cancel.is_cancelled() is True
@@ -1600,11 +1305,7 @@ def test_on_run_sets_cancel_before_modal_save_warning_preventing_reentry():
         trigger("BtnRun")
         assert inst._run_cancel.is_cancelled() is True
 
-    with (
-        patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult("Read-only doc", "modal")),
-        patch.object(ui, "msgbox", side_effect=_msgbox_with_reentrant_run),
-        patch.object(pr, "start_native_script_run") as mock_start,
-    ):
+    with patch.object(inst, "_save_current_script", return_value=ui._ScriptSaveResult("Read-only doc", "modal")), patch.object(ui, "msgbox", side_effect=_msgbox_with_reentrant_run), patch.object(pr, "start_native_script_run") as mock_start:
         trigger("BtnRun")
 
     mock_start.assert_not_called()

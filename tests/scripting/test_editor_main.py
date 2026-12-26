@@ -108,12 +108,7 @@ def test_reader_load_publishes_identity_and_clears_closed():
     em.session.session_id = "old"
 
     buf = io.BytesIO()
-    write_message(buf, {
-        "type": "load",
-        "session_id": "s9",
-        "mode": "calc_cell",
-        "target": {"cell_address": "C3"},
-    })
+    write_message(buf, {"type": "load", "session_id": "s9", "mode": "calc_cell", "target": {"cell_address": "C3"}})
     buf.seek(0)
     em._pipe_reader_loop(buf)
 
@@ -437,10 +432,7 @@ def test_save_script_sends_requested_flag(monkeypatch):
     api.save_script("MyScript", "x = 1", "user", True)
     api.save_script("MyScript", "x = 2")
 
-    assert written == [
-        {"type": "save_script", "name": "MyScript", "code": "x = 1", "origin": "user", "requested": True},
-        {"type": "save_script", "name": "MyScript", "code": "x = 2", "origin": "user", "requested": False},
-    ]
+    assert written == [{"type": "save_script", "name": "MyScript", "code": "x = 1", "origin": "user", "requested": True}, {"type": "save_script", "name": "MyScript", "code": "x = 2", "origin": "user", "requested": False}]
 
 
 def test_notify_stop_run_writes_stamped_stop_run(monkeypatch):
@@ -451,11 +443,4 @@ def test_notify_stop_run_writes_stamped_stop_run(monkeypatch):
 
     api.notify_stop_run("sid-42", "run_script", {"resource": "run_script"})
 
-    assert written == [
-        {
-            "type": "stop_run",
-            "session_id": "sid-42",
-            "mode": "run_script",
-            "target": {"resource": "run_script"},
-        }
-    ]
+    assert written == [{"type": "stop_run", "session_id": "sid-42", "mode": "run_script", "target": {"resource": "run_script"}}]

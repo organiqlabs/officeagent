@@ -29,12 +29,7 @@ from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import get_ctx
 from plugin.framework.uno_listeners import BaseMouseClickHandler
 from plugin.framework.worker_pool import run_in_background
-from plugin.writer.inline_review import (
-    cursor_in_agent_change,
-    resolve_change_at_cursor,
-    scan_redline_view,
-    show_review_message,
-)
+from plugin.writer.inline_review import cursor_in_agent_change, resolve_change_at_cursor, scan_redline_view, show_review_message
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -129,14 +124,7 @@ class ClickReviewHandler(BaseMouseClickHandler):
             if not _same_click_point(self._press, e.X, e.Y):
                 return False
 
-            run_in_background(
-                self._deferred,
-                self._click_gen,
-                e.Source,
-                e.X,
-                e.Y,
-                name="review-click-popup",
-            )
+            run_in_background(self._deferred, self._click_gen, e.Source, e.X, e.Y, name="review-click-popup")
         return False
 
     def on_disposing(self, Source: Any) -> None:

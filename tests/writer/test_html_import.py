@@ -1,4 +1,3 @@
-
 from contextlib import contextmanager
 import itertools
 from typing import Any, Callable, Sequence
@@ -9,12 +8,7 @@ import pytest
 import uno
 
 from plugin.writer import field_restore, html_import, html_import_styles, html_insert, html_replace, html_ruby
-from plugin.writer.html_import import (
-    _wrap_html_fragment,
-    content_has_markup,
-    ensure_html_linebreaks,
-    insert_html_fragment_at_cursor,
-)
+from plugin.writer.html_import import _wrap_html_fragment, content_has_markup, ensure_html_linebreaks, insert_html_fragment_at_cursor
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum, without_edit_review
 
 
@@ -67,8 +61,7 @@ def test_insert_content_entry_points_normalize_complete_entities():
 
     text_range = MagicMock()
     text_range.getText.return_value = MagicMock()
-    with patch.object(html_import, "insert_mixed_or_plain_html") as mock_mixed, \
-         patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
+    with patch.object(html_import, "insert_mixed_or_plain_html") as mock_mixed, patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
         html_replace.replace_single_range_with_content(model, text_range, raw, MagicMock())
         assert mock_mixed.call_args.args[3] == expected
 
@@ -83,9 +76,7 @@ def test_place_ruby_clears_token_and_skips_when_base_mismatches():
     m = re.match(r"\[\[WA-RUBY:([a-zA-Z0-9]+):(\d+)\]\]", "[[WA-RUBY:abc123:0]]")
     assert m is not None
     with patch.object(field_restore, "find_tokens", return_value=[(hit_cur, m)]):
-        html_import._place_ruby(
-            MagicMock(), [html_ruby.ImportRubySpan("漢字", "かんじ", 0)], "abc123", model=None,
-        )
+        html_import._place_ruby(MagicMock(), [html_ruby.ImportRubySpan("漢字", "かんじ", 0)], "abc123", model=None)
     hit_cur.setString.assert_called_once_with("")
     hit_cur.setPropertyValue.assert_not_called()
 
@@ -100,19 +91,11 @@ def test_place_ruby_writes_ruby_position():
     m = re.match(r"\[\[WA-RUBY:([a-zA-Z0-9]+):(\d+)\]\]", "[[WA-RUBY:abc123:0]]")
     assert m is not None
     with patch.object(field_restore, "find_tokens", return_value=[(hit_cur, m)]):
-        html_import._place_ruby(
-            MagicMock(), [html_ruby.ImportRubySpan("東京", "とうきょう", position=1)], "abc123", model=None,
-        )
+        html_import._place_ruby(MagicMock(), [html_ruby.ImportRubySpan("東京", "とうきょう", position=1)], "abc123", model=None)
     hit_cur.setPropertyValue.assert_any_call("RubyPosition", 1)
 
 
-@pytest.mark.parametrize(
-    "html_input,expected_reading",
-    [
-        ("<p><ruby>漢字<rt>かん\tじ</rt></ruby></p>", "かん\tじ"),
-        ("<p><ruby>漢字<rt>かん<br/> じ</rt></ruby></p>", "かん じ"),
-    ],
-)
+@pytest.mark.parametrize("html_input,expected_reading", [("<p><ruby>漢字<rt>かん\tじ</rt></ruby></p>", "かん\tじ"), ("<p><ruby>漢字<rt>かん<br/> じ</rt></ruby></p>", "かん じ")])
 def test_place_ruby_decodes_import_tokens_in_reading(html_input: str, expected_reading: str) -> None:
     prepped = html_import.prep_import_html(html_input, MagicMock(), blocks=True, math=False)
     hit_cur = MagicMock()
@@ -140,10 +123,7 @@ def test_html_import_avoids_document_helpers_ops_review_authors():
         ("<p>Hello</p><p>World</p>", "Hello\nWorld"),
         ("<ruby>漢字<rt>かんじ</rt></ruby>", "漢字"),
         ("  plain text search  ", "plain text search"),
-        (
-            '<h1 data-lo-style="Heading1"><a id="a_3__Chapter_Two"><span>3.</span></a>Chapter Two</h1>',
-            "Chapter Two",
-        ),
+        ('<h1 data-lo-style="Heading1"><a id="a_3__Chapter_Two"><span>3.</span></a>Chapter Two</h1>', "Chapter Two"),
         (
             '<ol><li><div data-lo-style="Standard" data-lo-list="Numbering 123">'
             '<span class="Numbering_20_Symbols" style="display:block;float:left;min-width:0.7cm;">2.</span>\n'
@@ -223,6 +203,7 @@ def test_content_has_markup_cases():
     assert content_has_markup(None) is False
 
     from plugin.writer.html_import import content_needs_html_import
+
     assert content_needs_html_import("The identity $x^2$ holds.") is True
     assert content_needs_html_import("costs $5 and $7") is False
     assert content_needs_html_import("R$ 5,00 e R$ 9,00") is False
@@ -235,14 +216,9 @@ def test_styled_insert_propagates_style_pass_failure():
     cursor = MagicMock()
     cursor.getText.return_value.getString.return_value = ""
     cursor.getText.return_value.createTextCursor.return_value.getString.return_value = ""
-    with patch.object(html_import_styles, "apply_block_lo_styles", side_effect=RuntimeError("style")), \
-         patch.object(html_import, "insert_html_fragment_at_cursor"):
+    with patch.object(html_import_styles, "apply_block_lo_styles", side_effect=RuntimeError("style")), patch.object(html_import, "insert_html_fragment_at_cursor"):
         with pytest.raises(RuntimeError, match="style"):
-            html_import.insert_mixed_or_plain_html(
-                MagicMock(), MagicMock(), cursor,
-                '<p data-lo-style="Heading1">x</p>',
-                apply_styles=True,
-            )
+            html_import.insert_mixed_or_plain_html(MagicMock(), MagicMock(), cursor, '<p data-lo-style="Heading1">x</p>', apply_styles=True)
 
 
 def test_uno_read_probes_raise_on_disposal_and_default_otherwise():
@@ -334,12 +310,7 @@ def test_summarize_written_blocks_matches_extractor_slot_counts():
     """Verify summarize_written_blocks paragraph counts match _BlockLoStyleExtractor.records."""
     from plugin.writer.html_import_styles import _BlockLoStyleExtractor, summarize_written_blocks
 
-    fixtures = [
-        "<blockquote><p>Quote</p></blockquote>",
-        "<ul><li>Item 1</li><li>Item 2</li></ul>",
-        "<table><tr><td>Cell</td></tr></table><p>After</p>",
-        '<p data-lo-style="Heading 10">Ten</p>',
-    ]
+    fixtures = ["<blockquote><p>Quote</p></blockquote>", "<ul><li>Item 1</li><li>Item 2</li></ul>", "<table><tr><td>Cell</td></tr></table><p>After</p>", '<p data-lo-style="Heading 10">Ten</p>']
     for html in fixtures:
         ex = _BlockLoStyleExtractor()
         ex.feed(html)
@@ -357,22 +328,13 @@ def test_place_formulas_reports_every_attempt():
     ctx = MagicMock()
     text_obj = MagicMock()
 
-    formulas = [
-        MathSegment(kind="tex", text="x+1", display_block=False),
-        MathSegment(kind="tex", text="y=2", display_block=True),
-        MathSegment(kind="math", text="<math display='block'><mi>z</mi></math>", display_block=True),
-        MathSegment(kind="tex", text="w", display_block=False),
-    ]
+    formulas = [MathSegment(kind="tex", text="x+1", display_block=False), MathSegment(kind="tex", text="y=2", display_block=True), MathSegment(kind="math", text="<math display='block'><mi>z</mi></math>", display_block=True), MathSegment(kind="tex", text="w", display_block=False)]
     cursors = [MagicMock(), MagicMock(), MagicMock()]
     for cur in cursors:
         cur.isEndOfParagraph.return_value = True
         cur.isStartOfParagraph.return_value = True
     token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
-    hits = [
-        (cursors[0], token_re.match("[[WA-MATH:abc12345:0]]")),
-        (cursors[1], token_re.match("[[WA-MATH:abc12345:1]]")),
-        (cursors[2], token_re.match("[[WA-MATH:abc12345:2]]")),
-    ]
+    hits = [(cursors[0], token_re.match("[[WA-MATH:abc12345:0]]")), (cursors[1], token_re.match("[[WA-MATH:abc12345:1]]")), (cursors[2], token_re.match("[[WA-MATH:abc12345:2]]"))]
 
     def fake_tex(ctx, text, *, display_block=False):
         if text == "x+1":
@@ -382,10 +344,12 @@ def test_place_formulas_reports_every_attempt():
     def fake_mathml(ctx, text):
         return MagicMock(ok=True, starmath="z", error_message=None)
 
-    with patch.object(field_restore, "find_tokens", return_value=hits), \
-         patch.object(html_import, "convert_latex_to_starmath", side_effect=fake_tex), \
-         patch.object(html_import, "convert_mathml_to_starmath", side_effect=fake_mathml), \
-         patch.object(html_import, "insert_writer_math_formula") as mock_formula:
+    with (
+        patch.object(field_restore, "find_tokens", return_value=hits),
+        patch.object(html_import, "convert_latex_to_starmath", side_effect=fake_tex),
+        patch.object(html_import, "convert_mathml_to_starmath", side_effect=fake_mathml),
+        patch.object(html_import, "insert_writer_math_formula") as mock_formula,
+    ):
         attempts = html_import.place_formulas(model, ctx, text_obj, formulas, "abc12345")
 
     assert attempts == [
@@ -395,9 +359,7 @@ def test_place_formulas_reports_every_attempt():
         {"kind": "tex", "display_block": False, "snippet": "w", "ok": False, "error": "formula position lost in the HTML import"},
     ]
     assert mock_formula.call_count == 2
-    cursors[1].getText.return_value.insertString.assert_called_once_with(
-        cursors[1], "[Math import failed] y=2", False
-    )
+    cursors[1].getText.return_value.insertString.assert_called_once_with(cursors[1], "[Math import failed] y=2", False)
 
 
 def test_mixed_inserters_report_math_and_preserve_returns():
@@ -420,26 +382,20 @@ def test_mixed_inserters_report_math_and_preserve_returns():
         return list(fake_attempt)
 
     # 1. replace_full_document returns WriteReport with math
-    with patch.object(html_import, "insert_html_fragment_at_cursor"), \
-         patch.object(html_import, "place_formulas", side_effect=fake_place):
+    with patch.object(html_import, "insert_html_fragment_at_cursor"), patch.object(html_import, "place_formulas", side_effect=fake_place):
         ret_full = html_replace.replace_full_document(model, ctx, r"<p>\(a\)</p>")
     assert ret_full.unapplied_para == []
     assert ret_full.math == fake_attempt
 
     # 2. insert_content_at_position(..., "end") returns WriteReport with math
-    with patch.object(html_import, "insert_html_fragment_at_cursor"), \
-         patch.object(html_import, "place_formulas", side_effect=fake_place):
+    with patch.object(html_import, "insert_html_fragment_at_cursor"), patch.object(html_import, "place_formulas", side_effect=fake_place):
         ret_end = html_insert.insert_content_at_position(model, ctx, r"<p>\(a\)</p>", "end")
     assert ret_end.unapplied_para == []
     assert ret_end.math == fake_attempt
 
     # 3. replace_single_range_with_content returns WriteReport with math
-    with patch.object(html_import, "insert_html_fragment_at_cursor"), \
-         patch.object(html_import, "place_formulas", side_effect=fake_place), \
-         patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
-        ret_range = html_replace.replace_single_range_with_content(
-            model, text_range, r"<p>\(a\)</p>", ctx
-        )
+    with patch.object(html_import, "insert_html_fragment_at_cursor"), patch.object(html_import, "place_formulas", side_effect=fake_place), patch("plugin.writer.html_replace.raise_if_range_hosts_nested_table"):
+        ret_range = html_replace.replace_single_range_with_content(model, text_range, r"<p>\(a\)</p>", ctx)
     assert ret_range.unapplied_para == []
     assert ret_range.math == fake_attempt
 
@@ -465,10 +421,7 @@ class TestWriterMathPreservation:
             tok_cursor.isStartOfParagraph.return_value = True
             return [(tok_cursor, token_re.match(prefix + "0]]"))]
 
-        with patch.object(html_import, "insert_html_fragment_at_cursor") as mock_insert_html, \
-             patch.object(field_restore, "find_tokens", side_effect=fake_find_tokens), \
-             patch.object(html_import, "convert_latex_to_starmath") as mock_convert_tex, \
-             patch.object(html_import, "insert_writer_math_formula"):
+        with patch.object(html_import, "insert_html_fragment_at_cursor") as mock_insert_html, patch.object(field_restore, "find_tokens", side_effect=fake_find_tokens), patch.object(html_import, "convert_latex_to_starmath") as mock_convert_tex, patch.object(html_import, "insert_writer_math_formula"):
             mock_convert_tex.return_value = MagicMock(ok=True, starmath="mocked")
 
             html_import.insert_mixed_or_plain_html(model, ctx, cursor, test_content)
@@ -494,11 +447,7 @@ class TestWriterMathPreservation:
         cursor.getText.return_value.getString.return_value = ""
         cursor.getText.return_value.createTextCursor.return_value.getString.return_value = ""
 
-        content = (
-            "<p>Requer a condena\u00e7\u00e3o em R$ 12.798,82, como montante "
-            "indenizat\u00f3rio por ventura arbitrado, evitando-se, assim, o "
-            "enriquecimento sem causa, al\u00e9m de R$ 500,00 de custas.</p>"
-        )
+        content = "<p>Requer a condena\u00e7\u00e3o em R$ 12.798,82, como montante indenizat\u00f3rio por ventura arbitrado, evitando-se, assim, o enriquecimento sem causa, al\u00e9m de R$ 500,00 de custas.</p>"
 
         with patch("plugin.writer.html_import.insert_html_fragment_at_cursor") as mock_insert_html:
             with patch("plugin.writer.html_import.convert_latex_to_starmath") as mock_convert_tex:
@@ -589,10 +538,7 @@ def test_conversion():
 
 def test_full_document_not_double_wrapped():
     # Docling + css-inline: single wrapper, body markup preserved (not nested <!DOCTYPE>).
-    inp = (
-        '<!DOCTYPE html><html style="font-family: Arial"><head></head>'
-        '<body><h2 style="font-weight: bold">Title</h2><p>Body</p></body></html>'
-    )
+    inp = '<!DOCTYPE html><html style="font-family: Arial"><head></head><body><h2 style="font-weight: bold">Title</h2><p>Body</p></body></html>'
     result = ensure_html_linebreaks(inp)
     assert result.lower().count("<html>") == 1, result
     assert result.lower().count("<body>") == 1, result
@@ -601,14 +547,7 @@ def test_full_document_not_double_wrapped():
 
 
 def test_block_only_html_not_wrapped_in_p_or_br():
-    for tag_sample in (
-        "<table><tr><td>A</td></tr></table>",
-        "<h4>T</h4>",
-        "<dl><dt>A</dt><dd>B</dd></dl>",
-        "<figure><figcaption>C</figcaption></figure>",
-        "<address>A</address>",
-        "<details><summary>S</summary>D</details>",
-    ):
+    for tag_sample in ("<table><tr><td>A</td></tr></table>", "<h4>T</h4>", "<dl><dt>A</dt><dd>B</dd></dl>", "<figure><figcaption>C</figcaption></figure>", "<address>A</address>", "<details><summary>S</summary>D</details>"):
         res = ensure_html_linebreaks(tag_sample)
         assert "<!DOCTYPE html>" in res
         assert "<p>" not in res
@@ -624,10 +563,7 @@ def test_run_writer_mutation_with_optional_review_import_error():
 
     apply_fn = MagicMock(return_value="outcome")
 
-    with (
-        without_edit_review(),
-        patch("plugin.writer.html_import.record_changes.is_recording_changes", side_effect=[False, True]),
-    ):
+    with without_edit_review(), patch("plugin.writer.html_import.record_changes.is_recording_changes", side_effect=[False, True]):
         assert run_writer_mutation_with_optional_review(MagicMock(), MagicMock(), apply_fn) == ("outcome", False)
         assert run_writer_mutation_with_optional_review(MagicMock(), MagicMock(), apply_fn) == ("outcome", True)
     assert apply_fn.call_count == 2
@@ -739,10 +675,7 @@ def test_advances_cursor_when_advance_true():
 
 @pytest.mark.parametrize("brk", ["\n", "\r\n"])
 def test_paragraph_break_helpers_handle_crlf(brk):
-    from plugin.writer.html_import import (
-        delete_preceding_break,
-        drop_leftover_paragraph,
-    )
+    from plugin.writer.html_import import delete_preceding_break, drop_leftover_paragraph
     from plugin.writer.html_insert import without_trailing_break
 
     cur = MagicMock()
@@ -791,16 +724,7 @@ def test_drop_leftover_paragraph_keeps_break_of_trailing_bare_content():
     leftover.goRight.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "portion_type, should_drop",
-    [
-        ("Bookmark", True),
-        ("SoftPageBreak", True),
-        ("Redline", True),
-        ("ReferenceMark", False),
-        ("Frame", False),
-    ],
-)
+@pytest.mark.parametrize("portion_type, should_drop", [("Bookmark", True), ("SoftPageBreak", True), ("Redline", True), ("ReferenceMark", False), ("Frame", False)])
 def test_drop_leftover_paragraph_ignores_markers_but_keeps_real_objects(portion_type, should_drop):
     from plugin.writer.html_import import drop_leftover_paragraph
 
@@ -835,14 +759,8 @@ def test_insert_mixed_or_plain_html_reports_tables_added(counts, expected_added)
     model = MagicMock()
     model.getTextTables.return_value.getCount.side_effect = counts
     cursor = MagicMock()
-    with (
-        patch.object(html_import, "insert_html_fragment_at_cursor"),
-        patch.object(html_import, "drop_empty_paragraph_before_table"),
-        patch.object(html_import, "finish_html_import"),
-    ):
-        rep = html_import.insert_mixed_or_plain_html(
-            model, MagicMock(), cursor, "<table><tr><td>x</td></tr></table>", apply_styles=False
-        )
+    with patch.object(html_import, "insert_html_fragment_at_cursor"), patch.object(html_import, "drop_empty_paragraph_before_table"), patch.object(html_import, "finish_html_import"):
+        rep = html_import.insert_mixed_or_plain_html(model, MagicMock(), cursor, "<table><tr><td>x</td></tr></table>", apply_styles=False)
     assert rep.tables_added == expected_added
 
 
@@ -872,11 +790,7 @@ def test_insert_mixed_html_and_math_decodes_tex_entities():
     cursor = MagicMock()
     token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
     hits = [(cursor, token_re.match("[[WA-MATH:n1:0]]"))]
-    with (
-        patch.object(field_restore, "find_tokens", return_value=hits),
-        patch.object(html_import, "convert_latex_to_starmath", return_value=MathConversionResult(ok=True, starmath="a < b", error_message=None)) as conv,
-        patch.object(html_import, "insert_writer_math_formula"),
-    ):
+    with patch.object(field_restore, "find_tokens", return_value=hits), patch.object(html_import, "convert_latex_to_starmath", return_value=MathConversionResult(ok=True, starmath="a < b", error_message=None)) as conv, patch.object(html_import, "insert_writer_math_formula"):
         html_import.place_formulas(model, MagicMock(), MagicMock(), [MathSegment("tex", "a &lt; b", False)], "n1")
     assert conv.call_args.args[1] == "a < b"
 
@@ -891,20 +805,9 @@ def test_insert_mixed_html_and_math_failed_tex_fallback_decodes_entities():
     cursor = MagicMock()
     token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
     hits = [(cursor, token_re.match("[[WA-MATH:n1:0]]"))]
-    with (
-        patch.object(field_restore, "find_tokens", return_value=hits),
-        patch.object(
-            html_import,
-            "convert_latex_to_starmath",
-            return_value=MathConversionResult(ok=False, starmath="", error_message="bad"),
-        ),
-    ):
-        attempts = html_import.place_formulas(
-            model, MagicMock(), MagicMock(), [MathSegment("tex", r"\badcmd{a} &lt; b", False)], "n1"
-        )
-    cursor.getText.return_value.insertString.assert_called_once_with(
-        cursor, r"[Math import failed] \badcmd{a} < b", False
-    )
+    with patch.object(field_restore, "find_tokens", return_value=hits), patch.object(html_import, "convert_latex_to_starmath", return_value=MathConversionResult(ok=False, starmath="", error_message="bad")):
+        attempts = html_import.place_formulas(model, MagicMock(), MagicMock(), [MathSegment("tex", r"\badcmd{a} &lt; b", False)], "n1")
+    cursor.getText.return_value.insertString.assert_called_once_with(cursor, r"[Math import failed] \badcmd{a} < b", False)
     assert attempts[0]["snippet"] == r"\badcmd{a} < b"
 
 
@@ -936,15 +839,10 @@ def test_split_nested_links_handles_inner_links_and_leaves_malformed_or_bookmark
     from plugin.writer.html_import import _split_nested_links
 
     one = '<p><a href="https://outer">before <a href="https://inner"><img src="x"/></a> after</a></p>'
-    assert _split_nested_links(one) == (
-        '<p><a href="https://outer">before </a><a href="https://inner"><img src="x"/></a><a href="https://outer"> after</a></p>'
-    )
+    assert _split_nested_links(one) == ('<p><a href="https://outer">before </a><a href="https://inner"><img src="x"/></a><a href="https://outer"> after</a></p>')
 
     two = '<p><a href="https://o">a <a href="https://i1">1</a> b <a href="https://i2">2</a> c</a></p>'
-    assert _split_nested_links(two) == (
-        '<p><a href="https://o">a </a><a href="https://i1">1</a><a href="https://o"> b </a>'
-        '<a href="https://i2">2</a><a href="https://o"> c</a></p>'
-    )
+    assert _split_nested_links(two) == ('<p><a href="https://o">a </a><a href="https://i1">1</a><a href="https://o"> b </a><a href="https://i2">2</a><a href="https://o"> c</a></p>')
 
     unclosed = '<p><a href="https://o">before <a href="https://i">in</a> after</p>'
     assert _split_nested_links(unclosed) == unclosed
@@ -959,23 +857,16 @@ def test_split_nested_links_handles_inner_links_and_leaves_malformed_or_bookmark
     assert _split_nested_links(self_closed_inside) == self_closed_inside
 
     with_id = '<p><a href="https://o" id="x" name="n">before <a href="https://i">in</a> after</a></p>'
-    assert _split_nested_links(with_id) == (
-        '<p><a href="https://o" id="x" name="n">before </a><a href="https://i">in</a>'
-        '<a href="https://o"> after</a></p>'
-    )
+    assert _split_nested_links(with_id) == ('<p><a href="https://o" id="x" name="n">before </a><a href="https://i">in</a><a href="https://o"> after</a></p>')
 
     unquoted_slash = '<p><a href=https://o/>before <a href="https://i">in</a> after</a></p>'
-    assert _split_nested_links(unquoted_slash) == (
-        '<p><a href=https://o/>before </a><a href="https://i">in</a><a href=https://o/> after</a></p>'
-    )
+    assert _split_nested_links(unquoted_slash) == ('<p><a href=https://o/>before </a><a href="https://i">in</a><a href=https://o/> after</a></p>')
 
     non_anchor = '<p><a-b>before <a href="https://i">in</a> after</a-b></p>'
     assert _split_nested_links(non_anchor) == non_anchor
 
     quoted_id_text = '<p><a href="o" title="see id=5">a <a href="i">b</a> c</a></p>'
-    assert _split_nested_links(quoted_id_text) == (
-        '<p><a href="o" title="see id=5">a </a><a href="i">b</a><a href="o" title="see id=5"> c</a></p>'
-    )
+    assert _split_nested_links(quoted_id_text) == ('<p><a href="o" title="see id=5">a </a><a href="i">b</a><a href="o" title="see id=5"> c</a></p>')
 
 
 def test_html_to_plain_text_strips_export_list_labels():
@@ -997,13 +888,7 @@ def test_html_to_plain_text_strips_export_list_labels():
 def test_plain_text_if_markup_strips_export_annotation_spans():
     from plugin.writer.html_import import plain_text_if_markup
 
-    exported = (
-        '<p data-lo-style="Standard">The Buyer shall'
-        '<span title="annotation" class="annotation_style_by_filter">'
-        '<br/>[ANNOTATION:<br/><span title="dc:creator">BY \'Ana\'</span>'
-        '<br/><span>NOTE: \'Check amount.\'</span>]</span>'
-        ' pay the Price.</p>'
-    )
+    exported = '<p data-lo-style="Standard">The Buyer shall<span title="annotation" class="annotation_style_by_filter"><br/>[ANNOTATION:<br/><span title="dc:creator">BY \'Ana\'</span><br/><span>NOTE: \'Check amount.\'</span>]</span> pay the Price.</p>'
     assert plain_text_if_markup(exported) == "The Buyer shall pay the Price."
 
 
@@ -1098,33 +983,8 @@ def test_capture_and_clear_stamped_style_attrs_clears_only_differing_style_stamp
     }
     lead = _Style(
         "Big Lead",
-        {
-            **base_vals,
-            "CharHeight": 20.0,
-            "CharPosture": "ITALIC",
-            "CharColor": 0x336699,
-            "ParaAdjust": 3,
-            "ParaTabStops": ((3000, "LEFT"),),
-            "ParaWidows": 4,
-            "ParaOrphans": 3,
-            "ParaKeepTogether": True,
-            "ParaSplit": False,
-            "ParaIsHyphenation": True,
-            "ParaContextMargin": True,
-        },
-        {
-            "CharHeight",
-            "CharPosture",
-            "CharColor",
-            "ParaAdjust",
-            "ParaTabStops",
-            "ParaWidows",
-            "ParaOrphans",
-            "ParaKeepTogether",
-            "ParaSplit",
-            "ParaIsHyphenation",
-            "ParaContextMargin",
-        },
+        {**base_vals, "CharHeight": 20.0, "CharPosture": "ITALIC", "CharColor": 0x336699, "ParaAdjust": 3, "ParaTabStops": ((3000, "LEFT"),), "ParaWidows": 4, "ParaOrphans": 3, "ParaKeepTogether": True, "ParaSplit": False, "ParaIsHyphenation": True, "ParaContextMargin": True},
+        {"CharHeight", "CharPosture", "CharColor", "ParaAdjust", "ParaTabStops", "ParaWidows", "ParaOrphans", "ParaKeepTogether", "ParaSplit", "ParaIsHyphenation", "ParaContextMargin"},
         parent="Standard",
         follow="Big Lead",
     )
@@ -1141,24 +1001,11 @@ def test_capture_and_clear_stamped_style_attrs_clears_only_differing_style_stamp
     cursor.getPropertyValue.return_value = "Big Lead"
     cursor.isEndOfParagraph.return_value = True
     cursor.getPropertySetInfo.return_value = _Info(set(base_vals))
-    cursor.getPropertyStates.side_effect = lambda names: tuple(
-        _State("DIRECT_VALUE" if n == "CharColor" else "DEFAULT_VALUE") for n in names
-    )
+    cursor.getPropertyStates.side_effect = lambda names: tuple(_State("DIRECT_VALUE" if n == "CharColor" else "DEFAULT_VALUE") for n in names)
 
     source_style, stamped = capture_absorb_style_stamp(model, cursor)
     assert source_style == "Big Lead"
-    assert stamped == {
-        "CharHeight": 20.0,
-        "CharPosture": "ITALIC",
-        "ParaAdjust": 3,
-        "ParaTabStops": ((3000, "LEFT"),),
-        "ParaWidows": 4,
-        "ParaOrphans": 3,
-        "ParaKeepTogether": True,
-        "ParaSplit": False,
-        "ParaIsHyphenation": True,
-        "ParaContextMargin": True,
-    }
+    assert stamped == {"CharHeight": 20.0, "CharPosture": "ITALIC", "ParaAdjust": 3, "ParaTabStops": ((3000, "LEFT"),), "ParaWidows": 4, "ParaOrphans": 3, "ParaKeepTogether": True, "ParaSplit": False, "ParaIsHyphenation": True, "ParaContextMargin": True}
 
     # Paragraph 1 has style "Big Lead" (same as source_style -> skipped without enumeration).
     # Paragraph 2 has style "Text body" with stamped CharHeight=20.0, ParaAdjust=3, ParaTabStops,
@@ -1193,31 +1040,8 @@ def test_capture_and_clear_stamped_style_attrs_clears_only_differing_style_stamp
             reset_props.extend(names)
 
     para_body = _Para(
-        {
-            **base_vals,
-            "CharHeight": 20.0,
-            "CharPosture": "OBLIQUE",
-            "ParaAdjust": 3,
-            "ParaTabStops": ((3000, "LEFT"),),
-            "ParaWidows": 4,
-            "ParaOrphans": 3,
-            "ParaKeepTogether": True,
-            "ParaSplit": False,
-            "ParaIsHyphenation": True,
-            "ParaContextMargin": True,
-        },
-        {
-            "CharHeight",
-            "CharPosture",
-            "ParaAdjust",
-            "ParaTabStops",
-            "ParaWidows",
-            "ParaOrphans",
-            "ParaKeepTogether",
-            "ParaSplit",
-            "ParaIsHyphenation",
-            "ParaContextMargin",
-        },
+        {**base_vals, "CharHeight": 20.0, "CharPosture": "OBLIQUE", "ParaAdjust": 3, "ParaTabStops": ((3000, "LEFT"),), "ParaWidows": 4, "ParaOrphans": 3, "ParaKeepTogether": True, "ParaSplit": False, "ParaIsHyphenation": True, "ParaContextMargin": True},
+        {"CharHeight", "CharPosture", "ParaAdjust", "ParaTabStops", "ParaWidows", "ParaOrphans", "ParaKeepTogether", "ParaSplit", "ParaIsHyphenation", "ParaContextMargin"},
     )
     walk_cur = MagicMock()
     walk_cur.getPropertyValue.side_effect = ["Big Lead", "Text body"]
@@ -1228,17 +1052,7 @@ def test_capture_and_clear_stamped_style_attrs_clears_only_differing_style_stamp
     text_obj.createTextCursorByRange.side_effect = [walk_cur, para_cur]
 
     clear_stamped_style_attrs(model, text_obj, MagicMock(), None, source_style, stamped)
-    assert set(reset_props) == {
-        "CharHeight",
-        "ParaAdjust",
-        "ParaTabStops",
-        "ParaWidows",
-        "ParaOrphans",
-        "ParaKeepTogether",
-        "ParaSplit",
-        "ParaIsHyphenation",
-        "ParaContextMargin",
-    }
+    assert set(reset_props) == {"CharHeight", "ParaAdjust", "ParaTabStops", "ParaWidows", "ParaOrphans", "ParaKeepTogether", "ParaSplit", "ParaIsHyphenation", "ParaContextMargin"}
     assert text_obj.createTextCursorByRange.call_count == 2
 
 
@@ -1312,10 +1126,7 @@ def test_clear_stamped_style_attrs_restores_direct_sibling_margin():
     model.getPropertyValue.return_value = False
     model.getStyleFamilies.return_value.getByName.return_value = fam
 
-    para = _Para(
-        {"ParaTopMargin": 0, "ParaBottomMargin": 900},
-        {"ParaTopMargin", "ParaBottomMargin"},
-    )
+    para = _Para({"ParaTopMargin": 0, "ParaBottomMargin": 900}, {"ParaTopMargin", "ParaBottomMargin"})
     walk_cur = MagicMock()
     walk_cur.getPropertyValue.side_effect = ["Heading 1"]
     walk_cur.gotoNextParagraph.side_effect = [False]
@@ -1325,14 +1136,7 @@ def test_clear_stamped_style_attrs_restores_direct_sibling_margin():
     text_obj.createTextCursorByRange.side_effect = [walk_cur, para_cur]
 
     with patch.object(uno, "invoke", side_effect=lambda obj, method, args: getattr(obj, method)(*args)):
-        clear_stamped_style_attrs(
-            model,
-            text_obj,
-            MagicMock(),
-            None,
-            "Text body",
-            {"ParaTopMargin": 0, "ParaBottomMargin": 247},
-        )
+        clear_stamped_style_attrs(model, text_obj, MagicMock(), None, "Text body", {"ParaTopMargin": 0, "ParaBottomMargin": 247})
     assert reset_props == ["ParaTopMargin"]
     assert set_calls == [("ParaBottomMargin", 900)]
 
@@ -1425,11 +1229,7 @@ def test_isolate_inline_import_cursor_exit_logs_left_failure_and_cleans_right_ma
     guard._mode = "bracket"
     guard._right_mark = right_mark
 
-    with (
-        patch("plugin.writer.html_import.insert_start_from_anchor", side_effect=RuntimeError("boom")),
-        pytest.raises(ToolExecutionError),
-        guard,
-    ):
+    with patch("plugin.writer.html_import.insert_start_from_anchor", side_effect=RuntimeError("boom")), pytest.raises(ToolExecutionError), guard:
         raise ToolExecutionError("fail")
 
     right_mark.setString.assert_called_once_with("")
@@ -1441,143 +1241,43 @@ HTML_PREP_CORPUS: list[tuple[str, str]] = [
     ("plain_paragraphs", "<p>First</p><p>Second</p>"),
     ("plain_text_newlines", "Line 1\nLine 2"),
     ("empty_paragraph", "<p>\xa0</p>"),
-    (
-        "field_span",
-        '<p>Page <span title="page-number"/> of <span title="page-count" data-numbering-type="ROMAN_UPPER"/></p>',
-    ),
+    ("field_span", '<p>Page <span title="page-number"/> of <span title="page-count" data-numbering-type="ROMAN_UPPER"/></p>'),
     ("ruby", "<p>前<ruby>漢字<rt>かんじ</rt></ruby>後</p>"),
     ("tab_br_escape", "<p>a\tb</p><p>a<br/>b</p><p>a<br/></p><p>a\\nb</p>"),
     ("astral", "<p>char \U0002000b end</p>"),
-    (
-        "bookmarks",
-        '<p><a id="Pt1"/>point <a id="_Ref1"/>span<span data-lo-bookmark-end="_Ref1"/></p>',
-    ),
-    (
-        "list_auto_id",
-        '<ul><li data-lo-list-id="L1">Item 1</li><li data-lo-list-id="L1">Item 2</li></ul>',
-    ),
+    ("bookmarks", '<p><a id="Pt1"/>point <a id="_Ref1"/>span<span data-lo-bookmark-end="_Ref1"/></p>'),
+    ("list_auto_id", '<ul><li data-lo-list-id="L1">Item 1</li><li data-lo-list-id="L1">Item 2</li></ul>'),
     ("table", "<table><tr><td>Cell</td></tr></table>"),
-    (
-        "data_lo_blocks",
-        '<p data-lo-style="Heading 1" data-lo-para="margin-left:1cm">Title</p>',
-    ),
+    ("data_lo_blocks", '<p data-lo-style="Heading 1" data-lo-para="margin-left:1cm">Title</p>'),
     ("tex", "<p>Formula $x^2$ here</p>"),
 ]
 
 _HTML_SHELL = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="UTF-8">\n</head>\n<body>\n{body}\n</body>\n</html>'
 
 
-def make_finish_capture(
-    ruby_out: list[list[html_ruby.ImportRubySpan]],
-    marked_out: list[tuple[bool, bool, bool]] | None = None,
-) -> Callable[..., html_import.PlacedBookmarks]:
-    def _capture(
-        _model: Any,
-        _text_obj: Any,
-        ruby_spans: list[html_ruby.ImportRubySpan],
-        _nonce: str,
-        **kwargs: Any,
-    ) -> html_import.PlacedBookmarks:
+def make_finish_capture(ruby_out: list[list[html_ruby.ImportRubySpan]], marked_out: list[tuple[bool, bool, bool]] | None = None) -> Callable[..., html_import.PlacedBookmarks]:
+    def _capture(_model: Any, _text_obj: Any, ruby_spans: list[html_ruby.ImportRubySpan], _nonce: str, **kwargs: Any) -> html_import.PlacedBookmarks:
         ruby_out.append(list(ruby_spans))
         if marked_out is not None:
-            marked_out.append(
-                (bool(kwargs["marked_empty"]), bool(kwargs["marked_tabs"]), bool(kwargs["marked_astral"]))
-            )
+            marked_out.append((bool(kwargs["marked_empty"]), bool(kwargs["marked_tabs"]), bool(kwargs["marked_astral"])))
         return html_import.PlacedBookmarks([], {})
 
     return _capture
 
+
 _INSERT_PREP_GOLDENS: dict[str, dict[str, object]] = {
-    "plain_paragraphs": {
-        "imported": _HTML_SHELL.format(body="<p>First</p><p>Second</p>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "plain_text_newlines": {
-        "imported": _HTML_SHELL.format(body="<p>Line 1<br>\nLine 2</p>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "empty_paragraph": {
-        "imported": _HTML_SHELL.format(body="<p>[[WA-EMPTY:11223344]]</p>"),
-        "ruby_bases": [],
-        "marked": (True, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "field_span": {
-        "imported": _HTML_SHELL.format(
-            body="<p>Page [[WA-FIELD:11223344:page-number]] of [[WA-FIELD:11223344:page-count|numbering_type=ROMAN_UPPER]]</p>"
-        ),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "ruby": {
-        "imported": _HTML_SHELL.format(body="<p>前[[WA-RUBY:11223344:0]]漢字後</p>"),
-        "ruby_bases": [("漢字", "かんじ")],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "tab_br_escape": {
-        "imported": _HTML_SHELL.format(
-            body="<p>a[[WA-TAB:11223344]]b</p><p>a<br/>b</p><p>a<br/>[[WA-EMPTY:11223344]]</p><p>a\nb</p>"
-        ),
-        "ruby_bases": [],
-        "marked": (True, True, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "astral": {
-        "imported": _HTML_SHELL.format(body="<p>char [[WA-CHR:11223344:2000b]] end</p>"),
-        "ruby_bases": [],
-        "marked": (False, False, True),
-        "formulas": 0,
-        "records": [],
-    },
-    "bookmarks": {
-        "imported": _HTML_SHELL.format(
-            body='<p><a id="Pt1"/>point [[WA-BM:11223344:S:0]]span[[WA-BM:11223344:E:0]]</p>'
-        ),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "list_auto_id": {
-        "imported": _HTML_SHELL.format(body="<ul><li>Item 1</li><li>Item 2</li></ul>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [(None, None, "L1"), (None, None, "L1")],
-    },
-    "table": {
-        "imported": _HTML_SHELL.format(body="<table><tr><td>Cell</td></tr></table>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [],
-    },
-    "data_lo_blocks": {
-        "imported": _HTML_SHELL.format(body="<p>Title</p>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 0,
-        "records": [("Heading 1", "margin-left:1cm", None)],
-    },
-    "tex": {
-        "imported": _HTML_SHELL.format(body="<p>Formula [[WA-MATH:11223344:0]] here</p>"),
-        "ruby_bases": [],
-        "marked": (False, False, False),
-        "formulas": 1,
-        "records": [],
-    },
+    "plain_paragraphs": {"imported": _HTML_SHELL.format(body="<p>First</p><p>Second</p>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": []},
+    "plain_text_newlines": {"imported": _HTML_SHELL.format(body="<p>Line 1<br>\nLine 2</p>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": []},
+    "empty_paragraph": {"imported": _HTML_SHELL.format(body="<p>[[WA-EMPTY:11223344]]</p>"), "ruby_bases": [], "marked": (True, False, False), "formulas": 0, "records": []},
+    "field_span": {"imported": _HTML_SHELL.format(body="<p>Page [[WA-FIELD:11223344:page-number]] of [[WA-FIELD:11223344:page-count|numbering_type=ROMAN_UPPER]]</p>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": []},
+    "ruby": {"imported": _HTML_SHELL.format(body="<p>前[[WA-RUBY:11223344:0]]漢字後</p>"), "ruby_bases": [("漢字", "かんじ")], "marked": (False, False, False), "formulas": 0, "records": []},
+    "tab_br_escape": {"imported": _HTML_SHELL.format(body="<p>a[[WA-TAB:11223344]]b</p><p>a<br/>b</p><p>a<br/>[[WA-EMPTY:11223344]]</p><p>a\nb</p>"), "ruby_bases": [], "marked": (True, True, False), "formulas": 0, "records": []},
+    "astral": {"imported": _HTML_SHELL.format(body="<p>char [[WA-CHR:11223344:2000b]] end</p>"), "ruby_bases": [], "marked": (False, False, True), "formulas": 0, "records": []},
+    "bookmarks": {"imported": _HTML_SHELL.format(body='<p><a id="Pt1"/>point [[WA-BM:11223344:S:0]]span[[WA-BM:11223344:E:0]]</p>'), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": []},
+    "list_auto_id": {"imported": _HTML_SHELL.format(body="<ul><li>Item 1</li><li>Item 2</li></ul>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": [(None, None, "L1"), (None, None, "L1")]},
+    "table": {"imported": _HTML_SHELL.format(body="<table><tr><td>Cell</td></tr></table>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": []},
+    "data_lo_blocks": {"imported": _HTML_SHELL.format(body="<p>Title</p>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 0, "records": [("Heading 1", "margin-left:1cm", None)]},
+    "tex": {"imported": _HTML_SHELL.format(body="<p>Formula [[WA-MATH:11223344:0]] here</p>"), "ruby_bases": [], "marked": (False, False, False), "formulas": 1, "records": []},
 }
 
 
@@ -1597,9 +1297,7 @@ def test_insert_mixed_or_plain_html_prepared_html_unchanged(case_id: str, html: 
         formula_calls.append(list(args[3]))
         return []
 
-    def _capture_styles(
-        _m: Any, _t: Any, _s: Any, recs: Sequence[html_import_styles.BlockRecord], **kwargs: Any
-    ) -> list[str]:
+    def _capture_styles(_m: Any, _t: Any, _s: Any, recs: Sequence[html_import_styles.BlockRecord], **kwargs: Any) -> list[str]:
         style_records.extend((r.style, r.para, r.list_id) for r in recs)
         return []
 
@@ -1622,21 +1320,13 @@ def test_insert_mixed_or_plain_html_prepared_html_unchanged(case_id: str, html: 
 
 
 def test_prep_import_html_inline_matches_block_stage_off() -> None:
-    sample = (
-        '<b>a\tb</b> <span title="page-number"/> <ruby>漢字<rt>かんじ</rt></ruby> '
-        'a<br/> b \U0002000b <a id="R1"/>x<span data-lo-bookmark-end="R1"/> $x^2$ a\\nb'
-    )
+    sample = '<b>a\tb</b> <span title="page-number"/> <ruby>漢字<rt>かんじ</rt></ruby> a<br/> b \U0002000b <a id="R1"/>x<span data-lo-bookmark-end="R1"/> $x^2$ a\\nb'
     model = MagicMock()
     model.getBookmarks.return_value.hasByName.return_value = False
     with patch.object(uuid, "uuid4", return_value=uuid.UUID(_PREP_FIXED_UUID_STR)):
         prepped = html_import.prep_import_html(sample, model, blocks=False)
 
-    assert prepped.html == (
-        "<b>a[[WA-TAB:11223344]]b</b> [[WA-FIELD:11223344:page-number]] "
-        "[[WA-RUBY:11223344:0]]漢字 a<br/>[[WA-EMPTY:11223344]] b "
-        "[[WA-CHR:11223344:2000b]] [[WA-BM:11223344:S:0]]x[[WA-BM:11223344:E:0]] "
-        "[[WA-MATH:11223344:0]] a\nb"
-    )
+    assert prepped.html == ("<b>a[[WA-TAB:11223344]]b</b> [[WA-FIELD:11223344:page-number]] [[WA-RUBY:11223344:0]]漢字 a<br/>[[WA-EMPTY:11223344]] b [[WA-CHR:11223344:2000b]] [[WA-BM:11223344:S:0]]x[[WA-BM:11223344:E:0]] [[WA-MATH:11223344:0]] a\nb")
     assert prepped.extracted.records == []
     assert prepped.extracted.skipped_para == []
     assert (prepped.marked_empty, prepped.marked_tabs, prepped.marked_astral) == (True, True, True)

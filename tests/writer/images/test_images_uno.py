@@ -107,18 +107,12 @@ def test_docx_rotated_pictures_listed_and_deleted_uno(ctx, doc):
         assert "Image 11" not in [s.getName() for s in shapes]
 
         # Draw-page index of the GraphicObjectShape "Image 1" (not the FrameShape fly).
-        draw_img1_idx = next(
-            i
-            for i, s in enumerate(shapes)
-            if s.getName() == "Image 1" and s.supportsService("com.sun.star.drawing.GraphicObjectShape")
-        )
+        draw_img1_idx = next(i for i, s in enumerate(shapes) if s.getName() == "Image 1" and s.supportsService("com.sun.star.drawing.GraphicObjectShape"))
         del_shape = DeleteShape().execute(tctx, index=draw_img1_idx)
         assert del_shape.get("status") == "ok", del_shape
         assert reloaded.getGraphicObjects().hasByName("Image 1")
         shapes = [dp.getByIndex(i) for i in range(dp.getCount())]
-        assert not any(
-            s.getName() == "Image 1" and s.supportsService("com.sun.star.drawing.GraphicObjectShape") for s in shapes
-        )
+        assert not any(s.getName() == "Image 1" and s.supportsService("com.sun.star.drawing.GraphicObjectShape") for s in shapes)
     finally:
         TestingFactory.close_doc(reloaded)
         if os.path.exists(docx_path):
@@ -182,6 +176,7 @@ def test_image_insert_and_delete_tracked_uno(ctx, doc):
         cell = tbl.getCellByName("A1")
         doc.setPropertyValue("RecordChanges", True)
         try:
+
             def _ins_mid():
                 cur = text.createTextCursor()
                 cur.gotoStart(False)
@@ -202,15 +197,11 @@ def test_image_insert_and_delete_tracked_uno(ctx, doc):
             hdr_text = doc.getStyleFamilies().getByName("PageStyles").getByName("Standard")
 
             def _ins_hdr():
-                res_hdr = ImageInsert().execute(
-                    tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10
-                )
+                res_hdr = ImageInsert().execute(tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10)
                 assert res_hdr["status"] == "ok", res_hdr
                 return res_hdr["image_name"]
 
-            res_hdr0 = ImageInsert().execute(
-                tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10
-            )
+            res_hdr0 = ImageInsert().execute(tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10)
             assert res_hdr0["status"] == "ok", res_hdr0
             assert res_hdr0["pending_review"] is True
             assert "review_mode" not in res_hdr0
@@ -237,9 +228,7 @@ def test_image_insert_and_delete_tracked_uno(ctx, doc):
         prev = get_config("doc.agent_edit_review_mode")
         save({"doc.agent_edit_review_mode": "record"})
         try:
-            res_ins = ImageInsert().execute(
-                tctx, path=tmp_logo, target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10
-            )
+            res_ins = ImageInsert().execute(tctx, path=tmp_logo, target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10)
             assert res_ins["status"] == "ok" and res_ins.get("pending_review") is True
             comments = [rl["RedlineComment"] for rl in list_redlines(doc)]
             assert any("wa-review:" in c for c in comments), comments
@@ -301,9 +290,7 @@ def test_image_insert_uses_pinned_selection_uno(ctx, doc):
         controller.getViewCursor().gotoEnd(False)
 
         with patch("plugin.writer.images.image_tools._should_link_image_path", return_value=linked):
-            res = ImageInsert().execute(
-                tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10
-            )
+            res = ImageInsert().execute(tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10)
         assert res["status"] == "ok", res
         graphic = doc.getGraphicObjects().getByName(res["image_name"])
         anchor = graphic.getAnchor()
@@ -364,10 +351,7 @@ def test_image_generate_edits_selected_graphic_uno(ctx, doc):
     doc.getCurrentController().select(graphic)
 
     tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    with (
-        patch("plugin.writer.images.images.ImageService") as svc_cls,
-        patch("plugin.writer.images.images.unlink_temp_paths"),
-    ):
+    with patch("plugin.writer.images.images.ImageService") as svc_cls, patch("plugin.writer.images.images.unlink_temp_paths"):
         svc_cls.return_value.generate_image.return_value = ([logo_32_path()], None)
         res = ImageGenerate().execute(tctx, prompt="make it blue")
 
@@ -386,9 +370,7 @@ def test_image_insert_with_graphic_selected_uno(ctx, doc):
 
     tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with patch("plugin.writer.images.image_tools._should_link_image_path", return_value=False):
-        res = ImageInsert().execute(
-            tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10
-        )
+        res = ImageInsert().execute(tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10)
     assert res["status"] == "ok", res
     assert doc.getGraphicObjects().getCount() == 2
 
@@ -407,9 +389,7 @@ def test_image_insert_linked_with_text_selected_preserves_text_uno(ctx, doc):
 
     tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with patch("plugin.writer.images.image_tools._should_link_image_path", return_value=True):
-        res = ImageInsert().execute(
-            tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10
-        )
+        res = ImageInsert().execute(tctx, path=logo_32_path(), target="body", style="Standard", auto_height=True, width_mm=10, height_mm=10)
     assert res["status"] == "ok", res
     assert doc.getGraphicObjects().getCount() == 1
     assert "keep me" in text.getString()
@@ -446,12 +426,7 @@ def test_image_generate_frame_uses_pinned_selection_uno(ctx, doc):
             return True
         return False
 
-    with (
-        patch("plugin.writer.images.images.ImageService") as svc_cls,
-        patch("plugin.writer.images.images.unlink_temp_paths"),
-        patch("plugin.writer.images.images.get_config", side_effect=_cfg),
-        patch("plugin.writer.images.images.get_image_model", return_value=""),
-    ):
+    with patch("plugin.writer.images.images.ImageService") as svc_cls, patch("plugin.writer.images.images.unlink_temp_paths"), patch("plugin.writer.images.images.get_config", side_effect=_cfg), patch("plugin.writer.images.images.get_image_model", return_value=""):
         svc_cls.return_value.generate_image.side_effect = _slow_generate
         res = ImageGenerate().execute(tctx, prompt="framed diagram")
 
@@ -492,9 +467,7 @@ def test_image_insert_header_keeps_undo_history_unless_it_turns_the_header_on_un
                 text.insertString(text.getEnd(), " " + word, False)
             user_steps = len(um.getAllUndoActionTitles())
 
-            res = ImageInsert().execute(
-                tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10
-            )
+            res = ImageInsert().execute(tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10)
             assert res["status"] == "ok", res
             assert "warning" not in res, res
             assert len(um.getAllUndoActionTitles()) == user_steps + 1
@@ -505,9 +478,7 @@ def test_image_insert_header_keeps_undo_history_unless_it_turns_the_header_on_un
             assert len(um.getAllUndoActionTitles()) == user_steps
 
             style.setPropertyValue("HeaderIsOn", False)
-            res_on = ImageInsert().execute(
-                tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10
-            )
+            res_on = ImageInsert().execute(tctx, path=tmp_logo, target="header", style="Standard", auto_height=True, width_mm=10, height_mm=10)
             assert res_on["status"] == "ok", res_on
             assert res_on.get("warning"), res_on
             # What the warning describes: the page-style write emptied the whole stack.

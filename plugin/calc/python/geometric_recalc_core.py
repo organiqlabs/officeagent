@@ -17,21 +17,8 @@ import logging
 from dataclasses import dataclass
 from typing import Literal, Mapping
 
-from plugin.calc.address_utils import (
-    axis_range_bounds,
-    format_address,
-    local_a1,
-    parse_address,
-    parse_local,
-    parse_range_string,
-    split_sheet_prefix,
-)
-from plugin.calc.python.formula_edit import (
-    PyFormula,
-    assemble_python_formula,
-    format_py_data_range,
-    py_code_arg_is_cell_ref,
-)
+from plugin.calc.address_utils import axis_range_bounds, format_address, local_a1, parse_address, parse_local, parse_range_string, split_sheet_prefix
+from plugin.calc.python.formula_edit import PyFormula, assemble_python_formula, format_py_data_range, py_code_arg_is_cell_ref
 
 log = logging.getLogger(__name__)
 
@@ -168,20 +155,12 @@ def _last_matches(args: list[str], ref: str) -> bool:
     return last is not None and same_cell_ref(last, ref)
 
 
-def _adj_for(
-    formula: str,
-    args: list[str] | None,
-    live_keys: set[str],
-    sheet_name: str,
-) -> set[str]:
+def _adj_for(formula: str, args: list[str] | None, live_keys: set[str], sheet_name: str) -> set[str]:
     tokens = list(args or [])
     parts = PyFormula.parse(formula)
     if parts is not None and parts.code_is_ref and parts.code:
         tokens.append(parts.code)
-    return {
-        live for live in live_keys
-        if any(arg_covers_cell(token, live, sheet_name=sheet_name) for token in tokens)
-    }
+    return {live for live in live_keys if any(arg_covers_cell(token, live, sheet_name=sheet_name) for token in tokens)}
 
 
 def _reaches(start: str, target: str, adj: Mapping[str, set[str]]) -> bool:
@@ -203,13 +182,7 @@ def _code_is_expression(formula: str) -> bool:
     return parts is not None and not parts.code_was_quoted and not parts.code_is_ref
 
 
-def _plan_cell(
-    *,
-    desired: str | None,
-    data_args: list[str],
-    record: GeometricRecord | None,
-    blocked: bool,
-) -> tuple[Literal["append", "replace", "remove", "noop", "skip"], list[str]]:
+def _plan_cell(*, desired: str | None, data_args: list[str], record: GeometricRecord | None, blocked: bool) -> tuple[Literal["append", "replace", "remove", "noop", "skip"], list[str]]:
     """Determine action and arguments for a cell.
 
     *blocked* means *desired* must not be attached: it would close an Err:522 cycle, or the cell's
@@ -255,13 +228,7 @@ def _rule2_candidate_score(old: str, rec: GeometricRecord, live: str, desired: s
     return None
 
 
-def _collect_rule2_claimed(
-    keys: list[str],
-    incoming: Mapping[str, GeometricRecord],
-    live_keys: set[str],
-    desired_by_key: Mapping[str, str | None],
-    data_args_by_key: Mapping[str, list[str] | None],
-) -> set[str]:
+def _collect_rule2_claimed(keys: list[str], incoming: Mapping[str, GeometricRecord], live_keys: set[str], desired_by_key: Mapping[str, str | None], data_args_by_key: Mapping[str, list[str] | None]) -> set[str]:
     """Incoming keys a row/col delta will move. Assigned in sheet order."""
     claimed: set[str] = set()
     for key in keys:
@@ -290,18 +257,7 @@ def _collect_rule2_claimed(
     return claimed
 
 
-def _rehome_or_keep_record(
-    working: dict[str, GeometricRecord],
-    incoming: Mapping[str, GeometricRecord],
-    live_keys: set[str],
-    key: str,
-    desired: str | None,
-    data_args: list[str],
-    *,
-    consumed: set[str],
-    evicted: set[str],
-    rule2_claimed: set[str],
-) -> None:
+def _rehome_or_keep_record(working: dict[str, GeometricRecord], incoming: Mapping[str, GeometricRecord], live_keys: set[str], key: str, desired: str | None, data_args: list[str], *, consumed: set[str], evicted: set[str], rule2_claimed: set[str]) -> None:
     """Keep a true live record, or rehome a homeless one after a row/col move."""
     if desired is None or not _last_matches(data_args, desired):
         return
@@ -336,11 +292,7 @@ def _rehome_or_keep_record(
     log.debug("geometric_recalc: rehomed attach record %s -> %s (pred %s)", chosen, key, desired)
 
 
-def compute_eval_index(
-    cells: list[GeometricCell],
-    records: Mapping[str, GeometricRecord],
-    workbook_key: str,
-) -> frozenset[EvalIndexKey]:
+def compute_eval_index(cells: list[GeometricCell], records: Mapping[str, GeometricRecord], workbook_key: str) -> frozenset[EvalIndexKey]:
     """Strip-safe iff every discovered cell with that triple is attached and ours.
 
     The cell's trailing single-cell argument must match rec.predecessor
@@ -360,12 +312,7 @@ def compute_eval_index(
     return frozenset(seen - bad)
 
 
-def compute_sheet_repair(
-    cells: list[GeometricCell],
-    records: Mapping[str, GeometricRecord] | None = None,
-    *,
-    sheet_name: str = "",
-) -> tuple[tuple[GeometricPatch, ...], dict[str, GeometricRecord]]:
+def compute_sheet_repair(cells: list[GeometricCell], records: Mapping[str, GeometricRecord] | None = None, *, sheet_name: str = "") -> tuple[tuple[GeometricPatch, ...], dict[str, GeometricRecord]]:
     """List-diff + splice for one sheet. No UNO.
 
     *cells* must already be row-major.
@@ -376,9 +323,7 @@ def compute_sheet_repair(
     patches: list[GeometricPatch] = []
     keys = [local_a1(cell.address) for cell in cells]
     live_keys = set(keys)
-    data_args_by_key = {
-        key: formula_data_args(cell.formula) for key, cell in zip(keys, cells)
-    }
+    data_args_by_key = {key: formula_data_args(cell.formula) for key, cell in zip(keys, cells)}
     adj: dict[str, set[str]] = {}
     desired_by_key: dict[str, str | None] = {}
     for i, (key, cell) in enumerate(zip(keys, cells)):
@@ -395,43 +340,17 @@ def compute_sheet_repair(
         desired = desired_by_key[key]
         # Repair cannot know what an expression evaluates to, so the add-in could never strip the predecessor.
         blocked = desired is not None and (_code_is_expression(cell.formula) or _reaches(desired, key, adj))
-        action, new_args = _plan_cell(
-            desired=desired,
-            data_args=data_args,
-            record=working.get(key),
-            blocked=blocked,
-        )
+        action, new_args = _plan_cell(desired=desired, data_args=data_args, record=working.get(key), blocked=blocked)
         if action == "skip":
-            log.debug(
-                "geometric_recalc: skip attach %s onto %s (predecessor already refs successor, Err:522; or code is an expression)",
-                desired,
-                key,
-            )
+            log.debug("geometric_recalc: skip attach %s onto %s (predecessor already refs successor, Err:522; or code is an expression)", desired, key)
             continue
         if action == "noop":
-            _rehome_or_keep_record(
-                working,
-                incoming,
-                live_keys,
-                key,
-                desired,
-                data_args,
-                consumed=consumed,
-                evicted=evicted,
-                rule2_claimed=rule2_claimed,
-            )
+            _rehome_or_keep_record(working, incoming, live_keys, key, desired, data_args, consumed=consumed, evicted=evicted, rule2_claimed=rule2_claimed)
             continue
         new_formula = rebuild_formula_with_data_args(cell.formula, new_args)
         if new_formula is None or new_formula == cell.formula:
             continue
-        patches.append(
-            GeometricPatch(
-                address=cell.address,
-                old_formula=cell.formula,
-                new_formula=new_formula,
-                action=action,
-            )
-        )
+        patches.append(GeometricPatch(address=cell.address, old_formula=cell.formula, new_formula=new_formula, action=action))
         adj[key] = _adj_for(cell.formula, new_args, live_keys, sheet_name)
         if action == "remove":
             working.pop(key, None)
@@ -441,7 +360,4 @@ def compute_sheet_repair(
     # Drop keys that are no longer on the sheet (moved or deleted).
     working = {addr: rec for addr, rec in working.items() if addr in live_keys}
 
-    return (
-        tuple(patches),
-        working,
-    )
+    return (tuple(patches), working)

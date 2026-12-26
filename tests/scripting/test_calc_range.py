@@ -11,14 +11,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from plugin.calc.calc_addin_data import pack_calc_data_for_wire
-from plugin.scripting.calc_range import (
-    CalcRange,
-    dataframe_to_labeled_grid,
-    ensure_rectangular_2d,
-    materialize_inputs,
-    pack_calc_range_envelope,
-    result_to_calc_grid,
-)
+from plugin.scripting.calc_range import CalcRange, dataframe_to_labeled_grid, ensure_rectangular_2d, materialize_inputs, pack_calc_range_envelope, result_to_calc_grid
 from plugin.scripting.payload_codec import PAYLOAD_DATAFRAME, is_calc_range_payload
 from plugin.scripting.venv.coerce import grid_to_dataframe
 from tests.harness.strip_bundle import requires_asserts
@@ -112,11 +105,7 @@ def test_materialize_inputs_one_input_per_formula_argument(wire, expected):
 
 
 def test_dataframe_egress_includes_header_row():
-    envelope = {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": ["A", "B"],
-        "data": [[1, 2], [3, 4]],
-    }
+    envelope = {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["A", "B"], "data": [[1, 2], [3, 4]]}
     grid = result_to_calc_grid(envelope)
     assert grid == [["A", "B"], [1, 2], [3, 4]]
     assert dataframe_to_labeled_grid(["X"], [[9]]) == [["X"], [9]]
@@ -125,11 +114,7 @@ def test_dataframe_egress_includes_header_row():
 def test_result_to_calc_grid_ndarray_body_is_data():
     """A leftover ndarray body is the grid, not an empty body under the header."""
     np = pytest.importorskip("numpy")
-    envelope = {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": ["a", "b"],
-        "data": np.array([[1.0, 2.0], [3.0, 4.0]]),
-    }
+    envelope = {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["a", "b"], "data": np.array([[1.0, 2.0], [3.0, 4.0]])}
     assert result_to_calc_grid(envelope) == [["a", "b"], [1.0, 2.0], [3.0, 4.0]]
     bare = result_to_calc_grid(np.arange(3))
     assert bare == [0, 1, 2]
@@ -199,8 +184,8 @@ def test_calc_range_1x1_arithmetic_and_scalar_returns():
     assert 5 // data == 2
     assert data % 2 == 0
     assert 5 % data == 1
-    assert data ** 3 == 8
-    assert 3 ** data == 9
+    assert data**3 == 8
+    assert 3**data == 9
     assert -data == -2
     assert +data == 2
     assert abs(data) == 2
@@ -448,10 +433,7 @@ def test_materialize_calc_range_split_grid_inner():
     from plugin.scripting.payload_codec import host_pack_data
 
     grid = [[1, 2], [3, 4]]
-    wire = pack_calc_range_envelope(
-        grid,
-        address="  Sheet1.A1  ",
-    )
+    wire = pack_calc_range_envelope(grid, address="  Sheet1.A1  ")
     wire["data"] = host_pack_data(wire["data"], force="always")
     rng = materialize_calc_range(wire)
     assert rng.values == [[1, 2], [3, 4]]
@@ -584,11 +566,7 @@ def test_result_to_calc_grid_total_egress():
     """result_to_calc_grid handles dataframe with None body, iterables, and scalars."""
 
     # DataFrame payload with None body -> header row only
-    df_wire = {
-        "__wa_payload__": "dataframe",
-        "columns": ["colA", "colB"],
-        "data": None,
-    }
+    df_wire = {"__wa_payload__": "dataframe", "columns": ["colA", "colB"], "data": None}
     assert result_to_calc_grid(df_wire) == [["colA", "colB"]]
 
     # Generator / set -> list
@@ -600,8 +578,6 @@ def test_result_to_calc_grid_total_egress():
     assert result_to_calc_grid(42) == 42
     assert result_to_calc_grid("text") == "text"
     assert result_to_calc_grid(None) is None
-
-
 
 
 def test_whole_number_cells_arrive_as_int():
@@ -627,24 +603,14 @@ def test_whole_number_cells_arrive_as_int():
 def _require_pandas_and_numpy(request: pytest.FixtureRequest) -> None:
     # Host-side calc_range helpers are NumPy-free (calc_range.py:11); keep their
     # verification tests running without pandas or numpy.
-    if request.function in {
-        test_ensure_rectangular_2d_invariants,
-        test_ensure_rectangular_2d_string_row_is_one_cell,
-        test_calc_range_packing_contracts,
-    }:
+    if request.function in {test_ensure_rectangular_2d_invariants, test_ensure_rectangular_2d_string_row_is_one_cell, test_calc_range_packing_contracts}:
         return
     pytest.importorskip("pandas")
     pytest.importorskip("numpy")
 
 
 @pytest.mark.verification
-@given(grid=st.one_of(
-    st.none(),
-    st.integers(),
-    st.text(),
-    st.lists(st.integers()),
-    st.lists(st.lists(st.integers())),
-))
+@given(grid=st.one_of(st.none(), st.integers(), st.text(), st.lists(st.integers()), st.lists(st.lists(st.integers()))))
 def test_ensure_rectangular_2d_invariants(grid) -> None:
     res = ensure_rectangular_2d(grid)
     assert isinstance(res, list)

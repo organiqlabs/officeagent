@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Live image_get page=N on Draw and Impress (GraphicExportFilter on XDrawPage)."""
+
 import base64
 
 from plugin.testing_runner import native_test

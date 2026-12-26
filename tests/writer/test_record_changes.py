@@ -328,19 +328,18 @@ def test_redline_kinds_covering():
     text = _FakeText()
     bad_text = _FakeText(raise_on_compare=True)
     target = _FakePoint(5, 10, text=text)
-    doc = _FakeRedlineDoc([
-        _FakeRL("Delete", _FakePoint(0, 0, text=text), _FakePoint(15, 15, text=text)),   # covers
-        _FakeRL("Insert", _FakePoint(5, 5, text=text), _FakePoint(10, 10, text=text)),   # exact match covers
-        _FakeRL("Format", _FakePoint(6, 6, text=text), _FakePoint(12, 12, text=text)),   # starts after target
-        _FakeRL("Format", _FakePoint(0, 0, text=bad_text), _FakePoint(15, 15, text=bad_text)),  # compare raises -> skipped
-    ])
+    doc = _FakeRedlineDoc(
+        [
+            _FakeRL("Delete", _FakePoint(0, 0, text=text), _FakePoint(15, 15, text=text)),  # covers
+            _FakeRL("Insert", _FakePoint(5, 5, text=text), _FakePoint(10, 10, text=text)),  # exact match covers
+            _FakeRL("Format", _FakePoint(6, 6, text=text), _FakePoint(12, 12, text=text)),  # starts after target
+            _FakeRL("Format", _FakePoint(0, 0, text=bad_text), _FakePoint(15, 15, text=bad_text)),  # compare raises -> skipped
+        ]
+    )
     assert redline_kinds_covering(redline_spans(doc), target) == {"Delete", "Insert"}
 
     # Every redline stays referenced until the scan finishes (held_redlines).
-    streaming_doc, released, seen = _streaming_doc(
-        ("Insert", _FakePoint(0, 0, text=text), _FakePoint(2, 2, text=text)),
-        ("Delete", _FakePoint(3, 3, text=text), _FakePoint(5, 5, text=text)),
-    )
+    streaming_doc, released, seen = _streaming_doc(("Insert", _FakePoint(0, 0, text=text), _FakePoint(2, 2, text=text)), ("Delete", _FakePoint(3, 3, text=text), _FakePoint(5, 5, text=text)))
     assert len(redline_spans(streaming_doc)) == 2
     assert seen == [False]
     assert released == [True]
@@ -379,16 +378,19 @@ def test_overlaps_foreign_insertion():
     ranges = [_FakeRange(10, 20, text=text), _FakeRange(40, 50, text=text)]
 
     # Own author and non-Insert redlines are ignored even when overlapping.
-    assert overlaps_foreign_insertion(_FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(12, text=text), _FakePoint(18, text=text), author="OfficeAgent"),
-        _FakeRL("Delete", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice"),
-        _FakeRL("Format", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice"),
-    ]), ranges, "OfficeAgent") is False
+    assert (
+        overlaps_foreign_insertion(
+            _FakeRedlineDoc(
+                [_FakeRL("Insert", _FakePoint(12, text=text), _FakePoint(18, text=text), author="OfficeAgent"), _FakeRL("Delete", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice"), _FakeRL("Format", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice")]
+            ),
+            ranges,
+            "OfficeAgent",
+        )
+        is False
+    )
 
     # Later range in a multi-range target is also checked.
-    assert overlaps_foreign_insertion(_FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice"),
-    ]), ranges, "OfficeAgent") is True
+    assert overlaps_foreign_insertion(_FakeRedlineDoc([_FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice")]), ranges, "OfficeAgent") is True
 
     # One insertion that cannot be compared or read is skipped, so it does not mark the
     # ranges as overlapped; a readable overlapping one after it still counts.
@@ -396,10 +398,7 @@ def test_overlaps_foreign_insertion():
     incomparable = _FakeRL("Insert", _FakePoint(0, text=bad_text), _FakePoint(5, text=bad_text), author="Alice")
     unreadable = _FakeRL("Insert", object(), object(), author="Alice")
     assert overlaps_foreign_insertion(_FakeRedlineDoc([incomparable, unreadable]), ranges, "OfficeAgent") is False
-    assert overlaps_foreign_insertion(_FakeRedlineDoc([
-        incomparable,
-        _FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice"),
-    ]), ranges, "OfficeAgent") is True
+    assert overlaps_foreign_insertion(_FakeRedlineDoc([incomparable, _FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice")]), ranges, "OfficeAgent") is True
 
     class _DisposedRL:
         def getPropertyValue(self, name):
@@ -427,17 +426,10 @@ def test_redline_kinds_covering_table_start():
     end.getText.return_value = text
 
     rl = MagicMock()
-    rl.getPropertyValue.side_effect = lambda k: {
-        "RedlineStart": table,
-        "RedlineEnd": end,
-        "RedlineType": "Delete",
-    }[k]
+    rl.getPropertyValue.side_effect = lambda k: {"RedlineStart": table, "RedlineEnd": end, "RedlineType": "Delete"}[k]
     redlines = MagicMock()
     redlines.getCount.return_value = 1
-    redlines.createEnumeration.return_value = MagicMock(
-        hasMoreElements=MagicMock(side_effect=[True, False]),
-        nextElement=MagicMock(return_value=rl),
-    )
+    redlines.createEnumeration.return_value = MagicMock(hasMoreElements=MagicMock(side_effect=[True, False]), nextElement=MagicMock(return_value=rl))
     doc = MagicMock()
     doc.getRedlines.return_value = redlines
     target = MagicMock()
@@ -469,9 +461,7 @@ def test_redline_kinds_covering_table_start():
         ("Format", 1, 7, 5, False, None, False),
     ],
 )
-def test_tracked_change_before_point(
-    kind, start_pos, end_pos, point_pos, at_para_start, prev_end_pos, expected
-):
+def test_tracked_change_before_point(kind, start_pos, end_pos, point_pos, at_para_start, prev_end_pos, expected):
     from plugin.writer.record_changes import tracked_change_before_point
 
     text = _FakeText()
@@ -496,12 +486,12 @@ def test_tracked_change_before_point(
         ("Insert", 1, 10, 3, 7, True, False),
         ("Delete", 1, 10, 3, 7, True, False),
         ("Insert", 3, 10, 3, 7, False, False),  # equal start
-        ("Delete", 1, 7, 3, 7, False, False),   # equal end
-        ("Insert", 4, 6, 3, 7, False, False),   # inside span
-        ("Delete", 0, 2, 3, 7, False, False),   # before span
+        ("Delete", 1, 7, 3, 7, False, False),  # equal end
+        ("Insert", 4, 6, 3, 7, False, False),  # inside span
+        ("Delete", 0, 2, 3, 7, False, False),  # before span
         ("Insert", 8, 12, 3, 7, False, False),  # after span
         ("Format", 1, 10, 3, 7, False, False),  # Format ignored
-        ("Delete", 1, 10, 3, 7, False, True),   # comparison raising -> False
+        ("Delete", 1, 10, 3, 7, False, True),  # comparison raising -> False
     ],
 )
 def test_tracked_change_spans_past(kind, start_pos, end_pos, span_start, span_end, expected, raise_cmp):
@@ -510,12 +500,7 @@ def test_tracked_change_spans_past(kind, start_pos, end_pos, span_start, span_en
     text = _FakeText(raise_on_compare=raise_cmp)
     span = _FakePoint(span_start, span_end, text=text)
 
-    rl = _FakeRL(
-        kind,
-        _FakePoint(start_pos, start_pos, text=text),
-        _FakePoint(end_pos, end_pos, text=text),
-        author="Alice",
-    )
+    rl = _FakeRL(kind, _FakePoint(start_pos, start_pos, text=text), _FakePoint(end_pos, end_pos, text=text), author="Alice")
     doc = _FakeRedlineDoc([rl])
     assert tracked_change_spans_past(doc, span) is expected
 
@@ -546,9 +531,7 @@ def test_has_redline_covering_and_overlapping_skip_trailing_redlines():
     assert 3 not in redlines.read_indices and 4 not in redlines.read_indices
 
     # Boundary-touching redline [0, 10) does not overlap [10, 12).
-    edge_doc = _FakeRedlineDoc([
-        _FakeRL("Delete", _FakePoint(0, 0, text=text), _FakePoint(10, 10, text=text)),
-    ])
+    edge_doc = _FakeRedlineDoc([_FakeRL("Delete", _FakePoint(0, 0, text=text), _FakePoint(10, 10, text=text))])
     assert has_redline_overlapping(edge_doc, target) is False
 
     # Target past all redlines: none cover or overlap.
@@ -569,9 +552,7 @@ def test_has_redline_covering_and_overlapping_skip_trailing_redlines():
     # Header redline in a foreign XText is skipped for both overlapping and covering,
     # even when compareRegionStarts would not raise.
     header_text = _FakeText()
-    header_doc = _FakeRedlineDoc([
-        _FakeRL("Delete", _FakePoint(0, 0, text=header_text), _FakePoint(50, 50, text=header_text)),
-    ])
+    header_doc = _FakeRedlineDoc([_FakeRL("Delete", _FakePoint(0, 0, text=header_text), _FakePoint(50, 50, text=header_text))])
     assert has_redline_overlapping(header_doc, target) is False
     assert has_redline_covering(header_doc, target) is False
 
@@ -586,9 +567,7 @@ def test_tracked_change_scans_skip_foreign_text_without_throwing():
     body.createTextCursorByRange = lambda _r: cur
 
     # Foreign-text redline spans (1, 10) in node order around point 5 / span (3, 7) and does not raise.
-    doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(1, 1, text=header), _FakePoint(10, 10, text=header), author="Alice"),
-    ])
+    doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(1, 1, text=header), _FakePoint(10, 10, text=header), author="Alice")])
     assert tracked_change_before_point(doc, point) is False
     assert tracked_change_spans_past(doc, _FakePoint(3, 7, text=body)) is False
 
@@ -627,11 +606,9 @@ def test_redline_authors_per_range_reads_redlines_once():
     bad_text = _FakeText(raise_on_compare=True)
     r1 = _FakeRange(1, 5, text=text)
     r2 = _FakeRange(10, 15, text=text)
-    doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(2, 2, text=text), _FakePoint(4, 4, text=text), author="Alice"),
-        _FakeRL("Insert", _FakePoint(11, 11, text=text), _FakePoint(13, 13, text=text), author="Bob"),
-        _FakeRL("Insert", _FakePoint(0, 0, text=bad_text), _FakePoint(1, 1, text=bad_text), author="Carol"),
-    ])
+    doc = _FakeRedlineDoc(
+        [_FakeRL("Insert", _FakePoint(2, 2, text=text), _FakePoint(4, 4, text=text), author="Alice"), _FakeRL("Insert", _FakePoint(11, 11, text=text), _FakePoint(13, 13, text=text), author="Bob"), _FakeRL("Insert", _FakePoint(0, 0, text=bad_text), _FakePoint(1, 1, text=bad_text), author="Carol")]
+    )
     enum_calls = 0
     orig_get_redlines = doc.getRedlines
 
@@ -662,10 +639,7 @@ def test_tracked_change_scans_hold_every_redline_until_the_scan_ends(scan_fn):
     cur.goLeft.return_value = False
     text.createTextCursorByRange = lambda _r: cur
 
-    doc, released, seen = _streaming_doc(
-        ("Format", _FakePoint(0, 0, text=text), _FakePoint(2, 2, text=text)),
-        ("Insert", _FakePoint(1, 1, text=text), _FakePoint(8, 8, text=text)),
-    )
+    doc, released, seen = _streaming_doc(("Format", _FakePoint(0, 0, text=text), _FakePoint(2, 2, text=text)), ("Insert", _FakePoint(1, 1, text=text), _FakePoint(8, 8, text=text)))
     assert scan_fn(doc, point) is True
     assert seen == [False]
     assert released == [True]
@@ -674,11 +648,13 @@ def test_tracked_change_scans_hold_every_redline_until_the_scan_ends(scan_fn):
 def test_inside_insertion_by_respects_strict_and_same_text():
     body = _BoundedText(10, 50)
     header = _FakeText()
-    doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(15, 15, text=body), _FakePoint(25, 25, text=body), author="OfficeAgent"),
-        _FakeRL("Delete", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="OfficeAgent"),
-        _FakeRL("Insert", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="Other"),
-    ])
+    doc = _FakeRedlineDoc(
+        [
+            _FakeRL("Insert", _FakePoint(15, 15, text=body), _FakePoint(25, 25, text=body), author="OfficeAgent"),
+            _FakeRL("Delete", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="OfficeAgent"),
+            _FakeRL("Insert", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="Other"),
+        ]
+    )
 
     # Non-strict includes exact bounds; strict requires the insertion to extend past both ends.
     assert inside_insertion_by(doc, [_FakeRange(16, 24, text=body)], "OfficeAgent", strict=True) is True
@@ -818,10 +794,7 @@ def test_comment_portions_lists_only_comment_portions_in_paragraphs():
     p_end = _FakePortion("AnnotationEnd", 10, 11)
     p_in_table = _FakePortion("Annotation", 20, 21)
     text_range = MagicMock()
-    text_range.createEnumeration.return_value = FakeUnoEnum([
-        _FakePara([p_text, p_point, p_end], is_para=True),
-        _FakePara([p_in_table], is_para=False),
-    ])
+    text_range.createEnumeration.return_value = FakeUnoEnum([_FakePara([p_text, p_point, p_end], is_para=True), _FakePara([p_in_table], is_para=False)])
     assert comment_portions(text_range) == [p_point, p_end]
 
 
@@ -874,12 +847,8 @@ def test_agent_insertion_bounds_uses_insert_author_and_is_empty_without_review_a
 
     text = _FakeText()
     rng = _FakeRange(15, 25, text=text)
-    agent_doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="OfficeAgent"),
-    ])
-    other_doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="Other"),
-    ])
+    agent_doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="OfficeAgent")])
+    other_doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="Other")])
 
     bounds = agent_insertion_bounds(agent_doc)
     assert len(bounds) == 1
@@ -892,10 +861,7 @@ def test_agent_insertion_bounds_uses_insert_author_and_is_empty_without_review_a
 
 def test_starts_in_own_insertion_counts_only_the_recording_author(monkeypatch):
     body = _BoundedText(0, 100)
-    doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(10, 10, text=body), _FakePoint(30, 30, text=body), author="Counterparty"),
-        _FakeRL("Insert", _FakePoint(50, 50, text=body), _FakePoint(70, 70, text=body), author="Alice Smith"),
-    ])
+    doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(10, 10, text=body), _FakePoint(30, 30, text=body), author="Counterparty"), _FakeRL("Insert", _FakePoint(50, 50, text=body), _FakePoint(70, 70, text=body), author="Alice Smith")])
     counterparty_range = _FakeRange(15, 25, text=body)
     alice_range = _FakeRange(55, 65, text=body)
 
@@ -924,15 +890,7 @@ def test_follows_own_insertion_needs_an_uncommented_own_insertion_ending_the_pre
         cursor.getStart.return_value = _FakePoint(40, text=body)
         para = MagicMock()
         para.getText.return_value.createTextCursorByRange.return_value = cursor
-        doc = _FakeRedlineDoc([
-            _FakeRL(
-                "Insert",
-                _FakePoint(30, text=body),
-                _FakePoint(end, text=body),
-                author=author,
-                comment=comment,
-            ),
-        ])
+        doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(30, text=body), _FakePoint(end, text=body), author=author, comment=comment)])
         return follows_own_insertion(doc, para)
 
     assert ask("Alice Smith", 40) is True

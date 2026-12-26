@@ -38,11 +38,7 @@ class SearchNearbyFiles(ToolBase):
     """Hybrid keyword + semantic search over indexed paragraphs in the active document folder."""
 
     name: str | None = "research_search_nearby_files"
-    description: str = (
-        "Search the active folder index (keyword BM25/NEAR + semantic embeddings, fused ranking). "
-        "Returns ranked doc_url, score, snippet, and optional para_index hint. "
-        "Use for cross-file discovery when filenames are unknown."
-    )
+    description: str = "Search the active folder index (keyword BM25/NEAR + semantic embeddings, fused ranking). Returns ranked doc_url, score, snippet, and optional para_index hint. Use for cross-file discovery when filenames are unknown."
     tier: str = "specialized"
     specialized_domain: ClassVar[str | None] = "document_research"
     specialized_cross_cutting: ClassVar[bool] = True
@@ -52,18 +48,9 @@ class SearchNearbyFiles(ToolBase):
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "Natural-language or keyword query."},
-            "k": {
-                "type": "integer",
-                "description": f"Maximum hits to return (default {_DEFAULT_SEARCH_K}, max {_MAX_SEARCH_K}).",
-            },
-            "near_slop": {
-                "type": "integer",
-                "description": f"Token gap for multi-word keyword leg (default {_DEFAULT_NEAR_SLOP}).",
-            },
-            "file_subset": {
-                "type": "string",
-                "description": "Optional basename token, an absolute path, or a file:// URL to restrict hits to matching files.",
-            },
+            "k": {"type": "integer", "description": f"Maximum hits to return (default {_DEFAULT_SEARCH_K}, max {_MAX_SEARCH_K})."},
+            "near_slop": {"type": "integer", "description": f"Token gap for multi-word keyword leg (default {_DEFAULT_NEAR_SLOP})."},
+            "file_subset": {"type": "string", "description": "Optional basename token, an absolute path, or a file:// URL to restrict hits to matching files."},
         },
         "required": ["query"],
     }
@@ -80,10 +67,7 @@ class SearchNearbyFiles(ToolBase):
         from plugin.framework.queue_executor import main
 
         if not folder_search_enabled():
-            return self._tool_error(
-                "Cross-file search is disabled. Enable Embeddings + FTS in Settings → Embeddings.",
-                code="FOLDER_SEARCH_DISABLED",
-            )
+            return self._tool_error("Cross-file search is disabled. Enable Embeddings + FTS in Settings → Embeddings.", code="FOLDER_SEARCH_DISABLED")
 
         query = kwargs.get("query")
         if not query:
@@ -99,19 +83,14 @@ class SearchNearbyFiles(ToolBase):
 
         from plugin.doc.document_research import ListingState, resolve_listing_state
         from plugin.doc.document_research_grep import resolve_grep_candidates
-        from plugin.embeddings.embeddings_cache import (
-            folder_store,
-            resolve_index_context,
-        )
+        from plugin.embeddings.embeddings_cache import folder_store, resolve_index_context
         from plugin.embeddings.embeddings_indexer import ensure_index_wakeup
         from plugin.embeddings.embedding_client import get_embedding_model
         from plugin.embeddings.embeddings_service import hybrid_search
         import pathlib
 
         def _resolve_context(state: ListingState) -> dict[str, Any]:
-            folder_key, db_path, meta_path, listing_root = resolve_index_context(
-                ctx.ctx, ctx.doc, listing_root=state.listing_root
-            )
+            folder_key, db_path, meta_path, listing_root = resolve_index_context(ctx.ctx, ctx.doc, listing_root=state.listing_root)
             if folder_key is None or db_path is None or meta_path is None:
                 return {"error": listing_root or "No folder context"}
 
@@ -131,12 +110,7 @@ class SearchNearbyFiles(ToolBase):
             allowed_urls: set[str] | None = None
             if file_subset:
                 subset = str(file_subset)
-                candidates, _truncated, err = resolve_grep_candidates(
-                    ctx.ctx,
-                    ctx.doc,
-                    file_subset=subset,
-                    state=state,
-                )
+                candidates, _truncated, err = resolve_grep_candidates(ctx.ctx, ctx.doc, file_subset=subset, state=state)
                 if err:
                     return {"error": err}
                 indexable = [c for c in candidates if os.path.splitext(c["path"])[1].lower() in ALL_INDEXABLE_EXTENSIONS]
@@ -161,12 +135,7 @@ class SearchNearbyFiles(ToolBase):
             if looks_empty:
                 return {"empty": True, "folder_key": folder_key}
 
-            return {
-                "search_path": store.search_path,
-                "folder_key": folder_key,
-                "allowed_urls": allowed_urls,
-                "model": embedding_model,
-            }
+            return {"search_path": store.search_path, "folder_key": folder_key, "allowed_urls": allowed_urls, "model": embedding_model}
 
         context_result = _resolve_context(resolve_listing_state(ctx.ctx, ctx.doc))
 
@@ -174,13 +143,7 @@ class SearchNearbyFiles(ToolBase):
             return self._tool_error(context_result["error"])
 
         if context_result.get("empty"):
-            return {
-                "status": "indexing",
-                "hits": [],
-                "folder_key": context_result["folder_key"],
-                "stale": True,
-                "message": "Folder index is building in the background. Retry research_search_nearby_files shortly.",
-            }
+            return {"status": "indexing", "hits": [], "folder_key": context_result["folder_key"], "stale": True, "message": "Folder index is building in the background. Retry research_search_nearby_files shortly."}
 
         search_path = context_result["search_path"]
         filter_urls = context_result["allowed_urls"]
@@ -196,16 +159,7 @@ class SearchNearbyFiles(ToolBase):
                 raise _FolderHybridSearchCancelled()
             # doc_url_filter applies before LIMIT; post-filtering the global top-k loses hits outside that window.
             try:
-                result = hybrid_search(
-                    ctx.ctx,
-                    search_path,
-                    str(query),
-                    k,
-                    model=model,
-                    near_slop=near_slop,
-                    cancel=scope,
-                    doc_url_filter=doc_url_filter,
-                )
+                result = hybrid_search(ctx.ctx, search_path, str(query), k, model=model, near_slop=near_slop, cancel=scope, doc_url_filter=doc_url_filter)
             except Exception as exc:
                 log.exception("research_search_nearby_files failed")
                 raise _FolderHybridSearchFailed(str(exc)) from exc
@@ -239,9 +193,4 @@ class SearchNearbyFiles(ToolBase):
         else:
             main.call(_wakeup)
 
-        return {
-            "status": "ok",
-            "hits": hits,
-            "folder_key": context_result["folder_key"],
-            "stale": False,
-        }
+        return {"status": "ok", "hits": hits, "folder_key": context_result["folder_key"], "stale": False}

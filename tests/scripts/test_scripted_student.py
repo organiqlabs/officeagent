@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Playback tests for the scripted eval student (no soffice, no API)."""
+
 from __future__ import annotations
 
 import sys
@@ -32,9 +33,7 @@ def test_task_kind_from_task_id() -> None:
 def test_scripts_cover_all_examples() -> None:
     """String rows have a replay. The flag is LO-only and has no script."""
     ids = {ex["task_id"] for ex in ALL_EXAMPLES}
-    string_ids = {
-        ex["task_id"] for ex in ALL_EXAMPLES if ex.get("backend", "string") != "lo"
-    }
+    string_ids = {ex["task_id"] for ex in ALL_EXAMPLES if ex.get("backend", "string") != "lo"}
     assert string_ids <= set(SCRIPTS)
     assert "python_shapes_flag" in ids
     assert "python_shapes_flag" not in SCRIPTS
@@ -59,14 +58,8 @@ def test_unknown_task_raises() -> None:
 
 def test_tax_and_sort_use_production_names() -> None:
     sort_round = SCRIPTS["data_sorting"][0]
-    assert sort_round["tool_calls"][0]["function"]["name"] == (
-        "delegate_to_subagent"
-    )
-    tax_names = [
-        tc["function"]["name"]
-        for rnd in SCRIPTS["tax_column"]
-        for tc in (rnd.get("tool_calls") or [])
-    ]
+    assert sort_round["tool_calls"][0]["function"]["name"] == ("delegate_to_subagent")
+    tax_names = [tc["function"]["name"] for rnd in SCRIPTS["tax_column"] for tc in (rnd.get("tool_calls") or [])]
     assert "write_range" in tax_names
     assert "get_sheet_summary" in tax_names
 
@@ -118,18 +111,7 @@ def test_scripted_flowchart_inner_loop_nests_shapes() -> None:
     from llm_chat_eval import run_llm_chat_eval
 
     ex = next(row for row in ALL_EXAMPLES if row["task_id"] == "flowchart_gen")
-    _doc, _usage, err, trace = run_llm_chat_eval(
-        system_prompt="eval",
-        document_content=ex["document_content"],
-        user_question=ex["user_question"],
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        model="scripted",
-        backend="string",
-        student="scripted",
-        task_id="flowchart_gen",
-        verbose=False,
-    )
+    _doc, _usage, err, trace = run_llm_chat_eval(system_prompt="eval", document_content=ex["document_content"], user_question=ex["user_question"], endpoint="https://openrouter.ai/api/v1", api_key="", model="scripted", backend="string", student="scripted", task_id="flowchart_gen", verbose=False)
     assert err is None
     names = [item["name"] for item in trace]
     assert "delegate_to_subagent" in names
@@ -172,17 +154,7 @@ def test_writer_minimal_scripted_apply_task() -> None:
 
     ex = next(row for row in ALL_EXAMPLES if row["task_id"] == "table_from_mess")
     _doc, _usage, err, trace = run_llm_chat_eval(
-        system_prompt="eval",
-        document_content=ex["document_content"],
-        user_question=ex["user_question"],
-        endpoint="https://openrouter.ai/api/v1",
-        api_key="",
-        model="scripted",
-        backend="string",
-        student="scripted",
-        task_id="table_from_mess",
-        tools_spec="writer_minimal",
-        verbose=False,
+        system_prompt="eval", document_content=ex["document_content"], user_question=ex["user_question"], endpoint="https://openrouter.ai/api/v1", api_key="", model="scripted", backend="string", student="scripted", task_id="table_from_mess", tools_spec="writer_minimal", verbose=False
     )
     assert err is None
     assert any(item["name"] == "apply_content" for item in trace)

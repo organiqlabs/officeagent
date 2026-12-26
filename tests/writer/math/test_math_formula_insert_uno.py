@@ -61,11 +61,7 @@ def _first_math_formula(doc: Any) -> str:
 @native_test
 @with_native_doc("writer")
 def test_convert_mathml_to_starmath_fraction(ctx: Any, doc: Any) -> None:
-    mml = (
-        '<math xmlns="http://www.w3.org/1998/Math/MathML">'
-        "<mrow><mi>x</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow>"
-        "</math>"
-    )
+    mml = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>x</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow></math>'
     res = convert_mathml_to_starmath(ctx, mml)
     assert res.ok, res.error_message
     assert res.starmath.strip() == "{ x = { frac { 1 } { 2 } } }", res.starmath
@@ -74,13 +70,7 @@ def test_convert_mathml_to_starmath_fraction(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("writer")
 def test_replace_full_document_html_plus_inline_math(ctx: Any, doc: Any) -> None:
-    html = (
-        "<p>Hello</p>"
-        '<math xmlns="http://www.w3.org/1998/Math/MathML">'
-        "<mrow><mi>t</mi></mrow>"
-        "</math>"
-        "<p>World</p>"
-    )
+    html = '<p>Hello</p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>t</mi></mrow></math><p>World</p>'
     html_replace.replace_full_document(doc, ctx, html)
     assert _embed_count(doc) >= 1
     body = doc.getText().getString()
@@ -95,9 +85,7 @@ def test_insert_formula_readable_formula_property(ctx: Any, doc: Any) -> None:
     cur = text.createTextCursor()
     cur.gotoEnd(False)
 
-    insert_writer_math_formula(
-        doc, cur, "a + b", display_block=False
-    )
+    insert_writer_math_formula(doc, cur, "a + b", display_block=False)
     assert _embed_count(doc) >= 1
     f = _first_math_formula(doc)
     assert "a" in f and "b" in f
@@ -106,10 +94,7 @@ def test_insert_formula_readable_formula_property(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("writer")
 def test_display_math_inserts_embed(ctx: Any, doc: Any) -> None:
-    m = (
-        '<math display="block" xmlns="http://www.w3.org/1998/Math/MathML">'
-        "<mrow><mi>z</mi></mrow></math>"
-    )
+    m = '<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>z</mi></mrow></math>'
     html_replace.replace_full_document(doc, ctx, m)
     assert _embed_count(doc) >= 1
 
@@ -124,17 +109,8 @@ def test_apply_document_content_end_with_mathml(ctx: Any, doc: Any) -> None:
     text = doc.getText()
     text.setString("")
     ctx_tool = ToolContext(doc, ctx, "writer", get_services(), "test")
-    content = (
-        "<p>Intro</p>"
-        '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>q</mi></mrow></math>'
-        "<p>Outro</p>"
-    )
-    res = get_tools().execute(
-        "apply_content",
-        ctx_tool,
-        content=content,
-        target="end",
-    )
+    content = '<p>Intro</p><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>q</mi></mrow></math><p>Outro</p>'
+    res = get_tools().execute("apply_content", ctx_tool, content=content, target="end")
     assert res.get("status") == "ok", res
     body = doc.getText().getString()
     assert "Intro" in body and "Outro" in body
@@ -269,12 +245,7 @@ def test_apply_content_inline_math_keeps_space_after_formula_uno(ctx: Any, doc: 
         text.setString("")
         doc.setPropertyValue("RecordChanges", rec)
         try:
-            res = get_tools().execute(
-                "apply_content",
-                ctx_tool,
-                content=r"<p>pre \(x\) post</p>",
-                target="end",
-            )
+            res = get_tools().execute("apply_content", ctx_tool, content=r"<p>pre \(x\) post</p>", target="end")
             assert res.get("status") == "ok", res
             para_portions = []
             te = text.createEnumeration()
@@ -308,10 +279,7 @@ def test_apply_content_inline_math_keeps_space_after_formula_uno(ctx: Any, doc: 
 @native_test
 @with_native_doc("writer")
 def test_mathml_without_default_xmlns_converts_uno(ctx: Any, doc: Any) -> None:
-    for mml in (
-        "<math><mi>x</mi><mo>+</mo><mi>y</mi></math>",
-        "<math xmlns=''><mi>x</mi><mo>+</mo><mi>y</mi></math>",
-    ):
+    for mml in ("<math><mi>x</mi><mo>+</mo><mi>y</mi></math>", "<math xmlns=''><mi>x</mi><mo>+</mo><mi>y</mi></math>"):
         res = convert_mathml_to_starmath(ctx, mml)
         assert res.ok, res.error_message
         assert res.starmath.strip() == "x + y", res.starmath
@@ -388,8 +356,8 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
                 ctx_tool,
                 content=(
                     r'<h1 data-lo-style="Heading1">Title \(\theta\)</h1>'
-                    r'<ul><li>one \(x\)</li><li>two</li></ul>'
-                    r'<table><tr><td>cell \(y\)</td><td>right</td></tr></table>'
+                    r"<ul><li>one \(x\)</li><li>two</li></ul>"
+                    r"<table><tr><td>cell \(y\)</td><td>right</td></tr></table>"
                 ),
                 target="end",
             )
@@ -400,11 +368,7 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
             assert "cell" in a1.getString()
             paras4 = body_paragraphs(text)
             assert paras4[extra].getPropertyValue("ParaStyleName") == "Heading 1"
-            list_paras = [
-                p
-                for p in paras4
-                if (p.getPropertyValue("NumberingStyleName") or "").strip().lower() not in ("", "outline")
-            ]
+            list_paras = [p for p in paras4 if (p.getPropertyValue("NumberingStyleName") or "").strip().lower() not in ("", "outline")]
             assert len(list_paras) == 2
             embeds = doc.getEmbeddedObjects()
             assert any(uno_same(embeds.getByIndex(i).getAnchor().getText(), a1) for i in range(embeds.getCount()))
@@ -426,17 +390,12 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
                 assert _embed_count(doc) == 0 and not text.getString().strip()
 
             # 6. Inline search replace mid-paragraph (with and without edge whitespace, Accept and Reject)
-            for new_c, expected_portions in (
-                (r"\(x\)", ["hello ", "Frame", " world"]),
-                (r" \(x\) ", ["hello  ", "Frame", "  world"]),
-            ):
+            for new_c, expected_portions in ((r"\(x\)", ["hello ", "Frame", " world"]), (r" \(x\) ", ["hello  ", "Frame", "  world"])):
                 _clear_untracked()
                 doc.setPropertyValue("RecordChanges", False)
                 text.setString("hello MATCH world")
                 doc.setPropertyValue("RecordChanges", rec)
-                r6 = get_tools().execute(
-                    "apply_content", ctx_tool, target="search", old_content="MATCH", content=new_c
-                )
+                r6 = get_tools().execute("apply_content", ctx_tool, target="search", old_content="MATCH", content=new_c)
                 assert r6.get("status") == "ok", r6
                 paras6 = body_paragraphs(text)
                 assert len(paras6) == 1
@@ -450,9 +409,7 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
                     doc.setPropertyValue("RecordChanges", False)
                     text.setString("hello MATCH world")
                     doc.setPropertyValue("RecordChanges", True)
-                    r6_rej = get_tools().execute(
-                        "apply_content", ctx_tool, target="search", old_content="MATCH", content=new_c
-                    )
+                    r6_rej = get_tools().execute("apply_content", ctx_tool, target="search", old_content="MATCH", content=new_c)
                     assert r6_rej.get("status") == "ok", r6_rej
                     reject_all_changes(doc, ctx)
                     assert text.getString() == "hello MATCH world"
@@ -467,9 +424,7 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
             cur_h.gotoEnd(True)
             cur_h.setPropertyValue("ParaStyleName", "Heading 1")
             doc.setPropertyValue("RecordChanges", rec)
-            r6h = get_tools().execute(
-                "apply_content", ctx_tool, target="search", old_content="Old title", content="<b>New title</b>\n"
-            )
+            r6h = get_tools().execute("apply_content", ctx_tool, target="search", old_content="Old title", content="<b>New title</b>\n")
             assert r6h.get("status") == "ok", r6h
             if rec:
                 accept_all_changes(doc, ctx)
@@ -486,9 +441,7 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
             text.insertTextContent(text.getEnd(), tbl7, False)
             tbl7.getCellByName("A1").setString("cell MATCH end")
             doc.setPropertyValue("RecordChanges", rec)
-            r7 = get_tools().execute(
-                "apply_content", ctx_tool, target="search", old_content="MATCH", content=r"\(x\)"
-            )
+            r7 = get_tools().execute("apply_content", ctx_tool, target="search", old_content="MATCH", content=r"\(x\)")
             assert r7.get("status") == "ok", r7
             a1_7 = tbl7.getCellByName("A1")
             if rec:
@@ -510,9 +463,7 @@ def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any
             doc.setPropertyValue("RecordChanges", rec)
             failed = MathConversionResult(False, None, "bad tex")
             with patch("plugin.writer.html_import.convert_latex_to_starmath", return_value=failed):
-                r8 = get_tools().execute(
-                    "apply_content", ctx_tool, target="search", old_content="MATCH", content=r"\(bad\)"
-                )
+                r8 = get_tools().execute("apply_content", ctx_tool, target="search", old_content="MATCH", content=r"\(bad\)")
             assert r8.get("status") == "ok", r8
             if rec:
                 accept_all_changes(doc, ctx)
@@ -557,10 +508,7 @@ def test_position_before_after_math_uno(ctx: Any, doc: Any) -> None:
                 _reset("mid MATCH end")
                 base_embeds = _embed_count(doc)
                 doc.setPropertyValue("RecordChanges", rec)
-                res = apply_tool.execute(
-                    tool_ctx,
-                    target="search", old_content="MATCH", content=r"\(x^2\)", position=pos,
-                )
+                res = apply_tool.execute(tool_ctx, target="search", old_content="MATCH", content=r"\(x^2\)", position=pos)
                 assert res.get("status") == "ok", res
                 assert res.get("inserted") is True, res
                 assert len(res.get("math_objects") or []) == 1, res
@@ -582,10 +530,7 @@ def test_position_before_after_math_uno(ctx: Any, doc: Any) -> None:
                 _reset("mid MATCH end")
                 base_embeds = _embed_count(doc)
                 doc.setPropertyValue("RecordChanges", rec)
-                res_blk = apply_tool.execute(
-                    tool_ctx,
-                    target="search", old_content="MATCH", content=r"<p>A \(x\) B</p>", position=pos,
-                )
+                res_blk = apply_tool.execute(tool_ctx, target="search", old_content="MATCH", content=r"<p>A \(x\) B</p>", position=pos)
                 assert res_blk.get("status") == "ok", res_blk
                 assert len(res_blk.get("math_objects") or []) == 1, res_blk
                 paras = body_paragraphs(text)
@@ -607,10 +552,7 @@ def test_position_before_after_math_uno(ctx: Any, doc: Any) -> None:
                 _reset("mid MATCH end")
                 base_embeds = _embed_count(doc)
                 doc.setPropertyValue("RecordChanges", rec)
-                res_disp = apply_tool.execute(
-                    tool_ctx,
-                    target="search", old_content="MATCH", content="$$y=1$$", position=pos,
-                )
+                res_disp = apply_tool.execute(tool_ctx, target="search", old_content="MATCH", content="$$y=1$$", position=pos)
                 assert res_disp.get("status") == "ok", res_disp
                 assert len(res_disp.get("math_objects") or []) == 1, res_disp
                 paras = body_paragraphs(text)
@@ -714,14 +656,7 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
         doc.getUndoManager().clear()
 
     def _snapshot() -> list[tuple[str, int, list[str]]]:
-        return [
-            (
-                str(el.getPropertyValue("ParaStyleName")),
-                int(el.getPropertyValue("OutlineLevel")),
-                _merged_portions(el),
-            )
-            for el in body_paragraphs(text)
-        ]
+        return [(str(el.getPropertyValue("ParaStyleName")), int(el.getPropertyValue("OutlineLevel")), _merged_portions(el)) for el in body_paragraphs(text)]
 
     def _assert_redlines_only_insert_delete() -> None:
         re_enum = doc.getRedlines().createEnumeration()
@@ -759,12 +694,7 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
             finally:
                 um.leaveUndoContext()
             snap = _snapshot()
-            assert snap == [
-                ("Text body", 0, ["intro"]),
-                ("Text body", 0, ["Frame"]),
-                ("Heading 1", 1, ["Alpha Beta"]),
-                ("Text body", 0, ["tail"]),
-            ], (rec, snap)
+            assert snap == [("Text body", 0, ["intro"]), ("Text body", 0, ["Frame"]), ("Heading 1", 1, ["Alpha Beta"]), ("Text body", 0, ["tail"])], (rec, snap)
             assert body_paragraphs(text)[1].getPropertyValue("ParaAdjust") == 3
             _restore_and_check(rec, before_snap, before_adj)
 
@@ -776,12 +706,7 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
                 res = apply_tool.execute(tool_ctx, target="search", old_content="Alpha", content="$$y=1$$")
                 assert res.get("status") == "ok", res
                 snap = _snapshot()
-                assert snap == [
-                    ("Text body", 0, ["intro"]),
-                    ("Text body", 0, ["Frame"]),
-                    ("Heading 1", 1, [" Beta"]),
-                    ("Text body", 0, ["tail"]),
-                ], snap
+                assert snap == [("Text body", 0, ["intro"]), ("Text body", 0, ["Frame"]), ("Heading 1", 1, [" Beta"]), ("Text body", 0, ["tail"])], snap
                 assert body_paragraphs(text)[1].getPropertyValue("ParaAdjust") == 3
                 _restore_and_check(False, before_snap, before_adj)
 
@@ -802,16 +727,8 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
                 finally:
                     um.leaveUndoContext()
                 snap = _snapshot()
-                expected_tail = (
-                    [(custom_style_name, 1, ["Beta"])] if where == "middle" else []
-                )
-                assert snap == [
-                    ("Text body", 0, ["intro"]),
-                    (custom_style_name, 1, ["Alpha" if where == "middle" else "AlphaBeta"]),
-                    ("Text body", 0, ["Frame"]),
-                    *expected_tail,
-                    ("Text body", 0, ["tail"]),
-                ], (rec, where, snap)
+                expected_tail = [(custom_style_name, 1, ["Beta"])] if where == "middle" else []
+                assert snap == [("Text body", 0, ["intro"]), (custom_style_name, 1, ["Alpha" if where == "middle" else "AlphaBeta"]), ("Text body", 0, ["Frame"]), *expected_tail, ("Text body", 0, ["tail"])], (rec, where, snap)
                 assert body_paragraphs(text)[2].getPropertyValue("ParaAdjust") == 3
                 _restore_and_check(rec, before_snap, before_adj)
 
@@ -823,11 +740,7 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
             res = apply_tool.execute(tool_ctx, target="end", content="<h1>$$a$$ $$b$$ Title</h1>")
             assert res.get("status") == "ok", res
             snap = _snapshot()
-            assert snap[-3:] == [
-                ("Text body", 0, ["Frame"]),
-                ("Text body", 0, ["Frame"]),
-                ("Heading 1", 1, ["Title"]),
-            ], (rec, snap)
+            assert snap[-3:] == [("Text body", 0, ["Frame"]), ("Text body", 0, ["Frame"]), ("Heading 1", 1, ["Title"])], (rec, snap)
             paras = body_paragraphs(text)
             assert paras[-3].getPropertyValue("ParaAdjust") == 3
             assert paras[-2].getPropertyValue("ParaAdjust") == 3
@@ -846,13 +759,7 @@ def test_display_math_in_heading_stays_out_of_outline_uno(ctx: Any, doc: Any) ->
             finally:
                 um.leaveUndoContext()
             snap = _snapshot()
-            assert snap == [
-                ("Text body", 0, ["intro"]),
-                ("Heading 1", 1, ["Alpha"]),
-                ("Text body", 0, ["Frame"]),
-                ("Text body", 0, ["Frame"]),
-                ("Text body", 0, ["tail"]),
-            ], (rec, snap)
+            assert snap == [("Text body", 0, ["intro"]), ("Heading 1", 1, ["Alpha"]), ("Text body", 0, ["Frame"]), ("Text body", 0, ["Frame"]), ("Text body", 0, ["tail"])], (rec, snap)
             paras = body_paragraphs(text)
             assert paras[2].getPropertyValue("ParaAdjust") == 3
             assert paras[3].getPropertyValue("ParaAdjust") == 3

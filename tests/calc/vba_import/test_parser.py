@@ -108,10 +108,7 @@ def test_expression(source, expected):
         ("If a Then x = 1 Else x = 2", If(2, (Branch(2, A, (Assign(2, X, ONE),)),), (Assign(2, X, TWO),))),
         ("If a Then: x = 1: x = 2", If(2, (Branch(2, A, (Assign(2, X, ONE), Assign(2, X, TWO))),), None)),
         ("If a Then\nx = 1\nElseIf b Then\nx = 2\nElse: x = 3\nEnd If", If(2, (Branch(2, A, (Assign(3, X, ONE),)), Branch(4, B, (Assign(5, X, TWO),))), (Assign(6, X, THREE),))),
-        (
-            "Select Case a\nCase 1, 2: x = 1\nCase 1 To 3, Is > 2\nCase Else\nx = 2\nEnd Select",
-            Select(2, A, (Case(3, (ONE, TWO), (Assign(3, X, ONE),)), Case(4, (Span(ONE, THREE), CaseIs(">", TWO)), ()), Case(5, None, (Assign(6, X, TWO),)))),
-        ),
+        ("Select Case a\nCase 1, 2: x = 1\nCase 1 To 3, Is > 2\nCase Else\nx = 2\nEnd Select", Select(2, A, (Case(3, (ONE, TWO), (Assign(3, X, ONE),)), Case(4, (Span(ONE, THREE), CaseIs(">", TWO)), ()), Case(5, None, (Assign(6, X, TWO),))))),
         ("For x = 1 To 2 Step 3\nExit For\nNext x", For(2, X, ONE, TWO, THREE, (Exit(3, "for"),))),
         ("For x = 1 To 2: For c = 1 To 3: Next c, x", For(2, X, ONE, TWO, None, (For(2, C, ONE, THREE, None, ()),))),
         ("For Each x In a\nNext", ForEach(2, X, A, ())),
@@ -182,7 +179,10 @@ def test_the_end_is_not_in_a_comment_or_a_text(line):
 
 def test_conditional_and_unreadable_module_constants():
     """Constants inside #If keep their names with a refused value; unreadable Enum members and what follows are left out."""
-    module = parse_module("Module1", "Enum Size\n  Small\n  Big = 1 +* 2\n  Huge\nEnd Enum\n#If Mac Then\nConst Sep = 1\nDim total\n#Else\n#If Win64 Then\n#End If\nConst Sep = 2\nEnum Fee\n  Low = 1\nEnd Enum\n#End If\nEnum Mode\n#If Mac Then\n  First\n#Else\n  First = 2\n#End If\n  Second\nEnd Enum\n#Const Test = 1\nConst Last = 3\n")
+    module = parse_module(
+        "Module1",
+        "Enum Size\n  Small\n  Big = 1 +* 2\n  Huge\nEnd Enum\n#If Mac Then\nConst Sep = 1\nDim total\n#Else\n#If Win64 Then\n#End If\nConst Sep = 2\nEnum Fee\n  Low = 1\nEnd Enum\n#End If\nEnum Mode\n#If Mac Then\n  First\n#Else\n  First = 2\n#End If\n  Second\nEnd Enum\n#Const Test = 1\nConst Last = 3\n",
+    )
     assert module.constants.keys() == {"small", "last", "sep", "low", "first", "second"} and module.variables == {"total"}
     assert module.constants["small"].value == Number("0") and module.constants["last"].value == THREE
     for name in ("sep", "low", "first", "second"):
@@ -191,22 +191,12 @@ def test_conditional_and_unreadable_module_constants():
 
 
 def test_module_level():
-    module = parse_module(
-        "Module1",
-        "Option Compare Text\nOption Base 1\nPublic Const Rate# = 2, Name = \"x\"\nDim total As Double, seen()\n"
-        'Private Declare PtrSafe Function Tick Lib "kernel32" () As Long\nType Point\n  x As Long\nEnd Type\nEnum Size\n  Small\n  Big = 3\n  Huge\nEnd Enum\n',
-    )
+    module = parse_module("Module1", 'Option Compare Text\nOption Base 1\nPublic Const Rate# = 2, Name = "x"\nDim total As Double, seen()\nPrivate Declare PtrSafe Function Tick Lib "kernel32" () As Long\nType Point\n  x As Long\nEnd Type\nEnum Size\n  Small\n  Big = 3\n  Huge\nEnd Enum\n')
     assert module == Module(
         "Module1",
         compare_text=True,
         lower_bound=1,
-        constants={
-            "rate": Variable("Rate", "double", value=TWO),
-            "name": Variable("Name", None, value=Text("x")),
-            "small": Variable("Small", "long", value=Number("0")),
-            "big": Variable("Big", "long", value=THREE),
-            "huge": Variable("Huge", "long", value=Number("4")),
-        },
+        constants={"rate": Variable("Rate", "double", value=TWO), "name": Variable("Name", None, value=Text("x")), "small": Variable("Small", "long", value=Number("0")), "big": Variable("Big", "long", value=THREE), "huge": Variable("Huge", "long", value=Number("4"))},
         variables={"total", "seen"},
         dll_functions={"tick"},
     )

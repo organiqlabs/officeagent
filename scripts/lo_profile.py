@@ -112,11 +112,7 @@ def seed_tree(tree: Path, profile: Path) -> None:
         raise RuntimeError("%s is missing; run make vendor" % vendor)
     # Use check_output directly: _run merges stderr into the returned file list.
     try:
-        raw = subprocess.check_output(
-            ["git", "-C", str(tree), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *_BUILD_INPUTS],
-            text=True,
-            timeout=60,
-        )
+        raw = subprocess.check_output(["git", "-C", str(tree), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *_BUILD_INPUTS], text=True, timeout=60)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
         raise RuntimeError("git ls-files failed for %s: %s" % (tree, exc)) from exc
     # Build in a private copy: build_oxt deletes and rewrites build/bundle and plugin/lib,

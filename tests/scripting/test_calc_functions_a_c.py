@@ -554,6 +554,8 @@ def test_averageifs_plain_nan_blank():
     assert calc.averageifs([float("nan"), 4.0], ["x", "x"], "x") == 4.0
     err_nan = calc.averageifs([1.0, DIV0_NAN], ["x", "x"], "x")
     assert isinstance(err_nan, float) and nan_error_code(err_nan) == 532
+
+
 def test_choosecols_chooserows():
     grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
     cr = CalcRange([[1, 2], [3, 4]])
@@ -759,20 +761,9 @@ def test_covar_and_pearson_no_pairs():
     [
         pytest.param(name, op, left, right, id=f"{name}_{case}")
         for name, op in (("eq", "="), ("ne", "<>"), ("lt", "<"), ("le", "<="), ("gt", ">"), ("ge", ">="))
-        for case, left, right in (
-            ("numbers", 2, 3),
-            ("equal_text_case", "Yes", "yes"),
-            ("blank_zero", CalcRange([[None]]), 0),
-            ("blank_empty", CalcRange([[None]]), ""),
-            ("number_vs_text", 999, "a"),
-            ("range_col", CalcRange([[1], [2], [None]]), 2),
-            ("error_token", "#N/A", 1),
-        )
+        for case, left, right in (("numbers", 2, 3), ("equal_text_case", "Yes", "yes"), ("blank_zero", CalcRange([[None]]), 0), ("blank_empty", CalcRange([[None]]), ""), ("number_vs_text", 999, "a"), ("range_col", CalcRange([[1], [2], [None]]), 2), ("error_token", "#N/A", 1))
     ]
-    + [
-        pytest.param("eq", "=", CalcText("#N/A"), "#N/A", id="eq_literal_error_text"),
-        pytest.param("ne", "<>", CalcText("#N/A"), "other", id="ne_literal_error_text"),
-    ],
+    + [pytest.param("eq", "=", CalcText("#N/A"), "#N/A", id="eq_literal_error_text"), pytest.param("ne", "<>", CalcText("#N/A"), "other", id="ne_literal_error_text")],
 )
 def test_comparison_helpers_are_compare_by_name(name, op, left, right):
     got = getattr(calc, name)(left, right)

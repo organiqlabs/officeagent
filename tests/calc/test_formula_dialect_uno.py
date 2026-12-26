@@ -9,11 +9,7 @@ from __future__ import annotations
 from plugin.calc.python.formula_edit import MAX_LITERAL_UNITS, PyFormula
 from plugin.framework.text_tokens import utf16_units
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    execute_calc_tool as _execute_calc_tool,
-    skip_if_py_worker_unavailable,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import execute_calc_tool as _execute_calc_tool, skip_if_py_worker_unavailable, with_native_doc
 
 
 @native_test
@@ -23,19 +19,7 @@ def test_excel_commas_nested_and_strings_uno(ctx, doc):
     sheet.getCellByPosition(0, 0).setValue(2)
     sheet.getCellByPosition(1, 0).setValue(10)
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {
-            "range": ["C1:C3"],
-            "values": [
-                ["=IF(SUM(A1,B1)>5,MAX(A1,B1),MIN(A1,B1))"],
-                ['=IF(A1>0,"a,b;c","no")'],
-                ['=TEXTJOIN(";",TRUE,A1:B1)'],
-            ],
-        },
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1:C3"], "values": [["=IF(SUM(A1,B1)>5,MAX(A1,B1),MIN(A1,B1))"], ['=IF(A1>0,"a,b;c","no")'], ['=TEXTJOIN(";",TRUE,A1:B1)']]})
     assert res.get("status") == "ok", res
     assert "error_cells" not in res, res
 
@@ -62,19 +46,7 @@ def test_excel_inline_arrays_and_calc_only_functions_uno(ctx, doc):
     assert arr_res.get("array_range") == "D1:E2", arr_res
     assert sheet.getCellRangeByPosition(3, 0, 4, 1).getDataArray() == ((1.0, 3.0), (2.0, 4.0))
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {
-            "range": ["C1:C3"],
-            "values": [
-                ["=SUM(A1:A2,{1,2;3,4})"],
-                ['=REGEX("abc","b","x")'],
-                ["=ISLEAPYEAR(DATE(2024,1,1))"],
-            ],
-        },
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C1:C3"], "values": [["=SUM(A1:A2,{1,2;3,4})"], ['=REGEX("abc","b","x")'], ["=ISLEAPYEAR(DATE(2024,1,1))"]]})
     assert res.get("status") == "ok", res
     assert "error_cells" not in res, res
     assert sheet.getCellByPosition(2, 0).getValue() == 13.0
@@ -96,22 +68,7 @@ def test_excel_cross_sheet_and_mixed_refs_uno(ctx, doc):
     active = doc.getCurrentController().getActiveSheet()
     active.getCellByPosition(1, 0).setValue(3)
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {
-            "range": ["D1:D6"],
-            "values": [
-                ["=Orders!A1*2"],
-                ["='My Sheet'!A1"],
-                ["=SUM(Orders!A1:A2,B1)"],
-                ["=SUM(Orders!A1:A2;B1)"],
-                ["=SUM(Orders.A1:A2,B1)"],
-                ["=IF($Orders.A1>0,1,0)"],
-            ],
-        },
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D1:D6"], "values": [["=Orders!A1*2"], ["='My Sheet'!A1"], ["=SUM(Orders!A1:A2,B1)"], ["=SUM(Orders!A1:A2;B1)"], ["=SUM(Orders.A1:A2,B1)"], ["=IF($Orders.A1>0,1,0)"]]})
     assert res.get("status") == "ok", res
     assert "error_cells" not in res, res
     assert active.getCellByPosition(3, 0).getValue() == 10.0
@@ -150,20 +107,7 @@ def test_invalid_mixed_and_calc_syntax_unchanged_uno(ctx, doc):
 
     # Calc syntax stays verbatim, including union (~), intersection (!),
     # string with comma, and inline array ({1;2|3;4}).
-    calc_res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {
-            "range": ["E1:E4"],
-            "values": [
-                ["=SUM(A1;B1)"],
-                ["=SUM(A1:A2~B1:B2)"],
-                ["=SUM(A1:B2!B1:C3)"],
-                ['=IF(A1>0;"a,b";0)'],
-            ],
-        },
-    )
+    calc_res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["E1:E4"], "values": [["=SUM(A1;B1)"], ["=SUM(A1:A2~B1:B2)"], ["=SUM(A1:B2!B1:C3)"], ['=IF(A1>0;"a,b";0)']]})
     assert calc_res.get("status") == "ok", calc_res
     assert "error_cells" not in calc_res, calc_res
     assert active.getCellByPosition(4, 0).getFormula() == "=SUM(A1;B1)"
@@ -175,12 +119,7 @@ def test_invalid_mixed_and_calc_syntax_unchanged_uno(ctx, doc):
     assert active.getCellByPosition(4, 3).getFormula() == '=IF(A1>0;"a,b";0)'
     assert active.getCellByPosition(4, 3).getString() == "a,b"
 
-    calc_arr = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["F1"], "values": "={1;2|3;4}", "array": True},
-    )
+    calc_arr = _execute_calc_tool(doc, ctx, "write_range", {"range": ["F1"], "values": "={1;2|3;4}", "array": True})
     assert calc_arr.get("status") == "ok", calc_arr
     assert calc_arr.get("array_range") == "F1:G2", calc_arr
     assert active.getCellRangeByPosition(5, 0, 6, 1).getDataArray() == ((1.0, 2.0), (3.0, 4.0))
@@ -212,12 +151,7 @@ def test_excel_fill_down_bulk_dynamic_array_and_roundtrip_uno(ctx, doc):
     assert sheet.getCellByPosition(2, 2).getFormula() == "=SUM(A3;B3)"
     assert sheet.getCellByPosition(2, 2).getValue() == 33.0
 
-    bulk_res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["D1:E2"], "values": [["=SUM(A1,B1)", "=A1*2"], ["=SUM(A2;B2)", "x"]]},
-    )
+    bulk_res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D1:E2"], "values": [["=SUM(A1,B1)", "=A1*2"], ["=SUM(A2;B2)", "x"]]})
     assert bulk_res.get("status") == "ok", bulk_res
     assert "error_cells" not in bulk_res, bulk_res
     assert sheet.getCellByPosition(3, 0).getValue() == 11.0
@@ -230,9 +164,7 @@ def test_excel_fill_down_bulk_dynamic_array_and_roundtrip_uno(ctx, doc):
     assert dyn_res.get("array_range") == "F1:F3", dyn_res
     assert sheet.getCellRangeByPosition(5, 0, 5, 2).getDataArray() == ((3.0,), (4.0,), (5.0,))
 
-    xlook_res = _execute_calc_tool(
-        doc, ctx, "write_range", {"range": ["G1"], "values": "=_xlfn.XLOOKUP(2,A1:A5,B1:B5)"}
-    )
+    xlook_res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["G1"], "values": "=_xlfn.XLOOKUP(2,A1:A5,B1:B5)"})
     assert xlook_res.get("status") == "ok", xlook_res
     assert sheet.getCellByPosition(6, 0).getValue() == 20.0
 
@@ -264,22 +196,12 @@ def test_excel_evaluate_conditional_and_named_range_uno(ctx, doc):
     assert eval_res.get("result") == 12.0
     assert eval_res.get("formula") == "=SUM(A1;B1)"
 
-    cf_res = _execute_calc_tool(
-        doc,
-        ctx,
-        "conditional_formatting_add",
-        {"range": ["A1:A5"], "operator": "FORMULA", "formula1": "AND($A1>1,$A1<5)", "bold": True},
-    )
+    cf_res = _execute_calc_tool(doc, ctx, "conditional_formatting_add", {"range": ["A1:A5"], "operator": "FORMULA", "formula1": "AND($A1>1,$A1<5)", "bold": True})
     assert cf_res.get("status") == "ok", cf_res
     cf_list = _execute_calc_tool(doc, ctx, "conditional_formatting_list", {"range": ["A1:A5"]})
     assert cf_list["rules"][0]["formula1"] == "AND($A1>1;$A1<5)", cf_list
 
-    nr_res = _execute_calc_tool(
-        doc,
-        ctx,
-        "named_range_add",
-        {"name": "OrderNums", "content": "Orders!$A$1:$A$5"},
-    )
+    nr_res = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "OrderNums", "content": "Orders!$A$1:$A$5"})
     assert nr_res.get("status") == "ok", nr_res
     nr = doc.NamedRanges.getByName("OrderNums")
     ra = nr.getReferredCells().getRangeAddress()
@@ -290,19 +212,9 @@ def test_excel_evaluate_conditional_and_named_range_uno(ctx, doc):
     assert active.getCellByPosition(3, 0).getValue() == 15.0
 
     # Sheet-local named range resolved on target sheet during Excel-dialect translation.
-    local_nr = _execute_calc_tool(
-        doc,
-        ctx,
-        "named_range_add",
-        {"name": "Rate", "content": "0.15", "scope": "Orders"},
-    )
+    local_nr = _execute_calc_tool(doc, ctx, "named_range_add", {"name": "Rate", "content": "0.15", "scope": "Orders"})
     assert local_nr.get("status") == "ok", local_nr
-    local_formula = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["Orders.B1"], "values": "=ROUND(Rate*A1,2)"},
-    )
+    local_formula = _execute_calc_tool(doc, ctx, "write_range", {"range": ["Orders.B1"], "values": "=ROUND(Rate*A1,2)"})
     assert local_formula.get("status") == "ok", local_formula
     assert "error_cells" not in local_formula, local_formula
     assert orders.getCellByPosition(1, 0).getFormula() == "=ROUND(Rate*A1;2)"
@@ -314,12 +226,7 @@ def test_excel_evaluate_conditional_and_named_range_uno(ctx, doc):
 def test_excel_py_formula_string_roundtrip_uno(ctx, doc):
     sheet = doc.getCurrentController().getActiveSheet()
     py_code = "result = sum(x for x in [1, 2])"
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["B1"], "values": f'=PY("{py_code}", A1:A3)'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B1"], "values": f'=PY("{py_code}", A1:A3)'})
     assert res.get("status") == "ok", res
     formula = sheet.getCellByPosition(1, 0).getFormula()
     assert f'"{py_code}";' in formula and formula.endswith("A1:A3)"), formula
@@ -335,12 +242,7 @@ def test_excel_py_long_code_is_split_then_translated_uno(ctx, doc):
     code = "pad = '" + "x" * 1100 + "'\nresult = data * 6"
     assert utf16_units(code) > MAX_LITERAL_UNITS
 
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["B1"], "values": f'=PY("{code}", A1)'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B1"], "values": f'=PY("{code}", A1)'})
     doc.calculateAll()
 
     assert res.get("status") == "ok", res

@@ -22,12 +22,7 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 from plugin.chatbot.selection_prompts import strip_echoed_edit_scaffolding
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.text_helpers import range_contains_table
-from plugin.framework.errors import (
-    DocumentDisposedError,
-    WriterAgentException,
-    document_is_disposed,
-    reraise_if_disposed,
-)
+from plugin.framework.errors import DocumentDisposedError, WriterAgentException, document_is_disposed, reraise_if_disposed
 from plugin.framework.i18n import N_, _
 from plugin.framework.tool_schema import lone_surrogate_error
 from plugin.framework.uno_context import get_ctx
@@ -35,11 +30,7 @@ from plugin.writer import review_scan as _review_scan
 from plugin.writer.edit_review import EditReviewSession, tag_agent_redlines
 from plugin.writer.recorded_edit import edit_is_recorded
 from plugin.writer.heading_links import headings_if_touched, retarget_renamed_links
-from plugin.writer.record_changes import (
-    is_recording_changes,
-    range_has_redline,
-    record_changes,
-)
+from plugin.writer.record_changes import is_recording_changes, range_has_redline, record_changes
 
 log = logging.getLogger(__name__)
 
@@ -70,17 +61,9 @@ def _replace_range_with_paragraph_text(text_range: Any, text: str, *, collapse_b
 
 
 # Shown by the Extend/Edit Selection message box.
-TRACKED_SELECTION_MESSAGE = N_(
-    "This selection contains tracked changes. Accept or reject them first. "
-    "The selection was not modified."
-)
-TABLE_SELECTION_MESSAGE = N_(
-    "This selection includes a table. Edit Selection and Extend Selection work on text only: "
-    "select text outside the table or inside one cell. The selection was not modified."
-)
-WHOLE_DOCUMENT_TABLE_MESSAGE = N_(
-    "This document contains a table. Whole-document rewrite works on text documents without tables."
-)
+TRACKED_SELECTION_MESSAGE = N_("This selection contains tracked changes. Accept or reject them first. The selection was not modified.")
+TABLE_SELECTION_MESSAGE = N_("This selection includes a table. Edit Selection and Extend Selection work on text only: select text outside the table or inside one cell. The selection was not modified.")
+WHOLE_DOCUMENT_TABLE_MESSAGE = N_("This document contains a table. Whole-document rewrite works on text documents without tables.")
 
 
 class StreamedSelectionRefused(Exception):
@@ -119,14 +102,10 @@ def refuse_streamed_selection(doc: Any, text_range: Any) -> None:
     and before any write (the slash whole-body target calls it too).
     """
     if range_has_redline(doc, text_range):
-        log.warning(
-            "streamed selection edit refused: selection contains a tracked change; "
-            "no write was performed")
+        log.warning("streamed selection edit refused: selection contains a tracked change; no write was performed")
         raise TrackedChangesInSelection()
     if range_contains_table(text_range):
-        log.warning(
-            "streamed selection edit refused: selection includes a table; "
-            "no write was performed")
+        log.warning("streamed selection edit refused: selection includes a table; no write was performed")
         raise TableInSelection()
 
 
@@ -223,12 +202,7 @@ class _WriterStreamedSessionBase:
                         # keeps self._token while the final Insert stays untagged: the untagged Insert is
                         # still authored WriterAgent, so author-based guards treat it as the agent's, but
                         # the toolbar lists only the tagged Delete.
-                        self._token = tag_agent_redlines(
-                            self.doc,
-                            before_ids,
-                            before_reliable=before_ids_ok,
-                            token=self._token,
-                        )
+                        self._token = tag_agent_redlines(self.doc, before_ids, before_reliable=before_ids_ok, token=self._token)
                     except Exception as exc:
                         reraise_if_disposed(exc)
                         log.debug("streamed edit: redline tagging failed", exc_info=True)
@@ -241,8 +215,7 @@ class _WriterStreamedSessionBase:
         if not self._headings:
             return None
         try:
-            with record_changes(self.doc, self.recorded), \
-                 EditReviewSession(self.doc, get_ctx(), enabled=self.track_reviewable) as session:
+            with record_changes(self.doc, self.recorded), EditReviewSession(self.doc, get_ctx(), enabled=self.track_reviewable) as session:
                 detail = ", ".join(retarget_renamed_links(session, self.doc, self._headings)[1])
         except Exception as exc:
             reraise_if_disposed(exc)
@@ -250,15 +223,7 @@ class _WriterStreamedSessionBase:
             detail = str(exc)
         return _("Links to a renamed or deleted heading could not all be updated: {0}").format(detail) if detail else None
 
-    def _finish(
-        self,
-        label: str,
-        write_final: Callable[[], None],
-        fallback_text: str,
-        fallback_desc: str,
-        fallback_err_msg: str,
-        success_msg: str,
-    ) -> str | None:
+    def _finish(self, label: str, write_final: Callable[[], None], fallback_text: str, fallback_desc: str, fallback_err_msg: str, success_msg: str) -> str | None:
         """Replace the streamed preview with the final write (recorded once when ``self.recorded``)."""
         try:
             if document_is_disposed(self.doc):
@@ -310,16 +275,7 @@ class WriterStreamedRewriteSession(_WriterStreamedSessionBase):
     preserve_paragraph_breaks: bool
     keep_blank_paragraphs: bool
 
-    def __init__(
-        self,
-        doc: Any,
-        text_range: Any,
-        original_text: str,
-        track_reviewable: bool = False,
-        *,
-        preserve_paragraph_breaks: bool = False,
-        keep_blank_paragraphs: bool = False,
-    ) -> None:
+    def __init__(self, doc: Any, text_range: Any, original_text: str, track_reviewable: bool = False, *, preserve_paragraph_breaks: bool = False, keep_blank_paragraphs: bool = False) -> None:
         self.generated_text = ""
         self.preserve_paragraph_breaks = preserve_paragraph_breaks
         self.keep_blank_paragraphs = keep_blank_paragraphs
@@ -362,11 +318,7 @@ class WriterStreamedRewriteSession(_WriterStreamedSessionBase):
                     # _replace_range_with_paragraph_text writes via its own internal cursor,
                     # leaving _preview collapsed at the end; a rare partial failure there would
                     # append fallback_text after the partial paragraphs.
-                    _replace_range_with_paragraph_text(
-                        self._preview,
-                        final_text,
-                        collapse_blank_paragraph_lines=not self.keep_blank_paragraphs,
-                    )
+                    _replace_range_with_paragraph_text(self._preview, final_text, collapse_blank_paragraph_lines=not self.keep_blank_paragraphs)
                 else:
                     self._preview.setString(final_text)
 
@@ -376,10 +328,7 @@ class WriterStreamedRewriteSession(_WriterStreamedSessionBase):
                 fallback_text=final_text,
                 fallback_desc=_("restore generated text failed"),
                 fallback_err_msg=_("Failed to finalize the tracked edit and preserve the generated text: {0}"),
-                success_msg=_(
-                    "Failed to collapse the streamed edit into a single tracked change. "
-                    "The generated text was kept, but it may still appear as multiple tracked changes."
-                ),
+                success_msg=_("Failed to collapse the streamed edit into a single tracked change. The generated text was kept, but it may still appear as multiple tracked changes."),
             )
         finally:
             self._compound_undo.close()
@@ -390,10 +339,7 @@ class WriterStreamedRewriteSession(_WriterStreamedSessionBase):
         if self._compound_undo.close():
             restored_via_undo = self._compound_undo.rollback_if_top()
         if not restored_via_undo:
-            log.warning(
-                "streamed rewrite: compound undo never opened or undo failed; %s",
-                "clearing preview untracked" if self.recorded else "restoring original text via setString",
-            )
+            log.warning("streamed rewrite: compound undo never opened or undo failed; %s", "clearing preview untracked" if self.recorded else "restoring original text via setString")
             try:
                 with record_changes(self.doc, False):
                     self._preview.setString("" if self.recorded else self.original_text)
@@ -447,10 +393,7 @@ class WriterStreamedAppendSession(_WriterStreamedSessionBase):
                 fallback_text=self.appended_text,
                 fallback_desc=_("restore continuation failed"),
                 fallback_err_msg=_("Failed to collapse the streamed continuation into a single tracked change: {0}"),
-                success_msg=_(
-                    "Failed to collapse the streamed continuation into a single tracked change. "
-                    "The text was kept, but may not be reviewable."
-                ),
+                success_msg=_("Failed to collapse the streamed continuation into a single tracked change. The text was kept, but may not be reviewable."),
             )
         finally:
             self._compound_undo.close()

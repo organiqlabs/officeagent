@@ -9,15 +9,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 from plugin.framework.managed_subprocess import ManagedSubprocess
-from plugin.audio.silence_detector import (
-    DEFAULT_SILENCE_STOP_MS,
-    MIN_SPEECH_MS,
-    STEADY_NOISE_MS,
-    SilenceDetector,
-    SilenceDetectorConfig,
-    load_silence_detector_config,
-    pcm_energy_int16,
-)
+from plugin.audio.silence_detector import DEFAULT_SILENCE_STOP_MS, MIN_SPEECH_MS, STEADY_NOISE_MS, SilenceDetector, SilenceDetectorConfig, load_silence_detector_config, pcm_energy_int16
 import pytest
 
 if TYPE_CHECKING:
@@ -26,6 +18,7 @@ if TYPE_CHECKING:
 
 def _recording_child(proc: MagicMock, drain: object | None = None) -> Recording:
     from plugin.audio.recorder_service import Recording
+
     return Recording(ManagedSubprocess.wrap_existing(proc, label="audio-recorder", stderr_tail=drain))  # type: ignore[arg-type]
 
 
@@ -130,13 +123,7 @@ def test_should_emit_silence_progress_throttles_updates():
     assert not detector.should_emit_silence_progress(first)
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param(2500, 2500, id="test_resolve_silence_stop_ms_prefers_chatbot_key"),
-        pytest.param(0, 0, id="test_resolve_silence_stop_ms_zero_disables"),
-    ],
-)
+@pytest.mark.parametrize("value, expected", [pytest.param(2500, 2500, id="test_resolve_silence_stop_ms_prefers_chatbot_key"), pytest.param(0, 0, id="test_resolve_silence_stop_ms_zero_disables")])
 def test_resolve_silence_stop_ms_prefers_chatbot_key(value, expected):
     with patch("plugin.framework.config.get_config", return_value=value):
         cfg = load_silence_detector_config()
@@ -145,23 +132,15 @@ def test_resolve_silence_stop_ms_prefers_chatbot_key(value, expected):
 
 
 def test_resolve_silence_stop_ms_ignores_legacy_flat_key():
-    with patch(
-        "plugin.framework.config.get_config_dict",
-        return_value={"audio_silence_stop_ms": 1500},
-    ):
+    with patch("plugin.framework.config.get_config_dict", return_value={"audio_silence_stop_ms": 1500}):
         assert load_silence_detector_config().silence_stop_ms == DEFAULT_SILENCE_STOP_MS
+
 
 def test_five_second_fixture_has_long_pause_then_auto_stop_after_speech():
     """5s MP3 is leading silence + phrase (speech at the tail). Auto-stop needs
     silence *after* MIN_SPEECH — feed the fixture then trailing zeros like a
     real end-of-utterance, without a microphone."""
-    wav_path = os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "chatbot",
-        "fixtures",
-        "hello-writeragent-5s.wav",
-    )
+    wav_path = os.path.join(os.path.dirname(__file__), "..", "chatbot", "fixtures", "hello-writeragent-5s.wav")
     wav_path = os.path.abspath(wav_path)
     assert os.path.isfile(wav_path), f"missing test fixture: {wav_path}"
     detector = SilenceDetector(SilenceDetectorConfig(silence_stop_ms=3000), sample_rate=16000)
@@ -252,18 +231,12 @@ def test_monitor_recording_stdout_invokes_auto_stop_callback(tmp_path):
     voice_file = str(tmp_path / "voice.wav")
     proc = MagicMock()
     proc.poll.side_effect = [None, None, 0]
-    proc.stdout = StringIO(
-        json.dumps({"status": "silence_progress", "ms": 500}) + "\n"
-        + json.dumps({"status": "auto_stopped", "path": voice_file}) + "\n"
-    )
+    proc.stdout = StringIO(json.dumps({"status": "silence_progress", "ms": 500}) + "\n" + json.dumps({"status": "auto_stopped", "path": voice_file}) + "\n")
     seen: list[str] = []
     progress: list[int] = []
 
     child = _recording_child(proc)
-    child.start_monitor(
-        on_auto_stopped=seen.append,
-        on_silence_progress=progress.append,
-    )
+    child.start_monitor(on_auto_stopped=seen.append, on_silence_progress=progress.append)
     assert child.monitor is not None
     child.monitor.join(timeout=2.0)
     proc.stdout.close()

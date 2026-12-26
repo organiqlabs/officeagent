@@ -7,14 +7,7 @@
 from __future__ import annotations
 
 
-from plugin.writer.html_ruby import (
-    ImportRubySpan,
-    RubySpan,
-    inject_ruby_into_html,
-    ruby_placeholders,
-    ruby_token_prefix,
-    strip_ruby,
-)
+from plugin.writer.html_ruby import ImportRubySpan, RubySpan, inject_ruby_into_html, ruby_placeholders, ruby_token_prefix, strip_ruby
 
 
 def test_inject_ruby_rewrites_glued_xhtml():
@@ -191,41 +184,24 @@ def test_ruby_placeholders_skips_leading_tags_and_nbsp():
 
 
 def test_ruby_align_char_style_and_inter_character_round_trip():
-    spans_in = [
-        RubySpan("漢字", "かんじ", position=0, adjust=4, char_style="ListLabel 3"),
-        RubySpan("東京", "とうきょう", position=1, adjust=1, char_style="Rubies"),
-        RubySpan("京都", "きょうと", position=2, adjust=2),
-    ]
+    spans_in = [RubySpan("漢字", "かんじ", position=0, adjust=4, char_style="ListLabel 3"), RubySpan("東京", "とうきょう", position=1, adjust=1, char_style="Rubies"), RubySpan("京都", "きょうと", position=2, adjust=2)]
     html = inject_ruby_into_html("<p>漢字かんじ 東京 京都</p>", spans_in)
     assert 'style="ruby-align: space-around" data-lo-ruby-style="ListLabel 3"' in html
     assert 'style="ruby-position: under; ruby-align: center" data-lo-ruby-style="Rubies"' in html
     assert 'style="ruby-position: inter-character; ruby-align: end"' in html
 
     _clean, parsed = ruby_placeholders(html, "n1")
-    assert parsed == [
-        ImportRubySpan("漢字", "かんじ", 0, 4, "ListLabel 3"),
-        ImportRubySpan("東京", "とうきょう", 1, 1, "Rubies"),
-        ImportRubySpan("京都", "きょうと", 2, 2, ""),
-    ]
+    assert parsed == [ImportRubySpan("漢字", "かんじ", 0, 4, "ListLabel 3"), ImportRubySpan("東京", "とうきょう", 1, 1, "Rubies"), ImportRubySpan("京都", "きょうと", 2, 2, "")]
     _clean_right, parsed_right = ruby_placeholders('<ruby style="ruby-align: right">京都<rt>きょうと</rt></ruby>', "n1")
     assert parsed_right == [ImportRubySpan("京都", "きょうと", 0, 2, "")]
 
 
 def test_ruby_placeholders_last_css_declaration_wins():
-    _c1, spans1 = ruby_placeholders(
-        '<ruby style="ruby-position: inter-character; ruby-position: under">東京<rt>とうきょう</rt></ruby>',
-        "n1",
-    )
+    _c1, spans1 = ruby_placeholders('<ruby style="ruby-position: inter-character; ruby-position: under">東京<rt>とうきょう</rt></ruby>', "n1")
     assert spans1[0].position == 1
 
-    _c2, spans2 = ruby_placeholders(
-        '<ruby style="ruby-position: under; ruby-position: over">東京<rt>とうきょう</rt></ruby>',
-        "n1",
-    )
+    _c2, spans2 = ruby_placeholders('<ruby style="ruby-position: under; ruby-position: over">東京<rt>とうきょう</rt></ruby>', "n1")
     assert spans2[0].position == 0
 
-    _c3, spans3 = ruby_placeholders(
-        '<ruby style="ruby-align: center; ruby-align: end">東京<rt>とうきょう</rt></ruby>',
-        "n1",
-    )
+    _c3, spans3 = ruby_placeholders('<ruby style="ruby-align: center; ruby-align: end">東京<rt>とうきょう</rt></ruby>', "n1")
     assert spans3[0].adjust == 2

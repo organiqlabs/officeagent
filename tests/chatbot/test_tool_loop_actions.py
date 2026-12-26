@@ -39,13 +39,7 @@ class FakeSession:
         self.refresh_calls = []
 
     def add_assistant_message(self, content=None, tool_calls=None, reasoning_replay=None):
-        self.assistant_messages.append(
-            {
-                "content": content,
-                "tool_calls": tool_calls,
-                "reasoning_replay": reasoning_replay,
-            }
-        )
+        self.assistant_messages.append({"content": content, "tool_calls": tool_calls, "reasoning_replay": reasoning_replay})
 
     def add_tool_result(self, call_id, content):
         self.tool_results.append((call_id, content))
@@ -139,7 +133,6 @@ class FakeHost:
         if turn is not None:
             turn.active_query_text = value
 
-
     @property
     def _active_q(self):
         turn = current_turn(self)
@@ -193,11 +186,7 @@ class FakeHost:
 
 
 def test_interpreter_dispatches_core_outcomes():
-    from plugin.chatbot.tool_loop_state import (
-        ExitLoopEffect,
-        SpawnLLMWorkerEffect,
-        TriggerNextToolEffect,
-    )
+    from plugin.chatbot.tool_loop_state import ExitLoopEffect, SpawnLLMWorkerEffect, TriggerNextToolEffect
 
     host = FakeHost()
     interpreter = ToolLoopEffectInterpreter(host)
@@ -248,15 +237,7 @@ def test_sync_tool_disposed_document_queues_error_not_tool_done():
     host = FakeHost()
     host._active_execute_tool_fn.side_effect = DisposedException("document closed")
     interpreter = ToolLoopEffectInterpreter(host)
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_1",
-            func_name="apply_content",
-            func_args_str="{}",
-            func_args={},
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str="{}", func_args={}, is_async=False))
     item = host._active_q.get(timeout=2)
     assert item[0] == StreamQueueKind.ERROR
     assert host._active_q.empty()
@@ -378,15 +359,7 @@ def test_spawn_tool_worker_effect_runs_sync_tool_and_enqueues_result():
     host = FakeHost()
     interpreter = ToolLoopEffectInterpreter(host)
 
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_1",
-            func_name="apply_content",
-            func_args_str='{"content": "hi"}',
-            func_args={"content": "hi"},
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str='{"content": "hi"}', func_args={"content": "hi"}, is_async=False))
 
     item = host._active_q.get(timeout=2)
     host._active_execute_tool_fn.assert_called_once()
@@ -434,28 +407,14 @@ def test_sync_tool_returns_before_the_tool_finishes():
 
     host._active_execute_tool_fn = execute_tool
     interpreter = ToolLoopEffectInterpreter(host)
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_1",
-            func_name="apply_content",
-            func_args_str="{}",
-            func_args={},
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str="{}", func_args={}, is_async=False))
     assert started.wait(timeout=2)
     release.set()
     item = host._active_q.get(timeout=2)
     assert item[0] == StreamQueueKind.TOOL_DONE
 
 
-@pytest.mark.parametrize(
-    "is_async",
-    [
-        pytest.param(False, id="test_sync_tool_stop_before_body_does_not_run_the_tool"),
-        pytest.param(True, id="test_async_tool_stop_before_body_does_not_run_the_tool"),
-    ],
-)
+@pytest.mark.parametrize("is_async", [pytest.param(False, id="test_sync_tool_stop_before_body_does_not_run_the_tool"), pytest.param(True, id="test_async_tool_stop_before_body_does_not_run_the_tool")])
 def test_sync_tool_stop_before_body_does_not_run_the_tool(is_async):
     host = FakeHost()
     cancelled = SendCancellation()
@@ -464,18 +423,11 @@ def test_sync_tool_stop_before_body_does_not_run_the_tool(is_async):
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="call_1",
-                func_name="apply_content",
-                func_args_str="{}",
-                func_args={},
-                is_async=is_async,
-            )
-        )
+        interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str="{}", func_args={}, is_async=is_async))
     started[0]()
     host._active_execute_tool_fn.assert_not_called()
     assert host._active_q.get_nowait()[0] == StreamQueueKind.STOPPED
+
 
 def test_execute_fn_reraises_document_disposed_payload():
     """execute_safe reports disposal as a dict. Chat must not treat that as a normal result."""
@@ -484,11 +436,7 @@ def test_execute_fn_reraises_document_disposed_payload():
     host = FakeHost()
     execute_fn = build_tool_execute_fn(host, "writer")
     registry, old_main = _install_fake_main_registry()
-    registry.execute.return_value = {
-        "status": "error",
-        "code": "DOCUMENT_DISPOSED",
-        "message": "Document was closed or disposed by LibreOffice",
-    }
+    registry.execute.return_value = {"status": "error", "code": "DOCUMENT_DISPOSED", "message": "Document was closed or disposed by LibreOffice"}
     try:
         with pytest.raises(DocumentDisposedError):
             execute_fn("apply_content", {}, MagicMock(), MagicMock())
@@ -502,24 +450,12 @@ def test_sync_document_disposed_dict_queues_error():
     execute_fn = build_tool_execute_fn(host, "writer")
     host._active_execute_tool_fn = execute_fn
     registry, old_main = _install_fake_main_registry()
-    registry.execute.return_value = {
-        "status": "error",
-        "code": "DOCUMENT_DISPOSED",
-        "message": "Document was closed or disposed by LibreOffice",
-    }
+    registry.execute.return_value = {"status": "error", "code": "DOCUMENT_DISPOSED", "message": "Document was closed or disposed by LibreOffice"}
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     try:
         with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-            interpreter.execute(
-                SpawnToolWorkerEffect(
-                    call_id="call_1",
-                    func_name="apply_content",
-                    func_args_str="{}",
-                    func_args={},
-                    is_async=False,
-                )
-            )
+            interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str="{}", func_args={}, is_async=False))
         started[0]()
     finally:
         _restore_main(old_main)
@@ -533,18 +469,10 @@ def test_execute_fn_marshals_draw_active_page_index(doc_type_str):
     doc = MagicMock()
     registry, old_main = _install_fake_main_registry()
     try:
-        with (
-            patch("plugin.draw.bridge.DrawBridge") as mock_bridge_cls,
-            patch("plugin.framework.queue_executor.main.call") as mock_marshal,
-        ):
+        with patch("plugin.draw.bridge.DrawBridge") as mock_bridge_cls, patch("plugin.framework.queue_executor.main.call") as mock_marshal:
             mock_bridge_cls.return_value.get_active_page_index.return_value = 2
             mock_marshal.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
-            execute_fn(
-                "delegate_to_subagent",
-                {"domain": "shapes", "task": "x"},
-                doc,
-                host.ctx,
-            )
+            execute_fn("delegate_to_subagent", {"domain": "shapes", "task": "x"}, doc, host.ctx)
         mock_marshal.assert_called_once()
         tctx = registry.execute.call_args[0][1]
         assert tctx.active_page_index == 2
@@ -653,12 +581,7 @@ def test_clear_or_second_send_does_not_apply_chunks_onto_the_first_turn():
     """A new send aborts the first turn. Late puts and a clear do not land on it."""
 
     from plugin.chatbot.chat_session import fold_transcript_chunk
-    from plugin.chatbot.tool_loop_actions import (
-        abort_turn,
-        begin_send_turn,
-        persist_assistant_on_turn,
-        put_for_turn,
-    )
+    from plugin.chatbot.tool_loop_actions import abort_turn, begin_send_turn, persist_assistant_on_turn, put_for_turn
 
     class Session:
         def __init__(self) -> None:
@@ -783,45 +706,24 @@ def test_stop_closes_a_pending_tool_call():
     call_done = {"id": "call_done", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
     call_open = {"id": "call_open", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
 
-    host = _TurnHost(
-        [
-            {"role": "user", "content": "q"},
-            {
-                "role": "assistant",
-                "content": "I will look that up.",
-                "tool_calls": [call_done, call_open],
-            },
-            {"role": "tool", "tool_call_id": "call_done", "content": "found"},
-            {"role": "assistant", "content": "Still working", "_open_transcript": True},
-        ]
-    )
+    host = _TurnHost([{"role": "user", "content": "q"}, {"role": "assistant", "content": "I will look that up.", "tool_calls": [call_done, call_open]}, {"role": "tool", "tool_call_id": "call_done", "content": "found"}, {"role": "assistant", "content": "Still working", "_open_transcript": True}])
     turn = begin_send_turn(host)
     abort_turn(host)
     turn.close_stopped(host, None)
     assistant = next(message for message in host.session.messages if message.get("tool_calls"))
     assert assistant["tool_calls"] == [call_done, call_open]
     assert assistant["content"] == "I will look that up."
-    cancelled = [
-        message
-        for message in host.session.messages
-        if message.get("role") == "tool" and message.get("tool_call_id") == "call_open"
-    ]
+    cancelled = [message for message in host.session.messages if message.get("role") == "tool" and message.get("tool_call_id") == "call_open"]
     assert len(cancelled) == 1
     assert "may have completed" in cancelled[0]["content"]
-    assert any(
-        message.get("role") == "assistant" and "[Stopped by user]" in str(message.get("content") or "")
-        for message in host.session.messages
-    )
+    assert any(message.get("role") == "assistant" and "[Stopped by user]" in str(message.get("content") or "") for message in host.session.messages)
     assert any(message.get("content") == "Still working" for message in host.session.messages)
 
 
 def test_stop_keeps_open_row_instead_of_no_response():
     """Stop aborts the turn and stores the open row, not a placeholder."""
     from plugin.chatbot.chat_session import fold_transcript_chunk
-    from plugin.chatbot.tool_loop_actions import (
-        abort_turn,
-        begin_send_turn,
-    )
+    from plugin.chatbot.tool_loop_actions import abort_turn, begin_send_turn
 
     class Session:
         def __init__(self) -> None:
@@ -867,15 +769,7 @@ def test_new_send_drops_the_in_flight_tool_result():
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="call_old",
-                func_name="web_research",
-                func_args_str="{}",
-                func_args={"query": "x"},
-                is_async=True,
-            )
-        )
+        interpreter.execute(SpawnToolWorkerEffect(call_id="call_old", func_name="web_research", func_args_str="{}", func_args={"query": "x"}, is_async=True))
     second = begin_send_turn(host)
     second_q: queue.Queue = queue.Queue()
     second.queue = second_q
@@ -903,15 +797,7 @@ def test_async_tool_uses_fn_and_model_captured_at_spawn():
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="call_old",
-                func_name="web_research",
-                func_args_str="{}",
-                func_args={"query": "x"},
-                is_async=True,
-            )
-        )
+        interpreter.execute(SpawnToolWorkerEffect(call_id="call_old", func_name="web_research", func_args_str="{}", func_args={"query": "x"}, is_async=True))
     host._active_model = Mock(name="new-model")
     host._active_execute_tool_fn = Mock(return_value='{"status": "new"}')
     later_scope = SendCancellation()
@@ -927,6 +813,7 @@ def test_async_tool_uses_fn_and_model_captured_at_spawn():
     assert "captured_q" not in old_fn.call_args.kwargs
     assert "captured_call_id" not in old_fn.call_args.kwargs
     host._active_execute_tool_fn.assert_not_called()
+
 
 def test_async_tool_aborted_before_run_drops_execution():
     from plugin.chatbot.tool_loop_actions import begin_send_turn
@@ -945,15 +832,7 @@ def test_async_tool_aborted_before_run_drops_execution():
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="call_old",
-                func_name="web_research",
-                func_args_str="{}",
-                func_args={"query": "x"},
-                is_async=True,
-            )
-        )
+        interpreter.execute(SpawnToolWorkerEffect(call_id="call_old", func_name="web_research", func_args_str="{}", func_args={"query": "x"}, is_async=True))
 
     # New send happens BEFORE the worker starts
     second = begin_send_turn(host)
@@ -993,6 +872,7 @@ def test_subagent_append_and_approval_use_the_captured_queue():
 
         # Simulate a new send happening mid-run
         from plugin.chatbot.tool_loop_actions import begin_send_turn
+
         host._active_model = Mock(name="new-doc")
         host._active_q = queue.Queue()
         begin_send_turn(host)
@@ -1012,29 +892,9 @@ def test_subagent_append_and_approval_use_the_captured_queue():
 
     interpreter = ToolLoopEffectInterpreter(host)
     try:
-        with (
-            patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)),
-            patch("plugin.chatbot.tool_loop_actions.get_config", return_value=True),
-            patch("plugin.chatbot.tool_loop_actions.wait_for_approval", side_effect=fake_wait),
-        ):
-            interpreter.execute(
-                SpawnToolWorkerEffect(
-                    call_id="call_web",
-                    func_name="web_research",
-                    func_args_str="{}",
-                    func_args={"query": "paris"},
-                    is_async=True,
-                )
-            )
-            interpreter.execute(
-                SpawnToolWorkerEffect(
-                    call_id="call_doc",
-                    func_name="delegate_to_subagent",
-                    func_args_str="{}",
-                    func_args={"domain": "document_research", "task": "read"},
-                    is_async=True,
-                )
-            )
+        with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)), patch("plugin.chatbot.tool_loop_actions.get_config", return_value=True), patch("plugin.chatbot.tool_loop_actions.wait_for_approval", side_effect=fake_wait):
+            interpreter.execute(SpawnToolWorkerEffect(call_id="call_web", func_name="web_research", func_args_str="{}", func_args={"query": "paris"}, is_async=True))
+            interpreter.execute(SpawnToolWorkerEffect(call_id="call_doc", func_name="delegate_to_subagent", func_args_str="{}", func_args={"domain": "document_research", "task": "read"}, is_async=True))
             later_scope = SendCancellation()
             later_scope.cancel()
             host._send_cancellation = later_scope
@@ -1068,10 +928,7 @@ def test_stop_banner_reaches_the_sidebar_after_abort():
     send.response_control.getModel.return_value = MagicMock()
     send._scroll_response_to_bottom = MagicMock()
     send.queue_executor = MagicMock()
-    send.sidebar_state = SidebarCompositeState(
-        send=SendButtonState(SendMode.BUSY, False, False, False),
-        tool_loop=None,
-    )
+    send.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, False), tool_loop=None)
 
     class Session:
         def __init__(self) -> None:
@@ -1085,11 +942,7 @@ def test_stop_banner_reaches_the_sidebar_after_abort():
     abort_turn(send)
     turn.close_stopped(send, None)
 
-    with (
-        patch("plugin.chatbot.panel.threading.current_thread", return_value=threading.main_thread()),
-        patch("plugin.chatbot.dialogs.get_control_text", return_value="Hello"),
-        patch("plugin.chatbot.dialogs.set_control_text") as mock_set,
-    ):
+    with patch("plugin.chatbot.panel.threading.current_thread", return_value=threading.main_thread()), patch("plugin.chatbot.dialogs.get_control_text", return_value="Hello"), patch("plugin.chatbot.dialogs.set_control_text") as mock_set:
         send._append_response("\n[Stopped by user]\n")
         send._append_response(" late")
     mock_set.assert_not_called()
@@ -1113,18 +966,8 @@ def test_tool_worker_keeps_spawn_scope_after_next_send():
     started = []
     interpreter = ToolLoopEffectInterpreter(host)
     try:
-        with (
-            patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)),
-        ):
-            interpreter.execute(
-                SpawnToolWorkerEffect(
-                    call_id="call_old",
-                    func_name="apply_content",
-                    func_args_str="{}",
-                    func_args={"content": "hi"},
-                    is_async=True,
-                )
-            )
+        with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
+            interpreter.execute(SpawnToolWorkerEffect(call_id="call_old", func_name="apply_content", func_args_str="{}", func_args={"content": "hi"}, is_async=True))
             new = SendCancellation()
             host._send_cancellation = new
             started[0]()
@@ -1163,34 +1006,18 @@ def test_append_cancelled_tool_rows_reused_call_id_across_turns():
 
     messages = [
         {"role": "user", "content": "turn 1 query"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{"id": "call_0", "function": {"name": "search"}}],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_0", "function": {"name": "search"}}]},
         {"role": "tool", "tool_call_id": "call_0", "content": "turn 1 result"},
         {"role": "assistant", "content": "turn 1 done"},
         {"role": "user", "content": "turn 2 query"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{"id": "call_0", "function": {"name": "search"}}],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_0", "function": {"name": "search"}}]},
     ]
 
     added = _append_cancelled_tool_rows(messages)
     assert added == 1
     assert len(messages) == 7
-    assert messages[6] == {
-        "role": "tool",
-        "tool_call_id": "call_0",
-        "content": _CANCELLED_TOOL,
-    }
-    assert messages[2] == {
-        "role": "tool",
-        "tool_call_id": "call_0",
-        "content": "turn 1 result",
-    }
+    assert messages[6] == {"role": "tool", "tool_call_id": "call_0", "content": _CANCELLED_TOOL}
+    assert messages[2] == {"role": "tool", "tool_call_id": "call_0", "content": "turn 1 result"}
 
 
 def test_append_cancelled_tool_rows_multiple_calls_partial_answer_across_turns():
@@ -1208,11 +1035,7 @@ def test_append_cancelled_tool_rows_multiple_calls_partial_answer_across_turns()
 
     added = _append_cancelled_tool_rows(messages)
     assert added == 1
-    assert messages[-1] == {
-        "role": "tool",
-        "tool_call_id": "call_1",
-        "content": _CANCELLED_TOOL,
-    }
+    assert messages[-1] == {"role": "tool", "tool_call_id": "call_1", "content": _CANCELLED_TOOL}
 
 
 def test_append_cancelled_tool_rows_skips_open_transcript_rows():
@@ -1221,14 +1044,7 @@ def test_append_cancelled_tool_rows_skips_open_transcript_rows():
 
     messages = [
         {"role": "user", "content": "q"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "toolu_1", "type": "function", "function": {"name": "func_a", "arguments": "{}"}},
-                {"id": "toolu_2", "type": "function", "function": {"name": "func_b", "arguments": "{}"}},
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "toolu_1", "type": "function", "function": {"name": "func_a", "arguments": "{}"}}, {"id": "toolu_2", "type": "function", "function": {"name": "func_b", "arguments": "{}"}}]},
         {"role": "assistant", "content": "[Running a]", "_open_transcript": True},
         {"role": "tool", "tool_call_id": "toolu_1", "content": "ok_a"},
         {"role": "assistant", "content": "[Running b]", "_open_transcript": True},
@@ -1253,11 +1069,7 @@ def test_stop_mid_tool_round_keeps_one_result_per_call():
     """Stop while a later tool is running keeps earlier real results and adds a filler only for pending calls."""
     from plugin.chatbot.compaction import sanitize_tool_pairs
     from plugin.chatbot.chat_session import fold_transcript_chunk
-    from plugin.chatbot.tool_loop_actions import (
-        _CANCELLED_TOOL,
-        abort_turn,
-        begin_send_turn,
-    )
+    from plugin.chatbot.tool_loop_actions import _CANCELLED_TOOL, abort_turn, begin_send_turn
 
     host = _StopHost()
     turn = begin_send_turn(host)
@@ -1278,25 +1090,15 @@ def test_stop_mid_tool_round_keeps_one_result_per_call():
     assert len(u2_tools) == 1
     assert u2_tools[0]["content"] == _CANCELLED_TOOL
     assert host.session.messages.index(u2_tools[0]) > host.session.messages.index(u1_tools[0])
-    assert any(
-        m.get("role") == "assistant" and "[Stopped by user]" in str(m.get("content") or "")
-        for m in host.session.messages
-    )
-    assert [m["tool_call_id"] for m in sanitize_tool_pairs(list(host.session.messages)) if m.get("role") == "tool"] == [
-        "toolu_1",
-        "toolu_2",
-    ]
+    assert any(m.get("role") == "assistant" and "[Stopped by user]" in str(m.get("content") or "") for m in host.session.messages)
+    assert [m["tool_call_id"] for m in sanitize_tool_pairs(list(host.session.messages)) if m.get("role") == "tool"] == ["toolu_1", "toolu_2"]
 
 
 def test_stop_after_all_tools_answered_adds_no_filler():
     """When all tools answered before Stop, no cancelled filler is injected and the trailing open text commits."""
     from plugin.chatbot.compaction import sanitize_tool_pairs
     from plugin.chatbot.chat_session import fold_transcript_chunk
-    from plugin.chatbot.tool_loop_actions import (
-        _CANCELLED_TOOL,
-        abort_turn,
-        begin_send_turn,
-    )
+    from plugin.chatbot.tool_loop_actions import _CANCELLED_TOOL, abort_turn, begin_send_turn
 
     host = _StopHost()
     turn = begin_send_turn(host)
@@ -1313,22 +1115,11 @@ def test_stop_after_all_tools_answered_adds_no_filler():
     abort_turn(host)
     turn.close_stopped(host, None)
 
-    assert not any(
-        isinstance(m.get("content"), str) and _CANCELLED_TOOL in m["content"]
-        for m in host.session.messages
-    )
-    assert [m["tool_call_id"] for m in sanitize_tool_pairs(list(host.session.messages)) if m.get("role") == "tool"] == [
-        "toolu_1",
-        "toolu_2",
-    ]
-    assistant_contents = [
-        m.get("content") for m in host.session.messages if m.get("role") == "assistant"
-    ]
+    assert not any(isinstance(m.get("content"), str) and _CANCELLED_TOOL in m["content"] for m in host.session.messages)
+    assert [m["tool_call_id"] for m in sanitize_tool_pairs(list(host.session.messages)) if m.get("role") == "tool"] == ["toolu_1", "toolu_2"]
+    assistant_contents = [m.get("content") for m in host.session.messages if m.get("role") == "assistant"]
     assert "Round two" in assistant_contents
-    assert any(
-        isinstance(content, str) and "[Stopped by user]" in content
-        for content in assistant_contents
-    )
+    assert any(isinstance(content, str) and "[Stopped by user]" in content for content in assistant_contents)
 
 
 def test_cleanup_audio_uses_spawn_captured_model(monkeypatch, tmp_path):
@@ -1347,6 +1138,7 @@ def test_cleanup_audio_uses_spawn_captured_model(monkeypatch, tmp_path):
     host = Host()
 
     recorded = []
+
     def fake_set_native_audio_support(model, endpoint, supported=True):
         recorded.append((model, endpoint, supported))
 
@@ -1411,9 +1203,7 @@ def test_close_stopped_second_call_writes_nothing_more():
 
     class Session:
         def __init__(self, messages=None) -> None:
-            self.messages: list[dict] = messages if messages is not None else [
-                {"role": "user", "content": "q"}
-            ]
+            self.messages: list[dict] = messages if messages is not None else [{"role": "user", "content": "q"}]
 
         def add_assistant_message(self, content=None, tool_calls=None, reasoning_replay=None) -> None:
             if self.messages and self.messages[-1].get("_open_transcript"):
@@ -1466,15 +1256,7 @@ def test_image_generate_copies_selector_text_into_args():
     host.image_model_selector.getText.return_value = "flux-test"
     args = {"prompt": "a flag"}
     interpreter = ToolLoopEffectInterpreter(host)
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_img",
-            func_name="image_generate",
-            func_args_str='{"prompt": "a flag"}',
-            func_args=args,
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_img", func_name="image_generate", func_args_str='{"prompt": "a flag"}', func_args=args, is_async=False))
     item = host._active_q.get(timeout=2)
     assert "image_model" not in args
     host._active_execute_tool_fn.assert_called_once()
@@ -1491,15 +1273,7 @@ def test_non_image_tool_does_not_read_image_selector():
     host.image_model_selector.getText.side_effect = RuntimeError("disposed")
     args = {"content": "hi"}
     interpreter = ToolLoopEffectInterpreter(host)
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_doc",
-            func_name="apply_content",
-            func_args_str='{"content": "hi"}',
-            func_args=args,
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_doc", func_name="apply_content", func_args_str='{"content": "hi"}', func_args=args, is_async=False))
     item = host._active_q.get(timeout=2)
     assert host.image_model_selector.getText.call_count == 0
     host._active_execute_tool_fn.assert_called_once()
@@ -1514,15 +1288,7 @@ def test_image_selector_failure_does_not_abort_image_generate():
     host.image_model_selector.getText.side_effect = RuntimeError("disposed")
     args = {"prompt": "a flag"}
     interpreter = ToolLoopEffectInterpreter(host)
-    interpreter.execute(
-        SpawnToolWorkerEffect(
-            call_id="call_img_err",
-            func_name="image_generate",
-            func_args_str='{"prompt": "a flag"}',
-            func_args=args,
-            is_async=False,
-        )
-    )
+    interpreter.execute(SpawnToolWorkerEffect(call_id="call_img_err", func_name="image_generate", func_args_str='{"prompt": "a flag"}', func_args=args, is_async=False))
     item = host._active_q.get(timeout=2)
     assert host.image_model_selector.getText.call_count == 1
     host._active_execute_tool_fn.assert_called_once()
@@ -1671,42 +1437,23 @@ def test_interpreter_handles_tool_running_and_result_effects():
     assert "read_range" in host.appended[-1][0]
 
     # Tool result effect
-    eff_result = ToolLoopUIEffect(
-        kind=UIEffectKind.TOOL_RESULT,
-        func_name="read_range",
-        func_args={},
-        result_data={"status": "ok", "message": "done"},
-    )
+    eff_result = ToolLoopUIEffect(kind=UIEffectKind.TOOL_RESULT, func_name="read_range", func_args={}, result_data={"status": "ok", "message": "done"})
     assert interpreter.execute(eff_result) is False
     assert "read_range" in host.appended[-1][0]
     assert "done" in host.appended[-1][0]
 
     # apply_content zero-replaced result appends debug line
-    eff_zero = ToolLoopUIEffect(
-        kind=UIEffectKind.TOOL_RESULT,
-        func_name="apply_content",
-        func_args={},
-        func_args_str='{"target": "search"}',
-        result_data={"status": "error", "replaced_count": 0},
-    )
+    eff_zero = ToolLoopUIEffect(kind=UIEffectKind.TOOL_RESULT, func_name="apply_content", func_args={}, func_args_str='{"target": "search"}', result_data={"status": "error", "replaced_count": 0})
     interpreter.execute(eff_zero)
     assert any("search" in item[0] for item in host.appended)
 
     # Empty model debug effect
-    eff_empty = ToolLoopUIEffect(
-        kind=UIEffectKind.EMPTY_MODEL_DEBUG,
-        round_num=1,
-        response={"finish_reason": "stop", "content": None},
-    )
+    eff_empty = ToolLoopUIEffect(kind=UIEffectKind.EMPTY_MODEL_DEBUG, round_num=1, response={"finish_reason": "stop", "content": None})
     interpreter.execute(eff_empty)
     assert any("stop" in item[0] for item in host.appended)
 
     # Empty model AddMessageEffect
-    eff_empty_msg = AddMessageEffect(
-        role=MessageRole.ASSISTANT,
-        round_num=1,
-        response={"finish_reason": "stop", "content": None},
-    )
+    eff_empty_msg = AddMessageEffect(role=MessageRole.ASSISTANT, round_num=1, response={"finish_reason": "stop", "content": None})
     interpreter.execute(eff_empty_msg)
     last_msg = host.session.assistant_messages[-1]
     assert "stop" in last_msg["content"]
@@ -1810,11 +1557,7 @@ def test_tool_row_image_reaches_request_as_image_not_text():
 
     host = FakeHost()
     ToolLoopEffectInterpreter(host).execute(AddMessageEffect(role=MessageRole.TOOL, call_id="call_1", content=json.dumps(_get_image_result())))
-    messages = [
-        {"role": "user", "content": "Show page 3"},
-        {"role": "assistant", "content": None, "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "image_get", "arguments": "{}"}}]},
-        {"role": "tool", "tool_call_id": "call_1", "content": host.session.tool_results[0][1]},
-    ]
+    messages = [{"role": "user", "content": "Show page 3"}, {"role": "assistant", "content": None, "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "image_get", "arguments": "{}"}}]}, {"role": "tool", "tool_call_id": "call_1", "content": host.session.tool_results[0][1]}]
     normalize_multimodal_messages(messages, tool_images_in_place=False)
 
     tool_text = json.dumps(messages[2]["content"])
@@ -1825,14 +1568,7 @@ def test_tool_row_image_reaches_request_as_image_not_text():
 
 
 def test_assign_send_outcome_on_turn_and_orphan():
-    from plugin.chatbot.tool_loop_actions import (
-        TurnController,
-        assign_send_outcome,
-        begin_send_turn,
-        send_outcome_is_error,
-        send_outcome_is_stopped,
-        send_outcome_terminal_display,
-    )
+    from plugin.chatbot.tool_loop_actions import TurnController, assign_send_outcome, begin_send_turn, send_outcome_is_error, send_outcome_is_stopped, send_outcome_terminal_display
 
     host = FakeHost()
     assign_send_outcome(host, "error")
@@ -1919,14 +1655,7 @@ def test_aborted_turn_prevents_reply_save():
 def test_format_delegate_result_includes_research_cache():
     from plugin.chatbot.tool_loop_actions import format_delegate_result_chat_line
 
-    line = format_delegate_result_chat_line(
-        {"domain": "web_research", "task": "pizza"},
-        {
-            "status": "ok",
-            "research_cache_event": "saved",
-            "research_cache_key": "execute",
-        },
-    )
+    line = format_delegate_result_chat_line({"domain": "web_research", "task": "pizza"}, {"status": "ok", "research_cache_event": "saved", "research_cache_key": "execute"})
     assert "Research cache saved" in line
     assert "execute" in line
     assert "[delegate (web_research: pizza): done]" in line
@@ -1935,18 +1664,12 @@ def test_format_delegate_result_includes_research_cache():
 def test_format_delegate_result_shows_vision_message():
     from plugin.chatbot.tool_loop_actions import format_delegate_result_chat_line
 
-    line = format_delegate_result_chat_line(
-        {"domain": "vision", "task": "OCR image"},
-        {"status": "ok", "message": "OCR complete."},
-    )
+    line = format_delegate_result_chat_line({"domain": "vision", "task": "OCR image"}, {"status": "ok", "message": "OCR complete."})
     assert line == "[delegate (vision): OCR complete.]\n"
 
 
 def test_tool_loop_formatting_helpers() -> None:
-    from plugin.chatbot.tool_loop_actions import (
-        format_delegate_running_chat_line,
-        format_empty_model_response_debug,
-    )
+    from plugin.chatbot.tool_loop_actions import format_delegate_running_chat_line, format_empty_model_response_debug
 
     debug = format_empty_model_response_debug(1, {"finish_reason": "stop", "content": "hi"})
     assert "round=1" in debug
@@ -2275,16 +1998,7 @@ def test_research_group_cap():
         assert research_group_cap("http://localhost:11434") == 1
         assert research_group_cap("http://192.168.1.5:1234/v1") == 1
         # A server at home that is reached by its name: a name without a dot, or one of the endings for local networks.
-        for name in (
-            "ollama:11434",
-            "nas:1234/v1",
-            "gpu.lan:1234",
-            "gpu.lan.:1234",
-            "x.home:8000",
-            "gpu.home.arpa:8080",
-            "box.internal:8000",
-            "box.localdomain:8000",
-        ):
+        for name in ("ollama:11434", "nas:1234/v1", "gpu.lan:1234", "gpu.lan.:1234", "x.home:8000", "gpu.home.arpa:8080", "box.internal:8000", "box.localdomain:8000"):
             assert research_group_cap(f"http://{name}") == 1, name
         for name in ("lan.example.com", "openrouter.ai", "internal.example.org"):
             assert research_group_cap(f"https://{name}/v1") == 3, name
@@ -2307,26 +2021,8 @@ def test_spawn_tool_worker_thinking_callback_follows_stream_thinking():
     started: list = []
     interpreter = ToolLoopEffectInterpreter(host)
     with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="c1",
-                func_name="delegate_to_subagent",
-                func_args_str="{}",
-                func_args={"domain": "web_research", "task": "a"},
-                is_async=True,
-                stream_thinking=False,
-            )
-        )
-        interpreter.execute(
-            SpawnToolWorkerEffect(
-                call_id="c2",
-                func_name="delegate_to_subagent",
-                func_args_str="{}",
-                func_args={"domain": "web_research", "task": "b"},
-                is_async=True,
-                stream_thinking=True,
-            )
-        )
+        interpreter.execute(SpawnToolWorkerEffect(call_id="c1", func_name="delegate_to_subagent", func_args_str="{}", func_args={"domain": "web_research", "task": "a"}, is_async=True, stream_thinking=False))
+        interpreter.execute(SpawnToolWorkerEffect(call_id="c2", func_name="delegate_to_subagent", func_args_str="{}", func_args={"domain": "web_research", "task": "b"}, is_async=True, stream_thinking=True))
     for worker in started:
         worker()
 
@@ -2337,22 +2033,13 @@ def test_spawn_tool_worker_thinking_callback_follows_stream_thinking():
 def test_format_delegate_result_web_research_includes_task_preview():
     from plugin.chatbot.tool_loop_actions import format_delegate_result_chat_line
 
-    done_line = format_delegate_result_chat_line(
-        {"domain": "web_research", "task": "cats in Rome"},
-        {"status": "ok"},
-    )
+    done_line = format_delegate_result_chat_line({"domain": "web_research", "task": "cats in Rome"}, {"status": "ok"})
     assert done_line == "[delegate (web_research: cats in Rome): done]\n"
 
-    fail_line = format_delegate_result_chat_line(
-        {"domain": "web_research", "task": "cats in Rome"},
-        {"status": "error", "message": "network timeout"},
-    )
+    fail_line = format_delegate_result_chat_line({"domain": "web_research", "task": "cats in Rome"}, {"status": "error", "message": "network timeout"})
     assert fail_line == "[delegate (web_research: cats in Rome) failed: network timeout]\n"
 
-    other_line = format_delegate_result_chat_line(
-        {"domain": "tables", "task": "resize column"},
-        {"status": "ok"},
-    )
+    other_line = format_delegate_result_chat_line({"domain": "tables", "task": "resize column"}, {"status": "ok"})
     assert other_line == "[delegate (tables): done]\n"
 
 
@@ -2391,17 +2078,8 @@ def test_build_tool_execute_fn_wires_web_research_approval_from_config():
     fake_tools.execute.side_effect = _capture_execute
 
     execute_fn = build_tool_execute_fn(host, "writer")
-    with (
-        patch("plugin.app.get_tools", return_value=fake_tools),
-        patch("plugin.chatbot.tool_loop_actions.get_config", return_value=True),
-    ):
-        execute_fn(
-            DELEGATE_SUBAGENT_TOOL,
-            {"domain": "web_research", "task": "cats"},
-            MagicMock(),
-            host.ctx,
-            captured_turn=turn,
-        )
+    with patch("plugin.app.get_tools", return_value=fake_tools), patch("plugin.chatbot.tool_loop_actions.get_config", return_value=True):
+        execute_fn(DELEGATE_SUBAGENT_TOOL, {"domain": "web_research", "task": "cats"}, MagicMock(), host.ctx, captured_turn=turn)
 
     assert len(captured_ctx) == 1
     assert captured_ctx[0][1].approval_callback is not None

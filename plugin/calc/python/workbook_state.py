@@ -280,10 +280,7 @@ class WorkbookState:
         # Lazy import: workbook_lifecycle imports WorkbookState at module level.
         from plugin.calc.python.workbook_lifecycle import ensure_calc_workbook_unload_resets_python
 
-        best_effort(
-            lambda: ensure_calc_workbook_unload_resets_python(doc, state=state),
-            "python workbook unload listener install",
-        )
+        best_effort(lambda: ensure_calc_workbook_unload_resets_python(doc, state=state), "python workbook unload listener install")
 
     @classmethod
     def known(cls, doc: Any | None) -> WorkbookState | None:

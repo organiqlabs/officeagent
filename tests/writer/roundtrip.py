@@ -69,21 +69,8 @@ from plugin.writer.page import REGION_PROPS, region_mirrors_shared
 from tests.writer.doc_builders import accept_all_changes, body_elements, body_paragraphs, reject_all_changes
 from tests.writer.html_blocks import block_span_for, replace_in_html_text
 
-RoundTripOp = Literal[
-    "full", "search", "edit3", "range", "plain", "paragraph", "list", "span", "header", "footer"
-]
-RecordOp = Literal[
-    "record_full",
-    "record_search",
-    "record_edit3",
-    "record_range",
-    "record_plain",
-    "record_paragraph",
-    "record_list",
-    "record_span",
-    "record_header",
-    "record_footer",
-]
+RoundTripOp = Literal["full", "search", "edit3", "range", "plain", "paragraph", "list", "span", "header", "footer"]
+RecordOp = Literal["record_full", "record_search", "record_edit3", "record_range", "record_plain", "record_paragraph", "record_list", "record_span", "record_header", "record_footer"]
 
 
 class RoundtripMismatchError(AssertionError):
@@ -140,16 +127,7 @@ _CHAR = (
     "CharHidden",
     "CharEmphasis",
 )
-_PARA_PLAIN = (
-    "ParaStyleName",
-    "OutlineLevel",
-    "NumberingStyleName",
-    "NumberingLevel",
-    "ListLabelString",
-    "NumberingIsNumber",
-    "ParaIsNumberingRestart",
-    "NumberingStartValue",
-)
+_PARA_PLAIN = ("ParaStyleName", "OutlineLevel", "NumberingStyleName", "NumberingLevel", "ListLabelString", "NumberingIsNumber", "ParaIsNumberingRestart", "NumberingStartValue")
 _PARA_STATEFUL = (
     "ParaAdjust",
     "ParaLeftMargin",
@@ -173,81 +151,18 @@ _PARA_STATEFUL = (
 _PARA_BATCH = _PARA_PLAIN + _PARA_STATEFUL + ("ListId",)
 # Keys projected by ``wide=False`` from the single wide snapshot (used by ``@roundtrip`` on existing
 # feature tests outside ``test_roundtrip_uno.py``).
-_BASIC_CHAR_IDX = tuple(
-    _CHAR.index(name)
-    for name in (
-        "CharWeight",
-        "CharPosture",
-        "CharUnderline",
-        "CharStrikeout",
-        "CharEscapement",
-        "CharHeight",
-        "CharFontName",
-        "CharColor",
-        "CharBackColor",
-        "CharStyleName",
-        "HyperLinkURL",
-    )
-)
-_BASIC_PARA_KEYS = (
-    "text",
-    "ParaStyleName",
-    "ParaAdjust",
-    "ParaLeftMargin",
-    "ParaRightMargin",
-    "ParaFirstLineIndent",
-    "ParaTopMargin",
-    "ParaBottomMargin",
-    "NumberingStyleName",
-    "NumberingLevel",
-    "ListLabelString",
-    "NumberingIsNumber",
-    "ParaIsNumberingRestart",
-    "list",
-    "anchored",
-)
-_TABLE_PROPS = (
-    "RepeatHeadline",
-    "HeaderRowCount",
-    "TableTemplateName",
-    "Width",
-    "HoriOrient",
-    "RelativeWidth",
-    "IsWidthRelative",
-    "BreakType",
-    "PageDescName",
-    "WritingMode",
-)
+_BASIC_CHAR_IDX = tuple(_CHAR.index(name) for name in ("CharWeight", "CharPosture", "CharUnderline", "CharStrikeout", "CharEscapement", "CharHeight", "CharFontName", "CharColor", "CharBackColor", "CharStyleName", "HyperLinkURL"))
+_BASIC_PARA_KEYS = ("text", "ParaStyleName", "ParaAdjust", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaTopMargin", "ParaBottomMargin", "NumberingStyleName", "NumberingLevel", "ListLabelString", "NumberingIsNumber", "ParaIsNumberingRestart", "list", "anchored")
+_TABLE_PROPS = ("RepeatHeadline", "HeaderRowCount", "TableTemplateName", "Width", "HoriOrient", "RelativeWidth", "IsWidthRelative", "BreakType", "PageDescName", "WritingMode")
 _CELL_PROPS = ("BackColor", "VertOrient", "NumberFormat")
 _CELL_BORDERS = ("TopBorder", "BottomBorder", "LeftBorder", "RightBorder")
 _FIELD_KEY_PROPS = ("IsFixed", "IsDate", "SourceName", "ReferenceFieldPart", "NumberingType", "Offset", "Name")
-_PAGE_STYLE_PROPS = (
-    "Width",
-    "Height",
-    "IsLandscape",
-    "LeftMargin",
-    "RightMargin",
-    "TopMargin",
-    "BottomMargin",
-    "HeaderIsOn",
-    "FooterIsOn",
-)
+_PAGE_STYLE_PROPS = ("Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "HeaderIsOn", "FooterIsOn")
 _RUBY_PROPS = ("RubyText", "RubyIsAbove", "RubyAdjust", "RubyCharStyleName", "RubyPosition")
-_REPLACE_GUARDS = frozenset({
-    "DOCUMENT_INDEX",
-    "HIDDEN_SECTION",
-    "LINKED_SECTION",
-    "OBJECT_IN_REPLACE_RANGE",
-    "PROTECTED_SECTION",
-    "SECTION_BOUNDARY",
-})
+_REPLACE_GUARDS = frozenset({"DOCUMENT_INDEX", "HIDDEN_SECTION", "LINKED_SECTION", "OBJECT_IN_REPLACE_RANGE", "PROTECTED_SECTION", "SECTION_BOUNDARY"})
 # By-design refusals in plugin/writer/replace_refusals.py (unrecorded_replace_refusals, format_change_check)
 # that protect another author's pending tracked changes.
-_REDLINE_GUARDS = frozenset({
-    "MATCH_IN_PENDING_INSERTION",
-    "MATCH_CROSSES_DELETION",
-    "MATCH_CROSSES_FORMAT_CHANGE",
-})
+_REDLINE_GUARDS = frozenset({"MATCH_IN_PENDING_INSERTION", "MATCH_CROSSES_DELETION", "MATCH_CROSSES_FORMAT_CHANGE"})
 # Documented product guards that refuse an op and leave the document unchanged; a guarded op reports n/a.
 _GUARD_CODES: dict[RoundTripOp, frozenset[str]] = {
     "full": _REPLACE_GUARDS,
@@ -360,23 +275,14 @@ def _contents(range_: Any) -> list[tuple[Any, ...]]:
 
 
 def _field_services(field: Any) -> tuple[str, ...]:
-    return tuple(
-        s.rsplit(".", 1)[-1]
-        for s in field.getSupportedServiceNames()
-        if "textfield" in s.lower() and not s.endswith(".TextField")
-    )
+    return tuple(s.rsplit(".", 1)[-1] for s in field.getSupportedServiceNames() if "textfield" in s.lower() and not s.endswith(".TextField"))
 
 
 def _field_key_props(field: Any) -> tuple[tuple[str, Any], ...]:
     return tuple((p, v) for p in _FIELD_KEY_PROPS if (v := _get(field, p)) is not None)
 
 
-def _paragraph(
-    para: Any,
-    lists: dict[str, int],
-    named_lists: frozenset[str],
-    include_direct: bool,
-) -> dict[str, Any]:
+def _paragraph(para: Any, lists: dict[str, int], named_lists: frozenset[str], include_direct: bool) -> dict[str, Any]:
     runs: list[tuple[Any, ...]] = []
     open_ruby: list[Any] | None = None
     portions = para.createEnumeration()
@@ -436,12 +342,7 @@ def _paragraph(
     return out
 
 
-def _table(
-    table: Any,
-    lists: dict[str, int],
-    named_lists: frozenset[str],
-    include_direct: bool,
-) -> dict[str, Any]:
+def _table(table: Any, lists: dict[str, int], named_lists: frozenset[str], include_direct: bool) -> dict[str, Any]:
     cell_names = tuple(table.getCellNames())
     cells: list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]] = []
     for name in cell_names:
@@ -467,12 +368,7 @@ def _table(
     }
 
 
-def _elements(
-    text: Any,
-    lists: dict[str, int],
-    named_lists: frozenset[str],
-    include_direct: bool,
-) -> list[dict[str, Any]]:
+def _elements(text: Any, lists: dict[str, int], named_lists: frozenset[str], include_direct: bool) -> list[dict[str, Any]]:
     body: list[dict[str, Any]] = []
     for item in body_elements(text):
         if item.supportsService(_TABLE):
@@ -492,23 +388,10 @@ def is_range_anchor(anchor: Any) -> bool:
 def comment_tuple(field: Any) -> tuple[Any, Any, bool, str, bool]:
     """Snapshot tuple ``(author, content, is_reply, marked_text, is_range)`` for an annotation field."""
     anchor = field.getAnchor()
-    return (
-        _get(field, "Author"),
-        _get(field, "Content"),
-        bool(_get(field, "ParentName")),
-        anchor.getString(),
-        is_range_anchor(anchor),
-    )
+    return (_get(field, "Author"), _get(field, "Content"), bool(_get(field, "ParentName")), anchor.getString(), is_range_anchor(anchor))
 
 
-def _page_styles_and_regions(
-    doc: Any,
-    body: list[dict[str, Any]],
-    first_page_style: Any,
-    lists: dict[str, int],
-    named_lists: frozenset[str],
-    include_direct: bool,
-) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+def _page_styles_and_regions(doc: Any, body: list[dict[str, Any]], first_page_style: Any, lists: dict[str, int], named_lists: frozenset[str], include_direct: bool) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     page_styles: dict[str, dict[str, Any]] = {}
     regions: dict[str, Any] = {}
     styles = doc.getStyleFamilies().getByName("PageStyles")
@@ -532,10 +415,7 @@ def _page_styles_and_regions(
         follow = _get(style, "FollowStyle")
         if isinstance(follow, str) and follow and follow not in seen:
             queue.append(follow)
-        for on, props in (
-            ("HeaderIsOn", ("HeaderText", "HeaderTextFirst", "HeaderTextLeft")),
-            ("FooterIsOn", ("FooterText", "FooterTextFirst", "FooterTextLeft")),
-        ):
+        for on, props in (("HeaderIsOn", ("HeaderText", "HeaderTextFirst", "HeaderTextLeft")), ("FooterIsOn", ("FooterText", "FooterTextFirst", "FooterTextLeft"))):
             if _get(style, on) is not True:
                 continue
             for prop in props:
@@ -665,9 +545,7 @@ def snapshot(doc: Any, *, include_direct: bool = False, wide: bool = True) -> di
 
     cur = doc.getText().createTextCursor()
     first_page_style = _get(cur, "PageStyleName")
-    page_styles, page_regions = _page_styles_and_regions(
-        doc, body, first_page_style, lists, named_lists, include_direct
-    )
+    page_styles, page_regions = _page_styles_and_regions(doc, body, first_page_style, lists, named_lists, include_direct)
 
     return {
         "direct_pairs": include_direct,
@@ -719,17 +597,7 @@ _ASIAN_RE = re.compile("[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf
 _COMPLEX_RE = re.compile("[\u0590-\u109f\u1780-\u18af\ufb1d-\ufdff\ufe70-\ufeff]")
 _BLANKS_RE = re.compile(r"(\s+)")
 _LATIN_LOOK = ("CharFontName", "CharHeight", "CharWeight", "CharPosture")
-_VISIBLE_PARA = (
-    "text",
-    "ListLabelString",
-    "ParaLineSpacing",
-    "ParaTopMargin",
-    "ParaBottomMargin",
-    "ParaBackColor",
-    "PageDescName",
-    "BreakType",
-    "PageNumberOffset",
-)
+_VISIBLE_PARA = ("text", "ListLabelString", "ParaLineSpacing", "ParaTopMargin", "ParaBottomMargin", "ParaBackColor", "PageDescName", "BreakType", "PageNumberOffset")
 # An empty paragraph shows none of these, unless it is a list item with a label.
 _VISIBLE_TEXT_PARA = ("ParaAdjust", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "WritingMode")
 _VISIBLE_TABLE = ("rows", "cols", "cell_names", "Width", "HoriOrient", "RepeatHeadline", "HeaderRowCount", "TableColumnSeparators", "BreakType", "PageDescName")
@@ -784,10 +652,7 @@ def visible_elements(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for item in elements:
         if "table" in item:
             table: dict[str, Any] = {name: item[name] for name in _VISIBLE_TABLE}
-            table["cells"] = [
-                (name, {p: cprops[p] for p in ("BackColor", "VertOrient", *_CELL_BORDERS)}, visible_elements(els))
-                for name, _text, cprops, els in item["cells"]
-            ]
+            table["cells"] = [(name, {p: cprops[p] for p in ("BackColor", "VertOrient", *_CELL_BORDERS)}, visible_elements(els)) for name, _text, cprops, els in item["cells"]]
             out.append(table)
             continue
         names = _VISIBLE_PARA + (_VISIBLE_TEXT_PARA if item["text"].strip() or item["ListLabelString"] else ())
@@ -910,9 +775,7 @@ def _with_para_text_edit(snap: dict[str, Any], body_idx: int, old: str, new: str
 
 def _search_write(ctx: Any, doc: Any, block: Any) -> dict[str, Any]:
     """Write *block* (a get_content read) back over itself: it is both old_content and content."""
-    return TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "search", "old_content": content_str(block), "content": block}, doc_type="writer"
-    )
+    return TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": content_str(block), "content": block}, doc_type="writer")
 
 
 def _para_offsets(doc: Any, para: Any) -> tuple[int, int] | None:
@@ -974,19 +837,10 @@ def _check_diff(op: RoundTripOp, label: str, expected: dict[str, Any], actual: d
         raise RoundtripMismatchError(f"{op} write-back of {label} changed it:\n" + "\n".join(changed[:30]) + tail, seen)
 
 
-_OUTCOME_LABELS = {
-    "accept": "after Accept All",
-    "reject": "after Reject All",
-    "session": "after in-session Reject All following the ODT save",
-    "unsaved": "after Reject All on a never-saved fresh copy",
-}
+_OUTCOME_LABELS = {"accept": "after Accept All", "reject": "after Reject All", "session": "after in-session Reject All following the ODT save", "unsaved": "after Reject All on a never-saved fresh copy"}
 
 
-def _check_recorded_outcomes(
-    op: RoundTripOp,
-    outcomes: Sequence[tuple[str, dict[str, Any], dict[str, Any]]],
-    raised: dict[str, str] | None = None,
-) -> None:
+def _check_recorded_outcomes(op: RoundTripOp, outcomes: Sequence[tuple[str, dict[str, Any], dict[str, Any]]], raised: dict[str, str] | None = None) -> None:
     failed: dict[str, str] = dict(raised) if raised else {}
     for outcome, expected, actual in outcomes:
         try:
@@ -997,17 +851,7 @@ def _check_recorded_outcomes(
         raise RecordedOutcomeError(failed)
 
 
-def _guard_refused(
-    op: RoundTripOp,
-    wrote: dict[str, Any],
-    before: dict[str, Any],
-    doc: Any,
-    include_direct: bool,
-    wide: bool,
-    record: bool,
-    guard_out: list[str] | None,
-    writes: int = 0,
-) -> bool:
+def _guard_refused(op: RoundTripOp, wrote: dict[str, Any], before: dict[str, Any], doc: Any, include_direct: bool, wide: bool, record: bool, guard_out: list[str] | None, writes: int = 0) -> bool:
     """True when *wrote* is a documented guard refusal for *op*, after checking the refusal left the document unchanged."""
     if wrote.get("status") == "ok":
         return False
@@ -1020,26 +864,12 @@ def _guard_refused(
     return True
 
 
-def _check_guard_unchanged(
-    op: RoundTripOp,
-    guard: str,
-    before: dict[str, Any],
-    doc: Any,
-    include_direct: bool,
-    wide: bool,
-    record: bool,
-    writes: int = 0,
-) -> None:
+def _check_guard_unchanged(op: RoundTripOp, guard: str, before: dict[str, Any], doc: Any, include_direct: bool, wide: bool, record: bool, writes: int = 0) -> None:
     if record and writes > 0:
         return
     after = snapshot(doc, include_direct=include_direct, wide=wide)
     if record:
-        _check_diff(
-            op,
-            f"guarded refusal ({guard})",
-            {k: v for k, v in before.items() if k != "redlines"},
-            {k: v for k, v in after.items() if k != "redlines"},
-        )
+        _check_diff(op, f"guarded refusal ({guard})", {k: v for k, v in before.items() if k != "redlines"}, {k: v for k, v in after.items() if k != "redlines"})
     else:
         _check_diff(op, f"guarded refusal ({guard})", before, after)
 
@@ -1054,11 +884,7 @@ def _elements_state(elements: list[dict[str, Any]]) -> list[Any]:
         if "table" in item:
             out.append(("table", [(name, _elements_state(els)) for name, _text, _cprops, els in item["cells"]]))
         else:
-            out.append({
-                "text": item["text"],
-                "ParaStyleName": item["ParaStyleName"],
-                "ListLabelString": item["ListLabelString"],
-            })
+            out.append({"text": item["text"], "ParaStyleName": item["ParaStyleName"], "ListLabelString": item["ListLabelString"]})
     return out
 
 
@@ -1084,10 +910,7 @@ def _entry_text(item: Any) -> Any:
     return ("table", [(name, [_entry_text(entry) for entry in els]) for name, els in item[1]])
 
 
-def _apply_text_edits(
-    state: dict[str, Any],
-    edits: list[tuple[int, str, str, str]],
-) -> dict[str, Any]:
+def _apply_text_edits(state: dict[str, Any], edits: list[tuple[int, str, str, str]]) -> dict[str, Any]:
     out = copy.deepcopy(state)
     body = out["body"]
     for idx, orig_para, old, new in edits:
@@ -1098,9 +921,7 @@ def _apply_text_edits(
     return out
 
 
-def _without_leftover_empty_paragraphs(
-    expected: list[Any], actual: list[Any], slots: Sequence[int | None]
-) -> list[Any]:
+def _without_leftover_empty_paragraphs(expected: list[Any], actual: list[Any], slots: Sequence[int | None]) -> list[Any]:
     """Return *actual* minus one extra empty paragraph per slot, or *actual* when anything else differs.
 
     Each slot is the index in *expected* just after a written block, or ``None`` for the end
@@ -1135,9 +956,7 @@ def _without_leftover_empty_paragraphs(
         kept: list[Any] = []
         pos = 0
         for item in actual:
-            if pos < len(expected) and (
-                item == expected[pos] if exact else _entry_text(item) == _entry_text(expected[pos])
-            ):
+            if pos < len(expected) and (item == expected[pos] if exact else _entry_text(item) == _entry_text(expected[pos])):
                 kept.append(item)
                 pos += 1
             elif _empty(item) and pos in free:
@@ -1154,9 +973,7 @@ def _without_leftover_empty_paragraphs(
     return actual
 
 
-def _accept_paragraph_index(
-    expected: list[Any], live_texts: Sequence[str | None], live_index: int, struck: set[int]
-) -> int:
+def _accept_paragraph_index(expected: list[Any], live_texts: Sequence[str | None], live_index: int, struck: set[int]) -> int:
     """Index of the written paragraph in the Accept All baseline.
 
     The written paragraph is the rank-th non-struck live paragraph with its text, so it
@@ -1173,12 +990,7 @@ def _accept_paragraph_index(
     return live_index - sum(1 for idx in struck if idx < live_index)
 
 
-def _slots_in_accept_baseline(
-    expected: list[Any],
-    live_texts: Sequence[str | None],
-    written: Sequence[int],
-    struck: set[int],
-) -> list[int | None]:
+def _slots_in_accept_baseline(expected: list[Any], live_texts: Sequence[str | None], written: Sequence[int], struck: set[int]) -> list[int | None]:
     """One slot per write-back: the Accept-baseline index just after it, or None at the end of the body.
 
     *written* holds the live index of the last body element of each write-back. The end of
@@ -1195,37 +1007,17 @@ def _slots_in_accept_baseline(
     return slots
 
 
-def _check_write(
-    op: RoundTripOp,
-    label: str,
-    expected: dict[str, Any],
-    doc: Any,
-    include_direct: bool,
-    wide: bool,
-    record: bool,
-    html: str = "",
-) -> None:
+def _check_write(op: RoundTripOp, label: str, expected: dict[str, Any], doc: Any, include_direct: bool, wide: bool, record: bool, html: str = "") -> None:
     # Pending redlines keep struck text in the body, so the intermediate snapshot cannot match;
     # record mode checks after Accept/Reject All.
     if not record:
         _check_diff(op, label, expected, snapshot(doc, include_direct=include_direct, wide=wide), html)
 
 
-def _run_full(
-    ctx: Any,
-    doc: Any,
-    before: dict[str, Any],
-    include_direct: bool,
-    wide: bool,
-    guard_out: list[str] | None,
-    record: bool,
-    written_out: list[int],
-) -> int:
+def _run_full(ctx: Any, doc: Any, before: dict[str, Any], include_direct: bool, wide: bool, guard_out: list[str] | None, record: bool, written_out: list[int]) -> int:
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
     _require_ok("full", "read", read)
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer")
     if _guard_refused("full", wrote, before, doc, include_direct, wide, record, guard_out):
         return 0
     _require_ok("full", "write", wrote)
@@ -1234,16 +1026,7 @@ def _run_full(
     return 1
 
 
-def _run_search(
-    ctx: Any,
-    doc: Any,
-    before: dict[str, Any],
-    host: str | None,
-    include_direct: bool,
-    guard_out: list[str] | None,
-    record: bool,
-    written_out: list[int],
-) -> int:
+def _run_search(ctx: Any, doc: Any, before: dict[str, Any], host: str | None, include_direct: bool, guard_out: list[str] | None, record: bool, written_out: list[int]) -> int:
     idx = _pick_host_index(before, host)
     if idx is None:
         return 0
@@ -1264,18 +1047,7 @@ def _run_search(
     return 1
 
 
-def _run_edit3(
-    ctx: Any,
-    doc: Any,
-    before: dict[str, Any],
-    host: str | None,
-    edit_word: tuple[str, str] | None,
-    include_direct: bool,
-    guard_out: list[str] | None,
-    record: bool,
-    edits_out: list[tuple[int, str, str, str]],
-    written_out: list[int],
-) -> int:
+def _run_edit3(ctx: Any, doc: Any, before: dict[str, Any], host: str | None, edit_word: tuple[str, str] | None, include_direct: bool, guard_out: list[str] | None, record: bool, edits_out: list[tuple[int, str, str, str]], written_out: list[int]) -> int:
     idx = _pick_host_index(before, host)
     body = before["body"]
     if idx is None or idx == 0 or idx + 1 >= len(body):
@@ -1297,32 +1069,21 @@ def _run_edit3(
     if s_mid is None:
         raise RoundtripMismatchError(f"edit3 could not locate middle block [{idx}] in read:\n{html[:600]}")
     s_first = block_span_for(html, p_first.getString(), search_to=s_mid[0])
-    if s_first is None and p_first.getString() in html[s_mid[0]:s_mid[1]]:
+    if s_first is None and p_first.getString() in html[s_mid[0] : s_mid[1]]:
         # Unnumbered list continuation paragraphs share one <li> with the preceding item.
         s_first = s_mid
     s_last = block_span_for(html, p_last.getString(), search_from=s_mid[1])
     if s_first is None or s_last is None or s_first[0] >= s_last[1]:
         raise RoundtripMismatchError(f"edit3 could not locate 3 blocks around [{idx}] in read:\n{html[:600]}")
 
-    mid_orig = html[s_mid[0]:s_mid[1]]
+    mid_orig = html[s_mid[0] : s_mid[1]]
     mid_edited = replace_in_html_text(mid_orig, old_word, new_word)
     if mid_edited is None:
         raise RoundtripMismatchError(f"edit3 word {old_word!r} missing from middle block text:\n{mid_orig[:400]}")
-    raw_edited = html[s_first[0]:s_mid[0]] + mid_edited + html[s_mid[1]:s_last[1]]
+    raw_edited = html[s_first[0] : s_mid[0]] + mid_edited + html[s_mid[1] : s_last[1]]
     edited_html = _balance_list_slice(raw_edited, s_first[2], s_last[2])
 
-    wrote = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "apply_content",
-        {
-            "target": "search",
-            "start_anchor": p_first.getString(),
-            "end_anchor": p_last.getString(),
-            "content": edited_html,
-        },
-        doc_type="writer",
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "start_anchor": p_first.getString(), "end_anchor": p_last.getString(), "content": edited_html}, doc_type="writer")
     if _guard_refused("edit3", wrote, before, doc, include_direct, True, record, guard_out):
         return 0
     _require_ok("edit3", "write", wrote)
@@ -1337,16 +1098,7 @@ def _run_edit3(
     return 1
 
 
-def _run_range(
-    ctx: Any,
-    doc: Any,
-    before: dict[str, Any],
-    host: str | None,
-    include_direct: bool,
-    guard_out: list[str] | None,
-    record: bool,
-    written_out: list[int],
-) -> int:
+def _run_range(ctx: Any, doc: Any, before: dict[str, Any], host: str | None, include_direct: bool, guard_out: list[str] | None, record: bool, written_out: list[int]) -> int:
     idx = _pick_host_index(before, host)
     if idx is None:
         return 0
@@ -1354,9 +1106,7 @@ def _run_range(
     span = _para_offsets(doc, para)
     if span is None:
         return 0
-    read = TestingFactory.execute_tool(
-        doc, ctx, "get_content", {"scope": "range", "start": span[0], "end": span[1]}, doc_type="writer"
-    )
+    read = TestingFactory.execute_tool(doc, ctx, "get_content", {"scope": "range", "start": span[0], "end": span[1]}, doc_type="writer")
     _require_ok("range", "read", read)
     wrote = _search_write(ctx, doc, read["content"])
     if _guard_refused("range", wrote, before, doc, include_direct, True, record, guard_out):
@@ -1367,17 +1117,7 @@ def _run_range(
     return 1
 
 
-def _run_plain(
-    ctx: Any,
-    doc: Any,
-    before: dict[str, Any],
-    host: str | None,
-    edit_word: tuple[str, str] | None,
-    plain_paragraph: tuple[str, str, str, str] | None,
-    include_direct: bool,
-    record: bool,
-    edits_out: list[tuple[int, str, str, str]],
-) -> int:
+def _run_plain(ctx: Any, doc: Any, before: dict[str, Any], host: str | None, edit_word: tuple[str, str] | None, plain_paragraph: tuple[str, str, str, str] | None, include_direct: bool, record: bool, edits_out: list[tuple[int, str, str, str]]) -> int:
     """Plain-text edit of one word, plus an ASCII-folded whole-paragraph needle when applicable."""
     idx = _pick_host_index(before, host)
     if idx is None:
@@ -1391,9 +1131,7 @@ def _run_plain(
     cur_snap = before
     if pair is not None:
         old_word, new_word = pair
-        wrote = TestingFactory.execute_tool(
-            doc, ctx, "apply_content", {"target": "search", "old_content": old_word, "content": new_word}, doc_type="writer"
-        )
+        wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": old_word, "content": new_word}, doc_type="writer")
         _require_ok("plain", "word write", wrote)
         edits_out.append((idx, cur_snap["body"][idx]["text"], old_word, new_word))
         expected = _with_para_text_edit(cur_snap, idx, old_word, new_word)
@@ -1417,9 +1155,7 @@ def _run_plain(
     if para_spec is not None:
         ascii_old, ascii_new, doc_old, doc_new = para_spec
         target_idx = next((i for i in _body_para_indices(cur_snap) if doc_old in cur_snap["body"][i]["text"]), idx)
-        wrote = TestingFactory.execute_tool(
-            doc, ctx, "apply_content", {"target": "search", "old_content": ascii_old, "content": ascii_new}, doc_type="writer"
-        )
+        wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": ascii_old, "content": ascii_new}, doc_type="writer")
         _require_ok("plain", "paragraph write", wrote)
         edits_out.append((target_idx, cur_snap["body"][target_idx]["text"], doc_old, doc_new))
         if not record:
@@ -1450,16 +1186,7 @@ def _select_range(doc: Any, start_range: Any, end_range: Any) -> None:
     doc.getCurrentController().select(cursor)
 
 
-def _run_selection(
-    ctx: Any,
-    doc: Any,
-    op: RoundTripOp,
-    before: dict[str, Any],
-    include_direct: bool,
-    guard_out: list[str] | None,
-    record: bool,
-    written_out: list[int],
-) -> int:
+def _run_selection(ctx: Any, doc: Any, op: RoundTripOp, before: dict[str, Any], include_direct: bool, guard_out: list[str] | None, record: bool, written_out: list[int]) -> int:
     anchored = _range_anchors(doc, _ranges(doc, op, before))
     writes = 0
     for selected, start_range, end_range in anchored:
@@ -1467,21 +1194,12 @@ def _run_selection(
         if op in ("paragraph", "list"):
             first, last, _inset = selected
             # View selection inside a hidden section reads empty, so skip the drift check.
-            hidden = any(
-                before["body"][i]["section"] is not None
-                and before["sections"].get(before["body"][i]["section"], (True,))[0] is False
-                for i in range(first, last + 1)
-                if "table" not in before["body"][i]
-            )
+            hidden = any(before["body"][i]["section"] is not None and before["sections"].get(before["body"][i]["section"], (True,))[0] is False for i in range(first, last + 1) if "table" not in before["body"][i])
             if not hidden:
-                expected_sel = "\n".join(
-                    before["body"][i]["text"] for i in range(first, last + 1) if "table" not in before["body"][i]
-                )
+                expected_sel = "\n".join(before["body"][i]["text"] for i in range(first, last + 1) if "table" not in before["body"][i])
                 actual_sel = normalize_linebreaks(doc.getCurrentController().getSelection().getByIndex(0).getString())
                 if actual_sel != expected_sel:
-                    raise RuntimeError(
-                        f"{op} selection {selected} drifted from target text: expected {expected_sel!r}, got {actual_sel!r}"
-                    )
+                    raise RuntimeError(f"{op} selection {selected} drifted from target text: expected {expected_sel!r}, got {actual_sel!r}")
         tool_ctx = pinned_writer_tool_context(doc, ctx)
         read = get_tools().execute("get_content", tool_ctx, scope="selection")
         _require_ok(op, "read", read)
@@ -1495,15 +1213,7 @@ def _run_selection(
     return writes
 
 
-def _run_page_region(
-    ctx: Any,
-    doc: Any,
-    op: RoundTripOp,
-    before: dict[str, Any],
-    include_direct: bool,
-    guard_out: list[str] | None,
-    record: bool,
-) -> int:
+def _run_page_region(ctx: Any, doc: Any, op: RoundTripOp, before: dict[str, Any], include_direct: bool, guard_out: list[str] | None, record: bool) -> int:
     prefix = "Header" if op == "header" else "Footer"
     styles = doc.getStyleFamilies().getByName("PageStyles")
     writes = 0
@@ -1514,17 +1224,9 @@ def _run_page_region(
         region = _REGION_PROP_TO_NAME[prop]
         if region_mirrors_shared(styles.getByName(style_name), region):
             continue
-        read = TestingFactory.execute_tool(
-            doc, ctx, "page_get_header_footer_text", {"style": style_name, "region": region}, doc_type="writer"
-        )
+        read = TestingFactory.execute_tool(doc, ctx, "page_get_header_footer_text", {"style": style_name, "region": region}, doc_type="writer")
         _require_ok(op, "read", read)
-        wrote = TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "page_set_header_footer_text",
-            {"style": style_name, "region": region, "content": read["content"]},
-            doc_type="writer",
-        )
+        wrote = TestingFactory.execute_tool(doc, ctx, "page_set_header_footer_text", {"style": style_name, "region": region, "content": read["content"]}, doc_type="writer")
         if _guard_refused(op, wrote, before, doc, include_direct, True, record, guard_out, writes):
             continue
         _require_ok(op, "write", wrote)
@@ -1539,11 +1241,7 @@ def _refresh_fields_and_layout(doc: Any) -> None:
     doc.reformat()
 
 
-def _reject_fresh_copy(
-    ctx: Any,
-    fresh_copy: Callable[[], AbstractContextManager[Any]],
-    write: Callable[[Any], int] | None,
-) -> tuple[int, dict[str, Any]]:
+def _reject_fresh_copy(ctx: Any, fresh_copy: Callable[[], AbstractContextManager[Any]], write: Callable[[Any], int] | None) -> tuple[int, dict[str, Any]]:
     """Never stores the copy, so no redline Hide/Show from an ODT store runs before Reject All."""
     with fresh_copy() as copy_doc:
         copy_doc.setPropertyValue("RecordChanges", True)
@@ -1599,9 +1297,7 @@ def _verify_recorded_accept_reject(
         # Accept baseline (or at the end of the body). Callers pass no marks for plain, span,
         # header and footer. Regions, notes, frames and Reject All allow none.
         slots = _slots_in_accept_baseline(expected_accept["body"], live_texts, written, struck)
-        after_accept["body"] = _without_leftover_empty_paragraphs(
-            expected_accept["body"], after_accept["body"], slots
-        )
+        after_accept["body"] = _without_leftover_empty_paragraphs(expected_accept["body"], after_accept["body"], slots)
 
     post_rej_odt = folder / "recorded_reject.odt"
     shutil.copyfile(post_odt, post_rej_odt)
@@ -1617,10 +1313,7 @@ def _verify_recorded_accept_reject(
     # ever stored. SwXMLWriter::Write_ ("hide redlines for export" / "restore redline mode") in
     # sw/source/filter/xml/wrtxml.cxx hides and re-shows every redline on the live document via
     # DocumentRedlineManager::SetRedlineFlags, so the session outcome measures Reject All after a save.
-    outcomes: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
-        ("accept", expected_accept, after_accept),
-        ("reject", expected_reject, after_reject),
-    ]
+    outcomes: list[tuple[str, dict[str, Any], dict[str, Any]]] = [("accept", expected_accept, after_accept), ("reject", expected_reject, after_reject)]
     raised: dict[str, str] = {}
     # LibreOffice can throw from Reject All itself (a C++ std::out_of_range reaches UNO as
     # RuntimeException), so the outcome records it and a mark can name it.
@@ -1645,9 +1338,7 @@ def _verify_recorded_accept_reject(
             raised["unsaved"] = f"{op} on a never-saved fresh copy raised: {exc.__cause__.Message}"
         else:
             if copy_writes != writes:
-                raised["unsaved"] = (
-                    f"{op} write-back on the never-saved fresh copy ran {copy_writes} write(s), not {writes}"
-                )
+                raised["unsaved"] = f"{op} write-back on the never-saved fresh copy ran {copy_writes} write(s), not {writes}"
             else:
                 outcomes.append(("unsaved", expected_unsaved, after_unsaved))
 
@@ -1730,10 +1421,7 @@ def assert_roundtrip(
         if record:
             doc.storeToURL(uno.systemPathToFileUrl(str(pre_odt)), ())
             doc.setPropertyValue("RecordChanges", True)
-        writes = _write_back(
-            ctx, doc, op, before, host, edit_word, plain_paragraph,
-            include_direct, wide, guard_out, record, edits, written,
-        )
+        writes = _write_back(ctx, doc, op, before, host, edit_word, plain_paragraph, include_direct, wide, guard_out, record, edits, written)
 
         if record and writes > 0:
             # plain, span, header and footer allow no leftover paragraph.
@@ -1741,18 +1429,13 @@ def assert_roundtrip(
             # The Accept baseline stores a table tuple, not paragraph text.
             live_texts = [None if "table" in item else item["text"] for item in before["body"]]
             if fresh_copy is not None:
+
                 def copy_write(copy_doc: Any) -> int:
                     copy_before = snapshot(copy_doc, include_direct=include_direct, wide=wide)
-                    return _write_back(
-                        ctx, copy_doc, op, copy_before, host, edit_word, plain_paragraph,
-                        include_direct, wide, None, True, [], [],
-                    )
+                    return _write_back(ctx, copy_doc, op, copy_before, host, edit_word, plain_paragraph, include_direct, wide, None, True, [], [])
             else:
                 copy_write = None
-            _verify_recorded_accept_reject(
-                ctx, doc, op, pre_odt, before["redlines"], edits, folder,
-                marks, live_texts, struck, fresh_copy, copy_write, writes,
-            )
+            _verify_recorded_accept_reject(ctx, doc, op, pre_odt, before["redlines"], edits, folder, marks, live_texts, struck, fresh_copy, copy_write, writes)
     return writes
 
 

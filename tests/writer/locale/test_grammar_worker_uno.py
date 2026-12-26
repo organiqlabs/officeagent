@@ -34,9 +34,7 @@ def test_language_retag_while_recording_leaves_redlines_alone_uno(ctx: Any, doc:
         gp.grammar_registry.clear_all()
         assert gp.get_persistence(doc_id, model=doc) is not None
         doc.getCurrentController().getViewCursor().gotoStart(False)
-        assert apply_language_change(
-            doc_id, "Bonjour le monde.", "fr-FR", start_pos=7, paragraph_text="Intro. Bonjour le monde."
-        ) is True
+        assert apply_language_change(doc_id, "Bonjour le monde.", "fr-FR", start_pos=7, paragraph_text="Intro. Bonjour le monde.") is True
         assert [rl["type"] for rl in list_redlines(doc)] == ["Insert"]
         assert doc.getPropertyValue("RecordChanges") is True
     finally:
@@ -71,13 +69,7 @@ def test_apply_language_change_in_table_cell_and_findall_fallback_uno(ctx: Any, 
         vc = doc.getCurrentController().getViewCursor()
         vc.gotoRange(cell.getStart(), False)
 
-        assert apply_language_change(
-            doc_id,
-            cell_sentence,
-            "fr-FR",
-            start_pos=len(cell_prefix),
-            paragraph_text=cell_para,
-        ) is True
+        assert apply_language_change(doc_id, cell_sentence, "fr-FR", start_pos=len(cell_prefix), paragraph_text=cell_para) is True
 
         cell_cur = cell.createTextCursorByRange(cell.getStart())
         cell_cur.goRight(len(cell_prefix), False)
@@ -92,13 +84,7 @@ def test_apply_language_change_in_table_cell_and_findall_fallback_uno(ctx: Any, 
         assert not (prefix_loc.Language == "fr" and prefix_loc.Country == "FR")
 
         # Caret remains in the table cell; a body sentence must still retag via findAll.
-        assert apply_language_change(
-            doc_id,
-            "Bonjour le corps.",
-            "fr-FR",
-            start_pos=len("Body intro. "),
-            paragraph_text=body_para,
-        ) is True
+        assert apply_language_change(doc_id, "Bonjour le corps.", "fr-FR", start_pos=len("Body intro. "), paragraph_text=body_para) is True
 
         body_cur = text.createTextCursorByRange(text.getStart())
         body_cur.goRight(len("Body intro. "), False)

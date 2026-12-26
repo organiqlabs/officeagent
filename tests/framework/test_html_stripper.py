@@ -19,13 +19,7 @@ from __future__ import annotations
 
 
 from plugin.framework.deal_shim import DEAL_MAX_HTML_CHUNK
-from plugin.framework.html_stripper import (
-    StreamingHTMLStripper,
-    html_to_search_text,
-    mask_prose_angle_brackets,
-    strip_html_tags,
-    text_has_real_html_tag,
-)
+from plugin.framework.html_stripper import StreamingHTMLStripper, html_to_search_text, mask_prose_angle_brackets, strip_html_tags, text_has_real_html_tag
 
 
 def test_strip_html_tags_simple():
@@ -109,25 +103,14 @@ def test_strip_html_tags_newline_after_entity():
 
 def test_streaming_html_stripper_chunks():
     stripper = StreamingHTMLStripper()
-    chunks = [
-        "Hello ",
-        "<st",
-        "rong",
-        ">Wo",
-        "rld</",
-        "strong",
-        ">!",
-    ]
+    chunks = ["Hello ", "<st", "rong", ">Wo", "rld</", "strong", ">!"]
     cleaned = [stripper.feed(c) for c in chunks]
     assert "".join(cleaned) == "Hello World!"
 
 
 def test_streaming_html_stripper_incomplete_math():
     stripper = StreamingHTMLStripper()
-    chunks = [
-        "x < ",
-        " 5",
-    ]
+    chunks = ["x < ", " 5"]
     cleaned = [stripper.feed(c) for c in chunks]
     assert "".join(cleaned) == "x <  5"
 
@@ -174,16 +157,8 @@ def test_generic_and_autolink_tokens_are_not_stripped():
     not HTML tags. Stripping them like ``<b>`` drops real angle-bracket text;
     streaming chunks must match the whole-string result.
     """
-    samples = (
-        "Use List<String> here",
-        "Write <user@example.com> today",
-        "See <https://example.com/a>",
-        "Map<String, Integer> values",
-        "See <script> List<String>",
-    )
-    expected = {
-        "See <script> List<String>": "See  List<String>",
-    }
+    samples = ("Use List<String> here", "Write <user@example.com> today", "See <https://example.com/a>", "Map<String, Integer> values", "See <script> List<String>")
+    expected = {"See <script> List<String>": "See  List<String>"}
     for sample in samples:
         want = expected.get(sample, sample)
         assert strip_html_tags(sample) == want

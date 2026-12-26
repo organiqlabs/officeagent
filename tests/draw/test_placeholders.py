@@ -4,16 +4,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from plugin.draw.placeholders import (
-    GetPlaceholderText,
-    SetPlaceholderText,
-    find_placeholder,
-    slide_title,
-    _list_placeholders,
-    _role_from_label,
-    _role_miss_error_kwargs,
-    _scan_shapes,
-)
+from plugin.draw.placeholders import GetPlaceholderText, SetPlaceholderText, find_placeholder, slide_title, _list_placeholders, _role_from_label, _role_miss_error_kwargs, _scan_shapes
 import pytest
 from plugin.tests.testing_utils import DisposedException
 
@@ -61,25 +52,16 @@ def test_role_from_label_priority_title_not_body():
     ],
 )
 def test_body_does_not_match_title_text_shape(shape_type, text, shape_type_2, text_2, expected, expected_2):
-    page = _FakePage(
-        [
-            _FakeShape(shape_type=shape_type, text=text),
-            _FakeShape(shape_type=shape_type_2, text=text_2),
-        ]
-    )
+    page = _FakePage([_FakeShape(shape_type=shape_type, text=text), _FakeShape(shape_type=shape_type_2, text=text_2)])
     _unused_shape, title_idx = find_placeholder(page, "title")
     _unused_body, body_idx = find_placeholder(page, "body")
     assert title_idx == expected
     assert body_idx == expected_2
 
+
 def test_subtitle_not_classified_as_title():
     """'title' is a substring of 'subtitle'; SubTitle must win."""
-    page = _FakePage(
-        [
-            _FakeShape(shape_type="SubTitleShape", text="Sub"),
-            _FakeShape(shape_type="TitleTextShape", text="Title"),
-        ]
-    )
+    page = _FakePage([_FakeShape(shape_type="SubTitleShape", text="Sub"), _FakeShape(shape_type="TitleTextShape", text="Title")])
     _unused_sub, sub_idx = find_placeholder(page, "subtitle")
     _unused_title, title_idx = find_placeholder(page, "title")
     assert sub_idx == 0
@@ -93,12 +75,7 @@ def test_body_on_title_only_slide_is_not_the_title():
 
 
 def test_list_placeholders_roles_from_class_map():
-    page = _FakePage(
-        [
-            _FakeShape(shape_type="TitleTextShape", text="T"),
-            _FakeShape(shape_type="OutlinerShape", text="B"),
-        ]
-    )
+    page = _FakePage([_FakeShape(shape_type="TitleTextShape", text="T"), _FakeShape(shape_type="OutlinerShape", text="B")])
     listed = _list_placeholders(_scan_shapes(page))
     assert [entry.get("role") for entry in listed] == ["title", "body"]
 
@@ -117,12 +94,7 @@ def test_role_from_shape_type_when_class_name_is_missing():
         def getString(self) -> str:
             return self._text
 
-    page = _FakePage(
-        [
-            _Typed("com.sun.star.presentation.TitleTextShape", "T"),
-            _Typed("com.sun.star.presentation.OutlinerShape", "B"),
-        ]
-    )
+    page = _FakePage([_Typed("com.sun.star.presentation.TitleTextShape", "T"), _Typed("com.sun.star.presentation.OutlinerShape", "B")])
     assert find_placeholder(page, "title")[1] == 0
     assert find_placeholder(page, "body")[1] == 1
     listed = _list_placeholders(_scan_shapes(page))
@@ -131,12 +103,7 @@ def test_role_from_shape_type_when_class_name_is_missing():
 
 
 def test_untagged_text_shapes_are_not_positional_roles():
-    page = _FakePage(
-        [
-            _FakeShape(text="first"),
-            _FakeShape(text="second"),
-        ]
-    )
+    page = _FakePage([_FakeShape(text="first"), _FakeShape(text="second")])
     assert find_placeholder(page, "title") == (None, None)
     assert find_placeholder(page, "body") == (None, None)
     listed = _list_placeholders(_scan_shapes(page))
@@ -181,10 +148,7 @@ def test_role_miss_fallback_indices_for_class_only_shapes():
 
 
 def test_get_placeholder_text_by_role_returns_index():
-    page = _FakePage([
-        _FakeShape(shape_type="TitleTextShape", text="Title"),
-        _FakeShape(shape_type="OutlinerShape", text="Body")
-    ])
+    page = _FakePage([_FakeShape(shape_type="TitleTextShape", text="Title"), _FakeShape(shape_type="OutlinerShape", text="Body")])
 
     with patch("plugin.draw.placeholders.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
@@ -199,10 +163,7 @@ def test_get_placeholder_text_by_role_returns_index():
         def setString(self, text):
             self._text = text
 
-    page2 = _FakePage([
-        _MockShapeWithSetString(shape_type="TitleTextShape", text="Title"),
-        _MockShapeWithSetString(shape_type="OutlinerShape", text="Body")
-    ])
+    page2 = _FakePage([_MockShapeWithSetString(shape_type="TitleTextShape", text="Title"), _MockShapeWithSetString(shape_type="OutlinerShape", text="Body")])
     with patch("plugin.draw.placeholders.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page2, 0)
         res2 = SetPlaceholderText().execute(SimpleNamespace(doc=object(), active_page_index=None), text="New Body", index=res["index"])
@@ -222,10 +183,7 @@ def test_set_placeholder_text_empty_role_miss_payload():
     assert details["suggest_layout"] == "text"
     assert details["shape_text_count"] == 0
     assert "Placeholder 'title' not found on this slide." == err["message"]
-    assert err["suggested_call"] == {
-        "tool": "delegate_to_subagent",
-        "arguments": {"domain": "slide_layouts", "task": "set layout 'text' on page 2"},
-    }
+    assert err["suggested_call"] == {"tool": "delegate_to_subagent", "arguments": {"domain": "slide_layouts", "task": "set layout 'text' on page 2"}}
 
 
 def test_set_placeholder_text_nonempty_role_miss_has_no_suggested_call():
@@ -246,10 +204,7 @@ def test_name_only_match():
 
 
 def test_class_on_later_shape_beats_name_on_earlier():
-    page = _FakePage([
-        _FakeShape(name="TitleBox", text="Named Title"),
-        _FakeShape(shape_type="TitleTextShape", text="Real Title"),
-    ])
+    page = _FakePage([_FakeShape(name="TitleBox", text="Named Title"), _FakeShape(shape_type="TitleTextShape", text="Real Title")])
     shape, idx = find_placeholder(page, "title")
     assert idx == 1
 
@@ -273,10 +228,7 @@ def test_shape_type_exact_map_title_not_body_and_plain_text_has_no_role():
         def getShapeType(self):
             return self._shape_type
 
-    page = _FakePage([
-        _Typed("com.sun.star.presentation.TitleTextShape", "T"),
-        _Typed("com.sun.star.drawing.TextShape", "plain"),
-    ])
+    page = _FakePage([_Typed("com.sun.star.presentation.TitleTextShape", "T"), _Typed("com.sun.star.drawing.TextShape", "plain")])
     assert find_placeholder(page, "title")[1] == 0
     assert find_placeholder(page, "body") == (None, None)
     listed = _list_placeholders(_scan_shapes(page))
@@ -335,10 +287,7 @@ def test_get_and_set_role_miss_payloads_match_on_empty_page():
     assert got["details"] == want["details"]
     assert got["details"]["suggest_layout"] == "text"
     assert "suggested_call" not in got
-    assert want["suggested_call"] == {
-        "tool": "delegate_to_subagent",
-        "arguments": {"domain": "slide_layouts", "task": "set layout 'text' on page 0"},
-    }
+    assert want["suggested_call"] == {"tool": "delegate_to_subagent", "arguments": {"domain": "slide_layouts", "task": "set layout 'text' on page 0"}}
 
 
 def test_slide_title_reads_text_handles_missing_and_reraises_disposal():

@@ -272,10 +272,7 @@ def test_insert_at_target_returns_lock_error_without_inserting(monkeypatch):
     ctx, undo_mgr = _insert_ctx()
     cursor = _plain_cursor()
     monkeypatch.setattr("plugin.writer.target_resolver.resolve_target_cursor", lambda *a, **k: cursor)
-    monkeypatch.setattr(
-        "plugin.writer.target_resolver.edit_lock",
-        lambda *a, **k: EditLock("PROTECTED_SECTION", "Sec1", "Locked by Sec1"),
-    )
+    monkeypatch.setattr("plugin.writer.target_resolver.edit_lock", lambda *a, **k: EditLock("PROTECTED_SECTION", "Sec1", "Locked by Sec1"))
     insert = MagicMock()
 
     res, recorded = insert_at_target(ctx, {"target": "end"}, insert, what="the thing")
@@ -299,12 +296,7 @@ def test_insert_at_target_returns_recorded_state(monkeypatch):
     assert err is None
     assert recorded is True
 
-    err, recorded = insert_at_target(
-        ctx,
-        {"target": "end"},
-        lambda c: {"status": "error", "code": "FAIL", "message": "nope"},
-        what="the thing",
-    )
+    err, recorded = insert_at_target(ctx, {"target": "end"}, lambda c: {"status": "error", "code": "FAIL", "message": "nope"}, what="the thing")
     assert err == {"status": "error", "code": "FAIL", "message": "nope"}
     assert recorded is False
 

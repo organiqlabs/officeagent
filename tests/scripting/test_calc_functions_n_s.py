@@ -232,11 +232,7 @@ def _assert_calc_result(result: object, expected: object) -> None:
     assert result == expected
 
 
-@pytest.mark.parametrize(
-    ("name", "args", "expected"),
-    [case[:3] for case in _CASES],
-    ids=[case[3] for case in _CASES],
-)
+@pytest.mark.parametrize(("name", "args", "expected"), [case[:3] for case in _CASES], ids=[case[3] for case in _CASES])
 def test_n_s_bad_inputs(name: str, args: tuple[object, ...], expected: object) -> None:
     if isinstance(expected, type) and issubclass(expected, BaseException):
         with pytest.raises(expected):
@@ -508,16 +504,10 @@ def test_oddf_frequency_and_basis():
     assert calc.oddfprice(*args, 4.0, 4) == calc.oddfprice(*args, 4, 4.9)
     assert math.isfinite(calc.oddfprice(*args, 4.0, 4))
     # Frequency does not enter the odd-last formula or the odd-first yield.
-    last = [
-        calc.oddlprice(40000, 41000, 39000, 0.05, 0.06, 100, freq)
-        for freq in (1, 2, 4)
-    ]
+    last = [calc.oddlprice(40000, 41000, 39000, 0.05, 0.06, 100, freq) for freq in (1, 2, 4)]
     assert last[0] == last[1] == last[2]
     assert math.isfinite(last[0])
-    yld = [
-        calc.oddfyield(40000, 41000, 39900, 40100, 0.05, 95, 100, freq)
-        for freq in (1, 2, 4)
-    ]
+    yld = [calc.oddfyield(40000, 41000, 39900, 40100, 0.05, 95, 100, freq) for freq in (1, 2, 4)]
     assert yld[0] == yld[1] == yld[2]
     assert math.isfinite(yld[0])
 
@@ -634,11 +624,7 @@ def test_na_returns_err_na_payload():
 
 
 def test_negbinomdist_and_permut_approx_floor():
-    for bad in (
-        calc.negbinomdist(-0.5, 2, 0.5),
-        calc.negbinomdist(0, 1, 0.5),
-        calc.negbinomdist(-1, 2, 0.5),
-    ):
+    for bad in (calc.negbinomdist(-0.5, 2, 0.5), calc.negbinomdist(0, 1, 0.5), calc.negbinomdist(-1, 2, 0.5)):
         assert math.isnan(bad) and nan_error_code(bad) == 502
     assert math.isclose(calc.negbinomdist(-0.5, 3, 0.5), 0.125)
     assert calc.negbinomdist(2, 1, 0) == 0.0
@@ -655,10 +641,7 @@ def test_negbinomdist_and_permut_approx_floor():
 
 
 def test_prob_compares_dimensions():
-    for bad in (
-        calc.prob([[1, 2, 3]], [[0.2], [0.3], [0.5]], 1),
-        calc.prob([[1, 2], [3, 4]], [[0.25, 0.25, 0.25, 0.25]], 1),
-    ):
+    for bad in (calc.prob([[1, 2, 3]], [[0.2], [0.3], [0.5]], 1), calc.prob([[1, 2], [3, 4]], [[0.25, 0.25, 0.25, 0.25]], 1)):
         assert math.isnan(bad) and nan_error_code(bad) == 0x7FFF
     assert math.isclose(calc.prob([1, 2, 3], [[0.2], [0.3], [0.5]], 2), 0.3)
     assert calc.prob(1, 1, 1) == 1.0
@@ -811,6 +794,8 @@ def test_sumifs_plain_nan_blank():
     assert calc.sumifs([1.0, "#N/A", 3.0], [1.0, 0.0, 1.0], ">0") == 4.0
     err_nan = calc.sumifs([1.0, DIV0_NAN], ["x", "x"], "x")
     assert isinstance(err_nan, float) and nan_error_code(err_nan) == 532
+
+
 def test_sequence_and_randarray():
     assert calc.sequence(2, 3, 10, 2) == [[10.0, 12.0, 14.0], [16.0, 18.0, 20.0]]
     assert calc.sequence(10, 1, 0, 0.1) == [[v] for v in itertools.accumulate([0.0] + [0.1] * 9)]
@@ -836,9 +821,7 @@ def test_sequence_and_randarray():
     ra_wide = calc.randarray(2, 2, -1e308, 1e308)
     assert len(ra_wide) == 2 and all(math.isfinite(v) and -1e308 <= v <= 1e308 for row in ra_wide for v in row)
     ra_wide_int = calc.randarray(2, 2, -1e308, 1e308, True)
-    assert len(ra_wide_int) == 2 and all(
-        math.isfinite(v) and -1e308 <= v <= 1e308 and v.is_integer() for row in ra_wide_int for v in row
-    )
+    assert len(ra_wide_int) == 2 and all(math.isfinite(v) and -1e308 <= v <= 1e308 and v.is_integer() for row in ra_wide_int for v in row)
 
 
 def test_roundsig():
@@ -852,15 +835,7 @@ def test_roundsig():
     assert calc.roundsig(0.0, 3) == 0.0
     assert calc.roundsig(0, float("inf")) == 0.0
     assert calc.roundsig(None, 3) == 0.0
-    for val, digits in (
-        (1.5, 1e9),
-        (1.5, 400),
-        (1e-300, 20),
-        (1.5, float("inf")),
-        (1.7976931348623157e308, 3),
-        (1e300, 320),
-        (5.0, 309),
-    ):
+    for val, digits in ((1.5, 1e9), (1.5, 400), (1e-300, 20), (1.5, float("inf")), (1.7976931348623157e308, 3), (1e300, 320), (5.0, 309)):
         res = calc.roundsig(val, digits)
         assert math.isnan(res) and nan_error_code(res) == 0
     assert nan_error_code(calc.roundsig(1.5, float("-inf"))) == 502
@@ -967,10 +942,7 @@ def test_power_cells_keeps_errors_through_pow():
 _REGEX_SAMPLE_TABLE = np.array([["C", 1], ["DD", 2], ["E\nF", 3], ["E.F", 4], ["E\\.F", 5], ["F", 6], ["G", 7]], dtype=object)
 
 
-@pytest.mark.parametrize(
-    ("key", "expected"),
-    [("DD", 2), ("D.", 2), ("E\nF", 3), ("E.F", 4), ("E\\nF", 3), ("E\\.F", 4)],
-)
+@pytest.mark.parametrize(("key", "expected"), [("DD", 2), ("D.", 2), ("E\nF", 3), ("E.F", 4), ("E\\nF", 3), ("E\\.F", 4)])
 def test_searching_exact_vlookup_follows_regular_expressions(key, expected):
     from plugin.scripting.calc_functions import searching, vlookup
 
@@ -1005,10 +977,7 @@ def test_searching_an_unreadable_regular_expression_is_an_error_not_a_miss():
         searching("r", lambda: countif(np.array([["(a"]], dtype=object), "(a"))
 
 
-@pytest.mark.parametrize(
-    ("pattern", "expected"),
-    [(r"\p{L}+", 1.0), (r"\Qx*\E", 1.0), ("[[:digit:]]+", 1.0)],
-)
+@pytest.mark.parametrize(("pattern", "expected"), [(r"\p{L}+", 1.0), (r"\Qx*\E", 1.0), ("[[:digit:]]+", 1.0)])
 def test_searching_reads_common_icu_syntax(pattern, expected):
     from plugin.scripting.calc_functions import countif, searching
 

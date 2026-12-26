@@ -17,12 +17,7 @@ from plugin.mcp_server.wire_types import INVALID_REQUEST, MCP_PROTOCOL_VERSION
 
 
 def _initialize_payload(req_id=1):
-    return {
-        "jsonrpc": "2.0",
-        "id": req_id,
-        "method": "initialize",
-        "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}},
-    }
+    return {"jsonrpc": "2.0", "id": req_id, "method": "initialize", "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}}
 
 
 def _post_mcp(mcp_server, payload, *, session_id=None, path="/mcp"):
@@ -141,10 +136,7 @@ def test_stale_session_id_on_get_sse_is_404(mcp_server):
 
 
 def test_stale_batch_is_404_without_processing(mcp_server):
-    batch = [
-        {"jsonrpc": "2.0", "id": 1, "method": "ping"},
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-    ]
+    batch = [{"jsonrpc": "2.0", "id": 1, "method": "ping"}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post_mcp(mcp_server, batch, session_id="deadbeef")
     assert exc_info.value.code == 404

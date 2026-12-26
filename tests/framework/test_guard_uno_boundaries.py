@@ -49,9 +49,7 @@ class TestGuardUnoBoundaries:
     def test_iter_open_models_skips_broken_component(self) -> None:
         """GHA 34593327841: leftover paste Writer probe errors must not abort listing."""
         elem = MagicMock(name="leftover_paste_writer")
-        elem.getCurrentController.side_effect = RuntimeError(
-            "Couldn't convert <traceback object> to a UNO type"
-        )
+        elem.getCurrentController.side_effect = RuntimeError("Couldn't convert <traceback object> to a UNO type")
         enum = MagicMock()
         enum.hasMoreElements.side_effect = [True, False]
         enum.nextElement.return_value = elem

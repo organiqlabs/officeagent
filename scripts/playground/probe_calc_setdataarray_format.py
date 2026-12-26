@@ -36,10 +36,7 @@ def _bootstrap():
     if not soffice.exists():
         soffice = Path(os.environ.get("UNO_PATH", "/usr/lib/libreoffice/program")) / "soffice"
     profile_url = Path(tempfile.mkdtemp(prefix="wa-sda-fmt-probe-")).as_uri()
-    cmd = (
-        f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport '
-        f"-env:UserInstallation={profile_url}"
-    )
+    cmd = f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport -env:UserInstallation={profile_url}'
     ctx = officehelper.bootstrap(soffice=cmd)
     if ctx is None:
         raise RuntimeError("officehelper.bootstrap returned None")
@@ -99,16 +96,7 @@ def _inspect(doc, cell) -> dict:
     fmt_key = int(cell.getPropertyValue("NumberFormat"))
     props = formats.getByKey(fmt_key)
     fmt_type = props.getPropertyValue("Type")
-    return {
-        "type": _enum_name(cell.getType()),
-        "value": cell.getValue(),
-        "string": cell.getString(),
-        "formula": cell.getFormula(),
-        "format_key": fmt_key,
-        "format_category": _category(fmt_type),
-        "format_string": str(props.getPropertyValue("FormatString")),
-        "format_type": _fmt_int(fmt_type),
-    }
+    return {"type": _enum_name(cell.getType()), "value": cell.getValue(), "string": cell.getString(), "formula": cell.getFormula(), "format_key": fmt_key, "format_category": _category(fmt_type), "format_string": str(props.getPropertyValue("FormatString")), "format_type": _fmt_int(fmt_type)}
 
 
 def _force_format(doc, cell, locale, code: str) -> int:
@@ -134,17 +122,7 @@ def _case(doc, sheet, row: int, label: str, prep_code: str | None, payload, loca
     rng.setDataArray(((payload,),))
     after = _inspect(doc, cell)
     preserved = after["format_key"] == before_key
-    return {
-        "label": label,
-        "prep_format": prep_code or "General(0)",
-        "payload_repr": repr(payload),
-        "payload_py_type": type(payload).__name__,
-        "before_key": before_key,
-        "after_key": after["format_key"],
-        "key_preserved": preserved,
-        "before": before,
-        "after": after,
-    }
+    return {"label": label, "prep_format": prep_code or "General(0)", "payload_repr": repr(payload), "payload_py_type": type(payload).__name__, "before_key": before_key, "after_key": after["format_key"], "key_preserved": preserved, "before": before, "after": after}
 
 
 def main() -> int:
@@ -182,34 +160,13 @@ def main() -> int:
     print(json.dumps(rows, indent=2, default=str), flush=True)
 
     checks = [
-        (
-            "float into YYYY-MM-DD preserves format key",
-            rows[0]["key_preserved"] and rows[0]["after"]["type"] == "VALUE",
-        ),
-        (
-            "float into General stays VALUE (key may stay 0)",
-            rows[1]["after"]["type"] == "VALUE" and rows[1]["key_preserved"],
-        ),
-        (
-            "string ISO into YYYY-MM-DD forces text/@",
-            (not rows[2]["key_preserved"]) and rows[2]["after"]["format_category"] == "text",
-        ),
-        (
-            "string ISO into General forces text/@",
-            rows[3]["after"]["format_category"] == "text",
-        ),
-        (
-            "float time into HH:MM:SS preserves format key",
-            rows[4]["key_preserved"] and rows[4]["after"]["type"] == "VALUE",
-        ),
-        (
-            "empty string into YYYY-MM-DD preserves format key",
-            rows[5]["key_preserved"],
-        ),
-        (
-            "int into YYYY-MM-DD preserves format key",
-            rows[6]["key_preserved"] and rows[6]["after"]["type"] == "VALUE",
-        ),
+        ("float into YYYY-MM-DD preserves format key", rows[0]["key_preserved"] and rows[0]["after"]["type"] == "VALUE"),
+        ("float into General stays VALUE (key may stay 0)", rows[1]["after"]["type"] == "VALUE" and rows[1]["key_preserved"]),
+        ("string ISO into YYYY-MM-DD forces text/@", (not rows[2]["key_preserved"]) and rows[2]["after"]["format_category"] == "text"),
+        ("string ISO into General forces text/@", rows[3]["after"]["format_category"] == "text"),
+        ("float time into HH:MM:SS preserves format key", rows[4]["key_preserved"] and rows[4]["after"]["type"] == "VALUE"),
+        ("empty string into YYYY-MM-DD preserves format key", rows[5]["key_preserved"]),
+        ("int into YYYY-MM-DD preserves format key", rows[6]["key_preserved"] and rows[6]["after"]["type"] == "VALUE"),
     ]
     print("\n=== CHECKS ===", flush=True)
     all_ok = True

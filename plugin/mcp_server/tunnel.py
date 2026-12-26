@@ -680,15 +680,7 @@ class TunnelManager:
         with self._lock:
             reset.mark_finished()
 
-    def _run_post_stop_body(
-        self,
-        provider_name: str,
-        port: int,
-        reset: FunnelReset,
-        token: object,
-        *,
-        timeout: float,
-    ) -> None:
+    def _run_post_stop_body(self, provider_name: str, port: int, reset: FunnelReset, token: object, *, timeout: float) -> None:
         """Caller must NOT hold ``self._lock``; lock order is ``reset.lock`` → ``self._lock``."""
         lock = reset.lock
         lock.acquire()
@@ -950,11 +942,7 @@ class TunnelManager:
         provider_obj = self._providers.get(provider)
         if provider_obj is None or provider_token is None:
             # Without its token Cloudflare opens an anonymous public tunnel and Bore drops its server and secret.
-            refusal = (
-                "unknown tunnel provider: %s" % provider
-                if provider_obj is None
-                else _("the tunnel token could not be read (keyring locked?). Unlock it, then stop and start the MCP server.")
-            )
+            refusal = "unknown tunnel provider: %s" % provider if provider_obj is None else _("the tunnel token could not be read (keyring locked?). Unlock it, then stop and start the MCP server.")
             with self._lock:
                 if start_token is not None and self._pending_start is not start_token:
                     log.info("Ignoring superseded MCP tunnel start (%s)", provider)
@@ -1052,10 +1040,7 @@ class TunnelManager:
                         self._schedule_post_stop_unlocked(provider.name, self._state.port)
 
 
-def classify_tunnel_status(
-    tunnel: TunnelManager | None,
-    public_url: str | None,
-) -> tuple[str, str | None]:
+def classify_tunnel_status(tunnel: TunnelManager | None, public_url: str | None) -> tuple[str, str | None]:
     """Return ``(state, last_error)`` for the 5-state tunnel status ladder.
 
     Checks ``is_running`` before ``last_error`` because ``RETRY_TIMER_EXPIRED``
@@ -1075,12 +1060,7 @@ def classify_tunnel_status(
     return ("stopped", None)
 
 
-def tunnel_status_line(
-    pname: str,
-    tunnel: TunnelManager | None,
-    public_url: str | None,
-    tunnel_enabled: bool,
-) -> str | None:
+def tunnel_status_line(pname: str, tunnel: TunnelManager | None, public_url: str | None, tunnel_enabled: bool) -> str | None:
     """One Status/toast line for public tunnel state, or None if tunnel off."""
     if not tunnel_enabled:
         return None

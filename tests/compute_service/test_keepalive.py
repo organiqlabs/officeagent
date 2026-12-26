@@ -59,11 +59,7 @@ class ConnectionReader:
                 raise
 
 
-def _start_server(
-    listener_threads: int = 8,
-    semaphore: threading.Semaphore | None = None,
-    settings_override: dict[str, Any] | None = None,
-) -> tuple[WSGIDualStackServer, int, threading.Thread]:
+def _start_server(listener_threads: int = 8, semaphore: threading.Semaphore | None = None, settings_override: dict[str, Any] | None = None) -> tuple[WSGIDualStackServer, int, threading.Thread]:
     opts: dict[str, Any] = {"log_level": "DEBUG", "api_key": ""}
     opts.update(settings_override or {})
 

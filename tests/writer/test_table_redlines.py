@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for plugin/writer/table_redlines.py."""
+
 from types import SimpleNamespace
 
 from plugin.writer.table_redlines import _pending_insertions
@@ -27,17 +28,9 @@ def test_pending_insertions_detects_inserted_table_spans():
     def _doc_with(redlines):
         def _enum():
             items = list(redlines)
-            return SimpleNamespace(
-                hasMoreElements=lambda: bool(items),
-                nextElement=lambda: items.pop(0),
-            )
+            return SimpleNamespace(hasMoreElements=lambda: bool(items), nextElement=lambda: items.pop(0))
 
-        return SimpleNamespace(
-            getRedlines=lambda: SimpleNamespace(
-                getCount=lambda: len(redlines),
-                createEnumeration=_enum,
-            )
-        )
+        return SimpleNamespace(getRedlines=lambda: SimpleNamespace(getCount=lambda: len(redlines), createEnumeration=_enum))
 
     names = ["T1", "T2", "T3"]
     t2 = _Node("T2", True)

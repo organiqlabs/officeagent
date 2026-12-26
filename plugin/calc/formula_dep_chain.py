@@ -53,10 +53,7 @@ def _precedents_via_formula_query(sheet: Any, col: int, row: int, doc: Any) -> d
     precedents: list[dict[str, Any]] = []
     ranges = best_effort(lambda: fq.queryPrecedents(False), "queryPrecedents failed")
     addresses = ranges.getRangeAddresses() if ranges is not None else ()
-    total_cells = sum(
-        (addr.EndRow - addr.StartRow + 1) * (addr.EndColumn - addr.StartColumn + 1)
-        for addr in addresses
-    )
+    total_cells = sum((addr.EndRow - addr.StartRow + 1) * (addr.EndColumn - addr.StartColumn + 1) for addr in addresses)
     for addr in addresses:
         # Sheet lookup stays before the cap check so a bad Sheet index still
         # throws after earlier addresses filled the cap exactly.
@@ -66,29 +63,10 @@ def _precedents_via_formula_query(sheet: Any, col: int, row: int, doc: Any) -> d
         room = _MAX_PRECEDENT_CELLS - len(precedents)
         if room <= 0:
             break
-        cells = (
-            (r, c)
-            for r in range(addr.StartRow, addr.EndRow + 1)
-            for c in range(addr.StartColumn, addr.EndColumn + 1)
-        )
+        cells = ((r, c) for r in range(addr.StartRow, addr.EndRow + 1) for c in range(addr.StartColumn, addr.EndColumn + 1))
         for r, c in islice(cells, room):
             precedents.append(_cell_snapshot(prec_sheet, c, r, sheet_name=prec_name))
-    return {
-        "source": "formula_query",
-        "precedents": precedents,
-        "truncated": total_cells > _MAX_PRECEDENT_CELLS,
-        "total_cells": total_cells,
-        **(
-            {
-                "hint": (
-                    "Precedent list stopped at the cell cap. "
-                    "A whole-column reference was not expanded."
-                )
-            }
-            if total_cells > _MAX_PRECEDENT_CELLS
-            else {}
-        ),
-    }
+    return {"source": "formula_query", "precedents": precedents, "truncated": total_cells > _MAX_PRECEDENT_CELLS, "total_cells": total_cells, **({"hint": ("Precedent list stopped at the cell cap. A whole-column reference was not expanded.")} if total_cells > _MAX_PRECEDENT_CELLS else {})}
 
 
 def fetch_formula_dep_chain(doc: Any, address: str) -> dict[str, Any] | None:

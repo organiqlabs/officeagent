@@ -11,17 +11,7 @@ import pytest
 from plugin.embeddings.venv.embeddings_retrieval_pool import hybrid_retrieval_pool
 
 
-@pytest.mark.parametrize(
-    ("k", "expected_final_k", "expected_fetch_k"),
-    [
-        (1, 1, 20),
-        (5, 5, 20),
-        (10, 10, 40),
-        (20, 20, 50),
-        (30, 30, 50),
-        (0, 10, 40),
-    ],
-)
+@pytest.mark.parametrize(("k", "expected_final_k", "expected_fetch_k"), [(1, 1, 20), (5, 5, 20), (10, 10, 40), (20, 20, 50), (30, 30, 50), (0, 10, 40)])
 def test_hybrid_retrieval_pool(k: int, expected_final_k: int, expected_fetch_k: int) -> None:
     final_k, fetch_k = hybrid_retrieval_pool(k)
     assert final_k == expected_final_k

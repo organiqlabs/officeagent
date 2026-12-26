@@ -24,19 +24,10 @@ import logging
 from typing import Any, Sequence
 
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS, truncate_chat_context
-from plugin.framework.errors import (
-    UnoObjectError,
-    reraise_if_disposed,
-    uno_read,
-)
+from plugin.framework.errors import UnoObjectError, reraise_if_disposed, uno_read
 from plugin.framework.thread_guard import main_thread_only
 from plugin.calc.address_utils import MAX_COL, MAX_ROW, format_range, format_range_address, index_to_column
-from plugin.calc.bridge import (
-    CalcBridge,
-    filter_agent_sheet_names,
-    is_agent_visible_sheet,
-    used_range_address,
-)
+from plugin.calc.bridge import CalcBridge, filter_agent_sheet_names, is_agent_visible_sheet, used_range_address
 from plugin.calc.inspector import CellInspector
 
 log = logging.getLogger(__name__)
@@ -85,13 +76,8 @@ def _resolve_visible_sheet(model: Any) -> _VisibleSheet:
         target = None
         active_is_visible = False
 
-    summary = (
-        SheetAnalyzer(bridge).get_sheet_summary(sheet_name=target, include_extras=False)
-        if target is not None
-        else None
-    )
+    summary = SheetAnalyzer(bridge).get_sheet_summary(sheet_name=target, include_extras=False) if target is not None else None
     return _VisibleSheet(names, summary, active_is_visible, bridge, active_name)
-
 
 
 class SheetAnalyzer:
@@ -148,16 +134,7 @@ class SheetAnalyzer:
             headers.append(header)
             columns.append({"col": index_to_column(start_col + offset), "header": header})
 
-        result: dict[str, Any] = {
-            "sheet_name": sheet.getName(),
-            "used_range": used_range,
-            "row_count": row_count,
-            "col_count": col_count,
-            "first_empty_col": first_empty_col,
-            "first_empty_row": first_empty_row,
-            "headers": headers,
-            "columns": columns,
-        }
+        result: dict[str, Any] = {"sheet_name": sheet.getName(), "used_range": used_range, "row_count": row_count, "col_count": col_count, "first_empty_col": first_empty_col, "first_empty_row": first_empty_row, "headers": headers, "columns": columns}
 
         if include_extras:
             charts = uno_read(sheet.getCharts, None)
@@ -172,19 +149,11 @@ class SheetAnalyzer:
 
 
 def _internal_tab_header(active_name: str, sheet_name: str) -> str:
-    return (
-        f"Active Tab: {active_name} (internal; not summarized)\n"
-        f"Inspected Sheet: {sheet_name}\n"
-        f'Pass sheet="{sheet_name}" to sheet and range tools to read or write it.\n'
-    )
+    return f'Active Tab: {active_name} (internal; not summarized)\nInspected Sheet: {sheet_name}\nPass sheet="{sheet_name}" to sheet and range tools to read or write it.\n'
 
 
 @main_thread_only
-def get_calc_context_for_chat(
-    model: Any,
-    max_context: int = CHAT_DOCUMENT_CONTEXT_MAX_CHARS,
-    ctx: Any = None,
-) -> str:
+def get_calc_context_for_chat(model: Any, max_context: int = CHAT_DOCUMENT_CONTEXT_MAX_CHARS, ctx: Any = None) -> str:
     """Get context summary for a Calc spreadsheet.
 
     ctx is required and unused.

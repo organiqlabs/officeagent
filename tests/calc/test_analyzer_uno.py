@@ -29,10 +29,7 @@ def test_analyzer_get_sheet_summary(ctx, doc):
     assert summary.get("sheet_name") == active_sheet.getName(), "Sheet name mismatch"
     assert (summary.get("row_count") or 0) >= 6, f"Row count mismatch: {summary}"
     assert "2024" in summary.get("headers", []), f"Header 2024 not found in: {summary}"
-    assert summary.get("columns") == [
-        {"col": "A", "header": "Header"},
-        {"col": "B", "header": "2024"},
-    ], summary
+    assert summary.get("columns") == [{"col": "A", "header": "Header"}, {"col": "B", "header": "2024"}], summary
     assert summary.get("first_empty_col") == "C", summary
     assert summary.get("first_empty_row") == 7, summary
 
@@ -56,11 +53,7 @@ def test_analyzer_get_sheet_summary_offset_and_empty_sheets_uno(ctx, doc):
     offset_summary = analyzer.get_sheet_summary(sheet_name="OffsetSheet")
     assert offset_summary["used_range"] == "B2:D3", offset_summary
     assert offset_summary["headers"] == ["Amount", None, "Notes"], offset_summary
-    assert offset_summary["columns"] == [
-        {"col": "B", "header": "Amount"},
-        {"col": "C", "header": None},
-        {"col": "D", "header": "Notes"},
-    ], offset_summary
+    assert offset_summary["columns"] == [{"col": "B", "header": "Amount"}, {"col": "C", "header": None}, {"col": "D", "header": "Notes"}], offset_summary
 
     empty_summary = analyzer.get_sheet_summary(sheet_name="EmptySheet")
     assert empty_summary["headers"] == [None], empty_summary

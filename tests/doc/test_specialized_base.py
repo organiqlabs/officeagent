@@ -66,9 +66,7 @@ def test_requires_document_lock_string_domains(writer_gateway: DelegateToSubagen
     assert writer_gateway.requires_document_lock({"domain": "shapes"}) is True
 
 
-def test_execute_non_str_domain_returns_error(
-    writer_gateway: DelegateToSubagent, mock_ctx: ToolContext
-) -> None:
+def test_execute_non_str_domain_returns_error(writer_gateway: DelegateToSubagent, mock_ctx: ToolContext) -> None:
     """Executing with a non-string domain must return the invalid-domain error instead of raising TypeError."""
     result = writer_gateway.execute(mock_ctx, domain={"foo": "bar"}, task="analyze")
     assert result["status"] == "error"
@@ -80,35 +78,27 @@ def test_execute_non_str_domain_returns_error(
     assert "No specialized tools found for domain" in list_result["message"]
 
 
-def test_delegate_status_workflow_finished_ok(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_status_workflow_finished_ok(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2029: Finish dict with no inner errors stays status: 'ok'."""
 
     ctx = _structural_registry(writer_gateway)
     with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)):
         with patch("plugin.doc.specialized_base.run_inner_tool_agent") as mock_run_inner:
-            mock_run_inner.return_value = {
-                "status": "ok",
-                "finished": True,
-                "answer": "Navigated to page 3",
-                "message": "Specialized task complete.",
-            }
+            mock_run_inner.return_value = {"status": "ok", "finished": True, "answer": "Navigated to page 3", "message": "Specialized task complete."}
             result = writer_gateway.execute(ctx, domain="structural", task="Go to page 3")
 
     assert result["status"] == "ok"
     assert result["answer"] == "Navigated to page 3"
     assert "shapes_created" not in result
     from plugin.framework.prompts import DELEGATE_ANCHOR_RULE, WRITER_REVIEW_MODES_RULES, WRITER_REVIEW_MODES_SHORT
+
     instructions = mock_run_inner.call_args.kwargs["instructions"]
     assert DELEGATE_ANCHOR_RULE in instructions
     assert WRITER_REVIEW_MODES_SHORT in instructions
     assert WRITER_REVIEW_MODES_RULES not in instructions
 
 
-def test_delegate_status_inner_tool_error(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_status_inner_tool_error(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2029: Inner tool error becomes status: 'error', code SPECIALIZED_TOOL_ERROR."""
     from plugin.writer.specialized_base import ToolWriterStructuralBase
 
@@ -140,9 +130,7 @@ def test_delegate_status_inner_tool_error(
     assert result["tool_errors"] == [{"tool": "failing_structural_tool", "message": "Failed to read page objects"}]
 
 
-def test_delegate_unstarted_call_is_error(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_unstarted_call_is_error(writer_gateway: DelegateToSubagent) -> None:
     """An inner tool call that raises before running (e.g. marshal TimeoutError) fails the delegation."""
 
     ctx = _structural_registry(writer_gateway)
@@ -169,9 +157,7 @@ def test_delegate_unstarted_call_is_error(
     assert result["code"] == "SPECIALIZED_TOOL_ERROR"
 
 
-def test_delegate_status_incomplete_no_finish_no_tool_error(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_status_incomplete_no_finish_no_tool_error(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2029: No finish tool call and no tool error becomes status: 'incomplete'."""
 
     ctx = _structural_registry(writer_gateway)
@@ -209,9 +195,7 @@ def _structural_registry(writer_gateway: DelegateToSubagent, tool: Any = None) -
     return ctx
 
 
-def test_delegate_length_truncated_reply_is_incomplete_not_finished(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_length_truncated_reply_is_incomplete_not_finished(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2262: a plain-text reply cut off by finish_reason=length must not become a
     synthetic workflow_finished call; the delegate reports incomplete with the partial text."""
 
@@ -220,13 +204,7 @@ def test_delegate_length_truncated_reply_is_incomplete_not_finished(
     partial = "I'll now build the final JSON delivery with both original returns"
     client = MagicMock()
     client.config = {"model": "test/local"}
-    client.request_with_tools.return_value = {
-        "content": partial,
-        "tool_calls": None,
-        "finish_reason": "length",
-        "images": None,
-        "usage": {"prompt_tokens": 10, "completion_tokens": 16384},
-    }
+    client.request_with_tools.return_value = {"content": partial, "tool_calls": None, "finish_reason": "length", "images": None, "usage": {"prompt_tokens": 10, "completion_tokens": 16384}}
     ctx = _structural_registry(writer_gateway)
 
     with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)):
@@ -242,9 +220,7 @@ def test_delegate_length_truncated_reply_is_incomplete_not_finished(
     assert json.dumps(result).count(partial) == 1
 
 
-def test_delegate_plain_text_answer_appears_once(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_plain_text_answer_appears_once(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2262: a plain-text return (no finish call) is carried once, on message."""
 
     text = "PLAIN-" + "y" * 5000
@@ -260,9 +236,7 @@ def test_delegate_plain_text_answer_appears_once(
     assert json.dumps(result).count("PLAIN-") == 1
 
 
-def test_delegate_finished_payload_does_not_duplicate_answer(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_finished_payload_does_not_duplicate_answer(writer_gateway: DelegateToSubagent) -> None:
     """Discussion #2262: the finish answer is sent once, not copied again into ``result``."""
 
     answer = "ENTRY-" + "x" * 5000
@@ -285,9 +259,7 @@ def test_delegate_finished_payload_does_not_duplicate_answer(
     assert json.dumps(result).count("ENTRY-") == 1
 
 
-def test_delegate_user_stop_keeps_code_and_reports_no_edits(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_user_stop_keeps_code_and_reports_no_edits(writer_gateway: DelegateToSubagent) -> None:
     """User-stop error keeps status, code, and error text, and reports empty edits plus note."""
     from plugin.doc.specialized_catalog import NO_EDIT_TOOL_NOTE
 
@@ -304,9 +276,7 @@ def test_delegate_user_stop_keeps_code_and_reports_no_edits(
     assert result["note"] == NO_EDIT_TOOL_NOTE
 
 
-def test_delegate_user_stop_reports_landed_edits(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_user_stop_reports_landed_edits(writer_gateway: DelegateToSubagent) -> None:
     """A mutating tool call that landed before user stop is counted in edits without NO_EDIT_TOOL_NOTE."""
     from plugin.writer.specialized_base import ToolWriterStructuralBase
 
@@ -382,9 +352,7 @@ def test_domain_declared_after_gateway_creation_is_accepted() -> None:
     assert "zz_late" not in gw.domains_for_services(svcs)
 
 
-def test_delegate_finish_only_stays_ok(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_finish_only_stays_ok(writer_gateway: DelegateToSubagent) -> None:
     from plugin.chatbot.tool_loop_actions import format_delegate_result_chat_line
     from plugin.doc.specialized_catalog import NO_EDIT_TOOL_NOTE
     from plugin.writer.specialized_base import ToolWriterDocumentResearchBase
@@ -433,9 +401,7 @@ def test_delegate_finish_only_stays_ok(
     assert "note" not in result_ro
 
 
-def test_delegate_retried_tool_error_is_recovered(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_retried_tool_error_is_recovered(writer_gateway: DelegateToSubagent) -> None:
     from plugin.writer.specialized_base import ToolWriterStructuralBase
 
     class _RetryingStructuralTool(ToolWriterStructuralBase):
@@ -527,9 +493,7 @@ def test_draw_gateway_enum_narrowed_by_uno_services_not_doc_type_label() -> None
     assert impress_only <= set((gateway.get_parameters() or {})["properties"]["domain"]["enum"])
 
 
-def test_delegate_footnotes_hint_reaches_inner_instructions(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_footnotes_hint_reaches_inner_instructions(writer_gateway: DelegateToSubagent) -> None:
     from plugin.writer.specialized.footnotes import FootnotesList
 
     class _DummyFootnotesList(FootnotesList):
@@ -565,10 +529,7 @@ from plugin.contrib.smolagents.memory import FinalAnswerStep
 from plugin.draw.base import ToolDrawSpecialBase
 from plugin.framework.config import get_config as _real_get_config
 from plugin.framework.tool import ToolBase, ToolRegistry, _is_specialized_domain_tool
-from plugin.writer.specialized_base import (
-    SpecializedWorkflowFinished,
-    ToolWriterSpecialBase,
-)
+from plugin.writer.specialized_base import SpecializedWorkflowFinished, ToolWriterSpecialBase
 
 
 class DummyTableTool(ToolWriterSpecialBase):
@@ -628,11 +589,7 @@ ToolDrawSpecialBase.register(DummyDrawSpecialTool)
 def dummy_draw_tool(monkeypatch):
     """Temporarily include DummyDrawSpecialTool in ToolDrawSpecialBase subclasses and restore on teardown."""
     orig_subclasses = ToolDrawSpecialBase.__subclasses__
-    monkeypatch.setattr(
-        ToolDrawSpecialBase,
-        "__subclasses__",
-        classmethod(lambda cls: [*orig_subclasses(), DummyDrawSpecialTool]),
-    )
+    monkeypatch.setattr(ToolDrawSpecialBase, "__subclasses__", classmethod(lambda cls: [*orig_subclasses(), DummyDrawSpecialTool]))
     yield DummyDrawSpecialTool
 
 
@@ -662,23 +619,12 @@ def _mock_get_config_for_sub_agent(key):
     return _real_get_config(key)
 
 
-@patch(
-    "plugin.chatbot.smol_agent.get_config",
-    side_effect=_mock_get_config_for_sub_agent,
-)
+@patch("plugin.chatbot.smol_agent.get_config", side_effect=_mock_get_config_for_sub_agent)
 @patch("plugin.chatbot.smol_agent.get_api_config", create=True)
 @patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent")
 @patch("plugin.chatbot.smol_agent.WriterAgentSmolModel")
 @patch("plugin.chatbot.smol_agent.LlmClient")
-def test_specialized_delegation_sub_agent_mode(
-    mock_llm,
-    mock_smol_model,
-    mock_agent_class,
-    mock_get_api_config,
-    _mock_get_config,
-    registry,
-    registry_ctx,
-):
+def test_specialized_delegation_sub_agent_mode(mock_llm, mock_smol_model, mock_agent_class, mock_get_api_config, _mock_get_config, registry, registry_ctx):
     registry_ctx.ctx = MagicMock()
 
     mock_agent_instance = MagicMock()
@@ -692,11 +638,7 @@ def test_specialized_delegation_sub_agent_mode(
 
     registry_ctx.stop_checker = lambda: False
 
-    result = gateway_tool.execute_safe(
-        registry_ctx,
-        domain="tables",
-        task="Create a 3x3 table",
-    )
+    result = gateway_tool.execute_safe(registry_ctx, domain="tables", task="Create a 3x3 table")
 
     assert result["status"] == "incomplete"
     assert result["code"] == "SPECIALIZED_WORKFLOW_INCOMPLETE"
@@ -713,23 +655,12 @@ def test_specialized_delegation_sub_agent_mode(
     assert "workflow_finished" in smol_tool_names
 
 
-@patch(
-    "plugin.chatbot.smol_agent.get_config",
-    side_effect=_mock_get_config_for_sub_agent,
-)
+@patch("plugin.chatbot.smol_agent.get_config", side_effect=_mock_get_config_for_sub_agent)
 @patch("plugin.chatbot.smol_agent.get_api_config", create=True)
 @patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent")
 @patch("plugin.chatbot.smol_agent.WriterAgentSmolModel")
 @patch("plugin.chatbot.smol_agent.LlmClient")
-def test_shapes_delegation_includes_canvas_in_instructions(
-    mock_llm,
-    mock_smol_model,
-    mock_agent_class,
-    mock_get_api_config,
-    _mock_get_config,
-    registry,
-    registry_ctx,
-):
+def test_shapes_delegation_includes_canvas_in_instructions(mock_llm, mock_smol_model, mock_agent_class, mock_get_api_config, _mock_get_config, registry, registry_ctx):
     registry_ctx.ctx = MagicMock()
 
     doc = MagicMock()
@@ -742,15 +673,7 @@ def test_shapes_delegation_includes_canvas_in_instructions(
     style = MagicMock()
 
     def gv(name: str):
-        return {
-            "Width": 21_000,
-            "Height": 29_700,
-            "LeftMargin": 2_000,
-            "RightMargin": 2_000,
-            "TopMargin": 2_500,
-            "BottomMargin": 2_500,
-            "IsLandscape": False,
-        }[name]
+        return {"Width": 21_000, "Height": 29_700, "LeftMargin": 2_000, "RightMargin": 2_000, "TopMargin": 2_500, "BottomMargin": 2_500, "IsLandscape": False}[name]
 
     style.getPropertyValue = gv
     page_styles = MagicMock()
@@ -768,11 +691,7 @@ def test_shapes_delegation_includes_canvas_in_instructions(
     gateway_tool = registry.get("delegate_to_subagent")
     registry_ctx.stop_checker = lambda: False
 
-    result = gateway_tool.execute_safe(
-        registry_ctx,
-        domain="shapes",
-        task="Add a rectangle",
-    )
+    result = gateway_tool.execute_safe(registry_ctx, domain="shapes", task="Add a rectangle")
     assert result["status"] == "incomplete"
     assert result["code"] == "SPECIALIZED_WORKFLOW_INCOMPLETE"
     instructions = mock_agent_class.call_args.kwargs["instructions"]
@@ -782,14 +701,7 @@ def test_shapes_delegation_includes_canvas_in_instructions(
     assert any(t.name == "dummy_shape_tool" for t in smol_tools)
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "service"),
-    [
-        ("writer", "com.sun.star.text.TextDocument"),
-        ("draw", "com.sun.star.drawing.DrawingDocument"),
-        ("calc", "com.sun.star.sheet.SpreadsheetDocument"),
-    ],
-)
+@pytest.mark.parametrize(("doc_type", "service"), [("writer", "com.sun.star.text.TextDocument"), ("draw", "com.sun.star.drawing.DrawingDocument"), ("calc", "com.sun.star.sheet.SpreadsheetDocument")])
 def test_shapes_subdomain_hides_upsert_many_only(doc_type: str, service: str) -> None:
     """shapes subdomain omits shape_upsert_many while keeping shape_upsert and shape_delete_many; the Python inner agent still gets all three."""
     from plugin.doc.python_domain_specialized import gather_domain_tools
@@ -804,13 +716,7 @@ def test_shapes_subdomain_hides_upsert_many_only(doc_type: str, service: str) ->
 
     doc = MagicMock()
     doc.supportsService = lambda svc, service=service: svc == service
-    ctx = ToolContext(
-        doc,
-        MagicMock(),
-        doc_type,
-        {"tools": reg},
-        uno_services_supported=(service,),
-    )
+    ctx = ToolContext(doc, MagicMock(), doc_type, {"tools": reg}, uno_services_supported=(service,))
 
     subdomain_tools = _gather_domain_tools(ctx, "shapes")[0]
     subdomain_names = {t.name for t in subdomain_tools}
@@ -892,23 +798,12 @@ def test_active_domain_schemas_include_calc_and_draw(registry, dummy_draw_tool):
     assert "workflow_finished" in names_d
 
 
-@patch(
-    "plugin.chatbot.smol_agent.get_config",
-    side_effect=_mock_get_config_for_sub_agent,
-)
+@patch("plugin.chatbot.smol_agent.get_config", side_effect=_mock_get_config_for_sub_agent)
 @patch("plugin.chatbot.smol_agent.get_api_config", create=True)
 @patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent")
 @patch("plugin.chatbot.smol_agent.WriterAgentSmolModel")
 @patch("plugin.chatbot.smol_agent.LlmClient")
-def test_calc_specialized_delegation_sub_agent(
-    mock_llm,
-    mock_smol_model,
-    mock_agent_class,
-    mock_get_api_config,
-    _mock_get_config,
-    registry,
-    registry_ctx,
-):
+def test_calc_specialized_delegation_sub_agent(mock_llm, mock_smol_model, mock_agent_class, mock_get_api_config, _mock_get_config, registry, registry_ctx):
     registry.register(DummyCalcSpecialTool())
     registry.register(DelegateToSubagent())
 
@@ -932,24 +827,12 @@ def test_calc_specialized_delegation_sub_agent(
     assert "dummy_calc_images_tool" in smol_tool_names
 
 
-@patch(
-    "plugin.chatbot.smol_agent.get_config",
-    side_effect=_mock_get_config_for_sub_agent,
-)
+@patch("plugin.chatbot.smol_agent.get_config", side_effect=_mock_get_config_for_sub_agent)
 @patch("plugin.chatbot.smol_agent.get_api_config", create=True)
 @patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent")
 @patch("plugin.chatbot.smol_agent.WriterAgentSmolModel")
 @patch("plugin.chatbot.smol_agent.LlmClient")
-def test_draw_specialized_delegation_sub_agent(
-    mock_llm,
-    mock_smol_model,
-    mock_agent_class,
-    mock_get_api_config,
-    _mock_get_config,
-    registry,
-    registry_ctx,
-    dummy_draw_tool,
-):
+def test_draw_specialized_delegation_sub_agent(mock_llm, mock_smol_model, mock_agent_class, mock_get_api_config, _mock_get_config, registry, registry_ctx, dummy_draw_tool):
     registry.register(dummy_draw_tool())
     registry.register(DelegateToSubagent())
 
@@ -1041,9 +924,7 @@ def test_delegate_detects_mutation_read_only_domains(writer_gateway: DelegateToS
 
 
 @pytest.mark.parametrize("domain", ["web_research", "mcp"])
-def test_chat_tier_domain_refused_for_mcp_caller(
-    writer_gateway: DelegateToSubagent, mock_ctx: ToolContext, domain: str
-) -> None:
+def test_chat_tier_domain_refused_for_mcp_caller(writer_gateway: DelegateToSubagent, mock_ctx: ToolContext, domain: str) -> None:
     from plugin.chatbot.web_research import WebResearchTool
 
     mock_ctx.caller = "mcp"
@@ -1084,9 +965,7 @@ def test_registry_execute_mcp_web_research_returns_domain_chat_only() -> None:
     assert res["code"] == "DOMAIN_CHAT_ONLY"
 
 
-def test_chat_tier_web_research_allowed_for_chat_caller(
-    writer_gateway: DelegateToSubagent, mock_ctx: ToolContext
-) -> None:
+def test_chat_tier_web_research_allowed_for_chat_caller(writer_gateway: DelegateToSubagent, mock_ctx: ToolContext) -> None:
     from plugin.chatbot.web_research import WebResearchTool
 
     mock_ctx.caller = "chat"
@@ -1111,12 +990,7 @@ def _fake_upsert_tool() -> Any:
     return _FakeUpsert()
 
 
-def _run_shapes_delegation(
-    writer_gateway: DelegateToSubagent,
-    tools: list[Any],
-    run_inner_side_effect: Any,
-) -> dict[str, Any]:
-
+def _run_shapes_delegation(writer_gateway: DelegateToSubagent, tools: list[Any], run_inner_side_effect: Any) -> dict[str, Any]:
     reg = ToolRegistry(services={})
     for t in tools:
         reg.register(t)
@@ -1130,17 +1004,11 @@ def _run_shapes_delegation(
     ctx.services = {"tools": reg}
     ctx.stop_checker = lambda: False
 
-    with (
-        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
-        patch("plugin.doc.specialized_base.format_shapes_canvas_context", return_value=""),
-        patch("plugin.doc.specialized_base.run_inner_tool_agent", side_effect=run_inner_side_effect),
-    ):
+    with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)), patch("plugin.doc.specialized_base.format_shapes_canvas_context", return_value=""), patch("plugin.doc.specialized_base.run_inner_tool_agent", side_effect=run_inner_side_effect):
         return writer_gateway.execute(ctx, domain="shapes", task="Draw a box")
 
 
-def test_delegate_shapes_reports_created_counts(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_shapes_reports_created_counts(writer_gateway: DelegateToSubagent) -> None:
     def _run_inner(_ctx, smol_tools, **_kw):
         by_name = {t.name: t for t in smol_tools}
         by_name["shape_upsert"].forward()
@@ -1156,9 +1024,7 @@ def test_delegate_shapes_reports_created_counts(
     assert "note" not in result
 
 
-def test_delegate_shapes_user_stop_keeps_counts(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_shapes_user_stop_keeps_counts(writer_gateway: DelegateToSubagent) -> None:
     from plugin.writer.specialized_base import ToolWriterShapeBase
 
     class _WarningUpsert(ToolWriterShapeBase):
@@ -1168,14 +1034,7 @@ def test_delegate_shapes_user_stop_keeps_counts(
         is_mutation = True
 
         def execute(self, ctx, **kw):
-            return {
-                "status": "ok",
-                "action": "create",
-                "name": "Box",
-                "page": 0,
-                "index": 0,
-                "warning": "Font fell back",
-            }
+            return {"status": "ok", "action": "create", "name": "Box", "page": 0, "index": 0, "warning": "Font fell back"}
 
     def _run_inner(_ctx, smol_tools, **_kw):
         by_name = {t.name: t for t in smol_tools}
@@ -1191,9 +1050,7 @@ def test_delegate_shapes_user_stop_keeps_counts(
     assert "note" not in result
 
 
-def test_delegate_shapes_finish_only_reports_zero_counts(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_shapes_finish_only_reports_zero_counts(writer_gateway: DelegateToSubagent) -> None:
     from plugin.doc.specialized_catalog import NO_EDIT_TOOL_NOTE
 
     def _run_inner(_ctx, smol_tools, **_kw):
@@ -1210,9 +1067,7 @@ def test_delegate_shapes_finish_only_reports_zero_counts(
     assert result["note"] == NO_EDIT_TOOL_NOTE
 
 
-def test_delegate_shapes_unrecovered_error_keeps_counts(
-    writer_gateway: DelegateToSubagent,
-) -> None:
+def test_delegate_shapes_unrecovered_error_keeps_counts(writer_gateway: DelegateToSubagent) -> None:
     from plugin.writer.specialized_base import ToolWriterShapeBase
 
     class _FakeConnect(ToolWriterShapeBase):
@@ -1297,10 +1152,7 @@ def test_delegate_mcp_returns_listing_errors() -> None:
     ctx = MagicMock(spec=ToolContext)
     ctx.status_callback = None
 
-    with (
-        patch("plugin.mcp_client.client.mcp_domain_tools", side_effect=McpClientError("No external MCP server is set up", code="MCP_CLIENT_NOT_CONFIGURED")),
-        patch("plugin.doc.specialized_base.run_inner_tool_agent") as mock_agent,
-    ):
+    with patch("plugin.mcp_client.client.mcp_domain_tools", side_effect=McpClientError("No external MCP server is set up", code="MCP_CLIENT_NOT_CONFIGURED")), patch("plugin.doc.specialized_base.run_inner_tool_agent") as mock_agent:
         out = gw.execute(ctx, domain="mcp", task="List files")
 
     assert out["status"] == "error"
@@ -1321,12 +1173,7 @@ def test_mcp_server_schema_hides_chat_only_domain() -> None:
     register_writeragent_tool_filters(registry)
 
     with patch("plugin.mcp_client.client.configured_servers", return_value=[{"name": "claw", "url": "http://localhost"}]):
-        for kwargs in (
-            {"doc_type": None, "filter_doc_type": False},
-            {"doc_type": "writer"},
-            {"doc_type": "calc", "uno_services_supported": frozenset({CALC_DOCUMENT_SERVICE})},
-            {"doc_type": "draw", "uno_services_supported": frozenset({DRAW_DOCUMENT_SERVICE})},
-        ):
+        for kwargs in ({"doc_type": None, "filter_doc_type": False}, {"doc_type": "writer"}, {"doc_type": "calc", "uno_services_supported": frozenset({CALC_DOCUMENT_SERVICE})}, {"doc_type": "draw", "uno_services_supported": frozenset({DRAW_DOCUMENT_SERVICE})}):
             schemas = registry.get_schemas("mcp", **kwargs)
             delegate = next(s for s in schemas if s["name"] == DELEGATE_SUBAGENT_TOOL)
             domain_prop = delegate["inputSchema"]["properties"]["domain"]

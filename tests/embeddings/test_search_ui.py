@@ -15,13 +15,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.embeddings.embeddings_cache import CorpusMeta
-from plugin.embeddings.search_ui import (
-    SearchDialog,
-    format_cache_age,
-    format_index_heartbeat_line,
-    heartbeat_counts_from_payload,
-    show_search_dialog,
-)
+from plugin.embeddings.search_ui import SearchDialog, format_cache_age, format_index_heartbeat_line, heartbeat_counts_from_payload, show_search_dialog
 from plugin.framework.constants import EMBEDDINGS_SCHEMA_VERSION
 
 _UNSET = object()
@@ -37,11 +31,7 @@ def _make_uno_dialog_ctx():
     mock_smgr = mock_ctx.getServiceManager.return_value
     mock_dlg_model = MagicMock()
     mock_dlg = MagicMock()
-    mock_smgr.createInstanceWithContext.side_effect = lambda svc, ctx: {
-        "com.sun.star.awt.UnoControlDialogModel": mock_dlg_model,
-        "com.sun.star.awt.UnoControlDialog": mock_dlg,
-        "com.sun.star.awt.Toolkit": MagicMock(),
-    }.get(svc, MagicMock())
+    mock_smgr.createInstanceWithContext.side_effect = lambda svc, ctx: {"com.sun.star.awt.UnoControlDialogModel": mock_dlg_model, "com.sun.star.awt.UnoControlDialog": mock_dlg, "com.sun.star.awt.Toolkit": MagicMock()}.get(svc, MagicMock())
     return mock_ctx, mock_dlg
 
 
@@ -53,14 +43,7 @@ def _make_bare_dialog(query: str = "test query", resp: str = "7", *, wire_contro
     mock_dlg = MagicMock()
     controls: dict[str, MagicMock] = {}
     if wire_controls:
-        controls = {
-            "QueryEdit": MagicMock(),
-            "RespEdit": MagicMock(),
-            "ResultsEdit": MagicMock(),
-            "BtnSearch": MagicMock(),
-            "BtnRebuild": MagicMock(),
-            "BtnCancel": MagicMock(),
-        }
+        controls = {"QueryEdit": MagicMock(), "RespEdit": MagicMock(), "ResultsEdit": MagicMock(), "BtnSearch": MagicMock(), "BtnRebuild": MagicMock(), "BtnCancel": MagicMock()}
         controls["QueryEdit"].getModel().Text = query
         controls["RespEdit"].getModel().Text = resp
         mock_dlg.getControl.side_effect = controls.get
@@ -68,19 +51,11 @@ def _make_bare_dialog(query: str = "test query", resp: str = "7", *, wire_contro
 
 
 @contextmanager
-def _patched_rebuild_env(
-    *,
-    maintain_side_effect: Any = None,
-    main_call_side_effect: Any = _run_inline,
-    main_post_side_effect: Any = None,
-    resolve_context: Any = _UNSET,
-):
+def _patched_rebuild_env(*, maintain_side_effect: Any = None, main_call_side_effect: Any = _run_inline, main_post_side_effect: Any = None, resolve_context: Any = _UNSET):
     """Patch SearchDialog rebuild dependencies with inline background and main-thread defaults."""
     with ExitStack() as stack:
         stack.enter_context(patch("plugin.embeddings.config.configured_folder_search_mode", return_value="llama_index"))
-        maintain_mock = stack.enter_context(
-            patch("plugin.embeddings.embeddings_service.maintain_folder_index", side_effect=maintain_side_effect)
-        )
+        maintain_mock = stack.enter_context(patch("plugin.embeddings.embeddings_service.maintain_folder_index", side_effect=maintain_side_effect))
         clear_mock = stack.enter_context(patch("plugin.embeddings.embeddings_cache.clear_folder_cache"))
         if resolve_context is not _UNSET:
             stack.enter_context(patch("plugin.embeddings.embeddings_cache.resolve_index_context", return_value=resolve_context))
@@ -89,23 +64,14 @@ def _patched_rebuild_env(
         stack.enter_context(patch("plugin.framework.queue_executor.main.call", side_effect=main_call_side_effect))
         if main_post_side_effect is not None:
             stack.enter_context(patch("plugin.framework.queue_executor.main.post", side_effect=main_post_side_effect))
-        stack.enter_context(
-            patch("plugin.embeddings.search_ui.run_in_background", side_effect=lambda fn, *args, **kwargs: fn(*args))
-        )
+        stack.enter_context(patch("plugin.embeddings.search_ui.run_in_background", side_effect=lambda fn, *args, **kwargs: fn(*args)))
         stack.enter_context(patch("plugin.embeddings.embedding_client.get_embedding_model", return_value="fake-model"))
         yield SimpleNamespace(maintain=maintain_mock, clear=clear_mock, doc=doc_mock, desktop=desktop_mock)
 
 
 @contextmanager
 def _patched_search_env(
-    *,
-    folder_search: bool = True,
-    main_call_side_effect: Any = _run_inline,
-    get_doc_side_effect: Any = None,
-    index_context: tuple[Any, ...] = ("folder_key", Path("/db"), Path("/meta"), "/listing"),
-    search_mode: str | None = None,
-    embedding_model: str | None = None,
-    patch_rpc: bool = False,
+    *, folder_search: bool = True, main_call_side_effect: Any = _run_inline, get_doc_side_effect: Any = None, index_context: tuple[Any, ...] = ("folder_key", Path("/db"), Path("/meta"), "/listing"), search_mode: str | None = None, embedding_model: str | None = None, patch_rpc: bool = False
 ):
     """Patch SearchDialog search dependencies with inline background and main-thread defaults."""
     with ExitStack() as stack:
@@ -114,9 +80,7 @@ def _patched_search_env(
         doc_kwargs = {"side_effect": get_doc_side_effect} if get_doc_side_effect is not None else {"return_value": MagicMock()}
         stack.enter_context(patch("plugin.embeddings.search_ui.get_active_document", **doc_kwargs))
         stack.enter_context(patch("plugin.embeddings.embeddings_cache.resolve_index_context", return_value=index_context))
-        stack.enter_context(
-            patch("plugin.embeddings.search_ui.run_in_background", side_effect=lambda fn, *args, **kwargs: fn(*args))
-        )
+        stack.enter_context(patch("plugin.embeddings.search_ui.run_in_background", side_effect=lambda fn, *args, **kwargs: fn(*args)))
         if search_mode is not None:
             stack.enter_context(patch("plugin.embeddings.config.configured_folder_search_mode", return_value=search_mode))
         if embedding_model is not None:
@@ -163,10 +127,7 @@ class TestSearchDialog:
                 hb_capture.append(kwargs["heartbeat_fn"])
 
         mock_ctx, mock_dlg = _make_uno_dialog_ctx()
-        with _patched_rebuild_env(
-            maintain_side_effect=_mock_maintain,
-            resolve_context=("folder_key", "db_path", "meta_path", "/path/to/listing"),
-        ) as env:
+        with _patched_rebuild_env(maintain_side_effect=_mock_maintain, resolve_context=("folder_key", "db_path", "meta_path", "/path/to/listing")) as env:
             env.desktop.return_value.getCurrentFrame.return_value = MagicMock()
             dialog = SearchDialog(mock_ctx)
             dialog._run_rebuild(mock_dlg)
@@ -219,12 +180,7 @@ class TestSearchDialog:
                 in_heartbeat = False
 
         mock_ctx, mock_dlg = _make_uno_dialog_ctx()
-        with _patched_rebuild_env(
-            maintain_side_effect=_mock_maintain,
-            main_call_side_effect=_mock_call,
-            main_post_side_effect=_mock_post,
-            resolve_context=("folder_key", "db_path", "meta_path", "/path/to/listing"),
-        ) as env:
+        with _patched_rebuild_env(maintain_side_effect=_mock_maintain, main_call_side_effect=_mock_call, main_post_side_effect=_mock_post, resolve_context=("folder_key", "db_path", "meta_path", "/path/to/listing")) as env:
             env.desktop.return_value.getCurrentFrame.return_value = MagicMock()
             dialog = SearchDialog(mock_ctx)
             dialog._run_rebuild(mock_dlg)
@@ -263,10 +219,7 @@ class TestSearchDialog:
             mock_frame.getContainerWindow.return_value = MagicMock()
             dialog = SearchDialog(mock_ctx)
 
-            with (
-                patch("plugin.doc.text_helpers.get_document_path", return_value=None),
-                patch("plugin.doc.document_research.get_work_directory", return_value=my_docs),
-            ):
+            with patch("plugin.doc.text_helpers.get_document_path", return_value=None), patch("plugin.doc.document_research.get_work_directory", return_value=my_docs):
                 dialog._run_rebuild(mock_dlg)
 
         assert env.clear.called
@@ -279,11 +232,7 @@ class TestSearchDialog:
         status_lbl = MagicMock()
         mock_dlg.getControl.return_value = status_lbl
 
-        with (
-            patch("plugin.embeddings.search_ui.run_in_background") as mock_bg,
-            patch("plugin.framework.queue_executor.main.call", side_effect=_run_inline),
-            patch("plugin.embeddings.search_ui.get_active_document", return_value=None) as mock_doc,
-        ):
+        with patch("plugin.embeddings.search_ui.run_in_background") as mock_bg, patch("plugin.framework.queue_executor.main.call", side_effect=_run_inline), patch("plugin.embeddings.search_ui.get_active_document", return_value=None) as mock_doc:
             dialog._refresh_cache_status(mock_dlg)
 
         mock_bg.assert_not_called()
@@ -306,11 +255,7 @@ class TestSearchDialog:
             doc_calls_during_marshal.append(marshal_depth[0] > 0)
             return MagicMock()
 
-        with _patched_search_env(
-            folder_search=False,
-            main_call_side_effect=fake_execute,
-            get_doc_side_effect=tracking_get_active_document,
-        ):
+        with _patched_search_env(folder_search=False, main_call_side_effect=fake_execute, get_doc_side_effect=tracking_get_active_document):
             dialog._run_search(mock_dlg)
 
         assert doc_calls_during_marshal, "get_active_document should run during search"
@@ -320,25 +265,10 @@ class TestSearchDialog:
         meta = tmp_path / "corpus_meta.json"
         db = tmp_path / "corpus.db"
         db.write_text("sqlite", encoding="utf-8")
-        meta.write_text(
-            json.dumps(
-                {
-                    "schema_version": EMBEDDINGS_SCHEMA_VERSION,
-                    "embedding_model": "old-model",
-                    "chunk_count": "2",
-                    "dim": "384",
-                }
-            ),
-            encoding="utf-8",
-        )
+        meta.write_text(json.dumps({"schema_version": EMBEDDINGS_SCHEMA_VERSION, "embedding_model": "old-model", "chunk_count": "2", "dim": "384"}), encoding="utf-8")
         dialog, mock_dlg, _controls = _make_bare_dialog()
 
-        with _patched_search_env(
-            index_context=("folder_key", db, meta, str(tmp_path)),
-            search_mode="hybrid",
-            embedding_model="new-model",
-            patch_rpc=True,
-        ) as env:
+        with _patched_search_env(index_context=("folder_key", db, meta, str(tmp_path)), search_mode="hybrid", embedding_model="new-model", patch_rpc=True) as env:
             dialog._run_search(mock_dlg)
 
         env.hybrid.assert_not_called()
@@ -380,10 +310,7 @@ class TestSearchDialog:
             patch("plugin.embeddings.embeddings_cache.resolve_index_context", return_value=("key", Path("/db"), Path("/meta"), "/root")),
             patch("plugin.embeddings.config.configured_folder_search_mode", return_value="sqlite"),
             patch("plugin.embeddings.embeddings_cache.index_is_empty", return_value=False),
-            patch(
-                "plugin.embeddings.embeddings_cache.CorpusMeta.load",
-                return_value=CorpusMeta(data={"updated_at": str(two_days_ago)}, is_valid=True),
-            ),
+            patch("plugin.embeddings.embeddings_cache.CorpusMeta.load", return_value=CorpusMeta(data={"updated_at": str(two_days_ago)}, is_valid=True)),
         ):
             dialog._refresh_cache_status(mock_dlg)
 
@@ -407,13 +334,7 @@ class TestSearchDialog:
         assert rebuild_call.get("dedicated") is True
 
 
-@pytest.mark.parametrize(
-    "value, paragraphs, chunks, elapsed_sec, expected",
-    [
-        pytest.param("a.odt", 1, 1, 0.12, "a.odt: 1 paragraph, 1 chunk, 0.12s", id="singular"),
-        pytest.param("b.odt", 105, 107, 1.234, "b.odt: 105 paragraphs, 107 chunks, 1.23s", id="plural"),
-    ],
-)
+@pytest.mark.parametrize("value, paragraphs, chunks, elapsed_sec, expected", [pytest.param("a.odt", 1, 1, 0.12, "a.odt: 1 paragraph, 1 chunk, 0.12s", id="singular"), pytest.param("b.odt", 105, 107, 1.234, "b.odt: 105 paragraphs, 107 chunks, 1.23s", id="plural")])
 def test_format_index_heartbeat_line_singular(value, paragraphs, chunks, elapsed_sec, expected):
     line = format_index_heartbeat_line(value, paragraphs=paragraphs, chunks=chunks, elapsed_sec=elapsed_sec)
     assert line == expected

@@ -13,28 +13,9 @@ from plugin.doc.text_helpers import iter_annotations
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, native_writer_tool_context, pinned_writer_tool_context
 from plugin.writer.apply_document_content import ApplyDocumentContent
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    add_comment,
-    body_paragraphs,
-    body_shape,
-    body_texts,
-    comment_paragraph,
-    find_first,
-    list_redline_texts,
-    profile_name,
-    recording_as,
-    reject_all_changes,
-    reloaded_as_docx,
-    review_mode,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, add_comment, body_paragraphs, body_shape, body_texts, comment_paragraph, find_first, list_redline_texts, profile_name, recording_as, reject_all_changes, reloaded_as_docx, review_mode, seed_styled_body
 
-_ORIGINAL_PARAS = [
-    "Point comment paragraph here.",
-    "HOST commented target phrase and tail.",
-    "Closing paragraph.",
-]
+_ORIGINAL_PARAS = ["Point comment paragraph here.", "HOST commented target phrase and tail.", "Closing paragraph."]
 
 
 def _seed(doc: Any) -> list[tuple[str, str, str]]:
@@ -51,25 +32,14 @@ def _seed(doc: Any) -> list[tuple[str, str, str]]:
 
 def _comments(doc: Any) -> list[tuple[str, str, str]]:
     """Sorted ``(Author, Content, anchored_text)`` for every comment in *doc*."""
-    return sorted(
-        (
-            str(ann.getPropertyValue("Author")),
-            str(ann.getPropertyValue("Content")),
-            str(ann.getAnchor().getString()),
-        )
-        for ann in iter_annotations(doc)
-    )
+    return sorted((str(ann.getPropertyValue("Author")), str(ann.getPropertyValue("Content")), str(ann.getAnchor().getString())) for ann in iter_annotations(doc))
 
 
 def _select_and_replace(doc: Any, ctx: Any) -> dict[str, Any]:
     found = find_first(doc, "target phrase and")
     assert found is not None
     doc.getCurrentController().select(found)
-    return ApplyDocumentContent().execute(
-        pinned_writer_tool_context(doc, ctx),
-        target="selection",
-        content="target phrase or",
-    )
+    return ApplyDocumentContent().execute(pinned_writer_tool_context(doc, ctx), target="selection", content="target phrase or")
 
 
 @native_test
@@ -80,78 +50,12 @@ def test_recorded_writes_keep_comments_uno(ctx: Any) -> None:
     p2_selection = "HOST commented target phrase or tail."
 
     cases: list[tuple[str, str, bool, Callable[[Any, Any], dict[str, Any]], list[str], str | None]] = [
-        (
-            "block_html_search",
-            "off",
-            True,
-            lambda doc, c: ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, c),
-                target="search",
-                old_content=p2,
-                content=f"<p>{p2_revised}</p>",
-            ),
-            [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]],
-            p2_revised,
-        ),
-        (
-            "inline_html_search",
-            "off",
-            True,
-            lambda doc, c: ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, c),
-                target="search",
-                old_content="commented target phrase and",
-                content="commented <b>target</b> phrase and",
-            ),
-            _ORIGINAL_PARAS,
-            p2,
-        ),
-        (
-            "plain_search",
-            "off",
-            True,
-            lambda doc, c: ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, c),
-                target="search",
-                old_content=p2,
-                content=p2_revised,
-            ),
-            [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]],
-            p2_revised,
-        ),
-        (
-            "full_document",
-            "off",
-            True,
-            lambda doc, c: ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, c),
-                target="full_document",
-                content="<p>Point revised.</p><p>HOST revised.</p><p>Closing revised.</p>",
-            ),
-            ["Point revised.", "HOST revised.", "Closing revised."],
-            None,
-        ),
-        (
-            "selection_inline",
-            "off",
-            True,
-            _select_and_replace,
-            [_ORIGINAL_PARAS[0], p2_selection, _ORIGINAL_PARAS[2]],
-            p2_selection,
-        ),
-        (
-            "plain_search_review_record",
-            "record",
-            False,
-            lambda doc, c: ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, c),
-                target="search",
-                old_content=p2,
-                content=p2_revised,
-            ),
-            [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]],
-            p2_revised,
-        ),
+        ("block_html_search", "off", True, lambda doc, c: ApplyDocumentContent().execute(native_writer_tool_context(doc, c), target="search", old_content=p2, content=f"<p>{p2_revised}</p>"), [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]], p2_revised),
+        ("inline_html_search", "off", True, lambda doc, c: ApplyDocumentContent().execute(native_writer_tool_context(doc, c), target="search", old_content="commented target phrase and", content="commented <b>target</b> phrase and"), _ORIGINAL_PARAS, p2),
+        ("plain_search", "off", True, lambda doc, c: ApplyDocumentContent().execute(native_writer_tool_context(doc, c), target="search", old_content=p2, content=p2_revised), [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]], p2_revised),
+        ("full_document", "off", True, lambda doc, c: ApplyDocumentContent().execute(native_writer_tool_context(doc, c), target="full_document", content="<p>Point revised.</p><p>HOST revised.</p><p>Closing revised.</p>"), ["Point revised.", "HOST revised.", "Closing revised."], None),
+        ("selection_inline", "off", True, _select_and_replace, [_ORIGINAL_PARAS[0], p2_selection, _ORIGINAL_PARAS[2]], p2_selection),
+        ("plain_search_review_record", "record", False, lambda doc, c: ApplyDocumentContent().execute(native_writer_tool_context(doc, c), target="search", old_content=p2, content=p2_revised), [_ORIGINAL_PARAS[0], p2_revised, _ORIGINAL_PARAS[2]], p2_revised),
     ]
 
     for label, mode, record_flag, run_write, expected_accept, expected_bob_para in cases:
@@ -166,10 +70,7 @@ def test_recorded_writes_keep_comments_uno(ctx: Any) -> None:
                 if outcome == "accept":
                     accept_all_changes(doc, ctx)
                     after = _comments(doc)
-                    assert [(a, c) for a, c, _t in after] == [
-                        ("Alice", "Point note"),
-                        ("Bob", "Range note"),
-                    ], f"{label}/accept: {after}"
+                    assert [(a, c) for a, c, _t in after] == [("Alice", "Point note"), ("Bob", "Range note")], f"{label}/accept: {after}"
                     if label in ("plain_search", "plain_search_review_record"):
                         assert after[1][2] == "target phrase", f"{label}/accept: Bob anchor {after[1][2]!r}"
                     non_empty = [t for t in body_texts(doc.getText()) if t]
@@ -197,12 +98,7 @@ def test_recorded_writes_keep_comments_uno(ctx: Any) -> None:
         before = _seed(doc)
         with review_mode("off"):
             doc.setPropertyValue("RecordChanges", True)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content=p2,
-                content=f"<p>{p2_revised}</p>",
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=p2, content=f"<p>{p2_revised}</p>")
         assert res.get("status") == "ok", res
         doc.getUndoManager().undo()
         assert _comments(doc) == before, _comments(doc)
@@ -218,13 +114,7 @@ def test_recorded_pairing_over_counterparty_insertion_keeps_styles_uno(ctx: Any)
 
     with profile_name(ctx, "Alice", "Smith"), review_mode("off"):
         # Foreign insertion: pairs (word-level strike on paragraph 1), Accept All keeps Standard style, Reject restores.
-        for resolve, expected in (
-            (
-                accept_all_changes,
-                [("Heading 1", "Section One title here"), ("Standard", "The counterparty clause wording.")],
-            ),
-            (reject_all_changes, seed),
-        ):
+        for resolve, expected in ((accept_all_changes, [("Heading 1", "Section One title here"), ("Standard", "The counterparty clause wording.")]), (reject_all_changes, seed)):
             with TestingFactory.native_doc(ctx, reuse=False) as doc:
                 seed_styled_body(doc, seed)
                 text = doc.getText()
@@ -233,12 +123,7 @@ def test_recorded_pairing_over_counterparty_insertion_keeps_styles_uno(ctx: Any)
                     text.insertString(ins, "The counterparty clause text.", False)
                 doc.setPropertyValue("RecordChanges", True)
                 try:
-                    res = ApplyDocumentContent().execute(
-                        native_writer_tool_context(doc, ctx),
-                        target="search",
-                        old_content=old_content,
-                        content=new_content,
-                    )
+                    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_content, content=new_content)
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 assert res.get("status") == "ok", (resolve.__name__, res)
@@ -254,12 +139,7 @@ def test_recorded_pairing_over_counterparty_insertion_keeps_styles_uno(ctx: Any)
             try:
                 ins = text.createTextCursorByRange(body_paragraphs(text)[1].getStart())
                 text.insertString(ins, "The counterparty clause text.", False)
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old_content,
-                    content=new_content,
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_content, content=new_content)
             finally:
                 doc.setPropertyValue("RecordChanges", False)
             assert res.get("status") == "ok", res

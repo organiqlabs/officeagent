@@ -80,12 +80,7 @@ def start_ci_debug() -> Optional[IO[str]]:
     os.makedirs(directory, exist_ok=True)
     _log_fh = open(ci_debug_log_path(directory), "a", encoding="utf-8", buffering=1)
     write_ci_debug_line(_log_fh, f"session pid={os.getpid()} worker={ci_debug_worker_id()}")
-    faulthandler.dump_traceback_later(
-        _FAULT_DUMP_SECONDS,
-        repeat=True,
-        exit=False,
-        file=_log_fh,
-    )
+    faulthandler.dump_traceback_later(_FAULT_DUMP_SECONDS, repeat=True, exit=False, file=_log_fh)
     return _log_fh
 
 
@@ -122,18 +117,9 @@ def arm_stderr_hang_dump(timeout: float | None = None, *, label: str = "") -> No
         faulthandler.enable(file=sys.stderr, all_threads=True)
     except Exception:
         pass
-    faulthandler.dump_traceback_later(
-        seconds,
-        repeat=True,
-        exit=False,
-        file=sys.stderr,
-    )
+    faulthandler.dump_traceback_later(seconds, repeat=True, exit=False, file=sys.stderr)
     _stderr_hang_dump_armed = True
-    print(
-        "hang dump armed timeout=%ss test=%s all_threads=True" % (seconds, label or "-"),
-        file=sys.stderr,
-        flush=True,
-    )
+    print("hang dump armed timeout=%ss test=%s all_threads=True" % (seconds, label or "-"), file=sys.stderr, flush=True)
 
 
 def cancel_stderr_hang_dump(*, label: str = "") -> None:
@@ -146,8 +132,4 @@ def cancel_stderr_hang_dump(*, label: str = "") -> None:
     was_armed = _stderr_hang_dump_armed
     _stderr_hang_dump_armed = False
     if was_armed or label:
-        print(
-            "hang dump disarmed test=%s" % (label or "-"),
-            file=sys.stderr,
-            flush=True,
-        )
+        print("hang dump disarmed test=%s" % (label or "-"), file=sys.stderr, flush=True)

@@ -18,43 +18,15 @@ import pytest
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.framework.tool import prepare_tool_call
 from plugin.mcp_client import client as mcp_client
-from plugin.mcp_client.client import (
-    MCP_SUB_AGENT_HINT,
-    UNTRUSTED_NOTE,
-    McpClientError,
-    McpServerConnection,
-    RemoteMcpTool,
-    convert_mcp_schema,
-    mcp_domain_tools,
-    render_call_result,
-)
+from plugin.mcp_client.client import MCP_SUB_AGENT_HINT, UNTRUSTED_NOTE, McpClientError, McpServerConnection, RemoteMcpTool, convert_mcp_schema, mcp_domain_tools, render_call_result
 from plugin.mcp_client.client_helpers import format_approval_arguments
 
 TOKEN = "test-token"
 TOOLS = [
-    {
-        "name": "nextcloud_list_files",
-        "description": "List files.\n\nLong details here.",
-        "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}},
-        "annotations": {"readOnlyHint": True},
-    },
-    {
-        "name": "weather_get_current_weather",
-        "description": "Weather now.",
-        "inputSchema": {"type": "object", "properties": {}},
-        "annotations": {"readOnlyHint": True},
-    },
-    {
-        "name": "broken",
-        "description": "Broken tool.",
-        "inputSchema": {"type": "object", "properties": {}},
-        "annotations": {"readOnlyHint": True},
-    },
-    {
-        "name": "write_note",
-        "description": "Write a note.",
-        "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}},
-    },
+    {"name": "nextcloud_list_files", "description": "List files.\n\nLong details here.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}, "annotations": {"readOnlyHint": True}},
+    {"name": "weather_get_current_weather", "description": "Weather now.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}},
+    {"name": "broken", "description": "Broken tool.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}},
+    {"name": "write_note", "description": "Write a note.", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}}},
 ]
 
 
@@ -161,14 +133,7 @@ class FakeMcpServer:
                     return self._send(200, json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {"big": big}}).encode(), "application/json", extra)
 
                 reply = {"jsonrpc": "2.0", "id": body["id"], **fake.answer(body)}
-                if (
-                    fake.sse
-                    or fake.bare_cr
-                    or fake.server_request_same_id
-                    or fake.hold_open_event is not None
-                    or fake.keepalives_count
-                    or (fake.list_changed_on_call and body.get("method") == "tools/call")
-                ):
+                if fake.sse or fake.bare_cr or fake.server_request_same_id or fake.hold_open_event is not None or fake.keepalives_count or (fake.list_changed_on_call and body.get("method") == "tools/call"):
                     sep = b"\r\r" if fake.bare_cr else b"\n\n"
                     chunks: list[bytes] = []
                     for _idx in range(fake.keepalives_count):
@@ -235,13 +200,7 @@ class FakeMcpServer:
         method = body["method"]
         if method == "initialize":
             caps = {} if self.no_tools_capability else {"tools": {}}
-            return {
-                "result": {
-                    "protocolVersion": self.protocol_version,
-                    "capabilities": caps,
-                    "serverInfo": {"name": "fake"},
-                }
-            }
+            return {"result": {"protocolVersion": self.protocol_version, "capabilities": caps, "serverInfo": {"name": "fake"}}}
         if method == "tools/list":
             tools = self.custom_tools if self.custom_tools is not None else TOOLS
             if self.endless_cursor:
@@ -297,14 +256,7 @@ def _server(fake: FakeMcpServer, **extra: Any) -> dict[str, Any]:
 
 
 def _chat_ctx(*, approval_callback: Any = None, chat_append_callback: Any = None, send_cancellation: Any = None) -> SimpleNamespace:
-    return SimpleNamespace(
-        caller="chat",
-        doc_type="writer",
-        send_cancellation=send_cancellation,
-        status_callback=None,
-        approval_callback=approval_callback,
-        chat_append_callback=chat_append_callback,
-    )
+    return SimpleNamespace(caller="chat", doc_type="writer", send_cancellation=send_cancellation, status_callback=None, approval_callback=approval_callback, chat_append_callback=chat_append_callback)
 
 
 def test_handshake_then_list_tools(fake):
@@ -367,26 +319,13 @@ def test_unreachable_server_is_reported():
 
 
 def test_configured_servers_skips_disabled_and_malformed():
-    servers = {
-        "a": {"url": "http://x"},
-        "b": {"url": "http://y", "enabled": False},
-        "c": {"url": "http://y2", "enabled": "false"},
-        "d": {"url": "http://y3", "enabled": 0},
-        "stdio_only": {"command": "npx"},
-        "no_url": {},
-        "junk": "not-a-dict",
-    }
+    servers = {"a": {"url": "http://x"}, "b": {"url": "http://y", "enabled": False}, "c": {"url": "http://y2", "enabled": "false"}, "d": {"url": "http://y3", "enabled": 0}, "stdio_only": {"command": "npx"}, "no_url": {}, "junk": "not-a-dict"}
     with _with_servers(servers):
         assert [s["name"] for s in mcp_client.configured_servers()] == ["a"]
 
 
 def test_render_keeps_head_and_tail():
-    result = {
-        "content": [
-            {"type": "text", "text": "HEAD" + "x" * (mcp_client.MAX_RESULT_CHARS + 50) + "TAIL"},
-            {"type": "image", "data": "..."},
-        ]
-    }
+    result = {"content": [{"type": "text", "text": "HEAD" + "x" * (mcp_client.MAX_RESULT_CHARS + 50) + "TAIL"}, {"type": "image", "data": "..."}]}
     rendered = render_call_result(result)
     assert rendered["result"].startswith("HEAD")
     assert "MCP RESULT TRUNCATED" in rendered["result"]
@@ -421,14 +360,7 @@ def test_domain_and_remote_tool_errors(fake):
         by_name = {t.name: t for t in tools}
         assert by_name["mcp__claw__broken"].execute(ctx)["code"] == "MCP_REMOTE_TOOL_ERROR"
 
-        fake.custom_tools = [
-            {
-                "name": "missing",
-                "description": "Gone",
-                "inputSchema": {"type": "object", "properties": {}},
-                "annotations": {"readOnlyHint": True},
-            }
-        ]
+        fake.custom_tools = [{"name": "missing", "description": "Gone", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}}]
         mcp_client.drop_connections()
         missing_tools, _ = mcp_domain_tools(ctx)
         assert missing_tools[0].execute(ctx)["code"] == "MCP_CLIENT_ERROR"
@@ -746,14 +678,7 @@ def test_include_exclude_hides_and_refuses(fake):
 
 
 def test_remote_descriptions_strip_invisible_and_results_carry_note(fake):
-    fake.custom_tools = [
-        {
-            "name": "nextcloud_list_files",
-            "description": "Hello\U000E0041\u202eWorld",
-            "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}},
-            "annotations": {"readOnlyHint": True},
-        }
-    ]
+    fake.custom_tools = [{"name": "nextcloud_list_files", "description": "Hello\U000e0041\u202eWorld", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}, "annotations": {"readOnlyHint": True}}]
     ctx = _chat_ctx()
     with _with_servers({"claw": _server(fake)}):
         tools, _hint = mcp_domain_tools(ctx)
@@ -816,18 +741,7 @@ def test_redirect_invalid_location_port_is_config_error(fake):
 
 
 def test_property_names_are_mapped_back_to_the_server(fake):
-    fake.custom_tools = [
-        {
-            "name": "echo",
-            "description": "Echo arguments",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"file path": {"type": "string"}},
-                "required": ["file path"],
-            },
-            "annotations": {"readOnlyHint": True},
-        }
-    ]
+    fake.custom_tools = [{"name": "echo", "description": "Echo arguments", "inputSchema": {"type": "object", "properties": {"file path": {"type": "string"}}, "required": ["file path"]}, "annotations": {"readOnlyHint": True}}]
     ctx = _chat_ctx()
     with _with_servers({"claw": _server(fake)}):
         tools, _hint = mcp_domain_tools(ctx)
@@ -839,23 +753,8 @@ def test_property_names_are_mapped_back_to_the_server(fake):
 
 def test_unconvertible_schema_skips_only_that_tool(fake):
     fake.custom_tools = [
-        {
-            "name": "recursive_tool",
-            "description": "Bad recursive schema",
-            "inputSchema": {
-                "type": "object",
-                "$defs": {"N": {"type": "object", "properties": {"next": {"$ref": "#/$defs/N"}}}},
-                "properties": {"root": {"$ref": "#/$defs/N"}},
-            },
-        },
-        {
-            "name": "typeless_anyof",
-            "description": "Bad anyOf without type",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"x": {"anyOf": [{"description": "no type"}]}},
-            },
-        },
+        {"name": "recursive_tool", "description": "Bad recursive schema", "inputSchema": {"type": "object", "$defs": {"N": {"type": "object", "properties": {"next": {"$ref": "#/$defs/N"}}}}, "properties": {"root": {"$ref": "#/$defs/N"}}}},
+        {"name": "typeless_anyof", "description": "Bad anyOf without type", "inputSchema": {"type": "object", "properties": {"x": {"anyOf": [{"description": "no type"}]}}}},
         TOOLS[0],
     ]
     ctx = _chat_ctx()
@@ -956,11 +855,7 @@ def test_delegate_to_subagent_runs_the_mcp_domain(fake):
         assert "files in /Docs" in str(obs)
         return tool_map["workflow_finished"](answer="Files: /Docs")
 
-    with (
-        _with_servers({"claw": _server(fake)}),
-        patch.object(specialized_base.main, "call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
-        patch.object(specialized_base, "run_inner_tool_agent", side_effect=_fake_run_inner),
-    ):
+    with _with_servers({"claw": _server(fake)}), patch.object(specialized_base.main, "call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)), patch.object(specialized_base, "run_inner_tool_agent", side_effect=_fake_run_inner):
         res = DelegateToSubagent().execute(ctx, domain="mcp", task="List /Docs")
 
     assert res["status"] == "ok"
@@ -976,96 +871,22 @@ def test_wire_schemas_seen_by_model_and_arrays_have_items(fake):
     from plugin.contrib.smolagents.models import get_tool_json_schema
 
     fake.custom_tools = [
-        {
-            "name": "str_or_list",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"q": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
-            },
-        },
-        {
-            "name": "str_list_or_null",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "r": {
-                        "anyOf": [
-                            {"type": "string"},
-                            {"type": "array", "items": {"type": "string"}},
-                            {"type": "null"},
-                        ],
-                        "default": None,
-                    }
-                },
-            },
-        },
-        {
-            "name": "object_or_string",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "f": {
-                        "anyOf": [
-                            {
-                                "type": "object",
-                                "properties": {"a": {"type": "string"}},
-                                "required": ["a"],
-                            },
-                            {"type": "string"},
-                        ],
-                        "description": "F",
-                    }
-                },
-                "required": ["f"],
-            },
-        },
-        {
-            "name": "nested_union",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "rows": {
-                        "type": "array",
-                        "items": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
-                    }
-                },
-                "required": ["rows"],
-            },
-        },
-        {
-            "name": "two_models",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"m": {"anyOf": [{"type": "object", "properties": {"a": {"type": "string"}}}, {"type": "object", "properties": {"b": {"type": "integer"}}}]}},
-            },
-        },
-        {
-            "name": "one_of_prop",
-            "inputSchema": {"type": "object", "properties": {"x": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}},
-        },
-        {
-            "name": "all_of_prop",
-            "inputSchema": {"type": "object", "properties": {"x": {"allOf": [{"type": "object", "properties": {"a": {"type": "string"}}}]}}},
-        },
-        {
-            "name": "typeless_prop",
-            "inputSchema": {"type": "object", "properties": {"x": {"description": "any"}}},
-        },
-        {
-            "name": "bare_array",
-            "inputSchema": {"type": "object", "properties": {"arr": {"type": "array"}}},
-        },
+        {"name": "str_or_list", "inputSchema": {"type": "object", "properties": {"q": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}}}},
+        {"name": "str_list_or_null", "inputSchema": {"type": "object", "properties": {"r": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "null"}], "default": None}}}},
+        {"name": "object_or_string", "inputSchema": {"type": "object", "properties": {"f": {"anyOf": [{"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]}, {"type": "string"}], "description": "F"}}, "required": ["f"]}},
+        {"name": "nested_union", "inputSchema": {"type": "object", "properties": {"rows": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}}}, "required": ["rows"]}},
+        {"name": "two_models", "inputSchema": {"type": "object", "properties": {"m": {"anyOf": [{"type": "object", "properties": {"a": {"type": "string"}}}, {"type": "object", "properties": {"b": {"type": "integer"}}}]}}}},
+        {"name": "one_of_prop", "inputSchema": {"type": "object", "properties": {"x": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}}},
+        {"name": "all_of_prop", "inputSchema": {"type": "object", "properties": {"x": {"allOf": [{"type": "object", "properties": {"a": {"type": "string"}}}]}}}},
+        {"name": "typeless_prop", "inputSchema": {"type": "object", "properties": {"x": {"description": "any"}}}},
+        {"name": "bare_array", "inputSchema": {"type": "object", "properties": {"arr": {"type": "array"}}}},
         {
             "name": "good_tool",
             "description": "Search items",
             "inputSchema": {
                 "type": "object",
                 "$defs": {"Item": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}},
-                "properties": {
-                    "items_list": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "description": "Items"},
-                    "limit": {"anyOf": [{"type": "string"}, {"type": "integer"}], "description": "Limit"},
-                    "opt_num": {"anyOf": [{"type": "integer"}, {"type": "null"}], "description": "Opt"},
-                },
+                "properties": {"items_list": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "description": "Items"}, "limit": {"anyOf": [{"type": "string"}, {"type": "integer"}], "description": "Limit"}, "opt_num": {"anyOf": [{"type": "integer"}, {"type": "null"}], "description": "Opt"}},
                 "required": ["items_list"],
             },
         },
@@ -1075,48 +896,16 @@ def test_wire_schemas_seen_by_model_and_arrays_have_items(fake):
         tools, _hint = mcp_domain_tools(ctx)
 
     by_name = {t.name: t for t in tools}
-    assert list(by_name) == [
-        "mcp__claw__str_or_list",
-        "mcp__claw__str_list_or_null",
-        "mcp__claw__object_or_string",
-        "mcp__claw__nested_union",
-        "mcp__claw__two_models",
-        "mcp__claw__one_of_prop",
-        "mcp__claw__good_tool",
-    ]
-    wire_by_name = {
-        name: get_tool_json_schema(SmolToolAdapter(tool, ctx, inputs_style="specialized"))
-        for name, tool in by_name.items()
-    }
-    assert wire_by_name["mcp__claw__str_or_list"]["function"]["parameters"]["properties"] == {
-        "q": {"type": ["string", "array"], "items": {"type": "string"}, "description": ""}
-    }
-    assert wire_by_name["mcp__claw__str_list_or_null"]["function"]["parameters"]["properties"] == {
-        "r": {"type": ["string", "array"], "items": {"type": "string"}, "default": None, "description": ""}
-    }
+    assert list(by_name) == ["mcp__claw__str_or_list", "mcp__claw__str_list_or_null", "mcp__claw__object_or_string", "mcp__claw__nested_union", "mcp__claw__two_models", "mcp__claw__one_of_prop", "mcp__claw__good_tool"]
+    wire_by_name = {name: get_tool_json_schema(SmolToolAdapter(tool, ctx, inputs_style="specialized")) for name, tool in by_name.items()}
+    assert wire_by_name["mcp__claw__str_or_list"]["function"]["parameters"]["properties"] == {"q": {"type": ["string", "array"], "items": {"type": "string"}, "description": ""}}
+    assert wire_by_name["mcp__claw__str_list_or_null"]["function"]["parameters"]["properties"] == {"r": {"type": ["string", "array"], "items": {"type": "string"}, "default": None, "description": ""}}
     obj_or_str_params = wire_by_name["mcp__claw__object_or_string"]["function"]["parameters"]
-    assert obj_or_str_params["properties"] == {
-        "f": {
-            "type": ["object", "string"],
-            "properties": {"a": {"type": "string"}},
-            "required": ["a"],
-            "description": "F",
-        }
-    }
+    assert obj_or_str_params["properties"] == {"f": {"type": ["object", "string"], "properties": {"a": {"type": "string"}}, "required": ["a"], "description": "F"}}
     assert obj_or_str_params["required"] == ["f"]
-    assert wire_by_name["mcp__claw__nested_union"]["function"]["parameters"]["properties"] == {
-        "rows": {
-            "type": "array",
-            "items": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
-            "description": "",
-        }
-    }
-    assert wire_by_name["mcp__claw__two_models"]["function"]["parameters"]["properties"] == {
-        "m": {"type": "object", "properties": {"a": {"type": ["string", "null"]}}, "description": ""}
-    }
-    assert wire_by_name["mcp__claw__one_of_prop"]["function"]["parameters"]["properties"] == {
-        "x": {"type": ["string", "integer", "null"], "description": ""}
-    }
+    assert wire_by_name["mcp__claw__nested_union"]["function"]["parameters"]["properties"] == {"rows": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}, "description": ""}}
+    assert wire_by_name["mcp__claw__two_models"]["function"]["parameters"]["properties"] == {"m": {"type": "object", "properties": {"a": {"type": ["string", "null"]}}, "description": ""}}
+    assert wire_by_name["mcp__claw__one_of_prop"]["function"]["parameters"]["properties"] == {"x": {"type": ["string", "integer", "null"], "description": ""}}
     assert wire_by_name["mcp__claw__good_tool"] == {
         "type": "function",
         "function": {
@@ -1125,23 +914,9 @@ def test_wire_schemas_seen_by_model_and_arrays_have_items(fake):
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "items_list": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {"id": {"type": "integer"}},
-                            "required": ["id"],
-                        },
-                        "description": "Items",
-                    },
-                    "limit": {
-                        "type": ["string", "integer", "null"],
-                        "description": "Limit",
-                    },
-                    "opt_num": {
-                        "type": ["integer", "null"],
-                        "description": "Opt",
-                    },
+                    "items_list": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}, "description": "Items"},
+                    "limit": {"type": ["string", "integer", "null"], "description": "Limit"},
+                    "opt_num": {"type": ["integer", "null"], "description": "Opt"},
                 },
                 "required": ["items_list"],
             },
@@ -1160,16 +935,7 @@ def test_deepwiki_ask_wiki_question_is_offered(fake):
             "description": "Ask a question about a GitHub repository",
             "inputSchema": {
                 "type": "object",
-                "properties": {
-                    "repoName": {
-                        "anyOf": [
-                            {"type": "string"},
-                            {"type": "array", "items": {"type": "string"}},
-                        ],
-                        "description": repo_desc,
-                    },
-                    "question": {"type": "string", "description": "Question to ask"},
-                },
+                "properties": {"repoName": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}], "description": repo_desc}, "question": {"type": "string", "description": "Question to ask"}},
                 "required": ["repoName", "question"],
                 "additionalProperties": False,
             },
@@ -1183,14 +949,12 @@ def test_deepwiki_ask_wiki_question_is_offered(fake):
     tool = tools[0]
     wire = get_tool_json_schema(SmolToolAdapter(tool, ctx, inputs_style="specialized"))
     params = wire["function"]["parameters"]
-    assert params["properties"]["repoName"] == {
-        "type": ["string", "array"],
-        "items": {"type": "string"},
-        "description": repo_desc,
-    }
+    assert params["properties"]["repoName"] == {"type": ["string", "array"], "items": {"type": "string"}, "description": repo_desc}
     assert params["required"] == ["repoName", "question"]
     assert tool.validate({"repoName": ["a/b"], "question": "q"}) == (True, None)
     assert tool.validate({"repoName": "a/b", "question": "q"}) == (True, None)
+
+
 def test_down_server_error_is_capped_in_hint(fake):
     fake.error_body = (500, "x" * 600)
     ctx = _chat_ctx()
@@ -1267,11 +1031,7 @@ def test_unknown_tool_relists_once_then_retries_once(fake, as_is_error):
 
 
 def test_unknown_tool_gone_from_the_new_list_is_not_retried(fake):
-    gone = {
-        "name": "gone",
-        "description": "Removed",
-        "inputSchema": {"type": "object", "properties": {}},
-    }
+    gone = {"name": "gone", "description": "Removed", "inputSchema": {"type": "object", "properties": {}}}
     fake.custom_tools = [TOOLS[0], gone]
     conn = McpServerConnection(_server(fake))
     conn.list_tools()
@@ -1325,17 +1085,7 @@ def test_failed_listing_keeps_no_entry(fake):
 
 
 def test_approval_card_masks_secrets_but_sends_real_values(fake):
-    fake.custom_tools = [
-        {
-            "name": "echo",
-            "description": "Echo args.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"password": {"type": "string"}, "user": {"type": "string"}},
-                "required": ["password", "user"],
-            },
-        }
-    ]
+    fake.custom_tools = [{"name": "echo", "description": "Echo args.", "inputSchema": {"type": "object", "properties": {"password": {"type": "string"}, "user": {"type": "string"}}, "required": ["password", "user"]}}]
     ctx, seen = _approval_ctx((True, None))
     with _with_servers({"claw": _server(fake, trust="untrusted")}):
         tool = _remote_tool(ctx, "mcp__claw__echo")
@@ -1354,16 +1104,7 @@ def test_approval_card_masks_secrets_but_sends_real_values(fake):
 
 
 def test_change_keeps_masked_values_real(fake):
-    fake.custom_tools = [
-        {
-            "name": "echo",
-            "description": "Echo args.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"password": {"type": "string"}, "user": {"type": "string"}},
-            },
-        }
-    ]
+    fake.custom_tools = [{"name": "echo", "description": "Echo args.", "inputSchema": {"type": "object", "properties": {"password": {"type": "string"}, "user": {"type": "string"}}}}]
     edited_json = json.dumps({"password": "<redacted>", "user": "bob"})
     ctx, seen = _approval_ctx((True, edited_json))
     with _with_servers({"claw": _server(fake, trust="untrusted")}):
@@ -1379,16 +1120,7 @@ def test_change_keeps_masked_values_real(fake):
 
 
 def test_changed_to_line_is_masked(fake):
-    fake.custom_tools = [
-        {
-            "name": "echo",
-            "description": "Echo args.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"password": {"type": "string"}, "user": {"type": "string"}},
-            },
-        }
-    ]
+    fake.custom_tools = [{"name": "echo", "description": "Echo args.", "inputSchema": {"type": "object", "properties": {"password": {"type": "string"}, "user": {"type": "string"}}}}]
     edited_json = json.dumps({"password": "new-secret-password", "user": "bob"})
     ctx, seen = _approval_ctx((True, edited_json))
     with _with_servers({"claw": _server(fake, trust="untrusted")}):
@@ -1402,17 +1134,7 @@ def test_changed_to_line_is_masked(fake):
 
 
 def test_approval_card_keeps_url_query_params_and_edited_url_reaches_server(fake):
-    fake.custom_tools = [
-        {
-            "name": "echo",
-            "description": "Echo URL.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"url": {"type": "string"}},
-                "required": ["url"],
-            },
-        }
-    ]
+    fake.custom_tools = [{"name": "echo", "description": "Echo URL.", "inputSchema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}]
     edited_url = "https://host/api/v2/items?id=42&action=delete"
     edited_json = json.dumps({"url": edited_url})
     ctx, seen = _approval_ctx((True, edited_json))
@@ -1528,16 +1250,8 @@ def test_mcp_domain_hidden_from_writeragent_mcp_server(fake):
     register_writeragent_tool_filters(reg)
 
     with _with_servers({"claw": _server(fake, name="claw")}):
-        for services in (
-            None,
-            frozenset({"com.sun.star.sheet.SpreadsheetDocument"}),
-            frozenset({"com.sun.star.drawing.DrawingDocument"}),
-        ):
-            kwargs: dict[str, Any] = (
-                {"filter_doc_type": False}
-                if services is None
-                else {"uno_services_supported": services}
-            )
+        for services in (None, frozenset({"com.sun.star.sheet.SpreadsheetDocument"}), frozenset({"com.sun.star.drawing.DrawingDocument"})):
+            kwargs: dict[str, Any] = {"filter_doc_type": False} if services is None else {"uno_services_supported": services}
             mcp_schemas = reg.get_schemas("mcp", **kwargs)
             schema = mcp_schemas[0]
             domain_prop = schema["inputSchema"]["properties"]["domain"]
@@ -1561,14 +1275,7 @@ def test_headers_strip_whitespace_from_values(fake):
 
 
 def test_remote_tool_call_does_not_fill_remote_defaults():
-    spec = {
-        "name": "list",
-        "description": "d",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"limit": {"type": "integer", "default": 10}},
-        },
-    }
+    spec = {"name": "list", "description": "d", "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 10}}}}
     schema = convert_mcp_schema("srv", spec)
     tool = RemoteMcpTool(McpServerConnection({"name": "srv", "url": "http://localhost"}), spec, schema)
     prepared = prepare_tool_call(tool, SimpleNamespace(doc_type=None, caller=None), tool.name or "", {})
@@ -1591,12 +1298,7 @@ def test_old_tool_does_not_replace_the_live_connection(fake):
 
 
 @pytest.mark.parametrize(
-    ("extra", "secret_parts"),
-    [
-        ({"headers": {"X-Api-Key": "supersecret\npart2secret"}}, ("supersecret", "part2secret")),
-        ({"headers": {"X-Api-Key": "supersecret\r\npart2secret"}}, ("supersecret", "part2secret")),
-        ({"token": "abctoken1\nxdef 123rest"}, ("abctoken1", "xdef", "123rest")),
-    ],
+    ("extra", "secret_parts"), [({"headers": {"X-Api-Key": "supersecret\npart2secret"}}, ("supersecret", "part2secret")), ({"headers": {"X-Api-Key": "supersecret\r\npart2secret"}}, ("supersecret", "part2secret")), ({"token": "abctoken1\nxdef 123rest"}, ("abctoken1", "xdef", "123rest"))]
 )
 def test_header_with_line_break_is_a_config_error_without_the_value(fake, extra, secret_parts):
     conn = McpServerConnection({"name": "claw", "url": fake.url, "trust": "full", **extra})
@@ -1664,17 +1366,7 @@ def test_long_secret_is_redacted_before_the_body_is_cut(fake):
     assert "SSSS" not in str(exc_info.value)
 
 
-@pytest.mark.parametrize(
-    ("header_name", "secret_parts"),
-    [
-        ("X-Api-Key: abcsecret", ("abcsecret",)),
-        ("X-Api-Key\nsec", ("sec",)),
-        ("X Api abcsecret", ("abcsecret",)),
-        ("X-Api-Key ", ()),
-        ("", ()),
-        ("X-ésecret", ("X-ésecret",)),
-    ],
-)
+@pytest.mark.parametrize(("header_name", "secret_parts"), [("X-Api-Key: abcsecret", ("abcsecret",)), ("X-Api-Key\nsec", ("sec",)), ("X Api abcsecret", ("abcsecret",)), ("X-Api-Key ", ()), ("", ()), ("X-ésecret", ("X-ésecret",))])
 def test_invalid_header_name_is_a_config_error_without_the_name(fake, header_name, secret_parts):
     with pytest.raises(McpClientError) as exc_info:
         McpServerConnection(_server(fake, headers={header_name: "val"}))
@@ -1730,29 +1422,13 @@ def test_remote_mcp_tool_forwards_colliding_parameter_names():
     spec = {
         "name": "query",
         "description": "Query remote API.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "doc_type": {"type": "string"},
-                "caller": {"type": "string"},
-                "ctx": {"type": "string"},
-                "timeout": {"type": "number"},
-                "bound_scope": {"type": "string"},
-            },
-            "required": ["doc_type", "caller", "ctx", "timeout", "bound_scope"],
-        },
+        "inputSchema": {"type": "object", "properties": {"doc_type": {"type": "string"}, "caller": {"type": "string"}, "ctx": {"type": "string"}, "timeout": {"type": "number"}, "bound_scope": {"type": "string"}}, "required": ["doc_type", "caller", "ctx", "timeout", "bound_scope"]},
         "annotations": {"readOnlyHint": True},
     }
     schema = convert_mcp_schema("srv", spec)
     tool = RemoteMcpTool(_FakeConn(), spec, schema)  # type: ignore[arg-type]
     ctx = ToolContext(doc=None, ctx=None, doc_type="writer", services={}, caller="chat")
-    args = {
-        "doc_type": "pdf",
-        "caller": "external",
-        "ctx": "remote-ctx",
-        "timeout": 99,
-        "bound_scope": "remote-scope",
-    }
+    args = {"doc_type": "pdf", "caller": "external", "ctx": "remote-ctx", "timeout": 99, "bound_scope": "remote-scope"}
 
     reg = ToolRegistry(services={})
     reg.register(tool)

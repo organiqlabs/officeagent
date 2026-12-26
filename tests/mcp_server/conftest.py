@@ -39,9 +39,7 @@ def mcp_server():
     services = MagicMock()
 
     tool_registry = MagicMock()
-    tool_registry.get_schemas.return_value = [
-        {"name": "test_tool", "description": "A test tool", "inputSchema": {"type": "object", "properties": {}}}
-    ]
+    tool_registry.get_schemas.return_value = [{"name": "test_tool", "description": "A test tool", "inputSchema": {"type": "object", "properties": {}}}]
     tool_registry.tool_names = ["test_tool"]
     services.tools = tool_registry
 
@@ -71,15 +69,7 @@ def mcp_server():
         config_mod._resolved_config_path = "/tmp/writeragent.json"
 
     orig_get_config = config_mod.get_config
-    config_values = {
-        "mcp.mcp_enabled": True,
-        "mcp.host": "127.0.0.1",
-        "mcp.use_ssl": False,
-        "mcp.ssl_cert": "",
-        "mcp.ssl_key": "",
-        "mcp.mcp_remote_access": False,
-        "mcp.tunnel_enabled": False,
-    }
+    config_values = {"mcp.mcp_enabled": True, "mcp.host": "127.0.0.1", "mcp.use_ssl": False, "mcp.ssl_cert": "", "mcp.ssl_key": "", "mcp.mcp_remote_access": False, "mcp.tunnel_enabled": False}
 
     def mock_get_config(key, *args, **kwargs):
         if key in config_values:

@@ -51,7 +51,7 @@ except ImportError:
 from plugin.framework.client.llm_client import LlmClient
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 log = logging.getLogger("translate_missing")
 
 DEFAULT_TRANSLATE_MODEL = "gemini-3.8-flash"
@@ -82,8 +82,8 @@ def _libreoffice_gettext_rules_text() -> str:
         "options, common actions).\n\n"
         "Preserve placeholders, format tokens (e.g. {0}, %s, %(name)s), and single-character menu "
         "accelerators where present. Do not corrupt product names: Writer, Calc, Draw, and Impress are "
-        "proper names (Calc is not the verb \"calculate\"; in many locales Writer must not become the word "
-        "for \"printer\")."
+        'proper names (Calc is not the verb "calculate"; in many locales Writer must not become the word '
+        'for "printer").'
     )
 
 
@@ -146,8 +146,6 @@ def print_status_report(locales_dir: str = "locales", pot_path: str = "locales/w
     print("===================================\n")
 
 
-
-
 def glob_po_files(locales_dir: str) -> List[Tuple[str, str]]:
     po_files = []
     locales_path = Path(locales_dir)
@@ -164,17 +162,20 @@ def glob_po_files(locales_dir: str) -> List[Tuple[str, str]]:
 def get_stats(path: str) -> Optional[Tuple[int, int, int, int]]:
     """Get msgfmt statistics for a PO file."""
     try:
-        result = subprocess.run(['msgfmt', '--statistics', path], stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        result = subprocess.run(["msgfmt", "--statistics", path], stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         output = result.stderr.strip()
 
         translated = fuzzy = untranslated = 0
-        match_t = re.search(r'(\d+)\s+translated', output)
-        match_f = re.search(r'(\d+)\s+fuzzy', output)
-        match_u = re.search(r'(\d+)\s+untranslated', output)
+        match_t = re.search(r"(\d+)\s+translated", output)
+        match_f = re.search(r"(\d+)\s+fuzzy", output)
+        match_u = re.search(r"(\d+)\s+untranslated", output)
 
-        if match_t: translated = int(match_t.group(1))
-        if match_f: fuzzy = int(match_f.group(1))
-        if match_u: untranslated = int(match_u.group(1))
+        if match_t:
+            translated = int(match_t.group(1))
+        if match_f:
+            fuzzy = int(match_f.group(1))
+        if match_u:
+            untranslated = int(match_u.group(1))
 
         total = translated + fuzzy + untranslated
         return translated, fuzzy, untranslated, total
@@ -207,14 +208,9 @@ def find_missing_translations(po_file: str, pot_file: polib.POFile) -> List[Dict
             is_missing = True
         else:
             # Re-translate fuzzy rows; treat empty msgstr as untranslated.
-            is_missing = any("fuzzy" in e.flags for e in matches) or not any(
-                e.msgstr for e in matches
-            )
+            is_missing = any("fuzzy" in e.flags for e in matches) or not any(e.msgstr for e in matches)
         if is_missing:
-            missing.append({
-                "msgid": entry.msgid,
-                "context": entry.comment if entry.comment else "",
-            })
+            missing.append({"msgid": entry.msgid, "context": entry.comment if entry.comment else ""})
     return missing
 
 
@@ -291,36 +287,15 @@ def _resolve_api_key(api_key: Optional[str]) -> Optional[str]:
 
 def _build_llm_client(model: str, endpoint: str, api_key: str) -> LlmClient:
     """Create a fresh LlmClient for a single batch call (never shared across threads)."""
-    config = {
-        "endpoint": endpoint,
-        "api_key": api_key,
-        "model": model,
-        "reasoning_effort": DEFAULT_REASONING_EFFORT,
-        "request_timeout": DEFAULT_REQUEST_TIMEOUT,
-    }
+    config = {"endpoint": endpoint, "api_key": api_key, "model": model, "reasoning_effort": DEFAULT_REASONING_EFFORT, "request_timeout": DEFAULT_REQUEST_TIMEOUT}
     return LlmClient(config, None, register_with_send=False)
 
 
-def _request_llm_content(
-    prompt: str,
-    *,
-    locale: str,
-    kind: str,
-    model: str,
-    endpoint: str,
-    api_key: str,
-) -> Optional[str]:
+def _request_llm_content(prompt: str, *, locale: str, kind: str, model: str, endpoint: str, api_key: str) -> Optional[str]:
     """Send one sync batch request via LlmClient; accept only non-empty content with finish_reason=='stop'."""
     client = _build_llm_client(model, endpoint, api_key)
     try:
-        result = client.request_with_tools(
-            [{"role": "user", "content": prompt}],
-            max_tokens=DEFAULT_MAX_TOKENS,
-            tools=None,
-            stream=False,
-            model=model,
-            prepend_dev_build_system_prefix=False,
-        )
+        result = client.request_with_tools([{"role": "user", "content": prompt}], max_tokens=DEFAULT_MAX_TOKENS, tools=None, stream=False, model=model, prepend_dev_build_system_prefix=False)
     except Exception as e:
         err_text = str(e).replace(api_key, "[REDACTED]")
         log.error("%s batch failed (%s, model=%s): %s", kind, locale, model, err_text)
@@ -354,12 +329,7 @@ def _parse_string_array(content: str, expected_len: int, locale: str) -> Optiona
         return None
     for idx, item in enumerate(data):
         if not isinstance(item, str):
-            log.error(
-                "Translate batch rejected (%s): element %d has non-string type %s",
-                locale,
-                idx,
-                type(item).__name__,
-            )
+            log.error("Translate batch rejected (%s): element %d has non-string type %s", locale, idx, type(item).__name__)
             return None
     return data
 
@@ -378,13 +348,7 @@ def _build_translate_batch_prompt(texts: List[str], target_lang: str) -> str:
     )
 
 
-def call_translate_batch(
-    texts: List[str],
-    target_lang: str,
-    model: str = DEFAULT_TRANSLATE_MODEL,
-    endpoint: str = DEFAULT_GEMINI_ENDPOINT,
-    api_key: Optional[str] = None,
-) -> List[Optional[str]]:
+def call_translate_batch(texts: List[str], target_lang: str, model: str = DEFAULT_TRANSLATE_MODEL, endpoint: str = DEFAULT_GEMINI_ENDPOINT, api_key: Optional[str] = None) -> List[Optional[str]]:
     """Call AI with a list of strings and return validated translations (None for rejected entries)."""
     if not texts:
         return []
@@ -394,14 +358,7 @@ def call_translate_batch(
         return [None] * len(texts)
 
     prompt = _build_translate_batch_prompt(texts, target_lang)
-    content = _request_llm_content(
-        prompt,
-        locale=target_lang,
-        kind="Translate",
-        model=model,
-        endpoint=endpoint,
-        api_key=resolved_key,
-    )
+    content = _request_llm_content(prompt, locale=target_lang, kind="Translate", model=model, endpoint=endpoint, api_key=resolved_key)
     if content is None:
         return [None] * len(texts)
 
@@ -417,14 +374,7 @@ def call_translate_batch(
             validated.append(None)
             continue
         if placeholder_mismatch(source, translated):
-            log.error(
-                "Translate entry rejected (%s): placeholder mismatch for %r (expected %s, got %s in %r)",
-                target_lang,
-                source,
-                dict(_extract_placeholders(source)),
-                dict(_extract_placeholders(translated)),
-                translated,
-            )
+            log.error("Translate entry rejected (%s): placeholder mismatch for %r (expected %s, got %s in %r)", target_lang, source, dict(_extract_placeholders(source)), dict(_extract_placeholders(translated)), translated)
             validated.append(None)
             continue
         validated.append(translated)
@@ -447,10 +397,7 @@ def collect_translated_entries(po_path: str) -> List[Dict[str, Any]]:
     for entry in po:
         if not entry_is_translated(entry):
             continue
-        row: Dict[str, Any] = {
-            "msgid": entry.msgid,
-            "fuzzy": "fuzzy" in entry.flags,
-        }
+        row: Dict[str, Any] = {"msgid": entry.msgid, "fuzzy": "fuzzy" in entry.flags}
         if entry.msgid_plural:
             row["msgid_plural"] = entry.msgid_plural
             row["msgstr"] = entry.msgstr
@@ -494,18 +441,10 @@ def parse_review_dense_response(content: str, batch_len: int) -> List[Optional[D
 
 
 def _review_error_row(base: Dict[str, Any], reason: str) -> Dict[str, Any]:
-    return {
-        **base,
-        "action": "error",
-        "suggested_msgstr": None,
-        "suggested_msgstr_plural": None,
-        "reasoning_en": reason,
-    }
+    return {**base, "action": "error", "suggested_msgstr": None, "suggested_msgstr_plural": None, "reasoning_en": reason}
 
 
-def _validate_review_suggestion(
-    orig: Dict[str, Any], mr: Dict[str, Any]
-) -> Union[Tuple[Optional[str], Optional[Dict[Any, str]]], str]:
+def _validate_review_suggestion(orig: Dict[str, Any], mr: Dict[str, Any]) -> Union[Tuple[Optional[str], Optional[Dict[Any, str]]], str]:
     """Validate a review ``suggest`` row; return ``(msgstr, msgstr_plural)`` or an error reason."""
     sug = mr.get("suggested_msgstr")
     if sug is not None and not isinstance(sug, str):
@@ -532,23 +471,12 @@ def _validate_review_suggestion(
     return clean_sug, clean_pl
 
 
-def merge_review_dense(
-    batch: List[Dict[str, Any]],
-    model_rows: List[Optional[Dict[str, Any]]],
-    locale: str,
-) -> List[Dict[str, Any]]:
+def merge_review_dense(batch: List[Dict[str, Any]], model_rows: List[Optional[Dict[str, Any]]], locale: str) -> List[Dict[str, Any]]:
     """One report row per catalog string; ``action`` ``ok`` uses literal ``REVIEW_NO_ERRORS`` reasoning."""
     merged: List[Dict[str, Any]] = []
     for i, orig in enumerate(batch):
         mr = model_rows[i] if i < len(model_rows) else None
-        base: Dict[str, Any] = {
-            "locale": locale,
-            "msgid": orig["msgid"],
-            "fuzzy": orig["fuzzy"],
-            "current_msgstr": orig["msgstr"],
-            "msgid_plural": orig.get("msgid_plural"),
-            "current_msgstr_plural": orig.get("msgstr_plural"),
-        }
+        base: Dict[str, Any] = {"locale": locale, "msgid": orig["msgid"], "fuzzy": orig["fuzzy"], "current_msgstr": orig["msgstr"], "msgid_plural": orig.get("msgid_plural"), "current_msgstr_plural": orig.get("msgstr_plural")}
         if mr is None:
             merged.append(_review_error_row(base, "Model or parse error for this entry."))
             continue
@@ -559,15 +487,7 @@ def merge_review_dense(
             continue
         act = raw_act.strip().lower()
         if act in ("ok", "keep", "no_error"):
-            merged.append(
-                {
-                    **base,
-                    "action": "ok",
-                    "suggested_msgstr": None,
-                    "suggested_msgstr_plural": None,
-                    "reasoning_en": REVIEW_NO_ERRORS,
-                }
-            )
+            merged.append({**base, "action": "ok", "suggested_msgstr": None, "suggested_msgstr_plural": None, "reasoning_en": REVIEW_NO_ERRORS})
             continue
         if act != "suggest":
             merged.append(_review_error_row(base, f"Unexpected review action: {raw_act!r}."))
@@ -581,25 +501,11 @@ def merge_review_dense(
         clean_sug, clean_pl = validated
         raw_reason = mr.get("reasoning_en")
         reason = raw_reason.strip() if isinstance(raw_reason, str) and raw_reason.strip() else "Suggested alternative (no reason given)."
-        merged.append(
-            {
-                **base,
-                "action": "suggest",
-                "suggested_msgstr": clean_sug,
-                "suggested_msgstr_plural": clean_pl,
-                "reasoning_en": reason,
-            }
-        )
+        merged.append({**base, "action": "suggest", "suggested_msgstr": clean_sug, "suggested_msgstr_plural": clean_pl, "reasoning_en": reason})
     return merged
 
 
-def call_review_batch(
-    batch: List[Dict[str, Any]],
-    locale_code: str,
-    model: str,
-    endpoint: str = DEFAULT_GEMINI_ENDPOINT,
-    api_key: Optional[str] = None,
-) -> List[Dict[str, Any]]:
+def call_review_batch(batch: List[Dict[str, Any]], locale_code: str, model: str, endpoint: str = DEFAULT_GEMINI_ENDPOINT, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """Dense review: ``len(batch)`` model objects in, same count of report rows out."""
     n = len(batch)
     if n == 0:
@@ -611,12 +517,7 @@ def call_review_batch(
 
     items: List[Dict[str, Any]] = []
     for i, ent in enumerate(batch):
-        item: Dict[str, Any] = {
-            "index": i + 1,
-            "msgid": ent["msgid"],
-            "current_msgstr": ent["msgstr"],
-            "fuzzy": ent["fuzzy"],
-        }
+        item: Dict[str, Any] = {"index": i + 1, "msgid": ent["msgid"], "current_msgstr": ent["msgstr"], "fuzzy": ent["fuzzy"]}
         if ent.get("msgid_plural"):
             item["msgid_plural"] = ent["msgid_plural"]
             item["current_msgstr_plural"] = ent.get("msgstr_plural") or {}
@@ -628,7 +529,7 @@ def call_review_batch(
         f'"reasoning_en" (string). '
         f'If the translation is acceptable, use "action": "ok" and set "reasoning_en" to exactly '
         f'"{REVIEW_NO_ERRORS}" with no extra words. '
-        'If you flag a clear mistake (wrong meaning, product name, placeholder, or seriously bad phrasing), '
+        "If you flag a clear mistake (wrong meaning, product name, placeholder, or seriously bad phrasing), "
         'use "action": "suggest", set "suggested_msgstr" and/or "suggested_msgstr_plural" as needed, '
         'and brief English in "reasoning_en" (why the current string is wrong). '
         "Preserve placeholders, format tokens, and single-& menu accelerators. "
@@ -636,22 +537,9 @@ def call_review_batch(
     )
 
     rules = _libreoffice_gettext_rules_text()
-    prompt = (
-        f"You review LibreOffice UI gettext translations for locale '{locale_code}'.\n"
-        f"{rules}\n\n"
-        f"{schema}\n\n"
-        "Strings to review (JSON):\n"
-        f"{json.dumps(items, ensure_ascii=False)}"
-    )
+    prompt = f"You review LibreOffice UI gettext translations for locale '{locale_code}'.\n{rules}\n\n{schema}\n\nStrings to review (JSON):\n{json.dumps(items, ensure_ascii=False)}"
 
-    content = _request_llm_content(
-        prompt,
-        locale=locale_code,
-        kind="Review",
-        model=model,
-        endpoint=endpoint,
-        api_key=resolved_key,
-    )
+    content = _request_llm_content(prompt, locale=locale_code, kind="Review", model=model, endpoint=endpoint, api_key=resolved_key)
     if content is None:
         return merge_review_dense(batch, [None] * n, locale_code)
 
@@ -659,9 +547,7 @@ def call_review_batch(
     return merge_review_dense(batch, parsed, locale_code)
 
 
-def review_batch_worker(
-    locale: str, batch: List[Dict[str, Any]], model: str, api_key: Optional[str] = None
-) -> List[Dict[str, Any]]:
+def review_batch_worker(locale: str, batch: List[Dict[str, Any]], model: str, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     return call_review_batch(batch, locale, model, api_key=api_key)
 
 
@@ -698,21 +584,12 @@ def print_review_rows_live(rows: List[Dict[str, Any]]) -> None:
         spl = r.get("suggested_msgstr_plural")
         if sug_s:
             sug_e = _elide_for_terminal(sug_s, 72)
-            print(
-                f"[{loc}{fz}] {msgid_e} | {cur_e} -> {sug_e} | {reason_e}",
-                flush=True,
-            )
+            print(f"[{loc}{fz}] {msgid_e} | {cur_e} -> {sug_e} | {reason_e}", flush=True)
         elif spl:
             spl_e = _elide_for_terminal(json.dumps(spl, ensure_ascii=False), 72)
-            print(
-                f"[{loc}{fz}] {msgid_e} | {cur_e} -> {spl_e} | {reason_e}",
-                flush=True,
-            )
+            print(f"[{loc}{fz}] {msgid_e} | {cur_e} -> {spl_e} | {reason_e}", flush=True)
         else:
-            print(
-                f"[{loc}{fz}] {msgid_e} | {cur_e} | {reason_e}",
-                flush=True,
-            )
+            print(f"[{loc}{fz}] {msgid_e} | {cur_e} | {reason_e}", flush=True)
 
 
 def review_rows_for_json_report(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -754,9 +631,7 @@ def _row_msgid_plural_key(row: Dict[str, Any]) -> Optional[str]:
     return str(mp)
 
 
-def _find_matching_po_entries(
-    po: polib.POFile, msgid: str, msgid_plural_key: Optional[str]
-) -> List[polib.POEntry]:
+def _find_matching_po_entries(po: polib.POFile, msgid: str, msgid_plural_key: Optional[str]) -> List[polib.POEntry]:
     matches: List[polib.POEntry] = []
     for entry in po:
         if entry.msgid == "":
@@ -772,12 +647,7 @@ def _find_matching_po_entries(
     return matches
 
 
-def apply_review_rows_to_po(
-    po_path: str,
-    rows: List[Dict[str, Any]],
-    *,
-    strict_current: bool = True,
-) -> Tuple[int, int, List[str]]:
+def apply_review_rows_to_po(po_path: str, rows: List[Dict[str, Any]], *, strict_current: bool = True) -> Tuple[int, int, List[str]]:
     """Apply review ``suggest`` rows to one PO file.
 
     Returns ``(applied_count, skipped_count, warning_messages)``.
@@ -825,10 +695,7 @@ def apply_review_rows_to_po(
                 cur_po_pl = _normalize_plural_dict(entry.msgstr_plural or {})
                 cur_js_pl = _normalize_plural_dict(row.get("current_msgstr_plural") or {})
                 if cur_po_pl != cur_js_pl:
-                    w = (
-                        f"Stale plural current_msgstr_plural for msgid={msgid!r}; "
-                        "PO changed since review (skip; use --force-apply-review)"
-                    )
+                    w = f"Stale plural current_msgstr_plural for msgid={msgid!r}; PO changed since review (skip; use --force-apply-review)"
                     log.warning(w)
                     warnings.append(w)
                     skipped += 1
@@ -840,10 +707,7 @@ def apply_review_rows_to_po(
                 cur_po = entry.msgstr or ""
                 cur_js = row.get("current_msgstr")
                 if cur_js is not None and str(cur_js) != cur_po:
-                    w = (
-                        f"Stale current_msgstr for msgid={msgid!r}; "
-                        "PO changed since review (skip; use --force-apply-review)"
-                    )
+                    w = f"Stale current_msgstr for msgid={msgid!r}; PO changed since review (skip; use --force-apply-review)"
                     log.warning(w)
                     warnings.append(w)
                     skipped += 1
@@ -852,9 +716,7 @@ def apply_review_rows_to_po(
         if entry.msgid_plural:
             if has_pl:
                 assert isinstance(sug_pl, dict)
-                entry.msgstr_plural = {
-                    int(k): _preserve_msgid_edges(entry.msgid, str(v)) for k, v in sug_pl.items()
-                }
+                entry.msgstr_plural = {int(k): _preserve_msgid_edges(entry.msgid, str(v)) for k, v in sug_pl.items()}
             if has_sug:
                 entry.msgstr = _preserve_msgid_edges(entry.msgid, str(sug))
         else:
@@ -879,16 +741,14 @@ def update_po_file(po_file: str, translations_dict: Dict[str, str]) -> bool:
 
     # Track which msgids were updated
     for entry in po:
-        is_fuzzy = 'fuzzy' in entry.flags
+        is_fuzzy = "fuzzy" in entry.flags
         if entry.msgid in translations_dict and (not entry.msgstr or entry.msgstr == "" or is_fuzzy):
             entry.msgstr = _preserve_msgid_edges(entry.msgid, translations_dict[entry.msgid])
 
             # Remove fuzzy flag if it exists since we supply a real translation
             if is_fuzzy:
-                entry.flags.remove('fuzzy')
+                entry.flags.remove("fuzzy")
             updated = True
-
-
 
     # Add completely new entries from the template if not present in .po
     po_msgids = {entry.msgid for entry in po}
@@ -897,7 +757,6 @@ def update_po_file(po_file: str, translations_dict: Dict[str, str]) -> bool:
             entry = polib.POEntry(msgid=msgid, msgstr=_preserve_msgid_edges(msgid, msgstr))
             po.append(entry)
             updated = True
-
 
     if updated:
         po.save(po_file)
@@ -945,80 +804,25 @@ def main():
     parser = argparse.ArgumentParser(description="Auto-translate missing strings with AI")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--execute", action="store_true", help="Perform actual updates")
-    mode.add_argument(
-        "--preview",
-        action="store_true",
-        help="Print localization status table only (does not modify .po files)",
-    )
-    mode.add_argument(
-        "--review",
-        action="store_true",
-        help="Review existing translations with a model; write JSON report only (no .po changes)",
-    )
-    mode.add_argument(
-        "--apply-review",
-        metavar="LOCALE",
-        type=str,
-        default=None,
-        help=(
-            "Apply remaining suggest rows from translation_review_<LOCALE>.json "
-            "to locales/<LOCALE>/LC_MESSAGES/writeragent.po (override JSON path with --review-json)"
-        ),
-    )
+    mode.add_argument("--preview", action="store_true", help="Print localization status table only (does not modify .po files)")
+    mode.add_argument("--review", action="store_true", help="Review existing translations with a model; write JSON report only (no .po changes)")
+    mode.add_argument("--apply-review", metavar="LOCALE", type=str, default=None, help=("Apply remaining suggest rows from translation_review_<LOCALE>.json to locales/<LOCALE>/LC_MESSAGES/writeragent.po (override JSON path with --review-json)"))
     parser.add_argument("--batch-size", type=int, default=10, help="Batch size (default: 10)")
-    parser.add_argument(
-        "--jobs",
-        "-j",
-        type=int,
-        default=5,
-        help="Max concurrent API translation requests across all languages and batches (default: 5)",
-    )
+    parser.add_argument("--jobs", "-j", type=int, default=5, help="Max concurrent API translation requests across all languages and batches (default: 5)")
     parser.add_argument("--delay", type=float, default=0.05, help="Delay in seconds between thread starts (default: 0.05)")
     parser.add_argument("--lang", type=str, default=None, help="Filter for single language (e.g. 'fr')")
 
-    parser.add_argument(
-        "--model",
-        type=str,
-        default=None,
-        metavar="NAME",
-        help=(
-            "Chat model id. Required with --review. For --execute only, defaults to "
-            + DEFAULT_TRANSLATE_MODEL
-            + " when omitted."
-        ),
-    )
+    parser.add_argument("--model", type=str, default=None, metavar="NAME", help=("Chat model id. Required with --review. For --execute only, defaults to " + DEFAULT_TRANSLATE_MODEL + " when omitted."))
     parser.add_argument("--api-key", type=str, default=None, help="API key (overrides GEMINI_API_KEY)")
-    parser.add_argument(
-        "--output",
-        type=str,
-        default=None,
-        help="With --review: JSON report path (default: translation_review_<locales>.json)",
-    )
-    parser.add_argument(
-        "--review-json",
-        type=str,
-        default=None,
-        metavar="PATH",
-        help="With --apply-review: read this JSON file instead of translation_review_<LOCALE>.json",
-    )
-    parser.add_argument(
-        "--force-apply-review",
-        action="store_true",
-        help="With --apply-review: apply even when current_msgstr / current_msgstr_plural differs from the PO",
-    )
-    parser.add_argument(
-        "--skip-initial-status",
-        action="store_true",
-        help="Do not print the localization table at start (e.g. second phase of make auto-translate after status preview)",
-    )
+    parser.add_argument("--output", type=str, default=None, help="With --review: JSON report path (default: translation_review_<locales>.json)")
+    parser.add_argument("--review-json", type=str, default=None, metavar="PATH", help="With --apply-review: read this JSON file instead of translation_review_<LOCALE>.json")
+    parser.add_argument("--force-apply-review", action="store_true", help="With --apply-review: apply even when current_msgstr / current_msgstr_plural differs from the PO")
+    parser.add_argument("--skip-initial-status", action="store_true", help="Do not print the localization table at start (e.g. second phase of make auto-translate after status preview)")
     args = parser.parse_args()
 
     if args.review:
         if not args.model or not str(args.model).strip():
-            parser.error(
-                "--review requires --model NAME (required so you pick a reviewer model; "
-                "gap-fill default applies only to --execute)."
-            )
+            parser.error("--review requires --model NAME (required so you pick a reviewer model; gap-fill default applies only to --execute).")
     elif args.execute and not args.model:
         args.model = DEFAULT_TRANSLATE_MODEL
 
@@ -1041,20 +845,13 @@ def main():
         except (OSError, ValueError, json.JSONDecodeError) as e:
             log.error("Invalid review JSON %s: %s", json_path, e)
             raise SystemExit(1)
-        rows = [
-            r
-            for r in report["suggestions"]
-            if isinstance(r, dict) and str(r.get("locale", "")) == locale
-        ]
+        rows = [r for r in report["suggestions"] if isinstance(r, dict) and str(r.get("locale", "")) == locale]
         if not rows:
             log.info("No suggestions for locale %s in %s — nothing to apply.", locale, json_path)
             return
         strict = not args.force_apply_review
         applied, skipped, warns = apply_review_rows_to_po(str(po_path), rows, strict_current=strict)
-        print(
-            f"apply-review: locale={locale} applied={applied} skipped={skipped} warnings={len(warns)}",
-            flush=True,
-        )
+        print(f"apply-review: locale={locale} applied={applied} skipped={skipped} warnings={len(warns)}", flush=True)
         for w in warns:
             print(w, flush=True)
         if applied and not check_po(str(po_path)):
@@ -1114,22 +911,9 @@ def main():
                     log.error("Review batch failed (%s): %s", lang, e)
 
         issues_only = review_rows_for_json_report(suggestions)
-        report = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "model": args.model,
-            "endpoint": DEFAULT_GEMINI_ENDPOINT,
-            "mode": "review",
-            "locales": locale_codes,
-            "reviewed_string_count": len(suggestions),
-            "suggestions": issues_only,
-        }
+        report = {"generated_at": datetime.now(timezone.utc).isoformat(), "model": args.model, "endpoint": DEFAULT_GEMINI_ENDPOINT, "mode": "review", "locales": locale_codes, "reviewed_string_count": len(suggestions), "suggestions": issues_only}
         Path(out_path).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        log.info(
-            "Wrote review report to %s (%s issue rows, %s strings reviewed on screen)",
-            out_path,
-            len(issues_only),
-            len(suggestions),
-        )
+        log.info("Wrote review report to %s (%s issue rows, %s strings reviewed on screen)", out_path, len(issues_only), len(suggestions))
         return
 
     if not args.skip_initial_status:
@@ -1139,12 +923,7 @@ def main():
         return
 
     if not args.execute:
-        print(
-            "Dry run active. Run with `--execute` to perform updates, "
-            "`--preview` to show localization status only, "
-            "or `--review --model ...` to write a translation review JSON report, "
-            "or `--apply-review LOCALE` to apply a curated review JSON to a PO file."
-        )
+        print("Dry run active. Run with `--execute` to perform updates, `--preview` to show localization status only, or `--review --model ...` to write a translation review JSON report, or `--apply-review LOCALE` to apply a curated review JSON to a PO file.")
         return
 
     pot_file = load_pot_file()
@@ -1220,16 +999,11 @@ def main():
         print("\n=== Post Translation Status ===")
         print_status_report()
 
-    print(
-        f"Summary: {rejected_batches}/{total_tasks} batches rejected, "
-        f"{rejected_entries} entries rejected.",
-        flush=True,
-    )
+    print(f"Summary: {rejected_batches}/{total_tasks} batches rejected, {rejected_entries} entries rejected.", flush=True)
     if rejected_batches > 0 or not catalogs_ok:
         # Exit nonzero when any batch yields zero accepted translations, or a catalog does not
         # compile, so release builds notice.
         raise SystemExit(1)
-
 
 
 if __name__ == "__main__":

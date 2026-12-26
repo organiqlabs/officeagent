@@ -20,11 +20,7 @@ from pathlib import Path
 
 def _libreoffice_user_dirs() -> list[Path]:
     home = Path.home()
-    candidates = [
-        home / ".config/libreoffice/4/user",
-        home / ".config/libreoffice/24/user",
-        home / "Library/Application Support/LibreOffice/4/user",
-    ]
+    candidates = [home / ".config/libreoffice/4/user", home / ".config/libreoffice/24/user", home / "Library/Application Support/LibreOffice/4/user"]
     appdata = os.environ.get("APPDATA")
     if appdata:
         candidates.append(Path(appdata) / "LibreOffice/4/user")
@@ -56,22 +52,15 @@ def resolve_cache_db(explicit: str | None) -> Path | None:
 def dump_cache(db_path: Path, *, kind: str | None, preview_chars: int) -> int:
     conn = sqlite3.connect(str(db_path))
     try:
-        row = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='web_cache'"
-        ).fetchone()
+        row = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='web_cache'").fetchone()
         if not row:
             print(f"No web_cache table in {db_path}", file=sys.stderr)
             return 1
 
         if kind:
-            rows = conn.execute(
-                "SELECT kind, key, value, created_at FROM web_cache WHERE kind = ? ORDER BY created_at DESC",
-                (kind,),
-            ).fetchall()
+            rows = conn.execute("SELECT kind, key, value, created_at FROM web_cache WHERE kind = ? ORDER BY created_at DESC", (kind,)).fetchall()
         else:
-            rows = conn.execute(
-                "SELECT kind, key, value, created_at FROM web_cache ORDER BY kind, created_at DESC"
-            ).fetchall()
+            rows = conn.execute("SELECT kind, key, value, created_at FROM web_cache ORDER BY kind, created_at DESC").fetchall()
 
         if not rows:
             label = kind or "any kind"
@@ -100,21 +89,9 @@ def dump_cache(db_path: Path, *, kind: str | None, preview_chars: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Dump OfficeAgent web cache entries.")
-    parser.add_argument(
-        "--db",
-        help="Path to writeragent_web_cache.db (default: auto-detect under LibreOffice user profile)",
-    )
-    parser.add_argument(
-        "--preview-chars",
-        type=int,
-        default=100,
-        help="Characters of each cached value to print (default: 100)",
-    )
-    parser.add_argument(
-        "--all-kinds",
-        action="store_true",
-        help="List every cache kind (search, page, research, …); default is research only",
-    )
+    parser.add_argument("--db", help="Path to writeragent_web_cache.db (default: auto-detect under LibreOffice user profile)")
+    parser.add_argument("--preview-chars", type=int, default=100, help="Characters of each cached value to print (default: 100)")
+    parser.add_argument("--all-kinds", action="store_true", help="List every cache kind (search, page, research, …); default is research only")
     args = parser.parse_args(argv)
 
     db_path = resolve_cache_db(args.db)

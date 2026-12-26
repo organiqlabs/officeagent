@@ -10,17 +10,8 @@ from typing import Any
 
 import pytest
 
-from plugin.calc.python.editor import (
-    apply_cell_save,
-    data_binding_display,
-    editor_load_save_as_plain,
-    parts_after_save,
-)
-from plugin.calc.python.formula_edit import (
-    PyFormula,
-    build_editor_formula_save,
-    py_code_arg_is_cell_ref,
-)
+from plugin.calc.python.editor import apply_cell_save, data_binding_display, editor_load_save_as_plain, parts_after_save
+from plugin.calc.python.formula_edit import PyFormula, build_editor_formula_save, py_code_arg_is_cell_ref
 from plugin.calc.python.formula_locator_cache import resolve_code_ref_cell
 from plugin.tests.testing_utils import CalcCellStub, CalcDocStub, CalcSheetStub
 
@@ -43,26 +34,16 @@ def test_editor_load_save_as_plain_empty_cell():
 def test_editor_load_save_as_plain_follow_code_ref():
     parts = PyFormula.parse("=PY($A$1; C1:C10)")
     assert parts is not None
-    assert editor_load_save_as_plain(
-        parsed_parts=parts, initial_code="result = 1", follow_code_ref=True
-    ) is True
+    assert editor_load_save_as_plain(parsed_parts=parts, initial_code="result = 1", follow_code_ref=True) is True
 
 
 def test_build_editor_formula_save_new_cell_with_data_binding():
-    result = build_editor_formula_save(
-        parsed_parts=None,
-        new_code="np.mean(data)",
-        data_binding_text="A1:A10",
-    )
+    result = build_editor_formula_save(parsed_parts=None, new_code="np.mean(data)", data_binding_text="A1:A10")
     assert result == '=PY("np.mean(data)";A1:A10)'
 
 
 def test_build_editor_formula_save_multi_range_from_textbox():
-    result = build_editor_formula_save(
-        parsed_parts=None,
-        new_code="sum(d) for d in ranges",
-        data_binding_text="A1:A5, C1:C5",
-    )
+    result = build_editor_formula_save(parsed_parts=None, new_code="sum(d) for d in ranges", data_binding_text="A1:A5, C1:C5")
     assert isinstance(result, str)
     assert "A1:A5" in result
     assert "C1:C5" in result
@@ -71,22 +52,14 @@ def test_build_editor_formula_save_multi_range_from_textbox():
 def test_build_editor_formula_save_clear_data_binding():
     parts = PyFormula.parse('=PYTHON("x"; A1:B10)')
     assert parts is not None
-    result = build_editor_formula_save(
-        parsed_parts=parts,
-        new_code="x = 1",
-        data_binding_text="",
-    )
+    result = build_editor_formula_save(parsed_parts=parts, new_code="x = 1", data_binding_text="")
     assert result == '=PYTHON("x = 1")'
 
 
 def test_build_editor_formula_save_untouched_data_box_keeps_empty_argument():
     parts = PyFormula.parse('=PY("x";;A1)')
     assert parts is not None
-    result = build_editor_formula_save(
-        parsed_parts=parts,
-        new_code="y",
-        data_binding_text=data_binding_display(parts),
-    )
+    result = build_editor_formula_save(parsed_parts=parts, new_code="y", data_binding_text=data_binding_display(parts))
     assert result == '=PY("y";;A1)'
     again = parts_after_save(parts, {"type": "saved"}, data_binding_display(parts))
     assert again is not None
@@ -110,16 +83,7 @@ def test_follow_save_untouched_data_box_leaves_formula_with_empty_argument():
     formula_cell.setFormula(formula)
     parts = PyFormula.parse(formula)
     assert parts is not None
-    apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="data[1]",
-        save_as_plain=False,
-        data_binding_text=data_binding_display(parts),
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="data[1]", save_as_plain=False, data_binding_text=data_binding_display(parts), code_cell=code_cell, code_ref=parts.code)
     assert formula_cell.getFormula() == formula
 
 
@@ -127,14 +91,7 @@ def test_apply_cell_save_with_data_binding():
     doc = CalcDocStub()
     cell = CalcCellStub()
 
-    result = apply_cell_save(
-        doc,
-        cell,
-        parsed_parts=None,
-        new_code="np.sum(data)",
-        save_as_plain=False,
-        data_binding_text="D1:D10",
-    )
+    result = apply_cell_save(doc, cell, parsed_parts=None, new_code="np.sum(data)", save_as_plain=False, data_binding_text="D1:D10")
 
     assert result == {"type": "saved", "ok": True, "save_as_plain": False}
     formula = cell.getFormula()
@@ -144,23 +101,17 @@ def test_apply_cell_save_with_data_binding():
 
 
 def test_build_editor_formula_save_new_cell():
-    result = build_editor_formula_save(
-        parsed_parts=None,
-        new_code="np.mean(data)",
-    )
+    result = build_editor_formula_save(parsed_parts=None, new_code="np.mean(data)")
     assert result == '=PY("np.mean(data)")'
 
 
 def test_build_editor_formula_save_preserves_data_suffix():
     parts = PyFormula.parse('=PYTHON("x"; A1:B10)')
     assert parts is not None
-    result = build_editor_formula_save(
-        parsed_parts=parts,
-        new_code="np.sum(data)",
-    )
+    result = build_editor_formula_save(parsed_parts=parts, new_code="np.sum(data)")
     assert isinstance(result, str)
     assert "A1:B10" in result
-    assert 'np.sum(data)' in result
+    assert "np.sum(data)" in result
     reparsed = PyFormula.parse(result)
     assert reparsed is not None
     assert reparsed.code == "np.sum(data)"
@@ -172,13 +123,7 @@ def test_apply_cell_save_formula_mode():
     parts = PyFormula.parse('=PYTHON("old"; C1:C5)')
     assert parts is not None
 
-    result = apply_cell_save(
-        doc,
-        cell,
-        parsed_parts=parts,
-        new_code="new",
-        save_as_plain=False,
-    )
+    result = apply_cell_save(doc, cell, parsed_parts=parts, new_code="new", save_as_plain=False)
 
     assert result == {"type": "saved", "ok": True, "save_as_plain": False}
     formula = cell.getFormula()
@@ -199,13 +144,7 @@ def test_apply_cell_save_plain_text_mode():
     assert parts is not None
     code = "np.mean(data)\n"
 
-    result = apply_cell_save(
-        doc,
-        cell,
-        parsed_parts=parts,
-        new_code=code,
-        save_as_plain=True,
-    )
+    result = apply_cell_save(doc, cell, parsed_parts=parts, new_code=code, save_as_plain=True)
 
     assert result["type"] == "saved"
     assert result["ok"] is True
@@ -230,16 +169,7 @@ def test_follow_code_ref_save_writes_a1_keeps_formula_ref():
     resolved = resolve_code_ref_cell(doc, sheet, parts.code)
     assert resolved is code_cell
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=False,
-        data_binding_text="C1:C10",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=False, data_binding_text="C1:C10", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert result["save_as_plain"] is False
     assert "without =PY()" not in result.get("status_ok_text", "")
@@ -269,16 +199,7 @@ def test_self_ref_code_cell_does_not_take_follow_save_path():
     assert parts is not None
 
     for code_cell in (cell, sheet.getCellByPosition(0, 0)):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=parts,
-            new_code="result = 5",
-            save_as_plain=False,
-            data_binding_text="",
-            code_cell=code_cell,
-            code_ref=parts.code,
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=parts, new_code="result = 5", save_as_plain=False, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
         assert "Saved code in" not in result.get("status_ok_text", "")
         assert cell.getFormula().startswith("=PY(")
         assert cell.getString() != "result = 5"
@@ -298,16 +219,7 @@ def test_follow_plain_flag_still_sends_data_text():
     resolved = resolve_code_ref_cell(doc, sheet, parts.code)
     assert resolved is code_cell
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=True,
-        data_binding_text="C1:C10",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=True, data_binding_text="C1:C10", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == "result = 99"
     formula = formula_cell.getFormula()
@@ -327,16 +239,7 @@ def test_follow_code_ref_save_can_change_data_binding():
     parts = PyFormula.parse(formula_cell.getFormula())
     assert parts is not None
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = np.mean(data)",
-        save_as_plain=False,
-        data_binding_text="D1:D20",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = np.mean(data)", save_as_plain=False, data_binding_text="D1:D20", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == "result = np.mean(data)"
     formula = formula_cell.getFormula()
@@ -358,16 +261,7 @@ def test_follow_code_ref_empty_data_keeps_formula_and_one_paren():
     assert parts is not None
     original = formula_cell.getFormula()
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=False,
-        data_binding_text="",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=False, data_binding_text="", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == "result = 99"
     assert formula_cell.getFormula() == original
@@ -384,27 +278,14 @@ def _follow_save(formula, new_code, data_binding_text):
     assert parts is not None
     resolved = resolve_code_ref_cell(doc, formula_sheet, parts.code)
     assert resolved is not None
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code=new_code,
-        save_as_plain=False,
-        data_binding_text=data_binding_text,
-        code_cell=resolved,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code=new_code, save_as_plain=False, data_binding_text=data_binding_text, code_cell=resolved, code_ref=parts.code)
     assert result["ok"] is True
     return doc, formula_cell, resolved, parts
 
 
 def test_follow_preserves_relative_and_mixed_abs_tokens_on_data_change():
     for token in ("A1", "$A1", "A$1", "$A$1"):
-        _unused_doc, formula_cell, code_cell, parts = _follow_save(
-            f"=PY({token}; C1:C10)",
-            "result = 1",
-            "D1:D5",
-        )
+        _unused_doc, formula_cell, code_cell, parts = _follow_save(f"=PY({token}; C1:C10)", "result = 1", "D1:D5")
         assert parts.code == token
         formula = formula_cell.getFormula()
         assert token in formula
@@ -416,11 +297,7 @@ def test_follow_preserves_relative_and_mixed_abs_tokens_on_data_change():
 
 @pytest.mark.parametrize(
     ("data_sheet_name", "code_pos", "formula_pos", "code_ref"),
-    [
-        pytest.param("Sheet2", (0, 0), (1, 0), "Sheet2.A1", id="unquoted-sheet"),
-        pytest.param("My Sheet", (1, 1), (0, 0), "'My Sheet'.$B$2", id="quoted-sheet"),
-        pytest.param("O'Brien", (1, 1), (0, 0), "'O''Brien'.$B$2", id="apostrophe-sheet"),
-    ],
+    [pytest.param("Sheet2", (0, 0), (1, 0), "Sheet2.A1", id="unquoted-sheet"), pytest.param("My Sheet", (1, 1), (0, 0), "'My Sheet'.$B$2", id="quoted-sheet"), pytest.param("O'Brien", (1, 1), (0, 0), "'O''Brien'.$B$2", id="apostrophe-sheet")],
 )
 def test_follow_sheet_qualified_ref_resolves(data_sheet_name, code_pos, formula_pos, code_ref):
     formula_sheet = CalcSheetStub("Sheet1")
@@ -436,16 +313,7 @@ def test_follow_sheet_qualified_ref_resolves(data_sheet_name, code_pos, formula_
     resolved = resolve_code_ref_cell(doc, formula_sheet, parts.code)
     assert resolved is code_cell
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 4",
-        save_as_plain=False,
-        data_binding_text="D1:D2",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 4", save_as_plain=False, data_binding_text="D1:D2", code_cell=code_cell, code_ref=parts.code)
     assert result["ok"] is True
     assert code_cell.getString() == "result = 4"
     formula = formula_cell.getFormula()
@@ -461,11 +329,7 @@ def test_follow_missing_sheet_raises():
 
 
 def test_follow_clear_data_rewrites_to_ref_only():
-    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save(
-        "=PY($A$1; C1:C10)",
-        "result = 2",
-        "",
-    )
+    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save("=PY($A$1; C1:C10)", "result = 2", "")
     formula = formula_cell.getFormula()
     assert code_cell.getString() == "result = 2"
     assert "C1:C10" not in formula
@@ -478,20 +342,12 @@ def test_follow_clear_data_rewrites_to_ref_only():
 
 
 def test_follow_two_data_ranges_round_trip_and_edit():
-    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save(
-        "=PY($A$1; B1:B10; C1:C10)",
-        "result = data",
-        "B1:B10, C1:C10",
-    )
+    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save("=PY($A$1; B1:B10; C1:C10)", "result = data", "B1:B10, C1:C10")
     assert "B1:B10" in formula_cell.getFormula()
     assert "C1:C10" in formula_cell.getFormula()
     assert code_cell.getString() == "result = data"
 
-    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save(
-        "=PY($A$1; B1:B10; C1:C10)",
-        "result = data",
-        "D1:D5, E1:E5",
-    )
+    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save("=PY($A$1; B1:B10; C1:C10)", "result = data", "D1:D5, E1:E5")
     formula = formula_cell.getFormula()
     assert "$A$1" in formula
     assert "D1:D5" in formula
@@ -501,29 +357,16 @@ def test_follow_two_data_ranges_round_trip_and_edit():
 
 
 def test_follow_python_alias_empty_data_keeps_formula():
-    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save(
-        "=PYTHON($A$1)",
-        "result = 4",
-        "",
-    )
+    _unused_doc, formula_cell, code_cell, unused_parts = _follow_save("=PYTHON($A$1)", "result = 4", "")
     assert code_cell.getString() == "result = 4"
     assert formula_cell.getFormula() == "=PYTHON($A$1)"
     assert formula_cell.getFormula().count(")") == 1
 
 
 def test_follow_alias_data_change_keeps_prefix():
-    cases = (
-        ("=PYTHON($A$1; C1:C10)", "=PYTHON("),
-        ("=py($A$1; C1:C10)", "=py("),
-        ("=PYTHON ($A$1; C1:C10)", "=PYTHON ("),
-        ("=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON($A$1; C1:C10)", "=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("),
-    )
+    cases = (("=PYTHON($A$1; C1:C10)", "=PYTHON("), ("=py($A$1; C1:C10)", "=py("), ("=PYTHON ($A$1; C1:C10)", "=PYTHON ("), ("=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON($A$1; C1:C10)", "=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("))
     for formula_in, expected_prefix in cases:
-        _unused_doc, formula_cell, _unused_code_cell, _unused_parts = _follow_save(
-            formula_in,
-            "result = 1",
-            "D1:D5",
-        )
+        _unused_doc, formula_cell, _unused_code_cell, _unused_parts = _follow_save(formula_in, "result = 1", "D1:D5")
         formula = formula_cell.getFormula()
         assert formula.startswith(expected_prefix)
         assert "$A$1" in formula
@@ -534,11 +377,7 @@ def test_follow_alias_data_change_keeps_prefix():
 
 def test_text_cell_py_literal_is_not_a_formula():
     from unittest.mock import MagicMock
-    from plugin.calc.python.editor import (
-        _cell_formula_strings,
-        _load_cell_editor_code,
-        editor_load_save_as_plain,
-    )
+    from plugin.calc.python.editor import _cell_formula_strings, _load_cell_editor_code, editor_load_save_as_plain
 
     cell1 = MagicMock()
     cell1.getType.return_value = 2
@@ -584,9 +423,7 @@ def test_get_active_calc_cell_uses_selection_sheet_index():
     ctrl.getModel.return_value = doc
 
     sel = MagicMock()
-    sel.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=1, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0
-    )
+    sel.getRangeAddress.return_value = SimpleNamespace(Sheet=1, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0)
     ctrl.getSelection.return_value = sel
     doc.getCurrentController = lambda: ctrl
 
@@ -621,9 +458,7 @@ def test_get_active_calc_cell_bad_sheet_does_not_use_active_sheet():
     ctrl1.getModel.return_value = doc1
 
     sel1 = MagicMock()
-    sel1.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=9, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0
-    )
+    sel1.getRangeAddress.return_value = SimpleNamespace(Sheet=9, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0)
     ctrl1.getSelection.return_value = sel1
     doc1.getCurrentController = lambda: ctrl1
 
@@ -649,9 +484,7 @@ def test_get_active_calc_cell_bad_sheet_does_not_use_active_sheet():
     ctrl2.getModel.return_value = doc2
 
     sel2 = MagicMock()
-    sel2.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=1, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0
-    )
+    sel2.getRangeAddress.return_value = SimpleNamespace(Sheet=1, StartColumn=0, StartRow=0, EndColumn=0, EndRow=0)
     ctrl2.getSelection.return_value = sel2
     doc2.getCurrentController = lambda: ctrl2
 
@@ -691,16 +524,7 @@ def test_follow_save_uses_one_undo_context():
     um = UndoManagerStub()
     doc.getUndoManager = lambda: um
 
-    result = apply_cell_save(
-        doc,
-        formula_cell,
-        parsed_parts=parts,
-        new_code="result = 99",
-        save_as_plain=False,
-        data_binding_text="C1:C10",
-        code_cell=code_cell,
-        code_ref=parts.code,
-    )
+    result = apply_cell_save(doc, formula_cell, parsed_parts=parts, new_code="result = 99", save_as_plain=False, data_binding_text="C1:C10", code_cell=code_cell, code_ref=parts.code)
 
     assert result["ok"] is True
     enters = [c for c in calls if c[0] == "enter"]
@@ -719,13 +543,7 @@ def test_plain_save_reconciles_geometric_registry():
     doc = CalcDocStub()
     cell = CalcCellStub()
     with patch("plugin.calc.python.editor.after_py_cell_save") as mock_after:
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=None,
-            new_code="x = 10",
-            save_as_plain=True,
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=None, new_code="x = 10", save_as_plain=True)
         assert result["ok"] is True
         mock_after.assert_called_once_with(doc, cell)
 
@@ -759,16 +577,7 @@ def test_monaco_follow_on_save_updates_data_baseline():
         captured["on_save"] = on_save
 
     with patch("plugin.calc.python.editor.launch_monaco_editor", side_effect=_fake_launch):
-        _launch_editor_with_code(
-            MagicMock(),
-            doc,
-            formula_cell,
-            initial_code="result = data",
-            parsed_parts=parsed,
-            exe="/usr/bin/python3",
-            code_cell=code_cell,
-            code_ref="$A$1",
-        )
+        _launch_editor_with_code(MagicMock(), doc, formula_cell, initial_code="result = data", parsed_parts=parsed, exe="/usr/bin/python3", code_cell=code_cell, code_ref="$A$1")
 
     on_save = captured["on_save"]
     res1 = on_save("result = data", True, "D1:D2")
@@ -811,16 +620,7 @@ def test_monaco_unchanged_dollar_data_does_not_rewrite_formula_and_error_keeps_b
         captured["on_save"] = on_save
 
     with patch("plugin.calc.python.editor.launch_monaco_editor", side_effect=_fake_launch):
-        _launch_editor_with_code(
-            MagicMock(),
-            doc,
-            formula_cell,
-            initial_code="result = data",
-            parsed_parts=parsed,
-            exe="/usr/bin/python3",
-            code_cell=code_cell,
-            code_ref="$A$1",
-        )
+        _launch_editor_with_code(MagicMock(), doc, formula_cell, initial_code="result = data", parsed_parts=parsed, exe="/usr/bin/python3", code_cell=code_cell, code_ref="$A$1")
 
     on_save = captured["on_save"]
     with patch.object(formula_cell, "setFormula", wraps=formula_cell.setFormula) as mock_set_formula:

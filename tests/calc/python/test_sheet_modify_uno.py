@@ -10,11 +10,7 @@ from types import SimpleNamespace
 
 from plugin.calc.python.spill import perform_deferred_spill
 from plugin.calc.python.workbook_state import WorkbookState
-from plugin.calc.python.sheet_modify import (
-    dispatch_sheet_modified,
-    ensure_sheet_modify_listener,
-    flush_sheet_modify_pass_for_tests,
-)
+from plugin.calc.python.sheet_modify import dispatch_sheet_modified, ensure_sheet_modify_listener, flush_sheet_modify_pass_for_tests
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
 from tests.calc.python.calc_workbook_test_access import SHEET_MODIFY_LISTENERS
@@ -43,16 +39,7 @@ def test_sheet_rename_migrates_modify_listener_and_spill(ctx, doc):
     # be a saved file, and its URL would not match, so the spill would be skipped.
     st = WorkbookState.for_doc(doc)
     assert st is not None
-    perform_deferred_spill(
-        original_name,
-        0,
-        0,
-        [[1, 2], [3, 4]],
-        doc=doc,
-        sheet=sheet,
-        code=code,
-        key=st.key,
-    )
+    perform_deferred_spill(original_name, 0, 0, [[1, 2], [3, 4]], doc=doc, sheet=sheet, code=code, key=st.key)
 
     assert sheet.getCellByPosition(1, 0).getValue() == 2.0
     assert sheet.getCellByPosition(0, 1).getValue() == 3.0

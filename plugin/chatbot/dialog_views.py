@@ -35,19 +35,7 @@ from plugin.framework.menu_icon_dpi import menu_icon_asset_url, pick_shipped_ico
 from plugin.framework.uno_context import get_extension_url
 from plugin.framework.i18n import N_, _
 from plugin.framework import keystore
-from plugin.framework.config import (
-    api_key_field_text,
-    api_key_needs_keystore_read,
-    api_key_slot_value,
-    cached_api_key_for_endpoint,
-    get_api_key_for_endpoint,
-    get_config,
-    get_current_endpoint,
-    get_secret_config,
-    get_stored_grammar_model,
-    save,
-    secret_config_field_text,
-)
+from plugin.framework.config import api_key_field_text, api_key_needs_keystore_read, api_key_slot_value, cached_api_key_for_endpoint, get_api_key_for_endpoint, get_config, get_current_endpoint, get_secret_config, get_stored_grammar_model, save, secret_config_field_text
 from plugin.framework.client.model_fetcher import (
     ENDPOINT_PRESETS,
     cached_image_models,
@@ -77,33 +65,19 @@ from plugin.framework.worker_pool import run_in_background
 from plugin.framework.config_schema import get_config_schema
 from plugin.chatbot.settings_fields import populate_settings_control, read_secret_in_background, read_settings_control, secret_location_label, stored_select_value
 from plugin.framework.logging import init_logging
-from plugin.chatbot.config_ui_helpers import (
-    endpoint_from_selector_text,
-    override_has_key,
-    populate_combobox_with_lru,
-    populate_image_model_selector,
-    populate_endpoint_selector,
-)
+from plugin.chatbot.config_ui_helpers import endpoint_from_selector_text, override_has_key, populate_combobox_with_lru, populate_image_model_selector, populate_endpoint_selector
 from plugin.chatbot.history_db import HAS_SQLITE
 from plugin.scripting.venv_probe_ui import ScriptingVenvTestListener, VenvProbeProgressDialog
 
 from plugin.framework.uno_listeners import BaseActionListener, BaseListener, BaseTopWindowListener
-from .dialogs import (
-    TabListener, close_modeless_dialog, is_checkbox_control, get_checkbox_state,
-    get_optional, set_control_enabled, set_control_text, get_control_text,
-    load_writeragent_dialog, msgbox,
-)
+from .dialogs import TabListener, close_modeless_dialog, is_checkbox_control, get_checkbox_state, get_optional, set_control_enabled, set_control_text, get_control_text, load_writeragent_dialog, msgbox
 
 log = logging.getLogger(__name__)
 
 # com.sun.star.awt.ImagePosition.LeftCenter
 _IMAGE_POSITION_LEFT_CENTER = 1
 
-_MODEL_LRU_KEYS: dict[str, str] = {
-    "text_model": "model_lru",
-    "audio__stt_model": "audio_model_lru",
-    "audio__tts_model": "tts_model_lru",
-}
+_MODEL_LRU_KEYS: dict[str, str] = {"text_model": "model_lru", "audio__stt_model": "audio_model_lru", "audio__tts_model": "tts_model_lru"}
 
 
 # Compact starter buttons: 16 on 1× and macOS (see menu_icon_dpi.resolve_menu_icon_pixel_size);
@@ -140,6 +114,7 @@ def apply_provider_button_icon(ctrl: Any, ctx: Any, stem: str) -> None:
 
 # ── Generic Helpers ──────────────────────────────────────────────────
 
+
 def input_box(ctx: Any, message: str, title: str = "", default: str = "") -> tuple[str, str]:
     """Shows input dialog (EditInputDialog.xdl). Returns (result_text, extra_prompt) if OK, else ("", "")."""
     init_logging(ctx)
@@ -170,14 +145,9 @@ def input_box(ctx: Any, message: str, title: str = "", default: str = "") -> tup
             # Fill from LRU plus provider defaults. A catalog HTTP on this
             # thread blocks LibreOffice for the full timeout on a slow or
             # dead endpoint.
-            populate_combobox_with_lru(
-                model_selector, current_model, "model_lru", current_endpoint,
-            )
+            populate_combobox_with_lru(model_selector, current_model, "model_lru", current_endpoint)
 
-        token_controls = (
-            (get_optional(dlg, "extend_max_tokens"), "chatbot.extend_selection_max_tokens"),
-            (get_optional(dlg, "edit_extra_tokens"), "chatbot.edit_selection_max_new_tokens"),
-        )
+        token_controls = ((get_optional(dlg, "extend_max_tokens"), "chatbot.extend_selection_max_tokens"), (get_optional(dlg, "edit_extra_tokens"), "chatbot.edit_selection_max_new_tokens"))
         for ctrl, cfg_key in token_controls:
             if ctrl:
                 set_control_text(ctrl, str(get_config(cfg_key)))
@@ -192,11 +162,7 @@ def input_box(ctx: Any, message: str, title: str = "", default: str = "") -> tup
                 chosen = model_selector.getText()
                 if chosen:
                     set_text_model(chosen, update_lru=True)
-            values = {
-                cfg_key: get_control_text(ctrl)
-                for ctrl, cfg_key in token_controls
-                if ctrl
-            }
+            values = {cfg_key: get_control_text(ctrl) for ctrl, cfg_key in token_controls if ctrl}
             if values:
                 save(values)
             return ret_text, ret_prompt
@@ -264,9 +230,7 @@ class SettingsDialog:
             self._mcp_servers = McpServersEditor.attach(self._dlg, self._attach)
             test_conn_btn = get_optional(self._dlg, "btn_test_conn")
             if test_conn_btn:
-                test_conn_btn.addActionListener(
-                    TestConnectionListener(self._ctx, self._dlg, self._endpoint_listener)
-                )
+                test_conn_btn.addActionListener(TestConnectionListener(self._ctx, self._dlg, self._endpoint_listener))
             self._start_secret_reads(field_specs, current_endpoint)
             self._schedule_initial_models_fetch(current_endpoint)
             self._apply_sqlite_restrictions()
@@ -280,16 +244,7 @@ class SettingsDialog:
                 if not result:
                     break
                 try:
-                    apply_settings_result(
-                        self._ctx,
-                        result,
-                        field_specs,
-                        grammar_endpoint=(
-                            self._endpoint_listener.grammar_painted_endpoint
-                            if self._endpoint_listener
-                            else None
-                        ),
-                    )
+                    apply_settings_result(self._ctx, result, field_specs, grammar_endpoint=(self._endpoint_listener.grammar_painted_endpoint if self._endpoint_listener else None))
                     # init_logging runs on save so log level changes apply without restart.
                     init_logging(self._ctx)
                     # Save external MCP servers and adopt connections a Settings probe just listed unchanged.
@@ -321,13 +276,7 @@ class SettingsDialog:
             self._start_config_secret_read(ctrl, val, str(config_key))
 
     def _start_config_secret_read(self, ctrl: Any, ref: str, config_key: str) -> None:
-        read_secret_in_background(
-            ctrl,
-            ref,
-            read=lambda: get_secret_config(config_key),
-            on_done=lambda: set_control_text(ctrl, secret_config_field_text(config_key)),
-            is_closed=lambda: self._closed,
-        )
+        read_secret_in_background(ctrl, ref, read=lambda: get_secret_config(config_key), on_done=lambda: set_control_text(ctrl, secret_config_field_text(config_key)), is_closed=lambda: self._closed)
 
     def _create_dialog(self) -> None:
         # Loader returns None after DialogProvider and DialogProvider2 both fail.
@@ -357,13 +306,7 @@ class SettingsDialog:
             btn = get_optional(self._dlg, btn_id)
             if not btn:
                 continue
-            starter = ProviderStarterListener(
-                self._ctx,
-                self._dlg,
-                preset_urls[preset_label],
-                signup_url,
-                get_listener=lambda: self._endpoint_listener,
-            )
+            starter = ProviderStarterListener(self._ctx, self._dlg, preset_urls[preset_label], signup_url, get_listener=lambda: self._endpoint_listener)
             btn.addActionListener(starter)
             apply_provider_button_icon(btn, self._ctx, stem)
 
@@ -417,15 +360,9 @@ class SettingsDialog:
                 # LRU plus defaults only. This fill runs before execute();
                 # a catalog fetch here freezes LibreOffice for the timeout.
                 # _schedule_initial_models_fetch loads it on the debounced worker.
-                populate_combobox_with_lru(
-                    ctrl, val, _MODEL_LRU_KEYS[name], current_endpoint,
-                    api_key_override=api_key_val,
-                )
+                populate_combobox_with_lru(ctrl, val, _MODEL_LRU_KEYS[name], current_endpoint, api_key_override=api_key_val)
             elif name == "image_model":
-                populate_image_model_selector(
-                    ctrl, override_endpoint=current_endpoint,
-                    api_key_override=api_key_val,
-                )
+                populate_image_model_selector(ctrl, override_endpoint=current_endpoint, api_key_override=api_key_val)
             elif name == "additional_instructions":
                 populate_combobox_with_lru(ctrl, val, "prompt_lru", "")
             elif name == "endpoint":
@@ -434,10 +371,7 @@ class SettingsDialog:
             elif name == "image_base_size":
                 populate_combobox_with_lru(ctrl, val, "image_base_size_lru", "")
             elif name == "doc__grammar_proofreader_model":
-                populate_combobox_with_lru(
-                    ctrl, val, "model_lru", current_endpoint,
-                    api_key_override=api_key_val, keep_blank=True,
-                )
+                populate_combobox_with_lru(ctrl, val, "model_lru", current_endpoint, api_key_override=api_key_val, keep_blank=True)
             else:
                 populate_settings_control(ctrl, field)
 
@@ -455,10 +389,7 @@ class SettingsDialog:
             self._tts_test_listener = TtsTestVoiceListener(self._ctx, self._dlg)
             self._attach(test_btn, "Action", self._tts_test_listener)
 
-        for names, sync_fn in (
-            (("audio__tts_provider", "audio__tts_model"), sync_tts_ui),
-            (("audio__stt_provider",), sync_stt_ui),
-        ):
+        for names, sync_fn in ((("audio__tts_provider", "audio__tts_model"), sync_tts_ui), (("audio__stt_provider",), sync_stt_ui)):
             ctrls = [c for name in names if (c := get_optional(self._dlg, name))]
             if ctrls:
                 listener = _SyncComboListener(self._dlg, sync_fn)
@@ -491,11 +422,7 @@ class SettingsDialog:
 
     def _apply_sqlite_restrictions(self) -> None:
         if not HAS_SQLITE:
-            for name in (
-                "chatbot__web_cache_max_mb",
-                "chatbot__web_cache_validity_days",
-                "chatbot__web_research_cache_enabled",
-            ):
+            for name in ("chatbot__web_cache_max_mb", "chatbot__web_cache_validity_days", "chatbot__web_research_cache_enabled"):
                 ctrl = get_optional(self._dlg, name)
                 if ctrl:
                     set_control_enabled(ctrl, False)
@@ -556,8 +483,10 @@ class EditConfigListener(BaseActionListener):
 
     def __init__(self, ctx: Any) -> None:
         self._ctx = ctx
+
     def on_action_performed(self, rEvent: Any) -> None:
         from .external_editor import open_writeragent_json_in_editor
+
         open_writeragent_json_in_editor(self._ctx)
 
 
@@ -585,14 +514,7 @@ class ProviderStarterListener(BaseActionListener):
     _signup_url: str
     _get_listener: Callable[[], Any]
 
-    def __init__(
-        self,
-        ctx: Any,
-        dlg: Any,
-        endpoint_url: str,
-        signup_url: str,
-        get_listener: Callable[[], Any],
-    ) -> None:
+    def __init__(self, ctx: Any, dlg: Any, endpoint_url: str, signup_url: str, get_listener: Callable[[], Any]) -> None:
         self._ctx = ctx
         self._dlg = dlg
         self._endpoint_url = endpoint_url
@@ -682,10 +604,7 @@ class PptMasterDataTestListener(_CtxDlgActionListener):
         def probe(on_display: Callable[[str], None], on_status: Callable[[str], None] | None) -> Any:
             return probe_data_path_with_progress(raw, on_display, on_status=on_status)
 
-        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(
-            probe,
-            title=N_("PPT-Master"),
-        )
+        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(probe, title=N_("PPT-Master"))
 
 
 class OpenCodeConnectListener(_CtxDlgActionListener):
@@ -756,10 +675,7 @@ def _apply_stt_model_visibility(dlg: Any, provider_text: str) -> None:
     from plugin.audio.stt_service import stt_controls_enabled
 
     endpoint_on, local_on = stt_controls_enabled(provider_text)
-    groups = (
-        (endpoint_on, ("audio__stt_model", "label_audio__stt_model")),
-        (local_on, ("audio__stt_local_model", "label_audio__stt_local_model")),
-    )
+    groups = ((endpoint_on, ("audio__stt_model", "label_audio__stt_model")), (local_on, ("audio__stt_local_model", "label_audio__stt_local_model")))
     for enabled, names in groups:
         for name in names:
             ctrl = get_optional(dlg, name)
@@ -797,13 +713,7 @@ def sync_acp_model_ui(dlg: Any) -> None:
 
 def sync_tts_ui(dlg: Any) -> None:
     try:
-        from plugin.audio.tts_voices import (
-            clean_provider_name,
-            clean_voice_name,
-            pick_voice_id,
-            resolve_voice_context,
-            voice_choice_to_id,
-        )
+        from plugin.audio.tts_voices import clean_provider_name, clean_voice_name, pick_voice_id, resolve_voice_context, voice_choice_to_id
 
         prov_ctrl = get_optional(dlg, "audio__tts_provider")
         model_ctrl = get_optional(dlg, "audio__tts_model")
@@ -818,9 +728,7 @@ def sync_tts_ui(dlg: Any) -> None:
             set_control_enabled(model_ctrl, provider == "endpoint")
 
         if voice_ctrl:
-            context = resolve_voice_context(
-                provider, raw_model, endpoint=endpoint,
-            )
+            context = resolve_voice_context(provider, raw_model, endpoint=endpoint)
             catalog = context.rows
             labels = tuple(opt["label"] for opt in catalog)
 
@@ -841,13 +749,7 @@ def sync_tts_ui(dlg: Any) -> None:
             # Display text is the parenthetical, not the id. Match this list.
             current_id = voice_choice_to_id(current_text, catalog)
             stored = clean_voice_name(str(get_config(f"audio.tts_voice_{context.family}") or ""))
-            chosen = pick_voice_id(
-                family=context.family,
-                model=raw_model,
-                options=catalog,
-                current_id=current_id,
-                stored_id=stored,
-            )
+            chosen = pick_voice_id(family=context.family, model=raw_model, options=catalog, current_id=current_id, stored_id=stored)
 
             target_label = next((opt["label"] for opt in catalog if opt["value"] == chosen), "")
             # Promote a raw voice id (or a previous family's label) to the catalog label.
@@ -986,6 +888,7 @@ class _TtsTestStatusSink:
     def __call__(self, message: str) -> None:
         # Fallback / HTTP body: close any progress box, then blocking MessageBox.
         log.info("TTS test: %s", message)
+
         def _show() -> None:
             self._listener._close_progress()
             self._listener._status(message)
@@ -1049,13 +952,7 @@ class TtsTestVoiceListener(BaseActionListener):
 
     def _speak_sample(self) -> None:
         from plugin.audio.tts_service import speak_text_async
-        from plugin.audio.tts_voices import (
-            clean_provider_name,
-            parse_tts_speed,
-            tts_test_sample,
-            voice_choice_to_id,
-            voice_options_for_provider,
-        )
+        from plugin.audio.tts_voices import clean_provider_name, parse_tts_speed, tts_test_sample, voice_choice_to_id, voice_options_for_provider
 
         enabled_ctrl = get_optional(self._dlg, "audio__tts_enabled")
         if enabled_ctrl is not None and is_checkbox_control(enabled_ctrl):
@@ -1063,9 +960,7 @@ class TtsTestVoiceListener(BaseActionListener):
         else:
             enabled = bool(get_config("audio.tts_enabled"))
         if not enabled:
-            self._status(
-                _("Speech output is off. Turn on Enable Speech Output (TTS) to hear this voice.")
-            )
+            self._status(_("Speech output is off. Turn on Enable Speech Output (TTS) to hear this voice."))
             return
 
         raw_prov = self._control_text("audio__tts_provider")
@@ -1073,19 +968,10 @@ class TtsTestVoiceListener(BaseActionListener):
         raw_voice = self._control_text("audio__tts_voice")
         raw_speed = self._control_text("audio__tts_speed")
         sample = tts_test_sample()
-        options = voice_options_for_provider(
-            raw_prov,
-            raw_model,
-            endpoint=_dialog_endpoint_url(self._dlg),
-        )
+        options = voice_options_for_provider(raw_prov, raw_model, endpoint=_dialog_endpoint_url(self._dlg))
         voice = voice_choice_to_id(raw_voice, options) if raw_voice.strip() else ""
         # Kokoro's Misaki-vs-espeak choice runs inside speak on this sample.
-        log.info(
-            "TTS test: provider=%s model=%s voice=%s",
-            clean_provider_name(raw_prov) if raw_prov else "",
-            raw_model,
-            voice,
-        )
+        log.info("TTS test: provider=%s model=%s voice=%s", clean_provider_name(raw_prov) if raw_prov else "", raw_model, voice)
 
         # Progress downloads use a modeless box that clear() auto-closes.
         # Sticky errors (HTTP body, fallback) still use MessageBox via __call__.
@@ -1094,16 +980,7 @@ class TtsTestVoiceListener(BaseActionListener):
         def _on_complete() -> None:
             main.post(self._close_progress)
 
-        speak_text_async(
-            sample,
-            on_status=on_status,
-            on_complete=_on_complete,
-            provider=raw_prov or None,
-            model=raw_model or None,
-            voice=voice or None,
-            speed=parse_tts_speed(raw_speed) if raw_speed.strip() else None,
-            enabled=True,
-        )
+        speak_text_async(sample, on_status=on_status, on_complete=_on_complete, provider=raw_prov or None, model=raw_model or None, voice=voice or None, speed=parse_tts_speed(raw_speed) if raw_speed.strip() else None, enabled=True)
 
 
 class ApiKeyTextListener(BaseListener, XTextListener):
@@ -1111,6 +988,7 @@ class ApiKeyTextListener(BaseListener, XTextListener):
 
     def __init__(self, endpoint_listener: Any) -> None:
         self._el = endpoint_listener
+
     def textChanged(self, rEvent: TextEvent) -> None:
         if not self._el._syncing_api_key:
             self._el._user_edited_key = True
@@ -1118,11 +996,7 @@ class ApiKeyTextListener(BaseListener, XTextListener):
 
 
 def _provider_for_catalog(resolved: str) -> str | None:
-    return (
-        get_provider_from_endpoint(resolved)
-        if resolved and endpoint_url_suitable_for_v1_models_fetch(resolved)
-        else None
-    )
+    return get_provider_from_endpoint(resolved) if resolved and endpoint_url_suitable_for_v1_models_fetch(resolved) else None
 
 
 def _catalog_family(resolved: str) -> str:
@@ -1212,14 +1086,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
         saved_key = cached_api_key_for_endpoint(saved_endpoint)
         target_key = cached_api_key_for_endpoint(target_endpoint)
 
-        return effective_api_key(
-            typed_key,
-            saved_endpoint,
-            target_endpoint,
-            saved_key,
-            target_key,
-            self._user_edited_key,
-        )
+        return effective_api_key(typed_key, saved_endpoint, target_endpoint, saved_key, target_key, self._user_edited_key)
 
     @staticmethod
     def _key_slot(key: str | None) -> str:
@@ -1235,10 +1102,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
 
     def _apply_warm_catalog(self, resolved: str, key: str | None) -> None:
         self._applied_catalog = (resolved, self._key_slot(key))
-        self._apply_dropdowns(
-            resolved,
-            models=cached_text_models(resolved, api_key_override=key),
-        )
+        self._apply_dropdowns(resolved, models=cached_text_models(resolved, api_key_override=key))
 
     def _apply_dropdowns(self, resolved: str, models: Any = None) -> None:
         key_ov = self._api_key_override()
@@ -1247,15 +1111,8 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
         same = bool(identity) and identity == self._painted_identity
         self._painted_identity = identity
 
-        text_models = (
-            drop_non_text_models(resolved, models, api_key_override=key_ov)
-            if isinstance(models, list) else models
-        )
-        image_models = (
-            cached_image_models(resolved, api_key_override=key_ov)
-            if models is not None
-            else None
-        )
+        text_models = drop_non_text_models(resolved, models, api_key_override=key_ov) if isinstance(models, list) else models
+        image_models = cached_image_models(resolved, api_key_override=key_ov) if models is not None else None
         # Speech rows need the full models list because Together speech ids are prefix-matched from it.
         rows = (
             (get_optional(self._dlg, "text_model"), get_text_model(), _MODEL_LRU_KEYS["text_model"], text_models),
@@ -1274,15 +1131,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
                 # so ``_is_incompatible_model_for_provider`` will not drop it.
                 current = self._painted_models.get(lru_key, fallback) if same else ""
                 typed = sanitize_model_combobox_value(str(ctrl.getText() or ""))
-                shown = populate_combobox_with_lru(
-                    ctrl,
-                    current,
-                    lru_key,
-                    resolved,
-                    remote_models=remote,
-                    api_key_override=key_ov,
-                    keep_text=same and typed not in ("", current),
-                )
+                shown = populate_combobox_with_lru(ctrl, current, lru_key, resolved, remote_models=remote, api_key_override=key_ov, keep_text=same and typed not in ("", current))
                 # A placeholder is not a model: keep what it replaced so re-entering the key restores it.
                 self._painted_models[lru_key] = sanitize_model_combobox_value(shown) or current
                 if lru_key == _MODEL_LRU_KEYS["audio__tts_model"]:
@@ -1311,26 +1160,10 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
                 else:
                     g_current = g_base
                     g_keep_text = g_typed not in ("", g_current)
-            g_shown = populate_combobox_with_lru(
-                grammar_ctrl,
-                g_current,
-                "model_lru",
-                resolved,
-                remote_models=text_models,
-                api_key_override=key_ov,
-                keep_text=g_keep_text,
-                keep_blank=True,
-            )
+            g_shown = populate_combobox_with_lru(grammar_ctrl, g_current, "model_lru", resolved, remote_models=text_models, api_key_override=key_ov, keep_text=g_keep_text, keep_blank=True)
             self._painted_models["grammar_model"] = sanitize_model_combobox_value(g_shown) or g_current
 
-    def _speech_remote_models(
-        self,
-        resolved: str,
-        resolved_provider: str | None,
-        models: Any,
-        kind: str,
-        key_ov: str | None,
-    ) -> Any:
+    def _speech_remote_models(self, resolved: str, resolved_provider: str | None, models: Any, kind: str, key_ov: str | None) -> Any:
         """Ids for the Speech-tab STT or TTS combo.
 
         OpenRouter's unfiltered ``/v1/models`` list is not a speech catalog, and
@@ -1368,9 +1201,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
         key_ov = self._api_key_override()
         ctrl = get_optional(self._dlg, "audio__tts_model")
         tts_model_id = str(ctrl.getText() or "").strip() if ctrl is not None else ""
-        run_in_background(
-            lambda: self._bg_fetch(gen, resolved, tts_model_id, key_ov), name=name,
-        )
+        run_in_background(lambda: self._bg_fetch(gen, resolved, tts_model_id, key_ov), name=name)
 
     def close(self) -> None:
         self._closed = True
@@ -1403,13 +1234,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
             return
         self._pending_key_ref = text
         self._cancel_pending()
-        read_secret_in_background(
-            ak_ctrl,
-            text,
-            read=lambda: get_api_key_for_endpoint(resolved),
-            on_done=lambda: self._on_key_read(resolved),
-            is_closed=lambda: self._closed,
-        )
+        read_secret_in_background(ak_ctrl, text, read=lambda: get_api_key_for_endpoint(resolved), on_done=lambda: self._on_key_read(resolved), is_closed=lambda: self._closed)
 
     def _on_key_read(self, resolved: str) -> None:
         from plugin.framework.client.auth import provider_requires_api_key
@@ -1460,13 +1285,10 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
         self.start_key_read(resolved)
 
     def _bg_fetch(self, gen: int, resolved: str, tts_model_id: str = "", key_ov: str | None = None) -> None:
-        if self._closed or gen != self._debounce_gen: return
+        if self._closed or gen != self._debounce_gen:
+            return
 
-        models = (
-            fetch_available_models(resolved, api_key_override=key_ov)
-            if resolved and endpoint_url_suitable_for_v1_models_fetch(resolved)
-            else None
-        )
+        models = fetch_available_models(resolved, api_key_override=key_ov) if resolved and endpoint_url_suitable_for_v1_models_fetch(resolved) else None
         provider = _provider_for_catalog(resolved)
         # Image/speech/voice catalog GETs run on the worker; apply_ui reads warmed caches only.
         if provider in {"openrouter", "together"}:
@@ -1481,14 +1303,14 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
                 # asked for, and sync_ui must not GET /v1/voices on the UI
                 # thread. apply_ui only reads cached_tts_supported_voices.
                 if tts_model_id:
-                    fetch_together_tts_voices(
-                        resolved, model_id=tts_model_id, api_key_override=key_ov,
-                    )
+                    fetch_together_tts_voices(resolved, model_id=tts_model_id, api_key_override=key_ov)
                 fetch_together_tts_voices(resolved, api_key_override=key_ov)
 
         def apply_ui() -> None:
-            if self._closed or gen != self._debounce_gen: return
-            if endpoint_from_selector_text(self._ctrl.getText()) != resolved: return
+            if self._closed or gen != self._debounce_gen:
+                return
+            if endpoint_from_selector_text(self._ctrl.getText()) != resolved:
+                return
             self._apply_catalog(resolved, models=models)
 
         main.post(apply_ui)
@@ -1555,10 +1377,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
             return True
         if api_key_slot_value(target) or get_stored_grammar_model(target):
             return True
-        return any(
-            bool(get_config(lru_config_key(k, target)))
-            for k in (*_MODEL_LRU_KEYS.values(), "image_model_lru")
-        )
+        return any(bool(get_config(lru_config_key(k, target))) for k in (*_MODEL_LRU_KEYS.values(), "image_model_lru"))
 
     def _paint_stored_dropdowns_for_typed_endpoint(self) -> None:
         """Show the typed endpoint's stored model values while not warm.
@@ -1588,12 +1407,15 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
 
     def itemStateChanged(self, rEvent: ItemEvent) -> None:
         idx = rEvent.Selected
-        if idx < 0: return
+        if idx < 0:
+            return
         item = self._ctrl.getItem(idx)
-        if not item: return
+        if not item:
+            return
 
         url = endpoint_from_selector_text(item)
-        if url: self._ctrl.setText(url)
+        if url:
+            self._ctrl.setText(url)
 
         gen = self._cancel_pending()
         # Capture debounce gen and endpoint on the UI thread before the worker starts.
@@ -1613,6 +1435,7 @@ class EndpointCombinedListener(BaseListener, XItemListener, XTextListener):
 
 
 # ── Helper for module tabs ───────────────────────────────────────────
+
 
 def setup_module_tabs(dlg: Any) -> None:
     """Register action listeners for module-specific tabs in the Settings dialog."""
@@ -1656,34 +1479,11 @@ class DownloadAudioListener(_CtxDlgActionListener):
             main.call(bind_downloaded_audio_on_main)
             return True, ""
 
-        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(
-            probe,
-            title=N_("Audio Library Download"),
-            append_log=True,
-        )
+        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(probe, title=N_("Audio Library Download"), append_log=True)
 
 
 # ── MCP UI Integration ───────────────────────────────────────────────
 
-from plugin.mcp_server.mcp_ui import (
-    CopyMcpConfigListener,
-    McpSnippetListener,
-    TestTunnelListener,
-    clear_active_settings_dialog,
-    set_active_settings_dialog,
-    sync_mcp_config_snippet,
-)
+from plugin.mcp_server.mcp_ui import CopyMcpConfigListener, McpSnippetListener, TestTunnelListener, clear_active_settings_dialog, set_active_settings_dialog, sync_mcp_config_snippet
 
-__all__ = [
-    "DownloadAudioListener",
-    "EndpointCombinedListener",
-    "ProviderStarterListener",
-    "SettingsDialog",
-    "TestConnectionListener",
-    "input_box",
-    "settings_box",
-    "setup_module_tabs",
-    "sync_acp_model_ui",
-    "sync_stt_ui",
-    "sync_tts_ui",
-]
+__all__ = ["DownloadAudioListener", "EndpointCombinedListener", "ProviderStarterListener", "SettingsDialog", "TestConnectionListener", "input_box", "settings_box", "setup_module_tabs", "sync_acp_model_ui", "sync_stt_ui", "sync_tts_ui"]

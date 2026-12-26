@@ -28,16 +28,7 @@ from plugin.framework.errors import ToolExecutionError, name_miss_details, rerai
 from plugin.framework.service import ServiceBase
 from plugin.doc.document_helpers import is_cacheable_doc_key
 from plugin.doc.paragraph_search import find_paragraph_for_range
-from plugin.doc.text_helpers import (
-    DeletionState,
-    build_heading_tree,
-    find_heading_by_chapter_number,
-    get_string_without_tracked_deletions,
-    iter_heading_nodes,
-    jump_view_cursor_to_page,
-    paragraph_deletion_flags,
-    with_view_cursor_left_body_locked,
-)
+from plugin.doc.text_helpers import DeletionState, build_heading_tree, find_heading_by_chapter_number, get_string_without_tracked_deletions, iter_heading_nodes, jump_view_cursor_to_page, paragraph_deletion_flags, with_view_cursor_left_body_locked
 
 from plugin.writer.edit_locks import is_mcp_bookmark_name
 
@@ -48,12 +39,7 @@ log = logging.getLogger("writeragent.writer.nav.tree")
 
 
 def mcp_bookmark_miss_hint(name: str, names: Sequence[str]) -> str:
-    hint = (
-        f"Bookmark '{name}' not found. "
-        "It may have been deleted or the document changed. "
-        "Use heading_text:<text> locator for resilient heading addressing, "
-        "or call get_tree to refresh bookmarks."
-    )
+    hint = f"Bookmark '{name}' not found. It may have been deleted or the document changed. Use heading_text:<text> locator for resilient heading addressing, or call get_tree to refresh bookmarks."
     existing = [n for n in names if is_mcp_bookmark_name(n)]
     if existing:
         hint += " Existing bookmarks: " + ", ".join(existing[:10])
@@ -78,14 +64,7 @@ def _iter_body_paragraphs(para_ranges: list[Any], start_idx: int, end_idx: int) 
             yield idx
 
 
-def _named_doc_item(
-    doc: Any,
-    getter: str,
-    missing: str,
-    name: str,
-    *,
-    list_tool: str,
-) -> Any:
+def _named_doc_item(doc: Any, getter: str, missing: str, name: str, *, list_tool: str) -> Any:
     container = getattr(doc, getter)()
     if not container.hasByName(name):
         names = [str(n) for n in container.getElementNames()]
@@ -93,21 +72,9 @@ def _named_doc_item(
     return container.getByName(name)
 
 
-def heading_ref(
-    node: dict[str, Any],
-    bookmark_map: dict[Any, Any] | None = None,
-    *,
-    include_body: bool = False,
-    include_children_count: bool = False,
-    include_chapter: bool = False,
-) -> dict[str, Any]:
+def heading_ref(node: dict[str, Any], bookmark_map: dict[Any, Any] | None = None, *, include_body: bool = False, include_children_count: bool = False, include_chapter: bool = False) -> dict[str, Any]:
     para_index = node["para_index"]
-    ref: dict[str, Any] = {
-        "level": node["level"],
-        "text": node["text"],
-        "para_index": para_index,
-        "bookmark": (bookmark_map or {}).get(para_index),
-    }
+    ref: dict[str, Any] = {"level": node["level"], "text": node["text"], "para_index": para_index, "bookmark": (bookmark_map or {}).get(para_index)}
     if include_children_count:
         ref["children_count"] = len(node["children"])
     if include_body:
@@ -125,9 +92,7 @@ class _TreeContext(NamedTuple):
     starts_deleted: list[bool]
 
     def visible_text(self, para_index: int) -> str:
-        return get_string_without_tracked_deletions(
-            self.para_ranges[para_index], DeletionState(self.starts_deleted[para_index])
-        )
+        return get_string_without_tracked_deletions(self.para_ranges[para_index], DeletionState(self.starts_deleted[para_index]))
 
 
 class TreeService(ServiceBase):
@@ -155,7 +120,6 @@ class TreeService(ServiceBase):
             self._tree_cache.clear()
         else:
             self._tree_cache.pop(key, None)
-
 
     # ── Tree building ──────────────────────────────────────────────
 
@@ -200,12 +164,7 @@ class TreeService(ServiceBase):
 
     # ── Content strategies ─────────────────────────────────────────
 
-    def _apply_content_strategy(
-        self,
-        node: dict[str, Any],
-        strategy: str,
-        ctx: _TreeContext,
-    ) -> None:
+    def _apply_content_strategy(self, node: dict[str, Any], strategy: str, ctx: _TreeContext) -> None:
         if strategy in ("first_lines", "full"):
             para_idx = node["para_index"]
             next_idx = ctx.next_heading_map.get(para_idx, len(ctx.para_ranges))
@@ -222,42 +181,14 @@ class TreeService(ServiceBase):
                 full_preview = " ".join(preview_parts)
                 node["body_preview"] = _preview_text(full_preview)
             else:
-                parts = [
-                    ctx.visible_text(idx)
-                    for idx in _iter_body_paragraphs(ctx.para_ranges, para_idx + 1, next_idx)
-                ]
+                parts = [ctx.visible_text(idx) for idx in _iter_body_paragraphs(ctx.para_ranges, para_idx + 1, next_idx)]
                 node["body_text"] = "\n".join(parts)
 
-    def _serialize_tree_node(
-        self,
-        child: dict[str, Any],
-        content_strategy: str,
-        depth: int,
-        ctx: _TreeContext,
-        current_depth: int = 1,
-    ) -> dict[str, Any]:
-        node = {
-            "type": "heading",
-            **heading_ref(
-                child,
-                ctx.bookmark_map,
-                include_body=True,
-                include_children_count=True,
-                include_chapter=True,
-            ),
-        }
+    def _serialize_tree_node(self, child: dict[str, Any], content_strategy: str, depth: int, ctx: _TreeContext, current_depth: int = 1) -> dict[str, Any]:
+        node = {"type": "heading", **heading_ref(child, ctx.bookmark_map, include_body=True, include_children_count=True, include_chapter=True)}
         self._apply_content_strategy(node, content_strategy, ctx)
         if (depth == 0 or current_depth < depth) and child["children"]:
-            node["children"] = [
-                self._serialize_tree_node(
-                    sub,
-                    content_strategy,
-                    depth,
-                    ctx,
-                    current_depth + 1,
-                )
-                for sub in child["children"]
-            ]
+            node["children"] = [self._serialize_tree_node(sub, content_strategy, depth, ctx, current_depth + 1) for sub in child["children"]]
         return node
 
     # ── Public tree API ────────────────────────────────────────────
@@ -268,40 +199,19 @@ class TreeService(ServiceBase):
         starts_deleted = paragraph_deletion_flags(doc, para_ranges)
         heading_indices = collect_heading_indices(tree)
         total = len(para_ranges)
-        next_heading_map = {
-            h_idx: (heading_indices[i + 1] if i + 1 < len(heading_indices) else total)
-            for i, h_idx in enumerate(heading_indices)
-        }
-        bookmark_map = self._bm_svc.ensure_heading_bookmarks(
-            doc, heading_para_indices=heading_indices, para_ranges=para_ranges
-        )
+        next_heading_map = {h_idx: (heading_indices[i + 1] if i + 1 < len(heading_indices) else total) for i, h_idx in enumerate(heading_indices)}
+        bookmark_map = self._bm_svc.ensure_heading_bookmarks(doc, heading_para_indices=heading_indices, para_ranges=para_ranges)
         return _TreeContext(para_ranges, tree, next_heading_map, bookmark_map, starts_deleted)
 
     def get_document_tree(self, doc: Any, content_strategy: str = "first_lines", depth: int = 1) -> dict[str, Any]:
         """Get serialized document tree with content strategies."""
         ctx = self._load_tree_context(doc)
 
-        children = [
-            self._serialize_tree_node(
-                child,
-                content_strategy,
-                depth,
-                ctx,
-            )
-            for child in ctx.tree["children"]
-        ]
+        children = [self._serialize_tree_node(child, content_strategy, depth, ctx) for child in ctx.tree["children"]]
 
         page_count = self._doc_svc.get_page_count(doc)
 
-        return {
-            "status": "ok",
-            "content_strategy": content_strategy,
-            "depth": depth,
-            "children": children,
-            "body_before_first_heading": ctx.tree["body_paragraphs"],
-            "total_paragraphs": len(ctx.para_ranges),
-            "page_count": page_count,
-        }
+        return {"status": "ok", "content_strategy": content_strategy, "depth": depth, "children": children, "body_before_first_heading": ctx.tree["body_paragraphs"], "total_paragraphs": len(ctx.para_ranges), "page_count": page_count}
 
     def get_heading_children(self, doc: Any, heading_para_index: int | None = None, locator: str | None = None, content_strategy: str = "first_lines", depth: int = 1) -> dict[str, Any]:
         """Get children of a heading (body paragraphs + sub-headings)."""
@@ -332,12 +242,7 @@ class TreeService(ServiceBase):
                 children.append({"type": "body", "para_index": idx, "preview": _preview_text(para_text)})
 
         for child in target["children"]:
-            node = self._serialize_tree_node(
-                child,
-                content_strategy,
-                depth,
-                ctx,
-            )
+            node = self._serialize_tree_node(child, content_strategy, depth, ctx)
             children.append(node)
 
         parent = heading_ref(target, ctx.bookmark_map, include_chapter=True)
@@ -349,9 +254,7 @@ class TreeService(ServiceBase):
         para_idx = self._doc_svc.find_paragraph_for_range(anchor, para_ranges, text_obj)
         return para_idx, para_ranges, text_obj
 
-    def _confirm_anchor_placement(
-        self, doc: Any, obj: Any, not_placed_err: Exception, accept_name: str | None = None
-    ) -> int:
+    def _confirm_anchor_placement(self, doc: Any, obj: Any, not_placed_err: Exception, accept_name: str | None = None) -> int:
         try:
             anchor = obj.getAnchor()
         except Exception as exc:
@@ -364,11 +267,7 @@ class TreeService(ServiceBase):
             if accept_name is not None:
                 # If unplaced in paragraphs, check if it maps to the accepted table
                 raw_idx = find_paragraph_for_range(anchor, para_ranges)
-                if (
-                    isinstance(raw_idx, int)
-                    and 0 <= raw_idx < len(para_ranges)
-                    and getattr(para_ranges[raw_idx], "getName", lambda: None)() == accept_name
-                ):
+                if isinstance(raw_idx, int) and 0 <= raw_idx < len(para_ranges) and getattr(para_ranges[raw_idx], "getName", lambda: None)() == accept_name:
                     return raw_idx
             raise not_placed_err
         return placed
@@ -406,13 +305,7 @@ class TreeService(ServiceBase):
                 raise ToolExecutionError("Cannot resolve page:%s — %s" % (loc_value, e)) from e
 
         if loc_type == "section":
-            section = _named_doc_item(
-                doc,
-                "getTextSections",
-                "Section '%s' not found",
-                loc_value,
-                list_tool="section_list",
-            )
+            section = _named_doc_item(doc, "getTextSections", "Section '%s' not found", loc_value, list_tool="section_list")
             anchor = section.getAnchor()
             para_idx, _para_ranges, _text_obj = self._paragraph_at_anchor(doc, anchor)
             if para_idx is None:
@@ -435,12 +328,7 @@ class TreeService(ServiceBase):
             tree = self.build_heading_tree(doc)
             found = find_heading_by_chapter_number(tree, str(loc_value))
             if found is None:
-                raise ToolExecutionError(
-                    "No heading with chapter_number:%s. Chapter Numbering may be off "
-                    "(writer_tree omits chapter_number when the outline label is empty), "
-                    "or no heading has that label. heading: is the sibling-ordinal path, "
-                    "not the chapter label." % loc_value
-                )
+                raise ToolExecutionError("No heading with chapter_number:%s. Chapter Numbering may be off (writer_tree omits chapter_number when the outline label is empty), or no heading has that label. heading: is the sibling-ordinal path, not the chapter label." % loc_value)
             return {"para_index": found["para_index"]}
 
         if loc_type == "heading_text":
@@ -450,21 +338,8 @@ class TreeService(ServiceBase):
             return {"para_index": para_index}
 
         if loc_type == "table":
-            table = _named_doc_item(
-                doc,
-                "getTextTables",
-                "Table '%s' not found",
-                loc_value,
-                list_tool="table_list",
-            )
-            placed = self._confirm_anchor_placement(
-                doc,
-                table,
-                ToolExecutionError(
-                    "Table '%s' anchor is not in the document" % loc_value
-                ),
-                accept_name=loc_value,
-            )
+            table = _named_doc_item(doc, "getTextTables", "Table '%s' not found", loc_value, list_tool="table_list")
+            placed = self._confirm_anchor_placement(doc, table, ToolExecutionError("Table '%s' anchor is not in the document" % loc_value), accept_name=loc_value)
             return {"para_index": placed, "table_name": loc_value}
 
         raise ToolExecutionError("Unknown Writer locator type: '%s'" % loc_type)
@@ -474,26 +349,13 @@ class TreeService(ServiceBase):
         if not bookmarks.hasByName(bookmark_name):
             names = list(bookmarks.getElementNames())
             details = name_miss_details(bookmark_name, names, "bookmark_list")
-            hint = (
-                mcp_bookmark_miss_hint(bookmark_name, names)
-                if is_mcp_bookmark_name(bookmark_name)
-                else f"Bookmark '{bookmark_name}' not found."
-            )
+            hint = mcp_bookmark_miss_hint(bookmark_name, names) if is_mcp_bookmark_name(bookmark_name) else f"Bookmark '{bookmark_name}' not found."
             raise ToolExecutionError(hint, details=details)
         bm = bookmarks.getByName(bookmark_name)
         # A stale _mcp_ bookmark still has a name after save/reopen or
         # bookmark_cleanup, so a name hit is not enough: the anchor must be
         # placed in a paragraph, otherwise it is an error.
-        para_idx = self._confirm_anchor_placement(
-            doc,
-            bm,
-            ToolExecutionError(
-                "Bookmark '%s' anchor is not in the document. "
-                "It may be stale after an edit, save, or bookmark_cleanup. "
-                "Use heading_text:<text> or call get_tree to refresh bookmarks."
-                % bookmark_name
-            ),
-        )
+        para_idx = self._confirm_anchor_placement(doc, bm, ToolExecutionError("Bookmark '%s' anchor is not in the document. It may be stale after an edit, save, or bookmark_cleanup. Use heading_text:<text> or call get_tree to refresh bookmarks." % bookmark_name))
         return {"para_index": para_idx}
 
     def _find_heading_by_text(self, doc: Any, search_text: str) -> int | None:

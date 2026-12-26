@@ -36,11 +36,7 @@ def case_sensitive_param() -> dict[str, Any]:
 
     The exact-first ladder tools use LADDER_CASE_SENSITIVE_DESCRIPTION and no default.
     """
-    return {
-        "type": "boolean",
-        "default": SEARCH_CASE_SENSITIVE_DEFAULT,
-        "description": "Case-sensitive match. The result includes matched_case_sensitive for the mode that ran.",
-    }
+    return {"type": "boolean", "default": SEARCH_CASE_SENSITIVE_DEFAULT, "description": "Case-sensitive match. The result includes matched_case_sensitive for the mode that ran."}
 
 
 def resolve_case_sensitive(raw: Any) -> bool:
@@ -55,10 +51,7 @@ MAX_SEARCH_HITS = 10000
 
 # Quote/dash folding and the matched_* result fields are explained once in
 # APPLY_DOCUMENT_TARGET_RULES (plugin/framework/prompts.py).
-LADDER_CASE_SENSITIVE_DESCRIPTION = (
-    "Omit to match exact case first and ignore case only when nothing matches; "
-    "true or false forces that mode."
-)
+LADDER_CASE_SENSITIVE_DESCRIPTION = "Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode."
 
 
 def explicit_case_sensitive(raw: Any) -> bool | None:
@@ -87,11 +80,7 @@ def validate_regex_pattern(pattern: str) -> str | None:
     return None
 
 
-ICU_REGEX_REJECTED = (
-    "LibreOffice's ICU regex engine rejects it. Patterns use ICU syntax, which differs "
-    "from Python re: named groups are (?<name>...) not (?P<name>...), backreferences by "
-    "name are \\k<name>, and \\p{Lu} style classes are allowed"
-)
+ICU_REGEX_REJECTED = "LibreOffice's ICU regex engine rejects it. Patterns use ICU syntax, which differs from Python re: named groups are (?<name>...) not (?P<name>...), backreferences by name are \\k<name>, and \\p{Lu} style classes are allowed"
 
 
 def validate_icu_regex(ctx: Any, pattern: str) -> str | None:
@@ -122,10 +111,7 @@ def validate_icu_regex(ctx: Any, pattern: str) -> str | None:
 
 def invalid_regex_tool_message(rex_msg: str) -> str:
     """Standard INVALID_REGEX message for tools."""
-    return (
-        "0 matches, and the pattern does not parse as a regular expression "
-        "(%s). Fix the pattern, or set regex=false for a literal search." % rex_msg
-    )
+    return "0 matches, and the pattern does not parse as a regular expression (%s). Fix the pattern, or set regex=false for a literal search." % rex_msg
 
 
 def search_results_cap_hint(returned: int, total_count: int) -> str:
@@ -133,9 +119,7 @@ def search_results_cap_hint(returned: int, total_count: int) -> str:
     return "Showing %d of %d. Narrow the query. This tool has no offset." % (returned, total_count)
 
 
-def parse_non_negative_int(
-    raw: Any, *, name: str = "occurrence"
-) -> tuple[int | None, str | None]:
+def parse_non_negative_int(raw: Any, *, name: str = "occurrence") -> tuple[int | None, str | None]:
     """Validate a non-negative integer parameter."""
     if raw is None:
         return None, None

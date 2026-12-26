@@ -45,16 +45,7 @@ class Node:
         for name in self.__slots__[:-2]:
             result += separator
             result += indent
-            result += (
-                name
-                + "="
-                + (
-                    _repr(getattr(self, name)).replace(
-                        "\n",
-                        "\n  " + (" " * (len(name) + len(self.__class__.__name__))),
-                    )
-                )
-            )
+            result += name + "=" + (_repr(getattr(self, name)).replace("\n", "\n  " + (" " * (len(name) + len(self.__class__.__name__)))))
 
             separator = ","
             indent = "\n " + (" " * len(self.__class__.__name__))
@@ -67,16 +58,7 @@ class Node:
         """A sequence of all children that are Nodes"""
         pass
 
-    def show(
-        self,
-        buf: IO[str] = sys.stdout,
-        offset: int = 0,
-        attrnames: bool = False,
-        showemptyattrs: bool = True,
-        nodenames: bool = False,
-        showcoord: bool = False,
-        _my_node_name: Optional[str] = None,
-    ):
+    def show(self, buf: IO[str] = sys.stdout, offset: int = 0, attrnames: bool = False, showemptyattrs: bool = True, nodenames: bool = False, showcoord: bool = False, _my_node_name: Optional[str] = None):
         """Pretty print the Node and all its attributes and
         children (recursively) to a buffer.
 
@@ -112,11 +94,7 @@ class Node:
             def is_empty(v):
                 v is None or (hasattr(v, "__len__") and len(v) == 0)
 
-            nvlist = [
-                (n, getattr(self, n))
-                for n in self.attr_names
-                if showemptyattrs or not is_empty(getattr(self, n))
-            ]
+            nvlist = [(n, getattr(self, n)) for n in self.attr_names if showemptyattrs or not is_empty(getattr(self, n))]
             if attrnames:
                 attrstr = ", ".join(f"{name}={value}" for name, value in nvlist)
             else:
@@ -128,15 +106,7 @@ class Node:
         buf.write("\n")
 
         for child_name, child in self.children():
-            child.show(
-                buf,
-                offset=offset + 2,
-                attrnames=attrnames,
-                showemptyattrs=showemptyattrs,
-                nodenames=nodenames,
-                showcoord=showcoord,
-                _my_node_name=child_name,
-            )
+            child.show(buf, offset=offset + 2, attrnames=attrnames, showemptyattrs=showemptyattrs, nodenames=nodenames, showcoord=showcoord, _my_node_name=child_name)
 
 
 class NodeVisitor:
@@ -447,10 +417,7 @@ class Constant(Node):
         return
         yield
 
-    attr_names = (
-        "type",
-        "value",
-    )
+    attr_names = ("type", "value")
 
 
 class Continue(Node):
@@ -470,22 +437,9 @@ class Continue(Node):
 
 
 class Decl(Node):
-    __slots__ = (
-        "name",
-        "quals",
-        "align",
-        "storage",
-        "funcspec",
-        "type",
-        "init",
-        "bitsize",
-        "coord",
-        "__weakref__",
-    )
+    __slots__ = ("name", "quals", "align", "storage", "funcspec", "type", "init", "bitsize", "coord", "__weakref__")
 
-    def __init__(
-        self, name, quals, align, storage, funcspec, type, init, bitsize, coord=None
-    ):
+    def __init__(self, name, quals, align, storage, funcspec, type, init, bitsize, coord=None):
         self.name = name
         self.quals = quals
         self.align = align
@@ -514,13 +468,7 @@ class Decl(Node):
         if self.bitsize is not None:
             yield self.bitsize
 
-    attr_names = (
-        "name",
-        "quals",
-        "align",
-        "storage",
-        "funcspec",
-    )
+    attr_names = ("name", "quals", "align", "storage", "funcspec")
 
 
 class DeclList(Node):
@@ -1195,11 +1143,7 @@ class TypeDecl(Node):
         if self.type is not None:
             yield self.type
 
-    attr_names = (
-        "declname",
-        "quals",
-        "align",
-    )
+    attr_names = ("declname", "quals", "align")
 
 
 class Typedef(Node):
@@ -1222,11 +1166,7 @@ class Typedef(Node):
         if self.type is not None:
             yield self.type
 
-    attr_names = (
-        "name",
-        "quals",
-        "storage",
-    )
+    attr_names = ("name", "quals", "storage")
 
 
 class Typename(Node):
@@ -1249,11 +1189,7 @@ class Typename(Node):
         if self.type is not None:
             yield self.type
 
-    attr_names = (
-        "name",
-        "quals",
-        "align",
-    )
+    attr_names = ("name", "quals", "align")
 
 
 class UnaryOp(Node):

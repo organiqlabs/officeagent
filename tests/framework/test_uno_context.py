@@ -9,16 +9,7 @@ import pytest
 
 from plugin.framework.doc_type import DocumentType
 from plugin.framework.errors import DocumentDisposedError
-from plugin.framework.uno_context import (
-    get_ctx,
-    get_extension_url,
-    get_runtime_uid,
-    normalize_doc_url,
-    parse_uno_locale,
-    resolve_document_by_url,
-    set_fallback_ctx,
-    supports_service,
-)
+from plugin.framework.uno_context import get_ctx, get_extension_url, get_runtime_uid, normalize_doc_url, parse_uno_locale, resolve_document_by_url, set_fallback_ctx, supports_service
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -54,6 +45,7 @@ def test_get_ctx_fallback():
     finally:
         set_fallback_ctx(None)
 
+
 def test_get_ctx_fallback_uno_returns_none():
     mock_uno = MagicMock()
     mock_uno.getComponentContext.return_value = None
@@ -66,19 +58,12 @@ def test_get_ctx_fallback_uno_returns_none():
             set_fallback_ctx(None)
 
 
-
-
 def test_resolve_package_extension_id_prefers_librepy():
     from plugin.framework.constants import EXTENSION_ID_LIBREPY
-    from plugin.framework.uno_context import (
-        get_extension_url,
-        resolve_package_extension_id,
-    )
+    from plugin.framework.uno_context import get_extension_url, resolve_package_extension_id
 
     pip = MagicMock()
-    pip.getPackageLocation.side_effect = lambda eid: (
-        "file:///tmp/LibrePy.oxt" if eid == EXTENSION_ID_LIBREPY else ""
-    )
+    pip.getPackageLocation.side_effect = lambda eid: ("file:///tmp/LibrePy.oxt" if eid == EXTENSION_ID_LIBREPY else "")
     with patch("plugin.framework.uno_context.get_package_info", return_value=pip):
         assert resolve_package_extension_id() == EXTENSION_ID_LIBREPY
         assert get_extension_url() == "file:///tmp/LibrePy.oxt"
@@ -86,9 +71,7 @@ def test_resolve_package_extension_id_prefers_librepy():
 
 def test_resolve_package_extension_id_off_main_skips_package_info(monkeypatch):
     from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
-    from plugin.framework.uno_context import (
-        resolve_package_extension_id,
-    )
+    from plugin.framework.uno_context import resolve_package_extension_id
 
     monkeypatch.setattr(main, "is_current", lambda: False)
     with patch("plugin.framework.uno_context.get_package_info") as pip:
@@ -98,10 +81,7 @@ def test_resolve_package_extension_id_off_main_skips_package_info(monkeypatch):
 
 def test_set_package_extension_id_override():
     from plugin.framework.constants import EXTENSION_ID_LIBREPY
-    from plugin.framework.uno_context import (
-        resolve_package_extension_id,
-        set_package_extension_id,
-    )
+    from plugin.framework.uno_context import resolve_package_extension_id, set_package_extension_id
 
     set_package_extension_id(EXTENSION_ID_LIBREPY)
     assert resolve_package_extension_id() == EXTENSION_ID_LIBREPY
@@ -109,10 +89,7 @@ def test_set_package_extension_id_override():
 
 def test_product_display_name_follows_extension_id():
     from plugin.framework.constants import EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT
-    from plugin.framework.uno_context import (
-        product_display_name,
-        set_package_extension_id,
-    )
+    from plugin.framework.uno_context import product_display_name, set_package_extension_id
 
     set_package_extension_id(EXTENSION_ID_LIBREPY)
     assert product_display_name() == "LibrePy"
@@ -131,10 +108,7 @@ def test_get_desktop_returns_none_without_service_manager():
     ctx.getServiceManager.return_value = None
     reset_desktop_create_is_unsafe_for_tests()
     try:
-        with (
-            patch.object(sys, "argv", ["soffice"]),
-            patch("plugin.framework.uno_context._linux_process_tokens", return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", [])),
-        ):
+        with patch.object(sys, "argv", ["soffice"]), patch("plugin.framework.uno_context._linux_process_tokens", return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", [])):
             assert get_desktop(ctx) is None
     finally:
         reset_desktop_create_is_unsafe_for_tests()
@@ -148,19 +122,7 @@ def test_get_extension_path_rejects_non_file_url():
 
 
 @pytest.mark.parametrize(
-    ("argv", "proc"),
-    [
-        pytest.param(
-            ["/usr/lib64/libreoffice/program/uno.bin", "--singleaccept"],
-            None,
-            id="argv_uno_bin",
-        ),
-        pytest.param(
-            [""],
-            ("/usr/lib64/libreoffice/program/uno.bin", "uno.bin", ["/usr/lib64/libreoffice/program/uno.bin", "--quiet", "--singleaccept"]),
-            id="proc_exe_uno_bin",
-        ),
-    ],
+    ("argv", "proc"), [pytest.param(["/usr/lib64/libreoffice/program/uno.bin", "--singleaccept"], None, id="argv_uno_bin"), pytest.param([""], ("/usr/lib64/libreoffice/program/uno.bin", "uno.bin", ["/usr/lib64/libreoffice/program/uno.bin", "--quiet", "--singleaccept"]), id="proc_exe_uno_bin")]
 )
 def test_get_desktop_skips_create_when_unsafe(argv: list[str], proc: tuple[str, str, list[str]] | None) -> None:
     """Register/enable uno.bin (via argv or /proc/self/exe) must not createInstance(Desktop) (#768)."""
@@ -172,11 +134,7 @@ def test_get_desktop_skips_create_when_unsafe(argv: list[str], proc: tuple[str, 
     ctx.ServiceManager = smgr
     reset_desktop_create_is_unsafe_for_tests()
     try:
-        proc_patch = (
-            patch("plugin.framework.uno_context._linux_process_tokens", return_value=proc)
-            if proc is not None
-            else contextlib.nullcontext()
-        )
+        proc_patch = patch("plugin.framework.uno_context._linux_process_tokens", return_value=proc) if proc is not None else contextlib.nullcontext()
         with patch.object(sys, "argv", argv), proc_patch:
             assert get_desktop(ctx) is None
         smgr.createInstanceWithContext.assert_not_called()
@@ -194,11 +152,7 @@ def test_get_desktop_creates_on_soffice():
     ctx.ServiceManager = smgr
     reset_desktop_create_is_unsafe_for_tests()
     try:
-        with (
-            patch.object(sys, "argv", ["soffice"]),
-            patch("plugin.framework.uno_context._linux_process_tokens", return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", [])),
-            patch("plugin.framework.thread_guard.guard_uno", side_effect=lambda obj: obj),
-        ):
+        with patch.object(sys, "argv", ["soffice"]), patch("plugin.framework.uno_context._linux_process_tokens", return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", [])), patch("plugin.framework.thread_guard.guard_uno", side_effect=lambda obj: obj):
             assert get_desktop(ctx) is desktop
         smgr.createInstanceWithContext.assert_called_once_with("com.sun.star.frame.Desktop", ctx)
     finally:
@@ -224,10 +178,7 @@ def test_get_active_document_reraises_disposed_desktop():
     """A disposed desktop is not "no document"."""
     from plugin.framework.uno_context import get_active_document
 
-    with (
-        patch("plugin.framework.uno_context.get_desktop", side_effect=DisposedException("desktop gone")),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", side_effect=DisposedException("desktop gone")), pytest.raises(DocumentDisposedError):
         get_active_document(MagicMock())
 
 
@@ -237,10 +188,7 @@ def test_get_active_document_reraises_disposed():
 
     desktop = MagicMock()
     desktop.getCurrentComponent.side_effect = DisposedException("gone")
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), pytest.raises(DocumentDisposedError):
         get_active_document(MagicMock())
 
 
@@ -411,6 +359,7 @@ def test_doc_identity_url_repairs_file_slash_without_changing_normalize():
     assert normalize_doc_url("file:/tmp/note.odt") == "file:/tmp/note.odt"
     assert _doc_identity_url("file:/tmp/note.odt") == _doc_identity_url("file:///tmp/note.odt")
 
+
 def test_resolve_document_by_url_reraises_disposed_on_nextelement():
     from plugin.framework.uno_context import resolve_document_by_url, set_fallback_ctx, reset_desktop_create_is_unsafe_for_tests
 
@@ -445,6 +394,7 @@ def test_resolve_document_by_url_reraises_disposed_on_nextelement():
         set_fallback_ctx(saved_ctx)
         reset_desktop_create_is_unsafe_for_tests()
 
+
 @pytest.mark.parametrize(
     ("exe", "comm", "cmd_arg", "argv", "expected"),
     [
@@ -455,11 +405,9 @@ def test_resolve_document_by_url_reraises_disposed_on_nextelement():
 )
 def test_desktop_create_is_unsafe_now(exe: str, comm: str, cmd_arg: str, argv: list[str], expected: bool) -> None:
     from plugin.framework.uno_context import _desktop_create_is_unsafe_now
+
     proc = (exe, comm, [exe, cmd_arg])
-    with (
-        patch.object(sys, "argv", argv),
-        patch("plugin.framework.uno_context._linux_process_tokens", return_value=proc),
-    ):
+    with patch.object(sys, "argv", argv), patch("plugin.framework.uno_context._linux_process_tokens", return_value=proc):
         assert _desktop_create_is_unsafe_now() is expected
 
 
@@ -468,13 +416,8 @@ def test_product_display_name_libreharper_auto_detect():
     from plugin.framework.uno_context import product_display_name
 
     pip = MagicMock()
-    pip.getPackageLocation.side_effect = lambda eid: (
-        "file:///tmp/LibreHarper.oxt" if eid == EXTENSION_ID_LIBREHARPER else ""
-    )
-    with (
-        patch("plugin.framework.uno_context.get_package_info", return_value=pip),
-        patch.dict("sys.modules", {"plugin._manifest": None}),
-    ):
+    pip.getPackageLocation.side_effect = lambda eid: ("file:///tmp/LibreHarper.oxt" if eid == EXTENSION_ID_LIBREHARPER else "")
+    with patch("plugin.framework.uno_context.get_package_info", return_value=pip), patch.dict("sys.modules", {"plugin._manifest": None}):
         assert product_display_name() == "LibreHarper"
 
 
@@ -489,10 +432,13 @@ def test_product_registry_declares_each_product_once() -> None:
     assert _LIBREHARPER_PRODUCT.display_name == "LibreHarper"
     assert {p.display_name for p in _PRODUCTS} == {"LibrePy", "OfficeAgent", "LibreHarper"}
 
+
 def test_get_package_info_returns_none_when_ctx_none():
     from plugin.framework.uno_context import get_package_info
+
     with patch("plugin.framework.uno_context.get_ctx", return_value=None):
         assert get_package_info() is None
+
 
 def test_set_fallback_ctx_returns_previous():
     from plugin.framework import uno_context as uc
@@ -631,10 +577,7 @@ def test_resolve_document_by_url_finds_document_past_32():
     desktop = MagicMock()
     desktop.getComponents.return_value = comps
 
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"):
         found_by_url, doc_type = resolve_document_by_url(MagicMock(), "file:///tmp/target.odt")
         assert unwrap_uno(found_by_url) is target
         assert doc_type == "writer"
@@ -644,10 +587,7 @@ def test_resolve_document_by_url_finds_document_past_32():
     enum2.nextElement.side_effect = all_models
     comps.createEnumeration.return_value = enum2
 
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=desktop),
-        patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"):
         found_by_uid, doc_type = resolve_document_by_url(MagicMock(), "999")
         assert unwrap_uno(found_by_uid) is target
         assert doc_type == "writer"
@@ -744,20 +684,11 @@ def test_resolve_document_by_url_skips_scratch_document(monkeypatch):
         return desktop
 
     monkeypatch.setattr(scratch_writer, "_scratch_uids", {"scratch-uid"})
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model])),
-        patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model])), patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"):
         assert resolve_document_by_url(MagicMock(), "file:///tmp/shared.odt") == (None, None)
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model])),
-        patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model])), patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"):
         assert resolve_document_by_url(MagicMock(), "scratch-uid") == (None, None)
-    with (
-        patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model, user_model])),
-        patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"),
-    ):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=_make_desktop([scratch_model, user_model])), patch("plugin.framework.doc_type.doc_type_family_label", return_value="writer"):
         found, doc_type = resolve_document_by_url(MagicMock(), "file:///tmp/shared.odt")
         assert unwrap_uno(found) is user_model
         assert doc_type == "writer"
@@ -776,27 +707,17 @@ def test_document_id_for_frame():
         assert document_id_for_frame(frame) == ""
 
     # Model is None returns empty string
-    with (
-        patch.object(main, "is_current", return_value=True),
-        patch("plugin.framework.uno_context.get_document_from_frame", return_value=None),
-    ):
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.uno_context.get_document_from_frame", return_value=None):
         assert document_id_for_frame(frame) == ""
 
     # Model resolved returns its runtime uid
     model = MagicMock(name="model")
-    with (
-        patch.object(main, "is_current", return_value=True),
-        patch("plugin.framework.uno_context.get_document_from_frame", return_value=model),
-        patch("plugin.framework.uno_context.get_runtime_uid", return_value="uid-1234"),
-    ):
+    with patch.object(main, "is_current", return_value=True), patch("plugin.framework.uno_context.get_document_from_frame", return_value=model), patch("plugin.framework.uno_context.get_runtime_uid", return_value="uid-1234"):
         assert document_id_for_frame(frame) == "uid-1234"
 
 
 def test_desktop_create_is_unsafe_for_uno_bin_helper() -> None:
-    from plugin.framework.uno_context import (
-        desktop_create_is_unsafe,
-        reset_desktop_create_is_unsafe_for_tests,
-    )
+    from plugin.framework.uno_context import desktop_create_is_unsafe, reset_desktop_create_is_unsafe_for_tests
 
     reset_desktop_create_is_unsafe_for_tests()
     try:
@@ -804,13 +725,7 @@ def test_desktop_create_is_unsafe_for_uno_bin_helper() -> None:
             assert desktop_create_is_unsafe()
         # The first call cached uno.bin. The soffice patch is invisible until reset.
         reset_desktop_create_is_unsafe_for_tests()
-        with (
-            patch.object(sys, "argv", ["soffice"]),
-            patch(
-                "plugin.framework.uno_context._linux_process_tokens",
-                return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", ["/usr/lib64/libreoffice/program/soffice.bin"]),
-            ),
-        ):
+        with patch.object(sys, "argv", ["soffice"]), patch("plugin.framework.uno_context._linux_process_tokens", return_value=("/usr/lib64/libreoffice/program/soffice.bin", "soffice.bin", ["/usr/lib64/libreoffice/program/soffice.bin"])):
             assert not desktop_create_is_unsafe()
     finally:
         reset_desktop_create_is_unsafe_for_tests()
@@ -846,9 +761,7 @@ def _resolve_by_url(models, target, type_map=None):
         return enum
 
     desktop.getComponents.return_value.createEnumeration.side_effect = make_enum
-    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), \
-         patch("plugin.framework.doc_type.get_document_type",
-               side_effect=lambda m: type_map.get(m, DocumentType.WRITER)):
+    with patch("plugin.framework.uno_context.get_desktop", return_value=desktop), patch("plugin.framework.doc_type.get_document_type", side_effect=lambda m: type_map.get(m, DocumentType.WRITER)):
         return resolve_document_by_url(MagicMock(), target)
 
 
@@ -922,6 +835,7 @@ def test_stuck_next_element_does_not_spin():
     The old mock popped before it raised, so hasMoreElements() went false
     and never saw a UNO enumeration that stays true after a failed fetch.
     """
+
     class StuckEnumException(Exception):
         pass
 
@@ -1159,17 +1073,7 @@ def test_lo_version_caches_read_failure_when_ctx_present():
         uc.reset_lo_version_for_tests()
 
 
-@pytest.mark.parametrize(
-    ("tag", "expected"),
-    [
-        ("de-DE", ("de", "DE", "")),
-        ("en", ("en", "", "")),
-        ("es-419", ("qlt", "", "es-419")),
-        ("zh-Hant", ("qlt", "", "zh-Hant")),
-        ("zh-Hant-TW", ("qlt", "", "zh-Hant-TW")),
-        ("en-\u00e4\u00f6", ("qlt", "", "en-\u00e4\u00f6")),
-    ],
-)
+@pytest.mark.parametrize(("tag", "expected"), [("de-DE", ("de", "DE", "")), ("en", ("en", "", "")), ("es-419", ("qlt", "", "es-419")), ("zh-Hant", ("qlt", "", "zh-Hant")), ("zh-Hant-TW", ("qlt", "", "zh-Hant-TW")), ("en-\u00e4\u00f6", ("qlt", "", "en-\u00e4\u00f6"))])
 def test_parse_uno_locale(tag, expected):
     loc = parse_uno_locale(tag)
     assert (loc.Language, loc.Country, loc.Variant) == expected

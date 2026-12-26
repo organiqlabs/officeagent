@@ -75,13 +75,7 @@ class ClonedMaster(NamedTuple):
 
 
 class DesignChromeMissingError(RuntimeError):
-    def __init__(
-        self,
-        message: str,
-        graphic_shapes: int = 0,
-        graphic_reimports: int = 0,
-        warnings: tuple[str, ...] = (),
-    ) -> None:
+    def __init__(self, message: str, graphic_shapes: int = 0, graphic_reimports: int = 0, warnings: tuple[str, ...] = ()) -> None:
         super().__init__(message)
         self.graphic_shapes: int = graphic_shapes
         self.graphic_reimports: int = graphic_reimports
@@ -127,6 +121,7 @@ def _master_image_hrefs_from_zip(zf: Any, master_name: str) -> list[str] | None:
                                 hrefs.append(href)
                     return hrefs
     return None
+
 
 _CLONE_MASTER_PAGE_PROPS = ("BackgroundFullSize", "BorderLeft", "BorderRight", "BorderTop", "BorderBottom", "Width", "Height")
 
@@ -299,10 +294,7 @@ def open_design_source_hidden(uno_ctx: Any, design: dict[str, str]) -> Any:
     try:
         return guard_uno(model)
     except Exception:
-        best_effort(
-            lambda: close_scratch_document(model),
-            "open_design_source_hidden: close hidden design source failed",
-        )
+        best_effort(lambda: close_scratch_document(model), "open_design_source_hidden: close hidden design source failed")
         raise
 
 
@@ -538,15 +530,7 @@ def clone_master_into_doc(dest_doc: Any, src_doc: Any, design: dict[str, str], u
         image_paths = extracted_image_paths or None
         for i in range(src_count):
             src_shape = src_master.getByIndex(i)
-            result = clone_shape(
-                dest_doc,
-                dest_master,
-                src_shape,
-                uno_ctx=uno_ctx,
-                image_paths=image_paths,
-                shape_index=i,
-                warnings=warnings,
-            )
+            result = clone_shape(dest_doc, dest_master, src_shape, uno_ctx=uno_ctx, image_paths=image_paths, shape_index=i, warnings=warnings)
             if result.empty_group_message:
                 raise DesignChromeMissingError(result.empty_group_message, warnings=tuple(warnings))
             graphic_shapes += result.graphic_shapes
@@ -563,23 +547,9 @@ def clone_master_into_doc(dest_doc: Any, src_doc: Any, design: dict[str, str], u
             raise RuntimeError("Cloned master '%s' has no shapes." % dest_name)
 
         if graphic_shapes >= 1 and graphic_reimports == 0:
-            raise DesignChromeMissingError(
-                "No chrome graphics could be imported for master '%s'." % dest_name,
-                graphic_shapes=graphic_shapes,
-                graphic_reimports=0,
-                warnings=tuple(warnings),
-            )
+            raise DesignChromeMissingError("No chrome graphics could be imported for master '%s'." % dest_name, graphic_shapes=graphic_shapes, graphic_reimports=0, warnings=tuple(warnings))
 
-        return ClonedMaster(
-            dest_master,
-            dest_name,
-            shape_count,
-            graphic_shapes,
-            graphic_reimports,
-            tuple(warnings),
-            source_master=source_master_name,
-            selection=selection,
-        )
+        return ClonedMaster(dest_master, dest_name, shape_count, graphic_shapes, graphic_reimports, tuple(warnings), source_master=source_master_name, selection=selection)
     except Exception:
         try:
             dest_masters.remove(dest_master)
@@ -670,11 +640,7 @@ def apply_design_to_current_doc(uno_ctx: Any, dest_doc: Any, design: dict[str, s
             raise
         is_ro = False
     if is_ro:
-        return {
-            "status": "error",
-            "code": "DOCUMENT_READONLY",
-            "message": "Presentation document is read-only.",
-        }
+        return {"status": "error", "code": "DOCUMENT_READONLY", "message": "Presentation document is read-only."}
     src = None
     cloned: ClonedMaster | None = None
     master_name = ""
@@ -730,13 +696,7 @@ def apply_design_to_current_doc(uno_ctx: Any, dest_doc: Any, design: dict[str, s
                 if is_disposal(exc):
                     raise
                 slide_count = len(snapshot)
-            log.info(
-                "design_apply partial assign rolled back design=%s updated=%s/%s restored=%s",
-                design_label,
-                slides_updated,
-                slide_count,
-                slides_restored,
-            )
+            log.info("design_apply partial assign rolled back design=%s updated=%s/%s restored=%s", design_label, slides_updated, slide_count, slides_restored)
             return {
                 "status": "error",
                 "code": "DESIGN_PARTIAL_APPLY",
@@ -756,43 +716,20 @@ def apply_design_to_current_doc(uno_ctx: Any, dest_doc: Any, design: dict[str, s
                 "clone_warning_count": len(clone_warnings_list),
             }
 
-        log.info(
-            "design_apply design=%s master=%s shapes=%s graphics=%s/%s slides=%s",
-            design_label,
-            master_name,
-            cloned.shape_count,
-            cloned.graphic_reimports,
-            cloned.graphic_shapes,
-            slides_updated,
-        )
+        log.info("design_apply design=%s master=%s shapes=%s graphics=%s/%s slides=%s", design_label, master_name, cloned.shape_count, cloned.graphic_reimports, cloned.graphic_shapes, slides_updated)
     except DesignChromeMissingError as exc:
         log.warning("design_apply failed chrome missing: %s", exc)
         warns = list(exc.warnings)
-        return {
-            "status": "error",
-            "code": "DESIGN_CHROME_MISSING",
-            "message": str(exc),
-            "design": design,
-            "graphic_shapes": exc.graphic_shapes,
-            "graphic_reimports": exc.graphic_reimports,
-            "clone_warnings": warns[:12],
-            "clone_warning_count": len(warns),
-        }
+        return {"status": "error", "code": "DESIGN_CHROME_MISSING", "message": str(exc), "design": design, "graphic_shapes": exc.graphic_shapes, "graphic_reimports": exc.graphic_reimports, "clone_warnings": warns[:12], "clone_warning_count": len(warns)}
     finally:
         if src is not None:
-            best_effort(
-                lambda: close_scratch_document(src),
-                "apply_design_to_current_doc: close hidden design source failed",
-            )
+            best_effort(lambda: close_scratch_document(src), "apply_design_to_current_doc: close hidden design source failed")
 
     assert cloned is not None
     masters = _master_entries(dest_doc)
     slide_count = int(dest_doc.getDrawPages().getCount())
     if cloned.graphic_shapes > 0 and cloned.graphic_reimports < cloned.graphic_shapes:
-        msg = (
-            "Applied design '%s' (master '%s') to the current presentation (%s of %s chrome shapes imported)."
-            % (design.get("name"), master_name, cloned.graphic_reimports, cloned.graphic_shapes)
-        )
+        msg = "Applied design '%s' (master '%s') to the current presentation (%s of %s chrome shapes imported)." % (design.get("name"), master_name, cloned.graphic_reimports, cloned.graphic_shapes)
     else:
         msg = "Applied design '%s' (master '%s') to the current presentation." % (design.get("name"), master_name)
     return {
@@ -858,11 +795,7 @@ class ApplyDesign(ToolBase):
         # Probed Draw documents never list this tool, and callers that only pass the
         # "draw" family label still reach execute, so the live document is checked here.
         if not is_impress(ctx.doc):
-            return self._tool_error(
-                "design_apply requires an Impress presentation, not a Draw document.",
-                code="UNSUPPORTED_DOC_TYPE",
-                doc_type="draw",
-            )
+            return self._tool_error("design_apply requires an Impress presentation, not a Draw document.", code="UNSUPPORTED_DOC_TYPE", doc_type="draw")
         design_key = kwargs["design"].strip()
         if not design_key:
             return self._tool_error("design is required.")
@@ -871,11 +804,7 @@ class ApplyDesign(ToolBase):
         entry = _match_listed_design(listed, design_key)
         if entry is None:
             avail = [d["id"] for d in listed][:40]
-            return self._tool_error(
-                "Design not found: %s" % design_key,
-                available=avail,
-                **available_miss_details(design_key, avail),
-            )
+            return self._tool_error("Design not found: %s" % design_key, available=avail, **available_miss_details(design_key, avail))
         try:
             return apply_design_to_current_doc(ctx.ctx, ctx.doc, entry)
         except Exception as e:

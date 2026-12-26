@@ -176,12 +176,7 @@ def _line_display_cols(line: str, *, max_cols: int | None = None) -> int:
     return cols
 
 
-def _raw_height_for_text(
-    text: str,
-    *,
-    field_w: int | None = None,
-    cap: int | None = None,
-) -> int:
+def _raw_height_for_text(text: str, *, field_w: int | None = None, cap: int | None = None) -> int:
     if field_w is None:
         cols = 80
     else:
@@ -203,13 +198,7 @@ def _raw_height_for_text(
     return lines * LINE_HEIGHT + base_pad
 
 
-def code_field_sizing(
-    text: str,
-    doc: Any | None = None,
-    *,
-    field_w: int | None = None,
-    cap: int | None = None,
-) -> tuple[int, bool]:
+def code_field_sizing(text: str, doc: Any | None = None, *, field_w: int | None = None, cap: int | None = None) -> tuple[int, bool]:
     """Return ``(height, vscroll)`` in 1/100 mm so every source line is visible (no clipped last line)."""
     style = page_style(doc) if (doc is not None and (field_w is None or cap is None)) else None
     if field_w is None and doc is not None:
@@ -243,31 +232,12 @@ def _set_model_props(model: Any, pairs: list[tuple[str, Any]]) -> None:
 
 def _style_code_field_model(model: Any, *, vscroll: bool = False) -> None:
     """Jupyter-like code box: light gray fill, hairline border, Liberation Mono."""
-    _set_model_props(
-        model,
-        [
-            ("MultiLine", True),
-            ("FontName", CODE_FONT_NAME),
-            ("FontHeight", _CODE_FONT_HEIGHT),
-            ("BackgroundColor", _CODE_FIELD_BG),
-            ("Border", 2),
-            ("BorderColor", _CODE_FIELD_BORDER),
-            ("VScroll", vscroll),
-        ],
-    )
+    _set_model_props(model, [("MultiLine", True), ("FontName", CODE_FONT_NAME), ("FontHeight", _CODE_FONT_HEIGHT), ("BackgroundColor", _CODE_FIELD_BG), ("Border", 2), ("BorderColor", _CODE_FIELD_BORDER), ("VScroll", vscroll)])
 
 
 def _style_run_button_model(model: Any) -> None:
     """Small ▶ without a fat 3D square around it."""
-    _set_model_props(
-        model,
-        [
-            ("BackgroundColor", 0xFFFFFF),
-            ("FontHeight", 8),
-            ("FocusOnClick", False),
-            ("DefaultControl", "com.sun.star.form.control.CommandButton"),
-        ],
-    )
+    _set_model_props(model, [("BackgroundColor", 0xFFFFFF), ("FontHeight", 8), ("FocusOnClick", False), ("DefaultControl", "com.sun.star.form.control.CommandButton")])
 
 
 def log_shape_add(*, step: str, name: str = "", text_chars: int = 0, shape_h: int = 0, shapes_before: int, create_ms: int = 0, text_ms: int = 0, add_ms: int = 0, ok: bool = True) -> None:
@@ -306,15 +276,7 @@ def insert_run_button_in_flow(doc: Any, *, cell_id: str, controls_before: int) -
     log_shape_add(step="run_button", name=model.Name, shapes_before=controls_before, create_ms=mono_ms(t0), add_ms=mono_ms(t_add), shape_h=_RUN_BUTTON_SIZE)
 
 
-def insert_code_input_in_flow(
-    doc: Any,
-    *,
-    name: str,
-    source: str,
-    controls_before: int,
-    field_w: int | None = None,
-    cap: int | None = None,
-) -> None:
+def insert_code_input_in_flow(doc: Any, *, name: str, source: str, controls_before: int, field_w: int | None = None, cap: int | None = None) -> None:
     """Editable code cell: form TextField anchored in document flow at body end."""
     raw_chars = len(source)
 

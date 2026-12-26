@@ -17,14 +17,7 @@ import uno  # noqa: F401
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
-from tests.writer.chapter_numbering_fixtures import (
-    EXPECTED_LABELS_SUFFIX_EMPTY,
-    chapter_number_from_para,
-    disable_chapter_numbering,
-    enable_chapter_numbering,
-    insert_chapter_heading_fixture,
-    iter_heading_label_snaps,
-)
+from tests.writer.chapter_numbering_fixtures import EXPECTED_LABELS_SUFFIX_EMPTY, chapter_number_from_para, disable_chapter_numbering, enable_chapter_numbering, insert_chapter_heading_fixture, iter_heading_label_snaps
 
 
 @native_test

@@ -19,19 +19,8 @@ def _demo():
     """Dev-only ``scripts/`` package is absent from the stripped release bundle."""
     return pytest.importorskip("scripts.generate_pretty_demo_spreadsheet")
 
-from plugin.scripting.venv.duckdb_sql import (
-    MAX_TABLE_ROWS,
-    GuardedDuckDBConnection,
-    SqlError,
-    close_session_duckdb,
-    invalidate_session_tables,
-    persistable_duckdb_session_id,
-    query_folder_df,
-    query_folder_sql,
-    run_sql,
-    session_duckdb,
-    _looks_like_write_or_escape,
-)
+
+from plugin.scripting.venv.duckdb_sql import MAX_TABLE_ROWS, GuardedDuckDBConnection, SqlError, close_session_duckdb, invalidate_session_tables, persistable_duckdb_session_id, query_folder_df, query_folder_sql, run_sql, session_duckdb, _looks_like_write_or_escape
 
 
 def _write_csv(path: Path, content: str) -> None:
@@ -97,10 +86,12 @@ def test_query_folder_sql_readonly_blocks_write(tmp_path):
 
 def test_query_folder_sql_missing_package(monkeypatch, tmp_path):
     real = __import__
+
     def fake_import(name, *a, **k):
         if name == "duckdb":
             raise ImportError("no duckdb")
         return real(name, *a, **k)
+
     monkeypatch.setattr("builtins.__import__", fake_import)
     res = query_folder_sql(str(tmp_path), "select 1", [])
     assert res["status"] == "error"
@@ -110,10 +101,12 @@ def test_query_folder_sql_missing_package(monkeypatch, tmp_path):
 
 def test_query_folder_df_missing_package_names_helper(monkeypatch, tmp_path):
     real = __import__
+
     def fake_import(name, *a, **k):
         if name == "duckdb":
             raise ImportError("no duckdb")
         return real(name, *a, **k)
+
     monkeypatch.setattr("builtins.__import__", fake_import)
     with pytest.raises(SqlError, match="query_folder_df") as exc_info:
         query_folder_df("select 1", files=["a.csv"], scoped_dir=str(tmp_path))
@@ -149,12 +142,7 @@ def test_query_folder_sql_requires_scoped_and_files(tmp_path):
 def test_query_folder_sql_preloaded_compact_grid(tmp_path):
     """Host used-range path ships a tight grid; worker must register it as-is (no padding)."""
     grid = [["Region", "Sales"], ["North", 100], ["South", 200]]
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT Region, Sales FROM budget ORDER BY 1",
-        files=None,
-        preloaded={"budget": {"grid": grid, "headers": True}},
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT Region, Sales FROM budget ORDER BY 1", files=None, preloaded={"budget": {"grid": grid, "headers": True}})
     assert res["status"] == "ok", res
     assert res["total_rows"] == 2
     assert len(res["columns"]) == 2
@@ -184,11 +172,7 @@ def test_pretty_demo_sheet_sql_sales_groupby_region_category():
     _demo()
     from scripts.generate_pretty_demo_spreadsheet import SQL_SALES_BY_REGION_CATEGORY
 
-    res = query_folder_sql(
-        None,
-        SQL_SALES_BY_REGION_CATEGORY,
-        preloaded={"sales": _pretty_demo_sales_grid()},
-    )
+    res = query_folder_sql(None, SQL_SALES_BY_REGION_CATEGORY, preloaded={"sales": _pretty_demo_sales_grid()})
     assert res["status"] == "ok", res
     assert res["helper"] == "query_folder_sql"
     cols = [str(c).lower() for c in res["columns"]]
@@ -200,7 +184,7 @@ def test_pretty_demo_sheet_sql_sales_groupby_region_category():
     grid = _pretty_demo_sales_grid()
     df = pd.DataFrame(grid[1:], columns=grid[0])
     expected = df.groupby(["Region", "Category"], as_index=False)["Revenue"].sum()
-    got = { (r[cols.index("region")], r[cols.index("category")]): float(r[cols.index("revenue")]) for r in res["rows"] }
+    got = {(r[cols.index("region")], r[cols.index("category")]): float(r[cols.index("revenue")]) for r in res["rows"]}
     for rec in expected.itertuples(index=False):
         assert abs(got[(rec.Region, rec.Category)] - float(rec.Revenue)) < 1e-6
 
@@ -210,11 +194,7 @@ def test_pretty_demo_sheet_sql_marketing_channel_roas():
     _demo()
     from scripts.generate_pretty_demo_spreadsheet import SQL_MARKETING_CHANNEL_ROAS
 
-    res = query_folder_sql(
-        None,
-        SQL_MARKETING_CHANNEL_ROAS,
-        preloaded={"marketing": _pretty_demo_marketing_grid()},
-    )
+    res = query_folder_sql(None, SQL_MARKETING_CHANNEL_ROAS, preloaded={"marketing": _pretty_demo_marketing_grid()})
     assert res["status"] == "ok", res
     cols = [str(c).lower() for c in res["columns"]]
     assert "channel" in cols and "roas" in cols
@@ -234,20 +214,12 @@ def test_pretty_demo_sheet_sql_marketing_channel_roas():
 def test_pretty_demo_join_sales_to_sibling_zip_income():
     """Happy path: sheet sales ⨝ sibling ACS zip_income.csv through query_folder_sql."""
     _demo()
-    from scripts.generate_pretty_demo_spreadsheet import (
-        SQL_SALES_ZIP_INCOME_JOIN,
-        SALES_ZIPS_BY_REGION,
-    )
+    from scripts.generate_pretty_demo_spreadsheet import SQL_SALES_ZIP_INCOME_JOIN, SALES_ZIPS_BY_REGION
 
     csv_path = _zip_income_path()
     assert csv_path.is_file()
     scoped = str(csv_path.parent)
-    res = query_folder_sql(
-        scoped,
-        SQL_SALES_ZIP_INCOME_JOIN,
-        preloaded={"sales": _pretty_demo_sales_grid()},
-        flat_files={"zip_income": str(csv_path)},
-    )
+    res = query_folder_sql(scoped, SQL_SALES_ZIP_INCOME_JOIN, preloaded={"sales": _pretty_demo_sales_grid()}, flat_files={"zip_income": str(csv_path)})
     assert res["status"] == "ok", res
     assert res["helper"] == "query_folder_sql"
     cols = [str(c).lower() for c in res["columns"]]
@@ -255,11 +227,7 @@ def test_pretty_demo_join_sales_to_sibling_zip_income():
     assert res["total_rows"] >= 2
     # Every sales ZIP must exist in the ACS extract or the join would drop rows.
     sales_zips = {z for zips in SALES_ZIPS_BY_REGION.values() for z in zips}
-    csv_zips = {
-        line.split(",", 1)[0]
-        for line in csv_path.read_text(encoding="utf-8").splitlines()[1:]
-        if line.strip()
-    }
+    csv_zips = {line.split(",", 1)[0] for line in csv_path.read_text(encoding="utf-8").splitlines()[1:] if line.strip()}
     assert sales_zips <= csv_zips
     # Revenue across bands equals full sales revenue (inner join kept every order).
     rev_idx = cols.index("revenue")
@@ -273,17 +241,11 @@ def test_pretty_demo_join_sales_to_sibling_zip_income():
 def test_pretty_demo_results_code_reads_sql_from_cell_range():
     """The short RESULTS =PY() payload runs the SQL sitting in data[1], not a copy."""
     from plugin.scripting.calc_range import CalcRange
-    _demo()
-    from scripts.generate_pretty_demo_spreadsheet import (
-        SQL_SALES_BY_REGION_CATEGORY,
-        duckdb_sql_from_cell_code,
-        sql_query_lines,
-    )
 
-    data = [
-        CalcRange(_pretty_demo_sales_grid()),
-        CalcRange([[line] for line in sql_query_lines(SQL_SALES_BY_REGION_CATEGORY)]),
-    ]
+    _demo()
+    from scripts.generate_pretty_demo_spreadsheet import SQL_SALES_BY_REGION_CATEGORY, duckdb_sql_from_cell_code, sql_query_lines
+
+    data = [CalcRange(_pretty_demo_sales_grid()), CalcRange([[line] for line in sql_query_lines(SQL_SALES_BY_REGION_CATEGORY)])]
     ns: dict[str, object] = {"data": data, "session_duckdb": session_duckdb}
     exec(duckdb_sql_from_cell_code("sales"), ns)  # noqa: S102 — exact demo payload
     result = ns["result"]
@@ -325,11 +287,7 @@ def _write_ndjson(path: Path, rows: list[dict[str, object]]) -> None:
 def test_query_folder_sql_parquet_flat_files(tmp_path):
     pq = tmp_path / "ledger.parquet"
     _write_parquet(pq, [("North", 100), ("South", 200), ("North", 50)])
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT region, SUM(amount) AS total FROM ledger GROUP BY 1 ORDER BY 1",
-        flat_files={"ledger": str(pq)},
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT region, SUM(amount) AS total FROM ledger GROUP BY 1 ORDER BY 1", flat_files={"ledger": str(pq)})
     assert res["status"] == "ok", res
     assert res["total_rows"] == 2
     rows = {r[0]: int(r[1]) for r in res["rows"]}
@@ -339,11 +297,7 @@ def test_query_folder_sql_parquet_flat_files(tmp_path):
 
 def test_query_folder_sql_parquet_files_dict(tmp_path):
     _write_parquet(tmp_path / "ledger.parquet", [("East", 9)])
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT region, amount FROM ledger",
-        files={"ledger": "ledger.parquet"},
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT region, amount FROM ledger", files={"ledger": "ledger.parquet"})
     assert res["status"] == "ok", res
     assert res["rows"] == [["East", 9]]
 
@@ -356,27 +310,15 @@ def test_query_folder_sql_json_array_and_ndjson(tmp_path):
     nd = tmp_path / "more.ndjson"
     _write_ndjson(nd, [{"region": "East", "n": 3}])
 
-    array_res = query_folder_sql(
-        str(tmp_path),
-        "SELECT region, n FROM events ORDER BY 1",
-        flat_files={"events": str(events)},
-    )
+    array_res = query_folder_sql(str(tmp_path), "SELECT region, n FROM events ORDER BY 1", flat_files={"events": str(events)})
     assert array_res["status"] == "ok", array_res
     assert array_res["rows"] == [["North", 1], ["South", 2]]
 
-    jsonl_res = query_folder_sql(
-        str(tmp_path),
-        "SELECT SUM(n) AS total FROM rows",
-        files={"rows": "rows.jsonl"},
-    )
+    jsonl_res = query_folder_sql(str(tmp_path), "SELECT SUM(n) AS total FROM rows", files={"rows": "rows.jsonl"})
     assert jsonl_res["status"] == "ok", jsonl_res
     assert int(jsonl_res["rows"][0][0]) == 30
 
-    nd_res = query_folder_sql(
-        str(tmp_path),
-        "SELECT region FROM more",
-        flat_files={"more": str(nd)},
-    )
+    nd_res = query_folder_sql(str(tmp_path), "SELECT region FROM more", flat_files={"more": str(nd)})
     assert nd_res["status"] == "ok", nd_res
     assert nd_res["rows"] == [["East"]]
 
@@ -391,11 +333,7 @@ def test_query_folder_sql_join_parquet_and_csv(tmp_path):
         South,3
         """,
     )
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT l.region, l.amount * r.rate AS weighted FROM ledger l JOIN rates r USING (region) ORDER BY 1",
-        files={"ledger": "ledger.parquet", "rates": "rates.csv"},
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT l.region, l.amount * r.rate AS weighted FROM ledger l JOIN rates r USING (region) ORDER BY 1", files={"ledger": "ledger.parquet", "rates": "rates.csv"})
     assert res["status"] == "ok", res
     rows = {r[0]: int(r[1]) for r in res["rows"]}
     assert rows == {"North": 200, "South": 120}
@@ -403,21 +341,13 @@ def test_query_folder_sql_join_parquet_and_csv(tmp_path):
 
 def test_query_folder_sql_unsupported_and_missing_flat_types(tmp_path):
     (tmp_path / "notes.txt").write_text("a,b\n1,2\n", encoding="utf-8")
-    unsupported = query_folder_sql(
-        str(tmp_path),
-        "SELECT * FROM notes",
-        files={"notes": "notes.txt"},
-    )
+    unsupported = query_folder_sql(str(tmp_path), "SELECT * FROM notes", files={"notes": "notes.txt"})
     assert unsupported["status"] == "error"
     assert unsupported.get("code") == "UNSUPPORTED_FILE_TYPE"
     assert ".txt" in unsupported.get("message", "")
     assert "parquet" in unsupported.get("message", "").lower()
 
-    missing = query_folder_sql(
-        str(tmp_path),
-        "SELECT * FROM ledger",
-        flat_files={"ledger": str(tmp_path / "ledger.parquet")},
-    )
+    missing = query_folder_sql(str(tmp_path), "SELECT * FROM ledger", flat_files={"ledger": str(tmp_path / "ledger.parquet")})
     assert missing["status"] == "error"
     assert missing.get("code") == "MISSING_FILE"
 
@@ -425,11 +355,7 @@ def test_query_folder_sql_unsupported_and_missing_flat_types(tmp_path):
 def test_query_folder_sql_corrupt_parquet_is_read_error(tmp_path):
     bad = tmp_path / "ledger.parquet"
     bad.write_bytes(b"not a parquet file")
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT * FROM ledger",
-        flat_files={"ledger": str(bad)},
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT * FROM ledger", flat_files={"ledger": str(bad)})
     assert res["status"] == "error"
     assert res.get("code") == "FLAT_FILE_READ_ERROR"
     assert "ledger.parquet" in res.get("message", "")
@@ -438,24 +364,13 @@ def test_query_folder_sql_corrupt_parquet_is_read_error(tmp_path):
 def test_pretty_demo_join_results_code_runs_via_run_sql():
     """Live ZIP-join RESULTS payload: data[0] sheet ⨝ sibling CSV via run_sql."""
     from plugin.scripting.calc_range import CalcRange
+
     _demo()
-    from scripts.generate_pretty_demo_spreadsheet import (
-        SQL_SALES_ZIP_INCOME_JOIN,
-        ZIP_INCOME_CSV_NAME,
-        duckdb_join_from_cell_code,
-        sql_query_lines,
-    )
+    from scripts.generate_pretty_demo_spreadsheet import SQL_SALES_ZIP_INCOME_JOIN, ZIP_INCOME_CSV_NAME, duckdb_join_from_cell_code, sql_query_lines
 
     csv_path = _zip_income_path()
-    data = [
-        CalcRange(_pretty_demo_sales_grid()),
-        CalcRange([[line] for line in sql_query_lines(SQL_SALES_ZIP_INCOME_JOIN)]),
-    ]
-    ns: dict[str, object] = {
-        "data": data,
-        "query_folder_df": query_folder_df,
-        "scoped_dir": str(csv_path.parent),
-    }
+    data = [CalcRange(_pretty_demo_sales_grid()), CalcRange([[line] for line in sql_query_lines(SQL_SALES_ZIP_INCOME_JOIN)])]
+    ns: dict[str, object] = {"data": data, "query_folder_df": query_folder_df, "scoped_dir": str(csv_path.parent)}
     exec(duckdb_join_from_cell_code("sales", ZIP_INCOME_CSV_NAME), ns)  # noqa: S102
     result = ns["result"]
     cols = [str(c).lower() for c in result.columns]
@@ -474,12 +389,7 @@ def test_run_sql_registers_calcrange_preloaded(tmp_path: Path):
 
     income = tmp_path / "zip_income.csv"
     _write_csv(income, "code,median_household_income\nNORTH,50000\n")
-    df = query_folder_df(
-        "SELECT z.median_household_income AS inc FROM sales s JOIN zip_income z ON s.code = z.code",
-        preloaded={"sales": CalcRange([["code"], ["NORTH"]])},
-        files={"zip_income": "zip_income.csv"},
-        scoped_dir=str(tmp_path),
-    )
+    df = query_folder_df("SELECT z.median_household_income AS inc FROM sales s JOIN zip_income z ON s.code = z.code", preloaded={"sales": CalcRange([["code"], ["NORTH"]])}, files={"zip_income": "zip_income.csv"}, scoped_dir=str(tmp_path))
     assert len(df) == 1
     assert int(df.iloc[0]["inc"]) == 50000
 
@@ -489,12 +399,7 @@ def test_run_sql_returns_dataframe_for_preloaded_and_sibling_csv(tmp_path: Path)
     _write_csv(sales, "zip,amount\n02116,10\n")
     income = tmp_path / "zip_income.csv"
     _write_csv(income, "zip,median_household_income\n02116,120000\n")
-    df = query_folder_df(
-        "SELECT s.amount, z.median_household_income FROM sales s JOIN zip_income z ON s.zip = z.zip",
-        preloaded={"sales": [["zip", "amount"], ["02116", 10]]},
-        files={"zip_income": "zip_income.csv"},
-        scoped_dir=str(tmp_path),
-    )
+    df = query_folder_df("SELECT s.amount, z.median_household_income FROM sales s JOIN zip_income z ON s.zip = z.zip", preloaded={"sales": [["zip", "amount"], ["02116", 10]]}, files={"zip_income": "zip_income.csv"}, scoped_dir=str(tmp_path))
     assert list(df.columns) == ["amount", "median_household_income"]
     assert len(df) == 1
     assert int(df.iloc[0]["amount"]) == 10
@@ -503,11 +408,7 @@ def test_run_sql_returns_dataframe_for_preloaded_and_sibling_csv(tmp_path: Path)
 
 def test_run_sql_raises_when_scoped_dir_missing_for_files():
     with pytest.raises(RuntimeError, match="scoped_dir"):
-        query_folder_df(
-            "SELECT 1",
-            files={"zip_income": "zip_income.csv"},
-            scoped_dir=None,
-        )
+        query_folder_df("SELECT 1", files={"zip_income": "zip_income.csv"}, scoped_dir=None)
 
 
 def test_run_sql_raises_on_query_error():
@@ -558,12 +459,7 @@ def test_trusted_action_prefix_is_not_a_session_cache(fresh_sandbox_sessions):
 
 def test_query_folder_sql_session_reuses_registered_table(fresh_sandbox_sessions):
     sid = "calc:duckdb-tables"
-    first = query_folder_sql(
-        None,
-        "SELECT x FROM sales",
-        preloaded={"sales": _tiny_grid(7)},
-        session_id=sid,
-    )
+    first = query_folder_sql(None, "SELECT x FROM sales", preloaded={"sales": _tiny_grid(7)}, session_id=sid)
     assert first["status"] == "ok", first
     assert first["rows"][0][0] == 7
 
@@ -584,12 +480,7 @@ def test_query_folder_sql_isolated_does_not_reuse_tables(fresh_sandbox_sessions)
 def test_query_folder_sql_reregister_refreshes_stale_snapshot(fresh_sandbox_sessions):
     sid = "calc:duckdb-refresh"
     query_folder_sql(None, "SELECT x FROM sales", preloaded={"sales": _tiny_grid(1)}, session_id=sid)
-    refreshed = query_folder_sql(
-        None,
-        "SELECT x FROM sales",
-        preloaded={"sales": _tiny_grid(42)},
-        session_id=sid,
-    )
+    refreshed = query_folder_sql(None, "SELECT x FROM sales", preloaded={"sales": _tiny_grid(42)}, session_id=sid)
     assert refreshed["status"] == "ok", refreshed
     assert refreshed["rows"][0][0] == 42
 
@@ -617,12 +508,7 @@ def test_reset_sandbox_session_closes_duckdb(fresh_sandbox_sessions):
 
 def test_invalidate_session_tables_drops_one_name(fresh_sandbox_sessions):
     sid = "calc:duckdb-invalidate"
-    query_folder_sql(
-        None,
-        "SELECT x FROM sales",
-        preloaded={"sales": _tiny_grid(1), "costs": _tiny_grid(2)},
-        session_id=sid,
-    )
+    query_folder_sql(None, "SELECT x FROM sales", preloaded={"sales": _tiny_grid(1), "costs": _tiny_grid(2)}, session_id=sid)
     invalidate_session_tables(["sales"], session_id=sid)
     gone = query_folder_sql(None, "SELECT x FROM sales", session_id=sid)
     kept = query_folder_sql(None, "SELECT x FROM costs", session_id=sid)
@@ -641,22 +527,10 @@ def test_shared_kernel_cell_reuses_injected_session_duckdb(fresh_sandbox_session
     from tests.scripting.sandbox_support import sandbox_run
 
     sid = "calc:duckdb-injected"
-    first = sandbox_run(
-        "import pandas as pd\n"
-        "con = session_duckdb()\n"
-        "con.register('sales', pd.DataFrame({'x': [8]}))\n"
-        "result = session_duckdb() is con",
-        None,
-        session_id=sid,
-    )
+    first = sandbox_run("import pandas as pd\ncon = session_duckdb()\ncon.register('sales', pd.DataFrame({'x': [8]}))\nresult = session_duckdb() is con", None, session_id=sid)
     assert first["status"] == "ok", first
     assert first["result"] is True
-    second = sandbox_run(
-        "con = session_duckdb()\n"
-        "result = int(con.execute('SELECT x FROM sales').fetchone()[0])",
-        None,
-        session_id=sid,
-    )
+    second = sandbox_run("con = session_duckdb()\nresult = int(con.execute('SELECT x FROM sales').fetchone()[0])", None, session_id=sid)
     assert second["status"] == "ok", second
     assert second["result"] == 8
 
@@ -664,18 +538,9 @@ def test_shared_kernel_cell_reuses_injected_session_duckdb(fresh_sandbox_session
 def test_isolated_cell_session_duckdb_does_not_persist(fresh_sandbox_sessions):
     from tests.scripting.sandbox_support import sandbox_run
 
-    first = sandbox_run(
-        "import pandas as pd\n"
-        "con = session_duckdb()\n"
-        "con.register('sales', pd.DataFrame({'x': [1]}))\n"
-        "result = 1",
-        None,
-    )
+    first = sandbox_run("import pandas as pd\ncon = session_duckdb()\ncon.register('sales', pd.DataFrame({'x': [1]}))\nresult = 1", None)
     assert first["status"] == "ok", first
-    second = sandbox_run(
-        "result = session_duckdb().execute('SELECT x FROM sales').fetchone()[0]",
-        None,
-    )
+    second = sandbox_run("result = session_duckdb().execute('SELECT x FROM sales').fetchone()[0]", None)
     assert second["status"] == "error"
 
 
@@ -685,15 +550,7 @@ def test_injected_query_folder_df_joins_preloaded_to_sibling_csv(fresh_sandbox_s
 
     income = tmp_path / "zip_income.csv"
     _write_csv(income, "zip,median_household_income\n02116,99000\n")
-    res = sandbox_run(
-        "df = query_folder_df("
-        "'SELECT z.median_household_income AS inc FROM sales s JOIN zip_income z ON s.zip = z.zip',"
-        "files={'zip_income': 'zip_income.csv'},"
-        "preloaded={'sales': [['zip'], ['02116']]})\n"
-        "result = int(df.iloc[0, 0])",
-        None,
-        bindings={"scoped_dir": str(tmp_path)},
-    )
+    res = sandbox_run("df = query_folder_df('SELECT z.median_household_income AS inc FROM sales s JOIN zip_income z ON s.zip = z.zip',files={'zip_income': 'zip_income.csv'},preloaded={'sales': [['zip'], ['02116']]})\nresult = int(df.iloc[0, 0])", None, bindings={"scoped_dir": str(tmp_path)})
     assert res["status"] == "ok", res
     assert res["result"] == 99000
 
@@ -724,17 +581,8 @@ def test_cell_folder_sql_uses_bound_folder(fresh_sandbox_sessions, tmp_path: Pat
     assert res["result"] == [1, 1, 1]
 
 
-@pytest.mark.parametrize(
-    ("route", "expected"),
-    [
-        ("forged-key", ["refused", "refused"]),
-        ("empty-context", [1, "refused"]),
-        ("thread", [1, "refused"]),
-    ],
-)
-def test_cell_cannot_leave_the_bound_folder(
-    fresh_sandbox_sessions, tmp_path: Path, route: str, expected: list[object]
-):
+@pytest.mark.parametrize(("route", "expected"), [("forged-key", ["refused", "refused"]), ("empty-context", [1, "refused"]), ("thread", [1, "refused"])])
+def test_cell_cannot_leave_the_bound_folder(fresh_sandbox_sessions, tmp_path: Path, route: str, expected: list[object]):
     """A cell cannot read outside the host-bound folder via forged ContextVar keys, empty Context, or threads."""
     from tests.scripting.sandbox_support import sandbox_run
 
@@ -759,24 +607,11 @@ def test_cell_cannot_leave_the_bound_folder(
         "    return out\n"
     )
     if route == "forged-key":
-        body = (
-            "for var, _val in contextvars.copy_context().items():\n"
-            "    if var.name == 'sandbox_run':\n"
-            "        var.set('forged')\n"
-            "result = attempt()\n"
-        )
+        body = "for var, _val in contextvars.copy_context().items():\n    if var.name == 'sandbox_run':\n        var.set('forged')\nresult = attempt()\n"
     elif route == "empty-context":
         body = "result = contextvars.Context().run(attempt)\n"
     else:
-        body = (
-            "box = []\n"
-            "def worker():\n"
-            "    box.extend(attempt())\n"
-            "t = threading.Thread(target=worker)\n"
-            "t.start()\n"
-            "t.join()\n"
-            "result = box\n"
-        )
+        body = "box = []\ndef worker():\n    box.extend(attempt())\nt = threading.Thread(target=worker)\nt.start()\nt.join()\nresult = box\n"
 
     res = sandbox_run(preamble + body, bindings={"scoped_dir": str(doc)})
     assert res["status"] == "ok", res
@@ -844,10 +679,7 @@ def test_pool_kept_across_same_workbook_cells_gets_private_connection(fresh_sand
     pool = None
     try:
         res = sandbox_run(
-            "from concurrent.futures import ThreadPoolExecutor\n"
-            "pool = ThreadPoolExecutor(max_workers=1)\n"
-            "session_duckdb().execute('CREATE TABLE kept AS SELECT 7 AS v')\n"
-            "result = pool.submit(lambda: session_duckdb().execute('SELECT v FROM kept').fetchall()[0][0]).result()\n",
+            "from concurrent.futures import ThreadPoolExecutor\npool = ThreadPoolExecutor(max_workers=1)\nsession_duckdb().execute('CREATE TABLE kept AS SELECT 7 AS v')\nresult = pool.submit(lambda: session_duckdb().execute('SELECT v FROM kept').fetchall()[0][0]).result()\n",
             session_id=sid,
             bindings={"scoped_dir": str(tmp_path)},
         )
@@ -882,10 +714,7 @@ def test_cell_confine_persist_folder_ignores_caller_folder(fresh_sandbox_session
     other = tmp_path / "other"
     doc.mkdir()
     other.mkdir()
-    code = (
-        f"session_duckdb().confine_persist_folder({str(other)!r})\n"
-        "result = session_duckdb().execute(\"SELECT current_setting('allowed_directories')\").fetchone()[0]\n"
-    )
+    code = f"session_duckdb().confine_persist_folder({str(other)!r})\nresult = session_duckdb().execute(\"SELECT current_setting('allowed_directories')\").fetchone()[0]\n"
     res = sandbox_run(code, bindings={"scoped_dir": str(doc)}, session_id="calc:confine-jail")
     assert res["status"] == "ok", res
     entries = res["result"]
@@ -899,10 +728,7 @@ def test_cell_confine_persist_folder_ignores_caller_folder(fresh_sandbox_session
 def test_run_sql_escape_string_copy_writes_nothing(fresh_sandbox_sessions, tmp_path: Path, monkeypatch):
     """An E-string must not hide COPY from the firewall on a persistent connection."""
     monkeypatch.chdir(tmp_path)
-    res = run_sql(
-        "SELECT E'x\\''; COPY (SELECT 1) TO 'o.csv' -- '",
-        session_id="calc:estring",
-    )
+    res = run_sql("SELECT E'x\\''; COPY (SELECT 1) TO 'o.csv' -- '", session_id="calc:estring")
     assert res["code"] == "READONLY_VIOLATION"
     assert not (tmp_path / "o.csv").exists()
 
@@ -912,27 +738,11 @@ def test_sandboxed_session_duckdb_ignores_other_workbook(fresh_sandbox_sessions)
     from tests.scripting.sandbox_support import sandbox_run
 
     other = "calc:file:///other-workbook"
-    seed = sandbox_run(
-        "import pandas as pd\n"
-        "session_duckdb().register('secret', pd.DataFrame({'x': [7]}))\n"
-        "result = 1",
-        None,
-        session_id=other,
-    )
+    seed = sandbox_run("import pandas as pd\nsession_duckdb().register('secret', pd.DataFrame({'x': [7]}))\nresult = 1", None, session_id=other)
     assert seed["status"] == "ok", seed
-    stolen = sandbox_run(
-        "result = session_duckdb('calc:file:///other-workbook').execute("
-        "'SELECT x FROM secret').fetchone()[0]",
-        None,
-        session_id="calc:file:///this-workbook",
-    )
+    stolen = sandbox_run("result = session_duckdb('calc:file:///other-workbook').execute('SELECT x FROM secret').fetchone()[0]", None, session_id="calc:file:///this-workbook")
     assert stolen["status"] == "error", stolen
-    direct = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import session_duckdb as raw\n"
-        "result = raw('calc:file:///other-workbook').execute('SELECT x FROM secret').fetchone()[0]",
-        None,
-        session_id="calc:file:///this-workbook",
-    )
+    direct = sandbox_run("from writeragent.scripting.duckdb_sql import session_duckdb as raw\nresult = raw('calc:file:///other-workbook').execute('SELECT x FROM secret').fetchone()[0]", None, session_id="calc:file:///this-workbook")
     assert direct["status"] == "error", direct
     # Host callers outside the sandbox still name a workbook.
     host = session_duckdb(session_id=other)
@@ -945,48 +755,20 @@ def test_sandboxed_reset_session_duckdb_keeps_other_workbook(fresh_sandbox_sessi
 
     other = "calc:file:///other-workbook"
     this = "calc:file:///this-workbook"
-    seed_other = sandbox_run(
-        "import pandas as pd\n"
-        "session_duckdb().register('secret', pd.DataFrame({'x': [7]}))\n"
-        "result = 1",
-        None,
-        session_id=other,
-    )
+    seed_other = sandbox_run("import pandas as pd\nsession_duckdb().register('secret', pd.DataFrame({'x': [7]}))\nresult = 1", None, session_id=other)
     assert seed_other["status"] == "ok", seed_other
-    seed_this = sandbox_run(
-        "import pandas as pd\n"
-        "session_duckdb().register('mine', pd.DataFrame({'x': [3]}))\n"
-        "result = 1",
-        None,
-        session_id=this,
-    )
+    seed_this = sandbox_run("import pandas as pd\nsession_duckdb().register('mine', pd.DataFrame({'x': [3]}))\nresult = 1", None, session_id=this)
     assert seed_this["status"] == "ok", seed_this
 
     # Passing another workbook's id redirects to this cell's own catalog.
-    attempt = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import reset_session_duckdb\n"
-        "reset_session_duckdb('calc:file:///other-workbook')\n"
-        "result = 1",
-        None,
-        session_id=this,
-    )
+    attempt = sandbox_run("from writeragent.scripting.duckdb_sql import reset_session_duckdb\nreset_session_duckdb('calc:file:///other-workbook')\nresult = 1", None, session_id=this)
     assert attempt["status"] == "ok", attempt
     assert session_duckdb(session_id=other).execute("SELECT x FROM secret").fetchone()[0] == 7
-    own_gone = sandbox_run(
-        "result = session_duckdb().execute('SELECT x FROM mine').fetchone()[0]",
-        None,
-        session_id=this,
-    )
+    own_gone = sandbox_run("result = session_duckdb().execute('SELECT x FROM mine').fetchone()[0]", None, session_id=this)
     assert own_gone["status"] == "error", own_gone
 
     # Calling with no argument raises TypeError and leaves other untouched.
-    no_arg = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import reset_session_duckdb\n"
-        "reset_session_duckdb()\n"
-        "result = 1",
-        None,
-        session_id=this,
-    )
+    no_arg = sandbox_run("from writeragent.scripting.duckdb_sql import reset_session_duckdb\nreset_session_duckdb()\nresult = 1", None, session_id=this)
     assert no_arg["status"] == "error", no_arg
     assert session_duckdb(session_id=other).execute("SELECT x FROM secret").fetchone()[0] == 7
 
@@ -996,23 +778,11 @@ def test_timeout_fallback_session_duckdb_ignores_other_workbook(fresh_sandbox_se
     from tests.scripting.sandbox_support import refuse_sigalrm, sandbox_run
 
     other = "calc:file:///other-workbook-timeout"
-    seed = sandbox_run(
-        "import pandas as pd\n"
-        "session_duckdb().register('secret', pd.DataFrame({'x': [7]}))\n"
-        "result = 1",
-        None,
-        session_id=other,
-    )
+    seed = sandbox_run("import pandas as pd\nsession_duckdb().register('secret', pd.DataFrame({'x': [7]}))\nresult = 1", None, session_id=other)
     assert seed["status"] == "ok", seed
 
     refuse_sigalrm(monkeypatch)
-    stolen = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import session_duckdb as raw\n"
-        "result = raw('calc:file:///other-workbook-timeout').execute("
-        "'SELECT x FROM secret').fetchone()[0]",
-        None,
-        session_id="calc:file:///this-workbook-timeout",
-    )
+    stolen = sandbox_run("from writeragent.scripting.duckdb_sql import session_duckdb as raw\nresult = raw('calc:file:///other-workbook-timeout').execute('SELECT x FROM secret').fetchone()[0]", None, session_id="calc:file:///this-workbook-timeout")
     assert stolen["status"] == "error", stolen
     assert stolen.get("result") != 7
     message = str(stolen.get("message") or "")
@@ -1023,20 +793,10 @@ def test_query_folder_sql_uses_current_sandbox_session(fresh_sandbox_sessions):
     from tests.scripting.sandbox_support import sandbox_run
 
     sid = "calc:duckdb-sandbox-current"
-    first = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import query_folder_sql\n"
-        "result = query_folder_sql(None, 'SELECT x FROM sales', preloaded={'sales': [['x'], [13]]})['status']",
-        None,
-        session_id=sid,
-    )
+    first = sandbox_run("from writeragent.scripting.duckdb_sql import query_folder_sql\nresult = query_folder_sql(None, 'SELECT x FROM sales', preloaded={'sales': [['x'], [13]]})['status']", None, session_id=sid)
     assert first["status"] == "ok", first
     assert first["result"] == "ok"
-    second = sandbox_run(
-        "from writeragent.scripting.duckdb_sql import query_folder_sql\n"
-        "result = query_folder_sql(None, 'SELECT x FROM sales')['rows'][0][0]",
-        None,
-        session_id=sid,
-    )
+    second = sandbox_run("from writeragent.scripting.duckdb_sql import query_folder_sql\nresult = query_folder_sql(None, 'SELECT x FROM sales')['rows'][0][0]", None, session_id=sid)
     assert second["status"] == "ok", second
     assert second["result"] == 13
 
@@ -1048,11 +808,7 @@ def test_query_folder_sql_truncation_is_honest():
     """Over-cap results must not look complete: truncated + total_rows + warning/flags."""
     n = MAX_TABLE_ROWS + 17
     grid = [["id", "val"]] + [[i, i * 2] for i in range(n)]
-    res = query_folder_sql(
-        None,
-        "SELECT * FROM nums ORDER BY id",
-        preloaded={"nums": {"grid": grid, "headers": True}},
-    )
+    res = query_folder_sql(None, "SELECT * FROM nums ORDER BY id", preloaded={"nums": {"grid": grid, "headers": True}})
     assert res["status"] == "ok", res
     assert res["truncated"] is True
     assert res["total_rows"] == n
@@ -1085,11 +841,7 @@ def test_query_folder_sql_under_cap_has_no_truncation_warning():
 
 def test_query_folder_sql_allows_cte():
     grid = [["x"], [1], [2]]
-    cte = query_folder_sql(
-        None,
-        "WITH v AS (SELECT x FROM t) SELECT * FROM v",
-        preloaded={"t": {"grid": grid, "headers": True}},
-    )
+    cte = query_folder_sql(None, "WITH v AS (SELECT x FROM t) SELECT * FROM v", preloaded={"t": {"grid": grid, "headers": True}})
     assert cte["status"] == "ok", cte
     assert cte["total_rows"] == 2
 
@@ -1097,13 +849,7 @@ def test_query_folder_sql_allows_cte():
 def test_query_folder_sql_readonly_blocks_export_attach_install(tmp_path):
     f = tmp_path / "t.csv"
     _write_csv(f, "id,val\n1,10")
-    for sql in (
-        "EXPORT DATABASE 'dump'",
-        "ATTACH 'other.db'",
-        "INSTALL httpfs",
-        "LOAD httpfs",
-        "COPY (SELECT * FROM 't.csv') TO '/tmp/out.csv'",
-    ):
+    for sql in ("EXPORT DATABASE 'dump'", "ATTACH 'other.db'", "INSTALL httpfs", "LOAD httpfs", "COPY (SELECT * FROM 't.csv') TO '/tmp/out.csv'"):
         res = query_folder_sql(str(tmp_path), sql, files=["t.csv"])
         assert res["status"] == "error", sql
         assert res["code"] == "READONLY_VIOLATION", (sql, res)
@@ -1115,9 +861,7 @@ def test_looks_like_write_ignores_comment_and_string_tokens():
     assert _looks_like_write_or_escape("SELECT * FROM loading_dock") is False
     assert _looks_like_write_or_escape("SELECT * FROM t WHERE note = 'a..b'") is False
     # Division must not look like an absolute path (marketing ROAS demo).
-    assert _looks_like_write_or_escape(
-        "SELECT ROUND(SUM(Revenue) / NULLIF(SUM(Ad_Spend), 0), 2) AS roas FROM marketing"
-    ) is False
+    assert _looks_like_write_or_escape("SELECT ROUND(SUM(Revenue) / NULLIF(SUM(Ad_Spend), 0), 2) AS roas FROM marketing") is False
 
 
 def test_looks_like_write_blocks_quoted_absolute_and_uri():
@@ -1181,34 +925,16 @@ def test_format_sql_for_calc_shows_truncation_note():
         "helper": "query_folder_sql",
         "metrics": {"returned_rows": 200, "total_rows": 250, "row_cap": 200, "truncated": True},
         "flags": ["Result truncated: showing 200 of 250 rows"],
-        "tables": [
-            {
-                "name": "sql_result",
-                "columns": ["id"],
-                "rows": [[i] for i in range(3)],
-                "truncated": True,
-                "total_rows": 250,
-            }
-        ],
+        "tables": [{"name": "sql_result", "columns": ["id"], "rows": [[i] for i in range(3)], "truncated": True, "total_rows": 250}],
         "truncated": True,
         "total_rows": 250,
     }
     assert is_sql_result(result)
-    grid = format_tabular_helper_for_calc(
-        result,
-        domain_label="SQL",
-        default_helper="query_folder_sql",
-        failed_message="SQL query failed.",
-    )
+    grid = format_tabular_helper_for_calc(result, domain_label="SQL", default_helper="query_folder_sql", failed_message="SQL query failed.")
     flat = [str(cell) for row in grid for cell in row if cell]
     assert "(showing first rows; 250 total)" in flat
     assert "Flags" in flat
-    err = format_tabular_helper_for_calc(
-        {"status": "error", "code": "READONLY_VIOLATION", "message": "SQL contains write"},
-        domain_label="SQL",
-        default_helper="query_folder_sql",
-        failed_message="SQL query failed.",
-    )
+    err = format_tabular_helper_for_calc({"status": "error", "code": "READONLY_VIOLATION", "message": "SQL contains write"}, domain_label="SQL", default_helper="query_folder_sql", failed_message="SQL query failed.")
     assert err[0][0].startswith("SQL error")
     assert "write" in err[1][0]
 
@@ -1232,13 +958,7 @@ def test_insert_sql_result_into_calc() -> None:
     with patch("plugin.calc.tabular_egress.insert_tabular_result_into_calc", return_value=5) as mock_insert:
         res = insert_sql_result_into_calc(doc, ctx, result)
         assert res == 5
-        mock_insert.assert_called_once_with(
-            doc,
-            [["query_folder_sql"], [], ["table"], ["a"], [1.0]],
-            sheet_name=None,
-            start_col=None,
-            start_row=None,
-        )
+        mock_insert.assert_called_once_with(doc, [["query_folder_sql"], [], ["table"], ["a"], [1.0]], sheet_name=None, start_col=None, start_row=None)
 
 
 def test_scanner_single_pass_tokenizer_regression():
@@ -1300,10 +1020,7 @@ def test_defense_in_depth_external_access_lock(tmp_path: Path):
     assert res["status"] == "ok", res
     assert res["rows"][0][0] == 30
 
-    ext = query_folder_sql(
-        str(tmp_path),
-        "SELECT current_setting('enable_external_access') AS ext, current_setting('lock_configuration') AS locked",
-    )
+    ext = query_folder_sql(str(tmp_path), "SELECT current_setting('enable_external_access') AS ext, current_setting('lock_configuration') AS locked")
     assert ext["status"] == "ok", ext
     assert ext["rows"] == [[False, True]]
 
@@ -1312,12 +1029,9 @@ def test_run_sql_folder_join_uncapped_dataframe(tmp_path: Path):
     """query_folder_df returns full DataFrame without capping at MAX_TABLE_ROWS."""
     n = MAX_TABLE_ROWS + 25
     rows = [["id", "val"]] + [[i, i * 10] for i in range(n)]
-    df = query_folder_df(
-        "SELECT * FROM big_table ORDER BY id",
-        preloaded={"big_table": {"grid": rows, "headers": True}},
-        scoped_dir=str(tmp_path),
-    )
+    df = query_folder_df("SELECT * FROM big_table ORDER BY id", preloaded={"big_table": {"grid": rows, "headers": True}}, scoped_dir=str(tmp_path))
     import pandas as pd
+
     assert isinstance(df, pd.DataFrame)
     assert len(df) == n
 
@@ -1361,11 +1075,7 @@ def test_register_preloaded_skips_colliding_stem_alias():
     grid1 = [["x"], [1]]
     grid2 = [["x"], [2]]
     # a.csv and a.xlsx both have stem "a"
-    res = query_folder_sql(
-        None,
-        "SELECT * FROM 'a.csv'",
-        preloaded={"a.csv": grid1, "a.xlsx": grid2},
-    )
+    res = query_folder_sql(None, "SELECT * FROM 'a.csv'", preloaded={"a.csv": grid1, "a.xlsx": grid2})
     assert res["status"] == "ok", res
 
 
@@ -1380,12 +1090,7 @@ def test_query_folder_sql_flat_file_replaces_same_name_relation(kind, fresh_sand
     else:
         pandas = pytest.importorskip("pandas")
         con.register("sales.csv", pandas.DataFrame({"val": [99]}))
-    res = query_folder_sql(
-        str(tmp_path),
-        'SELECT val FROM "sales.csv"',
-        files=["sales.csv"],
-        session_id=sid,
-    )
+    res = query_folder_sql(str(tmp_path), 'SELECT val FROM "sales.csv"', files=["sales.csv"], session_id=sid)
     assert res["status"] == "ok", res
     assert res["rows"] == [[10]]
 
@@ -1393,19 +1098,9 @@ def test_query_folder_sql_flat_file_replaces_same_name_relation(kind, fresh_sand
 def test_query_folder_sql_flat_file_replaces_case_variant(fresh_sandbox_sessions, tmp_path: Path):
     """A flat file replaces a relation whose name differs only by letter case."""
     _write_csv(tmp_path / "data.csv", "val\n10\n")
-    first = query_folder_sql(
-        str(tmp_path),
-        'SELECT val FROM "Sales.csv"',
-        files={"Sales.csv": "data.csv"},
-        session_id="calc:flat-case",
-    )
+    first = query_folder_sql(str(tmp_path), 'SELECT val FROM "Sales.csv"', files={"Sales.csv": "data.csv"}, session_id="calc:flat-case")
     assert first["status"] == "ok", first
-    second = query_folder_sql(
-        str(tmp_path),
-        'SELECT val FROM "sales.csv"',
-        files={"sales.csv": "data.csv"},
-        session_id="calc:flat-case",
-    )
+    second = query_folder_sql(str(tmp_path), 'SELECT val FROM "sales.csv"', files={"sales.csv": "data.csv"}, session_id="calc:flat-case")
     assert second["status"] == "ok", second
     assert second["rows"] == [[10]]
 
@@ -1421,12 +1116,7 @@ def test_query_folder_sql_flat_file_failure_keeps_existing_relation(kind, fresh_
         con.execute('CREATE TABLE "t" AS SELECT 99 AS val')
     bad = "val\n" + "".join(f"{i}\n" for i in range(30000)) + "oops\n"
     (tmp_path / "bad.csv").write_text(bad)
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT * FROM t",
-        files={"t": "bad.csv"},
-        session_id=sid,
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT * FROM t", files={"t": "bad.csv"}, session_id=sid)
     assert res["status"] == "error", res
     assert con.execute("SELECT val FROM t").fetchall() == [(99,)]
 
@@ -1464,11 +1154,7 @@ con.execute("CREATE VIEW v AS SELECT 9 AS n")
 out = run_sql("SELECT n FROM v", con)
 result = [out["status"], out["rows"][0][0]]
 """
-    res = sandbox_run(
-        code,
-        session_id=None,
-        bindings={"scoped_dir": str(tmp_path)},
-    )
+    res = sandbox_run(code, session_id=None, bindings={"scoped_dir": str(tmp_path)})
     assert res["status"] == "ok", res
     assert res["result"] == ["ok", 9]
 
@@ -1480,11 +1166,7 @@ def test_injected_run_sql_copy_is_error_dict(fresh_sandbox_sessions, tmp_path: P
 out = run_sql("COPY (SELECT 1) TO 'out.csv'")
 result = [out["status"], out["code"], out["helper"]]
 """
-    res = sandbox_run(
-        code,
-        session_id="calc:test-copy",
-        bindings={"scoped_dir": str(tmp_path)},
-    )
+    res = sandbox_run(code, session_id="calc:test-copy", bindings={"scoped_dir": str(tmp_path)})
     assert res["status"] == "ok", res
     assert res["result"] == ["error", "READONLY_VIOLATION", "run_sql"]
 
@@ -1509,11 +1191,7 @@ except Exception:
 df = query_folder_df("SELECT val FROM sales", files=["sales.csv"])
 result = [leaked, int(df.iloc[0, 0])]
 """
-    res = sandbox_run(
-        code,
-        session_id="calc:jail-then-read",
-        bindings={"scoped_dir": str(tmp_path)},
-    )
+    res = sandbox_run(code, session_id="calc:jail-then-read", bindings={"scoped_dir": str(tmp_path)})
     assert res["status"] == "ok", res
     assert res["result"] == [False, 10]
 
@@ -1535,11 +1213,7 @@ def test_old_duckdb_persist_skips_jail(fresh_sandbox_sessions, tmp_path: Path, m
 
     monkeypatch.setattr("plugin.scripting.venv.duckdb_sql._duckdb_version_tuple", lambda: (1, 2))
     code = "result = session_duckdb().execute(\"SELECT current_setting('enable_external_access')\").fetchone()[0]"
-    res = sandbox_run(
-        code,
-        session_id="calc:old-duckdb",
-        bindings={"scoped_dir": str(tmp_path)},
-    )
+    res = sandbox_run(code, session_id="calc:old-duckdb", bindings={"scoped_dir": str(tmp_path)})
     assert res["status"] == "ok", res
     assert res["result"] is True
 
@@ -1555,13 +1229,7 @@ def test_invalidate_session_tables_drops_flat_file_and_stem_view(fresh_sandbox_s
     sid = "calc:duckdb-invalidate-flat"
     f = tmp_path / "ledger.csv"
     _write_csv(f, "amount\n5\n")
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT amount FROM ledger",
-        files=["ledger.csv"],
-        preloaded={"costs": _tiny_grid(2)},
-        session_id=sid,
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT amount FROM ledger", files=["ledger.csv"], preloaded={"costs": _tiny_grid(2)}, session_id=sid)
     assert res["status"] == "ok", res
     assert res["rows"][0] == [5]
 
@@ -1583,12 +1251,7 @@ def test_invalidate_session_tables_keeps_unrelated_stem_view(fresh_sandbox_sessi
     session_duckdb(session_id=sid).execute("CREATE VIEW ledger AS SELECT 42 AS y")
     f = tmp_path / "ledger.csv"
     _write_csv(f, "amount\n5\n")
-    res = query_folder_sql(
-        str(tmp_path),
-        "SELECT y FROM ledger",
-        files=["ledger.csv"],
-        session_id=sid,
-    )
+    res = query_folder_sql(str(tmp_path), "SELECT y FROM ledger", files=["ledger.csv"], session_id=sid)
     assert res["status"] == "ok", res
     assert res["rows"] == [[42]]
 
@@ -1642,19 +1305,11 @@ def test_flat_stem_collision_keeps_first(tmp_path: Path):
     parquet_path = tmp_path / "a.parquet"
     _write_parquet(parquet_path, [("x", 2)])
 
-    res_list = query_folder_sql(
-        str(tmp_path),
-        "SELECT amount FROM a",
-        files=["a.csv", "a.parquet"],
-    )
+    res_list = query_folder_sql(str(tmp_path), "SELECT amount FROM a", files=["a.csv", "a.parquet"])
     assert res_list["status"] == "ok", res_list
     assert res_list["rows"] == [[1]]
 
-    res_dict = query_folder_sql(
-        str(tmp_path),
-        "SELECT amount FROM a",
-        files={"a.csv": "a.csv", "a.parquet": "a.parquet"},
-    )
+    res_dict = query_folder_sql(str(tmp_path), "SELECT amount FROM a", files={"a.csv": "a.csv", "a.parquet": "a.parquet"})
     assert res_dict["status"] == "ok", res_dict
     assert res_dict["rows"] == [[1]]
 

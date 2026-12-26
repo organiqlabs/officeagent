@@ -14,26 +14,10 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 from plugin.doc.text_helpers import normalize_linebreaks
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import native_writer_tool_context, with_native_doc
-from plugin.writer import (
-    bookmark_restore,
-    html_replace,
-    record_changes as record_changes_mod,
-    review_authors,
-)
+from plugin.writer import bookmark_restore, html_replace, record_changes as record_changes_mod, review_authors
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.record_changes import record_changes
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    add_range_bookmark,
-    body_paragraphs,
-    body_texts,
-    clear_bookmarks,
-    insert_named_table,
-    reject_all_changes,
-    reset_body,
-    review_mode,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, add_range_bookmark, body_paragraphs, body_texts, clear_bookmarks, insert_named_table, reject_all_changes, reset_body, review_mode, seed_styled_body
 
 
 @native_test
@@ -73,9 +57,7 @@ def test_recorded_range_bookmarks_reads_redlines_once_per_scan_uno(ctx: Any, doc
     reset_body(doc, ctx, "Intro.", "Old A", "Old B", "Tail.")
     clear_bookmarks(doc)
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p><p>New C</p>"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p><p>New C</p>")
         assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
     pa = next(p for p in paras if p.getString() == "New A")
@@ -169,14 +151,9 @@ def test_recorded_replace_keeps_cross_reference_target_uno(ctx: Any, doc: Any) -
 
     with review_mode("record"):
         for old_content, content, bm_name, accepted_body, accepted_bm, rejected_body, rejected_bm in cases:
-            for resolve, exp_body, exp_bm in (
-                (accept_all_changes, accepted_body, accepted_bm),
-                (reject_all_changes, rejected_body, rejected_bm),
-            ):
+            for resolve, exp_body, exp_bm in ((accept_all_changes, accepted_body, accepted_bm), (reject_all_changes, rejected_body, rejected_bm)):
                 _seed()
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=old_content, content=content
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_content, content=content)
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
@@ -211,10 +188,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
     # 1. W2 <h1> write-back: middle ("following" shape), last ("text" shape), and follower in another section ("text" fallback).
     with review_mode("record"):
         for kind in ("middle", "last", "section_follower"):
-            for resolve, exp_ref, bookmark_kept in (
-                (accept_all_changes, "Defined terms", True),
-                (reject_all_changes, "Error: Reference source not found", False),
-            ):
+            for resolve, exp_ref, bookmark_kept in ((accept_all_changes, "Defined terms", True), (reject_all_changes, "Error: Reference source not found", False)):
                 if kind == "middle":
                     reset_body(doc, ctx, "Intro.", "Definitions", "See: ")
                     clear_bookmarks(doc)
@@ -245,28 +219,21 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
                     text.insertTextContent(sec_cur, sec, True)
                     ref_idx = 0
                 doc.getTextFields().refresh()
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>"
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>")
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
                 assert doc.getBookmarks().hasByName("_Ref100") is bookmark_kept, (kind, resolve.__name__)
                 assert body_texts(text)[ref_idx] == f"See: {exp_ref}", (kind, resolve.__name__, body_texts(text))
                 if kind == "middle" and bookmark_kept:
-                    _bookmark_ends_at_its_paragraph(
-                        text, doc.getBookmarks().getByName("_Ref100").getAnchor()
-                    )
+                    _bookmark_ends_at_its_paragraph(text, doc.getBookmarks().getByName("_Ref100").getAnchor())
                 if kind == "section_follower" and resolve is accept_all_changes:
                     # "text" fallback leaves an empty paragraph rather than crossing the section boundary.
                     assert body_texts(text) == ["See: Defined terms", "Defined terms", "", "In section."], body_texts(text)
 
         # Bookmark from the heading through the next paragraph. Only the heading is replaced,
         # and the end is live text, so the mark keeps that end on Accept and Reject.
-        for resolve, heading, ref in (
-            (accept_all_changes, "Defined terms", "See: Defined terms"),
-            (reject_all_changes, "Definitions", "See: Definitions"),
-        ):
+        for resolve, heading, ref in ((accept_all_changes, "Defined terms", "See: Defined terms"), (reject_all_changes, "Definitions", "See: Definitions")):
             reset_body(doc, ctx, "Intro.", "Definitions", "Body one.", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -274,9 +241,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             add_range_bookmark(doc, text, paras[1].getStart(), paras[2].getEnd(), "_Ref100")
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[3].getEnd()), "_Ref100")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -286,18 +251,12 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             body = next(para for para in paras if para.getString() == "Body one.")
             anchor = doc.getBookmarks().getByName("_Ref100").getAnchor()
             assert text.compareRegionStarts(anchor.getStart(), head.getStart()) == 0, resolve.__name__
-            assert text.compareRegionEnds(anchor.getEnd(), body.getEnd()) == 0, (
-                resolve.__name__,
-                anchor.getString(),
-            )
+            assert text.compareRegionEnds(anchor.getEnd(), body.getEnd()) == 0, (resolve.__name__, anchor.getString())
             assert any(para.getString() == ref for para in paras), (resolve.__name__, body_texts(text))
 
         # A tab stays visible after an unrelated deletion of "Old", so the mark keeps its end.
         # Accept All leaves the heading and the tab; Reject All restores the heading and "Old".
-        for resolve, exp_anchor in (
-            (accept_all_changes, "Defined terms\n\t"),
-            (reject_all_changes, "Definitions\nOld\t"),
-        ):
+        for resolve, exp_anchor in ((accept_all_changes, "Defined terms\n\t"), (reject_all_changes, "Definitions\nOld\t")):
             reset_body(doc, ctx, "Intro.", "Definitions", "Old\t", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -309,9 +268,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             gone.goRight(3, True)
             gone.setString("")
             doc.setPropertyValue("RecordChanges", False)
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Definitions", content="<h1>Defined terms</h1>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             assert doc.getBookmarks().hasByName("_Ref100"), resolve.__name__
@@ -323,10 +280,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
     ps = doc.getStyleFamilies().getByName("PageStyles").getByName("Standard")
     ps.setPropertyValue("HeaderIsOn", True)
     hdr = ps.getPropertyValue("HeaderText")
-    for resolve, exp_hdr, exp_ref200 in (
-        (accept_all_changes, "Hdr: Defined terms|Updated Two", True),
-        (reject_all_changes, "Hdr: Error: Reference source not found|Error: Reference source not found", False),
-    ):
+    for resolve, exp_hdr, exp_ref200 in ((accept_all_changes, "Hdr: Defined terms|Updated Two", True), (reject_all_changes, "Hdr: Error: Reference source not found|Error: Reference source not found", False)):
         reset_body(doc, ctx, "Definitions", "Clause Two", "Closing.")
         clear_bookmarks(doc)
         hdr.setString("Hdr: ")
@@ -355,10 +309,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             assert doc.getBookmarks().getByName("_Ref200").getAnchor().getString() == "Updated Two"
 
     # The first new paragraph is not the heading, so the mark follows the outline match.
-    for resolve, exp_hdr, kept in (
-        (accept_all_changes, "Hdr: Defined terms", True),
-        (reject_all_changes, "Hdr: Error: Reference source not found", False),
-    ):
+    for resolve, exp_hdr, kept in ((accept_all_changes, "Hdr: Defined terms", True), (reject_all_changes, "Hdr: Error: Reference source not found", False)):
         reset_body(doc, ctx, "Definitions", "Closing.")
         clear_bookmarks(doc)
         hdr.setString("Hdr: ")
@@ -369,9 +320,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
         doc.getTextFields().refresh()
         doc.setPropertyValue("RecordChanges", True)
         try:
-            html_replace.replace_full_document(
-                doc, ctx, "<p>Preamble</p><h1>Defined terms</h1><p>Rest.</p>"
-            )
+            html_replace.replace_full_document(doc, ctx, "<p>Preamble</p><h1>Defined terms</h1><p>Rest.</p>")
         finally:
             doc.setPropertyValue("RecordChanges", False)
         resolve(doc, ctx)
@@ -384,10 +333,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             _bookmark_ends_at_its_paragraph(text, anchor)
 
     # 3. replace_xtext_with_html on a header holding a range bookmark referenced from the body.
-    for resolve, exp_body in (
-        (accept_all_changes, ["Body sees: Updated Header"]),
-        (reject_all_changes, ["Body sees: Error: Reference source not found"]),
-    ):
+    for resolve, exp_body in ((accept_all_changes, ["Body sees: Updated Header"]), (reject_all_changes, ["Body sees: Error: Reference source not found"])):
         reset_body(doc, ctx, "Body sees: ")
         clear_bookmarks(doc)
         hdr.setString("Header Title")
@@ -408,34 +354,20 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
 
     # 4. Partial block replace (flush at end via search, and 3-para selection checking both Accept and Reject).
     with review_mode("record"):
-        for resolve, exp_body in (
-            (accept_all_changes, ["Intro.", "Definitions section", "extra", "See: Definitions section"]),
-            (reject_all_changes, ["Intro.", "Definitions clause", "See: Definitions clause"]),
-        ):
+        for resolve, exp_body in ((accept_all_changes, ["Intro.", "Definitions section", "extra", "See: Definitions section"]), (reject_all_changes, ["Intro.", "Definitions clause", "See: Definitions clause"])):
             reset_body(doc, ctx, "Intro.", "Definitions clause", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
             add_range_bookmark(doc, text, paras[1].getStart(), paras[1].getEnd(), "_Ref100")
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[2].getEnd()), "_Ref100")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="clause", content="<p>section</p><p>extra</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="clause", content="<p>section</p><p>extra</p>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
             assert body_texts(text) == exp_body, (resolve.__name__, body_texts(text))
 
-        for resolve, exp_body in (
-            (
-                accept_all_changes,
-                ["Alpha new0", "Updated P1", "new2 Omega", "See: Alpha new0|Updated P1"],
-            ),
-            (
-                reject_all_changes,
-                ["Alpha old0", "Target P1", "old2 Omega", "See: Alpha old0|Error: Reference source not found"],
-            ),
-        ):
+        for resolve, exp_body in ((accept_all_changes, ["Alpha new0", "Updated P1", "new2 Omega", "See: Alpha new0|Updated P1"]), (reject_all_changes, ["Alpha old0", "Target P1", "old2 Omega", "See: Alpha old0|Error: Reference source not found"])):
             reset_body(doc, ctx, "Alpha old0", "Target P1", "old2 Omega", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -451,9 +383,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
             end_c.goRight(4, False)
             sel.gotoRange(end_c.getStart(), True)
             doc.getCurrentController().select(sel)
-            res = ApplyDocumentContent().execute(
-                tctx, target="selection", content="<p>new0</p><p>Updated P1</p><p>new2</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="selection", content="<p>new0</p><p>Updated P1</p><p>new2</p>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -461,10 +391,7 @@ def test_recorded_block_replace_keeps_cross_reference_target_uno(ctx: Any, doc: 
 
         # 5. Selection inline replace (plain and inline HTML).
         for content in ("Defined terms", ["<b>Defined</b> terms"]):
-            for resolve, exp_ref in (
-                (accept_all_changes, "Defined terms"),
-                (reject_all_changes, "Definitions"),
-            ):
+            for resolve, exp_ref in ((accept_all_changes, "Defined terms"), (reject_all_changes, "Definitions")):
                 reset_body(doc, ctx, "Intro.", "Definitions", "See: ")
                 clear_bookmarks(doc)
                 paras = body_paragraphs(text)
@@ -504,11 +431,7 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
         # 1. Inner range bookmark wholly inside the replaced clause (plain, inline HTML, block HTML).
         # A same-paragraph replace keeps it on Reject All. A block replace leaves it only on the
         # new paragraph, so Reject All removes it.
-        inner_cases: list[tuple[Any, str, str | None]] = [
-            ("The Vendor shall ship.", "The Supplier", "The Supplier"),
-            (["<b>The Vendor</b> shall ship."], "Supplier shall deliver.", "Supplier shall deliver."),
-            ("<p>The Vendor shall ship.</p>", "Error: Reference source not found", None),
-        ]
+        inner_cases: list[tuple[Any, str, str | None]] = [("The Vendor shall ship.", "The Supplier", "The Supplier"), (["<b>The Vendor</b> shall ship."], "Supplier shall deliver.", "Supplier shall deliver."), ("<p>The Vendor shall ship.</p>", "Error: Reference source not found", None)]
         for content, exp_reject_ref, exp_reject_bm in inner_cases:
             for resolve, is_accept in ((accept_all_changes, True), (reject_all_changes, False)):
                 reset_body(doc, ctx, "Intro.", "The Supplier shall deliver.", "See: ")
@@ -522,15 +445,11 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
                 text.insertTextContent(cur, mark, True)
                 _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[2].getEnd()), "_RefInner")
                 doc.getTextFields().refresh()
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="The Supplier shall deliver.", content=content
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content="The Supplier shall deliver.", content=content)
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
-                assert body_texts(text)[2] == (
-                    "See: The Vendor shall ship." if is_accept else f"See: {exp_reject_ref}"
-                ), (content, body_texts(text))
+                assert body_texts(text)[2] == ("See: The Vendor shall ship." if is_accept else f"See: {exp_reject_ref}"), (content, body_texts(text))
                 if exp_reject_bm is None and not is_accept:
                     assert not doc.getBookmarks().hasByName("_RefInner"), (content, resolve.__name__)
                 else:
@@ -539,10 +458,7 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
                     assert got_bm == ("The Vendor shall ship." if is_accept else exp_reject_bm), (content, got_bm)
 
         # 2. Partly overlapping bookmark extends over the replacement; adjacent bookmark is untouched.
-        for resolve, exp_body in (
-            (accept_all_changes, ["Alpha Delta", "See: Alpha Delta|Alpha "]),
-            (reject_all_changes, ["Alpha Beta Gamma", "See: Alpha Beta|Alpha "]),
-        ):
+        for resolve, exp_body in ((accept_all_changes, ["Alpha Delta", "See: Alpha Delta|Alpha "]), (reject_all_changes, ["Alpha Beta Gamma", "See: Alpha Beta|Alpha "])):
             reset_body(doc, ctx, "Alpha Beta Gamma", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -560,9 +476,7 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
             text.insertString(paras[1].getEnd(), "|", False)
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[1].getEnd()), "_RefAdj")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Beta Gamma", content="Delta"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Beta Gamma", content="Delta")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -575,14 +489,8 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
         # multi-paragraph merge pairs the replacement with the best-matching paragraph, so when
         # that paragraph holds the bookmark Accept All keeps it there while Reject All still
         # restores it exact on paragraph 1.
-        for mode, replacement, accept_ref, accept_bm in (
-            ("selection", "merged inline", "Error: Reference source not found", None),
-            ("search", "merged plain", "merged plain", "merged plain"),
-        ):
-            for resolve, exp_body, exp_bm in (
-                (accept_all_changes, [f"Alpha {replacement} Omega", f"See: {accept_ref}"], accept_bm),
-                (reject_all_changes, ["Alpha old0", "Target P1", "old2 Omega", "See: Target P1"], "Target P1"),
-            ):
+        for mode, replacement, accept_ref, accept_bm in (("selection", "merged inline", "Error: Reference source not found", None), ("search", "merged plain", "merged plain", "merged plain")):
+            for resolve, exp_body, exp_bm in ((accept_all_changes, [f"Alpha {replacement} Omega", f"See: {accept_ref}"], accept_bm), (reject_all_changes, ["Alpha old0", "Target P1", "old2 Omega", "See: Target P1"], "Target P1")):
                 reset_body(doc, ctx, "Alpha old0", "Target P1", "old2 Omega", "See: ")
                 clear_bookmarks(doc)
                 paras = body_paragraphs(text)
@@ -598,9 +506,7 @@ def test_recorded_replace_keeps_inner_and_overlapping_bookmarks_uno(ctx: Any, do
                     doc.getCurrentController().select(sel)
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=replacement)
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="old0\nTarget P1\nold2", content=replacement
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="old0\nTarget P1\nold2", content=replacement)
                 assert res.get("status") == "ok", (mode, res)
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
@@ -643,15 +549,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
 
     with review_mode("record"):
         # (a) Equal counts, "previous" shape: the bookmark moves onto the new paragraph at the same position.
-        for resolve, exp_body, exp_present, exp_anchor in (
-            (accept_all_changes, ["Intro.", "New A", "New B", "Tail.", "See: New B"], True, "New B"),
-            (
-                reject_all_changes,
-                ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                False,
-                None,
-            ),
-        ):
+        for resolve, exp_body, exp_present, exp_anchor in ((accept_all_changes, ["Intro.", "New A", "New B", "Tail.", "See: New B"], True, "New B"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], False, None)):
             reset_body(doc, ctx, "Intro.", "Old A", "Old B", "Tail.", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -659,9 +557,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
             doc.getBookmarks().getByName("_Ref200").setPropertyValue("BookmarkHidden", True)
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[4].getEnd()), "_Ref200")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -681,14 +577,9 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
         assert _see() == "See: New all", body_texts(text)
 
         # (c) Counts differ (3 → 2): the bookmark stays on the struck paragraph.
-        for resolve, exp_ref, exp_anchor in (
-            (accept_all_changes, "See: Error: Reference source not found", None),
-            (reject_all_changes, "See: Old B", "Old B"),
-        ):
+        for resolve, exp_ref, exp_anchor in ((accept_all_changes, "See: Error: Reference source not found", None), (reject_all_changes, "See: Old B", "Old B")):
             _select_old_abc()
-            res = ApplyDocumentContent().execute(
-                tctx, target="selection", content="<p>New A</p><p>New B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="selection", content="<p>New A</p><p>New B</p>")
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -698,18 +589,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
 
         # (d) Second recorded selection write over the moved bookmark's pending "New B".
         # Reject All of the block write still drops the bookmark; Accept All keeps hidden and condition.
-        for resolve, exp_body, exp_anchor in (
-            (
-                accept_all_changes,
-                ["Intro.", "New A", "Newer B", "Tail.", "See: Newer B"],
-                "Newer B",
-            ),
-            (
-                reject_all_changes,
-                ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                None,
-            ),
-        ):
+        for resolve, exp_body, exp_anchor in ((accept_all_changes, ["Intro.", "New A", "Newer B", "Tail.", "See: Newer B"], "Newer B"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], None)):
             reset_body(doc, ctx, "Intro.", "Old A", "Old B", "Tail.", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -719,9 +599,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
             mark.setPropertyValue("BookmarkCondition", "1")
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[4].getEnd()), "_Ref200")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>")
             assert res.get("status") == "ok", res
             _select_body_paragraph("New B")
             res = ApplyDocumentContent().execute(tctx, target="selection", content="Newer <b>B</b>")
@@ -738,10 +616,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
 
         # (e) 3→1 selection merge, then a plain selection write over the merged paragraph.
         # Reject All leaves an empty reference, the documented outcome of that plain write.
-        for resolve, exp_body, exp_anchor in (
-            (accept_all_changes, ["Newer all", "See: Newer all"], "Newer all"),
-            (reject_all_changes, ["Old A", "Old B", "Old C", "See: "], ""),
-        ):
+        for resolve, exp_body, exp_anchor in ((accept_all_changes, ["Newer all", "See: Newer all"], "Newer all"), (reject_all_changes, ["Old A", "Old B", "Old C", "See: "], "")):
             _select_old_abc()
             res = ApplyDocumentContent().execute(tctx, target="selection", content="<p>New all</p>")
             assert res.get("status") == "ok", res
@@ -755,18 +630,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
 
         # (f) Block move, then a multi-paragraph plain selection write over the moved bookmark's
         # pending paragraphs.
-        for resolve, exp_body, exp_anchor in (
-            (
-                accept_all_changes,
-                ["Intro.", "Newer", "Tail.", "See: Newer"],
-                "Newer",
-            ),
-            (
-                reject_all_changes,
-                ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                None,
-            ),
-        ):
+        for resolve, exp_body, exp_anchor in ((accept_all_changes, ["Intro.", "Newer", "Tail.", "See: Newer"], "Newer"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], None)):
             reset_body(doc, ctx, "Intro.", "Old A", "Old B", "Tail.", "See: ")
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
@@ -776,9 +640,7 @@ def test_recorded_write_moves_later_paragraph_cross_reference_target_uno(ctx: An
             mark.setPropertyValue("BookmarkCondition", "1")
             _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[4].getEnd()), "_Ref200")
             doc.getTextFields().refresh()
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>")
             assert res.get("status") == "ok", res
             pa = next(p for p in body_paragraphs(text) if p.getString() == "New A")
             pb = next(p for p in body_paragraphs(text) if p.getString() == "New B")
@@ -807,50 +669,10 @@ def test_recorded_search_followup_over_own_insertion_keeps_later_bookmark_uno(ct
     # BookmarkHidden is left off here because findFirst misses text under a hidden bookmark.
     with review_mode("record"):
         for old_content, new_content, outcomes in (
-            (
-                "New A\nNew B",
-                "Newer",
-                (
-                    (accept_all_changes, ["Intro.", "Newer", "Tail.", "See: Newer"], "Newer"),
-                    (
-                        reject_all_changes,
-                        ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                        None,
-                    ),
-                ),
-            ),
-            (
-                "New A\nNew B",
-                "<b>Newer</b>",
-                (
-                    (accept_all_changes, ["Intro.", "Newer", "Tail.", "See: Newer"], "Newer"),
-                    (
-                        reject_all_changes,
-                        ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                        None,
-                    ),
-                ),
-            ),
-            (
-                "A\nNew B",
-                "X",
-                (
-                    (accept_all_changes, ["Intro.", "New X", "Tail.", "See: X"], "X"),
-                    (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: "], ""),
-                ),
-            ),
-            (
-                "A\nNe",
-                "X",
-                (
-                    (accept_all_changes, ["Intro.", "New Xw B", "Tail.", "See: Xw B"], "Xw B"),
-                    (
-                        reject_all_changes,
-                        ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"],
-                        None,
-                    ),
-                ),
-            ),
+            ("New A\nNew B", "Newer", ((accept_all_changes, ["Intro.", "Newer", "Tail.", "See: Newer"], "Newer"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], None))),
+            ("New A\nNew B", "<b>Newer</b>", ((accept_all_changes, ["Intro.", "Newer", "Tail.", "See: Newer"], "Newer"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], None))),
+            ("A\nNew B", "X", ((accept_all_changes, ["Intro.", "New X", "Tail.", "See: X"], "X"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: "], ""))),
+            ("A\nNe", "X", ((accept_all_changes, ["Intro.", "New Xw B", "Tail.", "See: Xw B"], "Xw B"), (reject_all_changes, ["Intro.", "Old A", "Old B", "Tail.", "See: Error: Reference source not found"], None))),
         ):
             for resolve, exp_body, exp_anchor in outcomes:
                 reset_body(doc, ctx, "Intro.", "Old A", "Old B", "Tail.", "See: ")
@@ -859,13 +681,9 @@ def test_recorded_search_followup_over_own_insertion_keeps_later_bookmark_uno(ct
                 add_range_bookmark(doc, text, paras[2].getStart(), paras[2].getEnd(), "_Ref200")
                 _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[4].getEnd()), "_Ref200")
                 doc.getTextFields().refresh()
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>"
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B", content="<p>New A</p><p>New B</p>")
                 assert res.get("status") == "ok", res
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=old_content, content=new_content
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_content, content=new_content)
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
@@ -892,9 +710,7 @@ def test_recorded_search_followup_over_own_insertion_keeps_later_bookmark_uno(ct
         add_range_bookmark(doc, text, paras[2].getStart(), paras[2].getEnd(), "_Ref200")
         _add_bookmark_ref(doc, text, text.createTextCursorByRange(paras[4].getEnd()), "_Ref200")
         doc.getTextFields().refresh()
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Alice A\nAlice B", content="Newer"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Alice A\nAlice B", content="Newer")
         assert res.get("status") == "ok", res
         assert doc.getBookmarks().getByName("_Ref200").getAnchor().getString() == "Alice BNewer"
         accept_all_changes(doc, ctx)
@@ -925,17 +741,9 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
 
     with review_mode("record"):
         # (a) Same count, one clause inserted and one dropped; marker on "New B", hidden preserved.
-        for resolve, exp_ref, exp_anchor in (
-            (accept_all_changes, "See: New B", "New B"),
-            (reject_all_changes, "See: Error: Reference source not found", None),
-        ):
+        for resolve, exp_ref, exp_anchor in ((accept_all_changes, "See: New B", "New B"), (reject_all_changes, "See: Error: Reference source not found", None)):
             _seed_block(bm_para_idx=2, hidden=True)
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Old A\nOld B\nOld C",
-                content='<p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p><p>New X</p><p>New C</p>',
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B\nOld C", content='<p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p><p>New X</p><p>New C</p>')
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -947,17 +755,9 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
                 assert mark.getPropertyValue("BookmarkHidden") is True
 
         # (b) Count differs (3 → 2), marker on "New B".
-        for resolve, exp_ref, exp_anchor in (
-            (accept_all_changes, "See: New B", "New B"),
-            (reject_all_changes, "See: Error: Reference source not found", None),
-        ):
+        for resolve, exp_ref, exp_anchor in ((accept_all_changes, "See: New B", "New B"), (reject_all_changes, "See: Error: Reference source not found", None)):
             _seed_block(bm_para_idx=2)
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Old A\nOld B\nOld C",
-                content='<p>New X</p><p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p>',
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B\nOld C", content='<p>New X</p><p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p>')
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -969,17 +769,9 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
         # (c) Bookmark on first replaced paragraph ("Old A"), marker on 2nd new paragraph.
         # The marker precedes the struck bookmark end, so the clip ends the mark on "New A":
         # Accept All keeps the exact anchor (no paragraph break); Reject All drops it (option a).
-        for resolve, exp_ref, exp_anchor in (
-            (accept_all_changes, "See: New A", "New A"),
-            (reject_all_changes, "See: Error: Reference source not found", None),
-        ):
+        for resolve, exp_ref, exp_anchor in ((accept_all_changes, "See: New A", "New A"), (reject_all_changes, "See: Error: Reference source not found", None)):
             _seed_block(bm_para_idx=1)
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Old A\nOld B\nOld C",
-                content='<p>New X</p><p><a id="_Ref200"/>New A<span data-lo-bookmark-end="_Ref200"/></p><p>New C</p>',
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B\nOld C", content='<p>New X</p><p><a id="_Ref200"/>New A<span data-lo-bookmark-end="_Ref200"/></p><p>New C</p>')
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -990,21 +782,9 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
 
         # (d) Duplicate marker: first is honoured, second emits BOOKMARK_DUPLICATE_IGNORED.
         _seed_block(bm_para_idx=2)
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Old A\nOld B\nOld C",
-            content=(
-                '<p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p>'
-                '<p><a id="_Ref200"/>New X<span data-lo-bookmark-end="_Ref200"/></p>'
-                "<p>New C</p>"
-            ),
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old A\nOld B\nOld C", content=('<p><a id="_Ref200"/>New B<span data-lo-bookmark-end="_Ref200"/></p><p><a id="_Ref200"/>New X<span data-lo-bookmark-end="_Ref200"/></p><p>New C</p>'))
         assert res.get("status") == "ok", res
-        assert any(
-            w.get("code") == "BOOKMARK_DUPLICATE_IGNORED" and "_Ref200" in w.get("message", "")
-            for w in res.get("warnings", [])
-        ), res.get("warnings")
+        assert any(w.get("code") == "BOOKMARK_DUPLICATE_IGNORED" and "_Ref200" in w.get("message", "") for w in res.get("warnings", [])), res.get("warnings")
         accept_all_changes(doc, ctx)
         doc.getTextFields().refresh()
         assert _see() == "See: New B", body_texts(text)
@@ -1020,11 +800,7 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
         sel = text.createTextCursorByRange(paras[0].getStart())
         sel.gotoRange(paras[2].getEnd(), True)
         doc.getCurrentController().select(sel)
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content='All new <a id="_Ref200"/>B clause<span data-lo-bookmark-end="_Ref200"/> here',
-        )
+        res = ApplyDocumentContent().execute(tctx, target="selection", content='All new <a id="_Ref200"/>B clause<span data-lo-bookmark-end="_Ref200"/> here')
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
         doc.getTextFields().refresh()
@@ -1032,17 +808,9 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
         assert doc.getBookmarks().getByName("_Ref200").getAnchor().getString() == "B clause"
 
         # (f) Inline search in one paragraph (replace_single_range_with_content).
-        for resolve, exp_ref, exp_anchor in (
-            (accept_all_changes, "See: New", "New"),
-            (reject_all_changes, "See: Old B", "Old B"),
-        ):
+        for resolve, exp_ref, exp_anchor in ((accept_all_changes, "See: New", "New"), (reject_all_changes, "See: Old B", "Old B")):
             _seed_block(bm_para_idx=2)
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Old B",
-                content='<a id="_Ref200"/>New<span data-lo-bookmark-end="_Ref200"/> B',
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old B", content='<a id="_Ref200"/>New<span data-lo-bookmark-end="_Ref200"/> B')
             assert res.get("status") == "ok", res
             resolve(doc, ctx)
             doc.getTextFields().refresh()
@@ -1064,11 +832,7 @@ def test_recorded_write_honours_bookmark_markers_uno(ctx: Any, doc: Any) -> None
         doc.getTextFields().refresh()
         doc.setPropertyValue("RecordChanges", True)
         try:
-            html_replace.replace_xtext_with_html(
-                hdr,
-                '<p>New X</p><p><a id="_RefHdr"/>New B<span data-lo-bookmark-end="_RefHdr"/></p><p>New C</p>',
-                model=doc,
-            )
+            html_replace.replace_xtext_with_html(hdr, '<p>New X</p><p><a id="_RefHdr"/>New B<span data-lo-bookmark-end="_RefHdr"/></p><p>New C</p>', model=doc)
         finally:
             doc.setPropertyValue("RecordChanges", False)
         accept_all_changes(doc, ctx)
@@ -1087,22 +851,14 @@ def test_recorded_replace_reimports_bookmark_on_cleared_agent_insertion_uno(ctx:
     with review_mode("record"):
         reset_body(doc, ctx, "Base.")
         clear_bookmarks(doc)
-        res_add = ApplyDocumentContent().execute(
-            tctx,
-            target="end",
-            content=['<p>Agent <a id="Mine"/>own text<span data-lo-bookmark-end="Mine"/> here.</p>'],
-        )
+        res_add = ApplyDocumentContent().execute(tctx, target="end", content=['<p>Agent <a id="Mine"/>own text<span data-lo-bookmark-end="Mine"/> here.</p>'])
         assert res_add.get("status") == "ok", res_add
         sd = doc.createSearchDescriptor()
         sd.setSearchString("Agent own text here.")
         found = doc.findFirst(sd)
         assert found is not None
         doc.getCurrentController().select(found)
-        res_rep = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content=['Agent <a id="Mine"/>new words<span data-lo-bookmark-end="Mine"/> here.'],
-        )
+        res_rep = ApplyDocumentContent().execute(tctx, target="selection", content=['Agent <a id="Mine"/>new words<span data-lo-bookmark-end="Mine"/> here.'])
         assert res_rep.get("status") == "ok", res_rep
         assert doc.getBookmarks().hasByName("Mine")
         assert doc.getBookmarks().getByName("Mine").getAnchor().getString() == "new words"
@@ -1136,14 +892,9 @@ def test_recorded_all_matches_touching_in_one_bookmark_uno(ctx: Any, doc: Any) -
 
     with review_mode("record"):
         for content in ("Beta", ["<b>Beta</b>"]):
-            for resolve, exp_val in (
-                (accept_all_changes, "BetaBeta"),
-                (reject_all_changes, "AlphaAlpha"),
-            ):
+            for resolve, exp_val in ((accept_all_changes, "BetaBeta"), (reject_all_changes, "AlphaAlpha")):
                 _seed()
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content="Alpha", content=content, all_matches=True
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content="Alpha", content=content, all_matches=True)
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 doc.getTextFields().refresh()
@@ -1157,11 +908,7 @@ def test_recorded_all_matches_touching_in_one_bookmark_uno(ctx: Any, doc: Any) -
                     assert got_body == ["Intro clause.", "Beta", "See: Beta"], got_body
                     assert got_bm == "Beta", got_bm
                 else:
-                    assert got_body == ["Intro clause.", exp_val, f"See: {exp_val}"], (
-                        content,
-                        resolve.__name__,
-                        got_body,
-                    )
+                    assert got_body == ["Intro clause.", exp_val, f"See: {exp_val}"], (content, resolve.__name__, got_body)
                     assert got_bm == exp_val, (content, resolve.__name__, got_bm)
 
 
@@ -1199,10 +946,7 @@ def test_untracked_cell_search_write_keeps_bookmarks_elsewhere_in_table_uno(ctx:
         doc.getTextFields().refresh()
         return table
 
-    cases = (
-        ("Schedule 1 Payment Terms", "<p>Schedule 2 Payment Terms</p>", False),
-        ("Schedule 1", '<a id="_RefOther"></a><b>Schedule 2</b>', True),
-    )
+    cases = (("Schedule 1 Payment Terms", "<p>Schedule 2 Payment Terms</p>", False), ("Schedule 1", '<a id="_RefOther"></a><b>Schedule 2</b>', True))
     with review_mode("off"):
         for old_content, content, expect_dup_warning in cases:
             table = _seed()

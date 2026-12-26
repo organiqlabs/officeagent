@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     from pyspector import ast_cache as pyspector_ast_cache
     from pyspector import cli as pyspector_cli
     from pyspector import config as pyspector_config
+
     try:
         from scripts.pyspector_semgrep_adapter import get_converted_semgrep_rules
     except ImportError:
@@ -87,14 +88,10 @@ def main(argv: list[str] | None = None) -> int:
     pyspector_cli.get_default_rules = patched_get_default_rules
 
     # cli imports get_cache by name; patch both the module and the CLI binding.
-    def redirected_get_cache(
-        scan_path: Optional[Path] = None,
-    ) -> pyspector_ast_cache.IncrementalAstCache:
+    def redirected_get_cache(scan_path: Optional[Path] = None) -> pyspector_ast_cache.IncrementalAstCache:
         # scan_path ignored: keep AST JSON under system temp, not plugin/.pyspector_cache.
         if pyspector_ast_cache._instance is None:
-            pyspector_ast_cache._instance = pyspector_ast_cache.IncrementalAstCache(
-                cache_dir=_AST_CACHE_DIR
-            )
+            pyspector_ast_cache._instance = pyspector_ast_cache.IncrementalAstCache(cache_dir=_AST_CACHE_DIR)
         return pyspector_ast_cache._instance
 
     pyspector_ast_cache.get_cache = redirected_get_cache

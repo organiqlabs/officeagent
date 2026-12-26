@@ -12,27 +12,13 @@ from com.sun.star.awt.FontWeight import BOLD
 from com.sun.star.style.ParagraphAdjust import CENTER
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 
-from plugin.doc.text_helpers import (
-    get_string_without_tracked_deletions,
-    normalize_linebreaks,
-    visible_range_text,
-)
+from plugin.doc.text_helpers import get_string_without_tracked_deletions, normalize_linebreaks, visible_range_text
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer.editselection import do_edit_selection
-from plugin.writer.streamed_edit import (
-    WriterStreamedAppendSession,
-    WriterStreamedRewriteSession,
-)
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    find_first,
-    list_redlines,
-    reject_all_changes,
-    reset_body,
-    seed_styled_body,
-)
+from plugin.writer.streamed_edit import WriterStreamedAppendSession, WriterStreamedRewriteSession
+from tests.writer.doc_builders import accept_all_changes, find_first, list_redlines, reject_all_changes, reset_body, seed_styled_body
 from tests.writer.roundtrip import snapshot
 
 
@@ -129,20 +115,8 @@ def _shape(doc):
             if part.getPropertyValue("TextPortionType") == "Text":
                 if part.getPropertyValue("CharWeight") == BOLD:
                     bolds.append(part.getString())
-        paras.append((
-            el.getString(),
-            el.getPropertyValue("ParaStyleName"),
-            el.getPropertyValue("ParaAdjust"),
-            tuple(bolds),
-        ))
-    return {
-        "paras": paras,
-        "footnotes": doc.getFootnotes().getCount(),
-        "fields": len(list(_iter_fields(doc))),
-        "frames": doc.getTextFrames().getCount(),
-        "bookmarks": doc.getBookmarks().getCount(),
-        "tables": doc.getTextTables().getCount(),
-    }
+        paras.append((el.getString(), el.getPropertyValue("ParaStyleName"), el.getPropertyValue("ParaAdjust"), tuple(bolds)))
+    return {"paras": paras, "footnotes": doc.getFootnotes().getCount(), "fields": len(list(_iter_fields(doc))), "frames": doc.getTextFrames().getCount(), "bookmarks": doc.getBookmarks().getCount(), "tables": doc.getTextTables().getCount()}
 
 
 def _iter_fields(doc):
@@ -314,10 +288,7 @@ def test_streamed_append_never_writes_selection_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_streamed_sessions_refuse_table_and_any_redline_uno(ctx, doc):
-    from plugin.writer.streamed_edit import (
-        TableInSelection,
-        TrackedChangesInSelection,
-    )
+    from plugin.writer.streamed_edit import TableInSelection, TrackedChangesInSelection
 
     reset_body(doc, ctx, "Before table", "After table")
     text = doc.getText()
@@ -375,9 +346,7 @@ def test_streamed_rewrite_preserve_breaks_untracked_uno(ctx, doc):
     sel = text.createTextCursor()
     sel.gotoStart(False)
     sel.gotoEnd(True)
-    session = WriterStreamedRewriteSession(
-        doc, sel, sel.getString(), track_reviewable=False, preserve_paragraph_breaks=True,
-    )
+    session = WriterStreamedRewriteSession(doc, sel, sel.getString(), track_reviewable=False, preserve_paragraph_breaks=True)
     session.append_chunk("New one.\nNew two.\nNew three\nNew tail.")
     assert session.finish() is None
     assert [p[0] for p in _shape(doc)["paras"]] == ["New one.", "New two.", "New three", "New tail."]
@@ -396,25 +365,12 @@ def test_streamed_rewrite_preserve_breaks_mid_document_uno(ctx, doc):
     text = doc.getText()
     sel = text.createTextCursorByRange(start_hit.getStart())
     sel.gotoRange(end_hit.getEnd(), True)
-    session = WriterStreamedRewriteSession(
-        doc, sel, sel.getString(), track_reviewable=False, preserve_paragraph_breaks=True,
-    )
+    session = WriterStreamedRewriteSession(doc, sel, sel.getString(), track_reviewable=False, preserve_paragraph_breaks=True)
     session.append_chunk("New one.\n\nNew two.\n\nNew three.")
     assert session.finish() is None
-    assert [p[0] for p in _shape(doc)["paras"]] == [
-        "Intro para.",
-        "New one.",
-        "New two.",
-        "New three.",
-        "Outro para.",
-    ]
+    assert [p[0] for p in _shape(doc)["paras"]] == ["Intro para.", "New one.", "New two.", "New three.", "Outro para."]
     doc.getUndoManager().undo()
-    assert [p[0] for p in _shape(doc)["paras"]] == [
-        "Intro para.",
-        "Target one.",
-        "Target two.",
-        "Outro para.",
-    ]
+    assert [p[0] for p in _shape(doc)["paras"]] == ["Intro para.", "Target one.", "Target two.", "Outro para."]
 
 
 @native_test
@@ -431,9 +387,7 @@ def test_streamed_rewrite_preserve_breaks_mid_document_recorded_uno(ctx, doc):
         sel.gotoRange(end_hit.getEnd(), True)
         doc.setPropertyValue("RecordChanges", rec)
         try:
-            session = WriterStreamedRewriteSession(
-                doc, sel, sel.getString(), track_reviewable=track_reviewable, preserve_paragraph_breaks=True,
-            )
+            session = WriterStreamedRewriteSession(doc, sel, sel.getString(), track_reviewable=track_reviewable, preserve_paragraph_breaks=True)
             session.append_chunk("New one.\n\nNew two.\n\nNew three.")
             assert session.finish() is None
         finally:
@@ -466,23 +420,12 @@ def test_streamed_rewrite_preserve_breaks_mid_document_recorded_uno(ctx, doc):
             assert text.compareRegionStarts(de_end, outro.getStart()) == 1, "Expected Delete before Outro para."
 
         accept_all_changes(doc, ctx)
-        assert [p[0] for p in _shape(doc)["paras"]] == [
-            "Intro para.",
-            "New one.",
-            "New two.",
-            "New three.",
-            "Outro para.",
-        ]
+        assert [p[0] for p in _shape(doc)["paras"]] == ["Intro para.", "New one.", "New two.", "New three.", "Outro para."]
 
         # Reject All restores the original paragraphs.
         _run_rewrite(track_reviewable, rec)
         reject_all_changes(doc, ctx)
-        assert [p[0] for p in _shape(doc)["paras"]] == [
-            "Intro para.",
-            "Target one.",
-            "Target two.",
-            "Outro para.",
-        ]
+        assert [p[0] for p in _shape(doc)["paras"]] == ["Intro para.", "Target one.", "Target two.", "Outro para."]
 
 
 @native_test
@@ -629,17 +572,13 @@ def test_writer_streamed_rewrite_session_collapses_chunked_edit(ctx):
         assert get_string_without_tracked_deletions(full_range_undo) == "Alpha Beta"
 
 
-def _run_whole_doc_slash(
-    ctx, doc, instruction: str, model_output: str, *, track_reviewable: bool = False,
-) -> tuple[list[str], list[str]]:
+def _run_whole_doc_slash(ctx, doc, instruction: str, model_output: str, *, track_reviewable: bool = False) -> tuple[list[str], list[str]]:
     """Run ``do_edit_selection`` with no selection and a mocked LLM stream."""
     doc.CurrentController.getViewCursor().gotoStart(False)
     prompts: list[str] = []
     messages: list[str] = []
 
-    def fake_stream(
-        _ctx, _client, prompt, _sys, _max_tokens, apply_chunk, on_done, _on_error, **_kw
-    ) -> None:
+    def fake_stream(_ctx, _client, prompt, _sys, _max_tokens, apply_chunk, on_done, _on_error, **_kw) -> None:
         prompts.append(prompt)
         apply_chunk(model_output)
         on_done()
@@ -648,22 +587,11 @@ def _run_whole_doc_slash(
         patch("plugin.writer.editselection.create_validated_client", return_value=object()),
         patch("plugin.writer.editselection.update_lru_history"),
         patch("plugin.writer.editselection.review_recording_enabled", return_value=track_reviewable),
-        patch(
-            "plugin.writer.editselection.get_config",
-            side_effect=lambda key: 100 if "tokens" in key else "sys",
-        ),
+        patch("plugin.writer.editselection.get_config", side_effect=lambda key: 100 if "tokens" in key else "sys"),
         patch("plugin.writer.editselection.stream_completion", side_effect=fake_stream),
-        patch(
-            "plugin.writer.editselection.msgbox",
-            side_effect=lambda _ctx, _title, text: messages.append(text),
-        ),
+        patch("plugin.writer.editselection.msgbox", side_effect=lambda _ctx, _title, text: messages.append(text)),
     ):
-        do_edit_selection(
-            ctx,
-            doc,
-            preset_instruction=instruction,
-            allow_whole_document=True,
-        )
+        do_edit_selection(ctx, doc, preset_instruction=instruction, allow_whole_document=True)
     return prompts, messages
 
 
@@ -678,34 +606,10 @@ def test_whole_doc_slash_rewrite_keeps_blank_paragraphs_uno(ctx, doc):
             "Title\n\nPara 1.\n\nPara 2.\n\nPara 3.\n\nPara 4.\n\nPara 5.",
             ["Title", "", "Para 1.", "", "Para 2.", "", "Para 3.", "", "Para 4.", "", "Para 5."],
         ),
-        (
-            "shorten_leading_blank",
-            "Make the text shorter while preserving the meaning.",
-            ["", "Para 1", "Para 2"],
-            "\nShort 1\nShort 2",
-            ["", "Short 1", "Short 2"],
-        ),
-        (
-            "expand_trailing_blank",
-            "Expand the text with more detail and clarity.",
-            ["Para 1", "Para 2", ""],
-            "Expanded 1\nExpanded 2\n",
-            ["Expanded 1", "Expanded 2", ""],
-        ),
-        (
-            "tone_consecutive_blanks",
-            "Rewrite the text to match this tone or style: formal",
-            ["Para 1", "", "", "Para 2"],
-            "Formal 1\n\n\nFormal 2",
-            ["Formal 1", "", "", "Formal 2"],
-        ),
-        (
-            "no_blanks_still_collapses_newline_runs",
-            "Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning.",
-            ["Para 1", "Para 2"],
-            "New 1\n\nNew 2",
-            ["New 1", "New 2"],
-        ),
+        ("shorten_leading_blank", "Make the text shorter while preserving the meaning.", ["", "Para 1", "Para 2"], "\nShort 1\nShort 2", ["", "Short 1", "Short 2"]),
+        ("expand_trailing_blank", "Expand the text with more detail and clarity.", ["Para 1", "Para 2", ""], "Expanded 1\nExpanded 2\n", ["Expanded 1", "Expanded 2", ""]),
+        ("tone_consecutive_blanks", "Rewrite the text to match this tone or style: formal", ["Para 1", "", "", "Para 2"], "Formal 1\n\n\nFormal 2", ["Formal 1", "", "", "Formal 2"]),
+        ("no_blanks_still_collapses_newline_runs", "Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning.", ["Para 1", "Para 2"], "New 1\n\nNew 2", ["New 1", "New 2"]),
     ]
     for label, instruction, initial, model_output, expected in cases:
         reset_body(doc, ctx, *initial)
@@ -725,18 +629,14 @@ def test_whole_doc_slash_rewrite_recorded_keeps_blank_paragraphs_uno(ctx, doc):
     instruction = "Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning."
 
     reset_body(doc, ctx, *initial)
-    _prompts, messages = _run_whole_doc_slash(
-        ctx, doc, instruction, model_output, track_reviewable=True,
-    )
+    _prompts, messages = _run_whole_doc_slash(ctx, doc, instruction, model_output, track_reviewable=True)
     assert messages == []
     assert list_redlines(doc) != []
     accept_all_changes(doc, ctx)
     assert [p[0] for p in _shape(doc)["paras"]] == expected
 
     reset_body(doc, ctx, *initial)
-    _prompts, messages = _run_whole_doc_slash(
-        ctx, doc, instruction, model_output, track_reviewable=True,
-    )
+    _prompts, messages = _run_whole_doc_slash(ctx, doc, instruction, model_output, track_reviewable=True)
     assert messages == []
     reject_all_changes(doc, ctx)
     assert [p[0] for p in _shape(doc)["paras"]] == initial
@@ -747,15 +647,7 @@ def test_whole_doc_slash_rewrite_recorded_keeps_blank_paragraphs_uno(ctx, doc):
 def test_whole_doc_slash_rewrite_roundtrip_snapshot_uno(ctx, doc):
     instruction = "Fix spelling, grammar, and punctuation only. Do not change style, tone, or meaning."
 
-    seed_styled_body(
-        doc,
-        [
-            ("Heading 1", "Chapter One"),
-            ("Heading 1", ""),
-            ("Heading 1", "Chapter Two"),
-            ("Standard", "Tail paragraph."),
-        ],
-    )
+    seed_styled_body(doc, [("Heading 1", "Chapter One"), ("Heading 1", ""), ("Heading 1", "Chapter Two"), ("Standard", "Tail paragraph.")])
     before_heading = snapshot(doc)
     cursor = doc.getText().createTextCursor()
     cursor.gotoStart(False)

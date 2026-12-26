@@ -145,26 +145,14 @@ def test_get_lo_product_info_reads_valid_properties_only():
     config_provider = smgr.createInstanceWithContext.return_value
     ca = config_provider.createInstanceWithArguments.return_value
     prop_info = MagicMock()
-    prop_info.hasPropertyByName.side_effect = lambda name: name in {
-        "ooName",
-        "ooSetupVersionAboutBox",
-        "ooSetupVersion",
-    }
+    prop_info.hasPropertyByName.side_effect = lambda name: name in {"ooName", "ooSetupVersionAboutBox", "ooSetupVersion"}
     ca.getPropertySetInfo.return_value = prop_info
-    ca.getPropertyValue.side_effect = lambda name: {
-        "ooName": "LibreOffice",
-        "ooSetupVersionAboutBox": "24.8.4.2",
-        "ooSetupVersion": "24.8",
-    }[name]
+    ca.getPropertyValue.side_effect = lambda name: {"ooName": "LibreOffice", "ooSetupVersionAboutBox": "24.8.4.2", "ooSetupVersion": "24.8"}[name]
 
     with patch("plugin.chatbot.bug_report.uno", MagicMock(createUnoStruct=MagicMock())):
         product = br._get_lo_product_info(ctx)
 
-    assert product == {
-        "name": "LibreOffice",
-        "about": "24.8.4.2",
-        "version": "24.8",
-    }
+    assert product == {"name": "LibreOffice", "about": "24.8.4.2", "version": "24.8"}
     queried = {call.args[0] for call in ca.getPropertyValue.call_args_list}
     assert "ooSetupBuild" not in queried
     assert "ooSetupVersionAboutBoxSuffix" not in queried

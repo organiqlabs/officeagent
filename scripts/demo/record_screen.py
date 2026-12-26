@@ -40,12 +40,7 @@ def build_pipeline(fd: int, node_id: int, out: str, fps: int = 30) -> str:
     ``videorate`` matters: the compositor only sends a frame when the screen
     changes, and a still screen would otherwise shorten the recording.
     """
-    return (
-        f"pipewiresrc fd={fd} path={node_id} do-timestamp=true keepalive-time=1000 resend-last=true"
-        f" ! videoconvert ! videorate ! video/x-raw,framerate={fps}/1"
-        f" ! x264enc speed-preset=superfast pass=qual quantizer=21 key-int-max={fps * 2}"
-        f' ! matroskamux ! filesink location="{out}"'
-    )
+    return f'pipewiresrc fd={fd} path={node_id} do-timestamp=true keepalive-time=1000 resend-last=true ! videoconvert ! videorate ! video/x-raw,framerate={fps}/1 ! x264enc speed-preset=superfast pass=qual quantizer=21 key-int-max={fps * 2} ! matroskamux ! filesink location="{out}"'
 
 
 def main(argv: list[str]) -> int:

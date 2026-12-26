@@ -21,6 +21,7 @@ from typing import Any
 
 from plugin.framework.module_base import ModuleBase
 
+
 # UNO / tool-registration imports: skipped under CrossHair so FQN cover of pure
 # submodules (word_diff_split, xhtml_style_postprocess) does not pull the heavy
 # stack (auditwall SideEffectDetected). initialize() loads them.
@@ -31,6 +32,7 @@ def _import_writer_tools():
     from .specialized import forms, comments, indexes, textframes, fields, embedded, mail_merge  # noqa: F401  # pyright: ignore[reportUnusedImport]
     from .locale import linguistic_index
     from .locale import ai_grammar_proofreader, grammar_proofread_locale, grammar_work_queue  # noqa: F401  # pyright: ignore[reportUnusedImport]
+
     return bookmarks, tree, proximity, linguistic_index, review_authors
 
 

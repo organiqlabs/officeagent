@@ -14,12 +14,7 @@ from typing import Any
 import pytest
 
 import plugin.framework.thread_guard as live_tg
-from scripts.strip_code import (
-    THREAD_GUARD_RELEASE_STUB,
-    is_name_call_expr,
-    iter_matching_statements,
-    remove_statements,
-)
+from scripts.strip_code import THREAD_GUARD_RELEASE_STUB, is_name_call_expr, iter_matching_statements, remove_statements
 from tests.testing_utils import run_in_dummy_thread
 
 
@@ -161,15 +156,7 @@ def test_one_line_suite_non_ascii_prefix_splices_pass() -> None:
 
 
 def test_multiline_call_fully_removed() -> None:
-    src = (
-        "def f():\n"
-        "    before = 1\n"
-        "    grammar_obs(\n"
-        "        'multi',\n"
-        "        a=1,\n"
-        "    )\n"
-        "    after = 2\n"
-    )
+    src = "def f():\n    before = 1\n    grammar_obs(\n        'multi',\n        a=1,\n    )\n    after = 2\n"
     out, n = remove_statements(src, _grammar_obs)
     assert n == 1
     assert "grammar_obs" not in out

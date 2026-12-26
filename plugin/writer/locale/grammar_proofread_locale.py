@@ -90,12 +90,7 @@ def grammar_batch_sentences() -> int:
     Clamps out-of-range values and logs a warning for a positive one; a malformed or
     non-positive value falls back to 1 silently.
     """
-    return _clamped_int_config(
-        "doc.grammar_proofreader_batch_sentences",
-        lo=1,
-        hi=GRAMMAR_BATCH_MAX_SENTENCES,
-        warn_name="batch_sentences",
-    )
+    return _clamped_int_config("doc.grammar_proofreader_batch_sentences", lo=1, hi=GRAMMAR_BATCH_MAX_SENTENCES, warn_name="batch_sentences")
 
 
 def grammar_max_tokens() -> int:
@@ -356,6 +351,7 @@ def split_sentence_chunks_by_separator_regex(text: str, sep_re: re.Pattern[str])
     if tail:
         result.append((last, tail))
     return result
+
 
 _sterm_class = f"[{re.escape(''.join(sorted(GRAMMAR_SENTENCE_TERMINATORS)))}]"
 

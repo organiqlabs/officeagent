@@ -35,10 +35,4 @@ def write_odt(path: Path, text: str) -> Path:
 
 def git(cwd: Path, *args: str) -> None:
     """Run ``git *args`` in *cwd*, raising on a non-zero exit."""
-    subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        check=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    subprocess.run(["git", *args], cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

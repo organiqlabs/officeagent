@@ -41,10 +41,7 @@ from plugin.framework.send_cancellation import SendCancellation, is_cancelled
 from plugin.framework.thread_guard import in_sync_host_dispatch
 from plugin.framework.uno_context import get_active_document, get_ctx
 from plugin.scripting import host_tool_call, session_manager
-from plugin.scripting.named_scripts import (
-    GET_NAMED_PYTHON_SCRIPT,
-    LIST_NAMED_PYTHON_SCRIPTS,
-)
+from plugin.scripting.named_scripts import GET_NAMED_PYTHON_SCRIPT, LIST_NAMED_PYTHON_SCRIPTS
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -75,9 +72,7 @@ WRITERAGENT_HELP_TOOL = "writeragent_help"
 # ``ToolWriterStructuralBase.required_core_tools``) and also allows the read-only
 # ``section_get_info`` because the ``wa.section`` iteration entry in the
 # catalog advertises ``wa.section[name]``.
-_DOMAIN_EXTRA_TOOLS: dict[str, frozenset[str]] = {
-    "structural": frozenset({"section_list", "section_get_info"}),
-}
+_DOMAIN_EXTRA_TOOLS: dict[str, frozenset[str]] = {"structural": frozenset({"section_list", "section_get_info"})}
 
 
 def _domain_names(domain_tools: dict[str, list[str]], domain: str) -> frozenset[str]:
@@ -142,27 +137,17 @@ def resolve_allowed_tools(python_tool_domain: str | None) -> frozenset[str] | No
 
 def _proxy_methods_by_tool(api: ModuleType) -> dict[str, tuple[str, Any]]:
     """Map each ``TOOL_METHODS`` tool name to ``(wa_namespace, proxy_method)``."""
-    return {
-        tool_name: (namespace, getattr(getattr(api, namespace), method_name))
-        for tool_name, (namespace, method_name) in api.TOOL_METHODS.items()
-    }
+    return {tool_name: (namespace, getattr(getattr(api, namespace), method_name)) for tool_name, (namespace, method_name) in api.TOOL_METHODS.items()}
 
 
 def _array_methods(api: ModuleType) -> dict[str, tuple[str, Any]]:
     """Map each ``ARRAY_METHODS`` base tool name to ``(wa_namespace, proxy_method)``."""
-    return {
-        tool_name: (namespace, getattr(getattr(api, namespace), method_name))
-        for tool_name, (namespace, method_name) in api.ARRAY_METHODS.items()
-    }
+    return {tool_name: (namespace, getattr(getattr(api, namespace), method_name)) for tool_name, (namespace, method_name) in api.ARRAY_METHODS.items()}
 
 
 # Dunder proxy methods in COLLECTION_NAMESPACES are displayed as Python container
 # syntax in the script catalog and wa.help() instead of wa.<ns>.__iter__().
-_CONTAINER_FORMS: dict[str, str] = {
-    "__iter__": "for item in wa.{ns}",
-    "__getitem__": "wa.{ns}[{key}]",
-    "__delitem__": "del wa.{ns}[{key}]",
-}
+_CONTAINER_FORMS: dict[str, str] = {"__iter__": "for item in wa.{ns}", "__getitem__": "wa.{ns}[{key}]", "__delitem__": "del wa.{ns}[{key}]"}
 
 
 def _format_proxy_call(namespace: str, method: Any) -> str:
@@ -278,12 +263,7 @@ def _live_shape_help_header(script_session_id: str | None) -> str:
     return uno_read(lambda: main.call(_read), "")
 
 
-def format_script_api_help(
-    name: str | None = None,
-    *,
-    allowed_tools: frozenset[str] | None = None,
-    shape_header: Callable[[], str] | None = None,
-) -> str:
+def format_script_api_help(name: str | None = None, *, allowed_tools: frozenset[str] | None = None, shape_header: Callable[[], str] | None = None) -> str:
     """Return generated signature/docstring help for ``wa.help()``.
 
     Shares ``_format_proxy_entry`` with ``format_script_api_catalog`` so the
@@ -330,10 +310,7 @@ def format_script_api_help(
         return body
 
     if name is None or not name.strip():
-        lines = [
-            "Available wa.<namespace>.<method> APIs "
-            "(call wa.help('namespace.method') or wa.help('tool_name') for details):"
-        ]
+        lines = ["Available wa.<namespace>.<method> APIs (call wa.help('namespace.method') or wa.help('tool_name') for details):"]
         for ns in sorted(ns_methods):
             lines.append(f"{ns}: {', '.join(sorted(ns_methods[ns]))}")
         body = "\n".join(lines)
@@ -393,39 +370,22 @@ def _script_target_doc(uno_ctx: Any, script_session_id: str | None) -> Any:
     return doc
 
 
-def execute_tool(
-    tool_name: str,
-    args: dict[str, Any] | None = None,
-    *,
-    caller: str = "script",
-    allowed_tools: frozenset[str] | None = None,
-    script_session_id: str | None = None,
-    send_cancellation: SendCancellation | None = None,
-) -> Any:
+def execute_tool(tool_name: str, args: dict[str, Any] | None = None, *, caller: str = "script", allowed_tools: frozenset[str] | None = None, script_session_id: str | None = None, send_cancellation: SendCancellation | None = None) -> Any:
     """Dispatch a registered OfficeAgent tool on the LO main thread (UNO-safe)."""
     if tool_name in _BLOCKED_FROM_VENV:
-        raise RuntimeError(
-            f"Tool {tool_name!r} cannot run from a venv script."
-        )
+        raise RuntimeError(f"Tool {tool_name!r} cannot run from a venv script.")
     # Named-script tools must hit this gate first. An empty allowlist means
     # =PY() recalc; dispatching them before it would let recalc return every
     # user script's source from get_named_python_script and
     # list_named_python_scripts. A non-empty domain allowlist still reaches
     # the named-script branch below.
     if allowed_tools is not None and not allowed_tools:
-        raise RuntimeError(
-            "Document tool RPC is disabled during =PY() recalculation. "
-            "Use Run Python Script… to call writeragent tools."
-        )
+        raise RuntimeError("Document tool RPC is disabled during =PY() recalculation. Use Run Python Script… to call writeragent tools.")
     payload = args or {}
     if tool_name == WRITERAGENT_HELP_TOOL:
         raw_name = payload.get("name")
         help_name = raw_name if isinstance(raw_name, str) else None
-        return format_script_api_help(
-            help_name,
-            allowed_tools=allowed_tools,
-            shape_header=lambda: _live_shape_help_header(script_session_id),
-        )
+        return format_script_api_help(help_name, allowed_tools=allowed_tools, shape_header=lambda: _live_shape_help_header(script_session_id))
     if tool_name in _NAMED_SCRIPT_TOOLS:
         # Inside a synchronous host dispatch off the main thread, the main thread
         # is waiting on this one, so QueueExecutor.call refuses (logs at ERROR and
@@ -436,9 +396,7 @@ def execute_tool(
 
         return main.call(lambda: _dispatch_named_script(tool_name, payload, script_session_id=script_session_id))
     if allowed_tools is not None and tool_name not in allowed_tools:
-        raise RuntimeError(
-            f"Tool {tool_name!r} is not available in this Python tool domain."
-        )
+        raise RuntimeError(f"Tool {tool_name!r} is not available in this Python tool domain.")
 
     def _run() -> Any:
         try:
@@ -446,9 +404,7 @@ def execute_tool(
             from plugin.framework.tool import ToolContext
             from plugin.app import get_tools
         except ImportError as exc:
-            raise RuntimeError(
-                "Document tool RPC is not available in this extension build."
-            ) from exc
+            raise RuntimeError("Document tool RPC is not available in this extension build.") from exc
 
         uno_ctx = get_ctx()
         doc = _script_target_doc(uno_ctx, script_session_id)
@@ -458,15 +414,7 @@ def execute_tool(
         doc_family = "" if family == "unknown" else family
         registry = get_tools()
         # Copy send_cancellation onto ToolContext so script-started HTTP tools honor Stop instead of finishing the request after cancellation.
-        tctx = ToolContext(
-            doc=doc,
-            ctx=uno_ctx,
-            doc_type=doc_family,
-            uno_services_supported=doc_type.uno_services_for_document(doc, doc_family),
-            services=registry.services,
-            caller=caller,
-            send_cancellation=send_cancellation,
-        )
+        tctx = ToolContext(doc=doc, ctx=uno_ctx, doc_type=doc_family, uno_services_supported=doc_type.uno_services_for_document(doc, doc_family), services=registry.services, caller=caller, send_cancellation=send_cancellation)
 
         tool = registry.get(tool_name)
         is_async = tool is not None and tool.is_async()
@@ -484,13 +432,7 @@ def execute_tool(
     return main.call(lambda: registry.execute(tool_name, tctx, **payload))
 
 
-def _dispatch_named_script(
-    tool_name: str,
-    payload: dict[str, Any],
-    *,
-    script_session_id: str | None = None,
-    allow_document: bool = True,
-) -> Any:
+def _dispatch_named_script(tool_name: str, payload: dict[str, Any], *, script_session_id: str | None = None, allow_document: bool = True) -> Any:
     """Dispatch get/list named scripts on the main thread, or off-main during a sync host dispatch.
 
     *allow_document* is False when the UI thread is blocked in a synchronous
@@ -509,9 +451,7 @@ def _dispatch_named_script(
     if tool_name == LIST_NAMED_PYTHON_SCRIPTS:
         user_scripts = document_scripts.get_user_scripts()
         doc_scripts = _document_script_store(script_session_id) if allow_document else {}
-        return document_scripts.host_list_named_python_scripts(
-            user_scripts=user_scripts, document_scripts=doc_scripts
-        )
+        return document_scripts.host_list_named_python_scripts(user_scripts=user_scripts, document_scripts=doc_scripts)
     if tool_name != GET_NAMED_PYTHON_SCRIPT:
         raise RuntimeError(f"Unknown named-script tool {tool_name!r}")
 
@@ -521,26 +461,13 @@ def _dispatch_named_script(
     known_hash = known if isinstance(known, str) else None
 
     if not allow_document and origin != SCRIPT_ORIGIN_USER:
-        raise RuntimeError(
-            "Document scripts cannot be loaded off the UI thread during a synchronous host call. "
-            "Use a user script (wa.scripts)."
-        )
+        raise RuntimeError("Document scripts cannot be loaded off the UI thread during a synchronous host call. Use a user script (wa.scripts).")
     user_scripts = document_scripts.get_user_scripts() if origin == SCRIPT_ORIGIN_USER else {}
     doc_scripts = _document_script_store(script_session_id) if origin == SCRIPT_ORIGIN_DOCUMENT else {}
-    return document_scripts.host_get_named_python_script(
-        name=name, origin=origin, known_hash=known_hash, user_scripts=user_scripts, document_scripts=doc_scripts
-    )
+    return document_scripts.host_get_named_python_script(name=name, origin=origin, known_hash=known_hash, user_scripts=user_scripts, document_scripts=doc_scripts)
 
 
-def handle_tool_call_frame(
-    response: dict[str, Any],
-    *,
-    stdin_write: Callable[[bytes], None],
-    allowed_tools: frozenset[str] | None = None,
-    caller: str = "script",
-    script_session_id: str | None = None,
-    cancel: SendCancellation | None = None,
-) -> bool:
+def handle_tool_call_frame(response: dict[str, Any], *, stdin_write: Callable[[bytes], None], allowed_tools: frozenset[str] | None = None, caller: str = "script", script_session_id: str | None = None, cancel: SendCancellation | None = None) -> bool:
     """Handle a worker ``tool_call`` frame. Returns True if the host should keep reading."""
     if response.get("type") != "tool_call":
         return False
@@ -554,11 +481,7 @@ def handle_tool_call_frame(
             frame["code"] = code
         return frame
 
-    def _reply(
-        payload: dict[str, Any],
-        *,
-        failure_log: str = "venv tool_call reply failed (worker pipe closed)",
-    ) -> None:
+    def _reply(payload: dict[str, Any], *, failure_log: str = "venv tool_call reply failed (worker pipe closed)") -> None:
         try:
             frame = pack_pickle_frame(payload, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         except IpcFrameError as exc:
@@ -566,9 +489,7 @@ def handle_tool_call_frame(
             frame = pack_pickle_frame(_error_frame(str(exc)), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
         except Exception as exc:
             # Unpicklable tool result. Fall back to sending an error frame instead of hanging.
-            frame = pack_pickle_frame(
-                _error_frame(f"Result not serializable: {exc}"), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES
-            )
+            frame = pack_pickle_frame(_error_frame(f"Result not serializable: {exc}"), max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
 
         # A broken worker pipe makes stdin_write raise (ValueError when writing to
         # a closed file, or OSError). Log it and do not let it escape: an escaping
@@ -591,21 +512,11 @@ def handle_tool_call_frame(
     # idle. The same scope the LLM frame receives refuses the call and tells
     # the child to end with USER_STOPPED.
     if is_cancelled(cancel):
-        _reply(
-            _error_frame("Stopped by user.", code="USER_STOPPED"),
-            failure_log="venv tool_call USER_STOPPED reply failed (worker pipe closed)",
-        )
+        _reply(_error_frame("Stopped by user.", code="USER_STOPPED"), failure_log="venv tool_call USER_STOPPED reply failed (worker pipe closed)")
         return True
 
     try:
-        res = execute_tool(
-            tool_name,
-            args,
-            caller=caller,
-            allowed_tools=allowed_tools,
-            script_session_id=script_session_id,
-            send_cancellation=cancel,
-        )
+        res = execute_tool(tool_name, args, caller=caller, allowed_tools=allowed_tools, script_session_id=script_session_id, send_cancellation=cancel)
         tool_response = {"status": "ok", "id": call_id, "result": res}
     except Exception as exc:
         log.exception("venv tool_call %s failed", tool_name)

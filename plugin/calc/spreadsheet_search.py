@@ -41,17 +41,7 @@ def configure_search_descriptor(desc: Any, text: str, *, regex: bool = False, ca
     desc.SearchCaseSensitive = case_sensitive
 
 
-def search_spreadsheet_cells(
-    doc: Any,
-    pattern: str,
-    *,
-    regex: bool = False,
-    case_sensitive: bool = False,
-    max_results: int = 50,
-    all_sheets: bool = True,
-    sheet_name: str | None = None,
-    cancel: SendCancellation | None = None,
-) -> list[dict[str, Any]]:
+def search_spreadsheet_cells(doc: Any, pattern: str, *, regex: bool = False, case_sensitive: bool = False, max_results: int = 50, all_sheets: bool = True, sheet_name: str | None = None, cancel: SendCancellation | None = None) -> list[dict[str, Any]]:
     """Search a Calc document for *pattern*; return match dicts with sheet, cell, value. Long values are truncated to 200 characters with a trailing "…"."""
     if not pattern:
         return []

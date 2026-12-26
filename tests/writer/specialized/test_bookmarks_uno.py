@@ -5,12 +5,7 @@ import zipfile
 import uno
 
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    native_writer_tool_context,
-    pinned_writer_tool_context,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, native_writer_tool_context, pinned_writer_tool_context, with_native_doc
 from types import SimpleNamespace
 
 from plugin.writer.specialized.bookmarks import BookmarkDelete, BookmarkService

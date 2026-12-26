@@ -6,6 +6,7 @@
 
 Tip: `_oor` once returned None, so ElementTree emitted ``<node None="...">``; keep the helper test.
 """
+
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -34,9 +35,7 @@ def test_generate_standalone_config_dialogs_preserves_siblings(tmp_path):
     dialogs_dir.mkdir()
     (dialogs_dir / "SettingsDialog.xdl").write_text("<x/>", encoding="utf-8")
     (dialogs_dir / "old_gone.xdl").write_text("<x/>", encoding="utf-8")
-    modules = [
-        {"name": "vision", "config_dialog": {"id": "VisionSettingsDialog"}, "config": {}},
-    ]
+    modules = [{"name": "vision", "config_dialog": {"id": "VisionSettingsDialog"}, "config": {}}]
     ids = generate_standalone_config_dialogs(modules, str(tmp_path))
     assert ids == ["VisionSettingsDialog"]
     names = {p.name for p in dialogs_dir.glob("*.xdl")}

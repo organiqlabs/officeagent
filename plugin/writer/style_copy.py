@@ -31,18 +31,35 @@ log = logging.getLogger("writeragent.writer")
 # FollowStyle is not in the direct-value walk: paragraph clones set it explicitly
 # (even when inherited), and a new page style's FollowStyle must stay itself
 # (copying the source's would chain the clone into the source's next style).
-_CLONE_SKIP_PROPS = frozenset({
-    "Name", "DisplayName", "IsPhysical", "IsUserDefined", "Category",
-    "ParentStyle", "FollowStyle", "IsInUse", "UserDefinedAttributes",
-    "CharDiffHeight", "CharDiffHeightAsian", "CharDiffHeightComplex",
-    # Header/footer XText is read-only (PropertyAttribute.READONLY, attrs 17)
-    # and must not be assigned onto the clone. Listing the names here keeps
-    # that true if a future LibreOffice drops READONLY. Flow is copied by
-    # page._copy_page_regions, not by setPropertyValue. No TypeClass.INTERFACE
-    # filter: this walk also clones paragraph and character styles.
-    "HeaderText", "HeaderTextLeft", "HeaderTextRight", "HeaderTextFirst",
-    "FooterText", "FooterTextLeft", "FooterTextRight", "FooterTextFirst",
-})
+_CLONE_SKIP_PROPS = frozenset(
+    {
+        "Name",
+        "DisplayName",
+        "IsPhysical",
+        "IsUserDefined",
+        "Category",
+        "ParentStyle",
+        "FollowStyle",
+        "IsInUse",
+        "UserDefinedAttributes",
+        "CharDiffHeight",
+        "CharDiffHeightAsian",
+        "CharDiffHeightComplex",
+        # Header/footer XText is read-only (PropertyAttribute.READONLY, attrs 17)
+        # and must not be assigned onto the clone. Listing the names here keeps
+        # that true if a future LibreOffice drops READONLY. Flow is copied by
+        # page._copy_page_regions, not by setPropertyValue. No TypeClass.INTERFACE
+        # filter: this walk also clones paragraph and character styles.
+        "HeaderText",
+        "HeaderTextLeft",
+        "HeaderTextRight",
+        "HeaderTextFirst",
+        "FooterText",
+        "FooterTextLeft",
+        "FooterTextRight",
+        "FooterTextFirst",
+    }
+)
 
 
 def copy_direct_style_properties(source: Any, dest: Any) -> tuple[list[str], list[str]]:

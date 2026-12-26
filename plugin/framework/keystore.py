@@ -136,19 +136,12 @@ class _KeystoreBackend(Protocol):
 
 @final
 class _GError(ctypes.Structure):
-    _fields_ = [
-        ("domain", ctypes.c_uint32),
-        ("code", ctypes.c_int),
-        ("message", ctypes.c_char_p),
-    ]
+    _fields_ = [("domain", ctypes.c_uint32), ("code", ctypes.c_int), ("message", ctypes.c_char_p)]
 
 
 @final
 class _SecretSchemaAttribute(ctypes.Structure):
-    _fields_ = [
-        ("name", ctypes.c_char_p),
-        ("type", ctypes.c_int),
-    ]
+    _fields_ = [("name", ctypes.c_char_p), ("type", ctypes.c_int)]
 
 
 @final
@@ -218,33 +211,15 @@ class _LibSecret:
         self._g_error_free.restype = None
 
         self._lookupv_sync = libsecret.secret_password_lookupv_sync
-        self._lookupv_sync.argtypes = [
-            ctypes.POINTER(_SecretSchema),
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.POINTER(_GError)),
-        ]
+        self._lookupv_sync.argtypes = [ctypes.POINTER(_SecretSchema), ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(_GError))]
         self._lookupv_sync.restype = ctypes.c_void_p
 
         self._storev_sync = libsecret.secret_password_storev_sync
-        self._storev_sync.argtypes = [
-            ctypes.POINTER(_SecretSchema),
-            ctypes.c_void_p,
-            ctypes.c_char_p,
-            ctypes.c_char_p,
-            ctypes.c_char_p,
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.POINTER(_GError)),
-        ]
+        self._storev_sync.argtypes = [ctypes.POINTER(_SecretSchema), ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(_GError))]
         self._storev_sync.restype = ctypes.c_int
 
         self._clearv_sync = libsecret.secret_password_clearv_sync
-        self._clearv_sync.argtypes = [
-            ctypes.POINTER(_SecretSchema),
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.POINTER(_GError)),
-        ]
+        self._clearv_sync.argtypes = [ctypes.POINTER(_SecretSchema), ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(_GError))]
         self._clearv_sync.restype = ctypes.c_int
 
         # Non-prompting search (no SECRET_SEARCH_UNLOCK) used to tell a missing
@@ -255,13 +230,7 @@ class _LibSecret:
         # item from a missing one, so a cancelled prompt reads as no key.
         self._searchv_sync = getattr(libsecret, "secret_password_searchv_sync", None)
         if self._searchv_sync is not None:
-            self._searchv_sync.argtypes = [
-                ctypes.POINTER(_SecretSchema),
-                ctypes.c_void_p,
-                ctypes.c_int,
-                ctypes.c_void_p,
-                ctypes.POINTER(ctypes.POINTER(_GError)),
-            ]
+            self._searchv_sync.argtypes = [ctypes.POINTER(_SecretSchema), ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(_GError))]
             self._searchv_sync.restype = ctypes.c_void_p
 
         libgio = ctypes.CDLL("libgio-2.0.so.0")
@@ -315,12 +284,7 @@ class _LibSecret:
         The table stores raw pointers into *keepalive*, which this frame holds until the unref.
         """
         table = self._g_hash_table_new(self._g_str_hash, self._g_str_equal)
-        keepalive = [
-            ctypes.c_char_p(b"service"),
-            ctypes.c_char_p(SERVICE.encode("utf-8")),
-            ctypes.c_char_p(b"username"),
-            ctypes.c_char_p(name.encode("utf-8")),
-        ]
+        keepalive = [ctypes.c_char_p(b"service"), ctypes.c_char_p(SERVICE.encode("utf-8")), ctypes.c_char_p(b"username"), ctypes.c_char_p(name.encode("utf-8"))]
         self._g_hash_table_insert(table, ctypes.cast(keepalive[0], ctypes.c_void_p), ctypes.cast(keepalive[1], ctypes.c_void_p))
         self._g_hash_table_insert(table, ctypes.cast(keepalive[2], ctypes.c_void_p), ctypes.cast(keepalive[3], ctypes.c_void_p))
         try:
@@ -333,22 +297,12 @@ class _LibSecret:
         cancellable = None
         unregister: Callable[[Callable[[], None]], None] | None = None
         if cancel is not None:
-            cancellable = _Cancellable(
-                self._g_cancellable_new,
-                self._g_cancellable_cancel,
-                self._g_cancellable_is_cancelled,
-                self._g_object_unref,
-            )
+            cancellable = _Cancellable(self._g_cancellable_new, self._g_cancellable_cancel, self._g_cancellable_is_cancelled, self._g_object_unref)
             cancel.register_on_cancel(cancellable.cancel)
             unregister = cancel.unregister_on_cancel
         try:
             with self._attrs(name) as table:
-                ptr = self._lookupv_sync(
-                    ctypes.byref(self._schema),
-                    table,
-                    cancellable.ptr if cancellable is not None else None,
-                    ctypes.byref(err),
-                )
+                ptr = self._lookupv_sync(ctypes.byref(self._schema), table, cancellable.ptr if cancellable is not None else None, ctypes.byref(err))
                 if err and cancellable is not None and cancellable.is_cancelled():
                     # Raise KeystoreStopped (a KeystoreLocked subclass) rather than
                     # KeystoreError: a plain KeystoreError is cached as None for the
@@ -388,15 +342,7 @@ class _LibSecret:
         label_bytes = f"{SERVICE}: {name}".encode("utf-8")
         value_bytes = value.encode("utf-8")
         with self._attrs(name) as table:
-            ok = self._storev_sync(
-                ctypes.byref(self._schema),
-                table,
-                None,
-                label_bytes,
-                value_bytes,
-                None,
-                ctypes.byref(err),
-            )
+            ok = self._storev_sync(ctypes.byref(self._schema), table, None, label_bytes, value_bytes, None, ctypes.byref(err))
             self._raise_gerror(err)
             if not ok:
                 raise KeystoreError("secret_password_storev_sync returned FALSE")
@@ -448,12 +394,7 @@ class _WinCredentials:
 
         self._cred_struct = _CREDENTIALW
         self._cred_read = advapi32.CredReadW
-        self._cred_read.argtypes = [
-            wintypes.LPCWSTR,
-            wintypes.DWORD,
-            wintypes.DWORD,
-            ctypes.POINTER(ctypes.POINTER(_CREDENTIALW)),
-        ]
+        self._cred_read.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.POINTER(_CREDENTIALW))]
         self._cred_read.restype = wintypes.BOOL
 
         self._cred_write = advapi32.CredWriteW
@@ -530,14 +471,7 @@ class _MacKeychain:
 
         self._cf_dict_create = cf.CFDictionaryCreate
         self._cf_dict_create.restype = ctypes.c_void_p
-        self._cf_dict_create.argtypes = (
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_int32,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        )
+        self._cf_dict_create.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 
         self._cf_str_create = cf.CFStringCreateWithCString
         self._cf_str_create.restype = ctypes.c_void_p
@@ -600,14 +534,7 @@ class _MacKeychain:
                 values.append(ref)
                 if is_owned and ref:
                     owned.append(ref)
-            return self._cf_dict_create(
-                None,
-                (ctypes.c_void_p * len(kwargs))(*keys),
-                (ctypes.c_void_p * len(kwargs))(*values),
-                len(kwargs),
-                self._key_callbacks,
-                self._val_callbacks,
-            )
+            return self._cf_dict_create(None, (ctypes.c_void_p * len(kwargs))(*keys), (ctypes.c_void_p * len(kwargs))(*values), len(kwargs), self._key_callbacks, self._val_callbacks)
         finally:
             # CFDictionaryCreate retains values via kCFTypeDictionaryValueCallBacks;
             # release our +1 refs (not borrowed _k() constants) on success and error.
@@ -616,13 +543,7 @@ class _MacKeychain:
 
     def get(self, name: str, cancel: SendCancellation | None = None) -> str | None:
         # macOS Keychain has no cancellable read, so Stop leaves the prompt open.
-        q = self._create_query(
-            kSecClass=self._k("kSecClassGenericPassword"),
-            kSecMatchLimit=self._k("kSecMatchLimitOne"),
-            kSecAttrService=SERVICE,
-            kSecAttrAccount=name,
-            kSecReturnData=True,
-        )
+        q = self._create_query(kSecClass=self._k("kSecClassGenericPassword"), kSecMatchLimit=self._k("kSecMatchLimitOne"), kSecAttrService=SERVICE, kSecAttrAccount=name, kSecReturnData=True)
         data = ctypes.c_void_p()
         try:
             status = int(self._sec_item_copy_matching(q, ctypes.byref(data)))
@@ -633,10 +554,7 @@ class _MacKeychain:
             if status != 0:
                 raise KeystoreError(f"OSStatus {status}")
             try:
-                return ctypes.string_at(
-                    self._cf_data_get_byte_ptr(data),
-                    self._cf_data_get_length(data),
-                ).decode("utf-8")
+                return ctypes.string_at(self._cf_data_get_byte_ptr(data), self._cf_data_get_length(data)).decode("utf-8")
             except UnicodeDecodeError as exc:
                 raise KeystoreError(f"Invalid UTF-8 in secret {name!r}: {exc}") from exc
         finally:
@@ -648,12 +566,7 @@ class _MacKeychain:
     def set(self, name: str, value: str) -> None:
         # SecItemAdd fails with errSecDuplicateItem (-25299) if the item already exists.
         self.delete(name)
-        q = self._create_query(
-            kSecClass=self._k("kSecClassGenericPassword"),
-            kSecAttrService=SERVICE,
-            kSecAttrAccount=name,
-            kSecValueData=value,
-        )
+        q = self._create_query(kSecClass=self._k("kSecClassGenericPassword"), kSecAttrService=SERVICE, kSecAttrAccount=name, kSecValueData=value)
         try:
             status = int(self._sec_item_add(q, None))
             if status != 0:
@@ -663,11 +576,7 @@ class _MacKeychain:
                 self._cf_release(q)
 
     def delete(self, name: str) -> None:
-        q = self._create_query(
-            kSecClass=self._k("kSecClassGenericPassword"),
-            kSecAttrService=SERVICE,
-            kSecAttrAccount=name,
-        )
+        q = self._create_query(kSecClass=self._k("kSecClassGenericPassword"), kSecAttrService=SERVICE, kSecAttrAccount=name)
         try:
             status = int(self._sec_item_delete(q))
             if status not in (0, -25300):  # errSecItemNotFound
@@ -762,11 +671,7 @@ def _answer_without_read(name: str) -> Any:
     return _UNSET
 
 
-def _read_backend(
-    backend: _KeystoreBackend,
-    name: str,
-    cancel: SendCancellation | None,
-) -> tuple[str | None, bool]:
+def _read_backend(backend: _KeystoreBackend, name: str, cancel: SendCancellation | None) -> tuple[str | None, bool]:
     """Read *name* from *backend* and update cache/lock state; returns (value, was_locked)."""
     global _store_locked_at
     try:

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Throttle for child-side embedding maintain heartbeats."""
+
 from __future__ import annotations
 
 import time

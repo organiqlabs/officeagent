@@ -160,13 +160,7 @@ def test_load_writeragent_config_reads_comment_header(tmp_path: Path) -> None:
 def test_resolve_api_key_env_wins() -> None:
     preset = _preset("deepseek")
     config = {"api_keys_by_endpoint": {preset.normalized_url: "from-file"}}
-    got = probe.resolve_api_key_for_preset(
-        preset,
-        env={"DEEPSEEK_API_KEY": " from-env "},
-        config_data=config,
-        secret_reader=_forbid,
-        secret_locked=_forbid,
-    )
+    got = probe.resolve_api_key_for_preset(preset, env={"DEEPSEEK_API_KEY": " from-env "}, config_data=config, secret_reader=_forbid, secret_locked=_forbid)
     assert got.key == "from-env"
     assert got.source == "env:DEEPSEEK_API_KEY"
     assert got.missing_reason == ""
@@ -177,13 +171,7 @@ def test_resolve_api_key_plaintext_and_legacy_slot() -> None:
     legacy = preset.normalized_url + "/"
     assert legacy != preset.normalized_url
     assert normalize_endpoint_url(legacy) == preset.normalized_url
-    got = probe.resolve_api_key_for_preset(
-        preset,
-        env={},
-        config_data={"api_keys_by_endpoint": {legacy: "legacy-plain"}},
-        secret_reader=_forbid,
-        secret_locked=_forbid,
-    )
+    got = probe.resolve_api_key_for_preset(preset, env={}, config_data={"api_keys_by_endpoint": {legacy: "legacy-plain"}}, secret_reader=_forbid, secret_locked=_forbid)
     assert got.key == "legacy-plain"
     assert got.source == "writeragent.json"
 
@@ -197,13 +185,7 @@ def test_resolve_api_key_keystore_ref() -> None:
         seen.append(name)
         return "from-keystore"
 
-    got = probe.resolve_api_key_for_preset(
-        preset,
-        env={},
-        config_data={"api_keys_by_endpoint": {preset.normalized_url: ref}},
-        secret_reader=reader,
-        secret_locked=_forbid,
-    )
+    got = probe.resolve_api_key_for_preset(preset, env={}, config_data={"api_keys_by_endpoint": {preset.normalized_url: ref}}, secret_reader=reader, secret_locked=_forbid)
     assert seen == [f"api_key:{preset.normalized_url}"]
     assert got.key == "from-keystore"
     assert got.source == "writeragent.json (keystore)"
@@ -213,13 +195,7 @@ def test_resolve_api_key_keystore_ref() -> None:
 def test_resolve_api_key_locked() -> None:
     preset = _preset("google")
     ref = "keystore:00ff00aa"
-    got = probe.resolve_api_key_for_preset(
-        preset,
-        env={},
-        config_data={"api_keys_by_endpoint": {preset.normalized_url: ref}},
-        secret_reader=lambda _name: None,
-        secret_locked=lambda _name: True,
-    )
+    got = probe.resolve_api_key_for_preset(preset, env={}, config_data={"api_keys_by_endpoint": {preset.normalized_url: ref}}, secret_reader=lambda _name: None, secret_locked=lambda _name: True)
     assert got.key == ""
     assert "keyring locked" in got.missing_reason
     assert preset.label in got.missing_reason
@@ -228,23 +204,11 @@ def test_resolve_api_key_locked() -> None:
 
 
 def test_resolve_api_key_local_and_missing() -> None:
-    local = probe.resolve_api_key_for_preset(
-        _preset("ollama"),
-        env={},
-        config_data={},
-        secret_reader=_forbid,
-        secret_locked=_forbid,
-    )
+    local = probe.resolve_api_key_for_preset(_preset("ollama"), env={}, config_data={}, secret_reader=_forbid, secret_locked=_forbid)
     assert local.key == ""
     assert local.source == "local (no key required)"
     assert local.missing_reason == ""
-    hosted = probe.resolve_api_key_for_preset(
-        _preset("deepseek"),
-        env={},
-        config_data={},
-        secret_reader=_forbid,
-        secret_locked=_forbid,
-    )
+    hosted = probe.resolve_api_key_for_preset(_preset("deepseek"), env={}, config_data={}, secret_reader=_forbid, secret_locked=_forbid)
     assert hosted.key == ""
     assert "DeepSeek" in hosted.missing_reason
     assert "DEEPSEEK_API_KEY" in hosted.missing_reason
@@ -270,10 +234,7 @@ def test_resolve_model_precedence() -> None:
     assert per_provider == {"google": "gem-x", "xai": "grok-x"}
     with pytest.raises(ValueError, match="unknown provider"):
         probe.parse_model_overrides(["not-a-provider=x"])
-    model, source = probe.resolve_model_for_preset(
-        xai,
-        config_data={f"model_lru@{xai.normalized_url}": ["(Enter API Key to load models)", "grok-4"]},
-    )
+    model, source = probe.resolve_model_for_preset(xai, config_data={f"model_lru@{xai.normalized_url}": ["(Enter API Key to load models)", "grok-4"]})
     assert model == "grok-4"
     assert source == "writeragent.json"
     model, source = probe.resolve_model_for_preset(xai, config_data={"endpoint": xai.url, "text_model": "grok-from-settings"})
@@ -334,12 +295,7 @@ def _byte(prev: object, curr: object) -> int:
 
 def test_compare_request_prefix_stable_append() -> None:
     prev = {"tools": [{"type": "function"}], "system": "rules", "messages": [{"role": "user", "content": "a"}]}
-    curr = {
-        "tools": [{"type": "function"}],
-        "system": "rules",
-        "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}],
-        "max_tokens": 32,
-    }
+    curr = {"tools": [{"type": "function"}], "system": "rules", "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}], "max_tokens": 32}
     diff = probe.compare_request_prefix(prev, curr)
     assert diff.stable is True
     assert diff.shared_messages == 1
@@ -356,7 +312,7 @@ def test_compare_request_prefix_message_byte() -> None:
     assert diff.stable is False
     assert diff.first_diff_section == "messages[1]"
     assert diff.first_diff_byte == _byte(prev_message, curr_message)
-    assert _canon(prev_message)[diff.first_diff_byte:diff.first_diff_byte + 1] == b"e"
+    assert _canon(prev_message)[diff.first_diff_byte : diff.first_diff_byte + 1] == b"e"
 
 
 def test_compare_request_prefix_system_hoist() -> None:
@@ -398,12 +354,7 @@ def test_compare_request_prefix_shrunk() -> None:
 
 
 def test_parse_usage_metrics_deepseek() -> None:
-    metrics = probe.parse_usage_metrics({
-        "prompt_tokens": 10,
-        "completion_tokens": 2,
-        "prompt_cache_hit_tokens": 8,
-        "prompt_cache_miss_tokens": 2,
-    })
+    metrics = probe.parse_usage_metrics({"prompt_tokens": 10, "completion_tokens": 2, "prompt_cache_hit_tokens": 8, "prompt_cache_miss_tokens": 2})
     assert metrics.cache_read_tokens == 8
     assert metrics.cache_read_field == "prompt_cache_hit_tokens"
     assert metrics.cache_miss_tokens == 2
@@ -412,12 +363,7 @@ def test_parse_usage_metrics_deepseek() -> None:
 
 
 def test_parse_usage_metrics_openai_cached_tokens() -> None:
-    metrics = probe.parse_usage_metrics({
-        "prompt_tokens": 10,
-        "completion_tokens": 3,
-        "prompt_tokens_details": {"cached_tokens": 4},
-        "completion_tokens_details": {"reasoning_tokens": 1},
-    })
+    metrics = probe.parse_usage_metrics({"prompt_tokens": 10, "completion_tokens": 3, "prompt_tokens_details": {"cached_tokens": 4}, "completion_tokens_details": {"reasoning_tokens": 1}})
     assert metrics.cache_read_tokens == 4
     assert metrics.cache_read_field == "prompt_tokens_details.cached_tokens"
     assert metrics.reasoning_tokens == 1
@@ -426,23 +372,14 @@ def test_parse_usage_metrics_openai_cached_tokens() -> None:
 def test_parse_usage_metrics_prefers_anthropic_when_both_fields_present() -> None:
     from plugin.framework.client.shim_helpers import cache_read_count
 
-    usage = {
-        "cache_read_input_tokens": 7,
-        "prompt_tokens_details": {"cached_tokens": 3},
-        "prompt_cache_hit_tokens": 1,
-    }
+    usage = {"cache_read_input_tokens": 7, "prompt_tokens_details": {"cached_tokens": 3}, "prompt_cache_hit_tokens": 1}
     metrics = probe.parse_usage_metrics(usage)
     assert metrics.cache_read_tokens == cache_read_count(usage) == 7
     assert metrics.cache_read_field == "cache_read_input_tokens"
 
 
 def test_parse_usage_metrics_anthropic() -> None:
-    metrics = probe.parse_usage_metrics({
-        "input_tokens": 11,
-        "output_tokens": 5,
-        "cache_read_input_tokens": 7,
-        "cache_creation_input_tokens": 3,
-    })
+    metrics = probe.parse_usage_metrics({"input_tokens": 11, "output_tokens": 5, "cache_read_input_tokens": 7, "cache_creation_input_tokens": 3})
     assert metrics.prompt_tokens == 11
     assert metrics.completion_tokens == 5
     assert metrics.cache_read_tokens == 7
@@ -451,12 +388,7 @@ def test_parse_usage_metrics_anthropic() -> None:
 
 
 def test_parse_usage_metrics_bool_and_missing() -> None:
-    metrics = probe.parse_usage_metrics({
-        "cache_read_input_tokens": True,
-        "prompt_tokens": True,
-        "completion_tokens": False,
-        "prompt_tokens_details": {"cached_tokens": True},
-    })
+    metrics = probe.parse_usage_metrics({"cache_read_input_tokens": True, "prompt_tokens": True, "completion_tokens": False, "prompt_tokens_details": {"cached_tokens": True}})
     assert metrics.cache_read_tokens is None
     assert metrics.cache_read_field == ""
     assert metrics.prompt_tokens is None
@@ -547,14 +479,7 @@ def test_probe_recorder_captures_wire_body_without_auth_values() -> None:
     recorder = probe.ProbeRecorder()
     recorder.attach(client)
     try:
-        outcome = probe.dispatch_case(
-            "reasoning_effort_named",
-            client,
-            recorder,
-            preset,
-            probe.ProbeArgs(),
-            [SENTINEL],
-        )
+        outcome = probe.dispatch_case("reasoning_effort_named", client, recorder, preset, probe.ProbeArgs(), [SENTINEL])
     finally:
         client.close_connection()
     assert seen["authorization"] == f"Bearer {SENTINEL}"
@@ -607,9 +532,7 @@ def _openai_sse(text: str) -> _BytesResponse:
 
 
 def _openai_tool_sse(name: str, call_id: str, arguments: str, content: str = "") -> _BytesResponse:
-    delta: dict[str, object] = {
-        "tool_calls": [{"index": 0, "id": call_id, "type": "function", "function": {"name": name, "arguments": arguments}}],
-    }
+    delta: dict[str, object] = {"tool_calls": [{"index": 0, "id": call_id, "type": "function", "function": {"name": name, "arguments": arguments}}]}
     if content:
         delta["content"] = content
     return _sse_response([{"choices": [{"delta": delta, "finish_reason": "tool_calls"}]}])
@@ -682,12 +605,7 @@ def test_named_effort_reports_failure_after_effort_learned() -> None:
 
     try:
         _run_probed_case(preset, model, "interleaved_thinking", send)
-        outcome = _run_probed_case(
-            preset,
-            model,
-            "reasoning_effort_named",
-            lambda *_a, **_k: _BytesResponse(500, "Internal Server Error", b'{"error":{"message":"boom"}}'),
-        )
+        outcome = _run_probed_case(preset, model, "reasoning_effort_named", lambda *_a, **_k: _BytesResponse(500, "Internal Server Error", b'{"error":{"message":"boom"}}'))
     finally:
         _clear_effort_memory(endpoint, model)
     assert outcome.status == "FAIL"
@@ -704,126 +622,61 @@ def test_interleaved_thinking_names_missing_client_field() -> None:
 
 
 def test_mid_conversation_system_fails_when_anthropic_hoists_without_echo() -> None:
-    outcome = _run_probed_case(
-        _preset("anthropic"),
-        "claude-probe-hoist",
-        "mid_conversation_system",
-        lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "hello"}}),
-    )
+    outcome = _run_probed_case(_preset("anthropic"), "claude-probe-hoist", "mid_conversation_system", lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "hello"}}))
     assert outcome.status == "FAIL"
     assert "hoisted" in outcome.reason
 
 
 def test_numeric_effort_fails_when_client_drops_it() -> None:
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-flash",
-        "reasoning_effort_numeric",
-        lambda *_a, **_k: _openai_sse("391"),
-    )
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-flash", "reasoning_effort_numeric", lambda *_a, **_k: _openai_sse("391"))
     assert outcome.status == "FAIL"
     assert "did not reach the wire" in outcome.reason
 
 
 def test_interleaved_thinking_anthropic_without_replay_is_unsupported() -> None:
-    thinking = {
-        "type": "content_block_delta",
-        "delta": {"type": "thinking_delta", "thinking": "the prefix stays stable"},
-    }
-    tool_use = {
-        "type": "content_block_start",
-        "index": 1,
-        "content_block": {"type": "tool_use", "id": "toolu_1", "name": "lookup_fact", "input": {}},
-    }
-    outcome = _run_probed_case(
-        _preset("anthropic"),
-        "claude-probe-replay",
-        "interleaved_thinking",
-        lambda *_a, **_k: _anthropic_sse(thinking, tool_use),
-    )
+    thinking = {"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "the prefix stays stable"}}
+    tool_use = {"type": "content_block_start", "index": 1, "content_block": {"type": "tool_use", "id": "toolu_1", "name": "lookup_fact", "input": {}}}
+    outcome = _run_probed_case(_preset("anthropic"), "claude-probe-replay", "interleaved_thinking", lambda *_a, **_k: _anthropic_sse(thinking, tool_use))
     assert outcome.status == "UNSUPPORTED"
     assert "does not replay" in outcome.reason
 
 
 def test_interleaved_thinking_fails_without_lookup_fact() -> None:
-    stream = _sse_response([
-        {"choices": [{"delta": {"reasoning_content": "thinking"}}]},
-        {"choices": [{"delta": {"content": "CONTINUED"}, "finish_reason": "stop"}]},
-    ])
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-chat",
-        "interleaved_thinking",
-        lambda *_a, **_k: stream,
-    )
+    stream = _sse_response([{"choices": [{"delta": {"reasoning_content": "thinking"}}]}, {"choices": [{"delta": {"content": "CONTINUED"}, "finish_reason": "stop"}]}])
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "interleaved_thinking", lambda *_a, **_k: stream)
     assert outcome.status == "FAIL"
     assert "did not call lookup_fact" in outcome.reason
 
 
 def test_max_tokens_truncation_requires_length_finish() -> None:
     turns = iter([_openai_sse("Short."), _openai_sse("RECOVERED")])
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-chat",
-        "max_tokens_truncation",
-        lambda *_a, **_k: next(turns),
-    )
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "max_tokens_truncation", lambda *_a, **_k: next(turns))
     assert outcome.status == "FAIL"
     assert "cap was not hit" in outcome.reason
 
 
 def test_multi_round_tool_loop_requires_status_and_final_answer() -> None:
-    turns = iter([
-        _openai_tool_sse("get_order_id", "c1", "{\"customer\":\"Ada\"}"),
-        _openai_tool_sse("get_order_id", "c2", "{\"customer\":\"Ada\"}"),
-        _openai_sse("Your order is ORD-4821."),
-    ])
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-chat",
-        "multi_round_tool_loop",
-        lambda *_a, **_k: next(turns),
-    )
+    turns = iter([_openai_tool_sse("get_order_id", "c1", '{"customer":"Ada"}'), _openai_tool_sse("get_order_id", "c2", '{"customer":"Ada"}'), _openai_sse("Your order is ORD-4821.")])
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "multi_round_tool_loop", lambda *_a, **_k: next(turns))
     assert outcome.status == "FAIL"
 
 
 def test_multi_round_tool_loop_fails_when_final_turn_is_tool_call() -> None:
-    turns = iter([
-        _openai_tool_sse("get_order_id", f"c{idx}", "{\"customer\":\"Ada\"}", content="shipped ORD-4821")
-        for idx in range(4)
-    ])
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-chat",
-        "multi_round_tool_loop",
-        lambda *_a, **_k: next(turns),
-    )
+    turns = iter([_openai_tool_sse("get_order_id", f"c{idx}", '{"customer":"Ada"}', content="shipped ORD-4821") for idx in range(4)])
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "multi_round_tool_loop", lambda *_a, **_k: next(turns))
     assert outcome.status == "FAIL"
     assert outcome.reason.startswith("4 tool rounds;")
 
 
 def test_tool_error_recovery_requires_fallback_figure() -> None:
-    turns = iter([
-        _openai_tool_sse("read_section", "c1", "{\"section_name\":\"Budget\"}"),
-        _openai_sse("The Budget section was not found."),
-    ])
-    outcome = _run_probed_case(
-        _preset("deepseek"),
-        "deepseek-chat",
-        "tool_error_recovery",
-        lambda *_a, **_k: next(turns),
-    )
+    turns = iter([_openai_tool_sse("read_section", "c1", '{"section_name":"Budget"}'), _openai_sse("The Budget section was not found.")])
+    outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "tool_error_recovery", lambda *_a, **_k: next(turns))
     assert outcome.status == "FAIL"
 
 
 def test_user_image_input_requires_one_word_red() -> None:
     text = "I cannot see images; primary colors are red, yellow, blue."
-    outcome = _run_probed_case(
-        _preset("anthropic"),
-        "claude-x",
-        "user_image_input",
-        lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}),
-    )
+    outcome = _run_probed_case(_preset("anthropic"), "claude-x", "user_image_input", lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}))
     assert outcome.status == "FAIL"
 
 
@@ -847,24 +700,21 @@ def _length_empty() -> _BytesResponse:
 
 
 def _openai_parallel_tools() -> _BytesResponse:
-    return _sse_response([
-        {"choices": [{"delta": {"tool_calls": [
-            {"index": 0, "id": "call_temp", "type": "function", "function": {"name": "get_city_temperature", "arguments": "{\"city\":\"Tokyo\"}"}},
-        ]}}]},
-        {"choices": [{"delta": {"tool_calls": [
-            {"index": 1, "id": "call_tz", "type": "function", "function": {"name": "get_city_timezone", "arguments": "{\"city\":\"Tokyo\"}"}},
-        ]}, "finish_reason": "tool_calls"}]},
-    ])
+    return _sse_response(
+        [
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_temp", "type": "function", "function": {"name": "get_city_temperature", "arguments": '{"city":"Tokyo"}'}}]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 1, "id": "call_tz", "type": "function", "function": {"name": "get_city_timezone", "arguments": '{"city":"Tokyo"}'}}]}, "finish_reason": "tool_calls"}]},
+        ]
+    )
 
 
 def _budget_reply(case: str, turn: int) -> _BytesResponse:
     if case == "max_tokens_truncation" and turn == 1:
         return _sse_response([{"choices": [{"delta": {"content": "Prompt caching reuses a stable prefix."}, "finish_reason": "length"}]}])
     if case == "interleaved_thinking" and turn == 1:
-        return _sse_response([
-            {"choices": [{"delta": {"reasoning_content": "the prefix stays stable"}}]},
-            {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_fact", "type": "function", "function": {"name": "lookup_fact", "arguments": "{\"topic\":\"prefix_cache\"}"}}]}, "finish_reason": "tool_calls"}]},
-        ])
+        return _sse_response(
+            [{"choices": [{"delta": {"reasoning_content": "the prefix stays stable"}}]}, {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_fact", "type": "function", "function": {"name": "lookup_fact", "arguments": '{"topic":"prefix_cache"}'}}]}, "finish_reason": "tool_calls"}]}]
+        )
     if case == "parallel_tool_calls" and turn == 1:
         return _openai_parallel_tools()
     if case == "parallel_tool_calls":
@@ -920,7 +770,7 @@ def test_parallel_tool_calls_names_the_single_call() -> None:
 
     def send(method: str, path: str, body: object, headers: dict[str, str] | None = None, *_args: object, **_kwargs: object) -> _BytesResponse:
         seen.append(_request_json(body))
-        return _openai_tool_sse("get_city_temperature", "call_1", "{\"city\":\"Tokyo\"}")
+        return _openai_tool_sse("get_city_temperature", "call_1", '{"city":"Tokyo"}')
 
     outcome = _run_probed_case(_preset("deepseek"), "deepseek-chat", "parallel_tool_calls", send)
     assert outcome.status == "FAIL"
@@ -945,14 +795,7 @@ def test_parallel_tool_calls_leaves_anthropic_body_without_the_flag() -> None:
 
 def test_parallel_tool_calls_responses_sends_flag() -> None:
     """Pins the outbound flag only. The SSE reply is not a Responses stream."""
-    preset = probe.EndpointPreset(
-        label="OpenAI",
-        url="https://api.openai.com/v1",
-        provider="openai",
-        normalized_url=normalize_endpoint_url("https://api.openai.com/v1"),
-        requires_key=True,
-        env_vars=(),
-    )
+    preset = probe.EndpointPreset(label="OpenAI", url="https://api.openai.com/v1", provider="openai", normalized_url=normalize_endpoint_url("https://api.openai.com/v1"), requires_key=True, env_vars=())
     seen: list[dict[str, object]] = []
 
     def send(method: str, path: str, body: object, headers: dict[str, str] | None = None, *_args: object, **_kwargs: object) -> _BytesResponse:
@@ -966,26 +809,13 @@ def test_parallel_tool_calls_responses_sends_flag() -> None:
 
 
 def test_mid_conversation_system_unsupported_when_hoisted_rule_is_obeyed() -> None:
-    outcome = _run_probed_case(
-        _preset("anthropic"),
-        "claude-probe-hoist-obey",
-        "mid_conversation_system",
-        lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "hello there ZETA-9"}}),
-    )
+    outcome = _run_probed_case(_preset("anthropic"), "claude-probe-hoist-obey", "mid_conversation_system", lambda *_a, **_k: _anthropic_sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "hello there ZETA-9"}}))
     assert outcome.status == "UNSUPPORTED"
     assert "hoisted" in outcome.reason
     assert "echoed ZETA-9" in outcome.reason
 
 
-@pytest.mark.parametrize("case", [
-    "interleaved_thinking",
-    "mid_conversation_system",
-    "user_image_input",
-    "parallel_tool_calls",
-    "multi_round_tool_loop",
-    "tool_error_recovery",
-    "max_tokens_truncation",
-])
+@pytest.mark.parametrize("case", ["interleaved_thinking", "mid_conversation_system", "user_image_input", "parallel_tool_calls", "multi_round_tool_loop", "tool_error_recovery", "max_tokens_truncation"])
 def test_empty_length_turn_reports_output_budget(case: str) -> None:
     """An empty length finish is the shared budget FAIL, including the early checks."""
     preset = _preset("deepseek")
@@ -1021,20 +851,9 @@ def test_prompt_requires_one_endpoint(capsys: pytest.CaptureFixture[str], monkey
 
 def test_report_matrix_keeps_both_endpoints() -> None:
     def report(endpoint: str, status: probe.Status) -> probe.ProviderReport:
-        return probe.ProviderReport(
-            "deepseek",
-            "DeepSeek",
-            endpoint,
-            "deepseek-chat",
-            "env:DEEPSEEK_API_KEY",
-            "",
-            [probe.CaseOutcome("c", status, "", {})],
-        )
+        return probe.ProviderReport("deepseek", "DeepSeek", endpoint, "deepseek-chat", "env:DEEPSEEK_API_KEY", "", [probe.CaseOutcome("c", status, "", {})])
 
-    payload = probe.build_report_payload([
-        report("https://api.deepseek.com", "PASS"),
-        report("https://api.deepseek.com/beta", "FAIL"),
-    ])
+    payload = probe.build_report_payload([report("https://api.deepseek.com", "PASS"), report("https://api.deepseek.com/beta", "FAIL")])
     matrix = payload["matrix"]
     assert set(matrix) == {"deepseek", "https://api.deepseek.com/beta"}
     assert matrix["https://api.deepseek.com/beta"]["c"]["status"] == "FAIL"

@@ -49,21 +49,14 @@ If the user provides a personal writing sample or style preference, match that r
 
 # Scope rules sit on the heading rather than in HUMANIZER_GUIDANCE so the guidance body stays a
 # generic style list; the heading decides where it applies (document prose, not chat replies).
-HUMANIZER_PROMPT_HEADING = (
-    "[HUMANIZER GUIDANCE — user-enabled; for prose you write or rewrite in the document (body, cell, slide, or shape); "
-    "not chat replies or minimal \"fix this\" corrections (spelling/grammar in the current sentence).]"
-)
+HUMANIZER_PROMPT_HEADING = '[HUMANIZER GUIDANCE — user-enabled; for prose you write or rewrite in the document (body, cell, slide, or shape); not chat replies or minimal "fix this" corrections (spelling/grammar in the current sentence).]'
 
 
 def format_humanizer_guidance_prompt_block() -> str:
     """Return fenced humanizer guidance if enabled in settings, else empty string."""
     try:
         if framework_config.get_config("chatbot.humanizer_enabled"):
-            return fenced_data_block(
-                HUMANIZER_PROMPT_HEADING,
-                HUMANIZER_GUIDANCE.strip(),
-                tag="humanizer",
-            )
+            return fenced_data_block(HUMANIZER_PROMPT_HEADING, HUMANIZER_GUIDANCE.strip(), tag="humanizer")
     except Exception:
         log.exception("Failed to inject humanizer guidance")
     return ""

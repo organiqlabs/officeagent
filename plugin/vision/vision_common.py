@@ -35,6 +35,7 @@ def docling_too_old(version: str) -> bool:
     match = re.match(r"(\d+)\.(\d+)", version)
     return match is not None and (int(match[1]), int(match[2])) < DOCLING_MIN_VERSION
 
+
 # Financial statements and comparison tables often exceed 50 body rows.
 MAX_TABLE_ROWS = 200
 
@@ -271,20 +272,11 @@ OCR_BACKENDS: dict[str, OcrBackend] = {
     "rapidocr_openvino": _rapidocr("openvino", "openvino", "openvino"),
     "rapidocr_paddle": _rapidocr("paddle", "paddle", "paddlepaddle"),
     "rapidocr_torch": _rapidocr("torch", "torch", "torch"),
-    "easyocr": OcrBackend(
-        "EasyOcrOptions",
-        ("easyocr",),
-        install_hint="pip install easyocr",
-        threshold_field="confidence_threshold",
-    ),
+    "easyocr": OcrBackend("EasyOcrOptions", ("easyocr",), install_hint="pip install easyocr", threshold_field="confidence_threshold"),
     "tesseract": OcrBackend(
         "TesseractCliOcrOptions",
         programs=TESSERACT_PROGRAMS,
-        install_hint=(
-            "Install the Tesseract OCR program with its eng and osd language data (Linux: your package manager; "
-            "macOS: Homebrew or MacPorts; Windows: the UB Mannheim installer). OfficeAgent looks for tesseract "
-            "on PATH and in its default install folder."
-        ),
+        install_hint=("Install the Tesseract OCR program with its eng and osd language data (Linux: your package manager; macOS: Homebrew or MacPorts; Windows: the UB Mannheim installer). OfficeAgent looks for tesseract on PATH and in its default install folder."),
         startup_errors=("Tesseract is not available",),
     ),
     "nemotron": OcrBackend(
@@ -293,11 +285,7 @@ OCR_BACKENDS: dict[str, OcrBackend] = {
         ("nemotron_ocr",),
         # startup_errors below still catches non-x86_64 Linux ("only supported on x86_64 machines").
         sys_platform="linux",
-        install_hint=(
-            "Nemotron OCR runs in a Python venv set up for it: Linux x86_64 with an NVIDIA GPU, a CUDA build "
-            "of PyTorch, and pip install nemotron-ocr (Docling 2.151 also checks for Python 3.12 and CUDA 13). "
-            "Point Settings → Python at that venv."
-        ),
+        install_hint=("Nemotron OCR runs in a Python venv set up for it: Linux x86_64 with an NVIDIA GPU, a CUDA build of PyTorch, and pip install nemotron-ocr (Docling 2.151 also checks for Python 3.12 and CUDA 13). Point Settings → Python at that venv."),
         # NemotronOcrModel.validate_runtime (docling/models/stages/ocr/nemotron_ocr_model.py) raises RuntimeError
         # for the platform, Python, CUDA and device checks; NemotronOcrModel.__init__ re-raises a failed
         # nemotron_ocr.inference import as "Nemotron OCR is not installed".
@@ -381,13 +369,7 @@ def _cell_int(cell: Any, *names: str, default: int = 0) -> int:
     return default
 
 
-def table_from_span_cells(
-    cells: list[Any],
-    num_rows: int,
-    num_cols: int,
-    *,
-    name: str,
-) -> dict[str, Any] | None:
+def table_from_span_cells(cells: list[Any], num_rows: int, num_cols: int, *, name: str) -> dict[str, Any] | None:
     """Build a rectangular table dict with spans from cell objects with row/col offsets."""
     if num_rows <= 0 or num_cols <= 0:
         return None
@@ -413,14 +395,7 @@ def table_from_span_cells(
         spans.append({"row": row, "col": col, "rowspan": rowspan, "colspan": colspan})
     total_rows = max(0, num_rows - 1)
     truncated = total_rows > MAX_TABLE_ROWS
-    out: dict[str, Any] = {
-        "name": name,
-        "columns": list(grid[0]),
-        "rows": [list(row) for row in grid[1:]],
-        "spans": spans,
-        "truncated": truncated,
-        "total_rows": total_rows,
-    }
+    out: dict[str, Any] = {"name": name, "columns": list(grid[0]), "rows": [list(row) for row in grid[1:]], "spans": spans, "truncated": truncated, "total_rows": total_rows}
     if truncated:
         out["hint"] = "Table shows the first rows of total_rows."
     return out

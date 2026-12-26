@@ -39,6 +39,7 @@ def test_jedi_completions_mapping(monkeypatch):
 
     # Assert that jedi.Script was called with expected arguments and environment
     from plugin.scripting.venv.venv_sandbox import apply_auto_imports
+
     expected_code, lines_added = apply_auto_imports("def ")
     assert mock_jedi.Script.call_args.args == (expected_code,)
     assert mock_jedi.Script.call_args.kwargs["environment"] is not None
@@ -46,20 +47,8 @@ def test_jedi_completions_mapping(monkeypatch):
 
     # Assert correct structure of returned items
     assert len(res["items"]) == 2
-    assert res["items"][0] == {
-        "label": "my_func",
-        "kind": "function",
-        "insertText": "my_func",
-        "detail": "def my_func(x)",
-        "documentation": "This is a function docstring.",
-    }
-    assert res["items"][1] == {
-        "label": "MyClass",
-        "kind": "class",
-        "insertText": "MyClass",
-        "detail": "class MyClass",
-        "documentation": "This is a class docstring.",
-    }
+    assert res["items"][0] == {"label": "my_func", "kind": "function", "insertText": "my_func", "detail": "def my_func(x)", "documentation": "This is a function docstring."}
+    assert res["items"][1] == {"label": "MyClass", "kind": "class", "insertText": "MyClass", "detail": "class MyClass", "documentation": "This is a class docstring."}
 
 
 def test_jedi_graceful_fallback(monkeypatch):
@@ -155,6 +144,7 @@ def test_jedi_completions_caps_docstrings(monkeypatch):
 def test_monaco_api_get_completions_drops_stale_request(monkeypatch):
     api = ej.EditorApi()
     mock_jedi_session = MagicMock()
+
     # Simulate a slow request that completes after generation advances
     def slow_completions(*args, **kwargs):
         api._completion_gen += 1  # newer request arrives

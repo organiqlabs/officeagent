@@ -140,11 +140,5 @@ def reject_stale_session(handler: Any, msg: Any = None) -> bool:
     req_id = msg.get("id") if isinstance(msg, dict) else None
     log.info("[MCP] stale session id %r (current=%r) — 404", incoming, current)
     # Drain any unread body (when msg was not parsed yet) and close cleanly.
-    write_http_json_and_close(
-        handler,
-        404,
-        wire_types.jsonrpc_failure(req_id, wire_types.INVALID_REQUEST, _SESSION_EXPIRED_MSG),
-        extra_headers=send_mcp_response_headers,
-        drain=msg is None,
-    )
+    write_http_json_and_close(handler, 404, wire_types.jsonrpc_failure(req_id, wire_types.INVALID_REQUEST, _SESSION_EXPIRED_MSG), extra_headers=send_mcp_response_headers, drain=msg is None)
     return True

@@ -8,65 +8,24 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.recorded_edit import (
-    edit_is_recorded,
-    edit_review_wait_seconds,
-    flag_style_unreviewed,
-    flag_tracked,
-    flag_untracked,
-    flag_untracked_delete,
-    get_agent_edit_review_mode,
-    paragraph_redline_author,
-    record_write,
-    review_recording_enabled,
-    run_in_review_session,
-)
+from plugin.writer.recorded_edit import edit_is_recorded, edit_review_wait_seconds, flag_style_unreviewed, flag_tracked, flag_untracked, flag_untracked_delete, get_agent_edit_review_mode, paragraph_redline_author, record_write, review_recording_enabled, run_in_review_session
 
 
-@pytest.mark.parametrize(
-    "raw,expected",
-    [
-        ("off", "off"),
-        ("record", "record"),
-        ("wait", "wait"),
-        ("RECORD", "record"),
-        (" Wait ", "wait"),
-        ("bogus", "off"),
-        ("", "off"),
-        (None, "off"),
-    ],
-)
+@pytest.mark.parametrize("raw,expected", [("off", "off"), ("record", "record"), ("wait", "wait"), ("RECORD", "record"), (" Wait ", "wait"), ("bogus", "off"), ("", "off"), (None, "off")])
 def test_get_agent_edit_review_mode(raw, expected):
     with patch("plugin.framework.config.get_config", return_value=raw):
         assert get_agent_edit_review_mode() == expected
 
 
-@pytest.mark.parametrize(
-    "mode,recording",
-    [
-        ("off", False),
-        ("record", True),
-        ("wait", True),
-    ],
-)
+@pytest.mark.parametrize("mode,recording", [("off", False), ("record", True), ("wait", True)])
 def test_review_recording_enabled(mode, recording):
     with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode):
         assert review_recording_enabled() is recording
 
 
-@pytest.mark.parametrize(
-    "mode,timeout,expected",
-    [
-        ("off", 900, 0),
-        ("record", 900, 0),
-        ("wait", 900, 900),
-        ("wait", 0, 0),
-        ("wait", -5, 0),
-    ],
-)
+@pytest.mark.parametrize("mode,timeout,expected", [("off", 900, 0), ("record", 900, 0), ("wait", 900, 900), ("wait", 0, 0), ("wait", -5, 0)])
 def test_edit_review_wait_seconds(mode, timeout, expected):
-    with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode), \
-         patch("plugin.framework.config.get_config", return_value=timeout):
+    with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode), patch("plugin.framework.config.get_config", return_value=timeout):
         assert edit_review_wait_seconds() == expected
 
 
@@ -114,18 +73,10 @@ def test_flag_tracked_without_message_has_no_leading_space(mode):
 def test_flag_untracked_replaced_pending_survives_mode_off():
     doc = MagicMock()
     doc.getPropertyValue.side_effect = lambda name: False if name == "RecordChanges" else None
-    with (
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"),
-        patch("plugin.writer.recorded_edit.is_writer", return_value=True),
-    ):
+    with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"), patch("plugin.writer.recorded_edit.is_writer", return_value=True):
         with_pending = {"status": "ok"}
         flag_untracked(with_pending, doc, "replaced pending", replaced_pending=True)
-        assert with_pending == {
-            "status": "ok",
-            "pending_review": True,
-            "tracked": False,
-            "warning": "replaced pending Do not accept or reject it yourself.",
-        }
+        assert with_pending == {"status": "ok", "pending_review": True, "tracked": False, "warning": "replaced pending Do not accept or reject it yourself."}
 
         without_pending = {"status": "ok"}
         flag_untracked(without_pending, doc, "not recording", replaced_pending=False)
@@ -134,12 +85,7 @@ def test_flag_untracked_replaced_pending_survives_mode_off():
 
 @pytest.mark.parametrize(
     "mode,recording,pass_doc,expected",
-    [
-        pytest.param("off", True, True, True, id="off_recording_doc_flags"),
-        pytest.param("off", False, True, False, id="off_nonrecording_doc_does_not_flag"),
-        pytest.param("off", False, False, False, id="off_no_doc_does_not_flag"),
-        pytest.param("record", False, False, True, id="record_no_doc_flags"),
-    ],
+    [pytest.param("off", True, True, True, id="off_recording_doc_flags"), pytest.param("off", False, True, False, id="off_nonrecording_doc_does_not_flag"), pytest.param("off", False, False, False, id="off_no_doc_does_not_flag"), pytest.param("record", False, False, True, id="record_no_doc_flags")],
 )
 def test_flag_style_unreviewed(mode, recording, pass_doc, expected):
     doc = MagicMock()
@@ -164,26 +110,17 @@ def test_flag_untracked_delete(mode, recording, is_writer_doc, expected):
     doc = MagicMock()
     doc.getPropertyValue.side_effect = lambda name: recording if name == "RecordChanges" else None
     result = {"status": "ok"}
-    with (
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode),
-        patch("plugin.writer.recorded_edit.is_writer", return_value=is_writer_doc),
-    ):
+    with patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value=mode), patch("plugin.writer.recorded_edit.is_writer", return_value=is_writer_doc):
         flag_untracked_delete(result, doc, "chart")
     assert (result.get("tracked") is False and "warning" in result) is expected
 
 
 def test_paragraph_redline_author_uses_agent_in_review_and_office_when_off():
     ctx = MagicMock()
-    with (
-        patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True),
-        patch("plugin.writer.recorded_edit.review_authors.office_author", return_value="Alice Smith"),
-    ):
+    with patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True), patch("plugin.writer.recorded_edit.review_authors.office_author", return_value="Alice Smith"):
         assert paragraph_redline_author(ctx) == "OfficeAgent"
 
-    with (
-        patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=False),
-        patch("plugin.writer.recorded_edit.review_authors.office_author", return_value="Alice Smith"),
-    ):
+    with patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=False), patch("plugin.writer.recorded_edit.review_authors.office_author", return_value="Alice Smith"):
         assert paragraph_redline_author(ctx) == "Alice Smith"
 
 
@@ -232,9 +169,7 @@ def test_run_in_review_session_skips_redline_snapshot_while_user_records():
         patch("plugin.writer.edit_review.is_recording_changes", return_value=True),
         patch("plugin.writer.edit_review._review_scan.snapshot_redline_ids") as snap,
     ):
-        result, recording = run_in_review_session(
-            doc, MagicMock(), lambda review: review.record_mutation(apply_fn)
-        )
+        result, recording = run_in_review_session(doc, MagicMock(), lambda review: review.record_mutation(apply_fn))
 
     assert result == "done"
     assert recording is True
@@ -244,15 +179,9 @@ def test_run_in_review_session_skips_redline_snapshot_while_user_records():
 
 def test_edit_is_recorded_uses_review_snapshot():
     doc = MagicMock()
-    with (
-        patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=False),
-        patch("plugin.writer.recorded_edit.is_recording_changes", return_value=False),
-    ):
+    with patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=False), patch("plugin.writer.recorded_edit.is_recording_changes", return_value=False):
         assert edit_is_recorded(doc, review=True) is True
         assert edit_is_recorded(doc, review=None) is False
 
-    with (
-        patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True),
-        patch("plugin.writer.recorded_edit.is_recording_changes", return_value=False),
-    ):
+    with patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True), patch("plugin.writer.recorded_edit.is_recording_changes", return_value=False):
         assert edit_is_recorded(doc, review=False) is False

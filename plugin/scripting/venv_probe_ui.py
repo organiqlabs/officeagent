@@ -9,14 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable
 
-from plugin.chatbot.dialogs import (
-    get_control_text,
-    get_optional,
-    load_writeragent_dialog_detail,
-    msgbox,
-    set_control_enabled,
-    set_control_text,
-)
+from plugin.chatbot.dialogs import get_control_text, get_optional, load_writeragent_dialog_detail, msgbox, set_control_enabled, set_control_text
 from plugin.framework.uno_listeners import BaseActionListener
 from plugin.framework.i18n import N_, _
 from plugin.framework.queue_executor import main
@@ -68,15 +61,7 @@ class VenvProbeProgressDialog:
         self._log_parts = []
         self._pumping = False
 
-    def run_modal_probe(
-        self,
-        probe_fn: ProbeFn,
-        *,
-        title: str | None = None,
-        success_title: str | None = None,
-        failure_title: str | None = None,
-        append_log: bool = False,
-    ) -> None:
+    def run_modal_probe(self, probe_fn: ProbeFn, *, title: str | None = None, success_title: str | None = None, failure_title: str | None = None, append_log: bool = False) -> None:
         """Show a modal dialog and run *probe_fn(on_display, on_status)* in a worker."""
         try:
             if not self._create_dialog(title=title):
@@ -127,12 +112,7 @@ class VenvProbeProgressDialog:
         dlg, detail = load_writeragent_dialog_detail("PythonTestProgressDialog", self._ctx)
         if dlg is None:
             log.warning("Failed to load PythonTestProgressDialog: %s", detail)
-            msgbox(
-                self._ctx,
-                _("Python Test"),
-                _("Could not open the Python test progress dialog."),
-                box_type=3,
-            )
+            msgbox(self._ctx, _("Python Test"), _("Could not open the Python test progress dialog."), box_type=3)
             return False
         self._dlg = dlg
         if title:
@@ -246,14 +226,7 @@ class ScriptingVenvTestListener(BaseActionListener):
     _include_vector_search: bool
     _include_audio: bool
 
-    def __init__(
-        self,
-        ctx: Any,
-        dlg: Any,
-        *,
-        include_vector_search: bool = True,
-        include_audio: bool = True,
-    ) -> None:
+    def __init__(self, ctx: Any, dlg: Any, *, include_vector_search: bool = True, include_audio: bool = True) -> None:
         self._ctx = ctx
         self._dlg = dlg
         self._include_vector_search = include_vector_search
@@ -274,17 +247,6 @@ class ScriptingVenvTestListener(BaseActionListener):
         raw = get_control_text(path_ctrl) if path_ctrl else ""
 
         def probe(on_display: Callable[[str], None], on_status: Callable[[str], None]) -> tuple[bool, str]:
-            return probe_venv_path_with_progress(
-                raw,
-                on_display,
-                on_status=on_status,
-                extra_lines_after_header=(cython_status,),
-                include_vector_search=self._include_vector_search,
-                include_audio=self._include_audio,
-            )
+            return probe_venv_path_with_progress(raw, on_display, on_status=on_status, extra_lines_after_header=(cython_status,), include_vector_search=self._include_vector_search, include_audio=self._include_audio)
 
-        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(
-            probe,
-            success_title=N_("Venv OK"),
-            failure_title=N_("Venv check failed"),
-        )
+        VenvProbeProgressDialog(self._ctx, parent_dlg=self._dlg).run_modal_probe(probe, success_title=N_("Venv OK"), failure_title=N_("Venv check failed"))

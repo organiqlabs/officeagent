@@ -201,12 +201,7 @@ def test_append_default_is_replace():
     notes_page = _NotesPage(notes_shape)
     slide = _Slide(notes_page)
     ctx = _ctx()
-    prepared = prepare_tool_call(
-        SetSpeakerNotes(),
-        SimpleNamespace(doc_type="impress", caller=None),
-        "slide_set_notes",
-        {"text": "new", "page": 0},
-    )
+    prepared = prepare_tool_call(SetSpeakerNotes(), SimpleNamespace(doc_type="impress", caller=None), "slide_set_notes", {"text": "new", "page": 0})
     assert prepared.error is None
     with patch("plugin.draw.notes.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (slide, 0)
@@ -215,14 +210,7 @@ def test_append_default_is_replace():
     assert notes_shape.getString() == "new"
 
 
-@pytest.mark.parametrize(
-    ("page_arg", "active_page_index"),
-    [
-        pytest.param(2, 0, id="explicit-page"),
-        pytest.param(None, 1, id="omitted-page-uses-active"),
-        pytest.param(None, None, id="omitted-page-falls-back"),
-    ],
-)
+@pytest.mark.parametrize(("page_arg", "active_page_index"), [pytest.param(2, 0, id="explicit-page"), pytest.param(None, 1, id="omitted-page-uses-active"), pytest.param(None, None, id="omitted-page-falls-back")])
 def test_resolution_passes_page_and_active_index(page_arg, active_page_index):
     slide = _Slide(_NotesPage(_NotesShape("ok")))
     ctx = _ctx(active_page_index=active_page_index)

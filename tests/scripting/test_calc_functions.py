@@ -22,28 +22,11 @@ from plugin.scripting.venv.calc_functions_util import DIV0_NAN, NA_NAN, nan_erro
 def test_conditional_aggregates():
     assert calc.sumif([5.0, 12.0, 3.0, 15.0, 8.0], ">10", [1.0, 2.0, 3.0, 4.0, 5.0]) == 6.0
 
-    assert (
-        calc.sumifs(
-            [1.0, 2.0, 3.0, 4.0, 5.0],
-            [5.0, 12.0, 3.0, 15.0, 8.0],
-            ">5",
-            [5.0, 12.0, 3.0, 15.0, 8.0],
-            "<=12",
-        )
-        == 7.0
-    )
+    assert calc.sumifs([1.0, 2.0, 3.0, 4.0, 5.0], [5.0, 12.0, 3.0, 15.0, 8.0], ">5", [5.0, 12.0, 3.0, 15.0, 8.0], "<=12") == 7.0
 
     assert calc.countif([5.0, 12.0, 3.0, 15.0, 8.0], "<=5") == 2.0
 
-    assert (
-        calc.countifs(
-            [5.0, 12.0, 3.0, 15.0, 8.0],
-            ">5",
-            [1.0, 2.0, 3.0, 4.0, 5.0],
-            "<10",
-        )
-        == 3.0
-    )
+    assert calc.countifs([5.0, 12.0, 3.0, 15.0, 8.0], ">5", [1.0, 2.0, 3.0, 4.0, 5.0], "<10") == 3.0
 
     assert abs(calc.averageif([5.0, 12.0, 3.0, 15.0, 8.0], ">5", [1.0, 2.0, 3.0, 4.0, 5.0]) - 11.0 / 3.0) < 1e-9
 
@@ -179,22 +162,10 @@ def test_helper_names_complete():
 
 
 def test_bucket_all_tuples_disjoint_and_match_helper_names():
-    from plugin.scripting.venv import (
-        calc_functions_a_c,
-        calc_functions_d_h,
-        calc_functions_i_m,
-        calc_functions_n_s,
-        calc_functions_t_z,
-    )
+    from plugin.scripting.venv import calc_functions_a_c, calc_functions_d_h, calc_functions_i_m, calc_functions_n_s, calc_functions_t_z
     from plugin.scripting.venv.calc_functions import HELPER_NAMES
 
-    buckets = [
-        calc_functions_a_c.__all__,
-        calc_functions_d_h.__all__,
-        calc_functions_i_m.__all__,
-        calc_functions_n_s.__all__,
-        calc_functions_t_z.__all__,
-    ]
+    buckets = [calc_functions_a_c.__all__, calc_functions_d_h.__all__, calc_functions_i_m.__all__, calc_functions_n_s.__all__, calc_functions_t_z.__all__]
     total_len = sum(len(b) for b in buckets)
     union = set().union(*buckets)
     assert len(union) == total_len
@@ -245,15 +216,7 @@ def test_15_more_helpers():
     assert calc.code("A") == 65.0
 
     # Database
-    db = [
-        ["Tree", "Height", "Age", "Yield", "Profit"],
-        ["Apple", 18.0, 20.0, 14.0, 105.0],
-        ["Pear", 12.0, 12.0, 10.0, 96.0],
-        ["Cherry", 13.0, 7.0, 8.0, 105.0],
-        ["Apple", 14.0, 15.0, 10.0, 75.0],
-        ["Pear", 9.0, 8.0, 8.0, 77.0],
-        ["Apple", 8.0, 9.0, 6.0, 45.0],
-    ]
+    db = [["Tree", "Height", "Age", "Yield", "Profit"], ["Apple", 18.0, 20.0, 14.0, 105.0], ["Pear", 12.0, 12.0, 10.0, 96.0], ["Cherry", 13.0, 7.0, 8.0, 105.0], ["Apple", 14.0, 15.0, 10.0, 75.0], ["Pear", 9.0, 8.0, 8.0, 77.0], ["Apple", 8.0, 9.0, 6.0, 45.0]]
     crit = [["Tree", "Height"], ["Apple", ">10"]]
     assert calc.dcount(db, "Yield", crit) == 2.0
     assert calc.dsum(db, "Profit", crit) == 180.0
@@ -274,6 +237,7 @@ def test_dsum_numeric_looking_header_is_a_name():
     assert calc.dsum(db, 1, crit) == 15.0
     named = [["2024", "Name"], [5.0, "A"], [15.0, "B"]]
     assert calc.dsum(named, "2024", crit) == 15.0
+
 
 def test_financial_group_a():
     # Basic math validation - dates represented as strings/floats are accepted
@@ -311,20 +275,26 @@ def test_financial_group_a():
 
     assert not math.isnan(calc.disc(43831, 43983, 95, 100))
 
+
 def test_pearson():
     from plugin.scripting.calc_functions import pearson
+
     res = pearson([1, 2, 3], [1, 2, 3])
     assert math.isclose(res, 1.0, abs_tol=1e-5)
     assert math.isnan(pearson([1], [1]))
 
+
 def test_percentrank():
     from plugin.scripting.calc_functions import percentrank
+
     res = percentrank([1, 2, 3, 4], 3)
     assert math.isclose(res, 0.666, abs_tol=1e-2)
     assert math.isnan(percentrank([1, 2, 3, 4], 5))
 
+
 def test_permut():
     from plugin.scripting.calc_functions import permut
+
     res = permut(5, 2)
     assert res == 20.0
     assert math.isnan(permut(2, 5))
@@ -337,52 +307,70 @@ def test_permut():
     assert permut(1000, 10) == float(math.perm(1000, 10))
     assert permut(10, 0) == 1.0
 
+
 def test_poisson():
     from plugin.scripting.calc_functions import poisson
+
     res_pmf = poisson(2, 2, False)
     assert math.isclose(res_pmf, 0.27067, abs_tol=1e-4)
     res_cdf = poisson(2, 2, True)
     assert math.isclose(res_cdf, 0.67667, abs_tol=1e-4)
 
+
 def test_prob():
     from plugin.scripting.calc_functions import prob
+
     res = prob([1, 2, 3], [0.2, 0.3, 0.5], 2)
     assert math.isclose(res, 0.3, abs_tol=1e-5)
     res2 = prob([1, 2, 3], [0.2, 0.3, 0.5], 1, 2)
     assert math.isclose(res2, 0.5, abs_tol=1e-5)
 
+
 def test_standardize():
     from plugin.scripting.calc_functions import standardize
+
     res = standardize(42, 40, 1.5)
     assert math.isclose(res, 1.33333, abs_tol=1e-4)
 
+
 def test_tdist():
     from plugin.scripting.calc_functions import tdist
+
     res = tdist(1.96, 60, 2)
     assert math.isclose(res, 0.0546, abs_tol=1e-4)
 
+
 def test_tinv():
     from plugin.scripting.calc_functions import tinv
+
     res = tinv(0.0546, 60)
     assert math.isclose(res, 1.96, abs_tol=1e-2)
 
+
 def test_ttest():
     from plugin.scripting.calc_functions import ttest
+
     res = ttest([1, 2, 3], [1.1, 2.1, 3.1], 2, 1)
     assert not math.isnan(res)
 
+
 def test_weibull():
     from plugin.scripting.calc_functions import weibull
+
     res = weibull(105, 20, 100, True)
     assert math.isclose(res, 0.9295, abs_tol=1e-4)
 
+
 def test_ztest():
     from plugin.scripting.calc_functions import ztest
+
     res = ztest([3, 6, 7, 8, 6, 5, 4, 2, 1, 9], 4)
     assert math.isclose(res, 0.0905, abs_tol=1e-4)
 
+
 def test_asc():
     from plugin.scripting.calc_functions import asc
+
     res = asc("Ｅｘｃｅｌ　Ｐｙｔｈｏｎ")
     assert res == "Excel Python"
 
@@ -394,16 +382,20 @@ def test_clean():
     assert calc.clean("A B") == "A B"
     assert isinstance(calc.clean(float("nan")), float) and math.isnan(calc.clean(float("nan")))
 
+
 def test_dollar():
     assert calc.dollar(1234.567) == "$1,234.57"
     assert calc.dollar(1234.567, 1) == "$1,234.6"
 
+
 def test_encodeurl():
     assert calc.encodeurl("http://example.com") == "http%3A%2F%2Fexample.com"
+
 
 def test_fixed():
     assert calc.fixed(1234.567) == "1,234.57"
     assert calc.fixed(1234.567, 1, True) == "1234.6"
+
 
 def test_jis():
     assert calc.jis("test") == "ｔｅｓｔ"
@@ -412,6 +404,7 @@ def test_jis():
 def test_t():
     assert calc.t("test") == "test"
     assert calc.t(123) == ""
+
 
 def test_textafter():
     assert calc.textafter("a-b-c", "-") == "b-c"
@@ -434,6 +427,7 @@ def test_textafter():
     assert math.isnan(calc.textafter("a-b-c", "-", 0))
     assert math.isnan(calc.textafter("a-b-c", "-", "invalid"))
 
+
 def test_textbefore():
     assert calc.textbefore("a-b-c", "-") == "a"
     assert calc.textbefore("a-b-c", "-", 2) == "a-b"
@@ -455,28 +449,35 @@ def test_textbefore():
     assert math.isnan(calc.textbefore("a-b-c", "-", 0))
     assert math.isnan(calc.textbefore("a-b-c", "-", "invalid"))
 
+
 def test_textsplit():
     assert calc.textsplit("a-b-c", "-") == [["a", "b", "c"]]
     assert calc.textsplit("a-b;c-d", "-", ";") == [["a", "b"], ["c", "d"]]
+
 
 def test_unichar():
     assert calc.unichar(65) == "A"
     assert math.isnan(calc.unichar(-1))
 
+
 def test_unicode():
     assert calc.unicode("A") == 65
     assert math.isnan(calc.unicode(""))
 
+
 def test_besseli():
     import scipy.special
+
     assert math.isclose(calc.besseli(1.5, 1), scipy.special.iv(1, 1.5))
     assert math.isclose(calc.besseli(0.0, 1), scipy.special.iv(1, 0.0))
     assert math.isnan(calc.besseli(1.5, -1))
     with pytest.raises(ValueError):
         calc.besseli("invalid", 1)
 
+
 def test_besselj():
     import scipy.special
+
     assert math.isclose(calc.besselj(1.5, 1), scipy.special.jv(1, 1.5))
     assert math.isclose(calc.besselj(0.0, 1), scipy.special.jv(1, 0.0))
     assert math.isnan(calc.besselj(1.5, -1))
@@ -1125,6 +1126,7 @@ def test_xmatch_and_xlookup_approximate_modes():
     assert calc.xlookup(20, dup_nums, dup_vals, search_mode=1) == 2
     assert calc.xlookup(20, dup_nums, dup_vals, search_mode=-1) == 3
 
+
 def test_xor_flattens_ranges_and_does_not_crash_on_arrays():
     assert calc.xor(True, False) is True
     assert calc.xor(True, True) is False
@@ -1555,6 +1557,7 @@ def test_subtotal_rejects_unknown_fn_and_empty_samples():
     assert calc.subtotal(11, [4.0]) == 0.0
     assert calc.subtotal(4, []) == 0.0
     assert calc.subtotal(5, []) == 0.0
+
 
 def test_kurt_and_skew():
     data = [1.0, 2.0, 4.0, 7.0, 11.0, 16.0]

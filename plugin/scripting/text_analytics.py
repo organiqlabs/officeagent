@@ -21,7 +21,6 @@ _TEXT_VENV_EXPORTS = frozenset({"analyze_text", "check_diagnostics", "run_text_a
 install_lazy_exports(globals(), "text_analytics", _TEXT_VENV_EXPORTS)
 
 
-
 def is_text_analytics_result(value: Any) -> bool:
     """True when *value* looks like a text analytics helper result."""
     if not isinstance(value, dict):
@@ -31,18 +30,14 @@ def is_text_analytics_result(value: Any) -> bool:
     helper = value.get("helper")
 
     if status == "error":
-        return str(value.get("code") or "") in ("TEXT_ANALYTICS_ERROR", "UNKNOWN_HELPER") or (
-            isinstance(helper, str) and helper in names("text")
-        )
+        return str(value.get("code") or "") in ("TEXT_ANALYTICS_ERROR", "UNKNOWN_HELPER") or (isinstance(helper, str) and helper in names("text"))
     if is_text_diagnostics(helper):
         return status == "ok"
     if status != "ok":
         return False
     # Our results have a top-level "result" with known keys, or the helper dispatch shape.
     res = value.get("result")
-    if isinstance(res, dict) and any(k in res for k in (
-        "readability", "descriptive_stats", "entities", "key_phrases", "topics", "sentiment", "meta",
-    )):
+    if isinstance(res, dict) and any(k in res for k in ("readability", "descriptive_stats", "entities", "key_phrases", "topics", "sentiment", "meta")):
         return True
     # Also accept the narrow shapes returned by specific helpers
     return any(k in value for k in ("entities", "key_phrases", "readability", "topics", "sentiment"))
@@ -57,9 +52,7 @@ def _result_to_html_table(data: dict[str, Any]) -> str:
     rows: list[str] = []
 
     def _row(label: object, value: object) -> None:
-        rows.append(
-            f"<tr><td>{escape_for_html_insert(label)}</td><td>{escape_for_html_insert(value)}</td></tr>"
-        )
+        rows.append(f"<tr><td>{escape_for_html_insert(label)}</td><td>{escape_for_html_insert(value)}</td></tr>")
 
     rd = data.get("readability") or {}
     ds = data.get("descriptive_stats") or {}

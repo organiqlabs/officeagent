@@ -26,13 +26,7 @@ from plugin.framework.i18n import _
 
 # Top-level load keys copied into ui. title, status_ok_text, and saved_ok_text
 # stay top-level; editor_shell.js resolves the saved status itself.
-_UI_OVERRIDE_KEYS: tuple[str, ...] = (
-    "save_label",
-    "run_label",
-    "close_label",
-    "plain_text_label",
-    "data_binding_title",
-)
+_UI_OVERRIDE_KEYS: tuple[str, ...] = ("save_label", "run_label", "close_label", "plain_text_label", "data_binding_title")
 
 
 def _shared_ui_strings() -> dict[str, str]:
@@ -54,28 +48,14 @@ def _shared_ui_strings() -> dict[str, str]:
 
 
 def _data_strings() -> dict[str, str]:
-    return {
-        "data_label": _("Data:"),
-        "data_placeholder": _("A1:C1  or  A1:C1, C1:C5"),
-    }
+    return {"data_label": _("Data:"), "data_placeholder": _("A1:C1  or  A1:C1, C1:C5")}
 
 
 def _calc_cell_ui_strings() -> dict[str, str]:
     ui = _shared_ui_strings()
     ui["close_label"] = ui["cancel_label"]
     ui.update(_data_strings())
-    ui.update(
-        {
-            "plain_text_label": _("Save without =PY()"),
-            "data_binding_title": _(
-                "Calc injects `data` and `ranges` from these range(s) at runtime."
-            ),
-            "data_binding_disabled_title": _(
-                "Data ranges apply only when saving as a =PY() formula."
-            ),
-            "saved_default": _("Saved."),
-        }
-    )
+    ui.update({"plain_text_label": _("Save without =PY()"), "data_binding_title": _("Calc injects `data` and `ranges` from these range(s) at runtime."), "data_binding_disabled_title": _("Data ranges apply only when saving as a =PY() formula."), "saved_default": _("Saved.")})
     return ui
 
 
@@ -97,9 +77,7 @@ def _run_script_ui_strings() -> dict[str, str]:
             "attach_to_document_label": _("Attach to this document"),
             "attach_unavailable_no_document": attach_unavailable_label(no_document=True),
             "attach_unavailable_readonly": attach_unavailable_label(no_document=False),
-            "attach_unavailable_stale": _(
-                "Attach to this document (this document changed)"
-            ),
+            "attach_unavailable_stale": _("Attach to this document (this document changed)"),
             "create_label": _("Create"),
             "script_name_required": _("Script name cannot be empty."),
             "script_label": _("Script:"),
@@ -112,16 +90,12 @@ def _run_script_ui_strings() -> dict[str, str]:
             "export_user_only": _("Only My Scripts scripts can be exported."),
             "scripts_fallback": _("Scripts"),
             "my_scripts_fallback": _("My Scripts"),
-            "document_stale": _(
-                "Document changed — close and reopen Run Python Script to edit document scripts."
-            ),
+            "document_stale": _("Document changed — close and reopen Run Python Script to edit document scripts."),
             "loaded_script": _("Loaded script '{0}'."),
             "saving_script": _("Saving script '{0}'..."),
             "deleting_script": _("Deleting script '{0}'..."),
             "builtin_cannot_delete": _("Built-in helpers cannot be deleted."),
-            "attach_overwrite_confirm": _(
-                "A script named '{0}' already exists in this document. Overwrite?"
-            ),
+            "attach_overwrite_confirm": _("A script named '{0}' already exists in this document. Overwrite?"),
             "copy_overwrite_confirm": _("A script named '{0}' already exists in My Scripts. Overwrite?"),
             "delete_confirm": _("Are you sure you want to delete script '{0}'?"),
             "this_script": _("this script"),
@@ -134,13 +108,7 @@ def _run_script_ui_strings() -> dict[str, str]:
 
 def _latex_ui_strings() -> dict[str, str]:
     ui = _shared_ui_strings()
-    ui.update(
-        {
-            "plain_text_label": _("Insert as display block (centered paragraph)"),
-            "save_label": _("Insert"),
-            "saved_default": _("Formula inserted."),
-        }
-    )
+    ui.update({"plain_text_label": _("Insert as display block (centered paragraph)"), "save_label": _("Insert"), "saved_default": _("Formula inserted.")})
     return ui
 
 
@@ -157,11 +125,7 @@ def build_monaco_ui_strings(*, mode: str) -> dict[str, str]:
     Any other mode, including ``calc_cell``, uses the calc_cell catalog.
     A bad mode still gets labels.
     """
-    return {
-        "run_script": _run_script_ui_strings,
-        "latex": _latex_ui_strings,
-        "init_script": _init_script_ui_strings,
-    }.get(mode, _calc_cell_ui_strings)()
+    return {"run_script": _run_script_ui_strings, "latex": _latex_ui_strings, "init_script": _init_script_ui_strings}.get(mode, _calc_cell_ui_strings)()
 
 
 def enrich_monaco_load_message(msg: dict[str, Any]) -> dict[str, Any]:

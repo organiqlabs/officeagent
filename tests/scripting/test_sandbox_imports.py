@@ -21,12 +21,7 @@ from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy,
 
 def test_import_authorized_alias_uses_plugin_allowlist() -> None:
     """writeragent.X follows plugin.X. A blanket writeragent.* is ignored and public aliases are gated separately."""
-    allowed = [
-        "plugin.scripting.analysis",
-        "writeragent.*",
-        "duckdb",
-        "duckdb.*",
-    ]
+    allowed = ["plugin.scripting.analysis", "writeragent.*", "duckdb", "duckdb.*"]
     assert import_authorized("writeragent.scripting.analysis", allowed) is True
     assert import_authorized("plugin.scripting.analysis", allowed) is True
     assert import_authorized("writeragent.framework.config", allowed) is False
@@ -50,7 +45,7 @@ def test_public_plugin_imports_gate_aliases() -> None:
     assert not any("*" in e for e in PUBLIC_PLUGIN_IMPORTS)
     for entry in PUBLIC_PLUGIN_IMPORTS:
         if entry.startswith("plugin."):
-            mirror = "writeragent." + entry[len("plugin."):]
+            mirror = "writeragent." + entry[len("plugin.") :]
             assert mirror not in PUBLIC_PLUGIN_IMPORTS
     assert import_authorized("import-not-used", ()) is True
     assert import_authorized("subprocess", ()) is False
@@ -66,17 +61,7 @@ def test_public_plugin_imports_gate_aliases() -> None:
 
 
 def test_unlisted_packages_pass_default_blocklist() -> None:
-    for name in (
-        "numpy",
-        "pandas.io.formats",
-        "matplotlib.pyplot",
-        "duckdb",
-        "spacy",
-        "json",
-        "copy",
-        "platform",
-        "writeragent",
-    ):
+    for name in ("numpy", "pandas.io.formats", "matplotlib.pyplot", "duckdb", "spacy", "json", "copy", "platform", "writeragent"):
         assert import_authorized(name, BASE_BUILTIN_MODULES) is True, name
     assert import_authorized("requests", BASE_BUILTIN_MODULES) is False
     assert import_authorized("plugin.framework.config", BASE_BUILTIN_MODULES) is False
@@ -130,9 +115,7 @@ def test_writeragent_alias_authorization_matches_mirrored_plugin_entry() -> None
         if not entry.startswith("plugin."):
             continue
         alias = "writeragent." + entry[len("plugin.") :]
-        assert import_authorized(alias, ()) == import_authorized(
-            entry, ()
-        )
+        assert import_authorized(alias, ()) == import_authorized(entry, ())
     assert import_authorized("writeragent.vision", ()) is True
     assert import_authorized("plugin.vision", ()) is False
     assert import_authorized("writeragent.scripting.duckdb_sql", ()) is True
@@ -143,14 +126,7 @@ def test_parse_extra_modules_validation() -> None:
     for listed in ("os", "os.path", "posix", "nt", "socket", "subprocess.run", "multiprocessing"):
         assert parse_extra_modules(listed) == (listed,)
 
-    bad_names = [
-        "*",
-        "writeragent.*",
-        "bad-token",
-        "foo..bar",
-        "123bad",
-        "a" * 63,
-    ]
+    bad_names = ["*", "writeragent.*", "bad-token", "foo..bar", "123bad", "a" * 63]
     for bad in bad_names:
         with pytest.raises(ValueError):
             parse_extra_modules(bad)
@@ -160,38 +136,10 @@ def test_parse_extra_modules_validation() -> None:
 
 
 def test_import_authorized_default_allows_safe_stdlib() -> None:
-    for safe_mod in (
-        "io",
-        "logging",
-        "glob",
-        "zipfile",
-        "gzip",
-        "bz2",
-        "lzma",
-        "asyncio",
-        "inspect",
-        "sys",
-        "signal",
-        "concurrent.futures",
-        "pathlib",
-    ):
+    for safe_mod in ("io", "logging", "glob", "zipfile", "gzip", "bz2", "lzma", "asyncio", "inspect", "sys", "signal", "concurrent.futures", "pathlib"):
         assert import_authorized(safe_mod, ()) is True
 
-    for blocked_mod in (
-        "subprocess",
-        "pickle",
-        "importlib",
-        "builtins",
-        "ctypes",
-        "_imp",
-        "_interpreters",
-        "_interpqueues",
-        "_interpchannels",
-        "_xxsubinterpreters",
-        "_xxinterpchannels",
-        "concurrent.interpreters",
-        "concurrent.futures.interpreter",
-    ):
+    for blocked_mod in ("subprocess", "pickle", "importlib", "builtins", "ctypes", "_imp", "_interpreters", "_interpqueues", "_interpchannels", "_xxsubinterpreters", "_xxinterpchannels", "concurrent.interpreters", "concurrent.futures.interpreter"):
         assert import_authorized(blocked_mod, ()) is False
 
 
@@ -258,6 +206,7 @@ def test_import_authorized_follows_extra_modules() -> None:
 
 def test_disposal_raised_inside_a_script_call_passes_through_the_engine() -> None:
     """A UNO disposal reaches the caller as itself, not as a script failure, so document tools can re-raise it."""
+
     class DisposedException(Exception):
         pass
 

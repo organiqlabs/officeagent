@@ -18,29 +18,10 @@ import logging
 from typing import Any, cast
 
 from plugin.audio.stt_service import normalize_stt_local_model, normalize_stt_provider
-from plugin.audio.tts_voices import (
-    clean_provider_name,
-    parse_tts_speed,
-    pick_voice_id,
-    resolve_voice_context,
-    voice_choice_to_id,
-)
+from plugin.audio.tts_voices import clean_provider_name, parse_tts_speed, pick_voice_id, resolve_voice_context, voice_choice_to_id
 from plugin.framework import keystore
-from plugin.framework.config import (
-    api_key_field_text,
-    save,
-    get_config,
-    get_current_endpoint,
-    get_stored_grammar_model,
-    is_secret_patch_key,
-    migrate_secrets_to_keystore,
-    validate_patch,
-)
-from plugin.framework.client.model_fetcher import (
-    sanitize_stored_model_value,
-    get_image_model,
-    get_text_model,
-)
+from plugin.framework.config import api_key_field_text, save, get_config, get_current_endpoint, get_stored_grammar_model, is_secret_patch_key, migrate_secrets_to_keystore, validate_patch
+from plugin.framework.client.model_fetcher import sanitize_stored_model_value, get_image_model, get_text_model
 from plugin.framework.i18n import N_, _
 from plugin.framework.model_lru import is_model_combobox_placeholder, lru_config_key, next_lru_list
 from plugin.framework.queue_executor import main
@@ -50,33 +31,16 @@ from plugin.framework.worker_pool import BackgroundHandle, run_in_background
 from plugin import _manifest
 from plugin.chatbot.config_ui_helpers import endpoint_from_selector_text
 from plugin.chatbot.dialogs import msgbox
-from plugin.chatbot.settings_fields import (
-    build_module_field_specs,
-    changed_config_values,
-    spec_save_key,
-    stored_select_value,
-)
+from plugin.chatbot.settings_fields import build_module_field_specs, changed_config_values, spec_save_key, stored_select_value
 from plugin.chatbot.settings_tab_order import iter_settings_field_modules
 
 log = logging.getLogger(__name__)
 
 # English labels stored in image_default_aspect and mapped to image-tool enums.
 # Marked with N_() so gettext extracts them while values remain English strings.
-IMAGE_ASPECT_RATIO_LABELS: tuple[str, ...] = (
-    N_("Square"),
-    N_("Landscape (16:9)"),
-    N_("Portrait (9:16)"),
-    N_("Landscape (3:2)"),
-    N_("Portrait (2:3)"),
-)
+IMAGE_ASPECT_RATIO_LABELS: tuple[str, ...] = (N_("Square"), N_("Landscape (16:9)"), N_("Portrait (9:16)"), N_("Landscape (3:2)"), N_("Portrait (2:3)"))
 
-IMAGE_ASPECT_RATIO_ENUMS: dict[str, str] = {
-    "Square": "square",
-    "Landscape (16:9)": "landscape_16_9",
-    "Portrait (9:16)": "portrait_9_16",
-    "Landscape (3:2)": "landscape_3_2",
-    "Portrait (2:3)": "portrait_2_3",
-}
+IMAGE_ASPECT_RATIO_ENUMS: dict[str, str] = {"Square": "square", "Landscape (16:9)": "landscape_16_9", "Portrait (9:16)": "portrait_9_16", "Landscape (3:2)": "landscape_3_2", "Portrait (2:3)": "portrait_2_3"}
 
 
 def aspect_label_gettext(canonical: str) -> str:
@@ -100,11 +64,7 @@ def canonical_aspect_label(displayed: str) -> str:
 def get_settings_field_specs(ctx: Any) -> list[dict[str, Any]]:
     """Return field specs for Settings dialog (single source for dialog and apply keys)."""
     current_endpoint = get_current_endpoint()
-    return [
-        *_get_core_field_specs(current_endpoint),
-        *_get_image_field_specs(),
-        *_get_module_field_specs(ctx),
-    ]
+    return [*_get_core_field_specs(current_endpoint), *_get_image_field_specs(), *_get_module_field_specs(ctx)]
 
 
 def _get_core_field_specs(current_endpoint: str) -> list[dict[str, Any]]:
@@ -123,17 +83,11 @@ def _get_image_field_specs() -> list[dict[str, Any]]:
     stored_aspect = canonical_aspect_label(get_config("image_default_aspect"))
     # The combo shows the translated label; option values stay English so Apply
     # maps the caption back to the stored string (apply_settings_result).
-    aspect_options = [
-        {"label": aspect_label_gettext(label), "value": label} for label in IMAGE_ASPECT_RATIO_LABELS
-    ]
+    aspect_options = [{"label": aspect_label_gettext(label), "value": label} for label in IMAGE_ASPECT_RATIO_LABELS]
     return [
         {"name": "image_model", "value": str(get_image_model())},
         {"name": "image_base_size", "value": str(get_config("image_base_size")), "type": "int"},
-        {
-            "name": "image_default_aspect",
-            "value": aspect_label_gettext(stored_aspect),
-            "options": aspect_options,
-        },
+        {"name": "image_default_aspect", "value": aspect_label_gettext(stored_aspect), "options": aspect_options},
         {"name": "image_steps", "value": str(get_config("image_steps")), "type": "int"},
         {"name": "image_auto_gallery", "value": str(get_config("image_auto_gallery")).lower(), "type": "bool"},
         {"name": "image_insert_frame", "value": str(get_config("image_insert_frame")).lower(), "type": "bool"},
@@ -146,20 +100,11 @@ def _get_module_field_specs(ctx: Any) -> list[dict[str, Any]]:
     # core is excluded by iter_settings_field_modules so future public core fields
     # cannot be saved without an explicit Settings control.
     for m in iter_settings_field_modules(cast("list[dict[str, Any]]", _manifest.MODULES)):
-        field_specs.extend(
-            build_module_field_specs(m["name"], ctx=ctx, control_ids="prefixed")
-        )
+        field_specs.extend(build_module_field_specs(m["name"], ctx=ctx, control_ids="prefixed"))
     return field_specs
 
 
-def effective_api_key(
-    typed_key: str,
-    saved_endpoint: str,
-    target_endpoint: str,
-    saved_key: str,
-    target_key: str,
-    user_edited_key: bool | None = None,
-) -> str:
+def effective_api_key(typed_key: str, saved_endpoint: str, target_endpoint: str, saved_key: str, target_key: str, user_edited_key: bool | None = None) -> str:
     """The key to use for target_endpoint.
 
     If the user explicitly edited the key for this target_endpoint, use it.
@@ -187,13 +132,7 @@ def effective_api_key(
     return typed
 
 
-def endpoint_for_slot_write(
-    typed_value: str,
-    saved_endpoint: str,
-    target_endpoint: str,
-    saved_slot_value: str,
-    target_slot_value: str,
-) -> str | None:
+def endpoint_for_slot_write(typed_value: str, saved_endpoint: str, target_endpoint: str, saved_slot_value: str, target_slot_value: str) -> str | None:
     """Normalized endpoint to store *typed_value* under, or None for no write.
 
     A value that still equals the slot stored for the endpoint the field
@@ -206,9 +145,7 @@ def endpoint_for_slot_write(
     pasted and then a one-character URL correction. An unchanged value for
     the same endpoint is not a write.
     """
-    eff_value = effective_api_key(
-        typed_value, saved_endpoint, target_endpoint, saved_slot_value, target_slot_value
-    )
+    eff_value = effective_api_key(typed_value, saved_endpoint, target_endpoint, saved_slot_value, target_slot_value)
     if eff_value == target_slot_value:
         return None
     return normalize_endpoint_url(target_endpoint)
@@ -224,13 +161,7 @@ _LRU_FOR_KEY: dict[str, tuple[str, bool]] = {
 }
 
 
-def apply_settings_result(
-    ctx: Any,
-    result: dict[str, Any],
-    field_specs: list[dict[str, Any]] | None = None,
-    *,
-    grammar_endpoint: str | None = None,
-) -> BackgroundHandle | None:
+def apply_settings_result(ctx: Any, result: dict[str, Any], field_specs: list[dict[str, Any]] | None = None, *, grammar_endpoint: str | None = None) -> BackgroundHandle | None:
     """Apply settings dialog result to config. Shared by Writer and Calc.
 
     ``field_specs`` may be the list the dialog built at open; it is rebuilt only when omitted.
@@ -294,13 +225,7 @@ def apply_settings_result(
             context = resolve_voice_context(prov_clean, str(model), endpoint=voice_endpoint)
             current_id = voice_choice_to_id(str(result.get(key) or ""), context.rows)
             stored = str(get_config(f"audio.tts_voice_{context.family}") or "")
-            clean_v = pick_voice_id(
-                family=context.family,
-                model=str(model),
-                options=context.rows,
-                current_id=current_id,
-                stored_id=stored,
-            )
+            clean_v = pick_voice_id(family=context.family, model=str(model), options=context.rows, current_id=current_id, stored_id=stored)
             if clean_v:
                 pending[f"audio.tts_voice_{context.family}"] = clean_v
                 pending["audio.tts_voice"] = clean_v
@@ -333,13 +258,7 @@ def apply_settings_result(
             # written under another endpoint, and an edit, including a clear, made for
             # the endpoint being saved is written.
             grammar_ep = grammar_endpoint or saved_endpoint
-            slot = endpoint_for_slot_write(
-                sanitized,
-                grammar_ep,
-                current_endpoint,
-                get_stored_grammar_model(grammar_ep),
-                get_stored_grammar_model(current_endpoint),
-            )
+            slot = endpoint_for_slot_write(sanitized, grammar_ep, current_endpoint, get_stored_grammar_model(grammar_ep), get_stored_grammar_model(current_endpoint))
             if slot is not None:
                 pending[save_key] = {slot: sanitized}
             continue
@@ -369,13 +288,7 @@ def apply_settings_result(
             # into the map it reads under the config lock; copying the map here
             # and replacing it in the batch would drop a key another writer
             # stores for a different endpoint between this read and that write.
-            slot = endpoint_for_slot_write(
-                typed_key,
-                saved_endpoint,
-                current_endpoint,
-                api_key_field_text(saved_endpoint),
-                api_key_field_text(current_endpoint),
-            )
+            slot = endpoint_for_slot_write(typed_key, saved_endpoint, current_endpoint, api_key_field_text(saved_endpoint), api_key_field_text(current_endpoint))
             if slot is not None:
                 pending["api_keys_by_endpoint"] = {slot: typed_key}
 

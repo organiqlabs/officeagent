@@ -75,11 +75,7 @@ def office_pids_under(parent_dir: Path | str) -> list[int]:
     """PIDs of LibreOffice processes whose ``-env:UserInstallation=`` lives inside *parent_dir*."""
     norm = str.lower if sys.platform == "win32" else (lambda text: text)
     prefix = norm("-env:UserInstallation=" + profile_url(parent_dir).rstrip("/") + "/")
-    return [
-        pid
-        for pid, name, args in _processes()
-        if pid != os.getpid() and name in _NAMES and any(norm(arg).startswith(prefix) for arg in args)
-    ]
+    return [pid for pid, name, args in _processes() if pid != os.getpid() and name in _NAMES and any(norm(arg).startswith(prefix) for arg in args)]
 
 
 def kill(pids: list[int]) -> None:

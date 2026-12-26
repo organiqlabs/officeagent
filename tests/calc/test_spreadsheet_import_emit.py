@@ -19,12 +19,7 @@ from plugin.calc.spreadsheet_import.models import CellRecord, SheetModel
 from plugin.calc.spreadsheet_import.translate import translate_formula
 from plugin.framework.text_tokens import utf16_units
 
-_LEXER_COLLISIONS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("float", re.compile(r"\bfloat\s*\(")),
-    ("int", re.compile(r"\bint\s*\(")),
-    ("str", re.compile(r"\bstr\s*\(")),
-    ("calc.text", re.compile(r"\bcalc\.text\s*\(")),
-)
+_LEXER_COLLISIONS: tuple[tuple[str, re.Pattern[str]], ...] = (("float", re.compile(r"\bfloat\s*\(")), ("int", re.compile(r"\bint\s*\(")), ("str", re.compile(r"\bstr\s*\(")), ("calc.text", re.compile(r"\bcalc\.text\s*\(")))
 
 
 def _lexer_collision_names(code: str) -> list[str]:
@@ -62,9 +57,7 @@ def test_emit_round_trip_semantics():
 
 
 def test_emit_unparseable_formula_handled_gracefully():
-    cells = {
-        "A1": CellRecord(address="A1", type="formula", value=0, formula="=INVALID(++"),
-    }
+    cells = {"A1": CellRecord(address="A1", type="formula", value=0, formula="=INVALID(++")}
     model = SheetModel(sheet_name="Sheet1", used_range="A1", cells=cells)
     output, report = build_converted_output_model(model, vectorize=True)
 
@@ -75,10 +68,7 @@ def test_emit_unparseable_formula_handled_gracefully():
 
 def test_emit_deep_formula_does_not_abort_sheet():
     deep = "=" + "1+" * 3000 + "1"
-    cells = {
-        "A1": CellRecord(address="A1", type="formula", value=0, formula=deep),
-        "B1": CellRecord(address="B1", type="constant", value=3, formula=None),
-    }
+    cells = {"A1": CellRecord(address="A1", type="formula", value=0, formula=deep), "B1": CellRecord(address="B1", type="constant", value=3, formula=None)}
     model = SheetModel(sheet_name="Sheet1", used_range="A1:B1", cells=cells)
     output, report = build_converted_output_model(model, vectorize=False)
 
@@ -93,11 +83,7 @@ def test_emit_one_bad_cell_does_not_abort_sheet(monkeypatch):
         raise RuntimeError("emitter exploded")
 
     monkeypatch.setattr(emit_mod, "emit_py_formula", _boom)
-    cells = {
-        "A1": CellRecord(address="A1", type="formula", value=0, formula="=ABS(1)*2"),
-        "B1": CellRecord(address="B1", type="formula", value=0, formula="=ROUNDUP(1;0)"),
-        "C1": CellRecord(address="C1", type="constant", value=7, formula=None),
-    }
+    cells = {"A1": CellRecord(address="A1", type="formula", value=0, formula="=ABS(1)*2"), "B1": CellRecord(address="B1", type="formula", value=0, formula="=ROUNDUP(1;0)"), "C1": CellRecord(address="C1", type="constant", value=7, formula=None)}
     model = SheetModel(sheet_name="Sheet1", used_range="A1:C1", cells=cells)
     output, report = build_converted_output_model(model, vectorize=False)
 
@@ -123,9 +109,7 @@ def test_emit_function_free_formula_passes_through_without_reason():
 
 def test_emit_long_function_free_chain_is_not_reported():
     chain = "=" + "1+" * 600 + "1"
-    cells = {
-        "A1": CellRecord(address="A1", type="formula", value=601, formula=chain),
-    }
+    cells = {"A1": CellRecord(address="A1", type="formula", value=601, formula=chain)}
     model = SheetModel(sheet_name="Sheet1", used_range="A1", cells=cells)
     output, report = build_converted_output_model(model, vectorize=False)
 
@@ -149,9 +133,9 @@ def test_emit_vector_pass_keeps_text_format_per_cell():
     model = SheetModel(sheet_name="Sheet1", used_range="A1:C3", cells=cells)
     output, report = build_converted_output_model(model, vectorize=True)
 
-    assert output["B1"] == '=PY("calc.fmt(data, \'0.0\')";A1)'
-    assert output["B2"] == '=PY("calc.fmt(data, \'0.0\')";A2)'
-    assert output["B3"] == '=PY("calc.fmt(data, \'0.0\')";A3)'
+    assert output["B1"] == "=PY(\"calc.fmt(data, '0.0')\";A1)"
+    assert output["B2"] == "=PY(\"calc.fmt(data, '0.0')\";A2)"
+    assert output["B3"] == "=PY(\"calc.fmt(data, '0.0')\";A3)"
     assert output["C1"] == '=PY("(np.abs(calc.num(np.asarray(data[0]).ravel(), 1)) * 2)[int(data[1])]";A1:A3;0)'
     assert output["C2"] == '=PY("(np.abs(calc.num(np.asarray(data[0]).ravel(), 1)) * 2)[int(data[1])]";A1:A3;1)'
     assert output["C3"] == '=PY("(np.abs(calc.num(np.asarray(data[0]).ravel(), 1)) * 2)[int(data[1])]";A1:A3;2)'
@@ -227,23 +211,13 @@ def test_emit_vector_pass_survives_sheet_and_digit_names():
 
 
 def test_emit_passes_the_document_search_settings_to_each_cell():
-    cells = {
-        "A1": CellRecord(address="A1", type="constant", value="D.", formula=None),
-        "B1": CellRecord(address="B1", type="formula", value=1.0, formula='=COUNTIF(C1:C2;A1)'),
-    }
+    cells = {"A1": CellRecord(address="A1", type="constant", value="D.", formula=None), "B1": CellRecord(address="B1", type="formula", value=1.0, formula="=COUNTIF(C1:C2;A1)")}
     model = SheetModel(sheet_name="Sheet1", used_range="A1:C2", cells=cells, search_mode="r")
     output, _unused_report = build_converted_output_model(model, vectorize=False)
-    assert (output["B1"]).startswith('=PY("calc.searching(\'r\', lambda: calc.countif(')
+    assert (output["B1"]).startswith("=PY(\"calc.searching('r', lambda: calc.countif(")
 
 
-def _sheet_model_and_reader(
-    sheet_name: str,
-    values: dict[str, Any],
-    formulas: dict[str, str],
-    *,
-    other_sheets: dict[str, dict[str, Any]] | None = None,
-    names: dict[str, str] | None = None,
-):
+def _sheet_model_and_reader(sheet_name: str, values: dict[str, Any], formulas: dict[str, str], *, other_sheets: dict[str, dict[str, Any]] | None = None, names: dict[str, str] | None = None):
     coords = [parse_address(addr) for addr in (*values, *formulas)]
     max_col = max(col for col, _row in coords)
     max_row = max(row for _col, row in coords)
@@ -257,13 +231,7 @@ def _sheet_model_and_reader(
         if data_rows[row][col] == "":
             data_rows[row][col] = 0.0
         formula_rows[row][col] = text
-    model = ingest_from_arrays(
-        sheet_name=sheet_name,
-        start_col=0,
-        start_row=0,
-        data_array=data_rows,
-        formula_array=formula_rows,
-    )
+    model = ingest_from_arrays(sheet_name=sheet_name, start_col=0, start_row=0, data_array=data_rows, formula_array=formula_rows)
     if names:
         model.names = dict(names)
 
@@ -282,10 +250,7 @@ def _sheet_model_and_reader(
         grid = grids.get(name.upper())
         if grid is None:
             return None
-        return tuple(
-            tuple(grid[r][c] if r < len(grid) and c < len(grid[r]) else "" for c in range(end_col + 1))
-            for r in range(end_row + 1)
-        )
+        return tuple(tuple(grid[r][c] if r < len(grid) and c < len(grid[r]) else "" for c in range(end_col + 1)) for r in range(end_row + 1))
 
     return model, read_labels
 
@@ -293,25 +258,11 @@ def _sheet_model_and_reader(
 def _twelve_example_cases():
     return [
         # 1
-        (
-            "C21",
-            {"A16": "Index", "A18": "Comm", "A19": "Surcharges", "A20": "Fuel", **{f"C{r}": float(r) for r in range(16, 21)}},
-            {"C21": "=ROUND(+C16/(1-C20)+(C18+C19);4)-C16"},
-            {},
-            {},
-            "index, fuel, comm, surcharges = data\ncalc.round_(index / (1 - fuel) + (comm + surcharges), 4) - index",
-        ),
+        ("C21", {"A16": "Index", "A18": "Comm", "A19": "Surcharges", "A20": "Fuel", **{f"C{r}": float(r) for r in range(16, 21)}}, {"C21": "=ROUND(+C16/(1-C20)+(C18+C19);4)-C16"}, {}, {}, "index, fuel, comm, surcharges = data\ncalc.round_(index / (1 - fuel) + (comm + surcharges), 4) - index"),
         # 2
         (
             "H7",
-            {
-                "A7": "Revenue",
-                "A19": "Revenue growth",
-                **{f"{col}6": f"FY{20 + i}" for i, col in enumerate("BCDEFGHI")},
-                "G7": 100.0,
-                "H19": 0.05,
-                "I19": 0.06,
-            },
+            {"A7": "Revenue", "A19": "Revenue growth", **{f"{col}6": f"FY{20 + i}" for i, col in enumerate("BCDEFGHI")}, "G7": 100.0, "H19": 0.05, "I19": 0.06},
             {"H7": "=ROUND(G7*(1+H19);2)", "I7": "=ROUND(H7*(1+I19);2)"},
             {},
             {},
@@ -320,14 +271,7 @@ def _twelve_example_cases():
         # 3
         (
             "H5",
-            {
-                "C20": "Department",
-                "D20": "City",
-                "F20": "Bonus",
-                **{f"C{r}": "Sales" for r in range(21, 36)},
-                **{f"D{r}": "London" for r in range(21, 36)},
-                **{f"F{r}": float(r) for r in range(21, 36)},
-            },
+            {"C20": "Department", "D20": "City", "F20": "Bonus", **{f"C{r}": "Sales" for r in range(21, 36)}, **{f"D{r}": "London" for r in range(21, 36)}, **{f"F{r}": float(r) for r in range(21, 36)}},
             {"H5": '=SUMIFS(F21:F35;C21:C35;"Sales";D21:D35;"London")'},
             {},
             {},
@@ -340,11 +284,7 @@ def _twelve_example_cases():
             {f"E{r}": f'=IF(C{r}="";"";D{r}-C{r})' for r in range(2, 11)},
             {},
             {},
-            "start_date, start_date_cell, end_date = data\n"
-            "if calc.is_empty(start_date_cell):\n"
-            "\t''\n"
-            "else:\n"
-            "\tend_date - start_date",
+            "start_date, start_date_cell, end_date = data\nif calc.is_empty(start_date_cell):\n\t''\nelse:\n\tend_date - start_date",
         ),
         # 5
         (
@@ -353,35 +293,16 @@ def _twelve_example_cases():
             {"E12": '=IF(E6="Unlevered";E7*(1+(1-E11)*E10);E7)'},
             {},
             {},
-            "beta_input_type, beta_input, tax_rate, debt_equity = data\n"
-            "if calc.eq(beta_input_type, 'Unlevered'):\n"
-            "\tbeta_input * (1 + (1 - tax_rate) * debt_equity)\n"
-            "else:\n"
-            "\tbeta_input",
+            "beta_input_type, beta_input, tax_rate, debt_equity = data\nif calc.eq(beta_input_type, 'Unlevered'):\n\tbeta_input * (1 + (1 - tax_rate) * debt_equity)\nelse:\n\tbeta_input",
         ),
         # 6
         (
             "K4",
-            {
-                "G3": "Maximum percentage",
-                "H3": "Company philosophy test",
-                "I3": "Financial skills test",
-                "J3": "Pass/Fail",
-                **{f"{col}{r}": 0.6 for col in "GHIJ" for r in range(4, 13)},
-            },
+            {"G3": "Maximum percentage", "H3": "Company philosophy test", "I3": "Financial skills test", "J3": "Pass/Fail", **{f"{col}{r}": 0.6 for col in "GHIJ" for r in range(4, 13)}},
             {f"K{r}": f'=IF(OR(G{r}<0.5;H{r}<0.5;I{r}<0.5;J{r}=0);"Yes";"No")' for r in range(4, 13)},
             {},
             {},
-            "maximum_percentage, company_philosophy_test, financial_skills_test, pass_fail = data\n"
-            "if (\n"
-            "\tmaximum_percentage < 0.5\n"
-            "\tor company_philosophy_test < 0.5\n"
-            "\tor financial_skills_test < 0.5\n"
-            "\tor pass_fail == 0\n"
-            "):\n"
-            "\t'Yes'\n"
-            "else:\n"
-            "\t'No'",
+            "maximum_percentage, company_philosophy_test, financial_skills_test, pass_fail = data\nif (\n\tmaximum_percentage < 0.5\n\tor company_philosophy_test < 0.5\n\tor financial_skills_test < 0.5\n\tor pass_fail == 0\n):\n\t'Yes'\nelse:\n\t'No'",
         ),
         # 7
         (
@@ -393,81 +314,26 @@ def _twelve_example_cases():
             "saron_floor, saron, saron_cell = data\ncalc.max_or_zero(calc.numbers(saron_floor, 0 if calc.is_empty(saron_cell) else saron))",
         ),
         # 8
-        (
-            "B70",
-            {"A1": "Employee Code", **{f"A{r}": float(r) for r in range(2, 73)}},
-            {f"B{r}": f"=IF(A{r}=A{r - 1};1;0)" for r in range(70, 73)},
-            {},
-            {},
-            "employee_code, employee_code_above = data\n"
-            "if employee_code == employee_code_above:\n"
-            "\t1\n"
-            "else:\n"
-            "\t0",
-        ),
+        ("B70", {"A1": "Employee Code", **{f"A{r}": float(r) for r in range(2, 73)}}, {f"B{r}": f"=IF(A{r}=A{r - 1};1;0)" for r in range(70, 73)}, {}, {}, "employee_code, employee_code_above = data\nif employee_code == employee_code_above:\n\t1\nelse:\n\t0"),
         # 9
-        (
-            "F3",
-            {"E1": "Package", "E2": 1.0, "E3": 1.0, "E4": 2.0},
-            {"F3": '=IF(E3=E2;"Same";"New")', "F4": '=IF(E4=E3;"Same";"New")'},
-            {},
-            {},
-            "package, package_above = data\n"
-            "if package == package_above:\n"
-            "\t'Same'\n"
-            "else:\n"
-            "\t'New'",
-        ),
+        ("F3", {"E1": "Package", "E2": 1.0, "E3": 1.0, "E4": 2.0}, {"F3": '=IF(E3=E2;"Same";"New")', "F4": '=IF(E4=E3;"Same";"New")'}, {}, {}, "package, package_above = data\nif package == package_above:\n\t'Same'\nelse:\n\t'New'"),
         # 10
         (
             "D3",
-            {
-                "B2": "Beginn",
-                "C2": "Ende",
-                "A44": "Pausenzeit 6-9 Stunden",
-                "A45": "Pausenzeit 9-10 Stunden",
-                "E44": 0.5 / 24,
-                "E45": 0.75 / 24,
-                **{f"B{r}": 8.0 / 24 for r in range(3, 9)},
-                **{f"C{r}": 17.0 / 24 for r in range(3, 9)},
-            },
+            {"B2": "Beginn", "C2": "Ende", "A44": "Pausenzeit 6-9 Stunden", "A45": "Pausenzeit 9-10 Stunden", "E44": 0.5 / 24, "E45": 0.75 / 24, **{f"B{r}": 8.0 / 24 for r in range(3, 9)}, **{f"C{r}": 17.0 / 24 for r in range(3, 9)}},
             {f"D{r}": f"=IF(C{r}-B{r}>9/24;C{r}-B{r}-$E$45;IF(C{r}-B{r}>6/24;C{r}-B{r}-$E$44;C{r}-B{r}))" for r in range(3, 9)},
             {},
             {},
-            "ende, beginn, pausenzeit_9_10_stunden, pausenzeit_6_9_stunden = data\n"
-            "if ende - beginn > 9 / 24:\n"
-            "\tende - beginn - pausenzeit_9_10_stunden\n"
-            "elif ende - beginn > 6 / 24:\n"
-            "\tende - beginn - pausenzeit_6_9_stunden\n"
-            "else:\n"
-            "\tende - beginn",
+            "ende, beginn, pausenzeit_9_10_stunden, pausenzeit_6_9_stunden = data\nif ende - beginn > 9 / 24:\n\tende - beginn - pausenzeit_9_10_stunden\nelif ende - beginn > 6 / 24:\n\tende - beginn - pausenzeit_6_9_stunden\nelse:\n\tende - beginn",
         ),
         # 11
-        (
-            "C5",
-            {"C5": 0.0},
-            {"C5": "=ROUND('Historical FS'.C41/SUM('Historical FS'.C55:C56);4)"},
-            {"Historical FS": {"A41": "Net Profit", "C40": "FY24", "C41": 100.0, "C55": 400.0, "C56": 500.0}},
-            {},
-            "net_profit = data[0]\ncalc.round_(net_profit / calc.sum_(data[1]), 4)",
-        ),
+        ("C5", {"C5": 0.0}, {"C5": "=ROUND('Historical FS'.C41/SUM('Historical FS'.C55:C56);4)"}, {"Historical FS": {"A41": "Net Profit", "C40": "FY24", "C41": 100.0, "C55": 400.0, "C56": 500.0}}, {}, "net_profit = data[0]\ncalc.round_(net_profit / calc.sum_(data[1]), 4)"),
         # 12
-        (
-            "H40",
-            {"H1": "kWh", **{f"H{r}": float(r) for r in range(2, 38)}, "G40": 10.0},
-            {"H40": "=ROUND(SUM(H1:H37)/G40;2)"},
-            {},
-            {},
-            "kwh = data[0]\ncalc.round_(calc.sum_(kwh) / data[1], 2)",
-        ),
+        ("H40", {"H1": "kWh", **{f"H{r}": float(r) for r in range(2, 38)}, "G40": 10.0}, {"H40": "=ROUND(SUM(H1:H37)/G40;2)"}, {}, {}, "kwh = data[0]\ncalc.round_(calc.sum_(kwh) / data[1], 2)"),
     ]
 
 
-@pytest.mark.parametrize(
-    ("target_cell", "values", "formulas", "other_sheets", "names", "expected_code"),
-    _twelve_example_cases(),
-    ids=[f"example_{i}" for i in range(1, 13)],
-)
+@pytest.mark.parametrize(("target_cell", "values", "formulas", "other_sheets", "names", "expected_code"), _twelve_example_cases(), ids=[f"example_{i}" for i in range(1, 13)])
 def test_emit_twelve_named_examples(target_cell, values, formulas, other_sheets, names, expected_code):
     model, read_labels = _sheet_model_and_reader("Sheet1", values, formulas, other_sheets=other_sheets, names=names)
     named_out, _r1 = build_converted_output_model(model, vectorize=False, read_labels=read_labels)
@@ -482,21 +348,13 @@ def test_emit_twelve_named_examples(target_cell, values, formulas, other_sheets,
 
 
 def test_emit_without_read_labels_keeps_data_indexing():
-    model, _read_labels = _sheet_model_and_reader(
-        "Sheet1",
-        {"A1": "Price", "B1": "Qty", "A2": 2.5, "B2": 4.0},
-        {"C2": "=ROUND(A2*B2;2)"},
-    )
+    model, _read_labels = _sheet_model_and_reader("Sheet1", {"A1": "Price", "B1": "Qty", "A2": 2.5, "B2": 4.0}, {"C2": "=ROUND(A2*B2;2)"})
     output, _report = build_converted_output_model(model, vectorize=False)
     assert output["C2"] == '=PY("calc.round_(data[0] * data[1], 2)";A2;B2)'
 
 
 def test_emit_vectorized_column_unchanged_with_read_labels():
-    model, read_labels = _sheet_model_and_reader(
-        "Sheet1",
-        {"A1": "Price", "A2": -1.0, "A3": 2.0, "A4": -3.0},
-        {"B2": "=ABS(A2)*2", "B3": "=ABS(A3)*2", "B4": "=ABS(A4)*2"},
-    )
+    model, read_labels = _sheet_model_and_reader("Sheet1", {"A1": "Price", "A2": -1.0, "A3": 2.0, "A4": -3.0}, {"B2": "=ABS(A2)*2", "B3": "=ABS(A3)*2", "B4": "=ABS(A4)*2"})
     with_names, _r1 = build_converted_output_model(model, vectorize=True, read_labels=read_labels)
     without_names, _r2 = build_converted_output_model(model, vectorize=True)
     assert with_names == without_names
@@ -526,10 +384,7 @@ def test_emit_py_formula_writes_an_if_block():
 
 def test_emit_long_if_block_converts_inline():
     long_text = "x" * 1050
-    cells = {
-        "A1": CellRecord(address="A1", type="constant", value=1.0, formula=None),
-        "Z1": CellRecord(address="Z1", type="formula", value=long_text, formula=f'=IF(ISNUMBER(A1);"{long_text}";"y")'),
-    }
+    cells = {"A1": CellRecord(address="A1", type="constant", value=1.0, formula=None), "Z1": CellRecord(address="Z1", type="formula", value=long_text, formula=f'=IF(ISNUMBER(A1);"{long_text}";"y")')}
     model = SheetModel(sheet_name="Sheet1", used_range="A1:Z1", cells=cells)
 
     output, report = build_converted_output_model(model, vectorize=False)
@@ -563,10 +418,7 @@ def _balanced_if_tree(depth: int) -> str:
 
 def test_emit_deep_nested_if_converts_with_top_level_block():
     def _convert(formula: str) -> list[str]:
-        cells = {
-            "A1": CellRecord(address="A1", type="constant", value=1.0, formula=None),
-            "Z1": CellRecord(address="Z1", type="formula", value=1.0, formula=formula),
-        }
+        cells = {"A1": CellRecord(address="A1", type="constant", value=1.0, formula=None), "Z1": CellRecord(address="Z1", type="formula", value=1.0, formula=formula)}
         model = SheetModel(sheet_name="Sheet1", used_range="A1:Z1", cells=cells)
         output, report = build_converted_output_model(model, vectorize=False)
         assert report.converted == ["Z1"]

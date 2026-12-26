@@ -79,11 +79,7 @@ def test_values_from_inspector_range():
 
 
 def test_values_from_inspector_range_column():
-    raw = [
-        [{"value": 1}],
-        [{"value": 5}],
-        [{"value": 7}],
-    ]
+    raw = [[{"value": 1}], [{"value": 5}], [{"value": 7}]]
     assert values_from_inspector_range(raw) == [[1], [5], [7]]
 
 
@@ -95,11 +91,7 @@ def test_finalize_python_data_already_flat_becomes_row():
     assert finalize_python_data([1, 2]) == [[1, 2]]
 
 
-@pytest.mark.parametrize(
-    "fn",
-    [finalize_python_data, ensure_rectangular_2d, calc_addin_data_to_python],
-    ids=["finalize_python_data", "ensure_rectangular_2d", "calc_addin_data_to_python"],
-)
+@pytest.mark.parametrize("fn", [finalize_python_data, ensure_rectangular_2d, calc_addin_data_to_python], ids=["finalize_python_data", "ensure_rectangular_2d", "calc_addin_data_to_python"])
 def test_namedtuple_is_scalar_wrap(fn):
     """Namedtuple subclasses tuple but is not a Calc grid (CrossHair SplitResultBytes case)."""
     from collections import namedtuple
@@ -127,6 +119,7 @@ def test_pack_calc_data_for_wire_uses_list_below_threshold():
     assert is_calc_range_payload(wire)
     assert isinstance(wire["data"], list)
     assert not is_split_grid(wire["data"])
+
 
 def test_logical_text_stays_text():
     """Calc passes a logical cell as 1.0 or 0.0, so a string that reads TRUE or FALSE is text and stays text."""
@@ -287,14 +280,7 @@ def test_unwrap_cell_invariants(val) -> None:
 
 
 @pytest.mark.verification
-@given(data=st.one_of(
-    st.none(),
-    st.integers(),
-    st.text(),
-    st.lists(st.integers()),
-    st.lists(st.lists(st.integers())),
-    st.tuples(st.tuples(st.integers())),
-))
+@given(data=st.one_of(st.none(), st.integers(), st.text(), st.lists(st.integers()), st.lists(st.lists(st.integers())), st.tuples(st.tuples(st.integers()))))
 @settings(max_examples=100)
 def test_calc_addin_data_to_python_rectangular_invariant(data) -> None:
     grid = calc_addin_data_to_python(data)
@@ -351,11 +337,5 @@ def test_unwrap_cell_comprehensive():
 def test_desktop_and_online_arguments_materialize_alike(uno_varargs, online_json):
     args = split_python_addin_data_args(uno_varargs)
     grids = calc_addin_args_from_split(args)
-    wire = (
-        pack_calc_multi_data_for_wire(grids, force="never")
-        if len(args) > 1
-        else pack_calc_data_for_wire(grids, force="never")
-    )
-    assert [(r.shape, r.values) for r in materialize_inputs(wire)] == [
-        (r.shape, r.values) for r in materialize_inputs(online_json)
-    ]
+    wire = pack_calc_multi_data_for_wire(grids, force="never") if len(args) > 1 else pack_calc_data_for_wire(grids, force="never")
+    assert [(r.shape, r.values) for r in materialize_inputs(wire)] == [(r.shape, r.values) for r in materialize_inputs(online_json)]

@@ -1,62 +1,20 @@
 import pytest
 
-from plugin.framework.client.auth import (
-    PROVIDERS,
-    AuthError,
-    resolve_auth_for_config,
-    build_auth_headers,
-)
+from plugin.framework.client.auth import PROVIDERS, AuthError, resolve_auth_for_config, build_auth_headers
 from plugin.framework.client.provider_detection import _PROVIDER_HOSTS, get_provider_from_endpoint
 
 
 @pytest.mark.parametrize(
     ("api_config", "expected_provider", "expected_endpoint", "expected_key", "expected_style"),
     [
-        pytest.param(
-            {"endpoint": "https://openrouter.ai/api/v1", "api_key": "sk-or-testkey123"},
-            "openrouter",
-            "https://openrouter.ai/api",
-            "sk-or-testkey123",
-            "bearer",
-            id="openrouter-strips-v1",
-        ),
-        pytest.param(
-            {"endpoint": "http://localhost:11434", "api_key": ""},
-            "ollama",
-            "http://localhost:11434",
-            "",
-            "none",
-            id="ollama-keyless-no-header",
-        ),
-        pytest.param(
-            {"endpoint": "http://localhost:1234", "api_key": ""},
-            "lmstudio",
-            "http://localhost:1234",
-            "",
-            "none",
-            id="lmstudio-keyless-no-header",
-        ),
-        pytest.param(
-            {"endpoint": "http://my-custom-endpoint:8080/v1"},
-            "custom",
-            "http://my-custom-endpoint:8080",
-            "",
-            "bearer",
-            id="custom-keyless-defaults-bearer",
-        ),
-        pytest.param(
-            {"endpoint": "https://completely.different.url", "api_key": "valid-key", "is_openrouter": True},
-            "openrouter",
-            "https://completely.different.url",
-            "valid-key",
-            "bearer",
-            id="is_openrouter-bypasses-url-detection",
-        ),
+        pytest.param({"endpoint": "https://openrouter.ai/api/v1", "api_key": "sk-or-testkey123"}, "openrouter", "https://openrouter.ai/api", "sk-or-testkey123", "bearer", id="openrouter-strips-v1"),
+        pytest.param({"endpoint": "http://localhost:11434", "api_key": ""}, "ollama", "http://localhost:11434", "", "none", id="ollama-keyless-no-header"),
+        pytest.param({"endpoint": "http://localhost:1234", "api_key": ""}, "lmstudio", "http://localhost:1234", "", "none", id="lmstudio-keyless-no-header"),
+        pytest.param({"endpoint": "http://my-custom-endpoint:8080/v1"}, "custom", "http://my-custom-endpoint:8080", "", "bearer", id="custom-keyless-defaults-bearer"),
+        pytest.param({"endpoint": "https://completely.different.url", "api_key": "valid-key", "is_openrouter": True}, "openrouter", "https://completely.different.url", "valid-key", "bearer", id="is_openrouter-bypasses-url-detection"),
     ],
 )
-def test_resolve_auth_for_config_success(
-    api_config, expected_provider, expected_endpoint, expected_key, expected_style
-):
+def test_resolve_auth_for_config_success(api_config, expected_provider, expected_endpoint, expected_key, expected_style):
     result = resolve_auth_for_config(api_config)
     assert result["provider"] == expected_provider
     assert result["endpoint"] == expected_endpoint
@@ -66,10 +24,7 @@ def test_resolve_auth_for_config_success(
 
 def test_build_auth_headers_bearer():
     """Test generating a bearer token header."""
-    auth_info = {
-        "header_style": "bearer",
-        "api_key": "my-secret-key"
-    }
+    auth_info = {"header_style": "bearer", "api_key": "my-secret-key"}
 
     headers = build_auth_headers(auth_info)
     assert headers["Authorization"] == "Bearer my-secret-key"
@@ -77,10 +32,7 @@ def test_build_auth_headers_bearer():
 
 def test_build_auth_headers_x_api_key():
     """Test generating an x-api-key header."""
-    auth_info = {
-        "header_style": "x-api-key",
-        "api_key": "my-secret-key"
-    }
+    auth_info = {"header_style": "x-api-key", "api_key": "my-secret-key"}
 
     headers = build_auth_headers(auth_info)
     assert headers["x-api-key"] == "my-secret-key"
@@ -89,10 +41,7 @@ def test_build_auth_headers_x_api_key():
 
 def test_build_auth_headers_none():
     """Test generating headers for no-auth providers without an API key."""
-    auth_info = {
-        "header_style": "none",
-        "api_key": ""
-    }
+    auth_info = {"header_style": "none", "api_key": ""}
 
     headers = build_auth_headers(auth_info)
     assert "Authorization" not in headers
@@ -101,15 +50,7 @@ def test_build_auth_headers_none():
 
 def test_build_auth_headers_with_extra_headers():
     """Test that extra provider-specific headers are merged without overwriting auth."""
-    auth_info = {
-        "header_style": "bearer",
-        "api_key": "my-key",
-        "headers": {
-            "HTTP-Referer": "https://writeragent.test",
-            "Authorization": "Bearer this-should-not-overwrite",
-            "x-custom-version": "1.0"
-        }
-    }
+    auth_info = {"header_style": "bearer", "api_key": "my-key", "headers": {"HTTP-Referer": "https://writeragent.test", "Authorization": "Bearer this-should-not-overwrite", "x-custom-version": "1.0"}}
 
     headers = build_auth_headers(auth_info)
 
@@ -120,24 +61,14 @@ def test_build_auth_headers_with_extra_headers():
 
 
 def test_build_auth_headers_extra_headers_case_insensitive():
-    auth_info = {
-        "header_style": "bearer",
-        "api_key": "sk-test",
-        "headers": {"authorization": "Bearer other", "anthropic-version": "1"},
-    }
+    auth_info = {"header_style": "bearer", "api_key": "sk-test", "headers": {"authorization": "Bearer other", "anthropic-version": "1"}}
     headers = build_auth_headers(auth_info)
-    assert headers == {
-        "Authorization": "Bearer sk-test",
-        "anthropic-version": "1",
-    }
+    assert headers == {"Authorization": "Bearer sk-test", "anthropic-version": "1"}
 
 
 def test_build_auth_headers_empty_key():
     """Test building auth headers with an empty API key."""
-    auth_info = {
-        "header_style": "bearer",
-        "api_key": ""
-    }
+    auth_info = {"header_style": "bearer", "api_key": ""}
 
     headers = build_auth_headers(auth_info)
     # If key is empty, the header shouldn't be added at all
@@ -195,20 +126,8 @@ def test_build_auth_headers_rejects_control_chars():
     ("api_config", "expected_code", "expected_provider", "expected_msg"),
     [
         pytest.param({}, "missing_endpoint", "", "No endpoint configured", id="missing-endpoint"),
-        pytest.param(
-            {"endpoint": "https://api.openai.com/v1", "api_key": "   "},
-            "missing_api_key",
-            "openai",
-            "No API key configured",
-            id="openai-requires-nonblank-api-key",
-        ),
-        pytest.param(
-            {"endpoint": "https://router.huggingface.co/v1", "api_key": ""},
-            "missing_api_key",
-            "huggingface",
-            "No API key configured",
-            id="huggingface-requires-nonblank-api-key",
-        ),
+        pytest.param({"endpoint": "https://api.openai.com/v1", "api_key": "   "}, "missing_api_key", "openai", "No API key configured", id="openai-requires-nonblank-api-key"),
+        pytest.param({"endpoint": "https://router.huggingface.co/v1", "api_key": ""}, "missing_api_key", "huggingface", "No API key configured", id="huggingface-requires-nonblank-api-key"),
     ],
 )
 def test_resolve_auth_for_config_errors(api_config, expected_code, expected_provider, expected_msg):

@@ -146,12 +146,7 @@ def test_recorded_edit_keeps_fields_after_accept_all_uno(ctx: Any, doc: Any) -> 
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content=old_text,
-                content=new_text,
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=new_text)
         finally:
             doc.setPropertyValue("RecordChanges", False)
     assert res.get("status") == "ok", res
@@ -254,10 +249,7 @@ def test_recorded_one_side_edit_beside_mid_word_at_char_frame_stays_surgical_uno
     # and SwTextNode::Update (sw/source/core/txtnode/ndtxt.cxx:1560-1579) keeps the frame anchor
     # before text inserted at that offset, so Accept All leaves SpanFrame at "|motel" while
     # Reject All restores it at "ho|tel".
-    for label, resolve_fn, expected_text, expected_prefix in (
-        ("accept", accept_all_changes, new_text, "alpha bravo charlie delta echo golf "),
-        ("reject", reject_all_changes, seed, "alpha bravo charlie delta echo golf ho"),
-    ):
+    for label, resolve_fn, expected_text, expected_prefix in (("accept", accept_all_changes, new_text, "alpha bravo charlie delta echo golf "), ("reject", reject_all_changes, seed, "alpha bravo charlie delta echo golf ho")):
         _seed_mid_word_at_char_frame(doc, ctx, seed)
         para_cursor = text.createTextCursor()
         para_cursor.gotoStartOfParagraph(False)
@@ -285,21 +277,9 @@ def test_recorded_delete_beside_struck_text_keeps_at_char_frame_uno(ctx: Any, do
     """Two recorded deletes or a delete then replace meeting at an at-character frame keep the frame on Accept All."""
     seed = "alpha golf hotel india kilo mike november oscar papa."
     cases = [
-        (
-            "delete-left-then-right",
-            "alpha hotel india kilo mike november oscar papa.",
-            "alpha india kilo mike november oscar papa.",
-        ),
-        (
-            "delete-left-then-replace-right",
-            "alpha hotel india kilo mike november oscar papa.",
-            "alpha motel india kilo mike november oscar papa.",
-        ),
-        (
-            "delete-right-then-left",
-            "alpha golf india kilo mike november oscar papa.",
-            "alpha india kilo mike november oscar papa.",
-        ),
+        ("delete-left-then-right", "alpha hotel india kilo mike november oscar papa.", "alpha india kilo mike november oscar papa."),
+        ("delete-left-then-replace-right", "alpha hotel india kilo mike november oscar papa.", "alpha motel india kilo mike november oscar papa."),
+        ("delete-right-then-left", "alpha golf india kilo mike november oscar papa.", "alpha india kilo mike november oscar papa."),
     ]
     text = doc.getText()
     for label, first_text, second_text in cases:
@@ -338,11 +318,7 @@ def test_recorded_delete_beside_struck_text_keeps_at_char_frame_uno(ctx: Any, do
 @with_native_doc("writer", reuse=False)
 def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: Any, doc: Any) -> None:
     """Paired recorded paragraphs strike only changed words and fall back on offset-0 pure insertions."""
-    orig = [
-        ("Heading 1", "Title one"),
-        ("Standard", "The clause body says hello."),
-        ("Heading 2", "Sub heading"),
-    ]
+    orig = [("Heading 1", "Title one"), ("Standard", "The clause body says hello."), ("Heading 2", "Sub heading")]
     old = "\n".join(line for _style, line in orig)
     text = doc.getText()
     tool = ApplyDocumentContent()
@@ -354,22 +330,13 @@ def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: An
 
     # (a) Word change in paragraph 2: strikes only "hello." -> "goodbye.", keeping styles on Accept/Reject.
     new_a = "Title one\nThe clause body says goodbye.\nSub heading"
-    expected_accept_a = [
-        ("Heading 1", "Title one"),
-        ("Standard", "The clause body says goodbye."),
-        ("Heading 2", "Sub heading"),
-    ]
+    expected_accept_a = [("Heading 1", "Title one"), ("Standard", "The clause body says goodbye."), ("Heading 2", "Sub heading")]
     for resolve, expected_shape in ((accept_all_changes, expected_accept_a), (reject_all_changes, orig)):
         _seed()
         with review_mode("off"):
             doc.setPropertyValue("RecordChanges", True)
             try:
-                res = tool.execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old,
-                    content=new_a,
-                )
+                res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=new_a)
             finally:
                 doc.setPropertyValue("RecordChanges", False)
         assert res.get("status") == "ok", (resolve.__name__, res)
@@ -380,12 +347,7 @@ def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: An
     # Same edit in review_mode("record") with split colours: Delete uses DELETE_AUTHOR, Reject restores.
     _seed()
     with review_mode("record"):
-        res = tool.execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content=old,
-            content=new_a,
-        )
+        res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=new_a)
     assert res.get("status") == "ok", res
     assert set(list_redline_texts(doc)) == {("Delete", "hello."), ("Insert", "goodbye.")}, list_redline_texts(doc)
     deletes = [rl for rl in list_redlines(doc) if rl["type"] == "Delete"]
@@ -396,22 +358,13 @@ def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: An
     # (b) Trailing insert on paragraph 1 + offset-0 pure insertion on paragraph 2:
     # paragraph 1 records only ("Insert", " more"); paragraph 2 strikes whole so Reject All keeps the break.
     new_b = "Title one more\nNew The clause body says hello.\nSub heading"
-    expected_accept_b = [
-        ("Heading 1", "Title one more"),
-        ("Standard", "New The clause body says hello."),
-        ("Heading 2", "Sub heading"),
-    ]
+    expected_accept_b = [("Heading 1", "Title one more"), ("Standard", "New The clause body says hello."), ("Heading 2", "Sub heading")]
     for resolve, expected_shape in ((reject_all_changes, orig), (accept_all_changes, expected_accept_b)):
         _seed()
         with review_mode("off"):
             doc.setPropertyValue("RecordChanges", True)
             try:
-                res = tool.execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old,
-                    content=new_b,
-                )
+                res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=new_b)
             finally:
                 doc.setPropertyValue("RecordChanges", False)
         assert res.get("status") == "ok", (resolve.__name__, res)
@@ -426,10 +379,7 @@ def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: An
     # (c) Paired paragraph whose only difference from the requested line is a foreign pending
     # deletion is not re-struck: only the changed word in paragraph 1 and the counterparty delete exist.
     orig_c = [("Heading 1", "Section one title here"), ("Standard", "The clause old body stays.")]
-    for resolve, expected_shape in (
-        (accept_all_changes, [("Heading 1", "Section One title here"), ("Standard", "The clause body stays.")]),
-        (reject_all_changes, orig_c),
-    ):
+    for resolve, expected_shape in ((accept_all_changes, [("Heading 1", "Section One title here"), ("Standard", "The clause body stays.")]), (reject_all_changes, orig_c)):
         seed_styled_body(doc, orig_c)
         if doc.getRedlines().getCount():
             accept_all_changes(doc, ctx)
@@ -437,20 +387,11 @@ def test_recorded_multi_paragraph_replace_strikes_only_changed_words_uno(ctx: An
         with review_mode("off"):
             doc.setPropertyValue("RecordChanges", True)
             try:
-                res = tool.execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content="Section one title here\nThe clause body stays.",
-                    content="Section One title here\nThe clause body stays.",
-                )
+                res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content="Section one title here\nThe clause body stays.", content="Section One title here\nThe clause body stays.")
             finally:
                 doc.setPropertyValue("RecordChanges", False)
         assert res.get("status") == "ok", (resolve.__name__, res)
-        assert set(list_redline_texts(doc)) == {
-            ("Delete", "one"),
-            ("Insert", "One"),
-            ("Delete", "old "),
-        }, list_redline_texts(doc)
+        assert set(list_redline_texts(doc)) == {("Delete", "one"), ("Insert", "One"), ("Delete", "old ")}, list_redline_texts(doc)
         resolve(doc, ctx)
         assert body_shape(text) == expected_shape, (resolve.__name__, body_shape(text))
 
@@ -475,15 +416,7 @@ def test_recorded_punctuation_edit_beside_cross_reference_keeps_field_uno(ctx: A
         doc.getTextFields().refresh()
 
     for foreign in (False, True):
-        cases = (
-            ("accept", accept_all_changes, new_text, True),
-            (
-                "reject",
-                reject_all_changes,
-                "See Section , which applies." if foreign else old_text,
-                not foreign,
-            ),
-        )
+        cases = (("accept", accept_all_changes, new_text, True), ("reject", reject_all_changes, "See Section , which applies." if foreign else old_text, not foreign))
         for label, resolve_fn, expected_text, expect_field in cases:
             _seed_ref_paragraph(foreign)
             para = body_paragraphs(text)[1]
@@ -534,12 +467,7 @@ def test_recorded_word_edit_inside_counterparty_insertion_stays_word_level_uno(c
     base_text = "Alpha delta epsilon zeta eta theta."
     old_text = "Alpha beta gamma delta epsilon zeta eta theta."
     new_text = "Alpha beta GAMMA delta epsilon zeta eta theta."
-    expected_redlines = sorted([
-        ("Insert", "beta "),
-        ("Delete", "gamma"),
-        ("Insert", "GAMMA"),
-        ("Insert", " "),
-    ])
+    expected_redlines = sorted([("Insert", "beta "), ("Delete", "gamma"), ("Insert", "GAMMA"), ("Insert", " ")])
     tool = ApplyDocumentContent()
     text = doc.getText()
 
@@ -550,12 +478,7 @@ def test_recorded_word_edit_inside_counterparty_insertion_stays_word_level_uno(c
             text.insertString(cur, "beta gamma ", False)
         assert body_texts(text) == [old_text], body_texts(text)
         with review_mode("record"):
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content=old_text,
-                content=new_text,
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=new_text)
         assert res.get("status") == "ok", res
         assert sorted(list_redline_texts(doc)) == expected_redlines, list_redline_texts(doc)
 
@@ -589,29 +512,15 @@ def test_recorded_word_edit_across_counterparty_insertion_edge_stays_word_level_
     base_text = "Alpha delta epsilon zeta eta theta."
     old_text = "Alpha beta gamma delta epsilon zeta eta theta."
     cases = [
-        (
-            "end_edge",
-            "Alpha beta GAMMA DELTA epsilon zeta eta theta.",
-            sorted([("Delete", "delta"), ("Delete", "gamma "), ("Insert", "GAMMA DELTA"), ("Insert", "beta ")]),
-            [("Insert", "beta ")],
-        ),
-        (
-            "start_edge",
-            "ALPHA BETA gamma delta epsilon zeta eta theta.",
-            sorted([("Delete", "Alpha "), ("Delete", "beta"), ("Insert", " gamma "), ("Insert", "ALPHA BETA")]),
-            [("Insert", " gamma ")],
-        ),
-        (
-            "covering",
-            "Alpha omega epsilon zeta eta theta.",
-            sorted([("Delete", "beta gamma "), ("Delete", "delta"), ("Insert", "omega")]),
-            [],
-        ),
+        ("end_edge", "Alpha beta GAMMA DELTA epsilon zeta eta theta.", sorted([("Delete", "delta"), ("Delete", "gamma "), ("Insert", "GAMMA DELTA"), ("Insert", "beta ")]), [("Insert", "beta ")]),
+        ("start_edge", "ALPHA BETA gamma delta epsilon zeta eta theta.", sorted([("Delete", "Alpha "), ("Delete", "beta"), ("Insert", " gamma "), ("Insert", "ALPHA BETA")]), [("Insert", " gamma ")]),
+        ("covering", "Alpha omega epsilon zeta eta theta.", sorted([("Delete", "beta gamma "), ("Delete", "delta"), ("Insert", "omega")]), []),
     ]
     tool = ApplyDocumentContent()
     text = doc.getText()
 
     for label, new_text, expected_redlines, accepted_remainder in cases:
+
         def _seed_and_edit(nt: str = new_text, exp: list[tuple[str, str]] = expected_redlines, lbl: str = label) -> None:
             reset_body(doc, ctx, base_text)
             cur = _para_cursor_at(text, body_paragraphs(text)[0], 6)
@@ -619,12 +528,7 @@ def test_recorded_word_edit_across_counterparty_insertion_edge_stays_word_level_
                 text.insertString(cur, "beta gamma ", False)
             assert body_texts(text) == [old_text], (lbl, body_texts(text))
             with review_mode("record"):
-                res = tool.execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old_text,
-                    content=nt,
-                )
+                res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=nt)
             assert res.get("status") == "ok", (lbl, res)
             assert sorted(list_redline_texts(doc)) == exp, (lbl, list_redline_texts(doc))
 
@@ -666,17 +570,9 @@ def test_recorded_word_edit_across_counterparty_insertion_edge_stays_word_level_
         text.insertString(cur, "beta gamma ", False)
         assert body_texts(text) == [old_text], body_texts(text)
         with review_mode("off"):
-            res = tool.execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content=old_text,
-                content=own_new_text,
-            )
+            res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=own_new_text)
         assert res.get("status") == "ok", res
-        assert sorted(list_redline_texts(doc)) == sorted([
-            ("Delete", "delta"),
-            ("Insert", "beta GAMMA DELTA"),
-        ]), list_redline_texts(doc)
+        assert sorted(list_redline_texts(doc)) == sorted([("Delete", "delta"), ("Insert", "beta GAMMA DELTA")]), list_redline_texts(doc)
 
     _seed_and_edit_own()
     accept_all_changes(doc, ctx)
@@ -697,30 +593,8 @@ def test_recorded_two_paragraph_replace_across_counterparty_insertion_edge_uno(c
     old_paras = ["Alpha beta gamma delta epsilon.", "Second paragraph keeps old word."]
     old_text = "\n".join(old_paras)
     cases = [
-        (
-            "end_edge",
-            ["Alpha beta GAMMA DELTA epsilon.", "Second paragraph keeps new word."],
-            sorted([
-                ("Insert", "beta "),
-                ("Delete", "gamma "),
-                ("Delete", "delta"),
-                ("Insert", "GAMMA DELTA"),
-                ("Delete", "old"),
-                ("Insert", "new"),
-            ]),
-        ),
-        (
-            "start_edge",
-            ["ALPHA BETA gamma delta epsilon.", "Second paragraph keeps new word."],
-            sorted([
-                ("Delete", "Alpha "),
-                ("Delete", "beta"),
-                ("Insert", "ALPHA BETA"),
-                ("Insert", " gamma "),
-                ("Delete", "old"),
-                ("Insert", "new"),
-            ]),
-        ),
+        ("end_edge", ["Alpha beta GAMMA DELTA epsilon.", "Second paragraph keeps new word."], sorted([("Insert", "beta "), ("Delete", "gamma "), ("Delete", "delta"), ("Insert", "GAMMA DELTA"), ("Delete", "old"), ("Insert", "new")])),
+        ("start_edge", ["ALPHA BETA gamma delta epsilon.", "Second paragraph keeps new word."], sorted([("Delete", "Alpha "), ("Delete", "beta"), ("Insert", "ALPHA BETA"), ("Insert", " gamma "), ("Delete", "old"), ("Insert", "new")])),
     ]
     tool = ApplyDocumentContent()
     text = doc.getText()
@@ -737,12 +611,7 @@ def test_recorded_two_paragraph_replace_across_counterparty_insertion_edge_uno(c
                 text.insertString(cur, "beta gamma ", False)
             assert body_texts(text) == old_paras, (lbl, body_texts(text))
             with review_mode("record"):
-                res = tool.execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old_text,
-                    content=nt,
-                )
+                res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=nt)
             assert res.get("status") == "ok", (lbl, res)
             assert sorted(list_redline_texts(doc)) == exp, (lbl, list_redline_texts(doc))
 
@@ -792,13 +661,7 @@ def _seed_bookmarked_clause(doc: Any, ctx: Any, p0_old: str) -> None:
     paras = body_paragraphs(text)
     p0, p1 = paras[0], paras[1]
     add_range_bookmark(doc, text, p0.getStart(), p0.getEnd(), "_Ref1")
-    add_range_bookmark(
-        doc,
-        text,
-        _para_cursor_at(text, p0, 25),
-        _para_cursor_at(text, p0, 37),
-        "_Ref2",
-    )
+    add_range_bookmark(doc, text, _para_cursor_at(text, p0, 25), _para_cursor_at(text, p0, 37), "_Ref2")
     pt = _para_cursor_at(text, p0, 24)
     add_range_bookmark(doc, text, pt, pt, "_Hlk1")
 
@@ -814,14 +677,8 @@ def test_recorded_edit_beside_bookmarks_strikes_only_changed_words_uno(ctx: Any,
     p0_new = p0_old.replace("Goods", "Products")
     text = doc.getText()
 
-    for mode_label, mode_name, user_record in (
-        ("user_recording", "off", True),
-        ("record_wait", "record", False),
-    ):
-        for resolve_label, resolve_fn, exp, exp_ref2 in (
-            ("accept", accept_all_changes, p0_new, "the Products to"),
-            ("reject", reject_all_changes, p0_old, "the Goods to"),
-        ):
+    for mode_label, mode_name, user_record in (("user_recording", "off", True), ("record_wait", "record", False)):
+        for resolve_label, resolve_fn, exp, exp_ref2 in (("accept", accept_all_changes, p0_new, "the Products to"), ("reject", reject_all_changes, p0_old, "the Goods to")):
             case = (mode_label, resolve_label)
             _seed_bookmarked_clause(doc, ctx, p0_old)
 
@@ -829,12 +686,7 @@ def test_recorded_edit_beside_bookmarks_strikes_only_changed_words_uno(ctx: Any,
                 if user_record:
                     doc.setPropertyValue("RecordChanges", True)
                 try:
-                    res = ApplyDocumentContent().execute(
-                        native_writer_tool_context(doc, ctx),
-                        target="search",
-                        old_content=p0_old,
-                        content=p0_new,
-                    )
+                    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=p0_old, content=p0_new)
                 finally:
                     if user_record:
                         doc.setPropertyValue("RecordChanges", False)
@@ -863,20 +715,12 @@ def test_recorded_edit_beside_ref_bookmarks_survives_docx_reload_uno(ctx: Any, d
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content=p0_old,
-                content=p0_new,
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=p0_old, content=p0_new)
         finally:
             doc.setPropertyValue("RecordChanges", False)
     assert res.get("status") == "ok", res
 
-    for resolve_label, resolve_fn, exp, exp_ref2 in (
-        ("accept", accept_all_changes, p0_new, "the Products to"),
-        ("reject", reject_all_changes, p0_old, "the Goods to"),
-    ):
+    for resolve_label, resolve_fn, exp, exp_ref2 in (("accept", accept_all_changes, p0_new, "the Products to"), ("reject", reject_all_changes, p0_old, "the Goods to")):
         with reloaded_as_docx(ctx, doc) as rdoc:
             rtext = rdoc.getText()
             assert _struck_texts(body_paragraphs(rtext)[0]) == ["Goods"], resolve_label
@@ -943,209 +787,24 @@ def test_recorded_edit_at_range_bookmark_edge_stays_word_level_uno(ctx: Any, doc
     text = doc.getText()
 
     rows = [
-        (
-            "first_word",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            None,
-            p0_old.replace("The Seller", "A Seller", 1),
-            ["The"],
-            p0_old.replace("The Seller", "A Seller", 1),
-            p0_old,
-            False,
-        ),
-        (
-            "last_word_bold",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            (55, 60),
-            p0_old.replace("Site.", "Premises.", 1),
-            ["Site."],
-            p0_old.replace("Site.", "Premises.", 1),
-            p0_old,
-            False,
-        ),
-        (
-            "range_over_word",
-            p0_old,
-            "Standard",
-            "_Ref2",
-            29,
-            34,
-            None,
-            p0_old.replace("Goods", "Products", 1),
-            ["Goods"],
-            "Products",
-            "Goods",
-            False,
-        ),
-        (
-            "heading_first",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            h0_old.replace("Article", "Section", 1),
-            ["Article"],
-            h0_old.replace("Article", "Section", 1),
-            h0_old,
-            True,
-        ),
-        (
-            "heading_last",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            h0_old.replace("Goods", "Products", 1),
-            ["Goods"],
-            h0_old.replace("Goods", "Products", 1),
-            h0_old,
-            True,
-        ),
-        (
-            "delete_first",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            None,
-            p0_old.replace("The ", "", 1),
-            ["The "],
-            p0_old.replace("The ", "", 1),
-            p0_old,
-            False,
-        ),
-        (
-            "delete_last",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            None,
-            p0_old[:-6],
-            [" Site."],
-            p0_old[:-6],
-            p0_old,
-            False,
-        ),
-        (
-            "append",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            None,
-            p0_old + " Time is of the essence.",
-            [],
-            p0_old,
-            p0_old,
-            False,
-        ),
-        (
-            "prepend",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            None,
-            "Note: " + p0_old,
-            [],
-            p0_old,
-            p0_old,
-            False,
-        ),
-        (
-            "heading_delete_first",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            h0_old.replace("Article ", "", 1),
-            ["Article "],
-            h0_old.replace("Article ", "", 1),
-            h0_old,
-            True,
-        ),
-        (
-            "heading_delete_last",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            h0_old[:-6],
-            [" Goods"],
-            h0_old[:-6],
-            h0_old,
-            True,
-        ),
-        (
-            "heading_append",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            h0_old + " and Services",
-            [],
-            h0_old + " and Services",
-            h0_old,
-            True,
-        ),
-        (
-            "heading_prepend",
-            h0_old,
-            "Heading 1",
-            "__RefHeading___Toc1",
-            0,
-            len(h0_old),
-            None,
-            "New " + h0_old,
-            [],
-            "New " + h0_old,
-            h0_old,
-            True,
-        ),
+        ("first_word", p0_old, "Standard", "_Ref1", 0, len(p0_old), None, p0_old.replace("The Seller", "A Seller", 1), ["The"], p0_old.replace("The Seller", "A Seller", 1), p0_old, False),
+        ("last_word_bold", p0_old, "Standard", "_Ref1", 0, len(p0_old), (55, 60), p0_old.replace("Site.", "Premises.", 1), ["Site."], p0_old.replace("Site.", "Premises.", 1), p0_old, False),
+        ("range_over_word", p0_old, "Standard", "_Ref2", 29, 34, None, p0_old.replace("Goods", "Products", 1), ["Goods"], "Products", "Goods", False),
+        ("heading_first", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, h0_old.replace("Article", "Section", 1), ["Article"], h0_old.replace("Article", "Section", 1), h0_old, True),
+        ("heading_last", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, h0_old.replace("Goods", "Products", 1), ["Goods"], h0_old.replace("Goods", "Products", 1), h0_old, True),
+        ("delete_first", p0_old, "Standard", "_Ref1", 0, len(p0_old), None, p0_old.replace("The ", "", 1), ["The "], p0_old.replace("The ", "", 1), p0_old, False),
+        ("delete_last", p0_old, "Standard", "_Ref1", 0, len(p0_old), None, p0_old[:-6], [" Site."], p0_old[:-6], p0_old, False),
+        ("append", p0_old, "Standard", "_Ref1", 0, len(p0_old), None, p0_old + " Time is of the essence.", [], p0_old, p0_old, False),
+        ("prepend", p0_old, "Standard", "_Ref1", 0, len(p0_old), None, "Note: " + p0_old, [], p0_old, p0_old, False),
+        ("heading_delete_first", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, h0_old.replace("Article ", "", 1), ["Article "], h0_old.replace("Article ", "", 1), h0_old, True),
+        ("heading_delete_last", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, h0_old[:-6], [" Goods"], h0_old[:-6], h0_old, True),
+        ("heading_append", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, h0_old + " and Services", [], h0_old + " and Services", h0_old, True),
+        ("heading_prepend", h0_old, "Heading 1", "__RefHeading___Toc1", 0, len(h0_old), None, "New " + h0_old, [], "New " + h0_old, h0_old, True),
     ]
 
-    for (
-        label,
-        old_text,
-        para_style,
-        bm_name,
-        bm_start,
-        bm_end,
-        bold_range,
-        new_text,
-        exp_struck,
-        exp_accept_bm,
-        exp_reject_bm,
-        is_heading,
-    ) in rows:
+    for label, old_text, para_style, bm_name, bm_start, bm_end, bold_range, new_text, exp_struck, exp_accept_bm, exp_reject_bm, is_heading in rows:
         for review in (False, True):
-            for resolve_label, resolve_fn, exp_para, exp_bm in (
-                ("accept", accept_all_changes, new_text, exp_accept_bm),
-                ("reject", reject_all_changes, old_text, exp_reject_bm),
-            ):
+            for resolve_label, resolve_fn, exp_para, exp_bm in (("accept", accept_all_changes, new_text, exp_accept_bm), ("reject", reject_all_changes, old_text, exp_reject_bm)):
                 case = (label, review, resolve_label)
                 reset_body(doc, ctx, old_text, "See: ")
                 clear_bookmarks(doc)
@@ -1162,13 +821,7 @@ def test_recorded_edit_at_range_bookmark_edge_stays_word_level_uno(ctx: Any, doc
                     b_cur.goRight(b_end - b_start, True)
                     b_cur.setPropertyValue("CharWeight", 150.0)
 
-                add_range_bookmark(
-                    doc,
-                    text,
-                    _para_cursor_at(text, p0, bm_start),
-                    _para_cursor_at(text, p0, bm_end),
-                    bm_name,
-                )
+                add_range_bookmark(doc, text, _para_cursor_at(text, p0, bm_start), _para_cursor_at(text, p0, bm_end), bm_name)
                 _insert_ref_field(doc, text, p1.getEnd(), bm_name)
                 doc.getTextFields().refresh()
 
@@ -1194,11 +847,7 @@ def test_recorded_edit_at_range_bookmark_edge_stays_word_level_uno(ctx: Any, doc
                     bm_text = str(doc.getBookmarks().getByName(bm_name).getAnchor().getString())
                     assert bm_text == exp_bm, (case, bm_text)
                 if label == "last_word_bold" and resolve_label == "accept":
-                    weights = [
-                        float(portion.getPropertyValue("CharWeight"))
-                        for portion in iter_elements(body_paragraphs(text)[0].createEnumeration())
-                        if str(portion.TextPortionType) == "Text" and str(portion.getString()) == "Premises."
-                    ]
+                    weights = [float(portion.getPropertyValue("CharWeight")) for portion in iter_elements(body_paragraphs(text)[0].createEnumeration()) if str(portion.TextPortionType) == "Text" and str(portion.getString()) == "Premises."]
                     assert weights == [150.0], (case, weights)
 
 
@@ -1212,25 +861,10 @@ def test_text_added_at_bookmark_edge_stays_outside_uno(ctx: Any, doc: Any) -> No
 
     cases: list[tuple[str, list[tuple[str, int, int, str]], str, str]] = [
         ("term_punct", [("_Ref1", 29, 34, "Goods")], p0_old.replace("Goods", "Goods, Inc."), ", Inc."),
-        (
-            "term_prepend",
-            [("_Ref1", 29, 34, "Goods")],
-            p0_old.replace("the Goods", "the finished Goods"),
-            "finished ",
-        ),
-        (
-            "clause_append",
-            [("_Ref1", 0, len(p0_old), p0_old)],
-            p0_old + " Time is of the essence.",
-            " Time is of the essence.",
-        ),
+        ("term_prepend", [("_Ref1", 29, 34, "Goods")], p0_old.replace("the Goods", "the finished Goods"), "finished "),
+        ("clause_append", [("_Ref1", 0, len(p0_old), p0_old)], p0_old + " Time is of the essence.", " Time is of the essence."),
         ("clause_prepend", [("_Ref1", 0, len(p0_old), p0_old)], "Note: " + p0_old, "Note: "),
-        (
-            "marks_meet",
-            [("_Ref1", 25, 34, "the Goods"), ("_Ref2", 34, 47, " to the Buyer")],
-            p0_old.replace("Goods", "Goods, Inc."),
-            ", Inc.",
-        ),
+        ("marks_meet", [("_Ref1", 25, 34, "the Goods"), ("_Ref2", 34, 47, " to the Buyer")], p0_old.replace("Goods", "Goods, Inc."), ", Inc."),
     ]
 
     for label, marks, new_text, added_text in cases:
@@ -1241,13 +875,7 @@ def test_text_added_at_bookmark_edge_stays_outside_uno(ctx: Any, doc: Any) -> No
             paras = body_paragraphs(text)
             p0, p1 = paras[0], paras[1]
             for bm_name, bm_start, bm_end, _exp_bm in marks:
-                add_range_bookmark(
-                    doc,
-                    text,
-                    _para_cursor_at(text, p0, bm_start),
-                    _para_cursor_at(text, p0, bm_end),
-                    bm_name,
-                )
+                add_range_bookmark(doc, text, _para_cursor_at(text, p0, bm_start), _para_cursor_at(text, p0, bm_end), bm_name)
             _insert_ref_field(doc, text, p1.getEnd(), "_Ref1")
             doc.getTextFields().refresh()
 
@@ -1255,12 +883,7 @@ def test_text_added_at_bookmark_edge_stays_outside_uno(ctx: Any, doc: Any) -> No
             with review_mode("off"):
                 doc.setPropertyValue("RecordChanges", recording)
                 try:
-                    res = tool.execute(
-                        native_writer_tool_context(doc, ctx),
-                        target="search",
-                        old_content=p0_old,
-                        content=new_text,
-                    )
+                    res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=p0_old, content=new_text)
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
             assert res.get("status") == "ok", (case, res)
@@ -1289,23 +912,12 @@ def test_text_added_at_bookmark_edge_stays_outside_uno(ctx: Any, doc: Any) -> No
     clear_bookmarks(doc)
     paras = body_paragraphs(text)
     p0, p1 = paras[0], paras[1]
-    add_range_bookmark(
-        doc,
-        text,
-        _para_cursor_at(text, p0, 29),
-        _para_cursor_at(text, p0, 34),
-        "_Ref1",
-    )
+    add_range_bookmark(doc, text, _para_cursor_at(text, p0, 29), _para_cursor_at(text, p0, 34), "_Ref1")
     _insert_ref_field(doc, text, p1.getEnd(), "_Ref1")
     doc.getTextFields().refresh()
     with review_mode("off"):
         doc.setPropertyValue("RecordChanges", False)
-        res = tool.execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content=p0_old,
-            content=combining_text,
-        )
+        res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=p0_old, content=combining_text)
     assert res.get("status") == "ok", ("combining_mark", res)
     doc.getTextFields().refresh()
     assert body_texts(text) == [combining_text, "See: " + combining_word], body_texts(text)
@@ -1321,86 +933,14 @@ def test_recorded_edit_at_bookmark_edge_survives_docx_reload_uno(ctx: Any, doc: 
     text = doc.getText()
 
     rows = [
-        (
-            "ref_first_word",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            p0_old.replace("The Seller", "A Seller", 1),
-            "The",
-            "A",
-            p0_old.replace("The Seller", "A Seller", 1),
-            p0_old,
-        ),
-        (
-            "ref_last_word",
-            p0_old,
-            "Standard",
-            "_Ref1",
-            0,
-            len(p0_old),
-            p0_old.replace("Site.", "Premises.", 1),
-            "Site.",
-            "Premises.",
-            p0_old.replace("Site.", "Premises.", 1),
-            p0_old,
-        ),
-        (
-            "ref_over_word",
-            p0_old,
-            "Standard",
-            "_Ref2",
-            29,
-            34,
-            p0_old.replace("Goods", "Products", 1),
-            "Goods",
-            "Products",
-            "Products",
-            "Goods",
-        ),
-        (
-            "toc_first_word",
-            h0_old,
-            "Heading 1",
-            "_Toc1",
-            0,
-            len(h0_old),
-            h0_old.replace("Article", "Section", 1),
-            "Article",
-            "Section",
-            h0_old.replace("Article", "Section", 1),
-            h0_old,
-        ),
-        (
-            "toc_last_word",
-            h0_old,
-            "Heading 1",
-            "_Toc1",
-            0,
-            len(h0_old),
-            h0_old.replace("Goods", "Products", 1),
-            "Goods",
-            "Products",
-            h0_old.replace("Goods", "Products", 1),
-            h0_old,
-        ),
+        ("ref_first_word", p0_old, "Standard", "_Ref1", 0, len(p0_old), p0_old.replace("The Seller", "A Seller", 1), "The", "A", p0_old.replace("The Seller", "A Seller", 1), p0_old),
+        ("ref_last_word", p0_old, "Standard", "_Ref1", 0, len(p0_old), p0_old.replace("Site.", "Premises.", 1), "Site.", "Premises.", p0_old.replace("Site.", "Premises.", 1), p0_old),
+        ("ref_over_word", p0_old, "Standard", "_Ref2", 29, 34, p0_old.replace("Goods", "Products", 1), "Goods", "Products", "Products", "Goods"),
+        ("toc_first_word", h0_old, "Heading 1", "_Toc1", 0, len(h0_old), h0_old.replace("Article", "Section", 1), "Article", "Section", h0_old.replace("Article", "Section", 1), h0_old),
+        ("toc_last_word", h0_old, "Heading 1", "_Toc1", 0, len(h0_old), h0_old.replace("Goods", "Products", 1), "Goods", "Products", h0_old.replace("Goods", "Products", 1), h0_old),
     ]
 
-    for (
-        label,
-        old_text,
-        para_style,
-        bm_name,
-        bm_start,
-        bm_end,
-        new_text,
-        exp_del,
-        exp_ins,
-        exp_accept_bm,
-        exp_reject_bm,
-    ) in rows:
+    for label, old_text, para_style, bm_name, bm_start, bm_end, new_text, exp_del, exp_ins, exp_accept_bm, exp_reject_bm in rows:
         reset_body(doc, ctx, old_text, "See: ")
         clear_bookmarks(doc)
 
@@ -1408,33 +948,19 @@ def test_recorded_edit_at_bookmark_edge_survives_docx_reload_uno(ctx: Any, doc: 
         p0, p1 = paras[0], paras[1]
         text.createTextCursorByRange(p0).setPropertyValue("ParaStyleName", para_style)
         text.createTextCursorByRange(p1).setPropertyValue("ParaStyleName", "Standard")
-        add_range_bookmark(
-            doc,
-            text,
-            _para_cursor_at(text, p0, bm_start),
-            _para_cursor_at(text, p0, bm_end),
-            bm_name,
-        )
+        add_range_bookmark(doc, text, _para_cursor_at(text, p0, bm_start), _para_cursor_at(text, p0, bm_end), bm_name)
         _insert_ref_field(doc, text, p1.getEnd(), bm_name)
         doc.getTextFields().refresh()
 
         with review_mode("off"):
             doc.setPropertyValue("RecordChanges", True)
             try:
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content=old_text,
-                    content=new_text,
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old_text, content=new_text)
             finally:
                 doc.setPropertyValue("RecordChanges", False)
         assert res.get("status") == "ok", (label, res)
 
-        for resolve_label, resolve_fn, exp_para, exp_bm in (
-            ("accept", accept_all_changes, new_text, exp_accept_bm),
-            ("reject", reject_all_changes, old_text, exp_reject_bm),
-        ):
+        for resolve_label, resolve_fn, exp_para, exp_bm in (("accept", accept_all_changes, new_text, exp_accept_bm), ("reject", reject_all_changes, old_text, exp_reject_bm)):
             case = (label, resolve_label)
             with reloaded_as_docx(ctx, doc) as rdoc:
                 rtext = rdoc.getText()
@@ -1459,10 +985,7 @@ def test_recorded_paired_paragraphs_edit_bookmark_edges_word_by_word_uno(ctx: An
     p0_new = p0_old.replace("Site.", "Premises.", 1)
     text = doc.getText()
 
-    for resolve_label, resolve_fn, exp_h0, exp_p0 in (
-        ("accept", accept_all_changes, h0_new, p0_new),
-        ("reject", reject_all_changes, h0_old, p0_old),
-    ):
+    for resolve_label, resolve_fn, exp_h0, exp_p0 in (("accept", accept_all_changes, h0_new, p0_new), ("reject", reject_all_changes, h0_old, p0_old)):
         reset_body(doc, ctx, h0_old, p0_old, "See: ")
         clear_bookmarks(doc)
 
@@ -1519,76 +1042,11 @@ def test_recorded_multi_paragraph_ref_bookmark_edges_uno(ctx: Any, doc: Any) -> 
     # (SwGetRefFieldType::FindAnchor in sw/source/core/fields/reffld.cxx sets *pEnd = -1
     # and UpdateField reads to that paragraph's end); the anchor check below pins p1.
     rows = [
-        (
-            "single_p0_start",
-            0,
-            len(p1_old),
-            "p0",
-            p0_new,
-            [["The"], []],
-            p0_new,
-            p1_old,
-            p0_new,
-            p0_new + "\n" + p1_old,
-            p0_old + "\n" + p1_old,
-            p0_old,
-        ),
-        (
-            "single_p1_end",
-            0,
-            len(p1_old),
-            "p1",
-            p1_new,
-            [[], ["Price."]],
-            p0_old,
-            p1_new,
-            p0_old,
-            p0_old + "\n" + p1_new,
-            p0_old + "\n" + p1_old,
-            p0_old,
-        ),
-        (
-            "paired_both_edges",
-            0,
-            len(p1_old),
-            "both",
-            p0_new + "\n" + p1_new,
-            [["The"], ["Price."]],
-            p0_new,
-            p1_new,
-            p0_new,
-            p0_new + "\n" + p1_new,
-            p0_old + "\n" + p1_old,
-            p0_old,
-        ),
-        (
-            "mid_p0_start",
-            4,
-            len(p1_old) - 6,
-            "p0",
-            p0_mid_new,
-            [["Seller"], []],
-            p0_mid_new,
-            p1_old,
-            "Vendor shall deliver the Goods.",
-            "Vendor shall deliver the Goods.\nThe Buyer shall pay the ",
-            "Seller shall deliver the Goods.\nThe Buyer shall pay the ",
-            "Seller shall deliver the Goods.",
-        ),
-        (
-            "mid_p1_end",
-            4,
-            len(p1_old) - 7,
-            "p1",
-            p1_mid_new,
-            [[], ["the"]],
-            p0_old,
-            p1_mid_new,
-            "Seller shall deliver the Goods.",
-            "Seller shall deliver the Goods.\nThe Buyer shall pay this",
-            "Seller shall deliver the Goods.\nThe Buyer shall pay the",
-            "Seller shall deliver the Goods.",
-        ),
+        ("single_p0_start", 0, len(p1_old), "p0", p0_new, [["The"], []], p0_new, p1_old, p0_new, p0_new + "\n" + p1_old, p0_old + "\n" + p1_old, p0_old),
+        ("single_p1_end", 0, len(p1_old), "p1", p1_new, [[], ["Price."]], p0_old, p1_new, p0_old, p0_old + "\n" + p1_new, p0_old + "\n" + p1_old, p0_old),
+        ("paired_both_edges", 0, len(p1_old), "both", p0_new + "\n" + p1_new, [["The"], ["Price."]], p0_new, p1_new, p0_new, p0_new + "\n" + p1_new, p0_old + "\n" + p1_old, p0_old),
+        ("mid_p0_start", 4, len(p1_old) - 6, "p0", p0_mid_new, [["Seller"], []], p0_mid_new, p1_old, "Vendor shall deliver the Goods.", "Vendor shall deliver the Goods.\nThe Buyer shall pay the ", "Seller shall deliver the Goods.\nThe Buyer shall pay the ", "Seller shall deliver the Goods."),
+        ("mid_p1_end", 4, len(p1_old) - 7, "p1", p1_mid_new, [[], ["the"]], p0_old, p1_mid_new, "Seller shall deliver the Goods.", "Seller shall deliver the Goods.\nThe Buyer shall pay this", "Seller shall deliver the Goods.\nThe Buyer shall pay the", "Seller shall deliver the Goods."),
         (
             "paired_mid_both_edges",
             4,
@@ -1605,38 +1063,16 @@ def test_recorded_multi_paragraph_ref_bookmark_edges_uno(ctx: Any, doc: Any) -> 
         ),
     ]
 
-    for (
-        label,
-        bm_start,
-        bm_end,
-        span_mode,
-        new_text,
-        exp_struck,
-        exp_p0_acc,
-        exp_p1_acc,
-        exp_ref_acc,
-        exp_bm_acc,
-        exp_bm_rej,
-        exp_ref_rej,
-    ) in rows:
+    for label, bm_start, bm_end, span_mode, new_text, exp_struck, exp_p0_acc, exp_p1_acc, exp_ref_acc, exp_bm_acc, exp_bm_rej, exp_ref_rej in rows:
         for review in (False, True):
-            for resolve_label, resolve_fn, exp_p0, exp_p1, exp_ref, exp_bm in (
-                ("accept", accept_all_changes, exp_p0_acc, exp_p1_acc, exp_ref_acc, exp_bm_acc),
-                ("reject", reject_all_changes, p0_old, p1_old, exp_ref_rej, exp_bm_rej),
-            ):
+            for resolve_label, resolve_fn, exp_p0, exp_p1, exp_ref, exp_bm in (("accept", accept_all_changes, exp_p0_acc, exp_p1_acc, exp_ref_acc, exp_bm_acc), ("reject", reject_all_changes, p0_old, p1_old, exp_ref_rej, exp_bm_rej)):
                 case = (label, review, resolve_label)
                 reset_body(doc, ctx, p0_old, p1_old, "See: ")
                 clear_bookmarks(doc)
 
                 paras = body_paragraphs(text)
                 p0, p1, p2 = paras[0], paras[1], paras[2]
-                add_range_bookmark(
-                    doc,
-                    text,
-                    _para_cursor_at(text, p0, bm_start),
-                    _para_cursor_at(text, p1, bm_end),
-                    "_Ref1",
-                )
+                add_range_bookmark(doc, text, _para_cursor_at(text, p0, bm_start), _para_cursor_at(text, p1, bm_end), "_Ref1")
                 _insert_ref_field(doc, text, p2.getEnd(), "_Ref1")
                 doc.getTextFields().refresh()
 
@@ -1810,9 +1246,7 @@ def test_recorded_edit_beside_notes_keeps_them_uno(ctx: Any, doc: Any) -> None:
         doc.setPropertyValue("RecordChanges", True)
         try:
             with EditReviewSession(doc, ctx, enabled=False) as session:
-                outcome = record_preserve_replace(
-                    session, doc, para_cursor, orig_text.replace("Goods", "Products"), False
-                )
+                outcome = record_preserve_replace(session, doc, para_cursor, orig_text.replace("Goods", "Products"), False)
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
@@ -1855,28 +1289,12 @@ def test_recorded_edit_beside_form_fields_keeps_them_uno(ctx: Any, doc: Any) -> 
         text.insertString(text.getEnd(), " Goods now.", False)
 
     cases = [
-        ("formtext/before", _seed_formtext, "Deliver", "Send", [
-            ("Text", "Send the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""),
-            ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " now."),
-        ]),
-        ("formtext/adjacent_before", lambda: _seed_formtext("The Seller shall deliver"), "deliver", "supply", [
-            ("Text", "The Seller shall supply"), ("TextFieldStart", ""), ("TextFieldSeparator", ""),
-            ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " now."),
-        ]),
-        ("formtext/inside", _seed_formtext, "Goods", "Products", [
-            ("Text", "Deliver the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""),
-            ("Text", "Products"), ("TextFieldEnd", ""), ("Text", " now."),
-        ]),
-        ("formtext/after", _seed_formtext, "now.", "today.", [
-            ("Text", "Deliver the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""),
-            ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " today."),
-        ]),
-        ("checkbox/before", _seed_checkbox, "Deliver", "Send", [
-            ("Text", "Send the "), ("TextFieldStartEnd", "☐"), ("Text", " Goods now."),
-        ]),
-        ("checkbox/after", _seed_checkbox, "Goods", "Products", [
-            ("Text", "Deliver the "), ("TextFieldStartEnd", "☐"), ("Text", " Products now."),
-        ]),
+        ("formtext/before", _seed_formtext, "Deliver", "Send", [("Text", "Send the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""), ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " now.")]),
+        ("formtext/adjacent_before", lambda: _seed_formtext("The Seller shall deliver"), "deliver", "supply", [("Text", "The Seller shall supply"), ("TextFieldStart", ""), ("TextFieldSeparator", ""), ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " now.")]),
+        ("formtext/inside", _seed_formtext, "Goods", "Products", [("Text", "Deliver the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""), ("Text", "Products"), ("TextFieldEnd", ""), ("Text", " now.")]),
+        ("formtext/after", _seed_formtext, "now.", "today.", [("Text", "Deliver the "), ("TextFieldStart", ""), ("TextFieldSeparator", ""), ("Text", "Goods"), ("TextFieldEnd", ""), ("Text", " today.")]),
+        ("checkbox/before", _seed_checkbox, "Deliver", "Send", [("Text", "Send the "), ("TextFieldStartEnd", "☐"), ("Text", " Goods now.")]),
+        ("checkbox/after", _seed_checkbox, "Goods", "Products", [("Text", "Deliver the "), ("TextFieldStartEnd", "☐"), ("Text", " Products now.")]),
     ]
     for label, seed_fn, old_word, new_word, exp_after_portions in cases:
         seed_fn()
@@ -1891,9 +1309,7 @@ def test_recorded_edit_beside_form_fields_keeps_them_uno(ctx: Any, doc: Any) -> 
         doc.setPropertyValue("RecordChanges", True)
         try:
             with EditReviewSession(doc, ctx, enabled=False) as session:
-                outcome = record_preserve_replace(
-                    session, doc, para_cursor, orig_text.replace(old_word, new_word), False
-                )
+                outcome = record_preserve_replace(session, doc, para_cursor, orig_text.replace(old_word, new_word), False)
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
@@ -1984,12 +1400,7 @@ def test_recorded_paragraph_start_insertion_after_own_insertion_keeps_break_uno(
             accept_all_changes(doc, ctx)
 
     def _search(old: str, new: str) -> None:
-        res = tool.execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content=old,
-            content=new,
-        )
+        res = tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=new)
         assert res.get("status") == "ok", res
 
     def _both_edits() -> None:
@@ -2032,9 +1443,7 @@ def test_recorded_paragraph_start_insertion_after_own_insertion_keeps_break_uno(
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_paragraph_start_insertion_after_own_insertion_keeps_field_and_note_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_paragraph_start_insertion_after_own_insertion_keeps_field_and_note_uno(ctx: Any, doc: Any) -> None:
     """A recorded prefix on a field, footnote, or edge-comment paragraph stays surgical and keeps the object."""
     tool = ApplyDocumentContent()
     lines = ["Alpha clause text.", "Beta clause text", "Gamma end."]
@@ -2045,12 +1454,7 @@ def test_recorded_paragraph_start_insertion_after_own_insertion_keeps_field_and_
             accept_all_changes(doc, ctx)
 
     def _search(old: str, new: str) -> Any:
-        return tool.execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content=old,
-            content=new,
-        )
+        return tool.execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=new)
 
     text = doc.getText()
     try:
@@ -2134,13 +1538,7 @@ def test_record_preserve_replace_writes_around_shown_form_fields_uno(ctx: Any, d
     """record_preserve_replace writes around echoed checkboxes and drop-downs (including words moved across them) in both modes and refuses ballot boxes over a checkbox."""
     text = doc.getText()
 
-    def _seed(
-        kind: str,
-        checked: bool,
-        before: str,
-        after: str = "",
-        extra_para: str | None = None,
-    ) -> None:
+    def _seed(kind: str, checked: bool, before: str, after: str = "", extra_para: str | None = None) -> None:
         reset_body(doc, ctx, before)
         insert_form_field(doc, text.getEnd(), kind, checked=checked)
         if after:
@@ -2166,64 +1564,17 @@ def test_record_preserve_replace_writes_around_shown_form_fields_uno(ctx: Any, d
         finally:
             doc.setPropertyValue("RecordChanges", False)
 
-    specs = (
-        ("checkbox", False, "☐", "☒"),
-        ("checkbox", True, "☒", "☐"),
-        ("dropdown", False, "Yes", "No"),
-    )
+    specs = (("checkbox", False, "☐", "☒"), ("checkbox", True, "☒", "☐"), ("dropdown", False, "Yes", "No"))
     for kind, checked, shown, alt in specs:
         cases = [
-            (
-                "a",
-                ("Deliver the ", " Goods now.", None),
-                f"Send the {shown} Goods now.",
-                [[("Text", "Send the "), ("TextFieldStartEnd", shown), ("Text", " Goods now.")]],
-            ),
-            (
-                "c",
-                ("Agree ", "", None),
-                f"Agree {shown} to terms",
-                [[("Text", "Agree "), ("TextFieldStartEnd", shown), ("Text", " to terms")]],
-            ),
-            (
-                "e",
-                ("Deliver the ", " Goods now.", "Second line."),
-                f"Send the {shown} Goods now.\nUpdated line.",
-                [
-                    [("Text", "Send the "), ("TextFieldStartEnd", shown), ("Text", " Goods now.")],
-                    [("Text", "Updated line.")],
-                ],
-            ),
-            (
-                "g2-before",
-                ("", "", None),
-                f"Agree {shown}",
-                [[("Text", "Agree "), ("TextFieldStartEnd", shown)]],
-            ),
-            (
-                "g2-after",
-                ("", "", None),
-                f"{shown} Yes",
-                [[("TextFieldStartEnd", shown), ("Text", " Yes")]],
-            ),
-            (
-                "lead-insert",
-                ("", " Yes", None),
-                f"Answer: {shown} Yes",
-                [[("Text", "Answer: "), ("TextFieldStartEnd", shown), ("Text", " Yes")]],
-            ),
-            (
-                "move",
-                ("", " Hello world", None),
-                f"Hello {shown} world",
-                [[("Text", "Hello "), ("TextFieldStartEnd", shown), ("Text", " world")]],
-            ),
-            (
-                "swap",
-                ("Before ", " after", None),
-                f"after {shown} Before",
-                [[("Text", "after "), ("TextFieldStartEnd", shown), ("Text", " Before")]],
-            ),
+            ("a", ("Deliver the ", " Goods now.", None), f"Send the {shown} Goods now.", [[("Text", "Send the "), ("TextFieldStartEnd", shown), ("Text", " Goods now.")]]),
+            ("c", ("Agree ", "", None), f"Agree {shown} to terms", [[("Text", "Agree "), ("TextFieldStartEnd", shown), ("Text", " to terms")]]),
+            ("e", ("Deliver the ", " Goods now.", "Second line."), f"Send the {shown} Goods now.\nUpdated line.", [[("Text", "Send the "), ("TextFieldStartEnd", shown), ("Text", " Goods now.")], [("Text", "Updated line.")]]),
+            ("g2-before", ("", "", None), f"Agree {shown}", [[("Text", "Agree "), ("TextFieldStartEnd", shown)]]),
+            ("g2-after", ("", "", None), f"{shown} Yes", [[("TextFieldStartEnd", shown), ("Text", " Yes")]]),
+            ("lead-insert", ("", " Yes", None), f"Answer: {shown} Yes", [[("Text", "Answer: "), ("TextFieldStartEnd", shown), ("Text", " Yes")]]),
+            ("move", ("", " Hello world", None), f"Hello {shown} world", [[("Text", "Hello "), ("TextFieldStartEnd", shown), ("Text", " world")]]),
+            ("swap", ("Before ", " after", None), f"after {shown} Before", [[("Text", "after "), ("TextFieldStartEnd", shown), ("Text", " Before")]]),
         ]
         for recording in (False, True):
             for label, seed_args, new_text, expected in cases:
@@ -2265,9 +1616,7 @@ def test_record_preserve_replace_writes_around_shown_form_fields_uno(ctx: Any, d
     _seed("checkbox", False, "Deliver the ", " Goods now.")
     _write("Deliver the X Goods now.", True)
     accept_all_changes(doc, ctx)
-    assert _para_portions() == [
-        [("Text", "Deliver the X"), ("TextFieldStartEnd", "☐"), ("Text", " Goods now.")]
-    ], _para_portions()
+    assert _para_portions() == [[("Text", "Deliver the X"), ("TextFieldStartEnd", "☐"), ("Text", " Goods now.")]], _para_portions()
 
 
 @native_test
@@ -2314,9 +1663,7 @@ def test_record_preserve_replace_form_field_bookmark_cross_uno(ctx: Any, doc: An
     after_portions = merged_portions(after_para)
     assert after_para.getString() == "abXYef  ghijkl", after_para.getString()
     assert ("TextFieldStartEnd", "☐") in after_portions, after_portions
-    assert doc.getBookmarks().getByName("BM").getAnchor().getString() == "Yef  ghi", (
-        doc.getBookmarks().getByName("BM").getAnchor().getString()
-    )
+    assert doc.getBookmarks().getByName("BM").getAnchor().getString() == "Yef  ghi", doc.getBookmarks().getByName("BM").getAnchor().getString()
 
 
 @native_test
@@ -2331,10 +1678,7 @@ def test_record_preserve_replace_refuses_unanchored_ballot_box_uno(ctx: Any, doc
         cur.gotoEnd(True)
         return cur
 
-    cases = [
-        ("extra-ballot", None, "Deliver ☐ ☐"),
-        ("cross-para", "Now", "Deliver\n☐ Now"),
-    ]
+    cases = [("extra-ballot", None, "Deliver ☐ ☐"), ("cross-para", "Now", "Deliver\n☐ Now")]
     for label, extra_para, new_text in cases:
         for recording in (False, True):
             reset_body(doc, ctx, "")
@@ -2382,9 +1726,6 @@ def test_untracked_whole_block_over_field_reports_kept_uno(ctx: Any, doc: Any) -
     assert outcome == FORMATTING_KEPT, outcome
     para = body_paragraphs(text)[0]
     assert para.getString() == new_text, para.getString()
-    portions = [
-        (str(p.getPropertyValue("TextPortionType")), p)
-        for p in iter_elements(para.createEnumeration())
-    ]
+    portions = [(str(p.getPropertyValue("TextPortionType")), p) for p in iter_elements(para.createEnumeration())]
     assert any(kind == "TextField" for kind, _p in portions), portions
     assert all(p.getPropertyValue("CharWeight") == 100.0 for kind, p in portions if kind == "Text"), portions

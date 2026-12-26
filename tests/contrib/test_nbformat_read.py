@@ -17,30 +17,8 @@ _MINIMAL_V4 = {
     "nbformat_minor": 5,
     "metadata": {},
     "cells": [
-        {
-            "cell_type": "markdown",
-            "metadata": {},
-            "source": ["# Title\n", "body\n"],
-        },
-        {
-            "cell_type": "code",
-            "execution_count": 1,
-            "metadata": {},
-            "source": ["a = 1\n", "print(a)\n"],
-            "outputs": [
-                {
-                    "output_type": "stream",
-                    "name": "stdout",
-                    "text": ["1\n"],
-                },
-                {
-                    "output_type": "execute_result",
-                    "execution_count": 1,
-                    "metadata": {},
-                    "data": {"text/plain": ["1"]},
-                },
-            ],
-        },
+        {"cell_type": "markdown", "metadata": {}, "source": ["# Title\n", "body\n"]},
+        {"cell_type": "code", "execution_count": 1, "metadata": {}, "source": ["a = 1\n", "print(a)\n"], "outputs": [{"output_type": "stream", "name": "stdout", "text": ["1\n"]}, {"output_type": "execute_result", "execution_count": 1, "metadata": {}, "data": {"text/plain": ["1"]}}]},
     ],
 }
 

@@ -7,31 +7,27 @@ from plugin.framework.client.model_fetcher import endpoint_url_suitable_for_v1_m
 import pytest
 from tests.harness.strip_bundle import is_release_build, skip_if_release_build
 
-class TestEndpointUrlSuitableForModelFetch:
 
+class TestEndpointUrlSuitableForModelFetch:
     def test_incomplete_or_invalid_urls_rejected(self):
-        assert not (endpoint_url_suitable_for_v1_models_fetch(''))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('http:/'))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('http://'))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('ftp://api.openai.com'))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('not-a-url'))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('http://localhost:1a'))
-        assert not (endpoint_url_suitable_for_v1_models_fetch('http://localhost:99999'))
+        assert not (endpoint_url_suitable_for_v1_models_fetch(""))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("http:/"))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("http://"))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("ftp://api.openai.com"))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("not-a-url"))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("http://localhost:1a"))
+        assert not (endpoint_url_suitable_for_v1_models_fetch("http://localhost:99999"))
 
     def test_complete_urls_accepted(self):
-        assert endpoint_url_suitable_for_v1_models_fetch('http://localhost:1234')
-        assert endpoint_url_suitable_for_v1_models_fetch('https://api.openai.com/v1')
-        assert endpoint_url_suitable_for_v1_models_fetch('http://127.0.0.1:11434')
-        assert endpoint_url_suitable_for_v1_models_fetch('http://[::1]:8080')
+        assert endpoint_url_suitable_for_v1_models_fetch("http://localhost:1234")
+        assert endpoint_url_suitable_for_v1_models_fetch("https://api.openai.com/v1")
+        assert endpoint_url_suitable_for_v1_models_fetch("http://127.0.0.1:11434")
+        assert endpoint_url_suitable_for_v1_models_fetch("http://[::1]:8080")
 
     def test_bad_port_helpers_return_none_or_false_without_raising(self):
-        from plugin.framework.client.model_fetcher import (
-            fetch_available_models,
-            cached_image_models,
-            settings_catalog_is_warm,
-            fetch_available_image_models,
-        )
-        bad_url = 'http://localhost:1a'
+        from plugin.framework.client.model_fetcher import fetch_available_models, cached_image_models, settings_catalog_is_warm, fetch_available_image_models
+
+        bad_url = "http://localhost:1a"
         assert fetch_available_models(bad_url) is None
         assert cached_image_models(bad_url) is None
         assert settings_catalog_is_warm(bad_url) is False
@@ -56,126 +52,130 @@ def test_v1_models_request_sends_limit_to_anthropic_only(endpoint: str, url: str
 
 
 class TestFetchAvailableModelsCache:
-    '_catalog_memos is process-wide; same normalized endpoint hits HTTP once.'
+    "_catalog_memos is process-wide; same normalized endpoint hits HTTP once."
 
     def teardown_method(self):
         import plugin.framework.client.model_fetcher as cfg
-        keys_to_del = [k for k in cfg._catalog_memos if any(sub in k for sub in (('127.0.0.1:5890'), 'openwebui.example', 'notopenwebui.example', '127.0.0.1:3000'))]
+
+        keys_to_del = [k for k in cfg._catalog_memos if any(sub in k for sub in (("127.0.0.1:5890"), "openwebui.example", "notopenwebui.example", "127.0.0.1:3000"))]
         for k in keys_to_del:
             cfg._catalog_memos.pop(k, None)
 
     def test_openwebui_host_catalog_url_strips_pasted_api(self):
         from plugin.framework.client.model_fetcher import fetch_available_models
 
-        payload = {'data': [{'id': 'm1'}]}
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_config', return_value=False):
-            r1 = fetch_available_models('https://chat.openwebui.example/api', api_key_override='sk-test')
-            assert r1 == ['m1']
+        payload = {"data": [{"id": "m1"}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_config", return_value=False):
+            r1 = fetch_available_models("https://chat.openwebui.example/api", api_key_override="sk-test")
+            assert r1 == ["m1"]
             assert mock_sync.call_count == 1
-            assert mock_sync.call_args[0][0] == 'https://chat.openwebui.example/api/models'
+            assert mock_sync.call_args[0][0] == "https://chat.openwebui.example/api/models"
 
-            r2 = fetch_available_models('https://chat.openwebui.example', api_key_override='sk-test')
-            assert r2 == ['m1']
+            r2 = fetch_available_models("https://chat.openwebui.example", api_key_override="sk-test")
+            assert r2 == ["m1"]
             assert mock_sync.call_count == 1
 
-            r3 = fetch_available_models('https://notopenwebui.example/api', api_key_override='sk-test')
-            assert r3 == ['m1']
+            r3 = fetch_available_models("https://notopenwebui.example/api", api_key_override="sk-test")
+            assert r3 == ["m1"]
             assert mock_sync.call_count == 2
-            assert mock_sync.call_args[0][0] == 'https://notopenwebui.example/api/v1/models'
+            assert mock_sync.call_args[0][0] == "https://notopenwebui.example/api/v1/models"
 
     def test_openwebui_checkbox_does_not_double_api(self):
         from plugin.framework.client.model_fetcher import fetch_available_models
 
-        payload = {'data': [{'id': 'm1'}]}
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_config', return_value=True):
-            r = fetch_available_models('http://127.0.0.1:3000/api', api_key_override='sk')
-            assert r == ['m1']
+        payload = {"data": [{"id": "m1"}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_config", return_value=True):
+            r = fetch_available_models("http://127.0.0.1:3000/api", api_key_override="sk")
+            assert r == ["m1"]
             assert mock_sync.call_count == 1
-            assert mock_sync.call_args[0][0] == 'http://127.0.0.1:3000/api/models'
+            assert mock_sync.call_args[0][0] == "http://127.0.0.1:3000/api/models"
 
     def test_second_call_does_not_http(self):
         from plugin.framework.client import model_fetcher as cfg
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            mock_sync.return_value = {'data': [{'id': 'alpha'}]}
-            r1 = cfg.fetch_available_models('http://127.0.0.1:58901')
-            r2 = cfg.fetch_available_models('http://127.0.0.1:58901')
-            assert r1 == ['alpha']
-            assert r2 == ['alpha']
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            mock_sync.return_value = {"data": [{"id": "alpha"}]}
+            r1 = cfg.fetch_available_models("http://127.0.0.1:58901")
+            r2 = cfg.fetch_available_models("http://127.0.0.1:58901")
+            assert r1 == ["alpha"]
+            assert r2 == ["alpha"]
             assert mock_sync.call_count == 1
 
     def test_normalized_url_shares_cache_entry(self):
         from plugin.framework.client import model_fetcher as cfg
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            mock_sync.return_value = {'data': [{'id': 'beta'}]}
-            cfg.fetch_available_models('http://127.0.0.1:58902/')
-            cfg.fetch_available_models('http://127.0.0.1:58902')
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            mock_sync.return_value = {"data": [{"id": "beta"}]}
+            cfg.fetch_available_models("http://127.0.0.1:58902/")
+            cfg.fetch_available_models("http://127.0.0.1:58902")
             assert mock_sync.call_count == 1
 
     def test_fetch_available_models_sends_bearer_when_ctx_and_api_key(self):
-        'GET /v1/models must use the same per-endpoint key as chat (LocalAI, etc.).'
+        "GET /v1/models must use the same per-endpoint key as chat (LocalAI, etc.)."
         from plugin.framework.client import model_fetcher as cfg
-        endpoint = 'http://127.0.0.1:58903'
 
-        with patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value='secret-token'):
-            with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-                mock_sync.return_value = {'data': [{'id': 'm1'}]}
+        endpoint = "http://127.0.0.1:58903"
+
+        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="secret-token"):
+            with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+                mock_sync.return_value = {"data": [{"id": "m1"}]}
                 r = cfg.fetch_available_models(endpoint)
-                assert r == ['m1']
+                assert r == ["m1"]
                 mock_sync.assert_called_once()
                 (_args, kwargs) = mock_sync.call_args
-                headers = kwargs.get('headers')
+                headers = kwargs.get("headers")
                 assert isinstance(headers, dict)
-                assert headers.get('Authorization') == 'Bearer secret-token'
+                assert headers.get("Authorization") == "Bearer secret-token"
 
     def test_catalog_memo_key_differs_for_override(self):
         from plugin.framework.client import model_fetcher as cfg
-        endpoint = 'http://127.0.0.1:58906'
-        with patch.object(cfg, 'get_api_key_for_endpoint', return_value='saved'):
+
+        endpoint = "http://127.0.0.1:58906"
+        with patch.object(cfg, "get_api_key_for_endpoint", return_value="saved"):
             k_saved = cfg._catalog_memo_key(endpoint, None)
-            k_a = cfg._catalog_memo_key(endpoint, 'typed-a')
-            k_b = cfg._catalog_memo_key(endpoint, 'typed-b')
-        assert k_saved.startswith(f'{endpoint}/v1\x1f')
-        assert 'saved' not in k_saved
-        assert 'typed-a' not in k_a
-        assert 'typed-b' not in k_b
+            k_a = cfg._catalog_memo_key(endpoint, "typed-a")
+            k_b = cfg._catalog_memo_key(endpoint, "typed-b")
+        assert k_saved.startswith(f"{endpoint}/v1\x1f")
+        assert "saved" not in k_saved
+        assert "typed-a" not in k_a
+        assert "typed-b" not in k_b
         assert len({k_saved, k_a, k_b}) == 3
 
     def test_fetch_available_models_returns_copy_preventing_mutation(self):
         from plugin.framework.client import model_fetcher as cfg
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            mock_sync.return_value = {'data': [{'id': 'm1'}, {'id': 'm2'}]}
-            r1 = cfg.fetch_available_models('http://127.0.0.1:58902')
-            assert r1 == ['m1', 'm2']
-            r1.append('mutated')
-            r2 = cfg.fetch_available_models('http://127.0.0.1:58902')
-            assert r2 == ['m1', 'm2']
-            assert 'mutated' not in r2
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            mock_sync.return_value = {"data": [{"id": "m1"}, {"id": "m2"}]}
+            r1 = cfg.fetch_available_models("http://127.0.0.1:58902")
+            assert r1 == ["m1", "m2"]
+            r1.append("mutated")
+            r2 = cfg.fetch_available_models("http://127.0.0.1:58902")
+            assert r2 == ["m1", "m2"]
+            assert "mutated" not in r2
 
     def test_fetch_available_models_unexpected_body_returns_none(self):
         from plugin.framework.client import model_fetcher as cfg
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            mock_sync.return_value = {'unexpected': True}
-            result = cfg.fetch_available_models('http://127.0.0.1:58909')
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            mock_sync.return_value = {"unexpected": True}
+            result = cfg.fetch_available_models("http://127.0.0.1:58909")
             assert result is None
 
 
 class TestTextModelPlaceholderGuards:
-
     def test_get_text_model_skips_connection_failed_placeholder(self):
         from plugin.framework.client.model_fetcher import get_text_model
         from plugin.framework.default_models import get_provider_defaults
 
-        with patch('plugin.framework.client.model_fetcher.get_config', return_value='(Connection failed)'):
-            with patch('plugin.framework.client.model_fetcher.get_current_endpoint', return_value='https://api.z.ai/api/paas'):
+        with patch("plugin.framework.client.model_fetcher.get_config", return_value="(Connection failed)"):
+            with patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="https://api.z.ai/api/paas"):
                 assert get_text_model() == get_provider_defaults("zai")["text_model"]
 
     def test_set_text_model_ignores_placeholder(self):
         from plugin.framework.client.model_fetcher import set_text_model
 
-        with patch('plugin.framework.client.model_fetcher.save') as mock_set:
-            set_text_model('(Connection failed)', update_lru=False)
+        with patch("plugin.framework.client.model_fetcher.save") as mock_set:
+            set_text_model("(Connection failed)", update_lru=False)
             mock_set.assert_not_called()
 
     def test_cerebras_and_deepseek_presets_resolve_a_tool_chat_default(self):
@@ -188,8 +188,8 @@ class TestTextModelPlaceholderGuards:
         targets = {label: url for label, url in ENDPOINT_PRESETS if label in ("Cerebras", "DeepSeek")}
         assert set(targets) == {"Cerebras", "DeepSeek"}
         for url in targets.values():
-            with patch('plugin.framework.client.model_fetcher.get_config', return_value=''):
-                with patch('plugin.framework.client.model_fetcher.get_current_endpoint', return_value=url):
+            with patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
+                with patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value=url):
                     model_id = get_text_model()
             assert model_id
             caps = get_model_capability(model_id, url)
@@ -198,56 +198,62 @@ class TestTextModelPlaceholderGuards:
             assert caps & ModelCapability.TOOLS
 
     def test_fetch_available_models_override_used_not_config_file(self):
-        'Settings passes live api_key field; override must win over api_keys_by_endpoint.'
+        "Settings passes live api_key field; override must win over api_keys_by_endpoint."
         from plugin.framework.client import model_fetcher as cfg
         from plugin.framework.url_utils import normalize_endpoint_url
+
         with tempfile.TemporaryDirectory() as tmp:
-            config_path = os.path.join(tmp, 'writeragent.json')
-            endpoint = 'http://127.0.0.1:58904'
+            config_path = os.path.join(tmp, "writeragent.json")
+            endpoint = "http://127.0.0.1:58904"
             norm = normalize_endpoint_url(endpoint)
-            with open(config_path, 'w', encoding='utf-8') as f:
-                json.dump({'api_keys_by_endpoint': {norm: 'from-config-only'}}, f)
+            with open(config_path, "w", encoding="utf-8") as f:
+                json.dump({"api_keys_by_endpoint": {norm: "from-config-only"}}, f)
 
             def mock_config_path():
                 return config_path
-            with patch('plugin.framework.config.get_config_file_path', side_effect=mock_config_path):
+
+            with patch("plugin.framework.config.get_config_file_path", side_effect=mock_config_path):
                 from plugin.framework.config import reset_config_for_tests
+
                 reset_config_for_tests()
                 for k in list(cfg._catalog_memos):
-                    if ('58904' in k):
+                    if "58904" in k:
                         cfg._catalog_memos.pop(k, None)
-                with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-                    mock_sync.return_value = {'data': [{'id': 'm1'}]}
-                    r = cfg.fetch_available_models(endpoint, api_key_override='from-override')
-                    assert r == ['m1']
+                with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+                    mock_sync.return_value = {"data": [{"id": "m1"}]}
+                    r = cfg.fetch_available_models(endpoint, api_key_override="from-override")
+                    assert r == ["m1"]
                     mock_sync.assert_called_once()
                     (_args, kwargs) = mock_sync.call_args
-                    headers = kwargs.get('headers')
+                    headers = kwargs.get("headers")
                     assert isinstance(headers, dict)
-                    assert headers.get('Authorization') == 'Bearer from-override'
+                    assert headers.get("Authorization") == "Bearer from-override"
 
     def test_fetch_override_and_saved_key_separate_cache(self):
         from plugin.framework.client import model_fetcher as cfg
         from plugin.framework.url_utils import normalize_endpoint_url
+
         with tempfile.TemporaryDirectory() as tmp:
-            config_path = os.path.join(tmp, 'writeragent.json')
-            endpoint = 'http://127.0.0.1:58905'
+            config_path = os.path.join(tmp, "writeragent.json")
+            endpoint = "http://127.0.0.1:58905"
             norm = normalize_endpoint_url(endpoint)
-            with open(config_path, 'w', encoding='utf-8') as f:
-                json.dump({'api_keys_by_endpoint': {norm: 'key-a'}}, f)
+            with open(config_path, "w", encoding="utf-8") as f:
+                json.dump({"api_keys_by_endpoint": {norm: "key-a"}}, f)
 
             def mock_config_path():
                 return config_path
-            with patch('plugin.framework.config.get_config_file_path', side_effect=mock_config_path):
+
+            with patch("plugin.framework.config.get_config_file_path", side_effect=mock_config_path):
                 from plugin.framework.config import reset_config_for_tests
+
                 reset_config_for_tests()
                 for k in list(cfg._catalog_memos):
-                    if ('58905' in k):
+                    if "58905" in k:
                         cfg._catalog_memos.pop(k, None)
-                with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-                    mock_sync.return_value = {'data': [{'id': 'x'}]}
+                with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+                    mock_sync.return_value = {"data": [{"id": "x"}]}
                     cfg.fetch_available_models(endpoint)
-                    cfg.fetch_available_models(endpoint, api_key_override='key-b')
+                    cfg.fetch_available_models(endpoint, api_key_override="key-b")
                     assert mock_sync.call_count == 2
 
 
@@ -256,29 +262,27 @@ class TestGetModelCapabilityOpenRouter:
         from plugin.framework.default_models import get_model_capability
         from plugin.framework.constants import ModelCapability
 
-        caps = get_model_capability('openai/gpt-oss-120b:nitro', 'https://openrouter.ai/api')
+        caps = get_model_capability("openai/gpt-oss-120b:nitro", "https://openrouter.ai/api")
         assert isinstance(caps, int) and (caps & ModelCapability.TOOLS)
 
 
 class TestHasNativeAudio:
     @pytest.mark.parametrize(
         "value, value_2, expected",
-        [
-            pytest.param('mistralai/voxtral-mini-transcribe', 'https://openrouter.ai/api', False, id="audio-only-stt"),
-            pytest.param('whisper-1', 'https://example.invalid/v1', False, id="uncatalogued-whisper"),
-            pytest.param('some-chat-model', 'https://example.invalid/v1', None, id="unknown-model"),
-        ],
+        [pytest.param("mistralai/voxtral-mini-transcribe", "https://openrouter.ai/api", False, id="audio-only-stt"), pytest.param("whisper-1", "https://example.invalid/v1", False, id="uncatalogued-whisper"), pytest.param("some-chat-model", "https://example.invalid/v1", None, id="unknown-model")],
     )
     def test_audio_only_stt_model_is_not_native_audio(self, value, value_2, expected):
         from plugin.framework.client.model_fetcher import has_native_audio
-        with patch('plugin.framework.client.model_fetcher.get_config', return_value={}):
+
+        with patch("plugin.framework.client.model_fetcher.get_config", return_value={}):
             result = has_native_audio(value, value_2)
         assert result is expected
 
     def test_chat_and_audio_model_is_native_audio(self):
         from plugin.framework.client.model_fetcher import has_native_audio
-        with patch('plugin.framework.client.model_fetcher.get_config', return_value={}):
-            result = has_native_audio('google/gemini-3.1-flash-lite-preview', 'https://openrouter.ai/api')
+
+        with patch("plugin.framework.client.model_fetcher.get_config", return_value={}):
+            result = has_native_audio("google/gemini-3.1-flash-lite-preview", "https://openrouter.ai/api")
         assert result
 
 
@@ -297,33 +301,27 @@ class TestFetchAvailableImageModels:
         import plugin.framework.client.model_fetcher as cfg
 
         for k in list(cfg._catalog_memos):
-            if '58907' in k or '58908' in k or 'together.xyz' in k or 'openrouter.ai' in k:
+            if "58907" in k or "58908" in k or "together.xyz" in k or "openrouter.ai" in k:
                 cfg._catalog_memos.pop(k, None)
 
     def test_openrouter_queries_dedicated_images_endpoint(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {
-            'data': [
-                {'id': 'google/gemini-2.5-flash-image'},
-                {'id': 'black-forest-labs/flux-schnell'},
-            ]
-        }
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync:
-            image_ids = cfg.fetch_available_image_models('https://openrouter.ai/api')
+        payload = {"data": [{"id": "google/gemini-2.5-flash-image"}, {"id": "black-forest-labs/flux-schnell"}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
+            image_ids = cfg.fetch_available_image_models("https://openrouter.ai/api")
             # Verify the correct endpoint URL was requested
             mock_sync.assert_called_once()
-            assert mock_sync.call_args[0][0] == 'https://openrouter.ai/api/v1/images/models'
-        assert image_ids == ['google/gemini-2.5-flash-image', 'black-forest-labs/flux-schnell']
-
+            assert mock_sync.call_args[0][0] == "https://openrouter.ai/api/v1/images/models"
+        assert image_ids == ["google/gemini-2.5-flash-image", "black-forest-labs/flux-schnell"]
 
     def test_local_endpoint_falls_back_to_keyword_filter(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {'data': [{'id': 'flux'}, {'id': 'llama3.2'}]}
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload):
-            image_ids = cfg.fetch_available_image_models('http://127.0.0.1:58908')
-        assert image_ids == ['flux']
+        payload = {"data": [{"id": "flux"}, {"id": "llama3.2"}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload):
+            image_ids = cfg.fetch_available_image_models("http://127.0.0.1:58908")
+        assert image_ids == ["flux"]
 
     def test_local_memo_matches_keyword_image_fetch(self):
         # Settings reads the memo from the one /v1/models GET. painter is
@@ -331,14 +329,14 @@ class TestFetchAvailableImageModels:
         # must match the fetch, and the second read must not GET again.
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {'data': [{'id': 'flux'}, {'id': 'llama3.2'}, {'id': 'painter', 'type': 'image'}]}
-        endpoint = 'http://127.0.0.1:58908'
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync:
+        payload = {"data": [{"id": "flux"}, {"id": "llama3.2"}, {"id": "painter", "type": "image"}]}
+        endpoint = "http://127.0.0.1:58908"
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
             cfg.fetch_available_models(endpoint)
             cached = cfg.cached_image_models(endpoint)
             fetched = cfg.fetch_available_image_models(endpoint)
             assert mock_sync.call_count == 1
-        assert cached == ['flux']
+        assert cached == ["flux"]
         assert fetched == cached
         assert cfg.settings_catalog_is_warm(endpoint) is True
 
@@ -346,87 +344,59 @@ class TestFetchAvailableImageModels:
         from plugin.framework.client.model_fetcher import _vision_declarations_from_v1_entries
 
         entries = [
-            {'id': 'yes', 'architecture': {'input_modalities': ['text', 'image']}},
-            {'id': 'no', 'architecture': {'input_modalities': ['text']}},
-            {'id': 'empty', 'architecture': {'input_modalities': []}},
-            {'id': 'top', 'input_modalities': ['image']},
-            {'id': 'bad-top', 'input_modalities': 'image', 'architecture': {'input_modalities': ['image']}},
-            {'id': 'omit'},
-            {'id': 'omit-arch', 'architecture': {'output_modalities': ['text']}},
+            {"id": "yes", "architecture": {"input_modalities": ["text", "image"]}},
+            {"id": "no", "architecture": {"input_modalities": ["text"]}},
+            {"id": "empty", "architecture": {"input_modalities": []}},
+            {"id": "top", "input_modalities": ["image"]},
+            {"id": "bad-top", "input_modalities": "image", "architecture": {"input_modalities": ["image"]}},
+            {"id": "omit"},
+            {"id": "omit-arch", "architecture": {"output_modalities": ["text"]}},
         ]
-        assert _vision_declarations_from_v1_entries(entries) == ({
-            'yes': True,
-            'no': False,
-            'empty': False,
-            'top': True,
-        })
+        assert _vision_declarations_from_v1_entries(entries) == ({"yes": True, "no": False, "empty": False, "top": True})
 
     def test_vision_declarations_read_capabilities_vision_key_and_aliases(self):
         from plugin.framework.client.model_fetcher import _vision_declarations_from_v1_entries
 
         entries = [
-            {'id': 'mistral-small-2506', 'aliases': ['mistral-small-latest'], 'capabilities': {'vision': True}},
-            {'id': 'codestral-2508', 'capabilities': {'vision': False}},
-            {'key': 'google/gemma-4-26b-a4b', 'capabilities': {'vision': True}},
-            {'id': 'odd', 'capabilities': {'vision': 'yes'}},
-            {'id': 'both', 'input_modalities': ['text'], 'capabilities': {'vision': True}},
-            {'id': 'claude-opus-5-5', 'capabilities': {'image_input': {'supported': True}}},
-            {'id': 'claude-text-only', 'capabilities': {'image_input': {'supported': False}}},
+            {"id": "mistral-small-2506", "aliases": ["mistral-small-latest"], "capabilities": {"vision": True}},
+            {"id": "codestral-2508", "capabilities": {"vision": False}},
+            {"key": "google/gemma-4-26b-a4b", "capabilities": {"vision": True}},
+            {"id": "odd", "capabilities": {"vision": "yes"}},
+            {"id": "both", "input_modalities": ["text"], "capabilities": {"vision": True}},
+            {"id": "claude-opus-5-5", "capabilities": {"image_input": {"supported": True}}},
+            {"id": "claude-text-only", "capabilities": {"image_input": {"supported": False}}},
         ]
-        assert _vision_declarations_from_v1_entries(entries) == {
-            'mistral-small-2506': True,
-            'mistral-small-latest': True,
-            'codestral-2508': False,
-            'google/gemma-4-26b-a4b': True,
-            'both': False,
-            'claude-opus-5-5': True,
-            'claude-text-only': False,
-        }
+        assert _vision_declarations_from_v1_entries(entries) == {"mistral-small-2506": True, "mistral-small-latest": True, "codestral-2508": False, "google/gemma-4-26b-a4b": True, "both": False, "claude-opus-5-5": True, "claude-text-only": False}
 
     def test_image_output_model_ids_from_v1_entries(self):
         from plugin.framework.client.model_fetcher import _image_output_model_ids_from_v1_entries
 
-        entries = [
-            {'id': 'a', 'architecture': {'output_modalities': ['text']}},
-            {'id': 'b', 'architecture': {'output_modalities': ['image']}},
-            {'id': 'google/flash-image-2.5', 'type': 'image'},
-            {'id': 'openai/gpt-oss-120b', 'type': 'chat'},
-        ]
-        assert _image_output_model_ids_from_v1_entries(entries) == ['b', 'google/flash-image-2.5']
+        entries = [{"id": "a", "architecture": {"output_modalities": ["text"]}}, {"id": "b", "architecture": {"output_modalities": ["image"]}}, {"id": "google/flash-image-2.5", "type": "image"}, {"id": "openai/gpt-oss-120b", "type": "chat"}]
+        assert _image_output_model_ids_from_v1_entries(entries) == ["b", "google/flash-image-2.5"]
 
     def test_together_list_response_parses_all_ids(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = [
-            {'id': 'openai/gpt-oss-120b', 'type': 'chat'},
-            {'id': 'google/flash-image-2.5', 'type': 'image'},
-        ]
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload):
-            all_ids = cfg.fetch_available_models('https://api.together.xyz')
-        assert all_ids == ['openai/gpt-oss-120b', 'google/flash-image-2.5']
+        payload = [{"id": "openai/gpt-oss-120b", "type": "chat"}, {"id": "google/flash-image-2.5", "type": "image"}]
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload):
+            all_ids = cfg.fetch_available_models("https://api.together.xyz")
+        assert all_ids == ["openai/gpt-oss-120b", "google/flash-image-2.5"]
 
     def test_together_image_models_from_type_field(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = [
-            {'id': 'openai/gpt-oss-120b', 'type': 'chat'},
-            {'id': 'google/flash-image-2.5', 'type': 'image'},
-            {'id': 'black-forest-labs/FLUX.1-schnell', 'type': 'image'},
-        ]
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload):
-            image_ids = cfg.fetch_available_image_models('https://api.together.xyz')
-        assert image_ids == ['google/flash-image-2.5', 'black-forest-labs/FLUX.1-schnell']
+        payload = [{"id": "openai/gpt-oss-120b", "type": "chat"}, {"id": "google/flash-image-2.5", "type": "image"}, {"id": "black-forest-labs/FLUX.1-schnell", "type": "image"}]
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload):
+            image_ids = cfg.fetch_available_image_models("https://api.together.xyz")
+        assert image_ids == ["google/flash-image-2.5", "black-forest-labs/FLUX.1-schnell"]
 
     def test_together_image_skips_slug_only_models(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = [
-            {'id': 'black-forest-labs/FLUX.1-schnell', 'type': 'chat'},
-            {'id': 'google/flash-image-2.5', 'type': 'image'},
-        ]
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload):
-            image_ids = cfg.fetch_available_image_models('https://api.together.xyz')
-        assert image_ids == ['google/flash-image-2.5']
+        payload = [{"id": "black-forest-labs/FLUX.1-schnell", "type": "chat"}, {"id": "google/flash-image-2.5", "type": "image"}]
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload):
+            image_ids = cfg.fetch_available_image_models("https://api.together.xyz")
+        assert image_ids == ["google/flash-image-2.5"]
 
 
 class TestHasNativeVision:
@@ -434,6 +404,7 @@ class TestHasNativeVision:
         self._patch_main_thread = patch.object(main, "is_current", return_value=False)
         self._patch_main_thread.start()
         import plugin.framework.client.model_fetcher as mf
+
         mf._catalog_memos.clear()
         mf._vision_in_flight.clear()
 
@@ -453,39 +424,36 @@ class TestHasNativeVision:
             if key == "vision_support_map":
                 mutator(saved)
 
-        with patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.client.model_fetcher.update_config_mapping", side_effect=mock_update_config_mapping):
+        with patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config), patch("plugin.framework.client.model_fetcher.update_config_mapping", side_effect=mock_update_config_mapping):
             yield saved
 
     def test_config_cache_has_vision(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision, set_native_vision_support
 
-        set_native_vision_support('my-custom-model', 'http://localhost:11434', True)
-        assert has_native_vision('my-custom-model', 'http://localhost:11434')
+        set_native_vision_support("my-custom-model", "http://localhost:11434", True)
+        assert has_native_vision("my-custom-model", "http://localhost:11434")
 
-        set_native_vision_support('my-custom-model', 'http://localhost:11434', False)
-        assert not (has_native_vision('my-custom-model', 'http://localhost:11434'))
+        set_native_vision_support("my-custom-model", "http://localhost:11434", False)
+        assert not (has_native_vision("my-custom-model", "http://localhost:11434"))
 
     def test_openrouter_dynamic_modality_detection(self):
         from plugin.framework.client.model_fetcher import has_native_vision
-        with patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''), \
-             patch('plugin.framework.client.model_fetcher.get_config', return_value={}), \
-             patch('plugin.framework.client.model_fetcher.save'):
 
+        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), patch("plugin.framework.client.model_fetcher.get_config", return_value={}), patch("plugin.framework.client.model_fetcher.save"):
             import plugin.framework.client.model_fetcher as mf
-            memo = mf._get_catalog_memo('https://openrouter.ai/api')
-            memo.vision_declarations = {'custom-openrouter-vision-model': True}
 
-            assert has_native_vision('custom-openrouter-vision-model', 'https://openrouter.ai/api')
-            assert not (has_native_vision('some-other-model', 'https://openrouter.ai/api'))
+            memo = mf._get_catalog_memo("https://openrouter.ai/api")
+            memo.vision_declarations = {"custom-openrouter-vision-model": True}
+
+            assert has_native_vision("custom-openrouter-vision-model", "https://openrouter.ai/api")
+            assert not (has_native_vision("some-other-model", "https://openrouter.ai/api"))
 
     def test_ollama_api_show_capabilities(self):
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_config', return_value={}):
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync, patch("plugin.framework.client.model_fetcher.get_config", return_value={}):
             mock_sync.return_value = {"capabilities": ["vision"]}
-            assert has_native_vision('llava', 'http://localhost:11434') is True
+            assert has_native_vision("llava", "http://localhost:11434") is True
             mock_sync.assert_called_once()
 
     def test_openrouter_cache_miss_fetches_modalities_for_uncatalogued_gemini(self, vision_config):
@@ -495,95 +463,66 @@ class TestHasNativeVision:
         from plugin.framework.default_models import DEFAULT_MODELS, resolve_model_id
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        catalog_ids = [resolve_model_id(row, 'openrouter') for row in DEFAULT_MODELS]
-        assert 'google/gemini-3.8-flash' not in catalog_ids
+        catalog_ids = [resolve_model_id(row, "openrouter") for row in DEFAULT_MODELS]
+        assert "google/gemini-3.8-flash" not in catalog_ids
 
         payload = {
-            'data': [
-                {
-                    'id': 'google/gemini-3.8-flash',
-                    'architecture': {'input_modalities': ['text', 'image', 'audio'], 'output_modalities': ['text']},
-                },
-                {
-                    'id': 'deepseek/deepseek-chat',
-                    'architecture': {'input_modalities': ['text'], 'output_modalities': ['text']},
-                },
-                {
-                    'id': 'inception/mercury-2.5',
-                    'architecture': {'input_modalities': ['text'], 'output_modalities': ['text']},
-                },
+            "data": [
+                {"id": "google/gemini-3.8-flash", "architecture": {"input_modalities": ["text", "image", "audio"], "output_modalities": ["text"]}},
+                {"id": "deepseek/deepseek-chat", "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+                {"id": "inception/mercury-2.5", "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
             ]
         }
 
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            assert has_native_vision('google/gemini-3.8-flash', 'https://openrouter.ai/api') is True
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is True
             assert mock_sync.call_count == 1
             # Lookups never write vision_support_map: map stays empty.
             assert vision_config == {}
             # In-process memo answers the next call; do not GET the catalog again.
-            assert has_native_vision('google/gemini-3.8-flash', 'https://openrouter.ai/api') is True
+            assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is True
             assert mock_sync.call_count == 1
             # :nitro is the same catalog row (dynamic OpenRouter suffix).
-            assert has_native_vision('google/gemini-3.8-flash:nitro', 'https://openrouter.ai/api') is True
-            assert has_native_vision('deepseek/deepseek-chat', 'https://openrouter.ai/api') is False
-            assert has_native_vision('inception/mercury-2.5', 'https://openrouter.ai/api') is False
+            assert has_native_vision("google/gemini-3.8-flash:nitro", "https://openrouter.ai/api") is True
+            assert has_native_vision("deepseek/deepseek-chat", "https://openrouter.ai/api") is False
+            assert has_native_vision("inception/mercury-2.5", "https://openrouter.ai/api") is False
             assert vision_config == {}
 
     def test_omitted_input_modalities_does_not_persist_false(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        payload = {
-            'data': [
-                {'id': 'google/gemini-3.8-flash'},
-                {'id': 'quiet-model', 'architecture': {'output_modalities': ['text']}},
-            ]
-        }
+        payload = {"data": [{"id": "google/gemini-3.8-flash"}, {"id": "quiet-model", "architecture": {"output_modalities": ["text"]}}]}
 
-        endpoint = 'https://openrouter.ai/api'
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            assert has_native_vision('google/gemini-3.8-flash', endpoint) is None
+        endpoint = "https://openrouter.ai/api"
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            assert has_native_vision("google/gemini-3.8-flash", endpoint) is None
             assert vision_config == {}
             assert mock_sync.call_count == 1
-            assert has_native_vision('quiet-model', endpoint) is None
+            assert has_native_vision("quiet-model", endpoint) is None
             assert vision_config == {}
 
     def test_explicit_text_modalities_answer_false_without_persisting(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        payload = {
-            'data': [
-                {'id': 'text-only-a', 'architecture': {'input_modalities': ['text']}},
-                {'id': 'also-text', 'input_modalities': []},
-            ]
-        }
+        payload = {"data": [{"id": "text-only-a", "architecture": {"input_modalities": ["text"]}}, {"id": "also-text", "input_modalities": []}]}
 
-        endpoint = 'https://openrouter.ai/api'
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload), \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            assert has_native_vision('text-only-a', endpoint) is False
-            assert has_native_vision('also-text', endpoint) is False
+        endpoint = "https://openrouter.ai/api"
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            assert has_native_vision("text-only-a", endpoint) is False
+            assert has_native_vision("also-text", endpoint) is False
             assert vision_config == {}
 
     def test_mixed_modalities_answer_only_stated_rows(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        payload = {
-            'data': [
-                {'id': 'sees', 'architecture': {'input_modalities': ['text', 'image']}},
-                {'id': 'blind', 'architecture': {'input_modalities': ['text']}},
-                {'id': 'quiet'},
-            ]
-        }
+        payload = {"data": [{"id": "sees", "architecture": {"input_modalities": ["text", "image"]}}, {"id": "blind", "architecture": {"input_modalities": ["text"]}}, {"id": "quiet"}]}
 
-        endpoint = 'https://openrouter.ai/api'
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload), \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            assert has_native_vision('sees', endpoint) is True
-            assert has_native_vision('blind', endpoint) is False
-            assert has_native_vision('quiet', endpoint) is None
-            assert has_native_vision('sees:nitro', endpoint) is True
+        endpoint = "https://openrouter.ai/api"
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            assert has_native_vision("sees", endpoint) is True
+            assert has_native_vision("blind", endpoint) is False
+            assert has_native_vision("quiet", endpoint) is None
+            assert has_native_vision("sees:nitro", endpoint) is True
             assert vision_config == {}
 
     def test_failed_modalities_fetch_does_not_persist_false(self, vision_config):
@@ -591,17 +530,17 @@ class TestHasNativeVision:
         # vision_support_map or the next process can never recover.
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        with patch('plugin.framework.client.requests.sync_request', side_effect=OSError('down')), \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            assert has_native_vision('google/gemini-3.8-flash', 'https://openrouter.ai/api') is None
+        with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("down")), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is None
             assert vision_config == {}
 
     def test_vision_support_map_false_skips_modalities_fetch(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision
-        vision_config['https://openrouter.ai/api@google/gemini-3.8-flash'] = False
 
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            assert has_native_vision('google/gemini-3.8-flash', 'https://openrouter.ai/api') is False
+        vision_config["https://openrouter.ai/api@google/gemini-3.8-flash"] = False
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is False
             mock_sync.assert_not_called()
 
     def test_warm_memo_answers_without_fetch(self):
@@ -612,13 +551,8 @@ class TestHasNativeVision:
         try:
             memo = model_fetcher._get_catalog_memo("https://openrouter.ai/api")
             memo.vision_declarations = {"known-model": True}
-            with patch.object(model_fetcher, "get_config", return_value={}), \
-                 patch.object(model_fetcher, "fetch_available_models") as fetch, \
-                 patch.object(model_fetcher, "save"):
-                assert model_fetcher.has_native_vision(
-                    "known-model",
-                    "https://openrouter.ai/api",
-                ) is True
+            with patch.object(model_fetcher, "get_config", return_value={}), patch.object(model_fetcher, "fetch_available_models") as fetch, patch.object(model_fetcher, "save"):
+                assert model_fetcher.has_native_vision("known-model", "https://openrouter.ai/api") is True
                 fetch.assert_not_called()
         finally:
             model_fetcher._catalog_memos.clear()
@@ -627,22 +561,14 @@ class TestHasNativeVision:
     def test_vision_memo_honors_api_key_override(self, vision_config):
         from plugin.framework.client.model_fetcher import fetch_available_models, has_native_vision
 
-        endpoint = 'https://openrouter.ai/api'
-        payload = {
-            'data': [
-                {
-                    'id': 'google/gemini-3.8-flash',
-                    'architecture': {'input_modalities': ['text', 'image']},
-                },
-            ]
-        }
+        endpoint = "https://openrouter.ai/api"
+        payload = {"data": [{"id": "google/gemini-3.8-flash", "architecture": {"input_modalities": ["text", "image"]}}]}
 
-        with patch('plugin.framework.client.requests.sync_request', return_value=payload) as mock_sync, \
-             patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=''):
-            fetch_available_models(endpoint, api_key_override='sk-dialog')
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            fetch_available_models(endpoint, api_key_override="sk-dialog")
             assert mock_sync.call_count == 1
 
-            assert has_native_vision('google/gemini-3.8-flash', endpoint, api_key_override=' sk-dialog ') is True
+            assert has_native_vision("google/gemini-3.8-flash", endpoint, api_key_override=" sk-dialog ") is True
             assert mock_sync.call_count == 1
 
     def test_ui_thread_never_fetches_and_schedules_background_job(self, vision_config):
@@ -654,12 +580,13 @@ class TestHasNativeVision:
         def fake_bg(fn, *args, **kwargs):
             scheduled_jobs.append(fn)
 
-        with patch.object(main, "is_current", return_value=True), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=fake_bg), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models") as mock_fetch, \
-             patch("plugin.framework.client.model_fetcher.query_ollama_show") as mock_show, \
-             patch("plugin.framework.client.requests.sync_request") as mock_sync:
-
+        with (
+            patch.object(main, "is_current", return_value=True),
+            patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=fake_bg),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models") as mock_fetch,
+            patch("plugin.framework.client.model_fetcher.query_ollama_show") as mock_show,
+            patch("plugin.framework.client.requests.sync_request") as mock_sync,
+        ):
             # Cold OpenRouter
             res1 = has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api")
             assert res1 is None
@@ -681,9 +608,11 @@ class TestHasNativeVision:
             # Now run the captured OpenRouter job (with is_current returning False)
             openrouter_job = scheduled_jobs[0]
             with patch.object(main, "is_current", return_value=False):
+
                 def fake_fetch(ep, api_key_override=None):
                     memo = model_fetcher._get_catalog_memo("https://openrouter.ai/api", api_key_override)
                     memo.vision_declarations = {"google/gemini-3.8-flash": True}
+
                 mock_fetch.side_effect = fake_fetch
                 openrouter_job()
                 mock_fetch.assert_called_once()
@@ -699,20 +628,16 @@ class TestHasNativeVision:
         from plugin.framework.client.model_fetcher import has_native_vision
 
         # 1. Inline path (off UI thread)
-        with patch.object(main, "is_current", return_value=False), \
-             patch("plugin.framework.client.requests.sync_request") as mock_sync:
+        with patch.object(main, "is_current", return_value=False), patch("plugin.framework.client.requests.sync_request") as mock_sync:
             mock_sync.side_effect = OSError("network down")
             assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is None
             assert mock_sync.call_count == 1
 
-            payload = {
-                "data": [
-                    {"id": "google/gemini-3.8-flash", "architecture": {"input_modalities": ["image"]}}
-                ]
-            }
+            payload = {"data": [{"id": "google/gemini-3.8-flash", "architecture": {"input_modalities": ["image"]}}]}
             mock_sync.side_effect = None
             mock_sync.return_value = payload
             import plugin.framework.client.model_fetcher as mf
+
             mf._catalog_memos[mf._catalog_memo_key("https://openrouter.ai/api")].fetch_failed_at -= mf.CATALOG_RETRY_S + 1.0
             assert has_native_vision("google/gemini-3.8-flash", "https://openrouter.ai/api") is True
             assert mock_sync.call_count == 2
@@ -721,14 +646,12 @@ class TestHasNativeVision:
         mf._catalog_memos.clear()
 
         scheduled = []
-        with patch.object(main, "is_current", return_value=True), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **kw: scheduled.append(fn)):
+        with patch.object(main, "is_current", return_value=True), patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **kw: scheduled.append(fn)):
             assert has_native_vision("google/gemini-uncatalogued-fail", "https://openrouter.ai/api") is None
             assert len(scheduled) == 1
 
             job = scheduled.pop()
-            with patch.object(main, "is_current", return_value=False), \
-                 patch("plugin.framework.client.requests.sync_request", side_effect=OSError("fail")):
+            with patch.object(main, "is_current", return_value=False), patch("plugin.framework.client.requests.sync_request", side_effect=OSError("fail")):
                 job()
 
             assert has_native_vision("google/gemini-uncatalogued-fail", "https://openrouter.ai/api") is None
@@ -750,10 +673,7 @@ class TestHasNativeVision:
             if key == "vision_support_map":
                 mutator(saved)
 
-        with patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.client.model_fetcher.update_config_mapping", side_effect=mock_update_config_mapping), \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
-
+        with patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config), patch("plugin.framework.client.model_fetcher.update_config_mapping", side_effect=mock_update_config_mapping), patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
             set_native_vision_support("my-model", "http://openwebui.example/api", True)
             assert has_native_vision("my-model", "http://openwebui.example") is True
             mock_bg.assert_not_called()
@@ -792,16 +712,10 @@ class TestHasNativeVision:
     def test_anthropic_live_lookup_capabilities_image_input(self, vision_config):
         from plugin.framework.client.model_fetcher import clear_settings_catalog_cache, has_native_vision
 
-        payload = {
-            "data": [
-                {"id": "claude-opus-5-5", "capabilities": {"image_input": {"supported": True}}},
-                {"id": "claude-text-only", "capabilities": {"image_input": {"supported": False}}},
-            ]
-        }
+        payload = {"data": [{"id": "claude-opus-5-5", "capabilities": {"image_input": {"supported": True}}}, {"id": "claude-text-only", "capabilities": {"image_input": {"supported": False}}}]}
         for endpoint in ("https://api.anthropic.com", "https://api.anthropic.com/v1"):
             clear_settings_catalog_cache(endpoint, api_key_override="sk-ant-test")
-            with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, \
-                 patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-ant-test"):
+            with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-ant-test"):
                 assert has_native_vision("claude-opus-5-5", endpoint) is True
                 assert has_native_vision("claude-text-only", endpoint) is False
                 assert has_native_vision("claude-unlisted", endpoint) is None
@@ -813,8 +727,7 @@ class TestHasNativeVision:
                 assert "anthropic-version" in headers
 
             clear_settings_catalog_cache(endpoint, api_key_override="sk-ant-test")
-            with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("down")), \
-                 patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-ant-test"):
+            with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("down")), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-ant-test"):
                 assert has_native_vision("claude-unlisted", endpoint) is None
                 assert has_native_vision("claude-opus-5-6", endpoint) is True
         assert vision_config == {}
@@ -823,27 +736,16 @@ class TestHasNativeVision:
         from plugin.framework.client.model_fetcher import has_native_vision
 
         mistral_ep = "https://api.mistral.ai"
-        mistral_payload = {
-            "data": [
-                {"id": "mistral-small-2506", "aliases": ["mistral-small-latest"], "capabilities": {"vision": True}},
-                {"id": "codestral-2508", "capabilities": {"vision": False}},
-            ]
-        }
+        mistral_payload = {"data": [{"id": "mistral-small-2506", "aliases": ["mistral-small-latest"], "capabilities": {"vision": True}}, {"id": "codestral-2508", "capabilities": {"vision": False}}]}
         deepseek_ep = "https://api.deepseek.com"
-        deepseek_payload = {
-            "data": [
-                {"id": "deepseek-flash", "input_modalities": ["text", "image"]},
-                {"id": "deepseek-v4-pro", "input_modalities": ["text"]},
-            ]
-        }
+        deepseek_payload = {"data": [{"id": "deepseek-flash", "input_modalities": ["text", "image"]}, {"id": "deepseek-v4-pro", "input_modalities": ["text"]}]}
 
         def fake_sync(url, **kwargs):
             if "mistral.ai" in url:
                 return mistral_payload
             return deepseek_payload
 
-        with patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync) as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-test"):
+        with patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-test"):
             assert has_native_vision("mistral-small-latest", mistral_ep) is True
             assert has_native_vision("codestral-2508", mistral_ep) is False
             assert has_native_vision("deepseek-flash", deepseek_ep) is True
@@ -864,8 +766,7 @@ class TestHasNativeVision:
                 return {"data": [{"id": "grok-x"}]}
             raise AssertionError(f"unexpected URL: {url}")
 
-        with patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync), \
-             patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-xai"):
+        with patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-xai"):
             assert has_native_vision("grok-x-latest", xai_ep) is True
             fetch_available_models(xai_ep)
             assert has_native_vision("grok-x-latest", xai_ep) is True
@@ -874,12 +775,7 @@ class TestHasNativeVision:
         from plugin.framework.client.model_fetcher import clear_settings_catalog_cache, has_native_vision
 
         lms_ep = "http://localhost:1234"
-        lms_payload = {
-            "models": [
-                {"type": "llm", "key": "qwen/qwen3-vl-8b", "capabilities": {"vision": True}},
-                {"type": "llm", "key": "qwen/qwen3-4b", "capabilities": {"vision": False}},
-            ]
-        }
+        lms_payload = {"models": [{"type": "llm", "key": "qwen/qwen3-vl-8b", "capabilities": {"vision": True}}, {"type": "llm", "key": "qwen/qwen3-4b", "capabilities": {"vision": False}}]}
 
         with patch("plugin.framework.client.requests.sync_request", return_value=lms_payload) as mock_sync:
             assert has_native_vision("qwen/qwen3-vl-8b", lms_ep) is True
@@ -897,8 +793,7 @@ class TestHasNativeVision:
         from plugin.framework.client.model_fetcher import has_native_vision, set_native_vision_support
 
         google_ep = "https://generativelanguage.googleapis.com/v1beta/openai"
-        with patch("plugin.framework.client.requests.sync_request") as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync, patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
             with patch.object(main, "is_current", return_value=True):
                 assert has_native_vision("gemini-4-carbon", google_ep) is True
                 assert has_native_vision("gemini-3.1-flash-lite-preview", google_ep) is True
@@ -920,14 +815,12 @@ class TestHasNativeVision:
 
         with patch("plugin.framework.client.model_fetcher.get_model_capability", return_value=ModelCapability.CHAT | ModelCapability.VISION):
             # Live API says text-only (False), beating the catalog's VISION bit.
-            with patch("plugin.framework.client.requests.sync_request", return_value=payload), \
-                 patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            with patch("plugin.framework.client.requests.sync_request", return_value=payload), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
                 assert has_native_vision(model, endpoint) is False
 
             # When the live fetch fails, fall back to the catalog VISION bit.
             clear_settings_catalog_cache(endpoint)
-            with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("down")), \
-                 patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+            with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("down")), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
                 assert has_native_vision(model, endpoint) is True
 
     def test_ui_thread_schedules_alternate_list_lookup(self, vision_config):
@@ -940,9 +833,7 @@ class TestHasNativeVision:
             scheduled_jobs.append(fn)
 
         payload = {"models": [{"id": "grok-x", "input_modalities": ["text", "image"], "aliases": ["grok-x-latest"]}]}
-        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-xai"), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=fake_bg):
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync, patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="sk-xai"), patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=fake_bg):
             with patch.object(main, "is_current", return_value=True):
                 assert has_native_vision("grok-x-latest", xai_ep) is None
                 mock_sync.assert_not_called()
@@ -959,8 +850,7 @@ class TestHasNativeVision:
     def test_unlisted_provider_stays_unknown_without_fetch(self, vision_config):
         from plugin.framework.client.model_fetcher import has_native_vision
 
-        with patch("plugin.framework.client.requests.sync_request") as mock_sync, \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync, patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
             assert has_native_vision("some/uncatalogued", "https://api.groq.com/openai") is None
             assert has_native_vision("meta/llama-3.2-11b-vision-instruct", "https://integrate.api.nvidia.com/v1") is None
             mock_sync.assert_not_called()
@@ -973,45 +863,26 @@ class TestParseOllamaRuntimeNumCtx:
     def test_parameters_num_ctx_wins_over_trained_context_length(self):
         from plugin.framework.client.model_fetcher import parse_ollama_runtime_num_ctx
 
-        body = {
-            "parameters": "num_ctx                      4096\nstop                        \"<|im_end|>\"\n",
-            "modelfile": "FROM qwen2.5:7b\nPARAMETER num_ctx 8192\n",
-            "model_info": {
-                "qwen2.context_length": 32768,
-                "general.architecture": "qwen2",
-            },
-        }
+        body = {"parameters": 'num_ctx                      4096\nstop                        "<|im_end|>"\n', "modelfile": "FROM qwen2.5:7b\nPARAMETER num_ctx 8192\n", "model_info": {"qwen2.context_length": 32768, "general.architecture": "qwen2"}}
         assert parse_ollama_runtime_num_ctx(body) == 4096
 
     def test_modelfile_used_when_parameters_omit_num_ctx(self):
         from plugin.framework.client.model_fetcher import parse_ollama_runtime_num_ctx
 
-        body = {
-            "parameters": "stop                        \"<|im_end|>\"\n",
-            "modelfile": "FROM qwen2.5:7b\nPARAMETER num_ctx 4096\n",
-            "model_info": {"qwen2.context_length": 32768},
-        }
+        body = {"parameters": 'stop                        "<|im_end|>"\n', "modelfile": "FROM qwen2.5:7b\nPARAMETER num_ctx 4096\n", "model_info": {"qwen2.context_length": 32768}}
         assert parse_ollama_runtime_num_ctx(body) == 4096
 
     def test_trained_context_length_is_not_a_fallback(self):
         from plugin.framework.client.model_fetcher import parse_ollama_runtime_num_ctx
 
-        body = {
-            "parameters": "stop \"<|im_end|>\"",
-            "modelfile": "FROM qwen2.5:7b\n",
-            "model_info": {"qwen2.context_length": 32768},
-        }
+        body = {"parameters": 'stop "<|im_end|>"', "modelfile": "FROM qwen2.5:7b\n", "model_info": {"qwen2.context_length": 32768}}
         assert parse_ollama_runtime_num_ctx(body) is None
 
     def test_query_reuses_show_cache_and_survives_missing_show(self):
         from plugin.framework.client import model_fetcher as mf
 
         mf._catalog_memos.clear()
-        show = {
-            "capabilities": ["completion"],
-            "parameters": "num_ctx 4096\n",
-            "model_info": {"qwen2.context_length": 32768},
-        }
+        show = {"capabilities": ["completion"], "parameters": "num_ctx 4096\n", "model_info": {"qwen2.context_length": 32768}}
         with patch("plugin.framework.client.requests.sync_request", return_value=show) as mock_sync:
             assert mf.query_ollama_runtime_num_ctx("http://localhost:11434", "qwen2.5:7b") == 4096
             assert mock_sync.call_count == 1
@@ -1066,8 +937,7 @@ class TestV1ContextHarvest:
         from plugin.framework.client.model_fetcher import cached_v1_context_tokens, fetch_available_models
 
         payload = {"data": [{"id": "m", "context_length": 4096}]}
-        with patch("plugin.framework.client.requests.sync_request", return_value=payload), \
-             patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value=payload), patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""):
             fetch_available_models("https://chat.openwebui.example/api", api_key_override="sk-owu")
 
             assert cached_v1_context_tokens("https://chat.openwebui.example", "m", api_key_override="sk-owu") == 4096
@@ -1084,11 +954,7 @@ class TestV1ContextHarvest:
     def test_prefers_context_length_over_context_window(self):
         from plugin.framework.client import model_fetcher as mf
 
-        payload = {
-            "data": [
-                {"id": "m", "context_length": 1000, "context_window": 2000},
-            ]
-        }
+        payload = {"data": [{"id": "m", "context_length": 1000, "context_window": 2000}]}
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(self.ENDPOINT)
         assert mf.cached_v1_context_tokens(self.ENDPOINT, "m") == 1000
@@ -1096,13 +962,7 @@ class TestV1ContextHarvest:
     def test_ignores_non_positive_and_max_context_length(self):
         from plugin.framework.client import model_fetcher as mf
 
-        payload = {
-            "data": [
-                {"id": "zero", "context_length": 0},
-                {"id": "neg", "context_window": -8},
-                {"id": "lms", "max_context_length": 262144},
-            ]
-        }
+        payload = {"data": [{"id": "zero", "context_length": 0}, {"id": "neg", "context_window": -8}, {"id": "lms", "max_context_length": 262144}]}
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(self.ENDPOINT)
         assert mf.cached_v1_context_tokens(self.ENDPOINT, "zero") is None
@@ -1119,14 +979,7 @@ class TestV1ContextHarvest:
     def test_anthropic_max_input_tokens_harvested(self):
         from plugin.framework.client import model_fetcher as mf
 
-        payload = {
-            "data": [
-                {"id": "claude-unlisted", "max_input_tokens": 200000},
-                {"id": "claude-null", "max_input_tokens": None},
-                {"id": "claude-zero", "max_input_tokens": 0},
-                {"id": "claude-both", "context_length": 1000, "max_input_tokens": 2000},
-            ]
-        }
+        payload = {"data": [{"id": "claude-unlisted", "max_input_tokens": 200000}, {"id": "claude-null", "max_input_tokens": None}, {"id": "claude-zero", "max_input_tokens": 0}, {"id": "claude-both", "context_length": 1000, "max_input_tokens": 2000}]}
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(self.ENDPOINT)
         assert mf.cached_v1_context_tokens(self.ENDPOINT, "claude-unlisted") == 200000
@@ -1187,11 +1040,7 @@ class TestFetchAvailableSpeechModels:
 
         payload = {
             "data": [
-                {
-                    "id": "hexgrad/kokoro-82m",
-                    "architecture": {"output_modalities": ["speech"]},
-                    "supported_voices": ["af_bella"],
-                },
+                {"id": "hexgrad/kokoro-82m", "architecture": {"output_modalities": ["speech"]}, "supported_voices": ["af_bella"]},
                 {"id": "microsoft/mai-voice-2", "architecture": {"output_modalities": ["speech"]}},
                 {"id": "google/lyria-3-pro-preview", "architecture": {"output_modalities": ["audio"]}},
             ]
@@ -1211,15 +1060,8 @@ class TestFetchAvailableSpeechModels:
     def test_openrouter_tts_failure_is_not_cached(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {
-            "data": [
-                {"id": "hexgrad/kokoro-82m", "architecture": {"output_modalities": ["speech"]}},
-            ]
-        }
-        with patch(
-            "plugin.framework.client.requests.sync_request",
-            side_effect=[OSError("down"), payload],
-        ) as mock_sync:
+        payload = {"data": [{"id": "hexgrad/kokoro-82m", "architecture": {"output_modalities": ["speech"]}}]}
+        with patch("plugin.framework.client.requests.sync_request", side_effect=[OSError("down"), payload]) as mock_sync:
             assert cfg.fetch_available_tts_models("https://openrouter.ai/api", api_key_override="sk-test") is None
             ids = cfg.fetch_available_tts_models("https://openrouter.ai/api", api_key_override="sk-test")
             assert mock_sync.call_count == 2
@@ -1238,13 +1080,7 @@ class TestFetchAvailableSpeechModels:
     def test_openrouter_stt_queries_transcription_modality(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {
-            "data": [
-                {"id": "mistralai/voxtral-mini-transcribe", "architecture": {"output_modalities": ["transcription"]}},
-                {"id": "openai/whisper-large-v3"},
-                {"id": "google/lyria-3-pro-preview", "architecture": {"output_modalities": ["audio"]}},
-            ]
-        }
+        payload = {"data": [{"id": "mistralai/voxtral-mini-transcribe", "architecture": {"output_modalities": ["transcription"]}}, {"id": "openai/whisper-large-v3"}, {"id": "google/lyria-3-pro-preview", "architecture": {"output_modalities": ["audio"]}}]}
         with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
             ids = cfg.fetch_available_stt_models("https://openrouter.ai/api")
             assert mock_sync.call_args[0][0] == "https://openrouter.ai/api/v1/models?output_modalities=transcription"
@@ -1269,8 +1105,7 @@ class TestFetchAvailableSpeechModels:
 
         cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
         try:
-            with patch("plugin.framework.client.requests.sync_request", side_effect=body) as mock_sync, \
-                 patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
+            with patch("plugin.framework.client.requests.sync_request", side_effect=body) as mock_sync, patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
                 assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key) is False
                 cfg.fetch_available_models(endpoint, api_key_override=key)
                 assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key) is False
@@ -1305,8 +1140,7 @@ class TestFetchAvailableSpeechModels:
 
         cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
         try:
-            with patch("plugin.framework.client.requests.sync_request", side_effect=body), \
-                 patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
+            with patch("plugin.framework.client.requests.sync_request", side_effect=body), patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
                 cfg.fetch_available_models(endpoint, api_key_override=key)
                 assert cfg.cached_image_models(endpoint, api_key_override=key) == ["black-forest-labs/FLUX.1-dev"]
                 assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key) is False
@@ -1315,9 +1149,7 @@ class TestFetchAvailableSpeechModels:
                 cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
                 cfg.fetch_available_models(endpoint, api_key_override=key)
                 assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key) is False
-                cfg.fetch_together_tts_voices(
-                    endpoint, model_id="cartesia/sonic", api_key_override=key,
-                )
+                cfg.fetch_together_tts_voices(endpoint, model_id="cartesia/sonic", api_key_override=key)
                 assert cfg.settings_catalog_is_warm(endpoint, api_key_override=key) is True
         finally:
             cfg.clear_settings_catalog_cache(endpoint, api_key_override=key)
@@ -1335,27 +1167,9 @@ class TestFetchAvailableSpeechModels:
 
         payload = {
             "data": [
-                {
-                    "model": "hexgrad/Kokoro-82M",
-                    "voices": [
-                        {"name": "af_bella", "id": "af_bella", "language": "en"},
-                        {"name": "af_sky"},
-                    ],
-                },
-                {
-                    "model": "canopylabs/orpheus-3b-0.1-ft",
-                    "voices": [
-                        {"name": "tara", "id": "do-not-send", "language": "en"},
-                        {"name": "leah"},
-                    ],
-                },
-                {
-                    "model": "cartesia/sonic-2",
-                    "voices": [
-                        {"name": "Friendly Sidekick", "id": "694f9389-aac1-45b6-b726-9d9369183238", "language": "en"},
-                        {"name": "No Id Voice"},
-                    ],
-                },
+                {"model": "hexgrad/Kokoro-82M", "voices": [{"name": "af_bella", "id": "af_bella", "language": "en"}, {"name": "af_sky"}]},
+                {"model": "canopylabs/orpheus-3b-0.1-ft", "voices": [{"name": "tara", "id": "do-not-send", "language": "en"}, {"name": "leah"}]},
+                {"model": "cartesia/sonic-2", "voices": [{"name": "Friendly Sidekick", "id": "694f9389-aac1-45b6-b726-9d9369183238", "language": "en"}, {"name": "No Id Voice"}]},
             ]
         }
         with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
@@ -1368,27 +1182,14 @@ class TestFetchAvailableSpeechModels:
         assert found == again
         assert cfg.cached_tts_supported_voices("hexgrad/kokoro-82m") == ["af_bella", "af_sky"]
         assert cfg.cached_tts_supported_voices("canopylabs/orpheus-3b-0.1-ft") == ["tara", "leah"]
-        assert cfg.cached_tts_supported_voices("cartesia/sonic-2") == [
-            "694f9389-aac1-45b6-b726-9d9369183238",
-            "No Id Voice",
-        ]
+        assert cfg.cached_tts_supported_voices("cartesia/sonic-2") == ["694f9389-aac1-45b6-b726-9d9369183238", "No Id Voice"]
 
     def test_together_voices_filtered_by_model(self):
         from plugin.framework.client import model_fetcher as cfg
 
-        payload = {
-            "model": "cartesia/sonic",
-            "voices": [
-                {"name": "Customer Service", "id": "voice-id-1"},
-                {"name": "Narrator", "id": "voice-id-2", "language": "en"},
-            ],
-        }
+        payload = {"model": "cartesia/sonic", "voices": [{"name": "Customer Service", "id": "voice-id-1"}, {"name": "Narrator", "id": "voice-id-2", "language": "en"}]}
         with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_sync:
-            found = cfg.fetch_together_tts_voices(
-                "https://api.together.xyz",
-                model_id="cartesia/sonic",
-                api_key_override="",
-            )
+            found = cfg.fetch_together_tts_voices("https://api.together.xyz", model_id="cartesia/sonic", api_key_override="")
             assert mock_sync.call_args[0][0] == "https://api.together.xyz/v1/voices?model=cartesia%2Fsonic"
             headers = mock_sync.call_args.kwargs.get("headers") or {}
             assert "Authorization" not in headers
@@ -1396,11 +1197,7 @@ class TestFetchAvailableSpeechModels:
         assert cfg.cached_tts_supported_voices("cartesia/sonic") == ["voice-id-1", "voice-id-2"]
         cfg.clear_settings_catalog_cache("https://api.together.xyz", api_key_override="")
         with patch("plugin.framework.client.requests.sync_request", return_value=payload) as mock_again:
-            cfg.fetch_together_tts_voices(
-                "https://api.together.xyz",
-                model_id="cartesia/sonic",
-                api_key_override="",
-            )
+            cfg.fetch_together_tts_voices("https://api.together.xyz", model_id="cartesia/sonic", api_key_override="")
             mock_again.assert_called_once()
 
     def test_together_voices_skip_non_together_host(self):
@@ -1413,34 +1210,23 @@ class TestFetchAvailableSpeechModels:
     def test_modality_and_together_voice_results_are_copies(self):
         from plugin.framework.client.model_fetcher import fetch_available_tts_models, fetch_together_tts_voices
 
-        speech_payload = {
-            'data': [
-                {
-                    'id': 'speech-1',
-                    'architecture': {'output_modalities': ['speech']},
-                }
-            ]
-        }
-        voices_payload = {
-            'data': [
-                {'model': 'm1', 'voices': [{'name': 'v1'}]}
-            ]
-        }
-        with patch('plugin.framework.client.requests.sync_request', return_value=speech_payload):
-            tts1 = fetch_available_tts_models('https://openrouter.ai/api', api_key_override='sk-or')
-            assert tts1 == ['speech-1']
-            tts1.append('extra-token')
-            tts2 = fetch_available_tts_models('https://openrouter.ai/api', api_key_override='sk-or')
-            assert tts2 == ['speech-1']
-            assert 'extra-token' not in tts2
+        speech_payload = {"data": [{"id": "speech-1", "architecture": {"output_modalities": ["speech"]}}]}
+        voices_payload = {"data": [{"model": "m1", "voices": [{"name": "v1"}]}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=speech_payload):
+            tts1 = fetch_available_tts_models("https://openrouter.ai/api", api_key_override="sk-or")
+            assert tts1 == ["speech-1"]
+            tts1.append("extra-token")
+            tts2 = fetch_available_tts_models("https://openrouter.ai/api", api_key_override="sk-or")
+            assert tts2 == ["speech-1"]
+            assert "extra-token" not in tts2
 
-        with patch('plugin.framework.client.requests.sync_request', return_value=voices_payload):
-            voices1 = fetch_together_tts_voices('https://api.together.xyz', api_key_override='sk-tog')
-            assert voices1 == {'m1': ['v1']}
-            voices1['m1'].append('extra-voice')
-            voices2 = fetch_together_tts_voices('https://api.together.xyz', api_key_override='sk-tog')
-            assert voices2 == {'m1': ['v1']}
-            assert 'extra-voice' not in voices2['m1']
+        with patch("plugin.framework.client.requests.sync_request", return_value=voices_payload):
+            voices1 = fetch_together_tts_voices("https://api.together.xyz", api_key_override="sk-tog")
+            assert voices1 == {"m1": ["v1"]}
+            voices1["m1"].append("extra-voice")
+            voices2 = fetch_together_tts_voices("https://api.together.xyz", api_key_override="sk-tog")
+            assert voices2 == {"m1": ["v1"]}
+            assert "extra-voice" not in voices2["m1"]
 
 
 def test_catalog_error_does_not_include_secret(caplog):
@@ -1496,21 +1282,17 @@ def test_catalog_truncated_json_is_not_a_model_list():
 class TestAuthenticatedLocalModelsFetch:
     def teardown_method(self):
         import plugin.framework.client.model_fetcher as mf
+
         for k in list(mf._catalog_memos):
             if "11434" in k or "1234" in k:
                 mf._catalog_memos.pop(k, None)
 
-    @pytest.mark.parametrize(
-        ("endpoint", "api_key", "model_id"),
-        [
-            pytest.param("http://127.0.0.1:11434", "secret", "llama3", id="ollama"),
-            pytest.param("http://127.0.0.1:1234", "lm-secret", "qwen", id="lmstudio"),
-        ],
-    )
+    @pytest.mark.parametrize(("endpoint", "api_key", "model_id"), [pytest.param("http://127.0.0.1:11434", "secret", "llama3", id="ollama"), pytest.param("http://127.0.0.1:1234", "lm-secret", "qwen", id="lmstudio")])
     def test_fetch_available_models_sends_bearer_key_for_local_endpoints(self, endpoint, api_key, model_id):
         from plugin.framework.client.model_fetcher import fetch_available_models
-        with patch('plugin.framework.client.requests.sync_request') as mock_sync:
-            mock_sync.return_value = {'data': [{'id': model_id}]}
+
+        with patch("plugin.framework.client.requests.sync_request") as mock_sync:
+            mock_sync.return_value = {"data": [{"id": model_id}]}
             fetch_available_models(endpoint, api_key_override=api_key)
             mock_sync.assert_called_once()
             headers = mock_sync.call_args[1]["headers"]
@@ -1518,8 +1300,8 @@ class TestAuthenticatedLocalModelsFetch:
 
     def test_query_ollama_show_with_key_sends_bearer(self):
         from plugin.framework.client.model_fetcher import CATALOG_MAX_BYTES, query_ollama_show
-        with patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value="ollama-key"), \
-             patch('plugin.framework.client.requests.sync_request') as mock_sync:
+
+        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value="ollama-key"), patch("plugin.framework.client.requests.sync_request") as mock_sync:
             mock_sync.return_value = {"capabilities": ["vision"], "model_info": {}}
             info = query_ollama_show("http://127.0.0.1:11434", "llava")
             mock_sync.assert_called_once()
@@ -1533,8 +1315,8 @@ class TestAuthenticatedLocalModelsFetch:
 
     def test_query_ollama_show_without_key_sends_no_auth(self):
         from plugin.framework.client.model_fetcher import query_ollama_show
-        with patch('plugin.framework.client.model_fetcher.get_api_key_for_endpoint', return_value=""), \
-             patch('plugin.framework.client.requests.sync_request') as mock_sync:
+
+        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), patch("plugin.framework.client.requests.sync_request") as mock_sync:
             mock_sync.return_value = {"capabilities": []}
             query_ollama_show("http://127.0.0.1:11434", "llama3")
             mock_sync.assert_called_once()
@@ -1545,23 +1327,15 @@ class TestAuthenticatedLocalModelsFetch:
 class TestMalformedArchitectureHandling:
     def teardown_method(self):
         import plugin.framework.client.model_fetcher as mf
+
         for k in list(mf._catalog_memos):
             if "58999" in k:
                 mf._catalog_memos.pop(k, None)
 
     def test_parse_v1_models_response_handles_string_architecture(self):
-        from plugin.framework.client.model_fetcher import (
-            _image_output_model_ids_from_v1_entries,
-            _vision_declarations_from_v1_entries,
-            parse_v1_models_response,
-        )
-        body = {
-            "data": [
-                {"id": "good", "architecture": {"input_modalities": ["image"]}},
-                {"id": "bad-arch", "architecture": "nope"},
-                {"id": "text-only", "input_modalities": ["text"]},
-            ]
-        }
+        from plugin.framework.client.model_fetcher import _image_output_model_ids_from_v1_entries, _vision_declarations_from_v1_entries, parse_v1_models_response
+
+        body = {"data": [{"id": "good", "architecture": {"input_modalities": ["image"]}}, {"id": "bad-arch", "architecture": "nope"}, {"id": "text-only", "input_modalities": ["text"]}]}
         assert parse_v1_models_response(body) == ["good", "bad-arch", "text-only"]
         vision_declared = _vision_declarations_from_v1_entries(body["data"])
         assert vision_declared.get("good") is True
@@ -1571,20 +1345,16 @@ class TestMalformedArchitectureHandling:
 
     def test_parse_v1_models_response_returns_none_for_non_model_list(self):
         from plugin.framework.client.model_fetcher import parse_v1_models_response
+
         assert parse_v1_models_response({"unexpected": 1}) is None
 
     def test_fetch_available_models_with_string_architecture_does_not_log_exception(self, caplog):
         import logging
         from plugin.framework.client.model_fetcher import fetch_available_models
+
         caplog.set_level(logging.ERROR, logger="plugin.framework.client.model_fetcher")
-        body = {
-            "data": [
-                {"id": "good", "architecture": {"input_modalities": ["image"]}},
-                {"id": "bad-arch", "architecture": "nope"},
-                {"id": "text-only", "input_modalities": ["text"]},
-            ]
-        }
-        with patch('plugin.framework.client.requests.sync_request', return_value=body):
+        body = {"data": [{"id": "good", "architecture": {"input_modalities": ["image"]}}, {"id": "bad-arch", "architecture": "nope"}, {"id": "text-only", "input_modalities": ["text"]}]}
+        with patch("plugin.framework.client.requests.sync_request", return_value=body):
             res = fetch_available_models("http://127.0.0.1:58999")
             assert res == ["good", "bad-arch", "text-only"]
             assert not any(r.levelno >= logging.ERROR for r in caplog.records)
@@ -1688,11 +1458,13 @@ def test_memo_text_models_or_fetch_warm_returns_ids_without_http():
     endpoint = "http://localhost:11434"
     cfg._catalog_memos.clear()
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.requests.sync_request") as mock_http, \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.requests.sync_request") as mock_http,
+            patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg,
+        ):
             cfg._catalog_memos[cfg._catalog_memo_key(endpoint)] = cfg.CatalogMemo(ids=["llama3", "mistral"])
             got = cfg.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="test")
         assert got == ["llama3", "mistral"]
@@ -1715,12 +1487,14 @@ def test_memo_text_models_or_fetch_cold_one_job_posts_all_waiters():
     cb3_calls = []
 
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.main.post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=["m"]):
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch("plugin.framework.client.model_fetcher.main.post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=["m"]),
+        ):
             assert cfg.memo_text_models_or_fetch(endpoint, cb1_calls.append, task_name="t1") is None
             assert cfg.memo_text_models_or_fetch(endpoint, cb2_calls.append, task_name="t2") is None
             assert len(jobs) == 1
@@ -1749,12 +1523,14 @@ def test_memo_text_models_or_fetch_failed_fetch_waits_before_retry():
     posted = []
 
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.main.post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=None):
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch("plugin.framework.client.model_fetcher.main.post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=None),
+        ):
             assert cfg.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="t1") is None
             assert len(jobs) == 1
             jobs[0]()
@@ -1783,12 +1559,14 @@ def test_failed_fetch_wait_is_per_key_and_cleared_by_test_connection():
     key = {"val": "sk-key-1"}
 
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", side_effect=lambda _ep: key["val"]), \
-             patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=True), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=None):
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", side_effect=lambda _ep: key["val"]),
+            patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=True),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=None),
+        ):
             assert cfg.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="t1") is None
             assert len(jobs) == 1
             jobs[0]()
@@ -1825,11 +1603,13 @@ def test_clear_during_failing_fetch_discards_the_failure():
         return None
 
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models", side_effect=_clear_and_fail):
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models", side_effect=_clear_and_fail),
+        ):
             assert cfg.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="t1") is None
             assert len(jobs) == 1
             jobs[0]()
@@ -1845,10 +1625,12 @@ def test_memo_text_models_or_fetch_never_fetches_keyless():
     import plugin.framework.client.model_fetcher as cfg
 
     endpoint = "https://openrouter.ai/api"
-    with patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-         patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=False), \
-         patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint") as mock_get_key, \
-         patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
+    with (
+        patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+        patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=False),
+        patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint") as mock_get_key,
+        patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg,
+    ):
         got = cfg.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="test")
     assert got is None
     mock_get_key.assert_not_called()
@@ -1877,13 +1659,15 @@ def test_memo_text_models_or_fetch_uncached_keystore_fetches_off_thread():
     mf._catalog_memos.clear()
     mf._catalog_fetch_waiters.clear()
     try:
-        with patch.object(mf, "api_key_needs_keystore_read", side_effect=fake_needs_read), \
-             patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key, \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http:
+        with (
+            patch.object(mf, "api_key_needs_keystore_read", side_effect=fake_needs_read),
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key,
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http,
+        ):
             assert mf.memo_text_models_or_fetch(endpoint, cb1.append, task_name="t1") is None
             assert mf.memo_text_models_or_fetch(endpoint, cb2.append, task_name="t2") is None
             mock_get_key.assert_not_called()
@@ -1923,19 +1707,20 @@ def test_memo_text_models_or_fetch_picks_up_settings_memo_with_uncached_keystore
     mf._catalog_fetch_waiters.clear()
     try:
         # Simulate Settings Test (settings-recheck) filling the memo with api_key_override.
-        with patch("plugin.framework.client.requests.sync_request", return_value=body), \
-             patch.object(mf, "get_config", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value=body), patch.object(mf, "get_config", return_value=""):
             assert mf.fetch_available_models(endpoint, api_key_override="sk-ant-secret") == anthropic_ids
 
         # Even if keystore is still reported uncached, the worker reads the key,
         # hits the Settings-filled memo without HTTP, and delivers via on_fetched.
-        with patch.object(mf, "api_key_needs_keystore_read", return_value=True), \
-             patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="sk-ant-secret") as mock_get_key, \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request") as mock_http:
+        with (
+            patch.object(mf, "api_key_needs_keystore_read", return_value=True),
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", return_value="sk-ant-secret") as mock_get_key,
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request") as mock_http,
+        ):
             assert mf.memo_text_models_or_fetch(endpoint, received.append, task_name="sidebar-models") is None
             mock_get_key.assert_not_called()
             assert len(jobs) == 1
@@ -1964,13 +1749,15 @@ def test_memo_text_models_or_fetch_locked_keystore_skips_later_populates():
     mf._catalog_memos.clear()
     mf._catalog_fetch_waiters.clear()
     try:
-        with patch.object(mf, "api_key_locked_for_endpoint", side_effect=lambda _ep: locked["value"]), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=True), \
-             patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key, \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=None):
+        with (
+            patch.object(mf, "api_key_locked_for_endpoint", side_effect=lambda _ep: locked["value"]),
+            patch.object(mf, "api_key_needs_keystore_read", return_value=True),
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", side_effect=fake_get_key) as mock_get_key,
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=None),
+        ):
             assert mf.memo_text_models_or_fetch(endpoint, lambda _ids: None, task_name="t1") is None
             assert len(jobs) == 1
             jobs[0]()
@@ -2002,11 +1789,7 @@ TOGETHER_MODELS_BODY = [
     {"id": "Salesforce/Llama-Rank-V1", "type": "rerank"},
 ]
 
-_TOGETHER_TEXT_IDS = [
-    "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    "meta-llama/Llama-3.1-8B-Reference",
-    "Qwen/Qwen2.5-Coder-32B-Instruct",
-]
+_TOGETHER_TEXT_IDS = ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Llama-3.1-8B-Reference", "Qwen/Qwen2.5-Coder-32B-Instruct"]
 
 
 def test_together_non_text_rows_left_out_of_text_list():
@@ -2016,14 +1799,10 @@ def test_together_non_text_rows_left_out_of_text_list():
     key = "test-tg-key"
     mf.clear_settings_catalog_cache(tg, api_key_override=key)
     try:
-        with patch("plugin.framework.client.requests.sync_request", return_value=TOGETHER_MODELS_BODY), \
-             patch.object(mf, "get_config", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value=TOGETHER_MODELS_BODY), patch.object(mf, "get_config", return_value=""):
             ids = mf.fetch_available_models(tg, api_key_override=key)
         assert ids == [row["id"] for row in TOGETHER_MODELS_BODY]
-        assert mf.cached_image_models(tg, api_key_override=key) == [
-            "black-forest-labs/FLUX.1-schnell",
-            "google/flash-image-2.5",
-        ]
+        assert mf.cached_image_models(tg, api_key_override=key) == ["black-forest-labs/FLUX.1-schnell", "google/flash-image-2.5"]
         assert mf.drop_non_text_models(tg, ids, api_key_override=key) == _TOGETHER_TEXT_IDS
     finally:
         mf.clear_settings_catalog_cache(tg, api_key_override=key)
@@ -2042,23 +1821,17 @@ def test_drop_non_text_models_shared_rule_across_providers():
             {"id": "anthropic/claude-sonnet-4", "type": "model"},
             {"id": "mistral/mistral-large", "type": "base"},
             {"id": "plain/untyped-model"},
-        ],
+        ]
     }
     raw_ids = [row["id"] for row in body["data"]]
     mf.clear_settings_catalog_cache(ep, api_key_override=key)
     try:
         # Cold memo returns the input unchanged.
         assert mf.drop_non_text_models(ep, raw_ids, api_key_override=key) == raw_ids
-        with patch("plugin.framework.client.requests.sync_request", return_value=body), \
-             patch.object(mf, "get_config", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value=body), patch.object(mf, "get_config", return_value=""):
             fetched = mf.fetch_available_models(ep, api_key_override=key)
         assert fetched == raw_ids
-        assert mf.drop_non_text_models(ep, raw_ids, api_key_override=key) == [
-            "or/image-and-text",
-            "anthropic/claude-sonnet-4",
-            "mistral/mistral-large",
-            "plain/untyped-model",
-        ]
+        assert mf.drop_non_text_models(ep, raw_ids, api_key_override=key) == ["or/image-and-text", "anthropic/claude-sonnet-4", "mistral/mistral-large", "plain/untyped-model"]
     finally:
         mf.clear_settings_catalog_cache(ep, api_key_override=key)
 
@@ -2073,13 +1846,15 @@ def test_memo_text_models_or_fetch_together_delivers_text_only():
     mf._catalog_memos.clear()
     mf._catalog_fetch_waiters.clear()
     try:
-        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="k"), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False), \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, name=None: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=TOGETHER_MODELS_BODY):
+        with (
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", return_value="k"),
+            patch.object(mf, "api_key_needs_keystore_read", return_value=False),
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, name=None: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=TOGETHER_MODELS_BODY),
+        ):
             first = mf.memo_text_models_or_fetch(tg, received.append, task_name="test-tg")
             assert first is None
             assert len(jobs) == 1
@@ -2089,9 +1864,7 @@ def test_memo_text_models_or_fetch_together_delivers_text_only():
 
         assert received == [_TOGETHER_TEXT_IDS]
 
-        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="k"), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False):
+        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), patch.object(mf, "get_api_key_for_endpoint", return_value="k"), patch.object(mf, "api_key_needs_keystore_read", return_value=False):
             warm = mf.memo_text_models_or_fetch(tg, lambda unused: None, task_name="test-tg")
         assert warm == _TOGETHER_TEXT_IDS
     finally:
@@ -2105,16 +1878,14 @@ def test_memo_image_models_or_fetch_warm_returns_image_ids_without_non_text_filt
     endpoint = "http://localhost:11434"
     cfg._catalog_memos.clear()
     try:
-        with patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""), \
-             patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False), \
-             patch("plugin.framework.client.requests.sync_request") as mock_http, \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
-            cfg._catalog_memos[cfg._catalog_memo_key(endpoint)] = cfg.CatalogMemo(
-                ids=["llama3"],
-                image_ids=["flux-dev"],
-                non_text_ids={"flux-dev"},
-            )
+        with (
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint", return_value=""),
+            patch("plugin.framework.client.model_fetcher.get_config", return_value=""),
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=False),
+            patch("plugin.framework.client.requests.sync_request") as mock_http,
+            patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg,
+        ):
+            cfg._catalog_memos[cfg._catalog_memo_key(endpoint)] = cfg.CatalogMemo(ids=["llama3"], image_ids=["flux-dev"], non_text_ids={"flux-dev"})
             got = cfg.memo_image_models_or_fetch(endpoint, lambda _ids: None, task_name="test")
         assert got == ["flux-dev"]
         mock_http.assert_not_called()
@@ -2136,12 +1907,14 @@ def test_memo_text_and_image_models_share_one_cold_job_and_deliver_separate_slic
     body = {"data": [{"id": "llama3"}, {"id": "flux-schnell"}]}
 
     try:
-        with patch.object(mf, "get_api_key_for_endpoint", return_value=""), \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http:
+        with (
+            patch.object(mf, "get_api_key_for_endpoint", return_value=""),
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "api_key_needs_keystore_read", return_value=False),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http,
+        ):
             assert mf.memo_text_models_or_fetch(endpoint, text_calls.append, task_name="sidebar-models") is None
             assert mf.memo_image_models_or_fetch(endpoint, image_calls.append, task_name="sidebar-image-models") is None
             assert len(jobs) == 1
@@ -2157,28 +1930,19 @@ def test_memo_text_and_image_models_share_one_cold_job_and_deliver_separate_slic
         mf._catalog_fetch_waiters.clear()
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "needs_keystore", "has_key", "expect_bg"),
-    [
-        ("https://openrouter.ai/api", True, True, True),
-        ("https://openrouter.ai/api", False, False, False),
-    ],
-)
-def test_memo_image_models_or_fetch_never_reads_locked_key_or_fetches_keyless(
-    endpoint: str,
-    needs_keystore: bool,
-    has_key: bool,
-    expect_bg: bool,
-):
+@pytest.mark.parametrize(("endpoint", "needs_keystore", "has_key", "expect_bg"), [("https://openrouter.ai/api", True, True, True), ("https://openrouter.ai/api", False, False, False)])
+def test_memo_image_models_or_fetch_never_reads_locked_key_or_fetches_keyless(endpoint: str, needs_keystore: bool, has_key: bool, expect_bg: bool):
     import plugin.framework.client.model_fetcher as cfg
 
     cfg._catalog_fetch_waiters.clear()
     try:
-        with patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=needs_keystore), \
-             patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=has_key), \
-             patch("plugin.framework.client.model_fetcher.api_key_locked_for_endpoint", return_value=False), \
-             patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint") as mock_get_key, \
-             patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg:
+        with (
+            patch("plugin.framework.client.model_fetcher.api_key_needs_keystore_read", return_value=needs_keystore),
+            patch("plugin.framework.client.model_fetcher.has_api_key_for_endpoint", return_value=has_key),
+            patch("plugin.framework.client.model_fetcher.api_key_locked_for_endpoint", return_value=False),
+            patch("plugin.framework.client.model_fetcher.get_api_key_for_endpoint") as mock_get_key,
+            patch("plugin.framework.client.model_fetcher.run_in_background") as mock_bg,
+        ):
             got = cfg.memo_image_models_or_fetch(endpoint, lambda _ids: None, task_name="test")
         assert got is None
         mock_get_key.assert_not_called()
@@ -2202,13 +1966,15 @@ def test_memo_image_models_or_fetch_openrouter_uses_images_models_endpoint():
     body = {"data": [{"id": "google/gemini-2.5-flash-image"}]}
 
     try:
-        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False), \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http:
+        with (
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"),
+            patch.object(mf, "api_key_needs_keystore_read", return_value=False),
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", return_value=body) as mock_http,
+        ):
             assert mf.memo_image_models_or_fetch(endpoint, received.append, task_name="sidebar-image-models") is None
             assert len(jobs) == 1
             jobs[0]()
@@ -2218,9 +1984,7 @@ def test_memo_image_models_or_fetch_openrouter_uses_images_models_endpoint():
             posted[0]()
             assert received == [["google/gemini-2.5-flash-image"]]
 
-        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False):
+        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"), patch.object(mf, "api_key_needs_keystore_read", return_value=False):
             warm = mf.memo_image_models_or_fetch(endpoint, lambda _ids: None, task_name="sidebar-image-models")
         assert warm == ["google/gemini-2.5-flash-image"]
     finally:
@@ -2247,13 +2011,15 @@ def test_memo_text_and_image_openrouter_share_one_job_and_fetch_both_endpoints()
         return {"data": [{"id": "anthropic/claude-sonnet-4"}]}
 
     try:
-        with patch.object(mf, "has_api_key_for_endpoint", return_value=True), \
-             patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"), \
-             patch.object(mf, "api_key_needs_keystore_read", return_value=False), \
-             patch.object(mf, "get_config", return_value=""), \
-             patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)), \
-             patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)), \
-             patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync_request):
+        with (
+            patch.object(mf, "has_api_key_for_endpoint", return_value=True),
+            patch.object(mf, "get_api_key_for_endpoint", return_value="sk-or-test"),
+            patch.object(mf, "api_key_needs_keystore_read", return_value=False),
+            patch.object(mf, "get_config", return_value=""),
+            patch.object(mf, "run_in_background", side_effect=lambda fn, **_kw: jobs.append(fn)),
+            patch.object(mf.main, "post", side_effect=lambda fn: posted.append(fn)),
+            patch("plugin.framework.client.requests.sync_request", side_effect=fake_sync_request),
+        ):
             assert mf.memo_text_models_or_fetch(endpoint, text_calls.append, task_name="sidebar-models") is None
             assert mf.memo_image_models_or_fetch(endpoint, image_calls.append, task_name="sidebar-image-models") is None
             assert len(jobs) == 1
@@ -2285,12 +2051,7 @@ def test_has_native_vision_dead_endpoint_backs_off_and_clears_on_test_connection
         return None
 
     try:
-        with (
-            patch.object(mf.main, "is_current", return_value=False),
-            patch.object(mf, "get_config", return_value={}),
-            patch.object(mf, "get_api_key_for_endpoint", return_value=""),
-            patch.object(mf, "fetch_available_models", side_effect=_fail_fetch),
-        ):
+        with patch.object(mf.main, "is_current", return_value=False), patch.object(mf, "get_config", return_value={}), patch.object(mf, "get_api_key_for_endpoint", return_value=""), patch.object(mf, "fetch_available_models", side_effect=_fail_fetch):
             assert mf.has_native_vision("some/uncatalogued-model", endpoint) is None
             assert mf.has_native_vision("some/uncatalogued-model", endpoint) is None
             assert fetch_calls == 1
@@ -2317,12 +2078,7 @@ def test_has_native_vision_lmstudio_failure_does_not_set_fetch_failed_at():
     mf._catalog_fetch_waiters.clear()
 
     try:
-        with (
-            patch.object(mf.main, "is_current", return_value=False),
-            patch.object(mf, "get_config", return_value={}),
-            patch.object(mf, "_vision_list_url", return_value="http://127.0.0.1:1234/api/v1/models"),
-            patch.object(mf, "_fetch_vision_list", return_value=None),
-        ):
+        with patch.object(mf.main, "is_current", return_value=False), patch.object(mf, "get_config", return_value={}), patch.object(mf, "_vision_list_url", return_value="http://127.0.0.1:1234/api/v1/models"), patch.object(mf, "_fetch_vision_list", return_value=None):
             assert mf.has_native_vision("qwen2.5-vl", endpoint) is None
             memo = mf._catalog_memos.get(mf._catalog_memo_key(endpoint))
             assert memo is None or memo.fetch_failed_at is None
@@ -2341,10 +2097,7 @@ def test_catalog_logs_hide_url_secrets(caplog):
     caplog.set_level(logging.DEBUG)
 
     try:
-        with (
-            patch("plugin.framework.client.requests.sync_request", side_effect=NetworkError("boom")),
-            patch.object(mf, "get_config", return_value={}),
-        ):
+        with patch("plugin.framework.client.requests.sync_request", side_effect=NetworkError("boom")), patch.object(mf, "get_config", return_value={}):
             cases = [
                 ("https://tok3nUserSecret99@h.example/v1", "tok3nUserSecret99", "h.example"),
                 ("https://u:zq7@h.example/v1", "zq7", "h.example"),
@@ -2363,21 +2116,12 @@ def test_catalog_logs_hide_url_secrets(caplog):
             assert "Hunter2pw" not in caplog.text
 
             caplog.clear()
-            mf._fetch_openrouter_entries(
-                "https://u:Hunter2pw@openrouter.ai/api",
-                "sk-x",
-                "https://u:Hunter2pw@openrouter.ai/api/v1/models?output_modalities=audio",
-                "fetch_openrouter_test",
-            )
+            mf._fetch_openrouter_entries("https://u:Hunter2pw@openrouter.ai/api", "sk-x", "https://u:Hunter2pw@openrouter.ai/api/v1/models?output_modalities=audio", "fetch_openrouter_test")
             assert "openrouter.ai" in caplog.text
             assert "Hunter2pw" not in caplog.text
 
             caplog.clear()
-            mf._fetch_vision_list(
-                "https://u:Hunter2pw@api.x.ai/v1",
-                "xai",
-                "sk-x",
-            )
+            mf._fetch_vision_list("https://u:Hunter2pw@api.x.ai/v1", "xai", "sk-x")
             assert "api.x.ai" in caplog.text
             assert "Hunter2pw" not in caplog.text
     finally:
@@ -2395,10 +2139,7 @@ def test_catalog_missing_key_log_hides_userinfo(caplog):
     caplog.set_level(logging.DEBUG)
 
     try:
-        with (
-            patch("plugin.framework.client.requests.sync_request", side_effect=NetworkError("boom")),
-            patch.object(mf, "get_config", return_value={}),
-        ):
+        with patch("plugin.framework.client.requests.sync_request", side_effect=NetworkError("boom")), patch.object(mf, "get_config", return_value={}):
             mf.fetch_available_models("https://u:Hunter2pw@api.together.xyz", api_key_override="")
         assert "api.together.xyz" in caplog.text
         if not is_release_build():  # log.debug call site is stripped in release bundles
@@ -2438,12 +2179,7 @@ def test_native_vision_log_hides_userinfo(caplog):
     caplog.set_level(logging.DEBUG)
 
     try:
-        with (
-            patch.object(mf.main, "is_current", return_value=False),
-            patch.object(mf, "get_config", return_value={}),
-            patch.object(mf, "get_api_key_for_endpoint", return_value=""),
-            patch.object(mf, "fetch_available_models", return_value=None),
-        ):
+        with patch.object(mf.main, "is_current", return_value=False), patch.object(mf, "get_config", return_value={}), patch.object(mf, "get_api_key_for_endpoint", return_value=""), patch.object(mf, "fetch_available_models", return_value=None):
             mf.has_native_vision("unknown-model", "https://u:Hunter2pw@h.example")
         assert "h.example" in caplog.text
         assert "Hunter2pw" not in caplog.text
@@ -2521,11 +2257,7 @@ def test_get_grammar_model_per_endpoint_and_fallback(tmp_path):
     ep_c = "http://localhost:11434"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
         reset_config_for_tests()
-        save({
-            "endpoint": ep_a,
-            "text_model": "chat-global-model",
-            "doc.grammar_proofreader_model": {ep_a: "grammar-a", ep_b: "grammar-b"},
-        })
+        save({"endpoint": ep_a, "text_model": "chat-global-model", "doc.grammar_proofreader_model": {ep_a: "grammar-a", ep_b: "grammar-b"}})
         assert get_grammar_model() == "grammar-a"
 
         save({"endpoint": ep_b})
@@ -2548,12 +2280,7 @@ def test_google_catalog_ids_drop_models_prefix():
     from plugin.framework.client import model_fetcher as mf
 
     endpoint = "https://generativelanguage.googleapis.com/v1beta/openai"
-    payload = {
-        "data": [
-            {"id": "models/gemini-3.1-pro"},
-            {"id": "models/imagen-4.0-generate-001"},
-        ]
-    }
+    payload = {"data": [{"id": "models/gemini-3.1-pro"}, {"id": "models/imagen-4.0-generate-001"}]}
     mf._catalog_memos.clear()
     try:
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
@@ -2567,11 +2294,7 @@ def test_google_catalog_ids_drop_models_prefix():
 
 def test_saved_prefixed_gemini_id_resolves_on_google(tmp_path):
     from plugin.framework.client.llm_client import LlmClient
-    from plugin.framework.client.model_fetcher import (
-        get_grammar_model,
-        get_text_model,
-        resolve_context_window,
-    )
+    from plugin.framework.client.model_fetcher import get_grammar_model, get_text_model, resolve_context_window
     from plugin.framework.config import get_api_config, reset_config_for_tests, save
     from plugin.framework.constants import ModelCapability
     from plugin.framework.default_models import get_model_capability
@@ -2582,11 +2305,7 @@ def test_saved_prefixed_gemini_id_resolves_on_google(tmp_path):
     try:
         with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
             reset_config_for_tests()
-            save({
-                "endpoint": google_ep,
-                "text_model": "models/gemini-3.1-pro",
-                "doc.grammar_proofreader_model": {google_ep: "models/gemini-3.1-pro"},
-            })
+            save({"endpoint": google_ep, "text_model": "models/gemini-3.1-pro", "doc.grammar_proofreader_model": {google_ep: "models/gemini-3.1-pro"}})
             assert get_text_model() == "gemini-3.1-pro"
             assert get_grammar_model() == "gemini-3.1-pro"
             caps = get_model_capability(get_text_model(), google_ep)

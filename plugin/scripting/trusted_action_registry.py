@@ -39,9 +39,7 @@ class TrustedActionWiring:
 
 _VENV_DISPATCH = "plugin.scripting.venv.trusted_dispatch:"
 
-_SPEC_DOMAINS: tuple[str, ...] = (
-    "units", "symbolic", "viz", "analysis", "forecast", "optimize", "quant",
-)
+_SPEC_DOMAINS: tuple[str, ...] = ("units", "symbolic", "viz", "analysis", "forecast", "optimize", "quant")
 
 _TRUSTED_ACTION_WIRING: tuple[TrustedActionWiring, ...] = (
     *(TrustedActionWiring(domain, f"{_VENV_DISPATCH}dispatch_spec_domain") for domain in _SPEC_DOMAINS),
@@ -52,17 +50,11 @@ _TRUSTED_ACTION_WIRING: tuple[TrustedActionWiring, ...] = (
     TrustedActionWiring("vale", f"{_VENV_DISPATCH}dispatch_vale"),
     TrustedActionWiring("embedding", f"{_VENV_DISPATCH}dispatch_embedding"),
     TrustedActionWiring("langdetect", f"{_VENV_DISPATCH}dispatch_langdetect"),
-    TrustedActionWiring(
-        "embeddings_index",
-        "plugin.embeddings.venv.embeddings_index_dispatch:dispatch_trusted",
-        supports_heartbeat=True,
-    ),
+    TrustedActionWiring("embeddings_index", "plugin.embeddings.venv.embeddings_index_dispatch:dispatch_trusted", supports_heartbeat=True),
 )
 
 
-_WIRING_BY_DOMAIN: dict[str, TrustedActionWiring] = {
-    wiring.domain: wiring for wiring in _TRUSTED_ACTION_WIRING
-}
+_WIRING_BY_DOMAIN: dict[str, TrustedActionWiring] = {wiring.domain: wiring for wiring in _TRUSTED_ACTION_WIRING}
 
 
 def get_trusted_action_wiring(domain: str) -> TrustedActionWiring | None:

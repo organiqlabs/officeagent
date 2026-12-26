@@ -92,22 +92,12 @@ class ListDataSources(ToolWriterMailMergeBase):
     """List all registered LibreOffice data sources and inspect tables and columns."""
 
     name: str | None = "mail_merge_list_sources"
-    description: str = (
-        "List all registered LibreOffice data sources (e.g. databases, registered spreadsheets, CSVs). "
-        "Optionally inspect tables/sheets and columns by setting include_tables=True."
-    )
+    description: str = "List all registered LibreOffice data sources (e.g. databases, registered spreadsheets, CSVs). Optionally inspect tables/sheets and columns by setting include_tables=True."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "include_tables": {
-                "type": "boolean",
-                "description": "Whether to connect to each data source and list its tables and column names.",
-                "default": False,
-            },
-            "data_source_name": {
-                "type": "string",
-                "description": "Optional name to inspect a specific data source instead of all registered ones.",
-            },
+            "include_tables": {"type": "boolean", "description": "Whether to connect to each data source and list its tables and column names.", "default": False},
+            "data_source_name": {"type": "string", "description": "Optional name to inspect a specific data source instead of all registered ones."},
         },
         "required": [],
     }
@@ -122,10 +112,7 @@ class ListDataSources(ToolWriterMailMergeBase):
 
         if target_ds_name:
             if target_ds_name not in available_names:
-                return self._tool_error(
-                    f"Data source '{target_ds_name}' is not registered in LibreOffice. "
-                    f"Available sources: {available_names}"
-                )
+                return self._tool_error(f"Data source '{target_ds_name}' is not registered in LibreOffice. Available sources: {available_names}")
             selected_names = [target_ds_name]
         else:
             selected_names = available_names
@@ -170,38 +157,20 @@ class ListDataSources(ToolWriterMailMergeBase):
 
             results.append(source_entry)
 
-        return {
-            "status": "ok",
-            "count": len(results),
-            "data_sources": results,
-            "registered_names": available_names,
-        }
+        return {"status": "ok", "count": len(results), "data_sources": results, "registered_names": available_names}
 
 
 class RegisterDataSource(ToolWriterMailMergeBase):
     """Register or unregister an .odb database file in LibreOffice."""
 
     name: str | None = "mail_merge_register_source"
-    description: str = (
-        "Register or unregister an .odb database file as a named data source in LibreOffice, "
-        "making it available for mail merge operations and merge fields."
-    )
+    description: str = "Register or unregister an .odb database file as a named data source in LibreOffice, making it available for mail merge operations and merge fields."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "name": {
-                "type": "string",
-                "description": "The unique registration name for the data source (e.g., 'Customers', 'NewsletterList').",
-            },
-            "file_path": {
-                "type": "string",
-                "description": "Path to the .odb file to register. Required when action is 'register'.",
-            },
-            "action": enum_param(
-                ["register", "unregister"],
-                "Action to perform: 'register' to add/update, or 'unregister' to remove.",
-                default="register",
-            ),
+            "name": {"type": "string", "description": "The unique registration name for the data source (e.g., 'Customers', 'NewsletterList')."},
+            "file_path": {"type": "string", "description": "Path to the .odb file to register. Required when action is 'register'."},
+            "action": enum_param(["register", "unregister"], "Action to perform: 'register' to add/update, or 'unregister' to remove.", default="register"),
         },
         "required": ["name"],
     }
@@ -225,11 +194,7 @@ class RegisterDataSource(ToolWriterMailMergeBase):
                     db_ctx.revokeDatabaseLocation(name)
                 except Exception as exc:
                     reraise_if_disposed(exc)
-                    return self._tool_error(
-                        f"Failed to unregister data source '{name}': {exc}",
-                        code="UNREGISTER_FAILED",
-                        name=name,
-                    )
+                    return self._tool_error(f"Failed to unregister data source '{name}': {exc}", code="UNREGISTER_FAILED", name=name)
                 return {"status": "ok", "message": f"Data source '{name}' unregistered successfully."}
             return {"status": "ok", "message": f"Data source '{name}' was not registered."}
 
@@ -239,19 +204,12 @@ class RegisterDataSource(ToolWriterMailMergeBase):
 
         path = _to_system_path(file_path)
         if not os.path.isfile(path) or not os.access(path, os.R_OK):
-            return self._tool_error(
-                f"Data source file not found or not readable: '{path}'.",
-                code="FILE_NOT_FOUND",
-                path=path,
-            )
+            return self._tool_error(f"Data source file not found or not readable: '{path}'.", code="FILE_NOT_FOUND", path=path)
 
         # DatabaseContext.getByName loads registered locations as office database documents (.odb).
         # Raw .ods/.csv files cannot be registered directly without an .odb wrapper.
         if Path(path).suffix.lower() != ".odb":
-            return self._tool_error(
-                "Only .odb database files can be registered. Register a spreadsheet or CSV through an .odb wrapper first.",
-                code="INVALID_FILE_TYPE",
-            )
+            return self._tool_error("Only .odb database files can be registered. Register a spreadsheet or CSV through an .odb wrapper first.", code="INVALID_FILE_TYPE")
 
         file_url = _to_file_url(path)
 
@@ -264,52 +222,23 @@ class RegisterDataSource(ToolWriterMailMergeBase):
                 db_ctx.registerDatabaseLocation(name, file_url)
         except Exception as exc:
             reraise_if_disposed(exc)
-            return self._tool_error(
-                f"Failed to register data source '{name}': {exc}",
-                code="REGISTRATION_FAILED",
-                name=name,
-                file_url=file_url,
-            )
+            return self._tool_error(f"Failed to register data source '{name}': {exc}", code="REGISTRATION_FAILED", name=name, file_url=file_url)
 
-        return {
-            "status": "ok",
-            "message": f"Data source '{name}' registered successfully pointing to '{file_path}'.",
-            "name": name,
-            "file_url": file_url,
-        }
+        return {"status": "ok", "message": f"Data source '{name}' registered successfully pointing to '{file_path}'.", "name": name, "file_url": file_url}
 
 
 class InsertField(ToolWriterMailMergeBase):
     """Insert a database mail merge field at the specified document location."""
 
     name: str | None = "mail_merge_insert_field"
-    description: str = (
-        "Insert a database mail merge field (e.g. <FirstName>, <Address>) at the specified position. "
-        "Use target='beginning', 'end', or 'selection' to insert at those positions. "
-        "Use target='search' with old_content to find and replace text with the merge field."
-    )
+    description: str = "Insert a database mail merge field (e.g. <FirstName>, <Address>) at the specified position. Use target='beginning', 'end', or 'selection' to insert at those positions. Use target='search' with old_content to find and replace text with the merge field."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "column_name": {
-                "type": "string",
-                "description": "Name of the column/field to merge (e.g., 'FirstName', 'Company', 'Address').",
-            },
-            "data_source_name": {
-                "type": "string",
-                "description": "Name of the registered data source. Empty means the active data source.",
-                "default": "",
-            },
-            "table_name": {
-                "type": "string",
-                "description": "Name of the table or sheet (e.g., 'Sheet1', 'Contacts').",
-                "default": "",
-            },
-            "command_type": enum_param(
-                ["table", "query", "command"],
-                "Data command type: 'table' (0), 'query' (1), or 'command' (2).",
-                default="table",
-            ),
+            "column_name": {"type": "string", "description": "Name of the column/field to merge (e.g., 'FirstName', 'Company', 'Address')."},
+            "data_source_name": {"type": "string", "description": "Name of the registered data source. Empty means the active data source.", "default": ""},
+            "table_name": {"type": "string", "description": "Name of the table or sheet (e.g., 'Sheet1', 'Contacts').", "default": ""},
+            "command_type": enum_param(["table", "query", "command"], "Data command type: 'table' (0), 'query' (1), or 'command' (2).", default="table"),
             **target_params("the field", default="selection"),
         },
         "required": ["column_name"],
@@ -350,25 +279,11 @@ class InsertField(ToolWriterMailMergeBase):
         def insert(cursor: Any) -> None:
             insert_recorded_content(doc, cursor.getText(), cursor, field)
 
-        err, recorded = insert_at_target(
-            ctx,
-            kwargs,
-            insert,
-            what="the merge field",
-        )
+        err, recorded = insert_at_target(ctx, kwargs, insert, what="the merge field")
         if err is not None:
             return err
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Successfully inserted merge field '<{column_name}>'.",
-            "field": {
-                "column_name": column_name,
-                "data_source_name": data_source_name,
-                "table_name": table_name,
-                "command_type": command_type_str,
-            },
-        }
+        result: dict[str, Any] = {"status": "ok", "message": f"Successfully inserted merge field '<{column_name}>'.", "field": {"column_name": column_name, "data_source_name": data_source_name, "table_name": table_name, "command_type": command_type_str}}
         if recorded:
             flag_tracked(result)
         return result
@@ -378,10 +293,7 @@ class ListFields(ToolWriterMailMergeBase):
     """List all database mail merge fields placed in the active document."""
 
     name: str | None = "mail_merge_list_fields"
-    description: str = (
-        "List all database merge fields currently placed in the active Writer document, "
-        "including their column names, data source names, and table names."
-    )
+    description: str = "List all database merge fields currently placed in the active Writer document, including their column names, data source names, and table names."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -431,84 +343,30 @@ class ListFields(ToolWriterMailMergeBase):
                 except Exception as exc:
                     reraise_if_disposed(exc)
 
-                merge_fields.append({
-                    "id": field_idx,
-                    "column_name": col_name,
-                    "data_source_name": db_name,
-                    "table_name": tbl_name,
-                    "presentation": presentation,
-                    "content": content,
-                })
+                merge_fields.append({"id": field_idx, "column_name": col_name, "data_source_name": db_name, "table_name": tbl_name, "presentation": presentation, "content": content})
 
-        return {
-            "status": "ok",
-            "count": len(merge_fields),
-            "fields": merge_fields,
-        }
+        return {"status": "ok", "count": len(merge_fields), "fields": merge_fields}
 
 
 class RunMerge(ToolWriterMailMergeBase):
     """Execute mail merge workflow to files or printer using com.sun.star.text.MailMerge."""
 
     name: str | None = "mail_merge_run"
-    description: str = (
-        "Execute a mail merge operation using LibreOffice's native MailMerge engine. "
-        "Merges data from a registered data source into the document template and generates "
-        "output files (ODT or PDF) or prints/emails."
-    )
+    description: str = "Execute a mail merge operation using LibreOffice's native MailMerge engine. Merges data from a registered data source into the document template and generates output files (ODT or PDF) or prints/emails."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "data_source_name": {
-                "type": "string",
-                "description": "Name of the registered data source to merge from.",
-            },
-            "table_name": {
-                "type": "string",
-                "description": "Name of the table, query, or sheet in the data source.",
-            },
-            "command_type": enum_param(
-                ["table", "query", "command"],
-                "Command type: 'table' (0), 'query' (1), or 'command' (2).",
-                default="table",
-            ),
-            "output_type": enum_param(
-                ["file", "printer"],
-                "Destination for merge results: 'file' or 'printer'.",
-                default="file",
-            ),
-            "output_path": {
-                "type": "string",
-                "description": "Directory path to save output files when output_type='file'.",
-            },
-            "save_as_single_file": {
-                "type": "boolean",
-                "description": "If True, merges all records into a single multi-page document. If False, creates separate files per record.",
-                "default": False,
-            },
-            "file_format": enum_param(
-                ["odt", "pdf"],
-                "Output file format: 'odt' or 'pdf'.",
-                default="odt",
-            ),
-            "file_name_prefix": {
-                "type": "string",
-                "description": "Base filename prefix for output files, or column name when file_name_from_column=True.",
-                "default": "MergedDocument",
-            },
-            "file_name_from_column": {
-                "type": "boolean",
-                "description": "If True, uses values from the column specified in file_name_prefix to name individual files.",
-                "default": False,
-            },
-            "filter": {
-                "type": "string",
-                "description": "Optional SQL WHERE filter clause to select specific records (e.g. \"City = 'London'\").",
-            },
-            "document_url": {
-                "type": "string",
-                "description": "Optional URL/path to template document. Defaults to the active document.",
-            },
+            "data_source_name": {"type": "string", "description": "Name of the registered data source to merge from."},
+            "table_name": {"type": "string", "description": "Name of the table, query, or sheet in the data source."},
+            "command_type": enum_param(["table", "query", "command"], "Command type: 'table' (0), 'query' (1), or 'command' (2).", default="table"),
+            "output_type": enum_param(["file", "printer"], "Destination for merge results: 'file' or 'printer'.", default="file"),
+            "output_path": {"type": "string", "description": "Directory path to save output files when output_type='file'."},
+            "save_as_single_file": {"type": "boolean", "description": "If True, merges all records into a single multi-page document. If False, creates separate files per record.", "default": False},
+            "file_format": enum_param(["odt", "pdf"], "Output file format: 'odt' or 'pdf'.", default="odt"),
+            "file_name_prefix": {"type": "string", "description": "Base filename prefix for output files, or column name when file_name_from_column=True.", "default": "MergedDocument"},
+            "file_name_from_column": {"type": "boolean", "description": "If True, uses values from the column specified in file_name_prefix to name individual files.", "default": False},
+            "filter": {"type": "string", "description": "Optional SQL WHERE filter clause to select specific records (e.g. \"City = 'London'\")."},
+            "document_url": {"type": "string", "description": "Optional URL/path to template document. Defaults to the active document."},
         },
         "required": ["data_source_name", "table_name"],
     }
@@ -538,9 +396,7 @@ class RunMerge(ToolWriterMailMergeBase):
         if doc_url_arg:
             template_path = _to_system_path(doc_url_arg)
             if not os.path.isfile(template_path):
-                return self._tool_error(
-                    f"Template not found: {doc_url_arg}", code="FILE_NOT_FOUND", path=template_path
-                )
+                return self._tool_error(f"Template not found: {doc_url_arg}", code="FILE_NOT_FOUND", path=template_path)
             doc_url = _to_file_url(template_path)
         else:
             try:
@@ -551,17 +407,11 @@ class RunMerge(ToolWriterMailMergeBase):
                 return self._tool_error("Cannot read the active document before mail merge.")
             # MailMerge reads the template from disk (DocumentURL), so unsaved edits would be ignored.
             if modified is True:
-                return self._tool_error(
-                    "The active document has unsaved changes. Save it first, or pass document_url "
-                    "for a saved template; mail merge reads the template from disk.",
-                    code="DOCUMENT_MODIFIED",
-                )
+                return self._tool_error("The active document has unsaved changes. Save it first, or pass document_url for a saved template; mail merge reads the template from disk.", code="DOCUMENT_MODIFIED")
             if url:
                 doc_url = url
         if not doc_url:
-            return self._tool_error(
-                "Document must be saved or a valid document_url provided before running mail merge."
-            )
+            return self._tool_error("Document must be saved or a valid document_url provided before running mail merge.")
 
         # MailMerge is SwXMailMerge on the global service manager, not a document-factory
         # service. doc.createInstance raises ServiceNotRegisteredException (same class of
@@ -584,18 +434,10 @@ class RunMerge(ToolWriterMailMergeBase):
                 out_dir = _to_system_path(output_path)
                 try:
                     if os.path.exists(out_dir) and not os.path.isdir(out_dir):
-                        return self._tool_error(
-                            f"Output path exists and is not a directory: '{output_path}'",
-                            code="INVALID_OUTPUT_PATH",
-                            path=out_dir,
-                        )
+                        return self._tool_error(f"Output path exists and is not a directory: '{output_path}'", code="INVALID_OUTPUT_PATH", path=out_dir)
                     os.makedirs(out_dir, exist_ok=True)
                 except OSError as exc:
-                    return self._tool_error(
-                        f"Cannot use output directory '{output_path}': {exc}",
-                        code="INVALID_OUTPUT_PATH",
-                        path=out_dir,
-                    )
+                    return self._tool_error(f"Cannot use output directory '{output_path}': {exc}", code="INVALID_OUTPUT_PATH", path=out_dir)
                 output_url = _to_file_url(out_dir)
                 if not output_url.endswith("/"):
                     output_url += "/"
@@ -616,18 +458,11 @@ class RunMerge(ToolWriterMailMergeBase):
 
         mail_merge.execute([])
 
-        dest_msg = (
-            f"Output directory: {out_dir or output_url} ({file_format.upper()})."
-            if output_type_str == "file"
-            else "Output destination: printer."
-        )
+        dest_msg = f"Output directory: {out_dir or output_url} ({file_format.upper()})." if output_type_str == "file" else "Output destination: printer."
 
         return {
             "status": "ok",
-            "message": (
-                f"Mail merge completed successfully using data source '{data_source_name}' ({table_name}). "
-                f"{dest_msg}"
-            ),
+            "message": (f"Mail merge completed successfully using data source '{data_source_name}' ({table_name}). {dest_msg}"),
             "output_type": output_type_str,
             "output_path": output_path,
             "output_url": output_url,

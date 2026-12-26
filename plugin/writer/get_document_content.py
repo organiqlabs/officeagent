@@ -37,15 +37,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("writeragent.writer")
 
 _MAX_TRACKED_CHANGES = 100
-_TRACKED_NOTE = (
-    "This document has %d change(s) recorded as tracked changes. They are PENDING the user's "
-    "review — not errors and not yet final. Do NOT accept or reject them yourself; that is the "
-    "user's decision."
-)
-_UNLISTED_NOTE = (
-    "could not list tracked changes. The document has pending tracked changes; do not accept or "
-    "reject them."
-)
+_TRACKED_NOTE = "This document has %d change(s) recorded as tracked changes. They are PENDING the user's review — not errors and not yet final. Do NOT accept or reject them yourself; that is the user's decision."
+_UNLISTED_NOTE = "could not list tracked changes. The document has pending tracked changes; do not accept or reject them."
 
 
 def _append_warning(result: dict[str, Any], note: str) -> None:
@@ -57,9 +50,7 @@ def _append_warning(result: dict[str, Any], note: str) -> None:
         result["warning"] = "%s %s" % (prev, note)
 
 
-def _summarize_redlines(
-    doc: Any,
-) -> tuple[list[dict[str, str]], int, int, bool, bool]:
+def _summarize_redlines(doc: Any) -> tuple[list[dict[str, str]], int, int, bool, bool]:
     """Insert/Delete redlines as insertion/deletion entries, from getRedlines().
 
     Returns (changes, insert_or_delete_count, total_redlines, reliable, truncated).
@@ -82,9 +73,7 @@ def _summarize_redlines(
             return True
         text = tracking.redline_text(redline)
         if text:
-            changes.append(
-                {"type": "insertion" if rtype == "Insert" else "deletion", "text": text}
-            )
+            changes.append({"type": "insertion" if rtype == "Insert" else "deletion", "text": text})
         return True
 
     reliable, _seen, total = scan_redlines(doc, on_item)
@@ -117,7 +106,11 @@ class GetDocumentContent(ToolBase):
             "max_chars": {"type": "integer", "description": "Maximum characters of exported HTML to return (approximate: the truncation marker adds about 20 characters)."},
             "start": {"type": "integer", "description": "Plain-text start offset (0-based, Unicode code points), same coordinate space as document_length. Required for scope 'range'; must be less than end."},
             "end": {"type": "integer", "description": "Plain-text end offset (exclusive, Unicode code points), same coordinate space as document_length. Required for scope 'range'."},
-            "include_images": {"type": "boolean", "default": False, "description": "Include embedded image data (base64) in export. When false, an image comes back as its wrapper with the picture's name (<div|span ... id=\"Name\"><img src=\"\"/></...>); keep that wrapper in apply_content content to keep the picture there, drop it to delete the picture."},
+            "include_images": {
+                "type": "boolean",
+                "default": False,
+                "description": 'Include embedded image data (base64) in export. When false, an image comes back as its wrapper with the picture\'s name (<div|span ... id="Name"><img src=""/></...>); keep that wrapper in apply_content content to keep the picture there, drop it to delete the picture.',
+            },
         },
         "required": [],
     }
@@ -143,27 +136,13 @@ class GetDocumentContent(ToolBase):
         include_images = bool(kwargs.get("include_images", False))
         walk_warnings: list[str] = []
         sel_range = request_selection_range(ctx) if scope == "selection" else None
-        content = html_export.document_to_content(
-            ctx.doc,
-            ctx.ctx,
-            max_chars=max_chars,
-            scope=scope,
-            range_start=range_start,
-            range_end=range_end,
-            include_images=include_images,
-            walk_warnings=walk_warnings,
-            selection=sel_range,
-        )
+        content = html_export.document_to_content(ctx.doc, ctx.ctx, max_chars=max_chars, scope=scope, range_start=range_start, range_end=range_end, include_images=include_images, walk_warnings=walk_warnings, selection=sel_range)
         doc_len = ctx.services.document.get_document_length(ctx.doc)
         result = {"status": "ok", "content": content, "length": len(content), "document_length": doc_len}
         if walk_warnings:
             result["warning"] = " ".join(walk_warnings)
         if scope == "selection" and not content:
-            _append_warning(
-                result,
-                "Nothing was selected, or the selection exported no content; an empty result "
-                "does not mean the document is empty.",
-            )
+            _append_warning(result, "Nothing was selected, or the selection exported no content; an empty result does not mean the document is empty.")
         if doc_len == 0 and isinstance(content, str) and content.strip():
             _append_warning(result, "document_length came back 0; do not use it as a range offset.")
         # Machine-readable truncation signal: without it the only clue would be the in-band marker
@@ -172,12 +151,7 @@ class GetDocumentContent(ToolBase):
         # Capped reads also set top-level ``hint`` (no ``next_range`` — HTML length ≠ plain-text range).
         if max_chars and isinstance(content, str) and content.endswith("[... truncated ...]"):
             result["truncated"] = True
-            result["hint"] = (
-                "HTML was cut at max_chars (%d chars returned). Continue with scope='range' and "
-                "plain-text start/end in 0..document_length (%d), or raise max_chars. "
-                "get_tree lists headings."
-                % (len(content), doc_len)
-            )
+            result["hint"] = "HTML was cut at max_chars (%d chars returned). Continue with scope='range' and plain-text start/end in 0..document_length (%d), or raise max_chars. get_tree lists headings." % (len(content), doc_len)
         if scope == "range":
             result["start"] = range_start
             result["end"] = range_end
@@ -204,12 +178,9 @@ class GetDocumentContent(ToolBase):
                 else:
                     note = _TRACKED_NOTE % total
                     if not changes:
-                        note += (
-                            " None of them are text insertions/deletions (for example, formatting changes)."
-                        )
+                        note += " None of them are text insertions/deletions (for example, formatting changes)."
                     if truncated:
-                        note += " Only %d of %d insertion/deletion change(s) are listed." % (
-                            len(changes), found)
+                        note += " Only %d of %d insertion/deletion change(s) are listed." % (len(changes), found)
                     result["tracked_changes_note"] = note
         except Exception as exc:
             # A closed document is not an ok read with the changes omitted.

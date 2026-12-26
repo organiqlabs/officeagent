@@ -11,16 +11,7 @@ from hypothesis import given, strategies as st
 
 import deal
 from plugin.calc.excel_py_convert.models import ExcelPyCell, ExcelWorkbookModel, SheetInfo
-from plugin.calc.excel_py_convert.to_dag import (
-    _find_xl_calls,
-    _normalize_bindings,
-    normalize_excel_placeholders,
-    _placeholder_to_data_index,
-    _skip_string,
-    _xl_binding_expr,
-    convert_cell_to_dag,
-    convert_model_to_dag,
-)
+from plugin.calc.excel_py_convert.to_dag import _find_xl_calls, _normalize_bindings, normalize_excel_placeholders, _placeholder_to_data_index, _skip_string, _xl_binding_expr, convert_cell_to_dag, convert_model_to_dag
 from plugin.calc.spreadsheet_import.preprocess import normalize_lo_formula_for_parse
 from plugin.framework.deal_shim import DEAL_MAX_CMD_ARGS, DEAL_MAX_PLACEHOLDER_INDEX, DEAL_MAX_SOURCE, DEAL_MAX_XL_EXPR
 from tests.harness.strip_bundle import deal_pre_present
@@ -89,24 +80,9 @@ def test_dag_wrapper_overflow_pre_fails_closed() -> None:
     with pytest.raises(deal.PreContractError):
         _skip_string("ab", 2)
     with pytest.raises(deal.PreContractError):
-        convert_model_to_dag(
-            ExcelWorkbookModel(scripts=["x"] * (DEAL_MAX_CMD_ARGS + 1), cells=[])
-        )
+        convert_model_to_dag(ExcelWorkbookModel(scripts=["x"] * (DEAL_MAX_CMD_ARGS + 1), cells=[]))
     with pytest.raises(deal.PreContractError):
-        convert_model_to_dag(
-            ExcelWorkbookModel(
-                scripts=[],
-                cells=[
-                    ExcelPyCell(
-                        sheet="",
-                        cell="",
-                        script_index=0,
-                        return_type=0,
-                        deps=["x"] * (DEAL_MAX_CMD_ARGS + 1),
-                    )
-                ],
-            )
-        )
+        convert_model_to_dag(ExcelWorkbookModel(scripts=[], cells=[ExcelPyCell(sheet="", cell="", script_index=0, return_type=0, deps=["x"] * (DEAL_MAX_CMD_ARGS + 1))]))
 
 
 def test_convert_model_to_dag_underscore_dep_no_pattern_error() -> None:
@@ -116,26 +92,7 @@ def test_convert_model_to_dag_underscore_dep_no_pattern_error() -> None:
     ``re.error`` / ``PatternError`` (unterminated character set) even with
     ``best_effort=True``, empty script, and NUL ``source_path``.
     """
-    model = ExcelWorkbookModel(
-        scripts=[""],
-        cells=[
-            ExcelPyCell(
-                "",
-                "",
-                0,
-                0,
-                deps=["_"],
-                formula_raw="",
-                array_ref="",
-                row=0,
-                col=0,
-            )
-        ],
-        sheets=[],
-        tables={},
-        anchor_snapshots={"": ""},
-        source_path="\x00",
-    )
+    model = ExcelWorkbookModel(scripts=[""], cells=[ExcelPyCell("", "", 0, 0, deps=["_"], formula_raw="", array_ref="", row=0, col=0)], sheets=[], tables={}, anchor_snapshots={"": ""}, source_path="\x00")
     report = convert_model_to_dag(model, best_effort=True)
     assert report.cells
     cell = report.cells[0]
@@ -150,26 +107,7 @@ def test_convert_model_to_dag_single_letter_dep_no_nested_note_pre_fail() -> Non
     ``resolve_dep('M')`` is unresolved with note ``unrecognized dep 'M'`` (len >1).
     Pytest allows ``M``; convert must not raise ``PreconditionFailed``.
     """
-    model = ExcelWorkbookModel(
-        scripts=[""],
-        cells=[
-            ExcelPyCell(
-                "",
-                "",
-                0,
-                0,
-                deps=["M"],
-                formula_raw="\x00",
-                array_ref="",
-                row=2,
-                col=0,
-            )
-        ],
-        sheets=[SheetInfo("\x01", 0, "")],
-        tables={},
-        anchor_snapshots={"": ""},
-        source_path="",
-    )
+    model = ExcelWorkbookModel(scripts=[""], cells=[ExcelPyCell("", "", 0, 0, deps=["M"], formula_raw="\x00", array_ref="", row=2, col=0)], sheets=[SheetInfo("\x01", 0, "")], tables={}, anchor_snapshots={"": ""}, source_path="")
     report = convert_model_to_dag(model, best_effort=False)
     assert report.cells
     cell = report.cells[0]
@@ -193,9 +131,6 @@ def test_normalize_bindings_blank_original_falls_back_to_a1_key() -> None:
     """A blank/whitespace original must not become an empty Excel dep token."""
     from plugin.calc.excel_py_convert.resolve_refs import ResolvedDep
 
-    resolved = [
-        ResolvedDep(original="", a1="B2", kind="cell", note=""),
-        ResolvedDep(original="  ", a1="C3", kind="cell", note=""),
-    ]
+    resolved = [ResolvedDep(original="", a1="B2", kind="cell", note=""), ResolvedDep(original="  ", a1="C3", kind="cell", note="")]
     _bindings, _idx, excel_deps, _issues = _normalize_bindings(resolved, {})
     assert excel_deps == ["B2", "C3"]

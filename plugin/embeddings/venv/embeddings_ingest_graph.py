@@ -6,6 +6,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 """LangGraph ingestion pipeline: split → embed → sqlite-vec upsert (trusted venv)."""
+
 from __future__ import annotations
 
 import logging
@@ -16,18 +17,7 @@ from typing import Any, NotRequired, TypedDict, cast
 from plugin.embeddings.embeddings_cache import CorpusMeta
 from plugin.framework.constants import EMBEDDINGS_INGEST_BATCH_SIZE, EMBEDDINGS_SCHEMA_VERSION as SCHEMA_VERSION
 from plugin.embeddings.venv.embeddings_index import embed_texts
-from plugin.embeddings.venv.embeddings_sqlite import (
-    conn_operational_error,
-    connect_corpus_db,
-    corpus_chunk_count,
-    delete_by_chunk_locator,
-    delete_paragraph_keys,
-    ensure_schema,
-    missing_vector_chunks,
-    stored_model_dim,
-    upsert_chunk_with_vector,
-    vec_table_name,
-)
+from plugin.embeddings.venv.embeddings_sqlite import conn_operational_error, connect_corpus_db, corpus_chunk_count, delete_by_chunk_locator, delete_paragraph_keys, ensure_schema, missing_vector_chunks, stored_model_dim, upsert_chunk_with_vector, vec_table_name
 
 log = logging.getLogger(__name__)
 
@@ -48,14 +38,7 @@ class IngestState(TypedDict):
     heartbeat_fn: NotRequired[Any]
 
 
-def _prepare_schema(
-    conn: Any,
-    meta_path: str,
-    model: str,
-    *,
-    build_fts: bool,
-    build_vectors: bool,
-) -> tuple[int | None, bool]:
+def _prepare_schema(conn: Any, meta_path: str, model: str, *, build_fts: bool, build_vectors: bool) -> tuple[int | None, bool]:
     meta = CorpusMeta.load(meta_path)
     dim = meta.dim if (meta.is_valid and meta.dim > 0) else None
     if dim is None and build_vectors:
@@ -95,30 +78,11 @@ def delete_stale(state: IngestState) -> dict[str, Any]:
     conn = connect_corpus_db(str(state["db_path"]))
     try:
         # Cold build: embedding dim is unknown until embed runs; upsert creates vec_chunks.
-        _dim, with_vec = _prepare_schema(
-            conn,
-            str(state.get("meta_path") or ""),
-            model,
-            build_fts=build_fts,
-            build_vectors=build_vectors,
-        )
-        delete_paragraph_keys(
-            conn,
-            list(state.get("delete_keys") or []),
-            with_fts=build_fts,
-            with_vec=with_vec,
-        )
+        _dim, with_vec = _prepare_schema(conn, str(state.get("meta_path") or ""), model, build_fts=build_fts, build_vectors=build_vectors)
+        delete_paragraph_keys(conn, list(state.get("delete_keys") or []), with_fts=build_fts, with_vec=with_vec)
 
         for chunk in state.get("chunks") or []:
-            delete_by_chunk_locator(
-                conn,
-                str(chunk.get("doc_url") or ""),
-                int(chunk.get("para_index") or 0),
-                int(chunk.get("char_start") or 0),
-                int(chunk.get("char_end") or 0),
-                with_fts=build_fts,
-                with_vec=with_vec,
-            )
+            delete_by_chunk_locator(conn, str(chunk.get("doc_url") or ""), int(chunk.get("para_index") or 0), int(chunk.get("char_start") or 0), int(chunk.get("char_end") or 0), with_fts=build_fts, with_vec=with_vec)
         conn.commit()
     finally:
         conn.close()
@@ -135,13 +99,7 @@ def embed_and_upsert_batches(state: IngestState) -> dict[str, Any]:
 
     conn = connect_corpus_db(str(state["db_path"]))
     try:
-        schema_dim, with_vec = _prepare_schema(
-            conn,
-            str(state.get("meta_path") or ""),
-            model,
-            build_fts=build_fts,
-            build_vectors=build_vectors,
-        )
+        schema_dim, with_vec = _prepare_schema(conn, str(state.get("meta_path") or ""), model, build_fts=build_fts, build_vectors=build_vectors)
 
         # FTS-only ingest must not re-upsert chunks that merely lack a vector.
         missing_chunks = missing_vector_chunks(conn, model) if build_vectors else []
@@ -181,14 +139,7 @@ def embed_and_upsert_batches(state: IngestState) -> dict[str, Any]:
             for chunk, vec in zip(window, vectors):
                 if build_vectors and not vec:
                     continue
-                upsert_chunk_with_vector(
-                    conn,
-                    chunk,
-                    vec,
-                    model=model,
-                    with_fts=build_fts,
-                    with_vec=with_vec,
-                )
+                upsert_chunk_with_vector(conn, chunk, vec, model=model, with_fts=build_fts, with_vec=with_vec)
                 upserted += 1
 
             conn.commit()
@@ -196,27 +147,15 @@ def embed_and_upsert_batches(state: IngestState) -> dict[str, Any]:
                 heartbeat_fn({"phase": "embed", "chunks": upserted})
             count = corpus_chunk_count(conn)
             _write_meta(state, chunk_count_override=count, dim=dim)
-            log.debug(
-                "ingest batch %s/%s upserted=%s row_count=%s",
-                batch_index + 1,
-                total_batches,
-                len(window),
-                count,
-            )
+            log.debug("ingest batch %s/%s upserted=%s row_count=%s", batch_index + 1, total_batches, len(window), count)
 
         # Expiry cleanup: drop virtual tables for other models that are more than 7 days older than the active model
         if build_vectors and dim > 0:
-            conn.execute(
-                "INSERT OR REPLACE INTO model_metadata (embedding_model, dim, updated_at) VALUES (?, ?, ?)",
-                (model, dim, time.time()),
-            )
+            conn.execute("INSERT OR REPLACE INTO model_metadata (embedding_model, dim, updated_at) VALUES (?, ?, ?)", (model, dim, time.time()))
             conn.commit()
 
             # Find other models
-            other_models = conn.execute(
-                "SELECT embedding_model, updated_at FROM model_metadata WHERE embedding_model != ?",
-                (model,),
-            ).fetchall()
+            other_models = conn.execute("SELECT embedding_model, updated_at FROM model_metadata WHERE embedding_model != ?", (model,)).fetchall()
 
             active_time = time.time()
             expired_models = []
@@ -232,10 +171,7 @@ def embed_and_upsert_batches(state: IngestState) -> dict[str, Any]:
                     conn.execute(f"DROP TABLE IF EXISTS {other_tbl}")
                     log.info("Dropped expired embeddings table %s", other_tbl)
 
-                conn.executemany(
-                    "DELETE FROM model_metadata WHERE embedding_model = ?",
-                    [(m,) for m in expired_models],
-                )
+                conn.executemany("DELETE FROM model_metadata WHERE embedding_model = ?", [(m,) for m in expired_models])
                 conn.commit()
                 try:
                     conn.execute("VACUUM")
@@ -249,14 +185,7 @@ def embed_and_upsert_batches(state: IngestState) -> dict[str, Any]:
 
 def _write_meta(state: IngestState, *, chunk_count_override: int, dim: int) -> None:
     meta_path = Path(str(state.get("meta_path") or ""))
-    CorpusMeta.load(meta_path).update(
-        schema_version=SCHEMA_VERSION,
-        storage_backend="sqlite_vec",
-        embedding_model=str(state.get("model") or ""),
-        dim=dim,
-        chunk_count=chunk_count_override,
-        updated_at=str(time.time()),
-    ).save(meta_path)
+    CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, storage_backend="sqlite_vec", embedding_model=str(state.get("model") or ""), dim=dim, chunk_count=chunk_count_override, updated_at=str(time.time())).save(meta_path)
 
 
 def _build_ingest_graph() -> Any:
@@ -284,18 +213,7 @@ def _get_ingest_graph() -> Any:
     return _INGEST_GRAPH
 
 
-def ingest_paragraphs(
-    db_path: str,
-    meta_path: str,
-    model_name: str,
-    rows: list[dict[str, Any]],
-    *,
-    delete_keys: list[dict[str, Any]] | None = None,
-    build_fts: bool = False,
-    build_vectors: bool = True,
-    fill_vector_gaps: bool = False,
-    heartbeat_fn: Any | None = None,
-) -> dict[str, Any]:
+def ingest_paragraphs(db_path: str, meta_path: str, model_name: str, rows: list[dict[str, Any]], *, delete_keys: list[dict[str, Any]] | None = None, build_fts: bool = False, build_vectors: bool = True, fill_vector_gaps: bool = False, heartbeat_fn: Any | None = None) -> dict[str, Any]:
     """Run the LangGraph ingest pipeline for changed paragraph rows.
 
     *fill_vector_gaps* runs the graph even when *rows* and *delete_keys* are
@@ -309,15 +227,7 @@ def ingest_paragraphs(
     if not rows and not delete_keys and not fill_vector_gaps:
         return {"indexed": 0, "dim": 0, "storage_backend": "sqlite_vec"}
 
-    initial: IngestState = {
-        "db_path": str(db_path),
-        "meta_path": str(meta_path),
-        "model": model,
-        "build_fts": build_fts,
-        "build_vectors": build_vectors,
-        "rows": list(rows or []),
-        "delete_keys": list(delete_keys or []),
-    }
+    initial: IngestState = {"db_path": str(db_path), "meta_path": str(meta_path), "model": model, "build_fts": build_fts, "build_vectors": build_vectors, "rows": list(rows or []), "delete_keys": list(delete_keys or [])}
     if heartbeat_fn is not None:
         initial["heartbeat_fn"] = heartbeat_fn
     final = _get_ingest_graph().invoke(initial)

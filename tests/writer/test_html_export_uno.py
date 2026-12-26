@@ -31,15 +31,7 @@ from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.html_import_prep import strip_export_list_labels
 from tests.testing_utils import TestingFactory, with_native_doc
 from tests.writer.corpus_fixture import write_word_legal_headings
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_elements,
-    body_paragraphs,
-    body_shape,
-    list_redline_types,
-    reject_all_changes,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, body_elements, body_paragraphs, body_shape, list_redline_types, reject_all_changes, seed_styled_body
 from tests.writer.roundtrip import roundtrip
 
 
@@ -69,12 +61,7 @@ def test_range_export_keeps_bold_inside_odd_para_uno(ctx: Any, doc: Any) -> None
     html = _range_to_content_via_temp_doc(doc, ctx, 0, 16, None)
     assert "BOLD" in html, html
     compact = html.lower().replace(" ", "")
-    has_emphasis = (
-        "<strong>" in compact
-        or "<b>" in compact
-        or "font-weight:bold" in compact
-        or "font-weight:700" in compact
-    )
+    has_emphasis = "<strong>" in compact or "<b>" in compact or "font-weight:bold" in compact or "font-weight:700" in compact
     assert has_emphasis, html
 
 
@@ -116,9 +103,7 @@ def test_copy_xtext_keeps_nested_text_table_uno(ctx: Any, doc: Any) -> None:
         cells = TableGetCells().execute(tool_ctx, name=nested_name)
         assert cells["cells"]["A1"] == "NEST_A"
         assert cells["cells"]["B1"] == "NEST_B"
-        parent_name = next(
-            t["name"] for t in listed["tables"] if t.get("nested_in_cells")
-        )
+        parent_name = next(t["name"] for t in listed["tables"] if t.get("nested_in_cells"))
         parent_cells = TableGetCells().execute(tool_ctx, name=parent_name)
         assert "EXPORT_CAPTION" in (parent_cells["cells"].get("B2") or "")
     finally:
@@ -229,6 +214,7 @@ def test_selection_export_returns_the_outline_entry_uno(ctx: Any, doc: Any) -> N
 
 def _hrefs(html: str) -> list[str]:
     import re
+
     return re.findall(r'href="([^"]*)"', html)
 
 
@@ -378,9 +364,7 @@ def test_range_get_document_content_preserves_ruby_reading_uno(ctx: Any, doc: An
     assert full.get("status") == "ok", full
     doc_len = int(full.get("document_length") or 0)
     assert doc_len >= 4, full
-    result = GetDocumentContent().execute(
-        tool_ctx, scope="range", start=0, end=doc_len,
-    )
+    result = GetDocumentContent().execute(tool_ctx, scope="range", start=0, end=doc_len)
     assert result.get("status") == "ok", result
     _assert_semantic_ruby(result.get("content") or "")
 
@@ -424,6 +408,7 @@ def test_search_sees_ruby_base_not_reading_uno(ctx: Any, doc: Any) -> None:
     assert "かんじ" not in found_base.getString()
     assert find_first_range(doc, "かんじ") is None
 
+
 @native_test
 @with_native_doc("writer")
 @roundtrip
@@ -444,7 +429,7 @@ def test_export_table_cell_selection_uno(ctx: Any, doc: Any) -> None:
     cursor = cell.createTextCursor()
     cursor.gotoStart(False)
     cursor.goRight(6, False)
-    cursor.goRight(5, True) # select "Table"
+    cursor.goRight(5, True)  # select "Table"
 
     doc.getCurrentController().select(cursor)
 
@@ -494,9 +479,7 @@ def test_selection_and_range_export_includes_math_tex_uno(ctx: Any, doc: Any) ->
 
     # Scope range covering the full character count
     full_len = len(text.getString())
-    range_res = GetDocumentContent().execute(
-        tool_ctx, scope="range", start=0, end=full_len
-    )
+    range_res = GetDocumentContent().execute(tool_ctx, scope="range", start=0, end=full_len)
     assert range_res.get("status") == "ok", range_res
     range_html = range_res.get("content") or ""
     assert "$$" in range_html, range_html
@@ -589,9 +572,7 @@ def test_range_export_custom_para_style_keeps_name_uno(ctx: Any, doc: Any) -> No
 
     from plugin.writer import html_export
 
-    html = html_export.document_to_content(
-        doc, ctx, scope="range", range_start=0, range_end=len(text.getString())
-    )
+    html = html_export.document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(text.getString()))
     assert 'data-lo-style="CustomBody"' in html, html
     assert "Styled body" in html, html
     assert "margin-left" not in html, html
@@ -655,9 +636,7 @@ def test_range_export_parent_chain_names_the_child_uno(ctx: Any, doc: Any) -> No
 
     from plugin.writer import html_export
 
-    html = html_export.document_to_content(
-        doc, ctx, scope="range", range_start=0, range_end=len(text.getString())
-    )
+    html = html_export.document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(text.getString()))
     assert 'data-lo-style="LetterChild"' in html, html
     assert "Child paragraph" in html, html
     assert "margin-left" not in html, html
@@ -682,9 +661,7 @@ def test_range_export_missing_follow_style_keeps_name_uno(ctx: Any, doc: Any) ->
 
     from plugin.writer import html_export
 
-    html = html_export.document_to_content(
-        doc, ctx, scope="range", range_start=0, range_end=len(text.getString())
-    )
+    html = html_export.document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(text.getString()))
     assert 'data-lo-style="FollowedHead"' in html, html
     assert "Followed heading" in html, html
 
@@ -729,13 +706,7 @@ def test_full_read_keeps_outline_link_targets_uno(ctx: Any, doc: Any) -> None:
     assert not any(h.startswith("#a_") for h in hrefs), hrefs
     assert "#ftn0" in hrefs, hrefs
     non_ftn = [h for h in hrefs if "ftn" not in h]
-    assert non_ftn == [
-        "#Getting Started|outline",
-        "https://example.com/",
-        "#Intro &amp; More|outline",
-        "#Getting Started|outline",
-        "#Intro &amp; More|outline",
-    ], non_ftn
+    assert non_ftn == ["#Getting Started|outline", "https://example.com/", "#Intro &amp; More|outline", "#Getting Started|outline", "#Intro &amp; More|outline"], non_ftn
 
 
 @native_test
@@ -857,10 +828,7 @@ def test_range_read_after_tables_is_not_shifted_uno(ctx: Any, doc: Any) -> None:
             _fill_trailing_para("Beta")
             _add_table("T3")
             _fill_trailing_para("Gamma")
-            return (
-                ["Alpha", "T1", "T2", "Beta", "T3", "Gamma"],
-                ["Paragraph:Alpha", "TextTable", "TextTable", "Paragraph:Beta", "TextTable", "Paragraph:Gamma"],
-            )
+            return (["Alpha", "T1", "T2", "Beta", "T3", "Gamma"], ["Paragraph:Alpha", "TextTable", "TextTable", "Paragraph:Beta", "TextTable", "Paragraph:Gamma"])
         # empty paragraph after table
         text.insertString(cur, "Alpha", False)
         _add_table("T1")
@@ -875,9 +843,7 @@ def test_range_read_after_tables_is_not_shifted_uno(ctx: Any, doc: Any) -> None:
         full_str, _, _ = read_visible_body(doc)
         for word in words:
             offset = full_str.index(word)
-            html = document_to_content(
-                doc, ctx, scope="range", range_start=offset, range_end=offset + len(word)
-            )
+            html = document_to_content(doc, ctx, scope="range", range_start=offset, range_end=offset + len(word))
             plain = re.sub(r"<[^>]+>", "", html).strip()
             assert plain == word, (layout, word, offset, html)
 
@@ -916,9 +882,7 @@ def test_range_read_table_with_pending_deletion_uno(ctx: Any, doc: Any) -> None:
     assert "GONE" not in full_str
     for word in ("Keep", "Right", "After"):
         offset = full_str.index(word)
-        html = document_to_content(
-            doc, ctx, scope="range", range_start=offset, range_end=offset + len(word)
-        )
+        html = document_to_content(doc, ctx, scope="range", range_start=offset, range_end=offset + len(word))
         plain = re.sub(r"<[^>]+>", "", html).strip()
         if word == "After":
             assert plain == word, (word, offset, full_str, html)
@@ -972,14 +936,8 @@ def test_range_and_selection_reads_include_tables_uno(ctx: Any, doc: Any) -> Non
     assert range_order == full_order, (range_order, full_order)
     for name in ("FirstTbl", "SecondTbl", "LinkTbl"):
         assert re.search(rf'class="[^"]*\btable-{name}\b[^"]*"', range_html), (name, range_html)
-    assert re.search(
-        r'<a\b[^>]*\bhref="https://cell\.example\.com/"[^>]*>(?:<[^>]+>)*CellLink(?:<[^>]+>)*</a>',
-        range_html,
-    ), range_html
-    assert re.search(
-        r'<a\b[^>]*\bhref="https://tail\.example\.com/"[^>]*>(?:<[^>]+>)*TailLink(?:<[^>]+>)*</a>',
-        range_html,
-    ), range_html
+    assert re.search(r'<a\b[^>]*\bhref="https://cell\.example\.com/"[^>]*>(?:<[^>]+>)*CellLink(?:<[^>]+>)*</a>', range_html), range_html
+    assert re.search(r'<a\b[^>]*\bhref="https://tail\.example\.com/"[^>]*>(?:<[^>]+>)*TailLink(?:<[^>]+>)*</a>', range_html), range_html
 
     # Selection spanning only the first two tables returns only tables.
     sel_cur = text.createTextCursor()
@@ -1067,11 +1025,7 @@ def test_range_read_table_cells_uno(ctx: Any, doc: Any) -> None:
     html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(text.getString()))
     assert "Inner" in html
     assert "AfterNested" in html
-    assert re.search(
-        r'color\s*:\s*(?:#ff0000|rgb\(\s*255\s*,\s*0\s*,\s*0\s*\))[^>]*>Red<',
-        html,
-        re.IGNORECASE,
-    ), html
+    assert re.search(r"color\s*:\s*(?:#ff0000|rgb\(\s*255\s*,\s*0\s*,\s*0\s*\))[^>]*>Red<", html, re.IGNORECASE), html
     assert 'title="date"' in html
     td_b1 = re.search(r"<td\b[^>]*>((?:(?!</?td\b).)*?Red.*?)</td>", html, re.DOTALL)
     assert td_b1 is not None and len(re.findall(r"<p\b", td_b1.group(1))) == 2, html
@@ -1145,10 +1099,7 @@ def test_selection_starting_in_table_exports_whole_tables_uno(ctx: Any, doc: Any
         assert sel is not None and not uno_same(sel.getText(), text)
 
     # [T, tail], [T, T, tail], [T, mid, T, tail], and nested leading table via Ctrl+A and snapshot.
-    cases = [
-        (["T0"], "tail", ["T0", "tail"]),
-        (["T0", "T1"], "tail", ["T0", "T1", "tail"]),
-    ]
+    cases = [(["T0"], "tail", ["T0", "tail"]), (["T0", "T1"], "tail", ["T0", "T1", "tail"])]
     for table_cells, tail, expected in cases:
         text.setString("")
         tables = [_reset_and_add_table(c) for c in table_cells]
@@ -1205,11 +1156,7 @@ def test_selection_starting_in_table_exports_whole_tables_uno(ctx: Any, doc: Any
     cur = text.createTextCursor()
     cur.gotoEnd(False)
     text.insertString(cur, "tail", False)
-    body_sel = SimpleNamespace(
-        getText=lambda: text,
-        getStart=lambda: tbl.getCellByName("A1").getStart(),
-        getEnd=lambda: text.getEnd(),
-    )
+    body_sel = SimpleNamespace(getText=lambda: text, getStart=lambda: tbl.getCellByName("A1").getStart(), getEnd=lambda: text.getEnd())
     assert uno_read(lambda: text.createTextCursorByRange(body_sel.getStart()), None) is None
     html = document_to_content(doc, ctx, scope="selection", selection=body_sel)
     assert "T0" in html and "tail" in html and "BEFORE_PARA" not in html, html
@@ -1242,9 +1189,7 @@ def test_html_export_hides_multi_para_deletion_in_range_selection_table_links_ru
     # 2. Range from Tail's visible offset returns Tail.
     visible_str = get_string_without_tracked_deletions(text)
     tail_off = visible_str.index("Tail")
-    tail_html = document_to_content(
-        doc, ctx, scope="range", range_start=tail_off, range_end=tail_off + len("Tail")
-    )
+    tail_html = document_to_content(doc, ctx, scope="range", range_start=tail_off, range_end=tail_off + len("Tail"))
     assert "Tail" in tail_html and "gone" not in tail_html, tail_html
 
     # 3. Selection from gone2 paragraph to the end: no gone.
@@ -1272,9 +1217,7 @@ def test_range_and_selection_export_keep_pictures_and_names_uno(ctx: Any, doc: A
     from plugin.tests.testing_utils import native_writer_tool_context
     from plugin.writer.html_export import document_to_content
 
-    png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    )
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     fd, img_path = tempfile.mkstemp(suffix=".png")
     os.close(fd)
     with open(img_path, "wb") as f:
@@ -1325,9 +1268,7 @@ def test_range_and_selection_export_keep_pictures_and_names_uno(ctx: Any, doc: A
             # Range read covering the second paragraph.
             full_str = normalize_linebreaks(text.getString())
             p2_start = full_str.index("one")
-            range_html = document_to_content(
-                doc, ctx, scope="range", range_start=p2_start, range_end=len(full_str), include_images=False
-            )
+            range_html = document_to_content(doc, ctx, scope="range", range_start=p2_start, range_end=len(full_str), include_images=False)
             assert _img_ids(range_html) == [f"PicA_{tag}", f"PicB_{tag}"], range_html
 
             # Selection read over the second paragraph.
@@ -1355,9 +1296,7 @@ def test_range_and_selection_export_keep_pictures_and_names_uno(ctx: Any, doc: A
         controller.select(sel_cur)
         sel_html = document_to_content(doc, ctx, scope="selection", include_images=False)
         tctx = native_writer_tool_context(doc, ctx)
-        res = ApplyDocumentContent().execute(
-            tctx, target="selection", content=sel_html.replace("three", "THREE")
-        )
+        res = ApplyDocumentContent().execute(tctx, target="selection", content=sel_html.replace("three", "THREE"))
         assert res.get("status") == "ok", res
         assert doc.getGraphicObjects().getCount() == 2
         after1 = document_to_content(doc, ctx, scope="full", include_images=False)
@@ -1370,9 +1309,7 @@ def test_range_and_selection_export_keep_pictures_and_names_uno(ctx: Any, doc: A
             sel_cur.gotoEnd(True)
             controller.select(sel_cur)
             sel_html2 = document_to_content(doc, ctx, scope="selection", include_images=False)
-            res2 = ApplyDocumentContent().execute(
-                tctx, target="selection", content=sel_html2.replace("one", "ONE")
-            )
+            res2 = ApplyDocumentContent().execute(tctx, target="selection", content=sel_html2.replace("one", "ONE"))
             assert res2.get("status") == "ok", res2
             execute_dispatch(ctx, controller, ".uno:AcceptAllTrackedChanges")
             assert doc.getGraphicObjects().getCount() == 2
@@ -1619,7 +1556,7 @@ def test_full_html_joins_deleted_paragraph_breaks_and_list_joins_uno(ctx, doc):
 
     astral_len = len(get_string_without_tracked_deletions(text))
     astral_html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=astral_len)
-    assert re.search(r'<span[^>]*font-weight:\s*bold[^>]*>bold</span>', astral_html), astral_html
+    assert re.search(r"<span[^>]*font-weight:\s*bold[^>]*>bold</span>", astral_html), astral_html
     assert "Intro 🙂 " in re.sub(r"<[^>]+>", "", astral_html), astral_html
 
 
@@ -1674,13 +1611,7 @@ def test_titled_frame_omits_title_from_content_uno(ctx, doc):
     assert "SecretFrameTitle" not in html
 
 
-def _setup_struck_doc(
-    doc: Any,
-    paragraphs: list[str],
-    del_start: tuple[int, int],
-    del_end: tuple[int, int],
-    styles: list[str] | None = None,
-) -> None:
+def _setup_struck_doc(doc: Any, paragraphs: list[str], del_start: tuple[int, int], del_end: tuple[int, int], styles: list[str] | None = None) -> None:
     """Populate *doc* with *paragraphs* and record a deletion from (p, off) to (p, off)."""
     doc.setPropertyValue("RecordChanges", False)
     text = doc.getText()
@@ -1782,13 +1713,7 @@ def test_commented_deletion_keeps_paragraph_and_list_numbers_uno(ctx: Any, doc: 
         while enum_has_more(enum):
             enum.nextElement().setPropertyValue("RedlineComment", "checked by Bob")
         full_html = document_to_content(doc, ctx, scope="full")
-        items = [
-            (
-                re.sub(r"<[^>]+>", "", lbl).strip(),
-                re.sub(r"<[^>]+>", "", body).replace("\xa0", "").strip(),
-            )
-            for lbl, body in re.findall(r"<li><p[^>]*>(<span[^>]*>[^<]*</span>)(.*?)</p></li>", full_html, re.DOTALL)
-        ]
+        items = [(re.sub(r"<[^>]+>", "", lbl).strip(), re.sub(r"<[^>]+>", "", body).replace("\xa0", "").strip()) for lbl, body in re.findall(r"<li><p[^>]*>(<span[^>]*>[^<]*</span>)(.*?)</p></li>", full_html, re.DOTALL)]
         assert items == [("1.", "Apple"), ("2.", "Banana"), ("3.", "Cherry")], full_html
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -1822,20 +1747,12 @@ def test_numbered_list_with_struck_middle_item_uno(ctx: Any, doc: Any) -> None:
         sel.setString("")
         full_html = re.sub(r"\n+", "\n", document_to_content(doc, ctx, scope="full")).strip()
         doc_len = len(read_visible_body(doc)[0])
-        range_html = re.sub(
-            r"\n+", "\n", document_to_content(doc, ctx, scope="range", range_start=0, range_end=doc_len + 1)
-        ).strip()
+        range_html = re.sub(r"\n+", "\n", document_to_content(doc, ctx, scope="range", range_start=0, range_end=doc_len + 1)).strip()
         for label, html in (("full", full_html), ("range", range_html)):
             assert "Middle" not in html, (label, html)
             assert html.count("<ol>") == 1 and html.count("<li>") == 2, (label, html)
             assert 'data-lo-list="Numbering 123"' in html, (label, html)
-            items = [
-                (
-                    re.sub(r"<[^>]+>", "", lbl).strip(),
-                    re.sub(r"<[^>]+>", "", body).replace("\xa0", "").strip(),
-                )
-                for lbl, body in re.findall(r"<li><p[^>]*>(<span[^>]*>[^<]*</span>)(.*?)</p></li>", html, re.DOTALL)
-            ]
+            items = [(re.sub(r"<[^>]+>", "", lbl).strip(), re.sub(r"<[^>]+>", "", body).replace("\xa0", "").strip()) for lbl, body in re.findall(r"<li><p[^>]*>(<span[^>]*>[^<]*</span>)(.*?)</p></li>", html, re.DOTALL)]
             assert items == [("1.", "First"), ("3.", "Third")], (label, html)
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -1849,15 +1766,10 @@ def test_multi_paragraph_deletion_exact_output_uno(ctx: Any, doc: Any) -> None:
     from plugin.writer.html_export import document_to_content
 
     _setup_struck_doc(doc, ["Keep before", "Deleted 1", "Deleted 2", "Deleted 3", "Keep after"], (1, 0), (4, 0))
-    expected = (
-        '<p data-lo-style="Standard">Keep before</p>\n'
-        '<p data-lo-style="Standard">Keep after</p>'
-    )
+    expected = '<p data-lo-style="Standard">Keep before</p>\n<p data-lo-style="Standard">Keep after</p>'
     full_html = re.sub(r"\n+", "\n", document_to_content(doc, ctx, scope="full")).strip()
     doc_len = len(read_visible_body(doc)[0])
-    range_html = re.sub(
-        r"\n+", "\n", document_to_content(doc, ctx, scope="range", range_start=0, range_end=doc_len + 1)
-    ).strip()
+    range_html = re.sub(r"\n+", "\n", document_to_content(doc, ctx, scope="range", range_start=0, range_end=doc_len + 1)).strip()
     assert full_html == expected, full_html
     assert range_html == expected, range_html
 
@@ -1871,9 +1783,7 @@ def test_struck_text_with_live_paragraph_anchored_image_kept_uno(ctx: Any, doc: 
     from plugin.doc.text_helpers import read_visible_body
     from plugin.writer.html_export import document_to_content
 
-    png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    )
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
         f.write(png)
         img_path = f.name
@@ -1887,9 +1797,7 @@ def test_struck_text_with_live_paragraph_anchored_image_kept_uno(ctx: Any, doc: 
         text.insertString(cur, "BB", False)
         graphic = doc.createInstance("com.sun.star.text.TextGraphicObject")
         graphic.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
-        graphic.setPropertyValue(
-            "AnchorType", uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH")
-        )
+        graphic.setPropertyValue("AnchorType", uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"))
         cur.gotoStartOfParagraph(False)
         text.insertTextContent(cur, graphic, False)
 
@@ -1904,9 +1812,7 @@ def test_struck_text_with_live_paragraph_anchored_image_kept_uno(ctx: Any, doc: 
 
         full_html = document_to_content(doc, ctx, scope="full", include_images=True)
         doc_len = len(read_visible_body(doc)[0])
-        range_html = document_to_content(
-            doc, ctx, scope="range", range_start=0, range_end=doc_len + 1, include_images=True
-        )
+        range_html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=doc_len + 1, include_images=True)
         assert "<img" in full_html, full_html
         assert "<img" in range_html, range_html
         assert "BB" not in full_html and "BB" not in range_html
@@ -1920,15 +1826,7 @@ def test_struck_text_with_live_paragraph_anchored_image_kept_uno(ctx: Any, doc: 
 def test_exported_blocks_match_accepted_paragraph_count_uno(ctx: Any, doc: Any) -> None:
     from plugin.writer.html_export import document_to_content
 
-    cases = [
-        (["AA", "BB", "", "CC"], (1, 0), (2, 0)),
-        (["AA", "BB", "", "CC"], (1, 2), (2, 0)),
-        (["AA", "BB", "", "CC"], (2, 0), (3, 0)),
-        (["AA", "BB", "", "CC"], (0, 2), (2, 0)),
-        (["AA", "BB", "", "CC"], (0, 0), (3, 0)),
-        (["AA", "CC"], (0, 2), (1, 2)),
-        (["AA", "CC"], (0, 2), (1, 0)),
-    ]
+    cases = [(["AA", "BB", "", "CC"], (1, 0), (2, 0)), (["AA", "BB", "", "CC"], (1, 2), (2, 0)), (["AA", "BB", "", "CC"], (2, 0), (3, 0)), (["AA", "BB", "", "CC"], (0, 2), (2, 0)), (["AA", "BB", "", "CC"], (0, 0), (3, 0)), (["AA", "CC"], (0, 2), (1, 2)), (["AA", "CC"], (0, 2), (1, 0))]
     for paragraphs, d_start, d_end in cases:
         _setup_struck_doc(doc, paragraphs, d_start, d_end)
         blocks = _block_styles_and_texts(document_to_content(doc, ctx, scope="full"))
@@ -1941,10 +1839,7 @@ def test_exported_blocks_match_accepted_paragraph_count_uno(ctx: Any, doc: Any) 
         assert len(blocks) == accepted_count, (paragraphs, d_start, d_end, blocks, accepted_count)
 
     # Text struck without its paragraph break is also omitted, though Accept All leaves an empty paragraph.
-    text_only_cases = [
-        (["AA", "BB", "", "CC"], (1, 0), (1, 2), 3, 4),
-        (["AA", "CC"], (0, 0), (1, 2), 0, 1),
-    ]
+    text_only_cases = [(["AA", "BB", "", "CC"], (1, 0), (1, 2), 3, 4), (["AA", "CC"], (0, 0), (1, 2), 0, 1)]
     for paragraphs, d_start, d_end, expected_exported, expected_accepted in text_only_cases:
         _setup_struck_doc(doc, paragraphs, d_start, d_end)
         blocks = _block_styles_and_texts(document_to_content(doc, ctx, scope="full"))
@@ -2033,9 +1928,7 @@ def test_full_html_struck_run_keeps_direct_formatting_uno(ctx, doc):
     assert "data-lo-para=" not in keep_open, keep_block
 
 
-_TINY_PNG_B64 = (
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-)
+_TINY_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
 
 def _insert_tiny_png(doc: Any, target_text: Any, cursor: Any, anchor_type: Any, name: str) -> str:
@@ -2276,9 +2169,7 @@ def test_deletion_ending_on_inline_image_omitted_in_full_and_range_uno(ctx: Any,
         del_cur.setString("")
 
         full_html = document_to_content(doc, ctx, scope="full", include_images=True)
-        range_html = document_to_content(
-            doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True
-        )
+        range_html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True)
         assert "<img" not in full_html and "<img" not in range_html
         assert _block_styles_and_texts(full_html) == [("Standard", "AA"), ("Standard", "CC")], full_html
         assert _block_styles_and_texts(range_html) == [("Standard", "AA"), ("Standard", "CC")], range_html
@@ -2309,9 +2200,7 @@ def test_deletion_spanning_at_paragraph_image_omits_image_in_range_and_accept_un
     text.insertControlCharacter(cur, 0, False)
     text.insertString(cur, "DD", False)
 
-    pre_range_html = document_to_content(
-        doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True
-    )
+    pre_range_html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True)
     assert "<img" in pre_range_html, pre_range_html
 
     doc.setPropertyValue("RecordChanges", True)
@@ -2325,15 +2214,9 @@ def test_deletion_spanning_at_paragraph_image_omits_image_in_range_and_accept_un
         del_cur.setString("")
 
         full_html = document_to_content(doc, ctx, scope="full", include_images=True)
-        range_html = document_to_content(
-            doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True
-        )
-        assert _block_styles_and_texts(full_html) == [
-            ("Standard", "AC"), ("Standard", "DD")
-        ], full_html
-        assert _block_styles_and_texts(range_html) == [
-            ("Standard", "AC"), ("Standard", "DD")
-        ], range_html
+        range_html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=get_document_length(doc), include_images=True)
+        assert _block_styles_and_texts(full_html) == [("Standard", "AC"), ("Standard", "DD")], full_html
+        assert _block_styles_and_texts(range_html) == [("Standard", "AC"), ("Standard", "DD")], range_html
         assert "<img" not in full_html and "<img" not in range_html
         execute_dispatch(ctx, doc.getCurrentController(), ".uno:AcceptAllTrackedChanges")
         assert doc.getGraphicObjects().getCount() == 0
@@ -2510,11 +2393,7 @@ def test_range_export_keeps_picture_and_surrounding_text_links_uno(ctx, doc):
             ocur.goLeft(5, True)
             ocur.setPropertyValue("HyperLinkURL", "https://other/o")
             html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(text.getString()))
-            expected = (
-                ["https://pic/l", "https://text/l", "https://other/o"]
-                if anchor_type == AT_PARAGRAPH
-                else ["https://text/l", "https://pic/l", "https://other/o"]
-            )
+            expected = ["https://pic/l", "https://text/l", "https://other/o"] if anchor_type == AT_PARAGRAPH else ["https://text/l", "https://pic/l", "https://other/o"]
             assert _hrefs(html) == expected, (anchor_type, html)
         finally:
             os.unlink(img_path)
@@ -2582,14 +2461,7 @@ def test_shared_list_full_read_hides_tracked_deletions_uno(ctx):
     from plugin.writer.get_document_content import GetDocumentContent
     from tests.writer.redlined_contract_fixture import DELETED, INSERTED, build_redlined_contract
 
-    contract = build_redlined_contract(
-        articles=20,
-        sections=4,
-        clauses=7,
-        tables=2,
-        multi_every=40,
-        shared_list=True,
-    )
+    contract = build_redlined_contract(articles=20, sections=4, clauses=7, tables=2, multi_every=40, shared_list=True)
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "shared_list.fodt")
         with open(path, "w", encoding="utf-8") as handle:
@@ -2762,9 +2634,7 @@ def test_fallback_read_cleans_images_and_refuses_writeback_uno(ctx: Any, doc: An
         p_start = content.rindex("<p", 0, fn_start)
         p_end = content.index("</p>", fn_start) + len("</p>")
         fn_block = content[p_start:p_end]
-        block_write = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Footnote anchor here.", content=fn_block,
-        )
+        block_write = ApplyDocumentContent().execute(tctx, target="search", old_content="Footnote anchor here.", content=fn_block)
         assert block_write["status"] == "error", block_write
         assert block_write["code"] == "INVALID_PARAM", block_write
         assert doc.getFootnotes().getCount() == 1
@@ -2787,15 +2657,7 @@ def _heading_anchor_labels(html: str) -> dict[str, str]:
             t = tag.lower()
             attr_map = dict(attrs)
             if t in ("h1", "h2", "h3", "h4", "h5", "h6"):
-                self._stack.append({
-                    "tag": t,
-                    "has_anchor": False,
-                    "in_anchor": False,
-                    "in_span": False,
-                    "label": [],
-                    "text": [],
-                    "div_depth": 0,
-                })
+                self._stack.append({"tag": t, "has_anchor": False, "in_anchor": False, "in_span": False, "label": [], "text": [], "div_depth": 0})
                 return
             if not self._stack:
                 return
@@ -2848,12 +2710,7 @@ def _heading_anchor_labels(html: str) -> dict[str, str]:
 
 def _assert_read_labels_match_live(ctx: Any, doc: Any) -> dict[str, str]:
     """Assert full, range, and selection reads show each live heading's ``ListLabelString``."""
-    from plugin.doc.text_helpers import (
-        DeletionState,
-        build_heading_tree,
-        iter_elements,
-        iter_xtext_paragraphs,
-    )
+    from plugin.doc.text_helpers import DeletionState, build_heading_tree, iter_elements, iter_xtext_paragraphs
     from plugin.framework.uno_context import supports_service
     from plugin.writer.html_export import document_to_content
     from plugin.writer.html_import_prep import strip_export_heading_numbers
@@ -2900,11 +2757,7 @@ def _assert_read_labels_match_live(ctx: Any, doc: Any) -> dict[str, str]:
     sel_cur = body_text.createTextCursor()
     sel_cur.gotoStart(False)
     sel_cur.gotoEnd(True)
-    reads = {
-        "full": document_to_content(doc, ctx, scope="full"),
-        "range": document_to_content(doc, ctx, scope="range", range_start=0, range_end=10**6),
-        "selection": document_to_content(doc, ctx, scope="selection", selection=sel_cur),
-    }
+    reads = {"full": document_to_content(doc, ctx, scope="full"), "range": document_to_content(doc, ctx, scope="range", range_start=0, range_end=10**6), "selection": document_to_content(doc, ctx, scope="selection", selection=sel_cur)}
 
     full_labels: dict[str, str] = {}
     for scope_name, html in reads.items():
@@ -2956,12 +2809,7 @@ def test_read_heading_numbers_match_live_labels_uno(ctx: Any, doc: Any) -> None:
 
     cur.gotoEnd(False)
     _add_para("Heading 2", "Section Beta", break_before=False)
-    sec_start, _ = _add_para(
-        "Heading 1",
-        "Chapter Two",
-        ParaIsNumberingRestart=True,
-        NumberingStartValue=7,
-    )
+    sec_start, _ = _add_para("Heading 1", "Chapter Two", ParaIsNumberingRestart=True, NumberingStartValue=7)
     _, sec_end = _add_para("Heading 2", "Section Gamma")
     _add_para("Standard", "Plain outline", OutlineLevel=2)
     _add_para("Heading 1", "\t")
@@ -3063,12 +2911,7 @@ def test_word_unnumbered_heading_reads_unnumbered_and_full_write_keeps_labels_un
             assert not warnings, warnings
 
             live_by_text = _live_labels_by_text(doc)
-            expected = {
-                "Definitions": "Article I.",
-                "Interpretation rules": "1.1",
-                "Unnumbered heading one": "",
-                "Fees": "Article II.",
-            }
+            expected = {"Definitions": "Article I.", "Interpretation rules": "1.1", "Unnumbered heading one": "", "Fees": "Article II."}
             for heading, expected_label in expected.items():
                 assert live_by_text.get(heading) == expected_label, (heading, live_by_text)
 
@@ -3077,10 +2920,7 @@ def test_word_unnumbered_heading_reads_unnumbered_and_full_write_keeps_labels_un
 @with_native_doc("writer", reuse=False)
 def test_read_heading_numbers_start_with_uno(ctx: Any, doc: Any) -> None:
     """Chapter Numbering StartWith=3 shows 3 / 3.1 across full, range, and selection reads."""
-    from tests.writer.chapter_numbering_fixtures import (
-        enable_chapter_numbering,
-        insert_chapter_heading_fixture,
-    )
+    from tests.writer.chapter_numbering_fixtures import enable_chapter_numbering, insert_chapter_heading_fixture
 
     insert_chapter_heading_fixture(doc)
     enable_chapter_numbering(doc, start_with=3)
@@ -3182,11 +3022,7 @@ def test_read_heading_numbers_with_tracked_deletions_uno(ctx: Any, doc: Any) -> 
     sel_cur = text.createTextCursor()
     sel_cur.gotoStart(False)
     sel_cur.gotoEnd(True)
-    reads = {
-        "full": document_to_content(doc, ctx, scope="full"),
-        "range": document_to_content(doc, ctx, scope="range", range_start=0, range_end=10**6),
-        "selection": document_to_content(doc, ctx, scope="selection", selection=sel_cur),
-    }
+    reads = {"full": document_to_content(doc, ctx, scope="full"), "range": document_to_content(doc, ctx, scope="range", range_start=0, range_end=10**6), "selection": document_to_content(doc, ctx, scope="selection", selection=sel_cur)}
     for scope_name, html in reads.items():
         parsed = _heading_anchor_labels(html)
         for title, label in expected.items():
@@ -3210,29 +3046,15 @@ def test_read_heading_numbers_list_style_headings_uno(ctx: Any) -> None:
     from tests.writer import corpus_fixture as cf
 
     list_heading_re = re.compile(
-        r'<h(?P<lvl>[1-6])\b[^>]*>\s*'
-        r'<span\b[^>]*display:block;float:(?:left|right);min-width:[^>]*?(?:/>|>(?P<label>[^<]*)</span>)'
-        r'\s*<a id="(?P<id>a_[^"]*)">(?P<title>[^<]*)</a>',
+        r"<h(?P<lvl>[1-6])\b[^>]*>\s*"
+        r"<span\b[^>]*display:block;float:(?:left|right);min-width:[^>]*?(?:/>|>(?P<label>[^<]*)</span>)"
+        r'\s*<a id="(?P<id>a_[^"]*)">(?P<title>[^<]*)</a>'
     )
 
     def _parse_list_headings(html: str) -> dict[str, tuple[int, str, str]]:
-        return {
-            html_mod.unescape(m["title"]): (
-                int(m["lvl"]),
-                html_mod.unescape(m["label"] or ""),
-                m["id"],
-            )
-            for m in list_heading_re.finditer(html)
-        }
+        return {html_mod.unescape(m["title"]): (int(m["lvl"]), html_mod.unescape(m["label"] or ""), m["id"]) for m in list_heading_re.finditer(html)}
 
-    word_styles = (
-        '<w:style w:type="paragraph" w:styleId="Heading1">'
-        '<w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr>'
-        "</w:style>"
-        '<w:style w:type="paragraph" w:styleId="Heading2">'
-        '<w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr>'
-        "</w:style>"
-    )
+    word_styles = '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style>'
     word_numbering = (
         '<w:abstractNum w:abstractNumId="0">'
         '<w:lvl w:ilvl="0">'
@@ -3248,14 +3070,7 @@ def test_read_heading_numbers_list_style_headings_uno(ctx: Any) -> None:
     def _num(lvl: int) -> str:
         return f'<w:numPr><w:ilvl w:val="{lvl}"/><w:numId w:val="1"/></w:numPr>'
 
-    body_xml = (
-        cf.para(cf.run("Definitions"), "Heading1", _num(0))
-        + cf.para(cf.run("Meaning of terms"), "Heading2", _num(1))
-        + cf.para(cf.run("Body one."))
-        + cf.para(cf.run("Services"), "Heading1", _num(0))
-        + cf.para(cf.run("Scope of services"), "Heading2", _num(1))
-        + cf.para(cf.run("Body two."))
-    )
+    body_xml = cf.para(cf.run("Definitions"), "Heading1", _num(0)) + cf.para(cf.run("Meaning of terms"), "Heading2", _num(1)) + cf.para(cf.run("Body one.")) + cf.para(cf.run("Services"), "Heading1", _num(0)) + cf.para(cf.run("Scope of services"), "Heading2", _num(1)) + cf.para(cf.run("Body two."))
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         path = Path(folder) / "word_list_headings.docx"
@@ -3278,12 +3093,7 @@ def test_read_heading_numbers_list_style_headings_uno(ctx: Any) -> None:
             # 1. Full read matches live labels and strips cleanly on write-back.
             full = document_to_content(doc, ctx, scope="full")
             full_parsed = _parse_list_headings(full)
-            assert full_parsed == {
-                "Definitions": (1, "Article I.", "a_Article_I__Definitions"),
-                "Meaning of terms": (2, "1.1", "a_1_1_Meaning_of_terms"),
-                "Services": (1, "Article II.", "a_Article_II__Services"),
-                "Scope of services": (2, "2.1", "a_2_1_Scope_of_services"),
-            }, (full_parsed, full)
+            assert full_parsed == {"Definitions": (1, "Article I.", "a_Article_I__Definitions"), "Meaning of terms": (2, "1.1", "a_1_1_Meaning_of_terms"), "Services": (1, "Article II.", "a_Article_II__Services"), "Scope of services": (2, "2.1", "a_2_1_Scope_of_services")}, (full_parsed, full)
             cleaned_full = strip_export_list_labels(strip_export_heading_numbers(full))
             assert 'id="a_' not in cleaned_full and "display:block;float:" not in cleaned_full, cleaned_full
 
@@ -3295,10 +3105,7 @@ def test_read_heading_numbers_list_style_headings_uno(ctx: Any) -> None:
             rng_html = document_to_content(doc, ctx, scope="range", range_start=prefix_len, range_end=10**6)
             for scope_name, html in (("selection", sel_html), ("range", rng_html)):
                 parsed = _parse_list_headings(html)
-                assert parsed == {
-                    "Services": (1, "Article II.", "a_Article_II__Services"),
-                    "Scope of services": (2, "2.1", "a_2_1_Scope_of_services"),
-                }, (scope_name, parsed, html)
+                assert parsed == {"Services": (1, "Article II.", "a_Article_II__Services"), "Scope of services": (2, "2.1", "a_2_1_Scope_of_services")}, (scope_name, parsed, html)
                 cleaned = strip_export_list_labels(strip_export_heading_numbers(html))
                 assert 'id="a_' not in cleaned and "display:block;float:" not in cleaned, (scope_name, cleaned)
 
@@ -3314,11 +3121,7 @@ def test_read_heading_numbers_list_style_headings_uno(ctx: Any) -> None:
 
             full_del = document_to_content(doc, ctx, scope="full")
             del_parsed = _parse_list_headings(full_del)
-            assert del_parsed == {
-                "Meaning of terms": (2, "1.1", "a_1_1_Meaning_of_terms"),
-                "Services": (1, "Article II.", "a_Article_II__Services"),
-                "Scope of services": (2, "2.1", "a_2_1_Scope_of_services"),
-            }, (del_parsed, full_del)
+            assert del_parsed == {"Meaning of terms": (2, "1.1", "a_1_1_Meaning_of_terms"), "Services": (1, "Article II.", "a_Article_II__Services"), "Scope of services": (2, "2.1", "a_2_1_Scope_of_services")}, (del_parsed, full_del)
             assert "Definitions" not in del_parsed, del_parsed
 
 
@@ -3518,12 +3321,7 @@ def test_recorded_selection_read_second_of_two_adjacent_lists_uno(ctx: Any) -> N
     cases = (
         _AdjacentListCase(
             name="adjacent_list_ids",
-            rows=[
-                ("Standard", "L1 one", num),
-                ("Standard", "L1 two", num),
-                ("Standard", "L2 one", {**num, "ListId": "rt_list_b"}),
-                ("Standard", "L2 two", {**num, "ListId": "rt_list_b"}),
-            ],
+            rows=[("Standard", "L1 one", num), ("Standard", "L1 two", num), ("Standard", "L2 one", {**num, "ListId": "rt_list_b"}), ("Standard", "L2 two", {**num, "ListId": "rt_list_b"})],
             list_tag="<ol>",
             list_attr='data-lo-list="Numbering 123"',
             list_id_attr='data-lo-list-id="rt_list_b"',
@@ -3534,12 +3332,7 @@ def test_recorded_selection_read_second_of_two_adjacent_lists_uno(ctx: Any) -> N
         ),
         _AdjacentListCase(
             name="new_list_next_to_existing",
-            rows=[
-                ("Standard", "N one", num),
-                ("Standard", "N two", num),
-                ("Standard", "B one", {"NumberingStyleName": "List 1"}),
-                ("Standard", "B two", {"NumberingStyleName": "List 1"}),
-            ],
+            rows=[("Standard", "N one", num), ("Standard", "N two", num), ("Standard", "B one", {"NumberingStyleName": "List 1"}), ("Standard", "B two", {"NumberingStyleName": "List 1"})],
             list_tag="<ul>",
             list_attr='data-lo-list="List 1"',
             list_id_attr=None,
@@ -3573,10 +3366,7 @@ def test_recorded_selection_read_second_of_two_adjacent_lists_uno(ctx: Any) -> N
             wrote1 = get_tools().execute("apply_content", tool_ctx1, target="selection", content=read1["content"])
             assert wrote1.get("status") == "ok" and wrote1.get("tracked") is True, (case.name, wrote1)
             assert "Delete" in list_redline_types(doc), (case.name, list_redline_types(doc))
-            assert _has_delete_ending_at(doc, text, list2_start), (
-                case.name,
-                "expected recorded Delete redline ending at list 2 start",
-            )
+            assert _has_delete_ending_at(doc, text, list2_start), (case.name, "expected recorded Delete redline ending at list 2 start")
 
             # Read the second list via its anchored range across the closing Delete marker.
             cur2 = text.createTextCursorByRange(list2_start)
@@ -3603,10 +3393,7 @@ def test_recorded_selection_read_second_of_two_adjacent_lists_uno(ctx: Any) -> N
             doc.getCurrentController().select(partial)
             read_partial = get_tools().execute("get_content", pinned_writer_tool_context(doc, ctx), scope="selection")
             assert read_partial.get("status") == "ok" and "warning" not in read_partial, (case.name, read_partial)
-            assert _list_item_texts(read_partial["content"]) == [case.partial_expected], (
-                case.name,
-                read_partial["content"],
-            )
+            assert _list_item_texts(read_partial["content"]) == [case.partial_expected], (case.name, read_partial["content"])
             for item in case.excluded_items:
                 assert item not in read_partial["content"], (case.name, item, read_partial["content"])
 
@@ -3656,15 +3443,11 @@ def test_body_reads_keep_fixed_date_field_uno(ctx: Any, doc: Any) -> None:
     assert full.get("status") == "ok", full
     assert _FIXED_DATE_SPAN_RE.search(full["content"]), full["content"]
 
-    ranged = get_tools().execute(
-        "get_content", tool_ctx, scope="range", start=0, end=full["document_length"],
-    )
+    ranged = get_tools().execute("get_content", tool_ctx, scope="range", start=0, end=full["document_length"])
     assert ranged.get("status") == "ok", ranged
     assert _FIXED_DATE_SPAN_RE.search(ranged["content"]), ranged["content"]
 
-    wrote = get_tools().execute(
-        "apply_content", tool_ctx, target="full_document", content=full["content"],
-    )
+    wrote = get_tools().execute("apply_content", tool_ctx, target="full_document", content=full["content"])
     assert wrote.get("status") == "ok", wrote
     dates = _datetime_fields(doc)
     assert len(dates) == 1 and dates[0].getPropertyValue("IsFixed"), dates
@@ -3677,9 +3460,7 @@ def test_body_reads_keep_fixed_date_field_uno(ctx: Any, doc: Any) -> None:
         rec_ctx = pinned_writer_tool_context(recorded, ctx)
         rec_read = get_tools().execute("get_content", rec_ctx, scope="full")
         assert rec_read.get("status") == "ok", rec_read
-        rec_wrote = get_tools().execute(
-            "apply_content", rec_ctx, target="full_document", content=rec_read["content"],
-        )
+        rec_wrote = get_tools().execute("apply_content", rec_ctx, target="full_document", content=rec_read["content"])
         assert rec_wrote.get("status") == "ok", rec_wrote
         accept_all_changes(recorded, ctx)
         recorded.getTextFields().refresh()
@@ -3715,10 +3496,7 @@ def test_range_seek_lands_on_block_start_uno(ctx, doc):
             continue
         point, base = found
         assert base <= offset
-        matched = [
-            block for block in blocks
-            if block.para is not None and text.compareRegionStarts(block.para.getStart(), point) == 0
-        ]
+        matched = [block for block in blocks if block.para is not None and text.compareRegionStarts(block.para.getStart(), point) == 0]
         assert len(matched) == 1, (offset, base)
         assert base == matched[0].start
         assert matched[0].opened is False
@@ -3876,19 +3654,12 @@ def test_small_caps_and_letter_case_survive_read_then_write_uno(ctx: Any, doc: A
         cursor.setPropertyValue("CharCaseMap", case)
 
     def cases() -> list[tuple[str, int]]:
-        return [
-            (run.getString().strip(), run.getPropertyValue("CharCaseMap"))
-            for para in body_paragraphs(text)
-            for run in iter_elements(para.createEnumeration())
-            if run.getString().strip()
-        ]
+        return [(run.getString().strip(), run.getPropertyValue("CharCaseMap")) for para in body_paragraphs(text) for run in iter_elements(para.createEnumeration()) if run.getString().strip()]
 
     before = cases()
     assert before == [("One", 0), ("two", SMALLCAPS), ("three", UPPERCASE), ("Whole line", SMALLCAPS)]
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert cases() == before, read
 
@@ -3909,22 +3680,12 @@ def test_tabs_after_spaces_and_underlined_tabs_survive_read_then_write_uno(ctx: 
     tab.setPropertyValue("CharPosture", ITALIC)
 
     def look() -> list[tuple[str, str]]:
-        return [
-            (
-                para.getString(),
-                "".join(
-                    run.getString() for run in iter_elements(para.createEnumeration()) if run.getPropertyValue("CharUnderline")
-                ),
-            )
-            for para in body_paragraphs(text)
-        ]
+        return [(para.getString(), "".join(run.getString() for run in iter_elements(para.createEnumeration()) if run.getPropertyValue("CharUnderline"))) for para in body_paragraphs(text)]
 
     before = look()
     assert before == [("Signed:\t\t\t", "\t\t"), ("Date: \tPlace", "")]
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert look() == before, (look(), read)
 
@@ -3949,18 +3710,12 @@ def test_superscript_and_subscript_survive_read_then_write_uno(ctx: Any, doc: An
     text.insertTextContent(th, bookmark, True)
 
     def look() -> list[tuple[str, int, int]]:
-        return [
-            (run.getString(), (up := run.getPropertyValue("CharEscapement")) and up // abs(up), run.getPropertyValue("CharEscapementHeight"))
-            for run in iter_elements(body_paragraphs(text)[0].createEnumeration())
-            if run.getString()
-        ]
+        return [(run.getString(), (up := run.getPropertyValue("CharEscapement")) and up // abs(up), run.getPropertyValue("CharEscapementHeight")) for run in iter_elements(body_paragraphs(text)[0].createEnumeration()) if run.getString()]
 
     before = look()
     assert before == [("On the 10", 0, 100), ("t", 1, 58), ("h", 1, 58), (", H", 0, 100), ("2", -1, 58), ("O", 0, 100)]
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert look() == before, read
 
@@ -3989,21 +3744,14 @@ def test_automatic_color_in_a_colored_heading_and_link_survives_read_then_write_
         part.setPropertyValue("CharColor", -1)
 
     def look() -> list[tuple[str, int]]:
-        return [
-            (char, max(part.getPropertyValue("CharColor"), 0))
-            for para in body_paragraphs(text)
-            for part in iter_elements(para.createEnumeration())
-            for char in part.getString()
-        ]
+        return [(char, max(part.getPropertyValue("CharColor"), 0)) for para in body_paragraphs(text) for part in iter_elements(para.createEnumeration()) for char in part.getString()]
 
     before = look()
     assert [color for _char, color in before[:10]] == [0x2E74B5] * 5 + [0] * 5
     assert [color for _char, color in before[14:22]] == [link_color] * 4 + [0] * 4
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
     assert "color" not in read[read.index("Plain") :], read
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert look() == before, read
 
@@ -4018,9 +3766,7 @@ def test_blank_paragraph_with_a_bookmark_survives_read_then_write_uno(ctx: Any, 
     bookmark.setName("Mark")
     text.insertTextContent(body_paragraphs(text)[1].getStart(), bookmark, False)
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     paras = body_paragraphs(text)
     assert [para.getString() for para in paras] == ["One", "", "Three"], read
@@ -4048,9 +3794,7 @@ def test_blank_list_item_and_tab_only_paragraph_survive_read_then_write_uno(ctx:
     before = look()
     assert before[1][0] == "" and before[4] == ("Head", "Heading 1")
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert look() == before, read
     assert doc.getBookmarks().hasByName("Mark"), read
@@ -4070,19 +3814,12 @@ def test_font_of_a_few_words_and_a_checkbox_survives_read_then_write_uno(ctx: An
         run.setPropertyValue("CharFontName", font)
 
     def look() -> list[tuple[str, str]]:
-        return [
-            (char, run.getPropertyValue("CharFontName"))
-            for para in body_paragraphs(text)
-            for run in iter_elements(para.createEnumeration())
-            for char in run.getString()
-        ]
+        return [(char, run.getPropertyValue("CharFontName")) for para in body_paragraphs(text) for run in iter_elements(para.createEnumeration()) for char in run.getString()]
 
     before = look()
     assert [font for char, font in before if char in "f\u2610"] == ["Georgia", "Segoe UI Symbol"]
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert look() == before, read
 
@@ -4101,8 +3838,6 @@ def test_tabs_after_a_line_break_and_after_many_spaces_survive_read_then_write_u
         run.gotoEndOfParagraph(True)
         run.setPropertyValue("CharWeight", 150.0)
     read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")["content"]
-    wrote = TestingFactory.execute_tool(
-        doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer"
-    )
+    wrote = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "full_document", "content": read}, doc_type="writer")
     assert wrote["status"] == "ok", wrote
     assert [para.getString() for para in body_paragraphs(text)] == lines, read

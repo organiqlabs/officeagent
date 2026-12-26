@@ -16,17 +16,7 @@ from plugin.writer.edit_review import EditReviewSession
 from plugin.writer.surgical_replace import record_preserve_replace
 from plugin.writer.write_report import FORMATTING_FLATTENED, FORMATTING_KEPT
 from plugin.writer.inline_review import ResolveStatus, resolve_agent_change
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    find_first,
-    list_redline_types,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reset_body,
-    review_mode,
-    tagged_runs,
-)
+from tests.writer.doc_builders import accept_all_changes, find_first, list_redline_types, list_redlines, recording_as, reject_all_changes, reset_body, review_mode, tagged_runs
 
 
 def _para_with(doc, needle):
@@ -149,9 +139,9 @@ def test_e2e_split_navigate_resolve_report_uno(ctx, doc):
     """End-to-end (logical, not GUI): agent edit changes 2 words in a long paragraph -> splits into
     2 surgical changes -> fast-travel visits them -> accept one individually ->
     per-change report shows outcome + final_text."""
-    from plugin.writer.inline_review import (ResolveStatus, goto_adjacent_agent_change,
-                                             resolve_agent_change)
+    from plugin.writer.inline_review import ResolveStatus, goto_adjacent_agent_change, resolve_agent_change
     from plugin.writer.review_scan import agent_change_presence
+
     reset_body(doc, ctx, "Intro.", _LONG)
     found = find_first(doc, _LONG)
     new = _LONG.replace("quick", "fast").replace("lazy", "sleepy")
@@ -215,7 +205,7 @@ def test_split_three_runs_resolve_individually_and_reconstruct_uno(ctx, doc):
     with EditReviewSession(doc, ctx, enabled=True) as session:
         record_preserve_replace(session, doc, found, new, True)
         chs = agent_changes(doc)
-        assert len(chs) == 3, chs   # three independent surgical runs
+        assert len(chs) == 3, chs  # three independent surgical runs
         mid = [c for c in chs if "DELTA" in c["new"]][0]
         assert resolve_agent_change(doc, ctx, mid["token"], True)[0].status == ResolveStatus.RESOLVED  # accept the middle alone
         assert len(agent_changes(doc)) == 2, "the other two stay pending"
@@ -267,10 +257,7 @@ def test_block_redline_spans_uno(ctx, doc):
     pc.gotoStartOfParagraph(False)
     pc.gotoEndOfParagraph(True)
     spans = _block_redline_spans(pc, bookmark_offsets=set())
-    assert spans == [
-        _BlockChange(6, 10, "Insert", "Alice"),
-        _BlockChange(10, 14, "Delete", "Alice"),
-    ]
+    assert spans == [_BlockChange(6, 10, "Insert", "Alice"), _BlockChange(10, 14, "Delete", "Alice")]
     assert _block_redline_spans(find_first(doc, "delta"), bookmark_offsets=set()) == []
     assert _block_redline_spans(find_first(doc, " gamma"), bookmark_offsets=set()) == [_BlockChange(0, 0, "Delete", "Alice")]
     assert _block_redline_spans(find_first(doc, "Alpha "), bookmark_offsets=set()) == [_BlockChange(6, 6, "Insert", "Alice")]
@@ -285,11 +272,12 @@ def test_go_right_chunks_past_short_cap_uno(ctx, doc):
     Tested directly because the surgical path needs a search range (which we can't build for a
     35000-char block via findFirst)."""
     from plugin.doc.text_helpers import go_right
-    reset_body(doc, ctx, ("word " * 7000) + "TARGET tail.")    # ~35000 chars, one paragraph, past the short cap
+
+    reset_body(doc, ctx, ("word " * 7000) + "TARGET tail.")  # ~35000 chars, one paragraph, past the short cap
     cur = doc.getText().createTextCursor()
     cur.gotoStart(False)
-    go_right(cur, len("word " * 7000), False)   # move to offset 35000 (> 32767)
-    go_right(cur, len("TARGET"), True)          # select the next word
+    go_right(cur, len("word " * 7000), False)  # move to offset 35000 (> 32767)
+    go_right(cur, len("TARGET"), True)  # select the next word
     assert cur.getString() == "TARGET", "chunked goRight landed at the wrong offset: %r" % cur.getString()
 
 
@@ -333,10 +321,8 @@ def test_surgical_partial_apply_rolls_back_atomically_uno(ctx, doc):
     assert state["n"] == 2, "expected 1 ok + 1 failing apply, got %d calls" % state["n"]
     # All-or-nothing: document rolled back to the original.
     assert _para_with(doc, "fox") == base, "paragraph must be rolled back to the original: %r" % _para_with(doc, "fox")
-    assert len(doc.getRedlines()) == redlines_before, \
-        "the first sub-edit's tracked change must be undone (no redlines left): %d" % len(doc.getRedlines())
-    assert set(doc.getBookmarks().getElementNames()) == bookmarks_before, \
-        "no orphan anchor bookmark may survive the rollback"
+    assert len(doc.getRedlines()) == redlines_before, "the first sub-edit's tracked change must be undone (no redlines left): %d" % len(doc.getRedlines())
+    assert set(doc.getBookmarks().getElementNames()) == bookmarks_before, "no orphan anchor bookmark may survive the rollback"
     assert len(session.changes) == 0, "partial change records must be trimmed: %r" % session.changes
 
 
@@ -376,8 +362,7 @@ def test_surgical_first_subedit_failure_preserves_prior_undo_uno(ctx, doc):
         surgical_replace.replace_preserving_format = real
 
     assert raised, "the failure must propagate"
-    assert "USEREDIT" in _para_with(doc, "Alpha"), \
-        "rollback wrongly reverted the user's prior action: %r" % _para_with(doc, "Alpha")
+    assert "USEREDIT" in _para_with(doc, "Alpha"), "rollback wrongly reverted the user's prior action: %r" % _para_with(doc, "Alpha")
     assert len(session.changes) == 0, "nothing was applied, so no change records: %r" % session.changes
 
 
@@ -418,14 +403,10 @@ def test_prior_surgical_batch_survives_later_empty_failed_batch_uno(ctx, doc):
 
     # Batch 1's edit must still be present (NOT reverted by batch 2's rollback). _para_with skips the
     # tracked deletions, so the live paragraph reads as the post-accept text.
-    assert "fast" in (_para_with(doc, "brown") or ""), \
-        "batch 1's surgical edit was wrongly reverted by batch 2's rollback: %r" % _para_with(doc, "brown")
+    assert "fast" in (_para_with(doc, "brown") or ""), "batch 1's surgical edit was wrongly reverted by batch 2's rollback: %r" % _para_with(doc, "brown")
 
 
-_CLAUSE = (
-    "The Supplier shall deliver the Goods to the Buyer within thirty days of the Order Date, "
-    "and the Buyer shall pay the Price as set out in Schedule A within sixty days after delivery."
-)
+_CLAUSE = "The Supplier shall deliver the Goods to the Buyer within thirty days of the Order Date, and the Buyer shall pay the Price as set out in Schedule A within sixty days after delivery."
 _SLANT_ITALIC = uno.Enum("com.sun.star.awt.FontSlant", "ITALIC")
 
 
@@ -661,12 +642,7 @@ def test_identical_visible_text_over_pending_deletion_returns_no_change_uno(ctx,
 
     before_redlines = len(list_redlines(doc))
     with review_mode("record"):
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Alpha beta.",
-            content="Alpha beta.",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Alpha beta.", content="Alpha beta.")
     assert res["status"] == "ok", res
     assert res["replaced_count"] == 0, res
     assert res["message"] == "No change needed (visible text is already identical).", res
@@ -677,13 +653,7 @@ def test_identical_visible_text_over_pending_deletion_returns_no_change_uno(ctx,
     with recording_as(doc, ctx, "Alice"):
         find_first(doc, "old ").setString("")
     with review_mode("record"):
-        res_all = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Alpha beta.",
-            content="Alpha beta.",
-            all_matches=True,
-        )
+        res_all = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Alpha beta.", content="Alpha beta.", all_matches=True)
     assert res_all["status"] == "ok", res_all
     assert res_all["replaced_count"] == 0, res_all
     assert res_all["message"] == "No change needed (visible text is already identical).", res_all

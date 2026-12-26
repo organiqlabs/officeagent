@@ -89,16 +89,7 @@ class PythonDiagnosticsStore:
     def record(self, *, workbook_key: str, code: str, status: str, message: str = "", stdout: str = "", traceback: str = "", sheet: str = "", address: str = "") -> DiagnosticEntry:
         key = _normalize_workbook_key(workbook_key)
         snippet = (code or "")[:_CODE_SNIPPET_MAX]
-        entry = DiagnosticEntry(
-            workbook_key=key,
-            code=snippet,
-            status="ok" if status == "ok" else "error",
-            message=_clip(message, _CLIP_MESSAGE),
-            stdout=_clip(stdout, _CLIP_STDOUT),
-            traceback=_clip(traceback, _CLIP_TRACEBACK),
-            sheet=sheet,
-            address=address,
-        )
+        entry = DiagnosticEntry(workbook_key=key, code=snippet, status="ok" if status == "ok" else "error", message=_clip(message, _CLIP_MESSAGE), stdout=_clip(stdout, _CLIP_STDOUT), traceback=_clip(traceback, _CLIP_TRACEBACK), sheet=sheet, address=address)
         with self._lock:
             bucket = self._by_workbook.get(key)
             if bucket is None:

@@ -19,9 +19,7 @@ def test_collabora_getpy_rewrites_and_evaluates(ctx, doc):
 
     sheet = doc.getSheets().getByIndex(0)
     cell = sheet.getCellByPosition(0, 0)
-    cell.setFormula(
-        '=ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("result = 1 + 1")'
-    )
+    cell.setFormula('=ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY("result = 1 + 1")')
     changed = maybe_rewrite_collabora_py_formulas(doc)
     assert changed >= 1
     formula = str(cell.getFormula() or "").upper()
@@ -41,8 +39,6 @@ def test_collabora_getpy_rewrites_and_evaluates(ctx, doc):
         # FIXME: testing_runner bootstraps with a throwaway profile (-env:UserInstallation in /tmp)
         # which does not inherit user-level extensions installed via `unopkg add` into ~/.config/libreoffice.
         # Once testing_runner uses a shared extension install or mounts the profile, require has_addin to be True.
-        raise unittest.SkipTest(
-            "org.extension.writeragent.PythonFunction addin service not registered in throwaway profile"
-        )
+        raise unittest.SkipTest("org.extension.writeragent.PythonFunction addin service not registered in throwaway profile")
 
     assert float(value) == 2.0

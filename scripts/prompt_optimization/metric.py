@@ -2,6 +2,7 @@
 Metric for DSPy prompt optimization: judge-based score + token penalty.
 Higher score = better. Use with track_usage=True so we can read token counts.
 """
+
 from __future__ import annotations
 
 from typing import Any, Callable, Optional
@@ -14,13 +15,7 @@ SLICE_LENGTH_MAX_RATIO = 2.0
 SLICE_LENGTH_PENALTY_LAMBDA = 1.0
 
 
-def slice_length_penalty(
-    slice_text: str,
-    baseline_len: int,
-    *,
-    max_ratio: float = SLICE_LENGTH_MAX_RATIO,
-    weight: float = SLICE_LENGTH_PENALTY_LAMBDA,
-) -> float:
+def slice_length_penalty(slice_text: str, baseline_len: int, *, max_ratio: float = SLICE_LENGTH_MAX_RATIO, weight: float = SLICE_LENGTH_PENALTY_LAMBDA) -> float:
     """Penalty for a proposed slice longer than ``max_ratio`` × the seed."""
     if baseline_len <= 0 or max_ratio <= 0 or weight <= 0:
         return 0.0
@@ -53,12 +48,7 @@ def _get_total_tokens(pred: Any) -> int:
     return 0
 
 
-def make_judge_metric(
-    judge_lm: Any,
-    token_penalty_lambda: float = TOKEN_PENALTY_LAMBDA,
-    slice_length_max_ratio: float = SLICE_LENGTH_MAX_RATIO,
-    slice_length_penalty_lambda: float = SLICE_LENGTH_PENALTY_LAMBDA,
-) -> Callable[[Any, Any, Optional[Any]], float]:
+def make_judge_metric(judge_lm: Any, token_penalty_lambda: float = TOKEN_PENALTY_LAMBDA, slice_length_max_ratio: float = SLICE_LENGTH_MAX_RATIO, slice_length_penalty_lambda: float = SLICE_LENGTH_PENALTY_LAMBDA) -> Callable[[Any, Any, Optional[Any]], float]:
     """
     Return a metric callable (example, pred, trace=None) -> float for MIPROv2.
     Uses shared score_with_judge from eval_core; applies token penalty.
@@ -71,11 +61,7 @@ def make_judge_metric(
         hard, _missing, _reject, _oracle = _correctness_breakdown(example, final_doc)
         category = getattr(example, "category", "structural")
         task_id = getattr(example, "task_id", "") or ""
-        if (
-            hard >= 1.0
-            and uses_llm_judge(task_id, category)
-            and _should_use_judge(example, judge_available=bool(judge_lm))
-        ):
+        if hard >= 1.0 and uses_llm_judge(task_id, category) and _should_use_judge(example, judge_available=bool(judge_lm)):
             score, _ = score_with_judge(
                 judge_lm,
                 document_content=getattr(example, "document_content", "") or "",
@@ -92,12 +78,7 @@ def make_judge_metric(
         slice_text = getattr(pred, "slice_text", None)
         baseline_len = getattr(pred, "baseline_slice_len", None)
         if isinstance(slice_text, str) and isinstance(baseline_len, int):
-            penalty += slice_length_penalty(
-                slice_text,
-                baseline_len,
-                max_ratio=slice_length_max_ratio,
-                weight=slice_length_penalty_lambda,
-            )
+            penalty += slice_length_penalty(slice_text, baseline_len, max_ratio=slice_length_max_ratio, weight=slice_length_penalty_lambda)
         return max(0.0, score - penalty)
 
     return metric

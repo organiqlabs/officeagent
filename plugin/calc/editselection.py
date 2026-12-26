@@ -25,16 +25,7 @@ from plugin.calc.bridge import used_range_address
 from plugin.calc.calc_utils import FORMULA, TEXT
 from plugin.calc.formula_dialect import to_api
 from plugin.chatbot.dialogs import msgbox
-from plugin.chatbot.selection import (
-    ApplyChunkFn,
-    ErrorFn,
-    StreamCompletionTask,
-    bind_selection_cancel,
-    create_validated_client,
-    end_selection_cancel,
-    prompt_for_edit_instructions,
-    stream_completion_tasks,
-)
+from plugin.chatbot.selection import ApplyChunkFn, ErrorFn, StreamCompletionTask, bind_selection_cancel, create_validated_client, end_selection_cancel, prompt_for_edit_instructions, stream_completion_tasks
 from plugin.chatbot.selection_prompts import build_rewrite_prompt, strip_echoed_edit_scaffolding
 from plugin.doc.agent_undo import record_agent_turn_after, record_agent_turn_before
 from plugin.doc.compound_undo import WriterCompoundUndo
@@ -46,14 +37,7 @@ from plugin.framework.i18n import _
 _MAX_CELLS = 250
 
 
-def _cells_to_edit(
-    sheet: Any,
-    start_col: int,
-    start_row: int,
-    formula_array: Any,
-    *,
-    skip_formulas: bool,
-) -> tuple[list[tuple[int, int, str]], bool]:
+def _cells_to_edit(sheet: Any, start_col: int, start_row: int, formula_array: Any, *, skip_formulas: bool) -> tuple[list[tuple[int, int, str]], bool]:
     """Non-empty cells in reading order, at most ``_MAX_CELLS``.
 
     Text comes from the formula array so formulas are not replaced by their
@@ -77,16 +61,7 @@ def _cells_to_edit(
     return cells, skipped_formula
 
 
-def do_calc_extend_edit(
-    ctx: Any,
-    model: Any,
-    is_edit: bool,
-    *,
-    preset_instruction: str | None = None,
-    sidebar_notify: Callable[[str], None] | None = None,
-    allow_whole_document: bool = False,
-    host: Any | None = None,
-) -> None:
+def do_calc_extend_edit(ctx: Any, model: Any, is_edit: bool, *, preset_instruction: str | None = None, sidebar_notify: Callable[[str], None] | None = None, allow_whole_document: bool = False, host: Any | None = None) -> None:
     sheet = model.CurrentController.ActiveSheet
     selection = model.CurrentController.Selection
 
@@ -141,15 +116,7 @@ def do_calc_extend_edit(
     formula_array = cell_range.getFormulaArray()
 
     cells, skipped_formula = _cells_to_edit(sheet, start_col, start_row, formula_array, skip_formulas=is_edit)
-    tasks = [
-        StreamCompletionTask(
-            build_rewrite_prompt(cell_text, user_input) if is_edit else cell_text,
-            edit_sys if is_edit else extend_sys,
-            len(cell_text) + edit_max if is_edit else extend_max,
-            (col_abs, row_abs, cell_text if is_edit else None),
-        )
-        for col_abs, row_abs, cell_text in cells
-    ]
+    tasks = [StreamCompletionTask(build_rewrite_prompt(cell_text, user_input) if is_edit else cell_text, edit_sys if is_edit else extend_sys, len(cell_text) + edit_max if is_edit else extend_max, (col_abs, row_abs, cell_text if is_edit else None)) for col_abs, row_abs, cell_text in cells]
 
     if len(tasks) >= _MAX_CELLS:
         msgbox(ctx, title, _("Only the first {0} non-empty cells are edited.").format(_MAX_CELLS))
@@ -211,9 +178,7 @@ def do_calc_extend_edit(
             if sidebar is not None and not produced_text[0]:
                 finish = completion_meta.get("finish_reason")
                 if finish == "length":
-                    sidebar(
-                        _("The rewrite ran out of tokens before producing text. Try again or shorten the selection.")
-                    )
+                    sidebar(_("The rewrite ran out of tokens before producing text. Try again or shorten the selection."))
                 elif finish == "stop":
                     sidebar(_("The model returned no text. Try again."))
         finally:
@@ -221,15 +186,7 @@ def do_calc_extend_edit(
 
     arm = bind_selection_cancel(host, model)
     try:
-        stream_completion_tasks(
-            ctx,
-            client,
-            tasks,
-            prepare_task,
-            on_finished,
-            cancel=arm.scope,
-            completion_out=completion_meta,
-        )
+        stream_completion_tasks(ctx, client, tasks, prepare_task, on_finished, cancel=arm.scope, completion_out=completion_meta)
     except BaseException:
         try:
             undo.close()

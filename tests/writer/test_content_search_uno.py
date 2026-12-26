@@ -10,10 +10,7 @@
 import uno  # noqa: F401
 
 from plugin.testing_runner import native_test
-from plugin.writer.search_find import (
-    find_first_range,
-    find_all_ranges,
-)
+from plugin.writer.search_find import find_first_range, find_all_ranges
 from plugin.tests.testing_utils import with_native_doc
 
 
@@ -124,9 +121,7 @@ def test_search_case_insensitive_uno(ctx, doc):
 
     found = find_first_range(doc, "unique_ci_hello world")
     assert found is not None, "case-insensitive search should find mixed-case text"
-    assert found.getString().lower() == needle.lower(), (
-        "expected %r, got %r" % (needle, found.getString())
-    )
+    assert found.getString().lower() == needle.lower(), "expected %r, got %r" % (needle, found.getString())
 
 
 @native_test
@@ -202,22 +197,14 @@ def test_search_replace_long_needle_in_table_cell_uno(ctx, doc):
     tbl.initialize(2, 2)
     text.insertTextContent(text.createTextCursor(), tbl, False)
 
-    long_cell_text = (
-        "This is a relatively long sentence sitting inside a table cell that exceeds "
-        "one hundred characters in length and should be safely replaced."
-    )
+    long_cell_text = "This is a relatively long sentence sitting inside a table cell that exceeds one hundred characters in length and should be safely replaced."
     assert len(long_cell_text) >= 120
 
     cell = tbl.getCellByName("A1")
     cell.setString(long_cell_text)
 
     tool_ctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content=long_cell_text,
-        content=["Replacement cell sentence."],
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=long_cell_text, content=["Replacement cell sentence."])
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1
     assert "Replacement cell sentence." in cell.getString()
@@ -258,23 +245,13 @@ def test_edge_space_needle_and_block_write_back_uno(ctx, doc):
 
     # WHITESPACE-02: paragraph with trailing/leading space written back as block HTML does not split
     reset_body(doc, ctx, "Alpha before.", "KEY trail ", "Omega after.")
-    res_block = tool.execute(
-        tctx,
-        target="search",
-        old_content="KEY trail ",
-        content='<p data-lo-style="Standard">NEW trail </p>',
-    )
+    res_block = tool.execute(tctx, target="search", old_content="KEY trail ", content='<p data-lo-style="Standard">NEW trail </p>')
     assert res_block["status"] == "ok", res_block
     assert [p.getString() for p in body_paragraphs(doc.getText())] == ["Alpha before.", "NEW trail ", "Omega after."]
 
     # Trimmed/HTML old_content against paragraph with trailing space also grows to full paragraph
     reset_body(doc, ctx, "Alpha before.", "KEY trail ", "Omega after.")
-    res_trimmed = tool.execute(
-        tctx,
-        target="search",
-        old_content='<p data-lo-style="Standard">KEY trail </p>',
-        content='<p data-lo-style="Standard">NEW trail </p>',
-    )
+    res_trimmed = tool.execute(tctx, target="search", old_content='<p data-lo-style="Standard">KEY trail </p>', content='<p data-lo-style="Standard">NEW trail </p>')
     assert res_trimmed["status"] == "ok", res_trimmed
     assert [p.getString() for p in body_paragraphs(doc.getText())] == ["Alpha before.", "NEW trail ", "Omega after."]
 
@@ -282,11 +259,7 @@ def test_edge_space_needle_and_block_write_back_uno(ctx, doc):
     reset_body(doc, ctx, "Alpha before.", "prix\u202f: 10\u202f\u20ac KEY", "Omega after.")
     res_nnbsp = tool.execute(tctx, target="search", old_content="\u202f: 10\u202f", content="\u202f: 12\u202f")
     assert res_nnbsp["status"] == "ok", res_nnbsp
-    assert [p.getString() for p in body_paragraphs(doc.getText())] == [
-        "Alpha before.",
-        "prix\u202f: 12\u202f\u20ac KEY",
-        "Omega after.",
-    ]
+    assert [p.getString() for p in body_paragraphs(doc.getText())] == ["Alpha before.", "prix\u202f: 12\u202f\u20ac KEY", "Omega after."]
 
 
 @native_test
@@ -300,73 +273,29 @@ def test_lenient_match_preserves_document_characters_uno(ctx, doc):
     tool = ApplyDocumentContent()
     tctx = native_writer_tool_context(doc, ctx)
 
-    reset_body(
-        doc,
-        ctx,
-        "\u201cSupplier\u201d means Acme\u2019s parent, 2020\u20132021.",
-        "Pay 10\xa0km or 5\u202f% of it.",
-        "The SUPPLIER shall pay the Buyer.",
-        "Name:\tJohn Smith",
-        "Rate:  5 percent  per year",
-        "The con\xadtract and the docu\xadment are binding.",
-    )
+    reset_body(doc, ctx, "\u201cSupplier\u201d means Acme\u2019s parent, 2020\u20132021.", "Pay 10\xa0km or 5\u202f% of it.", "The SUPPLIER shall pay the Buyer.", "Name:\tJohn Smith", "Rate:  5 percent  per year", "The con\xadtract and the docu\xadment are binding.")
 
     # Identity on folded quotes makes no edit
-    res_id = tool.execute(
-        tctx,
-        target="search",
-        old_content='"Supplier" means Acme\'s parent, 2020-2021.',
-        content='"Supplier" means Acme\'s parent, 2020-2021.',
-    )
+    res_id = tool.execute(tctx, target="search", old_content='"Supplier" means Acme\'s parent, 2020-2021.', content='"Supplier" means Acme\'s parent, 2020-2021.')
     assert res_id["status"] == "ok" and res_id["replaced_count"] == 0, res_id
 
     # Edit on curly quotes + en dash keeps curly quotes and en dash
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content='"Supplier" means Acme\'s parent, 2020-2021.',
-        content='"Supplier" means Beta\'s parent, 2020-2021.',
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content='"Supplier" means Acme\'s parent, 2020-2021.', content='"Supplier" means Beta\'s parent, 2020-2021.')["status"] == "ok"
 
     # NBSP + narrow NBSP kept
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content="Pay 10 km or 5 % of it.",
-        content="Pay 10 km or 6 % of it.",
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content="Pay 10 km or 5 % of it.", content="Pay 10 km or 6 % of it.")["status"] == "ok"
 
     # Case kept on untouched word
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content="The Supplier shall pay the Buyer.",
-        content="The Supplier shall pay the Seller.",
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content="The Supplier shall pay the Buyer.", content="The Supplier shall pay the Seller.")["status"] == "ok"
 
     # Tab kept
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content="Name: John Smith",
-        content="Name: Jane Smith",
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content="Name: John Smith", content="Name: Jane Smith")["status"] == "ok"
 
     # Double spaces kept
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content="Rate: 5 percent per year",
-        content="Rate: 6 percent per year",
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content="Rate: 5 percent per year", content="Rate: 6 percent per year")["status"] == "ok"
 
     # Soft hyphens kept
-    assert tool.execute(
-        tctx,
-        target="search",
-        old_content="The contract and the document are binding.",
-        content="The contract and the document are final.",
-    )["status"] == "ok"
+    assert tool.execute(tctx, target="search", old_content="The contract and the document are binding.", content="The contract and the document are final.")["status"] == "ok"
 
     assert [p.getString() for p in body_paragraphs(doc.getText())] == [
         "\u201cSupplier\u201d means Beta\u2019s parent, 2020\u20132021.",
@@ -430,23 +359,9 @@ def test_overlapping_anchors_do_not_jump_to_later_occurrence_uno(ctx, doc):
     tool = ApplyDocumentContent()
     tctx = native_writer_tool_context(doc, ctx)
 
-    paras = [
-        "1. Definitions",
-        "The Supplier shall deliver the Goods.",
-        "The Buyer shall pay the Price.",
-        "2. Payment",
-        "The Buyer shall pay the Price within thirty days.",
-        "Late: the Supplier must deliver the Goods.",
-        "End of agreement.",
-    ]
+    paras = ["1. Definitions", "The Supplier shall deliver the Goods.", "The Buyer shall pay the Price.", "2. Payment", "The Buyer shall pay the Price within thirty days.", "Late: the Supplier must deliver the Goods.", "End of agreement."]
     reset_body(doc, ctx, *paras)
-    res = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="The Supplier shall deliver",
-        end_anchor="deliver the Goods.",
-        content="The Vendor ships.",
-    )
+    res = tool.execute(tctx, target="search", start_anchor="The Supplier shall deliver", end_anchor="deliver the Goods.", content="The Vendor ships.")
     assert res["status"] == "ok", res
     got = [p.getString() for p in body_paragraphs(doc.getText())]
     assert len(got) == 7, got
@@ -455,26 +370,14 @@ def test_overlapping_anchors_do_not_jump_to_later_occurrence_uno(ctx, doc):
     assert got[5] == "Late: the Supplier must deliver the Goods."
 
     # Strictly contained end_anchor refuses with ANCHOR_OVERLAP instead of jumping ahead
-    res_ov = tool.execute(
-        tctx,
-        target="search",
-        start_anchor="The Buyer shall pay the Price within",
-        end_anchor="Buyer",
-        content="X",
-    )
+    res_ov = tool.execute(tctx, target="search", start_anchor="The Buyer shall pay the Price within", end_anchor="Buyer", content="X")
     assert res_ov["status"] == "error", res_ov
     assert res_ov["code"] == "ANCHOR_OVERLAP", res_ov
     assert [p.getString() for p in body_paragraphs(doc.getText())] == got
 
     # Edge spaces in start_anchor/end_anchor act as match bounds (skip 'of' inside 'office')
     reset_body(doc, ctx, "The office of the clerk.")
-    res_edge_anc = tool.execute(
-        tctx,
-        target="search",
-        start_anchor=" of ",
-        end_anchor=" clerk",
-        content=" for the manager",
-    )
+    res_edge_anc = tool.execute(tctx, target="search", start_anchor=" of ", end_anchor=" clerk", content=" for the manager")
     assert res_edge_anc["status"] == "ok", res_edge_anc
     assert [p.getString() for p in body_paragraphs(doc.getText())] == ["The office for the manager."]
 
@@ -499,13 +402,9 @@ def test_apply_content_number_and_formula_cells_persist_on_reload_uno(ctx, doc):
     tbl.getCellByName("B2").setFormula("<A2>*2")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    r1 = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content="1234.5", content="1300"
-    )
+    r1 = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="1234.5", content="1300")
     assert r1["status"] == "ok", r1
-    r2 = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content="2469", content="2600"
-    )
+    r2 = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="2469", content="2600")
     assert r2["status"] == "ok", r2
 
     fd, path = tempfile.mkstemp(suffix=".odt")
@@ -513,12 +412,7 @@ def test_apply_content_number_and_formula_cells_persist_on_reload_uno(ctx, doc):
     desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     try:
         doc.storeToURL(uno.systemPathToFileUrl(path), ())
-        reloaded = desktop.loadComponentFromURL(
-            uno.systemPathToFileUrl(path),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        reloaded = desktop.loadComponentFromURL(uno.systemPathToFileUrl(path), "_blank", 0, (create_property_value("Hidden", True),))
         try:
             rtbl = reloaded.getTextTables().getByIndex(0)
             assert rtbl.getCellByName("A2").getString() == "1300"
@@ -548,9 +442,7 @@ def test_apply_content_refuses_value_cell_with_comment_uno(ctx, doc):
     a1.insertTextContent(a1.getStart(), ann, False)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    refused = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content="1234.5", content="1300"
-    )
+    refused = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="1234.5", content="1300")
     assert refused["status"] == "error", refused
     assert refused["code"] == "OBJECT_IN_REPLACE_RANGE", refused
     assert "Alice" in refused["message"], refused
@@ -571,19 +463,13 @@ def test_inline_unknown_tags_preserve_text_uno(ctx, doc):
     reset_body(doc, ctx, "The quick brown fox jumps over the lazy dog.")
     res = tool.execute(tctx, target="search", old_content="quick", content="<mark>quick</mark>")
     assert res["status"] == "ok", res
-    assert [p.getString() for p in body_paragraphs(doc.getText())] == [
-        "The quick brown fox jumps over the lazy dog."
-    ]
+    assert [p.getString() for p in body_paragraphs(doc.getText())] == ["The quick brown fox jumps over the lazy dog."]
 
     res_nested = tool.execute(tctx, target="search", old_content="brown", content="<b><abbr>brown</abbr></b>")
     assert res_nested["status"] == "ok", res_nested
-    assert [p.getString() for p in body_paragraphs(doc.getText())] == [
-        "The quick brown fox jumps over the lazy dog."
-    ]
+    assert [p.getString() for p in body_paragraphs(doc.getText())] == ["The quick brown fox jumps over the lazy dog."]
 
     res_after = tool.execute(tctx, target="search", old_content="The", position="after", content=" <time>very</time>")
     assert res_after["status"] == "ok", res_after
     got_after = [p.getString() for p in body_paragraphs(doc.getText())]
-    assert got_after == [
-        "The very quick brown fox jumps over the lazy dog."
-    ], got_after
+    assert got_after == ["The very quick brown fox jumps over the lazy dog."], got_after

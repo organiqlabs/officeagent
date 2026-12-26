@@ -7,12 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from plugin.scripting.native_binaries import (
-    _atomic_replace_native,
-    _cleanup_stale_native_backups,
-    _download_url_to_file,
-    ensure_native_binaries_on_path,
-)
+from plugin.scripting.native_binaries import _atomic_replace_native, _cleanup_stale_native_backups, _download_url_to_file, ensure_native_binaries_on_path
 
 
 def test_ensure_native_binaries_on_path_adds_bin_dir(tmp_path):
@@ -83,12 +78,7 @@ def test_download_url_to_file_atomic_replace_preserves_inode(tmp_path):
 
         statuses: list[str] = []
         with patch("urllib.request.urlopen", return_value=_Resp()) as mock_urlopen:
-            _download_url_to_file(
-                "https://example.test/pack.so",
-                str(dest),
-                statuses.append,
-                expected_sha256="775653072817f6d0c39da9f29b7747925c12b57a0dd5414463423915c3f07555",
-            )
+            _download_url_to_file("https://example.test/pack.so", str(dest), statuses.append, expected_sha256="775653072817f6d0c39da9f29b7747925c12b57a0dd5414463423915c3f07555")
         assert mock_urlopen.call_args.kwargs["timeout"] == 60
 
         assert dest.read_bytes() == b"NEW!"
@@ -119,12 +109,7 @@ def test_download_url_to_file_cleans_partial_on_failure(tmp_path):
 
     with patch("urllib.request.urlopen", return_value=_Boom()):
         with pytest.raises(RuntimeError, match="Failed to download"):
-            _download_url_to_file(
-                "https://example.test/pack.so",
-                str(dest),
-                lambda _s: None,
-                expected_sha256="0" * 64,
-            )
+            _download_url_to_file("https://example.test/pack.so", str(dest), lambda _s: None, expected_sha256="0" * 64)
 
     assert dest.read_bytes() == b"KEEP"
     assert list(tmp_path.glob("*.partial")) == []
@@ -151,12 +136,7 @@ def test_download_rejects_bad_sha_and_keeps_dest(tmp_path):
 
     with patch("urllib.request.urlopen", return_value=_BadBody()):
         with pytest.raises(RuntimeError, match="sha256"):
-            _download_url_to_file(
-                "https://example.test/pack.so",
-                str(dest),
-                lambda _s: None,
-                expected_sha256="0" * 64,
-            )
+            _download_url_to_file("https://example.test/pack.so", str(dest), lambda _s: None, expected_sha256="0" * 64)
 
     assert dest.read_bytes() == b"KEEP"
     assert list(tmp_path.glob("*.partial")) == []
@@ -181,33 +161,13 @@ def test_download_stops_when_body_exceeds_cap(tmp_path, monkeypatch):
     monkeypatch.setattr("plugin.scripting.native_binaries._MAX_NATIVE_BYTES", 150)
     with patch("urllib.request.urlopen", return_value=_Endless()):
         with pytest.raises(RuntimeError, match="exceeded"):
-            _download_url_to_file(
-                "https://example.test/pack.so",
-                str(dest),
-                lambda _s: None,
-                expected_sha256="0" * 64,
-            )
+            _download_url_to_file("https://example.test/pack.so", str(dest), lambda _s: None, expected_sha256="0" * 64)
 
     assert dest.read_bytes() == b"KEEP"
     assert list(tmp_path.glob("*.partial")) == []
 
 
-@pytest.mark.parametrize(
-    ("side_effect", "match"),
-    [
-        (urllib.error.URLError("timed out"), "Failed to download"),
-        (
-            urllib.error.HTTPError(
-                "https://example.test/pack.so",
-                404,
-                "Not Found",
-                email.message_from_string(""),
-                io.BytesIO(),
-            ),
-            "HTTP Error 404",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("side_effect", "match"), [(urllib.error.URLError("timed out"), "Failed to download"), (urllib.error.HTTPError("https://example.test/pack.so", 404, "Not Found", email.message_from_string(""), io.BytesIO()), "HTTP Error 404")])
 def test_download_urlopen_failure_closes_fd_and_removes_partial(tmp_path, side_effect, match):
     dest = tmp_path / "pack.so"
     dest.write_bytes(b"KEEP")
@@ -220,19 +180,13 @@ def test_download_urlopen_failure_closes_fd_and_removes_partial(tmp_path, side_e
     count_before = _get_fd_count()
     with patch("urllib.request.urlopen", side_effect=side_effect):
         with pytest.raises(RuntimeError, match=match):
-            _download_url_to_file(
-                "https://example.test/pack.so",
-                str(dest),
-                lambda _s: None,
-                expected_sha256="0" * 64,
-            )
+            _download_url_to_file("https://example.test/pack.so", str(dest), lambda _s: None, expected_sha256="0" * 64)
     count_after = _get_fd_count()
 
     assert dest.read_bytes() == b"KEEP"
     assert list(tmp_path.glob("*.partial")) == []
     if count_before is not None:
         assert count_after == count_before
-
 
 
 def test_run_vec_pack_download_pins_sha_and_does_not_bind(tmp_path):
@@ -253,10 +207,7 @@ def test_run_vec_pack_download_pins_sha_and_does_not_bind(tmp_path):
     mock_inv.assert_not_called()
     calls = mock_dl.call_args_list
     assert calls[0].kwargs["expected_sha256"] == native_binaries._NATIVE_SHA256["__init__.py"]
-    assert (
-        calls[1].kwargs["expected_sha256"]
-        == native_binaries._NATIVE_SHA256["pack.cpython-312-x86_64-linux-gnu.so"]
-    )
+    assert calls[1].kwargs["expected_sha256"] == native_binaries._NATIVE_SHA256["pack.cpython-312-x86_64-linux-gnu.so"]
 
 
 def test_run_vec_pack_download_invalidates_import_caches(tmp_path):
@@ -347,11 +298,7 @@ def test_atomic_replace_native_windows_restore_puts_old_bytes_back(tmp_path):
             raise PermissionError("loaded DLL")
         return real_replace(src, dst)
 
-    with (
-        patch("os.name", "nt"),
-        patch("os.replace", side_effect=flaky_replace),
-        patch("plugin.scripting.native_binaries.log.exception") as mock_log,
-    ):
+    with patch("os.name", "nt"), patch("os.replace", side_effect=flaky_replace), patch("plugin.scripting.native_binaries.log.exception") as mock_log:
         with pytest.raises(PermissionError, match="loaded DLL"):
             _atomic_replace_native(str(partial), str(dest))
 
@@ -377,11 +324,7 @@ def test_atomic_replace_native_windows_restore_failure_keeps_aside(tmp_path):
             raise PermissionError("restore failed")
         return real_replace(src, dst)
 
-    with (
-        patch("os.name", "nt"),
-        patch("os.replace", side_effect=flaky_replace),
-        patch("plugin.scripting.native_binaries.log.exception") as mock_log,
-    ):
+    with patch("os.name", "nt"), patch("os.replace", side_effect=flaky_replace), patch("plugin.scripting.native_binaries.log.exception") as mock_log:
         with pytest.raises(PermissionError, match="loaded DLL"):
             _atomic_replace_native(str(partial), str(dest))
 
@@ -461,11 +404,7 @@ def test_cleanup_leaves_asides_when_restore_fails(tmp_path):
     def boom_remove(_path):
         raise AssertionError("should not attempt to remove older asides")
 
-    with (
-        patch("os.name", "nt"),
-        patch("os.replace", side_effect=boom_replace),
-        patch("os.remove", side_effect=boom_remove),
-    ):
+    with patch("os.name", "nt"), patch("os.replace", side_effect=boom_replace), patch("os.remove", side_effect=boom_remove):
         _cleanup_stale_native_backups(str(tmp_path))
 
     assert (tmp_path / "pack.pyd.old").read_bytes() == b"ONLY"
@@ -497,16 +436,9 @@ def test_wave_open_failure_raises_before_opening_mic():
 
 @pytest.mark.parametrize(
     ("system", "machine", "ext_suffix", "portaudio_basename"),
-    [
-        ("Linux", "x86_64", ".cpython-312-x86_64-linux-gnu.so", None),
-        ("Darwin", "arm64", ".cpython-312-darwin.so", "libportaudio.dylib"),
-        ("Windows", "AMD64", ".cp312-win_amd64.pyd", "libportaudio64bit.dll"),
-        ("Windows", "ARM64", ".cp312-win_arm64.pyd", "libportaudioarm64.dll"),
-    ],
+    [("Linux", "x86_64", ".cpython-312-x86_64-linux-gnu.so", None), ("Darwin", "arm64", ".cpython-312-darwin.so", "libportaudio.dylib"), ("Windows", "AMD64", ".cp312-win_amd64.pyd", "libportaudio64bit.dll"), ("Windows", "ARM64", ".cp312-win_arm64.pyd", "libportaudioarm64.dll")],
 )
-def test_run_audio_download_selects_cffi_and_portaudio(
-    tmp_path, system, machine, ext_suffix, portaudio_basename
-):
+def test_run_audio_download_selects_cffi_and_portaudio(tmp_path, system, machine, ext_suffix, portaudio_basename):
     from plugin.scripting import native_binaries
     from plugin.scripting.native_binaries import run_audio_download
 
@@ -649,11 +581,7 @@ def test_run_audio_download_stops_before_vec_pack_when_cffi_download_fails(tmp_p
 def test_unpinned_ext_suffix_raises_before_download(tmp_path):
     from plugin.scripting.native_binaries import run_audio_download, run_vec_pack_download
 
-    with (
-        patch("sysconfig.get_config_var", return_value=".pyd"),
-        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.scripting.native_binaries._download_url_to_file") as mock_dl,
-    ):
+    with patch("sysconfig.get_config_var", return_value=".pyd"), patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), patch("plugin.scripting.native_binaries._download_url_to_file") as mock_dl:
         with pytest.raises(RuntimeError, match="No pinned sha256 for pack.pyd"):
             run_vec_pack_download(lambda _t: None, lambda _s: None)
         mock_dl.assert_not_called()

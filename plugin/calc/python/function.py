@@ -11,40 +11,21 @@ resolves the caller's workbook state, worker session, and ``FormulaOrigin`` /
 and ``spill``), the user venv runs the code, and ``finalize_python_return``
 shapes the result (scalar, a native matrix (top-left value before LibreOffice 26.8), or a deferred spill).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
 from typing import Any, Literal
 
-from plugin.calc.calc_addin_data import (
-    calc_addin_args_from_split,
-    check_python_data_size,
-    pack_calc_data_for_wire,
-    pack_calc_multi_data_for_wire,
-    split_python_addin_data_args,
-)
-from plugin.calc.python.addin_values import (
-    addin_result_for_worker_status,
-    format_addin_error_for_display,
-    helper_error_log_message,
-    is_helper_error_dict,
-    matrix_result,
-    py_addin_cell_value,
-    result_as_spill_grid,
-)
+from plugin.calc.calc_addin_data import calc_addin_args_from_split, check_python_data_size, pack_calc_data_for_wire, pack_calc_multi_data_for_wire, split_python_addin_data_args
+from plugin.calc.python.addin_values import addin_result_for_worker_status, format_addin_error_for_display, helper_error_log_message, is_helper_error_dict, matrix_result, py_addin_cell_value, result_as_spill_grid
 from plugin.calc.python.doc_settings import calc_settings_for
 from plugin.calc.python.diagnostics import diagnostics_workbook_key, get_diagnostics_store
 from plugin.calc.python.formula_locator_cache import FormulaOrigin, bind_formula_locate_memo, locate_formula_cell_in_doc
 from plugin.calc.python.geometric_recalc import ensure_geometric_strip_index_for_eval, maybe_strip_geometric_eval_args
 from plugin.calc.python.image_egress import ImageEgressError, clear_image_results_on_sheet, insert_image_result_on_sheet
-from plugin.calc.python.spill import (
-    PreparedSpill,
-    cell_is_matrix,
-    prepare_auto_spill,
-    queue_deferred_spill_write,
-    queue_off_main_auto_spill,
-)
+from plugin.calc.python.spill import PreparedSpill, cell_is_matrix, prepare_auto_spill, queue_deferred_spill_write, queue_off_main_auto_spill
 from plugin.calc.python.workbook_state import WorkbookState
 from plugin.doc.text_helpers import get_document_directory
 from plugin.framework.config import get_config
@@ -113,31 +94,10 @@ def build_cell_context(ctx: Any, doc: Any, code: str, *, on_main: bool) -> CellC
         diag_workbook_key = "unknown"
         # Off the UI thread only a block already read on it is sent; reading would need UNO.
         calc_settings = state.calc_settings if state is not None else None
-    return CellContext(
-        ctx=ctx,
-        on_main=on_main,
-        doc=doc,
-        state=state,
-        session_id=session_id,
-        init_kwargs=init_kwargs,
-        scoped_dir=scoped_dir,
-        origin=origin,
-        is_matrix=is_matrix,
-        diag_workbook_key=diag_workbook_key,
-        code=code,
-        calc_settings=calc_settings,
-    )
+    return CellContext(ctx=ctx, on_main=on_main, doc=doc, state=state, session_id=session_id, init_kwargs=init_kwargs, scoped_dir=scoped_dir, origin=origin, is_matrix=is_matrix, diag_workbook_key=diag_workbook_key, code=code, calc_settings=calc_settings)
 
 
-def _record_py_diagnostic(
-    code: str,
-    res: dict[str, Any] | None,
-    *,
-    status: str,
-    message: str = "",
-    traceback: str = "",
-    workbook_key: str,
-) -> None:
+def _record_py_diagnostic(code: str, res: dict[str, Any] | None, *, status: str, message: str = "", traceback: str = "", workbook_key: str) -> None:
     """Record stdout/errors for the LibrePy sidebar without extra UNO work."""
     stdout = ""
     tb = traceback
@@ -151,17 +111,7 @@ def _record_py_diagnostic(
             tb = str(raw_tb) if raw_tb else ""
     if status == "ok" and not stdout.strip():
         return
-    best_effort(
-        lambda: get_diagnostics_store().record(
-            workbook_key=workbook_key,
-            code=code,
-            status=status,
-            message=msg,
-            stdout=stdout,
-            traceback=tb,
-        ),
-        "record_python_eval",
-    )
+    best_effort(lambda: get_diagnostics_store().record(workbook_key=workbook_key, code=code, status=status, message=msg, stdout=stdout, traceback=tb), "record_python_eval")
 
 
 def _auto_spill_grid(cell: CellContext, result: Any) -> list[list[Any]] | None:
@@ -181,9 +131,7 @@ def _dispatch_auto_spill(cell: CellContext, grid_to_spill: list[list[Any]]) -> L
     write or clear was queued, or ``None`` when skipped or queued off-main.
     """
     try:
-        if not grid_to_spill and (
-            cell.state is None or (cell.state.loaded and not cell.state.has_spill_activity())
-        ):
+        if not grid_to_spill and (cell.state is None or (cell.state.loaded and not cell.state.has_spill_activity())):
             return None
         if not cell.on_main:
             if cell.doc is not None:
@@ -223,10 +171,7 @@ def _clear_old_plots(cell: CellContext) -> None:
         clear_image_results_on_sheet(cell.doc, code=cell.code)
 
 
-def finalize_python_return(
-    cell: CellContext,
-    result: Any,
-) -> Any:
+def finalize_python_return(cell: CellContext, result: Any) -> Any:
     """Map worker result to a scalar or native matrix Calc's add-in bridge accepts."""
     result = result_to_calc_grid(result)
 
@@ -275,25 +220,8 @@ def _execute_python_addin_impl(ctx: Any, code: str, data: Any = None, *, doc: An
         else:
             worker_data = None
 
-        log.debug(
-            "PYTHON eval: target_doc=%s session_id=%r has_init=%s has_settings=%s on_main=%s in_sync_host=%s",
-            doc is not None,
-            cell_ctx.session_id,
-            "init_script" in cell_ctx.init_kwargs,
-            cell_ctx.calc_settings is not None,
-            cell_ctx.on_main,
-            in_sync_host_dispatch(),
-        )
-        res = run_code_in_user_venv(
-            code,
-            data=worker_data,
-            bindings={"scoped_dir": cell_ctx.scoped_dir},
-            session_id=cell_ctx.session_id,
-            python_tool_domain="",
-            one_figure=True,
-            calc_settings=cell_ctx.calc_settings,
-            **cell_ctx.init_kwargs,
-        )
+        log.debug("PYTHON eval: target_doc=%s session_id=%r has_init=%s has_settings=%s on_main=%s in_sync_host=%s", doc is not None, cell_ctx.session_id, "init_script" in cell_ctx.init_kwargs, cell_ctx.calc_settings is not None, cell_ctx.on_main, in_sync_host_dispatch())
+        res = run_code_in_user_venv(code, data=worker_data, bindings={"scoped_dir": cell_ctx.scoped_dir}, session_id=cell_ctx.session_id, python_tool_domain="", one_figure=True, calc_settings=cell_ctx.calc_settings, **cell_ctx.init_kwargs)
         if res.get("status") == "ok":
             result = res.get("result")
             if is_helper_error_dict(result):
@@ -314,14 +242,7 @@ def _execute_python_addin_impl(ctx: Any, code: str, data: Any = None, *, doc: An
                 first_error: ImageEgressError | None = None
                 for i, img in enumerate(images):
                     try:
-                        insert_image_result_on_sheet(
-                            img,
-                            code=code,
-                            doc=doc,
-                            image_index=i,
-                            image_count=len(images),
-                            notify_cell=True,
-                        )
+                        insert_image_result_on_sheet(img, code=code, doc=doc, image_index=i, image_count=len(images), notify_cell=True)
                     except ImageEgressError as err:
                         first_error = first_error or err
                 if first_error is not None:

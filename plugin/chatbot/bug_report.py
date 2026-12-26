@@ -58,6 +58,7 @@ def _redact_endpoint(endpoint: str) -> str:
 
 def _get_lo_product_info(ctx: Any) -> dict[str, str]:
     """Read LibreOffice version strings from setup configuration."""
+
     def _read() -> dict[str, str]:
         out: dict[str, str] = {}
         smgr = ctx.getServiceManager()
@@ -65,12 +66,7 @@ def _get_lo_product_info(ctx: Any) -> dict[str, str]:
         node = uno.createUnoStruct("com.sun.star.beans.PropertyValue", Name="nodepath", Value="/org.openoffice.Setup/Product")
         ca = config_provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (node,))
         info = ca.getPropertySetInfo()
-        for key, prop in (
-            ("name", "ooName"),
-            ("about", "ooSetupVersionAboutBox"),
-            ("version", "ooSetupVersion"),
-            ("suffix", "ooSetupVersionAboutBoxSuffix"),
-        ):
+        for key, prop in (("name", "ooName"), ("about", "ooSetupVersionAboutBox"), ("version", "ooSetupVersion"), ("suffix", "ooSetupVersionAboutBoxSuffix")):
             if info.hasPropertyByName(prop):
                 val = ca.getPropertyValue(prop)
                 if val is not None:
@@ -105,10 +101,7 @@ def _issue_sections(ctx: Any | None = None) -> tuple[str, str]:
     ext_id = resolve_package_extension_id(ctx)
     product_label = product_display_name(ctx)
 
-    lines = [
-        "### Environment",
-        f"- {product_label}: {EXTENSION_VERSION}",
-    ]
+    lines = ["### Environment", f"- {product_label}: {EXTENSION_VERSION}"]
 
     product = _get_lo_product_info(ctx)
     lines.append(f"- LibreOffice: {_format_lo_version(product)}")
@@ -146,26 +139,9 @@ def _issue_sections(ctx: Any | None = None) -> tuple[str, str]:
         if log_dir:
             log_path = os.path.join(log_dir, "writeragent_debug.log")
     if log_path:
-        rest_lines.extend(
-            [
-                "### Debug log",
-                f"{product_label} debug log: `{log_path}`",
-                "If you can, open that file and skim it for errors or stack traces from around the time of the bug; paste anything useful under Additional context below.",
-                "",
-            ]
-        )
+        rest_lines.extend(["### Debug log", f"{product_label} debug log: `{log_path}`", "If you can, open that file and skim it for errors or stack traces from around the time of the bug; paste anything useful under Additional context below.", ""])
 
-    rest_lines.extend(
-        [
-            "### Description",
-            "(Please describe the bug)",
-            "",
-            "### Steps to reproduce",
-            "1.",
-            "",
-            "### Additional context",
-        ]
-    )
+    rest_lines.extend(["### Description", "(Please describe the bug)", "", "### Steps to reproduce", "1.", "", "### Additional context"])
     rest = "\n".join(rest_lines)
     return header, rest
 
@@ -179,6 +155,7 @@ def _issue_url(body: str, title: str) -> str:
 
 def _fit_section(base: str, section: str, title: str, *, keep_head: bool) -> str:
     """Append the largest part of *section* that keeps the encoded URL in budget."""
+
     def cut(n: int) -> str:
         return section[:n] + "\n\n" + _TRUNCATED if keep_head else _TRUNCATED + "\n\n" + section[-n:]
 
@@ -202,11 +179,7 @@ def _compose_issue_body(header: str, rest: str, extra_body: str, *, title: str =
     the template (description prompts) is included only when both fit.
     """
     body = ""
-    sections = (
-        (header, True),
-        (extra_body, False),
-        (rest, True),
-    )
+    sections = ((header, True), (extra_body, False), (rest, True))
     for section, keep_head in sections:
         if not section:
             continue
@@ -248,6 +221,7 @@ def open_url_in_browser(ctx: Any, url: str) -> bool:
         return False
 
     if ctx:
+
         def _open_shell() -> bool:
             smgr = ctx.getServiceManager()
             shell = smgr.createInstanceWithContext("com.sun.star.system.SystemShellExecute", ctx)

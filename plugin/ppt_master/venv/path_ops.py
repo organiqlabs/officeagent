@@ -50,15 +50,7 @@ def run_script(data_root: Path, script_relative: str, args: list[str] | None = N
     env = dict(os.environ)
     env.setdefault("PPT_MASTER_DATA_ROOT", str(data_root))
     try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=_SCRIPT_TIMEOUT_SEC,
-            check=False,
-            env=env,
-            cwd=str(data_root),
-        )
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=_SCRIPT_TIMEOUT_SEC, check=False, env=env, cwd=str(data_root))
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"status": "error", "message": str(exc)}
 
@@ -66,10 +58,5 @@ def run_script(data_root: Path, script_relative: str, args: list[str] | None = N
     err = (proc.stderr or "").strip()
     if proc.returncode != 0:
         detail = err or out
-        return {
-            "status": "error",
-            "message": f"exit {proc.returncode}: {detail[:800]}",
-            "stdout": out[:2000],
-            "stderr": err[:2000],
-        }
+        return {"status": "error", "message": f"exit {proc.returncode}: {detail[:800]}", "stdout": out[:2000], "stderr": err[:2000]}
     return {"status": "ok", "stdout": out[:8000], "stderr": err[:2000] if err else ""}

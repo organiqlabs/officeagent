@@ -49,14 +49,7 @@ def _reset_converter_cache():
 
 def _mock_document(*, texts=None, tables=None, markdown=None):
     doc = MagicMock()
-    doc.export_to_dict.return_value = {
-        "texts": texts
-        if texts is not None
-        else [
-            {"text": "Line A", "prov": [{"bbox": {"l": 0, "t": 0, "r": 40, "b": 10}}], "score": 0.9},
-        ],
-        "tables": tables if tables is not None else [],
-    }
+    doc.export_to_dict.return_value = {"texts": texts if texts is not None else [{"text": "Line A", "prov": [{"bbox": {"l": 0, "t": 0, "r": 40, "b": 10}}], "score": 0.9}], "tables": tables if tables is not None else []}
     doc.export_to_markdown.return_value = "Line A" if markdown is None else markdown
     doc.export_to_html.return_value = "<p><strong>Line A</strong></p>" if markdown is None else f"<p>{markdown}</p>"
     return doc
@@ -67,10 +60,7 @@ def _rows_table(rows: list[list[str]], prov: list | None = None) -> dict:
     return {"prov": [] if prov is None else prov, "data": {"num_rows": len(rows), "num_cols": len(rows[0]), "table_cells": cells}}
 
 
-@patch(
-    "plugin.vision.venv.vision_docling.export_docling_to_html",
-    return_value="<p><strong>Line A</strong></p>",
-)
+@patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<p><strong>Line A</strong></p>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_extract_text_maps_docling_document(mock_convert, _mock_html):
     mock_convert.return_value = _mock_document()
@@ -85,16 +75,10 @@ def test_extract_text_maps_docling_document(mock_convert, _mock_html):
     assert result["metrics"]["engine"] == "docling"
 
 
-@patch(
-    "plugin.vision.venv.vision_docling.export_docling_to_html",
-    return_value="<h2>Title</h2><table></table>",
-)
+@patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<h2>Title</h2><table></table>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_extract_structure_maps_tables(mock_convert, _mock_html):
-    mock_convert.return_value = _mock_document(
-        texts=[{"text": "Title", "label": "section_header", "prov": []}],
-        tables=[_rows_table([["A", "B"], ["1", "2"]])],
-    )
+    mock_convert.return_value = _mock_document(texts=[{"text": "Title", "label": "section_header", "prov": []}], tables=[_rows_table([["A", "B"], ["1", "2"]])])
 
     result = extract_structure(b"png", {"ocr_backend": "rapidocr_paddle"})
 
@@ -114,43 +98,16 @@ def test_extract_structure_maps_table_cell_spans():
                     "num_rows": 2,
                     "num_cols": 3,
                     "table_cells": [
-                        {
-                            "text": "ASSETS:",
-                            "start_row_offset_idx": 0,
-                            "start_col_offset_idx": 0,
-                            "row_span": 1,
-                            "col_span": 3,
-                        },
-                        {
-                            "text": "Cash",
-                            "start_row_offset_idx": 1,
-                            "start_col_offset_idx": 0,
-                            "row_span": 1,
-                            "col_span": 1,
-                        },
-                        {
-                            "text": "10",
-                            "start_row_offset_idx": 1,
-                            "start_col_offset_idx": 1,
-                            "row_span": 1,
-                            "col_span": 1,
-                        },
-                        {
-                            "text": "11",
-                            "start_row_offset_idx": 1,
-                            "start_col_offset_idx": 2,
-                            "row_span": 1,
-                            "col_span": 1,
-                        },
+                        {"text": "ASSETS:", "start_row_offset_idx": 0, "start_col_offset_idx": 0, "row_span": 1, "col_span": 3},
+                        {"text": "Cash", "start_row_offset_idx": 1, "start_col_offset_idx": 0, "row_span": 1, "col_span": 1},
+                        {"text": "10", "start_row_offset_idx": 1, "start_col_offset_idx": 1, "row_span": 1, "col_span": 1},
+                        {"text": "11", "start_row_offset_idx": 1, "start_col_offset_idx": 2, "row_span": 1, "col_span": 1},
                     ],
                 },
             }
         ],
     )
-    with patch(
-        "plugin.vision.venv.vision_docling.export_docling_to_html",
-        return_value="<table></table>",
-    ), patch("plugin.vision.venv.vision_docling._convert_image_bytes", return_value=mock_convert_doc):
+    with patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<table></table>"), patch("plugin.vision.venv.vision_docling._convert_image_bytes", return_value=mock_convert_doc):
         result = extract_structure(b"png", {})
 
     table = result["tables"][0]
@@ -178,19 +135,13 @@ def test_extract_text_docling_missing():
 
 
 def test_extract_text_unknown_ocr_backend():
-    with patch(
-        "plugin.vision.venv.vision_docling._convert_image_bytes",
-        side_effect=ValueError("Unknown ocr_backend 'nope'"),
-    ):
+    with patch("plugin.vision.venv.vision_docling._convert_image_bytes", side_effect=ValueError("Unknown ocr_backend 'nope'")):
         result = extract_text(b"png", {"ocr_backend": "nope"})
 
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
 
-    with patch(
-        "plugin.vision.venv.vision_docling._convert_image_bytes",
-        side_effect=docling_mod.OcrBackendError("rapidocr is not installed"),
-    ):
+    with patch("plugin.vision.venv.vision_docling._convert_image_bytes", side_effect=docling_mod.OcrBackendError("rapidocr is not installed")):
         result2 = extract_text(b"png", {"ocr_backend": "rapidocr"})
 
     assert result2["status"] == "error"
@@ -221,18 +172,7 @@ def test_apply_pipeline_params_fixes_pipeline_values():
         docling_mod._apply_pipeline_params(
             pipeline,
             docling_mod.DoclingPipelineParams.from_params(
-                {
-                    "images_scale": 2.0,
-                    "document_timeout": 120,
-                    "device": "cpu",
-                    "num_threads": 8,
-                    "table_mode": "fast",
-                    "do_cell_matching": False,
-                    "create_orphan_clusters": False,
-                    "layout_model": "egret_large",
-                    "do_formula_enrichment": False,
-                    "do_code_enrichment": False,
-                }
+                {"images_scale": 2.0, "document_timeout": 120, "device": "cpu", "num_threads": 8, "table_mode": "fast", "do_cell_matching": False, "create_orphan_clusters": False, "layout_model": "egret_large", "do_formula_enrichment": False, "do_code_enrichment": False}
             ),
         )
 
@@ -273,9 +213,7 @@ def test_build_pipeline_options_real_docling_layout_has_get_engine_config():
     get_engine_config after OfficeAgent builds pipeline options.
     """
     _require_supported_docling()
-    opts = docling_mod._build_pipeline_options(
-        docling_mod.DoclingPipelineParams.from_params({"ocr_backend": "rapidocr"}),
-    )
+    opts = docling_mod._build_pipeline_options(docling_mod.DoclingPipelineParams.from_params({"ocr_backend": "rapidocr"}))
     spec = opts.layout_options.model_spec
     assert hasattr(spec, "get_engine_config")
     assert callable(spec.get_engine_config)
@@ -299,26 +237,8 @@ def _is_layout_api_error(result: dict) -> bool:
 
 def _is_missing_weight_or_network_error(result: dict) -> bool:
     """Convert can need a first-time model download; skip rather than fail CI."""
-    blob = " ".join(
-        str(result.get(key) or "") for key in ("message", "code", "details")
-    ).lower()
-    markers = (
-        "failed to download",
-        "huggingface",
-        "hf_hub",
-        "connection",
-        "timed out",
-        "timeout",
-        "offline",
-        "no such file",
-        "filenotfound",
-        "model not found",
-        "could not find",
-        "ocr_models_missing",
-        "unreachable",
-        "max retries",
-        "temporary failure",
-    )
+    blob = " ".join(str(result.get(key) or "") for key in ("message", "code", "details")).lower()
+    markers = ("failed to download", "huggingface", "hf_hub", "connection", "timed out", "timeout", "offline", "no such file", "filenotfound", "model not found", "could not find", "ocr_models_missing", "unreachable", "max retries", "temporary failure")
     return any(marker in blob for marker in markers)
 
 
@@ -336,10 +256,7 @@ def test_extract_text_real_docling_tiny_png():
     pytest.importorskip("onnxruntime")
     pytest.importorskip("css_inline")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "rapidocr", "lang": "en"},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "rapidocr", "lang": "en"})
 
     assert not _is_layout_api_error(result), result
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
@@ -360,19 +277,11 @@ def test_extract_structure_real_docling_pdf_magic():
     pytest.importorskip("rapidocr")
     pytest.importorskip("onnxruntime")
     pytest.importorskip("css_inline")
-    pdf_path = (
-        Path(__file__).resolve().parents[2]
-        / "fixtures"
-        / "ocr_verification_corpus"
-        / "01_sec_10k_apple_balance_sheet_page34.pdf"
-    )
+    pdf_path = Path(__file__).resolve().parents[2] / "fixtures" / "ocr_verification_corpus" / "01_sec_10k_apple_balance_sheet_page34.pdf"
     if not pdf_path.is_file():
         pytest.skip(f"corpus PDF missing: {pdf_path}")
 
-    result = extract_structure(
-        pdf_path.read_bytes(),
-        {"ocr_backend": "rapidocr", "lang": "en", "format": "auto"},
-    )
+    result = extract_structure(pdf_path.read_bytes(), {"ocr_backend": "rapidocr", "lang": "en", "format": "auto"})
     assert not _is_layout_api_error(result), result
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
@@ -429,11 +338,7 @@ def test_converter_cache_does_not_reuse_default_for_text_score_zero():
             return converter_mod
         raise ImportError(name)
 
-    with (
-        patch.object(docling_mod, "_check_docling_version"),
-        patch.object(docling_mod, "_build_pipeline_options", side_effect=fake_build),
-        patch.object(docling_mod.importlib, "import_module", side_effect=fake_import),
-    ):
+    with patch.object(docling_mod, "_check_docling_version"), patch.object(docling_mod, "_build_pipeline_options", side_effect=fake_build), patch.object(docling_mod.importlib, "import_module", side_effect=fake_import):
         first = docling_mod._get_docling_converter(docling_mod.DoclingPipelineParams.from_params({"text_score": 0.5}))
         again = docling_mod._get_docling_converter(docling_mod.DoclingPipelineParams.from_params({"text_score": 0.5}))
         second = docling_mod._get_docling_converter(docling_mod.DoclingPipelineParams.from_params({"text_score": 0.0}))
@@ -444,7 +349,6 @@ def test_converter_cache_does_not_reuse_default_for_text_score_zero():
     assert created[1].kwargs["format_options"]["IMAGE"]["pipeline_options"].captured_text_score == 0.0
     assert len(docling_mod._converter_cache) == 1
     assert list(docling_mod._converter_cache) == [docling_mod.DoclingPipelineParams.from_params({"text_score": 0.0})]
-
 
 
 def test_rowspan_past_max_table_rows_is_clipped(monkeypatch):
@@ -514,17 +418,10 @@ def test_export_docling_to_html_default():
     doc.export_to_html.return_value = "<p><strong>Hi</strong></p>"
     fake = MagicMock()
     fake.ImageRefMode.PLACEHOLDER = "placeholder"
-    with patch("plugin.vision.venv.vision_docling.importlib.import_module", return_value=fake), patch(
-        "plugin.vision.venv.vision_docling.prepare_html_for_lo_import",
-        side_effect=lambda html: html,
-    ):
+    with patch("plugin.vision.venv.vision_docling.importlib.import_module", return_value=fake), patch("plugin.vision.venv.vision_docling.prepare_html_for_lo_import", side_effect=lambda html: html):
         out = export_docling_to_html(doc)
     assert "strong" in out
-    doc.export_to_html.assert_called_once_with(
-        image_mode=fake.ImageRefMode.PLACEHOLDER,
-        formula_to_mathml=True,
-        split_page_view=False,
-    )
+    doc.export_to_html.assert_called_once_with(image_mode=fake.ImageRefMode.PLACEHOLDER, formula_to_mathml=True, split_page_view=False)
 
 
 def test_export_docling_to_html_returns_empty_when_no_export_method():
@@ -547,9 +444,7 @@ def test_from_params_parses_string_booleans():
 @patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<p>A</p>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_provenance_bbox_page_height_flips_bottom_left_coords(mock_convert, _mock_html):
-    doc = _mock_document(
-        texts=[{"text": "A", "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}]}],
-    )
+    doc = _mock_document(texts=[{"text": "A", "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}]}])
     doc.pages = {1: SimpleNamespace(size=SimpleNamespace(height=800))}
     mock_convert.return_value = doc
 
@@ -560,15 +455,7 @@ def test_provenance_bbox_page_height_flips_bottom_left_coords(mock_convert, _moc
 @patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<table></table>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_provenance_table_bbox_page_height_flips_bottom_left_coords(mock_convert, _mock_html):
-    doc = _mock_document(
-        texts=[],
-        tables=[
-            _rows_table(
-                [["A"], ["1"]],
-                prov=[{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}],
-            )
-        ],
-    )
+    doc = _mock_document(texts=[], tables=[_rows_table([["A"], ["1"]], prov=[{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}])])
     doc.pages = {1: SimpleNamespace(size=SimpleNamespace(height=800))}
     mock_convert.return_value = doc
 
@@ -581,9 +468,7 @@ def test_provenance_table_bbox_page_height_flips_bottom_left_coords(mock_convert
 @patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<p>A</p>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_provenance_bbox_bottom_left_without_page_height_degrades_to_zero(mock_convert, _mock_html):
-    doc = _mock_document(
-        texts=[{"text": "A", "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}]}],
-    )
+    doc = _mock_document(texts=[{"text": "A", "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 790, "r": 40, "b": 750, "coord_origin": "BOTTOMLEFT"}}]}])
     doc.pages = {}
     mock_convert.return_value = doc
 
@@ -614,11 +499,7 @@ def test_extract_text_docling_returned_no_document(result):
             return MagicMock()
         return real_import(name, *args, **kwargs)
 
-    with (
-        patch.object(docling_mod.importlib, "import_module", side_effect=fake_import),
-        patch.object(docling_mod, "_get_docling_converter", return_value=converter),
-        patch.object(docling_mod, "export_docling_to_html") as mock_html,
-    ):
+    with patch.object(docling_mod.importlib, "import_module", side_effect=fake_import), patch.object(docling_mod, "_get_docling_converter", return_value=converter), patch.object(docling_mod, "export_docling_to_html") as mock_html:
         with pytest.raises(RuntimeError, match="returned no document"):
             docling_mod._convert_image_bytes(b"png", {})
         out = extract_text(b"png", {})
@@ -651,10 +532,7 @@ def test_load_models_then_extract_reuses_one_converter():
             return converter_mod
         raise ImportError(name)
 
-    with (
-        patch.object(docling_mod, "_build_pipeline_options", return_value=MagicMock()),
-        patch.object(docling_mod.importlib, "import_module", side_effect=fake_import),
-    ):
+    with patch.object(docling_mod, "_build_pipeline_options", return_value=MagicMock()), patch.object(docling_mod.importlib, "import_module", side_effect=fake_import):
         loaded = docling_mod.load_models({})
         docling_mod._convert_image_bytes(b"\x89PNG\r\n\x1a\n", {})
 
@@ -709,10 +587,7 @@ def test_load_models_builds_pipeline_with_code_formula_enrichment():
             return stage_mod
         raise ImportError(name)
 
-    with (
-        patch.object(docling_mod, "_resolve_ocr_options", return_value=MagicMock()),
-        patch.object(docling_mod.importlib, "import_module", side_effect=fake_import),
-    ):
+    with patch.object(docling_mod, "_resolve_ocr_options", return_value=MagicMock()), patch.object(docling_mod.importlib, "import_module", side_effect=fake_import):
         loaded = docling_mod.load_models({})
 
     assert loaded == {"status": "ok", "helper": "load_models"}
@@ -812,24 +687,10 @@ def test_settings_ocr_backend_options_are_registry_ids():
         ("ocrmac", "ocrmac", None, None),
     ],
 )
-def test_resolve_ocr_options_real_docling_builds_each_backend(
-    backend_id, expected_kind, expected_rapid_backend, threshold_field
-):
+def test_resolve_ocr_options_real_docling_builds_each_backend(backend_id, expected_kind, expected_rapid_backend, threshold_field):
     _require_supported_docling()
-    norm = docling_mod.DoclingPipelineParams.from_params(
-        {
-            "ocr_backend": backend_id,
-            "lang": "en",
-            "text_score": 0.3,
-            "rapidocr_model_size": "medium",
-            "ocrmac_recognition": "fast",
-        }
-    )
-    with (
-        patch.object(sys, "platform", "linux" if backend_id == "nemotron" else "darwin"),
-        patch.object(docling_mod, "_import_engine_module"),
-        patch("shutil.which", return_value="/usr/bin/tesseract"),
-    ):
+    norm = docling_mod.DoclingPipelineParams.from_params({"ocr_backend": backend_id, "lang": "en", "text_score": 0.3, "rapidocr_model_size": "medium", "ocrmac_recognition": "fast"})
+    with patch.object(sys, "platform", "linux" if backend_id == "nemotron" else "darwin"), patch.object(docling_mod, "_import_engine_module"), patch("shutil.which", return_value="/usr/bin/tesseract"):
         opts = docling_mod._resolve_ocr_options(norm)
 
     assert opts.kind == expected_kind
@@ -847,28 +708,17 @@ def test_resolve_ocr_options_real_docling_builds_each_backend(
         assert opts.rapidocr_params == {"Det.box_thresh": 0.3}
 
 
-@pytest.mark.parametrize(
-    ("text_score", "expected"),
-    [(0.0, 0.3), (0.2, 0.3), (0.3, 0.3), (0.4, 0.4), (0.5, 0.5), (0.8, 0.5), (1.0, 0.5)],
-)
+@pytest.mark.parametrize(("text_score", "expected"), [(0.0, 0.3), (0.2, 0.3), (0.3, 0.3), (0.4, 0.4), (0.5, 0.5), (0.8, 0.5), (1.0, 0.5)])
 def test_rapidocr_box_thresh_follows_text_score_within_floor_and_ceiling(text_score, expected):
     assert docling_mod._rapidocr_box_thresh(text_score) == expected
 
 
 @pytest.mark.parametrize("backend_id", ["rapidocr", "rapidocr_openvino", "rapidocr_paddle", "rapidocr_torch"])
 @pytest.mark.parametrize(("text_score", "expected_box_thresh"), [(0.2, 0.3), (0.4, 0.4), (0.8, 0.5)])
-def test_resolve_ocr_options_rapidocr_gets_box_thresh_in_rapidocr_params(
-    backend_id, text_score, expected_box_thresh
-):
-    fake_mod = SimpleNamespace(
-        OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"),
-        RapidOcrOptions=dict,
-    )
+def test_resolve_ocr_options_rapidocr_gets_box_thresh_in_rapidocr_params(backend_id, text_score, expected_box_thresh):
+    fake_mod = SimpleNamespace(OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"), RapidOcrOptions=dict)
     norm = docling_mod.DoclingPipelineParams.from_params({"ocr_backend": backend_id, "text_score": text_score})
-    with (
-        patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}),
-        patch.object(docling_mod, "_import_engine_module"),
-    ):
+    with patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}), patch.object(docling_mod, "_import_engine_module"):
         opts = docling_mod._resolve_ocr_options(norm)
 
     assert opts["text_score"] == text_score
@@ -887,15 +737,9 @@ def test_box_thresh_change_builds_new_converter_key(a, b):
 
 
 def test_resolve_ocr_options_easyocr_gets_text_score_as_confidence_threshold():
-    fake_mod = SimpleNamespace(
-        OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"),
-        EasyOcrOptions=dict,
-    )
+    fake_mod = SimpleNamespace(OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"), EasyOcrOptions=dict)
     norm = docling_mod.DoclingPipelineParams.from_params({"ocr_backend": "easyocr", "text_score": 0.3})
-    with (
-        patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}),
-        patch.object(docling_mod, "_import_engine_module"),
-    ):
+    with patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}), patch.object(docling_mod, "_import_engine_module"):
         opts = docling_mod._resolve_ocr_options(norm)
 
     assert opts["confidence_threshold"] == 0.3
@@ -906,10 +750,7 @@ def test_resolve_ocr_options_easyocr_gets_text_score_as_confidence_threshold():
 @pytest.mark.parametrize("platform", ["linux", "win32"])
 def test_installed_ocr_backend_ocrmac_needs_macos(monkeypatch, platform):
     monkeypatch.setattr(sys, "platform", platform)
-    with (
-        patch.object(docling_mod, "_import_engine_module"),
-        pytest.raises(docling_mod.OcrBackendError, match=r"does not run on this system.*macOS"),
-    ):
+    with patch.object(docling_mod, "_import_engine_module"), pytest.raises(docling_mod.OcrBackendError, match=r"does not run on this system.*macOS"):
         docling_mod._installed_ocr_backend("ocrmac")
 
 
@@ -923,17 +764,9 @@ def test_installed_ocr_backend_ocrmac_on_darwin(monkeypatch):
 
 def test_resolve_ocr_options_ocrmac_gets_recognition(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
-    fake_mod = SimpleNamespace(
-        OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"),
-        OcrMacOptions=dict,
-    )
-    norm = docling_mod.DoclingPipelineParams.from_params(
-        {"ocr_backend": "ocrmac", "ocrmac_recognition": "fast", "text_score": 0.3}
-    )
-    with (
-        patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}),
-        patch.object(docling_mod, "_import_engine_module"),
-    ):
+    fake_mod = SimpleNamespace(OcrMode=SimpleNamespace(FULL_PAGE="full", DEFAULT="default"), OcrMacOptions=dict)
+    norm = docling_mod.DoclingPipelineParams.from_params({"ocr_backend": "ocrmac", "ocrmac_recognition": "fast", "text_score": 0.3})
+    with patch.dict(sys.modules, {"docling.datamodel.pipeline_options": fake_mod}), patch.object(docling_mod, "_import_engine_module"):
         opts = docling_mod._resolve_ocr_options(norm)
 
     assert opts["recognition"] == "fast"
@@ -947,25 +780,17 @@ def test_from_params_quality_mapping_and_overrides():
 
     yaml_path = Path(__file__).resolve().parents[3] / "plugin" / "vision" / "module.yaml"
     cfg = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))["config"]["quality"]
-    expected = {
-        "fast": ("tiny", "fast"),
-        "balanced": ("small", "accurate"),
-        "accurate": ("medium", "accurate"),
-    }
+    expected = {"fast": ("tiny", "fast"), "balanced": ("small", "accurate"), "accurate": ("medium", "accurate")}
     assert {opt["value"] for opt in cfg["options"]} == set(expected)
     for opt in cfg["options"]:
         parsed = docling_mod.DoclingPipelineParams.from_params({"quality": opt["value"]})
         assert (parsed.rapidocr_model_size, parsed.ocrmac_recognition) == expected[opt["value"]]
 
     # Per-run template overrides win over quality.
-    override_rapid = docling_mod.DoclingPipelineParams.from_params(
-        {"quality": "fast", "rapidocr_model_size": "medium"}
-    )
+    override_rapid = docling_mod.DoclingPipelineParams.from_params({"quality": "fast", "rapidocr_model_size": "medium"})
     assert (override_rapid.rapidocr_model_size, override_rapid.ocrmac_recognition) == ("medium", "fast")
 
-    override_mac = docling_mod.DoclingPipelineParams.from_params(
-        {"quality": "fast", "ocrmac_recognition": "accurate"}
-    )
+    override_mac = docling_mod.DoclingPipelineParams.from_params({"quality": "fast", "ocrmac_recognition": "accurate"})
     assert (override_mac.rapidocr_model_size, override_mac.ocrmac_recognition) == ("tiny", "accurate")
 
     # Japanese + Fast uses small (RapidOCR has no PP-OCRv6 tiny Japanese model).
@@ -974,12 +799,7 @@ def test_from_params_quality_mapping_and_overrides():
         assert (ja_fast.rapidocr_model_size, ja_fast.ocrmac_recognition) == ("small", "fast")
 
     # Explicit rapidocr_model_size="tiny" with Japanese still passes through so Docling reports INVALID_PARAM.
-    assert (
-        docling_mod.DoclingPipelineParams.from_params(
-            {"quality": "balanced", "rapidocr_model_size": "tiny", "lang": "ja"}
-        ).rapidocr_model_size
-        == "tiny"
-    )
+    assert docling_mod.DoclingPipelineParams.from_params({"quality": "balanced", "rapidocr_model_size": "tiny", "lang": "ja"}).rapidocr_model_size == "tiny"
 
     res = extract_text(b"png", {"quality": "bogus"})
     assert res["status"] == "error"
@@ -1005,10 +825,7 @@ def test_extract_text_real_easyocr_reads_text():
     pytest.importorskip("easyocr")
     pytest.importorskip("css_inline")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "easyocr", "lang": "en"},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "easyocr", "lang": "en"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
     assert result["status"] == "ok"
@@ -1021,10 +838,7 @@ def test_extract_text_real_easyocr_incompatible_languages_is_invalid_param():
     pytest.importorskip("easyocr")
     pytest.importorskip("css_inline")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "easyocr", "lang": "ja,ko"},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "easyocr", "lang": "ja,ko"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
     assert result["status"] == "error"
@@ -1039,10 +853,7 @@ def test_extract_text_real_docling_non_latin_lang():
     pytest.importorskip("onnxruntime")
     pytest.importorskip("css_inline")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "rapidocr", "lang": "ru"},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "rapidocr", "lang": "ru"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
     assert result["status"] == "ok"
@@ -1056,10 +867,7 @@ def test_extract_text_real_tesseract_cli():
     pytest.importorskip("PIL.Image")
     pytest.importorskip("css_inline")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "tesseract", "lang": "en"},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "tesseract", "lang": "en"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
     assert result["status"] == "ok"
@@ -1069,16 +877,7 @@ _DOCLING_BELOW = "%d.%d.0" % (DOCLING_MIN_VERSION[0], DOCLING_MIN_VERSION[1] - 1
 _DOCLING_FLOOR = "%d.%d.0" % DOCLING_MIN_VERSION
 
 
-@pytest.mark.parametrize(
-    ("dists", "should_raise"),
-    [
-        ({"docling": _DOCLING_BELOW, "docling-slim": _DOCLING_BELOW}, True),
-        ({"docling-slim": _DOCLING_BELOW}, True),
-        ({"docling": _DOCLING_FLOOR}, False),
-        ({"docling": "2.151.1", "docling-slim": "2.151.1"}, False),
-        ({}, False),
-    ],
-)
+@pytest.mark.parametrize(("dists", "should_raise"), [({"docling": _DOCLING_BELOW, "docling-slim": _DOCLING_BELOW}, True), ({"docling-slim": _DOCLING_BELOW}, True), ({"docling": _DOCLING_FLOOR}, False), ({"docling": "2.151.1", "docling-slim": "2.151.1"}, False), ({}, False)])
 def test_check_docling_version(dists, should_raise):
     def fake_version(name: str) -> str:
         if name in dists:
@@ -1140,10 +939,7 @@ def test_extract_text_real_docling_tiny_japanese_is_invalid_param():
     pytest.importorskip("onnxruntime")
     pytest.importorskip("css_inline")
 
-    res = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "rapidocr", "lang": "ja", "rapidocr_model_size": "tiny"},
-    )
+    res = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "rapidocr", "lang": "ja", "rapidocr_model_size": "tiny"})
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
 
@@ -1156,22 +952,11 @@ def test_extract_text_real_docling_detect_orientation_reads_rotated_page():
     pytest.importorskip("onnxruntime")
     pytest.importorskip("css_inline")
 
-    img_path = (
-        Path(__file__).resolve().parents[2]
-        / "fixtures"
-        / "ocr_verification_corpus"
-        / "10_docling_rotated_90_dense_text.png"
-    )
+    img_path = Path(__file__).resolve().parents[2] / "fixtures" / "ocr_verification_corpus" / "10_docling_rotated_90_dense_text.png"
     if not img_path.is_file():
         pytest.skip(f"corpus image missing: {img_path}")
 
-    result = extract_text(
-        img_path.read_bytes(),
-        {
-            "ocr_backend": "rapidocr",
-            "lang": "en",
-        },
-    )
+    result = extract_text(img_path.read_bytes(), {"ocr_backend": "rapidocr", "lang": "en"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
 
@@ -1201,9 +986,7 @@ def _make_nemotron_broken_import_error() -> ImportError:
         try:
             raise ModuleNotFoundError("No module named 'nemotron_ocr.inference'")
         except ModuleNotFoundError:
-            raise ImportError(
-                'Nemotron OCR is not installed. Install the optional dependency via `pip install "docling[feat-ocr-nemotron]"`.'
-            )
+            raise ImportError('Nemotron OCR is not installed. Install the optional dependency via `pip install "docling[feat-ocr-nemotron]"`.')
     except ImportError as exc:
         return exc
 
@@ -1211,26 +994,10 @@ def _make_nemotron_broken_import_error() -> ImportError:
 @pytest.mark.parametrize(
     ("backend_id", "err", "expected_fragments"),
     [
-        (
-            "tesseract",
-            RuntimeError("Tesseract is not available, aborting: too many values to unpack (expected 2) Install tesseract …"),
-            ("Install the Tesseract OCR program",),
-        ),
-        (
-            "ocrmac",
-            _make_ocrmac_no_languages_error(),
-            ("did not report any recognition language", "VNRecognizeTextRequest"),
-        ),
-        (
-            "nemotron",
-            RuntimeError("Nemotron OCR requires Python 3.12."),
-            ("requires Python 3.12. ", "pip install nemotron-ocr"),
-        ),
-        (
-            "nemotron",
-            _make_nemotron_broken_import_error(),
-            ("nemotron_ocr.inference", "pip install nemotron-ocr"),
-        ),
+        ("tesseract", RuntimeError("Tesseract is not available, aborting: too many values to unpack (expected 2) Install tesseract …"), ("Install the Tesseract OCR program",)),
+        ("ocrmac", _make_ocrmac_no_languages_error(), ("did not report any recognition language", "VNRecognizeTextRequest")),
+        ("nemotron", RuntimeError("Nemotron OCR requires Python 3.12."), ("requires Python 3.12. ", "pip install nemotron-ocr")),
+        ("nemotron", _make_nemotron_broken_import_error(), ("nemotron_ocr.inference", "pip install nemotron-ocr")),
     ],
     ids=["tesseract", "ocrmac-no-languages", "nemotron-runtime", "nemotron-broken-import"],
 )
@@ -1254,15 +1021,8 @@ def test_extract_text_real_tesseract_cli_off_path(tmp_path, monkeypatch):
     pytest.importorskip("css_inline")
 
     monkeypatch.setenv("PATH", str(tmp_path))
-    monkeypatch.setitem(
-        vision_common_mod.OCR_BACKENDS,
-        "tesseract",
-        dataclasses.replace(vision_common_mod.OCR_BACKENDS["tesseract"], programs=("tesseract", real)),
-    )
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "tesseract", "lang": "en"},
-    )
+    monkeypatch.setitem(vision_common_mod.OCR_BACKENDS, "tesseract", dataclasses.replace(vision_common_mod.OCR_BACKENDS["tesseract"], programs=("tesseract", real)))
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "tesseract", "lang": "en"})
     if result.get("status") != "ok" and _is_missing_weight_or_network_error(result):
         pytest.skip(f"Docling convert needs weights/network: {result.get('message')}")
     assert result["status"] == "ok"
@@ -1278,10 +1038,7 @@ def test_installed_ocr_backend_broken_import_is_cannot_start(tmp_path, monkeypat
     elif backend_id == "rapidocr":
         pkg = tmp_path / "rapidocr"
         pkg.mkdir()
-        (pkg / "__init__.py").write_text(
-            "def __getattr__(name):\n    raise ImportError('libGL.so.1')\n",
-            encoding="utf-8",
-        )
+        (pkg / "__init__.py").write_text("def __getattr__(name):\n    raise ImportError('libGL.so.1')\n", encoding="utf-8")
         (tmp_path / "onnxruntime.py").write_text("", encoding="utf-8")
         expected_reason = "libGL.so.1"
         expected_hint = "pip install rapidocr onnxruntime"
@@ -1290,10 +1047,7 @@ def test_installed_ocr_backend_broken_import_is_cannot_start(tmp_path, monkeypat
         pkg = tmp_path / "ocrmac"
         pkg.mkdir()
         (pkg / "__init__.py").write_text("", encoding="utf-8")
-        (pkg / "ocrmac.py").write_text(
-            "raise ModuleNotFoundError(\"No module named 'Vision'\", name='Vision')\n",
-            encoding="utf-8",
-        )
+        (pkg / "ocrmac.py").write_text("raise ModuleNotFoundError(\"No module named 'Vision'\", name='Vision')\n", encoding="utf-8")
         expected_reason = "Vision"
         expected_hint = "pip install ocrmac"
 
@@ -1323,14 +1077,7 @@ class DownloadFileException(Exception):
     pass
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        FileNotFoundError("tm_config.json not found"),
-        _LocalEntryNotFound("Cannot find the requested files in the disk cache"),
-        DownloadFileException("Failed to download https://example.com/model.onnx"),
-    ],
-)
+@pytest.mark.parametrize("exc", [FileNotFoundError("tm_config.json not found"), _LocalEntryNotFound("Cannot find the requested files in the disk cache"), DownloadFileException("Failed to download https://example.com/model.onnx")])
 def test_missing_model_files_map_to_ocr_models_missing(exc):
     res = docling_mod._docling_error(exc, "extract_text")
     assert res["status"] == "error"
@@ -1357,9 +1104,6 @@ def test_extract_text_real_docling_empty_artifacts_path(tmp_path):
     pytest.importorskip("rapidocr")
     pytest.importorskip("onnxruntime")
 
-    result = extract_text(
-        _tiny_hello_ocr_png(),
-        {"ocr_backend": "rapidocr", "artifacts_path": str(tmp_path)},
-    )
+    result = extract_text(_tiny_hello_ocr_png(), {"ocr_backend": "rapidocr", "artifacts_path": str(tmp_path)})
     assert result["status"] == "error"
     assert result["code"] == "OCR_MODELS_MISSING"

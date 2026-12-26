@@ -25,17 +25,9 @@ def test_extract_thinking_from_delta_reasoning_field(value, value_2, expected):
     chunk = {"choices": [{"delta": {value: value_2}}]}
     assert extract_thinking_from_delta(chunk) == expected
 
+
 def test_extract_thinking_from_delta_prefers_reasoning_content_over_reasoning():
-    chunk = {
-        "choices": [
-            {
-                "delta": {
-                    "reasoning_content": "official trace",
-                    "reasoning": "ollama trace",
-                }
-            }
-        ]
-    }
+    chunk = {"choices": [{"delta": {"reasoning_content": "official trace", "reasoning": "ollama trace"}}]}
     assert extract_thinking_from_delta(chunk) == "official trace"
 
 
@@ -57,18 +49,9 @@ def test_extract_thinking_from_delta_empty_when_no_fields():
     ],
 )
 def test_extract_thinking_from_delta_reasoning_details_text(value, value_2, expected):
-    chunk = {
-        "choices": [
-            {
-                "delta": {
-                    "reasoning_details": [
-                        {"type": "reasoning.text", value: value_2, "index": 0},
-                    ]
-                }
-            }
-        ]
-    }
+    chunk = {"choices": [{"delta": {"reasoning_details": [{"type": "reasoning.text", value: value_2, "index": 0}]}}]}
     assert extract_thinking_from_delta(chunk) == expected
+
 
 def test_extract_thinking_from_delta_nested_choices_one_level_only():
     """Pathological nested choices: one normalize step, no recursion hang."""
@@ -92,20 +75,13 @@ def test_normalize_message_content_ignores_non_string_text():
 
 
 def test_extract_reasoning_replay_reasoning_content_only():
-    replay = sn.extract_reasoning_replay_from_response(
-        sync_message={"reasoning_content": "trace-a"},
-    )
+    replay = sn.extract_reasoning_replay_from_response(sync_message={"reasoning_content": "trace-a"})
     assert replay == {"reasoning_content": "trace-a"}
 
 
 def test_extract_reasoning_replay_reasoning_details_and_string():
     """Sync path prefers reasoning_details; does not also echo reasoning string."""
-    replay = sn.extract_reasoning_replay_from_response(
-        sync_message={
-            "reasoning": "also",
-            "reasoning_details": [{"type": "reasoning.text", "text": "step", "index": 0}],
-        },
-    )
+    replay = sn.extract_reasoning_replay_from_response(sync_message={"reasoning": "also", "reasoning_details": [{"type": "reasoning.text", "text": "step", "index": 0}]})
     assert replay == {"reasoning_details": [{"type": "reasoning.text", "text": "step", "index": 0}]}
 
 
@@ -121,21 +97,9 @@ def test_accumulate_streaming_thinking_concatenates_chunks():
 def test_extract_reasoning_replay_one_block_reasoning_details():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {"reasoning_details": [{"type": "reasoning.text", "format": "anthropic-claude-v1", "index": 0}]},
-    )
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {"reasoning_details": [{"type": "reasoning.text", "text": "Let me ", "format": "unknown", "index": 0}]},
-    )
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {"reasoning_details": [{"type": "reasoning.text", "text": "think.", "format": "unknown", "index": 0}]},
-    )
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "format": "anthropic-claude-v1", "index": 0}]})
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "text": "Let me ", "format": "unknown", "index": 0}]})
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "text": "think.", "format": "unknown", "index": 0}]})
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     assert "reasoning" not in replay
     assert len(replay["reasoning_details"]) == 1
@@ -157,50 +121,25 @@ def test_extract_reasoning_replay_streaming_ignores_snapshot():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
     sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "text": "a", "index": 0}]})
-    replay = sn.extract_reasoning_replay_from_response(
-        streaming_text="".join(parts),
-        streaming_meta=meta,
-        sync_message={
-            "reasoning": "duplicate",
-            "reasoning_details": [
-                {"type": "reasoning.text", "text": "b", "index": 0},
-                {"type": "reasoning.text", "text": "c", "index": 0},
-            ],
-        },
-    )
+    replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta, sync_message={"reasoning": "duplicate", "reasoning_details": [{"type": "reasoning.text", "text": "b", "index": 0}, {"type": "reasoning.text", "text": "c", "index": 0}]})
     assert replay == {"reasoning_details": [{"type": "reasoning.text", "text": "a", "index": 0}]}
 
 
 def test_merge_reasoning_details_merges_same_index():
-    merged = sn._merge_reasoning_details(
-        [
-            {"type": "reasoning.text", "text": "Let me ", "format": "unknown", "index": 0},
-            {"type": "reasoning.text", "text": "think.", "format": "unknown", "index": 0},
-        ]
-    )
+    merged = sn._merge_reasoning_details([{"type": "reasoning.text", "text": "Let me ", "format": "unknown", "index": 0}, {"type": "reasoning.text", "text": "think.", "format": "unknown", "index": 0}])
     assert len(merged) == 1
     assert merged[0]["text"] == "Let me think."
     assert merged[0]["format"] == "unknown"
 
 
 def test_merge_reasoning_details_preserves_signature_from_later_fragment():
-    merged = sn._merge_reasoning_details(
-        [
-            {"type": "reasoning.text", "text": "step ", "index": 0},
-            {"type": "reasoning.text", "text": "two", "index": 0, "signature": "sig-abc"},
-        ]
-    )
+    merged = sn._merge_reasoning_details([{"type": "reasoning.text", "text": "step ", "index": 0}, {"type": "reasoning.text", "text": "two", "index": 0, "signature": "sig-abc"}])
     assert merged[0]["text"] == "step two"
     assert merged[0]["signature"] == "sig-abc"
 
 
 def test_merge_reasoning_details_concatenates_encrypted_data():
-    merged = sn._merge_reasoning_details(
-        [
-            {"type": "reasoning.encrypted", "data": "abc", "format": "anthropic-claude-v1", "index": 1},
-            {"type": "reasoning.encrypted", "data": "def", "format": "anthropic-claude-v1", "index": 1},
-        ]
-    )
+    merged = sn._merge_reasoning_details([{"type": "reasoning.encrypted", "data": "abc", "format": "anthropic-claude-v1", "index": 1}, {"type": "reasoning.encrypted", "data": "def", "format": "anthropic-claude-v1", "index": 1}])
     assert len(merged) == 1
     assert merged[0]["data"] == "abcdef"
     assert merged[0]["format"] == "anthropic-claude-v1"
@@ -209,26 +148,8 @@ def test_merge_reasoning_details_concatenates_encrypted_data():
 def test_streaming_replay_includes_encrypted_with_text():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {"reasoning_details": [{"type": "reasoning.text", "text": "think", "index": 0, "format": "anthropic-claude-v1"}]},
-    )
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {
-            "reasoning_details": [
-                {
-                    "type": "reasoning.encrypted",
-                    "data": "opaque-blob",
-                    "format": "anthropic-claude-v1",
-                    "index": 1,
-                    "id": "enc-1",
-                }
-            ]
-        },
-    )
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "text": "think", "index": 0, "format": "anthropic-claude-v1"}]})
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.encrypted", "data": "opaque-blob", "format": "anthropic-claude-v1", "index": 1, "id": "enc-1"}]})
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     assert len(replay["reasoning_details"]) == 2
     assert replay["reasoning_details"][0]["type"] == "reasoning.text"
@@ -240,21 +161,9 @@ def test_streaming_replay_includes_encrypted_with_text():
 def test_streaming_replay_encrypted_only():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {
-            "reasoning_details": [
-                {"type": "reasoning.encrypted", "data": "only-encrypted", "format": "google-gemini-v1", "index": 0}
-            ]
-        },
-    )
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.encrypted", "data": "only-encrypted", "format": "google-gemini-v1", "index": 0}]})
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
-    assert replay == {
-        "reasoning_details": [
-            {"type": "reasoning.encrypted", "data": "only-encrypted", "format": "google-gemini-v1", "index": 0}
-        ]
-    }
+    assert replay == {"reasoning_details": [{"type": "reasoning.encrypted", "data": "only-encrypted", "format": "google-gemini-v1", "index": 0}]}
 
 
 def test_extract_reasoning_replay_disabled():
@@ -267,23 +176,14 @@ def test_extract_reasoning_replay_disabled():
 
 
 def test_reasoning_replay_from_assistant_response():
-    response = {
-        "role": "assistant",
-        "content": "hi",
-        "reasoning": "think",
-        "tool_calls": [{"id": "1"}],
-    }
+    response = {"role": "assistant", "content": "hi", "reasoning": "think", "tool_calls": [{"id": "1"}]}
     assert sn.reasoning_replay_from_assistant_response(response) == {"reasoning": "think"}
 
 
 def test_think_tag_stream_splitter_simple():
     splitter = sn.ThinkTagStreamSplitter()
     out = splitter.feed("Hello <think>analyzing formula</think> world")
-    assert out == [
-        (False, "Hello "),
-        (True, "analyzing formula"),
-        (False, " world"),
-    ]
+    assert out == [(False, "Hello "), (True, "analyzing formula"), (False, " world")]
     assert splitter.flush() == []
 
 
@@ -324,11 +224,7 @@ def test_think_tag_stream_splitter_trailing_buffer_flush():
 
 
 @pytest.mark.parametrize(
-    "value, expected, expected_2",
-    [
-        pytest.param("<think>step 1\nstep 2</think>The final answer is 42.", "The final answer is 42.", "step 1\nstep 2", id="test_strip_think_tags"),
-        pytest.param("<think>only thinking here", "", "only thinking here", id="test_strip_think_tags_unclosed"),
-    ],
+    "value, expected, expected_2", [pytest.param("<think>step 1\nstep 2</think>The final answer is 42.", "The final answer is 42.", "step 1\nstep 2", id="test_strip_think_tags"), pytest.param("<think>only thinking here", "", "only thinking here", id="test_strip_think_tags_unclosed")]
 )
 def test_strip_think_tags(value, expected, expected_2):
     clean, thinking = sn.strip_think_tags(value)
@@ -341,26 +237,13 @@ def test_strip_think_tags_no_tags():
     assert clean == "Direct output without tags."
     assert thinking is None
 
-@pytest.mark.parametrize(
-    ("same_index", "expected_fn"),
-    [
-        pytest.param(False, lambda n: [f"x{i}" for i in range(n)], id="distinct_indices"),
-        pytest.param(True, lambda n: ["x" * n], id="same_index_merged"),
-    ],
-)
-def test_streaming_replay_encrypted_fragments_past_shape_dim(
-    same_index: bool, expected_fn: Callable[[int], list[str]]
-) -> None:
+
+@pytest.mark.parametrize(("same_index", "expected_fn"), [pytest.param(False, lambda n: [f"x{i}" for i in range(n)], id="distinct_indices"), pytest.param(True, lambda n: ["x" * n], id="same_index_merged")])
+def test_streaming_replay_encrypted_fragments_past_shape_dim(same_index: bool, expected_fn: Callable[[int], list[str]]) -> None:
     from plugin.framework.deal_shim import DEAL_MAX_SHAPE_DIM
 
     n = DEAL_MAX_SHAPE_DIM + 1
-    meta = {
-        "source": "reasoning_details",
-        "detail_fragments": [
-            {"type": "reasoning.encrypted", "data": "x" if same_index else f"x{i}", "index": 0 if same_index else i}
-            for i in range(n)
-        ],
-    }
+    meta = {"source": "reasoning_details", "detail_fragments": [{"type": "reasoning.encrypted", "data": "x" if same_index else f"x{i}", "index": 0 if same_index else i} for i in range(n)]}
     replay = sn._streaming_replay("", meta)
     assert isinstance(replay, dict)
     details = replay.get("reasoning_details", [])
@@ -369,31 +252,13 @@ def test_streaming_replay_encrypted_fragments_past_shape_dim(
 
 def test_iterate_sse_skips_comments_blanks_and_keeps_data_and_raw_json():
     """SSE comments / blank lines are dropped; data: and raw JSON lines are payloads."""
-    stream = create_mock_http_response(
-        sse_lines=[
-            b": keep-alive",
-            b"",
-            b'data: {"choices": [{"delta": {"content": "Hi"}}]}',
-            b"data: [DONE]",
-            b'{"choices": [{"delta": {"content": "raw"}}]}',
-        ]
-    )
-    assert list(iterate_sse(stream)) == [
-        '{"choices": [{"delta": {"content": "Hi"}}]}',
-        "[DONE]",
-        '{"choices": [{"delta": {"content": "raw"}}]}',
-    ]
+    stream = create_mock_http_response(sse_lines=[b": keep-alive", b"", b'data: {"choices": [{"delta": {"content": "Hi"}}]}', b"data: [DONE]", b'{"choices": [{"delta": {"content": "raw"}}]}'])
+    assert list(iterate_sse(stream)) == ['{"choices": [{"delta": {"content": "Hi"}}]}', "[DONE]", '{"choices": [{"delta": {"content": "raw"}}]}']
 
 
 def test_iterate_sse_truncated_and_non_utf8_lines_still_yield_later_payloads():
     """A truncated data: line is still yielded (JSON decode is the client's job)."""
-    stream = create_mock_http_response(
-        sse_lines=[
-            b'data: {"choices": [{"delta": {"content": "hel',
-            b'data: {"choices": [{"delta": {"content": "lo"}}]}',
-            b"data: [DONE]",
-        ]
-    )
+    stream = create_mock_http_response(sse_lines=[b'data: {"choices": [{"delta": {"content": "hel', b'data: {"choices": [{"delta": {"content": "lo"}}]}', b"data: [DONE]"])
     payloads = list(iterate_sse(stream))
     assert payloads[0].startswith('{"choices":')
     assert '"hel' in payloads[0]
@@ -410,25 +275,8 @@ def test_streaming_replay_reasoning_details_not_truncated_preserves_signature():
     long_text = "R" * 32010
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {
-            "reasoning": long_text,
-            "reasoning_details": [
-                {"type": "reasoning.text", "text": long_text, "format": "anthropic-claude-v1", "index": 0}
-            ],
-        },
-    )
-    sn.accumulate_streaming_thinking(
-        parts,
-        meta,
-        {
-            "reasoning_details": [
-                {"type": "reasoning.text", "signature": "sig-full-123", "format": "anthropic-claude-v1", "index": 0}
-            ]
-        },
-    )
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning": long_text, "reasoning_details": [{"type": "reasoning.text", "text": long_text, "format": "anthropic-claude-v1", "index": 0}]})
+    sn.accumulate_streaming_thinking(parts, meta, {"reasoning_details": [{"type": "reasoning.text", "signature": "sig-full-123", "format": "anthropic-claude-v1", "index": 0}]})
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     details = replay.get("reasoning_details", [])
     assert len(details) == 1
@@ -441,59 +289,20 @@ def test_streaming_replay_keeps_each_signed_reasoning_block():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
     deltas = [
-        {
-            "reasoning": "A1",
-            "reasoning_details": [
-                {"type": "reasoning.text", "text": "A1", "format": "anthropic-claude-v1", "index": 0}
-            ],
-        },
-        {
-            "reasoning_details": [
-                {"type": "reasoning.text", "signature": "sigA", "format": "anthropic-claude-v1", "index": 0}
-            ]
-        },
-        {
-            "reasoning_details": [
-                {"type": "reasoning.encrypted", "data": "RED", "format": "anthropic-claude-v1", "index": 1}
-            ]
-        },
-        {
-            "reasoning": "B1",
-            "reasoning_details": [
-                {"type": "reasoning.text", "text": "B1", "format": "anthropic-claude-v1", "index": 2}
-            ],
-        },
-        {
-            "reasoning_details": [
-                {"type": "reasoning.text", "signature": "sigB", "format": "anthropic-claude-v1", "index": 2}
-            ]
-        },
+        {"reasoning": "A1", "reasoning_details": [{"type": "reasoning.text", "text": "A1", "format": "anthropic-claude-v1", "index": 0}]},
+        {"reasoning_details": [{"type": "reasoning.text", "signature": "sigA", "format": "anthropic-claude-v1", "index": 0}]},
+        {"reasoning_details": [{"type": "reasoning.encrypted", "data": "RED", "format": "anthropic-claude-v1", "index": 1}]},
+        {"reasoning": "B1", "reasoning_details": [{"type": "reasoning.text", "text": "B1", "format": "anthropic-claude-v1", "index": 2}]},
+        {"reasoning_details": [{"type": "reasoning.text", "signature": "sigB", "format": "anthropic-claude-v1", "index": 2}]},
     ]
     for delta in deltas:
         sn.accumulate_streaming_thinking(parts, meta, delta)
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     assert replay == {
         "reasoning_details": [
-            {
-                "type": "reasoning.text",
-                "text": "A1",
-                "format": "anthropic-claude-v1",
-                "index": 0,
-                "signature": "sigA",
-            },
-            {
-                "type": "reasoning.encrypted",
-                "data": "RED",
-                "format": "anthropic-claude-v1",
-                "index": 1,
-            },
-            {
-                "type": "reasoning.text",
-                "text": "B1",
-                "format": "anthropic-claude-v1",
-                "index": 2,
-                "signature": "sigB",
-            },
+            {"type": "reasoning.text", "text": "A1", "format": "anthropic-claude-v1", "index": 0, "signature": "sigA"},
+            {"type": "reasoning.encrypted", "data": "RED", "format": "anthropic-claude-v1", "index": 1},
+            {"type": "reasoning.text", "text": "B1", "format": "anthropic-claude-v1", "index": 2, "signature": "sigB"},
         ]
     }
 
@@ -502,66 +311,18 @@ def test_streaming_replay_keeps_summary_blocks_unmodified():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
     deltas = [
-        {
-            "reasoning_details": [
-                {
-                    "type": "reasoning.summary",
-                    "summary": "S0",
-                    "id": "rs_1",
-                    "format": "openai-responses-v1",
-                    "index": 0,
-                }
-            ]
-        },
-        {
-            "reasoning_details": [
-                {
-                    "type": "reasoning.summary",
-                    "summary": "S1",
-                    "id": "rs_1",
-                    "format": "openai-responses-v1",
-                    "index": 1,
-                }
-            ]
-        },
-        {
-            "reasoning_details": [
-                {
-                    "type": "reasoning.encrypted",
-                    "data": "ENC",
-                    "id": "rs_1",
-                    "format": "openai-responses-v1",
-                    "index": 2,
-                }
-            ]
-        },
+        {"reasoning_details": [{"type": "reasoning.summary", "summary": "S0", "id": "rs_1", "format": "openai-responses-v1", "index": 0}]},
+        {"reasoning_details": [{"type": "reasoning.summary", "summary": "S1", "id": "rs_1", "format": "openai-responses-v1", "index": 1}]},
+        {"reasoning_details": [{"type": "reasoning.encrypted", "data": "ENC", "id": "rs_1", "format": "openai-responses-v1", "index": 2}]},
     ]
     for delta in deltas:
         sn.accumulate_streaming_thinking(parts, meta, delta)
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     assert replay == {
         "reasoning_details": [
-            {
-                "type": "reasoning.summary",
-                "summary": "S0",
-                "id": "rs_1",
-                "format": "openai-responses-v1",
-                "index": 0,
-            },
-            {
-                "type": "reasoning.summary",
-                "summary": "S1",
-                "id": "rs_1",
-                "format": "openai-responses-v1",
-                "index": 1,
-            },
-            {
-                "type": "reasoning.encrypted",
-                "data": "ENC",
-                "id": "rs_1",
-                "format": "openai-responses-v1",
-                "index": 2,
-            },
+            {"type": "reasoning.summary", "summary": "S0", "id": "rs_1", "format": "openai-responses-v1", "index": 0},
+            {"type": "reasoning.summary", "summary": "S1", "id": "rs_1", "format": "openai-responses-v1", "index": 1},
+            {"type": "reasoning.encrypted", "data": "ENC", "id": "rs_1", "format": "openai-responses-v1", "index": 2},
         ]
     }
 
@@ -576,54 +337,20 @@ def test_streaming_replay_keeps_summary_blocks_unmodified():
                 {"reasoning_details": [{"type": "reasoning.text", "text": "think.", "format": "unknown", "index": 0}]},
                 {"reasoning_details": [{"type": "reasoning.text", "signature": "sig-0", "format": "unknown", "index": 0}]},
             ],
-            {
-                "reasoning_details": [
-                    {
-                        "type": "reasoning.text",
-                        "format": "anthropic-claude-v1",
-                        "index": 0,
-                        "text": "Let me think.",
-                        "signature": "sig-0",
-                    }
-                ]
-            },
+            {"reasoning_details": [{"type": "reasoning.text", "format": "anthropic-claude-v1", "index": 0, "text": "Let me think.", "signature": "sig-0"}]},
             id="single_block_fragments_format_and_signature",
         ),
         pytest.param(
-            [
-                {"thinking": "sum"},
-                {"reasoning_details": [{"type": "reasoning.encrypted", "data": "e0", "index": 0}]},
-                {"reasoning_details": [{"type": "reasoning.encrypted", "data": "e1", "index": 1}]},
-            ],
-            {
-                "reasoning_details": [
-                    {"index": 0, "type": "reasoning.text", "text": "sum"},
-                    {"type": "reasoning.encrypted", "data": "e0", "index": 0},
-                    {"type": "reasoning.encrypted", "data": "e1", "index": 1},
-                ]
-            },
+            [{"thinking": "sum"}, {"reasoning_details": [{"type": "reasoning.encrypted", "data": "e0", "index": 0}]}, {"reasoning_details": [{"type": "reasoning.encrypted", "data": "e1", "index": 1}]}],
+            {"reasoning_details": [{"index": 0, "type": "reasoning.text", "text": "sum"}, {"type": "reasoning.encrypted", "data": "e0", "index": 0}, {"type": "reasoning.encrypted", "data": "e1", "index": 1}]},
             id="responses_thinking_with_encrypted_blobs",
         ),
         pytest.param(
-            [
-                {"reasoning_details": [{"type": "reasoning.text", "format": "unknown", "index": 0}]},
-                {"reasoning": "hi"},
-                {"reasoning": " there"},
-            ],
-            {
-                "reasoning_details": [
-                    {"type": "reasoning.text", "format": "unknown", "index": 0, "text": "hi there"}
-                ]
-            },
+            [{"reasoning_details": [{"type": "reasoning.text", "format": "unknown", "index": 0}]}, {"reasoning": "hi"}, {"reasoning": " there"}],
+            {"reasoning_details": [{"type": "reasoning.text", "format": "unknown", "index": 0, "text": "hi there"}]},
             id="metadata_only_details_with_reasoning_strings",
         ),
-        pytest.param(
-            [
-                {"reasoning_details": [{"type": "reasoning.text", "format": "unknown", "index": 0}]},
-            ],
-            {},
-            id="metadata_only_without_text_not_replayed",
-        ),
+        pytest.param([{"reasoning_details": [{"type": "reasoning.text", "format": "unknown", "index": 0}]}], {}, id="metadata_only_without_text_not_replayed"),
     ],
 )
 def test_streaming_replay_single_block_shapes(deltas, expected):
@@ -652,13 +379,7 @@ def test_streaming_replay_index_null_joins_and_sorts():
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
     assert replay == {
         "reasoning_details": [
-            {
-                "type": "reasoning.text",
-                "format": "anthropic-claude-v1",
-                "index": None,
-                "text": "Let me think.",
-                "signature": "sig-0",
-            },
+            {"type": "reasoning.text", "format": "anthropic-claude-v1", "index": None, "text": "Let me think.", "signature": "sig-0"},
             {"type": "reasoning.encrypted", "data": "ENC0", "index": None},
             {"type": "reasoning.encrypted", "data": "ENC1", "index": None},
             {"type": "reasoning.encrypted", "data": "ENC2", "index": 1},
@@ -706,22 +427,11 @@ def test_streaming_replay_unindexed_keeps_indexed_block_separate_and_handles_non
     for delta in deltas:
         sn.accumulate_streaming_thinking(parts, meta, delta)
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
-    assert replay == {
-        "reasoning_details": [
-            {"type": "reasoning.text", "text": "Signed", "signature": "sig-0", "index": 0},
-            {"type": "reasoning.text", "text": "Unindexed", "index": None},
-            {"type": "reasoning.text", "text": "Odd", "index": "bad"},
-        ]
-    }
+    assert replay == {"reasoning_details": [{"type": "reasoning.text", "text": "Signed", "signature": "sig-0", "index": 0}, {"type": "reasoning.text", "text": "Unindexed", "index": None}, {"type": "reasoning.text", "text": "Odd", "index": "bad"}]}
 
 
 def test_sync_replay_keeps_unindexed_whole_blocks_separate():
-    details = [
-        {"type": "reasoning.text", "text": "A"},
-        {"type": "reasoning.text", "text": "B", "signature": "sig-b"},
-        {"type": "reasoning.summary", "summary": "S1"},
-        {"type": "reasoning.summary", "summary": "S2"},
-    ]
+    details = [{"type": "reasoning.text", "text": "A"}, {"type": "reasoning.text", "text": "B", "signature": "sig-b"}, {"type": "reasoning.summary", "summary": "S1"}, {"type": "reasoning.summary", "summary": "S2"}]
     replay = sn.extract_reasoning_replay_from_response(sync_message={"reasoning_details": details})
     assert replay == {"reasoning_details": details}
 
@@ -729,21 +439,11 @@ def test_sync_replay_keeps_unindexed_whole_blocks_separate():
 def test_streaming_replay_second_pass_is_idempotent_for_mixed_unindexed_and_indexed():
     parts: list[str] = []
     meta = sn.new_streaming_thinking_meta()
-    deltas = [
-        {"reasoning_details": [{"type": "reasoning.text", "text": "A"}]},
-        {"reasoning_details": [{"type": "reasoning.text", "text": "X", "index": 1}]},
-        {"reasoning_details": [{"type": "reasoning.text", "text": "B"}]},
-    ]
+    deltas = [{"reasoning_details": [{"type": "reasoning.text", "text": "A"}]}, {"reasoning_details": [{"type": "reasoning.text", "text": "X", "index": 1}]}, {"reasoning_details": [{"type": "reasoning.text", "text": "B"}]}]
     for delta in deltas:
         sn.accumulate_streaming_thinking(parts, meta, delta)
     replay = sn.extract_reasoning_replay_from_response(streaming_text="".join(parts), streaming_meta=meta)
-    assert replay == {
-        "reasoning_details": [
-            {"type": "reasoning.text", "text": "A"},
-            {"type": "reasoning.text", "text": "B"},
-            {"type": "reasoning.text", "text": "X", "index": 1},
-        ]
-    }
+    assert replay == {"reasoning_details": [{"type": "reasoning.text", "text": "A"}, {"type": "reasoning.text", "text": "B"}, {"type": "reasoning.text", "text": "X", "index": 1}]}
     assert sn.reasoning_replay_from_assistant_response(replay) == replay
 
 
@@ -764,13 +464,7 @@ def test_streaming_replay_zero_max_chars_unlimited(monkeypatch):
 
 
 def test_thinking_text_from_delta_handles_none_and_non_string():
-    delta = {
-        "reasoning_details": [
-            {"type": "reasoning.text", "text": None},
-            {"type": "reasoning.text", "text": 5},
-            {"type": "reasoning.summary", "summary": None},
-        ]
-    }
+    delta = {"reasoning_details": [{"type": "reasoning.text", "text": None}, {"type": "reasoning.text", "text": 5}, {"type": "reasoning.summary", "summary": None}]}
     assert sn._thinking_text_from_delta(delta) == ""
 
 
@@ -822,10 +516,7 @@ def test_think_tag_splitter_partial_close_flush_is_content():
 def test_think_tag_splitter_literal_close_after_open_is_content():
     splitter = sn.ThinkTagStreamSplitter()
     out = splitter.feed("<think>hidden</think>Explain the </think> tag")
-    assert out == [
-        (True, "hidden"),
-        (False, "Explain the </think> tag"),
-    ]
+    assert out == [(True, "hidden"), (False, "Explain the </think> tag")]
     assert splitter.flush() == []
 
 

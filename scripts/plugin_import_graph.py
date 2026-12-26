@@ -47,9 +47,7 @@ def _module_level_import_nodes(tree: ast.AST) -> list[ast.AST]:
                     elif isinstance(handler.type, ast.Name):
                         handler_names.append(handler.type.id)
                     elif isinstance(handler.type, ast.Tuple):
-                        handler_names.extend(
-                            elt.id for elt in handler.type.elts if isinstance(elt, ast.Name)
-                        )
+                        handler_names.extend(elt.id for elt in handler.type.elts if isinstance(elt, ast.Name))
                 # Optional imports (Cython accelerator, generated manifest, etc.)
                 if "ImportError" in handler_names or "ModuleNotFoundError" in handler_names:
                     walk(stmt.orelse)
@@ -67,15 +65,9 @@ def _module_level_import_nodes(tree: ast.AST) -> list[ast.AST]:
     return nodes
 
 
-def _resolved_import_from_module(
-    path: Path | str, node: ast.ImportFrom, repo_root: Path | str | None = None
-) -> str | None:
+def _resolved_import_from_module(path: Path | str, node: ast.ImportFrom, repo_root: Path | str | None = None) -> str | None:
     p = Path(path).resolve()
-    root = (
-        Path(repo_root).resolve()
-        if repo_root is not None
-        else Path(__file__).resolve().parents[1]
-    )
+    root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[1]
     try:
         pkg_parts = p.relative_to(root).with_suffix("").parts
     except ValueError:
@@ -104,9 +96,7 @@ def dotted_module_name(rel: str) -> str | None:
     return ".".join(parts)
 
 
-def _collect_imports(
-    path: Path | str, repo_root: Path | str | None, *, any_scope: bool
-) -> set[str]:
+def _collect_imports(path: Path | str, repo_root: Path | str | None, *, any_scope: bool) -> set[str]:
     p = Path(path)
     try:
         tree = ast.parse(p.read_text(encoding="utf-8", errors="replace"), filename=str(p))
@@ -140,16 +130,10 @@ def module_level_imports(path: Path | str, repo_root: Path | str | None = None) 
 
 def plugin_imports_any_scope(path: Path | str, repo_root: Path | str | None = None) -> set[str]:
     """Return dotted ``plugin.*`` module names imported at any scope in ``path``."""
-    return {
-        m
-        for m in _collect_imports(path, repo_root, any_scope=True)
-        if m == "plugin" or m.startswith("plugin.")
-    }
+    return {m for m in _collect_imports(path, repo_root, any_scope=True) if m == "plugin" or m.startswith("plugin.")}
 
 
-def missing_module_level_plugin_imports(
-    repo_root: Path | str, shipped: set[str] | list[str]
-) -> list[str]:
+def missing_module_level_plugin_imports(repo_root: Path | str, shipped: set[str] | list[str]) -> list[str]:
     root = Path(repo_root)
     # collect_files returns os.sep paths; module candidates use "/".
     shipped_set = {str(s).replace("\\", "/") for s in shipped}
@@ -165,9 +149,7 @@ def missing_module_level_plugin_imports(
         for node in _module_level_import_nodes(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name.startswith("plugin.") and not _is_shipped_plugin_module(
-                        alias.name, shipped_set
-                    ):
+                    if alias.name.startswith("plugin.") and not _is_shipped_plugin_module(alias.name, shipped_set):
                         missing.append(f"{rel} -> import {alias.name}")
                 continue
             if not isinstance(node, ast.ImportFrom):
@@ -190,9 +172,7 @@ def missing_module_level_plugin_imports(
     return missing
 
 
-def missing_dual_install_imports(
-    repo_root: Path | str, shipped: set[str] | list[str]
-) -> list[str]:
+def missing_dual_install_imports(repo_root: Path | str, shipped: set[str] | list[str]) -> list[str]:
     root = Path(repo_root)
     shipped_set = set(shipped)
     init_path = root / "plugin" / "chatbot" / "__init__.py"

@@ -237,13 +237,7 @@ def accepted_effort_body(provider: str | None, endpoint: str, body: bytes) -> by
     return body
 
 
-def remember_accepted_effort(
-    endpoint: str,
-    first_body: bytes | str,
-    body: bytes | str,
-    *,
-    parameter_unsupported: bool = False,
-) -> None:
+def remember_accepted_effort(endpoint: str, first_body: bytes | str, body: bytes | str, *, parameter_unsupported: bool = False) -> None:
     """Record that *body* succeeded after *first_body*'s effort got HTTP 400."""
     key = _effort_key(endpoint, first_body)
     if key is None:
@@ -305,13 +299,7 @@ def cache_route(provider: str, session_id: str | None) -> tuple[dict[str, Any], 
 
 
 # Named UI / tool values → OpenRouter / Gemini aspect_ratio strings.
-_NAMED_ASPECT_RATIOS: dict[str, str] = {
-    "square": "1:1",
-    "landscape_16_9": "16:9",
-    "portrait_9_16": "9:16",
-    "landscape_3_2": "3:2",
-    "portrait_2_3": "2:3",
-}
+_NAMED_ASPECT_RATIOS: dict[str, str] = {"square": "1:1", "landscape_16_9": "16:9", "portrait_9_16": "9:16", "landscape_3_2": "3:2", "portrait_2_3": "2:3"}
 
 # Closest-match table for WxH. min() picks the nearest ratio, so order
 # matters only when two ratios are exactly the same distance.
@@ -523,7 +511,7 @@ class BaseProviderShim:
         return "POST", path, json.dumps(data).encode("utf-8"), headers if headers is not None else self.client.headers()
 
     def _chat_payload(
-        self, messages: list[dict[str, Any]], max_tokens: int, temperature: float | None, tools: list[dict[str, Any]] | None, stream: bool, model_name: str | None, response_format: dict[str, Any] | None, chat_extra: dict[str, Any] | None = None, tool_choice: str | None = None,
+        self, messages: list[dict[str, Any]], max_tokens: int, temperature: float | None, tools: list[dict[str, Any]] | None, stream: bool, model_name: str | None, response_format: dict[str, Any] | None, chat_extra: dict[str, Any] | None = None, tool_choice: str | None = None
     ) -> dict[str, Any]:
         # Omit top_p so models that reject temperature and top_p together use server default.
         data: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "stream": stream}

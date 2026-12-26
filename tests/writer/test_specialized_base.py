@@ -44,15 +44,7 @@ def test_index_error_out_of_bounds() -> None:
     assert index_error(0, 0, "footnote") is not None
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        {"rows": 3, "note": "café"},
-        ["a", "b"],
-        42,
-        True,
-    ],
-)
+@pytest.mark.parametrize("value", [{"rows": 3, "note": "café"}, ["a", "b"], 42, True])
 def test_workflow_finished_turns_structured_answer_into_json_text(value: Any) -> None:
     out = SpecializedWorkflowFinished().execute(MagicMock(), answer=value)
     assert isinstance(out["answer"], str)

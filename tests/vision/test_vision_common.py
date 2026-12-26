@@ -11,19 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.vision.vision_common import (
-    MAX_TABLE_ROWS,
-    bbox_to_xywh,
-    css_inline_unavailable_result,
-    detect_vision_input_format,
-    docling_document_timeout,
-    is_css_inline_import_error,
-    merge_vision_params,
-    resolve_engine,
-    root_exception_message,
-    table_from_span_cells,
-    table_to_tsv_lines,
-)
+from plugin.vision.vision_common import MAX_TABLE_ROWS, bbox_to_xywh, css_inline_unavailable_result, detect_vision_input_format, docling_document_timeout, is_css_inline_import_error, merge_vision_params, resolve_engine, root_exception_message, table_from_span_cells, table_to_tsv_lines
 
 
 def test_detect_vision_input_format_pdf_magic():
@@ -70,17 +58,7 @@ def test_removed_vision_keys_in_config_do_not_block_other_vision_settings(tmp_pa
     finally:
         reset_config_for_tests()
 
-    for removed in (
-        "insert_mode",
-        "rapidocr_detect_orientation",
-        "table_mode",
-        "do_cell_matching",
-        "device",
-        "layout_model",
-        "create_orphan_clusters",
-        "do_formula_enrichment",
-        "do_code_enrichment",
-    ):
+    for removed in ("insert_mode", "rapidocr_detect_orientation", "table_mode", "do_cell_matching", "device", "layout_model", "create_orphan_clusters", "do_formula_enrichment", "do_code_enrichment"):
         assert removed not in merged
     assert merged["ocr_backend"] == "tesseract"
     assert merged["quality"] == "accurate"
@@ -91,13 +69,8 @@ def test_removed_vision_keys_in_config_do_not_block_other_vision_settings(tmp_pa
     pipeline_opts = MagicMock()
     pipeline_opts.table_structure_options = SimpleNamespace(mode=None, do_cell_matching=False)
     pipeline_opts.layout_options = SimpleNamespace(create_orphan_clusters=False, model_spec=None)
-    fake_pipeline_mod = SimpleNamespace(
-        TableFormerMode=SimpleNamespace(ACCURATE="accurate_mode"),
-        AcceleratorOptions=MagicMock(),
-    )
-    fake_stage_mod = SimpleNamespace(
-        OBJECT_DETECTION_LAYOUT_HERON=SimpleNamespace(model_spec="heron_spec"),
-    )
+    fake_pipeline_mod = SimpleNamespace(TableFormerMode=SimpleNamespace(ACCURATE="accurate_mode"), AcceleratorOptions=MagicMock())
+    fake_stage_mod = SimpleNamespace(OBJECT_DETECTION_LAYOUT_HERON=SimpleNamespace(model_spec="heron_spec"))
     real_import = importlib.import_module
 
     def fake_import(name, *args, **kwargs):
@@ -131,9 +104,7 @@ def test_css_inline_unavailable_result():
 
 def test_merge_vision_params_logs_config_read_failure():
     # Config read failures are logged, and the template params still apply.
-    with patch("plugin.framework.config.get_config", side_effect=Exception("config read failed")), patch(
-        "plugin.vision.vision_common.log.exception"
-    ) as mock_log:
+    with patch("plugin.framework.config.get_config", side_effect=Exception("config read failed")), patch("plugin.vision.vision_common.log.exception") as mock_log:
         merged = merge_vision_params({"ocr_backend": "tesseract"})
         assert merged["ocr_backend"] == "tesseract"
         mock_log.assert_called_once()
@@ -149,16 +120,7 @@ def test_resolve_engine_valid_and_unknown():
 
 @pytest.mark.parametrize(
     ("params", "expected"),
-    [
-        ({}, 0.0),
-        ({"document_timeout": None}, 0.0),
-        ({"document_timeout": "abc"}, 0.0),
-        ({"document_timeout": float("nan")}, 0.0),
-        ({"document_timeout": float("inf")}, 0.0),
-        ({"document_timeout": -5}, 0.0),
-        ({"document_timeout": "120"}, 120.0),
-        ({"document_timeout": 240}, 240.0),
-    ],
+    [({}, 0.0), ({"document_timeout": None}, 0.0), ({"document_timeout": "abc"}, 0.0), ({"document_timeout": float("nan")}, 0.0), ({"document_timeout": float("inf")}, 0.0), ({"document_timeout": -5}, 0.0), ({"document_timeout": "120"}, 120.0), ({"document_timeout": 240}, 240.0)],
 )
 def test_docling_document_timeout_invalid_values_mean_no_limit(params, expected):
     assert docling_document_timeout(params) == expected
@@ -166,10 +128,7 @@ def test_docling_document_timeout_invalid_values_mean_no_limit(params, expected)
 
 def test_table_to_tsv_lines_preserves_empty_cells():
     # table_to_tsv_lines must preserve empty cells so columns stay aligned.
-    table = {
-        "columns": ["Col1", "", "Col3"],
-        "rows": [["A", "", "C"], ["D", "E", ""]],
-    }
+    table = {"columns": ["Col1", "", "Col3"], "rows": [["A", "", "C"], ["D", "E", ""]]}
     lines = table_to_tsv_lines(table)
     assert lines == ["Col1\t\tCol3", "A\t\tC", "D\tE\t"]
 
@@ -254,11 +213,7 @@ def test_table_from_span_cells_skips_dropped_rows_and_tracks_total():
         def text(self) -> str:
             raise AssertionError("dropped row cell should not be read")
 
-    cells = [
-        {"start_row_offset_idx": 0, "start_col_offset_idx": 0, "text": "Header"},
-        {"start_row_offset_idx": MAX_TABLE_ROWS, "start_col_offset_idx": 0, "text": "LastKept"},
-        _DroppedCell(),
-    ]
+    cells = [{"start_row_offset_idx": 0, "start_col_offset_idx": 0, "text": "Header"}, {"start_row_offset_idx": MAX_TABLE_ROWS, "start_col_offset_idx": 0, "text": "LastKept"}, _DroppedCell()]
     exact = table_from_span_cells(cells[:2], MAX_TABLE_ROWS + 1, 1, name="exact")
     assert exact is not None
     assert len(exact["rows"]) == MAX_TABLE_ROWS
@@ -286,29 +241,12 @@ def test_root_exception_message_unwraps_cause_chain():
 
 
 def test_merge_vision_params_reads_ocr_engine_settings():
-    values = {
-        "vision.ocr_backend": "tesseract",
-        "vision.lang": "de",
-        "vision.quality": "accurate",
-        "vision.text_score": 0.75,
-        "vision.document_timeout": 120,
-    }
+    values = {"vision.ocr_backend": "tesseract", "vision.lang": "de", "vision.quality": "accurate", "vision.text_score": 0.75, "vision.document_timeout": 120}
     with patch("plugin.framework.config.get_config", side_effect=lambda k: values.get(k)):
         merged = merge_vision_params(None)
-        assert merged == {
-            "ocr_backend": "tesseract",
-            "quality": "accurate",
-            "text_score": 0.75,
-            "document_timeout": 120,
-        }
+        assert merged == {"ocr_backend": "tesseract", "quality": "accurate", "text_score": 0.75, "document_timeout": 120}
         overridden = merge_vision_params({"rapidocr_model_size": "tiny"})
-        assert overridden == {
-            "ocr_backend": "tesseract",
-            "quality": "accurate",
-            "text_score": 0.75,
-            "document_timeout": 120,
-            "rapidocr_model_size": "tiny",
-        }
+        assert overridden == {"ocr_backend": "tesseract", "quality": "accurate", "text_score": 0.75, "document_timeout": 120, "rapidocr_model_size": "tiny"}
 
 
 def test_resolve_delete_image_after_insert():
@@ -344,15 +282,7 @@ def test_vision_bool_strict_parsing():
     assert fallback_engine_enabled({"fallback_engine": "none"}) is True
 
 
-@pytest.mark.parametrize(
-    ("version", "expected"),
-    [
-        ("2.144.0", True),
-        ("2.145.0", False),
-        ("2.151.1", False),
-        ("unknown", False),
-    ],
-)
+@pytest.mark.parametrize(("version", "expected"), [("2.144.0", True), ("2.145.0", False), ("2.151.1", False), ("unknown", False)])
 def test_docling_too_old(version: str, expected: bool):
     from plugin.vision.vision_common import docling_too_old
 
@@ -369,24 +299,13 @@ def test_ocr_backend_options_annotates_platforms():
     assert by_val["nemotron"]["platforms"] == ["linux"]
 
 
-@pytest.mark.parametrize(
-    ("platform", "saved", "expected_absent", "expected_present"),
-    [
-        ("linux", "rapidocr", {"ocrmac"}, {"nemotron"}),
-        ("darwin", "rapidocr", {"nemotron"}, {"ocrmac"}),
-        ("win32", "rapidocr", {"ocrmac", "nemotron"}, set()),
-        ("linux", "ocrmac", set(), {"ocrmac", "nemotron"}),
-    ],
-)
+@pytest.mark.parametrize(("platform", "saved", "expected_absent", "expected_present"), [("linux", "rapidocr", {"ocrmac"}, {"nemotron"}), ("darwin", "rapidocr", {"nemotron"}, {"ocrmac"}), ("win32", "rapidocr", {"ocrmac", "nemotron"}, set()), ("linux", "ocrmac", set(), {"ocrmac", "nemotron"})])
 def test_ocr_backend_options_filters_by_platform(platform: str, saved: str, expected_absent: set[str], expected_present: set[str]):
     import sys
 
     from plugin.chatbot.settings_fields import build_module_field_specs
 
-    with (
-        patch.object(sys, "platform", platform),
-        patch("plugin.chatbot.settings_fields.get_config", side_effect=lambda k: saved if k == "vision.ocr_backend" else ""),
-    ):
+    with patch.object(sys, "platform", platform), patch("plugin.chatbot.settings_fields.get_config", side_effect=lambda k: saved if k == "vision.ocr_backend" else ""):
         specs = build_module_field_specs("vision", ctx=object(), control_ids="flat")
     backend_spec = next(s for s in specs if s["name"] == "ocr_backend")
     values = {o["value"] for o in backend_spec["options"]}

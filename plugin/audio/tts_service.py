@@ -20,31 +20,13 @@ from collections import deque
 from typing import Any, Callable, NamedTuple
 
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled
-from plugin.audio.kokoro_g2p import (
-    G2P_FAILED_MARK,
-    KOKORO_PIP_INSTALL,
-    ensure_kokoro_misaki,
-    kokoro_g2p_lang,
-    kokoro_lang_uses_misaki,
-)
-from plugin.audio.kokoro_pool import (
-    SCRIPT_PATH as _KOKORO_WORKER_SCRIPT,
-    WORKER_CANCELLED,
-    get_kokoro_pool,
-)
+from plugin.audio.kokoro_g2p import G2P_FAILED_MARK, KOKORO_PIP_INSTALL, ensure_kokoro_misaki, kokoro_g2p_lang, kokoro_lang_uses_misaki
+from plugin.audio.kokoro_pool import SCRIPT_PATH as _KOKORO_WORKER_SCRIPT, WORKER_CANCELLED, get_kokoro_pool
 from plugin.audio.model_cache_paths import host_shared_temp_dir
 from plugin.audio.tts_endpoint import DEFAULT_ENDPOINT_TTS_MODEL, download_endpoint_speech
-from plugin.audio.tts_models import (
-    resolve_kokoro_model_files,
-    resolve_piper_model_file,
-)
+from plugin.audio.tts_models import resolve_kokoro_model_files, resolve_piper_model_file
 from plugin.audio.tts_status import clear_tts_status, notify_tts_status
-from plugin.audio.tts_voices import (
-    clean_provider_name,
-    clean_voice_name,
-    get_scoped_tts_voice,
-    parse_tts_speed,
-)
+from plugin.audio.tts_voices import clean_provider_name, clean_voice_name, get_scoped_tts_voice, parse_tts_speed
 from plugin.framework import config
 from plugin.framework.client import model_fetcher
 from plugin.framework.client.http_security import log_target
@@ -93,6 +75,7 @@ def set_current_utterance(utt: Utterance | None) -> None:
     """Replace the current utterance (write seam for fake TTS tests)."""
     global _current
     _current = utt
+
 
 # Six clips is enough that a one-word sentence can be playing while the next
 # long sentence (and a few after it) are already synthesized.
@@ -233,13 +216,7 @@ def _signal_stop_proc(proc: subprocess.Popen[Any]) -> None:
 
 
 def _run_quiet(cmd: list[str], timeout: float) -> None:
-    ManagedSubprocess.run(
-        cmd,
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=timeout,
-    )
+    ManagedSubprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
 
 
 def _reap_proc(proc: subprocess.Popen[Any]) -> None:
@@ -324,12 +301,7 @@ def clean_text_for_speech(text: str) -> str:
     return cleaned
 
 
-def _cleanup_stopped(
-    run_cancel: Callable[[], None] | None,
-    procs: list[subprocess.Popen[Any]],
-    queue_ref: _ReadyQueue | None,
-    temps: list[str],
-) -> None:
+def _cleanup_stopped(run_cancel: Callable[[], None] | None, procs: list[subprocess.Popen[Any]], queue_ref: _ReadyQueue | None, temps: list[str]) -> None:
     """Non-blocking signal/kill on caller thread; process reaping, spd-say stop,
     and temporary file unlinking run on the dedicated tts-cleanup background thread."""
     try:
@@ -369,10 +341,7 @@ def _cleanup_stopped(
             _bg_cleanup()
 
 
-def _swap_scope_locked(
-    new: Utterance | None,
-    active: bool,
-) -> tuple[Callable[[], None] | None, list[subprocess.Popen[Any]], _ReadyQueue | None, list[str]]:
+def _swap_scope_locked(new: Utterance | None, active: bool) -> tuple[Callable[[], None] | None, list[subprocess.Popen[Any]], _ReadyQueue | None, list[str]]:
     """Swap the active utterance and drain per-utterance state under _speech_lock."""
     global _speech_active, _current
     old = _current
@@ -433,9 +402,7 @@ def _new_speech_temp(suffix: str, cancel: SendCancellation) -> str | None:
     with _speech_lock:
         if is_cancelled(cancel):
             return None
-        fd, path = tempfile.mkstemp(
-            prefix="writeragent_speech_", suffix=suffix, dir=host_shared_temp_dir()
-        )
+        fd, path = tempfile.mkstemp(prefix="writeragent_speech_", suffix=suffix, dir=host_shared_temp_dir())
         os.close(fd)
         if _current is not None:
             _current.temps.add(path)
@@ -451,18 +418,7 @@ def _release_temp(path: str | None) -> None:
     _unlink_quiet(path)
 
 
-def popen_for_speech(
-    cmd: list[str],
-    cancel: SendCancellation,
-    *,
-    stdin: Any = None,
-    stdout: Any = subprocess.DEVNULL,
-    stderr: Any = subprocess.DEVNULL,
-    text: bool = False,
-    encoding: str | None = None,
-    errors: str | None = None,
-    env: dict[str, str] | None = None,
-) -> subprocess.Popen[Any] | None:
+def popen_for_speech(cmd: list[str], cancel: SendCancellation, *, stdin: Any = None, stdout: Any = subprocess.DEVNULL, stderr: Any = subprocess.DEVNULL, text: bool = False, encoding: str | None = None, errors: str | None = None, env: dict[str, str] | None = None) -> subprocess.Popen[Any] | None:
     """Spawn a play or synth process through ManagedSubprocess raw_spawn and return that Popen.
 
     Does not hold _speech_lock across Popen so is_speaking is not blocked during process startup.
@@ -471,18 +427,7 @@ def popen_for_speech(
         log.info("Speech cancelled before process spawn")
         return None
 
-    managed = ManagedSubprocess(
-        cmd,
-        raw_spawn=True,
-        stdin=stdin,
-        stdout=stdout,
-        stderr=stderr,
-        text=text,
-        encoding=encoding,
-        errors=errors,
-        env=env,
-        label="tts",
-    )
+    managed = ManagedSubprocess(cmd, raw_spawn=True, stdin=stdin, stdout=stdout, stderr=stderr, text=text, encoding=encoding, errors=errors, env=env, label="tts")
     managed.start()
     proc = managed.popen
     assert proc is not None
@@ -523,10 +468,7 @@ def sentences_for_speech(text: str, ctx: Any) -> list[str]:
     pairs: list[tuple[int, str]] = []
     try:
         # Keep lazy: grammar_proofread_text is heavy (Writer locale/UNO stack).
-        from plugin.writer.locale.grammar_proofread_text import (
-            merge_dialogue_sentences,
-            split_into_sentences,
-        )
+        from plugin.writer.locale.grammar_proofread_text import merge_dialogue_sentences, split_into_sentences
 
         pairs = merge_dialogue_sentences(split_into_sentences(ctx, locale_key, text))
     except Exception:
@@ -631,11 +573,7 @@ def _get_player_candidates(file_path: str, rate: float = 1.0) -> list[tuple[str,
     candidates: list[tuple[str, list[str], dict[str, str] | None]] = []
     # pw-play, paplay, aplay, and mpg123 have no tempo control, so with only
     # those installed the clip plays at 1.0x.
-    flags = {
-        "ffplay": ["-nodisp", "-autoexit", "-loglevel", "quiet"],
-        "mpv": ["--no-video"],
-        "mpg123": ["-q"],
-    }
+    flags = {"ffplay": ["-nodisp", "-autoexit", "-loglevel", "quiet"], "mpv": ["--no-video"], "mpg123": ["-q"]}
     if rate != 1.0:
         flags["ffplay"] = [*flags["ffplay"], "-af", f"atempo={rate:g}"]
         flags["mpv"] = [*flags["mpv"], f"--speed={rate:g}"]
@@ -664,20 +602,22 @@ def _play_audio_file(file_path: str, cancel: SendCancellation, rate: float = 1.0
         proc: subprocess.Popen[Any] | None = None
         try:
             log.info("Playing audio with command: %s", " ".join(cmd))
-            proc = popen_for_speech(
-                cmd,
-                cancel,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                env=env,
-            )
+            proc = popen_for_speech(cmd, cancel, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env)
             if proc is None:
                 return False
             # communicate() drains stderr while waiting; a player that fills the 64 KiB pipe
-            # would block wait() until Stop. Stop's kill closes the pipe, so this still returns.
-            _out, stderr_text = proc.communicate()
+            # would block wait() until Stop. Poll in slices so cancellation kills the player
+            # here instead of depending on Stop's registry kill landing first; retrying
+            # communicate() after a timeout neither loses output nor needs a restart.
+            while True:
+                try:
+                    _out, stderr_text = proc.communicate(timeout=0.5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if is_cancelled(cancel):
+                        proc.kill()
+                        proc.communicate()
+                        return False
             ret = proc.returncode
             if ret == 0:
                 log.info("Audio playback completed successfully")
@@ -768,13 +708,7 @@ def speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) -> 
                 cmd = ["/usr/bin/say", "-r", str(rate), "-f", temp_txt]
             else:
                 rate_int = max(-10, min(10, int((speed - 1.0) * 5)))
-                ps_script = (
-                    "Add-Type -AssemblyName System.Speech; "
-                    "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-                    f"$synth.Rate = {rate_int}; "
-                    "$txt = [System.IO.File]::ReadAllText($env:WA_SAPI_FILE, [System.Text.Encoding]::UTF8); "
-                    "$synth.Speak($txt)"
-                )
+                ps_script = f"Add-Type -AssemblyName System.Speech; $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer; $synth.Rate = {rate_int}; $txt = [System.IO.File]::ReadAllText($env:WA_SAPI_FILE, [System.Text.Encoding]::UTF8); $synth.Speak($txt)"
                 cmd = ["powershell", "-NoProfile", "-Command", ps_script]
                 env = {**os.environ, "WA_SAPI_FILE": temp_txt}
         else:
@@ -818,15 +752,7 @@ def speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) -> 
         proc: subprocess.Popen[Any] | None = None
         try:
             log.info("Speaking via system command: %s", " ".join(cmd[:3]))
-            proc = popen_for_speech(
-                cmd,
-                cancel,
-                stdin=subprocess.PIPE if stdin_input is not None else None,
-                env=env,
-                text=stdin_input is not None,
-                encoding="utf-8" if stdin_input is not None else None,
-                errors="replace" if stdin_input is not None else None,
-            )
+            proc = popen_for_speech(cmd, cancel, stdin=subprocess.PIPE if stdin_input is not None else None, env=env, text=stdin_input is not None, encoding="utf-8" if stdin_input is not None else None, errors="replace" if stdin_input is not None else None)
             if proc is None:
                 return
             if stdin_input is not None:
@@ -844,14 +770,7 @@ def speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) -> 
         _release_temp(temp_txt)
 
 
-def _notify_kokoro_g2p_fallback(
-    warning: str,
-    utt: Utterance,
-    lang: str,
-    on_status: Callable[[str], None] | None,
-    *,
-    g2p: str | None = None,
-) -> None:
+def _notify_kokoro_g2p_fallback(warning: str, utt: Utterance, lang: str, on_status: Callable[[str], None] | None, *, g2p: str | None = None) -> None:
     """Surface Misaki fallback to the chat panel."""
     if on_status is None:
         return
@@ -863,13 +782,7 @@ def _notify_kokoro_g2p_fallback(
         notify_tts_status(_("Misaki not found; Kokoro used English phonemes"), on_status)
 
 
-def _prepare_kokoro_misaki(
-    text: str,
-    voice: str,
-    on_status: Callable[[str], None] | None,
-    utt: Utterance,
-    py_exe: str | None = None,
-) -> bool | None:
+def _prepare_kokoro_misaki(text: str, voice: str, on_status: Callable[[str], None] | None, utt: Utterance, py_exe: str | None = None) -> bool | None:
     """Install Misaki at most once per G2P language for this reply."""
     cancel = utt.scope
     lang = kokoro_g2p_lang(text, voice)
@@ -896,13 +809,7 @@ def _prepare_kokoro_misaki(
         code, stdout, stderr = result
         return subprocess.CompletedProcess(cmd, code, stdout, stderr)
 
-    ready = ensure_kokoro_misaki(
-        py_exe,
-        lang,
-        on_status=on_status,
-        cancel=cancel,
-        run_cmd=_run_misaki_cmd,
-    )
+    ready = ensure_kokoro_misaki(py_exe, lang, on_status=on_status, cancel=cancel, run_cmd=_run_misaki_cmd)
     if ready is None or is_cancelled(cancel):
         return None
     clear_tts_status(on_status)
@@ -915,13 +822,7 @@ def _synth_timeout(text: str, floor: float) -> float:
     return max(floor, min(600.0, floor + len(text) * 0.2))
 
 
-def _run_synth(
-    cmd: list[str],
-    cancel: SendCancellation,
-    *,
-    stdin_text: str | None = None,
-    timeout: float | None = None,
-) -> tuple[int, str, str] | None:
+def _run_synth(cmd: list[str], cancel: SendCancellation, *, stdin_text: str | None = None, timeout: float | None = None) -> tuple[int, str, str] | None:
     """Spawn a synth child and wait.
 
     Returns ``(returncode, stdout, stderr)``. None when speech was cancelled
@@ -933,21 +834,8 @@ def _run_synth(
     # Stop (proc.kill()) ends the host child too; flatpak-spawn --host does
     # not forward Popen's env, so the scrubbed env is passed to the wrapper, and
     # _new_speech_temp puts output paths in a directory both sides can see.
-    wrapped_cmd = wrap_command_for_sandbox(
-        cmd,
-        env=scrub_subprocess_env(dict(os.environ)),
-        watch_bus=True,
-    )
-    proc = popen_for_speech(
-        wrapped_cmd,
-        cancel,
-        stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    wrapped_cmd = wrap_command_for_sandbox(cmd, env=scrub_subprocess_env(dict(os.environ)), watch_bus=True)
+    proc = popen_for_speech(wrapped_cmd, cancel, stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if proc is None:
         return None
     try:
@@ -964,16 +852,7 @@ def _run_synth(
         _clear_speech_proc(proc)
 
 
-def _run_synth_to_temp(
-    tmp_wav: str,
-    cmd: list[str],
-    cancel: SendCancellation,
-    *,
-    label: str,
-    stdin_text: str | None = None,
-    timeout: float | None = None,
-    missing_hint: str | None = None,
-) -> tuple[str | None, str]:
+def _run_synth_to_temp(tmp_wav: str, cmd: list[str], cancel: SendCancellation, *, label: str, stdin_text: str | None = None, timeout: float | None = None, missing_hint: str | None = None) -> tuple[str | None, str]:
     """Run a synth command into *tmp_wav*; return (path, stdout).
 
     path is None on failure and the temp is released. stdout is returned
@@ -981,12 +860,7 @@ def _run_synth_to_temp(
     """
     ok = False
     try:
-        result = _run_synth(
-            cmd,
-            cancel,
-            stdin_text=stdin_text,
-            timeout=timeout,
-        )
+        result = _run_synth(cmd, cancel, stdin_text=stdin_text, timeout=timeout)
         if result is None:
             return None, ""
         code, stdout, stderr = result
@@ -1012,15 +886,7 @@ def _run_synth_to_temp(
             _release_temp(tmp_wav)
 
 
-def _kokoro_warm_to_file(
-    text: str,
-    voice: str,
-    speed: float,
-    model_path: str,
-    voices_path: str,
-    utt: Utterance,
-    on_status: Callable[[str], None] | None = None,
-) -> tuple[str | None, bool]:
+def _kokoro_warm_to_file(text: str, voice: str, speed: float, model_path: str, voices_path: str, utt: Utterance, on_status: Callable[[str], None] | None = None) -> tuple[str | None, bool]:
     """Synthesize with the keep-alive worker."""
     cancel = utt.scope
     if is_cancelled(cancel):
@@ -1038,18 +904,7 @@ def _kokoro_warm_to_file(
 
     lang = kokoro_g2p_lang(text, voice)
     try:
-        result = pool.execute(
-            {
-                "text": text,
-                "voice": voice,
-                "speed": speed,
-                "model_path": model_path,
-                "voices_path": voices_path,
-                "out_path": tmp_wav,
-            },
-            timeout_sec=max(pool.job_timeout_sec, _synth_timeout(text, 60.0)),
-            cancel=cancel,
-        )
+        result = pool.execute({"text": text, "voice": voice, "speed": speed, "model_path": model_path, "voices_path": voices_path, "out_path": tmp_wav}, timeout_sec=max(pool.job_timeout_sec, _synth_timeout(text, 60.0)), cancel=cancel)
     except Exception:
         # On warm-worker failure, release the temp file and fall through to one-shot synthesis so stop does not leak tracked paths.
         log.exception("Kokoro warm worker raised; falling back to one-shot synthesis")
@@ -1058,39 +913,17 @@ def _kokoro_warm_to_file(
     if is_cancelled(cancel) or result.get("code") == WORKER_CANCELLED:
         _release_temp(tmp_wav)
         return None, False
-    if (
-        result.get("status") == "ok"
-        and os.path.isfile(tmp_wav)
-        and os.path.getsize(tmp_wav) > 0
-    ):
+    if result.get("status") == "ok" and os.path.isfile(tmp_wav) and os.path.getsize(tmp_wav) > 0:
         warning = result.get("warning") or ""
         if isinstance(warning, str) and warning.strip():
-            _notify_kokoro_g2p_fallback(
-                warning,
-                utt,
-                lang,
-                on_status,
-                g2p=result.get("g2p") if isinstance(result.get("g2p"), str) else None,
-            )
+            _notify_kokoro_g2p_fallback(warning, utt, lang, on_status, g2p=result.get("g2p") if isinstance(result.get("g2p"), str) else None)
         return tmp_wav, False
-    log.warning(
-        "Warm Kokoro worker failed (%s); falling back to one-shot synthesis",
-        result.get("error"),
-    )
+    log.warning("Warm Kokoro worker failed (%s); falling back to one-shot synthesis", result.get("error"))
     _release_temp(tmp_wav)
     return None, True
 
 
-def _kokoro_oneshot_to_file(
-    py_exe: str,
-    text: str,
-    voice: str,
-    speed: float,
-    model_path: str,
-    voices_path: str,
-    utt: Utterance,
-    on_status: Callable[[str], None] | None = None,
-) -> str | None:
+def _kokoro_oneshot_to_file(py_exe: str, text: str, voice: str, speed: float, model_path: str, voices_path: str, utt: Utterance, on_status: Callable[[str], None] | None = None) -> str | None:
     """Cold Kokoro load. Used when the warm worker cannot start."""
     cancel = utt.scope
     tmp_wav = _new_speech_temp(".wav", cancel)
@@ -1098,14 +931,7 @@ def _kokoro_oneshot_to_file(
         return None
     lang = kokoro_g2p_lang(text, voice)
     cmd = [py_exe, _KOKORO_WORKER_SCRIPT, "--once", "-", voice, str(speed), tmp_wav, model_path, voices_path]
-    wav_path, stdout = _run_synth_to_temp(
-        tmp_wav,
-        cmd,
-        cancel,
-        label="Venv Kokoro",
-        stdin_text=text,
-        timeout=_synth_timeout(text, 60.0),
-    )
+    wav_path, stdout = _run_synth_to_temp(tmp_wav, cmd, cancel, label="Venv Kokoro", stdin_text=text, timeout=_synth_timeout(text, 60.0))
     if wav_path is None:
         return None
     g2p: str | None = None
@@ -1127,33 +953,17 @@ def _kokoro_oneshot_to_file(
     return wav_path
 
 
-def _kokoro_audio_file(
-    text: str,
-    voice: str,
-    speed: float,
-    on_status: Callable[[str], None] | None,
-    utt: Utterance,
-    py_exe: str | None,
-) -> str | None:
+def _kokoro_audio_file(text: str, voice: str, speed: float, on_status: Callable[[str], None] | None, utt: Utterance, py_exe: str | None) -> str | None:
     """Write one Kokoro wav. Warm worker first, then kokoro_worker.py --once."""
     # Return before model download when no Kokoro python is configured so sentence mode can fall back to OS speech without pulling large files.
     if not py_exe:
         return None
-    model_path, voices_path = resolve_kokoro_model_files(
-        on_status=on_status,
-        utt=utt,
-    )
+    model_path, voices_path = resolve_kokoro_model_files(on_status=on_status, utt=utt)
     if os.path.isfile(model_path) and os.path.isfile(voices_path):
-        wav_path, allow_fallback = _kokoro_warm_to_file(
-            text, voice, speed, model_path, voices_path, utt,
-            on_status=on_status,
-        )
+        wav_path, allow_fallback = _kokoro_warm_to_file(text, voice, speed, model_path, voices_path, utt, on_status=on_status)
         if wav_path or not allow_fallback:
             return wav_path
-        return _kokoro_oneshot_to_file(
-            py_exe, text, voice, speed, model_path, voices_path, utt,
-            on_status=on_status,
-        )
+        return _kokoro_oneshot_to_file(py_exe, text, voice, speed, model_path, voices_path, utt, on_status=on_status)
     return None
 
 
@@ -1168,23 +978,12 @@ def _wav_played_or_blocked(wav_path: str | None, cancel: SendCancellation) -> bo
     return bool(is_cancelled(cancel) or played)
 
 
-def _piper_audio_file(
-    text: str,
-    voice: str,
-    speed: float,
-    on_status: Callable[[str], None] | None,
-    utt: Utterance,
-    py_exe: str | None,
-) -> str | None:
+def _piper_audio_file(text: str, voice: str, speed: float, on_status: Callable[[str], None] | None, utt: Utterance, py_exe: str | None) -> str | None:
     """One Piper wav via CLI. Timeout scales with text length."""
     cancel = utt.scope
     if not py_exe:
         return None
-    model_file = resolve_piper_model_file(
-        voice,
-        on_status=on_status,
-        utt=utt,
-    )
+    model_file = resolve_piper_model_file(voice, on_status=on_status, utt=utt)
     if not model_file or not os.path.isfile(model_file):
         return None
 
@@ -1201,35 +1000,15 @@ def _piper_audio_file(
     # Generous scaled timeout based on character count
     timeout = _synth_timeout(text, 30.0)
 
-    wav_path, _stdout = _run_synth_to_temp(
-        tmp_wav,
-        cmd,
-        cancel,
-        label="Piper",
-        stdin_text=text,
-        timeout=timeout,
-        missing_hint="Local Piper executable not found in configured venv. Install via 'uv pip install piper-tts'.",
-    )
+    wav_path, _stdout = _run_synth_to_temp(tmp_wav, cmd, cancel, label="Piper", stdin_text=text, timeout=timeout, missing_hint="Local Piper executable not found in configured venv. Install via 'uv pip install piper-tts'.")
     return wav_path
 
 
 def _warn_no_venv(engine: str) -> None:
-    log.warning(
-        "Local %s TTS requires a configured Python venv. "
-        "Please configure your venv path in Settings -> Python.",
-        engine,
-    )
+    log.warning("Local %s TTS requires a configured Python venv. Please configure your venv path in Settings -> Python.", engine)
 
 
-def _speak_local(
-    provider: str,
-    text: str,
-    voice: str,
-    speed: float = 1.0,
-    on_status: Callable[[str], None] | None = None,
-    *,
-    utt: Utterance,
-) -> None:
+def _speak_local(provider: str, text: str, voice: str, speed: float = 1.0, on_status: Callable[[str], None] | None = None, *, utt: Utterance) -> None:
     """Synthesize with local Kokoro or Piper and play it."""
     cancel = utt.scope
     engine = "Kokoro" if provider == "kokoro" else "Piper"
@@ -1252,25 +1031,13 @@ def _speak_local(
     if _wav_played_or_blocked(wav_path, cancel):
         return
     if provider == "kokoro":
-        log.warning(
-            "Local Kokoro engine not available in configured venv. "
-            "Install with: %s. Falling back to OS speech.",
-            KOKORO_PIP_INSTALL,
-        )
+        log.warning("Local Kokoro engine not available in configured venv. Install with: %s. Falling back to OS speech.", KOKORO_PIP_INSTALL)
     else:
         log.warning("Piper synthesis failed for voice %s; falling back to OS speech", voice)
     speak_system(text, speed=speed, cancel=cancel)
 
 
-def _synthesize_sentence_clip(
-    sentence: str,
-    provider: str,
-    voice: str,
-    speed: float,
-    on_status: Callable[[str], None] | None,
-    utt: Utterance,
-    py_exe: str | None,
-) -> _ReadyClip | None:
+def _synthesize_sentence_clip(sentence: str, provider: str, voice: str, speed: float, on_status: Callable[[str], None] | None, utt: Utterance, py_exe: str | None) -> _ReadyClip | None:
     """Synthesize one sentence without playing it for sentence prefetch."""
     cancel = utt.scope
     path: str | None = None
@@ -1288,11 +1055,7 @@ def _synthesize_sentence_clip(
     return _ReadyClip(None, sentence, 0)
 
 
-def _play_ready_queue(
-    ready: _ReadyQueue,
-    cancel: SendCancellation,
-    speed: float,
-) -> None:
+def _play_ready_queue(ready: _ReadyQueue, cancel: SendCancellation, speed: float) -> None:
     """Play queued clips in order, then drop anything still buffered."""
     try:
         while True:
@@ -1317,14 +1080,7 @@ def _play_ready_queue(
                 _current.ready = None
 
 
-def _prefetch(
-    chunks: list[str],
-    synth: Callable[[int, str], _ReadyClip | None],
-    ready: _ReadyQueue,
-    cancel: SendCancellation,
-    *,
-    speak_rest_on_error: bool,
-) -> None:
+def _prefetch(chunks: list[str], synth: Callable[[int, str], _ReadyClip | None], ready: _ReadyQueue, cancel: SendCancellation, *, speak_rest_on_error: bool) -> None:
     """Fill the ready queue in order from a per-chunk synthesis closure."""
     done = 0
     try:
@@ -1346,13 +1102,7 @@ def _prefetch(
                 ready.put(_ReadyClip(None, " ".join(rest), 0), cancel)
 
 
-def _run_ready_playback(
-    produce: Callable[[_ReadyQueue], None],
-    cancel: SendCancellation,
-    speed: float,
-    *,
-    thread_name: str,
-) -> None:
+def _run_ready_playback(produce: Callable[[_ReadyQueue], None], cancel: SendCancellation, speed: float, *, thread_name: str) -> None:
     """Register the queue, fill it on a background thread, play it on this thread."""
     ready = _ReadyQueue()
     with _speech_lock:
@@ -1371,14 +1121,7 @@ def _run_ready_playback(
     _play_ready_queue(ready, cancel, speed)
 
 
-def _run_sentence_pipeline(
-    sentences: list[str],
-    provider: str,
-    voice: str,
-    speed: float,
-    on_status: Callable[[str], None] | None,
-    utt: Utterance,
-) -> None:
+def _run_sentence_pipeline(sentences: list[str], provider: str, voice: str, speed: float, on_status: Callable[[str], None] | None, utt: Utterance) -> None:
     """Play sentences in order while synthesis keeps running ahead."""
     cancel = utt.scope
     is_local = provider in ("kokoro", "piper")
@@ -1388,19 +1131,9 @@ def _run_sentence_pipeline(
         _warn_no_venv("Kokoro" if provider == "kokoro" else "Piper")
 
     def _synth(index: int, sentence: str) -> _ReadyClip | None:
-        if provider == "kokoro" and _prepare_kokoro_misaki(
-            sentence, voice, on_status, utt, py_exe=py_exe,
-        ) is None:
+        if provider == "kokoro" and _prepare_kokoro_misaki(sentence, voice, on_status, utt, py_exe=py_exe) is None:
             return None
-        return _synthesize_sentence_clip(
-            sentence,
-            provider,
-            voice,
-            speed,
-            on_status if index == 0 else None,
-            utt,
-            py_exe=py_exe,
-        )
+        return _synthesize_sentence_clip(sentence, provider, voice, speed, on_status if index == 0 else None, utt, py_exe=py_exe)
 
     def _produce(ready: _ReadyQueue) -> None:
         _prefetch(sentences, _synth, ready, cancel, speak_rest_on_error=True)
@@ -1408,17 +1141,7 @@ def _run_sentence_pipeline(
     _run_ready_playback(_produce, cancel, speed, thread_name="tts-prefetch")
 
 
-def _speak_endpoint(
-    text: str,
-    endpoint_url: str,
-    api_key: str,
-    model: str = "",
-    voice: str = "",
-    speed: float = 1.0,
-    *,
-    cancel: SendCancellation,
-    on_status: Callable[[str], None] | None = None,
-) -> None:
+def _speak_endpoint(text: str, endpoint_url: str, api_key: str, model: str = "", voice: str = "", speed: float = 1.0, *, cancel: SendCancellation, on_status: Callable[[str], None] | None = None) -> None:
     """Download audio from an OpenAI-compatible speech endpoint and play it."""
     # log_target() strips credentials and query from the URL before it is logged.
     log.info("Speaking via endpoint TTS (%s, model=%s, voice=%s)", log_target(endpoint_url), model, voice)
@@ -1433,16 +1156,7 @@ def _speak_endpoint(
         if bailed or is_cancelled(cancel):
             return None
 
-        clip = download_endpoint_speech(
-            chunk,
-            endpoint_url,
-            api_key,
-            model,
-            voice,
-            speed=speed,
-            on_status=on_status,
-            cancel=cancel,
-        )
+        clip = download_endpoint_speech(chunk, endpoint_url, api_key, model, voice, speed=speed, on_status=on_status, cancel=cancel)
         if is_cancelled(cancel):
             return None
 
@@ -1474,18 +1188,7 @@ def _speak_endpoint(
     _run_ready_playback(_produce, cancel, speed, thread_name="tts-endpoint-prefetch")
 
 
-def speak_text_async(
-    text: str,
-    on_complete: Callable[[], None] | None = None,
-    on_status: Callable[[str], None] | None = None,
-    ctx: Any = None,
-    *,
-    provider: str | None = None,
-    model: str | None = None,
-    voice: str | None = None,
-    speed: float | None = None,
-    enabled: bool | None = None,
-) -> None:
+def speak_text_async(text: str, on_complete: Callable[[], None] | None = None, on_status: Callable[[str], None] | None = None, ctx: Any = None, *, provider: str | None = None, model: str | None = None, voice: str | None = None, speed: float | None = None, enabled: bool | None = None) -> None:
     """Synthesize and speak text in a background thread."""
     tts_on = bool(config.get_config("audio.tts_enabled")) if enabled is None else bool(enabled)
     if not tts_on:
@@ -1499,11 +1202,7 @@ def speak_text_async(
 
     active_provider = provider if provider else str(config.get_config("audio.tts_provider") or "system")
     sentences: list[str] | None = None
-    if (
-        sentence_speak_enabled()
-        and ctx is not None
-        and uses_sentence_by_sentence(active_provider)
-    ):
+    if sentence_speak_enabled() and ctx is not None and uses_sentence_by_sentence(active_provider):
         sentences = sentences_for_speech(clean, ctx)
         if not sentences:
             log.debug("speak_text_async: sentence split produced nothing to say")
@@ -1511,11 +1210,7 @@ def speak_text_async(
 
     utt = _begin_utterance()
     cancel = utt.scope
-    log.info(
-        "speak_text_async: queued speech for %d chars (%s)",
-        len(clean),
-        f"{len(sentences)} sentences" if sentences is not None else "one clip",
-    )
+    log.info("speak_text_async: queued speech for %d chars (%s)", len(clean), f"{len(sentences)} sentences" if sentences is not None else "one clip")
 
     def _worker() -> None:
         try:
@@ -1525,9 +1220,7 @@ def speak_text_async(
             # Captured before the worker. The sentence list was split for this
             # provider; reading config again could speak a different one.
             provider_code = clean_provider_name(active_provider)
-            speed_val = parse_tts_speed(
-                speed if speed is not None else config.get_config("audio.tts_speed")
-            )
+            speed_val = parse_tts_speed(speed if speed is not None else config.get_config("audio.tts_speed"))
             model_name = model.strip() if isinstance(model, str) else ""
             if provider_code == "endpoint" and not model_name:
                 try:
@@ -1541,41 +1234,16 @@ def speak_text_async(
             else:
                 voice_name = get_scoped_tts_voice(provider_code, model_name)
 
-            log.info(
-                "TTS worker executing: provider=%s, speed=%.2f, voice=%s, model=%s",
-                provider_code,
-                speed_val,
-                voice_name,
-                model_name,
-            )
+            log.info("TTS worker executing: provider=%s, speed=%.2f, voice=%s, model=%s", provider_code, speed_val, voice_name, model_name)
 
             if sentences is not None:
-                _run_sentence_pipeline(
-                    sentences,
-                    provider_code,
-                    voice_name,
-                    speed_val,
-                    on_status,
-                    utt,
-                )
+                _run_sentence_pipeline(sentences, provider_code, voice_name, speed_val, on_status, utt)
             elif provider_code in ("kokoro", "piper"):
-                _speak_local(
-                    provider_code, clean, voice=voice_name, speed=speed_val,
-                    on_status=on_status, utt=utt,
-                )
+                _speak_local(provider_code, clean, voice=voice_name, speed=speed_val, on_status=on_status, utt=utt)
             elif provider_code == "endpoint":
                 endpoint_url = config.get_current_endpoint() or ""
                 api_key = config.get_api_key_for_endpoint(endpoint_url) if endpoint_url else ""
-                _speak_endpoint(
-                    clean,
-                    endpoint_url,
-                    api_key,
-                    model_name,
-                    voice_name,
-                    speed=speed_val,
-                    cancel=cancel,
-                    on_status=on_status,
-                )
+                _speak_endpoint(clean, endpoint_url, api_key, model_name, voice_name, speed=speed_val, cancel=cancel, on_status=on_status)
             else:
                 speak_system(clean, speed=speed_val, cancel=cancel)
         except Exception as exc:

@@ -9,13 +9,7 @@ Shared across Writer, Calc, and Draw/Impress without importing UNO or Writer mod
 
 from __future__ import annotations
 
-_SCAFFOLD_LINE_PREFIXES = (
-    "ORIGINAL VERSION:",
-    "EDITED VERSION:",
-    "Below is an edited version",
-    "Ci-dessous se trouve une version",
-    "Sous ce texte se trouve une version",
-)
+_SCAFFOLD_LINE_PREFIXES = ("ORIGINAL VERSION:", "EDITED VERSION:", "Below is an edited version", "Ci-dessous se trouve une version", "Sous ce texte se trouve une version")
 
 
 def build_rewrite_prompt(original_text: str, instructions: str) -> str:

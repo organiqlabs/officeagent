@@ -89,15 +89,7 @@ class ExcelWorkbookModel:
             )
             for c in data.get("cells") or []
         ]
-        sheets = [
-            SheetInfo(
-                title=str(s["title"]),
-                order=int(s["order"]),
-                part_name=str(s.get("part_name") or ""),
-                rel_id=str(s.get("rel_id") or ""),
-            )
-            for s in data.get("sheets") or []
-        ]
+        sheets = [SheetInfo(title=str(s["title"]), order=int(s["order"]), part_name=str(s.get("part_name") or ""), rel_id=str(s.get("rel_id") or "")) for s in data.get("sheets") or []]
         return cls(
             scripts=[str(s) for s in data.get("scripts") or []],
             cells=cells,
@@ -130,12 +122,7 @@ class BindingInfo:
     def from_dict(cls, data: dict[str, Any]) -> BindingInfo:
         hm = as_header_mode(data.get("header_mode"))
         role = "ordering" if data.get("role") == "ordering" else "data"
-        return cls(
-            a1=str(data.get("a1") or ""),
-            header_mode=hm,
-            role=role,
-            original_indices=list(data.get("original_indices") or []),
-        )
+        return cls(a1=str(data.get("a1") or ""), header_mode=hm, role=role, original_indices=list(data.get("original_indices") or []))
 
 
 def _bindings_from(raw: Any) -> list[BindingInfo]:

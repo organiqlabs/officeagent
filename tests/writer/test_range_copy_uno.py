@@ -180,9 +180,7 @@ def test_copy_page_style_with_struck_tables_uno(ctx: Any, doc: Any) -> None:
     logo_tbl.initialize(1, 1)
     header.insertTextContent(header.getStart(), logo_tbl, False)
     logo_cell = logo_tbl.getCellByName("A1")
-    png_bytes = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    )
+    png_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     fd, img_path = tempfile.mkstemp(suffix=".png")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -339,9 +337,7 @@ def _html_table_grid(html: str) -> list[list[tuple[int, int, str]]]:
         for attrs, inner in re.findall(r"<t[dh]\b([^>]*)>(.*?)</t[dh]>", tr, re.S):
             cs = re.search(r'colspan="(\d+)"', attrs)
             rs = re.search(r'rowspan="(\d+)"', attrs)
-            clean = " / ".join(
-                t.strip() for t in re.sub(r"<[^>]+>", "\n", inner).split("\n") if t.strip()
-            )
+            clean = " / ".join(t.strip() for t in re.sub(r"<[^>]+>", "\n", inner).split("\n") if t.strip())
             cells.append((int(cs.group(1)) if cs else 1, int(rs.group(1)) if rs else 1, clean))
         rows.append(cells)
     return rows
@@ -569,11 +565,7 @@ def test_header_footer_read_keeps_docinfo_user_and_cross_reference_text_uno(ctx:
 
     import re
 
-    plain_html = re.sub(
-        r'<span\b[^>]*\btitle="(?:description|keywords|user-defined)"[^>]*>(.*?)</span>',
-        r"\1",
-        html,
-    )
+    plain_html = re.sub(r'<span\b[^>]*\btitle="(?:description|keywords|user-defined)"[^>]*>(.*?)</span>', r"\1", html)
     wrote = PageSetHeaderFooterText().execute(tool_ctx, style="Standard", region="footer", content=plain_html)
     assert wrote.get("status") == "ok", wrote
     doc.getTextFields().refresh()
@@ -607,9 +599,7 @@ def test_range_read_matches_full_read_for_modified_builtin_style_uno(ctx: Any, d
 
     text = doc.getText()
     cur = text.createTextCursor()
-    for idx, (label, style_name) in enumerate(
-        (("Bravo builtin.", "Text body"), ("Charlie child.", "Clause Text"))
-    ):
+    for idx, (label, style_name) in enumerate((("Bravo builtin.", "Text body"), ("Charlie child.", "Clause Text"))):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         text.insertString(cur, label, False)
@@ -732,9 +722,7 @@ def test_range_read_keeps_sequence_field_number_and_cell_xref_uno(ctx: Any, doc:
 
     # Range starting at paragraph 3 (excluding sequence fields 1 and 2) through document end, including the closing sequence-ref paragraph.
     first_two_len = len("See Exhibit 1 end.") + 1 + len("See Exhibit 2 end.") + 1
-    rng = GetDocumentContent().execute(
-        tool_ctx, scope="range", start=first_two_len, end=full["document_length"]
-    )
+    rng = GetDocumentContent().execute(tool_ctx, scope="range", start=first_two_len, end=full["document_length"])
     assert rng.get("status") == "ok", rng
     assert "See Exhibit 3 end." in rng["content"], rng
     assert "See Exhibit 1 end." not in rng["content"], rng
@@ -754,33 +742,16 @@ def test_range_read_syncs_builtin_numbering_style_levels_uno(ctx: Any, doc: Any)
     num_fam = doc.getStyleFamilies().getByName("NumberingStyles")
     num_style = num_fam.getByName("Numbering 123")
     rules = num_style.getPropertyValue("NumberingRules")
-    props = tuple(
-        PropertyValue(p.Name, p.Handle, 2, p.State) if p.Name == "NumberingType" else p
-        for p in rules.getByIndex(0)
-    )
+    props = tuple(PropertyValue(p.Name, p.Handle, 2, p.State) if p.Name == "NumberingType" else p for p in rules.getByIndex(0))
     uno.invoke(rules, "replaceByIndex", (0, uno.Any("[]com.sun.star.beans.PropertyValue", props)))
     num_style.setPropertyValue("NumberingRules", rules)
 
-    seed_styled_body(
-        doc,
-        [
-            ("Standard", "Intro"),
-            ("Standard", "Alpha"),
-            ("Standard", "Beta"),
-            ("Standard", "Outro"),
-        ],
-    )
+    seed_styled_body(doc, [("Standard", "Intro"), ("Standard", "Alpha"), ("Standard", "Beta"), ("Standard", "Outro")])
     paras = body_paragraphs(doc.getText())
     paras[1].setPropertyValue("NumberingStyleName", "Numbering 123")
     paras[2].setPropertyValue("NumberingStyleName", "Numbering 123")
 
-    html = document_to_content(
-        doc,
-        ctx,
-        scope="range",
-        range_start=0,
-        range_end=len(read_visible_body(doc)[0]) + 1,
-    )
+    html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(read_visible_body(doc)[0]) + 1)
     assert ">I.<" in html, html
     assert ">II.<" in html, html
     assert ">1.<" not in html, html
@@ -797,24 +768,11 @@ def test_range_read_preserves_unnumbered_entry_in_numbered_builtin_style_uno(ctx
     para_fam = doc.getStyleFamilies().getByName("ParagraphStyles")
     para_fam.getByName("Text body").setPropertyValue("NumberingStyleName", "Numbering 123")
 
-    seed_styled_body(
-        doc,
-        [
-            ("Text body", "Clause A"),
-            ("Text body", "No number"),
-            ("Text body", "Clause B"),
-        ],
-    )
+    seed_styled_body(doc, [("Text body", "Clause A"), ("Text body", "No number"), ("Text body", "Clause B")])
     paras = body_paragraphs(doc.getText())
     paras[1].setPropertyValue("NumberingStyleName", "")
 
-    html = document_to_content(
-        doc,
-        ctx,
-        scope="range",
-        range_start=0,
-        range_end=len(read_visible_body(doc)[0]) + 1,
-    )
+    html = document_to_content(doc, ctx, scope="range", range_start=0, range_end=len(read_visible_body(doc)[0]) + 1)
     assert '<p data-lo-style="Textbody" data-lo-list-unnumbered="true">No number</p>' in html, html
     assert html.count("data-lo-list-unnumbered") == 1, html
 

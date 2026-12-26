@@ -22,13 +22,7 @@ import logging
 from itertools import islice
 from typing import Any, Iterator, Literal
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    get_document_length,
-    get_string_without_tracked_deletions,
-    iter_elements,
-    normalize_linebreaks,
-)
+from plugin.doc.text_helpers import TrackedDeletions, get_document_length, get_string_without_tracked_deletions, iter_elements, normalize_linebreaks
 from plugin.framework.errors import reraise_if_disposed, uno_read
 from plugin.framework.uno_context import supports_service
 from plugin.writer.match_location import document_has_indexes, iter_header_footer_texts
@@ -41,34 +35,20 @@ log = logging.getLogger("writeragent.writer")
 
 
 MIN_OVERSIZED_CHARS = 100
-OVERSIZED_OLD_CONTENT_MESSAGE = (
-    "old_content covers most of the document. Use target='full_document' with "
-    "content only — do not pass the whole document as old_content."
-)
+OVERSIZED_OLD_CONTENT_MESSAGE = "old_content covers most of the document. Use target='full_document' with content only — do not pass the whole document as old_content."
 
 
 # LibreOffice search runs on raw node text without a layout, so matches wholly inside pending
 # deletions are filtered out and regexes across a deletion are not found.
-TRACKED_DELETION_HINT = (
-    " This document has pending tracked deletions: matches inside deleted text are left out,"
-    " and a regex that runs across a deletion is not found. Use a shorter piece on one side of it."
-)
+TRACKED_DELETION_HINT = " This document has pending tracked deletions: matches inside deleted text are left out, and a regex that runs across a deletion is not found. Use a shorter piece on one side of it."
 
 
 def shape_only_search_response(subject: str, shape_name: str, *, review: bool = False) -> dict[str, Any]:
     """SHAPE_TEXT_NEEDS_DELEGATION payload: status, code, message, replaced_count 0."""
     note = "In review mode it cannot be edited as a tracked change; " if review else ""
     verb = "edit" if review else "Edit"
-    message = (
-        f"{subject} is only inside a drawing shape / floating text box ('{shape_name}'). "
-        f"{note}{verb} it via the shapes toolset (delegate_to_subagent domain='shapes')."
-    )
-    return {
-        "status": "error",
-        "code": "SHAPE_TEXT_NEEDS_DELEGATION",
-        "message": message,
-        "replaced_count": 0,
-    }
+    message = f"{subject} is only inside a drawing shape / floating text box ('{shape_name}'). {note}{verb} it via the shapes toolset (delegate_to_subagent domain='shapes')."
+    return {"status": "error", "code": "SHAPE_TEXT_NEEDS_DELEGATION", "message": message, "replaced_count": 0}
 
 
 _MISS_ANCHOR_SCAN_LIMIT = 200
@@ -90,9 +70,7 @@ def _iter_miss_anchors(doc: Any) -> Iterator[tuple[str, Any]]:
             yield "field", fld
 
 
-def _note_or_field_inside(
-    doc: Any, needle: str, *, lenient: bool, subject: str = "old_content"
-) -> str | None:
+def _note_or_field_inside(doc: Any, needle: str, *, lenient: bool, subject: str = "old_content") -> str | None:
     """Explain a search miss when a footnote, endnote, or field sits inside *needle*.
 
     ``getString()`` expands a footnote's label and a field's value
@@ -126,30 +104,13 @@ def _note_or_field_inside(
         with_anchor = _fold_for_miss_compare(left + shown + right, lenient=lenient)[0] if shown else ""
         if folded_needle not in without_anchor and folded_needle not in with_anchor:
             continue
-        if (
-            folded_needle in _fold_for_miss_compare(left, lenient=lenient)[0]
-            or folded_needle in _fold_for_miss_compare(right, lenient=lenient)[0]
-        ):
+        if folded_needle in _fold_for_miss_compare(left, lenient=lenient)[0] or folded_needle in _fold_for_miss_compare(right, lenient=lenient)[0]:
             continue
-        return (
-            f"A {kind} (shown as '{shown}') sits inside that text, and LibreOffice search "
-            f"cannot match across it; use {subject} for the text on one side of the {kind}."
-        )
+        return f"A {kind} (shown as '{shown}') sits inside that text, and LibreOffice search cannot match across it; use {subject} for the text on one side of the {kind}."
     return None
 
 
-def build_search_not_found_response(
-    doc: Any,
-    needle: str,
-    *,
-    case_sensitive: bool | None = None,
-    use_regex: bool = False,
-    all_matches: bool = False,
-    lenient: bool = True,
-    subject: str = "old_content",
-    refuse_oversized: bool = False,
-    review: bool = False,
-) -> dict[str, Any]:
+def build_search_not_found_response(doc: Any, needle: str, *, case_sensitive: bool | None = None, use_regex: bool = False, all_matches: bool = False, lenient: bool = True, subject: str = "old_content", refuse_oversized: bool = False, review: bool = False) -> dict[str, Any]:
     """Standardized search not-found response dictionary.
 
     The builder sweeps floating shapes so any search tool whose needle is confined
@@ -159,12 +120,7 @@ def build_search_not_found_response(
     When refuse_oversized is True (used by old_content replace tools), a needle covering
     more than 50% of the document body without a close mismatch returns OLD_CONTENT_TOO_LARGE.
     """
-    shape_name = drawing_shape_containing(
-        doc,
-        needle,
-        use_regex=use_regex,
-        case_sensitive=resolve_case_sensitive(case_sensitive),
-    )
+    shape_name = drawing_shape_containing(doc, needle, use_regex=use_regex, case_sensitive=resolve_case_sensitive(case_sensitive))
     if shape_name:
         return shape_only_search_response(subject, shape_name, review=review)
 
@@ -177,22 +133,9 @@ def build_search_not_found_response(
     # The oversized refusal tells the model to use target='full_document', which
     # only the old_content edit tools have; callers opt in via refuse_oversized=True.
     if refuse_oversized and closest is None and not use_regex and old_content_covers_most(doc, len(needle)):
-        return {
-            "status": "error",
-            "code": "OLD_CONTENT_TOO_LARGE",
-            "message": OVERSIZED_OLD_CONTENT_MESSAGE,
-            "replaced_count": 0,
-            "oversized": True,
-        }
+        return {"status": "error", "code": "OLD_CONTENT_TOO_LARGE", "message": OVERSIZED_OLD_CONTENT_MESSAGE, "replaced_count": 0, "oversized": True}
 
-    note = (
-        None
-        if use_regex
-        else uno_read(
-            lambda: _note_or_field_inside(doc, needle, lenient=lenient, subject=subject),
-            None,
-        )
-    )
+    note = None if use_regex else uno_read(lambda: _note_or_field_inside(doc, needle, lenient=lenient, subject=subject), None)
 
     has_tracked = document_has_tracked_deletions(doc)
     hint = TRACKED_DELETION_HINT if has_tracked else ""
@@ -207,24 +150,11 @@ def build_search_not_found_response(
         base_msg = f"{base_msg} {closest['message']}"
     elif not use_regex and _visible_text_contains_needle(hay, needle, lenient=lenient):
         if document_has_indexes(doc):
-            base_msg = (
-                f"{base_msg} The text is present in the document, but may sit inside a table of "
-                "contents / index (not editable by search) or span a field, embedded object, or "
-                "manual line break; edit a shorter piece outside the index or on one side of the break."
-            )
+            base_msg = f"{base_msg} The text is present in the document, but may sit inside a table of contents / index (not editable by search) or span a field, embedded object, or manual line break; edit a shorter piece outside the index or on one side of the break."
         else:
-            base_msg = (
-                f"{base_msg} The text is present in the document, but LibreOffice search cannot match "
-                "across a field, embedded object, or manual line break inside it; try a shorter piece "
-                "on one side of the field, object, or break."
-            )
+            base_msg = f"{base_msg} The text is present in the document, but LibreOffice search cannot match across a field, embedded object, or manual line break inside it; try a shorter piece on one side of the field, object, or break."
 
-    resp: dict[str, Any] = {
-        "status": "error",
-        "code": "OLD_CONTENT_NOT_FOUND",
-        "message": base_msg,
-        "replaced_count": 0,
-    }
+    resp: dict[str, Any] = {"status": "error", "code": "OLD_CONTENT_NOT_FOUND", "message": base_msg, "replaced_count": 0}
     if closest:
         resp["closest_match"] = closest["closest_match"]
         resp["diff_at"] = closest["diff_at"]
@@ -241,10 +171,7 @@ def anchor_miss_message(kind: AnchorMissKind, *, tracked_deletions: bool = False
     elif kind == "different_text":
         msg = "end_anchor after start_anchor is not in the same text, so it cannot be one range."
     elif kind == "overlap":
-        msg = (
-            "end_anchor falls inside start_anchor instead of ending at or after it; "
-            "choose an end_anchor that ends at or after start_anchor, or use old_content for a single phrase."
-        )
+        msg = "end_anchor falls inside start_anchor instead of ending at or after it; choose an end_anchor that ends at or after start_anchor, or use old_content for a single phrase."
     else:
         msg = "end_anchor not found after start_anchor."
     hint = TRACKED_DELETION_HINT if tracked_deletions else ""
@@ -282,12 +209,7 @@ def _visible_text_contains_needle(hay: str, needle: str, *, lenient: bool) -> bo
     return bool(folded_needle) and folded_needle in folded_hay
 
 
-def closest_mismatch(
-    needle: str,
-    hay: str,
-    *,
-    lenient: bool,
-) -> dict[str, Any] | None:
+def closest_mismatch(needle: str, hay: str, *, lenient: bool) -> dict[str, Any] | None:
     """Find the best-matching window in *hay* for *needle* and report its first mismatch.
 
     Windows are scored by folded common-prefix length, with ties broken by earlier
@@ -360,15 +282,8 @@ def closest_mismatch(
     window = hay[raw_start:raw_end]
     preview = window[:16] + ("\u2026" if len(window) > 16 else "")
 
-    msg = (
-        f"closest match starts {preview!r}, differs at character {diff_at}: "
-        f"{raw_needle_char} vs {raw_hay_char}"
-    )
-    return {
-        "closest_match": preview,
-        "diff_at": diff_at,
-        "message": msg,
-    }
+    msg = f"closest match starts {preview!r}, differs at character {diff_at}: {raw_needle_char} vs {raw_hay_char}"
+    return {"closest_match": preview, "diff_at": diff_at, "message": msg}
 
 
 MAX_MISS_HAYSTACK_CHARS = 2_000_000
@@ -418,13 +333,7 @@ def get_search_miss_haystack(doc: Any) -> str:
     return hay[:MAX_MISS_HAYSTACK_CHARS]
 
 
-def search_closest_mismatch(
-    doc: Any,
-    needle: str,
-    *,
-    lenient: bool = True,
-    hay: str | None = None,
-) -> dict[str, Any] | None:
+def search_closest_mismatch(doc: Any, needle: str, *, lenient: bool = True, hay: str | None = None) -> dict[str, Any] | None:
     """Find the closest matching passage in the document for a failed search needle."""
     if hay is None:
         hay = get_search_miss_haystack(doc)

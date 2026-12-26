@@ -21,12 +21,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-from plugin.framework.doc_type import (
-    DOCUMENT_SERVICES,
-    DRAW_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    TEXT_DOCUMENT_SERVICE,
-)
+from plugin.framework.doc_type import DOCUMENT_SERVICES, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import make_tool_error
 from plugin.framework.tool import ToolBase, ToolSpecialBase
 
@@ -51,10 +46,7 @@ def target_params(what: str, *, old_content_description: str | None = None, **ex
     """The target + old_content + case_sensitive triple consumed by insert_at_target (target_resolver)."""
     return {
         "target": enum_param(INSERT_TARGETS, f"Where to insert {what}.", **extra),
-        "old_content": {
-            "type": "string",
-            "description": old_content_description or "Text to find and replace if target = 'search'.",
-        },
+        "old_content": {"type": "string", "description": old_content_description or "Text to find and replace if target = 'search'."},
         "case_sensitive": {"type": "boolean", "description": f"For target='search': {LADDER_CASE_SENSITIVE_DESCRIPTION}"},
     }
 
@@ -109,10 +101,7 @@ def _writer_core_tools(*extra: str) -> frozenset[str]:
 
 class ToolWriterStyleBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "styles"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Manage and edit paragraph, character, and list styles, and set or reset direct formatting "
-        "(font, size, weight, colour, alignment, spacing) on selected text, search matches, or the whole document."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Manage and edit paragraph, character, and list styles, and set or reset direct formatting (font, size, weight, colour, alignment, spacing) on selected text, search matches, or the whole document."
     required_core_tools: ClassVar[frozenset[str] | None] = _writer_core_tools("search")
 
 
@@ -127,32 +116,22 @@ class ToolWriterPageBase(ToolWriterSpecialBase):
 
 class ToolWriterTextFramesBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "textframes"
-    specialized_domain_description: ClassVar[str | None] = (
-        "List, inspect, insert, delete, resize, re-anchor, and set the orientation of text frames."
-    )
+    specialized_domain_description: ClassVar[str | None] = "List, inspect, insert, delete, resize, re-anchor, and set the orientation of text frames."
 
 
 class ToolWriterSectionBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "sections"
-    specialized_domain_description: ClassVar[str | None] = (
-        "List, read, create, rename, and delete text sections (named blocks of whole paragraphs) "
-        "and set their columns, margins, visibility, protection, or password."
-    )
+    specialized_domain_description: ClassVar[str | None] = "List, read, create, rename, and delete text sections (named blocks of whole paragraphs) and set their columns, margins, visibility, protection, or password."
 
 
 class ToolWriterEmbeddedBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "embedded"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Insert a Calc spreadsheet OLE in the active Writer document only."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Insert a Calc spreadsheet OLE in the active Writer document only."
 
 
 class ToolWriterImageBase(ToolWriterSpecialBase, ToolDrawImageBase):
     specialized_domain: ClassVar[str | None] = "images"
-    specialized_domain_description: ClassVar[str | None] = (
-        "In-document image operations (image_list) and nearby folder images (image_list_nearby_files); "
-        "generate new images or edit the selected one."
-    )
+    specialized_domain_description: ClassVar[str | None] = "In-document image operations (image_list) and nearby folder images (image_list_nearby_files); generate new images or edit the selected one."
     # Writer + Draw/Impress graphic hosts; ignore keeps the shared constant assignable.
     uno_services: list[str] | None = SHAPE_TOOL_UNO_SERVICES  # type: ignore[assignment]
 
@@ -164,27 +143,21 @@ class ToolWriterVisionBase(ToolWriterSpecialBase):
     """Marker for Writer delegation prompt listing (domain=vision); see plugin/vision/vision_tools.py."""
 
     specialized_domain: ClassVar[str | None] = "vision"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Runs OCR on the currently selected image and inserts the recognized text, with its layout and tables, after it in the document. Use this call for OCR."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Runs OCR on the currently selected image and inserts the recognized text, with its layout and tables, after it in the document. Use this call for OCR."
 
 
 class ToolWriterShapeBase(ToolWriterSpecialBase):
     """Delegate catalog row only; the tools are the ``plugin.draw.shapes`` classes, which take this class's ``required_core_tools``."""
 
     specialized_domain: ClassVar[str | None] = "shapes"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Create and edit drawing shapes, connectors, groups, align/distribute layouts, and diagrams."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Create and edit drawing shapes, connectors, groups, align/distribute layouts, and diagrams."
 
 
 class ToolWriterPythonBase(ToolWriterSpecialBase):
     """Marker for Writer delegation prompt listing (domain=python); see plugin/calc/python/venv.py."""
 
     specialized_domain: ClassVar[str | None] = "python"
-    specialized_domain_description: ClassVar[str | None] = (
-        "Run Python / Numpy in the user-configured venv (subprocess)."
-    )
+    specialized_domain_description: ClassVar[str | None] = "Run Python / Numpy in the user-configured venv (subprocess)."
 
 
 class ToolWriterChartBase(ToolWriterSpecialBase):
@@ -197,9 +170,7 @@ class ToolWriterChartBase(ToolWriterSpecialBase):
 class ToolWriterIndexBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "indexes"
     specialized_domain_description: ClassVar[str | None] = (
-        "Tables of contents, alphabetical indexes, and native bibliography cites plus the reference table. "
-        "Delegate every TOC job here as one task, including creating a TOC and editing its rows; "
-        "the indexes sub-agent edits rows in place, so do not rebuild a TOC with document-content edits."
+        "Tables of contents, alphabetical indexes, and native bibliography cites plus the reference table. Delegate every TOC job here as one task, including creating a TOC and editing its rows; the indexes sub-agent edits rows in place, so do not rebuild a TOC with document-content edits."
     )
 
 
@@ -286,10 +257,7 @@ class ToolWriterWebResearchBase(ToolWriterSpecialBase):
 
 class ToolWriterDocumentResearchBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "document_research"
-    specialized_domain_description: ClassVar[str | None] = (
-        f"{DELEGATION_USER_FILE_DATA_HINT}; one delegation for the described file(s); "
-        "searches only the user's own files; answer public facts yourself"
-    )
+    specialized_domain_description: ClassVar[str | None] = f"{DELEGATION_USER_FILE_DATA_HINT}; one delegation for the described file(s); searches only the user's own files; answer public facts yourself"
 
 
 class ToolWriterMailMergeBase(ToolWriterSpecialBase):
@@ -309,13 +277,7 @@ class SpecializedWorkflowFinished(ToolBase):
     # specialized style) treats it as "any" and accepts an object or list instead
     # of failing the finish call. The request schema still asks for a string
     # because `get_tool_json_schema` maps "any" to "string".
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "answer": {"description": "Final answer in plain text: a short summary of what was done or found."},
-        },
-        "required": ["answer"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"answer": {"description": "Final answer in plain text: a short summary of what was done or found."}}, "required": ["answer"]}
     tier: str = "specialized_control"
     # Not a document write: it only clears the active domain. Without the flag,
     # name-based detection counts it as a mutation and a read-only

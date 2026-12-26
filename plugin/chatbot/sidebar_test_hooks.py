@@ -26,12 +26,7 @@ from typing import Any, Callable, TYPE_CHECKING
 from weakref import WeakKeyDictionary
 import uno
 
-from plugin.chatbot.panel import (
-    StopButtonListener,
-    notify_record_mouse_pressed,
-    notify_record_mouse_released,
-    notify_stop_mouse_pressed,
-)
+from plugin.chatbot.panel import StopButtonListener, notify_record_mouse_pressed, notify_record_mouse_released, notify_stop_mouse_pressed
 from plugin.chatbot.rich_text_control import debug_env_active
 from plugin.chatbot.send_state import SendEvent, SendEventKind
 from plugin.doc.live_panels import open_writeragent_deck
@@ -45,13 +40,7 @@ from plugin.framework.worker_pool import run_in_background
 from plugin.chatbot.debug_hooks import fake_stt as _fake_stt_hooks
 from plugin.chatbot.debug_hooks import fake_tts as _fake_tts_hooks
 from plugin.chatbot.debug_hooks import fake_vision as _fake_vision_hooks  # noqa: F401  # registers FAKE_VISION ops
-from plugin.chatbot.debug_hooks.common import (
-    _tmp_state_path,
-    _read_json_dict,
-    write_json_state,
-    _remove_quiet,
-    _restore_saved_config,
-)
+from plugin.chatbot.debug_hooks.common import _tmp_state_path, _read_json_dict, write_json_state, _remove_quiet, _restore_saved_config
 from plugin.chatbot.debug_hooks.registry import dispatch_debug_op, register_op_handler
 
 if TYPE_CHECKING:
@@ -127,9 +116,7 @@ def _session_snapshot_fields(sl: Any) -> dict[str, Any]:
     return {
         "session_n_messages": len(messages),
         "session_roles": [str(m.get("role") or "") for m in messages if isinstance(m, dict)],
-        "session_content_chars": [
-            len(str(m.get("content") or "")) for m in messages if isinstance(m, dict)
-        ],
+        "session_content_chars": [len(str(m.get("content") or "")) for m in messages if isinstance(m, dict)],
         "has_compaction": compaction is not None,
         # Per-turn (TurnController); None once the drain dropped the turn.
         "last_compact_reason": getattr(getattr(sl, "_turn", None), "last_compact_reason", None),
@@ -159,7 +146,6 @@ def _inflate_session_history(session: Any) -> int:
         messages.append({"role": "user", "content": "inflate history %d" % added})
         messages.append({"role": "assistant", "content": "x" * (_INFLATE_PAIR_TOKENS * 4)})
     return added
-
 
 
 def _all_live_panels() -> list[Any]:
@@ -321,12 +307,7 @@ def try_stub_initialize(recorder: Any) -> bool:
         # recorder mid-start on the URP Record click and wedges
         # soffice. The worker post lands on a later VCL tick after
         # Record has returned.
-        run_in_background(
-            recorder.notify_auto_stop,
-            recorder.temp_filename,
-            name="audio-rec-stub-auto-stop",
-            dedicated=True,
-        )
+        run_in_background(recorder.notify_auto_stop, recorder.temp_filename, name="audio-rec-stub-auto-stop", dedicated=True)
     return True
 
 
@@ -387,12 +368,7 @@ def _clear_fake_out_of_process(op: str, read_state: Callable[[], dict[str, Any]]
         _remove_quiet(path)
 
 
-def _clear_fake(
-    op: str,
-    apply: Callable[[str], None],
-    read_state: Callable[[], dict[str, Any]],
-    path: str,
-) -> None:
+def _clear_fake(op: str, apply: Callable[[str], None], read_state: Callable[[], dict[str, Any]], path: str) -> None:
     sl = send_listener()
     if sl is None:
         _clear_fake_out_of_process(op, read_state, path)
@@ -731,11 +707,7 @@ def handle_debug_sidebar_command(command: str) -> None:
     # E12 is often still current there, so pads missed the Writer Send deck.
     sl = send_listener_for_uid(target_uid) if target_uid else None
     if sl is None:
-        sl = (
-            _listener_for_current_doc()
-            if op == "INFLATE_HISTORY"
-            else _listener_with_slash_popup(send_listener())
-        )
+        sl = _listener_for_current_doc() if op == "INFLATE_HISTORY" else _listener_with_slash_popup(send_listener())
     dispatch_debug_op(sl, op)
 
 
@@ -776,11 +748,7 @@ def execute_debug_sidebar_op(op: str, *, ctx: Any = None, doc: Any = None) -> di
     helper = smgr.createInstanceWithContext("com.sun.star.frame.DispatchHelper", uno_ctx)
 
     def _dispatch(token: str) -> None:
-        url = "%s:%s?%s" % (
-            EXTENSION_ID_WRITERAGENT,
-            _DEBUG_SIDEBAR_PREFIX,
-            _debug_sidebar_query(token, uid),
-        )
+        url = "%s:%s?%s" % (EXTENSION_ID_WRITERAGENT, _DEBUG_SIDEBAR_PREFIX, _debug_sidebar_query(token, uid))
         helper.executeDispatch(frame, url, "", 0, ())
 
     _dispatch(op)
@@ -798,12 +766,7 @@ def _control_live(control: Any) -> bool:
     """
     if control is None:
         return False
-    return bool(
-        uno_read(
-            lambda: control.getModel() is not None and control.getPeer() is not None,
-            False,
-        )
-    )
+    return bool(uno_read(lambda: control.getModel() is not None and control.getPeer() is not None, False))
 
 
 def _cache_urp_controls(ctx: Any, doc: Any, controls: dict[str, Any] | None) -> None:
@@ -940,15 +903,10 @@ def _send_event_or_urp(kind: SendEventKind, *, listener: Any = None) -> None:
     if kind == SendEventKind.RECORD_CLICKED:
         _wait_for(1.5, lambda: "record" in _send_label_lower() and "stop rec" not in _send_label_lower())
         spawns_before = _fake_stt_hooks.read_fake_stt_state().get("spawn_count", 0)
-        took = _try_click_send_for_kind(kind) and _wait_for(
-            2.0,
-            lambda: _urp_record_click_took() or _fake_stt_hooks.read_fake_stt_state().get("spawn_count", 0) > spawns_before,
-        )
+        took = _try_click_send_for_kind(kind) and _wait_for(2.0, lambda: _urp_record_click_took() or _fake_stt_hooks.read_fake_stt_state().get("spawn_count", 0) > spawns_before)
     elif kind == SendEventKind.STOP_REC_CLICKED:
         _wait_for(2.0, lambda: "stop rec" in _send_label_lower())
-        took = _try_click_send_for_kind(kind) and _wait_for(
-            1.5, lambda: "stop rec" not in _send_label_lower()
-        )
+        took = _try_click_send_for_kind(kind) and _wait_for(1.5, lambda: "stop rec" not in _send_label_lower())
     else:
         took = _try_click_send_for_kind(kind)
     if not took:
@@ -1206,10 +1164,7 @@ def open_calc_document(ctx: Any, *, timeout: float = 30.0) -> Any:
         if found is not None:
             return found
         time.sleep(0.25)
-    raise RuntimeError(
-        "Calc did not appear after OPEN_CALC (factory/scalc was posted to VCL; "
-        "do not loadComponentFromURL factory/scalc over URP after a Writer deck)"
-    )
+    raise RuntimeError("Calc did not appear after OPEN_CALC (factory/scalc was posted to VCL; do not loadComponentFromURL factory/scalc over URP after a Writer deck)")
 
 
 def adopt_chat_sidebar(ctx: Any, doc: Any, *, timeout: float = 20.0) -> tuple[Any, Any]:
@@ -1293,19 +1248,7 @@ def _control_container(window: Any) -> Any:
     return _query_uno_interface(window, "com.sun.star.awt.XControlContainer") or window
 
 
-_CHAT_CONTROL_NAMES = (
-    "query",
-    "send",
-    "stop",
-    "clear",
-    "response",
-    "response_rich",
-    "status",
-    "model_selector",
-    "reasoning_effort_selector",
-    "chat_mode_selector",
-    "slash_popup",
-)
+_CHAT_CONTROL_NAMES = ("query", "send", "stop", "clear", "response", "response_rich", "status", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "slash_popup")
 
 
 def _controls_from_window(window: Any) -> dict[str, Any] | None:
@@ -1370,9 +1313,7 @@ def send_listener(frame: Any = None, *, uid: str = "") -> Any:
     # must not fall through to panels[0] or another deck's listener).
     if frame is not None or panel is not None or uid or len(panels) > 1:
         return None
-    with_popup = [
-        obj for obj in _LIVE_SEND_LISTENERS if getattr(obj, "slash_popup", None) is not None and not _listener_torn_down(obj)
-    ]
+    with_popup = [obj for obj in _LIVE_SEND_LISTENERS if getattr(obj, "slash_popup", None) is not None and not _listener_torn_down(obj)]
     if with_popup:
         return with_popup[-1]
     if _LIVE_SEND_LISTENERS:
@@ -1519,9 +1460,7 @@ def show_writeragent_chat_deck(ctx: Any, doc: Any) -> None:
     best_effort(lambda: open_writeragent_deck(ctx, controller), "show_writeragent_chat_deck dispatch failed")
 
 
-def wait_for_chat_dialog_controls(
-    ctx: Any, timeout: float = 20.0, *, doc: Any = None
-) -> dict[str, Any] | None:
+def wait_for_chat_dialog_controls(ctx: Any, timeout: float = 20.0, *, doc: Any = None) -> dict[str, Any] | None:
     """Show WriterAgentDeck and return query+send from one panel lookup.
 
     Pass *doc* to target a specific model (Calc after :func:`open_calc_document`,
@@ -1659,9 +1598,7 @@ def iter_send_listeners() -> list[Any]:
     _require_debug()
     adopt_runtime_send_listeners()
     _prune_teardown_listeners()
-    candidates = [_panel_send_listener(p) for p in iter_live_chat_panels()] + [
-        sl for sl in list(_LIVE_SEND_LISTENERS) if not _listener_torn_down(sl)
-    ]
+    candidates = [_panel_send_listener(p) for p in iter_live_chat_panels()] + [sl for sl in list(_LIVE_SEND_LISTENERS) if not _listener_torn_down(sl)]
     out: list[Any] = []
     seen: set[int] = set()
     for sl in candidates:
@@ -1674,23 +1611,14 @@ def iter_send_listeners() -> list[Any]:
     return out
 
 
-def ensure_sidebar_chat_mode(
-    controls: dict[str, Any] | None,
-    *,
-    doc_type: str = "writer",
-    listener: Any = None,
-) -> None:
+def ensure_sidebar_chat_mode(controls: dict[str, Any] | None, *, doc_type: str = "writer", listener: Any = None) -> None:
     """Select main Chat (not Librarian) so Packet F hits the chat completions path."""
     _require_debug()
     if not controls:
         return
     sel = controls.get("chat_mode_selector")
     if sel is not None:
-        from plugin.chatbot.chat_sidebar_mode import (
-            CHAT_MODE_CHAT,
-            set_selector_mode_with_flags,
-            sidebar_mode_flags_for_doc_type,
-        )
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT, set_selector_mode_with_flags, sidebar_mode_flags_for_doc_type
 
         set_selector_mode_with_flags(sel, CHAT_MODE_CHAT, sidebar_mode_flags_for_doc_type(doc_type))
     sl = _sl(listener)
@@ -1716,14 +1644,7 @@ def set_query_text_via_controls(controls: dict[str, Any], text: str, *, listener
         execute_debug_sidebar_op("SET_TEXT_NONEMPTY" if text.strip() else "SET_TEXT_EMPTY")
 
 
-def wait_controls_send_finished(
-    controls: dict[str, Any],
-    timeout: float = 60.0,
-    *,
-    transcript_fn: Callable[[], str] | None = None,
-    wait_for: str | None = None,
-    before: str = "",
-) -> bool:
+def wait_controls_send_finished(controls: dict[str, Any], timeout: float = 60.0, *, transcript_fn: Callable[[], str] | None = None, wait_for: str | None = None, before: str = "") -> bool:
     """Wait until Stop is idle and optional new transcript text appeared.
 
     Out-of-process tests cannot read ``SendButtonListener.is_busy``. Stop is
@@ -1877,12 +1798,7 @@ def _slash_snapshot_fields(sl: Any) -> dict[str, Any]:
     popup = _attach_slash_popup_on_listener(sl)
     if popup is None:
         return {"slash_available": False, "slash_visible": False, "slash_items": [], "slash_selected": None}
-    return {
-        "slash_available": True,
-        "slash_visible": bool(getattr(popup, "is_open", False)),
-        "slash_items": list(getattr(popup, "visible_names", None) or []),
-        "slash_selected": getattr(popup, "selected_name", None),
-    }
+    return {"slash_available": True, "slash_visible": bool(getattr(popup, "is_open", False)), "slash_items": list(getattr(popup, "visible_names", None) or []), "slash_selected": getattr(popup, "selected_name", None)}
 
 
 def _slash_refresh_in_soffice(sl: Any) -> None:
@@ -1926,16 +1842,9 @@ class _UrpSlashHost:
         self._send_cancellation: SendCancellation | None = None
         self.cached_doc_type = "writer"
         self.cached_uno_services = None
-        self.sidebar_state: Any = SimpleNamespace(
-            tool_loop=None,
-            send=SimpleNamespace(is_busy=False),
-        )
+        self.sidebar_state: Any = SimpleNamespace(tool_loop=None, send=SimpleNamespace(is_busy=False))
         self.session: Any = None
-        self.clear_listener = type(
-            "ClearProxy",
-            (),
-            {"on_action_performed": staticmethod(lambda _ev: uno_click(clear) if clear is not None else None)},
-        )()
+        self.clear_listener = type("ClearProxy", (), {"on_action_performed": staticmethod(lambda _ev: uno_click(clear) if clear is not None else None)})()
         self._stop = stop
 
     def sync_has_text_from_query(self) -> None:
@@ -1955,6 +1864,7 @@ class _UrpSlashHost:
 
     def clear_ask(self) -> None:
         from plugin.chatbot.dialogs import set_control_text
+
         set_control_text(self.query_control, "")
         self.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=False))
 
@@ -2054,13 +1964,7 @@ def slash_popup_state(*, listener: Any = None) -> dict[str, Any]:
     if popup is None:
         # Last resort: in-soffice snapshot (listener lives only in soffice).
         data = execute_debug_sidebar_op("SNAPSHOT")
-        return {
-            "visible": bool(data.get("slash_visible")),
-            "items": list(data.get("slash_items") or []),
-            "selected": data.get("slash_selected"),
-            "available": bool(data.get("slash_available")),
-            "lru": list(data.get("slash_lru") or []),
-        }
+        return {"visible": bool(data.get("slash_visible")), "items": list(data.get("slash_items") or []), "selected": data.get("slash_selected"), "available": bool(data.get("slash_available")), "lru": list(data.get("slash_lru") or [])}
     visible = bool(getattr(popup, "is_open", False))
     items = list(getattr(popup, "visible_names", None) or [])
     selected = getattr(popup, "selected_name", None)
@@ -2069,13 +1973,7 @@ def slash_popup_state(*, listener: Any = None) -> dict[str, Any]:
         if ctrl is not None and hasattr(ctrl, "getItemCount"):
             count = int(ctrl.getItemCount() or 0)
             items = [str(ctrl.getItem(i)) for i in range(count)]
-    return {
-        "visible": visible,
-        "items": items,
-        "selected": selected,
-        "available": True,
-        "lru": _slash_lru_names(),
-    }
+    return {"visible": visible, "items": items, "selected": selected, "available": True, "lru": _slash_lru_names()}
 
 
 def press_query_key(key_code: int, modifiers: int = 0, *, listener: Any = None) -> None:
@@ -2302,12 +2200,7 @@ def set_audio_supported(supported: bool, *, listener: Any = None) -> None:
     ss = sl.sidebar_state
     send = dataclasses.replace(ss.send, audio_supported=bool(supported), has_audio=False)
     sl.sidebar_state = dataclasses.replace(ss, send=send)
-    sl.dispatch(
-        SendEvent(
-            SendEventKind.TEXT_UPDATED,
-            has_text=bool(send.has_text),
-        )
-    )
+    sl.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=bool(send.has_text)))
 
 
 def audio_status(*, listener: Any = None) -> dict[str, Any]:
@@ -2326,14 +2219,7 @@ def audio_status(*, listener: Any = None) -> dict[str, Any]:
     send = sl.sidebar_state.send
     rec = getattr(sl, "audio_recorder", None)
     audio = rec.state if rec is not None else None
-    return {
-        "status": getattr(audio, "status", "idle"),
-        "has_audio": bool(send.has_audio),
-        "is_recording": bool(send.is_recording),
-        "error_message": getattr(audio, "error_message", None),
-        "stub_start_count": get_stub_start_count(rec),
-        "history_user_tail": _history_user_tail(sl),
-    }
+    return {"status": getattr(audio, "status", "idle"), "has_audio": bool(send.has_audio), "is_recording": bool(send.is_recording), "error_message": getattr(audio, "error_message", None), "stub_start_count": get_stub_start_count(rec), "history_user_tail": _history_user_tail(sl)}
 
 
 def _live_audio_recorder(*, listener: Any = None) -> Any:
@@ -2361,24 +2247,13 @@ def inject_wav(path_or_bytes: Any, *, listener: Any = None) -> None:
         _write_stub_injected_wav(rec, wav_path)
 
 
-def stub_recorder_child(
-    *,
-    listener: Any = None,
-    fail_start: str | None = None,
-    missing_wav: bool = False,
-    hang_ready: bool = False,
-) -> None:
+def stub_recorder_child(*, listener: Any = None, fail_start: str | None = None, missing_wav: bool = False, hang_ready: bool = False) -> None:
     """Skip venv/PortAudio spawn; InitializeDeviceEffect fakes a ready child."""
     _require_debug()
 
     # Replace the control file so G4 auto_stop / G12 fail_start / G21 hang_ready cannot leak.
     clear_stub_recorder_control()
-    write_stub_recorder_control(
-        skip=True,
-        fail_start=fail_start,
-        missing_wav=bool(missing_wav),
-        hang_ready=bool(hang_ready),
-    )
+    write_stub_recorder_control(skip=True, fail_start=fail_start, missing_wav=bool(missing_wav), hang_ready=bool(hang_ready))
     rec = _live_audio_recorder(listener=listener)
     if rec is None:
         return
@@ -2482,8 +2357,6 @@ def wait_idle(*, listener: Any = None, timeout: float = 30.0) -> bool:
     return pump_until(_idle, timeout, ctx=ctx)
 
 
-
-
 _THREAD_VIOLATION_COUNT = 0
 _THREAD_VIOLATION_ORIG: Any = None
 
@@ -2523,6 +2396,7 @@ def list_redlines(doc: Any) -> list[dict[str, Any]]:
         start, end = redline_endpoints(rl)
         txt = ""
         if start is not None and end is not None:
+
             def _get_range_text() -> str:
                 stext = start.getText()
                 cur = stext.createTextCursorByRange(start)
@@ -2531,6 +2405,7 @@ def list_redlines(doc: Any) -> list[dict[str, Any]]:
 
             txt = uno_read(_get_range_text, "")
         if not txt:
+
             def _get_rt_text() -> str:
                 rt = rl.getPropertyValue("RedlineText")
                 return (rt.getString() if hasattr(rt, "getString") else str(rt)) if rt is not None else ""
@@ -2550,6 +2425,7 @@ def insert_user_redline(doc: Any, ctx: Any, text: str, start_idx: int, end_idx: 
     doc.setPropertyValue("RecordChanges", True)
 
     from plugin.writer import review_authors
+
     prior = review_authors.begin(ctx)
     review_authors.set_office_author(ctx, "Test User")
 

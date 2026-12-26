@@ -29,27 +29,13 @@ def _reset_backend_singletons():
 
 
 def _sample_ocr_page():
-    return [
-        [
-            [[10, 10], [50, 10], [50, 30], [10, 30]],
-            ("Hello", 0.98),
-        ],
-        [
-            [[10, 40], [60, 40], [60, 60], [10, 60]],
-            ("World", 0.91),
-        ],
-    ]
+    return [[[[10, 10], [50, 10], [50, 30], [10, 30]], ("Hello", 0.98)], [[[10, 40], [60, 40], [60, 60], [10, 60]], ("World", 0.91)]]
 
 
 def _mock_docling_document(*, texts=None, tables=None, markdown=None):
     doc = MagicMock()
     doc.export_to_dict.return_value = {
-        "texts": texts
-        if texts is not None
-        else [
-            {"text": "Hello", "prov": [{"bbox": {"l": 10, "t": 10, "r": 50, "b": 30}}], "confidence": 0.98},
-            {"text": "World", "prov": [{"bbox": {"l": 10, "t": 40, "r": 60, "b": 60}}], "confidence": 0.91},
-        ],
+        "texts": texts if texts is not None else [{"text": "Hello", "prov": [{"bbox": {"l": 10, "t": 10, "r": 50, "b": 30}}], "confidence": 0.98}, {"text": "World", "prov": [{"bbox": {"l": 10, "t": 40, "r": 60, "b": 60}}], "confidence": 0.91}],
         "tables": tables if tables is not None else [],
     }
     doc.export_to_markdown.return_value = "Hello\nWorld" if markdown is None else markdown
@@ -95,9 +81,7 @@ def test_extract_text_docling_empty_adds_warning(mock_convert, _mock_html):
 def test_extract_text_docling_unavailable_falls_back_to_paddle(mock_convert):
     mock_convert.side_effect = ImportError("docling is not installed")
 
-    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as mock_decode, patch(
-        "plugin.vision.venv.vision_paddle._get_paddle_ocr"
-    ) as mock_get_engine:
+    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as mock_decode, patch("plugin.vision.venv.vision_paddle._get_paddle_ocr") as mock_get_engine:
         engine = MagicMock(spec=["ocr"])
         engine.ocr.return_value = [_sample_ocr_page()]
         mock_get_engine.return_value = engine
@@ -117,11 +101,7 @@ def test_extract_text_docling_unavailable_falls_back_to_paddle(mock_convert):
 def test_extract_text_docling_unavailable_no_fallback(mock_convert):
     mock_convert.side_effect = ImportError("docling is not installed")
 
-    result = run_vision(
-        {"helper": "extract_text", "params": {"fallback_engine": False}},
-        b"png-bytes",
-        {},
-    )
+    result = run_vision({"helper": "extract_text", "params": {"fallback_engine": False}}, b"png-bytes", {})
 
     assert result["status"] == "error"
     assert result["code"] == "DOCLING_UNAVAILABLE"
@@ -131,9 +111,7 @@ def test_extract_text_docling_unavailable_no_fallback(mock_convert):
 def test_extract_text_docling_api_error_falls_back_to_paddle(mock_convert):
     mock_convert.side_effect = docling_mod.DoclingApiMismatchError("Docling too old")
 
-    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as mock_decode, patch(
-        "plugin.vision.venv.vision_paddle._get_paddle_ocr"
-    ) as mock_get_engine:
+    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as mock_decode, patch("plugin.vision.venv.vision_paddle._get_paddle_ocr") as mock_get_engine:
         engine = MagicMock(spec=["ocr"])
         engine.ocr.return_value = [_sample_ocr_page()]
         mock_get_engine.return_value = engine
@@ -161,29 +139,15 @@ def test_extract_text_docling_unrelated_vision_error_does_not_fallback(mock_conv
 @pytest.mark.parametrize(
     ("backend", "err_msg", "missing_mod"),
     [
-        (
-            "easyocr",
-            "OCR backend 'easyocr' was found but cannot start: easyocr cannot be imported (No module named 'skimage'). pip install easyocr",
-            "skimage",
-        ),
-        (
-            "rapidocr",
-            "OCR backend 'rapidocr' was found but cannot start: rapidocr cannot be imported (libGL.so.1). pip install rapidocr onnxruntime",
-            "libGL.so.1",
-        ),
-        (
-            "ocrmac",
-            "OCR backend 'ocrmac' was found but cannot start: ocrmac cannot be imported (No module named 'Vision'). pip install ocrmac",
-            "Vision",
-        ),
+        ("easyocr", "OCR backend 'easyocr' was found but cannot start: easyocr cannot be imported (No module named 'skimage'). pip install easyocr", "skimage"),
+        ("rapidocr", "OCR backend 'rapidocr' was found but cannot start: rapidocr cannot be imported (libGL.so.1). pip install rapidocr onnxruntime", "libGL.so.1"),
+        ("ocrmac", "OCR backend 'ocrmac' was found but cannot start: ocrmac cannot be imported (No module named 'Vision'). pip install ocrmac", "Vision"),
     ],
 )
 @patch("plugin.vision.venv.vision_paddle.decode_image_bytes")
 @patch("plugin.vision.venv.vision_paddle._get_paddle_ocr")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
-def test_extract_text_engine_broken_dependency_does_not_fall_back_to_paddle(
-    mock_convert, mock_get_paddle, mock_decode, backend, err_msg, missing_mod
-):
+def test_extract_text_engine_broken_dependency_does_not_fall_back_to_paddle(mock_convert, mock_get_paddle, mock_decode, backend, err_msg, missing_mod):
     from plugin.vision.venv.vision_docling import OcrBackendError
 
     mock_convert.side_effect = OcrBackendError(err_msg)
@@ -206,9 +170,7 @@ def test_extract_text_engine_broken_dependency_does_not_fall_back_to_paddle(
 @patch("plugin.vision.venv.vision_paddle.decode_image_bytes")
 @patch("plugin.vision.venv.vision_paddle._get_paddle_ocr")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
-def test_extract_text_models_missing_does_not_fall_back_to_paddle(
-    mock_convert, mock_get_paddle, mock_decode
-):
+def test_extract_text_models_missing_does_not_fall_back_to_paddle(mock_convert, mock_get_paddle, mock_decode):
     mock_convert.side_effect = FileNotFoundError("tm_config.json not found")
 
     engine = MagicMock(spec=["ocr"])
@@ -280,30 +242,13 @@ def test_unimplemented_helper_in_registry():
 
 
 def _sample_structure_page():
-    return [
-        {"type": "text", "bbox": [10, 10, 100, 30], "res": [{"text": "Invoice"}]},
-        {
-            "type": "table",
-            "bbox": [10, 40, 200, 120],
-            "res": {
-                "html": "<table><tr><th>Item</th><th>Qty</th></tr><tr><td>Widget</td><td>2</td></tr></table>",
-            },
-        },
-    ]
+    return [{"type": "text", "bbox": [10, 10, 100, 30], "res": [{"text": "Invoice"}]}, {"type": "table", "bbox": [10, 40, 200, 120], "res": {"html": "<table><tr><th>Item</th><th>Qty</th></tr><tr><td>Widget</td><td>2</td></tr></table>"}}]
 
 
 @patch("plugin.vision.venv.vision_docling.export_docling_to_html", return_value="<table></table>")
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_extract_structure_docling_default(mock_convert, _mock_html):
-    mock_convert.return_value = _mock_docling_document(
-        texts=[{"text": "Invoice", "label": "text", "prov": [{"bbox": {"l": 10, "t": 10, "r": 100, "b": 30}}]}],
-        tables=[
-            _rows_table(
-                [["Item", "Qty"], ["Widget", "2"]],
-                prov=[{"bbox": {"l": 10, "t": 40, "r": 200, "b": 120}}],
-            )
-        ],
-    )
+    mock_convert.return_value = _mock_docling_document(texts=[{"text": "Invoice", "label": "text", "prov": [{"bbox": {"l": 10, "t": 10, "r": 100, "b": 30}}]}], tables=[_rows_table([["Item", "Qty"], ["Widget", "2"]], prov=[{"bbox": {"l": 10, "t": 40, "r": 200, "b": 120}}])])
 
     result = run_vision({"helper": "extract_structure", "params": {}}, b"png-bytes", {})
 
@@ -337,12 +282,7 @@ def test_extract_structure_paddle_engine(mock_get_engine, mock_decode):
 
 
 def test_paddle_html_table_preserves_colspan_header():
-    html = (
-        "<table>"
-        '<tr><th colspan="3">ASSETS:</th></tr>'
-        "<tr><td>Cash</td><td>10</td><td>11</td></tr>"
-        "</table>"
-    )
+    html = '<table><tr><th colspan="3">ASSETS:</th></tr><tr><td>Cash</td><td>10</td><td>11</td></tr></table>'
     table = paddle_mod._table_from_structure_res({"html": html}, name="table_1")
     assert table is not None
     assert table["columns"] == ["ASSETS:", "", ""]
@@ -353,21 +293,12 @@ def test_paddle_html_table_preserves_colspan_header():
 
     assert 'colspan="3"' in _html_table_from_columns_rows(table["columns"], table["rows"], table["spans"])
 
-    shifted = (
-        "<table>"
-        '<tr><th colspan="2">Group</th><th>Note</th></tr>'
-        '<tr><td rowspan="2">A</td><td>B</td><td>C</td></tr>'
-        "<tr><td>D</td><td>E</td></tr>"
-        "</table>"
-    )
+    shifted = '<table><tr><th colspan="2">Group</th><th>Note</th></tr><tr><td rowspan="2">A</td><td>B</td><td>C</td></tr><tr><td>D</td><td>E</td></tr></table>'
     spanned = paddle_mod._table_from_structure_res({"html": shifted}, name="table_2")
     assert spanned is not None
     assert spanned["columns"] == ["Group", "", "Note"]
     assert spanned["rows"] == [["A", "B", "C"], ["", "D", "E"]]
-    assert spanned["spans"] == [
-        {"row": 0, "col": 0, "rowspan": 1, "colspan": 2},
-        {"row": 1, "col": 0, "rowspan": 2, "colspan": 1},
-    ]
+    assert spanned["spans"] == [{"row": 0, "col": 0, "rowspan": 1, "colspan": 2}, {"row": 1, "col": 0, "rowspan": 2, "colspan": 1}]
 
 
 def test_text_from_structure_res_drops_raw_table_html():
@@ -405,9 +336,7 @@ def test_extract_text_runtime_error_returns_vision_error(mock_get_engine, mock_d
 @patch("plugin.vision.venv.vision_docling._convert_image_bytes")
 def test_pdf_docling_unavailable_does_not_call_paddle(mock_convert):
     mock_convert.side_effect = ImportError("docling is not installed")
-    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as decode, patch(
-        "plugin.vision.venv.vision_paddle._get_paddle_ocr"
-    ) as paddle:
+    with patch("plugin.vision.venv.vision_paddle.decode_image_bytes") as decode, patch("plugin.vision.venv.vision_paddle._get_paddle_ocr") as paddle:
         result = run_vision({"helper": "extract_text", "params": {}}, b"%PDF-1.4 not-a-png", {})
     decode.assert_not_called()
     paddle.assert_not_called()

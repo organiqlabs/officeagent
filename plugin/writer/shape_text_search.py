@@ -30,11 +30,7 @@ from plugin.framework.uno_context import supports_service
 from plugin.framework.worker_pool import run_in_background
 from plugin.writer import nbsp_normalize
 from plugin.writer.search_normalize import QUOTE_FOLD_MAP
-from plugin.writer.search_options import (
-    DEFAULT_SEARCH_RESULTS,
-    SEARCH_CASE_SENSITIVE_DEFAULT,
-    validate_regex_pattern,
-)
+from plugin.writer.search_options import DEFAULT_SEARCH_RESULTS, SEARCH_CASE_SENSITIVE_DEFAULT, validate_regex_pattern
 
 log = logging.getLogger("writeragent.writer")
 
@@ -172,13 +168,7 @@ def _regex_find_hits(pattern: str, text: str, flags: int) -> list[tuple[int, int
     return box["hits"]
 
 
-def iter_shape_text_spans(
-    shape_text: str,
-    pattern: str,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-    *,
-    use_regex: bool = False,
-) -> Iterator[tuple[int, int]]:
+def iter_shape_text_spans(shape_text: str, pattern: str, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT, *, use_regex: bool = False) -> Iterator[tuple[int, int]]:
     """Yield [start, end) character offset spans of pattern in shape_text.
 
     Literal search folds typographic quotes via _SHAPE_QUOTE_FOLD.
@@ -211,34 +201,16 @@ def iter_shape_text_spans(
         idx = hay.find(needle, idx + step)
 
 
-def shape_text_span(
-    shape_text: str,
-    pattern: str,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-    *,
-    use_regex: bool = False,
-) -> tuple[int, int] | None:
+def shape_text_span(shape_text: str, pattern: str, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT, *, use_regex: bool = False) -> tuple[int, int] | None:
     """Return the [start, end) character offset span of pattern in shape_text, or None.
 
     Literal search folds typographic quotes via _SHAPE_QUOTE_FOLD.
     Offsets index the original shape_text string.
     """
-    return next(
-        iter_shape_text_spans(
-            shape_text, pattern, case_sensitive=case_sensitive, use_regex=use_regex
-        ),
-        None,
-    )
+    return next(iter_shape_text_spans(shape_text, pattern, case_sensitive=case_sensitive, use_regex=use_regex), None)
 
 
-def replace_text_in_shape(
-    shape: Any,
-    old: str,
-    new: str,
-    *,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-    use_regex: bool = False,
-) -> bool:
+def replace_text_in_shape(shape: Any, old: str, new: str, *, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT, use_regex: bool = False) -> bool:
     """Replace the first occurrence of *old* with *new* inside a drawing shape's own text,
     preserving the formatting of the surrounding text via a text cursor. Returns True on success.
 
@@ -275,12 +247,7 @@ def replace_text_in_shape(
 
 
 def shape_text_hits(shape_text: str, pattern: str, use_regex: bool, case_sensitive: bool) -> list[str]:
-    return [
-        shape_text[start:end]
-        for start, end in iter_shape_text_spans(
-            shape_text, pattern, case_sensitive=case_sensitive, use_regex=use_regex
-        )
-    ]
+    return [shape_text[start:end] for start, end in iter_shape_text_spans(shape_text, pattern, case_sensitive=case_sensitive, use_regex=use_regex)]
 
 
 def iter_floating_shape_texts(doc: Any) -> Iterator[tuple[Any, str]]:
@@ -337,13 +304,7 @@ def iter_comment_hits(doc: Any, pattern: str, use_regex: bool, case_sensitive: b
             yield hit, "comment by '%s'" % (author or "unknown"), content.strip()
 
 
-def drawing_shape_object_containing(
-    doc: Any,
-    search_string: str,
-    *,
-    use_regex: bool = False,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-) -> Any | None:
+def drawing_shape_object_containing(doc: Any, search_string: str, *, use_regex: bool = False, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT) -> Any | None:
     pattern = search_string.strip()
     if not pattern:
         return None
@@ -353,15 +314,8 @@ def drawing_shape_object_containing(
     return None
 
 
-def drawing_shape_containing(
-    doc: Any,
-    search_string: str,
-    *,
-    use_regex: bool = False,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-) -> str | None:
-    shape = drawing_shape_object_containing(
-        doc, search_string, use_regex=use_regex, case_sensitive=case_sensitive)
+def drawing_shape_containing(doc: Any, search_string: str, *, use_regex: bool = False, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT) -> str | None:
+    shape = drawing_shape_object_containing(doc, search_string, use_regex=use_regex, case_sensitive=case_sensitive)
     if shape is None:
         return None
     return shape_display_name(shape)

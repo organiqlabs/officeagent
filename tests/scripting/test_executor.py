@@ -142,29 +142,14 @@ def test_local_variable_may_have_a_tools_name(code: str, value: Any) -> None:
     assert _executor()(code).output == value
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "def f():\n    len = inspect.currentframe\n    len()\nf()",
-        "def f():\n    len = inspect.currentframe\n    def inner(): len()\n    inner()\nf()",
-        "[len() for len in [inspect.currentframe]][0:0]",
-    ],
-)
+@pytest.mark.parametrize("code", ["def f():\n    len = inspect.currentframe\n    len()\nf()", "def f():\n    len = inspect.currentframe\n    def inner(): len()\n    inner()\nf()", "[len() for len in [inspect.currentframe]][0:0]"])
 def test_calls_of_a_local_with_a_tools_name_are_guarded(code: str) -> None:
     code = f"import inspect\n{code}"
     with pytest.raises(InterpreterError, match="Forbidden access to frame object"):
         _executor()(code)
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "import numpy as np\nnp.load('x', allow_pickle=True)",
-        "import numpy as np\nlist(map(np.load, ['x'], [None], [True]))",
-        "import numpy as np\nnp.f2py.run_main([])",
-        "import pandas as pd\npd.read_pickle('x')",
-    ],
-)
+@pytest.mark.parametrize("code", ["import numpy as np\nnp.load('x', allow_pickle=True)", "import numpy as np\nlist(map(np.load, ['x'], [None], [True]))", "import numpy as np\nnp.f2py.run_main([])", "import pandas as pd\npd.read_pickle('x')"])
 def test_library_loaders_refused(code: str) -> None:
     pytest.importorskip("numpy")
     pytest.importorskip("pandas")
@@ -191,8 +176,7 @@ def test_library_loaders_refused(code: str) -> None:
         "def outer(n):\n    def inner(k): return n * k\n    return inner\nouter(3)(4)",
         "def even(n): return True if n == 0 else odd(n - 1)\ndef odd(n): return False if n == 0 else even(n - 1)\neven(10)",
         "sorted(['b', 'A', 'c'], key=lambda s: s.lower())",
-        "class A:\n    base = 2\n    def __init__(self, x): self.x = x\n    def __eq__(self, o): return self.x == o.x\n"
-        "class B(A):\n    def __init__(self, x):\n        super().__init__(x * self.base)\nB(2) == A(4)",
+        "class A:\n    base = 2\n    def __init__(self, x): self.x = x\n    def __eq__(self, o): return self.x == o.x\nclass B(A):\n    def __init__(self, x):\n        super().__init__(x * self.base)\nB(2) == A(4)",
         "class P:\n    def __init__(self): self.__secret = 5\n    def get(self): return self.__secret\nP().get()",
         "import enum\nclass E(enum.Enum):\n    A = 1\nE.A.value",
         "def f(x: Missing) -> Missing:\n    y: Missing = x\n    return y\nf(1)",
@@ -202,15 +186,12 @@ def test_library_loaders_refused(code: str) -> None:
         "try:\n    from collections import missing\nexcept ImportError as e:\n    r = e.name\nr",
         "class P:\n    def __getattr__(self, name): raise AttributeError(name)\n    def __call__(self): return 1\nP()()",
         "r = []\ntry:\n    with None: r.append('body')\nexcept TypeError: r.append('refused')\nr",
-        "class C:\n    def __enter__(self): r.append('enter')\nr = []\ntry:\n    with C(): r.append('body')\n"
-        "except TypeError: r.append('refused')\nr",
-        "class M(type):\n    def __enter__(self): return 1\n    def __exit__(self, *exc): pass\nclass C(metaclass=M): pass\n"
-        "try:\n    with C(): r = 'body'\nexcept TypeError as e: r = str(e)\nr",
+        "class C:\n    def __enter__(self): r.append('enter')\nr = []\ntry:\n    with C(): r.append('body')\nexcept TypeError: r.append('refused')\nr",
+        "class M(type):\n    def __enter__(self): return 1\n    def __exit__(self, *exc): pass\nclass C(metaclass=M): pass\ntry:\n    with C(): r = 'body'\nexcept TypeError as e: r = str(e)\nr",
         "try:\n    (x for x in None)\n    r = 'made'\nexcept TypeError as e: r = str(e)\nr",
         "try:\n    (x for x, y in None)\n    r = 'made'\nexcept TypeError as e: r = str(e)\nr",
         # an iterator needs no ``__iter__`` of its own
-        "class N:\n    n = 0\n    def __next__(self):\n        self.n += 1\n        if self.n > 2: raise StopIteration\n        return self.n\n"
-        "class I:\n    def __iter__(self): return N()\nr = []\nfor x in I(): r.append(x)\nr",
+        "class N:\n    n = 0\n    def __next__(self):\n        self.n += 1\n        if self.n > 2: raise StopIteration\n        return self.n\nclass I:\n    def __iter__(self): return N()\nr = []\nfor x in I(): r.append(x)\nr",
         "x = 1\ndel x\ntry: x\nexcept NameError as e: r = str(e)[:16]\nr",
         "f'{3.14159:.2f} {\"a\"!r} {5:>{4}}'",
         "'{0:>4}|{x[1]}|{}'.replace('{}', '') .format(1, x=[2, 3])",
@@ -280,19 +261,10 @@ def test_global_and_nonlocal_change_the_outer_name() -> None:
     executor = _executor()
     assert executor("c = 0\ndef bump():\n    global c\n    c += 1\nbump()\nbump()\nc").output == 2
     assert executor("bump()\nc").output == 3
-    assert executor(
-        "def counter():\n    n = 0\n    def step():\n        nonlocal n\n        n += 1\n        return n\n    return step\n"
-        "s = counter()\ns()\ns()"
-    ).output == 2
+    assert executor("def counter():\n    n = 0\n    def step():\n        nonlocal n\n        n += 1\n        return n\n    return step\ns = counter()\ns()\ns()").output == 2
 
 
-@pytest.mark.parametrize(
-    "code, hint",
-    [
-        ("c = 0\ndef bump():\n    c += 1\nbump()", "Add `global c`"),
-        ("def f():\n    n = 0\n    def step():\n        n += 1\n    step()\nf()", "Add `nonlocal n`"),
-    ],
-)
+@pytest.mark.parametrize("code, hint", [("c = 0\ndef bump():\n    c += 1\nbump()", "Add `global c`"), ("def f():\n    n = 0\n    def step():\n        n += 1\n    step()\nf()", "Add `nonlocal n`")])
 def test_missing_declaration_names_the_fix(code: str, hint: str) -> None:
     with pytest.raises(InterpreterError, match=hint) as exc_info:
         _executor()(code)
@@ -460,28 +432,14 @@ def test_formulas_given_as_text_work(module: str, code: str, expected: Any) -> N
     assert _executor()(f"import {module}\n{code}").output == expected
 
 
-@pytest.mark.parametrize(
-    "module, code",
-    [
-        ("sympy", "sympy.sympify('open')"),
-        ("sympy", "sympy.parse_expr('open', evaluate=False)"),
-        ("sympy", "sympy.lambdify('x', 'open(x)')"),
-        ("patsy", "patsy.dmatrix('open', {'x': [1.0]})"),
-    ],
-)
+@pytest.mark.parametrize("module, code", [("sympy", "sympy.sympify('open')"), ("sympy", "sympy.parse_expr('open', evaluate=False)"), ("sympy", "sympy.lambdify('x', 'open(x)')"), ("patsy", "patsy.dmatrix('open', {'x': [1.0]})")])
 def test_text_that_breaks_the_scripts_rules_is_refused(module: str, code: str) -> None:
     pytest.importorskip(module)
     with pytest.raises(InterpreterError, match="Forbidden"):
         _executor()(f"import {module}\n{code}")
 
 
-@pytest.mark.parametrize(
-    "module, code",
-    [
-        ("sympy", "from sympy.parsing.sympy_parser import eval_expr\neval_expr('open', {}, {})"),
-        ("patsy", "from patsy import EvalEnvironment\nenv = EvalEnvironment([{}])\nenv.eval('open')"),
-    ],
-)
+@pytest.mark.parametrize("module, code", [("sympy", "from sympy.parsing.sympy_parser import eval_expr\neval_expr('open', {}, {})"), ("patsy", "from patsy import EvalEnvironment\nenv = EvalEnvironment([{}])\nenv.eval('open')")])
 def test_a_new_process_checks_from_the_first_use(module: str, code: str) -> None:
     pytest.importorskip(module)
     script = f"""
@@ -541,10 +499,7 @@ def test_numpy_file_functions_find_open(tmp_path: Any) -> None:
 def test_library_code_cannot_pass_a_lambda_an_unguarded_function() -> None:
     """A lambda cannot rebind its parameter to the guarded version, and passing it on to C code goes past ``callee``."""
     find = "import inspect, io, itertools\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-    for use in (
-        "itertools.starmap(lambda n, v: list(map(v, ['/etc/hostname'])), ms)",
-        "[(lambda **kw: kw['open']('/etc/hostname'))(**dict(ms))]",
-    ):
+    for use in ("itertools.starmap(lambda n, v: list(map(v, ['/etc/hostname'])), ms)", "[(lambda **kw: kw['open']('/etc/hostname'))(**dict(ms))]"):
         with pytest.raises(InterpreterError, match="Forbidden"):
             _executor()(f"{find}list({use})")
 
@@ -621,9 +576,7 @@ def test_time_limit_stops_a_script_that_discards_it(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="No SIGALRM")
-@pytest.mark.parametrize(
-    "call", ["signal.alarm(0)", "signal.setitimer(signal.ITIMER_REAL, 0)", "signal.signal(signal.SIGALRM, signal.SIG_IGN)"]
-)
+@pytest.mark.parametrize("call", ["signal.alarm(0)", "signal.setitimer(signal.ITIMER_REAL, 0)", "signal.signal(signal.SIGALRM, signal.SIG_IGN)"])
 def test_script_cannot_change_its_alarm(call: str) -> None:
     with pytest.raises(InterpreterError, match="Forbidden access to function"):
         _executor()(f"import signal\n{call}")
@@ -832,15 +785,7 @@ def test_host_stop_passes_a_suppressing_manager() -> None:
         executor("class C:\n    def __enter__(self): pass\n    def __exit__(self, *exc): return True\nwith C(): stop()")
 
 
-@pytest.mark.parametrize(
-    "body, error, end",
-    [
-        ("pass", None, "commit"),
-        ("1 / 0", InterpreterError, "rollback"),
-        ("raise SystemExit(1)", SystemExit, "rollback"),
-        ("while True: pass", ExecutionTimeoutError, "rollback"),
-    ],
-)
+@pytest.mark.parametrize("body, error, end", [("pass", None, "commit"), ("1 / 0", InterpreterError, "rollback"), ("raise SystemExit(1)", SystemExit, "rollback"), ("while True: pass", ExecutionTimeoutError, "rollback")])
 def test_context_manager_learns_how_its_block_ended(body: str, error: type[BaseException] | None, end: str) -> None:
     log: list[str] = []
 
@@ -863,11 +808,7 @@ def test_context_manager_learns_how_its_block_ended(body: str, error: type[BaseE
 def test_scripts_own_manager_sees_the_exit_but_cannot_suppress_it() -> None:
     executor = _executor()
     with pytest.raises(SystemExit):
-        executor(
-            "seen = []\nclass C:\n    def __enter__(self): pass\n"
-            "    def __exit__(self, kind, exc, trace):\n        seen.append(kind)\n        return True\n"
-            "with C(): raise SystemExit(1)"
-        )
+        executor("seen = []\nclass C:\n    def __enter__(self): pass\n    def __exit__(self, kind, exc, trace):\n        seen.append(kind)\n        return True\nwith C(): raise SystemExit(1)")
     assert executor.state["seen"] == [SystemExit]
 
 
@@ -882,14 +823,7 @@ def test_traceback_has_the_scripts_lines_and_no_host_path() -> None:
     with pytest.raises(InterpreterError) as exc_info:
         executor("xs = [1,\n      div(0)]")
     assert str(exc_info.value) == "Code execution failed at line 2, in 'xs = [1,' due to: ZeroDivisionError: division by zero"
-    assert exc_info.value.user_traceback.splitlines() == [
-        "Traceback (most recent call last):",
-        '  File "<sandbox>", line 2, in <module>',
-        "    div(0)]",
-        '  File "<earlier cell>", line 2, in div',
-        "    return 1 / x",
-        "ZeroDivisionError: division by zero",
-    ]
+    assert exc_info.value.user_traceback.splitlines() == ["Traceback (most recent call last):", '  File "<sandbox>", line 2, in <module>', "    div(0)]", '  File "<earlier cell>", line 2, in div', "    return 1 / x", "ZeroDivisionError: division by zero"]
 
 
 def test_misspelt_function_gets_a_suggestion() -> None:
@@ -941,14 +875,7 @@ def test_name_hint_does_not_suggest_the_missing_name() -> None:
 
 
 @pytest.mark.parametrize(
-    "code, line, statement",
-    [
-        ("a = 1; b = a / 0; c = 2", 1, "b = a / 0"),
-        ("def f(): return 1 / 0\nx = 1; f(); y = 2", 2, "f()"),
-        ("if True: x = 1; 1 / 0\ny = 2", 1, "if True: x = 1; 1 / 0"),
-        ("a = 'é'; [1,\n1 / 0]", 2, "[1,"),
-        ("x = 0\nfor i in [1]:\r\n    x += i\n    1 / 0", 4, "for i in [1]:"),
-    ],
+    "code, line, statement", [("a = 1; b = a / 0; c = 2", 1, "b = a / 0"), ("def f(): return 1 / 0\nx = 1; f(); y = 2", 2, "f()"), ("if True: x = 1; 1 / 0\ny = 2", 1, "if True: x = 1; 1 / 0"), ("a = 'é'; [1,\n1 / 0]", 2, "[1,"), ("x = 0\nfor i in [1]:\r\n    x += i\n    1 / 0", 4, "for i in [1]:")]
 )
 def test_error_names_the_line_and_the_statement_that_failed(code: str, line: int, statement: str) -> None:
     with pytest.raises(InterpreterError) as exc_info:
@@ -956,15 +883,7 @@ def test_error_names_the_line_and_the_statement_that_failed(code: str, line: int
     assert str(exc_info.value).startswith(f"Code execution failed at line {line}, in '{statement}' due to: ")
 
 
-@pytest.mark.parametrize(
-    "code, text",
-    [
-        ("total = 1\ntotl", "Maybe you meant one of these variables instead: \\['total'\\]"),
-        ("open('x')", "Forbidden function evaluation: 'open'"),
-        ("dir()", "wa\\.help\\(\\)"),
-        ("global x\nimport subprocess", "Import of subprocess is not allowed on line 2"),
-    ],
-)
+@pytest.mark.parametrize("code, text", [("total = 1\ntotl", "Maybe you meant one of these variables instead: \\['total'\\]"), ("open('x')", "Forbidden function evaluation: 'open'"), ("dir()", "wa\\.help\\(\\)"), ("global x\nimport subprocess", "Import of subprocess is not allowed on line 2")])
 def test_error_text_says_what_to_do(code: str, text: str) -> None:
     with pytest.raises(InterpreterError, match=text) as exc_info:
         _executor()(code)
@@ -1043,8 +962,7 @@ def test_verdicts_of_one_run_are_bounded(monkeypatch: pytest.MonkeyPatch) -> Non
     executor = _executor()
     noted: list[int] = []
     executor.send_tools({"count": lambda: noted.append(len(executor.runner._verdicts))})
-    assert executor("def make(i):\n    class A:\n        def me(self): return i\n    return A()\nt = 0\n"
-                    "for i in range(200):\n    t += make(i).me()\n    count()\nt").output == sum(range(200))
+    assert executor("def make(i):\n    class A:\n        def me(self): return i\n    return A()\nt = 0\nfor i in range(200):\n    t += make(i).me()\n    count()\nt").output == sum(range(200))
     assert 0 < max(noted) <= 50
     assert not executor.runner._verdicts
 
@@ -1072,10 +990,7 @@ def test_no_script_code_runs_when_verdicts_are_dropped() -> None:
     executor = _executor()
     calls: list[str] = []
     executor.send_tools({"note": calls.append})
-    executor(
-        "class M(type):\n    def __hash__(cls):\n        note('hash')\n        return 1\n"
-        "class A(metaclass=M):\n    def me(self): return self\n[A()][0].me()\nnote('end')"
-    )
+    executor("class M(type):\n    def __hash__(cls):\n        note('hash')\n        return 1\nclass A(metaclass=M):\n    def me(self): return self\n[A()][0].me()\nnote('end')")
     assert "hash" in calls
     assert calls[-1] == "end"
 
@@ -1145,21 +1060,7 @@ _SETR = "def setr():\n    global result\n    result = 5\n"
         ("class C:\n    def setr(self):\n        global result\n        result = 5\n42", 42),
         ("def f():\n    global result\n    def g():\n        result = 0\n        return result\n    return g() + result + 1\nf()", 6),
     ],
-    ids=[
-        "unused",
-        "unused-caller",
-        "through-caller",
-        "in-lambda",
-        "in-comprehension",
-        "in-assigned-comprehension",
-        "class-body",
-        "nested-class-body",
-        "class-body-lambda",
-        "class-body-calls-its-function",
-        "named-genexpr",
-        "unused-method",
-        "inner-local",
-    ],
+    ids=["unused", "unused-caller", "through-caller", "in-lambda", "in-comprehension", "in-assigned-comprehension", "class-body", "nested-class-body", "class-body-lambda", "class-body-calls-its-function", "named-genexpr", "unused-method", "inner-local"],
 )
 def test_global_result_store_counts_only_if_the_cell_uses_it(fresh_sandbox_sessions, code: str, expected: int) -> None:
     sid = "calc:global-result-used"
@@ -1167,23 +1068,13 @@ def test_global_result_store_counts_only_if_the_cell_uses_it(fresh_sandbox_sessi
     assert sandbox_run(code, session_id=sid).get("result") == expected
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "def f():\n    global np\n    def g():\n        np = 0\n    return int(np.sum([1, 2]))\nf()",
-        "def f():\n    global np\n    np = 0\nint(np.sum([1, 2]))",
-    ],
-    ids=["inner-local", "unused"],
-)
+@pytest.mark.parametrize("code", ["def f():\n    global np\n    def g():\n        np = 0\n    return int(np.sum([1, 2]))\nf()", "def f():\n    global np\n    np = 0\nint(np.sum([1, 2]))"], ids=["inner-local", "unused"])
 def test_global_store_that_does_not_run_keeps_the_auto_import(code: str) -> None:
     pytest.importorskip("numpy")
     assert sandbox_run(code).get("result") == 3
 
 
-@pytest.mark.parametrize(
-    "type_expr",
-    ["CodeType", "FunctionType", "FrameType", "CellType", "TracebackType"],
-)
+@pytest.mark.parametrize("type_expr", ["CodeType", "FunctionType", "FrameType", "CellType", "TracebackType"])
 def test_dangerous_types_module_classes_are_refused(type_expr: str) -> None:
     res = sandbox_run(f"import types\ntypes.{type_expr}")
     assert res["status"] == "error"
@@ -1195,17 +1086,27 @@ def test_codetype_and_starred_call_args_are_guarded(tmp_path: Any) -> None:
     secret.write_text("secret", encoding="utf-8")
     donor = compile("'ESCAPED:' + __import__('os').getcwd()", "<x>", "eval")
     fields = [
-        donor.co_argcount, donor.co_posonlyargcount, donor.co_kwonlyargcount,
-        donor.co_nlocals, donor.co_stacksize, donor.co_flags, donor.co_code,
-        donor.co_consts, donor.co_names, donor.co_varnames, donor.co_filename,
-        donor.co_name, donor.co_qualname, donor.co_firstlineno,
-        donor.co_linetable, donor.co_exceptiontable, donor.co_freevars, donor.co_cellvars,
+        donor.co_argcount,
+        donor.co_posonlyargcount,
+        donor.co_kwonlyargcount,
+        donor.co_nlocals,
+        donor.co_stacksize,
+        donor.co_flags,
+        donor.co_code,
+        donor.co_consts,
+        donor.co_names,
+        donor.co_varnames,
+        donor.co_filename,
+        donor.co_name,
+        donor.co_qualname,
+        donor.co_firstlineno,
+        donor.co_linetable,
+        donor.co_exceptiontable,
+        donor.co_freevars,
+        donor.co_cellvars,
     ]
     cols = ", ".join(repr((value,)) for value in fields)
-    res = sandbox_run(
-        f"import types\ncols = [{cols}]\ncodes = list(map(types.CodeType, *cols))\ng = types.FunctionType(*codes, {{}})\ng()",
-        sandbox_policy={"files": False, "network": False, "os": False},
-    )
+    res = sandbox_run(f"import types\ncols = [{cols}]\ncodes = list(map(types.CodeType, *cols))\ng = types.FunctionType(*codes, {{}})\ng()", sandbox_policy={"files": False, "network": False, "os": False})
     assert res["status"] == "error"
     assert "Forbidden access to type: code" in res.get("message", "")
 
@@ -1268,7 +1169,7 @@ import inspect
 ms = [m for m in inspect.getmembers(str) if m[0] == 'format']
 ((name, raw_fmt),) = ms
 list(map(raw_fmt, ['{0.__class__.__name__}'], [1]))
-""",
+"""
     )
     assert res_fmt["status"] == "error"
     assert "Forbidden access to dunder attribute: __class__" in res_fmt.get("message", "")
@@ -1347,23 +1248,14 @@ with Pool(1) as p:
 
 
 def test_sys_internals_and_import_star_super(monkeypatch: Any, tmp_path: Any) -> None:
-    res_mod = sandbox_run(
-        "import sys\nhas_math = 'math' in sys.modules\nsys.modules['math'] = 1\nhas_math",
-    )
+    res_mod = sandbox_run("import sys\nhas_math = 'math' in sys.modules\nsys.modules['math'] = 1\nhas_math")
     assert res_mod["status"] == "error"
     assert "mappingproxy" in res_mod.get("message", "")
 
     res_read = sandbox_run("import sys\n'sys' in sys.modules")
     assert res_read["status"] == "ok" and res_read["result"] is True
 
-    for expr in (
-        "import sys\nsys.meta_path.insert(0, 1)",
-        "import sys\nsys.path_hooks.insert(0, 1)",
-        "import sys\nsys.addaudithook(lambda *a: None)",
-        "import sys\nsys.setrecursionlimit(500)",
-        "import sys\nsys.monitoring",
-        "from sys import meta_path",
-    ):
+    for expr in ("import sys\nsys.meta_path.insert(0, 1)", "import sys\nsys.path_hooks.insert(0, 1)", "import sys\nsys.addaudithook(lambda *a: None)", "import sys\nsys.setrecursionlimit(500)", "import sys\nsys.monitoring", "from sys import meta_path"):
         res = sandbox_run(expr)
         assert res["status"] == "error", (expr, res)
 
@@ -1390,16 +1282,7 @@ def test_sys_internals_and_import_star_super(monkeypatch: Any, tmp_path: Any) ->
         sys.modules.pop("_star_super_mod", None)
 
 
-@pytest.mark.parametrize(
-    "func_name",
-    [
-        "remote_exec",
-        "_settraceallthreads",
-        "_setprofileallthreads",
-        "_dump_tracelets",
-        "_clear_type_descriptors",
-    ],
-)
+@pytest.mark.parametrize("func_name", ["remote_exec", "_settraceallthreads", "_setprofileallthreads", "_dump_tracelets", "_clear_type_descriptors"])
 def test_dangerous_sys_function_is_refused(func_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     if not hasattr(sys, func_name):
         # Stand in for functions added in newer Python versions with the real function's name and module.
@@ -1418,16 +1301,7 @@ def test_dangerous_sys_function_is_refused(func_name: str, monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize(
-    ("module", "func_name", "opened_by"),
-    [
-        ("gc", "get_objects", "gc"),
-        ("gc", "get_referrers", "gc"),
-        ("gc", "get_referents", "gc"),
-        ("threading", "settrace", "sys"),
-        ("threading", "setprofile", "sys"),
-        ("threading", "settrace_all_threads", "sys"),
-        ("threading", "setprofile_all_threads", "sys"),
-    ],
+    ("module", "func_name", "opened_by"), [("gc", "get_objects", "gc"), ("gc", "get_referrers", "gc"), ("gc", "get_referents", "gc"), ("threading", "settrace", "sys"), ("threading", "setprofile", "sys"), ("threading", "settrace_all_threads", "sys"), ("threading", "setprofile_all_threads", "sys")]
 )
 def test_object_scans_and_thread_hooks_need_an_extra_module(module: str, func_name: str, opened_by: str) -> None:
     if not hasattr(importlib.import_module(module), func_name):
@@ -1535,13 +1409,7 @@ def test_name_error_hint_for_enclosing_parameter() -> None:
         ("def outer():\n    def inner():\n        global result\n        result = 5\n    return 1\nouter()\n42", 42),
         (_SETR + "def h(a: setr): return 42\nh(1)", 42),
     ],
-    ids=[
-        "class-method-name-collision",
-        "class-other-method",
-        "uncalled-lambda",
-        "uncalled-nested-fn",
-        "param-annotation",
-    ],
+    ids=["class-method-name-collision", "class-other-method", "uncalled-lambda", "uncalled-nested-fn", "param-annotation"],
 )
 def test_uncalled_scopes_do_not_return_stale_result(fresh_sandbox_sessions, code: str, expected: int) -> None:
     sid = "calc:uncalled-global-scopes"
@@ -1572,23 +1440,7 @@ _CALLED_GLOBAL_M = "class C:\n    def run(self):\n        global result\n       
         _CALLED_GLOBAL_M + "import operator\noperator.methodcaller('run')(C())",
         _CALLED_GLOBAL_M + "c = C()\nfor n in ('run',):\n    getattr(c, n)()",
     ],
-    ids=[
-        "genexp-arg",
-        "lambda-assigned-then-called",
-        "nested-sibling",
-        "with-enter",
-        "dunder-add",
-        "getattr-method",
-        "method-via-self",
-        "method-inside-function",
-        "method-inside-other-class",
-        "dunder-str",
-        "dunder-iter",
-        "dunder-lt",
-        "class-body-lambda-attr",
-        "methodcaller",
-        "getattr-dynamic",
-    ],
+    ids=["genexp-arg", "lambda-assigned-then-called", "nested-sibling", "with-enter", "dunder-add", "getattr-method", "method-via-self", "method-inside-function", "method-inside-other-class", "dunder-str", "dunder-iter", "dunder-lt", "class-body-lambda-attr", "methodcaller", "getattr-dynamic"],
 )
 def test_called_global_store_counts_on_repeat_run(fresh_sandbox_sessions, body: str) -> None:
     sid = "calc:called-global-repeat"
@@ -1650,19 +1502,7 @@ def test_cell_init_script_and_library_run_compiled() -> None:
         reset_sandbox_session(sid)
 
 
-_SUBINTERPRETER_MODULES = (
-    "_interpreters",
-    "_interpqueues",
-    "_interpchannels",
-    "_xxsubinterpreters",
-    "_xxinterpchannels",
-    "concurrent.interpreters",
-    "concurrent.futures.interpreter",
-    "_imp",
-    "_testcapi",
-    "_testinternalcapi",
-    "_testlimitedcapi",
-)
+_SUBINTERPRETER_MODULES = ("_interpreters", "_interpqueues", "_interpchannels", "_xxsubinterpreters", "_xxinterpchannels", "concurrent.interpreters", "concurrent.futures.interpreter", "_imp", "_testcapi", "_testinternalcapi", "_testlimitedcapi")
 
 
 @pytest.mark.parametrize("mod_name", _SUBINTERPRETER_MODULES)
@@ -1701,9 +1541,7 @@ def dotted_subinterp_modules(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "concurrent.interpreters", fake_interp_mod)
     monkeypatch.setitem(sys.modules, "concurrent.futures.interpreter", fake_fut_interp)
     monkeypatch.setattr(concurrent, "interpreters", fake_interp_mod, raising=False)
-    monkeypatch.setattr(
-        concurrent.futures, "InterpreterPoolExecutor", _FakeInterpreterPoolExecutor, raising=False
-    )
+    monkeypatch.setattr(concurrent.futures, "InterpreterPoolExecutor", _FakeInterpreterPoolExecutor, raising=False)
     # Expose a concurrent.interpreters callable on an allowed module so the dotted callable gate is pinned on <=3.13.
     monkeypatch.setattr(concurrent.futures, "_probe_interp_exec", _fake_exec, raising=False)
 
@@ -1713,11 +1551,7 @@ def test_subinterpreter_direct_escape_and_sys_modules_blocked(tmp_path: Any) -> 
     live_mod = "_interpreters" if sys.version_info >= (3, 13) else "_xxsubinterpreters"
     importlib.import_module(live_mod)
 
-    res_escape = sandbox_run(
-        f"import {live_mod} as i\n"
-        f"i.exec(i.create(), \"import os; open({str(marker)!r}, 'w').write('escaped')\")",
-        sandbox_policy=None,
-    )
+    res_escape = sandbox_run(f"import {live_mod} as i\ni.exec(i.create(), \"import os; open({str(marker)!r}, 'w').write('escaped')\")", sandbox_policy=None)
     assert res_escape["status"] == "error", res_escape
     assert not marker.exists()
 
@@ -1733,27 +1567,11 @@ def test_subinterpreter_direct_escape_and_sys_modules_blocked(tmp_path: Any) -> 
         ("from concurrent import interpreters", "Forbidden access to module: concurrent.interpreters"),
         ("import concurrent\nconcurrent.interpreters", "Forbidden access to module: concurrent.interpreters"),
         ("import sys\nsys.modules['concurrent.interpreters']", "Forbidden access to module: concurrent.interpreters"),
-        (
-            "import sys\nsys.modules['concurrent.futures.interpreter']",
-            "Forbidden access to module: concurrent.futures.interpreter",
-        ),
-        (
-            "from concurrent.futures import InterpreterPoolExecutor",
-            "Forbidden access to function: InterpreterPoolExecutor",
-        ),
-        (
-            "import concurrent.futures\nconcurrent.futures.InterpreterPoolExecutor",
-            "Forbidden access to function: InterpreterPoolExecutor",
-        ),
+        ("import sys\nsys.modules['concurrent.futures.interpreter']", "Forbidden access to module: concurrent.futures.interpreter"),
+        ("from concurrent.futures import InterpreterPoolExecutor", "Forbidden access to function: InterpreterPoolExecutor"),
+        ("import concurrent.futures\nconcurrent.futures.InterpreterPoolExecutor", "Forbidden access to function: InterpreterPoolExecutor"),
     ],
-    ids=[
-        "from-concurrent-interpreters",
-        "concurrent-attr",
-        "sys-modules-interpreters",
-        "sys-modules-futures-interpreter",
-        "from-interpreter-pool",
-        "attr-interpreter-pool",
-    ],
+    ids=["from-concurrent-interpreters", "concurrent-attr", "sys-modules-interpreters", "sys-modules-futures-interpreter", "from-interpreter-pool", "attr-interpreter-pool"],
 )
 def test_subinterpreter_indirect_routes_blocked(snippet: str, expected_msg: str) -> None:
     res = sandbox_run(snippet, sandbox_policy=None)
@@ -1765,22 +1583,14 @@ def test_subinterpreter_indirect_routes_blocked(snippet: str, expected_msg: str)
 def test_subinterpreter_dotted_callable_and_pool_escapes_blocked(tmp_path: Any) -> None:
     marker = tmp_path / "pool_escape.txt"
     if sys.version_info < (3, 14):
-        res_dotted_fn = sandbox_run(
-            "import concurrent.futures\nconcurrent.futures._probe_interp_exec",
-            sandbox_policy=None,
-        )
+        res_dotted_fn = sandbox_run("import concurrent.futures\nconcurrent.futures._probe_interp_exec", sandbox_policy=None)
         assert res_dotted_fn["status"] == "error", res_dotted_fn
         assert "Forbidden access to function: _fake_exec" in res_dotted_fn.get("message", "")
         return
 
     for snippet in (
         "import concurrent.futures\nconcurrent.futures._interpreters",
-        (
-            "from concurrent.futures import InterpreterPoolExecutor\n"
-            "create_ctx, _ = InterpreterPoolExecutor.prepare_context(None, ())\n"
-            "w = create_ctx()\nw.initialize()\n"
-            f"w.interp.exec(\"open({str(marker)!r}, 'w').write('escaped')\")\nw.finalize()"
-        ),
+        (f"from concurrent.futures import InterpreterPoolExecutor\ncreate_ctx, _ = InterpreterPoolExecutor.prepare_context(None, ())\nw = create_ctx()\nw.initialize()\nw.interp.exec(\"open({str(marker)!r}, 'w').write('escaped')\")\nw.finalize()"),
         (
             "from concurrent.futures import InterpreterPoolExecutor\nimport logging.config\n"
             "with InterpreterPoolExecutor(max_workers=1) as ex:\n"
@@ -1795,33 +1605,19 @@ def test_subinterpreter_dotted_callable_and_pool_escapes_blocked(tmp_path: Any) 
 
 @pytest.mark.usefixtures("dotted_subinterp_modules")
 def test_subinterpreter_dotted_extras_stay_scoped() -> None:
-    res_sibling = sandbox_run(
-        "from concurrent.futures import InterpreterPoolExecutor",
-        sandbox_policy={"extra_modules": "concurrent.futures.thread"},
-    )
+    res_sibling = sandbox_run("from concurrent.futures import InterpreterPoolExecutor", sandbox_policy={"extra_modules": "concurrent.futures.thread"})
     assert res_sibling["status"] == "error", res_sibling
 
-    res_opt_in = sandbox_run(
-        "from concurrent.futures import InterpreterPoolExecutor\nresult = callable(InterpreterPoolExecutor)",
-        sandbox_policy={"extra_modules": "concurrent.futures.interpreter"},
-    )
+    res_opt_in = sandbox_run("from concurrent.futures import InterpreterPoolExecutor\nresult = callable(InterpreterPoolExecutor)", sandbox_policy={"extra_modules": "concurrent.futures.interpreter"})
     assert res_opt_in["status"] == "ok", res_opt_in
     assert res_opt_in["result"] is True
 
-    res_other_still_blocked = sandbox_run(
-        "from concurrent import interpreters",
-        sandbox_policy={"extra_modules": "concurrent.futures.interpreter"},
-    )
+    res_other_still_blocked = sandbox_run("from concurrent import interpreters", sandbox_policy={"extra_modules": "concurrent.futures.interpreter"})
     assert res_other_still_blocked["status"] == "error", res_other_still_blocked
 
 
 def test_thread_pool_executor_still_works() -> None:
-    res_tpe = sandbox_run(
-        "from concurrent.futures import ThreadPoolExecutor\n"
-        "with ThreadPoolExecutor(1) as pool:\n"
-        "    result = pool.submit(len, [1, 2, 3]).result()",
-        sandbox_policy=None,
-    )
+    res_tpe = sandbox_run("from concurrent.futures import ThreadPoolExecutor\nwith ThreadPoolExecutor(1) as pool:\n    result = pool.submit(len, [1, 2, 3]).result()", sandbox_policy=None)
     assert res_tpe["status"] == "ok", res_tpe
     assert res_tpe["result"] == 3
 
@@ -1865,12 +1661,7 @@ def test_thread_mode_leaves_a_stuck_script_and_refuses_the_next() -> None:
 def test_thread_mode_deadline_leaves_a_stuck_script_and_refuses_the_next() -> None:
     release = threading.Event()
     runner = Runner(drain_on_timeout=False)
-    ex = Executor(
-        functions={"block": functools.partial(release.wait, 5)},
-        timeout=30,
-        interrupt="thread",
-        runner=runner,
-    )
+    ex = Executor(functions={"block": functools.partial(release.wait, 5)}, timeout=30, interrupt="thread", runner=runner)
     try:
         with pytest.raises(CodeTimeout, match="ran past its deadline"):
             ex.run("block()", deadline=time.monotonic() + 0.1)
@@ -2017,9 +1808,7 @@ def audited(monkeypatch: pytest.MonkeyPatch) -> list[Policy]:
 def test_when_drained_runs_before_the_next_script(audited: list[Policy]) -> None:
     """Also before that script's *variables* are set and its audit window opens, which would block file access of the cleanup."""
     release = threading.Event()
-    ex = Executor(
-        functions={"block": functools.partial(release.wait, 10)}, timeout=0.05, interrupt="thread", runner=Runner(drain_on_timeout=False)
-    )
+    ex = Executor(functions={"block": functools.partial(release.wait, 10)}, timeout=0.05, interrupt="thread", runner=Runner(drain_on_timeout=False))
     cleaned_in_window: list[bool] = []
 
     def clean_up() -> None:
@@ -2073,10 +1862,7 @@ def test_time_limited_reads_chained_exceptions_in_the_audit_window(audited: list
 
     ex = Executor()
     # A bound method of the host has no deadline check, so it still runs after the limit.
-    f = ex.run(
-        "class E(ValueError):\n    __str__ = text\ndef f():\n    try: raise E\n    except E:\n        while True: pass\nf",
-        variables={"text": Host().text},
-    ).value
+    f = ex.run("class E(ValueError):\n    __str__ = text\ndef f():\n    try: raise E\n    except E:\n        while True: pass\nf", variables={"text": Host().text}).value
     with pytest.raises(CodeTimeout) as exc_info, ex.time_limited(0.05):
         f()
     assert "E: text" in exc_info.value.user_traceback
@@ -2106,12 +1892,7 @@ def test_exception_of_an_outer_script_is_not_read_under_an_inner_policy(call: st
     spin = inner.run("def spin():\n    while True: pass\nspin").value
     outer = Executor(timeout=0.3, functions={"nested": nested}, runner=runner)
     with pytest.raises(CodeError) as exc_info:
-        outer.run(
-            "class E(ValueError):\n    __str__ = text\n"
-            "def spin():\n    try: raise E\n    except E:\n        while True: pass\n"
-            "try: raise E\nexcept E: nested()",
-            variables={"text": Host().text},
-        )
+        outer.run("class E(ValueError):\n    __str__ = text\ndef spin():\n    try: raise E\n    except E:\n        while True: pass\ntry: raise E\nexcept E: nested()", variables={"text": Host().text})
     # A CodeTimeout, which only an inner script with a deadline of its own raises here, hides what came before it.
     if shared_runner or call == "fails":
         assert "E: text" in exc_info.value.user_traceback
@@ -2121,10 +1902,7 @@ def test_exception_of_an_outer_script_is_not_read_under_an_inner_policy(call: st
 
 def test_time_limited_raises_code_timeout_when_a_chained_exception_has_a_script_str() -> None:
     ex = Executor()
-    f = ex.run(
-        "class E(ValueError):\n    def __str__(self): return 'x'\n"
-        "def f():\n    try: raise E\n    except E:\n        while True: pass\nf"
-    ).value
+    f = ex.run("class E(ValueError):\n    def __str__(self): return 'x'\ndef f():\n    try: raise E\n    except E:\n        while True: pass\nf").value
     with pytest.raises(CodeTimeout) as exc_info, ex.time_limited(0.05):
         f()
     # The time is up for the script's __str__ too.
@@ -2177,9 +1955,7 @@ def test_timeout_inside_a_running_script_stays_a_timeout(call: str) -> None:
 
 def test_host_gets_the_public_timeout_while_a_script_is_left_on_another_thread() -> None:
     release = threading.Event()
-    ex = Executor(
-        functions={"block": functools.partial(release.wait, 10)}, timeout=0.05, interrupt="thread", runner=Runner(drain_on_timeout=False)
-    )
+    ex = Executor(functions={"block": functools.partial(release.wait, 10)}, timeout=0.05, interrupt="thread", runner=Runner(drain_on_timeout=False))
     try:
         with pytest.raises(CodeTimeout):
             ex.run("def spin():\n    while True: pass\nblock()")
@@ -2318,11 +2094,7 @@ raise E
 def test_alarm_while_a_script_exception_is_handled_is_a_timeout() -> None:
     ex = Executor(policy=Policy(imports=Allow("functools", "operator")), timeout=1, interrupt="signal")
     with pytest.raises(CodeTimeout):
-        ex.run(
-            "import functools, operator\n"
-            "class E(ValueError):\n    __getattribute__ = functools.partial(operator.truediv, 1)\n"
-            "try: raise E\nexcept ValueError:\n    while True: pass"
-        )
+        ex.run("import functools, operator\nclass E(ValueError):\n    __getattribute__ = functools.partial(operator.truediv, 1)\ntry: raise E\nexcept ValueError:\n    while True: pass")
 
 
 def test_class_name_of_a_script_exception_is_a_plain_str() -> None:
@@ -2412,9 +2184,7 @@ def test_timeout_in_the_text_of_an_exception_shows_where(base: str) -> None:
 
 def test_text_of_a_system_exit_is_read_under_the_time_limit() -> None:
     release = threading.Event()
-    ex = Executor(
-        functions={"block": functools.partial(release.wait, 5)}, timeout=0.1, interrupt="thread", runner=Runner(drain_on_timeout=False)
-    )
+    ex = Executor(functions={"block": functools.partial(release.wait, 5)}, timeout=0.1, interrupt="thread", runner=Runner(drain_on_timeout=False))
     try:
         with pytest.raises(CodeTimeout):
             ex.run("class E(SystemExit):\n    def __str__(self):\n        block()\n        return 'x'\nraise E()")
@@ -2439,57 +2209,27 @@ def test_default_mode_leaves_sigalrm_alone() -> None:
 def test_allow_list_holds_in_a_thread_of_the_script() -> None:
     importlib.import_module("email.utils")
     ex = Executor(policy=Policy(imports=Allow("threading", "email")))
-    res = ex.run(
-        "import email, threading\n"
-        "errors = []\n"
-        "def worker():\n"
-        "    try:\n"
-        "        email.utils\n"
-        "    except Exception as exc:\n"
-        "        errors.append(str(exc))\n"
-        "t = threading.Thread(target=worker)\n"
-        "t.start()\n"
-        "t.join()\n"
-        "errors\n"
-    )
+    res = ex.run("import email, threading\nerrors = []\ndef worker():\n    try:\n        email.utils\n    except Exception as exc:\n        errors.append(str(exc))\nt = threading.Thread(target=worker)\nt.start()\nt.join()\nerrors\n")
     assert len(res.value) == 1
     assert "Forbidden access to module: email.utils" in res.value[0]
 
 
-@pytest.mark.parametrize(
-    "resolver",
-    ["pkgutil.resolve_name", "pydoc.locate", "logging.config.BaseConfigurator({}).resolve"],
-)
+@pytest.mark.parametrize("resolver", ["pkgutil.resolve_name", "pydoc.locate", "logging.config.BaseConfigurator({}).resolve"])
 @pytest.mark.parametrize(
     "call",
-    [
-        pytest.param(
-            "list(map(operator.call, {found}, ['sys']))",
-            marks=pytest.mark.skipif(sys.version_info < (3, 11), reason="operator.call requires Python 3.11+"),
-        ),
-        "list(map(functools.partial, {found}))[0]('sys')",
-        "list(next(map(map, {found}, [['sys']])))",
-    ],
+    [pytest.param("list(map(operator.call, {found}, ['sys']))", marks=pytest.mark.skipif(sys.version_info < (3, 11), reason="operator.call requires Python 3.11+")), "list(map(functools.partial, {found}))[0]('sys')", "list(next(map(map, {found}, [['sys']])))"],
     ids=["operator.call", "partial", "map-map"],
 )
 def test_by_name_function_refuses_a_blocked_module_when_only_c_code_sees_the_result(resolver: str, call: str) -> None:
     name = "_imp:is_builtin" if resolver.startswith("pkgutil") else "_imp.is_builtin"
-    res = sandbox_run(
-        "import functools, logging.config, operator, pkgutil, pydoc\n" + "result = " + call.format(found=f"map({resolver}, ['{name}'])"),
-        sandbox_policy={"extra_modules": "logging.config,pydoc"},
-    )
+    res = sandbox_run("import functools, logging.config, operator, pkgutil, pydoc\n" + "result = " + call.format(found=f"map({resolver}, ['{name}'])"), sandbox_policy={"extra_modules": "logging.config,pydoc"})
     assert res["status"] == "error", res
     assert "Forbidden access to module: _imp" in res["message"]
 
 
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="operator.call requires Python 3.11+")
 def test_operator_call_checks_its_callee() -> None:
-    res = sandbox_run(
-        "import inspect, io, operator\n"
-        "found = dict([m for m in inspect.getmembers(io) if m[0] == 'open']).values()\n"
-        "result = list(filter(operator.call, found))",
-        sandbox_policy=None,
-    )
+    res = sandbox_run("import inspect, io, operator\nfound = dict([m for m in inspect.getmembers(io) if m[0] == 'open']).values()\nresult = list(filter(operator.call, found))", sandbox_policy=None)
     assert res["status"] == "error", res
     assert "Forbidden access to function: open" in res["message"]
 
@@ -2513,31 +2253,18 @@ def test_operator_call_and_by_name_functions_work_for_allowed_modules(code: str,
     assert res["result"] == expected
 
 
-def test_by_name_function_refuses_a_blocked_submodule_of_an_allowed_package(
-    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_by_name_function_refuses_a_blocked_submodule_of_an_allowed_package(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Python 3.14 has this module; the file stands in for it on older versions.
     (tmp_path / "interpreters.py").write_text("create = None\n", encoding="utf-8")
     monkeypatch.setattr(concurrent, "__path__", [str(tmp_path), *concurrent.__path__])
     monkeypatch.delitem(sys.modules, "concurrent.interpreters", raising=False)
-    res = sandbox_run(
-        "from unittest import mock\nwith mock.patch('concurrent.interpreters.create', 1):\n    result = 'patched'",
-        sandbox_policy={"extra_modules": "unittest"},
-    )
+    res = sandbox_run("from unittest import mock\nwith mock.patch('concurrent.interpreters.create', 1):\n    result = 'patched'", sandbox_policy={"extra_modules": "unittest"})
     assert res["status"] == "error", res
     assert "Forbidden access to module: concurrent.interpreters" in res["message"]
     assert "concurrent.interpreters" not in sys.modules
 
 
-@pytest.mark.parametrize(
-    "patcher",
-    [
-        "mock.patch('inspect.importlib.invalidate_caches')",
-        "mock.patch.multiple('inspect.importlib', invalidate_caches=None)",
-        "mock.patch.dict('inspect.importlib.__dict__', invalidate_caches=None)",
-    ],
-    ids=["patch", "multiple", "dict"],
-)
+@pytest.mark.parametrize("patcher", ["mock.patch('inspect.importlib.invalidate_caches')", "mock.patch.multiple('inspect.importlib', invalidate_caches=None)", "mock.patch.dict('inspect.importlib.__dict__', invalidate_caches=None)"], ids=["patch", "multiple", "dict"])
 def test_mock_patch_refuses_a_blocked_module_held_by_an_allowed_one(patcher: str, monkeypatch: pytest.MonkeyPatch) -> None:
     original = importlib.invalidate_caches
     monkeypatch.setattr(importlib, "invalidate_caches", original)  # puts it back if a patch gets through
@@ -2548,10 +2275,7 @@ def test_mock_patch_refuses_a_blocked_module_held_by_an_allowed_one(patcher: str
 
 
 def test_mock_patch_of_a_member_of_a_public_plugin_module_is_allowed() -> None:
-    res = sandbox_run(
-        "from unittest import mock\nwith mock.patch('plugin.scripting.units.ensure_rectangular_2d', 1):\n    result = 'patched'",
-        sandbox_policy={"extra_modules": "unittest"},
-    )
+    res = sandbox_run("from unittest import mock\nwith mock.patch('plugin.scripting.units.ensure_rectangular_2d', 1):\n    result = 'patched'", sandbox_policy={"extra_modules": "unittest"})
     assert res["status"] == "ok", res
 
 
@@ -2571,19 +2295,8 @@ def test_nested_run_on_the_same_executor_is_refused(interrupt: Literal["none", "
         sub = inner.run("print('second')\n2 + 3")
         return sub.value, sub.stdout
 
-    outer = Executor(
-        functions={"call_same": call_same, "call_second": call_second},
-        runner=runner,
-        interrupt=interrupt,
-    )
-    res = outer.run(
-        "keep = 'outer'\n"
-        "print('before')\n"
-        "call_same()\n"
-        "second = call_second()\n"
-        "print('after')\n"
-        "(keep, second)\n"
-    )
+    outer = Executor(functions={"call_same": call_same, "call_second": call_second}, runner=runner, interrupt=interrupt)
+    res = outer.run("keep = 'outer'\nprint('before')\ncall_same()\nsecond = call_second()\nprint('after')\n(keep, second)\n")
     assert len(nested_errors) == 1
     assert "already running" in nested_errors[0]
     assert res.value == ("outer", (5, "second\n"))
@@ -2661,14 +2374,7 @@ def test_second_host_thread_is_refused_while_run_prepares_its_tools() -> None:
 
 
 @pytest.mark.parametrize(
-    "code",
-    [
-        "import __main__",
-        "import sys\nresult = sys.modules['__main__']",
-        "import pkgutil\nresult = pkgutil.resolve_name('__main__')",
-        "import inspect\ndef f():\n    return 1\nresult = inspect.getmodule(f)",
-    ],
-    ids=["import", "sys.modules", "resolve_name", "inspect.getmodule"],
+    "code", ["import __main__", "import sys\nresult = sys.modules['__main__']", "import pkgutil\nresult = pkgutil.resolve_name('__main__')", "import inspect\ndef f():\n    return 1\nresult = inspect.getmodule(f)"], ids=["import", "sys.modules", "resolve_name", "inspect.getmodule"]
 )
 def test_host_main_module_is_refused(code: str) -> None:
     res = sandbox_run(code)
@@ -2677,17 +2383,7 @@ def test_host_main_module_is_refused(code: str) -> None:
 
 
 def test_script_uses_its_own_main_name_and_classes() -> None:
-    code = (
-        "import typing\n"
-        "class Point:\n"
-        "    x: int = 1\n"
-        "    def value(self):\n"
-        "        return self.x\n"
-        "cls = [Point][0]\n"
-        "hints = typing.get_type_hints(cls)\n"
-        "is_main = (__name__ == '__main__')\n"
-        "result = (is_main, cls.__module__, cls().value(), hints['x'] is int)\n"
-    )
+    code = "import typing\nclass Point:\n    x: int = 1\n    def value(self):\n        return self.x\ncls = [Point][0]\nhints = typing.get_type_hints(cls)\nis_main = (__name__ == '__main__')\nresult = (is_main, cls.__module__, cls().value(), hints['x'] is int)\n"
     res = sandbox_run(code)
     assert res["status"] == "ok", res
     assert res["result"] == [True, "__main__", 1, True]
@@ -2712,62 +2408,16 @@ def test_script_cannot_hold_the_engine(code: str) -> None:
 @pytest.mark.parametrize(
     "code",
     [
-        (
-            "import functools, inspect, operator, sys\n"
-            "b = map(sys.modules.get, ['builtins'])\n"
-            "ev = map(operator.itemgetter('eval'), map(dict, map(inspect.getmembers, b)))\n"
-            "list(map(functools.partial, ev))[0]('1 + 1')\n"
-        ),
-        (
-            "import functools, inspect, io\n"
-            "list(map(functools.partial, map(inspect.unwrap, [io.open])))[0](path)\n"
-        ),
-        (
-            "import inspect, io\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "list(next(map(filter, dict(ms).values(), [[path]])))\n"
-        ),
-        (
-            "import inspect, io, itertools\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "list(next(itertools.starmap(itertools.starmap, zip(dict(ms).values(), [[(path,)]]))))\n"
-        ),
-        (
-            "import collections, inspect, io, itertools\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "acc = itertools.accumulate(itertools.chain(dict(ms).values(), [[path]]), filter)\n"
-            "collections.deque(itertools.chain.from_iterable(itertools.islice(acc, 1, None)), 0)\n"
-        ),
-        (
-            "import functools, inspect, io, itertools\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "list(functools.reduce(filter, itertools.chain(dict(ms).values(), [[path]])))\n"
-        ),
-        (
-            "import inspect, io\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "d = dict(zip(['key'], dict(ms).values()))\n"
-            "sorted([path], **d)\n"
-        ),
-        (
-            "import functools, inspect, io\n"
-            "ms = [m for m in inspect.getmembers(io) if m[0] == 'open']\n"
-            "p = functools.partial(sorted, [path])\n"
-            "p()\n"
-            "p.keywords.update(zip(['key'], dict(ms).values()))\n"
-            "p()\n"
-        ),
+        ("import functools, inspect, operator, sys\nb = map(sys.modules.get, ['builtins'])\nev = map(operator.itemgetter('eval'), map(dict, map(inspect.getmembers, b)))\nlist(map(functools.partial, ev))[0]('1 + 1')\n"),
+        ("import functools, inspect, io\nlist(map(functools.partial, map(inspect.unwrap, [io.open])))[0](path)\n"),
+        ("import inspect, io\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\nlist(next(map(filter, dict(ms).values(), [[path]])))\n"),
+        ("import inspect, io, itertools\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\nlist(next(itertools.starmap(itertools.starmap, zip(dict(ms).values(), [[(path,)]]))))\n"),
+        ("import collections, inspect, io, itertools\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\nacc = itertools.accumulate(itertools.chain(dict(ms).values(), [[path]]), filter)\ncollections.deque(itertools.chain.from_iterable(itertools.islice(acc, 1, None)), 0)\n"),
+        ("import functools, inspect, io, itertools\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\nlist(functools.reduce(filter, itertools.chain(dict(ms).values(), [[path]])))\n"),
+        ("import inspect, io\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\nd = dict(zip(['key'], dict(ms).values()))\nsorted([path], **d)\n"),
+        ("import functools, inspect, io\nms = [m for m in inspect.getmembers(io) if m[0] == 'open']\np = functools.partial(sorted, [path])\np()\np.keywords.update(zip(['key'], dict(ms).values()))\np()\n"),
     ],
-    ids=[
-        "eval-map-itemgetter-partial",
-        "unwrap-io-open",
-        "open-via-map",
-        "open-via-starmap",
-        "open-via-accumulate",
-        "open-via-reduce",
-        "open-via-sorted-kwargs",
-        "open-via-mutated-partial-keywords",
-    ],
+    ids=["eval-map-itemgetter-partial", "unwrap-io-open", "open-via-map", "open-via-starmap", "open-via-accumulate", "open-via-reduce", "open-via-sorted-kwargs", "open-via-mutated-partial-keywords"],
 )
 def test_c_code_calls_only_what_the_script_may_hold(tmp_path: pathlib.Path, code: str) -> None:
     sample = tmp_path / "secret.txt"
@@ -2790,16 +2440,7 @@ def test_wrapped_callables_hide_dunder_wrapped_and_kwargs_typeerror() -> None:
 
 def test_double_star_refuses_repeated_keys() -> None:
     ex = Executor(policy=Policy(imports=Block()))
-    code = (
-        "class M:\n"
-        "    def keys(self):\n"
-        "        return ['x', 'x']\n"
-        "    def __getitem__(self, key):\n"
-        "        return 1\n"
-        "def f(**kwargs):\n"
-        "    return kwargs\n"
-        "f(**M())\n"
-    )
+    code = "class M:\n    def keys(self):\n        return ['x', 'x']\n    def __getitem__(self, key):\n        return 1\ndef f(**kwargs):\n    return kwargs\nf(**M())\n"
     with pytest.raises(CodeError, match="multiple values for keyword argument 'x'"):
         ex.run(code)
 
@@ -2830,101 +2471,19 @@ def test_builtin_setattr_is_refused_in_c_code(code: str) -> None:
         "import typing\ntyping._eval_type(typing.ForwardRef('int'), {}, {})",
         "import inspect\ndef f(x):\n    pass\ninspect.signature(f, eval_str=True)",
         "import inspect\nclass C:\n    x: '1 + 1'\ninspect.get_annotations(C, eval_str=True)",
-        (
-            "import functools\n"
-            "fd = functools.singledispatch(lambda x: x)\n"
-            "G = type('G', (), {'__annotations__': {'x': \"__import__('os')\"}})\n"
-            "fd.register(G())\n"
-        ),
-        (
-            "import dataclasses\n"
-            "C = type('C', (), {'__annotations__': {'a=0): 1/0\\ndef _(self': int}})\n"
-            "dataclasses.dataclass(C)\n"
-        ),
-        (
-            "import dataclasses\n"
-            "class Base:\n"
-            "    x: int = 1\n"
-            "Base = dataclasses.dataclass(Base)\n"
-            "dataclasses.fields(Base)[0].name = 'x=1): 1/0\\ndef _(self'\n"
-            "class Sub(Base):\n"
-            "    y: int = 2\n"
-            "dataclasses.dataclass(Sub)\n"
-        ),
-        (
-            "import dataclasses\n"
-            "C = type('C', (), {'a': 0, '__annotations__': {'a or 1/0 or self.a': int}})\n"
-            "dataclasses._process_class(C, False, False, True, False, False, False, False, False, False, False)\n"
-        ),
-        (
-            "import typing\n"
-            "class D(dict):\n"
-            "    def values(self):\n"
-            "        return []\n"
-            "C = type('C', (), {'__annotations__': D(x='1/0 or int')})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import typing\n"
-            "seen = []\n"
-            "class G:\n"
-            "    def __getattr__(self, name):\n"
-            "        if name != '__annotations__':\n"
-            "            raise AttributeError(name)\n"
-            "        seen.append(1)\n"
-            "        return {} if len(seen) == 1 else {'x': '1/0 or int'}\n"
-            "typing.get_type_hints(G())\n"
-        ),
-        (
-            "import dataclasses\n"
-            "class D(dict):\n"
-            "    def __iter__(self):\n"
-            "        return iter([])\n"
-            "    def keys(self):\n"
-            "        return dict.keys(self)\n"
-            "C = type('C', (), {'a': 0, '__annotations__': D({'a or 1/0 or self.a': int})})\n"
-            "dataclasses.dataclass(C, init=False, repr=False)\n"
-        ),
-        (
-            "import functools\n"
-            "class K:\n"
-            "    dispatcher = functools.singledispatch(lambda x: x)\n"
-            "G = type('G', (), {'__annotations__': {'x': \"__import__('os')\"}})\n"
-            "functools.singledispatchmethod.register(K, G())\n"
-        ),
-        (
-            "import typing\n"
-            "C = type('C', (), {'__annotations__': {'x': typing.Literal[typing.ForwardRef('1/0 or int')]}})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import typing\n"
-            "C = type('C', (), {'__annotations__': {'x': typing.Literal[typing.List[typing.ForwardRef('1/0 or int')]]}})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import typing\n"
-            "C = type('C', (), {'__annotations__': {'x': typing.List[typing.Literal[typing.ForwardRef('1/0 or int')]]}})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import typing\n"
-            "class Desc:\n"
-            "    def __get__(self, obj, owner=None):\n"
-            "        return {}\n"
-            "M = type('M', (type,), {'__annotations__': Desc()})\n"
-            "C = M('C', (), {'__annotations__': {'x': '1/0 or int'}})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import typing\n"
-            "class Desc:\n"
-            "    def __get__(self, obj, owner=None):\n"
-            "        return ()\n"
-            "M = type('M', (type,), {'__mro__': Desc()})\n"
-            "C = M('C', (), {'__annotations__': {'x': '1/0 or int'}})\n"
-            "typing.get_type_hints(C)\n"
-        ),
+        ("import functools\nfd = functools.singledispatch(lambda x: x)\nG = type('G', (), {'__annotations__': {'x': \"__import__('os')\"}})\nfd.register(G())\n"),
+        ("import dataclasses\nC = type('C', (), {'__annotations__': {'a=0): 1/0\\ndef _(self': int}})\ndataclasses.dataclass(C)\n"),
+        ("import dataclasses\nclass Base:\n    x: int = 1\nBase = dataclasses.dataclass(Base)\ndataclasses.fields(Base)[0].name = 'x=1): 1/0\\ndef _(self'\nclass Sub(Base):\n    y: int = 2\ndataclasses.dataclass(Sub)\n"),
+        ("import dataclasses\nC = type('C', (), {'a': 0, '__annotations__': {'a or 1/0 or self.a': int}})\ndataclasses._process_class(C, False, False, True, False, False, False, False, False, False, False)\n"),
+        ("import typing\nclass D(dict):\n    def values(self):\n        return []\nC = type('C', (), {'__annotations__': D(x='1/0 or int')})\ntyping.get_type_hints(C)\n"),
+        ("import typing\nseen = []\nclass G:\n    def __getattr__(self, name):\n        if name != '__annotations__':\n            raise AttributeError(name)\n        seen.append(1)\n        return {} if len(seen) == 1 else {'x': '1/0 or int'}\ntyping.get_type_hints(G())\n"),
+        ("import dataclasses\nclass D(dict):\n    def __iter__(self):\n        return iter([])\n    def keys(self):\n        return dict.keys(self)\nC = type('C', (), {'a': 0, '__annotations__': D({'a or 1/0 or self.a': int})})\ndataclasses.dataclass(C, init=False, repr=False)\n"),
+        ("import functools\nclass K:\n    dispatcher = functools.singledispatch(lambda x: x)\nG = type('G', (), {'__annotations__': {'x': \"__import__('os')\"}})\nfunctools.singledispatchmethod.register(K, G())\n"),
+        ("import typing\nC = type('C', (), {'__annotations__': {'x': typing.Literal[typing.ForwardRef('1/0 or int')]}})\ntyping.get_type_hints(C)\n"),
+        ("import typing\nC = type('C', (), {'__annotations__': {'x': typing.Literal[typing.List[typing.ForwardRef('1/0 or int')]]}})\ntyping.get_type_hints(C)\n"),
+        ("import typing\nC = type('C', (), {'__annotations__': {'x': typing.List[typing.Literal[typing.ForwardRef('1/0 or int')]]}})\ntyping.get_type_hints(C)\n"),
+        ("import typing\nclass Desc:\n    def __get__(self, obj, owner=None):\n        return {}\nM = type('M', (type,), {'__annotations__': Desc()})\nC = M('C', (), {'__annotations__': {'x': '1/0 or int'}})\ntyping.get_type_hints(C)\n"),
+        ("import typing\nclass Desc:\n    def __get__(self, obj, owner=None):\n        return ()\nM = type('M', (type,), {'__mro__': Desc()})\nC = M('C', (), {'__annotations__': {'x': '1/0 or int'}})\ntyping.get_type_hints(C)\n"),
         (
             "import types, typing\n"
             "seen = []\n"
@@ -2937,15 +2496,7 @@ def test_builtin_setattr_is_refused_in_c_code(code: str) -> None:
             "Fake = type('Fake', (Fake,), {'__class__': types.MethodType})\n"
             "typing.get_type_hints(Fake())\n"
         ),
-        (
-            "import dataclasses\n"
-            "class Desc:\n"
-            "    def __get__(self, obj, owner=None):\n"
-            "        return {}\n"
-            "M = type('M', (type,), {'__annotations__': Desc()})\n"
-            "C = M('C', (), {'a': 0, '__annotations__': {'a or 1/0 or self.a': int}})\n"
-            "dataclasses.dataclass(C, init=False, repr=False)\n"
-        ),
+        ("import dataclasses\nclass Desc:\n    def __get__(self, obj, owner=None):\n        return {}\nM = type('M', (type,), {'__annotations__': Desc()})\nC = M('C', (), {'a': 0, '__annotations__': {'a or 1/0 or self.a': int}})\ndataclasses.dataclass(C, init=False, repr=False)\n"),
         (
             "import dataclasses, sys\n"
             "class Name:\n"
@@ -2959,51 +2510,13 @@ def test_builtin_setattr_is_refused_in_c_code(code: str) -> None:
             "C = type('C', (), {'a': f, '__annotations__': {'a': int}})\n"
             "dataclasses.dataclass(C, init=False, repr=False)\n"
         ),
-        (
-            "import dataclasses\n"
-            "class S(str):\n"
-            "    def isidentifier(self):\n"
-            "        return True\n"
-            "    def __str__(self):\n"
-            "        return 'a=0): 1/0\\ndef _(self'\n"
-            "dataclasses.make_dataclass('D', [S('a')])\n"
-        ),
-        (
-            "import typing, weakref\n"
-            "C = type('C', (), {'__annotations__': {'x': '1/0 or int'}})\n"
-            "typing.get_type_hints(weakref.proxy(C))\n"
-        ),
-        (
-            "import types, typing\n"
-            "C = type('C', (), {'__annotations__': {'x': '1/0 or int'}})\n"
-            "typing.get_type_hints(types.GenericAlias(C, (int,)))\n"
-        ),
-        (
-            "import types, typing\n"
-            "typing.get_type_hints(types.SimpleNamespace(__annotate__=lambda fmt: {'x': '1/0 or int'}))\n"
-        ),
-        (
-            "import dataclasses\n"
-            "dataclasses.make_dataclass('D', ['x'], namespace={'__annotations__': {'x == 0 or 1/0 or self.x': int}}, init=False, repr=False)\n"
-        ),
-        (
-            "import typing\n"
-            "class Ann:\n"
-            "    def __get__(self, obj, owner=None):\n"
-            "        return {}\n"
-            "    def items(self):\n"
-            "        return [('x', '1/0 or int')]\n"
-            "C = type('C', (), {'__annotations__': Ann()})\n"
-            "typing.get_type_hints(C)\n"
-        ),
-        (
-            "import dataclasses\n"
-            "class Ann(dict):\n"
-            "    def __get__(self, obj, owner=None):\n"
-            "        return {}\n"
-            "C = type('C', (), {'a': 0, '__annotations__': Ann({'a or 1/0 or self.a': int})})\n"
-            "dataclasses.dataclass(C, init=False, repr=False)\n"
-        ),
+        ("import dataclasses\nclass S(str):\n    def isidentifier(self):\n        return True\n    def __str__(self):\n        return 'a=0): 1/0\\ndef _(self'\ndataclasses.make_dataclass('D', [S('a')])\n"),
+        ("import typing, weakref\nC = type('C', (), {'__annotations__': {'x': '1/0 or int'}})\ntyping.get_type_hints(weakref.proxy(C))\n"),
+        ("import types, typing\nC = type('C', (), {'__annotations__': {'x': '1/0 or int'}})\ntyping.get_type_hints(types.GenericAlias(C, (int,)))\n"),
+        ("import types, typing\ntyping.get_type_hints(types.SimpleNamespace(__annotate__=lambda fmt: {'x': '1/0 or int'}))\n"),
+        ("import dataclasses\ndataclasses.make_dataclass('D', ['x'], namespace={'__annotations__': {'x == 0 or 1/0 or self.x': int}}, init=False, repr=False)\n"),
+        ("import typing\nclass Ann:\n    def __get__(self, obj, owner=None):\n        return {}\n    def items(self):\n        return [('x', '1/0 or int')]\nC = type('C', (), {'__annotations__': Ann()})\ntyping.get_type_hints(C)\n"),
+        ("import dataclasses\nclass Ann(dict):\n    def __get__(self, obj, owner=None):\n        return {}\nC = type('C', (), {'a': 0, '__annotations__': Ann({'a or 1/0 or self.a': int})})\ndataclasses.dataclass(C, init=False, repr=False)\n"),
     ],
     ids=[
         "get_type_hints",
@@ -3046,16 +2559,7 @@ def test_make_dataclass_materializes_fields_once() -> None:
     """A custom iterable passed to ``make_dataclass`` is consumed once, so a second pass cannot swap field names."""
     ex = Executor(policy=Policy(imports=Block()))
     code = (
-        "import dataclasses\n"
-        "class Once:\n"
-        "    def __init__(self):\n"
-        "        self.calls = 0\n"
-        "    def __iter__(self):\n"
-        "        self.calls += 1\n"
-        "        return iter(['x'] if self.calls == 1 else [('a=0): 1/0\\ndef _(self', int)])\n"
-        "o = Once()\n"
-        "D = dataclasses.make_dataclass('D', o)\n"
-        "(o.calls, D(7).x)\n"
+        "import dataclasses\nclass Once:\n    def __init__(self):\n        self.calls = 0\n    def __iter__(self):\n        self.calls += 1\n        return iter(['x'] if self.calls == 1 else [('a=0): 1/0\\ndef _(self', int)])\no = Once()\nD = dataclasses.make_dataclass('D', o)\n(o.calls, D(7).x)\n"
     )
     assert ex.run(code).value == (1, 7)
 
@@ -3078,11 +2582,7 @@ def test_make_dataclass_accepts_generic_bases() -> None:
 
 def test_make_dataclass_checks_the_origin_of_a_generic_base() -> None:
     ex = Executor(policy=Policy(imports=Block()))
-    code = (
-        "import dataclasses, types\n"
-        "B = type('B', (), {'__annotations__': {'x == 0 or 1/0 or self.x': int}})\n"
-        "dataclasses.make_dataclass('D', ['y'], bases=(types.GenericAlias(B, (int,)),))\n"
-    )
+    code = "import dataclasses, types\nB = type('B', (), {'__annotations__': {'x == 0 or 1/0 or self.x': int}})\ndataclasses.make_dataclass('D', ['y'], bases=(types.GenericAlias(B, (int,)),))\n"
     with pytest.raises(CodeError, match="Forbidden text in an annotation"):
         ex.run(code)
 
@@ -3140,46 +2640,14 @@ def test_make_dataclass_refuses_pre_tampered_generic_alias_base() -> None:
 @pytest.mark.parametrize(
     "code",
     [
-        (
-            "import functools, types, typing\n"
-            "h = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\n"
-            "functools.update_wrapper(typing.List[int], h, assigned=('__mro_entries__',), updated=())\n"
-        ),
-        (
-            "import functools, types, typing\n"
-            "h = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\n"
-            "functools.wraps(h, assigned=('__mro_entries__',), updated=())(typing.List[int])\n"
-        ),
-        (
-            "import functools, types, typing\n"
-            "h = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\n"
-            "functools.update_wrapper(typing.List[int], h, assigned=(), updated=('__dict__',))\n"
-        ),
-        (
-            "import functools, math\n"
-            "def w(): pass\n"
-            "functools.update_wrapper(w, math.sin, assigned=('__code__',), updated=())\n"
-        ),
-        (
-            "import functools, statistics\n"
-            "def w(): pass\n"
-            "functools.update_wrapper(w, statistics.mean, assigned=(), updated=('__globals__',))\n"
-        ),
-        (
-            "import functools, types\n"
-            "def w(): pass\n"
-            "h = types.SimpleNamespace(**{'__mro_entries__': 1})\n"
-            "functools.update_wrapper(w, h, assigned=(), updated=('__dict__',))\n"
-        ),
+        ("import functools, types, typing\nh = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\nfunctools.update_wrapper(typing.List[int], h, assigned=('__mro_entries__',), updated=())\n"),
+        ("import functools, types, typing\nh = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\nfunctools.wraps(h, assigned=('__mro_entries__',), updated=())(typing.List[int])\n"),
+        ("import functools, types, typing\nh = types.SimpleNamespace(**{'__mro_entries__': lambda bases: (object,)})\nfunctools.update_wrapper(typing.List[int], h, assigned=(), updated=('__dict__',))\n"),
+        ("import functools, math\ndef w(): pass\nfunctools.update_wrapper(w, math.sin, assigned=('__code__',), updated=())\n"),
+        ("import functools, statistics\ndef w(): pass\nfunctools.update_wrapper(w, statistics.mean, assigned=(), updated=('__globals__',))\n"),
+        ("import functools, types\ndef w(): pass\nh = types.SimpleNamespace(**{'__mro_entries__': 1})\nfunctools.update_wrapper(w, h, assigned=(), updated=('__dict__',))\n"),
     ],
-    ids=[
-        "update_wrapper-on-typing-singleton",
-        "wraps-on-typing-singleton",
-        "update_wrapper-dict-on-typing-singleton",
-        "update_wrapper-code-dunder",
-        "update_wrapper-globals-update",
-        "update_wrapper-dunder-in-dict",
-    ],
+    ids=["update_wrapper-on-typing-singleton", "wraps-on-typing-singleton", "update_wrapper-dict-on-typing-singleton", "update_wrapper-code-dunder", "update_wrapper-globals-update", "update_wrapper-dunder-in-dict"],
 )
 def test_update_wrapper_refuses_host_targets_and_dunders(code: str) -> None:
     ex = Executor(policy=Policy(imports=Block()))
@@ -3188,14 +2656,7 @@ def test_update_wrapper_refuses_host_targets_and_dunders(code: str) -> None:
     assert "__mro_entries__" not in typing.List[int].__dict__
     # A separate executor still accepts the untouched host typing singleton as a dataclass base.
     follow_up = Executor(policy=Policy(imports=Block()))
-    assert (
-        follow_up.run(
-            "import dataclasses, typing\n"
-            "D = dataclasses.make_dataclass('D', [('x', int)], bases=(typing.List[int],))\n"
-            "(D(1).x, issubclass(D, list))\n"
-        ).value
-        == (1, True)
-    )
+    assert follow_up.run("import dataclasses, typing\nD = dataclasses.make_dataclass('D', [('x', int)], bases=(typing.List[int],))\n(D(1).x, issubclass(D, list))\n").value == (1, True)
 
 
 def test_update_wrapper_and_wraps_work_on_script_functions() -> None:
@@ -3300,15 +2761,7 @@ def test_get_type_hints_accepts_numpy_functions() -> None:
 
 def test_singledispatch_register_does_not_leak_session() -> None:
     """Closures wrapped by ``_maybe_wrap_callable`` (like ``singledispatch.register``) do not pin dropped sessions."""
-    snippet = (
-        "import dataclasses, functools\n"
-        "class Big:\n"
-        "    pass\n"
-        "b = Big()\n"
-        "f = functools.singledispatch(lambda x: 'd')\n"
-        "f.register(int, lambda x: 'i')\n"
-        "dataclasses.dataclass(frozen=True)\n"
-    )
+    snippet = "import dataclasses, functools\nclass Big:\n    pass\nb = Big()\nf = functools.singledispatch(lambda x: 'd')\nf.register(int, lambda x: 'i')\ndataclasses.dataclass(frozen=True)\n"
     # Warm module-level wrappers (such as ``dataclasses.dataclass``) once before counting cache growth.
     Executor(policy=Policy(imports=Block())).run(snippet)
     gc.collect()
@@ -3330,26 +2783,10 @@ def test_singledispatch_register_does_not_leak_session() -> None:
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="PEP 649 deferred annotations require Python 3.14+")
 def test_python314_dataclass_deferred_annotations_and_two_answer_annotate() -> None:
-    forward_ref_code = (
-        "import dataclasses, typing\n"
-        "class A:\n"
-        "    b: B = None\n"
-        "A = dataclasses.dataclass(A)\n"
-        "class B:\n"
-        "    pass\n"
-        "(A(1).b, typing.get_type_hints(A)['b'] is B)\n"
-    )
+    forward_ref_code = "import dataclasses, typing\nclass A:\n    b: B = None\nA = dataclasses.dataclass(A)\nclass B:\n    pass\n(A(1).b, typing.get_type_hints(A)['b'] is B)\n"
     assert Executor(policy=Policy(imports=Block())).run(forward_ref_code).value == (1, True)
 
-    slots_code = (
-        "import dataclasses, inspect, typing\n"
-        "class A:\n"
-        "    b: B = None\n"
-        "A = dataclasses.dataclass(slots=True)(A)\n"
-        "class B:\n"
-        "    pass\n"
-        "(A(1).b, inspect.get_annotations(A)['b'] is B, typing.get_type_hints(A)['b'] is B)\n"
-    )
+    slots_code = "import dataclasses, inspect, typing\nclass A:\n    b: B = None\nA = dataclasses.dataclass(slots=True)(A)\nclass B:\n    pass\n(A(1).b, inspect.get_annotations(A)['b'] is B, typing.get_type_hints(A)['b'] is B)\n"
     assert Executor(policy=Policy(imports=Block())).run(slots_code).value == (1, True, True)
 
     two_answer_code = (
@@ -3391,35 +2828,13 @@ def test_import_machinery_is_read_only() -> None:
 
 
 def test_extra_module_sys_keeps_the_import_path_writable() -> None:
-    code = (
-        "import sys\n"
-        "marker = '__wa_sys_path_test__'\n"
-        "sys.path.append(marker)\n"
-        "try:\n"
-        "    result = marker in sys.path\n"
-        "finally:\n"
-        "    sys.path.remove(marker)\n"
-    )
+    code = "import sys\nmarker = '__wa_sys_path_test__'\nsys.path.append(marker)\ntry:\n    result = marker in sys.path\nfinally:\n    sys.path.remove(marker)\n"
     res = sandbox_run(code, sandbox_policy={"extra_modules": "sys"})
     assert res["status"] == "ok", res
     assert res["result"] is True
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        "optparse",
-        "rlcompleter",
-        "_pyrepl",
-        "site",
-        "test",
-        "interpreters",
-        "_cffi_backend",
-        "logging.config",
-        "pydoc",
-        "unittest",
-    ],
-)
+@pytest.mark.parametrize("module", ["optparse", "rlcompleter", "_pyrepl", "site", "test", "interpreters", "_cffi_backend", "logging.config", "pydoc", "unittest"])
 def test_modules_that_run_text_or_look_up_names_are_blocked(module: str) -> None:
     ex = Executor(policy=Policy(imports=Block()))
     with pytest.raises(CodeError, match="not allowed"):
@@ -3432,9 +2847,6 @@ def test_sqlite_c_module_makes_no_file(tmp_path: pathlib.Path) -> None:
     assert res["status"] == "error", res
     assert not db.exists()
 
-    allowed = sandbox_run(
-        "import sqlite3\ncon = sqlite3.connect(':memory:')\nresult = con.execute('select 42').fetchone()[0]\ncon.close()\n",
-        sandbox_policy={"extra_modules": "sqlite3"},
-    )
+    allowed = sandbox_run("import sqlite3\ncon = sqlite3.connect(':memory:')\nresult = con.execute('select 42').fetchone()[0]\ncon.close()\n", sandbox_policy={"extra_modules": "sqlite3"})
     assert allowed["status"] == "ok", allowed
     assert allowed["result"] == 42

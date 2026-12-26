@@ -18,13 +18,7 @@ import os
 import sys
 
 from plugin.framework.config import configured_venv_path
-from plugin.framework.deal_shim import (
-    DEAL_MAX_ARGV,
-    DEAL_MAX_CMD_ARGS,
-    DEAL_MAX_PATH,
-    deal,
-    ascii_bounded, str_bounded,
-)
+from plugin.framework.deal_shim import DEAL_MAX_ARGV, DEAL_MAX_CMD_ARGS, DEAL_MAX_PATH, deal, ascii_bounded, str_bounded
 from plugin.framework.url_utils import path_from_file_url
 
 # CrossHair patches this module attribute to shrink basename preconditions.
@@ -51,28 +45,12 @@ def detect_sandbox() -> str | None:
     lambda cmd, env=None, cwd=None, watch_bus=False: isinstance(cmd, list)
     and len(cmd) <= DEAL_MAX_CMD_ARGS
     and all(str_bounded(x, DEAL_MAX_ARGV) for x in cmd)
-    and (
-        env is None
-        or (
-            isinstance(env, dict)
-            and all(isinstance(k, str) and isinstance(v, str) for k, v in env.items())
-        )
-    )
+    and (env is None or (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in env.items())))
     and (cwd is None or isinstance(cwd, str))
 )
 @deal.post(lambda result: isinstance(result, list) and all(isinstance(x, str) for x in result))
-@deal.ensure(
-    lambda cmd, env=None, cwd=None, watch_bus=False, result=None: isinstance(result, list)
-    and len(result) >= len(cmd)
-    and (result[-len(cmd):] == cmd if cmd else True)
-)
-def wrap_command_for_sandbox(
-    cmd: list[str],
-    *,
-    env: dict[str, str] | None = None,
-    cwd: str | None = None,
-    watch_bus: bool = False,
-) -> list[str]:
+@deal.ensure(lambda cmd, env=None, cwd=None, watch_bus=False, result=None: isinstance(result, list) and len(result) >= len(cmd) and (result[-len(cmd) :] == cmd if cmd else True))
+def wrap_command_for_sandbox(cmd: list[str], *, env: dict[str, str] | None = None, cwd: str | None = None, watch_bus: bool = False) -> list[str]:
     """Prepend ``flatpak-spawn --host`` when running inside a Flatpak sandbox.
 
     ``watch_bus=True`` inserts ``--watch-bus`` so ``Popen.kill()`` on
@@ -210,24 +188,12 @@ def _bundled_lo_python_candidates() -> list[str]:
     """Install-layout fallbacks when ``sys.executable`` is empty (Darwin soffice)."""
     out: list[str] = []
     if os.name == "nt":
-        for root_key, default in (
-            ("PROGRAMFILES", r"C:\Program Files"),
-            ("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
-        ):
+        for root_key, default in (("PROGRAMFILES", r"C:\Program Files"), ("PROGRAMFILES(X86)", r"C:\Program Files (x86)")):
             root = os.environ.get(root_key, default)
             out.append(os.path.join(root, "LibreOffice", "program", "python.exe"))
         return out
-    out.extend(
-        (
-            "/Applications/LibreOffice.app/Contents/Resources/python",
-            "/usr/lib/libreoffice/program/python.bin",
-            "/usr/lib/libreoffice/program/python",
-        )
-    )
-    for cask_root in (
-        "/opt/homebrew/Caskroom/libreoffice",
-        "/usr/local/Caskroom/libreoffice",
-    ):
+    out.extend(("/Applications/LibreOffice.app/Contents/Resources/python", "/usr/lib/libreoffice/program/python.bin", "/usr/lib/libreoffice/program/python"))
+    for cask_root in ("/opt/homebrew/Caskroom/libreoffice", "/usr/local/Caskroom/libreoffice"):
         if not os.path.isdir(cask_root):
             continue
         try:
@@ -235,16 +201,7 @@ def _bundled_lo_python_candidates() -> list[str]:
         except OSError:
             continue
         for version in versions:
-            out.append(
-                os.path.join(
-                    cask_root,
-                    version,
-                    "LibreOffice.app",
-                    "Contents",
-                    "Resources",
-                    "python",
-                )
-            )
+            out.append(os.path.join(cask_root, version, "LibreOffice.app", "Contents", "Resources", "python"))
     return out
 
 

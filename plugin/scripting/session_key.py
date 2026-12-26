@@ -94,11 +94,7 @@ def is_reserved_caller_id(session_id: str) -> bool:
     return session_id in _KIND_BY_PREFIX
 
 
-RESERVED_CALLER_ID_HELP = (
-    "Reserved session_id: a bare kind name (calc, rps, notebook, ppt_master, doc, isolated, embeddings), "
-    "any name ending in ':init', or any name starting with 'isolated:' "
-    "(bare kind names collide with kind-prefixed session routing)."
-)
+RESERVED_CALLER_ID_HELP = "Reserved session_id: a bare kind name (calc, rps, notebook, ppt_master, doc, isolated, embeddings), any name ending in ':init', or any name starting with 'isolated:' (bare kind names collide with kind-prefixed session routing)."
 
 
 def reserved_caller_id_error_message(session_id: str) -> str:

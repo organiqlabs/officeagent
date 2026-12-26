@@ -19,13 +19,6 @@ def test_out_of_office_host_sample_bootstraps_without_libreoffice() -> None:
     Runs in a subprocess so the test process's own pythonloader bind
     (first-call-wins) cannot mask a missing UNO-free finish hook.
     """
-    result = subprocess.run(
-        [sys.executable, str(_ROOT / "samples" / "out_of_office_host.py")],
-        cwd=str(_ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, str(_ROOT / "samples" / "out_of_office_host.py")], cwd=str(_ROOT), capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "bootstrapped out-of-office with" in result.stdout

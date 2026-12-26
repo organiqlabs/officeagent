@@ -30,28 +30,11 @@ if TYPE_CHECKING:
 
 from plugin.doc.compound_undo import next_agent_edit_undo_title
 from plugin.doc.undo import commit_or_rollback_mutation
-from plugin.doc.text_helpers import (
-    PROPERTY_READONLY,
-    TrackedDeletions,
-    cursor_spanning_range,
-    is_text_table,
-    iter_elements,
-    iter_elements_limited,
-    reset_properties_to_default,
-    set_paragraph_background,
-    visible_portions,
-)
+from plugin.doc.text_helpers import PROPERTY_READONLY, TrackedDeletions, cursor_spanning_range, is_text_table, iter_elements, iter_elements_limited, reset_properties_to_default, set_paragraph_background, visible_portions
 from plugin.framework.errors import make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.tool import ToolBase
-from plugin.writer.recorded_edit import (
-    edit_is_recorded,
-    flag_style_unreviewed,
-    flag_tracked,
-    format_overlaps_foreign_insertion,
-    paragraph_redline_author,
-    run_in_review_session,
-)
+from plugin.writer.recorded_edit import edit_is_recorded, flag_style_unreviewed, flag_tracked, format_overlaps_foreign_insertion, paragraph_redline_author, run_in_review_session
 from plugin.writer.record_changes import is_recording_changes
 from . import replace_refusals, search_find, search_miss
 from . import search_normalize, search_options
@@ -74,21 +57,11 @@ from .paragraph_style_apply import (
 from plugin.writer.table_protection import edit_lock
 from plugin.writer.specialized_base import INSERT_TARGETS, ToolWriterStyleBase, enum_param
 from .style_values import convert_direct_properties, schema_prop_value, set_cursor_properties
-from .styles import (
-    NO_CHAR_STYLE_NAME,
-    ROOT_CHAR_STYLE,
-    TEXT_STYLE_FAMILIES,
-    close_style_names,
-    font_not_installed_warning,
-    missing_style_error,
-)
+from .styles import NO_CHAR_STYLE_NAME, ROOT_CHAR_STYLE, TEXT_STYLE_FAMILIES, close_style_names, font_not_installed_warning, missing_style_error
 from .target_resolver import covering_cursors, resolve_target_cursor
 
 
-def _unsupported_property_error(
-    info: Any,
-    names: Iterable[str],
-) -> dict[str, Any] | None:
+def _unsupported_property_error(info: Any, names: Iterable[str]) -> dict[str, Any] | None:
     """Validate property names against *info* (XPropertySetInfo) before mutating.
 
     SwUnoCursorHelper::SetPropertyValues queues unknown and read-only names and
@@ -111,15 +84,9 @@ def _unsupported_property_error(
             if close and close[0] != bad:
                 hints.append("'%s' -> '%s'?" % (bad, close[0]))
         hint_text = (" Did you mean: %s" % ", ".join(hints)) if hints else ""
-        return make_tool_error(
-            "Unknown property: %s.%s" % (", ".join(unknown), hint_text),
-            code="UNKNOWN_PROPERTY",
-        )
+        return make_tool_error("Unknown property: %s.%s" % (", ".join(unknown), hint_text), code="UNKNOWN_PROPERTY")
     if readonly:
-        return make_tool_error(
-            "Read-only property cannot be modified: %s." % ", ".join(readonly),
-            code="READ_ONLY_PROPERTY",
-        )
+        return make_tool_error("Read-only property cannot be modified: %s." % ", ".join(readonly), code="READ_ONLY_PROPERTY")
     return None
 
 
@@ -194,65 +161,34 @@ def _recordable_reset_values(cursor: Any, names: Iterable[str]) -> dict[str, Any
 
 
 def _crosses_deletion_error(mode: search_normalize.MatchMode | None) -> dict[str, Any]:
-    msg = (
-        replace_refusals.SELECTION_CROSSES_DELETION_MESSAGE
-        if mode is None
-        else replace_refusals.CROSSES_DELETION_MESSAGE
-    )
-    err = make_tool_error(
-        msg,
-        code="MATCH_CROSSES_DELETION",
-        top_level={"applied": False, "matched": True},
-    )
+    msg = replace_refusals.SELECTION_CROSSES_DELETION_MESSAGE if mode is None else replace_refusals.CROSSES_DELETION_MESSAGE
+    err = make_tool_error(msg, code="MATCH_CROSSES_DELETION", top_level={"applied": False, "matched": True})
     if mode is not None:
         err.update(mode.result_fields())
     return err
 
 
-_FULLY_STRUCK_MESSAGE = (
-    "All of the document's text is in pending tracked deletions, so nothing was formatted. "
-    "Do not accept or reject those deletions."
-)
+_FULLY_STRUCK_MESSAGE = "All of the document's text is in pending tracked deletions, so nothing was formatted. Do not accept or reject those deletions."
 
 
 def _locked_error(lock: EditLock, mode: search_normalize.MatchMode | None) -> dict[str, Any]:
     """Refusal shape for a locked style target; keeps ``applied``/``matched`` and the search mode fields like ``_crosses_deletion_error``."""
-    err = make_tool_error(
-        lock.message,
-        code=lock.code,
-        top_level={"applied": False, "matched": True},
-    )
+    err = make_tool_error(lock.message, code=lock.code, top_level={"applied": False, "matched": True})
     if mode is not None:
         err.update(mode.result_fields())
     return err
 
 
-def target_cursors(
-    ctx: ToolContext,
-    kwargs: dict[str, Any],
-    *,
-    check_crossing: bool = True,
-) -> tuple[list[Any], dict[str, Any] | None, search_normalize.MatchMode | None, int, list[EditLock]]:
+def target_cursors(ctx: ToolContext, kwargs: dict[str, Any], *, check_crossing: bool = True) -> tuple[list[Any], dict[str, Any] | None, search_normalize.MatchMode | None, int, list[EditLock]]:
     """Resolve target kwargs into (cursors, error_payload, search_mode, skipped_crossing, locks)."""
     target = kwargs.get("target", "selection")
     if target != "search":
         try:
-            cursor = resolve_target_cursor(
-                ctx,
-                target,
-                kwargs.get("old_content"),
-                case_sensitive=kwargs.get("case_sensitive"),
-            )
+            cursor = resolve_target_cursor(ctx, target, kwargs.get("old_content"), case_sensitive=kwargs.get("case_sensitive"))
             # full_document is exempted because contracts commonly begin or end with a protected TOC.
             if target != "full_document" and (lock := edit_lock(ctx.doc, cursor)) is not None:
                 return [], _locked_error(lock, None), None, 0, []
-            if (
-                target == "selection"
-                and check_crossing
-                and not cursor.isCollapsed()
-                and edit_is_recorded(ctx.doc)
-                and TrackedDeletions(ctx.doc).overlaps(cursor)
-            ):
+            if target == "selection" and check_crossing and not cursor.isCollapsed() and edit_is_recorded(ctx.doc) and TrackedDeletions(ctx.doc).overlaps(cursor):
                 return [], _crosses_deletion_error(None), None, 0, []
             cursors = [cursor]
             if target == "full_document":
@@ -267,11 +203,7 @@ def target_cursors(
                     if deletions:
                         cursors = [live for c in cursors for live in _live_cursors(c, deletions)]
                         if not cursors:
-                            return [], make_tool_error(
-                                _FULLY_STRUCK_MESSAGE,
-                                code="MATCH_CROSSES_DELETION",
-                                top_level={"applied": False, "matched": True},
-                            ), None, 0, []
+                            return [], make_tool_error(_FULLY_STRUCK_MESSAGE, code="MATCH_CROSSES_DELETION", top_level={"applied": False, "matched": True}), None, 0, []
             return cursors, None, None, 0, []
         except ValueError as ve:
             return [], make_tool_error(str(ve), code="INVALID_PARAM"), None, 0, []
@@ -281,25 +213,13 @@ def target_cursors(
     # and raises ValueError. Each match gets a cursor in its own text object (cell/frame safe).
     s = search_normalize.prepare_old_content(kwargs.get("old_content"))
     if not s:
-        return [], make_tool_error(
-            "target='search' requires old_content.",
-            code="INVALID_PARAM",
-            top_level={"applied": False, "matched": False},
-        ), None, 0, []
+        return [], make_tool_error("target='search' requires old_content.", code="INVALID_PARAM", top_level={"applied": False, "matched": False}), None, 0, []
     cs = search_options.explicit_case_sensitive(kwargs.get("case_sensitive"))
     occ = kwargs.get("occurrence")
     many = bool(kwargs.get("all_matches")) or occ is not None
-    ranges, mode = search_find.find_replaceable_ranges(
-        ctx.doc,
-        s,
-        False,
-        cs,
-        limit=search_options.MAX_SEARCH_REPLACEMENTS if many else 1,
-    )
+    ranges, mode = search_find.find_replaceable_ranges(ctx.doc, s, False, cs, limit=search_options.MAX_SEARCH_REPLACEMENTS if many else 1)
     if not ranges:
-        res = search_miss.build_search_not_found_response(
-            ctx.doc, s, case_sensitive=mode.case_sensitive, all_matches=many, refuse_oversized=True
-        )
+        res = search_miss.build_search_not_found_response(ctx.doc, s, case_sensitive=mode.case_sensitive, all_matches=many, refuse_oversized=True)
         # build_search_not_found_response takes no top_level kwarg, so its payload is extended here.
         res.update({"target": "search", "applied": False, "matched": False})
         res.update(mode.result_fields())
@@ -307,11 +227,7 @@ def target_cursors(
     if occ is not None:
         # Schema type integer (bool fails). validate has no min/max.
         if occ < 0 or occ >= len(ranges):
-            err = make_tool_error(
-                "occurrence %s out of range (found %d match(es), use 0..%d)."
-                % (occ, len(ranges), len(ranges) - 1),
-                code="OCCURRENCE_OUT_OF_RANGE",
-            )
+            err = make_tool_error("occurrence %s out of range (found %d match(es), use 0..%d)." % (occ, len(ranges), len(ranges) - 1), code="OCCURRENCE_OUT_OF_RANGE")
             err.update(mode.result_fields())
             return [], err, mode, 0, []
         ranges = [ranges[occ]]
@@ -387,13 +303,7 @@ def _live_cursors(scope: Any, deletions: TrackedDeletions) -> list[Any]:
     return cursors
 
 
-def apply_to_cursors(
-    ctx: ToolContext,
-    session: EditReviewSession,
-    cursors: list[Any],
-    apply_one: Callable[[Any], Any],
-    label: str,
-) -> tuple[list[Any], dict[str, Any] | None]:
+def apply_to_cursors(ctx: ToolContext, session: EditReviewSession, cursors: list[Any], apply_one: Callable[[Any], Any], label: str) -> tuple[list[Any], dict[str, Any] | None]:
     """Apply *apply_one* across *cursors* as one undo step and one reviewable change of *session*.
 
     The undo group is outermost, so a failure on any cursor rolls back every write and drops the
@@ -408,14 +318,7 @@ def apply_to_cursors(
         for c in cursors:
             reports.append(apply_one(c))
 
-    err = commit_or_rollback_mutation(
-        ctx.doc,
-        next_agent_edit_undo_title(),
-        lambda: session.record_mutation(mutate),
-        label,
-        f"Failed to apply {label}; the change was rolled back",
-        session=session,
-    )
+    err = commit_or_rollback_mutation(ctx.doc, next_agent_edit_undo_title(), lambda: session.record_mutation(mutate), label, f"Failed to apply {label}; the change was rolled back", session=session)
     return ([], err) if err is not None else (reports, None)
 
 
@@ -453,33 +356,28 @@ class ApplyStyle(ToolBase):
             "target": enum_param(INSERT_TARGETS, "Where to apply the style."),
             "old_content": {"type": "string", "description": "Text to find and apply style to if target = 'search'."},
             **_SEARCH_MATCH_PROPERTIES,
-            "clear_direct": {"type": "string", "enum": ["none", "style_props", "all"], "default": "style_props", "description": (
-                "Direct (hand-set) formatting on the target, ParagraphStyles only. "
-                "'none' keeps hand-set character formatting (font, size, emphasis); a style change still resets direct paragraph indents and alignment. "
-                "'style_props' drops direct font, size, paragraph indents/spacing and alignment so the style shows; bold, italic and colour stay. "
-                "'all' drops every direct override, like Ctrl+M; refused with target='full_document'. "
-                "To drop hand-set formatting without changing the style, use style_format_text reset.")},
+            "clear_direct": {
+                "type": "string",
+                "enum": ["none", "style_props", "all"],
+                "default": "style_props",
+                "description": (
+                    "Direct (hand-set) formatting on the target, ParagraphStyles only. "
+                    "'none' keeps hand-set character formatting (font, size, emphasis); a style change still resets direct paragraph indents and alignment. "
+                    "'style_props' drops direct font, size, paragraph indents/spacing and alignment so the style shows; bold, italic and colour stay. "
+                    "'all' drops every direct override, like Ctrl+M; refused with target='full_document'. "
+                    "To drop hand-set formatting without changing the style, use style_format_text reset."
+                ),
+            },
         },
         "required": ["style"],
     }
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
     is_mutation: bool | None = True
 
-    def _apply_one(
-        self,
-        ctx: ToolContext,
-        family: str,
-        uno_value: str,
-        cursor: Any,
-        clear_direct: Literal["none", "style_props", "all"] = "style_props",
-        *,
-        author: str | None = None,
-    ) -> ParagraphStyleApplyReport | None:
+    def _apply_one(self, ctx: ToolContext, family: str, uno_value: str, cursor: Any, clear_direct: Literal["none", "style_props", "all"] = "style_props", *, author: str | None = None) -> ParagraphStyleApplyReport | None:
         """Apply the style to one cursor. Returns the direct-formatting report (or None)."""
         if family == "ParagraphStyles":
-            return apply_paragraph_style_preserving_direct_char(
-                ctx.doc, cursor, uno_value, clear_direct, author=author
-            )
+            return apply_paragraph_style_preserving_direct_char(ctx.doc, cursor, uno_value, clear_direct, author=author)
         cursor.setPropertyValue("CharStyleName", uno_value)
         return None
 
@@ -522,14 +420,7 @@ class ApplyStyle(ToolBase):
         """
         return "none" if family == "CharacterStyles" and raw == "style_props" else raw
 
-    def _style_not_found(
-        self,
-        ctx: ToolContext,
-        style_name: str,
-        family: str,
-        uno_value: str,
-        kwargs: dict[str, Any],
-    ) -> dict[str, Any] | None:
+    def _style_not_found(self, ctx: ToolContext, style_name: str, family: str, uno_value: str, kwargs: dict[str, Any]) -> dict[str, Any] | None:
         """Resolve the style name before any document write so near-miss names return a guided
         tool error with case-insensitive suggestions instead of an opaque UNO
         IllegalArgumentException.
@@ -542,22 +433,8 @@ class ApplyStyle(ToolBase):
         replay = None if isinstance(old_c, str) and len(old_c) > 100 else args  # no truncated needle
         return missing_style_error(self, style_name, family, fam, replay=replay)
 
-    def _success(
-        self,
-        style_name: str,
-        family: str,
-        target: str,
-        reports: list[ParagraphStyleApplyReport | None],
-        *,
-        char_tracked: bool,
-    ) -> dict[str, Any]:
-        res: dict[str, Any] = {
-            "status": "ok",
-            "style_name": style_name,
-            "family": family,
-            "target": target,
-            "applied": True,
-        }
+    def _success(self, style_name: str, family: str, target: str, reports: list[ParagraphStyleApplyReport | None], *, char_tracked: bool) -> dict[str, Any]:
+        res: dict[str, Any] = {"status": "ok", "style_name": style_name, "family": family, "target": target, "applied": True}
         if target == "search":
             res.update({"matched": True, "applied_count": len(reports)})
             res["message"] = "Applied style '%s' (%s) to %d match(es)." % (style_name, family, len(reports))
@@ -592,51 +469,29 @@ class ApplyStyle(ToolBase):
         clear_direct = cast("Literal['none', 'style_props', 'all']", self._resolve_clear_direct(family, kwargs.get("clear_direct", "style_props")))
         if clear_direct != "none":
             if family != "ParagraphStyles":
-                return self._tool_error(
-                    "clear_direct only applies to family='ParagraphStyles'. "
-                    "Use style_format_text reset to drop hand-set character formatting.",
-                    code="INVALID_PARAM",
-                )
+                return self._tool_error("clear_direct only applies to family='ParagraphStyles'. Use style_format_text reset to drop hand-set character formatting.", code="INVALID_PARAM")
             if clear_direct == "all" and target == "full_document":
                 # Ctrl+M on the whole document wipes emphasis as well as fonts — force the
                 # per-range path. style_props (the default) is allowed: house font/size win
                 # and bold/italic/colour stay.
-                return self._tool_error(
-                    "clear_direct='all' is not allowed with target='full_document': it would "
-                    "flatten emphasis across the whole document. Style each range separately "
-                    "(target='search') instead, or omit clear_direct to use style_props.",
-                    code="INVALID_PARAM")
+                return self._tool_error("clear_direct='all' is not allowed with target='full_document': it would flatten emphasis across the whole document. Style each range separately (target='search') instead, or omit clear_direct to use style_props.", code="INVALID_PARAM")
 
         # Paragraph/page styles turn recording off during the write and record only a ParagraphFormat redline,
         # so they cannot turn a Delete redline into a Format redline.
-        cursors, err, search_mode, skipped, locks = target_cursors(
-            ctx, kwargs, check_crossing=(family == "CharacterStyles")
-        )
+        cursors, err, search_mode, skipped, locks = target_cursors(ctx, kwargs, check_crossing=(family == "CharacterStyles"))
         if err is not None:
             return err
 
         def write(session: EditReviewSession) -> tuple[list[Any], dict[str, Any] | None, bool, bool]:
             # makeRedline records the paragraph change itself, so the redline author is passed
             # whenever the edit is recorded.
-            author = (
-                paragraph_redline_author(ctx.ctx)
-                if family == "ParagraphStyles" and edit_is_recorded(ctx.doc, review=session.enabled)
-                else None
-            )
+            author = paragraph_redline_author(ctx.ctx) if family == "ParagraphStyles" and edit_is_recorded(ctx.doc, review=session.enabled) else None
             char_tracked = family == "CharacterStyles" and _records_char_format(ctx.doc, cursors)
             foreign = char_tracked and format_overlaps_foreign_insertion(ctx.doc, ctx.ctx, cursors)
-            reports, err = apply_to_cursors(
-                ctx,
-                session,
-                cursors,
-                lambda c: self._apply_one(ctx, family, uno_value, c, clear_direct, author=author),
-                "style '%s'" % style_name,
-            )
+            reports, err = apply_to_cursors(ctx, session, cursors, lambda c: self._apply_one(ctx, family, uno_value, c, clear_direct, author=author), "style '%s'" % style_name)
             return reports, err, char_tracked, foreign
 
-        (reports, err, char_tracked, foreign), _recording = run_in_review_session(
-            ctx.doc, ctx.ctx, write, format_ranges=cursors
-        )
+        (reports, err, char_tracked, foreign), _recording = run_in_review_session(ctx.doc, ctx.ctx, write, format_ranges=cursors)
         if err is not None:
             return err
 
@@ -670,15 +525,8 @@ class StyleFormatText(ToolWriterStyleBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "properties": {
-                "type": "object",
-                "description": "UNO property name to value to set as direct formatting.",
-            },
-            "reset": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "UNO property names whose direct formatting is removed so the style shows.",
-            },
+            "properties": {"type": "object", "description": "UNO property name to value to set as direct formatting."},
+            "reset": {"type": "array", "items": {"type": "string"}, "description": "UNO property names whose direct formatting is removed so the style shows."},
             "target": enum_param(["selection", "full_document", "search"], "Text to change.", default="selection"),
             "old_content": {"type": "string", "description": "Text to find and change if target = 'search'."},
             **_SEARCH_MATCH_PROPERTIES,
@@ -708,10 +556,7 @@ class StyleFormatText(ToolWriterStyleBase):
 
         overlap = [name for name in raw_props if name in seen_reset]
         if overlap:
-            return self._tool_error(
-                "Cannot both set and reset the same property: %s." % ", ".join(overlap),
-                code="INVALID_PARAM",
-            )
+            return self._tool_error("Cannot both set and reset the same property: %s." % ", ".join(overlap), code="INVALID_PARAM")
 
         try:
             updates = convert_direct_properties(raw_props)
@@ -723,10 +568,7 @@ class StyleFormatText(ToolWriterStyleBase):
         if err is not None:
             return err
         if target == "selection" and cursors[0].isCollapsed():
-            return self._tool_error(
-                "Selection is empty (caret only): select text first, or use target='search'/set_selection.",
-                code="INVALID_PARAM",
-            )
+            return self._tool_error("Selection is empty (caret only): select text first, or use target='search'/set_selection.", code="INVALID_PARAM")
 
         all_names = list(updates) + reset_names
         prop_err = _unsupported_property_error(cursors[0].getPropertySetInfo(), all_names)
@@ -740,16 +582,8 @@ class StyleFormatText(ToolWriterStyleBase):
         # Each cursor covers every table inside its range (nested ones too) because lcl_InsAttr
         # and ResetAttrs walk every node; tables the document starts with have cursors of their own.
         def apply_one(cursor: Any) -> _DirectFormatReport:
-            states, incomplete = (
-                paragraph_revert_states(expand_to_full_paragraphs(cursor))
-                if para_author is not None
-                else ([], False)
-            )
-            pre_updates = {
-                k: v
-                for k, v in ({**reset_values, **updates} if char_tracked else updates).items()
-                if k != "ParaBackColor"
-            }
+            states, incomplete = paragraph_revert_states(expand_to_full_paragraphs(cursor)) if para_author is not None else ([], False)
+            pre_updates = {k: v for k, v in ({**reset_values, **updates} if char_tracked else updates).items() if k != "ParaBackColor"}
             set_cursor_properties(cursor, pre_updates)
             if "ParaBackColor" in updates:
                 for para in touched_paragraphs(cursor):
@@ -784,23 +618,15 @@ class StyleFormatText(ToolWriterStyleBase):
         def write(session: EditReviewSession) -> tuple[list[Any], dict[str, Any] | None, bool, bool, bool]:
             nonlocal char_tracked, para_author
             recording = is_recording_changes(ctx.doc)
-            char_tracked = _records_char_format(ctx.doc, cursors) and bool(
-                reset_values or any(is_text_property(n) for n in updates)
-            )
+            char_tracked = _records_char_format(ctx.doc, cursors) and bool(reset_values or any(is_text_property(n) for n in updates))
             if recording and any(n in _RECORDABLE_PARA_PROPERTIES for n in all_names):
                 para_author = paragraph_redline_author(ctx.ctx)
-            relinked = (
-                char_tracked
-                and any(n.startswith("HyperLink") for n in all_names)
-                and any(_has_hyperlink(c) for c in cursors)
-            )
+            relinked = char_tracked and any(n.startswith("HyperLink") for n in all_names) and any(_has_hyperlink(c) for c in cursors)
             foreign = char_tracked and format_overlaps_foreign_insertion(ctx.doc, ctx.ctx, cursors)
             reports, err = apply_to_cursors(ctx, session, cursors, apply_one, "direct formatting")
             return reports, err, recording, relinked, foreign
 
-        (reports, err, recording, relinked, foreign), _recording = run_in_review_session(
-            ctx.doc, ctx.ctx, write, format_ranges=cursors
-        )
+        (reports, err, recording, relinked, foreign), _recording = run_in_review_session(ctx.doc, ctx.ctx, write, format_ranges=cursors)
         if err is not None:
             return err
 
@@ -825,15 +651,7 @@ class StyleFormatText(ToolWriterStyleBase):
                 reraise_if_disposed(exc)
                 after[name] = None
 
-        res: dict[str, Any] = {
-            "status": "ok",
-            "target": target,
-            "applied": bool(applied_props or reset_done),
-            "properties": applied_props,
-            "reset": reset_done,
-            "after": after,
-            "tracked": tracked,
-        }
+        res: dict[str, Any] = {"status": "ok", "target": target, "applied": bool(applied_props or reset_done), "properties": applied_props, "reset": reset_done, "after": after, "tracked": tracked}
         if not_reset:
             res["not_reset"] = not_reset
         if target == "search":
@@ -850,9 +668,7 @@ class StyleFormatText(ToolWriterStyleBase):
         if parts:
             res["message"] = "Applied direct formatting (%s) on %s." % ("; ".join(parts), scope_desc)
         else:
-            res["message"] = "No direct formatting was changed on %s (could not reset: %s)." % (
-                scope_desc, ", ".join(not_reset)
-            )
+            res["message"] = "No direct formatting was changed on %s (could not reset: %s)." % (scope_desc, ", ".join(not_reset))
         replace_refusals.append_skipped_crossing_note(res, skipped)
         append_locked_matches_note(res, locks)
 
@@ -874,23 +690,14 @@ class StyleFormatText(ToolWriterStyleBase):
 
         untracked = [n for n in (*updates, *reset_done) if is_untracked(n)]
         if recording and untracked:
-            warnings.append(
-                "Not fully recorded as a tracked change (carets, headings, list items and empty paragraphs "
-                "are not recorded, nor are page breaks, page styles, writing direction, list levels and "
-                "changes to an existing hyperlink, whose Reject removes the link): %s."
-                % ", ".join(untracked)
-            )
+            warnings.append("Not fully recorded as a tracked change (carets, headings, list items and empty paragraphs are not recorded, nor are page breaks, page styles, writing direction, list levels and changes to an existing hyperlink, whose Reject removes the link): %s." % ", ".join(untracked))
         if unrestorable:
             warnings.append(unrestorable_note(unrestorable))
         not_undoable = [n for n in updates if n in _NOT_UNDOABLE_PARA_PROPERTIES]
         if not_undoable:
-            warnings.append(
-                "Ctrl+Z cannot undo %s; tell the user to change it back by hand if needed." % ", ".join(not_undoable)
-            )
+            warnings.append("Ctrl+Z cannot undo %s; tell the user to change it back by hand if needed." % ", ".join(not_undoable))
         if not_reset:
-            warnings.append(
-                "Could not reset as direct formatting: %s." % ", ".join(not_reset)
-            )
+            warnings.append("Could not reset as direct formatting: %s." % ", ".join(not_reset))
         if warnings:
             res["warning"] = " ".join(warnings)
 

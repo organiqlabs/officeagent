@@ -9,15 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from plugin.doc.compound_undo import UndoLock
-from tests.edit_checks.calc import (
-    INSERT_ROW,
-    SHEET_RENAME,
-    SORT_RANGE,
-    WRITE_BLOCK,
-    WRITE_VALUE,
-    Allowed,
-    CalcSnap,
-)
+from tests.edit_checks.calc import INSERT_ROW, SHEET_RENAME, SORT_RANGE, WRITE_BLOCK, WRITE_VALUE, Allowed, CalcSnap
 from tests.edit_checks.core import PlantedFault
 
 _SAVE_ONLY_ADDR = ("Costs", 0, 0)  # Costs.A1, left unchanged by WRITE_VALUE on a numeric cell
@@ -234,55 +226,11 @@ PLANTED_FAULTS: tuple[PlantedFault[CalcSnap, Allowed], ...] = (
     PlantedFault("partial_block", frozenset({"landed"}), WRITE_BLOCK, fault_partial_block),
     PlantedFault("undo_cleared", frozenset({"undo"}), WRITE_VALUE, fault_undo_cleared),
     PlantedFault("two_undo_steps", frozenset({"undo"}), WRITE_VALUE, fault_two_undo_steps),
-    PlantedFault(
-        "saved_file_only",
-        frozenset({"save"}),
-        WRITE_VALUE,
-        fault_value_gone_only_in_saved_file,
-        on_save_only=True,
-        restore=_restore_saved_only_value,
-    ),
-    PlantedFault(
-        "saved_written_value",
-        frozenset({"save"}),
-        WRITE_VALUE,
-        fault_written_value_wrong_in_saved_file,
-        on_save_only=True,
-        restore=_restore_written_value,
-    ),
-    PlantedFault(
-        "rename_overwrites_cells",
-        frozenset({"neighbours"}),
-        SHEET_RENAME,
-        fault_rename_overwrites_cells,
-        in_undo=True,
-    ),
-    PlantedFault(
-        "insert_breaks_followers",
-        frozenset({"neighbours", "landed"}),
-        INSERT_ROW,
-        fault_insert_breaks_followers,
-        in_undo=True,
-    ),
-    PlantedFault(
-        "sort_leaves_names",
-        frozenset({"landed", "neighbours"}),
-        SORT_RANGE,
-        fault_sort_leaves_names,
-        in_undo=True,
-    ),
-    PlantedFault(
-        "sort_freezes_formulas",
-        frozenset({"landed"}),
-        SORT_RANGE,
-        fault_sort_freezes_formulas,
-        in_undo=True,
-    ),
-    PlantedFault(
-        "write_wipes_look",
-        frozenset({"neighbours"}),
-        WRITE_VALUE,
-        fault_write_wipes_look,
-        in_undo=True,
-    ),
+    PlantedFault("saved_file_only", frozenset({"save"}), WRITE_VALUE, fault_value_gone_only_in_saved_file, on_save_only=True, restore=_restore_saved_only_value),
+    PlantedFault("saved_written_value", frozenset({"save"}), WRITE_VALUE, fault_written_value_wrong_in_saved_file, on_save_only=True, restore=_restore_written_value),
+    PlantedFault("rename_overwrites_cells", frozenset({"neighbours"}), SHEET_RENAME, fault_rename_overwrites_cells, in_undo=True),
+    PlantedFault("insert_breaks_followers", frozenset({"neighbours", "landed"}), INSERT_ROW, fault_insert_breaks_followers, in_undo=True),
+    PlantedFault("sort_leaves_names", frozenset({"landed", "neighbours"}), SORT_RANGE, fault_sort_leaves_names, in_undo=True),
+    PlantedFault("sort_freezes_formulas", frozenset({"landed"}), SORT_RANGE, fault_sort_freezes_formulas, in_undo=True),
+    PlantedFault("write_wipes_look", frozenset({"neighbours"}), WRITE_VALUE, fault_write_wipes_look, in_undo=True),
 )

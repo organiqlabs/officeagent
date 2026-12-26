@@ -14,12 +14,7 @@ import pytest
 from plugin.framework.stream_batch import StreamQueueKind
 from plugin.framework.async_stream import DrainOutcome, run_stream_drain_loop
 from plugin.framework.send_cancellation import SendCancellation
-from tests.framework.stream_test_helpers import (
-    DummyToolkit,
-    _RecordingRearm,
-    _clear_event_drain,
-    _start_event_drain,
-)
+from tests.framework.stream_test_helpers import DummyToolkit, _RecordingRearm, _clear_event_drain, _start_event_drain
 
 
 def test_nested_drain_closes_rearm_scheduler():
@@ -56,32 +51,14 @@ def test_nested_drain_closes_rearm_scheduler():
         with drain_owner_scope("mcp"):
             errors: list[object] = []
             outcome = DrainOutcome()
-            run_stream_drain_loop(
-                queue.Queue(),
-                None,
-                outcome,
-                lambda _text, _is_thinking: None,
-                on_stream_done=lambda _item: True,
-                on_stopped=lambda: None,
-                on_error=lambda payload: errors.append(payload),
-                rearm=closable,
-            )
+            run_stream_drain_loop(queue.Queue(), None, outcome, lambda _text, _is_thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda payload: errors.append(payload), rearm=closable)
             assert outcome.done is True
             assert closable.closed == 1
             assert len(errors) == 1
 
             bare_errors: list[object] = []
             bare_outcome = DrainOutcome()
-            run_stream_drain_loop(
-                queue.Queue(),
-                None,
-                bare_outcome,
-                lambda _text, _is_thinking: None,
-                on_stream_done=lambda _item: True,
-                on_stopped=lambda: None,
-                on_error=lambda payload: bare_errors.append(payload),
-                rearm=bare,
-            )
+            run_stream_drain_loop(queue.Queue(), None, bare_outcome, lambda _text, _is_thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda payload: bare_errors.append(payload), rearm=bare)
             assert bare_outcome.done is True
             assert len(bare_errors) == 1
     finally:
@@ -105,20 +82,7 @@ def test_event_drain_caps_back_to_back_immediate_rearms(monkeypatch: pytest.Monk
     scheduler = _RecordingRearm()
 
     drain = async_stream._EventDrain(
-        async_stream._DrainState(
-            q=q,
-            apply_chunk_fn=lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            on_status_fn=None,
-            on_approval_required=None,
-            show_search_thinking=False,
-            outcome=outcome
-        ),
-        scheduler,
-        None,
-        None
+        async_stream._DrainState(q=q, apply_chunk_fn=lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, on_status_fn=None, on_approval_required=None, show_search_thinking=False, outcome=outcome), scheduler, None, None
     )
 
     drain.start()
@@ -178,22 +142,7 @@ def test_async_callback_rearm_breaks_reference_cycles(monkeypatch: pytest.Monkey
 
     def run_drain():
         rearm = async_stream._AsyncCallbackRearm(service)
-        drain = async_stream._EventDrain(
-            async_stream._DrainState(
-                q=q,
-                apply_chunk_fn=MagicMock(),
-                on_stream_done=lambda _item: True,
-                on_stopped=lambda: None,
-                on_error=lambda _e: None,
-                on_status_fn=None,
-                on_approval_required=None,
-                show_search_thinking=False,
-                outcome=outcome
-            ),
-            rearm,
-            None,
-            None
-        )
+        drain = async_stream._EventDrain(async_stream._DrainState(q=q, apply_chunk_fn=MagicMock(), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, on_status_fn=None, on_approval_required=None, show_search_thinking=False, outcome=outcome), rearm, None, None)
         drain.start()
 
         # Test drive notify
@@ -332,15 +281,7 @@ def test_drain_scheduler_override_none_uses_blocking_path(monkeypatch: pytest.Mo
         applied: list[str] = []
         errors: list[object] = []
 
-        run_stream_drain_loop(
-            q,
-            toolkit,
-            outcome,
-            lambda text, is_thinking: applied.append(text),
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=errors.append,
-        )
+        run_stream_drain_loop(q, toolkit, outcome, lambda text, is_thinking: applied.append(text), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=errors.append)
 
         assert errors == []
         assert blocking_calls == [toolkit]
@@ -370,17 +311,7 @@ def test_event_drain_batches_one_slice_and_stops_on_terminal() -> None:
     try:
         from plugin.framework.async_stream import defer_until_drain_done
 
-        run_stream_drain_loop(
-            q,
-            toolkit,
-            outcome,
-            lambda text, _thinking: applied.append(text),
-            on_stream_done=lambda item: done.append(item) or True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            on_status_fn=statuses.append,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, toolkit, outcome, lambda text, _thinking: applied.append(text), on_stream_done=lambda item: done.append(item) or True, on_stopped=lambda: None, on_error=lambda _e: None, on_status_fn=statuses.append, rearm=rearm)
         assert outcome.done is False
         assert applied == []
         defer_until_drain_done(lambda: epilogue.append("after"))
@@ -407,16 +338,7 @@ def test_event_drain_rearms_idle_then_next_batch() -> None:
     applied: list[str] = []
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            q,
-            DummyToolkit(),
-            outcome,
-            lambda text, _thinking: applied.append(text),
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, DummyToolkit(), outcome, lambda text, _thinking: applied.append(text), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, rearm=rearm)
         assert rearm.pump() == ("now", None)
         assert applied == []
         kind, delay = rearm.pending[0][0], rearm.pending[0][1]
@@ -444,16 +366,7 @@ def test_event_drain_recovered_error_rearms_and_fatal_error_does_not() -> None:
     applied: list[str] = []
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            q,
-            None,
-            outcome,
-            lambda text, _thinking: applied.append(text),
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda payload: errors.append(payload) or True,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, None, outcome, lambda text, _thinking: applied.append(text), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda payload: errors.append(payload) or True, rearm=rearm)
         rearm.pump()
         assert errors
         assert applied == []
@@ -470,16 +383,7 @@ def test_event_drain_recovered_error_rearms_and_fatal_error_does_not() -> None:
     q.put((StreamQueueKind.ERROR, {"message": "fatal"}))
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            q,
-            None,
-            outcome,
-            lambda _t, _th: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _payload: False,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, None, outcome, lambda _t, _th: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _payload: False, rearm=rearm)
         rearm.pump()
         assert outcome.done is True
         assert rearm.pending == []
@@ -501,17 +405,7 @@ def test_event_drain_stop_drops_control_tail_and_closed_slice_drops_late_chunks(
     stop_scope = SendCancellation()
     outcome = DrainOutcome()
     try:
-        run_stream_drain_loop(
-            q,
-            DummyToolkit(),
-            outcome,
-            lambda text, _thinking: applied.append(text),
-            on_stream_done=lambda item: done.append(item) or True,
-            on_stopped=lambda: stopped.append(True),
-            on_error=lambda _e: None,
-            cancel=stop_scope,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, DummyToolkit(), outcome, lambda text, _thinking: applied.append(text), on_stream_done=lambda item: done.append(item) or True, on_stopped=lambda: stopped.append(True), on_error=lambda _e: None, cancel=stop_scope, rearm=rearm)
         rearm.pump()
         assert rearm.pending[0][0] == "later"
         stale = rearm.pending[0][2]
@@ -631,13 +525,7 @@ def test_nested_owner_refusal_clears_drain_capture() -> None:
         _start_event_drain(q_a, rearm, outcome_a, [])
         defer_until_drain_done(lambda: seen.append("a-epilogue"))
 
-        run_async_worker_with_drain(
-            None,
-            _worker,
-            None,
-            None,
-            errors.append,
-        )
+        run_async_worker_with_drain(None, _worker, None, None, errors.append)
         defer_until_drain_done(lambda: seen.append("b-now"))
 
         assert worker_started is False
@@ -679,17 +567,7 @@ def test_on_drain_started_runs_only_after_first_slice_is_armed() -> None:
     outcome = DrainOutcome()
     applied: list[str] = []
     try:
-        run_stream_drain_loop(
-            q,
-            DummyToolkit(),
-            outcome,
-            lambda text, _thinking: applied.append(text),
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            rearm=rearm,
-            on_drain_started=lambda: started.append(1),
-        )
+        run_stream_drain_loop(q, DummyToolkit(), outcome, lambda text, _thinking: applied.append(text), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, rearm=rearm, on_drain_started=lambda: started.append(1))
         assert started == [1]
         assert len(rearm.pending) == 1
         assert rearm.pending[0][0] == "now"
@@ -720,17 +598,7 @@ def test_failed_arm_does_not_call_on_drain_started() -> None:
     outcome = DrainOutcome()
     errors: list[object] = []
     try:
-        run_stream_drain_loop(
-            q,
-            None,
-            outcome,
-            lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda payload: errors.append(payload),
-            rearm=rearm,
-            on_drain_started=lambda: started.append(1),
-        )
+        run_stream_drain_loop(q, None, outcome, lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda payload: errors.append(payload), rearm=rearm, on_drain_started=lambda: started.append(1))
         assert started == []
         assert outcome.done is True
         assert len(errors) == 1
@@ -741,12 +609,7 @@ def test_failed_arm_does_not_call_on_drain_started() -> None:
 
 def test_finish_runs_epilogues_when_idle_callback_raises_recursion_error() -> None:
     from plugin.framework import async_stream
-    from plugin.framework.async_drain_guard import (
-        add_drain_idle_callback,
-        remove_drain_idle_callback,
-        get_drain_owner,
-        reset_sentry_state,
-    )
+    from plugin.framework.async_drain_guard import add_drain_idle_callback, remove_drain_idle_callback, get_drain_owner, reset_sentry_state
 
     q: queue.Queue = queue.Queue()
     outcome = DrainOutcome()
@@ -754,20 +617,7 @@ def test_finish_runs_epilogues_when_idle_callback_raises_recursion_error() -> No
     scheduler = _RecordingRearm()
 
     drain = async_stream._EventDrain(
-        async_stream._DrainState(
-            q=q,
-            apply_chunk_fn=lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            on_status_fn=None,
-            on_approval_required=None,
-            show_search_thinking=False,
-            outcome=outcome,
-        ),
-        scheduler,
-        None,
-        None,
+        async_stream._DrainState(q=q, apply_chunk_fn=lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, on_status_fn=None, on_approval_required=None, show_search_thinking=False, outcome=outcome), scheduler, None, None
     )
 
     def failing_cb() -> None:
@@ -854,20 +704,7 @@ def test_idle_rearm_addcallback_failure_fails_drain_on_main_thread(monkeypatch: 
     epilogues: list[str] = []
     outcome = DrainOutcome()
     drain = async_stream._EventDrain(
-        async_stream._DrainState(
-            q=queue.Queue(),
-            apply_chunk_fn=MagicMock(),
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=errors.append,
-            on_status_fn=None,
-            on_approval_required=None,
-            show_search_thinking=False,
-            outcome=outcome,
-        ),
-        rearm,
-        None,
-        None,
+        async_stream._DrainState(q=queue.Queue(), apply_chunk_fn=MagicMock(), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=errors.append, on_status_fn=None, on_approval_required=None, show_search_thinking=False, outcome=outcome), rearm, None, None
     )
 
     try:
@@ -898,8 +735,6 @@ def test_idle_rearm_addcallback_failure_fails_drain_on_main_thread(monkeypatch: 
         assert len(errors) == 1
     finally:
         _clear_event_drain()
-
-
 
 
 def test_blocking_drain_suspends_automatic_gc_and_restores_it() -> None:

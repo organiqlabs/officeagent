@@ -12,10 +12,7 @@ from typing import Any
 from com.sun.star.style.VerticalAlignment import MIDDLE  # ty: ignore[unresolved-import]
 
 from plugin.chatbot.dialogs import get_optional, load_writeragent_dialog
-from plugin.chatbot.panel_resize import (
-    PanelResizeListener,
-    compute_chat_panel_layout,
-)
+from plugin.chatbot.panel_resize import PanelResizeListener, compute_chat_panel_layout
 from plugin.framework.menu_icon_dpi import STOCK_ICON_PLAY, menu_icon_asset_url
 from plugin.testing_runner import native_test
 
@@ -129,16 +126,9 @@ def _assert_icon_centered(dialog: Any, chk_voice: Any, voice_ps: Any) -> None:
     cb_mid = (cb_span[0] + cb_span[1]) / 2
     icon_mid = (icon_span[0] + icon_span[1]) / 2
     graphic_px = chk_voice.getModel().Graphic.SizePixel
-    diag = (
-        f"voice_ps=({voice_ps.X}, {voice_ps.Y}, {voice_ps.Width}, {voice_ps.Height}) "
-        f"min_size={min_size.Width}x{min_size.Height} "
-        f"graphic_px={graphic_px.Width}x{graphic_px.Height} "
-        f"cb_span={cb_span} split_x={split_x}"
-    )
+    diag = f"voice_ps=({voice_ps.X}, {voice_ps.Y}, {voice_ps.Width}, {voice_ps.Height}) min_size={min_size.Width}x{min_size.Height} graphic_px={graphic_px.Width}x{graphic_px.Height} cb_span={cb_span} split_x={split_x}"
     assert icon_span[0] > 0, f"play icon must not be pinned to top edge: {icon_span} ({diag})"
-    assert abs(cb_mid - icon_mid) <= 1.0, (
-        f"checkbox mid {cb_mid} ({cb_span}) != icon mid {icon_mid} ({icon_span}) ({diag})"
-    )
+    assert abs(cb_mid - icon_mid) <= 1.0, f"checkbox mid {cb_mid} ({cb_span}) != icon mid {icon_mid} ({icon_span}) ({diag})"
 
 
 @native_test
@@ -147,10 +137,7 @@ def test_voice_checkbox_centered_and_below_status_native(ctx: Any) -> None:
     dialog = load_writeragent_dialog("ChatPanelDialog", ctx=ctx)
     assert dialog is not None, "Failed to load ChatPanelDialog"
     try:
-        controls = {
-            name: get_optional(dialog, name)
-            for name in ("response", "status", "query_label", "chk_voice", "query")
-        }
+        controls = {name: get_optional(dialog, name) for name in ("response", "status", "query_label", "chk_voice", "query")}
         chk_voice = controls["chk_voice"]
         assert chk_voice is not None
 
@@ -168,12 +155,8 @@ def test_voice_checkbox_centered_and_below_status_native(ctx: Any) -> None:
         status_ps = controls["status"].getPosSize()
         voice_ps = chk_voice.getPosSize()
         query_ps = controls["query"].getPosSize()
-        assert status_ps.Y + status_ps.Height < voice_ps.Y, (
-            f"chk_voice top {voice_ps.Y} must sit strictly below status bottom {status_ps.Y + status_ps.Height}"
-        )
-        assert voice_ps.Y + voice_ps.Height <= query_ps.Y, (
-            f"chk_voice bottom {voice_ps.Y + voice_ps.Height} must not overlap query top {query_ps.Y}"
-        )
+        assert status_ps.Y + status_ps.Height < voice_ps.Y, f"chk_voice top {voice_ps.Y} must sit strictly below status bottom {status_ps.Y + status_ps.Height}"
+        assert voice_ps.Y + voice_ps.Height <= query_ps.Y, f"chk_voice bottom {voice_ps.Y + voice_ps.Height} must not overlap query top {query_ps.Y}"
 
         _assert_icon_centered(dialog, chk_voice, voice_ps)
     finally:
@@ -186,10 +169,7 @@ def test_voice_checkbox_grows_for_play_graphic_when_snapshot_short_native(ctx: A
     dialog = load_writeragent_dialog("ChatPanelDialog", ctx=ctx)
     assert dialog is not None, "Failed to load ChatPanelDialog"
     try:
-        controls = {
-            name: get_optional(dialog, name)
-            for name in ("response", "status", "query_label", "chk_voice", "query")
-        }
+        controls = {name: get_optional(dialog, name) for name in ("response", "status", "query_label", "chk_voice", "query")}
         chk_voice = controls["chk_voice"]
         query = controls["query"]
         assert chk_voice is not None and query is not None
@@ -216,9 +196,7 @@ def test_voice_checkbox_grows_for_play_graphic_when_snapshot_short_native(ctx: A
         voice_ps = chk_voice.getPosSize()
         query_ps = query.getPosSize()
         expected_min_h = max(min_size.Height, graphic_px.Height + 2)
-        assert voice_ps.Height >= expected_min_h, (
-            f"chk_voice height {voice_ps.Height} < required {expected_min_h}"
-        )
+        assert voice_ps.Height >= expected_min_h, f"chk_voice height {voice_ps.Height} < required {expected_min_h}"
         assert status_ps.Y + status_ps.Height < voice_ps.Y
         assert voice_ps.Y + voice_ps.Height <= query_ps.Y
 

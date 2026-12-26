@@ -6,9 +6,7 @@ import os
 
 # vendor/ package dirs copied into plugin/lib/ (OfficeAgent ships full requirements-vendor.txt).
 # Excluded from LibrePy: snowballstemmer (grammar/embeddings), websockets (CDP), defusedxml (embeddings).
-LIBREPY_VENDOR_PACKAGES: frozenset[str] = frozenset(
-    {"isodate", "json_repair", "latex2mathml", "mathml_to_latex"}
-)
+LIBREPY_VENDOR_PACKAGES: frozenset[str] = frozenset({"isodate", "json_repair", "latex2mathml", "mathml_to_latex"})
 
 # Whole subtrees under plugin/, minus relative paths in the exclude set.
 LIBREPY_PLUGIN_DIRS: dict[str, tuple[str, ...]] = {
@@ -220,10 +218,7 @@ def iter_librepy_vendor_packages(vendor_dir: str) -> list[str]:
             found.append(entry)
     missing = sorted(LIBREPY_VENDOR_PACKAGES - set(found))
     if missing:
-        raise FileNotFoundError(
-            "LibrePy vendor missing required packages under %s: %s (run: make vendor)"
-            % (vendor_dir, ", ".join(missing))
-        )
+        raise FileNotFoundError("LibrePy vendor missing required packages under %s: %s (run: make vendor)" % (vendor_dir, ", ".join(missing)))
     return found
 
 

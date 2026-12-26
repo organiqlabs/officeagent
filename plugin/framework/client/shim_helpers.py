@@ -157,9 +157,7 @@ def _attach_cache_control(content: Any, control: dict[str, str]) -> Any | None:
     return None
 
 
-def _mark_opening_system(
-    messages: list[dict[str, Any]], control: dict[str, str]
-) -> list[dict[str, Any]]:
+def _mark_opening_system(messages: list[dict[str, Any]], control: dict[str, str]) -> list[dict[str, Any]]:
     """Attach control to the last opening system or developer message's last text block.
 
     Walks from index 0 while the role is system or developer. Stops at the first
@@ -204,11 +202,7 @@ def _mark_part(messages: list[dict[str, Any]], msg_i: int, part_i: int) -> list[
     return new_messages
 
 
-def annotate_anthropic_cache(
-    messages: list[dict[str, Any]],
-    *,
-    system_cache_control: dict[str, str] | None = None,
-) -> list[dict[str, Any]]:
+def annotate_anthropic_cache(messages: list[dict[str, Any]], *, system_cache_control: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Place cache breakpoints on the opening system prompt and before the trailing snapshot.
 
     When system_cache_control is provided, the last opening system or developer

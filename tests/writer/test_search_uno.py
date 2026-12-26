@@ -8,17 +8,7 @@ from plugin.tests.testing_utils import native_writer_tool_context, with_native_d
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.search import SearchInDocument
 from plugin.writer.search_options import DEFAULT_SEARCH_RESULTS
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_elements,
-    body_shape,
-    body_texts,
-    build_chain_deletion_doc,
-    insert_named_table,
-    list_redlines,
-    reject_all_changes,
-    strike_substring,
-)
+from tests.writer.doc_builders import accept_all_changes, body_elements, body_shape, body_texts, build_chain_deletion_doc, insert_named_table, list_redlines, reject_all_changes, strike_substring
 from com.sun.star.awt import Point, Size
 from com.sun.star.text.ControlCharacter import LINE_BREAK, PARAGRAPH_BREAK
 
@@ -53,6 +43,7 @@ class MockServices:
     def __init__(self, doc):
         from plugin.doc.document_helpers import DocumentService
         from plugin.framework.event_bus import EventBus
+
         self.events = EventBus()
         self.document = DocumentService()
 
@@ -121,6 +112,7 @@ def test_search_in_document_regex(ctx, doc):
 @with_native_doc("writer")
 def test_find_first_range_chains_across_paragraphs(ctx, doc):
     from plugin.writer.search_find import find_first_range
+
     text = doc.getText()
     cursor = text.createTextCursor()
 
@@ -212,12 +204,7 @@ def test_search_miss_names_closest_header_text_uno(ctx, doc):
     standard.setPropertyValue("HeaderIsOn", True)
     standard.getPropertyValue("HeaderText").setString("Acme Corp Quarterly Report")
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="Acme Corp Quartrely Report",
-        content="X",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Acme Corp Quartrely Report", content="X")
     assert res.get("status") == "error", res
     msg = str(res.get("message", ""))
     assert "differs at character 15: r vs e" in msg, msg
@@ -232,13 +219,7 @@ def test_replace_all_defined_term_exact_case_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     doc.getText().setString("The Seller and the seller.")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="Seller",
-        content="Vendor",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Seller", content="Vendor", all_matches=True)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1
     assert res.get("matched_case_sensitive") is True
@@ -252,13 +233,7 @@ def test_replace_all_en_dash_keeps_hyphens_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     doc.getText().setString("e-mail 2020\u20132021")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="\u2013",
-        content=" to ",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="\u2013", content=" to ", all_matches=True)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1
     assert res.get("matched_folded") is False
@@ -272,12 +247,7 @@ def test_two_paragraph_needle_prefers_chain_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     doc.getText().setString("Intro: Revenue Growth was strong.\rRevenue\rGrowth")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="Revenue\nGrowth",
-        content="Summary",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Revenue\nGrowth", content="Summary")
     assert res.get("status") == "ok", res
     body = normalize_linebreaks(doc.getText().getString())
     assert body.startswith("Intro: Revenue Growth was strong.")
@@ -294,25 +264,11 @@ def test_explicit_case_sensitive_chains_paragraphs_uno(ctx, doc):
     tool = ApplyDocumentContent()
     tctx = native_writer_tool_context(doc, ctx)
 
-    hit = tool.execute(
-        tctx,
-        target="search",
-        old_content="Revenue\nGrowth",
-        content="Summary",
-        case_sensitive=True,
-        dry_run=True,
-    )
+    hit = tool.execute(tctx, target="search", old_content="Revenue\nGrowth", content="Summary", case_sensitive=True, dry_run=True)
     assert hit.get("status") == "ok", hit
     assert hit.get("replaceable_count") == 1
 
-    miss = tool.execute(
-        tctx,
-        target="search",
-        old_content="Revenue\ngrowth",
-        content="Summary",
-        case_sensitive=True,
-        dry_run=True,
-    )
+    miss = tool.execute(tctx, target="search", old_content="Revenue\ngrowth", content="Summary", case_sensitive=True, dry_run=True)
     assert miss.get("status") == "ok", miss
     assert miss.get("replaceable_count") == 0
 
@@ -340,12 +296,7 @@ def test_search_miss_names_closest_text_box_text_uno(ctx, doc):
     hay = get_search_miss_haystack(doc)
     assert hay.count(box_phrase) == 1, hay
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="atchar box unique texe",
-        content="updated",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="atchar box unique texe", content="updated")
     assert res.get("status") == "error", res
     msg = res.get("message", "")
     assert "closest match" in msg, res
@@ -389,20 +340,14 @@ def test_apply_content_multi_paragraph_does_not_match_across_table_uno(ctx, doc)
     text.insertString(cur, "Beta", False)
 
     tctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="Alpha\nBeta", content="Alpha\nGamma"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Alpha\nBeta", content="Alpha\nGamma")
     assert res["status"] == "error"
     assert res["code"] == "OLD_CONTENT_NOT_FOUND"
     assert doc.getTextTables().getCount() == 1
     assert tbl.getCellByName("A1").getString() == "Cell1"
     from plugin.doc.text_helpers import iter_elements
 
-    paras = [
-        el.getString()
-        for el in iter_elements(text.createEnumeration())
-        if el.supportsService("com.sun.star.text.Paragraph")
-    ]
+    paras = [el.getString() for el in iter_elements(text.createEnumeration()) if el.supportsService("com.sun.star.text.Paragraph")]
     assert paras == ["Alpha", "Beta"]
 
 
@@ -423,9 +368,7 @@ def test_apply_content_multi_paragraph_inside_one_cell_matches_uno(ctx, doc):
     cell.insertString(c_cur, "Two", False)
 
     tctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="One\nTwo", content="One\nThree"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="One\nTwo", content="One\nThree")
     assert res["status"] == "ok", res
     assert "Three" in cell.getString()
 
@@ -456,24 +399,14 @@ def test_chain_replace_keeps_text_after_struck_run_uno(ctx, doc):
     raw_before = normalize_linebreaks(text.getString())
     tctx = native_writer_tool_context(doc, ctx)
 
-    refused = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Line 1\nLine 2 match",
-        content="<p>Line 9</p><p>Line 8 match</p>",
-    )
+    refused = ApplyDocumentContent().execute(tctx, target="search", old_content="Line 1\nLine 2 match", content="<p>Line 9</p><p>Line 8 match</p>")
     assert refused.get("status") == "error" and refused.get("code") == "MATCH_CROSSES_DELETION", refused
     assert normalize_linebreaks(text.getString()) == raw_before
     assert doc.getRedlines().getCount() == 2
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Line 1\nLine 2 match",
-            content="<p>Line 9</p><p>Line 8 match</p>",
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Line 1\nLine 2 match", content="<p>Line 9</p><p>Line 8 match</p>")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res.get("status") == "ok", res
@@ -754,10 +687,7 @@ def test_find_text_ranges_metadata_and_input_field_limit_uno(ctx, doc):
 
     got1 = find_text_ranges(doc, "yy", limit=1)
     assert got1 == [{"start": 3, "end": 5, "text": "yy"}], got1
-    assert find_text_ranges(doc, "yy") == [
-        {"start": 3, "end": 5, "text": "yy"},
-        {"start": 6, "end": 8, "text": "yy"},
-    ]
+    assert find_text_ranges(doc, "yy") == [{"start": 3, "end": 5, "text": "yy"}, {"start": 6, "end": 8, "text": "yy"}]
 
     # Substring match inside an Input field nested in a ContentControl.
     text.setString("")
@@ -849,10 +779,7 @@ def test_search_crossing_adjacent_deletions_and_open_para_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_search_crossing_skips_fields_and_finds_chained_and_anchor_uno(ctx, doc):
-    from plugin.writer.search_find import (
-        find_all_ranges,
-        find_anchor_span,
-    )
+    from plugin.writer.search_find import find_all_ranges, find_anchor_span
 
     text = doc.getText()
     cur = text.createTextCursor()
@@ -986,32 +913,15 @@ def test_occurrence_counts_soft_break_and_paragraph_matches_in_document_order_un
     tool = ApplyDocumentContent()
     tctx = native_writer_tool_context(doc, ctx)
 
-    preview = tool.execute(
-        tctx,
-        target="search",
-        old_content="By: A\nName: A",
-        content="Signed",
-        dry_run=True,
-    )
+    preview = tool.execute(tctx, target="search", old_content="By: A\nName: A", content="Signed", dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("replaceable_count") == 3, preview
 
-    first = tool.execute(
-        tctx,
-        target="search",
-        old_content="By: A\nName: A",
-        content="Signed",
-    )
+    first = tool.execute(tctx, target="search", old_content="By: A\nName: A", content="Signed")
     assert first.get("status") == "ok", first
     assert body_texts(doc.getText()) == ["Signed", "By: A\nName: A", "By: A", "Name: A"]
 
-    second = tool.execute(
-        tctx,
-        target="search",
-        old_content="By: A\nName: A",
-        content="Last",
-        occurrence=1,
-    )
+    second = tool.execute(tctx, target="search", old_content="By: A\nName: A", content="Last", occurrence=1)
     assert second.get("status") == "ok", second
     assert body_texts(doc.getText()) == ["Signed", "By: A\nName: A", "Last"]
 
@@ -1023,13 +933,7 @@ def test_end_anchor_takes_nearest_soft_break_or_paragraph_match_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     _insert_paragraphs(doc, ["Start here.", "By: A", "Name: A", "Middle.", ("By: A", "Name: A")])
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        start_anchor="Start here.",
-        end_anchor="By: A\nName: A",
-        content="Done",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", start_anchor="Start here.", end_anchor="By: A\nName: A", content="Done")
     assert res.get("status") == "ok", res
     assert body_texts(doc.getText()) == ["Done", "Middle.", "By: A\nName: A"]
 
@@ -1041,13 +945,7 @@ def test_repeated_chain_anchor_counts_one_match_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     _insert_paragraphs(doc, ["foo foo", "bar"])
-    preview = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="foo\nbar",
-        content="baz",
-        dry_run=True,
-    )
+    preview = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="foo\nbar", content="baz", dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("replaceable_count") == 1, preview
 
@@ -1062,23 +960,11 @@ def test_overlapping_soft_break_and_chain_matches_keep_leftmost_uno(ctx, doc):
     tool = ApplyDocumentContent()
     tctx = native_writer_tool_context(doc, ctx)
 
-    preview = tool.execute(
-        tctx,
-        target="search",
-        old_content="A\nA",
-        content="X",
-        dry_run=True,
-    )
+    preview = tool.execute(tctx, target="search", old_content="A\nA", content="X", dry_run=True)
     assert preview.get("status") == "ok", preview
     assert preview.get("replaceable_count") == 1, preview
 
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="A\nA",
-        content="X",
-        all_matches=True,
-    )
+    res = tool.execute(tctx, target="search", old_content="A\nA", content="X", all_matches=True)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
     assert body_texts(doc.getText()) == ["X", "A"]
@@ -1091,13 +977,7 @@ def test_overlapping_chain_matches_keep_leftmost_uno(ctx, doc):
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
     _insert_paragraphs(doc, ["A", "A", "A"])
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="A\nA",
-        content="X",
-        all_matches=True,
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="A\nA", content="X", all_matches=True)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
     assert body_texts(doc.getText()) == ["X", "A"]
@@ -1173,18 +1053,14 @@ def test_search_and_replace_across_deleted_paragraph_break_uno(ctx, doc):
     assert found_res["matches"][0]["context"] == "The Seller shall pay the fee.", found_res
 
     raw_before = normalize_linebreaks(text.getString())
-    refused = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="Seller shall pay", content="Seller must pay"
-    )
+    refused = ApplyDocumentContent().execute(tctx, target="search", old_content="Seller shall pay", content="Seller must pay")
     assert refused.get("status") == "error" and refused.get("code") == "MATCH_CROSSES_DELETION", refused
     assert normalize_linebreaks(text.getString()) == raw_before
     assert doc.getRedlines().getCount() == 1
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        edited = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Seller shall pay", content="Seller must pay"
-        )
+        edited = ApplyDocumentContent().execute(tctx, target="search", old_content="Seller shall pay", content="Seller must pay")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert edited.get("status") == "ok", edited
@@ -1192,11 +1068,7 @@ def test_search_and_replace_across_deleted_paragraph_break_uno(ctx, doc):
     assert body_texts(text) == ["The Seller must pay the fee."], body_texts(text)
 
 
-_TABLE_SPAN_ORIGINAL = [
-    ("Standard", "The Seller shall deliver."),
-    ("TABLE", ""),
-    ("Standard", "The Buyer pay the fee."),
-]
+_TABLE_SPAN_ORIGINAL = [("Standard", "The Seller shall deliver."), ("TABLE", ""), ("Standard", "The Buyer pay the fee.")]
 
 
 def _strike_across_table(doc: Any, text: Any) -> None:
@@ -1227,9 +1099,7 @@ def _strike_across_table(doc: Any, text: Any) -> None:
 
 
 def _replace_across_table(tctx):
-    return ApplyDocumentContent().execute(
-        tctx, target="search", old_content="Seller shall pay", content="Seller must pay"
-    )
+    return ApplyDocumentContent().execute(tctx, target="search", old_content="Seller shall pay", content="Seller must pay")
 
 
 @native_test
@@ -1329,13 +1199,7 @@ def test_search_edit_args_toc_repeated_table_header_case_comment_shape_and_regex
     from plugin.writer.specialized.indexes import IndexesCreate
     from tests.writer.doc_builders import body_paragraphs, reset_body
 
-    reset_body(
-        doc,
-        ctx,
-        "Overview",
-        "First Overview in body and lowercase overview here.",
-        "Second Overview in body.",
-    )
+    reset_body(doc, ctx, "Overview", "First Overview in body and lowercase overview here.", "Second Overview in body.")
     body_paragraphs(doc.getText())[0].setPropertyValue("ParaStyleName", "Heading 1")
 
     tctx = native_writer_tool_context(doc, ctx)

@@ -7,15 +7,7 @@ from typing import Any
 
 import pytest
 
-from plugin.framework.log_redaction import (
-    RedactingFormatter,
-    is_secret_key,
-    redact_log_text,
-    redact_secret_pairs_in_text,
-    redact_urls_in_text,
-    register_known_secret,
-    strip_url_credentials,
-)
+from plugin.framework.log_redaction import RedactingFormatter, is_secret_key, redact_log_text, redact_secret_pairs_in_text, redact_urls_in_text, register_known_secret, strip_url_credentials
 
 
 @pytest.mark.parametrize(
@@ -51,19 +43,7 @@ def test_is_secret_key(key: str, expected: bool) -> None:
     assert is_secret_key(key) is expected
 
 
-@pytest.mark.parametrize(
-    ("secret", "depth"),
-    [
-        ("hunter2", 0),
-        ("", 0),
-        ('say "hi"\\', 0),
-        ("line1\nline2", 0),
-        ("hunter2", 1),
-        ('say "hi"\\', 1),
-        ("line1\nline2", 2),
-        ('deep "quote"\\', 3),
-    ],
-)
+@pytest.mark.parametrize(("secret", "depth"), [("hunter2", 0), ("", 0), ('say "hi"\\', 0), ("line1\nline2", 0), ("hunter2", 1), ('say "hi"\\', 1), ("line1\nline2", 2), ('deep "quote"\\', 3)])
 def test_redact_secret_pairs_in_text_json_depths(secret: str, depth: int) -> None:
     inner: Any = {"name": "S", "password": secret, "current_password": secret + "_old"}
     for _ in range(depth):
@@ -98,23 +78,8 @@ def test_redact_secret_pairs_in_text_variants() -> None:
     assert redacted_unterm == '{"password": "<redacted>'
 
 
-@pytest.mark.parametrize(
-    "secret",
-    [
-        "it's",
-        'a"TAIL',
-        "b'\"TAIL",
-        "trail\\",
-    ],
-)
-@pytest.mark.parametrize(
-    "encode",
-    [
-        lambda d: repr(d),
-        lambda d: json.dumps({"e": str(d)}),
-        lambda d: repr({"arguments": json.dumps(d)}),
-    ],
-)
+@pytest.mark.parametrize("secret", ["it's", 'a"TAIL', "b'\"TAIL", "trail\\"])
+@pytest.mark.parametrize("encode", [lambda d: repr(d), lambda d: json.dumps({"e": str(d)}), lambda d: repr({"arguments": json.dumps(d)})])
 def test_redact_secret_pairs_in_text_repr_and_mixed_layers(secret: str, encode: Any) -> None:
     text = encode({"name": "S", "password": secret})
     redacted = redact_secret_pairs_in_text(text)
@@ -147,16 +112,8 @@ def test_redact_secret_pairs_leaves_other_text() -> None:
     ("raw", "hidden", "expected"),
     [
         ("Authorization: Bearer sk-secret-1234", "sk-secret-1234", "Authorization: Bearer <redacted>"),
-        (
-            "HTTP 401 on GET /v1: authorization: bearer eyJ.eyJ.sig== (retrying)",
-            "eyJ.eyJ.sig==",
-            "HTTP 401 on GET /v1: authorization: bearer <redacted> (retrying)",
-        ),
-        (
-            '{"error": "Proxy-Authorization: Bearer tok-999\\nfailed"}',
-            "tok-999",
-            '{"error": "Proxy-Authorization: Bearer <redacted>\\nfailed"}',
-        ),
+        ("HTTP 401 on GET /v1: authorization: bearer eyJ.eyJ.sig== (retrying)", "eyJ.eyJ.sig==", "HTTP 401 on GET /v1: authorization: bearer <redacted> (retrying)"),
+        ('{"error": "Proxy-Authorization: Bearer tok-999\\nfailed"}', "tok-999", '{"error": "Proxy-Authorization: Bearer <redacted>\\nfailed"}'),
         ("Authorization=Bearer sk-abcdef123", "sk-abcdef123", "Authorization=Bearer <redacted>"),
         ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz", "Authorization: Basic <redacted>"),
         ("Proxy-Authorization: basic dXNlcjpwYXNz", "dXNlcjpwYXNz", "Proxy-Authorization: basic <redacted>"),
@@ -176,34 +133,14 @@ def test_redact_secret_pairs_leaves_other_text() -> None:
         ("password = x", "x", "password = <redacted>"),
         ("access_key=AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "access_key=<redacted>"),
         ("Ocp-Apim-Subscription-Key: sub-123", "sub-123", "Ocp-Apim-Subscription-Key: <redacted>"),
-        (
-            'private_key="-----BEGIN PRIVATE KEY-----\nMIIEvQIBADAN\n-----END PRIVATE KEY-----"',
-            "MIIEvQIBADAN",
-            'private_key="<redacted>"',
-        ),
+        ('private_key="-----BEGIN PRIVATE KEY-----\nMIIEvQIBADAN\n-----END PRIVATE KEY-----"', "MIIEvQIBADAN", 'private_key="<redacted>"'),
         ("private_key='line1\\nline2\nline3'", "line3", "private_key='<redacted>'"),
         ('private_key="secret_a\\"secret_b\nsecret_c"', "secret_c", 'private_key="<redacted>"'),
         ("password=hunter2", "hunter2", "password=<redacted>"),
-        (
-            "npx server --password=hunter2 --api-key=sk-abcdef123 -token=tok1",
-            "hunter2",
-            "npx server --password=<redacted> --api-key=<redacted> -token=<redacted>",
-        ),
-        (
-            "Connecting user=alice db_password=s3cr3t, host=localhost; api_key=sk-99",
-            "s3cr3t",
-            "Connecting user=alice db_password=<redacted>, host=localhost; api_key=<redacted>",
-        ),
-        (
-            'auth failed (password="my pass")',
-            "my pass",
-            'auth failed (password="<redacted>")',
-        ),
-        (
-            r'{"cmd": "mysql password=\"s3cr3t\" --host=db"}',
-            "s3cr3t",
-            r'{"cmd": "mysql password=\"<redacted>\" --host=db"}',
-        ),
+        ("npx server --password=hunter2 --api-key=sk-abcdef123 -token=tok1", "hunter2", "npx server --password=<redacted> --api-key=<redacted> -token=<redacted>"),
+        ("Connecting user=alice db_password=s3cr3t, host=localhost; api_key=sk-99", "s3cr3t", "Connecting user=alice db_password=<redacted>, host=localhost; api_key=<redacted>"),
+        ('auth failed (password="my pass")', "my pass", 'auth failed (password="<redacted>")'),
+        (r'{"cmd": "mysql password=\"s3cr3t\" --host=db"}', "s3cr3t", r'{"cmd": "mysql password=\"<redacted>\" --host=db"}'),
         ('password="abc', "abc", 'password="<redacted>'),
         ('password="abc\nnext line', "abc", 'password="<redacted>\nnext line'),
         ('command="mysql --password=hunter2"', "hunter2", 'command="mysql --password=<redacted>"'),
@@ -278,10 +215,7 @@ def _format_with_arbitrary_logger(logger_name: str, msg: str, *args: Any, exc_in
 
 
 def test_strip_url_credentials() -> None:
-    assert (
-        strip_url_credentials("https://u:p@a.com/x/AbCdEf1234567890XyZ?key=k1&page=2")
-        == "https://a.com/x/AbCdEf1234567890XyZ?key=<redacted>&page=2"
-    )
+    assert strip_url_credentials("https://u:p@a.com/x/AbCdEf1234567890XyZ?key=k1&page=2") == "https://a.com/x/AbCdEf1234567890XyZ?key=<redacted>&page=2"
     assert strip_url_credentials("https://a.com/cb#access_token=t1&state=1") == "https://a.com/cb#access_token=<redacted>&state=1"
     assert strip_url_credentials("https://a.com/cb#access_token=t1") == "https://a.com/cb#access_token=<redacted>"
     assert strip_url_credentials("https://www.youtube.com/watch?v=dQw4w9WgXcQ") == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
@@ -289,30 +223,17 @@ def test_strip_url_credentials() -> None:
 
 
 def test_redacting_formatter_masks_urls_on_arbitrary_loggers() -> None:
-    out1 = _format_with_arbitrary_logger(
-        "test.arbitrary.tts",
-        "TTS POST %s failed",
-        "https://user:supersecret@api.example.com:8443/v1/chat?api_key=sk-query123&model=gpt-4#frag",
-    )
+    out1 = _format_with_arbitrary_logger("test.arbitrary.tts", "TTS POST %s failed", "https://user:supersecret@api.example.com:8443/v1/chat?api_key=sk-query123&model=gpt-4#frag")
     assert "supersecret" not in out1
     assert "sk-query123" not in out1
     assert "frag" not in out1
     assert "https://api.example.com:8443/v1/chat" in out1
 
-    out2 = _format_with_arbitrary_logger(
-        "test.arbitrary.images",
-        "Downloading %s for model",
-        "http://[::1]:11434/s/123e4567-e89b-12d3-a456-426614174000/v1/models/MyModel2026",
-    )
+    out2 = _format_with_arbitrary_logger("test.arbitrary.images", "Downloading %s for model", "http://[::1]:11434/s/123e4567-e89b-12d3-a456-426614174000/v1/models/MyModel2026")
     assert "123e4567-e89b-12d3-a456-426614174000" not in out2
     assert "http://[::1]:11434/s/<redacted>/v1/models/MyModel2026" in out2
 
-    out3 = _format_with_arbitrary_logger(
-        "test.arbitrary.badurl",
-        "Error for %s: %s",
-        "http://u:pw@h.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1",
-        "https://[::1/v1?e=a@b&key=hunter2",
-    )
+    out3 = _format_with_arbitrary_logger("test.arbitrary.badurl", "Error for %s: %s", "http://u:pw@h.example:1a34/s/123e4567-e89b-12d3-a456-426614174000/v1", "https://[::1/v1?e=a@b&key=hunter2")
     assert "pw" not in out3
     assert "hunter2" not in out3
     assert "http://h.example:1a34/s/<redacted>/v1:" in out3
@@ -331,7 +252,7 @@ def test_redacting_formatter_masks_urls_on_arbitrary_loggers() -> None:
         ("PROXY socks5://u:hunter2@h:1", "hunter2", "socks5://h:1"),
         ('{"url":"https://h/a?x=1","n":1,"text":"lost words","k":2}', "x=1", '{"url":"https://h/a","n":1,"text":"lost words","k":2}'),
         ("OPEN file:///home/k/Contract2026FinalVersion.odt", "<redacted>", "file:///home/k/Contract2026FinalVersion.odt"),
-        (r'{"msg": "see https://h/a?b=1\n\nHello there"}', "b=1", r'see https://h/a\n\nHello there'),
+        (r'{"msg": "see https://h/a?b=1\n\nHello there"}', "b=1", r"see https://h/a\n\nHello there"),
         (r'"\nhttps://u:hunter2@h/s/123e4567-e89b-12d3-a456-426614174000/x?k=1"', "123e4567-e89b-12d3-a456-426614174000", r'"\nhttps://h/s/<redacted>/x"'),
         (r'"\nhttps://u:hunter2@h/s/123e4567-e89b-12d3-a456-426614174000/x?k=1"', "k=1", r'"\nhttps://h/s/<redacted>/x"'),
         ("GET %20https://u:pw123456@h/x", "pw123456", "https://h/x"),
@@ -356,10 +277,7 @@ def test_redacting_formatter_masks_known_secrets_across_arbitrary_loggers() -> N
     register_known_secret("sk-known-secret-987654")
     register_known_secret("ollama")  # Short placeholder key (<8 chars); must not mask hosts/models/paths.
 
-    out1 = _format_with_arbitrary_logger(
-        "test.arbitrary.one",
-        r"Auth failed with key sk-known-secret-987654 on http://ollama:11434 model=latest {\nsk-known-secret-987654 x%3Dsk-known-secret-987654 prefixsk-known-secret-987654",
-    )
+    out1 = _format_with_arbitrary_logger("test.arbitrary.one", r"Auth failed with key sk-known-secret-987654 on http://ollama:11434 model=latest {\nsk-known-secret-987654 x%3Dsk-known-secret-987654 prefixsk-known-secret-987654")
     assert "sk-known-secret-987654" not in out1
     assert "http://ollama:11434 model=latest" in out1
     assert r"{\n<redacted> x%3D<redacted> prefix<redacted>" in out1
@@ -406,15 +324,7 @@ def test_shared_debug_file_handler_redacts_urls_and_known_secrets(tmp_path: Any)
     try:
         handler = fw_logging._shared_debug_file_handler()
         register_known_secret("sk-file-handler-secret-42")
-        record = logging.LogRecord(
-            "writeragent.test",
-            logging.WARNING,
-            __file__,
-            1,
-            "Request to %s failed: %s",
-            ("https://u:pw123456@api.example.com/v1?key=abc", "bad sk-file-handler-secret-42"),
-            None,
-        )
+        record = logging.LogRecord("writeragent.test", logging.WARNING, __file__, 1, "Request to %s failed: %s", ("https://u:pw123456@api.example.com/v1?key=abc", "bad sk-file-handler-secret-42"), None)
         handler.emit(record)
         handler.close()
         written = log_path.read_text(encoding="utf-8")

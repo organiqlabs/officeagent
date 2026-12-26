@@ -10,35 +10,18 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.module_config_dialog import (
-    ModuleConfigDialog,
-    get_module_config_dialog_id,
-)
-from plugin.chatbot.settings_fields import (
-    apply_field_specs_result,
-    build_module_field_specs,
-)
+from plugin.chatbot.module_config_dialog import ModuleConfigDialog, get_module_config_dialog_id
+from plugin.chatbot.settings_fields import apply_field_specs_result, build_module_field_specs
 
 
 def test_get_module_config_dialog_id_for_vision():
-    with patch(
-        "plugin.chatbot.module_config_dialog.find_module_manifest",
-        return_value={
-            "name": "vision",
-            "config_dialog": {"id": "VisionSettingsDialog", "library": "Dialogs"},
-        },
-    ):
+    with patch("plugin.chatbot.module_config_dialog.find_module_manifest", return_value={"name": "vision", "config_dialog": {"id": "VisionSettingsDialog", "library": "Dialogs"}}):
         assert get_module_config_dialog_id("vision") == "VisionSettingsDialog"
 
 
 def test_extract_result_prefers_numeric_getvalue_over_stale_gettext():
     """Numeric controls inherit getText. The live spin value is getValue."""
-    manifest = {
-        "name": "demo",
-        "config": {
-            "count": {"type": "int", "default": 1, "widget": "number"},
-        },
-    }
+    manifest = {"name": "demo", "config": {"count": {"type": "int", "default": 1, "widget": "number"}}}
 
     class _Spin:
         def getText(self):
@@ -51,8 +34,7 @@ def test_extract_result_prefers_numeric_getvalue_over_stale_gettext():
     dlg.getControl.side_effect = lambda name: _Spin() if name == "count" else None
     dialog = ModuleConfigDialog(MagicMock(), "demo")
     dialog._dlg = dlg
-    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), \
-         patch("plugin.chatbot.settings_fields.get_config", return_value=1):
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", return_value=1):
         dialog._specs = build_module_field_specs("demo", ctx=dialog._ctx, control_ids="flat")
         result = dialog._extract_result()
     assert result == {"count": 42}
@@ -62,12 +44,7 @@ def test_extract_result_checkbox_bool_skips_write_when_already_true():
     """A checkbox spec read as True is passed to apply_field_specs_result as True, and unchanged True does not write."""
     from plugin.chatbot.settings_fields import changed_config_values
 
-    manifest = {
-        "name": "demo",
-        "config": {
-            "enabled": {"type": "bool", "default": True, "widget": "checkbox"},
-        },
-    }
+    manifest = {"name": "demo", "config": {"enabled": {"type": "bool", "default": True, "widget": "checkbox"}}}
 
     class _Checkbox:
         def supportsService(self, name: str) -> bool:
@@ -81,8 +58,7 @@ def test_extract_result_checkbox_bool_skips_write_when_already_true():
     dialog = ModuleConfigDialog(MagicMock(), "demo")
     dialog._dlg = dlg
 
-    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), \
-         patch("plugin.chatbot.settings_fields.get_config", return_value=True):
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", return_value=True):
         dialog._specs = build_module_field_specs("demo", ctx=dialog._ctx, control_ids="flat")
         result = dialog._extract_result()
 
@@ -93,9 +69,7 @@ def test_extract_result_checkbox_bool_skips_write_when_already_true():
     assert changed_config_values({"demo.enabled": True}, lambda _k: True) == {}
 
     # Verify through apply_field_specs_result
-    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), \
-         patch("plugin.chatbot.settings_fields.get_config", return_value=True), \
-         patch("plugin.chatbot.settings_fields.save") as mock_save:
+    with patch("plugin.chatbot.settings_fields.find_module_manifest", return_value=manifest), patch("plugin.chatbot.settings_fields.get_config", return_value=True), patch("plugin.chatbot.settings_fields.save") as mock_save:
         specs = build_module_field_specs("demo", ctx=MagicMock(), control_ids="flat")
         apply_field_specs_result(result, specs)
         mock_save.assert_not_called()
@@ -104,11 +78,7 @@ def test_extract_result_checkbox_bool_skips_write_when_already_true():
 def test_tab_buttons_follow_element_order_and_skip_other_controls():
     from plugin.chatbot.module_config_dialog import _tab_buttons_in_order
 
-    buttons = {
-        "btn_tab_general": MagicMock(),
-        "btn_ok": MagicMock(),
-        "btn_tab_ocr": MagicMock(),
-    }
+    buttons = {"btn_tab_general": MagicMock(), "btn_ok": MagicMock(), "btn_tab_ocr": MagicMock()}
     dlg = MagicMock()
     dlg.getModel.return_value.ElementNames = ("btn_tab_general", "btn_ok", "btn_tab_ocr")
     dlg.getControl.side_effect = lambda name: buttons[name]
@@ -132,8 +102,7 @@ def test_apply_stays_open_when_save_fails():
     dialog._dlg = MagicMock()
     dialog.close = MagicMock()
     dialog._specs = []
-    with patch.object(dialog, "_extract_result", side_effect=RuntimeError("bad")), \
-         patch("plugin.chatbot.module_config_dialog.msgbox") as box:
+    with patch.object(dialog, "_extract_result", side_effect=RuntimeError("bad")), patch("plugin.chatbot.module_config_dialog.msgbox") as box:
         dialog._apply(close=True)
     dialog.close.assert_not_called()
     box.assert_called_once()
@@ -141,16 +110,7 @@ def test_apply_stays_open_when_save_fails():
 
 def test_open_loads_dialog_via_shared_loader():
     ctx = MagicMock()
-    with (
-        patch(
-            "plugin.chatbot.module_config_dialog.get_module_config_dialog_id",
-            return_value="VisionSettingsDialog",
-        ),
-        patch(
-            "plugin.chatbot.module_config_dialog.load_writeragent_dialog_detail",
-            return_value=(None, "detail"),
-        ) as mock_load,
-    ):
+    with patch("plugin.chatbot.module_config_dialog.get_module_config_dialog_id", return_value="VisionSettingsDialog"), patch("plugin.chatbot.module_config_dialog.load_writeragent_dialog_detail", return_value=(None, "detail")) as mock_load:
         with pytest.raises(RuntimeError, match="failed to load module dialog"):
             ModuleConfigDialog(ctx, "vision")._open()
     mock_load.assert_called_once_with("VisionSettingsDialog", ctx)
@@ -295,7 +255,6 @@ def test_show_recreates_when_to_front_raises_disposed():
         assert ret._dlg is dlg_b
 
 
-
 def test_close_does_not_evict_different_registered_dialog():
     from plugin.chatbot.module_config_dialog import ModuleConfigDialog, _active_dialogs
 
@@ -325,18 +284,7 @@ def _make_preview_dialog(specs=None, raw_result=None, job=None, run_job=None):
 def test_run_passes_option_values_not_captions():
     from plugin.chatbot.module_config_dialog import PreviewImage
 
-    specs = [
-        {
-            "name": "ocr_backend",
-            "config_key": "vision.ocr_backend",
-            "options": [{"value": "rapidocr", "label": "RapidOCR (default)"}],
-        },
-        {
-            "name": "quality",
-            "config_key": "vision.quality",
-            "options": [{"value": "balanced", "label": "Balanced"}],
-        },
-    ]
+    specs = [{"name": "ocr_backend", "config_key": "vision.ocr_backend", "options": [{"value": "rapidocr", "label": "RapidOCR (default)"}]}, {"name": "quality", "config_key": "vision.quality", "options": [{"value": "balanced", "label": "Balanced"}]}]
     seen_values = []
     img = PreviewImage(MagicMock(), 1600, 2000, "Done: 10 characters.")
 
@@ -344,16 +292,9 @@ def test_run_passes_option_values_not_captions():
         seen_values.append(values)
         return img
 
-    dialog = _make_preview_dialog(
-        specs=specs,
-        raw_result={"ocr_backend": "RapidOCR (default)", "quality": "Balanced"},
-        job=job,
-    )
+    dialog = _make_preview_dialog(specs=specs, raw_result={"ocr_backend": "RapidOCR (default)", "quality": "Balanced"}, job=job)
     captured = []
-    with (
-        patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)),
-        patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
-    ):
+    with patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)), patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)):
         dialog._start_job(dialog._preview_job, "preview")
         assert len(captured) == 1
         captured[0]()
@@ -365,10 +306,7 @@ def test_run_passes_option_values_not_captions():
 def test_second_run_click_while_running_starts_no_job():
     dialog = _make_preview_dialog(job=lambda ctx, values, cancel, report: None)
     captured = []
-    with (
-        patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)),
-        patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
-    ):
+    with patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)), patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)):
         dialog._start_job(dialog._preview_job, "preview")
         dialog._start_job(dialog._preview_job, "preview")
     assert len(captured) == 1
@@ -388,10 +326,7 @@ def test_close_during_run_cancels_and_drops_result():
     dialog = _make_preview_dialog(job=job)
     pane = dialog._pane
     captured = []
-    with (
-        patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)),
-        patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
-    ):
+    with patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: captured.append(fn)), patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)):
         dialog._start_job(dialog._preview_job, "preview")
         token = dialog._run_cancel
         dialog.close()
@@ -413,10 +348,7 @@ def test_run_error_sets_status_and_reenables_run():
     btn_run = MagicMock()
     lbl_status = MagicMock()
     with (
-        patch(
-            "plugin.chatbot.module_config_dialog.get_optional",
-            side_effect=lambda dlg, name: {"btn_run": btn_run, "lbl_preview_status": lbl_status}.get(name),
-        ),
+        patch("plugin.chatbot.module_config_dialog.get_optional", side_effect=lambda dlg, name: {"btn_run": btn_run, "lbl_preview_status": lbl_status}.get(name)),
         patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: fn()),
         patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
     ):
@@ -439,10 +371,7 @@ def test_stale_status_after_finish_is_ignored():
     dialog = _make_preview_dialog(job=job)
     lbl_status = MagicMock()
     with (
-        patch(
-            "plugin.chatbot.module_config_dialog.get_optional",
-            side_effect=lambda dlg, name: {"lbl_preview_status": lbl_status}.get(name),
-        ),
+        patch("plugin.chatbot.module_config_dialog.get_optional", side_effect=lambda dlg, name: {"lbl_preview_status": lbl_status}.get(name)),
         patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: fn()),
         patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
     ):
@@ -573,13 +502,7 @@ def test_close_during_run_job_cancels_and_drops_status():
     assert lbl_status.setText.call_args_list[-1].args == ("Running…",)
 
 
-@pytest.mark.parametrize(
-    ("outcome", "is_error", "expected_status"),
-    [
-        ("No text detected.", False, "No text detected."),
-        ("Select an image", True, "Select an image"),
-    ],
-)
+@pytest.mark.parametrize(("outcome", "is_error", "expected_status"), [("No text detected.", False, "No text detected."), ("Select an image", True, "Select an image")])
 def test_preview_text_result_clears_pane(outcome, is_error, expected_status):
     from plugin.framework.errors import ToolExecutionError
 
@@ -591,10 +514,7 @@ def test_preview_text_result_clears_pane(outcome, is_error, expected_status):
     dialog = _make_preview_dialog(job=job)
     lbl_status = MagicMock()
     with (
-        patch(
-            "plugin.chatbot.module_config_dialog.get_optional",
-            side_effect=lambda dlg, name: {"lbl_preview_status": lbl_status}.get(name),
-        ),
+        patch("plugin.chatbot.module_config_dialog.get_optional", side_effect=lambda dlg, name: {"lbl_preview_status": lbl_status}.get(name)),
         patch("plugin.chatbot.module_config_dialog.run_in_background", side_effect=lambda fn, **kw: fn()),
         patch("plugin.chatbot.module_config_dialog.main.post", side_effect=lambda fn, *a: fn(*a)),
     ):

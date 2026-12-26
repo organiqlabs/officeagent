@@ -13,22 +13,12 @@ from unittest.mock import MagicMock, patch
 from PIL import Image
 import pytest
 
-from plugin.ppt_master.fidelity import (
-    ProjectFidelityReport,
-    SlideFidelityResult,
-    VisualMetrics,
-    compare_png_images,
-    count_svg_text_elements,
-    write_agent_summary,
-)
+from plugin.ppt_master.fidelity import ProjectFidelityReport, SlideFidelityResult, VisualMetrics, compare_png_images, count_svg_text_elements, write_agent_summary
 
 
 def test_count_svg_text_elements(tmp_path: Path):
     svg = tmp_path / "s.svg"
-    svg.write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg"><text x="0" y="10">A</text><text x="0" y="20">B</text></svg>',
-        encoding="utf-8",
-    )
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text x="0" y="10">A</text><text x="0" y="20">B</text></svg>', encoding="utf-8")
     assert count_svg_text_elements(svg) == 2
 
 
@@ -57,24 +47,17 @@ def test_compare_png_different(tmp_path: Path):
 
 def test_write_agent_summary(tmp_path: Path):
     report = ProjectFidelityReport(project="/proj", work_dir=str(tmp_path), threshold=0.1)
-    report.slides = [
-        SlideFidelityResult(
-            svg_name="01_cover.svg",
-            slide_index=0,
-            passed=False,
-            threshold=0.1,
-            visual=VisualMetrics(diff_fraction=0.25, diff_png=str(tmp_path / "diff.png")),
-            errors=["visual diff too high"],
-        )
-    ]
+    report.slides = [SlideFidelityResult(svg_name="01_cover.svg", slide_index=0, passed=False, threshold=0.1, visual=VisualMetrics(diff_fraction=0.25, diff_png=str(tmp_path / "diff.png")), errors=["visual diff too high"])]
     out = tmp_path / "SUMMARY.md"
     write_agent_summary(report, out)
     text = out.read_text(encoding="utf-8")
     assert "01_cover.svg" in text
     assert "FAIL" in text
 
+
 def _create_minimal_pptx(path: Path, slide_xml: str) -> Path:
     import zipfile
+
     pres_xml = """<?xml version="1.0" encoding="utf-8"?>
 <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
                 xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -182,10 +165,12 @@ def test_structural_metrics_pptx_detects_dropped_text_shapes(tmp_path: Path):
     class ImportedPage:
         def getCount(self):
             return 1
+
         def getByIndex(self, idx):
             class Shape:
                 def getShapeType(self):
                     return "com.sun.star.drawing.TextShape"
+
             return Shape()
 
     # Imported page has 1 text shape, but source PPTX had 2
@@ -202,16 +187,19 @@ def test_evaluate_slide_fidelity_closes_on_early_returns(monkeypatch, tmp_path: 
     class DummyDoc:
         def __init__(self):
             self.closed = False
+
         def close(self, deliver_ownership):
             self.closed = True
 
     class DummyPage:
         def getCount(self):
             return 1
+
         def getByIndex(self, idx):
             class Shape:
                 def getShapeType(self):
                     return "com.sun.star.drawing.TextShape"
+
             return Shape()
 
     # Case 1: reference deck PDF missing
@@ -219,16 +207,7 @@ def test_evaluate_slide_fidelity_closes_on_early_returns(monkeypatch, tmp_path: 
     monkeypatch.setattr(fidelity, "import_pptx_slide_to_odp", lambda *args, **kwargs: (doc1, DummyPage()))
     monkeypatch.setattr(fidelity, "soffice_convert_to_pdf", lambda *args, **kwargs: tmp_path / "imp.pdf")
 
-    res1 = fidelity.evaluate_slide_fidelity(
-        None,
-        slide_label="test.svg",
-        slide_index=0,
-        pptx_path=tmp_path / "nonexistent.pptx",
-        reference_deck_pdf=tmp_path / "missing_ref.pdf",
-        work_dir=tmp_path / "work1",
-        soffice="echo",
-        skip_visual=False,
-    )
+    res1 = fidelity.evaluate_slide_fidelity(None, slide_label="test.svg", slide_index=0, pptx_path=tmp_path / "nonexistent.pptx", reference_deck_pdf=tmp_path / "missing_ref.pdf", work_dir=tmp_path / "work1", soffice="echo", skip_visual=False)
     assert doc1.closed is True
     assert "reference deck PDF missing" in res1.errors
 
@@ -239,16 +218,7 @@ def test_evaluate_slide_fidelity_closes_on_early_returns(monkeypatch, tmp_path: 
     monkeypatch.setattr(fidelity, "import_pptx_slide_to_odp", lambda *args, **kwargs: (doc2, DummyPage()))
     monkeypatch.setattr(fidelity, "soffice_convert_to_pdf", lambda *args, **kwargs: None)
 
-    res2 = fidelity.evaluate_slide_fidelity(
-        None,
-        slide_label="test.svg",
-        slide_index=0,
-        pptx_path=tmp_path / "nonexistent.pptx",
-        reference_deck_pdf=ref_pdf,
-        work_dir=tmp_path / "work2",
-        soffice="echo",
-        skip_visual=False,
-    )
+    res2 = fidelity.evaluate_slide_fidelity(None, slide_label="test.svg", slide_index=0, pptx_path=tmp_path / "nonexistent.pptx", reference_deck_pdf=ref_pdf, work_dir=tmp_path / "work2", soffice="echo", skip_visual=False)
     assert doc2.closed is True
     assert any("imported PDF export failed" in err for err in res2.errors)
 
@@ -258,16 +228,7 @@ def test_evaluate_slide_fidelity_closes_on_early_returns(monkeypatch, tmp_path: 
     monkeypatch.setattr(fidelity, "soffice_convert_to_pdf", lambda *args, **kwargs: tmp_path / "imp.pdf")
     monkeypatch.setattr(fidelity, "pdf_page_to_png", lambda *args, **kwargs: False)
 
-    res3 = fidelity.evaluate_slide_fidelity(
-        None,
-        slide_label="test.svg",
-        slide_index=0,
-        pptx_path=tmp_path / "nonexistent.pptx",
-        reference_deck_pdf=ref_pdf,
-        work_dir=tmp_path / "work3",
-        soffice="echo",
-        skip_visual=False,
-    )
+    res3 = fidelity.evaluate_slide_fidelity(None, slide_label="test.svg", slide_index=0, pptx_path=tmp_path / "nonexistent.pptx", reference_deck_pdf=ref_pdf, work_dir=tmp_path / "work3", soffice="echo", skip_visual=False)
     assert doc3.closed is True
     assert any("reference PNG rasterize failed" in err for err in res3.errors)
 
@@ -278,21 +239,8 @@ def test_evaluate_slide_fidelity_closes_on_early_returns(monkeypatch, tmp_path: 
     doc4.getRuntimeUID = lambda: "fidelity-uid"  # type: ignore[attr-defined]
     monkeypatch.setattr(scratch_writer, "_scratch_uids", {"fidelity-uid"})
     monkeypatch.setattr(fidelity, "import_pptx_slide_to_odp", lambda *args, **kwargs: (doc4, DummyPage()))
-    monkeypatch.setattr(
-        fidelity,
-        "structural_metrics_pptx",
-        lambda *args, **kwargs: fidelity.StructuralMetrics(),
-    )
-    fidelity.evaluate_slide_fidelity(
-        None,
-        slide_label="test.svg",
-        slide_index=0,
-        pptx_path=tmp_path / "nonexistent.pptx",
-        reference_deck_pdf=ref_pdf,
-        work_dir=tmp_path / "work4",
-        soffice="echo",
-        skip_visual=True,
-    )
+    monkeypatch.setattr(fidelity, "structural_metrics_pptx", lambda *args, **kwargs: fidelity.StructuralMetrics())
+    fidelity.evaluate_slide_fidelity(None, slide_label="test.svg", slide_index=0, pptx_path=tmp_path / "nonexistent.pptx", reference_deck_pdf=ref_pdf, work_dir=tmp_path / "work4", soffice="echo", skip_visual=True)
     assert doc4.closed is True
     assert scratch_writer.is_scratch_uid("fidelity-uid") is False
 
@@ -340,16 +288,7 @@ def test_evaluate_slide_fidelity_marshals_pptx_import_once(monkeypatch, tmp_path
     monkeypatch.setattr(fidelity, "soffice_convert_to_pdf", lambda *args, **kwargs: None)
 
     with patch.object(fidelity, "import_pptx_slide_to_odp", return_value=(doc, page)) as import_fn:
-        fidelity.evaluate_slide_fidelity(
-            None,
-            slide_label="test.svg",
-            slide_index=0,
-            pptx_path=tmp_path / "test.pptx",
-            reference_deck_pdf=tmp_path / "ref.pdf",
-            work_dir=tmp_path,
-            soffice="echo",
-            skip_visual=True,
-        )
+        fidelity.evaluate_slide_fidelity(None, slide_label="test.svg", slide_index=0, pptx_path=tmp_path / "test.pptx", reference_deck_pdf=tmp_path / "ref.pdf", work_dir=tmp_path, soffice="echo", skip_visual=True)
 
     assert main_calls == 1
     import_fn.assert_called_once()

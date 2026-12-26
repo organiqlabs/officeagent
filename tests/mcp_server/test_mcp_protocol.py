@@ -39,14 +39,7 @@ def test_precomputed_echo_shape_and_absence():
     def make_prepared(echo: dict[str, Any] | None) -> _PreparedMcpCall:
         ctx_mock = MagicMock(spec=ToolContext)
         ctx_mock.send_cancellation = None
-        return _PreparedMcpCall(
-            tool=MagicMock(),
-            context=ctx_mock,
-            doc=doc,
-            doc_key="test_key",
-            needs_gate=False,
-            echo=echo,
-        )
+        return _PreparedMcpCall(tool=MagicMock(), context=ctx_mock, doc=doc, doc_key="test_key", needs_gate=False, echo=echo)
 
     protocol.tool_registry.execute.return_value = {"status": "ok"}
     result = protocol._invoke_prepared_mcp_tool(make_prepared(_document_echo_payload(doc)), "test_tool", {})
@@ -258,6 +251,7 @@ def test_tools_call_rejects_unadvertised_tiers():
         tier = "specialized"
         description = "secret"
         parameters = {}
+
         def execute(self, ctx, **kwargs):
             return "done"
 
@@ -266,6 +260,7 @@ def test_tools_call_rejects_unadvertised_tiers():
         tier = "chat"
         description = "chat"
         parameters = {}
+
         def execute(self, ctx, **kwargs):
             return "done"
 
@@ -274,11 +269,13 @@ def test_tools_call_rejects_unadvertised_tiers():
         def __init__(self, mode, tools=None):
             self.mode = mode
             self.tools = tools
+
             class FakeConfig:
                 def get(inner_self, key, default):
                     if key == "mcp.tool_exposure_mode":
                         return self.mode
                     return default
+
             self.config = FakeConfig()
             self.document = _DocSvc(_LiveDoc())
             self.main_thread = _InlineMain()
@@ -457,10 +454,7 @@ def test_stale_batch_containing_initialize_is_404(monkeypatch):
     handler.headers = _DeadHeaders()
     services = MagicMock()
     mcp = MCPProtocolHandler(services)
-    batch = [
-        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}}},
-        {"jsonrpc": "2.0", "id": 2, "method": "ping"},
-    ]
+    batch = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}}}, {"jsonrpc": "2.0", "id": 2, "method": "ping"}]
     with patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process:
         mcp._handle_mcp(batch, HttpTransport(handler))
         mock_process.assert_not_called()
@@ -482,10 +476,7 @@ def test_debug_endpoint_auth_matrix(monkeypatch):
         mock_tunnel = MagicMock()
         mock_tunnel.is_running = True
         monkeypatch.setattr("plugin.mcp_server.current_tunnel", lambda: mock_tunnel)
-        req = MockHandler({
-            "X-OfficeAgent-Debug-Token": "secret-token-123",
-            "X-Forwarded-For": "1.2.3.4",
-        })
+        req = MockHandler({"X-OfficeAgent-Debug-Token": "secret-token-123", "X-Forwarded-For": "1.2.3.4"})
         req.client_address = ("127.0.0.1", 12345)
         _invoke_debug(handler, method, req)
         assert req.sent_responses == [200]
@@ -497,10 +488,7 @@ def test_debug_endpoint_auth_matrix(monkeypatch):
         assert req.sent_responses == [403]
 
         # 4. Request with Origin header -> 403 with valid token
-        req = MockHandler({
-            "X-OfficeAgent-Debug-Token": "secret-token-123",
-            "Origin": "http://localhost:3000",
-        })
+        req = MockHandler({"X-OfficeAgent-Debug-Token": "secret-token-123", "Origin": "http://localhost:3000"})
         req.client_address = ("127.0.0.1", 12345)
         _invoke_debug(handler, method, req)
         assert req.sent_responses == [403]
@@ -517,10 +505,7 @@ def _invoke_debug(handler: MCPProtocolHandler, method: str, req: MockHandler) ->
 def test_debug_non_ascii_token_compares_utf8_bytes():
     """A non-ASCII debug token is compared as UTF-8 bytes, so it is 200 or 403, never TypeError."""
     services = MagicMock()
-    cases = (
-        (MCPProtocolHandler(services, debug_token="tökën"), "tökën", 200),
-        (MCPProtocolHandler(services, debug_token="secret-token-123"), "tökën", 403),
-    )
+    cases = ((MCPProtocolHandler(services, debug_token="tökën"), "tökën", 200), (MCPProtocolHandler(services, debug_token="secret-token-123"), "tökën", 403))
     for protocol, token, expect in cases:
         for method in ("GET", "POST"):
             req = MockHandler({"X-OfficeAgent-Debug-Token": token})
@@ -547,10 +532,7 @@ def test_handle_debug_post_rejects_non_object_json(payload):
     handler = MCPProtocolHandler(services, debug_token="test-token")
 
     raw = json.dumps(payload).encode("utf-8")
-    mock_req = MockHandler({
-        "Content-Length": str(len(raw)),
-        "X-OfficeAgent-Debug-Token": "test-token",
-    }, body=raw)
+    mock_req = MockHandler({"Content-Length": str(len(raw)), "X-OfficeAgent-Debug-Token": "test-token"}, body=raw)
     mock_req.client_address = ("127.0.0.1", 12345)
     handler.handle_debug_post(HttpTransport(mock_req))
 
@@ -730,6 +712,7 @@ def test_mcp_run_tool_captures_send_cancellation() -> None:
     assert seen_cancels == [scope]
     assert scope in bound_scopes
 
+
 def test_async_long_running_uses_execute_safe_without_bypass_keyword():
     """is_async tools are the long-running path and still use execute_safe."""
 
@@ -803,16 +786,8 @@ def test_mcp_tools_call_pops_undeclared_document_url_over_header():
     handler = MCPProtocolHandler(MagicMock(tool_registry=registry))
     handler.tool_registry = registry
     seen: list[tuple[str, dict[str, Any], Any]] = []
-    with patch.object(
-        handler,
-        "_run_tool",
-        side_effect=lambda name, args, **kw: seen.append((name, args, kw.get("document_url"))) or {"status": "ok"},
-    ):
-        handler._mcp_tools_call(
-            {"name": "dummy_tool", "arguments": {"arg1": "value", "document_url": "file:///my/custom/doc.odt"}},
-            document_url="file:///default/header/doc.odt",
-            cancel=SendCancellation(),
-        )
+    with patch.object(handler, "_run_tool", side_effect=lambda name, args, **kw: seen.append((name, args, kw.get("document_url"))) or {"status": "ok"}):
+        handler._mcp_tools_call({"name": "dummy_tool", "arguments": {"arg1": "value", "document_url": "file:///my/custom/doc.odt"}}, document_url="file:///default/header/doc.odt", cancel=SendCancellation())
     assert seen == [("dummy_tool", {"arg1": "value"}, "file:///my/custom/doc.odt")]
 
 
@@ -839,21 +814,9 @@ def test_debug_call_tool_shares_document_url_rules():
     handler = MCPProtocolHandler(MagicMock(tool_registry=registry))
     handler.tool_registry = registry
     seen: list[tuple[str, dict[str, Any], Any]] = []
-    with patch.object(
-        handler,
-        "_run_tool",
-        side_effect=lambda name, args, **kw: seen.append((name, dict(args), kw.get("document_url"))) or {"status": "ok"},
-    ):
-        handler._debug_call_tool(
-            "declared_url",
-            {"document_url": "file:///arg.odt", "note": "n"},
-            document_url="file:///header.odt",
-        )
-        handler._debug_call_tool(
-            "undeclared_url",
-            {"document_url": "file:///arg.odt", "note": "n"},
-            document_url="file:///header.odt",
-        )
+    with patch.object(handler, "_run_tool", side_effect=lambda name, args, **kw: seen.append((name, dict(args), kw.get("document_url"))) or {"status": "ok"}):
+        handler._debug_call_tool("declared_url", {"document_url": "file:///arg.odt", "note": "n"}, document_url="file:///header.odt")
+        handler._debug_call_tool("undeclared_url", {"document_url": "file:///arg.odt", "note": "n"}, document_url="file:///header.odt")
         handler._debug_call_tool("declared_url", {"document_url": "file:///only-arg.odt"})
         handler._debug_call_tool("undeclared_url", {"note": "only"}, document_url="file:///header.odt")
     assert seen == [
@@ -906,6 +869,7 @@ def test_async_tool_without_timeout_runs():
 
 def test_is_async_uses_long_running_path():
     """Tools with is_async() exactly True set is_async on _PreparedMcpCall and run inline."""
+
     class _AsyncProbe(ToolBase):
         name = "async_probe"
         description = "probe"
@@ -937,12 +901,7 @@ def test_initialize_with_supported_older_version_passes(mcp_server, monkeypatch)
     import urllib.request
 
     # Init
-    init_payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
-    }
+    init_payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}
     req = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=json.dumps(init_payload).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=5) as response:
@@ -951,28 +910,20 @@ def test_initialize_with_supported_older_version_passes(mcp_server, monkeypatch)
         assert res["result"]["protocolVersion"] == "2025-06-18"
 
     # POST
-    post_payload = {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "ping"
-    }
+    post_payload = {"jsonrpc": "2.0", "id": 2, "method": "ping"}
     req2 = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=json.dumps(post_payload).encode("utf-8"))
     req2.add_header("Content-Type", "application/json")
     req2.add_header("Mcp-Protocol-Version", "2025-06-18")
     with urllib.request.urlopen(req2, timeout=5) as response2:
         assert response2.status == 200
 
+
 def test_initialize_with_unsupported_version_returns_server_version(mcp_server, monkeypatch):
     """Test 2: initialize with foo returns the server version."""
     import urllib.request
     from plugin.mcp_server.wire_types import MCP_PROTOCOL_VERSION
 
-    init_payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {"protocolVersion": "foo", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
-    }
+    init_payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "foo", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}
     req = urllib.request.Request(f"{mcp_server}/mcp", method="POST", data=json.dumps(init_payload).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=5) as response:
@@ -995,11 +946,7 @@ def test_post_does_not_register_sse_keepalive(mcp_server, monkeypatch):
 
     monkeypatch.setattr(SseRegistry, "reserve", fake_reserve)
 
-    payload = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "ping"
-    }
+    payload = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
     req = urllib.request.Request(f"{mcp_server}/sse", method="POST", data=json.dumps(payload).encode("utf-8"))
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=5) as response:
@@ -1017,12 +964,7 @@ def test_initialize_non_string_protocol_version_returns_invalid_params():
     protocol = MCPProtocolHandler(services)
 
     for bad_version in ([1, 2], {"ver": "1"}, 123, True):
-        msg = {
-            "jsonrpc": "2.0",
-            "id": 42,
-            "method": "initialize",
-            "params": {"protocolVersion": bad_version, "capabilities": {}}
-        }
+        msg = {"jsonrpc": "2.0", "id": 42, "method": "initialize", "params": {"protocolVersion": bad_version, "capabilities": {}}}
         res = protocol._process_jsonrpc(msg)
         assert res is not None
         status, response = res
@@ -1033,13 +975,7 @@ def test_initialize_non_string_protocol_version_returns_invalid_params():
 
 
 @pytest.mark.parametrize(
-    ("message", "expected"),
-    [
-        ({"jsonrpc": "2.0", "id": 7, "method": "", "params": {}}, 7),
-        ({"jsonrpc": "2.0", "id": 3, "method": "ping", "params": []}, 3),
-        ({"jsonrpc": "1.0", "id": "abc", "method": "ping"}, "abc"),
-        ({"jsonrpc": "2.0", "id": True, "method": "ping", "params": {}}, None),
-    ],
+    ("message", "expected"), [({"jsonrpc": "2.0", "id": 7, "method": "", "params": {}}, 7), ({"jsonrpc": "2.0", "id": 3, "method": "ping", "params": []}, 3), ({"jsonrpc": "1.0", "id": "abc", "method": "ping"}, "abc"), ({"jsonrpc": "2.0", "id": True, "method": "ping", "params": {}}, None)]
 )
 def test_process_jsonrpc_echoes_detectable_id(message, expected):
     from plugin.mcp_server import wire_types
@@ -1172,8 +1108,6 @@ def test_open_sse_stream_releases_reservation_on_unexpected_header_error():
     sse.release.assert_called_once_with(handler.connection)
 
 
-
-
 @pytest.mark.parametrize("lock", [True, False])
 def test_prepare_mcp_execution_passes_arguments_to_requires_document_lock(lock):
     """needs_gate comes from requires_document_lock(arguments) with the call's own arguments."""
@@ -1209,11 +1143,7 @@ def test_empty_batch_returns_400():
     handler._handle_mcp([], HttpTransport(mock_handler))
 
     assert mock_handler.sent_responses == [400]
-    assert json.loads(mock_handler.wfile.getvalue()) == {
-        "jsonrpc": "2.0",
-        "id": None,
-        "error": {"code": INVALID_REQUEST, "message": "Empty batch"},
-    }
+    assert json.loads(mock_handler.wfile.getvalue()) == {"jsonrpc": "2.0", "id": None, "error": {"code": INVALID_REQUEST, "message": "Empty batch"}}
 
 
 def test_batch_initialize_rejected():
@@ -1221,32 +1151,15 @@ def test_batch_initialize_rejected():
     handler = MCPProtocolHandler(services)
     mock_handler = MockHandler({})
 
-    msg = [
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}},
-        }
-    ]
+    msg = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}]
 
-    with (
-        patch.object(mcp_session, "mint_session_id_once") as mock_mint,
-        patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process,
-    ):
+    with patch.object(mcp_session, "mint_session_id_once") as mock_mint, patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process:
         handler._handle_mcp(msg, HttpTransport(mock_handler))
 
     mock_mint.assert_not_called()
     mock_process.assert_not_called()
     assert mock_handler.sent_responses == [400]
-    assert json.loads(mock_handler.wfile.getvalue()) == {
-        "jsonrpc": "2.0",
-        "id": None,
-        "error": {
-            "code": INVALID_REQUEST,
-            "message": "initialize must not be part of a JSON-RPC batch",
-        },
-    }
+    assert json.loads(mock_handler.wfile.getvalue()) == {"jsonrpc": "2.0", "id": None, "error": {"code": INVALID_REQUEST, "message": "initialize must not be part of a JSON-RPC batch"}}
 
 
 def test_tools_list_leaves_out_the_mcp_domain():
@@ -1376,11 +1289,7 @@ def test_process_jsonrpc_rejects_lone_surrogates_without_running_tool():
         name = "probe_text"
         description = "Probe."
         requires_document = False
-        parameters = {
-            "type": "object",
-            "properties": {"content": {"type": "string"}},
-            "required": ["content"],
-        }
+        parameters = {"type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"]}
 
         def execute(self, ctx, **kwargs):
             nonlocal called
@@ -1401,24 +1310,9 @@ def test_process_jsonrpc_rejects_lone_surrogates_without_running_tool():
 
     # Whole-message surrogate gate rejects tools/call arguments, document_url, and non-tool params with INVALID_PARAMS (-32602).
     for bad_msg in (
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "probe_text", "arguments": {"content": "Hello \ud83d world"}},
-        },
-        {
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "tools/call",
-            "params": {"name": "probe_text", "arguments": {"document_url": "file:///a\ud83db.odt", "content": "ok"}},
-        },
-        {
-            "jsonrpc": "2.0",
-            "id": 3,
-            "method": "prompts/get",
-            "params": {"name": "bad\ud83d"},
-        },
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "probe_text", "arguments": {"content": "Hello \ud83d world"}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "probe_text", "arguments": {"document_url": "file:///a\ud83db.odt", "content": "ok"}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "prompts/get", "params": {"name": "bad\ud83d"}},
     ):
         status, resp = protocol._process_jsonrpc(bad_msg)
         assert status == 400
@@ -1481,6 +1375,7 @@ def test_open_sse_stream_marks_response_started_so_dispatch_skips_500():
 @pytest.mark.parametrize("mode", ["delegate", "direct_discovery"])
 def test_tools_list_keeps_open_document_tools_when_no_active_document(mode: str):
     """Focus on Start Center or Basic IDE must not hide open documents' tools in delegate or direct_discovery."""
+
     class _AppAgnosticCore(ToolBase):
         name = "doc_list_probe"
         description = "always available"
@@ -1536,14 +1431,7 @@ def test_tools_call_rejects_non_string_document_url():
 
     for bad_url in (123, True, ["file:///a.odt"], {"url": "file:///a.odt"}, 0, False):
         with patch.object(protocol, "_run_tool") as mock_run:
-            status, body = protocol._process_jsonrpc(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 7,
-                    "method": "tools/call",
-                    "params": {"name": "get_content", "arguments": {"document_url": bad_url}},
-                },
-            )
+            status, body = protocol._process_jsonrpc({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "get_content", "arguments": {"document_url": bad_url}}})
 
         assert status == 400
         assert body["id"] == 7
@@ -1554,15 +1442,7 @@ def test_tools_call_rejects_non_string_document_url():
 
     # Contrasting guard: explicit null is treated as omitted and falls back to the header.
     with patch.object(protocol, "_run_tool", return_value={"status": "ok"}) as mock_run:
-        status, _body = protocol._process_jsonrpc(
-            {
-                "jsonrpc": "2.0",
-                "id": 8,
-                "method": "tools/call",
-                "params": {"name": "get_content", "arguments": {"document_url": None}},
-            },
-            document_url="file:///header.odt",
-        )
+        status, _body = protocol._process_jsonrpc({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "get_content", "arguments": {"document_url": None}}}, document_url="file:///header.odt")
 
     assert status == 200
     assert mock_run.call_args.kwargs["document_url"] == "file:///header.odt"

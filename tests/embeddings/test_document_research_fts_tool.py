@@ -36,18 +36,7 @@ def _run_inline(fn, *a, **k):
 
 
 @contextmanager
-def _patched_fts_env(
-    *,
-    is_current: bool = True,
-    main_call_side_effect: Any = _run_inline,
-    listing_dir: str = "/tmp/folder",
-    index_context: Any = _UNSET,
-    search_mode: str = "sqlite",
-    index_empty: Any = False,
-    embedding_model: Any = "model",
-    hybrid_kwargs: Any = _UNSET,
-    grep_return: Any = _UNSET,
-):
+def _patched_fts_env(*, is_current: bool = True, main_call_side_effect: Any = _run_inline, listing_dir: str = "/tmp/folder", index_context: Any = _UNSET, search_mode: str = "sqlite", index_empty: Any = False, embedding_model: Any = "model", hybrid_kwargs: Any = _UNSET, grep_return: Any = _UNSET):
     """Patch FTS search dependencies; pass _UNSET for any optional target to leave it unpatched."""
     if index_context is _UNSET:
         index_context = ("key", "db_path", MagicMock(), listing_dir)
@@ -58,9 +47,7 @@ def _patched_fts_env(
         stack.enter_context(patch("plugin.framework.queue_executor.main.is_current", return_value=is_current))
         stack.enter_context(patch("plugin.doc.document_research.resolve_listing_directory", return_value=listing_dir))
         stack.enter_context(patch("plugin.doc.document_research.get_document_path", return_value="/tmp/folder/a.ods"))
-        collect_open_urls_mock = stack.enter_context(
-            patch("plugin.doc.document_research._collect_open_file_urls", return_value={})
-        )
+        collect_open_urls_mock = stack.enter_context(patch("plugin.doc.document_research._collect_open_file_urls", return_value={}))
         stack.enter_context(patch("plugin.embeddings.embeddings_cache.resolve_index_context", return_value=index_context))
         stack.enter_context(patch("plugin.embeddings.config.get_config", return_value=search_mode))
         if index_empty is not _UNSET:
@@ -69,11 +56,7 @@ def _patched_fts_env(
             stack.enter_context(patch("plugin.embeddings.embedding_client.get_embedding_model", return_value=embedding_model))
         if grep_return is not _UNSET:
             stack.enter_context(patch("plugin.doc.document_research_grep.resolve_grep_candidates", return_value=grep_return))
-        rpc_mock = (
-            stack.enter_context(patch("plugin.embeddings.embeddings_service.hybrid_search", **hybrid_kwargs))
-            if hybrid_kwargs is not _UNSET
-            else None
-        )
+        rpc_mock = stack.enter_context(patch("plugin.embeddings.embeddings_service.hybrid_search", **hybrid_kwargs)) if hybrid_kwargs is not _UNSET else None
         wakeup_mock = stack.enter_context(patch("plugin.embeddings.embeddings_indexer.ensure_index_wakeup"))
         yield SimpleNamespace(rpc=rpc_mock, wakeup=wakeup_mock, collect_open_urls=collect_open_urls_mock)
 
@@ -113,14 +96,8 @@ def test_search_nearby_files_does_not_block_main_thread_for_rpc():
         rpc_inside_main_call.append(call_depth[0] > 0)
         return {"hits": []}
 
-    with _patched_fts_env(
-        is_current=False,
-        main_call_side_effect=fake_call,
-        hybrid_kwargs={"side_effect": fake_hybrid_search},
-    ) as env:
-        env.collect_open_urls.side_effect = lambda *_a, **_k: (
-            listing_inside_main_call.append(call_depth[0] > 0) or {}
-        )
+    with _patched_fts_env(is_current=False, main_call_side_effect=fake_call, hybrid_kwargs={"side_effect": fake_hybrid_search}) as env:
+        env.collect_open_urls.side_effect = lambda *_a, **_k: (listing_inside_main_call.append(call_depth[0] > 0) or {})
         env.wakeup.side_effect = lambda *_a, **_k: wakeup_inside_main_call.append(call_depth[0] > 0)
         result = tool.execute(_ctx(), query="web search")
 
@@ -137,27 +114,9 @@ def test_search_nearby_files_model_change_does_not_query(tmp_path):
     meta = tmp_path / "corpus_meta.json"
     db = tmp_path / "corpus.db"
     db.write_text("sqlite", encoding="utf-8")
-    meta.write_text(
-        json.dumps(
-            {
-                "schema_version": EMBEDDINGS_SCHEMA_VERSION,
-                "embedding_model": "old-model",
-                "chunk_count": "3",
-                "dim": "384",
-            }
-        ),
-        encoding="utf-8",
-    )
+    meta.write_text(json.dumps({"schema_version": EMBEDDINGS_SCHEMA_VERSION, "embedding_model": "old-model", "chunk_count": "3", "dim": "384"}), encoding="utf-8")
 
-    with _patched_fts_env(
-        main_call_side_effect=_UNSET,
-        listing_dir=str(tmp_path),
-        index_context=("key", db, meta, str(tmp_path)),
-        search_mode="hybrid",
-        index_empty=_UNSET,
-        embedding_model="new-model",
-        hybrid_kwargs={},
-    ) as env:
+    with _patched_fts_env(main_call_side_effect=_UNSET, listing_dir=str(tmp_path), index_context=("key", db, meta, str(tmp_path)), search_mode="hybrid", index_empty=_UNSET, embedding_model="new-model", hybrid_kwargs={}) as env:
         result = tool.execute(_ctx(), query="web search")
 
     env.rpc.assert_not_called()
@@ -170,9 +129,7 @@ def test_search_nearby_files_model_change_does_not_query(tmp_path):
 def test_search_nearby_files_backend_error_surfaced():
     tool = SearchNearbyFiles()
     # Simulate the backend returning an error dict (e.g. from LanceDB/zvec worker).
-    with _patched_fts_env(
-        hybrid_kwargs={"return_value": {"hits": [], "error": "Backend timeout or failure"}},
-    ):
+    with _patched_fts_env(hybrid_kwargs={"return_value": {"hits": [], "error": "Backend timeout or failure"}}):
         result = tool.execute(_ctx(), query="budget figures")
 
     assert result.get("status") == "error", f"Expected error status, got {result.get('status')}"
@@ -211,10 +168,7 @@ def test_search_nearby_files_single_subset_uses_doc_url_filter():
     url = "file:///tmp/folder/notes.odt"
     grep_return = ([{"url": url, "path": "/tmp/folder/notes.odt"}], False, None)
     hit = {"doc_url": url, "score": 0.9, "snippet": "hit"}
-    result, rpc_mock, scope = _run_search_with_subset(
-        grep_return=grep_return,
-        hybrid_return={"hits": [hit]},
-    )
+    result, rpc_mock, scope = _run_search_with_subset(grep_return=grep_return, hybrid_return={"hits": [hit]})
     assert result["status"] == "ok"
     assert result["hits"] == [hit]
     rpc_mock.assert_called_once()
@@ -225,11 +179,7 @@ def test_search_nearby_files_single_subset_uses_doc_url_filter():
 def test_search_nearby_files_two_subset_urls_merge_by_score():
     url_a = "file:///tmp/folder/a.odt"
     url_b = "file:///tmp/folder/b.odt"
-    grep_return = (
-        [{"url": url_a, "path": "/tmp/folder/a.odt"}, {"url": url_b, "path": "/tmp/folder/b.odt"}],
-        False,
-        None,
-    )
+    grep_return = ([{"url": url_a, "path": "/tmp/folder/a.odt"}, {"url": url_b, "path": "/tmp/folder/b.odt"}], False, None)
 
     def _hybrid(_ctx, _path, _query, k, **kwargs):
         filt = kwargs.get("doc_url_filter")
@@ -258,21 +208,13 @@ def test_search_nearby_files_subset_miss_is_an_error():
 def test_search_nearby_files_cancels_before_second_subset_url():
     url_a = "file:///tmp/folder/a.odt"
     url_b = "file:///tmp/folder/b.odt"
-    grep_return = (
-        [{"url": url_a, "path": "/tmp/folder/a.odt"}, {"url": url_b, "path": "/tmp/folder/b.odt"}],
-        False,
-        None,
-    )
+    grep_return = ([{"url": url_a, "path": "/tmp/folder/a.odt"}, {"url": url_b, "path": "/tmp/folder/b.odt"}], False, None)
 
     def _hybrid(*_args, **kwargs):
         kwargs["cancel"].cancel()
         return {"hits": [{"doc_url": url_a, "score": 0.5, "snippet": "a"}]}
 
-    result, rpc_mock, _scope = _run_search_with_subset(
-        grep_return=grep_return,
-        hybrid_side_effect=_hybrid,
-        file_subset="pair",
-    )
+    result, rpc_mock, _scope = _run_search_with_subset(grep_return=grep_return, hybrid_side_effect=_hybrid, file_subset="pair")
     assert result["status"] == "error"
     assert result["code"] == "USER_STOPPED"
     assert result["message"] == DOC_READ_STOPPED_MSG
@@ -301,20 +243,9 @@ def test_search_nearby_files_unsupported_file_is_an_error():
 
 def test_search_nearby_files_skips_unsupported_candidates():
     odt_url = "file:///tmp/folder/notes.odt"
-    grep_return = (
-        [
-            {"url": "file:///tmp/folder/photo.png", "path": "/tmp/folder/photo.png"},
-            {"url": odt_url, "path": "/tmp/folder/notes.odt"},
-        ],
-        False,
-        None,
-    )
+    grep_return = ([{"url": "file:///tmp/folder/photo.png", "path": "/tmp/folder/photo.png"}, {"url": odt_url, "path": "/tmp/folder/notes.odt"}], False, None)
     hit = {"doc_url": odt_url, "score": 0.8, "snippet": "hit"}
-    result, rpc_mock, _scope = _run_search_with_subset(
-        grep_return=grep_return,
-        hybrid_return={"hits": [hit]},
-        file_subset="folder",
-    )
+    result, rpc_mock, _scope = _run_search_with_subset(grep_return=grep_return, hybrid_return={"hits": [hit]}, file_subset="folder")
     assert result["status"] == "ok"
     assert result["hits"] == [hit]
     rpc_mock.assert_called_once()
@@ -323,10 +254,7 @@ def test_search_nearby_files_skips_unsupported_candidates():
 
 def test_search_nearby_files_outside_folder_is_an_error():
     grep_return = ([{"url": "file:///tmp/other/notes.odt", "path": "/tmp/other/notes.odt"}], False, None)
-    result, rpc_mock, _scope = _run_search_with_subset(
-        grep_return=grep_return,
-        file_subset="/tmp/other/notes.odt",
-    )
+    result, rpc_mock, _scope = _run_search_with_subset(grep_return=grep_return, file_subset="/tmp/other/notes.odt")
     assert result["status"] == "error"
     assert "/tmp/folder" in result["message"]
     rpc_mock.assert_not_called()
@@ -336,16 +264,8 @@ def test_search_nearby_files_outside_folder_is_an_error():
     "file_subset,grep_return,expected_fragment",
     [
         ("x", ([], False, "No file matching 'x'"), "No file matching 'x'"),
-        (
-            "photo.png",
-            ([{"url": "file:///tmp/folder/photo.png", "path": "/tmp/folder/photo.png"}], False, None),
-            "not a document that can be searched",
-        ),
-        (
-            "/tmp/other/notes.odt",
-            ([{"url": "file:///tmp/other/notes.odt", "path": "/tmp/other/notes.odt"}], False, None),
-            "/tmp/folder",
-        ),
+        ("photo.png", ([{"url": "file:///tmp/folder/photo.png", "path": "/tmp/folder/photo.png"}], False, None), "not a document that can be searched"),
+        ("/tmp/other/notes.odt", ([{"url": "file:///tmp/other/notes.odt", "path": "/tmp/other/notes.odt"}], False, None), "/tmp/folder"),
     ],
 )
 def test_search_nearby_files_bad_subset_on_empty_index_is_an_error(file_subset, grep_return, expected_fragment):

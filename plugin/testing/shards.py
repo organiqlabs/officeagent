@@ -98,10 +98,7 @@ def pack_uno_subset(rel_paths: Sequence[str], workers: int = UNO_SHARD_COUNT) ->
     durations = _load_uno_shard_durations()
     default = _uno_shard_default_seconds(durations)
     norm = {path: path.replace("\\", "/") for path in items}
-    weighted = sorted(
-        items,
-        key=lambda path: (-durations.get(norm[path], default), norm[path]),
-    )
+    weighted = sorted(items, key=lambda path: (-durations.get(norm[path], default), norm[path]))
     totals = [0.0] * count
     groups: list[list[str]] = [[] for _idx in range(count)]
     for path in weighted:

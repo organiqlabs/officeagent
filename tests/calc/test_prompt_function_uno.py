@@ -41,29 +41,13 @@ def test_python_addin_execution(ctx, doc):
         mock_run.return_value = {"status": "ok", "result": 42}
         res = func.py(doc, "result = 21 * 2")
         assert res == 42.0
-        mock_run.assert_called_with(
-            "result = 21 * 2",
-            data=None,
-            bindings={"scoped_dir": None},
-            session_id=None,
-            python_tool_domain="",
-            one_figure=True,
-            calc_settings=unittest.mock.ANY,
-        )
+        mock_run.assert_called_with("result = 21 * 2", data=None, bindings={"scoped_dir": None}, session_id=None, python_tool_domain="", one_figure=True, calc_settings=unittest.mock.ANY)
 
         mock_run.reset_mock()
         mock_run.return_value = {"status": "ok", "result": 42}
         res = func.python(doc, "result = 21 * 2")
         assert res == 42.0
-        mock_run.assert_called_with(
-            "result = 21 * 2",
-            data=None,
-            bindings={"scoped_dir": None},
-            session_id=None,
-            python_tool_domain="",
-            one_figure=True,
-            calc_settings=unittest.mock.ANY,
-        )
+        mock_run.assert_called_with("result = 21 * 2", data=None, bindings={"scoped_dir": None}, session_id=None, python_tool_domain="", one_figure=True, calc_settings=unittest.mock.ANY)
 
         mock_run.reset_mock()
         mock_run.return_value = {"status": "ok", "result": 6}
@@ -132,12 +116,4 @@ def test_python_addin_execution(ctx, doc):
         mock_run.return_value = {"status": "ok", "result": [7919, 7927, 7933, 7937, 7949, 7951]}
         res = func.python(doc, "[sp.prime(x) for x in range(1000, 1006)]")
         assert_list_result(res, ((7919.0,), (7927.0,), (7933.0,), (7937.0,), (7949.0,), (7951.0,)))
-        mock_run.assert_called_with(
-            "[sp.prime(x) for x in range(1000, 1006)]",
-            data=None,
-            bindings={"scoped_dir": None},
-            session_id=None,
-            python_tool_domain="",
-            one_figure=True,
-            calc_settings=unittest.mock.ANY,
-        )
+        mock_run.assert_called_with("[sp.prime(x) for x in range(1000, 1006)]", data=None, bindings={"scoped_dir": None}, session_id=None, python_tool_domain="", one_figure=True, calc_settings=unittest.mock.ANY)

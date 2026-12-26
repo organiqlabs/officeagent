@@ -49,16 +49,7 @@ if TYPE_CHECKING:
     from plugin.framework.send_cancellation import ApprovalCallback, SendCancellation
 
 from plugin.framework import doc_type as _doc_type
-from plugin.framework.errors import (
-    SuggestedCall,
-    WriterAgentException,
-    document_is_disposed,
-    format_error_payload,
-    is_disposal,
-    make_tool_error,
-    name_miss_details,
-    resolve_exception_message,
-)
+from plugin.framework.errors import SuggestedCall, WriterAgentException, document_is_disposed, format_error_payload, is_disposal, make_tool_error, name_miss_details, resolve_exception_message
 from plugin.framework.json_utils import safe_json_loads
 from plugin.framework.worker_pool import run_in_background
 from plugin.framework.thread_guard import assert_main_thread
@@ -68,18 +59,7 @@ from plugin.framework.queue_executor import main
 from plugin.framework.service import iter_named_concrete_subclasses
 
 from plugin.framework.deal_shim import DEAL_MAX_TOKEN, ascii_bounded, deal
-from plugin.framework.tool_schema import (
-    accepts_null,
-    call_properties,
-    coerce_call_args,
-    lone_surrogate_error,
-    required_keys,
-    to_mcp_schema,
-    to_openai_schema,
-    value_matches_type,
-    without_optional_nulls,
-    without_unknown_kwargs,
-)
+from plugin.framework.tool_schema import accepts_null, call_properties, coerce_call_args, lone_surrogate_error, required_keys, to_mcp_schema, to_openai_schema, value_matches_type, without_optional_nulls, without_unknown_kwargs
 
 log = logging.getLogger("writeragent.tools")
 
@@ -253,15 +233,7 @@ def field_from_tool_arguments(arguments: Any, field: str) -> Any:
 class _ToolErrorMixin:
     """Mixin providing standardized JSON payload generation for tool errors."""
 
-    def _tool_error(
-        self,
-        message: str,
-        code: str = "TOOL_EXECUTION_ERROR",
-        *,
-        suggested_call: SuggestedCall | None = None,
-        top_level: Mapping[str, Any] | None = None,
-        **details: Any,
-    ) -> dict[str, Any]:
+    def _tool_error(self, message: str, code: str = "TOOL_EXECUTION_ERROR", *, suggested_call: SuggestedCall | None = None, top_level: Mapping[str, Any] | None = None, **details: Any) -> dict[str, Any]:
         """Standardized JSON payload for tool errors.
 
         Delegates to the central make_tool_error factory so every tool error
@@ -270,13 +242,7 @@ class _ToolErrorMixin:
         clients that branch on one key; use it instead of writing into the
         returned dict.
         """
-        return make_tool_error(
-            message,
-            code=code,
-            suggested_call=suggested_call,
-            top_level=top_level,
-            **details,
-        )
+        return make_tool_error(message, code=code, suggested_call=suggested_call, top_level=top_level, **details)
 
 
 class ToolBase(_ToolErrorMixin, ABC):
@@ -463,16 +429,7 @@ class ToolBase(_ToolErrorMixin, ABC):
             return self._tool_error(msg, code="UNO_OBJECT_ERROR", getter_name=getter_name)
         return getattr(doc, getter_name)()
 
-    def get_item(
-        self,
-        doc: Any,
-        getter_name: str,
-        item_name: str,
-        missing_msg: str | None = None,
-        not_found_msg: str | None = None,
-        list_tool: str | None = None,
-        extra_names: Callable[[], list[str]] | None = None,
-    ) -> Any:
+    def get_item(self, doc: Any, getter_name: str, item_name: str, missing_msg: str | None = None, not_found_msg: str | None = None, list_tool: str | None = None, extra_names: Callable[[], list[str]] | None = None) -> Any:
         """Helper to fetch a specific item from a document's collection.
 
         Args:
@@ -496,11 +453,7 @@ class ToolBase(_ToolErrorMixin, ABC):
             if extra_names is not None:
                 available += extra_names()
             msg = not_found_msg or f"Item '{item_name}' not found."
-            extra: dict[str, Any] = {
-                "item_name": item_name,
-                "getter_name": getter_name,
-                "available": available,
-            }
+            extra: dict[str, Any] = {"item_name": item_name, "getter_name": getter_name, "available": available}
             if list_tool:
                 extra.update(name_miss_details(item_name, [str(n) for n in available], list_tool))
             return self._tool_error(msg, code="UNO_OBJECT_ERROR", **extra)
@@ -693,11 +646,7 @@ class ToolRegistry:
                 return
             # One name, one class. Two classes under one name means one schema is advertised while
             # another class's execute may run, so stop here and keep the first registration.
-            raise ValueError(
-                f"duplicate tool name {tool.name!r} registered by "
-                f"{type(existing_tool).__module__}.{type(existing_tool).__name__} and "
-                f"{type(tool).__module__}.{type(tool).__name__}"
-            )
+            raise ValueError(f"duplicate tool name {tool.name!r} registered by {type(existing_tool).__module__}.{type(existing_tool).__name__} and {type(tool).__module__}.{type(tool).__name__}")
         self._tools[tool.name] = tool
 
     def auto_discover_package(self, package_name: str, skip: frozenset[str] = frozenset()) -> None:
@@ -737,15 +686,7 @@ class ToolRegistry:
     # ── Lookup & Schema Generation ────────────────────────────────────
 
     def get_tools(
-        self,
-        doc: Any = None,
-        doc_type: str | None = None,
-        names: frozenset[str] | None = None,
-        filter_doc_type: bool = True,
-        exclude_tiers: Iterable[str] | None = _DEFAULT_EXCLUDE_TIERS,
-        active_domain: str | None = None,
-        uno_services_supported: frozenset[str] | None = None,
-        ctx: Any = None,
+        self, doc: Any = None, doc_type: str | None = None, names: frozenset[str] | None = None, filter_doc_type: bool = True, exclude_tiers: Iterable[str] | None = _DEFAULT_EXCLUDE_TIERS, active_domain: str | None = None, uno_services_supported: frozenset[str] | None = None, ctx: Any = None
     ) -> list[ToolBase]:
         """Return a list of ToolBase instances matching the given criteria.
 
@@ -776,12 +717,7 @@ class ToolRegistry:
             if uno_services_supported is None:
                 uno_services_supported = _doc_type.get_document_uno_services(doc)
 
-        tools: list[ToolBase] = [
-            t for t in self._tools.values()
-            if not filter_doc_type or tool_supports_document(
-                t, doc_type=doc_type, uno_services_supported=uno_services_supported
-            )
-        ]
+        tools: list[ToolBase] = [t for t in self._tools.values() if not filter_doc_type or tool_supports_document(t, doc_type=doc_type, uno_services_supported=uno_services_supported)]
 
         # If we have an active domain, we want to include its tools (and the finish tool),
         # even if they are in the excluded tiers.
@@ -855,15 +791,7 @@ class ToolRegistry:
 
         schemas = [convert(t, doc_type=doc_type) for t in tools]
         ctx = kwargs.get("ctx")
-        filter_ctx = SchemaFilterContext(
-            protocol=protocol,
-            active_domain=active_domain,
-            doc=doc,
-            doc_type=doc_type,
-            ctx=ctx,
-            uno_services=uno_services,
-            tools=list(tools),
-        )
+        filter_ctx = SchemaFilterContext(protocol=protocol, active_domain=active_domain, doc=doc, doc_type=doc_type, ctx=ctx, uno_services=uno_services, tools=list(tools))
         for filt in self.schema_filters:
             schemas = filt(schemas, filter_ctx)
         return schemas
@@ -950,23 +878,14 @@ class ToolRegistry:
             if queued is None:
                 # Dead with nothing queued (the put itself failed, or the
                 # thread exited before the handler ran). Do not block on get().
-                return make_tool_error(
-                    f"Tool '{tool_name}' worker exited without a result",
-                    code="TOOL_WORKER_EXIT",
-                    tool_name=tool_name,
-                )
+                return make_tool_error(f"Tool '{tool_name}' worker exited without a result", code="TOOL_WORKER_EXIT", tool_name=tool_name)
 
         result_type, result = queued
         if result_type == "error":
             if not isinstance(result, Exception):
                 # Re-raising BaseException would skip the send worker's
                 # ``except Exception`` and leave the turn waiting for TOOL_DONE.
-                return make_tool_error(
-                    f"Tool '{tool_name}' worker exited: {type(result).__name__}: {result}",
-                    code="TOOL_WORKER_EXIT",
-                    tool_name=tool_name,
-                    error_type=type(result).__name__,
-                )
+                return make_tool_error(f"Tool '{tool_name}' worker exited: {type(result).__name__}: {result}", code="TOOL_WORKER_EXIT", tool_name=tool_name, error_type=type(result).__name__)
             raise result  # Will be caught by outer try/except
 
         return result
@@ -999,23 +918,10 @@ class ToolRegistry:
 
     def _unknown_tool_error(self, tool_name: str, ctx: ToolContext) -> dict[str, Any]:
         """Build an UNKNOWN_TOOL error naming up to three close offered tools."""
-        offered = [
-            t.name
-            for t in self.get_tools(
-                doc_type=ctx.doc_type,
-                uno_services_supported=ctx.uno_services_supported or None,
-                active_domain=ctx.active_domain,
-            )
-            if t.name
-        ]
+        offered = [t.name for t in self.get_tools(doc_type=ctx.doc_type, uno_services_supported=ctx.uno_services_supported or None, active_domain=ctx.active_domain) if t.name]
         close = difflib.get_close_matches(tool_name, offered, n=3)
         hint = f" Did you mean: {', '.join(close)}?" if close else " Call a tool from your tool list by its exact name."
-        return make_tool_error(
-            f"No tool named '{tool_name}'.{hint}",
-            code="UNKNOWN_TOOL",
-            tool_name=tool_name,
-            suggestions=close,
-        )
+        return make_tool_error(f"No tool named '{tool_name}'.{hint}", code="UNKNOWN_TOOL", tool_name=tool_name, suggestions=close)
 
     def _execute_impl(self, tool_name: str, ctx: ToolContext, bypass_thread_guard: bool, tool_kwargs: dict[str, Any]) -> dict[str, Any]:
         """Internal tool execution implementation.
@@ -1039,11 +945,7 @@ class ToolRegistry:
 
             # Check document compatibility using cached doc_type / UNO services (no live doc probe).
             if not tool_supports_document(tool, doc_type=ctx.doc_type, uno_services_supported=ctx.uno_services_supported):
-                return make_tool_error(
-                    f"Tool '{tool_name}' does not support the current document.",
-                    code="UNSUPPORTED_DOCUMENT",
-                    tool_name=tool_name,
-                )
+                return make_tool_error(f"Tool '{tool_name}' does not support the current document.", code="UNSUPPORTED_DOCUMENT", tool_name=tool_name)
 
             prepared = prepare_tool_call(tool, ctx, tool_name, tool_kwargs)
             if prepared.error is not None:

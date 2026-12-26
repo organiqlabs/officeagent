@@ -11,6 +11,7 @@
 Each execute request runs user code in SandboxExecutor. Without ``session_id`` the
 namespace is fresh per call; with ``session_id`` the same executor is reused (shared kernel).
 """
+
 from __future__ import annotations
 
 from functools import partial
@@ -27,19 +28,7 @@ if _SCRIPT_DIR in sys.path:
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    EXEC_STARTED,
-    FRAME_HEARTBEAT,
-    FRAME_RESULT,
-    IpcFrameError,
-    IpcPayloadSizeError,
-    UserStopped,
-    claim_ipc_channel,
-    claim_ipc_stdin,
-    read_pickle_frame,
-    write_child_ipc_frame,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, EXEC_STARTED, FRAME_HEARTBEAT, FRAME_RESULT, IpcFrameError, IpcPayloadSizeError, UserStopped, claim_ipc_channel, claim_ipc_stdin, read_pickle_frame, write_child_ipc_frame
 from plugin.framework.child_runtime import announce_ready, die_with_parent
 from plugin.framework.log_redaction import RedactingFormatter
 from plugin.scripting.venv.sandbox_request import SandboxRequest
@@ -72,10 +61,7 @@ def emit_heartbeat(stream: BinaryIO, payload: dict[str, Any]) -> None:
     # write_all's header and payload are separate writes; a second thread in
     # a host tool_call would otherwise split the length prefix. The lock is not
     # reentrant: do not call emit on the thread that is inside exchange_tool_call.
-    write_child_ipc_frame(
-        stream,
-        {"frame_type": FRAME_HEARTBEAT, "payload": dict(payload)},
-    )
+    write_child_ipc_frame(stream, {"frame_type": FRAME_HEARTBEAT, "payload": dict(payload)})
 
 
 def write_result_frame(stream: BinaryIO, response: dict[str, Any]) -> None:
@@ -85,12 +71,7 @@ def write_result_frame(stream: BinaryIO, response: dict[str, Any]) -> None:
     write_child_ipc_frame(stream, frame)
 
 
-def _handle_trusted_action(
-    request: dict[str, Any],
-    data: dict[str, Any],
-    *,
-    stdout: BinaryIO | None = None,
-) -> dict[str, Any] | None:
+def _handle_trusted_action(request: dict[str, Any], data: dict[str, Any], *, stdout: BinaryIO | None = None) -> dict[str, Any] | None:
     """Dispatch run_trusted_action via the declarative registry. None means the terminal frame is already written."""
     domain = str(data.get("domain") or "")
     emit_result_frame = bool(request.get("allow_heartbeat")) and stdout is not None
@@ -212,7 +193,6 @@ def _init_logging() -> None:
         sys.stderr.write(f"Failed to initialize worker logging: {exc}\n")
 
 
-
 def main() -> None:
     set_process_role(ROLE_WORKER)
     die_with_parent()
@@ -232,9 +212,7 @@ def main() -> None:
         # desyncs the stream and ends the loop. A ValueError from unpickling
         # is a bad-request frame, and the next request is still readable.
         try:
-            request = read_pickle_frame(
-                stdin, require_dict=True, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES
-            )
+            request = read_pickle_frame(stdin, require_dict=True, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
             if request is None:
                 break
         except IpcFrameError as e:
@@ -260,10 +238,7 @@ def main() -> None:
         # A crash while reading the request has not run it, and that retry is
         # how a one-shot child death recovers.
         try:
-            write_child_ipc_frame(
-                stdout,
-                {"type": EXEC_STARTED, "id": request.get("id")},
-            )
+            write_child_ipc_frame(stdout, {"type": EXEC_STARTED, "id": request.get("id")})
         except Exception:
             log.exception("Failed to write exec_started for request id=%s", req_id)
             break
@@ -275,11 +250,7 @@ def main() -> None:
         # ends the loop.
         try:
             response = _handle_request(request, stdout=stdout)
-            log.debug(
-                "Finished request id=%s, response status=%s",
-                req_id,
-                response.get("status") if response else "none",
-            )
+            log.debug("Finished request id=%s, response status=%s", req_id, response.get("status") if response else "none")
         except UserStopped as e:
             # Sandbox returns this as a dict. This is the backstop when Stop
             # is raised outside that path, so the process still writes a

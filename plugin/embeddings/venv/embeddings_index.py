@@ -271,22 +271,13 @@ class _LanceDbBackend(StorageBackend):
         return lancedb_hybrid_search(store.path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
 
 
-_BACKEND_CLASSES: dict[str, type[StorageBackend]] = {
-    "sqlite_vec": _SqliteVecBackend,
-    "llama_index": _LlamaIndexBackend,
-    "zvec": _ZvecBackend,
-    "lancedb": _LanceDbBackend,
-}
+_BACKEND_CLASSES: dict[str, type[StorageBackend]] = {"sqlite_vec": _SqliteVecBackend, "llama_index": _LlamaIndexBackend, "zvec": _ZvecBackend, "lancedb": _LanceDbBackend}
 _BACKEND_INSTANCES: dict[str, StorageBackend] = {}
 
 
 def _backend_name_for_mode(search_mode: str) -> str:
     """Backend for a legacy search_mode string; strategy names mean sqlite_vec."""
-    return {
-        "llama_index": "llama_index",
-        "zvec": "zvec",
-        "lancedb": "lancedb",
-    }.get(search_mode, "sqlite_vec")
+    return {"llama_index": "llama_index", "zvec": "zvec", "lancedb": "lancedb"}.get(search_mode, "sqlite_vec")
 
 
 def _get_backend(name: str) -> StorageBackend:

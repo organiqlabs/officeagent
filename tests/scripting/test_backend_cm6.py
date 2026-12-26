@@ -82,12 +82,7 @@ vm.runInContext(backendSrc, ctx);
   console.log(JSON.stringify(after.slice(before.length)));
 }})();
 """
-    proc = subprocess.run(
-        ["node", "-e", driver],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    proc = subprocess.run(["node", "-e", driver], capture_output=True, text=True, check=True)
     return json.loads(proc.stdout.strip())
 
 
@@ -99,24 +94,9 @@ vm.runInContext(backendSrc, ctx);
         pytest.param(["if data > 0:\n\tx = 1\n"], "tab", "\t", id="tab_in_tab_code"),
         pytest.param(["if data > 0:\n    x = 1"], "enter", "\n    ", id="enter_in_space_code"),
         pytest.param(["if data > 0:\n    x = 1\n"], "tab", "    ", id="tab_in_space_code"),
-        pytest.param(
-            ['s = """\n\tq"""\nif data > 0:\n    x = 1'],
-            "enter",
-            "\n    ",
-            id="one_tab_led_line_in_space_code_keeps_spaces",
-        ),
-        pytest.param(
-            ["if data > 0:\n\tx = 1", "if data > 0:\n    x = 1"],
-            "enter",
-            "\n    ",
-            id="space_load_after_tab_load_reverts_to_spaces",
-        ),
-        pytest.param(
-            ["if data > 0:\n\tx = 1", "if data > 0:\n    x = 1\n"],
-            "tab",
-            "    ",
-            id="tab_after_space_load_reverts_to_spaces",
-        ),
+        pytest.param(['s = """\n\tq"""\nif data > 0:\n    x = 1'], "enter", "\n    ", id="one_tab_led_line_in_space_code_keeps_spaces"),
+        pytest.param(["if data > 0:\n\tx = 1", "if data > 0:\n    x = 1"], "enter", "\n    ", id="space_load_after_tab_load_reverts_to_spaces"),
+        pytest.param(["if data > 0:\n\tx = 1", "if data > 0:\n    x = 1\n"], "tab", "    ", id="tab_after_space_load_reverts_to_spaces"),
     ],
 )
 def test_cm6_indent_follows_loaded_code(loads: list[str], action: str, expected: str) -> None:

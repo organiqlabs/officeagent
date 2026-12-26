@@ -3,13 +3,7 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING, Any
 
-from plugin.doc.text_helpers import (
-    clone_text_range,
-    cursor_spanning_range,
-    iter_elements,
-    live_insert_range,
-    live_selection_range,
-)
+from plugin.doc.text_helpers import clone_text_range, cursor_spanning_range, iter_elements, live_insert_range, live_selection_range
 from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import supports_service
 from plugin.writer import replace_refusals, search_find, search_miss, search_normalize
@@ -60,12 +54,7 @@ def leading_tables(text: Any) -> list[Any]:
     These are the tables whose cells ``covering_cursors`` covers instead of the table element.
     Tables inside a section are included.
     """
-    return list(
-        itertools.takewhile(
-            lambda el: el.supportsService("com.sun.star.text.TextTable"),
-            iter_elements(text.createEnumeration()),
-        )
-    )
+    return list(itertools.takewhile(lambda el: el.supportsService("com.sun.star.text.TextTable"), iter_elements(text.createEnumeration())))
 
 
 def beginning_before_leading_table(doc: Any, target: str, *, review: bool | None = None) -> bool:
@@ -75,11 +64,7 @@ def beginning_before_leading_table(doc: Any, target: str, *, review: bool | None
     post-table cursor only when the insert will land ahead of the table and outside
     any leading section.
     """
-    return (
-        target == "beginning"
-        and not edit_is_recorded(doc, review=review)
-        and bool(leading_tables(doc.getText()))
-    )
+    return target == "beginning" and not edit_is_recorded(doc, review=review) and bool(leading_tables(doc.getText()))
 
 
 def _span_cursor(rng: Any, fail: str) -> Any:
@@ -133,13 +118,7 @@ def update_selection_pin(ctx: ToolContext, text_range: Any) -> None:
         pin.range = clone_text_range(text_range)
 
 
-def resolve_target_cursor(
-    ctx: ToolContext,
-    target: str,
-    old_content: str | None,
-    *,
-    case_sensitive: bool | None = None,
-) -> Any:
+def resolve_target_cursor(ctx: ToolContext, target: str, old_content: str | None, *, case_sensitive: bool | None = None) -> Any:
     """
     Resolves the `target` ("beginning", "end", "selection", "search")
     and returns a valid TextCursor pointing to the desired location.
@@ -169,18 +148,12 @@ def resolve_target_cursor(
         # headless MCP client that never set a selection is told to use set_selection / target='search'.
         rng = request_selection_range(ctx)
         if rng is None:
-            raise ValueError(
-                "Could not resolve the current selection. Select text first, or use "
-                "target='search' with old_content, or call set_selection.")
+            raise ValueError("Could not resolve the current selection. Select text first, or use target='search' with old_content, or call set_selection.")
         # Build the cursor in the SELECTION's own text object: a selection inside a table cell or
         # text frame is a different XText, and gotoRange on a body cursor raises a raw UNO
         # RuntimeException that escapes callers expecting ValueError. Same pattern as the search
         # branch below.
-        return _span_cursor(
-            rng,
-            "Could not span the current selection (%s). Use target='search' "
-            "with old_content, or call set_selection.",
-        )
+        return _span_cursor(rng, "Could not span the current selection (%s). Use target='search' with old_content, or call set_selection.")
 
     if target != "search":
         raise ValueError(f"Unknown target {target!r}; use end, selection, beginning, full_document or search.")
@@ -192,32 +165,16 @@ def resolve_target_cursor(
     found = search_find.find_first_range(doc, search_string, case_sensitive=case_sensitive)
 
     if found is None:
-        raise ValueError(
-            search_miss.build_search_not_found_response(
-                doc, search_string, refuse_oversized=True, case_sensitive=case_sensitive
-            )["message"]
-        )
+        raise ValueError(search_miss.build_search_not_found_response(doc, search_string, refuse_oversized=True, case_sensitive=case_sensitive)["message"])
 
     # Build the cursor in the MATCH's own text object, not the body: a match inside a table cell
     # or text frame is a different XText, and gotoRange across text objects raises (see
     # `_parked_cursor` in html_import.py). createTextCursorByRange on found.getText() keeps the
     # cursor in-scope.
-    return _span_cursor(
-        found,
-        "Could not span the search match (%s). Use a shorter, unique substring.",
-    )
+    return _span_cursor(found, "Could not span the search match (%s). Use a shorter, unique substring.")
 
 
-def insert_at_target(
-    ctx: ToolContext,
-    kwargs: Mapping[str, Any],
-    insert: Callable[[Any], dict[str, Any] | None],
-    *,
-    what: str,
-    replace_match: bool = True,
-    undo_title: str | None = None,
-    code: str = "TOOL_EXECUTION_ERROR",
-) -> tuple[dict[str, Any] | None, bool]:
+def insert_at_target(ctx: ToolContext, kwargs: Mapping[str, Any], insert: Callable[[Any], dict[str, Any] | None], *, what: str, replace_match: bool = True, undo_title: str | None = None, code: str = "TOOL_EXECUTION_ERROR") -> tuple[dict[str, Any] | None, bool]:
     """Resolve `target` / `old_content` / `case_sensitive` from kwargs (the triple
     `target_params` declares), then run one undo step that deletes the search match
     (when replace_match is True and target == "search") and calls insert(cursor).
@@ -242,12 +199,7 @@ def insert_at_target(
     """
     target = kwargs.get("target", "selection")
     try:
-        cursor = resolve_target_cursor(
-            ctx,
-            target,
-            kwargs.get("old_content"),
-            case_sensitive=kwargs.get("case_sensitive"),
-        )
+        cursor = resolve_target_cursor(ctx, target, kwargs.get("old_content"), case_sensitive=kwargs.get("case_sensitive"))
     except search_find.MatchOnlyInIndex as exc:
         return make_tool_error(str(exc), code="DOCUMENT_INDEX"), False
     except ValueError as ve:
@@ -278,13 +230,5 @@ def insert_at_target(
         # attaches at its start.
         return insert(insert_cursor)
 
-    err, recording = commit_recorded_mutation(
-        ctx.doc,
-        ctx.ctx,
-        undo_title or next_agent_edit_undo_title(),
-        mutate,
-        f"the insert of {what}",
-        f"Failed to insert {what}; the change was rolled back",
-        code=code,
-    )
+    err, recording = commit_recorded_mutation(ctx.doc, ctx.ctx, undo_title or next_agent_edit_undo_title(), mutate, f"the insert of {what}", f"Failed to insert {what}; the change was rolled back", code=code)
     return err, err is None and recording

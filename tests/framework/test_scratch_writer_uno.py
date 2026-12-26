@@ -21,12 +21,7 @@ from plugin.doc.document_research import close_document_research_document, open_
 from plugin.framework.scratch_writer import close_scratch_document, new_blank_writer
 from plugin.framework.tool import ToolContext
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    note_windows_hidden_open_bitmap,
-    skip_windows_hidden_open_after_bitmap,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import TestingFactory, note_windows_hidden_open_bitmap, skip_windows_hidden_open_after_bitmap, with_native_doc
 from plugin.vision.vision_preview import render_preview_page
 from plugin.writer.get_document_content import GetDocumentContent
 

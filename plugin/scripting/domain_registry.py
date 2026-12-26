@@ -23,16 +23,7 @@ if TYPE_CHECKING:
 
 from plugin.framework.constants import SCRIPT_ORIGIN_SAMPLES
 from plugin.framework.i18n import N_, _
-from plugin.scripting.helper_domain import (
-    TemplateInvoke,
-    build_helper_script_template,
-    elapsed_since,
-    format_elapsed_time,
-    is_status_helper_result,
-    plot_insert_ok_outcome,
-    preview_insert_ok_outcome,
-    rps_ok_outcome,
-)
+from plugin.scripting.helper_domain import TemplateInvoke, build_helper_script_template, elapsed_since, format_elapsed_time, is_status_helper_result, plot_insert_ok_outcome, preview_insert_ok_outcome, rps_ok_outcome
 from plugin.scripting.helper_registry import HelperSpec, names, specs
 
 log = logging.getLogger("writeragent.scripting")
@@ -104,14 +95,7 @@ class DomainWiring:
         args = (doc, ctx) if self.post_venv_calc_only else (ctx, doc)
         return fn(*args, result, **kwargs)
 
-    def format_ok(
-        self,
-        *,
-        result: dict[str, Any],
-        t0: float,
-        insert_outcome: int | tuple[VisionInsertOutcome, bool] | None = None,
-        stdout: str | None = None,
-    ) -> dict[str, Any]:
+    def format_ok(self, *, result: dict[str, Any], t0: float, insert_outcome: int | tuple[VisionInsertOutcome, bool] | None = None, stdout: str | None = None) -> dict[str, Any]:
         helper = str(result.get("helper") or self.id)
 
         if self.format_ok_kind == "plot":
@@ -132,9 +116,7 @@ class DomainWiring:
             # Run Python Script reports to the user, so the recorded flag is not used.
             outcome = cast("tuple[VisionInsertOutcome, bool]", insert_outcome)[0]
             if outcome == "empty":
-                status_ok = _("Vision '{helper}' completed. No text detected. (took {time})").format(
-                    helper=helper, time=formatted_time
-                )
+                status_ok = _("Vision '{helper}' completed. No text detected. (took {time})").format(helper=helper, time=formatted_time)
             else:
                 metrics_raw = result.get("metrics")
                 metrics: dict[str, Any] = metrics_raw if isinstance(metrics_raw, dict) else {}
@@ -145,13 +127,9 @@ class DomainWiring:
                     line_count = _vision_html_block_count(str(result.get("html") or ""))
                 if helper == "extract_structure":
                     table_count = metrics.get("table_count", 0)
-                    status_ok = _("Vision '{helper}' completed. Inserted HTML ({blocks} blocks, {tables} tables). (took {time})").format(
-                        helper=helper, blocks=line_count, tables=table_count, time=formatted_time
-                    )
+                    status_ok = _("Vision '{helper}' completed. Inserted HTML ({blocks} blocks, {tables} tables). (took {time})").format(helper=helper, blocks=line_count, tables=table_count, time=formatted_time)
                 else:
-                    status_ok = _("Vision '{helper}' completed. Inserted formatted HTML. (took {time})").format(
-                        helper=helper, time=formatted_time
-                    )
+                    status_ok = _("Vision '{helper}' completed. Inserted formatted HTML. (took {time})").format(helper=helper, time=formatted_time)
                 # Lazy for weight: only vision runs load plugin.vision.
                 from plugin.vision.vision_egress import source_image_note
 
@@ -159,13 +137,9 @@ class DomainWiring:
                 if note:
                     status_ok += " " + note
         elif self.format_ok_kind == "rows":
-            status_ok = _("{domain} '{helper}' completed. Wrote {rows} rows. (took {time})").format(
-                domain=self.display_label, helper=helper, rows=insert_outcome or 0, time=formatted_time
-            )
+            status_ok = _("{domain} '{helper}' completed. Wrote {rows} rows. (took {time})").format(domain=self.display_label, helper=helper, rows=insert_outcome or 0, time=formatted_time)
         else:
-            status_ok = _("{domain} '{helper}' completed. (took {time})").format(
-                domain=self.display_label, helper=helper, time=formatted_time
-            )
+            status_ok = _("{domain} '{helper}' completed. (took {time})").format(domain=self.display_label, helper=helper, time=formatted_time)
         return rps_ok_outcome(status_ok, result=result, stdout=stdout)
 
     def is_result(self, value: Any) -> bool:
@@ -209,22 +183,11 @@ class DomainWiring:
     def templates(self) -> dict[str, str]:
         if not self.helper_domain:
             return {}
-        return {
-            spec.name: self._template_body(spec)
-            for spec in specs(self.helper_domain)
-            if spec.ship
-        }
+        return {spec.name: self._template_body(spec) for spec in specs(self.helper_domain) if spec.ship}
 
 
 WIRING_TABLE: tuple[DomainWiring, ...] = (
-    DomainWiring(
-        id="vision",
-        insert_ref="plugin.vision.vision_egress:insert_vision_result",
-        display_label="Vision",
-        is_result_ref="plugin.vision.vision_egress:is_vision_result",
-        format_ok_kind="vision",
-        insert_kwargs_from_code="plugin.vision.vision_runner:extract_vision_insert_kwargs",
-    ),
+    DomainWiring(id="vision", insert_ref="plugin.vision.vision_egress:insert_vision_result", display_label="Vision", is_result_ref="plugin.vision.vision_egress:is_vision_result", format_ok_kind="vision", insert_kwargs_from_code="plugin.vision.vision_runner:extract_vision_insert_kwargs"),
     DomainWiring(
         id="viz",
         insert_ref="plugin.scripting.viz:insert_viz_result_into_doc",
@@ -282,16 +245,7 @@ WIRING_TABLE: tuple[DomainWiring, ...] = (
         extra_comment_lines=("# Works on Writer documents (document text is injected on Run).",),
     ),
     DomainWiring(
-        id="quant",
-        insert_ref="plugin.calc.quant_egress:insert_quant_result_into_calc",
-        display_label="Quant",
-        format_ok_kind="rows",
-        post_venv_calc_only=True,
-        result_error_codes=frozenset(),
-        helper_domain="quant",
-        import_module="writeragent.scripting.quant",
-        run_name="run_quant",
-        invoke="runner",
+        id="quant", insert_ref="plugin.calc.quant_egress:insert_quant_result_into_calc", display_label="Quant", format_ok_kind="rows", post_venv_calc_only=True, result_error_codes=frozenset(), helper_domain="quant", import_module="writeragent.scripting.quant", run_name="run_quant", invoke="runner"
     ),
     DomainWiring(
         id="optimize",
@@ -344,14 +298,7 @@ WIRING_TABLE: tuple[DomainWiring, ...] = (
         run_name="run_analysis",
         leading_data=True,
     ),
-    DomainWiring(
-        id="sql",
-        insert_ref="plugin.scripting.duckdb_sql:insert_sql_result_into_calc",
-        display_label="SQL",
-        is_result_ref="plugin.scripting.duckdb_sql:is_sql_result",
-        format_ok_kind="rows",
-        post_venv_calc_only=True,
-    ),
+    DomainWiring(id="sql", insert_ref="plugin.scripting.duckdb_sql:insert_sql_result_into_calc", display_label="SQL", is_result_ref="plugin.scripting.duckdb_sql:is_sql_result", format_ok_kind="rows", post_venv_calc_only=True),
 )
 
 
@@ -420,44 +367,12 @@ class PickerWiring:
 
 
 PICKER_WIRING: tuple[PickerWiring, ...] = (
-    PickerWiring(
-        origin="vision",
-        display_prefix="[Vision] ",
-        title=N_("Vision Helpers"),
-        supports_ref="plugin.vision.vision_runner:supports_vision_manual",
-        templates_ref="plugin.vision.vision_templates:get_vision_script_templates",
-    ),
-    PickerWiring(
-        origin="math",
-        display_prefix="[Math] ",
-        title=N_("Math Helpers"),
-        supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual",
-    ),
-    PickerWiring(
-        origin="units",
-        display_prefix="[Units] ",
-        title=N_("Units Helpers"),
-        supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual",
-    ),
-    PickerWiring(
-        origin="analysis",
-        display_prefix="[Analysis] ",
-        title=N_("Analysis Helpers"),
-        supports_ref="plugin.framework.doc_type:is_calc",
-    ),
-    PickerWiring(
-        origin="sql",
-        display_prefix="[SQL] ",
-        title=N_("SQL Helpers"),
-        supports_ref="plugin.framework.doc_type:is_calc",
-        templates_ref="plugin.scripting.duckdb_sql:get_sql_script_templates",
-    ),
-    PickerWiring(
-        origin="viz",
-        display_prefix="[Viz] ",
-        title=N_("Viz Helpers"),
-        supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual",
-    ),
+    PickerWiring(origin="vision", display_prefix="[Vision] ", title=N_("Vision Helpers"), supports_ref="plugin.vision.vision_runner:supports_vision_manual", templates_ref="plugin.vision.vision_templates:get_vision_script_templates"),
+    PickerWiring(origin="math", display_prefix="[Math] ", title=N_("Math Helpers"), supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual"),
+    PickerWiring(origin="units", display_prefix="[Units] ", title=N_("Units Helpers"), supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual"),
+    PickerWiring(origin="analysis", display_prefix="[Analysis] ", title=N_("Analysis Helpers"), supports_ref="plugin.framework.doc_type:is_calc"),
+    PickerWiring(origin="sql", display_prefix="[SQL] ", title=N_("SQL Helpers"), supports_ref="plugin.framework.doc_type:is_calc", templates_ref="plugin.scripting.duckdb_sql:get_sql_script_templates"),
+    PickerWiring(origin="viz", display_prefix="[Viz] ", title=N_("Viz Helpers"), supports_ref="plugin.scripting.helper_domain:supports_calc_or_writer_manual"),
     PickerWiring(
         origin="quant",
         display_prefix="[Quant] ",
@@ -465,25 +380,9 @@ PICKER_WIRING: tuple[PickerWiring, ...] = (
         # quant manual egress is Calc-only (insert_quant_result_into_calc); Writer must not claim supports_quant_manual or users get stringified table dicts.
         supports_ref="plugin.framework.doc_type:is_calc",
     ),
-    PickerWiring(
-        origin="optimize",
-        display_prefix="[Optimize] ",
-        title=N_("Optimize Helpers"),
-        supports_ref="plugin.framework.doc_type:is_calc",
-    ),
-    PickerWiring(
-        origin="forecast",
-        display_prefix="[Forecast] ",
-        title=N_("Forecast Helpers"),
-        supports_ref="plugin.framework.doc_type:is_calc",
-    ),
-    PickerWiring(
-        origin=SCRIPT_ORIGIN_SAMPLES,
-        display_prefix="[Samples] ",
-        title=N_("Samples"),
-        supports_ref="plugin.scripting.sample_scripts:supports_samples_manual",
-        templates_ref="plugin.scripting.sample_scripts:get_sample_script_templates",
-    ),
+    PickerWiring(origin="optimize", display_prefix="[Optimize] ", title=N_("Optimize Helpers"), supports_ref="plugin.framework.doc_type:is_calc"),
+    PickerWiring(origin="forecast", display_prefix="[Forecast] ", title=N_("Forecast Helpers"), supports_ref="plugin.framework.doc_type:is_calc"),
+    PickerWiring(origin=SCRIPT_ORIGIN_SAMPLES, display_prefix="[Samples] ", title=N_("Samples"), supports_ref="plugin.scripting.sample_scripts:supports_samples_manual", templates_ref="plugin.scripting.sample_scripts:get_sample_script_templates"),
 )
 
 # Built from the picker rows so a new section cannot ship without a reserved
@@ -513,9 +412,6 @@ def domain_template_entries(doc: Any | None) -> list[tuple[PickerWiring, dict[st
         except Exception:
             log.debug("picker templates failed for %s", domain.origin, exc_info=True)
             continue
-        display_scripts = {
-            picker_display_name(domain.display_prefix, name): code
-            for name, code in templates.items()
-        }
+        display_scripts = {picker_display_name(domain.display_prefix, name): code for name, code in templates.items()}
         results.append((domain, display_scripts))
     return results

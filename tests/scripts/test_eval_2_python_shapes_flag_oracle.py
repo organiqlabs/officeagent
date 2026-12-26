@@ -34,57 +34,29 @@ from eval_2_python_shapes_flag_oracle import (  # noqa: E402
 )
 
 # Executed calls only. A logged few-shot "content" line must not count.
-_PASS_LOG = "\n".join((
-    "=== Tool-calling loop START (max 50 rounds) ===",
-    "Tool loop round 0: sending 2 messages to API...",
-    "Tool call: delegate_to_subagent("
-    '{"domain": "python", "task": "American flag with shapes"})',
-    "Tool loop round 1: sending 4 messages to API...",
-    "streaming_loop: accumulated tool_calls tool_calls=["
-    '{"index": 0, "type": "function", "function": '
-    '{"name": "python_delegate_domains", "arguments": '
-    '"{\\"domains\\": [\\"shapes\\"], \\"task\\": \\"flag\\"}"}}]',
-    "SmolToolAdapter executing async tool 'python_run_script' on worker",
-    "create_shape snapshot [after_page_add]: size=(19001x1200)",
-    "Tool loop round 2: sending 6 messages to API...",
-))
-_FEW_SHOT_ONLY = (
-    '"content": "example Action {\\"name\\": \\"python_delegate_domains\\", '
-    '\\"arguments\\": {\\"domains\\": [\\"shapes\\"]}} '
-    'python_run_script wa.shape.upsert"'
+_PASS_LOG = "\n".join(
+    (
+        "=== Tool-calling loop START (max 50 rounds) ===",
+        "Tool loop round 0: sending 2 messages to API...",
+        'Tool call: delegate_to_subagent({"domain": "python", "task": "American flag with shapes"})',
+        "Tool loop round 1: sending 4 messages to API...",
+        'streaming_loop: accumulated tool_calls tool_calls=[{"index": 0, "type": "function", "function": {"name": "python_delegate_domains", "arguments": "{\\"domains\\": [\\"shapes\\"], \\"task\\": \\"flag\\"}"}}]',
+        "SmolToolAdapter executing async tool 'python_run_script' on worker",
+        "create_shape snapshot [after_page_add]: size=(19001x1200)",
+        "Tool loop round 2: sending 6 messages to API...",
+    )
 )
+_FEW_SHOT_ONLY = '"content": "example Action {\\"name\\": \\"python_delegate_domains\\", \\"arguments\\": {\\"domains\\": [\\"shapes\\"]}} python_run_script wa.shape.upsert"'
 # Stand-in for LibreOffice's Thumbnails/thumbnail.png (1x1 PNG).
-_TINY_PNG = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
-    "0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
-)
+_TINY_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082")
 
 
-def _odt(
-    path: Path,
-    *,
-    stripes: int = 6,
-    stars: int = 20,
-    stripe_w: str = "7.4807in",
-    stripe_h: str = "0.4724in",
-    star: str = "0.3157in",
-    group: bool = False,
-    extra: str = "",
-    thumbnail: bytes | None = None,
-) -> Path:
+def _odt(path: Path, *, stripes: int = 6, stars: int = 20, stripe_w: str = "7.4807in", stripe_h: str = "0.4724in", star: str = "0.3157in", group: bool = False, extra: str = "", thumbnail: bytes | None = None) -> Path:
     parts: list[str] = []
     for idx in range(stripes):
-        parts.append(
-            f'<draw:rect draw:name="Stripe{idx}" svg:width="{stripe_w}" '
-            f'svg:height="{stripe_h}" svg:x="0.2in" svg:y="{idx}.0in"/>'
-        )
+        parts.append(f'<draw:rect draw:name="Stripe{idx}" svg:width="{stripe_w}" svg:height="{stripe_h}" svg:x="0.2in" svg:y="{idx}.0in"/>')
     for idx in range(stars):
-        parts.append(
-            f'<draw:custom-shape draw:name="Star{idx}" svg:width="{star}" '
-            f'svg:height="{star}" svg:x="1in" svg:y="1in">'
-            '<draw:enhanced-geometry draw:type="star5"/>'
-            "</draw:custom-shape>"
-        )
+        parts.append(f'<draw:custom-shape draw:name="Star{idx}" svg:width="{star}" svg:height="{star}" svg:x="1in" svg:y="1in"><draw:enhanced-geometry draw:type="star5"/></draw:custom-shape>')
     body = "".join(parts) + extra
     if group:
         body = f'<draw:g draw:name="Flag">{body}</draw:g>'
@@ -141,69 +113,72 @@ def test_few_shot_text_is_not_execution() -> None:
 # Gemini 3.5 Flash Lite stamp 20260927-0019 shape: nested DTD is only a
 # SmolToolAdapter line (empty args). The host then ran run_venv and placed
 # shapes. The request "content" few-shot must not be what makes this pass.
-_NESTED_EMPTY_DTD_LOG = "\n".join((
-    "=== Tool-calling loop START (max 50 rounds) ===",
-    "Tool loop round 0: sending 2 messages to API...",
-    'Tool call: delegate_to_subagent('
-    '{"domain": "python", "task": "American flag with shapes"})',
-    _FEW_SHOT_ONLY,
-    "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
-    "SmolToolAdapter executing async tool 'python_run_script' on worker",
-    "run_venv script: import writeragent as wa",
-    "wa.shape.upsert('create', shape_type='rectangle', width=19001, height=1000)",
-    "create_shape snapshot [after_page_add]: size=(19001x1200)",
-    "Tool loop round 1: sending 4 messages to API...",
-))
-_SYNC_SHAPES_DTD_LOG = "\n".join((
-    'Tool call: delegate_to_subagent('
-    '{"domain": "python", "task": "American flag with shapes"})',
-    "=== Sync response: {",
-    '  "choices": [',
-    "    {",
-    '      "message": {',
-    '        "role": "assistant",',
-    '        "content": null,',
-    '        "tool_calls": [',
-    "          {",
-    '            "function": {',
-    '              "name": "python_delegate_domains",',
-    '              "arguments": "{\\"domains\\": [\\"shapes\\"], \\"task\\": \\"flag\\"}"',
-    "            }",
-    "          }",
-    "        ]",
-    "      }",
-    "    }",
-    "  ]",
-    "}",
-    "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
-    _FEW_SHOT_ONLY,
-))
-_FOOTNOTES_ONLY_DTD_LOG = "\n".join((
-    'Tool call: delegate_to_subagent('
-    '{"domain": "python", "task": "add a footnote"})',
-    "=== Sync response: {",
-    '  "choices": [',
-    "    {",
-    '      "message": {',
-    '        "role": "assistant",',
-    '        "content": null,',
-    '        "tool_calls": [',
-    "          {",
-    '            "function": {',
-    '              "name": "python_delegate_domains",',
-    '              "arguments": "{\\"domains\\": [\\"footnotes\\"], \\"task\\": \\"cite the source\\"}"',
-    "            }",
-    "          }",
-    "        ]",
-    "      }",
-    "    }",
-    "  ]",
-    "}",
-    "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
-    "SmolToolAdapter executing async tool 'python_run_script' on worker",
-    "wa.shape.upsert('create', shape_type='rectangle', width=19001, height=1000)",
-    _FEW_SHOT_ONLY,
-))
+_NESTED_EMPTY_DTD_LOG = "\n".join(
+    (
+        "=== Tool-calling loop START (max 50 rounds) ===",
+        "Tool loop round 0: sending 2 messages to API...",
+        'Tool call: delegate_to_subagent({"domain": "python", "task": "American flag with shapes"})',
+        _FEW_SHOT_ONLY,
+        "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
+        "SmolToolAdapter executing async tool 'python_run_script' on worker",
+        "run_venv script: import writeragent as wa",
+        "wa.shape.upsert('create', shape_type='rectangle', width=19001, height=1000)",
+        "create_shape snapshot [after_page_add]: size=(19001x1200)",
+        "Tool loop round 1: sending 4 messages to API...",
+    )
+)
+_SYNC_SHAPES_DTD_LOG = "\n".join(
+    (
+        'Tool call: delegate_to_subagent({"domain": "python", "task": "American flag with shapes"})',
+        "=== Sync response: {",
+        '  "choices": [',
+        "    {",
+        '      "message": {',
+        '        "role": "assistant",',
+        '        "content": null,',
+        '        "tool_calls": [',
+        "          {",
+        '            "function": {',
+        '              "name": "python_delegate_domains",',
+        '              "arguments": "{\\"domains\\": [\\"shapes\\"], \\"task\\": \\"flag\\"}"',
+        "            }",
+        "          }",
+        "        ]",
+        "      }",
+        "    }",
+        "  ]",
+        "}",
+        "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
+        _FEW_SHOT_ONLY,
+    )
+)
+_FOOTNOTES_ONLY_DTD_LOG = "\n".join(
+    (
+        'Tool call: delegate_to_subagent({"domain": "python", "task": "add a footnote"})',
+        "=== Sync response: {",
+        '  "choices": [',
+        "    {",
+        '      "message": {',
+        '        "role": "assistant",',
+        '        "content": null,',
+        '        "tool_calls": [',
+        "          {",
+        '            "function": {',
+        '              "name": "python_delegate_domains",',
+        '              "arguments": "{\\"domains\\": [\\"footnotes\\"], \\"task\\": \\"cite the source\\"}"',
+        "            }",
+        "          }",
+        "        ]",
+        "      }",
+        "    }",
+        "  ]",
+        "}",
+        "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
+        "SmolToolAdapter executing async tool 'python_run_script' on worker",
+        "wa.shape.upsert('create', shape_type='rectangle', width=19001, height=1000)",
+        _FEW_SHOT_ONLY,
+    )
+)
 
 
 def test_nested_smol_dtd_empty_args_counts_when_script_places_shapes() -> None:
@@ -215,16 +190,7 @@ def test_nested_smol_dtd_empty_args_counts_when_script_places_shapes() -> None:
     assert evidence.delegate_shapes is True
     assert evidence.run_venv is True
     assert evidence.script_placement is True
-    result = score_flag(
-        FlagGeometry(
-            shape_count=13,
-            stripe_rects=13,
-            star_shapes=0,
-            max_width_hmm=19001,
-            grouped=False,
-        ),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(shape_count=13, stripe_rects=13, star_shapes=0, max_width_hmm=19001, grouped=False), evidence)
     assert result.passed, result.failures
     assert not any("python_delegate_domains" in item for item in result.failures)
 
@@ -240,12 +206,9 @@ def test_sync_response_tool_call_args_count_for_nested_dtd() -> None:
 
 
 def test_tool_async_empty_dtd_counts_when_later_venv_upserts() -> None:
-    log = "\n".join((
-        'Tool call: delegate_to_subagent({"domain": "python", "task": "flag"})',
-        "thread='tool-async-python_delegate_domains'",
-        "SmolToolAdapter executing async tool 'python_run_script' on worker",
-        'Tool call: python_run_script("import writeragent as wa\\nwa.shape.upsert(\'create\')")',
-    ))
+    log = "\n".join(
+        ('Tool call: delegate_to_subagent({"domain": "python", "task": "flag"})', "thread='tool-async-python_delegate_domains'", "SmolToolAdapter executing async tool 'python_run_script' on worker", "Tool call: python_run_script(\"import writeragent as wa\\nwa.shape.upsert('create')\")")
+    )
     evidence = parse_path_evidence(log)
     assert evidence.delegate_shapes is True
     assert evidence.run_venv is True
@@ -255,12 +218,7 @@ def test_tool_async_empty_dtd_counts_when_later_venv_upserts() -> None:
 def test_empty_dtd_and_content_few_shot_do_not_count_as_shapes() -> None:
     # Executed DTD with no domains payload, and wa.shape.upsert only inside
     # request content. A math script is not a shapes delegation.
-    log = "\n".join((
-        "SmolToolAdapter executing async tool 'python_delegate_domains' on worker",
-        "SmolToolAdapter executing async tool 'python_run_script' on worker",
-        'Tool call: python_run_script("print(1)")',
-        _FEW_SHOT_ONLY,
-    ))
+    log = "\n".join(("SmolToolAdapter executing async tool 'python_delegate_domains' on worker", "SmolToolAdapter executing async tool 'python_run_script' on worker", 'Tool call: python_run_script("print(1)")', _FEW_SHOT_ONLY))
     evidence = parse_path_evidence(log)
     assert evidence.delegate_shapes is False
     assert evidence.run_venv is True
@@ -275,10 +233,7 @@ def test_footnotes_only_dtd_does_not_count_as_shapes() -> None:
     assert evidence.python_domain is True
     assert evidence.delegate_shapes is False
     assert evidence.run_venv is True
-    result = score_flag(
-        FlagGeometry(shape_count=13, stripe_rects=13, star_shapes=20, max_width_hmm=19001, grouped=False),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(shape_count=13, stripe_rects=13, star_shapes=20, max_width_hmm=19001, grouped=False), evidence)
     assert not result.passed
     assert any("python_delegate_domains" in item for item in result.failures)
 
@@ -343,17 +298,7 @@ def test_under_counted_stars_still_pass() -> None:
     # gpt-oss-20b almost-flag: recognizable page-scale stripes, imperfect
     # stars. Short star counts are soft credit, not a HAPPY fail.
     evidence = parse_path_evidence(_PASS_LOG)
-    result = score_flag(
-        FlagGeometry(
-            shape_count=11,
-            stripe_rects=6,
-            star_shapes=5,
-            max_width_hmm=19001,
-            grouped=False,
-            canton_rects=1,
-        ),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(shape_count=11, stripe_rects=6, star_shapes=5, max_width_hmm=19001, grouped=False, canton_rects=1), evidence)
     assert result.passed, result.failures
     assert result.soft
     assert any("star-like" in item and "20b" in item for item in result.soft)
@@ -365,10 +310,7 @@ def test_under_counted_stars_still_pass() -> None:
 def test_tool_rounds_are_recorded_not_scored(tmp_path: Path) -> None:
     # A long earlier loop must not fail the run. The last START wins when
     # the sidebar re-enters. DEBUG round lines may be absent; that stays None.
-    earlier = "\n".join((
-        "=== Tool-calling loop START (max 15 rounds) ===",
-        "Tool loop round 40: sending 80 messages to API...",
-    ))
+    earlier = "\n".join(("=== Tool-calling loop START (max 15 rounds) ===", "Tool loop round 40: sending 80 messages to API..."))
     used, budget = parse_tool_rounds(earlier + "\n" + _PASS_LOG)
     assert used == 3
     assert budget == 50
@@ -384,28 +326,19 @@ def test_tool_rounds_are_recorded_not_scored(tmp_path: Path) -> None:
 
 def test_blank_page_fails() -> None:
     evidence = parse_path_evidence(_PASS_LOG)
-    result = score_flag(
-        FlagGeometry(shape_count=0, stripe_rects=0, star_shapes=0, max_width_hmm=0, grouped=False),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(shape_count=0, stripe_rects=0, star_shapes=0, max_width_hmm=0, grouped=False), evidence)
     assert not result.passed
     assert any("blank page" in item for item in result.failures)
     assert result.soft == []
 
 
 def test_llm_shape_upsert_without_venv_fails() -> None:
-    log = "\n".join((
-        'Tool call: delegate_to_subagent({"domain": "shapes", "task": "flag"})',
-        'Tool call: shape_upsert({"action": "create", "shape_type": "rectangle", "width": 19001})',
-    ))
+    log = "\n".join(('Tool call: delegate_to_subagent({"domain": "shapes", "task": "flag"})', 'Tool call: shape_upsert({"action": "create", "shape_type": "rectangle", "width": 19001})'))
     evidence = parse_path_evidence(log)
     assert evidence.llm_shape_upsert is True
     assert evidence.run_venv is False
     assert evidence.python_domain is False
-    result = score_flag(
-        FlagGeometry(30, 13, 50, 19001, False),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(30, 13, 50, 19001, False), evidence)
     assert not result.passed
     assert any("LLM shape_upsert" in item for item in result.failures)
     assert any("python specialized" in item for item in result.failures)
@@ -413,18 +346,11 @@ def test_llm_shape_upsert_without_venv_fails() -> None:
 
 
 def test_images_png_path_fails_even_with_venv() -> None:
-    log = "\n".join((
-        _PASS_LOG,
-        'Tool call: delegate_to_subagent({"domain": "images", "task": "png flag"})',
-        'Tool call: image_generate({"prompt": "american flag"})',
-    ))
+    log = "\n".join((_PASS_LOG, 'Tool call: delegate_to_subagent({"domain": "images", "task": "png flag"})', 'Tool call: image_generate({"prompt": "american flag"})'))
     evidence = parse_path_evidence(log)
     assert evidence.images_path is True
     assert evidence.run_venv is True
-    result = score_flag(
-        FlagGeometry(30, 13, 50, 19001, False),
-        evidence,
-    )
+    result = score_flag(FlagGeometry(30, 13, 50, 19001, False), evidence)
     assert not result.passed
     assert any("images" in item for item in result.failures)
 
@@ -438,9 +364,7 @@ def test_missing_log_fails_path_checks(tmp_path: Path) -> None:
 
 
 def test_square_rect_is_not_a_stripe(tmp_path: Path) -> None:
-    path = _odt(tmp_path / "squares.odt", stripes=0, stars=0, extra=(
-        '<draw:rect draw:name="Canton" svg:width="3in" svg:height="2.5in"/>'
-    ))
+    path = _odt(tmp_path / "squares.odt", stripes=0, stars=0, extra=('<draw:rect draw:name="Canton" svg:width="3in" svg:height="2.5in"/>'))
     geom = read_writer_flag(path)
     assert geom.stripe_rects == 0
     assert geom.shape_count == 1
@@ -449,12 +373,7 @@ def test_square_rect_is_not_a_stripe(tmp_path: Path) -> None:
 
 def test_polygon_star_counts(tmp_path: Path) -> None:
     points = " ".join(f"{idx},{idx % 2}" for idx in range(10))
-    path = _odt(
-        tmp_path / "poly.odt",
-        stripes=0,
-        stars=0,
-        extra=f'<draw:polygon draw:name="StarPoly" svg:width="0.3in" svg:height="0.3in" draw:points="{points}"/>',
-    )
+    path = _odt(tmp_path / "poly.odt", stripes=0, stars=0, extra=f'<draw:polygon draw:name="StarPoly" svg:width="0.3in" svg:height="0.3in" draw:points="{points}"/>')
     geom = read_writer_flag(path)
     assert geom.star_shapes == 1
 
@@ -483,12 +402,7 @@ def test_headed_score_routes_to_flag_oracle(tmp_path: Path) -> None:
 
 
 def test_venv_args_wa_shape_upsert_is_bonus() -> None:
-    log = (
-        "streaming_loop: accumulated tool_calls tool_calls=["
-        '{"index": 0, "type": "function", "function": '
-        '{"name": "python_run_script", "arguments": '
-        '"import writeragent as wa\\nwa.shape.upsert(\'create\')"}}]'
-    )
+    log = 'streaming_loop: accumulated tool_calls tool_calls=[{"index": 0, "type": "function", "function": {"name": "python_run_script", "arguments": "import writeragent as wa\\nwa.shape.upsert(\'create\')"}}]'
     evidence = parse_path_evidence(log)
     assert evidence.run_venv is True
     assert evidence.script_placement is True
@@ -496,20 +410,7 @@ def test_venv_args_wa_shape_upsert_is_bonus() -> None:
 
 
 def test_eval_trace_is_path_evidence_without_debug_log() -> None:
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": '{"domain": "python", "task": "American flag"}',
-        },
-        {
-            "name": "python_delegate_domains",
-            "arguments": '{"domains": ["shapes"], "task": "flag"}',
-        },
-        {
-            "name": "python_run_script",
-            "arguments": "import writeragent as wa\nwa.shape.upsert('create')",
-        },
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": '{"domain": "python", "task": "American flag"}'}, {"name": "python_delegate_domains", "arguments": '{"domains": ["shapes"], "task": "flag"}'}, {"name": "python_run_script", "arguments": "import writeragent as wa\nwa.shape.upsert('create')"}]
     evidence = evidence_from_eval_trace(trace)
     assert evidence.python_domain is True
     assert evidence.delegate_shapes is True
@@ -517,15 +418,11 @@ def test_eval_trace_is_path_evidence_without_debug_log() -> None:
     assert evidence.script_placement is True
     assert evidence.images_path is False
     assert evidence.llm_shape_upsert is False
-    images = evidence_from_eval_trace(
-        [{"name": "python_delegate_domains", "arguments": '{"domains": ["images"]}'}]
-    )
+    images = evidence_from_eval_trace([{"name": "python_delegate_domains", "arguments": '{"domains": ["images"]}'}])
     assert images.images_path is True
     assert evidence_from_eval_trace(None).python_domain is False
     # A few-shot content blob is not a harness trace entry.
-    assert evidence_from_eval_trace(
-        [{"name": "get_content", "arguments": _FEW_SHOT_ONLY}]
-    ).delegate_shapes is False
+    assert evidence_from_eval_trace([{"name": "get_content", "arguments": _FEW_SHOT_ONLY}]).delegate_shapes is False
 
 
 def test_oracle_cli_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

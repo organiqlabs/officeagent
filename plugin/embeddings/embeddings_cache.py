@@ -239,12 +239,7 @@ class CorpusMeta:
     def ensure(cls, meta_path: Path | str, *, embedding_model: str, dim: int | None = None, chunk_count: int | None = None) -> CorpusMeta:
         """Initialize or refresh corpus metadata on the host."""
         now = str(time.time())
-        fields: dict[str, Any] = {
-            "schema_version": SCHEMA_VERSION,
-            "embedding_model": embedding_model,
-            "storage_backend": STORAGE_BACKEND,
-            "updated_at": now,
-        }
+        fields: dict[str, Any] = {"schema_version": SCHEMA_VERSION, "embedding_model": embedding_model, "storage_backend": STORAGE_BACKEND, "updated_at": now}
         if dim is not None:
             fields["dim"] = dim
         if chunk_count is not None:
@@ -254,13 +249,7 @@ class CorpusMeta:
     @classmethod
     def write_row_count(cls, listing_root: str, row_count: int, *, embedding_model: str = "", dim: int = 0) -> CorpusMeta:
         """Record row and chunk counts into folder corpus metadata (sqlite-vec backend)."""
-        fields: dict[str, Any] = {
-            "schema_version": SCHEMA_VERSION,
-            "storage_backend": STORAGE_BACKEND,
-            "row_count": str(row_count),
-            "chunk_count": row_count,
-            "updated_at": str(time.time()),
-        }
+        fields: dict[str, Any] = {"schema_version": SCHEMA_VERSION, "storage_backend": STORAGE_BACKEND, "row_count": str(row_count), "chunk_count": row_count, "updated_at": str(time.time())}
         if embedding_model:
             fields["embedding_model"] = embedding_model
         if dim > 0:
@@ -329,14 +318,7 @@ def _vector_backend_is_empty(mode: str, listing_root: str | None, meta_path: Pat
     return meta.chunk_count <= 0
 
 
-def index_is_empty(
-    meta_path: Path,
-    db_path: Path | None = None,
-    *,
-    search_mode: str | None = None,
-    listing_root: str | None = None,
-    meta: CorpusMeta | None = None,
-) -> bool:
+def index_is_empty(meta_path: Path, db_path: Path | None = None, *, search_mode: str | None = None, listing_root: str | None = None, meta: CorpusMeta | None = None) -> bool:
     """True when the active folder store has no indexed chunks.
 
     sqlite callers may omit *db_path*; it is the corpus.db beside *meta_path*.
@@ -404,12 +386,7 @@ def _search_path(mode: str, listing_root: str | None, db_path: Path | None) -> s
     return str(db_path)
 
 
-def folder_store(
-    listing_root: str | None,
-    meta_path: Path,
-    db_path: Path | None = None,
-    mode: str | None = None,
-) -> FolderStore:
+def folder_store(listing_root: str | None, meta_path: Path, db_path: Path | None = None, mode: str | None = None) -> FolderStore:
     """Consolidated folder store state: mode, search_path, is_empty, meta."""
     from plugin.embeddings.config import configured_folder_search_mode
 

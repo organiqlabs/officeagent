@@ -19,18 +19,9 @@ import logging
 import re
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Sequence, final
 
-from plugin.doc.text_helpers import (
-    clear_direct_numbering,
-    iter_elements,
-    normalize_linebreaks,
-    set_paragraph_background,
-)
+from plugin.doc.text_helpers import clear_direct_numbering, iter_elements, normalize_linebreaks, set_paragraph_background
 from plugin.doc.visual_helpers import UNITS_PER_INCH, mm_to_unit
-from plugin.framework.errors import (
-    reraise_if_disposed,
-    similar_names,
-    uno_read,
-)
+from plugin.framework.errors import reraise_if_disposed, similar_names, uno_read
 from plugin.framework.html_stripper import escape_prose_angle_brackets, mask_prose_angle_brackets
 from plugin.framework.uno_context import supports_service
 
@@ -114,9 +105,11 @@ _PERCENT_RE = re.compile(r"^(\d+(?:\.\d+)?)%$")
 
 def _length_writer(uno_prop: str) -> Callable[[str], tuple[str, Any] | None]:
     """Writer for a CSS length that maps onto one 1/100 mm paragraph property."""
+
     def write(val: str) -> tuple[str, Any] | None:
         length = _parse_length_to_unit(val)
         return None if length is None else (uno_prop, length)
+
     return write
 
 
@@ -253,13 +246,7 @@ class BlockRecord:
 
     def has_list_attrs(self) -> bool:
         """True when this block carries any ``data-lo-list*`` attribute."""
-        return bool(
-            self.list_style
-            or self.list_restart is not None
-            or self.list_id
-            or self.list_level is not None
-            or self.list_unnumbered
-        )
+        return bool(self.list_style or self.list_restart is not None or self.list_id or self.list_level is not None or self.list_unnumbered)
 
     def has_attrs(self) -> bool:
         """True when this block carries any paragraph, list ``data-lo-*``, or own alignment attribute."""
@@ -319,10 +306,7 @@ class _OpenBlock:
 # An empty paragraph before a <table> moves behind it and is reused by the next block (BuildTable),
 # and <hr> turns the empty paragraph into its own Horizontal Line (InsertHorzRule), so neither fills
 # the block that holds it.
-_CONTENT_TAGS: frozenset[str] = frozenset({
-    "br", "img", "input", "select", "textarea",
-    "object", "embed", "iframe",
-})
+_CONTENT_TAGS: frozenset[str] = frozenset({"br", "img", "input", "select", "textarea", "object", "embed", "iframe"})
 
 
 _ALIGN_VALUES = frozenset({"left", "right", "center", "justify"})
@@ -369,16 +353,7 @@ class _BlockLoStyleExtractor(xhtml_post.HtmlPassthroughParser):
         assert self._pre_slot is not None
         base = self.records[self._pre_slot]
         # Copy only paragraph-level metadata; copying list_* would number every line of a <pre> inside <li>.
-        self.records.append(
-            BlockRecord(
-                style=base.style,
-                para=base.para,
-                align=base.align,
-                in_list=base.in_list,
-                list_no=base.list_no,
-                filled=True,
-            )
-        )
+        self.records.append(BlockRecord(style=base.style, para=base.para, align=base.align, in_list=base.in_list, list_no=base.list_no, filled=True))
         self._on_slot_created(len(self.records) - 1, _PRE_LINE_SLOT, None)
 
     def _pre_add_content(self) -> None:
@@ -500,17 +475,7 @@ class _BlockLoStyleExtractor(xhtml_post.HtmlPassthroughParser):
         # data-lo-* attribute: LibreOffice exports a paragraph holding a frame (e.g. an image)
         # as <div class="paragraph-X"> (or bare-class <div> inside <li>), which is one Writer
         # paragraph on import too.
-        return tag in xhtml_post.BLOCK_TAGS or (
-            tag == "div"
-            and (
-                self._style_of(attrs) is not None
-                or self._para_of(attrs) is not None
-                or self._list_of(attrs) is not None
-                or self._list_id_of(attrs) is not None
-                or self._list_level_of(attrs) is not None
-                or self._list_unnumbered_of(attrs)
-            )
-        )
+        return tag in xhtml_post.BLOCK_TAGS or (tag == "div" and (self._style_of(attrs) is not None or self._para_of(attrs) is not None or self._list_of(attrs) is not None or self._list_id_of(attrs) is not None or self._list_level_of(attrs) is not None or self._list_unnumbered_of(attrs)))
 
     def _on_slot_created(self, slot_idx: int, tag: str, val: str | None) -> None:
         pass
@@ -521,13 +486,7 @@ class _BlockLoStyleExtractor(xhtml_post.HtmlPassthroughParser):
     def _on_block_popped(self, item: _OpenBlock) -> None:
         pass
 
-    def _slot(
-        self,
-        tag: str,
-        attrs: list[tuple[str, str | None]],
-        *,
-        in_list: bool = False,
-    ) -> int:
+    def _slot(self, tag: str, attrs: list[tuple[str, str | None]], *, in_list: bool = False) -> int:
         # <blockquote><p> and <li><p> take two slots but make ONE Writer
         # paragraph, so every later style lands one paragraph late ("2. DO
         # DIREITO" loses its heading, a list item becomes a quote).
@@ -549,14 +508,7 @@ class _BlockLoStyleExtractor(xhtml_post.HtmlPassthroughParser):
             plain=tag in ("p", "li", "div", _TEXT_SLOT),
         )
         parent = self._open[-1] if self._open else None
-        if (
-            parent is not None
-            and parent.shared is False
-            and tag != "hr"
-            and parent.slot_index is not None
-            and parent.slot_index == len(self.records) - 1
-            and not self.records[parent.slot_index].filled
-        ):
+        if parent is not None and parent.shared is False and tag != "hr" and parent.slot_index is not None and parent.slot_index == len(self.records) - 1 and not self.records[parent.slot_index].filled:
             parent.shared = True
             slot_idx = parent.slot_index
             self.records[slot_idx].merge_from(incoming)
@@ -865,12 +817,7 @@ class _BlockSummarizer(_BlockLoStyleExtractor):
             full_text = text
             if len(text) > 120:
                 text = text[:120] + "…"
-            self.headings.append({
-                "level": slot.level,
-                "text": text,
-                "_full_text": full_text,
-                "_slot": slot,
-            })
+            self.headings.append({"level": slot.level, "text": text, "_full_text": full_text, "_slot": slot})
 
     def _append_text(self, text: str) -> None:
         if self._in_nested_container():
@@ -916,12 +863,7 @@ class _BlockSummarizer(_BlockLoStyleExtractor):
 
 # HTML block-level elements that define paragraphs. <br> is separate: it breaks a line but
 # does not make the content block-level for routing.
-_BLOCK_TAGS = (
-    "p|div|h[1-6]|ul|ol|li|dl|dt|dd|caption"
-    "|table|thead|tbody|tfoot|tr|td|th"
-    "|blockquote|pre|hr|section|article|aside|header|footer|nav|main"
-    "|figure|figcaption|address|details|summary|form|fieldset|legend|hgroup"
-)
+_BLOCK_TAGS = "p|div|h[1-6]|ul|ol|li|dl|dt|dd|caption|table|thead|tbody|tfoot|tr|td|th|blockquote|pre|hr|section|article|aside|header|footer|nav|main|figure|figcaption|address|details|summary|form|fieldset|legend|hgroup"
 BLOCK_MARKUP_RE = re.compile(r"<(?:%s)\b" % _BLOCK_TAGS, re.IGNORECASE)
 _LIST_ITEM_RE = re.compile(r"<li\b", re.IGNORECASE)
 # Same tags plus closing forms and <br>: anything here already defines its own paragraphs.
@@ -983,10 +925,7 @@ def protect_existing_escapes(content: str, old_content: str) -> str:
     suf = 0
     while suf < max_suf and content[len(content) - 1 - suf] == old_content[len(old_content) - 1 - suf]:
         suf += 1
-    if suf > 0 and (
-        (len(content) - suf > pre and content[len(content) - suf - 1] == "\\")
-        or (len(old_content) - suf > pre and old_content[len(old_content) - suf - 1] == "\\")
-    ):
+    if suf > 0 and ((len(content) - suf > pre and content[len(content) - suf - 1] == "\\") or (len(old_content) - suf > pre and old_content[len(old_content) - suf - 1] == "\\")):
         suf -= 1
 
     out: list[str] = [xhtml_post.escape_literal_backslashes(content[:pre])]
@@ -1033,17 +972,12 @@ def content_is_block(content: str | None) -> bool:
     if not content:
         return False
     prose, formulas = math_placeholders(content, "")
-    return content_has_block_markup(content) or "\n" in (
-        expand_escapes(prose) if formulas else content
-    )
+    return content_has_block_markup(content) or "\n" in (expand_escapes(prose) if formulas else content)
 
 
 def expand_prose_escapes(text: str) -> str:
     """``expand_escapes`` outside math, so TeX such as ``\\nu`` and ``\\tau`` keeps its backslash."""
-    return "".join(
-        expand_escapes(seg.text) if seg.kind == "html" else seg.source
-        for seg in segment_html_with_mixed_math(text)
-    )
+    return "".join(expand_escapes(seg.text) if seg.kind == "html" else seg.source for seg in segment_html_with_mixed_math(text))
 
 
 def plain_paragraphs(content: str) -> list[str]:
@@ -1090,9 +1024,7 @@ def written_heading_texts(content: str) -> list[str]:
     return [str(h["_full_text"]) for h in parser.headings]
 
 
-def summarize_written_blocks(
-    content: str, *, drop_heading_styles: Iterable[str] = ()
-) -> dict[str, Any]:
+def summarize_written_blocks(content: str, *, drop_heading_styles: Iterable[str] = ()) -> dict[str, Any]:
     """Summarize paragraph slot count and outline headings from written HTML/text content.
 
     Walks the blocks matching StarWriter paragraph slot allocation and extracts headings
@@ -1108,11 +1040,7 @@ def summarize_written_blocks(
         return {"paragraph_count": len(paras), "headings": []}
 
     drop_set = frozenset(drop_heading_styles)
-    headings = [
-        {"level": h["level"], "text": h["text"]}
-        for h in parser.headings
-        if h["_slot"].style_token is None or h["_slot"].style_token not in drop_set
-    ]
+    headings = [{"level": h["level"], "text": h["text"]} for h in parser.headings if h["_slot"].style_token is None or h["_slot"].style_token not in drop_set]
     return {"paragraph_count": len(parser.slots), "headings": headings}
 
 
@@ -1154,12 +1082,7 @@ class ExtractedBlockStyles(NamedTuple):
         mask = frozenset(indices)
         if not mask or not self.records:
             return self
-        return self._replace(
-            records=[
-                BlockRecord(in_list=True) if i in mask else r
-                for i, r in enumerate(self.records)
-            ]
-        )
+        return self._replace(records=[BlockRecord(in_list=True) if i in mask else r for i, r in enumerate(self.records)])
 
 
 class HostStyle(NamedTuple):
@@ -1191,13 +1114,7 @@ def extract_block_lo_styles(html: str, *, track_lists: bool = False) -> Extracte
     for them) and reports their ``data-lo-para`` in ``skipped_para``.
     Short-circuits when *track_lists* is False and none of ``data-lo-style``,
     ``data-lo-para``, ``data-lo-list*``, or ``align`` is present in the markup."""
-    if not html or (
-        not track_lists
-        and "data-lo-style" not in html
-        and "data-lo-para" not in html
-        and "data-lo-list" not in html
-        and "align" not in html.lower()
-    ):
+    if not html or (not track_lists and "data-lo-style" not in html and "data-lo-para" not in html and "data-lo-list" not in html and "align" not in html.lower()):
         return ExtractedBlockStyles(html, [], [])
     ex = _BlockLoStyleExtractor()
     ex.feed(escape_prose_angle_brackets(html))
@@ -1218,9 +1135,7 @@ class FirstBlockLayout(NamedTuple):
     extracted: ExtractedBlockStyles
 
 
-def first_block_layout(
-    content: str, style: str, list_tag: str | None, list_items: int
-) -> FirstBlockLayout:
+def first_block_layout(content: str, style: str, list_tag: str | None, list_items: int) -> FirstBlockLayout:
     """Decide whether *content*'s first block keeps a paragraph's layout and rejoins a same-kind list.
 
     Inspects the first block tag found by ``BLOCK_MARKUP_RE.search`` (so a wrapper
@@ -1249,11 +1164,7 @@ def first_block_layout(
     return FirstBlockLayout(keep_layout, keep_layout and starts_same_list, extracted)
 
 
-def resolve_paragraph_style_token(
-    fam: Any,
-    token: str,
-    element_names: list[str] | tuple[str, ...],
-) -> tuple[str, StyleTokenMiss | None]:
+def resolve_paragraph_style_token(fam: Any, token: str, element_names: list[str] | tuple[str, ...]) -> tuple[str, StyleTokenMiss | None]:
     """Resolve an agent-facing ``data-lo-style`` token to a real UNO ParaStyleName.
 
     Returns ``(resolved_name, miss)``. ``miss`` is None when the token matched (or when
@@ -1272,12 +1183,7 @@ def resolve_paragraph_style_token(
     if token in element_names:
         return token, None
     # dict.fromkeys keeps first-seen order and drops duplicates.
-    candidates: list[str] = list(
-        dict.fromkeys(
-            n for n in element_names
-            if xhtml_post.compact_lo_style_name(n) == token
-        )
-    )
+    candidates: list[str] = list(dict.fromkeys(n for n in element_names if xhtml_post.compact_lo_style_name(n) == token))
     if len(candidates) == 1:
         return candidates[0], None
     if len(candidates) > 1:
@@ -1290,9 +1196,7 @@ def resolve_paragraph_style_token(
             break
     if fam is None or uno_read(lambda: fam.hasByName(resolved), False):
         return resolved, None
-    return "Standard", StyleTokenMiss(
-        "data-lo-style", token, "STYLE_NOT_FOUND", tuple(similar_names(token, list(element_names)))
-    )
+    return "Standard", StyleTokenMiss("data-lo-style", token, "STYLE_NOT_FOUND", tuple(similar_names(token, list(element_names))))
 
 
 def unapplied_para_names_for_content(content: str) -> list[str]:
@@ -1317,13 +1221,7 @@ def declared_para_names(*css_lists: Iterable[str | None]) -> list[str]:
     return [name for css_list in css_lists for css in css_list if css for name in _declaration_names(css)]
 
 
-_LIST_POSITION_PROPS = (
-    "NumberingStyleName",
-    "ListId",
-    "NumberingLevel",
-    "ParaIsNumberingRestart",
-    "NumberingStartValue",
-)
+_LIST_POSITION_PROPS = ("NumberingStyleName", "ListId", "NumberingLevel", "ParaIsNumberingRestart", "NumberingStartValue")
 
 
 def _count_in_list(cursor: Any) -> None:
@@ -1357,37 +1255,17 @@ def _para_has_run_background(para_obj: Any) -> bool:
     except Exception as exc:
         reraise_if_disposed(exc)
         return False
-    para_bg, para_hl = uno_read(
-        lambda: para_obj.getPropertyValues(("CharBackColor", "CharHighlight")),
-        (-1, -1),
-    )
+    para_bg, para_hl = uno_read(lambda: para_obj.getPropertyValues(("CharBackColor", "CharHighlight")), (-1, -1))
     # Ignore a color inherited from the named paragraph style so style backgrounds do not
     # suppress paragraph highlight, while keeping DIRECT_VALUE on the node (e.g. a span promoted
     # to the node by StarWriter) treated as a run background.
-    style_bg = (
-        para_bg
-        if isinstance(para_bg, int)
-        and para_bg >= 0
-        and uno_read(lambda: para_obj.getPropertyState("CharBackColor").value, "") != "DIRECT_VALUE"
-        else -1
-    )
-    style_hl = (
-        para_hl
-        if isinstance(para_hl, int)
-        and para_hl >= 0
-        and uno_read(lambda: para_obj.getPropertyState("CharHighlight").value, "") != "DIRECT_VALUE"
-        else -1
-    )
+    style_bg = para_bg if isinstance(para_bg, int) and para_bg >= 0 and uno_read(lambda: para_obj.getPropertyState("CharBackColor").value, "") != "DIRECT_VALUE" else -1
+    style_hl = para_hl if isinstance(para_hl, int) and para_hl >= 0 and uno_read(lambda: para_obj.getPropertyState("CharHighlight").value, "") != "DIRECT_VALUE" else -1
     for portion in iter_elements(portions):
         if uno_read(lambda: portion.getPropertyValue("TextPortionType"), "") != "Text":
             continue
-        bg, hl = uno_read(
-            lambda: portion.getPropertyValues(("CharBackColor", "CharHighlight")),
-            (-1, -1),
-        )
-        if (isinstance(bg, int) and bg >= 0 and bg != style_bg) or (
-            isinstance(hl, int) and hl >= 0 and hl != style_hl
-        ):
+        bg, hl = uno_read(lambda: portion.getPropertyValues(("CharBackColor", "CharHighlight")), (-1, -1))
+        if (isinstance(bg, int) and bg >= 0 and bg != style_bg) or (isinstance(hl, int) and hl >= 0 and hl != style_hl):
             return True
     return False
 
@@ -1423,13 +1301,7 @@ def _apply_para_props(para_obj: Any, mapped: dict[str, tuple[str, Any]]) -> list
     return failed
 
 
-def collect_auto_list_rules(
-    model: Any,
-    text_obj: Any,
-    html: str,
-    *,
-    extracted: ExtractedBlockStyles | None = None,
-) -> dict[str, str]:
+def collect_auto_list_rules(model: Any, text_obj: Any, html: str, *, extracted: ExtractedBlockStyles | None = None) -> dict[str, str]:
     """Map ``ListId -> NumberingStyleName`` for existing automatic-style lists in *text_obj*.
 
     Snapshot before a write clears paragraphs when *html* carries an automatic-list
@@ -1455,16 +1327,8 @@ def collect_auto_list_rules(
     for el in iter_elements(enum):
         if not supports_service(el, "com.sun.star.text.Paragraph"):
             continue
-        num_style, list_id = uno_read(
-            lambda: el.getPropertyValues(("NumberingStyleName", "ListId")),
-            ("", ""),
-        )
-        if (
-            not is_list_rule(num_style)
-            or not isinstance(list_id, str)
-            or not list_id
-            or list_id in rules
-        ):
+        num_style, list_id = uno_read(lambda: el.getPropertyValues(("NumberingStyleName", "ListId")), ("", ""))
+        if not is_list_rule(num_style) or not isinstance(list_id, str) or not list_id or list_id in rules:
             continue
         if num_style not in named_styles:
             rules[list_id] = num_style
@@ -1474,16 +1338,7 @@ def collect_auto_list_rules(
 _EMPTY_RECORD = BlockRecord()
 
 
-def _same_style_run(
-    text_obj: Any,
-    first: Any,
-    records: Sequence[BlockRecord],
-    idx: int,
-    end: Any,
-    resolved: str,
-    resolve: Callable[[str], tuple[str, StyleTokenMiss | None]],
-    limit: int,
-) -> tuple[int, Any]:
+def _same_style_run(text_obj: Any, first: Any, records: Sequence[BlockRecord], idx: int, end: Any, resolved: str, resolve: Callable[[str], tuple[str, StyleTokenMiss | None]], limit: int) -> tuple[int, Any]:
     """Return ``(count, last_start)`` for consecutive slots needing *resolved*.
 
     A run is the walk's next slots that carry no ``data-lo-list*``, resolve to
@@ -1520,16 +1375,7 @@ def _same_style_run(
     return count, last
 
 
-def _restyle_run(
-    model: Any,
-    text_obj: Any,
-    first: Any,
-    last: Any,
-    count: int,
-    style_name: str,
-    style_cache: dict[Any, Any],
-    apply: Callable[..., Any],
-) -> None:
+def _restyle_run(model: Any, text_obj: Any, first: Any, last: Any, count: int, style_name: str, style_cache: dict[Any, Any], apply: Callable[..., Any]) -> None:
     """Restyle *count* paragraphs from *first* to *last* with *style_name*.
 
     One ``ParaStyleName`` write restyles each node as its own write would, and
@@ -1577,17 +1423,7 @@ def _restyle_run(
         w.gotoNextParagraph(False)
 
 
-def apply_block_lo_styles(
-    model: Any,
-    text_obj: Any,
-    start: Any,
-    records: Sequence[BlockRecord],
-    end: Any = None,
-    auto_list_rules: dict[str, str] | None = None,
-    exit_list: bool = False,
-    misses_out: list[StyleTokenMiss] | None = None,
-    inherited_names: frozenset[str] = frozenset(),
-) -> list[str]:
+def apply_block_lo_styles(model: Any, text_obj: Any, start: Any, records: Sequence[BlockRecord], end: Any = None, auto_list_rules: dict[str, str] | None = None, exit_list: bool = False, misses_out: list[StyleTokenMiss] | None = None, inherited_names: frozenset[str] = frozenset()) -> list[str]:
     """Apply each block's data-lo-style, data-lo-list*, and data-lo-para to the inserted paragraphs.
 
     Forward cursor walk from the insertion point avoids scanning the whole document.
@@ -1630,12 +1466,9 @@ def apply_block_lo_styles(
         if token not in resolutions:
             resolutions[token] = resolve_paragraph_style_token(fam, token, element_names=element_names)
         return resolutions[token]
+
     slot_count = len(records)
-    num_fam = (
-        uno_read(lambda: model.getStyleFamilies().getByName("NumberingStyles"), None)
-        if any(r.list_style for r in records)
-        else None
-    )
+    num_fam = uno_read(lambda: model.getStyleFamilies().getByName("NumberingStyles"), None) if any(r.list_style for r in records) else None
     auto_rules: dict[str, str] = dict(auto_list_rules) if auto_list_rules else {}
     num_names: list[str] | None = None
     failed: list[str] = []
@@ -1698,38 +1531,21 @@ def apply_block_lo_styles(
                 if miss is not None and misses_out is not None:
                     misses_out.append(miss)
                 # The import already set the style; re-applying only re-reads every portion.
-                if (
-                    idx >= restyled_until
-                    and uno_read(lambda: walk_cur.getPropertyValue("ParaStyleName"), None) != resolved
-                ):
+                if idx >= restyled_until and uno_read(lambda: walk_cur.getPropertyValue("ParaStyleName"), None) != resolved:
                     try:
                         first = walk_cur.getStart()
-                        count, last = _same_style_run(
-                            text_obj, first, records, idx, end, resolved, resolve, CAPTURE_PARA_LIMIT,
-                        )
+                        count, last = _same_style_run(text_obj, first, records, idx, end, resolved, resolve, CAPTURE_PARA_LIMIT)
                         restyled_until = idx + count
-                        _restyle_run(
-                            model, text_obj, first, last, count, resolved, style_cache,
-                            functools.partial(apply_paragraph_style_preserving_direct_char, inherited_names=inherited_names),
-                        )
+                        _restyle_run(model, text_obj, first, last, count, resolved, style_cache, functools.partial(apply_paragraph_style_preserving_direct_char, inherited_names=inherited_names))
                     except Exception as exc:
                         reraise_if_disposed(exc)
                         log.debug("data-lo-style: failed to apply %r", style, exc_info=True)
 
-            has_named = bool(
-                list_style and num_fam is not None and uno_read(lambda: num_fam.hasByName(list_style), False)
-            )
+            has_named = bool(list_style and num_fam is not None and uno_read(lambda: num_fam.hasByName(list_style), False))
             if list_style and num_fam is not None and not has_named and misses_out is not None:
                 if num_names is None:
                     num_names = uno_read(lambda: list(num_fam.getElementNames()), [])
-                misses_out.append(
-                    StyleTokenMiss(
-                        "data-lo-list",
-                        list_style,
-                        "STYLE_NOT_FOUND",
-                        tuple(similar_names(list_style, num_names)),
-                    )
-                )
+                misses_out.append(StyleTokenMiss("data-lo-list", list_style, "STYLE_NOT_FOUND", tuple(similar_names(list_style, num_names))))
             if has_named or list_id or list_level is not None or list_restart is not None or is_unnumbered:
                 try:
                     in_applied_list = False
@@ -1745,10 +1561,7 @@ def apply_block_lo_styles(
                     elif list_id:
                         auto_rule = auto_rules.get(list_id)
                         if auto_rule:
-                            cur_lid, cur_num = uno_read(
-                                lambda: walk_cur.getPropertyValues(("ListId", "NumberingStyleName")),
-                                ("", ""),
-                            )
+                            cur_lid, cur_num = uno_read(lambda: walk_cur.getPropertyValues(("ListId", "NumberingStyleName")), ("", ""))
                             if cur_lid != list_id or cur_num != auto_rule:
                                 walk_cur.setPropertyValues(("ListId", "NumberingStyleName"), (list_id, auto_rule))
                             in_applied_list = True
@@ -1806,20 +1619,13 @@ def apply_block_lo_styles(
                         # SetCountedInList(false) on outline-level paragraph styles, and UNO
                         # ignores NumberingIsNumber=True (unoobj.cxx:509). Re-applying the style
                         # via Standard resets RES_PARATR_LIST_ISCOUNTED so chapter numbering returns.
-                        if (
-                            uno_read(lambda: walk_cur.getPropertyValue("NumberingStyleName"), "") == "Outline"
-                            and not uno_read(lambda: walk_cur.getPropertyValue("NumberingIsNumber"), True)
-                        ):
+                        if uno_read(lambda: walk_cur.getPropertyValue("NumberingStyleName"), "") == "Outline" and not uno_read(lambda: walk_cur.getPropertyValue("NumberingIsNumber"), True):
                             prev_style = uno_read(lambda: walk_cur.getPropertyValue("ParaStyleName"), "")
                             if isinstance(prev_style, str) and prev_style and prev_style != "Standard":
                                 cur = text_obj.createTextCursorByRange(walk_cur.getStart())
                                 cur.gotoEndOfParagraph(True)
-                                apply_paragraph_style_preserving_direct_char(
-                                    model, cur, "Standard", style_cache=style_cache,
-                                )
-                                apply_paragraph_style_preserving_direct_char(
-                                    model, cur, prev_style, style_cache=style_cache,
-                                )
+                                apply_paragraph_style_preserving_direct_char(model, cur, "Standard", style_cache=style_cache)
+                                apply_paragraph_style_preserving_direct_char(model, cur, prev_style, style_cache=style_cache)
                 except Exception as exc:
                     reraise_if_disposed(exc)
                     log.debug("exit_list: failed to clear inherited numbering", exc_info=True)

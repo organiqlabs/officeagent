@@ -3,44 +3,38 @@ import logging
 
 import pytest
 
-from plugin.framework.client.base_provider_shim import (
-    BaseProviderShim,
-    coerce_image_data_url,
-    coerce_raw_b64,
-    effort_payload,
-    effort_value,
-)
+from plugin.framework.client.base_provider_shim import BaseProviderShim, coerce_image_data_url, coerce_raw_b64, effort_payload, effort_value
 from plugin.framework.config_schema import WriterAgentConfig
 
 
 def test_parse_sync_response_null_usage():
     class DummyClient:
-        def provider(self): return "generic"
-        def endpoint(self): return "http://test"
-        def api_path(self): return "/v1"
-        def headers(self): return {}
+        def provider(self):
+            return "generic"
+
+        def endpoint(self):
+            return "http://test"
+
+        def api_path(self):
+            return "/v1"
+
+        def headers(self):
+            return {}
+
     shim = BaseProviderShim(DummyClient())
 
     # When usage is None ("usage": null in JSON), it must normalize to {}
-    resp_null_usage = {
-        "choices": [{"message": {"role": "assistant", "content": "hello"}}],
-        "usage": None,
-    }
+    resp_null_usage = {"choices": [{"message": {"role": "assistant", "content": "hello"}}], "usage": None}
     _, _, _, usage, _, _ = shim.parse_sync_response(resp_null_usage)
     assert usage == {}
 
     # When usage is omitted entirely, it defaults to {}
-    resp_no_usage = {
-        "choices": [{"message": {"role": "assistant", "content": "hello"}}],
-    }
+    resp_no_usage = {"choices": [{"message": {"role": "assistant", "content": "hello"}}]}
     _, _, _, usage, _, _ = shim.parse_sync_response(resp_no_usage)
     assert usage == {}
 
     # When usage is present as a dict, it is returned intact
-    resp_with_usage = {
-        "choices": [{"message": {"role": "assistant", "content": "hello"}}],
-        "usage": {"prompt_tokens": 10, "completion_tokens": 20},
-    }
+    resp_with_usage = {"choices": [{"message": {"role": "assistant", "content": "hello"}}], "usage": {"prompt_tokens": 10, "completion_tokens": 20}}
     _, _, _, usage, _, _ = shim.parse_sync_response(resp_with_usage)
     assert usage == {"prompt_tokens": 10, "completion_tokens": 20}
 
@@ -138,9 +132,7 @@ def test_build_chat_request_openrouter_merges_chat_extra():
             return "openrouter"
 
     shim = BaseProviderShim(OpenRouterClient())
-    _method, _path, body, _headers = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 10, None, None, False, "m", None
-    )
+    _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 10, None, None, False, "m", None)
     payload = json.loads(body)
     assert payload["provider"] == {"order": ["x"]}
 
@@ -160,13 +152,7 @@ def test_build_image_request_refuses_source_image_and_image_url():
         assert method == "POST"
         assert path.endswith("/images/generations")
         data = json.loads(body)
-        assert data == {
-            "prompt": "a cat",
-            "n": 1,
-            "response_format": "b64_json",
-            "size": "512x512",
-            "model": "flux",
-        }
+        assert data == {"prompt": "a cat", "n": 1, "response_format": "b64_json", "size": "512x512", "model": "flux"}
 
 
 def test_parse_image_responses_returns_url_when_no_b64():
@@ -184,11 +170,7 @@ def test_parse_image_responses_returns_url_when_no_b64():
             {"url": 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'},
         ]
     }
-    assert shim.parse_image_responses(payload) == [
-        "https://cdn.example/a.png",
-        "HTTPS://cdn.example/upper.png",
-        "abc",
-    ]
+    assert shim.parse_image_responses(payload) == ["https://cdn.example/a.png", "HTTPS://cdn.example/upper.png", "abc"]
 
 
 def test_stream_options_include_usage_only_on_streams_to_listed_hosts():
@@ -223,25 +205,13 @@ def test_stream_options_include_usage_only_on_streams_to_listed_hosts():
         assert "stream_options" not in json.loads(body_stream)
 
 
-@pytest.mark.parametrize(
-    "provider",
-    ["openai", "deepseek", "mistral", "google", "xai", "groq", "zai", "cerebras", "ollama", "custom", "openrouter"],
-)
+@pytest.mark.parametrize("provider", ["openai", "deepseek", "mistral", "google", "xai", "groq", "zai", "cerebras", "ollama", "custom", "openrouter"])
 def test_effort_none_is_sent_where_documented(provider: str) -> None:
     expected = {"reasoning": {"effort": "none"}} if provider == "openrouter" else {"reasoning_effort": "none"}
     assert effort_payload(provider, "none") == expected
 
 
-@pytest.mark.parametrize(
-    ("provider", "level"),
-    [
-        ("anthropic", "none"),
-        ("together", "none"),
-        ("deepseek", "2"),
-        ("openrouter", "0.5"),
-        ("custom", "bogus"),
-    ],
-)
+@pytest.mark.parametrize(("provider", "level"), [("anthropic", "none"), ("together", "none"), ("deepseek", "2"), ("openrouter", "0.5"), ("custom", "bogus")])
 def test_effort_undocumented_value_is_logged_once(provider: str, level: str, caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger="plugin.framework.client.base_provider_shim"):
         assert effort_value(provider, level) == ""
@@ -280,9 +250,7 @@ def test_requested_effort_level_turns_numbers_into_text(caplog: pytest.LogCaptur
 
     # chat_extra beats config.
     shim_override = BaseProviderShim(ConfigClient("high"))
-    _m, _p, body_override, _h = shim_override.build_chat_request(
-        msgs, 10, None, None, False, "m", None, chat_extra={"reasoning": {"effort": "none"}}
-    )
+    _m, _p, body_override, _h = shim_override.build_chat_request(msgs, 10, None, None, False, "m", None, chat_extra={"reasoning": {"effort": "none"}})
     assert json.loads(body_override)["reasoning_effort"] == "none"
 
 
@@ -296,7 +264,5 @@ def test_parallel_tool_calls_falls_back_to_schema_default(monkeypatch: pytest.Mo
     monkeypatch.setattr(WriterAgentConfig, "parallel_tool_calls", False)
     shim = BaseProviderShim(ConfiglessClient())
     tools = [{"type": "function", "function": {"name": "test_func", "parameters": {}}}]
-    _m, _p, body, _h = shim.build_chat_request(
-        [{"role": "user", "content": "hi"}], 10, None, tools, False, "m", None
-    )
+    _m, _p, body, _h = shim.build_chat_request([{"role": "user", "content": "hi"}], 10, None, tools, False, "m", None)
     assert json.loads(body)["parallel_tool_calls"] is False

@@ -64,12 +64,7 @@ def deal_pre_present(obj: object) -> bool:
     return "@deal.pre" in _decorator_header(source)
 
 
-def expect_pre_or_body(
-    call: Callable[[], Any],
-    *,
-    body_result: Any = _MISSING,
-    body_exc: type[BaseException] | tuple[type[BaseException], ...] = (),
-) -> Any:
+def expect_pre_or_body(call: Callable[[], Any], *, body_result: Any = _MISSING, body_exc: type[BaseException] | tuple[type[BaseException], ...] = ()) -> Any:
     """Run *call*: deal pre raises, or stripped/shim body returns *body_result* / *body_exc*.
 
     Must not leak IndexError or other unguarded crashes either way.
@@ -112,7 +107,4 @@ def asserts_stripped() -> bool:
     return not __debug__ or is_release_build()
 
 
-requires_asserts = pytest.mark.skipif(
-    asserts_stripped(),
-    reason="assert statements stripped in release bundle or under python -O",
-)
+requires_asserts = pytest.mark.skipif(asserts_stripped(), reason="assert statements stripped in release bundle or under python -O")

@@ -1,4 +1,5 @@
 """Venv worker launch in its own systemd user scope (mocked which/subprocess)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -30,12 +31,7 @@ def _env(tmp_path):
 
 def _patches(which="/usr/bin/systemd-run", platform="linux", sandbox=None, rc=0):
     run = mock.Mock(return_value=subprocess.CompletedProcess([], rc, b"", b"Failed to connect to bus"))
-    return run, [
-        mock.patch.object(vw.shutil, "which", return_value=which),
-        mock.patch.object(vw.sys, "platform", platform),
-        mock.patch.object(vw, "detect_sandbox", return_value=sandbox),
-        mock.patch.object(vw.subprocess, "run", run),
-    ]
+    return run, [mock.patch.object(vw.shutil, "which", return_value=which), mock.patch.object(vw.sys, "platform", platform), mock.patch.object(vw, "detect_sandbox", return_value=sandbox), mock.patch.object(vw.subprocess, "run", run)]
 
 
 def _wrap(tmp_path, **kw):
@@ -68,10 +64,7 @@ def test_wraps_in_scope_and_probes_once(tmp_path):
     assert first[5] != second[5]
 
 
-@pytest.mark.parametrize(
-    "kw",
-    [{"which": None}, {"platform": "darwin"}, {"platform": "win32"}, {"sandbox": "flatpak"}, {"rc": 1}],
-)
+@pytest.mark.parametrize("kw", [{"which": None}, {"platform": "darwin"}, {"platform": "win32"}, {"sandbox": "flatpak"}, {"rc": 1}])
 def test_falls_back_to_plain_command(tmp_path, kw):
     with mock.patch.object(vw, "wrap_command_for_sandbox", side_effect=lambda c, **_: ["SANDBOX"] + c) as sb:
         _run, out = _wrap(tmp_path, **kw)

@@ -12,28 +12,22 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.framework.grammar_rule_ids import (
-    bcp47_to_uno_lang_country,
-    grammar_bcp47_tags_match,
-    normalize_detected_bcp47,
-    normalize_uno_locale_to_bcp47,
-)
+from plugin.framework.grammar_rule_ids import bcp47_to_uno_lang_country, grammar_bcp47_tags_match, normalize_detected_bcp47, normalize_uno_locale_to_bcp47
 from plugin.writer.locale import grammar_proofread_locale as gl
+
 
 def _uno_locale(lang: str, country: str) -> Any:
     return SimpleNamespace(Language=lang, Country=country, Variant="")
 
+
 @pytest.mark.parametrize(
     "value, value_2, expected, value_3, value_4, expected_2",
-    [
-        pytest.param("de", "AT", "de-DE", "de", "DE", "de-DE", id="test_normalize_german_regional"),
-        pytest.param("zh", "CN", "zh-CN", "zh", "TW", "zh-TW", id="test_normalize_chinese"),
-        pytest.param("pt", "BR", "pt-BR", "pt", "PT", "pt-BR", id="test_normalize_pt_any_region_to_brazil"),
-    ],
+    [pytest.param("de", "AT", "de-DE", "de", "DE", "de-DE", id="test_normalize_german_regional"), pytest.param("zh", "CN", "zh-CN", "zh", "TW", "zh-TW", id="test_normalize_chinese"), pytest.param("pt", "BR", "pt-BR", "pt", "PT", "pt-BR", id="test_normalize_pt_any_region_to_brazil")],
 )
 def test_normalize_german_regional(value, value_2, expected, value_3, value_4, expected_2) -> None:
     assert normalize_uno_locale_to_bcp47(_uno_locale(value, value_2)) == expected
     assert normalize_uno_locale_to_bcp47(_uno_locale(value_3, value_4)) == expected_2
+
 
 def test_normalize_english_choices() -> None:
     assert normalize_uno_locale_to_bcp47(_uno_locale("en", "US")) == "en-US"
@@ -65,10 +59,7 @@ def test_trailing_closers_cover_unicode_pe_pf() -> None:
     import sys
     import unicodedata
 
-    missing = sorted(
-        ch for ch in map(chr, range(sys.maxunicode + 1))
-        if unicodedata.category(ch) in ("Pe", "Pf") and ch not in gl.GRAMMAR_TRAILING_CLOSERS
-    )
+    missing = sorted(ch for ch in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(ch) in ("Pe", "Pf") and ch not in gl.GRAMMAR_TRAILING_CLOSERS)
     assert missing == []
 
 
@@ -83,26 +74,17 @@ def test_fingerprint_for_text() -> None:
 
 @pytest.mark.parametrize("provider", ("harper", "languagetool", "vale"))
 def test_grammar_max_in_flight_local_providers_always_one(provider: str) -> None:
-    with (
-        patch("plugin.framework.config.get_config", return_value=4),
-        patch("plugin.writer.locale.grammar_settings.provider", return_value=provider),
-    ):
+    with patch("plugin.framework.config.get_config", return_value=4), patch("plugin.writer.locale.grammar_settings.provider", return_value=provider):
         assert gl.grammar_max_in_flight() == 1
 
 
 def test_grammar_max_in_flight_llm_uses_config() -> None:
-    with (
-        patch("plugin.framework.config.get_config", return_value=4),
-        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
-    ):
+    with patch("plugin.framework.config.get_config", return_value=4), patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"):
         assert gl.grammar_max_in_flight() == 4
 
 
 def test_grammar_max_in_flight_llm_clamps_to_hard_cap() -> None:
-    with (
-        patch("plugin.framework.config.get_config", return_value=99),
-        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
-    ):
+    with patch("plugin.framework.config.get_config", return_value=99), patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"):
         assert gl.grammar_max_in_flight() == gl.GRAMMAR_MAX_IN_FLIGHT
 
 
@@ -182,19 +164,7 @@ def test_split_sentence_chunks_by_separator_regex_whitespace() -> None:
     assert gl.split_sentence_chunks_by_separator_regex("ab  cd", gl.GRAMMAR_WHITESPACE_RUN_RE) == [(0, "ab  "), (4, "cd")]
 
 
-@pytest.mark.parametrize(
-    "locale_key, expected",
-    [
-        ("th-TH", True),
-        ("lo-LA", True),
-        ("km-KH", True),
-        ("en-US", False),
-        ("loz-ZM", False),
-        ("kmr-TR", False),
-        ("thai", False),
-        ("", False),
-    ],
-)
+@pytest.mark.parametrize("locale_key, expected", [("th-TH", True), ("lo-LA", True), ("km-KH", True), ("en-US", False), ("loz-ZM", False), ("kmr-TR", False), ("thai", False), ("", False)])
 def test_is_whitespace_sentence_locale(locale_key: str, expected: bool) -> None:
     assert gl.is_whitespace_sentence_locale(locale_key) is expected
 

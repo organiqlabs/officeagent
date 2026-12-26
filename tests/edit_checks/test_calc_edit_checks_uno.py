@@ -14,25 +14,7 @@ from typing import Any
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory
-from tests.edit_checks.calc import (
-    APPLY_FILTER,
-    CALC_ACTIONS,
-    CALC_APP,
-    CLEAR_FILTER,
-    COPY_BLOCK,
-    INSERT_ROW,
-    MERGE_CELLS,
-    REPLACE_TEXT,
-    SHEET_CREATE,
-    SORT_RANGE,
-    Allowed,
-    CalcSnap,
-    _rename_sheet_in_snap,
-    build_basic_document,
-    calc_differences,
-    calc_save_differences,
-    calc_snapshot,
-)
+from tests.edit_checks.calc import APPLY_FILTER, CALC_ACTIONS, CALC_APP, CLEAR_FILTER, COPY_BLOCK, INSERT_ROW, MERGE_CELLS, REPLACE_TEXT, SHEET_CREATE, SORT_RANGE, Allowed, CalcSnap, _rename_sheet_in_snap, build_basic_document, calc_differences, calc_save_differences, calc_snapshot
 from tests.edit_checks.calc_faults import PLANTED_FAULTS
 from tests.edit_checks.core import Action, CheckName, Failure, check_edits, classify_known_failures, run_with_fault
 from tests.testing_utils import reset_native_doc
@@ -54,23 +36,13 @@ _KNOWN_FAILURE_LINES: dict[tuple[str, CheckName], tuple[str, ...]] = {
     ("write_text_007", "undo"): ("by_sheet.Sales.cells.H1: '<absent>' -> {'formula': '',",),
     ("sheet_copy", "neighbours"): ("by_sheet.CostsCopy.cells.C1.", "by_sheet.CostsCopy.cells.D1."),
     ("sheet_copy", "undo"): ("expected 1 undo step, got 2 (",),
-    ("sheet_delete", "undo"): (
-        "by_sheet.Summary.cells.C",
-        "by_sheet.Summary.cells.D",
-        "by_sheet.Summary.pivots: length 1 -> 0",
-    ),
+    ("sheet_delete", "undo"): ("by_sheet.Summary.cells.C", "by_sheet.Summary.cells.D", "by_sheet.Summary.pivots: length 1 -> 0"),
 }
 
 
 def _unexpected_known_lines(failures: Sequence[Failure]) -> list[str]:
     """Lines of known failures that differ from the recorded diagnostics."""
-    return [
-        f"{failure.action} [{failure.check}]: {line}"
-        for failure in failures
-        if (failure.action, failure.check) in KNOWN_FAILURES
-        for line in failure.details.splitlines()
-        if not line.startswith(_KNOWN_FAILURE_LINES.get((failure.action, failure.check), ()))
-    ]
+    return [f"{failure.action} [{failure.check}]: {line}" for failure in failures if (failure.action, failure.check) in KNOWN_FAILURES for line in failure.details.splitlines() if not line.startswith(_KNOWN_FAILURE_LINES.get((failure.action, failure.check), ()))]
 
 
 @dataclass(frozen=True)
@@ -87,9 +59,7 @@ def _rebuild(ctx: Any, doc: Any) -> None:
     build_basic_document(ctx, doc)
 
 
-def _ensure_baseline(
-    ctx: Any, doc: Any, actions: Sequence[Action[CalcSnap, Allowed]]
-) -> _BaselineResult:
+def _ensure_baseline(ctx: Any, doc: Any, actions: Sequence[Action[CalcSnap, Allowed]]) -> _BaselineResult:
     """Run *actions* once per UNO context, caching save snapshots and per-action results."""
     _rebuild(ctx, doc)
     base_open = calc_snapshot(doc)
@@ -104,9 +74,7 @@ def _ensure_baseline(
             _rebuild(ctx, doc)
         else:
             doc.getUndoManager().clear()
-        assert action.make(base_open, random.Random(_SEED)) is not None, (
-            f"{action.name}.make() returned None on the basic document"
-        )
+        assert action.make(base_open, random.Random(_SEED)) is not None, f"{action.name}.make() returned None on the basic document"
         ran_names.append(action.name)
         act_failures = check_edits(ctx, doc, CALC_APP, [action], seed=_SEED, initial_saved=base_saved)
         all_failures.extend(act_failures)
@@ -114,13 +82,7 @@ def _ensure_baseline(
         needs_rebuild = any(f.check in ("undo", "refused") for f in act_failures)
 
     _BASELINE_CACHE[id(ctx)] = (base_saved, by_action)
-    return _BaselineResult(
-        base_saved=base_saved,
-        by_action=by_action,
-        ran_names=ran_names,
-        all_failures=all_failures,
-        needs_rebuild=needs_rebuild,
-    )
+    return _BaselineResult(base_saved=base_saved, by_action=by_action, ran_names=ran_names, all_failures=all_failures, needs_rebuild=needs_rebuild)
 
 
 @native_test(timeout=240)
@@ -164,15 +126,11 @@ def test_calc_planted_faults_uno(ctx: Any) -> None:
                 _rebuild(ctx, doc)
             else:
                 doc.getUndoManager().clear()
-            failures = run_with_fault(
-                ctx, doc, CALC_APP, fault, seed=_SEED, initial_saved=base_saved
-            )
+            failures = run_with_fault(ctx, doc, CALC_APP, fault, seed=_SEED, initial_saved=base_saved)
             needs_rebuild = any(f.check in ("undo", "refused") for f in failures)
             caught = {f.check for f in failures}
             if not (caught & fault.caught_by):
-                fault_problems.append(
-                    f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})"
-                )
+                fault_problems.append(f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})")
 
     assert not fault_problems, "planted fault check failures:\n" + "\n".join(fault_problems)
 
@@ -182,12 +140,8 @@ def test_calc_insert_then_sort_chain_uno(ctx: Any) -> None:
     """A row insert followed by a sort still finds SalesData and the moved rows."""
     with TestingFactory.native_doc(ctx, doc_type="calc", hidden=False) as doc:
         _rebuild(ctx, doc)
-        failures = check_edits(
-            ctx, doc, CALC_APP, [INSERT_ROW, SORT_RANGE], seed=_SEED, check_save=False
-        )
-    assert not failures, "insert-then-sort chain failures:\n" + "\n".join(
-        f"{item.action} [{item.check}]: {item.details}" for item in failures
-    )
+        failures = check_edits(ctx, doc, CALC_APP, [INSERT_ROW, SORT_RANGE], seed=_SEED, check_save=False)
+    assert not failures, "insert-then-sort chain failures:\n" + "\n".join(f"{item.action} [{item.check}]: {item.details}" for item in failures)
 
 
 @native_test
@@ -205,9 +159,7 @@ def test_calc_snapshot_stable_uno(ctx: Any) -> None:
     assert "QtyBlock" in {item["name"] for item in first["names"]}
     assert first["by_sheet"]["Sales"]["charts"]
     assert first["by_sheet"]["Summary"]["pivots"]
-    assert first["by_sheet"]["Sales"]["validation"] == [
-        {"cell": "A2", "type": "LIST", "formula1": '"Apples";"Pears";"Plums"', "operator": "NONE"}
-    ]
+    assert first["by_sheet"]["Sales"]["validation"] == [{"cell": "A2", "type": "LIST", "formula1": '"Apples";"Pears";"Plums"', "operator": "NONE"}]
     assert "A5" in third["by_sheet"]["Costs"]["cells"]
 
 
@@ -233,24 +185,13 @@ def _look(**overrides: Any) -> dict[str, Any]:
 
 
 def _cell(formula: str, data: Any, shown: str, *, cell_type: str = "VALUE", look: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {
-        "formula": formula,
-        "data": data,
-        "type": cell_type,
-        "error": 0,
-        "shown": shown,
-        "array": None,
-        "look": _look() if look is None else look,
-    }
+    return {"formula": formula, "data": data, "type": cell_type, "error": 0, "shown": shown, "array": None, "look": _look() if look is None else look}
 
 
 def _sheet() -> dict[str, Any]:
     return {
         "used": "A1:B2",
-        "cells": {
-            "A1": _cell("Item", "Item", "Item", cell_type="TEXT"),
-            "B2": _cell("3", 3.0, "3"),
-        },
+        "cells": {"A1": _cell("Item", "Item", "Item", cell_type="TEXT"), "B2": _cell("3", 3.0, "3")},
         "merges": [],
         "col_widths": [(0, 4000)],
         "default_width": 2258,
@@ -270,12 +211,7 @@ def _sheet() -> dict[str, Any]:
 
 
 def _snap() -> dict[str, Any]:
-    return {
-        "sheets": [{"name": "Sales", "visible": True, "protected": False}],
-        "names": [{"scope": "global", "name": "QtyBlock", "content": "$Sales.$B$2", "base": ("Sales", 0, 0)}],
-        "databases": [],
-        "by_sheet": {"Sales": _sheet()},
-    }
+    return {"sheets": [{"name": "Sales", "visible": True, "protected": False}], "names": [{"scope": "global", "name": "QtyBlock", "content": "$Sales.$B$2", "base": ("Sales", 0, 0)}], "databases": [], "by_sheet": {"Sales": _sheet()}}
 
 
 @native_test
@@ -297,9 +233,7 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
     assert calc_differences(before, look_after, Allowed(look=frozenset({("Sales", "B2")}))) != []
 
     blank = copy.deepcopy(before)
-    blank["by_sheet"]["Sales"]["cells"]["C9"] = _cell(
-        "", "", "", cell_type="EMPTY", look=_look(borders=((50, 0),) * 4, CharPosture="ITALIC", CharHeight=30.0, IsTextWrapped=True)
-    )
+    blank["by_sheet"]["Sales"]["cells"]["C9"] = _cell("", "", "", cell_type="EMPTY", look=_look(borders=((50, 0),) * 4, CharPosture="ITALIC", CharHeight=30.0, IsTextWrapped=True))
     assert calc_differences(before, blank, None) != []
 
     open_1 = copy.deepcopy(before)
@@ -338,9 +272,7 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
     assert calc_save_differences([before, bold_open], before, bold_saved) != []
 
     new_open = copy.deepcopy(before)
-    new_open["by_sheet"]["Sales"]["cells"]["A6"] = _cell(
-        "007", "007", "007", cell_type="TEXT", look=_look(CharWeight=150.0, number_format="@")
-    )
+    new_open["by_sheet"]["Sales"]["cells"]["A6"] = _cell("007", "007", "007", cell_type="TEXT", look=_look(CharWeight=150.0, number_format="@"))
     new_saved = copy.deepcopy(new_open)
     new_saved["by_sheet"]["Sales"]["cells"]["A6"] = _cell("007", "007", "7", cell_type="TEXT")
     assert calc_save_differences([before, new_open], before, new_saved) != []
@@ -361,19 +293,9 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
     print_open_1 = copy.deepcopy(print_open_0)
     print_open_1["by_sheet"]["Sales"]["print_areas"] = [("Sales", 0, 1, 3, 4)]
     print_saved_0 = copy.deepcopy(print_open_0)
-    print_saved_0["names"].append({
-        "scope": "Sales",
-        "name": "_xlnm.Print_Area",
-        "content": "$Sales.$A$1:$D$4",
-        "base": ("Sales", 0, 0),
-    })
+    print_saved_0["names"].append({"scope": "Sales", "name": "_xlnm.Print_Area", "content": "$Sales.$A$1:$D$4", "base": ("Sales", 0, 0)})
     print_saved_1 = copy.deepcopy(print_open_1)
-    print_saved_1["names"].append({
-        "scope": "Sales",
-        "name": "_xlnm.Print_Area",
-        "content": "$Sales.$A$2:$D$5",
-        "base": ("Sales", 0, 0),
-    })
+    print_saved_1["names"].append({"scope": "Sales", "name": "_xlnm.Print_Area", "content": "$Sales.$A$2:$D$5", "base": ("Sales", 0, 0)})
     assert calc_save_differences([print_open_0, print_open_1], print_saved_0, print_saved_1) == []
     builtin_saved_0 = copy.deepcopy(print_saved_0)
     builtin_saved_0["names"][-1]["name"] = "Excel_BuiltIn_Print_Area"
@@ -423,67 +345,53 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
         sheet["cells"] = cells
         sheet["comments"] = [{"cell": "A2", "author": "A", "text": "Check apples"}]
         sheet["charts"] = []
-        return {
-            "sheets": [{"name": "Sales", "visible": True, "protected": False}],
-            "names": [],
-            "databases": [{"name": "SalesData", "area": ("Sales", 0, 0, 3, 3)}],
-            "by_sheet": {"Sales": sheet},
-        }
+        return {"sheets": [{"name": "Sales", "visible": True, "protected": False}], "names": [], "databases": [{"name": "SalesData", "area": ("Sales", 0, 0, 3, 3)}], "by_sheet": {"Sales": sheet}}
 
     # Text Q1 in the sort range must still count as landed after the rows move.
-    q1_before = _sort_sheet({
-        "C2": _cell("Q1", "Q1", "Q1", cell_type="TEXT"),
-        "C3": _cell("Q2", "Q2", "Q2", cell_type="TEXT"),
-        "C4": _cell("Q3", "Q3", "Q3", cell_type="TEXT"),
-        "D2": _cell("4.5", 4.5, "4.5"),
-        "D3": _cell("10", 10.0, "10"),
-        "D4": _cell("6", 6.0, "6"),
-    })
+    q1_before = _sort_sheet({"C2": _cell("Q1", "Q1", "Q1", cell_type="TEXT"), "C3": _cell("Q2", "Q2", "Q2", cell_type="TEXT"), "C4": _cell("Q3", "Q3", "Q3", cell_type="TEXT"), "D2": _cell("4.5", 4.5, "4.5"), "D3": _cell("10", 10.0, "10"), "D4": _cell("6", 6.0, "6")})
     q1_sorted = copy.deepcopy(q1_before)
-    q1_sorted["by_sheet"]["Sales"]["cells"].update({
-        "A2": _cell("Plums", "Plums", "Plums", cell_type="TEXT"),
-        "B2": _cell("2", 2.0, "2"),
-        "C2": _cell("Q3", "Q3", "Q3", cell_type="TEXT"),
-        "D2": _cell("6", 6.0, "6"),
-        "A3": _cell("Apples", "Apples", "Apples", cell_type="TEXT"),
-        "B3": _cell("3", 3.0, "3"),
-        "C3": _cell("Q1", "Q1", "Q1", cell_type="TEXT"),
-        "D3": _cell("4.5", 4.5, "4.5"),
-        "A4": _cell("Pears", "Pears", "Pears", cell_type="TEXT"),
-        "B4": _cell("5", 5.0, "5"),
-        "C4": _cell("Q2", "Q2", "Q2", cell_type="TEXT"),
-        "D4": _cell("10", 10.0, "10"),
-    })
+    q1_sorted["by_sheet"]["Sales"]["cells"].update(
+        {
+            "A2": _cell("Plums", "Plums", "Plums", cell_type="TEXT"),
+            "B2": _cell("2", 2.0, "2"),
+            "C2": _cell("Q3", "Q3", "Q3", cell_type="TEXT"),
+            "D2": _cell("6", 6.0, "6"),
+            "A3": _cell("Apples", "Apples", "Apples", cell_type="TEXT"),
+            "B3": _cell("3", 3.0, "3"),
+            "C3": _cell("Q1", "Q1", "Q1", cell_type="TEXT"),
+            "D3": _cell("4.5", 4.5, "4.5"),
+            "A4": _cell("Pears", "Pears", "Pears", cell_type="TEXT"),
+            "B4": _cell("5", 5.0, "5"),
+            "C4": _cell("Q2", "Q2", "Q2", cell_type="TEXT"),
+            "D4": _cell("10", 10.0, "10"),
+        }
+    )
     q1_sorted["by_sheet"]["Sales"]["comments"] = [{"cell": "A3", "author": "A", "text": "Check apples"}]
     q1_call = SORT_RANGE.make(q1_before, random.Random(7))
     assert q1_call is not None
     assert q1_call.landed(q1_before, q1_sorted)
 
     # LibreOffice keeps $E$1 when it sorts, so the landed check must keep that absolute row.
-    abs_before = _sort_sheet({
-        "C2": _cell("1.5", 1.5, "1.5"),
-        "C3": _cell("2", 2.0, "2"),
-        "C4": _cell("3", 3.0, "3"),
-        "D2": _cell("=B2*$E$1", 6.0, "6", cell_type="FORMULA"),
-        "D3": _cell("=B3*$E$1", 10.0, "10", cell_type="FORMULA"),
-        "D4": _cell("=B4*$E$1", 4.0, "4", cell_type="FORMULA"),
-        "E1": _cell("2", 2.0, "2"),
-    })
+    abs_before = _sort_sheet(
+        {"C2": _cell("1.5", 1.5, "1.5"), "C3": _cell("2", 2.0, "2"), "C4": _cell("3", 3.0, "3"), "D2": _cell("=B2*$E$1", 6.0, "6", cell_type="FORMULA"), "D3": _cell("=B3*$E$1", 10.0, "10", cell_type="FORMULA"), "D4": _cell("=B4*$E$1", 4.0, "4", cell_type="FORMULA"), "E1": _cell("2", 2.0, "2")}
+    )
     abs_sorted = copy.deepcopy(abs_before)
-    abs_sorted["by_sheet"]["Sales"]["cells"].update({
-        "A2": _cell("Plums", "Plums", "Plums", cell_type="TEXT"),
-        "B2": _cell("2", 2.0, "2"),
-        "C2": _cell("3", 3.0, "3"),
-        "D2": _cell("=B2*$E$1", 4.0, "4", cell_type="FORMULA"),
-        "A3": _cell("Apples", "Apples", "Apples", cell_type="TEXT"),
-        "B3": _cell("3", 3.0, "3"),
-        "C3": _cell("1.5", 1.5, "1.5"),
-        "D3": _cell("=B3*$E$1", 6.0, "6", cell_type="FORMULA"),
-        "A4": _cell("Pears", "Pears", "Pears", cell_type="TEXT"),
-        "B4": _cell("5", 5.0, "5"),
-        "C4": _cell("2", 2.0, "2"),
-        "D4": _cell("=B4*$E$1", 10.0, "10", cell_type="FORMULA"),
-    })
+    abs_sorted["by_sheet"]["Sales"]["cells"].update(
+        {
+            "A2": _cell("Plums", "Plums", "Plums", cell_type="TEXT"),
+            "B2": _cell("2", 2.0, "2"),
+            "C2": _cell("3", 3.0, "3"),
+            "D2": _cell("=B2*$E$1", 4.0, "4", cell_type="FORMULA"),
+            "A3": _cell("Apples", "Apples", "Apples", cell_type="TEXT"),
+            "B3": _cell("3", 3.0, "3"),
+            "C3": _cell("1.5", 1.5, "1.5"),
+            "D3": _cell("=B3*$E$1", 6.0, "6", cell_type="FORMULA"),
+            "A4": _cell("Pears", "Pears", "Pears", cell_type="TEXT"),
+            "B4": _cell("5", 5.0, "5"),
+            "C4": _cell("2", 2.0, "2"),
+            "D4": _cell("=B4*$E$1", 10.0, "10", cell_type="FORMULA"),
+        }
+    )
     abs_sorted["by_sheet"]["Sales"]["comments"] = [{"cell": "A3", "author": "A", "text": "Check apples"}]
     abs_call = SORT_RANGE.make(abs_before, random.Random(7))
     assert abs_call is not None
@@ -535,9 +443,7 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
     xlsx_saved_0 = copy.deepcopy(before)
     del xlsx_saved_0["names"][0]["base"]
     xlsx_open_1 = copy.deepcopy(before)
-    xlsx_open_1["names"].append(
-        {"scope": "global", "name": "New", "content": "$Sales.$A$1", "base": ("Sales", 0, 0)}
-    )
+    xlsx_open_1["names"].append({"scope": "global", "name": "New", "content": "$Sales.$A$1", "base": ("Sales", 0, 0)})
     xlsx_saved_1 = copy.deepcopy(xlsx_saved_0)
     xlsx_saved_1["names"].append({"scope": "global", "name": "New", "content": "$Sales.$A$1"})
     assert calc_save_differences([before, xlsx_open_1], xlsx_saved_0, xlsx_saved_1) == []
@@ -596,9 +502,7 @@ def test_calc_differences_allowances_uno(ctx: Any) -> None:
     assert not merge_call.landed(merge_view, merge_after)
 
     assert len(_unexpected_known_lines([Failure("undo", "sheet_delete", "undo list is empty after edit")])) == 1
-    assert not _unexpected_known_lines(
-        [Failure("undo", "sheet_delete", "by_sheet.Summary.pivots: length 1 -> 0 ([None] -> [])")]
-    )
+    assert not _unexpected_known_lines([Failure("undo", "sheet_delete", "by_sheet.Summary.pivots: length 1 -> 0 ([None] -> [])")])
 
     rename_before = _with_formula(_three_sheets(before), '=Costs.B2&"Costs.B2"&OtherCosts.B2&ÜCosts.B2')
     renamed = _rename_sheet_in_snap(rename_before, "Costs", "CostsX")

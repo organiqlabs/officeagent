@@ -59,23 +59,13 @@ class TestPickSolver:
     def test_named_engine_wins(self) -> None:
         custom = _FakeSolver("com.example.CustomSolver")
         coinmp = _FakeSolver("com.sun.star.comp.Calc.CoinMPSolver")
-        smgr = _FakeSmgr(
-            {
-                "com.example.CustomSolver": custom,
-                "com.sun.star.comp.Calc.CoinMPSolver": coinmp,
-            }
-        )
+        smgr = _FakeSmgr({"com.example.CustomSolver": custom, "com.sun.star.comp.Calc.CoinMPSolver": coinmp})
         picked = pick_solver(smgr, object(), "com.example.CustomSolver")
         assert picked == (custom, "com.example.CustomSolver")
 
     def test_missing_named_engine_falls_back_to_coinmp(self) -> None:
         coinmp = _FakeSolver("com.sun.star.comp.Calc.CoinMPSolver")
-        smgr = _FakeSmgr(
-            {
-                "com.example.MissingSolver": None,
-                "com.sun.star.comp.Calc.CoinMPSolver": coinmp,
-            }
-        )
+        smgr = _FakeSmgr({"com.example.MissingSolver": None, "com.sun.star.comp.Calc.CoinMPSolver": coinmp})
         picked = pick_solver(smgr, object(), "com.example.MissingSolver")
         assert picked == (coinmp, "com.sun.star.comp.Calc.CoinMPSolver")
 
@@ -85,14 +75,7 @@ class TestPickSolver:
         swarm_solver = _FakeSolver("com.sun.star.comp.Calc.SwarmSolver")
         swarm = _FakeFactory("com.sun.star.comp.Calc.SwarmSolver", swarm_solver)
 
-        smgr = _FakeSmgr(
-            {
-                "com.sun.star.sheet.SolverLinear": None,
-                "com.sun.star.comp.Calc.CoinMPSolver": RuntimeError("no libsolverlo"),
-                "com.sun.star.comp.Calc.LpsolveSolver": None,
-            },
-            factories=[deps, sco, swarm],
-        )
+        smgr = _FakeSmgr({"com.sun.star.sheet.SolverLinear": None, "com.sun.star.comp.Calc.CoinMPSolver": RuntimeError("no libsolverlo"), "com.sun.star.comp.Calc.LpsolveSolver": None}, factories=[deps, sco, swarm])
         picked = pick_solver(smgr, object(), "com.sun.star.sheet.Solver")
         assert picked == (swarm_solver, "enumeration:com.sun.star.comp.Calc.SwarmSolver")
         assert not deps.called
@@ -106,12 +89,7 @@ class TestPickSolver:
 
     def test_generic_java_nlp_allowed_when_explicitly_named(self) -> None:
         deps = _FakeSolver("com.sun.star.comp.Calc.NLPSolver.DEPSSolverImpl")
-        smgr = _FakeSmgr(
-            {
-                "com.sun.star.comp.Calc.NLPSolver.DEPS": None,
-                "com.sun.star.sheet.Solver": deps,
-            }
-        )
+        smgr = _FakeSmgr({"com.sun.star.comp.Calc.NLPSolver.DEPS": None, "com.sun.star.sheet.Solver": deps})
         picked = pick_solver(smgr, object(), "com.sun.star.comp.Calc.NLPSolver.DEPS")
         assert picked == (deps, "com.sun.star.sheet.Solver")
 

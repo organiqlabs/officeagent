@@ -12,34 +12,17 @@ from typing import Any, cast
 import uno
 
 from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
-from plugin.framework.doc_type import (
-    CALC_DOCUMENT_SERVICE,
-    DRAW_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    TEXT_DOCUMENT_SERVICE,
-    WEB_DOCUMENT_SERVICE,
-)
+from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, WEB_DOCUMENT_SERVICE
 from plugin.framework.logging import log
 from plugin.framework.menu_icon_dpi import STOCK_ACTION_ICONS, load_menu_graphic
 from plugin.framework.queue_executor import Policy, main
 from plugin.framework.thread_guard import background
-from plugin.framework.uno_context import (
-    get_ctx,
-    get_service_manager,
-    uno_same,
-)
+from plugin.framework.uno_context import get_ctx, get_service_manager, uno_same
 
 _DISPATCH_PROTOCOL = f"{EXTENSION_ID_WRITERAGENT}:"
 
 # LO document modules whose menubars show WriterAgent commands (Addons.xcu Context); each has its own ImageManager.
-_IMAGE_MANAGER_MODULES = (
-    TEXT_DOCUMENT_SERVICE,
-    WEB_DOCUMENT_SERVICE,
-    "com.sun.star.text.GlobalDocument",
-    CALC_DOCUMENT_SERVICE,
-    IMPRESS_DOCUMENT_SERVICE,
-    DRAW_DOCUMENT_SERVICE,
-)
+_IMAGE_MANAGER_MODULES = (TEXT_DOCUMENT_SERVICE, WEB_DOCUMENT_SERVICE, "com.sun.star.text.GlobalDocument", CALC_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE)
 
 
 def command_from_dispatch_url(url: Any) -> str:
@@ -95,11 +78,7 @@ class MenuStatusPublisher:
     def _drop_status_listeners(self, pairs: list[tuple[Any, Any]]) -> None:
         # Caller holds self._lock.
         # Match listeners with uno_same and Complete URL, not identity (is).
-        self.listeners[:] = [
-            (lstnr, u)
-            for lstnr, u in self.listeners
-            if not any(uno_same(lstnr, fl) and u.Complete == fu.Complete for fl, fu in pairs)
-        ]
+        self.listeners[:] = [(lstnr, u) for lstnr, u in self.listeners if not any(uno_same(lstnr, fl) and u.Complete == fu.Complete for fl, fu in pairs)]
 
     def _prune_failed_status_listeners(self, failed: list[tuple[Any, Any]]) -> None:
         with self._lock:
@@ -154,11 +133,7 @@ class MenuStatusPublisher:
             except Exception as e:
                 # UNO boundary: listener.statusChanged callback
                 failed.append((listener, url))
-                log.warning(
-                    "publish: failed to fire status event for %s: %s",
-                    command,
-                    e,
-                )
+                log.warning("publish: failed to fire status event for %s: %s", command, e)
         if failed:
             # Prune failed listeners on the main thread; uno_same is main-thread-only.
             # bound_scope=None so Stop does not cancel UI maintenance.
@@ -182,9 +157,7 @@ class MenuIcons:
         self._icon_apply_stamp = None
 
     @staticmethod
-    def _icon_apply_signature(
-        icon_cmds: dict[str, tuple[str, str]], px: int
-    ) -> tuple[tuple[tuple[str, str], ...], int]:
+    def _icon_apply_signature(icon_cmds: dict[str, tuple[str, str]], px: int) -> tuple[tuple[tuple[str, str], ...], int]:
         return (tuple(sorted((url, prefix) for url, (_mod, prefix) in icon_cmds.items())), px)
 
     def _collect_icon_commands(self) -> dict[str, tuple[str, str]]:
@@ -192,10 +165,7 @@ class MenuIcons:
 
         Returns ``{command_url: (module_name, icon)}``, where ``icon`` is a stock URL or a PNG prefix.
         """
-        result: dict[str, tuple[str, str]] = {
-            f"{_DISPATCH_PROTOCOL}{action}": (action.split(".", 1)[0], icon)
-            for action, icon in STOCK_ACTION_ICONS.items()
-        }
+        result: dict[str, tuple[str, str]] = {f"{_DISPATCH_PROTOCOL}{action}": (action.split(".", 1)[0], icon) for action, icon in STOCK_ACTION_ICONS.items()}
         try:
             from plugin._manifest import MODULES
         except ImportError:
@@ -224,11 +194,7 @@ class MenuIcons:
             if not icon_cmds:
                 return
 
-            from plugin.framework.menu_icon_dpi import (
-                image_type_for_pixel_size,
-                menu_icon_filename,
-                resolve_menu_icon_pixel_size,
-            )
+            from plugin.framework.menu_icon_dpi import image_type_for_pixel_size, menu_icon_filename, resolve_menu_icon_pixel_size
 
             # One-shot DPI probe → pixel size (16 at 1×, 32 on HiDPI).
             # A probe miss caches 32 until a real VCL DPI reading. Warm
@@ -286,12 +252,7 @@ class MenuIcons:
                                 except Exception as e:
                                     # UNO boundary: XImageManager image insertion/replacement
                                     apply_failed = True
-                                    log.warning(
-                                        "MenuIcons.apply: failed to insert/replace image for %s type=%s: %s",
-                                        cmd,
-                                        itype,
-                                        e,
-                                    )
+                                    log.warning("MenuIcons.apply: failed to insert/replace image for %s type=%s: %s", cmd, itype, e)
                 except Exception as e:
                     # UNO boundary: ModuleUIConfigurationManagerSupplier / getImageManager
                     apply_failed = True

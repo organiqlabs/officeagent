@@ -86,9 +86,7 @@ def test_delete_sheet_referenced_by_formula_requires_confirm_uno(ctx, doc):
     named_ranges = doc.NamedRanges
     if named_ranges.hasByName("RelSrc"):
         named_ranges.removeByName("RelSrc")
-    assert _execute_calc_tool(
-        doc, ctx, "named_range_add", {"name": "RelSrc", "content": "$A$2", "base_cell": "Src.A1"}
-    ).get("status") == "ok"
+    assert _execute_calc_tool(doc, ctx, "named_range_add", {"name": "RelSrc", "content": "$A$2", "base_cell": "Src.A1"}).get("status") == "ok"
     sheet1 = sheets.getByName("Sheet1")
     sheet1.getCellRangeByName("B1").setFormula("=Src.A1*2")
     sheet1.getCellRangeByName("B2").setFormula("=SUM(SrcDB)")
@@ -154,21 +152,11 @@ def test_delete_sheet_referenced_by_chart_and_pivot_requires_confirm_uno(ctx, do
     sheet1.getCellRangeByName("A1:B3").setDataArray((("Cat", "Val"), ("A", 70), ("B", 80)))
     src.getCellRangeByName("A1:B3").setDataArray((("Cat", "Val"), ("A", 1), ("B", 2)))
 
-    assert (
-        _execute_calc_tool(
-            doc,
-            ctx,
-            "chart_upsert",
-            {"name": "SrcChart", "sheet": "Sheet1", "data_range": "Src.A1:B3", "chart_type": "bar"},
-        ).get("status")
-        == "ok"
-    )
+    assert _execute_calc_tool(doc, ctx, "chart_upsert", {"name": "SrcChart", "sheet": "Sheet1", "data_range": "Src.A1:B3", "chart_type": "bar"}).get("status") == "ok"
 
     # Separate-series chart whose categories live on Sheet1 and values live on Src.
     charts = sheet1.getCharts()
-    charts.addNewByName(
-        "SplitChart", Rectangle(1000, 1000, 8000, 6000), (sheet1.getCellRangeByName("A1:B3").getRangeAddress(),), True, True
-    )
+    charts.addNewByName("SplitChart", Rectangle(1000, 1000, 8000, 6000), (sheet1.getCellRangeByName("A1:B3").getRangeAddress(),), True, True)
     split_doc = charts.getByName("SplitChart").getEmbeddedObject()
     dp_chart = split_doc.getDataProvider()
     ds = split_doc.getFirstDiagram().getCoordinateSystems()[0].getChartTypes()[0].getDataSeries()[0]
@@ -179,31 +167,12 @@ def test_delete_sheet_referenced_by_chart_and_pivot_requires_confirm_uno(ctx, do
             new_seq.Role = vals.Role
             seq.setValues(new_seq)
 
-    assert (
-        _execute_calc_tool(
-            doc,
-            ctx,
-            "pivot_table_create",
-            {
-                "name": "SrcPivot",
-                "source_range": "A1:B3",
-                "source_sheet": "Src",
-                "destination_sheet": "Sheet1",
-                "destination_cell": "E1",
-                "row_fields": ["Cat"],
-                "data_fields": ["Val"],
-            },
-        ).get("status")
-        == "ok"
-    )
+    assert _execute_calc_tool(doc, ctx, "pivot_table_create", {"name": "SrcPivot", "source_range": "A1:B3", "source_sheet": "Src", "destination_sheet": "Sheet1", "destination_cell": "E1", "row_fields": ["Cat"], "data_fields": ["Val"]}).get("status") == "ok"
 
     refused = _execute_calc_tool(doc, ctx, "sheet_delete", {"sheet": "Src"})
     assert refused.get("status") == "error" and refused.get("code") == "REFS_WOULD_BREAK", refused
     details = refused.get("details", {})
-    assert details.get("broken_charts") == [
-        {"name": "SplitChart", "sheet": "Sheet1"},
-        {"name": "SrcChart", "sheet": "Sheet1"},
-    ], refused
+    assert details.get("broken_charts") == [{"name": "SplitChart", "sheet": "Sheet1"}, {"name": "SrcChart", "sheet": "Sheet1"}], refused
     assert details.get("broken_pivots") == [{"name": "SrcPivot", "sheet": "Sheet1"}], refused
     assert sheets.hasByName("Src")
     # SrcChart still points at Src (sheet index 1), not Sheet1.
@@ -218,8 +187,5 @@ def test_delete_sheet_referenced_by_chart_and_pivot_requires_confirm_uno(ctx, do
     assert "now show another sheet's cells" in warn_msg, confirmed
     assert "keep their numbers until the next refresh" in warn_msg, confirmed
     assert "Ctrl+Z may not restore their source" in warn_msg, confirmed
-    assert confirmed.get("broken_charts") == [
-        {"name": "SplitChart", "sheet": "Sheet1"},
-        {"name": "SrcChart", "sheet": "Sheet1"},
-    ], confirmed
+    assert confirmed.get("broken_charts") == [{"name": "SplitChart", "sheet": "Sheet1"}, {"name": "SrcChart", "sheet": "Sheet1"}], confirmed
     assert confirmed.get("broken_pivots") == [{"name": "SrcPivot", "sheet": "Sheet1"}], confirmed

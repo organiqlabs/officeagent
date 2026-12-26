@@ -27,12 +27,7 @@ def should_auto_plot(*, helper: str, auto_plot: bool, task_hint: str | None) -> 
     return helper in AUTO_PLOT_ANALYSIS_HELPERS and (auto_plot or task_hint_implies_plot(task_hint))
 
 
-def apply_auto_plot_result(
-    result: dict[str, Any],
-    plot_result: dict[str, Any] | None,
-    uno_ctx: Any,
-    doc: Any,
-) -> dict[str, Any]:
+def apply_auto_plot_result(result: dict[str, Any], plot_result: dict[str, Any] | None, uno_ctx: Any, doc: Any) -> dict[str, Any]:
     """Attach plot result, run main-thread image insert, and record image_inserted, and plot_error on failure."""
     if plot_result is None:
         return result

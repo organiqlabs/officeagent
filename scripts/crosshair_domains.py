@@ -28,10 +28,7 @@ def _swap_code(target_fn: Any, stub_fn: Any) -> None:
     while hasattr(unwrapped, "__wrapped__"):
         unwrapped = unwrapped.__wrapped__
     target_code = unwrapped.__code__
-    stub_code = stub_fn.__code__.replace(
-        co_filename=target_code.co_filename,
-        co_firstlineno=target_code.co_firstlineno,
-    )
+    stub_code = stub_fn.__code__.replace(co_filename=target_code.co_filename, co_firstlineno=target_code.co_firstlineno)
     unwrapped.__code__ = stub_code
 
 
@@ -81,13 +78,7 @@ def _stub_parse_float_robust(val: Any) -> float:
     raise ValueError("Cannot parse symbolic type as float under CrossHair")
 
 
-def _stub_writeragent_exception_init(
-    self: Any,
-    message: Any,
-    *,
-    code: str | None = None,
-    details: dict[str, Any] | None = None,
-) -> None:
+def _stub_writeragent_exception_init(self: Any, message: Any, *, code: str | None = None, details: dict[str, Any] | None = None) -> None:
     text = "mock"
     Exception.__init__(self, text)
     self.message = text
@@ -98,20 +89,11 @@ def _stub_writeragent_exception_init(
 
 def _stub_format_error_payload(e: BaseException) -> dict[str, Any]:
     if getattr(e, "code", None) is not None and hasattr(e, "message"):
-        payload: dict[str, Any] = {
-            "status": "error",
-            "code": getattr(e, "code"),
-            "message": getattr(e, "message"),
-        }
+        payload: dict[str, Any] = {"status": "error", "code": getattr(e, "code"), "message": getattr(e, "message")}
         if getattr(e, "details", None):
             payload["details"] = getattr(e, "details")
         return payload
-    return {
-        "status": "error",
-        "code": "INTERNAL_ERROR",
-        "message": "mock",
-        "details": {"type": "ValueError"},
-    }
+    return {"status": "error", "code": "INTERNAL_ERROR", "message": "mock", "details": {"type": "ValueError"}}
 
 
 def _stub_format_error_message(e: BaseException) -> str:
@@ -177,75 +159,25 @@ def _stub_deal_sql_result_value_ok_crosshair(value: object) -> bool:
 def _stub_deal_ipc_dict_ok_crosshair(msg: object, allow_nested: bool = True) -> bool:
     from plugin.framework.deal_shim import ascii_bounded
 
-    return type(msg) is dict and len(msg) <= 4 and all(
-        type(k) is str
-        and ascii_bounded(k, 16)
-        and (
-            v is None
-            or (isinstance(v, str) and ascii_bounded(v, 16))
-            or (
-                allow_nested
-                and isinstance(v, dict)
-                and _stub_deal_ipc_dict_ok_crosshair(v, allow_nested=False)
-            )
-        )
-        for k, v in msg.items()
-    )
+    return type(msg) is dict and len(msg) <= 4 and all(type(k) is str and ascii_bounded(k, 16) and (v is None or (isinstance(v, str) and ascii_bounded(v, 16)) or (allow_nested and isinstance(v, dict) and _stub_deal_ipc_dict_ok_crosshair(v, allow_nested=False))) for k, v in msg.items())
 
 
 def _stub_deal_scrub_env_ok_crosshair(base: object) -> bool:
     from plugin.framework.deal_shim import str_bounded
 
-    return base is None or (
-        isinstance(base, dict)
-        and len(base) <= 1
-        and all(
-            isinstance(k, str)
-            and str_bounded(k, 2)
-            and isinstance(v, str)
-            and str_bounded(v, 4)
-            for k, v in base.items()
-        )
-    )
+    return base is None or (isinstance(base, dict) and len(base) <= 1 and all(isinstance(k, str) and str_bounded(k, 2) and isinstance(v, str) and str_bounded(v, 4) for k, v in base.items()))
 
 
 def _stub_deal_chunk_base_meta_ok_crosshair(base_meta: object) -> bool:
     from plugin.framework.deal_shim import ascii_bounded
 
-    return (
-        type(base_meta) is dict
-        and len(base_meta) <= 1
-        and all(
-            type(k) is str
-            and ascii_bounded(k, 16)
-            and (
-                v is None
-                or type(v) in (int, float, bool)
-                or (isinstance(v, str) and ascii_bounded(v, 16))
-            )
-            for k, v in base_meta.items()
-        )
-    )
+    return type(base_meta) is dict and len(base_meta) <= 1 and all(type(k) is str and ascii_bounded(k, 16) and (v is None or type(v) in (int, float, bool) or (isinstance(v, str) and ascii_bounded(v, 16))) for k, v in base_meta.items())
 
 
 def _stub_deal_sentences_spans_pre_crosshair(sentences: object) -> bool:
     from plugin.framework.deal_shim import ascii_bounded
 
-    return (
-        isinstance(sentences, list)
-        and len(sentences) <= 1
-        and all(
-            isinstance(s, tuple)
-            and len(s) == 3
-            and type(s[0]) is int
-            and type(s[1]) is int
-            and 0 <= s[0] <= 1
-            and 0 <= s[1] <= 1
-            and type(s[2]) is str
-            and ascii_bounded(s[2], 1)
-            for s in sentences
-        )
-    )
+    return isinstance(sentences, list) and len(sentences) <= 1 and all(isinstance(s, tuple) and len(s) == 3 and type(s[0]) is int and type(s[1]) is int and 0 <= s[0] <= 1 and 0 <= s[1] <= 1 and type(s[2]) is str and ascii_bounded(s[2], 1) for s in sentences)
 
 
 def _stub_deal_json_argument_list_arg_ok_crosshair(module: Any, obj: object) -> bool:
@@ -273,19 +205,10 @@ def _stub_deal_materialize_inner_ok_crosshair(module: Any, inner: object) -> boo
     if type(inner) is not list and type(inner) is not tuple:
         return True
     rows = inner
-    return len(rows) <= 1 and all(
-        type(r) not in (list, tuple)
-        or (
-            len(r) <= 1
-            and all(module._deal_inner_grid_cell_ok(c) for c in r)
-        )
-        for r in rows
-    )
+    return len(rows) <= 1 and all(type(r) not in (list, tuple) or (len(r) <= 1 and all(module._deal_inner_grid_cell_ok(c) for c in r)) for r in rows)
 
 
-def _stub_deal_labeled_grid_ok_crosshair(
-    module: Any, columns: object, data: object = None
-) -> bool:
+def _stub_deal_labeled_grid_ok_crosshair(module: Any, columns: object, data: object = None) -> bool:
     if not isinstance(columns, (list, tuple)) or len(columns) > 1:
         return False
     if not all(isinstance(c, str) and c.isascii() and len(c) <= 1 for c in columns):
@@ -345,9 +268,7 @@ def _patch_config_schema(module: Any) -> None:
 
 def _patch_errors(module: Any) -> None:
     _stub_writeragent_exception_init.__module__ = module.WriterAgentException.__module__
-    _stub_writeragent_exception_init.__qualname__ = (
-        f"{module.WriterAgentException.__qualname__}.__init__"
-    )
+    _stub_writeragent_exception_init.__qualname__ = f"{module.WriterAgentException.__qualname__}.__init__"
     module.WriterAgentException.__init__ = _stub_writeragent_exception_init
     _swap_code(module.format_error_payload, _stub_format_error_payload)
     _swap_code(module.format_error_message, _stub_format_error_message)
@@ -355,17 +276,12 @@ def _patch_errors(module: Any) -> None:
 
 def _patch_auth(module: Any) -> None:
     provider_hints = frozenset(module.PROVIDERS)
-    module._deal_provider_id_ok = (
-        lambda provider_id: provider_id is None or provider_id in provider_hints
-    )
+    module._deal_provider_id_ok = lambda provider_id: provider_id is None or provider_id in provider_hints
 
 
 def _patch_openrouter_model_id(module: Any) -> None:
     module._deal_model_id_ok = lambda model_id: isinstance(model_id, str) and len(model_id) <= 16
-    module._deal_catalog_ids_ok = lambda catalog_ids: (
-        catalog_ids is None
-        or (isinstance(catalog_ids, (list, tuple, set, frozenset)) and len(catalog_ids) <= 4)
-    )
+    module._deal_catalog_ids_ok = lambda catalog_ids: (catalog_ids is None or (isinstance(catalog_ids, (list, tuple, set, frozenset)) and len(catalog_ids) <= 4))
 
 
 def _patch_formula_edit(module: Any) -> None:
@@ -374,48 +290,25 @@ def _patch_formula_edit(module: Any) -> None:
     module._DEAL_ASCII_STR = ascii_bounded
     # _deal_data_args_ok picks this up through its global lookup.
     range_chars = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.!:'$_ \"")
-    module._deal_range_addr_ok = (
-        lambda s: isinstance(s, str) and len(s) <= DEAL_MAX_TOKEN and all(c in range_chars for c in s)
-    )
+    module._deal_range_addr_ok = lambda s: isinstance(s, str) and len(s) <= DEAL_MAX_TOKEN and all(c in range_chars for c in s)
 
 
 def _patch_preprocess(module: Any) -> None:
-    module._deal_lo_formula_ok = (
-        lambda formula: isinstance(formula, str)
-        and len(formula) <= 16
-        and all(c in module._LO_FORMULA_CHARS for c in formula)
-    )
+    module._deal_lo_formula_ok = lambda formula: isinstance(formula, str) and len(formula) <= 16 and all(c in module._LO_FORMULA_CHARS for c in formula)
 
 
 def _patch_sheet_filter_criteria(module: Any) -> None:
     from plugin.framework.deal_shim import ascii_bounded
 
-    module._deal_filter_op_name_ok = (
-        lambda name: isinstance(name, str) and name in module.FILTER_OPERATOR2_LABELS
-    )
-    module._deal_filter_connection_ok = (
-        lambda name: name is None or name in ("AND", "OR", "and", "or", "")
-    )
-    module._deal_filter_criterion_ok = lambda raw: (
-        isinstance(raw, dict)
-        and len(raw) <= 4
-        and (not isinstance(raw.get("operator"), str) or ascii_bounded(raw.get("operator"), 16))
-        and (not isinstance(raw.get("connection"), str) or ascii_bounded(raw.get("connection"), 16))
-    )
+    module._deal_filter_op_name_ok = lambda name: isinstance(name, str) and name in module.FILTER_OPERATOR2_LABELS
+    module._deal_filter_connection_ok = lambda name: name is None or name in ("AND", "OR", "and", "or", "")
+    module._deal_filter_criterion_ok = lambda raw: (isinstance(raw, dict) and len(raw) <= 4 and (not isinstance(raw.get("operator"), str) or ascii_bounded(raw.get("operator"), 16)) and (not isinstance(raw.get("connection"), str) or ascii_bounded(raw.get("connection"), 16)))
 
 
 def _patch_memory(module: Any) -> None:
     from plugin.framework.deal_shim import str_bounded
 
-    module._deal_memory_args_ok = lambda arguments: (
-        isinstance(arguments, dict)
-        and len(arguments) <= 4
-        and (not isinstance(arguments.get("key"), str) or str_bounded(arguments.get("key"), 16))
-        and (
-            not isinstance(arguments.get("content"), str)
-            or str_bounded(arguments.get("content"), 16)
-        )
-    )
+    module._deal_memory_args_ok = lambda arguments: (isinstance(arguments, dict) and len(arguments) <= 4 and (not isinstance(arguments.get("key"), str) or str_bounded(arguments.get("key"), 16)) and (not isinstance(arguments.get("content"), str) or str_bounded(arguments.get("content"), 16)))
 
     def _stub_deal_memory_chat_line_ok(arguments: object) -> bool:
         if isinstance(arguments, str):
@@ -425,9 +318,7 @@ def _patch_memory(module: Any) -> None:
             return False
         key = get("key")
         content = get("content")
-        return (not isinstance(key, str) or str_bounded(key, 16)) and (
-            not isinstance(content, str) or str_bounded(content, 16)
-        )
+        return (not isinstance(key, str) or str_bounded(key, 16)) and (not isinstance(content, str) or str_bounded(content, 16))
 
     module._deal_memory_chat_line_ok = _stub_deal_memory_chat_line_ok
 
@@ -435,37 +326,16 @@ def _patch_memory(module: Any) -> None:
 def _patch_cors(module: Any) -> None:
     from plugin.framework.deal_shim import ascii_bounded
 
-    module.deal_origin_ok = (
-        lambda origin: isinstance(origin, str)
-        and len(origin) <= 32
-        and all(c in module._ORIGIN_CHARS for c in origin)
-    )
-    module.deal_allow_headers_ok = lambda value: (
-        isinstance(value, str)
-        and ascii_bounded(value, 32)
-        and value.count(",") <= 4
-        and all(c in module._HEADER_LIST_CHARS for c in value)
-    )
-    module._deal_origins_config_ok = lambda value: (
-        value is None
-        or (isinstance(value, str) and module.deal_origin_ok(value))
-        or (
-            isinstance(value, list)
-            and len(value) <= 4
-            and all(module.deal_origin_ok(item) for item in value)
-        )
-    )
+    module.deal_origin_ok = lambda origin: isinstance(origin, str) and len(origin) <= 32 and all(c in module._ORIGIN_CHARS for c in origin)
+    module.deal_allow_headers_ok = lambda value: (isinstance(value, str) and ascii_bounded(value, 32) and value.count(",") <= 4 and all(c in module._HEADER_LIST_CHARS for c in value))
+    module._deal_origins_config_ok = lambda value: (value is None or (isinstance(value, str) and module.deal_origin_ok(value)) or (isinstance(value, list) and len(value) <= 4 and all(module.deal_origin_ok(item) for item in value)))
 
 
 def _patch_wire_types(module: Any) -> None:
     from plugin.framework.deal_shim import ascii_bounded, str_bounded
 
-    module.deal_jsonrpc_failure_ok = lambda message, code: (
-        str_bounded(message, 16) and isinstance(code, int)
-    )
-    module.deal_image_b64_ok = lambda data_b64, mime_type="image/png": (
-        str_bounded(data_b64, 16) and ascii_bounded(mime_type, 16, min_len=1)
-    )
+    module.deal_jsonrpc_failure_ok = lambda message, code: (str_bounded(message, 16) and isinstance(code, int))
+    module.deal_image_b64_ok = lambda data_b64, mime_type="image/png": (str_bounded(data_b64, 16) and ascii_bounded(mime_type, 16, min_len=1))
 
 
 def _patch_silence_detector(module: Any) -> None:
@@ -475,28 +345,12 @@ def _patch_silence_detector(module: Any) -> None:
 def _patch_calc_range(module: Any) -> None:
     module._DEAL_GRID_DIM = 1
 
-    module._deal_inner_grid_cell_ok = lambda c: (
-        c is None
-        or (c == 0 if isinstance(c, int) else False)
-        or (isinstance(c, str) and c.isascii() and len(c) <= 1)
-    )
-    module._deal_calc_range_other_ok = lambda other: (
-        isinstance(other, module.CalcRange) and module._deal_grid_values_ok(other._values)
-    )
-    module._deal_binary_op_pre = lambda self, other: (
-        module._deal_grid_values_ok(self._values) and module._deal_calc_range_other_ok(other)
-    )
-    module._deal_json_argument_list_arg_ok = (
-        lambda obj: _stub_deal_json_argument_list_arg_ok_crosshair(module, obj)
-    )
-    module._deal_materialize_inner_ok = lambda inner: _stub_deal_materialize_inner_ok_crosshair(
-        module, inner
-    )
-    module._deal_labeled_grid_ok = (
-        lambda columns, data=None, **__: _stub_deal_labeled_grid_ok_crosshair(
-            module, columns, data
-        )
-    )
+    module._deal_inner_grid_cell_ok = lambda c: (c is None or (c == 0 if isinstance(c, int) else False) or (isinstance(c, str) and c.isascii() and len(c) <= 1))
+    module._deal_calc_range_other_ok = lambda other: (isinstance(other, module.CalcRange) and module._deal_grid_values_ok(other._values))
+    module._deal_binary_op_pre = lambda self, other: (module._deal_grid_values_ok(self._values) and module._deal_calc_range_other_ok(other))
+    module._deal_json_argument_list_arg_ok = lambda obj: _stub_deal_json_argument_list_arg_ok_crosshair(module, obj)
+    module._deal_materialize_inner_ok = lambda inner: _stub_deal_materialize_inner_ok_crosshair(module, inner)
+    module._deal_labeled_grid_ok = lambda columns, data=None, **__: _stub_deal_labeled_grid_ok_crosshair(module, columns, data)
 
 
 def _patch_duckdb_sql(module: Any) -> None:
@@ -520,13 +374,7 @@ def _patch_helper_domain(module: Any) -> None:
 def _patch_payload_codec(module: Any) -> None:
     module._SHAPE_DIM_CAP = 4
     module._deal_wire_dict_ok = lambda obj: not isinstance(obj, dict) or len(obj) <= 4
-    module._deal_host_unpack_wire_ok = lambda wire, *_unused, **__: (
-        module._is_any_payload_envelope(wire)
-        or isinstance(wire, (list, tuple, dict, str, int, float, bool))
-        or wire is None
-        or module.is_ndarray(wire)
-        or getattr(type(wire), "__module__", "") == "numpy"
-    )
+    module._deal_host_unpack_wire_ok = lambda wire, *_unused, **__: (module._is_any_payload_envelope(wire) or isinstance(wire, (list, tuple, dict, str, int, float, bool)) or wire is None or module.is_ndarray(wire) or getattr(type(wire), "__module__", "") == "numpy")
 
 
 def _patch_subprocess_env(module: Any) -> None:
@@ -541,12 +389,7 @@ def _patch_word_diff_split(module: Any) -> None:
     import deal
     from plugin.framework.deal_shim import str_bounded
 
-    module.split_change = deal.pre(
-        lambda old, new, threshold=module.DEFAULT_THRESHOLD: (
-            not isinstance(old, str) or str_bounded(old, 16)
-        )
-        and (not isinstance(new, str) or str_bounded(new, 16))
-    )(module.split_change)
+    module.split_change = deal.pre(lambda old, new, threshold=module.DEFAULT_THRESHOLD: (not isinstance(old, str) or str_bounded(old, 16)) and (not isinstance(new, str) or str_bounded(new, 16)))(module.split_change)
 
 
 def _patch_embeddings_split(module: Any) -> None:
@@ -554,21 +397,12 @@ def _patch_embeddings_split(module: Any) -> None:
     module._DEAL_SENT_SPAN = 1
     module._DEAL_SENT_TEXT_LEN = 1
     module._DEAL_PASSAGE_LEN = 1
-    module._deal_sentence_locale_ok = (
-        lambda locale: locale is module.DEFAULT_SENTENCE_LOCALE
-    )
+    module._deal_sentence_locale_ok = lambda locale: locale is module.DEFAULT_SENTENCE_LOCALE
     module._deal_chunk_base_meta_ok = _stub_deal_chunk_base_meta_ok_crosshair
     module._deal_run_locale_ok = lambda locale: locale is None
-    module._deal_passage_text_ok = lambda text: (
-        isinstance(text, str)
-        and len(text) <= 1
-        and text.isascii()
-        and all(c.isprintable() or c in "\n\t\r" for c in text)
-    )
+    module._deal_passage_text_ok = lambda text: (isinstance(text, str) and len(text) <= 1 and text.isascii() and all(c.isprintable() or c in "\n\t\r" for c in text))
     module._deal_passage_str_ok = lambda passage: isinstance(passage, str) and len(passage) <= 1
-    module._deal_ws_passage_ok = (
-        lambda passage: isinstance(passage, str) and passage.isascii() and len(passage) <= 1
-    )
+    module._deal_ws_passage_ok = lambda passage: isinstance(passage, str) and passage.isascii() and len(passage) <= 1
     module._deal_span_list_ok = lambda spans: isinstance(spans, list) and len(spans) <= 1
     module._deal_sentences_spans_pre = _stub_deal_sentences_spans_pre_crosshair
     module._sentences_spans_shape_ok = lambda sentences: isinstance(sentences, list) and len(sentences) <= 1

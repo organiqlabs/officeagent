@@ -10,6 +10,7 @@ Eval-only transforms (name allowlist, named presets, skinny descriptions)
 live here so ``run_eval`` / ``run_eval_multi`` can sweep tool-count and
 schema density without touching production sidebar registration.
 """
+
 from __future__ import annotations
 
 import copy
@@ -33,38 +34,12 @@ TOOL_PRESETS: dict[str, tuple[str | None, tuple[str, ...] | None]] = {
     "full": (None, None),
     # Smallest outer set that can still pass data_sorting + tax_column:
     # tax writes via write_range / get_sheet_summary; sort delegates.
-    "calc_minimal": (
-        "calc",
-        (
-            "write_range",
-            "get_sheet_summary",
-            "delegate_to_subagent",
-        ),
-    ),
+    "calc_minimal": ("calc", ("write_range", "get_sheet_summary", "delegate_to_subagent")),
     # Calc-specific outer tools only (drops shared chatbot extras:
     # memory_upsert, manual_read, redo, undo).
-    "calc_core": (
-        "calc",
-        (
-            "delete_structure",
-            "insert_html",
-            "merge_cells",
-            "read_range",
-            "set_style",
-            "write_range",
-            "list_functions",
-            "get_sheet_summary",
-            "delegate_to_subagent",
-        ),
-    ),
+    "calc_core": ("calc", ("delete_structure", "insert_html", "merge_cells", "read_range", "set_style", "write_range", "list_functions", "get_sheet_summary", "delegate_to_subagent")),
     # Smallest outer set for Writer apply-HTML tasks (table_from_mess, …).
-    "writer_minimal": (
-        "writer",
-        (
-            "apply_content",
-            "get_content",
-        ),
-    ),
+    "writer_minimal": ("writer", ("apply_content", "get_content")),
 }
 
 
@@ -113,18 +88,13 @@ def headless_registry() -> ToolRegistry:
     return tools
 
 
-def build_eval_tool_schemas(
-    *, kind: str, active_domain: str | None = None
-) -> list[dict[str, Any]]:
+def build_eval_tool_schemas(*, kind: str, active_domain: str | None = None) -> list[dict[str, Any]]:
     """OpenAI function schemas for writer / draw / calc — same filter as sidebar.
 
     ``active_domain`` matches production specialized mode (shapes, ranges, …).
     """
     doc_type = kind if kind in ("writer", "draw", "calc") else "writer"
-    kwargs: dict[str, Any] = {
-        "doc_type": doc_type,
-        "filter_doc_type": True,
-    }
+    kwargs: dict[str, Any] = {"doc_type": doc_type, "filter_doc_type": True}
     if active_domain:
         kwargs["active_domain"] = active_domain
         kwargs["exclude_tiers"] = ()
@@ -141,10 +111,7 @@ def _schema_function(row: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def apply_schema_patches(
-    schemas: list[dict[str, Any]],
-    patches: dict[str, dict[str, Any]] | None,
-) -> list[dict[str, Any]]:
+def apply_schema_patches(schemas: list[dict[str, Any]], patches: dict[str, dict[str, Any]] | None) -> list[dict[str, Any]]:
     """Return a copy of ``schemas`` with named tool description / param text replaced.
 
     ``patches`` keys are tool names. Each value may include ``description``
@@ -209,12 +176,7 @@ def parse_tools_spec(raw: str | None) -> tuple[str | None, list[str] | None]:
     return None, names
 
 
-def resolve_tool_allowlist(
-    spec: str | None,
-    *,
-    kind: str,
-    active_domain: str | None = None,
-) -> list[str] | None:
+def resolve_tool_allowlist(spec: str | None, *, kind: str, active_domain: str | None = None) -> list[str] | None:
     """Allowlist for this catalog, or ``None`` to keep every advertised tool.
 
     Specialized inner catalogs (``active_domain`` set) are never filtered so
@@ -236,10 +198,7 @@ def resolve_tool_allowlist(
     return list(names)
 
 
-def filter_eval_tool_schemas(
-    schemas: list[dict[str, Any]],
-    names: Sequence[str],
-) -> list[dict[str, Any]]:
+def filter_eval_tool_schemas(schemas: list[dict[str, Any]], names: Sequence[str]) -> list[dict[str, Any]]:
     """Keep ``schemas`` whose names are in ``names``, in allowlist order.
 
     Unknown names raise ``ValueError`` with the available catalog names.
@@ -267,12 +226,7 @@ def filter_eval_tool_schemas(
         raise ValueError("Tool allowlist is empty.")
     unknown = [name for name in wanted if name not in by_name]
     if unknown:
-        raise ValueError(
-            "Unknown eval tool name(s): "
-            + ", ".join(unknown)
-            + ". Available: "
-            + ", ".join(available)
-        )
+        raise ValueError("Unknown eval tool name(s): " + ", ".join(unknown) + ". Available: " + ", ".join(available))
     return [by_name[name] for name in wanted]
 
 
@@ -289,10 +243,7 @@ def _blank_schema_descriptions(obj: Any) -> None:
             _blank_schema_descriptions(item)
 
 
-def apply_schema_density(
-    schemas: list[dict[str, Any]],
-    density: SchemaDensity | str | None,
-) -> list[dict[str, Any]]:
+def apply_schema_density(schemas: list[dict[str, Any]], density: SchemaDensity | str | None) -> list[dict[str, Any]]:
     """``full`` is a no-op. ``skinny`` keeps names/types, blanks descriptions.
 
     Fat tool/param prose is the variable; required param names and JSON
@@ -303,10 +254,7 @@ def apply_schema_density(
     if mode == "full":
         return schemas
     if mode != "skinny":
-        raise ValueError(
-            f"Unknown schema density {mode!r}. Expected one of: "
-            + ", ".join(SCHEMA_DENSITIES)
-        )
+        raise ValueError(f"Unknown schema density {mode!r}. Expected one of: " + ", ".join(SCHEMA_DENSITIES))
     out = copy.deepcopy(schemas)
     for row in out:
         fn = _schema_function(row)
@@ -316,23 +264,14 @@ def apply_schema_density(
     return out
 
 
-def prepare_eval_tool_schemas(
-    *,
-    kind: str,
-    active_domain: str | None = None,
-    tools_spec: str | None = None,
-    schema_density: SchemaDensity | str = "full",
-    schema_patches: dict[str, dict[str, Any]] | None = None,
-) -> list[dict[str, Any]]:
+def prepare_eval_tool_schemas(*, kind: str, active_domain: str | None = None, tools_spec: str | None = None, schema_density: SchemaDensity | str = "full", schema_patches: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Build, optionally filter, skinny-transform, then apply MIPRO patches.
 
     Order is filter → density → patches so a named-slice description still
     lands on a skinny catalog. Name filter applies to the outer catalog only.
     """
     tools = build_eval_tool_schemas(kind=kind, active_domain=active_domain)
-    allowlist = resolve_tool_allowlist(
-        tools_spec, kind=kind, active_domain=active_domain
-    )
+    allowlist = resolve_tool_allowlist(tools_spec, kind=kind, active_domain=active_domain)
     if allowlist is not None:
         tools = filter_eval_tool_schemas(tools, allowlist)
     tools = apply_schema_density(tools, schema_density)
@@ -343,22 +282,6 @@ def add_eval_tool_sweep_arguments(parser: Any) -> None:
     """``--tools`` and ``--schema-density`` for the live string harness CLIs."""
     preset_names = ", ".join(list_tool_preset_names())
     parser.add_argument(
-        "--tools",
-        default="full",
-        metavar="SPEC",
-        help=(
-            f"Outer tool catalog: named preset ({preset_names}) or "
-            "comma-separated production tool names. Default: full (no filter). "
-            "Kind-specific presets leave other document kinds unchanged. "
-            "Does not filter specialized inner-loop schemas."
-        ),
+        "--tools", default="full", metavar="SPEC", help=(f"Outer tool catalog: named preset ({preset_names}) or comma-separated production tool names. Default: full (no filter). Kind-specific presets leave other document kinds unchanged. Does not filter specialized inner-loop schemas.")
     )
-    parser.add_argument(
-        "--schema-density",
-        choices=SCHEMA_DENSITIES,
-        default="full",
-        help=(
-            "full (default): production tool/param descriptions. "
-            "skinny: keep names and types, blank descriptions."
-        ),
-    )
+    parser.add_argument("--schema-density", choices=SCHEMA_DENSITIES, default="full", help=("full (default): production tool/param descriptions. skinny: keep names and types, blank descriptions."))

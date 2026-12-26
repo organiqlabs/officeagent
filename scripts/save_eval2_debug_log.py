@@ -10,6 +10,7 @@ Usage:
   .venv/bin/python scripts/save_eval2_debug_log.py DEST_DIR
   .venv/bin/python scripts/save_eval2_debug_log.py docs/eval/eval-2/writer-calc-peer-write/runs/20260909-1748
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,11 +22,7 @@ from eval_2_debug_log import copy_debug_log
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "dest_dir",
-        type=Path,
-        help="Directory that will receive writeragent_debug.log",
-    )
+    parser.add_argument("dest_dir", type=Path, help="Directory that will receive writeragent_debug.log")
     args = parser.parse_args(argv)
     try:
         source, dest = copy_debug_log(args.dest_dir)

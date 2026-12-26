@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Native UNO coverage for nested Writer text-table relationships."""
+
 import base64
 import contextlib
 import os
@@ -16,31 +17,10 @@ from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import native_writer_tool_context, pinned_writer_tool_context, TestingFactory, with_native_doc
 from plugin.writer import review_authors, write_report
 from plugin.writer.replace_refusals import OWN_FORMAT_CHANGE_WARNING
-from plugin.writer.specialized.tables import (
-    ManageTableStructure,
-    TableDelete,
-    TableGetCells,
-    TableInsert,
-    TableList,
-    TableMergeCells,
-    TableSetCell,
-    TableSplitCell,
-)
+from plugin.writer.specialized.tables import ManageTableStructure, TableDelete, TableGetCells, TableInsert, TableList, TableMergeCells, TableSetCell, TableSplitCell
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.table_nesting import host_paragraphs
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    insert_form_field,
-    insert_named_table,
-    list_redline_types,
-    list_redlines,
-    merged_portions,
-    recording_as,
-    reject_all_changes,
-    reloaded_as,
-    strike_substring,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, insert_form_field, insert_named_table, list_redline_types, list_redlines, merged_portions, recording_as, reject_all_changes, reloaded_as, strike_substring
 from com.sun.star.awt.FontSlant import ITALIC
 from com.sun.star.text.ControlCharacter import LINE_BREAK, PARAGRAPH_BREAK
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
@@ -101,30 +81,18 @@ def test_table_get_cells_reports_nested_parent_relation_uno(ctx, doc):
     assert "matrix" not in nested_res
     assert nested_res["cells"]["A1"] == "NESTED_ALPHA"
     assert nested_res["cells"]["B2"] == "NESTED_OMEGA"
-    assert nested_res["nesting"] == {
-        "is_nested": True,
-        "parent_table": "FixtureOuter",
-        "parent_cell": "B2",
-    }
+    assert nested_res["nesting"] == {"is_nested": True, "parent_table": "FixtureOuter", "parent_cell": "B2"}
     assert nested_res["nested_in_cells"] == {}
 
     standalone_res = TableGetCells().execute(tool_ctx, name="FixtureStandalone")
     assert standalone_res.get("status") == "ok", standalone_res
     assert standalone_res["cells"]["A1"] == "STANDALONE_ALPHA"
     assert "matrix" not in standalone_res
-    assert standalone_res["nesting"] == {
-        "is_nested": False,
-        "parent_table": None,
-        "parent_cell": None,
-    }
+    assert standalone_res["nesting"] == {"is_nested": False, "parent_table": None, "parent_cell": None}
 
     outer_res = TableGetCells().execute(tool_ctx, name="FixtureOuter")
     assert outer_res.get("status") == "ok", outer_res
-    assert outer_res["nesting"] == {
-        "is_nested": False,
-        "parent_table": None,
-        "parent_cell": None,
-    }
+    assert outer_res["nesting"] == {"is_nested": False, "parent_table": None, "parent_cell": None}
     assert outer_res["nested_in_cells"] == {"B2": ["FixtureNested"]}
     # Host slot is host paragraphs only — not NESTED_ALPHA concatenated in.
     assert "NESTED_ALPHA" not in (outer_res["cells"].get("B2") or "")
@@ -142,9 +110,7 @@ def test_table_get_cells_reports_nested_parent_relation_uno(ctx, doc):
     assert nested.getName() == "FixtureNested"
     assert nested.getCellByName("A1").getString() == "NESTED_ALPHA"
 
-    del_row = ManageTableStructure().execute(
-        tool_ctx, action="delete", axis="row", name="FixtureOuter", index=1
-    )
+    del_row = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="FixtureOuter", index=1)
     assert del_row.get("status") == "error" and "FixtureNested" in del_row.get("message", ""), del_row
     assert outer.getRows().getCount() == 2
 
@@ -156,18 +122,11 @@ def test_table_insert_parent_cell_nests_and_table_delete_removes_uno(ctx, doc):
     insert_named_table(doc, "InsertOuter", 2, 2, {"A1": "KEEP_HOST"})
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    nested = TableInsert().execute(
-        tool_ctx, rows=2, columns=2, parent="InsertOuter", cell="B2",
-        data=[["N1", "N2"], ["N3", "N4"]],
-    )
+    nested = TableInsert().execute(tool_ctx, rows=2, columns=2, parent="InsertOuter", cell="B2", data=[["N1", "N2"], ["N3", "N4"]])
     assert nested.get("status") == "ok", nested
     nested_name = nested["table_name"]
     assert nested_name
-    assert nested["nesting"] == {
-        "is_nested": True,
-        "parent_table": "InsertOuter",
-        "parent_cell": "B2",
-    }
+    assert nested["nesting"] == {"is_nested": True, "parent_table": "InsertOuter", "parent_cell": "B2"}
     assert doc.getTextTables().hasByName(nested_name)
     listed = TableList().execute(tool_ctx)
     by = {t["name"]: t for t in listed["tables"]}
@@ -213,9 +172,7 @@ def test_table_set_cell_host_keeps_nested_table_uno(ctx, doc):
     nested.getCellByName("A1").setString("INNER")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    set_host = TableSetCell().execute(
-        tool_ctx, name="HostOuter", cell="B2", text="NEW_CAPTION"
-    )
+    set_host = TableSetCell().execute(tool_ctx, name="HostOuter", cell="B2", text="NEW_CAPTION")
     assert set_host.get("status") == "ok", set_host
     assert doc.getTextTables().hasByName("HostNested")
     assert nested.getCellByName("A1").getString() == "INNER"
@@ -239,9 +196,7 @@ def test_table_set_cell_host_crlf_single_linebreak_uno(ctx, doc):
     nested.getCellByName("A1").setString("INNER")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = TableSetCell().execute(
-        tool_ctx, name="HostCrlfOuter", cell="B2", text="L1\r\nL2"
-    )
+    res = TableSetCell().execute(tool_ctx, name="HostCrlfOuter", cell="B2", text="L1\r\nL2")
     assert res.get("status") == "ok", res
     assert doc.getTextTables().hasByName("HostCrlfNested")
     assert nested.getCellByName("A1").getString() == "INNER"
@@ -344,9 +299,7 @@ def test_delete_row_refuses_nested_table_in_merged_d2_uno(ctx, doc):
     nested.getCellByName("A1").setString("INNER")
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    del_row = ManageTableStructure().execute(
-        tool_ctx, action="delete", axis="row", name="MergedHost", index=1
-    )
+    del_row = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="MergedHost", index=1)
     assert del_row.get("status") == "error" and "MergedChild" in del_row.get("message", ""), del_row
     assert outer.getRows().getCount() == 5
     assert doc.getTextTables().hasByName("MergedChild")
@@ -444,13 +397,15 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     text = doc.getText()
 
-    for case_idx, (axis, cells_init, idx) in enumerate([
-        ("row", {"A1": "r0a", "B1": "r0b", "A2": "r1a", "B2": "r1b"}, 0),
-        ("row", {"A1": "r0a", "B1": "r0b"}, 1),  # empty row
-        ("row", {"A1": "r0a", "A2": "r1a"}, 0),  # mixed (col B empty)
-        ("column", {"A1": "c0r0", "B1": "c1r0", "A2": "c0r1", "B2": "c1r1"}, 1),
-        ("column", {"A1": "c0r0", "A2": "c0r1"}, 1),  # empty col
-    ]):
+    for case_idx, (axis, cells_init, idx) in enumerate(
+        [
+            ("row", {"A1": "r0a", "B1": "r0b", "A2": "r1a", "B2": "r1b"}, 0),
+            ("row", {"A1": "r0a", "B1": "r0b"}, 1),  # empty row
+            ("row", {"A1": "r0a", "A2": "r1a"}, 0),  # mixed (col B empty)
+            ("column", {"A1": "c0r0", "B1": "c1r0", "A2": "c0r1", "B2": "c1r1"}, 1),
+            ("column", {"A1": "c0r0", "A2": "c0r1"}, 1),  # empty col
+        ]
+    ):
         doc.getText().setString("")
         tbl = doc.createInstance("com.sun.star.text.TextTable")
         tbl.initialize(2, 2)
@@ -461,9 +416,7 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
 
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ManageTableStructure().execute(
-                tool_ctx, action="delete", axis=axis, name=f"Band{case_idx}", index=idx
-            )
+            res = ManageTableStructure().execute(tool_ctx, action="delete", axis=axis, name=f"Band{case_idx}", index=idx)
             assert res["status"] == "ok", (axis, idx, res)
             assert res["tracked"] is True and res["pending_review"] is True
             assert doc.getRedlines().getCount() > 0
@@ -474,9 +427,7 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
             for k, v in cells_init.items():
                 assert tbl.getCellByName(k).getString() == v
 
-            res2 = ManageTableStructure().execute(
-                tool_ctx, action="delete", axis=axis, name=f"Band{case_idx}", index=idx
-            )
+            res2 = ManageTableStructure().execute(tool_ctx, action="delete", axis=axis, name=f"Band{case_idx}", index=idx)
             assert res2["status"] == "ok", res2
             accept_all_changes(doc, ctx)
             assert doc.getRedlines().getCount() == 0
@@ -495,9 +446,7 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
     TableMergeCells().execute(tool_ctx, name="ColspanTbl", cell_range="A1:B1")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res_cs = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="column", name="ColspanTbl", index=0
-        )
+        res_cs = ManageTableStructure().execute(tool_ctx, action="delete", axis="column", name="ColspanTbl", index=0)
         assert res_cs["status"] == "error", res_cs
         assert res_cs["code"] == "COLUMN_HAS_SPANNING_CELL", res_cs
         assert colspan_tbl.getColumns().getCount() == 2
@@ -524,13 +473,9 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
     two_para_tbl.getCellByName("A2").setString("keep")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        first_del = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="TwoParaTbl", index=0
-        )
+        first_del = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="TwoParaTbl", index=0)
         assert first_del["status"] == "ok" and first_del["tracked"] is True
-        re_del = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="TwoParaTbl", index=0
-        )
+        re_del = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="TwoParaTbl", index=0)
         assert re_del["status"] == "ok", re_del
         assert "tracked" not in re_del and re_del["pending_review"] is True, re_del
         assert "already marked for deletion" in re_del["message"], re_del
@@ -546,9 +491,7 @@ def test_manage_table_structure_delete_tracked_variants_uno(ctx, doc):
         doc.getText().setString("")
         rec_tbl = insert_named_table(doc, "RecTbl", 2, 2, {"A1": "keep", "A2": "drop"})
         assert doc.getPropertyValue("RecordChanges") is False
-        res_rec = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="RecTbl", index=1
-        )
+        res_rec = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="RecTbl", index=1)
         assert res_rec["status"] == "ok", res_rec
         assert res_rec["tracked"] is True
         assert doc.getPropertyValue("RecordChanges") is False
@@ -571,9 +514,7 @@ def test_tracked_table_and_band_delete_failures_and_nested_uno(ctx, doc):
     try:
         tbl.getCellByName("A2").setString("user_ins")
         before_rl = doc.getRedlines().getCount()
-        err = ManageTableStructure().execute_safe(
-            tool_ctx, action="delete", axis="row", name="PendingText", index=1
-        )
+        err = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="PendingText", index=1)
         assert err["status"] == "error" and err["code"] == "TABLE_DELETE_NOT_TRACKABLE"
         assert tbl.getCellByName("A2").getString() == "user_ins"
         assert doc.getRedlines().getCount() == before_rl
@@ -587,9 +528,7 @@ def test_tracked_table_and_band_delete_failures_and_nested_uno(ctx, doc):
     try:
         ptbl = insert_named_table(doc, "PendingTbl", 2, 2, {"A1": "p1", "A2": "p2"})
         before_rl = doc.getRedlines().getCount()
-        err_band = ManageTableStructure().execute_safe(
-            tool_ctx, action="delete", axis="row", name="PendingTbl", index=0
-        )
+        err_band = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="PendingTbl", index=0)
         assert err_band["status"] == "error" and err_band["code"] == "TABLE_DELETE_NOT_TRACKABLE"
         assert ptbl.getCellByName("A1").getString() == "p1"
         assert all(t == "Insert" for t in list_redline_types(doc))
@@ -756,10 +695,7 @@ def test_column_delete_refuses_wider_cell_and_split_recovers_uno(ctx, doc):
     assert {n: tbl1.getCellByName(n).getString() for n in tbl1.getCellNames()} == before1
 
     # 2. Full-width row A3:C3 in 3-col table, col 1 -> refused tracked and untracked; table survives
-    t2 = TableInsert().execute(
-        tool_ctx, rows=3, columns=3,
-        data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]],
-    )["table_name"]
+    t2 = TableInsert().execute(tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]])["table_name"]
     TableMergeCells().execute_safe(tool_ctx, name=t2, cell_range="A3:C3")
     for rec in (False, True):
         doc.setPropertyValue("RecordChanges", rec)
@@ -784,14 +720,7 @@ def test_column_delete_refuses_wider_cell_and_split_recovers_uno(ctx, doc):
     assert texts3 == {"A1": "", "B1": "c", "A2": "b2", "B2": "c2"}, texts3
 
     # 4. Staggered merges B1:C1 and C2:D2 in 3x5 -> col 1 names B1 (spans 2) affecting 3 columns; split 2 recovers
-    t4 = TableInsert().execute(
-        tool_ctx, rows=3, columns=5,
-        data=[
-            ["a1", "b1", "c1", "d1", "e1"],
-            ["a2", "b2", "c2", "d2", "e2"],
-            ["a3", "b3", "c3", "d3", "e3"],
-        ],
-    )["table_name"]
+    t4 = TableInsert().execute(tool_ctx, rows=3, columns=5, data=[["a1", "b1", "c1", "d1", "e1"], ["a2", "b2", "c2", "d2", "e2"], ["a3", "b3", "c3", "d3", "e3"]])["table_name"]
     TableMergeCells().execute_safe(tool_ctx, name=t4, cell_range="B1:C1")
     TableMergeCells().execute_safe(tool_ctx, name=t4, cell_range="C2:D2")
     res4 = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="column", name=t4, index=1)
@@ -812,12 +741,7 @@ def test_column_delete_refuses_wider_cell_and_split_recovers_uno(ctx, doc):
 def test_column_delete_refuses_beside_vertical_merge_uno(ctx, doc):
     """Deleting a column beside a covered vertical-merge box must refuse instead of taking B3."""
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    t_name = TableInsert().execute(
-        tool_ctx,
-        rows=3,
-        columns=3,
-        data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]],
-    )["table_name"]
+    t_name = TableInsert().execute(tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]])["table_name"]
     table = doc.getTextTables().getByName(t_name)
     _set_table_separators(table, (6399, 7199))
     assert TableMergeCells().execute_safe(tool_ctx, name=t_name, cell_range="B1:C1")["status"] == "ok"
@@ -857,9 +781,7 @@ def test_tall_first_cell_row_delete_refused_and_covered_row_deletes_own_cells_un
 @with_native_doc("writer")
 def test_tall_cell_row_delete_untracked_and_middle_tracked_and_after_split_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    t1 = TableInsert().execute(
-        tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]]
-    )["table_name"]
+    t1 = TableInsert().execute(tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]])["table_name"]
     TableMergeCells().execute_safe(tool_ctx, name=t1, cell_range="A1:A2")
     tbl1 = doc.getTextTables().getByName(t1)
 
@@ -875,9 +797,7 @@ def test_tall_cell_row_delete_untracked_and_middle_tracked_and_after_split_uno(c
     assert normalize_linebreaks(tbl1.getCellByName("A1").getString()) == "a1\na2"
 
     # Middle tall cell (B1:B2) while recording is also refused; after split, row 0 deletes cleanly.
-    t2 = TableInsert().execute(
-        tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]]
-    )["table_name"]
+    t2 = TableInsert().execute(tool_ctx, rows=3, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]])["table_name"]
     TableMergeCells().execute_safe(tool_ctx, name=t2, cell_range="B1:B2")
     doc.setPropertyValue("RecordChanges", True)
     try:
@@ -975,9 +895,7 @@ def test_empty_tall_cell_row_delete_untracked_keeps_rows_below_uno(ctx, doc):
     merge_res = TableMergeCells().execute(tool_ctx, name="UntrackedSpan", cell_range="A1:A2")
     assert merge_res["status"] == "ok", merge_res
 
-    del_res = ManageTableStructure().execute(
-        tool_ctx, action="delete", axis="row", name="UntrackedSpan", index=0
-    )
+    del_res = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="UntrackedSpan", index=0)
     assert del_res["status"] == "ok", del_res
     cells = TableGetCells().execute(tool_ctx, name="UntrackedSpan")
     assert cells["cells"] == {"A1": "", "B1": "b2", "C1": "c2", "A2": "a3", "B2": "b3", "C2": "c3"}
@@ -994,9 +912,7 @@ def test_empty_tall_cell_row_delete_untracked_keeps_rows_below_uno(ctx, doc):
     a1.insertTextContent(a1.getStart(), frame, False)
     assert doc.getTextFrames().getCount() == 1
 
-    refused = ManageTableStructure().execute_safe(
-        tool_ctx, action="delete", axis="row", name="UntrackedFrameSpan", index=0
-    )
+    refused = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="UntrackedFrameSpan", index=0)
     assert refused["status"] == "error"
     assert refused["code"] == "ROW_HAS_SPANNING_CELL"
     assert doc.getTextFrames().getCount() == 1
@@ -1019,9 +935,7 @@ def test_empty_tall_cell_row_delete_tracked_inner_allowed_edge_refused_uno(ctx, 
         before_cells = TableGetCells().execute(tool_ctx, name="InnerSpan")["cells"]
 
         doc.setPropertyValue("RecordChanges", True)
-        res_inner = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="InnerSpan", index=0
-        )
+        res_inner = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="InnerSpan", index=0)
         assert res_inner["status"] == "ok", res_inner
         assert res_inner["tracked"] is True
         doc.setPropertyValue("RecordChanges", False)
@@ -1030,37 +944,21 @@ def test_empty_tall_cell_row_delete_tracked_inner_allowed_edge_refused_uno(ctx, 
         assert TableGetCells().execute(tool_ctx, name="InnerSpan")["cells"] == before_cells
 
         doc.setPropertyValue("RecordChanges", True)
-        res_inner2 = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="InnerSpan", index=0
-        )
+        res_inner2 = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="InnerSpan", index=0)
         assert res_inner2["status"] == "ok", res_inner2
         doc.setPropertyValue("RecordChanges", False)
         accept_all_changes(doc, ctx)
-        assert TableGetCells().execute(tool_ctx, name="InnerSpan")["cells"] == {
-            "A1": "a2",
-            "B1": "",
-            "C1": "c2",
-            "A2": "a3",
-            "B2": "b3",
-            "C2": "c3",
-        }
+        assert TableGetCells().execute(tool_ctx, name="InnerSpan")["cells"] == {"A1": "a2", "B1": "", "C1": "c2", "A2": "a3", "B2": "b3", "C2": "c3"}
 
         # Empty edge spans A1:A2 and C1:C2: refused while recording, leaving 0 redlines.
         for edge_name, edge_col in (("EdgeASpan", "A"), ("EdgeCSpan", "C")):
             edge_tbl = _make_3x3_lettered_table(doc, edge_name)
             edge_tbl.getCellByName(f"{edge_col}1").setString("")
             edge_tbl.getCellByName(f"{edge_col}2").setString("")
-            assert (
-                TableMergeCells().execute(
-                    tool_ctx, name=edge_name, cell_range=f"{edge_col}1:{edge_col}2"
-                )["status"]
-                == "ok"
-            )
+            assert TableMergeCells().execute(tool_ctx, name=edge_name, cell_range=f"{edge_col}1:{edge_col}2")["status"] == "ok"
             snapshot = TableGetCells().execute(tool_ctx, name=edge_name)["cells"]
             doc.setPropertyValue("RecordChanges", True)
-            refused = ManageTableStructure().execute_safe(
-                tool_ctx, action="delete", axis="row", name=edge_name, index=0
-            )
+            refused = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name=edge_name, index=0)
             doc.setPropertyValue("RecordChanges", False)
             assert refused["status"] == "error"
             assert refused["code"] == "ROW_HAS_SPANNING_CELL"
@@ -1070,20 +968,11 @@ def test_empty_tall_cell_row_delete_tracked_inner_allowed_edge_refused_uno(ctx, 
         # Splitting EdgeASpan A1 into 2 rows lets tracked delete + Accept keep row 2.
         assert TableSplitCell().execute(tool_ctx, name="EdgeASpan", cell="A1", direction="rows", parts=2)["status"] == "ok"
         doc.setPropertyValue("RecordChanges", True)
-        ok_after_split = ManageTableStructure().execute(
-            tool_ctx, action="delete", axis="row", name="EdgeASpan", index=0
-        )
+        ok_after_split = ManageTableStructure().execute(tool_ctx, action="delete", axis="row", name="EdgeASpan", index=0)
         doc.setPropertyValue("RecordChanges", False)
         assert ok_after_split["status"] == "ok", ok_after_split
         accept_all_changes(doc, ctx)
-        assert TableGetCells().execute(tool_ctx, name="EdgeASpan")["cells"] == {
-            "A1": "",
-            "B1": "b2",
-            "C1": "c2",
-            "A2": "a3",
-            "B2": "b3",
-            "C2": "c3",
-        }
+        assert TableGetCells().execute(tool_ctx, name="EdgeASpan")["cells"] == {"A1": "", "B1": "b2", "C1": "c2", "A2": "a3", "B2": "b3", "C2": "c3"}
 
         # Review mode "record" with RecordChanges off must still refuse edge span inside delete_band_tracked.
         rec_edge = _make_3x3_lettered_table(doc, "ReviewEdgeSpan")
@@ -1093,9 +982,7 @@ def test_empty_tall_cell_row_delete_tracked_inner_allowed_edge_refused_uno(ctx, 
         rec_snapshot = TableGetCells().execute(tool_ctx, name="ReviewEdgeSpan")["cells"]
         assert doc.getPropertyValue("RecordChanges") is False
         save({"doc.agent_edit_review_mode": "record"})
-        refused_rec = ManageTableStructure().execute_safe(
-            tool_ctx, action="delete", axis="row", name="ReviewEdgeSpan", index=0
-        )
+        refused_rec = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="ReviewEdgeSpan", index=0)
         assert refused_rec["status"] == "error"
         assert refused_rec["code"] == "ROW_HAS_SPANNING_CELL"
         assert TableGetCells().execute(tool_ctx, name="ReviewEdgeSpan")["cells"] == rec_snapshot
@@ -1216,9 +1103,7 @@ def test_protected_cell_band_delete_refused_and_covered_band_not_deleted_uno(ctx
         doc.setPropertyValue("RecordChanges", rec)
         try:
             for axis, idx in (("row", 0), ("column", 1)):
-                res = ManageTableStructure().execute_safe(
-                    tool_ctx, action="delete", axis=axis, name="ProtTbl", index=idx
-                )
+                res = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis=axis, name="ProtTbl", index=idx)
                 assert res["status"] == "error", res
                 assert res["code"] == "CELLS_PROTECTED", res
                 assert "B1" in res["message"]
@@ -1230,9 +1115,7 @@ def test_protected_cell_band_delete_refused_and_covered_band_not_deleted_uno(ctx
             doc.setPropertyValue("RecordChanges", False)
 
     tbl.getCellByName("B1").setPropertyValue("IsProtected", False)
-    ok_res = ManageTableStructure().execute_safe(
-        tool_ctx, action="delete", axis="row", name="ProtTbl", index=0
-    )
+    ok_res = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="ProtTbl", index=0)
     assert ok_res["status"] == "ok", ok_res
     assert tbl.getRows().getCount() == 2
 
@@ -1243,9 +1126,7 @@ def test_protected_cell_band_delete_refused_and_covered_band_not_deleted_uno(ctx
     cov_cur = cov_tbl.createCursorByCellName("A1")
     cov_cur.gotoCellByName("A2", True)
     assert cov_cur.mergeRange()
-    cov_res = ManageTableStructure().execute_safe(
-        tool_ctx, action="delete", axis="row", name="CoveredProt", index=1
-    )
+    cov_res = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="CoveredProt", index=1)
     assert cov_res["status"] == "error", cov_res
     assert cov_res["code"] == "TABLE_BAND_NOT_DELETED", cov_res
     assert cov_tbl.getRows().getCount() == 3
@@ -1259,9 +1140,7 @@ def test_protected_cell_band_delete_refused_and_covered_band_not_deleted_uno(ctx
     ann.Content = "keep me"
     a1 = ann_tbl.getCellByName("A1")
     a1.insertTextContent(a1.getStart(), ann, False)
-    ann_res = ManageTableStructure().execute_safe(
-        tool_ctx, action="delete", axis="row", name="CommentSpan", index=0
-    )
+    ann_res = ManageTableStructure().execute_safe(tool_ctx, action="delete", axis="row", name="CommentSpan", index=0)
     assert ann_res["status"] == "error", ann_res
     assert ann_res["code"] == "ROW_HAS_SPANNING_CELL", ann_res
     assert "comment" in ann_res["message"]
@@ -1276,11 +1155,7 @@ def _set_table_separators(table, positions):
         sep.Position = pos
         sep.IsVisible = True
         seps.append(sep)
-    uno.invoke(
-        table,
-        "setPropertyValue",
-        ("TableColumnSeparators", uno.Any("[]com.sun.star.text.TableColumnSeparator", tuple(seps))),
-    )
+    uno.invoke(table, "setPropertyValue", ("TableColumnSeparators", uno.Any("[]com.sun.star.text.TableColumnSeparator", tuple(seps))))
 
 
 @native_test
@@ -1291,9 +1166,7 @@ def test_column_refusal_unequal_widths_says_do_not_split_uno(ctx, doc):
     from plugin.framework.uno_context import create_property_value
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    t_name = TableInsert().execute(
-        tool_ctx, rows=2, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"]]
-    )["table_name"]
+    t_name = TableInsert().execute(tool_ctx, rows=2, columns=3, data=[["a1", "b1", "c1"], ["a2", "b2", "c2"]])["table_name"]
     table = doc.getTextTables().getByName(t_name)
     _set_table_separators(table, (1500, 6000))
     got_seps = [int(s.Position) for s in table.getRows().getByIndex(1).getPropertyValue("TableColumnSeparators")]
@@ -1313,12 +1186,7 @@ def test_column_refusal_unequal_widths_says_do_not_split_uno(ctx, doc):
 
     # DOCX round trip: widths 1000/4000/9000 with A1:D1 and B2:C2 merged
     doc.getText().setString("")
-    docx_tbl_name = TableInsert().execute(
-        tool_ctx,
-        rows=3,
-        columns=4,
-        data=[["h1", "h2", "h3", "h4"], ["a2", "b2", "c2", "d2"], ["a3", "b3", "c3", "d3"]],
-    )["table_name"]
+    docx_tbl_name = TableInsert().execute(tool_ctx, rows=3, columns=4, data=[["h1", "h2", "h3", "h4"], ["a2", "b2", "c2", "d2"], ["a3", "b3", "c3", "d3"]])["table_name"]
     docx_tbl = doc.getTextTables().getByName(docx_tbl_name)
     _set_table_separators(docx_tbl, (1000, 4000, 9000))
     assert TableMergeCells().execute_safe(tool_ctx, name=docx_tbl_name, cell_range="A1:D1")["status"] == "ok"
@@ -1331,9 +1199,7 @@ def test_column_refusal_unequal_widths_says_do_not_split_uno(ctx, doc):
     try:
         docx_url = uno.systemPathToFileUrl(docx_path)
         doc.storeToURL(docx_url, (create_property_value("FilterName", "MS Word 2007 XML"),))
-        reloaded = desktop.loadComponentFromURL(
-            docx_url, "_blank", 0, (create_property_value("Hidden", True),)
-        )
+        reloaded = desktop.loadComponentFromURL(docx_url, "_blank", 0, (create_property_value("Hidden", True),))
         r_ctx = TestingFactory.create_context(doc=reloaded, ctx=ctx, env="native")
         r_names = list(reloaded.getTextTables().getElementNames())
         assert len(r_names) == 1, r_names
@@ -1386,9 +1252,7 @@ def test_nested_refusal_followed_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_tall_cell_refusal_followed_while_recording_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    t_name = TableInsert().execute(
-        tool_ctx, rows=3, columns=2, data=[["tall", "b1"], ["", "b2"], ["a3", "b3"]]
-    )["table_name"]
+    t_name = TableInsert().execute(tool_ctx, rows=3, columns=2, data=[["tall", "b1"], ["", "b2"], ["a3", "b3"]])["table_name"]
     assert TableMergeCells().execute_safe(tool_ctx, name=t_name, cell_range="A1:A2")["status"] == "ok"
     assert TableSetCell().execute_safe(tool_ctx, name=t_name, cell="A1", text="keep")["status"] == "ok"
 
@@ -1414,12 +1278,7 @@ def test_tall_cell_refusal_followed_while_recording_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_tracked_row_deletes_keep_indexes_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    t_name = TableInsert().execute(
-        tool_ctx,
-        rows=4,
-        columns=2,
-        data=[["r1", "b1"], ["r2", "b2"], ["r3", "b3"], ["r4", "b4"]],
-    )["table_name"]
+    t_name = TableInsert().execute(tool_ctx, rows=4, columns=2, data=[["r1", "b1"], ["r2", "b2"], ["r3", "b3"], ["r4", "b4"]])["table_name"]
 
     doc.setPropertyValue("RecordChanges", True)
     try:
@@ -1523,9 +1382,7 @@ def test_table_delete_protected_cell_refused_uno(ctx, doc):
             assert res["status"] == "error" and res["code"] == "CELLS_PROTECTED", res
             assert "B2" in res["message"]
             assert doc.getTextTables().hasByName("ProtOuter")
-            assert {
-                c: outer.getCellByName(c).getString() for c in ("A1", "B1", "A2", "B2")
-            } == cells_before
+            assert {c: outer.getCellByName(c).getString() for c in ("A1", "B1", "A2", "B2")} == cells_before
             assert doc.getRedlines().getCount() == redlines_before
             assert list(undo_mgr.getAllUndoActionTitles()) == undo_before
 
@@ -1597,13 +1454,7 @@ def _cell_portions(cell):
         while enum_has_more(portions):
             p = portions.nextElement()
             if p.getPropertyValue("TextPortionType") == "Text":
-                runs.append(
-                    (
-                        p.getString(),
-                        p.getPropertyValue("CharWeight"),
-                        p.getPropertyValue("HyperLinkURL"),
-                    )
-                )
+                runs.append((p.getString(), p.getPropertyValue("CharWeight"), p.getPropertyValue("HyperLinkURL")))
     return runs
 
 
@@ -1843,9 +1694,7 @@ def test_table_set_cell_keeps_picture_uno(ctx, doc):
     import os
     import tempfile
 
-    png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-    )
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
     table = insert_named_table(doc, "PicTable", 1, 1)
     cell = table.getCellByName("A1")
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
@@ -2011,9 +1860,7 @@ def test_delete_of_table_whose_nested_table_holds_pending_row_refused_uno(ctx, d
     """Deleting a host table whose nested table holds a pending row insertion is refused; Reject All removes the row."""
     doc.getText().setString("Before.")
     host = insert_named_table(doc, "TH", 2, 2, {"B1": "hb1", "A2": "ha2", "B2": "hb2"})
-    nested = insert_named_table(
-        doc, "TN", 2, 2, {"A1": "n1", "B1": "n2", "A2": "n3", "B2": "n4"}, at=host.getCellByName("A1").getEnd()
-    )
+    nested = insert_named_table(doc, "TN", 2, 2, {"A1": "n1", "B1": "n2", "A2": "n3", "B2": "n4"}, at=host.getCellByName("A1").getEnd())
     with recording_as(doc, ctx):
         _dispatch_in_cell(doc, ctx, nested, "A1", ".uno:InsertRowsAfter")
         b2 = nested.getCellByName("B2")
@@ -2443,9 +2290,7 @@ def test_unrecorded_set_cell_host_checks_host_paragraphs_uno(ctx, doc):
         reject_all_changes(doc, ctx)
         doc.getText().setString("")
         outer = insert_named_table(doc, "Outer", 2, 2, {"A1": "a1", "B2": "host text here"})
-        res_ins = TableInsert().execute(
-            tool_ctx, parent="Outer", cell="B2", rows=1, columns=1, data=[["N1"]]
-        )
+        res_ins = TableInsert().execute(tool_ctx, parent="Outer", cell="B2", rows=1, columns=1, data=[["N1"]])
         assert res_ins.get("status") == "ok", res_ins
         return outer, doc.getTextTables().getByName(res_ins["table_name"])
 
@@ -2557,10 +2402,7 @@ def test_recorded_set_cell_refuses_other_authors_format_change_uno(ctx, doc):
     assert b1.getString() == "b1"
     after_cur = b1.createTextCursor()
     after_cur.gotoEnd(True)
-    assert after_cur.getPropertyValue("CharWeight") == before_weight, (
-        before_weight,
-        after_cur.getPropertyValue("CharWeight"),
-    )
+    assert after_cur.getPropertyValue("CharWeight") == before_weight, (before_weight, after_cur.getPropertyValue("CharWeight"))
 
 
 def _bold_as_bob(doc, ctx, cell, word):
@@ -2696,27 +2538,19 @@ def test_split_and_insert_refuse_protected_content_uno(ctx, doc):
                 rows_before = tbl.getRows().getCount()
                 cols_before = tbl.getColumns().getCount()
 
-                split_res = TableSplitCell().execute_safe(
-                    tool_ctx, name=t_name, cell="A1", direction="rows", parts=2
-                )
+                split_res = TableSplitCell().execute_safe(tool_ctx, name=t_name, cell="A1", direction="rows", parts=2)
                 assert split_res.get("code") == "CELLS_PROTECTED", split_res
                 assert len(tbl.getCellNames()) == cells_before
 
-                row_res = ManageTableStructure().execute_safe(
-                    tool_ctx, action="insert", axis="row", name=t_name, index=0
-                )
+                row_res = ManageTableStructure().execute_safe(tool_ctx, action="insert", axis="row", name=t_name, index=0)
                 assert row_res.get("code") == "CELLS_PROTECTED", row_res
                 assert tbl.getRows().getCount() == rows_before
 
-                col_res = ManageTableStructure().execute_safe(
-                    tool_ctx, action="insert", axis="column", name=t_name, index=0
-                )
+                col_res = ManageTableStructure().execute_safe(tool_ctx, action="insert", axis="column", name=t_name, index=0)
                 assert col_res.get("code") == "CELLS_PROTECTED", col_res
                 assert tbl.getColumns().getCount() == cols_before
 
-                ok_row = ManageTableStructure().execute_safe(
-                    tool_ctx, action="insert", axis="row", name=t_name, index=1
-                )
+                ok_row = ManageTableStructure().execute_safe(tool_ctx, action="insert", axis="row", name=t_name, index=1)
                 assert ok_row.get("status") == "ok", ok_row
                 assert tbl.getRows().getCount() == rows_before + 1
         finally:
@@ -2739,18 +2573,8 @@ def test_split_and_insert_refuse_protected_content_uno(ctx, doc):
         sec.setPropertyValue("IsProtected", True)
         try:
             with _review_mode(doc, mode):
-                assert (
-                    TableSplitCell()
-                    .execute_safe(tool_ctx, name=sec_t_name, cell="A1", direction="columns", parts=2)
-                    .get("code")
-                    == "PROTECTED_SECTION"
-                )
-                assert (
-                    ManageTableStructure()
-                    .execute_safe(tool_ctx, action="insert", axis="row", name=sec_t_name, index=0)
-                    .get("code")
-                    == "PROTECTED_SECTION"
-                )
+                assert TableSplitCell().execute_safe(tool_ctx, name=sec_t_name, cell="A1", direction="columns", parts=2).get("code") == "PROTECTED_SECTION"
+                assert ManageTableStructure().execute_safe(tool_ctx, action="insert", axis="row", name=sec_t_name, index=0).get("code") == "PROTECTED_SECTION"
         finally:
             sec.setPropertyValue("IsProtected", False)
 
@@ -2766,9 +2590,7 @@ def test_split_and_insert_refuse_protected_content_uno(ctx, doc):
         host_cell.setPropertyValue("IsProtected", True)
         try:
             with _review_mode(doc, mode):
-                n_res = TableSplitCell().execute_safe(
-                    tool_ctx, name=nested_name, cell="A1", direction="rows", parts=2
-                )
+                n_res = TableSplitCell().execute_safe(tool_ctx, name=nested_name, cell="A1", direction="rows", parts=2)
                 assert n_res.get("code") == "CELLS_PROTECTED", n_res
                 assert "B2" in n_res.get("message", ""), n_res
         finally:
@@ -2817,9 +2639,7 @@ def test_table_set_cell_beside_objects_keeps_alignment_and_refuses_overwrite_uno
     assert _annotation_count() == 1
 
     # B1: as-character picture -> edit word after picture.
-    png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAxMAAAAYGAQHq0s1OAAAAAElFTkSuQmCC"
-    )
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAxMAAAAYGAQHq0s1OAAAAAElFTkSuQmCC")
     b1 = tbl.getCellByName("B1")
     b1.setString("Signature:  (authorised)")
     fd, img_path = tempfile.mkstemp(suffix=".png")
@@ -3074,15 +2894,11 @@ def test_table_set_cell_multi_paragraph_in_tracked_inserted_row_rejects_cleanly_
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        ins = ManageTableStructure().execute_safe(
-            tool_ctx, action="insert", axis="row", name="InsRowMultiTbl", index=2
-        )
+        ins = ManageTableStructure().execute_safe(tool_ctx, action="insert", axis="row", name="InsRowMultiTbl", index=2)
         assert ins["status"] == "ok", ins
         assert tbl.getRows().getCount() == 3
 
-        res = TableSetCell().execute_safe(
-            tool_ctx, name="InsRowMultiTbl", cell="B3", text="Acme LLP\n1 Main Street"
-        )
+        res = TableSetCell().execute_safe(tool_ctx, name="InsRowMultiTbl", cell="B3", text="Acme LLP\n1 Main Street")
         assert res["status"] == "ok", res
         assert res.get("tracked") is True, res
     finally:
@@ -3123,9 +2939,7 @@ def test_recorded_set_cell_leaves_line_with_others_deletion_alone_uno(ctx, doc):
 
     cell = _seed("KeepLine")
     with _review_mode(doc, "user"):
-        res = TableSetCell().execute_safe(
-            tool_ctx, name="KeepLine", cell="A1", text="Keep line\nSecond changed"
-        )
+        res = TableSetCell().execute_safe(tool_ctx, name="KeepLine", cell="A1", text="Keep line\nSecond changed")
         assert res.get("status") == "ok", res
         assert res.get("tracked") is True, res
 
@@ -3147,9 +2961,7 @@ def test_recorded_set_cell_leaves_line_with_others_deletion_alone_uno(ctx, doc):
 
     cell = _seed("KeepLine")
     with _review_mode(doc, "user"):
-        res = TableSetCell().execute_safe(
-            tool_ctx, name="KeepLine", cell="A1", text="Keep line\nSecond changed"
-        )
+        res = TableSetCell().execute_safe(tool_ctx, name="KeepLine", cell="A1", text="Keep line\nSecond changed")
         assert res.get("status") == "ok", res
         assert res.get("tracked") is True, res
     reject_all_changes(doc, ctx)
@@ -3187,9 +2999,7 @@ def test_recorded_set_cell_changed_line_with_others_deletion_edits_surgically_un
 
     cell = _seed("SurgLine")
     with _review_mode(doc, "user"):
-        res = TableSetCell().execute_safe(
-            tool_ctx, name="SurgLine", cell="A1", text="Keep alpha GAMMA\nSecond"
-        )
+        res = TableSetCell().execute_safe(tool_ctx, name="SurgLine", cell="A1", text="Keep alpha GAMMA\nSecond")
         assert res.get("status") == "ok", res
         assert res.get("tracked") is True, res
 
@@ -3204,9 +3014,7 @@ def test_recorded_set_cell_changed_line_with_others_deletion_edits_surgically_un
 
     cell = _seed("SurgLine")
     with _review_mode(doc, "user"):
-        res = TableSetCell().execute_safe(
-            tool_ctx, name="SurgLine", cell="A1", text="Keep alpha GAMMA\nSecond"
-        )
+        res = TableSetCell().execute_safe(tool_ctx, name="SurgLine", cell="A1", text="Keep alpha GAMMA\nSecond")
         assert res.get("status") == "ok", res
     reject_all_changes(doc, ctx)
     assert [p.getString() for p in _cell_paras(cell)] == ["Keep GONE alpha beta", "Second"]
@@ -3243,9 +3051,7 @@ def test_recorded_set_cell_partly_struck_line_refuses_pending_deletion_uno(ctx, 
     strike_substring(doc, tbl1.getCellByName("A1"), "100 ", ctx=ctx, author="Alice")
     before_single = list_redlines(doc)
     with _review_mode(doc, "record"):
-        res_single = TableSetCell().execute_safe(
-            tool_ctx, name="PartStruck1", cell="A1", text="Pay 100 dollars"
-        )
+        res_single = TableSetCell().execute_safe(tool_ctx, name="PartStruck1", cell="A1", text="Pay 100 dollars")
     assert res_single["status"] == "error", res_single
     assert res_single.get("code") == "CELL_TEXT_IS_PENDING_DELETION", res_single
     assert list_redlines(doc) == before_single
@@ -3261,9 +3067,7 @@ def test_recorded_set_cell_partly_struck_line_refuses_pending_deletion_uno(ctx, 
     strike_substring(doc, cell2, "100 ", ctx=ctx, author="Alice")
     before_multi = list_redlines(doc)
     with _review_mode(doc, "record"):
-        res_multi = TableSetCell().execute_safe(
-            tool_ctx, name="PartStruck2", cell="A1", text="Keep\nPay 100 dollars"
-        )
+        res_multi = TableSetCell().execute_safe(tool_ctx, name="PartStruck2", cell="A1", text="Keep\nPay 100 dollars")
     assert res_multi["status"] == "error", res_multi
     assert res_multi.get("code") == "CELL_TEXT_IS_PENDING_DELETION", res_multi
     assert list_redlines(doc) == before_multi
@@ -3279,16 +3083,11 @@ def test_recorded_set_cell_partly_struck_line_refuses_pending_deletion_uno(ctx, 
     strike_substring(doc, cell3, "100 ", ctx=ctx, author="Alice")
     before_mixed = list_redlines(doc)
     with _review_mode(doc, "record"):
-        res_mixed = TableSetCell().execute_safe(
-            tool_ctx, name="PartStruck3", cell="A1", text="Pay 100 dollars\nSecond changed"
-        )
+        res_mixed = TableSetCell().execute_safe(tool_ctx, name="PartStruck3", cell="A1", text="Pay 100 dollars\nSecond changed")
     assert res_mixed["status"] == "error", res_mixed
     assert res_mixed.get("code") == "CELL_TEXT_IS_PENDING_DELETION", res_mixed
     assert list_redlines(doc) == before_mixed
-    assert [p.getString() for p in iter_elements(cell3.createEnumeration())] == [
-        "Pay 100 dollars",
-        "Second",
-    ]
+    assert [p.getString() for p in iter_elements(cell3.createEnumeration())] == ["Pay 100 dollars", "Second"]
 
 
 @native_test
@@ -3327,18 +3126,14 @@ def test_table_set_cell_mixed_format_reports_remapped_and_flattened_uno(ctx, doc
     # Full untracked rewrite over mixed runs reports REMAPPED_WARNING.
     _seed("MixedCell")
     with _review_mode(doc, "off"):
-        res_remap = TableSetCell().execute_safe(
-            tool_ctx, name="MixedCell", cell="A1", text="Completely different text here"
-        )
+        res_remap = TableSetCell().execute_safe(tool_ctx, name="MixedCell", cell="A1", text="Completely different text here")
     assert res_remap["status"] == "ok", res_remap
     assert write_report.REMAPPED_WARNING.strip() in res_remap.get("warnings", []), res_remap
 
     # Full recorded rewrite over mixed runs reports FLATTENED_WARNING.
     _seed("MixedCell")
     with _review_mode(doc, "record"):
-        res_flat = TableSetCell().execute_safe(
-            tool_ctx, name="MixedCell", cell="A1", text="Completely different text here"
-        )
+        res_flat = TableSetCell().execute_safe(tool_ctx, name="MixedCell", cell="A1", text="Completely different text here")
     assert res_flat["status"] == "ok", res_flat
     assert res_flat.get("tracked") is True, res_flat
     assert write_report.FLATTENED_WARNING.strip() in res_flat.get("warnings", []), res_flat
@@ -3348,13 +3143,7 @@ def test_table_set_cell_mixed_format_reports_remapped_and_flattened_uno(ctx, doc
 @with_native_doc("writer", reuse=False)
 def test_table_set_cell_edits_beside_pending_changes_untracked_uno(ctx, doc):
     """With Track Changes off, table_set_cell edits words away from pending insertions/deletions and refuses overlapping ones."""
-    table = insert_named_table(
-        doc,
-        "NarrowPendingCell",
-        1,
-        2,
-        {"A1": "See Smith v Jones ruling", "B1": "See Smith Jones ruling"},
-    )
+    table = insert_named_table(doc, "NarrowPendingCell", 1, 2, {"A1": "See Smith v Jones ruling", "B1": "See Smith Jones ruling"})
     cell_del = table.getCellByName("A1")
     cell_ins = table.getCellByName("B1")
     with recording_as(doc, ctx, author="Bob"):
@@ -3372,26 +3161,18 @@ def test_table_set_cell_edits_beside_pending_changes_untracked_uno(ctx, doc):
     redlines_before = [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)]
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     with _review_mode(doc, "off"):
-        ok_del = TableSetCell().execute_safe(
-            tool_ctx, name="NarrowPendingCell", cell="A1", text="Cf. Smith Jones ruling"
-        )
+        ok_del = TableSetCell().execute_safe(tool_ctx, name="NarrowPendingCell", cell="A1", text="Cf. Smith Jones ruling")
         assert ok_del["status"] == "ok", ok_del
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
 
-        ref_del = TableSetCell().execute_safe(
-            tool_ctx, name="NarrowPendingCell", cell="A1", text="Entirely new cell"
-        )
+        ref_del = TableSetCell().execute_safe(tool_ctx, name="NarrowPendingCell", cell="A1", text="Entirely new cell")
         assert ref_del["status"] == "error" and ref_del["code"] == "MATCH_CROSSES_DELETION", ref_del
 
-        ok_ins = TableSetCell().execute_safe(
-            tool_ctx, name="NarrowPendingCell", cell="B1", text="Cf. Smith Jones ruling today"
-        )
+        ok_ins = TableSetCell().execute_safe(tool_ctx, name="NarrowPendingCell", cell="B1", text="Cf. Smith Jones ruling today")
         assert ok_ins["status"] == "ok", ok_ins
         assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == redlines_before
 
-        ref_ins = TableSetCell().execute_safe(
-            tool_ctx, name="NarrowPendingCell", cell="B1", text="Cf. Smith Jones ruling tomorrow"
-        )
+        ref_ins = TableSetCell().execute_safe(tool_ctx, name="NarrowPendingCell", cell="B1", text="Cf. Smith Jones ruling tomorrow")
         assert ref_ins["status"] == "error" and ref_ins["code"] == "MATCH_IN_PENDING_INSERTION", ref_ins
 
     reject_all_changes(doc, ctx)
@@ -3403,6 +3184,7 @@ def test_table_set_cell_edits_beside_pending_changes_untracked_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_recorded_table_set_cell_beside_footnote_keeps_note_uno(ctx, doc):
     """Recorded table_set_cell beside a footnote keeps the note on Accept All and Reject All."""
+
     def _make_table_with_note(name: str):
         tbl = insert_named_table(doc, name, 1, 1, {"A1": "Deliver the Goods now."})
         cell = tbl.getCellByName("A1")
@@ -3442,6 +3224,7 @@ def test_recorded_table_set_cell_beside_footnote_keeps_note_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 def test_recorded_table_set_cell_whole_rewrite_over_note_uno(ctx, doc):
     """Recorded whole-cell table_set_cell refuses when keeping a note number and strikes when dropping it."""
+
     def _make_table_with_note(name: str):
         tbl = insert_named_table(doc, name, 1, 1, {"A1": "Deliver the Goods now."})
         cell = tbl.getCellByName("A1")
@@ -3459,9 +3242,7 @@ def test_recorded_table_set_cell_whole_rewrite_over_note_uno(ctx, doc):
     # Whole-cell rewrite keeping the note number refuses before writing.
     cell_keep = _make_table_with_note("NoteKeepCell")
     with _review_mode(doc, "record"):
-        res_keep = set_cell.execute_safe(
-            tool_ctx, name="NoteKeepCell", cell="A1", text="Ship every single crate1 by Friday please."
-        )
+        res_keep = set_cell.execute_safe(tool_ctx, name="NoteKeepCell", cell="A1", text="Ship every single crate1 by Friday please.")
     assert res_keep["status"] == "error", res_keep
     assert res_keep["code"] == "OBJECT_IN_REPLACE_RANGE", res_keep
     assert "Footnote" in res_keep.get("message", ""), res_keep
@@ -3474,9 +3255,7 @@ def test_recorded_table_set_cell_whole_rewrite_over_note_uno(ctx, doc):
     # Whole-cell rewrite dropping the note number strikes it: Accept deletes it, Reject restores it.
     cell_drop_accept = _make_table_with_note("NoteDropAccept")
     with _review_mode(doc, "record"):
-        res_drop_accept = set_cell.execute_safe(
-            tool_ctx, name="NoteDropAccept", cell="A1", text="Ship every single crate by Friday please."
-        )
+        res_drop_accept = set_cell.execute_safe(tool_ctx, name="NoteDropAccept", cell="A1", text="Ship every single crate by Friday please.")
     assert res_drop_accept["status"] == "ok", res_drop_accept
     accept_all_changes(doc, ctx)
     assert cell_drop_accept.getString() == "Ship every single crate by Friday please."
@@ -3486,9 +3265,7 @@ def test_recorded_table_set_cell_whole_rewrite_over_note_uno(ctx, doc):
     before_drop_reject = cell_drop_reject.getString()
     assert before_drop_reject == "Deliver the Goods2 now."
     with _review_mode(doc, "record"):
-        res_drop_reject = set_cell.execute_safe(
-            tool_ctx, name="NoteDropReject", cell="A1", text="Ship every single crate by Friday please."
-        )
+        res_drop_reject = set_cell.execute_safe(tool_ctx, name="NoteDropReject", cell="A1", text="Ship every single crate by Friday please.")
     assert res_drop_reject["status"] == "ok", res_drop_reject
     reject_all_changes(doc, ctx)
     assert cell_drop_reject.getString() == before_drop_reject
@@ -3540,9 +3317,7 @@ def test_recorded_table_set_cell_nested_host_over_note_uno(ctx, doc):
     assert _host_text(cell_keep) == [f"Deliver the Goods{label_keep} now."]
     notes_keep = doc.getFootnotes().getCount()
     with _review_mode(doc, "record"):
-        res_keep = set_cell.execute_safe(
-            tool_ctx, name="NestKeep", cell="A1", text=f"Ship every crate{label_keep} by Friday."
-        )
+        res_keep = set_cell.execute_safe(tool_ctx, name="NestKeep", cell="A1", text=f"Ship every crate{label_keep} by Friday.")
     assert res_keep["status"] == "error" and res_keep["code"] == "OBJECT_IN_REPLACE_RANGE", res_keep
     assert "Footnote" in res_keep.get("message", ""), res_keep
     assert list_redlines(doc) == []
@@ -3553,18 +3328,11 @@ def test_recorded_table_set_cell_nested_host_over_note_uno(ctx, doc):
     assert nested_keep.getCellByName("A1").getString() == "inner"
 
     # The note sits in a later host paragraph, checked against the whole new text.
-    cell_later, nested_later, label_later, fn_later = _host_with_note(
-        "NestLater", ["Intro line", "See the Goods here"]
-    )
+    cell_later, nested_later, label_later, fn_later = _host_with_note("NestLater", ["Intro line", "See the Goods here"])
     assert _host_text(cell_later) == ["Intro line", f"See the Goods{label_later} here"]
     notes_later = doc.getFootnotes().getCount()
     with _review_mode(doc, "record"):
-        res_later = set_cell.execute_safe(
-            tool_ctx,
-            name="NestLater",
-            cell="A1",
-            text=f"Intro line\nSee the Goods{label_later} here updated",
-        )
+        res_later = set_cell.execute_safe(tool_ctx, name="NestLater", cell="A1", text=f"Intro line\nSee the Goods{label_later} here updated")
     assert res_later["status"] == "error" and res_later["code"] == "OBJECT_IN_REPLACE_RANGE", res_later
     assert list_redlines(doc) == []
     accept_all_changes(doc, ctx)
@@ -3577,9 +3345,7 @@ def test_recorded_table_set_cell_nested_host_over_note_uno(ctx, doc):
     cell_drop, nested_drop, _label_drop, _fn_drop = _host_with_note("NestDropAccept", ["Deliver the Goods now."])
     notes_drop = doc.getFootnotes().getCount()
     with _review_mode(doc, "record"):
-        res_drop = set_cell.execute_safe(
-            tool_ctx, name="NestDropAccept", cell="A1", text="Ship every crate by Friday."
-        )
+        res_drop = set_cell.execute_safe(tool_ctx, name="NestDropAccept", cell="A1", text="Ship every crate by Friday.")
     assert res_drop["status"] == "ok", res_drop
     accept_all_changes(doc, ctx)
     assert _host_text(cell_drop) == ["Ship every crate by Friday."]
@@ -3588,16 +3354,12 @@ def test_recorded_table_set_cell_nested_host_over_note_uno(ctx, doc):
     assert nested_drop.getCellByName("A1").getString() == "inner"
 
     # The same drop on a fresh host restores the note and its number on Reject All.
-    cell_reject, nested_reject, label_reject, fn_reject = _host_with_note(
-        "NestDropReject", ["Deliver the Goods now."]
-    )
+    cell_reject, nested_reject, label_reject, fn_reject = _host_with_note("NestDropReject", ["Deliver the Goods now."])
     original = [f"Deliver the Goods{label_reject} now."]
     assert _host_text(cell_reject) == original
     notes_reject = doc.getFootnotes().getCount()
     with _review_mode(doc, "record"):
-        res_reject = set_cell.execute_safe(
-            tool_ctx, name="NestDropReject", cell="A1", text="Ship every crate by Friday."
-        )
+        res_reject = set_cell.execute_safe(tool_ctx, name="NestDropReject", cell="A1", text="Ship every crate by Friday.")
     assert res_reject["status"] == "ok", res_reject
     reject_all_changes(doc, ctx)
     assert _host_text(cell_reject) == original
@@ -3622,31 +3384,15 @@ def test_table_set_cell_untracked_keeps_checkbox_uno(ctx, doc):
 
     # Omitting the checkbox glyph with otherwise unchanged text is a no-op (not CELL_TEXT_IS_PENDING_DELETION).
     with _review_mode(doc, "off"):
-        res_noop = set_cell.execute_safe(
-            tool_ctx,
-            name="CheckboxCell",
-            cell="A1",
-            text=" Yes, the Buyer agrees.",
-        )
+        res_noop = set_cell.execute_safe(tool_ctx, name="CheckboxCell", cell="A1", text=" Yes, the Buyer agrees.")
     assert res_noop["status"] == "ok", res_noop
-    assert merged_portions(body_paragraphs(cell)[0]) == [
-        ("TextFieldStartEnd", "☐"),
-        ("Text", " Yes, the Buyer agrees."),
-    ]
+    assert merged_portions(body_paragraphs(cell)[0]) == [("TextFieldStartEnd", "☐"), ("Text", " Yes, the Buyer agrees.")]
 
     with _review_mode(doc, "off"):
-        res = set_cell.execute_safe(
-            tool_ctx,
-            name="CheckboxCell",
-            cell="A1",
-            text=read_before.replace("Buyer", "Seller"),
-        )
+        res = set_cell.execute_safe(tool_ctx, name="CheckboxCell", cell="A1", text=read_before.replace("Buyer", "Seller"))
     assert res["status"] == "ok", res
     assert "warnings" not in res, res
-    assert merged_portions(body_paragraphs(cell)[0]) == [
-        ("TextFieldStartEnd", "☐"),
-        ("Text", " Yes, the Seller agrees."),
-    ]
+    assert merged_portions(body_paragraphs(cell)[0]) == [("TextFieldStartEnd", "☐"), ("Text", " Yes, the Seller agrees.")]
     read_after = TableGetCells().execute(tool_ctx, name="CheckboxCell")["cells"]["A1"]
     assert read_after == "☐ Yes, the Seller agrees.", read_after
 
@@ -3655,12 +3401,7 @@ def test_table_set_cell_untracked_keeps_checkbox_uno(ctx, doc):
     only_cell = only_tbl.getCellByName("A1")
     insert_form_field(doc, only_cell.getStart(), "checkbox")
     with _review_mode(doc, "off"):
-        res_only = set_cell.execute_safe(
-            tool_ctx,
-            name="CheckboxOnlyCell",
-            cell="A1",
-            text="☒",
-        )
+        res_only = set_cell.execute_safe(tool_ctx, name="CheckboxOnlyCell", cell="A1", text="☒")
     assert res_only["status"] == "error", res_only
     assert res_only.get("code") == "OBJECT_IN_REPLACE_RANGE", res_only
     assert merged_portions(body_paragraphs(only_cell)[0]) == [("TextFieldStartEnd", "☐")]
@@ -3708,10 +3449,7 @@ def test_table_set_cell_checkbox_cell_both_modes_uno(ctx, doc):
             assert res["status"] == "ok", (tag, res)
             accept_all_changes(doc, ctx)
             assert get_cells.execute(tool_ctx, name=t_acc)["cells"]["A1"] == f"{glyph} Yes, the Seller agrees.", tag
-            assert merged_portions(body_paragraphs(cell_acc)[0]) == [
-                ("TextFieldStartEnd", glyph),
-                ("Text", " Yes, the Seller agrees."),
-            ], tag
+            assert merged_portions(body_paragraphs(cell_acc)[0]) == [("TextFieldStartEnd", glyph), ("Text", " Yes, the Seller agrees.")], tag
 
             t_rej = f"CbEchoRej_{mode}_{int(checked)}"
             cell_rej = _seed_table(t_rej, checked=checked, tail=" Yes, the Buyer agrees.")
@@ -3719,10 +3457,7 @@ def test_table_set_cell_checkbox_cell_both_modes_uno(ctx, doc):
             assert res_rej["status"] == "ok", (tag, res_rej)
             reject_all_changes(doc, ctx)
             assert get_cells.execute(tool_ctx, name=t_rej)["cells"]["A1"] == f"{glyph} Yes, the Buyer agrees.", tag
-            assert merged_portions(body_paragraphs(cell_rej)[0]) == [
-                ("TextFieldStartEnd", glyph),
-                ("Text", " Yes, the Buyer agrees."),
-            ], tag
+            assert merged_portions(body_paragraphs(cell_rej)[0]) == [("TextFieldStartEnd", glyph), ("Text", " Yes, the Buyer agrees.")], tag
 
     for mode in ("off", "user", "record"):
         t_tick = f"CbOnlyTick_{mode}"
@@ -3739,17 +3474,11 @@ def test_table_set_cell_checkbox_cell_both_modes_uno(ctx, doc):
         assert res_yes["status"] == "ok", (mode, res_yes)
         if mode == "off":
             assert get_cells.execute(tool_ctx, name=t_yes)["cells"]["A1"] == "☐ Yes", mode
-            assert merged_portions(body_paragraphs(cell_yes)[0]) == [
-                ("TextFieldStartEnd", "☐"),
-                ("Text", " Yes"),
-            ], mode
+            assert merged_portions(body_paragraphs(cell_yes)[0]) == [("TextFieldStartEnd", "☐"), ("Text", " Yes")], mode
         else:
             accept_all_changes(doc, ctx)
             assert get_cells.execute(tool_ctx, name=t_yes)["cells"]["A1"] == "☐ Yes", mode
-            assert merged_portions(body_paragraphs(cell_yes)[0]) == [
-                ("TextFieldStartEnd", "☐"),
-                ("Text", " Yes"),
-            ], mode
+            assert merged_portions(body_paragraphs(cell_yes)[0]) == [("TextFieldStartEnd", "☐"), ("Text", " Yes")], mode
 
             t_yes_rej = f"CbOnlyYesRej_{mode}"
             cell_yes_rej = _seed_table(t_yes_rej)
@@ -3781,23 +3510,14 @@ def test_table_set_cell_multi_line_keeps_checkboxes_and_dropdowns_uno(ctx, doc):
     set_cell = TableSetCell()
     get_cells = TableGetCells()
 
-    cases = (
-        ("checkbox", "☐", (" Yes", " No"), "☐ Yes, agreed\n☐ No", (" Yes, agreed", " No")),
-        ("dropdown", "Yes", (" now", " later"), "Yes right now\nYes later", (" right now", " later")),
-    )
+    cases = (("checkbox", "☐", (" Yes", " No"), "☐ Yes, agreed\n☐ No", (" Yes, agreed", " No")), ("dropdown", "Yes", (" now", " later"), "Yes right now\nYes later", (" right now", " later")))
 
     for mode in ("off", "user", "record"):
         for kind, shown, orig_tails, new_text, new_tails in cases:
             tag = (mode, kind)
             expected_before_read = f"{shown}{orig_tails[0]}\n{shown}{orig_tails[1]}"
-            expected_before_portions = [
-                [("TextFieldStartEnd", shown), ("Text", orig_tails[0])],
-                [("TextFieldStartEnd", shown), ("Text", orig_tails[1])],
-            ]
-            expected_after_portions = [
-                [("TextFieldStartEnd", shown), ("Text", new_tails[0])],
-                [("TextFieldStartEnd", shown), ("Text", new_tails[1])],
-            ]
+            expected_before_portions = [[("TextFieldStartEnd", shown), ("Text", orig_tails[0])], [("TextFieldStartEnd", shown), ("Text", orig_tails[1])]]
+            expected_after_portions = [[("TextFieldStartEnd", shown), ("Text", new_tails[0])], [("TextFieldStartEnd", shown), ("Text", new_tails[1])]]
 
             t_acc = f"MlKeepAcc_{kind}_{mode}"
             cell_acc = _seed_form_field_lines(doc, t_acc, kind, orig_tails)
@@ -3827,10 +3547,7 @@ def test_table_set_cell_multi_line_keeps_checkboxes_and_dropdowns_uno(ctx, doc):
     with _review_mode(doc, "off"):
         res_omit = set_cell.execute_safe(tool_ctx, name="MlKeepOmitGlyphs", cell="A1", text=" Yes, agreed\n No")
     assert res_omit["status"] == "ok", res_omit
-    assert [merged_portions(p) for p in body_paragraphs(cell_omit)] == [
-        [("TextFieldStartEnd", "☐"), ("Text", " Yes, agreed")],
-        [("TextFieldStartEnd", "☐"), ("Text", " No")],
-    ]
+    assert [merged_portions(p) for p in body_paragraphs(cell_omit)] == [[("TextFieldStartEnd", "☐"), ("Text", " Yes, agreed")], [("TextFieldStartEnd", "☐"), ("Text", " No")]]
     assert get_cells.execute(tool_ctx, name="MlKeepOmitGlyphs")["cells"]["A1"] == "☐ Yes, agreed\n☐ No"
 
 
@@ -3842,10 +3559,7 @@ def test_table_set_cell_multi_line_refuses_striking_or_dropping_form_field_uno(c
     set_cell = TableSetCell()
     get_cells = TableGetCells()
 
-    two_cb_portions = [
-        [("TextFieldStartEnd", "☐"), ("Text", " Yes")],
-        [("TextFieldStartEnd", "☐"), ("Text", " No")],
-    ]
+    two_cb_portions = [[("TextFieldStartEnd", "☐"), ("Text", " Yes")], [("TextFieldStartEnd", "☐"), ("Text", " No")]]
 
     # R3: dropping a line holding a checkbox refuses in off, user, and record modes.
     for mode in ("off", "user", "record"):
@@ -3865,10 +3579,7 @@ def test_table_set_cell_multi_line_refuses_striking_or_dropping_form_field_uno(c
         res_trim_dd = set_cell.execute_safe(tool_ctx, name="MlTrimDd_off", cell="A1", text="Yes now")
     assert res_trim_dd["status"] == "error", res_trim_dd
     assert res_trim_dd.get("code") == "OBJECT_IN_REPLACE_RANGE", res_trim_dd
-    assert [merged_portions(p) for p in body_paragraphs(cell_trim_dd)] == [
-        [("TextFieldStartEnd", "Yes"), ("Text", " now")],
-        [("TextFieldStartEnd", "Yes"), ("Text", " later")],
-    ]
+    assert [merged_portions(p) for p in body_paragraphs(cell_trim_dd)] == [[("TextFieldStartEnd", "Yes"), ("Text", " now")], [("TextFieldStartEnd", "Yes"), ("Text", " later")]]
     assert get_cells.execute(tool_ctx, name="MlTrimDd_off")["cells"]["A1"] == "Yes now\nYes later"
     assert list_redlines(doc) == []
 
@@ -3889,9 +3600,7 @@ def test_table_set_cell_multi_line_refuses_striking_or_dropping_form_field_uno(c
             res_split = set_cell.execute_safe(tool_ctx, name=t_split, cell="A1", text="Accept\n☐ No")
         assert res_split["status"] == "error", (mode, res_split)
         assert res_split.get("code") == "OBJECT_IN_REPLACE_RANGE", (mode, res_split)
-        assert [merged_portions(p) for p in body_paragraphs(cell_split)] == [
-            [("TextFieldStartEnd", "☐"), ("Text", " Yes")],
-        ], mode
+        assert [merged_portions(p) for p in body_paragraphs(cell_split)] == [[("TextFieldStartEnd", "☐"), ("Text", " Yes")]], mode
         assert list_redlines(doc) == [], mode
 
     # R1 rollback: a refusal on line 1 rolls back an earlier line 0 edit.
@@ -3937,11 +3646,7 @@ def test_table_set_cell_multi_line_refuses_striking_or_dropping_form_field_uno(c
             pass
         if action == "accept":
             accept_all_changes(doc, ctx)
-            assert [merged_portions(p) for p in body_paragraphs(cell_off_r2)] == [
-                [("TextFieldStartEnd", "☐"), ("Text", " Yes")],
-                [("Text", "")],
-                [("Text", "More")],
-            ]
+            assert [merged_portions(p) for p in body_paragraphs(cell_off_r2)] == [[("TextFieldStartEnd", "☐"), ("Text", " Yes")], [("Text", "")], [("Text", "More")]]
         else:
             reject_all_changes(doc, ctx)
             after_rej = [merged_portions(p) for p in body_paragraphs(cell_off_r2)]
@@ -3954,24 +3659,16 @@ def test_table_set_cell_multi_line_refuses_striking_or_dropping_form_field_uno(c
     # Allowed path: editing beside a live checkbox and appending a line survives an ODT export + Accept/Reject All.
     cell_ok = _seed_form_field_lines(doc, "MlAllowedExport", "checkbox", (" Yes", " No"))
     with _review_mode(doc, "user"):
-        res_ok = set_cell.execute_safe(
-            tool_ctx, name="MlAllowedExport", cell="A1", text="☐ Yes\n☐ No, never\nMore"
-        )
+        res_ok = set_cell.execute_safe(tool_ctx, name="MlAllowedExport", cell="A1", text="☐ Yes\n☐ No, never\nMore")
     assert res_ok["status"] == "ok", res_ok
     with reloaded_as(ctx, doc, ".odt", "writer8"):
         pass
     accept_all_changes(doc, ctx)
-    assert [merged_portions(p) for p in body_paragraphs(cell_ok)] == [
-        [("TextFieldStartEnd", "☐"), ("Text", " Yes")],
-        [("TextFieldStartEnd", "☐"), ("Text", " No, never")],
-        [("Text", "More")],
-    ]
+    assert [merged_portions(p) for p in body_paragraphs(cell_ok)] == [[("TextFieldStartEnd", "☐"), ("Text", " Yes")], [("TextFieldStartEnd", "☐"), ("Text", " No, never")], [("Text", "More")]]
 
     cell_ok_rej = _seed_form_field_lines(doc, "MlAllowedExportRej", "checkbox", (" Yes", " No"))
     with _review_mode(doc, "user"):
-        res_ok_rej = set_cell.execute_safe(
-            tool_ctx, name="MlAllowedExportRej", cell="A1", text="☐ Yes\n☐ No, never\nMore"
-        )
+        res_ok_rej = set_cell.execute_safe(tool_ctx, name="MlAllowedExportRej", cell="A1", text="☐ Yes\n☐ No, never\nMore")
     assert res_ok_rej["status"] == "ok", res_ok_rej
     with reloaded_as(ctx, doc, ".odt", "writer8"):
         pass
@@ -3999,48 +3696,26 @@ def test_table_set_cell_nested_host_preserves_formatting_uno(ctx, doc):
     cur.setPropertyValue("CharPosture", ITALIC)
     cell.insertString(cur, "italic", False)
 
-    ins = TableInsert().execute(
-        tool_ctx, parent="FmtHost", cell="A1", rows=1, columns=1, data=[["Inner"]]
-    )
+    ins = TableInsert().execute(tool_ctx, parent="FmtHost", cell="A1", rows=1, columns=1, data=[["Inner"]])
     assert ins["status"] == "ok", ins
     inner_name = ins["table_name"]
 
     def _runs(para):
-        return [
-            (
-                p.getString(),
-                float(p.getPropertyValue("CharWeight")),
-                p.getPropertyValue("CharPosture").value,
-            )
-            for p in iter_elements(para.createEnumeration())
-            if p.getPropertyValue("TextPortionType") == "Text" and p.getString()
-        ]
+        return [(p.getString(), float(p.getPropertyValue("CharWeight")), p.getPropertyValue("CharPosture").value) for p in iter_elements(para.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getString()]
 
     res = TableSetCell().execute(tool_ctx, name="FmtHost", cell="A1", text="plain bold italics")
     assert res["status"] == "ok", res
     assert "warnings" not in res, res
     hosts = list(host_paragraphs(cell))
-    assert _runs(hosts[0]) == [
-        ("plain ", 100.0, "NONE"),
-        ("bold", 150.0, "NONE"),
-        (" ", 100.0, "NONE"),
-        ("italics", 100.0, "ITALIC"),
-    ]
+    assert _runs(hosts[0]) == [("plain ", 100.0, "NONE"), ("bold", 150.0, "NONE"), (" ", 100.0, "NONE"), ("italics", 100.0, "ITALIC")]
     assert doc.getTextTables().getByName(inner_name).getCellByName("A1").getString() == "Inner"
 
     # Adding a second line keeps first-line formatting and the nested table.
-    res_multi = TableSetCell().execute(
-        tool_ctx, name="FmtHost", cell="A1", text="plain bold italics\nsecond line"
-    )
+    res_multi = TableSetCell().execute(tool_ctx, name="FmtHost", cell="A1", text="plain bold italics\nsecond line")
     assert res_multi["status"] == "ok", res_multi
     non_empty = [h for h in host_paragraphs(cell) if h.getString()]
     assert [h.getString() for h in non_empty] == ["plain bold italics", "second line"]
-    assert _runs(non_empty[0]) == [
-        ("plain ", 100.0, "NONE"),
-        ("bold", 150.0, "NONE"),
-        (" ", 100.0, "NONE"),
-        ("italics", 100.0, "ITALIC"),
-    ]
+    assert _runs(non_empty[0]) == [("plain ", 100.0, "NONE"), ("bold", 150.0, "NONE"), (" ", 100.0, "NONE"), ("italics", 100.0, "ITALIC")]
     assert doc.getTextTables().getByName(inner_name).getCellByName("A1").getString() == "Inner"
 
 
@@ -4066,40 +3741,20 @@ def test_table_set_cell_nested_host_keeps_soft_break_uno(ctx, doc):
     cur.setPropertyValue("CharPosture", ITALIC)
     cell.insertString(cur, "c three", False)
 
-    ins = TableInsert().execute(
-        tool_ctx, parent="SoftHost", cell="A1", rows=1, columns=1, data=[["Inner"]]
-    )
+    ins = TableInsert().execute(tool_ctx, parent="SoftHost", cell="A1", rows=1, columns=1, data=[["Inner"]])
     assert ins["status"] == "ok", ins
     inner_name = ins["table_name"]
 
-    res = TableSetCell().execute(
-        tool_ctx, name="SoftHost", cell="A1", text="Acme Ltd\nShelbyville\nc four"
-    )
+    res = TableSetCell().execute(tool_ctx, name="SoftHost", cell="A1", text="Acme Ltd\nShelbyville\nc four")
     assert res["status"] == "ok", res
 
     def _runs(para):
-        return [
-            (
-                normalize_linebreaks(p.getString()),
-                float(p.getPropertyValue("CharWeight")),
-                p.getPropertyValue("CharPosture").value,
-            )
-            for p in iter_elements(para.createEnumeration())
-            if p.getPropertyValue("TextPortionType") == "Text" and p.getString()
-        ]
+        return [(normalize_linebreaks(p.getString()), float(p.getPropertyValue("CharWeight")), p.getPropertyValue("CharPosture").value) for p in iter_elements(para.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getString()]
 
     non_empty = [h for h in host_paragraphs(cell) if h.getString()]
-    assert [normalize_linebreaks(h.getString()) for h in non_empty] == [
-        "Acme Ltd\nShelbyville",
-        "c four",
-    ]
-    assert _runs(non_empty[0]) == [
-        ("Acme Ltd\n", 100.0, "NONE"),
-        ("Shelbyville", 150.0, "NONE"),
-    ]
-    assert _runs(non_empty[1]) == [
-        ("c four", 100.0, "ITALIC"),
-    ]
+    assert [normalize_linebreaks(h.getString()) for h in non_empty] == ["Acme Ltd\nShelbyville", "c four"]
+    assert _runs(non_empty[0]) == [("Acme Ltd\n", 100.0, "NONE"), ("Shelbyville", 150.0, "NONE")]
+    assert _runs(non_empty[1]) == [("c four", 100.0, "ITALIC")]
     assert doc.getTextTables().getByName(inner_name).getCellByName("A1").getString() == "Inner"
 
 
@@ -4124,24 +3779,16 @@ def test_table_set_cell_nested_host_blank_line_keeps_formatting_and_idempotence_
     cur.setPropertyValue("CharWeight", 100.0)
     cell.insertString(cur, " days", False)
 
-    ins = TableInsert().execute(
-        tool_ctx, parent="BlankHost", cell="A1", rows=1, columns=1, data=[["Inner"]]
-    )
+    ins = TableInsert().execute(tool_ctx, parent="BlankHost", cell="A1", rows=1, columns=1, data=[["Inner"]])
     assert ins["status"] == "ok", ins
     hosts_before = len(list(host_paragraphs(cell)))
 
     for _attempt in range(2):
-        res = TableSetCell().execute(
-            tool_ctx, name="BlankHost", cell="A1", text="Terms\n\nNet 30 days"
-        )
+        res = TableSetCell().execute(tool_ctx, name="BlankHost", cell="A1", text="Terms\n\nNet 30 days")
         assert res["status"] == "ok", res
 
     hosts_after = list(host_paragraphs(cell))
     assert len(hosts_after) == hosts_before
     non_empty = [h for h in hosts_after if h.getString()]
-    assert [
-        (p.getString(), float(p.getPropertyValue("CharWeight")))
-        for p in iter_elements(non_empty[1].createEnumeration())
-        if p.getPropertyValue("TextPortionType") == "Text" and p.getString()
-    ] == [("Net ", 100.0), ("30", 150.0), (" days", 100.0)]
+    assert [(p.getString(), float(p.getPropertyValue("CharWeight"))) for p in iter_elements(non_empty[1].createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getString()] == [("Net ", 100.0), ("30", 150.0), (" days", 100.0)]
     assert TableGetCells().execute(tool_ctx, name="BlankHost")["cells"]["A1"] == "Terms\n\nNet 30 days"

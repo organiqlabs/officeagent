@@ -13,60 +13,51 @@ from typing import List, Dict
 
 class ExternalMailMergeSystem:
     """Organize codebase files into batches and apply external instructions."""
-    
+
     def __init__(self, base_dir="plugin"):
         self.base_dir = base_dir
         self.file_groups = {}
-    
+
     def _get_all_python_files(self, directory: str) -> List[str]:
         """Get all Python files in a directory, sorted."""
         python_files = []
         for root, dirs, files in os.walk(directory):
             # Skip __pycache__ directories
-            dirs[:] = [d for d in dirs if d != '__pycache__']
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
             for file in files:
-                if file.endswith('.py'):
+                if file.endswith(".py"):
                     full_path = os.path.join(root, file)
                     # Get relative path from base_dir
                     rel_path = os.path.relpath(full_path, self.base_dir)
                     python_files.append(rel_path)
         return sorted(python_files)
-    
+
     def _group_files(self, files: List[str], group_size: int = 5) -> List[List[str]]:
         """Group files into batches of specified size."""
-        return [files[i:i + group_size] for i in range(0, len(files), group_size)]
-    
+        return [files[i : i + group_size] for i in range(0, len(files), group_size)]
+
     def _read_instruction_file(self, instruction_path: str) -> str:
         """Read instructions from external markdown file."""
         if not os.path.exists(instruction_path):
             raise FileNotFoundError(f"Instruction file not found: {instruction_path}")
-        
-        with open(instruction_path, 'r', encoding='utf-8') as f:
+
+        with open(instruction_path, "r", encoding="utf-8") as f:
             return f.read()
-    
+
     def organize_codebase(self, mode: str = "core") -> Dict[str, List[List[str]]]:
         """
         Organize the codebase into file groups.
         mode: "core" (default) or "tests"
         """
-        
+
         # Define the modules to organize based on mode
         if mode == "tests":
-            modules = {
-                'tests': 'plugin/tests'
-            }
+            modules = {"tests": "plugin/tests"}
         else:
-            modules = {
-                'framework': 'plugin/framework',
-                'writer': 'plugin/writer',
-                'draw': 'plugin/draw',
-                'calc': 'plugin/calc',
-                'chatbot': 'plugin/chatbot',
-                'http': 'plugin/mcp'
-            }
-        
+            modules = {"framework": "plugin/framework", "writer": "plugin/writer", "draw": "plugin/draw", "calc": "plugin/calc", "chatbot": "plugin/chatbot", "http": "plugin/mcp"}
+
         result = {}
-        
+
         print(f"\n📂 Mode: {mode.upper()}")
         for module_name, module_path in modules.items():
             if os.path.exists(module_path):
@@ -78,64 +69,55 @@ class ExternalMailMergeSystem:
                     print(f"  Group {i}: {len(group)} files")
             else:
                 print(f"⚠️  Module {module_name} not found at {module_path}")
-        
+
         return result
-    
-    def generate_merge_documents(self, instruction_path: str, 
-                                output_dir: str = "mail_merge_tasks",
-                                mode: str = "core") -> Dict:
+
+    def generate_merge_documents(self, instruction_path: str, output_dir: str = "mail_merge_tasks", mode: str = "core") -> Dict:
         """Generate mail merge documents using external instruction file."""
-        
+
         # Read instructions from external file
         print(f"📖 Reading instructions from: {instruction_path}")
         instructions = self._read_instruction_file(instruction_path)
-        
+
         # Organize the codebase
         groups = self.organize_codebase(mode=mode)
-        
+
         # Create output directory
         os.makedirs(output_dir, exist_ok=True)
-        
+
         # Generate documents
         task_id = 1
         all_tasks = []
-        
+
         for module_name, file_groups in groups.items():
             for i, file_group in enumerate(file_groups, 1):
                 # Create task document
                 files_list = "\n".join([f"- `{f}`" for f in file_group])
-                
+
                 # Add files list to instructions
                 task_doc = f"{instructions}\n\n## Files to Process\n\n{files_list}"
-                
+
                 # Save task document
                 task_filename = f"task_{task_id:02d}_{module_name}_group_{i}.md"
                 task_path = os.path.join(output_dir, task_filename)
-                
-                with open(task_path, 'w', encoding='utf-8') as f:
+
+                with open(task_path, "w", encoding="utf-8") as f:
                     f.write(task_doc)
-                
-                task_info = {
-                    'task_id': task_id,
-                    'module': module_name,
-                    'group': i,
-                    'files': file_group,
-                    'document': task_filename,
-                    'instruction_source': instruction_path
-                }
+
+                task_info = {"task_id": task_id, "module": module_name, "group": i, "files": file_group, "document": task_filename, "instruction_source": instruction_path}
                 all_tasks.append(task_info)
-                
+
                 print(f"✅ Created: {task_filename}")
                 task_id += 1
-        
+
         # Save task index
         index_path = os.path.join(output_dir, "task_index.json")
-        with open(index_path, 'w', encoding='utf-8') as f:
+        with open(index_path, "w", encoding="utf-8") as f:
             json.dump(all_tasks, f, indent=2)
-        
+
         print(f"\n📋 Task Index saved to: {index_path}")
         print(f"🎯 Total tasks created: {len(all_tasks)}")
-        
+
         return all_tasks
 
 
@@ -178,11 +160,11 @@ def create_example_instruction_file():
 - No breaking changes to existing functionality
 - All tests passing
 """
-    
+
     example_path = "instructions_template.md"
-    with open(example_path, 'w', encoding='utf-8') as f:
+    with open(example_path, "w", encoding="utf-8") as f:
         f.write(example_content)
-    
+
     print(f"✅ Example instruction file created: {example_path}")
     return example_path
 
@@ -190,16 +172,17 @@ def create_example_instruction_file():
 def main():
     """Main entry point."""
     import argparse
+
     parser = argparse.ArgumentParser(description="External Instruction Mail Merge System")
     parser.add_argument("--mode", choices=["core", "tests"], default="core", help="Mode: core (plugin code) or tests (plugin/tests)")
     parser.add_argument("--instructions", type=str, help="Path to instruction markdown file")
     parser.add_argument("--output", type=str, default="mail_merge_tasks", help="Output directory for tasks")
-    
+
     args = parser.parse_args()
-    
+
     print("📨 External Instruction Mail Merge System")
     print("=" * 45)
-    
+
     # Determine default instruction file based on mode if not provided
     instruction_file = args.instructions
     if not instruction_file:
@@ -212,12 +195,12 @@ def main():
                 instruction_file = "test_instructions.md"
         else:
             instruction_file = "instructions.md"
-    
+
     if not os.path.exists(instruction_file):
         print(f"⚠️  Instruction file '{instruction_file}' not found.")
         if instruction_file == "instructions.md":
             create_example = input("Create example instruction file? [Y/n]: ").strip().lower()
-            if create_example in ['', 'y', 'yes']:
+            if create_example in ["", "y", "yes"]:
                 instruction_file = create_example_instruction_file()
             else:
                 print("Please create an instruction file first.")
@@ -225,18 +208,14 @@ def main():
         else:
             print(f"Please create {instruction_file} first.")
             return
-    
+
     print(f"📖 Using instruction file: {instruction_file}")
-    
+
     merge_system = ExternalMailMergeSystem()
-    
+
     # Generate mail merge documents
-    tasks = merge_system.generate_merge_documents(
-        instruction_path=instruction_file,
-        output_dir=args.output,
-        mode=args.mode
-    )
-    
+    tasks = merge_system.generate_merge_documents(instruction_path=instruction_file, output_dir=args.output, mode=args.mode)
+
     print("\n🎉 Mail merge setup complete!")
     print(f"📁 All documents saved to: {args.output}/")
     print(f"📋 Total tasks ready: {len(tasks)}")

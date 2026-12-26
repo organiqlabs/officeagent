@@ -158,10 +158,7 @@ def _session_cwd(document_url: str | None) -> str:
     return os.path.expanduser("~")
 
 
-_LIMIT_STOP_STATUS = {
-    "max_tokens": "Stopped: maximum tokens",
-    "max_turn_requests": "Stopped: turn request limit",
-}
+_LIMIT_STOP_STATUS = {"max_tokens": "Stopped: maximum tokens", "max_turn_requests": "Stopped: turn request limit"}
 # session/prompt dies after this long with no accepted stdout line.
 _PROMPT_IDLE_SEC = 600
 _INITIALIZE_TIMEOUT_SEC = 15
@@ -245,14 +242,7 @@ def _binary_candidates(binary_name: str) -> list[str]:
     names: tuple[str, ...] = (binary_name,)
     if os.name == "nt":
         names = (binary_name, f"{binary_name}.cmd", f"{binary_name}.exe", f"{binary_name}.bat")
-    directories = [
-        "/usr/local/bin",
-        "/opt/homebrew/bin",
-        os.path.join(home, ".local", "bin"),
-        os.path.join(home, ".cargo", "bin"),
-        os.path.join(home, ".npm-global", "bin"),
-        os.path.join(home, ".opencode", "bin"),
-    ]
+    directories = ["/usr/local/bin", "/opt/homebrew/bin", os.path.join(home, ".local", "bin"), os.path.join(home, ".cargo", "bin"), os.path.join(home, ".npm-global", "bin"), os.path.join(home, ".opencode", "bin")]
     # Any nvm install is enough. Sorted so the choice does not depend on glob order.
     nvm_bins = os.path.join(home, ".nvm", "versions", "node", "*", "bin")
     directories.extend(sorted(glob.glob(nvm_bins)))
@@ -440,13 +430,7 @@ def _model_choices(result: Any) -> _ModelChoices:
     current_config_value: str | None = None
     config_options = result.get("configOptions")
     if isinstance(config_options, list):
-        model_opt = next(
-            (e for e in config_options if isinstance(e, dict) and e.get("category") == "model"),
-            None,
-        ) or next(
-            (e for e in config_options if isinstance(e, dict) and e.get("id") == "model"),
-            None,
-        )
+        model_opt = next((e for e in config_options if isinstance(e, dict) and e.get("category") == "model"), None) or next((e for e in config_options if isinstance(e, dict) and e.get("id") == "model"), None)
         if model_opt is not None:
             cid = model_opt.get("id")
             if isinstance(cid, str) and cid:
@@ -456,13 +440,7 @@ def _model_choices(result: Any) -> _ModelChoices:
                 current_config_value = cur_val
             config_values = _choice_pairs(model_opt.get("options"), "value")
 
-    return _ModelChoices(
-        model_ids=model_ids,
-        current_model_id=current_model_id,
-        config_id=config_id,
-        config_values=config_values,
-        current_config_value=current_config_value,
-    )
+    return _ModelChoices(model_ids=model_ids, current_model_id=current_model_id, config_id=config_id, config_values=config_values, current_config_value=current_config_value)
 
 
 def _match_choice(wanted: str, choices: tuple[tuple[str, str], ...]) -> str | None:
@@ -723,22 +701,9 @@ class ACPBackend(AgentBackend):
         # Initialize handshake. ACP fs capability names are camelCase;
         # snake_case keys are ignored and do not turn the features off.
         try:
-            result = self._request(
-                conn,
-                "initialize",
-                {
-                    "protocolVersion": _ACP_PROTOCOL_VERSION,
-                    "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
-                    "clientInfo": {"name": "OfficeAgent", "version": EXTENSION_VERSION},
-                },
-                _INITIALIZE_TIMEOUT_SEC,
-            )
+            result = self._request(conn, "initialize", {"protocolVersion": _ACP_PROTOCOL_VERSION, "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}, "clientInfo": {"name": "OfficeAgent", "version": EXTENSION_VERSION}}, _INITIALIZE_TIMEOUT_SEC)
             if isinstance(result, dict) and "protocolVersion" in result and result["protocolVersion"] != _ACP_PROTOCOL_VERSION:
-                log.warning(
-                    "ACP protocolVersion mismatch: server reported %s, expected %s",
-                    result["protocolVersion"],
-                    _ACP_PROTOCOL_VERSION,
-                )
+                log.warning("ACP protocolVersion mismatch: server reported %s, expected %s", result["protocolVersion"], _ACP_PROTOCOL_VERSION)
             with self._state_lock:
                 lost_slot = self._slot_lost_locked(conn)
                 if not lost_slot:
@@ -789,9 +754,7 @@ class ACPBackend(AgentBackend):
             if self._slot_lost_locked():
                 return
             # The session keeps the mcpServers from session/new, so a new MCP URL is a new session.
-            reuse_session = bool(
-                self._session_id and self._session_url == url_key and self._session_mcp_url == effective_mcp
-            )
+            reuse_session = bool(self._session_id and self._session_url == url_key and self._session_mcp_url == effective_mcp)
             conn = self._conn
             if conn is None:
                 raise RuntimeError(f"{self.display_name} ACP process is not running.")
@@ -862,11 +825,7 @@ class ACPBackend(AgentBackend):
 
         pick = _model_selection(choices, wanted)
         if pick is None:
-            log.warning(
-                "agent_backend.model %r is not offered by %s in this session; keeping its current model",
-                wanted,
-                self.display_name,
-            )
+            log.warning("agent_backend.model %r is not offered by %s in this session; keeping its current model", wanted, self.display_name)
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
                     # Warn once per (session_id, wanted) rather than repeating on every send.
@@ -874,21 +833,12 @@ class ACPBackend(AgentBackend):
             return
 
         method, params, chosen = pick
-        current = (
-            applied
-            if applied is not None
-            else (choices.current_model_id if method == "session/set_model" else choices.current_config_value)
-        )
+        current = applied if applied is not None else (choices.current_model_id if method == "session/set_model" else choices.current_config_value)
         if chosen == current:
             return
 
         try:
-            self._request(
-                conn,
-                method,
-                {"sessionId": session_id, **params},
-                _SESSION_NEW_TIMEOUT_SEC,
-            )
+            self._request(conn, method, {"sessionId": session_id, **params}, _SESSION_NEW_TIMEOUT_SEC)
         except _TurnStopped:
             raise
         except Exception as exc:
@@ -1201,16 +1151,7 @@ class ACPBackend(AgentBackend):
         except Exception:
             log.exception("ACP shutdown failed")
 
-    def send(
-        self,
-        queue: Any,
-        user_message: str,
-        document_context: str | None,
-        document_url: str | None,
-        system_prompt: str | None = None,
-        mcp_url: str | None = None,
-        cancel: SendCancellation | None = None,
-    ) -> None:
+    def send(self, queue: Any, user_message: str, document_context: str | None, document_url: str | None, system_prompt: str | None = None, mcp_url: str | None = None, cancel: SendCancellation | None = None) -> None:
         """Send one prompt. The CLI stays up for the next message on this sidebar."""
         # Serialize send() calls on the retained CLI. stop() and shutdown() do not take this lock, so session/cancel still runs.
         with self._send_lock:
@@ -1387,13 +1328,7 @@ class ACPBackend(AgentBackend):
             # Read _conn and _session_id under _state_lock to avoid sending cancel to a swapped connection.
             conn = self._conn
             session_id = self._session_id
-            send_cancel = bool(
-                inflight
-                and not self._session_cancel_notified
-                and conn is not None
-                and conn.is_alive
-                and session_id
-            )
+            send_cancel = bool(inflight and not self._session_cancel_notified and conn is not None and conn.is_alive and session_id)
             if send_cancel:
                 self._session_cancel_notified = True
         if send_cancel and conn is not None and session_id:

@@ -307,11 +307,7 @@ _BAD_INPUTS: list[tuple[str, str, tuple[object, ...], object]] = [
 ]
 
 
-@pytest.mark.parametrize(
-    "label,name,args,expected",
-    _BAD_INPUTS,
-    ids=[row[0] for row in _BAD_INPUTS],
-)
+@pytest.mark.parametrize("label,name,args,expected", _BAD_INPUTS, ids=[row[0] for row in _BAD_INPUTS])
 def test_i_m_bad_inputs(label: str, name: str, args: tuple[object, ...], expected: object) -> None:
     got = getattr(calc, name)(*args)
     assert _same(got, expected), f"{label}: {name}{args!r} -> {got!r}"
@@ -353,14 +349,8 @@ _RAISES: list[tuple[str, str, tuple[object, ...], type[BaseException]]] = [
 ]
 
 
-@pytest.mark.parametrize(
-    "label,name,args,exc",
-    _RAISES,
-    ids=[row[0] for row in _RAISES],
-)
-def test_i_m_bad_inputs_raise(
-    label: str, name: str, args: tuple[object, ...], exc: type[BaseException]
-) -> None:
+@pytest.mark.parametrize("label,name,args,exc", _RAISES, ids=[row[0] for row in _RAISES])
+def test_i_m_bad_inputs_raise(label: str, name: str, args: tuple[object, ...], exc: type[BaseException]) -> None:
     with pytest.raises(exc):
         getattr(calc, name)(*args)
 
@@ -825,6 +815,8 @@ def test_maxifs_minifs():
     assert calc.maxifs([1.0], [1.0], CalcRange([["#N/A"]])) == "#N/A"
     err_nan = calc.maxifs([1.0, DIV0_NAN], ["x", "x"], "x")
     assert isinstance(err_nan, float) and nan_error_code(err_nan) == 532
+
+
 def test_matches_mask():
     assert calc.matches(15, ">10") is True
     assert calc.matches(5, ">10") is False
@@ -939,14 +931,7 @@ def test_lookup_of_an_error_in_a_computed_array_stays_an_error():
     # LibreOffice 26.8: =INDEX(SQRT(A1:A2);1) with -1 in A1 is Err:502, and a NaN in a one-cell range is an error too.
     nan = float("nan")
     computed = np.array([[nan], [2.0]])
-    found = [
-        calc.index(computed, 1),
-        calc.index(computed, 0)[0][0],
-        calc.lookup(1, CalcRange([[1], [2]]), computed),
-        calc.vlookup(1, np.array([[1.0, nan], [2.0, 5.0]]), 2, 0),
-        calc.xlookup(1, CalcRange([[1], [2]]), computed),
-        calc.xlookup(1, CalcRange([[1]]), CalcRange([[nan]])),
-    ]
+    found = [calc.index(computed, 1), calc.index(computed, 0)[0][0], calc.lookup(1, CalcRange([[1], [2]]), computed), calc.vlookup(1, np.array([[1.0, nan], [2.0, 5.0]]), 2, 0), calc.xlookup(1, CalcRange([[1], [2]]), computed), calc.xlookup(1, CalcRange([[1]]), CalcRange([[nan]]))]
     assert all(isinstance(value, float) and math.isnan(value) for value in found), found
 
 

@@ -13,24 +13,9 @@ from .grammar_persistence import get_persistence, grammar_registry
 
 # The venv LanguageTool checker imports this leaf, not this module, because
 # this module imports grammar_persistence, which imports config.
-from plugin.framework.grammar_rule_ids import (
-    STABLE_RULE_PREFIXES as _STABLE_RULE_PREFIXES,
-    WA_G_RULE_PREFIX,
-    parse_prefixed_rule_identifier as _parse_prefixed_rule_identifier,
-)
+from plugin.framework.grammar_rule_ids import STABLE_RULE_PREFIXES as _STABLE_RULE_PREFIXES, WA_G_RULE_PREFIX, parse_prefixed_rule_identifier as _parse_prefixed_rule_identifier
 
-__all__ = [
-    "IgnoreSet",
-    "WA_G_RULE_PREFIX",
-    "canonical_rule_key",
-    "collect_ignored_reasons",
-    "doc_ignored_rules",
-    "ignore_rule_add",
-    "ignore_rules_clear",
-    "ignored_rules_snapshot",
-    "is_rule_ignored",
-    "normalize_reason",
-]
+__all__ = ["IgnoreSet", "WA_G_RULE_PREFIX", "canonical_rule_key", "collect_ignored_reasons", "doc_ignored_rules", "ignore_rule_add", "ignore_rules_clear", "ignored_rules_snapshot", "is_rule_ignored", "normalize_reason"]
 
 
 def ignore_rules_clear() -> None:
@@ -46,6 +31,7 @@ def ignore_rule_add(rule_id: str) -> None:
 def ignored_rules_snapshot() -> set[str]:
     with grammar_registry.lock:
         return set(grammar_registry.ignored_rules)
+
 
 GRAMMAR_NORMALIZE_REASON_RE = re.compile(r"[^\w\s]")
 

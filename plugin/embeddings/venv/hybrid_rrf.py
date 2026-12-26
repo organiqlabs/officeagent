@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Reciprocal Rank Fusion for hybrid FTS + vector search."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -76,13 +77,7 @@ def _matched_by(chunk_id: int, fts_ids: set[int], vec_ids: set[int]) -> list[str
     return matched
 
 
-def merge_hybrid_hits(
-    fts_hits: list[dict[str, Any]],
-    vec_hits: list[dict[str, Any]],
-    *,
-    k: int,
-    rrf_k: int = 60,
-) -> list[dict[str, Any]]:
+def merge_hybrid_hits(fts_hits: list[dict[str, Any]], vec_hits: list[dict[str, Any]], *, k: int, rrf_k: int = 60) -> list[dict[str, Any]]:
     """Fuse FTS and vector hit lists on chunk_id; returns top *k* with RRF scores."""
     by_id: dict[int, dict[str, Any]] = {}
     for hit in fts_hits + vec_hits:
@@ -105,11 +100,7 @@ def merge_hybrid_hits(
     fts_ids = {row[0] for row in fts_rows}
     vec_ids = {row[0] for row in vec_rows}
 
-    fused = reciprocal_rank_fusion(
-        fts_rows,
-        vec_rows,
-        k=rrf_k,
-    )
+    fused = reciprocal_rank_fusion(fts_rows, vec_rows, k=rrf_k)
 
     hits: list[dict[str, Any]] = []
     for chunk_id, rrf_score in fused[: max(1, int(k))]:

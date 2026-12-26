@@ -20,14 +20,7 @@ import pytest
 from tests.harness.strip_bundle import asserts_stripped, requires_asserts  # noqa: F401
 
 
-
-
-
-_GC_POLICY_INSTALL_MODULES = frozenset(
-    {
-        "tests.framework.test_gc_policy",
-    }
-)
+_GC_POLICY_INSTALL_MODULES = frozenset({"tests.framework.test_gc_policy"})
 
 
 @pytest.fixture
@@ -81,25 +74,11 @@ def restored_manifest():
     """Save and restore ``plugin.framework.config_schema`` manifest globals around a block."""
     from plugin.framework import config_schema as schema
 
-    orig = (
-        schema.MODULES,
-        schema.CONFIG_DEFAULTS,
-        schema.CONFIG_SCHEMAS,
-        schema.FLAT_TO_MODULE_KEY,
-        schema.SECRET_CONFIG_KEYS,
-        schema.SECRET_ENTRY_FIELDS,
-    )
+    orig = (schema.MODULES, schema.CONFIG_DEFAULTS, schema.CONFIG_SCHEMAS, schema.FLAT_TO_MODULE_KEY, schema.SECRET_CONFIG_KEYS, schema.SECRET_ENTRY_FIELDS)
     try:
         yield schema
     finally:
-        (
-            schema.MODULES,
-            schema.CONFIG_DEFAULTS,
-            schema.CONFIG_SCHEMAS,
-            schema.FLAT_TO_MODULE_KEY,
-            schema.SECRET_CONFIG_KEYS,
-            schema.SECRET_ENTRY_FIELDS,
-        ) = orig
+        (schema.MODULES, schema.CONFIG_DEFAULTS, schema.CONFIG_SCHEMAS, schema.FLAT_TO_MODULE_KEY, schema.SECRET_CONFIG_KEYS, schema.SECRET_ENTRY_FIELDS) = orig
 
 
 @pytest.fixture
@@ -259,6 +238,7 @@ def pytest_runtest_teardown(item, nextitem) -> None:
 @pytest.fixture(autouse=True)
 def _drain_scheduler_override_for_tests():
     from plugin.framework.async_stream import set_drain_scheduler_override
+
     previous = set_drain_scheduler_override(lambda: None)
     try:
         yield
@@ -270,6 +250,7 @@ def _drain_scheduler_override_for_tests():
 def _reset_sentry_state_for_tests():
     """Ensure async drain guard sentry state does not leak across tests."""
     from plugin.framework.async_drain_guard import reset_sentry_state
+
     reset_sentry_state()
     try:
         yield
@@ -342,6 +323,7 @@ def pytest_collection_modifyitems(config, items):
     ``test_uno_context.py`` that keep a few ``@native_test`` functions beside
     headless unit tests.
     """
+
     # This ensures that 'skipped' in pytest output only refers to actually disabled tests.
     def is_native(item):
         # 1. Check for the @native_test decorator attribute on the function
@@ -412,6 +394,7 @@ _uh.Base = MockUnohelperBase
 _uh.ImplementationHelper = MagicMock
 sys.modules["unohelper"] = _uh
 
+
 def _create_mock_module(name):
     mod = types.ModuleType(name)
     sys.modules[name] = mod
@@ -421,16 +404,44 @@ def _create_mock_module(name):
 class MockBase:
     pass
 
+
 # Unique mock classes for UNO interfaces to avoid TypeError during multiple inheritance
-class MockXProofreader: pass
-class MockXFlatParagraph: pass
-class MockXPropertySet: pass
-class MockXLinguServiceEventBroadcaster: pass
-class MockXSupportedLocales: pass
-class MockXServiceDisplayName: pass
-class MockXServiceInfo: pass
-class MockXServiceName: pass
-class MockXUndoAction: pass
+class MockXProofreader:
+    pass
+
+
+class MockXFlatParagraph:
+    pass
+
+
+class MockXPropertySet:
+    pass
+
+
+class MockXLinguServiceEventBroadcaster:
+    pass
+
+
+class MockXSupportedLocales:
+    pass
+
+
+class MockXServiceDisplayName:
+    pass
+
+
+class MockXServiceInfo:
+    pass
+
+
+class MockXServiceName:
+    pass
+
+
+class MockXUndoAction:
+    pass
+
+
 class MockPropertyValue:
     def __init__(self, Name=None, Value=None):
         self.Name = Name
@@ -440,10 +451,7 @@ class MockPropertyValue:
 @pytest.fixture(autouse=True)
 def _disable_dev_llm_prefix_for_deterministic_http_tests():
     """Real dev bundles prepend a system prompt; keep unit test request JSON stable."""
-    with patch(
-        "plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix",
-        return_value=False,
-    ):
+    with patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False):
         yield
 
 
@@ -503,11 +511,7 @@ def _isolate_logging_state(_setup_grammar_persistence_test_env):
         # Reset rather than restore: any previous handler may already be closed.
         logging_mod._debug_slot()["handler"] = None
 
-        for logger, saved_handlers in (
-            (wa_logger, old_wa_handlers),
-            (root_logger, old_root_handlers),
-            (plugin_logger, old_plugin_handlers),
-        ):
+        for logger, saved_handlers in ((wa_logger, old_wa_handlers), (root_logger, old_root_handlers), (plugin_logger, old_plugin_handlers)):
             for h in list(logger.handlers):
                 if h not in saved_handlers:
                     logger.removeHandler(h)
@@ -565,7 +569,6 @@ def _suppress_unmocked_extension_update_checks(request):
         return
     with patch("plugin.chatbot.extension_update_check.schedule_extension_update_check_once"):
         yield
-
 
 
 com = _create_mock_module("com")
@@ -772,10 +775,21 @@ _uno_exception(container, "NoSuchElementException", _UnoException)
 _uno_exception(util, "MalformedNumberFormatException", _UnoException, CheckPos=0)
 _uno_exception(util, "NotNumericException", _UnoException)
 
-class MockXSidebarPanel: pass
-class MockXToolPanel: pass
-class MockXUIElement: pass
-class MockXUIElementFactory: pass
+
+class MockXSidebarPanel:
+    pass
+
+
+class MockXToolPanel:
+    pass
+
+
+class MockXUIElement:
+    pass
+
+
+class MockXUIElementFactory:
+    pass
 
 
 class MockImageType:
@@ -833,15 +847,42 @@ awt_window_class = _create_mock_module("com.sun.star.awt.WindowClass")
 setattr(awt_window_class, "CONTAINER", 0)
 setattr(awt_window_class, "TOP", 1)
 
-class MockXJobExecutor: pass
-class MockXJob: pass
-class MockXDispatch: pass
-class MockXDispatchProvider: pass
-class MockXStatusListener: pass
-class MockXInteractionHandler: pass
-class MockChangedByOthersRequest(Exception): pass
-class MockLockedOnSavingRequest(Exception): pass
-class MockOwnLockOnDocumentRequest(Exception): pass
+
+class MockXJobExecutor:
+    pass
+
+
+class MockXJob:
+    pass
+
+
+class MockXDispatch:
+    pass
+
+
+class MockXDispatchProvider:
+    pass
+
+
+class MockXStatusListener:
+    pass
+
+
+class MockXInteractionHandler:
+    pass
+
+
+class MockChangedByOthersRequest(Exception):
+    pass
+
+
+class MockLockedOnSavingRequest(Exception):
+    pass
+
+
+class MockOwnLockOnDocumentRequest(Exception):
+    pass
+
 
 task = _create_mock_module("com.sun.star.task")
 setattr(task, "XJobExecutor", MockXJobExecutor)
@@ -878,6 +919,8 @@ _page_style_layout = _create_mock_module("com.sun.star.style.PageStyleLayout")
 for _idx, _layout_name in enumerate(("ALL", "LEFT", "RIGHT", "MIRRORED")):
     setattr(_page_style_layout, _layout_name, _idx)
 setattr(_create_mock_module("com.sun.star.ui.UIElementType"), "TOOLPANEL", 7)
+
+
 class MockXTransferable:
     pass
 
@@ -952,14 +995,7 @@ sys.modules["unohelper.Base"] = MockUnohelperBase
 # Some test modules replace these entries at import (for example unohelper = MagicMock()).
 # The next module then subclasses MagicMock and collection dies with a metaclass conflict.
 # Snapshot the session shells and put them back before each test module imports.
-_PYTEST_UNO_SHELLS = {
-    name: mod
-    for name, mod in list(sys.modules.items())
-    if name in ("uno", "unohelper")
-    or name.startswith("unohelper.")
-    or name == "com"
-    or name.startswith("com.")
-}
+_PYTEST_UNO_SHELLS = {name: mod for name, mod in list(sys.modules.items()) if name in ("uno", "unohelper") or name.startswith("unohelper.") or name == "com" or name.startswith("com.")}
 # Attribute writes on the shared module object (not a replacement of the module)
 # survive putting the same object back into sys.modules. Re-apply the originals.
 _PYTEST_UNO_ATTRS: list[tuple[types.ModuleType, str, object]] = []
@@ -1043,7 +1079,6 @@ def _setup_grammar_persistence_test_env():
         grammar_persistence.grammar_registry.doc_persistence_instances.clear()
         shutil.rmtree(tmp_dir, ignore_errors=True)
         grammar_persistence.grammar_registry.doc_persistence_instances.update(old_doc_instances)
-
 
 
 def _is_xdist_worker(session) -> bool:
@@ -1143,17 +1178,10 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = 1
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
         if reporter is not None:
-            reporter.write_line(
-                "MagicMock/ exists under the repo root after the suite — config path isolation leaked",
-                red=True,
-            )
+            reporter.write_line("MagicMock/ exists under the repo root after the suite — config path isolation leaked", red=True)
 
 
-def make_mock_send_button_listener(
-    session: Any = None,
-    ctx: Any = None,
-    **overrides: Any,
-) -> Any:
+def make_mock_send_button_listener(session: Any = None, ctx: Any = None, **overrides: Any) -> Any:
     """Build a SendButtonListener with real __init__ run and mocked controls."""
     from plugin.chatbot.panel import SendButtonListener
     from plugin.chatbot.panel_events import PanelEventsController
@@ -1164,9 +1192,7 @@ def make_mock_send_button_listener(
     if ctx is None:
         ctx = MagicMock()
 
-    with patch("plugin.framework.config.get_config", return_value=""), \
-         patch("plugin.chatbot.audio_recorder.AudioRecorder.is_supported", return_value=True), \
-         patch.object(PanelEventsController, "subscribe_mcp_events", lambda self: None):
+    with patch("plugin.framework.config.get_config", return_value=""), patch("plugin.chatbot.audio_recorder.AudioRecorder.is_supported", return_value=True), patch.object(PanelEventsController, "subscribe_mcp_events", lambda self: None):
         listener = SendButtonListener(
             ctx,
             MagicMock(),  # frame

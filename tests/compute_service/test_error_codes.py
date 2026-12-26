@@ -24,11 +24,7 @@ def _readme_codes_by_status() -> dict[str, set[str]]:
 
 
 def test_config_import_does_not_load_warm_child() -> None:
-    script = (
-        "import compute_service.config\n"
-        "import sys\n"
-        "assert 'plugin.framework.warm_child' not in sys.modules\n"
-    )
+    script = "import compute_service.config\nimport sys\nassert 'plugin.framework.warm_child' not in sys.modules\n"
     proc = subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)
     assert proc.returncode == 0
 

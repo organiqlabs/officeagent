@@ -10,6 +10,7 @@ removes it outright while Track Changes is off. Also finds tables and rows that 
 a pending tracked insertion and rows pending deletion, so ``apply_content`` and the table tools
 can refuse edits that Reject All or Accept All would undo.
 """
+
 import itertools
 import logging
 from typing import TYPE_CHECKING, Any
@@ -21,13 +22,7 @@ from plugin.doc.text_helpers import KeepViewSelection, bounds_cover, redline_end
 from plugin.framework.errors import ToolExecutionError, is_disposal, uno_read
 from plugin.framework.uno_context import execute_dispatch, resolve_uno_context, supports_service, uno_same
 from plugin.writer.recorded_edit import edit_is_recorded
-from plugin.writer.record_changes import (
-    RedlineSpan,
-    is_recording_changes,
-    overlaps_foreign_insertion,
-    redline_kinds_covering,
-    redline_spans,
-)
+from plugin.writer.record_changes import RedlineSpan, is_recording_changes, overlaps_foreign_insertion, redline_kinds_covering, redline_spans
 from plugin.writer.review_scan import scan_redlines
 from plugin.writer.range_copy import cells_all_tracked_deleted, row_is_tracked, tracked_row_of, writer_cell_position  # range_copy and table_nesting also ship in LibrePy and must not import this module.
 from plugin.writer.table_grid import band_cell_names, row_spanning_cells, writer_named_cells
@@ -44,42 +39,22 @@ log = logging.getLogger(__name__)
 EMPTY_ROW_ANCHOR = "\u200d"
 
 
-_NOT_RECORDED_HELP = (
-    "Do not retry; tell the user. If the table or its text is a pending tracked insertion, "
-    "the user must accept or reject that first; "
-    "if a protected cell merged down from a row above reaches in (Table > Unprotect Cells), "
-    "the user must unprotect it."
-)
+_NOT_RECORDED_HELP = "Do not retry; tell the user. If the table or its text is a pending tracked insertion, the user must accept or reject that first; if a protected cell merged down from a row above reaches in (Table > Unprotect Cells), the user must unprotect it."
 
 
 def _cursor_refused(name: str) -> ToolExecutionError:
-    return ToolExecutionError(
-        "LibreOffice could not place the cursor in table '%s' (it may be in a hidden or protected section), "
-        "so deleting from it cannot be recorded; it was left in place. Ask the user to show or unprotect it, "
-        "then retry." % name,
-        code="TABLE_DELETE_NOT_TRACKABLE",
-    )
+    return ToolExecutionError("LibreOffice could not place the cursor in table '%s' (it may be in a hidden or protected section), so deleting from it cannot be recorded; it was left in place. Ask the user to show or unprotect it, then retry." % name, code="TABLE_DELETE_NOT_TRACKABLE")
 
 
 def _no_open_view_error() -> ToolExecutionError:
-    return ToolExecutionError(
-        "The document has no open view, so the deletion cannot be recorded and nothing was deleted. "
-        "Ask the user to open the document in a window, then retry.",
-        code="TABLE_DELETE_NOT_TRACKABLE",
-    )
+    return ToolExecutionError("The document has no open view, so the deletion cannot be recorded and nothing was deleted. Ask the user to open the document in a window, then retry.", code="TABLE_DELETE_NOT_TRACKABLE")
 
 
 def _unscanned_redlines_error(subject: str) -> ToolExecutionError:
-    return ToolExecutionError(
-        "Could not scan tracked changes before deleting %s, so it was left in place. "
-        "Retry once; if it fails again, ask the user to delete it." % subject,
-        code="TABLE_DELETE_NOT_TRACKABLE",
-    )
+    return ToolExecutionError("Could not scan tracked changes before deleting %s, so it was left in place. Retry once; if it fails again, ask the user to delete it." % subject, code="TABLE_DELETE_NOT_TRACKABLE")
 
 
-def _refuse_pending_row_insertions(
-    doc: Any, table: Any, name: str, rows: "Iterable[int]", spans: list[RedlineSpan]
-) -> None:
+def _refuse_pending_row_insertions(doc: Any, table: Any, name: str, rows: "Iterable[int]", spans: list[RedlineSpan]) -> None:
     """Refuse a recorded delete over a row of *table* that is a pending tracked row insertion (any author).
 
     Rejecting any deletion recorded in such a row clears the row's tracking first
@@ -118,12 +93,7 @@ def _pending_insertion_error(subject: str, shell: str, code: str = "TABLE_DELETE
     author) and drops the insertion of the table or row itself, so Reject All would leave an empty
     one behind.
     """
-    return ToolExecutionError(
-        "%s is a pending tracked insertion; changing it now would leave an empty %s after Reject All, "
-        "so nothing was changed. Do not retry; tell the user to accept or reject that insertion first."
-        % (subject, shell),
-        code=code,
-    )
+    return ToolExecutionError("%s is a pending tracked insertion; changing it now would leave an empty %s after Reject All, so nothing was changed. Do not retry; tell the user to accept or reject that insertion first." % (subject, shell), code=code)
 
 
 def _delete_redline_count(doc: Any) -> int | None:
@@ -179,10 +149,7 @@ def nothing_new_struck(doc: Any, struck_before: int | None) -> bool:
 
 def already_struck_result(result: dict[str, Any], what: str) -> dict[str, Any]:
     """Result for deleting something a pending tracked deletion already strikes: nothing new to review."""
-    result["message"] = (
-        "%s was already marked for deletion by a pending tracked change, so nothing new was recorded. "
-        "It stays until the user accepts or rejects that change; do not accept or reject it yourself." % what
-    )
+    result["message"] = "%s was already marked for deletion by a pending tracked change, so nothing new was recorded. It stays until the user accepts or rejects that change; do not accept or reject it yourself." % what
     result["pending_review"] = True
     return result
 
@@ -200,20 +167,10 @@ def _place_caret_in_cell(controller: Any, table: Any, name: str, cell_name: str)
     vc_cell = uno_read(lambda: vc.Cell, None)
     if vc_table is None or vc_cell is None:
         return False
-    return (
-        uno_read(lambda: vc_table.getName(), None) == name
-        and uno_read(lambda: vc_cell.CellName, None) == cell_name
-    )
+    return uno_read(lambda: vc_table.getName(), None) == name and uno_read(lambda: vc_cell.CellName, None) == cell_name
 
 
-def _delete_writer_table_tracked(
-    doc: Any,
-    uno_ctx: Any,
-    table: Any,
-    name: str,
-    *,
-    pending_insertion: bool = False,
-) -> None:
+def _delete_writer_table_tracked(doc: Any, uno_ctx: Any, table: Any, name: str, *, pending_insertion: bool = False) -> None:
     """Delete a Writer table as a tracked change. Change tracking must already be on.
 
     Removing a table with removeTextContent (or removing every row) while change
@@ -248,16 +205,9 @@ def _delete_writer_table_tracked(
     cell_names = writer_named_cells(table)
     cells = [table.getCellByName(n) for n in cell_names]
     empty_cells = [n for n, c in zip(cell_names, cells) if not c.getString()]
-    target_cell = next(
-        (n for n, c in zip(cell_names, cells) if not cell_hosted_table_names(c)),
-        None,
-    )
+    target_cell = next((n for n, c in zip(cell_names, cells) if not cell_hosted_table_names(c)), None)
     if target_cell is None:
-        raise ToolExecutionError(
-            "Every cell of table '%s' hosts a nested table, so deleting it cannot be recorded; "
-            "it was left in place. Ask the user to delete it (Table > Delete > Table)." % name,
-            code="TABLE_DELETE_NOT_TRACKABLE",
-        )
+        raise ToolExecutionError("Every cell of table '%s' hosts a nested table, so deleting it cannot be recorded; it was left in place. Ask the user to delete it (Table > Delete > Table)." % name, code="TABLE_DELETE_NOT_TRACKABLE")
     before = _delete_redline_count(doc)
     if before is None:
         raise _unscanned_redlines_error("table '%s'" % name)
@@ -285,12 +235,7 @@ def _delete_writer_table_tracked(
         if pending_insertion:
             _remove_writer_table(doc, table)
             return
-        raise ToolExecutionError(
-            "LibreOffice did not record deleting table '%s' as a tracked change, so it was left in place. "
-            % name
-            + _NOT_RECORDED_HELP,
-            code="TABLE_DELETE_NOT_TRACKABLE",
-        )
+        raise ToolExecutionError("LibreOffice did not record deleting table '%s' as a tracked change, so it was left in place. " % name + _NOT_RECORDED_HELP, code="TABLE_DELETE_NOT_TRACKABLE")
     raise RuntimeError("the table was removed but no tracked change was recorded")
 
 
@@ -378,9 +323,7 @@ def row_pending_insertion(doc: Any, table: Any, idx: int, spans: list[RedlineSpa
     if not row_is_tracked(table, idx):
         return False
     cells = cells_of_row(table, idx)
-    return not cells_all_tracked_deleted(cells, doc) and any(
-        kind == "Insert" and any(uno_same(bounds[0], cell) for cell in cells) for kind, bounds in spans
-    )
+    return not cells_all_tracked_deleted(cells, doc) and any(kind == "Insert" and any(uno_same(bounds[0], cell) for cell in cells) for kind, bounds in spans)
 
 
 def starts_with_row_insertion_anchor(cell: Any, spans: list[RedlineSpan]) -> bool:
@@ -409,27 +352,14 @@ def refuse_edit_over_pending_insertion(doc: Any, span: Any, author: str, spans: 
     name = table.getName()
     spans = redline_spans(doc) if spans is None else spans
     row = tracked_row_of(at)
-    shell = (
-        "table" if _table_pending_insertion(doc, table, name, spans)
-        else "row" if row is not None and row_pending_insertion(doc, table, row[1], spans)
-        else None
-    )
+    shell = "table" if _table_pending_insertion(doc, table, name, spans) else "row" if row is not None and row_pending_insertion(doc, table, row[1], spans) else None
     if shell and overlaps_foreign_insertion(doc, [span], author):
-        raise _pending_insertion_error(
-            "The text of cell %s of table '%s'" % (at.getPropertyValue("Cell").CellName, name),
-            shell,
-            "CELL_IN_PENDING_INSERTION",
-        )
+        raise _pending_insertion_error("The text of cell %s of table '%s'" % (at.getPropertyValue("Cell").CellName, name), shell, "CELL_IN_PENDING_INSERTION")
 
 
 def _leading_tables(doc: Any) -> list[Any]:
     """Return leading body TextTables; a table inside a section stops the walk because ``replace_full_document`` deletes that section whole."""
-    return list(
-        itertools.takewhile(
-            lambda t: t.getPropertyValue("TextSection") is None,
-            leading_tables(doc.getText()),
-        )
-    )
+    return list(itertools.takewhile(lambda t: t.getPropertyValue("TextSection") is None, leading_tables(doc.getText())))
 
 
 def refuse_foreign_leading_tables(doc: Any, author: str) -> None:
@@ -476,16 +406,13 @@ def delete_leading_tables(session: Any, doc: Any, uno_ctx: Any) -> list[str]:
     for table, name in zip(tables, names):
         # One change per table: a redline end inside a cell and one in the body
         # cannot share a review anchor.
-        session.record_mutation(
-            lambda t=table, n=name: _delete_writer_table_tracked(
-                doc, uno_ctx, t, n, pending_insertion=n in pending
-            )
-        )
+        session.record_mutation(lambda t=table, n=name: _delete_writer_table_tracked(doc, uno_ctx, t, n, pending_insertion=n in pending))
     return names
 
 
 def delete_band_tracked(doc: Any, uno_ctx: Any, table: Any, name: str, axis: str, idx: int) -> None:
     """Delete one Writer row or column as a tracked change via ``.uno:DeleteRows`` / ``.uno:DeleteColumns``."""
+
     def _band_locate_error() -> ValueError:
         return ValueError("Cannot locate %s %d in table '%s'." % (axis, idx, name))
 
@@ -499,17 +426,11 @@ def delete_band_tracked(doc: Any, uno_ctx: Any, table: Any, name: str, axis: str
         # SwFEShell::DeleteRow (sw/source/core/frmedt/fetab.cxx) selects from the row's first box
         # to its last, and SwTable::CreateSelection (sw/source/core/table/swnewtable.cxx) extends
         # that selection down by either box's row span, so the rows below would be struck too.
-        edge = next(
-            (s for s in row_spanning_cells(table, idx) if s[0] in (band_names[0], band_names[-1])), None
-        )
+        edge = next((s for s in row_spanning_cells(table, idx) if s[0] in (band_names[0], band_names[-1])), None)
         if edge is not None:
             cell_name, row_span = edge
             raise ToolExecutionError(
-                "Cannot delete this row as a tracked change: cell '%s', first or last in the row, spans "
-                "%d rows, so LibreOffice would mark the rows below for deletion too. Split it with %s, "
-                "then delete the row."
-                % (cell_name, row_span, split_rows_call(row_span)),
-                code="ROW_HAS_SPANNING_CELL",
+                "Cannot delete this row as a tracked change: cell '%s', first or last in the row, spans %d rows, so LibreOffice would mark the rows below for deletion too. Split it with %s, then delete the row." % (cell_name, row_span, split_rows_call(row_span)), code="ROW_HAS_SPANNING_CELL"
             )
     else:
         col_target = next((n for n in band_names if writer_cell_position(n) == (idx, 0)), None)
@@ -541,12 +462,7 @@ def delete_band_tracked(doc: Any, uno_ctx: Any, table: Any, name: str, axis: str
         execute_dispatch(uno_ctx, controller, cmd)
 
     if not _deletion_recorded(doc, before, band_cells):
-        raise ToolExecutionError(
-            "LibreOffice did not record deleting this %s as a tracked change, so it was left in place. "
-            % axis
-            + _NOT_RECORDED_HELP,
-            code="TABLE_DELETE_NOT_TRACKABLE",
-        )
+        raise ToolExecutionError("LibreOffice did not record deleting this %s as a tracked change, so it was left in place. " % axis + _NOT_RECORDED_HELP, code="TABLE_DELETE_NOT_TRACKABLE")
 
 
 def _require_no_protected_cells(doc: Any, table: Any, *, from_clear: bool = False) -> None:
@@ -560,18 +476,13 @@ def _require_no_protected_cells(doc: Any, table: Any, *, from_clear: bool = Fals
     if (lock := edit_lock(doc, table.getCellByName(names[0]), cells=names, table=table)) is not None:
         if from_clear and lock.code == "CELLS_PROTECTED":
             raise ToolExecutionError(
-                "Clearing the last text of table '%s' would delete the table, which is refused "
-                "because cell(s) %s are protected. Use table_set_cell to clear just an unprotected "
-                "cell, or ask the user to unprotect them first (Table > Unprotect Cells)."
-                % (table.getName(), lock.subject),
+                "Clearing the last text of table '%s' would delete the table, which is refused because cell(s) %s are protected. Use table_set_cell to clear just an unprotected cell, or ask the user to unprotect them first (Table > Unprotect Cells)." % (table.getName(), lock.subject),
                 code="CELLS_PROTECTED",
             )
         raise ToolExecutionError(lock.message, code=lock.code)
 
 
-def delete_writer_table(
-    doc: Any, uno_ctx: Any, table: Any, name: str, *, from_clear: bool = False
-) -> bool:
+def delete_writer_table(doc: Any, uno_ctx: Any, table: Any, name: str, *, from_clear: bool = False) -> bool:
     """Remove *table*. True when the deletion was recorded as a tracked change.
 
     Refuses with ``CELLS_PROTECTED`` or ``PROTECTED_SECTION`` when the table has, or sits inside,

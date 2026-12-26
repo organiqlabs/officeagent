@@ -29,13 +29,7 @@ _CELL_MENU_FIRST_COMMAND = ".uno:Cut"
 
 # Commands present only in Calc's cell.xml + sparkline.xml popups in this LO version.
 # Any-of: one conditionally hidden item must not drop the feature.
-_CELL_MENU_ONLY_COMMANDS = frozenset({
-    ".uno:InsertCell",
-    ".uno:DeleteCell",
-    ".uno:MergeCells",
-    ".uno:DataSelect",
-    ".uno:CurrentValidation",
-})
+_CELL_MENU_ONLY_COMMANDS = frozenset({".uno:InsertCell", ".uno:DeleteCell", ".uno:MergeCells", ".uno:DataSelect", ".uno:CurrentValidation"})
 
 _lock = threading.RLock()
 _registered_controllers: list[Any] = []
@@ -52,11 +46,7 @@ def _is_calc_controller(controller: Any) -> bool:
     if controller is None:
         return False
     model = uno_read(controller.getModel, None)
-    return bool(
-        model
-        and uno_read(lambda: model.supportsService(CALC_DOCUMENT_SERVICE), False)
-        and not is_scratch_document(model)
-    )
+    return bool(model and uno_read(lambda: model.supportsService(CALC_DOCUMENT_SERVICE), False) and not is_scratch_document(model))
 
 
 def _looks_like_cell_context_menu(container: Any) -> bool:
@@ -128,10 +118,7 @@ def _register_controller(controller: Any) -> None:
             return
         with _lock:
             # Dedup controllers with uno_same, not id(); PyUNO hands out fresh proxies per call.
-            _registered_controllers[:] = [
-                ctrl for ctrl in _registered_controllers
-                if controller_alive(ctrl)
-            ]
+            _registered_controllers[:] = [ctrl for ctrl in _registered_controllers if controller_alive(ctrl)]
             if any(uno_same(controller, existing) for existing in _registered_controllers):
                 return
             interception.registerContextMenuInterceptor(_get_interceptor())

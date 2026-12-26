@@ -31,10 +31,7 @@ def test_preview_uses_first_selected_image_and_dialog_values():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Image2", MagicMock()), ("Image3", MagicMock())]),
-        patch(
-            "plugin.vision.vision_preview.run_trusted_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello"},
-        ) as mock_run,
+        patch("plugin.vision.vision_preview.run_trusted_vision", return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello"}) as mock_run,
         patch("plugin.vision.vision_preview.render_preview_page", return_value=expected) as mock_render,
     ):
         out = run_vision_preview(ctx, {"quality": "accurate", "text_score": 0.7}, cancel, reports.append)
@@ -57,10 +54,7 @@ def test_preview_appends_language_fallback_note_to_summary():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Image1", MagicMock())]),
-        patch(
-            "plugin.vision.vision_preview.run_trusted_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello", "message": note},
-        ),
+        patch("plugin.vision.vision_preview.run_trusted_vision", return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello", "message": note}),
         patch("plugin.vision.vision_preview.render_preview_page", return_value=expected) as mock_render,
     ):
         out = run_vision_preview(ctx, {}, cancel, lambda _t: None)
@@ -79,10 +73,7 @@ def test_preview_error_result_raises_tool_error():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Image1", MagicMock())]),
-        patch(
-            "plugin.vision.vision_preview.run_trusted_vision",
-            return_value={"status": "error", "code": "DOCLING_UNAVAILABLE", "message": "Install docling"},
-        ),
+        patch("plugin.vision.vision_preview.run_trusted_vision", return_value={"status": "error", "code": "DOCLING_UNAVAILABLE", "message": "Install docling"}),
     ):
         with pytest.raises(ToolExecutionError, match="Install docling"):
             run_vision_preview(ctx, {}, cancel, lambda _t: None)
@@ -124,10 +115,7 @@ def test_render_preview_page_closes_scratch_doc_on_failure():
     style.getPropertyValue.side_effect = lambda name: 29700 if name == "Height" else 21000
     doc.getStyleFamilies.return_value.getByName.return_value.getByName.return_value = style
 
-    with (
-        patch("plugin.vision.vision_preview.new_blank_writer", return_value=doc),
-        patch("plugin.vision.vision_preview.insert_html_at_cursor", side_effect=RuntimeError("bad html")),
-    ):
+    with patch("plugin.vision.vision_preview.new_blank_writer", return_value=doc), patch("plugin.vision.vision_preview.insert_html_at_cursor", side_effect=RuntimeError("bad html")):
         with pytest.raises(RuntimeError, match="bad html"):
             render_preview_page(ctx, "<p>x</p>", "Done: 1 characters.")
 
@@ -145,10 +133,7 @@ def test_preview_with_delete_image_after_insert_never_inserts_or_deletes():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.doc.visual_helpers.graphic_objects_in_selection", return_value=[("Image1", MagicMock())]),
-        patch(
-            "plugin.vision.vision_preview.run_trusted_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello"},
-        ),
+        patch("plugin.vision.vision_preview.run_trusted_vision", return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hello</p>", "full_text": "hello"}),
         patch("plugin.vision.vision_preview.render_preview_page", return_value=expected),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as mock_insert,
         patch("plugin.doc.visual_helpers.delete_graphic") as mock_delete,
@@ -175,12 +160,7 @@ def test_run_vision_insert_inserts_all_images_and_warms_models_once():
         # run_trusted_vision strips image_name before invoking on_exported.
         on_exported(dict(params or {}), b"\x89PNG\r\n\x1a\n")
         on_exported(dict(params or {}), b"\x89PNG\r\n\x1a\n")
-        return {
-            "status": "ok",
-            "images_processed": 2,
-            "full_text": "one\n\ntwo",
-            "individual_results": [res1, res2],
-        }
+        return {"status": "ok", "images_processed": 2, "full_text": "one\n\ntwo", "individual_results": [res1, res2]}
 
     with (
         patch("plugin.vision.vision_preview.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
@@ -206,15 +186,7 @@ def test_run_vision_insert_appends_language_fallback_note_to_summary():
     doc = MagicMock()
     cancel = SendCancellation()
     note = "OCR engine does not support ka-GE; used en instead."
-    res1 = {
-        "status": "ok",
-        "helper": "extract_structure",
-        "html": "<p>one</p>",
-        "full_text": "one",
-        "image_name": "Img1",
-        "discovered_index": 0,
-        "message": note,
-    }
+    res1 = {"status": "ok", "helper": "extract_structure", "html": "<p>one</p>", "full_text": "one", "image_name": "Img1", "discovered_index": 0, "message": note}
 
     def fake_selection(c, d, *, helper, params=None, insert_into_document=True, cancel=None, on_exported=None, on_discovered=None):
         on_discovered([("Img1", None)])
@@ -270,15 +242,7 @@ def test_run_vision_insert_cancelled_before_insert_skips_insert():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.vision.vision_preview.is_draw", return_value=False),
-        patch(
-            "plugin.vision.vision_preview.run_and_insert_vision_for_selection",
-            return_value={
-                "status": "ok",
-                "images_processed": 1,
-                "full_text": "hello",
-                "individual_results": [{"status": "ok", "html": "<p>hello</p>", "full_text": "hello", "image_name": "Img1"}],
-            },
-        ),
+        patch("plugin.vision.vision_preview.run_and_insert_vision_for_selection", return_value={"status": "ok", "images_processed": 1, "full_text": "hello", "individual_results": [{"status": "ok", "html": "<p>hello</p>", "full_text": "hello", "image_name": "Img1"}]}),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as mock_insert,
     ):
         with pytest.raises(SendCancelled):
@@ -307,22 +271,14 @@ def test_run_vision_insert_cancelled_between_images_stops_after_first():
     def fake_selection(_c, _d, *, helper, params=None, insert_into_document=True, cancel=None, on_exported=None, on_discovered=None):
         del helper, params, insert_into_document, cancel, on_exported
         on_discovered([("Img1", None), ("Img2", None)])
-        return {
-            "status": "ok",
-            "images_processed": 2,
-            "full_text": "one\n\ntwo",
-            "individual_results": [res1, res2],
-        }
+        return {"status": "ok", "images_processed": 2, "full_text": "one\n\ntwo", "individual_results": [res1, res2]}
 
     with (
         patch("plugin.vision.vision_preview.main.call", side_effect=main_call_cancels_before_second),
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.vision.vision_preview.is_draw", return_value=False),
-        patch(
-            "plugin.vision.vision_preview.run_and_insert_vision_for_selection",
-            side_effect=fake_selection,
-        ),
+        patch("plugin.vision.vision_preview.run_and_insert_vision_for_selection", side_effect=fake_selection),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as mock_insert,
     ):
         with pytest.raises(SendCancelled):
@@ -341,22 +297,14 @@ def test_run_vision_insert_partial_failure_inserts_succeeded_and_raises():
     def fake_selection(_c, _d, *, helper, params=None, insert_into_document=True, cancel=None, on_exported=None, on_discovered=None):
         del helper, params, insert_into_document, cancel, on_exported
         on_discovered([("Img1", None)])
-        return {
-            "status": "error",
-            "code": "VISION_ERROR",
-            "message": "OCR failed for Img2 (boom); 1 of 2 images completed.",
-            "individual_results": [res1],
-        }
+        return {"status": "error", "code": "VISION_ERROR", "message": "OCR failed for Img2 (boom); 1 of 2 images completed.", "individual_results": [res1]}
 
     with (
         patch("plugin.vision.vision_preview.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.vision.vision_preview.is_draw", return_value=False),
-        patch(
-            "plugin.vision.vision_preview.run_and_insert_vision_for_selection",
-            side_effect=fake_selection,
-        ),
+        patch("plugin.vision.vision_preview.run_and_insert_vision_for_selection", side_effect=fake_selection),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as mock_insert,
     ):
         with pytest.raises(ToolExecutionError, match="OCR failed for Img2"):
@@ -376,10 +324,7 @@ def test_run_vision_insert_total_error_never_inserts():
         patch("plugin.vision.vision_preview.get_active_document", return_value=doc),
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.vision.vision_preview.is_draw", return_value=False),
-        patch(
-            "plugin.vision.vision_preview.run_and_insert_vision_for_selection",
-            return_value={"status": "error", "code": "VISION_ERROR", "message": "No text found.", "individual_results": []},
-        ),
+        patch("plugin.vision.vision_preview.run_and_insert_vision_for_selection", return_value={"status": "error", "code": "VISION_ERROR", "message": "No text found.", "individual_results": []}),
         patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)) as mock_insert,
     ):
         with pytest.raises(ToolExecutionError, match="No text found."):
@@ -388,13 +333,7 @@ def test_run_vision_insert_total_error_never_inserts():
     mock_insert.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "ocr_result",
-    [
-        {"status": "ok", "helper": "extract_structure", "html": "<h1>img</h1><p></p>", "full_text": "", "tables": []},
-        {"status": "ok", "helper": "extract_structure", "html": "", "full_text": ""},
-    ],
-)
+@pytest.mark.parametrize("ocr_result", [{"status": "ok", "helper": "extract_structure", "html": "<h1>img</h1><p></p>", "full_text": "", "tables": []}, {"status": "ok", "helper": "extract_structure", "html": "", "full_text": ""}])
 def test_preview_empty_ocr_reports_no_text_without_rendering(ocr_result):
     ctx = MagicMock()
     doc = MagicMock()
@@ -501,12 +440,7 @@ def test_run_vision_insert_partial_error_includes_deleted_note():
     def fake_selection(_c, _d, *, helper, params=None, insert_into_document=True, cancel=None, on_exported=None, on_discovered=None):
         del helper, params, insert_into_document, cancel, on_exported
         on_discovered([("Img1", None)])
-        return {
-            "status": "error",
-            "code": "IMAGE_NOT_FOUND",
-            "message": "OCR failed for Img2 (missing); 1 of 2 images completed.",
-            "individual_results": [res1],
-        }
+        return {"status": "error", "code": "IMAGE_NOT_FOUND", "message": "OCR failed for Img2 (missing); 1 of 2 images completed.", "individual_results": [res1]}
 
     with (
         patch("plugin.vision.vision_preview.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
@@ -590,10 +524,7 @@ def test_preview_exports_discovered_unnamed_shape_after_selection_changes():
         patch("plugin.vision.vision_runner.merge_vision_params", side_effect=lambda p: dict(p or {})),
         patch("plugin.vision.vision_runner.export_graphic_object_to_bytes", side_effect=fake_export),
         patch("plugin.vision.vision_runner.get_lo_locale", return_value="en-US"),
-        patch(
-            "plugin.vision.vision_runner.run_vision",
-            return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hi</p>", "full_text": "hi"},
-        ),
+        patch("plugin.vision.vision_runner.run_vision", return_value={"status": "ok", "helper": "extract_structure", "html": "<p>hi</p>", "full_text": "hi"}),
         patch("plugin.vision.vision_preview.render_preview_page", return_value=expected),
     ):
         out = run_vision_preview(ctx, {}, cancel, lambda _t: None)
@@ -612,12 +543,7 @@ def test_run_vision_insert_passes_discovered_unnamed_shape_to_insert():
     def fake_selection(_c, _d, *, helper, params=None, insert_into_document=True, cancel=None, on_exported=None, on_discovered=None):
         del helper, params, insert_into_document, cancel, on_exported
         on_discovered([("", shape_a)])
-        return {
-            "status": "ok",
-            "images_processed": 1,
-            "full_text": "hi",
-            "individual_results": [{"status": "ok", "helper": "extract_structure", "html": "<p>hi</p>", "full_text": "hi", "image_name": "", "discovered_index": 0}],
-        }
+        return {"status": "ok", "images_processed": 1, "full_text": "hi", "individual_results": [{"status": "ok", "helper": "extract_structure", "html": "<p>hi</p>", "full_text": "hi", "image_name": "", "discovered_index": 0}]}
 
     def fake_insert(_ctx, _doc, _res, *, params=None, graphic=None):
         del params
@@ -653,10 +579,7 @@ def test_run_vision_insert_keeps_distinct_same_name_shapes():
             "status": "ok",
             "images_processed": 2,
             "full_text": "ab",
-            "individual_results": [
-                {"status": "ok", "helper": "extract_structure", "html": "<p>a</p>", "full_text": "a", "image_name": "Pic", "discovered_index": 0},
-                {"status": "ok", "helper": "extract_structure", "html": "<p>b</p>", "full_text": "b", "image_name": "Pic", "discovered_index": 1},
-            ],
+            "individual_results": [{"status": "ok", "helper": "extract_structure", "html": "<p>a</p>", "full_text": "a", "image_name": "Pic", "discovered_index": 0}, {"status": "ok", "helper": "extract_structure", "html": "<p>b</p>", "full_text": "b", "image_name": "Pic", "discovered_index": 1}],
         }
 
     def fake_insert(_ctx, _doc, _res, *, params=None, graphic=None):
@@ -678,13 +601,7 @@ def test_run_vision_insert_keeps_distinct_same_name_shapes():
     assert inserted_graphics == [shape_a, shape_b]
 
 
-@pytest.mark.parametrize(
-    ("error", "user_text"),
-    [
-        (undo_unavailable_error("this OCR insert"), undo_unavailable_user_text),
-        (CalcError("agent text", code="CELLS_PROTECTED"), not_editable_user_text),
-    ],
-)
+@pytest.mark.parametrize(("error", "user_text"), [(undo_unavailable_error("this OCR insert"), undo_unavailable_user_text), (CalcError("agent text", code="CELLS_PROTECTED"), not_editable_user_text)])
 def test_run_vision_insert_refusal_on_insert_uses_user_message(error, user_text):
     ctx = MagicMock()
     doc = MagicMock()
@@ -701,10 +618,7 @@ def test_run_vision_insert_refusal_on_insert_uses_user_message(error, user_text)
         patch("plugin.vision.vision_preview.supports_vision_manual", return_value=True),
         patch("plugin.vision.vision_preview.is_draw", return_value=False),
         patch("plugin.vision.vision_preview.run_and_insert_vision_for_selection", side_effect=fake_selection),
-        patch(
-            "plugin.vision.vision_egress.insert_vision_result",
-            side_effect=error,
-        ),
+        patch("plugin.vision.vision_egress.insert_vision_result", side_effect=error),
     ):
         with pytest.raises(ToolExecutionError) as exc_info:
             run_vision_insert(ctx, {}, cancel, lambda _t: None)

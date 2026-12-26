@@ -19,6 +19,7 @@ Usage:
   python run_eval_multi.py -j 1   # sequential, verbose per-example output
   python run_eval_multi.py --allow-unknown-model --models llama3.2
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,25 +40,12 @@ import tools_lo as _tools_lo
 _tools_lo.ensure_plugin_manifest(str(REPO_ROOT))
 
 from dataset import ALL_EXAMPLES, to_eval_examples
-from eval_auth import (
-    active_native_route,
-    require_eval_keys,
-    resolve_api_base,
-    resolve_api_key,
-    resolve_judge_model,
-    route_eval_llm,
-)
+from eval_auth import active_native_route, require_eval_keys, resolve_api_base, resolve_api_key, resolve_judge_model, route_eval_llm
 from eval_catalog import add_eval_tool_sweep_arguments
 from eval_core import ExampleEval, example_passed, run_eval_on_examples_llm
 from eval_scheduler import CLI_BACKENDS, pack_needs_lo, resolve_backend, select_pack
 from plugin.framework.openrouter_model_id import resolve_openrouter_catalog_id
-from model_configs import (
-    DEFAULT_GOLD_MODEL,
-    MODEL_ALIASES,
-    MODEL_BY_ID,
-    ModelConfig,
-    get_default_models,
-)
+from model_configs import DEFAULT_GOLD_MODEL, MODEL_ALIASES, MODEL_BY_ID, ModelConfig, get_default_models
 
 
 def parse_model_ids(arg: str | None) -> Sequence[str]:
@@ -76,13 +64,7 @@ def _model_id_for_llm_client(model_id: str) -> str:
 
 def _filter_unknown_models(model_ids: Iterable[str], *, endpoint: str) -> list[str]:
     """Return ids with no catalog row that are not routed to a native provider on *endpoint*."""
-    return [
-        mid
-        for mid in model_ids
-        if mid not in MODEL_BY_ID
-        and resolve_openrouter_catalog_id(mid, set(MODEL_BY_ID)) not in MODEL_BY_ID
-        and active_native_route(endpoint, mid) is None
-    ]
+    return [mid for mid in model_ids if mid not in MODEL_BY_ID and resolve_openrouter_catalog_id(mid, set(MODEL_BY_ID)) not in MODEL_BY_ID and active_native_route(endpoint, mid) is None]
 
 
 def _model_config_for_id(model_id: str) -> ModelConfig:
@@ -95,37 +77,17 @@ def _model_config_for_id(model_id: str) -> ModelConfig:
         if model_id == resolved:
             return base
         suffix = model_id.rsplit(":", 1)[-1]
-        return ModelConfig(
-            openrouter_id=model_id,
-            display_name=f"{base.display_name} ({suffix})",
-            context_window_tokens=base.context_window_tokens,
-            input_cost_per_million=base.input_cost_per_million,
-            output_cost_per_million=base.output_cost_per_million,
-            notes=base.notes,
-        )
+        return ModelConfig(openrouter_id=model_id, display_name=f"{base.display_name} ({suffix})", context_window_tokens=base.context_window_tokens, input_cost_per_million=base.input_cost_per_million, output_cost_per_million=base.output_cost_per_million, notes=base.notes)
     # main() has already refused ids that are not priced, natively routed or allowed by --allow-unknown-model, so the rest run without a price.
-    return ModelConfig(
-        openrouter_id=model_id,
-        display_name=model_id,
-        context_window_tokens=None,
-        input_cost_per_million=0.0,
-        output_cost_per_million=0.0,
-        notes="unknown pricing (use MODEL_BY_ID or OpenRouter catalog for cost/IpD)",
-    )
+    return ModelConfig(openrouter_id=model_id, display_name=model_id, context_window_tokens=None, input_cost_per_million=0.0, output_cost_per_million=0.0, notes="unknown pricing (use MODEL_BY_ID or OpenRouter catalog for cost/IpD)")
 
 
-def _estimate_cost_usd(
-    results: Iterable[ExampleEval],
-    cfg: ModelConfig,
-) -> float:
+def _estimate_cost_usd(results: Iterable[ExampleEval], cfg: ModelConfig) -> float:
     if cfg.input_cost_per_million == 0.0 and cfg.output_cost_per_million == 0.0:
         return 0.0
     total_cost = 0.0
     for r in results:
-        total_cost += (
-            (r.prompt_tokens / 1_000_000.0) * cfg.input_cost_per_million
-            + (r.completion_tokens / 1_000_000.0) * cfg.output_cost_per_million
-        )
+        total_cost += (r.prompt_tokens / 1_000_000.0) * cfg.input_cost_per_million + (r.completion_tokens / 1_000_000.0) * cfg.output_cost_per_million
     return total_cost
 
 
@@ -135,29 +97,16 @@ def _estimate_cost_usd(
 PROMPT_FRACTION_WHEN_SPLIT_UNKNOWN = 0.85
 
 
-def estimate_cost_usd_from_token_total(
-    total_tokens: int,
-    cfg: ModelConfig,
-    *,
-    prompt_fraction: float = PROMPT_FRACTION_WHEN_SPLIT_UNKNOWN,
-) -> float:
+def estimate_cost_usd_from_token_total(total_tokens: int, cfg: ModelConfig, *, prompt_fraction: float = PROMPT_FRACTION_WHEN_SPLIT_UNKNOWN) -> float:
     """Catalog-rate cost when only ``total_tokens`` is stored."""
     if cfg.input_cost_per_million == 0.0 and cfg.output_cost_per_million == 0.0:
         return 0.0
     prompt_tokens = total_tokens * prompt_fraction
     completion_tokens = total_tokens * (1.0 - prompt_fraction)
-    return (
-        (prompt_tokens / 1_000_000.0) * cfg.input_cost_per_million
-        + (completion_tokens / 1_000_000.0) * cfg.output_cost_per_million
-    )
+    return (prompt_tokens / 1_000_000.0) * cfg.input_cost_per_million + (completion_tokens / 1_000_000.0) * cfg.output_cost_per_million
 
 
-def apply_catalog_pricing_to_summary(
-    summary: dict[str, Any],
-    cfg: ModelConfig,
-    *,
-    prompt_fraction: float = PROMPT_FRACTION_WHEN_SPLIT_UNKNOWN,
-) -> dict[str, Any]:
+def apply_catalog_pricing_to_summary(summary: dict[str, Any], cfg: ModelConfig, *, prompt_fraction: float = PROMPT_FRACTION_WHEN_SPLIT_UNKNOWN) -> dict[str, Any]:
     """Fill cost / C²/$ from catalog rates. Does not change quality fields.
 
     ``run_eval_multi`` writes ``intelligence_per_dollar_correctness`` as
@@ -165,16 +114,14 @@ def apply_catalog_pricing_to_summary(
     """
     total_tokens = int(summary.get("total_tokens") or 0)
     n_examples = int(summary.get("n_examples") or 0)
-    total_cost = estimate_cost_usd_from_token_total(
-        total_tokens, cfg, prompt_fraction=prompt_fraction
-    )
+    total_cost = estimate_cost_usd_from_token_total(total_tokens, cfg, prompt_fraction=prompt_fraction)
     pricing_known = cfg.input_cost_per_million > 0 or cfg.output_cost_per_million > 0
     avg_cost = total_cost / n_examples if n_examples else 0.0
     avg_correctness = float(summary.get("avg_correctness") or 0.0)
     avg_metric = float(summary.get("avg_metric_score") or 0.0)
     if pricing_known and avg_cost > 0:
-        ipd_correctness = (avg_correctness ** 2) / avg_cost
-        ipd_metric = (avg_metric ** 2) / avg_cost
+        ipd_correctness = (avg_correctness**2) / avg_cost
+        ipd_metric = (avg_metric**2) / avg_cost
     else:
         ipd_correctness = 0.0
         ipd_metric = 0.0
@@ -219,13 +166,7 @@ def annotate_pareto_fronts(summaries: list[dict[str, Any]]) -> list[dict[str, An
     remaining = [row for row in summaries if _pareto_eligible(row)]
     front_num = 1
     while remaining:
-        current_front = [
-            row
-            for row in remaining
-            if not any(
-                other is not row and _pareto_dominates(other, row) for other in remaining
-            )
-        ]
+        current_front = [row for row in remaining if not any(other is not row and _pareto_dominates(other, row) for other in remaining)]
         for row in current_front:
             row["pareto_front"] = front_num
             remaining.remove(row)
@@ -255,14 +196,7 @@ def _pareto_min_max_norm(values: list[float]) -> tuple[list[float], float]:
     return [(value - lo) / span for value in values], span
 
 
-def _pareto_point_to_segment_dist(
-    px: float,
-    py: float,
-    x1: float,
-    y1: float,
-    x2: float,
-    y2: float,
-) -> float:
+def _pareto_point_to_segment_dist(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
     dx = x2 - x1
     dy = y2 - y1
     if dx == 0.0 and dy == 0.0:
@@ -273,11 +207,7 @@ def _pareto_point_to_segment_dist(
     return ((px - proj_x) ** 2 + (py - proj_y) ** 2) ** 0.5
 
 
-def _pareto_distance_to_polyline(
-    px: float,
-    py: float,
-    polyline: list[tuple[float, float]],
-) -> float:
+def _pareto_distance_to_polyline(px: float, py: float, polyline: list[tuple[float, float]]) -> float:
     if not polyline:
         return float("inf")
     if len(polyline) == 1:
@@ -302,13 +232,8 @@ def pareto_f1_distances(summaries: list[dict[str, Any]]) -> dict[int, float]:
     correctness = [float(row["avg_correctness"]) for row in eligible]
     norm_x, _ = _pareto_min_max_norm(log_costs)
     norm_y, _ = _pareto_min_max_norm(correctness)
-    unit_by_id = {
-        id(row): (norm_x[idx], norm_y[idx]) for idx, row in enumerate(eligible)
-    }
-    f1 = sorted(
-        (row for row in eligible if int(row.get("pareto_front") or 0) == 1),
-        key=lambda row: float(row["avg_cost_per_example"]),
-    )
+    unit_by_id = {id(row): (norm_x[idx], norm_y[idx]) for idx, row in enumerate(eligible)}
+    f1 = sorted((row for row in eligible if int(row.get("pareto_front") or 0) == 1), key=lambda row: float(row["avg_cost_per_example"]))
     if not f1:
         return {}
     polyline = [unit_by_id[id(row)] for row in f1]
@@ -325,36 +250,17 @@ def pareto_f1_distances(summaries: list[dict[str, Any]]) -> dict[int, float]:
 
 def pareto_tradeoff_scores(summaries: list[dict[str, Any]]) -> dict[int, float]:
     """Inverted F1 distance in normalized plot space (1.0 = on frontier, lower = worse tradeoff)."""
-    return {
-        row_id: max(0.0, 1.0 - dist) for row_id, dist in pareto_f1_distances(summaries).items()
-    }
+    return {row_id: max(0.0, 1.0 - dist) for row_id, dist in pareto_f1_distances(summaries).items()}
 
 
-def _sort_tradeoff_display(
-    summaries: list[dict[str, Any]],
-    scores: dict[int, float],
-) -> None:
+def _sort_tradeoff_display(summaries: list[dict[str, Any]], scores: dict[int, float]) -> None:
     """Eligible rows by descending tradeoff score, then cost, then correctness."""
-    summaries.sort(
-        key=lambda row: (
-            -scores.get(id(row), -1.0),
-            float(row.get("avg_cost_per_example") or 0.0),
-            -float(row.get("avg_correctness") or 0.0),
-        )
-    )
+    summaries.sort(key=lambda row: (-scores.get(id(row), -1.0), float(row.get("avg_cost_per_example") or 0.0), -float(row.get("avg_correctness") or 0.0)))
 
 
 def _sort_pareto_display(summaries: list[dict[str, Any]]) -> None:
     """Frontier first, then dominated, then unavailable; cheaper then more correct."""
-    summaries.sort(
-        key=lambda row: (
-            _PARETO_ORDER.get(str(row.get("pareto_status") or ""), 3),
-            float(row.get("avg_cost_per_example") or 0.0)
-            if row.get("pareto_status") != PARETO_UNAVAILABLE
-            else float("inf"),
-            -float(row.get("avg_correctness") or 0.0),
-        )
-    )
+    summaries.sort(key=lambda row: (_PARETO_ORDER.get(str(row.get("pareto_status") or ""), 3), float(row.get("avg_cost_per_example") or 0.0) if row.get("pareto_status") != PARETO_UNAVAILABLE else float("inf"), -float(row.get("avg_correctness") or 0.0)))
 
 
 def details_path_for(out_path: Path) -> Path:
@@ -370,6 +276,7 @@ def _write_details(out_path: Path, all_details: list[dict[str, Any]]) -> None:
     as_csv = detailed_path.suffix.lower() == ".csv"
     if as_csv:
         import csv
+
         if not all_details:
             detailed_path.write_text("")
             return
@@ -380,6 +287,7 @@ def _write_details(out_path: Path, all_details: list[dict[str, Any]]) -> None:
             w.writerows(all_details)
     else:
         import json
+
         detailed_path.write_text(json.dumps(all_details, indent=2), encoding="utf-8")
 
 
@@ -390,6 +298,7 @@ def _write_results(out_path: Path, model_summaries: list[dict[str, Any]]) -> Non
     as_csv = out_path.suffix.lower() == ".csv"
     if as_csv:
         import csv
+
         if not model_summaries:
             out_path.write_text("")
             return
@@ -400,6 +309,7 @@ def _write_results(out_path: Path, model_summaries: list[dict[str, Any]]) -> Non
             w.writerows(model_summaries)
     else:
         import json
+
         out_path.write_text(json.dumps(model_summaries, indent=2), encoding="utf-8")
 
 
@@ -501,28 +411,30 @@ def _run_one_model(
         ipd_metric = 0.0
     details = []
     for r in results:
-        details.append({
-            "task_id": r.task_id,
-            "category": r.task_category,
-            "judge_score": r.judge_score,
-            "judge_accuracy": r.judge_accuracy,
-            "judge_formatting": r.judge_formatting,
-            "judge_naturalness": r.judge_naturalness,
-            "judge_reasoning": r.judge_reasoning,
-            "judge_error": r.judge_error,
-            "document_score": r.document_score,
-            "correctness": r.correctness,
-            "agent_score": r.agent_score,
-            "hard_pass": example_passed(r),
-            "process_failures": r.process_failures,
-            "oracle_failures": r.oracle_failures,
-            "missing_expected": r.missing_expected,
-            "found_reject": r.found_reject,
-            "metric_score": r.metric_score,
-            "total_tokens": r.total_tokens,
-            "final_document": r.final_document,
-            "error": r.error,
-        })
+        details.append(
+            {
+                "task_id": r.task_id,
+                "category": r.task_category,
+                "judge_score": r.judge_score,
+                "judge_accuracy": r.judge_accuracy,
+                "judge_formatting": r.judge_formatting,
+                "judge_naturalness": r.judge_naturalness,
+                "judge_reasoning": r.judge_reasoning,
+                "judge_error": r.judge_error,
+                "document_score": r.document_score,
+                "correctness": r.correctness,
+                "agent_score": r.agent_score,
+                "hard_pass": example_passed(r),
+                "process_failures": r.process_failures,
+                "oracle_failures": r.oracle_failures,
+                "missing_expected": r.missing_expected,
+                "found_reject": r.found_reject,
+                "metric_score": r.metric_score,
+                "total_tokens": r.total_tokens,
+                "final_document": r.final_document,
+                "error": r.error,
+            }
+        )
 
     return {
         "summary": {
@@ -557,152 +469,38 @@ def _task_id_set(spec: str | None) -> set[str]:
 
 
 def parse_args(argv: list[str] | None = None):
-    p = argparse.ArgumentParser(
-        description=(
-            "Eval Writer assistant on dataset across multiple models and "
-            "compare intelligence per dollar."
-        )
-    )
-    p.add_argument(
-        "--models",
-        metavar="KEYS",
-        help=(
-            "Comma-separated model ids (e.g. openai/gpt-oss-120b). "
-            "Default: all in get_default_models()."
-        ),
-    )
-    p.add_argument(
-        "--api-base",
-        default=None,
-        help="API base URL (default: WRITERAGENT_API_BASE / OPENAI_API_BASE / OpenRouter).",
-    )
-    p.add_argument(
-        "--api-key",
-        "-k",
-        default=None,
-        help="API key (default: WRITERAGENT_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY).",
-    )
-    p.add_argument(
-        "--allow-unknown-model",
-        action="store_true",
-        help="Allow model ids not listed in model_configs.py (cost/IpD n/a).",
-    )
-    p.add_argument(
-        "--yes-all-models",
-        action="store_true",
-        help="Allow the default catalog sweep when --models is omitted.",
-    )
-    p.add_argument(
-        "--repeats",
-        type=int,
-        default=1,
-        help="Repeat each example this many times (default: 1; use 3 for selection runs).",
-    )
-    p.add_argument(
-        "--example",
-        "-e",
-        metavar="TASK_ID",
-        help="Run only these task_ids, comma-separated (e.g. table_from_mess,tax_column). Recommended with --generate-golds (one teacher call per run).",
-    )
-    p.add_argument(
-        "-n",
-        type=int,
-        default=None,
-        help="Run only first N examples.",
-    )
-    p.add_argument(
-        "--verbose",
-        "-v",
-        action="store_true",
-        help="Print every tool call as it runs.",
-    )
-    p.add_argument(
-        "--debug-usage",
-        action="store_true",
-        help="Print raw usage when tokens=0 to debug token extraction.",
-    )
-    p.add_argument(
-        "--no-bust-cache",
-        action="store_true",
-        help="Disable cache-busting (default: enabled for accurate token counts).",
-    )
-    p.add_argument(
-        "--out",
-        metavar="PATH",
-        default="eval_results.csv",
-        help="Write per-model summary to PATH (.json or .csv). Default: eval_results.csv in this script's directory.",
-    )
-    p.add_argument(
-        "--judge",
-        "-J",
-        metavar="ID",
-        default=None,
-        help="Judge model id (default: openai/gpt-oss-120b:nitro on OpenRouter; else first --models id on other endpoints).",
-    )
-    p.add_argument(
-        "--no-judge",
-        action="store_true",
-        help="Skip LLM judge; use result oracles + expected/reject only.",
-    )
-    p.add_argument(
-        "--gold-model",
-        metavar="ID",
-        default=DEFAULT_GOLD_MODEL,
-        help=f"Model id for --generate-golds only (default: {DEFAULT_GOLD_MODEL}). Not used during ranking.",
-    )
-    p.add_argument(
-        "--generate-golds",
-        action="store_true",
-        help=(
-            f"Generate gold answers with --gold-model (default {DEFAULT_GOLD_MODEL}). "
-            "Writes/merges gold_standards.json. By default only one example per run — use -e TASK_ID or -n 1; "
-            "for several in one invocation pass --yes-multi-gold."
-        ),
-    )
-    p.add_argument(
-        "--yes-multi-gold",
-        action="store_true",
-        help=(
-            "With --generate-golds, allow more than one dataset example in this process "
-            "(multiple teacher API calls). Omit this to force single-example runs."
-        ),
-    )
-    p.add_argument(
-        "--jobs",
-        "-j",
-        type=int,
-        default=20,
-        help="Number of models to run in parallel (default: 20). Use 1 for sequential.",
-    )
+    p = argparse.ArgumentParser(description=("Eval Writer assistant on dataset across multiple models and compare intelligence per dollar."))
+    p.add_argument("--models", metavar="KEYS", help=("Comma-separated model ids (e.g. openai/gpt-oss-120b). Default: all in get_default_models()."))
+    p.add_argument("--api-base", default=None, help="API base URL (default: WRITERAGENT_API_BASE / OPENAI_API_BASE / OpenRouter).")
+    p.add_argument("--api-key", "-k", default=None, help="API key (default: WRITERAGENT_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY).")
+    p.add_argument("--allow-unknown-model", action="store_true", help="Allow model ids not listed in model_configs.py (cost/IpD n/a).")
+    p.add_argument("--yes-all-models", action="store_true", help="Allow the default catalog sweep when --models is omitted.")
+    p.add_argument("--repeats", type=int, default=1, help="Repeat each example this many times (default: 1; use 3 for selection runs).")
+    p.add_argument("--example", "-e", metavar="TASK_ID", help="Run only these task_ids, comma-separated (e.g. table_from_mess,tax_column). Recommended with --generate-golds (one teacher call per run).")
+    p.add_argument("-n", type=int, default=None, help="Run only first N examples.")
+    p.add_argument("--verbose", "-v", action="store_true", help="Print every tool call as it runs.")
+    p.add_argument("--debug-usage", action="store_true", help="Print raw usage when tokens=0 to debug token extraction.")
+    p.add_argument("--no-bust-cache", action="store_true", help="Disable cache-busting (default: enabled for accurate token counts).")
+    p.add_argument("--out", metavar="PATH", default="eval_results.csv", help="Write per-model summary to PATH (.json or .csv). Default: eval_results.csv in this script's directory.")
+    p.add_argument("--judge", "-J", metavar="ID", default=None, help="Judge model id (default: openai/gpt-oss-120b:nitro on OpenRouter; else first --models id on other endpoints).")
+    p.add_argument("--no-judge", action="store_true", help="Skip LLM judge; use result oracles + expected/reject only.")
+    p.add_argument("--gold-model", metavar="ID", default=DEFAULT_GOLD_MODEL, help=f"Model id for --generate-golds only (default: {DEFAULT_GOLD_MODEL}). Not used during ranking.")
+    p.add_argument("--generate-golds", action="store_true", help=(f"Generate gold answers with --gold-model (default {DEFAULT_GOLD_MODEL}). Writes/merges gold_standards.json. By default only one example per run — use -e TASK_ID or -n 1; for several in one invocation pass --yes-multi-gold."))
+    p.add_argument("--yes-multi-gold", action="store_true", help=("With --generate-golds, allow more than one dataset example in this process (multiple teacher API calls). Omit this to force single-example runs."))
+    p.add_argument("--jobs", "-j", type=int, default=20, help="Number of models to run in parallel (default: 20). Use 1 for sequential.")
     p.add_argument(
         "--lo-workers",
         type=int,
         default=4,
-        help=(
-            "Shared LO agent-pool width across model workers (default 4, "
-            "clamped to 1..5). Each worker runs one LO example body so LLM "
-            "waits overlap. UNO stays serial on one soffice thread. Wall "
-            "clock for native LO rows approaches that overlap plus serial "
-            "UNO, not a full-example FIFO."
-        ),
+        help=("Shared LO agent-pool width across model workers (default 4, clamped to 1..5). Each worker runs one LO example body so LLM waits overlap. UNO stays serial on one soffice thread. Wall clock for native LO rows approaches that overlap plus serial UNO, not a full-example FIFO."),
     )
     p.add_argument(
         "--backend",
         choices=CLI_BACKENDS,
         default="string",
-        help=(
-            "Document backend: 'string' (default; skips backend=lo rows), "
-            "'lo' (force headless LibreOffice), or 'auto' (per-task; "
-            "string work uses -j model workers, LO tasks share one agent pool "
-            "(--lo-workers; LLM waits overlap, UNO stays serial)."
-        ),
+        help=("Document backend: 'string' (default; skips backend=lo rows), 'lo' (force headless LibreOffice), or 'auto' (per-task; string work uses -j model workers, LO tasks share one agent pool (--lo-workers; LLM waits overlap, UNO stays serial)."),
     )
-    p.add_argument(
-        "--student",
-        choices=("llm", "scripted"),
-        default="llm",
-        help="llm (default, needs API key) or scripted (replay SCRIPTS, no key).",
-    )
+    p.add_argument("--student", choices=("llm", "scripted"), default="llm", help="llm (default, needs API key) or scripted (replay SCRIPTS, no key).")
     add_eval_tool_sweep_arguments(p)
     return p.parse_args(argv)
 
@@ -720,12 +518,7 @@ def main(argv: list[str] | None = None) -> int:
     all_details: list[dict[str, Any]] = []
     model_ids = parse_model_ids(args.models)
     if not args.models and not args.yes_all_models and not args.generate_golds:
-        print(
-            "Refusing: omit --models only with --yes-all-models "
-            f"(would sweep {len(model_ids)} catalog models). "
-            "Pass --models id1,id2 or --yes-all-models.",
-            file=sys.stderr,
-        )
+        print(f"Refusing: omit --models only with --yes-all-models (would sweep {len(model_ids)} catalog models). Pass --models id1,id2 or --yes-all-models.", file=sys.stderr)
         return 1
     unknown = _filter_unknown_models(model_ids, endpoint=api_base)
     if unknown and not args.allow_unknown_model:
@@ -736,11 +529,7 @@ def main(argv: list[str] | None = None) -> int:
 
     judge_model_id: str | None = None
     if not args.no_judge and args.student != "scripted":
-        judge_model_id = resolve_judge_model(
-            cli_judge=args.judge,
-            endpoint=api_base,
-            model_ids=model_ids,
-        )
+        judge_model_id = resolve_judge_model(cli_judge=args.judge, endpoint=api_base, model_ids=model_ids)
         judge_endpoint, _, _ = route_eval_llm(api_base, api_key, judge_model_id)
         print(f"Judge model: {judge_model_id} @ {judge_endpoint}")
 
@@ -756,26 +545,13 @@ def main(argv: list[str] | None = None) -> int:
 
     examples = to_eval_examples(ALL_EXAMPLES)
     if args.example:
-        examples = [
-            ex
-            for ex in examples
-            if getattr(ex, "task_id", "") in _task_id_set(args.example)
-        ]
+        examples = [ex for ex in examples if getattr(ex, "task_id", "") in _task_id_set(args.example)]
         if not examples:
-            print(
-                f"No example with task_id={args.example!r}. "
-                f"Valid: {[getattr(e, 'task_id', '') for e in to_eval_examples(ALL_EXAMPLES)]}",
-                file=sys.stderr,
-            )
+            print(f"No example with task_id={args.example!r}. Valid: {[getattr(e, 'task_id', '') for e in to_eval_examples(ALL_EXAMPLES)]}", file=sys.stderr)
             return 1
     if args.n is not None:
         examples = examples[: args.n]
-    selected = select_pack(
-        examples,
-        cli_backend=args.backend,
-        explicit=bool(args.example),
-        student=args.student,
-    )
+    selected = select_pack(examples, cli_backend=args.backend, explicit=bool(args.example), student=args.student)
     if selected.error:
         print(selected.error, file=sys.stderr)
         return 1
@@ -793,11 +569,7 @@ def main(argv: list[str] | None = None) -> int:
         from process_oracles import check_process
 
         if len(examples) > 1 and not args.yes_multi_gold:
-            print(
-                "Refusing: --generate-golds would run multiple examples (multiple costly --gold-model calls). "
-                "Run one task: add -e <task_id> or -n 1, or pass --yes-multi-gold to generate many in one go.",
-                file=sys.stderr,
-            )
+            print("Refusing: --generate-golds would run multiple examples (multiple costly --gold-model calls). Run one task: add -e <task_id> or -n 1, or pass --yes-multi-gold to generate many in one go.", file=sys.stderr)
             return 1
         print(f"Generating gold standards for {len(examples)} examples using {args.gold_model}...")
         gm = _model_id_for_llm_client(args.gold_model)
@@ -810,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             for i, ex in enumerate(examples):
                 tid = getattr(ex, "task_id", f"example_{i}")
-                print(f"  [{i+1}/{len(examples)}] Generating gold for {tid}...")
+                print(f"  [{i + 1}/{len(examples)}] Generating gold for {tid}...")
                 html, usage, gerr, gtrace = run_llm_chat_eval(
                     system_prompt=get_eval_system_prompt(tid),
                     document_content=ex.document_content,
@@ -829,22 +601,8 @@ def main(argv: list[str] | None = None) -> int:
                 gold_map[tid] = html
                 oracle_failures = check_oracle(tid, html)
                 process_failures = check_process(tid, gtrace)
-                details.append(
-                    {
-                        "task_id": tid,
-                        "error": gerr,
-                        "oracle_failures": oracle_failures,
-                        "process_failures": process_failures,
-                        "chars": len(html or ""),
-                        "total_tokens": int((usage or {}).get("total_tokens") or 0),
-                        "trace_names": [str(t.get("name") or "") for t in (gtrace or [])],
-                    }
-                )
-                print(
-                    f"    oracle={oracle_failures or []} process={process_failures or []} "
-                    f"chars={len(html or '')} err={gerr!r}",
-                    flush=True,
-                )
+                details.append({"task_id": tid, "error": gerr, "oracle_failures": oracle_failures, "process_failures": process_failures, "chars": len(html or ""), "total_tokens": int((usage or {}).get("total_tokens") or 0), "trace_names": [str(t.get("name") or "") for t in (gtrace or [])]})
+                print(f"    oracle={oracle_failures or []} process={process_failures or []} chars={len(html or '')} err={gerr!r}", flush=True)
         finally:
             if needs_lo_gold:
                 _tools_lo.default_backend.stop()
@@ -868,11 +626,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     jobs = max(1, args.jobs)
-    print(
-        f"Running {len(examples)} example(s) for {len(model_ids)} model(s)"
-        + (f" ({jobs} in parallel)." if jobs > 1 else " (sequential).")
-        + "\nEach example can take 15–60+ seconds (multiple API calls per model)."
-    )
+    print(f"Running {len(examples)} example(s) for {len(model_ids)} model(s)" + (f" ({jobs} in parallel)." if jobs > 1 else " (sequential).") + "\nEach example can take 15–60+ seconds (multiple API calls per model).")
     sys.stdout.flush()
 
     worker_kw = dict(
@@ -910,10 +664,7 @@ def main(argv: list[str] | None = None) -> int:
                 if cfg.context_window_tokens:
                     print(f"  Context window: {cfg.context_window_tokens} tokens")
                 if cfg.input_cost_per_million or cfg.output_cost_per_million:
-                    print(
-                        f"  Pricing: ${cfg.input_cost_per_million}/M input, "
-                        f"${cfg.output_cost_per_million}/M output"
-                    )
+                    print(f"  Pricing: ${cfg.input_cost_per_million}/M input, ${cfg.output_cost_per_million}/M output")
                 else:
                     route = active_native_route(api_base, model_id)
                     if route is not None:
@@ -937,17 +688,11 @@ def main(argv: list[str] | None = None) -> int:
 
                 m = res["summary"]
                 cost_s = f"${m['total_cost_usd']:.4f}" if m.get("pricing_known") else "n/a"
-                print(
-                    f"Done: {m['openrouter_id']}  avg_correctness={m['avg_correctness']:.3f}  "
-                    f"cost={cost_s}  ({len(model_summaries)}/{len(model_ids)} models)"
-                )
+                print(f"Done: {m['openrouter_id']}  avg_correctness={m['avg_correctness']:.3f}  cost={cost_s}  ({len(model_summaries)}/{len(model_ids)} models)")
         else:
             out_path = _out_path(args)
             with ThreadPoolExecutor(max_workers=jobs) as pool:
-                futures = {
-                    pool.submit(_run_one_model, model_id, api_base, api_key, **worker_kw): model_id
-                    for model_id in model_ids
-                }
+                futures = {pool.submit(_run_one_model, model_id, api_base, api_key, **worker_kw): model_id for model_id in model_ids}
                 for future in as_completed(futures):
                     model_id = futures[future]
                     try:
@@ -962,35 +707,34 @@ def main(argv: list[str] | None = None) -> int:
                             _write_details(out_path, all_details)
                         m = res["summary"]
                         cost_s = f"${m['total_cost_usd']:.4f}" if m.get("pricing_known") else "n/a"
-                        print(
-                            f"Done: {m['openrouter_id']}  avg_correctness={m['avg_correctness']:.3f}  "
-                            f"cost={cost_s}  ({len(model_summaries)}/{len(model_ids)} models)"
-                        )
+                        print(f"Done: {m['openrouter_id']}  avg_correctness={m['avg_correctness']:.3f}  cost={cost_s}  ({len(model_summaries)}/{len(model_ids)} models)")
                     except Exception as e:
                         print(f"Model {model_id} failed: {e}", file=sys.stderr)
                         cfg = _model_config_for_id(model_id)
-                        model_summaries.append({
-                            "openrouter_id": cfg.openrouter_id,
-                            "display_name": cfg.display_name,
-                            "context_window_tokens": cfg.context_window_tokens,
-                            "input_cost_per_million": cfg.input_cost_per_million,
-                            "output_cost_per_million": cfg.output_cost_per_million,
-                            "pricing_known": False,
-                            "avg_correctness": 0.0,
-                            "avg_agent_score": 0.0,
-                            "hard_pass_rate": 0.0,
-                            "document_pass_rate": 0.0,
-                            "avg_quality": 0.0,
-                            "n_judged": 0,
-                            "n_error": 1,
-                            "n_examples": 0,
-                            "avg_metric_score": 0.0,
-                            "total_tokens": 0,
-                            "total_cost_usd": 0.0,
-                            "avg_cost_per_example": 0.0,
-                            "intelligence_per_dollar_correctness": 0.0,
-                            "intelligence_per_dollar_metric": 0.0,
-                        })
+                        model_summaries.append(
+                            {
+                                "openrouter_id": cfg.openrouter_id,
+                                "display_name": cfg.display_name,
+                                "context_window_tokens": cfg.context_window_tokens,
+                                "input_cost_per_million": cfg.input_cost_per_million,
+                                "output_cost_per_million": cfg.output_cost_per_million,
+                                "pricing_known": False,
+                                "avg_correctness": 0.0,
+                                "avg_agent_score": 0.0,
+                                "hard_pass_rate": 0.0,
+                                "document_pass_rate": 0.0,
+                                "avg_quality": 0.0,
+                                "n_judged": 0,
+                                "n_error": 1,
+                                "n_examples": 0,
+                                "avg_metric_score": 0.0,
+                                "total_tokens": 0,
+                                "total_cost_usd": 0.0,
+                                "avg_cost_per_example": 0.0,
+                                "intelligence_per_dollar_correctness": 0.0,
+                                "intelligence_per_dollar_metric": 0.0,
+                            }
+                        )
                         if out_path:
                             annotate_pareto_status(model_summaries)
                             _write_results(out_path, model_summaries)
@@ -1010,24 +754,13 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 60)
     print("RESULTS (Pareto: maximize avg correctness, minimize avg $/task)")
     print("=" * 60)
-    print(
-        f"{'Status':<12}  {'Model':<32}  {'Hard%':>6}  {'Agent':>6}  {'Qual':>6}  "
-        f"{'AvgCorr':>7}  {'AvgCost($)':>11}"
-    )
+    print(f"{'Status':<12}  {'Model':<32}  {'Hard%':>6}  {'Agent':>6}  {'Qual':>6}  {'AvgCorr':>7}  {'AvgCost($)':>11}")
     for m in model_summaries:
         if m.get("pricing_known") and float(m.get("avg_cost_per_example") or 0.0) > 0:
             cost_col = f"{m['avg_cost_per_example']:>11.5f}"
         else:
             cost_col = f"{'n/a':>11}"
-        print(
-            f"{str(m.get('pareto_status') or PARETO_UNAVAILABLE):<12}  "
-            f"{m['openrouter_id']:<32}  "
-            f"{m.get('hard_pass_rate', 0.0):>6.3f}  "
-            f"{m.get('avg_agent_score', 0.0):>6.3f}  "
-            f"{m.get('avg_quality', 0.0):>6.3f}  "
-            f"{m['avg_correctness']:>7.3f}  "
-            f"{cost_col}"
-        )
+        print(f"{str(m.get('pareto_status') or PARETO_UNAVAILABLE):<12}  {m['openrouter_id']:<32}  {m.get('hard_pass_rate', 0.0):>6.3f}  {m.get('avg_agent_score', 0.0):>6.3f}  {m.get('avg_quality', 0.0):>6.3f}  {m['avg_correctness']:>7.3f}  {cost_col}")
 
     out_path = _out_path(args)
     if out_path:

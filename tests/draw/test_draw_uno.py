@@ -78,13 +78,7 @@ def test_upsert_and_verify_shape(ctx, doc):
         active_page = doc.getDrawPages().getByIndex(0)
     initial_shape_count = active_page.getCount()
 
-    result = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "x": 1000, "y": 1000, "width": 5000, "height": 3000,
-        "text": "Hello Draw",
-        "fill_color": "#FF0000"
-    })
+    result = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 5000, "height": 3000, "text": "Hello Draw", "fill_color": "#FF0000"})
     data = json.loads(result)
     assert data.get("status") == "ok", f"shape_upsert create failed: {result}"
 
@@ -114,12 +108,7 @@ def test_upsert_and_verify_shape(ctx, doc):
     assert shape_id is not None, "Summary missing the created rectangle"
 
     # 3. Edit shape
-    result = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "edit",
-        "index": shape_id,
-        "x": 3000, "y": 3000,
-        "fill_color": "#00FF00"
-    })
+    result = _exec_tool(doc, ctx, "shape_upsert", {"action": "edit", "index": shape_id, "x": 3000, "y": 3000, "fill_color": "#00FF00"})
     data = json.loads(result)
     assert data.get("status") == "ok", f"shape_upsert edit failed: {result}"
 
@@ -138,17 +127,7 @@ def test_create_custom_shape_octagon(ctx, doc):
         active_page = doc.getDrawPages().getByIndex(0)
     initial_shape_count = active_page.getCount()
 
-    result = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "octagon",
-        "x": 1000,
-        "y": 1000,
-        "width": 5000,
-        "height": 5000,
-        "fill_color": "none",
-        "line_color": "black",
-        "line_width": 100,
-    })
+    result = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "octagon", "x": 1000, "y": 1000, "width": 5000, "height": 5000, "fill_color": "none", "line_color": "black", "line_width": 100})
     data = json.loads(result)
     assert data.get("status") == "ok", f"shape_upsert octagon failed: {result}"
     assert data.get("geometry_applied") is True, data
@@ -168,6 +147,7 @@ def test_create_custom_shape_octagon(ctx, doc):
 @with_native_doc("draw")
 def test_get_draw_context_for_chat(ctx, doc):
     from plugin.draw.bridge import get_draw_context_for_chat
+
     ctx_str = get_draw_context_for_chat(doc, 8000)
     has_doc_type = "Draw Document" in ctx_str or "Impress Presentation" in ctx_str
     has_total = "Total" in ctx_str and ("Pages" in ctx_str or "Slides" in ctx_str)
@@ -179,14 +159,7 @@ def test_get_draw_context_for_chat(ctx, doc):
 def test_duplicate_slide_copies_shapes(ctx, doc):
     page0 = doc.getDrawPages().getByIndex(0)
     before = page0.getCount()
-    result = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "page": 0,
-        "x": 1000, "y": 1000, "width": 2000, "height": 1500,
-        "text": "dup-me",
-        "fill_color": "#FF0000",
-    })
+    result = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "page": 0, "x": 1000, "y": 1000, "width": 2000, "height": 1500, "text": "dup-me", "fill_color": "#FF0000"})
     data = json.loads(result)
     assert data.get("status") == "ok", result
     src_count = page0.getCount()
@@ -211,13 +184,7 @@ def test_duplicate_slide_copies_shapes(ctx, doc):
 @with_native_doc("draw")
 def test_duplicate_rename_move_slide(ctx, doc):
     initial = doc.getDrawPages().getCount()
-    created = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "page": 0,
-        "x": 1000, "y": 1000, "width": 2000, "height": 1500,
-        "text": "move-me",
-    })
+    created = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "page": 0, "x": 1000, "y": 1000, "width": 2000, "height": 1500, "text": "move-me"})
     assert json.loads(created).get("status") == "ok", created
 
     result = _exec_tool(doc, ctx, "slide_duplicate", {"page": 0})
@@ -270,23 +237,11 @@ def _page_shape_marks(page):
 def test_move_slide_keeps_group(ctx, doc):
     """A grouped slide still has its children after a move, including back to index 0."""
     for label, x in (("g-left", 1000), ("g-right", 4000)):
-        created = _exec_tool(doc, ctx, "shape_upsert", {
-            "action": "create",
-            "shape_type": "rectangle",
-            "page": 0,
-            "x": x, "y": 1000, "width": 2000, "height": 1500,
-            "text": label,
-        })
+        created = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "page": 0, "x": x, "y": 1000, "width": 2000, "height": 1500, "text": label})
         assert json.loads(created).get("status") == "ok", created
     grouped = _exec_tool(doc, ctx, "shape_group", {"page": 0, "indices": [0, 1]})
     assert json.loads(grouped).get("status") == "ok", grouped
-    labeled = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "page": 0,
-        "x": 1000, "y": 4000, "width": 2000, "height": 800,
-        "text": "move-me",
-    })
+    labeled = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "page": 0, "x": 1000, "y": 4000, "width": 2000, "height": 800, "text": "move-me"})
     assert json.loads(labeled).get("status") == "ok", labeled
     renamed = _exec_tool(doc, ctx, "slide_rename", {"page": 0, "name": "Copy"})
     assert json.loads(renamed).get("status") == "ok", renamed
@@ -320,32 +275,22 @@ def test_align_and_insert_table(ctx, doc):
     page = doc.getCurrentController().getCurrentPage()
     if page is None:
         page = doc.getDrawPages().getByIndex(0)
-    first_res = json.loads(_exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create", "shape_type": "rectangle",
-        "x": 1000, "y": 2000, "width": 2000, "height": 1000, "text": "L",
-    }))
+    first_res = json.loads(_exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 2000, "width": 2000, "height": 1000, "text": "L"}))
     assert first_res.get("status") == "ok", f"create left rectangle: {first_res!r}"
     # Keep both settled wrappers alive across shape_align so SdrObject::getUnoShape reuses them.
     shape_a = settled_shape(page, first_res["index"])
-    second_res = json.loads(_exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create", "shape_type": "rectangle",
-        "x": 5000, "y": 4000, "width": 2000, "height": 1000, "text": "R",
-    }))
+    second_res = json.loads(_exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 5000, "y": 4000, "width": 2000, "height": 1000, "text": "R"}))
     assert second_res.get("status") == "ok", f"create right rectangle: {second_res!r}"
     shape_b = settled_shape(page, second_res["index"])
     n = page.getCount()
-    result = _exec_tool(doc, ctx, "shape_align", {
-        "indices": [n - 2, n - 1], "alignment": "top",
-    })
+    result = _exec_tool(doc, ctx, "shape_align", {"indices": [n - 2, n - 1], "alignment": "top"})
     data = json.loads(result)
     assert data.get("status") == "ok", f"shape_align top: {result}"
     a = shape_a.getPosition()
     b = shape_b.getPosition()
     assert a.Y == b.Y == 2000, f"aligned top Y mismatch: a.Y={a.Y} b.Y={b.Y}"
 
-    result = _exec_tool(doc, ctx, "table_insert", {
-        "rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]],
-    })
+    result = _exec_tool(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]})
     data = json.loads(result)
     assert data.get("status") == "ok", result
     assert data.get("cells_written") == 4, result
@@ -390,13 +335,7 @@ def test_get_draw_tree(ctx, doc):
     # killed soffice. Name the tree call vs teardown.
     _progress("get_tree: body start")
     # Ensure there is at least one shape to build a tree with
-    _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "x": 1000, "y": 1000, "width": 5000, "height": 3000,
-        "text": "Tree Shape",
-        "fill_color": "#FF0000"
-    })
+    _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 5000, "height": 3000, "text": "Tree Shape", "fill_color": "#FF0000"})
 
     result = _exec_tool(doc, ctx, "shape_get_tree", {"page": _active_draw_page_index(doc)})
     data = json.loads(result)
@@ -419,22 +358,8 @@ def test_get_draw_tree(ctx, doc):
 @with_native_doc("draw")
 def test_get_draw_tree_marks_blank_and_label_hint(ctx, doc):
     page_idx = _active_draw_page_index(doc)
-    _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "text",
-        "x": 500, "y": 2000, "width": 3500, "height": 800,
-        "text": "Product:",
-        "name": "lbl_product",
-        "page": page_idx,
-    })
-    _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "text",
-        "x": 4500, "y": 2000, "width": 5000, "height": 800,
-        "text": "",
-        "name": "fld_product",
-        "page": page_idx,
-    })
+    _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "text", "x": 500, "y": 2000, "width": 3500, "height": 800, "text": "Product:", "name": "lbl_product", "page": page_idx})
+    _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "text", "x": 4500, "y": 2000, "width": 5000, "height": 800, "text": "", "name": "fld_product", "page": page_idx})
 
     result = _exec_tool(doc, ctx, "shape_get_tree", {"page": page_idx})
     data = json.loads(result)
@@ -452,32 +377,15 @@ def test_get_draw_tree_marks_blank_and_label_hint(ctx, doc):
 def test_shape_upsert_edit_by_name(ctx, doc):
     page_idx = _active_draw_page_index(doc)
     page = doc.getDrawPages().getByIndex(page_idx)
-    create = json.loads(_exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "text",
-        "x": 1000, "y": 1000, "width": 4000, "height": 800,
-        "text": "",
-        "name": "fld_stable",
-        "page": page_idx,
-    }))
+    create = json.loads(_exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "text", "x": 1000, "y": 1000, "width": 4000, "height": 800, "text": "", "name": "fld_stable", "page": page_idx}))
     assert create.get("status") == "ok", f"create failed: {create}"
     # Keep the named shape's wrapper alive across the second create and edit by name.
     target = settled_shape(page, create["index"])
 
     # A later shape would shift a naive "last index" fill; Name stays stable.
-    _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "rectangle",
-        "x": 100, "y": 100, "width": 500, "height": 500,
-        "page": page_idx,
-    })
+    _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 100, "y": 100, "width": 500, "height": 500, "page": page_idx})
 
-    edit = json.loads(_exec_tool(doc, ctx, "shape_upsert", {
-        "action": "edit",
-        "name": "fld_stable",
-        "text": "filled-by-name",
-        "page": page_idx,
-    }))
+    edit = json.loads(_exec_tool(doc, ctx, "shape_upsert", {"action": "edit", "name": "fld_stable", "text": "filled-by-name", "page": page_idx}))
     assert edit.get("status") == "ok", f"edit by name failed: {edit}"
 
     assert getattr(target, "Name", "") == "fld_stable", f"target shape name changed: {getattr(target, 'Name', None)!r}"
@@ -491,16 +399,7 @@ def test_writer_star24_with_text_keeps_explicit_size(ctx, doc):
     """Writer AT_PAGE custom shapes must not collapse after setString (Arch Universal Sample)."""
     page = doc.getDrawPages().getByIndex(0)
     before = page.getCount()
-    result = _exec_tool(doc, ctx, "shape_upsert", {
-        "action": "create",
-        "shape_type": "star24",
-        "x": 2000,
-        "y": 5000,
-        "width": 4000,
-        "height": 4000,
-        "fill_color": "blue",
-        "text": "24-sided Star",
-    })
+    result = _exec_tool(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "star24", "x": 2000, "y": 5000, "width": 4000, "height": 4000, "fill_color": "blue", "text": "24-sided Star"})
     data = json.loads(result)
     assert data.get("status") == "ok", result
     assert data.get("geometry_applied") is True, data
@@ -526,11 +425,7 @@ def test_list_pages_reports_lo_default_names(ctx, doc):
 
     out = ListPages().execute(tctx)
     assert out.get("status") == "ok", out
-    assert out["pages"] == [
-        {"index": 0, "name": "page1", "title": "", "default_name": True},
-        {"index": 1, "name": "page2", "title": "", "default_name": True},
-        {"index": 2, "name": "page3", "title": "", "default_name": True},
-    ]
+    assert out["pages"] == [{"index": 0, "name": "page1", "title": "", "default_name": True}, {"index": 1, "name": "page2", "title": "", "default_name": True}, {"index": 2, "name": "page3", "title": "", "default_name": True}]
 
 
 @native_test
@@ -565,22 +460,7 @@ def test_move_slide_reports_final_order(ctx, doc):
     for idx, title in enumerate(("Intro", "Body", "End")):
         assert RenameSlide().execute(tctx, page=idx, name=title).get("status") == "ok"
 
-    assert (
-        UpsertShape()
-        .execute(
-            tctx,
-            action="create",
-            page=0,
-            shape_type="text",
-            x=1000,
-            y=1000,
-            width=4000,
-            height=1500,
-            text="Intro slide body",
-        )
-        .get("status")
-        == "ok"
-    )
+    assert UpsertShape().execute(tctx, action="create", page=0, shape_type="text", x=1000, y=1000, width=4000, height=1500, text="Intro slide body").get("status") == "ok"
 
     out = MoveSlide().execute(tctx, from_page=0, to_page=2)
     assert out.get("status") == "ok", out
@@ -612,13 +492,7 @@ def test_insert_math_draw(ctx, doc):
     # GHA 34606276107: load done uid=48 then ~8s later close_doc dispose
     # and soffice exited 0. Name math_insert vs close_doc teardown.
     _progress("insert_math_draw: math_insert start")
-    result = _exec_tool(doc, ctx, "math_insert", {
-        "formula_type": "latex",
-        "formula": "E = mc^2",
-        "page": 0,
-        "x": 2000,
-        "y": 2000,
-    })
+    result = _exec_tool(doc, ctx, "math_insert", {"formula_type": "latex", "formula": "E = mc^2", "page": 0, "x": 2000, "y": 2000})
 
     data = json.loads(result)
     _progress("insert_math_draw: math_insert done status=%s" % data.get("status"))

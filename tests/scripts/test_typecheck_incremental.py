@@ -61,39 +61,11 @@ def test_filter_files_for_tool_reads_real_configs_and_existing_py(tmp_path: Path
         if rel != "plugin/deleted.py":
             _touch(tmp_path, rel)
 
-    assert ti.filter_files_for_tool("basedpyright", candidates, tmp_path) == [
-        "compute_service/server.py",
-        "plugin/contrib/compiled_python_executor/executor.py",
-        "plugin/main.py",
-        "plugin/with spaces/mod.py",
-    ]
-    assert ti.filter_files_for_tool("mypy", candidates, tmp_path) == [
-        "compute_service/server.py",
-        "plugin/main.py",
-        "plugin/scripting/venv/quant.py",
-        "plugin/with spaces/mod.py",
-    ]
-    assert ti.filter_files_for_tool("bandit", candidates, tmp_path) == [
-        "plugin/main.py",
-        "plugin/scripting/venv/quant.py",
-        "plugin/with spaces/mod.py",
-    ]
-    assert ti.filter_files_for_tool(
-        "opengrep",
-        candidates,
-        tmp_path,
-        cli_excludes=("plugin/contrib", "plugin/lib"),
-    ) == [
-        "plugin/main.py",
-        "plugin/scripting/venv/quant.py",
-        "plugin/scripting/venv/text_analytics.py",
-        "plugin/tests/test_helper.py",
-        "plugin/with spaces/mod.py",
-    ]
-    assert ti.filter_files_for_tool("pyspector", candidates, tmp_path) == [
-        "plugin/main.py",
-        "plugin/with spaces/mod.py",
-    ]
+    assert ti.filter_files_for_tool("basedpyright", candidates, tmp_path) == ["compute_service/server.py", "plugin/contrib/compiled_python_executor/executor.py", "plugin/main.py", "plugin/with spaces/mod.py"]
+    assert ti.filter_files_for_tool("mypy", candidates, tmp_path) == ["compute_service/server.py", "plugin/main.py", "plugin/scripting/venv/quant.py", "plugin/with spaces/mod.py"]
+    assert ti.filter_files_for_tool("bandit", candidates, tmp_path) == ["plugin/main.py", "plugin/scripting/venv/quant.py", "plugin/with spaces/mod.py"]
+    assert ti.filter_files_for_tool("opengrep", candidates, tmp_path, cli_excludes=("plugin/contrib", "plugin/lib")) == ["plugin/main.py", "plugin/scripting/venv/quant.py", "plugin/scripting/venv/text_analytics.py", "plugin/tests/test_helper.py", "plugin/with spaces/mod.py"]
+    assert ti.filter_files_for_tool("pyspector", candidates, tmp_path) == ["plugin/main.py", "plugin/with spaces/mod.py"]
 
 
 def test_get_changed_files_collects_only_staged_unstaged_and_untracked(tmp_path: Path) -> None:
@@ -115,11 +87,7 @@ def test_get_changed_files_collects_only_staged_unstaged_and_untracked(tmp_path:
     (tmp_path / "plugin/unstaged.py").write_text("x = 3\n", encoding="utf-8")
     _touch(tmp_path, "plugin/untracked.py")
 
-    assert ti.get_changed_files(tmp_path) == [
-        "plugin/staged.py",
-        "plugin/unstaged.py",
-        "plugin/untracked.py",
-    ]
+    assert ti.get_changed_files(tmp_path) == ["plugin/staged.py", "plugin/unstaged.py", "plugin/untracked.py"]
 
 
 def test_get_changed_files_works_in_linked_worktree(tmp_path: Path) -> None:
@@ -135,9 +103,7 @@ def test_get_changed_files_works_in_linked_worktree(tmp_path: Path) -> None:
 
     _touch(worktree, "plugin/wt_dirty.py")
 
-    assert ti.get_changed_files(worktree) == [
-        "plugin/wt_dirty.py",
-    ]
+    assert ti.get_changed_files(worktree) == ["plugin/wt_dirty.py"]
 
 
 def test_chunk_files_splits_at_max_chars() -> None:
@@ -148,21 +114,11 @@ def test_chunk_files_splits_at_max_chars() -> None:
 
 
 def test_build_invocations_substitutes_target_placeholder_or_appends() -> None:
-    assert ti.build_invocations(["py", "-m", "mypy"], ["plugin/a.py", "plugin/b.py"]) == [
-        ["py", "-m", "mypy", "plugin/a.py", "plugin/b.py"]
-    ]
-    assert ti.build_invocations(
-        ["py", "rp.py", "scan", "{target}", "--ai"],
-        ["plugin/a.py", "plugin/b.py"],
-    ) == [
-        ["py", "rp.py", "scan", "plugin/a.py", "--ai"],
-        ["py", "rp.py", "scan", "plugin/b.py", "--ai"],
-    ]
+    assert ti.build_invocations(["py", "-m", "mypy"], ["plugin/a.py", "plugin/b.py"]) == [["py", "-m", "mypy", "plugin/a.py", "plugin/b.py"]]
+    assert ti.build_invocations(["py", "rp.py", "scan", "{target}", "--ai"], ["plugin/a.py", "plugin/b.py"]) == [["py", "rp.py", "scan", "plugin/a.py", "--ai"], ["py", "rp.py", "scan", "plugin/b.py", "--ai"]]
 
 
-def test_main_exits_zero_when_no_changed_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_exits_zero_when_no_changed_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     git(tmp_path, "init", "-b", "main")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.com")
@@ -175,66 +131,35 @@ def test_main_exits_zero_when_no_changed_files(
     assert "bandit: no changed files — nothing to check" in capsys.readouterr().out
 
 
-def test_main_returns_fallback_code_when_config_changed(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_returns_fallback_code_when_config_changed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo_with_master(tmp_path)
-    (tmp_path / "pyproject.toml").write_text(
-        (tmp_path / "pyproject.toml").read_text(encoding="utf-8") + "\n# edit\n",
-        encoding="utf-8",
-    )
+    (tmp_path / "pyproject.toml").write_text((tmp_path / "pyproject.toml").read_text(encoding="utf-8") + "\n# edit\n", encoding="utf-8")
 
-    rc = ti.main(
-        ["--tool", "mypy", "--config-path", "pyproject.toml", "--", sys.executable, "-m", "mypy"],
-        repo_root=tmp_path,
-    )
+    rc = ti.main(["--tool", "mypy", "--config-path", "pyproject.toml", "--", sys.executable, "-m", "mypy"], repo_root=tmp_path)
     assert rc == ti.EXIT_FALLBACK_FULL
     assert "config changed (pyproject.toml)" in capsys.readouterr().out
 
 
-def test_main_returns_fallback_code_when_config_dir_file_changed(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_returns_fallback_code_when_config_dir_file_changed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo_with_master(tmp_path)
     _touch(tmp_path, "tests/semgrep/new_rule.yml")
 
-    rc = ti.main(
-        [
-            "--tool",
-            "pyspector",
-            "--root",
-            "plugin",
-            "--config-path",
-            "tests/semgrep",
-            "--",
-            sys.executable,
-            "-c",
-            "pass",
-        ],
-        repo_root=tmp_path,
-    )
+    rc = ti.main(["--tool", "pyspector", "--root", "plugin", "--config-path", "tests/semgrep", "--", sys.executable, "-c", "pass"], repo_root=tmp_path)
     assert rc == ti.EXIT_FALLBACK_FULL
     assert "config changed (tests/semgrep/new_rule.yml)" in capsys.readouterr().out
 
 
-def test_main_returns_fallback_code_when_exceeding_max_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_returns_fallback_code_when_exceeding_max_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo_with_master(tmp_path)
     _touch(tmp_path, "plugin/a.py")
     _touch(tmp_path, "plugin/b.py")
 
-    rc = ti.main(
-        ["--tool", "pyspector", "--max-files", "1", "--", sys.executable, "-c", "pass"],
-        repo_root=tmp_path,
-    )
+    rc = ti.main(["--tool", "pyspector", "--max-files", "1", "--", sys.executable, "-c", "pass"], repo_root=tmp_path)
     assert rc == ti.EXIT_FALLBACK_FULL
     assert "exceed threshold (1)" in capsys.readouterr().out
 
 
-def test_main_skips_when_no_files_in_scope(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_skips_when_no_files_in_scope(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo_with_master(tmp_path)
     _touch(tmp_path, "README.md")
 
@@ -243,24 +168,12 @@ def test_main_skips_when_no_files_in_scope(
     assert "mypy: no changed files in scope — skipped" in capsys.readouterr().out
 
 
-def test_main_runs_command_on_changed_files_in_real_repo(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_runs_command_on_changed_files_in_real_repo(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo_with_master(tmp_path)
     _touch(tmp_path, "plugin/with space.py")
     marker = tmp_path / "seen.txt"
 
-    rc = ti.main(
-        [
-            "--tool",
-            "mypy",
-            "--",
-            sys.executable,
-            "-c",
-            f"import pathlib, sys; pathlib.Path({str(marker)!r}).write_text('\\n'.join(sys.argv[1:]))",
-        ],
-        repo_root=tmp_path,
-    )
+    rc = ti.main(["--tool", "mypy", "--", sys.executable, "-c", f"import pathlib, sys; pathlib.Path({str(marker)!r}).write_text('\\n'.join(sys.argv[1:]))"], repo_root=tmp_path)
     assert rc == 0
     assert marker.read_text(encoding="utf-8") == "plugin/with space.py"
     out = capsys.readouterr().out

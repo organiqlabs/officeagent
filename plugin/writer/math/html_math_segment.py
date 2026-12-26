@@ -24,12 +24,7 @@ _MATH_OPEN_RE = re.compile(r"<math\b", re.IGNORECASE)
 _MATH_CLOSE_RE = re.compile(r"</math\s*>", re.IGNORECASE)
 
 TexDelim = Literal["$$", "$", "\\[", "\\("]
-_TEX_DELIMS: dict[str, tuple[str, bool]] = {
-    "$$": ("$$", True),
-    "\\[": ("\\]", True),
-    "\\(": ("\\)", False),
-    "$": ("$", False),
-}
+_TEX_DELIMS: dict[str, tuple[str, bool]] = {"$$": ("$$", True), "\\[": ("\\]", True), "\\(": ("\\)", False), "$": ("$", False)}
 
 _MASK_CHAR = "\x00"
 _HTML_NONTEXT_RE = re.compile(
@@ -42,9 +37,7 @@ _HTML_NONTEXT_RE = re.compile(
 )
 
 
-_CELL_REF_RE = re.compile(
-    r"(?<![A-Za-z0-9_$])(?:\$?[A-Z]{1,3}\$?[0-9]+(?::\$?[A-Z]{1,3}\$?[0-9]+)?|\$[A-Z]{1,3}:\$[A-Z]{1,3})(?![A-Za-z0-9_$])"
-)
+_CELL_REF_RE = re.compile(r"(?<![A-Za-z0-9_$])(?:\$?[A-Z]{1,3}\$?[0-9]+(?::\$?[A-Z]{1,3}\$?[0-9]+)?|\$[A-Z]{1,3}:\$[A-Z]{1,3})(?![A-Za-z0-9_$])")
 
 
 def _mask_html_nontext(s: str) -> str:
@@ -75,10 +68,7 @@ def _mask_for_tex_scan(s: str) -> str:
     Uppercase only; a reference directly followed by ``$`` (``$H2$``) is left as TeX.
     """
     masked = _mask_html_nontext(s)
-    return _CELL_REF_RE.sub(
-        lambda m: _MASK_CHAR * (m.end() - m.start()) if "$" in m.group(0) else m.group(0),
-        masked,
-    )
+    return _CELL_REF_RE.sub(lambda m: _MASK_CHAR * (m.end() - m.start()) if "$" in m.group(0) else m.group(0), masked)
 
 
 @dataclass(frozen=True)
@@ -189,10 +179,7 @@ def _tag_end(s: str, start: int) -> int:
 
 def _display_block_from_open_tag(open_tag: str) -> bool:
     """True for display-style math per MathML / common authoring conventions."""
-    for attr, block_val, inline_val in (
-        ("display", "block", "inline"),
-        ("mode", "display", "inline"),
-    ):
+    for attr, block_val, inline_val in (("display", "block", "inline"), ("mode", "display", "inline")):
         m = re.search(rf"\b{attr}\s*=\s*(['\"])(.*?)\1", open_tag, flags=re.IGNORECASE | re.DOTALL)
         if m:
             v = m.group(2).strip().lower()
@@ -229,19 +216,13 @@ def _try_close_tex(s: str, open_start: int, delim: TexDelim) -> int | None:
     closer = _TEX_DELIMS[delim][0]
     j = body_start
     while j < len(s):
-        if (
-            s.startswith(closer, j)
-            and not _is_escaped(s, j)
-            and (delim != "$" or _is_tex_dollar_close(s, body_start, j))
-        ):
+        if s.startswith(closer, j) and not _is_escaped(s, j) and (delim != "$" or _is_tex_dollar_close(s, body_start, j)):
             return j + len(closer)
         j += 1
     return None
 
 
-def _next_complete_tex_region(
-    s: str, pos: int, no_close: set[TexDelim]
-) -> tuple[int, int, TexDelim, bool] | None:
+def _next_complete_tex_region(s: str, pos: int, no_close: set[TexDelim]) -> tuple[int, int, TexDelim, bool] | None:
     """First closed TeX region at/after *pos*: ``(start, end, delimiter, display)``.
 
     *no_close* holds delimiter kinds whose close scan already failed to the end of
@@ -307,14 +288,7 @@ def segment_html_with_mixed_math(fragment: str) -> list[MathSegment]:
         t_start, t_end, t_delim, display_block = tex_region
         if t_start > pos:
             out.append(MathSegment(kind="html", text=fragment[pos:t_start]))
-        out.append(
-            MathSegment(
-                kind="tex",
-                text=fragment[t_start + len(t_delim) : t_end - len(t_delim)],
-                display_block=display_block,
-                delim=t_delim,
-            )
-        )
+        out.append(MathSegment(kind="tex", text=fragment[t_start + len(t_delim) : t_end - len(t_delim)], display_block=display_block, delim=t_delim))
         pos = t_end
 
     return out

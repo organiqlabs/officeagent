@@ -23,10 +23,7 @@ from typing import Any, Callable
 
 from plugin.testing_runner import native_test, setup, teardown
 
-from tests.chatbot.mock_llm_harness import (
-    start_mock_sidebar_session,
-    stop_mock_sidebar_session,
-)
+from tests.chatbot.mock_llm_harness import start_mock_sidebar_session, stop_mock_sidebar_session
 from tests.harness.uno_profile_config import settle_soffice_config
 from plugin.tests.testing_utils import unique_png_bytes
 
@@ -59,24 +56,12 @@ def _setup_mock(ctx):
     # into the same start save so the single 2s OXT settle covers them too.
     # Packet E1–E8 must not block on HITL Accept; R8 turns prompt_for_web_research on locally.
     # librarian_invoked alone makes a new deck open in Chat, so the suite leaves the user's USER.md alone.
-    _session = start_mock_sidebar_session(
-        delay_ms=20,
-        offline=True,
-        extra_config={
-            "chatbot.librarian_invoked": True,
-            "chatbot.prompt_for_web_research": False,
-        },
-    )
+    _session = start_mock_sidebar_session(delay_ms=20, offline=True, extra_config={"chatbot.librarian_invoked": True, "chatbot.prompt_for_web_research": False})
     # Import hooks before later panel creates; factory WeakSet also sees panels
     # that were wired before this module loaded (debug-only).
     import plugin.chatbot.sidebar_test_hooks  # noqa: F401
 
-    from plugin.chatbot.sidebar_test_hooks import (
-        adopt_runtime_send_listeners,
-        ensure_sidebar_chat_mode,
-        send_listener,
-        wait_for_chat_dialog_controls,
-    )
+    from plugin.chatbot.sidebar_test_hooks import adopt_runtime_send_listeners, ensure_sidebar_chat_mode, send_listener, wait_for_chat_dialog_controls
 
     _ensure_writer_doc(ctx)
     controls = wait_for_chat_dialog_controls(ctx, timeout=20.0)
@@ -99,10 +84,7 @@ def _setup_mock(ctx):
             names = sidebar_deck_names(current_component(ctx))
         except Exception:
             names = []
-        raise AssertionError(
-            "OfficeAgent chat sidebar not wired after showing WriterAgentDeck "
-            "(View → Sidebar must be on). decks=%s" % (names,)
-        )
+        raise AssertionError("OfficeAgent chat sidebar not wired after showing WriterAgentDeck (View → Sidebar must be on). decks=%s" % (names,))
     ensure_sidebar_chat_mode(controls)
     # Peer suite runs first alphabetically; clear any leftover transcript.
     try:
@@ -183,14 +165,7 @@ def _transcript() -> str:
 
 
 def _send_and_wait(text: str, timeout: float = 60.0, *, wait_for: str | None = None):
-    from plugin.chatbot.sidebar_test_hooks import (
-        press_send,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-        wait_controls_send_finished,
-        wait_idle,
-    )
+    from plugin.chatbot.sidebar_test_hooks import press_send, set_query_text, set_query_text_via_controls, uno_click, wait_controls_send_finished, wait_idle
 
     before = _transcript()
     sl = getattr(_session, "listener", None)
@@ -201,22 +176,14 @@ def _send_and_wait(text: str, timeout: float = 60.0, *, wait_for: str | None = N
         if wait_for:
             body = _transcript()
             suffix = body[len(before) :] if body.startswith(before) else body
-            assert wait_for.lower() in suffix.lower() or wait_for.lower() in body.lower(), (
-                "after send %r expected %r in %r" % (text, wait_for, body[-500:])
-            )
+            assert wait_for.lower() in suffix.lower() or wait_for.lower() in body.lower(), "after send %r expected %r in %r" % (text, wait_for, body[-500:])
         return sl
     controls = getattr(_session, "controls", None)
     assert controls is not None, "no SendButtonListener and no chat dialog controls"
     set_query_text_via_controls(controls, text)
     time.sleep(0.2)
     uno_click(controls["send"])
-    assert wait_controls_send_finished(
-        controls,
-        timeout=timeout,
-        transcript_fn=_transcript,
-        wait_for=wait_for,
-        before=before,
-    ), "send did not finish: %r transcript=%r" % (text, _transcript()[-500:])
+    assert wait_controls_send_finished(controls, timeout=timeout, transcript_fn=_transcript, wait_for=wait_for, before=before), "send did not finish: %r transcript=%r" % (text, _transcript()[-500:])
     return None
 
 
@@ -293,12 +260,7 @@ def _wait_idle_after_send(before: str, timeout: float = 30.0) -> None:
 
     controls = getattr(_session, "controls", None)
     if controls is not None:
-        assert wait_controls_send_finished(
-            controls,
-            timeout=timeout,
-            transcript_fn=_transcript,
-            before=before,
-        ), "send did not go idle: %r" % _transcript()[-400:]
+        assert wait_controls_send_finished(controls, timeout=timeout, transcript_fn=_transcript, before=before), "send did not go idle: %r" % _transcript()[-400:]
         return
     sl = getattr(_session, "listener", None)
     assert sl is not None
@@ -307,12 +269,7 @@ def _wait_idle_after_send(before: str, timeout: float = 30.0) -> None:
 
 def _start_until_stop_enabled(text: str, *, delay_ms: int = 40, timeout: float = 15.0) -> str:
     """Type *text*, Send, wait until Stop is Enabled. Caller must reset delay_ms."""
-    from plugin.chatbot.sidebar_test_hooks import (
-        press_send,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-    )
+    from plugin.chatbot.sidebar_test_hooks import press_send, set_query_text, set_query_text_via_controls, uno_click
 
     assert _session is not None
     deadline = time.monotonic() + timeout
@@ -369,14 +326,10 @@ def _stop_and_wait_idle(before: str, timeout: float = 25.0) -> None:
 def _assert_stopped_banner(before: str) -> None:
     body = _transcript()
     suffix = body[len(before) :] if body.startswith(before) else body
-    assert "[Stopped by user]" in suffix or "[Stopped by user]" in body, (
-        "expected [Stopped by user], got %r" % body[-500:]
-    )
+    assert "[Stopped by user]" in suffix or "[Stopped by user]" in body, "expected [Stopped by user], got %r" % body[-500:]
     assert "No response." not in suffix, "Stopped banner replaced by No response.: %r" % suffix[-400:]
     # B1c: do not HTML-rerender the full ramble over the Stopped marker.
-    assert "word199" not in suffix.lower() or "[Stopped by user]" in suffix, (
-        "ramble HTML wiped Stopped banner: %r" % suffix[-400:]
-    )
+    assert "word199" not in suffix.lower() or "[Stopped by user]" in suffix, "ramble HTML wiped Stopped banner: %r" % suffix[-400:]
 
 
 def _hello_ok() -> None:
@@ -394,9 +347,7 @@ def _hello_ok() -> None:
     blob = suffix if suffix else body
     low = blob.lower()
     # Rotating HTML templates paste as plain text (lists/tables), not raw tags.
-    assert "assistant:" in low and (
-        "hello" in low or "mock" in low or "streamed as plain" in low or "table" in low or "numbered steps" in low
-    ), "hello reply missing: %r" % body[-400:]
+    assert "assistant:" in low and ("hello" in low or "mock" in low or "streamed as plain" in low or "table" in low or "numbered steps" in low), "hello reply missing: %r" % body[-400:]
 
 
 def _suffix(before: str) -> str:
@@ -439,29 +390,21 @@ def _poll_busy_transcript(needle: str, timeout: float = 8.0) -> bool:
 def _assert_truncated_banner(before: str) -> None:
     suffix = _suffix(before)
     low = suffix.lower()
-    assert "response truncated" in low and "ran out of tokens" in low, (
-        "C expected truncated banner, got %r" % suffix[-400:]
-    )
+    assert "response truncated" in low and "ran out of tokens" in low, "C expected truncated banner, got %r" % suffix[-400:]
     assert "[no text from model" not in low, "length path must not paint the empty Debug banner: %r" % suffix[-400:]
 
 
 def _assert_empty_debug_banner(before: str) -> None:
     suffix = _suffix(before)
     low = suffix.lower()
-    assert "[no text from model; any tool changes were still applied.]" in low, (
-        "C4 expected empty-model banner, got %r" % suffix[-400:]
-    )
-    assert "[debug:" in low and "finish_reason=" in low and "stop" in low, (
-        "C4 expected Debug finish_reason=stop, got %r" % suffix[-400:]
-    )
+    assert "[no text from model; any tool changes were still applied.]" in low, "C4 expected empty-model banner, got %r" % suffix[-400:]
+    assert "[debug:" in low and "finish_reason=" in low and "stop" in low, "C4 expected Debug finish_reason=stop, got %r" % suffix[-400:]
 
 
 def _assert_content_filter_banner(before: str) -> None:
     suffix = _suffix(before)
     low = suffix.lower()
-    assert "content filter" in low and "truncated" in low, (
-        "C5 expected content-filter banner, got %r" % suffix[-400:]
-    )
+    assert "content filter" in low and "truncated" in low, "C5 expected content-filter banner, got %r" % suffix[-400:]
     assert "ran out of tokens" not in low, "C5 must not paint the length banner: %r" % suffix[-400:]
     assert "[no text from model" not in low, "C5 must not paint the empty Debug banner: %r" % suffix[-400:]
     assert "[debug:" not in low, "C5 must not paint Debug: %r" % suffix[-400:]
@@ -470,9 +413,7 @@ def _assert_content_filter_banner(before: str) -> None:
 def _assert_assistant_html(before: str) -> None:
     suffix = _suffix(before)
     low = suffix.lower()
-    assert "assistant:" in low and (
-        "mock" in low or "streamed as plain" in low or "table" in low or "numbered steps" in low or "mock notes" in low
-    ), "expected mock HTML body after thinking, got %r" % suffix[-400:]
+    assert "assistant:" in low and ("mock" in low or "streamed as plain" in low or "table" in low or "numbered steps" in low or "mock notes" in low), "expected mock HTML body after thinking, got %r" % suffix[-400:]
 
 
 def _set_writer_body(ctx, text: str) -> None:
@@ -667,13 +608,7 @@ def test_f3a_hang_the_stream_then_hello(ctx):
     body = _transcript()
     # EOF mid-stream may leave partial ramble text and/or an API/connection error.
     low = body.lower()
-    assert (
-        "[api error:" in low
-        or "stopped" in low
-        or "connection" in low
-        or "timed out" in low
-        or "word0" in low
-    ), "F3a expected hang symptom in transcript, got %r" % body[-500:]
+    assert "[api error:" in low or "stopped" in low or "connection" in low or "timed out" in low or "word0" in low, "F3a expected hang symptom in transcript, got %r" % body[-500:]
     _hello_ok()
 
 
@@ -705,11 +640,7 @@ def test_f6_ramble_hang_then_hello(ctx):
     _session.config.fail = "hang"
     _session.config.fail_after_chunks = 4
     try:
-        from plugin.chatbot.sidebar_test_hooks import (
-            set_query_text_via_controls,
-            uno_click,
-            wait_controls_send_finished,
-        )
+        from plugin.chatbot.sidebar_test_hooks import set_query_text_via_controls, uno_click, wait_controls_send_finished
 
         controls = getattr(_session, "controls", None)
         before = _transcript()
@@ -719,12 +650,7 @@ def test_f6_ramble_hang_then_hello(ctx):
             uno_click(controls["send"])
             if _wait_stop_enabled(timeout=8.0):
                 _press_stop()
-            assert wait_controls_send_finished(
-                controls,
-                timeout=25.0,
-                transcript_fn=_transcript,
-                before=before,
-            ), "F6 did not go idle: %r" % _transcript()[-400:]
+            assert wait_controls_send_finished(controls, timeout=25.0, transcript_fn=_transcript, before=before), "F6 did not go idle: %r" % _transcript()[-400:]
         else:
             _send_and_wait("keep talking", timeout=25.0)
     finally:
@@ -753,9 +679,7 @@ def test_f8_error_403_then_hello(ctx):
 def test_f9_malformed_sse_then_hello(ctx):
     _send_and_wait("malformed sse", timeout=30.0)
     body = _transcript()
-    assert "assistant:" in body.lower() or "[api error:" in body.lower(), (
-        "F9 expected recovery stream or error, got %r" % body[-400:]
-    )
+    assert "assistant:" in body.lower() or "[api error:" in body.lower(), "F9 expected recovery stream or error, got %r" % body[-400:]
     _hello_ok()
 
 
@@ -763,9 +687,7 @@ def test_f9_malformed_sse_then_hello(ctx):
 def test_f10_truncated_json_then_hello(ctx):
     _send_and_wait("truncated json", timeout=30.0)
     body = _transcript()
-    assert "assistant:" in body.lower() or "[api error:" in body.lower(), (
-        "F10 expected recovery stream or error, got %r" % body[-400:]
-    )
+    assert "assistant:" in body.lower() or "[api error:" in body.lower(), "F10 expected recovery stream or error, got %r" % body[-400:]
     _hello_ok()
 
 
@@ -829,11 +751,7 @@ def test_f16_timeout_then_hello(ctx):
 
 @native_test
 def test_f17_stop_during_hang_then_hello(ctx):
-    from plugin.chatbot.sidebar_test_hooks import (
-        set_query_text_via_controls,
-        uno_click,
-        wait_controls_send_finished,
-    )
+    from plugin.chatbot.sidebar_test_hooks import set_query_text_via_controls, uno_click, wait_controls_send_finished
 
     _reset_mock_runtime()
     controls = getattr(_session, "controls", None)
@@ -844,12 +762,7 @@ def test_f17_stop_during_hang_then_hello(ctx):
         uno_click(controls["send"])
         assert _wait_stop_enabled(timeout=10.0), "F17 Stop never enabled during hang"
         _press_stop()
-        assert wait_controls_send_finished(
-            controls,
-            timeout=20.0,
-            transcript_fn=_transcript,
-            before=before,
-        ), "F17 did not go idle after Stop: %r" % _transcript()[-400:]
+        assert wait_controls_send_finished(controls, timeout=20.0, transcript_fn=_transcript, before=before), "F17 did not go idle after Stop: %r" % _transcript()[-400:]
     else:
         sl = getattr(_session, "listener", None)
         assert sl is not None
@@ -892,13 +805,8 @@ def test_b1c_no_html_rerender_after_stop(ctx):
         suffix = _transcript()
         if suffix.startswith(before):
             suffix = suffix[len(before) :]
-        assert "[Stopped by user]" in suffix, (
-            "B1c expected [Stopped by user] in suffix, got suffix=%r full=%r"
-            % (suffix[-300:], _transcript()[-500:])
-        )
-        assert suffix.strip().endswith("[Stopped by user]") or "[Stopped by user]" in suffix[-80:], (
-            "B1c expected Stopped banner at tail, got %r" % suffix[-200:]
-        )
+        assert "[Stopped by user]" in suffix, "B1c expected [Stopped by user] in suffix, got suffix=%r full=%r" % (suffix[-300:], _transcript()[-500:])
+        assert suffix.strip().endswith("[Stopped by user]") or "[Stopped by user]" in suffix[-80:], "B1c expected Stopped banner at tail, got %r" % suffix[-200:]
     finally:
         _reset_mock_runtime()
     _hello_ok()
@@ -1080,10 +988,7 @@ def test_b16_stop_before_add_comment(ctx):
         _stop_and_wait_idle(before, timeout=25.0)
     finally:
         _reset_mock_runtime()
-    assert _annotation_count(ctx) == before_n, (
-        "B16 expected no comment after Stop before tool, count %s -> %s"
-        % (before_n, _annotation_count(ctx))
-    )
+    assert _annotation_count(ctx) == before_n, "B16 expected no comment after Stop before tool, count %s -> %s" % (before_n, _annotation_count(ctx))
     _hello_ok()
 
 
@@ -1106,9 +1011,7 @@ def test_b19_stop_after_first_sequential_tool(ctx):
         if _is_busy():
             _press_stop()
         _wait_idle_after_send(before, timeout=30.0)
-        assert _annotation_count(ctx) == 0, (
-            "B19 second tool comment_add must not run, got %s comments" % _annotation_count(ctx)
-        )
+        assert _annotation_count(ctx) == 0, "B19 second tool comment_add must not run, got %s comments" % _annotation_count(ctx)
     finally:
         _reset_mock_runtime()
         _set_writer_body(ctx, WELCOME_BODY)
@@ -1137,9 +1040,7 @@ def test_b21_clear_during_ramble_then_stop(ctx):
         body = _transcript()
         low = body.lower()
         assert not _is_busy(), "B21 Clear must Stop the in-flight stream"
-        assert "i can edit or translate" in low or "try me" in low, (
-            "B21 expected greeting after Clear, got %r" % body[-400:]
-        )
+        assert "i can edit or translate" in low or "try me" in low, "B21 expected greeting after Clear, got %r" % body[-400:]
         assert "word199" not in low, "B21 ramble landed on the wiped chat: %r" % body[-400:]
     finally:
         _reset_mock_runtime()
@@ -1147,9 +1048,7 @@ def test_b21_clear_during_ramble_then_stop(ctx):
     _hello_ok()
     after = _transcript()
     suffix = after[len(before_hello) :] if before_hello and after.startswith(before_hello) else after
-    assert "word199" not in suffix.lower(), (
-        "B21 hello resurrected the ramble: %r" % suffix[-400:]
-    )
+    assert "word199" not in suffix.lower(), "B21 hello resurrected the ramble: %r" % suffix[-400:]
 
 
 # --- Packet C: empty / truncated model ---
@@ -1181,7 +1080,7 @@ def test_c3_scenario_empty_several_rounds(ctx):
                 raise AssertionError("%s last_captures=%r" % (err, _captures()[-3:])) from err
             _assert_truncated_banner(before)
             rec = _captures()[-1] if _captures() else {}
-            got_q = (rec.get("current_query") or rec.get("user_text") or "")
+            got_q = rec.get("current_query") or rec.get("user_text") or ""
             assert phrase.lower() in got_q.lower(), "C3 mock saw %r expected %r" % (got_q, phrase)
             suffix = _suffix(before)
             assert "print('mock-llm')" not in suffix.lower()
@@ -1228,12 +1127,7 @@ def test_d1_think_out_loud_thinking_then_html(ctx):
         _reset_mock_runtime()
     assert saw, "D1 expected [Thinking] during stream, got %r" % _suffix(before)[-500:]
     _assert_assistant_html(before)
-    think_rows = [
-        row
-        for row in snaps
-        if "think out loud" in (row.get("user_text") or "").lower()
-        or "think out loud" in (row.get("current_query") or "").lower()
-    ]
+    think_rows = [row for row in snaps if "think out loud" in (row.get("user_text") or "").lower() or "think out loud" in (row.get("current_query") or "").lower()]
     assert think_rows, "D1 expected a think-out-loud capture, got %r" % snaps[-5:]
     assert think_rows[0].get("decided_tools") == [], "D1 thinking must not be a tool call: %r" % think_rows[0]
     _hello_ok()
@@ -1267,12 +1161,7 @@ def test_d3_reasoning_details_thinking_then_html(ctx):
         _reset_mock_runtime()
     assert saw, "D3 expected [Thinking] during stream, got %r" % _suffix(before)[-500:]
     _assert_assistant_html(before)
-    detail_rows = [
-        row
-        for row in snaps
-        if "reasoning details" in (row.get("user_text") or "").lower()
-        or "reasoning details" in (row.get("current_query") or "").lower()
-    ]
+    detail_rows = [row for row in snaps if "reasoning details" in (row.get("user_text") or "").lower() or "reasoning details" in (row.get("current_query") or "").lower()]
     assert detail_rows, "D3 expected a reasoning-details capture, got %r" % snaps[-5:]
     assert detail_rows[0].get("decided_tools") == [], "D3 thinking must not be a tool call: %r" % detail_rows[0]
     _hello_ok()
@@ -1294,15 +1183,7 @@ def test_d4_think_then_look_up_not_tool_calls(ctx):
     clear_captures(_session.config)
     _send_and_wait("look up cats", timeout=90.0)
     snaps = _captures()
-    look_user = [
-        row
-        for row in snaps
-        if row.get("last_role") == "user"
-        and (
-            "look up" in (row.get("user_text") or "").lower()
-            or "cats" in (row.get("current_query") or "").lower()
-        )
-    ]
+    look_user = [row for row in snaps if row.get("last_role") == "user" and ("look up" in (row.get("user_text") or "").lower() or "cats" in (row.get("current_query") or "").lower())]
     assert look_user, "D4 expected look-up user-turn capture, got %r" % snaps[-8:]
     first = look_user[0]
     prior = first.get("last_assistant_tool_calls") or []
@@ -1313,9 +1194,7 @@ def test_d4_think_then_look_up_not_tool_calls(ctx):
     decided = []
     for row in snaps:
         decided.extend(row.get("decided_tools") or [])
-    assert "delegate_to_subagent" in decided, (
-        "D4 expected the research delegate after look up, got %r" % snaps[-8:]
-    )
+    assert "delegate_to_subagent" in decided, "D4 expected the research delegate after look up, got %r" % snaps[-8:]
     _hello_ok()
 
 
@@ -1326,19 +1205,10 @@ def test_d4_think_then_look_up_not_tool_calls(ctx):
 def test_e1_offline_look_up_then_hello(ctx):
     _reset_mock_runtime()
     _set_writer_body(ctx, WELCOME_BODY)
-    _send_and_wait(
-        "look up latest Python",
-        timeout=90.0,
-        wait_for="Specialized agent finished look up latest Python",
-    )
+    _send_and_wait("look up latest Python", timeout=90.0, wait_for="Specialized agent finished look up latest Python")
     snaps = _captures()
-    assert any("delegate_to_subagent" in (row.get("decided_tools") or []) for row in snaps), (
-        "E1 expected delegate_to_subagent in mock captures, got %r" % snaps[-5:]
-    )
-    assert any(
-        row.get("has_current_query_mark") and {"web_search", "visit_webpage"} & set(row.get("advertised_tools") or [])
-        for row in snaps
-    ), "E1 expected CURRENT QUERY on inner research POST, got %r" % snaps[-5:]
+    assert any("delegate_to_subagent" in (row.get("decided_tools") or []) for row in snaps), "E1 expected delegate_to_subagent in mock captures, got %r" % snaps[-5:]
+    assert any(row.get("has_current_query_mark") and {"web_search", "visit_webpage"} & set(row.get("advertised_tools") or []) for row in snaps), "E1 expected CURRENT QUERY on inner research POST, got %r" % snaps[-5:]
     _hello_ok()
 
 
@@ -1374,9 +1244,7 @@ def test_e5_insert_filler_refreshes_context(ctx):
     assert after_len > before_len, "E5 expected longer document, %s -> %s" % (before_len, after_len)
     snaps = _captures()
     max_doc = max((int(row.get("doc_content_len") or 0) for row in snaps), default=0)
-    assert max_doc > before_len or max_doc >= after_len // 2, (
-        "E5 expected refresh_document_context in a later POST, captures=%r" % snaps[-6:]
-    )
+    assert max_doc > before_len or max_doc >= after_len // 2, "E5 expected refresh_document_context in a later POST, captures=%r" % snaps[-6:]
     _hello_ok()
 
 
@@ -1391,9 +1259,7 @@ def test_e6_two_tools_parallel(ctx):
         decided.extend(row.get("decided_tools") or [])
         decided.extend(row.get("called_tools") or [])
     names = set(decided)
-    assert "search" in names and "get_tree" in names, (
-        "E6 expected both tools, got %r snaps=%r" % (names, snaps[-8:])
-    )
+    assert "search" in names and "get_tree" in names, "E6 expected both tools, got %r snaps=%r" % (names, snaps[-8:])
     _hello_ok()
 
 
@@ -1408,9 +1274,7 @@ def test_e7_outline_delegate(ctx):
     for row in snaps:
         decided.extend(row.get("decided_tools") or [])
         called.extend(row.get("called_tools") or [])
-    assert "delegate_to_subagent" in set(decided + called), (
-        "E7 expected delegate, snaps=%r" % snaps[-8:]
-    )
+    assert "delegate_to_subagent" in set(decided + called), "E7 expected delegate, snaps=%r" % snaps[-8:]
     for row in snaps:
         for name in row.get("decided_tools") or []:
             if name == "research_delegate_read":
@@ -1422,11 +1286,7 @@ def test_e7_outline_delegate(ctx):
 
 @native_test
 def test_e8a_stop_during_nested_delegate(ctx):
-    from plugin.chatbot.sidebar_test_hooks import (
-        set_query_text_via_controls,
-        uno_click,
-        wait_controls_send_finished,
-    )
+    from plugin.chatbot.sidebar_test_hooks import set_query_text_via_controls, uno_click, wait_controls_send_finished
 
     _reset_mock_runtime()
     _set_writer_body(ctx, WELCOME_BODY)
@@ -1442,12 +1302,7 @@ def test_e8a_stop_during_nested_delegate(ctx):
             uno_click(controls["send"])
             assert _wait_stop_enabled(timeout=15.0), "E8a Stop never enabled during nested work"
             _press_stop()
-            assert wait_controls_send_finished(
-                controls,
-                timeout=40.0,
-                transcript_fn=_transcript,
-                before=before,
-            ), "E8a did not go idle: %r" % _transcript()[-400:]
+            assert wait_controls_send_finished(controls, timeout=40.0, transcript_fn=_transcript, before=before), "E8a did not go idle: %r" % _transcript()[-400:]
         else:
             sl = getattr(_session, "listener", None)
             assert sl is not None
@@ -1493,10 +1348,7 @@ def test_e11_filler_then_comment_two_sends(ctx):
 
 def _adopt_calc_sidebar(ctx, calc):
     """Bind the Calc OfficeAgent deck after :func:`open_calc_document`."""
-    from plugin.chatbot.sidebar_test_hooks import (
-        adopt_chat_sidebar,
-        ensure_sidebar_chat_mode,
-    )
+    from plugin.chatbot.sidebar_test_hooks import adopt_chat_sidebar, ensure_sidebar_chat_mode
 
     controls, sl = adopt_chat_sidebar(ctx, calc)
     if sl is None and controls is None:
@@ -1515,14 +1367,7 @@ def _restore_writer_after_calc(ctx, writer, calc, saved_controls, saved_listener
     e13+ ``_set_writer_body`` / Packet G ``execute_debug_sidebar_op`` still see a
     current document and frame.
     """
-    from plugin.chatbot.sidebar_test_hooks import (
-        adopt_runtime_send_listeners,
-        close_calc_document,
-        current_component,
-        desktop_from_ctx,
-        find_calc_component,
-        wait_for_chat_dialog_controls,
-    )
+    from plugin.chatbot.sidebar_test_hooks import adopt_runtime_send_listeners, close_calc_document, current_component, desktop_from_ctx, find_calc_component, wait_for_chat_dialog_controls
 
     if calc is not None:
         # Let the new Calc window finish building its view and deck before closing it.
@@ -1549,9 +1394,7 @@ def _restore_writer_after_calc(ctx, writer, calc, saved_controls, saved_listener
         except Exception:
             pass
         wait_for_chat_dialog_controls(ctx, timeout=15.0, doc=writer)
-        assert current_component(ctx) is not None, (
-            "after closing Calc, Writer was not re-activated as current component"
-        )
+        assert current_component(ctx) is not None, "after closing Calc, Writer was not re-activated as current component"
     adopt_runtime_send_listeners()
     if _session is not None:
         _session.controls = saved_controls
@@ -1617,13 +1460,9 @@ def test_e12_calc_list_sheets(ctx):
         for row in snaps:
             decided.extend(row.get("decided_tools") or [])
             advertised.extend(row.get("advertised_tools") or [])
-        assert "write_range" in advertised or "get_sheet_summary" in advertised, (
-            "E12 expected Calc-deck tools, advertised=%r" % advertised
-        )
+        assert "write_range" in advertised or "get_sheet_summary" in advertised, "E12 expected Calc-deck tools, advertised=%r" % advertised
         # sheet_list is specialized-tier; main Calc chat uses get_sheet_summary.
-        assert "sheet_list" in decided or "get_sheet_summary" in decided, (
-            "E12 expected a Calc list tool, decided=%r snaps=%r" % (decided, snaps[-5:])
-        )
+        assert "sheet_list" in decided or "get_sheet_summary" in decided, "E12 expected a Calc list tool, decided=%r snaps=%r" % (decided, snaps[-5:])
         _hello_ok()
     finally:
         _restore_writer_after_calc(ctx, writer, calc, saved_controls, saved_listener)
@@ -1636,11 +1475,7 @@ def test_e14_outline_twice(ctx):
     _send_and_wait("outline this", timeout=120.0)
     _send_and_wait("outline this", timeout=120.0)
     snaps = _captures()
-    n_delegate = sum(
-        1
-        for row in snaps
-        if "delegate_to_subagent" in (row.get("decided_tools") or [])
-    )
+    n_delegate = sum(1 for row in snaps if "delegate_to_subagent" in (row.get("decided_tools") or []))
     assert n_delegate >= 2, "E14 expected two delegate sends, got %s snaps=%r" % (n_delegate, snaps[-10:])
     _hello_ok()
 
@@ -1662,13 +1497,9 @@ def test_e17_empty_nested_final_answer(ctx):
         decided = []
         for row in snaps:
             decided.extend(row.get("decided_tools") or [])
-        assert "delegate_to_subagent" in set(decided), (
-            "E17 expected delegate, snaps=%r" % snaps[-8:]
-        )
+        assert "delegate_to_subagent" in set(decided), "E17 expected delegate, snaps=%r" % snaps[-8:]
         body = _transcript().lower()
-        assert "assistant:" in body or "empty" in body or "specialized" in body or "no text" in body, (
-            "E17 expected wrap-up or empty banner, got %r" % _transcript()[-400:]
-        )
+        assert "assistant:" in body or "empty" in body or "specialized" in body or "no text" in body, "E17 expected wrap-up or empty banner, got %r" % _transcript()[-400:]
     finally:
         _session.config.empty_nested_answer = False
     _hello_ok()
@@ -1683,17 +1514,13 @@ def test_e21_mixed_parallel_tools(ctx):
     after_len = len(_writer_body(ctx))
     assert after_len > before_len, "E21 expected filler mutation kept, %s -> %s" % (before_len, after_len)
     body = _transcript().lower()
-    assert "provide search" in body or "error" in body or "fail" in body, (
-        "E21 expected the failing tool in the transcript, got %r" % _transcript()[-500:]
-    )
+    assert "provide search" in body or "error" in body or "fail" in body, "E21 expected the failing tool in the transcript, got %r" % _transcript()[-500:]
     snaps = _captures()
     names = set()
     for row in snaps:
         names.update(row.get("decided_tools") or [])
         names.update(row.get("called_tools") or [])
-    assert "apply_content" in names and "comment_add" in names, (
-        "E21 expected both tools, got %r snaps=%r" % (names, snaps[-8:])
-    )
+    assert "apply_content" in names and "comment_add" in names, "E21 expected both tools, got %r snaps=%r" % (names, snaps[-8:])
     _hello_ok()
 
 
@@ -1711,17 +1538,12 @@ def test_e22_nested_max_steps(ctx):
         settle_soffice_config()
         _send_and_wait("endless nested outline", timeout=120.0)
         body = _transcript().lower()
-        assert any(
-            needle in body
-            for needle in ("max step", "exhausted", "budget", "error", "limit")
-        ) or "assistant:" in body, "E22 expected budget/error wrap-up, got %r" % _transcript()[-500:]
+        assert any(needle in body for needle in ("max step", "exhausted", "budget", "error", "limit")) or "assistant:" in body, "E22 expected budget/error wrap-up, got %r" % _transcript()[-500:]
         snaps = _captures()
         decided = []
         for row in snaps:
             decided.extend(row.get("decided_tools") or [])
-        assert "delegate_to_subagent" in set(decided), (
-            "E22 expected delegate, snaps=%r" % snaps[-8:]
-        )
+        assert "delegate_to_subagent" in set(decided), "E22 expected delegate, snaps=%r" % snaps[-8:]
         finish_names = {"final_answer", "workflow_finished"}
         assert not (set(decided) & finish_names), "E22 inner must not finish: %r" % decided
     finally:
@@ -1806,9 +1628,7 @@ def test_e24_kill_venv_worker_mid_tool(ctx):
     deadline = time.monotonic() + 60.0
     while time.monotonic() < deadline and not any(PYTHON_TOOL in (r.get("decided_tools") or []) for r in _captures()):
         time.sleep(0.2)
-    assert any(PYTHON_TOOL in (r.get("decided_tools") or []) for r in _captures()), (
-        "E24 inner agent never called %s: %r" % (PYTHON_TOOL, _captures()[-6:])
-    )
+    assert any(PYTHON_TOOL in (r.get("decided_tools") or []) for r in _captures()), "E24 inner agent never called %s: %r" % (PYTHON_TOOL, _captures()[-6:])
     # Keep killing until the tool result comes back. A kill before the script starts
     # is retried once on a fresh worker, so one kill is not always enough.
     kills = kills0
@@ -1853,12 +1673,7 @@ def test_e25_two_web_researches_overlap(ctx):
         query = snap["current_query"]
 
         if "delegate_to_subagent" in tools and last_role == "user" and "research both topics" in user_text.lower():
-            return Completion(
-                tool_name="delegate_to_subagent",
-                tool_args={"domain": "web_research", "task": alpha},
-                extra_tool_calls=[("delegate_to_subagent", {"domain": "web_research", "task": beta})],
-                finish_reason="tool_calls",
-            )
+            return Completion(tool_name="delegate_to_subagent", tool_args={"domain": "web_research", "task": alpha}, extra_tool_calls=[("delegate_to_subagent", {"domain": "web_research", "task": beta})], finish_reason="tool_calls")
 
         if "web_search" in tools:
             key = query or user_text
@@ -1886,16 +1701,8 @@ def test_e25_two_web_researches_overlap(ctx):
                 if not isinstance(msg, dict):
                     continue
                 if msg.get("role") == "assistant" and msg.get("tool_calls"):
-                    assistant_ids = [
-                        str(tc.get("id") or "")
-                        for tc in msg["tool_calls"]
-                        if isinstance(tc, dict)
-                    ]
-                    tool_ids = [
-                        str(m.get("tool_call_id") or "")
-                        for m in messages[idx + 1 :]
-                        if isinstance(m, dict) and m.get("role") == "tool"
-                    ]
+                    assistant_ids = [str(tc.get("id") or "") for tc in msg["tool_calls"] if isinstance(tc, dict)]
+                    tool_ids = [str(m.get("tool_call_id") or "") for m in messages[idx + 1 :] if isinstance(m, dict) and m.get("role") == "tool"]
                     break
             with lock:
                 followup_ids.append((assistant_ids, tool_ids))
@@ -1922,9 +1729,7 @@ def test_e25_two_web_researches_overlap(ctx):
 
     assert followup_ids, "E25 never observed main-chat follow-up request"
     assistant_ids, tool_ids = followup_ids[-1]
-    assert len(assistant_ids) == 2 and set(tool_ids) == set(assistant_ids), (
-        f"E25 tool_call_id mismatch: assistant={assistant_ids!r} tool={tool_ids!r}"
-    )
+    assert len(assistant_ids) == 2 and set(tool_ids) == set(assistant_ids), f"E25 tool_call_id mismatch: assistant={assistant_ids!r} tool={tool_ids!r}"
 
     body = _suffix(before)
     assert f"[delegate (web_research: {alpha}): done]" in body, f"E25 missing alpha result line: {body[-600:]!r}"
@@ -1936,10 +1741,7 @@ _WAV_1S = os.path.join(os.path.dirname(__file__), "fixtures", "hello-writeragent
 _WAV_5S = os.path.join(os.path.dirname(__file__), "fixtures", "hello-writeragent-5s.wav")
 
 
-_PACKET_G_RECORD_SKIP = (
-    "Packet G RECORD_CLICKED did not reach Stop Rec "
-    "(Record no-op after try; no in-process SendButtonListener over URP)"
-)
+_PACKET_G_RECORD_SKIP = "Packet G RECORD_CLICKED did not reach Stop Rec (Record no-op after try; no in-process SendButtonListener over URP)"
 
 
 def _g_record_failed_in_transcript() -> bool:
@@ -1997,21 +1799,13 @@ def _g_require_stop_rec(sl, timeout: float = 8.0) -> None:
 
 
 def _g_prep(*, missing_wav: bool = False, fail_start: str | None = None, hang_ready: bool = False):
-    from plugin.chatbot.sidebar_test_hooks import (
-        clear_sidebar_chat,
-        set_audio_supported,
-        set_query_text,
-        set_query_text_via_controls,
-        stub_recorder_child,
-    )
+    from plugin.chatbot.sidebar_test_hooks import clear_sidebar_chat, set_audio_supported, set_query_text, set_query_text_via_controls, stub_recorder_child
 
     _reset_mock_runtime()
     sl = _g_listener()
     # Wipe leftover Packet E/F body before canned-string asserts (G1/G6/G27–G29).
     clear_sidebar_chat(listener=sl)
-    stub_recorder_child(
-        listener=sl, fail_start=fail_start, missing_wav=missing_wav, hang_ready=hang_ready
-    )
+    stub_recorder_child(listener=sl, fail_start=fail_start, missing_wav=missing_wav, hang_ready=hang_ready)
     # Restore Record even after G8 SET_AUDIO_0 (URP SET_AUDIO_1 when sl is None).
     set_audio_supported(True, listener=sl)
     if sl is not None:
@@ -2079,9 +1873,7 @@ def test_g3_history_strips_audio_blob(ctx):
     _g_record_and_stop(sl, _WAV_1S)
     tail = str(audio_status(listener=sl).get("history_user_tail") or "")
     assert "input_audio" not in tail.lower(), "G3 history leaked input_audio: %r" % tail[:200]
-    assert AUDIO_ATTACHED_PLACEHOLDER in tail, (
-        f"G3 history missing {AUDIO_ATTACHED_PLACEHOLDER} placeholder: %r" % tail[:200]
-    )
+    assert AUDIO_ATTACHED_PLACEHOLDER in tail, f"G3 history missing {AUDIO_ATTACHED_PLACEHOLDER} placeholder: %r" % tail[:200]
     assert len(tail) < 50_000, "G3 history looks like it stored raw audio: %d chars" % len(tail)
     _hello_ok()
 
@@ -2119,10 +1911,7 @@ def test_g5_stt_fallback_whisper(ctx):
         stt = any(row.get("stt") or "transcription" in str(row.get("path") or "") for row in snaps)
         transcribe_prompt = any("transcribe this audio exactly" in str(row.get("user_text") or "").lower() for row in snaps)
         body = _transcript().lower()
-        assert stt or transcribe_prompt or "mock" in body, "G5 expected STT or transcribe path: %r snaps=%r" % (
-            _transcript()[-400:],
-            snaps[-8:],
-        )
+        assert stt or transcribe_prompt or "mock" in body, "G5 expected STT or transcribe path: %r snaps=%r" % (_transcript()[-400:], snaps[-8:])
     finally:
         set_native_audio_support(model, endpoint, True)
         save({"audio.stt_model": saved_stt})
@@ -2274,13 +2063,7 @@ def test_g14_empty_wav_no_send(ctx):
 
 @native_test
 def test_g15_send_while_recording_ignored(ctx):
-    from plugin.chatbot.sidebar_test_hooks import (
-        inject_wav,
-        press_record,
-        press_send_clicked,
-        press_stop_rec,
-        wait_idle,
-    )
+    from plugin.chatbot.sidebar_test_hooks import inject_wav, press_record, press_send_clicked, press_stop_rec, wait_idle
 
     sl = _g_prep()
     inject_wav(_WAV_1S, listener=sl)
@@ -2316,13 +2099,9 @@ def test_g17_calc_deck_native_audio(ctx):
         sl = _g_prep()
         _g_record_and_stop(sl, _WAV_1S)
         body = _transcript().lower()
-        assert "mock microphone" in body or "mock transcript" in body, (
-            "G17 expected canned transcript on Calc deck: %r" % _transcript()[-500:]
-        )
+        assert "mock microphone" in body or "mock transcript" in body, "G17 expected canned transcript on Calc deck: %r" % _transcript()[-500:]
         snaps = _captures()
-        assert any(row.get("has_input_audio") for row in snaps), (
-            "G17 expected input_audio on chat POST, snaps=%r" % snaps[-5:]
-        )
+        assert any(row.get("has_input_audio") for row in snaps), "G17 expected input_audio on chat POST, snaps=%r" % snaps[-5:]
         assert audio_status(listener=sl)["has_audio"] is False
         _hello_ok()
     finally:
@@ -2331,17 +2110,7 @@ def test_g17_calc_deck_native_audio(ctx):
 
 @native_test
 def test_g18_hitl_blocks_record(ctx):
-    from plugin.chatbot.sidebar_test_hooks import (
-        approval_active,
-        press_record,
-        press_reject,
-        press_send,
-        send_state,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-        wait_idle,
-    )
+    from plugin.chatbot.sidebar_test_hooks import approval_active, press_record, press_reject, press_send, send_state, set_query_text, set_query_text_via_controls, uno_click, wait_idle
     from plugin.framework.config import save
 
     sl = _g_prep()
@@ -2362,9 +2131,7 @@ def test_g18_hitl_blocks_record(ctx):
             if not wait_idle(listener=sl, timeout=30.0):
                 controls = getattr(_session, "controls", None) or {}
                 send_ctrl = controls.get("send")
-                if approval_active(listener=sl) or (
-                    send_ctrl is not None and "accept" in _label(send_ctrl).lower()
-                ):
+                if approval_active(listener=sl) or (send_ctrl is not None and "accept" in _label(send_ctrl).lower()):
                     if sl is not None:
                         press_reject(listener=sl)
                     elif controls.get("clear") is not None:
@@ -2426,11 +2193,7 @@ def test_g27_stt_empty_no_chat_send(ctx):
         settle_soffice_config()
         _g_record_and_stop(sl, _WAV_1S, timeout=90.0)
         after = _captures()
-        successful_native = [
-            row
-            for row in after
-            if row.get("has_input_audio") and row.get("path", "").endswith("chat/completions") and row.get("finish_reason") == "stop" and not row.get("empty_content")
-        ]
+        successful_native = [row for row in after if row.get("has_input_audio") and row.get("path", "").endswith("chat/completions") and row.get("finish_reason") == "stop" and not row.get("empty_content")]
         assert not successful_native, "G27 must not complete a native audio chat turn: snaps=%r" % after[-8:]
         stt = any(row.get("stt") or "transcription" in str(row.get("path") or "") for row in after)
         body = _transcript().lower()
@@ -2474,9 +2237,7 @@ def test_g28_stt_error_json(ctx):
         body = _transcript()
         suffix = body[len(before) :] if body.startswith(before) else body
         lower = suffix.lower()
-        assert "transcription error" in lower or "mock stt" in lower or "500" in lower, (
-            "G28 expected STT error banner: %r" % suffix[-500:]
-        )
+        assert "transcription error" in lower or "mock stt" in lower or "500" in lower, "G28 expected STT error banner: %r" % suffix[-500:]
         st = send_state(listener=sl)
         assert st.is_busy is False
         assert audio_status(listener=sl)["has_audio"] is False
@@ -2509,19 +2270,13 @@ def test_g29_native_400_then_stt_same_drain(ctx):
         settle_soffice_config()
         _g_record_and_stop(sl, _WAV_1S, timeout=90.0)
         body = _transcript()
-        assert "Falling back to STT" in body or "does not support audio" in body.lower(), (
-            "G29 expected STT fallback banner: %r" % body[-500:]
-        )
+        assert "Falling back to STT" in body or "does not support audio" in body.lower(), "G29 expected STT fallback banner: %r" % body[-500:]
         snaps = _captures()
         has_audio_post = any(row.get("has_input_audio") for row in snaps)
         stt = any(row.get("stt") or "transcription" in str(row.get("path") or "") for row in snaps)
-        transcribe_prompt = any(
-            "transcribe this audio exactly" in str(row.get("user_text") or "").lower() for row in snaps
-        )
+        transcribe_prompt = any("transcribe this audio exactly" in str(row.get("user_text") or "").lower() for row in snaps)
         assert has_audio_post, "G29 expected native input_audio POST, snaps=%r" % snaps[-8:]
-        assert stt or transcribe_prompt or "mock" in body.lower(), (
-            "G29 expected STT or transcribe after 400: %r snaps=%r" % (body[-400:], snaps[-8:])
-        )
+        assert stt or transcribe_prompt or "mock" in body.lower(), "G29 expected STT or transcribe after 400: %r snaps=%r" % (body[-400:], snaps[-8:])
         assert audio_status(listener=sl)["has_audio"] is False
     finally:
         _session.config.fail_native_audio = False
@@ -2559,12 +2314,7 @@ def _slash_key(key_code, listener=None):
 def _slash_prep():
     """Clear Ask + LRU. Isolated from Packet G. Works in-process or over URP."""
     from plugin.chatbot import slash_popup
-    from plugin.chatbot.sidebar_test_hooks import (
-        adopt_runtime_send_listeners,
-        ensure_slash_popup,
-        send_listener,
-        uno_click,
-    )
+    from plugin.chatbot.sidebar_test_hooks import adopt_runtime_send_listeners, ensure_slash_popup, send_listener, uno_click
     from plugin.chatbot.slash_commands import enable_mock_slash_commands
     from plugin.framework.config import save
 
@@ -2579,11 +2329,7 @@ def _slash_prep():
         uno_click(clear)
     popup = ensure_slash_popup(listener=sl)
     if popup is None:
-        raise unittest.SkipTest(
-            "slash popup ListBox not on the live chat dialog — deploy the "
-            "Ask-field OXT (ChatPanelDialog slash_popup). Pure filter/LRU tests still run. "
-            "controls=%s" % (sorted(controls.keys()),)
-        )
+        raise unittest.SkipTest("slash popup ListBox not on the live chat dialog — deploy the Ask-field OXT (ChatPanelDialog slash_popup). Pure filter/LRU tests still run. controls=%s" % (sorted(controls.keys()),))
     _slash_type("", sl)
     if popup.is_open:
         popup.hide()
@@ -2669,10 +2415,7 @@ def _prepare_k_sidebar(ctx: Any) -> None:
     uses so ``sync_sidebar_text_model`` does not restore a stale model id.
     """
     from plugin.chatbot.dialogs import set_control_text
-    from plugin.chatbot.sidebar_test_hooks import (
-        ensure_sidebar_chat_mode,
-        wait_for_chat_dialog_controls,
-    )
+    from plugin.chatbot.sidebar_test_hooks import ensure_sidebar_chat_mode, wait_for_chat_dialog_controls
     from plugin.framework.client.model_fetcher import set_text_model
     from scripts.mock_llm_server import MOCK_MODEL_ID
 
@@ -2709,20 +2452,12 @@ def _overflow_rows(rows: list[dict[str, Any]] | None = None) -> list[dict[str, A
 
 
 def _view_stream_rows(rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    return [
-        row
-        for row in (rows if rows is not None else _captures())
-        if row.get("stream") and row.get("has_conversation_summary") and not row.get("is_summarizer")
-    ]
+    return [row for row in (rows if rows is not None else _captures()) if row.get("stream") and row.get("has_conversation_summary") and not row.get("is_summarizer")]
 
 
 def _inflate_history(ctx: Any = None) -> dict[str, Any]:
     """Grow ChatSession in soffice past the mock 32768×75% gate (no 24k HTML stream)."""
-    from plugin.chatbot.sidebar_test_hooks import (
-        chat_dialog_controls,
-        current_component,
-        inflate_sidebar_history,
-    )
+    from plugin.chatbot.sidebar_test_hooks import chat_dialog_controls, current_component, inflate_sidebar_history
     from plugin.chatbot.dialogs import set_control_text
     from plugin.framework.client.model_fetcher import set_text_model
     from scripts.mock_llm_server import MOCK_MODEL_ID
@@ -2777,11 +2512,8 @@ def test_k1b_update_compaction_second_turn(ctx):
     rows2 = _captures()
     summarizer_rows = _summarizer_rows(rows2)
     assert summarizer_rows, "K1b second turn expected UPDATE summarizer POST: %r" % rows2
-    assert any("<previous-summary>" in str(row.get("user_text") or "") for row in summarizer_rows), (
-        "K1b expected <previous-summary> in update summarizer prompt: %r" % summarizer_rows
-    )
+    assert any("<previous-summary>" in str(row.get("user_text") or "") for row in summarizer_rows), "K1b expected <previous-summary> in update summarizer prompt: %r" % summarizer_rows
     _hello_ok()
-
 
 
 @native_test
@@ -2797,22 +2529,11 @@ def test_k2_overflow_once_retries_then_hello(ctx):
     _send_and_wait("overflow once", timeout=90.0)
     rows = _captures()
     assert _overflow_rows(rows), "K2 expected one prompt-too-large error: %r" % rows
-    overflow_streams = [
-        row
-        for row in rows
-        if row.get("stream") and "overflow once" in (row.get("current_query") or "").lower()
-    ]
-    assert 2 <= len(overflow_streams) <= 3, "K2 expected respawn ≤3, got %d: %r" % (
-        len(overflow_streams),
-        overflow_streams,
-    )
+    overflow_streams = [row for row in rows if row.get("stream") and "overflow once" in (row.get("current_query") or "").lower()]
+    assert 2 <= len(overflow_streams) <= 3, "K2 expected respawn ≤3, got %d: %r" % (len(overflow_streams), overflow_streams)
     suffix = _suffix(before)
-    assert "assistant:" in suffix.lower() or "mock" in suffix.lower(), (
-        "K2 expected a successful retry stream, got %r" % suffix[-400:]
-    )
-    assert "[API error:" not in suffix or _view_stream_rows(rows) or any(
-        row.get("stream") and not row.get("http_error") for row in overflow_streams
-    ), "K2 retry did not succeed: %r captures=%r" % (suffix[-400:], rows)
+    assert "assistant:" in suffix.lower() or "mock" in suffix.lower(), "K2 expected a successful retry stream, got %r" % suffix[-400:]
+    assert "[API error:" not in suffix or _view_stream_rows(rows) or any(row.get("stream") and not row.get("http_error") for row in overflow_streams), "K2 retry did not succeed: %r captures=%r" % (suffix[-400:], rows)
     _hello_ok()
 
 
@@ -2829,16 +2550,10 @@ def test_k3_kill_switch_overflow_no_retry(ctx):
         rows = _captures()
         assert _overflow_rows(rows), "K3 expected overflow error: %r" % rows
         assert not _summarizer_rows(rows), "K3 kill switch must not call the summarizer: %r" % rows
-        overflow_streams = [
-            row
-            for row in rows
-            if row.get("stream") and "overflow once" in (row.get("current_query") or "").lower()
-        ]
+        overflow_streams = [row for row in rows if row.get("stream") and "overflow once" in (row.get("current_query") or "").lower()]
         assert len(overflow_streams) == 1, "K3 must not respawn: %r" % overflow_streams
         body = _transcript()
-        assert "[API error:" in body or "prompt is too long" in body.lower(), (
-            "K3 expected today's overflow sentence, got %r" % body[-500:]
-        )
+        assert "[API error:" in body or "prompt is too long" in body.lower(), "K3 expected today's overflow sentence, got %r" % body[-500:]
     finally:
         _ensure_compaction_enabled(True)
     _hello_ok()
@@ -2854,17 +2569,12 @@ def test_k4_process_death_does_not_compact_retry(ctx):
     _send_and_wait("llama process died", timeout=60.0)
     rows = _captures()
     assert not _summarizer_rows(rows), "K4 death must not enter compact retry: %r" % rows
-    death_streams = [
-        row
-        for row in rows
-        if "llama process died" in (row.get("current_query") or "").lower() and not row.get("is_summarizer")
-    ]
+    death_streams = [row for row in rows if "llama process died" in (row.get("current_query") or "").lower() and not row.get("is_summarizer")]
     assert len(death_streams) == 1, "K4 must not respawn: %r" % death_streams
     assert death_streams[0].get("http_error") == 400, death_streams
     body = _transcript()
     _assert_errorish(body, "API error", "llama-server", "overflowed", "terminated")
     _hello_ok()
-
 
 
 # =============================================================================
@@ -3036,7 +2746,7 @@ def test_o7_two_ocr_back_to_back(ctx):
         calls = _o_calls()
     assert [c["image_name"] for c in calls] == [name, name], f"O7 expected two OCR runs: {calls}"
     assert _o_text(ctx).count(fake_ocr_text(name)) == 2, f"O7 expected one insert per run: {_o_text(ctx)!r}"
-    tail = _transcript()[len(mid):] if _transcript().startswith(mid) else _transcript()
+    tail = _transcript()[len(mid) :] if _transcript().startswith(mid) else _transcript()
     assert tail.lower().count("ocr complete") == 1, f"O7 duplicate output in second turn: {tail[-400:]}"
     _hello_ok()
 
@@ -3068,10 +2778,7 @@ def test_o8_multi_image_selection_ocr(ctx):
         _send_and_wait("OCR image", timeout=120.0)
         calls = _o_calls()
 
-    assert [c["image_name"] for c in calls] == names, (
-        f"O8 every image must be OCR'd once, in document order (a failed image must not block the rest): "
-        f"names={names} calls={calls}"
-    )
+    assert [c["image_name"] for c in calls] == names, f"O8 every image must be OCR'd once, in document order (a failed image must not block the rest): names={names} calls={calls}"
     body = _o_text(ctx)
     for i in range(1, 5):
         assert body.count(f"Between{i}") == 1, f"O8 Between{i} must appear exactly once: {body!r}"
@@ -3079,9 +2786,7 @@ def test_o8_multi_image_selection_ocr(ctx):
     assert bad2 not in body, f"O8 failed image 2 produced text: {body!r}"
     i1, i3 = body.find(ok1), body.find(ok3)
     assert i1 != -1 and i3 != -1, f"O8 OCR results for images 1 and 3 must be inserted: {body!r}"
-    assert body.find("Between1") < i1 < body.find("Between2") < body.find("Between3") < i3 < body.find("Between4"), (
-        f"O8 OCR results must sit after their own image, in document order: {body!r}"
-    )
+    assert body.find("Between1") < i1 < body.find("Between2") < body.find("Between3") < i3 < body.find("Between4"), f"O8 OCR results must sit after their own image, in document order: {body!r}"
     assert names[1] in _transcript()[-1500:], f"O8 transcript must name the failed image: {_transcript()[-600:]}"
     _hello_ok()
 
@@ -3182,10 +2887,7 @@ def test_m2_ui_calls_stay_responsive_during_stream(ctx):
     assert latencies, "M2 stream ended before any probe ran"
     worst = max(latencies)
     print("M2 control-read latency: n=%d worst=%.2fms mean=%.2fms" % (len(latencies), worst * 1000, sum(latencies) * 1000 / len(latencies)))
-    assert worst < _M_MAX_UI_LATENCY_SEC, "M2 worst control-read latency %.3fs during stream (limit %.2fs)" % (
-        worst,
-        _M_MAX_UI_LATENCY_SEC,
-    )
+    assert worst < _M_MAX_UI_LATENCY_SEC, "M2 worst control-read latency %.3fs during stream (limit %.2fs)" % (worst, _M_MAX_UI_LATENCY_SEC)
     _hello_ok()
 
 
@@ -3240,10 +2942,7 @@ def test_m4_stream_appends_without_repaint(ctx):
     paints = [s[0] for s in samples]
     assert max(paints) <= paint0 + 1, "M4 expected no full repaints while streaming, paint counts %r (start %d)" % (paints, paint0)
     lengths = [s[2] for s in samples]
-    assert min(lengths) >= len(before), "M4 transcript shrank below its pre-send text mid-stream: %r (before %d)" % (
-        lengths,
-        len(before),
-    )
+    assert min(lengths) >= len(before), "M4 transcript shrank below its pre-send text mid-stream: %r (before %d)" % (lengths, len(before))
     _hello_ok()
 
 
@@ -3338,9 +3037,7 @@ def _m_ramble_in_calc_then_close(ctx, case: str, before_close: Callable[[], None
         close_calc_document(ctx, calc)
         calc = None
         # The mock only stops writing when the client hangs up, so 0 here means the stream was cancelled.
-        assert _m_wait_open_streams(lambda n: n == 0, timeout=8.0), (
-            "%s stream still open 8 s after closing the document" % case
-        )
+        assert _m_wait_open_streams(lambda n: n == 0, timeout=8.0), "%s stream still open 8 s after closing the document" % case
         assert "traceback" not in calc_transcript.lower(), "%s traceback in transcript: %r" % (case, calc_transcript[-400:])
     finally:
         _session.config.delay_ms = 20
@@ -3378,7 +3075,6 @@ def test_m8_terminate_hook_mid_stream(ctx):
     # The op itself sleeps 0.25 s and takes a snapshot; anything near 5 s means the hook blocked.
     assert hook_s and hook_s[0] < 5.0, "M8 terminate hook took %r s with a stream in flight" % hook_s
     _hello_ok()
-
 
 
 # =============================================================================
@@ -3450,13 +3146,9 @@ def test_r1_adjacent_agent_edits(ctx):
         before = agent_changes(doc)
         assert len(before) == 2, f"R1 expected 2 pending agent edits, got {before}"
 
-        assert resolve_agent_change(doc, ctx, before[0]["token"], True)[0].status == ResolveStatus.RESOLVED, (
-            f"R1 accepting the first adjacent agent edit was refused: {before}"
-        )
+        assert resolve_agent_change(doc, ctx, before[0]["token"], True)[0].status == ResolveStatus.RESOLVED, f"R1 accepting the first adjacent agent edit was refused: {before}"
         after = agent_changes(doc)
-        assert after == [before[1]], (
-            f"R1 the other adjacent agent edit must stay pending and intact: before={before} after={after}"
-        )
+        assert after == [before[1]], f"R1 the other adjacent agent edit must stay pending and intact: before={before} after={after}"
     _hello_ok()
 
 
@@ -3479,15 +3171,11 @@ def test_r2_user_redline_overlap(ctx):
         assert idx >= 0, f"R2 agent filler not in body: {body!r}"
         insert_user_redline(doc, ctx, "UserEdit", idx, idx + len("soak"))
 
-        assert resolve_agent_change(doc, ctx, changes[0]["token"], True)[0].status == ResolveStatus.REFUSED_FOREIGN, (
-            "R2 must refuse to resolve an agent change overlapped by the user's redline"
-        )
+        assert resolve_agent_change(doc, ctx, changes[0]["token"], True)[0].status == ResolveStatus.REFUSED_FOREIGN, "R2 must refuse to resolve an agent change overlapped by the user's redline"
         user = [r for r in list_redlines(doc) if r.get("RedlineAuthor") == "Test User"]
         assert any("UserEdit" in (r.get("text") or "") for r in user), f"R2 user redline lost: {user}"
         # The user's delete inside the agent insert changes its preview text, not its identity.
-        assert [c["token"] for c in agent_changes(doc)] == [changes[0]["token"]], (
-            f"R2 agent change must stay pending: {agent_changes(doc)}"
-        )
+        assert [c["token"] for c in agent_changes(doc)] == [changes[0]["token"]], f"R2 agent change must stay pending: {agent_changes(doc)}"
     _hello_ok()
 
 
@@ -3509,18 +3197,14 @@ def test_r3_undo_track_changes(ctx):
         assert not list_redlines(doc), "R3 expected no redlines with review mode off"
         _r_pump_undo(ctx, frame)
         assert bool(doc.getPropertyValue("RecordChanges")) is False, "R3 undo changed RecordChanges"
-        assert doc.getText().getString() == WELCOME_BODY, (
-            f"R3 undo did not restore text: {doc.getText().getString()!r}"
-        )
+        assert doc.getText().getString() == WELCOME_BODY, f"R3 undo did not restore text: {doc.getText().getString()!r}"
 
     with _RReviewMode("record"):
         _send_and_wait("single agent edit", timeout=60.0)
         assert agent_change_presence(doc, stop_at_first=True)[0] > 0, "R3 expected a pending agent change in record mode"
         _r_pump_undo(ctx, frame)
         assert bool(doc.getPropertyValue("RecordChanges")) is False, "R3 undo left RecordChanges on"
-        assert doc.getText().getString() == WELCOME_BODY, (
-            f"R3 undo did not restore text: {doc.getText().getString()!r}"
-        )
+        assert doc.getText().getString() == WELCOME_BODY, f"R3 undo did not restore text: {doc.getText().getString()!r}"
         assert not list_redlines(doc), f"R3 redlines left after undo: {list_redlines(doc)}"
     _hello_ok()
 
@@ -3558,22 +3242,14 @@ def test_r4_stop_mid_stream(ctx):
             assert changes == [], f"R4 orphan review entry with unchanged body: {changes}"
         else:
             assert "Mock filler paragraph from soak server." in body, f"R4 partial body: {body!r}"
-            assert len(changes) == 1 and "Mock filler" in changes[0]["new"], (
-                f"R4 completed edit must be exactly one pending change: {changes}"
-            )
+            assert len(changes) == 1 and "Mock filler" in changes[0]["new"], f"R4 completed edit must be exactly one pending change: {changes}"
     _hello_ok()
 
 
 @native_test
 def test_r5_close_doc_pending_tool(ctx):
     """Closing the document while its chat turn is in flight settles cleanly; Writer chat still works."""
-    from plugin.chatbot.sidebar_test_hooks import (
-        close_calc_document,
-        current_component,
-        open_calc_document,
-        set_query_text_via_controls,
-        uno_click,
-    )
+    from plugin.chatbot.sidebar_test_hooks import close_calc_document, current_component, open_calc_document, set_query_text_via_controls, uno_click
 
     _reset_mock_runtime()
     writer = current_component(ctx)
@@ -3619,9 +3295,7 @@ def test_r6_undo_then_accept(ctx):
         _r_pump_undo(ctx, frame)
         assert agent_changes(doc) == [], "R6 undo should remove the pending change"
 
-        assert resolve_agent_change(doc, ctx, changes[0]["token"], True)[0].status == ResolveStatus.NOT_ELIGIBLE, (
-            "R6 accepting a stale token must fail"
-        )
+        assert resolve_agent_change(doc, ctx, changes[0]["token"], True)[0].status == ResolveStatus.NOT_ELIGIBLE, "R6 accepting a stale token must fail"
         assert doc.getText().getString() == WELCOME_BODY, "R6 stale accept changed the body"
     _hello_ok()
 
@@ -3639,9 +3313,7 @@ def test_r7_style_parallel_looped(ctx):
         decided = [t for row in _captures() for t in (row.get("decided_tools") or [])]
         assert "apply_style" in decided, f"R7 round {i}: apply_style never decided: {decided}"
         para = current_component(ctx).getText().createEnumeration().nextElement()
-        assert para.getPropertyValue("ParaStyleName") in ("Heading 1", "Heading1"), (
-            f"R7 round {i}: style not applied: {para.getPropertyValue('ParaStyleName')!r}"
-        )
+        assert para.getPropertyValue("ParaStyleName") in ("Heading 1", "Heading1"), f"R7 round {i}: style not applied: {para.getPropertyValue('ParaStyleName')!r}"
     v_after = get_thread_guard_violations()
     assert v_after == v_before, f"R7 {v_after - v_before} new thread-guard violation(s)"
     _set_writer_body(ctx, WELCOME_BODY)
@@ -3673,9 +3345,7 @@ def test_r8_accept_and_stop(ctx):
         before = _transcript()
         uno_click(controls["stop"])
         uno_click(controls["send"])
-        assert wait_controls_send_finished(controls, timeout=60.0, transcript_fn=_transcript, before=before), (
-            f"R8 did not settle: {_transcript()[-400:]}"
-        )
+        assert wait_controls_send_finished(controls, timeout=60.0, transcript_fn=_transcript, before=before), f"R8 did not settle: {_transcript()[-400:]}"
         runs = sum((row.get("decided_tools") or []).count("delegate_to_subagent") for row in _captures())
         assert runs == 1, f"R8 research delegate ran {runs} times"
     finally:
@@ -3717,19 +3387,7 @@ def test_r9_three_edits_user_middle(ctx):
 # Packet T — TTS races and child lifecycle
 # =============================================================================
 
-_T_FORBIDDEN_BASENAMES = {
-    "espeak",
-    "spd-say",
-    "ffplay",
-    "mpv",
-    "pw-play",
-    "paplay",
-    "aplay",
-    "mpg123",
-    "afplay",
-    "say",
-    "powershell",
-}
+_T_FORBIDDEN_BASENAMES = {"espeak", "spd-say", "ffplay", "mpv", "pw-play", "paplay", "aplay", "mpg123", "afplay", "say", "powershell"}
 
 
 def _t_state() -> dict[str, Any]:
@@ -3768,11 +3426,7 @@ def _t_wait_pid(timeout: float = 5.0) -> int:
 
 
 def _t_stop_enabled() -> bool:
-    from plugin.chatbot.sidebar_test_hooks import (
-        chat_dialog_controls,
-        control_enabled,
-        send_listener,
-    )
+    from plugin.chatbot.sidebar_test_hooks import chat_dialog_controls, control_enabled, send_listener
 
     sl = getattr(_session, "listener", None) or send_listener()
     if sl is not None:
@@ -3818,13 +3472,7 @@ def _t_assert_no_player(state: dict[str, Any]) -> None:
 
 
 def _t_assert_idle() -> None:
-    from plugin.chatbot.sidebar_test_hooks import (
-        audio_status,
-        chat_dialog_controls,
-        control_enabled,
-        send_listener,
-        send_state,
-    )
+    from plugin.chatbot.sidebar_test_hooks import audio_status, chat_dialog_controls, control_enabled, send_listener, send_state
 
     sl = getattr(_session, "listener", None) or send_listener()
     if sl is not None:
@@ -3857,23 +3505,13 @@ def _t_assert_idle() -> None:
 def _t_assert_clean_transcript(before: str) -> None:
     body = _transcript()
     suffix = body[len(before) :] if body.startswith(before) else body
-    assert "assistant:" in suffix.lower() or "assistant:" in body.lower(), (
-        f"expected assistant reply in transcript: {suffix!r}"
-    )
+    assert "assistant:" in suffix.lower() or "assistant:" in body.lower(), f"expected assistant reply in transcript: {suffix!r}"
     assert "traceback" not in suffix.lower(), f"Traceback found in transcript: {suffix!r}"
-    assert "speak_text_async worker error" not in suffix, (
-        f"speak_text_async worker error found in transcript: {suffix!r}"
-    )
+    assert "speak_text_async worker error" not in suffix, f"speak_text_async worker error found in transcript: {suffix!r}"
 
 
 def _t_click_send(text: str) -> None:
-    from plugin.chatbot.sidebar_test_hooks import (
-        press_send,
-        send_listener,
-        set_query_text,
-        set_query_text_via_controls,
-        uno_click,
-    )
+    from plugin.chatbot.sidebar_test_hooks import press_send, send_listener, set_query_text, set_query_text_via_controls, uno_click
 
     sl = getattr(_session, "listener", None) or send_listener()
     if sl is not None:
@@ -3915,9 +3553,7 @@ def test_t1_stop_kills_speech_process(ctx):
                 break
             except AssertionError:
                 time.sleep(0.02)
-        assert reaped_st is not None, (
-            f"pid {pid} not reaped within 1.0s: {time.monotonic() - t0:.3f}s state={_t_state()}"
-        )
+        assert reaped_st is not None, f"pid {pid} not reaped within 1.0s: {time.monotonic() - t0:.3f}s state={_t_state()}"
         assert not reaped_st.get("speaking", False), f"speaking is True: {reaped_st}"
         assert reaped_st.get("alive", []) == [], f"alive != []: {reaped_st}"
         assert reaped_st.get("spawn_count", 0) == 1, f"spawn_count changed: {reaped_st}"
@@ -3958,9 +3594,7 @@ def test_t2_new_turn_cuts_off_speech(ctx):
         reaped_a = False
         while time.monotonic() - t0 < 1.0:
             cur_st = _t_state()
-            assert cur_st.get("spawn_count", 0) == 1, (
-                f"spawn_count >= 2 within 1.0s: {cur_st}"
-            )
+            assert cur_st.get("spawn_count", 0) == 1, f"spawn_count >= 2 within 1.0s: {cur_st}"
             try:
                 _t_assert_reaped(pid_a, cur_st)
                 reaped_a = True
@@ -3981,12 +3615,7 @@ def test_t2_new_turn_cuts_off_speech(ctx):
 
             controls = getattr(_session, "controls", None)
             assert controls is not None
-            assert wait_controls_send_finished(
-                controls,
-                timeout=30.0,
-                transcript_fn=_transcript,
-                before=before_second,
-            ), f"second send did not finish: {_transcript()[-400:]}"
+            assert wait_controls_send_finished(controls, timeout=30.0, transcript_fn=_transcript, before=before_second), f"second send did not finish: {_transcript()[-400:]}"
 
         st2 = _t_wait_state(lambda st: st.get("spawn_count", 0) >= 2, timeout=5.0)
         assert st2.get("spawn_count", 0) == 2, f"spawn_count != 2: {st2}"
@@ -3997,9 +3626,7 @@ def test_t2_new_turn_cuts_off_speech(ctx):
         _t_assert_no_player(st2)
 
         after_second = _transcript()
-        assert len(after_second) > len(before_second), (
-            f"transcript did not grow: before={before_second!r}, after={after_second!r}"
-        )
+        assert len(after_second) > len(before_second), f"transcript did not grow: before={before_second!r}, after={after_second!r}"
         suffix2 = after_second[len(before_second) :]
         assert "traceback" not in suffix2.lower(), f"Traceback in suffix: {suffix2!r}"
     finally:
@@ -4072,7 +3699,6 @@ def test_t4_tts_binary_missing_returns_to_idle(ctx):
     finally:
         _t_clear()
     _hello_ok()
-
 
 
 # =============================================================================
@@ -4269,6 +3895,7 @@ def _s_install(mode: str, *, native_audio: bool = False) -> None:
     settle_soffice_config()
     install_fake_stt(mode)
 
+
 def _s_clear() -> None:
     from plugin.chatbot.sidebar_test_hooks import clear_fake_stt
     from plugin.framework.client.model_fetcher import set_native_audio_support
@@ -4283,9 +3910,12 @@ def _s_clear() -> None:
         _S_SAVED.clear()
         settle_soffice_config()
 
+
 def _s_state() -> dict[str, Any]:
     from plugin.chatbot.sidebar_test_hooks import read_fake_stt_state
+
     return read_fake_stt_state()
+
 
 def _s_wait_state(pred: Callable[[dict[str, Any]], bool], timeout: float = 5.0) -> dict[str, Any]:
     t0 = time.monotonic()
@@ -4297,9 +3927,11 @@ def _s_wait_state(pred: Callable[[dict[str, Any]], bool], timeout: float = 5.0) 
         time.sleep(0.02)
     raise AssertionError(f"_s_wait_state timed out after {timeout}s: last state = {last_st}")
 
+
 def _s_wait_pid(timeout: float = 5.0) -> int:
     state = _s_wait_state(lambda st: bool(st.get("pids")), timeout=timeout)
     return state["pids"][-1]
+
 
 def _s_assert_reaped(pid: int, state: dict[str, Any]) -> None:
     assert pid not in state.get("alive", []), f"pid {pid} is still alive in fake STT state: {state}"
@@ -4314,8 +3946,10 @@ def _s_assert_reaped(pid: int, state: dict[str, Any]) -> None:
     else:
         raise AssertionError(f"pid {pid} is still alive according to os.kill: {state}")
 
+
 def _s_assert_idle() -> None:
     from plugin.chatbot.sidebar_test_hooks import send_state, wait_idle
+
     assert wait_idle(timeout=10.0), "did not go idle"
     st = send_state()
     assert not st.is_busy, f"send is busy: {st}"
@@ -4325,6 +3959,7 @@ def _s_assert_idle() -> None:
 @native_test
 def test_s1_silence_no_send(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record
+
     _reset_mock_runtime()
     _s_install("silence")
     try:
@@ -4342,9 +3977,11 @@ def test_s1_silence_no_send(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s2_noisy_auto_stops(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record
+
     _reset_mock_runtime()
     _s_install("noisy")
     try:
@@ -4360,9 +3997,11 @@ def test_s2_noisy_auto_stops(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s3_stt_404_no_resend(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record
+
     _reset_mock_runtime()
     assert _session is not None
     _session.config.fail_stt_404_count = 1
@@ -4383,6 +4022,7 @@ def test_s3_stt_404_no_resend(ctx):
         _hello_ok()
     finally:
         _s_clear()
+
 
 @native_test
 def test_s4_native_400_then_stt_404(ctx):
@@ -4408,9 +4048,11 @@ def test_s4_native_400_then_stt_404(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s5_hands_free_turned_off_mid_reply(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record, press_stop, wait_idle
+
     _reset_mock_runtime()
     assert _session is not None
     _session.config.delay_ms = 1500
@@ -4439,9 +4081,11 @@ def test_s5_hands_free_turned_off_mid_reply(ctx):
         _s_clear()
         _session.config.delay_ms = 20
 
+
 @native_test
 def test_s6_stop_during_recording_reaps_child(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record, press_stop
+
     _reset_mock_runtime()
     _s_install("hold")
     try:
@@ -4466,9 +4110,11 @@ def test_s6_stop_during_recording_reaps_child(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s7_recorder_crash_to_idle(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record
+
     _reset_mock_runtime()
     _s_install("crash")
     try:
@@ -4480,9 +4126,11 @@ def test_s7_recorder_crash_to_idle(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s8_missing_binary_to_idle(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record
+
     _reset_mock_runtime()
     _s_install("missing")
     try:
@@ -4496,9 +4144,11 @@ def test_s8_missing_binary_to_idle(ctx):
     finally:
         _s_clear()
 
+
 @native_test
 def test_s9_late_transcript_hands_free(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record, set_late_transcript_delay
+
     _reset_mock_runtime()
     _s_install("noisy")
     set_late_transcript_delay(1.5)
@@ -4512,9 +4162,11 @@ def test_s9_late_transcript_hands_free(ctx):
         set_late_transcript_delay(0.0)
         _s_clear()
 
+
 @native_test
 def test_s10_clear_while_stt_in_flight(ctx):
     from plugin.chatbot.sidebar_test_hooks import clear_sidebar_chat, press_record, set_late_transcript_delay
+
     _reset_mock_runtime()
     _s_install("noisy")
     set_late_transcript_delay(1.5)
@@ -4569,6 +4221,7 @@ def test_s11_stop_while_transcribing(ctx):
 @native_test
 def test_r10_late_transcript_not_auto_sent(ctx):
     from plugin.chatbot.sidebar_test_hooks import press_record, set_late_transcript_delay, press_send, set_query_text
+
     sl = _m_in_process_listener("R10")
     _reset_mock_runtime()
     _s_install("noisy")

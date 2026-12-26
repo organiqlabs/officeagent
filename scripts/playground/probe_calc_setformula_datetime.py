@@ -40,10 +40,7 @@ def _bootstrap():
     if not soffice.exists():
         soffice = Path(os.environ.get("UNO_PATH", "/usr/lib/libreoffice/program")) / "soffice"
     profile_url = Path(tempfile.mkdtemp(prefix="wa-dt-probe-profile-")).as_uri()
-    cmd = (
-        f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport '
-        f"-env:UserInstallation={profile_url}"
-    )
+    cmd = f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport -env:UserInstallation={profile_url}'
     ctx = officehelper.bootstrap(soffice=cmd)
     if ctx is None:
         raise RuntimeError("officehelper.bootstrap returned None")
@@ -103,17 +100,7 @@ def _inspect_cell(doc, cell) -> dict:
     locale = props.getPropertyValue("Locale")
     locale_tag = f"{locale.Language}-{locale.Country}" if locale else "?"
 
-    return {
-        "type": ctype,
-        "value": cell.getValue(),
-        "string": cell.getString(),
-        "formula": cell.getFormula(),
-        "format_key": fmt_key,
-        "format_type_raw": fmt_type,
-        "format_category": _category(fmt_type_raw),
-        "format_string": fmt_string,
-        "format_locale": locale_tag,
-    }
+    return {"type": ctype, "value": cell.getValue(), "string": cell.getString(), "formula": cell.getFormula(), "format_key": fmt_key, "format_type_raw": fmt_type, "format_category": _category(fmt_type_raw), "format_string": fmt_string, "format_locale": locale_tag}
 
 
 def _set_char_locale(doc, language: str, country: str):
@@ -190,11 +177,7 @@ def main() -> int:
     locale = doc.getPropertyValue("CharLocale")
 
     null_date = doc.getNumberFormatSettings().getPropertyValue("NullDate")
-    print(
-        f"NullDate={null_date.Year:04d}-{null_date.Month:02d}-{null_date.Day:02d}  "
-        f"CharLocale={locale.Language}-{locale.Country}",
-        flush=True,
-    )
+    print(f"NullDate={null_date.Year:04d}-{null_date.Month:02d}-{null_date.Day:02d}  CharLocale={locale.Language}-{locale.Country}", flush=True)
 
     rows = []
     for i, (label, text) in enumerate(CASES):
@@ -257,9 +240,7 @@ def main() -> int:
     # CharLocale de-DE (acceptance patterns may still be global)
     _set_char_locale(doc, "de", "DE")
     de_rows = []
-    for i, (label, text) in enumerate(
-        [("date", "2026-08-08"), ("time_hm", "08:00"), ("eu_dot", "05.08.2026"), ("dt_T", "2026-08-08T08:00:00")]
-    ):
+    for i, (label, text) in enumerate([("date", "2026-08-08"), ("time_hm", "08:00"), ("eu_dot", "05.08.2026"), ("dt_T", "2026-08-08T08:00:00")]):
         cell = sheet.getCellByPosition(0, 60 + i)
         cell.setPropertyValue("NumberFormat", 0)
         cell.setFormula(text)

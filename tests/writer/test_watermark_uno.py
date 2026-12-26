@@ -34,11 +34,7 @@ def test_set_watermark_stores_dialog_shape_uno(ctx: Any, doc: Any) -> None:
     res = PageSetWatermark().execute(tool_ctx, text="DRAFT")
     assert res["status"] == "ok", res
 
-    wm_shapes = [
-        s
-        for s in iter_draw_shapes(doc.getDrawPage())
-        if s.getName().startswith("PowerPlusWaterMarkObject")
-    ]
+    wm_shapes = [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
     assert wm_shapes
     for shape in wm_shapes:
         assert _shape_custom_type(shape) == "fontwork-plain-text"
@@ -56,13 +52,7 @@ def test_set_watermark_stores_dialog_shape_uno(ctx: Any, doc: Any) -> None:
 
     got = PageGetWatermark().execute(tool_ctx)
     assert got["status"] == "ok", got
-    assert got["watermark"] == {
-        "text": "DRAFT",
-        "font": "Liberation Sans",
-        "angle": 45,
-        "transparency": 50,
-        "color": "#c0c0c0",
-    }
+    assert got["watermark"] == {"text": "DRAFT", "font": "Liberation Sans", "angle": 45, "transparency": 50, "color": "#c0c0c0"}
 
 
 @native_test
@@ -71,14 +61,7 @@ def test_watermark_docx_and_odt_round_trip_uno(ctx: Any, doc: Any) -> None:
     import uno
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx)
-    res = PageSetWatermark().execute(
-        tool_ctx,
-        text="CONFIDENTIAL",
-        angle=0,
-        color="#ff0000",
-        transparency=50,
-        font="DejaVu Sans",
-    )
+    res = PageSetWatermark().execute(tool_ctx, text="CONFIDENTIAL", angle=0, color="#ff0000", transparency=50, font="DejaVu Sans")
     assert res["status"] == "ok", res
 
     desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
@@ -97,33 +80,17 @@ def test_watermark_docx_and_odt_round_trip_uno(ctx: Any, doc: Any) -> None:
             header_names = [n for n in zf.namelist() if n.startswith("word/header") and n.endswith(".xml")]
             assert any('id="PowerPlusWaterMarkObject' in zf.read(n).decode("utf-8", errors="ignore") for n in header_names)
 
-        reloaded_docx = desktop.loadComponentFromURL(
-            docx_url, "_blank", 0, (create_property_value("Hidden", True),)
-        )
+        reloaded_docx = desktop.loadComponentFromURL(docx_url, "_blank", 0, (create_property_value("Hidden", True),))
         got_docx = PageGetWatermark().execute(TestingFactory.create_context(doc=reloaded_docx, ctx=ctx))
         assert got_docx["status"] == "ok", got_docx
-        assert got_docx["watermark"] == {
-            "text": "CONFIDENTIAL",
-            "font": "DejaVu Sans",
-            "angle": 0,
-            "transparency": 50,
-            "color": "#ff0000",
-        }
+        assert got_docx["watermark"] == {"text": "CONFIDENTIAL", "font": "DejaVu Sans", "angle": 0, "transparency": 50, "color": "#ff0000"}
 
         odt_url = uno.systemPathToFileUrl(odt_path)
         doc.storeToURL(odt_url, ())
-        reloaded_odt = desktop.loadComponentFromURL(
-            odt_url, "_blank", 0, (create_property_value("Hidden", True),)
-        )
+        reloaded_odt = desktop.loadComponentFromURL(odt_url, "_blank", 0, (create_property_value("Hidden", True),))
         got_odt = PageGetWatermark().execute(TestingFactory.create_context(doc=reloaded_odt, ctx=ctx))
         assert got_odt["status"] == "ok", got_odt
-        assert got_odt["watermark"] == {
-            "text": "CONFIDENTIAL",
-            "font": "DejaVu Sans",
-            "angle": 0,
-            "transparency": 50,
-            "color": "#ff0000",
-        }
+        assert got_odt["watermark"] == {"text": "CONFIDENTIAL", "font": "DejaVu Sans", "angle": 0, "transparency": 50, "color": "#ff0000"}
 
         rem = PageSetWatermark().execute(tool_ctx, text="")
         assert rem["status"] == "ok", rem
@@ -152,24 +119,18 @@ def test_picture_watermark_kept_by_get_removed_by_set_uno(ctx: Any, doc: Any) ->
     got = PageGetWatermark().execute(tool_ctx)
     assert got["status"] == "ok", got
     assert got["picture_watermark"] is True
-    assert any(
-        s.getName() == "WordPictureWatermark123" for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert any(s.getName() == "WordPictureWatermark123" for s in iter_draw_shapes(doc.getDrawPage()))
 
     res = PageSetWatermark().execute(tool_ctx, text="DRAFT")
     assert res["status"] == "ok", res
     assert res["picture_watermarks_removed"] == 1
     assert res["picture_watermark"] is False
-    assert not any(
-        s.getName().startswith("WordPictureWatermark") for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert not any(s.getName().startswith("WordPictureWatermark") for s in iter_draw_shapes(doc.getDrawPage()))
 
     rem = PageSetWatermark().execute(tool_ctx, text="")
     assert rem["status"] == "ok", rem
     assert rem["watermark"] is None
-    assert not any(
-        s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert not any(s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage()))
 
 
 @native_test
@@ -196,10 +157,7 @@ def test_remove_watermark_clears_inactive_first_and_even_headers_uno(ctx: Any, d
 
     reloaded = None
     try:
-        doc.storeToURL(
-            uno.systemPathToFileUrl(src_docx),
-            (create_property_value("FilterName", "MS Word 2007 XML"),),
-        )
+        doc.storeToURL(uno.systemPathToFileUrl(src_docx), (create_property_value("FilterName", "MS Word 2007 XML"),))
 
         with zipfile.ZipFile(src_docx, "r") as zin, zipfile.ZipFile(mod_docx, "w") as zout:
             for item in zin.infolist():
@@ -210,20 +168,11 @@ def test_remove_watermark_clears_inactive_first_and_even_headers_uno(ctx: Any, d
                     data = re.sub(rb"<w:evenAndOddHeaders[^>]*/>", b"", data)
                 zout.writestr(item, data)
 
-        reloaded = desktop.loadComponentFromURL(
-            uno.systemPathToFileUrl(mod_docx),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        reloaded = desktop.loadComponentFromURL(uno.systemPathToFileUrl(mod_docx), "_blank", 0, (create_property_value("Hidden", True),))
         reloaded_style = reloaded.getStyleFamilies().getByName("PageStyles").getByName("Standard")
         assert reloaded_style.getPropertyValue("FirstIsShared") is True
         assert reloaded_style.getPropertyValue("HeaderIsShared") is True
-        initial_wm = [
-            s.getName()
-            for s in iter_draw_shapes(reloaded.getDrawPage())
-            if s.getName().startswith("PowerPlusWaterMarkObject")
-        ]
+        initial_wm = [s.getName() for s in iter_draw_shapes(reloaded.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
         assert len(initial_wm) > 1, initial_wm
 
         reloaded_ctx = TestingFactory.create_context(doc=reloaded, ctx=ctx)
@@ -231,17 +180,10 @@ def test_remove_watermark_clears_inactive_first_and_even_headers_uno(ctx: Any, d
         assert rem["status"] == "ok", rem
         assert rem["watermark"] is None
 
-        remaining_wm = [
-            s.getName()
-            for s in iter_draw_shapes(reloaded.getDrawPage())
-            if s.getName().startswith("PowerPlusWaterMarkObject")
-        ]
+        remaining_wm = [s.getName() for s in iter_draw_shapes(reloaded.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
         assert remaining_wm == [], remaining_wm
 
-        reloaded.storeToURL(
-            uno.systemPathToFileUrl(out_docx),
-            (create_property_value("FilterName", "MS Word 2007 XML"),),
-        )
+        reloaded.storeToURL(uno.systemPathToFileUrl(out_docx), (create_property_value("FilterName", "MS Word 2007 XML"),))
         with zipfile.ZipFile(out_docx, "r") as zf:
             header_names = [n for n in zf.namelist() if n.startswith("word/header") and n.endswith(".xml")]
             for name in header_names:
@@ -249,11 +191,7 @@ def test_remove_watermark_clears_inactive_first_and_even_headers_uno(ctx: Any, d
 
         reloaded_style.setPropertyValue("FirstIsShared", False)
         reloaded_style.setPropertyValue("HeaderIsShared", False)
-        unshared_wm = [
-            s.getName()
-            for s in iter_draw_shapes(reloaded.getDrawPage())
-            if s.getName().startswith("PowerPlusWaterMarkObject")
-        ]
+        unshared_wm = [s.getName() for s in iter_draw_shapes(reloaded.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
         assert unshared_wm == [], unshared_wm
         got = PageGetWatermark().execute(reloaded_ctx)
         assert got["status"] == "ok", got
@@ -283,13 +221,7 @@ def test_set_watermark_updates_inactive_first_and_even_headers_uno(ctx: Any, doc
     standard.setPropertyValue("HeaderIsShared", True)
     standard.setPropertyValue("FirstIsShared", True)
 
-    inactive = [
-        s
-        for s in iter_draw_shapes(doc.getDrawPage())
-        if s.getName().startswith("PowerPlusWaterMarkObject")
-        and s.getAnchor() is not None
-        and s.getAnchor().getText() is None
-    ]
+    inactive = [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject") and s.getAnchor() is not None and s.getAnchor().getText() is None]
     assert len(inactive) == 2
 
     text_body = doc.getText()
@@ -298,28 +230,16 @@ def test_set_watermark_updates_inactive_first_and_even_headers_uno(ctx: Any, doc
         text_body.getEnd().setPropertyValue("BreakType", PAGE_BEFORE)
 
     doc.getUndoManager().clear()
-    res = PageSetWatermark().execute(
-        tool_ctx,
-        text="FINAL",
-        font="DejaVu Serif",
-        angle=30,
-        color="#ff0000",
-        transparency=30,
-    )
+    res = PageSetWatermark().execute(tool_ctx, text="FINAL", font="DejaVu Serif", angle=30, color="#ff0000", transparency=30)
     assert res["status"] == "ok", res
     assert doc.getUndoManager().getAllUndoActionTitles() == ()
 
     fd_docx, docx_path = tempfile.mkstemp(suffix=".docx")
     os.close(fd_docx)
     try:
-        doc.storeToURL(
-            uno.systemPathToFileUrl(docx_path),
-            (create_property_value("FilterName", "MS Word 2007 XML"),),
-        )
+        doc.storeToURL(uno.systemPathToFileUrl(docx_path), (create_property_value("FilterName", "MS Word 2007 XML"),))
         with zipfile.ZipFile(docx_path, "r") as zf:
-            header_names = sorted(
-                n for n in zf.namelist() if n.startswith("word/header") and n.endswith(".xml")
-            )
+            header_names = sorted(n for n in zf.namelist() if n.startswith("word/header") and n.endswith(".xml"))
             assert len(header_names) == 3, header_names
             for name in header_names:
                 xml = zf.read(name).decode("utf-8", errors="ignore")
@@ -333,19 +253,11 @@ def test_set_watermark_updates_inactive_first_and_even_headers_uno(ctx: Any, doc
         standard.setPropertyValue("FirstIsShared", False)
         doc.getCurrentController().getViewCursor().gotoEnd(False)
 
-        wm_shapes = [
-            s
-            for s in iter_draw_shapes(doc.getDrawPage())
-            if s.getName().startswith("PowerPlusWaterMarkObject")
-        ]
+        wm_shapes = [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
         by_header: dict[str, Any] = {}
         for prop_name in ("HeaderText", "HeaderTextFirst", "HeaderTextLeft"):
             hdr_text = standard.getPropertyValue(prop_name)
-            matches = [
-                s
-                for s in wm_shapes
-                if s.getAnchor() is not None and s.getAnchor().getText() == hdr_text
-            ]
+            matches = [s for s in wm_shapes if s.getAnchor() is not None and s.getAnchor().getText() == hdr_text]
             assert len(matches) == 1, (prop_name, matches)
             shape = matches[0]
             assert shape.getString() == "FINAL", prop_name
@@ -377,12 +289,7 @@ def _make_inactive_watermarks(doc: Any, ctx: Any) -> tuple[Any, Any]:
 
     standard.setPropertyValue("HeaderIsShared", True)
     standard.setPropertyValue("FirstIsShared", True)
-    assert any(
-        s.getName().startswith("PowerPlusWaterMarkObject")
-        and s.getAnchor() is not None
-        and s.getAnchor().getText() is None
-        for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert any(s.getName().startswith("PowerPlusWaterMarkObject") and s.getAnchor() is not None and s.getAnchor().getText() is None for s in iter_draw_shapes(doc.getDrawPage()))
     return standard, tool_ctx
 
 
@@ -402,11 +309,7 @@ def test_remove_watermark_undo_brings_back_no_copy_uno(ctx: Any, doc: Any) -> No
 
     standard.setPropertyValue("HeaderIsShared", False)
     standard.setPropertyValue("FirstIsShared", False)
-    wm_shapes = [
-        s.getName()
-        for s in iter_draw_shapes(doc.getDrawPage())
-        if s.getName().startswith("PowerPlusWaterMarkObject")
-    ]
+    wm_shapes = [s.getName() for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("PowerPlusWaterMarkObject")]
     assert wm_shapes == [], wm_shapes
     got = PageGetWatermark().execute(tool_ctx)
     assert got["status"] == "ok", got
@@ -437,9 +340,7 @@ def test_remove_watermark_with_all_headers_off_clears_undo_uno(ctx: Any, doc: An
     rem = PageSetWatermark().execute(tool_ctx, text="")
     assert rem["status"] == "ok", rem
     assert undo_mgr.getAllUndoActionTitles() == ()
-    assert not any(
-        s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert not any(s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage()))
 
     text_body = doc.getText()
     text_body.insertString(text_body.getEnd(), "after", False)
@@ -463,9 +364,7 @@ def test_remove_watermark_inside_open_undo_context_uno(ctx: Any, doc: Any) -> No
         undo_mgr.leaveUndoContext()
 
     assert undo_mgr.isUndoPossible() is False
-    assert not any(
-        s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage())
-    )
+    assert not any(s.getName().startswith("PowerPlusWaterMarkObject") for s in iter_draw_shapes(doc.getDrawPage()))
 
 
 @native_test

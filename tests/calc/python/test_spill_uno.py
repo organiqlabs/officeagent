@@ -16,13 +16,7 @@ from com.sun.star.table.CellContentType import EMPTY
 
 from plugin.calc.python.formula_locator_cache import FormulaOrigin, is_matching_py_formula
 from plugin.calc.python.sheet_modify import ensure_sheet_modify_listener, flush_sheet_modify_pass_for_tests
-from plugin.calc.python.spill import (
-    SPILL_CLEAR_FLAGS,
-    PreparedSpill,
-    perform_deferred_spill,
-    prepare_auto_spill,
-    queue_deferred_spill_write,
-)
+from plugin.calc.python.spill import SPILL_CLEAR_FLAGS, PreparedSpill, perform_deferred_spill, prepare_auto_spill, queue_deferred_spill_write
 from plugin.calc.python.workbook_state import WorkbookState
 from plugin.doc.udprops import get_document_property
 from plugin.testing_runner import native_test
@@ -61,31 +55,13 @@ def test_blocked_respill_clears_previous_cells_uno(ctx, doc):
     assert st is not None
     key = st.key
     try:
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
         assert sheet.getCellByPosition(0, 1).getValue() == 2.0
         assert sheet.getCellByPosition(0, 2).getValue() == 3.0
 
         # Block row 3 (A4) and try to spill 4 rows via late-collision path.
         sheet.getCellByPosition(0, 3).setValue(7.0)
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3], [4]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3], [4]], doc=doc, sheet=sheet, code=code, key=key)
 
         assert sheet.getCellByPosition(0, 1).getType() == EMPTY
         assert sheet.getCellByPosition(0, 2).getType() == EMPTY
@@ -97,25 +73,9 @@ def test_blocked_respill_clears_previous_cells_uno(ctx, doc):
 
         # Prepare-time release path: spill 3 rows again, then block and flush debounce token.
         sheet.getCellByPosition(0, 3).setString("")
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
         sheet.getCellByPosition(0, 3).setValue(8.0)
-        res = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0),
-            code,
-            [[1], [2], [3], [4]],
-        )
+        res = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0), code, [[1], [2], [3], [4]])
         assert res == "#SPILL!"
         st.debounce.flush_for_tests(f"spill:{sheet_name}:0:0")
         assert sheet.getCellByPosition(0, 1).getType() == EMPTY
@@ -139,28 +99,10 @@ def test_blocked_respill_protected_sheet_keeps_record_uno(ctx, doc):
     assert st is not None
     key = st.key
     try:
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
         sheet.getCellByPosition(0, 3).setValue(7.0)
         sheet.protect("")
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3], [4]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3], [4]], doc=doc, sheet=sheet, code=code, key=key)
 
         # Protected cells cannot be cleared; record keeps ownership (rows == 3).
         assert sheet.getCellByPosition(0, 1).getValue() == 2.0
@@ -172,16 +114,7 @@ def test_blocked_respill_protected_sheet_keeps_record_uno(ctx, doc):
         # After unprotecting and freeing A4, the formula can reclaim its cells.
         sheet.unprotect("")
         sheet.getCellByPosition(0, 3).setString("")
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3], [4]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3], [4]], doc=doc, sheet=sheet, code=code, key=key)
         assert sheet.getCellByPosition(0, 1).getValue() == 2.0
         assert sheet.getCellByPosition(0, 2).getValue() == 3.0
         assert sheet.getCellByPosition(0, 3).getValue() == 4.0
@@ -204,16 +137,7 @@ def test_row_insert_then_immediate_recalc_respills_uno(ctx, doc):
     assert st is not None
     key = st.key
     try:
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
         ensure_sheet_modify_listener(ctx, doc, sheet)
         st.flush_spill_registry()
         saved_before = get_document_property(doc, "WriterAgentSpillRegistry", "")
@@ -222,14 +146,7 @@ def test_row_insert_then_immediate_recalc_respills_uno(ctx, doc):
         st.debounce.cancel(f"sheet:{sheet_name}")
         origin_cell = sheet.getCellByPosition(0, 1)
         grid4 = [[10], [20], [30], [40]]
-        prepared = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, sheet_name, 1, 0),
-            code,
-            grid4,
-        )
+        prepared = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 1, 0), code, grid4)
         assert isinstance(prepared, PreparedSpill)
         assert get_document_property(doc, "WriterAgentSpillRegistry", "") == saved_before
 
@@ -248,27 +165,13 @@ def test_row_insert_then_immediate_recalc_respills_uno(ctx, doc):
         sheet.getRows().insertByIndex(0, 1)
         st.debounce.cancel(f"sheet:{sheet_name}")
         grid_a = [[100], [200], [300], [400]]
-        prep_a = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, sheet.getCellByPosition(0, 2), sheet_name, 2, 0),
-            code,
-            grid_a,
-        )
+        prep_a = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 2), sheet_name, 2, 0), code, grid_a)
         assert isinstance(prep_a, PreparedSpill)
         queue_deferred_spill_write(st, doc, prep_a, grid_a)
         sheet.getRows().insertByIndex(0, 1)
         st.debounce.cancel(f"sheet:{sheet_name}")
         grid_two = [[101], [202], [303], [404]]
-        prep_b = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, sheet.getCellByPosition(0, 3), sheet_name, 3, 0),
-            code,
-            grid_two,
-        )
+        prep_b = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 3), sheet_name, 3, 0), code, grid_two)
         assert isinstance(prep_b, PreparedSpill)
         queue_deferred_spill_write(st, doc, prep_b, grid_two)
         st.debounce.flush_for_tests(f"spill:{sheet_name}:2:0")
@@ -280,14 +183,7 @@ def test_row_insert_then_immediate_recalc_respills_uno(ctx, doc):
         sheet.getRows().removeByIndex(0, 2)
         st.debounce.cancel(f"sheet:{sheet_name}")
         grid_del = [[7], [8], [9]]
-        prep_del = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, sheet.getCellByPosition(0, 1), sheet_name, 1, 0),
-            code,
-            grid_del,
-        )
+        prep_del = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 1), sheet_name, 1, 0), code, grid_del)
         assert isinstance(prep_del, PreparedSpill)
         queue_deferred_spill_write(st, doc, prep_del, grid_del)
         st.debounce.flush_for_tests(f"spill:{sheet_name}:1:0")
@@ -309,16 +205,7 @@ def test_row_insert_pass_first_then_recalc_write_uno(ctx, doc):
     assert st is not None
     key = st.key
     try:
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            [[1], [2], [3]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
         ensure_sheet_modify_listener(ctx, doc, sheet)
         st.flush_spill_registry()
         saved_before = get_document_property(doc, "WriterAgentSpillRegistry", "")
@@ -327,14 +214,7 @@ def test_row_insert_pass_first_then_recalc_write_uno(ctx, doc):
         st.debounce.cancel(f"sheet:{sheet_name}")
         origin_cell = sheet.getCellByPosition(0, 1)
         grid4 = [[10], [20], [30], [40]]
-        prepared = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, sheet_name, 1, 0),
-            code,
-            grid4,
-        )
+        prepared = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 1, 0), code, grid4)
         assert isinstance(prepared, PreparedSpill)
         assert get_document_property(doc, "WriterAgentSpillRegistry", "") == saved_before
 
@@ -374,12 +254,8 @@ def test_adjacent_spills_survive_row_insert_recalc_uno(ctx, doc):
 
         sheet.getRows().insertByIndex(0, 1)
         st.debounce.cancel(f"sheet:{sheet_name}")
-        prep_a = prepare_auto_spill(
-            ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 1), sheet_name, 1, 0), code_a, [[10, 20]]
-        )
-        prep_b = prepare_auto_spill(
-            ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 2), sheet_name, 2, 0), code_b, [[30, 40, 50]]
-        )
+        prep_a = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 1), sheet_name, 1, 0), code_a, [[10, 20]])
+        prep_b = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(0, 2), sheet_name, 2, 0), code_b, [[30, 40, 50]])
         assert isinstance(prep_a, PreparedSpill)
         assert isinstance(prep_b, PreparedSpill)
         queue_deferred_spill_write(st, doc, prep_a, [[10, 20]])
@@ -420,18 +296,8 @@ def test_cut_formula_does_not_take_over_user_cells_uno(ctx, doc):
         assert st.used_ends[sheet_name] == (9, 5)
 
         sheet.getCellByPosition(3, 5).setValue(500.0)  # D6
-        sheet.moveRange(
-            sheet.getCellByPosition(3, 4).getCellAddress(),
-            sheet.getCellRangeByPosition(0, 4, 0, 4).getRangeAddress(),
-        )
-        res = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, sheet.getCellByPosition(3, 4), sheet_name, 4, 3),
-            code,
-            [[1], [2], [3]],
-        )
+        sheet.moveRange(sheet.getCellByPosition(3, 4).getCellAddress(), sheet.getCellRangeByPosition(0, 4, 0, 4).getRangeAddress())
+        res = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, sheet.getCellByPosition(3, 4), sheet_name, 4, 3), code, [[1], [2], [3]])
         assert res == "#SPILL!"
         st.debounce.flush_for_tests(f"spill:{sheet_name}:4:3")
         assert sheet.getCellByPosition(0, 5).getValue() == 2.0
@@ -478,16 +344,7 @@ def test_paste_with_blank_corner_keeps_pasted_table_uno(ctx, doc):
     key = st.key
     try:
         ensure_sheet_modify_listener(ctx, doc, sheet)
-        perform_deferred_spill(
-            sheet_name,
-            4,
-            0,
-            [[1, 2], [3, 4], [5, 6]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=key,
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[1, 2], [3, 4], [5, 6]], doc=doc, sheet=sheet, code=code, key=key)
         assert (sheet_name, 4, 0) in st.spills
         st.used_ends[sheet_name] = (30, 9)
 
@@ -498,10 +355,7 @@ def test_paste_with_blank_corner_keeps_pasted_table_uno(ctx, doc):
         sheet.getCellByPosition(3, 6).setString("Bob")
         sheet.getCellByPosition(4, 6).setValue(20.0)
 
-        sheet.copyRange(
-            sheet.getCellByPosition(0, 4).getCellAddress(),
-            sheet.getCellRangeByPosition(3, 4, 4, 6).getRangeAddress(),
-        )
+        sheet.copyRange(sheet.getCellByPosition(0, 4).getCellAddress(), sheet.getCellRangeByPosition(3, 4, 4, 6).getRangeAddress())
         flush_sheet_modify_pass_for_tests(ctx, doc, sheet, sheet_name=sheet_name)
 
         assert (sheet_name, 4, 0) not in st.spills
@@ -530,9 +384,7 @@ def test_delete_cells_up_keeps_pulled_values_uno(ctx, doc):
 
         # Case 1: Delete Cells UP pulls empty A6 and user B6:C6=(100, 200) into row 5.
         sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key)
         assert (sheet_name, 4, 0) in st.spills
         assert sheet.getCellByPosition(1, 4).getValue() == 2.0
         sheet.getCellByPosition(1, 5).setValue(100.0)
@@ -550,9 +402,7 @@ def test_delete_cells_up_keeps_pulled_values_uno(ctx, doc):
         # Case 2: Delete Cells UP pulls =PY("other") into A5 and user B6:C6=(300, 400) into row 5.
         sheet.getCellRangeByPosition(0, 4, 2, 5).clearContents(SPILL_CLEAR_FLAGS)
         sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key)
         assert (sheet_name, 4, 0) in st.spills
         assert sheet.getCellByPosition(1, 4).getValue() == 2.0
         sheet.getCellByPosition(0, 5).setFormula('=PY("other")')
@@ -584,9 +434,7 @@ def test_delete_cells_up_then_respill_keeps_pulled_values_uno(ctx, doc):
     try:
         ensure_sheet_modify_listener(ctx, doc, sheet)
         sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code=code, key=key)
         assert (sheet_name, 4, 0) in st.spills
         sheet.getCellByPosition(0, 5).setFormula('=PY("other")')
         sheet.getCellByPosition(1, 5).setValue(100.0)
@@ -595,9 +443,7 @@ def test_delete_cells_up_then_respill_keeps_pulled_values_uno(ctx, doc):
 
         sheet.removeRange(sheet.getCellRangeByPosition(0, 4, 2, 4).getRangeAddress(), UP)
         # Respill runs before the modify pass.
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[7, 8, 9]], doc=doc, sheet=sheet, code="other", key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[7, 8, 9]], doc=doc, sheet=sheet, code="other", key=key)
         flush_sheet_modify_pass_for_tests(ctx, doc, sheet, sheet_name=sheet_name)
 
         assert (sheet_name, 4, 0) not in st.spills
@@ -618,9 +464,7 @@ def test_row_insert_respill_of_neighbour_formula_keeps_user_cells_uno(ctx, doc):
         ensure_sheet_modify_listener(ctx, doc, sheet)
         # x at A5 (row 4) has spilled; y at A4 (row 3) is blocked by user data in B4:C4.
         sheet.getCellByPosition(0, 4).setFormula('=PY("x")')
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code="x", key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[1, 2, 3]], doc=doc, sheet=sheet, code="x", key=key)
         assert (sheet_name, 4, 0) in st.spills
         sheet.getCellByPosition(0, 3).setFormula('=PY("y")')
         sheet.getCellByPosition(1, 3).setValue(100.0)
@@ -629,9 +473,7 @@ def test_row_insert_respill_of_neighbour_formula_keeps_user_cells_uno(ctx, doc):
 
         # Insert row above row 4: y shifts to A5 (row 4), x shifts to A6 (row 5).
         sheet.getRows().insertByIndex(3, 1)
-        perform_deferred_spill(
-            sheet_name, 4, 0, [[7, 8, 9]], doc=doc, sheet=sheet, code="y", key=key
-        )
+        perform_deferred_spill(sheet_name, 4, 0, [[7, 8, 9]], doc=doc, sheet=sheet, code="y", key=key)
         flush_sheet_modify_pass_for_tests(ctx, doc, sheet, sheet_name=sheet_name)
 
         assert (sheet_name, 4, 0) not in st.spills
@@ -657,9 +499,7 @@ def test_constant_or_formula_over_origin_leaves_block_uno(ctx, doc):
             sheet.getCellRangeByPosition(0, 4, 0, 6).clearContents(SPILL_CLEAR_FLAGS)
             code = f"result = [1, 2, {replacement!r}]"
             sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-            perform_deferred_spill(
-                sheet_name, 4, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key
-            )
+            perform_deferred_spill(sheet_name, 4, 0, [[1], [2], [3]], doc=doc, sheet=sheet, code=code, key=key)
             assert (sheet_name, 4, 0) in st.spills
             assert sheet.getCellByPosition(0, 5).getValue() == 2.0
             st.used_ends[sheet_name] = (30, 9)
@@ -751,14 +591,7 @@ def test_row_delete_through_spill_body_keeps_shifted_user_data_uno(ctx, doc):
         st.debounce.cancel(f"sheet:{sheet_name}")
 
         # Recalc before the modify pass must block and preserve shifted user data.
-        res = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0),
-            code,
-            [[1], [2], [3]],
-        )
+        res = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0), code, [[1], [2], [3]])
         assert res == "#SPILL!"
         st.debounce.flush_for_tests(f"spill:{sheet_name}:0:0")
         assert sheet.getCellByPosition(0, 1).getType() == EMPTY
@@ -804,9 +637,7 @@ def test_row_delete_through_spill_body_with_nothing_below_refills_uno(ctx, doc):
         # Delete middle row: C1:C2 survives and refills on recalc before or after the pass.
         sheet.getRows().removeByIndex(1, 1)
         st.debounce.cancel(f"sheet:{sheet_name}")
-        prep = prepare_auto_spill(
-            ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 2), code, [[10], [20]]
-        )
+        prep = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 2), code, [[10], [20]])
         assert isinstance(prep, PreparedSpill)
         perform_deferred_spill(sheet_name, 0, 2, [[10], [20]], doc=doc, sheet=sheet, code=code, key=key)
         flush_sheet_modify_pass_for_tests(ctx, doc, sheet, sheet_name=sheet_name)
@@ -836,9 +667,7 @@ def test_row_delete_shifts_dependent_user_formula_into_spill_body_uno(ctx, doc):
         # Delete row 2: =A1*2 shifts into A3 inside the old spill rectangle.
         sheet.getRows().removeByIndex(1, 1)
         st.debounce.cancel(f"sheet:{sheet_name}")
-        res = prepare_auto_spill(
-            ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0), code, [[1], [2], [3]]
-        )
+        res = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0), code, [[1], [2], [3]])
         assert res == "#SPILL!"
         st.debounce.flush_for_tests(f"spill:{sheet_name}:0:0")
         assert sheet.getCellByPosition(0, 2).getFormula() == "=A1*2"
@@ -904,14 +733,7 @@ def test_col_delete_through_spill_body_keeps_shifted_user_data_uno(ctx, doc):
         assert (st.spills[(sheet_name, 0, 0)].rows, st.spills[(sheet_name, 0, 0)].cols) == (1, 2)
         assert sheet.getCellByPosition(1, 0).getValue() == 3.0
         assert sheet.getCellByPosition(2, 0).getValue() == 888.0
-        res = prepare_auto_spill(
-            ctx,
-            doc,
-            st,
-            FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0),
-            code,
-            [[1, 2, 3]],
-        )
+        res = prepare_auto_spill(ctx, doc, st, FormulaOrigin(sheet, origin_cell, sheet_name, 0, 0), code, [[1, 2, 3]])
         assert res == "#SPILL!"
         assert sheet.getCellByPosition(2, 0).getValue() == 888.0
         perform_deferred_spill(sheet_name, 0, 0, [[10, 20]], doc=doc, sheet=sheet, code=code, key=key)

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """TOC outline fixture with 40 entries for eval-1 benchmark tasks."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,20 +25,10 @@ def _generate_fixture_rows() -> list[FixtureRow]:
     rows: list[FixtureRow] = []
     for ch in range(1, 9):
         ch_title = f"Chapter {ch} Title"
-        rows.append(FixtureRow(
-            title=ch_title,
-            level=1,
-            url=f"#{ch}.{ch_title}|outline",
-            page=1 if ch == 1 else 2,
-        ))
+        rows.append(FixtureRow(title=ch_title, level=1, url=f"#{ch}.{ch_title}|outline", page=1 if ch == 1 else 2))
         for s in range(1, 5):
             sec_title = f"Section {ch}.{s} Topic"
-            rows.append(FixtureRow(
-                title=sec_title,
-                level=2,
-                url=f"#{ch}.{s}.{sec_title}|outline",
-                page=2,
-            ))
+            rows.append(FixtureRow(title=sec_title, level=2, url=f"#{ch}.{s}.{sec_title}|outline", page=2))
     return rows
 
 
@@ -135,9 +126,7 @@ def build_toc_fixture(doc: Any, execute_tool: Callable[[str, dict[str, Any]], An
         if style.startswith("Contents ") and style != "Contents Heading":
             toc_paras.append(p)
 
-    assert len(toc_paras) == len(FIXTURE_ROWS), (
-        f"Expected {len(FIXTURE_ROWS)} TOC paragraphs, got {len(toc_paras)}"
-    )
+    assert len(toc_paras) == len(FIXTURE_ROWS), f"Expected {len(FIXTURE_ROWS)} TOC paragraphs, got {len(toc_paras)}"
 
     painted = 0
     for para, row in zip(toc_paras, FIXTURE_ROWS):

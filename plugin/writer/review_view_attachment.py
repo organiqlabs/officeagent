@@ -376,12 +376,7 @@ def install(ctx: Any) -> None:
     with _lock:
         if _doc_listener is not None:
             return
-    listener = install_view_doc_listener(
-        ctx,
-        _register_after_scratch_loads,
-        "review_view_attachment",
-        on_unload=_on_document_unload,
-    )
+    listener = install_view_doc_listener(ctx, _register_after_scratch_loads, "review_view_attachment", on_unload=_on_document_unload)
     if listener is not None:
         with _lock:
             _doc_listener = listener

@@ -9,13 +9,7 @@ import os
 from plugin.draw.shapes import UpsertShape
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from plugin.writer.specialized.textframes import (
-    FrameDelete,
-    FrameGetInfo,
-    FrameInsert,
-    FrameList,
-    FrameSetProperties,
-)
+from plugin.writer.specialized.textframes import FrameDelete, FrameGetInfo, FrameInsert, FrameList, FrameSetProperties
 from plugin.writer.structural import GetPageObjects
 from tests.writer.docx_objects_fixture import build_docx_objects_doc, build_grouped_text_boxes
 from com.sun.star.awt import Size
@@ -33,15 +27,7 @@ def test_frame_insert_list_delete_uno(ctx, doc):
     cur.gotoStart(False)
     text.insertString(cur, "Body text for frame anchor.", False)
 
-    ins = FrameInsert().execute(
-        tool_ctx,
-        target="beginning",
-        name="AgentFrame",
-        text="Inside the frame",
-        width_mm=80.0,
-        height_mm=30.0,
-        anchor_type=0,
-    )
+    ins = FrameInsert().execute(tool_ctx, target="beginning", name="AgentFrame", text="Inside the frame", width_mm=80.0, height_mm=30.0, anchor_type=0)
     assert ins.get("status") == "ok", ins
     assert ins.get("frame_name") == "AgentFrame"
 
@@ -132,16 +118,12 @@ def test_frame_delete_page_anchored_uno(ctx, doc):
 @with_native_doc("writer")
 def test_frame_delete_warns_when_recording_and_not_when_off_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    FrameInsert().execute(
-        tool_ctx, target="beginning", name="RecFrame", text="A", width_mm=40.0, height_mm=20.0, anchor_type=0
-    )
+    FrameInsert().execute(tool_ctx, target="beginning", name="RecFrame", text="A", width_mm=40.0, height_mm=20.0, anchor_type=0)
     del_off = FrameDelete().execute(tool_ctx, name="RecFrame")
     assert del_off["status"] == "ok"
     assert "tracked" not in del_off and "warning" not in del_off
 
-    FrameInsert().execute(
-        tool_ctx, target="beginning", name="RecFrame2", text="B", width_mm=40.0, height_mm=20.0, anchor_type=0
-    )
+    FrameInsert().execute(tool_ctx, target="beginning", name="RecFrame2", text="B", width_mm=40.0, height_mm=20.0, anchor_type=0)
     doc.setPropertyValue("RecordChanges", True)
     try:
         del_on = FrameDelete().execute(tool_ctx, name="RecFrame2")
@@ -162,18 +144,14 @@ def test_frame_insert_as_char_and_paragraph_while_recording_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res_inline = FrameInsert().execute(
-            tool_ctx, target="beginning", name="InlineFrame", text="InlineText", width_mm=40.0, height_mm=20.0, anchor_type=1
-        )
+        res_inline = FrameInsert().execute(tool_ctx, target="beginning", name="InlineFrame", text="InlineText", width_mm=40.0, height_mm=20.0, anchor_type=1)
         assert res_inline["status"] == "ok"
         assert res_inline["tracked"] is True and res_inline["pending_review"] is True
         assert doc.getTextFrames().hasByName("InlineFrame")
         execute_dispatch(ctx, doc.getCurrentController(), ".uno:RejectAllTrackedChanges")
         assert not doc.getTextFrames().hasByName("InlineFrame")
 
-        res_para = FrameInsert().execute(
-            tool_ctx, target="beginning", name="ParaFrame", text="KeepMe", width_mm=40.0, height_mm=20.0, anchor_type=0
-        )
+        res_para = FrameInsert().execute(tool_ctx, target="beginning", name="ParaFrame", text="KeepMe", width_mm=40.0, height_mm=20.0, anchor_type=0)
         assert res_para["status"] == "ok"
         assert res_para["tracked"] is False and "warning" in res_para
         assert "pending_review" not in res_para
@@ -201,16 +179,7 @@ def test_frame_insert_page_anchor_uses_target_page_uno(ctx, doc):
     vc.gotoRange(text.getStart(), False)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = FrameInsert().execute(
-        tool_ctx,
-        target="search",
-        old_content="PAGE_TWO_MARKER",
-        name="Page2Frame",
-        text="Frame on page 2",
-        width_mm=80.0,
-        height_mm=30.0,
-        anchor_type=2,
-    )
+    res = FrameInsert().execute(tool_ctx, target="search", old_content="PAGE_TWO_MARKER", name="Page2Frame", text="Frame on page 2", width_mm=80.0, height_mm=30.0, anchor_type=2)
     assert res.get("status") == "ok", res
     assert res.get("anchor_type") == 2
 
@@ -229,15 +198,7 @@ def test_frame_insert_page_anchor_uses_target_page_uno(ctx, doc):
 @with_native_doc("writer")
 def test_frame_insert_reports_real_anchor_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = FrameInsert().execute(
-        tool_ctx,
-        target="end",
-        name="FallbackFrame",
-        text="Body",
-        width_mm=80.0,
-        height_mm=30.0,
-        anchor_type=3,
-    )
+    res = FrameInsert().execute(tool_ctx, target="end", name="FallbackFrame", text="Body", width_mm=80.0, height_mm=30.0, anchor_type=3)
     assert res.get("status") == "ok", res
     assert res.get("anchor_type") == 0
     frame = doc.getTextFrames().getByName("FallbackFrame")
@@ -256,16 +217,7 @@ def test_frame_insert_record_mode_inline_and_anchored_search_uno(ctx, doc):
     save({"doc.agent_edit_review_mode": "record"})
     try:
         text.setString("hello INLINE world")
-        res_inline = FrameInsert().execute(
-            tool_ctx,
-            target="search",
-            old_content="INLINE",
-            name="RecInlineFrame",
-            text="Inside",
-            width_mm=40.0,
-            height_mm=20.0,
-            anchor_type=1,
-        )
+        res_inline = FrameInsert().execute(tool_ctx, target="search", old_content="INLINE", name="RecInlineFrame", text="Inside", width_mm=40.0, height_mm=20.0, anchor_type=1)
         assert res_inline["status"] == "ok", res_inline
         assert res_inline["tracked"] is True and res_inline["pending_review"] is True
         assert doc.getTextFrames().hasByName("RecInlineFrame")
@@ -274,16 +226,7 @@ def test_frame_insert_record_mode_inline_and_anchored_search_uno(ctx, doc):
         assert text.getString() == "hello INLINE world"
 
         text.setString("hello PARA world")
-        res_para = FrameInsert().execute(
-            tool_ctx,
-            target="search",
-            old_content="PARA",
-            name="RecParaFrame",
-            text="Inside",
-            width_mm=40.0,
-            height_mm=20.0,
-            anchor_type=0,
-        )
+        res_para = FrameInsert().execute(tool_ctx, target="search", old_content="PARA", name="RecParaFrame", text="Inside", width_mm=40.0, height_mm=20.0, anchor_type=0)
         assert res_para["status"] == "ok", res_para
         assert res_para["tracked"] is False and "warning" in res_para
         assert res_para["pending_review"] is True
@@ -310,16 +253,7 @@ def test_frame_insert_replacing_own_insertion_has_nothing_pending_uno(ctx, doc):
         text.insertString(cur, "PARA", False)
 
         tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-        res = FrameInsert().execute(
-            tool_ctx,
-            target="search",
-            old_content="PARA",
-            name="OwnInsertFrame",
-            text="Inside",
-            width_mm=40.0,
-            height_mm=20.0,
-            anchor_type=0,
-        )
+        res = FrameInsert().execute(tool_ctx, target="search", old_content="PARA", name="OwnInsertFrame", text="Inside", width_mm=40.0, height_mm=20.0, anchor_type=0)
         assert res["status"] == "ok", res
         assert res["tracked"] is False
         assert "pending_review" not in res
@@ -358,13 +292,7 @@ def test_docx_text_box_set_properties_refused_uno(ctx, doc):
         assert shape.getSize().Width == orig_size.Width
         assert shape.getSize().Height == orig_size.Height
 
-        up = UpsertShape().execute(
-            tctx,
-            action="edit",
-            index=res2["details"]["shape_index"],
-            width=9000,
-            height=5000,
-        )
+        up = UpsertShape().execute(tctx, action="edit", index=res2["details"]["shape_index"], width=9000, height=5000)
         assert up.get("status") == "ok", up
         new_shape_size = shape.getSize()
         assert abs(new_shape_size.Width - 9000) <= 20, new_shape_size.Width
@@ -429,7 +357,6 @@ def test_grouped_text_boxes_list_info_refuse_uno(ctx, doc):
         TestingFactory.close_doc(reloaded)
         if os.path.exists(docx_path):
             os.unlink(docx_path)
-
 
     desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     scratch = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())

@@ -19,8 +19,7 @@ _RAISE = object()  # marker: a redline whose RedlineIdentifier read should raise
 
 
 class _FakeRl:
-    def __init__(self, rid, raise_set=False, comment="", raise_comment=False, raise_revert=False,
-                 start=None, end=None, author="", redline_type="Insert"):
+    def __init__(self, rid, raise_set=False, comment="", raise_comment=False, raise_revert=False, start=None, end=None, author="", redline_type="Insert"):
         self._rid = rid
         self._author = author
         self._type = redline_type
@@ -66,8 +65,8 @@ class _MutateThenThrow(_FakeRl):
     def setPropertyValue(self, name, val):
         if val == "":
             raise RuntimeError("revert cannot clear it")  # revert fails WITHOUT clearing
-        self.comment = val                                # tag writes the token...
-        raise RuntimeError("set wrote then threw")        # ...then throws
+        self.comment = val  # tag writes the token...
+        raise RuntimeError("set wrote then threw")  # ...then throws
 
 
 class _FakeEnum:
@@ -112,6 +111,7 @@ def _redlines_doc(items, count=None, raise_enum=False, raise_count=False, raise_
 
 def test_snapshot_redline_ids_reliable_when_complete():
     from plugin.writer.review_scan import snapshot_redline_ids
+
     ids, ok = snapshot_redline_ids(_redlines_doc(["a", "b"]))
     assert ok is True and {key[0] for key in ids} == {"a", "b"}
 
@@ -120,24 +120,28 @@ def test_snapshot_redline_ids_unreliable_on_silent_truncation():
     # 1 redline enumerated but getCount() reports 2 -> a pre-existing redline may be unseen -> a later
     # edit's new-redline diff could misclassify it -> unreliable.
     from plugin.writer.review_scan import snapshot_redline_ids
+
     _, ok = snapshot_redline_ids(_redlines_doc(["a"], count=2))
     assert ok is False
 
 
 def test_snapshot_redline_ids_unreliable_on_unreadable_identifier():
     from plugin.writer.review_scan import snapshot_redline_ids
+
     _, ok = snapshot_redline_ids(_redlines_doc(["a", _RAISE]))
     assert ok is False
 
 
 def test_snapshot_redline_ids_unreliable_on_enum_error():
     from plugin.writer.review_scan import snapshot_redline_ids
+
     _, ok = snapshot_redline_ids(_redlines_doc(["a"], raise_enum=True))
     assert ok is False
 
 
 def test_snapshot_redline_ids_unreliable_on_count_error():
     from plugin.writer.review_scan import snapshot_redline_ids
+
     _, ok = snapshot_redline_ids(_redlines_doc(["a"], raise_count=True))
     assert ok is False
 
@@ -145,15 +149,18 @@ def test_snapshot_redline_ids_unreliable_on_count_error():
 def test_snapshot_redline_ids_unreliable_on_hasmore_error():
     # hasMoreElements() throwing must honor the (ids, False) contract, not propagate.
     from plugin.writer.review_scan import snapshot_redline_ids
+
     _, ok = snapshot_redline_ids(_redlines_doc(["a"], raise_hasmore=True))
     assert ok is False
 
 
 # ----------------------------------------------- _new_redlines_complete + _tag_new_redlines
 
+
 def test_new_redlines_complete_finds_new_when_complete():
     from plugin.writer.review_scan import new_redlines_since as _new_redlines_complete
     from plugin.writer.review_scan import snapshot_redline_ids
+
     before, _ok = snapshot_redline_ids(_redlines_doc(["old"]))
     new, ok = _new_redlines_complete(_redlines_doc(["old", "new1", "new2"]), before)
     assert ok is True and len(new) == 2
@@ -161,26 +168,30 @@ def test_new_redlines_complete_finds_new_when_complete():
 
 def test_new_redlines_complete_unreliable_on_silent_truncation():
     from plugin.writer.review_scan import new_redlines_since as _new_redlines_complete
+
     _, ok = _new_redlines_complete(_redlines_doc(["old", "new1"], count=3), {"old"})
     assert ok is False
 
 
 def test_new_redlines_complete_unreliable_on_unreadable_id():
     from plugin.writer.review_scan import new_redlines_since as _new_redlines_complete
+
     _, ok = _new_redlines_complete(_redlines_doc(["old", _RAISE]), {"old"})
     assert ok is False
 
 
 def test_new_redlines_complete_unreliable_on_hasmore_error():
     from plugin.writer.review_scan import new_redlines_since as _new_redlines_complete
+
     _, ok = _new_redlines_complete(_redlines_doc(["old"], raise_hasmore=True), {"old"})
     assert ok is False
 
 
 def test_tag_new_redlines_success_tags_all():
     from plugin.writer.edit_review import _tag_new_redlines
+
     rls = [_FakeRl("a"), _FakeRl("b")]
-    assert _tag_new_redlines(rls, "TOKEN") == (True, 0)   # success, no orphans
+    assert _tag_new_redlines(rls, "TOKEN") == (True, 0)  # success, no orphans
     assert all(r.comment == "TOKEN" for r in rls)
 
 
@@ -188,10 +199,11 @@ def test_tag_new_redlines_all_or_nothing_reverts_on_failure():
     # Tagging the second redline fails -> the first tag is REVERTED so the change is never half-tagged.
     # A CLEAN revert is (False, 0) -- failure, no orphan.
     from plugin.writer.edit_review import _tag_new_redlines
+
     rl1, rl2 = _FakeRl("a"), _FakeRl("b", raise_set=True)
     assert _tag_new_redlines([rl1, rl2], "TOKEN") == (False, 0)
-    assert rl1.comment == ""      # reverted (back to a fresh redline's empty comment)
-    assert rl2.comment == ""      # never tagged (set always raised)
+    assert rl1.comment == ""  # reverted (back to a fresh redline's empty comment)
+    assert rl2.comment == ""  # never tagged (set always raised)
 
 
 def test_tag_new_redlines_reports_orphan_count_when_revert_fails():
@@ -199,10 +211,11 @@ def test_tag_new_redlines_reports_orphan_count_when_revert_fails():
     # cannot remove the token -> (False, 1): failure with one orphan. success and the count are
     # SEPARATE so the caller can never read it as success.
     from plugin.writer.edit_review import _tag_new_redlines
+
     rl1, rl2 = _FakeRl("a", raise_revert=True), _FakeRl("b", raise_set=True)
     assert _tag_new_redlines([rl1, rl2], "TOKEN") == (False, 1)
-    assert rl1.comment == "TOKEN"   # still tagged -- the orphan
-    assert rl2.comment == ""        # never tagged (set always raised)
+    assert rl1.comment == "TOKEN"  # still tagged -- the orphan
+    assert rl2.comment == ""  # never tagged (set always raised)
 
 
 def test_tag_new_redlines_single_redline_orphan_is_failure_not_success():
@@ -212,8 +225,8 @@ def test_tag_new_redlines_single_redline_orphan_is_failure_not_success():
     from plugin.writer.edit_review import _tag_new_redlines
 
     rl = _MutateThenThrow("a")
-    assert _tag_new_redlines([rl], "TOKEN") == (False, 1)   # FAILURE, not (True, ...)
-    assert rl.comment == "TOKEN"                             # the orphan tag remains
+    assert _tag_new_redlines([rl], "TOKEN") == (False, 1)  # FAILURE, not (True, ...)
+    assert rl.comment == "TOKEN"  # the orphan tag remains
 
 
 def _anchor_pair(span_error=None):
@@ -241,13 +254,11 @@ def test_record_mutation_single_orphan_not_registered():
     session._active = True
     start, end = _anchor_pair()
     rl = _MutateThenThrow("a", start=start, end=end)
-    with _patch.object(session, "_redline_idents", return_value=(set(), True)), \
-         _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], True)), \
-         _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
+    with _patch.object(session, "_redline_idents", return_value=(set(), True)), _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], True)), _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
         result = session.record_mutation(lambda: "r")
 
     assert result == "r"
-    assert session.changes == []   # NOT registered -- the single-orphan failure isn't success
+    assert session.changes == []  # NOT registered -- the single-orphan failure isn't success
 
 
 def test_record_mutation_does_not_register_when_revert_leaves_orphan():
@@ -261,16 +272,15 @@ def test_record_mutation_does_not_register_when_revert_leaves_orphan():
     start, end = _anchor_pair()
     rl1 = _FakeRl("a", raise_revert=True, start=start, end=end)
     rl2 = _FakeRl("b", raise_set=True, start=start, end=end)
-    with _patch.object(session, "_redline_idents", return_value=(set(), True)), \
-         _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl1, rl2], True)), \
-         _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
+    with _patch.object(session, "_redline_idents", return_value=(set(), True)), _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl1, rl2], True)), _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
         result = session.record_mutation(lambda: "r")
 
     assert result == "r"
-    assert session.changes == []   # not registered despite the orphan
+    assert session.changes == []  # not registered despite the orphan
 
 
 # ---------------------------------------- _review_payload / _outcome honor pending reliability
+
 
 def test_review_payload_reports_pending_on_unreliable_snapshot():
     # An unreliable pending scan must report a non-listed change as "pending", never a guessed outcome
@@ -282,10 +292,9 @@ def test_review_payload_reports_pending_on_unreliable_snapshot():
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     session.changes = [ChangeRecord("t", "bm", "ACCEPTED", "REJECTED", "", "")]
-    with _patch.object(session, "_pending_tokens", return_value=(set(), False)), \
-         _patch.object(session, "_change_text_at_anchor", return_value="ACCEPTED"):
+    with _patch.object(session, "_pending_tokens", return_value=(set(), False)), _patch.object(session, "_change_text_at_anchor", return_value="ACCEPTED"):
         payload = session._review_payload(complete=False, timed_out=True)
-    assert payload["changes"][0]["outcome"] == "pending"   # NOT "accepted" -- snapshot unreliable
+    assert payload["changes"][0]["outcome"] == "pending"  # NOT "accepted" -- snapshot unreliable
 
 
 def test_outcome_when_anchor_is_gone():
@@ -323,11 +332,10 @@ def test_review_payload_header_and_outcomes_stay_consistent_on_unreliable_rescan
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     session.changes = [ChangeRecord("t", "bm", "ACCEPTED", "REJECTED", "", "")]
-    with _patch.object(session, "_pending_tokens", return_value=(set(), False)), \
-         _patch.object(session, "_change_text_at_anchor", return_value="ACCEPTED"):
+    with _patch.object(session, "_pending_tokens", return_value=(set(), False)), _patch.object(session, "_change_text_at_anchor", return_value="ACCEPTED"):
         payload = session._review_payload(complete=True, timed_out=False)
-    assert payload["complete"] is False                      # downgraded -- scan unreliable
-    assert payload["changes"][0]["outcome"] == "pending"     # header and body agree
+    assert payload["complete"] is False  # downgraded -- scan unreliable
+    assert payload["changes"][0]["outcome"] == "pending"  # header and body agree
 
 
 def test_outcome_ignores_edge_paragraph_breaks():
@@ -366,9 +374,7 @@ def test_record_mutation_does_not_tag_when_after_scan_incomplete():
 
     start, end = _anchor_pair()
     rl = _FakeRl("new", start=start, end=end)
-    with _patch.object(session, "_redline_idents", return_value=({"x"}, True)), \
-         _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], False)), \
-         _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
+    with _patch.object(session, "_redline_idents", return_value=({"x"}, True)), _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], False)), _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
         result = session.record_mutation(apply_fn)
 
     assert result == "r" and applied["n"] == 1 and session.changes == []
@@ -376,27 +382,26 @@ def test_record_mutation_does_not_tag_when_after_scan_incomplete():
 
 # ------------------------------------------- _pending_tokens reliability + wait_for_review fail-closed
 
+
 def test_pending_tokens_reliable_lists_only_session_tokens():
     # Pending is the intersection of this session's prefix with registered ChangeRecords.
     # An orphan tag (same prefix, never registered) must not appear: it has no review row.
     from plugin.writer.edit_review import ChangeRecord, EditReviewSession
+
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     mine = session_token_prefix(session.session_id) + "0"
     orphan = session_token_prefix(session.session_id) + "1"
     session.changes = [ChangeRecord(mine, "bm", "", "", "", "")]
-    session.doc = _redlines_doc([_FakeRl("i1", comment=mine),
-                                 _FakeRl("i2", comment=orphan),
-                                 _FakeRl("i3", comment="wa-review:other:0"),
-                                 _FakeRl("i4", comment="")])
+    session.doc = _redlines_doc([_FakeRl("i1", comment=mine), _FakeRl("i2", comment=orphan), _FakeRl("i3", comment="wa-review:other:0"), _FakeRl("i4", comment="")])
     pending, ok = session._pending_tokens()
-    assert ok is True and pending == {mine}   # orphan, other-session, and empty comments excluded
+    assert ok is True and pending == {mine}  # orphan, other-session, and empty comments excluded
 
 
 def test_pending_tokens_unreliable_on_silent_truncation():
     from plugin.writer.edit_review import EditReviewSession
-    session = EditReviewSession(_redlines_doc([_FakeRl("i1", comment="")], count=2), MagicMock(),
-                                enabled=True)
+
+    session = EditReviewSession(_redlines_doc([_FakeRl("i1", comment="")], count=2), MagicMock(), enabled=True)
     session._active = True
     _, ok = session._pending_tokens()
     assert ok is False
@@ -404,8 +409,8 @@ def test_pending_tokens_unreliable_on_silent_truncation():
 
 def test_pending_tokens_unreliable_on_unreadable_comment():
     from plugin.writer.edit_review import EditReviewSession
-    session = EditReviewSession(_redlines_doc([_FakeRl("i1", raise_comment=True)]), MagicMock(),
-                                enabled=True)
+
+    session = EditReviewSession(_redlines_doc([_FakeRl("i1", raise_comment=True)]), MagicMock(), enabled=True)
     session._active = True
     _, ok = session._pending_tokens()
     assert ok is False
@@ -426,12 +431,15 @@ def test_wait_for_review_not_complete_on_unreliable_pending():
     assert result["complete"] is False and result["timed_out"] is True
 
 
-@pytest.mark.parametrize(("author", "comment", "redline_type", "pending"), [
-    ("OfficeAgent", "", "Insert", True),                     # Undo then Redo brought the change back untagged
-    ("OfficeAgent (deletions)", "ask Bob", "Delete", True),  # the user rewrote the change comment
-    ("Alice", "", "Insert", False),                          # another author's redline next to the change
-    ("OfficeAgent", "", "ParagraphFormat", False),           # an untagged agent format redline
-])
+@pytest.mark.parametrize(
+    ("author", "comment", "redline_type", "pending"),
+    [
+        ("OfficeAgent", "", "Insert", True),  # Undo then Redo brought the change back untagged
+        ("OfficeAgent (deletions)", "ask Bob", "Delete", True),  # the user rewrote the change comment
+        ("Alice", "", "Insert", False),  # another author's redline next to the change
+        ("OfficeAgent", "", "ParagraphFormat", False),  # an untagged agent format redline
+    ],
+)
 def test_untagged_agent_redline_at_the_anchor_keeps_the_change_pending(author, comment, redline_type, pending):
     from plugin.writer.edit_review import ChangeRecord, EditReviewSession
 
@@ -441,9 +449,7 @@ def test_untagged_agent_redline_at_the_anchor_keeps_the_change_pending(author, c
     anchor = MagicMock()
     anchor.getText.return_value.compareRegionStarts.return_value = 0  # touching
     session.changes = [ChangeRecord(token, anchor, "NEW", "OLD", "", "")]
-    session.doc = _redlines_doc([
-        _FakeRl("r", comment=comment, author=author, redline_type=redline_type, start=MagicMock(), end=MagicMock())
-    ])
+    session.doc = _redlines_doc([_FakeRl("r", comment=comment, author=author, redline_type=redline_type, start=MagicMock(), end=MagicMock())])
     session.doc.getPropertyValue.return_value = b""  # RedlineProtectionKey: not protected
 
     assert session._pending_tokens() == ({token} if pending else set(), True)
@@ -464,10 +470,7 @@ def test_wait_for_review_orphan_token_does_not_block_after_registered_change_res
     registered = make_agent_token(session.session_id, 0)
     orphan = make_agent_token(session.session_id, 1)
     session.changes = [ChangeRecord(registered, None, "NEW", "OLD", "", "")]
-    session.doc = _redlines_doc([
-        _FakeRl("orphan", comment=orphan),
-        _FakeRl("user", comment="a user redline"),
-    ])
+    session.doc = _redlines_doc([_FakeRl("orphan", comment=orphan), _FakeRl("user", comment="a user redline")])
     result = session.wait_for_review(timeout=0.2, poll=0.05)
     assert result["complete"] is True
     assert result["timed_out"] is False
@@ -482,10 +485,7 @@ def test_wait_for_review_still_waits_on_open_registered_change_beside_orphan():
     registered = make_agent_token(session.session_id, 0)
     orphan = make_agent_token(session.session_id, 1)
     session.changes = [ChangeRecord(registered, None, "NEW", "OLD", "", "")]
-    session.doc = _redlines_doc([
-        _FakeRl("open", comment=registered),
-        _FakeRl("orphan", comment=orphan),
-    ])
+    session.doc = _redlines_doc([_FakeRl("open", comment=registered), _FakeRl("orphan", comment=orphan)])
     result = session.wait_for_review(timeout=0.0, poll=0.01)
     assert result["complete"] is False
     assert result["timed_out"] is True
@@ -500,12 +500,7 @@ def test_wait_for_review_aborts_when_still_reviewing_false():
     registered = make_agent_token(session.session_id, 0)
     session.changes = [ChangeRecord(registered, "", "NEW", "OLD", "", "")]
     session.doc = _redlines_doc([_FakeRl("open", comment=registered)])
-    result = session.wait_for_review(
-        timeout=0.2,
-        poll=0.01,
-        still_reviewing=lambda: False,
-        cancel=None,
-    )
+    result = session.wait_for_review(timeout=0.2, poll=0.01, still_reviewing=lambda: False, cancel=None)
     assert result["complete"] is False
     assert result["timed_out"] is False
 
@@ -518,12 +513,7 @@ def test_wait_for_review_still_reviewing_true_times_out():
     registered = make_agent_token(session.session_id, 0)
     session.changes = [ChangeRecord(registered, "", "NEW", "OLD", "", "")]
     session.doc = _redlines_doc([_FakeRl("open", comment=registered)])
-    result = session.wait_for_review(
-        timeout=0,
-        poll=0.01,
-        still_reviewing=lambda: True,
-        cancel=None,
-    )
+    result = session.wait_for_review(timeout=0, poll=0.01, still_reviewing=lambda: True, cancel=None)
     assert result["timed_out"] is True
 
 
@@ -561,14 +551,12 @@ def test_record_mutation_does_not_tag_when_before_snapshot_unreliable():
 
     start, end = _anchor_pair()
     rl = _FakeRl("new", start=start, end=end)
-    with _patch.object(session, "_redline_idents", return_value=(set(), False)), \
-         _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], True)), \
-         _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
+    with _patch.object(session, "_redline_idents", return_value=(set(), False)), _patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl], True)), _patch("plugin.writer.edit_review.string_skipping_redline", return_value=""):
         result = session.record_mutation(apply_fn)
 
-    assert result == "result"      # the edit ran
+    assert result == "result"  # the edit ran
     assert applied["n"] == 1
-    assert session.changes == []   # but nothing was registered/tagged
+    assert session.changes == []  # but nothing was registered/tagged
 
 
 def test_record_mutation_does_not_register_when_anchor_span_fails():
@@ -643,10 +631,7 @@ def test_next_registered_change_does_not_reuse_orphan_tag_index(failure_mode):
 
     if failure_mode == "mutate_then_throw":
         rl1 = _MutateThenThrow("a")
-        with (
-            patch.object(session, "_redline_idents", return_value=(set(), True)),
-            patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl1], True)),
-        ):
+        with patch.object(session, "_redline_idents", return_value=(set(), True)), patch("plugin.writer.review_scan.new_redlines_since", return_value=([rl1], True)):
             result1 = session.record_mutation(lambda: "r1")
     else:
         calls: list[str] = []
@@ -705,6 +690,7 @@ def test_next_registered_change_does_not_reuse_orphan_tag_index(failure_mode):
 
 # ----------------------------------------------- discard_changes_since (partial-batch rollback)
 
+
 def _session_with_changes(doc, tokens):
     from plugin.writer.edit_review import ChangeRecord, EditReviewSession
 
@@ -727,8 +713,8 @@ def test_discard_changes_since_noop_when_count_at_or_beyond_length():
     doc = MagicMock()
     session = _session_with_changes(doc, ["t0"])
 
-    session.discard_changes_since(1)   # nothing recorded after index 1
-    session.discard_changes_since(9)   # out of range
+    session.discard_changes_since(1)  # nothing recorded after index 1
+    session.discard_changes_since(9)  # out of range
     session.discard_changes_since(-1)  # guarded against negative slice
 
     assert [c.token for c in session.changes] == ["t0"]
@@ -783,21 +769,14 @@ def test_string_skipping_redline_unreadable_type_returns_prefix():
     # not the whole range string with deleted text glued in.
     from plugin.writer.edit_review import string_skipping_redline
 
-    span = _SkipRange([_SkipPara([
-        _SkipPortion("Text", text="keep"),
-        _SkipPortion("Redline", boom="RedlineType"),
-        _SkipPortion("Text", text="gone"),
-        _SkipPortion("Redline", "Delete"),
-    ])])
+    span = _SkipRange([_SkipPara([_SkipPortion("Text", text="keep"), _SkipPortion("Redline", boom="RedlineType"), _SkipPortion("Text", text="gone"), _SkipPortion("Redline", "Delete")])])
     assert string_skipping_redline(span, "Delete") == "keep"
 
 
 def test_string_skipping_redline_unreadable_portion_type_returns_prefix():
     from plugin.writer.edit_review import string_skipping_redline
 
-    span = _SkipRange([_SkipPara([
-        _SkipPortion("Text", text="keep", boom="TextPortionType"),
-    ])])
+    span = _SkipRange([_SkipPara([_SkipPortion("Text", text="keep", boom="TextPortionType")])])
     assert string_skipping_redline(span, "Delete") == ""
 
 
@@ -884,14 +863,7 @@ def test_record_mutation_failed_rollback_raises_rollback_failed():
     assert "apply boom" in str(exc_info.value)
 
 
-@pytest.mark.parametrize(
-    "has_ranges,foreign",
-    [
-        (False, False),
-        (True, False),
-        (True, True),
-    ],
-)
+@pytest.mark.parametrize("has_ranges,foreign", [(False, False), (True, False), (True, True)])
 def test_session_author_follows_format_ranges(has_ranges, foreign):
     from plugin.writer.edit_review import EditReviewSession
 
@@ -929,10 +901,7 @@ def test_left_tracked_changes_false_when_edit_left_no_redline():
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     keys = {("a", "Insert", "OfficeAgent", None, "")}
-    with (
-        patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, True)]),
-        patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
-    ):
+    with patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, True)]), patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)):
         session.record_mutation(lambda: None)
         assert session.left_tracked_changes() is False
 
@@ -944,10 +913,7 @@ def test_left_tracked_changes_true_for_untagged_stacked_redline():
     session._active = True
     before = {("a", "Insert", "Unknown Author", None, "")}
     after = before | {("a", "Delete", "OfficeAgent (deletions)", None, "")}
-    with (
-        patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True)]),
-        patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
-    ):
+    with patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True)]), patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)):
         session.record_mutation(lambda: None)
         assert session.changes == []
         assert session.left_tracked_changes() is True
@@ -959,10 +925,7 @@ def test_left_tracked_changes_true_on_unreliable_scan():
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     keys = {("a", "Insert", "OfficeAgent", None, "")}
-    with (
-        patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, False)]),
-        patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
-    ):
+    with patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, False)]), patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)):
         session.record_mutation(lambda: None)
         assert session.left_tracked_changes() is True
 
@@ -999,10 +962,7 @@ def test_left_tracked_changes_keeps_first_snapshot_across_mutations():
     session._active = True
     before = {("a", "Insert", "Unknown Author", None, "")}
     after = before | {("a", "Delete", "OfficeAgent (deletions)", None, "")}
-    with (
-        patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True), (after, True)]),
-        patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
-    ):
+    with patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True), (after, True)]), patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)):
         session.record_mutation(lambda: None)
         session.record_mutation(lambda: None)
         assert session.changes == []
@@ -1013,21 +973,23 @@ def test_string_skipping_redline_inside_content_control():
     from plugin.writer.edit_review import string_skipping_redline
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    para = FakeUnoPara([
-        FakeUnoPortion("Text", "xx "),
-        FakeUnoPortion(
-            "ContentControl",
-            inner=[
-                FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-                FakeUnoPortion("Text", "OLD"),
-                FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-                FakeUnoPortion("Redline", redline_type="Insert", is_start=True),
-                FakeUnoPortion("Text", "NEW"),
-                FakeUnoPortion("Redline", redline_type="Insert", is_start=False),
-            ],
-        ),
-        FakeUnoPortion("Text", " yy"),
-    ])
+    para = FakeUnoPara(
+        [
+            FakeUnoPortion("Text", "xx "),
+            FakeUnoPortion(
+                "ContentControl",
+                inner=[
+                    FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
+                    FakeUnoPortion("Text", "OLD"),
+                    FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
+                    FakeUnoPortion("Redline", redline_type="Insert", is_start=True),
+                    FakeUnoPortion("Text", "NEW"),
+                    FakeUnoPortion("Redline", redline_type="Insert", is_start=False),
+                ],
+            ),
+            FakeUnoPortion("Text", " yy"),
+        ]
+    )
     text_range = MagicMock()
     text_range.createEnumeration.side_effect = lambda: FakeUnoEnum([para])
 
@@ -1039,17 +1001,9 @@ def test_string_skipping_redline_across_paragraphs():
     from plugin.writer.edit_review import string_skipping_redline
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Start "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "gone1"),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Start "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "gone1")])
     p2 = FakeUnoPara([FakeUnoPortion("Text", "gone2")])
-    p3 = FakeUnoPara([
-        FakeUnoPortion("Text", "gone3 "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "End"),
-    ])
+    p3 = FakeUnoPara([FakeUnoPortion("Text", "gone3 "), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "End")])
     text_range = MagicMock()
     text_range.createEnumeration.side_effect = lambda: FakeUnoEnum([p1, p2, p3])
 
@@ -1061,51 +1015,11 @@ def test_string_skipping_redline_across_paragraphs():
 @pytest.mark.parametrize(
     ("make_paras", "skip_type", "expected"),
     [
-        (
-            lambda P, R: [
-                P([R("Text", "A"), R("Redline", redline_type="Delete", is_start=True)]),
-                P([R("Redline", redline_type="Delete", is_start=False), R("Text", "B")]),
-            ],
-            "Delete",
-            "AB",
-        ),
-        (
-            lambda P, R: [
-                P([R("Text", "A"), R("Redline", redline_type="Delete", is_start=True)]),
-                P([R("Redline", redline_type="Delete", is_start=False), R("Text", "B")]),
-            ],
-            "Insert",
-            "A\nB",
-        ),
-        (
-            lambda P, R: [
-                P([R("Text", "A")]),
-                P([
-                    R("Redline", redline_type="Delete", is_start=True),
-                    R("Text", "xx"),
-                    R("Redline", redline_type="Delete", is_start=False),
-                ]),
-                P([R("Text", "B")]),
-            ],
-            "Delete",
-            "A\n\nB",
-        ),
-        (
-            lambda P, R: [
-                P([R("Text", "Start "), R("Redline", redline_type="Insert", is_start=True), R("Text", "new1")]),
-                P([R("Text", "new2 "), R("Redline", redline_type="Insert", is_start=False), R("Text", "End")]),
-            ],
-            "Insert",
-            "Start End",
-        ),
-        (
-            lambda P, R: [
-                P([R("Text", "Start "), R("Redline", redline_type="Insert", is_start=True), R("Text", "new1")]),
-                P([R("Text", "new2 "), R("Redline", redline_type="Insert", is_start=False), R("Text", "End")]),
-            ],
-            "Delete",
-            "Start new1\nnew2 End",
-        ),
+        (lambda P, R: [P([R("Text", "A"), R("Redline", redline_type="Delete", is_start=True)]), P([R("Redline", redline_type="Delete", is_start=False), R("Text", "B")])], "Delete", "AB"),
+        (lambda P, R: [P([R("Text", "A"), R("Redline", redline_type="Delete", is_start=True)]), P([R("Redline", redline_type="Delete", is_start=False), R("Text", "B")])], "Insert", "A\nB"),
+        (lambda P, R: [P([R("Text", "A")]), P([R("Redline", redline_type="Delete", is_start=True), R("Text", "xx"), R("Redline", redline_type="Delete", is_start=False)]), P([R("Text", "B")])], "Delete", "A\n\nB"),
+        (lambda P, R: [P([R("Text", "Start "), R("Redline", redline_type="Insert", is_start=True), R("Text", "new1")]), P([R("Text", "new2 "), R("Redline", redline_type="Insert", is_start=False), R("Text", "End")])], "Insert", "Start End"),
+        (lambda P, R: [P([R("Text", "Start "), R("Redline", redline_type="Insert", is_start=True), R("Text", "new1")]), P([R("Text", "new2 "), R("Redline", redline_type="Insert", is_start=False), R("Text", "End")])], "Delete", "Start new1\nnew2 End"),
     ],
 )
 def test_string_skipping_redline_paragraph_breaks(make_paras, skip_type, expected):
@@ -1136,10 +1050,7 @@ def test_session_enter_failure_restores_record_changes_and_author():
     doc.setPropertyValue.side_effect = _set_prop
 
     ctx = MagicMock()
-    with (
-        patch("plugin.writer.edit_review.overlaps_foreign_insertion", side_effect=RuntimeError("overlap boom")),
-        patch("plugin.writer.edit_review.review_authors") as mock_authors,
-    ):
+    with patch("plugin.writer.edit_review.overlaps_foreign_insertion", side_effect=RuntimeError("overlap boom")), patch("plugin.writer.edit_review.review_authors") as mock_authors:
         session = EditReviewSession(doc, ctx, enabled=True, format_ranges=[MagicMock()])
         with pytest.raises(RuntimeError, match="overlap boom"):
             session.__enter__()
@@ -1147,10 +1058,7 @@ def test_session_enter_failure_restores_record_changes_and_author():
     mock_authors.begin.assert_not_called()
 
     # Stands in for any post-begin() failure in __enter__ so author restoration is exercised.
-    with (
-        patch("plugin.writer.edit_review._force_show_changes", side_effect=RuntimeError("show boom")),
-        patch("plugin.writer.edit_review.review_authors") as mock_authors,
-    ):
+    with patch("plugin.writer.edit_review._force_show_changes", side_effect=RuntimeError("show boom")), patch("plugin.writer.edit_review.review_authors") as mock_authors:
         mock_authors.begin.return_value = ("Alice", "Smith", "")
         session = EditReviewSession(doc, ctx, enabled=True)
         with pytest.raises(RuntimeError, match="show boom"):

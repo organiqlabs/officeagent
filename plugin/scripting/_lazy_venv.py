@@ -23,13 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 
-def install_lazy_exports(
-    module_globals: dict[str, Any],
-    venv_module: str,
-    exports: frozenset[str],
-    *,
-    extra: Mapping[str, frozenset[str]] | None = None,
-) -> None:
+def install_lazy_exports(module_globals: dict[str, Any], venv_module: str, exports: frozenset[str], *, extra: Mapping[str, frozenset[str]] | None = None) -> None:
     """Publish *exports* from ``plugin.scripting.venv.<venv_module>`` on the calling module.
 
     *extra* maps another venv submodule name to names loaded from that submodule.
@@ -42,9 +36,7 @@ def install_lazy_exports(
         for name in names:
             previous = owners.get(name)
             if previous is not None:
-                raise ValueError(
-                    f"lazy export {name!r} listed for both {previous!r} and {mod_name!r}"
-                )
+                raise ValueError(f"lazy export {name!r} listed for both {previous!r} and {mod_name!r}")
             owners[name] = mod_name
 
     lazy_names = frozenset(owners)
@@ -52,9 +44,7 @@ def install_lazy_exports(
     def __getattr__(name: str) -> Any:
         owner = owners.get(name)
         if owner is None:
-            raise AttributeError(
-                f"module {module_globals['__name__']!r} has no attribute {name!r}"
-            )
+            raise AttributeError(f"module {module_globals['__name__']!r} has no attribute {name!r}")
         value = getattr(importlib.import_module(f"plugin.scripting.venv.{owner}"), name)
         # PEP 562: a stored name is served by normal lookup and skips __getattr__.
         module_globals[name] = value

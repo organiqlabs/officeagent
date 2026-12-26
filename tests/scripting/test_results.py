@@ -16,12 +16,7 @@ def test_catch_helper_error_returns_error_result() -> None:
     def foo() -> dict[str, object]:
         raise HelperError("UNKNOWN_COLUMN", "Unknown columns: x")
 
-    assert foo() == {
-        "status": "error",
-        "message": "Unknown columns: x",
-        "code": "UNKNOWN_COLUMN",
-        "helper": "foo",
-    }
+    assert foo() == {"status": "error", "message": "Unknown columns: x", "code": "UNKNOWN_COLUMN", "helper": "foo"}
 
 
 def test_catch_helper_error_passes_plain_errors() -> None:

@@ -54,19 +54,9 @@ def test_normalize_nbsp_text(text, prev_char, expected):
     [
         ("\xa0\xa0By: Alice", "\xa0\xa0By: Bob", "", "\xa0\xa0By: Bob"),
         ("\xa0\n\xa0\xa0By: Alice\n\xa0", "\xa0\n\xa0\xa0By: Bob\n\xa0", "", "\xa0\n\xa0\xa0By: Bob\n\xa0"),
-        (
-            "Alpha old\n\xa0\xa0By: Firm\nBeta old",
-            "Alpha new\n\xa0\xa0By: Firm\nBeta new",
-            "",
-            "Alpha new\n\xa0\xa0By: Firm\nBeta new",
-        ),
+        ("Alpha old\n\xa0\xa0By: Firm\nBeta old", "Alpha new\n\xa0\xa0By: Firm\nBeta new", "", "Alpha new\n\xa0\xa0By: Firm\nBeta new"),
         ("Text  two spaces.", "Text \xa0two spaces.", "", "Text  two spaces."),
-        (
-            "\xa0\xa0By: Alice  end",
-            "\xa0\xa0By: Bob \xa0end",
-            "",
-            "\xa0\xa0By: Bob  end",
-        ),
+        ("\xa0\xa0By: Alice  end", "\xa0\xa0By: Bob \xa0end", "", "\xa0\xa0By: Bob  end"),
         ("old", "new \xa0spaces and\xa0nbsp", ".", "new  spaces and\xa0nbsp"),
         ("The  2\xa0", "The \xa0\xa0", "", "The  \xa0"),
     ],
@@ -80,16 +70,9 @@ def test_normalize_replaced_nbsp_preserves_existing_doc_nbsp(old_text, new_text,
 # Guards the quadratic full-text SequenceMatcher(autojunk=False) stall on long paragraphs.
 @pytest.mark.parametrize(
     ("prefix", "mid_old", "mid_new", "suffix", "expected_mid"),
-    [
-        ("a" * 500 + "\xa0x", "foo", "\xa0bar", "b" * 500, "\xa0bar"),
-        ("a" * 500 + "\xa0 ", "foo", "\xa0bar", "b" * 500, " bar"),
-        ("a" * 500 + "\xa0\n", "foo", "\xa0bar", "b" * 500, " bar"),
-        ("a" * 500 + "\xa0", "foo", " \xa0bar", "b" * 500, "  bar"),
-    ],
+    [("a" * 500 + "\xa0x", "foo", "\xa0bar", "b" * 500, "\xa0bar"), ("a" * 500 + "\xa0 ", "foo", "\xa0bar", "b" * 500, " bar"), ("a" * 500 + "\xa0\n", "foo", "\xa0bar", "b" * 500, " bar"), ("a" * 500 + "\xa0", "foo", " \xa0bar", "b" * 500, "  bar")],
 )
-def test_normalize_replaced_nbsp_strips_common_prefix_and_suffix(
-    monkeypatch, prefix, mid_old, mid_new, suffix, expected_mid,
-):
+def test_normalize_replaced_nbsp_strips_common_prefix_and_suffix(monkeypatch, prefix, mid_old, mid_new, suffix, expected_mid):
     import difflib
 
     from plugin.writer.nbsp_normalize import normalize_replaced_nbsp

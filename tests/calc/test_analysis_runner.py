@@ -24,13 +24,7 @@ def test_run_trusted_analysis_sheet_disposal_propagates():
     ):
         mock_bridge.return_value.get_active_sheet.side_effect = DisposedException("disposed")
         with pytest.raises(DocumentDisposedError):
-            run_domain(
-                "analysis",
-                MagicMock(),
-                MagicMock(),
-                helper="describe_data",
-                data=[[1]],
-            )
+            run_domain("analysis", MagicMock(), MagicMock(), helper="describe_data", data=[[1]])
         mock_run_analysis.assert_not_called()
 
 
@@ -42,13 +36,7 @@ def test_run_trusted_analysis_sheet_name_failure_is_best_effort():
         patch("plugin.scripting.client.run_analysis", return_value={"status": "ok"}) as mock_run_analysis,
     ):
         mock_bridge.return_value.get_active_sheet.side_effect = RuntimeError("no sheet")
-        res = run_domain(
-            "analysis",
-            MagicMock(),
-            MagicMock(),
-            helper="describe_data",
-            data=[[1]],
-        )
+        res = run_domain("analysis", MagicMock(), MagicMock(), helper="describe_data", data=[[1]])
         assert res == {"status": "ok"}
         mock_run_analysis.assert_called_once()
 
@@ -69,12 +57,6 @@ def test_run_trusted_analysis_dummy_thread_routes_to_main_thread():
         patch("plugin.scripting.client.run_analysis", return_value={"status": "ok"}),
     ):
         mock_bridge.return_value.get_active_sheet.return_value.getName.return_value = "Sheet1"
-        res = run_domain(
-            "analysis",
-            MagicMock(),
-            MagicMock(),
-            helper="describe_data",
-            data=[[1]],
-        )
+        res = run_domain("analysis", MagicMock(), MagicMock(), helper="describe_data", data=[[1]])
         assert res == {"status": "ok"}
         assert called["call"] is True, "Dummy-N thread sheet read must route to main.call"

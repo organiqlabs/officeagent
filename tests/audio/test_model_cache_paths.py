@@ -9,6 +9,7 @@ from plugin.audio.model_cache_paths import KOKORO_MODEL_FILENAME, KOKORO_VOICES_
 
 def _home(monkeypatch, tmp_path: Path) -> Path:
     from plugin.audio.model_cache_paths import _warned_overrides
+
     _warned_overrides.clear()
     home = tmp_path / "home"
     home.mkdir()
@@ -312,6 +313,7 @@ def test_piper_zero_byte_in_probe_is_not_a_hit(monkeypatch, tmp_path):
 
 def test_kokoro_whitespace_override_is_ignored(monkeypatch, tmp_path, caplog):
     import logging
+
     home = _home(monkeypatch, tmp_path)
     pipecat = home / ".cache" / "pipecat" / "kokoro-onnx"
     model, voices = _touch_kokoro(pipecat)
@@ -327,6 +329,7 @@ def test_kokoro_whitespace_override_is_ignored(monkeypatch, tmp_path, caplog):
 
 def test_kokoro_tilde_override_expanded_and_warns_once(monkeypatch, tmp_path, caplog):
     import logging
+
     home = _home(monkeypatch, tmp_path)
     monkeypatch.setenv("KOKORO_MODEL_PATH", "~/missing-model.onnx")
 

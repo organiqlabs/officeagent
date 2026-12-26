@@ -47,32 +47,13 @@ FORMATTING_REMAPPED: FormattingOutcome = "remapped"  # untracked whole-range rep
 FORMATTING_RESET: FormattingOutcome = "reset"  # SwXCell::setString cleared a number/formula cell to plain text, flattening inline runs
 FORMATTING_UNCHANGED: FormattingOutcome = "unchanged"  # visible text already matched; nothing was written
 # Shared warnings when a replace could not preserve character run formatting.
-FLATTENED_WARNING: str = (
-    " It was recorded as one tracked replacement, so the new text has the formatting of one"
-    " part of the old text; bold, italic or links on the rest of it are gone after Accept."
-)
-REMAPPED_WARNING: str = (
-    " The replacement rewrote most of a multi-run text with Track Changes off, so character"
-    " formatting boundaries stayed at their old positions and may have shifted onto different words."
-)
-CELL_RESET_WARNING: str = (
-    " The cell held a number or formula and was reset to plain text, which flattens inline"
-    " character formatting in the cell."
-)
-_FORMATTING_LOSS_WARNINGS: dict[FormattingOutcome, str] = {
-    FORMATTING_FLATTENED: FLATTENED_WARNING,
-    FORMATTING_REMAPPED: REMAPPED_WARNING,
-    FORMATTING_RESET: CELL_RESET_WARNING,
-}
+FLATTENED_WARNING: str = " It was recorded as one tracked replacement, so the new text has the formatting of one part of the old text; bold, italic or links on the rest of it are gone after Accept."
+REMAPPED_WARNING: str = " The replacement rewrote most of a multi-run text with Track Changes off, so character formatting boundaries stayed at their old positions and may have shifted onto different words."
+CELL_RESET_WARNING: str = " The cell held a number or formula and was reset to plain text, which flattens inline character formatting in the cell."
+_FORMATTING_LOSS_WARNINGS: dict[FormattingOutcome, str] = {FORMATTING_FLATTENED: FLATTENED_WARNING, FORMATTING_REMAPPED: REMAPPED_WARNING, FORMATTING_RESET: CELL_RESET_WARNING}
 
 
-def raise_if_formatting_remapped(
-    outcome: FormattingOutcome,
-    *,
-    subject: str,
-    tool_name: str,
-    keep_hint: str,
-) -> None:
+def raise_if_formatting_remapped(outcome: FormattingOutcome, *, subject: str, tool_name: str, keep_hint: str) -> None:
     """Raise ``RICH_CONTENT_NOT_SUPPORTED`` when an untracked whole-range replace remapped runs.
 
     Call inside the edit's undo group so raising rolls back the write untouched. This is the
@@ -90,12 +71,7 @@ def raise_if_formatting_remapped(
         )
 
 
-def apply_formatting_outcome(
-    result: dict[str, Any],
-    outcome: FormattingOutcome,
-    *,
-    claim_preserved: bool = False,
-) -> dict[str, Any]:
+def apply_formatting_outcome(result: dict[str, Any], outcome: FormattingOutcome, *, claim_preserved: bool = False) -> dict[str, Any]:
     """Single owner of FormattingOutcome reporting across plain-text writers.
 
     - ``flattened``, ``remapped``, ``reset``: appends the matching warning to
@@ -172,9 +148,7 @@ class WriteReport:
         """Record the strongest formatting outcome: loss (flattened/remapped/reset) > kept > unchanged."""
         if outcome == FORMATTING_UNCHANGED:
             return
-        if self.formatting == FORMATTING_UNCHANGED or (
-            self.formatting == FORMATTING_KEPT and outcome in _FORMATTING_LOSS_WARNINGS
-        ):
+        if self.formatting == FORMATTING_UNCHANGED or (self.formatting == FORMATTING_KEPT and outcome in _FORMATTING_LOSS_WARNINGS):
             self.formatting = outcome
 
     def extend(self, other: WriteReport) -> None:
@@ -191,13 +165,7 @@ class WriteReport:
         self.note_formatting(other.formatting)
 
 
-def attach_write_report(
-    result: dict[str, Any],
-    report: WriteReport,
-    *,
-    total_matches: int = 1,
-    suggest_style_fix: Callable[[str, int], SuggestedCall | None] | None = None,
-) -> dict[str, Any]:
+def attach_write_report(result: dict[str, Any], report: WriteReport, *, total_matches: int = 1, suggest_style_fix: Callable[[str, int], SuggestedCall | None] | None = None) -> dict[str, Any]:
     """Turn one WriteReport into warnings (and math_objects) on a successful edit result.
 
     Every write tool that takes formatted HTML reports through here, so the model sees one
@@ -227,41 +195,18 @@ def attach_write_report(
         style_tokens = report.style_tokens
         list_tokens = report.list_style_tokens
         token = style_tokens[0] if len(style_tokens) == 1 else None
-        subject_parts = [
-            f"{attr}='{tokens[0]}'" if len(tokens) == 1 else attr
-            for attr, tokens in (("data-lo-style", style_tokens), ("data-lo-list", list_tokens))
-            if tokens
-        ]
+        subject_parts = [f"{attr}='{tokens[0]}'" if len(tokens) == 1 else attr for attr, tokens in (("data-lo-style", style_tokens), ("data-lo-list", list_tokens)) if tokens]
         subject = " and ".join(subject_parts)
         verb = "were" if len(subject_parts) > 1 else "was"
 
         partial_count = len(report.style_skips)
-        scope_clause = (
-            f" to {partial_count} of {total_matches} matches because they do not cover whole paragraphs"
-            if total_matches > 1
-            else " because the replaced range does not cover a whole paragraph"
-        )
+        scope_clause = f" to {partial_count} of {total_matches} matches because they do not cover whole paragraphs" if total_matches > 1 else " because the replaced range does not cover a whole paragraph"
         if style_tokens:
-            remedy = (
-                "apply_style restyles the whole paragraph containing the match. "
-                "Restyle with apply_style(target='search', old_content=...)."
-            )
+            remedy = "apply_style restyles the whole paragraph containing the match. Restyle with apply_style(target='search', old_content=...)."
         else:
-            remedy = (
-                "Set it with style_format_text("
-                "target='search', old_content=..., properties={'NumberingStyleName': ...})."
-            )
-        msg = (
-            f"{subject} {verb} not applied{scope_clause}; "
-            "applying it would restyle neighboring text in the host paragraph. "
-            f"{remedy}"
-        )
-        partial_diag: Diagnostic = {
-            "code": "STYLE_IGNORED_PARTIAL_MATCH",
-            "message": msg,
-            "matches_skipped": partial_count,
-            "matches_total": total_matches,
-        }
+            remedy = "Set it with style_format_text(target='search', old_content=..., properties={'NumberingStyleName': ...})."
+        msg = f"{subject} {verb} not applied{scope_clause}; applying it would restyle neighboring text in the host paragraph. {remedy}"
+        partial_diag: Diagnostic = {"code": "STYLE_IGNORED_PARTIAL_MATCH", "message": msg, "matches_skipped": partial_count, "matches_total": total_matches}
         if token is not None and suggest_style_fix is not None:
             suggested = suggest_style_fix(token, total_matches)
             if suggested is not None:
@@ -281,24 +226,15 @@ def attach_write_report(
             para_suffix = ""
 
         for name in deduped:
-            diags.append({
-                "code": para_code,
-                "message": f"data-lo-para property '{name}' was not applied{para_suffix}",
-            })
+            diags.append({"code": para_code, "message": f"data-lo-para property '{name}' was not applied{para_suffix}"})
 
     for miss in dict.fromkeys(report.style_misses):
         if miss.code == "AMBIGUOUS_NAME":
             quoted = ", ".join(f"'{n}'" for n in miss.names)
-            msg = (
-                f"{miss.attr}='{miss.token}' matches several paragraph styles ({quoted}), "
-                "so it was not applied and the paragraph has 'Standard'. Use the exact style name."
-            )
+            msg = f"{miss.attr}='{miss.token}' matches several paragraph styles ({quoted}), so it was not applied and the paragraph has 'Standard'. Use the exact style name."
         else:
             if miss.attr == "data-lo-style":
-                msg = (
-                    f"No paragraph style is named data-lo-style='{miss.token}', "
-                    "so it was not applied and the paragraph has 'Standard'."
-                )
+                msg = f"No paragraph style is named data-lo-style='{miss.token}', so it was not applied and the paragraph has 'Standard'."
             else:
                 msg = f"No numbering style is named data-lo-list='{miss.token}', so it was not applied."
             if miss.names:
@@ -318,69 +254,31 @@ def attach_write_report(
             marked = [m for m in failed if m.get("error") != MATH_POSITION_LOST]
             parts: list[str] = []
             if marked:
-                listing = "; ".join(
-                    f"{m.get('snippet', '')}: {m.get('error') or 'conversion failed'}"
-                    for m in marked
-                )
-                parts.append(
-                    f"{len(marked)} of {total} formula(s) could not be converted to a Math object and stand in the "
-                    f"document as literal '[Math import failed] <formula>' text: {listing}. "
-                    "Correct the formula and replace that literal text with target='search'."
-                )
+                listing = "; ".join(f"{m.get('snippet', '')}: {m.get('error') or 'conversion failed'}" for m in marked)
+                parts.append(f"{len(marked)} of {total} formula(s) could not be converted to a Math object and stand in the document as literal '[Math import failed] <formula>' text: {listing}. Correct the formula and replace that literal text with target='search'.")
             if lost:
                 listing = "; ".join(m.get("snippet", "") for m in lost)
-                parts.append(
-                    f"{len(lost)} of {total} formula(s) were not inserted because their position was lost in the "
-                    f"HTML import: {listing}. Insert each one again where it belongs."
-                )
+                parts.append(f"{len(lost)} of {total} formula(s) were not inserted because their position was lost in the HTML import: {listing}. Insert each one again where it belongs.")
             diags.append({"code": MATH_IMPORT_FAILED, "message": "The content was written, but " + " ".join(parts)})
 
     if report.links_retargeted:
         result["links_retargeted"] = report.links_retargeted
     for url, reason in report.stale_links.items():
-        cause = (
-            "they hold a field, which cannot be rewritten as a tracked change."
-            if reason == "field"
-            else "the edit removed that heading, or changed headings in a way that does not show which one replaces it. "
-            "Point them at the right heading or remove them."
-        )
-        diags.append({
-            "code": "LINK_TARGET_STALE",
-            "link_target": url,
-            "message": f'Links to "{url}" still use the old heading title: {cause}',
-        })
+        cause = "they hold a field, which cannot be rewritten as a tracked change." if reason == "field" else "the edit removed that heading, or changed headings in a way that does not show which one replaces it. Point them at the right heading or remove them."
+        diags.append({"code": "LINK_TARGET_STALE", "link_target": url, "message": f'Links to "{url}" still use the old heading title: {cause}'})
 
     if report.duplicate_bookmarks:
         deduped_bms = list(dict.fromkeys(report.duplicate_bookmarks))
         names = ", ".join(repr(n) for n in deduped_bms)
-        diags.append({
-            "code": "BOOKMARK_DUPLICATE_IGNORED",
-            "message": (
-                f"Ignored bookmark id(s) {names} because they already exist elsewhere in the document "
-                "or repeat an id used earlier in this write "
-                "(otherwise LibreOffice would create 'Copy 1' duplicate bookmarks)."
-            ),
-        })
+        diags.append({"code": "BOOKMARK_DUPLICATE_IGNORED", "message": (f"Ignored bookmark id(s) {names} because they already exist elsewhere in the document or repeat an id used earlier in this write (otherwise LibreOffice would create 'Copy 1' duplicate bookmarks).")})
 
     if report.unplaced_bookmarks:
         deduped_lost = list(dict.fromkeys(report.unplaced_bookmarks))
         names = ", ".join(repr(n) for n in deduped_lost)
-        diags.append({
-            "code": "BOOKMARK_RANGE_LOST",
-            "message": (
-                f"Could not place range bookmark(s) {names} after HTML import "
-                "(start or end marker was missing or crossed text boundaries)."
-            ),
-        })
+        diags.append({"code": "BOOKMARK_RANGE_LOST", "message": (f"Could not place range bookmark(s) {names} after HTML import (start or end marker was missing or crossed text boundaries).")})
 
     if report.deleted_notes:
         result["deleted_notes"] = list(report.deleted_notes)
-        diags.append({
-            "code": "NOTES_DELETED",
-            "message": (
-                f"The edit deleted {len(report.deleted_notes)} footnote(s) or endnote(s) that were inside "
-                f"the replaced text: {', '.join(report.deleted_notes)}."
-            ),
-        })
+        diags.append({"code": "NOTES_DELETED", "message": (f"The edit deleted {len(report.deleted_notes)} footnote(s) or endnote(s) that were inside the replaced text: {', '.join(report.deleted_notes)}.")})
 
     return append_warnings(result, diags)

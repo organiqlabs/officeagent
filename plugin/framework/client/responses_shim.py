@@ -82,13 +82,7 @@ def _responses_tools(tools: list[dict[str, Any]] | None) -> list[dict[str, Any]]
         schema = src.get("parameters")
         if not isinstance(schema, dict):
             schema = {"type": "object", "properties": {}}
-        out.append({
-            "type": "function",
-            "name": name,
-            "description": src.get("description") or "",
-            "strict": False,
-            "parameters": schema,
-        })
+        out.append({"type": "function", "name": name, "description": src.get("description") or "", "strict": False, "parameters": schema})
     return out
 
 
@@ -233,27 +227,12 @@ def responses_input(messages: list[dict[str, Any]], *, model_name: str | None) -
                             dropped_tool_ids.add(call_id.strip())
                         continue
                     wire_id = wire_ids.for_call(call_id.strip())
-                    fc_items.append({
-                        "type": "function_call",
-                        "call_id": wire_id,
-                        "name": name.strip(),
-                        "arguments": _arguments_json(fn.get("arguments")),
-                    })
+                    fc_items.append({"type": "function_call", "call_id": wire_id, "name": name.strip(), "arguments": _arguments_json(fn.get("arguments"))})
 
             if assistant_text:
-                items.append({
-                    "type": "message",
-                    "role": "assistant",
-                    "status": "completed",
-                    "content": [{"type": "output_text", "text": assistant_text}],
-                })
+                items.append({"type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": assistant_text}]})
             elif r_items and not fc_items:
-                items.append({
-                    "type": "message",
-                    "role": "assistant",
-                    "status": "completed",
-                    "content": [{"type": "output_text", "text": " "}],
-                })
+                items.append({"type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": " "}]})
 
             items.extend(fc_items)
             continue
@@ -272,11 +251,7 @@ def responses_input(messages: list[dict[str, Any]], *, model_name: str | None) -
                 output_val: Any = _chat_content_to_responses_parts(content, role="tool")
             else:
                 output_val = str(content or "")
-            items.append({
-                "type": "function_call_output",
-                "call_id": wire_id,
-                "output": output_val,
-            })
+            items.append({"type": "function_call_output", "call_id": wire_id, "output": output_val})
             continue
 
         log.warning("Responses input skipping unknown role: %s", role)
@@ -286,26 +261,10 @@ def responses_input(messages: list[dict[str, Any]], *, model_name: str | None) -
 
 
 def responses_payload(
-    messages: list[dict[str, Any]],
-    max_tokens: int,
-    temperature: float | None,
-    tools: list[dict[str, Any]] | None,
-    stream: bool,
-    model_name: str | None,
-    response_format: dict[str, Any] | None,
-    *,
-    tool_choice: str | None = None,
-    parallel_tool_calls: bool,
-    effort: str = "",
+    messages: list[dict[str, Any]], max_tokens: int, temperature: float | None, tools: list[dict[str, Any]] | None, stream: bool, model_name: str | None, response_format: dict[str, Any] | None, *, tool_choice: str | None = None, parallel_tool_calls: bool, effort: str = ""
 ) -> dict[str, Any]:
     instructions, items = responses_input(messages, model_name=model_name)
-    data: dict[str, Any] = {
-        "input": items,
-        "max_output_tokens": max_tokens,
-        "stream": stream,
-        "store": False,
-        "include": ["reasoning.encrypted_content"],
-    }
+    data: dict[str, Any] = {"input": items, "max_output_tokens": max_tokens, "stream": stream, "store": False, "include": ["reasoning.encrypted_content"]}
     if isinstance(model_name, str) and model_name.strip():
         data["model"] = model_name.strip()
     if instructions:
@@ -365,10 +324,7 @@ def _incomplete_finish_reason(details: Any) -> str:
     return "length"
 
 
-def parse_responses_chunk(
-    chunk: dict[str, Any],
-    stream_state: dict[str, Any] | None,
-) -> tuple[str, str | None, str | None, dict[str, Any]]:
+def parse_responses_chunk(chunk: dict[str, Any], stream_state: dict[str, Any] | None) -> tuple[str, str | None, str | None, dict[str, Any]]:
     if stream_state is None:
         stream_state = {}
 
@@ -400,13 +356,7 @@ def parse_responses_chunk(
         item_raw = chunk.get("item")
         item: dict[str, Any] = item_raw if isinstance(item_raw, dict) else {}
         if item.get("type") == "function_call":
-            delta = tool_call_delta(
-                chunk.get("output_index"),
-                arguments="",
-                indexes=tool_indexes,
-                tool_id=item.get("call_id") or item.get("id") or "",
-                name=item.get("name") or "",
-            )
+            delta = tool_call_delta(chunk.get("output_index"), arguments="", indexes=tool_indexes, tool_id=item.get("call_id") or item.get("id") or "", name=item.get("name") or "")
             return "", None, None, delta or {}
         return "", None, None, {}
 
@@ -438,17 +388,7 @@ def parse_responses_chunk(
             if isinstance(enc, str) and enc:
                 n = stream_state.get("_responses_reasoning_index", 0)
                 stream_state["_responses_reasoning_index"] = n + 1
-                enc_delta: dict[str, Any] = {
-                    "reasoning_details": [
-                        {
-                            "type": "reasoning.encrypted",
-                            "data": enc,
-                            "format": "openai-responses-v1",
-                            "index": n,
-                            "model": model_leaf,
-                        }
-                    ]
-                }
+                enc_delta: dict[str, Any] = {"reasoning_details": [{"type": "reasoning.encrypted", "data": enc, "format": "openai-responses-v1", "index": n, "model": model_leaf}]}
                 return "", None, None, enc_delta
         return "", None, None, {}
 
@@ -478,15 +418,10 @@ def is_responses_body(data: dict[str, Any]) -> bool:
     output = data.get("output")
     if not isinstance(output, list) or "choices" in data:
         return False
-    return any(
-        isinstance(item, dict) and item.get("type") in {"message", "function_call", "reasoning"}
-        for item in output
-    )
+    return any(isinstance(item, dict) and item.get("type") in {"message", "function_call", "reasoning"} for item in output)
 
 
-def parse_responses_sync(
-    response_data: dict[str, Any],
-) -> tuple[str, str | None, list[dict[str, Any]] | None, dict[str, Any], list[str], dict[str, Any]]:
+def parse_responses_sync(response_data: dict[str, Any]) -> tuple[str, str | None, list[dict[str, Any]] | None, dict[str, Any], list[str], dict[str, Any]]:
     status = response_data.get("status")
     nested = response_data.get("response")
     # A completed Responses body includes "error": null. Only a truthy error
@@ -523,11 +458,7 @@ def parse_responses_sync(
                     continue
                 args = item.get("arguments")
                 args_str = _arguments_json(args)
-                tool_calls.append({
-                    "id": call_id,
-                    "type": "function",
-                    "function": {"name": name, "arguments": args_str},
-                })
+                tool_calls.append({"id": call_id, "type": "function", "function": {"name": name, "arguments": args_str}})
             elif itype == "reasoning":
                 summary = item.get("summary")
                 if isinstance(summary, list):
@@ -551,16 +482,7 @@ def parse_responses_sync(
         # parse_responses_chunk numbers them. Distinct indexes stop
         # _merge_reasoning_details from concatenating two blobs into one.
         details = [{"type": "reasoning.text", "text": summary_text, "index": 0}] if summary_text else []
-        details += [
-            {
-                "type": "reasoning.encrypted",
-                "data": enc,
-                "format": "openai-responses-v1",
-                "index": n,
-                "model": model_leaf,
-            }
-            for n, enc in enumerate(encrypted)
-        ]
+        details += [{"type": "reasoning.encrypted", "data": enc, "format": "openai-responses-v1", "index": n, "model": model_leaf} for n, enc in enumerate(encrypted)]
         message["reasoning_details"] = details
     elif summary_text:
         message["reasoning"] = summary_text

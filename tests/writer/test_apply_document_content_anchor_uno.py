@@ -43,12 +43,7 @@ def test_apply_document_content_anchor_range_replace_uno(ctx, doc):
 
     text.insertString(cursor, "KEEP-AFTER", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Heading One",
-        end_anchor="Heading Two",
-        content=["<h2>New heading</h2>", "<p>New body</p>"],
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Heading One", end_anchor="Heading Two", content=["<h2>New heading</h2>", "<p>New body</p>"])
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -85,12 +80,7 @@ def test_apply_document_content_anchor_range_plain_text_uno(ctx, doc):
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "Keep text after", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Start Landmark",
-        end_anchor="End Landmark",
-        content="New paragraph one\n\nNew paragraph two",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Start Landmark", end_anchor="End Landmark", content="New paragraph one\n\nNew paragraph two")
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -139,12 +129,7 @@ def test_apply_document_content_anchor_range_mid_paragraph_plain_text_uno(ctx, d
     cursor.setPropertyValue("ParaStyleName", "Heading 2")
     text.insertString(cursor, "The quick brown fox jumps over the lazy dog", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="quick",
-        end_anchor="fox",
-        content="slow cat",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="quick", end_anchor="fox", content="slow cat")
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -178,12 +163,7 @@ def test_apply_document_content_anchor_range_identical_strings_uno(ctx, doc):
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "third occurrence: Note", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Note",
-        end_anchor="Note",
-        content=["<p>Single consolidated note</p>"],
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Note", end_anchor="Note", content=["<p>Single consolidated note</p>"])
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -216,12 +196,7 @@ def test_apply_document_content_anchor_range_contains_table_refused_uno(ctx, doc
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "Table Section End", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Table Section Start",
-        end_anchor="Table Section End",
-        content="New replacement text",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Table Section Start", end_anchor="Table Section End", content="New replacement text")
 
     assert res.get("status") == "error", res
     assert res.get("code") == "TABLE_IN_ANCHOR_RANGE", res
@@ -246,12 +221,7 @@ def test_apply_document_content_anchor_range_missing_end_uno(ctx, doc):
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "KEEP-AFTER", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Heading One",
-        end_anchor="No Such Heading",
-        content="GONE",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Heading One", end_anchor="No Such Heading", content="GONE")
 
     assert res.get("status") == "error", res
     assert res.get("code") == "ANCHOR_END_NOT_FOUND", res
@@ -285,12 +255,7 @@ def test_apply_document_content_anchor_range_skips_frame_end_and_finds_body_end_
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "Keep Trailing Text", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Frame Section Start",
-        end_anchor="Target End Landmark",
-        content="Consolidated Section",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Frame Section Start", end_anchor="Target End Landmark", content="Consolidated Section")
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -323,20 +288,12 @@ def test_apply_document_content_anchor_range_different_text_refused_uno(ctx, doc
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "Body Trailing Text", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="Body Start Landmark",
-        end_anchor="Only End Anchor In Cell",
-        content="New Text",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Body Start Landmark", end_anchor="Only End Anchor In Cell", content="New Text")
 
     assert res.get("status") == "error", res
     assert res.get("code") == "ANCHOR_TEXT_DIFFERENT", res
     assert res.get("replaced_count") == 0, res
-    assert (
-        "end_anchor after start_anchor is not in the same text, so it cannot be one range."
-        in res.get("message", "")
-    ), res
+    assert "end_anchor after start_anchor is not in the same text, so it cannot be one range." in res.get("message", ""), res
     assert tbl.getCellByName("A1").getString() == "Only End Anchor In Cell"
     assert "Body Start Landmark" in doc.getText().getString()
 
@@ -363,14 +320,7 @@ def test_apply_document_content_anchor_range_occurrence_uno(ctx, doc):
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "Section End", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        start_anchor="Section Start",
-        end_anchor="Section End",
-        occurrence=1,
-        content="<p>Updated Second Section</p>",
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", start_anchor="Section Start", end_anchor="Section End", occurrence=1, content="<p>Updated Second Section</p>")
 
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
@@ -396,26 +346,14 @@ def test_apply_document_content_anchor_range_case_sensitive_uno(ctx, doc):
     text.insertControlCharacter(cursor, 0, False)
     text.insertString(cursor, "lowercase landmark end", False)
 
-    res_strict = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="LOWERCASE LANDMARK START",
-        end_anchor="lowercase landmark end",
-        case_sensitive=True,
-        content="New Text",
-    )
+    res_strict = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="LOWERCASE LANDMARK START", end_anchor="lowercase landmark end", case_sensitive=True, content="New Text")
     assert res_strict.get("status") == "error", res_strict
     assert res_strict.get("code") == "ANCHOR_START_NOT_FOUND", res_strict
     assert res_strict.get("replaced_count") == 0, res_strict
     assert "start_anchor not found in document." in res_strict.get("message", ""), res_strict
     assert "Intermediate Text" in doc.getText().getString()
 
-    res_loose = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        start_anchor="LOWERCASE LANDMARK START",
-        end_anchor="LOWERCASE LANDMARK END",
-        case_sensitive=False,
-        content="<p>Replaced Case Insensitive</p>",
-    )
+    res_loose = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="LOWERCASE LANDMARK START", end_anchor="LOWERCASE LANDMARK END", case_sensitive=False, content="<p>Replaced Case Insensitive</p>")
     assert res_loose.get("status") == "ok", res_loose
     assert res_loose.get("replaced_count") == 1, res_loose
     body = doc.getText().getString()
@@ -444,12 +382,7 @@ def test_apply_document_content_anchor_range_review_record_uno(ctx, doc):
     prev = get_config(flag)
     save({flag: "record"})
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            start_anchor="Review Start Landmark",
-            end_anchor="Review End Landmark",
-            content="Replacement Under Review",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), start_anchor="Review Start Landmark", end_anchor="Review End Landmark", content="Replacement Under Review")
         assert res.get("status") == "ok", res
         assert res.get("replaced_count") == 1, res
         assert doc.getRedlines().getCount() > 0
@@ -493,23 +426,20 @@ def test_anchor_range_refuses_footnote_and_unrecorded_field_uno(ctx, doc):
 
                 def count_fn() -> int:
                     return 1 if doc.getTextFields().createEnumeration().hasMoreElements() else 0
+
             text.insertString(cur, " and the Buyer", False)
             assert count_fn() == 1
 
             tctx = native_writer_tool_context(doc, ctx)
             tool = ApplyDocumentContent()
-            res = tool.execute(
-                tctx, start_anchor="thirty days", end_anchor="and the Buyer", content="sixty days"
-            )
+            res = tool.execute(tctx, start_anchor="thirty days", end_anchor="and the Buyer", content="sixty days")
             assert res.get("status") == "error", (kind, res)
             assert res.get("code") == "OBJECT_IN_ANCHOR_RANGE", (kind, res)
             assert count_fn() == 1
 
             doc.setPropertyValue("RecordChanges", True)
             try:
-                rec = tool.execute(
-                    tctx, start_anchor="thirty days", end_anchor="and the Buyer", content="sixty days"
-                )
+                rec = tool.execute(tctx, start_anchor="thirty days", end_anchor="and the Buyer", content="sixty days")
                 if kind == "footnote":
                     assert rec.get("status") == "error", (kind, rec)
                     assert rec.get("code") == "OBJECT_IN_ANCHOR_RANGE", (kind, rec)
@@ -557,23 +487,13 @@ def test_anchor_replace_joining_note_paragraphs_preserves_later_styled_word_uno(
         assert note_cur.getString() == "ibid"
         note_cur.setPropertyValue("CharStyleName", "Footnote Symbol")
 
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            start_anchor="one",
-            end_anchor="xq",
-            content="uno",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", start_anchor="one", end_anchor="xq", content="uno")
         assert res.get("status") == "ok", res
         assert note.getString() == "Alpha uno ibid two"
 
         first_para = next(iter_elements(note.createEnumeration()), None)
         assert first_para is not None
-        ibid_styles = [
-            portion.getPropertyValue("CharStyleName")
-            for portion in iter_elements(first_para.createEnumeration())
-            if portion.TextPortionType == "Text" and portion.getString().strip() == "ibid"
-        ]
+        ibid_styles = [portion.getPropertyValue("CharStyleName") for portion in iter_elements(first_para.createEnumeration()) if portion.TextPortionType == "Text" and portion.getString().strip() == "ibid"]
         assert ibid_styles == ["Footnote Symbol"], ibid_styles
     finally:
         save({"doc.agent_edit_review_mode": prev})

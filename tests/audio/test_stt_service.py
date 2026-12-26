@@ -24,29 +24,12 @@ from plugin.tests.testing_utils import pid_is_running
 _REPO = Path(__file__).resolve().parents[2]
 
 
-def _completed_process(
-    args: list[str] | None = None,
-    returncode: int = 0,
-    stdout: str = "",
-    stderr: str = "",
-) -> subprocess.CompletedProcess[str]:
+def _completed_process(args: list[str] | None = None, returncode: int = 0, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(args or [], returncode, stdout, stderr)
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("", "endpoint"),
-        (None, "endpoint"),
-        ("endpoint", "endpoint"),
-        ("LLM Endpoint", "endpoint"),
-        ("system", "endpoint"),
-        ("local", "local"),
-        ("whisper", "local"),
-        ("faster-whisper", "local"),
-        ("faster_whisper", "local"),
-        ("Local Whisper (faster-whisper)", "local"),
-    ],
+    ("raw", "expected"), [("", "endpoint"), (None, "endpoint"), ("endpoint", "endpoint"), ("LLM Endpoint", "endpoint"), ("system", "endpoint"), ("local", "local"), ("whisper", "local"), ("faster-whisper", "local"), ("faster_whisper", "local"), ("Local Whisper (faster-whisper)", "local")]
 )
 def test_normalize_stt_provider(raw: object, expected: str) -> None:
     assert stt_service.normalize_stt_provider(raw) == expected
@@ -54,19 +37,7 @@ def test_normalize_stt_provider(raw: object, expected: str) -> None:
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [
-        ("", "base"),
-        (None, "base"),
-        ("BASE", "base"),
-        ("small", "small"),
-        ("base (~150 MB)", "base"),
-        ("tiny (~75 MB)", "tiny"),
-        ("medium (~1.5 GB)", "medium"),
-        ("Systran/faster-whisper-base", "Systran/faster-whisper-base"),
-        ("not a model", "base"),
-        ("--wav", "base"),
-        ("-h", "base"),
-    ],
+    [("", "base"), (None, "base"), ("BASE", "base"), ("small", "small"), ("base (~150 MB)", "base"), ("tiny (~75 MB)", "tiny"), ("medium (~1.5 GB)", "medium"), ("Systran/faster-whisper-base", "Systran/faster-whisper-base"), ("not a model", "base"), ("--wav", "base"), ("-h", "base")],
 )
 def test_normalize_stt_local_model(raw: object, expected: str) -> None:
     assert stt_service.normalize_stt_local_model(raw) == expected
@@ -159,20 +130,14 @@ def test_local_without_venv_names_install_hint(monkeypatch: pytest.MonkeyPatch) 
         stt_service._transcribe_local("/tmp/a.wav", "base")
 
 
-def test_missing_package_errors_with_install_hint_and_does_not_pip(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_missing_package_errors_with_install_hint_and_does_not_pip(monkeypatch: pytest.MonkeyPatch) -> None:
     py_exe = "/opt/venv/bin/python"
     calls: list[list[str]] = []
 
     def fake_run(cmd: list[str], timeout: float, **kwargs: object) -> stt_service.SttCommandResult:
         del timeout, kwargs
         calls.append(list(cmd))
-        return stt_service.SttCommandResult(
-            1,
-            '{"status":"error","message":"faster-whisper is not installed (No module named faster_whisper)"}\n',
-            "",
-        )
+        return stt_service.SttCommandResult(1, '{"status":"error","message":"faster-whisper is not installed (No module named faster_whisper)"}\n', "")
 
     monkeypatch.setattr(stt_service, "run_cmd", fake_run)
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
@@ -332,11 +297,7 @@ def test_spawn_failure_reports_could_not_start(monkeypatch: pytest.MonkeyPatch) 
 def test_killed_child_no_json_reports_exit_code_and_smaller_model(monkeypatch: pytest.MonkeyPatch) -> None:
     py_exe = "/opt/venv/bin/python"
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
-    monkeypatch.setattr(
-        stt_service,
-        "run_cmd",
-        lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"),
-    )
+    monkeypatch.setattr(stt_service, "run_cmd", lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"))
     with pytest.raises(ConfigError) as exc_info:
         stt_service._transcribe_local("/tmp/a.wav", "base")
     msg = str(exc_info.value)
@@ -348,19 +309,9 @@ def test_killed_child_no_json_reports_exit_code_and_smaller_model(monkeypatch: p
 def test_killed_child_no_json_translates_error_strings(monkeypatch: pytest.MonkeyPatch) -> None:
     py_exe = "/opt/venv/bin/python"
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
-    translations = {
-        "no error output": "aucune sortie d'erreur",
-        "Local Whisper exited {0}: {1}.": "Whisper local a quitté {0} : {1}.",
-        "The process was killed; try a smaller Local Model in Settings → Speech.": (
-            "Processus tué ; essayez un modèle plus petit."
-        ),
-    }
+    translations = {"no error output": "aucune sortie d'erreur", "Local Whisper exited {0}: {1}.": "Whisper local a quitté {0} : {1}.", "The process was killed; try a smaller Local Model in Settings → Speech.": ("Processus tué ; essayez un modèle plus petit.")}
     monkeypatch.setattr(stt_service, "_", lambda s: translations.get(s, s))
-    monkeypatch.setattr(
-        stt_service,
-        "run_cmd",
-        lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", ""),
-    )
+    monkeypatch.setattr(stt_service, "run_cmd", lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", ""))
     with pytest.raises(ConfigError) as exc_info:
         stt_service._transcribe_local("/tmp/a.wav", "base")
     msg = str(exc_info.value)
@@ -370,13 +321,7 @@ def test_killed_child_no_json_translates_error_strings(monkeypatch: pytest.Monke
 def test_json_error_wins_over_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
     py_exe = "/opt/venv/bin/python"
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
-    monkeypatch.setattr(
-        stt_service,
-        "run_cmd",
-        lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(
-            1, '{"status":"error","message":"cpu rejected int8"}\n', "some stderr"
-        ),
-    )
+    monkeypatch.setattr(stt_service, "run_cmd", lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(1, '{"status":"error","message":"cpu rejected int8"}\n', "some stderr"))
     with pytest.raises(ConfigError) as exc_info:
         stt_service._transcribe_local("/tmp/a.wav", "base")
     msg = str(exc_info.value)
@@ -387,16 +332,8 @@ def test_json_error_wins_over_exit_code(monkeypatch: pytest.MonkeyPatch) -> None
 def test_empty_stdout_reports_exit_code_when_message_translated(monkeypatch: pytest.MonkeyPatch) -> None:
     py_exe = "/opt/venv/bin/python"
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
-    monkeypatch.setattr(
-        stt_service,
-        "_",
-        lambda s: "Whisper ne renvoya pas de transcription." if s == "Local Whisper did not return a transcript." else s,
-    )
-    monkeypatch.setattr(
-        stt_service,
-        "run_cmd",
-        lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"),
-    )
+    monkeypatch.setattr(stt_service, "_", lambda s: "Whisper ne renvoya pas de transcription." if s == "Local Whisper did not return a transcript." else s)
+    monkeypatch.setattr(stt_service, "run_cmd", lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"))
     with pytest.raises(ConfigError) as exc_info:
         stt_service._transcribe_local("/tmp/a.wav", "base")
     msg = str(exc_info.value)
@@ -412,13 +349,7 @@ def test_child_script_missing_package_is_json() -> None:
     if importlib.util.find_spec("faster_whisper") is not None:
         pytest.skip("faster-whisper is installed; missing-package path is not this interpreter")
     script = _REPO / "plugin" / "audio" / "whisper_transcribe.py"
-    proc = subprocess.run(
-        [sys.executable, str(script), "--wav", "/tmp/unused.wav", "--model", "base"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    proc = subprocess.run([sys.executable, str(script), "--wav", "/tmp/unused.wav", "--model", "base"], capture_output=True, text=True, timeout=30, check=False)
     assert proc.returncode == 1
     payload = json.loads(proc.stdout.strip().splitlines()[-1])
     assert payload["status"] == "error"
@@ -437,12 +368,7 @@ def _wait_grandchild_gone(gpid: int, deadline: float) -> bool:
 def test_terminate_stt_tree_kills_session_group(tmp_path: Path) -> None:
     gpid_file = tmp_path / "gpid.txt"
     pid_path = str(gpid_file)
-    child_code = (
-        "import subprocess, sys, time\n"
-        "subprocess.Popen([sys.executable, '-c', "
-        f"\"import os, time; open({pid_path!r}, 'w').write(str(os.getpid())); time.sleep(120)\"])\n"
-        "time.sleep(3600)\n"
-    )
+    child_code = f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', \"import os, time; open({pid_path!r}, 'w').write(str(os.getpid())); time.sleep(120)\"])\ntime.sleep(3600)\n"
     holder: list[stt_service.ManagedSubprocess] = []
 
     def on_spawn(managed: stt_service.ManagedSubprocess) -> None:
@@ -478,9 +404,7 @@ def test_running_stt_killed_by_shutdown_all() -> None:
         holder.append(managed)
 
     def run_stt() -> None:
-        result_holder.append(
-            stt_service.run_cmd([sys.executable, "-c", "import time; time.sleep(3600)"], 3600.0, on_spawn=on_spawn)
-        )
+        result_holder.append(stt_service.run_cmd([sys.executable, "-c", "import time; time.sleep(3600)"], 3600.0, on_spawn=on_spawn))
 
     thread = threading.Thread(target=run_stt, daemon=True)
     thread.start()

@@ -260,10 +260,7 @@ def test_extract_docx_paragraph_runs_mixed_locales(tmp_path: Path) -> None:
 def test_extract_docx_paragraph_runs_reads_current_text(tmp_path: Path, paragraph_xml: str, expected: list[str]) -> None:
     docx = tmp_path / "redline.docx"
     with zipfile.ZipFile(docx, "w") as zf:
-        zf.writestr(
-            "word/document.xml",
-            f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{paragraph_xml}</w:p></w:body></w:document>',
-        )
+        zf.writestr("word/document.xml", f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{paragraph_xml}</w:p></w:body></w:document>')
     assert [passage for passage, _runs in loc_mod.extract_docx_paragraph_runs(str(docx))] == expected
 
 

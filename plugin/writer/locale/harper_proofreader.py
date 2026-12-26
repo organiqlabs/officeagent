@@ -31,10 +31,7 @@ import unohelper
 from plugin.framework.config import init_config, user_config_dir
 from plugin.framework.constants import EXTENSION_ID_LIBREHARPER
 from plugin.writer.locale import grammar_settings
-from plugin.writer.locale.ai_grammar_proofreader import (
-    SERVICE_NAME,
-    WriterAgentAiGrammarProofreader,
-)
+from plugin.writer.locale.ai_grammar_proofreader import SERVICE_NAME, WriterAgentAiGrammarProofreader
 from plugin.writer.locale.grammar_proofread_locale import uno_locales_for_tags
 from plugin.writer.locale.harper import HARPER_LOCALE_TAGS, maybe_start_harper_async
 
@@ -86,11 +83,7 @@ class HarperProofreader(WriterAgentAiGrammarProofreader):  # pyright: ignore[rep
             # caching ``()`` and silently skipping every proofread.
             self._locales = ()
             self._locales_degraded = True
-            log.error(
-                "[grammar] LibreHarper proofreader registered degraded; locale list unavailable: %s",
-                exc,
-                exc_info=True,
-            )
+            log.error("[grammar] LibreHarper proofreader registered degraded; locale list unavailable: %s", exc, exc_info=True)
         if skip_register_ui:
             return
         # LibreHarper has no OnStartApp job; start harper-ls only once the profile path exists

@@ -165,11 +165,7 @@ def _double_latex_clash(match: re.Match[str]) -> str:
     return "\\\\" + word
 
 
-_SILENT_CORRUPTIONS = {
-    _escape_map[word[0]] + word[1:]: "\\\\" + word
-    for word in _LATEX_CLASH_WORDS
-    if word[0] in _escape_map
-}
+_SILENT_CORRUPTIONS = {_escape_map[word[0]] + word[1:]: "\\\\" + word for word in _LATEX_CLASH_WORDS if word[0] in _escape_map}
 
 
 def _repair_latex_clashes(text: str) -> str:

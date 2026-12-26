@@ -110,12 +110,7 @@ def web_research_cache_chat_text(fields: Mapping[str, Any]) -> str:
             template = _("Research cache hit (fuzzy, %(pct)s%% match: %(lang_bit)s%(cache_key)s → %(matched)s)")
         else:
             template = _("Research cache hit (embedding, %(pct)s%% match: %(lang_bit)s%(cache_key)s → %(matched)s)")
-        block = "\n" + template % {
-            "pct": pct,
-            "lang_bit": f"{lang}: " if lang else "",
-            "cache_key": cache_key,
-            "matched": fields.get("research_cache_matched_key") or "",
-        } + "\n"
+        block = "\n" + template % {"pct": pct, "lang_bit": f"{lang}: " if lang else "", "cache_key": cache_key, "matched": fields.get("research_cache_matched_key") or ""} + "\n"
     elif event == "hit":
         block = "\n" + _("Research cache hit (key: %s)") % (cache_key,) + "\n"
     elif event == "saved":

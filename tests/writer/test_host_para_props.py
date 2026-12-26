@@ -9,18 +9,8 @@ from plugin.writer import host_para_props, record_changes
 
 def _run_restore(paras, hosts, content, *, stamped, first_host_kept):
     # conftest's uno mock swallows uno.invoke, so forward calls straight to the fake paragraph.
-    with (
-        patch.object(record_changes, "record_changes", side_effect=lambda *_a, **_kw: nullcontext()),
-        patch.object(host_para_props.uno, "invoke", side_effect=lambda obj, method, args: getattr(obj, method)(*args)),
-    ):
-        host_para_props.restore_host_para_props(
-            MagicMock(),
-            paras,
-            hosts,
-            content,
-            stamped=stamped,
-            first_host_kept=first_host_kept,
-        )
+    with patch.object(record_changes, "record_changes", side_effect=lambda *_a, **_kw: nullcontext()), patch.object(host_para_props.uno, "invoke", side_effect=lambda obj, method, args: getattr(obj, method)(*args)):
+        host_para_props.restore_host_para_props(MagicMock(), paras, hosts, content, stamped=stamped, first_host_kept=first_host_kept)
 
 
 def test_raise_if_direct_breaks_lost_verifies_restored_and_rolls_back_missing():
@@ -31,10 +21,7 @@ def test_raise_if_direct_breaks_lost_verifies_restored_and_rolls_back_missing():
     def _para_with(direct_props: dict[str, Any]) -> MagicMock:
         para = MagicMock()
         para.supportsService.side_effect = lambda s: s == "com.sun.star.text.Paragraph"
-        para.getPropertyStates.side_effect = lambda names: tuple(
-            SimpleNamespace(value="DIRECT_VALUE" if n in direct_props else "DEFAULT_VALUE")
-            for n in names
-        )
+        para.getPropertyStates.side_effect = lambda names: tuple(SimpleNamespace(value="DIRECT_VALUE" if n in direct_props else "DEFAULT_VALUE") for n in names)
         para.getPropertyValues.side_effect = lambda names: tuple(direct_props[n] for n in names)
         return para
 
@@ -42,20 +29,11 @@ def test_raise_if_direct_breaks_lost_verifies_restored_and_rolls_back_missing():
     none_break = SimpleNamespace(value="NONE")
 
     # 1. Index 0 direct break and non-blocking NONE break on index 1+ are exempt even when count changes.
-    hosts_exempt = (
-        host_para_props.HostPara("Standard", {"BreakType": page_before}),
-        host_para_props.HostPara("Standard", {"BreakType": none_break}),
-    )
+    hosts_exempt = (host_para_props.HostPara("Standard", {"BreakType": page_before}), host_para_props.HostPara("Standard", {"BreakType": none_break}))
     host_para_props.raise_if_direct_breaks_lost(hosts_exempt, [_para_with({})])
 
     # 2. Restored BreakType + PageDescName + PageNumberOffset on paragraph 2 passes.
-    hosts_with_breaks = (
-        host_para_props.HostPara("Standard", {}),
-        host_para_props.HostPara(
-            "Standard",
-            {"BreakType": page_before, "PageDescName": "Wide", "PageNumberOffset": 5},
-        ),
-    )
+    hosts_with_breaks = (host_para_props.HostPara("Standard", {}), host_para_props.HostPara("Standard", {"BreakType": page_before, "PageDescName": "Wide", "PageNumberOffset": 5}))
     restored = _para_with({"BreakType": page_before, "PageDescName": "Wide", "PageNumberOffset": 5})
     host_para_props.raise_if_direct_breaks_lost(hosts_with_breaks, [_para_with({}), restored])
 
@@ -73,11 +51,7 @@ def test_raise_if_direct_breaks_lost_verifies_restored_and_rolls_back_missing():
     assert "target='search'" in str(exc_full.value)
 
     with pytest.raises(ToolExecutionError) as exc_anc:
-        host_para_props.raise_if_direct_breaks_lost(
-            hosts_with_breaks,
-            [_para_with({}), restored, _para_with({})],
-            code="OBJECT_IN_ANCHOR_RANGE",
-        )
+        host_para_props.raise_if_direct_breaks_lost(hosts_with_breaks, [_para_with({}), restored, _para_with({})], code="OBJECT_IN_ANCHOR_RANGE")
     assert exc_anc.value.code == "OBJECT_IN_ANCHOR_RANGE"
 
     # 5. Same count with dropped break (e.g. style changed or replaced by table) raises.
@@ -88,11 +62,7 @@ def test_raise_if_direct_breaks_lost_verifies_restored_and_rolls_back_missing():
     assert exc_tbl.value.code == "OBJECT_IN_REPLACE_RANGE"
 
     # 6. partial_last=True maps hosts[-1] to new_elems[-1] when >= 2 elements remain, and raises when collapsed to 1.
-    host_para_props.raise_if_direct_breaks_lost(
-        hosts_with_breaks,
-        [_para_with({}), _para_with({}), restored],
-        partial_last=True,
-    )
+    host_para_props.raise_if_direct_breaks_lost(hosts_with_breaks, [_para_with({}), _para_with({}), restored], partial_last=True)
     with pytest.raises(ToolExecutionError) as exc_collapse:
         host_para_props.raise_if_direct_breaks_lost(hosts_with_breaks, [restored], partial_last=True)
     assert exc_collapse.value.code == "OBJECT_IN_REPLACE_RANGE"
@@ -111,10 +81,7 @@ def test_restore_host_para_props_maps_paragraphs_one_to_one():
             return svc == "com.sun.star.text.Paragraph"
 
         def getPropertyStates(self, names):
-            return tuple(
-                SimpleNamespace(value="DIRECT_VALUE" if n in self.direct else "DEFAULT_VALUE")
-                for n in names
-            )
+            return tuple(SimpleNamespace(value="DIRECT_VALUE" if n in self.direct else "DEFAULT_VALUE") for n in names)
 
         def getPropertyValues(self, names):
             return tuple(self.direct[n] for n in names)
@@ -132,37 +99,15 @@ def test_restore_host_para_props_maps_paragraphs_one_to_one():
                 self.direct[name] = value
                 self.written[name] = value
 
-    hosts = (
-        host_para_props.HostPara("Text body", {"ParaWidows": 3, "ParaLeftMargin": 400}),
-        host_para_props.HostPara(
-            "Text body",
-            {
-                "ParaKeepTogether": True,
-                "ParaLeftMargin": 1500,
-                "ParaRightMargin": 800,
-                "ParaBottomMargin": 600,
-            },
-        ),
-        host_para_props.HostPara("Text body", {"ParaWidows": 4}),
-    )
+    hosts = (host_para_props.HostPara("Text body", {"ParaWidows": 3, "ParaLeftMargin": 400}), host_para_props.HostPara("Text body", {"ParaKeepTogether": True, "ParaLeftMargin": 1500, "ParaRightMargin": 800, "ParaBottomMargin": 600}), host_para_props.HostPara("Text body", {"ParaWidows": 4}))
 
     # 1. Equal counts: one-to-one mapping, explicit data-lo-para wins, non-stamped direct
     # value from content is kept, stamped value is overwritten, style-changed slot is skipped.
     p0 = _FakePara("Text body")
     p1 = _FakePara("Text body", {"ParaLeftMargin": 2000, "ParaRightMargin": 300, "ParaBottomMargin": 100})
     p2 = _FakePara("Heading 1")
-    html = (
-        '<p data-lo-style="Textbody">One</p>'
-        '<p data-lo-style="Textbody" data-lo-para="margin-left:2cm">Two</p>'
-        '<h1 data-lo-style="Heading1">Three</h1>'
-    )
-    _run_restore(
-        [p0, p1, p2],
-        hosts,
-        html,
-        stamped={"ParaBottomMargin": 100, "ParaRightMargin": 999},
-        first_host_kept=True,
-    )
+    html = '<p data-lo-style="Textbody">One</p><p data-lo-style="Textbody" data-lo-para="margin-left:2cm">Two</p><h1 data-lo-style="Heading1">Three</h1>'
+    _run_restore([p0, p1, p2], hosts, html, stamped={"ParaBottomMargin": 100, "ParaRightMargin": 999}, first_host_kept=True)
     assert p0.written == {"ParaWidows": 3, "ParaLeftMargin": 400}
     assert p1.written == {"ParaKeepTogether": True, "ParaBottomMargin": 600}
     assert p1.direct["ParaLeftMargin"] == 2000  # explicit data-lo-para won
@@ -184,23 +129,9 @@ def test_restore_host_para_props_maps_paragraphs_one_to_one():
     para_a = _FakePara("Text body", {"ParaTopMargin": 100})
     table = _FakeTable("Text body")
     para_b = _FakePara("Text body", {"ParaTopMargin": 100})
-    table_hosts = (
-        host_para_props.HostPara("Text body", {"ParaTopMargin": 100}),
-        None,
-        host_para_props.HostPara("Text body", {"ParaTopMargin": 600}),
-    )
-    table_html = (
-        '<p data-lo-style="Textbody" data-lo-para="margin-top:1mm">A</p>'
-        "<table><tr><td>x</td></tr></table>"
-        '<p data-lo-style="Textbody" data-lo-para="margin-top:1mm">B</p>'
-    )
-    _run_restore(
-        [para_a, table, para_b],
-        table_hosts,
-        table_html,
-        stamped={"ParaTopMargin": 100},
-        first_host_kept=True,
-    )
+    table_hosts = (host_para_props.HostPara("Text body", {"ParaTopMargin": 100}), None, host_para_props.HostPara("Text body", {"ParaTopMargin": 600}))
+    table_html = '<p data-lo-style="Textbody" data-lo-para="margin-top:1mm">A</p><table><tr><td>x</td></tr></table><p data-lo-style="Textbody" data-lo-para="margin-top:1mm">B</p>'
+    _run_restore([para_a, table, para_b], table_hosts, table_html, stamped={"ParaTopMargin": 100}, first_host_kept=True)
     assert para_b.written == {}
 
 
@@ -264,16 +195,8 @@ def test_restore_host_para_props_clears_stamped_values():
     p2 = _FakePara("Heading 1", {"ParaWidows": 4})
     _run_restore(
         [p0, p1, p2],
-        (
-            host_para_props.HostPara("Text body", {"ParaWidows": 4, "ParaTopMargin": 500}),
-            host_para_props.HostPara("Text body", {}),
-            host_para_props.HostPara("Text body", {"ParaLeftMargin": 700}),
-        ),
-        (
-            '<p data-lo-style="Textbody">A</p>'
-            '<p data-lo-style="Textbody" data-lo-para="margin-bottom:9mm">B</p>'
-            '<h1 data-lo-style="Heading1">C</h1>'
-        ),
+        (host_para_props.HostPara("Text body", {"ParaWidows": 4, "ParaTopMargin": 500}), host_para_props.HostPara("Text body", {}), host_para_props.HostPara("Text body", {"ParaLeftMargin": 700})),
+        ('<p data-lo-style="Textbody">A</p><p data-lo-style="Textbody" data-lo-para="margin-bottom:9mm">B</p><h1 data-lo-style="Heading1">C</h1>'),
         stamped={"ParaWidows": 4, "ParaTopMargin": 500},
         first_host_kept=True,
     )
@@ -288,16 +211,7 @@ def test_restore_host_para_props_clears_stamped_values():
     u0 = _FakePara("Text body", {"ParaWidows": 4, "ParaLeftMargin": 1500})
     u1 = _FakePara("Text body", {"ParaWidows": 4, "ParaLeftMargin": 1500})
     u2 = _FakePara("Text body", {"ParaWidows": 4, "ParaLeftMargin": 1500})
-    _run_restore(
-        [u0, u1, u2],
-        (
-            host_para_props.HostPara("Text body", {"ParaLeftMargin": 400}),
-            host_para_props.HostPara("Text body", {}),
-        ),
-        '<p>A1</p><p>A2</p><p data-lo-para="margin-left:15mm">B</p>',
-        stamped={"ParaWidows": 4, "ParaLeftMargin": 1500},
-        first_host_kept=True,
-    )
+    _run_restore([u0, u1, u2], (host_para_props.HostPara("Text body", {"ParaLeftMargin": 400}), host_para_props.HostPara("Text body", {})), '<p>A1</p><p>A2</p><p data-lo-para="margin-left:15mm">B</p>', stamped={"ParaWidows": 4, "ParaLeftMargin": 1500}, first_host_kept=True)
     assert u0.direct == {"ParaLeftMargin": 400}
     assert u1.direct == {}
     assert u2.direct == {"ParaLeftMargin": 1500}
@@ -306,13 +220,7 @@ def test_restore_host_para_props_clears_stamped_values():
     # takes hosts[0], while later unmapped paragraphs stay at style values.
     es0 = _FakePara("Text body", {})
     es1 = _FakePara("Text body", {})
-    _run_restore(
-        [es0, es1],
-        (host_para_props.HostPara("Text body", {"ParaLeftMargin": 400}),),
-        "<p>A1</p><p>A2</p>",
-        stamped={},
-        first_host_kept=True,
-    )
+    _run_restore([es0, es1], (host_para_props.HostPara("Text body", {"ParaLeftMargin": 400}),), "<p>A1</p><p>A2</p>", stamped={}, first_host_kept=True)
     assert es0.direct == {"ParaLeftMargin": 400}
     assert es1.direct == {}
 
@@ -321,13 +229,7 @@ def test_restore_host_para_props_clears_stamped_values():
     m0 = _FakePara("Text body", {"ParaAdjust": 2, "ParaLeftMargin": 900})
     m1 = _FakePara("Text body", {"ParaAdjust": 2, "ParaLeftMargin": 900})
     m2 = _FakePara("Text body", {"ParaAdjust": 2, "ParaLeftMargin": 900})
-    _run_restore(
-        [m0, m1, m2],
-        (None, host_para_props.HostPara("Text body", {"ParaLeftMargin": 700})),
-        "<p>A</p><p>Mid</p><p>B</p>",
-        stamped={"ParaAdjust": 2, "ParaLeftMargin": 900},
-        first_host_kept=True,
-    )
+    _run_restore([m0, m1, m2], (None, host_para_props.HostPara("Text body", {"ParaLeftMargin": 700})), "<p>A</p><p>Mid</p><p>B</p>", stamped={"ParaAdjust": 2, "ParaLeftMargin": 900}, first_host_kept=True)
     assert m0.direct == {"ParaAdjust": 2, "ParaLeftMargin": 900}
     assert m0.reset == []
     assert m1.direct == {}
@@ -336,13 +238,7 @@ def test_restore_host_para_props_clears_stamped_values():
     # 2d. Equal counts with a None slot leave that slot untouched while restoring mapped slots.
     e0 = _FakePara("Text body", {"ParaWidows": 4, "ParaLeftMargin": 900})
     e1 = _FakePara("Text body", {"ParaWidows": 4, "ParaLeftMargin": 900})
-    _run_restore(
-        [e0, e1],
-        (None, host_para_props.HostPara("Text body", {"ParaLeftMargin": 400})),
-        "<p>Head</p><p>Rest</p>",
-        stamped={"ParaWidows": 4, "ParaLeftMargin": 900},
-        first_host_kept=True,
-    )
+    _run_restore([e0, e1], (None, host_para_props.HostPara("Text body", {"ParaLeftMargin": 400})), "<p>Head</p><p>Rest</p>", stamped={"ParaWidows": 4, "ParaLeftMargin": 900}, first_host_kept=True)
     assert e0.direct == {"ParaWidows": 4, "ParaLeftMargin": 900}
     assert e0.reset == []
     assert e1.direct == {"ParaLeftMargin": 400}
@@ -360,28 +256,6 @@ def test_imported_para_props_excludes_break_and_page_desc():
     from plugin.writer.host_para_props import HostPara, imported_para_props
 
     border = object()
-    host = HostPara(
-        "Text body",
-        {
-            "ParaWidows": 4,
-            "ParaTopMargin": 500,
-            "ParaKeepTogether": True,
-            "ParaSplit": False,
-            "LeftBorder": border,
-            "OutlineLevel": 2,
-            "WritingMode": 1,
-            "BreakType": "PAGE_BEFORE",
-            "PageDescName": "Landscape",
-            "PageNumberOffset": 3,
-        },
-    )
-    assert imported_para_props(host) == {
-        "ParaWidows": 4,
-        "ParaTopMargin": 500,
-        "ParaKeepTogether": True,
-        "ParaSplit": False,
-        "LeftBorder": border,
-        "OutlineLevel": 2,
-        "WritingMode": 1,
-    }
+    host = HostPara("Text body", {"ParaWidows": 4, "ParaTopMargin": 500, "ParaKeepTogether": True, "ParaSplit": False, "LeftBorder": border, "OutlineLevel": 2, "WritingMode": 1, "BreakType": "PAGE_BEFORE", "PageDescName": "Landscape", "PageNumberOffset": 3})
+    assert imported_para_props(host) == {"ParaWidows": 4, "ParaTopMargin": 500, "ParaKeepTogether": True, "ParaSplit": False, "LeftBorder": border, "OutlineLevel": 2, "WritingMode": 1}
     assert imported_para_props(None) == {}

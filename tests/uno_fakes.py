@@ -11,9 +11,7 @@ from __future__ import annotations
 # recognises a pyuno exception by type(exc).__setattr__.__name__ == "_uno_struct__setattr__".
 def _uno_struct__setattr__(self: object, name: str, value: object) -> None:
     if name == "__traceback__":
-        raise RuntimeError(
-            f"Couldn't convert {value!r} to a UNO type; caught exception: <class 'AttributeError'>: 'traceback' object has no attribute 'getTypes'"
-        )
+        raise RuntimeError(f"Couldn't convert {value!r} to a UNO type; caught exception: <class 'AttributeError'>: 'traceback' object has no attribute 'getTypes'")
     object.__setattr__(self, name, value)
 
 

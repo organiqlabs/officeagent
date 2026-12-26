@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared Writer table fakes for table_grid, table_protection, and specialized/tables unit tests."""
+
 from types import SimpleNamespace
 
 from plugin.tests.testing_utils import FakeUndoManager
@@ -39,9 +40,7 @@ class FakeBand:
     def getByIndex(self, idx):
         positions = self._seps_fn(idx) if self._seps_fn is not None else []
         seps = [SimpleNamespace(Position=p) for p in positions]
-        return SimpleNamespace(
-            getPropertyValue=lambda prop: seps if prop == "TableColumnSeparators" else None,
-        )
+        return SimpleNamespace(getPropertyValue=lambda prop: seps if prop == "TableColumnSeparators" else None)
 
     def insertByIndex(self, idx, count):
         self.inserts.append((idx, count))
@@ -69,10 +68,7 @@ class FakeTable:
         if row_idx in self._seps_by_row:
             return list(self._seps_by_row[row_idx])
         if self._explicit_names is not None:
-            count = sum(
-                1 for n in self._explicit_names
-                if "." not in n and (pos := writer_cell_position(n)) is not None and pos[1] == row_idx
-            )
+            count = sum(1 for n in self._explicit_names if "." not in n and (pos := writer_cell_position(n)) is not None and pos[1] == row_idx)
             ncols = max(count, 1)
         else:
             ncols = self._cols.n
@@ -101,10 +97,7 @@ class FakeTable:
     def getCellNames(self):
         if self._explicit_names is not None:
             return list(self._explicit_names)
-        return [
-            "%s%d" % (chr(ord("A") + c), r + 1)
-            for r in range(self._rows.n) for c in range(self._cols.n)
-        ]
+        return ["%s%d" % (chr(ord("A") + c), r + 1) for r in range(self._rows.n) for c in range(self._cols.n)]
 
     def getCellByName(self, name):
         if self._explicit_names is not None and name not in self._explicit_names:
@@ -112,15 +105,7 @@ class FakeTable:
         return SimpleNamespace(
             getString=lambda: self._cells.get(name, ""),
             setString=lambda v: self._cells.__setitem__(name, v),
-            getPropertyValue=lambda prop: (
-                self._row_spans.get(name, 1)
-                if prop == "RowSpan"
-                else (
-                    name in self._protected
-                    if prop == "IsProtected"
-                    else (self._anchor_text if prop == "ParentText" else None)
-                )
-            ),
+            getPropertyValue=lambda prop: (self._row_spans.get(name, 1) if prop == "RowSpan" else (name in self._protected if prop == "IsProtected" else (self._anchor_text if prop == "ParentText" else None))),
         )
 
     def getCellByPosition(self, col, row):

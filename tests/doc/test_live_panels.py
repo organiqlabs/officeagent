@@ -3,12 +3,7 @@
 import pytest
 
 import plugin.doc.live_panels as live_panels
-from plugin.doc.live_panels import (
-    get_live_panel,
-    iter_live_panel_uids,
-    register_live_panel,
-    unregister_live_panel,
-)
+from plugin.doc.live_panels import get_live_panel, iter_live_panel_uids, register_live_panel, unregister_live_panel
 
 
 class _Panel:

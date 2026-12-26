@@ -26,11 +26,7 @@ def test_corpus_income_statement_verify(ctx):
     path = _CORPUS_DIR / "3 Statement Model.xlsx"
     assert path.is_file(), f"Missing corpus fixture: {path}"
 
-    hidden_prop = uno.createUnoStruct(
-        "com.sun.star.beans.PropertyValue",
-        Name="Hidden",
-        Value=True,
-    )
+    hidden_prop = uno.createUnoStruct("com.sun.star.beans.PropertyValue", Name="Hidden", Value=True)
     file_url = uno.systemPathToFileUrl(str(path.resolve()))
     doc = desktop.loadComponentFromURL(file_url, "_blank", 0, (hidden_prop,))
     assert doc is not None, f"Failed to load corpus workbook: {path}"
@@ -41,14 +37,7 @@ def test_corpus_income_statement_verify(ctx):
         sheets = doc.getSheets()
         assert sheets.hasByName("Income Statement"), f"Missing 'Income Statement' sheet in {path}"
         sheet = sheets.getByName("Income Statement")
-        res = run_sheet_conversion(
-            doc,
-            sheet,
-            scope="sheet",
-            output_mode="new_sheet",
-            vectorize=True,
-            verify=True,
-        )
+        res = run_sheet_conversion(doc, sheet, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True)
         report = res.get("report", {})
         converted = report.get("converted", [])
         failed = res.get("failed_verifications", [])
@@ -92,17 +81,13 @@ def test_corpus_all_sheets_named_matches_shared_and_roundtrips_ods(ctx):
 
                     save({"scripting.python_session_mode": "shared"})
                     before_shared = set(sheets.getElementNames())
-                    res_shared = run_sheet_conversion(
-                        doc, sheet, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True
-                    )
+                    res_shared = run_sheet_conversion(doc, sheet, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True)
                     shared_new = (set(sheets.getElementNames()) - before_shared).pop()
                     sheets.removeByName(shared_new)
 
                     save({"scripting.python_session_mode": "isolated"})
                     before_isolated = set(sheets.getElementNames())
-                    res_isolated = run_sheet_conversion(
-                        doc, sheet, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True
-                    )
+                    res_isolated = run_sheet_conversion(doc, sheet, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True)
                     iso_new = (set(sheets.getElementNames()) - before_isolated).pop()
                     iso_sheet = sheets.getByName(iso_new)
 

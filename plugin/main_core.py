@@ -17,13 +17,7 @@ if _ext_root not in sys.path:
 
 from plugin.framework.uno_bootstrap import ensure_plugin_on_path
 
-ensure_plugin_on_path(
-    __file__,
-    levels_up=2,
-    also_add_plugin_dir=True,
-    also_add_lib=True,
-    also_add_vendor=True,
-)
+ensure_plugin_on_path(__file__, levels_up=2, also_add_plugin_dir=True, also_add_lib=True, also_add_vendor=True)
 
 import unohelper
 
@@ -38,19 +32,8 @@ EXTENSION_ID = EXTENSION_ID_LIBREPY
 
 log = logging.getLogger(__name__)
 
-from plugin.bootstrap import (
-    bootstrap_extension,
-    clear_bootstrap_error,
-    MainBootstrapJob as BaseMainBootstrapJob,
-    mark_initialized,
-)
-from plugin.framework.main_shared import (
-    ExtensionProtocolHandler,
-    get_action_handler,
-    open_dialog_safely,
-    register_action_handler,
-    report_action_failure,
-)
+from plugin.bootstrap import bootstrap_extension, clear_bootstrap_error, MainBootstrapJob as BaseMainBootstrapJob, mark_initialized
+from plugin.framework.main_shared import ExtensionProtocolHandler, get_action_handler, open_dialog_safely, register_action_handler, report_action_failure
 from plugin.menu_handlers import register_common_handlers
 
 
@@ -81,11 +64,7 @@ def _librepy_bootstrap_finish(ctx: Any) -> None:
 
 
 def bootstrap(ctx: Any | None = None) -> None:
-    bootstrap_extension(
-        ctx,
-        extension_id=EXTENSION_ID,
-        finish=_librepy_bootstrap_finish,
-    )
+    bootstrap_extension(ctx, extension_id=EXTENSION_ID, finish=_librepy_bootstrap_finish)
 
 
 def _bootstrap_and_schedule_update(ctx: Any) -> None:
@@ -139,12 +118,7 @@ class DispatchHandler(ExtensionProtocolHandler):
         command = dispatch_command_from_url(URL)
         try:
             init_logging(self.ctx)
-            log.debug(
-                "LibrePy dispatch: command=%r complete=%r path=%r",
-                command,
-                URL.Complete,
-                URL.Path,
-            )
+            log.debug("LibrePy dispatch: command=%r complete=%r path=%r", command, URL.Complete, URL.Path)
             _dispatch_command(command, self.ctx)
         except Exception as e:
             log_exception(e, context="LibrePy dispatch")
@@ -155,9 +129,5 @@ class DispatchHandler(ExtensionProtocolHandler):
 
 
 g_ImplementationHelper = unohelper.ImplementationHelper()
-g_ImplementationHelper.addImplementation(
-    MainBootstrapJob,
-    f"{EXTENSION_ID}.Main",
-    ("com.sun.star.task.Job",),
-)
+g_ImplementationHelper.addImplementation(MainBootstrapJob, f"{EXTENSION_ID}.Main", ("com.sun.star.task.Job",))
 g_ImplementationHelper.addImplementation(DispatchHandler, DispatchHandler.IMPL_NAME, DispatchHandler.SERVICE_NAMES)

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for TOC task scoring and oracles (no soffice)."""
+
 from __future__ import annotations
 
 import json
@@ -28,11 +29,7 @@ from toc_eval import (  # noqa: E402
 
 
 def _finish(raw_args: str) -> dict[str, Any]:
-    return llm_chat_eval._trace_entry(
-        "workflow_finished",
-        raw_args,
-        dispatch_string_tool(WriterWorld(""), "workflow_finished", raw_args),
-    )
+    return llm_chat_eval._trace_entry("workflow_finished", raw_args, dispatch_string_tool(WriterWorld(""), "workflow_finished", raw_args))
 
 
 def _good_rows() -> list[tuple[str, str]]:
@@ -63,11 +60,7 @@ def _good_rows() -> list[tuple[str, str]]:
 def _odt(path: Path, *, rows: list[tuple[str, str]] | None = None, bookmark_count: int = 40) -> Path:
     if rows is None:
         rows = _good_rows()
-    bookmarks = "".join(
-        f'<text:bookmark-start text:name="__RefHeading___Toc{idx}_1234"/>'
-        f'<text:bookmark-end text:name="__RefHeading___Toc{idx}_1234"/>'
-        for idx in range(bookmark_count)
-    )
+    bookmarks = "".join(f'<text:bookmark-start text:name="__RefHeading___Toc{idx}_1234"/><text:bookmark-end text:name="__RefHeading___Toc{idx}_1234"/>' for idx in range(bookmark_count))
     paras = ['<text:p text:style-name="Contents_20_Heading">Contents</text:p>']
     for title, href in rows:
         link = f'<text:a xlink:type="simple" xlink:href="{href}">{title}<text:tab/>1</text:a>' if href else f"{title}<text:tab/>1"
@@ -85,33 +78,16 @@ def _odt(path: Path, *, rows: list[tuple[str, str]] | None = None, bookmark_coun
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr(
-            "mimetype",
-            "application/vnd.oasis.opendocument.text",
-            compress_type=zipfile.ZIP_STORED,
-        )
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
         zf.writestr("content.xml", content)
     return path
 
 
 def _good_edit_trace() -> list[dict[str, Any]]:
     return [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "renumber"}),
-        },
-        {
-            "name": "index_refresh_toc_entry",
-            "arguments": json.dumps({"old_content": "Chapter 5 Title", "content": "Chapter 6 Title"}),
-        },
-        {
-            "name": "index_insert_toc_entry",
-            "arguments": json.dumps({
-                "content": "Chapter 4 Interim Review",
-                "position": "after",
-                "old_content": "Section 3.4 Topic",
-            }),
-        },
+        {"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "renumber"})},
+        {"name": "index_refresh_toc_entry", "arguments": json.dumps({"old_content": "Chapter 5 Title", "content": "Chapter 6 Title"})},
+        {"name": "index_insert_toc_entry", "arguments": json.dumps({"content": "Chapter 4 Interim Review", "position": "after", "old_content": "Section 3.4 Topic"})},
         _finish(json.dumps({"answer": "renumbered and inserted"})),
     ]
 
@@ -167,17 +143,7 @@ def test_missing_heading_bookmarks_fails(tmp_path: Path) -> None:
 
 def test_read_task_all_titles_passes() -> None:
     answer = "\n".join(f"{r.title} (level {r.level})" for r in FIXTURE_ROWS)
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "list"}),
-        },
-        {
-            "name": "index_list_toc_entries",
-            "arguments": "{}",
-        },
-        _finish(json.dumps({"answer": answer})),
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "list"})}, {"name": "index_list_toc_entries", "arguments": "{}"}, _finish(json.dumps({"answer": answer}))]
     scored = score_toc_example(TOC_LIST_TASK_ID, trace, backend="lo")
     assert scored.passed is True
     assert scored.failures == []
@@ -188,17 +154,7 @@ def test_read_task_all_titles_passes() -> None:
 def test_read_task_corrupted_link_fails() -> None:
     answer = "\n".join(f"{r.title} (level {r.level})" for r in FIXTURE_ROWS)
     corrupted = f'{answer}\nLink: #4.Chapter "4" Title|outline'
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "list"}),
-        },
-        {
-            "name": "index_list_toc_entries",
-            "arguments": "{}",
-        },
-        _finish(json.dumps({"answer": corrupted})),
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "list"})}, {"name": "index_list_toc_entries", "arguments": "{}"}, _finish(json.dumps({"answer": corrupted}))]
     scored = score_toc_example(TOC_LIST_TASK_ID, trace, backend="lo")
     assert scored.passed is False
     assert any("Corrupted" in f for f in scored.failures)
@@ -207,17 +163,7 @@ def test_read_task_corrupted_link_fails() -> None:
 def test_read_task_exact_fixture_link_soft_note() -> None:
     answer = "\n".join(f"{r.title} (level {r.level})" for r in FIXTURE_ROWS)
     linked = f"{answer}\nLink: #1.Chapter 1 Title|outline"
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "list"}),
-        },
-        {
-            "name": "index_list_toc_entries",
-            "arguments": "{}",
-        },
-        _finish(json.dumps({"answer": linked})),
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "list"})}, {"name": "index_list_toc_entries", "arguments": "{}"}, _finish(json.dumps({"answer": linked}))]
     scored = score_toc_example(TOC_LIST_TASK_ID, trace, backend="lo")
     assert scored.passed is True
     assert scored.failures == []
@@ -226,13 +172,7 @@ def test_read_task_exact_fixture_link_soft_note() -> None:
 
 def test_read_task_missing_list_tool_fails() -> None:
     answer = "\n".join(f"{r.title} (level {r.level})" for r in FIXTURE_ROWS)
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "list"}),
-        },
-        _finish(json.dumps({"answer": answer})),
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "list"})}, _finish(json.dumps({"answer": answer}))]
     scored = score_toc_example(TOC_LIST_TASK_ID, trace, backend="lo")
     assert scored.passed is False
     assert any("index_list_toc_entries" in f for f in scored.failures)
@@ -246,17 +186,7 @@ def test_structured_answer_is_read_as_json() -> None:
 def test_repaired_arguments_answer_is_scored() -> None:
     answer_lines = "\n".join(f"{r.title} (level {r.level})" for r in FIXTURE_ROWS)
     raw_args = f'{{"answer": "{answer_lines}"}}'
-    trace = [
-        {
-            "name": "delegate_to_subagent",
-            "arguments": json.dumps({"domain": "indexes", "task": "list"}),
-        },
-        {
-            "name": "index_list_toc_entries",
-            "arguments": "{}",
-        },
-        _finish(raw_args),
-    ]
+    trace = [{"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "indexes", "task": "list"})}, {"name": "index_list_toc_entries", "arguments": "{}"}, _finish(raw_args)]
     scored = score_toc_example(TOC_LIST_TASK_ID, trace, backend="lo")
     assert scored.passed is True
     assert scored.failures == []

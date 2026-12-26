@@ -25,22 +25,9 @@ def test_resolve_editor_argv_darwin(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     ("which_cmd", "which_path", "editor_env", "visual_env", "target_path", "expected_argv"),
-    [
-        ("kate", "/usr/bin/kate", None, None, "/p.json", ["/usr/bin/kate", "/p.json"]),
-        ("gedit", "/usr/bin/gedit", None, None, "/p.json", ["/usr/bin/gedit", "/p.json"]),
-        (None, None, "nano", None, "/q.json", ["nano", "/q.json"]),
-        (None, None, None, "vi", "/r.json", ["vi", "/r.json"]),
-    ],
+    [("kate", "/usr/bin/kate", None, None, "/p.json", ["/usr/bin/kate", "/p.json"]), ("gedit", "/usr/bin/gedit", None, None, "/p.json", ["/usr/bin/gedit", "/p.json"]), (None, None, "nano", None, "/q.json", ["nano", "/q.json"]), (None, None, None, "vi", "/r.json", ["vi", "/r.json"])],
 )
-def test_resolve_editor_argv_linux(
-    monkeypatch: pytest.MonkeyPatch,
-    which_cmd: str | None,
-    which_path: str | None,
-    editor_env: str | None,
-    visual_env: str | None,
-    target_path: str,
-    expected_argv: list[str],
-) -> None:
+def test_resolve_editor_argv_linux(monkeypatch: pytest.MonkeyPatch, which_cmd: str | None, which_path: str | None, editor_env: str | None, visual_env: str | None, target_path: str, expected_argv: list[str]) -> None:
     from plugin.chatbot import external_editor as ee
 
     monkeypatch.setattr("sys.platform", "linux")
@@ -94,9 +81,7 @@ def test_popen_detached_redirects_stdio(monkeypatch: pytest.MonkeyPatch) -> None
     assert recorded_kwargs["start_new_session"] is True
 
 
-def test_open_writeragent_json_in_editor_spawns_resolved_editor(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_open_writeragent_json_in_editor_spawns_resolved_editor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from plugin.chatbot import external_editor as ee
 
     config_path = str(tmp_path / "writeragent.json")
@@ -115,9 +100,7 @@ def test_open_writeragent_json_in_editor_spawns_resolved_editor(
     mock_msgbox.assert_not_called()
 
 
-def test_open_writeragent_json_in_editor_reports_spawn_oserror(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_open_writeragent_json_in_editor_reports_spawn_oserror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from plugin.chatbot import external_editor as ee
 
     config_path = str(tmp_path / "writeragent.json")
@@ -134,9 +117,7 @@ def test_open_writeragent_json_in_editor_reports_spawn_oserror(
     mock_msgbox.assert_called_once()
 
 
-def test_open_writeragent_json_in_editor_win32_notepad_oserror_shows_msgbox(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_open_writeragent_json_in_editor_win32_notepad_oserror_shows_msgbox(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from plugin.chatbot import external_editor as ee
 
     config_path = str(tmp_path / "writeragent.json")

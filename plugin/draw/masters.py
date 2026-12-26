@@ -77,12 +77,7 @@ class ListMasterSlides(ToolDrawSlideMastersBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         result = []
         for i, m, name in iter_masters(ctx.doc):
-            result.append({
-                "index": i,
-                "name": name,
-                "width": m.Width,
-                "height": m.Height,
-            })
+            result.append({"index": i, "name": name, "width": m.Width, "height": m.Height})
         return {"status": "ok", "master_slides": result, "count": len(result)}
 
 
@@ -118,11 +113,7 @@ class SetSlideMaster(ToolDrawSlideMastersBase):
 
         if target is None:
             available = [name for _i, _m, name in all_masters]
-            return self._tool_error(
-                "Master '%s' not found." % master_name,
-                available=available,
-                **available_miss_details(master_name, available),
-            )
+            return self._tool_error("Master '%s' not found." % master_name, available=available, **available_miss_details(master_name, available))
 
         page.MasterPage = target
         return {"status": "ok", "page": actual_idx, "master": target.Name}

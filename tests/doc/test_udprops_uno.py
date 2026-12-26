@@ -1,10 +1,4 @@
-from plugin.doc.udprops import (
-    get_document_property,
-    list_user_defined_document_properties,
-    read_builtin_document_properties,
-    remove_document_property,
-    set_document_property,
-)
+from plugin.doc.udprops import get_document_property, list_user_defined_document_properties, read_builtin_document_properties, remove_document_property, set_document_property
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 
@@ -28,12 +22,7 @@ def test_udprops_read_write_roundtrip_writer(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     from plugin.writer.specialized.fields import DocumentPropertiesGet, DocumentPropertiesSet
 
-    set_res = DocumentPropertiesSet().execute(
-        tool_ctx,
-        title="Title from test",
-        keywords=["alpha", "beta"],
-        user_defined={"CustomProp": "value"},
-    )
+    set_res = DocumentPropertiesSet().execute(tool_ctx, title="Title from test", keywords=["alpha", "beta"], user_defined={"CustomProp": "value"})
     assert set_res.get("status") == "ok", set_res
 
     got = DocumentPropertiesGet().execute(tool_ctx)

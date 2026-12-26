@@ -74,9 +74,7 @@ def _touch_soffice_next_to_helper(tmp_path: Path, *, name: str | None = None) ->
     return binary
 
 
-def test_soffice_bootstrap_command_seeds_throwaway(
-    monkeypatch, tmp_path: Path, _fake_officehelper
-) -> None:
+def test_soffice_bootstrap_command_seeds_throwaway(monkeypatch, tmp_path: Path, _fake_officehelper) -> None:
     seeded: list[Path] = []
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr, "_seed_throwaway_profile", seeded.append)
@@ -95,9 +93,7 @@ def test_soffice_bootstrap_command_seeds_throwaway(
     assert seeded[0].name.startswith("writeragent-lo-test-profile-")
 
 
-def test_soffice_bootstrap_command_github_actions_requires_user_oxt(
-    monkeypatch, tmp_path: Path, _fake_officehelper, _not_a_worktree
-) -> None:
+def test_soffice_bootstrap_command_github_actions_requires_user_oxt(monkeypatch, tmp_path: Path, _fake_officehelper, _not_a_worktree) -> None:
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setattr(tr, "_libreoffice_user_lock_path", lambda: tmp_path / ".lock")
@@ -110,9 +106,7 @@ def test_soffice_bootstrap_command_github_actions_requires_user_oxt(
         raise AssertionError("expected RuntimeError when GitHub Actions has no user OXT")
 
 
-def test_soffice_bootstrap_command_seeds_throwaway_win32_exe(
-    monkeypatch, tmp_path: Path, _fake_officehelper
-) -> None:
+def test_soffice_bootstrap_command_seeds_throwaway_win32_exe(monkeypatch, tmp_path: Path, _fake_officehelper) -> None:
     """GHA 33749075233: Windows lookup is soffice.exe; a bare ``soffice`` is ignored."""
     seeded: list[Path] = []
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
@@ -128,9 +122,7 @@ def test_soffice_bootstrap_command_seeds_throwaway_win32_exe(
     assert len(seeded) == 1
 
 
-def test_soffice_bootstrap_command_uses_resolve_when_not_beside_helper(
-    monkeypatch, tmp_path: Path
-) -> None:
+def test_soffice_bootstrap_command_uses_resolve_when_not_beside_helper(monkeypatch, tmp_path: Path) -> None:
     """macOS: officehelper is in Contents/Resources, soffice in Contents/MacOS."""
     seeded: list[Path] = []
     found = tmp_path / "MacOS" / "soffice"
@@ -148,9 +140,7 @@ def test_soffice_bootstrap_command_uses_resolve_when_not_beside_helper(
     assert len(seeded) == 1
 
 
-def test_soffice_bootstrap_command_argv0_is_bare_path(
-    monkeypatch, tmp_path: Path, _fake_officehelper
-) -> None:
+def test_soffice_bootstrap_command_argv0_is_bare_path(monkeypatch, tmp_path: Path, _fake_officehelper) -> None:
     """Current officehelper Popen([sOffice, ...]) — argv[0] must be path-only."""
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr, "_seed_throwaway_profile", lambda _p: None)
@@ -316,11 +306,7 @@ def test_seed_in_worktree_build_failure_raises(monkeypatch, tmp_path: Path) -> N
     profile.mkdir()
     tr.current_office().throwaway_profile_dirs.append(profile)
 
-    monkeypatch.setattr(
-        tr.subprocess,
-        "run",
-        lambda cmd, **kwargs: tr.subprocess.CompletedProcess(cmd, 2, stdout="bad syntax\n", stderr="err\n"),
-    )
+    monkeypatch.setattr(tr.subprocess, "run", lambda cmd, **kwargs: tr.subprocess.CompletedProcess(cmd, 2, stdout="bad syntax\n", stderr="err\n"))
 
     with pytest.raises(RuntimeError, match="bad syntax"):
         tr._seed_throwaway_profile(profile)
@@ -396,10 +382,7 @@ def test_progress_stripped_venv_path_names_removed_dir(capsys: pytest.CaptureFix
     assert capsys.readouterr().err == ""
     tr._progress_stripped_venv_path(["/tmp/x/.venv/bin", "/opt/other/.venv/bin"])
     err = capsys.readouterr().err
-    assert err == (
-        "BOOTSTRAP stripped venv dir from PATH: /tmp/x/.venv/bin, /opt/other/.venv/bin "
-        "(system LibreOffice python would fail to import uno)\n"
-    )
+    assert err == ("BOOTSTRAP stripped venv dir from PATH: /tmp/x/.venv/bin, /opt/other/.venv/bin (system LibreOffice python would fail to import uno)\n")
 
 
 def test_is_uno_bridge_disposed() -> None:
@@ -445,14 +428,8 @@ def test_parse_cli_repeat_and_soak_env(monkeypatch) -> None:
     assert rest == ["test_get_draw_tree", "test_insert_math_draw"]
     assert tr.current_office().options.soak_repeat == 4
     rest = tr._parse_cli_args(["--pair=dup-move"], tr.current_office().options)
-    assert rest == [
-        "test_duplicate_slide_copies_shapes",
-        "test_duplicate_rename_move_slide",
-    ]
-    assert tr.current_office().options.exact_function_names == [
-        "test_duplicate_slide_copies_shapes",
-        "test_duplicate_rename_move_slide",
-    ]
+    assert rest == ["test_duplicate_slide_copies_shapes", "test_duplicate_rename_move_slide"]
+    assert tr.current_office().options.exact_function_names == ["test_duplicate_slide_copies_shapes", "test_duplicate_rename_move_slide"]
     rest = tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options)
     assert rest == ["test_get_draw_tree", "test_insert_math_draw"]
     assert tr.current_office().options.exact_function_names == ["test_get_draw_tree", "test_insert_math_draw"]
@@ -473,11 +450,7 @@ def test_run_module_suite_pair_exact_skips_draw_tree_prefix_bleed() -> None:
     def test_insert_math_draw(ctx=None):
         ran.append("math")
 
-    module = _make_module(
-        test_get_draw_tree=test_get_draw_tree,
-        test_get_draw_tree_marks_blank_and_label_hint=test_get_draw_tree_marks_blank_and_label_hint,
-        test_insert_math_draw=test_insert_math_draw,
-    )
+    module = _make_module(test_get_draw_tree=test_get_draw_tree, test_get_draw_tree_marks_blank_and_label_hint=test_get_draw_tree_marks_blank_and_label_hint, test_insert_math_draw=test_insert_math_draw)
 
     passed, failed, _suite_log = tr.run_module_suite(object(), module, "draw.pair")
     assert ran == ["tree", "math"]
@@ -803,15 +776,7 @@ def test_soffice_pids_win32_parses_tasklist(monkeypatch) -> None:
     import subprocess
 
     monkeypatch.setattr(tr.sys, "platform", "win32")
-    monkeypatch.setattr(
-        subprocess,
-        "check_output",
-        lambda *_args, **_kwargs: (
-            '"soffice.exe","99","Console","1","10 K"\r\n'
-            '"soffice.bin","100","Console","1","12 K"\r\n'
-            '"notepad.exe","1","Console","1","1 K"\r\n'
-        ),
-    )
+    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: ('"soffice.exe","99","Console","1","10 K"\r\n"soffice.bin","100","Console","1","12 K"\r\n"notepad.exe","1","Console","1","1 K"\r\n'))
     assert tr._soffice_pids() == "99,100"
 
 
@@ -847,9 +812,7 @@ def test_clear_stale_user_profile_ipc_globs_os_tempdir(monkeypatch, tmp_path) ->
     # Production skips the POSIX OSL_PIPE glob when os.getuid is missing
     # (Windows). The test must not call getuid in the assertion.
     if hasattr(os, "getuid"):
-        assert seen == [
-            os.path.join(tempfile.gettempdir(), "OSL_PIPE_%s_*" % os.getuid())
-        ]
+        assert seen == [os.path.join(tempfile.gettempdir(), "OSL_PIPE_%s_*" % os.getuid())]
     else:
         assert seen == []
 
@@ -872,19 +835,12 @@ def fake_uno_connection(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
     """
     conn = types.ModuleType("com.sun.star.connection")
     conn.NoConnectException = type("NoConnectException", (Exception,), {})
-    for name, mod in (
-        ("com", types.ModuleType("com")),
-        ("com.sun", types.ModuleType("com.sun")),
-        ("com.sun.star", types.ModuleType("com.sun.star")),
-        ("com.sun.star.connection", conn),
-    ):
+    for name, mod in (("com", types.ModuleType("com")), ("com.sun", types.ModuleType("com.sun")), ("com.sun.star", types.ModuleType("com.sun.star")), ("com.sun.star.connection", conn)):
         monkeypatch.setitem(sys.modules, name, mod)
     return conn
 
 
-def test_connect_uno_accept_logs_stderr_tail_on_miss(
-    monkeypatch, fake_uno_connection: types.ModuleType
-) -> None:
+def test_connect_uno_accept_logs_stderr_tail_on_miss(monkeypatch, fake_uno_connection: types.ModuleType) -> None:
     """Windows UNO bootstrap pipe miss (#709): stderr tail is logged on a failed connect."""
     monkeypatch.setenv("WRITERAGENT_CI_DEBUG", "1")
 
@@ -894,15 +850,7 @@ def test_connect_uno_accept_logs_stderr_tail_on_miss(
 
     logs: list[str] = []
     monkeypatch.setattr(tr, "_progress", lambda msg: logs.append(msg))
-    monkeypatch.setattr(
-        tr,
-        "_uno_resolver_for_local_ctx",
-        lambda: types.SimpleNamespace(
-            resolve=lambda url: (_unused for _unused in ()).throw(
-                fake_uno_connection.NoConnectException("pipe miss")
-            )
-        ),
-    )
+    monkeypatch.setattr(tr, "_uno_resolver_for_local_ctx", lambda: types.SimpleNamespace(resolve=lambda url: (_unused for _unused in ()).throw(fake_uno_connection.NoConnectException("pipe miss"))))
     monkeypatch.setattr(tr, "_soffice_pids", lambda: "1,2")
     monkeypatch.setattr(tr.current_office(), "office_stderr_tail", lambda: ["prefix warn", "still starting"])
     monkeypatch.setattr(tr.time, "sleep", lambda _d: None)
@@ -944,6 +892,7 @@ def test_native_test_per_test_timeout(monkeypatch) -> None:
 
 def test_run_module_suite_fails_test_that_imports_a_missing_module() -> None:
     """Missing modules (such as pytest under LibreOffice Python) must FAIL, not SKIP."""
+
     def test_missing_mod(ctx=None):
         raise ModuleNotFoundError("No module named 'pytest'", name="pytest")
 
@@ -953,9 +902,7 @@ def test_run_module_suite_fails_test_that_imports_a_missing_module() -> None:
     assert any("FAIL (ModuleNotFoundError" in line for line in suite_log), suite_log
 
 
-def test_clean_exit_stops_office_and_removes_every_profile(
-    monkeypatch, tmp_path: Path, _fake_officehelper
-) -> None:
+def test_clean_exit_stops_office_and_removes_every_profile(monkeypatch, tmp_path: Path, _fake_officehelper) -> None:
     office = tr.current_office()
     monkeypatch.setattr(office.options, "use_user_profile", False)
     monkeypatch.setattr(tr, "_seed_throwaway_profile", lambda _p: None)
@@ -992,9 +939,7 @@ def test_clean_exit_stops_office_and_removes_every_profile(
     assert office.throwaway_profile_dir is None
 
 
-def test_failed_exit_keeps_profile_and_names_it(
-    monkeypatch, tmp_path: Path, _fake_officehelper, capsys
-) -> None:
+def test_failed_exit_keeps_profile_and_names_it(monkeypatch, tmp_path: Path, _fake_officehelper, capsys) -> None:
     office = tr.current_office()
     monkeypatch.setattr(office.options, "use_user_profile", False)
     monkeypatch.setattr(tr, "_seed_throwaway_profile", lambda _p: None)
@@ -1053,12 +998,7 @@ def test_terminate_kills_the_office_behind_a_stuck_launcher(monkeypatch) -> None
     import signal
     import subprocess
 
-    proc = subprocess.Popen(
-        ["sh", "-c", 'trap "" TERM; sleep 30 & echo up; wait'],
-        stdout=subprocess.PIPE,
-        bufsize=0,
-        start_new_session=True,
-    )
+    proc = subprocess.Popen(["sh", "-c", 'trap "" TERM; sleep 30 & echo up; wait'], stdout=subprocess.PIPE, bufsize=0, start_new_session=True)
     try:
         assert proc.stdout is not None
         assert proc.stdout.readline() == b"up\n"

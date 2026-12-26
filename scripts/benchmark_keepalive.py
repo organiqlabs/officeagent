@@ -73,12 +73,7 @@ def main() -> None:
         port = int(url.rsplit(":", 1)[1])
         _run(port, 1, 5, False)  # warm-up
         print(f"{'mode':<24}{'req/s':>10}{'p50 ms':>10}{'p99 ms':>10}")
-        for label, clients, reuse in (
-            ("sequential new-conn", 1, False),
-            ("sequential reuse", 1, True),
-            (f"{args.clients} clients new-conn", args.clients, False),
-            (f"{args.clients} clients reuse", args.clients, True),
-        ):
+        for label, clients, reuse in (("sequential new-conn", 1, False), ("sequential reuse", 1, True), (f"{args.clients} clients new-conn", args.clients, False), (f"{args.clients} clients reuse", args.clients, True)):
             rps, p50, p99 = _run(port, clients, args.requests // clients, reuse)
             print(f"{label:<24}{rps:>10.1f}{p50:>10.2f}{p99:>10.2f}")
 

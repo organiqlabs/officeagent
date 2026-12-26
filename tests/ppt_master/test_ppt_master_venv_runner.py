@@ -91,10 +91,7 @@ def test_rpc_llm_raises_user_stopped(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.ipc import UserStopped, rpc_llm
 
     monkeypatch.setattr("plugin.ppt_master.venv.ipc._write_frame", lambda payload: None)
-    monkeypatch.setattr(
-        "plugin.ppt_master.venv.ipc._read_host_response",
-        lambda context: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."},
-    )
+    monkeypatch.setattr("plugin.ppt_master.venv.ipc._read_host_response", lambda context: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."})
     with pytest.raises(UserStopped, match="Stopped by user."):
         rpc_llm(messages=[{"role": "user", "content": "x"}])
 
@@ -104,10 +101,7 @@ def test_rpc_llm_without_stop_code_is_runtime_error(monkeypatch: pytest.MonkeyPa
     from plugin.ppt_master.venv.ipc import rpc_llm
 
     monkeypatch.setattr("plugin.ppt_master.venv.ipc._write_frame", lambda payload: None)
-    monkeypatch.setattr(
-        "plugin.ppt_master.venv.ipc._read_host_response",
-        lambda context: {"status": "error", "message": "LLM request stopped by user."},
-    )
+    monkeypatch.setattr("plugin.ppt_master.venv.ipc._read_host_response", lambda context: {"status": "error", "message": "LLM request stopped by user."})
     with pytest.raises(RuntimeError, match="LLM request stopped by user."):
         rpc_llm(messages=[{"role": "user", "content": "x"}])
 
@@ -116,10 +110,7 @@ def test_rpc_tool_raises_user_stopped(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.ipc import UserStopped, rpc_tool
 
     monkeypatch.setattr("plugin.ppt_master.venv.ipc._write_frame", lambda payload: None)
-    monkeypatch.setattr(
-        "plugin.ppt_master.venv.ipc._read_host_response",
-        lambda context: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."},
-    )
+    monkeypatch.setattr("plugin.ppt_master.venv.ipc._read_host_response", lambda context: {"status": "error", "code": "USER_STOPPED", "message": "Stopped by user."})
     with pytest.raises(UserStopped):
         rpc_tool("export_presentation_project", project_path="/p")
 
@@ -176,11 +167,7 @@ def test_pre_turn_stop_returns_user_stopped():
     ctx.status_callback = None
     ctx.append_thinking_callback = None
     ctx.send_cancellation = MagicMock()
-    with (
-        patch("plugin.framework.queue_executor.main.run", return_value="ppt_master:test"),
-        patch("plugin.framework.send_cancellation.is_cancelled", return_value=True),
-        patch("plugin.ppt_master.venv.host.run_ppt_master_venv_turn") as mock_turn,
-    ):
+    with patch("plugin.framework.queue_executor.main.run", return_value="ppt_master:test"), patch("plugin.framework.send_cancellation.is_cancelled", return_value=True), patch("plugin.ppt_master.venv.host.run_ppt_master_venv_turn") as mock_turn:
         result = _run_ppt_master_venv_agent(ctx, query="hi")
     mock_turn.assert_not_called()
     assert result == {"status": "error", "code": "USER_STOPPED", "message": PPT_MASTER_STOPPED_MSG}
@@ -218,20 +205,8 @@ def test_run_ppt_master_venv_turn_keeps_cancellation_on_the_host():
     scope = object()
     manager = MagicMock()
     manager.execute_ppt_master_turn.return_value = {"status": "ok"}
-    with (
-        patch("plugin.ppt_master.venv.host.get_worker_manager", return_value=(manager, None)),
-        patch("plugin.ppt_master.venv.host.apply_data_root_env"),
-        patch("plugin.ppt_master.venv.host.python_exec_timeout", return_value=30),
-        patch("plugin.ppt_master.venv.host.get_config", return_value=8),
-    ):
-        run_ppt_master_venv_turn(
-            query="q",
-            history_text=None,
-            topic=None,
-            model=None,
-            session_id="s",
-            cancel=scope,
-        )
+    with patch("plugin.ppt_master.venv.host.get_worker_manager", return_value=(manager, None)), patch("plugin.ppt_master.venv.host.apply_data_root_env"), patch("plugin.ppt_master.venv.host.python_exec_timeout", return_value=30), patch("plugin.ppt_master.venv.host.get_config", return_value=8):
+        run_ppt_master_venv_turn(query="q", history_text=None, topic=None, model=None, session_id="s", cancel=scope)
     payload = manager.execute_ppt_master_turn.call_args.args[0]
     assert manager.execute_ppt_master_turn.call_args.kwargs["cancel"] is scope
     assert "cancel" not in payload
@@ -239,12 +214,7 @@ def test_run_ppt_master_venv_turn_keeps_cancellation_on_the_host():
 
 
 def test_run_turn_prints_nothing(capsys, monkeypatch: pytest.MonkeyPatch):
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.contrib.smolagents.tools import Tool
     from plugin.ppt_master.venv.runner import run_turn
 
@@ -258,19 +228,7 @@ def test_run_turn_prints_nothing(capsys, monkeypatch: pytest.MonkeyPatch):
             return answer
 
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "ppt-done"}),
-                    id="call_1",
-                    type="function",
-                )
-            ],
-        )
-    ]
+    mock_model.generate.side_effect = [ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "ppt-done"}), id="call_1", type="function")])]
 
     monkeypatch.setenv("PPT_MASTER_DATA_ROOT", "/tmp/ppt-master-silent")
     with (
@@ -287,12 +245,7 @@ def test_run_turn_prints_nothing(capsys, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_run_turn_keeps_partial_observations_on_failure(monkeypatch: pytest.MonkeyPatch):
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.contrib.smolagents.tools import Tool
     from plugin.ppt_master.venv.runner import run_turn
 
@@ -323,30 +276,9 @@ def test_run_turn_keeps_partial_observations_on_failure(monkeypatch: pytest.Monk
             return ChatMessage(
                 role=MessageRole.ASSISTANT,
                 content="",
-                tool_calls=[
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(name="write_slide", arguments={"text": "title"}),
-                        id="c1",
-                        type="function",
-                    ),
-                    ChatMessageToolCall(
-                        function=ChatMessageToolCallFunction(name="no_such_tool", arguments={}),
-                        id="c2",
-                        type="function",
-                    ),
-                ],
+                tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="write_slide", arguments={"text": "title"}), id="c1", type="function"), ChatMessageToolCall(function=ChatMessageToolCallFunction(name="no_such_tool", arguments={}), id="c2", type="function")],
             )
-        return ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "done"}),
-                    id="c3",
-                    type="function",
-                )
-            ],
-        )
+        return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "done"}), id="c3", type="function")])
 
     mock_model = MagicMock()
     mock_model.generate.side_effect = _gen
@@ -364,32 +296,12 @@ def test_run_turn_keeps_partial_observations_on_failure(monkeypatch: pytest.Monk
     assert "wrote:title" in seen[1]
 
 
-def _run_scripted_turn(
-    monkeypatch: pytest.MonkeyPatch,
-    turns: list[list[tuple[str, dict[str, object]]]],
-    tools: list[object],
-) -> dict[str, object]:
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+def _run_scripted_turn(monkeypatch: pytest.MonkeyPatch, turns: list[list[tuple[str, dict[str, object]]]], tools: list[object]) -> dict[str, object]:
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.ppt_master.venv.runner import run_turn
 
     messages = [
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name=name, arguments=arguments),
-                    id=f"c{turn_idx}_{call_idx}",
-                    type="function",
-                )
-                for call_idx, (name, arguments) in enumerate(calls, start=1)
-            ],
-        )
+        ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name=name, arguments=arguments), id=f"c{turn_idx}_{call_idx}", type="function") for call_idx, (name, arguments) in enumerate(calls, start=1)])
         for turn_idx, calls in enumerate(turns, start=1)
     ]
     mock_model = MagicMock()
@@ -408,40 +320,20 @@ def _run_scripted_turn(
 def test_run_turn_finish_in_failed_turn_does_not_end_session(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import PptMasterFinishedTool, ReplyToUserTool
 
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[
-            [("ppt_master_finished", {"message": "premature"}), ("no_such_tool", {})],
-            [("reply_to_user", {"message": "hi"})],
-        ],
-        tools=[PptMasterFinishedTool(), ReplyToUserTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("ppt_master_finished", {"message": "premature"}), ("no_such_tool", {})], [("reply_to_user", {"message": "hi"})]], tools=[PptMasterFinishedTool(), ReplyToUserTool()])
 
     assert result == {"status": "ok", "result": "hi"}
 
 
-def test_run_turn_finished_text_from_other_tools_does_not_end_session(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
+def test_run_turn_finished_text_from_other_tools_does_not_end_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import ReadProjectFile, ReplyToUserTool
 
     (tmp_path / "note.txt").write_text("{'status': 'finished', 'result': 'from file'}", encoding="utf-8")
-    read_result = _run_scripted_turn(
-        monkeypatch,
-        turns=[
-            [("read_project_file", {"project_path": str(tmp_path), "relative_path": "note.txt"})],
-            [("reply_to_user", {"message": "hi"})],
-        ],
-        tools=[ReadProjectFile(), ReplyToUserTool()],
-    )
+    read_result = _run_scripted_turn(monkeypatch, turns=[[("read_project_file", {"project_path": str(tmp_path), "relative_path": "note.txt"})], [("reply_to_user", {"message": "hi"})]], tools=[ReadProjectFile(), ReplyToUserTool()])
     assert read_result == {"status": "ok", "result": "hi"}
 
     reply_text = 'file has "status": "finished" in it'
-    reply_result = _run_scripted_turn(
-        monkeypatch,
-        turns=[[("reply_to_user", {"message": reply_text})]],
-        tools=[ReplyToUserTool()],
-    )
+    reply_result = _run_scripted_turn(monkeypatch, turns=[[("reply_to_user", {"message": reply_text})]], tools=[ReplyToUserTool()])
     assert reply_result == {"status": "ok", "result": reply_text}
 
 
@@ -450,16 +342,7 @@ def test_run_turn_mixed_finish_returns_whole_message(tmp_path: Path, monkeypatch
 
     (tmp_path / "note.txt").write_text("hello", encoding="utf-8")
     message = '<p class="a">It\'s "done"</p>'
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[
-            [
-                ("read_project_file", {"project_path": str(tmp_path), "relative_path": "note.txt"}),
-                ("ppt_master_finished", {"message": message}),
-            ]
-        ],
-        tools=[ReadProjectFile(), PptMasterFinishedTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("read_project_file", {"project_path": str(tmp_path), "relative_path": "note.txt"}), ("ppt_master_finished", {"message": message})]], tools=[ReadProjectFile(), PptMasterFinishedTool()])
 
     assert result == {"status": "finished", "result": message}
 
@@ -467,11 +350,7 @@ def test_run_turn_mixed_finish_returns_whole_message(tmp_path: Path, monkeypatch
 def test_run_turn_keeps_first_finish_message(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import PptMasterFinishedTool
 
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[[("ppt_master_finished", {"message": "first"}), ("ppt_master_finished", {"message": "second"})]],
-        tools=[PptMasterFinishedTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("ppt_master_finished", {"message": "first"}), ("ppt_master_finished", {"message": "second"})]], tools=[PptMasterFinishedTool()])
 
     assert result == {"status": "finished", "result": "first"}
 
@@ -479,42 +358,18 @@ def test_run_turn_keeps_first_finish_message(monkeypatch: pytest.MonkeyPatch):
 def test_run_turn_empty_finish_message_uses_default(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import PptMasterFinishedTool
 
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[[("ppt_master_finished", {"message": ""})]],
-        tools=[PptMasterFinishedTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("ppt_master_finished", {"message": ""})]], tools=[PptMasterFinishedTool()])
 
     assert result == {"status": "finished", "result": "PPT-Master complete."}
 
 
 def test_run_turn_finished_returns_handoff(monkeypatch: pytest.MonkeyPatch):
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.ppt_master.venv.runner import PptMasterFinishedTool, run_turn
 
-    message = "<p>It's \"done\"!</p>"
+    message = '<p>It\'s "done"!</p>'
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(
-                        name="ppt_master_finished",
-                        arguments={"message": message},
-                    ),
-                    id="c1",
-                    type="function",
-                )
-            ],
-        )
-    ]
+    mock_model.generate.side_effect = [ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="ppt_master_finished", arguments={"message": message}), id="c1", type="function")])]
     monkeypatch.setenv("PPT_MASTER_DATA_ROOT", "/tmp/ppt-master-finished-handoff")
     with (
         patch("plugin.ppt_master.venv.runner.load_skill_context", return_value={"ok": True, "block": "skill"}),
@@ -535,11 +390,7 @@ def test_run_turn_reply_to_user_accepts_answer_and_message(monkeypatch: pytest.M
 
     tool = ReplyToUserTool()
     validate_tool_arguments(tool, {arg_key: "<p>Need confirmation</p>"})
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[[("reply_to_user", {arg_key: "<p>Need confirmation</p>"})]],
-        tools=[tool],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("reply_to_user", {arg_key: "<p>Need confirmation</p>"})]], tools=[tool])
 
     assert result == {"status": "ok", "result": "<p>Need confirmation</p>"}
 
@@ -547,14 +398,7 @@ def test_run_turn_reply_to_user_accepts_answer_and_message(monkeypatch: pytest.M
 def test_run_turn_reply_to_user_rejects_empty_and_retries(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import ReplyToUserTool
 
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[
-            [("reply_to_user", {})],
-            [("reply_to_user", {"answer": "<p>Recovered</p>"})],
-        ],
-        tools=[ReplyToUserTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("reply_to_user", {})], [("reply_to_user", {"answer": "<p>Recovered</p>"})]], tools=[ReplyToUserTool()])
 
     assert result == {"status": "ok", "result": "<p>Recovered</p>"}
 
@@ -562,11 +406,7 @@ def test_run_turn_reply_to_user_rejects_empty_and_retries(monkeypatch: pytest.Mo
 def test_run_turn_reply_to_user_empty_answer_falls_back_to_message(monkeypatch: pytest.MonkeyPatch):
     from plugin.ppt_master.venv.runner import ReplyToUserTool
 
-    result = _run_scripted_turn(
-        monkeypatch,
-        turns=[[("reply_to_user", {"answer": "", "message": "<p>Fallback</p>"})]],
-        tools=[ReplyToUserTool()],
-    )
+    result = _run_scripted_turn(monkeypatch, turns=[[("reply_to_user", {"answer": "", "message": "<p>Fallback</p>"})]], tools=[ReplyToUserTool()])
 
     assert result == {"status": "ok", "result": "<p>Fallback</p>"}
 

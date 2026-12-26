@@ -41,12 +41,7 @@ def _format_empty_prompt_diagnostic(result: Mapping[str, Any], *, model: str) ->
     if reasoning_tokens is None:
         reasoning_tokens = "?"
     used_model = str(result.get("model") or model)
-    parts = [
-        f"finish_reason={result.get('finish_reason')!r}",
-        f"completion_tokens={usage_dict.get('completion_tokens', '?')}",
-        f"reasoning_tokens={reasoning_tokens}",
-        f"model={used_model}",
-    ]
+    parts = [f"finish_reason={result.get('finish_reason')!r}", f"completion_tokens={usage_dict.get('completion_tokens', '?')}", f"reasoning_tokens={reasoning_tokens}", f"model={used_model}"]
 
     msg = "Error: model returned no text. " + "; ".join(parts) + "."
     for key in ("reasoning", "reasoning_content"):
@@ -121,16 +116,7 @@ def execute_prompt_addin(ctx: Any, message: str, system_prompt: Any, model: Any,
 
                 # =PY() does not use run_blocking_in_thread: processEventsToIdle on the
                 # recalc stack re-enters the formula engine (#VALUE!). Same constraint here.
-                result = run_blocking_in_thread(
-                    ctx,
-                    client.request_with_tools,
-                    messages,
-                    max_tokens=resolved_max,
-                    tools=None,
-                    stream=False,
-                    pump_idle=False,
-                    prepend_dev_build_system_prefix=False,
-                )
+                result = run_blocking_in_thread(ctx, client.request_with_tools, messages, max_tokens=resolved_max, tools=None, stream=False, pump_idle=False, prepend_dev_build_system_prefix=False)
                 content = result.get("content")
                 text = "" if content is None else str(content)
                 if text.strip():

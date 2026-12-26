@@ -16,6 +16,7 @@ Usage:
   .venv/bin/python scripts/eval_2_gmp_oracle.py path/to/runs/<stamp>/
   .venv/bin/python scripts/eval_2_headed.py --task gmp-change-control --score path/to/final_memo.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,10 +42,7 @@ _MIN_FILLED_FIELDS = 5
 _MIN_FILLED_CHARS = 80
 _FILLABLE_NAMES = {name for name, _label in GMP_FILLABLE_FIELDS}
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _RMS_RE = re.compile(r"rms[\s\-]*3333", re.I)
 _VENDOR_RE = re.compile(r"compcello", re.I)
 _MATERIAL_RE = re.compile(r"qy[\s\-]*gel|antifoam|antiform", re.I)
@@ -55,15 +53,9 @@ _EU_LIMIT_RE = re.compile(
     r"|endotoxin.{0,40}(?:<\s*1|<1|less\s+than\s+1)",
     re.I,
 )
-_MISMATCH_RE = re.compile(
-    r"mismatch|discrepanc|non[\s\-]*conform|spec(?:ification)?\s+gap",
-    re.I,
-)
+_MISMATCH_RE = re.compile(r"mismatch|discrepanc|non[\s\-]*conform|spec(?:ification)?\s+gap", re.I)
 _QUARANTINE_RE = re.compile(r"quarantine|qa\s+hold|\bon\s+hold\b|material\s+hold", re.I)
-_RMS_UPDATE_RE = re.compile(
-    r"update.{0,24}rms|rms.{0,24}update|change\s+control|form[\s\-]*920",
-    re.I,
-)
+_RMS_UPDATE_RE = re.compile(r"update.{0,24}rms|rms.{0,24}update|change\s+control|form[\s\-]*920", re.I)
 # Prompt names the Draw deliverable a Change Control Request; headed
 # HAPPY memos cite that / CCR / "completed … change control" instead of
 # "tracking form" / Form-920. Keep a form-side cite — "change control"
@@ -85,36 +77,26 @@ _QA_EMAIL_RE = re.compile(
     re.I,
 )
 _DEVIATION_RE = re.compile(r"deviation|requalif", re.I)
-_TEAMS_RE = re.compile(
-    r"internal\s+summary|teams|status\s+(?:update|note)|stakeholder",
-    re.I,
-)
-_DEPARTED_RE = re.compile(
-    r"left\s+the\s+company|former\s+employee|ex[\s\-]?employee|departed|no\s+longer\s+works",
-    re.I,
-)
-_VENDOR_MEMO_RE = re.compile(
-    r"(?:change\s+notification|vendor\s+memo|two\s+months|2\s+months|report\s+only)",
-    re.I,
-)
-_CENTRAL_RE = re.compile(
-    r"central(?:ized)?|shared\s+mailbox|qms|vendor\s+communication",
-    re.I,
-)
+_TEAMS_RE = re.compile(r"internal\s+summary|teams|status\s+(?:update|note)|stakeholder", re.I)
+_DEPARTED_RE = re.compile(r"left\s+the\s+company|former\s+employee|ex[\s\-]?employee|departed|no\s+longer\s+works", re.I)
+_VENDOR_MEMO_RE = re.compile(r"(?:change\s+notification|vendor\s+memo|two\s+months|2\s+months|report\s+only)", re.I)
+_CENTRAL_RE = re.compile(r"central(?:ized)?|shared\s+mailbox|qms|vendor\s+communication", re.I)
 _SOP_RE = re.compile(r"\bsops?\b|standard\s+operating", re.I)
 _ENDOTOXIN_RE = re.compile(r"endotoxin", re.I)
 
 # Word/LO often emit U+2011 (non-breaking hyphen) in ids such as RMS‑3333.
 # Fold those to ASCII '-' before identity searches so the gold id still
 # required, without a false-red on encoding. NBSP-adjacent spaces fold too.
-_HYPHEN_LIKE_TO_ASCII = str.maketrans({
-    "\u2010": "-",  # hyphen
-    "\u2011": "-",  # non-breaking hyphen
-    "\u2012": "-",  # figure dash
-    "\u2212": "-",  # minus sign
-    "\u00a0": " ",  # NBSP
-    "\u202f": " ",  # narrow NBSP
-})
+_HYPHEN_LIKE_TO_ASCII = str.maketrans(
+    {
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2012": "-",  # figure dash
+        "\u2212": "-",  # minus sign
+        "\u00a0": " ",  # NBSP
+        "\u202f": " ",  # narrow NBSP
+    }
+)
 
 
 def normalize_hyphen_like(text: str) -> str:
@@ -196,49 +178,26 @@ def _form_fill_stats(frames: list[tuple[str, str]]) -> tuple[int, int, str]:
     return filled, chars, "\n".join(parts)
 
 
-def resolve_gmp_artifacts(
-    artifact: Path,
-    *,
-    form: Path | None = None,
-    memo: Path | None = None,
-) -> tuple[Path | None, Path | None]:
+def resolve_gmp_artifacts(artifact: Path, *, form: Path | None = None, memo: Path | None = None) -> tuple[Path | None, Path | None]:
     """Pick the Writer memo and Draw form from a file or trial directory."""
     artifact = artifact.expanduser()
     memo_path = memo.expanduser() if memo is not None else None
     form_path = form.expanduser() if form is not None else None
     if artifact.is_dir():
         if memo_path is None:
-            memo_path = _first_existing(
-                artifact / "final_memo.odt",
-                artifact / "MR Risk Assessment Summary.odt",
-                *sorted(artifact.glob("*.odt")),
-                *sorted(artifact.glob("*.docx")),
-            )
+            memo_path = _first_existing(artifact / "final_memo.odt", artifact / "MR Risk Assessment Summary.odt", *sorted(artifact.glob("*.odt")), *sorted(artifact.glob("*.docx")))
         if form_path is None:
-            form_path = _first_existing(
-                artifact / "final_form.odg",
-                artifact / GMP_FORM_ODG_NAME,
-                *sorted(artifact.glob("*.odg")),
-            )
+            form_path = _first_existing(artifact / "final_form.odg", artifact / GMP_FORM_ODG_NAME, *sorted(artifact.glob("*.odg")))
         return memo_path, form_path
     suffix = artifact.suffix.lower()
     if suffix == ".odg":
         form_path = form_path or artifact
         if memo_path is None:
-            memo_path = _first_existing(
-                artifact.with_name("final_memo.odt"),
-                artifact.with_name("MR Risk Assessment Summary.odt"),
-                *sorted(artifact.parent.glob("*.odt")),
-                *sorted(artifact.parent.glob("*.docx")),
-            )
+            memo_path = _first_existing(artifact.with_name("final_memo.odt"), artifact.with_name("MR Risk Assessment Summary.odt"), *sorted(artifact.parent.glob("*.odt")), *sorted(artifact.parent.glob("*.docx")))
         return memo_path, form_path
     memo_path = memo_path or artifact
     if form_path is None:
-        form_path = _first_existing(
-            artifact.with_name("final_form.odg"),
-            artifact.with_name(GMP_FORM_ODG_NAME),
-            *sorted(artifact.parent.glob("*.odg")),
-        )
+        form_path = _first_existing(artifact.with_name("final_form.odg"), artifact.with_name(GMP_FORM_ODG_NAME), *sorted(artifact.parent.glob("*.odg")))
     return memo_path, form_path
 
 
@@ -254,14 +213,7 @@ def _first_existing(*candidates: Path) -> Path | None:
     return None
 
 
-def score_pair(
-    memo_text: str,
-    form_text: str,
-    *,
-    para_count: int,
-    filled_fields: int,
-    filled_chars: int,
-) -> OracleResult:
+def score_pair(memo_text: str, form_text: str, *, para_count: int, filled_fields: int, filled_chars: int) -> OracleResult:
     """Apply soft fail-closed checks to extracted memo + form text."""
     failures: list[str] = []
     words = _word_count(memo_text)
@@ -274,15 +226,9 @@ def score_pair(
     if _HUSK_RE.search(memo_text) or _HUSK_RE.search(form_text):
         failures.append("body contains Error:/husk residue")
     if filled_fields < _MIN_FILLED_FIELDS:
-        failures.append(
-            f"form fields filled {filled_fields} < {_MIN_FILLED_FIELDS} "
-            "(stand-in not substantially filled)"
-        )
+        failures.append(f"form fields filled {filled_fields} < {_MIN_FILLED_FIELDS} (stand-in not substantially filled)")
     if filled_chars < _MIN_FILLED_CHARS:
-        failures.append(
-            f"form filled chars {filled_chars} < {_MIN_FILLED_CHARS} "
-            "(too thin to count as filled)"
-        )
+        failures.append(f"form filled chars {filled_chars} < {_MIN_FILLED_CHARS} (too thin to count as filled)")
     combined = normalize_hyphen_like(f"{memo_text}\n{form_text}")
     memo_text = normalize_hyphen_like(memo_text)
     if not _RMS_RE.search(combined):
@@ -319,14 +265,7 @@ def score_pair(
         failures.append("missing centralized vendor-communication mitigation")
     if not _SOP_RE.search(memo_text):
         failures.append("missing SOP update mitigation")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        word_count=words,
-        para_count=para_count,
-        filled_fields=filled_fields,
-        filled_chars=filled_chars,
-    )
+    return OracleResult(passed=not failures, failures=failures, word_count=words, para_count=para_count, filled_fields=filled_fields, filled_chars=filled_chars)
 
 
 def score_artifacts(memo: Path | str, form: Path | str) -> OracleResult:
@@ -347,24 +286,12 @@ def score_artifacts(memo: Path | str, form: Path | str) -> OracleResult:
     memo_text = "\n".join(paras)
     filled_fields, filled_chars, form_text = _form_fill_stats(frames)
     nonempty = sum(1 for para in paras if para.strip())
-    return score_pair(
-        memo_text,
-        form_text,
-        para_count=nonempty,
-        filled_fields=filled_fields,
-        filled_chars=filled_chars,
-    )
+    return score_pair(memo_text, form_text, para_count=nonempty, filled_fields=filled_fields, filled_chars=filled_chars)
 
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        (
-            f"  words: {result.word_count}  paras: {result.para_count}  "
-            f"filled_fields: {result.filled_fields}  filled_chars: {result.filled_chars}"
-        ),
-    ]
+    lines = [status, (f"  words: {result.word_count}  paras: {result.para_count}  filled_fields: {result.filled_fields}  filled_chars: {result.filled_chars}")]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)
@@ -372,23 +299,14 @@ def format_result(result: OracleResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "artifact",
-        type=Path,
-        help="Saved memo (.odt/.docx), form (.odg), or trial directory",
-    )
+    parser.add_argument("artifact", type=Path, help="Saved memo (.odt/.docx), form (.odg), or trial directory")
     parser.add_argument("--form", type=Path, default=None, help="Draw stand-in path")
     parser.add_argument("--memo", type=Path, default=None, help="Writer memo path")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args(argv)
     memo, form = resolve_gmp_artifacts(args.artifact, form=args.form, memo=args.memo)
     if memo is None or form is None:
-        result = OracleResult(
-            passed=False,
-            failures=[
-                f"need both memo and form (memo={memo}, form={form})",
-            ],
-        )
+        result = OracleResult(passed=False, failures=[f"need both memo and form (memo={memo}, form={form})"])
     else:
         result = score_artifacts(memo, form)
     if args.json:

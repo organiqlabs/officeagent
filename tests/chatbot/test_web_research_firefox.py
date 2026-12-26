@@ -13,22 +13,14 @@ from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 
 import plugin.chatbot.web_research_firefox as wrf
 from plugin.chatbot.web_research import VisitWebpageBrowserTool
-from plugin.chatbot.web_research_firefox import (
-    FirefoxBidiClient,
-    begin_firefox_bidi,
-    close_firefox_bidi,
-)
+from plugin.chatbot.web_research_firefox import FirefoxBidiClient, begin_firefox_bidi, close_firefox_bidi
 
 
 @pytest.fixture(autouse=True)
 def _isolate_home_and_forbid_kill(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.setattr(
-        wrf,
-        "_terminate_pid",
-        lambda pid: pytest.fail(f"Unexpected _terminate_pid({pid}) in test"),
-    )
+    monkeypatch.setattr(wrf, "_terminate_pid", lambda pid: pytest.fail(f"Unexpected _terminate_pid({pid}) in test"))
 
 
 class _FakeWebSocket:
@@ -110,12 +102,7 @@ def test_call_correlates_out_of_order_responses():
 
 def test_error_response_raises_runtime_error_with_message():
     def on_send(msg, ws):
-        ws.push_json({
-            "type": "error",
-            "id": msg["id"],
-            "error": "unknown error",
-            "message": "Error: NS_ERROR_UNKNOWN_HOST",
-        })
+        ws.push_json({"type": "error", "id": msg["id"], "error": "unknown error", "message": "Error: NS_ERROR_UNKNOWN_HOST"})
 
     ws = _FakeWebSocket(on_send=on_send)
     client = FirefoxBidiClient(ws)  # type: ignore[arg-type]
@@ -167,10 +154,7 @@ def test_connection_drop_fails_pending_and_future_calls():
 
 
 def test_page_text_returns_value_and_raises_on_js_exception():
-    responses = iter([
-        {"type": "success", "result": {"value": "hello world"}},
-        {"type": "exception", "exceptionDetails": {"text": "ReferenceError: nosuchvar is not defined"}},
-    ])
+    responses = iter([{"type": "success", "result": {"value": "hello world"}}, {"type": "exception", "exceptionDetails": {"text": "ReferenceError: nosuchvar is not defined"}}])
 
     def on_send(msg, ws):
         ws.push_json({"type": "success", "id": msg["id"], "result": next(responses)})
@@ -218,11 +202,7 @@ def test_begin_launches_firefox_without_chromium_flags_and_reuses_the_client(tmp
     ws = _FakeWebSocket(on_send=on_send)
     wrf._CLIENT = None
     try:
-        with (
-            patch("websockets.sync.client.connect", return_value=ws) as mock_connect,
-            patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"),
-            patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn,
-        ):
+        with patch("websockets.sync.client.connect", return_value=ws) as mock_connect, patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"), patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn:
             mock_spawn.return_value.popen.poll.return_value = None
             client1 = begin_firefox_bidi()
             client2 = begin_firefox_bidi()
@@ -246,21 +226,12 @@ def test_begin_launches_firefox_without_chromium_flags_and_reuses_the_client(tmp
 
 def test_refused_session_raises_without_waiting():
     def on_send(msg, ws):
-        ws.push_json({
-            "type": "error",
-            "id": msg["id"],
-            "error": "session not created",
-            "message": "Maximum number of active sessions",
-        })
+        ws.push_json({"type": "error", "id": msg["id"], "error": "session not created", "message": "Maximum number of active sessions"})
 
     ws = _FakeWebSocket(on_send=on_send)
     wrf._CLIENT = None
     try:
-        with (
-            patch("websockets.sync.client.connect", return_value=ws) as mock_connect,
-            patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"),
-            patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn,
-        ):
+        with patch("websockets.sync.client.connect", return_value=ws) as mock_connect, patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"), patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn:
             mock_spawn.return_value.popen.poll.return_value = None
             with pytest.raises(RuntimeError, match="refused a new WebDriver BiDi session"):
                 begin_firefox_bidi()
@@ -350,11 +321,7 @@ def test_begin_raises_on_15s_deadline(tmp_path, monkeypatch):
 def test_begin_stops_early_when_firefox_exits(exit_code):
     wrf._CLIENT = None
     try:
-        with (
-            patch("websockets.sync.client.connect", side_effect=ConnectionRefusedError("refused")),
-            patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"),
-            patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn,
-        ):
+        with patch("websockets.sync.client.connect", side_effect=ConnectionRefusedError("refused")), patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="/usr/bin/firefox"), patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn:
             mock_spawn.return_value.pid = 11111
             mock_spawn.return_value.popen.poll.return_value = exit_code
             with pytest.raises(RuntimeError, match=f"Firefox exited during startup \\(code {exit_code}\\)"):
@@ -453,11 +420,7 @@ def test_windows_launch_waits_for_browser(platform, expect_wait, tmp_path, monke
 
     ws_ok = _FakeWebSocket(on_send=on_send_ok)
     monkeypatch.setattr(wrf.sys, "platform", platform)
-    with (
-        patch("websockets.sync.client.connect", return_value=ws_ok),
-        patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="firefox"),
-        patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn,
-    ):
+    with patch("websockets.sync.client.connect", return_value=ws_ok), patch("plugin.chatbot.web_research_firefox.find_browser_executable", return_value="firefox"), patch("plugin.chatbot.web_research_firefox.spawn_local_browser") as mock_spawn:
         mock_spawn.return_value.pid = 22222
         mock_spawn.return_value.popen.poll.return_value = None
         client = wrf._launch_firefox(str(profile_dir))

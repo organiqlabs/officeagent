@@ -65,15 +65,7 @@ class ForecastDataTool(ToolBaseDummy):
                 # marshals the sheet read itself. Wrapping it in
                 # main.call runs the matplotlib IPC on the UI
                 # thread. insert_viz_result_into_doc below stays on main.
-                plot_result = run_auto_plot_after_forecast(
-                    ctx.ctx,
-                    ctx.doc,
-                    forecast_helper=args.helper,
-                    forecast_result=result,
-                    forecast_params=args.params,
-                    data_range=args.data_range,
-                    task_hint=args.task_hint,
-                )
+                plot_result = run_auto_plot_after_forecast(ctx.ctx, ctx.doc, forecast_helper=args.helper, forecast_result=result, forecast_params=args.params, data_range=args.data_range, task_hint=args.task_hint)
             result = apply_auto_plot_result(result, plot_result, ctx.ctx, ctx.doc)
 
         return result

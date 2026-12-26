@@ -44,47 +44,24 @@ from plugin.tests.testing_utils import TestingFactory, native_writer_tool_contex
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.get_document_content import GetDocumentContent
 from plugin.writer.search import SearchInDocument
-from tests.writer.doc_builders import (
-    accept_all_changes,
-    body_paragraphs,
-    reject_all_changes,
-    reloaded_as_docx,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import accept_all_changes, body_paragraphs, reject_all_changes, reloaded_as_docx, seed_styled_body
 from tests.writer.roundtrip import roundtrip
 
 # com.sun.star.style.NumberingType — same constants as rich_text_paste.
 _NUMBERING_ARABIC = 4
 _NUMBERING_CHAR_SPECIAL = 6
 
-_NUMBERING_SYMBOL_SPAN = re.compile(
-    r'class="Numbering_20_Symbols"[^>]*>([^<]*)'
-)
-_BULLET_SYMBOL_SPAN = re.compile(
-    r'class="Bullet_20_Symbols"[^>]*>([^<]*)'
-)
+_NUMBERING_SYMBOL_SPAN = re.compile(r'class="Numbering_20_Symbols"[^>]*>([^<]*)')
+_BULLET_SYMBOL_SPAN = re.compile(r'class="Bullet_20_Symbols"[^>]*>([^<]*)')
 
 # In-test fixture (no committed .fodt). One HTML fragment per block so a nested
 # <ol>/<ul> stays one StarWriter import and keeps NumberingLevel.
 _LIST_FIXTURE_HTML = [
     "<h2>List numbering boundary</h2>",
-    (
-        "<ol>"
-        "<li>Outer one"
-        "<ol><li>Nested two"
-        "<ol><li>Nested three</li></ol>"
-        "</li></ol>"
-        "</li>"
-        "<li>Outer two</li>"
-        "</ol>"
-    ),
+    ("<ol><li>Outer one<ol><li>Nested two<ol><li>Nested three</li></ol></li></ol></li><li>Outer two</li></ol>"),
     "<p>Body paragraph after nested list.</p>",
     "<ol><li>Restarted alpha</li><li>Restarted beta</li></ol>",
-    (
-        "<ul><li>Bullet parent"
-        "<ol><li>Nested numbered under bullet</li></ol>"
-        "</li></ul>"
-    ),
+    ("<ul><li>Bullet parent<ol><li>Nested numbered under bullet</li></ol></li></ul>"),
     "<p>Normal paragraph after mixed list.</p>",
 ]
 
@@ -109,9 +86,7 @@ def _iter_body_para_elements(doc):
     while enum_has_more(enum):
         el = enum.nextElement()
         try:
-            if hasattr(el, "supportsService") and not el.supportsService(
-                "com.sun.star.text.Paragraph"
-            ):
+            if hasattr(el, "supportsService") and not el.supportsService("com.sun.star.text.Paragraph"):
                 continue
         except Exception:
             continue
@@ -147,50 +122,30 @@ def _para(doc, needle):
     for snap in snaps:
         if snap["text"] == needle:
             return snap
-    raise AssertionError(
-        "paragraph %r not found; texts=%s" % (needle, [s["text"] for s in snaps])
-    )
+    raise AssertionError("paragraph %r not found; texts=%s" % (needle, [s["text"] for s in snaps]))
 
 
 def _apply_list_fixture(doc, ctx):
     tool_ctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="full_document", content=_LIST_FIXTURE_HTML
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=_LIST_FIXTURE_HTML)
     assert res.get("status") == "ok", res
     return tool_ctx
 
 
 def _assert_not_list_item(snap, label):
     """Body/heading paragraphs after a list must not inherit leftover NumberingRules."""
-    assert not (snap["NumberingStyleName"] or "").strip(), (
-        "%s still has NumberingStyleName=%r" % (label, snap["NumberingStyleName"])
-    )
-    assert not (snap["ListId"] or "").strip(), (
-        "%s still has ListId=%r" % (label, snap["ListId"])
-    )
-    assert not (snap["ListLabelString"] or "").strip(), (
-        "%s still has ListLabelString=%r" % (label, snap["ListLabelString"])
-    )
+    assert not (snap["NumberingStyleName"] or "").strip(), "%s still has NumberingStyleName=%r" % (label, snap["NumberingStyleName"])
+    assert not (snap["ListId"] or "").strip(), "%s still has ListId=%r" % (label, snap["ListId"])
+    assert not (snap["ListLabelString"] or "").strip(), "%s still has ListLabelString=%r" % (label, snap["ListLabelString"])
     assert snap["NumberingRules"] is None, "%s still has NumberingRules" % label
     assert snap["NumberingIsNumber"] is False, label
 
 
-def _assert_list_item(
-    snap,
-    *,
-    level,
-    label=None,
-    list_id=None,
-    style=None,
-    numbering_type=None,
-):
+def _assert_list_item(snap, *, level, label=None, list_id=None, style=None, numbering_type=None):
     # NumberingStyleName / ListId are generated per import — assert non-empty
     # and equality across items, never a literal id.
     assert (snap["NumberingStyleName"] or "").strip(), snap
-    assert snap["NumberingStyleName"].strip().lower() != "outline", (
-        "list item picked up chapter Outline numbering: %s" % snap
-    )
+    assert snap["NumberingStyleName"].strip().lower() != "outline", "list item picked up chapter Outline numbering: %s" % snap
     assert (snap["ListId"] or "").strip(), snap
     assert snap["NumberingLevel"] == level, snap
     if label is not None:
@@ -216,9 +171,7 @@ def test_nested_ol_levels_share_list_id_uno(ctx, doc):
     nested_three = _para(doc, "Nested three")
     outer_two = _para(doc, "Outer two")
 
-    _assert_list_item(
-        outer_one, level=0, label="1.", numbering_type=_NUMBERING_ARABIC
-    )
+    _assert_list_item(outer_one, level=0, label="1.", numbering_type=_NUMBERING_ARABIC)
     list_id = outer_one["ListId"]
     style = outer_one["NumberingStyleName"]
     # The heading must stay out of the imported list. It may still sit in the
@@ -229,30 +182,9 @@ def test_nested_ol_levels_share_list_id_uno(ctx, doc):
     # heading reads as Outline here depends on test order.
     assert heading["NumberingStyleName"] in ("", "Outline"), heading
     assert heading["ListId"] != list_id, heading
-    _assert_list_item(
-        nested_two,
-        level=1,
-        label="1.",
-        list_id=list_id,
-        style=style,
-        numbering_type=_NUMBERING_ARABIC,
-    )
-    _assert_list_item(
-        nested_three,
-        level=2,
-        label="1.",
-        list_id=list_id,
-        style=style,
-        numbering_type=_NUMBERING_ARABIC,
-    )
-    _assert_list_item(
-        outer_two,
-        level=0,
-        label="2.",
-        list_id=list_id,
-        style=style,
-        numbering_type=_NUMBERING_ARABIC,
-    )
+    _assert_list_item(nested_two, level=1, label="1.", list_id=list_id, style=style, numbering_type=_NUMBERING_ARABIC)
+    _assert_list_item(nested_three, level=2, label="1.", list_id=list_id, style=style, numbering_type=_NUMBERING_ARABIC)
+    _assert_list_item(outer_two, level=0, label="2.", list_id=list_id, style=style, numbering_type=_NUMBERING_ARABIC)
     # Default imported list style is per-level 1/2/3, not hierarchical 1.2.3.
     assert nested_two["ListLabelString"] != "1.2", nested_two
     assert nested_three["ListLabelString"] != "1.2.3", nested_three
@@ -272,10 +204,7 @@ def test_xhtml_export_shows_list_markers_not_hierarchy_uno(ctx, doc):
     assert "2." in numbered, xhtml
     assert "1.2" not in numbered, numbered
     assert "1.2.3" not in numbered, numbered
-    assert any("\u2022" in mark for mark in bullets), (
-        bullets,
-        xhtml,
-    )
+    assert any("\u2022" in mark for mark in bullets), (bullets, xhtml)
     assert "Outer one" in xhtml and "Restarted alpha" in xhtml, xhtml
 
 
@@ -307,26 +236,12 @@ def test_replace_item_text_preserves_numbering_uno(ctx, doc):
     """Title-only search replace must keep the item's list level and style."""
     tool_ctx = _apply_list_fixture(doc, ctx)
     before = _para(doc, "Outer one")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content="Outer one",
-        content=["Outer renamed"],
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Outer one", content=["Outer renamed"])
     assert res.get("status") == "ok", res
     after = _para(doc, "Outer renamed")
-    _assert_list_item(
-        after,
-        level=before["NumberingLevel"],
-        label=before["ListLabelString"],
-        list_id=before["ListId"],
-        style=before["NumberingStyleName"],
-        numbering_type=_NUMBERING_ARABIC,
-    )
+    _assert_list_item(after, level=before["NumberingLevel"], label=before["ListLabelString"], list_id=before["ListId"], style=before["NumberingStyleName"], numbering_type=_NUMBERING_ARABIC)
     nested = _para(doc, "Nested two")
-    _assert_list_item(
-        nested, level=1, list_id=before["ListId"], style=before["NumberingStyleName"]
-    )
+    _assert_list_item(nested, level=1, list_id=before["ListId"], style=before["NumberingStyleName"])
 
 
 @native_test
@@ -340,22 +255,10 @@ def test_second_ol_restarts_with_new_list_id_uno(ctx, doc):
     first = _para(doc, "Outer one")
     alpha = _para(doc, "Restarted alpha")
     beta = _para(doc, "Restarted beta")
-    _assert_list_item(
-        alpha, level=0, label="1.", numbering_type=_NUMBERING_ARABIC
-    )
-    _assert_list_item(
-        beta,
-        level=0,
-        label="2.",
-        list_id=alpha["ListId"],
-        style=alpha["NumberingStyleName"],
-        numbering_type=_NUMBERING_ARABIC,
-    )
+    _assert_list_item(alpha, level=0, label="1.", numbering_type=_NUMBERING_ARABIC)
+    _assert_list_item(beta, level=0, label="2.", list_id=alpha["ListId"], style=alpha["NumberingStyleName"], numbering_type=_NUMBERING_ARABIC)
     assert alpha["ListId"] != first["ListId"], (alpha["ListId"], first["ListId"])
-    assert alpha["NumberingStyleName"] != first["NumberingStyleName"], (
-        alpha["NumberingStyleName"],
-        first["NumberingStyleName"],
-    )
+    assert alpha["NumberingStyleName"] != first["NumberingStyleName"], (alpha["NumberingStyleName"], first["NumberingStyleName"])
     # StarWriter import restarts by starting a new list, not ParaIsNumberingRestart.
     assert alpha["ParaIsNumberingRestart"] is False, alpha
 
@@ -369,20 +272,8 @@ def test_mixed_bullet_nested_number_does_not_leak_uno(ctx, doc):
     nested = _para(doc, "Nested numbered under bullet")
     trailing = _para(doc, "Normal paragraph after mixed list.")
 
-    _assert_list_item(
-        bullet,
-        level=0,
-        label="",
-        numbering_type=_NUMBERING_CHAR_SPECIAL,
-    )
-    _assert_list_item(
-        nested,
-        level=1,
-        label="1.",
-        list_id=bullet["ListId"],
-        style=bullet["NumberingStyleName"],
-        numbering_type=_NUMBERING_ARABIC,
-    )
+    _assert_list_item(bullet, level=0, label="", numbering_type=_NUMBERING_CHAR_SPECIAL)
+    _assert_list_item(nested, level=1, label="1.", list_id=bullet["ListId"], style=bullet["NumberingStyleName"], numbering_type=_NUMBERING_ARABIC)
     _assert_not_list_item(trailing, "para after mixed list")
 
 
@@ -414,17 +305,8 @@ def test_read_then_write_native_numbered_list_keeps_label_out_of_text_uno(ctx, d
     one, two = paras
     assert one["text"] == "Item one", one
     assert two["text"] == "Item two", two
-    _assert_list_item(
-        one, level=0, label="1.", style="Numbering 123", numbering_type=_NUMBERING_ARABIC
-    )
-    _assert_list_item(
-        two,
-        level=0,
-        label="2.",
-        list_id=one["ListId"],
-        style="Numbering 123",
-        numbering_type=_NUMBERING_ARABIC,
-    )
+    _assert_list_item(one, level=0, label="1.", style="Numbering 123", numbering_type=_NUMBERING_ARABIC)
+    _assert_list_item(two, level=0, label="2.", list_id=one["ListId"], style="Numbering 123", numbering_type=_NUMBERING_ARABIC)
 
 
 def _create_custom_numbering_style(doc, name, numbering_type, list_format, char_style=""):
@@ -531,12 +413,8 @@ def test_read_then_write_custom_list_styles_and_bullets_uno(ctx, doc):
         _assert_list_item(by_text["Roman two"], level=0, label="(ii)", style="WWNum2", numbering_type=3)
         _assert_list_item(by_text["Section one"], level=0, label="§1", style="WWNum3", numbering_type=4)
         _assert_list_item(by_text["Section two"], level=0, label="§2", style="WWNum3", numbering_type=4)
-        _assert_list_item(
-            by_text["Bullet one"], level=0, label="", style="List 1", numbering_type=_NUMBERING_CHAR_SPECIAL
-        )
-        _assert_list_item(
-            by_text["Bullet two"], level=0, label="", style="List 1", numbering_type=_NUMBERING_CHAR_SPECIAL
-        )
+        _assert_list_item(by_text["Bullet one"], level=0, label="", style="List 1", numbering_type=_NUMBERING_CHAR_SPECIAL)
+        _assert_list_item(by_text["Bullet two"], level=0, label="", style="List 1", numbering_type=_NUMBERING_CHAR_SPECIAL)
 
 
 @native_test
@@ -560,21 +438,15 @@ def test_read_back_list_markup_matches_old_content_dry_run_and_anchors_uno(ctx, 
     assert len(items) == 3, read_res["content"]
     assert "Numbering_20_Symbols" in items[0], items[0]
 
-    dry = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content=items[0], content=items[0].replace("alpha", "ALPHA"), dry_run=True
-    )
+    dry = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=items[0], content=items[0].replace("alpha", "ALPHA"), dry_run=True)
     assert dry.get("status") == "ok" and dry.get("replaceable_count") == 1, dry
     assert dry.get("normalized_old_content") == "Clause alpha", dry
 
-    rep = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content=items[0], content="Clause ALPHA"
-    )
+    rep = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=items[0], content="Clause ALPHA")
     assert rep.get("status") == "ok", rep
     assert _para(doc, "Clause ALPHA")["ListLabelString"] == "1."
 
-    anc = ApplyDocumentContent().execute(
-        tool_ctx, target="search", start_anchor=items[1], end_anchor=items[2], content="Clause merged"
-    )
+    anc = ApplyDocumentContent().execute(tool_ctx, target="search", start_anchor=items[1], end_anchor=items[2], content="Clause merged")
     assert anc.get("status") == "ok", anc
     texts = [p["text"] for p in _iter_paras(doc)]
     assert texts == ["Clause ALPHA", "Clause merged"], texts
@@ -619,14 +491,7 @@ def _seed_separate_lists_fixture(doc):
     x_id = _para(doc, "X one")["ListId"]
     _add_para("Between case 2")
     for idx, body in enumerate(("Y one", "Y two", "Y three", "Y four", "Y five")):
-        _add_para(
-            body,
-            para_style="List Paragraph",
-            num_style="WWNum2",
-            list_id=x_id,
-            restart=(idx == 0),
-            adjust=_PARA_ADJUST_BLOCK,
-        )
+        _add_para(body, para_style="List Paragraph", num_style="WWNum2", list_id=x_id, restart=(idx == 0), adjust=_PARA_ADJUST_BLOCK)
     return _para(doc, "Alpha one")["ListId"], "listBetaFixture", x_id
 
 
@@ -654,19 +519,9 @@ def test_subrange_rewrite_keeps_items_in_their_own_list_uno(ctx, doc):
 
         doc.setPropertyValue("RecordChanges", record)
         try:
-            res_b = ApplyDocumentContent().execute(
-                tool_ctx,
-                target="search",
-                old_content=f"<ol>{beta_slice}</ol>",
-                content=f"<ol>{beta_slice.replace('Beta three', 'Beta three edited')}</ol>",
-            )
+            res_b = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=f"<ol>{beta_slice}</ol>", content=f"<ol>{beta_slice.replace('Beta three', 'Beta three edited')}</ol>")
             assert res_b.get("status") == "ok", res_b
-            res_y = ApplyDocumentContent().execute(
-                tool_ctx,
-                target="search",
-                old_content=f"<ol>{y_slice}</ol>",
-                content=f"<ol>{y_slice.replace('Y three', 'Y three edited')}</ol>",
-            )
+            res_y = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=f"<ol>{y_slice}</ol>", content=f"<ol>{y_slice.replace('Y three', 'Y three edited')}</ol>")
             assert res_y.get("status") == "ok", res_y
             if record:
                 accept_all_changes(doc, ctx)
@@ -742,11 +597,7 @@ def test_unknown_list_id_starts_its_own_list_uno(ctx, doc):
         text.insertString(cur, body, False)
 
     tool_ctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="end",
-        content='<ol><li><p data-lo-style="Standard" data-lo-list="Numbering 123" data-lo-list-id="listFromElsewhere">Fresh</p></li></ol>',
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="end", content='<ol><li><p data-lo-style="Standard" data-lo-list="Numbering 123" data-lo-list-id="listFromElsewhere">Fresh</p></li></ol>')
     assert res.get("status") == "ok", res
 
     by_text = {p["text"]: p for p in _iter_paras(doc)}
@@ -762,9 +613,7 @@ def test_unknown_list_id_starts_its_own_list_uno(ctx, doc):
 @roundtrip
 def test_list_item_with_inline_image_preserves_other_list_ids_uno(ctx, doc):
     """An inline image in one list item exports as a <div> that must still count toward list IDs."""
-    png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    )
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
         f.write(png)
         img_path = f.name
@@ -780,9 +629,7 @@ def test_list_item_with_inline_image_preserves_other_list_ids_uno(ctx, doc):
 
         graphic = doc.createInstance("com.sun.star.text.TextGraphicObject")
         graphic.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
-        graphic.setPropertyValue(
-            "AnchorType", uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER")
-        )
+        graphic.setPropertyValue("AnchorType", uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"))
         text.insertTextContent(cur, graphic, False)
 
         text.insertControlCharacter(cur, 0, False)
@@ -851,14 +698,7 @@ def test_inner_list_subrange_rewrite_preserves_numbering_level_uno(ctx, doc):
     """LISTS-01: Lifting an inner <ol> of sub-items and rewriting it preserves NumberingLevel and labels."""
     _create_hierarchical_named_style(doc, "ClausesR6")
     tool_ctx = native_writer_tool_context(doc, ctx)
-    items = (
-        ("Alpha clause", 0, "1."),
-        ("Bravo sub", 1, "1.1."),
-        ("Charlie sub", 1, "1.2."),
-        ("Delta sub", 1, "1.3."),
-        ("Echo clause", 0, "2."),
-        ("Foxtrot sub", 1, "2.1."),
-    )
+    items = (("Alpha clause", 0, "1."), ("Bravo sub", 1, "1.1."), ("Charlie sub", 1, "1.2."), ("Delta sub", 1, "1.3."), ("Echo clause", 0, "2."), ("Foxtrot sub", 1, "2.1."))
     for record in (False, True):
         text = doc.getText()
         text.setString("")
@@ -875,19 +715,10 @@ def test_inner_list_subrange_rewrite_preserves_numbering_level_uno(ctx, doc):
         xhtml = read_res.get("content") or ""
         assert 'data-lo-list-level="1"' in xhtml, xhtml
 
-        inner_match = next(
-            m.group(0)
-            for m in re.finditer(r"<ol\b[^>]*>(?:(?!</?ol\b).)*?</ol>", xhtml, re.DOTALL)
-            if "Charlie sub" in m.group(0)
-        )
+        inner_match = next(m.group(0) for m in re.finditer(r"<ol\b[^>]*>(?:(?!</?ol\b).)*?</ol>", xhtml, re.DOTALL) if "Charlie sub" in m.group(0))
         doc.setPropertyValue("RecordChanges", record)
         try:
-            res = ApplyDocumentContent().execute(
-                tool_ctx,
-                target="search",
-                old_content=inner_match,
-                content=inner_match.replace("Charlie sub", "Charlie sub edited"),
-            )
+            res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=inner_match, content=inner_match.replace("Charlie sub", "Charlie sub edited"))
             assert res.get("status") == "ok", res
             if record:
                 accept_all_changes(doc, ctx)
@@ -895,14 +726,7 @@ def test_inner_list_subrange_rewrite_preserves_numbering_level_uno(ctx, doc):
             doc.setPropertyValue("RecordChanges", False)
 
         by_text = {p["text"]: p for p in _iter_paras(doc)}
-        expected = (
-            ("Alpha clause", 0, "1."),
-            ("Bravo sub", 1, "1.1."),
-            ("Charlie sub edited", 1, "1.2."),
-            ("Delta sub", 1, "1.3."),
-            ("Echo clause", 0, "2."),
-            ("Foxtrot sub", 1, "2.1."),
-        )
+        expected = (("Alpha clause", 0, "1."), ("Bravo sub", 1, "1.1."), ("Charlie sub edited", 1, "1.2."), ("Delta sub", 1, "1.3."), ("Echo clause", 0, "2."), ("Foxtrot sub", 1, "2.1."))
         for body, lvl, lbl in expected:
             snap = by_text[body]
             assert snap["NumberingLevel"] == lvl, snap
@@ -917,15 +741,7 @@ def test_auto_list_subrange_and_full_roundtrip_preserve_identity_and_format_uno(
     tool_ctx = native_writer_tool_context(doc, ctx)
 
     # Part A (LISTS-02 + LISTS-10): HTML-created <ol>, lift items 2-4, edit item 3, write back.
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="full_document",
-        content=[
-            "<p>Intro</p>",
-            "<ol><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li></ol>",
-            "<p>Outro</p>",
-        ],
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=["<p>Intro</p>", "<ol><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li></ol>", "<p>Outro</p>"])
     assert res.get("status") == "ok", res
     before_paras = {p["text"]: p for p in _iter_paras(doc)}
     orig_lid = before_paras["One"]["ListId"]
@@ -942,12 +758,7 @@ def test_auto_list_subrange_and_full_roundtrip_preserve_identity_and_format_uno(
     lis = re.findall(r"<li\b[^>]*>.*?</li>", xhtml, re.DOTALL)
     middle = "".join(li for li in lis if any(w in li for w in ("Two", "Three", "Four")))
     old_frag = f"<ol>{middle}</ol>"
-    edit_res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content=old_frag,
-        content=old_frag.replace("Three", "Third"),
-    )
+    edit_res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=old_frag, content=old_frag.replace("Three", "Third"))
     assert edit_res.get("status") == "ok", edit_res
     after_a = {p["text"]: p for p in _iter_paras(doc)}
     named_after_a = set(num_styles.getElementNames())
@@ -1000,13 +811,7 @@ def test_auto_list_subrange_and_full_roundtrip_preserve_identity_and_format_uno(
     assert write_b.get("status") == "ok", write_b
     after_b = {p["text"]: p for p in _iter_paras(doc)}
     named_after_b = set(num_styles.getElementNames())
-    for body, lbl in (
-        ("Auto A", "(a)"),
-        ("Auto B", "(b)"),
-        ("Auto C", "(c)"),
-        ("Auto Restart", "(a)"),
-        ("Auto Fifth", "(e)"),
-    ):
+    for body, lbl in (("Auto A", "(a)"), ("Auto B", "(b)"), ("Auto C", "(c)"), ("Auto Restart", "(a)"), ("Auto Fifth", "(e)")):
         snap = after_b[body]
         assert snap["ListLabelString"] == lbl, snap
         assert snap["ListId"] == auto_lid, snap
@@ -1049,12 +854,7 @@ def test_auto_list_restart_at_one_overrides_non_one_rule_start_uno(ctx, doc):
 
     write_res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=xhtml)
     assert write_res.get("status") == "ok", write_res
-    for body, lbl in (
-        ("Item A", "5."),
-        ("Item B", "6."),
-        ("Item Restart", "1."),
-        ("Item After", "2."),
-    ):
+    for body, lbl in (("Item A", "5."), ("Item B", "6."), ("Item Restart", "1."), ("Item After", "2.")):
         snap = _para(doc, body)
         assert snap["ListLabelString"] == lbl, snap
 
@@ -1065,12 +865,7 @@ def test_append_after_list_clears_inherited_numbering_uno(ctx, doc):
     """LISTS-04: Appending <p>, plain text, or <h2> after a list item clears inherited numbering; <ol> stays numbered."""
     tool_ctx = native_writer_tool_context(doc, ctx)
 
-    for content, kwargs in (
-        ("<p>Closing paragraph</p>", {"target": "end"}),
-        ("Closing plain text", {"target": "end"}),
-        ("<h2>Closing heading</h2>", {"target": "end"}),
-        ("<p>After last item</p>", {"target": "search", "old_content": "Item two", "position": "after"}),
-    ):
+    for content, kwargs in (("<p>Closing paragraph</p>", {"target": "end"}), ("Closing plain text", {"target": "end"}), ("<h2>Closing heading</h2>", {"target": "end"}), ("<p>After last item</p>", {"target": "search", "old_content": "Item two", "position": "after"})):
         text = doc.getText()
         text.setString("")
         cur = text.createTextCursor()
@@ -1088,11 +883,7 @@ def test_append_after_list_clears_inherited_numbering_uno(ctx, doc):
         assert last["ListLabelString"] == "", (content, last)
 
     # HTML-made list at end + <p> and <ol> appended.
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="full_document",
-        content=["<p>Intro</p>", "<ol><li>One</li><li>Two</li></ol>"],
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=["<p>Intro</p>", "<ol><li>One</li><li>Two</li></ol>"])
     assert res.get("status") == "ok", res
     res_p = ApplyDocumentContent().execute(tool_ctx, target="end", content="<p>Closing after auto</p>")
     assert res_p.get("status") == "ok", res_p
@@ -1124,10 +915,7 @@ def test_append_after_list_clears_inherited_numbering_uno(ctx, doc):
     try:
         # (a) Heading 1 style linked to a named numbering style (Word-origin contract pattern).
         h1_style.setPropertyValue("NumberingStyleName", "ArticleNumR6")
-        for kwargs in (
-            {"target": "end"},
-            {"target": "search", "old_content": "Item two", "position": "after"},
-        ):
+        for kwargs in ({"target": "end"}, {"target": "search", "old_content": "Item two", "position": "after"}):
             text = doc.getText()
             text.setString("")
             cur = text.createTextCursor()
@@ -1160,10 +948,7 @@ def test_append_after_list_clears_inherited_numbering_uno(ctx, doc):
                 pv.Value = "Chapter "
         uno.invoke(cn, "replaceByIndex", (0, uno.Any("[]com.sun.star.beans.PropertyValue", tuple(cn_props))))
 
-        for kwargs in (
-            {"target": "end"},
-            {"target": "search", "old_content": "Item two", "position": "after"},
-        ):
+        for kwargs in ({"target": "end"}, {"target": "search", "old_content": "Item two", "position": "after"}):
             text = doc.getText()
             text.setString("")
             cur = text.createTextCursor()
@@ -1178,9 +963,7 @@ def test_append_after_list_clears_inherited_numbering_uno(ctx, doc):
             cur.setPropertyValue("ParaLeftMargin", 3000)
             text.insertString(cur, "Item two", False)
 
-            res_ch = ApplyDocumentContent().execute(
-                tool_ctx, content='<h1 align="center">Closing</h1>', **kwargs
-            )
+            res_ch = ApplyDocumentContent().execute(tool_ctx, content='<h1 align="center">Closing</h1>', **kwargs)
             assert res_ch.get("status") == "ok", res_ch
             assert _para(doc, "Opening")["ListLabelString"] == "Chapter 1"
             ch_snap = _para(doc, "Closing")
@@ -1204,13 +987,7 @@ def test_leading_unnumbered_list_header_roundtrip_uno(ctx, doc):
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    for idx, (body, is_num) in enumerate((
-        ("Unnumbered lead-in", False),
-        ("Alpha one", True),
-        ("Alpha two", True),
-        ("Unnumbered middle", False),
-        ("Alpha three", True),
-    )):
+    for idx, (body, is_num) in enumerate((("Unnumbered lead-in", False), ("Alpha one", True), ("Alpha two", True), ("Unnumbered middle", False), ("Alpha three", True))):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         cur.setPropertyValue("NumberingStyleName", "Numbering 123")
@@ -1244,12 +1021,7 @@ def test_recorded_whole_para_list_item_replace_keeps_list_id_uno(ctx, doc):
 
     try:
         doc.setPropertyValue("RecordChanges", True)
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Beta two",
-            content="<p>Beta two revised</p>",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Beta two", content="<p>Beta two revised</p>")
         assert res.get("status") == "ok", res
         pending = _para(doc, "Beta two revised")
         assert pending["ListId"] == beta_id, pending
@@ -1262,12 +1034,7 @@ def test_recorded_whole_para_list_item_replace_keeps_list_id_uno(ctx, doc):
         assert by_text["Beta two revised"]["ListLabelString"] == "2.", by_text["Beta two revised"]
         assert by_text["Beta three"]["ListLabelString"] == "3.", by_text["Beta three"]
 
-        res_rej = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Beta four",
-            content="<p>Beta four revised</p>",
-        )
+        res_rej = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Beta four", content="<p>Beta four revised</p>")
         assert res_rej.get("status") == "ok", res_rej
         reject_all_changes(doc, ctx)
         after_rej = _para(doc, "Beta four")
@@ -1279,11 +1046,7 @@ def test_recorded_whole_para_list_item_replace_keeps_list_id_uno(ctx, doc):
 
 def _list_rows(doc, prefix: str = "Y "):
     """Return ``(text, NumberingLevel, ParaIsNumberingRestart, ListLabelString)`` for matching items."""
-    return [
-        (p["text"], p["NumberingLevel"], p["ParaIsNumberingRestart"], p["ListLabelString"])
-        for p in _iter_paras(doc)
-        if p["text"].startswith(prefix)
-    ]
+    return [(p["text"], p["NumberingLevel"], p["ParaIsNumberingRestart"], p["ListLabelString"]) for p in _iter_paras(doc) if p["text"].startswith(prefix)]
 
 
 @native_test
@@ -1302,12 +1065,7 @@ def test_recorded_list_writeback_struck_items_keep_numbering_after_reload_uno(ct
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content=f"<ol>{y_slice}</ol>",
-            content=f"<ol>{y_slice.replace('Y three', 'Y three edited')}</ol>",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=f"<ol>{y_slice}</ol>", content=f"<ol>{y_slice.replace('Y three', 'Y three edited')}</ol>")
         assert res.get("status") == "ok", res
 
         pending_rows = _list_rows(doc)
@@ -1323,13 +1081,7 @@ def test_recorded_list_writeback_struck_items_keep_numbering_after_reload_uno(ct
 
         with reloaded_as_docx(ctx, doc) as reloaded:
             accept_all_changes(reloaded, ctx)
-            assert _list_rows(reloaded) == [
-                ("Y one", 0, True, "1."),
-                ("Y two", 0, False, "2."),
-                ("Y three edited", 0, False, "3."),
-                ("Y four", 0, False, "4."),
-                ("Y five", 0, False, "5."),
-            ]
+            assert _list_rows(reloaded) == [("Y one", 0, True, "1."), ("Y two", 0, False, "2."), ("Y three edited", 0, False, "3."), ("Y four", 0, False, "4."), ("Y five", 0, False, "5.")]
 
         reject_all_changes(doc, ctx)
         assert _list_rows(doc) == orig_rows
@@ -1339,10 +1091,7 @@ def test_recorded_list_writeback_struck_items_keep_numbering_after_reload_uno(ct
 
 def _clause_rows(doc: Any) -> list[tuple[str, str, int, str]]:
     """``(text, ParaStyleName, ParaAdjust, ListLabelString)`` for non-empty body paragraphs."""
-    return [
-        (p["text"], p["ParaStyleName"], p["ParaAdjust"], p["ListLabelString"])
-        for p in _iter_paras(doc)
-    ]
+    return [(p["text"], p["ParaStyleName"], p["ParaAdjust"], p["ListLabelString"]) for p in _iter_paras(doc)]
 
 
 def _body_para_texts(doc: Any) -> list[str]:
@@ -1358,35 +1107,18 @@ def test_recorded_clause_rewrite_rejects_after_docx_reload_uno(ctx, doc):
     The check runs after a DOCX reload and again in the same session. Numbering style names
     are omitted because a DOCX import renames ``Numbering 123``.
     """
-    seed_styled_body(
-        doc,
-        [
-            ("Text body", "Y one"),
-            ("Text body", "Y two clause"),
-            ("Text body", "Y three"),
-            ("Text body", "Tail"),
-        ],
-    )
+    seed_styled_body(doc, [("Text body", "Y one"), ("Text body", "Y two clause"), ("Text body", "Y three"), ("Text body", "Tail")])
     for para in body_paragraphs(doc.getText())[:3]:
         para.setPropertyValue("NumberingStyleName", "Numbering 123")
         para.setPropertyValue("ParaAdjust", _PARA_ADJUST_BLOCK)
     baseline = _clause_rows(doc)
     baseline_texts = _body_para_texts(doc)
-    assert baseline[:3] == [
-        ("Y one", "Text body", _PARA_ADJUST_BLOCK, "1."),
-        ("Y two clause", "Text body", _PARA_ADJUST_BLOCK, "2."),
-        ("Y three", "Text body", _PARA_ADJUST_BLOCK, "3."),
-    ]
+    assert baseline[:3] == [("Y one", "Text body", _PARA_ADJUST_BLOCK, "1."), ("Y two clause", "Text body", _PARA_ADJUST_BLOCK, "2."), ("Y three", "Text body", _PARA_ADJUST_BLOCK, "3.")]
     assert baseline[3][:2] == ("Tail", "Text body")
     tool_ctx = native_writer_tool_context(doc, ctx)
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Y two clause",
-            content="<p>Y two rewritten</p>",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Y two clause", content="<p>Y two rewritten</p>")
         assert res.get("status") == "ok", res
         assert doc.getRedlines().getCount() > 0
         with reloaded_as_docx(ctx, doc) as reloaded:
@@ -1414,19 +1146,9 @@ def test_recorded_item_replace_keeps_level_and_restart_of_struck_item_uno(ctx, d
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res_two = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Y two",
-            content="<p>Y two revised</p>",
-        )
+        res_two = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Y two", content="<p>Y two revised</p>")
         assert res_two.get("status") == "ok", res_two
-        res_four = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content="Y four",
-            content="<p>Y four revised</p>",
-        )
+        res_four = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Y four", content="<p>Y four revised</p>")
         assert res_four.get("status") == "ok", res_four
 
         pending_by_text = {row[0]: row for row in _list_rows(doc)}
@@ -1440,10 +1162,7 @@ def test_recorded_item_replace_keeps_level_and_restart_of_struck_item_uno(ctx, d
 
         accept_all_changes(doc, ctx)
         swapped = {"Y two": "Y two revised", "Y four": "Y four revised"}
-        expected_accepted = [
-            (swapped.get(text, text), lvl, rst, lbl)
-            for text, lvl, rst, lbl in orig_rows
-        ]
+        expected_accepted = [(swapped.get(text, text), lvl, rst, lbl) for text, lvl, rst, lbl in orig_rows]
         assert _list_rows(doc) == expected_accepted
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -1465,12 +1184,7 @@ def test_recorded_first_items_replace_keeps_restart_uno(ctx, doc):
             cur.setPropertyValue("ParaIsNumberingRestart", True)
         text.insertString(cur, body, False)
     orig_rows = _list_rows(doc, "Top ")
-    assert orig_rows == [
-        ("Top one", 0, True, "1."),
-        ("Top two", 0, False, "2."),
-        ("Top three", 0, False, "3."),
-        ("Top four", 0, False, "4."),
-    ], orig_rows
+    assert orig_rows == [("Top one", 0, True, "1."), ("Top two", 0, False, "2."), ("Top three", 0, False, "3."), ("Top four", 0, False, "4.")], orig_rows
 
     read_res = GetDocumentContent().execute(tool_ctx, scope="full")
     assert read_res.get("status") == "ok", read_res
@@ -1480,12 +1194,7 @@ def test_recorded_first_items_replace_keeps_restart_uno(ctx, doc):
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="search",
-            old_content=f"<ol>{top_slice}</ol>",
-            content=f"<ol>{top_slice.replace('Top two', 'Top two edited')}</ol>",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=f"<ol>{top_slice}</ol>", content=f"<ol>{top_slice.replace('Top two', 'Top two edited')}</ol>")
         assert res.get("status") == "ok", res
 
         pending = _list_rows(doc, "Top ")
@@ -1508,13 +1217,7 @@ def test_untracked_partial_range_block_replace_keeps_tail_level_and_restart_uno(
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    for idx, (body, lvl, restart, start) in enumerate(
-        (
-            ("First alpha", 0, False, None),
-            ("Second tail", 1, True, 7),
-            ("Third after", 1, False, None),
-        )
-    ):
+    for idx, (body, lvl, restart, start) in enumerate((("First alpha", 0, False, None), ("Second tail", 1, True, 7), ("Third after", 1, False, None))):
         if idx:
             text.insertControlCharacter(cur, 0, False)
         cur.setPropertyValue("NumberingStyleName", "Numbering 123")
@@ -1532,11 +1235,7 @@ def test_untracked_partial_range_block_replace_keeps_tail_level_and_restart_uno(
     sel.gotoRange(end_cur.getStart(), True)
     doc.getCurrentController().select(sel)
 
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="selection",
-        content="<p>One</p><p>Two</p>",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>One</p><p>Two</p>")
     assert res.get("status") == "ok", res
 
     tail = _para(doc, "Two tail")
@@ -1557,20 +1256,9 @@ def _seed_partial_clause_fixture(doc, *, non_list_first: bool = False) -> None:
     cur.setPropertyValue("NumberingStyleName", "")
     cur.setPropertyValue("ParaStyleName", "Standard")
     if non_list_first:
-        items = [
-            ("Intro alpha", None, 0, False, None),
-            ("C one first", "Numbering 123", 0, True, None),
-            ("C two middle", "Numbering 123", 1, False, None),
-            ("C three end", "Numbering 123", 0, False, None),
-            ("C four after", "Numbering 123", 0, False, None),
-        ]
+        items = [("Intro alpha", None, 0, False, None), ("C one first", "Numbering 123", 0, True, None), ("C two middle", "Numbering 123", 1, False, None), ("C three end", "Numbering 123", 0, False, None), ("C four after", "Numbering 123", 0, False, None)]
     else:
-        items = [
-            ("C one alpha", "Numbering 123", 0, True, None),
-            ("C two middle", "Numbering 123", 1, False, None),
-            ("C three end", "Numbering 123", 0, True, 7),
-            ("C four after", "Numbering 123", 0, False, None),
-        ]
+        items = [("C one alpha", "Numbering 123", 0, True, None), ("C two middle", "Numbering 123", 1, False, None), ("C three end", "Numbering 123", 0, True, 7), ("C four after", "Numbering 123", 0, False, None)]
     for idx, (body, style, lvl, restart, start) in enumerate(items):
         if idx:
             text.insertControlCharacter(cur, 0, False)
@@ -1595,20 +1283,10 @@ def test_recorded_partial_block_replace_keeps_struck_clause_numbering_uno(ctx, d
     tool_ctx = native_writer_tool_context(doc, ctx)
     text = doc.getText()
 
-    for mode, partial_end in (
-        ("search", False),
-        ("search", True),
-        ("selection", False),
-        ("selection", True),
-    ):
+    for mode, partial_end in (("search", False), ("search", True), ("selection", False), ("selection", True)):
         _seed_partial_clause_fixture(doc)
         orig_rows = _list_rows(doc, "C ")
-        assert orig_rows == [
-            ("C one alpha", 0, True, "1."),
-            ("C two middle", 1, False, "1."),
-            ("C three end", 0, True, "7."),
-            ("C four after", 0, False, "8."),
-        ], orig_rows
+        assert orig_rows == [("C one alpha", 0, True, "1."), ("C two middle", 1, False, "1."), ("C three end", 0, True, "7."), ("C four after", 0, False, "8.")], orig_rows
 
         doc.setPropertyValue("RecordChanges", True)
         try:
@@ -1623,41 +1301,16 @@ def test_recorded_partial_block_replace_keeps_struck_clause_numbering_uno(ctx, d
                 else:
                     sel.gotoRange(by_para["C three end"].getEnd(), True)
                 doc.getCurrentController().select(sel)
-                res = ApplyDocumentContent().execute(
-                    tool_ctx,
-                    target="selection",
-                    content="<p>NEW A</p><p>NEW B</p>",
-                )
+                res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>NEW A</p><p>NEW B</p>")
             else:
-                old_c = (
-                    "alpha\nC two middle\nC three "
-                    if partial_end
-                    else "alpha\nC two middle\nC three end"
-                )
-                res = ApplyDocumentContent().execute(
-                    tool_ctx,
-                    target="search",
-                    old_content=old_c,
-                    content="<p>NEW A</p><p>NEW B</p>",
-                )
+                old_c = "alpha\nC two middle\nC three " if partial_end else "alpha\nC two middle\nC three end"
+                res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=old_c, content="<p>NEW A</p><p>NEW B</p>")
             assert res.get("status") == "ok", (mode, partial_end, res)
 
             pending_by_text = {row[0]: row for row in _list_rows(doc, "C ")}
-            assert pending_by_text["C two middle"] == ("C two middle", 1, False, "1."), (
-                mode,
-                partial_end,
-                pending_by_text,
-            )
-            struck_end_key = (
-                "C three end"
-                if mode == "selection"
-                else ("C three NEW A" if partial_end else "C three endNEW A")
-            )
-            assert pending_by_text[struck_end_key][1:] == (0, True, "7."), (
-                mode,
-                partial_end,
-                pending_by_text,
-            )
+            assert pending_by_text["C two middle"] == ("C two middle", 1, False, "1."), (mode, partial_end, pending_by_text)
+            struck_end_key = "C three end" if mode == "selection" else ("C three NEW A" if partial_end else "C three endNEW A")
+            assert pending_by_text[struck_end_key][1:] == (0, True, "7."), (mode, partial_end, pending_by_text)
 
             with reloaded_as_docx(ctx, doc) as reloaded:
                 reject_all_changes(reloaded, ctx)
@@ -1669,28 +1322,11 @@ def test_recorded_partial_block_replace_keeps_struck_clause_numbering_uno(ctx, d
 
             with reloaded_as_docx(ctx, doc) as reloaded:
                 accept_all_changes(reloaded, ctx)
-                accepted_rows = [
-                    (
-                        p["text"],
-                        p["ParaStyleName"],
-                        p["NumberingLevel"],
-                        p["ParaIsNumberingRestart"],
-                        p["ListLabelString"],
-                    )
-                    for p in _iter_paras(reloaded)
-                ]
+                accepted_rows = [(p["text"], p["ParaStyleName"], p["NumberingLevel"], p["ParaIsNumberingRestart"], p["ListLabelString"]) for p in _iter_paras(reloaded)]
                 expected_accepted = (
-                    [
-                        ("C one NEW A", "List Paragraph", 0, True, "1."),
-                        ("NEW Bend", "List Paragraph", 0, True, "7."),
-                        ("C four after", "List Paragraph", 0, False, "8."),
-                    ]
+                    [("C one NEW A", "List Paragraph", 0, True, "1."), ("NEW Bend", "List Paragraph", 0, True, "7."), ("C four after", "List Paragraph", 0, False, "8.")]
                     if partial_end
-                    else [
-                        ("C one NEW A", "List Paragraph", 0, True, "1."),
-                        ("NEW B", "Text body", 0, False, ""),
-                        ("C four after", "List Paragraph", 0, False, "2."),
-                    ]
+                    else [("C one NEW A", "List Paragraph", 0, True, "1."), ("NEW B", "Text body", 0, False, ""), ("C four after", "List Paragraph", 0, False, "2.")]
                 )
                 assert accepted_rows == expected_accepted, (mode, partial_end, accepted_rows)
 
@@ -1722,29 +1358,16 @@ def test_recorded_partial_block_replace_from_clause_start_keeps_numbering_uno(ct
                         end_cur.goRight(len("C three "), False)
                         sel.gotoRange(end_cur.getStart(), True)
                         doc.getCurrentController().select(sel)
-                        res = ApplyDocumentContent().execute(
-                            tool_ctx,
-                            target="selection",
-                            content="<p>NEW A</p><p>NEW B </p>",
-                        )
+                        res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>NEW A</p><p>NEW B </p>")
                     else:
-                        res = ApplyDocumentContent().execute(
-                            tool_ctx,
-                            target="search",
-                            old_content="C one alpha\nC two middle\nC three ",
-                            content="<p>NEW A</p><p>NEW B </p>",
-                        )
+                        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="C one alpha\nC two middle\nC three ", content="<p>NEW A</p><p>NEW B </p>")
                     assert res.get("status") == "ok", (mode, res)
                 finally:
                     doc.setPropertyValue("RecordChanges", False)
                 resolve(doc, ctx)
                 if resolve is accept_all_changes:
                     rows = [(p["text"], p["ListLabelString"]) for p in _iter_paras(doc)]
-                    assert rows == [
-                        ("NEW A", ""),
-                        ("NEW B end", "7."),
-                        ("C four after", "8."),
-                    ], (mode, rows)
+                    assert rows == [("NEW A", ""), ("NEW B end", "7."), ("C four after", "8.")], (mode, rows)
                 else:
                     # _list_rows includes ParaIsNumberingRestart, so Reject must match the seed rows.
                     rejected = _list_rows(doc, "C ")
@@ -1759,12 +1382,7 @@ def test_recorded_partial_block_replace_across_pending_insertion_keeps_clause_nu
     text = doc.getText()
     _seed_partial_clause_fixture(doc)
     orig_rows = _list_rows(doc, "C ")
-    assert orig_rows == [
-        ("C one alpha", 0, True, "1."),
-        ("C two middle", 1, False, "1."),
-        ("C three end", 0, True, "7."),
-        ("C four after", 0, False, "8."),
-    ], orig_rows
+    assert orig_rows == [("C one alpha", 0, True, "1."), ("C two middle", 1, False, "1."), ("C three end", 0, True, "7."), ("C four after", 0, False, "8.")], orig_rows
 
     doc.setPropertyValue("RecordChanges", True)
     try:
@@ -1773,11 +1391,7 @@ def test_recorded_partial_block_replace_across_pending_insertion_keeps_clause_nu
         by_para = {str(el.getString() or ""): el for el in _iter_body_para_elements(doc)}
         ins_cur = text.createTextCursorByRange(by_para["C one alpha"].getEnd())
         doc.getCurrentController().select(ins_cur)
-        res_edit1 = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="selection",
-            content="<p>Pending clause</p>",
-        )
+        res_edit1 = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>Pending clause</p>")
         assert res_edit1.get("status") == "ok", res_edit1
 
         # Edit 2: partial block replace from mid-"C one alpha" across "Pending clause" to "C three end".
@@ -1788,11 +1402,7 @@ def test_recorded_partial_block_replace_across_pending_insertion_keeps_clause_nu
         sel.goRight(len("C one "), False)
         sel.gotoRange(by_para["C three end"].getEnd(), True)
         doc.getCurrentController().select(sel)
-        res_edit2 = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="selection",
-            content="<p>NEW A</p><p>NEW B</p>",
-        )
+        res_edit2 = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>NEW A</p><p>NEW B</p>")
         assert res_edit2.get("status") == "ok", res_edit2
         assert not pending_para.hasElements(), "edit 2 should physically remove the pending insertion"
 
@@ -1829,26 +1439,13 @@ def test_recorded_partial_block_replace_in_table_cell_keeps_struck_clause_number
         enum = cell_text.createEnumeration()
         while enum_has_more(enum):
             el = enum.nextElement()
-            rows.append(
-                (
-                    str(el.getString() or ""),
-                    int(el.getPropertyValue("NumberingLevel") or 0),
-                    bool(el.getPropertyValue("ParaIsNumberingRestart")),
-                    str(el.getPropertyValue("ListLabelString") or ""),
-                )
-            )
+            rows.append((str(el.getString() or ""), int(el.getPropertyValue("NumberingLevel") or 0), bool(el.getPropertyValue("ParaIsNumberingRestart")), str(el.getPropertyValue("ListLabelString") or "")))
         return rows
 
     cell_text = table.getCellByName("A1").getText()
     cur = cell_text.createTextCursor()
     for idx, (body, style, lvl, restart, start) in enumerate(
-        (
-            ("Cell intro alpha", None, 0, False, None),
-            ("Cell one first", "Numbering 123", 0, True, None),
-            ("Cell two mid", "Numbering 123", 1, False, None),
-            ("Cell three end", "Numbering 123", 0, True, 7),
-            ("Cell four after", "Numbering 123", 0, False, None),
-        )
+        (("Cell intro alpha", None, 0, False, None), ("Cell one first", "Numbering 123", 0, True, None), ("Cell two mid", "Numbering 123", 1, False, None), ("Cell three end", "Numbering 123", 0, True, 7), ("Cell four after", "Numbering 123", 0, False, None))
     ):
         if idx:
             cell_text.insertControlCharacter(cur, 0, False)
@@ -1864,13 +1461,7 @@ def test_recorded_partial_block_replace_in_table_cell_keeps_struck_clause_number
         cell_text.insertString(cur, body, False)
 
     orig_rows = _cell_rows(doc)
-    assert orig_rows == [
-        ("Cell intro alpha", 0, False, ""),
-        ("Cell one first", 0, True, "1."),
-        ("Cell two mid", 1, False, "1."),
-        ("Cell three end", 0, True, "7."),
-        ("Cell four after", 0, False, "8."),
-    ], orig_rows
+    assert orig_rows == [("Cell intro alpha", 0, False, ""), ("Cell one first", 0, True, "1."), ("Cell two mid", 1, False, "1."), ("Cell three end", 0, True, "7."), ("Cell four after", 0, False, "8.")], orig_rows
 
     cell_paras: list[Any] = []
     enum = cell_text.createEnumeration()
@@ -1883,11 +1474,7 @@ def test_recorded_partial_block_replace_in_table_cell_keeps_struck_clause_number
         sel.goRight(len("Cell intro "), False)
         sel.gotoRange(cell_paras[3].getEnd(), True)
         doc.getCurrentController().select(sel)
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="selection",
-            content="NEW A\nNEW B",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="NEW A\nNEW B")
         assert res.get("status") == "ok", res
 
         pending_by_text = {row[0]: row for row in _cell_rows(doc)}
@@ -1916,12 +1503,7 @@ def test_recorded_partial_block_replace_from_plain_para_keeps_struck_list_uno(ct
     for mode, partial_end in (("search", False), ("selection", True)):
         _seed_partial_clause_fixture(doc, non_list_first=True)
         orig_rows = _list_rows(doc, "C ")
-        assert orig_rows == [
-            ("C one first", 0, True, "1."),
-            ("C two middle", 1, False, "1."),
-            ("C three end", 0, False, "2."),
-            ("C four after", 0, False, "3."),
-        ], orig_rows
+        assert orig_rows == [("C one first", 0, True, "1."), ("C two middle", 1, False, "1."), ("C three end", 0, False, "2."), ("C four after", 0, False, "3.")], orig_rows
 
         doc.setPropertyValue("RecordChanges", True)
         try:
@@ -1933,18 +1515,9 @@ def test_recorded_partial_block_replace_from_plain_para_keeps_struck_list_uno(ct
                 end_cur.goRight(len("C three "), False)
                 sel.gotoRange(end_cur.getStart(), True)
                 doc.getCurrentController().select(sel)
-                res = ApplyDocumentContent().execute(
-                    tool_ctx,
-                    target="selection",
-                    content="<p>NEW A</p><p>NEW B</p>",
-                )
+                res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>NEW A</p><p>NEW B</p>")
             else:
-                res = ApplyDocumentContent().execute(
-                    tool_ctx,
-                    target="search",
-                    old_content="alpha\nC one first\nC two middle\nC three end",
-                    content="<p>NEW A</p><p>NEW B</p>",
-                )
+                res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="alpha\nC one first\nC two middle\nC three end", content="<p>NEW A</p><p>NEW B</p>")
             assert res.get("status") == "ok", (mode, partial_end, res)
 
             pending_by_text = {row[0]: row for row in _list_rows(doc, "C ")}
@@ -1983,37 +1556,25 @@ def _build_word_redlined_list_docx(docx_path: str, *, include_cross_item: bool) 
     )
     w = cf.Word()
     if include_cross_item:
-        cross_items = (
-            cf.word_list_para(
-                "",
-                1,
-                0,
-                props=w.deleted_mark("Ana"),
-                content=cf.run("Alpha crossA") + w.delete("Ana", " tailA"),
-            ),
-            cf.word_list_para(
-                "",
-                1,
-                0,
-                content=w.delete("Ana", "headB ") + cf.run("Alpha crossB"),
-            ),
-        )
+        cross_items = (cf.word_list_para("", 1, 0, props=w.deleted_mark("Ana"), content=cf.run("Alpha crossA") + w.delete("Ana", " tailA")), cf.word_list_para("", 1, 0, content=w.delete("Ana", "headB ") + cf.run("Alpha crossB")))
     else:
         cross_items = (cf.word_list_para("Alpha two", 1, 0),)
 
-    body = "".join((
-        cf.word_list_para("Intro", style="Normal"),
-        cf.word_list_para("Alpha one", 1, 0),
-        cf.word_list_para("", 1, 0, props=w.deleted_mark("Ana"), content=w.delete("Ana", "Alpha deleted")),
-        cf.word_list_para("Alpha sub", 1, 1),
-        cf.word_list_para("Alpha unnumbered", 1, 0),
-        *cross_items,
-        cf.word_list_para("Middle", style="Normal"),
-        cf.word_list_para("Beta one", 2, 0),
-        cf.word_list_para("", 2, 0, props=w.deleted_mark("Ana"), content=w.delete("Ana", "Beta deleted")),
-        cf.word_list_para("Beta two", 2, 0),
-        cf.word_list_para("Outro", style="Normal"),
-    ))
+    body = "".join(
+        (
+            cf.word_list_para("Intro", style="Normal"),
+            cf.word_list_para("Alpha one", 1, 0),
+            cf.word_list_para("", 1, 0, props=w.deleted_mark("Ana"), content=w.delete("Ana", "Alpha deleted")),
+            cf.word_list_para("Alpha sub", 1, 1),
+            cf.word_list_para("Alpha unnumbered", 1, 0),
+            *cross_items,
+            cf.word_list_para("Middle", style="Normal"),
+            cf.word_list_para("Beta one", 2, 0),
+            cf.word_list_para("", 2, 0, props=w.deleted_mark("Ana"), content=w.delete("Ana", "Beta deleted")),
+            cf.word_list_para("Beta two", 2, 0),
+            cf.word_list_para("Outro", style="Normal"),
+        )
+    )
     cf.write_docx(Path(docx_path), body, styles=cf.WORD_LIST_STYLES, numbering=numbering)
 
 
@@ -2046,14 +1607,7 @@ def _list_snapshot(doc) -> list[tuple[str, str, int | None, int, bool, str]]:
     for snap in _iter_paras(doc):
         lid = snap["ListId"]
         norm_id = id_map.setdefault(lid, len(id_map)) if lid else None
-        rows.append((
-            snap["text"],
-            snap["NumberingStyleName"],
-            norm_id,
-            snap["NumberingLevel"],
-            snap["NumberingIsNumber"],
-            snap["ListLabelString"],
-        ))
+        rows.append((snap["text"], snap["NumberingStyleName"], norm_id, snap["NumberingLevel"], snap["NumberingIsNumber"], snap["ListLabelString"]))
     return rows
 
 
@@ -2074,22 +1628,14 @@ def _assert_word_list_tokens(html: str, shared_id: str, live_needles: tuple[str,
         if extra.startswith("Alpha cross") or extra == "Alpha two":
             assert 'data-lo-list="WWNum1"' in by_needle[extra], by_needle[extra]
     if "Alpha crossA" in by_needle and "Alpha crossB" in by_needle:
-        assert by_needle["Alpha crossA"] == by_needle["Alpha crossB"], (
-            by_needle["Alpha crossA"],
-            by_needle["Alpha crossB"],
-        )
+        assert by_needle["Alpha crossA"] == by_needle["Alpha crossB"], (by_needle["Alpha crossA"], by_needle["Alpha crossB"])
     for beta_key in ("Beta one", "Beta two"):
         assert 'data-lo-list="WWNum2"' in by_needle[beta_key], by_needle[beta_key]
         assert f'data-lo-list-id="{shared_id}"' in by_needle[beta_key], by_needle[beta_key]
 
 
 @contextlib.contextmanager
-def _word_redlined_list_docs(
-    ctx,
-    *,
-    include_cross_item: bool,
-    live_needles: tuple[str, ...],
-):
+def _word_redlined_list_docs(ctx, *, include_cross_item: bool, live_needles: tuple[str, ...]):
     """Build a redlined .docx, compute its accepted baseline, verify full/range reads, and clean up."""
     # Give base_doc and doc separate copies inside one TemporaryDirectory so Windows'
     # system file lock on the first open (SfxMedium::LockOrigFileOnDemand,
@@ -2123,12 +1669,7 @@ def _word_redlined_list_docs(
             assert full_res.get("status") == "ok", full_res
             _assert_word_list_tokens(full_res.get("content") or "", shared_id, live_needles)
 
-            range_res = get_tool.execute(
-                tctx,
-                scope="range",
-                start=len("Intro"),
-                end=full_res["document_length"] - len("Outro"),
-            )
+            range_res = get_tool.execute(tctx, scope="range", start=len("Intro"), end=full_res["document_length"] - len("Outro"))
             assert range_res.get("status") == "ok", range_res
             _assert_word_list_tokens(range_res.get("content") or "", shared_id, live_needles)
 
@@ -2142,13 +1683,7 @@ def _word_redlined_list_docs(
 def test_word_redlined_list_ids_and_selection_roundtrip_uno(ctx):
     """Word-origin WWNum lists with wholly deleted items keep list-id, level, unnumbered tokens, and accepted baseline."""
     live_needles = ("Alpha one", "Alpha sub", "Alpha unnumbered", "Alpha two", "Beta one", "Beta two")
-    with _word_redlined_list_docs(ctx, include_cross_item=False, live_needles=live_needles) as (
-        doc,
-        by_obj,
-        baseline,
-        shared_id,
-        tctx,
-    ):
+    with _word_redlined_list_docs(ctx, include_cross_item=False, live_needles=live_needles) as (doc, by_obj, baseline, shared_id, tctx):
         get_tool = GetDocumentContent()
         apply_tool = ApplyDocumentContent()
 
@@ -2203,13 +1738,7 @@ def test_word_redlined_list_ids_and_selection_roundtrip_uno(ctx):
 def test_word_redlined_cross_item_list_read_and_writeback_uno(ctx):
     """Cross-item tracked deletion in a WWNum list: reads merge the deleted break and write-back matches the accepted baseline."""
     live_needles = ("Alpha one", "Alpha sub", "Alpha unnumbered", "Alpha crossA", "Alpha crossB", "Beta one", "Beta two")
-    with _word_redlined_list_docs(ctx, include_cross_item=True, live_needles=live_needles) as (
-        doc,
-        by_obj,
-        baseline,
-        shared_id,
-        tctx,
-    ):
+    with _word_redlined_list_docs(ctx, include_cross_item=True, live_needles=live_needles) as (doc, by_obj, baseline, shared_id, tctx):
         get_tool = GetDocumentContent()
         apply_tool = ApplyDocumentContent()
 

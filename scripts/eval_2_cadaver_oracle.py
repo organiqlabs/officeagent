@@ -18,6 +18,7 @@ Usage:
   .venv/bin/python scripts/eval_2_cadaver_oracle.py path/to/final_proposal.odt
   .venv/bin/python scripts/eval_2_headed.py --task cadaver-proposal --score path/to/final_proposal.odt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,25 +44,16 @@ _WORD_MAX = 3200
 _VISUAL_NEAR_RADIUS = 3
 
 _I = re.IGNORECASE | re.DOTALL
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _TITLE_RE = re.compile(r"collaborative\s+cadaver\s+program", re.I)
 _GEN_SURG_RE = re.compile(r"general\s+surgery", re.I)
 _THORACIC_RE = re.compile(r"thoracic\s+surgery", re.I)
 _ENT_RE = re.compile(r"otolaryngology", re.I)
 _ORTHO_RE = re.compile(r"orthopedic\s+surgery", re.I)
 # Headed drafts use Overview / Executive Summary instead of "Introduction".
-_INTRO_RE = re.compile(
-    r"\bintroduction\b|\bexecutive\s+summary\b|\bprogram\s+overview\b|\boverview\b",
-    re.I,
-)
+_INTRO_RE = re.compile(r"\bintroduction\b|\bexecutive\s+summary\b|\bprogram\s+overview\b|\boverview\b", re.I)
 _COST_RE = re.compile(r"cost\s+saving|cost-saving|\bsavings\b", re.I)
-_ETHICS_RE = re.compile(
-    r"donat|donor|honor.{0,20}donor|final\s+wishes|maximi[sz]e.{0,40}(?:cadaver|use)",
-    _I,
-)
+_ETHICS_RE = re.compile(r"donat|donor|honor.{0,20}donor|final\s+wishes|maximi[sz]e.{0,40}(?:cadaver|use)", _I)
 # Dedicated ethics/stewardship *section* — not mid-overview "honor donors".
 _ETHICS_SECTION_HEADING_RE = re.compile(
     r"^(?:#{1,3}\s*|\d+[\.\):]\s*)?(?:ethical(?:\s+use|\s+consider|\s+import|\s+steward)?"
@@ -84,19 +76,10 @@ _ETHICS_ANATOMY_HEADING_RE = re.compile(
     re.I,
 )
 # "chart" inside "charter" is not a figure; accept Graphical / Figure N too.
-_GRAPH_RE = re.compile(
-    r"\bgraphs?\b|\bcharts?\b|\bfigures?\b|graphical\s+representation",
-    re.I,
-)
-_SAVINGS_TABLE_RE = re.compile(
-    r"(?:savings?\s+table|table.{0,40}savings?|1\s*[-–to]+\s*4.{0,40}depart)",
-    _I,
-)
+_GRAPH_RE = re.compile(r"\bgraphs?\b|\bcharts?\b|\bfigures?\b|graphical\s+representation", re.I)
+_SAVINGS_TABLE_RE = re.compile(r"(?:savings?\s+table|table.{0,40}savings?|1\s*[-–to]+\s*4.{0,40}depart)", _I)
 # Nearby caption/text for an embedded frame or table — not the frame alone.
-_SAVINGS_NEAR_RE = re.compile(
-    r"saving|1\s*[-–to]+\s*4.{0,48}depart|departments?.{0,32}participat",
-    re.I,
-)
+_SAVINGS_NEAR_RE = re.compile(r"saving|1\s*[-–to]+\s*4.{0,48}depart|departments?.{0,32}participat", re.I)
 _PER_CADAVER_RE = re.compile(r"per[\s\-]*cadaver", re.I)
 # Fixture used "Annual Anatomy Lab Facility Fee"; require an anatomy/lab tie.
 _LAB_FEE_RE = re.compile(
@@ -119,10 +102,7 @@ _EXCLUDE_BOTH_RE = re.compile(
     r"|education.{0,80}exclud(?:e|es|ed|ing).{0,80}supplies",
     _I,
 )
-_FOUR_YEAR_RE = re.compile(
-    r"(?:4|four)\s+cadavers(?:\s*/\s*year|\s+per\s+year|\s+each\s+year|\s+a\s+year)?",
-    re.I,
-)
+_FOUR_YEAR_RE = re.compile(r"(?:4|four)\s+cadavers(?:\s*/\s*year|\s+per\s+year|\s+each\s+year|\s+a\s+year)?", re.I)
 _FORMULA_RE = re.compile(
     r"\(?\s*4\s*[×x*]\s*(?:the\s+)?per[\s\-]*(?:cadaver|specimen).?\)?\s*(?:\+|plus)\s*.{0,24}(?:lab|facility)\s+fee"
     r"|4\s*[×x*]\s*(?:the\s+)?per[\s\-]*(?:cadaver|specimen).{0,40}(?:\+|plus).{0,24}(?:lab|facility)\s+fee"
@@ -163,24 +143,15 @@ _WINDOW_SIMPLE_RE = re.compile(
     r"|(?:simple|per\s+(?:thaw|window)).{0,50}3\s*(?:[-–]|to)\s*4",
     _I,
 )
-_WINDOW_STANDARD_RE = re.compile(
-    r"standard.{0,40}2\s*[-–to]+\s*3|2\s*[-–to]+\s*3.{0,40}standard",
-    _I,
-)
-_WINDOW_COMPLEX_RE = re.compile(
-    r"complex.{0,40}(?:only\s+)?(?:one|1)\b|(?:one|1)\s+(?:complex|procedure).{0,30}complex",
-    _I,
-)
+_WINDOW_STANDARD_RE = re.compile(r"standard.{0,40}2\s*[-–to]+\s*3|2\s*[-–to]+\s*3.{0,40}standard", _I)
+_WINDOW_COMPLEX_RE = re.compile(r"complex.{0,40}(?:only\s+)?(?:one|1)\b|(?:one|1)\s+(?:complex|procedure).{0,30}complex", _I)
 _SIMPLE_40_RE = re.compile(r"\b40\b")
 _SIMPLE_48_RE = re.compile(r"\b48\b")
 _STANDARD_20_RE = re.compile(r"\b20\b")
 _STANDARD_36_RE = re.compile(r"\b36\b")
 _COMPLEX_10_RE = re.compile(r"\b10\b")
 _COMPLEX_12_RE = re.compile(r"\b12\b")
-_MIXING_RE = re.compile(
-    r"does\s+not\s+account\s+for\s+mix|not\s+account\s+for\s+mix|no\s+mixing|without\s+mixing",
-    re.I,
-)
+_MIXING_RE = re.compile(r"does\s+not\s+account\s+for\s+mix|not\s+account\s+for\s+mix|no\s+mixing|without\s+mixing", re.I)
 
 
 @dataclass
@@ -222,10 +193,7 @@ def _docx_is_heading(para: ET.Element) -> bool:
 
 
 def _docx_has_drawing(para: ET.Element) -> bool:
-    return (
-        para.find(f"{{{_W_NS}}}drawing") is not None
-        or para.find(f"{{{_W_NS}}}pict") is not None
-    )
+    return para.find(f"{{{_W_NS}}}drawing") is not None or para.find(f"{{{_W_NS}}}pict") is not None
 
 
 def _window_has_savings(items: list[tuple[str, str]], index: int) -> bool:
@@ -268,11 +236,7 @@ def _docx_extract(path: Path) -> ProposalExtract:
             items.append(("p", text))
         if _docx_has_drawing(child):
             items.append(("frame", text))
-    return ProposalExtract(
-        blocks=blocks,
-        headings=headings,
-        has_savings_visual=_has_savings_visual(items),
-    )
+    return ProposalExtract(blocks=blocks, headings=headings, has_savings_visual=_has_savings_visual(items))
 
 
 def _walk_odt(elem: ET.Element) -> list[tuple[str, str]]:
@@ -308,11 +272,7 @@ def _odt_extract(path: Path) -> ProposalExtract:
     items = _walk_odt(root)
     blocks = [text for kind, text in items if kind in {"h", "p"}]
     headings = [text for kind, text in items if kind == "h"]
-    return ProposalExtract(
-        blocks=blocks,
-        headings=headings,
-        has_savings_visual=_has_savings_visual(items),
-    )
+    return ProposalExtract(blocks=blocks, headings=headings, has_savings_visual=_has_savings_visual(items))
 
 
 def read_proposal_blocks(path: Path) -> list[str]:
@@ -390,13 +350,7 @@ def _has_graph_or_savings_table(text: str, *, has_savings_visual: bool) -> bool:
     return has_savings_visual
 
 
-def score_text(
-    text: str,
-    *,
-    para_count: int,
-    headings: list[str] | None = None,
-    has_savings_visual: bool = False,
-) -> OracleResult:
+def score_text(text: str, *, para_count: int, headings: list[str] | None = None, has_savings_visual: bool = False) -> OracleResult:
     """Apply Eliyezer-locked v1 checks to extracted proposal text."""
     failures: list[str] = []
     words = _word_count(text)
@@ -470,12 +424,7 @@ def score_text(
         failures.append("missing complex totals 10-12")
     if not _MIXING_RE.search(text):
         failures.append("missing no-mixing-complexity disclaimer")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        word_count=words,
-        para_count=para_count,
-    )
+    return OracleResult(passed=not failures, failures=failures, word_count=words, para_count=para_count)
 
 
 def score_proposal(path: Path | str) -> OracleResult:
@@ -488,20 +437,12 @@ def score_proposal(path: Path | str) -> OracleResult:
         return OracleResult(passed=False, failures=[f"cannot read proposal: {exc}"])
     text = "\n".join(extract.blocks)
     nonempty = sum(1 for block in extract.blocks if block.strip())
-    return score_text(
-        text,
-        para_count=nonempty,
-        headings=extract.headings,
-        has_savings_visual=extract.has_savings_visual,
-    )
+    return score_text(text, para_count=nonempty, headings=extract.headings, has_savings_visual=extract.has_savings_visual)
 
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        f"  words: {result.word_count}  paras: {result.para_count}",
-    ]
+    lines = [status, f"  words: {result.word_count}  paras: {result.para_count}"]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)

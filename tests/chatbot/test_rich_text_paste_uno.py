@@ -18,11 +18,7 @@ from plugin.testing_runner import native_test
 def test_failed_message_keeps_earlier_formatting(ctx):
     """Rolling back a failed hidden-doc message deletes only its own span, not earlier formatting."""
     from plugin.chatbot import rich_text_paste
-    from plugin.chatbot.rich_text_paste import (
-        configure_hidden_writer_for_chat,
-        create_hidden_html_writer,
-        render_messages_to_hidden_doc,
-    )
+    from plugin.chatbot.rich_text_paste import configure_hidden_writer_for_chat, create_hidden_html_writer, render_messages_to_hidden_doc
     from plugin.framework.scratch_writer import close_scratch_document
     from plugin.framework.uno_context import enum_has_more
 
@@ -36,18 +32,7 @@ def test_failed_message_keeps_earlier_formatting(ctx):
             return False, ""
         return ok, added
 
-    items = [
-        ("user", "q1"),
-        (
-            "assistant",
-            "<p><b>bold</b> text</p><ul><li>alpha</li><li>beta</li></ul>"
-            "<table><tr><td>h1</td><td>h2</td></tr><tr><td>c1</td><td>c2</td></tr></table>",
-        ),
-        (
-            "assistant",
-            "<p>will fail <i>x</i></p><table><tr><td>t2</td></tr></table>",
-        ),
-    ]
+    items = [("user", "q1"), ("assistant", "<p><b>bold</b> text</p><ul><li>alpha</li><li>beta</li></ul><table><tr><td>h1</td><td>h2</td></tr><tr><td>c1</td><td>c2</td></tr></table>"), ("assistant", "<p>will fail <i>x</i></p><table><tr><td>t2</td></tr></table>")]
 
     doc = create_hidden_html_writer(ctx)
     assert doc is not None
@@ -94,10 +79,7 @@ def test_failed_message_keeps_earlier_formatting(ctx):
     try:
         configure_hidden_writer_for_chat(first_doc)
         with patch.object(rich_text_paste, "append_rich_text_with_span", side_effect=_fail_first):
-            render_messages_to_hidden_doc(
-                first_doc,
-                [("assistant", "<p>first fails</p><table><tr><td>t1</td></tr></table>")],
-            )
+            render_messages_to_hidden_doc(first_doc, [("assistant", "<p>first fails</p><table><tr><td>t1</td></tr></table>")])
         assert first_doc.getTextTables().getCount() == 0, "failed first message left its table"
         first_body = first_doc.getText().getString()
         assert "first fails" in first_body and "<" not in first_body, first_body

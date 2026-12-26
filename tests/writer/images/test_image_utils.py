@@ -19,23 +19,21 @@ from plugin.framework.client.llm_client import LlmClient
 from plugin.framework.errors import NetworkError
 from plugin.tests.testing_utils import cancelled_scope, create_mock_client, MockContext
 
+
 class TestEndpointImageProvider:
     def setup_method(self):
         self.mock_ctx = MockContext()
         self.api_config = {"model": "test-model"}
-        with patch('plugin.writer.images.image_utils.LlmClient'):
+        with patch("plugin.writer.images.image_utils.LlmClient"):
             self.provider = EndpointImageProvider(self.api_config, self.mock_ctx)
             self.mock_client = self.provider.client
 
-    @patch('plugin.writer.images.image_utils.sync_request')
+    @patch("plugin.writer.images.image_utils.sync_request")
     def test_generate_openrouter_url(self, mock_sync):
         self.mock_client.config.get.side_effect = lambda k, d=None: True if k == "is_openrouter" else d
         self.mock_client.make_chat_request.return_value = ("POST", "/chat", "{}", {})
 
-        mock_resp = {
-            "content": "Here is your image",
-            "images": [{"image_url": {"url": "http://example.com/image.png"}}]
-        }
+        mock_resp = {"content": "Here is your image", "images": [{"image_url": {"url": "http://example.com/image.png"}}]}
         self.mock_client.request_with_tools.return_value = mock_resp
         mock_sync.return_value = HttpResult(200, b"\x89PNG\r\n\x1a\nfake-image-data", "image/png")
 
@@ -45,16 +43,8 @@ class TestEndpointImageProvider:
         assert err == ""
         assert paths[0].endswith(".png")
         from plugin.framework.config import get_config
-        mock_sync.assert_called_once_with(
-            "http://example.com/image.png",
-            parse_json=False,
-            include_meta=True,
-            timeout=get_config("request_timeout"),
-            max_bytes=IMAGE_DOWNLOAD_MAX_BYTES,
-            cancel=None,
-            status_callback=None,
-            shared=False,
-        )
+
+        mock_sync.assert_called_once_with("http://example.com/image.png", parse_json=False, include_meta=True, timeout=get_config("request_timeout"), max_bytes=IMAGE_DOWNLOAD_MAX_BYTES, cancel=None, status_callback=None, shared=False)
         os.unlink(paths[0])
 
     def test_generate_openrouter_b64(self):
@@ -63,9 +53,7 @@ class TestEndpointImageProvider:
 
         # Mock OpenRouter response with b64 image
         b64_data = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-image-data-b64").decode()
-        mock_resp = {
-            "images": [{"image_url": f"data:image/png;base64,{b64_data}"}]
-        }
+        mock_resp = {"images": [{"image_url": f"data:image/png;base64,{b64_data}"}]}
         self.mock_client.request_with_tools.return_value = mock_resp
 
         paths, err = self.provider.generate("test prompt")
@@ -73,12 +61,12 @@ class TestEndpointImageProvider:
         assert len(paths) == 1
         assert err == ""
         assert paths[0].endswith(".png")
-        with open(paths[0], 'rb') as f:
+        with open(paths[0], "rb") as f:
             assert f.read() == b"\x89PNG\r\n\x1a\nfake-image-data-b64"
         os.unlink(paths[0])
 
     def test_generate_standard_b64(self):
-        self.mock_client.config.get.return_value = False # Not OpenRouter
+        self.mock_client.config.get.return_value = False  # Not OpenRouter
         b64_data = base64.b64encode(b"\x89PNG\r\n\x1a\nstandard-b64-data").decode()
         self.mock_client.image_completion.return_value = [b64_data]
 
@@ -87,19 +75,16 @@ class TestEndpointImageProvider:
         assert len(paths) == 1
         assert err == ""
         assert paths[0].endswith(".png")
-        with open(paths[0], 'rb') as f:
+        with open(paths[0], "rb") as f:
             assert f.read() == b"\x89PNG\r\n\x1a\nstandard-b64-data"
         os.unlink(paths[0])
 
-    @patch('plugin.writer.images.image_utils.sync_request')
+    @patch("plugin.writer.images.image_utils.sync_request")
     def test_fallback_logic_url(self, mock_sync):
         self.mock_client.config.get.side_effect = lambda k, d=None: True if k == "is_openrouter" else d
         self.mock_client.make_chat_request.return_value = ("POST", "/chat", "{}", {})
 
-        mock_resp = {
-            "content": "http://fallback.com/image.png",
-            "images": []
-        }
+        mock_resp = {"content": "http://fallback.com/image.png", "images": []}
         self.mock_client.request_with_tools.return_value = mock_resp
         mock_sync.return_value = HttpResult(200, b"\x89PNG\r\n\x1a\nfallback-image-data", "image/png")
 
@@ -109,16 +94,8 @@ class TestEndpointImageProvider:
         assert err == ""
         assert paths[0].endswith(".png")
         from plugin.framework.config import get_config
-        mock_sync.assert_called_with(
-            "http://fallback.com/image.png",
-            parse_json=False,
-            include_meta=True,
-            timeout=get_config("request_timeout"),
-            max_bytes=IMAGE_DOWNLOAD_MAX_BYTES,
-            cancel=None,
-            status_callback=None,
-            shared=False,
-        )
+
+        mock_sync.assert_called_with("http://fallback.com/image.png", parse_json=False, include_meta=True, timeout=get_config("request_timeout"), max_bytes=IMAGE_DOWNLOAD_MAX_BYTES, cancel=None, status_callback=None, shared=False)
         os.unlink(paths[0])
 
     def test_fallback_logic_b64(self):
@@ -127,17 +104,14 @@ class TestEndpointImageProvider:
 
         # Mock response where image is in content (fallback b64)
         b64_data = base64.b64encode(b"\x89PNG\r\n\x1a\nfallback-b64-data").decode()
-        mock_resp = {
-            "content": f"Check this out: data:image/png;base64,{b64_data}",
-            "images": []
-        }
+        mock_resp = {"content": f"Check this out: data:image/png;base64,{b64_data}", "images": []}
         self.mock_client.request_with_tools.return_value = mock_resp
 
         paths, err = self.provider.generate("test prompt")
 
         assert len(paths) == 1
         assert err == ""
-        with open(paths[0], 'rb') as f:
+        with open(paths[0], "rb") as f:
             assert f.read() == b"\x89PNG\r\n\x1a\nfallback-b64-data"
         os.unlink(paths[0])
 
@@ -145,8 +119,8 @@ class TestEndpointImageProvider:
         """
         Verifies that the scoping bug is fixed.
         """
-        self.mock_client.config.get.return_value = False # Standard path
-        self.mock_client.image_completion.return_value = [] # No images
+        self.mock_client.config.get.return_value = False  # Standard path
+        self.mock_client.image_completion.return_value = []  # No images
 
         # This should NOT crash now. It should just return [].
         result = self.provider.generate("test prompt")
@@ -158,9 +132,7 @@ class TestEndpointImageProvider:
         self.mock_client.make_chat_request.return_value = ("POST", "/chat", "{}", {})
 
         # Missing image_url key
-        mock_resp = {
-            "images": [{"wrong_key": "http://example.com/image.png"}]
-        }
+        mock_resp = {"images": [{"wrong_key": "http://example.com/image.png"}]}
         self.mock_client.request_with_tools.return_value = mock_resp
 
         paths, err = self.provider.generate("test prompt")
@@ -173,10 +145,7 @@ class TestEndpointImageProvider:
         self.mock_client.make_chat_request.return_value = ("POST", "/chat", "{}", {})
 
         # Content is a list or dict instead of str
-        mock_resp = {
-            "content": [{"type": "text", "text": "no image here"}],
-            "images": []
-        }
+        mock_resp = {"content": [{"type": "text", "text": "no image here"}], "images": []}
         self.mock_client.request_with_tools.return_value = mock_resp
 
         paths, err = self.provider.generate("test prompt")
@@ -185,7 +154,7 @@ class TestEndpointImageProvider:
 
     def test_generate_multi_image(self):
         """If provider returns multiple images, ensure paths preserves ordering and all paths are created/cleaned."""
-        self.mock_client.config.get.return_value = False # Not OpenRouter
+        self.mock_client.config.get.return_value = False  # Not OpenRouter
 
         b64_data1 = base64.b64encode(b"\x89PNG\r\n\x1a\nmulti-image-b64-data-1").decode()
         b64_data2 = base64.b64encode(b"\x89PNG\r\n\x1a\nmulti-image-b64-data-2").decode()
@@ -197,11 +166,11 @@ class TestEndpointImageProvider:
         assert err == ""
 
         assert paths[0].endswith(".png")
-        with open(paths[0], 'rb') as f:
+        with open(paths[0], "rb") as f:
             assert f.read() == b"\x89PNG\r\n\x1a\nmulti-image-b64-data-1"
 
         assert paths[1].endswith(".png")
-        with open(paths[1], 'rb') as f:
+        with open(paths[1], "rb") as f:
             assert f.read() == b"\x89PNG\r\n\x1a\nmulti-image-b64-data-2"
 
         os.unlink(paths[0])
@@ -213,10 +182,7 @@ class TestEndpointImageProvider:
         self.mock_client.make_chat_request.return_value = ("POST", "/chat", "{}", {})
 
         # Invalid data URL
-        mock_resp = {
-            "content": "Check this out: data:image/png;invalid",
-            "images": []
-        }
+        mock_resp = {"content": "Check this out: data:image/png;invalid", "images": []}
         self.mock_client.request_with_tools.return_value = mock_resp
 
         paths, err = self.provider.generate("test prompt")
@@ -224,7 +190,7 @@ class TestEndpointImageProvider:
         assert paths == []
         assert err == "No image data returned from provider"
 
-    @patch('plugin.writer.images.image_utils.LlmClient')
+    @patch("plugin.writer.images.image_utils.LlmClient")
     def test_edit_image_openrouter_sends_multimodal_message(self, mock_client_cls):
         """When OpenRouter and source_image are set, make_chat_request receives message content with text + image_url."""
         mock_client = create_mock_client()
@@ -247,7 +213,7 @@ class TestEndpointImageProvider:
         assert content[1]["type"] == "image_url"
         assert content[1]["image_url"]["url"] == "data:image/png;base64," + b64
 
-    @patch('plugin.writer.images.image_utils.LlmClient')
+    @patch("plugin.writer.images.image_utils.LlmClient")
     def test_edit_image_standard_endpoint_passes_source_image(self, mock_client_cls):
         """When not OpenRouter and source_image is set, image_completion is called with source_image."""
         mock_client = create_mock_client()
@@ -263,7 +229,7 @@ class TestEndpointImageProvider:
         kwargs = mock_client.image_completion.call_args[1]
         assert kwargs.get("source_image") == b64
 
-    @patch('plugin.writer.images.image_utils.LlmClient')
+    @patch("plugin.writer.images.image_utils.LlmClient")
     def test_image_generation_raises_user_stopped_on_stop(self, mock_client_cls):
         """User cancel during image generation must raise ToolExecutionError with USER_STOPPED."""
         from plugin.framework.errors import NetworkError, ToolExecutionError
@@ -294,10 +260,7 @@ class TestEndpointImageProvider:
         mock_client_fallback = create_mock_client()
         mock_client_fallback.config.get.side_effect = lambda k, d=None: True if k == "is_openrouter" else d
         mock_client_fallback.make_chat_request.return_value = ("POST", "/chat", "{}", {})
-        mock_client_fallback.request_with_tools.return_value = {
-            "content": "http://fallback.com/image.png",
-            "images": [],
-        }
+        mock_client_fallback.request_with_tools.return_value = {"content": "http://fallback.com/image.png", "images": []}
         provider_fb = EndpointImageProvider({"model": "test"}, MockContext())
         provider_fb.client = mock_client_fallback
 
@@ -381,9 +344,7 @@ class TestEndpointImageProvider:
             assert "steps" not in data
             assert "response_format" not in data
 
-            method, path, body, headers = client._get_shim().build_image_request(
-                "make him a wizard", "gpt-image-2", 1024, 1024, source_image="b64data"
-            )
+            method, path, body, headers = client._get_shim().build_image_request("make him a wizard", "gpt-image-2", 1024, 1024, source_image="b64data")
         data = json.loads(body.decode("utf-8"))
         assert path.endswith("/images/edits")
         assert "image_url" not in data
@@ -417,17 +378,13 @@ class TestEndpointImageProvider:
             assert data["width"] == 1024
             assert data["height"] == 1024
 
-            method, path, body, headers = client._get_shim().build_image_request(
-                "wide", "google/flash-image-2.5", 896, 512
-            )
+            method, path, body, headers = client._get_shim().build_image_request("wide", "google/flash-image-2.5", 896, 512)
             data = json.loads(body.decode("utf-8"))
             assert data["width"] == 896
             assert data["height"] == 512
             assert "size" not in data
 
-            method, path, body, headers = client._get_shim().build_image_request(
-                "make him a wizard", "google/flash-image-2.5", 1024, 1024, source_image="b64data"
-            )
+            method, path, body, headers = client._get_shim().build_image_request("make him a wizard", "google/flash-image-2.5", 1024, 1024, source_image="b64data")
         data = json.loads(body.decode("utf-8"))
         assert "image_url" not in data
         assert data["reference_images"] == ["data:image/png;base64,b64data"]
@@ -437,18 +394,14 @@ class TestEndpointImageProvider:
         config = {"endpoint": "https://api.together.xyz", "model": "black-forest-labs/FLUX.1-kontext-pro"}
         client = LlmClient(config, MockContext())
         with patch.object(client, "resolve_auth", return_value={"provider": "together"}):
-            method, path, body, headers = client._get_shim().build_image_request(
-                "a lake", "black-forest-labs/FLUX.1-kontext-pro", 896, 512
-            )
+            method, path, body, headers = client._get_shim().build_image_request("a lake", "black-forest-labs/FLUX.1-kontext-pro", 896, 512)
             create = json.loads(body.decode("utf-8"))
             assert create["aspect_ratio"] == "16:9"
             assert "size" not in create
             assert "width" not in create
             assert "height" not in create
 
-            method, path, body, headers = client._get_shim().build_image_request(
-                "watercolor", "black-forest-labs/FLUX.1-kontext-pro", 1024, 1024, source_image="b64data"
-            )
+            method, path, body, headers = client._get_shim().build_image_request("watercolor", "black-forest-labs/FLUX.1-kontext-pro", 1024, 1024, source_image="b64data")
         data = json.loads(body.decode("utf-8"))
         assert data["image_url"] == "data:image/png;base64,b64data"
         assert "reference_images" not in data
@@ -505,10 +458,7 @@ class TestEndpointImageProvider:
         png_bytes = b"\x89PNG\r\n\x1a\nupper-http-image"
         mock_sync.return_value = HttpResult(200, png_bytes, "image/png")
 
-        self.mock_client.request_with_tools.return_value = {
-            "content": "",
-            "images": [{"image_url": {"url": "HTTPS://example.com/upper.png"}}],
-        }
+        self.mock_client.request_with_tools.return_value = {"content": "", "images": [{"image_url": {"url": "HTTPS://example.com/upper.png"}}]}
         paths, err = self.provider.generate("test prompt")
         assert len(paths) == 1
         assert err == ""
@@ -519,10 +469,7 @@ class TestEndpointImageProvider:
 
         mock_sync.reset_mock()
         for non_url in ("http error occurred", "httpx://example.com/bad.png"):
-            self.mock_client.request_with_tools.return_value = {
-                "content": non_url,
-                "images": [],
-            }
+            self.mock_client.request_with_tools.return_value = {"content": non_url, "images": []}
             paths, err = self.provider.generate("test prompt")
             assert paths == []
             assert err == "No image data returned from provider"
@@ -531,11 +478,7 @@ class TestEndpointImageProvider:
     @patch("plugin.writer.images.image_utils.sync_request")
     def test_generate_url_non_http_scheme_refused(self, mock_sync):
         self.mock_client.config.get.return_value = False
-        for bad_url in (
-            "file:///etc/passwd",
-            "ftp://example.com/x.png",
-            'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
-        ):
+        for bad_url in ("file:///etc/passwd", "ftp://example.com/x.png", 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'):
             self.mock_client.image_completion.return_value = [bad_url]
             paths, err = self.provider.generate("test prompt")
             assert paths == []
@@ -571,20 +514,13 @@ class TestEndpointImageProvider:
         assert "exceeded" in err
         assert glob.glob(os.path.join(tempfile.gettempdir(), "wa-img-*")) == []
 
+
 class TestImageService:
     def test_endpoint_provider_with_none_config(self):
         """ImageService(..., None) must not call .get on None (regression: generate_image / endpoint)."""
         mock_ctx = MagicMock()
-        api = {
-            "endpoint": "https://api.example/v1",
-            "api_key": "k",
-            "is_openrouter": False,
-        }
-        with (
-            patch("plugin.writer.images.image_utils.get_api_config", return_value=api.copy()),
-            patch("plugin.writer.images.image_utils.get_image_model", return_value="image-model-fallback"),
-            patch.object(EndpointImageProvider, "generate", autospec=True, return_value=([], "")) as mock_gen,
-        ):
+        api = {"endpoint": "https://api.example/v1", "api_key": "k", "is_openrouter": False}
+        with patch("plugin.writer.images.image_utils.get_api_config", return_value=api.copy()), patch("plugin.writer.images.image_utils.get_image_model", return_value="image-model-fallback"), patch.object(EndpointImageProvider, "generate", autospec=True, return_value=([], "")) as mock_gen:
             service = ImageService(mock_ctx)
             service.generate_image("test prompt")
             provider = mock_gen.call_args[0][0]
@@ -616,12 +552,7 @@ class TestImageService:
     def test_openrouter_image_request_uses_resolved_model(self):
         """Per-request image_model must reach make_chat_request (OpenRouter modalities path)."""
         mock_ctx = MagicMock()
-        api = {
-            "endpoint": "https://openrouter.ai/api/v1",
-            "api_key": "k",
-            "is_openrouter": True,
-            "model": "default-init-model",
-        }
+        api = {"endpoint": "https://openrouter.ai/api/v1", "api_key": "k", "is_openrouter": True, "model": "default-init-model"}
         provider = EndpointImageProvider(api, mock_ctx)
         captured: dict[str, object] = {}
 
@@ -633,10 +564,7 @@ class TestImageService:
             captured["rwt_model"] = model
             return {"content": "", "images": []}
 
-        with (
-            patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request),
-            patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools),
-        ):
+        with patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request), patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools):
             provider.generate("a dog", width=512, height=512, image_model="multimodal-custom-model")
 
         assert captured.get("model") == "multimodal-custom-model"
@@ -645,12 +573,7 @@ class TestImageService:
     def test_openrouter_image_request_dedicated_routing(self):
         """Image models should route to image_completion on OpenRouter."""
         mock_ctx = MagicMock()
-        api = {
-            "endpoint": "https://openrouter.ai/api/v1",
-            "api_key": "k",
-            "is_openrouter": True,
-            "model": "default-init-model",
-        }
+        api = {"endpoint": "https://openrouter.ai/api/v1", "api_key": "k", "is_openrouter": True, "model": "default-init-model"}
         provider = EndpointImageProvider(api, mock_ctx)
         captured = {}
 
@@ -661,10 +584,7 @@ class TestImageService:
             captured["height"] = height
             return [base64.b64encode(b"fake").decode()]
 
-        with (
-            patch("plugin.writer.images.image_utils.is_image_only_model", return_value=True),
-            patch.object(provider.client, "image_completion", side_effect=fake_image_completion)
-        ):
+        with patch("plugin.writer.images.image_utils.is_image_only_model", return_value=True), patch.object(provider.client, "image_completion", side_effect=fake_image_completion):
             provider.generate("a dog", width=1024, height=1024, image_model="black-forest-labs/flux.2-klein-4b")
 
         assert captured.get("prompt") == "a dog"
@@ -675,12 +595,7 @@ class TestImageService:
     def test_openrouter_chat_path_sends_image_config_aspect(self):
         """Gemini multimodal create must hint aspect_ratio / 0.5K via image_config."""
         mock_ctx = MagicMock()
-        api = {
-            "endpoint": "https://openrouter.ai/api/v1",
-            "api_key": "k",
-            "is_openrouter": True,
-            "model": "google/gemini-3.1-flash-lite-image",
-        }
+        api = {"endpoint": "https://openrouter.ai/api/v1", "api_key": "k", "is_openrouter": True, "model": "google/gemini-3.1-flash-lite-image"}
         provider = EndpointImageProvider(api, mock_ctx)
         captured: dict[str, object] = {}
 
@@ -691,18 +606,8 @@ class TestImageService:
             captured["body"] = json.loads(body_override)
             return {"content": "", "images": []}
 
-        with (
-            patch("plugin.writer.images.image_utils.is_image_only_model", return_value=False),
-            patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request),
-            patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools),
-        ):
-            provider.generate(
-                "a tabby cat",
-                width=512,
-                height=512,
-                aspect_ratio="square",
-                image_model="google/gemini-3.1-flash-lite-image",
-            )
+        with patch("plugin.writer.images.image_utils.is_image_only_model", return_value=False), patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request), patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools):
+            provider.generate("a tabby cat", width=512, height=512, aspect_ratio="square", image_model="google/gemini-3.1-flash-lite-image")
 
         body = captured["body"]
         assert isinstance(body, dict)
@@ -713,12 +618,7 @@ class TestImageService:
     def test_openrouter_chat_edit_omits_image_config(self):
         """Img2img must not send sidebar size/aspect; source image defines geometry."""
         mock_ctx = MagicMock()
-        api = {
-            "endpoint": "https://openrouter.ai/api/v1",
-            "api_key": "k",
-            "is_openrouter": True,
-            "model": "google/gemini-3.1-flash-lite-image",
-        }
+        api = {"endpoint": "https://openrouter.ai/api/v1", "api_key": "k", "is_openrouter": True, "model": "google/gemini-3.1-flash-lite-image"}
         provider = EndpointImageProvider(api, mock_ctx)
         captured: dict[str, object] = {}
 
@@ -730,19 +630,8 @@ class TestImageService:
             return {"content": "", "images": []}
 
         tiny_png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-        with (
-            patch("plugin.writer.images.image_utils.is_image_only_model", return_value=False),
-            patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request),
-            patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools),
-        ):
-            provider.generate(
-                "make it fancier",
-                width=512,
-                height=512,
-                aspect_ratio="square",
-                source_image=tiny_png_b64,
-                image_model="google/gemini-3.1-flash-lite-image",
-            )
+        with patch("plugin.writer.images.image_utils.is_image_only_model", return_value=False), patch.object(provider.client, "make_chat_request", side_effect=fake_make_chat_request), patch.object(provider.client, "request_with_tools", side_effect=fake_request_with_tools):
+            provider.generate("make it fancier", width=512, height=512, aspect_ratio="square", source_image=tiny_png_b64, image_model="google/gemini-3.1-flash-lite-image")
 
         body = captured["body"]
         assert isinstance(body, dict)
@@ -784,8 +673,6 @@ class TestCanonicalAspectRatio:
         assert canonical_resolution(2048, 2048, family="imagen") == "2K"
         assert canonical_resolution(4096, 4096, family="imagen") == "2K"
         assert canonical_resolution(0, 512) is None
-
-
 
 
 def test_resolve_generation_size_enums():
@@ -969,20 +856,14 @@ def test_fetch_image_url_returns_body_and_suffix_and_rejects_denylisted_type():
     from plugin.writer.images.image_utils import fetch_image_url
 
     png_bytes = b"\x89PNG\r\n\x1a\nfake-image-bytes"
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, png_bytes, "image/png"),
-    ) as mock_sync:
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, png_bytes, "image/png")) as mock_sync:
         body, suffix = fetch_image_url("https://example.com/pic.png")
     assert body == png_bytes
     assert suffix == ".png"
     assert mock_sync.call_args.kwargs["max_bytes"] == IMAGE_DOWNLOAD_MAX_BYTES
 
     # Denylisted Content-Type raises RuntimeError
-    with patch(
-        "plugin.writer.images.image_utils.sync_request",
-        return_value=HttpResult(200, png_bytes, "text/html; charset=utf-8"),
-    ):
+    with patch("plugin.writer.images.image_utils.sync_request", return_value=HttpResult(200, png_bytes, "text/html; charset=utf-8")):
         with pytest.raises(RuntimeError) as exc_info:
             fetch_image_url("https://example.com/error.html")
         assert "Invalid Content-Type" in str(exc_info.value)

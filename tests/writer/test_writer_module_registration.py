@@ -37,10 +37,7 @@ def _writer_tool_names():
 def test_every_writer_tool_class_is_registered():
     _unused, tools = _initialized()
     expected, registered = _writer_tool_names(), set(tools._tools)
-    assert expected == registered, (
-        "Writer discovery is incomplete: missing=%s extra=%s"
-        % (sorted(expected - registered), sorted(registered - expected))
-    )
+    assert expected == registered, "Writer discovery is incomplete: missing=%s extra=%s" % (sorted(expected - registered), sorted(registered - expected))
 
 
 def test_writer_services_are_registered():

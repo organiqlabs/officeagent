@@ -6,22 +6,11 @@ import pytest
 
 from plugin.chatbot.settings_fields import build_module_field_specs
 from plugin.librepy.settings import _DownloadVecPackListener
-from plugin.scripting.venv_probe_ui import (
-    ScriptingVenvTestListener,
-    VenvProbeProgressDialog,
-    _VenvProbeCloseListener,
-)
+from plugin.scripting.venv_probe_ui import ScriptingVenvTestListener, VenvProbeProgressDialog, _VenvProbeCloseListener
 
 
 def test_scripting_field_specs_skips_buttons_and_internal():
-    manifest = {
-        "name": "scripting",
-        "config": {
-            "python_venv_path": {"type": "string", "widget": "text", "label": "Path"},
-            "test_venv": {"type": "string", "widget": "button", "settings_persist": False},
-            "force_internal_script_editor": {"type": "bool", "internal": True},
-        },
-    }
+    manifest = {"name": "scripting", "config": {"python_venv_path": {"type": "string", "widget": "text", "label": "Path"}, "test_venv": {"type": "string", "widget": "button", "settings_persist": False}, "force_internal_script_editor": {"type": "bool", "internal": True}}}
     with patch("plugin._manifest.MODULES", [manifest]):
         specs = build_module_field_specs("scripting", control_ids="prefixed", skip_librepy_exclude=True)
     names = {s["name"] for s in specs}
@@ -31,11 +20,7 @@ def test_scripting_field_specs_skips_buttons_and_internal():
 def test_scripting_field_specs_skips_librepy_exclude():
     manifest = {
         "name": "scripting",
-        "config": {
-            "python_venv_path": {"type": "string", "widget": "text", "label": "Path"},
-            "ppt_master_data_path": {"type": "string", "widget": "folder", "librepy_exclude": True},
-            "test_ppt_master_data": {"type": "string", "widget": "button", "librepy_exclude": True},
-        },
+        "config": {"python_venv_path": {"type": "string", "widget": "text", "label": "Path"}, "ppt_master_data_path": {"type": "string", "widget": "folder", "librepy_exclude": True}, "test_ppt_master_data": {"type": "string", "widget": "button", "librepy_exclude": True}},
     }
     with patch("plugin._manifest.MODULES", [manifest]):
         specs = build_module_field_specs("scripting", control_ids="prefixed", skip_librepy_exclude=True)
@@ -47,10 +32,7 @@ def test_venv_probe_progress_uses_xdl_control_ids():
     log_area = MagicMock()
     status_lbl = MagicMock()
     dlg = MagicMock()
-    dlg.getControl.side_effect = lambda name: {
-        "LogArea": log_area,
-        "StatusLbl": status_lbl,
-    }[name]
+    dlg.getControl.side_effect = lambda name: {"LogArea": log_area, "StatusLbl": status_lbl}[name]
 
     progress = VenvProbeProgressDialog(MagicMock())
     progress._dlg = dlg
@@ -70,11 +52,7 @@ def test_venv_probe_progress_pumps_events():
     progress._dlg = MagicMock()
     progress._dlg.getControl.return_value = MagicMock()
 
-    with (
-        patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump,
-        patch("plugin.scripting.venv_probe_ui.set_control_text"),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    with patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump, patch("plugin.scripting.venv_probe_ui.set_control_text"), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         progress.set_status("warming worker")
 
     mock_pump.assert_called_once_with(ctx)
@@ -86,22 +64,12 @@ def test_venv_probe_progress_finish_pumps_only_when_current() -> None:
     progress._dlg = MagicMock()
     progress._dlg.getControl.return_value = MagicMock()
 
-    with (
-        patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump,
-        patch("plugin.scripting.venv_probe_ui.set_control_text"),
-        patch("plugin.scripting.venv_probe_ui.set_control_enabled"),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    with patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump, patch("plugin.scripting.venv_probe_ui.set_control_text"), patch("plugin.scripting.venv_probe_ui.set_control_enabled"), patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         progress.finish("Venv check failed", False)
 
     mock_pump.assert_not_called()
 
-    with (
-        patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump,
-        patch("plugin.scripting.venv_probe_ui.set_control_text"),
-        patch("plugin.scripting.venv_probe_ui.set_control_enabled"),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    with patch("plugin.scripting.venv_probe_ui.process_events_to_idle") as mock_pump, patch("plugin.scripting.venv_probe_ui.set_control_text"), patch("plugin.scripting.venv_probe_ui.set_control_enabled"), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         progress.finish("Venv OK", True)
 
     mock_pump.assert_called_once_with(ctx)
@@ -209,15 +177,7 @@ def test_venv_test_listener_ensures_downloaded_vec_on_path() -> None:
         def __init__(self, ctx, parent_dlg=None):
             pass
 
-        def run_modal_probe(
-            self,
-            probe_fn,
-            *,
-            title=None,
-            success_title=None,
-            failure_title=None,
-            append_log=False,
-        ):
+        def run_modal_probe(self, probe_fn, *, title=None, success_title=None, failure_title=None, append_log=False):
             captured_titles["success_title"] = success_title
             captured_titles["failure_title"] = failure_title
             probe_fn(lambda _text: None, lambda _status: None)
@@ -243,11 +203,7 @@ def test_open_librepy_settings_disposes_when_chrome_raises() -> None:
     from plugin.librepy.settings import open_librepy_settings
 
     dlg = MagicMock()
-    with (
-        patch("plugin.librepy.settings.init_logging"),
-        patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")),
-        patch("plugin.librepy.settings._configure_librepy_settings_chrome", side_effect=RuntimeError("chrome")),
-    ):
+    with patch("plugin.librepy.settings.init_logging"), patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")), patch("plugin.librepy.settings._configure_librepy_settings_chrome", side_effect=RuntimeError("chrome")):
         with pytest.raises(RuntimeError, match="chrome"):
             open_librepy_settings(MagicMock())
 
@@ -270,10 +226,7 @@ def test_open_librepy_settings_disposes_when_populate_raises() -> None:
         patch("plugin.librepy.settings.init_logging"),
         patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")),
         patch("plugin.librepy.settings._configure_librepy_settings_chrome"),
-        patch(
-            "plugin.librepy.settings.build_module_field_specs",
-            return_value=[{"name": "scripting__python_venv_path", "type": "string", "value": "x"}],
-        ),
+        patch("plugin.librepy.settings.build_module_field_specs", return_value=[{"name": "scripting__python_venv_path", "type": "string", "value": "x"}]),
         patch("plugin.librepy.settings.get_optional", side_effect=get_opt),
         patch("plugin.librepy.settings.populate_settings_control", side_effect=RuntimeError("populate")),
     ):
@@ -290,11 +243,7 @@ def test_open_librepy_settings_dispose_error_keeps_populate_error() -> None:
     dlg = MagicMock()
     dlg.dispose.side_effect = RuntimeError("dispose failed")
 
-    with (
-        patch("plugin.librepy.settings.init_logging"),
-        patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")),
-        patch("plugin.librepy.settings._configure_librepy_settings_chrome", side_effect=RuntimeError("chrome")),
-    ):
+    with patch("plugin.librepy.settings.init_logging"), patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")), patch("plugin.librepy.settings._configure_librepy_settings_chrome", side_effect=RuntimeError("chrome")):
         with pytest.raises(RuntimeError, match="^chrome$"):
             open_librepy_settings(MagicMock())
 
@@ -330,17 +279,11 @@ def test_open_librepy_settings_retries_on_config_validation_error() -> None:
         patch("plugin.librepy.settings.init_logging"),
         patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")),
         patch("plugin.librepy.settings._configure_librepy_settings_chrome"),
-        patch(
-            "plugin.librepy.settings.build_module_field_specs",
-            return_value=[{"name": "scripting__python_exec_timeout", "type": "int", "value": "999"}],
-        ),
+        patch("plugin.librepy.settings.build_module_field_specs", return_value=[{"name": "scripting__python_exec_timeout", "type": "int", "value": "999"}]),
         patch("plugin.librepy.settings.get_optional", return_value=MagicMock()),
         patch("plugin.librepy.settings.populate_settings_control") as mock_populate,
         patch("plugin.librepy.settings.read_settings_control", return_value="999"),
-        patch(
-            "plugin.librepy.settings.apply_field_specs_result",
-            side_effect=ConfigValidationError("out of range"),
-        ) as mock_apply,
+        patch("plugin.librepy.settings.apply_field_specs_result", side_effect=ConfigValidationError("out of range")) as mock_apply,
         patch("plugin.librepy.settings.msgbox") as mock_msgbox,
     ):
         open_librepy_settings(MagicMock())
@@ -371,10 +314,7 @@ def test_open_librepy_settings_teardown_removal_error_keeps_populate_error() -> 
         patch("plugin.librepy.settings.init_logging"),
         patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(dlg, "")),
         patch("plugin.librepy.settings._configure_librepy_settings_chrome"),
-        patch(
-            "plugin.librepy.settings.build_module_field_specs",
-            return_value=[{"name": "scripting__python_venv_path", "type": "string", "value": "x"}],
-        ),
+        patch("plugin.librepy.settings.build_module_field_specs", return_value=[{"name": "scripting__python_venv_path", "type": "string", "value": "x"}]),
         patch("plugin.librepy.settings.get_optional", side_effect=get_opt),
         patch("plugin.librepy.settings.populate_settings_control", side_effect=RuntimeError("populate")),
     ):
@@ -391,10 +331,7 @@ def test_open_librepy_settings_ok_writes_one_batch() -> None:
     dlg = MagicMock()
     dlg.execute.return_value = 1
 
-    specs = [
-        {"name": "scripting__python_allow_os", "type": "bool"},
-        {"name": "scripting__python_exec_timeout", "type": "int"},
-    ]
+    specs = [{"name": "scripting__python_allow_os", "type": "bool"}, {"name": "scripting__python_exec_timeout", "type": "int"}]
 
     def fake_read(_ctrl, field=None):
         if field and field.get("type") == "bool":
@@ -413,23 +350,14 @@ def test_open_librepy_settings_ok_writes_one_batch() -> None:
     ):
         open_librepy_settings(MagicMock())
 
-    mock_set.assert_called_once_with(
-        {"scripting.python_allow_os": True, "scripting.python_exec_timeout": 42.0}
-    )
+    mock_set.assert_called_once_with({"scripting.python_allow_os": True, "scripting.python_exec_timeout": 42.0})
     dlg.dispose.assert_called_once()
 
 
 def test_open_librepy_settings_msgbox_on_null_dialog() -> None:
     from plugin.librepy.settings import open_librepy_settings
 
-    with (
-        patch("plugin.librepy.settings.init_logging"),
-        patch(
-            "plugin.librepy.settings.load_writeragent_dialog_detail",
-            return_value=(None, "missing xdl"),
-        ),
-        patch("plugin.librepy.settings.msgbox") as mock_msgbox,
-    ):
+    with patch("plugin.librepy.settings.init_logging"), patch("plugin.librepy.settings.load_writeragent_dialog_detail", return_value=(None, "missing xdl")), patch("plugin.librepy.settings.msgbox") as mock_msgbox:
         open_librepy_settings(MagicMock())
 
     mock_msgbox.assert_called_once()
@@ -442,17 +370,9 @@ def test_configure_librepy_settings_overrides_download_label() -> None:
 
     label = MagicMock()
     dlg = MagicMock()
-    dlg.getControl.side_effect = lambda name: {
-        "label_scripting__download_audio_binaries": label,
-    }.get(name)
+    dlg.getControl.side_effect = lambda name: {"label_scripting__download_audio_binaries": label}.get(name)
 
-    with (
-        patch("plugin.librepy.settings.get_optional", side_effect=lambda _dlg, name: {
-            "label_scripting__download_audio_binaries": label,
-        }.get(name)),
-        patch("plugin.librepy.settings.set_control_text") as mock_set,
-        patch("plugin.librepy.settings.set_control_visible"),
-    ):
+    with patch("plugin.librepy.settings.get_optional", side_effect=lambda _dlg, name: {"label_scripting__download_audio_binaries": label}.get(name)), patch("plugin.librepy.settings.set_control_text") as mock_set, patch("plugin.librepy.settings.set_control_visible"):
         _configure_librepy_settings_chrome(dlg)
 
     mock_set.assert_called()
@@ -467,15 +387,7 @@ def test_librepy_venv_test_listener_skips_embeddings_and_audio() -> None:
         def __init__(self, ctx, parent_dlg=None):
             pass
 
-        def run_modal_probe(
-            self,
-            probe_fn,
-            *,
-            title=None,
-            success_title=None,
-            failure_title=None,
-            append_log=False,
-        ):
+        def run_modal_probe(self, probe_fn, *, title=None, success_title=None, failure_title=None, append_log=False):
             captured_titles["success_title"] = success_title
             captured_titles["failure_title"] = failure_title
             probe_fn(lambda _text: None, lambda _status: None)
@@ -485,9 +397,7 @@ def test_librepy_venv_test_listener_skips_embeddings_and_audio() -> None:
         captured.update(kwargs)
         return True, "ok"
 
-    listener = ScriptingVenvTestListener(
-        MagicMock(), MagicMock(), include_vector_search=False, include_audio=False
-    )
+    listener = ScriptingVenvTestListener(MagicMock(), MagicMock(), include_vector_search=False, include_audio=False)
     with (
         patch("plugin.scripting.venv_probe_ui.get_optional", return_value=None),
         patch("plugin.scripting.venv_probe_ui.VenvProbeProgressDialog", _FakeProgress),

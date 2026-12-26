@@ -182,11 +182,7 @@ def test_growth_multivariate_and_edge_cases():
     assert len(pred_const) == 1
     assert math.isclose(pred_const[0], 194.418475572597, rel_tol=1e-9)
 
-    assert np.allclose(
-        calc.growth(y, [100000001, 100000002, 100000003, 100000004, 100000005]),
-        calc.growth(y, [1, 2, 3, 4, 5]),
-        rtol=1e-9,
-    )
+    assert np.allclose(calc.growth(y, [100000001, 100000002, 100000003, 100000004, 100000005]), calc.growth(y, [1, 2, 3, 4, 5]), rtol=1e-9)
     assert calc.growth([1, 2, 4], [7, 7, 7]) == "#VALUE!"
     assert calc.growth([1, 2, 4], [0, 0, 0], None, False) == "#VALUE!"
     assert calc.growth([1, 2, 4, 8], [[1, 2], [3, 4]]) == "Err:502"
@@ -409,11 +405,7 @@ _D_H_BAD_INPUTS = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("label", "name", "args", "expected"),
-    _D_H_BAD_INPUTS,
-    ids=[row[0] for row in _D_H_BAD_INPUTS],
-)
+@pytest.mark.parametrize(("label", "name", "args", "expected"), _D_H_BAD_INPUTS, ids=[row[0] for row in _D_H_BAD_INPUTS])
 def test_d_h_bad_inputs(label: str, name: str, args: tuple[Any, ...], expected: Any) -> None:
     if isinstance(expected, type) and issubclass(expected, BaseException):
         with pytest.raises(expected):
@@ -483,6 +475,7 @@ def test_filter_vector_includes():
 
     # No match with omitted if_empty returns NESTED_ARRAY_NAN (Err:533); explicit None/"" preserved
     import struct
+
     no_match = calc.filter([1, 2], [0, 0])
     assert isinstance(no_match, float) and math.isnan(no_match)
     assert struct.unpack("Q", struct.pack("d", no_match))[0] & 0xFFFFFFFF == 533
@@ -735,11 +728,7 @@ def test_filter_no_match_and_errors_before_shape():
 
 
 def test_db_domain_and_fractional_period():
-    for bad in (
-        calc.db(1000, 2000, 6, 1),
-        calc.db(1000000, 100000, 1201, 1),
-        calc.db(1000000, 100000, 6, 7.1),
-    ):
+    for bad in (calc.db(1000, 2000, 6, 1), calc.db(1000000, 100000, 1201, 1), calc.db(1000000, 100000, 6, 7.1)):
         assert math.isnan(bad) and nan_error_code(bad) == 502
     assert calc.db(1000000, 100000, 6, 0.5) == 0.0
     assert math.isclose(calc.db(1000000, 100000, 6, 2.5), 217239.0)
@@ -865,15 +854,7 @@ def test_decimal_multicell_range_raises():
 
 
 def test_dcounta_skips_plain_nan_blanks():
-    db = [
-        ["Val", "Tag"],
-        [1.0, "a"],
-        [float("nan"), "a"],
-        [None, "a"],
-        ["", "a"],
-        ["text", "a"],
-        [9.0, "b"],
-    ]
+    db = [["Val", "Tag"], [1.0, "a"], [float("nan"), "a"], [None, "a"], ["", "a"], ["text", "a"], [9.0, "b"]]
     assert calc.dcounta(db, "Val", [["Tag"], ["a"]]) == 2.0
     err_db = [["Val", "Tag"], [1.0, "a"], [NA_NAN, "a"]]
     err = calc.dcounta(err_db, "Val", [["Tag"], ["a"]])

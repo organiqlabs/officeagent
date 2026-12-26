@@ -138,10 +138,7 @@ def test_formula_showing_an_error_is_not_reported() -> None:
     assert suspicious_cells(formulas, values, "Sheet1", 10, 2) == []
 
 
-@pytest.mark.parametrize(
-    ("sheet_name", "qualifier"),
-    [("Sheet1", "Sheet1."), ("Sheet1", "$Sheet1."), ("My Sheet", "'My Sheet'."), ("a.b", "'a.b'."), ("O'Brien", "$'O''Brien'."), ("Q1", "'Q1'."), ("Übersicht", "Übersicht.")],
-)
+@pytest.mark.parametrize(("sheet_name", "qualifier"), [("Sheet1", "Sheet1."), ("Sheet1", "$Sheet1."), ("My Sheet", "'My Sheet'."), ("a.b", "'a.b'."), ("O'Brien", "$'O''Brien'."), ("Q1", "'Q1'."), ("Übersicht", "Übersicht.")])
 def test_own_sheet_reference_is_an_input(sheet_name: str, qualifier: str) -> None:
     formulas = [[f"={qualifier}A{i}+1"] for i in range(2, 10)] + [["100"]]
     values = [[1.0]] * 8 + [[100.0]]
@@ -150,14 +147,7 @@ def test_own_sheet_reference_is_an_input(sheet_name: str, qualifier: str) -> Non
     assert [(s.row, s.kind) for s in suspicious_cells(formulas, values, "Other")] == [(8, "typed")]
 
 
-@pytest.mark.parametrize(
-    ("base", "same_sheet", "other_sheet"),
-    [
-        ("=B{row}*7", "=Sheet1.B{row}*7", "=Sheet2.B{row}*7"),
-        ("=SUM(B:B)", "=SUM(Sheet1.B:B)", "=SUM(Sheet2.B:B)"),
-        ("=SUM(1:1)", "=SUM(Sheet1.1:1)", "=SUM(Sheet2.1:1)"),
-    ],
-)
+@pytest.mark.parametrize(("base", "same_sheet", "other_sheet"), [("=B{row}*7", "=Sheet1.B{row}*7", "=Sheet2.B{row}*7"), ("=SUM(B:B)", "=SUM(Sheet1.B:B)", "=SUM(Sheet2.B:B)"), ("=SUM(1:1)", "=SUM(Sheet1.1:1)", "=SUM(Sheet2.1:1)")])
 def test_own_sheet_qualifier_is_not_a_different_formula(base: str, same_sheet: str, other_sheet: str) -> None:
     rows: list[list[Any]] = [["x", 2, base.format(row=i + 1)] for i in range(12)]
     rows[4][2] = same_sheet.format(row=5)

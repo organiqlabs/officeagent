@@ -22,19 +22,7 @@ import logging
 from typing import TYPE_CHECKING, Any, Callable, NoReturn
 
 try:
-    from com.sun.star.sheet.GeneralFunction import (
-        AVERAGE,
-        COUNT,
-        COUNTNUMS,
-        MAX,
-        MIN,
-        PRODUCT,
-        STDEV,
-        STDEVP,
-        SUM,
-        VAR,
-        VARP,
-    )
+    from com.sun.star.sheet.GeneralFunction import AVERAGE, COUNT, COUNTNUMS, MAX, MIN, PRODUCT, STDEV, STDEVP, SUM, VAR, VARP
 except ImportError:
     AVERAGE = "AVERAGE"  # type: ignore
     COUNT = "COUNT"  # type: ignore
@@ -78,20 +66,7 @@ log = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
 
-_DATA_FUNCTIONS: dict[str, Any] = {
-    "SUM": SUM,
-    "COUNT": COUNT,
-    "AVERAGE": AVERAGE,
-    "MAX": MAX,
-    "MIN": MIN,
-    "PRODUCT": PRODUCT,
-    "COUNTNUMS": COUNTNUMS,
-    "COUNT_NUMS": COUNTNUMS,
-    "STDEV": STDEV,
-    "STDEVP": STDEVP,
-    "VAR": VAR,
-    "VARP": VARP,
-}
+_DATA_FUNCTIONS: dict[str, Any] = {"SUM": SUM, "COUNT": COUNT, "AVERAGE": AVERAGE, "MAX": MAX, "MIN": MIN, "PRODUCT": PRODUCT, "COUNTNUMS": COUNTNUMS, "COUNT_NUMS": COUNTNUMS, "STDEV": STDEV, "STDEVP": STDEVP, "VAR": VAR, "VARP": VARP}
 
 
 def _get_dp_tables(sheet: Any) -> Any:
@@ -101,16 +76,7 @@ def _get_dp_tables(sheet: Any) -> Any:
     return sup.getDataPilotTables()
 
 
-def _set_field_orientations(
-    desc: Any,
-    row_fields: list[str],
-    column_fields: list[str],
-    data_fields: list[str],
-    page_fields: list[str],
-    *,
-    data_functions: dict[str, str] | None = None,
-    page_filters: dict[str, Any] | None = None,
-) -> None:
+def _set_field_orientations(desc: Any, row_fields: list[str], column_fields: list[str], data_fields: list[str], page_fields: list[str], *, data_functions: dict[str, str] | None = None, page_filters: dict[str, Any] | None = None) -> None:
     names = row_fields + column_fields + data_fields + page_fields
     if len(names) != len(set(names)):
         raise ToolExecutionError("Duplicate field name in row/column/data/page lists.", code="INVALID_PARAM")
@@ -133,10 +99,7 @@ def _set_field_orientations(
     missing = [n for n in layout if n not in by_name]
     if missing:
         avail = sorted(by_name.keys())
-        raise ToolExecutionError(
-            "Unknown pivot field name(s): " + ", ".join(missing) + ". Available column headers: " + ", ".join(avail),
-            code="INVALID_PARAM",
-        )
+        raise ToolExecutionError("Unknown pivot field name(s): " + ", ".join(missing) + ". Available column headers: " + ", ".join(avail), code="INVALID_PARAM")
 
     fn_by_field: dict[str, Any] = {}
     for fld_name, func_name in (data_functions or {}).items():
@@ -145,9 +108,7 @@ def _set_field_orientations(
         key = str(func_name).strip().upper()
         if key not in _DATA_FUNCTIONS:
             allowed = ", ".join(sorted(_DATA_FUNCTIONS.keys()))
-            raise ToolExecutionError(
-                f"Unknown data function '{func_name}'. Allowed functions: {allowed}", code="INVALID_PARAM"
-            )
+            raise ToolExecutionError(f"Unknown data function '{func_name}'. Allowed functions: {allowed}", code="INVALID_PARAM")
         fn_by_field[fld_name] = _DATA_FUNCTIONS[key]
 
     for nm, (_idx, fld) in by_name.items():
@@ -163,14 +124,7 @@ def _set_field_orientations(
                 raise ToolExecutionError(f"Field '{pf_name}' in page_filters must be in page_fields.", code="INVALID_PARAM")
             f_idx, _fld = by_name[pf_name]
             is_num = isinstance(pf_val, (int, float)) and not isinstance(pf_val, bool)
-            tff = uno.createUnoStruct(
-                "com.sun.star.sheet.TableFilterField",
-                Field=f_idx,
-                Operator=EQUAL,
-                IsNumeric=is_num,
-                NumericValue=float(pf_val) if is_num else 0.0,
-                StringValue=str(pf_val),
-            )
+            tff = uno.createUnoStruct("com.sun.star.sheet.TableFilterField", Field=f_idx, Operator=EQUAL, IsNumeric=is_num, NumericValue=float(pf_val) if is_num else 0.0, StringValue=str(pf_val))
             filter_fields.append(tff)
 
         filter_desc = desc.getFilterDescriptor()
@@ -207,16 +161,10 @@ def _find_pivot(doc: Any, name: str, sheet_name: str | None = None) -> tuple[Any
             return dp_tables.getByName(name), sheet, dp_tables
     where = f" on sheet '{sheet_name}'" if sheet_name else ""
     known = [str(n) for visible in _pivot_sheets(doc) for n in _get_dp_tables(visible).getElementNames()]
-    raise ToolExecutionError(
-        f"Pivot table '{name}' not found{where}.",
-        code="PIVOT_TABLE_NOT_FOUND",
-        details=name_miss_details(name, known, "pivot_table_list"),
-    )
+    raise ToolExecutionError(f"Pivot table '{name}' not found{where}.", code="PIVOT_TABLE_NOT_FOUND", details=name_miss_details(name, known, "pivot_table_list"))
 
 
-def _resolve_qualified_ref(
-    bridge: CalcBridge, ref: str, sheet_arg: Any, ref_label: str, sheet_label: str,
-) -> Any:
+def _resolve_qualified_ref(bridge: CalcBridge, ref: str, sheet_arg: Any, ref_label: str, sheet_label: str) -> Any:
     """Resolve *ref*, qualified by *sheet_arg* when *ref* has no sheet prefix.
 
     The bridge's own errors (a missing sheet is UNO_OBJECT_ERROR with the sheet
@@ -226,10 +174,7 @@ def _resolve_qualified_ref(
     """
     prefix = split_sheet_prefix(ref)[0]
     if prefix is not None and sheet_arg and prefix != sheet_arg:
-        raise ToolExecutionError(
-            f"{ref_label} names sheet '{prefix}' but {sheet_label} says '{sheet_arg}' — pass one or the other.",
-            code="INVALID_PARAM",
-        )
+        raise ToolExecutionError(f"{ref_label} names sheet '{prefix}' but {sheet_label} says '{sheet_arg}' — pass one or the other.", code="INVALID_PARAM")
     resolved = ref if prefix is not None or not sheet_arg else qualify_a1(str(sheet_arg), ref)
     try:
         return bridge.resolve_range_or_address(resolved)
@@ -264,9 +209,7 @@ def _is_single_cell_range(ra: Any) -> bool:
 
 def _pivot_output_has_error(sheet: Any, ora: Any) -> bool:
     """True when any cell in pivot output range *ora* on *sheet* holds a formula error."""
-    out_rng = sheet.getCellRangeByPosition(
-        int(ora.StartColumn), int(ora.StartRow), int(ora.EndColumn), int(ora.EndRow)
-    )
+    out_rng = sheet.getCellRangeByPosition(int(ora.StartColumn), int(ora.StartRow), int(ora.EndColumn), int(ora.EndRow))
     return len(out_rng.queryFormulaCells(FORMULA_RESULT_ERROR).getRangeAddresses()) > 0
 
 
@@ -303,16 +246,7 @@ def _sheet_has_content_in_quadrant(sheet: Any, start_col: int, start_row: int) -
     return True, end_col, end_row
 
 
-def _measure_pivot_size(
-    doc: Any,
-    dest_sheet: Any,
-    dp_tables: Any,
-    pivot_name: str,
-    dest_sheet_idx: int,
-    build_desc: Callable[[], Any],
-    *,
-    used_end: tuple[int, int] | None = None,
-) -> tuple[int, int] | None:
+def _measure_pivot_size(doc: Any, dest_sheet: Any, dp_tables: Any, pivot_name: str, dest_sheet_idx: int, build_desc: Callable[[], Any], *, used_end: tuple[int, int] | None = None) -> tuple[int, int] | None:
     """Return ``(width, height)`` for *pivot_name* by inserting on empty space and rolling back.
 
     Probing past the sheet's used area inside ``UndoStepOrRollback`` recovers the real
@@ -344,10 +278,7 @@ def _measure_pivot_size(
                 if dpt is not None:
                     ora = dpt.getOutputRange()
                     if not _is_single_cell_range(ora):
-                        size = (
-                            int(ora.EndColumn) - int(ora.StartColumn) + 1,
-                            int(ora.EndRow) - int(ora.StartRow) + 1,
-                        )
+                        size = (int(ora.EndColumn) - int(ora.StartColumn) + 1, int(ora.EndRow) - int(ora.StartRow) + 1)
             raise _PivotRollback()
     except _PivotRollback:
         pass
@@ -362,33 +293,14 @@ def _measure_pivot_size(
 
 def _raise_pivot_blocked(pivot_name: str, dest_sheet_actual: str, dest_a1: str, needed: str) -> NoReturn:
     """Raise ``SPILL_BLOCKED`` for a pivot whose destination is blocked or overlaps its source."""
-    raise CalcError(
-        f"Pivot table '{pivot_name}' needs {needed} at {qualify_a1(dest_sheet_actual, dest_a1)}, "
-        "which is blocked or overlaps the source range. Nothing was written; choose an empty area.",
-        code="SPILL_BLOCKED",
-        details={"needed_range": needed},
-    )
+    raise CalcError(f"Pivot table '{pivot_name}' needs {needed} at {qualify_a1(dest_sheet_actual, dest_a1)}, which is blocked or overlaps the source range. Nothing was written; choose an empty area.", code="SPILL_BLOCKED", details={"needed_range": needed})
 
 
-def _refuse_blocked_pivot(
-    doc: Any,
-    dest_sheet: Any,
-    dp_tables: Any,
-    pivot_name: str,
-    ra: Any,
-    dest_sheet_actual: str,
-    dest_a1: str,
-    build_desc: Callable[[], Any],
-    *,
-    size: tuple[int, int] | None = None,
-    used_end: tuple[int, int] | None = None,
-) -> NoReturn:
+def _refuse_blocked_pivot(doc: Any, dest_sheet: Any, dp_tables: Any, pivot_name: str, ra: Any, dest_sheet_actual: str, dest_a1: str, build_desc: Callable[[], Any], *, size: tuple[int, int] | None = None, used_end: tuple[int, int] | None = None) -> NoReturn:
     """Refuse a pivot whose destination area is occupied or overlaps source data."""
     sc, sr = int(ra.StartColumn), int(ra.StartRow)
     if size is None:
-        size = _measure_pivot_size(
-            doc, dest_sheet, dp_tables, pivot_name, int(ra.Sheet), build_desc, used_end=used_end
-        )
+        size = _measure_pivot_size(doc, dest_sheet, dp_tables, pivot_name, int(ra.Sheet), build_desc, used_end=used_end)
     if size is not None:
         ec = min(sc + size[0] - 1, MAX_COL)
         er = min(sr + size[1] - 1, MAX_ROW)
@@ -487,15 +399,7 @@ class CreatePivotTable(ToolCalcPivotBase):
         def _build_desc() -> Any:
             d = dp_tables.createDataPilotDescriptor()
             d.setSourceRange(src_addr)
-            _set_field_orientations(
-                d,
-                row_fields,
-                column_fields,
-                data_fields,
-                page_fields,
-                data_functions=data_functions,
-                page_filters=page_filters,
-            )
+            _set_field_orientations(d, row_fields, column_fields, data_fields, page_fields, data_functions=data_functions, page_filters=page_filters)
             return d
 
         desc = _build_desc()
@@ -511,22 +415,10 @@ class CreatePivotTable(ToolCalcPivotBase):
         # range, measure on empty space first and refuse any occupied cell or source
         # overlap before inserting at dest_addr.
         may_collide, used_end_col, used_end_row = _sheet_has_content_in_quadrant(dest_sheet, sc, sr)
-        may_reach_source = (
-            int(src_addr.Sheet) == int(ra.Sheet)
-            and sc <= int(src_addr.EndColumn)
-            and sr <= int(src_addr.EndRow)
-        )
+        may_reach_source = int(src_addr.Sheet) == int(ra.Sheet) and sc <= int(src_addr.EndColumn) and sr <= int(src_addr.EndRow)
         measured_size: tuple[int, int] | None = None
         if may_collide or may_reach_source:
-            measured_size = _measure_pivot_size(
-                doc,
-                dest_sheet,
-                dp_tables,
-                pivot_name,
-                int(ra.Sheet),
-                _build_desc,
-                used_end=(used_end_col, used_end_row),
-            )
+            measured_size = _measure_pivot_size(doc, dest_sheet, dp_tables, pivot_name, int(ra.Sheet), _build_desc, used_end=(used_end_col, used_end_row))
             w, h = measured_size or (1, 1)
             ec = min(sc + w - 1, MAX_COL)
             er = min(sr + h - 1, MAX_ROW)
@@ -585,25 +477,9 @@ class CreatePivotTable(ToolCalcPivotBase):
         if blocked:
             if not group.rolled_back:
                 _drop_stray_pivot(dp_tables, pivot_name, "remove blocked pivot")
-            _refuse_blocked_pivot(
-                doc,
-                dest_sheet,
-                dp_tables,
-                pivot_name,
-                ra,
-                dest_sheet_actual,
-                dest_a1,
-                _build_desc,
-                size=measured_size,
-                used_end=(used_end_col, used_end_row),
-            )
+            _refuse_blocked_pivot(doc, dest_sheet, dp_tables, pivot_name, ra, dest_sheet_actual, dest_a1, _build_desc, size=measured_size, used_end=(used_end_col, used_end_row))
 
-        return make_tool_ok(
-            message=f"Created pivot table '{pivot_name}' at {qualify_a1(dest_sheet_actual, dest_a1)}.",
-            name=pivot_name,
-            destination_sheet=dest_sheet_actual,
-            destination_cell=dest_a1,
-        )
+        return make_tool_ok(message=f"Created pivot table '{pivot_name}' at {qualify_a1(dest_sheet_actual, dest_a1)}.", name=pivot_name, destination_sheet=dest_sheet_actual, destination_cell=dest_a1)
 
 
 class RefreshPivotTable(ToolCalcPivotBase):
@@ -635,14 +511,7 @@ class DeletePivotTable(ToolCalcPivotBase):
 
     name: str | None = "pivot_table_delete"
     description: str = "Delete a pivot table by name. If sheet is omitted, searches all sheets for name."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Name of the pivot table to delete."},
-            "sheet": {"type": "string", "description": "Sheet containing the pivot table. Omit to search all sheets."},
-        },
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the pivot table to delete."}, "sheet": {"type": "string", "description": "Sheet containing the pivot table. Omit to search all sheets."}}, "required": ["name"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:

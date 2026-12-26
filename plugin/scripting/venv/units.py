@@ -18,11 +18,8 @@ from plugin.scripting.calc_range import ensure_rectangular_2d
 from plugin.scripting.helper_registry import helper
 from plugin.scripting.venv.map_range import inspect_input, map_over_range
 from plugin.scripting.venv.results import error_result, ok_result
-from plugin.scripting.venv.trusted_dispatch import (
-    is_blank_param,
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import is_blank_param, missing_package_error, run_domain
+
 
 class _FormatSpecError(Exception):
     """Invalid format specifier passed to format_quantity."""
@@ -79,12 +76,7 @@ def _quantity_payload(qty: Any, *, helper: str, display_unit: str | None = None,
         formatted = f"{qty.magnitude:g} {display_unit}"
     else:
         formatted = _format_qty(qty, format_spec)
-    payload: dict[str, Any] = {
-        "formatted": formatted,
-        "text": formatted,
-        "writer_cleanup_hints": [],
-        "magnitude": magnitude,
-    }
+    payload: dict[str, Any] = {"formatted": formatted, "text": formatted, "writer_cleanup_hints": [], "magnitude": magnitude}
     if units:
         payload["units"] = units
     return ok_result(helper, **payload)
@@ -119,12 +111,7 @@ def _resolve_unit_alias(primary: Any, alias: Any) -> tuple[Any, bool]:
     return primary, False
 
 
-def _resolve_convert_units(
-    from_unit: Any,
-    from_alias: Any,
-    to_unit: Any,
-    to_alias: Any,
-) -> tuple[Any, Any] | dict[str, Any]:
+def _resolve_convert_units(from_unit: Any, from_alias: Any, to_unit: Any, to_alias: Any) -> tuple[Any, Any] | dict[str, Any]:
     """Resolve ``from``/``to`` aliases or return an ``INVALID_SPEC`` error dict."""
     helper = "convert_quantity"
     from_text, from_conflict = _resolve_unit_alias(from_unit, from_alias)
@@ -212,12 +199,7 @@ def _parse_unit_or_quantity(ureg: Any, text: str) -> Any:
         return _parse_quantity_value(ureg, text)
 
 
-def convert_quantity(
-    value: Any,
-    from_unit: Any = "",
-    to_unit: Any = "",
-    **kwargs: Any,
-) -> Any:
+def convert_quantity(value: Any, from_unit: Any = "", to_unit: Any = "", **kwargs: Any) -> Any:
     """Convert a numeric value or range between units.
 
     Direct/``=PY()`` returns a numeric magnitude float or a 1D/2D list of floats.
@@ -238,13 +220,7 @@ def convert_quantity(
         return error_result("MISSING_PARAM", "from and to units are required", helper=helper)
 
     # map_over_range turns a ValueError from one cell into "#VALUE!".
-    return map_over_range(
-        lambda val, from_u, to_u: float(_converted_quantity(val, from_u, to_u).magnitude),
-        value,
-        from_text,
-        to_text,
-        handle_blanks=True,
-    )
+    return map_over_range(lambda val, from_u, to_u: float(_converted_quantity(val, from_u, to_u).magnitude), value, from_text, to_text, handle_blanks=True)
 
 
 def _scalar_parse(quantity: Any) -> float:
@@ -262,11 +238,7 @@ def parse_quantity(*, quantity: Any = "", **kwargs: Any) -> Any:
         return missing_package_error(helper, "pint")
     if is_blank_param(quantity):
         return error_result("MISSING_PARAM", "quantity is required", helper=helper)
-    return map_over_range(
-        _scalar_parse,
-        quantity=quantity,
-        handle_blanks=True,
-    )
+    return map_over_range(_scalar_parse, quantity=quantity, handle_blanks=True)
 
 
 def _scalar_format(magnitude: Any, units: Any, format_spec: Any = "") -> str:
@@ -278,13 +250,7 @@ def _scalar_format(magnitude: Any, units: Any, format_spec: Any = "") -> str:
     return _format_qty(qty, spec)
 
 
-def format_quantity(
-    *,
-    magnitude: Any = "",
-    units: Any = "",
-    format_spec: Any = "",
-    **kwargs: Any,
-) -> Any:
+def format_quantity(*, magnitude: Any = "", units: Any = "", format_spec: Any = "", **kwargs: Any) -> Any:
     """Format magnitude and units for a scalar or a range."""
     del kwargs
     helper = "format_quantity"
@@ -294,22 +260,10 @@ def format_quantity(
     # holding a blank becomes "#VALUE!" through map_over_range.
     if is_blank_param(units, strip=True):
         return error_result("MISSING_PARAM", "units is required", helper=helper)
-    return map_over_range(
-        _scalar_format,
-        magnitude=magnitude,
-        units=units,
-        format_spec=format_spec,
-        handle_blanks=True,
-    )
+    return map_over_range(_scalar_format, magnitude=magnitude, units=units, format_spec=format_spec, handle_blanks=True)
 
 
-def check_dimensionality(
-    *,
-    quantity_a: str = "",
-    quantity_b: str = "",
-    unit_a: str = "",
-    unit_b: str = "",
-) -> dict[str, Any]:
+def check_dimensionality(*, quantity_a: str = "", quantity_b: str = "", unit_a: str = "", unit_b: str = "") -> dict[str, Any]:
     helper = "check_dimensionality"
     if get_ureg() is None:
         return missing_package_error(helper, "pint")
@@ -328,15 +282,7 @@ def check_dimensionality(
         qty_b = _parse_unit_or_quantity(ureg, right_text)
         compatible = qty_a.dimensionality == qty_b.dimensionality
         text = "compatible" if compatible else "incompatible"
-        return ok_result(
-            helper,
-            formatted=text,
-            text=text,
-            writer_cleanup_hints=[],
-            compatible=compatible,
-            dimensionality_a=str(qty_a.dimensionality),
-            dimensionality_b=str(qty_b.dimensionality),
-        )
+        return ok_result(helper, formatted=text, text=text, writer_cleanup_hints=[], compatible=compatible, dimensionality_a=str(qty_a.dimensionality), dimensionality_b=str(qty_b.dimensionality))
 
     return _guarded(helper, _run)
 
@@ -364,12 +310,7 @@ def _scalar_cell(value: Any) -> Any:
     return None
 
 
-def _vector_result(
-    name: str,
-    call: Callable[[], Any],
-    text: str,
-    fields: Callable[[list[Any]], dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+def _vector_result(name: str, call: Callable[[], Any], text: str, fields: Callable[[list[Any]], dict[str, Any]] | None = None) -> dict[str, Any]:
     """One compact RPC payload for a range. ``text`` may include ``{n}``.
 
     ``fields`` sees the flattened cells once, so convert can attach magnitudes
@@ -383,13 +324,7 @@ def _vector_result(
         return res
     grid = ensure_rectangular_2d(res)
     flat = [cell for row in grid for cell in row]
-    out: dict[str, Any] = {
-        "status": "ok",
-        "helper": name,
-        "values": grid,
-        "text": text.format(n=len(flat)),
-        "writer_cleanup_hints": [],
-    }
+    out: dict[str, Any] = {"status": "ok", "helper": name, "values": grid, "text": text.format(n=len(flat)), "writer_cleanup_hints": []}
     if fields is not None:
         out.update(fields(flat))
     return out
@@ -422,12 +357,7 @@ def _convert_formatted(flat: list[Any], suffixes: list[str]) -> list[Any]:
 @helper("units", "convert_quantity")
 def _dispatch_convert(params: dict[str, Any]) -> dict[str, Any]:
     name = "convert_quantity"
-    resolved = _resolve_convert_units(
-        params.get("from_unit"),
-        params.get("from"),
-        params.get("to_unit"),
-        params.get("to"),
-    )
+    resolved = _resolve_convert_units(params.get("from_unit"), params.get("from"), params.get("to_unit"), params.get("to"))
     if isinstance(resolved, dict):
         return resolved
     raw_from, raw_to = resolved
@@ -448,10 +378,7 @@ def _dispatch_convert(params: dict[str, Any]) -> dict[str, Any]:
 
     def _build_fields(flat: list[Any]) -> dict[str, Any]:
         suffixes = _target_unit_suffixes(raw_to, len(flat))
-        fields_dict: dict[str, Any] = {
-            "magnitudes": flat,
-            "formatted": _convert_formatted(flat, suffixes),
-        }
+        fields_dict: dict[str, Any] = {"magnitudes": flat, "formatted": _convert_formatted(flat, suffixes)}
         if suffixes:
             first = suffixes[0]
             if all(s == first for s in suffixes):
@@ -461,12 +388,7 @@ def _dispatch_convert(params: dict[str, Any]) -> dict[str, Any]:
                 fields_dict["units"] = suffixes
         return fields_dict
 
-    return _vector_result(
-        name,
-        lambda: convert_quantity(raw_val, from_unit=raw_from, to_unit=raw_to),
-        "{n} quantities converted",
-        _build_fields,
-    )
+    return _vector_result(name, lambda: convert_quantity(raw_val, from_unit=raw_from, to_unit=raw_to), "{n} quantities converted", _build_fields)
 
 
 @helper("units", "parse_quantity")
@@ -477,6 +399,7 @@ def _dispatch_parse(params: dict[str, Any]) -> dict[str, Any]:
     if is_blank_param(raw_qty):
         return error_result("MISSING_PARAM", "quantity is required", helper=name)
     if inspect_input(raw_qty).is_scalar:
+
         def _run() -> dict[str, Any]:
             cell = _scalar_cell(raw_qty)
             ureg = get_ureg()
@@ -486,12 +409,7 @@ def _dispatch_parse(params: dict[str, Any]) -> dict[str, Any]:
 
         return _guarded(name, _run)
 
-    return _vector_result(
-        name,
-        lambda: parse_quantity(quantity=raw_qty),
-        "{n} quantities parsed",
-        lambda flat: {"magnitudes": flat},
-    )
+    return _vector_result(name, lambda: parse_quantity(quantity=raw_qty), "{n} quantities parsed", lambda flat: {"magnitudes": flat})
 
 
 @helper("units", "format_quantity")
@@ -514,29 +432,15 @@ def _dispatch_format(params: dict[str, Any]) -> dict[str, Any]:
 
         return _guarded(name, _run)
 
-    return _vector_result(
-        name,
-        lambda: format_quantity(magnitude=raw_mag, units=raw_units, format_spec=raw_spec),
-        "{n} quantities formatted",
-        lambda flat: {"formatted": flat},
-    )
+    return _vector_result(name, lambda: format_quantity(magnitude=raw_mag, units=raw_units, format_spec=raw_spec), "{n} quantities formatted", lambda flat: {"formatted": flat})
 
 
 @helper("units", "check_dimensionality")
 def _dispatch_check(params: dict[str, Any]) -> dict[str, Any]:
-    return check_dimensionality(
-        quantity_a=str(params.get("quantity_a") or ""),
-        quantity_b=str(params.get("quantity_b") or ""),
-        unit_a=str(params.get("unit_a") or ""),
-        unit_b=str(params.get("unit_b") or ""),
-    )
+    return check_dimensionality(quantity_a=str(params.get("quantity_a") or ""), quantity_b=str(params.get("quantity_b") or ""), unit_a=str(params.get("unit_a") or ""), unit_b=str(params.get("unit_b") or ""))
 
 
-def run_units(
-    spec: dict[str, Any] | str,
-    data: Any = None,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_units(spec: dict[str, Any] | str, data: Any = None, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher for trusted units helpers."""
     del data
     return run_domain("units", spec, context=context)

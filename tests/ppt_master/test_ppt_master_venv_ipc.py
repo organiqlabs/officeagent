@@ -53,12 +53,7 @@ print("STRAY")
 sys.stdout.flush()
 emit_worker_event({"kind": "note"})
 """
-    proc = subprocess.Popen(
-        [sys.executable, "-c", code],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=False,
-    )
+    proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
     stdout, stderr = proc.communicate(timeout=5.0)
     assert proc.returncode == 0
     assert b"STRAY" in stderr

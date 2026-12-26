@@ -20,12 +20,7 @@ from plugin.framework.grammar_rule_ids import bcp47_to_uno_lang_country
 from plugin.framework.i18n import _
 from .grammar_ignore_rules import WA_G_RULE_PREFIX
 from .grammar_obs import grammar_obs, slice_preview_debug
-from .grammar_proofread_locale import (
-    GRAMMAR_TRAILING_CLOSERS,
-    GRAMMAR_WHITESPACE_RUN_RE,
-    is_whitespace_sentence_locale,
-    split_sentence_chunks_by_separator_regex,
-)
+from .grammar_proofread_locale import GRAMMAR_TRAILING_CLOSERS, GRAMMAR_WHITESPACE_RUN_RE, is_whitespace_sentence_locale, split_sentence_chunks_by_separator_regex
 from .locale_abbrev import CLDR_ABBREVS
 
 log = logging.getLogger("writeragent.grammar")
@@ -249,18 +244,20 @@ def split_into_sentences(ctx: Any, locale_key: str, text: str) -> list[tuple[int
 
 # Double-quote characters tracked for dialogue merge. Single quotes are intentionally
 # excluded to avoid false merges on apostrophes (don't, it's, etc.).
-_DIALOGUE_QUOTES: frozenset[str] = frozenset((
-    '"',
-    "\u201c",  # Left double quotation mark “
-    "\u201d",  # Right double quotation mark ”
-    "\u201e",  # Double low-9 quotation mark „
-    "\u00ab",  # Left-pointing double angle quotation mark «
-    "\u00bb",  # Right-pointing double angle quotation mark »
-    "\u300c",  # Left corner bracket 「
-    "\u300d",  # Right corner bracket 」
-    "\u300e",  # White left corner bracket 『
-    "\u300f",  # White right corner bracket 』
-))
+_DIALOGUE_QUOTES: frozenset[str] = frozenset(
+    (
+        '"',
+        "\u201c",  # Left double quotation mark “
+        "\u201d",  # Right double quotation mark ”
+        "\u201e",  # Double low-9 quotation mark „
+        "\u00ab",  # Left-pointing double angle quotation mark «
+        "\u00bb",  # Right-pointing double angle quotation mark »
+        "\u300c",  # Left corner bracket 「
+        "\u300d",  # Right corner bracket 」
+        "\u300e",  # White left corner bracket 『
+        "\u300f",  # White right corner bracket 』
+    )
+)
 
 
 def _leaves_quote_open(text: str) -> bool:
@@ -285,9 +282,7 @@ DIALOGUE_MERGE_MAX_CHARS = 1000
 DIALOGUE_MERGE_MAX_CONSECUTIVE = 4
 
 
-def merge_dialogue_sentences(
-    sentences: list[tuple[int, str]],
-) -> list[tuple[int, str]]:
+def merge_dialogue_sentences(sentences: list[tuple[int, str]]) -> list[tuple[int, str]]:
     """Merge falsely split dialogue sentences (e.g. at '!' or '?') by checking quote parity.
 
     If a chunk leaves a double quotation open (see ``_leaves_quote_open``), it is
@@ -303,11 +298,7 @@ def merge_dialogue_sentences(
     for i in range(1, len(sentences)):
         next_start, next_text = sentences[i]
 
-        if (
-            _leaves_quote_open(current_text)
-            and len(current_text) + len(next_text) <= DIALOGUE_MERGE_MAX_CHARS
-            and consecutive_merges < DIALOGUE_MERGE_MAX_CONSECUTIVE
-        ):
+        if _leaves_quote_open(current_text) and len(current_text) + len(next_text) <= DIALOGUE_MERGE_MAX_CHARS and consecutive_merges < DIALOGUE_MERGE_MAX_CONSECUTIVE:
             current_text += next_text
             consecutive_merges += 1
         else:
@@ -324,25 +315,14 @@ def span_overlaps_range(s_start: int, s_end: int, lo: int, hi: int) -> bool:
     return lo < hi and s_start < s_end and s_start < hi and s_end > lo
 
 
-def candidate_sentence_spans_for_proofreading(
-    ctx: Any,
-    loc_key: str,
-    a_text: str,
-) -> list[SentenceSpan]:
+def candidate_sentence_spans_for_proofreading(ctx: Any, loc_key: str, a_text: str) -> list[SentenceSpan]:
     """Return ``(abs_start, abs_end, sentence_text)`` for all sentences in ``a_text``."""
     all_sents = split_into_sentences(ctx, loc_key, a_text)
     all_sents = merge_dialogue_sentences(all_sents)
     return [(off, off + len(txt), txt) for off, txt in all_sents]
 
 
-def resolve_work_spans(
-    a_doc_id: str,
-    loc_key: str,
-    a_text: str,
-    n_start: int,
-    n_suggested_end: int,
-    paragraph_spans: Sequence[SentenceSpan],
-) -> list[SentenceSpan]:
+def resolve_work_spans(a_doc_id: str, loc_key: str, a_text: str, n_start: int, n_suggested_end: int, paragraph_spans: Sequence[SentenceSpan]) -> list[SentenceSpan]:
     """Active-window spans from the already-split, threshold-filtered paragraph.
 
     One BreakIterator pass happens in ``doProofreading``; this only overlap-filters
@@ -357,14 +337,7 @@ def resolve_work_spans(
         hi = max(lo, min(n_suggested_end, nlen))
         work_spans = [(s, e, t) for s, e, t in paragraph_spans if span_overlaps_range(s, e, lo, hi)]
     if not work_spans:
-        grammar_obs(
-            "do_proofreading_skip",
-            reason="no_active_sentences",
-            doc_id=a_doc_id,
-            n_start_lo=n_start,
-            raw_candidates=len(paragraph_spans),
-            grammar_bcp47=loc_key,
-        )
+        grammar_obs("do_proofreading_skip", reason="no_active_sentences", doc_id=a_doc_id, n_start_lo=n_start, raw_candidates=len(paragraph_spans), grammar_bcp47=loc_key)
         return []
     return work_spans
 
@@ -405,8 +378,8 @@ def _tokenize(text: str, break_iterator: Any, locale: Any) -> list[str]:
             break
         if py_start_pos > start:
             # BI skipped some text (e.g. control chars), include it as a token
-            tokens.append(text[start : py_start_pos])
-        tokens.append(text[py_start_pos : py_end_pos])
+            tokens.append(text[start:py_start_pos])
+        tokens.append(text[py_start_pos:py_end_pos])
         start = py_end_pos
     return tokens
 
@@ -487,14 +460,7 @@ def _build_normalized_error(pos: int, length: int, it: dict[str, Any], correct: 
     full = provider_full or reason or short
     if provider_short or provider_full:
         short = f"{short} {_suggestion_hint(sugg)}"
-    return NormalizedProofError(
-        n_error_start=pos,
-        n_error_length=length,
-        suggestions=sugg,
-        short_comment=short[:500],
-        full_comment=full[:2000],
-        rule_identifier=rule_id,
-    )
+    return NormalizedProofError(n_error_start=pos, n_error_length=length, suggestions=sugg, short_comment=short[:500], full_comment=full[:2000], rule_identifier=rule_id)
 
 
 def normalize_errors_for_text(full_text: str, items: Iterable[dict[str, Any]], ctx: Any, loc_key: str) -> list[NormalizedProofError]:
@@ -555,10 +521,7 @@ def calculate_covered_span_end(active_spans: Sequence[SentenceSpan]) -> int:
     return max(end for _start, end, _text in active_spans)
 
 
-def reconcile_active_and_paragraph_spans(
-    active_spans: Sequence[SentenceSpan],
-    uncached_paragraph_spans: Sequence[SentenceSpan],
-) -> list[SentenceSpan]:
+def reconcile_active_and_paragraph_spans(active_spans: Sequence[SentenceSpan], uncached_paragraph_spans: Sequence[SentenceSpan]) -> list[SentenceSpan]:
     """Return the active sentence spans that need background enqueuing.
 
     An active span needs checking if its start offset matches an uncached sentence
@@ -567,8 +530,4 @@ def reconcile_active_and_paragraph_spans(
     different end would coalesce those sentences; match ``(start, end)`` then.
     """
     uncached_starts = {start for start, _end, _text in uncached_paragraph_spans}
-    return [
-        (start, end, text)
-        for start, end, text in active_spans
-        if start in uncached_starts
-    ]
+    return [(start, end, text) for start, end, text in active_spans if start in uncached_starts]

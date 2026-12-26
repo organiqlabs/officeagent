@@ -19,12 +19,7 @@ def test_is_quant_result_contract():
 
 
 def test_warning_renders_in_flags_block():
-    result = {
-        "status": "ok",
-        "helper": "portfolio_tearsheet",
-        "metrics": {"Sharpe": 1.2},
-        "warning": "Averaged duplicate dates.",
-    }
+    result = {"status": "ok", "helper": "portfolio_tearsheet", "metrics": {"Sharpe": 1.2}, "warning": "Averaged duplicate dates."}
     grid = format_quant_for_calc(result)
     assert ["Flags"] in grid
     assert ["Averaged duplicate dates."] in grid
@@ -34,17 +29,9 @@ def test_warning_renders_in_flags_block():
 
 
 def test_empty_table_gets_placeholder():
-    assert format_quant_for_calc(
-        {"status": "ok", "helper": "technical_analysis", "table": {"columns": [], "rows": []}}
-    ) == [["Quant Result: technical_analysis"], ["(no tabular output)"]]
+    assert format_quant_for_calc({"status": "ok", "helper": "technical_analysis", "table": {"columns": [], "rows": []}}) == [["Quant Result: technical_analysis"], ["(no tabular output)"]]
 
-    non_empty = format_quant_for_calc(
-        {
-            "status": "ok",
-            "helper": "technical_analysis",
-            "table": {"columns": ["Date", "SMA"], "rows": [["2024-01-01", 10.5]]},
-        }
-    )
+    non_empty = format_quant_for_calc({"status": "ok", "helper": "technical_analysis", "table": {"columns": ["Date", "SMA"], "rows": [["2024-01-01", 10.5]]}})
     assert non_empty[0] == ["Quant Result: technical_analysis"]
     assert non_empty[1] == []
     assert non_empty[2] == ["Date", "SMA"]

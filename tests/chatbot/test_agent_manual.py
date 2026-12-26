@@ -12,16 +12,7 @@ sections are per document type so a Calc session never reads Writer advice. No L
 
 import pytest
 
-from plugin.chatbot.agent_manual import (
-    _WRITER_TOPICS,
-    full_manual,
-    get_section,
-    list_topic_entries,
-    list_topics,
-    manual_index,
-    normalize_topic,
-    topic_list_text,
-)
+from plugin.chatbot.agent_manual import _WRITER_TOPICS, full_manual, get_section, list_topic_entries, list_topics, manual_index, normalize_topic, topic_list_text
 from plugin.doc.document_research_tools import GetGuidance
 
 
@@ -88,6 +79,7 @@ def test_manual_index_lists_every_topic():
 
 # ---- per document type -----------------------------------------------------
 
+
 def test_calc_topics_use_calc_manual_not_writer():
     from plugin.framework import prompts as c
 
@@ -128,6 +120,7 @@ def test_no_document_serves_neutral_generic_index():
 
 # ---- single source: the prompt pieces feed BOTH channels ---------------------
 
+
 def test_shared_pieces_are_identical_in_both_channels():
     """The heart of the architecture: a topic served through manual_read IS the same string the
     prompt templates embed — one piece, per-channel assemblies, drift impossible."""
@@ -147,7 +140,7 @@ def test_shared_pieces_are_identical_in_both_channels():
     # a "go read that topic" sentence would dangle there.
     for piece in (c.CONFIRM_EDITS_FROM_STRUCTURED_FIELDS, c.TOOL_USAGE_PATTERNS, c.TRANSLATION_RULES):
         assert piece.strip() in writer_texts["editing"]
-    assert "editing-html" in get_section("editing", "writer")      # on-demand: pointer present
+    assert "editing-html" in get_section("editing", "writer")  # on-demand: pointer present
     assert "read the editing-html topic" not in full_manual("writer")  # concatenated: no dangler
     # The generic editing topic remains in Calc and Draw chat templates (not the app manuals).
     assert c.GENERIC_EDIT_CONFIRMATION_RULES in c.DEFAULT_CALC_CHAT_SYSTEM_PROMPT_TEMPLATE
@@ -162,21 +155,14 @@ def test_sidebar_hybrid_prompt_composition():
     from plugin.framework import prompts as c
 
     template = c.DEFAULT_CHAT_SYSTEM_PROMPT_TEMPLATE
-    for piece in (
-        c.TOOL_USAGE_PATTERNS,
-        c.WRITER_APPLY_DOCUMENT_HTML_RULES,
-        c.TRANSLATION_RULES,
-        c.WRITER_REVIEW_MODES_RULES,
-        c.CONFIRM_EDITS_FROM_STRUCTURED_FIELDS,
-        c.SIDEBAR_VS_DOCUMENT,
-    ):
+    for piece in (c.TOOL_USAGE_PATTERNS, c.WRITER_APPLY_DOCUMENT_HTML_RULES, c.TRANSLATION_RULES, c.WRITER_REVIEW_MODES_RULES, c.CONFIRM_EDITS_FROM_STRUCTURED_FIELDS, c.SIDEBAR_VS_DOCUMENT):
         assert template.count(piece) == 1
     for piece in (c.WRITER_SEARCH_RULES, c.WRITER_NAVIGATION_RULES, c.WRITER_IMAGES_RULES):
-        assert piece not in template          # on-demand, not ambient
+        assert piece not in template  # on-demand, not ambient
     assert topic_list_text("writer") in GetGuidance().get_description("writer")
     assert "concurrency" not in GetGuidance.description
     assert c.HTML_MATH_AND_LINK_EXAMPLES not in template
-    assert GetGuidance.tier == "core"         # visible to the sidebar's default tool list
+    assert GetGuidance.tier == "core"  # visible to the sidebar's default tool list
 
 
 def test_mcp_only_extras_stay_out_of_the_sidebar_prompt():
@@ -196,6 +182,7 @@ def test_mcp_only_extras_stay_out_of_the_sidebar_prompt():
 
 # ---- full manual (agent-backend delivery) ------------------------------------
 
+
 def test_full_manual_contains_every_section_in_order():
     g = full_manual("writer")
     writer_texts = {topic.id: topic.text for topic in _WRITER_TOPICS}
@@ -213,6 +200,7 @@ def test_full_manual_impress_uses_draw_sections():
 
 
 # ---- GetGuidance tool --------------------------------------------------------
+
 
 def test_get_guidance_no_topic_returns_writer_index():
     res = GetGuidance().execute(FakeCtx(WRITER_DOC))
@@ -319,9 +307,7 @@ def test_manual_topics_and_aliases_consistency():
         assert canon_id in writer_ids, f"Alias key {canon_id} not in writer topics"
 
     generic_ids = {t.id for t in _MANUALS["generic"]}
-    assert generic_ids.issubset(writer_ids), (
-        "Generic topic ids must be a subset of writer topic ids"
-    )
+    assert generic_ids.issubset(writer_ids), "Generic topic ids must be a subset of writer topic ids"
 
     for app_name, topics in _MANUALS.items():
         app_topic_ids = {t.id for t in topics}
@@ -329,9 +315,7 @@ def test_manual_topics_and_aliases_consistency():
         for canon_id, alias_tuple in _ALIASES_BY_TOPIC.items():
             if canon_id in app_topic_ids:
                 for alias in alias_tuple:
-                    assert normalize_topic(alias, app_name, include_mcp=True) == canon_id, (
-                        f"Alias {alias} did not resolve to {canon_id} in {app_name}"
-                    )
+                    assert normalize_topic(alias, app_name, include_mcp=True) == canon_id, f"Alias {alias} did not resolve to {canon_id} in {app_name}"
                     if canon_id in mcp_only_ids:
                         assert normalize_topic(alias, app_name, include_mcp=False) is None
 

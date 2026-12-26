@@ -17,9 +17,7 @@ from com.sun.star.table import CellAddress, CellRangeAddress
 
 from plugin.calc.calc_addin_data import calc_addin_data_to_python
 from plugin.calc.python.workbook_state import WorkbookState
-from plugin.calc.python.spill import (
-    perform_deferred_spill,
-)
+from plugin.calc.python.spill import perform_deferred_spill
 from tests.calc.python.calc_workbook_test_access import SPILL_REGISTRY, reset_calc_workbook_states
 from plugin.doc.text_helpers import iter_elements
 from plugin.framework.doc_type import is_calc
@@ -69,9 +67,7 @@ def _pack_named_range_from_row(doc, name: str, sheet_name: str, row_1based: int)
     Absolute names keep the Name Manager bounds (header row included).
     """
     nr = doc.NamedRanges.getByName(name)
-    nr.setReferencePosition(
-        CellAddress(Sheet=_sheet_index(doc, sheet_name), Column=0, Row=row_1based - 1)
-    )
+    nr.setReferencePosition(CellAddress(Sheet=_sheet_index(doc, sheet_name), Column=0, Row=row_1based - 1))
     cells = nr.getReferredCells()
     raw = cells.getDataArray() if cells is not None else ()
     packed = calc_addin_data_to_python(raw)
@@ -290,7 +286,6 @@ def test_py_multi_document_spill_and_plot(ctx):
             _close_doc_and_clear_sessions(ctx, doc_blank)
 
 
-
 @native_test
 def test_row_insert_does_not_clear_moved_spill(ctx):
     """Row insertion shifts =PY() formula and its spill; modify listener remaps without clearing."""
@@ -317,16 +312,7 @@ def test_row_insert_does_not_clear_moved_spill(ctx):
             sheet.setName("Sheet1")
         code = "result = [1, 2, 3, 4, 5]"
         sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            "Sheet1",
-            4,
-            0,
-            [[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill("Sheet1", 4, 0, [[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]], doc=doc, sheet=sheet, code=code, key=st.key)
 
         from plugin.calc.python.sheet_modify import flush_sheet_modify_pass_for_tests
 
@@ -365,7 +351,7 @@ def test_py_addin_worker_exception_formula_error(ctx, doc):
     try:
         value_cell = sheet.getCellByPosition(0, 0)
         div_cell = sheet.getCellByPosition(0, 1)
-        value_cell.setFormula('=PY("raise ValueError(\'bad\')")')
+        value_cell.setFormula("=PY(\"raise ValueError('bad')\")")
         div_cell.setFormula('=PY("result = 1/0")')
         doc.calculateAll()
         assert value_cell.getError() == 519, value_cell.getString()
@@ -405,10 +391,10 @@ def test_py_addin_token_formula_errors(ctx, doc):
     with repo_venv_in_profile():
         try:
             for row_idx, (token, _expected_err) in enumerate(cases):
-                sheet.getCellByPosition(0, row_idx).setFormula(f'=PY("result = \'{token}\'")')
+                sheet.getCellByPosition(0, row_idx).setFormula(f"=PY(\"result = '{token}'\")")
             sheet.getCellByPosition(0, 2).setFormula('=PY("result=calc.na()")')
             sheet.getCellByPosition(0, 3).setFormula('=PY("result=calc.xmatch(9,[1,2])")')
-            sheet.getCellByPosition(0, 4).setFormula('=PY("result = \'Err:502\'")')
+            sheet.getCellByPosition(0, 4).setFormula("=PY(\"result = 'Err:502'\")")
             sheet.getCellByPosition(1, 2).setFormula("=ISNA(A3)")
             sheet.getCellByPosition(1, 3).setFormula("=ISNA(A4)")
             sheet.getCellByPosition(2, 2).setFormula('=IFNA(A3;"na")')
@@ -459,16 +445,7 @@ def test_py_spill_neighbors_formula_error(ctx, doc):
         cell_a1 = sheet.getCellByPosition(0, 0)
         cell_a1.setFormula(f'=PY("{code}")')
         grid = [[1, "#VALUE!"], ["#N/A", "#DIV/0!"]]
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            grid,
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=WorkbookState.for_doc(doc).key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, grid, doc=doc, sheet=sheet, code=code, key=WorkbookState.for_doc(doc).key)
         doc.calculateAll()
 
         # B1 is (col 1, row 0): #VALUE! -> getError() 519, getFormula() =#ERR519! or =#VALUE!
@@ -493,17 +470,8 @@ def test_py_spill_neighbors_formula_error(ctx, doc):
 
         na_nan = calc_formula_error_double(ERR_NA)
         cell_d1 = sheet.getCellByPosition(3, 0)
-        cell_d1.setFormula('=PY("result = [[1, calc.na(), \'Err:502\']]")')
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            3,
-            [[1, na_nan, "Err:502"]],
-            doc=doc,
-            sheet=sheet,
-            code="result = [[1, calc.na(), 'Err:502']]",
-            key=WorkbookState.for_doc(doc).key,
-        )
+        cell_d1.setFormula("=PY(\"result = [[1, calc.na(), 'Err:502']]\")")
+        perform_deferred_spill(sheet_name, 0, 3, [[1, na_nan, "Err:502"]], doc=doc, sheet=sheet, code="result = [[1, calc.na(), 'Err:502']]", key=WorkbookState.for_doc(doc).key)
         sheet.getCellByPosition(4, 1).setFormula("=ISNA(E1)")
         sheet.getCellByPosition(5, 1).setFormula("=ISERROR(F1)")
         doc.calculateAll()
@@ -517,16 +485,7 @@ def test_py_spill_neighbors_formula_error(ctx, doc):
         # Unpublished error payloads in spill neighbors are written as =#ERR503!.
         unpub_code = "result = [[1, float('nan')]]"
         sheet.getCellByPosition(7, 0).setFormula(f'=PY("{unpub_code}")')
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            7,
-            [[1, calc_formula_error_double(999)]],
-            doc=doc,
-            sheet=sheet,
-            code=unpub_code,
-            key=WorkbookState.for_doc(doc).key,
-        )
+        perform_deferred_spill(sheet_name, 0, 7, [[1, calc_formula_error_double(999)]], doc=doc, sheet=sheet, code=unpub_code, key=WorkbookState.for_doc(doc).key)
         doc.calculateAll()
         cell_i1 = sheet.getCellByPosition(8, 0)
         assert cell_i1.getError() == 503
@@ -552,28 +511,12 @@ def test_py_deferred_spill_late_collision_uno(ctx, doc):
         cell_m1.setFormula(f'=PY("{code}")')
         state = WorkbookState.for_doc(doc)
         assert state is not None
-        prep = prepare_auto_spill(
-            ctx,
-            doc,
-            state,
-            FormulaOrigin(sheet, cell_m1, sheet_name, 0, 12),
-            code,
-            [[1, 2, 3]],
-        )
+        prep = prepare_auto_spill(ctx, doc, state, FormulaOrigin(sheet, cell_m1, sheet_name, 0, 12), code, [[1, 2, 3]])
         assert not isinstance(prep, str) and prep is not None
 
         cell_o1 = sheet.getCellByPosition(14, 0)
         cell_o1.setFormula("=1+1")
-        perform_deferred_spill(
-            prep.sheet_name,
-            prep.formula_row,
-            prep.formula_col,
-            [[1, 2, 3]],
-            doc=doc,
-            sheet=sheet,
-            code=prep.code,
-            key=prep.key,
-        )
+        perform_deferred_spill(prep.sheet_name, prep.formula_row, prep.formula_col, [[1, 2, 3]], doc=doc, sheet=sheet, code=prep.code, key=prep.key)
         doc.calculateAll()
 
         assert cell_o1.getFormula() == "=1+1"
@@ -596,16 +539,7 @@ def test_py_spill_neighbors_temporal_formats(ctx, doc):
         cell_a1 = sheet.getCellByPosition(0, 0)
         cell_a1.setFormula(f'=PY("{code}")')
         grid = [["2026-08-08", "PT30H"], ["2026-08-08T12:00:00", "12:30:00"]]
-        perform_deferred_spill(
-            sheet_name,
-            0,
-            0,
-            grid,
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=WorkbookState.for_doc(doc).key,
-        )
+        perform_deferred_spill(sheet_name, 0, 0, grid, doc=doc, sheet=sheet, code=code, key=WorkbookState.for_doc(doc).key)
         doc.calculateAll()
 
         formats = doc.getNumberFormats()
@@ -678,16 +612,7 @@ def test_nan_spill_neighbour_error_and_orphan_cleanup(ctx, doc):
     try:
         code = "result = [[1, float('nan'), '#VALUE!', '#N/A', '#DIV/0!']]"
         sheet.getCellByPosition(0, 0).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet.Name,
-            0,
-            0,
-            [[1.0, float("nan"), "#VALUE!", "#N/A", "#DIV/0!"]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill(sheet.Name, 0, 0, [[1.0, float("nan"), "#VALUE!", "#N/A", "#DIV/0!"]], doc=doc, sheet=sheet, code=code, key=st.key)
         # Verify ISERROR on the NaN neighbour (B1)
         sheet.getCellByPosition(1, 1).setFormula("=ISERROR(B1)")
         doc.calculateAll()
@@ -715,16 +640,7 @@ def test_nan_spill_neighbour_error_and_orphan_cleanup(ctx, doc):
 
         # Re-spill, put =1/0 in E1, delete A1 -> user formula prevents clearing, record gone
         sheet.getCellByPosition(0, 0).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet.Name,
-            0,
-            0,
-            [[1.0, float("nan"), "#VALUE!", "#N/A", "#DIV/0!"]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill(sheet.Name, 0, 0, [[1.0, float("nan"), "#VALUE!", "#N/A", "#DIV/0!"]], doc=doc, sheet=sheet, code=code, key=st.key)
         sheet.getCellByPosition(4, 0).setFormula("=1/0")
         sheet.getCellByPosition(0, 0).setFormula("")
         doc.calculateAll()
@@ -749,16 +665,7 @@ def test_inf_spill_neighbour_survives_ods_reload_uno(ctx, doc):
     try:
         code = "result = [[1, float('inf'), float('-inf')]]"
         sheet.getCellByPosition(0, 0).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet.Name,
-            0,
-            0,
-            [[1.0, float("inf"), float("-inf")]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill(sheet.Name, 0, 0, [[1.0, float("inf"), float("-inf")]], doc=doc, sheet=sheet, code=code, key=st.key)
         sheet.getCellByPosition(1, 1).setFormula("=ISERROR(B1)")
         sheet.getCellByPosition(2, 1).setFormula("=ISERROR(C1)")
         doc.calculateAll()
@@ -805,16 +712,7 @@ def test_py_spill_cut_paste_leaves_block_and_drops_record_uno(ctx, doc):
         sheet.getCellByPosition(5, 9).setValue(99.0)
         code = "result = [1, 2, 3]"
         sheet.getCellByPosition(0, 4).setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet.Name,
-            4,
-            0,
-            [[1.0], [2.0], [3.0]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill(sheet.Name, 4, 0, [[1.0], [2.0], [3.0]], doc=doc, sheet=sheet, code=code, key=st.key)
         assert (sheet.Name, 4, 0) in st.spills
 
         src = CellRangeAddress(sheet.RangeAddress.Sheet, 0, 4, 0, 4)
@@ -847,16 +745,7 @@ def test_py_spill_user_formula_referencing_origin_blocks_during_recalc_uno(ctx, 
         code = "result = [[10, 20]]"
         origin_cell = sheet.getCellByPosition(0, 0)
         origin_cell.setFormula(f'=PY("{code}")')
-        perform_deferred_spill(
-            sheet.Name,
-            0,
-            0,
-            [[10.0, 20.0]],
-            doc=doc,
-            sheet=sheet,
-            code=code,
-            key=st.key,
-        )
+        perform_deferred_spill(sheet.Name, 0, 0, [[10.0, 20.0]], doc=doc, sheet=sheet, code=code, key=st.key)
         assert sheet.getCellByPosition(1, 0).getValue() == 20.0
 
         # Put a user formula referencing A1 inside the spill rectangle, then recalculate with the same code.
@@ -920,15 +809,7 @@ def test_py_spill_old_registry_format_reloads_as_rect_uno(ctx, doc):
 
     sheet = doc.getCurrentController().getActiveSheet()
     sheet_name = sheet.Name
-    old_payload = json.dumps({
-        f"{sheet_name}:0,0": {
-            "code": "x",
-            "cells": [
-                {"r": 1, "c": 0, "t": "n", "v": 1.0},
-                {"r": 2, "c": 1, "t": "s", "v": "b"},
-            ],
-        }
-    })
+    old_payload = json.dumps({f"{sheet_name}:0,0": {"code": "x", "cells": [{"r": 1, "c": 0, "t": "n", "v": 1.0}, {"r": 2, "c": 1, "t": "s", "v": "b"}]}})
     set_document_property(doc, "WriterAgentSpillRegistry", old_payload)
 
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)

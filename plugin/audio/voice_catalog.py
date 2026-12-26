@@ -48,10 +48,7 @@ def _parse_catalog(raw: Any) -> dict[str, Any]:
         raise ValueError("voice_catalog.json: asset must be a JSON object")
 
     piper_models: dict[str, PiperModel] = {}
-    voice_catalogs: dict[str, list[dict[str, str]]] = {
-        "openai": [],
-        "system": [],
-    }
+    voice_catalogs: dict[str, list[dict[str, str]]] = {"openai": [], "system": []}
     kokoro_items: list[dict[str, str]] = []
     short_names: dict[str, str] = {}
     kokoro_ids: set[str] = set()
@@ -111,16 +108,7 @@ def _parse_catalog(raw: Any) -> dict[str, Any]:
 
     kokoro_aliases = _check_id_map(raw["kokoro"].get("openai_aliases"), "kokoro.openai_aliases", kokoro_ids, "kokoro", False)
 
-    return {
-        "piper_models": piper_models,
-        "voice_catalogs": voice_catalogs,
-        "kokoro_items": kokoro_items,
-        "short_names": short_names,
-        "kokoro_locale_defaults": locale_defaults["kokoro"],
-        "piper_locale_defaults": locale_defaults["piper"],
-        "kokoro_aliases": kokoro_aliases,
-        "fallbacks": fallbacks,
-    }
+    return {"piper_models": piper_models, "voice_catalogs": voice_catalogs, "kokoro_items": kokoro_items, "short_names": short_names, "kokoro_locale_defaults": locale_defaults["kokoro"], "piper_locale_defaults": locale_defaults["piper"], "kokoro_aliases": kokoro_aliases, "fallbacks": fallbacks}
 
 
 _parsed = _parse_catalog(_load_catalog())

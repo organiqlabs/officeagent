@@ -133,12 +133,7 @@ class RedlinesShown:
             log.debug("deleted text not shown: document closed")
         return self
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         if not self.changed:
             return
         try:
@@ -214,9 +209,7 @@ def _document_has_redline_type(doc: Any, kinds: Collection[str]) -> bool:
     return found
 
 
-def agent_change_presence(
-    model: Any, *, stop_at_first: bool = False, include_untagged: bool = False
-) -> tuple[int, bool]:
+def agent_change_presence(model: Any, *, stop_at_first: bool = False, include_untagged: bool = False) -> tuple[int, bool]:
     """Check for agent changes without building a full view. Returns ``(count, reliable)``.
 
     The toolbar and menu use the default (tagged agent changes only, skipping the author read
@@ -265,9 +258,7 @@ def redline_date_key(dt: Any) -> tuple[Any, ...] | None:
 _UNREAD = object()
 
 
-def redline_identity_key(
-    rl: Any, *, strict_date: bool = False, comment: Any = _UNREAD, author: Any = _UNREAD
-) -> tuple[Any, ...]:
+def redline_identity_key(rl: Any, *, strict_date: bool = False, comment: Any = _UNREAD, author: Any = _UNREAD) -> tuple[Any, ...]:
     """``(RedlineIdentifier, type, author, date, comment)`` of one redline.
 
     Only the identifier must be readable (a failure raises, so the caller marks the scan
@@ -292,13 +283,7 @@ def redline_identity_key(
 
     comment_val = prop("RedlineComment") if comment is _UNREAD else comment
     author_val = prop("RedlineAuthor") if author is _UNREAD else author
-    return (
-        rid,
-        prop("RedlineType"),
-        author_val,
-        redline_date_key(prop("RedlineDateTime")),
-        comment_val,
-    )
+    return (rid, prop("RedlineType"), author_val, redline_date_key(prop("RedlineDateTime")), comment_val)
 
 
 def _stacked_on_someone_else(rl: Any) -> bool:
@@ -320,12 +305,7 @@ def _stacked_on_someone_else(rl: Any) -> bool:
     return agent_review_token(fields.get("RedlineAuthor"), fields.get("RedlineComment")) is None
 
 
-def _split_piece(
-    key: tuple[Any, ...],
-    before_sigs: set[tuple[Any, ...]],
-    lo: tuple[int, ...],
-    hi: tuple[int, ...],
-) -> bool:
+def _split_piece(key: tuple[Any, ...], before_sigs: set[tuple[Any, ...]], lo: tuple[int, ...], hi: tuple[int, ...]) -> bool:
     """True when *key* is a tail piece split off an existing redline rather than a new edit.
 
     Without a date the split-piece test cannot tell a piece from a new redline.

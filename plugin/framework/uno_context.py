@@ -40,19 +40,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-from plugin.framework.constants import (
-    EXTENSION_ID_LIBREHARPER,
-    EXTENSION_ID_LIBREPY,
-    EXTENSION_ID_WRITERAGENT,
-)
-from plugin.framework.errors import (
-    best_effort,
-    reraise_if_disposed,
-    suppress_disposed,
-    uno_call,
-    uno_disposal_message,
-    uno_read,
-)
+from plugin.framework.constants import EXTENSION_ID_LIBREHARPER, EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT
+from plugin.framework.errors import best_effort, reraise_if_disposed, suppress_disposed, uno_call, uno_disposal_message, uno_read
 from plugin.framework.queue_executor import main
 from plugin.framework.thread_guard import is_guard_proxy, main_thread_only
 from plugin.framework.url_utils import normalize_file_url
@@ -76,6 +65,7 @@ _logged_component_context_fallback = False
 # Set by main.py / main_core.py bootstrap; auto-detected from installed packages when unset.
 _package_extension_id: str | None = None
 
+
 # One descriptor per family product. Probe order: LibrePy first when both
 # family OXTs are installed. Adding a product is one row here.
 class _Product(NamedTuple):
@@ -85,11 +75,7 @@ class _Product(NamedTuple):
     is_default: bool = False
 
 
-_PRODUCTS: tuple[_Product, ...] = (
-    _Product(EXTENSION_ID_LIBREPY, "LibrePy", "LibrePy"),
-    _Product(EXTENSION_ID_WRITERAGENT, "OfficeAgent", "OfficeAgent", is_default=True),
-    _Product(EXTENSION_ID_LIBREHARPER, "LibreHarper", "LibreHarper"),
-)
+_PRODUCTS: tuple[_Product, ...] = (_Product(EXTENSION_ID_LIBREPY, "LibrePy", "LibrePy"), _Product(EXTENSION_ID_WRITERAGENT, "OfficeAgent", "OfficeAgent", is_default=True), _Product(EXTENSION_ID_LIBREHARPER, "LibreHarper", "LibreHarper"))
 _KNOWN_EXTENSION_IDS = tuple(product.extension_id for product in _PRODUCTS)
 _DEFAULT_PRODUCT = next(product for product in _PRODUCTS if product.is_default)
 _LIBREHARPER_PRODUCT = next(product for product in _PRODUCTS if product.extension_id == EXTENSION_ID_LIBREHARPER)
@@ -148,13 +134,7 @@ def _desktop_create_is_unsafe_now() -> bool:
     # We match the exe, comm and cmdline[0] only, not every cmdline token,
     # because a soffice argument such as /home/u/uno would otherwise mark the
     # whole session as a no-VCL helper and disable Desktop.
-    tokens = (
-        argv[0] if argv else "",
-        exe_sys,
-        exe,
-        comm,
-        cmdline[0] if cmdline else "",
-    )
+    tokens = (argv[0] if argv else "", exe_sys, exe, comm, cmdline[0] if cmdline else "")
     return any(tok and _basename_is_uno_helper(tok) for tok in tokens)
 
 
@@ -306,10 +286,7 @@ def get_ctx() -> Any:
             global _logged_component_context_fallback
             if not _logged_component_context_fallback:
                 _logged_component_context_fallback = True
-                log.error(
-                    "get_ctx: no extension fallback; using uno.getComponentContext() "
-                    "(set_fallback_ctx was not called)"
-                )
+                log.error("get_ctx: no extension fallback; using uno.getComponentContext() (set_fallback_ctx was not called)")
             return _stable_component_context(ctx)
     return None
 
@@ -484,11 +461,7 @@ def get_runtime_uid(model: Any) -> str:
     ``int`` values are accepted so auto-mocked UNO attributes (e.g. ``MagicMock.RuntimeUID``)
     cannot masquerade as a real uid.
     """
-    for accessor in (
-        lambda m: m.getRuntimeUID() if callable(getattr(m, "getRuntimeUID", None)) else None,
-        lambda m: getattr(m, "RuntimeUID", None),
-        lambda m: m.getPropertyValue("RuntimeUID"),
-    ):
+    for accessor in (lambda m: m.getRuntimeUID() if callable(getattr(m, "getRuntimeUID", None)) else None, lambda m: getattr(m, "RuntimeUID", None), lambda m: m.getPropertyValue("RuntimeUID")):
         try:
             raw = accessor(model)
             if isinstance(raw, bool):
@@ -550,13 +523,7 @@ def enum_has_more(enum: Any) -> bool:
     return enum.hasMoreElements() is True
 
 
-def iter_open_models(
-    desktop: Any,
-    *,
-    strict: bool = True,
-    propagate_enum_errors: bool = False,
-    label: str = "iter_open_models",
-) -> Generator[Any, None, None]:
+def iter_open_models(desktop: Any, *, strict: bool = True, propagate_enum_errors: bool = False, label: str = "iter_open_models") -> Generator[Any, None, None]:
     """Iterate open document models from desktop components enumeration.
 
     LibreOffice's desktop enumeration is a finite snapshot
@@ -770,9 +737,7 @@ def execute_dispatch(ctx: Any, controller: Any, command: str, args: tuple[Any, .
     (``framework/source/services/dispatchhelper.cxx DispatchHelper::executeDispatch``).
     ``tracking_manage`` reads that on Calc.
     """
-    return _create_service(ctx, "com.sun.star.frame.DispatchHelper").executeDispatch(
-        controller.getFrame(), command, "", 0, args
-    )
+    return _create_service(ctx, "com.sun.star.frame.DispatchHelper").executeDispatch(controller.getFrame(), command, "", 0, args)
 
 
 def reset_lo_version_for_tests() -> None:

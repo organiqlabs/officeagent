@@ -36,10 +36,7 @@ MAX_ROW = 1_048_575
 
 # Scans cell tokens in formulas (optional $). The boundaries skip function names
 # like LOG10(, named ranges like SALES2024, and the Sheet1 of Sheet1.A1. Not a validator.
-A1_CELL_RE = re.compile(
-    r"(?<![A-Z0-9_$])\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})(?![A-Z0-9_(.!])",
-    re.IGNORECASE,
-)
+A1_CELL_RE = re.compile(r"(?<![A-Z0-9_$])\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})(?![A-Z0-9_(.!])", re.IGNORECASE)
 
 _A1_RE = re.compile(r"^\$?([A-Z]+)\$?([0-9]+)$")
 
@@ -143,9 +140,7 @@ def split_sheet_prefix(ref: str) -> tuple[str | None, str]:
 
 def _is_bare_sheet_name(name: str) -> bool:
     first = name[0]
-    return (first == "_" or first.isalpha()) and all(
-        ch == "_" or ch.isalnum() or unicodedata.category(ch) in ("Mn", "Mc") for ch in name[1:]
-    )
+    return (first == "_" or first.isalpha()) and all(ch == "_" or ch.isalnum() or unicodedata.category(ch) in ("Mn", "Mc") for ch in name[1:])
 
 
 def quote_sheet_name(name: str) -> str:
@@ -188,10 +183,7 @@ def split_sheet_and_name(ref: str, sheet_name: str | None) -> tuple[str, str | N
     """Return ``(address, sheet)``. A prefix on *ref* wins over *sheet_name*."""
     prefix, address = split_sheet_prefix(ref)
     if prefix is not None and sheet_name and prefix.casefold() != sheet_name.casefold():
-        raise ValueError(
-            "Reference names sheet '%s' but sheet_name says '%s' — pass one or the other."
-            % (prefix, sheet_name)
-        )
+        raise ValueError("Reference names sheet '%s' but sheet_name says '%s' — pass one or the other." % (prefix, sheet_name))
     return address, (prefix or sheet_name)
 
 
@@ -301,13 +293,7 @@ def format_range(start_col: int, start_row: int, end_col: int, end_row: int, *, 
 
 def format_range_address(addr: Any, *, collapse_single: bool = False) -> str:
     """Format a UNO CellRangeAddress into an A1 range string."""
-    return format_range(
-        addr.StartColumn,
-        addr.StartRow,
-        addr.EndColumn,
-        addr.EndRow,
-        collapse_single=collapse_single,
-    )
+    return format_range(addr.StartColumn, addr.StartRow, addr.EndColumn, addr.EndRow, collapse_single=collapse_single)
 
 
 @lru_cache(maxsize=8192)

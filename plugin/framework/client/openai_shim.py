@@ -12,23 +12,10 @@ from typing import Any
 from plugin.framework.openrouter_model_id import resolve_openrouter_catalog_id
 from .anthropic_shim import AnthropicShim
 from .shim_helpers import openai_model_leaf, annotate_anthropic_cache
-from .base_provider_shim import (
-    BaseProviderShim,
-    canonical_aspect_ratio,
-    canonical_resolution,
-    coerce_image_data_url,
-    coerce_raw_b64,
-    effort_value,
-)
+from .base_provider_shim import BaseProviderShim, canonical_aspect_ratio, canonical_resolution, coerce_image_data_url, coerce_raw_b64, effort_value
 from .google_shim import GoogleShim
 from .grok_shim import GrokShim
-from .responses_shim import (
-    is_responses_body,
-    parse_responses_chunk,
-    parse_responses_sync,
-    responses_payload,
-    uses_responses_api,
-)
+from .responses_shim import is_responses_body, parse_responses_chunk, parse_responses_sync, responses_payload, uses_responses_api
 
 # api.openai.com o-series and gpt-5/6 reject max_tokens. Dated snapshots
 # (o3-mini-2025-01-31, gpt-5-2025-08-07) and ft:gpt-5-... share the family prefix.
@@ -74,16 +61,11 @@ class OpenAIShim(BaseProviderShim):
     """
 
     def _chat_payload(
-        self, messages: list[dict[str, Any]], max_tokens: int, temperature: float | None, tools: list[dict[str, Any]] | None, stream: bool, model_name: str | None, response_format: dict[str, Any] | None, chat_extra: dict[str, Any] | None = None, tool_choice: str | None = None,
+        self, messages: list[dict[str, Any]], max_tokens: int, temperature: float | None, tools: list[dict[str, Any]] | None, stream: bool, model_name: str | None, response_format: dict[str, Any] | None, chat_extra: dict[str, Any] | None = None, tool_choice: str | None = None
     ) -> dict[str, Any]:
         # api.openai.com Chat Completions rejects reasoning_details. The Responses
         # branch does not call this method, so that key stays on messages there.
-        messages = [
-            {key: value for key, value in message.items() if key != "reasoning_details"}
-            if isinstance(message, dict) and "reasoning_details" in message
-            else message
-            for message in messages
-        ]
+        messages = [{key: value for key, value in message.items() if key != "reasoning_details"} if isinstance(message, dict) and "reasoning_details" in message else message for message in messages]
         data = super()._chat_payload(messages, max_tokens, temperature, tools, stream, model_name, response_format, chat_extra, tool_choice=tool_choice)
         # api.openai.com o1/o3/o4 and gpt-5 reject max_tokens and any
         # temperature other than the default (1), which is HTTP 400. This
@@ -128,38 +110,18 @@ class OpenAIShim(BaseProviderShim):
             # gives OpenRouter-hosted models OpenRouter's vocabulary) and passes "none",
             # which responses_payload pairs with the temperature.
             effort = effort_value(self.reasoning_provider(), self.requested_effort_level(chat_extra))
-            data = responses_payload(
-                messages, max_tokens, temperature, tools, stream, model_name, response_format,
-                tool_choice=tool_choice,
-                parallel_tool_calls=self.parallel_tool_calls(),
-                effort=effort,
-            )
+            data = responses_payload(messages, max_tokens, temperature, tools, stream, model_name, response_format, tool_choice=tool_choice, parallel_tool_calls=self.parallel_tool_calls(), effort=effort)
             headers = self._apply_cache_route(data, cache_session_id)
             return self._post(self._url("/responses"), data, headers=headers)
-        return super().build_chat_request(
-            messages,
-            max_tokens,
-            temperature,
-            tools,
-            stream,
-            model_name,
-            response_format,
-            chat_extra,
-            tool_choice=tool_choice,
-            cache_session_id=cache_session_id,
-        )
+        return super().build_chat_request(messages, max_tokens, temperature, tools, stream, model_name, response_format, chat_extra, tool_choice=tool_choice, cache_session_id=cache_session_id)
 
-    def parse_response_chunk(
-        self, chunk: dict[str, Any], stream_state: dict[str, Any] | None = None
-    ) -> tuple[str, str | None, str | None, dict[str, Any]]:
+    def parse_response_chunk(self, chunk: dict[str, Any], stream_state: dict[str, Any] | None = None) -> tuple[str, str | None, str | None, dict[str, Any]]:
         event_type = chunk.get("type")
         if isinstance(event_type, str) and event_type.startswith("response."):
             return parse_responses_chunk(chunk, stream_state)
         return super().parse_response_chunk(chunk, stream_state)
 
-    def parse_sync_response(
-        self, response_data: dict[str, Any]
-    ) -> tuple[str, str | None, list[dict[str, Any]] | None, dict[str, Any], list[str], dict[str, Any]]:
+    def parse_sync_response(self, response_data: dict[str, Any]) -> tuple[str, str | None, list[dict[str, Any]] | None, dict[str, Any], list[str], dict[str, Any]]:
         if isinstance(response_data, dict) and is_responses_body(response_data):
             return parse_responses_sync(response_data)
         return super().parse_sync_response(response_data)
@@ -245,14 +207,7 @@ class OllamaShim(BaseProviderShim):
         return super().parse_image_responses(response_data)
 
 
-_ALIBABA_EXPLICIT_CACHE_IDS: frozenset[str] = frozenset({
-    "deepseek/deepseek-v3.2",
-    "qwen/qwen3-max",
-    "qwen/qwen-plus",
-    "qwen/qwen3.6-plus",
-    "qwen/qwen3-coder-plus",
-    "qwen/qwen3-coder-flash",
-})
+_ALIBABA_EXPLICIT_CACHE_IDS: frozenset[str] = frozenset({"deepseek/deepseek-v3.2", "qwen/qwen3-max", "qwen/qwen-plus", "qwen/qwen3.6-plus", "qwen/qwen3-coder-plus", "qwen/qwen3-coder-flash"})
 
 
 def openrouter_system_cache_control(model_name: str | None) -> dict[str, str] | None:
@@ -298,18 +253,7 @@ class OpenRouterShim(BaseProviderShim):
         control = openrouter_system_cache_control(model_name)
         if control is not None:
             messages = annotate_anthropic_cache(messages, system_cache_control=control)
-        return super().build_chat_request(
-            messages,
-            max_tokens,
-            temperature,
-            tools,
-            stream,
-            model_name,
-            response_format,
-            chat_extra,
-            tool_choice=tool_choice,
-            cache_session_id=cache_session_id,
-        )
+        return super().build_chat_request(messages, max_tokens, temperature, tools, stream, model_name, response_format, chat_extra, tool_choice=tool_choice, cache_session_id=cache_session_id)
 
     def build_image_request(self, prompt: str, model: str | None, width: int, height: int, steps: int | None = None, source_image: str | None = None, image_url: str | None = None) -> tuple[str, str, bytes, dict[str, str]]:
         # ``steps`` is on the shared signature. OpenRouter /images has no steps field.
@@ -389,15 +333,7 @@ class TogetherShim(BaseProviderShim):
 
 # Keys are the provider ids ``get_provider_from_endpoint`` returns (xAI is ``xai``).
 # ``openai`` is explicit so unknown hosts stay on the generic base body.
-_SHIM_REGISTRY: dict[str, type[BaseProviderShim]] = {
-    "anthropic": AnthropicShim,
-    "google": GoogleShim,
-    "openai": OpenAIShim,
-    "xai": GrokShim,
-    "ollama": OllamaShim,
-    "openrouter": OpenRouterShim,
-    "together": TogetherShim,
-}
+_SHIM_REGISTRY: dict[str, type[BaseProviderShim]] = {"anthropic": AnthropicShim, "google": GoogleShim, "openai": OpenAIShim, "xai": GrokShim, "ollama": OllamaShim, "openrouter": OpenRouterShim, "together": TogetherShim}
 
 
 def get_provider_shim_class(provider: str) -> type[BaseProviderShim]:

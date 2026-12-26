@@ -6,6 +6,7 @@
 
 Stdlib only, so LibreOffice and the user venv can both import it.
 """
+
 from __future__ import annotations
 
 # --- Scripting Domain Constants ---
@@ -27,8 +28,4 @@ FLAT_FILE_EXTS = FLAT_CSV_EXTS + FLAT_PARQUET_EXTS + FLAT_JSON_EXTS
 def unsupported_flat_type_message(filename: str, ext: str) -> str:
     shown = ext or "(no extension)"
     direct = ", ".join(FLAT_FILE_EXTS)
-    return (
-        f"Unsupported folder file type {shown} for {filename!r}. "
-        f"Direct DuckDB reads: {direct}. "
-        f"Spreadsheets (.xlsx, .xls, .ods) use the LibreOffice import path."
-    )
+    return f"Unsupported folder file type {shown} for {filename!r}. Direct DuckDB reads: {direct}. Spreadsheets (.xlsx, .xls, .ods) use the LibreOffice import path."

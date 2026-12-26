@@ -1,15 +1,6 @@
 """Press / hold / release decisions for hands-free Record."""
 
-from plugin.chatbot.record_gesture import (
-    RecordGesture,
-    RecordPhase,
-    exit_sticky,
-    gesture_action,
-    gesture_hold_elapsed,
-    gesture_press,
-    gesture_release,
-    hands_free_silence_text,
-)
+from plugin.chatbot.record_gesture import RecordGesture, RecordPhase, exit_sticky, gesture_action, gesture_hold_elapsed, gesture_press, gesture_release, hands_free_silence_text
 import pytest
 
 
@@ -61,13 +52,7 @@ def test_long_press_sets_sticky_and_records_once() -> None:
     assert gesture.phase == RecordPhase.IDLE
 
 
-@pytest.mark.parametrize(
-    "value, value_2, value_3, expected, expected_2",
-    [
-        pytest.param("action", "hold", "release", 1, True, id="test_long_press_action_before_timer_records_once"),
-        pytest.param("exit", "release", "action", 0, False, id="test_exit_clears_sticky_and_swallows_in_flight_hold"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, value_3, expected, expected_2", [pytest.param("action", "hold", "release", 1, True, id="test_long_press_action_before_timer_records_once"), pytest.param("exit", "release", "action", 0, False, id="test_exit_clears_sticky_and_swallows_in_flight_hold")])
 def test_long_press_action_before_timer_records_once(value, value_2, value_3, expected, expected_2) -> None:
     gesture, records = _run(["press", value, value_2, value_3])
     assert records == expected
@@ -100,6 +85,7 @@ def test_press_on_stop_rec_does_not_start_a_hold() -> None:
     assert step.dispatch_record is False
     assert step.gesture.sticky is True
     assert step.gesture.holding is False
+
 
 def test_exit_while_idle_sticky_does_not_swallow_the_next_action() -> None:
     gesture = exit_sticky(RecordGesture(sticky=True))

@@ -13,14 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.draw.shape_clone import (
-    SHAPE_CLONE_PROPS,
-    clone_shape,
-    copy_prop,
-    fill_style_kind,
-    read_prop,
-    reimport_graphic,
-)
+from plugin.draw.shape_clone import SHAPE_CLONE_PROPS, clone_shape, copy_prop, fill_style_kind, read_prop, reimport_graphic
 from tests.draw.shape_fakes import FailingPosShape, FakePage, FakeShape
 from plugin.tests.testing_utils import DisposedException
 
@@ -34,10 +27,7 @@ def test_clone_shape_sets_geometry_after_add():
     dest_master.add.side_effect = lambda _unused: calls.append("add")
     src = MagicMock()
     src.ShapeType = "com.sun.star.drawing.GraphicObjectShape"
-    with patch(
-        "plugin.draw.shape_clone.copy_prop",
-        side_effect=lambda _dest, _src, name: calls.append(name) or True,
-    ):
+    with patch("plugin.draw.shape_clone.copy_prop", side_effect=lambda _dest, _src, name: calls.append(name) or True):
         out = clone_shape(dest_doc, dest_master, src)
     assert out.shape_type == "com.sun.star.drawing.GraphicObjectShape"
     assert calls[0] == "add"
@@ -276,10 +266,7 @@ def test_reimport_graphic_rejected_file_url_fallback(tmp_path):
     # Both assigns failing returns False and source graphic object is absent from dest
     fail_dest = MagicMock()
     fail_dest.setPropertyValue.side_effect = RuntimeError("never setProperty")
-    type(fail_dest).Graphic = property(
-        lambda self: getattr(self, "_g", None),
-        lambda self, val: (_ for _ in ()).throw(RuntimeError("never setattr")),
-    )
+    type(fail_dest).Graphic = property(lambda self: getattr(self, "_g", None), lambda self, val: (_ for _ in ()).throw(RuntimeError("never setattr")))
     src_obj = MagicMock()
     src_shape2 = MagicMock()
     src_shape2.Graphic = src_obj
@@ -302,11 +289,7 @@ def test_copy_props_omit_hidden_pool_items():
 def test_graphic_clone_reimports_pixels_instead_of_aliasing_source_pool(monkeypatch):
     live = object()
     owned = object()
-    source = FakeShape(
-        "com.sun.star.drawing.GraphicObjectShape",
-        {"FillColor": 5, "Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"},
-        text="cap",
-    )
+    source = FakeShape("com.sun.star.drawing.GraphicObjectShape", {"FillColor": 5, "Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"}, text="cap")
     dest = FakeShape("com.sun.star.drawing.GraphicObjectShape")
     doc = MagicMock()
     doc.createInstance.return_value = dest
@@ -359,10 +342,7 @@ def test_rectangle_clone_does_not_touch_graphic_provider():
 
 def test_graphic_clone_without_context_does_not_alias_live_graphic():
     live = object()
-    source = FakeShape(
-        "com.sun.star.drawing.GraphicObjectShape",
-        {"Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"},
-    )
+    source = FakeShape("com.sun.star.drawing.GraphicObjectShape", {"Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"})
     dest = FakeShape("com.sun.star.drawing.GraphicObjectShape")
     doc = MagicMock()
     doc.createInstance.return_value = dest
@@ -377,15 +357,7 @@ def test_graphic_clone_without_context_does_not_alias_live_graphic():
     assert all(name != "Graphic" or value is not live for name, value in dest.sets)
 
 
-@pytest.mark.parametrize(
-    ("fill_style", "prop_name"),
-    [
-        (SimpleNamespace(value="GRADIENT"), "FillGradient"),
-        (2, "FillGradient"),
-        (3, "FillHatch"),
-    ],
-    ids=["enum_gradient", "int_gradient", "int_hatch"],
-)
+@pytest.mark.parametrize(("fill_style", "prop_name"), [(SimpleNamespace(value="GRADIENT"), "FillGradient"), (2, "FillGradient"), (3, "FillHatch")], ids=["enum_gradient", "int_gradient", "int_hatch"])
 def test_clone_shape_copies_fill_gradient_and_hatch(fill_style: Any, prop_name: str):
     doc = MagicMock()
     page = FakePage()
@@ -393,10 +365,7 @@ def test_clone_shape_copies_fill_gradient_and_hatch(fill_style: Any, prop_name: 
     doc.createInstance.return_value = dest
 
     fill_struct = MagicMock()
-    source = FakeShape(
-        "com.sun.star.drawing.RectangleShape",
-        {"FillStyle": fill_style, prop_name: fill_struct},
-    )
+    source = FakeShape("com.sun.star.drawing.RectangleShape", {"FillStyle": fill_style, prop_name: fill_struct})
     clone_shape(doc, page, source)
     assert dest.props.get(prop_name) is fill_struct
 

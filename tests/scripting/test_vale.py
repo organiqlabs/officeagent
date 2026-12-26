@@ -16,13 +16,7 @@ import pytest
 
 from plugin.scripting.sandbox import detect_sandbox, wrap_command_for_sandbox
 from plugin.scripting.venv import vale
-from plugin.scripting.venv.vale import (
-    _CHECK_TIMEOUT_SEC,
-    _ensure_vale_config,
-    _map_alert,
-    _wrap_vale_command,
-    run_vale_check,
-)
+from plugin.scripting.venv.vale import _CHECK_TIMEOUT_SEC, _ensure_vale_config, _map_alert, _wrap_vale_command, run_vale_check
 
 
 def test_vale_spawn_matches_sandbox_outside_flatpak(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -249,11 +243,12 @@ Microsoft.Headings = NO
 """
     ini_path.write_text(content, encoding="utf-8")
     import hashlib
+
     marker_path.write_text(hashlib.sha256(content.encode("utf-8")).hexdigest(), encoding="utf-8")
 
     # Fallback key: sole key in dictionary
     alert = {"Line": 1, "Span": [1, 5], "Match": "Hello"}
-    fake_json = '{"C:/tmp/whatever.txt": [' + str(alert).replace("'", '"') + ']}'
+    fake_json = '{"C:/tmp/whatever.txt": [' + str(alert).replace("'", '"') + "]}"
 
     def fake_run_success(cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(cmd, 0, stdout=fake_json, stderr="")

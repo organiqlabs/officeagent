@@ -38,20 +38,7 @@ NF_DURATION = 8196  # 0x2004 == TIME | 0x2000
 
 LOCALES = [("en", "US"), ("de", "DE"), ("fr", "FR"), ("sv", "SE"), ("hu", "HU")]
 
-STRINGS = [
-    "2026-08-08",
-    "2026-8-8",
-    "08:00",
-    "08:00:00",
-    "2026-08-08T08:00:00",
-    "2026-08-08 08:00:00",
-    "08/05/2026",
-    "05.08.2026",
-    "08:00 AM",
-    "2026-08-08T08:00:00Z",
-    "24:00",
-    "30:00",
-]
+STRINGS = ["2026-08-08", "2026-8-8", "08:00", "08:00:00", "2026-08-08T08:00:00", "2026-08-08 08:00:00", "08/05/2026", "05.08.2026", "08:00 AM", "2026-08-08T08:00:00Z", "24:00", "30:00"]
 
 
 def bootstrap():
@@ -62,10 +49,7 @@ def bootstrap():
     if not soffice.exists():
         soffice = Path(os.environ.get("UNO_PATH", "/usr/lib/libreoffice/program")) / "soffice"
     profile = tempfile.mkdtemp(prefix="wa-dt2-profile-")
-    cmd = (
-        f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport '
-        f"-env:UserInstallation={Path(profile).as_uri()}"
-    )
+    cmd = f'"{soffice}" --headless --norestore --nofirststartwizard --nocrashreport -env:UserInstallation={Path(profile).as_uri()}'
     ctx = officehelper.bootstrap(soffice=cmd)
     if ctx is None:
         raise RuntimeError("bootstrap returned None")
@@ -167,12 +151,7 @@ def q1_locale(ctx, doc):
                 props = formats.getByKey(det_key)
                 cat = category(props.getPropertyValue("Type"))
                 cells.append(f"{cat}:{value:g}"[:14])
-                detail[(s, lang)] = {
-                    "value": value,
-                    "category": cat,
-                    "format_string": props.getPropertyValue("FormatString"),
-                    "plugin_category": plugin_category(props.getPropertyValue("Type")),
-                }
+                detail[(s, lang)] = {"value": value, "category": cat, "format_string": props.getPropertyValue("FormatString"), "plugin_category": plugin_category(props.getPropertyValue("Type"))}
             except Exception as e:
                 name = type(e).__name__
                 cells.append("TEXT" if "NotNumeric" in name else f"ERR:{name}"[:14])
@@ -183,11 +162,7 @@ def q1_locale(ctx, doc):
         for lang, _ in LOCALES:
             d = detail.get((s, lang))
             if d:
-                print(
-                    f"  {s:<24} {lang}: value={d['value']:<18g} detected='{d['format_string']}'"
-                    f"  category={d['category']}  plugin={d['plugin_category']}",
-                    flush=True,
-                )
+                print(f"  {s:<24} {lang}: value={d['value']:<18g} detected='{d['format_string']}'  category={d['category']}  plugin={d['plugin_category']}", flush=True)
         print(flush=True)
 
 
@@ -199,12 +174,7 @@ def q2_pristine(doc, sheet):
         cell.setFormula(text)
         key = int(cell.getPropertyValue("NumberFormat"))
         props = formats.getByKey(key)
-        print(
-            f"  {label:<34} input={text:<22} type={enum_name(cell.getType()):<8} "
-            f"value={cell.getValue():<16g} key={key:<6} fmt='{props.getPropertyValue('FormatString')}' "
-            f"cat={category(props.getPropertyValue('Type'))}  display='{cell.getString()}'",
-            flush=True,
-        )
+        print(f"  {label:<34} input={text:<22} type={enum_name(cell.getType()):<8} value={cell.getValue():<16g} key={key:<6} fmt='{props.getPropertyValue('FormatString')}' cat={category(props.getPropertyValue('Type'))}  display='{cell.getString()}'", flush=True)
 
     # Column H is untouched by every other probe section.
     show("pristine (never formatted)", sheet.getCellByPosition(7, 0), "2026-08-08")
@@ -249,12 +219,7 @@ def q3_roundtrip(doc, sheet):
     for label, cell_info in zip(labels, rows[0]):
         print(f"  {label:<26} -> {cell_info}", flush=True)
 
-    print(
-        "\n  Interpretation: a good round trip has ISO in value plus type/format_category\n"
-        "  of date/time/datetime (or duration / PT… for elapsed). A bare numeric value\n"
-        "  with type 'value' means no temporal format was applied (e.g. setFormula-only).",
-        flush=True,
-    )
+    print("\n  Interpretation: a good round trip has ISO in value plus type/format_category\n  of date/time/datetime (or duration / PT… for elapsed). A bare numeric value\n  with type 'value' means no temporal format was applied (e.g. setFormula-only).", flush=True)
 
 
 def q3b_candidate_c(ctx, doc, sheet):
@@ -308,11 +273,7 @@ def q4_duration(doc, sheet):
                 continue
         props = formats.getByKey(key)
         t = props.getPropertyValue("Type")
-        print(
-            f"  {code:<14} key={key:<8} Type={as_int(t):<8} probe_cat={category(t):<16} "
-            f"plugin_cat={plugin_category(t)!r:<10} {'(created)' if created else '(existing)'}",
-            flush=True,
-        )
+        print(f"  {code:<14} key={key:<8} Type={as_int(t):<8} probe_cat={category(t):<16} plugin_cat={plugin_category(t)!r:<10} {'(created)' if created else '(existing)'}", flush=True)
 
     # Built-in duration index: NumberFormatIndex.TIME_HH_MMSS00 == 43, duration-ish entries 41-44
     for idx in (41, 42, 43, 44):
@@ -320,12 +281,7 @@ def q4_duration(doc, sheet):
             key = formats.getFormatIndex(idx, locale)
             props = formats.getByKey(key)
             t = props.getPropertyValue("Type")
-            print(
-                f"  formatindex {idx:<3} key={key:<8} Type={as_int(t):<8} "
-                f"fmt='{props.getPropertyValue('FormatString')}' probe_cat={category(t)} "
-                f"plugin_cat={plugin_category(t)!r}",
-                flush=True,
-            )
+            print(f"  formatindex {idx:<3} key={key:<8} Type={as_int(t):<8} fmt='{props.getPropertyValue('FormatString')}' probe_cat={category(t)} plugin_cat={plugin_category(t)!r}", flush=True)
         except Exception as e:
             print(f"  formatindex {idx}: {type(e).__name__}", flush=True)
 

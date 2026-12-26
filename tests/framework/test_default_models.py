@@ -1,6 +1,5 @@
 """Tests for DEFAULT_MODELS and get_provider_defaults."""
 
-
 from plugin.framework.default_models import get_provider_defaults, resolve_model_id
 
 
@@ -9,10 +8,7 @@ class TestGetProviderDefaults:
         from plugin.framework.default_models import together_speech_ids
 
         # Raw /v1/models chat rows are ignored; a new id in a known family is kept.
-        merged = together_speech_ids(
-            "tts",
-            ["openai/gpt-oss-120b", "cartesia/sonic-4", "hexgrad/Kokoro-82M"],
-        )
+        merged = together_speech_ids("tts", ["openai/gpt-oss-120b", "cartesia/sonic-4", "hexgrad/Kokoro-82M"])
         assert "openai/gpt-oss-120b" not in merged
         assert merged[-1] == "cartesia/sonic-4"
         assert merged.count("hexgrad/Kokoro-82M") == 1
@@ -58,15 +54,7 @@ class TestGetProviderDefaults:
     def test_together_nemotron_stt_prefix_requires_asr(self):
         from plugin.framework.default_models import together_speech_ids
 
-        merged = together_speech_ids(
-            "stt",
-            [
-                "nvidia/nemotron-nano",
-                "nvidia/nemotron-9-asr-test",
-                "openai/whisper-medium",
-                "nvidia/parakeet-extra",
-            ],
-        )
+        merged = together_speech_ids("stt", ["nvidia/nemotron-nano", "nvidia/nemotron-9-asr-test", "openai/whisper-medium", "nvidia/parakeet-extra"])
         assert "nvidia/nemotron-nano" not in merged
         assert "nvidia/nemotron-9-asr-test" in merged
         assert "openai/whisper-medium" in merged

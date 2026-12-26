@@ -14,15 +14,7 @@ def _dlg(name):
 
 def add_label(board, label_id, label_text, left, top, width, height, align=None):
     """Add a label text element to the board."""
-    attrs = {
-        _dlg("id"): label_id,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(top),
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-        _dlg("value"): label_text,
-    }
+    attrs = {_dlg("id"): label_id, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): str(width), _dlg("height"): str(height), _dlg("value"): label_text}
     if align:
         attrs[_dlg("align")] = align
     return ET.SubElement(board, _dlg("text"), attrs)
@@ -30,29 +22,13 @@ def add_label(board, label_id, label_text, left, top, width, height, align=None)
 
 def add_checkbox(board, field_id, label_text, left, top, width, height, checked="false"):
     """Add a checkbox element to the board."""
-    attrs = {
-        _dlg("id"): field_id,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(top),
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-        _dlg("value"): label_text,
-        _dlg("checked"): str(checked),
-    }
+    attrs = {_dlg("id"): field_id, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): str(width), _dlg("height"): str(height), _dlg("value"): label_text, _dlg("checked"): str(checked)}
     return ET.SubElement(board, _dlg("checkbox"), attrs)
 
 
 def add_textfield(board, field_id, left, top, width, height, echo_char=None, multiline=False):
     """Add a textfield element to the board."""
-    attrs = {
-        _dlg("id"): field_id,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(top),
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-    }
+    attrs = {_dlg("id"): field_id, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): str(width), _dlg("height"): str(height)}
     if echo_char:
         attrs[_dlg("echochar")] = str(echo_char)
     if multiline:
@@ -63,16 +39,7 @@ def add_textfield(board, field_id, left, top, width, height, echo_char=None, mul
 
 def add_numericfield(board, field_id, left, top, width, height, spin="true", min_val=None, max_val=None, step_val=None, decimal_accuracy="0"):
     """Add a numericfield element with spin button and limits to the board."""
-    attrs = {
-        _dlg("id"): field_id,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(top),
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-        _dlg("spin"): str(spin),
-        _dlg("decimal-accuracy"): str(decimal_accuracy),
-    }
+    attrs = {_dlg("id"): field_id, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): str(width), _dlg("height"): str(height), _dlg("spin"): str(spin), _dlg("decimal-accuracy"): str(decimal_accuracy)}
     if min_val is not None:
         attrs[_dlg("value-min")] = str(min_val)
     if max_val is not None:
@@ -112,15 +79,7 @@ def add_combobox(board, field_id, left, top, width, height, options, dropdown="t
 
 def add_button(board, field_id, label_text, left, top, width, height):
     """Add a standard button element to the board."""
-    attrs = {
-        _dlg("id"): field_id,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(top),
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-        _dlg("value"): label_text,
-    }
+    attrs = {_dlg("id"): field_id, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): str(width), _dlg("height"): str(height), _dlg("value"): label_text}
     return ET.SubElement(board, _dlg("button"), attrs)
 
 
@@ -167,12 +126,7 @@ def write_if_changed(path, content, mode="w", encoding="utf-8"):
 
     temp_path: str | None = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode=mode,
-            dir=dir_name or None,
-            encoding=file_encoding,
-            delete=False,
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode=mode, dir=dir_name or None, encoding=file_encoding, delete=False) as f:
             temp_path = f.name
             f.write(content)
             f.flush()

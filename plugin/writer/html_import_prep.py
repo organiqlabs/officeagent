@@ -50,7 +50,7 @@ _ODF_LI_END_RE = re.compile(
 #      minting a_… bookmarks.
 _ANCHOR_OR_HEADING_END_RE = re.compile(r"<(/?)(a|h(?:10|[1-9]))(?=[\s/>])([^>]*)>", re.IGNORECASE)
 _ODF_LI_END_AHEAD_RE = re.compile(
-    r'\s*(?:<span\b[^>]*\bdata-lo-bookmark-end=[^>]*>\s*(?:</span>)?\s*)*'
+    r"\s*(?:<span\b[^>]*\bdata-lo-bookmark-end=[^>]*>\s*(?:</span>)?\s*)*"
     r'<span\b[^>]*\bclass=(?:"[^"]*\bodfLiEnd\b[^"]*"|\'[^\']*\bodfLiEnd\b[^\']*\')',
     re.IGNORECASE,
 )
@@ -93,24 +93,15 @@ def _unwrap_list_heading_anchors(html: str) -> str:
         close_start, close_end = close_span
         anchor_id = m["id"]
         if m["span"] is not None:
-            matched = (
-                xhtml_post.export_heading_title_start(
-                    xhtml_post.export_list_label_text(m["label"]),
-                    anchor_id,
-                )
-                is not None
-            )
+            matched = xhtml_post.export_heading_title_start(xhtml_post.export_list_label_text(m["label"]), anchor_id) is not None
         else:
-            matched = (
-                "data-lo-list=" in m["attrs"]
-                or _ODF_LI_END_AHEAD_RE.match(html, close_end) is not None
-            )
+            matched = "data-lo-list=" in m["attrs"] or _ODF_LI_END_AHEAD_RE.match(html, close_end) is not None
         if not matched:
             search = m.end()
             continue
-        out.append(html[pos:m.start()])
+        out.append(html[pos : m.start()])
         out.append(m["prefix"])
-        out.append(html[m.end():close_start])
+        out.append(html[m.end() : close_start])
         pos = search = close_end
     if not out:
         return html
@@ -124,13 +115,7 @@ def strip_export_heading_numbers(html: str) -> str:
         return html
 
     def _replace(m: re.Match[str]) -> str:
-        if (
-            xhtml_post.export_heading_title_start(
-                html_mod.unescape(m.group("label") or ""),
-                m.group("id"),
-            )
-            is not None
-        ):
+        if xhtml_post.export_heading_title_start(html_mod.unescape(m.group("label") or ""), m.group("id")) is not None:
             return m.group("open")
         return m.group(0)
 
@@ -147,10 +132,7 @@ def strip_export_list_labels(html: str) -> str:
     out = xhtml_post.EXPORT_LIST_LABEL_RE.sub("", html)
     if "odfLiEnd" not in out:
         return out
-    return _ODF_LI_END_RE.sub(
-        lambda m: (m.group(1) + (m.group(2) or "")) if m.group(1) else "",
-        out,
-    )
+    return _ODF_LI_END_RE.sub(lambda m: (m.group(1) + (m.group(2) or "")) if m.group(1) else "", out)
 
 
 # LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl,
@@ -186,10 +168,7 @@ def mark_empty_paragraphs(html: str, nonce: str) -> tuple[str, bool]:
 # held by a placeholder token during import and restored as real '\t' afterwards.
 INLINE_TAB_RE = re.compile(r"(?<![\r\n\t])\t+(?![\r\n\t])")
 _TAB_SKIP_TAGS = frozenset({"pre", "script", "style"})
-_TAB_NON_TEXT_CONTAINERS = frozenset({
-    "table", "thead", "tbody", "tfoot", "tr", "colgroup",
-    "ul", "ol", "dl", "select", "head", "html",
-})
+_TAB_NON_TEXT_CONTAINERS = frozenset({"table", "thead", "tbody", "tfoot", "tr", "colgroup", "ul", "ol", "dl", "select", "head", "html"})
 
 
 def tab_token(nonce: str) -> str:
@@ -230,12 +209,7 @@ class _InlineTabMarker(xhtml_post.HtmlPassthroughParser):
     def handle_data(self, data: str) -> None:
         top_or_body = not self._tags or self._tags[-1] == "body"
         in_non_text = bool(self._tags) and self._tags[-1] in _TAB_NON_TEXT_CONTAINERS
-        if (
-            "\t" in data
-            and self._skip_depth == 0
-            and not in_non_text
-            and not (top_or_body and not data.strip())
-        ):
+        if "\t" in data and self._skip_depth == 0 and not in_non_text and not (top_or_body and not data.strip()):
             replaced, count = INLINE_TAB_RE.subn(lambda m: self._token * len(m.group(0)), data)
             if count:
                 self.marked = True
@@ -258,9 +232,7 @@ _VERTICAL_ALIGN_RE = re.compile(r"(?:^|;)\s*vertical-align\s*:\s*(super|sub)\b",
 _FONT_PERCENT_RE = re.compile(r"(?:^|;)\s*font-size\s*:\s*([1-9]\d?|100)%", re.IGNORECASE)
 # Content whose length the import can change: a tag that is not plain formatting, another token,
 # white space at an edge, or white space it collapses.
-_UNCOUNTABLE_RE = re.compile(
-    r"<(?!/?(?:span|a|b|i|u|s|em|strong|font)\b)|\[\[WA-|[\t\r\n]|\s\s|\A(?:<[^>]*>)*\s|\s(?:<[^>]*>)*\Z", re.IGNORECASE
-)
+_UNCOUNTABLE_RE = re.compile(r"<(?!/?(?:span|a|b|i|u|s|em|strong|font)\b)|\[\[WA-|[\t\r\n]|\s\s|\A(?:<[^>]*>)*\s|\s(?:<[^>]*>)*\Z", re.IGNORECASE)
 ESCAPEMENT_TOKEN_RE = re.compile(r"\[\[WA-ESC:([a-zA-Z0-9]+):(\d+):(\d+)\]\]")
 
 
@@ -391,9 +363,7 @@ def hold_run_starts(html: str, nonce: str) -> tuple[str, bool]:
 # HTMLParser::ScanText (svtools/source/svhtml/parhtml.cxx:463,751) passes sal_uInt32 code
 # points to linguistic::IsControlChar(sal_Unicode) (include/svl/lngmisc.hxx:40), truncating
 # to 16 bits and dropping astral characters whose low 16 bits are < 0x20 (such as U+2000B).
-_ASTRAL_LOW_CONTROL_RE = re.compile(
-    "[" + "".join(f"{chr(p << 16)}-{chr((p << 16) | 0x1F)}" for p in range(1, 17)) + "]"
-)
+_ASTRAL_LOW_CONTROL_RE = re.compile("[" + "".join(f"{chr(p << 16)}-{chr((p << 16) | 0x1F)}" for p in range(1, 17)) + "]")
 ASTRAL_TOKEN_RE = re.compile(r"\[\[WA-CHR:([a-zA-Z0-9]+):([0-9a-fA-F]+)\]\]")
 _ASTRAL_SKIP_TAGS = frozenset({"script", "style"})
 
@@ -427,9 +397,7 @@ class _AstralCharMarker(xhtml_post.HtmlPassthroughParser):
     def handle_data(self, data: str) -> None:
         if self._skip_depth == 0 and _ASTRAL_LOW_CONTROL_RE.search(data):
             self.marked = True
-            self._out.append(
-                _ASTRAL_LOW_CONTROL_RE.sub(lambda m: f"{self._prefix}{ord(m.group(0)):x}]]", data)
-            )
+            self._out.append(_ASTRAL_LOW_CONTROL_RE.sub(lambda m: f"{self._prefix}{ord(m.group(0)):x}]]", data))
             return
         super().handle_data(data)
 
@@ -491,10 +459,7 @@ class PreparedBookmarks(NamedTuple):
 
 
 def _strip_named_attrs(start_tag: str, names: frozenset[str]) -> str:
-    return _ATTR_STRIP_RE.sub(
-        lambda m: "" if m.group(1).lower() in names else m.group(0),
-        start_tag,
-    )
+    return _ATTR_STRIP_RE.sub(lambda m: "" if m.group(1).lower() in names else m.group(0), start_tag)
 
 
 _DropKind = Literal["struck", "duplicate"]
@@ -502,13 +467,7 @@ _DropKind = Literal["struck", "duplicate"]
 
 @final
 class _BookmarkImportRewriter(xhtml_post.HtmlPassthroughParser):
-    def __init__(
-        self,
-        nonce: str,
-        remaining_ends: dict[str, int],
-        is_existing: Callable[[str], bool] | None,
-        struck_bookmarks: frozenset[str] = frozenset(),
-    ) -> None:
+    def __init__(self, nonce: str, remaining_ends: dict[str, int], is_existing: Callable[[str], bool] | None, struck_bookmarks: frozenset[str] = frozenset()) -> None:
         super().__init__()
         self._nonce = nonce
         self._remaining_ends = remaining_ends
@@ -608,11 +567,7 @@ class _BookmarkImportRewriter(xhtml_post.HtmlPassthroughParser):
         if t == "a" and "href" not in attr_map:
             bm_id = attr_map.get("id", "")
             drop_kind = self._drop_kind(bm_id)
-            is_range = (
-                bool(bm_id)
-                and drop_kind in (None, "struck")
-                and self._remaining_ends.get(bm_id, 0) > 0
-            )
+            is_range = bool(bm_id) and drop_kind in (None, "struck") and self._remaining_ends.get(bm_id, 0) > 0
             if drop_kind is not None or is_range:
                 self._pending_anchor = (raw, attrs, bm_id, drop_kind, is_range)
                 return
@@ -680,13 +635,7 @@ class _BookmarkEndCounter(xhtml_post.HtmlPassthroughParser):
     handle_startendtag = handle_starttag
 
 
-def prepare_bookmarks_for_import(
-    html: str,
-    nonce: str,
-    *,
-    is_existing_bookmark: Callable[[str], bool] | None = None,
-    struck_bookmarks: frozenset[str] = frozenset(),
-) -> PreparedBookmarks:
+def prepare_bookmarks_for_import(html: str, nonce: str, *, is_existing_bookmark: Callable[[str], bool] | None = None, struck_bookmarks: frozenset[str] = frozenset()) -> PreparedBookmarks:
     """Tokenize range bookmarks and drop colliding or struck-text bookmark ids.
 
     When a name in *struck_bookmarks* (Track Changes on) still exists on the struck old text and
@@ -713,17 +662,10 @@ def prepare_bookmarks_for_import(
         counter.feed(html)
         counter.close()
         remaining_ends = counter.counts
-    rewriter = _BookmarkImportRewriter(
-        nonce, remaining_ends, is_existing_bookmark, struck_bookmarks=struck_bookmarks
-    )
+    rewriter = _BookmarkImportRewriter(nonce, remaining_ends, is_existing_bookmark, struck_bookmarks=struck_bookmarks)
     rewriter.feed(html)
     rewriter.close()
-    return PreparedBookmarks(
-        rewriter.result(),
-        rewriter.ranges,
-        rewriter.dropped_duplicates,
-        frozenset(rewriter.claimed),
-    )
+    return PreparedBookmarks(rewriter.result(), rewriter.ranges, rewriter.dropped_duplicates, frozenset(rewriter.claimed))
 
 
 def parse_html_fragment_list(text: str) -> list[Any] | None:

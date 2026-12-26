@@ -19,11 +19,7 @@ import pytest
 from unittest.mock import MagicMock, patch
 from plugin.writer.page import PageGetStyleProperties
 from plugin.doc.text_helpers import _STYLE_KEEPALIVE
-from plugin.writer.styles import (
-    StyleList, StyleGetInfo,
-    StyleCreate, StyleClone, StyleImport, StyleUpdate,
-    close_style_names,
-)
+from plugin.writer.styles import StyleList, StyleGetInfo, StyleCreate, StyleClone, StyleImport, StyleUpdate, close_style_names
 from plugin.tests.testing_utils import DisposedException, TestingFactory, WriterDocStub
 from tests.uno_fakes import FakeLineSpacing
 
@@ -98,11 +94,7 @@ def test_list_styles_filtering():
         "Standard": create_mock_style("Standard", is_in_use=True, is_physical=True, category=0),
         "Default Paragraph Style": create_mock_style("Default Paragraph Style", is_in_use=False, is_physical=True, category=0),
     }
-    mock_ctx = _ctx_with_families(
-        ParagraphStyles=_style_family(styles_data),
-        CharacterStyles=_style_family({}),
-        PageStyles=_style_family({}),
-    )
+    mock_ctx = _ctx_with_families(ParagraphStyles=_style_family(styles_data), CharacterStyles=_style_family({}), PageStyles=_style_family({}))
 
     tool = StyleList()
 
@@ -136,11 +128,7 @@ def test_list_styles_filters_hidden_style():
     """Styles with UNO property Hidden=True must be filtered out by the auto filter."""
     visible = create_mock_style("VisibleStyle", is_in_use=True)
     hidden = create_mock_style("HiddenStyle", is_in_use=True, is_hidden=True)
-    mock_ctx = _ctx_with_families(
-        ParagraphStyles=_style_family({"VisibleStyle": visible, "HiddenStyle": hidden}),
-        CharacterStyles=_style_family({}),
-        PageStyles=_style_family({}),
-    )
+    mock_ctx = _ctx_with_families(ParagraphStyles=_style_family({"VisibleStyle": visible, "HiddenStyle": hidden}), CharacterStyles=_style_family({}), PageStyles=_style_family({}))
     res = StyleList().execute(mock_ctx, family="ParagraphStyles")
     assert res["status"] == "ok"
     names = [s["name"] for s in res["styles"]]
@@ -185,14 +173,7 @@ def test_get_style_info():
 def test_get_style_info_para_adjust_is_word():
     """Inspect must use the same ParaAdjust words as style_update."""
     style = create_mock_style("Text body", is_in_use=True)
-    props = {
-        "DisplayName": "Text body",
-        "IsPhysical": True,
-        "IsHidden": False,
-        "ParentStyle": "Default",
-        "Category": 0,
-        "ParaAdjust": 2,
-    }
+    props = {"DisplayName": "Text body", "IsPhysical": True, "IsHidden": False, "ParentStyle": "Default", "Category": 0, "ParaAdjust": 2}
     style.getPropertyValue.side_effect = lambda p: props.get(p)
     style.getParentStyle.return_value = "Default"
     family = _style_family({"Text body": style})
@@ -204,28 +185,13 @@ def test_get_style_info_para_adjust_is_word():
     assert res["ParaAdjust"] == "justify"
 
 
-@pytest.mark.parametrize(
-    "raw_adjust, expected",
-    [
-        (5, "start"),
-        (6, "end"),
-        (MagicMock(value="START"), "start"),
-        (MagicMock(value="END"), "end"),
-    ],
-)
+@pytest.mark.parametrize("raw_adjust, expected", [(5, "start"), (6, "end"), (MagicMock(value="START"), "start"), (MagicMock(value="END"), "end")])
 def test_get_style_info_para_adjust_start_and_end(raw_adjust, expected):
     """ParaAdjust START (5) and END (6) read back as 'start'/'end', and write back as 5/6."""
     from plugin.writer.style_values import para_adjust_to_uno
 
     style = create_mock_style("Standard", is_in_use=True)
-    props = {
-        "DisplayName": "Standard",
-        "IsPhysical": True,
-        "IsHidden": False,
-        "ParentStyle": "Default",
-        "Category": 0,
-        "ParaAdjust": raw_adjust,
-    }
+    props = {"DisplayName": "Standard", "IsPhysical": True, "IsHidden": False, "ParentStyle": "Default", "Category": 0, "ParaAdjust": raw_adjust}
     style.getPropertyValue.side_effect = lambda p: props.get(p)
     style.getParentStyle.return_value = "Default"
     family = _style_family({"Standard": style})
@@ -353,8 +319,7 @@ def test_create_style_rejects_para_adjust_integer():
     family = _style_family({"Standard": MagicMock()})
     mock_ctx = _ctx_with_families(ParagraphStyles=family)
 
-    res = StyleCreate().execute(
-        mock_ctx, style="NewStyle", family="ParagraphStyles", parent_style="Standard", property_updates={"ParaAdjust": 3})
+    res = StyleCreate().execute(mock_ctx, style="NewStyle", family="ParagraphStyles", parent_style="Standard", property_updates={"ParaAdjust": 3})
 
     assert res["status"] == "error"
     assert "justify" in res["message"] or "center" in res["message"]
@@ -391,11 +356,7 @@ def test_create_style_conditional_failure_rolls_back():
 
     tool = StyleCreate()
     rules = [{"context": "Table", "target_style": "Heading 1"}]
-    with (
-        patch.object(styles_mod.uno, "createUnoStruct", return_value=nv_instance),
-        patch.object(styles_mod.uno, "invoke", side_effect=RuntimeError("Boom")),
-        patch.object(styles_mod.uno, "Any", side_effect=lambda t, v: (t, v)),
-    ):
+    with patch.object(styles_mod.uno, "createUnoStruct", return_value=nv_instance), patch.object(styles_mod.uno, "invoke", side_effect=RuntimeError("Boom")), patch.object(styles_mod.uno, "Any", side_effect=lambda t, v: (t, v)):
         res = tool.execute(mock_ctx, style="CondStyle", family="ParagraphStyles", conditional_rules=rules)
 
     assert res["status"] == "error"
@@ -489,6 +450,7 @@ def test_clone_paragraph_style_copies_parent_follow_and_direct():
 
 # ---- 8) recoverable error messages ----------------------------------------------
 
+
 def test_style_color_par_back_and_automatic():
     style = MagicMock()
     fam = _style_family({"MyStyle": style})
@@ -541,6 +503,7 @@ def test_style_update_char_posture_range():
 
 def test_style_get_info_char_posture_and_line_spacing():
     from types import SimpleNamespace
+
     style = MagicMock()
     enum_slant = SimpleNamespace(value="ITALIC", __module__="uno")
     spacing_struct = FakeLineSpacing()
@@ -573,9 +536,11 @@ def test_create_style_does_not_insert_when_a_property_fails():
     fam = _style_family({})
     ctx = _ctx_with_families(ParagraphStyles=fam)
     style_instance = MagicMock()
+
     def fail_prop(k, v):
         if k == "CharWeight":
             raise RuntimeError("UNO error setting CharWeight")
+
     style_instance.setPropertyValue.side_effect = fail_prop
     ctx.doc.createInstance = MagicMock(return_value=style_instance)
 
@@ -620,10 +585,7 @@ def test_style_update_rejects_nondict_and_empty():
 
     ctx = _ctx_with_families(ParagraphStyles=_style_family({"MyStyle": MagicMock()}))
 
-    prep = prepare_tool_call(
-        StyleUpdate(), SimpleNamespace(doc_type="writer", caller="test"), "style_update",
-        {"style": "MyStyle", "family": "ParagraphStyles", "property_updates": ["CharWeight"]},
-    )
+    prep = prepare_tool_call(StyleUpdate(), SimpleNamespace(doc_type="writer", caller="test"), "style_update", {"style": "MyStyle", "family": "ParagraphStyles", "property_updates": ["CharWeight"]})
     assert prep.error is not None
     assert "property_updates" in prep.error["message"]
 
@@ -671,15 +633,7 @@ def test_import_styles_rejects_relative_and_missing(mock_ctx):
 @pytest.mark.parametrize("overwrite", [True, False])
 @patch("os.path.isfile", return_value=True)
 def test_import_styles_rejects_all_categories_false(mock_isfile, mock_ctx, overwrite):
-    res = StyleImport().execute(
-        mock_ctx,
-        path=os.path.abspath("/path/to/doc.ott"),
-        overwrite=overwrite,
-        load_paragraph_styles=False,
-        load_page_styles=False,
-        load_frame_styles=False,
-        load_numbering_styles=False,
-    )
+    res = StyleImport().execute(mock_ctx, path=os.path.abspath("/path/to/doc.ott"), overwrite=overwrite, load_paragraph_styles=False, load_page_styles=False, load_frame_styles=False, load_numbering_styles=False)
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
     assert "at least one style type" in res["message"]
@@ -689,10 +643,7 @@ def test_import_styles_rejects_all_categories_false(mock_isfile, mock_ctx, overw
 @pytest.mark.parametrize("ext", [".txt", ".doc", ".fodt", ".DOCX"])
 @patch("os.path.isfile", return_value=True)
 def test_import_styles_rejects_unsupported_extension(mock_isfile, mock_ctx, ext):
-    res = StyleImport().execute(
-        mock_ctx,
-        path=os.path.abspath(f"/path/to/template{ext}"),
-    )
+    res = StyleImport().execute(mock_ctx, path=os.path.abspath(f"/path/to/template{ext}"))
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
     assert ".odt and .ott" in res["message"]
@@ -866,10 +817,7 @@ def test_missing_style_error_attaches_replay_only_for_single_close_name():
     res = missing_style_error(tool, "heading 1", "ParagraphStyles", style_family, replay=replay)
     assert res["status"] == "error"
     assert res["code"] == "STYLE_NOT_FOUND"
-    assert res.get("suggested_call") == {
-        "tool": "apply_style",
-        "arguments": {"style": "Heading 1", "target": "search", "old_content": "x"},
-    }
+    assert res.get("suggested_call") == {"tool": "apply_style", "arguments": {"style": "Heading 1", "target": "search", "old_content": "x"}}
 
     # Case 2: replay is None -> no suggested_call
     res_no_replay = missing_style_error(tool, "heading 1", "ParagraphStyles", style_family, replay=None)
@@ -893,12 +841,7 @@ def test_style_update_maps_para_adjust_start_to_left_when_enum_missing():
     family = _style_family({"MyStyle": style})
     mock_ctx = _ctx_with_families(ParagraphStyles=family)
     with patch.object(sys.modules["uno"], "Enum", side_effect=runtime_exc("unknown", None)):
-        res = StyleUpdate().execute(
-            mock_ctx,
-            style="MyStyle",
-            family="ParagraphStyles",
-            property_updates={"ParaAdjust": "start"},
-        )
+        res = StyleUpdate().execute(mock_ctx, style="MyStyle", family="ParagraphStyles", property_updates={"ParaAdjust": "start"})
     assert res["status"] == "ok"
     style.setPropertyValue.assert_called_once_with("ParaAdjust", 0)
     assert res["after"]["ParaAdjust"] == "left"

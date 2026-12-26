@@ -163,13 +163,7 @@ class ModuleLoader:
                 if candidates:
                     module_class = candidates[0]
                     if len(candidates) > 1:
-                        log.warning(
-                            "Module %s exposes %d ModuleBase subclasses (%s); using %s",
-                            name,
-                            len(candidates),
-                            ", ".join(c.__name__ for c in candidates),
-                            module_class.__name__,
-                        )
+                        log.warning("Module %s exposes %d ModuleBase subclasses (%s); using %s", name, len(candidates), ", ".join(c.__name__ for c in candidates), module_class.__name__)
 
                 if module_class:
                     mod = module_class()

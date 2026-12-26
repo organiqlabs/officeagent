@@ -37,11 +37,7 @@ from plugin.framework.uno_context import uno_any
 log = logging.getLogger("writeragent.writer")
 
 
-FONT_SLANT_TO_INT: dict[str, int] = {
-    "none": 0,
-    "oblique": 1,
-    "italic": 2,
-}
+FONT_SLANT_TO_INT: dict[str, int] = {"none": 0, "oblique": 1, "italic": 2}
 
 
 def convert_direct_properties(updates: dict[str, Any]) -> dict[str, Any]:
@@ -65,21 +61,10 @@ def set_cursor_properties(cursor: Any, updates: dict[str, Any]) -> None:
             cursor.setPropertyValues(names, raw_values)
     except Exception as exc:
         reraise_if_disposed(exc)
-        raise ValueError(
-            "LibreOffice rejected the values for %s: %s" % (", ".join(names), exc)
-        ) from exc
+        raise ValueError("LibreOffice rejected the values for %s: %s" % (", ".join(names), exc)) from exc
 
 
-BORDER_PROPERTIES = (
-    "LeftBorder",
-    "RightBorder",
-    "TopBorder",
-    "BottomBorder",
-    "CharLeftBorder",
-    "CharRightBorder",
-    "CharTopBorder",
-    "CharBottomBorder",
-)
+BORDER_PROPERTIES = ("LeftBorder", "RightBorder", "TopBorder", "BottomBorder", "CharLeftBorder", "CharRightBorder", "CharTopBorder", "CharBottomBorder")
 
 
 # ParaAdjust 0/1/2/3 is hostile (1 is right, 2 is justify, 3 is center), so the
@@ -88,13 +73,8 @@ BORDER_PROPERTIES = (
 # (editeng/source/items/paraitem.cxx) silently ignores 5 and 6, so the schema
 # does not offer them and para_adjust_to_uno falls back to left/right there.
 _PARA_ADJUST_TO_UNO = {"left": 0, "right": 1, "justify": 2, "center": 3, "start": 5, "end": 6}
-_PARA_ADJUST_FROM_INT = {
-    0: "left", 1: "right", 2: "justify", 3: "center", 4: "justify", 5: "start", 6: "end",
-}
-_PARA_ADJUST_FROM_ENUM = {
-    "LEFT": "left", "RIGHT": "right", "BLOCK": "justify",
-    "CENTER": "center", "STRETCH": "justify", "START": "start", "END": "end",
-}
+_PARA_ADJUST_FROM_INT = {0: "left", 1: "right", 2: "justify", 3: "center", 4: "justify", 5: "start", 6: "end"}
+_PARA_ADJUST_FROM_ENUM = {"LEFT": "left", "RIGHT": "right", "BLOCK": "justify", "CENTER": "center", "STRETCH": "justify", "START": "start", "END": "end"}
 
 
 def _has_paragraph_adjust(name: str) -> bool:
@@ -120,10 +100,7 @@ def para_adjust_to_uno(value: Any) -> int:
                 # Matches pre-26.2 ODF import (xmloff adjushdl.cxx); RTL paragraphs still get left, as old LO did.
                 return _PARA_ADJUST_TO_UNO["left" if key == "start" else "right"]
             return _PARA_ADJUST_TO_UNO[key]
-    raise ValueError(
-        "ParaAdjust must be one of left, center, right, justify "
-        "(not 0/1/2/3 — 1 is right, 2 is justify, 3 is center), got %r" % (value,)
-    )
+    raise ValueError("ParaAdjust must be one of left, center, right, justify (not 0/1/2/3 — 1 is right, 2 is justify, 3 is center), got %r" % (value,))
 
 
 def _para_adjust_from_uno(raw: Any | None) -> str | None:
@@ -186,22 +163,12 @@ def schema_prop_value(prop_name: str, raw: Any) -> Any:
 # so a dict would raise "AttributeError: 'dict' object has no attribute 'getTypes'" and
 # fail the whole update. Line spacing is the one users hit — it is the only way
 # to set 1.5 lines or an exact leading on a style.
-STRUCT_PROPERTIES = {
-    "ParaLineSpacing": "com.sun.star.style.LineSpacing",
-    "DropCapFormat": "com.sun.star.style.DropCapFormat",
-    **{b: "com.sun.star.table.BorderLine2" for b in BORDER_PROPERTIES},
-    "ParaTabStops": "com.sun.star.style.TabStop",
-}
+STRUCT_PROPERTIES = {"ParaLineSpacing": "com.sun.star.style.LineSpacing", "DropCapFormat": "com.sun.star.style.DropCapFormat", **{b: "com.sun.star.table.BorderLine2" for b in BORDER_PROPERTIES}, "ParaTabStops": "com.sun.star.style.TabStop"}
 
 
 # com.sun.star.style.LineSpacingMode. Models write the word far more often than
 # the number, and the number alone is unreadable in a tool call.
-_LINE_SPACING_MODES = {
-    "prop": 0, "proportional": 0, "percent": 0,
-    "minimum": 1, "min": 1,
-    "leading": 2,
-    "fix": 3, "exact": 3,
-}
+_LINE_SPACING_MODES = {"prop": 0, "proportional": 0, "percent": 0, "minimum": 1, "min": 1, "leading": 2, "fix": 3, "exact": 3}
 
 
 # Field lists for reading a struct back as JSON. A UNO struct is not JSON-serializable:
@@ -209,8 +176,7 @@ _LINE_SPACING_MODES = {
 _STRUCT_FIELDS = {
     "com.sun.star.style.LineSpacing": ("Mode", "Height"),
     "com.sun.star.style.DropCapFormat": ("Lines", "Count", "Distance"),
-    "com.sun.star.table.BorderLine2": (
-        "Color", "InnerLineWidth", "OuterLineWidth", "LineDistance", "LineStyle", "LineWidth"),
+    "com.sun.star.table.BorderLine2": ("Color", "InnerLineWidth", "OuterLineWidth", "LineDistance", "LineStyle", "LineWidth"),
     "com.sun.star.style.TabStop": ("Position", "Alignment", "DecimalChar", "FillChar"),
 }
 _LINE_SPACING_MODE_WORDS = {0: "prop", 1: "minimum", 2: "leading", 3: "fix"}
@@ -271,10 +237,7 @@ def _struct_field_value(struct_name: str, field: str, value: Any) -> Any:
     if struct_name == "com.sun.star.style.LineSpacing" and field == "Mode" and isinstance(value, str):
         mode = _LINE_SPACING_MODES.get(value.strip().lower())
         if mode is None:
-            raise ValueError(
-                "ParaLineSpacing Mode must be one of prop, minimum, leading, fix "
-                "(or the UNO integer), got %r" % (value,)
-            )
+            raise ValueError("ParaLineSpacing Mode must be one of prop, minimum, leading, fix (or the UNO integer), got %r" % (value,))
         return mode
     return value
 
@@ -282,10 +245,7 @@ def _struct_field_value(struct_name: str, field: str, value: Any) -> Any:
 def dict_to_uno_struct(prop_name: str, struct_name: str, value: Any) -> Any:
     """Build a UNO struct from a plain dict."""
     if not isinstance(value, dict):
-        raise ValueError(
-            "%s takes an object of fields, e.g. {\"Mode\": \"prop\", \"Height\": 150}, got %r"
-            % (prop_name, value)
-        )
+        raise ValueError('%s takes an object of fields, e.g. {"Mode": "prop", "Height": 150}, got %r' % (prop_name, value))
     try:
         struct = cast("Any", uno.createUnoStruct(struct_name))
     except Exception as e:
@@ -295,11 +255,7 @@ def dict_to_uno_struct(prop_name: str, struct_name: str, value: Any) -> Any:
     fields.update(value)
     for field, raw in fields.items():
         if not hasattr(struct, str(field)):
-            raise ValueError(
-                "%s has no field %r. Fields for %s: %s"
-                % (prop_name, field, struct_name,
-                   ", ".join(sorted(n for n in dir(struct) if not n.startswith("_"))))
-            )
+            raise ValueError("%s has no field %r. Fields for %s: %s" % (prop_name, field, struct_name, ", ".join(sorted(n for n in dir(struct) if not n.startswith("_")))))
         converted = _struct_field_value(struct_name, str(field), raw)
         converted = _coerce_uno_field(struct, str(field), converted)
         try:

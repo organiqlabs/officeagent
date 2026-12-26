@@ -5,11 +5,7 @@ from __future__ import annotations
 import time
 
 from plugin.framework.client.auth import AuthError
-from plugin.framework.client.model_fetcher import (
-    fetch_catalog_json,
-    parse_v1_models_response,
-    v1_models_request,
-)
+from plugin.framework.client.model_fetcher import fetch_catalog_json, parse_v1_models_response, v1_models_request
 from plugin.framework.errors import NetworkError
 from plugin.framework.i18n import _
 
@@ -46,14 +42,7 @@ def check_endpoint_connection(endpoint: str, api_key: str = "") -> tuple[bool, s
 
     start_time = time.monotonic()
     try:
-        data = fetch_catalog_json(
-            endpoint,
-            models_url,
-            api_key,
-            timeout=_CHECK_TIMEOUT_SEC,
-            connect_timeout=_CHECK_TIMEOUT_SEC,
-            shared=False,
-        )
+        data = fetch_catalog_json(endpoint, models_url, api_key, timeout=_CHECK_TIMEOUT_SEC, connect_timeout=_CHECK_TIMEOUT_SEC, shared=False)
         elapsed_ms = int((time.monotonic() - start_time) * 1000)
         models = parse_v1_models_response(data) or []
 

@@ -40,20 +40,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-_OPS: list[str] = [
-    "NONE",
-    "EQUAL",
-    "NOT_EQUAL",
-    "GREATER",
-    "GREATER_EQUAL",
-    "LESS",
-    "LESS_EQUAL",
-    "BETWEEN",
-    "NOT_BETWEEN",
-    "FORMULA",
-    "DUPLICATE",
-    "NOT_DUPLICATE",
-]
+_OPS: list[str] = ["NONE", "EQUAL", "NOT_EQUAL", "GREATER", "GREATER_EQUAL", "LESS", "LESS_EQUAL", "BETWEEN", "NOT_BETWEEN", "FORMULA", "DUPLICATE", "NOT_DUPLICATE"]
 
 
 def _entry_to_dict(entry: Any, idx: int) -> dict[str, Any]:
@@ -195,15 +182,7 @@ class AddConditionalFormat(ToolCalcConditionalBase):
 
         cell_styles = ctx.doc.getStyleFamilies().getByName("CellStyles")
         if style_name and not cell_styles.hasByName(style_name):
-            return self._tool_error(
-                f"Unknown cell style '{style_name}'.",
-                code="INVALID_STYLE",
-                **name_miss_details(
-                    style_name,
-                    list(cell_styles.getElementNames()),
-                    "style_list with family='CellStyles'",
-                ),
-            )
+            return self._tool_error(f"Unknown cell style '{style_name}'.", code="INVALID_STYLE", **name_miss_details(style_name, list(cell_styles.getElementNames()), "style_list with family='CellStyles'"))
 
         # Resolve the target range and check protection before creating an inline
         # style so an invalid range or protected sheet leaves no orphan style.
@@ -243,11 +222,7 @@ class AddConditionalFormat(ToolCalcConditionalBase):
         formula1 = to_api(ctx.doc, formula1, addr)
         formula2 = to_api(ctx.doc, formula2, addr)
 
-        props = [
-            create_property_value("Operator", idx),
-            create_property_value("Formula1", formula1),
-            create_property_value("SourcePosition", addr),
-        ]
+        props = [create_property_value("Operator", idx), create_property_value("Formula1", formula1), create_property_value("SourcePosition", addr)]
         if formula2:
             props.append(create_property_value("Formula2", formula2))
         props.append(create_property_value("StyleName", resolved_style))

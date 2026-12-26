@@ -55,11 +55,7 @@ class SetSpeakerNotes(ToolDrawSpeakerNotesBase):
         def _notes_unavailable_error() -> dict[str, Any]:
             notes_page = uno_read(lambda: page.getNotesPage(), None)
             detail = "no notes page" if notes_page is None else "a notes page but no notes body (no NotesShape)"
-            return self._tool_error(
-                "Slide %d has %s." % (actual_idx, detail),
-                code="NOTES_UNAVAILABLE",
-                page=actual_idx,
-            )
+            return self._tool_error("Slide %d has %s." % (actual_idx, detail), code="NOTES_UNAVAILABLE", page=actual_idx)
 
         if append:
             existing = notes_text(page)

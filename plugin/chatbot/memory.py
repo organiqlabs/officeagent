@@ -104,13 +104,7 @@ class MemoryStore:
             try:
                 new_content = "" if not parsed else json.dumps(parsed, indent=2, ensure_ascii=False)
                 if len(new_content) > CHAT_DOCUMENT_CONTEXT_MAX_CHARS and len(new_content) > len(current):
-                    return {
-                        "status": "error",
-                        "message": (
-                            f"User memory would exceed maximum size limit ({len(new_content)} > "
-                            f"{CHAT_DOCUMENT_CONTEXT_MAX_CHARS} characters); left unchanged."
-                        ),
-                    }
+                    return {"status": "error", "message": (f"User memory would exceed maximum size limit ({len(new_content)} > {CHAT_DOCUMENT_CONTEXT_MAX_CHARS} characters); left unchanged.")}
 
                 if new_content == current:
                     return {"status": "ok", "message": f"Memory for '{key}' is already up to date."}
@@ -206,10 +200,7 @@ class MemoryTool(ToolBase):
     """Persistent file-backed memory for the agent (USER profile)."""
 
     name: str | None = "memory_upsert"
-    description: str = (
-        "Persistent memory stored as a JSON object. Stores user profile, preferences, and durable facts "
-        "using short stable keys. Dotted keys nest (e.g. 'writing.tone'). To delete a memory, set content to an empty string."
-    )
+    description: str = "Persistent memory stored as a JSON object. Stores user profile, preferences, and durable facts using short stable keys. Dotted keys nest (e.g. 'writing.tone'). To delete a memory, set content to an empty string."
     uno_services: list[str] | None = None
     tier: str = "core"
     is_mutation: bool | None = False

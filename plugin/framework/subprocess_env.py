@@ -1,15 +1,13 @@
 # WriterAgent - subprocess environment scrubbing (framework; no application imports)
 """Strip credentials and LibreOffice Python overrides from child process environments."""
+
 from __future__ import annotations
 
 import subprocess
 import sys
 from typing import Any
 
-from plugin.framework.deal_shim import (
-    deal,
-    inverse_ensure,
-)
+from plugin.framework.deal_shim import deal, inverse_ensure
 
 
 def get_subprocess_creationflags() -> dict[str, Any]:
@@ -21,49 +19,9 @@ def get_subprocess_creationflags() -> dict[str, Any]:
 
 # --- Subprocess environment ---
 
-_BLOCKED_ENV_TOKENS = frozenset(
-    {
-        "KEY",
-        "KEYS",
-        "TOKEN",
-        "TOKENS",
-        "SECRET",
-        "SECRETS",
-        "PASSWORD",
-        "PASSWORDS",
-        "PASSWD",
-        "PASSPHRASE",
-        "PASSPHRASES",
-        "PAT",
-        "PWD",
-        "CREDENTIAL",
-        "CREDENTIALS",
-        "AUTH",
-        "AUTHORIZATION",
-        "WEBHOOK",
-        "WEBHOOKS",
-        "KEYRING",
-        "KEYFILE",
-        "KEYSTORE",
-        "KEYTAB",
-    }
-)
+_BLOCKED_ENV_TOKENS = frozenset({"KEY", "KEYS", "TOKEN", "TOKENS", "SECRET", "SECRETS", "PASSWORD", "PASSWORDS", "PASSWD", "PASSPHRASE", "PASSPHRASES", "PAT", "PWD", "CREDENTIAL", "CREDENTIALS", "AUTH", "AUTHORIZATION", "WEBHOOK", "WEBHOOKS", "KEYRING", "KEYFILE", "KEYSTORE", "KEYTAB"})
 
-_GLUED_CREDENTIAL_TOKENS = frozenset(
-    {
-        "APIKEY",
-        "APITOKEN",
-        "SECRETKEY",
-        "ACCESSKEY",
-        "ACCESSKEYID",
-        "PRIVATEKEY",
-        "AUTHKEY",
-        "AUTHTOKEN",
-        "APPKEY",
-        "APPTOKEN",
-        "APISECRET",
-    }
-)
+_GLUED_CREDENTIAL_TOKENS = frozenset({"APIKEY", "APITOKEN", "SECRETKEY", "ACCESSKEY", "ACCESSKEYID", "PRIVATEKEY", "AUTHKEY", "AUTHTOKEN", "APPKEY", "APPTOKEN", "APISECRET"})
 
 # XAUTHORITY contains AUTH but is the X11 cookie path, not a credential name.
 # PWD is the shell cwd, not a password.
@@ -136,19 +94,8 @@ def _env_name_is_credential(name: str) -> bool:
 @deal.post(lambda result: isinstance(result, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in result.items()))
 @inverse_ensure(lambda base, result, keep=None: all(k.upper() not in _BLOCKED_ENV_EXACT or (keep is not None and k in keep) for k in result))
 @inverse_ensure(lambda base, result, keep=None: all(not _env_name_is_credential(k) for k in result))
-@deal.ensure(
-    lambda base, result, keep=None: base is None
-    or (
-        result.get("PYTHONIOENCODING") == "utf-8"
-        and result.get("PYTHONUTF8") == "1"
-        and result.get("PYTHONDONTWRITEBYTECODE") == "1"
-    )
-)
-def scrub_subprocess_env(
-    base: dict[str, str] | None,
-    *,
-    keep: tuple[str, ...] | None = None,
-) -> dict[str, str]:
+@deal.ensure(lambda base, result, keep=None: base is None or (result.get("PYTHONIOENCODING") == "utf-8" and result.get("PYTHONUTF8") == "1" and result.get("PYTHONDONTWRITEBYTECODE") == "1"))
+def scrub_subprocess_env(base: dict[str, str] | None, *, keep: tuple[str, ...] | None = None) -> dict[str, str]:
     """Drop likely-secret vars and LO Python overrides from the environment passed to venv Python.
 
     Only ``base is None`` returns {}. An empty dict still receives the UTF-8

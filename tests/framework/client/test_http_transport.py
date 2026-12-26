@@ -7,15 +7,7 @@ import pytest
 from plugin.framework.client.http_transport import _ERROR_BODY_MAX_BYTES, LlmHttpTransport
 from plugin.framework.send_cancellation import SendCancellation
 
-from plugin.framework.client.request_controls import (
-    StreamOverload,
-    enable_local_unverified,
-    mark_host_sent,
-    remember_host_gap,
-    reset_host_pacing_for_tests,
-    reset_local_unverified_hosts_for_tests,
-    wait_host_gap,
-)
+from plugin.framework.client.request_controls import StreamOverload, enable_local_unverified, mark_host_sent, remember_host_gap, reset_host_pacing_for_tests, reset_local_unverified_hosts_for_tests, wait_host_gap
 from plugin.framework.errors import NetworkError
 from plugin.tests.testing_utils import cancelled_scope
 
@@ -29,16 +21,7 @@ def _reset_host_pacing():
     reset_local_unverified_hosts_for_tests()
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://localhost:1a34",
-        "https://localhost:70000",
-        "http://[::1",
-        "http://[::1]extra",
-        "http://[]/v1",
-    ],
-)
+@pytest.mark.parametrize("url", ["http://localhost:1a34", "https://localhost:70000", "http://[::1", "http://[::1]extra", "http://[]/v1"])
 def test_endpoint_parts_invalid_url_is_network_error(url: str):
     """``_endpoint_parts`` must map bad ports and malformed brackets to ``NetworkError``.
 
@@ -99,18 +82,12 @@ def test_transport_reuses_connection_and_reopens_on_endpoint_change():
     endpoint = {"url": "https://api.openai.com"}
     transport = LlmHttpTransport(lambda: endpoint["url"], lambda: 60)
 
-    with (
-        patch("http.client.HTTPSConnection") as mock_https,
-        patch("http.client.HTTPConnection") as mock_http,
-        patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_ssl,
-    ):
+    with patch("http.client.HTTPSConnection") as mock_https, patch("http.client.HTTPConnection") as mock_http, patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_ssl:
         conn1 = transport.get_connection()
         conn2 = transport.get_connection()
 
         assert conn1 is conn2
-        mock_https.assert_called_once_with(
-            "api.openai.com", 443, context=mock_ssl.return_value, timeout=LLM_CONNECT_TIMEOUT_SEC
-        )
+        mock_https.assert_called_once_with("api.openai.com", 443, context=mock_ssl.return_value, timeout=LLM_CONNECT_TIMEOUT_SEC)
 
         endpoint["url"] = "http://localhost:11434"
         conn3 = transport.get_connection()
@@ -123,11 +100,7 @@ def test_transport_reuses_connection_and_reopens_on_endpoint_change():
 def test_transport_local_cert_fallback_reopens_with_unverified_context():
     transport = LlmHttpTransport(lambda: "https://localhost:11434", lambda: 60)
 
-    with (
-        patch("http.client.HTTPSConnection") as mock_https,
-        patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_verified_ssl,
-        patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl,
-    ):
+    with patch("http.client.HTTPSConnection") as mock_https, patch("plugin.framework.client.http_transport.get_verified_ssl_context") as mock_verified_ssl, patch("plugin.framework.client.http_transport.get_unverified_ssl_context") as mock_unverified_ssl:
         transport.get_connection()
         assert mock_https.call_args_list[0].kwargs["context"] == mock_verified_ssl.return_value
 
@@ -142,12 +115,7 @@ def test_transport_non_local_cert_error_does_not_enable_local_fallback():
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 60)
 
     with pytest.raises(NetworkError):
-        transport.handle_connection_error(
-            ssl.SSLCertVerificationError("self-signed certificate"),
-            path="/v1/chat/completions",
-            retries_left=0,
-            retry_log_message="retry",
-        )
+        transport.handle_connection_error(ssl.SSLCertVerificationError("self-signed certificate"), path="/v1/chat/completions", retries_left=0, retry_log_message="retry")
 
 
 def test_transport_stop_checker_suppresses_retry():
@@ -155,13 +123,7 @@ def test_transport_stop_checker_suppresses_retry():
     transport._persistent_conn = MagicMock()
 
     with pytest.raises(NetworkError) as err:
-        transport.handle_connection_error(
-            OSError("closed by stop"),
-            path="/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            cancel=cancelled_scope(),
-        )
+        transport.handle_connection_error(OSError("closed by stop"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry", cancel=cancelled_scope())
 
     assert err.value.code == "STOPPED"
 
@@ -170,13 +132,7 @@ def test_transport_connection_retry_waits_with_backoff():
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 60)
     statuses: list[str] = []
     with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as wait:
-        transport.handle_connection_error(
-            OSError("reset"),
-            path="/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            status_callback=statuses.append,
-        )
+        transport.handle_connection_error(OSError("reset"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry", status_callback=statuses.append)
     wait.assert_called_once()
     assert len(statuses) == 1
 
@@ -185,14 +141,7 @@ def test_transport_stop_before_retry_does_not_emit_status():
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 60)
     statuses: list[str] = []
     with pytest.raises(NetworkError) as err:
-        transport.handle_connection_error(
-            OSError("closed by stop"),
-            path="/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            cancel=cancelled_scope(),
-            status_callback=statuses.append,
-        )
+        transport.handle_connection_error(OSError("closed by stop"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry", cancel=cancelled_scope(), status_callback=statuses.append)
     assert err.value.code == "STOPPED"
     assert statuses == []
 
@@ -201,12 +150,7 @@ def test_transport_connection_retry_stop_during_wait():
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 60)
     with patch("plugin.framework.client.http_transport.wait_abortable", return_value=False):
         with pytest.raises(NetworkError) as err:
-            transport.handle_connection_error(
-                OSError("reset"),
-                path="/v1/chat/completions",
-                retries_left=1,
-                retry_log_message="retry",
-            )
+            transport.handle_connection_error(OSError("reset"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry")
     assert err.value.code == "STOPPED"
 
 
@@ -215,12 +159,7 @@ def test_transport_send_uses_free_pacing_key_for_openrouter_free():
     mock_conn = MagicMock()
     transport.get_connection = lambda: mock_conn
     with patch("plugin.framework.client.http_transport.wait_host_gap", return_value=True) as wait:
-        transport.send(
-            "POST",
-            "/api/v1/chat/completions",
-            b'{"model": "openrouter/free"}',
-            headers={"Content-Type": "application/json"},
-        )
+        transport.send("POST", "/api/v1/chat/completions", b'{"model": "openrouter/free"}', headers={"Content-Type": "application/json"})
     wait.assert_called_once()
     assert wait.call_args[0][0] == "openrouter.ai:443:free"
 
@@ -232,13 +171,7 @@ def test_transport_send_stop_already_set_does_not_open_or_send():
     mock_conn.sock = None
     transport.get_connection = lambda: mock_conn
     with pytest.raises(NetworkError) as err:
-        transport.send(
-            "POST",
-            "/v1/chat/completions",
-            b"{}",
-            headers={"Content-Type": "application/json"},
-            cancel=cancelled_scope(),
-        )
+        transport.send("POST", "/v1/chat/completions", b"{}", headers={"Content-Type": "application/json"}, cancel=cancelled_scope())
     assert err.value.code == "STOPPED"
     mock_conn.connect.assert_not_called()
     mock_conn.request.assert_not_called()
@@ -272,13 +205,7 @@ def test_transport_stop_during_connect_does_not_wait_or_send():
     transport.get_connection = lambda: mock_conn
     try:
         with pytest.raises(NetworkError) as err:
-            transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b"{}",
-                headers={"Content-Type": "application/json"},
-                cancel=scope,
-            )
+            transport.send("POST", "/v1/chat/completions", b"{}", headers={"Content-Type": "application/json"}, cancel=scope)
         assert err.value.code == "STOPPED"
         assert time.monotonic() - t0 < 2
         mock_conn.request.assert_not_called()
@@ -305,12 +232,7 @@ def test_transport_connect_timeout_does_not_wait_for_read_budget():
     t0 = time.monotonic()
     try:
         with pytest.raises(TimeoutError):
-            transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b"{}",
-                headers={"User-Agent": "test"},
-            )
+            transport.send("POST", "/v1/chat/completions", b"{}", headers={"User-Agent": "test"})
         elapsed = time.monotonic() - t0
         assert elapsed < 2
         mock_conn.request.assert_not_called()
@@ -324,13 +246,7 @@ def test_transport_send_stop_on_open_socket_does_not_reconnect():
     mock_conn.sock = MagicMock()
     transport.get_connection = lambda: mock_conn
     with pytest.raises(NetworkError) as err:
-        transport.send(
-            "POST",
-            "/v1/chat/completions",
-            b"{}",
-            headers={"User-Agent": "test"},
-            cancel=cancelled_scope(),
-        )
+        transport.send("POST", "/v1/chat/completions", b"{}", headers={"User-Agent": "test"}, cancel=cancelled_scope())
     assert err.value.code == "STOPPED"
     mock_conn.connect.assert_not_called()
     mock_conn.request.assert_not_called()
@@ -352,12 +268,7 @@ def test_transport_send_applies_later_timeout_on_reused_socket():
     transport.get_connection = lambda: mock_conn
 
     def _send() -> None:
-        transport.send(
-            "POST",
-            "/v1/chat/completions",
-            b"{}",
-            headers={"User-Agent": "test"},
-        )
+        transport.send("POST", "/v1/chat/completions", b"{}", headers={"User-Agent": "test"})
 
     _send()
     assert mock_conn.timeout == 30
@@ -386,12 +297,7 @@ def test_transport_send_connects_with_short_timeout_then_raises_read_timeout():
 
     mock_conn.connect.side_effect = _connect
     transport.get_connection = lambda: mock_conn
-    transport.send(
-        "POST",
-        "/v1/chat/completions",
-        b"{}",
-        headers={"User-Agent": "test"},
-    )
+    transport.send("POST", "/v1/chat/completions", b"{}", headers={"User-Agent": "test"})
     assert timeouts_seen == [LLM_CONNECT_TIMEOUT_SEC]
     assert mock_conn.timeout == 120
     sock_after.settimeout.assert_called_with(120)
@@ -405,12 +311,7 @@ def test_transport_send_injects_user_agent():
     transport.get_connection = lambda: mock_conn
 
     # When sending with no User-Agent
-    transport.send(
-        "POST",
-        "/v1/chat/completions",
-        b"{}",
-        headers={"Content-Type": "application/json"},
-    )
+    transport.send("POST", "/v1/chat/completions", b"{}", headers={"Content-Type": "application/json"})
 
     mock_conn.request.assert_called_once()
     called_headers = mock_conn.request.call_args.kwargs["headers"]
@@ -423,17 +324,8 @@ def test_connection_error_backoff_uses_free_pacing_key_not_paid_host():
     from plugin.framework.client.request_controls import _host_gap_sec
 
     transport = LlmHttpTransport(lambda: "https://openrouter.ai/api/v1", lambda: 30)
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0),
-    ):
-        transport.handle_connection_error(
-            OSError("reset"),
-            path="/api/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            model="deepseek/deepseek-r1:free",
-        )
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0):
+        transport.handle_connection_error(OSError("reset"), path="/api/v1/chat/completions", retries_left=1, retry_log_message="retry", model="deepseek/deepseek-r1:free")
     assert _host_gap_sec.get("openrouter.ai:443:free") == 4.0
     assert "openrouter.ai:443" not in _host_gap_sec
 
@@ -442,31 +334,13 @@ def test_explicit_openrouter_flag_uses_free_key_on_custom_host():
     from plugin.framework.client.request_controls import _host_gap_sec
 
     t1 = LlmHttpTransport(lambda: "https://proxy.example/v1", lambda: 30, openrouter_getter=lambda: True)
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0),
-    ):
-        t1.handle_connection_error(
-            OSError("reset"),
-            path="/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            model="x:free",
-        )
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0):
+        t1.handle_connection_error(OSError("reset"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry", model="x:free")
     assert _host_gap_sec.get("proxy.example:443:free") == 4.0
 
     t2 = LlmHttpTransport(lambda: "https://proxy.example/v1", lambda: 30)
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0),
-    ):
-        t2.handle_connection_error(
-            OSError("reset"),
-            path="/v1/chat/completions",
-            retries_left=1,
-            retry_log_message="retry",
-            model="x:free",
-        )
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0):
+        t2.handle_connection_error(OSError("reset"), path="/v1/chat/completions", retries_left=1, retry_log_message="retry", model="x:free")
     assert _host_gap_sec.get("proxy.example:443") == 4.0
 
 
@@ -482,13 +356,7 @@ def test_over_cap_retry_after_fails_without_sleep():
 
     with patch("plugin.framework.client.http_transport.wait_abortable") as mock_wait:
         with pytest.raises(NetworkError) as exc_info:
-            transport.handle_http_status(
-                response,
-                request_body=b'{"model":"gpt-4o"}',
-                path="/v1/chat/completions",
-                retries_left=2,
-                emitted_any=False,
-            )
+            transport.handle_http_status(response, request_body=b'{"model":"gpt-4o"}', path="/v1/chat/completions", retries_left=2, emitted_any=False)
         mock_wait.assert_not_called()
     assert exc_info.value.code == "HTTP_ERROR"
     assert _host_gap_sec.get("api.openai.com:443") == RETRY_MAX_DELAY_SEC
@@ -516,17 +384,8 @@ def test_retry_after_ms_used_when_retry_after_absent():
         recorded.append(retry_after_sec)
         return 0.0
 
-    with (
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=fake_backoff),
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as mock_wait,
-    ):
-        transport.handle_http_status(
-            response,
-            request_body=b'{"model":"gpt-4o"}',
-            path="/v1/chat/completions",
-            retries_left=2,
-            emitted_any=False,
-        )
+    with patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=fake_backoff), patch("plugin.framework.client.http_transport.wait_abortable", return_value=True) as mock_wait:
+        transport.handle_http_status(response, request_body=b'{"model":"gpt-4o"}', path="/v1/chat/completions", retries_left=2, emitted_any=False)
     mock_wait.assert_called_once()
     assert recorded == [2.0]
 
@@ -539,16 +398,8 @@ def test_localhost_ports_do_not_share_a_pacing_key():
     assert t1.pacing_key_for_model() == "localhost:11434"
     assert t2.pacing_key_for_model() == "localhost:1234"
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0),
-    ):
-        t1.handle_connection_error(
-            OSError("reset"),
-            path="/api/chat",
-            retries_left=1,
-            retry_log_message="retry",
-        )
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=4.0):
+        t1.handle_connection_error(OSError("reset"), path="/api/chat", retries_left=1, retry_log_message="retry")
     assert _host_gap_sec.get("localhost:11434") == 4.0
     assert "localhost:1234" not in _host_gap_sec
 
@@ -612,21 +463,14 @@ def test_error_body_read_failure_costs_one_retry(mode: str):
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 30)
     read_error = http.client.IncompleteRead(b"partial", 40)
     ok = _status_response(200, body=b'{"ok": true}', content_type="application/json")
-    sender, calls = _exchange_sender([
-        _status_response(500, read_error=read_error),
-        _status_response(500, read_error=read_error),
-        ok,
-    ])
+    sender, calls = _exchange_sender([_status_response(500, read_error=read_error), _status_response(500, read_error=read_error), ok])
     attempts: list[int] = []
 
     def _delay(*, attempt: int = 1, **_kwargs):
         attempts.append(attempt)
         return 0.0
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=_delay),
-    ):
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=_delay):
         if mode == "exchange":
             result = transport.exchange("GET", "/v1/models", None, {}, sender=sender, parse_json=True)
             assert result.parsed == {"ok": True}
@@ -643,15 +487,8 @@ def test_exchange_error_body_read_failures_stop_after_three_attempts():
 
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 30)
     read_error = ConnectionResetError("reset while reading error body")
-    sender, calls = _exchange_sender([
-        _status_response(503, read_error=read_error),
-        _status_response(503, read_error=http.client.IncompleteRead(b"", 8)),
-        _status_response(503, read_error=read_error),
-    ])
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=0.0),
-    ):
+    sender, calls = _exchange_sender([_status_response(503, read_error=read_error), _status_response(503, read_error=http.client.IncompleteRead(b"", 8)), _status_response(503, read_error=read_error)])
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", return_value=0.0):
         with pytest.raises(NetworkError) as err:
             transport.exchange("GET", "/v1/models", None, {}, sender=sender)
     assert err.value.code == "CONNECTION_ERROR"
@@ -663,9 +500,7 @@ def test_exchange_error_body_read_is_capped():
     response = MagicMock()
     response.status = 400
     response.reason = "Bad Request"
-    response.read = MagicMock(
-        side_effect=lambda amt=None: b'{"error":"x"}' + b" " * (amt or 50_000_000)
-    )
+    response.read = MagicMock(side_effect=lambda amt=None: b'{"error":"x"}' + b" " * (amt or 50_000_000))
     response.getheader.return_value = None
 
     def sender(method, path, body, headers, *, cancel=None, status_callback=None):
@@ -681,21 +516,14 @@ def test_exchange_connection_error_before_status_still_costs_one_retry():
     """A failure before any status is unchanged: each send still spends one attempt."""
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 30)
     ok = _status_response(200, body=b"audio", content_type="audio/mpeg")
-    sender, calls = _exchange_sender([
-        TimeoutError("timed out"),
-        ConnectionResetError("reset"),
-        ok,
-    ])
+    sender, calls = _exchange_sender([TimeoutError("timed out"), ConnectionResetError("reset"), ok])
     attempts: list[int] = []
 
     def _delay(*, attempt: int = 1, **_kwargs):
         attempts.append(attempt)
         return 0.0
 
-    with (
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=_delay),
-    ):
+    with patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=_delay):
         result = transport.exchange("POST", "/v1/audio/speech", b"{}", {}, sender=sender, parse_json=False)
     assert result.body == b"audio"
     assert calls["n"] == 3
@@ -709,14 +537,7 @@ def _open_socket():
     return socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        http.client.RemoteDisconnected("closed"),
-        BrokenPipeError("pipe"),
-        ConnectionResetError("reset"),
-    ],
-)
+@pytest.mark.parametrize("exc", [http.client.RemoteDisconnected("closed"), BrokenPipeError("pipe"), ConnectionResetError("reset")])
 def test_reused_socket_failure_before_response_resends_once(exc):
     """An already-open socket that dies before response bytes is resent once.
 
@@ -747,13 +568,7 @@ def test_reused_socket_failure_before_response_resends_once(exc):
     transport.get_connection = getter
     try:
         with patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
-            response = transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b'{"model":"gpt-4o"}',
-                {"Content-Type": "application/json"},
-                status_callback=statuses.append,
-            )
+            response = transport.send("POST", "/v1/chat/completions", b'{"model":"gpt-4o"}', {"Content-Type": "application/json"}, status_callback=statuses.append)
         assert response is ok
         assert len(conns) == 2
         assert statuses == []
@@ -786,13 +601,7 @@ def test_reused_socket_remote_disconnected_on_getresponse_resends_once():
     transport.get_connection = getter
     try:
         with patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
-            response = transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b'{"model":"gpt-4o"}',
-                {"User-Agent": "test"},
-                status_callback=statuses.append,
-            )
+            response = transport.send("POST", "/v1/chat/completions", b'{"model":"gpt-4o"}', {"User-Agent": "test"}, status_callback=statuses.append)
         assert response is ok
         assert statuses == []
         remember.assert_not_called()
@@ -826,13 +635,7 @@ def test_stale_resend_does_not_loop():
     try:
         with patch("plugin.framework.client.http_transport.remember_host_gap") as remember:
             with pytest.raises(http.client.RemoteDisconnected):
-                transport.send(
-                    "POST",
-                    "/v1/chat/completions",
-                    b'{"model":"gpt-4o"}',
-                    {"Content-Type": "application/json"},
-                    status_callback=statuses.append,
-                )
+                transport.send("POST", "/v1/chat/completions", b'{"model":"gpt-4o"}', {"Content-Type": "application/json"}, status_callback=statuses.append)
         assert len(conns) == 2
         assert statuses == []
         remember.assert_not_called()
@@ -850,12 +653,7 @@ def test_fresh_socket_reset_is_not_a_free_resend():
     conn.request.side_effect = ConnectionResetError("reset")
     transport.get_connection = lambda: conn
     with pytest.raises(ConnectionResetError):
-        transport.send(
-            "POST",
-            "/v1/chat/completions",
-            b"{}",
-            {"User-Agent": "test"},
-        )
+        transport.send("POST", "/v1/chat/completions", b"{}", {"User-Agent": "test"})
     assert conn.request.call_count == 1
 
 
@@ -870,12 +668,7 @@ def test_reused_socket_timeout_is_not_a_free_resend():
     transport.get_connection = lambda: conn
     try:
         with pytest.raises(TimeoutError):
-            transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b"{}",
-                {"User-Agent": "test"},
-            )
+            transport.send("POST", "/v1/chat/completions", b"{}", {"User-Agent": "test"})
         assert conn.request.call_count == 1
     finally:
         sock.close()
@@ -898,13 +691,7 @@ def test_reused_socket_broken_pipe_raises_immediately_when_stop_requested():
     transport.get_connection = lambda: conn
     try:
         with pytest.raises(BrokenPipeError):
-            transport.send(
-                "POST",
-                "/v1/chat/completions",
-                b"{}",
-                {"User-Agent": "test"},
-                cancel=scope,
-            )
+            transport.send("POST", "/v1/chat/completions", b"{}", {"User-Agent": "test"}, cancel=scope)
         assert conn.request.call_count == 1
     finally:
         sock.close()
@@ -919,14 +706,7 @@ def test_stream_stop_before_send_raises_stopped():
         raise AssertionError("consume must not run")
 
     with pytest.raises(NetworkError) as err:
-        transport.stream(
-            "POST",
-            "/v1/chat/completions",
-            b"{}",
-            {},
-            consume,
-            cancel=cancelled_scope(),
-        )
+        transport.stream("POST", "/v1/chat/completions", b"{}", {}, consume, cancel=cancelled_scope())
     assert err.value.code == "STOPPED"
 
 
@@ -937,13 +717,7 @@ def test_handle_connection_error_downgrades_to_debug_on_stop(caplog):
     transport = LlmHttpTransport(lambda: "https://api.openai.com", lambda: 30)
     with caplog.at_level(logging.DEBUG, logger="plugin.framework.client.http_transport"):
         with pytest.raises(NetworkError) as err:
-            transport.handle_connection_error(
-                BrokenPipeError("broken pipe"),
-                path="/v1/chat/completions",
-                retries_left=2,
-                retry_log_message="retrying",
-                cancel=cancelled_scope(),
-            )
+            transport.handle_connection_error(BrokenPipeError("broken pipe"), path="/v1/chat/completions", retries_left=2, retry_log_message="retrying", cancel=cancelled_scope())
     assert err.value.code == "STOPPED"
     assert not any(r.levelno >= logging.ERROR for r in caplog.records)
 
@@ -1013,9 +787,7 @@ def test_exchange_redirect_body_respects_max_bytes():
     redirect = MagicMock()
     redirect.status = 302
     redirect.reason = "Found"
-    redirect.getheader.side_effect = (
-        lambda name, default=None: "/next" if str(name).lower() == "location" else default
-    )
+    redirect.getheader.side_effect = lambda name, default=None: "/next" if str(name).lower() == "location" else default
     redirect.read.side_effect = [b"x" * 60, b"x" * 60, b""]
     ok = _status_response(200, body=b"ok", content_type="application/octet-stream")
     calls = {"n": 0}
@@ -1089,12 +861,7 @@ def test_exchange_with_max_bytes_survives_body_pause_under_read_timeout():
         conn, _ = srv.accept()
         with conn:
             conn.recv(4096)
-            headers = (
-                f"HTTP/1.1 200 OK\r\n"
-                f"Content-Type: application/json\r\n"
-                f"Content-Length: {len(payload)}\r\n"
-                f"Connection: close\r\n\r\n"
-            ).encode("ascii")
+            headers = (f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\nConnection: close\r\n\r\n").encode("ascii")
             conn.sendall(headers + payload[:split_at])
             time.sleep(1.3)
             conn.sendall(payload[split_at:])
@@ -1102,13 +869,7 @@ def test_exchange_with_max_bytes_survives_body_pause_under_read_timeout():
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     try:
-        result = sync_request(
-            f"http://127.0.0.1:{port}/v1/models",
-            timeout=5,
-            connect_timeout=5,
-            max_bytes=1 << 20,
-            shared=False,
-        )
+        result = sync_request(f"http://127.0.0.1:{port}/v1/models", timeout=5, connect_timeout=5, max_bytes=1 << 20, shared=False)
         assert result == {"ok": True, "items": [1, 2, 3]}
     finally:
         thread.join(timeout=5)
@@ -1159,11 +920,7 @@ def test_stream_overload_stop_during_backoff_rolls_back_host_gap():
     def _consume(_resp, _budget):
         raise StreamOverload("Overloaded")
 
-    with (
-        patch.object(transport, "send", return_value=response),
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=False),
-        pytest.raises(NetworkError) as err,
-    ):
+    with patch.object(transport, "send", return_value=response), patch("plugin.framework.client.http_transport.wait_abortable", return_value=False), pytest.raises(NetworkError) as err:
         transport.stream("POST", "/v1/chat/completions", b"{}", {}, _consume)
 
     assert err.value.code == "STOPPED"
@@ -1184,11 +941,7 @@ def test_stream_overload_stop_during_backoff_keeps_peer_host_gap():
         remember_host_gap(key, 30.0)
         return False
 
-    with (
-        patch.object(transport, "send", return_value=response),
-        patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_peer_raises_gap),
-        pytest.raises(NetworkError) as err,
-    ):
+    with patch.object(transport, "send", return_value=response), patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_peer_raises_gap), pytest.raises(NetworkError) as err:
         transport.stream("POST", "/v1/chat/completions", b"{}", {}, _consume)
 
     assert err.value.code == "STOPPED"
@@ -1204,11 +957,7 @@ def test_http_429_stop_during_backoff_keeps_earlier_peer_host_gap():
     response.read.return_value = b'{"error": "rate limit"}'
     response.getheader.return_value = None
 
-    with (
-        patch.object(transport, "send", return_value=response),
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=False),
-        pytest.raises(NetworkError) as err,
-    ):
+    with patch.object(transport, "send", return_value=response), patch("plugin.framework.client.http_transport.wait_abortable", return_value=False), pytest.raises(NetworkError) as err:
         transport.stream("POST", "/v1/chat/completions", b"{}", {}, lambda _r, _b: None)
 
     assert err.value.code == "STOPPED"
@@ -1216,21 +965,11 @@ def test_http_429_stop_during_backoff_keeps_earlier_peer_host_gap():
     assert wait_host_gap(key, cancelled_scope(), monotonic=lambda: 100.0) is False
 
 
-@pytest.mark.parametrize(
-    ("headers", "path", "leak"),
-    [
-        ({"Authorization": "Bearer sk-HEADER-ONLY-123"}, "/v1/chat/completions", "sk-HEADER-ONLY-123"),
-        ({}, "/s/123e4567-e89b-12d3-a456-426614174000/v1/chat/completions", "123e4567-e89b-12d3-a456-426614174000"),
-    ],
-)
+@pytest.mark.parametrize(("headers", "path", "leak"), [({"Authorization": "Bearer sk-HEADER-ONLY-123"}, "/v1/chat/completions", "sk-HEADER-ONLY-123"), ({}, "/s/123e4567-e89b-12d3-a456-426614174000/v1/chat/completions", "123e4567-e89b-12d3-a456-426614174000")])
 def test_stream_connection_error_redacts_header_and_path_secrets(headers, path, leak):
     transport = LlmHttpTransport(lambda: "https://proxy.example", lambda: 60)
 
-    with (
-        patch.object(transport, "send", side_effect=ConnectionResetError(f"reset at {leak}")),
-        patch("plugin.framework.client.http_transport.wait_abortable", return_value=True),
-        pytest.raises(NetworkError) as err,
-    ):
+    with patch.object(transport, "send", side_effect=ConnectionResetError(f"reset at {leak}")), patch("plugin.framework.client.http_transport.wait_abortable", return_value=True), pytest.raises(NetworkError) as err:
         transport.stream("POST", path, b"{}", headers, MagicMock())
 
     assert err.value.code == "CONNECTION_ERROR"

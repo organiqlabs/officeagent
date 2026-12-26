@@ -67,17 +67,8 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.crosshair_check_all import (
-    CROSSHAIR_CHECK_ALL_SKIP,
-    apply_start_at,
-    start_at_status_line,
-)
-from scripts.crosshair_stream import (
-    _TeeTextIO,
-    cover_fqns_for_module,
-    discover_deal_plugin_files,
-    run_crosshair,
-)
+from scripts.crosshair_check_all import CROSSHAIR_CHECK_ALL_SKIP, apply_start_at, start_at_status_line
+from scripts.crosshair_stream import _TeeTextIO, cover_fqns_for_module, discover_deal_plugin_files, run_crosshair
 
 DEFAULT_LOG = Path("build/crosshair-cover-all.log")
 DEFAULT_TIMINGS_JSON = Path("build/crosshair-cover-all-timings.json")
@@ -163,35 +154,17 @@ def resolve_cover_budget(*, deep: bool = False, medium: bool = False) -> CoverBu
     if deep and medium:
         raise ValueError("--deep and --medium are mutually exclusive")
     if deep:
-        return CoverBudget(
-            mode="deep",
-            max_uninteresting=DEEP_MAX_UNINTERESTING,
-            per_condition_timeout=None,
-            module_wall_timeout=None,
-        )
+        return CoverBudget(mode="deep", max_uninteresting=DEEP_MAX_UNINTERESTING, per_condition_timeout=None, module_wall_timeout=None)
     if medium:
-        return CoverBudget(
-            mode="medium",
-            max_uninteresting=MEDIUM_MAX_UNINTERESTING,
-            per_condition_timeout=MEDIUM_PER_CONDITION_TIMEOUT_SEC,
-            module_wall_timeout=MEDIUM_MODULE_WALL_TIMEOUT_SEC,
-        )
-    return CoverBudget(
-        mode="regular",
-        max_uninteresting=REGULAR_MAX_UNINTERESTING,
-        per_condition_timeout=REGULAR_PER_CONDITION_TIMEOUT_SEC,
-        module_wall_timeout=REGULAR_MODULE_WALL_TIMEOUT_SEC,
-    )
+        return CoverBudget(mode="medium", max_uninteresting=MEDIUM_MAX_UNINTERESTING, per_condition_timeout=MEDIUM_PER_CONDITION_TIMEOUT_SEC, module_wall_timeout=MEDIUM_MODULE_WALL_TIMEOUT_SEC)
+    return CoverBudget(mode="regular", max_uninteresting=REGULAR_MAX_UNINTERESTING, per_condition_timeout=REGULAR_PER_CONDITION_TIMEOUT_SEC, module_wall_timeout=REGULAR_MODULE_WALL_TIMEOUT_SEC)
 
 
 def module_cover_bounds(budget: CoverBudget, rel: str) -> tuple[int, int | None]:
     """Per-module CrossHair bounds; regular mode tightens payload_codec only."""
     key = rel if rel.startswith("plugin/") else _schedule_key(Path(rel))
     if budget.mode == "regular" and key == PAYLOAD_CODEC_REL:
-        return (
-            PAYLOAD_CODEC_REGULAR_MAX_UNINTERESTING,
-            PAYLOAD_CODEC_REGULAR_PER_CONDITION_TIMEOUT_SEC,
-        )
+        return (PAYLOAD_CODEC_REGULAR_MAX_UNINTERESTING, PAYLOAD_CODEC_REGULAR_PER_CONDITION_TIMEOUT_SEC)
     return budget.max_uninteresting, budget.per_condition_timeout
 
 
@@ -253,17 +226,7 @@ def order_cover_targets(files: list[Path]) -> list[Path]:
     return sorted(files, key=sort_key)
 
 
-def _cover_one_module(
-    rel: str,
-    index: int,
-    total: int,
-    *,
-    quiet: bool,
-    raw: bool,
-    max_uninteresting: int,
-    per_condition_timeout: int | None,
-    wall_timeout_sec: float | None = None,
-) -> CoverModuleResult:
+def _cover_one_module(rel: str, index: int, total: int, *, quiet: bool, raw: bool, max_uninteresting: int, per_condition_timeout: int | None, wall_timeout_sec: float | None = None) -> CoverModuleResult:
     """Run CrossHair cover for one module; buffer all formatted output (pool worker entry)."""
     buf = io.StringIO()
     # Discovery index stays on CoverModuleResult; printed [n/total] is stamped on emit.
@@ -275,17 +238,7 @@ def _cover_one_module(
         buf.write(f"[COVER SKIP            ] all callables off: {rel}\n")
         buf.write(f"[COVER TIMING          ] 0.0s  {rel}\n")
         buf.write(f"{section}\n")
-        return CoverModuleResult(
-            rel=rel,
-            index=index,
-            total=total,
-            exit_code=0,
-            examples=0,
-            explore=0,
-            error_details=(),
-            formatted=buf.getvalue(),
-            duration_sec=0.0,
-        )
+        return CoverModuleResult(rel=rel, index=index, total=total, exit_code=0, examples=0, explore=0, error_details=(), formatted=buf.getvalue(), duration_sec=0.0)
     # One FQN per CrossHair process: multiple ``Class.method`` targets on one CLI
     # confuse load_by_qualname (treats the class as a package). Top-level function
     # batches can work, but per-FQN is reliable for mixed modules.
@@ -302,23 +255,11 @@ def _cover_one_module(
             if remaining <= 0:
                 buf.write(f"[COVER TIMEOUT         ] wall {wall_timeout_sec:g}s exceeded for {PROGRESS_SENTINEL} {rel}\n")
                 break
-        ch_args = [
-            "-v",
-            f"--max_uninteresting_iterations={max_uninteresting}",
-        ]
+        ch_args = ["-v", f"--max_uninteresting_iterations={max_uninteresting}"]
         if per_condition_timeout is not None:
             ch_args.append(f"--per_condition_timeout={per_condition_timeout}")
         ch_args.append(fqn)
-        fqn_code, stats = run_crosshair(
-            "cover",
-            ch_args,
-            "cover",
-            raw,
-            quiet,
-            out=buf,
-            label=f"{PROGRESS_SENTINEL} {rel} :: {fqn}",
-            timeout_sec=remaining,
-        )
+        fqn_code, stats = run_crosshair("cover", ch_args, "cover", raw, quiet, out=buf, label=f"{PROGRESS_SENTINEL} {rel} :: {fqn}", timeout_sec=remaining)
         examples += stats.examples
         explore += stats.explore
         if stats.error_details:
@@ -331,17 +272,7 @@ def _cover_one_module(
         buf.write(f"[COVER FATAL           ] module failed: {rel} (exit {code})\n")
     buf.write(f"[COVER TIMING          ] {duration_sec:.1f}s  {rel}\n")
     buf.write(f"{section}\n")
-    return CoverModuleResult(
-        rel=rel,
-        index=index,
-        total=total,
-        exit_code=code,
-        examples=examples,
-        explore=explore,
-        error_details=tuple(error_details),
-        formatted=buf.getvalue(),
-        duration_sec=duration_sec,
-    )
+    return CoverModuleResult(rel=rel, index=index, total=total, exit_code=code, examples=examples, explore=explore, error_details=tuple(error_details), formatted=buf.getvalue(), duration_sec=duration_sec)
 
 
 def emit_cover_module_result(out: TextIO | _TeeTextIO, result: CoverModuleResult, *, completed: int) -> None:
@@ -351,15 +282,7 @@ def emit_cover_module_result(out: TextIO | _TeeTextIO, result: CoverModuleResult
     out.flush()
 
 
-def build_timings_payload(
-    *,
-    mode: str,
-    jobs: int,
-    wall_sec: float,
-    max_uninteresting: int,
-    per_condition_timeout: int | None,
-    results: list[CoverModuleResult],
-) -> dict[str, object]:
+def build_timings_payload(*, mode: str, jobs: int, wall_sec: float, max_uninteresting: int, per_condition_timeout: int | None, results: list[CoverModuleResult]) -> dict[str, object]:
     """JSON-serializable timings ranked longest-first for later scheduling."""
     ranked = sorted(results, key=lambda r: r.duration_sec, reverse=True)
     return {
@@ -369,31 +292,11 @@ def build_timings_payload(
         "wall_sec": round(wall_sec, 3),
         "max_uninteresting_iterations": max_uninteresting,
         "per_condition_timeout": per_condition_timeout,
-        "modules": [
-            {
-                "rel": r.rel,
-                "duration_sec": round(r.duration_sec, 3),
-                "exit_code": r.exit_code,
-                "examples": r.examples,
-                "explore": r.explore,
-            }
-            for r in ranked
-        ],
+        "modules": [{"rel": r.rel, "duration_sec": round(r.duration_sec, 3), "exit_code": r.exit_code, "examples": r.examples, "explore": r.explore} for r in ranked],
     }
 
 
-def _write_cover_all_summary(
-    tee: TextIO | _TeeTextIO,
-    *,
-    modules: int,
-    skipped: list[str],
-    failed: list[tuple[str, list[str]]],
-    total_examples: int,
-    total_explore: int,
-    results: list[CoverModuleResult],
-    wall_sec: float,
-    mode: str,
-) -> None:
+def _write_cover_all_summary(tee: TextIO | _TeeTextIO, *, modules: int, skipped: list[str], failed: list[tuple[str, list[str]]], total_examples: int, total_explore: int, results: list[CoverModuleResult], wall_sec: float, mode: str) -> None:
     tee.write("\n=== cover-all summary ===\n")
     tee.write(f"  mode:    {mode}\n")
     tee.write(f"  modules: {modules}\n")
@@ -424,75 +327,20 @@ def _write_cover_all_summary(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CrossHair cover all deal-instrumented plugin modules")
-    parser.add_argument(
-        "targets",
-        nargs="*",
-        help="Optional file paths (default: every plugin/**/*.py with a @deal.* decorator)",
-    )
-    parser.add_argument(
-        "--plugin-root",
-        type=Path,
-        default=Path("plugin"),
-        help="Plugin tree to scan when no targets given (default: plugin)",
-    )
-    parser.add_argument(
-        "--log",
-        type=Path,
-        default=DEFAULT_LOG,
-        help=f"Tee formatted output here (default: {DEFAULT_LOG})",
-    )
-    parser.add_argument(
-        "--timings-json",
-        type=Path,
-        default=DEFAULT_TIMINGS_JSON,
-        help=f"Write per-module durations here (default: {DEFAULT_TIMINGS_JSON})",
-    )
+    parser.add_argument("targets", nargs="*", help="Optional file paths (default: every plugin/**/*.py with a @deal.* decorator)")
+    parser.add_argument("--plugin-root", type=Path, default=Path("plugin"), help="Plugin tree to scan when no targets given (default: plugin)")
+    parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help=f"Tee formatted output here (default: {DEFAULT_LOG})")
+    parser.add_argument("--timings-json", type=Path, default=DEFAULT_TIMINGS_JSON, help=f"Write per-module durations here (default: {DEFAULT_TIMINGS_JSON})")
     parser.add_argument("--list", action="store_true", help="Print discovered files and exit")
-    parser.add_argument(
-        "--start-at",
-        type=int,
-        default=1,
-        metavar="N",
-        help="1-based module index; skip files before N (default 1)",
-    )
+    parser.add_argument("--start-at", type=int, default=1, metavar="N", help="1-based module index; skip files before N (default 1)")
     parser.add_argument("-q", "--quiet", action="store_true", help="Only errors/fatals and final banner")
     parser.add_argument("--raw", action="store_true", help="Also print suppressed CrossHair -v spam")
     mode_group = parser.add_mutually_exclusive_group()
-    mode_group.add_argument(
-        "--medium",
-        action="store_true",
-        help=(
-            f"Medium mode: max_uninteresting_iterations={MEDIUM_MAX_UNINTERESTING}, "
-            f"per_condition_timeout={MEDIUM_PER_CONDITION_TIMEOUT_SEC}s, "
-            f"module_wall={MEDIUM_MODULE_WALL_TIMEOUT_SEC}s"
-        ),
-    )
-    mode_group.add_argument(
-        "--deep",
-        action="store_true",
-        help=(
-            f"Deep mode: max_uninteresting_iterations={DEEP_MAX_UNINTERESTING}, "
-            "no per_condition_timeout (default regular: "
-            f"{REGULAR_MAX_UNINTERESTING} iters / {REGULAR_PER_CONDITION_TIMEOUT_SEC}s)"
-        ),
-    )
-    parser.add_argument(
-        "--jobs",
-        type=int,
-        default=None,
-        metavar="N",
-        help=f"Process-pool workers (default: max(2, cpu_count-2) = {default_cover_jobs()})",
-    )
-    parser.add_argument(
-        "--fail-fast",
-        action="store_true",
-        help="Stop after the first module that fails (default: continue and summarize)",
-    )
-    parser.add_argument(
-        "--include-skipped",
-        action="store_true",
-        help="Also analyze modules in CHECK_ALL / COVER_ALL skip sets (normally empty)",
-    )
+    mode_group.add_argument("--medium", action="store_true", help=(f"Medium mode: max_uninteresting_iterations={MEDIUM_MAX_UNINTERESTING}, per_condition_timeout={MEDIUM_PER_CONDITION_TIMEOUT_SEC}s, module_wall={MEDIUM_MODULE_WALL_TIMEOUT_SEC}s"))
+    mode_group.add_argument("--deep", action="store_true", help=(f"Deep mode: max_uninteresting_iterations={DEEP_MAX_UNINTERESTING}, no per_condition_timeout (default regular: {REGULAR_MAX_UNINTERESTING} iters / {REGULAR_PER_CONDITION_TIMEOUT_SEC}s)"))
+    parser.add_argument("--jobs", type=int, default=None, metavar="N", help=f"Process-pool workers (default: max(2, cpu_count-2) = {default_cover_jobs()})")
+    parser.add_argument("--fail-fast", action="store_true", help="Stop after the first module that fails (default: continue and summarize)")
+    parser.add_argument("--include-skipped", action="store_true", help="Also analyze modules in CHECK_ALL / COVER_ALL skip sets (normally empty)")
     args = parser.parse_args(argv)
 
     budget = resolve_cover_budget(deep=args.deep, medium=args.medium)
@@ -521,18 +369,9 @@ def main(argv: list[str] | None = None) -> int:
 
     rels = [_posix_rel(p) for p in files]
     full_count = len(files)
-    timeout_desc = (
-        "none" if budget.per_condition_timeout is None else f"{budget.per_condition_timeout}s"
-    )
-    wall_desc = (
-        "none" if budget.module_wall_timeout is None else f"{budget.module_wall_timeout}s"
-    )
-    print(
-        f"CrossHair cover-all [{budget.mode}]: {full_count} module(s), {jobs} worker(s) "
-        f"(process pool; max_uninteresting={budget.max_uninteresting}, "
-        f"per_condition_timeout={timeout_desc}, module_wall={wall_desc})",
-        flush=True,
-    )
+    timeout_desc = "none" if budget.per_condition_timeout is None else f"{budget.per_condition_timeout}s"
+    wall_desc = "none" if budget.module_wall_timeout is None else f"{budget.module_wall_timeout}s"
+    print(f"CrossHair cover-all [{budget.mode}]: {full_count} module(s), {jobs} worker(s) (process pool; max_uninteresting={budget.max_uninteresting}, per_condition_timeout={timeout_desc}, module_wall={wall_desc})", flush=True)
     if args.list:
         # --list is the directory of 1-based submit-order indices; ignore --start-at.
         for index, rel in enumerate(rels, start=1):
@@ -579,31 +418,13 @@ def main(argv: list[str] | None = None) -> int:
     wall_started = time.perf_counter()
     with args.log.open("w", encoding="utf-8") as log_fp:
         tee = _TeeTextIO(sys.stdout, log_fp)
-        with ProcessPoolExecutor(
-            max_workers=jobs,
-        ) as executor:
+        with ProcessPoolExecutor(max_workers=jobs) as executor:
             futures: dict[Future[CoverModuleResult], str] = {}
             for index, path in enumerate(files, start=args.start_at):
                 rel = _posix_rel(path)
-                max_uninteresting, per_condition_timeout = module_cover_bounds(
-                    budget, _schedule_key(path)
-                )
-                wall_timeout = (
-                    float(budget.module_wall_timeout)
-                    if budget.module_wall_timeout is not None
-                    else None
-                )
-                fut = executor.submit(
-                    _cover_one_module,
-                    rel,
-                    index,
-                    total,
-                    quiet=args.quiet,
-                    raw=args.raw,
-                    max_uninteresting=max_uninteresting,
-                    per_condition_timeout=per_condition_timeout,
-                    wall_timeout_sec=wall_timeout,
-                )
+                max_uninteresting, per_condition_timeout = module_cover_bounds(budget, _schedule_key(path))
+                wall_timeout = float(budget.module_wall_timeout) if budget.module_wall_timeout is not None else None
+                fut = executor.submit(_cover_one_module, rel, index, total, quiet=args.quiet, raw=args.raw, max_uninteresting=max_uninteresting, per_condition_timeout=per_condition_timeout, wall_timeout_sec=wall_timeout)
                 futures[fut] = rel
             completed = 0
             for fut in as_completed(futures):
@@ -613,21 +434,7 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:
                     # Keep sweep isolation: a broken worker must not abort siblings.
                     detail = f"worker exception: {exc}"
-                    result = CoverModuleResult(
-                        rel=rel,
-                        index=0,
-                        total=total,
-                        exit_code=1,
-                        examples=0,
-                        explore=0,
-                        error_details=(detail,),
-                        formatted=(
-                            f"\n######## {PROGRESS_SENTINEL} {rel} ########\n"
-                            f"[COVER FATAL           ] {detail}\n"
-                            f"######## {PROGRESS_SENTINEL} {rel} ########\n"
-                        ),
-                        duration_sec=0.0,
-                    )
+                    result = CoverModuleResult(rel=rel, index=0, total=total, exit_code=1, examples=0, explore=0, error_details=(detail,), formatted=(f"\n######## {PROGRESS_SENTINEL} {rel} ########\n[COVER FATAL           ] {detail}\n######## {PROGRESS_SENTINEL} {rel} ########\n"), duration_sec=0.0)
                 completed += 1
                 results.append(result)
                 emit_cover_module_result(tee, result, completed=completed)
@@ -641,25 +448,8 @@ def main(argv: list[str] | None = None) -> int:
                         break
 
         wall_sec = time.perf_counter() - wall_started
-        _write_cover_all_summary(
-            tee,
-            modules=total,
-            skipped=skipped,
-            failed=failed,
-            total_examples=total_examples,
-            total_explore=total_explore,
-            results=results,
-            wall_sec=wall_sec,
-            mode=budget.mode,
-        )
-        payload = build_timings_payload(
-            mode=budget.mode,
-            jobs=jobs,
-            wall_sec=wall_sec,
-            max_uninteresting=budget.max_uninteresting,
-            per_condition_timeout=budget.per_condition_timeout,
-            results=results,
-        )
+        _write_cover_all_summary(tee, modules=total, skipped=skipped, failed=failed, total_examples=total_examples, total_explore=total_explore, results=results, wall_sec=wall_sec, mode=budget.mode)
+        payload = build_timings_payload(mode=budget.mode, jobs=jobs, wall_sec=wall_sec, max_uninteresting=budget.max_uninteresting, per_condition_timeout=budget.per_condition_timeout, results=results)
         args.timings_json.parent.mkdir(parents=True, exist_ok=True)
         args.timings_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         tee.write(f"\nWrote timings: {args.timings_json}\n")

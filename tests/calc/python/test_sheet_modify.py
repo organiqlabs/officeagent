@@ -9,32 +9,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from plugin.calc.python.sheet_modify import (
-    SheetModifyDispatcher,
-    dispatch_sheet_modified,
-    ensure_sheet_modify_listener,
-    flush_sheet_modify_pass_for_tests,
-    migrate_sheet_rename,
-    reset_sheet_modify_runtime_for_tests,
-    run_sheet_modify_pass,
-    schedule_sheet_modify_pass,
-)
-from plugin.calc.python.spill import (
-    SpillRecord,
-    perform_deferred_spill,
-)
+from plugin.calc.python.sheet_modify import SheetModifyDispatcher, dispatch_sheet_modified, ensure_sheet_modify_listener, flush_sheet_modify_pass_for_tests, migrate_sheet_rename, reset_sheet_modify_runtime_for_tests, run_sheet_modify_pass, schedule_sheet_modify_pass
+from plugin.calc.python.spill import SpillRecord, perform_deferred_spill
 from plugin.calc.python.workbook_state import WorkbookState
-from tests.calc.python.calc_workbook_test_access import (
-    SHEET_MODIFY_LISTENERS,
-    SPILL_REGISTRY,
-    reset_calc_workbook_states,
-)
+from tests.calc.python.calc_workbook_test_access import SHEET_MODIFY_LISTENERS, SPILL_REGISTRY, reset_calc_workbook_states
 from plugin.tests.testing_utils import CalcDocStub, CalcSheetStub
 
 
 @pytest.fixture(autouse=True)
 def _reset_sheet_listeners():
-
     reset_sheet_modify_runtime_for_tests()
     reset_calc_workbook_states()
     yield
@@ -147,12 +130,7 @@ def test_rename_migrates_spill_registry_and_listener(monkeypatch):
     cell_neighbor = sheet.getCellByPosition(1, 0)
     cell_neighbor.setValue(2.0)
 
-    SPILL_REGISTRY[("uid-rename", "Sheet1", 0, 0)] = SpillRecord(
-        code='result = [1, 2]',
-        rows=1,
-        cols=2,
-        values=(((2.0,),),),
-    )
+    SPILL_REGISTRY[("uid-rename", "Sheet1", 0, 0)] = SpillRecord(code="result = [1, 2]", rows=1, cols=2, values=(((2.0,),),))
     st_rename = WorkbookState.for_doc(doc)
     assert st_rename is not None
     st_rename.used_ends["Sheet1"] = (0, 1)
@@ -186,11 +164,7 @@ def test_rename_migrates_spill_registry_and_listener(monkeypatch):
 
 
 def test_rename_without_identity_does_not_touch_other_workbooks():
-    SPILL_REGISTRY[("uid-other", "Sheet1", 0, 0)] = SpillRecord(
-        code="result = 1",
-        rows=1,
-        cols=2,
-    )
+    SPILL_REGISTRY[("uid-other", "Sheet1", 0, 0)] = SpillRecord(code="result = 1", rows=1, cols=2)
 
     doc_no_id = CalcDocStub(url="", props={})
     migrate_sheet_rename(doc_no_id, "Sheet1", "Sheet2")
@@ -231,14 +205,8 @@ def test_rename_keeps_remembered_spill_values_when_unloaded(monkeypatch: pytest.
     stored: dict[str, object] = {}
 
     monkeypatch.setattr("plugin.framework.queue_executor.main.is_current", lambda: True)
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda _doc, name, default=None: stored.get(name, default),
-    )
-    monkeypatch.setattr(
-        "plugin.calc.python.spill.set_document_property",
-        lambda _doc, name, value: stored.__setitem__(name, value),
-    )
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: stored.get(name, default))
+    monkeypatch.setattr("plugin.calc.python.spill.set_document_property", lambda _doc, name, value: stored.__setitem__(name, value))
 
     doc = CalcDocStub(url="file:///unloaded-values.ods", props={"RuntimeUID": "uid-unloaded-values"})
     sheet = doc.getSheets().getByIndex(0)
@@ -262,11 +230,7 @@ def test_perform_deferred_spill_does_not_schedule_modify(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getParent = lambda: doc
     sheet.getCellByPosition(0, 0).setFormula('=PY("result = [1, 2]")')
-    WorkbookState.for_doc(doc).spills[("Sheet1", 0, 0)] = SpillRecord(
-        code="result = [1, 2]",
-        rows=1,
-        cols=3,
-    )
+    WorkbookState.for_doc(doc).spills[("Sheet1", 0, 0)] = SpillRecord(code="result = [1, 2]", rows=1, cols=3)
 
     scheduled_calls = 0
     hook_calls = 0
@@ -289,16 +253,7 @@ def test_perform_deferred_spill_does_not_schedule_modify(monkeypatch):
 
     old_neighbor.clearContents = clear_and_dispatch
 
-    perform_deferred_spill(
-        "Sheet1",
-        0,
-        0,
-        [[1, 2]],
-        doc=doc,
-        sheet=sheet,
-        code="result = [1, 2]",
-        key="uid-spill-dispatch",
-    )
+    perform_deferred_spill("Sheet1", 0, 0, [[1, 2]], doc=doc, sheet=sheet, code="result = [1, 2]", key="uid-spill-dispatch")
 
     assert hook_calls == 1
     assert scheduled_calls == 0
@@ -341,10 +296,7 @@ def test_rekeyed_pending_timer_drops_on_fire(monkeypatch: pytest.MonkeyPatch) ->
     def fake_run_sheet_modify_pass(ctx, d, s, *, sheet_name=""):
         passed_kwargs["sheet_name"] = sheet_name
 
-    monkeypatch.setattr(
-        "plugin.calc.python.sheet_modify.run_sheet_modify_pass",
-        fake_run_sheet_modify_pass,
-    )
+    monkeypatch.setattr("plugin.calc.python.sheet_modify.run_sheet_modify_pass", fake_run_sheet_modify_pass)
     state.debounce.flush_for_tests("sheet:SheetNew")
     assert "sheet:SheetNew" not in state.debounce.pending_for_tests()
     assert passed_kwargs.get("sheet_name") == "SheetNew"

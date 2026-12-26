@@ -24,14 +24,7 @@ sheets, cells, and ranges.
 from typing import Any, NamedTuple
 
 from plugin.framework.errors import CalcError, UnoObjectError, name_miss_details, uno_read
-from plugin.calc.address_utils import (
-    format_range_address,
-    parse_address,
-    parse_range_string,
-    qualify_a1,
-    split_sheet_and_name,
-    split_sheet_prefix,
-)
+from plugin.calc.address_utils import format_range_address, parse_address, parse_range_string, qualify_a1, split_sheet_and_name, split_sheet_prefix
 from plugin.framework.doc_type import is_calc
 
 
@@ -114,10 +107,7 @@ class CalcBridge:
         if not sheets.hasByName(name):
             available = filter_agent_sheet_names(sheets.getElementNames())
             # Sheet tools propagate this UnoObjectError; execute_safe keeps WriterAgentException text.
-            raise UnoObjectError(
-                "No sheet named '%s'. Available: %s" % (name, ", ".join(available)),
-                details=name_miss_details(name, available, "sheet_list"),
-            )
+            raise UnoObjectError("No sheet named '%s'. Available: %s" % (name, ", ".join(available)), details=name_miss_details(name, available, "sheet_list"))
         return sheets.getByName(name)
 
     def sheet_or_active(self, name: str | None) -> Any:
@@ -204,10 +194,7 @@ class CalcBridge:
             if cells is not None:
                 addr = cells.getRangeAddress()
                 if addr.StartColumn != addr.EndColumn or addr.StartRow != addr.EndRow:
-                    raise CalcError(
-                        f"Named range '{ref}' covers {format_range_address(addr)}; this tool needs one cell.",
-                        code="INVALID_PARAM",
-                    )
+                    raise CalcError(f"Named range '{ref}' covers {format_range_address(addr)}; this tool needs one cell.", code="INVALID_PARAM")
                 return cells.getSpreadsheet(), addr.StartColumn, addr.StartRow
 
         sheet, address = self.resolve(ref, sheet_name)

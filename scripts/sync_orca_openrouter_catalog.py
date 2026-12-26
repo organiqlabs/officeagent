@@ -33,14 +33,7 @@ DEFAULT_MODELS_PATH = os.path.join(PROJECT_ROOT, "plugin", "framework", "default
 # Generated slim catalog (not shipped in the .oxt; used for offline sync fallback + dev reference)
 JSON_OUT = os.path.join(PROJECT_ROOT, "extension", "metadata", "openrouter_models.json")
 
-_CAPABILITY_ORDER = (
-    "CHAT",
-    "IMAGE",
-    "EMBEDDINGS",
-    "AUDIO",
-    "VISION",
-    "TOOLS",
-)
+_CAPABILITY_ORDER = ("CHAT", "IMAGE", "EMBEDDINGS", "AUDIO", "VISION", "TOOLS")
 
 
 def _format_capability_expr(cap: ModelCapability | int) -> str:
@@ -158,12 +151,7 @@ def build_slim_by_id(slim_payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def merge_defaults_for_openrouter(
-    defaults: list[dict[str, Any]],
-    slim_by_id: dict[str, dict[str, Any]],
-    *,
-    strict: bool,
-) -> list[dict[str, Any]]:
+def merge_defaults_for_openrouter(defaults: list[dict[str, Any]], slim_by_id: dict[str, dict[str, Any]], *, strict: bool) -> list[dict[str, Any]]:
     merged = copy.deepcopy(defaults)
     for entry in merged:
         ids = entry.get("ids")
@@ -183,10 +171,7 @@ def merge_defaults_for_openrouter(
         catalog_key = resolve_openrouter_catalog_id(oid_s)
         slim = slim_by_id.get(catalog_key)
         if slim is None:
-            msg = (
-                f"No Orca entry for openrouter id {oid!r} "
-                f"(catalog key {catalog_key!r}; {entry.get('display_name', '?')})"
-            )
+            msg = f"No Orca entry for openrouter id {oid!r} (catalog key {catalog_key!r}; {entry.get('display_name', '?')})"
             if strict:
                 raise SystemExit(msg)
             print(f"Warning: {msg}", file=sys.stderr)
@@ -197,12 +182,7 @@ def merge_defaults_for_openrouter(
         cap_w = capability_mismatch_warning(str(oid), label, existing_caps, orca_caps_int)
         if cap_w:
             print(f"Warning: {cap_w}", file=sys.stderr)
-        cl_w = context_length_mismatch_warning(
-            str(oid),
-            label,
-            entry.get("context_length"),
-            slim.get("context_length"),
-        )
+        cl_w = context_length_mismatch_warning(str(oid), label, entry.get("context_length"), slim.get("context_length"))
         if cl_w:
             print(f"Warning: {cl_w}", file=sys.stderr)
         merge_default_entry_from_slim(entry, slim)
@@ -234,36 +214,12 @@ def _payload_from_disk_or_raw(data: dict[str, Any], source_url: str) -> dict[str
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument(
-        "--url",
-        default=os.environ.get("ORCA_MODELS_URL", DEFAULT_ORCA_MODELS_URL),
-        help="Orca API URL (default ORCA_MODELS_URL or built-in)",
-    )
-    ap.add_argument(
-        "--use-cached",
-        action="store_true",
-        help="Read JSON from --cache-file instead of fetching",
-    )
-    ap.add_argument(
-        "--cache-file",
-        default=JSON_OUT,
-        help="Path for --use-cached input (default: extension/metadata/openrouter_models.json)",
-    )
-    ap.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit with error if any curated openrouter id is missing from Orca",
-    )
-    ap.add_argument(
-        "--json-out",
-        default=JSON_OUT,
-        help="Output path for slim catalog JSON",
-    )
-    ap.add_argument(
-        "--default-models",
-        default=DEFAULT_MODELS_PATH,
-        help="Path to default_models.py",
-    )
+    ap.add_argument("--url", default=os.environ.get("ORCA_MODELS_URL", DEFAULT_ORCA_MODELS_URL), help="Orca API URL (default ORCA_MODELS_URL or built-in)")
+    ap.add_argument("--use-cached", action="store_true", help="Read JSON from --cache-file instead of fetching")
+    ap.add_argument("--cache-file", default=JSON_OUT, help="Path for --use-cached input (default: extension/metadata/openrouter_models.json)")
+    ap.add_argument("--strict", action="store_true", help="Exit with error if any curated openrouter id is missing from Orca")
+    ap.add_argument("--json-out", default=JSON_OUT, help="Output path for slim catalog JSON")
+    ap.add_argument("--default-models", default=DEFAULT_MODELS_PATH, help="Path to default_models.py")
     args = ap.parse_args()
 
     slim_payload: dict[str, Any]
@@ -295,11 +251,7 @@ def main() -> int:
 
     from plugin.framework.default_models import DEFAULT_MODELS
 
-    merged = merge_defaults_for_openrouter(
-        list(DEFAULT_MODELS),
-        slim_by_id,
-        strict=args.strict,
-    )
+    merged = merge_defaults_for_openrouter(list(DEFAULT_MODELS), slim_by_id, strict=args.strict)
 
     with open(args.default_models, encoding="utf-8") as f:
         src = f.read()

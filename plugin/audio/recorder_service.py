@@ -23,14 +23,7 @@ from plugin.framework.managed_subprocess import ManagedSubprocess, kill_process_
 from plugin.framework.subprocess_env import scrub_subprocess_env
 from plugin.framework.worker_pool import BackgroundHandle, run_in_background
 from plugin.audio.model_cache_paths import host_shared_temp_dir
-from plugin.audio.silence_detector import (
-    RECORDER_COMMAND_STOP,
-    RECORDER_STATUS_AUTO_STOPPED,
-    RECORDER_STATUS_ERROR,
-    RECORDER_STATUS_OK,
-    RECORDER_STATUS_READY,
-    RECORDER_STATUS_SILENCE_PROGRESS,
-)
+from plugin.audio.silence_detector import RECORDER_COMMAND_STOP, RECORDER_STATUS_AUTO_STOPPED, RECORDER_STATUS_ERROR, RECORDER_STATUS_OK, RECORDER_STATUS_READY, RECORDER_STATUS_SILENCE_PROGRESS
 from plugin.scripting.sandbox import resolve_venv_python, wrap_command_for_sandbox
 
 if TYPE_CHECKING:
@@ -83,17 +76,7 @@ def spawn_recording_process(exe: str, output_path: str, *, silence_config: Silen
     # MAX_RECORDING_DURATION_SEC (4 hours). --watch-bus ties that host child to
     # the caller bus, including when the bus drops. That is the same choice as
     # stt_service.run_cmd.
-    managed = ManagedSubprocess(
-        cmd,
-        base_env=scrub_subprocess_env(dict(os.environ)),
-        command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True),
-        text=True,
-        register=False,
-        log_start_failure=False,
-        stderr_name="audio-rec-stderr",
-        stderr_name_with_pid=True,
-        label="audio-recorder",
-    )
+    managed = ManagedSubprocess(cmd, base_env=scrub_subprocess_env(dict(os.environ)), command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True), text=True, register=False, log_start_failure=False, stderr_name="audio-rec-stderr", stderr_name_with_pid=True, label="audio-recorder")
     managed.start()
     return Recording(managed)
 
@@ -289,21 +272,13 @@ class Recording:
                     return known
                 if exited:
                     err = self.handoff.snapshot_error()
-                    raise RuntimeError(
-                        err or "Recording subprocess already exited without a WAV path."
-                    ) from None
+                    raise RuntimeError(err or "Recording subprocess already exited without a WAV path.") from None
                 raise
         finally:
             # Reap on every exit (success, timeout, or exception) so the process is never leaked.
             self._reap(_RECORDING_REAP_TIMEOUT_SEC)
 
-    def start_monitor(
-        self,
-        *,
-        on_auto_stopped: Callable[[str], None],
-        on_silence_progress: Callable[[int], None] | None = None,
-        on_error: Callable[[str], None] | None = None,
-    ) -> None:
+    def start_monitor(self, *, on_auto_stopped: Callable[[str], None], on_silence_progress: Callable[[int], None] | None = None, on_error: Callable[[str], None] | None = None) -> None:
         """Sole stdout reader for venv recorder IPC.
 
         This thread consumes ``silence_progress``, ``auto_stopped``, ``error``,
@@ -328,13 +303,7 @@ class Recording:
 
         def _dispatch(payload: dict[str, Any]) -> None:
             try:
-                _dispatch_recording_stdout(
-                    payload,
-                    handoff=handoff,
-                    on_auto_stopped=on_auto_stopped,
-                    on_silence_progress=on_silence_progress,
-                    on_error=on_error,
-                )
+                _dispatch_recording_stdout(payload, handoff=handoff, on_auto_stopped=on_auto_stopped, on_silence_progress=on_silence_progress, on_error=on_error)
             except Exception:
                 log.exception("Recording stdout callback failed")
 
@@ -364,11 +333,7 @@ class Recording:
                     break
                 except (ValueError, RuntimeError, OSError) as exc:
                     # Closed-pipe and oversize-line ValueErrors end the monitor loop; other ValueErrors skip one bad JSON line.
-                    if isinstance(exc, ValueError) and not str(exc).startswith((
-                        "I/O operation on closed file",
-                        "JSON line exceeds ",
-                        "JSON line truncated at EOF",
-                    )):
+                    if isinstance(exc, ValueError) and not str(exc).startswith(("I/O operation on closed file", "JSON line exceeds ", "JSON line truncated at EOF")):
                         log.warning("Skipping non-JSON line from recording subprocess: %s", exc)
                         continue
                     log.debug("Recording IPC monitor stopped: %s", exc)
@@ -414,14 +379,7 @@ def _close_recording_pipe(stream: Any, label: str) -> None:
             log.debug("Failed to close %s pipe: %s", label, exc)
 
 
-def _dispatch_recording_stdout(
-    payload: dict[str, Any],
-    *,
-    handoff: RecordingStopHandoff,
-    on_auto_stopped: Callable[[str], None],
-    on_silence_progress: Callable[[int], None] | None,
-    on_error: Callable[[str], None] | None,
-) -> None:
+def _dispatch_recording_stdout(payload: dict[str, Any], *, handoff: RecordingStopHandoff, on_auto_stopped: Callable[[str], None], on_silence_progress: Callable[[int], None] | None, on_error: Callable[[str], None] | None) -> None:
     """Handle one child IPC line. Stash ``ok`` before any callback that may stop.
 
     Callbacks run on this thread. ``note_ok`` / ``note_error`` must happen

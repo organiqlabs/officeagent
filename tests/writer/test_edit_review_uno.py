@@ -24,6 +24,7 @@ from com.sun.star.awt.FontWeight import BOLD
 
 def _replace_fn(doc, old, new):
     """A mutation callable: replace first occurrence of *old* with *new* (clean delete+insert)."""
+
     def fn():
         found = find_first(doc, old)
         assert found is not None, "mutation target %r not found" % old
@@ -31,6 +32,7 @@ def _replace_fn(doc, old, new):
         c = text.createTextCursorByRange(found)
         c.setString("")
         text.insertString(c, new, False)
+
     return fn
 
 
@@ -92,13 +94,11 @@ def test_bookkeeping_stays_off_the_undo_stack_uno(ctx, doc):
     um = doc.getUndoManager()
     assert um.isUndoPossible(), "the agent edit must be undoable"
     title = um.getCurrentUndoActionTitle()
-    assert "bookmark" not in title.lower(), \
-        "internal bookkeeping leaked onto the user's undo stack: top=%r" % title
+    assert "bookmark" not in title.lower(), "internal bookkeeping leaked onto the user's undo stack: top=%r" % title
     # One undo must revert the edit (drop a redline), not no-op on bookkeeping.
     before = len(list_redlines(doc))
     execute_dispatch(ctx, doc.getCurrentController(), ".uno:Undo")
-    assert len(list_redlines(doc)) < before, \
-        "the first undo must revert the agent edit (had %d redlines)" % before
+    assert len(list_redlines(doc)) < before, "the first undo must revert the agent edit (had %d redlines)" % before
 
 
 @native_test
@@ -116,8 +116,7 @@ def test_user_redlines_do_not_block_completion_uno(ctx, doc):
     _resolve_at(doc, ctx, "Agent edited", True)  # resolve only the agent's change
     result = session.wait_for_review(timeout=2, poll=0.05)
     assert result["complete"] is True, "user's pending redline must not block completion: %r" % result
-    assert [r for r in list_redlines(doc) if not r["RedlineComment"].startswith("wa-review:")], \
-        "the user's redline must still be pending (untouched)"
+    assert [r for r in list_redlines(doc) if not r["RedlineComment"].startswith("wa-review:")], "the user's redline must still be pending (untouched)"
     reset_body(doc, ctx, "reset")  # clear the leftover user redline for the next test
 
 
@@ -143,10 +142,9 @@ def test_uno_error_inside_review_session_keeps_its_cause_uno(ctx, doc):
 def test_outcomes_accept_and_reject_per_change_uno(ctx, doc):
     reset_body(doc, ctx, "First clause here.", "Second clause here.")
     with EditReviewSession(doc, ctx, enabled=True) as session:
-        session.record_mutation(_replace_fn(doc, "First clause here.", "First clause EDITED."),
-                                original_preview="First clause here.", proposed_preview="First clause EDITED.")
+        session.record_mutation(_replace_fn(doc, "First clause here.", "First clause EDITED."), original_preview="First clause here.", proposed_preview="First clause EDITED.")
         session.record_mutation(_replace_fn(doc, "Second clause here.", "Second clause EDITED."))
-    _resolve_at(doc, ctx, "First clause EDITED", True)    # accept change #1
+    _resolve_at(doc, ctx, "First clause EDITED", True)  # accept change #1
     _resolve_at(doc, ctx, "Second clause EDITED", False)  # reject change #2
     result = session.wait_for_review(timeout=2, poll=0.05)
     assert result["complete"] is True and result["timed_out"] is False, result
@@ -168,8 +166,7 @@ def test_outcome_modified_when_user_edits_during_review_uno(ctx, doc):
     c = f.getText().createTextCursorByRange(f)
     c.setString("Something else entirely.")
     result = session.wait_for_review(timeout=2, poll=0.05)
-    assert result["changes"][0]["outcome"] == "modified", \
-        "user edit during review must report modified, got %r" % result
+    assert result["changes"][0]["outcome"] == "modified", "user edit during review must report modified, got %r" % result
 
 
 @native_test
@@ -195,8 +192,7 @@ def test_stop_checker_aborts_wait_uno(ctx, doc):
     scope = SendCancellation()
     scope.cancel()
     result = session.wait_for_review(timeout=30, poll=0.05, cancel=scope)
-    assert result["complete"] is False and result["timed_out"] is False, \
-        "cancel abort is not a timeout: %r" % result
+    assert result["complete"] is False and result["timed_out"] is False, "cancel abort is not a timeout: %r" % result
     reset_body(doc, ctx, "reset")
 
 
@@ -245,6 +241,7 @@ def test_exception_restores_recording_and_author_uno(ctx, doc):
         pass
     assert doc.getPropertyValue("RecordChanges") is False, "recording restored on exception"
 
+
 @native_test
 @with_native_doc("writer")
 def test_anchor_failure_leaves_unregistered_does_not_hang_uno(ctx, doc):
@@ -252,6 +249,7 @@ def test_anchor_failure_leaves_unregistered_does_not_hang_uno(ctx, doc):
     doc.setPropertyValue("RecordChanges", False)
 
     with EditReviewSession(doc, ctx, enabled=True) as session:
+
         def mutate():
             t = doc.getText()
             c = t.createTextCursor()
@@ -259,10 +257,7 @@ def test_anchor_failure_leaves_unregistered_does_not_hang_uno(ctx, doc):
             c.gotoEndOfParagraph(True)
             c.setString("Edited.")
 
-        with unittest.mock.patch(
-            "plugin.writer.edit_review.string_skipping_redline",
-            side_effect=RuntimeError("mock anchor fail"),
-        ):
+        with unittest.mock.patch("plugin.writer.edit_review.string_skipping_redline", side_effect=RuntimeError("mock anchor fail")):
             session.record_mutation(mutate)
 
     result = session.wait_for_review(timeout=0.1)
@@ -339,12 +334,8 @@ def test_whole_paragraph_and_leading_table_review_outcomes_uno(ctx, doc):
             r1 = find_first(doc, "Para one")
             r2 = find_first(doc, "Para two")
             assert r1 is not None and r2 is not None
-            session.record_mutation(
-                lambda: replace_single_range_with_content(doc, r1, "<p>Replaced one</p>", ctx),
-            )
-            session.record_mutation(
-                lambda: replace_single_range_with_content(doc, r2, "<table><tr><td>Cell</td></tr></table>", ctx),
-            )
+            session.record_mutation(lambda: replace_single_range_with_content(doc, r1, "<p>Replaced one</p>", ctx))
+            session.record_mutation(lambda: replace_single_range_with_content(doc, r2, "<table><tr><td>Cell</td></tr></table>", ctx))
             assert len(session.changes) == 2, session.changes
             resolve_all = accept_all_changes if accept else reject_all_changes
             resolve_all(doc, ctx)
@@ -382,6 +373,7 @@ def test_cross_paragraph_change_reports_accepted_and_rejected_uno(ctx, doc):
     for accept, expected_outcome in ((True, "accepted"), (False, "rejected")):
         reset_body(doc, ctx, "Start gone1", "gone2", "gone3 End")
         with EditReviewSession(doc, ctx, enabled=True) as session:
+
             def mutate():
                 cur = text.createTextCursor()
                 cur.gotoStart(False)
@@ -482,8 +474,7 @@ def test_edited_context_leaves_out_pending_deletions_uno(ctx, doc):
     strike_substring(doc, doc.getText(), "DELINLINE ", ctx=ctx, author="Alice")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Third", content="3rd")
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Third", content="3rd")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res.get("tracked") is True, res

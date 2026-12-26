@@ -15,6 +15,7 @@ from typing import Any, Callable, TypeVar
 
 from plugin.doc.compound_undo import commit_or_rollback, next_agent_edit_undo_title
 from plugin.doc.undo import commit_or_rollback_mutation
+
 # Module-qualified on purpose: reads resolve through plugin.framework.config.get_config at
 # call time, so scoped config overrides apply; a from-import would bind the function object.
 from plugin.framework import config
@@ -114,10 +115,7 @@ def flag_tracked(result: dict[str, Any]) -> None:
     mode = get_agent_edit_review_mode()
     if mode != "off":
         result["review_mode"] = mode
-    note = (
-        "Applied as a tracked change pending the user's review — do not accept or reject it"
-        " yourself, and you will not be notified whether it is later accepted or rejected."
-    )
+    note = "Applied as a tracked change pending the user's review — do not accept or reject it yourself, and you will not be notified whether it is later accepted or rejected."
     msg = result.get("message") or ""
     result["message"] = f"{msg} {note}" if msg else note
 
@@ -128,10 +126,7 @@ def flag_tracked_delete(result: dict[str, Any], what: str) -> None:
     *what* names the item with its verb ("footnote at index 0 is", "2 fields are"). Without this
     the result reads as a plain deletion while the read tools still list the item.
     """
-    result["message"] = (
-        f"{what} marked for deletion as a tracked change; it stays in the document "
-        "until the user accepts or rejects it."
-    )
+    result["message"] = f"{what} marked for deletion as a tracked change; it stays in the document until the user accepts or rejects it."
     flag_tracked(result)
 
 
@@ -159,15 +154,7 @@ def flag_untracked(result: dict[str, Any], doc: Any, message: str, *, replaced_p
 
 def flag_untracked_delete(result: dict[str, Any], doc: Any, what: str) -> None:
     """Flag a Writer deletion that was not recorded as a tracked change."""
-    flag_untracked(
-        result,
-        doc,
-        _(
-            "LibreOffice cannot record deleting a %s as a tracked change, "
-            "so it was deleted directly and cannot be rejected (Ctrl+Z undoes it). Tell the user."
-        )
-        % what,
-    )
+    flag_untracked(result, doc, _("LibreOffice cannot record deleting a %s as a tracked change, so it was deleted directly and cannot be rejected (Ctrl+Z undoes it). Tell the user.") % what)
 
 
 def edit_review_wait_seconds() -> int:
@@ -180,9 +167,7 @@ def edit_review_wait_seconds() -> int:
 _T = TypeVar("_T")
 
 
-def run_in_review_session(
-    doc: Any, ctx: Any, run: Callable[[EditReviewSession], _T], *, format_ranges: list[Any] | None = None
-) -> tuple[_T, bool]:
+def run_in_review_session(doc: Any, ctx: Any, run: Callable[[EditReviewSession], _T], *, format_ranges: list[Any] | None = None) -> tuple[_T, bool]:
     """Run *run(session)* in an ``EditReviewSession``; return ``(its value, recording)``.
 
     *recording* is ``is_recording_changes(doc)`` read inside the session after *run* -- True
@@ -193,37 +178,14 @@ def run_in_review_session(
         return run(review), is_recording_changes(doc)
 
 
-def commit_recorded_mutation(
-    doc: Any,
-    ctx: Any,
-    undo_title: str,
-    mutate: Callable[[], Any],
-    what: str,
-    rollback_msg: str,
-    *,
-    code: str = "TOOL_EXECUTION_ERROR",
-    **extra_error: Any,
-) -> tuple[dict[str, Any] | None, bool]:
+def commit_recorded_mutation(doc: Any, ctx: Any, undo_title: str, mutate: Callable[[], Any], what: str, rollback_msg: str, *, code: str = "TOOL_EXECUTION_ERROR", **extra_error: Any) -> tuple[dict[str, Any] | None, bool]:
     """Run *mutate* recorded in a review session inside an undo transaction.
 
     The review session wraps the undo transaction so that a rollback drops the session's
     recorded changes (``session=session``) and the edit stays one Ctrl+Z step. Returns
     ``(error, recording)``.
     """
-    return run_in_review_session(
-        doc,
-        ctx,
-        lambda session: commit_or_rollback_mutation(
-            doc,
-            undo_title,
-            lambda: session.record_mutation(mutate),
-            what,
-            rollback_msg,
-            code=code,
-            session=session,
-            **extra_error,
-        ),
-    )
+    return run_in_review_session(doc, ctx, lambda session: commit_or_rollback_mutation(doc, undo_title, lambda: session.record_mutation(mutate), what, rollback_msg, code=code, session=session, **extra_error))
 
 
 def record_write(doc: Any, ctx: Any, apply_fn: Callable[[], _T]) -> tuple[_T, bool]:
@@ -243,15 +205,7 @@ def record_write(doc: Any, ctx: Any, apply_fn: Callable[[], _T]) -> tuple[_T, bo
     return run_in_review_session(doc, ctx, lambda review: review.record_mutation(apply_fn))
 
 
-def run_in_undo_group(
-    doc: Any,
-    session: EditReviewSession,
-    fn: Callable[[], Any],
-    *,
-    enter_session: bool = True,
-    what: str = "this content edit",
-    title: str | None = None,
-) -> Any:
+def run_in_undo_group(doc: Any, session: EditReviewSession, fn: Callable[[], Any], *, enter_session: bool = True, what: str = "this content edit", title: str | None = None) -> Any:
     """Run *fn* in one compound undo group and raise on failure; refuses with UNDO_UNAVAILABLE when undo is unavailable.
 
     *session*'s review records are dropped when the group is rolled back. Without a session, use
@@ -269,13 +223,7 @@ def run_in_undo_group(
         else:
             result_holder.append(fn())
 
-    outcome = commit_or_rollback(
-        doc,
-        next_agent_edit_undo_title() if title is None else title,
-        do_mutate,
-        what=what,
-        session=session,
-    )
+    outcome = commit_or_rollback(doc, next_agent_edit_undo_title() if title is None else title, do_mutate, what=what, session=session)
 
     outcome.raise_failure()
 

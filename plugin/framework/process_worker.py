@@ -34,22 +34,8 @@ if TYPE_CHECKING:
 
 from plugin.framework.child_runtime import Deadline, error_dict
 from plugin.framework.managed_subprocess import ManagedSubprocess
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    IpcFrameError,
-    pack_pickle_frame,
-)
-from plugin.framework.warm_child import (
-    Child,
-    ChildSlot,
-    FailPhase,
-    SPAWN_READY_TIMEOUT_SEC,
-    STDERR_LOG_CAP,
-    framed_request_roundtrip,
-    spawn_budget,
-    stderr_thread_name,
-    supervisor,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcFrameError, pack_pickle_frame
+from plugin.framework.warm_child import Child, ChildSlot, FailPhase, SPAWN_READY_TIMEOUT_SEC, STDERR_LOG_CAP, framed_request_roundtrip, spawn_budget, stderr_thread_name, supervisor
 
 __all__ = ["BaseProcessWorker"]
 
@@ -57,13 +43,7 @@ __all__ = ["BaseProcessWorker"]
 log = logging.getLogger("compute_service.worker")
 
 
-def _compute_slot_fail_message(
-    code: str,
-    detail: str,
-    *,
-    worker_name: str,
-    worker_id: int,
-) -> str:
+def _compute_slot_fail_message(code: str, detail: str, *, worker_name: str, worker_id: int) -> str:
     """User-facing error text for a compute slot ``framed_request_roundtrip`` failure."""
     if code == "WORKER_PIPE_BROKEN":
         return f"Failed to send request to {worker_name} #{worker_id}: {detail}"
@@ -139,11 +119,7 @@ class BaseProcessWorker(ChildSlot):
         current = self.child
         if current is not None and current.managed.popen is proc:
             return
-        self.child = Child(
-            ManagedSubprocess.wrap_existing(proc, label=self._label),
-            worker_name=self.worker_name,
-            worker_id=self.worker_id,
-        )
+        self.child = Child(ManagedSubprocess.wrap_existing(proc, label=self._label), worker_name=self.worker_name, worker_id=self.worker_id)
 
     def _log_spawn_outcome(self, message: str, spawned: Child | None) -> None:
         """Log *message*. A shutdown-interrupted handshake is not a failed spawn.
@@ -192,15 +168,7 @@ class BaseProcessWorker(ChildSlot):
         budget = spawn_budget(deadline) if deadline is not None else None
         if deadline is not None and budget is None:
             return
-        managed = ManagedSubprocess(
-            [sys.executable, self.script_path],
-            base_env=None,
-            scrub_env=True,
-            optimize_pipes=True,
-            stderr_tail_chars=STDERR_LOG_CAP,
-            stderr_name=stderr_thread_name(self.worker_name, fallback="worker", worker_id=self.worker_id),
-            label=self._label,
-        )
+        managed = ManagedSubprocess([sys.executable, self.script_path], base_env=None, scrub_env=True, optimize_pipes=True, stderr_tail_chars=STDERR_LOG_CAP, stderr_name=stderr_thread_name(self.worker_name, fallback="worker", worker_id=self.worker_id), label=self._label)
         outcome = self._spawn_child(
             managed,
             worker_name=self.worker_name,
@@ -217,24 +185,13 @@ class BaseProcessWorker(ChildSlot):
         if outcome.tag == "ready":
             ready_data = outcome.detail
             popen = managed.popen
-            log.info(
-                "%s spawned (pid=%s, status=%s)",
-                self._label,
-                ready_data.get("pid", popen.pid if popen is not None else None),
-                ready_data.get("status"),
-            )
+            log.info("%s spawned (pid=%s, status=%s)", self._label, ready_data.get("pid", popen.pid if popen is not None else None), ready_data.get("status"))
             self.tasks_executed = 0
             self.pending_exit = False
         elif outcome.tag == "not_ready":
-            self._log_spawn_outcome(
-                f"{label} spawn handshake was not ready (status={outcome.detail!r})",
-                outcome.child,
-            )
+            self._log_spawn_outcome(f"{label} spawn handshake was not ready (status={outcome.detail!r})", outcome.child)
         elif outcome.tag == "timeout":
-            self._log_spawn_outcome(
-                f"{label} spawn handshake timed out (returncode={outcome.detail})",
-                outcome.child,
-            )
+            self._log_spawn_outcome(f"{label} spawn handshake timed out (returncode={outcome.detail})", outcome.child)
         elif outcome.tag == "failed":
             self._log_spawn_outcome(f"Failed to spawn {label}: {outcome.detail}", outcome.child)
         # refused, budget_exhausted, interrupted: the slot already cleaned up and none is a failed spawn.
@@ -430,27 +387,13 @@ class BaseProcessWorker(ChildSlot):
                     # already has the frame or is mid-I/O — kill so the slot respawns clean.
                     kill = phase != "before_send"
                     return self._fail_timeout(deadline, pid, kill=kill)
-                msg = _compute_slot_fail_message(
-                    code,
-                    detail,
-                    worker_name=self.worker_name,
-                    worker_id=self.worker_id,
-                )
+                msg = _compute_slot_fail_message(code, detail, worker_name=self.worker_name, worker_id=self.worker_id)
                 return self._fail_request(code, msg, pid=pid)
 
             try:
                 if child is not None and child.was_signaled():
                     return self._killed_before_lease()
-                resp = framed_request_roundtrip(
-                    stdin,
-                    stdout,
-                    frame,
-                    deadline,
-                    is_alive=self.is_alive,
-                    max_payload_bytes=self.max_payload_bytes,
-                    unpacker=self._unpacker,
-                    on_fail=_on_fail,
-                )
+                resp = framed_request_roundtrip(stdin, stdout, frame, deadline, is_alive=self.is_alive, max_payload_bytes=self.max_payload_bytes, unpacker=self._unpacker, on_fail=_on_fail)
                 # Only our own failures return here; a child's error answer is a consumed
                 # response, so it counts toward max_tasks, and its "exiting" flag marks
                 # the slot so release_worker reaps it instead of idling a process that is about to exit.

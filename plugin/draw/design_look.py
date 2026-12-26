@@ -272,7 +272,7 @@ def decode_png_rgb(data: bytes) -> list[tuple[int, int, int]] | None:
         unpacked = _unpack_row(row, width, bit_depth, color_type, palette, trans)
         if unpacked is None:
             return None
-        pixels.extend(unpacked[(-pixel_idx) % step::step])
+        pixels.extend(unpacked[(-pixel_idx) % step :: step])
         pixel_idx += len(unpacked)
     return pixels[:_MAX_SAMPLED_PIXELS]
 

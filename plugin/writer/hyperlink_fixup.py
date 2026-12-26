@@ -154,10 +154,7 @@ def _ranges_overlap(text: Any, portion: Any, match: Any) -> bool:
     m0, m1 = match.getStart(), match.getEnd()
     # compareRegionStarts == 1: p0 starts before m1
     # compareRegionEnds == -1: p1 ends after m0
-    return (
-        uno_read(lambda: text.compareRegionStarts(p0, m1) == 1, False)
-        and uno_read(lambda: text.compareRegionEnds(p1, m0) == -1, False)
-    )
+    return uno_read(lambda: text.compareRegionStarts(p0, m1) == 1, False) and uno_read(lambda: text.compareRegionEnds(p1, m0) == -1, False)
 
 
 def substitute_if_present(value: str, matched: str, new_plain: str) -> str | None:
@@ -172,15 +169,14 @@ def substitute_if_present(value: str, matched: str, new_plain: str) -> str | Non
     """
     if not matched or matched not in value:
         return None
-    body = value[:-len(_OUTLINE_SUFFIX)] if value.endswith(_OUTLINE_SUFFIX) else value
+    body = value[: -len(_OUTLINE_SUFFIX)] if value.endswith(_OUTLINE_SUFFIX) else value
     i = body.find(matched)
     if i < 0 or body.find(matched, i + 1) >= 0:
         return None
-    return value[:i] + new_plain + value[i + len(matched):]
+    return value[:i] + new_plain + value[i + len(matched) :]
 
 
-def plan_outline_updates(links: list[OutlineLink], matched: str, new_plain: str,
-                         override: str | None) -> list[dict[str, Any]]:
+def plan_outline_updates(links: list[OutlineLink], matched: str, new_plain: str, override: str | None) -> list[dict[str, Any]]:
     """Decide the URL (and name/target, when they contain *matched*) for each distinct link.
 
     ``new_url`` is None when that link must not be written. An explicit *override*
@@ -206,25 +202,13 @@ def plan_outline_updates(links: list[OutlineLink], matched: str, new_plain: str,
         if new_url is not None:
             new_name = substitute_if_present(link.name, matched, new_plain)
             new_target = substitute_if_present(link.target, matched, new_plain)
-        plans.append({
-            "url": link.url,
-            "new_url": new_url,
-            "new_name": new_name,
-            "new_target": new_target,
-        })
+        plans.append({"url": link.url, "new_url": new_url, "new_name": new_name, "new_target": new_target})
     return plans
 
 
 def public_hyperlink_reports(plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The fields returned to the model. Internal write keys stay out of the tool result."""
-    return [
-        {
-            "hyperlink_url": plan["url"],
-            "hyperlink_url_after": plan["new_url"] if plan["new_url"] is not None else plan["url"],
-            "hyperlink_updated": plan["new_url"] is not None,
-        }
-        for plan in plans
-    ]
+    return [{"hyperlink_url": plan["url"], "hyperlink_url_after": plan["new_url"] if plan["new_url"] is not None else plan["url"], "hyperlink_updated": plan["new_url"] is not None} for plan in plans]
 
 
 def hyperlink_fields(reports: list[dict[str, Any]]) -> dict[str, Any]:
@@ -232,8 +216,7 @@ def hyperlink_fields(reports: list[dict[str, Any]]) -> dict[str, Any]:
     return {"hyperlinks": reports} if reports else {}
 
 
-def _final_reports(doc: Any, text: Any, anchor: Any, plans: list[dict[str, Any]],
-                   written: set[str], measured: bool) -> list[dict[str, Any]]:
+def _final_reports(doc: Any, text: Any, anchor: Any, plans: list[dict[str, Any]], written: set[str], measured: bool) -> list[dict[str, Any]]:
     """Reports for what the document holds after the edit.
 
     *written* has the old URLs of the links that got their new URL. A link that no live
@@ -243,11 +226,7 @@ def _final_reports(doc: Any, text: Any, anchor: Any, plans: list[dict[str, Any]]
     """
     if not plans:
         return []
-    left = {
-        _prop(p, _URL)
-        for p, live in _portions_with_live(doc, text, anchor.getStart())
-        if live and p.getString()
-    }
+    left = {_prop(p, _URL) for p, live in _portions_with_live(doc, text, anchor.getStart()) if live and p.getString()}
     reports = []
     for plan in plans:
         url = plan["url"]
@@ -255,11 +234,7 @@ def _final_reports(doc: Any, text: Any, anchor: Any, plans: list[dict[str, Any]]
             after = plan["new_url"]
         else:
             after = url if url in left or not measured else ""
-        reports.append({
-            "hyperlink_url": url,
-            "hyperlink_url_after": after,
-            "hyperlink_updated": url in written,
-        })
+        reports.append({"hyperlink_url": url, "hyperlink_url_after": after, "hyperlink_updated": url in written})
     return reports
 
 
@@ -296,9 +271,7 @@ def _between(text: Any, start_pos: Any, end_pos: Any) -> str:
     return cursor.getString()
 
 
-def _paragraph_portions_with_kind(
-    text: Any, anchor_pos: Any, *, include_redlines: bool = False,
-) -> Iterator[tuple[Any, str | None]]:
+def _paragraph_portions_with_kind(text: Any, anchor_pos: Any, *, include_redlines: bool = False) -> Iterator[tuple[Any, str | None]]:
     """``(portion, kind)`` pairs of the paragraph containing *anchor_pos*."""
     cursor = _paragraph_cursor(text, anchor_pos)
     para_enum = cursor.createEnumeration()
@@ -317,9 +290,7 @@ def _paragraph_portions_with_kind(
 
 def _paragraph_portions(text: Any, anchor_pos: Any, *, include_redlines: bool = False) -> Iterator[Any]:
     """Portions of the paragraph containing *anchor_pos*."""
-    for portion, _kind in _paragraph_portions_with_kind(
-        text, anchor_pos, include_redlines=include_redlines,
-    ):
+    for portion, _kind in _paragraph_portions_with_kind(text, anchor_pos, include_redlines=include_redlines):
         yield portion
 
 
@@ -383,16 +354,10 @@ def capture_outline_hyperlinks(text_range: Any) -> OutlineSnapshot:
             seen.add(url)
             links.append(OutlineLink(url, _prop(portion, _NAME), _prop(portion, _TARGET)))
         whole_paragraph = len(runs) == 1 and all(url for url, _name, _target in runs)
-        return OutlineSnapshot(
-            links, prefix, suffix, matched, single, preserve_url, props,
-            fully_linked, multi_preserve, whole_paragraph,
-        )
+        return OutlineSnapshot(links, prefix, suffix, matched, single, preserve_url, props, fully_linked, multi_preserve, whole_paragraph)
     except Exception as exc:
         reraise_if_disposed(exc)
-        raise ToolExecutionError(
-            "Could not read the outline hyperlink on this match.",
-            code="HYPERLINK_UPDATE_FAILED",
-        ) from exc
+        raise ToolExecutionError("Could not read the outline hyperlink on this match.", code="HYPERLINK_UPDATE_FAILED") from exc
 
 
 def _paragraph_text(text: Any, anchor: Any) -> str:
@@ -416,8 +381,8 @@ def measured_replacement(anchor: Any, snapshot: OutlineSnapshot) -> str | None:
     if suffix:
         if len(para) < len(prefix) + len(suffix) or not para.endswith(suffix):
             return None
-        return para[len(prefix):len(para) - len(suffix)]
-    return para[len(prefix):]
+        return para[len(prefix) : len(para) - len(suffix)]
+    return para[len(prefix) :]
 
 
 def _set_prop(cursor: Any, name: str, value: str) -> None:
@@ -427,10 +392,7 @@ def _set_prop(cursor: Any, name: str, value: str) -> None:
         reraise_if_disposed(exc)
         # A failed write would leave a stale outline target, so the caller rolls the text
         # change back with this error.
-        raise ToolExecutionError(
-            "Could not update the outline hyperlink: %s" % exc,
-            code="HYPERLINK_UPDATE_FAILED",
-        ) from exc
+        raise ToolExecutionError("Could not update the outline hyperlink: %s" % exc, code="HYPERLINK_UPDATE_FAILED") from exc
 
 
 def _select_replacement(text: Any, anchor: Any, snapshot: OutlineSnapshot, new_plain: str) -> Any | None:
@@ -538,10 +500,7 @@ def write_link(cursor: Any, url: str, props: dict[str, Any]) -> None:
         cursor.setPropertyToDefault(_URL)
     except Exception as exc:
         reraise_if_disposed(exc)
-        raise ToolExecutionError(
-            "Could not update the outline hyperlink: %s" % exc,
-            code="HYPERLINK_UPDATE_FAILED",
-        ) from exc
+        raise ToolExecutionError("Could not update the outline hyperlink: %s" % exc, code="HYPERLINK_UPDATE_FAILED") from exc
     if url:
         _set_prop(cursor, _URL, url)
         write_link_look(cursor, props)
@@ -566,8 +525,7 @@ def _snapshot_char_look(text: Any, anchor: Any) -> list[tuple[int, int, dict[str
     return runs
 
 
-def _look_covering(runs: list[tuple[int, int, dict[str, Any]]],
-                   start: int, end: int) -> dict[str, Any]:
+def _look_covering(runs: list[tuple[int, int, dict[str, Any]]], start: int, end: int) -> dict[str, Any]:
     """Char* of the snapshotted run that covers *start*, else the first overlap."""
     for lo, hi, props in runs:
         if lo <= start < hi:
@@ -578,8 +536,7 @@ def _look_covering(runs: list[tuple[int, int, dict[str, Any]]],
     return {}
 
 
-def _paint(text: Any, anchor: Any, snapshot: OutlineSnapshot, new_plain: str,
-           url: str, props: dict[str, Any], *, required: bool) -> bool:
+def _paint(text: Any, anchor: Any, snapshot: OutlineSnapshot, new_plain: str, url: str, props: dict[str, Any], *, required: bool) -> bool:
     """Make the replaced characters a link to *url* with *props*.
 
     Return False when the range cannot be selected. *required* raises: an outline
@@ -595,10 +552,7 @@ def _paint(text: Any, anchor: Any, snapshot: OutlineSnapshot, new_plain: str,
     selected = None if cursor is None else uno_read(lambda: cursor.getString(), None)
     if cursor is None or selected != new_plain:
         if required:
-            raise ToolExecutionError(
-                "Could not select the replaced text to update its outline hyperlink.",
-                code="HYPERLINK_UPDATE_FAILED",
-            )
+            raise ToolExecutionError("Could not select the replaced text to update its outline hyperlink.", code="HYPERLINK_UPDATE_FAILED")
         log.debug("outline hyperlink: could not reselect the replaced text to restore its URL")
         return False
     if _prop(cursor, _URL) != url:
@@ -616,9 +570,7 @@ def _put_back_url(snapshot: OutlineSnapshot) -> str:
     return ""
 
 
-def _anchor_or_nothing_to_link(
-    anchor: Any, snapshot: OutlineSnapshot, override: str | None,
-) -> bool:
+def _anchor_or_nothing_to_link(anchor: Any, snapshot: OutlineSnapshot, override: str | None) -> bool:
     """Return True if *anchor* is present, False when there are no links or override to place.
 
     Raises ``ToolExecutionError(code="HYPERLINK_UPDATE_FAILED")`` when *anchor* is None
@@ -628,16 +580,11 @@ def _anchor_or_nothing_to_link(
     if anchor is not None:
         return True
     if snapshot.links or override:
-        raise ToolExecutionError(
-            "Could not locate the replaced text to update its outline hyperlink.",
-            code="HYPERLINK_UPDATE_FAILED",
-        )
+        raise ToolExecutionError("Could not locate the replaced text to update its outline hyperlink.", code="HYPERLINK_UPDATE_FAILED")
     return False
 
 
-def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
-                               fallback_plain: str | None,
-                               override: str | None) -> list[dict[str, Any]]:
+def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot, fallback_plain: str | None, override: str | None) -> list[dict[str, Any]]:
     """Write the planned outline URL onto the whole span, using *anchor* (the match start).
 
     *fallback_plain* is the plain text the caller inserted, used when the paragraph
@@ -660,26 +607,16 @@ def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
         text = anchor.getText()
     except Exception as exc:
         reraise_if_disposed(exc)
-        raise ToolExecutionError(
-            "Could not locate the replaced text to update its outline hyperlink: %s" % exc,
-            code="HYPERLINK_UPDATE_FAILED",
-        ) from exc
+        raise ToolExecutionError("Could not locate the replaced text to update its outline hyperlink: %s" % exc, code="HYPERLINK_UPDATE_FAILED") from exc
     # A parked anchor can land after imported blocks, so a multi-paragraph
     # match is only measured when the anchor paragraph still starts with prefix.
-    measured = was_measured or (
-        not snapshot.single_paragraph
-        and _paragraph_text(text, anchor).startswith(snapshot.prefix)
-    )
+    measured = was_measured or (not snapshot.single_paragraph and _paragraph_text(text, anchor).startswith(snapshot.prefix))
     # A title-only HyperLinkURL write repaints Internet-link chrome
     # (module docstring). _paint skips it when the replacement already
     # has the new URL; otherwise the snapshotted look goes back on the
     # same cursor right after the assignment.
     look_runs = _snapshot_char_look(text, anchor)
-    title_props = dict(
-        _look_covering(
-            look_runs, len(snapshot.prefix), len(snapshot.prefix) + len(new_plain)
-        )
-    )
+    title_props = dict(_look_covering(look_runs, len(snapshot.prefix), len(snapshot.prefix) + len(new_plain)))
     # Name, target and link styles come from the pre-replace snapshot because an HTML
     # replace drops the link and an unlinked portion reports the default style names.
     title_props.update({k: v for k, v in snapshot.props.items() if k not in _CHAR_LOOK})
@@ -724,10 +661,7 @@ def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
             pending.append((portion.getStart(), portion.getEnd(), plan, read_link_props(portion)))
         except Exception as exc:
             reraise_if_disposed(exc)
-            raise ToolExecutionError(
-                "Could not locate an outline hyperlink run to update: %s" % exc,
-                code="HYPERLINK_UPDATE_FAILED",
-            ) from exc
+            raise ToolExecutionError("Could not locate an outline hyperlink run to update: %s" % exc, code="HYPERLINK_UPDATE_FAILED") from exc
     for start, end, plan, portion_props in pending:
         cursor = text.createTextCursorByRange(start)
         cursor.gotoRange(end, True)
@@ -747,8 +681,7 @@ def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
     # replacement that cannot be reselected still raises inside _paint.
     written = {plan["url"] for _start, _end, plan, _props in pending}
     if paint is not None and new_plain:
-        _paint(text, anchor, snapshot, new_plain, paint["new_url"],
-               _plan_props(paint, title_props), required=True)
+        _paint(text, anchor, snapshot, new_plain, paint["new_url"], _plan_props(paint, title_props), required=True)
         written.add(paint["url"])
 
     reports = _final_reports(doc, text, anchor, plans, written, measured)
@@ -756,14 +689,10 @@ def restore_outline_hyperlinks(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
     return reports
 
 
-_RECORDING_NOTE = (
-    "Link target not changed while track changes is recording; "
-    "update it after the edit is accepted."
-)
+_RECORDING_NOTE = "Link target not changed while track changes is recording; update it after the edit is accepted."
 
 
-def _keep_links_while_recording(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
-                                plain: str, override: str | None) -> list[dict[str, Any]]:
+def _keep_links_while_recording(doc: Any, anchor: Any, snapshot: OutlineSnapshot, plain: str, override: str | None) -> list[dict[str, Any]]:
     """Put the matched link's own URL on the tracked insertion.
 
     A HyperLinkURL write on existing text becomes a Format redline, and rejecting that drops the
@@ -781,13 +710,7 @@ def _keep_links_while_recording(doc: Any, anchor: Any, snapshot: OutlineSnapshot
         unlinked = []
         for portion, live in _portions_with_live(doc, text, anchor.getStart()):
             chunk = portion.getString()
-            if (
-                live
-                and chunk
-                and offset >= 0
-                and offset + len(chunk) <= stop
-                and _prop(portion, _URL) != url
-            ):
+            if live and chunk and offset >= 0 and offset + len(chunk) <= stop and _prop(portion, _URL) != url:
                 unlinked.append((portion.getStart(), portion.getEnd()))
             offset += len(chunk)
         with record_changes(doc, False):
@@ -803,19 +726,14 @@ def _keep_links_while_recording(doc: Any, anchor: Any, snapshot: OutlineSnapshot
     return reports
 
 
-def restore_links(doc: Any, anchor: Any, snapshot: OutlineSnapshot,
-                  plain: str, override: str | None) -> list[dict[str, Any]]:
+def restore_links(doc: Any, anchor: Any, snapshot: OutlineSnapshot, plain: str, override: str | None) -> list[dict[str, Any]]:
     """Fix the links of a replaced match: rename outline targets, or only keep them while recording."""
     if is_recording_changes(doc):
         return _keep_links_while_recording(doc, anchor, snapshot, plain, override)
     return restore_outline_hyperlinks(doc, anchor, snapshot, plain, override)
 
 
-def heading_renames(
-    before: list[tuple[int, str]],
-    after: list[tuple[int, str]],
-    edits: int,
-) -> tuple[dict[str, str], list[str]]:
+def heading_renames(before: list[tuple[int, str]], after: list[tuple[int, str]], edits: int) -> tuple[dict[str, str], list[str]]:
     """Return ``(renames, lost)``: old title to new title, and old titles with no successor.
 
     Headings are paired by position, only when the edit kept their number and levels and no
@@ -829,12 +747,7 @@ def heading_renames(
     if [level for level, _text in before] == [level for level, _text in after]:
         changed = [(old, new) for old, new in zip(old_titles, new_titles) if old != new]
         if len(changed) <= edits:
-            renames = {
-                old: new
-                for old, new in changed
-                if old_titles.count(old) == 1 and new_titles.count(new) == 1
-                and old not in new_titles and new not in old_titles
-            }
+            renames = {old: new for old, new in changed if old_titles.count(old) == 1 and new_titles.count(new) == 1 and old not in new_titles and new not in old_titles}
     lost = [t for t in dict.fromkeys(old_titles) if t not in new_titles and t not in renames]
     return renames, lost
 
@@ -883,9 +796,7 @@ def _renamed_url(url: str, successors: dict[str, str | None]) -> str | None:
     return "#" + (quote(target) if decoded != body else target) + suffix
 
 
-def retarget_outline_links(
-    doc: Any, successors: dict[str, str | None],
-) -> tuple[int, dict[str, StaleReason]]:
+def retarget_outline_links(doc: Any, successors: dict[str, str | None]) -> tuple[int, dict[str, StaleReason]]:
     """Update ``#old|outline`` portions across *doc* according to *successors*.
 
     *successors* maps each known heading title to its title now (itself when kept,

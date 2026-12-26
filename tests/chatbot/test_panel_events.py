@@ -165,10 +165,7 @@ def test_independent_ui_restore_for_clear():
     panel._events = controller
     panel.clear_control.model.Label = "Reject"
     panel._approval_event = threading.Event()
-    panel._approval_ui_backup = {
-        "actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE),
-        "controls": {"clear": ("Clear", True)},
-    }
+    panel._approval_ui_backup = {"actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE), "controls": {"clear": ("Clear", True)}}
     controller.finish_inline_web_approval(False)
     assert panel.clear_control.model.Label == "Clear"
 
@@ -263,10 +260,7 @@ def test_open_web_search_change_dialog():
     ev = threading.Event()
     panel._approval_event = ev
     panel._approval_query_for_engine = "original"
-    panel._approval_ui_backup = {
-        "actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE),
-        "controls": {"send": ("Send", True)},
-    }
+    panel._approval_ui_backup = {"actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE), "controls": {"send": ("Send", True)}}
 
     with patch("plugin.chatbot.dialogs.show_web_search_query_edit_dialog", return_value="edited"):
         controller.open_web_search_change_dialog()
@@ -302,11 +296,7 @@ def test_mcp_request_and_result():
     assert "req1" in panel._last_mcp_turn
     assert panel._last_mcp_turn["req1"] is turn
 
-    with (
-        patch("plugin.chatbot.tool_loop_actions.current_turn", return_value=turn),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-    ):
+    with patch("plugin.chatbot.tool_loop_actions.current_turn", return_value=turn), patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
         controller._on_mcp_result(tool="calculator", result_snippet="4", req_id="req1")
 
     assert "req1" not in panel._last_mcp_turn
@@ -406,10 +396,7 @@ def test_open_web_search_change_dialog_skips_finish_when_torn_down():
     ev = threading.Event()
     panel._approval_event = ev
     panel._approval_query_for_engine = "original"
-    panel._approval_ui_backup = {
-        "actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE),
-        "controls": {"send": ("Send", True)},
-    }
+    panel._approval_ui_backup = {"actions": (ButtonAction.RECORD, ButtonAction.IGNORE, ButtonAction.IGNORE), "controls": {"send": ("Send", True)}}
 
     def _edit_and_teardown(_ctx, _initial):
         panel._panel_teardown = True

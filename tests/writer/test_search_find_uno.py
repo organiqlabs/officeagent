@@ -72,17 +72,7 @@ def test_whole_paragraph_old_content_matches_across_note_and_field_uno(ctx: Any,
     """Whole-paragraph old_content matches across a footnote and fixed field while keeping both, and partial needles still miss."""
     _seed_note_and_field_doc(doc)
 
-    res = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "apply_content",
-        {
-            "target": "search",
-            "old_content": "Alpha1 beta Ann Lee gamma.",
-            "content": "Alpha1 delta Ann Lee gamma.",
-        },
-        doc_type="writer",
-    )
+    res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "Alpha1 beta Ann Lee gamma.", "content": "Alpha1 delta Ann Lee gamma."}, doc_type="writer")
     assert res["status"] == "ok", res
 
     para = body_elements(doc.getText())[1]
@@ -91,17 +81,7 @@ def test_whole_paragraph_old_content_matches_across_note_and_field_uno(ctx: Any,
     portion_types = [p.TextPortionType for p in iter_elements(para.createEnumeration())]
     assert "TextField" in portion_types, portion_types
 
-    partial = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "apply_content",
-        {
-            "target": "search",
-            "old_content": "delta Ann Lee",
-            "content": "omega Ann Lee",
-        },
-        doc_type="writer",
-    )
+    partial = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "search", "old_content": "delta Ann Lee", "content": "omega Ann Lee"}, doc_type="writer")
     assert partial["status"] == "error", partial
     assert partial["code"] == "OLD_CONTENT_NOT_FOUND", partial
 
@@ -122,13 +102,7 @@ def test_end_anchor_matches_whole_paragraph_with_footnote_uno(ctx: Any, doc: Any
 @with_native_doc("writer")
 def test_whole_paragraph_needle_ignores_formula_tex_uno(ctx: Any, doc: Any) -> None:
     """find_first_range matches a whole body paragraph whose read carries an inline TeX formula."""
-    res = TestingFactory.execute_tool(
-        doc,
-        ctx,
-        "apply_content",
-        {"target": "end", "content": "<p>Area $x^{2}$ here.</p>"},
-        doc_type="writer",
-    )
+    res = TestingFactory.execute_tool(doc, ctx, "apply_content", {"target": "end", "content": "<p>Area $x^{2}$ here.</p>"}, doc_type="writer")
     assert res["status"] == "ok", res
     assert doc.getEmbeddedObjects().getCount() == 1
 
@@ -239,18 +213,14 @@ def test_tools_skip_table_of_contents_and_error_when_only_in_index_uno(ctx: Any,
     assert len(list(iter_annotations(doc))) == 2
 
     # target='search' insert tools skip the TOC match instead of failing with PROTECTED_SECTION.
-    fr = FrameInsert().execute(
-        tctx, target="search", old_content="Budget plan", text="Box", width_mm=80.0, height_mm=30.0, anchor_type=0
-    )
+    fr = FrameInsert().execute(tctx, target="search", old_content="Budget plan", text="Box", width_mm=80.0, height_mm=30.0, anchor_type=0)
     assert fr["status"] == "ok", fr
     fld = FieldsInsert().execute(tctx, field="PageNumber", target="search", old_content="Schedule")
     assert fld["status"] == "ok", fld
     emb = EmbeddedInsert().execute(tctx, object_type="spreadsheet", data=[], target="search", old_content="Appendix")
     assert emb["status"] == "ok", emb
 
-    fr_toc = FrameInsert().execute(
-        tctx, target="search", old_content="Table of Contents", text="No", width_mm=80.0, height_mm=30.0, anchor_type=0
-    )
+    fr_toc = FrameInsert().execute(tctx, target="search", old_content="Table of Contents", text="No", width_mm=80.0, height_mm=30.0, anchor_type=0)
     assert fr_toc["status"] == "error" and fr_toc.get("code") == "DOCUMENT_INDEX", fr_toc
 
 

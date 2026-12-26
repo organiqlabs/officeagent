@@ -14,10 +14,7 @@ LANGDETECT_VERSION = "1.0.9"
 def _import_error() -> ImportError:
     from plugin.embeddings.venv.embeddings_index import EMBEDDINGS_VENV_PIP_INSTALL
 
-    return ImportError(
-        f"langdetect is not installed in the configured Python venv. "
-        f"Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-    )
+    return ImportError(f"langdetect is not installed in the configured Python venv. Install with: {EMBEDDINGS_VENV_PIP_INSTALL}")
 
 
 def _raw_lang_to_bcp47(raw: str | None) -> str | None:

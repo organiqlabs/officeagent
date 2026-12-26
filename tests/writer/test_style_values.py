@@ -28,6 +28,7 @@ from tests.uno_fakes import FakeLineSpacing
 # dict and failed with "'dict' object has no attribute 'getTypes'", taking the
 # whole style update down with it.
 
+
 @contextmanager
 def _fake_uno_struct_factory():
     """Install a struct factory on the mocked ``uno`` module, then un-install it.
@@ -65,18 +66,13 @@ def test_line_spacing_mode_accepts_the_word():
     assert out["ParaLineSpacing"].Mode == 3
 
 
-@pytest.mark.parametrize(
-    "field, val, expected_a, expected_b",
-    [
-        pytest.param("Mode", "duplo", "prop", "duplo", id="unknown_mode"),
-        pytest.param("Altura", 150, "Altura", "Height", id="unknown_field"),
-    ],
-)
+@pytest.mark.parametrize("field, val, expected_a, expected_b", [pytest.param("Mode", "duplo", "prop", "duplo", id="unknown_mode"), pytest.param("Altura", 150, "Altura", "Height", id="unknown_field")])
 def test_unknown_line_spacing_mode_is_refused_with_the_options(field, val, expected_a, expected_b):
     with pytest.raises(ValueError) as excinfo:
         _normalize_with_fake_struct({"ParaLineSpacing": {field: val}})
     err = str(excinfo.value)
     assert expected_a in err and expected_b in err
+
 
 def test_struct_property_given_a_scalar_passes_through():
     out = _normalize_with_fake_struct({"ParaLineSpacing": 150})
@@ -94,6 +90,7 @@ def test_simple_properties_pass_through_untouched():
 # before/after, which is not JSON-serializable -- the change landed but the tool
 # reported failure. ParaTabStops failed outright: Writer refuses a plain tuple of
 # structs; the property needs a typed []com.sun.star.style.TabStop.
+
 
 class _FakeStruct:
     def __init__(self, **fields):

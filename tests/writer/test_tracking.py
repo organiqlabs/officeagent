@@ -4,13 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.tool import prepare_tool_call
-from plugin.writer.tracking import (
-    REVIEW_RULE_NOTE,
-    TrackChangesStop,
-    TrackChangesList,
-    TrackChangesShow,
-    ManageTrackedChanges,
-)
+from plugin.writer.tracking import REVIEW_RULE_NOTE, TrackChangesStop, TrackChangesList, TrackChangesShow, ManageTrackedChanges
 
 
 def _create_mock_ctx():
@@ -20,10 +14,13 @@ def _create_mock_ctx():
 
     # Mock property value getter/setter
     props = {"RecordChanges": False, "RedlineDisplayType": 2}
+
     def _set_prop(name, val):
         props[name] = val
+
     def _get_prop(name):
         return props[name]
+
     doc.setPropertyValue.side_effect = _set_prop
     doc.getPropertyValue.side_effect = _get_prop
 
@@ -63,6 +60,7 @@ def test_track_changes_list():
     end = MagicMock()
 
     redline_mock = MagicMock()
+
     def _get_redline_prop(prop):
         if prop == "RedlineDateTime":
             dt = MagicMock()
@@ -76,12 +74,8 @@ def test_track_changes_list():
             return start
         if prop == "RedlineEnd":
             return end
-        return {
-            "RedlineType": "Insert",
-            "RedlineAuthor": "Test Author",
-            "RedlineComment": "Test Comment",
-            "RedlineIdentifier": "id_1"
-        }.get(prop)
+        return {"RedlineType": "Insert", "RedlineAuthor": "Test Author", "RedlineComment": "Test Comment", "RedlineIdentifier": "id_1"}.get(prop)
+
     redline_mock.getPropertyValue.side_effect = _get_redline_prop
 
     enum_mock = MagicMock()
@@ -109,12 +103,7 @@ def test_track_changes_list():
 @pytest.mark.parametrize("show", ["not-a-bool", 2, None])
 def test_track_changes_show_wrong_type_rejected_by_schema(show):
     """The schema validator (prepare_tool_call) owns argument type checks, so execute has no manual guard."""
-    prepared = prepare_tool_call(
-        TrackChangesShow(),
-        SimpleNamespace(doc_type="writer", caller=None),
-        "tracking_show",
-        {"show": show},
-    )
+    prepared = prepare_tool_call(TrackChangesShow(), SimpleNamespace(doc_type="writer", caller=None), "tracking_show", {"show": show})
     assert prepared.error is not None
     assert prepared.error["code"] == "VALIDATION_ERROR"
     assert "expected boolean" in prepared.error["message"]
@@ -154,6 +143,7 @@ def test_manage_tracked_changes_bypasses_self_resolve_invariant(undo_fails):
             enum.nextElement.side_effect = [user_redline, agent_redline]
         _create_enum.call_count = call_count + 1
         return enum
+
     _create_enum.call_count = 0
 
     ctx.doc.getRedlines.return_value.createEnumeration.side_effect = _create_enum
@@ -203,15 +193,11 @@ def test_manage_tracked_changes_invalid_action():
 @pytest.mark.parametrize("index", ["two", True, 2.5])
 def test_manage_tracked_changes_index_wrong_type_rejected_by_schema(index):
     """The schema validator (prepare_tool_call) owns argument type checks, so execute has no manual guard."""
-    prepared = prepare_tool_call(
-        ManageTrackedChanges(),
-        SimpleNamespace(doc_type="writer", caller=None),
-        "tracking_manage",
-        {"action": "accept", "index": index},
-    )
+    prepared = prepare_tool_call(ManageTrackedChanges(), SimpleNamespace(doc_type="writer", caller=None), "tracking_manage", {"action": "accept", "index": index})
     assert prepared.error is not None
     assert prepared.error["code"] == "VALIDATION_ERROR"
     assert "expected integer" in prepared.error["message"]
+
 
 # --- Agent-self-resolution guard (B3): the agent must never accept/reject its OWN edits --------
 
@@ -224,15 +210,7 @@ def _redline_props(comment, start, end, author=None):
     from plugin.writer.review_authors import INSERT_AUTHOR
     from plugin.writer.review_scan import is_agent_token
 
-    return {
-        "RedlineComment": comment,
-        "RedlineIdentifier": f"id:{comment}",
-        "RedlineType": "Insert",
-        "RedlineAuthor": author if author is not None else (INSERT_AUTHOR if is_agent_token(comment) else "Author"),
-        "RedlineDateTime": None,
-        "RedlineStart": start,
-        "RedlineEnd": end,
-    }
+    return {"RedlineComment": comment, "RedlineIdentifier": f"id:{comment}", "RedlineType": "Insert", "RedlineAuthor": author if author is not None else (INSERT_AUTHOR if is_agent_token(comment) else "Author"), "RedlineDateTime": None, "RedlineStart": start, "RedlineEnd": end}
 
 
 class _LightRange:
@@ -377,6 +355,7 @@ def test_single_accept_blocked_when_bounds_unreadable():
         if prop == "RedlineStart":
             raise RuntimeError("bounds read boom")
         return MagicMock()
+
     r2.getPropertyValue.side_effect = r2_prop
 
     _install_redlines(ctx, [r1, r2])
@@ -457,24 +436,12 @@ def test_single_accept_skips_redline_in_another_text():
     target_start = MagicMock()
     target_start.getText.return_value = target_text
     r0 = _fake_redline("user 0")
-    r0.getPropertyValue.side_effect = lambda prop: target_start if prop in ("RedlineStart", "RedlineEnd") else {
-        "RedlineComment": "user 0",
-        "RedlineIdentifier": "id:user 0",
-        "RedlineType": "Insert",
-        "RedlineAuthor": "Author",
-        "RedlineDateTime": None,
-    }.get(prop, "")
+    r0.getPropertyValue.side_effect = lambda prop: target_start if prop in ("RedlineStart", "RedlineEnd") else {"RedlineComment": "user 0", "RedlineIdentifier": "id:user 0", "RedlineType": "Insert", "RedlineAuthor": "Author", "RedlineDateTime": None}.get(prop, "")
 
     other_start = MagicMock()
     other_start.getText.return_value = other_text
     r1 = _fake_redline("user 1")
-    r1.getPropertyValue.side_effect = lambda prop: other_start if prop in ("RedlineStart", "RedlineEnd") else {
-        "RedlineComment": "user 1",
-        "RedlineIdentifier": "id:user 1",
-        "RedlineType": "Insert",
-        "RedlineAuthor": "Author",
-        "RedlineDateTime": None,
-    }.get(prop, "")
+    r1.getPropertyValue.side_effect = lambda prop: other_start if prop in ("RedlineStart", "RedlineEnd") else {"RedlineComment": "user 1", "RedlineIdentifier": "id:user 1", "RedlineType": "Insert", "RedlineAuthor": "Author", "RedlineDateTime": None}.get(prop, "")
 
     items = [r0, r1]
     _install_redlines(ctx, items)
@@ -503,22 +470,10 @@ def test_single_accept_same_text_compare_error_still_refuses():
     start_mock.getText.return_value = same_text
 
     r0 = _fake_redline("user 0")
-    r0.getPropertyValue.side_effect = lambda prop: start_mock if prop in ("RedlineStart", "RedlineEnd") else {
-        "RedlineComment": "user 0",
-        "RedlineIdentifier": "id:user 0",
-        "RedlineType": "Insert",
-        "RedlineAuthor": "Author",
-        "RedlineDateTime": None,
-    }.get(prop, "")
+    r0.getPropertyValue.side_effect = lambda prop: start_mock if prop in ("RedlineStart", "RedlineEnd") else {"RedlineComment": "user 0", "RedlineIdentifier": "id:user 0", "RedlineType": "Insert", "RedlineAuthor": "Author", "RedlineDateTime": None}.get(prop, "")
 
     r1 = _fake_redline("user 1")
-    r1.getPropertyValue.side_effect = lambda prop: start_mock if prop in ("RedlineStart", "RedlineEnd") else {
-        "RedlineComment": "user 1",
-        "RedlineIdentifier": "id:user 1",
-        "RedlineType": "Insert",
-        "RedlineAuthor": "Author",
-        "RedlineDateTime": None,
-    }.get(prop, "")
+    r1.getPropertyValue.side_effect = lambda prop: start_mock if prop in ("RedlineStart", "RedlineEnd") else {"RedlineComment": "user 1", "RedlineIdentifier": "id:user 1", "RedlineType": "Insert", "RedlineAuthor": "Author", "RedlineDateTime": None}.get(prop, "")
 
     items = [r0, r1]
     _install_redlines(ctx, items)

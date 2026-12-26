@@ -26,10 +26,7 @@ _ipc_stream: IO[bytes] = sys.stdout.buffer
 
 def _bootstrap_plugin_import_path() -> None:
     """Ensure the directory that contains the ``plugin`` package is on sys.path."""
-    candidates = [
-        os.path.join(_SCRIPT_DIR, "..", "..", ".."),
-        os.path.join(_SCRIPT_DIR, "..", "..", "..", ".."),
-    ]
+    candidates = [os.path.join(_SCRIPT_DIR, "..", "..", ".."), os.path.join(_SCRIPT_DIR, "..", "..", "..", "..")]
     for raw in candidates:
         root = os.path.abspath(raw)
         if os.path.isdir(os.path.join(root, "plugin")) and root not in sys.path:
@@ -60,22 +57,10 @@ try:
 except Exception as e:
     log.warning("Could not register alias importer in editor child process: %s", e)
 
-_ASSETS_DIR = os.path.normpath(
-    os.path.join(_SCRIPT_DIR, "..", "..", "contrib", "scripting", "assets", "editor")
-)
+_ASSETS_DIR = os.path.normpath(os.path.join(_SCRIPT_DIR, "..", "..", "contrib", "scripting", "assets", "editor"))
 try:
     from plugin.framework.ipc import claim_ipc_channel
-    from plugin.scripting.editor_ipc import (
-        CHILD_TO_PARENT_TYPES,
-        EDITOR_DEFAULT_TITLE,
-        PARENT_TO_CHILD_TYPES,
-        message_type,
-        normalize_target,
-        read_message,
-        session_id_of,
-        stamp_session,
-        write_message,
-    )
+    from plugin.scripting.editor_ipc import CHILD_TO_PARENT_TYPES, EDITOR_DEFAULT_TITLE, PARENT_TO_CHILD_TYPES, message_type, normalize_target, read_message, session_id_of, stamp_session, write_message
     from plugin.scripting.venv.venv_sandbox import apply_auto_imports
 except ImportError as e:
     _fatal(f"editor_main: cannot import plugin.scripting dependencies ({e}). sys.path={sys.path!r}", exc=e)
@@ -121,13 +106,7 @@ class JediSession:
                     with contextlib.suppress(Exception):
                         doc = comp.docstring()
 
-                items.append({
-                    "label": comp.name,
-                    "kind": comp.type,
-                    "insertText": comp.name,
-                    "detail": comp.description or "",
-                    "documentation": doc or "",
-                })
+                items.append({"label": comp.name, "kind": comp.type, "insertText": comp.name, "detail": comp.description or "", "documentation": doc or ""})
 
             return {"items": items}
         except Exception:
@@ -181,12 +160,7 @@ class EditorSession:
             if self.closed_for == self.session_id:
                 return None
             self.closed_for = self.session_id
-            return stamp_session(
-                {"type": "closed"},
-                session_id=self.session_id,
-                mode=self.mode,
-                target=dict(self.target),
-            )
+            return stamp_session({"type": "closed"}, session_id=self.session_id, mode=self.mode, target=dict(self.target))
 
     def shutdown(self) -> Any | None:
         """Mark shutting down; return window to destroy if GUI loop was entered."""
@@ -212,12 +186,7 @@ class EditorSession:
 
     def stamp(self, message: dict[str, Any]) -> dict[str, Any]:
         with self.lock:
-            return stamp_session(
-                message,
-                session_id=self.session_id,
-                mode=self.mode,
-                target=dict(self.target),
-            )
+            return stamp_session(message, session_id=self.session_id, mode=self.mode, target=dict(self.target))
 
 
 session = EditorSession()
@@ -403,22 +372,8 @@ class EditorApi:
         session.remember_session({"session_id": session_id, "mode": mode, "target": target or {}})
         _write_parent({"type": "dirty", "dirty": bool(dirty)})
 
-    def notify_save(
-        self,
-        code: str,
-        save_as_plain: bool = False,
-        data_binding: str = "",
-        action: str = "cell_save",
-        session_id: str = "",
-        mode: str = "",
-        target: Any = None,
-    ) -> None:
-        payload: dict[str, Any] = {
-            "type": "save",
-            "code": _js_str(code),
-            "save_as_plain": bool(save_as_plain),
-            "data_binding": _js_str(data_binding),
-        }
+    def notify_save(self, code: str, save_as_plain: bool = False, data_binding: str = "", action: str = "cell_save", session_id: str = "", mode: str = "", target: Any = None) -> None:
+        payload: dict[str, Any] = {"type": "save", "code": _js_str(code), "save_as_plain": bool(save_as_plain), "data_binding": _js_str(data_binding)}
         if action and action != "cell_save":
             payload["action"] = action
         session.remember_session({"session_id": session_id, "mode": mode, "target": target or {}})
@@ -501,10 +456,7 @@ def _bind_window_events(window: Any) -> None:
     events = getattr(window, "events", None)
     if events is None:
         return
-    for name, handler in (
-        ("closing", _handle_window_closing),
-        ("closed", _send_closed_once),
-    ):
+    for name, handler in (("closing", _handle_window_closing), ("closed", _send_closed_once)):
         ev = getattr(events, name, None)
         if ev is None:
             continue
@@ -532,14 +484,7 @@ def static_asset_path(url_path: str, assets: str, rocher_root: str) -> str | Non
     """
     if url_path in ("/", "/index.html"):
         return os.path.join(assets, "index.html")
-    if url_path in (
-        "/editor_shell.js",
-        "/backend_monaco.js",
-        "/backend_cm6.js",
-        "/cm6/cm6.bundle.js",
-        "/scripts_manager.js",
-        "/style.css",
-    ):
+    if url_path in ("/editor_shell.js", "/backend_monaco.js", "/backend_cm6.js", "/cm6/cm6.bundle.js", "/scripts_manager.js", "/style.css"):
         rel = url_path.lstrip("/").replace("/", os.sep)
         return os.path.join(assets, rel)
     if not url_path.startswith("/vs/"):
@@ -570,6 +515,7 @@ def static_asset_path(url_path: str, assets: str, rocher_root: str) -> str | Non
 
 try:
     import rocher  # type: ignore[import-untyped]
+
     _ROCHER_ROOT: str = rocher.path()
 except ImportError:
     _ROCHER_ROOT = ""
@@ -629,10 +575,7 @@ def main() -> None:
         # Without it the window never shows, so fail where the host shows stderr.
         loader_js = os.path.join(_ROCHER_ROOT, "loader.js")
         if not _ROCHER_ROOT or not os.path.isfile(loader_js):
-            _fatal(
-                f"Monaco assets not found: {loader_js} "
-                "(install the 'rocher' package in the configured venv)"
-            )
+            _fatal(f"Monaco assets not found: {loader_js} (install the 'rocher' package in the configured venv)")
 
     try:
         import webview  # type: ignore[import-untyped]
@@ -643,9 +586,7 @@ def main() -> None:
     log.info("editor_main: assets=%s index=%s argv0=%s", assets, index_html, sys.argv[0])
     print(f"editor_main: serving {index_html} via WSGI app", file=sys.stderr, flush=True)
     try:
-        session.window = webview.create_window(
-            EDITOR_DEFAULT_TITLE, url=wsgi_app, width=900, height=640, js_api=api, hidden=True
-        )
+        session.window = webview.create_window(EDITOR_DEFAULT_TITLE, url=wsgi_app, width=900, height=640, js_api=api, hidden=True)
     except Exception as e:
         _fatal(f"webview.create_window failed: {e}", exc=e)
 

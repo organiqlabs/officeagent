@@ -99,16 +99,8 @@ class SidebarMode:
 
 # Literals inside _() so xgettext extracts them (_(CONST) is invisible).
 _MODES: tuple[SidebarMode, ...] = (
-    SidebarMode(
-        key=CHAT_MODE_CHAT,
-        kind="chat",
-        label_fn=lambda: _("Chat"),
-    ),
-    SidebarMode(
-        key=CHAT_MODE_IMAGE,
-        kind="image",
-        label_fn=lambda: _("Image"),
-    ),
+    SidebarMode(key=CHAT_MODE_CHAT, kind="chat", label_fn=lambda: _("Chat")),
+    SidebarMode(key=CHAT_MODE_IMAGE, kind="image", label_fn=lambda: _("Image")),
     SidebarMode(
         key=CHAT_MODE_WEB_RESEARCH,
         kind="session",
@@ -152,11 +144,7 @@ _MODES: tuple[SidebarMode, ...] = (
         leave_flag="brainstorming_finished",
         leave_status="finished",
         tracks_spec_saved=True,
-        reply_description=(
-            "Reply to the user in the sidebar (HTML). Set brainstorming_finished true "
-            "to end brainstorming after the spec is saved and reviewed. spec_saved is "
-            "recorded from a successful brainstorming_save_design_spec this turn."
-        ),
+        reply_description=("Reply to the user in the sidebar (HTML). Set brainstorming_finished true to end brainstorming after the spec is saved and reviewed. spec_saved is recorded from a successful brainstorming_save_design_spec this turn."),
         handoff_topic_prefix="Implement the saved spec: ",
         next_mode_if_spec_saved=CHAT_MODE_WRITING_PLAN,
         extra_kwarg="topic",
@@ -181,10 +169,7 @@ _MODES: tuple[SidebarMode, ...] = (
         leave_flag="writing_plan_finished",
         leave_status="finished",
         persist_across_dropdown=True,
-        reply_description=(
-            "Reply to the user in the sidebar (HTML). Set writing_plan_finished true "
-            "when the writing plan is done."
-        ),
+        reply_description=("Reply to the user in the sidebar (HTML). Set writing_plan_finished true when the writing plan is done."),
         extra_kwarg="topic",
         extra_attr="_mode_topic",
     ),
@@ -221,10 +206,7 @@ _MODES: tuple[SidebarMode, ...] = (
         leave_flag="switch_to_document_mode",
         leave_status="switch_mode",
         prefetch_suggested_name=True,
-        reply_description=(
-            "Reply to the user in the sidebar. Set switch_to_document_mode true when "
-            "onboarding is done or they want document work (switches the dropdown to Chat)."
-        ),
+        reply_description=("Reply to the user in the sidebar. Set switch_to_document_mode true when onboarding is done or they want document work (switches the dropdown to Chat)."),
         extra_kwarg="suggested_user_name",
         extra_attr="_librarian_suggested_user_name",
     ),

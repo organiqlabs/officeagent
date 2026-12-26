@@ -48,13 +48,7 @@ _after_loads: list[Callable[[], object]] = []
 _PAGE_PREVIEW_VIEW_ID = 7
 
 
-def load_scratch_document(
-    desktop: Any,
-    url: str,
-    *,
-    props: tuple[Any, ...] = (),
-    normal_view: bool = False,
-) -> Any:
+def load_scratch_document(desktop: Any, url: str, *, props: tuple[Any, ...] = (), normal_view: bool = False) -> Any:
     """Load *url* hidden as a OfficeAgent scratch document and register its RuntimeUID.
 
     Used for every hidden document OfficeAgent opens for itself. A Writer
@@ -67,9 +61,7 @@ def load_scratch_document(
         _scratch_loads += 1
     try:
         view = () if normal_view else (create_property_value("ViewId", _PAGE_PREVIEW_VIEW_ID),)
-        doc = desktop.loadComponentFromURL(
-            url, "_blank", 0, (create_property_value("Hidden", True), *view, *props)
-        )
+        doc = desktop.loadComponentFromURL(url, "_blank", 0, (create_property_value("Hidden", True), *view, *props))
         uid = get_runtime_uid(doc) if doc is not None else ""
         if uid:
             with _scratch_lock:
@@ -209,12 +201,7 @@ def clear_writer_body(doc: Any, *, keep_chars: int = 0) -> bool:
         log.debug("clear_writer_body: removed leftover content from a scratch Writer")
 
     try:
-        return (
-            doc.getTextTables().getCount() == 0
-            and doc.getTextFrames().getCount() == 0
-            and doc.getDrawPage().getCount() == 0
-            and not doc.getText().getString()[keep_chars:].strip()
-        )
+        return doc.getTextTables().getCount() == 0 and doc.getTextFrames().getCount() == 0 and doc.getDrawPage().getCount() == 0 and not doc.getText().getString()[keep_chars:].strip()
     except Exception as e:
         reraise_if_disposed(e, uno_disposal_message(e), object_type="Writer")
         return False

@@ -139,28 +139,17 @@ def char_before_range(text_range: Any) -> str:
     return ""
 
 
-def _normalize_para_nbsp(
-    xtext: Any,
-    para: Any,
-    *,
-    after_bound: Any = None,
-    end_bound: Any = None,
-    in_delete: bool = False,
-) -> None:
+def _normalize_para_nbsp(xtext: Any, para: Any, *, after_bound: Any = None, end_bound: Any = None, in_delete: bool = False) -> None:
     """Replace ordinary-space U+00A0 artifacts in *para* with ASCII spaces."""
     para_text = uno_read(lambda: para.getString(), None)
     if para_text is not None and "\xa0" not in para_text:
         return
-    joined, offsets, para_portions = field_restore.paragraph_portion_map(
-        para, skip_deleted=True, in_delete=in_delete,
-    )
+    joined, offsets, para_portions = field_restore.paragraph_portion_map(para, skip_deleted=True, in_delete=in_delete)
     hit_offsets = nbsp_space_offsets(joined)
     if not hit_offsets:
         return
     for hit in reversed(hit_offsets):
-        cur = field_restore.paragraph_match_cursor(
-            xtext, offsets, para_portions, hit, 1, expected="\xa0",
-        )
+        cur = field_restore.paragraph_match_cursor(xtext, offsets, para_portions, hit, 1, expected="\xa0")
         if cur is None:
             continue
         if after_bound is not None and xtext.compareRegionStarts(cur.getStart(), after_bound) >= 0:
@@ -170,15 +159,7 @@ def _normalize_para_nbsp(
         cur.setString(" ")
 
 
-def normalize_imported_nbsp(
-    model: Any,
-    text_obj: Any,
-    *,
-    end: Any = None,
-    after_anchor: Any = None,
-    deletions: TrackedDeletions | None = None,
-    depth: int = 0,
-) -> None:
+def normalize_imported_nbsp(model: Any, text_obj: Any, *, end: Any = None, after_anchor: Any = None, deletions: TrackedDeletions | None = None, depth: int = 0) -> None:
     """Restore ordinary spaces from U+00A0 artifacts in the imported range."""
     if depth >= field_restore.MAX_NESTED_TEXT_DEPTH:
         return
@@ -217,9 +198,7 @@ def normalize_imported_nbsp(
             if end_bound is not None and text_obj.compareRegionStarts(el.getStart(), end_bound) != 1:
                 continue
             in_delete = deletions.state_at(el).in_delete if deletions else False
-            _normalize_para_nbsp(
-                text_obj, el, after_bound=after_bound, end_bound=end_bound, in_delete=in_delete,
-            )
+            _normalize_para_nbsp(text_obj, el, after_bound=after_bound, end_bound=end_bound, in_delete=in_delete)
     except Exception as exc:
         reraise_if_disposed(exc)
         log.debug("normalize_imported_nbsp enumeration failed: %s", exc)

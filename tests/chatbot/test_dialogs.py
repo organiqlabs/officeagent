@@ -5,15 +5,7 @@ from unittest.mock import MagicMock, patch
 # since it uses `from plugin.framework.i18n import _` inside some functions.
 # A simpler way is to mock `plugin.framework.i18n._` and `plugin.chatbot.dialogs._`.
 
-from plugin.chatbot.dialogs import (
-    _uno_impl_to_control_type,
-    _xcc,
-    close_modeless_dialog,
-    show_text_input_dialog,
-    translate_dialog,
-    format_exception_detail,
-    _collect_xdl_load_diagnostics,
-)
+from plugin.chatbot.dialogs import _uno_impl_to_control_type, _xcc, close_modeless_dialog, show_text_input_dialog, translate_dialog, format_exception_detail, _collect_xdl_load_diagnostics
 from plugin.tests.testing_utils import DisposedException
 from tests.harness.strip_bundle import skip_if_release_build
 
@@ -113,6 +105,7 @@ def test_uno_impl_to_control_type():
     # UnoControlDialog -> Dialog
     assert _uno_impl_to_control_type("stardiv.Toolkit.UnoControlDialog") == "Dialog"
 
+
 def test_xcc():
     mock_ctrl = MagicMock()
     mock_xcc = MagicMock()
@@ -135,8 +128,8 @@ def test_xcc_passes_uno_type_not_interface_class():
     get_type.assert_called_once_with("com.sun.star.awt.XControlContainer")
     mock_ctrl.queryInterface.assert_called_once_with(get_type.return_value)
 
-@patch("plugin.chatbot.dialogs._")
 
+@patch("plugin.chatbot.dialogs._")
 def test_translate_dialog_xcc(mock_i18n_translate):
     mock_i18n_translate.side_effect = lambda x: f"T_{x}"
 
@@ -166,8 +159,8 @@ def test_translate_dialog_xcc(mock_i18n_translate):
     # Label should be updated
     assert mock_child_model.Label == "T_Old Label"
 
-@patch("plugin.chatbot.dialogs._")
 
+@patch("plugin.chatbot.dialogs._")
 def test_translate_dialog_element_names(mock_i18n_translate):
     mock_i18n_translate.side_effect = lambda x: f"T_{x}"
 
@@ -194,8 +187,8 @@ def test_translate_dialog_element_names(mock_i18n_translate):
     mock_dlg.getControl.assert_called_once_with("Btn2")
     assert mock_child_model.Label == "T_Another Label"
 
-@patch("plugin.chatbot.dialogs._")
 
+@patch("plugin.chatbot.dialogs._")
 def test_translate_dialog_listbox(mock_i18n_translate):
     mock_i18n_translate.side_effect = lambda x: f"T_{x}" if x else x
 
@@ -318,11 +311,7 @@ def test_translate_dialog_help_text(mock_i18n_translate):
     edit = EditCtrl()
     button = ButtonCtrl()
     silent = EmptyTipCtrl()
-    controls = {
-        "audio__stt_model": edit,
-        "doc__grammar_proofreader_recheck": button,
-        "silent": silent,
-    }
+    controls = {"audio__stt_model": edit, "doc__grammar_proofreader_recheck": button, "silent": silent}
 
     mock_dlg = MagicMock()
     mock_dlg.queryInterface.return_value = None
@@ -474,8 +463,10 @@ def test_get_optional_reraises_disposed_and_returns_none_when_missing():
     missing.getControl.side_effect = RuntimeException("no such control")
     assert get_optional(missing, "send") is None
 
+
 def test_msgbox_with_report_long_message_does_not_raise():
     from plugin.chatbot.dialogs import msgbox_with_report
+
     ctx = MagicMock()
     dlg = MagicMock()
     msg_ctrl = MagicMock()
@@ -491,8 +482,10 @@ def test_msgbox_with_report_long_message_does_not_raise():
             msgbox_with_report(ctx, "Test Title", long_msg, reportable=True)
             assert long_msg in msg_model.Label
 
+
 def test_msgbox_long_message_does_not_raise():
     from plugin.chatbot.dialogs import msgbox
+
     ctx = MagicMock()
     toolkit = MagicMock()
     ctx.getServiceManager().createInstanceWithContext.return_value = toolkit
@@ -741,10 +734,7 @@ def test_dialog_helpers_show_caller_title_as_given(_mock_gettext):
     assert dlg.getModel().Title == "Speichern unter"
 
     report_dlg = MagicMock()
-    with (
-        patch("plugin.chatbot.dialogs.load_writeragent_dialog", return_value=report_dlg),
-        patch("plugin.chatbot.bug_report.build_github_issue_url", return_value="https://github.com/issue"),
-    ):
+    with patch("plugin.chatbot.dialogs.load_writeragent_dialog", return_value=report_dlg), patch("plugin.chatbot.bug_report.build_github_issue_url", return_value="https://github.com/issue"):
         msgbox_with_report(MagicMock(), "Fehler", "details", reportable=True)
     assert report_dlg.getModel().Title == "Fehler"
 
@@ -770,12 +760,7 @@ def test_set_model_enabled_disposed_control_does_not_raise():
 
 @pytest.mark.parametrize(
     ("toolkit_teardown", "hide_error", "use_none", "expect_dispose"),
-    [
-        pytest.param(True, None, False, False, id="window_closing"),
-        pytest.param(False, None, False, True, id="close_button"),
-        pytest.param(False, DisposedException("gone"), False, True, id="hide_disposed"),
-        pytest.param(False, None, True, False, id="none"),
-    ],
+    [pytest.param(True, None, False, False, id="window_closing"), pytest.param(False, None, False, True, id="close_button"), pytest.param(False, DisposedException("gone"), False, True, id="hide_disposed"), pytest.param(False, None, True, False, id="none")],
 )
 def test_close_modeless_dialog(toolkit_teardown: bool, hide_error: Exception | None, use_none: bool, expect_dispose: bool):
     if use_none:

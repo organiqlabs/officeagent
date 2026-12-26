@@ -32,41 +32,22 @@ from typing import Any, Callable, Iterable, Iterator, NamedTuple, Sequence
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 
 from plugin.doc.compound_undo import WriterCompoundUndo
-from plugin.doc.text_helpers import (
-    enumerable_range,
-    go_right,
-    iter_elements,
-    normalize_linebreaks as _normalize,
-)
+from plugin.doc.text_helpers import enumerable_range, go_right, iter_elements, normalize_linebreaks as _normalize
 from plugin.framework.errors import ToolExecutionError, best_effort, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import enum_has_more, supports_service
 from . import hyperlink_fixup, record_changes
 from .bookmark_restore import extend_bookmarks_over_insert, recorded_range_bookmarks
-from .edit_locks import (
-    ZERO_RANGE_TEXT_PORTIONS,
-    classify_portion,
-    note_label,
-    note_labels_in,
-    portion_only_at_char_frames,
-)
+from .edit_locks import ZERO_RANGE_TEXT_PORTIONS, classify_portion, note_label, note_labels_in, portion_only_at_char_frames
 from .nbsp_normalize import char_before_range, normalize_replaced_nbsp
-from .record_changes import (
-    comment_portions,
-    deletion_author_or_noop,
-    starts_in_own_insertion,
-    strike_keeping_comments,
-)
+from .record_changes import comment_portions, deletion_author_or_noop, starts_in_own_insertion, strike_keeping_comments
 from .search_normalize import is_word_char
 from .table_nesting import raise_if_range_hosts_nested_table
 
 log = logging.getLogger("writeragent.writer")
-def _text_runs(
-    target_range: Any,
-    *,
-    beside_objects: bool = False,
-    across_bookmarks: bool = False,
-) -> tuple[list[Any], int | None]:
+
+
+def _text_runs(target_range: Any, *, beside_objects: bool = False, across_bookmarks: bool = False) -> tuple[list[Any], int | None]:
     """Non-empty text portions in *target_range*, or ([], None) when it holds anything but text.
 
     A break between paragraphs is in no run, so a range over several paragraphs adds up to
@@ -94,12 +75,7 @@ def _text_runs(
                 if kind == "Redline" or (across_bookmarks and kind == "Bookmark"):
                     continue
                 if beside_objects and kind == "Frame":
-                    if (
-                        after is None
-                        and pending is None
-                        and len(runs) > para_start
-                        and portion_only_at_char_frames(portion)
-                    ):
+                    if after is None and pending is None and len(runs) > para_start and portion_only_at_char_frames(portion):
                         pending = len(runs) - 1
                     continue
                 if kind not in ("Text", "SoftPageBreak"):
@@ -219,20 +195,11 @@ def _ballot_count(text: str) -> int:
 
 
 def _object_in_replace_error(label: str) -> ToolExecutionError:
-    return ToolExecutionError(
-        f"Cannot replace text across a {label} in place without deleting or corrupting it; "
-        "narrow the edit so it stays on one side of that object, or use the dedicated tool.",
-        code="OBJECT_IN_REPLACE_RANGE",
-    )
+    return ToolExecutionError(f"Cannot replace text across a {label} in place without deleting or corrupting it; narrow the edit so it stays on one side of that object, or use the dedicated tool.", code="OBJECT_IN_REPLACE_RANGE")
 
 
 def _ambiguous_line_break_error() -> ToolExecutionError:
-    return ToolExecutionError(
-        "Cannot replace across these paragraphs because one of them contains a manual "
-        "line break and the line count changed, so paragraph boundaries are ambiguous; "
-        "edit one paragraph at a time or use HTML blocks.",
-        code="AMBIGUOUS_LINE_BREAK",
-    )
+    return ToolExecutionError("Cannot replace across these paragraphs because one of them contains a manual line break and the line count changed, so paragraph boundaries are ambiguous; edit one paragraph at a time or use HTML blocks.", code="AMBIGUOUS_LINE_BREAK")
 
 
 class _TextSegment(NamedTuple):
@@ -283,13 +250,7 @@ class _ParaPlan(NamedTuple):
     ops: list[_SpanOp]
 
 
-def _parse_paragraph(
-    para: Any,
-    portions: list[Any],
-    *,
-    ends_at_para_end: bool = False,
-    field_glyphs: bool = True,
-) -> _ParsedPara:
+def _parse_paragraph(para: Any, portions: list[Any], *, ends_at_para_end: bool = False, field_glyphs: bool = True) -> _ParsedPara:
     """Partition *portions* of one clipped paragraph into editable Text segments and object barriers.
 
     With *field_glyphs* true (default), a ``TextFieldStartEnd`` portion (checkbox or drop-down)
@@ -375,24 +336,10 @@ def _parse_paragraph(
     for label, start_off in open_bms.values():
         bookmarks.append(_BookmarkSpan(label, start_off, offset, whole=False))
     _flush()
-    return _ParsedPara(
-        para,
-        portions,
-        "".join(parts),
-        segments,
-        barriers,
-        has_bookmarks,
-        frozenset(point_bms),
-        frozenset(range_bm_ends),
-        tuple(bookmarks),
-        ends_at_para_end,
-    )
+    return _ParsedPara(para, portions, "".join(parts), segments, barriers, has_bookmarks, frozenset(point_bms), frozenset(range_bm_ends), tuple(bookmarks), ends_at_para_end)
 
 
-def _raise_if_spans_cross_range_bookmark(
-    bookmarks: Iterable[_BookmarkSpan],
-    spans: Sequence[tuple[int, int]],
-) -> None:
+def _raise_if_spans_cross_range_bookmark(bookmarks: Iterable[_BookmarkSpan], spans: Sequence[tuple[int, int]]) -> None:
     """Refuse when *spans* strictly cross both ends of a whole range bookmark.
 
     ``SequenceMatcher`` can split a wholesale rewrite on accidental matches inside a range
@@ -400,12 +347,7 @@ def _raise_if_spans_cross_range_bookmark(
     rewrites even when no single span covers the whole bookmark.
     """
     for bm in bookmarks:
-        if (
-            bm.whole
-            and bm.start < bm.end
-            and any(i1 < bm.start < i2 for i1, i2 in spans)
-            and any(i1 < bm.end < i2 for i1, i2 in spans)
-        ):
+        if bm.whole and bm.start < bm.end and any(i1 < bm.start < i2 for i1, i2 in spans) and any(i1 < bm.end < i2 for i1, i2 in spans):
             raise _object_in_replace_error(bm.label)
 
 
@@ -426,10 +368,7 @@ def _check_bookmark_edit_hazard(parsed: _ParsedPara, i1: int, i2: int, new_sub: 
         if not bm.whole:
             continue
         if bm.start == bm.end:
-            if i1 < i2 and (
-                (i1 <= bm.start < i2 and bm.start - i1 >= len(new_sub))
-                or (not new_sub and end_is_para_end and bm.start == i2)
-            ):
+            if i1 < i2 and ((i1 <= bm.start < i2 and bm.start - i1 >= len(new_sub)) or (not new_sub and end_is_para_end and bm.start == i2)):
                 raise _object_in_replace_error(bm.label)
         else:
             if not new_sub and i1 <= bm.start and bm.end <= i2:
@@ -438,9 +377,7 @@ def _check_bookmark_edit_hazard(parsed: _ParsedPara, i1: int, i2: int, new_sub: 
                 raise _object_in_replace_error(bm.label)
 
 
-def _enumerate_parsed_paragraphs(
-    text: Any, target_range: Any, *, field_glyphs: bool = True
-) -> list[_ParsedPara] | None:
+def _enumerate_parsed_paragraphs(text: Any, target_range: Any, *, field_glyphs: bool = True) -> list[_ParsedPara] | None:
     """Enumerate clipped paragraphs and portions of *target_range*, or None if unreadable.
 
     Enumerates through ``enumerable_range(target_range)`` so a cell ``findFirst`` hit yields
@@ -450,9 +387,7 @@ def _enumerate_parsed_paragraphs(
     parsed: list[_ParsedPara] = []
     try:
         elems = list(iter_elements(enumerable_range(target_range).createEnumeration()))
-        last_at_end = uno_read(
-            lambda: bool(text.createTextCursorByRange(target_range.getEnd()).isEndOfParagraph()), False
-        )
+        last_at_end = uno_read(lambda: bool(text.createTextCursorByRange(target_range.getEnd()).isEndOfParagraph()), False)
         for idx, elem in enumerate(elems):
             if supports_service(elem, "com.sun.star.text.TextTable"):
                 raise _object_in_replace_error("TextTable")
@@ -519,9 +454,7 @@ def _barrier_hit(barrier: _ObjectBarrier, i1: int, i2: int, new_sub: str) -> boo
     return i1 < barrier.start < i2
 
 
-def _plan_paragraph_edits(
-    parsed: _ParsedPara, new_text: str, doomed: list[Any] | None = None
-) -> _ParaPlan:
+def _plan_paragraph_edits(parsed: _ParsedPara, new_text: str, doomed: list[Any] | None = None) -> _ParaPlan:
     """Plan untracked edits for one paragraph without mutating the document.
 
     Raises ``ToolExecutionError`` (``OBJECT_IN_REPLACE_RANGE``) naming the object when a changed
@@ -588,14 +521,7 @@ def _plan_paragraph_edits(
     return _ParaPlan(parsed, ops)
 
 
-def _apply_span_op(
-    text: Any,
-    old_text: str,
-    op: _SpanOp,
-    *,
-    point_bookmark_offsets: frozenset[int] = frozenset(),
-    range_bookmark_ends: frozenset[int] = frozenset(),
-) -> None:
+def _apply_span_op(text: Any, old_text: str, op: _SpanOp, *, point_bookmark_offsets: frozenset[int] = frozenset(), range_bookmark_ends: frozenset[int] = frozenset()) -> None:
     """Apply one planned edit inside a contiguous Text segment (or at a collapsed anchor)."""
     if op.segment is None:
         cur = text.createTextCursorByRange(op.anchor)
@@ -681,13 +607,7 @@ def _apply_span_op(
                 # (inside_run=True) keeps the mark before the inserted text and shifts the old text
                 # strictly past it before deletion.
                 at_point_bm = (seg_start + p) in point_bookmark_offsets
-                _replace_run_text(
-                    text,
-                    main_cursor,
-                    old_seg[p : seg_len - s],
-                    rep[p : len(rep) - s],
-                    inside_run=(seg_start + p > r_start) or at_point_bm,
-                )
+                _replace_run_text(text, main_cursor, old_seg[p : seg_len - s], rep[p : len(rep) - s], inside_run=(seg_start + p > r_start) or at_point_bm)
                 if s:
                     _advance(main_cursor, s)
         if idx < last and r_end > seg_end:
@@ -696,13 +616,7 @@ def _apply_span_op(
 
 def _apply_para_plan(text: Any, plan: _ParaPlan) -> None:
     for op in plan.ops:
-        _apply_span_op(
-            text,
-            plan.parsed.text,
-            op,
-            point_bookmark_offsets=plan.parsed.point_bookmark_offsets,
-            range_bookmark_ends=plan.parsed.range_bookmark_ends,
-        )
+        _apply_span_op(text, plan.parsed.text, op, point_bookmark_offsets=plan.parsed.point_bookmark_offsets, range_bookmark_ends=plan.parsed.range_bookmark_ends)
 
 
 # SequenceMatcher.ratio() is quadratic in paragraph length, and _pair_replace_block runs on
@@ -734,11 +648,7 @@ def _pair_replace_block(old_slice: list[str], new_slice: list[str]) -> list[tupl
         for b in range(1, min(a, S) + 1):
             left, right = longer[a - 1], shorter[b - 1]
             matcher = difflib.SequenceMatcher(None, left, right, autojunk=False)
-            ratio = (
-                matcher.quick_ratio()
-                if len(left) + len(right) > _PAIR_EXACT_RATIO_MAX_CHARS
-                else matcher.ratio()
-            )
+            ratio = matcher.quick_ratio() if len(left) + len(right) > _PAIR_EXACT_RATIO_MAX_CHARS else matcher.ratio()
             best_match = dp[a - 1][b - 1] + ratio
             best_skip = dp[a - 1][b] if a > b else -1.0
             if best_match >= best_skip:
@@ -760,8 +670,8 @@ def _pair_replace_block(old_slice: list[str], new_slice: list[str]) -> list[tupl
 
 
 class _ParaPairing(NamedTuple):
-    edits: dict[int, str]                 # old paragraph index -> its new text (may equal the old text)
-    deletes: set[int]                     # old paragraphs with no new line
+    edits: dict[int, str]  # old paragraph index -> its new text (may equal the old text)
+    deletes: set[int]  # old paragraphs with no new line
     inserts_before: dict[int, list[str]]  # new paragraphs before this old index (len(paras) = after the last)
 
 
@@ -837,15 +747,11 @@ def _pair_paragraphs(para_texts: list[str], new_text: str) -> _ParaPairing | Non
             next_new = 0
             for a, b in pairs:
                 if b > next_new:
-                    inserts_before.setdefault(mid_start + i1 + a, []).extend(
-                        mid_new[j1 + next_new : j1 + b]
-                    )
+                    inserts_before.setdefault(mid_start + i1 + a, []).extend(mid_new[j1 + next_new : j1 + b])
                 edits[mid_start + i1 + a] = mid_new[j1 + b]
                 next_new = b + 1
             if next_new < j2 - j1:
-                inserts_before.setdefault(mid_start + i2, []).extend(
-                    mid_new[j1 + next_new : j2]
-                )
+                inserts_before.setdefault(mid_start + i2, []).extend(mid_new[j1 + next_new : j2])
     return _ParaPairing(edits, deletes, inserts_before)
 
 
@@ -879,9 +785,7 @@ class _ClippedParas(NamedTuple):
         return cur
 
 
-def _insert_new_paragraphs(
-    text: Any, clipped: _ClippedParas, inserts_before: dict[int, list[str]]
-) -> None:
+def _insert_new_paragraphs(text: Any, clipped: _ClippedParas, inserts_before: dict[int, list[str]]) -> None:
     """Insert new paragraphs in reverse boundary order while existing clipped ends are intact."""
     for pos in sorted(inserts_before, reverse=True):
         lines = inserts_before[pos]
@@ -899,9 +803,7 @@ def _insert_new_paragraphs(
                 text.insertControlCharacter(ins_cur, PARAGRAPH_BREAK, False)
 
 
-def _removed_paragraph_spans(
-    text: Any, clipped: _ClippedParas, deletes: set[int]
-) -> Iterator[Any]:
+def _removed_paragraph_spans(text: Any, clipped: _ClippedParas, deletes: set[int]) -> Iterator[Any]:
     """Yield one cursor per contiguous run of removed paragraphs, last run first.
 
     Each cursor is built when yielded (after the caller has processed the previous run).
@@ -954,12 +856,7 @@ def _iter_para_offsets(parsed_paras: Iterable[_ParsedPara]) -> Iterator[tuple[in
 
 def _joined_barriers(parsed_paras: Iterable[_ParsedPara], kind: str) -> list[_ObjectBarrier]:
     """Return every *kind* barrier in *parsed_paras* with offsets in the ``"\\n"``-joined text."""
-    return [
-        b._replace(start=b.start + offset, end=b.end + offset)
-        for offset, para in _iter_para_offsets(parsed_paras)
-        for b in para.barriers
-        if b.kind == kind
-    ]
+    return [b._replace(start=b.start + offset, end=b.end + offset) for offset, para in _iter_para_offsets(parsed_paras) for b in para.barriers if b.kind == kind]
 
 
 def _drop_barrier_text(joined: str, barriers: list[_ObjectBarrier]) -> str:
@@ -999,12 +896,7 @@ def _anchored_gap_texts(joined: str, fields: list[_ObjectBarrier], new_text: str
     for field, label in zip(fields, shown):
         at = new_text.find(label, pos) if label and not any(label in g for g in old_gaps) else -1
         end = at + len(label)
-        if (
-            at < 0
-            or new_text.count("\n", 0, at) != joined.count("\n", 0, field.start)
-            or (label[0].isalnum() and at > 0 and new_text[at - 1].isalnum())
-            or (label[-1].isalnum() and end < len(new_text) and new_text[end].isalnum())
-        ):
+        if at < 0 or new_text.count("\n", 0, at) != joined.count("\n", 0, field.start) or (label[0].isalnum() and at > 0 and new_text[at - 1].isalnum()) or (label[-1].isalnum() and end < len(new_text) and new_text[end].isalnum()):
             return None
         pieces.append(new_text[pos:at])
         pos = end
@@ -1014,13 +906,7 @@ def _anchored_gap_texts(joined: str, fields: list[_ObjectBarrier], new_text: str
     return pieces
 
 
-def _field_gap_texts(
-    joined: str,
-    fields: list[_ObjectBarrier],
-    new_text: str,
-    *,
-    bookmarks: Sequence[_BookmarkSpan] = (),
-) -> list[str] | None:
+def _field_gap_texts(joined: str, fields: list[_ObjectBarrier], new_text: str, *, bookmarks: Sequence[_BookmarkSpan] = ()) -> list[str] | None:
     """Split *new_text* into one gap string before each field in *fields* and one after the last.
 
     *joined* and *bookmarks* use ``_iter_para_offsets`` offsets. Returns ``len(fields) + 1`` gap
@@ -1042,44 +928,20 @@ def _field_gap_texts(
     cross both ends of a whole range bookmark in *bookmarks*.
     """
     spans = list(_changed_spans(joined, new_text))
-    hits = [
-        (f, new_text[j1:j2])
-        for i1, i2, j1, j2 in spans
-        for f in fields
-        if _barrier_hit(f, i1, i2, new_text[j1:j2])
-    ]
-    if (
-        hits
-        and all(
-            joined[f.start : f.end] in _BALLOT_BOXES or not new_sub.strip()
-            for f, new_sub in hits
-        )
-        and (anchored := _anchored_gap_texts(joined, fields, new_text)) is not None
-    ):
+    hits = [(f, new_text[j1:j2]) for i1, i2, j1, j2 in spans for f in fields if _barrier_hit(f, i1, i2, new_text[j1:j2])]
+    if hits and all(joined[f.start : f.end] in _BALLOT_BOXES or not new_sub.strip() for f, new_sub in hits) and (anchored := _anchored_gap_texts(joined, fields, new_text)) is not None:
         # Each gap is written as its own block, so check per-gap spans rather than the whole-text diff.
-        _raise_if_spans_cross_range_bookmark(
-            bookmarks,
-            [
-                (i1 + a, i2 + a)
-                for (a, b), piece in zip(_field_gap_bounds(fields, len(joined)), anchored)
-                for i1, i2, _j1, _j2 in _changed_spans(joined[a:b], piece)
-            ],
-        )
+        _raise_if_spans_cross_range_bookmark(bookmarks, [(i1 + a, i2 + a) for (a, b), piece in zip(_field_gap_bounds(fields, len(joined)), anchored) for i1, i2, _j1, _j2 in _changed_spans(joined[a:b], piece)])
         return anchored
     for f, new_sub in hits:
-        if joined[f.start:f.end] in _BALLOT_BOXES and not _BALLOT_BOXES.isdisjoint(new_sub):
+        if joined[f.start : f.end] in _BALLOT_BOXES and not _BALLOT_BOXES.isdisjoint(new_sub):
             raise _object_in_replace_error(f.label)
     if hits:
         # Returning None hands the edit to fallback planners that diff against getString(),
         # which drops fieldmarks, so any ballot box beyond pre-existing literal ones would
         # land as typed text (and delete the real checkbox on Accept while recording).
-        if any(joined[f.start:f.end] in _BALLOT_BOXES for f in fields) and (
-            _ballot_count(new_text) > _ballot_count(_drop_barrier_text(joined, fields))
-        ):
-            target = next(
-                (f for f, _sub in hits if joined[f.start:f.end] in _BALLOT_BOXES),
-                hits[0][0],
-            )
+        if any(joined[f.start : f.end] in _BALLOT_BOXES for f in fields) and (_ballot_count(new_text) > _ballot_count(_drop_barrier_text(joined, fields))):
+            target = next((f for f, _sub in hits if joined[f.start : f.end] in _BALLOT_BOXES), hits[0][0])
             raise _object_in_replace_error(target.label)
         return None
     _raise_if_spans_cross_range_bookmark(bookmarks, [(i1, i2) for i1, i2, _j1, _j2 in spans])
@@ -1093,9 +955,7 @@ def _field_gap_texts(
     return pieces
 
 
-def form_field_gaps(
-    target_range: Any, new_text: str, *, untracked: bool
-) -> list[tuple[Any, str]] | None:
+def form_field_gaps(target_range: Any, new_text: str, *, untracked: bool) -> list[tuple[Any, str]] | None:
     """Return changed ``(gap_cursor, gap_text)`` pairs around shown checkboxes and drop-downs, or ``None``.
 
     ``SwXTextPortion::getString`` (``sw/source/core/unocore/unoport.cxx``) expands a
@@ -1123,15 +983,7 @@ def form_field_gaps(
     joined = "\n".join(p.text for p in parsed)
     if not fields or _drop_barrier_text(joined, fields) != _normalize(target_range.getString()):
         return None
-    bookmarks = (
-        [
-            bm._replace(start=bm.start + offset, end=bm.end + offset)
-            for offset, para in _iter_para_offsets(parsed)
-            for bm in para.bookmarks
-        ]
-        if untracked
-        else ()
-    )
+    bookmarks = [bm._replace(start=bm.start + offset, end=bm.end + offset) for offset, para in _iter_para_offsets(parsed) for bm in para.bookmarks] if untracked else ()
     pieces = _field_gap_texts(joined, fields, _normalize(new_text), bookmarks=bookmarks)
     if pieces is None:
         return None
@@ -1152,13 +1004,7 @@ def _note_labels(portions: Iterable[Any]) -> list[str]:
     return [note_label(p.getPropertyValue("Footnote")) for p in portions]
 
 
-def _replace_untracked_multi_para(
-    text: Any,
-    target_range: Any,
-    parsed_paras: list[_ParsedPara],
-    new_text: str,
-    deleted_notes: list[str] | None = None,
-) -> list[Any]:
+def _replace_untracked_multi_para(text: Any, target_range: Any, parsed_paras: list[_ParsedPara], new_text: str, deleted_notes: list[str] | None = None) -> list[Any]:
     """Replace a multi-paragraph range untracked, keeping paragraph breaks, styles, and objects.
 
     When *deleted_notes* is a list, notes covered by a changed span or deleted paragraph are
@@ -1211,14 +1057,7 @@ def _replace_untracked_multi_para(
     return []
 
 
-def _replace_runs_beside_objects(
-    model: Any,
-    text: Any,
-    runs: list[Any],
-    after: int | None,
-    new_text: str,
-    author_deletion: bool,
-) -> Any | None:
+def _replace_runs_beside_objects(model: Any, text: Any, runs: list[Any], after: int | None, new_text: str, author_deletion: bool) -> Any | None:
     """Recorded replace of the text *runs* around anchored objects, keeping the objects.
 
     Striking the whole range would also strike an as-character object's anchor character,
@@ -1320,17 +1159,7 @@ def _mark_paragraph_breaks(old_text: str, para_breaks: set[int], new_text: str) 
     return "".join(out)
 
 
-def _replace_recorded(
-    model: Any,
-    text: Any,
-    target_range: Any,
-    old_text: str,
-    new_text: str,
-    author_deletion: bool,
-    *,
-    new_after_old: bool = False,
-    across_bookmarks: bool = False,
-) -> Any | None:
+def _replace_recorded(model: Any, text: Any, target_range: Any, old_text: str, new_text: str, author_deletion: bool, *, new_after_old: bool = False, across_bookmarks: bool = False) -> Any | None:
     """Return a cursor selecting the new text inserted beside struck text, or None when nothing was struck.
 
     *new_after_old* puts the new text after the struck text and skips the one-call ``setString``
@@ -1389,9 +1218,7 @@ def _replace_recorded(
             best_effort(lambda: added.setString(""), "replace_preserving_format: could not take back the insertion")
             raise
         return added
-    beside, after = (
-        ([], None) if runs else _text_runs(cursor, beside_objects=True, across_bookmarks=across_bookmarks)
-    )
+    beside, after = ([], None) if runs else _text_runs(cursor, beside_objects=True, across_bookmarks=across_bookmarks)
     if beside:
         return _replace_runs_beside_objects(model, text, beside, after, new_text, author_deletion)
     if not author_deletion and not new_after_old and not comment_portions(cursor):
@@ -1419,26 +1246,12 @@ def _replace_recorded(
             try:
                 text.insertString(cursor, original, False)
             except Exception:
-                log.warning(
-                    "replace_preserving_format: insert failed AND restore failed; range may be left partial",
-                    exc_info=True,
-                )
+                log.warning("replace_preserving_format: insert failed AND restore failed; range may be left partial", exc_info=True)
             raise
     return None
 
 
-def _replace_recorded_keeping_bookmarks(
-    model: Any,
-    text: Any,
-    target_range: Any,
-    old_text: str,
-    new_text: str,
-    author_deletion: bool,
-    *,
-    new_after_old: bool = False,
-    flattened: list[Any] | None = None,
-    across_bookmarks: bool = False,
-) -> None:
+def _replace_recorded_keeping_bookmarks(model: Any, text: Any, target_range: Any, old_text: str, new_text: str, author_deletion: bool, *, new_after_old: bool = False, flattened: list[Any] | None = None, across_bookmarks: bool = False) -> None:
     """Record a replace of *target_range* and extend any overlapping range bookmarks over the insert.
 
     When *flattened* is a list, non-empty *target_range* is appended first unless it holds a
@@ -1451,30 +1264,10 @@ def _replace_recorded_keeping_bookmarks(
     # keeps its single run's formatting: _replace_runs_beside_objects still inserts after that
     # run. Read through enumerable_range so a cell findFirst hit yields its paragraphs rather
     # than the outer table.
-    if (
-        flattened is not None
-        and target_range.getString()
-        and len(
-            _text_runs(
-                enumerable_range(target_range),
-                beside_objects=True,
-                across_bookmarks=across_bookmarks,
-            )[0]
-        )
-        != 1
-    ):
+    if flattened is not None and target_range.getString() and len(_text_runs(enumerable_range(target_range), beside_objects=True, across_bookmarks=across_bookmarks)[0]) != 1:
         flattened.append(target_range)
     extend_bms = recorded_range_bookmarks(model, target_range)
-    added = _replace_recorded(
-        model,
-        text,
-        target_range,
-        old_text,
-        new_text,
-        author_deletion,
-        new_after_old=new_after_old,
-        across_bookmarks=across_bookmarks,
-    )
+    added = _replace_recorded(model, text, target_range, old_text, new_text, author_deletion, new_after_old=new_after_old, across_bookmarks=across_bookmarks)
     extend_bookmarks_over_insert(model, text, extend_bms, added, markers={})
 
 
@@ -1498,25 +1291,12 @@ def raise_if_struck_note_kept(model: Any, text: Any, target_range: Any, new_text
     if joined is None or joined != _normalize(target_range.getString()) or len(barriers) < len(notes):
         raise _object_in_replace_error(notes[0])
     spans = [(i1, i2) for i1, i2, _j1, _j2 in _changed_spans(joined, _normalize(new_text))]
-    label = next(
-        (b.label for b in barriers if not any(_covers_note(b, i1, i2) for i1, i2 in spans)),
-        None,
-    )
+    label = next((b.label for b in barriers if not any(_covers_note(b, i1, i2) for i1, i2 in spans)), None)
     if label is not None:
         raise _object_in_replace_error(label)
 
 
-def _replace_recorded_paragraphs(
-    model: Any,
-    text: Any,
-    target_range: Any,
-    new_text: str,
-    author_deletion: bool,
-    edit_paragraph: Callable[[Any, str], bool] | None = None,
-    flattened: list[Any] | None = None,
-    *,
-    check_notes: bool = False,
-) -> bool:
+def _replace_recorded_paragraphs(model: Any, text: Any, target_range: Any, new_text: str, author_deletion: bool, edit_paragraph: Callable[[Any, str], bool] | None = None, flattened: list[Any] | None = None, *, check_notes: bool = False) -> bool:
     """Replace a recorded multi-paragraph range by pairing paragraphs, keeping styles and bookmarks.
 
     Unchanged paragraphs are untouched. Each edited paragraph is first offered to
@@ -1554,15 +1334,7 @@ def _replace_recorded_paragraphs(
     if pairing is None:
         return False
     changed = sorted((idx for idx, line in pairing.edits.items() if line != old_texts[idx]), reverse=True)
-    if (
-        any(not old_texts[idx] for idx in changed)
-        or (0 in pairing.deletes and recorded_range_bookmarks(model, spans[0]))
-        or starts_in_own_insertion(
-            model,
-            [spans[idx] for idx in changed if pairing.edits[idx]]
-            + [spans[idx] for idx in sorted(pairing.deletes)],
-        )
-    ):
+    if any(not old_texts[idx] for idx in changed) or (0 in pairing.deletes and recorded_range_bookmarks(model, spans[0])) or starts_in_own_insertion(model, [spans[idx] for idx in changed if pairing.edits[idx]] + [spans[idx] for idx in sorted(pairing.deletes)]):
         return False
     if check_notes:
         for idx in changed:
@@ -1570,27 +1342,14 @@ def _replace_recorded_paragraphs(
     for idx in changed:
         if edit_paragraph is not None and edit_paragraph(spans[idx], pairing.edits[idx]):
             continue
-        _replace_recorded_keeping_bookmarks(
-            model,
-            text,
-            spans[idx],
-            old_texts[idx],
-            pairing.edits[idx],
-            author_deletion,
-            new_after_old=True,
-            flattened=flattened,
-        )
+        _replace_recorded_keeping_bookmarks(model, text, spans[idx], old_texts[idx], pairing.edits[idx], author_deletion, new_after_old=True, flattened=flattened)
     _insert_new_paragraphs(text, clipped, pairing.inserts_before)
     for span in _removed_paragraph_spans(text, clipped, pairing.deletes):
         _replace_recorded(model, text, span, span.getString(), "", author_deletion)
     return True
 
 
-def _relabel_kept_notes(
-    old_text: str,
-    new_text: str,
-    kept_notes: list[tuple[int, str, Any]],
-) -> str:
+def _relabel_kept_notes(old_text: str, new_text: str, kept_notes: list[tuple[int, str, Any]]) -> str:
     """Splice renumbered labels of surviving automatic notes into *new_text*.
 
     Each entry in *kept_notes* is ``(start, old_label, note)`` with *start* in *old_text*.
@@ -1622,15 +1381,7 @@ def _relabel_kept_notes(
 
 # lcl_ExportHints (sw/source/core/unocore/unoportenum.cxx) carries RES_TXTATR_AUTOFMT, _CHARFMT and
 # _INETFMT as properties of a "Text" portion, so two runs of one segment can only look different through these.
-_RUN_LOOK_PROPS = (
-    "CharAutoStyleName",
-    "CharStyleNames",
-    "HyperLinkURL",
-    "HyperLinkTarget",
-    "HyperLinkName",
-    "VisitedCharStyleName",
-    "UnvisitedCharStyleName",
-)
+_RUN_LOOK_PROPS = ("CharAutoStyleName", "CharStyleNames", "HyperLinkURL", "HyperLinkTarget", "HyperLinkName", "VisitedCharStyleName", "UnvisitedCharStyleName")
 
 
 def _moves_run_formatting(parsed_paras: list[_ParsedPara]) -> bool:
@@ -1647,22 +1398,10 @@ def _moves_run_formatting(parsed_paras: list[_ParsedPara]) -> bool:
     """
     if len(parsed_paras) > 1:
         return sum(len(seg.runs) for p in parsed_paras for seg in p.segments) > 1
-    return any(
-        len(seg.runs) > 1
-        and len({tuple(run.getPropertyValues(_RUN_LOOK_PROPS)) for run in seg.runs}) > 1
-        for seg in parsed_paras[0].segments
-    )
+    return any(len(seg.runs) > 1 and len({tuple(run.getPropertyValues(_RUN_LOOK_PROPS)) for run in seg.runs}) > 1 for seg in parsed_paras[0].segments)
 
 
-def _replace_untracked(
-    text: Any,
-    target_range: Any,
-    old_text: str,
-    new_text: str,
-    *,
-    deleted_notes: list[str] | None = None,
-    remapped: list[Any] | None = None,
-) -> None:
+def _replace_untracked(text: Any, target_range: Any, old_text: str, new_text: str, *, deleted_notes: list[str] | None = None, remapped: list[Any] | None = None) -> None:
     """Replace *old_text* with *new_text* in *target_range* without Track Changes.
 
     Walks clipped paragraphs and text portions so cursor steps never drift across comments,
@@ -1682,9 +1421,7 @@ def _replace_untracked(
     # Do not pump processEvents inside this edit. A queued tool or a keystroke
     # would run on the main thread, inside the caller's undo context.
     parsed_paras = _enumerate_parsed_paragraphs(text, target_range, field_glyphs=False)
-    has_fields = any(
-        b.kind == "TextFieldStartEnd" for p in parsed_paras or () for b in p.barriers
-    )
+    has_fields = any(b.kind == "TextFieldStartEnd" for p in parsed_paras or () for b in p.barriers)
     if not old_text and not has_fields:
         # getString() omits checkboxes and drop-downs, so a field-only range skips this
         # shortcut and lets _plan_paragraph_edits refuse text written at the field.
@@ -1827,34 +1564,10 @@ def replace_preserving_format(
         if record_changes.is_recording_changes(model):
             author_deletion = split_author and in_undo_context
             check_notes = deleted_notes is not None
-            if not (
-                "\n" in old_text
-                and new_text
-                and _replace_recorded_paragraphs(
-                    model,
-                    text,
-                    target_range,
-                    new_text,
-                    author_deletion,
-                    edit_paragraph,
-                    flattened,
-                    check_notes=check_notes,
-                )
-            ):
+            if not ("\n" in old_text and new_text and _replace_recorded_paragraphs(model, text, target_range, new_text, author_deletion, edit_paragraph, flattened, check_notes=check_notes)):
                 if check_notes:
                     raise_if_struck_note_kept(model, text, target_range, new_text)
-                _replace_recorded_keeping_bookmarks(
-                    model,
-                    text,
-                    target_range,
-                    old_text,
-                    new_text,
-                    author_deletion,
-                    flattened=flattened,
-                    across_bookmarks=across_bookmarks,
-                )
+                _replace_recorded_keeping_bookmarks(model, text, target_range, old_text, new_text, author_deletion, flattened=flattened, across_bookmarks=across_bookmarks)
         else:
-            _replace_untracked(
-                text, target_range, old_text, new_text, deleted_notes=deleted_notes, remapped=remapped
-            )
+            _replace_untracked(text, target_range, old_text, new_text, deleted_notes=deleted_notes, remapped=remapped)
     return True

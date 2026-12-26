@@ -1,44 +1,17 @@
 """
 UI population helpers for LibreOffice dialogs and Settings.
 """
+
 from typing import Any
-from plugin.framework.config import (
-    get_config,
-    save,
-    get_current_endpoint,
-    has_api_key_for_endpoint,
-    get_reasoning_effort_for_endpoint,
-    set_reasoning_effort_for_endpoint,
-)
+from plugin.framework.config import get_config, save, get_current_endpoint, has_api_key_for_endpoint, get_reasoning_effort_for_endpoint, set_reasoning_effort_for_endpoint
 from plugin.framework.client.auth import provider_requires_api_key, provider_requires_slug_model_id
 from plugin.framework.client.provider_detection import canonical_model_id, get_provider_from_endpoint
-from plugin.framework.client.model_fetcher import (
-    get_image_model,
-    get_text_model,
-    get_stt_model,
-    get_tts_model,
-    ENDPOINT_PRESETS,
-)
+from plugin.framework.client.model_fetcher import get_image_model, get_text_model, get_stt_model, get_tts_model, ENDPOINT_PRESETS
 from plugin.chatbot.dialogs import set_combo_items, set_control_text
 from plugin.framework.url_utils import normalize_endpoint_url
-from plugin.framework.default_models import (
-    DEFAULT_MODELS,
-    catalog_id_matches,
-    get_provider_defaults,
-    merge_provider_default_models,
-    together_speech_ids,
-)
+from plugin.framework.default_models import DEFAULT_MODELS, catalog_id_matches, get_provider_defaults, merge_provider_default_models, together_speech_ids
 from plugin.framework.client.model_fetcher import filter_fetched_models, endpoint_url_suitable_for_v1_models_fetch
-from plugin.framework.model_lru import (
-    MODEL_PLACEHOLDER_CONN_FAILED,
-    MODEL_PLACEHOLDER_ENTER_KEY,
-    MODEL_PLACEHOLDER_NO_IMAGE,
-    is_model_combobox_placeholder,
-    drop_typed_partials,
-    sanitize_model_combobox_value,
-    lru_config_key,
-    next_model_lru_list,
-)
+from plugin.framework.model_lru import MODEL_PLACEHOLDER_CONN_FAILED, MODEL_PLACEHOLDER_ENTER_KEY, MODEL_PLACEHOLDER_NO_IMAGE, is_model_combobox_placeholder, drop_typed_partials, sanitize_model_combobox_value, lru_config_key, next_model_lru_list
 
 
 def _prefer_openrouter_api_id(to_show: list[str], api_id: str) -> None:
@@ -67,7 +40,6 @@ def _is_model_id_associated_with_other_provider(model_id: str, current_provider:
     if not model_id or not current_provider:
         return False
 
-
     # Check if this model ID is mapped to ANY provider in our catalog
     is_known_elsewhere = False
     is_known_here = False
@@ -95,12 +67,7 @@ _OPEN_CATALOG_PROVIDERS: frozenset[str] = frozenset({"ollama", "lmstudio", "hugg
 _GOOGLE_ID_PREFIXES: tuple[str, ...] = ("models/", "gemini-", "imagen-")
 
 
-def _is_incompatible_model_for_provider(
-    model_id: str,
-    provider: str | None,
-    *,
-    allow_other_provider: bool = False,
-) -> bool:
+def _is_incompatible_model_for_provider(model_id: str, provider: str | None, *, allow_other_provider: bool = False) -> bool:
     """True when model_id should not appear on this provider's combobox."""
     if not model_id or not provider:
         return False
@@ -114,37 +81,16 @@ def _is_incompatible_model_for_provider(
     return False
 
 
-def _filter_models_for_provider(
-    models: list[str],
-    provider: str | None,
-    endpoint_models: set[str] | frozenset[str] = frozenset(),
-) -> list[str]:
-    return [
-        mid
-        for mid in models
-        if not _is_incompatible_model_for_provider(
-            mid, provider, allow_other_provider=mid in endpoint_models
-        )
-    ]
+def _filter_models_for_provider(models: list[str], provider: str | None, endpoint_models: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    return [mid for mid in models if not _is_incompatible_model_for_provider(mid, provider, allow_other_provider=mid in endpoint_models)]
 
 
 # These getters are bound at import time, so patching get_text_model/get_image_model/
 # get_stt_model/get_tts_model on model_fetcher later has no effect here; patch this table instead.
-_REQ_CAP_DEFAULTS = {
-    "text": ("text_model", get_text_model),
-    "image": ("image_model", get_image_model),
-    "audio": ("stt_model", get_stt_model),
-    "tts": ("tts_model", get_tts_model),
-}
+_REQ_CAP_DEFAULTS = {"text": ("text_model", get_text_model), "image": ("image_model", get_image_model), "audio": ("stt_model", get_stt_model), "tts": ("tts_model", get_tts_model)}
 
 
-def _resolve_display_model_for_combobox(
-    curr_val_str: str,
-    is_incompatible: bool,
-    to_show: list[str],
-    provider: str | None,
-    req_cap: str,
-) -> str:
+def _resolve_display_model_for_combobox(curr_val_str: str, is_incompatible: bool, to_show: list[str], provider: str | None, req_cap: str) -> str:
     """Pick combobox display value: keep valid current, else curated default, else first item."""
     if curr_val_str and not is_incompatible:
         return curr_val_str
@@ -190,17 +136,7 @@ def override_has_key(api_key_override: str | None, endpoint: str) -> bool:
 _PLAIN_LRU_KEYS: frozenset[str] = frozenset({"prompt_lru", "image_base_size_lru"})
 
 
-def populate_combobox_with_lru(
-    ctrl: Any,
-    current_val: Any,
-    lru_key: str,
-    endpoint: str,
-    *,
-    remote_models: list[str] | None = None,
-    api_key_override: str | None = None,
-    keep_text: bool = False,
-    keep_blank: bool = False,
-) -> str:
+def populate_combobox_with_lru(ctrl: Any, current_val: Any, lru_key: str, endpoint: str, *, remote_models: list[str] | None = None, api_key_override: str | None = None, keep_text: bool = False, keep_blank: bool = False) -> str:
     """Populate a combobox with values from an endpoint-scoped LRU list.
 
     Merges relevant default models based on the capability inferred from lru_key.
@@ -232,23 +168,13 @@ def populate_combobox_with_lru(
         provider = None
     else:
         provider = get_provider_from_endpoint(endpoint)
-    req_cap = (
-        "tts"
-        if "tts" in lru_key.lower()
-        else "image"
-        if "image" in lru_key.lower()
-        else "audio"
-        if "audio" in lru_key.lower() or "stt" in lru_key.lower()
-        else "text"
-    )
+    req_cap = "tts" if "tts" in lru_key.lower() else "image" if "image" in lru_key.lower() else "audio" if "audio" in lru_key.lower() or "stt" in lru_key.lower() else "text"
     has_key = override_has_key(api_key_override, endpoint)
     auth_blocked = bool(provider and provider_requires_api_key(provider) and not has_key and remote_models is None)
 
     curr_val_str = sanitize_model_combobox_value(current_val)
     # get_config LRU values are JSON-shaped; normalize to str ids for the filter.
-    lru_clean = drop_typed_partials(
-        list(dict.fromkeys(canonical_model_id(str(m), endpoint) for m in lru if not is_model_combobox_placeholder(str(m))))
-    )
+    lru_clean = drop_typed_partials(list(dict.fromkeys(canonical_model_id(str(m), endpoint) for m in lru if not is_model_combobox_placeholder(str(m)))))
     # Ids that belong to this endpoint even if DEFAULT_MODELS lists them only under
     # another provider: its catalog, or its own recent list until the catalog
     # arrives. The current model counts too when it is saved per endpoint
@@ -318,9 +244,7 @@ def populate_combobox_with_lru(
             curr_val_str = sanitize_model_combobox_value(str(fetcher() or ""))
 
     curr_val_str = canonical_model_id(curr_val_str, endpoint)
-    is_incompatible = _is_incompatible_model_for_provider(
-        curr_val_str, provider, allow_other_provider=curr_val_str in endpoint_models
-    )
+    is_incompatible = _is_incompatible_model_for_provider(curr_val_str, provider, allow_other_provider=curr_val_str in endpoint_models)
     if auth_blocked:
         curr_val_str = ""
         is_incompatible = True
@@ -337,15 +261,12 @@ def populate_combobox_with_lru(
         elif curr_val_str not in to_show:
             to_show.insert(0, curr_val_str)
 
-    to_show = [
-        m
-        for m in _filter_models_for_provider(to_show, provider, endpoint_models)
-        if not is_model_combobox_placeholder(m)
-    ]
+    to_show = [m for m in _filter_models_for_provider(to_show, provider, endpoint_models) if not is_model_combobox_placeholder(m)]
 
     # If the list is empty (no catalog and no defaults), add a helpful placeholder
     if not to_show:
         from plugin.framework.i18n import _
+
         # prompt_lru / image_base_size_lru use endpoint="" — no /v1/models fetch attempted.
         if endpoint:
             # Key presence (not remote_models) gates the API-key placeholder because
@@ -366,12 +287,7 @@ def populate_combobox_with_lru(
     return display_val
 
 
-def _sync_sidebar_model(
-    ctrl: Any,
-    model_key: str,
-    lru_base: str,
-    get_current_model: Any,
-) -> str | None:
+def _sync_sidebar_model(ctrl: Any, model_key: str, lru_base: str, get_current_model: Any) -> str | None:
     if not ctrl or not hasattr(ctrl, "getText"):
         return None
     txt = sanitize_model_combobox_value(str(ctrl.getText() or ""))
@@ -412,6 +328,7 @@ def endpoint_from_selector_text(text: Any) -> str:
             return normalize_endpoint_url(url)
     return normalize_endpoint_url(t)
 
+
 def populate_endpoint_selector(ctrl: Any, current_endpoint: Any) -> None:
     """Populate endpoint combobox: preset labels first, then endpoint_lru URLs. Combobox text = URL (visible and editable)."""
     if not ctrl:
@@ -438,38 +355,16 @@ def populate_endpoint_selector(ctrl: Any, current_endpoint: Any) -> None:
     set_combo_items(ctrl, to_show, current_url)
 
 
-def populate_image_model_selector(
-    ctrl: Any,
-    override_endpoint: str | None = None,
-    *,
-    remote_models: list[str] | None = None,
-    api_key_override: str | None = None,
-    keep_text: bool = False,
-) -> str:
+def populate_image_model_selector(ctrl: Any, override_endpoint: str | None = None, *, remote_models: list[str] | None = None, api_key_override: str | None = None, keep_text: bool = False) -> str:
     """Adaptive population of image model selector (ComboBox) for endpoint generation."""
     if not ctrl:
         return ""
     current_image_model = get_image_model()
     endpoint = override_endpoint if override_endpoint is not None else get_current_endpoint()
-    return populate_combobox_with_lru(
-        ctrl,
-        current_image_model,
-        "image_model_lru",
-        endpoint,
-        remote_models=remote_models,
-        api_key_override=api_key_override,
-        keep_text=keep_text,
-    )
+    return populate_combobox_with_lru(ctrl, current_image_model, "image_model_lru", endpoint, remote_models=remote_models, api_key_override=api_key_override, keep_text=keep_text)
 
 
-REASONING_EFFORT_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("default", ""),
-    ("lo", "low"),
-    ("med", "medium"),
-    ("hi", "high"),
-    ("xhi", "xhigh"),
-    ("max", "max"),
-)
+REASONING_EFFORT_OPTIONS: tuple[tuple[str, str], ...] = (("default", ""), ("lo", "low"), ("med", "medium"), ("hi", "high"), ("xhi", "xhigh"), ("max", "max"))
 
 REASONING_EFFORT_DISPLAY_LABELS: tuple[str, ...] = tuple(disp for disp, _val in REASONING_EFFORT_OPTIONS)
 

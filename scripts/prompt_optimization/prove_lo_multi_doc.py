@@ -19,6 +19,7 @@ Usage (from the repo root; ``make manifest`` once so ``plugin/_manifest.py`` exi
   .venv/bin/python scripts/prompt_optimization/prove_lo_multi_doc.py
   .venv/bin/python scripts/prompt_optimization/prove_lo_multi_doc.py --n 4
 """
+
 from __future__ import annotations
 
 import argparse
@@ -123,10 +124,7 @@ def uno_serial_failures(spans: list[Span], lo_ident: int) -> list[str]:
     for prev, nxt in zip(ordered, ordered[1:]):
         # Touching at an endpoint is serial. Any earlier start of nxt is overlap.
         if nxt.start < prev.end:
-            failures.append(
-                f"UNO sections overlap: {prev.label} [{prev.start:.6f},{prev.end:.6f}] "
-                f"and {nxt.label} [{nxt.start:.6f},{nxt.end:.6f}]"
-            )
+            failures.append(f"UNO sections overlap: {prev.label} [{prev.start:.6f},{prev.end:.6f}] and {nxt.label} [{nxt.start:.6f},{nxt.end:.6f}]")
     return failures
 
 
@@ -237,6 +235,7 @@ def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
         state.worker_ids[slot] = ident
     passed_barrier = False
     try:
+
         def _write_first() -> None:
             doc = backend.acquire_document("writer")
             doc.getText().setString(token_a)
@@ -306,10 +305,7 @@ def _evaluate(state: _Run, n: int) -> list[str]:
 def run_proof(n: int) -> list[str]:
     state = _Run()
     phase1 = threading.Barrier(n, action=lambda: _snapshot_doc_map(state, n))
-    threads = [
-        threading.Thread(target=_worker, name=f"wa-proof-{slot}", args=(state, slot, n, phase1), daemon=True)
-        for slot in range(n)
-    ]
+    threads = [threading.Thread(target=_worker, name=f"wa-proof-{slot}", args=(state, slot, n, phase1), daemon=True) for slot in range(n)]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -321,12 +317,7 @@ def run_proof(n: int) -> list[str]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Prove N Writer docs can share one headless LOBackend while non-UNO waits overlap.")
-    parser.add_argument(
-        "--n",
-        type=int,
-        default=N_MIN,
-        help=f"Agent threads, each with its own Writer document (default {N_MIN}, allowed {N_MIN}..{N_MAX}).",
-    )
+    parser.add_argument("--n", type=int, default=N_MIN, help=f"Agent threads, each with its own Writer document (default {N_MIN}, allowed {N_MIN}..{N_MAX}).")
     return parser.parse_args(argv)
 
 

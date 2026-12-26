@@ -420,14 +420,7 @@ Action:
 """
 
 
-_EXACT_EXAMPLES: dict[str, str] = {
-    "librarian": LIBRARIAN_EXAMPLES,
-    "brainstorming": BRAINSTORMING_EXAMPLES,
-    "writing_plan": WRITING_PLAN_EXAMPLES,
-    "deep_research": DEEP_RESEARCH_EXAMPLES,
-    "ppt-master": PPT_MASTER_EXAMPLES,
-    "domain_tools:shapes": INNER_SHAPES_SCRIPT_EXAMPLES,
-}
+_EXACT_EXAMPLES: dict[str, str] = {"librarian": LIBRARIAN_EXAMPLES, "brainstorming": BRAINSTORMING_EXAMPLES, "writing_plan": WRITING_PLAN_EXAMPLES, "deep_research": DEEP_RESEARCH_EXAMPLES, "ppt-master": PPT_MASTER_EXAMPLES, "domain_tools:shapes": INNER_SHAPES_SCRIPT_EXAMPLES}
 
 
 def get_examples_block(key: str) -> str:

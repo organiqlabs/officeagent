@@ -11,6 +11,7 @@ Usage:
     python scripts/benchmark.py --endpoint http://127.0.0.1:11434/v1 --model llama3.2 --allow-unknown-model -n 1
     make run_eval EVAL_ARGS="--models openai/gpt-oss-120b:nitro -n 1 -j 1"
 """
+
 from __future__ import annotations
 
 import argparse
@@ -95,21 +96,11 @@ def main() -> int:
     parser.add_argument("--model", "-m", help="Single model to benchmark")
     parser.add_argument("--models", help="Comma-separated list of models")
     parser.add_argument("--api-key", "-k", default=None, help="API key")
-    parser.add_argument(
-        "--endpoint",
-        default=None,
-        help="API base URL (alias for run_eval_multi --api-base)",
-    )
+    parser.add_argument("--endpoint", default=None, help="API base URL (alias for run_eval_multi --api-base)")
     parser.add_argument("--output", "-o", default="benchmark_results.json", help="Output .json or .csv")
     parser.add_argument("--backend", choices=["string", "lo"], default="string")
     parser.add_argument("--examples", "-n", type=int, default=None, help="Number of examples")
-    parser.add_argument(
-        "--parallel",
-        "-j",
-        type=int,
-        default=20,
-        help="Parallel model jobs (default: 20)",
-    )
+    parser.add_argument("--parallel", "-j", type=int, default=20, help="Parallel model jobs (default: 20)")
     parser.add_argument("--verbose", "-v", action="store_true")
     parser.add_argument("--allow-unknown-model", action="store_true")
     parser.add_argument("--no-judge", action="store_true", help="Skip LLM judge")

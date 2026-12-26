@@ -22,19 +22,14 @@ Only advertised in ``tools/list`` when ``mcp.tool_exposure_mode == "direct_disco
 (gated by name in ``plugin/mcp_server/mcp_protocol.py``); ``tier="mcp"`` keeps it off the chat
 agent's tool list.
 """
+
 from __future__ import annotations
 
 from typing import Any
 
 from plugin.framework.doc_type import agent_label_for_doc_type
 from plugin.doc.specialized_catalog import FINISH_TOOL_NAME, get_specialized_domain_catalog, loop_hint
-from plugin.framework.prompts import (
-    IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS,
-    WRITER_SIDEBAR_ONLY_DOMAINS,
-    get_document_research_workflow_hint,
-    images_specialized_sub_agent_hint,
-    python_specialized_sub_agent_hint,
-)
+from plugin.framework.prompts import IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS, WRITER_SIDEBAR_ONLY_DOMAINS, get_document_research_workflow_hint, images_specialized_sub_agent_hint, python_specialized_sub_agent_hint
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.vision.vision_availability import drop_unavailable_domains
 
@@ -65,9 +60,7 @@ def get_domain_guidance(domain: str, *, agent_label: str | None = "Writer") -> s
         return images_specialized_sub_agent_hint().strip()
     if domain == "python":
         if agent_label is None:
-            return ("python_run_script: in Calc, pass `data_range` (an A1 address) to inject "
-                    "cell values as `data`; in Writer or Draw/Impress it does not inject "
-                    "spreadsheet data -- use document tools for content.")
+            return "python_run_script: in Calc, pass `data_range` (an A1 address) to inject cell values as `data`; in Writer or Draw/Impress it does not inject spreadsheet data -- use document tools for content."
         return python_specialized_sub_agent_hint(agent_label).strip()
     if domain == "document_research":
         # MCP never advertises peer tools, so leave the peer-choice block out.
@@ -98,14 +91,7 @@ class FindTools(ToolBase):
     requires_document: bool = False  # discovery needs no open document
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "domain": {
-                "type": "string",
-                "description": ("Specialized area to list tools for (e.g. 'footnotes', "
-                                "'charts', 'styles'). Call tool_find with no arguments first "
-                                "to see the available domains and their descriptions."),
-            },
-        },
+        "properties": {"domain": {"type": "string", "description": ("Specialized area to list tools for (e.g. 'footnotes', 'charts', 'styles'). Call tool_find with no arguments first to see the available domains and their descriptions.")}},
         "required": [],
     }
 
@@ -119,19 +105,12 @@ class FindTools(ToolBase):
         # for_discovery: this catalog is what a direct_discovery client uses to find tools, so it
         # must cover everything the flat tool list exposes. Exclusions that only shape a chat
         # prompt would otherwise make a listed, callable tool impossible to discover.
-        catalog = get_specialized_domain_catalog(agent_label=agent_label, ctx=ctx.ctx,
-                                                 for_discovery=True)
+        catalog = get_specialized_domain_catalog(agent_label=agent_label, ctx=ctx.ctx, for_discovery=True)
 
-        out: dict[str, Any] = {
-            "status": "ok",
-            "domain": domain,
-            "available_domains": catalog,
-            "tools": [],
-        }
+        out: dict[str, Any] = {"status": "ok", "domain": domain, "available_domains": catalog, "tools": []}
         if not domain:
             if doc is None:
-                out["note"] = ("No document is open; the catalog lists all apps. "
-                               "Open the matching document before calling an app-specific tool.")
+                out["note"] = "No document is open; the catalog lists all apps. Open the matching document before calling an app-specific tool."
             return out
 
         # Catalog ids use underscores; only ppt-master has a hyphen.
@@ -139,24 +118,16 @@ class FindTools(ToolBase):
             out["note"] = "Sidebar-only flow; its tools are not exposed over MCP."
             return out
         if domain not in {e["domain"] for e in catalog}:
-            return self._tool_error(
-                f"Unknown or unavailable specialized domain '{domain}'.",
-                code="UNKNOWN_DOMAIN",
-                available_domains=catalog,
-            )
+            return self._tool_error(f"Unknown or unavailable specialized domain '{domain}'.", code="UNKNOWN_DOMAIN", available_domains=catalog)
 
         schemas = registry.get_schemas("mcp", doc=doc, active_domain=domain, **_doc_filter(doc))
         schemas = drop_unavailable_domains(schemas, registry, ctx.ctx)
 
-        tools = sorted(
-            (s for s in schemas if s["name"] != FINISH_TOOL_NAME),
-            key=lambda s: s["name"],
-        )
+        tools = sorted((s for s in schemas if s["name"] != FINISH_TOOL_NAME), key=lambda s: s["name"])
 
         out["tools"] = tools
         if doc is None:
-            out["note"] = ("No document is open, so results span all document types; "
-                           "open the matching document before calling an app-specific tool.")
+            out["note"] = "No document is open, so results span all document types; open the matching document before calling an app-specific tool."
         guidance = get_domain_guidance(domain, agent_label=agent_label)
         if guidance:
             out["domain_guidance"] = {domain: guidance}

@@ -20,9 +20,4 @@ _FORECAST_VENV_EXPORTS = names("forecast") | {"run_forecast"}
 install_lazy_exports(globals(), "forecast", _FORECAST_VENV_EXPORTS)
 
 
-insert_forecast_result_into_calc = functools.partial(
-    insert_helper_result_into_calc,
-    domain_label="Forecast",
-    default_helper="forecast",
-    failed_message="Forecast failed.",
-)
+insert_forecast_result_into_calc = functools.partial(insert_helper_result_into_calc, domain_label="Forecast", default_helper="forecast", failed_message="Forecast failed.")

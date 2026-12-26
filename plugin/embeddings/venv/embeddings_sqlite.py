@@ -6,6 +6,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 """Unified per-folder corpus: chunks table + FTS5 external content + sqlite-vec vec0, plus path-level corpus access."""
+
 from __future__ import annotations
 
 import importlib
@@ -82,9 +83,7 @@ def _import_sqlite_vec() -> Any:
     try:
         return importlib.import_module("sqlite_vec")
     except ImportError as exc:
-        raise ImportError(
-            f"sqlite-vec is not installed in the configured Python venv. Install with: {_pip_install_hint()}"
-        ) from exc
+        raise ImportError(f"sqlite-vec is not installed in the configured Python venv. Install with: {_pip_install_hint()}") from exc
 
 
 # Resolved DB-API module. None until the first connect so import stays cheap
@@ -153,11 +152,7 @@ def _load_vec_extension(conn: sqlite3.Connection) -> None:
     if not hasattr(conn, "enable_load_extension"):
         # Same macOS stdlib gap as _dbapi. This connection was not opened on
         # an extension-capable library (pysqlite3 missing in this interpreter).
-        raise ImportError(
-            "sqlite3.Connection.enable_load_extension is missing, so sqlite-vec "
-            "cannot load. Install pysqlite3, which bundles SQLite with extension "
-            f"loading. Install with: {_pip_install_hint()}"
-        )
+        raise ImportError(f"sqlite3.Connection.enable_load_extension is missing, so sqlite-vec cannot load. Install pysqlite3, which bundles SQLite with extension loading. Install with: {_pip_install_hint()}")
 
     sqlite_vec = _import_sqlite_vec()
     conn.enable_load_extension(True)
@@ -277,23 +272,11 @@ def connect_corpus_db(db_path: str | Path) -> sqlite3.Connection:
     res = conn.execute(f"PRAGMA journal_mode={wanted}").fetchone()
     actual = str(res[0]).casefold() if res else ""
     if actual != wanted:
-        log.warning(
-            "Corpus database journal mode mismatch in %s: wanted %s, got %s",
-            path.parent,
-            wanted,
-            actual,
-        )
+        log.warning("Corpus database journal mode mismatch in %s: wanted %s, got %s", path.parent, wanted, actual)
     return cast("sqlite3.Connection", conn)
 
 
-def ensure_schema(
-    conn: sqlite3.Connection,
-    *,
-    dim: int | None = None,
-    with_fts: bool = False,
-    with_vec: bool = False,
-    model: str = "",
-) -> None:
+def ensure_schema(conn: sqlite3.Connection, *, dim: int | None = None, with_fts: bool = False, with_vec: bool = False, model: str = "") -> None:
     """Create chunks (+ optional FTS5 / vec0) tables."""
     conn.executescript(_CHUNKS_DDL)
     if with_fts:
@@ -302,9 +285,7 @@ def ensure_schema(
         _load_vec_extension(conn)
 
         # Legacy migration: rename old vec_chunks table if it exists
-        has_legacy_vec = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'"
-        ).fetchone()
+        has_legacy_vec = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'").fetchone()
         if has_legacy_vec:
             legacy_tbl = vec_table_name(_DEFAULT_MODEL)
             try:
@@ -349,10 +330,7 @@ def stored_model_dim(conn: sqlite3.Connection, model: str) -> int | None:
     connection (see ``conn_operational_error``).
     """
     try:
-        row = conn.execute(
-            "SELECT dim FROM model_metadata WHERE embedding_model = ?",
-            (model,),
-        ).fetchone()
+        row = conn.execute("SELECT dim FROM model_metadata WHERE embedding_model = ?", (model,)).fetchone()
         if row is not None:
             return int(row["dim"])
     except conn_operational_error(conn):
@@ -375,19 +353,13 @@ def _missing_vector_chunk_row(row: Any) -> dict[str, Any]:
 
 def _vec_table_if_exists(conn: sqlite3.Connection, model: str) -> str | None:
     tbl_name = vec_table_name(model)
-    has_table = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-        (tbl_name,),
-    ).fetchone()
+    has_table = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl_name,)).fetchone()
     if not has_table:
         return None
     return tbl_name
 
 
-def missing_vector_chunks(
-    conn: sqlite3.Connection,
-    model: str,
-) -> list[dict[str, Any]]:
+def missing_vector_chunks(conn: sqlite3.Connection, model: str) -> list[dict[str, Any]]:
     """Return chunk rows that have no vector in the active model's vec_chunks table.
 
     When the vec table does not exist yet, every chunk row is returned (cold corpus).
@@ -439,44 +411,23 @@ def delete_chunk_ids(conn: sqlite3.Connection, chunk_ids: list[int], *, with_fts
     if with_vec:
         _load_vec_extension(conn)
         # Find all vec_chunks_* virtual tables (excluding shadow tables)
-        tables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE 'CREATE VIRTUAL TABLE%vec0%' AND name LIKE 'vec_chunks_%'"
-        ).fetchall()
+        tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE 'CREATE VIRTUAL TABLE%vec0%' AND name LIKE 'vec_chunks_%'").fetchall()
         for row in tables:
             tbl = row["name"]
             conn.executemany(f"DELETE FROM {tbl} WHERE chunk_id = ?", chunk_id_params)
     conn.executemany("DELETE FROM chunks WHERE chunk_id = ?", chunk_id_params)
 
 
-def delete_by_doc_para(
-    conn: sqlite3.Connection,
-    doc_url: str,
-    para_index: int,
-    *,
-    with_fts: bool = False,
-    with_vec: bool = False,
-) -> int:
+def delete_by_doc_para(conn: sqlite3.Connection, doc_url: str, para_index: int, *, with_fts: bool = False, with_vec: bool = False) -> int:
     """Remove all sub-chunks for one paragraph."""
-    rows = conn.execute(
-        "SELECT chunk_id FROM chunks WHERE doc_url = ? AND para_index = ?",
-        (doc_url, int(para_index)),
-    ).fetchall()
+    rows = conn.execute("SELECT chunk_id FROM chunks WHERE doc_url = ? AND para_index = ?", (doc_url, int(para_index))).fetchall()
     chunk_ids = [int(row["chunk_id"]) for row in rows]
     delete_chunk_ids(conn, chunk_ids, with_fts=with_fts, with_vec=with_vec)
     conn.commit()
     return len(chunk_ids)
 
 
-def delete_by_chunk_locator(
-    conn: sqlite3.Connection,
-    doc_url: str,
-    para_index: int,
-    char_start: int,
-    char_end: int,
-    *,
-    with_fts: bool = False,
-    with_vec: bool = False,
-) -> int:
+def delete_by_chunk_locator(conn: sqlite3.Connection, doc_url: str, para_index: int, char_start: int, char_end: int, *, with_fts: bool = False, with_vec: bool = False) -> int:
     """Remove one sub-chunk row by locator (any content_hash)."""
     rows = conn.execute(
         """
@@ -491,50 +442,19 @@ def delete_by_chunk_locator(
     return len(chunk_ids)
 
 
-def delete_paragraph_keys(
-    conn: sqlite3.Connection,
-    keys: list[dict[str, Any]],
-    *,
-    with_fts: bool = False,
-    with_vec: bool = False,
-) -> int:
+def delete_paragraph_keys(conn: sqlite3.Connection, keys: list[dict[str, Any]], *, with_fts: bool = False, with_vec: bool = False) -> int:
     deleted = 0
     for key in keys:
         doc_url = str(key.get("doc_url") or "")
         para_index = int(key.get("para_index") or 0)
         if "char_start" in key and "char_end" in key:
-            deleted += delete_by_chunk_locator(
-                conn,
-                doc_url,
-                para_index,
-                int(key.get("char_start") or 0),
-                int(key.get("char_end") or 0),
-                with_fts=with_fts,
-                with_vec=with_vec,
-            )
+            deleted += delete_by_chunk_locator(conn, doc_url, para_index, int(key.get("char_start") or 0), int(key.get("char_end") or 0), with_fts=with_fts, with_vec=with_vec)
         else:
-            deleted += delete_by_doc_para(
-                conn,
-                doc_url,
-                para_index,
-                with_fts=with_fts,
-                with_vec=with_vec,
-            )
+            deleted += delete_by_doc_para(conn, doc_url, para_index, with_fts=with_fts, with_vec=with_vec)
     return deleted
 
 
-def _insert_chunk_row(
-    conn: sqlite3.Connection,
-    *,
-    doc_url: str,
-    para_index: int,
-    char_start: int,
-    char_end: int,
-    content_hash: str,
-    body: str,
-    file_mtime: float,
-    with_fts: bool,
-) -> int:
+def _insert_chunk_row(conn: sqlite3.Connection, *, doc_url: str, para_index: int, char_start: int, char_end: int, content_hash: str, body: str, file_mtime: float, with_fts: bool) -> int:
     cursor = conn.execute(
         """
         INSERT INTO chunks (
@@ -542,15 +462,7 @@ def _insert_chunk_row(
             file_mtime, body
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (
-            doc_url,
-            int(para_index),
-            int(char_start),
-            int(char_end),
-            content_hash,
-            float(file_mtime),
-            body,
-        ),
+        (doc_url, int(para_index), int(char_start), int(char_end), content_hash, float(file_mtime), body),
     )
     assert cursor.lastrowid is not None  # INSERT always sets lastrowid
     chunk_id = int(cursor.lastrowid)
@@ -559,15 +471,7 @@ def _insert_chunk_row(
     return chunk_id
 
 
-def upsert_chunk_with_vector(
-    conn: sqlite3.Connection,
-    chunk: dict[str, Any],
-    vector: list[float],
-    *,
-    model: str,
-    with_fts: bool,
-    with_vec: bool,
-) -> int:
+def upsert_chunk_with_vector(conn: sqlite3.Connection, chunk: dict[str, Any], vector: list[float], *, model: str, with_fts: bool, with_vec: bool) -> int:
     """Replace any existing row for the same sub-chunk key; return chunk_id."""
     doc_url = str(chunk.get("doc_url") or "")
     para_index = int(chunk.get("para_index") or 0)
@@ -590,17 +494,7 @@ def upsert_chunk_with_vector(
         if existing is not None:
             chunk_id = int(existing["chunk_id"])
         else:
-            chunk_id = _insert_chunk_row(
-                conn,
-                doc_url=doc_url,
-                para_index=para_index,
-                char_start=char_start,
-                char_end=char_end,
-                content_hash=content_hash,
-                body=body,
-                file_mtime=float(chunk.get("file_mtime") or 0.0),
-                with_fts=with_fts,
-            )
+            chunk_id = _insert_chunk_row(conn, doc_url=doc_url, para_index=para_index, char_start=char_start, char_end=char_end, content_hash=content_hash, body=body, file_mtime=float(chunk.get("file_mtime") or 0.0), with_fts=with_fts)
 
     if with_vec and vector:
         import numpy as np
@@ -608,49 +502,24 @@ def upsert_chunk_with_vector(
         _load_vec_extension(conn)
         emb = np.asarray(vector, dtype=np.float32)
         tbl_name = vec_table_name(model)
-        conn.execute(
-            f"INSERT OR REPLACE INTO {tbl_name}(chunk_id, embedding) VALUES (?, ?)",
-            (chunk_id, emb),
-        )
+        conn.execute(f"INSERT OR REPLACE INTO {tbl_name}(chunk_id, embedding) VALUES (?, ?)", (chunk_id, emb))
     return chunk_id
 
 
-def insert_paragraph_rows(
-    conn: sqlite3.Connection,
-    rows: list[dict[str, Any]],
-    *,
-    with_fts: bool,
-) -> int:
+def insert_paragraph_rows(conn: sqlite3.Connection, rows: list[dict[str, Any]], *, with_fts: bool) -> int:
     """Insert paragraph-level rows (FTS-only path; no sub-chunk split)."""
     inserted = 0
     for row in rows:
         text = str(row.get("text") or "").strip()
         if not text:
             continue
-        _insert_chunk_row(
-            conn,
-            doc_url=str(row.get("doc_url") or ""),
-            para_index=int(row.get("para_index") or 0),
-            char_start=0,
-            char_end=len(text),
-            content_hash=str(row.get("content_hash") or ""),
-            body=text,
-            file_mtime=float(row.get("file_mtime") or 0.0),
-            with_fts=with_fts,
-        )
+        _insert_chunk_row(conn, doc_url=str(row.get("doc_url") or ""), para_index=int(row.get("para_index") or 0), char_start=0, char_end=len(text), content_hash=str(row.get("content_hash") or ""), body=text, file_mtime=float(row.get("file_mtime") or 0.0), with_fts=with_fts)
         inserted += 1
     conn.commit()
     return inserted
 
 
-def vec0_search(
-    conn: sqlite3.Connection,
-    query_vec: list[float],
-    *,
-    k: int,
-    model: str,
-    doc_url_filter: str | None = None,
-) -> list[dict[str, Any]]:
+def vec0_search(conn: sqlite3.Connection, query_vec: list[float], *, k: int, model: str, doc_url_filter: str | None = None) -> list[dict[str, Any]]:
     """kNN over vec_chunks joined to chunks; returns candidate dicts for MMR."""
     import numpy as np
 
@@ -693,17 +562,7 @@ def vec0_search(
     for row in rows:
         dist = float(row["distance"] or 0.0)
         score = max(0.0, 1.0 - dist)
-        candidates.append(
-            {
-                "chunk_id": int(row["chunk_id"]),
-                "doc_url": str(row["doc_url"] or ""),
-                "para_index": int(row["para_index"] or 0),
-                "embedding_model": model,
-                "snippet": str(row["body"] or ""),
-                "score": score,
-                "distance": dist,
-            }
-        )
+        candidates.append({"chunk_id": int(row["chunk_id"]), "doc_url": str(row["doc_url"] or ""), "para_index": int(row["para_index"] or 0), "embedding_model": model, "snippet": str(row["body"] or ""), "score": score, "distance": dist})
     return candidates
 
 
@@ -750,14 +609,7 @@ def strip_fts_snippet_markers(snippet: str) -> str:
     return snippet.replace("[", "").replace("]", "")
 
 
-def fts_corpus_search(
-    conn: sqlite3.Connection,
-    query: str,
-    *,
-    k: int = 10,
-    near_slop: int = DEFAULT_NEAR_SLOP,
-    doc_url_filter: str | None = None,
-) -> list[dict[str, Any]]:
+def fts_corpus_search(conn: sqlite3.Connection, query: str, *, k: int = 10, near_slop: int = DEFAULT_NEAR_SLOP, doc_url_filter: str | None = None) -> list[dict[str, Any]]:
     """BM25 + NEAR search on unified corpus.db passages (rowid = chunk_id)."""
     limit = max(1, min(int(k or 10), 50))
     match_expr = build_match_query(query, near_slop=near_slop)
@@ -790,23 +642,11 @@ def fts_corpus_search(
 
     hits: list[dict[str, Any]] = []
     for row in rows:
-        hits.append(
-            {
-                "chunk_id": int(row["chunk_id"]),
-                "doc_url": str(row["doc_url"] or ""),
-                "para_index": int(row["para_index"] or 0),
-                "snippet": strip_fts_snippet_markers(str(row["snippet"] or "")),
-                "score": float(row["score"] or 0.0),
-            }
-        )
+        hits.append({"chunk_id": int(row["chunk_id"]), "doc_url": str(row["doc_url"] or ""), "para_index": int(row["para_index"] or 0), "snippet": strip_fts_snippet_markers(str(row["snippet"] or "")), "score": float(row["score"] or 0.0)})
     return hits
 
 
-def load_embeddings_for_candidates(
-    conn: sqlite3.Connection,
-    candidates: list[dict[str, Any]],
-    model: str = "",
-) -> None:
+def load_embeddings_for_candidates(conn: sqlite3.Connection, candidates: list[dict[str, Any]], model: str = "") -> None:
     """Attach vec0 embeddings to candidate dicts for MMR (mutates *candidates*)."""
     import numpy as np
 
@@ -815,9 +655,7 @@ def load_embeddings_for_candidates(
     _load_vec_extension(conn)
     tbl_name = _vec_table_if_exists(conn, model)
     if not tbl_name:
-        has_legacy = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'"
-        ).fetchone()
+        has_legacy = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'").fetchone()
         if has_legacy:
             tbl_name = "vec_chunks"
         else:
@@ -852,22 +690,12 @@ def load_embeddings_for_candidates(
 
 def get_file_index_info(conn: sqlite3.Connection, doc_url: str) -> dict[str, float | int]:
     """Return stored file_mtime, last_indexed_at, and indexed chunk count."""
-    row = conn.execute(
-        "SELECT file_mtime, last_indexed_at FROM indexed_files WHERE doc_url = ?",
-        (doc_url,),
-    ).fetchone()
-    chunk_row = conn.execute(
-        "SELECT COUNT(*) AS c FROM chunks WHERE doc_url = ?",
-        (doc_url,),
-    ).fetchone()
+    row = conn.execute("SELECT file_mtime, last_indexed_at FROM indexed_files WHERE doc_url = ?", (doc_url,)).fetchone()
+    chunk_row = conn.execute("SELECT COUNT(*) AS c FROM chunks WHERE doc_url = ?", (doc_url,)).fetchone()
     chunk_count = int(chunk_row["c"])
     if row is None:
         return {"file_mtime": 0.0, "last_indexed_at": 0.0, "chunk_count": chunk_count}
-    return {
-        "file_mtime": float(row["file_mtime"] or 0.0),
-        "last_indexed_at": float(row["last_indexed_at"] or 0.0),
-        "chunk_count": chunk_count,
-    }
+    return {"file_mtime": float(row["file_mtime"] or 0.0), "last_indexed_at": float(row["last_indexed_at"] or 0.0), "chunk_count": chunk_count}
 
 
 def file_is_stale_in_db(conn: sqlite3.Connection, doc_url: str, file_mtime: float) -> bool:
@@ -885,13 +713,7 @@ def file_is_stale_in_db(conn: sqlite3.Connection, doc_url: str, file_mtime: floa
     return float(file_mtime) > float(info["file_mtime"])
 
 
-def mark_file_indexed_in_db(
-    conn: sqlite3.Connection,
-    doc_url: str,
-    file_mtime: float,
-    *,
-    indexed_at: float,
-) -> None:
+def mark_file_indexed_in_db(conn: sqlite3.Connection, doc_url: str, file_mtime: float, *, indexed_at: float) -> None:
     """Advance file timestamps after a successful index pass."""
     conn.execute(
         """
@@ -919,11 +741,7 @@ def remove_file_from_index_in_db(conn: sqlite3.Connection, doc_url: str) -> None
     conn.commit()
 
 
-def diff_chunk_rows_in_db(
-    conn: sqlite3.Connection,
-    doc_url: str,
-    chunks: list[ParagraphChunk],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def diff_chunk_rows_in_db(conn: sqlite3.Connection, doc_url: str, chunks: list[ParagraphChunk]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return (rows_to_index, keys_to_delete) comparing extracted chunks to corpus.db."""
     from plugin.embeddings.embeddings_fs import chunk_to_index_row
 
@@ -957,22 +775,12 @@ def diff_chunk_rows_in_db(
     if doc_url:
         for para_index, char_start, char_end in stored:
             if (doc_url, para_index, char_start, char_end) not in seen:
-                to_delete.append(
-                    {
-                        "doc_url": doc_url,
-                        "para_index": para_index,
-                        "char_start": char_start,
-                        "char_end": char_end,
-                    }
-                )
+                to_delete.append({"doc_url": doc_url, "para_index": para_index, "char_start": char_start, "char_end": char_end})
 
     return to_index, to_delete
 
 
-def paragraph_bodies_for_locators(
-    conn: sqlite3.Connection,
-    locators: set[tuple[str, int]],
-) -> dict[tuple[str, int], str]:
+def paragraph_bodies_for_locators(conn: sqlite3.Connection, locators: set[tuple[str, int]]) -> dict[tuple[str, int], str]:
     """Batch-load full paragraph text for (doc_url, para_index) locators."""
     if not locators:
         return {}

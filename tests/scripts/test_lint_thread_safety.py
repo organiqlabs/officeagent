@@ -6,9 +6,7 @@
 
 from pathlib import Path
 
-from scripts.lint_thread_safety import (
-    scan_cross_file_callgraph,
-)
+from scripts.lint_thread_safety import scan_cross_file_callgraph
 import pytest
 
 
@@ -82,7 +80,8 @@ def step_c():
     "value, value_2",
     [
         # Calls dispatched via main.call or main.post are safe.
-        pytest.param("""
+        pytest.param(
+            """
 from plugin.framework.thread_guard import background
 from plugin.framework.queue_executor import main
 from mod_b import step_b
@@ -90,21 +89,26 @@ from mod_b import step_b
 @background
 def safe_job():
     main.call(step_b)
-""", """
+""",
+            """
 from plugin.framework.uno_context import get_active_document
 
 def step_b():
     return get_active_document()
-""", id="test_marshaled_call_is_sanitized"),
+""",
+            id="test_marshaled_call_is_sanitized",
+        ),
         # A UNO call guarded by main.is_current() check must not be flagged.
-        pytest.param("""
+        pytest.param(
+            """
 from plugin.framework.thread_guard import background
 from mod_b import step_b
 
 @background
 def guarded_job():
     step_b()
-""", """
+""",
+            """
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import get_desktop
 
@@ -112,25 +116,22 @@ def step_b():
     if not main.is_current():
         return None
     return get_desktop()
-""", id="test_guarded_branch_is_sanitized"),
+""",
+            id="test_guarded_branch_is_sanitized",
+        ),
     ],
 )
 def test_marshaled_call_is_sanitized(tmp_path: Path, value, value_2) -> None:
     file_a = tmp_path / "mod_a.py"
     file_b = tmp_path / "mod_b.py"
 
-    file_a.write_text(
-        value,
-        encoding="utf-8",
-    )
+    file_a.write_text(value, encoding="utf-8")
 
-    file_b.write_text(
-        value_2,
-        encoding="utf-8",
-    )
+    file_b.write_text(value_2, encoding="utf-8")
 
     findings = scan_cross_file_callgraph(tmp_path)
     assert findings == []
+
 
 def test_run_in_background_target_detected(tmp_path: Path) -> None:
     """Functions passed as target to run_in_background are treated as background roots."""

@@ -117,25 +117,13 @@ def test_search_occurrence_selects_exact_match_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
     set_body_text(doc, "foo | foo")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content="foo",
-        content="BAR",
-        occurrence=0,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="foo", content="BAR", occurrence=0)
     assert res.get("status") == "ok", res
     assert res.get("occurrence") == 0, res
     assert doc.getText().getString() == "BAR | foo"
 
     set_body_text(doc, "foo | foo")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content="foo",
-        content="BAR",
-        occurrence=1,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="foo", content="BAR", occurrence=1)
     assert res.get("status") == "ok", res
     assert res.get("occurrence") == 1, res
     assert doc.getText().getString() == "foo | BAR"
@@ -155,14 +143,7 @@ def test_search_occurrence_dry_run_does_not_edit_uno(ctx, doc):
     before = doc.getText().getString()
     cell_before = doc.getTextTables().getByName("Grid").getCellByName("A1").getString()
 
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content="foo",
-        content="BAR",
-        occurrence=1,
-        dry_run=True,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="foo", content="BAR", occurrence=1, dry_run=True)
 
     assert res.get("status") == "ok", res
     assert res.get("dry_run") is True, res
@@ -187,13 +168,7 @@ def test_search_occurrence_out_of_range_uno(ctx, doc):
     set_body_text(doc, "foo | foo")
     before = doc.getText().getString()
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content="foo",
-        content="BAR",
-        occurrence=2,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="foo", content="BAR", occurrence=2)
     assert res.get("status") == "error", res
     assert res.get("code") == "OCCURRENCE_OUT_OF_RANGE", res
     assert res.get("details", {}).get("count") == 2, res
@@ -216,9 +191,7 @@ def test_all_matches_caps_at_max_search_replacements_uno(ctx, doc):
         set_body_text(doc, text_value)
 
         tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-        res = ApplyDocumentContent().execute(
-            tool_ctx, target="search", old_content="foo", content="BAR", all_matches=True
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="foo", content="BAR", all_matches=True)
         assert res.get("status") == "ok", res
         assert res.get("replaced_count") == test_cap, res
         assert "safety limit" in res.get("message", ""), res
@@ -231,14 +204,7 @@ def test_all_matches_caps_at_max_search_replacements_uno(ctx, doc):
 def test_search_replace_icu_only_regex_edits_body_uno(ctx, doc):
     set_body_text(doc, "alpha Foo beta")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content=r"\p{Lu}\w+",
-        content="BAR",
-        regex=True,
-        case_sensitive=True,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=r"\p{Lu}\w+", content="BAR", regex=True, case_sensitive=True)
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 1, res
     assert doc.getText().getString() == "alpha BAR beta"
@@ -250,9 +216,7 @@ def test_search_replace_icu_only_regex_edits_body_uno(ctx, doc):
 def test_search_replace_python_only_regex_is_invalid_regex_uno(ctx, doc):
     set_body_text(doc, "alpha Foo beta")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content=r"(?P<w>Foo)", content="BAR", regex=True
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=r"(?P<w>Foo)", content="BAR", regex=True)
     assert res.get("status") == "error", res
     assert res.get("code") == "INVALID_REGEX", res
     assert doc.getText().getString() == "alpha Foo beta"
@@ -264,14 +228,7 @@ def test_search_replace_python_only_regex_is_invalid_regex_uno(ctx, doc):
 def test_dry_run_icu_only_regex_counts_uno(ctx, doc):
     set_body_text(doc, "alpha Foo beta")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="search",
-        old_content=r"\p{Lu}\w+",
-        dry_run=True,
-        regex=True,
-        case_sensitive=True,
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content=r"\p{Lu}\w+", dry_run=True, regex=True, case_sensitive=True)
     assert res.get("status") == "ok", res
     assert res.get("count") == 1, res
 
@@ -285,9 +242,7 @@ def test_end_display_tex_creates_math_object_uno(ctx, doc):
     res = ApplyDocumentContent().execute(tool_ctx, target="end", content=content)
     assert res.get("status") == "ok", res
     expected_snippet = r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"
-    assert res.get("math_objects") == [
-        {"kind": "tex", "display_block": True, "snippet": expected_snippet, "ok": True}
-    ], res
+    assert res.get("math_objects") == [{"kind": "tex", "display_block": True, "snippet": expected_snippet, "ok": True}], res
     math_objs = _math_objects(doc)
     assert len(math_objs) == 1, doc.getEmbeddedObjects().getElementNames()
     formula = str(math_objs[0].getEmbeddedObject().Formula)
@@ -324,15 +279,11 @@ def test_full_document_reports_unapplied_data_lo_para_uno(ctx, doc):
     """letter-spacing is not a property the write applies, so full_document warns that it was skipped."""
     set_body_text(doc, "Old body")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="full_document", content='<p data-lo-para="letter-spacing:1pt">Hello</p>'
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content='<p data-lo-para="letter-spacing:1pt">Hello</p>')
     assert res.get("status") == "ok", res
     assert res.get("paragraph_count") == 1, res
     assert res.get("headings") == [], res
-    assert res.get("warnings") == [
-        {"code": "PARA_PROPERTY_UNSUPPORTED", "message": "data-lo-para property 'letter-spacing' was not applied"}
-    ], res
+    assert res.get("warnings") == [{"code": "PARA_PROPERTY_UNSUPPORTED", "message": "data-lo-para property 'letter-spacing' was not applied"}], res
     assert normalize_linebreaks(doc.getText().getString()).strip() == "Hello"
 
 
@@ -342,16 +293,11 @@ def test_full_document_reports_math_objects_uno(ctx, doc):
     """full_document lists each inline and display formula it turned into a Math object."""
     set_body_text(doc, "Old body")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="full_document", content=r"<p>\(a\)</p><p>$$b$$</p>"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=r"<p>\(a\)</p><p>$$b$$</p>")
     assert res.get("status") == "ok", res
     assert res.get("paragraph_count") == 2, res
     assert res.get("headings") == [], res
-    assert res.get("math_objects") == [
-        {"kind": "tex", "display_block": False, "snippet": "a", "ok": True},
-        {"kind": "tex", "display_block": True, "snippet": "b", "ok": True},
-    ], res
+    assert res.get("math_objects") == [{"kind": "tex", "display_block": False, "snippet": "a", "ok": True}, {"kind": "tex", "display_block": True, "snippet": "b", "ok": True}], res
     assert "warnings" not in res, res
     assert len(_math_objects(doc)) == 2
 
@@ -362,16 +308,11 @@ def test_full_document_failed_math_reports_math_import_failed_warning_uno(ctx, d
     """A formula that cannot convert stays as literal text, and full_document warns with its snippet and error."""
     set_body_text(doc, "Old body")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="full_document", content=r"<p>\(a\)</p><p>$$\sqrt{$$</p>"
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=r"<p>\(a\)</p><p>$$\sqrt{$$</p>")
     assert res.get("status") == "ok", res
     assert res.get("paragraph_count") == 2, res
     assert res.get("headings") == [], res
-    assert res.get("math_objects") == [
-        {"kind": "tex", "display_block": False, "snippet": "a", "ok": True},
-        {"kind": "tex", "display_block": True, "snippet": r"\sqrt{", "ok": False, "error": "NoAvailableTokensError"},
-    ], res
+    assert res.get("math_objects") == [{"kind": "tex", "display_block": False, "snippet": "a", "ok": True}, {"kind": "tex", "display_block": True, "snippet": r"\sqrt{", "ok": False, "error": "NoAvailableTokensError"}], res
     warnings = res.get("warnings", [])
     assert len(warnings) == 1, res
     assert warnings[0].get("code") == "MATH_IMPORT_FAILED", res
@@ -401,11 +342,7 @@ def test_selection_caret_block_snaps_after_paragraph_uno(ctx, doc):
     vc.goRight(6, False)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx,
-        target="selection",
-        content="<p>Current population is 5.</p>",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="selection", content="<p>Current population is 5.</p>")
     assert res.get("status") == "ok", res
     assert res.get("snapped_to_paragraph") is True, res
     enum = text.createEnumeration()

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for Writer paragraph-edge growth helpers (plugin/writer/paragraph_edges.py)."""
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -28,7 +29,7 @@ class _StrRange:
         return _StrRange(self.text, self.b, self.b, portions=self._portions)
 
     def getString(self):
-        return self.text.s[self.a:self.b]
+        return self.text.s[self.a : self.b]
 
     def createEnumeration(self):
         kinds = self._portions if self._portions is not None else ["Text"]
@@ -81,15 +82,18 @@ class _StrText:
         return _StrRange(self, at, at + len(word), portions=self._portions)
 
 
-@pytest.mark.parametrize("body, word, expected", [
-    ("KEY trail ", "KEY trail", "KEY trail "),
-    ("  lead KEY", "lead KEY", "  lead KEY"),
-    ("\u202fLead KEY\t", "Lead KEY", "\u202fLead KEY\t"),
-    ("Alpha\nKEY trail \nOmega", "KEY trail", "KEY trail "),
-    # Partial match with non-space text outside must stay partial
-    ("Alpha before.", "Alpha", "Alpha"),
-    ("Alpha KEY trail ", "KEY trail", "KEY trail"),
-])
+@pytest.mark.parametrize(
+    "body, word, expected",
+    [
+        ("KEY trail ", "KEY trail", "KEY trail "),
+        ("  lead KEY", "lead KEY", "  lead KEY"),
+        ("\u202fLead KEY\t", "Lead KEY", "\u202fLead KEY\t"),
+        ("Alpha\nKEY trail \nOmega", "KEY trail", "KEY trail "),
+        # Partial match with non-space text outside must stay partial
+        ("Alpha before.", "Alpha", "Alpha"),
+        ("Alpha KEY trail ", "KEY trail", "KEY trail"),
+    ],
+)
 def test_grow_to_paragraph_over_edge_space(body, word, expected):
     text = _StrText(body)
     assert grow_to_paragraph_over_edge_space(text.match(word), spaces=True).getString() == expected

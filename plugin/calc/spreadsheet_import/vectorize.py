@@ -21,49 +21,9 @@ from plugin.calc.spreadsheet_import.translate import code_compiles
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-_ELEMENTWISE_NP = frozenset({
-    "abs",
-    "sqrt",
-    "sign",
-    "ceil",
-    "exp",
-    "log",
-    "log10",
-    "sin",
-    "cos",
-    "tan",
-    "arcsin",
-    "arccos",
-    "arctan",
-    "arctan2",
-    "arcsinh",
-    "arccosh",
-    "arctanh",
-    "sinh",
-    "cosh",
-    "tanh",
-    "degrees",
-    "radians",
-    "asarray",
-    "int64",
-})
+_ELEMENTWISE_NP = frozenset({"abs", "sqrt", "sign", "ceil", "exp", "log", "log10", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "arctan2", "arcsinh", "arccosh", "arctanh", "sinh", "cosh", "tanh", "degrees", "radians", "asarray", "int64"})
 
-_ELEMENTWISE_OPS = (
-    ast.Add,
-    ast.Sub,
-    ast.Mult,
-    ast.Div,
-    ast.Mod,
-    ast.Pow,
-    ast.USub,
-    ast.UAdd,
-    ast.Eq,
-    ast.NotEq,
-    ast.Lt,
-    ast.LtE,
-    ast.Gt,
-    ast.GtE,
-)
+_ELEMENTWISE_OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.Pow, ast.USub, ast.UAdd, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 
 
 # calc helpers that map over a whole column (map_scalar_args) and so keep a vectorized column per row.
@@ -145,10 +105,7 @@ def _single_numeric_ref(model: SheetModel, translation: TranslationResult | None
     return ref_col, ref_row, translation.code, "$" if ref.startswith("$") else ""
 
 
-def detect_vectorized_columns(
-    model: SheetModel,
-    translations: Mapping[str, TranslationResult | None],
-) -> list[VectorRun]:
+def detect_vectorized_columns(model: SheetModel, translations: Mapping[str, TranslationResult | None]) -> list[VectorRun]:
     """Detect consecutive filled-down columns that one shared ``=PY()`` can compute."""
     runs: list[VectorRun] = []
     current_cells: list[str] = []

@@ -8,20 +8,7 @@ from hypothesis import strategies as st
 
 import deal
 from plugin.framework.deal_shim import DEAL_MAX_RETRY
-from plugin.mcp_server.tunnel_state import (
-    STABLE_CONNECTION_SECONDS,
-    CancelRetryTimerEffect,
-    NotifyUrlAcquiredEffect,
-    ScheduleRetryTimerEffect,
-    StartProcessEffect,
-    TerminateProcessEffect,
-    TunnelEvent,
-    TunnelEventKind,
-    TunnelState,
-    TunnelStatus,
-    compute_backoff_delay,
-    next_state,
-)
+from plugin.mcp_server.tunnel_state import STABLE_CONNECTION_SECONDS, CancelRetryTimerEffect, NotifyUrlAcquiredEffect, ScheduleRetryTimerEffect, StartProcessEffect, TerminateProcessEffect, TunnelEvent, TunnelEventKind, TunnelState, TunnelStatus, compute_backoff_delay, next_state
 from tests.harness.strip_bundle import deal_pre_present
 
 
@@ -51,10 +38,7 @@ def test_compute_backoff_delay_custom_parameters():
 
 def test_start_requested_transition():
     state = TunnelState()
-    event = TunnelEvent(
-        TunnelEventKind.START_REQUESTED,
-        {"port": 19000, "provider": "ngrok", "provider_token": "secret-tok", "max_retries": 4},
-    )
+    event = TunnelEvent(TunnelEventKind.START_REQUESTED, {"port": 19000, "provider": "ngrok", "provider_token": "secret-tok", "max_retries": 4})
     tr = next_state(state, event)
 
     assert tr.state.status == TunnelStatus.STARTING
@@ -125,14 +109,7 @@ def test_url_acquired_transition():
 
 
 def test_process_exited_triggers_exponential_backoff_reconnect():
-    state = TunnelState(
-        status=TunnelStatus.CONNECTED,
-        provider="cloudflare",
-        public_url="https://quick.trycloudflare.com",
-        desired_running=True,
-        retry_count=0,
-        max_retries=5,
-    )
+    state = TunnelState(status=TunnelStatus.CONNECTED, provider="cloudflare", public_url="https://quick.trycloudflare.com", desired_running=True, retry_count=0, max_retries=5)
     event = TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 1})
     tr = next_state(state, event)
 
@@ -148,13 +125,7 @@ def test_process_exited_triggers_exponential_backoff_reconnect():
 
 
 def test_process_exited_sequential_backoff_steps():
-    state = TunnelState(
-        status=TunnelStatus.STARTING,
-        provider="bore",
-        desired_running=True,
-        retry_count=1,
-        max_retries=5,
-    )
+    state = TunnelState(status=TunnelStatus.STARTING, provider="bore", desired_running=True, retry_count=1, max_retries=5)
     # Second retry attempt -> delay 2.0s
     tr = next_state(state, TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 1}))
     assert tr.state.status == TunnelStatus.RECONNECTING
@@ -171,13 +142,7 @@ def test_process_exited_sequential_backoff_steps():
 
 
 def test_process_exited_exhausts_max_retries():
-    state = TunnelState(
-        status=TunnelStatus.STARTING,
-        provider="ngrok",
-        desired_running=True,
-        retry_count=4,
-        max_retries=4,
-    )
+    state = TunnelState(status=TunnelStatus.STARTING, provider="ngrok", desired_running=True, retry_count=4, max_retries=4)
     event = TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 2})
     tr = next_state(state, event)
 
@@ -194,17 +159,8 @@ def test_process_exited_exhausts_max_retries():
 
 
 def test_process_exited_auth_error_fails_immediately_without_retry():
-    state = TunnelState(
-        status=TunnelStatus.STARTING,
-        provider="ngrok",
-        desired_running=True,
-        retry_count=0,
-        max_retries=5,
-    )
-    event = TunnelEvent(
-        TunnelEventKind.PROCESS_EXITED,
-        {"rc": 1, "auth_error": "ngrok authtoken required or invalid"},
-    )
+    state = TunnelState(status=TunnelStatus.STARTING, provider="ngrok", desired_running=True, retry_count=0, max_retries=5)
+    event = TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 1, "auth_error": "ngrok authtoken required or invalid"})
     tr = next_state(state, event)
 
     assert tr.state.status == TunnelStatus.FAILED
@@ -218,14 +174,7 @@ def test_process_exited_auth_error_fails_immediately_without_retry():
 
 
 def test_retry_timer_expired_starts_process_when_desired_running():
-    state = TunnelState(
-        status=TunnelStatus.RECONNECTING,
-        port=18765,
-        provider="cloudflare",
-        provider_token="cf-tok",
-        desired_running=True,
-        retry_count=2,
-    )
+    state = TunnelState(status=TunnelStatus.RECONNECTING, port=18765, provider="cloudflare", provider_token="cf-tok", desired_running=True, retry_count=2)
     event = TunnelEvent(TunnelEventKind.RETRY_TIMER_EXPIRED)
     tr = next_state(state, event)
 
@@ -237,10 +186,7 @@ def test_retry_timer_expired_starts_process_when_desired_running():
 
 
 def test_retry_timer_expired_ignored_when_not_desired_running():
-    state = TunnelState(
-        status=TunnelStatus.STOPPED,
-        desired_running=False,
-    )
+    state = TunnelState(status=TunnelStatus.STOPPED, desired_running=False)
     event = TunnelEvent(TunnelEventKind.RETRY_TIMER_EXPIRED)
     tr = next_state(state, event)
 
@@ -249,18 +195,8 @@ def test_retry_timer_expired_ignored_when_not_desired_running():
 
 
 def test_stop_requested_cleans_up_from_any_state():
-    for initial_status in (
-        TunnelStatus.STARTING,
-        TunnelStatus.CONNECTED,
-        TunnelStatus.RECONNECTING,
-        TunnelStatus.FAILED,
-    ):
-        state = TunnelState(
-            status=initial_status,
-            public_url="https://active.example.com",
-            desired_running=True,
-            retry_count=3,
-        )
+    for initial_status in (TunnelStatus.STARTING, TunnelStatus.CONNECTED, TunnelStatus.RECONNECTING, TunnelStatus.FAILED):
+        state = TunnelState(status=initial_status, public_url="https://active.example.com", desired_running=True, retry_count=3)
         event = TunnelEvent(TunnelEventKind.STOP_REQUESTED)
         tr = next_state(state, event)
 
@@ -278,12 +214,7 @@ def test_stop_requested_cleans_up_from_any_state():
 # ── Hypothesis Property-Based Verification ─────────────────────────────
 
 
-@given(
-    retry_count=st.integers(min_value=0, max_value=DEAL_MAX_RETRY),
-    initial=st.floats(min_value=0.1, max_value=10.0),
-    factor=st.floats(min_value=1.0, max_value=5.0),
-    max_backoff=st.floats(min_value=10.0, max_value=300.0),
-)
+@given(retry_count=st.integers(min_value=0, max_value=DEAL_MAX_RETRY), initial=st.floats(min_value=0.1, max_value=10.0), factor=st.floats(min_value=1.0, max_value=5.0), max_backoff=st.floats(min_value=10.0, max_value=300.0))
 @settings(max_examples=50)
 def test_hypothesis_compute_backoff_delay_invariants(retry_count, initial, factor, max_backoff):
     delay = compute_backoff_delay(retry_count, initial, factor, max_backoff)
@@ -292,19 +223,10 @@ def test_hypothesis_compute_backoff_delay_invariants(retry_count, initial, facto
         assert delay == min(initial, max_backoff)
 
 
-@given(
-    event_kind=st.sampled_from(list(TunnelEventKind)),
-    current_status=st.sampled_from(list(TunnelStatus)),
-    retry_count=st.integers(min_value=0, max_value=10),
-    desired_running=st.booleans(),
-)
+@given(event_kind=st.sampled_from(list(TunnelEventKind)), current_status=st.sampled_from(list(TunnelStatus)), retry_count=st.integers(min_value=0, max_value=10), desired_running=st.booleans())
 @settings(max_examples=100)
 def test_hypothesis_state_transition_invariants(event_kind, current_status, retry_count, desired_running):
-    state = TunnelState(
-        status=current_status,
-        retry_count=retry_count,
-        desired_running=desired_running,
-    )
+    state = TunnelState(status=current_status, retry_count=retry_count, desired_running=desired_running)
     event = TunnelEvent(event_kind, {"rc": 1, "url": "https://test.example.com"})
     tr = next_state(state, event)
 
@@ -328,7 +250,6 @@ def test_state_repr_hides_provider_token():
     assert "secret-token" not in repr(state)
     assert state.provider_token == "secret-token"
     assert dataclasses.replace(state, provider_token="other").provider_token == "other"
-
 
 
 def _connect_then_exit(state, connected_at, exited_at):

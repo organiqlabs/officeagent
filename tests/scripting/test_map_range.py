@@ -11,12 +11,7 @@ from typing import Any
 import pytest
 
 from plugin.scripting.calc_range import CalcRange
-from plugin.scripting.venv.map_range import (
-    broadcast_args,
-    inspect_input,
-    map_over_range,
-    rewrap_output,
-)
+from plugin.scripting.venv.map_range import broadcast_args, inspect_input, map_over_range, rewrap_output
 
 
 def test_inspect_scalar():
@@ -109,11 +104,7 @@ def test_rewrap_output():
 
 
 def test_broadcast_scalar_with_vector():
-    res = broadcast_args(
-        CalcRange([[10], [20], [30]]),
-        "m/s",
-        target_unit="km/h",
-    )
+    res = broadcast_args(CalcRange([[10], [20], [30]]), "m/s", target_unit="km/h")
     assert res.primary.nrows == 3
     assert res.primary.ncols == 1
     assert res.b_args[0] == [10, 20, 30]
@@ -122,11 +113,7 @@ def test_broadcast_scalar_with_vector():
 
 
 def test_broadcast_paired_1d_vectors():
-    res = broadcast_args(
-        [10, 20],
-        ["m/s", "km/h"],
-        to=["ft/s", "mph"],
-    )
+    res = broadcast_args([10, 20], ["m/s", "km/h"], to=["ft/s", "mph"])
     assert res.primary.length == 2
     assert res.b_args[0] == [10, 20]
     assert res.b_args[1] == ["m/s", "km/h"]
@@ -204,6 +191,7 @@ def test_map_over_range_numpy_pandas_input():
 
 def test_map_over_range_vector_not_first_arg_handles_blanks():
     """Missing cell in non-first vector arg produces blank output, not #VALUE!."""
+
     def scale(factor: int, x: Any) -> int:
         return factor * int(x)
 
@@ -213,6 +201,7 @@ def test_map_over_range_vector_not_first_arg_handles_blanks():
 
 def test_map_over_range_blank_scalar_first_arg_does_not_blank_all():
     """A scalar None first argument must not blank all output rows when mapping a vector."""
+
     def concat(prefix: Any, val: Any) -> str:
         return f"{prefix}:{val}"
 
@@ -257,6 +246,7 @@ def test_broadcast_args_orientation_mismatch_raises():
 
 def test_map_over_range_zero_division_error():
     """ZeroDivisionError produces #DIV/0! when return_errors=True, and raises when False."""
+
     def div(a: int, b: int) -> float:
         return a / b
 
@@ -278,15 +268,7 @@ def test_map_over_range_all_scalar_blanks_only_primary():
     assert map_over_range(lambda a, b: (a, b), 1, None) == (1, None)
     assert map_over_range(lambda a, b: (a, b), 1, "") == (1, "")
     assert map_over_range(lambda a, b: (a, b), None, 1) == ""
-    assert (
-        map_over_range(
-            lambda magnitude, units, format_spec="": magnitude,
-            magnitude=1.5,
-            units="m",
-            format_spec="",
-        )
-        == 1.5
-    )
+    assert map_over_range(lambda magnitude, units, format_spec="": magnitude, magnitude=1.5, units="m", format_spec="") == 1.5
 
 
 def test_dict_scalar_parameter_broadcasts():
@@ -404,7 +386,4 @@ def test_hypothesis_map_over_range_shapes(a, b):
     if not isinstance(primary[0], list):
         assert res == [_cell_at(a, 0, c) + _cell_at(b, 0, c) for c in range(ncols)]
     else:
-        assert res == [
-            [_cell_at(a, r, c) + _cell_at(b, r, c) for c in range(ncols)]
-            for r in range(nrows)
-        ]
+        assert res == [[_cell_at(a, r, c) + _cell_at(b, r, c) for c in range(ncols)] for r in range(nrows)]

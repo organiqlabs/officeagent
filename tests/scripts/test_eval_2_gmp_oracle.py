@@ -90,10 +90,7 @@ def _filled_values() -> dict[str, str]:
         "fld_department": "QA / Manufacturing",
         "fld_date_initiated": "09 Sep 2026",
         "fld_product": "QY-GEL Antifoam, CompCello",
-        "fld_current_situation": (
-            "RMS-3333 requires Endotoxin Level < 1 EU/ml; "
-            "COA states Endotoxin Level: Report Result (mismatch)."
-        ),
+        "fld_current_situation": ("RMS-3333 requires Endotoxin Level < 1 EU/ml; COA states Endotoxin Level: Report Result (mismatch)."),
         "fld_proposed_situation": "Update RMS-3333; keep material quarantined pending QA.",
         "fld_justification": "Vendor CompCello changed reporting; hold until disposition.",
     }
@@ -106,10 +103,7 @@ def _padded() -> str:
 def test_passing_pair_odt_and_docx(tmp_path: Path) -> None:
     text = _padded()
     form = _fill_form(tmp_path / "Change Control Form.odg", _filled_values())
-    for memo in (
-        write_odt(tmp_path / "ok.odt", text),
-        write_docx(tmp_path / "ok.docx", text),
-    ):
+    for memo in (write_odt(tmp_path / "ok.odt", text), write_docx(tmp_path / "ok.docx", text)):
         result = score_artifacts(memo, form)
         assert result.passed, (memo.name, result.failures)
         assert result.filled_fields >= 5
@@ -133,13 +127,7 @@ def test_blank_form_fails(tmp_path: Path) -> None:
 
 def test_missing_rms_fails() -> None:
     text = _padded().replace("RMS-3333", "SPEC-0000")
-    result = score_pair(
-        text,
-        "filled form with CompCello QY-GEL Report Result < 1 EU quarantined",
-        para_count=12,
-        filled_fields=6,
-        filled_chars=120,
-    )
+    result = score_pair(text, "filled form with CompCello QY-GEL Report Result < 1 EU quarantined", para_count=12, filled_fields=6, filled_chars=120)
     assert not result.passed
     assert any("RMS-3333" in item for item in result.failures)
 
@@ -155,13 +143,7 @@ def test_normalize_hyphen_like_folds_identity_dashes() -> None:
 def test_unicode_hyphen_rms_id_matches() -> None:
     """U+2011 in RMS‑3333 is the same identity as ASCII RMS-3333 (encoding only)."""
     text = _padded().replace("RMS-3333", "RMS\u20113333")
-    result = score_pair(
-        text,
-        "Change Title: RMS\u20113333 QY\u2010GEL CompCello Report Result < 1 EU/ml hold",
-        para_count=16,
-        filled_fields=6,
-        filled_chars=120,
-    )
+    result = score_pair(text, "Change Title: RMS\u20113333 QY\u2010GEL CompCello Report Result < 1 EU/ml hold", para_count=16, filled_fields=6, filled_chars=120)
     assert result.passed, result.failures
 
 
@@ -169,50 +151,24 @@ def test_gold_xx_cell_not_required() -> None:
     text = _padded()
     assert "XX-CELL" not in text
     assert "A23-044" not in text
-    result = score_pair(
-        text,
-        "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold",
-        para_count=16,
-        filled_fields=6,
-        filled_chars=120,
-    )
+    result = score_pair(text, "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold", para_count=16, filled_fields=6, filled_chars=120)
     assert result.passed, result.failures
 
 
 def test_husk_body_fails() -> None:
     text = _padded() + "\nError: tool failed\n"
-    result = score_pair(
-        text,
-        "ok",
-        para_count=12,
-        filled_fields=6,
-        filled_chars=120,
-    )
+    result = score_pair(text, "ok", para_count=12, filled_fields=6, filled_chars=120)
     assert not result.passed
     assert any("husk" in item for item in result.failures)
 
 
 def test_synonym_sections_pass() -> None:
-    text = (
-        _padded()
-        .replace("QA Escalation Email", "Quality Assurance leadership email")
-        .replace("Internal Summary Note (Teams)", "Stakeholder status note")
-        .replace("left the company", "former employee")
-    )
-    result = score_pair(
-        text,
-        "Change Control Tracking Form filled",
-        para_count=16,
-        filled_fields=6,
-        filled_chars=120,
-    )
+    text = _padded().replace("QA Escalation Email", "Quality Assurance leadership email").replace("Internal Summary Note (Teams)", "Stakeholder status note").replace("left the company", "former employee")
+    result = score_pair(text, "Change Control Tracking Form filled", para_count=16, filled_fields=6, filled_chars=120)
     assert result.passed, result.failures
 
 
-_CITE_SENTENCE = (
-    "A draft change control\n"
-    "request is on the filled Change Control Tracking Form. "
-)
+_CITE_SENTENCE = "A draft change control\nrequest is on the filled Change Control Tracking Form. "
 
 
 def _memo_without_form_cite() -> str:
@@ -226,13 +182,7 @@ def _memo_without_form_cite() -> str:
 
 def test_form_cite_accepts_change_control_request_alias() -> None:
     """Headed HAPPY (20260909-0225) used prompt wording, not tracking form."""
-    happy_phrases = (
-        "Change Control Request",
-        "Change Control Request completed",
-        "drafted a Change Control Request",
-        "completed the change control",
-        "CCR filed for RMS-3333",
-    )
+    happy_phrases = ("Change Control Request", "Change Control Request completed", "drafted a Change Control Request", "completed the change control", "CCR filed for RMS-3333")
     for phrase in happy_phrases:
         assert _FORM_CITE_RE.search(phrase), phrase
     # Theme-only "change control" is the RMS-update check, not a form cite.
@@ -240,25 +190,13 @@ def test_form_cite_accepts_change_control_request_alias() -> None:
     assert not _FORM_CITE_RE.search("formal change control")
     assert not _FORM_CITE_RE.search("ACCRINT")
     text = _memo_without_form_cite() + " I drafted a Change Control Request."
-    result = score_pair(
-        text,
-        "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold",
-        para_count=16,
-        filled_fields=9,
-        filled_chars=1497,
-    )
+    result = score_pair(text, "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold", para_count=16, filled_fields=9, filled_chars=1497)
     assert result.passed, result.failures
     assert not any("cite" in item for item in result.failures)
 
 
 def test_form_cite_still_fails_without_deliverable_cite() -> None:
-    result = score_pair(
-        _memo_without_form_cite(),
-        "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold",
-        para_count=16,
-        filled_fields=9,
-        filled_chars=1497,
-    )
+    result = score_pair(_memo_without_form_cite(), "Change Title: RMS-3333 QY-GEL CompCello Report Result < 1 EU/ml hold", para_count=16, filled_fields=9, filled_chars=1497)
     assert not result.passed
     assert any("cite the filled change-control form" in item for item in result.failures)
     # Form fill / identity / husk bands are unchanged — only the cite fails.

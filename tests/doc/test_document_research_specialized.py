@@ -13,11 +13,7 @@ import pytest
 
 from plugin.doc.specialized_base import DelegateToSubagent
 from plugin.contrib.smolagents.memory import FinalAnswerStep, ToolCall
-from plugin.doc.document_research_specialized import (
-    READ_TOOLS_BY_DOC_TYPE,
-    DelegateReadDocument,
-    run_inner_read_agent,
-)
+from plugin.doc.document_research_specialized import READ_TOOLS_BY_DOC_TYPE, DelegateReadDocument, run_inner_read_agent
 from plugin.framework.tool import ToolBase, ToolContext, ToolRegistry
 from tests.doc.test_specialized_base import _mock_get_config_for_sub_agent
 from plugin.writer.specialized_base import SpecializedWorkflowFinished
@@ -114,9 +110,7 @@ def _make_delegate_ctx(*tools, service: str = "com.sun.star.text.TextDocument"):
 
 
 def test_document_research_outer_delegation_gets_document_research_tools(smol_agent_mocks):
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(), GrepNearbyFiles(), DelegateReadDocument(), DelegateToSubagent()
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), GrepNearbyFiles(), DelegateReadDocument(), DelegateToSubagent())
 
     gw = r.get("delegate_to_subagent")
     with patch("plugin.doc.document_research.get_open_documents", return_value=[]):
@@ -134,20 +128,11 @@ def test_document_research_outer_delegation_gets_document_research_tools(smol_ag
 def test_document_research_outer_delegation_gets_peer_send_when_peers_open(smol_agent_mocks):
     from plugin.doc.peer_message import SendPeerResult, SendPeerWork
 
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(),
-        DelegateReadDocument(),
-        SendPeerWork(),
-        SendPeerResult(),
-        DelegateToSubagent(),
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), DelegateReadDocument(), SendPeerWork(), SendPeerResult(), DelegateToSubagent())
     ctx.active_domain = None
     peers = [{"name": "Budget.ods", "uid": "u2", "url": "", "type": "calc"}]
     gw = r.get("delegate_to_subagent")
-    with (
-        patch("plugin.doc.document_research.get_open_documents", return_value=[]),
-        patch("plugin.doc.peer_message.list_v1_peers", return_value=peers),
-    ):
+    with patch("plugin.doc.document_research.get_open_documents", return_value=[]), patch("plugin.doc.peer_message.list_v1_peers", return_value=peers):
         result = gw.execute_safe(ctx, domain="document_research", task="Get Q4 from the open budget")
     assert result["status"] == "incomplete"
     smol_tools = smol_agent_mocks.agent_class.call_args.kwargs.get("tools", [])
@@ -164,13 +149,7 @@ def test_document_research_chat_append_on_delegate_read_document(mock_executor_c
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         if tool_call_handler:
-            tool_call_handler(
-                ToolCall(
-                    name="research_delegate_read",
-                    arguments={"path_or_name": "/tmp/Budget.ods", "task": "Q4"},
-                    id="test-call-1",
-                )
-            )
+            tool_call_handler(ToolCall(name="research_delegate_read", arguments={"path_or_name": "/tmp/Budget.ods", "task": "Q4"}, id="test-call-1"))
         return "done"
 
     mock_executor_cls.return_value.execute_safe.side_effect = fake_execute_safe
@@ -190,12 +169,7 @@ def test_document_research_chat_append_on_delegate_read_document(mock_executor_c
 
 
 def _accepted_peer_payload(kind: str) -> dict:
-    return {
-        "status": "ok",
-        "accepted": True,
-        "envelope_kind": kind,
-        "message": "Queued.",
-    }
+    return {"status": "ok", "accepted": True, "envelope_kind": kind, "message": "Queued."}
 
 
 def _run_registered_peer_tool(mock_agent_class, tool_name: str, result: dict) -> None:
@@ -215,31 +189,16 @@ def test_document_research_return_idles_outer_after_peer_send(mock_executor_cls,
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         # A bare ToolCall is not delivery. The adapter must see accepted=true.
         if tool_call_handler:
-            tool_call_handler(
-                ToolCall(
-                    name="peer_send_work",
-                    arguments={"document_url": "u2", "message": "Get KPIs"},
-                    id="peer-send-1",
-                )
-            )
-        _run_registered_peer_tool(
-            smol_agent_mocks.agent_class,
-            "peer_send_work",
-            _accepted_peer_payload("work"),
-        )
+            tool_call_handler(ToolCall(name="peer_send_work", arguments={"document_url": "u2", "message": "Get KPIs"}, id="peer-send-1"))
+        _run_registered_peer_tool(smol_agent_mocks.agent_class, "peer_send_work", _accepted_peer_payload("work"))
         return {"status": "ok", "finished": True, "answer": "Ask handed off."}
 
     mock_executor_cls.return_value.execute_safe.side_effect = fake_execute_safe
 
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(), DelegateReadDocument(), SendPeerWork(), DelegateToSubagent()
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), DelegateReadDocument(), SendPeerWork(), DelegateToSubagent())
     gw = r.get("delegate_to_subagent")
     peers = [{"name": "Budget.ods", "uid": "u2", "url": "", "type": "calc"}]
-    with (
-        patch("plugin.doc.document_research.get_open_documents", return_value=[]),
-        patch("plugin.doc.peer_message.list_v1_peers", return_value=peers),
-    ):
+    with patch("plugin.doc.document_research.get_open_documents", return_value=[]), patch("plugin.doc.peer_message.list_v1_peers", return_value=peers):
         result = gw.execute_safe(ctx, domain="document_research", task="Get KPIs from the open sheet")
     assert result["status"] == "ok"
     assert PEER_OUTER_IDLE_AFTER_SEND in result["message"]
@@ -254,17 +213,9 @@ def test_ranges_return_stamps_delivery_pending_on_peer_work_turn(_mock_peer_work
     from plugin.calc.cells import SortRange
     from plugin.doc.peer_prompt import PEER_OUTER_DELIVERY_STILL_REQUIRED
 
-    mock_executor_cls.return_value.execute_safe.return_value = {
-        "status": "ok",
-        "finished": True,
-        "answer": "Range A2:B5 sorted descending",
-    }
+    mock_executor_cls.return_value.execute_safe.return_value = {"status": "ok", "finished": True, "answer": "Range A2:B5 sorted descending"}
 
-    r, ctx = _make_delegate_ctx(
-        SortRange(),
-        DelegateToSubagent(),
-        service="com.sun.star.sheet.SpreadsheetDocument",
-    )
+    r, ctx = _make_delegate_ctx(SortRange(), DelegateToSubagent(), service="com.sun.star.sheet.SpreadsheetDocument")
     gw = r.get("delegate_to_subagent")
     result = gw.execute_safe(ctx, domain="ranges", task="Sort A2:B5 descending")
     assert result["status"] == "ok"
@@ -275,127 +226,62 @@ def test_ranges_return_stamps_delivery_pending_on_peer_work_turn(_mock_peer_work
 
 @patch("plugin.chatbot.smol_agent.SmolAgentExecutor")
 @patch("plugin.doc.specialized_base._outer_turn_is_peer_work", return_value=True)
-def test_document_research_send_peer_result_skips_delivery_pending(
-    _mock_peer_work, mock_executor_cls, smol_agent_mocks
-):
+def test_document_research_send_peer_result_skips_delivery_pending(_mock_peer_work, mock_executor_cls, smol_agent_mocks):
     """Accepted peer_send_result on a Peer-work turn keeps idle-after-send, not delivery-pending."""
     from plugin.doc.peer_message import SendPeerResult
-    from plugin.doc.peer_prompt import (
-        PEER_OUTER_DELIVERY_STILL_REQUIRED,
-        PEER_OUTER_IDLE_AFTER_SEND,
-    )
+    from plugin.doc.peer_prompt import PEER_OUTER_DELIVERY_STILL_REQUIRED, PEER_OUTER_IDLE_AFTER_SEND
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         if tool_call_handler:
-            tool_call_handler(
-                ToolCall(
-                    name="peer_send_result",
-                    arguments={"document_url": "u1", "message": "<table/>"},
-                    id="peer-result-1",
-                )
-            )
-        _run_registered_peer_tool(
-            smol_agent_mocks.agent_class,
-            "peer_send_result",
-            _accepted_peer_payload("result"),
-        )
-        return {
-            "status": "ok",
-            "finished": True,
-            "answer": "Queued. You MUST call workflow_finished immediately.",
-        }
+            tool_call_handler(ToolCall(name="peer_send_result", arguments={"document_url": "u1", "message": "<table/>"}, id="peer-result-1"))
+        _run_registered_peer_tool(smol_agent_mocks.agent_class, "peer_send_result", _accepted_peer_payload("result"))
+        return {"status": "ok", "finished": True, "answer": "Queued. You MUST call workflow_finished immediately."}
 
     mock_executor_cls.return_value.execute_safe.side_effect = fake_execute_safe
 
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(),
-        DelegateReadDocument(),
-        SendPeerResult(),
-        DelegateToSubagent(),
-        service="com.sun.star.sheet.SpreadsheetDocument",
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), DelegateReadDocument(), SendPeerResult(), DelegateToSubagent(), service="com.sun.star.sheet.SpreadsheetDocument")
     gw = r.get("delegate_to_subagent")
     peers = [{"name": "Memo.odt", "uid": "u1", "url": "", "type": "writer"}]
-    with (
-        patch("plugin.doc.document_research.get_open_documents", return_value=[]),
-        patch("plugin.doc.peer_message.list_v1_peers", return_value=peers),
-    ):
-        result = gw.execute_safe(
-            ctx, domain="document_research", task="Deliver sorted table to peer"
-        )
+    with patch("plugin.doc.document_research.get_open_documents", return_value=[]), patch("plugin.doc.peer_message.list_v1_peers", return_value=peers):
+        result = gw.execute_safe(ctx, domain="document_research", task="Deliver sorted table to peer")
     assert result["status"] == "ok"
     assert PEER_OUTER_IDLE_AFTER_SEND in result["message"]
     assert PEER_OUTER_DELIVERY_STILL_REQUIRED not in result["message"]
     assert result.get("instruction") != PEER_OUTER_DELIVERY_STILL_REQUIRED
 
 
-_PEER_SEND_FAILURE_CODES = (
-    "PEER_NOT_FOUND",
-    "PEER_SIDEBAR_NOT_OPEN",
-    "PEER_QUEUE_FULL",
-    "PEER_NOT_CHAT_MODE",
-)
+_PEER_SEND_FAILURE_CODES = ("PEER_NOT_FOUND", "PEER_SIDEBAR_NOT_OPEN", "PEER_QUEUE_FULL", "PEER_NOT_CHAT_MODE")
 
 
 @patch("plugin.chatbot.smol_agent.SmolAgentExecutor")
 @patch("plugin.doc.specialized_base._outer_turn_is_peer_work", return_value=True)
-def test_document_research_failed_send_peer_result_does_not_stamp_idle(
-    _mock_peer_work, mock_executor_cls, smol_agent_mocks
-):
+def test_document_research_failed_send_peer_result_does_not_stamp_idle(_mock_peer_work, mock_executor_cls, smol_agent_mocks):
     """A failed peer_send_result is not delivery and must not idle-after-send.
 
     The asking peer is still waiting. The outer turn stays on delivery-required
     so the inner agent can retry or surface the error.
     """
     from plugin.doc.peer_message import SendPeerResult
-    from plugin.doc.peer_prompt import (
-        PEER_OUTER_DELIVERY_STILL_REQUIRED,
-        PEER_OUTER_IDLE_AFTER_SEND,
-    )
+    from plugin.doc.peer_prompt import PEER_OUTER_DELIVERY_STILL_REQUIRED, PEER_OUTER_IDLE_AFTER_SEND
 
     failed_code = {"code": "PEER_QUEUE_FULL"}
 
     def fake_execute_safe(agent, task, tool_call_handler=None, **kwargs):
         # Calling the tool is not success. The return payload is.
         if tool_call_handler:
-            tool_call_handler(
-                ToolCall(
-                    name="peer_send_result",
-                    arguments={"document_url": "u1", "message": "<table/>"},
-                    id="peer-result-fail",
-                )
-            )
-        _run_registered_peer_tool(
-            smol_agent_mocks.agent_class,
-            "peer_send_result",
-            {
-                "status": "error",
-                "code": failed_code["code"],
-                "message": "peer send failed",
-            },
-        )
+            tool_call_handler(ToolCall(name="peer_send_result", arguments={"document_url": "u1", "message": "<table/>"}, id="peer-result-fail"))
+        _run_registered_peer_tool(smol_agent_mocks.agent_class, "peer_send_result", {"status": "error", "code": failed_code["code"], "message": "peer send failed"})
         return "Could not deliver the peer result."
 
     mock_executor_cls.return_value.execute_safe.side_effect = fake_execute_safe
 
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(),
-        DelegateReadDocument(),
-        SendPeerResult(),
-        DelegateToSubagent(),
-        service="com.sun.star.sheet.SpreadsheetDocument",
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), DelegateReadDocument(), SendPeerResult(), DelegateToSubagent(), service="com.sun.star.sheet.SpreadsheetDocument")
     gw = r.get("delegate_to_subagent")
     peers = [{"name": "Memo.odt", "uid": "u1", "url": "", "type": "writer"}]
     for code in _PEER_SEND_FAILURE_CODES:
         failed_code["code"] = code
-        with (
-            patch("plugin.doc.document_research.get_open_documents", return_value=[]),
-            patch("plugin.doc.peer_message.list_v1_peers", return_value=peers),
-        ):
-            result = gw.execute_safe(
-                ctx, domain="document_research", task="Deliver sorted table to peer"
-            )
+        with patch("plugin.doc.document_research.get_open_documents", return_value=[]), patch("plugin.doc.peer_message.list_v1_peers", return_value=peers):
+            result = gw.execute_safe(ctx, domain="document_research", task="Deliver sorted table to peer")
         assert result["status"] == "error", code
         assert result["code"] == "SPECIALIZED_TOOL_ERROR", code
         assert "peer send failed" in result["message"], code
@@ -480,13 +366,7 @@ def test_run_inner_read_agent_uses_allowlist(mock_executor_cls, mock_build_agent
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_does_not_use_delegate_gateway(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_does_not_use_delegate_gateway(mock_main, mock_resolve, mock_open, mock_close, mock_inner):
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (opened_model, "calc", None, True)
@@ -511,13 +391,7 @@ def test_delegate_read_document_does_not_use_delegate_gateway(
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_closes_after_inner_error(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_closes_after_inner_error(mock_main, mock_resolve, mock_open, mock_close, mock_inner):
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (opened_model, "calc", None, True)
@@ -539,13 +413,7 @@ def test_delegate_read_document_closes_after_inner_error(
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_skips_close_when_reusing_open_doc(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_skips_close_when_reusing_open_doc(mock_main, mock_resolve, mock_open, mock_close, mock_inner):
     reused_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (reused_model, "calc", None, False)
@@ -566,12 +434,7 @@ def test_delegate_read_document_skips_close_when_reusing_open_doc(
 @patch("plugin.doc.document_research_specialized.close_document_research_document")
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_opens_file_url_from_listing(
-    mock_main,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_opens_file_url_from_listing(mock_main, mock_open, mock_close, mock_inner):
     """A file URL returned by research_list_nearby_files / document_list_open must open."""
     from plugin.framework.url_utils import path_to_file_url
 
@@ -602,14 +465,9 @@ def test_delegate_read_document_opens_file_url_from_listing(
 
 
 def test_document_research_delegation_includes_open_documents_context(smol_agent_mocks):
-    r, ctx = _make_delegate_ctx(
-        ListNearbyFiles(), GrepNearbyFiles(), DelegateReadDocument(), DelegateToSubagent()
-    )
+    r, ctx = _make_delegate_ctx(ListNearbyFiles(), GrepNearbyFiles(), DelegateReadDocument(), DelegateToSubagent())
 
-    mock_docs = [
-        {"name": "File1.odt", "url": "file:///tmp/File1.odt", "path": "/tmp/File1.odt", "doc_type": "writer", "is_active": True},
-        {"name": "File2.ods", "url": "file:///tmp/File2.ods", "path": "/tmp/File2.ods", "doc_type": "calc", "is_active": False},
-    ]
+    mock_docs = [{"name": "File1.odt", "url": "file:///tmp/File1.odt", "path": "/tmp/File1.odt", "doc_type": "writer", "is_active": True}, {"name": "File2.ods", "url": "file:///tmp/File2.ods", "path": "/tmp/File2.ods", "doc_type": "calc", "is_active": False}]
 
     with patch("plugin.doc.document_research.get_open_documents", return_value=mock_docs):
         gw = r.get("delegate_to_subagent")
@@ -622,27 +480,13 @@ def test_document_research_delegation_includes_open_documents_context(smol_agent
         assert "File2.ods" in instructions
 
 
-@pytest.mark.parametrize(
-    ("inner_payload", "expected"),
-    [
-        ({"status": "ok", "result": "42"}, "42"),
-        ({"status": "ok", "finished": True, "answer": "Q4=100"}, "Q4=100"),
-    ],
-)
+@pytest.mark.parametrize(("inner_payload", "expected"), [({"status": "ok", "result": "42"}, "42"), ({"status": "ok", "finished": True, "answer": "Q4=100"}, "Q4=100")])
 @patch("plugin.doc.document_research_specialized.run_inner_read_agent")
 @patch("plugin.doc.document_research_specialized.close_document_research_document")
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_passes_through_result(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-    inner_payload,
-    expected,
-):
+def test_delegate_read_document_passes_through_result(mock_main, mock_resolve, mock_open, mock_close, mock_inner, inner_payload, expected):
     mock_inner.return_value = inner_payload
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
@@ -666,12 +510,7 @@ def test_delegate_read_document_passes_through_result(
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_length_truncated_read_is_incomplete(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-):
+def test_delegate_read_document_length_truncated_read_is_incomplete(mock_main, mock_resolve, mock_open, mock_close):
     """Discussion #2262: a read cut off by finish_reason=length is incomplete, with the partial text once."""
     import json
 
@@ -680,13 +519,7 @@ def test_delegate_read_document_length_truncated_read_is_incomplete(
     partial = "PARTIAL-READ " + "z" * 3000
     client = MagicMock()
     client.config = {"model": "test/local"}
-    client.request_with_tools.return_value = {
-        "content": partial,
-        "tool_calls": None,
-        "finish_reason": "length",
-        "images": None,
-        "usage": {"prompt_tokens": 10, "completion_tokens": 16384},
-    }
+    client.request_with_tools.return_value = {"content": partial, "tool_calls": None, "finish_reason": "length", "images": None, "usage": {"prompt_tokens": 10, "completion_tokens": 16384}}
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (opened_model, "calc", None, True)
@@ -701,10 +534,7 @@ def test_delegate_read_document_length_truncated_read_is_incomplete(
     ctx.stop_checker = lambda: False
     ctx.derive.return_value.stop_checker = lambda: False
 
-    with (
-        patch("plugin.chatbot.smol_agent.create_smol_model", return_value=WriterAgentSmolModel(client, max_tokens=256)),
-        patch("plugin.chatbot.smol_agent.get_config", return_value=5),
-    ):
+    with patch("plugin.chatbot.smol_agent.create_smol_model", return_value=WriterAgentSmolModel(client, max_tokens=256)), patch("plugin.chatbot.smol_agent.get_config", return_value=5):
         result = r.get("research_delegate_read").execute_safe(ctx, path_or_name="Budget.ods", task="Q4")
 
     assert client.request_with_tools.call_count == 1
@@ -721,13 +551,7 @@ def test_delegate_read_document_length_truncated_read_is_incomplete(
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
 @patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **k: fn())
-def test_delegate_read_document_no_answer_is_error(
-    mock_main,
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_no_answer_is_error(mock_main, mock_resolve, mock_open, mock_close, mock_inner):
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (opened_model, "calc", None, True)
@@ -751,12 +575,7 @@ def test_delegate_read_document_no_answer_is_error(
 @patch("plugin.doc.document_research_specialized.close_document_research_document")
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
-def test_delegate_read_document_resolves_before_the_main_thread_open(
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_resolves_before_the_main_thread_open(mock_resolve, mock_open, mock_close, mock_inner):
     order: list[str] = []
 
     def fake_run_on_main(fn, *a, timeout=None, bound_scope=None, **k):
@@ -774,10 +593,7 @@ def test_delegate_read_document_resolves_before_the_main_thread_open(
     mock_resolve.side_effect = fake_resolve
     mock_open.side_effect = fake_open
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=fake_run_on_main),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=fake_run_on_main):
         r = ToolRegistry(services={})
         r.register(DelegateReadDocument())
         ctx = MagicMock()
@@ -796,12 +612,7 @@ def test_delegate_read_document_resolves_before_the_main_thread_open(
 @patch("plugin.doc.document_research_specialized.close_document_research_document")
 @patch("plugin.doc.document_research_specialized.open_document_for_read")
 @patch("plugin.doc.document_research_specialized.resolve_path_or_name")
-def test_delegate_read_document_survives_close_post_timeout(
-    mock_resolve,
-    mock_open,
-    mock_close,
-    mock_inner,
-):
+def test_delegate_read_document_survives_close_post_timeout(mock_resolve, mock_open, mock_close, mock_inner):
     opened_model = MagicMock()
     mock_resolve.return_value = ("/tmp/Budget.ods", "file:///tmp/Budget.ods")
     mock_open.return_value = (opened_model, "calc", None, True)
@@ -811,11 +622,7 @@ def test_delegate_read_document_survives_close_post_timeout(
             raise TimeoutError("queue full")
         return fn(*a, **k)
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.queue_executor.main.call", side_effect=fake_run_on_main),
-        patch("plugin.framework.queue_executor.main.post", side_effect=TimeoutError("queue full")),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.queue_executor.main.call", side_effect=fake_run_on_main), patch("plugin.framework.queue_executor.main.post", side_effect=TimeoutError("queue full")):
         r = ToolRegistry(services={})
         r.register(DelegateReadDocument())
         ctx = MagicMock()

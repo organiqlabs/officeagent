@@ -1,4 +1,3 @@
-
 import ast
 import inspect
 import sys
@@ -7,14 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from plugin.framework.errors import (
-    ToolExecutionError,
-    WriterAgentException,
-    format_error_for_display,
-    format_error_payload,
-    make_tool_error,
-    resolve_exception_message,
-)
+from plugin.framework.errors import ToolExecutionError, WriterAgentException, format_error_for_display, format_error_payload, make_tool_error, resolve_exception_message
 from plugin.framework.tool import ToolBase
 from plugin.tests.testing_utils import DisposedException
 from tests.harness.strip_bundle import skip_if_release_build
@@ -29,38 +21,39 @@ def _suppress_disposed_debug_logs_present() -> bool:
     except OSError:
         return False
 
+
 class DummyTool(ToolBase):
-    name = 'dummy_tool'
-    description = 'Dummy Tool'
+    name = "dummy_tool"
+    description = "Dummy Tool"
 
     def execute(self, ctx: Any = None, **kwargs: Any) -> Any:
         pass
 
-class TestErrorHandling:
 
+class TestErrorHandling:
     def test_format_error_payload_writer_agent_exception(self):
-        exc = WriterAgentException('Test message', code='TEST_CODE', details={'key': 'value'})
+        exc = WriterAgentException("Test message", code="TEST_CODE", details={"key": "value"})
         payload = format_error_payload(exc)
-        assert payload['status'] == 'error'
-        assert payload['code'] == 'TEST_CODE'
-        assert payload['message'] == 'Test message'
-        assert payload['details'] == {'key': 'value'}
+        assert payload["status"] == "error"
+        assert payload["code"] == "TEST_CODE"
+        assert payload["message"] == "Test message"
+        assert payload["details"] == {"key": "value"}
 
     def test_format_error_payload_generic_exception(self):
-        exc = ValueError('Test message')
+        exc = ValueError("Test message")
         payload = format_error_payload(exc)
-        assert payload['status'] == 'error'
-        assert payload['code'] == 'INTERNAL_ERROR'
-        assert payload['message'] == 'Test message'
-        assert payload['details'] == {'type': 'ValueError'}
+        assert payload["status"] == "error"
+        assert payload["code"] == "INTERNAL_ERROR"
+        assert payload["message"] == "Test message"
+        assert payload["details"] == {"type": "ValueError"}
 
     def test_tool_base_error_formatting(self):
         tool = DummyTool()
-        result = tool._tool_error('Tool failed', code='CUSTOM_CODE', key='val')
-        assert result['status'] == 'error'
-        assert result['code'] == 'CUSTOM_CODE'
-        assert result['message'] == 'Tool failed'
-        assert result['details'] == {'key': 'val'}
+        result = tool._tool_error("Tool failed", code="CUSTOM_CODE", key="val")
+        assert result["status"] == "error"
+        assert result["code"] == "CUSTOM_CODE"
+        assert result["message"] == "Tool failed"
+        assert result["details"] == {"key": "val"}
 
     def test_make_tool_error_top_level_fields(self):
         res = make_tool_error("m", code="C", top_level={"a": 1}, b=2)
@@ -80,17 +73,15 @@ class TestErrorHandling:
         assert DummyTool()._tool_error("m", top_level={"flag": True})["flag"] is True
 
     def test_format_error_for_display(self):
-        exc = WriterAgentException('User error', code='ERR')
+        exc = WriterAgentException("User error", code="ERR")
         display_str = format_error_for_display(exc)
-        assert display_str == 'Error: User error'
-        exc_generic = ValueError('System error')
+        assert display_str == "Error: User error"
+        exc_generic = ValueError("System error")
         display_str_generic = format_error_for_display(exc_generic)
-        assert display_str_generic == 'Error: System error'
+        assert display_str_generic == "Error: System error"
 
     def test_format_error_for_display_payload_dict(self):
-        display_str = format_error_for_display(
-            {"status": "error", "code": "HTTP_ERROR", "message": "HTTP Error 500 from AI Provider"}
-        )
+        display_str = format_error_for_display({"status": "error", "code": "HTTP_ERROR", "message": "HTTP Error 500 from AI Provider"})
         assert display_str == "Error: HTTP Error 500 from AI Provider"
 
     def test_format_error_for_display_payload_dict_missing_message(self):
@@ -190,11 +181,7 @@ class TestErrorHandling:
         assert "Settings" in format_error_message(socket.timeout("timed out"))
 
         # Non-socket host timeouts keep their original message and do not mention Settings
-        host_messages = [
-            "Main-thread execution of _workbook_session_id_impl timed out after 30.0s",
-            "Harper LSP operation timed out",
-            "marshal post timed out: AsyncCallback unavailable",
-        ]
+        host_messages = ["Main-thread execution of _workbook_session_id_impl timed out after 30.0s", "Harper LSP operation timed out", "marshal post timed out: AsyncCallback unavailable"]
         for msg in host_messages:
             res = format_error_message(TimeoutError(msg))
             assert res == msg
@@ -227,16 +214,7 @@ class TestErrorHandling:
         assert http_status_message(200) is None
 
     def test_writeragent_exception_subclasses_and_details_unification(self):
-        from plugin.framework.errors import (
-            AgentParsingError,
-            ConfigError,
-            ConfigValidationError,
-            DocumentDisposedError,
-            NetworkError,
-            ToolExecutionError,
-            UnoObjectError,
-            WorkerPoolError,
-        )
+        from plugin.framework.errors import AgentParsingError, ConfigError, ConfigValidationError, DocumentDisposedError, NetworkError, ToolExecutionError, UnoObjectError, WorkerPoolError
         from plugin.draw.shapes import DrawError
         from plugin.mcp_server.document_mutation_gate import BusyError
 
@@ -273,7 +251,6 @@ class TestErrorHandling:
         assert disp_exc.object_type == "TextRange"
         assert disp_exc.details == {"line": 42}
 
-
     def test_long_runtime_message_does_not_raise_precontract(self):
         """Provider and UNO text longer than the msgid bound must still construct.
 
@@ -298,11 +275,7 @@ class TestErrorHandling:
         with pytest.raises(TypeError):
             user_stopped_payload()  # type: ignore[call-arg]
 
-        assert user_stopped_payload("Stopped.") == {
-            "status": "error",
-            "code": "USER_STOPPED",
-            "message": "Stopped.",
-        }
+        assert user_stopped_payload("Stopped.") == {"status": "error", "code": "USER_STOPPED", "message": "Stopped."}
 
 
 def test_best_effort_logs_and_swallows_everything(caplog):
@@ -314,8 +287,10 @@ def test_best_effort_logs_and_swallows_everything(caplog):
     assert best_effort(lambda: 7, "never logged") == 7
     with caplog.at_level(logging.DEBUG, logger="writeragent.errors"):
         for exc in (DisposedException("closed"), DocumentDisposedError("closed"), ValueError("bad")):
+
             def boom(exc: Exception = exc) -> int:
                 raise exc
+
             assert best_effort(boom, "cleanup step failed") is None
             assert best_effort(boom, "cleanup step failed", 3) == 3
     records = [r for r in caplog.records if r.getMessage() == "cleanup step failed"]
@@ -323,12 +298,8 @@ def test_best_effort_logs_and_swallows_everything(caplog):
 
 
 class TestSuppressDisposed:
-
     def test_is_disposal_bare_runtime_not_disposal(self):
-        from plugin.framework.errors import (
-            DocumentDisposedError,
-            is_disposal,
-        )
+        from plugin.framework.errors import DocumentDisposedError, is_disposal
 
         class CustomDisposedException(Exception):
             pass
@@ -343,11 +314,7 @@ class TestSuppressDisposed:
         assert not is_disposal(ValueError("Bad value"))
 
     def test_disposal_predicates_truth_table(self):
-        from plugin.framework.errors import (
-            DocumentDisposedError,
-            document_is_disposed,
-            is_disposal,
-        )
+        from plugin.framework.errors import DocumentDisposedError, document_is_disposed, is_disposal
 
         class CustomDisposedException(Exception):
             pass
@@ -370,13 +337,7 @@ class TestSuppressDisposed:
             def getURL(self):
                 raise CustomRuntimeException("probe failed")
 
-        docs = [
-            ("none", None, True),
-            ("no_callable", NoCallableDoc(), False),
-            ("live", LiveDoc(), False),
-            ("disposed_probe", DisposedProbeDoc(), True),
-            ("runtime_probe", RuntimeProbeDoc(), False),
-        ]
+        docs = [("none", None, True), ("no_callable", NoCallableDoc(), False), ("live", LiveDoc(), False), ("disposed_probe", DisposedProbeDoc(), True), ("runtime_probe", RuntimeProbeDoc(), False)]
 
         # Verify document_is_disposed directly on each document
         for _doc_name, doc_obj, expected_doc_disposed in docs:
@@ -397,10 +358,7 @@ class TestSuppressDisposed:
             assert is_disposal(exc) is exp_disposal, f"{exc_name} is_disposal mismatch"
 
     def test_suppress_disposed_with_disposed_error(self):
-        from plugin.framework.errors import (
-            DocumentDisposedError,
-            suppress_disposed,
-        )
+        from plugin.framework.errors import DocumentDisposedError, suppress_disposed
 
         mock_logger = MagicMock()
         executed = False
@@ -442,10 +400,7 @@ class TestSuppressDisposed:
         assert mock_logger.exception.call_args[0][1] == "test_raise_action"
 
     def test_suppress_disposed_as_decorator(self):
-        from plugin.framework.errors import (
-            DocumentDisposedError,
-            suppress_disposed,
-        )
+        from plugin.framework.errors import DocumentDisposedError, suppress_disposed
 
         mock_logger = MagicMock()
 
@@ -489,11 +444,7 @@ def test_illegal_argument_is_not_document_disposal():
     from com.sun.star.lang import DisposedException, IllegalArgumentException, IndexOutOfBoundsException
     from com.sun.star.uno import RuntimeException
 
-    from plugin.framework.errors import (
-        UnoObjectError,
-        is_disposal,
-        uno_call,
-    )
+    from plugin.framework.errors import UnoObjectError, is_disposal, uno_call
 
     bad_arg = IllegalArgumentException("bad arg", None, 0)
     assert not is_disposal(bad_arg)
@@ -786,6 +737,7 @@ def test_reraise_if_disposed_preserves_instance():
     assert exc_info.value.details == {"line": 7}
 
     with pytest.raises(DocumentDisposedError) as exc_info2:
+
         def _raise_orig():
             raise orig
 
@@ -810,20 +762,14 @@ def test_format_error_for_display_connection_refused():
     assert "local AI server" in display
 
 
-from tests.framework.suggested_call_access import (
-    assert_valid_suggested_call,
-    validate_suggested_call,
-)
+from tests.framework.suggested_call_access import assert_valid_suggested_call, validate_suggested_call
 
 
 def test_suggest_call_shape():
     from plugin.framework.errors import suggest_call
 
     suggestion = suggest_call("apply_style", target="search", style="Heading 2")
-    assert suggestion == {
-        "tool": "apply_style",
-        "arguments": {"target": "search", "style": "Heading 2"},
-    }
+    assert suggestion == {"tool": "apply_style", "arguments": {"target": "search", "style": "Heading 2"}}
 
     no_args = suggest_call("get_content")
     assert no_args == {"tool": "get_content", "arguments": {}}
@@ -863,12 +809,7 @@ def test_make_tool_error_suggested_call():
     call = suggest_call("apply_style", target="search", old_content="Intro", style="Heading 1")
 
     # With suggested_call and extra kwargs (kwargs must go under details)
-    res = make_tool_error(
-        "Style missing",
-        code="STYLE_NOT_FOUND",
-        suggested_call=call,
-        context_flag=True,
-    )
+    res = make_tool_error("Style missing", code="STYLE_NOT_FOUND", suggested_call=call, context_flag=True)
     assert res["status"] == "error"
     assert res["code"] == "STYLE_NOT_FOUND"
     assert res["message"] == "Style missing"
@@ -876,11 +817,7 @@ def test_make_tool_error_suggested_call():
     assert res["details"] == {"context_flag": True}
 
     # With suggested_call and no extra kwargs (details must be omitted)
-    res_no_details = make_tool_error(
-        "Failed edit",
-        code="EDIT_FAILED",
-        suggested_call=call,
-    )
+    res_no_details = make_tool_error("Failed edit", code="EDIT_FAILED", suggested_call=call)
     assert res_no_details["status"] == "error"
     assert res_no_details["code"] == "EDIT_FAILED"
     assert res_no_details["suggested_call"] == call
@@ -896,12 +833,7 @@ def test_tool_base_error_formatting_with_suggested_call():
 
     tool = DummyTool()
     call = suggest_call("apply_style", style="Heading 1")
-    result = tool._tool_error(
-        "Style lookup failed",
-        code="STYLE_NOT_FOUND",
-        suggested_call=call,
-        candidate_count=0,
-    )
+    result = tool._tool_error("Style lookup failed", code="STYLE_NOT_FOUND", suggested_call=call, candidate_count=0)
     assert result["status"] == "error"
     assert result["code"] == "STYLE_NOT_FOUND"
     assert result["message"] == "Style lookup failed"
@@ -913,50 +845,29 @@ def test_validate_suggested_call_against_apply_style():
     from plugin.framework.errors import suggest_call
 
     # Valid apply_style suggestion
-    valid_call = suggest_call(
-        "apply_style",
-        target="search",
-        old_content="Quarterly results",
-        style="Heading 2",
-        case_sensitive=True,
-    )
+    valid_call = suggest_call("apply_style", target="search", old_content="Quarterly results", style="Heading 2", case_sensitive=True)
     assert_valid_suggested_call(valid_call)
 
     # Missing required parameter ('style')
-    missing_style = suggest_call(
-        "apply_style",
-        target="search",
-        old_content="Quarterly results",
-    )
+    missing_style = suggest_call("apply_style", target="search", old_content="Quarterly results")
     ok, err = validate_suggested_call(missing_style)
     assert not ok
     assert err is not None and "Missing required parameter: style" in err
 
     # Unknown parameter (e.g. MCP's document_url or internal flag)
-    unknown_param = suggest_call(
-        "apply_style",
-        style="Heading 2",
-        document_url="vnd.sun.star.tdoc:/1",
-    )
+    unknown_param = suggest_call("apply_style", style="Heading 2", document_url="vnd.sun.star.tdoc:/1")
     ok, err = validate_suggested_call(unknown_param)
     assert not ok
     assert err is not None and "Unknown parameter: document_url" in err
 
     # Invalid parameter type (style must be string, not integer)
-    bad_type = suggest_call(
-        "apply_style",
-        style=42,
-    )
+    bad_type = suggest_call("apply_style", style=42)
     ok, err = validate_suggested_call(bad_type)
     assert not ok
     assert err is not None and "Invalid type for style" in err
 
     # Invalid enum value (target must be in INSERT_TARGETS)
-    bad_enum = suggest_call(
-        "apply_style",
-        style="Heading 2",
-        target="unsupported_target",
-    )
+    bad_enum = suggest_call("apply_style", style="Heading 2", target="unsupported_target")
     ok, err = validate_suggested_call(bad_enum)
     assert not ok
     assert err is not None and "Invalid value for target" in err
@@ -1025,13 +936,7 @@ def test_make_tool_ok_rejects_reserved_keys(key):
 def test_append_warnings():
     from plugin.framework.errors import append_warnings
 
-    diags = [
-        {
-            "code": "LINK_TARGET_NOT_FOUND",
-            "link_target": "#nowhere",
-            "message": "error msg",
-        }
-    ]
+    diags = [{"code": "LINK_TARGET_NOT_FOUND", "link_target": "#nowhere", "message": "error msg"}]
     err_res = {"status": "error", "message": "Failed"}
     assert append_warnings(err_res, diags) == err_res
     assert "warnings" not in err_res
@@ -1041,10 +946,7 @@ def test_append_warnings():
     assert updated.get("warnings") == diags
 
     # Extends existing warnings list, including plain-string warnings
-    existing_res = {
-        "status": "ok",
-        "warnings": [{"code": "EXISTING", "message": "Prior warning"}],
-    }
+    existing_res = {"status": "ok", "warnings": [{"code": "EXISTING", "message": "Prior warning"}]}
     updated_existing = append_warnings(existing_res, diags)
     assert len(updated_existing["warnings"]) == 2
     assert updated_existing["warnings"][0]["code"] == "EXISTING"
@@ -1058,14 +960,8 @@ def test_append_warnings():
 def test_calc_tool_success_results_use_make_tool_ok():
     repo_root = Path(__file__).resolve().parents[2]
     calc_root = repo_root / "plugin" / "calc"
-    exempt_files = {
-        calc_root / "analysis.py",
-        calc_root / "python" / "function.py",
-    }
-    exempt_dirs = (
-        calc_root / "spreadsheet_import",
-        calc_root / "excel_py_convert",
-    )
+    exempt_files = {calc_root / "analysis.py", calc_root / "python" / "function.py"}
+    exempt_dirs = (calc_root / "spreadsheet_import", calc_root / "excel_py_convert")
 
     offenders: list[str] = []
     for py_file in sorted(calc_root.rglob("*.py")):
@@ -1075,12 +971,7 @@ def test_calc_tool_success_results_use_make_tool_ok():
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict):
                 for key_node, val_node in zip(node.keys, node.values):
-                    if (
-                        isinstance(key_node, ast.Constant)
-                        and key_node.value == "status"
-                        and isinstance(val_node, ast.Constant)
-                        and val_node.value == "ok"
-                    ):
+                    if isinstance(key_node, ast.Constant) and key_node.value == "status" and isinstance(val_node, ast.Constant) and val_node.value == "ok":
                         rel = py_file.relative_to(repo_root)
                         offenders.append(f"{rel}:{node.lineno}")
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
@@ -1088,17 +979,9 @@ def test_calc_tool_success_results_use_make_tool_ok():
                     if kw.arg == "status" and isinstance(kw.value, ast.Constant) and kw.value.value == "ok":
                         rel = py_file.relative_to(repo_root)
                         offenders.append(f"{rel}:{node.lineno}")
-            elif (
-                isinstance(node, ast.Assign)
-                and isinstance(node.value, ast.Constant)
-                and node.value.value == "ok"
-            ):
+            elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value == "ok":
                 for target in node.targets:
-                    if (
-                        isinstance(target, ast.Subscript)
-                        and isinstance(target.slice, ast.Constant)
-                        and target.slice.value == "status"
-                    ):
+                    if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and target.slice.value == "status":
                         rel = py_file.relative_to(repo_root)
                         offenders.append(f"{rel}:{node.lineno}")
 
@@ -1122,12 +1005,7 @@ def _sys_modules_uno_exc(node: object, arities: dict[tuple[str, str], int]) -> i
     if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Subscript):
         return None
     sub = node.value
-    if (
-        isinstance(sub.value, ast.Attribute)
-        and sub.value.attr == "modules"
-        and isinstance(sub.slice, ast.Constant)
-        and isinstance(sub.slice.value, str)
-    ):
+    if isinstance(sub.value, ast.Attribute) and sub.value.attr == "modules" and isinstance(sub.slice, ast.Constant) and isinstance(sub.slice.value, str):
         return arities.get((sub.slice.value, node.attr))
     return None
 
@@ -1144,12 +1022,7 @@ def _argument_scope(args: ast.arguments) -> dict[str, object]:
     return scope
 
 
-def _find_partial_uno_exception_calls(
-    source: str,
-    filename: str,
-    arities: dict[tuple[str, str], int],
-    mod_uno_excs: dict[str, dict[str, int]],
-) -> list[str]:
+def _find_partial_uno_exception_calls(source: str, filename: str, arities: dict[tuple[str, str], int], mod_uno_excs: dict[str, dict[str, int]]) -> list[str]:
     """Return 'filename:lineno: ...' for UNO exception calls with partial positional args."""
     uno_mod_prefixes = {m for m, _ in arities}
 
@@ -1373,12 +1246,7 @@ def _is_contextmanager_decorator(dec: ast.expr) -> bool:
     target = dec.func if isinstance(dec, ast.Call) else dec
     if isinstance(target, ast.Name) and target.id in ("contextmanager", "asynccontextmanager"):
         return True
-    return (
-        isinstance(target, ast.Attribute)
-        and isinstance(target.value, ast.Name)
-        and target.value.id == "contextlib"
-        and target.attr in ("contextmanager", "asynccontextmanager")
-    )
+    return isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == "contextlib" and target.attr in ("contextmanager", "asynccontextmanager")
 
 
 def test_no_generator_contextmanager_in_uno_packages():

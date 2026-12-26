@@ -24,18 +24,9 @@ from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory
 from plugin.writer.page import PAGE_STYLE_UNDO_CLEARED_WARNING
 from tests.edit_checks.core import Action, Call, CheckName, Failure, check_edits, classify_known_failures, run_with_fault
-from tests.edit_checks.faults import (
-    FAULT_BOOKMARK_LOST,
-    FAULT_HEADER_PICTURE_LOST,
-    PLANTED_FAULTS,
-)
+from tests.edit_checks.faults import FAULT_BOOKMARK_LOST, FAULT_HEADER_PICTURE_LOST, PLANTED_FAULTS
 from tests.edit_checks.generic_faults import GENERIC_FAULTS, can_attempt_fault
-from tests.edit_checks.runner import (
-    DEFAULT_SEED,
-    registered_suites,
-    run_clean_action,
-    run_fault_step,
-)
+from tests.edit_checks.runner import DEFAULT_SEED, registered_suites, run_clean_action, run_fault_step
 from tests.edit_checks.writer import (
     ADD_COMMENT,
     Allowed,
@@ -56,16 +47,9 @@ from tests.edit_checks.writer import (
     writer_undo_cleared,
 )
 from tests.edit_checks.writer_actions import KNOWN_FAILURES
-from tests.writer.doc_builders import (
-    add_comment,
-    body_elements,
-    body_paragraphs,
-    insert_form_field,
-    insert_named_table,
-    reloaded_as_docx,
-    seed_styled_body,
-)
+from tests.writer.doc_builders import add_comment, body_elements, body_paragraphs, insert_form_field, insert_named_table, reloaded_as_docx, seed_styled_body
 from tests.writer.roundtrip import differences as roundtrip_differences, visible
+
 
 @dataclass(frozen=True)
 class _BaselineResult:
@@ -84,12 +68,7 @@ def _wipe_fixture_residue(doc: Any, default_left_margin: int | None) -> None:
         page_style.setPropertyValue("LeftMargin", default_left_margin)
 
 
-def _build_fixture_doc(
-    doc: Any,
-    *,
-    with_header: bool = True,
-    default_left_margin: int | None = None,
-) -> None:
+def _build_fixture_doc(doc: Any, *, with_header: bool = True, default_left_margin: int | None = None) -> None:
     """Populate *doc* with a heading, styled paragraphs (one bold word), list, table, footnote, comment, and header."""
     _wipe_fixture_residue(doc, default_left_margin)
     seed_styled_body(
@@ -132,14 +111,7 @@ def _build_fixture_doc(
 
     # Table before the closing paragraph.
     closing_el = body_elements(doc.getText())[6]
-    insert_named_table(
-        doc,
-        "ScheduleTable",
-        2,
-        2,
-        {"A1": "Phase", "B1": "Status", "A2": "Design", "B2": "Pending"},
-        at=closing_el.getStart(),
-    )
+    insert_named_table(doc, "ScheduleTable", 2, 2, {"A1": "Phase", "B1": "Status", "A2": "Design", "B2": "Pending"}, at=closing_el.getStart())
 
     page_style = doc.getStyleFamilies().getByName("PageStyles").getByName("Standard")
     if with_header:
@@ -174,32 +146,14 @@ def _ensure_baseline(ctx: Any, doc: Any, prepare: Any) -> _BaselineResult:
     needs_rebuild = False
 
     for action in WRITER_ACTIONS:
-        assert action.make(base_open, random.Random(DEFAULT_SEED)) is not None, (
-            f"{action.name}.make() returned None on the fixture document"
-        )
+        assert action.make(base_open, random.Random(DEFAULT_SEED)) is not None, f"{action.name}.make() returned None on the fixture document"
         ran_names.append(action.name)
-        act_failures, needs_rebuild = run_clean_action(
-            ctx,
-            doc,
-            WRITER_APP,
-            action,
-            seed=DEFAULT_SEED,
-            initial_saved=base_saved,
-            base_open=base_open,
-            prepare=prepare,
-            needs_rebuild=needs_rebuild,
-        )
+        act_failures, needs_rebuild = run_clean_action(ctx, doc, WRITER_APP, action, seed=DEFAULT_SEED, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild)
         all_failures.extend(act_failures)
         by_action[action.name] = classify_known_failures([action.name], act_failures, KNOWN_FAILURES)
 
     _BASELINE_CACHE[id(ctx)] = (base_saved, by_action)
-    return _BaselineResult(
-        base_saved=base_saved,
-        by_action=by_action,
-        ran_names=ran_names,
-        all_failures=all_failures,
-        needs_rebuild=needs_rebuild,
-    )
+    return _BaselineResult(base_saved=base_saved, by_action=by_action, ran_names=ran_names, all_failures=all_failures, needs_rebuild=needs_rebuild)
 
 
 @native_test(timeout=60)
@@ -240,20 +194,11 @@ def test_planted_faults_uno(ctx: Any) -> None:
                 prepare()
             else:
                 doc.getUndoManager().clear()
-            failures = run_with_fault(
-                ctx,
-                doc,
-                WRITER_APP,
-                fault,
-                seed=DEFAULT_SEED,
-                initial_saved=base_saved,
-            )
+            failures = run_with_fault(ctx, doc, WRITER_APP, fault, seed=DEFAULT_SEED, initial_saved=base_saved)
             needs_rebuild = any(f.check in ("undo", "refused") for f in failures)
             caught = {f.check for f in failures}
             if not (caught & fault.caught_by):
-                fault_problems.append(
-                    f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})"
-                )
+                fault_problems.append(f"{fault.name}: expected {sorted(fault.caught_by)}, got {sorted(caught)} ({failures!r})")
 
     assert not fault_problems, "planted fault check failures:\n" + "\n".join(fault_problems)
 
@@ -263,13 +208,7 @@ def test_header_enable_resets_undo_baseline_uno(ctx: Any) -> None:
     """Switching a header on clears LibreOffice undo; the tool warns and undo checks resume after it."""
     with TestingFactory.native_doc(ctx, doc_type="writer") as doc:
         _build_fixture_doc(doc, with_header=False)
-        failures = check_edits(
-            ctx,
-            doc,
-            WRITER_APP,
-            [REPLACE_WORD, SET_HEADER_TEXT, SET_TABLE_CELL],
-            seed=DEFAULT_SEED,
-        )
+        failures = check_edits(ctx, doc, WRITER_APP, [REPLACE_WORD, SET_HEADER_TEXT, SET_TABLE_CELL], seed=DEFAULT_SEED)
     assert failures == [], failures
 
 
@@ -294,41 +233,14 @@ def test_generic_faults_smoke_uno(ctx: Any) -> None:
                 for action in suite.actions:
                     if not can_attempt_fault(action, base_view, fault, DEFAULT_SEED):
                         continue
-                    need_clean = action.name not in baseline_failed_by_action or (
-                        fault_needs_save and action.name not in baseline_checked_save
-                    )
+                    need_clean = action.name not in baseline_failed_by_action or (fault_needs_save and action.name not in baseline_checked_save)
                     if need_clean:
-                        clean_failures, needs_rebuild = run_clean_action(
-                            ctx,
-                            doc,
-                            suite.app,
-                            action,
-                            seed=DEFAULT_SEED,
-                            initial_saved=base_saved,
-                            base_open=base_open,
-                            prepare=prepare,
-                            needs_rebuild=needs_rebuild,
-                            check_save=fault_needs_save,
-                        )
-                        baseline_failed_by_action[action.name] = baseline_failed_by_action.get(
-                            action.name, frozenset()
-                        ) | frozenset(f.check for f in clean_failures)
+                        clean_failures, needs_rebuild = run_clean_action(ctx, doc, suite.app, action, seed=DEFAULT_SEED, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild, check_save=fault_needs_save)
+                        baseline_failed_by_action[action.name] = baseline_failed_by_action.get(action.name, frozenset()) | frozenset(f.check for f in clean_failures)
                         if fault_needs_save:
                             baseline_checked_save.add(action.name)
 
-                    outcome, needs_rebuild = run_fault_step(
-                        ctx,
-                        doc,
-                        suite.app,
-                        action,
-                        fault,
-                        seed=DEFAULT_SEED,
-                        initial_saved=base_saved,
-                        base_open=base_open,
-                        prepare=prepare,
-                        needs_rebuild=needs_rebuild,
-                        baseline_failed=baseline_failed_by_action[action.name],
-                    )
+                    outcome, needs_rebuild = run_fault_step(ctx, doc, suite.app, action, fault, seed=DEFAULT_SEED, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild, baseline_failed=baseline_failed_by_action[action.name])
                     if outcome.status == "inapplicable":
                         continue
                     ran_applicable = True
@@ -339,14 +251,9 @@ def test_generic_faults_smoke_uno(ctx: Any) -> None:
                     problems.append(f"{suite.doc_type} / {fault.name}: no applicable action found")
 
     assert not problems, "generic fault smoke failures:\n" + "\n".join(problems)
-def _pure_para(
-    text: str,
-    style: str = "Standard",
-    *,
-    list_label: str = "",
-    numbering_style: str = "",
-    runs: list[tuple[Any, ...]] | None = None,
-) -> dict[str, Any]:
+
+
+def _pure_para(text: str, style: str = "Standard", *, list_label: str = "", numbering_style: str = "", runs: list[tuple[Any, ...]] | None = None) -> dict[str, Any]:
     return {
         "text": text,
         "ParaStyleName": style,
@@ -377,20 +284,11 @@ def _pure_table(name: str, cells: Sequence[tuple[str, str]]) -> dict[str, Any]:
     }
 
 
-def _pure_snap(
-    body: list[dict[str, Any]],
-    *,
-    anchor_blocks: AnchorBlocks | None = None,
-    region_heights: dict[str, tuple[int, int]] | None = None,
-    **part_overrides: Any,
-) -> dict[str, Any]:
+def _pure_snap(body: list[dict[str, Any]], *, anchor_blocks: AnchorBlocks | None = None, region_heights: dict[str, tuple[int, int]] | None = None, **part_overrides: Any) -> dict[str, Any]:
     parts: dict[str, Any] = {
         "header": {"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Hdr")]}, "objects": {}},
         "footer": {"on": {"Standard": False}, "regions": {}, "objects": {}},
-        "page": {
-            "first": ("Standard", None),
-            "styles": {"Standard": {"LeftMargin": 2000, "TopMargin": 2000, "BottomMargin": 2000}},
-        },
+        "page": {"first": ("Standard", None), "styles": {"Standard": {"LeftMargin": 2000, "TopMargin": 2000, "BottomMargin": 2000}}},
         "notes": [],
         "comments": [],
         "bookmarks": {},
@@ -404,30 +302,11 @@ def _pure_snap(
     }
     parts.update(part_overrides)
     if anchor_blocks is None:
-        anchor_blocks = AnchorBlocks(
-            bookmarks={name: None for name in parts["bookmarks"]},
-            comments=[None] * len(parts["comments"]),
-        )
-    return {
-        "body": body,
-        "first_page_style": "Standard",
-        "parts": parts,
-        "anchor_blocks": anchor_blocks,
-        "region_heights": {} if region_heights is None else region_heights,
-    }
+        anchor_blocks = AnchorBlocks(bookmarks={name: None for name in parts["bookmarks"]}, comments=[None] * len(parts["comments"]))
+    return {"body": body, "first_page_style": "Standard", "parts": parts, "anchor_blocks": anchor_blocks, "region_heights": {} if region_heights is None else region_heights}
 
 
-def _raw_para(
-    text: str,
-    runs: list[tuple[Any, ...]] | None = None,
-    *,
-    style: str = "Standard",
-    label: str = "",
-    numbering_style: str = "",
-    pdesc: str = "",
-    poffset: int = 0,
-    bottom_margin: int = 0,
-) -> dict[str, Any]:
+def _raw_para(text: str, runs: list[tuple[Any, ...]] | None = None, *, style: str = "Standard", label: str = "", numbering_style: str = "", pdesc: str = "", poffset: int = 0, bottom_margin: int = 0) -> dict[str, Any]:
     """Minimal raw ``roundtrip.snapshot`` paragraph dict accepted by ``visible()`` and ``normalise_raw_snapshot()``."""
     return {
         "text": text,
@@ -454,14 +333,7 @@ def _raw_para(
 
 
 def _raw_table(name: str, cells: Sequence[tuple[str, str]]) -> dict[str, Any]:
-    cprops = {
-        "BackColor": -1,
-        "VertOrient": 0,
-        "TopBorder": None,
-        "BottomBorder": None,
-        "LeftBorder": None,
-        "RightBorder": None,
-    }
+    cprops = {"BackColor": -1, "VertOrient": 0, "TopBorder": None, "BottomBorder": None, "LeftBorder": None, "RightBorder": None}
     return {
         "table": name,
         "rows": 1,
@@ -478,12 +350,7 @@ def _raw_table(name: str, cells: Sequence[tuple[str, str]]) -> dict[str, Any]:
     }
 
 
-def _raw_doc(
-    blocks: list[dict[str, Any]],
-    *,
-    shapes: tuple[tuple[str, str, str], ...] = (),
-    frames: list[tuple[str, str, list[dict[str, Any]]]] | None = None,
-) -> dict[str, Any]:
+def _raw_doc(blocks: list[dict[str, Any]], *, shapes: tuple[tuple[str, str, str], ...] = (), frames: list[tuple[str, str, list[dict[str, Any]]]] | None = None) -> dict[str, Any]:
     return {
         "body": blocks,
         "notes": [("Footnotes", "", [])],
@@ -497,19 +364,7 @@ def _raw_doc(
         "fields": [],
         "comments": [],
         "first_page_style": "Standard",
-        "page_styles": {
-            "Standard": {
-                "Width": 21000,
-                "Height": 29700,
-                "IsLandscape": False,
-                "LeftMargin": 2000,
-                "RightMargin": 2000,
-                "TopMargin": 2000,
-                "BottomMargin": 2000,
-                "HeaderIsOn": True,
-                "FooterIsOn": False,
-            }
-        },
+        "page_styles": {"Standard": {"Width": 21000, "Height": 29700, "IsLandscape": False, "LeftMargin": 2000, "RightMargin": 2000, "TopMargin": 2000, "BottomMargin": 2000, "HeaderIsOn": True, "FooterIsOn": False}},
         "page_regions": {},
         "redlines": 0,
     }
@@ -532,13 +387,7 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     # Dynamic fields (including Chapter, count, and FileName), footnote shifts, duplicated header shapes, and hoisted first page style.
     b1 = _raw_para(
         "Page 1 ch Alpha words10 file /tmp/a.odt note1",
-        [
-            ("TextField", ("PageNumber",), "1", (("Offset", 0),)),
-            ("TextField", ("Chapter",), "Alpha", ()),
-            ("TextField", ("CharacterCount",), "10", ()),
-            ("TextField", ("FileName",), "/tmp/a.odt", ()),
-            ("Footnote", "1", "Body A"),
-        ],
+        [("TextField", ("PageNumber",), "1", (("Offset", 0),)), ("TextField", ("Chapter",), "Alpha", ()), ("TextField", ("CharacterCount",), "10", ()), ("TextField", ("FileName",), "/tmp/a.odt", ()), ("Footnote", "1", "Body A")],
         style="Heading 1",
         label="1.",
         numbering_style="Numbering 123",
@@ -548,13 +397,7 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     b2_cover = _raw_para("Cover", pdesc="First Page", poffset=3)
     b2_shifted = _raw_para(
         "Page 2 ch AlphaEdited words42 file /tmp/b.odt note2",
-        [
-            ("TextField", ("PageNumber",), "2", (("Offset", 0),)),
-            ("TextField", ("Chapter",), "AlphaEdited", ()),
-            ("TextField", ("CharacterCount",), "42", ()),
-            ("TextField", ("FileName",), "/tmp/b.odt", ()),
-            ("Footnote", "2", "Body A"),
-        ],
+        [("TextField", ("PageNumber",), "2", (("Offset", 0),)), ("TextField", ("Chapter",), "AlphaEdited", ()), ("TextField", ("CharacterCount",), "42", ()), ("TextField", ("FileName",), "/tmp/b.odt", ()), ("Footnote", "2", "Body A")],
         style="Heading 1",
         label="2.",
         numbering_style="Numbering 123",
@@ -569,13 +412,7 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     # Changing footnote text is still caught.
     b2_bad_fn = _raw_para(
         "Page 2 ch AlphaEdited words42 file /tmp/b.odt note2",
-        [
-            ("TextField", ("PageNumber",), "2", (("Offset", 0),)),
-            ("TextField", ("Chapter",), "AlphaEdited", ()),
-            ("TextField", ("CharacterCount",), "42", ()),
-            ("TextField", ("FileName",), "/tmp/b.odt", ()),
-            ("Footnote", "2", "Body CHANGED"),
-        ],
+        [("TextField", ("PageNumber",), "2", (("Offset", 0),)), ("TextField", ("Chapter",), "AlphaEdited", ()), ("TextField", ("CharacterCount",), "42", ()), ("TextField", ("FileName",), "/tmp/b.odt", ()), ("Footnote", "2", "Body CHANGED")],
         style="Heading 1",
         label="2.",
         numbering_style="Numbering 123",
@@ -586,98 +423,43 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     # Fixed DateTime changes are caught while live DateTime changes are ignored.
     fixed1 = _raw_doc([_raw_para("1/5/26", [("TextField", ("DateTime",), "1/5/26", (("IsFixed", True), ("IsDate", True)))])])
     fixed2 = _raw_doc([_raw_para("12/25/26", [("TextField", ("DateTime",), "12/25/26", (("IsFixed", True), ("IsDate", True)))])])
-    assert writer_differences(
-        normalise_raw_snapshot(fixed1, visible(fixed1), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(fixed2, visible(fixed2), EMPTY_DOC_OBJECTS),
-    ) != []
+    assert writer_differences(normalise_raw_snapshot(fixed1, visible(fixed1), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(fixed2, visible(fixed2), EMPTY_DOC_OBJECTS)) != []
     live1 = _raw_doc([_raw_para("1/5/26", [("TextField", ("DateTime",), "1/5/26", (("IsFixed", False), ("IsDate", True)))])])
     live2 = _raw_doc([_raw_para("12/25/26", [("TextField", ("DateTime",), "12/25/26", (("IsFixed", False), ("IsDate", True)))])])
-    assert writer_differences(
-        normalise_raw_snapshot(live1, visible(live1), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(live2, visible(live2), EMPTY_DOC_OBJECTS),
-    ) == []
+    assert writer_differences(normalise_raw_snapshot(live1, visible(live1), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(live2, visible(live2), EMPTY_DOC_OBJECTS)) == []
 
     # Hidden field properties stay out of roundtrip.visible() while remaining visible to writer_differences().
     ref1 = _raw_doc([_raw_para("1", [("TextField", ("GetReference",), "1", (("SourceName", "_Ref1"),))])])
     ref2 = _raw_doc([_raw_para("1", [("TextField", ("GetReference",), "1", (("SourceName", "_Ref2"),))])])
     assert roundtrip_differences(visible(ref1), visible(ref2)) == []
-    assert writer_differences(
-        normalise_raw_snapshot(ref1, visible(ref1), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(ref2, visible(ref2), EMPTY_DOC_OBJECTS),
-    ) != []
+    assert writer_differences(normalise_raw_snapshot(ref1, visible(ref1), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(ref2, visible(ref2), EMPTY_DOC_OBJECTS)) != []
 
     # AT_PAGE shapes preserve multiplicity; deleting one of two identical AT_PAGE shapes is caught.
     at_page = ("RectangleShape", "AT_PAGE", "")
     sh2 = _raw_doc([])
     sh1 = _raw_doc([])
-    assert writer_differences(
-        normalise_raw_snapshot(sh2, visible(sh2), DocObjectSplit(body_shapes=(at_page, at_page))),
-        normalise_raw_snapshot(sh1, visible(sh1), DocObjectSplit(body_shapes=(at_page,))),
-    ) != []
+    assert writer_differences(normalise_raw_snapshot(sh2, visible(sh2), DocObjectSplit(body_shapes=(at_page, at_page))), normalise_raw_snapshot(sh1, visible(sh1), DocObjectSplit(body_shapes=(at_page,)))) != []
 
     # List label shape: decimal renumbering passes, switching decimal -> alpha fails.
     list_1 = _raw_doc([_raw_para("Item", label="1.", numbering_style="Numbering 123")])
     list_2 = _raw_doc([_raw_para("Item", label="2.", numbering_style="Numbering 123")])
     list_a = _raw_doc([_raw_para("Item", label="A.", numbering_style="Numbering ABC")])
-    assert writer_differences(
-        normalise_raw_snapshot(list_1, visible(list_1), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(list_2, visible(list_2), EMPTY_DOC_OBJECTS),
-    ) == []
-    assert writer_differences(
-        normalise_raw_snapshot(list_1, visible(list_1), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(list_a, visible(list_a), EMPTY_DOC_OBJECTS),
-    ) != []
+    assert writer_differences(normalise_raw_snapshot(list_1, visible(list_1), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(list_2, visible(list_2), EMPTY_DOC_OBJECTS)) == []
+    assert writer_differences(normalise_raw_snapshot(list_1, visible(list_1), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(list_a, visible(list_a), EMPTY_DOC_OBJECTS)) != []
 
     # Frames whose name order and content order differ pair correctly (including tables and multi-para formatting).
-    f_before = _raw_doc(
-        [],
-        frames=[
-            ("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]),
-            (
-                "Frame2",
-                "AT_PARAGRAPH",
-                [_raw_para("Able first"), _raw_para("Able second"), _raw_para("Able third", bottom_margin=0)],
-            ),
-        ],
-    )
-    f_damaged = _raw_doc(
-        [],
-        frames=[
-            ("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]),
-            (
-                "Frame2",
-                "AT_PARAGRAPH",
-                [_raw_para("Able first"), _raw_para("Able second"), _raw_para("Able third", bottom_margin=900)],
-            ),
-        ],
-    )
-    assert writer_differences(
-        normalise_raw_snapshot(f_before, visible(f_before), EMPTY_DOC_OBJECTS),
-        normalise_raw_snapshot(f_damaged, visible(f_damaged), EMPTY_DOC_OBJECTS),
-    ) != []
-    f_with_table = _raw_doc(
-        [],
-        frames=[
-            ("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]),
-            ("Frame2", "AT_PARAGRAPH", [_raw_table("TableInFrame", [("A1", "Cell")])]),
-        ],
-    )
+    f_before = _raw_doc([], frames=[("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]), ("Frame2", "AT_PARAGRAPH", [_raw_para("Able first"), _raw_para("Able second"), _raw_para("Able third", bottom_margin=0)])])
+    f_damaged = _raw_doc([], frames=[("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]), ("Frame2", "AT_PARAGRAPH", [_raw_para("Able first"), _raw_para("Able second"), _raw_para("Able third", bottom_margin=900)])])
+    assert writer_differences(normalise_raw_snapshot(f_before, visible(f_before), EMPTY_DOC_OBJECTS), normalise_raw_snapshot(f_damaged, visible(f_damaged), EMPTY_DOC_OBJECTS)) != []
+    f_with_table = _raw_doc([], frames=[("Frame1", "AT_PARAGRAPH", [_raw_para("Zulu")]), ("Frame2", "AT_PARAGRAPH", [_raw_table("TableInFrame", [("A1", "Cell")])])])
     norm_ft = normalise_raw_snapshot(f_with_table, visible(f_with_table), EMPTY_DOC_OBJECTS)
     assert len(norm_ft["parts"]["frames"]) == 2
 
     # Save check: forgives export losses shared with initial_saved (added block look, merged tables, renamed page styles, multiline comments).
     open_0 = _pure_snap([_pure_para("Keep", style="Text body"), _pure_para("Tail", style="Text body")])
-    open_1 = _pure_snap([
-        _pure_para("Keep", style="Text body"),
-        _pure_para("Added item", style="Standard", list_label="1.", numbering_style="Numbering 123"),
-        _pure_para("Tail", style="Text body"),
-    ])
+    open_1 = _pure_snap([_pure_para("Keep", style="Text body"), _pure_para("Added item", style="Standard", list_label="1.", numbering_style="Numbering 123"), _pure_para("Tail", style="Text body")])
     init_docx = _pure_snap([_pure_para("Keep", style="Body Text"), _pure_para("Tail", style="Body Text")])
-    final_docx = _pure_snap([
-        _pure_para("Keep", style="Body Text"),
-        _pure_para("Added item", style="List Paragraph"),
-        _pure_para("Tail", style="Body Text"),
-    ])
+    final_docx = _pure_snap([_pure_para("Keep", style="Body Text"), _pure_para("Added item", style="List Paragraph"), _pure_para("Tail", style="Body Text")])
     assert writer_save_differences([open_0, open_1], init_docx, final_docx) == []
 
     bad_added = copy.deepcopy(final_docx)
@@ -692,45 +474,16 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     t12 = _pure_table("T1", [("A1", ""), ("B1", ""), ("A2", ""), ("B2", "")])
     t12_ed_b2 = _pure_table("T1", [("A1", ""), ("B1", ""), ("A2", ""), ("B2", "CellVal 141")])
     t12_ed_both = _pure_table("T1", [("A1", "CellVal 252"), ("B1", ""), ("A2", ""), ("B2", "CellVal 141")])
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("BravoX"), t1, t2])],
-        _pure_snap([_pure_para("Bravo"), t12]),
-        _pure_snap([_pure_para("BravoX"), t12]),
-    ) == []
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1, t2_ed])],
-        _pure_snap([_pure_para("Bravo"), t12]),
-        _pure_snap([_pure_para("Bravo"), t12_ed_b2]),
-    ) == []
+    assert writer_save_differences([_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("BravoX"), t1, t2])], _pure_snap([_pure_para("Bravo"), t12]), _pure_snap([_pure_para("BravoX"), t12])) == []
+    assert writer_save_differences([_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1, t2_ed])], _pure_snap([_pure_para("Bravo"), t12]), _pure_snap([_pure_para("Bravo"), t12_ed_b2])) == []
     # Save (b): both adjacent tables edited in one chain (two blocks changed in open, one merged table in .docx).
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1_ed, t2_ed])],
-        _pure_snap([_pure_para("Bravo"), t12]),
-        _pure_snap([_pure_para("Bravo"), t12_ed_both]),
-    ) == []
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1_ed, t2_ed])],
-        _pure_snap([_pure_para("Bravo"), t12]),
-        _pure_snap([_pure_para("Bravo"), t12_ed_b2]),
-    ) != []
+    assert writer_save_differences([_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1_ed, t2_ed])], _pure_snap([_pure_para("Bravo"), t12]), _pure_snap([_pure_para("Bravo"), t12_ed_both])) == []
+    assert writer_save_differences([_pure_snap([_pure_para("Bravo"), t1, t2]), _pure_snap([_pure_para("Bravo"), t1_ed, t2_ed])], _pure_snap([_pure_para("Bravo"), t12]), _pure_snap([_pure_para("Bravo"), t12_ed_b2])) != []
 
     # Save (c): header holds a Chapter/TableCount field altered by .docx export, and First Page renamed to Standard.
-    ch_hdr_open_0 = _pure_snap(
-        [_pure_para("Body")],
-        header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Head \x00field:Chapter\x00")]}, "objects": {}},
-    )
-    ch_hdr_open_1 = _pure_snap(
-        [_pure_para("Body")],
-        header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Updated header 1234")]}, "objects": {}},
-    )
-    ch_hdr_docx_0 = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"Standard": True},
-            "regions": {"Standard/HeaderText": [_pure_para("Head \x00field:GetReference,GetReference\x00")]},
-            "objects": {},
-        },
-    )
+    ch_hdr_open_0 = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Head \x00field:Chapter\x00")]}, "objects": {}})
+    ch_hdr_open_1 = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Updated header 1234")]}, "objects": {}})
+    ch_hdr_docx_0 = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("Head \x00field:GetReference,GetReference\x00")]}, "objects": {}})
     assert writer_save_differences([ch_hdr_open_0, ch_hdr_open_1], ch_hdr_docx_0, ch_hdr_open_1) == []
     assert writer_save_differences([ch_hdr_open_0, ch_hdr_open_1], ch_hdr_docx_0, ch_hdr_docx_0) != []
 
@@ -746,64 +499,17 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
 
     # Save (position): an added block saved at the wrong position fails save.
     pos_diffs = writer_save_differences(
-        [
-            _pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three")]),
-            _pure_snap([_pure_para("One"), _pure_para("New"), _pure_para("Two"), _pure_para("Three")]),
-        ],
+        [_pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three")]), _pure_snap([_pure_para("One"), _pure_para("New"), _pure_para("Two"), _pure_para("Three")])],
         _pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three")]),
         _pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three"), _pure_para("New")]),
     )
     assert pos_diffs == ["body position 'One' -> 'Three'"], pos_diffs
 
     # Save (b): .docx renames First Page header to Standard/HeaderTextFirst.
-    hdr_open_0 = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"First Page": True},
-            "regions": {
-                "First Page/HeaderText": [_pure_para("")],
-                "First Page/HeaderTextFirst": [_pure_para("")],
-                "First Page/HeaderTextLeft": [_pure_para("")],
-            },
-            "objects": {},
-        },
-    )
-    hdr_open_1 = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"First Page": True},
-            "regions": {
-                "First Page/HeaderText": [_pure_para("HeadX")],
-                "First Page/HeaderTextFirst": [_pure_para("HeadX")],
-                "First Page/HeaderTextLeft": [_pure_para("HeadX")],
-            },
-            "objects": {},
-        },
-    )
-    hdr_docx_0 = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"Standard": True},
-            "regions": {
-                "Standard/HeaderText": [_pure_para("")],
-                "Standard/HeaderTextFirst": [_pure_para("")],
-                "Standard/HeaderTextLeft": [_pure_para("")],
-            },
-            "objects": {},
-        },
-    )
-    hdr_docx_1 = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"Standard": True},
-            "regions": {
-                "Standard/HeaderText": [_pure_para("")],
-                "Standard/HeaderTextFirst": [_pure_para("HeadX")],
-                "Standard/HeaderTextLeft": [_pure_para("")],
-            },
-            "objects": {},
-        },
-    )
+    hdr_open_0 = _pure_snap([_pure_para("Body")], header={"on": {"First Page": True}, "regions": {"First Page/HeaderText": [_pure_para("")], "First Page/HeaderTextFirst": [_pure_para("")], "First Page/HeaderTextLeft": [_pure_para("")]}, "objects": {}})
+    hdr_open_1 = _pure_snap([_pure_para("Body")], header={"on": {"First Page": True}, "regions": {"First Page/HeaderText": [_pure_para("HeadX")], "First Page/HeaderTextFirst": [_pure_para("HeadX")], "First Page/HeaderTextLeft": [_pure_para("HeadX")]}, "objects": {}})
+    hdr_docx_0 = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("")], "Standard/HeaderTextFirst": [_pure_para("")], "Standard/HeaderTextLeft": [_pure_para("")]}, "objects": {}})
+    hdr_docx_1 = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True}, "regions": {"Standard/HeaderText": [_pure_para("")], "Standard/HeaderTextFirst": [_pure_para("HeadX")], "Standard/HeaderTextLeft": [_pure_para("")]}, "objects": {}})
     assert writer_save_differences([hdr_open_0, hdr_open_1], hdr_docx_0, hdr_docx_1) == []
     assert writer_save_differences([hdr_open_0, hdr_open_1], hdr_docx_0, hdr_docx_0) != []
 
@@ -811,26 +517,10 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     c_old = ("Ann", "para one\npara two", False, "Alpha", True)
     c_old_docx = ("Ann", "para onepara two", False, "Alpha", True)
     c_new = ("Bob", "new note", False, "Bravo", True)
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[c_old, c_new])],
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx, c_new]),
-    ) == []
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[c_old, c_new])],
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-    ) != []
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[])],
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-        _pure_snap([_pure_para("Alpha")], comments=[]),
-    ) == []
-    assert writer_save_differences(
-        [_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[])],
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-        _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]),
-    ) != []
+    assert writer_save_differences([_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[c_old, c_new])], _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]), _pure_snap([_pure_para("Alpha")], comments=[c_old_docx, c_new])) == []
+    assert writer_save_differences([_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[c_old, c_new])], _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]), _pure_snap([_pure_para("Alpha")], comments=[c_old_docx])) != []
+    assert writer_save_differences([_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[])], _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]), _pure_snap([_pure_para("Alpha")], comments=[])) == []
+    assert writer_save_differences([_pure_snap([_pure_para("Alpha")], comments=[c_old]), _pure_snap([_pure_para("Alpha")], comments=[])], _pure_snap([_pure_para("Alpha")], comments=[c_old_docx]), _pure_snap([_pure_para("Alpha")], comments=[c_old_docx])) != []
 
     # Save (other parts): losing a change to any non-body/header/footer/comments/notes part fails save.
     for part_name, new_val in (
@@ -863,27 +553,13 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     hdg_before = _pure_snap([_pure_para("Service Agreement", style="Heading 1")])
     word_call = REPLACE_WORD.make(hdg_before, random.Random(0))
     assert word_call is not None
-    expected_word_text = hdg_before["body"][0]["text"].replace(
-        word_call.args["old_content"], word_call.args["content"], 1
-    )
+    expected_word_text = hdg_before["body"][0]["text"].replace(word_call.args["old_content"], word_call.args["content"], 1)
     lost_style = _pure_snap([_pure_para(expected_word_text, style="Standard")])
     assert not word_call.landed(hdg_before, lost_style)
-    lost_run_look = _pure_snap([
-        _pure_para(expected_word_text, style="Heading 1", runs=[("text", (("CharWeight", 150.0),), expected_word_text)])
-    ])
+    lost_run_look = _pure_snap([_pure_para(expected_word_text, style="Heading 1", runs=[("text", (("CharWeight", 150.0),), expected_word_text)])])
     assert not word_call.landed(hdg_before, lost_run_look)
 
-    two_hdr_before = _pure_snap(
-        [_pure_para("Body")],
-        header={
-            "on": {"Standard": True, "Landscape": True},
-            "regions": {
-                "Standard/HeaderText": [_pure_para("Old")],
-                "Landscape/HeaderText": [_pure_para("Keep")],
-            },
-            "objects": {},
-        },
-    )
+    two_hdr_before = _pure_snap([_pure_para("Body")], header={"on": {"Standard": True, "Landscape": True}, "regions": {"Standard/HeaderText": [_pure_para("Old")], "Landscape/HeaderText": [_pure_para("Keep")]}, "objects": {}})
     hdr_call = SET_HEADER_TEXT.make(two_hdr_before, random.Random(0))
     assert hdr_call is not None
     new_hdr_txt = hdr_call.args["content"].removeprefix("<p>").removesuffix("</p>")
@@ -893,18 +569,10 @@ def test_writer_normalisations_and_allowances_uno(ctx: Any) -> None:
     assert not hdr_call.landed(two_hdr_before, clobbered_other_style)
 
     # Word candidates skip words inside or touching TextField runs (e.g. docinfo.Title).
-    title_only = _pure_snap([
-        _pure_para("xx"),
-        _pure_para("ab Title", runs=[("text", (), "ab "), ("TextField", ("docinfo.Title",), "Title", ())]),
-    ])
+    title_only = _pure_snap([_pure_para("xx"), _pure_para("ab Title", runs=[("text", (), "ab "), ("TextField", ("docinfo.Title",), "Title", ())])])
     assert REPLACE_WORD.make(title_only, random.Random(0)) is None
     assert ADD_COMMENT.make(title_only, random.Random(0)) is None
-    with_plain_word = _pure_snap([
-        _pure_para(
-            "Hello Title",
-            runs=[("text", (), "Hello "), ("TextField", ("docinfo.Title",), "Title", ())],
-        ),
-    ])
+    with_plain_word = _pure_snap([_pure_para("Hello Title", runs=[("text", (), "Hello "), ("TextField", ("docinfo.Title",), "Title", ())])])
     picked_word = REPLACE_WORD.make(with_plain_word, random.Random(0))
     assert picked_word is not None and picked_word.args["old_content"] == "Hello"
     picked_comment = ADD_COMMENT.make(with_plain_word, random.Random(0))
@@ -940,14 +608,7 @@ def _add_range_comment(doc: Any, para: Any, phrase: str, author: str, content: s
 def test_bookmark_and_comment_around_edited_text_uno(ctx: Any) -> None:
     """Bookmarks/comments overlapping an edited block pass neighbours and save; untouched drift or loss is caught."""
     with TestingFactory.native_doc(ctx, doc_type="writer") as doc:
-        seed_styled_body(
-            doc,
-            [
-                ("Text body", "By Typed Name  "),
-                ("Text body", "Keep Alpha here."),
-                ("Text body", "By Review Bravo  "),
-            ],
-        )
+        seed_styled_body(doc, [("Text body", "By Typed Name  "), ("Text body", "Keep Alpha here."), ("Text body", "By Review Bravo  ")])
         paras = body_paragraphs(doc.getText())
         # Bookmark covering edited text (with trailing spaces) plus a multi-paragraph bookmark spanning paras 0..1.
         _add_range_bookmark(doc, paras[0], "Typed Name  ", "BM_Typed")
@@ -964,29 +625,11 @@ def test_bookmark_and_comment_around_edited_text_uno(ctx: Any) -> None:
         doc.getUndoManager().clear()
 
         # 1. Replacing "Typed" inside BM_Typed and BM_Span passes every check (neighbours, save, undo).
-        replace_typed: Action[dict[str, Any], Allowed] = Action(
-            "replace_typed",
-            "apply_content",
-            "text",
-            lambda _v, _r: Call(
-                args={"target": "search", "old_content": "Typed", "content": "TypedEdited123"},
-                allowed=Allowed(replaced=1),
-                landed=lambda _b, a: "TypedEdited123" in a["body"][0]["text"],
-            ),
-        )
+        replace_typed: Action[dict[str, Any], Allowed] = Action("replace_typed", "apply_content", "text", lambda _v, _r: Call(args={"target": "search", "old_content": "Typed", "content": "TypedEdited123"}, allowed=Allowed(replaced=1), landed=lambda _b, a: "TypedEdited123" in a["body"][0]["text"]))
         assert check_edits(ctx, doc, WRITER_APP, [replace_typed], seed=DEFAULT_SEED) == []
 
         # 2. Replacing "Bravo" inside Bob's comment passes neighbours and save (including trailing whitespace).
-        replace_bravo: Action[dict[str, Any], Allowed] = Action(
-            "replace_bravo",
-            "apply_content",
-            "text",
-            lambda _v, _r: Call(
-                args={"target": "search", "old_content": "Bravo", "content": "BravoEdited456"},
-                allowed=Allowed(replaced=1),
-                landed=lambda _b, a: "BravoEdited456" in a["body"][2]["text"],
-            ),
-        )
+        replace_bravo: Action[dict[str, Any], Allowed] = Action("replace_bravo", "apply_content", "text", lambda _v, _r: Call(args={"target": "search", "old_content": "Bravo", "content": "BravoEdited456"}, allowed=Allowed(replaced=1), landed=lambda _b, a: "BravoEdited456" in a["body"][2]["text"]))
         assert check_edits(ctx, doc, WRITER_APP, [replace_bravo], seed=DEFAULT_SEED) == []
 
         # 3. Save check tolerates .docx stripping spaces/tabs at line ends of marked text.
@@ -994,22 +637,13 @@ def test_bookmark_and_comment_around_edited_text_uno(ctx: Any) -> None:
         snap_edited = copy.deepcopy(snap_base)
         snap_edited["body"][0]["text"] = "By TypedEdited123 Name"
         snap_edited["parts"]["bookmarks"]["BM_Typed"] = (True, "TypedEdited123 Name \t\nLine two  ")
-        snap_edited["parts"]["comments"] = [
-            ("Alice", "Untouched note", False, "Alpha", True),
-            ("Bob", "Edited note", False, "Review BravoEdited123 \t", True),
-        ]
+        snap_edited["parts"]["comments"] = [("Alice", "Untouched note", False, "Alpha", True), ("Bob", "Edited note", False, "Review BravoEdited123 \t", True)]
         saved_init = copy.deepcopy(snap_base)
         saved_init["parts"]["bookmarks"]["BM_Typed"] = (True, "Typed Name")
-        saved_init["parts"]["comments"] = [
-            ("Alice", "Untouched note", False, "Alpha", True),
-            ("Bob", "Edited note", False, "Review Bravo", True),
-        ]
+        saved_init["parts"]["comments"] = [("Alice", "Untouched note", False, "Alpha", True), ("Bob", "Edited note", False, "Review Bravo", True)]
         saved_final = copy.deepcopy(snap_edited)
         saved_final["parts"]["bookmarks"]["BM_Typed"] = (True, "TypedEdited123 Name\nLine two")
-        saved_final["parts"]["comments"] = [
-            ("Alice", "Untouched note", False, "Alpha", True),
-            ("Bob", "Edited note", False, "Review BravoEdited123", True),
-        ]
+        saved_final["parts"]["comments"] = [("Alice", "Untouched note", False, "Alpha", True), ("Bob", "Edited note", False, "Review BravoEdited123", True)]
         assert writer_save_differences([snap_base, snap_edited], saved_init, saved_final) == []
 
         # 4. Changing marked text on an untouched paragraph's bookmark or comment is still caught.
@@ -1025,10 +659,7 @@ def test_bookmark_and_comment_around_edited_text_uno(ctx: Any) -> None:
         assert any("BM_Keep" in d for d in bm_drift_diffs), bm_drift_diffs
 
         untouched_cm_drift = copy.deepcopy(clean_edited)
-        untouched_cm_drift["parts"]["comments"] = [
-            ("Alice", "Untouched note", False, "Alpha DRIFT", True),
-            snap_base["parts"]["comments"][1],
-        ]
+        untouched_cm_drift["parts"]["comments"] = [("Alice", "Untouched note", False, "Alpha DRIFT", True), snap_base["parts"]["comments"][1]]
         cm_drift_diffs = writer_differences(snap_base, untouched_cm_drift, Allowed(replaced=1))
         assert any("Alpha DRIFT" in d for d in cm_drift_diffs), cm_drift_diffs
 
@@ -1053,77 +684,29 @@ def test_bookmark_and_comment_around_edited_text_uno(ctx: Any) -> None:
             "delete_para",
             "apply_content",
             "text",
-            lambda _v, _r: Call(
-                args={
-                    "target": "search",
-                    "old_content": "Alpha first line.\nBravo second line.",
-                    "content": "Alpha first line.",
-                },
-                allowed=Allowed(removed=1),
-                landed=lambda _b, a: len(a["body"]) == 1 and a["body"][0]["text"] == "Alpha first line.",
-            ),
+            lambda _v, _r: Call(args={"target": "search", "old_content": "Alpha first line.\nBravo second line.", "content": "Alpha first line."}, allowed=Allowed(removed=1), landed=lambda _b, a: len(a["body"]) == 1 and a["body"][0]["text"] == "Alpha first line."),
         )
         del_failures = check_edits(ctx, rdoc, WRITER_APP, [delete_second], seed=DEFAULT_SEED)
         assert del_failures == [], del_failures
 
     # 7. Unified overlap rule: mark growing over an added block passes; jump from removed block to untouched fails.
-    grow_b = _pure_snap(
-        [_pure_para("One"), _pure_para("Two")],
-        bookmarks={"BM": (True, "One\nTwo")},
-        comments=[("Ann", "note", False, "One\nTwo", True)],
-        anchor_blocks=AnchorBlocks(bookmarks={"BM": (0, 1)}, comments=[(0, 1)]),
-    )
-    grow_a = _pure_snap(
-        [_pure_para("One"), _pure_para("Inserted"), _pure_para("Two")],
-        bookmarks={"BM": (True, "One\nInserted\nTwo")},
-        comments=[("Ann", "note", False, "One\nInserted\nTwo", True)],
-        anchor_blocks=AnchorBlocks(bookmarks={"BM": (0, 2)}, comments=[(0, 2)]),
-    )
+    grow_b = _pure_snap([_pure_para("One"), _pure_para("Two")], bookmarks={"BM": (True, "One\nTwo")}, comments=[("Ann", "note", False, "One\nTwo", True)], anchor_blocks=AnchorBlocks(bookmarks={"BM": (0, 1)}, comments=[(0, 1)]))
+    grow_a = _pure_snap([_pure_para("One"), _pure_para("Inserted"), _pure_para("Two")], bookmarks={"BM": (True, "One\nInserted\nTwo")}, comments=[("Ann", "note", False, "One\nInserted\nTwo", True)], anchor_blocks=AnchorBlocks(bookmarks={"BM": (0, 2)}, comments=[(0, 2)]))
     assert writer_differences(grow_b, grow_a, Allowed(added=1)) == []
 
-    jump_bm_b = _pure_snap(
-        [_pure_para("One"), _pure_para("Two"), _pure_para("Three")],
-        bookmarks={"BM": (True, "Two")},
-        anchor_blocks=AnchorBlocks(bookmarks={"BM": (1, 1)}),
-    )
-    jump_bm_a = _pure_snap(
-        [_pure_para("One"), _pure_para("Three")],
-        bookmarks={"BM": (True, "Three")},
-        anchor_blocks=AnchorBlocks(bookmarks={"BM": (1, 1)}),
-    )
+    jump_bm_b = _pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three")], bookmarks={"BM": (True, "Two")}, anchor_blocks=AnchorBlocks(bookmarks={"BM": (1, 1)}))
+    jump_bm_a = _pure_snap([_pure_para("One"), _pure_para("Three")], bookmarks={"BM": (True, "Three")}, anchor_blocks=AnchorBlocks(bookmarks={"BM": (1, 1)}))
     jump_bm_diffs = writer_differences(jump_bm_b, jump_bm_a, Allowed(removed=1))
     assert any("BM" in d for d in jump_bm_diffs), jump_bm_diffs
 
-    jump_cm_b = _pure_snap(
-        [_pure_para("One"), _pure_para("Two"), _pure_para("Three")],
-        comments=[("Ann", "note", False, "Two", True)],
-        anchor_blocks=AnchorBlocks(comments=[(1, 1)]),
-    )
-    jump_cm_a = _pure_snap(
-        [_pure_para("One"), _pure_para("Three")],
-        comments=[("Ann", "note", False, "Three", True)],
-        anchor_blocks=AnchorBlocks(comments=[(1, 1)]),
-    )
+    jump_cm_b = _pure_snap([_pure_para("One"), _pure_para("Two"), _pure_para("Three")], comments=[("Ann", "note", False, "Two", True)], anchor_blocks=AnchorBlocks(comments=[(1, 1)]))
+    jump_cm_a = _pure_snap([_pure_para("One"), _pure_para("Three")], comments=[("Ann", "note", False, "Three", True)], anchor_blocks=AnchorBlocks(comments=[(1, 1)]))
     jump_cm_diffs = writer_differences(jump_cm_b, jump_cm_a, Allowed(removed=1))
     assert any("Three" in d for d in jump_cm_diffs), jump_cm_diffs
 
     # Two identical comments on paragraphs 0 and 2; editing paragraph 0 must cancel paragraph 2's untouched comment first.
-    same_comm_b = _pure_snap(
-        [_pure_para("Supplier delivers goods."), _pure_para("Middle text."), _pure_para("Supplier pays fees.")],
-        comments=[
-            ("Ann", "Check", False, "Supplier", True),
-            ("Ann", "Check", False, "Supplier", True),
-        ],
-        anchor_blocks=AnchorBlocks(comments=[(0, 0), (2, 2)]),
-    )
-    same_comm_a = _pure_snap(
-        [_pure_para("Vendor delivers goods."), _pure_para("Middle text."), _pure_para("Supplier pays fees.")],
-        comments=[
-            ("Ann", "Check", False, "Supplier", True),
-            ("Ann", "Check", False, "Vendor", True),
-        ],
-        anchor_blocks=AnchorBlocks(comments=[(2, 2), (0, 0)]),
-    )
+    same_comm_b = _pure_snap([_pure_para("Supplier delivers goods."), _pure_para("Middle text."), _pure_para("Supplier pays fees.")], comments=[("Ann", "Check", False, "Supplier", True), ("Ann", "Check", False, "Supplier", True)], anchor_blocks=AnchorBlocks(comments=[(0, 0), (2, 2)]))
+    same_comm_a = _pure_snap([_pure_para("Vendor delivers goods."), _pure_para("Middle text."), _pure_para("Supplier pays fees.")], comments=[("Ann", "Check", False, "Supplier", True), ("Ann", "Check", False, "Vendor", True)], anchor_blocks=AnchorBlocks(comments=[(2, 2), (0, 0)]))
     assert writer_differences(same_comm_b, same_comm_a, Allowed(replaced=1)) == []
 
 
@@ -1206,9 +789,7 @@ def test_header_objects_move_to_header_part_uno(ctx: Any) -> None:
 
         # 3. Planted fault: a body edit that loses the header picture is caught under header.objects.
         doc.getUndoManager().clear()
-        fault_failures = run_with_fault(
-            ctx, doc, WRITER_APP, FAULT_HEADER_PICTURE_LOST, seed=DEFAULT_SEED, initial_saved=base_saved
-        )
+        fault_failures = run_with_fault(ctx, doc, WRITER_APP, FAULT_HEADER_PICTURE_LOST, seed=DEFAULT_SEED, initial_saved=base_saved)
         assert any(f.check == "neighbours" and "header.objects" in f.details for f in fault_failures), fault_failures
 
         # 4. Two same-size header logos keep multiplicity; losing one is caught by neighbours.
@@ -1228,13 +809,7 @@ def test_header_objects_move_to_header_part_uno(ctx: Any) -> None:
         # 5. Save check catches header object mismatches in both directions even when header text changed.
         o0 = writer_snapshot(doc)
         s0 = writer_save_snapshots(ctx, doc)
-        TestingFactory.execute_tool(
-            doc,
-            ctx,
-            "page_set_header_footer_text",
-            {"style": "Standard", "region": "header", "content": "<p>Replaced header</p>"},
-            doc_type="writer",
-        )
+        TestingFactory.execute_tool(doc, ctx, "page_set_header_footer_text", {"style": "Standard", "region": "header", "content": "<p>Replaced header</p>"}, doc_type="writer")
         o1 = writer_snapshot(doc)
         s1 = writer_save_snapshots(ctx, doc)
         for fmt in (".odt", ".docx"):
@@ -1295,27 +870,13 @@ def test_header_objects_move_to_header_part_uno(ctx: Any) -> None:
         doc1p.getUndoManager().clear()
 
         push_page2: Action[dict[str, Any], Allowed] = Action(
-            "push_to_page_2",
-            "apply_content",
-            "text",
-            lambda _v, _r: Call(
-                args={
-                    "target": "search",
-                    "position": "after",
-                    "old_content": "Dear reader.",
-                    "content": "<p>Inserted paragraph 1234.</p>",
-                },
-                allowed=Allowed(added=1),
-                landed=lambda _b, a: a["body"][1]["text"] == "Inserted paragraph 1234.",
-            ),
+            "push_to_page_2", "apply_content", "text", lambda _v, _r: Call(args={"target": "search", "position": "after", "old_content": "Dear reader.", "content": "<p>Inserted paragraph 1234.</p>"}, allowed=Allowed(added=1), landed=lambda _b, a: a["body"][1]["text"] == "Inserted paragraph 1234.")
         )
         grow_failures = check_edits(ctx, doc1p, WRITER_APP, [push_page2], seed=DEFAULT_SEED, initial_saved=base_saved_1p)
         assert grow_failures == [], grow_failures
 
         doc1p.getUndoManager().clear()
-        one_page_failures = check_edits(
-            ctx, doc1p, WRITER_APP, [SET_HEADER_TEXT], seed=DEFAULT_SEED, initial_saved=base_saved_1p
-        )
+        one_page_failures = check_edits(ctx, doc1p, WRITER_APP, [SET_HEADER_TEXT], seed=DEFAULT_SEED, initial_saved=base_saved_1p)
         assert one_page_failures == [], one_page_failures
 
     # 7. Replacing a header containing a chart dropped by .docx export passes save (both alone and with a section 2 logo).
@@ -1356,9 +917,7 @@ def test_header_objects_move_to_header_part_uno(ctx: Any) -> None:
             cdoc.reformat()
             c_base_saved = WRITER_APP.save_snapshots(ctx, cdoc)
             cdoc.getUndoManager().clear()
-            chart_failures = check_edits(
-                ctx, cdoc, WRITER_APP, [SET_HEADER_TEXT], seed=DEFAULT_SEED, initial_saved=c_base_saved
-            )
+            chart_failures = check_edits(ctx, cdoc, WRITER_APP, [SET_HEADER_TEXT], seed=DEFAULT_SEED, initial_saved=c_base_saved)
             assert chart_failures == [], (with_sec2_logo, chart_failures)
 
 
@@ -1395,9 +954,7 @@ def test_empty_header_after_docx_save_uno(ctx: Any) -> None:
             # Pin the underlying LibreOffice .docx behavior: later sections reload with HeaderIsOn=True and empty paras.
             after_saved = writer_save_snapshots(ctx, wdoc)
             docx_hdr = after_saved[".docx"]["parts"]["header"]
-            assert any(
-                sname != "Standard" and is_on for sname, is_on in docx_hdr["on"].items()
-            ), docx_hdr["on"]
+            assert any(sname != "Standard" and is_on for sname, is_on in docx_hdr["on"].items()), docx_hdr["on"]
 
             # Negative checks: a non-empty header on another section or an actual margin drift is still caught.
             non_empty_saved = copy.deepcopy(after_saved[".docx"])
@@ -1415,13 +972,7 @@ def test_empty_header_after_docx_save_uno(ctx: Any) -> None:
         ps_e.setPropertyValue("HeaderIsOn", True)
         o0 = writer_snapshot(edoc)
         s0 = writer_save_snapshots(ctx, edoc)
-        TestingFactory.execute_tool(
-            edoc,
-            ctx,
-            "page_set_header_footer_text",
-            {"style": "Standard", "region": "header", "content": "<p>New header</p>"},
-            doc_type="writer",
-        )
+        TestingFactory.execute_tool(edoc, ctx, "page_set_header_footer_text", {"style": "Standard", "region": "header", "content": "<p>New header</p>"}, doc_type="writer")
         o1 = writer_snapshot(edoc)
         s1 = writer_save_snapshots(ctx, edoc)
         for fmt in (".odt", ".docx"):
@@ -1431,10 +982,7 @@ def test_empty_header_after_docx_save_uno(ctx: Any) -> None:
                 st["LeftMargin"] += 700
                 st["Width"] -= 3000
             page_diffs = writer_save_differences([o0, o1], s0[fmt], bad_page)
-            assert any("Width" in d for d in page_diffs) and any("LeftMargin" in d for d in page_diffs), (
-                fmt,
-                page_diffs,
-            )
+            assert any("Width" in d for d in page_diffs) and any("LeftMargin" in d for d in page_diffs), (fmt, page_diffs)
 
 
 @native_test(timeout=60)

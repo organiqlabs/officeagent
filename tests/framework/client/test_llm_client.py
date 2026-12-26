@@ -52,28 +52,18 @@ class TestStreamingBasic:
 
     def setup_method(self):
         self.ctx = MagicMock()
-        self.config = {
-            "endpoint": "http://127.0.0.1:5000",
-            "model": "test",
-            "request_timeout": 60,
-        }
+        self.config = {"endpoint": "http://127.0.0.1:5000", "model": "test", "request_timeout": 60}
 
     def test_basic_streaming(self):
         """Happy path: two content chunks then [DONE]."""
-        chunks = [
-            _make_chat_chunk(content="Hello"),
-            _make_chat_chunk(content=" world"),
-        ]
+        chunks = [_make_chat_chunk(content="Hello"), _make_chat_chunk(content=" world")]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         content_parts = []
 
-        client._run_streaming_loop(
-            "POST", "/v1/chat/completions", b"{}", {},
-            content_parts.append,
-        )
+        client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, content_parts.append)
         assert content_parts == ["Hello", " world"]
 
     def test_sse_no_space_after_colon(self):
@@ -87,43 +77,29 @@ class TestStreamingBasic:
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         content_parts = []
-        client._run_streaming_loop(
-            "POST", "/v1/chat/completions", b"{}", {},
-            content_parts.append,
-        )
+        client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, content_parts.append)
         assert content_parts == ["ok"]
 
     def test_sse_comment_lines_skipped(self):
         """Lines starting with ':' are skipped (OpenRouter heartbeats)."""
-        chunks = [
-            _make_chat_chunk(content="x"),
-        ]
+        chunks = [_make_chat_chunk(content="x")]
         lines = [b": OPENROUTER PROCESSING\n"]
         lines.extend(_make_sse_lines(*chunks))
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         content_parts = []
-        client._run_streaming_loop(
-            "POST", "/v1/chat/completions", b"{}", {},
-            content_parts.append,
-        )
+        client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, content_parts.append)
         assert content_parts == ["x"]
 
     def test_malformed_json_skipped(self):
         """Garbled payload is skipped; subsequent chunks are processed."""
-        lines = [
-            b"data: not valid json\n",
-            *_make_sse_lines(_make_chat_chunk(content="fine")),
-        ]
+        lines = [b"data: not valid json\n", *_make_sse_lines(_make_chat_chunk(content="fine"))]
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         content_parts = []
-        client._run_streaming_loop(
-            "POST", "/v1/chat/completions", b"{}", {},
-            content_parts.append,
-        )
+        client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, content_parts.append)
         assert content_parts == ["fine"]
 
 
@@ -142,10 +118,7 @@ class TestStreamingFinishReasonError:
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         with pytest.raises(Exception) as ctx:
-            client._run_streaming_loop(
-                "POST", "/v1/chat/completions", b"{}", {},
-                lambda t: None,
-            )
+            client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, lambda t: None)
         # API re-raises with format_error_message(); user sees friendly text
         assert "finish_reason=error" in str(ctx.value)
 
@@ -166,10 +139,7 @@ class TestStreamingRepeatedChunks:
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
         with pytest.raises(Exception) as ctx:
-            client._run_streaming_loop(
-                "POST", "/v1/chat/completions", b"{}", {},
-                lambda t: None,
-            )
+            client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, lambda t: None)
         assert "repeating" in str(ctx.value).lower()
 
 
@@ -185,28 +155,12 @@ class TestNormalizeDelta:
     def test_tool_none_arguments_normalized(self):
         """Streamed tool_call with function.arguments=None becomes '' after accumulate_delta + normalize."""
         # One chunk with tool_calls and arguments None (Azure); after normalize, accumulate_delta gets ""
-        chunks = [
-            {
-                "choices": [{
-                    "delta": {
-                        "role": "assistant",
-                        "tool_calls": [
-                            {"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": None}},
-                        ],
-                    },
-                }],
-            },
-            _make_chat_chunk(content="", finish_reason="stop"),
-        ]
+        chunks = [{"choices": [{"delta": {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": None}}]}}]}, _make_chat_chunk(content="", finish_reason="stop")]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
         assert result.get("tool_calls") is not None
         assert len(result["tool_calls"]) == 1
         fn = result["tool_calls"][0].get("function") or {}
@@ -216,50 +170,24 @@ class TestNormalizeDelta:
 
     def test_tool_none_type_normalized(self):
         """Streamed tool_call with type=None becomes 'function' (Mistral)."""
-        chunks = [
-            {
-                "choices": [{
-                    "delta": {
-                        "role": "assistant",
-                        "tool_calls": [
-                            {"index": 0, "id": "call_1", "type": None, "function": {"name": "bar", "arguments": ""}},
-                        ],
-                    },
-                }],
-            },
-            _make_chat_chunk(content="", finish_reason="stop"),
-        ]
+        chunks = [{"choices": [{"delta": {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_1", "type": None, "function": {"name": "bar", "arguments": ""}}]}}]}, _make_chat_chunk(content="", finish_reason="stop")]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "bar", "description": "y"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "bar", "description": "y"}}])
         assert result.get("tool_calls") is not None
         assert len(result["tool_calls"]) == 1
         assert result["tool_calls"][0].get("type") == "function"
 
     def test_role_none_normalized(self):
         """Delta with role=None is normalized to 'assistant' (Mistral)."""
-        chunks = [
-            {
-                "choices": [{
-                    "delta": {"role": None, "content": "ok"},
-                }],
-            },
-            _make_chat_chunk(content="", finish_reason="stop"),
-        ]
+        chunks = [{"choices": [{"delta": {"role": None, "content": "ok"}}]}, _make_chat_chunk(content="", finish_reason="stop")]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100)
         # Delta had role=None; normalize_delta sets role='assistant' before accumulate_delta.
         assert normalize_message_content(result.get("content")) == "ok"
 
@@ -273,28 +201,12 @@ class TestFinishReasonRemap:
 
     def test_finish_reason_stop_with_tool_calls_remapped(self):
         """When finish_reason is 'stop' but tool_calls exist, result has finish_reason='tool_calls'."""
-        chunks = [
-            {
-                "choices": [{
-                    "delta": {
-                        "role": "assistant",
-                        "tool_calls": [
-                            {"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": ""}},
-                        ],
-                    },
-                }],
-            },
-            _make_chat_chunk(content="", finish_reason="stop"),
-        ]
+        chunks = [{"choices": [{"delta": {"role": "assistant", "tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": ""}}]}}]}, _make_chat_chunk(content="", finish_reason="stop")]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "f", "description": "d"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "f", "description": "d"}}])
         assert result["finish_reason"] == "tool_calls"
         assert result.get("tool_calls") is not None
 
@@ -309,45 +221,17 @@ class TestStreamingComplexDeltas:
     def test_mixed_content_and_tool_calls_ordering(self):
         """Provider emits partial content before tool_calls; ensure both are accumulated correctly."""
         chunks = [
-            {
-                "choices": [{
-                    "delta": {"role": "assistant", "content": "I will use "},
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {"content": "the tool now."},
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "tool_calls": [
-                            {"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": "{\""}},
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "tool_calls": [
-                            {"index": 0, "function": {"arguments": "arg\": \"val\"}"}},
-                        ],
-                    },
-                }],
-            },
+            {"choices": [{"delta": {"role": "assistant", "content": "I will use "}}]},
+            {"choices": [{"delta": {"content": "the tool now."}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": '{"'}}]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'arg": "val"}'}}]}}]},
             _make_chat_chunk(content="", finish_reason="tool_calls"),
         ]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "do something"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "do something"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
 
         assert result["content"] == "I will use the tool now."
         assert result["finish_reason"] == "tool_calls"
@@ -359,44 +243,15 @@ class TestStreamingComplexDeltas:
     def test_stream_google_tool_calls_without_index(self):
         """Google OpenAI-compat SSE chunks omit `index` on parallel tool calls."""
         chunks = [
-            {
-                "choices": [{
-                    "delta": {
-                        "role": "assistant",
-                        "tool_calls": [
-                            {
-                                "id": "call_1",
-                                "type": "function",
-                                "function": {"name": "page_get_objects", "arguments": '{"page":0}'},
-                            },
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "tool_calls": [
-                            {
-                                "id": "call_7244459947610570831",
-                                "type": "function",
-                                "function": {"name": "page_get_objects", "arguments": '{"page":0}'},
-                            },
-                        ],
-                    },
-                }],
-            },
+            {"choices": [{"delta": {"role": "assistant", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "page_get_objects", "arguments": '{"page":0}'}}]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"id": "call_7244459947610570831", "type": "function", "function": {"name": "page_get_objects", "arguments": '{"page":0}'}}]}}]},
             _make_chat_chunk(content="", finish_reason="tool_calls"),
         ]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "inspect page 0"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "page_get_objects", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "inspect page 0"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "page_get_objects", "description": "x"}}])
 
         assert result.get("error") is None
         assert result["finish_reason"] == "tool_calls"
@@ -411,83 +266,20 @@ class TestStreamingComplexDeltas:
     def test_stream_replays_two_signed_reasoning_blocks_separately(self):
         """OpenRouter streams with two signed reasoning.text blocks replay each block with its own signature."""
         chunks = [
-            {
-                "choices": [{
-                    "delta": {
-                        "role": "assistant",
-                        "reasoning": "First block",
-                        "reasoning_details": [
-                            {"type": "reasoning.text", "text": "First ", "format": "anthropic-claude-v1", "index": 0},
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "reasoning_details": [
-                            {"type": "reasoning.text", "text": "block", "format": "anthropic-claude-v1", "index": 0},
-                            {"type": "reasoning.text", "signature": "sig-0", "format": "anthropic-claude-v1", "index": 0},
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "reasoning": "Second block",
-                        "reasoning_details": [
-                            {"type": "reasoning.text", "text": "Second block", "format": "anthropic-claude-v1", "index": 1},
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "reasoning_details": [
-                            {"type": "reasoning.text", "signature": "sig-1", "format": "anthropic-claude-v1", "index": 1},
-                        ],
-                    },
-                }],
-            },
-            {
-                "choices": [{
-                    "delta": {
-                        "tool_calls": [
-                            {"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": "{}"}},
-                        ],
-                    },
-                }],
-            },
+            {"choices": [{"delta": {"role": "assistant", "reasoning": "First block", "reasoning_details": [{"type": "reasoning.text", "text": "First ", "format": "anthropic-claude-v1", "index": 0}]}}]},
+            {"choices": [{"delta": {"reasoning_details": [{"type": "reasoning.text", "text": "block", "format": "anthropic-claude-v1", "index": 0}, {"type": "reasoning.text", "signature": "sig-0", "format": "anthropic-claude-v1", "index": 0}]}}]},
+            {"choices": [{"delta": {"reasoning": "Second block", "reasoning_details": [{"type": "reasoning.text", "text": "Second block", "format": "anthropic-claude-v1", "index": 1}]}}]},
+            {"choices": [{"delta": {"reasoning_details": [{"type": "reasoning.text", "signature": "sig-1", "format": "anthropic-claude-v1", "index": 1}]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": "{}"}}]}}]},
             _make_chat_chunk(content="", finish_reason="tool_calls"),
         ]
         lines = _make_sse_lines(*chunks)
         client = LlmClient(self.config, self.ctx)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "think twice"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "think twice"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
 
-        expected = [
-            {
-                "type": "reasoning.text",
-                "text": "First block",
-                "format": "anthropic-claude-v1",
-                "index": 0,
-                "signature": "sig-0",
-            },
-            {
-                "type": "reasoning.text",
-                "text": "Second block",
-                "format": "anthropic-claude-v1",
-                "index": 1,
-                "signature": "sig-1",
-            },
-        ]
+        expected = [{"type": "reasoning.text", "text": "First block", "format": "anthropic-claude-v1", "index": 0, "signature": "sig-0"}, {"type": "reasoning.text", "text": "Second block", "format": "anthropic-claude-v1", "index": 1, "signature": "sig-1"}]
         assert result["reasoning_details"] == expected
         assert reasoning_replay_from_assistant_response(result) == {"reasoning_details": expected}
 
@@ -520,10 +312,7 @@ class TestStreamingHttpErrors:
         client._transport.get_connection = lambda: _mock_error_connection(404, "Not Found", json_error_body)
 
         with pytest.raises(Exception) as ctx:
-            client._run_streaming_loop(
-                "POST", "/v1/chat/completions", b"{}", {},
-                lambda t: None,
-            )
+            client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, lambda t: None)
         # `format_error_message` operates on the string for generic Exception,
         # meaning it outputs what `format_http_error_response` built, which is
         # "HTTP Error <status>: <reason>. <detail>"
@@ -534,10 +323,7 @@ class TestStreamingHttpErrors:
         client._transport.get_connection = lambda: _mock_error_connection(500, "Internal Server Error", plain_error_body)
 
         with pytest.raises(Exception) as ctx:
-            client._run_streaming_loop(
-                "POST", "/v1/chat/completions", b"{}", {},
-                lambda t: None,
-            )
+            client._run_streaming_loop("POST", "/v1/chat/completions", b"{}", {}, lambda t: None)
         assert str(ctx.value) == "HTTP Error 500 from AI Provider: Internal Server Error.\nProvider Response:\nInternal Server Error: Database Down"
 
 
@@ -547,19 +333,7 @@ def test_streaming_tool_calls_skip_redaction_when_debug_disabled(monkeypatch):
 
     import plugin.framework.client.llm_client as llm_client_mod
 
-    chunks = [
-        {
-            "choices": [{
-                "delta": {
-                    "role": "assistant",
-                    "tool_calls": [
-                        {"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": '{"a": 1}'}},
-                    ],
-                },
-            }],
-        },
-        _make_chat_chunk(content="", finish_reason="tool_calls"),
-    ]
+    chunks = [{"choices": [{"delta": {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "foo", "arguments": '{"a": 1}'}}]}}]}, _make_chat_chunk(content="", finish_reason="tool_calls")]
     lines = _make_sse_lines(*chunks)
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test", "request_timeout": 60}
 
@@ -577,21 +351,13 @@ def test_streaming_tool_calls_skip_redaction_when_debug_disabled(monkeypatch):
         client_logger.setLevel(logging.INFO)
         client = LlmClient(config, MagicMock())
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
         assert result.get("tool_calls") is not None
         assert redact_calls == []
 
         client_logger.setLevel(logging.DEBUG)
         client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
-        client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-        )
+        client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
         assert any(isinstance(c, list) and c and c[0].get("id") == "call_1" for c in redact_calls)
     finally:
         client_logger.setLevel(old_level)
@@ -643,13 +409,7 @@ def test_sync_all_phantom_tool_calls_do_not_return_tool_calls_finish_reason(monk
     phantom_calls = [{"id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}]
 
     client = LlmClient(config, MagicMock())
-    monkeypatch.setattr(
-        client,
-        "_exchange_json",
-        lambda *_a, **_kw: {
-            "choices": [{"message": {"role": "assistant", "content": "done", "tool_calls": phantom_calls}, "finish_reason": raw_finish}]
-        },
-    )
+    monkeypatch.setattr(client, "_exchange_json", lambda *_a, **_kw: {"choices": [{"message": {"role": "assistant", "content": "done", "tool_calls": phantom_calls}, "finish_reason": raw_finish}]})
     result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, stream=False)
     assert result["tool_calls"] is None
     assert result["finish_reason"] == "stop"
@@ -659,18 +419,7 @@ def test_sync_hermes_all_phantom_tool_calls_do_not_return_tool_calls_finish_reas
     """Hermes fallback parser output with only empty-name phantoms strips markup and returns tool_calls=None, finish_reason='stop'."""
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test-model", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
-    monkeypatch.setattr(
-        client,
-        "_exchange_json",
-        lambda *_a, **_kw: {
-            "choices": [
-                {
-                    "message": {"role": "assistant", "content": '<tool_call>{"name": "", "arguments": {}}</tool_call>'},
-                    "finish_reason": "stop",
-                }
-            ]
-        },
-    )
+    monkeypatch.setattr(client, "_exchange_json", lambda *_a, **_kw: {"choices": [{"message": {"role": "assistant", "content": '<tool_call>{"name": "", "arguments": {}}</tool_call>'}, "finish_reason": "stop"}]})
     result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, stream=False)
     assert result["tool_calls"] is None
     assert result["content"] == ""
@@ -684,18 +433,7 @@ def test_sync_all_phantom_tool_calls_allows_hermes_fallback(monkeypatch):
     monkeypatch.setattr(
         client,
         "_exchange_json",
-        lambda *_a, **_kw: {
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": '<tool_call>{"name": "lookup", "arguments": {"q": "x"}}</tool_call>',
-                        "tool_calls": [{"id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}],
-                    },
-                    "finish_reason": "stop",
-                }
-            ]
-        },
+        lambda *_a, **_kw: {"choices": [{"message": {"role": "assistant", "content": '<tool_call>{"name": "lookup", "arguments": {"q": "x"}}</tool_call>', "tool_calls": [{"id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}]}, "finish_reason": "stop"}]},
     )
     result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, stream=False)
     assert result["finish_reason"] == "tool_calls"
@@ -708,25 +446,10 @@ def test_sync_all_phantom_tool_calls_allows_hermes_fallback(monkeypatch):
 def test_stream_all_phantom_tool_calls_return_stop(raw_finish):
     """Streaming reply whose tool_calls are all empty-name phantoms returns tool_calls=None and finish_reason='stop'."""
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test", "request_timeout": 60}
-    lines = _make_sse_lines(
-        {
-            "choices": [{
-                "delta": {
-                    "tool_calls": [
-                        {"index": 0, "id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}
-                    ]
-                },
-                "finish_reason": raw_finish,
-            }]
-        }
-    )
+    lines = _make_sse_lines({"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}]}, "finish_reason": raw_finish}]})
     client = LlmClient(config, MagicMock())
     client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
-    result = client.stream_request_with_tools(
-        [{"role": "user", "content": "hi"}],
-        max_tokens=100,
-        tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}],
-    )
+    result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "foo", "description": "x"}}])
     assert result["tool_calls"] is None
     assert result["finish_reason"] == "stop"
 
@@ -735,35 +458,13 @@ def test_stream_debug_log_redacts_split_tool_call_arguments(caplog):
     """Streaming tool_calls debug log runs after coalescing so split secret JSON fragments are redacted."""
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test", "request_timeout": 60}
     lines = _make_sse_lines(
-        {
-            "choices": [{
-                "delta": {
-                    "tool_calls": [
-                        {"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": '{"api_key": "sk-ab'}}
-                    ]
-                },
-                "finish_reason": None,
-            }]
-        },
-        {
-            "choices": [{
-                "delta": {
-                    "tool_calls": [
-                        {"index": 1, "id": "", "type": "function", "function": {"name": "", "arguments": 'cdef"}'}}
-                    ]
-                },
-                "finish_reason": "tool_calls",
-            }]
-        },
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": '{"api_key": "sk-ab'}}]}, "finish_reason": None}]},
+        {"choices": [{"delta": {"tool_calls": [{"index": 1, "id": "", "type": "function", "function": {"name": "", "arguments": 'cdef"}'}}]}, "finish_reason": "tool_calls"}]},
     )
     client = LlmClient(config, MagicMock())
     client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
     with caplog.at_level(logging.DEBUG, logger="plugin.framework.client.llm_client"):
-        client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "f", "description": "x"}}],
-        )
+        client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "f", "description": "x"}}])
     records = [r for r in caplog.records if "accumulated tool_calls" in r.getMessage()]
     assert len(records) == 1
     msg = records[0].getMessage()
@@ -771,35 +472,15 @@ def test_stream_debug_log_redacts_split_tool_call_arguments(caplog):
     assert LOG_REDACT_SECRET_PLACEHOLDER in msg
 
 
-@pytest.mark.parametrize(
-    "native_tool_calls",
-    (
-        None,
-        [{"id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}],
-    ),
-)
+@pytest.mark.parametrize("native_tool_calls", (None, [{"id": "", "type": "function", "function": {"name": "", "arguments": "{}"}}]))
 def test_sync_length_truncated_hermes_markup_is_not_a_tool_call(monkeypatch, native_tool_calls):
     """A length-truncated reply with unclosed <tool_call> markup must not be parsed into a tool call."""
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test-model", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
-    message: dict[str, object] = {
-        "role": "assistant",
-        "content": 'ok <tool_call>{"name": "insert_text", "arguments": {"text": "half of the cla',
-    }
+    message: dict[str, object] = {"role": "assistant", "content": 'ok <tool_call>{"name": "insert_text", "arguments": {"text": "half of the cla'}
     if native_tool_calls is not None:
         message["tool_calls"] = native_tool_calls
-    monkeypatch.setattr(
-        client,
-        "_exchange_json",
-        lambda *_a, **_kw: {
-            "choices": [
-                {
-                    "message": message,
-                    "finish_reason": "length",
-                }
-            ]
-        },
-    )
+    monkeypatch.setattr(client, "_exchange_json", lambda *_a, **_kw: {"choices": [{"message": message, "finish_reason": "length"}]})
     result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, stream=False)
     assert result["tool_calls"] is None
     assert result["finish_reason"] == "length"
@@ -820,14 +501,7 @@ def _tool_image_history(with_image: bool) -> list[dict]:
     if with_image:
         messages += [
             {"role": "assistant", "content": None, "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "image_get", "arguments": "{}"}}]},
-            {
-                "role": "tool",
-                "tool_call_id": "c2",
-                "content": [
-                    {"type": "text", "text": "{\"image\":\"x\"}"},
-                    {"type": "image_url", "image_url": {"url": _PNG}},
-                ],
-            },
+            {"role": "tool", "tool_call_id": "c2", "content": [{"type": "text", "text": '{"image":"x"}'}, {"type": "image_url", "image_url": {"url": _PNG}}]},
         ]
     return messages
 
@@ -839,12 +513,7 @@ def _items(body: dict) -> list:
 
 def _chat_body(endpoint: str, model: str, *, with_image: bool) -> dict:
     client = LlmClient({"endpoint": endpoint, "api_key": "sk-test", "model": model}, MagicMock())
-    _method, _path, body, _headers = client.make_chat_request(
-        _tool_image_history(with_image),
-        max_tokens=50,
-        tools=_IMAGE_TOOLS,
-        prepend_dev_build_system_prefix=False,
-    )
+    _method, _path, body, _headers = client.make_chat_request(_tool_image_history(with_image), max_tokens=50, tools=_IMAGE_TOOLS, prepend_dev_build_system_prefix=False)
     return json.loads(body)
 
 
@@ -865,13 +534,7 @@ def _last_tool_result(messages: list) -> dict:
     return found
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "model"),
-    [
-        ("https://api.openai.com", "gpt-6"),
-        ("https://api.anthropic.com", "claude-sonnet-5-5"),
-    ],
-)
+@pytest.mark.parametrize(("endpoint", "model"), [("https://api.openai.com", "gpt-6"), ("https://api.anthropic.com", "claude-sonnet-5-5")])
 def test_tool_image_keeps_earlier_request_items_identical(endpoint: str, model: str) -> None:
     """A new tool-result image must not rewrite earlier request items.
 
@@ -909,28 +572,15 @@ def test_stream_usage_only_chunk_feeds_finish_log_cache_read(caplog):
     config = {"endpoint": "http://127.0.0.1:5000", "model": "test-model", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     chunks = [
-        {
-            "choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "f", "arguments": '{"a":'}}]}, "finish_reason": None}],
-            "usage": None,
-        },
-        {
-            "choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}, "finish_reason": "tool_calls"}],
-            "usage": None,
-        },
-        {
-            "choices": [],
-            "usage": {"prompt_tokens": 50, "completion_tokens": 3, "prompt_tokens_details": {"cached_tokens": 32}},
-        },
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "f", "arguments": '{"a":'}}]}, "finish_reason": None}], "usage": None},
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}, "finish_reason": "tool_calls"}], "usage": None},
+        {"choices": [], "usage": {"prompt_tokens": 50, "completion_tokens": 3, "prompt_tokens_details": {"cached_tokens": 32}}},
     ]
     lines = _make_sse_lines(*chunks)
     client._transport.get_connection = lambda: _mock_connection_with_sse_lines(lines)
 
     with caplog.at_level(logging.INFO, logger="plugin.framework.client.llm_client"):
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=100,
-            tools=[{"type": "function", "function": {"name": "f", "description": "x"}}],
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, tools=[{"type": "function", "function": {"name": "f", "description": "x"}}])
 
     assert result["tool_calls"][0]["function"]["arguments"] == '{"a":1}'
     assert result["finish_reason"] == "tool_calls"
@@ -942,33 +592,15 @@ def test_stream_usage_only_chunk_feeds_finish_log_cache_read(caplog):
 
 
 def test_sync_length_with_only_thinking_retries_once_at_low_effort(monkeypatch):
-    config = {
-        "endpoint": "https://api.anthropic.com/v1",
-        "api_key": "test-key",
-        "model": "claude-sonnet-5-5",
-        "reasoning_effort": "high",
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.anthropic.com/v1", "api_key": "test-key", "model": "claude-sonnet-5-5", "reasoning_effort": "high", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     bodies = []
-    responses = iter([
-        {
-            "id": "msg_1",
-            "type": "message",
-            "model": "claude-sonnet-5-5",
-            "content": [{"type": "thinking", "thinking": "", "signature": "x"}],
-            "stop_reason": "max_tokens",
-            "usage": {"output_tokens": 16384, "output_tokens_details": {"thinking_tokens": 16384}},
-        },
-        {
-            "id": "msg_2",
-            "type": "message",
-            "model": "claude-sonnet-5-5",
-            "content": [{"type": "text", "text": "done"}],
-            "stop_reason": "end_turn",
-            "usage": {"output_tokens": 5},
-        },
-    ])
+    responses = iter(
+        [
+            {"id": "msg_1", "type": "message", "model": "claude-sonnet-5-5", "content": [{"type": "thinking", "thinking": "", "signature": "x"}], "stop_reason": "max_tokens", "usage": {"output_tokens": 16384, "output_tokens_details": {"thinking_tokens": 16384}}},
+            {"id": "msg_2", "type": "message", "model": "claude-sonnet-5-5", "content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn", "usage": {"output_tokens": 5}},
+        ]
+    )
 
     def fake_exchange(_method, _path, body, _headers, **_kwargs):
         bodies.append(json.loads(body))
@@ -976,12 +608,7 @@ def test_sync_length_with_only_thinking_retries_once_at_low_effort(monkeypatch):
 
     monkeypatch.setattr(client, "_exchange_json", fake_exchange)
     caller_extra = {"keep": 1}
-    result = client.request_with_tools(
-        [{"role": "user", "content": "hi"}],
-        max_tokens=16384,
-        stream=False,
-        chat_extra=caller_extra,
-    )
+    result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=16384, stream=False, chat_extra=caller_extra)
 
     assert len(bodies) == 2
     assert bodies[0]["output_config"] == {"effort": "high"}
@@ -991,35 +618,17 @@ def test_sync_length_with_only_thinking_retries_once_at_low_effort(monkeypatch):
 
 
 def test_stream_length_with_only_reasoning_retries_once_at_low_effort(caplog):
-    config = {
-        "endpoint": "https://api.deepseek.com",
-        "api_key": "test-key",
-        "model": "deepseek-reasoner",
-        "reasoning_effort": "max",
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.deepseek.com", "api_key": "test-key", "model": "deepseek-reasoner", "reasoning_effort": "max", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     conns = [
-        _mock_connection_with_sse_lines(
-            _make_sse_lines(
-                {"choices": [{"delta": {"reasoning_content": "hmm"}, "finish_reason": None}]},
-                {"choices": [{"delta": {}, "finish_reason": "length"}]},
-            )
-        ),
-        _mock_connection_with_sse_lines(
-            _make_sse_lines(
-                {"choices": [{"delta": {"content": "done"}, "finish_reason": "stop"}]},
-            )
-        ),
+        _mock_connection_with_sse_lines(_make_sse_lines({"choices": [{"delta": {"reasoning_content": "hmm"}, "finish_reason": None}]}, {"choices": [{"delta": {}, "finish_reason": "length"}]})),
+        _mock_connection_with_sse_lines(_make_sse_lines({"choices": [{"delta": {"content": "done"}, "finish_reason": "stop"}]})),
     ]
     conns_iter = iter(conns)
     client._transport.get_connection = lambda: next(conns_iter)
 
     with caplog.at_level(logging.WARNING, logger="plugin.framework.client.llm_client"):
-        result = client.stream_request_with_tools(
-            [{"role": "user", "content": "hi"}],
-            max_tokens=16384,
-        )
+        result = client.stream_request_with_tools([{"role": "user", "content": "hi"}], max_tokens=16384)
 
     assert result["content"] == "done"
     first_body = json.loads(conns[0].request.call_args.kwargs["body"])
@@ -1030,18 +639,9 @@ def test_stream_length_with_only_reasoning_retries_once_at_low_effort(caplog):
     assert len(retry_warnings) == 1
 
 
-@pytest.mark.parametrize(
-    "case",
-    ["partial_content", "tool_call", "minimal", "low", "body_override", "stopped"],
-)
+@pytest.mark.parametrize("case", ["partial_content", "tool_call", "minimal", "low", "body_override", "stopped"])
 def test_no_low_effort_retry(monkeypatch, caplog, case: str):
-    config = {
-        "endpoint": "https://api.anthropic.com/v1",
-        "api_key": "test-key",
-        "model": "claude-sonnet-5-5",
-        "reasoning_effort": "high",
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.anthropic.com/v1", "api_key": "test-key", "model": "claude-sonnet-5-5", "reasoning_effort": "high", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     calls = 0
 
@@ -1056,14 +656,7 @@ def test_no_low_effort_retry(monkeypatch, caplog, case: str):
             content_blocks = [{"type": "tool_use", "id": "t1", "name": "f", "input": {}}]
         else:
             content_blocks = [{"type": "thinking", "thinking": "", "signature": "x"}]
-        return {
-            "id": "msg_1",
-            "type": "message",
-            "model": "claude-sonnet-5-5",
-            "content": content_blocks,
-            "stop_reason": "max_tokens",
-            "usage": {"output_tokens": 100},
-        }
+        return {"id": "msg_1", "type": "message", "model": "claude-sonnet-5-5", "content": content_blocks, "stop_reason": "max_tokens", "usage": {"output_tokens": 100}}
 
     monkeypatch.setattr(client, "_exchange_json", fake_exchange)
     kwargs = {"stream": False}
@@ -1084,21 +677,12 @@ def test_no_low_effort_retry(monkeypatch, caplog, case: str):
 def test_request_with_tools_pre_cancelled_without_api_key_returns_stop(stream: bool):
     from plugin.framework.send_cancellation import SendCancellation
 
-    config = {
-        "endpoint": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com/v1", "model": "gpt-4o-mini", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     cancel = SendCancellation()
     cancel.cancel()
 
-    result = client.request_with_tools(
-        [{"role": "user", "content": "hi"}],
-        max_tokens=100,
-        stream=stream,
-        cancel=cancel,
-    )
+    result = client.request_with_tools([{"role": "user", "content": "hi"}], max_tokens=100, stream=stream, cancel=cancel)
 
     assert result["finish_reason"] == "stop"
     assert result["content"] == ""
@@ -1107,30 +691,11 @@ def test_request_with_tools_pre_cancelled_without_api_key_returns_stop(stream: b
 
 
 def test_stream_completion_retries_thinking_only_reply_at_low_effort():
-    config = {
-        "endpoint": "https://api.anthropic.com/v1",
-        "api_key": "test-key",
-        "model": "claude-sonnet-5-5",
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.anthropic.com/v1", "api_key": "test-key", "model": "claude-sonnet-5-5", "request_timeout": 60}
     client = LlmClient(config, MagicMock())
     conns = [
-        _mock_connection_with_sse_lines(
-            _make_sse_lines(
-                {"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "hmm"}},
-                {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}},
-                {"type": "message_stop"},
-                done=False,
-            )
-        ),
-        _mock_connection_with_sse_lines(
-            _make_sse_lines(
-                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done"}},
-                {"type": "message_delta", "delta": {"stop_reason": "end_turn"}},
-                {"type": "message_stop"},
-                done=False,
-            )
-        ),
+        _mock_connection_with_sse_lines(_make_sse_lines({"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "hmm"}}, {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}}, {"type": "message_stop"}, done=False)),
+        _mock_connection_with_sse_lines(_make_sse_lines({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done"}}, {"type": "message_delta", "delta": {"stop_reason": "end_turn"}}, {"type": "message_stop"}, done=False)),
     ]
     conns_iter = iter(conns)
     client._transport.get_connection = lambda: next(conns_iter)

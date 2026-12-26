@@ -126,10 +126,7 @@ def test_alias_loader_preserves_package_path(tmp_path) -> None:
 def test_find_spec_failure_returns_none(monkeypatch) -> None:
     import importlib.util
 
-    uno_bootstrap.set_alias_authorizer(
-        lambda *args, **kwargs: True,
-        lambda fullname: True,
-    )
+    uno_bootstrap.set_alias_authorizer(lambda *args, **kwargs: True, lambda fullname: True)
 
     def fail_find(name: str):
         if name == "plugin.missing":

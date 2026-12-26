@@ -84,12 +84,7 @@ def strip_xlfn(text: str) -> str:
     return _XLFN_RE.sub("", text)
 
 
-def accepted(
-    opcodes: Sequence[int],
-    bad: int,
-    array_open: int | None,
-    array_seps: frozenset[int],
-) -> bool:
+def accepted(opcodes: Sequence[int], bad: int, array_open: int | None, array_seps: frozenset[int]) -> bool:
     """Return True when *opcodes* has no bad token and no stray array separator."""
     if bad in opcodes:
         return False
@@ -124,10 +119,7 @@ class FormulaDialects:
             return
         mapper = self._doc.createInstance("com.sun.star.sheet.FormulaOpCodeMapper")
         self._bad = int(mapper.getAvailableMappings(XL_ENGLISH, GROUP_SPECIAL)[SPECIAL_BAD].Token.OpCode)
-        seps = {
-            str(entry.Name): int(entry.Token.OpCode)
-            for entry in mapper.getAvailableMappings(XL_ENGLISH, GROUP_ARRAY_SEPARATORS)
-        }
+        seps = {str(entry.Name): int(entry.Token.OpCode) for entry in mapper.getAvailableMappings(XL_ENGLISH, GROUP_ARRAY_SEPARATORS)}
         self._array_open = seps.get("{")
         self._array_seps = frozenset(v for k, v in seps.items() if k in (";", ","))
 
@@ -178,11 +170,7 @@ class FormulaDialects:
             ref_pos = self._default_pos
         if self._clean(self._api, text, ref_pos):
             return text
-        for parser, candidate in (
-            (self._excel, strip_xlfn(text)),
-            (self._excel_refs, text),
-            (self._excel_ooo, strip_xlfn(text)),
-        ):
+        for parser, candidate in ((self._excel, strip_xlfn(text)), (self._excel_refs, text), (self._excel_ooo, strip_xlfn(text))):
             tokens = parser.parseFormula(candidate, ref_pos)
             if not accepted([int(t.OpCode) for t in tokens], self._bad, self._array_open, self._array_seps):
                 continue

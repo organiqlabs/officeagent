@@ -36,12 +36,7 @@ from plugin.calc.python.geometric_recalc import (
     reset_geometric_runtime_for_tests,
     save_geometric_registry_for_doc,
 )
-from plugin.calc.python.geometric_recalc_core import (
-    arg_overlaps_box,
-    formula_data_args,
-    rebuild_formula_with_data_args,
-    same_cell_ref,
-)
+from plugin.calc.python.geometric_recalc_core import arg_overlaps_box, formula_data_args, rebuild_formula_with_data_args, same_cell_ref
 from plugin.scripting.session_manager import calc_workbook_base_session_id
 
 
@@ -58,17 +53,7 @@ def _wb_doc(url: str = "file:///pipe.ods") -> object:
 def _eval_cell(doc: object, *, on_main: bool = True) -> CellContext:
     """The CellContext fields the strip reads, as build_cell_context sets them for a =PY() call from *doc*."""
     state = WorkbookState.for_doc(doc) if on_main else WorkbookState.known(doc)
-    return CellContext(
-        ctx=None,
-        on_main=on_main,
-        doc=doc,
-        state=state,
-        session_id=None,
-        init_kwargs={},
-        scoped_dir=None,
-        origin=None,
-        is_matrix=False,
-    )
+    return CellContext(ctx=None, on_main=on_main, doc=doc, state=state, session_id=None, init_kwargs={}, scoped_dir=None, origin=None, is_matrix=False)
 
 
 def _cell(addr: str, formula: str, code: str | None = None) -> GeometricCell:
@@ -78,30 +63,14 @@ def _cell(addr: str, formula: str, code: str | None = None) -> GeometricCell:
     return GeometricCell(address=addr, formula=formula, resolved_code=code)
 
 
-def _repair(
-    cells: list[GeometricCell],
-    records: dict[str, GeometricRecord] | None = None,
-    *,
-    sheet_name: str = "Sheet1",
-):
-    return compute_sheet_repair(
-        cells,
-        records,
-        sheet_name=sheet_name,
-    )
+def _repair(cells: list[GeometricCell], records: dict[str, GeometricRecord] | None = None, *, sheet_name: str = "Sheet1"):
+    return compute_sheet_repair(cells, records, sheet_name=sheet_name)
 
 
 def _safe_after_patches(cells: list[GeometricCell], result, workbook_key: str = WB) -> frozenset[EvalIndexKey]:
     patches, records = result
     patches_by_addr = {p.address: p.new_formula for p in patches}
-    patched = [
-        GeometricCell(
-            address=cell.address,
-            formula=patches_by_addr.get(cell.address, cell.formula),
-            resolved_code=cell.resolved_code,
-        )
-        for cell in cells
-    ]
+    patched = [GeometricCell(address=cell.address, formula=patches_by_addr.get(cell.address, cell.formula), resolved_code=cell.resolved_code) for cell in cells]
     return compute_eval_index(patched, records, workbook_key)
 
 
@@ -137,12 +106,7 @@ def test_one_cell_no_predecessor():
 
 
 def test_two_cells_append_predecessor():
-    result = _repair(
-        [
-            _cell("A1", '=PY("df = load()")'),
-            _cell("A2", '=PY("df = clean(df)")'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("df = load()")'), _cell("A2", '=PY("df = clean(df)")')])
     patches = _patch_map(result)
     assert "A1" not in patches
     assert patches["A2"].action == "append"
@@ -152,10 +116,7 @@ def test_two_cells_append_predecessor():
 
 
 def test_other_sheet_ref_is_not_a_local_cycle():
-    cells = [
-        _cell("A1", '=PY("x"; Sheet2.A2)'),
-        _cell("A2", '=PY("y")'),
-    ]
+    cells = [_cell("A1", '=PY("x"; Sheet2.A2)'), _cell("A2", '=PY("y")')]
     result = _repair(cells, sheet_name="Sheet1")
     patches = _patch_map(result)
     assert "A2" in patches
@@ -163,10 +124,7 @@ def test_other_sheet_ref_is_not_a_local_cycle():
 
 
 def test_quoted_same_sheet_ref_is_a_local_cycle():
-    cells = [
-        _cell("A1", '=PY("x"; \'Sheet1\'.A2)'),
-        _cell("A2", '=PY("y")'),
-    ]
+    cells = [_cell("A1", "=PY(\"x\"; 'Sheet1'.A2)"), _cell("A2", '=PY("y")')]
     result = _repair(cells, sheet_name="Sheet1")
     patches = _patch_map(result)
     assert "A2" not in patches
@@ -176,12 +134,7 @@ def test_quoted_same_sheet_ref_is_a_local_cycle():
 
 def test_reverse_ref_skips_attach_to_avoid_cycle():
     """A1 already names A2 — do not splice ;A1 onto A2 (Err:522)."""
-    result = _repair(
-        [
-            _cell("A1", '=PY("x = 1"; A2)'),
-            _cell("A2", '=PY("y = x")'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("x = 1"; A2)'), _cell("A2", '=PY("y = x")')])
     assert "A2" not in _patch_map(result)
     _patches, records = result
     assert "A2" not in records
@@ -189,13 +142,7 @@ def test_reverse_ref_skips_attach_to_avoid_cycle():
 
 def test_reverse_ref_removes_ours_field():
     """Ours ;A1 on A2 plus A1 naming A2 → remove-field so the cycle is not ours."""
-    result = _repair(
-        [
-            _cell("A1", '=PY("x = 1"; A2)'),
-            _cell("A2", '=PY("y = x"; A1)'),
-        ],
-        {"A2": GeometricRecord(predecessor="A1")},
-    )
+    result = _repair([_cell("A1", '=PY("x = 1"; A2)'), _cell("A2", '=PY("y = x"; A1)')], {"A2": GeometricRecord(predecessor="A1")})
     patches = _patch_map(result)
     assert patches["A2"].action == "remove"
     _patches, records = result
@@ -210,10 +157,7 @@ def test_expression_code_gets_no_predecessor():
 
 
 def test_expression_code_loses_recorded_predecessor():
-    result = _repair(
-        [_cell("A5", '=PY("x = 1")'), _cell("A6", "=PY(A1&B1;C1;A5)")],
-        {"A6": GeometricRecord(predecessor="A5")},
-    )
+    result = _repair([_cell("A5", '=PY("x = 1")'), _cell("A6", "=PY(A1&B1;C1;A5)")], {"A6": GeometricRecord(predecessor="A5")})
     patch_a6 = _patch_map(result)["A6"]
     assert patch_a6.action == "remove"
     assert patch_a6.new_formula == "=PY(A1&B1;C1)"
@@ -222,30 +166,19 @@ def test_expression_code_loses_recorded_predecessor():
 
 
 def test_expression_code_keeps_user_argument_when_record_does_not_match():
-    result = _repair(
-        [_cell("A5", '=PY("x = 1")'), _cell("A6", "=PY(A1&B1;C1)")],
-        {"A6": GeometricRecord(predecessor="A5")},
-    )
+    result = _repair([_cell("A5", '=PY("x = 1")'), _cell("A6", "=PY(A1&B1;C1)")], {"A6": GeometricRecord(predecessor="A5")})
     assert "A6" not in _patch_map(result)
 
 
 def test_pred_range_covering_successor_skips_attach():
-    result = _repair(
-        [
-            _cell("A1", '=PY("np.sum(data)"; A2:A5)'),
-            _cell("A2", '=PY("y = 1")'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("np.sum(data)"; A2:A5)'), _cell("A2", '=PY("y = 1")')])
     _patches, records = result
     assert "A2" not in records
     assert "A2" not in _patch_map(result)
 
 
 def test_pred_code_in_cell_ref_to_successor_skips_attach():
-    cells = [
-        GeometricCell("A1", "=PY(A2)", resolved_code="x = 1"),
-        _cell("A2", '=PY("y = x")'),
-    ]
+    cells = [GeometricCell("A1", "=PY(A2)", resolved_code="x = 1"), _cell("A2", '=PY("y = x")')]
     _patches, records = _repair(cells)
     assert "A2" not in records
 
@@ -253,9 +186,7 @@ def test_pred_code_in_cell_ref_to_successor_skips_attach():
 @pytest.mark.parametrize("chain_len", [3, 4])
 def test_reverse_ref_chain_skips_attach(chain_len: int):
     """A1 -> A{N}; A2..A{N-1} attach sequentially; A{N} must not attach (A1->A{N}->A{N-1}->...->A1 cycle)."""
-    cells = [_cell("A1", f'=PY("c1"; A{chain_len})')] + [
-        _cell(f"A{idx}", f'=PY("c{idx}")') for idx in range(2, chain_len + 1)
-    ]
+    cells = [_cell("A1", f'=PY("c1"; A{chain_len})')] + [_cell(f"A{idx}", f'=PY("c{idx}")') for idx in range(2, chain_len + 1)]
     result = _repair(cells)
     patches = _patch_map(result)
     for idx in range(2, chain_len):
@@ -270,11 +201,7 @@ def test_reverse_ref_chain_skips_attach(chain_len: int):
 
 def test_range_arg_3_cell_cycle_skips_attach():
     """A1 -> A2:A4 covers A2; A2 must not attach to A1."""
-    cells = [
-        _cell("A1", '=PY("x"; A2:A4)'),
-        _cell("A2", '=PY("y")'),
-        _cell("A3", '=PY("z")'),
-    ]
+    cells = [_cell("A1", '=PY("x"; A2:A4)'), _cell("A2", '=PY("y")'), _cell("A3", '=PY("z")')]
     result = _repair(cells)
     patches = _patch_map(result)
     assert "A2" not in patches
@@ -284,11 +211,7 @@ def test_range_arg_3_cell_cycle_skips_attach():
 
 def test_code_in_cell_3_cell_cycle_skips_attach():
     """A1 =PY(A3); A2 attaches to A1; A3 must not attach to A2."""
-    cells = [
-        GeometricCell("A1", "=PY(A3)", resolved_code="x = 1"),
-        _cell("A2", '=PY("y")'),
-        _cell("A3", '=PY("z")'),
-    ]
+    cells = [GeometricCell("A1", "=PY(A3)", resolved_code="x = 1"), _cell("A2", '=PY("y")'), _cell("A3", '=PY("z")')]
     result = _repair(cells)
     patches = _patch_map(result)
     assert "A2" in patches
@@ -299,12 +222,7 @@ def test_code_in_cell_3_cell_cycle_skips_attach():
 
 def test_diamond_still_attaches():
     """Diamond topology (no cycle): A1, A2(A1), A3(A1), A4(A2, A3) chaining sequentially."""
-    cells = [
-        _cell("A1", '=PY("a")'),
-        _cell("A2", '=PY("b"; A1)'),
-        _cell("A3", '=PY("c"; A1)'),
-        _cell("A4", '=PY("d")'),
-    ]
+    cells = [_cell("A1", '=PY("a")'), _cell("A2", '=PY("b"; A1)'), _cell("A3", '=PY("c"; A1)'), _cell("A4", '=PY("d")')]
     result = _repair(cells)
     patches = _patch_map(result)
     # A4 desired is A3; A3 reaches A1 (not A4), so A4 attaching to A3 does not cycle
@@ -314,12 +232,7 @@ def test_diamond_still_attaches():
 
 def test_acyclic_after_repair_dfs():
     """All repaired chains across arbitrary configurations produce acyclic graphs."""
-    cells = [
-        _cell("A1", '=PY("a"; A3)'),
-        _cell("A2", '=PY("b")'),
-        _cell("A3", '=PY("c")'),
-        _cell("A4", '=PY("d"; A1)'),
-    ]
+    cells = [_cell("A1", '=PY("a"; A3)'), _cell("A2", '=PY("b")'), _cell("A3", '=PY("c")'), _cell("A4", '=PY("d"; A1)')]
     result = _repair(cells)
     patches = _patch_map(result)
     formulas = {c.address: patches[c.address].new_formula if c.address in patches else c.formula for c in cells}
@@ -351,11 +264,7 @@ def test_acyclic_after_repair_dfs():
 
 
 def test_insert_in_middle_retargets_successor():
-    cells = [
-        _cell("A1", '=PY("a")'),
-        _cell("A2", '=PY("b")'),
-        _cell("A3", '=PY("c";A1)'),
-    ]
+    cells = [_cell("A1", '=PY("a")'), _cell("A2", '=PY("b")'), _cell("A3", '=PY("c";A1)')]
     records = {"A3": GeometricRecord(predecessor="A1")}
     result = _repair(cells, records)
     patches = _patch_map(result)
@@ -368,10 +277,7 @@ def test_insert_in_middle_retargets_successor():
 
 
 def test_delete_middle_retargets_successor():
-    cells = [
-        _cell("A1", '=PY("a")'),
-        _cell("A3", '=PY("c";A2)'),
-    ]
+    cells = [_cell("A1", '=PY("a")'), _cell("A3", '=PY("c";A2)')]
     records = {"A3": GeometricRecord(predecessor="A2")}
     result = _repair(cells, records)
     patches = _patch_map(result)
@@ -393,10 +299,7 @@ def test_delete_first_remove_field():
 
 
 def test_remove_field_is_idempotent():
-    first_patches, _first_records = _repair(
-        [_cell("A1", '=PY("x";Z9)')],
-        {"A1": GeometricRecord(predecessor="Z9")},
-    )
+    first_patches, _first_records = _repair([_cell("A1", '=PY("x";Z9)')], {"A1": GeometricRecord(predecessor="Z9")})
     stripped = first_patches[0].new_formula
     second_patches, second_records = _repair([_cell("A1", stripped)])
     assert first_patches[0].action == "remove"
@@ -405,29 +308,19 @@ def test_remove_field_is_idempotent():
 
 
 def test_reorder_retargets_to_new_previous():
-    cells = [
-        _cell("B1", '=PY("first")'),
-        _cell("A2", '=PY("second";C9)'),
-    ]
+    cells = [_cell("B1", '=PY("first")'), _cell("A2", '=PY("second";C9)')]
     records = {"A2": GeometricRecord(predecessor="C9")}
     result = _repair(cells, records)
     assert _patch_map(result)["A2"].new_formula == '=PY("second";B1)'
 
 
 def test_splice_no_args_appends():
-    result = _repair(
-        [_cell("A1", '=PY("x")'), _cell("A2", '=PY("y")')]
-    )
+    result = _repair([_cell("A1", '=PY("x")'), _cell("A2", '=PY("y")')])
     assert _patch_map(result)["A2"].new_formula == '=PY("y";A1)'
 
 
 def test_splice_preserves_user_range():
-    result = _repair(
-        [
-            _cell("A1", '=PY("x")'),
-            _cell("A2", '=PY("np.mean(data)";B1:B10)'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("x")'), _cell("A2", '=PY("np.mean(data)";B1:B10)')])
     patches, _records = result
     assert _patch_map(result)["A2"].new_formula == '=PY("np.mean(data)";B1:B10;A1)'
     assert formula_data_args(patches[0].new_formula) == ["B1:B10", "A1"]
@@ -435,26 +328,14 @@ def test_splice_preserves_user_range():
 
 @pytest.mark.parametrize("ref", ["A1", "$A$1"], ids=["relative", "absolute"])
 def test_already_correct_predecessor_is_noop(ref):
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("x")'),
-            _cell("A2", f'=PY("y";{ref})'),
-        ],
-        {"A2": GeometricRecord(predecessor="A1")},
-    )
+    patches, records = _repair([_cell("A1", '=PY("x")'), _cell("A2", f'=PY("y";{ref})')], {"A2": GeometricRecord(predecessor="A1")})
     assert patches == ()
     assert records["A2"].predecessor == "A1"
 
 
 def test_row_insert_move_rehomes_orphan_record():
     """Calc already adjusted A2→A3; leftover map key A2 must move to A3."""
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("a")'),
-            _cell("A3", '=PY("c";A1)'),
-        ],
-        {"A2": GeometricRecord(predecessor="A1")},
-    )
+    patches, records = _repair([_cell("A1", '=PY("a")'), _cell("A3", '=PY("c";A1)')], {"A2": GeometricRecord(predecessor="A1")})
     assert patches == ()
     assert records["A3"].predecessor == "A1"
     assert "A2" not in records
@@ -462,12 +343,7 @@ def test_row_insert_move_rehomes_orphan_record():
 
 def test_user_authored_previous_py_is_not_recorded():
     """§9.5: last==desired with no incoming record must stay unrecorded."""
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("a")'),
-            _cell("A3", '=PY("c";A1)'),
-        ]
-    )
+    patches, records = _repair([_cell("A1", '=PY("a")'), _cell("A3", '=PY("c";A1)')])
     assert patches == ()
     assert "A3" not in records
 
@@ -479,13 +355,7 @@ def test_unmatched_orphan_does_not_record_user_authored_cell():
     because we attached A2. ``orphans[0]`` must not record A3 when the pred does not match.
     A matching pred (A2→A1) is the row-insert rehome case, not this one.
     """
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("a")'),
-            _cell("A3", '=PY("c";A1)'),
-        ],
-        {"A2": GeometricRecord(predecessor="Z9")},
-    )
+    patches, records = _repair([_cell("A1", '=PY("a")'), _cell("A3", '=PY("c";A1)')], {"A2": GeometricRecord(predecessor="Z9")})
     assert patches == ()
     assert "A3" not in records
     assert "A2" not in records
@@ -493,17 +363,7 @@ def test_unmatched_orphan_does_not_record_user_authored_cell():
 
 def test_only_matching_orphan_rehomes_unmatched_is_dropped():
     """Two orphans: only the pred that equals desired may rehome; the other drops."""
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("a")'),
-            _cell("A3", '=PY("b";A1)'),
-            _cell("C1", '=PY("user";A3)'),
-        ],
-        {
-            "A2": GeometricRecord(predecessor="A1"),
-            "B9": GeometricRecord(predecessor="Z9"),
-        },
-    )
+    patches, records = _repair([_cell("A1", '=PY("a")'), _cell("A3", '=PY("b";A1)'), _cell("C1", '=PY("user";A3)')], {"A2": GeometricRecord(predecessor="A1"), "B9": GeometricRecord(predecessor="Z9")})
     assert patches == ()
     assert records["A3"].predecessor == "A1"
     assert "A2" not in records
@@ -516,9 +376,7 @@ def test_row_insert_chain_rehomes_all_keys(chain_len: int):
     """A1..A{N} shifted +1 row after A1; every attach record follows its cell."""
     # Row insert after A1 shifts A2.. down one, so old A(idx-1) is now A{idx} (except A1).
     shifted = [(idx, f"A{idx + 1}", "A1" if idx == 2 else f"A{idx}") for idx in range(2, chain_len + 1)]
-    cells = [_cell("A1", '=PY("c1")')] + [
-        _cell(addr, f'=PY("c{idx}";{pred})') for idx, addr, pred in shifted
-    ]
+    cells = [_cell("A1", '=PY("c1")')] + [_cell(addr, f'=PY("c{idx}";{pred})') for idx, addr, pred in shifted]
     incoming = {f"A{idx}": GeometricRecord(predecessor=f"A{idx - 1}") for idx in range(2, chain_len + 1)}
     patches, records = _repair(cells, incoming)
     assert patches == ()
@@ -534,48 +392,28 @@ def test_undo_stale_map_keeps_live_successor_record():
     desired A2 must not mark A3 homeless and steal its record onto A2 (pred A1
     == A2's desired). A3 keeps predecessor A2 with ``;A2`` in the formula.
     """
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("first")'),
-            _cell("A2", '=PY("mid";A1)'),
-            _cell("A3", '=PY("third";A2)'),
-        ],
-        {"A3": GeometricRecord(predecessor="A1")},
-    )
+    patches, records = _repair([_cell("A1", '=PY("first")'), _cell("A2", '=PY("mid";A1)'), _cell("A3", '=PY("third";A2)')], {"A3": GeometricRecord(predecessor="A1")})
     assert patches == ()
     assert records["A3"].predecessor == "A2"
     # Do not move A3's record onto A2. A2 has last==desired but no incoming
     # key (delete dropped it); inventing one is §9.5 user-authored ``;A1``.
     assert "A2" not in records
 
-    first_only = _repair(
-        [_cell("A3", '=PY("third";A2)')],
-        records,
-    )
+    first_only = _repair([_cell("A3", '=PY("third";A2)')], records)
     assert _patch_map(first_only)["A3"].action == "remove"
     _first_patches, first_records = first_only
     assert "A3" not in first_records
 
 
 def test_user_single_cell_data_is_appended_not_overwritten():
-    result = _repair(
-        [
-            _cell("A1", '=PY("x")'),
-            _cell("A2", '=PY("y";C5)'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("x")'), _cell("A2", '=PY("y";C5)')])
     assert _patch_map(result)["A2"].action == "append"
     assert _patch_map(result)["A2"].new_formula == '=PY("y";C5;A1)'
 
 
 def test_splice_preserves_absolute_user_data_ref():
     """Existing user args stay verbatim — attach must not strip $ from $C$5."""
-    result = _repair(
-        [
-            _cell("A1", '=PY("x")'),
-            _cell("A2", '=PY("y"; $C$5)'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("x")'), _cell("A2", '=PY("y"; $C$5)')])
     new = _patch_map(result)["A2"].new_formula
     assert "$C$5" in new
     assert formula_data_args(new) == ["$C$5", "A1"]
@@ -583,12 +421,7 @@ def test_splice_preserves_absolute_user_data_ref():
 
 def test_splice_quoted_code_skips_calc_sanitizer():
     """Geometric splice must not rewrite hand-written float( inside quotes."""
-    result = _repair(
-        [
-            _cell("A1", '=PY("x")'),
-            _cell("A2", '=PY("float(1)"; $C$5)'),
-        ]
-    )
+    result = _repair([_cell("A1", '=PY("x")'), _cell("A2", '=PY("float(1)"; $C$5)')])
     new = _patch_map(result)["A2"].new_formula
     assert "float(1)" in new
     assert "+0.0" not in new
@@ -647,12 +480,7 @@ def test_code_in_cell_splice_keeps_unquoted_ref():
 
 def test_code_in_cell_repair_and_resolved_source():
     source = "df = clean(df)"
-    result = _repair(
-        [
-            _cell("B1", '=PY("df = load()")'),
-            _cell("B2", "=PY($A$1; C1:C10)", source),
-        ]
-    )
+    result = _repair([_cell("B1", '=PY("df = load()")'), _cell("B2", "=PY($A$1; C1:C10)", source)])
     new = _patch_map(result)["B2"].new_formula
     assert new.startswith("=PY($A$1")
     assert '"$A$1"' not in new
@@ -660,13 +488,7 @@ def test_code_in_cell_repair_and_resolved_source():
     parts = PyFormula.parse('=PY("df = clean(df)")')
     assert parts is not None and parts.code == "df = clean(df)"
     key = _key(source, 2)
-    safe = _safe_after_patches(
-        [
-            _cell("B1", '=PY("df = load()")'),
-            _cell("B2", "=PY($A$1; C1:C10)", source),
-        ],
-        result,
-    )
+    safe = _safe_after_patches([_cell("B1", '=PY("df = load()")'), _cell("B2", "=PY($A$1; C1:C10)", source)], result)
     assert key in safe
 
 
@@ -688,24 +510,11 @@ def test_n_args_matches_split_python_addin_data_args_for_range_plus_1x1():
 
 def test_fill_down_unanimous_ours_is_strip_safe():
     code = "np.mean(data)"
-    result = _repair(
-        [
-            _cell("A1", f'=PY("{code}"; B1:B10)'),
-            _cell("A2", f'=PY("{code}"; B1:B10)'),
-            _cell("A3", f'=PY("{code}"; B1:B10)'),
-        ]
-    )
+    result = _repair([_cell("A1", f'=PY("{code}"; B1:B10)'), _cell("A2", f'=PY("{code}"; B1:B10)'), _cell("A3", f'=PY("{code}"; B1:B10)')])
     assert formula_data_args(_patch_map(result)["A2"].new_formula) == ["B1:B10", "A1"]
     assert formula_data_args(_patch_map(result)["A3"].new_formula) == ["B1:B10", "A2"]
     key = _key(code, 2)
-    safe = _safe_after_patches(
-        [
-            _cell("A1", f'=PY("{code}"; B1:B10)'),
-            _cell("A2", f'=PY("{code}"; B1:B10)'),
-            _cell("A3", f'=PY("{code}"; B1:B10)'),
-        ],
-        result,
-    )
+    safe = _safe_after_patches([_cell("A1", f'=PY("{code}"; B1:B10)'), _cell("A2", f'=PY("{code}"; B1:B10)'), _cell("A3", f'=PY("{code}"; B1:B10)')], result)
     assert key in safe
     col, pred = _mean_range_and_pred()
     replace_geometric_strip_safe(WB, safe)
@@ -719,10 +528,7 @@ def test_mixed_user_last_arg_poisons_the_triple():
     """Same (code, n_args=2), one ours and one not → neither is strip-safe."""
 
     code = "f"
-    cells = [
-        GeometricCell("A2", f'=PY("{code}"; B1:B10; A1)', code),
-        GeometricCell("A3", f'=PY("{code}"; B1:B10; C5)', code),
-    ]
+    cells = [GeometricCell("A2", f'=PY("{code}"; B1:B10; A1)', code), GeometricCell("A3", f'=PY("{code}"; B1:B10; C5)', code)]
     records = {"A2": GeometricRecord(predecessor="A1")}
     safe = compute_eval_index(cells, records, WB)
     mixed_key = _key(code, 2)
@@ -735,11 +541,7 @@ def test_mixed_user_last_arg_poisons_the_triple():
 
 def test_user_passed_previous_mixed_with_mapped_poisons():
     code = "f"
-    cells = [
-        _cell("A1", f'=PY("{code}")'),
-        _cell("A2", f'=PY("{code}"; A1)', code),
-        _cell("A3", f'=PY("{code}"; A2)', code),
-    ]
+    cells = [_cell("A1", f'=PY("{code}")'), _cell("A2", f'=PY("{code}"; A1)', code), _cell("A3", f'=PY("{code}"; A2)', code)]
     result = _repair(cells, {"A3": GeometricRecord(predecessor="A2")})
     # A2 last==desired, not ours → not recorded. A3 ours n_args=1. A2 n_args=1.
     key = _key(code, 1)
@@ -751,10 +553,7 @@ def test_user_passed_previous_mixed_with_mapped_poisons():
 
 
 def test_two_workbooks_unambiguous_false_no_strip():
-    cells = [
-        _cell("A1", '=PY("np.mean(data)"; B1:B10)'),
-        _cell("A2", '=PY("np.mean(data)"; B1:B10)'),
-    ]
+    cells = [_cell("A1", '=PY("np.mean(data)"; B1:B10)'), _cell("A2", '=PY("np.mean(data)"; B1:B10)')]
     result = _repair(cells)
     safe = _safe_after_patches(cells, result)
     assert _key("np.mean(data)", 2) in safe
@@ -777,17 +576,11 @@ def test_exact_100_without_truncated_is_chained():
 def test_notify_geometric_cap_hit_one_box_per_sheet_ui_thread_only():
     reset_geometric_runtime_for_tests()
     # Off-main returns False and must not swallow the later UI box for the same sheet.
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.chatbot.dialogs.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.chatbot.dialogs.msgbox") as mock_box:
         assert notify_geometric_cap_hit("ctx", "Sheet1", session_id="wb_test") is False
         mock_box.assert_not_called()
 
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.chatbot.dialogs.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.chatbot.dialogs.msgbox") as mock_box:
         assert notify_geometric_cap_hit("ctx", "Sheet1", session_id="wb_test")
         assert notify_geometric_cap_hit("ctx", "Sheet1", session_id="wb_test") is False
         assert notify_geometric_cap_hit("ctx", "Sheet2", session_id="wb_test")
@@ -823,23 +616,13 @@ def test_truncated_sheet_installs_empty_index_for_workbook(monkeypatch):
     sheet2.getCellByPosition(0, 0).setFormula('=PY("np.mean(data)"; B1:B10)')
     sheet2.getCellByPosition(0, 1).setFormula('=PY("np.mean(data)"; B1:B10)')
 
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     col, pred = _mean_range_and_pred()
-    with (
-        patch("plugin.doc.udprops.read_document_property", return_value=None),
-        patch("plugin.calc.python.geometric_recalc.set_document_property"),
-        patch("plugin.chatbot.dialogs.msgbox"),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    with patch("plugin.doc.udprops.read_document_property", return_value=None), patch("plugin.calc.python.geometric_recalc.set_document_property"), patch("plugin.chatbot.dialogs.msgbox"), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         reconcile("ctx", doc)
 
     assert _RUNTIME.strip_safe == frozenset()
-    assert (
-        maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc))
-        == [col, pred]
-    )
+    assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc)) == [col, pred]
 
 
 # ---------------------------------------------------------------------------
@@ -862,9 +645,7 @@ def test_load_and_save_geometric_registry(monkeypatch):
 
     def mock_get_prop(model, name, default=None):
         if name == GEOMETRIC_REGISTRY_PROP:
-            return json.dumps(
-                {"workbook_key": "calc:file:///geo.ods", "sheets": {"Sheet1": {"A2": "A1"}}}
-            )
+            return json.dumps({"workbook_key": "calc:file:///geo.ods", "sheets": {"Sheet1": {"A2": "A1"}}})
         return default
 
     def mock_set_prop(model, name, value):
@@ -906,9 +687,7 @@ def test_flag_on_attaches_all_sheets(monkeypatch):
     sheet2.getCellByPosition(0, 0).setFormula('=PY("c")')
     sheet2.getCellByPosition(0, 1).setFormula('=PY("d")')
     doc = CalcDocStub(sheets=[sheet1, sheet2], url="file:///multi-geo.ods")
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     reconcile("ctx", doc)
@@ -926,9 +705,7 @@ def test_after_save_attaches_predecessor(monkeypatch):
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     cell = sheet.getCellByPosition(0, 1)
     cell.setFormula('=PY("second")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     after_py_cell_save(doc, cell)
@@ -944,9 +721,7 @@ def test_flag_off_does_not_attach_on_save(monkeypatch):
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     cell = sheet.getCellByPosition(0, 1)
     cell.setFormula('=PY("second")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
     after_py_cell_save(doc, cell)
     assert cell.getFormula() == '=PY("second")'
 
@@ -959,9 +734,7 @@ def test_document_open_flag_on_reconciles(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("a")')
     sheet.getCellByPosition(0, 1).setFormula('=PY("b")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     maybe_geometric_on_document_open("ctx", doc)
@@ -996,15 +769,10 @@ def test_cap_hit_sheet_skipped_on_reconcile(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     for i in range(MAX_PYTHON_CELLS_FOUND + 1):
         sheet.getCellByPosition(0, i).setFormula(f'=PY("x{i}")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.chatbot.dialogs.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.chatbot.dialogs.msgbox") as mock_box:
         reconcile("ctx", doc)
         assert mock_box.call_count == 1
     # First two cells stay unchained (whole sheet skipped).
@@ -1023,15 +791,10 @@ def test_cap_hit_msgbox_persists_across_reconcile_without_shared_set(monkeypatch
         sheet1.getCellByPosition(0, i).setFormula(f'=PY("x{i}")')
         sheet2.getCellByPosition(0, i).setFormula(f'=PY("y{i}")')
     doc = CalcDocStub(sheets=[sheet1, sheet2], url="file:///cap-persist.ods")
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.chatbot.dialogs.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.chatbot.dialogs.msgbox") as mock_box:
         reconcile("ctx", doc)
         reconcile("ctx", doc)
         assert mock_box.call_count == 2
@@ -1042,10 +805,7 @@ def test_cap_hit_msgbox_persists_across_reconcile_without_shared_set(monkeypatch
         assert "Data" in bodies
 
     _reset_geo()
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.chatbot.dialogs.msgbox") as mock_box,
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.chatbot.dialogs.msgbox") as mock_box:
         reconcile("ctx", doc)
         assert mock_box.call_count == 2
 
@@ -1128,10 +888,7 @@ def test_mixed_poison_neither_strips():
 def test_no_caller_doc_no_strip_at_eval():
     _reset_geo()
     col, pred = _mean_range_and_pred()
-    replace_geometric_strip_safe(
-        "calc:file:///a.ods",
-        frozenset({_key("np.mean(data)", 2, "calc:file:///a.ods")}),
-    )
+    replace_geometric_strip_safe("calc:file:///a.ods", frozenset({_key("np.mean(data)", 2, "calc:file:///a.ods")}))
     assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(None)) == [col, pred]
 
 
@@ -1146,9 +903,7 @@ def test_two_workbooks_ui_thread_doc_still_strips():
     col, pred = _mean_range_and_pred()
     replace_geometric_strip_safe(sid, frozenset({_key("np.mean(data)", 2, sid)}))
     with patch("plugin.framework.queue_executor.main.is_current", return_value=True):
-        assert maybe_strip_geometric_eval_args(
-            "np.mean(data)", [col, pred], _eval_cell(doc)
-        ) == [col]
+        assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc)) == [col]
 
 
 def test_two_workbooks_off_main_doc_does_not_strip():
@@ -1172,9 +927,7 @@ def test_isolated_caller_doc_strips():
 
     _reset_geo()
     doc = CalcDocStub(url="file:///iso-strip.ods")
-    with patch(
-        "plugin.scripting.session_manager.python_session_mode", return_value="isolated"
-    ):
+    with patch("plugin.scripting.session_manager.python_session_mode", return_value="isolated"):
         sid = calc_workbook_base_session_id(doc)
     col, pred = _mean_range_and_pred()
     replace_geometric_strip_safe(sid, frozenset({_key("np.mean(data)", 2, sid)}))
@@ -1193,18 +946,10 @@ def test_ensure_strip_index_empty_registry_skips_discovery(monkeypatch):
     wk = calc_workbook_base_session_id(doc)
     replace_geometric_strip_safe(wk, frozenset({_key("seeded", 1, wk)}))
 
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
     mock_discover = MagicMock()
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.discover_python_cells_on_sheet",
-        mock_discover,
-    )
-    with (
-        patch("plugin.doc.udprops.read_document_property", lambda _doc, _name, default=None: None),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.discover_python_cells_on_sheet", mock_discover)
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, _name, default=None: None), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
 
     assert mock_discover.call_count == 0
@@ -1222,21 +967,8 @@ def test_ensure_strip_index_hydrates_from_udprop():
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("x = 41")')
     sheet.getCellByPosition(0, 2).setFormula('=PY("x";A1)')
-    payload = json.dumps(
-        {
-            "workbook_key": "calc:file:///hydrate-geo.ods",
-            "sheets": {"Sheet1": {"A3": "A1"}},
-        }
-    )
-    with (
-        patch(
-            "plugin.doc.udprops.read_document_property",
-            lambda _doc, name, default=None: (
-                payload if name == GEOMETRIC_REGISTRY_PROP else default
-            ),
-        ),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    payload = json.dumps({"workbook_key": "calc:file:///hydrate-geo.ods", "sheets": {"Sheet1": {"A3": "A1"}}})
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert maybe_strip_geometric_eval_args("x", [((41.0,),)], _eval_cell(doc)) == []
 
@@ -1257,32 +989,14 @@ def test_flag_off_rebuilds_nonempty_strip_index_and_keeps_user_data(monkeypatch)
     sheet.getCellByPosition(0, 1).setFormula('=PY("np.mean(data)"; B1:B10; A1)')
     sheet.getCellByPosition(0, 2).setFormula('=PY("np.mean(data)"; B1:B10; C5)')
     wk = calc_workbook_base_session_id(doc)
-    payload = json.dumps(
-        {
-            "workbook_key": wk,
-            "sheets": {"Sheet1": {"A2": "A1"}},
-        }
-    )
+    payload = json.dumps({"workbook_key": wk, "sheets": {"Sheet1": {"A2": "A1"}}})
     replace_geometric_strip_safe(wk, frozenset({_key("np.mean(data)", 2, wk)}))
     col, pred = _mean_range_and_pred()
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
-    with (
-        patch(
-            "plugin.doc.udprops.read_document_property",
-            lambda _doc, name, default=None: (
-                payload if name == GEOMETRIC_REGISTRY_PROP else default
-            ),
-        ),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert _key("np.mean(data)", 2, wk) not in _RUNTIME.strip_safe
-        assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc)) == [
-            col,
-            pred,
-        ]
+        assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc)) == [col, pred]
 
 
 def test_flag_off_nonempty_index_still_strips_unanimous_leftover(monkeypatch):
@@ -1296,29 +1010,11 @@ def test_flag_off_nonempty_index_still_strips_unanimous_leftover(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 1).setFormula('=PY("np.mean(data)"; B1:B10; A1)')
     wk = calc_workbook_base_session_id(doc)
-    payload = json.dumps(
-        {
-            "workbook_key": wk,
-            "sheets": {"Sheet1": {"A2": "A1"}},
-        }
-    )
-    replace_geometric_strip_safe(
-        wk,
-        frozenset({_key("np.mean(data)", 2, wk), EvalIndexKey(wk, "stale", 2)}),
-    )
+    payload = json.dumps({"workbook_key": wk, "sheets": {"Sheet1": {"A2": "A1"}}})
+    replace_geometric_strip_safe(wk, frozenset({_key("np.mean(data)", 2, wk), EvalIndexKey(wk, "stale", 2)}))
     col, pred = _mean_range_and_pred()
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
-    with (
-        patch(
-            "plugin.doc.udprops.read_document_property",
-            lambda _doc, name, default=None: (
-                payload if name == GEOMETRIC_REGISTRY_PROP else default
-            ),
-        ),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert EvalIndexKey(wk, "stale", 2) not in _RUNTIME.strip_safe
         assert _key("np.mean(data)", 2, wk) in _RUNTIME.strip_safe
@@ -1334,13 +1030,8 @@ def test_flag_on_keeps_nonempty_strip_index_until_reconcile(monkeypatch):
     wk = calc_workbook_base_session_id(doc)
     seeded = frozenset({_key("np.mean(data)", 2, wk)})
     replace_geometric_strip_safe(wk, seeded)
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
-    with (
-        patch("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-    ):
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
+    with patch("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
     assert _RUNTIME.strip_safe == seeded
 
@@ -1358,13 +1049,8 @@ def test_ensure_strip_index_off_main_is_noop(monkeypatch: pytest.MonkeyPatch):
     seeded_records = {(wk, "Sheet1", "A1"): GeometricRecord(predecessor="")}
     _RUNTIME.records.update(seeded_records)
     # With the flag on, the early return on seeded strip_safe would mask the on_main guard.
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
-    with (
-        patch("plugin.doc.udprops.read_document_property") as mock_get_prop,
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
+    with patch("plugin.doc.udprops.read_document_property") as mock_get_prop, patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         cell = _eval_cell(doc, on_main=False)
         assert cell.state is not None
         ensure_geometric_strip_index_for_eval(cell)
@@ -1404,15 +1090,8 @@ def test_mixed_same_code_n_args_overpoisons_other_range():
     range_a = ((1.0,), (2.0,), (3.0,))
     range_b = ((10.0,), (20.0,), (30.0,))
     pred = ((0.0,),)
-    cells = [
-        GeometricCell("A2", f'=PY("{code}"; B1:B10; A1)', code),
-        GeometricCell("A3", f'=PY("{code}"; B1:B10; C5)', code),
-        GeometricCell("D2", f'=PY("{code}"; C1:C10; D1)', code),
-    ]
-    records = {
-        "A2": GeometricRecord(predecessor="A1"),
-        "D2": GeometricRecord(predecessor="D1"),
-    }
+    cells = [GeometricCell("A2", f'=PY("{code}"; B1:B10; A1)', code), GeometricCell("A3", f'=PY("{code}"; B1:B10; C5)', code), GeometricCell("D2", f'=PY("{code}"; C1:C10; D1)', code)]
+    records = {"A2": GeometricRecord(predecessor="A1"), "D2": GeometricRecord(predecessor="D1")}
     safe = compute_eval_index(cells, records, WB)
     assert _key(code, 2) not in safe
     replace_geometric_strip_safe(WB, safe)
@@ -1438,9 +1117,7 @@ def test_data_value_edit_still_strips():
 def test_flag_off_still_strips_leftover_attached_arg(monkeypatch):
     """§9.4: flag-off leaves leftover refs; strip must still drop the last arg."""
     _reset_geo()
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
     col, pred = _mean_range_and_pred()
     replace_geometric_strip_safe(WB, frozenset({_key("np.mean(data)", 2)}))
     assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(_wb_doc())) == [col]
@@ -1468,19 +1145,14 @@ def test_strip_safe_snapshot_is_rebound_not_mutated():
 def test_dispatcher_debounce_coalesces_two_modifies(monkeypatch):
     from types import SimpleNamespace
 
-    from plugin.calc.python.sheet_modify import (
-        dispatch_sheet_modified,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import dispatch_sheet_modified, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
     reset_sheet_modify_runtime_for_tests()
     doc = CalcDocStub(url="file:///debounce-geo.ods")
     sheet = doc.getSheets().getByName("Sheet1")
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
 
@@ -1494,10 +1166,7 @@ def test_dispatcher_debounce_coalesces_two_modifies(monkeypatch):
 
 
 def test_dispatcher_flag_off_does_not_rewrite(monkeypatch):
-    from plugin.calc.python.sheet_modify import (
-        flush_sheet_modify_pass_for_tests,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import flush_sheet_modify_pass_for_tests, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
@@ -1506,18 +1175,13 @@ def test_dispatcher_flag_off_does_not_rewrite(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     sheet.getCellByPosition(0, 1).setFormula('=PY("second")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
     flush_sheet_modify_pass_for_tests("ctx", doc, sheet)
     assert sheet.getCellByPosition(0, 1).getFormula() == '=PY("second")'
 
 
 def test_dispatcher_insert_retargets_successor(monkeypatch):
-    from plugin.calc.python.sheet_modify import (
-        flush_sheet_modify_pass_for_tests,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import flush_sheet_modify_pass_for_tests, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
@@ -1526,9 +1190,7 @@ def test_dispatcher_insert_retargets_successor(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     sheet.getCellByPosition(0, 2).setFormula('=PY("third")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     flush_sheet_modify_pass_for_tests("ctx", doc, sheet)
@@ -1548,10 +1210,7 @@ def test_dispatcher_insert_retargets_successor(monkeypatch):
 
 
 def test_dispatcher_delete_first_removes_field(monkeypatch):
-    from plugin.calc.python.sheet_modify import (
-        flush_sheet_modify_pass_for_tests,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import flush_sheet_modify_pass_for_tests, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
@@ -1560,9 +1219,7 @@ def test_dispatcher_delete_first_removes_field(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     sheet.getCellByPosition(0, 1).setFormula('=PY("second")')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     flush_sheet_modify_pass_for_tests("ctx", doc, sheet)
@@ -1578,10 +1235,7 @@ def test_dispatcher_reentrancy_skips_nested_schedule(monkeypatch):
     from types import SimpleNamespace
 
     from plugin.calc.python import geometric_recalc as geo
-    from plugin.calc.python.sheet_modify import (
-        dispatch_sheet_modified,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import dispatch_sheet_modified, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
@@ -1590,9 +1244,7 @@ def test_dispatcher_reentrancy_skips_nested_schedule(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     geo._RUNTIME.repairing = True
     try:
-        dispatch_sheet_modified(
-            "ctx", "Sheet1", SimpleNamespace(Source=sheet), doc
-        )
+        dispatch_sheet_modified("ctx", "Sheet1", SimpleNamespace(Source=sheet), doc)
         state = WorkbookState.for_doc(doc)
         assert state is not None
         assert "sheet:Sheet1" not in state.debounce.pending_for_tests()
@@ -1602,10 +1254,7 @@ def test_dispatcher_reentrancy_skips_nested_schedule(monkeypatch):
 
 def test_data_edit_rebuilds_strip_safe_index(monkeypatch):
     """A data-edit that changes the PY list must rebuild unanimous-ours."""
-    from plugin.calc.python.sheet_modify import (
-        flush_sheet_modify_pass_for_tests,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import flush_sheet_modify_pass_for_tests, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     _reset_geo()
@@ -1614,9 +1263,7 @@ def test_data_edit_rebuilds_strip_safe_index(monkeypatch):
     sheet = doc.getSheets().getByName("Sheet1")
     sheet.getCellByPosition(0, 0).setFormula('=PY("np.mean(data)"; B1:B10)')
     sheet.getCellByPosition(0, 1).setFormula('=PY("np.mean(data)"; B1:B10)')
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
     flush_sheet_modify_pass_for_tests("ctx", doc, sheet)
@@ -1632,10 +1279,7 @@ def test_data_edit_rebuilds_strip_safe_index(monkeypatch):
 
 def test_ensure_listener_is_idempotent(monkeypatch):
     from tests.calc.python.calc_workbook_test_access import reset_calc_workbook_states
-    from plugin.calc.python.sheet_modify import (
-        ensure_sheet_modify_listener,
-        reset_sheet_modify_runtime_for_tests,
-    )
+    from plugin.calc.python.sheet_modify import ensure_sheet_modify_listener, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     reset_sheet_modify_runtime_for_tests()
@@ -1651,12 +1295,7 @@ def test_ensure_listener_is_idempotent(monkeypatch):
 
 def test_repair_one_sheet_reconciles_unapplied_patches_bug1(monkeypatch):
     """BUG 1: _repair_one_sheet must only keep records for patches actually applied."""
-    from plugin.calc.python.geometric_recalc import (
-        _repair_one_sheet,
-        records_for_sheet,
-        replace_records_for_sheet,
-        reset_geometric_runtime_for_tests,
-    )
+    from plugin.calc.python.geometric_recalc import _repair_one_sheet, records_for_sheet, replace_records_for_sheet, reset_geometric_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     reset_geometric_runtime_for_tests()
@@ -1729,11 +1368,7 @@ def test_compute_eval_index_requires_last_arg_equals_predecessor_bug2():
 def test_save_geometric_registry_skips_when_unchanged(monkeypatch):
     """save_geometric_registry_for_doc should not call set_document_property when payload matches."""
     import json
-    from plugin.calc.python.geometric_recalc import (
-        save_geometric_registry_for_doc,
-        replace_records_for_sheet,
-        reset_geometric_runtime_for_tests,
-    )
+    from plugin.calc.python.geometric_recalc import save_geometric_registry_for_doc, replace_records_for_sheet, reset_geometric_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     reset_geometric_runtime_for_tests()
@@ -1744,14 +1379,8 @@ def test_save_geometric_registry_skips_when_unchanged(monkeypatch):
     expected_payload = json.dumps({"sheets": {"Sheet1": {"A2": "A1"}}})
     set_calls = []
 
-    monkeypatch.setattr(
-        "plugin.doc.udprops.read_document_property",
-        lambda _doc, prop, default=None: expected_payload if prop == GEOMETRIC_REGISTRY_PROP else default,
-    )
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.set_document_property",
-        lambda _doc, prop, val: set_calls.append((prop, val)),
-    )
+    monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda _doc, prop, default=None: expected_payload if prop == GEOMETRIC_REGISTRY_PROP else default)
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda _doc, prop, val: set_calls.append((prop, val)))
 
     load_geometric_registry_for_doc(doc, wk)
     save_geometric_registry_for_doc(doc, wk)
@@ -1792,10 +1421,7 @@ def test_flag_on_reconciles_focused_calc_document(monkeypatch):
     monkeypatch.setattr(geometric_recalc._RUNTIME, "last_flag", False)
     monkeypatch.setattr(geometric_recalc, "geometric_flag_enabled", lambda: True)
 
-    with (
-        patch("plugin.calc.python.geometric_recalc.focused_calc_document", return_value=doc),
-        patch("plugin.calc.python.geometric_recalc.reconcile") as mock_reconcile,
-    ):
+    with patch("plugin.calc.python.geometric_recalc.focused_calc_document", return_value=doc), patch("plugin.calc.python.geometric_recalc.reconcile") as mock_reconcile:
         _on_geometric_config_changed(ctx=ctx)
 
     mock_reconcile.assert_called_once_with(ctx, doc)
@@ -1810,10 +1436,7 @@ def test_flag_on_without_calc_document_does_nothing(monkeypatch):
     monkeypatch.setattr(geometric_recalc._RUNTIME, "last_flag", False)
     monkeypatch.setattr(geometric_recalc, "geometric_flag_enabled", lambda: True)
 
-    with (
-        patch("plugin.calc.python.geometric_recalc.focused_calc_document", return_value=None),
-        patch("plugin.calc.python.geometric_recalc.reconcile") as mock_reconcile,
-    ):
+    with patch("plugin.calc.python.geometric_recalc.focused_calc_document", return_value=None), patch("plugin.calc.python.geometric_recalc.reconcile") as mock_reconcile:
         _on_geometric_config_changed(ctx=ctx)
 
     mock_reconcile.assert_not_called()
@@ -1828,9 +1451,7 @@ def test_unreadable_sheet_name_is_not_attached(monkeypatch):
     sheet.getCellByPosition(0, 0).setFormula('=PY("first")')
     sheet.getCellByPosition(0, 1).setFormula('=PY("second")')
     sheet.setName("")
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: True)
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", lambda *_a, **_k: None)
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda *_a, **_k: None)
 
@@ -1850,33 +1471,17 @@ def test_geometric_unregistered_py_525_gate(monkeypatch, on_gha: bool) -> None:
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
     else:
         monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    cell = SimpleNamespace(
-        getError=lambda: 525,
-        getValue=lambda: 0.0,
-        getFormula=lambda: '=py("x_geo_live = 41")',
-    )
+    cell = SimpleNamespace(getError=lambda: 525, getValue=lambda: 0.0, getFormula=lambda: '=py("x_geo_live = 41")')
     if on_gha:
         with pytest.raises(AssertionError):
-            geo_uno._skip_if_py_unregistered(
-                cell, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable"
-            )
+            geo_uno._skip_if_py_unregistered(cell, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable")
     else:
-        assert (
-            geo_uno._skip_if_py_unregistered(
-                cell, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable"
-            )
-            is True
-        )
+        assert geo_uno._skip_if_py_unregistered(cell, test_name="test_geometric_shared_kernel_a3_reads_a1_f9_stable") is True
 
 
 def test_open_column_data_arg_prevents_cycle_attach():
     """A predecessor whose whole-column data arg covers the successor yields no attach patch."""
-    patches, records = _repair(
-        [
-            _cell("A1", '=PY("first"; B:B)'),
-            _cell("B1", '=PY("second")'),
-        ],
-    )
+    patches, records = _repair([_cell("A1", '=PY("first"; B:B)'), _cell("B1", '=PY("second")')])
     assert patches == ()
     assert records == {}
 
@@ -1898,10 +1503,7 @@ def test_arg_overlaps_box():
 def test_failed_geometric_registry_read_is_not_overwritten(monkeypatch: pytest.MonkeyPatch):
     """A failed read leaves the workbook unloaded so save_geometric_registry_for_doc does not overwrite it."""
     import json
-    from plugin.calc.python.geometric_recalc import (
-        records_for_sheet,
-        reset_geometric_runtime_for_tests,
-    )
+    from plugin.calc.python.geometric_recalc import records_for_sheet, reset_geometric_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub
 
     reset_geometric_runtime_for_tests()
@@ -1917,10 +1519,7 @@ def test_failed_geometric_registry_read_is_not_overwritten(monkeypatch: pytest.M
         return stored_payload if prop == GEOMETRIC_REGISTRY_PROP else default
 
     monkeypatch.setattr("plugin.doc.udprops.read_document_property", _read_prop)
-    monkeypatch.setattr(
-        "plugin.calc.python.geometric_recalc.set_document_property",
-        lambda _doc, prop, val: set_calls.append((prop, val)),
-    )
+    monkeypatch.setattr("plugin.calc.python.geometric_recalc.set_document_property", lambda _doc, prop, val: set_calls.append((prop, val)))
 
     load_geometric_registry_for_doc(doc, wk)
     save_geometric_registry_for_doc(doc, wk)
@@ -1992,10 +1591,7 @@ def test_flag_on_saved_from_worker_reconciles_on_ui_thread(tmp_path, monkeypatch
         assert not worker.is_alive()
 
         monkeypatch.setattr("plugin.calc.python.geometric_recalc.focused_calc_document", lambda _ctx: doc)
-        monkeypatch.setattr(
-            "plugin.calc.python.geometric_recalc.reconcile",
-            lambda ctx, d: reconcile_calls.append((ctx, d)),
-        )
+        monkeypatch.setattr("plugin.calc.python.geometric_recalc.reconcile", lambda ctx, d: reconcile_calls.append((ctx, d)))
         with patch("plugin.framework.config.get_ctx", return_value=ui_ctx):
             main.process_queue()
 

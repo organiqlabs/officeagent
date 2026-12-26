@@ -18,10 +18,7 @@ import pytest
 
 from plugin.framework.client.llm_client import LlmClient
 
-from plugin.framework.client.request_controls import (
-    reset_host_pacing_for_tests,
-    reset_local_unverified_hosts_for_tests,
-)
+from plugin.framework.client.request_controls import reset_host_pacing_for_tests, reset_local_unverified_hosts_for_tests
 from plugin.framework.errors import NetworkError
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.tests.testing_utils import MockContext, create_mock_http_response
@@ -33,19 +30,13 @@ _RUN_BG_PATCH = "plugin.framework.worker_pool.run_in_background"
 
 
 def _sse_content_lines(*parts: str) -> list[bytes]:
-    lines = [f'data: {json.dumps({"choices": [{"delta": {"content": p}}]})}'.encode() for p in parts]
+    lines = [f"data: {json.dumps({'choices': [{'delta': {'content': p}}]})}".encode() for p in parts]
     lines.append(b"data: [DONE]")
     return lines
 
 
 def _client() -> LlmClient:
-    config = {
-        "endpoint": "https://api.openai.com",
-        "api_key": "sk-test-key",
-        "model": "gpt-4o",
-        "temperature": 0.7,
-        "request_timeout": 60,
-    }
+    config = {"endpoint": "https://api.openai.com", "api_key": "sk-test-key", "model": "gpt-4o", "temperature": 0.7, "request_timeout": 60}
     return LlmClient(config, MockContext(), register_with_send=False)
 
 
@@ -66,10 +57,7 @@ def _sync_run_in_background(fn: Callable[[], object], **kwargs: object) -> objec
 
 @contextmanager
 def _patched_http(setup: Callable[[MagicMock], None]) -> Iterator[MagicMock]:
-    with (
-        patch(_HTTPS_PATCH) as mock_https,
-        patch(_RUN_BG_PATCH, _sync_run_in_background),
-    ):
+    with patch(_HTTPS_PATCH) as mock_https, patch(_RUN_BG_PATCH, _sync_run_in_background):
         setup(mock_https)
         yield mock_https
 
@@ -96,9 +84,7 @@ def test_stop_hammer_four_phases() -> None:
         try:
             if phase == 0:
                 client.stop()
-                with _patched_http(
-                    lambda mock_https: setattr(mock_https, "return_value", MagicMock())
-                ) as mock_https:
+                with _patched_http(lambda mock_https: setattr(mock_https, "return_value", MagicMock())) as mock_https:
                     mock_conn = mock_https.return_value
 
                     def _track_request(*args: object, **kwargs: object) -> None:
@@ -152,11 +138,7 @@ def test_stop_hammer_four_phases() -> None:
                 return
 
             if phase == 2:
-                busy = create_mock_http_response(
-                    429,
-                    json_data={"error": {"message": "overloaded"}},
-                    reason="Too Many Requests",
-                )
+                busy = create_mock_http_response(429, json_data={"error": {"message": "overloaded"}}, reason="Too Many Requests")
                 wait_started = Event()
 
                 def _backoff(*args: object, **kwargs: object) -> float:
@@ -168,11 +150,7 @@ def test_stop_hammer_four_phases() -> None:
                     return False
 
                 with (
-                    _patched_http(
-                        lambda mock_https: setattr(
-                            mock_https, "return_value", _conn_with_response(busy)
-                        )
-                    ) as mock_https,
+                    _patched_http(lambda mock_https: setattr(mock_https, "return_value", _conn_with_response(busy))) as mock_https,
                     patch("plugin.framework.client.http_transport.backoff_delay_sec", side_effect=_backoff),
                     patch("plugin.framework.client.http_transport.wait_abortable", side_effect=_wait_with_signal),
                     patch("plugin.framework.client.request_controls.wait_abortable", side_effect=_wait_with_signal),
@@ -189,21 +167,10 @@ def test_stop_hammer_four_phases() -> None:
                     seen.append(text)
                     client.stop()
 
-                resp = create_mock_http_response(
-                    sse_lines=_sse_content_lines("one", "two"),
-                    iter_side_effect=ConnectionResetError("reset after stop"),
-                )
+                resp = create_mock_http_response(sse_lines=_sse_content_lines("one", "two"), iter_side_effect=ConnectionResetError("reset after stop"))
 
-                with _patched_http(
-                    lambda mock_https: setattr(
-                        mock_https, "return_value", _conn_with_response(resp)
-                    )
-                ) as mock_https:
-                    result = client.stream_request_with_tools(
-                        messages=messages,
-                        max_tokens=50,
-                        append_callback=_on_content,
-                    )
+                with _patched_http(lambda mock_https: setattr(mock_https, "return_value", _conn_with_response(resp))) as mock_https:
+                    result = client.stream_request_with_tools(messages=messages, max_tokens=50, append_callback=_on_content)
                     assert seen == ["one"]
                     assert result["content"] == "one"
                     assert result["finish_reason"] == "stop"
@@ -221,17 +188,8 @@ def test_stop_hammer_four_phases() -> None:
                 resp = create_mock_http_response(sse_lines=[])
                 resp.__iter__.return_value = _tool_iter()
 
-                with _patched_http(
-                    lambda mock_https: setattr(
-                        mock_https, "return_value", _conn_with_response(resp)
-                    )
-                ) as mock_https:
-                    result = client.stream_request_with_tools(
-                        messages=messages,
-                        max_tokens=50,
-                        tools=[{"type": "function", "function": {"name": "get_weather"}}],
-                        cancel=scope,
-                    )
+                with _patched_http(lambda mock_https: setattr(mock_https, "return_value", _conn_with_response(resp))) as mock_https:
+                    result = client.stream_request_with_tools(messages=messages, max_tokens=50, tools=[{"type": "function", "function": {"name": "get_weather"}}], cancel=scope)
                     assert result["finish_reason"] == "stop"
                     assert result.get("tool_calls") is None
                     assert client.stopped() is False
@@ -260,18 +218,10 @@ def test_stop_hammer_four_phases() -> None:
 
     client = _client()
     try:
-        resp = create_mock_http_response(
-            sse_lines=[f'data: {json.dumps({"choices": [{"delta": {"content": "x"}}]})}'.encode()],
-            iter_side_effect=ConnectionResetError("drop"),
-        )
-        with _patched_http(
-            lambda mock_https: setattr(mock_https, "return_value", _conn_with_response(resp))
-        ):
+        resp = create_mock_http_response(sse_lines=[f"data: {json.dumps({'choices': [{'delta': {'content': 'x'}}]})}".encode()], iter_side_effect=ConnectionResetError("drop"))
+        with _patched_http(lambda mock_https: setattr(mock_https, "return_value", _conn_with_response(resp))):
             with pytest.raises(NetworkError) as err:
-                client.stream_request_with_tools(
-                    messages=[{"role": "user", "content": "Hi"}],
-                    max_tokens=50,
-                )
+                client.stream_request_with_tools(messages=[{"role": "user", "content": "Hi"}], max_tokens=50)
         assert err.value.code == "CONNECTION_LOST"
     finally:
         _teardown_client(client)

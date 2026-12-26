@@ -50,12 +50,7 @@ def test_insert_inline_at_cursor_paints_ruby_instead_of_gluing_the_reading():
     hit_cur.getString.return_value = "漢字"
     m = re.match(r"\[\[WA-RUBY:([a-zA-Z0-9]+):(\d+)\]\]", "[[WA-RUBY:abc123:0]]")
     assert m is not None
-    with patch.object(html_import, "insert_html_fragment_at_cursor") as frag, \
-         patch.object(
-             field_restore,
-             "find_tokens",
-             side_effect=lambda _t, prefix, _re, **_kw: [(hit_cur, m)] if prefix.startswith("[[WA-RUBY:") else [],
-         ):
+    with patch.object(html_import, "insert_html_fragment_at_cursor") as frag, patch.object(field_restore, "find_tokens", side_effect=lambda _t, prefix, _re, **_kw: [(hit_cur, m)] if prefix.startswith("[[WA-RUBY:") else []):
         html_insert.insert_inline_at_cursor(MagicMock(), MagicMock(), cursor, "<ruby>漢字<rt>かんじ</rt></ruby>")
     imported = frag.call_args.args[1]
     assert imported.startswith("<body>[[WA-RUBY:") and imported.endswith(":0]]漢字")
@@ -68,14 +63,8 @@ def test_insert_inline_at_cursor_reports_unapplied_para():
 
     cursor = MagicMock()
     cursor.getText.return_value.getString.return_value = ""
-    with patch.object(html_import, "insert_html_fragment_at_cursor"), \
-         patch.object(field_restore, "find_tokens", return_value=[]):
-        report = html_insert.insert_inline_at_cursor(
-            MagicMock(),
-            MagicMock(),
-            cursor,
-            '<span data-lo-para="text-align:center">x</span>',
-        )
+    with patch.object(html_import, "insert_html_fragment_at_cursor"), patch.object(field_restore, "find_tokens", return_value=[]):
+        report = html_insert.insert_inline_at_cursor(MagicMock(), MagicMock(), cursor, '<span data-lo-para="text-align:center">x</span>')
     assert report.unapplied_para == ["text-align"]
 
 
@@ -106,11 +95,7 @@ def test_insert_content_at_position_two_ranges_clears_non_collapsed_range():
     model.getCurrentController.return_value = controller
     model.getText.return_value.createTextCursor.return_value = MagicMock()
 
-    with patch(
-        "plugin.writer.html_import.insert_mixed_or_plain_html"
-    ), patch(
-        "plugin.writer.html_insert.raise_if_range_hosts_nested_table",
-    ):
+    with patch("plugin.writer.html_import.insert_mixed_or_plain_html"), patch("plugin.writer.html_insert.raise_if_range_hosts_nested_table"):
         insert_content_at_position(model, MagicMock(), "<p>hi</p>", "selection")
 
     rng0.setString.assert_not_called()
@@ -205,12 +190,7 @@ def test_insert_content_at_position_nested_table_is_not_appended_at_end():
     model.getCurrentController.return_value = controller
     model.getText.return_value.createTextCursor.return_value = body_cursor
 
-    with patch(
-        "plugin.writer.html_import.insert_mixed_or_plain_html"
-    ) as mock_insert, patch(
-        "plugin.writer.html_insert.raise_if_range_hosts_nested_table",
-        side_effect=ToolExecutionError("nested tables"),
-    ):
+    with patch("plugin.writer.html_import.insert_mixed_or_plain_html") as mock_insert, patch("plugin.writer.html_insert.raise_if_range_hosts_nested_table", side_effect=ToolExecutionError("nested tables")):
         with pytest.raises(ToolExecutionError, match="nested tables"):
             insert_content_at_position(model, MagicMock(), "<p>hi</p>", "selection")
     mock_insert.assert_not_called()
@@ -234,11 +214,7 @@ def test_insert_content_at_position_clear_failure_is_not_moved_to_end():
     model.getCurrentController.return_value = controller
     model.getText.return_value.createTextCursor.return_value = body_cursor
 
-    with patch(
-        "plugin.writer.html_import.insert_mixed_or_plain_html"
-    ) as mock_insert, patch(
-        "plugin.writer.html_insert.raise_if_range_hosts_nested_table",
-    ):
+    with patch("plugin.writer.html_import.insert_mixed_or_plain_html") as mock_insert, patch("plugin.writer.html_insert.raise_if_range_hosts_nested_table"):
         with pytest.raises(RuntimeError, match="clear failed"):
             insert_content_at_position(model, MagicMock(), "<p>hi</p>", "selection")
     mock_insert.assert_not_called()
@@ -316,7 +292,6 @@ def test_insert_content_at_position_caret_routing(content, at_start, at_end, exp
 
 
 def test_insert_inline_at_cursor_plain_decodes_complete_entities():
-
     model = MagicMock()
     cursor = MagicMock()
     text = cursor.getText.return_value
@@ -325,14 +300,7 @@ def test_insert_inline_at_cursor_plain_decodes_complete_entities():
     text.insertString.assert_called_once_with(cursor, "R$5 &sect 2o <b>", False)
 
 
-@pytest.mark.parametrize(
-    "at_start,at_end,expected_path",
-    [
-        (False, False, "after"),
-        (False, True, "after"),
-        (True, False, "import"),
-    ],
-)
+@pytest.mark.parametrize("at_start,at_end,expected_path", [(False, False, "after"), (False, True, "after"), (True, False, "import")])
 def test_insert_content_at_position_caret_block_applies_styles(at_start, at_end, expected_path):
     rng = MagicMock()
     rng_text = MagicMock()

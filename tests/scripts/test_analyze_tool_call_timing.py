@@ -49,13 +49,7 @@ def test_normal_two_round_turn(tmp_path: Path, capsys: pytest.CaptureFixture[str
 def test_comma_and_dot_millisecond_separators(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Both comma and dot millisecond separators in timestamps parse correctly."""
     log_file = tmp_path / "dot_ms.log"
-    _write_log(
-        log_file,
-        [
-            "2026-10-25 10:00:00.123 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 2 messages to API...",
-            "2026-10-25 10:00:01.123 | plugin.framework.client.llm_client | INFO | streaming_loop: [DONE] received",
-        ],
-    )
+    _write_log(log_file, ["2026-10-25 10:00:00.123 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 2 messages to API...", "2026-10-25 10:00:01.123 | plugin.framework.client.llm_client | INFO | streaming_loop: [DONE] received"])
     assert analyze(log_file) == 0
     out = capsys.readouterr().out
     assert "T1 = 1.00 s (API/stream)" in out
@@ -64,13 +58,7 @@ def test_comma_and_dot_millisecond_separators(tmp_path: Path, capsys: pytest.Cap
 def test_out_of_order_physical_lines(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Out-of-order physical log lines are sorted by chronological timestamp."""
     log_file = tmp_path / "unordered.log"
-    _write_log(
-        log_file,
-        [
-            "2026-10-25 10:00:02,000 | plugin.framework.client.llm_client | INFO | streaming_loop: [DONE] received",
-            "2026-10-25 10:00:00,000 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 1 messages to API...",
-        ],
-    )
+    _write_log(log_file, ["2026-10-25 10:00:02,000 | plugin.framework.client.llm_client | INFO | streaming_loop: [DONE] received", "2026-10-25 10:00:00,000 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 1 messages to API..."])
     assert analyze(log_file) == 0
     out = capsys.readouterr().out
     assert "Round 0: send at 10:00:00.000 -> stream end at 10:00:02.000  =>  T1 = 2.00 s (API/stream)" in out
@@ -79,13 +67,7 @@ def test_out_of_order_physical_lines(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_missing_done_marker_with_stream_finished(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """When [DONE] is missing, 'LLM response stream finished:' still ends the round."""
     log_file = tmp_path / "finished.log"
-    _write_log(
-        log_file,
-        [
-            "2026-10-25 10:00:00,000 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 2 messages to API...",
-            "2026-10-25 10:00:02,500 | plugin.framework.client.llm_client | INFO | LLM response stream finished: provider='anthropic'",
-        ],
-    )
+    _write_log(log_file, ["2026-10-25 10:00:00,000 | plugin.chatbot.tool_loop | DEBUG | Tool loop round 0: sending 2 messages to API...", "2026-10-25 10:00:02,500 | plugin.framework.client.llm_client | INFO | LLM response stream finished: provider='anthropic'"])
     assert analyze(log_file) == 0
     out = capsys.readouterr().out
     assert "T1 = 2.50 s (API/stream)" in out
@@ -108,9 +90,7 @@ def test_duplicate_identical_lines_collapse(tmp_path: Path, capsys: pytest.Captu
     assert out.count("Round 0:") == 1
 
 
-def test_session_restart_prints_new_session_and_no_spanning_t2(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_session_restart_prints_new_session_and_no_spanning_t2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Session restart (0, 1, 0, 1) prints 'new session' and suppresses T2 across sessions."""
     log_file = tmp_path / "restart.log"
     _write_log(

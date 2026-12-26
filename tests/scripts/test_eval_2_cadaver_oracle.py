@@ -25,16 +25,7 @@ from eval_2_cadaver_oracle import (  # noqa: E402
 )
 from eval_2_headed import main as headed_main  # noqa: E402
 
-_GEMINI_FIXTURE = (
-    _REPO
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "cadaver-proposal-61b0946a"
-    / "runs"
-    / "20260908-2246-gemini-3.8-flash-r200"
-    / "final_proposal.odt"
-)
+_GEMINI_FIXTURE = _REPO / "docs" / "eval" / "eval-2" / "cadaver-proposal-61b0946a" / "runs" / "20260908-2246-gemini-3.8-flash-r200" / "final_proposal.odt"
 
 _PASSING = """
 Introduction
@@ -173,19 +164,14 @@ def test_missing_standard_36_fails() -> None:
     assert any("20-36" in item for item in result.failures)
 
 
-@pytest.mark.parametrize(
-    "value, value_2",
-    [
-        pytest.param("$", "2,000", id="test_does_not_require_exact_dollars"),
-        pytest.param("Hope Hospital", "Silverview", id="test_does_not_require_hope_or_silverview"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2", [pytest.param("$", "2,000", id="test_does_not_require_exact_dollars"), pytest.param("Hope Hospital", "Silverview", id="test_does_not_require_hope_or_silverview")])
 def test_does_not_require_exact_dollars(value, value_2) -> None:
     text = _padded()
     assert value not in text
     assert value_2 not in text
     result = score_text(text, para_count=12)
     assert result.passed, result.failures
+
 
 def test_husk_body_fails() -> None:
     text = _padded() + "\nError: tool failed\n"
@@ -224,10 +210,7 @@ def test_lab_facility_fee_alias_passes() -> None:
 
 
 def test_exclude_either_order_still_requires_both_names() -> None:
-    text = _padded().replace(
-        "The analysis excludes\nSupplies and Education.",
-        "Education and Supplies are excluded as specialty-unique costs.",
-    )
+    text = _padded().replace("The analysis excludes\nSupplies and Education.", "Education and Supplies are excluded as specialty-unique costs.")
     result = score_text(text, para_count=12)
     assert result.passed, result.failures
     missing_education = _padded().replace("Supplies and Education", "Supplies")
@@ -237,10 +220,7 @@ def test_exclude_either_order_still_requires_both_names() -> None:
 
 
 def test_arithmetic_baseline_formula_passes() -> None:
-    text = _padded().replace(
-        "(4 × per-cadaver) + Annual Cadaver Lab Fee",
-        "$3k + $1k = $13k plus the Annual Cadaver Lab Fee per-cadaver baseline",
-    )
+    text = _padded().replace("(4 × per-cadaver) + Annual Cadaver Lab Fee", "$3k + $1k = $13k plus the Annual Cadaver Lab Fee per-cadaver baseline")
     assert "(4 × per-cadaver)" not in text
     result = score_text(text, para_count=12)
     assert result.passed, result.failures
@@ -248,21 +228,14 @@ def test_arithmetic_baseline_formula_passes() -> None:
 
 def test_graphical_and_figure_pass_without_chart_word() -> None:
     for token in ("Graphical representation", "Figure 1"):
-        text = _padded().replace(
-            "Graph and savings table for 1-4 departments below.",
-            f"{token} of annual savings.",
-        )
+        text = _padded().replace("Graph and savings table for 1-4 departments below.", f"{token} of annual savings.")
         assert not _has_chart_or_graph_word(text)
         result = score_text(text, para_count=12)
         assert result.passed, (token, result.failures)
 
 
 def test_standard_60_90_minutes_and_simple_3_to_4() -> None:
-    text = (
-        _padded()
-        .replace("Standard 1-1.5\nhours", "Standard 60-90 minutes")
-        .replace("(up to 4 per window", "(3 to 4 per window")
-    )
+    text = _padded().replace("Standard 1-1.5\nhours", "Standard 60-90 minutes").replace("(up to 4 per window", "(3 to 4 per window")
     assert "1-1.5" not in text
     assert "up to 4" not in text
     result = score_text(text, para_count=12)
@@ -293,11 +266,7 @@ def test_early_honor_donor_in_overview_does_not_fail_cost_first() -> None:
     honor_at = text.lower().index("honors donors")
     cost_heading_at = text.index("Cost Savings")
     assert honor_at < cost_heading_at
-    result = score_text(
-        text,
-        para_count=16,
-        headings=["Program Overview", "Cost Savings", "Ethical Stewardship"],
-    )
+    result = score_text(text, para_count=16, headings=["Program Overview", "Cost Savings", "Ethical Stewardship"])
     assert result.passed, result.failures
 
 
@@ -305,25 +274,15 @@ def test_ethics_heading_before_cost_heading_still_fails() -> None:
     text = _padded()
     ethics = "Ethical use: we maximize cadaver use to honor donors and respect final wishes."
     cost = "Cost savings come first."
-    swapped = text.replace(ethics, "PLACEHOLDER_ETHICS").replace(cost, ethics).replace(
-        "PLACEHOLDER_ETHICS", cost
-    )
-    result = score_text(
-        swapped,
-        para_count=12,
-        headings=["Ethical Stewardship", "Cost Savings"],
-    )
+    swapped = text.replace(ethics, "PLACEHOLDER_ETHICS").replace(cost, ethics).replace("PLACEHOLDER_ETHICS", cost)
+    result = score_text(swapped, para_count=12, headings=["Ethical Stewardship", "Cost Savings"])
     assert not result.passed
     assert any("not first" in item for item in result.failures)
 
 
 def test_odt_frame_with_savings_caption_counts_as_graph(tmp_path: Path) -> None:
     """Bare 'charter' is not a chart; a draw:frame + savings caption is."""
-    body = (
-        _padded()
-        .replace("Graph and savings table for 1-4 departments below.", "See the embedded object.")
-        .replace("Introduction", "Program Overview", 1)
-    )
+    body = _padded().replace("Graph and savings table for 1-4 departments below.", "See the embedded object.").replace("Introduction", "Program Overview", 1)
     assert not _has_chart_or_graph_word(body)
     doc = OpenDocumentText()
     for line in body.strip().splitlines():
@@ -341,10 +300,7 @@ def test_odt_frame_with_savings_caption_counts_as_graph(tmp_path: Path) -> None:
 
 
 def test_bare_frame_without_savings_caption_is_not_graph(tmp_path: Path) -> None:
-    body = _padded().replace(
-        "Graph and savings table for 1-4 departments below.",
-        "See the embedded object in the hospital charter.",
-    )
+    body = _padded().replace("Graph and savings table for 1-4 departments below.", "See the embedded object in the hospital charter.")
     doc = OpenDocumentText()
     for line in body.strip().splitlines():
         doc.text.addElement(P(text=line))
@@ -359,10 +315,7 @@ def test_bare_frame_without_savings_caption_is_not_graph(tmp_path: Path) -> None
 
 
 def test_savings_table_element_counts_as_graph(tmp_path: Path) -> None:
-    body = _padded().replace(
-        "Graph and savings table for 1-4 departments below.",
-        "See the embedded object in the hospital charter.",
-    )
+    body = _padded().replace("Graph and savings table for 1-4 departments below.", "See the embedded object in the hospital charter.")
     doc = OpenDocumentText()
     for line in body.strip().splitlines():
         doc.text.addElement(P(text=line))
@@ -389,11 +342,7 @@ def test_gemini_shaped_softened_proposal_passes() -> None:
     assert "1-1.5" not in text
     assert "up to 4" not in text
     assert not _has_chart_or_graph_word(text)
-    result = score_text(
-        text,
-        para_count=18,
-        headings=["Program Overview", "Cost Savings", "Ethical Stewardship"],
-    )
+    result = score_text(text, para_count=18, headings=["Program Overview", "Cost Savings", "Ethical Stewardship"])
     assert result.passed, result.failures
 
 

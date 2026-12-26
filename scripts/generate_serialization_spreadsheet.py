@@ -13,6 +13,7 @@ Input area: two side-by-side groups of up to 5 columns × 5 rows (``col_1``…``
 Usage (from repo root):
     python scripts/generate_serialization_spreadsheet.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -96,17 +97,7 @@ class SheetLayout:
 
     def header(self) -> list[str]:
         col_names = [f"col_{i + 1}" for i in range(self.max_input_cols)]
-        return [
-            "test_id",
-            "description",
-            "tags",
-            *col_names,
-            "calc_oracle",
-            "compare_pass_fail",
-            "expected",
-            "notes",
-            "python_formula",
-        ]
+        return ["test_id", "description", "tags", *col_names, "calc_oracle", "compare_pass_fail", "expected", "notes", "python_formula"]
 
 
 def group_col_start(group_index: int) -> int:
@@ -155,14 +146,7 @@ def data_ranges_for_case(case: SerializationCase, data_top: int) -> list[str]:
     return ranges
 
 
-def _calc_oracle_formula(
-    case: SerializationCase,
-    data_ranges: list[str],
-    block_top: int,
-    *,
-    primary_nrows: int,
-    primary_ncols: int,
-) -> str:
+def _calc_oracle_formula(case: SerializationCase, data_ranges: list[str], block_top: int, *, primary_nrows: int, primary_ncols: int) -> str:
     if not data_ranges:
         if case.expected is not None and case.mode != "error":
             return str(case.expected)
@@ -180,9 +164,7 @@ def _calc_oracle_formula(
             return f"=INDEX({primary_range}{_ARG_SEP}1)"
         return f"=INDEX({primary_range}{_ARG_SEP}1{_ARG_SEP}1)"
     if case.calc_oracle == "MULT2":
-        return (
-            f"=INDEX({primary_range}{_ARG_SEP}ROW()-{block_top - 1}{_ARG_SEP}COLUMN()-{COL_INPUT_START})*2"
-        )
+        return f"=INDEX({primary_range}{_ARG_SEP}ROW()-{block_top - 1}{_ARG_SEP}COLUMN()-{COL_INPUT_START})*2"
     if case.calc_oracle == "IDENTITY":
         return f"=INDEX({primary_range}{_ARG_SEP}ROW()-{block_top - 1}{_ARG_SEP}COLUMN()-{COL_INPUT_START})"
     if case.expected is not None and case.mode != "error":
@@ -217,10 +199,7 @@ def _compare_formula(layout: SheetLayout, case: SerializationCase, formula_row: 
     calc_col = calc_col_letter(layout.col_calc_oracle)
     py_col = calc_col_letter(layout.col_python_formula)
     if case.mode == "matrix":
-        return (
-            f"matrix: Ctrl+Shift+Enter over 4x4 block in {py_col}; "
-            f"each cell should match {calc_col}"
-        )
+        return f"matrix: Ctrl+Shift+Enter over 4x4 block in {py_col}; each cell should match {calc_col}"
     calc_cell = f"{calc_col}{formula_row}"
     py_cell = f"{py_col}{formula_row}"
     if case.mode == "error":
@@ -244,13 +223,7 @@ def block_rows(layout: SheetLayout, case: SerializationCase, block_top: int) -> 
     header[COL_TEST_ID] = case.id
     header[COL_DESCRIPTION] = case.description
     header[COL_TAGS] = ",".join(case.tags)
-    header[layout.col_calc_oracle] = _calc_oracle_formula(
-        case,
-        data_ranges,
-        data_top,
-        primary_nrows=primary_nrows,
-        primary_ncols=primary_ncols,
-    )
+    header[layout.col_calc_oracle] = _calc_oracle_formula(case, data_ranges, data_top, primary_nrows=primary_nrows, primary_ncols=primary_ncols)
     header[layout.col_compare] = _compare_formula(layout, case, block_top)
     header[layout.col_expected] = str(case.expected if case.expected is not None else case.expected_error_substr or "")
     header[layout.col_notes] = case.notes
@@ -286,16 +259,7 @@ def ordered_cases() -> list[SerializationCase]:
 
 
 def _column_widths(layout: SheetLayout) -> dict[int, float]:
-    widths: dict[int, float] = {
-        COL_TEST_ID: 14,
-        COL_DESCRIPTION: 36,
-        COL_TAGS: 18,
-        layout.col_calc_oracle: 22,
-        layout.col_compare: 28,
-        layout.col_expected: 12,
-        layout.col_notes: 30,
-        layout.col_python_formula: 48,
-    }
+    widths: dict[int, float] = {COL_TEST_ID: 14, COL_DESCRIPTION: 36, COL_TAGS: 18, layout.col_calc_oracle: 22, layout.col_compare: 28, layout.col_expected: 12, layout.col_notes: 30, layout.col_python_formula: 48}
     for i in range(layout.max_input_cols):
         widths[COL_INPUT_START + i] = 4
     return widths
@@ -361,10 +325,7 @@ def _ensure_xlsx_python_fn_uppercase(path: Path) -> None:
                 data = zin.read(info.filename)
                 if info.filename.startswith("xl/") and info.filename.endswith(".xml"):
                     text = data.decode("utf-8")
-                    text = _OOXML_PYTHON_FORMULA_RE.sub(
-                        rf"\1\2{_CALC_PYTHON_FN}(",
-                        text,
-                    )
+                    text = _OOXML_PYTHON_FORMULA_RE.sub(rf"\1\2{_CALC_PYTHON_FN}(", text)
                     data = text.encode("utf-8")
                 zout.writestr(info, data)
     path.write_bytes(buf.getvalue())
@@ -486,10 +447,7 @@ def generate_all(output_dir: Path) -> None:
     cases = ordered_cases()
     layout = write_combined_xlsx(output_dir / "serialization_tests.xlsx", cases)
     _write_readme(output_dir / "serialization_tests.README.md", layout)
-    print(
-        f"Wrote serialization_tests.xlsx ({len(cases)} cases, "
-        f"{layout.max_input_cols} input cols, {_GROUP_COLS}×{_GROUP_ROWS} per group) + README to {output_dir}"
-    )
+    print(f"Wrote serialization_tests.xlsx ({len(cases)} cases, {layout.max_input_cols} input cols, {_GROUP_COLS}×{_GROUP_ROWS} per group) + README to {output_dir}")
 
 
 def main() -> None:

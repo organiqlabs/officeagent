@@ -87,17 +87,7 @@ def test_turn_end_hooks_wait_for_the_drain_done_close(ending: str) -> None:
 
     def _start_turn() -> None:
         logging_mod.update_activity_state("do_send", status_control=status_ctrl)
-        run_stream_drain_loop(
-            q,
-            MagicMock(),
-            DrainOutcome(),
-            lambda _text, _thinking: None,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            cancel=stop_scope,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, MagicMock(), DrainOutcome(), lambda _text, _thinking: None, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, cancel=stop_scope, rearm=rearm)
         if ending == "error":
             raise RuntimeError("boom")
 
@@ -118,9 +108,7 @@ def test_turn_end_hooks_wait_for_the_drain_done_close(ending: str) -> None:
         act = logging_mod._shared()["activity"]
         assert act["phase"] == "do_send"
         assert act["status_control"] is status_ctrl
-        clear_calls = [
-            c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)
-        ]
+        clear_calls = [c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)]
         assert not clear_calls
         drop_turn.assert_not_called()
 
@@ -128,9 +116,7 @@ def test_turn_end_hooks_wait_for_the_drain_done_close(ending: str) -> None:
         q.put((StreamQueueKind.CHUNK, "partial"))
         rearm.pump()
         assert _has_audio(listener)
-        clear_calls = [
-            c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)
-        ]
+        clear_calls = [c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)]
         assert not clear_calls
         drop_turn.assert_not_called()
 
@@ -146,9 +132,7 @@ def test_turn_end_hooks_wait_for_the_drain_done_close(ending: str) -> None:
         act = logging_mod._shared()["activity"]
         assert act["phase"] == ""
         assert act["status_control"] is None
-        clear_calls = [
-            c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)
-        ]
+        clear_calls = [c for c in post_main.call_args_list if c.args[:2] == (logging_mod._clear_hung_status, status_ctrl)]
         assert len(clear_calls) == 1
         drop_turn.assert_called_once()
 
@@ -193,17 +177,7 @@ def test_dispose_mid_stream_cleans_up_and_drops_turn() -> None:
     def _start_turn() -> None:
         listener._send_cancellation = stop_scope
         logging_mod.update_activity_state("do_send", status_control=status_ctrl)
-        run_stream_drain_loop(
-            q,
-            MagicMock(),
-            DrainOutcome(),
-            lambda _text, _thinking: None,
-            on_stream_done=_on_done,
-            on_stopped=_on_stopped,
-            on_error=lambda _e: None,
-            cancel=stop_scope,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, MagicMock(), DrainOutcome(), lambda _text, _thinking: None, on_stream_done=_on_done, on_stopped=_on_stopped, on_error=lambda _e: None, cancel=stop_scope, rearm=rearm)
 
     with (
         patch.object(listener, "_do_send", side_effect=_start_turn),
@@ -280,16 +254,7 @@ def test_event_drain_slice_is_bounded() -> None:
     q: queue.Queue = queue.Queue()
 
     with patch.object(listener, "render_session_messages"):
-        run_stream_drain_loop(
-            q,
-            MagicMock(),
-            DrainOutcome(),
-            listener._append_response,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            rearm=rearm,
-        )
+        run_stream_drain_loop(q, MagicMock(), DrainOutcome(), listener._append_response, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, rearm=rearm)
 
         for i in range(100):
             q.put((StreamQueueKind.CHUNK, f"chunk{i} "))
@@ -319,20 +284,8 @@ def test_each_slice_that_applies_chunks_notes_watchdog_activity() -> None:
     rearm = _Rearm()
     q: queue.Queue = queue.Queue()
 
-    with (
-        patch("plugin.chatbot.panel.note_activity") as note,
-        patch.object(listener, "render_session_messages"),
-    ):
-        run_stream_drain_loop(
-            q,
-            MagicMock(),
-            DrainOutcome(),
-            listener._append_response,
-            on_stream_done=lambda _item: True,
-            on_stopped=lambda: None,
-            on_error=lambda _e: None,
-            rearm=rearm,
-        )
+    with patch("plugin.chatbot.panel.note_activity") as note, patch.object(listener, "render_session_messages"):
+        run_stream_drain_loop(q, MagicMock(), DrainOutcome(), listener._append_response, on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda _e: None, rearm=rearm)
         q.put((StreamQueueKind.THINKING, "pondering"))
         rearm.pump()
         after_thinking = note.call_count

@@ -23,19 +23,7 @@ from plugin.framework.json_utils import safe_json_loads
 COLLABORA_TRANSFORM_DSL_URL = "https://github.com/CollaboraOnline/online/blob/master/wsd/DocumentToolDescriptions.hpp"
 
 # Exact command names supported in SlideCommands.
-EXACT_COMMAND_KEYS = frozenset({
-    "JumpToSlide",
-    "JumpToSlideByName",
-    "InsertMasterSlide",
-    "InsertMasterSlideByName",
-    "DeleteSlide",
-    "DuplicateSlide",
-    "MoveSlide",
-    "RenameSlide",
-    "ChangeLayout",
-    "ChangeLayoutByName",
-    "UnoCommand",
-})
+EXACT_COMMAND_KEYS = frozenset({"JumpToSlide", "JumpToSlideByName", "InsertMasterSlide", "InsertMasterSlideByName", "DeleteSlide", "DuplicateSlide", "MoveSlide", "RenameSlide", "ChangeLayout", "ChangeLayoutByName", "UnoCommand"})
 
 SET_TEXT_RE = re.compile(r"^SetText\.(\d+)$", re.I)
 EDIT_TEXT_RE = re.compile(r"^EditTextObject\.(\d+)$", re.I)
@@ -62,10 +50,7 @@ _COLLABORA_AUTOLAYOUT_NAMES = (
     "AUTOLAYOUT_TITLE_2VTEXT",
 )
 _BLURB_BY_AUTO = {auto: blurb for _friendly, auto, _id, _aliases, blurb in LAYOUT_TABLE if blurb}
-_LAYOUT_BULLETS = "\n".join(
-    f"- {name} (id={layout_id(name)})" + (f" - {_BLURB_BY_AUTO[name]}" if name in _BLURB_BY_AUTO else "")
-    for name in _COLLABORA_AUTOLAYOUT_NAMES
-)
+_LAYOUT_BULLETS = "\n".join(f"- {name} (id={layout_id(name)})" + (f" - {_BLURB_BY_AUTO[name]}" if name in _BLURB_BY_AUTO else "") for name in _COLLABORA_AUTOLAYOUT_NAMES)
 
 # Embedded for the LLM tool description (from Collabora TRANSFORM_PARAM_DESCRIPTION).
 TRANSFORM_PARAM_DESCRIPTION = (
@@ -271,11 +256,7 @@ def validate_slide_commands(transform_obj: Any) -> tuple[str | None, int | None]
         val = entry[key]
 
         if is_deferred_command_key(key):
-            return (
-                "%s is not supported in OfficeAgent V1; use image_generate or atomic draw tools."
-                % key,
-                idx,
-            )
+            return ("%s is not supported in OfficeAgent V1; use image_generate or atomic draw tools." % key, idx)
 
         cmd_kind = classify_command_key(key)
         if cmd_kind is None:

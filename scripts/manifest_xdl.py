@@ -3,13 +3,7 @@
 import os
 import xml.etree.ElementTree as ET
 
-from scripts.manifest_common import (
-    _DLG_NS,
-    _dlg,
-    field_hover_text,
-    require_widget,
-    write_if_changed as _write_if_changed,
-)
+from scripts.manifest_common import _DLG_NS, _dlg, field_hover_text, require_widget, write_if_changed as _write_if_changed
 
 _SCRIPT_NS = "http://openoffice.org/2000/script"
 _OOR_NS = "http://openoffice.org/2001/registry"
@@ -32,8 +26,8 @@ def _pretty_name(name):
 
 
 # Style IDs for dlg:styles block
-_STYLE_BOLD = "0"       # font-weight 150 = bold (for titles)
-_STYLE_SEMIBOLD = "1"   # font-weight 110 = semibold (for separator labels)
+_STYLE_BOLD = "0"  # font-weight 150 = bold (for titles)
+_STYLE_SEMIBOLD = "1"  # font-weight 110 = semibold (for separator labels)
 
 
 def _add_styles(window):
@@ -42,27 +36,15 @@ def _add_styles(window):
     Must be called before the bulletinboard, as LO expects styles first.
     """
     styles = ET.SubElement(window, _dlg("styles"))
-    ET.SubElement(styles, _dlg("style"), {
-        _dlg("style-id"): _STYLE_BOLD,
-        _dlg("font-weight"): "150",
-    })
-    ET.SubElement(styles, _dlg("style"), {
-        _dlg("style-id"): _STYLE_SEMIBOLD,
-        _dlg("font-weight"): "110",
-    })
-
-
+    ET.SubElement(styles, _dlg("style"), {_dlg("style-id"): _STYLE_BOLD, _dlg("font-weight"): "150"})
+    ET.SubElement(styles, _dlg("style"), {_dlg("style-id"): _STYLE_SEMIBOLD, _dlg("font-weight"): "110"})
 
 
 def _xdl_to_string(root):
     """Serialize XDL element tree to string with XML declaration and DOCTYPE."""
     ET.indent(root, space="  ")
     xml_body = ET.tostring(root, encoding="unicode")
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<!DOCTYPE dlg:window PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "dialog.dtd">\n'
-        + xml_body + "\n"
-    )
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE dlg:window PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "dialog.dtd">\n' + xml_body + "\n"
 
 
 # ── Standalone modeless config dialogs (SettingsDialog alternative) ───
@@ -78,46 +60,31 @@ _STANDALONE_CONTENT_TOP = 26
 _STANDALONE_FOOTER_MARGIN = 28
 
 _DEFAULT_PAGE_ORDER = ["general", "tables", "advanced"]
-_PAGE_LABELS = {
-    "general": "General",
-    "tables": "Tables",
-    "advanced": "Advanced",
-}
+_PAGE_LABELS = {"general": "General", "tables": "Tables", "advanced": "Advanced"}
 
 
 def _standalone_common_attrs(field_name, y, left, width=None, height=None):
-    return {
-        _dlg("id"): field_name,
-        _dlg("tab-index"): "0",
-        _dlg("left"): str(left),
-        _dlg("top"): str(y),
-        _dlg("width"): str(width or _STANDALONE_FIELD_WIDTH),
-        _dlg("height"): str(height or _STANDALONE_ROW_HEIGHT),
-    }
+    return {_dlg("id"): field_name, _dlg("tab-index"): "0", _dlg("left"): str(left), _dlg("top"): str(y), _dlg("width"): str(width or _STANDALONE_FIELD_WIDTH), _dlg("height"): str(height or _STANDALONE_ROW_HEIGHT)}
 
 
 def _add_standalone_label(board, field_name, label_text, y, page, schema) -> ET.Element:
-    return ET.SubElement(board, _dlg("text"), {
-        _dlg("id"): f"label_{field_name}",
-        _dlg("tab-index"): "0",
-        _dlg("page"): str(page),
-        _dlg("left"): str(schema.get("label_x", _STANDALONE_MARGIN)),
-        _dlg("top"): str(y + 2),
-        _dlg("width"): str(schema.get("label_width", _STANDALONE_LABEL_WIDTH)),
-        _dlg("height"): str(_STANDALONE_ROW_HEIGHT),
-        _dlg("value"): label_text,
-    })
+    return ET.SubElement(
+        board,
+        _dlg("text"),
+        {
+            _dlg("id"): f"label_{field_name}",
+            _dlg("tab-index"): "0",
+            _dlg("page"): str(page),
+            _dlg("left"): str(schema.get("label_x", _STANDALONE_MARGIN)),
+            _dlg("top"): str(y + 2),
+            _dlg("width"): str(schema.get("label_width", _STANDALONE_LABEL_WIDTH)),
+            _dlg("height"): str(_STANDALONE_ROW_HEIGHT),
+            _dlg("value"): label_text,
+        },
+    )
 
 
-_STANDALONE_ALLOWED_WIDGETS = frozenset({
-    "text",
-    "checkbox",
-    "password",
-    "number",
-    "slider",
-    "select",
-    "combo",
-})
+_STANDALONE_ALLOWED_WIDGETS = frozenset({"text", "checkbox", "password", "number", "slider", "select", "combo"})
 
 
 def _add_standalone_field(board, field_name, schema, y, page, *, where="") -> int:
@@ -186,14 +153,7 @@ def _add_standalone_field(board, field_name, schema, y, page, *, where="") -> in
     return y if schema.get("inline") else y + _STANDALONE_ROW_HEIGHT + _STANDALONE_ROW_GAP
 
 
-_FOOTER_BUTTON_LABELS = {
-    "run": "Run",
-    "preview": "Preview",
-    "apply": "Apply",
-    "ok": "OK",
-    "close": "Close",
-    "cancel": "Cancel",
-}
+_FOOTER_BUTTON_LABELS = {"run": "Run", "preview": "Preview", "apply": "Apply", "ok": "OK", "close": "Close", "cancel": "Cancel"}
 
 
 def _add_preview_area(board, width: int, content_bottom: int, footer_y: int) -> None:
@@ -205,32 +165,9 @@ def _add_preview_area(board, width: int, content_bottom: int, footer_y: int) -> 
     bottom = status_y - gap
     bar_left = width - margin - 10
     pane_h = max(1, bottom - top)
-    ET.SubElement(board, _dlg("text"), {
-        _dlg("id"): "preview_area",
-        _dlg("left"): str(margin),
-        _dlg("top"): str(top),
-        _dlg("width"): str(bar_left - margin - 2),
-        _dlg("height"): str(pane_h),
-        _dlg("value"): "",
-    })
-    ET.SubElement(board, _dlg("scrollbar"), {
-        _dlg("id"): "sb_preview",
-        _dlg("left"): str(bar_left),
-        _dlg("top"): str(top),
-        _dlg("width"): "10",
-        _dlg("height"): str(pane_h),
-        _dlg("align"): "vertical",
-        _dlg("live-scroll"): "true",
-        _dlg("tabstop"): "true",
-    })
-    ET.SubElement(board, _dlg("text"), {
-        _dlg("id"): "lbl_preview_status",
-        _dlg("left"): str(margin),
-        _dlg("top"): str(status_y),
-        _dlg("width"): str(width - 2 * margin),
-        _dlg("height"): "12",
-        _dlg("value"): "",
-    })
+    ET.SubElement(board, _dlg("text"), {_dlg("id"): "preview_area", _dlg("left"): str(margin), _dlg("top"): str(top), _dlg("width"): str(bar_left - margin - 2), _dlg("height"): str(pane_h), _dlg("value"): ""})
+    ET.SubElement(board, _dlg("scrollbar"), {_dlg("id"): "sb_preview", _dlg("left"): str(bar_left), _dlg("top"): str(top), _dlg("width"): "10", _dlg("height"): str(pane_h), _dlg("align"): "vertical", _dlg("live-scroll"): "true", _dlg("tabstop"): "true"})
+    ET.SubElement(board, _dlg("text"), {_dlg("id"): "lbl_preview_status", _dlg("left"): str(margin), _dlg("top"): str(status_y), _dlg("width"): str(width - 2 * margin), _dlg("height"): "12", _dlg("value"): ""})
 
 
 def generate_standalone_config_dialog(module):
@@ -267,43 +204,33 @@ def generate_standalone_config_dialog(module):
     tab_shift = _STANDALONE_CONTENT_TOP - _STANDALONE_TAB_TOP if len(ordered_pages) == 1 else 0
 
     height -= tab_shift
-    window = ET.Element(_dlg("window"), {
-        _dlg("id"): dialog_id,
-        _dlg("left"): "100",
-        _dlg("top"): "50",
-        _dlg("width"): str(width),
-        _dlg("height"): str(height),
-        _dlg("closeable"): "true",
-        _dlg("moveable"): "true" if cfg_dialog.get("moveable", True) else "false",
-        _dlg("resizeable"): "true" if cfg_dialog.get("resizeable", True) else "false",
-        _dlg("title"): title,
-        _dlg("page"): "1",
-    })
+    window = ET.Element(
+        _dlg("window"),
+        {
+            _dlg("id"): dialog_id,
+            _dlg("left"): "100",
+            _dlg("top"): "50",
+            _dlg("width"): str(width),
+            _dlg("height"): str(height),
+            _dlg("closeable"): "true",
+            _dlg("moveable"): "true" if cfg_dialog.get("moveable", True) else "false",
+            _dlg("resizeable"): "true" if cfg_dialog.get("resizeable", True) else "false",
+            _dlg("title"): title,
+            _dlg("page"): "1",
+        },
+    )
     window.set("xmlns:script", _SCRIPT_NS)
     _add_styles(window)
     board = ET.SubElement(window, _dlg("bulletinboard"))
 
-    ET.SubElement(board, _dlg("text"), {
-        _dlg("id"): "__module__",
-        _dlg("tab-index"): "0",
-        _dlg("left"): "0", _dlg("top"): "0",
-        _dlg("width"): "0", _dlg("height"): "0",
-        _dlg("value"): module_name,
-    })
+    ET.SubElement(board, _dlg("text"), {_dlg("id"): "__module__", _dlg("tab-index"): "0", _dlg("left"): "0", _dlg("top"): "0", _dlg("width"): "0", _dlg("height"): "0", _dlg("value"): module_name})
 
     tab_x = _STANDALONE_MARGIN
-    for page_name in ([] if tab_shift else ordered_pages):
+    for page_name in [] if tab_shift else ordered_pages:
         tab_id = "btn_tab_%s" % page_name
         tab_label = _PAGE_LABELS.get(page_name, page_name.replace("_", " ").title())
         tab_w = min(len(tab_label) * 5 + 14, 72)
-        ET.SubElement(board, _dlg("button"), {
-            _dlg("id"): tab_id,
-            _dlg("left"): str(tab_x),
-            _dlg("top"): str(_STANDALONE_TAB_TOP),
-            _dlg("width"): str(tab_w),
-            _dlg("height"): "14",
-            _dlg("value"): tab_label,
-        })
+        ET.SubElement(board, _dlg("button"), {_dlg("id"): tab_id, _dlg("left"): str(tab_x), _dlg("top"): str(_STANDALONE_TAB_TOP), _dlg("width"): str(tab_w), _dlg("height"): "14", _dlg("value"): tab_label})
         tab_x += tab_w + 3
 
     page_y: dict[int, int] = {page_num[p]: _STANDALONE_CONTENT_TOP - tab_shift for p in ordered_pages}
@@ -336,15 +263,7 @@ def generate_standalone_config_dialog(module):
         btn_specs.append((key, btn_id, label, footer_y, left))
 
     for key, btn_id, label, top, left in btn_specs:
-        btn_attrs = {
-            _dlg("id"): btn_id,
-            _dlg("left"): str(left),
-            _dlg("top"): str(top),
-            _dlg("width"): "70",
-            _dlg("height"): "18",
-            _dlg("value"): label,
-            _dlg("tabstop"): "true",
-        }
+        btn_attrs = {_dlg("id"): btn_id, _dlg("left"): str(left), _dlg("top"): str(top), _dlg("width"): "70", _dlg("height"): "18", _dlg("value"): label, _dlg("tabstop"): "true"}
         if key == "ok":
             # Modeless standalone dialogs use setVisible(), not execute().
             # button-type="ok" makes VCL end/hide the dialog without
@@ -433,10 +352,7 @@ def update_dialog_xlb(library_dir, dialog_names, tpl_path=None):
         before, _after = content.split(marker, 1)
         new_content = before + marker + "\n" + block + "\n</library:library>\n"
     else:
-        new_content = content.replace(
-            "</library:library>",
-            marker + "\n" + block + "\n</library:library>",
-        )
+        new_content = content.replace("</library:library>", marker + "\n" + block + "\n</library:library>")
     _write_if_changed(xlb_path, new_content)
 
 

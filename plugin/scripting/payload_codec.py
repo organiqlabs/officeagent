@@ -33,6 +33,7 @@ and is_only returns ``False``). The venv
 ``to_wire`` depth cap (64)
 bounds recursion before the LibreOffice pickle/JSON boundary.
 """
+
 from __future__ import annotations
 
 import array
@@ -44,13 +45,7 @@ import sys
 import tempfile
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-from plugin.framework.deal_shim import (
-    DEAL_MAX_COL_INDEX,
-    DEAL_MAX_ROW_INDEX,
-    DEAL_MAX_SHAPE_RANK,
-    deal,
-    inverse_ensure,
-)
+from plugin.framework.deal_shim import DEAL_MAX_COL_INDEX, DEAL_MAX_ROW_INDEX, DEAL_MAX_SHAPE_RANK, deal, inverse_ensure
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -143,31 +138,14 @@ def _verify_accelerator(fn2d: Any, fn1d: Any) -> bool:
         test_2d = [[1.0, None], ["text", 2.0]]
         buf2, strings2, _unused, has_none2, non_num2 = fn2d(test_2d, 2)
 
-        if not (
-            len(buf2) == 4
-            and buf2[0] == 1.0
-            and math.isnan(buf2[1])
-            and math.isnan(buf2[2])
-            and buf2[3] == 2.0
-            and strings2 == {2: "text"}
-            and has_none2 == [False, True]
-            and non_num2 is True
-        ):
+        if not (len(buf2) == 4 and buf2[0] == 1.0 and math.isnan(buf2[1]) and math.isnan(buf2[2]) and buf2[3] == 2.0 and strings2 == {2: "text"} and has_none2 == [False, True] and non_num2 is True):
             log.warning("payload_codec: Cython 2D canary failed")
             return False
 
         # 1D Test: [1.0, "a", None]
         test_1d = [1.0, "a", None]
         buf1, strings1, _unused, has_none1, non_num1 = fn1d(test_1d)
-        if not (
-            len(buf1) == 3
-            and buf1[0] == 1.0
-            and math.isnan(buf1[1])
-            and math.isnan(buf1[2])
-            and strings1 == {1: "a"}
-            and has_none1 == [True]
-            and non_num1 is True
-        ):
+        if not (len(buf1) == 3 and buf1[0] == 1.0 and math.isnan(buf1[1]) and math.isnan(buf1[2]) and strings1 == {1: "a"} and has_none1 == [True] and non_num1 is True):
             log.warning("payload_codec: Cython 1D canary failed")
             return False
 
@@ -178,14 +156,7 @@ def _verify_accelerator(fn2d: Any, fn1d: Any) -> bool:
         huge = 10**400
         neg = -huge
         buf_huge, strings_huge, _unused_huge, _none_huge, non_huge = fn1d([huge, neg])
-        if not (
-            len(buf_huge) == 2
-            and math.isnan(buf_huge[0])
-            and math.isnan(buf_huge[1])
-            and strings_huge.get(0) == str(huge)
-            and strings_huge.get(1) == str(neg)
-            and non_huge is True
-        ):
+        if not (len(buf_huge) == 2 and math.isnan(buf_huge[0]) and math.isnan(buf_huge[1]) and strings_huge.get(0) == str(huge) and strings_huge.get(1) == str(neg) and non_huge is True):
             log.warning("payload_codec: Cython huge-int canary failed")
             return False
 
@@ -197,14 +168,7 @@ def _verify_accelerator(fn2d: Any, fn1d: Any) -> bool:
             pass
 
         buf_sub, strings_sub, col_states_sub, none_sub, non_sub = fn1d([_CanaryIntSub(7)])
-        if not (
-            len(buf_sub) == 1
-            and buf_sub[0] == 7.0
-            and strings_sub == {}
-            and col_states_sub == [2]
-            and none_sub == [False]
-            and non_sub is False
-        ):
+        if not (len(buf_sub) == 1 and buf_sub[0] == 7.0 and strings_sub == {} and col_states_sub == [2] and none_sub == [False] and non_sub is False):
             log.warning("payload_codec: Cython int-subclass canary failed")
             return False
 
@@ -224,13 +188,7 @@ def _verify_accelerator(fn2d: Any, fn1d: Any) -> bool:
 
         cx = _CanaryComplexKind()
         buf_cx, strings_cx, _unused_cx, _none_cx, non_cx = fn2d([[cx, 1.0]], 2)
-        if not (
-            len(buf_cx) == 2
-            and math.isnan(buf_cx[0])
-            and buf_cx[1] == 1.0
-            and strings_cx.get(0) == "(1+2j)"
-            and non_cx is True
-        ):
+        if not (len(buf_cx) == 2 and math.isnan(buf_cx[0]) and buf_cx[1] == 1.0 and strings_cx.get(0) == "(1+2j)" and non_cx is True):
             log.warning("payload_codec: Cython complex-kind canary failed")
             return False
 
@@ -240,12 +198,7 @@ def _verify_accelerator(fn2d: Any, fn1d: Any) -> bool:
         return False
 
 
-_CYTHON_ACCEL_MODULES = (
-    "contrib.vec_pack",
-    "writeragent_vec",
-    "vec_pack",
-    "plugin.contrib.vec_pack",
-)
+_CYTHON_ACCEL_MODULES = ("contrib.vec_pack", "writeragent_vec", "vec_pack", "plugin.contrib.vec_pack")
 
 
 def load_cython_accelerator() -> None:
@@ -433,14 +386,7 @@ def _is_multi_data_envelope(envelope: object) -> bool:
 
 @deal.pre(lambda obj: _deal_wire_dict_ok(obj))
 @deal.post(lambda result: isinstance(result, bool))
-@inverse_ensure(
-    lambda obj, result: not result
-    or (
-        isinstance(obj, dict)
-        and obj.get("__wa_payload__") == PAYLOAD_MULTI_DATA
-        and isinstance(obj.get("items"), list)
-    )
-)
+@inverse_ensure(lambda obj, result: not result or (isinstance(obj, dict) and obj.get("__wa_payload__") == PAYLOAD_MULTI_DATA and isinstance(obj.get("items"), list)))
 def is_multi_data(obj: Any) -> bool:
     # crosshair: off
     return _is_multi_data_envelope(obj)
@@ -451,10 +397,7 @@ def pack_multi_data_envelope(items: list[Any]) -> dict[str, Any]:
 
     Keys are populated in the exact order (__wa_payload__, items) that detector checks.
     """
-    return {
-        "__wa_payload__": PAYLOAD_MULTI_DATA,
-        "items": items,
-    }
+    return {"__wa_payload__": PAYLOAD_MULTI_DATA, "items": items}
 
 
 def _is_image_payload_envelope(envelope: object) -> bool:
@@ -462,24 +405,12 @@ def _is_image_payload_envelope(envelope: object) -> bool:
     if not isinstance(envelope, dict):
         return False
     env_dict = cast("dict[str, Any]", envelope)
-    return (
-        env_dict.get("__wa_payload__") == PAYLOAD_IMAGE
-        and isinstance(env_dict.get("data"), bytes)
-        and isinstance(env_dict.get("format"), str)
-    )
+    return env_dict.get("__wa_payload__") == PAYLOAD_IMAGE and isinstance(env_dict.get("data"), bytes) and isinstance(env_dict.get("format"), str)
 
 
 @deal.pre(lambda obj: _deal_wire_dict_ok(obj))
 @deal.post(lambda result: isinstance(result, bool))
-@inverse_ensure(
-    lambda obj, result: not result
-    or (
-        isinstance(obj, dict)
-        and obj.get("__wa_payload__") == PAYLOAD_IMAGE
-        and isinstance(obj.get("data"), bytes)
-        and isinstance(obj.get("format"), str)
-    )
-)
+@inverse_ensure(lambda obj, result: not result or (isinstance(obj, dict) and obj.get("__wa_payload__") == PAYLOAD_IMAGE and isinstance(obj.get("data"), bytes) and isinstance(obj.get("format"), str)))
 def is_image_payload(obj: Any) -> bool:
     # crosshair: off
     return _is_image_payload_envelope(obj)
@@ -490,19 +421,10 @@ def pack_image_envelope(data: bytes, fmt: str) -> dict[str, Any]:
 
     Keys are populated in the exact order (__wa_payload__, format, data) that detector checks.
     """
-    return {
-        "__wa_payload__": PAYLOAD_IMAGE,
-        "format": fmt,
-        "data": data,
-    }
+    return {"__wa_payload__": PAYLOAD_IMAGE, "format": fmt, "data": data}
 
 
-def find_image_payloads(
-    obj: Any,
-    *,
-    _depth: int = 0,
-    _seen: set[int] | None = None,
-) -> list[dict[str, Any]]:
+def find_image_payloads(obj: Any, *, _depth: int = 0, _seen: set[int] | None = None) -> list[dict[str, Any]]:
     """Recursively find all image payloads in the object.
 
     Depth and an identity set stop a cyclic result from blowing the stack.
@@ -534,12 +456,7 @@ def find_image_payloads(
     return []
 
 
-def is_only_image_payloads(
-    obj: Any,
-    *,
-    _depth: int = 0,
-    _active: set[int] | None = None,
-) -> bool:
+def is_only_image_payloads(obj: Any, *, _depth: int = 0, _active: set[int] | None = None) -> bool:
     """Return True when *obj* is an image payload or non-empty multi_data/list/tuple of them.
 
     ``_active`` holds the ids of the containers being descended right now, so a
@@ -645,15 +562,7 @@ def _is_dataframe_envelope(envelope: object) -> bool:
 
 @deal.pre(lambda obj: _deal_wire_dict_ok(obj))
 @deal.post(lambda result: isinstance(result, bool))
-@inverse_ensure(
-    lambda obj, result: not result
-    or (
-        isinstance(obj, dict)
-        and obj.get("__wa_payload__") == PAYLOAD_DATAFRAME
-        and isinstance(obj.get("columns"), list)
-        and "data" in obj
-    )
-)
+@inverse_ensure(lambda obj, result: not result or (isinstance(obj, dict) and obj.get("__wa_payload__") == PAYLOAD_DATAFRAME and isinstance(obj.get("columns"), list) and "data" in obj))
 def is_dataframe_payload(obj: Any) -> bool:
     # crosshair: off
     return _is_dataframe_envelope(obj)
@@ -664,11 +573,7 @@ def pack_dataframe_envelope(columns: list[str], data: Any) -> dict[str, Any]:
 
     Keys are populated in the exact order (__wa_payload__, columns, data) that detector checks.
     """
-    return {
-        "__wa_payload__": PAYLOAD_DATAFRAME,
-        "columns": columns,
-        "data": data,
-    }
+    return {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": columns, "data": data}
 
 
 def _nonneg_shape_dim(d: object) -> bool:
@@ -699,17 +604,7 @@ def _is_calc_range_envelope(envelope: object) -> bool:
 
 @deal.pre(lambda obj: _deal_wire_dict_ok(obj))
 @deal.post(lambda result: isinstance(result, bool))
-@inverse_ensure(
-    lambda obj, result: not result
-    or (
-        isinstance(obj, dict)
-        and obj.get("__wa_payload__") == PAYLOAD_CALC_RANGE
-        and isinstance(obj.get("shape"), list)
-        and len(obj["shape"]) == 2
-        and all(_nonneg_shape_dim(d) for d in obj["shape"])
-        and "data" in obj
-    )
-)
+@inverse_ensure(lambda obj, result: not result or (isinstance(obj, dict) and obj.get("__wa_payload__") == PAYLOAD_CALC_RANGE and isinstance(obj.get("shape"), list) and len(obj["shape"]) == 2 and all(_nonneg_shape_dim(d) for d in obj["shape"]) and "data" in obj))
 def is_calc_range_payload(obj: Any) -> bool:
     # crosshair: off
     # Canonical wire guard. calc_range.py re-exports this; do not add a second copy.
@@ -736,13 +631,7 @@ def _is_split_grid_envelope(envelope: object) -> bool:
 def _is_any_payload_envelope(obj: object) -> bool:  # pyright: ignore[reportUnusedFunction]
     # crosshair: off
     # No ensure: it would repeat the five detectors the body already ORs.
-    return (
-        _is_split_grid_envelope(obj)
-        or _is_multi_data_envelope(obj)
-        or _is_image_payload_envelope(obj)
-        or _is_dataframe_envelope(obj)
-        or _is_calc_range_envelope(obj)
-    )
+    return _is_split_grid_envelope(obj) or _is_multi_data_envelope(obj) or _is_image_payload_envelope(obj) or _is_dataframe_envelope(obj) or _is_calc_range_envelope(obj)
 
 
 def type_module_root(cls: type) -> str:
@@ -840,10 +729,7 @@ def describe_wire_value(obj: Any, *, sample: int = 3) -> str:
     if is_split_grid(obj):
         buf = obj["buffer"]
         strings = obj.get("strings") or {}
-        return (
-            f"split_grid shape={obj.get('shape')} cells={_wire_cells_for_log(obj)} "
-            f"column_kinds={obj.get('column_kinds')} strings={len(strings)} raw_bytes={len(buf)}"
-        )
+        return f"split_grid shape={obj.get('shape')} cells={_wire_cells_for_log(obj)} column_kinds={obj.get('column_kinds')} strings={len(strings)} raw_bytes={len(buf)}"
     if is_dataframe_payload(obj):
         cols = obj["columns"]
         inner = obj.get("data")
@@ -884,11 +770,7 @@ def _deal_shape_ok(shape: object) -> bool:
     value (_patch_payload_codec in scripts/crosshair_domains.py), so do not
     branch inside the @deal.pre lambda.
     """
-    return (
-        isinstance(shape, tuple)
-        and len(shape) <= DEAL_MAX_SHAPE_RANK
-        and all(isinstance(d, int) and 0 <= d <= _SHAPE_DIM_CAP for d in shape)
-    )
+    return isinstance(shape, tuple) and len(shape) <= DEAL_MAX_SHAPE_RANK and all(isinstance(d, int) and 0 <= d <= _SHAPE_DIM_CAP for d in shape)
 
 
 @deal.pre(lambda shape: _deal_shape_ok(shape))
@@ -907,29 +789,16 @@ def _deal_force_min_cells_ok(min_cells: object, force: object) -> bool:
 
     Cap is _SHAPE_DIM_CAP so bench runs with --min-cells above 256 are in domain.
     """
-    return (
-        force in ("auto", "always", "never")
-        and isinstance(min_cells, int)
-        and 0 <= min_cells <= _SHAPE_DIM_CAP
-    )
+    return force in ("auto", "always", "never") and isinstance(min_cells, int) and 0 <= min_cells <= _SHAPE_DIM_CAP
 
 
 @deal.pre(lambda shape, *_unused, **__: _deal_shape_ok(shape))
-@deal.pre(
-    lambda shape, *_unused, min_cells=BINARY_MIN_CELLS, force="auto", **__: _deal_force_min_cells_ok(
-        min_cells, force
-    )
-)
+@deal.pre(lambda shape, *_unused, min_cells=BINARY_MIN_CELLS, force="auto", **__: _deal_force_min_cells_ok(min_cells, force))
 # CrossHair may pass call args + result=; never bind ``result`` as a positional parameter.
 @deal.post(lambda *a, result=_DEAL_RETURN, **k: isinstance(_deal_return(*a, result=result), bool))
 @deal.ensure(lambda *a, result=_DEAL_RETURN, force="auto", **k: force != "always" or _deal_return(*a, result=result) is True)
 @deal.ensure(lambda *a, result=_DEAL_RETURN, force="auto", **k: force != "never" or _deal_return(*a, result=result) is False)
-def should_use_binary_envelope(
-    shape: tuple[int, ...],
-    *,
-    min_cells: int = BINARY_MIN_CELLS,
-    force: ForceBinary = "auto",
-) -> bool:
+def should_use_binary_envelope(shape: tuple[int, ...], *, min_cells: int = BINARY_MIN_CELLS, force: ForceBinary = "auto") -> bool:
     """Return True if policy says pack data as split_grid instead of JSON lists."""
     if force == "always":
         return True
@@ -1162,14 +1031,7 @@ def _numeric_cell_to_float(val: Any) -> float | _AsText:
         return _AS_TEXT
 
 
-def _store_numeric_cell(
-    cell: Any,
-    idx: int,
-    *,
-    buf_append: Any,
-    strings: dict[int, str],
-    nan: float,
-) -> bool:
+def _store_numeric_cell(cell: Any, idx: int, *, buf_append: Any, strings: dict[int, str], nan: float) -> bool:
     """Write one float64 cell. Return False when the cell was stored as text.
 
     Module-level so the slow flatten does not rebuild a nested closure for
@@ -1186,17 +1048,7 @@ def _store_numeric_cell(
     return True
 
 
-def _flatten_append_cell_slow(
-    val: Any,
-    c: int,
-    idx: int,
-    *,
-    buf_append: Any,
-    strings: dict[int, str],
-    column_states: list[int],
-    column_has_none: list[bool],
-    nan: float,
-) -> None:
+def _flatten_append_cell_slow(val: Any, c: int, idx: int, *, buf_append: Any, strings: dict[int, str], column_states: list[int], column_has_none: list[bool], nan: float) -> None:
     """Per-cell flatten once a text cell has switched the stdlib loop off its fast path.
 
     None is NaN and marks the column. Any str (np.str_ included) is text;
@@ -1251,11 +1103,7 @@ def _validate_rectangular_grid(grid_2d: list[list[Any]]) -> int:
     return ncols
 
 
-def _iter_split_grid_cells(
-    grid: list[Any] | list[list[Any]],
-    *,
-    is_2d: bool,
-) -> Iterator[tuple[int, int, Any]]:
+def _iter_split_grid_cells(grid: list[Any] | list[list[Any]], *, is_2d: bool) -> Iterator[tuple[int, int, Any]]:
     """Yield ``(col_idx, flat_idx, val)`` row-major for 1D or validated 2D grids."""
     # crosshair: off
     if is_2d:
@@ -1280,9 +1128,7 @@ def _iter_split_grid_cells(
 @deal.ensure(lambda grid, *a, result=_DEAL_RETURN, **k: all(kind in ("int", "float", "bool") for kind in _deal_return(*a, result=result)[2]))
 @deal.ensure(lambda grid, *a, result=_DEAL_RETURN, **k: (r := _deal_return(*a, result=result)) is not None and ((not grid) or len(r[0]) == (r[3][0] * r[3][1] if len(r[3]) == 2 else r[3][0])))
 @deal.raises(ValueError)
-def _flatten_grid_to_components(
-    grid: list[Any] | list[list[Any]]
-) -> tuple[array.array[float], dict[int, str], list[str], list[int]]:
+def _flatten_grid_to_components(grid: list[Any] | list[list[Any]]) -> tuple[array.array[float], dict[int, str], list[str], list[int]]:
     """Flatten 1D/2D grid to float64 array, strings dict, column kinds, and shape."""
     # crosshair: off
     if not grid:
@@ -1311,21 +1157,12 @@ def _flatten_grid_to_components(
 
     # --- Fast path setup -------------------------------------------------
     num_cols = ncols if is_2d else 1
-    column_states = [0] * num_cols          # 0=None, 1=bool, 2=int, 3=float
+    column_states = [0] * num_cols  # 0=None, 1=bool, 2=int, 3=float
     column_has_none = [False] * num_cols
     has_non_numeric = False
 
     def _append_cell_slow(val: Any, c: int, idx: int) -> None:
-        _flatten_append_cell_slow(
-            val,
-            c,
-            idx,
-            buf_append=buf_append,
-            strings=strings,
-            column_states=column_states,
-            column_has_none=column_has_none,
-            nan=nan,
-        )
+        _flatten_append_cell_slow(val, c, idx, buf_append=buf_append, strings=strings, column_states=column_states, column_has_none=column_has_none, nan=nan)
 
     # Mostly-numeric Calc grids: try float(val) until non-numeric forces slow path.
     # None is handled in the fast path to avoid disabling it for empty cells.
@@ -1380,9 +1217,7 @@ def _flatten_grid_to_components(
         try:
             accel_buf, accel_strings, accel_states, accel_none, accel_non = fn(*call_args)
             if len(accel_buf) != expected:
-                raise ValueError(
-                    f"accelerator returned {len(accel_buf)} cells, shape needs {expected}"
-                )
+                raise ValueError(f"accelerator returned {len(accel_buf)} cells, shape needs {expected}")
             buf = accel_buf
             strings = accel_strings
             column_states = accel_states
@@ -1399,11 +1234,7 @@ def _flatten_grid_to_components(
         # pack.pyx fast_flatten_grid_2d reads each row with PyList_GET_ITEM,
         # which is valid only on an exact list, so a tuple, namedtuple or
         # list-subclass row is copied to a list first.
-        accel_args: tuple[Any, ...] = (
-            ([list(row) if type(row) is not list else row for row in cells], ncols)
-            if accel_fn is not None
-            else ()
-        )
+        accel_args: tuple[Any, ...] = ([list(row) if type(row) is not list else row for row in cells], ncols) if accel_fn is not None else ()
         expected = nrows * ncols
         label = "accelerator"
     else:
@@ -1448,9 +1279,7 @@ def _flatten_grid_to_components(
 @deal.ensure(lambda grid, *a, result=_DEAL_RETURN, **k: (r := _deal_return(*a, result=result)) is not None and (len(r["buffer"]) == 0 if not grid else len(r["buffer"]) % _FLOAT64_BYTES == 0))
 @deal.ensure(lambda grid, *a, result=_DEAL_RETURN, **k: (r := _deal_return(*a, result=result)) is not None and len(r.get("column_kinds", [])) == (0 if not grid else (r["shape"][1] if len(r["shape"]) == 2 else 1)))
 @deal.raises(ValueError)
-def host_pack_split_grid(
-    grid: list[Any] | list[list[Any]],
-) -> dict[str, Any]:
+def host_pack_split_grid(grid: list[Any] | list[list[Any]]) -> dict[str, Any]:
     """Pack a 1D flat list or 2D mixed grid using Strategy 3: Split-Grid Serialization.
 
     The entire grid is flattened into a single contiguous float64 array. Integers past
@@ -1460,42 +1289,19 @@ def host_pack_split_grid(
     # crosshair: off
     buf, strings, column_kinds, shape = _flatten_grid_to_components(grid)
 
-    envelope: dict[str, Any] = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": SPLIT_GRID_WIRE_DTYPE,
-        "column_kinds": column_kinds,
-        "shape": shape,
-        "strings": strings,
-        "buffer": buf.tobytes(),
-    }
+    envelope: dict[str, Any] = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": SPLIT_GRID_WIRE_DTYPE, "column_kinds": column_kinds, "shape": shape, "strings": strings, "buffer": buf.tobytes()}
 
-    log.debug(
-        "payload_codec host_pack split_grid column_kinds=%s shape=%s cells=%s strings=%s raw_bytes=%s",
-        column_kinds,
-        shape,
-        len(buf),
-        len(strings),
-        len(envelope["buffer"]),
-    )
+    log.debug("payload_codec host_pack split_grid column_kinds=%s shape=%s cells=%s strings=%s raw_bytes=%s", column_kinds, shape, len(buf), len(strings), len(envelope["buffer"]))
 
     return envelope
 
 
 @deal.pre(lambda grid, *_unused, **__: _deal_product_grid_ok(grid))
 # Same force/min_cells gate as should_use_binary_envelope so CrossHair cannot call pack with invalid policy kwargs.
-@deal.pre(
-    lambda grid, *_unused, min_cells=BINARY_MIN_CELLS, force="auto", **__: _deal_force_min_cells_ok(
-        min_cells, force
-    )
-)
+@deal.pre(lambda grid, *_unused, min_cells=BINARY_MIN_CELLS, force="auto", **__: _deal_force_min_cells_ok(min_cells, force))
 @deal.post(lambda *a, result=_DEAL_RETURN, **k: _deal_return(*a, result=result) is not None)
 @deal.raises(ValueError)
-def host_pack_data(
-    grid: list[Any] | list[list[Any]],
-    *,
-    min_cells: int = BINARY_MIN_CELLS,
-    force: ForceBinary = "auto",
-) -> Any:
+def host_pack_data(grid: list[Any] | list[list[Any]], *, min_cells: int = BINARY_MIN_CELLS, force: ForceBinary = "auto") -> Any:
     """Pack ``data`` for worker request field (list or split_grid dict)."""
     # crosshair: off
     # First host pack loads Cython (desktop =PY(), compute HTTP host). Workers
@@ -1517,9 +1323,7 @@ def host_pack_data(
                 return host_pack_split_grid(grid)
 
             # Otherwise calculate full shape for threshold check
-            grid_shape: tuple[int, ...] = (
-                (nrows, max((_split_grid_row_width(r) for r in grid), default=0)) if is_2d else (nrows,)
-            )
+            grid_shape: tuple[int, ...] = (nrows, max((_split_grid_row_width(r) for r in grid), default=0)) if is_2d else (nrows,)
             if should_use_binary_envelope(grid_shape, min_cells=min_cells, force=force):
                 return host_pack_split_grid(grid)
 
@@ -1574,9 +1378,7 @@ def _decode_split_grid_buffer(envelope: dict[str, Any], expected_cells: int) -> 
         raise ValueError("bytes length not a multiple of item size")
     nvals = len(raw) // _FLOAT64_BYTES
     if nvals != expected_cells:
-        raise ValueError(
-            f"split_grid buffer has {nvals} values but shape {list(envelope['shape'])} needs {expected_cells}"
-        )
+        raise ValueError(f"split_grid buffer has {nvals} values but shape {list(envelope['shape'])} needs {expected_cells}")
     return raw
 
 
@@ -1590,15 +1392,11 @@ def _validate_split_grid_strings(envelope: dict[str, Any], expected_cells: int) 
         if not (0 <= ik < expected_cells):
             raise ValueError(f"split_grid string key {ik} out of bounds for {expected_cells} cells")
         if not isinstance(v, str):
-            raise ValueError(
-                f"split_grid string value at {ik} must be str, got {type(v).__name__}"
-            )
+            raise ValueError(f"split_grid string value at {ik} must be str, got {type(v).__name__}")
         # 1 and "1" both int() to 1; last-wins would silently drop a cell.
         # Egress (wire_str_key) refuses the same collision.
         if ik in strings:
-            raise ValueError(
-                f"split_grid string keys collide at index {ik} ({k!r} and an earlier key)"
-            )
+            raise ValueError(f"split_grid string keys collide at index {ik} ({k!r} and an earlier key)")
         # np.str_ is a str subclass. Host pickle has no NumPy, so store a plain str.
         strings[ik] = v if type(v) is str else str(v)
     return strings
@@ -1675,12 +1473,7 @@ def host_unpack_split_grid(envelope: dict[str, Any]) -> list[Any] | list[list[An
         column_kinds = envelope_column_kinds(envelope, ncols=ncols)
         # Index the kind in the cell loop; a per-cell kind list would allocate
         # one Python object per cell only to throw it away.
-        flat_list = [
-            strings[i]
-            if i in strings
-            else _restore_cell(val, column_kinds[0 if is_1d else i % ncols])
-            for i, val in enumerate(buf)
-        ]
+        flat_list = [strings[i] if i in strings else _restore_cell(val, column_kinds[0 if is_1d else i % ncols]) for i, val in enumerate(buf)]
 
     if is_1d:
         return flat_list
@@ -1704,9 +1497,7 @@ def host_unpack_data(wire: Any, *, _depth: int = 0) -> Any:
     if is_calc_range_payload(wire) or is_dataframe_payload(wire):
         # Copy so later envelope fields survive (calc_range address,
         # dataframe index/dtypes). data is still unpacked.
-        unpacked_inner = host_unpack_data(
-            wire.get("data"), _depth=_depth + 1
-        )
+        unpacked_inner = host_unpack_data(wire.get("data"), _depth=_depth + 1)
         out = dict(wire)
         out["data"] = unpacked_inner
         return out
@@ -1731,17 +1522,7 @@ def host_unpack_data(wire: Any, *, _depth: int = 0) -> Any:
 
 @deal.pre(lambda obj: _deal_wire_dict_ok(obj))
 @deal.post(lambda result: isinstance(result, bool))
-@inverse_ensure(
-    lambda obj, result: not result
-    or (
-        isinstance(obj, dict)
-        and obj.get("__wa_payload__") == PAYLOAD_SPLIT_GRID
-        and isinstance(obj.get("shape"), list)
-        and len(obj["shape"]) in (1, 2)
-        and all(_nonneg_shape_dim(d) for d in obj["shape"])
-        and isinstance(obj.get("buffer"), bytes)
-    )
-)
+@inverse_ensure(lambda obj, result: not result or (isinstance(obj, dict) and obj.get("__wa_payload__") == PAYLOAD_SPLIT_GRID and isinstance(obj.get("shape"), list) and len(obj["shape"]) in (1, 2) and all(_nonneg_shape_dim(d) for d in obj["shape"]) and isinstance(obj.get("buffer"), bytes)))
 def is_split_grid(obj: Any) -> bool:
     # crosshair: off
     return _is_split_grid_envelope(obj)
@@ -1771,10 +1552,7 @@ def child_unpack_split_grid(envelope: dict[str, Any]) -> Any:
         if not strings:
             # Uniform kind only matters on this numeric path, so it is
             # computed here and not when strings are present.
-            arr = _apply_column_kinds_to_ndarray(
-                arr,
-                uniform=_uniform_column_kind(column_kinds),
-            )
+            arr = _apply_column_kinds_to_ndarray(arr, uniform=_uniform_column_kind(column_kinds))
             log.debug("payload_codec child_unpack split_grid optimized -> ndarray shape=%s dtype=%s", arr.shape, arr.dtype)
             # Pure-numeric fast path: return ndarray directly (frombuffer + reshape + column casts).
             # This is the C-speed materialization contract for split_grid with no strings.
@@ -1852,11 +1630,7 @@ def _reject_temporal_ndarray(arr: Any) -> None:
     # crosshair: off
     kind = arr.dtype.kind
     if kind in ("M", "m"):
-        raise ValueError(
-            "datetime64/timedelta64 cannot be packed as float64 "
-            "(astype would emit Unix-epoch units, and tolist() yields integer "
-            "nanoseconds). serialize_result converts these before packing."
-        )
+        raise ValueError("datetime64/timedelta64 cannot be packed as float64 (astype would emit Unix-epoch units, and tolist() yields integer nanoseconds). serialize_result converts these before packing.")
 
 
 def wire_str_key(key: Any, used: set[str]) -> str:
@@ -1870,9 +1644,7 @@ def wire_str_key(key: Any, used: set[str]) -> str:
     # crosshair: off
     sk = key if type(key) is str else str(key)
     if sk in used:
-        raise ValueError(
-            f"dict keys collide when stringified to {sk!r}; refusing to drop a value"
-        )
+        raise ValueError(f"dict keys collide when stringified to {sk!r}; refusing to drop a value")
     used.add(sk)
     return sk
 
@@ -1904,30 +1676,15 @@ def child_pack_split_grid(arr: Any) -> dict[str, Any]:
         raise ValueError(f"split_grid supports rank 1 or 2, got ndim {arr.ndim}")
     kind = arr.dtype.kind
     if not is_numeric_wire_kind(kind):
-        raise ValueError(
-            f"split_grid float64 lane accepts dtype kinds i/u/f/b, got {kind!r}"
-        )
+        raise ValueError(f"split_grid float64 lane accepts dtype kinds i/u/f/b, got {kind!r}")
     ncols = int(arr.shape[1]) if arr.ndim == 2 else 1
     # A bool ndarray is not an integer dtype. Tag it "bool"; "float" would
     # make host unpack restore 1.0/0.0 instead of True/False.
     tag = {"b": "bool", "i": "int", "u": "int"}.get(kind, "float")
     column_kinds = [tag] * ncols
     wire_arr = np.ascontiguousarray(arr, dtype=np.float64)
-    envelope: dict[str, Any] = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "dtype": SPLIT_GRID_WIRE_DTYPE,
-        "column_kinds": column_kinds,
-        "shape": list(wire_arr.shape),
-        "strings": {},
-        "buffer": wire_arr.tobytes(),
-    }
-    log.debug(
-        "payload_codec child_pack split_grid column_kinds=%s shape=%s cells=%s raw_bytes=%s",
-        column_kinds,
-        wire_arr.shape,
-        wire_arr.size,
-        len(envelope["buffer"]),
-    )
+    envelope: dict[str, Any] = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "dtype": SPLIT_GRID_WIRE_DTYPE, "column_kinds": column_kinds, "shape": list(wire_arr.shape), "strings": {}, "buffer": wire_arr.tobytes()}
+    log.debug("payload_codec child_pack split_grid column_kinds=%s shape=%s cells=%s raw_bytes=%s", column_kinds, wire_arr.shape, wire_arr.size, len(envelope["buffer"]))
     return envelope
 
 
@@ -1949,9 +1706,7 @@ def _container_has_packable_nested(obj: Any, _depth: int = 0, *, _np: Any) -> bo
         for item in obj:
             if isinstance(item, containers):
                 return True
-            if isinstance(item, (list, tuple)) and _container_has_packable_nested(
-                item, _depth=_depth + 1, _np=_np
-            ):
+            if isinstance(item, (list, tuple)) and _container_has_packable_nested(item, _depth=_depth + 1, _np=_np):
                 return True
     return False
 
@@ -1970,13 +1725,7 @@ def _needs_elementwise_pack(obj: Any, _depth: int = 0) -> bool:
     return any(_container_has_packable_nested(item, _depth=_depth + 1, _np=np) for item in obj)
 
 
-def _child_pack_result(
-    result: Any,
-    *,
-    min_cells: int = BINARY_MIN_CELLS,
-    force: ForceBinary = "auto",
-    _depth: int = 0,
-) -> Any:
+def _child_pack_result(result: Any, *, min_cells: int = BINARY_MIN_CELLS, force: ForceBinary = "auto", _depth: int = 0) -> Any:
     """Recursive implementation of ``child_pack_result``."""
     # crosshair: off
     if _depth > _MAX_UNPACK_DEPTH:
@@ -1996,21 +1745,12 @@ def _child_pack_result(
                 # 2D, so pack one axis at a time. A first-class ND envelope
                 # would need the detector and both unpackers together — do
                 # not write a rank-3 shape into this envelope.
-                return [
-                    _child_pack_result(
-                        result[i], min_cells=min_cells, force=force, _depth=_depth + 1
-                    )
-                    for i in range(int(result.shape[0]))
-                ]
+                return [_child_pack_result(result[i], min_cells=min_cells, force=force, _depth=_depth + 1) for i in range(int(result.shape[0]))]
             # Only i/u/f/b kinds take the binary lane. A deny-list of text
             # kinds would let complex (``c``) through, where astype(float64)
             # drops the imaginary part, and void/structured, which raise
             # inside the cast. Same kind rule (is_numeric_wire_kind) as the DataFrame path.
-            if (
-                result.ndim in (1, 2)
-                and is_numeric_wire_kind(kind)
-                and should_use_binary_envelope(shape, min_cells=min_cells, force=force)
-            ):
+            if result.ndim in (1, 2) and is_numeric_wire_kind(kind) and should_use_binary_envelope(shape, min_cells=min_cells, force=force):
                 return child_pack_split_grid(result)
             # Recurse on tolist() so the list path (grid_from_nested_list)
             # goes on the wire. Returning the ndarray unchanged would give a
@@ -2018,11 +1758,7 @@ def _child_pack_result(
             # result_to_calc_grid drops, and a bare multi-cell array would
             # become one Calc string.
             if log.isEnabledFor(logging.DEBUG):
-                log.debug(
-                    "payload_codec child_pack ndarray via list kind=%s shape=%s",
-                    kind,
-                    shape,
-                )
+                log.debug("payload_codec child_pack ndarray via list kind=%s shape=%s", kind, shape)
             return _child_pack_result(result.tolist(), min_cells=min_cells, force=force, _depth=_depth + 1)
         elif isinstance(result, np.integer):
             return int(result)
@@ -2035,9 +1771,7 @@ def _child_pack_result(
         packed_dict: dict[str, Any] = {}
         for key, value in result.items():
             sk = wire_str_key(key, used)
-            packed_dict[sk] = _child_pack_result(
-                value, min_cells=min_cells, force=force, _depth=_depth + 1
-            )
+            packed_dict[sk] = _child_pack_result(value, min_cells=min_cells, force=force, _depth=_depth + 1)
         return packed_dict
     if isinstance(result, (list, tuple)):
         needs_each = _needs_elementwise_pack(result, _depth=_depth + 1)
@@ -2048,18 +1782,10 @@ def _child_pack_result(
                 # Strict rectangular 2D of scalar cells. A list of grids
                 # is rectangular outside but each cell is a row; split_grid
                 # would store str(cell). That case packs each row instead.
-                strict = all(
-                    isinstance(r, (list, tuple))
-                    and len(r) == len(result[0])
-                    and all(not isinstance(cell, (list, tuple)) for cell in r)
-                    for r in result
-                )
+                strict = all(isinstance(r, (list, tuple)) and len(r) == len(result[0]) and all(not isinstance(cell, (list, tuple)) for cell in r) for r in result)
                 needs_each = not strict
         if needs_each:
-            packed = [
-                _child_pack_result(x, min_cells=min_cells, force=force, _depth=_depth + 1)
-                for x in result
-            ]
+            packed = [_child_pack_result(x, min_cells=min_cells, force=force, _depth=_depth + 1) for x in result]
             return tuple(packed) if isinstance(result, tuple) else type(result)(packed)
         if row_like:
             grid = [list(row) for row in result]
@@ -2079,12 +1805,7 @@ def _child_pack_result(
 
 
 @deal.raises(ValueError, TypeError, AttributeError)
-def child_pack_result(
-    result: Any,
-    *,
-    min_cells: int = BINARY_MIN_CELLS,
-    force: ForceBinary = "auto",
-) -> Any:
+def child_pack_result(result: Any, *, min_cells: int = BINARY_MIN_CELLS, force: ForceBinary = "auto") -> Any:
     """Pack a worker result. Not pickle-safe for every small-list cell.
 
     Top-level NumPy scalars become builtin int/float/bool. An ndarray becomes a
@@ -2097,8 +1818,5 @@ def child_pack_result(
     try:
         return _child_pack_result(result, min_cells=min_cells, force=force)
     except Exception:
-        log.exception(
-            "payload_codec child_pack_result failed for value %s",
-            describe_wire_value(result),
-        )
+        log.exception("payload_codec child_pack_result failed for value %s", describe_wire_value(result))
         raise

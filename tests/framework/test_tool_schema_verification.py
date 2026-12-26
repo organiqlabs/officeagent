@@ -17,13 +17,7 @@ from plugin.framework.tool_schema import normalize_schema_for_strict_providers
 
 _scalar = st.sampled_from(["string", "integer", "number", "boolean"])
 _prop = st.fixed_dictionaries({"type": _scalar})
-_schema = st.fixed_dictionaries(
-    {
-        "type": st.just("object"),
-        "properties": st.dictionaries(st.sampled_from(["a", "b", "c"]), _prop, min_size=0, max_size=3),
-        "required": st.lists(st.sampled_from(["a", "b", "c"]), max_size=3, unique=True),
-    }
-)
+_schema = st.fixed_dictionaries({"type": st.just("object"), "properties": st.dictionaries(st.sampled_from(["a", "b", "c"]), _prop, min_size=0, max_size=3), "required": st.lists(st.sampled_from(["a", "b", "c"]), max_size=3, unique=True)})
 
 
 @given(schema=_schema)

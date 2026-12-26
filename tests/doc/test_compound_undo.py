@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -6,17 +5,7 @@ import weakref
 
 import pytest
 
-from plugin.doc.compound_undo import (
-    RollbackFailedError,
-    UndoContextLeakError,
-    UndoLock,
-    UndoStepOrRollback,
-    WriterCompoundUndo,
-    add_undo_action,
-    is_undo_locked,
-    release_document_undo_actions,
-    undo_titles,
-)
+from plugin.doc.compound_undo import RollbackFailedError, UndoContextLeakError, UndoLock, UndoStepOrRollback, WriterCompoundUndo, add_undo_action, is_undo_locked, release_document_undo_actions, undo_titles
 from plugin.framework.errors import DocumentDisposedError, WriterAgentException, format_error_payload
 from plugin.tests.testing_utils import DisposedException, FakeUndoManager
 from tests.uno_fakes import PyUnoSimulatedException
@@ -829,9 +818,7 @@ def test_rollback_failure_follows_the_undo_stack():
     session = MagicMock()
     session.changes = [1]
     doc3, _mgr3 = _mock_undo_doc(titles_seq=[(), ("Other", "Title")])
-    outcome3 = commit_or_rollback(
-        doc3, "Title", lambda: (_ for _ in ()).throw(ValueError("partial")), session=session
-    )
+    outcome3 = commit_or_rollback(doc3, "Title", lambda: (_ for _ in ()).throw(ValueError("partial")), session=session)
     assert outcome3.rolled_back is False
     assert outcome3.rollback_failure is not None
     assert outcome3.rollback_failure.code == "ROLLBACK_FAILED"
@@ -1184,11 +1171,7 @@ def test_controller_lock_unlock_disposal_raises_only_without_inflight_error() ->
 
 
 def test_undo_unavailable_user_text_maps_only_undo_unavailable() -> None:
-    from plugin.doc.compound_undo import (
-        undo_unavailable_error,
-        undo_unavailable_user_message,
-        undo_unavailable_user_text,
-    )
+    from plugin.doc.compound_undo import undo_unavailable_error, undo_unavailable_user_message, undo_unavailable_user_text
     from plugin.framework.errors import ToolExecutionError
 
     assert undo_unavailable_user_text(undo_unavailable_error("insert")) == undo_unavailable_user_message()

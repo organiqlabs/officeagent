@@ -53,16 +53,7 @@ class GuardConfig(dict):
 
 
 class DummyClient:
-    def __init__(
-        self,
-        *,
-        provider="openrouter",
-        endpoint="https://openrouter.ai/api/v1",
-        model="openai/gpt-oss-120b",
-        content="compacted summary",
-        reply=None,
-        error=None,
-    ):
+    def __init__(self, *, provider="openrouter", endpoint="https://openrouter.ai/api/v1", model="openai/gpt-oss-120b", content="compacted summary", reply=None, error=None):
         self.config = GuardConfig(model=model, endpoint=endpoint)
         self._provider = provider
         self._endpoint_url = endpoint
@@ -143,12 +134,7 @@ def _summary_for_pair_tokens(target):
 
 
 def _history_3x1000(system_tokens=2000):
-    return [
-        _system_doc(system_tokens),
-        _msg("user", 1000),
-        _msg("assistant", 1000),
-        _msg("user", 1000),
-    ]
+    return [_system_doc(system_tokens), _msg("user", 1000), _msg("assistant", 1000), _msg("user", 1000)]
 
 
 # --- 1. Threshold math (tiered) ------------------------------------------------
@@ -211,14 +197,7 @@ def test_exact_fill_of_window_minus_reserve_is_success():
     assert keep == 1328
     summary = _summary_for_pair_tokens(budget)
     assert C.estimate_tokens(C.summary_pair(summary)) == budget
-    session = DummySession(
-        [
-            _system_doc(2000),
-            _msg("user", 1000),
-            _msg("assistant", 1000),
-            _msg("user", keep),
-        ]
-    )
+    session = DummySession([_system_doc(2000), _msg("user", 1000), _msg("assistant", 1000), _msg("user", keep)])
     client = DummyClient(content=summary)
     result = C.compact_session(session, client, window=window)
     assert result.compacted is True
@@ -234,12 +213,7 @@ def test_after_equals_window_is_not_success(monkeypatch):
     real = C.estimate_tokens
 
     def _et(messages):
-        if (
-            isinstance(messages, list)
-            and messages
-            and messages[0].get("role") == "system"
-            and any("[CONVERSATION SUMMARY]" in str(m.get("content", "")) for m in messages)
-        ):
+        if isinstance(messages, list) and messages and messages[0].get("role") == "system" and any("[CONVERSATION SUMMARY]" in str(m.get("content", "")) for m in messages):
             return 4096
         return real(messages)
 
@@ -258,12 +232,7 @@ def test_applied_view_over_reserve_reverts(monkeypatch, caplog):
     real = C.estimate_tokens
 
     def _et(messages):
-        if (
-            isinstance(messages, list)
-            and messages
-            and messages[0].get("role") == "system"
-            and any("[CONVERSATION SUMMARY]" in str(m.get("content", "")) for m in messages)
-        ):
+        if isinstance(messages, list) and messages and messages[0].get("role") == "system" and any("[CONVERSATION SUMMARY]" in str(m.get("content", "")) for m in messages):
             return 4096 - C.gen_reserve(4096) + 1
         return real(messages)
 
@@ -296,10 +265,7 @@ def test_estimate_tokens_rough_ascii_cjk_cyrillic():
 
 def test_document_content_never_in_summary_or_replaced_in_view():
     live = {"role": "system", "content": "LIVE PROMPT"}
-    session = DummySession(
-        [live, _msg("user", 1000), _msg("assistant", 1000), _msg("user", 1000)],
-        document_context="secret-doc",
-    )
+    session = DummySession([live, _msg("user", 1000), _msg("assistant", 1000), _msg("user", 1000)], document_context="secret-doc")
     client = DummyClient()
     C.compact_session(session, client, window=4096)
     assert client.calls
@@ -345,24 +311,12 @@ def test_compaction_counts_tail_tokens_without_document():
     view = C.messages_for_llm(session_no_doc)
     assert res.tokens_before == C.estimate_tokens(view)
 
+
 def test_large_document_snapshot_triggers_proactive_compaction():
     # Session whose transcript tokens alone are under threshold (4096 * 0.70 = 2867),
     # but a large document snapshot pushes total request tokens over threshold.
     live = {"role": "system", "content": "Base"}
-    session = DummySession(
-        [
-            live,
-            _msg("user", 300),
-            _msg("assistant", 300),
-            _msg("user", 300),
-            _msg("assistant", 300),
-            _msg("user", 300),
-            _msg("assistant", 300),
-            _msg("user", 300),
-            _msg("assistant", 300),
-        ],
-        document_context="Short doc",
-    )
+    session = DummySession([live, _msg("user", 300), _msg("assistant", 300), _msg("user", 300), _msg("assistant", 300), _msg("user", 300), _msg("assistant", 300), _msg("user", 300), _msg("assistant", 300)], document_context="Short doc")
     client = DummyClient(content="summary")
 
     res1 = C.compact_session(session, client, window=4096, force=False)
@@ -381,14 +335,7 @@ def test_large_document_snapshot_triggers_proactive_compaction():
 
 
 def test_find_cut_snaps_forward_off_tool_and_keeps_pairs():
-    messages = [
-        _system_doc(50),
-        _msg("user", 20),
-        _assistant_tools(("t1", "read_range"), ("t2", "write_range")),
-        _tool("t1", 40),
-        _tool("t2", 40),
-        _msg("user", 20),
-    ]
+    messages = [_system_doc(50), _msg("user", 20), _assistant_tools(("t1", "read_range"), ("t2", "write_range")), _tool("t1", 40), _tool("t2", 40), _msg("user", 20)]
     # Land the ceiling walk on a role=tool (keep just the last user + last tool).
     last_user = C.estimate_message_tokens(messages[-1])
     last_tool = C.estimate_message_tokens(messages[-2])
@@ -400,15 +347,7 @@ def test_find_cut_snaps_forward_off_tool_and_keeps_pairs():
     assert cut == 5
 
     # Sequential multi-round tool iterations also snap forward off the trailing tool result.
-    seq_messages = [
-        _system_doc(50),
-        _msg("user", 20),
-        _assistant_tools(("t1", "tool_1")),
-        _tool("t1", 30),
-        _assistant_tools(("t2", "tool_2")),
-        _tool("t2", 30),
-        _msg("assistant", 20),
-    ]
+    seq_messages = [_system_doc(50), _msg("user", 20), _assistant_tools(("t1", "tool_1")), _tool("t1", 30), _assistant_tools(("t2", "tool_2")), _tool("t2", 30), _msg("assistant", 20)]
     seq_keep = C.estimate_message_tokens(seq_messages[-1]) + C.estimate_message_tokens(seq_messages[-2])
     seq_cut = C.find_cut_index(seq_messages, seq_keep, start_index=1)
     assert seq_cut == 6
@@ -420,15 +359,7 @@ def test_sanitize_drops_orphan_tool_and_dangling_tool_calls():
     cleaned = C.sanitize_tool_pairs(orphan)
     assert all(m.get("role") != "tool" for m in cleaned)
 
-    dangling = [
-        _msg("user", 4),
-        {
-            "role": "assistant",
-            "content": "hello",
-            "tool_calls": [{"id": "x", "type": "function", "function": {"name": "f", "arguments": "{}"}}],
-        },
-        _msg("user", 4),
-    ]
+    dangling = [_msg("user", 4), {"role": "assistant", "content": "hello", "tool_calls": [{"id": "x", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}, _msg("user", 4)]
     cleaned = C.sanitize_tool_pairs(dangling)
     asst = [m for m in cleaned if m.get("role") == "assistant"][0]
     assert "tool_calls" not in asst or not asst.get("tool_calls")
@@ -441,22 +372,7 @@ def test_sanitize_drops_null_or_blank_tool_call_id_even_with_a_name():
     def _pair(call_id):
         return [
             _msg("user", 4),
-            {
-                "role": "assistant",
-                "content": "kept text",
-                "tool_calls": [
-                    {
-                        "id": "good",
-                        "type": "function",
-                        "function": {"name": "read_range", "arguments": "{}"},
-                    },
-                    {
-                        "id": call_id,
-                        "type": "function",
-                        "function": {"name": "read_range", "arguments": "{}"},
-                    },
-                ],
-            },
+            {"role": "assistant", "content": "kept text", "tool_calls": [{"id": "good", "type": "function", "function": {"name": "read_range", "arguments": "{}"}}, {"id": call_id, "type": "function", "function": {"name": "read_range", "arguments": "{}"}}]},
             {"role": "tool", "tool_call_id": "good", "content": "ok"},
             {"role": "tool", "tool_call_id": call_id, "content": "phantom"},
         ]
@@ -473,22 +389,7 @@ def test_sanitize_drops_empty_name_tool_call_and_matching_result():
     """Stream-split phantom (empty name/id) must not stay paired into the next round."""
     messages = [
         _msg("user", 4),
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {
-                    "id": "good",
-                    "type": "function",
-                    "function": {"name": "read_range", "arguments": '{"range":"A1"}'},
-                },
-                {
-                    "id": "",
-                    "type": "function",
-                    "function": {"name": "", "arguments": '"}'},
-                },
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "good", "type": "function", "function": {"name": "read_range", "arguments": '{"range":"A1"}'}}, {"id": "", "type": "function", "function": {"name": "", "arguments": '"}'}}]},
         {"role": "tool", "tool_call_id": "good", "content": "ok"},
         {"role": "tool", "tool_call_id": "", "content": "UNKNOWN_TOOL"},
     ]
@@ -506,17 +407,7 @@ def test_sanitize_tool_pairs_skips_open_transcript():
     """Streaming _open_transcript rows must not break tool_calls and tool result pairing."""
     messages = [
         {"role": "user", "content": "search"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {
-                    "id": "call_abc",
-                    "type": "function",
-                    "function": {"name": "web_research", "arguments": "{}"},
-                }
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_abc", "type": "function", "function": {"name": "web_research", "arguments": "{}"}}]},
         {"role": "assistant", "content": "Searching...", "_open_transcript": True},
         {"role": "tool", "tool_call_id": "call_abc", "content": "found results"},
         {"role": "assistant", "content": "Done searching", "_open_transcript": True},
@@ -535,14 +426,7 @@ def test_sanitize_tool_pairs_skips_open_transcript():
 def test_tool_rows_after_skips_open_rows_and_dedups():
     """tool_rows_after skips folded open rows and deduplicates multiple tool results per id."""
     messages = [
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "call_a", "type": "function", "function": {"name": "func_a", "arguments": "{}"}},
-                {"id": "call_b", "type": "function", "function": {"name": "func_b", "arguments": "{}"}},
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_a", "type": "function", "function": {"name": "func_a", "arguments": "{}"}}, {"id": "call_b", "type": "function", "function": {"name": "func_b", "arguments": "{}"}}]},
         {"role": "assistant", "content": "Running a...", "_open_transcript": True},
         {"role": "tool", "tool_call_id": "call_a", "content": "real"},
         {"role": "tool", "tool_call_id": "call_a", "content": "dup"},
@@ -562,23 +446,11 @@ def test_sanitize_tool_pairs_keeps_one_result_per_tool_id():
     """sanitize_tool_pairs keeps the first result per id within a block; reused ids across turns stay."""
     messages = [
         {"role": "user", "content": "first"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "call_0", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}]},
         {"role": "tool", "tool_call_id": "call_0", "content": "real"},
         {"role": "tool", "tool_call_id": "call_0", "content": "filler"},
         {"role": "user", "content": "second"},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {"id": "call_0", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
-            ],
-        },
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}]},
         {"role": "tool", "tool_call_id": "call_0", "content": "turn2_result"},
     ]
     cleaned = C.sanitize_tool_pairs(messages)
@@ -589,13 +461,7 @@ def test_sanitize_tool_pairs_keeps_one_result_per_tool_id():
 
 
 def test_last_user_snap_does_not_backward_align_into_tool_group():
-    messages = [
-        _system_doc(10),
-        _msg("user", 10),
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", 10),
-        _msg("user", 10),
-    ]
+    messages = [_system_doc(10), _msg("user", 10), _assistant_tools(("t1", "read_range")), _tool("t1", 10), _msg("user", 10)]
     cut = 4  # already the last user
     assert C.ensure_last_user_in_tail(messages, cut, 1, 10_000) == 4
 
@@ -605,21 +471,9 @@ def test_last_user_snap_does_not_backward_align_into_tool_group():
 
 def test_image_and_audio_charged_2000_not_base64_length():
     blob = "A" * 20000
-    img = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "see"},
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + blob}},
-        ],
-    }
-    wav_small = {
-        "role": "user",
-        "content": [{"type": "input_audio", "input_audio": {"data": "U" * 1000, "format": "wav"}}],
-    }
-    wav_big = {
-        "role": "user",
-        "content": [{"type": "input_audio", "input_audio": {"data": "U" * 80000, "format": "wav"}}],
-    }
+    img = {"role": "user", "content": [{"type": "text", "text": "see"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + blob}}]}
+    wav_small = {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "U" * 1000, "format": "wav"}}]}
+    wav_big = {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "U" * 80000, "format": "wav"}}]}
     assert C.estimate_message_tokens(img) == C.estimate_tokens_rough("see") + 2000
     assert C.estimate_message_tokens(wav_small) == 2000
     assert C.estimate_message_tokens(wav_big) == 2000
@@ -633,13 +487,7 @@ def test_image_and_audio_charged_2000_not_base64_length():
 # --- 7. Failure leaves history intact ------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        RuntimeError("summarizer down"),
-        NetworkError("provider error", code="STREAM_ERROR"),
-    ],
-)
+@pytest.mark.parametrize("error", [RuntimeError("summarizer down"), NetworkError("provider error", code="STREAM_ERROR")])
 def test_failure_leaves_history_intact(error, caplog):
     messages = _history_3x1000()
     snapshot = [dict(m) for m in messages]
@@ -735,14 +583,7 @@ def test_nothing_to_compact_system_plus_one_user():
 
 def test_view_does_not_mutate_session_messages():
     tool_body = _ascii(2500)
-    messages = [
-        _system_doc(2000),
-        _msg("user", 1000),
-        _msg("assistant", 1000),
-        _msg("user", 40),
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", text=tool_body),
-    ]
+    messages = [_system_doc(2000), _msg("user", 1000), _msg("assistant", 1000), _msg("user", 40), _assistant_tools(("t1", "read_range")), _tool("t1", text=tool_body)]
     session = DummySession(messages)
     snapshot = [dict(m) for m in messages]
     client = DummyClient()
@@ -777,11 +618,7 @@ def test_ollama_live_num_ctx_no_catalog_fallback(monkeypatch):
 
 
 def test_non_ollama_does_not_query_ollama(monkeypatch):
-    monkeypatch.setattr(
-        MF,
-        "query_ollama_runtime_num_ctx",
-        lambda *a, **k: (_ for _ in ()).throw(AssertionError("/api/show must not run")),
-    )
+    monkeypatch.setattr(MF, "query_ollama_runtime_num_ctx", lambda *a, **k: (_ for _ in ()).throw(AssertionError("/api/show must not run")))
     client = DummyClient(provider="openrouter", model="openai/gpt-oss-120b")
     assert isinstance(MF.resolve_context_window(client), int)
 
@@ -799,11 +636,7 @@ def test_openrouter_nitro_equivalence_not_raw_ids():
 
 def test_resolve_context_window_slash_lru_unknown_is_none():
     """Slash LRU ids are not in DEFAULT_MODELS — compact returns no_window, no retry."""
-    client = DummyClient(
-        provider="custom",
-        model="mock-bravo",
-        endpoint="http://127.0.0.1:18766",
-    )
+    client = DummyClient(provider="custom", model="mock-bravo", endpoint="http://127.0.0.1:18766")
     assert MF.resolve_context_window(client) is None
 
 
@@ -826,11 +659,7 @@ def test_resolve_context_window_prefers_cached_live_over_catalog():
     try:
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(endpoint)
-        client = DummyClient(
-            provider="together",
-            endpoint=endpoint,
-            model="MiniMaxAI/MiniMax-M3",
-        )
+        client = DummyClient(provider="together", endpoint=endpoint, model="MiniMaxAI/MiniMax-M3")
         assert MF.resolve_context_window(client) == 524288
     finally:
         _clear_v1_context_cache_keys("58921")
@@ -847,11 +676,7 @@ def test_resolve_context_window_openrouter_nitro_uses_cached_base():
     try:
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(endpoint)
-        client = DummyClient(
-            provider="openrouter",
-            endpoint=endpoint,
-            model="openai/gpt-oss-120b:nitro",
-        )
+        client = DummyClient(provider="openrouter", endpoint=endpoint, model="openai/gpt-oss-120b:nitro")
         assert MF.resolve_context_window(client) == 99999
     finally:
         _clear_v1_context_cache_keys("58922")
@@ -868,11 +693,7 @@ def test_resolve_context_window_uses_client_api_key():
     try:
         with patch("plugin.framework.client.requests.sync_request", return_value=payload):
             mf.fetch_available_models(endpoint_pasted, api_key_override="sk-owu")
-        client = DummyClient(
-            provider="custom",
-            endpoint=endpoint_stripped,
-            model="m-owu",
-        )
+        client = DummyClient(provider="custom", endpoint=endpoint_stripped, model="m-owu")
         client.config["api_key"] = "sk-owu"
         assert MF.resolve_context_window(client) == 8192
     finally:
@@ -900,11 +721,7 @@ def test_ollama_ignores_v1_context_cache(monkeypatch):
 def test_resolve_context_window_does_not_fetch_v1_models():
     from unittest.mock import patch
 
-    client = DummyClient(
-        provider="groq",
-        endpoint="http://127.0.0.1:58925",
-        model="not-in-catalog/model",
-    )
+    client = DummyClient(provider="groq", endpoint="http://127.0.0.1:58925", model="not-in-catalog/model")
     with patch("plugin.framework.client.requests.sync_request") as mock_sync:
         assert MF.resolve_context_window(client) is None
         mock_sync.assert_not_called()
@@ -912,11 +729,7 @@ def test_resolve_context_window_does_not_fetch_v1_models():
 
 def test_resolve_context_window_anthropic_without_live_list():
     _clear_v1_context_cache_keys("api.anthropic.com")
-    client = DummyClient(
-        provider="anthropic",
-        endpoint="https://api.anthropic.com",
-        model="claude-sonnet-5-6",
-    )
+    client = DummyClient(provider="anthropic", endpoint="https://api.anthropic.com", model="claude-sonnet-5-6")
     window = MF.resolve_context_window(client)
     assert isinstance(window, int) and window > 0
 
@@ -961,12 +774,7 @@ def test_update_path_slices_only_new_unsummarized_turns():
 
 
 def test_find_cut_index_ceiling_and_oversized_last_user():
-    messages = [
-        _system_doc(10),
-        _msg("user", 1000),
-        _msg("assistant", 1000),
-        _msg("user", 1000),
-    ]
+    messages = [_system_doc(10), _msg("user", 1000), _msg("assistant", 1000), _msg("user", 1000)]
     cut = C.find_cut_index(messages, 1328, start_index=1)
     assert cut is not None
     assert C.estimate_tokens(messages[cut:]) <= 1328
@@ -979,25 +787,14 @@ def test_find_cut_index_ceiling_and_oversized_last_user():
 
 
 def test_ensure_last_user_in_tail_snap_and_none():
-    messages = [
-        _system_doc(10),
-        _msg("user", 100),
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", 200),
-    ]
+    messages = [_system_doc(10), _msg("user", 100), _assistant_tools(("t1", "read_range")), _tool("t1", 200)]
     # Cut at assistant; user+tail still fits.
     assert C.ensure_last_user_in_tail(messages, 2, 1, 500) == 1
     # Same snap would exceed keep.
     assert C.ensure_last_user_in_tail(messages, 2, 1, 250) is None
     # Already in tail.
     assert C.ensure_last_user_in_tail(messages, 1, 1, 500) == 1
-    blank = [
-        _system_doc(10),
-        _msg("user", 40),
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", 20),
-        _msg("user", text="   "),
-    ]
+    blank = [_system_doc(10), _msg("user", 40), _assistant_tools(("t1", "read_range")), _tool("t1", 20), _msg("user", text="   ")]
     last = None
     for i in range(len(blank) - 1, 0, -1):
         if C._is_real_user(blank[i]):
@@ -1012,11 +809,7 @@ def test_ensure_last_user_in_tail_snap_and_none():
 def test_serialize_stubs_tool_bodies_over_200_and_formats_tool_calls():
     body_201 = "a" * 201
     body_200 = "b" * 200
-    messages = [
-        _assistant_tools(("c1", "read_file", '{"path":"/tmp/x"}')),
-        _tool("c1", text=body_201),
-        _tool("c2", text=body_200),
-    ]
+    messages = [_assistant_tools(("c1", "read_file", '{"path":"/tmp/x"}')), _tool("c1", text=body_201), _tool("c2", text=body_200)]
     # Name for c2 has no matching assistant; generic "tool".
     text = "\n".join(C._summary_lines(messages))
     assert "[read_file] (201 chars)" in text
@@ -1025,13 +818,7 @@ def test_serialize_stubs_tool_bodies_over_200_and_formats_tool_calls():
     assert "ASSISTANT: read_file(" in text
     assert messages[1]["content"] == body_201  # session/input unchanged
 
-    empty_asst = {
-        "role": "assistant",
-        "content": "",
-        "tool_calls": [
-            {"id": "z", "type": "function", "function": {"name": "read_file", "arguments": "x" * 5000}}
-        ],
-    }
+    empty_asst = {"role": "assistant", "content": "", "tool_calls": [{"id": "z", "type": "function", "function": {"name": "read_file", "arguments": "x" * 5000}}]}
     ser = "\n".join(C._summary_lines([empty_asst]))
     assert ser.startswith("ASSISTANT: ")
     assert ser != "ASSISTANT: "
@@ -1076,14 +863,7 @@ def test_five_percent_shrink_gate():
 def test_tail_pressure_stub_fat_newest_tool():
     tool_body = _ascii(2500)
     last_user = _msg("user", 40)
-    messages = [
-        _system_doc(2000),
-        _msg("user", 1000),
-        _msg("assistant", 1000),
-        last_user,
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", text=tool_body),
-    ]
+    messages = [_system_doc(2000), _msg("user", 1000), _msg("assistant", 1000), last_user, _assistant_tools(("t1", "read_range")), _tool("t1", text=tool_body)]
     session = DummySession(messages)
     client = DummyClient()
     result = C.compact_session(session, client, window=4096)
@@ -1111,14 +891,7 @@ def test_last_user_snap_then_tail_pressure():
     # would be None without stub. ~400 user + ~1000 tool.
     last_user = _msg("user", 400)
     tool_body = _ascii(1000)
-    messages = [
-        _system_doc(2000),
-        _msg("user", 1000),
-        _msg("assistant", 1000),
-        last_user,
-        _assistant_tools(("t1", "read_range")),
-        _tool("t1", text=tool_body),
-    ]
+    messages = [_system_doc(2000), _msg("user", 1000), _msg("assistant", 1000), last_user, _assistant_tools(("t1", "read_range")), _tool("t1", text=tool_body)]
     keep = C.keep_recent_tokens(4096, 2000, 0)
     assert keep == 1328
     group = messages[-2:]
@@ -1143,15 +916,11 @@ def test_status_callback_only_when_summarizer_runs():
     statuses = []
     small = DummySession([_system_doc(100), _msg("user", 10)])
     client = DummyClient()
-    C.compact_session(
-        small, client, window=4096, status_callback=statuses.append
-    )
+    C.compact_session(small, client, window=4096, status_callback=statuses.append)
     assert statuses == []
 
     session = DummySession(_history_3x1000())
-    C.compact_session(
-        session, client, window=4096, status_callback=statuses.append
-    )
+    C.compact_session(session, client, window=4096, status_callback=statuses.append)
     assert statuses[0] == "Compacting conversation..."
     assert statuses[-1] == "Thinking..."
 
@@ -1161,9 +930,7 @@ def test_status_callback_translates_statuses(monkeypatch):
     statuses = []
     session = DummySession(_history_3x1000())
     client = DummyClient()
-    C.compact_session(
-        session, client, window=4096, status_callback=statuses.append
-    )
+    C.compact_session(session, client, window=4096, status_callback=statuses.append)
     assert statuses[0] == "T:Compacting conversation..."
     assert statuses[-1] == "T:Thinking..."
 
@@ -1173,9 +940,7 @@ def test_stop_checker_aborts_without_mutating():
     client = DummyClient()
     scope = SendCancellation()
     scope.cancel()
-    result = C.compact_session(
-        session, client, window=4096, cancel=scope
-    )
+    result = C.compact_session(session, client, window=4096, cancel=scope)
     assert result.reason == "aborted"
     assert session.compaction is None
     assert client.calls == []
@@ -1232,13 +997,7 @@ def test_empty_or_whitespace_summary_fails(caplog):
 
     caplog.clear()
     session4 = DummySession(_history_3x1000())
-    client4 = DummyClient(
-        reply={
-            "content": "",
-            "tool_calls": [{"id": "c1", "function": {"name": "x", "arguments": "{}"}}],
-            "finish_reason": "tool_calls",
-        }
-    )
+    client4 = DummyClient(reply={"content": "", "tool_calls": [{"id": "c1", "function": {"name": "x", "arguments": "{}"}}], "finish_reason": "tool_calls"})
     result4 = C.compact_session(session4, client4, window=4096)
     assert result4.reason == "failed"
     assert result4.compacted is False
@@ -1308,13 +1067,7 @@ def test_stop_checker_after_http_returns_aborts(caplog):
 def test_flatten_content_and_tool_name_fallbacks():
     assert C.flatten_content(None) == ("", 0, 0)
     assert C.flatten_content(12345) == ("", 0, 0)
-    mixed_content = [
-        {"type": "text", "text": "hello"},
-        "stray_string",
-        None,
-        {"type": "unknown_type"},
-        {"type": "text", "text": "world"},
-    ]
+    mixed_content = [{"type": "text", "text": "hello"}, "stray_string", None, {"type": "unknown_type"}, {"type": "text", "text": "world"}]
     text, n_img, n_aud = C.flatten_content(mixed_content)
     assert text == "hello\nstray_string\nworld"
     assert n_img == 0
@@ -1365,33 +1118,17 @@ def test_resolve_context_window_provider_exceptions():
 
 def test_compaction_cut_on_assistant_omits_ack():
     # Transcript where cut lands on an assistant and tail begins with assistant
-    messages = [
-        _system_doc(50),
-        _msg("user", 20),
-        _msg("assistant", 30),
-        _msg("user", 20),
-        _msg("assistant", 30),
-        _msg("user", 20),
-        _msg("assistant", 30),
-    ]
+    messages = [_system_doc(50), _msg("user", 20), _msg("assistant", 30), _msg("user", 20), _msg("assistant", 30), _msg("user", 20), _msg("assistant", 30)]
     # Keep budget fits from index 4 (assistant) onwards
     # Index 4 is assistant, index 5 is user, index 6 is assistant
-    keep = (
-        C.estimate_message_tokens(messages[4])
-        + C.estimate_message_tokens(messages[5])
-        + C.estimate_message_tokens(messages[6])
-    )
+    keep = C.estimate_message_tokens(messages[4]) + C.estimate_message_tokens(messages[5]) + C.estimate_message_tokens(messages[6])
     cut = C.find_cut_index(messages, keep, start_index=1)
     assert cut == 4
     cut = C.ensure_last_user_in_tail(messages, cut, 1, keep)
     assert cut == 4  # last user (index 5) is already in tail
 
     session = DummySession(messages)
-    session.compaction = C.CompactionState(
-        summary="Test Summary",
-        first_kept_index=cut,
-        kept_message_id=id(messages[cut]),
-    )
+    session.compaction = C.CompactionState(summary="Test Summary", first_kept_index=cut, kept_message_id=id(messages[cut]))
     view = C.messages_for_llm(session)
 
     roles = [m.get("role") for m in view]
@@ -1410,20 +1147,10 @@ def test_compaction_cut_on_assistant_omits_ack():
 
 
 def test_compaction_cut_on_user_includes_ack():
-    messages = [
-        _system_doc(50),
-        _msg("user", 20),
-        _msg("assistant", 30),
-        _msg("user", 20),
-        _msg("assistant", 30),
-    ]
+    messages = [_system_doc(50), _msg("user", 20), _msg("assistant", 30), _msg("user", 20), _msg("assistant", 30)]
     cut = 3  # user
     session = DummySession(messages)
-    session.compaction = C.CompactionState(
-        summary="Test Summary",
-        first_kept_index=cut,
-        kept_message_id=id(messages[cut]),
-    )
+    session.compaction = C.CompactionState(summary="Test Summary", first_kept_index=cut, kept_message_id=id(messages[cut]))
     view = C.messages_for_llm(session)
 
     # Ack string is present
@@ -1434,11 +1161,7 @@ def test_compaction_cut_on_user_includes_ack():
 
 def test_stale_first_kept_index_past_len_drops_compaction():
     session = DummySession([_system_doc(10), _msg("user", 10)])
-    session.compaction = C.CompactionState(
-        summary="OLD CHAT",
-        first_kept_index=50,
-        kept_message_id=0,
-    )
+    session.compaction = C.CompactionState(summary="OLD CHAT", first_kept_index=50, kept_message_id=0)
     view = C.messages_for_llm(session)
     assert session.compaction is None
     assert view == session.messages
@@ -1449,11 +1172,7 @@ def test_stale_anchor_mismatch_drops_compaction_and_resummarizes():
     messages = [_system_doc(10), _msg("user", 10), _msg("assistant", 10), _msg("user", 10), _msg("assistant", 10)]
     cut = 3
     session = DummySession(list(messages))
-    session.compaction = C.CompactionState(
-        summary="OLD CHAT",
-        first_kept_index=cut,
-        kept_message_id=id(session.messages[cut]),
-    )
+    session.compaction = C.CompactionState(summary="OLD CHAT", first_kept_index=cut, kept_message_id=id(session.messages[cut]))
     # Insert new system row at 0, moving the row that index names
     session.messages.insert(0, {"role": "system", "content": "NEW DOC"})
 
@@ -1475,11 +1194,7 @@ def test_matched_anchor_keeps_compaction():
     messages = [_system_doc(10), _msg("user", 10), _msg("assistant", 10)]
     cut = 1
     session = DummySession(messages)
-    session.compaction = C.CompactionState(
-        summary="VALID SUMMARY",
-        first_kept_index=cut,
-        kept_message_id=id(messages[cut]),
-    )
+    session.compaction = C.CompactionState(summary="VALID SUMMARY", first_kept_index=cut, kept_message_id=id(messages[cut]))
     view = C.messages_for_llm(session)
     assert session.compaction is not None
     assert any("VALID SUMMARY" in m.get("content", "") for m in view)
@@ -1524,10 +1239,7 @@ def test_summarizer_chunks_when_slice_exceeds_window():
         assert req_tokens <= 4096
 
     assert "<previous-summary>" not in client.calls[0]["messages"][1]["content"]
-    later_calls_with_prev = [
-        c for c in client.calls[1:]
-        if "<previous-summary>" in c["messages"][1]["content"] and "compacted summary body" in c["messages"][1]["content"]
-    ]
+    later_calls_with_prev = [c for c in client.calls[1:] if "<previous-summary>" in c["messages"][1]["content"] and "compacted summary body" in c["messages"][1]["content"]]
     assert len(later_calls_with_prev) >= 1
 
     oldest_call_idx = next(i for i, c in enumerate(client.calls) if "oldest_user_turn" in c["messages"][1]["content"])
@@ -1539,11 +1251,7 @@ def test_summarizer_chunks_when_slice_exceeds_window():
 
 
 def test_summarizer_truncates_one_oversized_turn():
-    msgs = [
-        _system_doc(400),
-        _msg("user", 4000, text="huge_user: " + _ascii(3990)),
-        _msg("user", 200, text="tail_user: " + _ascii(190)),
-    ]
+    msgs = [_system_doc(400), _msg("user", 4000, text="huge_user: " + _ascii(3990)), _msg("user", 200, text="tail_user: " + _ascii(190))]
     session = DummySession(msgs)
     client = DummyClient(content="summary of huge turn")
     result = C.compact_session(session, client, window=4096, force=True)
@@ -1603,9 +1311,7 @@ def test_summarizer_stop_between_chunks_aborts(caplog):
     session = DummySession(msgs)
     client = DummyClient(content="test-summary")
     caplog.set_level(logging.INFO, logger="plugin.chatbot.compaction")
-    result = C.compact_session(
-        session, client, window=4096, force=True, cancel=_CancelWhen(_checker)
-    )
+    result = C.compact_session(session, client, window=4096, force=True, cancel=_CancelWhen(_checker))
 
     assert result.reason == "aborted"
     assert session.compaction is None
@@ -1663,15 +1369,7 @@ def test_compact_session_propagates_auth_errors():
     with pytest.raises(AuthError):
         C.compact_session(DummySession(_history_3x1000()), client_missing, window=4096)
 
-    client_401 = DummyClient(
-        error=urllib.error.HTTPError(
-            url="https://api.openai.com/v1/chat/completions",
-            code=401,
-            msg="Unauthorized",
-            hdrs=None,
-            fp=None,
-        )
-    )
+    client_401 = DummyClient(error=urllib.error.HTTPError(url="https://api.openai.com/v1/chat/completions", code=401, msg="Unauthorized", hdrs=None, fp=None))
     with pytest.raises(urllib.error.HTTPError):
         C.compact_session(DummySession(_history_3x1000()), client_401, window=4096)
 
@@ -1687,10 +1385,7 @@ def test_compaction_auth_line_client_and_exception():
     from plugin.framework.client.auth import AuthError
     from plugin.framework.client.llm_client import LlmClient
 
-    empty_key_client = LlmClient(
-        {"api_key": "", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"},
-        ctx=None,
-    )
+    empty_key_client = LlmClient({"api_key": "", "model": "gpt-4o", "endpoint": "https://api.openai.com/v1"}, ctx=None)
     line = auth_line_for_client(empty_key_client)
     assert line is not None
     assert "Configure an API key" in line
@@ -1699,26 +1394,10 @@ def test_compaction_auth_line_client_and_exception():
     assert other_auth is not None
     assert "Configure an API key" not in other_auth
 
-    http401 = auth_line_for_error(
-        urllib.error.HTTPError(
-            url="https://api.openai.com/v1/chat/completions",
-            code=401,
-            msg="Unauthorized",
-            hdrs=None,
-            fp=None,
-        )
-    )
+    http401 = auth_line_for_error(urllib.error.HTTPError(url="https://api.openai.com/v1/chat/completions", code=401, msg="Unauthorized", hdrs=None, fp=None))
     assert http401 is not None
 
-    http500 = auth_line_for_error(
-        urllib.error.HTTPError(
-            url="https://api.openai.com/v1/chat/completions",
-            code=500,
-            msg="Server Error",
-            hdrs=None,
-            fp=None,
-        )
-    )
+    http500 = auth_line_for_error(urllib.error.HTTPError(url="https://api.openai.com/v1/chat/completions", code=500, msg="Server Error", hdrs=None, fp=None))
     assert http500 is None
 
     assert auth_line_for_error(RuntimeError("boom")) is None
@@ -1728,12 +1407,7 @@ def test_summary_lines_omit_slash_local():
     from plugin.chatbot.compaction import _summary_lines
     from plugin.chatbot.chat_session import SLASH_LOCAL
 
-    lines = _summary_lines(
-        [
-            {"role": "assistant", "content": "Slash commands: /help", SLASH_LOCAL: True},
-            {"role": "user", "content": "hello"},
-        ]
-    )
+    lines = _summary_lines([{"role": "assistant", "content": "Slash commands: /help", SLASH_LOCAL: True}, {"role": "user", "content": "hello"}])
     assert lines == ["USER: hello"]
     assert not any("Slash commands" in line for line in lines)
 
@@ -1743,24 +1417,13 @@ def test_find_cut_index_skips_non_llm_rows(marker: str):
     non_llm_row = {"role": "assistant", "content": "local/open", marker: True}
     tail_user = _msg("user", 100)
     tail_asst = _msg("assistant", 100)
-    messages = [
-        _system_doc(100),
-        _msg("user", 500),
-        _msg("assistant", 500),
-        non_llm_row,
-        tail_user,
-        tail_asst,
-    ]
+    messages = [_system_doc(100), _msg("user", 500), _msg("assistant", 500), non_llm_row, tail_user, tail_asst]
     keep = C.estimate_tokens([non_llm_row, tail_user, tail_asst])
     cut = C.find_cut_index(messages, keep, start_index=1)
     assert cut == 4
 
     session = DummySession(messages)
-    session.compaction = C.CompactionState(
-        summary="earlier summary",
-        first_kept_index=cut,
-        kept_message_id=id(messages[cut]),
-    )
+    session.compaction = C.CompactionState(summary="earlier summary", first_kept_index=cut, kept_message_id=id(messages[cut]))
     view = C.messages_for_llm(session)
     roles = [m["role"] for m in view]
     assert not any(roles[i] == "user" and roles[i + 1] == "user" for i in range(len(roles) - 1))
@@ -1768,12 +1431,7 @@ def test_find_cut_index_skips_non_llm_rows(marker: str):
 
 def test_newest_assistant_tool_span_skips_trailing_slash_local():
     slash_row = {"role": "assistant", "content": "Slash commands: /help", SLASH_LOCAL: True}
-    base = [
-        _system_doc(10),
-        _msg("user", 10),
-        _assistant_tools(("c1", "read_range")),
-        _tool("c1", 20),
-    ]
+    base = [_system_doc(10), _msg("user", 10), _assistant_tools(("c1", "read_range")), _tool("c1", 20)]
     assert C.newest_assistant_tool_span(base + [slash_row], 1) == (2, 4)
     assert C.newest_assistant_tool_span(base + [slash_row, _msg("user", 10), slash_row], 1) == (2, 4)
 
@@ -1796,11 +1454,7 @@ def test_leading_non_llm_rows_small_history_is_nothing_to_compact(marker: str):
 
 def test_leading_slash_rows_large_history_still_compacts():
     slash = {"role": "assistant", "content": "Slash commands: /help", SLASH_LOCAL: True}
-    turns = [
-        msg
-        for _idx in range(6)
-        for msg in (_msg("user", 3000), _msg("assistant", 3000))
-    ]
+    turns = [msg for _idx in range(6) for msg in (_msg("user", 3000), _msg("assistant", 3000))]
     session = DummySession([_system_doc(100), slash, *turns])
     client = DummyClient()
     result = C.compact_session(session, client, window=131072, force=True)
@@ -1811,15 +1465,7 @@ def test_leading_slash_rows_large_history_still_compacts():
 def test_summarize_bounded_logs_unfittable_turn(caplog):
     caplog.set_level(logging.WARNING, logger="plugin.chatbot.compaction")
     client = DummyClient()
-    summary, reason = C._summarize_bounded(
-        client,
-        [_msg("user", 100)],
-        window=512,
-        max_out=512,
-        previous_summary="",
-        cancel=None,
-        stale=lambda: False,
-    )
+    summary, reason = C._summarize_bounded(client, [_msg("user", 100)], window=512, max_out=512, previous_summary="", cancel=None, stale=lambda: False)
     assert (summary, reason) == (None, "failed")
     assert client.calls == []
     assert "cannot fit the summarizer window" in caplog.text

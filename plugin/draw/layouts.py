@@ -120,8 +120,4 @@ def apply_slide_layout(page: Any, lid: int) -> str:
 def unknown_layout_error(wanted: str) -> dict[str, Any]:
     """Return the standardized tool error payload for an unrecognized layout name."""
     avail = available_layout_names()
-    return make_tool_error(
-        "Unknown layout: %s" % wanted,
-        available=avail,
-        **available_miss_details(wanted, avail),
-    )
+    return make_tool_error("Unknown layout: %s" % wanted, available=avail, **available_miss_details(wanted, avail))

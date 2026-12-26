@@ -20,8 +20,7 @@ class _EmptyMessageError(Exception):
 def test_show_latex_input_dialog_failure_disposes_and_reports() -> None:
     dlg = MagicMock()
     dlg.getControl.side_effect = RuntimeError("boom")
-    with patch("plugin.writer.math.latex_dialog.load_writeragent_dialog", return_value=dlg), \
-         patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
+    with patch("plugin.writer.math.latex_dialog.load_writeragent_dialog", return_value=dlg), patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
         res = show_latex_input_dialog(object())
     assert res is None
     dlg.dispose.assert_called_once()
@@ -29,8 +28,7 @@ def test_show_latex_input_dialog_failure_disposes_and_reports() -> None:
 
 
 def test_show_latex_input_dialog_missing_dialog_reports() -> None:
-    with patch("plugin.writer.math.latex_dialog.load_writeragent_dialog", return_value=None), \
-         patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
+    with patch("plugin.writer.math.latex_dialog.load_writeragent_dialog", return_value=None), patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
         res = show_latex_input_dialog(object())
     assert res is None
     mock_msgbox.assert_called_once()
@@ -45,9 +43,7 @@ def test_selection_latex_prefill_unreadable_formula_reports() -> None:
     doc = MagicMock()
     ctx = MagicMock()
 
-    with patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]), \
-         patch("plugin.writer.math.math_mml_export.resolve_math_embed_name", return_value="Object1"), \
-         patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
+    with patch("plugin.writer.math.math_mml_export.selected_math_embeds", return_value=[embed]), patch("plugin.writer.math.math_mml_export.resolve_math_embed_name", return_value="Object1"), patch("plugin.writer.math.latex_dialog.msgbox") as mock_msgbox:
         res = _selection_latex_prefill(ctx, doc, "last_latex_value")
 
     assert isinstance(res, tuple)
@@ -61,15 +57,10 @@ def test_apply_latex_replace_failure_reports_exception_type() -> None:
     from plugin.writer.math.latex_dialog import _apply_latex_to_writer
     from plugin.writer.math.math_mml_convert import MathConversionResult
 
-    with patch(
-        "plugin.writer.math.latex_dialog.convert_latex_to_starmath",
-        return_value=MathConversionResult(True, "x", None),
-    ), patch(
-        "plugin.writer.math.math_mml_export.lookup_math_embed",
-        return_value=object(),
-    ), patch(
-        "plugin.writer.math.latex_dialog.replace_writer_math_formula",
-        side_effect=_EmptyMessageError(),
+    with (
+        patch("plugin.writer.math.latex_dialog.convert_latex_to_starmath", return_value=MathConversionResult(True, "x", None)),
+        patch("plugin.writer.math.math_mml_export.lookup_math_embed", return_value=object()),
+        patch("plugin.writer.math.latex_dialog.replace_writer_math_formula", side_effect=_EmptyMessageError()),
     ):
         ok, message = _apply_latex_to_writer(object(), MagicMock(), "x", False, "Object1")
 
@@ -82,13 +73,7 @@ def test_apply_latex_insert_undo_unavailable_returns_user_message() -> None:
     from plugin.writer.math.latex_dialog import _apply_latex_to_writer
     from plugin.writer.math.math_mml_convert import MathConversionResult
 
-    with patch(
-        "plugin.writer.math.latex_dialog.convert_latex_to_starmath",
-        return_value=MathConversionResult(True, "x", None),
-    ), patch(
-        "plugin.writer.math.latex_dialog.run_writer_mutation_with_optional_review",
-        side_effect=undo_unavailable_error("this edit"),
-    ):
+    with patch("plugin.writer.math.latex_dialog.convert_latex_to_starmath", return_value=MathConversionResult(True, "x", None)), patch("plugin.writer.math.latex_dialog.run_writer_mutation_with_optional_review", side_effect=undo_unavailable_error("this edit")):
         ok, message = _apply_latex_to_writer(object(), MagicMock(), "x", False, None)
 
     assert ok is False
@@ -102,12 +87,14 @@ def test_same_formula_name_in_two_documents_gets_different_target_keys() -> None
     keys = []
     for uid in ("1", "2", "1"):
         doc = MagicMock(RuntimeUID=uid)
-        with patch(base + "get_active_document", return_value=doc), \
-             patch(base + "is_writer", return_value=True), \
-             patch(base + "get_config", return_value=""), \
-             patch(base + "_selection_latex_prefill", return_value=("Object1", "x")), \
-             patch(base + "monaco_editor_available", return_value=("/bin/python", True)), \
-             patch(base + "launch_monaco_editor") as launch:
+        with (
+            patch(base + "get_active_document", return_value=doc),
+            patch(base + "is_writer", return_value=True),
+            patch(base + "get_config", return_value=""),
+            patch(base + "_selection_latex_prefill", return_value=("Object1", "x")),
+            patch(base + "monaco_editor_available", return_value=("/bin/python", True)),
+            patch(base + "launch_monaco_editor") as launch,
+        ):
             insert_latex_math_dialog(MagicMock())
         keys.append(target_identity_key("latex", target_from_load(launch.call_args.kwargs["load_message"])))
     assert keys[0] != keys[1]

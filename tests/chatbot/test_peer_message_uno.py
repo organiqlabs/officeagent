@@ -10,23 +10,12 @@ from unittest.mock import patch
 
 from plugin.doc.live_panels import register_live_panel, unregister_live_panel
 import plugin.doc.peer_message as pm
-from plugin.doc.peer_message import (
-    PeerQueue,
-    SendPeerWork,
-    drop_listener_queue,
-    kick_pending_peer_starts,
-    resolve_peer_target,
-)
+from plugin.doc.peer_message import PeerQueue, SendPeerWork, drop_listener_queue, kick_pending_peer_starts, resolve_peer_target
 from plugin.framework.async_drain_guard import drain_owner_scope, reset_sentry_state
 from plugin.framework.tool import ToolContext
 from plugin.framework.uno_context import execute_dispatch, get_desktop, get_runtime_uid, get_toolkit, uno_same
 from plugin.testing_runner import _progress_verbose as _progress, native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    _draw_family_raw_close,
-    close_draw_family_doc,
-    settle_after_draw_family_close,
-)
+from plugin.tests.testing_utils import TestingFactory, _draw_family_raw_close, close_draw_family_doc, settle_after_draw_family_close
 
 
 class _Listener:
@@ -163,9 +152,7 @@ def _reactivate_writer_after_impress(ctx, writer):
         get_desktop(ctx).setActiveFrame(frame)
         _progress("peer_message_uno: writer reactivated")
     except Exception as exc:
-        _progress(
-            "peer_message_uno: writer reactivate skipped err=%s" % type(exc).__name__
-        )
+        _progress("peer_message_uno: writer reactivate skipped err=%s" % type(exc).__name__)
 
 
 def _teardown_peer_pair(writer, impress, ctx=None):
@@ -297,11 +284,7 @@ def _assert_send_opens_deck(ctx, prepare_peer_sidebar) -> None:
             caller_window = writer.getCurrentController().getFrame().getContainerWindow()
             caller_window.setFocus()
             assert not check_focus or _wait_until(lambda: uno_same(toolkit.getActiveTopWindow(), caller_window))
-            with (
-                patch.object(pm, "get_live_panel", lambda _uid: panel if _deck_active(other, "WriterAgentDeck") else None),
-                patch.object(pm, "_refocus_window", _refocus),
-                drain_owner_scope("stream"),
-            ):
+            with patch.object(pm, "get_live_panel", lambda _uid: panel if _deck_active(other, "WriterAgentDeck") else None), patch.object(pm, "_refocus_window", _refocus), drain_owner_scope("stream"):
                 result = SendPeerWork().execute(_tool_ctx(ctx, writer), document_url=get_runtime_uid(other), message="Compute Q4")
                 assert not check_focus or _wait_until(refocused.is_set)
             assert result["status"] == "ok", result

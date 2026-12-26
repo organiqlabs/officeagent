@@ -82,12 +82,7 @@ def test_get_embedder_import_error_includes_install_line():
     ("initial_meta", "remaining_count", "expected_saved"),
     [
         pytest.param('{"chunk_count": "1", "dim": "384"}', 0, {"chunk_count": "0", "dim": "384"}, id="removes-from-corpus"),
-        pytest.param(
-            '{"row_count": "42", "custom_host_field": "host_val", "chunk_count": "5"}',
-            3,
-            {"row_count": "42", "custom_host_field": "host_val", "chunk_count": "3"},
-            id="preserves-host-fields",
-        ),
+        pytest.param('{"row_count": "42", "custom_host_field": "host_val", "chunk_count": "5"}', 3, {"row_count": "42", "custom_host_field": "host_val", "chunk_count": "3"}, id="preserves-host-fields"),
         pytest.param("[1, 2, 3]", 0, {"chunk_count": "0"}, id="non-dict-meta-becomes-object"),
     ],
 )
@@ -102,17 +97,14 @@ def test_delete_paragraphs_updates_meta(tmp_path, initial_meta, remaining_count,
         patch("plugin.embeddings.venv.embeddings_sqlite.delete_paragraph_keys", return_value=1),
         patch("plugin.embeddings.venv.embeddings_sqlite.corpus_chunk_count", return_value=remaining_count),
     ):
-        result = embeddings_index.delete_paragraphs(
-            str(db_path),
-            str(meta_path),
-            [{"doc_url": "file:///a.odt", "para_index": 0}],
-        )
+        result = embeddings_index.delete_paragraphs(str(db_path), str(meta_path), [{"doc_url": "file:///a.odt", "para_index": 0}])
     assert result["deleted"] == 1
     assert json.loads(meta_path.read_text(encoding="utf-8")) == expected_saved
 
 
 def test_is_garbage_hit():
     from plugin.embeddings.venv.embeddings_index import _is_garbage_hit
+
     assert _is_garbage_hit({"snippet": ""}) is True
     assert _is_garbage_hit({"snippet": "   \n\t "}) is True
     assert _is_garbage_hit({"snippet": ","}) is True
@@ -124,12 +116,7 @@ def test_is_garbage_hit():
 
 
 def test_knn_search_filters_garbage():
-    hits = [
-        {"doc_url": "file:///a.odt", "snippet": "valid result", "score": 0.9},
-        {"doc_url": "file:///b.odt", "snippet": ",", "score": 0.8},
-        {"doc_url": "file:///c.odt", "snippet": "", "score": 0.7},
-        {"doc_url": "file:///d.odt", "snippet": "another valid", "score": 0.6},
-    ]
+    hits = [{"doc_url": "file:///a.odt", "snippet": "valid result", "score": 0.9}, {"doc_url": "file:///b.odt", "snippet": ",", "score": 0.8}, {"doc_url": "file:///c.odt", "snippet": "", "score": 0.7}, {"doc_url": "file:///d.odt", "snippet": "another valid", "score": 0.6}]
     with patch("plugin.embeddings.venv.embeddings_search_graph.search_embeddings_graph", return_value={"hits": hits}):
         result = embeddings_index.knn_search("/tmp/corpus.db", "query", 5, model_name="all-MiniLM-L6-v2")
     assert len(result["hits"]) == 2
@@ -138,10 +125,7 @@ def test_knn_search_filters_garbage():
 
 
 def test_hybrid_search_filters_garbage():
-    hits = [
-        {"doc_url": "file:///a.odt", "snippet": "valid", "score": 0.9},
-        {"doc_url": "file:///b.odt", "snippet": "...", "score": 0.8},
-    ]
+    hits = [{"doc_url": "file:///a.odt", "snippet": "valid", "score": 0.9}, {"doc_url": "file:///b.odt", "snippet": "...", "score": 0.8}]
     with patch("plugin.embeddings.venv.embeddings_hybrid_search.hybrid_corpus_search", return_value={"hits": hits}):
         result = embeddings_index.hybrid_search("/tmp/corpus.db", "query", 5, model_name="all-MiniLM-L6-v2")
     assert len(result["hits"]) == 1
@@ -166,23 +150,13 @@ def test_knn_search_sqlite_forwards_mmr_and_rerank_model():
         return {"hits": [{"doc_url": "file:///a.odt", "snippet": "valid result"}]}
 
     with patch("plugin.embeddings.venv.embeddings_search_graph.search_embeddings_graph", fake_search):
-        embeddings_index.knn_search(
-            "/tmp/corpus.db", "query", 5, model_name="m", use_mmr=False, rerank_model="rerank-model"
-        )
+        embeddings_index.knn_search("/tmp/corpus.db", "query", 5, model_name="m", use_mmr=False, rerank_model="rerank-model")
     assert captured == {"db_path": "/tmp/corpus.db", "use_mmr": False, "rerank_model": "rerank-model"}
 
 
 def test_llama_delete_returns_actual_deleted_count():
-    with patch(
-        "plugin.embeddings.venv.embeddings_llama_index.llama_index_ingest",
-        return_value={"indexed": 0, "deleted": 1},
-    ) as ingest:
-        result = embeddings_index.delete_paragraphs(
-            "/tmp/corpus.db",
-            "/tmp/meta.json",
-            [{"doc_url": "file:///a.odt"}, {"doc_url": "file:///missing.odt"}],
-            search_mode="llama_index",
-        )
+    with patch("plugin.embeddings.venv.embeddings_llama_index.llama_index_ingest", return_value={"indexed": 0, "deleted": 1}) as ingest:
+        result = embeddings_index.delete_paragraphs("/tmp/corpus.db", "/tmp/meta.json", [{"doc_url": "file:///a.odt"}, {"doc_url": "file:///missing.odt"}], search_mode="llama_index")
     assert result == {"deleted": 1}
     assert ingest.call_args.kwargs["delete_keys"] is not None
 
@@ -195,9 +169,7 @@ def test_zvec_knn_dispatches_through_store_path():
         return {"hits": [{"doc_url": "file:///a.odt", "snippet": "valid result"}]}
 
     with patch("plugin.embeddings.venv.embeddings_zvec.zvec_knn_search", fake_knn):
-        result = embeddings_index.knn_search(
-            "/tmp/zvec-store", "query", 5, model_name="m", use_mmr=False, search_mode="zvec"
-        )
+        result = embeddings_index.knn_search("/tmp/zvec-store", "query", 5, model_name="m", use_mmr=False, search_mode="zvec")
     assert captured == {"path": "/tmp/zvec-store", "use_mmr": False, "rerank_model": None}
     assert len(result["hits"]) == 1
 

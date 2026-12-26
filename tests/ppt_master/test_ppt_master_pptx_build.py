@@ -15,19 +15,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.framework.managed_subprocess import (
-    ManagedSubprocess,
-    _instances,
-    _registry_lock,
-    shutdown_all,
-)
+from plugin.framework.managed_subprocess import ManagedSubprocess, _instances, _registry_lock, shutdown_all
 from plugin.framework.send_cancellation import SendCancellation
-from plugin.ppt_master.pptx_build import (
-    _BUILD_TIMEOUT_SEC,
-    build_project_pptx,
-    ensure_project_pptx,
-    find_project_pptx,
-)
+from plugin.ppt_master.pptx_build import _BUILD_TIMEOUT_SEC, build_project_pptx, ensure_project_pptx, find_project_pptx
 from plugin.tests.testing_utils import pid_is_alive, pid_is_running
 
 
@@ -111,14 +101,7 @@ def test_build_project_pptx_cancel_kills_child(mock_python, tmp_path: Path):
 
     gc_pid_file = tmp_path / "grandchild.pid"
     script_text = (
-        "import sys, time, subprocess\n"
-        "if len(sys.argv) > 1 and sys.argv[1] == 'grandchild':\n"
-        "    time.sleep(30)\n"
-        "else:\n"
-        f"    proc = subprocess.Popen([sys.executable, sys.argv[0], 'grandchild'])\n"
-        f"    with open({str(gc_pid_file)!r}, 'w') as f:\n"
-        "        f.write(str(proc.pid))\n"
-        "    time.sleep(30)\n"
+        f"import sys, time, subprocess\nif len(sys.argv) > 1 and sys.argv[1] == 'grandchild':\n    time.sleep(30)\nelse:\n    proc = subprocess.Popen([sys.executable, sys.argv[0], 'grandchild'])\n    with open({str(gc_pid_file)!r}, 'w') as f:\n        f.write(str(proc.pid))\n    time.sleep(30)\n"
     )
     (data_root / "scripts" / "svg_to_pptx.py").write_text(script_text, encoding="utf-8")
 
@@ -126,9 +109,7 @@ def test_build_project_pptx_cancel_kills_child(mock_python, tmp_path: Path):
     result_holder: list[tuple[Path | None, str | None]] = []
 
     def run_build() -> None:
-        result_holder.append(
-            build_project_pptx(tmp_path, data_root, cancel=cancel, timeout_sec=30)
-        )
+        result_holder.append(build_project_pptx(tmp_path, data_root, cancel=cancel, timeout_sec=30))
 
     thread = threading.Thread(target=run_build, daemon=True)
     try:
@@ -247,9 +228,7 @@ def test_build_project_pptx_quit_kills_registered_child(mock_python, tmp_path: P
     result_holder: list[tuple[Path | None, str | None]] = []
 
     def run_build() -> None:
-        result_holder.append(
-            build_project_pptx(tmp_path, data_root, timeout_sec=30)
-        )
+        result_holder.append(build_project_pptx(tmp_path, data_root, timeout_sec=30))
 
     thread = threading.Thread(target=run_build, daemon=True)
     try:
@@ -323,4 +302,5 @@ def test_ensure_project_pptx_builds_when_missing(mock_build, tmp_path: Path):
 
 def test_build_timeout_leaves_margin_for_tool_timeout():
     from plugin.ppt_master.tools import ExportPresentationProject
+
     assert _BUILD_TIMEOUT_SEC < ExportPresentationProject.timeout

@@ -14,17 +14,7 @@ from plugin.doc.compound_undo import UndoLock
 from plugin.draw.bridge import DrawBridge, set_notes_text
 from plugin.framework.uno_context import enum_has_more, get_ctx
 from tests.edit_checks.core import PlantedFault
-from tests.edit_checks.impress import (
-    ImpressAllowed,
-    ImpressSnap,
-    SHAPE_MOVE,
-    SHAPE_RENAME,
-    SHAPE_TEXT,
-    SLIDE_DELETE,
-    SLIDE_SET_NOTES,
-    TABLE_SET_CELL,
-    _run_on_vcl_main,
-)
+from tests.edit_checks.impress import ImpressAllowed, ImpressSnap, SHAPE_MOVE, SHAPE_RENAME, SHAPE_TEXT, SLIDE_DELETE, SLIDE_SET_NOTES, TABLE_SET_CELL, _run_on_vcl_main
 
 
 def _shape_by_name(page: Any, name: str) -> Any:
@@ -199,12 +189,5 @@ IMPRESS_PLANTED_FAULTS: tuple[PlantedFault[ImpressSnap, ImpressAllowed], ...] = 
     PlantedFault("other_table_cell_changes", frozenset({"neighbours"}), TABLE_SET_CELL, fault_other_table_cell_changes),
     PlantedFault("group_loses_member", frozenset({"neighbours"}), SHAPE_RENAME, fault_group_loses_member),
     PlantedFault("undo_cleared", frozenset({"undo"}), SHAPE_RENAME, fault_undo_cleared),
-    PlantedFault(
-        "slide_gone_only_in_saved_file",
-        frozenset({"save"}),
-        SHAPE_TEXT,
-        fault_slide_gone_only_in_saved_file,
-        on_save_only=True,
-        restore=_restore_deleted_slide,
-    ),
+    PlantedFault("slide_gone_only_in_saved_file", frozenset({"save"}), SHAPE_TEXT, fault_slide_gone_only_in_saved_file, on_save_only=True, restore=_restore_deleted_slide),
 )

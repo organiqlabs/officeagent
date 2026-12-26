@@ -33,18 +33,7 @@ class TestSendButtonListenerDocumentModel:
         self.session = MagicMock()
         self.session.messages = [{"role": "system", "content": "test"}]
 
-        self.listener = SendButtonListener(
-            self.ctx,
-            self.frame,
-            self.send_control,
-            self.stop_control,
-            self.query_control,
-            self.response_control,
-            self.image_model_selector,
-            self.model_selector,
-            self.status_control,
-            self.session,
-        )
+        self.listener = SendButtonListener(self.ctx, self.frame, self.send_control, self.stop_control, self.query_control, self.response_control, self.image_model_selector, self.model_selector, self.status_control, self.session)
 
     def test_returns_compatible_document_from_frame(self) -> None:
         writer = _writer_model()

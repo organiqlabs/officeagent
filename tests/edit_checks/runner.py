@@ -16,19 +16,8 @@ from typing import Any, Generic
 from plugin.tests.testing_utils import TestingFactory
 from tests.edit_checks.calc import CALC_ACTIONS, CALC_APP, build_basic_document, sample_calc_snapshot
 from tests.edit_checks.core import Action, AllowT, App, CheckName, Failure, SnapT, check_edits, classify_known_failures
-from tests.edit_checks.generic_faults import (
-    GENERIC_FAULTS,
-    GENERIC_FAULTS_BY_NAME,
-    FaultOutcome,
-    GenericFault,
-    run_generic_fault,
-)
-from tests.edit_checks.writer import (
-    REFUSED_CALL,
-    WRITER_APP,
-    basic_document,
-    sample_writer_snapshot,
-)
+from tests.edit_checks.generic_faults import GENERIC_FAULTS, GENERIC_FAULTS_BY_NAME, FaultOutcome, GenericFault, run_generic_fault
+from tests.edit_checks.writer import REFUSED_CALL, WRITER_APP, basic_document, sample_writer_snapshot
 from tests.edit_checks.writer_actions import ACTIONS as WRITER_ALL_ACTIONS, KNOWN_FAILURES as WRITER_KNOWN_FAILURES
 from tests.testing_utils import reset_native_doc
 
@@ -65,22 +54,8 @@ def _make_calc_preparer(ctx: Any, doc: Any) -> Callable[[], None]:
 def registered_suites() -> tuple[AppSuite[Any, Any], ...]:
     """Return every application suite currently wired into :mod:`tests.edit_checks`."""
     return (
-        AppSuite(
-            doc_type="writer",
-            app=WRITER_APP,
-            actions=(*WRITER_ALL_ACTIONS, REFUSED_CALL),
-            make_preparer=lambda _ctx, doc: lambda: basic_document(doc),
-            sample_snapshot=sample_writer_snapshot,
-            known_failures=WRITER_KNOWN_FAILURES,
-        ),
-        AppSuite(
-            doc_type="calc",
-            app=CALC_APP,
-            actions=CALC_ACTIONS,
-            make_preparer=_make_calc_preparer,
-            sample_snapshot=sample_calc_snapshot,
-            known_failures=_CALC_KNOWN_FAILURES,
-        ),
+        AppSuite(doc_type="writer", app=WRITER_APP, actions=(*WRITER_ALL_ACTIONS, REFUSED_CALL), make_preparer=lambda _ctx, doc: lambda: basic_document(doc), sample_snapshot=sample_writer_snapshot, known_failures=WRITER_KNOWN_FAILURES),
+        AppSuite(doc_type="calc", app=CALC_APP, actions=CALC_ACTIONS, make_preparer=_make_calc_preparer, sample_snapshot=sample_calc_snapshot, known_failures=_CALC_KNOWN_FAILURES),
     )
 
 
@@ -93,77 +68,29 @@ def _needs_doc_rebuild(doc: Any, app: App[Any, Any], base_open: Any, failures: S
     return any(f.check in ("undo", "refused") for f in failures) or bool(app.differences(base_open, app.snapshot(doc), None))
 
 
-def run_clean_action(
-    ctx: Any,
-    doc: Any,
-    app: App[Any, Any],
-    action: Action[Any, Any],
-    *,
-    seed: int,
-    initial_saved: dict[str, Any] | None,
-    base_open: Any,
-    prepare: Callable[[], None],
-    needs_rebuild: bool,
-    check_save: bool = True,
-) -> tuple[list[Failure], bool]:
+def run_clean_action(ctx: Any, doc: Any, app: App[Any, Any], action: Action[Any, Any], *, seed: int, initial_saved: dict[str, Any] | None, base_open: Any, prepare: Callable[[], None], needs_rebuild: bool, check_save: bool = True) -> tuple[list[Failure], bool]:
     """Prepare *doc*, run *action* cleanly through :func:`check_edits`, and report whether *doc* needs rebuilding."""
     if needs_rebuild:
         prepare()
     else:
         doc.getUndoManager().clear()
-    failures = check_edits(
-        ctx,
-        doc,
-        app,
-        [action],
-        seed=seed,
-        initial_saved=initial_saved,
-        check_save=check_save,
-    )
+    failures = check_edits(ctx, doc, app, [action], seed=seed, initial_saved=initial_saved, check_save=check_save)
     return failures, _needs_doc_rebuild(doc, app, base_open, failures)
 
 
 def run_fault_step(
-    ctx: Any,
-    doc: Any,
-    app: App[Any, Any],
-    action: Action[Any, Any],
-    fault: GenericFault,
-    *,
-    seed: int,
-    initial_saved: dict[str, Any] | None,
-    base_open: Any,
-    prepare: Callable[[], None],
-    needs_rebuild: bool,
-    baseline_failed: frozenset[CheckName] = frozenset(),
+    ctx: Any, doc: Any, app: App[Any, Any], action: Action[Any, Any], fault: GenericFault, *, seed: int, initial_saved: dict[str, Any] | None, base_open: Any, prepare: Callable[[], None], needs_rebuild: bool, baseline_failed: frozenset[CheckName] = frozenset()
 ) -> tuple[FaultOutcome, bool]:
     """Prepare *doc*, run *action* with *fault* injected, and report whether *doc* needs rebuilding afterwards."""
     if needs_rebuild:
         prepare()
     else:
         doc.getUndoManager().clear()
-    outcome = run_generic_fault(
-        ctx,
-        doc,
-        app,
-        action,
-        fault,
-        seed=seed,
-        initial_saved=initial_saved,
-        baseline_failed=baseline_failed,
-    )
+    outcome = run_generic_fault(ctx, doc, app, action, fault, seed=seed, initial_saved=initial_saved, baseline_failed=baseline_failed)
     return outcome, _needs_doc_rebuild(doc, app, base_open, outcome.failures)
 
 
-def run_fault_matrix(
-    ctx: Any,
-    suites: Sequence[AppSuite[Any, Any]],
-    *,
-    faults: Sequence[GenericFault] = GENERIC_FAULTS,
-    action_names: set[str] | None = None,
-    seed: int = DEFAULT_SEED,
-    doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener,
-) -> list[FaultOutcome]:
+def run_fault_matrix(ctx: Any, suites: Sequence[AppSuite[Any, Any]], *, faults: Sequence[GenericFault] = GENERIC_FAULTS, action_names: set[str] | None = None, seed: int = DEFAULT_SEED, doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener) -> list[FaultOutcome]:
     """Run every selected action clean once, then against every fault in *faults*."""
     outcomes: list[FaultOutcome] = []
     need_save = any("save" in f.caught_by for f in faults)
@@ -179,46 +106,16 @@ def run_fault_matrix(
             needs_rebuild = False
 
             for action in selected:
-                clean_failures, needs_rebuild = run_clean_action(
-                    ctx,
-                    doc,
-                    suite.app,
-                    action,
-                    seed=seed,
-                    initial_saved=base_saved,
-                    base_open=base_open,
-                    prepare=prepare,
-                    needs_rebuild=needs_rebuild,
-                    check_save=need_save,
-                )
+                clean_failures, needs_rebuild = run_clean_action(ctx, doc, suite.app, action, seed=seed, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild, check_save=need_save)
                 baseline_failed = frozenset(f.check for f in clean_failures)
 
                 for fault in faults:
-                    outcome, needs_rebuild = run_fault_step(
-                        ctx,
-                        doc,
-                        suite.app,
-                        action,
-                        fault,
-                        seed=seed,
-                        initial_saved=base_saved,
-                        base_open=base_open,
-                        prepare=prepare,
-                        needs_rebuild=needs_rebuild,
-                        baseline_failed=baseline_failed,
-                    )
+                    outcome, needs_rebuild = run_fault_step(ctx, doc, suite.app, action, fault, seed=seed, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild, baseline_failed=baseline_failed)
                     outcomes.append(outcome)
     return outcomes
 
 
-def run_clean_checks(
-    ctx: Any,
-    suites: Sequence[AppSuite[Any, Any]],
-    *,
-    action_names: set[str] | None = None,
-    seed: int = DEFAULT_SEED,
-    doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener,
-) -> dict[str, list[str]]:
+def run_clean_checks(ctx: Any, suites: Sequence[AppSuite[Any, Any]], *, action_names: set[str] | None = None, seed: int = DEFAULT_SEED, doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener) -> dict[str, list[str]]:
     """Run every selected action cleanly and return unexpected failure/XPASS messages per app."""
     problems_by_app: dict[str, list[str]] = {}
     for suite in suites:
@@ -235,17 +132,7 @@ def run_clean_checks(
             needs_rebuild = False
             for action in selected:
                 ran_names.append(action.name)
-                act_failures, needs_rebuild = run_clean_action(
-                    ctx,
-                    doc,
-                    suite.app,
-                    action,
-                    seed=seed,
-                    initial_saved=base_saved,
-                    base_open=base_open,
-                    prepare=prepare,
-                    needs_rebuild=needs_rebuild,
-                )
+                act_failures, needs_rebuild = run_clean_action(ctx, doc, suite.app, action, seed=seed, initial_saved=base_saved, base_open=base_open, prepare=prepare, needs_rebuild=needs_rebuild)
                 all_failures.extend(act_failures)
             problems_by_app[suite.doc_type] = classify_known_failures(ran_names, all_failures, suite.known_failures)
     return problems_by_app
@@ -289,12 +176,8 @@ def format_fault_report(outcomes: Sequence[FaultOutcome]) -> str:
             tot_caught += caught
             tot_applicable += applicable
             tot_inapplicable += inapp
-            lines.append(
-                f"{labels[fault_name]:<19}  {caught:>6}  {applicable:>10}  {inapp:>12}  {_share_str(caught, applicable):>6}"
-            )
-        lines.append(
-            f"{'Total':<19}  {tot_caught:>6}  {tot_applicable:>10}  {tot_inapplicable:>12}  {_share_str(tot_caught, tot_applicable):>6}"
-        )
+            lines.append(f"{labels[fault_name]:<19}  {caught:>6}  {applicable:>10}  {inapp:>12}  {_share_str(caught, applicable):>6}")
+        lines.append(f"{'Total':<19}  {tot_caught:>6}  {tot_applicable:>10}  {tot_inapplicable:>12}  {_share_str(tot_caught, tot_applicable):>6}")
         lines.append("")
 
     inapplicable = [o for o in outcomes if o.status == "inapplicable"]
@@ -328,46 +211,16 @@ def _split_csv_flags(values: Sequence[str] | None) -> set[str] | None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="tests.edit_checks.runner",
-        description="Run edit-check actions or the planted generic fault matrix inside a UNO session.",
-    )
-    parser.add_argument(
-        "--faults",
-        action="store_true",
-        help="Run every selected action with every planted generic fault and print the caught-share table.",
-    )
-    parser.add_argument(
-        "--app",
-        action="append",
-        help="Filter by app doc_type (repeatable or comma-separated, e.g. writer).",
-    )
-    parser.add_argument(
-        "--action",
-        action="append",
-        help="Filter by action name (repeatable or comma-separated).",
-    )
-    parser.add_argument(
-        "--fault",
-        action="append",
-        help="Filter by generic fault name (repeatable or comma-separated; implies --faults).",
-    )
-    parser.add_argument(
-        "--seed",
-        type=int,
-        default=DEFAULT_SEED,
-        help=f"RNG seed passed to actions (default: {DEFAULT_SEED}).",
-    )
+    parser = argparse.ArgumentParser(prog="tests.edit_checks.runner", description="Run edit-check actions or the planted generic fault matrix inside a UNO session.")
+    parser.add_argument("--faults", action="store_true", help="Run every selected action with every planted generic fault and print the caught-share table.")
+    parser.add_argument("--app", action="append", help="Filter by app doc_type (repeatable or comma-separated, e.g. writer).")
+    parser.add_argument("--action", action="append", help="Filter by action name (repeatable or comma-separated).")
+    parser.add_argument("--fault", action="append", help="Filter by generic fault name (repeatable or comma-separated; implies --faults).")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help=f"RNG seed passed to actions (default: {DEFAULT_SEED}).")
     return parser
 
 
-def main(
-    argv: Sequence[str] | None = None,
-    *,
-    ctx: Any,
-    suites: Sequence[AppSuite[Any, Any]] | None = None,
-    doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener,
-) -> int:
+def main(argv: Sequence[str] | None = None, *, ctx: Any, suites: Sequence[AppSuite[Any, Any]] | None = None, doc_opener: Callable[[Any, str], AbstractContextManager[Any]] = _default_doc_opener) -> int:
     """Entry point for running edit checks or ``--faults`` inside a LibreOffice UNO session."""
     args = build_parser().parse_args(argv)
     all_suites = tuple(registered_suites() if suites is None else suites)
@@ -395,10 +248,7 @@ def main(
     if fault_filter is not None:
         unknown_faults = sorted(fault_filter - set(GENERIC_FAULTS_BY_NAME))
         if unknown_faults:
-            print(
-                f"error: unknown --fault {unknown_faults!r} (available: {sorted(GENERIC_FAULTS_BY_NAME)})",
-                file=sys.stderr,
-            )
+            print(f"error: unknown --fault {unknown_faults!r} (available: {sorted(GENERIC_FAULTS_BY_NAME)})", file=sys.stderr)
             return 2
         selected_faults = [f for f in GENERIC_FAULTS if f.name in fault_filter]
         run_faults = True
@@ -407,24 +257,11 @@ def main(
         run_faults = bool(args.faults)
 
     if run_faults:
-        outcomes = run_fault_matrix(
-            ctx,
-            selected_suites,
-            faults=selected_faults,
-            action_names=action_filter,
-            seed=args.seed,
-            doc_opener=doc_opener,
-        )
+        outcomes = run_fault_matrix(ctx, selected_suites, faults=selected_faults, action_names=action_filter, seed=args.seed, doc_opener=doc_opener)
         print(format_fault_report(outcomes))
         return 1 if any(o.status == "missed" for o in outcomes) else 0
 
-    problems_by_app = run_clean_checks(
-        ctx,
-        selected_suites,
-        action_names=action_filter,
-        seed=args.seed,
-        doc_opener=doc_opener,
-    )
+    problems_by_app = run_clean_checks(ctx, selected_suites, action_names=action_filter, seed=args.seed, doc_opener=doc_opener)
     any_problem = False
     for app_name, problems in problems_by_app.items():
         if problems:

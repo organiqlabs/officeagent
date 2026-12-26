@@ -29,14 +29,7 @@ def test_run_async_worker_with_drain_stop_fallback_calls_one_arg_on_done() -> No
         worker_q.put((StreamQueueKind.STOPPED, None))
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()):
-        run_async_worker_with_drain(
-            MagicMock(),
-            worker,
-            lambda _text, _is_thinking: None,
-            on_done,
-            errors.append,
-            on_stopped_fn=None,
-        )
+        run_async_worker_with_drain(MagicMock(), worker, lambda _text, _is_thinking: None, on_done, errors.append, on_stopped_fn=None)
 
     assert done_calls == [None]
     assert errors == []
@@ -62,15 +55,7 @@ def test_recovered_error_item_after_next_tool_keeps_drain_alive():
         q.put((StreamQueueKind.STREAM_DONE, "ok"))
         return True
 
-    run_stream_drain_loop(
-        q,
-        None,
-        outcome,
-        lambda text, is_thinking: applied.append((text, is_thinking)),
-        on_stream_done=lambda _item: True,
-        on_stopped=lambda: None,
-        on_error=on_error,
-    )
+    run_stream_drain_loop(q, None, outcome, lambda text, is_thinking: applied.append((text, is_thinking)), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=on_error)
     assert outcome.done is True
     assert ("replacement", False) in applied
     assert ("dropped-tail", False) not in applied
@@ -115,16 +100,7 @@ def test_none_display_payloads_flush_as_strings():
     applied: list[tuple[object, bool]] = []
     errors: list[object] = []
 
-    run_stream_drain_loop(
-        q,
-        None,
-        DrainOutcome(),
-        lambda text, is_thinking: applied.append((text, is_thinking)),
-        on_stream_done=lambda _item: True,
-        on_stopped=lambda: None,
-        on_error=lambda payload: errors.append(payload),
-        show_search_thinking=True,
-    )
+    run_stream_drain_loop(q, None, DrainOutcome(), lambda text, is_thinking: applied.append((text, is_thinking)), on_stream_done=lambda _item: True, on_stopped=lambda: None, on_error=lambda payload: errors.append(payload), show_search_thinking=True)
     assert errors == []
     assert applied
     assert all(isinstance(text, str) for text, _is_thinking in applied)

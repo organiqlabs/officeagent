@@ -23,15 +23,7 @@ from tests.draw.draw_tool_helpers import exec_tool_json, settled_shape
 @native_test
 @with_native_doc("draw")
 def test_draw_table_insert_and_read(ctx: Any, doc: Any) -> None:
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]}, doc_type="draw"))
     assert res.get("status") == "ok", res
     assert res.get("cells_written") == 4, res
 
@@ -50,15 +42,7 @@ def test_draw_table_insert_and_read(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("draw")
 def test_draw_table_cell_get_string_available(ctx: Any, doc: Any) -> None:
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]}, doc_type="draw"))
     assert res.get("status") == "ok", res
 
     shapes = iter_table_shapes(doc)
@@ -79,15 +63,7 @@ def test_draw_table_rejects_oversized_data(ctx: Any, doc: Any) -> None:
     undo_mgr = doc.getUndoManager()
     undo_count_before = len(undo_mgr.getAllUndoActionTitles())
 
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 1, "columns": 1, "data": [["A", "B"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 1, "columns": 1, "data": [["A", "B"]]}, doc_type="draw"))
     assert res.get("status") == "error", res
     assert "data row 0 has 2 columns" in res.get("message", "")
     assert page.getCount() == shape_count_before
@@ -98,15 +74,7 @@ def test_draw_table_rejects_oversized_data(ctx: Any, doc: Any) -> None:
 @with_native_doc("draw")
 def test_draw_table_grows_to_20x10(ctx: Any, doc: Any) -> None:
     page = doc.getDrawPages().getByIndex(0)
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 20, "columns": 10, "data": [["corner"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 20, "columns": 10, "data": [["corner"]]}, doc_type="draw"))
     assert res.get("status") == "ok", res
     # Hold one TableShape wrapper across table_list and table_get_cells so repeated
     # page.getByIndex lookups reuse it instead of racing async ~SvxShape releases.
@@ -131,15 +99,7 @@ def test_draw_table_grows_to_20x10(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("impress")
 def test_impress_table_insert_shares_size_evenly(ctx: Any, doc: Any) -> None:
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 6, "columns": 5, "x": 1400, "y": 4000, "width": 25200, "height": 8500},
-            doc_type="impress",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 6, "columns": 5, "x": 1400, "y": 4000, "width": 25200, "height": 8500}, doc_type="impress"))
     assert res.get("status") == "ok", res
     table = settled_shape(doc.getDrawPages().getByIndex(0), res["index"])
     columns = table.Model.getColumns()
@@ -158,65 +118,25 @@ def test_impress_table_insert_shares_size_evenly(ctx: Any, doc: Any) -> None:
 @native_test
 @with_native_doc("draw")
 def test_draw_table_structure_row_column_and_delete(ctx: Any, doc: Any) -> None:
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]}, doc_type="draw"))
     assert res.get("status") == "ok", res
 
-    res_row = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_manage_structure",
-            {"action": "insert", "axis": "row", "index": 0},
-            doc_type="draw",
-        )
-    )
+    res_row = json.loads(exec_tool_json(doc, ctx, "table_manage_structure", {"action": "insert", "axis": "row", "index": 0}, doc_type="draw"))
     assert res_row.get("status") == "ok", res_row
     assert res_row.get("rows") == 3
     assert res_row.get("cols") == 2
 
-    res_col = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_manage_structure",
-            {"action": "insert", "axis": "column", "index": 0},
-            doc_type="draw",
-        )
-    )
+    res_col = json.loads(exec_tool_json(doc, ctx, "table_manage_structure", {"action": "insert", "axis": "column", "index": 0}, doc_type="draw"))
     assert res_col.get("status") == "ok", res_col
     assert res_col.get("rows") == 3
     assert res_col.get("cols") == 3
 
-    res_del_col = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_manage_structure",
-            {"action": "delete", "axis": "column", "index": 0},
-            doc_type="draw",
-        )
-    )
+    res_del_col = json.loads(exec_tool_json(doc, ctx, "table_manage_structure", {"action": "delete", "axis": "column", "index": 0}, doc_type="draw"))
     assert res_del_col.get("status") == "ok", res_del_col
     assert res_del_col.get("rows") == 3
     assert res_del_col.get("cols") == 2
 
-    res_del_row = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_manage_structure",
-            {"action": "delete", "axis": "row", "index": 0},
-            doc_type="draw",
-        )
-    )
+    res_del_row = json.loads(exec_tool_json(doc, ctx, "table_manage_structure", {"action": "delete", "axis": "row", "index": 0}, doc_type="draw"))
     assert res_del_row.get("status") == "ok", res_del_row
     assert res_del_row.get("rows") == 2
     assert res_del_row.get("cols") == 2
@@ -235,15 +155,7 @@ def test_draw_table_insert_is_one_undo_step(ctx: Any, doc: Any) -> None:
     undo_mgr = doc.getUndoManager()
     titles_before = list(undo_mgr.getAllUndoActionTitles())
 
-    res = json.loads(
-        exec_tool_json(
-            doc,
-            ctx,
-            "table_insert",
-            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
-            doc_type="draw",
-        )
-    )
+    res = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]}, doc_type="draw"))
     assert res.get("status") == "ok", res
 
     titles_after = list(undo_mgr.getAllUndoActionTitles())
@@ -280,10 +192,6 @@ def test_draw_table_insert_frees_its_frame_without_gc(ctx: Any, doc: Any) -> Non
     with automatic_gc_suspended():
         res = insert_draw_table(tctx, rows=1, columns=1)
         cur = inspect.currentframe()
-        leaked = [
-            r.f_code.co_name
-            for r in gc.get_referrers(tctx)
-            if isinstance(r, types.FrameType) and r is not cur
-        ]
+        leaked = [r.f_code.co_name for r in gc.get_referrers(tctx) if isinstance(r, types.FrameType) and r is not cur]
     assert res.get("status") == "ok", res
     assert leaked == [], leaked

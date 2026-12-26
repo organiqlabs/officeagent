@@ -54,24 +54,10 @@ from plugin.framework.uno_bootstrap import ensure_plugin_on_path
 ensure_plugin_on_path(__file__, levels_up=3, also_add_contrib=True)
 
 from plugin.framework.logging import start_watchdog_thread, init_logging
-from plugin.framework.menu_icon_dpi import (
-    apply_deck_icons,
-    STOCK_ICON_PLAY,
-    STOCK_ICON_SEARCH,
-    STOCK_ICON_SETTINGS,
-    menu_icon_asset_url,
-    menu_icon_filename,
-)
+from plugin.framework.menu_icon_dpi import apply_deck_icons, STOCK_ICON_PLAY, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, menu_icon_asset_url, menu_icon_filename
 from plugin.chatbot.dialogs import get_optional as get_optional_control, set_control_text, set_control_enabled, set_control_visible
 from plugin.framework.queue_executor import main
-from plugin.framework.uno_context import (
-    get_extension_path,
-    get_extension_url,
-    property_arg,
-    get_document_from_frame,
-    get_runtime_uid,
-    document_id_for_frame,
-)
+from plugin.framework.uno_context import get_extension_path, get_extension_url, property_arg, get_document_from_frame, get_runtime_uid, document_id_for_frame
 from plugin.chatbot.panel_wiring import wire_chatpanel_controls
 from plugin.chatbot.rich_text_control import debug_env_active, log_rich_scroll
 from plugin.framework.url_utils import normalize_endpoint_url
@@ -154,6 +140,7 @@ def iter_debug_live_chat_panels() -> list[Any]:
         return []
     return list(_LIVE_CHAT_PANELS)
 
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from com.sun.star.uno import XInterface
@@ -164,14 +151,7 @@ from com.sun.star.ui.UIElementType import TOOLPANEL  # ty: ignore[import-not-fou
 
 from plugin.framework.uno_listeners import BaseFocusListener, BaseItemListener
 from plugin.framework.config import get_config, get_current_endpoint, save
-from plugin.framework.client.model_fetcher import (
-    get_image_model,
-    get_text_model,
-    memo_image_models_or_fetch,
-    memo_text_models_or_fetch,
-    set_image_model,
-    set_text_model,
-)
+from plugin.framework.client.model_fetcher import get_image_model, get_text_model, memo_image_models_or_fetch, memo_text_models_or_fetch, set_image_model, set_text_model
 from plugin.framework.i18n import _
 from plugin.framework.model_lru import sanitize_model_combobox_value
 from plugin.framework.errors import UnoObjectError, best_effort, suppress_disposed
@@ -280,23 +260,12 @@ class ChatToolPanel(unohelper.Base, XToolPanel, XSidebarPanel):
     def _hfw_body(self, width: int) -> Any:
         from plugin.framework.sidebar_column import apply_sidebar_height_for_width
 
-        (eff_w, _current_h), layout = apply_sidebar_height_for_width(
-            self.PanelWindow,
-            self.parent_window,
-            width,
-            min_w=self.getMinimalWidth(),
-        )
+        (eff_w, _current_h), layout = apply_sidebar_height_for_width(self.PanelWindow, self.parent_window, width, min_w=self.getMinimalWidth())
 
         with suppress_disposed("getHeightForWidth log", logger=log):
             after = self.PanelWindow.getPosSize() if self.PanelWindow else None
             parent_after = self.parent_window.getPosSize() if self.parent_window else None
-            log.debug(
-                "getHeightForWidth root_after=%sx%s parent_after=%sx%s",
-                after.Width if after else None,
-                after.Height if after else None,
-                parent_after.Width if parent_after else None,
-                parent_after.Height if parent_after else None,
-            )
+            log.debug("getHeightForWidth root_after=%sx%s parent_after=%sx%s", after.Width if after else None, after.Height if after else None, parent_after.Width if parent_after else None, parent_after.Height if parent_after else None)
 
         rl = self.resize_listener
         if rl is not None:
@@ -326,12 +295,7 @@ class SessionIdPlan(NamedTuple):
     stamp_url: bool
 
 
-def plan_session_id(
-    stored_id: Any,
-    stored_url: Any,
-    url: str,
-    new_uuid: str,
-) -> SessionIdPlan:
+def plan_session_id(stored_id: Any, stored_url: Any, url: str, new_uuid: str) -> SessionIdPlan:
     stored_id_str = str(stored_id) if stored_id else ""
     stored_url_str = str(stored_url) if stored_url else ""
     url_id = hashlib.sha256(url.encode("utf-8")).hexdigest() if url else ""
@@ -400,25 +364,14 @@ class _SelectorFocusCommitListener(BaseFocusListener):
             self._sync_fn()
 
 
-def _wire_selector_sync_listeners(
-    panel: Any,
-    selector: Any,
-    on_sync: Any,
-    *,
-    commit_on_focus_lost: bool = False,
-) -> None:
+def _wire_selector_sync_listeners(panel: Any, selector: Any, on_sync: Any, *, commit_on_focus_lost: bool = False) -> None:
     if hasattr(selector, "addItemListener"):
         selector.addItemListener(_SelectorItemSyncListener(panel, on_sync))
     if commit_on_focus_lost and hasattr(selector, "addFocusListener"):
         selector.addFocusListener(_SelectorFocusCommitListener(panel, on_sync))
 
 
-def _holds_typed_text(
-    ctrl: Any,
-    painted: tuple[str, str] | None,
-    endpoint: str,
-    stored: str,
-) -> bool:
+def _holds_typed_text(ctrl: Any, painted: tuple[str, str] | None, endpoint: str, stored: str) -> bool:
     """True when *ctrl* holds uncommitted text the user typed for *endpoint*.
 
     Focus loss already commits the text, so differing text can only be
@@ -490,8 +443,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             frame_session.bind_panel(self)
             self._live_panel_uid = str(getattr(frame_session, "doc_uid", "") or "")
         self.rich_text_widget = None
-        log.debug("[RICH-LIFECYCLE] ChatPanelElement.__init__ resource_url=%s parent_window=%s",
-                  resource_url, id(parent_window) if parent_window else None)
+        log.debug("[RICH-LIFECYCLE] ChatPanelElement.__init__ resource_url=%s parent_window=%s", resource_url, id(parent_window) if parent_window else None)
 
     def _on_keystore_unlocked(self, **_kwargs: Any) -> None:
         """Post a sidebar refresh after a locked keyring item is unlocked later.
@@ -509,6 +461,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         log.debug("[RICH-LIFECYCLE] ChatPanelElement.getRealInterface called (toolpanel already exists=%s)", bool(self.toolpanel))
         if not self.toolpanel:
             try:
+
                 def _create_panel() -> None:
                     # Two off-thread getRealInterface calls can both pass the
                     # outer check. This body runs on the main-thread queue, so
@@ -549,8 +502,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         return cast("XInterface", cast("object", self.toolpanel))
 
     def _getOrCreatePanelRootWindow(self) -> Any:
-        log.debug("[RICH-LIFECYCLE] _getOrCreatePanelRootWindow entered (xParentWindow=%s)",
-                  id(self.xParentWindow) if self.xParentWindow else None)
+        log.debug("[RICH-LIFECYCLE] _getOrCreatePanelRootWindow entered (xParentWindow=%s)", id(self.xParentWindow) if self.xParentWindow else None)
         base_url = get_extension_url(self.ctx)
         dialog_url = base_url + "/" + XDL_PATH
         # Logged before the load so a later "no window" error has the URL next to it.
@@ -568,16 +520,8 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             ext_path = best_effort(lambda: get_extension_path(self.ctx), "resolve XDL filesystem path")
             xdl_fs_path = os.path.join(ext_path, *XDL_PATH.split("/")) if ext_path else ""
             xdl_exists = os.path.isfile(xdl_fs_path) if xdl_fs_path else False
-            log.error(
-                "[RICH-LIFECYCLE] createContainerWindow returned no window url=%s xdl_path=%s exists=%s",
-                dialog_url,
-                xdl_fs_path or "(unknown)",
-                xdl_exists,
-            )
-            raise UnoObjectError(
-                "ChatPanel createContainerWindow returned no window",
-                details={"dialog_url": dialog_url, "xdl_path": xdl_fs_path, "xdl_exists": xdl_exists},
-            )
+            log.error("[RICH-LIFECYCLE] createContainerWindow returned no window url=%s xdl_path=%s exists=%s", dialog_url, xdl_fs_path or "(unknown)", xdl_exists)
+            raise UnoObjectError("ChatPanel createContainerWindow returned no window", details={"dialog_url": dialog_url, "xdl_path": xdl_fs_path, "xdl_exists": xdl_exists})
         # Sidebar does not show the panel content without this (framework does not make it visible).
         if hasattr(self.m_panelRootWindow, "setVisible"):
             with suppress_disposed("set panel root window visible", logger=log):
@@ -592,9 +536,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             # Cap to 320, not parent. sidebar_column_width(0, 1115) would fill
             # the HiDPI ChildFrame request and seed the default H-bar.
             target_w = _PRE_NEGOTIATION_PANEL_WIDTH
-            target_h = current_rect.Height if current_rect.Height > 0 else (
-                parent_rect.Height if parent_rect.Height > 0 else 400
-            )
+            target_h = current_rect.Height if current_rect.Height > 0 else (parent_rect.Height if parent_rect.Height > 0 else 400)
             self.m_panelRootWindow.setPosSize(0, 0, target_w, target_h, _POSSIZE)
             log.debug("panel pre-negotiation constrained to W=%s H=%s" % (target_w, target_h))
         return self.m_panelRootWindow
@@ -606,9 +548,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         teardown for tool panels, but having it (and calling the SendButtonListener
         path) documents the intent and provides an explicit cleanup entry point.
         """
-        log.info("[RICH-LIFECYCLE] ChatPanelElement.disposing called Source=%s has_send_listener=%s",
-                 id(Source) if Source else None,
-                 bool(self.send_listener))
+        log.info("[RICH-LIFECYCLE] ChatPanelElement.disposing called Source=%s has_send_listener=%s", id(Source) if Source else None, bool(self.send_listener))
         listener = self.send_listener
         query = getattr(listener, "query_control", None) if listener is not None else None
         release_live_sidebar(self, query)
@@ -678,6 +618,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             if effort_selector:
                 try:
                     from plugin.chatbot.config_ui_helpers import populate_reasoning_effort_selector
+
                     populate_reasoning_effort_selector(effort_selector)
                 except Exception:
                     log.exception("_refresh_controls_from_config reasoning effort refresh failed")
@@ -685,12 +626,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             chat_mode_selector = get_optional_control(root, "chat_mode_selector")
             if chat_mode_selector:
                 with suppress_disposed("refresh chat_mode_selector from config", logger=log):
-                    from plugin.chatbot.chat_sidebar_mode import (
-                        get_mode_labels,
-                        mode_from_selector_with_flags,
-                        populate_mode_selector_with_flags,
-                        set_selector_mode_with_flags,
-                    )
+                    from plugin.chatbot.chat_sidebar_mode import get_mode_labels, mode_from_selector_with_flags, populate_mode_selector_with_flags, set_selector_mode_with_flags
 
                     flags = self._sidebar_mode_flags()
                     labels = get_mode_labels(flags)
@@ -758,43 +694,13 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         """Populate model and image model selectors and persist if values changed."""
         endpoint = get_current_endpoint()
         if model_selector:
-            self._populate_model_combo(
-                model_selector,
-                endpoint,
-                control_name="model_selector",
-                lru_key="model_lru",
-                get_model=get_text_model,
-                set_model=set_text_model,
-                memo_fetch=memo_text_models_or_fetch,
-                task_name="sidebar-models",
-                log_label="paint fetched sidebar models",
-            )
+            self._populate_model_combo(model_selector, endpoint, control_name="model_selector", lru_key="model_lru", get_model=get_text_model, set_model=set_text_model, memo_fetch=memo_text_models_or_fetch, task_name="sidebar-models", log_label="paint fetched sidebar models")
         if image_model_selector:
             self._populate_model_combo(
-                image_model_selector,
-                endpoint,
-                control_name="image_model_selector",
-                lru_key="image_model_lru",
-                get_model=get_image_model,
-                set_model=set_image_model,
-                memo_fetch=memo_image_models_or_fetch,
-                task_name="sidebar-image-models",
-                log_label="paint fetched sidebar image models",
+                image_model_selector, endpoint, control_name="image_model_selector", lru_key="image_model_lru", get_model=get_image_model, set_model=set_image_model, memo_fetch=memo_image_models_or_fetch, task_name="sidebar-image-models", log_label="paint fetched sidebar image models"
             )
 
-    def _populate_model_combo(
-        self,
-        ctrl: Any,
-        endpoint: str,
-        *,
-        control_name: str,
-        lru_key: str,
-        get_model: Callable[[], str],
-        set_model: Callable[..., None],
-        memo_fetch: Callable[..., list[str] | None],
-        task_name: str,
-        log_label: str,
-    ) -> None:
+    def _populate_model_combo(self, ctrl: Any, endpoint: str, *, control_name: str, lru_key: str, get_model: Callable[[], str], set_model: Callable[..., None], memo_fetch: Callable[..., list[str] | None], task_name: str, log_label: str) -> None:
         """Fill one model combo from its LRU and the memoized catalog, and store the shown value.
 
         A warm memo paints now; a cold memo fetches on a background worker and
@@ -815,16 +721,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         if shown != current:
             set_model(shown, update_lru=False)
 
-    def _paint_fetched_models(
-        self,
-        endpoint: str,
-        ids: list[str],
-        *,
-        control_name: str,
-        lru_key: str,
-        get_model: Callable[[], str],
-        log_label: str,
-    ) -> None:
+    def _paint_fetched_models(self, endpoint: str, ids: list[str], *, control_name: str, lru_key: str, get_model: Callable[[], str], log_label: str) -> None:
         """Repaint a sidebar model combo after an off-thread catalog fetch.
 
         When the box holds uncommitted typed text for *endpoint*, only the list
@@ -862,32 +759,18 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         if model_selector:
             from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
 
-            _wire_selector_sync_listeners(
-                self,
-                model_selector,
-                lambda: sync_sidebar_text_model(model_selector),
-                commit_on_focus_lost=True,
-            )
+            _wire_selector_sync_listeners(self, model_selector, lambda: sync_sidebar_text_model(model_selector), commit_on_focus_lost=True)
 
         if image_model_selector:
             from plugin.chatbot.config_ui_helpers import sync_sidebar_image_model
 
-            _wire_selector_sync_listeners(
-                self,
-                image_model_selector,
-                lambda: sync_sidebar_image_model(image_model_selector),
-                commit_on_focus_lost=True,
-            )
+            _wire_selector_sync_listeners(self, image_model_selector, lambda: sync_sidebar_image_model(image_model_selector), commit_on_focus_lost=True)
 
         if effort_selector:
             from plugin.chatbot.config_ui_helpers import populate_reasoning_effort_selector, sync_sidebar_reasoning_effort
 
             populate_reasoning_effort_selector(effort_selector)
-            _wire_selector_sync_listeners(
-                self,
-                effort_selector,
-                lambda: sync_sidebar_reasoning_effort(effort_selector),
-            )
+            _wire_selector_sync_listeners(self, effort_selector, lambda: sync_sidebar_reasoning_effort(effort_selector))
 
     def _sidebar_mode_flags(self) -> SidebarModeFlags:
         from plugin.chatbot.chat_sidebar_mode import sidebar_mode_flags_for_doc_type
@@ -896,15 +779,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
     def _toggle_image_ui(self, is_image: bool) -> None:
         root = self.m_panelRootWindow
-        for name, visible in (
-            ("model_label", not is_image),
-            ("model_selector", not is_image),
-            ("reasoning_effort_selector", not is_image),
-            ("image_model_selector", is_image),
-            ("aspect_ratio_selector", is_image),
-            ("base_size_input", is_image),
-            ("base_size_label", is_image),
-        ):
+        for name, visible in (("model_label", not is_image), ("model_selector", not is_image), ("reasoning_effort_selector", not is_image), ("image_model_selector", is_image), ("aspect_ratio_selector", is_image), ("base_size_input", is_image), ("base_size_label", is_image)):
             set_control_visible(get_optional_control(root, name), visible)
         tp = self.toolpanel
         rl = tp.resize_listener if tp else None
@@ -928,10 +803,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             # This runs after translate_dialog. Refilling the combo with
             # the English tuple leaves Square in English when the catalog
             # has 正方形 / Cuadrado. Use the translated labels.
-            aspect_ratio_selector.addItems(
-                tuple(aspect_label_gettext(label) for label in IMAGE_ASPECT_RATIO_LABELS),
-                0,
-            )
+            aspect_ratio_selector.addItems(tuple(aspect_label_gettext(label) for label in IMAGE_ASPECT_RATIO_LABELS), 0)
             stored_aspect = canonical_aspect_label(str(get_config("image_default_aspect") or "Square"))
             aspect_ratio_selector.setText(aspect_label_gettext(stored_aspect))
 
@@ -941,7 +813,6 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             populate_combobox_with_lru(base_size_input, str(get_config("image_base_size")), "image_base_size_lru", "")
 
         def update_base_size_label(aspect_str: str) -> None:
-
             if not base_size_label:
                 return
             # Combo text may be translated; Height/Width still key off the English label.
@@ -961,6 +832,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         if aspect_ratio_selector:
             update_base_size_label(aspect_ratio_selector.getText())
             if hasattr(aspect_ratio_selector, "addItemListener"):
+
                 class AspectListener(BaseItemListener):
                     def on_item_state_changed(self, rEvent: Any) -> None:
                         idx = rEvent.Selected
@@ -984,15 +856,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         return initial_mode, mode_flags
 
     def _apply_sidebar_mode(self, mode: str, model: Any, send_listener: Any, clear_listener: Any) -> None:
-        from plugin.chatbot.chat_sidebar_mode import (
-            CHAT_MODE_CHAT,
-            CHAT_MODE_DEEP_RESEARCH,
-            CHAT_MODE_LIBRARIAN,
-            CHAT_MODE_WEB_RESEARCH,
-            greeting_for_sidebar_mode,
-            is_image_mode,
-            release_sticky_session,
-        )
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT, CHAT_MODE_DEEP_RESEARCH, CHAT_MODE_LIBRARIAN, CHAT_MODE_WEB_RESEARCH, greeting_for_sidebar_mode, is_image_mode, release_sticky_session
 
         from plugin.chatbot.tool_loop_actions import abort_turn
 
@@ -1119,50 +983,24 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
         self.doc_session = ChatSession(system_prompt, session_id=session_id)
         self.web_session = ChatSession("Observe: Always use the web_search tool to answer questions.", session_id=session_id + "_web")
-        from plugin.chatbot.chat_sidebar_mode import (
-            CHAT_MODE_LIBRARIAN,
-            LIBRARIAN_HISTORY_SESSION_ID,
-            greeting_for_sidebar_mode,
-        )
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_LIBRARIAN, LIBRARIAN_HISTORY_SESSION_ID, greeting_for_sidebar_mode
 
-        self.librarian_session = ChatSession(
-            greeting_for_sidebar_mode(CHAT_MODE_LIBRARIAN, model),
-            session_id=LIBRARIAN_HISTORY_SESSION_ID,
-        )
+        self.librarian_session = ChatSession(greeting_for_sidebar_mode(CHAT_MODE_LIBRARIAN, model), session_id=LIBRARIAN_HISTORY_SESSION_ID)
         self.session = self.doc_session
 
     def _wire_buttons(self, controls: dict[str, Any], model: Any, initial_mode: str, mode_flags: SidebarModeFlags) -> Any:
         """Wires up the Send, Stop, Clear, Settings, Python, LaTeX, Search, and chat mode selector."""
-        from plugin.chatbot.panel import (
-            ActionHandlerButtonListener,
-            ClearButtonListener,
-            HamburgerButtonListener,
-            SendButtonListener,
-            SettingsButtonListener,
-            StopButtonListener,
-            attach_record_mouse_listener,
-            attach_stop_mouse_listener,
-        )
+        from plugin.chatbot.panel import ActionHandlerButtonListener, ClearButtonListener, HamburgerButtonListener, SendButtonListener, SettingsButtonListener, StopButtonListener, attach_record_mouse_listener, attach_stop_mouse_listener
 
         ext_url = get_extension_url(self.ctx)
 
         third_kind = header_third_button_kind(model)
         third_btn: list[tuple[str, Any, Any, Any, Any]] = []
         if third_kind == "python_cell":
-            third_btn = [
-                (
-                    "btn_latex",
-                    ActionHandlerButtonListener("scripting.edit_python_cell"),
-                    _("Edit Python in Cell..."),
-                    menu_icon_filename("python_cell", ctx=self.ctx),
-                    "",
-                )
-            ]
+            third_btn = [("btn_latex", ActionHandlerButtonListener("scripting.edit_python_cell"), _("Edit Python in Cell..."), menu_icon_filename("python_cell", ctx=self.ctx), "")]
         elif third_kind == "latex":
             # Keep √x glyph; PNG toolbar icons use the DPI resolver.
-            third_btn = [
-                ("btn_latex", ActionHandlerButtonListener("writer.insert_latex_dialog"), _("Insert LaTeX Math..."), None, "√x")
-            ]
+            third_btn = [("btn_latex", ActionHandlerButtonListener("writer.insert_latex_dialog"), _("Insert LaTeX Math..."), None, "√x")]
         else:
             latex_ctrl = controls.get("btn_latex")
             if latex_ctrl is not None and hasattr(latex_ctrl, "setVisible"):
@@ -1307,13 +1145,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             chk_ctrl.addItemListener(_SelectorItemSyncListener(self, _sync_voice))
 
         self._apply_sidebar_mode(initial_mode, model, send_listener, clear_listener)
-        self._wire_chat_mode_listener(
-            controls["chat_mode_selector"],
-            model,
-            send_listener,
-            clear_listener,
-            mode_flags,
-        )
+        self._wire_chat_mode_listener(controls["chat_mode_selector"], model, send_listener, clear_listener, mode_flags)
         return send_listener
 
 

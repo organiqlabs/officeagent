@@ -25,10 +25,7 @@ from urllib.parse import urlparse
 
 log = logging.getLogger(__name__)
 
-from plugin.framework.deal_shim import (
-    deal,
-    inverse_ensure,
-)
+from plugin.framework.deal_shim import deal, inverse_ensure
 
 _PRIVATE_SUFFIXES = (".local", ".lan", ".home.arpa", ".internal", ".intern")
 

@@ -19,15 +19,11 @@ def test_calc_range_and_cell_params_state_the_sheet_prefix() -> None:
         props = (tool.parameters or {}).get("properties") or {}
         range_prop = props.get("range")
         if isinstance(range_prop, dict) and range_prop.get("type") == "array":
-            assert CALC_SHEET_PREFIX_NOTE in range_prop.get("description", ""), (
-                f"{tool.name}.range missing CALC_SHEET_PREFIX_NOTE"
-            )
+            assert CALC_SHEET_PREFIX_NOTE in range_prop.get("description", ""), f"{tool.name}.range missing CALC_SHEET_PREFIX_NOTE"
             matched.append(f"{tool.name}.range")
         if tool.name in {"cell_comment_add", "cell_comment_delete"}:
             cell_prop = props.get("cell") or {}
-            assert CALC_SHEET_PREFIX_NOTE in cell_prop.get("description", ""), (
-                f"{tool.name}.cell missing CALC_SHEET_PREFIX_NOTE"
-            )
+            assert CALC_SHEET_PREFIX_NOTE in cell_prop.get("description", ""), f"{tool.name}.cell missing CALC_SHEET_PREFIX_NOTE"
             matched.append(f"{tool.name}.cell")
 
     assert len(matched) == 15

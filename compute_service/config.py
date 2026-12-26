@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Mapping
 from compute_service import error_codes as ec
+
 # Settings load must not import the warm-child supervisor.
 from plugin.framework.child_runtime import error_dict
 
@@ -77,10 +78,7 @@ def _as_str_tuple(value: Any, sep: str, field: str) -> tuple[str, ...]:
 
 
 FILE_PATH_DENIED_MESSAGE = "file_path is not under ocr.allow_paths (default deny)."
-_FILE_PATH_DENIED: dict[str, Any] = error_dict(
-    ec.FILE_PATH_DENIED,
-    FILE_PATH_DENIED_MESSAGE,
-)
+_FILE_PATH_DENIED: dict[str, Any] = error_dict(ec.FILE_PATH_DENIED, FILE_PATH_DENIED_MESSAGE)
 
 
 def _resolved_under_prefixes(resolved: str, prefixes: tuple[str, ...] | list[str]) -> bool:
@@ -216,11 +214,7 @@ class ComputeSettings:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ocr_allow_paths", _as_str_tuple(self.ocr_allow_paths, os.pathsep, "ocr_allow_paths"))
-        object.__setattr__(
-            self,
-            "image_formats",
-            tuple(fmt.lower() for fmt in _as_str_tuple(self.image_formats, ",", "image_formats")),
-        )
+        object.__setattr__(self, "image_formats", tuple(fmt.lower() for fmt in _as_str_tuple(self.image_formats, ",", "image_formats")))
         object.__setattr__(self, "idle_worker_ttl_sec", float(self.idle_worker_ttl_sec))
         object.__setattr__(self, "cell_wait_sec", float(self.cell_wait_sec))
         object.__setattr__(self, "results_poll_sec", float(self.results_poll_sec))
@@ -267,11 +261,7 @@ class ComputeSettings:
             raise ConfigError("max_mirror_cells must be >= 1")
         if self.max_mirror_bytes < 1:
             raise ConfigError("max_mirror_bytes must be >= 1")
-        for field_name, sec in (
-            ("cell_wait_sec", self.cell_wait_sec),
-            ("results_poll_sec", self.results_poll_sec),
-            ("mirror_idle_sec", self.mirror_idle_sec),
-        ):
+        for field_name, sec in (("cell_wait_sec", self.cell_wait_sec), ("results_poll_sec", self.results_poll_sec), ("mirror_idle_sec", self.mirror_idle_sec)):
             if not math.isfinite(sec) or sec <= 0:
                 raise ConfigError(f"{field_name} must be a finite number > 0")
         if not math.isfinite(self.idle_worker_ttl_sec) or self.idle_worker_ttl_sec < 0:
@@ -283,9 +273,7 @@ class ComputeSettings:
         seen_formats: set[str] = set()
         for fmt in self.image_formats:
             if fmt not in _IMAGE_FORMATS:
-                raise ConfigError(
-                    f"Invalid image format {fmt!r} (must be one of {', '.join(sorted(_IMAGE_FORMATS))})"
-                )
+                raise ConfigError(f"Invalid image format {fmt!r} (must be one of {', '.join(sorted(_IMAGE_FORMATS))})")
             if fmt in seen_formats:
                 raise ConfigError(f"Duplicate image format {fmt!r}")
             seen_formats.add(fmt)
@@ -478,12 +466,7 @@ def _flatten_config_json(raw: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def load_settings(
-    overrides: Mapping[str, Any] | None = None,
-    *,
-    config_path: str | Path | None = None,
-    environ: Mapping[str, str] | None = None,
-) -> ComputeSettings:
+def load_settings(overrides: Mapping[str, Any] | None = None, *, config_path: str | Path | None = None, environ: Mapping[str, str] | None = None) -> ComputeSettings:
     """Resolve settings from defaults → JSON → env → explicit CLI overrides."""
     env = os.environ if environ is None else environ
 

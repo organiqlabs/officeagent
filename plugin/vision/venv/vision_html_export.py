@@ -56,10 +56,7 @@ _TD_TH_OPEN_RE = re.compile(r"<(td|th)(\s[^>]*)?>", re.IGNORECASE)
 _TABLE_BLOCK_RE = re.compile(r"(<table\b[^>]*>)(.*?)(</table>)", re.IGNORECASE | re.DOTALL)
 _TR_BLOCK_RE = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
 _MATH_BLOCK_RE = re.compile(r"<math\b[^>]*>.*?</math>", re.IGNORECASE | re.DOTALL)
-_TABLE_PREFIX_RE = re.compile(
-    r"^(?:\s*(?:<caption>.*?</caption>|<colgroup>.*?</colgroup>|<col\b[^>]*\/?>))+",
-    re.IGNORECASE | re.DOTALL,
-)
+_TABLE_PREFIX_RE = re.compile(r"^(?:\s*(?:<caption>.*?</caption>|<colgroup>.*?</colgroup>|<col\b[^>]*\/?>))+", re.IGNORECASE | re.DOTALL)
 _STYLE_ATTR_RE = re.compile(r"""(?i)\bstyle\s*=\s*(['"])(.*?)\1""")
 
 
@@ -73,16 +70,8 @@ def _merge_style_decls(tag: str, attrs: str, extra: str) -> str:
     """Merge extra CSS declarations into a tag's existing style attribute (or add one)."""
     match = _STYLE_ATTR_RE.search(attrs)
     existing_style = match.group(2) if match else ""
-    existing_props = {
-        part.split(":", 1)[0].strip().lower()
-        for part in existing_style.split(";")
-        if ":" in part
-    }
-    to_add = [
-        part.strip()
-        for part in extra.split(";")
-        if ":" in part and part.split(":", 1)[0].strip().lower() not in existing_props
-    ]
+    existing_props = {part.split(":", 1)[0].strip().lower() for part in existing_style.split(";") if ":" in part}
+    to_add = [part.strip() for part in extra.split(";") if ":" in part and part.split(":", 1)[0].strip().lower() not in existing_props]
     if not to_add:
         return f"<{tag}{attrs}>"
 
@@ -193,9 +182,7 @@ def _convert_tex_in_text(text: str) -> str:
             close_at = text.find(closer, i + len(opener))
             if close_at != -1:
                 inner = text[i + len(opener) : close_at]
-                mathml = _latex_to_math_element(
-                    html_module.unescape(inner), display_block=display_block
-                )
+                mathml = _latex_to_math_element(html_module.unescape(inner), display_block=display_block)
                 if mathml is not None:
                     out.append(mathml)
                     i = close_at + len(closer)
@@ -324,13 +311,7 @@ def augment_lo_table_styles(html: str) -> str:
         attrs = match.group(1) or ""
         if _style_has_border_none(attrs):
             return match.group(0)
-        attrs = re.sub(
-            r"""\bborder\s*=\s*(['"]?)0\1""",
-            'border="1"',
-            attrs,
-            count=1,
-            flags=re.IGNORECASE,
-        )
+        attrs = re.sub(r"""\bborder\s*=\s*(['"]?)0\1""", 'border="1"', attrs, count=1, flags=re.IGNORECASE)
         if not re.search(r"\bborder\s*=", attrs, flags=re.IGNORECASE):
             attrs = f' border="1"{attrs}'
         return _merge_style_decls("table", attrs, _LO_TABLE_INLINE)
@@ -354,10 +335,7 @@ def prepare_html_for_lo_import(html: str) -> str:
     try:
         import css_inline
     except ImportError as exc:
-        raise ImportError(
-            f"No module named 'css_inline' in {sys.executable}. "
-            f"Install in your Settings → Python venv: {sys.executable} -m pip install css-inline"
-        ) from exc
+        raise ImportError(f"No module named 'css_inline' in {sys.executable}. Install in your Settings → Python venv: {sys.executable} -m pip install css-inline") from exc
 
     if not html.strip():
         return html
@@ -380,10 +358,7 @@ def finalize_fragment(parts: list[str]) -> str:
     body = "\n".join(part for part in parts if part)
     if not body.strip():
         return ""
-    wrapped = (
-        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">"
-        f"{_HTML_FRAGMENT_STYLE}</head><body>{body}</body></html>"
-    )
+    wrapped = f'<!DOCTYPE html><html><head><meta charset="UTF-8">{_HTML_FRAGMENT_STYLE}</head><body>{body}</body></html>'
     return prepare_html_for_lo_import(wrapped)
 
 
@@ -412,11 +387,7 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
-def _html_table_from_columns_rows(
-    columns: list[Any] | None,
-    rows: list[list[Any]] | None,
-    spans: list[dict[str, Any]] | None = None,
-) -> str:
+def _html_table_from_columns_rows(columns: list[Any] | None, rows: list[list[Any]] | None, spans: list[dict[str, Any]] | None = None) -> str:
     col_list = list(columns) if columns else []
     row_lists = [list(row) for row in (rows or []) if isinstance(row, list)]
     if not col_list and not row_lists:
@@ -511,19 +482,11 @@ def tables_to_html(tables: list[dict[str, Any]] | None) -> list[str]:
     for table in tables:
         if not isinstance(table, dict):
             continue
-        table_html = _html_table_from_columns_rows(
-            table.get("columns"),
-            table.get("rows"),
-            table.get("spans"),
-        )
+        table_html = _html_table_from_columns_rows(table.get("columns"), table.get("rows"), table.get("spans"))
         if table_html:
             if table.get("truncated"):
                 total = table.get("total_rows")
-                note = (
-                    f"(showing first rows; {html_module.escape(str(total))} total)"
-                    if total is not None
-                    else "(truncated)"
-                )
+                note = f"(showing first rows; {html_module.escape(str(total))} total)" if total is not None else "(truncated)"
                 table_html = f"{table_html}<p>{note}</p>"
             out.append(table_html)
     return out

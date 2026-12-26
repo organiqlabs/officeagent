@@ -34,29 +34,31 @@ def _patch_manifest(mock_modules):
     with restored_manifest() as schema:
         schema.set_manifest_modules(mock_modules)
         yield
+
+
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.constants import get_plugin_dir
 import sys
 
 sys.path.insert(0, os.path.dirname(get_plugin_dir()))
 
-class TestConfigSync:
 
+class TestConfigSync:
     def setup_method(self):
         reset_config_for_tests()
         self.ctx = MagicMock()
         self.config_data = {}
 
         def mock_get_config(key):
-            return self.config_data.get(key, '')
+            return self.config_data.get(key, "")
 
         def mock_save(patch, event_key=None):
             self.config_data.update(patch)
 
-        self.get_patcher = patch('plugin.framework.config.get_config', side_effect=mock_get_config)
-        self.set_patcher = patch('plugin.framework.config.save', side_effect=mock_save)
-        self.get_mf_patcher = patch('plugin.framework.client.model_fetcher.get_config', side_effect=mock_get_config)
-        self.set_mf_patcher = patch('plugin.framework.client.model_fetcher.save', side_effect=mock_save)
+        self.get_patcher = patch("plugin.framework.config.get_config", side_effect=mock_get_config)
+        self.set_patcher = patch("plugin.framework.config.save", side_effect=mock_save)
+        self.get_mf_patcher = patch("plugin.framework.client.model_fetcher.get_config", side_effect=mock_get_config)
+        self.set_mf_patcher = patch("plugin.framework.client.model_fetcher.save", side_effect=mock_save)
         self.mock_get = self.get_patcher.start()
         self.mock_set = self.set_patcher.start()
         self.get_mf_patcher.start()
@@ -69,89 +71,92 @@ class TestConfigSync:
         self.set_mf_patcher.stop()
         reset_config_for_tests()
 
-
     def test_set_text_model_writes_and_lru(self):
-        self.config_data['text_model'] = ''
-        with patch('plugin.framework.model_lru.update_lru_history') as mock_lru, patch.object(get_event_bus(), 'emit') as mock_emit:
-            set_text_model('new-chat-model')
-            assert self.config_data.get('text_model') == 'new-chat-model'
-            mock_lru.assert_called_once_with('new-chat-model', 'model_lru', '')
+        self.config_data["text_model"] = ""
+        with patch("plugin.framework.model_lru.update_lru_history") as mock_lru, patch.object(get_event_bus(), "emit") as mock_emit:
+            set_text_model("new-chat-model")
+            assert self.config_data.get("text_model") == "new-chat-model"
+            mock_lru.assert_called_once_with("new-chat-model", "model_lru", "")
             mock_emit.assert_not_called()
 
     def test_set_text_model_skips_when_unchanged(self):
-        self.config_data['text_model'] = 'same-model'
+        self.config_data["text_model"] = "same-model"
         self.mock_mf_set.reset_mock()
-        set_text_model('same-model')
+        set_text_model("same-model")
         self.mock_mf_set.assert_not_called()
 
     def test_set_text_model_update_lru_false(self):
-        self.config_data['text_model'] = ''
-        with patch('plugin.framework.model_lru.update_lru_history') as mock_lru:
-            set_text_model('chat-only', update_lru=False)
-            assert self.config_data.get('text_model') == 'chat-only'
+        self.config_data["text_model"] = ""
+        with patch("plugin.framework.model_lru.update_lru_history") as mock_lru:
+            set_text_model("chat-only", update_lru=False)
+            assert self.config_data.get("text_model") == "chat-only"
             mock_lru.assert_not_called()
 
     def test_get_text_model_ignores_legacy_model_key(self):
         """Legacy top-level ``model`` in writeragent.json is no longer read."""
-        self.config_data['model'] = 'legacy-model'
-        self.config_data['text_model'] = ''
-        with patch('plugin.framework.client.model_fetcher.get_current_endpoint', return_value='http://localhost:11434'), \
-             patch('plugin.framework.client.model_fetcher.get_provider_from_endpoint', return_value='ollama'), \
-             patch('plugin.framework.client.model_fetcher.get_provider_defaults', return_value={'text_model': 'default-model'}):
-            assert get_text_model() == 'default-model'
-        assert self.config_data.get('text_model') == ''
-        assert self.config_data.get('model') == 'legacy-model'
+        self.config_data["model"] = "legacy-model"
+        self.config_data["text_model"] = ""
+        with (
+            patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value="http://localhost:11434"),
+            patch("plugin.framework.client.model_fetcher.get_provider_from_endpoint", return_value="ollama"),
+            patch("plugin.framework.client.model_fetcher.get_provider_defaults", return_value={"text_model": "default-model"}),
+        ):
+            assert get_text_model() == "default-model"
+        assert self.config_data.get("text_model") == ""
+        assert self.config_data.get("model") == "legacy-model"
 
     def test_model_lru_endpoint_isolation(self):
-        endpoint_a = 'http://localhost:11434'
-        endpoint_b = 'http://localhost:8080'
-        self.config_data[f'model_lru@{endpoint_b}'] = ['other-model']
-        with patch('plugin.framework.client.model_fetcher.get_current_endpoint', return_value=endpoint_a), \
-             patch('plugin.framework.model_lru.get_config', side_effect=lambda k: self.config_data.get(k, '')), \
-             patch('plugin.framework.model_lru.save', side_effect=lambda p: self.config_data.update(p)), \
-             patch('plugin.framework.client.model_fetcher.get_current_endpoint', return_value=endpoint_a):
-            set_text_model('model-on-a', update_lru=True)
-        assert self.config_data.get(f'model_lru@{endpoint_a}') == ['model-on-a']
-        assert self.config_data.get(f'model_lru@{endpoint_b}') == ['other-model']
+        endpoint_a = "http://localhost:11434"
+        endpoint_b = "http://localhost:8080"
+        self.config_data[f"model_lru@{endpoint_b}"] = ["other-model"]
+        with (
+            patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value=endpoint_a),
+            patch("plugin.framework.model_lru.get_config", side_effect=lambda k: self.config_data.get(k, "")),
+            patch("plugin.framework.model_lru.save", side_effect=lambda p: self.config_data.update(p)),
+            patch("plugin.framework.client.model_fetcher.get_current_endpoint", return_value=endpoint_a),
+        ):
+            set_text_model("model-on-a", update_lru=True)
+        assert self.config_data.get(f"model_lru@{endpoint_a}") == ["model-on-a"]
+        assert self.config_data.get(f"model_lru@{endpoint_b}") == ["other-model"]
 
     def test_set_image_model_endpoint(self):
-        self.config_data['image_model'] = ''
-        with patch('plugin.framework.model_lru.update_lru_history') as mock_lru, patch.object(get_event_bus(), 'emit') as mock_emit:
-            set_image_model('new-endpoint-model')
-            assert self.config_data.get('image_model') == 'new-endpoint-model'
-            mock_lru.assert_called_once_with('new-endpoint-model', 'image_model_lru', '')
+        self.config_data["image_model"] = ""
+        with patch("plugin.framework.model_lru.update_lru_history") as mock_lru, patch.object(get_event_bus(), "emit") as mock_emit:
+            set_image_model("new-endpoint-model")
+            assert self.config_data.get("image_model") == "new-endpoint-model"
+            mock_lru.assert_called_once_with("new-endpoint-model", "image_model_lru", "")
             mock_emit.assert_not_called()
 
     def test_set_image_model_skips_when_unchanged(self):
-        self.config_data['image_model'] = 'same-model'
+        self.config_data["image_model"] = "same-model"
         self.mock_set.reset_mock()
-        set_image_model('same-model')
+        set_image_model("same-model")
         self.mock_set.assert_not_called()
 
     def test_get_image_model(self):
-        self.config_data['image_model'] = 'end-1'
-        assert get_image_model() == 'end-1'
+        self.config_data["image_model"] = "end-1"
+        assert get_image_model() == "end-1"
 
     def test_get_api_key_for_endpoint_missing(self):
-        assert get_api_key_for_endpoint('http://localhost:11434') == ''
+        assert get_api_key_for_endpoint("http://localhost:11434") == ""
 
     def test_get_api_key_for_endpoint_existing(self):
-        self.config_data['api_keys_by_endpoint'] = {'http://localhost:11434': 'test-key-123'}
-        assert get_api_key_for_endpoint('http://localhost:11434') == 'test-key-123'
-        assert get_api_key_for_endpoint('http://localhost:11434/') == 'test-key-123'
+        self.config_data["api_keys_by_endpoint"] = {"http://localhost:11434": "test-key-123"}
+        assert get_api_key_for_endpoint("http://localhost:11434") == "test-key-123"
+        assert get_api_key_for_endpoint("http://localhost:11434/") == "test-key-123"
 
 
 class TestConfigSyncFileIO:
-
     def setup_method(self):
         reset_config_for_tests()
         self.ctx = MagicMock()
         self.temp_dir = tempfile.TemporaryDirectory()
-        self.config_path = os.path.join(self.temp_dir.name, 'writeragent.json')
+        self.config_path = os.path.join(self.temp_dir.name, "writeragent.json")
 
         def mock_config_path():
             return self.config_path
-        self.path_patcher = patch('plugin.framework.config.get_config_file_path', side_effect=mock_config_path)
+
+        self.path_patcher = patch("plugin.framework.config.get_config_file_path", side_effect=mock_config_path)
         self.path_patcher.start()
 
     def teardown_method(self):
@@ -168,7 +173,7 @@ class TestConfigSyncFileIO:
         return self.config_path + CONFIG_BACKUP_SUFFIX
 
     def _load_written(self):
-        with open(self.config_path, 'r', encoding='utf-8') as f:
+        with open(self.config_path, "r", encoding="utf-8") as f:
             text = f.read()
         data = parse_config_json_text(text)
         assert isinstance(data, dict), text[:300]
@@ -211,12 +216,12 @@ class TestConfigSyncFileIO:
         assert get_config("openrouter_chat_extra") == {"temperature": 0.2}
 
     def test_save_api_key_file_io(self):
-        save({"api_keys_by_endpoint": {'http://api.openai.com': 'sk-1234'}})
+        save({"api_keys_by_endpoint": {"http://api.openai.com": "sk-1234"}})
         assert os.path.exists(self.config_path)
         data = self._load_written()
-        assert 'api_keys_by_endpoint' in data
-        assert data['api_keys_by_endpoint'].get('http://api.openai.com') == 'sk-1234'
-        assert get_api_key_for_endpoint('http://api.openai.com') == 'sk-1234'
+        assert "api_keys_by_endpoint" in data
+        assert data["api_keys_by_endpoint"].get("http://api.openai.com") == "sk-1234"
+        assert get_api_key_for_endpoint("http://api.openai.com") == "sk-1234"
 
     def test_reasoning_effort_is_per_endpoint_and_normalized(self):
         from plugin.framework.config import get_api_config, get_reasoning_effort_for_endpoint, set_reasoning_effort_for_endpoint
@@ -297,21 +302,21 @@ class TestConfigSyncFileIO:
     def test_get_api_key_file_io_missing_file(self):
         if os.path.exists(self.config_path):
             os.remove(self.config_path)
-        assert get_api_key_for_endpoint('http://api.missing.com') == ''
+        assert get_api_key_for_endpoint("http://api.missing.com") == ""
 
     def test_corrupt_config_file_io(self):
-        corrupt = '{ invalid json '
-        with open(self.config_path, 'w', encoding='utf-8') as f:
+        corrupt = "{ invalid json "
+        with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(corrupt)
         reset_config_for_tests()
-        assert get_api_key_for_endpoint('http://api.openai.com') == ''
-        with open(self._backup_path(), 'r', encoding='utf-8') as f:
+        assert get_api_key_for_endpoint("http://api.openai.com") == ""
+        with open(self._backup_path(), "r", encoding="utf-8") as f:
             assert f.read() == corrupt
         with pytest.raises(ConfigError):
-            save({"api_keys_by_endpoint": {'http://api.openai.com': 'sk-recovered'}})
-        with open(self.config_path, encoding='utf-8') as f:
+            save({"api_keys_by_endpoint": {"http://api.openai.com": "sk-recovered"}})
+        with open(self.config_path, encoding="utf-8") as f:
             assert f.read() == corrupt
-        with open(self._backup_path(), 'r', encoding='utf-8') as f:
+        with open(self._backup_path(), "r", encoding="utf-8") as f:
             assert f.read() == corrupt
         backups = [e for e in os.listdir(self.temp_dir.name) if e.startswith(os.path.basename(self.config_path) + CONFIG_BACKUP_SUFFIX)]
         assert len(backups) == 1
@@ -371,6 +376,7 @@ class TestConfigSyncFileIO:
 
         _cache.mtime_last_checked = 0.0
         _orig_open = open
+
         def _mock_open(file, *args, **kwargs):
             if file == self.config_path:
                 raise OSError("disk read failure")
@@ -491,10 +497,7 @@ class TestConfigSyncFileIO:
 
         t1 = threading.Thread(target=run_reloader)
         t2 = threading.Thread(target=run_reader)
-        with (
-            patch("plugin.framework.config.parse_config_json_text", side_effect=paused_parse),
-            patch("plugin.framework.config.time.time", side_effect=tracked_time),
-        ):
+        with patch("plugin.framework.config.parse_config_json_text", side_effect=paused_parse), patch("plugin.framework.config.time.time", side_effect=tracked_time):
             t1.start()
             try:
                 assert in_parse.wait(timeout=5)
@@ -557,14 +560,14 @@ class TestConfigSyncFileIO:
 
     def test_config_trailing_comma_auto_repair(self):
         broken = '{"text_model": "gpt",}'
-        with open(self.config_path, 'w', encoding='utf-8') as f:
+        with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(broken)
         reset_config_for_tests()
-        assert get_config('text_model') == 'gpt'
-        with open(self._backup_path(), 'r', encoding='utf-8') as f:
+        assert get_config("text_model") == "gpt"
+        with open(self._backup_path(), "r", encoding="utf-8") as f:
             assert f.read() == broken
         data = self._load_written()
-        assert data['text_model'] == 'gpt'
+        assert data["text_model"] == "gpt"
 
     def test_get_config_repair_persist_does_not_drop_concurrent_set(self):
         """GET-path repair persist must not rewrite over a concurrent save."""
@@ -616,31 +619,27 @@ class TestConfigSyncFileIO:
         assert repaired is None or isinstance(repaired, dict)
 
     def test_config_read_creates_backup_on_failure(self):
-        corrupt = '{ invalid json '
-        with open(self.config_path, 'w', encoding='utf-8') as f:
+        corrupt = "{ invalid json "
+        with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(corrupt)
         reset_config_for_tests()
-        assert get_config('calc_prompt_max_tokens') == 4096
+        assert get_config("calc_prompt_max_tokens") == 4096
         assert os.path.exists(self._backup_path())
-        with open(self.config_path, 'r', encoding='utf-8') as f:
+        with open(self.config_path, "r", encoding="utf-8") as f:
             assert f.read() == corrupt
 
     def test_valid_config_no_backup_on_set(self):
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'gpt'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "gpt"}, f)
         reset_config_for_tests()
-        save({'text_model': 'other'})
+        save({"text_model": "other"})
         assert not (os.path.exists(self._backup_path()))
-        assert self._load_written()['text_model'] == 'other'
+        assert self._load_written()["text_model"] == "other"
 
     def test_out_of_range_temperature_does_not_discard_api_keys(self):
         """One invalid numeric field must not collapse the whole config to {}."""
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({
-                "temperature": 1.5,
-                "api_keys_by_endpoint": {"https://api.openai.com": "sk-keep"},
-                "text_model": "gpt",
-            }, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"temperature": 1.5, "api_keys_by_endpoint": {"https://api.openai.com": "sk-keep"}, "text_model": "gpt"}, f)
         reset_config_for_tests()
         assert get_config("text_model") == "gpt"
         assert get_api_key_for_endpoint("https://api.openai.com") == "sk-keep"
@@ -697,11 +696,7 @@ class TestConfigSyncFileIO:
 
     def test_save_default_heals_out_of_range_neighbor(self):
         with open(self.config_path, "w", encoding="utf-8") as f:
-            json.dump({
-                "temperature": 1.5,
-                "text_model": "keep-me",
-                "api_keys_by_endpoint": {"https://api.openai.com": "sk-keep"},
-            }, f)
+            json.dump({"temperature": 1.5, "text_model": "keep-me", "api_keys_by_endpoint": {"https://api.openai.com": "sk-keep"}}, f)
         reset_config_for_tests()
         save({"text_model": ""})
         data = self._load_written()
@@ -719,13 +714,7 @@ class TestConfigSyncFileIO:
         assert data.get("text_model") == "keep-me"
         assert data.get("temperature") == 1.0
 
-    @pytest.mark.parametrize(
-        ("initial_json", "expected_old_value"),
-        [
-            pytest.param({"text_model": "test-model"}, 120, id="omitted-key-uses-schema-default"),
-            pytest.param({"request_timeout": 30}, 30, id="stored-key-uses-stored"),
-        ],
-    )
+    @pytest.mark.parametrize(("initial_json", "expected_old_value"), [pytest.param({"text_model": "test-model"}, 120, id="omitted-key-uses-schema-default"), pytest.param({"request_timeout": 30}, 30, id="stored-key-uses-stored")])
     def test_set_config_old_value(self, initial_json, expected_old_value):
         with open(self.config_path, "w", encoding="utf-8") as f:
             json.dump(initial_json, f)
@@ -742,48 +731,48 @@ class TestConfigSyncFileIO:
             os.remove(self.config_path)
         from plugin.framework.config_schema import CONFIG_DEFAULTS, WriterAgentConfig
 
-        assert get_config('endpoint') == WriterAgentConfig().endpoint
-        assert get_config('model_lru@http://localhost:11434') == []
-        assert get_config('chatbot.max_tool_rounds') == CONFIG_DEFAULTS['chatbot.max_tool_rounds']
+        assert get_config("endpoint") == WriterAgentConfig().endpoint
+        assert get_config("model_lru@http://localhost:11434") == []
+        assert get_config("chatbot.max_tool_rounds") == CONFIG_DEFAULTS["chatbot.max_tool_rounds"]
         with pytest.raises(ConfigError) as err_ctx:
-            get_config('unknown_key')
-        assert err_ctx.value.details.get('key') == 'unknown_key'
-        assert 'unknown_key' in str(err_ctx.value)
+            get_config("unknown_key")
+        assert err_ctx.value.details.get("key") == "unknown_key"
+        assert "unknown_key" in str(err_ctx.value)
         with pytest.raises(ConfigError):
-            get_config('some_new_lru')
+            get_config("some_new_lru")
         with pytest.raises(ConfigError):
-            get_config('custom_by_endpoint')
+            get_config("custom_by_endpoint")
 
     def test_saved_tts_short_answers_false_is_not_overwritten(self):
         """Schema default is on, but a profile that stored False keeps that choice."""
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'audio.tts_short_answers': False, 'text_model': 'keep-me'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"audio.tts_short_answers": False, "text_model": "keep-me"}, f)
         reset_config_for_tests()
-        assert get_config('audio.tts_short_answers') is False
+        assert get_config("audio.tts_short_answers") is False
 
-        save({'text_model': 'still-me'})
+        save({"text_model": "still-me"})
         data = self._load_written()
-        assert data.get('audio.tts_short_answers') is False
-        assert data.get('text_model') == 'still-me'
-        assert get_config('audio.tts_short_answers') is False
+        assert data.get("audio.tts_short_answers") is False
+        assert data.get("text_model") == "still-me"
+        assert get_config("audio.tts_short_answers") is False
 
     def test_stale_calc_prompt_max_tokens_upgraded_and_persisted(self):
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'gpt', 'calc_prompt_max_tokens': 70}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "gpt", "calc_prompt_max_tokens": 70}, f)
         reset_config_for_tests()
-        assert get_config('calc_prompt_max_tokens') == 4096
+        assert get_config("calc_prompt_max_tokens") == 4096
         data = self._load_written()
         # Default 4096 is omitted from JSON file on disk
-        assert 'calc_prompt_max_tokens' not in data
-        assert data['text_model'] == 'gpt'
+        assert "calc_prompt_max_tokens" not in data
+        assert data["text_model"] == "gpt"
 
     def test_calc_prompt_max_tokens_at_or_above_100_preserved(self):
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'calc_prompt_max_tokens': 150}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"calc_prompt_max_tokens": 150}, f)
         reset_config_for_tests()
-        assert get_config('calc_prompt_max_tokens') == 150
+        assert get_config("calc_prompt_max_tokens") == 150
         data = self._load_written()
-        assert data['calc_prompt_max_tokens'] == 150
+        assert data["calc_prompt_max_tokens"] == 150
 
     def test_writeragent_config_validate_bumps_stale_prompt_tokens(self):
         from plugin.framework.config_schema import validate
@@ -794,12 +783,12 @@ class TestConfigSyncFileIO:
         out2 = validate({"calc_prompt_max_tokens": 150})
         assert out2["calc_prompt_max_tokens"] == 150
         with pytest.raises(ConfigError):
-            get_config('some_custom_map')
+            get_config("some_custom_map")
 
     def test_below_100_calc_prompt_max_tokens_writes_once(self):
         """A stale value becomes 4096 with one write. An already-valid file is not rewritten."""
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'gpt', 'calc_prompt_max_tokens': 70}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "gpt", "calc_prompt_max_tokens": 70}, f)
         reset_config_for_tests()
         from plugin.framework import config as config_mod
 
@@ -810,42 +799,35 @@ class TestConfigSyncFileIO:
             writes.append(1)
             real_write(path, data)
 
-        with patch('plugin.framework.config._write_config_file', side_effect=counting_write):
-            assert get_config('calc_prompt_max_tokens') == 4096
+        with patch("plugin.framework.config._write_config_file", side_effect=counting_write):
+            assert get_config("calc_prompt_max_tokens") == 4096
         assert len(writes) == 1
         data = self._load_written()
-        assert 'calc_prompt_max_tokens' not in data
-        assert data['text_model'] == 'gpt'
+        assert "calc_prompt_max_tokens" not in data
+        assert data["text_model"] == "gpt"
 
     def test_valid_calc_prompt_file_is_not_rewritten_on_get(self):
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'gpt', 'calc_prompt_max_tokens': 150}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "gpt", "calc_prompt_max_tokens": 150}, f)
         reset_config_for_tests()
-        with patch('plugin.framework.config._write_config_file') as mocked_write:
-            assert get_config('calc_prompt_max_tokens') == 150
-            assert get_config('text_model') == 'gpt'
+        with patch("plugin.framework.config._write_config_file") as mocked_write:
+            assert get_config("calc_prompt_max_tokens") == 150
+            assert get_config("text_model") == "gpt"
         mocked_write.assert_not_called()
         data = self._load_written()
-        assert data['calc_prompt_max_tokens'] == 150
-        assert data['text_model'] == 'gpt'
+        assert data["calc_prompt_max_tokens"] == 150
+        assert data["text_model"] == "gpt"
 
     def test_set_config_one_key_does_not_rewrite_other_keys(self):
         # A real change patches that key only. Defaults already stored, and
         # every other key must stay; rewriting the whole blob would drop keys
         # not present in the patch.
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({
-                'endpoint': 'http://localhost:11434',
-                'chat_max_tokens': 16384,
-                'text_model': 'custom-model',
-            }, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"endpoint": "http://localhost:11434", "chat_max_tokens": 16384, "text_model": "custom-model"}, f)
         reset_config_for_tests()
-        save({'request_timeout': 60})
+        save({"request_timeout": 60})
         data = self._load_written()
-        assert data == {
-            'text_model': 'custom-model',
-            'request_timeout': 60,
-        }
+        assert data == {"text_model": "custom-model", "request_timeout": 60}
 
     def test_set_config_event_value_is_normalized_endpoint(self):
         reset_config_for_tests()
@@ -883,10 +865,7 @@ class TestConfigSyncFileIO:
         """
         reset_config_for_tests()
         save({"api_keys_by_endpoint": {"https://api.together.xyz": "sk-keep"}})
-        self._run_barrier_pair(
-            lambda: save({"api_keys_by_endpoint": {"https://api.openai.com": "sk-a"}}),
-            lambda: save({"api_keys_by_endpoint": {"http://localhost:11434": "sk-b"}}),
-        )
+        self._run_barrier_pair(lambda: save({"api_keys_by_endpoint": {"https://api.openai.com": "sk-a"}}), lambda: save({"api_keys_by_endpoint": {"http://localhost:11434": "sk-b"}}))
         reset_config_for_tests()
         keys = get_config("api_keys_by_endpoint")
         assert keys.get("https://api.openai.com") == "sk-a"
@@ -895,20 +874,20 @@ class TestConfigSyncFileIO:
 
     def test_set_config_skips_identical_value(self):
         reset_config_for_tests()
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'gpt'}, f)
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'text_model': 'gpt'})
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "gpt"}, f)
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"text_model": "gpt"})
             mock_emit.assert_not_called()
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'text_model': 'other'})
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"text_model": "other"})
             mock_emit.assert_called_once()
             assert mock_emit.call_args.args[0] == "config:changed"
             assert mock_emit.call_args.kwargs["key"] == "text_model"
             assert mock_emit.call_args.kwargs["value"] == "other"
             assert mock_emit.call_args.kwargs["keys"] == ("text_model",)
         data = self._load_written()
-        assert data.get('text_model') == 'other'
+        assert data.get("text_model") == "other"
 
     def test_set_config_omitted_default_does_not_write_or_emit(self):
         """A key left out of the file is already the schema default.
@@ -917,33 +896,33 @@ class TestConfigSyncFileIO:
         to its schema default; treating it as ``None`` would rewrite the file and
         emit ``config:changed`` on every OK with no real edit.
         """
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'custom-model'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "custom-model"}, f)
         reset_config_for_tests()
-        with open(self.config_path, encoding='utf-8') as f:
+        with open(self.config_path, encoding="utf-8") as f:
             before = f.read()
 
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'request_timeout': 120})
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"request_timeout": 120})
             mock_emit.assert_not_called()
             # Settings passes the dialog string; coercion must happen first.
-            save({'request_timeout': '120'})
+            save({"request_timeout": "120"})
             mock_emit.assert_not_called()
 
-        with open(self.config_path, encoding='utf-8') as f:
+        with open(self.config_path, encoding="utf-8") as f:
             assert f.read() == before
-        assert get_config('request_timeout') == 120
+        assert get_config("request_timeout") == 120
 
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'request_timeout': 60})
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"request_timeout": 60})
             mock_emit.assert_called_once()
             assert mock_emit.call_args.args[0] == "config:changed"
             assert mock_emit.call_args.kwargs["key"] == "request_timeout"
             assert mock_emit.call_args.kwargs["value"] == 60
             assert mock_emit.call_args.kwargs["keys"] == ("request_timeout",)
         data = self._load_written()
-        assert data.get('request_timeout') == 60
-        assert data.get('text_model') == 'custom-model'
+        assert data.get("request_timeout") == 60
+        assert data.get("text_model") == "custom-model"
 
     def test_two_writers_keep_both_keys(self):
         """Two writers that each change a different key must not drop either key.
@@ -951,18 +930,15 @@ class TestConfigSyncFileIO:
         Each writer must patch only its keys. Loading the full JSON and writing it
         back lets the second writer's stale copy overwrite the first writer's key.
         """
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'custom_unrecognized_key': 'from-earlier-writer'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"custom_unrecognized_key": "from-earlier-writer"}, f)
         reset_config_for_tests()
-        self._run_barrier_pair(
-            lambda: save({'text_model': 'from-writer-a'}),
-            lambda: save({'image_model': 'from-writer-b'}),
-        )
+        self._run_barrier_pair(lambda: save({"text_model": "from-writer-a"}), lambda: save({"image_model": "from-writer-b"}))
         reset_config_for_tests()
         data = self._load_written()
-        assert data.get('text_model') == 'from-writer-a'
-        assert data.get('image_model') == 'from-writer-b'
-        assert data.get('custom_unrecognized_key') == 'from-earlier-writer'
+        assert data.get("text_model") == "from-writer-a"
+        assert data.get("image_model") == "from-writer-b"
+        assert data.get("custom_unrecognized_key") == "from-earlier-writer"
 
     def test_update_config_keeps_both_map_keys(self):
         """update_config_mapping applies fn to the value just read, under one lock."""
@@ -973,52 +949,40 @@ class TestConfigSyncFileIO:
                 data = dict(current) if isinstance(current, dict) else {}
                 data[url] = effort
                 return data
-            return lambda: update_config_mapping('reasoning_effort', _put)
 
-        self._run_barrier_pair(
-            _add('https://api.openai.com', 'low'),
-            _add('http://localhost:11434', 'high'),
-        )
+            return lambda: update_config_mapping("reasoning_effort", _put)
+
+        self._run_barrier_pair(_add("https://api.openai.com", "low"), _add("http://localhost:11434", "high"))
         reset_config_for_tests()
-        efforts = get_config('reasoning_effort')
-        assert efforts.get('https://api.openai.com') == 'low'
-        assert efforts.get('http://localhost:11434') == 'high'
+        efforts = get_config("reasoning_effort")
+        assert efforts.get("https://api.openai.com") == "low"
+        assert efforts.get("http://localhost:11434") == "high"
 
     def test_save_unchanged_defaults_do_not_rewrite(self):
         """A missing key at its default is not a change, even in a batch."""
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'custom-model'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "custom-model"}, f)
         reset_config_for_tests()
-        with open(self.config_path, encoding='utf-8') as f:
+        with open(self.config_path, encoding="utf-8") as f:
             before = f.read()
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'request_timeout': 120, 'temperature': -1, 'text_model': 'custom-model'})
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"request_timeout": 120, "temperature": -1, "text_model": "custom-model"})
             mock_emit.assert_not_called()
-        with open(self.config_path, encoding='utf-8') as f:
+        with open(self.config_path, encoding="utf-8") as f:
             assert f.read() == before
 
     def test_save_two_changes_leave_other_keys(self):
         """One or two real changes patch those keys and emit once."""
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({
-                'endpoint': 'http://localhost:8000',
-                'text_model': 'keep-me',
-                'custom_unrecognized_key': 'stay',
-            }, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"endpoint": "http://localhost:8000", "text_model": "keep-me", "custom_unrecognized_key": "stay"}, f)
         reset_config_for_tests()
-        with patch.object(get_event_bus(), 'emit') as mock_emit:
-            save({'image_model': 'flux', 'request_timeout': 60})
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            save({"image_model": "flux", "request_timeout": 60})
         assert mock_emit.call_count == 1
-        assert mock_emit.call_args.kwargs['key'] == ''
-        assert set(mock_emit.call_args.kwargs['keys']) == {'image_model', 'request_timeout'}
+        assert mock_emit.call_args.kwargs["key"] == ""
+        assert set(mock_emit.call_args.kwargs["keys"]) == {"image_model", "request_timeout"}
         data = self._load_written()
-        assert data == ({
-            'endpoint': 'http://localhost:8000',
-            'text_model': 'keep-me',
-            'custom_unrecognized_key': 'stay',
-            'image_model': 'flux',
-            'request_timeout': 60,
-        })
+        assert data == ({"endpoint": "http://localhost:8000", "text_model": "keep-me", "custom_unrecognized_key": "stay", "image_model": "flux", "request_timeout": 60})
 
     def test_get_config_nested_dict_does_not_alias_cache(self):
         with open(self.config_path, "w", encoding="utf-8") as f:
@@ -1046,25 +1010,25 @@ class TestConfigSyncFileIO:
 
     def test_set_config_does_not_replace_unrepairable_json(self):
         original = "{ this is not json, but keep me"
-        with open(self.config_path, 'w', encoding='utf-8') as f:
+        with open(self.config_path, "w", encoding="utf-8") as f:
             f.write(original)
         reset_config_for_tests()
         with patch("plugin.framework.config._try_repair_config_dict", return_value=None):
             with pytest.raises(ConfigError):
-                save({'text_model': 'should-not-wipe'})
-        with open(self.config_path, encoding='utf-8') as f:
+                save({"text_model": "should-not-wipe"})
+        with open(self.config_path, encoding="utf-8") as f:
             assert f.read() == original
 
     def test_set_config_invalid_numeric_raises_and_keeps_file(self):
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'chatbot.extend_selection_max_tokens': 1200}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"chatbot.extend_selection_max_tokens": 1200}, f)
         reset_config_for_tests()
 
         with pytest.raises(ConfigValidationError):
-            save({'chatbot.extend_selection_max_tokens': 'not-a-number'})
+            save({"chatbot.extend_selection_max_tokens": "not-a-number"})
 
         data = self._load_written()
-        assert data.get('chatbot.extend_selection_max_tokens') == 1200
+        assert data.get("chatbot.extend_selection_max_tokens") == 1200
 
     def test_set_config_out_of_range_raises_and_keeps_file(self):
         """module.yaml ints are module keys.
@@ -1072,142 +1036,134 @@ class TestConfigSyncFileIO:
         save coerces with strict=True. An out-of-range number raises
         ConfigValidationError and leaves the file alone.
         """
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            json.dump({'text_model': 'keep-me'}, f)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump({"text_model": "keep-me"}, f)
         reset_config_for_tests()
 
         with pytest.raises(ConfigValidationError):
-            save({'chatbot.extend_selection_max_tokens': '1'})
+            save({"chatbot.extend_selection_max_tokens": "1"})
         with pytest.raises(ConfigValidationError):
-            save({'chatbot.edit_selection_max_new_tokens': '99999'})
+            save({"chatbot.edit_selection_max_new_tokens": "99999"})
 
         data = self._load_written()
-        assert 'chatbot.extend_selection_max_tokens' not in data
-        assert 'chatbot.edit_selection_max_new_tokens' not in data
-        assert data.get('text_model') == 'keep-me'
-        assert get_config('chatbot.extend_selection_max_tokens') == 1000
-        assert get_config('chatbot.edit_selection_max_new_tokens') == 1000
-        assert 'temperature' not in data
-        assert 'chat_max_tokens' not in data
-        assert 'saved_python_scripts' not in data
+        assert "chatbot.extend_selection_max_tokens" not in data
+        assert "chatbot.edit_selection_max_new_tokens" not in data
+        assert data.get("text_model") == "keep-me"
+        assert get_config("chatbot.extend_selection_max_tokens") == 1000
+        assert get_config("chatbot.edit_selection_max_new_tokens") == 1000
+        assert "temperature" not in data
+        assert "chat_max_tokens" not in data
+        assert "saved_python_scripts" not in data
 
         # Bounds themselves are still legal, and a real write still omits defaults.
-        save({'chatbot.extend_selection_max_tokens': '10'})
-        save({'chatbot.edit_selection_max_new_tokens': '4096'})
+        save({"chatbot.extend_selection_max_tokens": "10"})
+        save({"chatbot.edit_selection_max_new_tokens": "4096"})
         data = self._load_written()
-        assert data.get('chatbot.extend_selection_max_tokens') == 10
-        assert data.get('chatbot.edit_selection_max_new_tokens') == 4096
-        assert data.get('text_model') == 'keep-me'
-        assert 'temperature' not in data
-        assert 'chat_max_tokens' not in data
-        assert 'saved_python_scripts' not in data
+        assert data.get("chatbot.extend_selection_max_tokens") == 10
+        assert data.get("chatbot.edit_selection_max_new_tokens") == 4096
+        assert data.get("text_model") == "keep-me"
+        assert "temperature" not in data
+        assert "chat_max_tokens" not in data
+        assert "saved_python_scripts" not in data
 
     def test_set_config_log_level_runtime_default_omitted(self):
-        save({'text_model': 'custom-model'})
-        save({'core.log_level': get_config('core.log_level')})
+        save({"text_model": "custom-model"})
+        save({"core.log_level": get_config("core.log_level")})
         data = self._load_written()
-        assert 'core.log_level' not in data
-        assert data.get('text_model') == 'custom-model'
+        assert "core.log_level" not in data
+        assert data.get("text_model") == "custom-model"
 
     def test_set_config_log_level_non_default_persisted(self):
-        save({'core.log_level': 'INFO'})
+        save({"core.log_level": "INFO"})
         data = self._load_written()
-        assert data.get('core.log_level') == 'INFO'
+        assert data.get("core.log_level") == "INFO"
 
     def test_set_config_omits_default_value(self):
         # Setting a value to its default does not write to an empty or non-existent file
-        save({'endpoint': 'http://localhost:11434'})
+        save({"endpoint": "http://localhost:11434"})
         if os.path.exists(self.config_path):
             data = self._load_written()
-            assert 'endpoint' not in data
-        assert get_config('endpoint') == 'http://localhost:11434'
+            assert "endpoint" not in data
+        assert get_config("endpoint") == "http://localhost:11434"
 
     def test_set_config_only_persists_non_defaults(self):
-        save({'text_model': 'custom-model'})
+        save({"text_model": "custom-model"})
         data = self._load_written()
-        assert data == {'text_model': 'custom-model'}
-        with open(self.config_path, 'r', encoding='utf-8') as f:
+        assert data == {"text_model": "custom-model"}
+        with open(self.config_path, "r", encoding="utf-8") as f:
             text = f.read()
-        assert text.startswith('//')
+        assert text.startswith("//")
 
     def test_parse_config_json_text_strips_schema_comment(self):
         raw = CONFIG_SCHEMA_COMMENT + '{\n    "text_model": "custom-model"\n}\n'
         data = parse_config_json_text(raw)
-        assert data == {'text_model': 'custom-model'}
+        assert data == {"text_model": "custom-model"}
 
     def test_set_config_reverting_to_default_removes_key(self):
-        save({'request_timeout': 60})
+        save({"request_timeout": 60})
         data = self._load_written()
-        assert data.get('request_timeout') == 60
+        assert data.get("request_timeout") == 60
 
         # Resetting back to default (120) removes it from file
-        save({'request_timeout': 120})
+        save({"request_timeout": 120})
         data = self._load_written()
-        assert 'request_timeout' not in data
-        assert get_config('request_timeout') == 120
+        assert "request_timeout" not in data
+        assert get_config("request_timeout") == 120
 
     def test_is_default_value_types(self):
         from plugin.framework.config_schema import is_default_value
 
-        assert is_default_value('endpoint', 'http://localhost:11434')
-        assert is_default_value('endpoint', 'http://localhost:11434/')
-        assert not (is_default_value('endpoint', 'https://api.openai.com/v1'))
-        assert is_default_value('request_timeout', 120)
-        assert is_default_value('request_timeout', '120')
-        assert not (is_default_value('request_timeout', 60))
-        assert is_default_value('parallel_tool_calls', True)
-        assert is_default_value('parallel_tool_calls', 'true')
-        assert not (is_default_value('parallel_tool_calls', False))
-        assert is_default_value('prompt_lru', [])
-        assert not (is_default_value('prompt_lru', ['a']))
-        assert not (is_default_value('unknown_key_xyz', 'val'))
+        assert is_default_value("endpoint", "http://localhost:11434")
+        assert is_default_value("endpoint", "http://localhost:11434/")
+        assert not (is_default_value("endpoint", "https://api.openai.com/v1"))
+        assert is_default_value("request_timeout", 120)
+        assert is_default_value("request_timeout", "120")
+        assert not (is_default_value("request_timeout", 60))
+        assert is_default_value("parallel_tool_calls", True)
+        assert is_default_value("parallel_tool_calls", "true")
+        assert not (is_default_value("parallel_tool_calls", False))
+        assert is_default_value("prompt_lru", [])
+        assert not (is_default_value("prompt_lru", ["a"]))
+        assert not (is_default_value("unknown_key_xyz", "val"))
         # core.log_level default is DEBUG in a checkout (plugin/tests present), WARN in a shipped OXT
-        assert is_default_value('core.log_level', get_config('core.log_level'))
-        assert not (is_default_value('core.log_level', 'INFO'))
+        assert is_default_value("core.log_level", get_config("core.log_level"))
+        assert not (is_default_value("core.log_level", "INFO"))
 
     def test_future_default_change_applies_when_omitted(self):
         # File only contains user customization for text_model
-        save({'text_model': 'my-model'})
+        save({"text_model": "my-model"})
         data = self._load_written()
-        assert 'chatbot.extend_selection_max_tokens' not in data
+        assert "chatbot.extend_selection_max_tokens" not in data
 
         # In current version, get_config returns current default (1000)
-        assert get_config('chatbot.extend_selection_max_tokens') == 1000
+        assert get_config("chatbot.extend_selection_max_tokens") == 1000
 
         # Simulate a future update that changes the default in manifest schema (MODULES)
-        mock_modules = [{
-            "name": "chatbot",
-            "config": {
-                "extend_selection_max_tokens": {
-                    "type": "int",
-                    "default": 2000,
-                }
-            }
-        }]
+        mock_modules = [{"name": "chatbot", "config": {"extend_selection_max_tokens": {"type": "int", "default": 2000}}}]
         with _patch_manifest(mock_modules):
             reset_config_for_tests()
             # Because chatbot.extend_selection_max_tokens was not written to disk, the new default is picked up automatically!
-            assert get_config('chatbot.extend_selection_max_tokens') == 2000
+            assert get_config("chatbot.extend_selection_max_tokens") == 2000
 
     def test_set_config_does_not_drop_another_writers_keys(self):
         """A later one-key save must keep keys an earlier writer stored."""
         original = {
-            'text_model': 'custom-model',
-            'chat_sidebar_mode': 'chat',
-            'chat_direct_image': False,
-            'writer.track_changes_reviewable': False,
-            'writer.require_edit_review': False,
-            'writer.edit_review_timeout': 900,
-            'doc.edit_review_timeout': 0,
-            'scripting.ppt_master_data_path': '',
-            'scripting.python_convert_datetime': False,
+            "text_model": "custom-model",
+            "chat_sidebar_mode": "chat",
+            "chat_direct_image": False,
+            "writer.track_changes_reviewable": False,
+            "writer.require_edit_review": False,
+            "writer.edit_review_timeout": 900,
+            "doc.edit_review_timeout": 0,
+            "scripting.ppt_master_data_path": "",
+            "scripting.python_convert_datetime": False,
         }
-        with open(self.config_path, 'w', encoding='utf-8') as f:
+        with open(self.config_path, "w", encoding="utf-8") as f:
             json.dump(original, f)
         reset_config_for_tests()
-        save({'request_timeout': 60})
+        save({"request_timeout": 60})
         data = self._load_written()
-        assert data['request_timeout'] == 60
+        assert data["request_timeout"] == 60
         for key, value in original.items():
             assert data[key] == value
 
@@ -1245,15 +1201,7 @@ class TestConfigSyncFileIO:
     @pytest.mark.parametrize("bad_flag", [None, "maybe", ["invalid"]])
     def test_invalid_is_openwebui_does_not_wipe_other_keys(self, bad_flag):
         with open(self.config_path, "w", encoding="utf-8") as f:
-            json.dump(
-                {
-                    "endpoint": "http://localhost:8080",
-                    "is_openwebui": bad_flag,
-                    "text_model": "keep-model",
-                    "temperature": 0.5,
-                },
-                f,
-            )
+            json.dump({"endpoint": "http://localhost:8080", "is_openwebui": bad_flag, "text_model": "keep-model", "temperature": 0.5}, f)
         reset_config_for_tests()
         assert get_config("text_model") == "keep-model"
         assert get_config("temperature") == 0.5
@@ -1298,39 +1246,30 @@ class TestConfigSyncFileIO:
 
 
 class TestConfigValidateTypeCasting:
-
     def test_config_validate_type_casting(self):
         from plugin.framework.config_schema import validate
 
         # Test standard dataclass type casting
-        validated = validate({
-            "temperature": "0,7",  # String with European decimal comma
-            "chat_max_tokens": 16384.0,  # Float instead of int
-            "image_steps": "30",  # String int
-        })
+        validated = validate(
+            {
+                "temperature": "0,7",  # String with European decimal comma
+                "chat_max_tokens": 16384.0,  # Float instead of int
+                "image_steps": "30",  # String int
+            }
+        )
 
         assert validated["temperature"] == 0.7
         assert validated["chat_max_tokens"] == 16384
         assert validated["image_steps"] == 30
 
         # Test dynamic YAML schema type casting (e.g. mcp.mcp_port)
-        mock_modules = [{
-            "name": "mcp",
-            "config": {
-                "mcp_port": {
-                    "type": "int",
-                    "default": 18765
-                },
-                "mcp_host": {
-                    "type": "string",
-                    "default": "localhost"
-                }
-            }
-        }]
+        mock_modules = [{"name": "mcp", "config": {"mcp_port": {"type": "int", "default": 18765}, "mcp_host": {"type": "string", "default": "localhost"}}}]
         with _patch_manifest(mock_modules):
-            validated_extra = validate({
-                "mcp.mcp_port": "8765,00",  # German locale format
-            })
+            validated_extra = validate(
+                {
+                    "mcp.mcp_port": "8765,00"  # German locale format
+                }
+            )
             assert validated_extra["mcp.mcp_port"] == 8765
 
     def test_yaml_backed_key_extra_config_type_casting(self):
@@ -1342,24 +1281,14 @@ class TestConfigValidateTypeCasting:
     def test_schema_option_label_canonicalization_from_manifest(self):
         from plugin.framework.config_schema import validate
 
-        mock_modules = [{
-            "name": "demo",
-            "config": {
-                "mode": {
-                    "type": "string",
-                    "default": "fast",
-                    "options": [{"value": "fast", "label": "Fast Mode"}],
-                },
-            },
-        }]
+        mock_modules = [{"name": "demo", "config": {"mode": {"type": "string", "default": "fast", "options": [{"value": "fast", "label": "Fast Mode"}]}}}]
 
         def fake_gettext(msg):
             if msg == "Fast Mode":
                 return "Translated Fast"
             return msg
 
-        with _patch_manifest(mock_modules), \
-             patch("plugin.framework.config_schema._", side_effect=fake_gettext):
+        with _patch_manifest(mock_modules), patch("plugin.framework.config_schema._", side_effect=fake_gettext):
             validated = validate({"demo.mode": "Translated Fast"})
 
         assert validated["demo.mode"] == "fast"
@@ -1388,10 +1317,7 @@ class TestConfigValidateTypeCasting:
 
     def test_validate_api_config_without_model_lru(self):
         with patch.dict(sys.modules, {"plugin.framework.model_lru": None}):
-            ok, err = validate_api_config({
-                "endpoint": "https://example.invalid",
-                "model": "glm-5.2",
-            })
+            ok, err = validate_api_config({"endpoint": "https://example.invalid", "model": "glm-5.2"})
         assert ok
         assert err == ""
 
@@ -1454,11 +1380,7 @@ def test_rename_migrates_model_stt_model_and_flat_keys(tmp_path):
     cfg_file = tmp_path / "writeragent.json"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
         with open(cfg_file, "w", encoding="utf-8") as f:
-            json.dump({
-                "model": "legacy-chat-model",
-                "stt_model": "whisper-legacy",
-                "deep_research_max_rounds": 5,
-            }, f)
+            json.dump({"model": "legacy-chat-model", "stt_model": "whisper-legacy", "deep_research_max_rounds": 5}, f)
         reset_config_for_tests()
         assert get_config("text_model") == "legacy-chat-model"
         assert get_config("audio.stt_model") == "whisper-legacy"
@@ -1486,10 +1408,7 @@ def test_rename_migrates_agy_model_to_agent_backend_model(tmp_path):
         assert written.get("agent_backend.model") == "gemini-4-argon-medium"
 
         with open(cfg_file, "w", encoding="utf-8") as f:
-            json.dump({
-                "agent_backend.agy_model": "gemini-4-argon-medium",
-                "agent_backend.model": "grok-4.6",
-            }, f)
+            json.dump({"agent_backend.agy_model": "gemini-4-argon-medium", "agent_backend.model": "grok-4.6"}, f)
         reset_config_for_tests()
         assert get_config("agent_backend.model") == "grok-4.6"
         written2 = parse_config_json_text(cfg_file.read_text(encoding="utf-8"))
@@ -1560,9 +1479,7 @@ def test_save_fsyncs_before_replace(tmp_path):
         replace_srcs.append(src)
         real_replace(src, dst)
 
-    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), patch(
-        "plugin.framework.config.os.fsync", side_effect=_fsync
-    ), patch("plugin.framework.config.os.replace", side_effect=_replace):
+    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), patch("plugin.framework.config.os.fsync", side_effect=_fsync), patch("plugin.framework.config.os.replace", side_effect=_replace):
         save({"text_model": "m"})
 
     assert order == ["fsync", "replace"]
@@ -1584,9 +1501,7 @@ def test_atomic_write_text_default_does_not_fsync(tmp_path):
 def test_save_fsync_error_raises_config_error(tmp_path):
     reset_config_for_tests()
     cfg_file = tmp_path / "writeragent.json"
-    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), patch(
-        "plugin.framework.config.os.fsync", side_effect=OSError(5, "io")
-    ):
+    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)), patch("plugin.framework.config.os.fsync", side_effect=OSError(5, "io")):
         with pytest.raises(ConfigError) as exc_info:
             save({"text_model": "m"})
         assert exc_info.value.code == "CONFIG_SAVE_ERROR"
@@ -1613,10 +1528,7 @@ def test_save_one_write_one_emit_and_validation_writes_nothing(tmp_path):
     path.write_text(json.dumps({"text_model": "keep", "python_venv_path": "/old"}), encoding="utf-8")
     reset_config_for_tests()
     try:
-        with (
-            patch("plugin.framework.config.get_config_file_path", return_value=str(path)),
-            patch.object(get_event_bus(), "emit") as emit,
-        ):
+        with patch("plugin.framework.config.get_config_file_path", return_value=str(path)), patch.object(get_event_bus(), "emit") as emit:
             save({"text_model": "alpha", "request_timeout": 45})
             assert emit.call_count == 1
             assert emit.call_args.args[0] == "config:changed"
@@ -1647,10 +1559,7 @@ def test_save_one_write_one_emit_and_validation_writes_nothing(tmp_path):
             assert path.read_text(encoding="utf-8") == before
             assert get_config("text_model") == "beta"
 
-            path.write_text(
-                json.dumps({"text_model": "beta", "python_venv_path": "/old"}),
-                encoding="utf-8",
-            )
+            path.write_text(json.dumps({"text_model": "beta", "python_venv_path": "/old"}), encoding="utf-8")
             reset_config_for_tests()
             save({"scripting.python_venv_path": "/opt/venv"})
             written = _config_json(path)
@@ -1661,20 +1570,13 @@ def test_save_one_write_one_emit_and_validation_writes_nothing(tmp_path):
 
 
 class TestValidateApiConfigPlaceholders:
-
     def test_rejects_connection_failed_placeholder(self):
-        ok, err = validate_api_config({
-            "endpoint": "https://api.z.ai/api/paas",
-            "model": "(Connection failed)",
-        })
+        ok, err = validate_api_config({"endpoint": "https://api.z.ai/api/paas", "model": "(Connection failed)"})
         assert not (ok)
         assert "valid model" in err.lower()
 
     def test_accepts_real_model(self):
-        ok, err = validate_api_config({
-            "endpoint": "https://api.z.ai/api/paas",
-            "model": "glm-5.2",
-        })
+        ok, err = validate_api_config({"endpoint": "https://api.z.ai/api/paas", "model": "glm-5.2"})
         assert ok
         assert err == ""
 
@@ -1759,11 +1661,7 @@ def test_stored_non_finite_value_does_not_split_key_and_file(fake_keystore):
     with open(cfg_path, "r", encoding="utf-8") as f:
         raw = f.read()
     assert '"api_keys_by_endpoint"' in raw
-    injected = raw.replace(
-        '"api_keys_by_endpoint"',
-        '"openrouter_chat_extra": {"x": NaN}, "api_keys_by_endpoint"',
-        1,
-    )
+    injected = raw.replace('"api_keys_by_endpoint"', '"openrouter_chat_extra": {"x": NaN}, "api_keys_by_endpoint"', 1)
     with open(cfg_path, "w", encoding="utf-8") as f:
         f.write(injected)
 
@@ -1789,23 +1687,10 @@ def test_store_write_failure_falls_back_to_plain_text(fake_keystore):
 
 def test_migrate_moves_all_plaintext_secrets():
     from plugin.framework import keystore
-    from plugin.framework.config import (
-        api_key_slot_value,
-        get_config_file_path,
-        get_secret_config,
-        migrate_secrets_to_keystore,
-    )
+    from plugin.framework.config import api_key_slot_value, get_config_file_path, get_secret_config, migrate_secrets_to_keystore
     from tests.conftest import FakeKeystoreBackend
 
-    save(
-        {
-            "api_keys_by_endpoint": {
-                "https://one.test": "sk-one",
-                "https://two.test": "sk-two",
-            },
-            "mcp.tunnel_provider_token": "tok",
-        }
-    )
+    save({"api_keys_by_endpoint": {"https://one.test": "sk-one", "https://two.test": "sk-two"}, "mcp.tunnel_provider_token": "tok"})
     keystore.reset_for_tests(FakeKeystoreBackend())
     try:
         migrate_secrets_to_keystore()
@@ -1938,11 +1823,7 @@ def test_clearing_unreadable_secret_removes_ref(fake_keystore, cause):
     from plugin.framework.config import api_key_slot_value, get_config, get_config_file_path
 
     url = "https://api.example.com"
-    save({
-        "api_keys_by_endpoint": {url: "sk-1"},
-        "mcp.tunnel_provider_token": "tok-1",
-        "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "srv-1"}},
-    })
+    save({"api_keys_by_endpoint": {url: "sk-1"}, "mcp.tunnel_provider_token": "tok-1", "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "srv-1"}}})
     api_ref = api_key_slot_value(url)
     tunnel_ref = get_config("mcp.tunnel_provider_token")
     srv_ref = get_config("mcp_client.servers")["home"]["token"]
@@ -1956,11 +1837,7 @@ def test_clearing_unreadable_secret_removes_ref(fake_keystore, cause):
     elif cause == "locked":
         fake_keystore.locked = True
 
-    save({
-        "api_keys_by_endpoint": {url: ""},
-        "mcp.tunnel_provider_token": "",
-        "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": ""}},
-    })
+    save({"api_keys_by_endpoint": {url: ""}, "mcp.tunnel_provider_token": "", "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": ""}}})
 
     assert api_key_slot_value(url) == ""
     assert get_config("mcp.tunnel_provider_token") == ""
@@ -1972,24 +1849,14 @@ def test_clearing_unreadable_secret_removes_ref(fake_keystore, cause):
 
 def test_field_text_shows_ref_only_when_unreadable(fake_keystore):
     from plugin.framework import keystore
-    from plugin.framework.config import (
-        api_key_field_text,
-        api_key_slot_value,
-        entry_secret_field_text,
-        get_config,
-        secret_config_field_text,
-    )
+    from plugin.framework.config import api_key_field_text, api_key_slot_value, entry_secret_field_text, get_config, secret_config_field_text
 
     url = "https://api.example.com"
     assert api_key_field_text(url) == ""
     assert secret_config_field_text("mcp.tunnel_provider_token") == ""
     assert entry_secret_field_text("mcp_client.servers", "home", "token", "") == ""
 
-    save({
-        "api_keys_by_endpoint": {url: "sk-1"},
-        "mcp.tunnel_provider_token": "tok-1",
-        "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "srv-1"}},
-    })
+    save({"api_keys_by_endpoint": {url: "sk-1"}, "mcp.tunnel_provider_token": "tok-1", "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "srv-1"}}})
     assert api_key_field_text(url) == "sk-1"
     assert secret_config_field_text("mcp.tunnel_provider_token") == "tok-1"
     srv_raw = get_config("mcp_client.servers")["home"]["token"]
@@ -2012,10 +1879,7 @@ def test_migrate_keeps_orphan_when_config_write_fails(fake_keystore):
     save({"api_keys_by_endpoint": {legacy_url: "keystore:1e9acc01"}})
     keystore.reset_for_tests(fake_keystore)
 
-    with (
-        patch("plugin.framework.config._write_config_file", side_effect=OSError("disk full")),
-        pytest.raises(ConfigError),
-    ):
+    with patch("plugin.framework.config._write_config_file", side_effect=OSError("disk full")), pytest.raises(ConfigError):
         migrate_secrets_to_keystore()
 
     assert fake_keystore.store[legacy_name] == "sk-old"
@@ -2135,29 +1999,16 @@ def test_locked_keystore_reported_for_openwebui_flagged_endpoint(fake_keystore):
 
     assert get_api_key_for_endpoint("https://openrouter.ai/api") == ""
     with pytest.raises(AuthError) as exc_info:
-        resolve_auth_for_config(
-            {"endpoint": "https://openrouter.ai/api/v1", "api_key": "", "is_openwebui": True}
-        )
+        resolve_auth_for_config({"endpoint": "https://openrouter.ai/api/v1", "api_key": "", "is_openwebui": True})
     assert exc_info.value.code == "keyring_locked"
 
 
 def test_field_text_getters_and_cached_api_key_make_zero_backend_calls(fake_keystore):
     from plugin.framework import keystore
-    from plugin.framework.config import (
-        api_key_field_text,
-        cached_api_key_for_endpoint,
-        entry_secret_field_text,
-        get_config,
-        save,
-        secret_config_field_text,
-    )
+    from plugin.framework.config import api_key_field_text, cached_api_key_for_endpoint, entry_secret_field_text, get_config, save, secret_config_field_text
 
     endpoint = "https://openrouter.ai/api"
-    save({
-        "api_keys_by_endpoint": {endpoint: "sk-ep"},
-        "mcp.tunnel_provider_token": "tok-tun",
-        "mcp_client.servers": {"s": {"url": "http://localhost:8000", "token": "tok-srv"}},
-    })
+    save({"api_keys_by_endpoint": {endpoint: "sk-ep"}, "mcp.tunnel_provider_token": "tok-tun", "mcp_client.servers": {"s": {"url": "http://localhost:8000", "token": "tok-srv"}}})
     raw_srv_token = get_config("mcp_client.servers")["s"]["token"]
     keystore.reset_for_tests(fake_keystore)
     fake_keystore.get_calls = 0
@@ -2175,10 +2026,7 @@ def test_migrate_legacy_slot_under_store_latch_keeps_slot_and_orphan(fake_keysto
 
     fake_keystore.one_lock = True
     legacy = "https://openrouter.ai/api/v1"
-    save({
-        "api_keys_by_endpoint": {legacy: "SECRET"},
-        "mcp.tunnel_provider_token": "tok-tun",
-    })
+    save({"api_keys_by_endpoint": {legacy: "SECRET"}, "mcp.tunnel_provider_token": "tok-tun"})
     keystore.reset_for_tests(fake_keystore)
     fake_keystore.locked = True
     assert keystore.get_secret("mcp.tunnel_provider_token") is None
@@ -2226,18 +2074,13 @@ def test_secret_save_and_migrate_do_not_hold_config_write_lock_during_keystore(f
         orig_set(name, value)
 
     fake_keystore.set = _blocking_set
-    t = threading.Thread(
-        target=save,
-        args=({"api_keys_by_endpoint": {"https://openrouter.ai/api": "sk-bg"}},),
-    )
+    t = threading.Thread(target=save, args=({"api_keys_by_endpoint": {"https://openrouter.ai/api": "sk-bg"}},))
     t.start()
     try:
         assert entered.wait(timeout=5)
         # Non-secret save must not block on _config_write_lock while set_secret is waiting.
         done = threading.Event()
-        t_non_secret = threading.Thread(
-            target=lambda: (save({"temperature": 0.4}), done.set()),
-        )
+        t_non_secret = threading.Thread(target=lambda: (save({"temperature": 0.4}), done.set()))
         t_non_secret.start()
         try:
             assert done.wait(timeout=5)
@@ -2268,9 +2111,7 @@ def test_secret_save_and_migrate_do_not_hold_config_write_lock_during_keystore(f
     try:
         assert entered.wait(timeout=5)
         done2 = threading.Event()
-        t2_non_secret = threading.Thread(
-            target=lambda: (save({"temperature": 0.6}), done2.set()),
-        )
+        t2_non_secret = threading.Thread(target=lambda: (save({"temperature": 0.6}), done2.set()))
         t2_non_secret.start()
         try:
             assert done2.wait(timeout=5)
@@ -2328,10 +2169,7 @@ def test_background_save_delivers_config_changed_on_ui_thread_after_stop(tmp_pat
 
         with patch("plugin.framework.config.get_ctx", return_value=ui_ctx):
             save({"text_model": "fg"})
-        assert records == [
-            (main_tid, "text_model", ("text_model",), ui_ctx),
-            (main_tid, "text_model", ("text_model",), ui_ctx),
-        ]
+        assert records == [(main_tid, "text_model", ("text_model",), ui_ctx), (main_tid, "text_model", ("text_model",), ui_ctx)]
         assert main.pending_work_count() == 0
     finally:
         bus.unsubscribe("config:changed", _on_changed)
@@ -2345,10 +2183,7 @@ def test_rejected_mixed_secret_save_leaves_keystore_and_file_unchanged(fake_keys
     from plugin.framework.config import get_config_file_path, resolve_entry_secret
 
     url = "https://api.example.com"
-    save({
-        "api_keys_by_endpoint": {url: "sk-1"},
-        "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "tok"}},
-    })
+    save({"api_keys_by_endpoint": {url: "sk-1"}, "mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "tok"}}})
 
     cfg_path = Path(get_config_file_path())
     store_before = dict(fake_keystore.store)
@@ -2357,26 +2192,14 @@ def test_rejected_mixed_secret_save_leaves_keystore_and_file_unchanged(fake_keys
     file_before = cfg_path.read_bytes()
 
     with pytest.raises(ConfigValidationError):
-        save({
-            "api_keys_by_endpoint": {url: "sk-2"},
-            "mcp_client.servers": {},
-            "temperature": 9,
-        })
+        save({"api_keys_by_endpoint": {url: "sk-2"}, "mcp_client.servers": {}, "temperature": 9})
 
     assert fake_keystore.store == store_before
     assert fake_keystore.set_calls == set_calls_before
     assert fake_keystore.delete_calls == delete_calls_before
     assert cfg_path.read_bytes() == file_before
     assert get_api_key_for_endpoint(url) == "sk-1"
-    assert (
-        resolve_entry_secret(
-            "mcp_client.servers",
-            "home",
-            "token",
-            get_config("mcp_client.servers")["home"]["token"],
-        )
-        == "tok"
-    )
+    assert resolve_entry_secret("mcp_client.servers", "home", "token", get_config("mcp_client.servers")["home"]["token"]) == "tok"
 
 
 def test_config_changed_runs_after_write_locks_released(fake_keystore):
@@ -2430,13 +2253,7 @@ def test_grammar_proofreader_model_migration_and_slot_merge(tmp_path):
     cfg_file = tmp_path / "writeragent.json"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
         # 1. Legacy string + endpoint -> normalized slot; second load leaves file unchanged.
-        cfg_file.write_text(
-            json.dumps({
-                "endpoint": "https://openrouter.ai/api/v1",
-                "doc.grammar_proofreader_model": "openai/gpt-4o-mini",
-            }),
-            encoding="utf-8",
-        )
+        cfg_file.write_text(json.dumps({"endpoint": "https://openrouter.ai/api/v1", "doc.grammar_proofreader_model": "openai/gpt-4o-mini"}), encoding="utf-8")
         reset_config_for_tests()
         assert get_config("doc.grammar_proofreader_model") == {"https://openrouter.ai/api": "openai/gpt-4o-mini"}
         assert get_config("endpoint") == "https://openrouter.ai/api"
@@ -2464,14 +2281,7 @@ def test_grammar_proofreader_model_migration_and_slot_merge(tmp_path):
 
         # 4. is_openwebui=True keeps the validated endpoint key http://localhost:8080/api
         # so get_stored_grammar_model() finds it.
-        cfg_file.write_text(
-            json.dumps({
-                "endpoint": "http://localhost:8080/api",
-                "is_openwebui": True,
-                "doc.grammar_proofreader_model": "owui-model",
-            }),
-            encoding="utf-8",
-        )
+        cfg_file.write_text(json.dumps({"endpoint": "http://localhost:8080/api", "is_openwebui": True, "doc.grammar_proofreader_model": "owui-model"}), encoding="utf-8")
         reset_config_for_tests()
         assert get_config("doc.grammar_proofreader_model") == {"http://localhost:8080/api": "owui-model"}
         assert get_stored_grammar_model() == "owui-model"
@@ -2480,70 +2290,41 @@ def test_grammar_proofreader_model_migration_and_slot_merge(tmp_path):
         reset_config_for_tests()
         assert get_config("doc.grammar_proofreader_model") == {"http://localhost:8080/api": "owui-model"}
         save({"doc.grammar_proofreader_model": {"https://api.openai.com": "gpt-4.1-mini"}})
-        assert get_config("doc.grammar_proofreader_model") == {
-            "http://localhost:8080/api": "owui-model",
-            "https://api.openai.com": "gpt-4.1-mini",
-        }
+        assert get_config("doc.grammar_proofreader_model") == {"http://localhost:8080/api": "owui-model", "https://api.openai.com": "gpt-4.1-mini"}
         save({"doc.grammar_proofreader_model": {"https://api.openai.com": ""}})
         assert get_config("doc.grammar_proofreader_model") == {"http://localhost:8080/api": "owui-model"}
 
         # 6. Legacy preset label in endpoint migrates under the validated provider URL.
-        cfg_file.write_text(
-            json.dumps({
-                "endpoint": "OpenRouter",
-                "doc.grammar_proofreader_model": "openai/gpt-4o-mini",
-            }),
-            encoding="utf-8",
-        )
+        cfg_file.write_text(json.dumps({"endpoint": "OpenRouter", "doc.grammar_proofreader_model": "openai/gpt-4o-mini"}), encoding="utf-8")
         reset_config_for_tests()
         assert get_config("doc.grammar_proofreader_model") == {"https://openrouter.ai/api": "openai/gpt-4o-mini"}
         assert get_stored_grammar_model() == "openai/gpt-4o-mini"
 
         # 7. Pre-existing mixed-case keys in doc.grammar_proofreader_model are normalized on load.
-        cfg_file.write_text(
-            json.dumps({
-                "endpoint": "https://generativelanguage.googleapis.com",
-                "doc.grammar_proofreader_model": {
-                    "Https://Generativelanguage.Googleapis.com": "gemini-2.5-flash",
-                },
-            }),
-            encoding="utf-8",
-        )
+        cfg_file.write_text(json.dumps({"endpoint": "https://generativelanguage.googleapis.com", "doc.grammar_proofreader_model": {"Https://Generativelanguage.Googleapis.com": "gemini-2.5-flash"}}), encoding="utf-8")
         reset_config_for_tests()
         assert get_stored_grammar_model("https://generativelanguage.googleapis.com") == "gemini-2.5-flash"
 
 
 def test_mixed_case_endpoint_lookups_and_migration(tmp_path):
     """Mixed-case stored endpoint keys migrate to lowercase scheme/host, non-empty wins on collision, and lookups match."""
-    from plugin.framework.config import (
-        get_reasoning_effort_for_endpoint,
-        get_stored_grammar_model,
-        reset_config_for_tests,
-    )
+    from plugin.framework.config import get_reasoning_effort_for_endpoint, get_stored_grammar_model, reset_config_for_tests
     from plugin.framework.model_lru import lru_config_key
 
     reset_config_for_tests()
     cfg_file = tmp_path / "writeragent.json"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
         cfg_file.write_text(
-            json.dumps({
-                "endpoint": "Https://Api.OpenAI.COM/v1",
-                "endpoint_lru": [
-                    "Https://Api.OpenAI.COM/v1",
-                    "https://api.openai.com",
-                    "HTTP://Localhost:11434",
-                ],
-                "doc.grammar_proofreader_model": {
-                    "https://api.openai.com": "",
-                    "Https://Api.OpenAI.COM": "gpt-4.1-mini",
-                },
-                "reasoning_effort": {
-                    "https://api.openai.com": "",
-                    "Https://Api.OpenAI.COM": "high",
-                },
-                "model_lru@https://api.openai.com": [],
-                "model_lru@Https://Api.OpenAI.COM": ["gpt-4.1", "gpt-4o"],
-            }),
+            json.dumps(
+                {
+                    "endpoint": "Https://Api.OpenAI.COM/v1",
+                    "endpoint_lru": ["Https://Api.OpenAI.COM/v1", "https://api.openai.com", "HTTP://Localhost:11434"],
+                    "doc.grammar_proofreader_model": {"https://api.openai.com": "", "Https://Api.OpenAI.COM": "gpt-4.1-mini"},
+                    "reasoning_effort": {"https://api.openai.com": "", "Https://Api.OpenAI.COM": "high"},
+                    "model_lru@https://api.openai.com": [],
+                    "model_lru@Https://Api.OpenAI.COM": ["gpt-4.1", "gpt-4o"],
+                }
+            ),
             encoding="utf-8",
         )
         reset_config_for_tests()
@@ -2592,15 +2373,7 @@ def test_load_renames_plaintext_mixed_case_api_key_slot(tmp_path):
     reset_config_for_tests()
     cfg_file = tmp_path / "writeragent.json"
     with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
-        cfg_file.write_text(
-            json.dumps({
-                "endpoint": "https://api.anthropic.com",
-                "api_keys_by_endpoint": {
-                    "Https://api.anthropic.com": "sk-plain-mixed",
-                },
-            }),
-            encoding="utf-8",
-        )
+        cfg_file.write_text(json.dumps({"endpoint": "https://api.anthropic.com", "api_keys_by_endpoint": {"Https://api.anthropic.com": "sk-plain-mixed"}}), encoding="utf-8")
         reset_config_for_tests()
 
         assert api_key_slot_value("https://api.anthropic.com") == "sk-plain-mixed"

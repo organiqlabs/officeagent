@@ -18,13 +18,7 @@ from plugin.testing_runner import native_test
 from plugin.framework.uno_context import enum_has_more
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer import host_para_props
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    linked_logo_for_test,
-    native_writer_tool_context,
-    with_native_doc,
-    without_edit_review,
-)
+from plugin.tests.testing_utils import TestingFactory, linked_logo_for_test, native_writer_tool_context, with_native_doc, without_edit_review
 from tests.writer.corpus_fixture import write_word_legal_headings
 from tests.writer.doc_builders import (
     accept_all_changes,
@@ -50,11 +44,7 @@ from com.sun.star.awt.FontSlant import ITALIC, NONE as SLANT_NONE
 from com.sun.star.awt.FontWeight import BOLD
 from com.sun.star.lang import Locale
 from com.sun.star.style.BreakType import PAGE_BEFORE
-from com.sun.star.style.ParagraphAdjust import (
-    BLOCK as PARA_ADJUST_BLOCK,
-    CENTER as PARA_ADJUST_CENTER,
-    RIGHT as PARA_ADJUST_RIGHT,
-)
+from com.sun.star.style.ParagraphAdjust import BLOCK as PARA_ADJUST_BLOCK, CENTER as PARA_ADJUST_CENTER, RIGHT as PARA_ADJUST_RIGHT
 from com.sun.star.style.TabAlign import LEFT as TAB_ALIGN_LEFT, RIGHT as TAB_ALIGN_RIGHT
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 from com.sun.star.text.TextContentAnchorType import AT_PARAGRAPH
@@ -125,9 +115,7 @@ def test_preserve_format_replace_keeps_existing_ruby_uno(ctx: Any, doc: Any) -> 
     cur.setPropertyValue("RubyIsAbove", True)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = ApplyDocumentContent().execute(
-        tool_ctx, target="search", old_content="漢字", content="漢字",
-    )
+    res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="漢字", content="漢字")
     assert res.get("status") == "ok", res
     kinds = _ruby_portions(doc)
     assert any(kind == "Ruby" and reading == "かんじ" for kind, _text, reading in kinds), kinds
@@ -199,11 +187,7 @@ def test_styled_insert_at_end_cursor_walk_uno(ctx: Any, doc: Any) -> None:
 
     insert_cur = text.createTextCursor()
     insert_cur.gotoEnd(False)
-    insert_mixed_or_plain_html(
-        doc, ctx, insert_cur,
-        '<h1 data-lo-style="Heading1">New Heading</h1>',
-        apply_styles=True,
-    )
+    insert_mixed_or_plain_html(doc, ctx, insert_cur, '<h1 data-lo-style="Heading1">New Heading</h1>', apply_styles=True)
 
     enum = text.createEnumeration()
     paras = []
@@ -356,22 +340,11 @@ def test_html_import_live_roundtrip_nested_blocks_uno(ctx: Any, doc: Any) -> Non
     from plugin.writer.apply_document_content import ApplyDocumentContent
     from plugin.writer.get_document_content import GetDocumentContent
 
-    nested_html = (
-        '<h1 data-lo-style="Heading1">T</h1>'
-        '<blockquote><p data-lo-style="Quotations">q</p></blockquote>'
-        '<ul><li><p data-lo-style="Standard">a</p></li><li><p data-lo-style="Standard">b</p></li></ul>'
-        '<h2 data-lo-style="Heading2">D</h2>'
-    )
+    nested_html = '<h1 data-lo-style="Heading1">T</h1><blockquote><p data-lo-style="Quotations">q</p></blockquote><ul><li><p data-lo-style="Standard">a</p></li><li><p data-lo-style="Standard">b</p></li></ul><h2 data-lo-style="Heading2">D</h2>'
     tool_ctx, _plain1, read_html1 = _apply_and_read(ctx, doc, nested_html)
     assert "data-lo-style=" in read_html1
     proj1 = _project_body_paragraphs(doc)
-    assert [(p[0], p[1]) for p in proj1] == [
-        ("Heading 1", "T"),
-        ("Quotations", "q"),
-        ("Standard", "a"),
-        ("Standard", "b"),
-        ("Heading 2", "D"),
-    ], proj1
+    assert [(p[0], p[1]) for p in proj1] == [("Heading 1", "T"), ("Quotations", "q"), ("Standard", "a"), ("Standard", "b"), ("Heading 2", "D")], proj1
     # Idempotence on nested-style fixture. Live LO XHTML re-import of <ul><li>
     # often lands as Text body with a bullet/nbsp prefix instead of Standard.
     res_re = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=read_html1)
@@ -380,10 +353,8 @@ def test_html_import_live_roundtrip_nested_blocks_uno(ctx: Any, doc: Any) -> Non
     assert read1_re.get("status") == "ok", read1_re
     proj1_re = _project_body_paragraphs(doc)
     assert len(proj1_re) == len(proj1), f"proj1_re={proj1_re} != proj1={proj1}"
-    assert [p[2] for p in proj1_re] == [p[2] for p in proj1], (
-        f"proj1_re={proj1_re} != proj1={proj1}"
-    )
-    for ((s0, t0, _r0), (s1, t1, _r1)) in zip(proj1, proj1_re, strict=True):
+    assert [p[2] for p in proj1_re] == [p[2] for p in proj1], f"proj1_re={proj1_re} != proj1={proj1}"
+    for (s0, t0, _r0), (s1, t1, _r1) in zip(proj1, proj1_re, strict=True):
         text0 = _norm_live_text(t0)
         text1 = _norm_live_text(t1)
         assert text0 == text1, f"proj1_re={proj1_re} != proj1={proj1}"
@@ -443,9 +414,7 @@ def test_html_import_live_roundtrip_fields_and_image_uno(ctx: Any, doc: Any) -> 
     from plugin.writer.get_document_content import GetDocumentContent
     from plugin.writer.images.image_tools import insert_image
 
-    tool_ctx, _p6, read_html6 = _apply_and_read(
-        ctx, doc, '<p>Page <span title="page-number"/> / <span title="date"/></p>'
-    )
+    tool_ctx, _p6, read_html6 = _apply_and_read(ctx, doc, '<p>Page <span title="page-number"/> / <span title="date"/></p>')
     tf_page = _find_field_by_service(doc, "com.sun.star.text.textfield.PageNumber")
     assert tf_page is not None
     tf_date = _find_field_by_service(doc, "com.sun.star.text.textfield.DateTime")
@@ -458,15 +427,9 @@ def test_html_import_live_roundtrip_fields_and_image_uno(ctx: Any, doc: Any) -> 
     assert read6_re.get("status") == "ok", read6_re
     proj6_re = _project_body_paragraphs(doc)
     assert len(proj6_re) == len(proj6), f"proj6_re={proj6_re} != proj6={proj6}"
-    assert [p[0] for p in proj6_re] == [p[0] for p in proj6], (
-        f"proj6_re={proj6_re} != proj6={proj6}"
-    )
-    assert [p[2] for p in proj6_re] == [p[2] for p in proj6], (
-        f"proj6_re={proj6_re} != proj6={proj6}"
-    )
-    assert [_norm_live_text(p[1]) for p in proj6_re] == [_norm_live_text(p[1]) for p in proj6], (
-        f"proj6_re={proj6_re} != proj6={proj6}"
-    )
+    assert [p[0] for p in proj6_re] == [p[0] for p in proj6], f"proj6_re={proj6_re} != proj6={proj6}"
+    assert [p[2] for p in proj6_re] == [p[2] for p in proj6], f"proj6_re={proj6_re} != proj6={proj6}"
+    assert [_norm_live_text(p[1]) for p in proj6_re] == [_norm_live_text(p[1]) for p in proj6], f"proj6_re={proj6_re} != proj6={proj6}"
 
     linked_logo, cleanup_dir = linked_logo_for_test()
     try:
@@ -477,12 +440,7 @@ def test_html_import_live_roundtrip_fields_and_image_uno(ctx: Any, doc: Any) -> 
         assert got_img.get("status") == "ok", got_img
         img_html = got_img.get("content") or ""
         # logo_32.png is a user path, so it is linked (_should_link_image_path); the export keeps the file URL and only strips data: payloads.
-        assert (
-            "<img" in img_html.lower()
-            and 'id="Image' in img_html
-            and "logo_32.png" in img_html
-            and "data:image" not in img_html
-        ), img_html[:500]
+        assert "<img" in img_html.lower() and 'id="Image' in img_html and "logo_32.png" in img_html and "data:image" not in img_html, img_html[:500]
         res_img = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=img_html)
         assert res_img.get("status") == "ok", res_img
         count_after = len(doc.getGraphicObjects().getElementNames())
@@ -514,11 +472,7 @@ def test_apply_data_lo_para_direct_formatting_and_round_trip_uno(ctx: Any, doc: 
     from plugin.writer.get_document_content import GetDocumentContent
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    html = (
-        '<h1 data-lo-style="Heading1" data-lo-para="text-align:center; margin-left:2cm; background-color:#ffe4c4">Heading</h1>'
-        '<blockquote><p data-lo-para="margin-left:1cm">Quoted text</p></blockquote>'
-        '<p data-lo-para="margin-top:0.5cm; text-indent:-0.5cm; line-height:150%">Hanging</p>'
-    )
+    html = '<h1 data-lo-style="Heading1" data-lo-para="text-align:center; margin-left:2cm; background-color:#ffe4c4">Heading</h1><blockquote><p data-lo-para="margin-left:1cm">Quoted text</p></blockquote><p data-lo-para="margin-top:0.5cm; text-indent:-0.5cm; line-height:150%">Hanging</p>'
     res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=html)
     assert res.get("status") == "ok", res
     assert "warnings" not in res, res
@@ -534,9 +488,7 @@ def test_apply_data_lo_para_direct_formatting_and_round_trip_uno(ctx: Any, doc: 
     assert p1.getPropertyValue("FillStyle") == solid_fill
     assert p1.getPropertyValue("FillColor") == 0xFFE4C4
     got_p1_color = int(p1.getPropertyValue("ParaBackColor"))
-    assert got_p1_color == 0xFFE4C4, (
-        f"expected 0xFFE4C4, got {hex(got_p1_color)} (res={res})"
-    )
+    assert got_p1_color == 0xFFE4C4, f"expected 0xFFE4C4, got {hex(got_p1_color)} (res={res})"
     assert p2.getPropertyValue("ParaLeftMargin") == 1000
     _assert_hanging_paragraph(p3)
 
@@ -559,9 +511,7 @@ def test_apply_data_lo_para_direct_formatting_and_round_trip_uno(ctx: Any, doc: 
     assert r1.getPropertyValue("FillStyle") == solid_fill
     assert r1.getPropertyValue("FillColor") == 0xFFE4C4
     got_r1_color = int(r1.getPropertyValue("ParaBackColor"))
-    assert got_r1_color == 0xFFE4C4, (
-        f"expected 0xFFE4C4, got {hex(got_r1_color)} (res2={res2})"
-    )
+    assert got_r1_color == 0xFFE4C4, f"expected 0xFFE4C4, got {hex(got_r1_color)} (res2={res2})"
     assert r2.getPropertyValue("ParaLeftMargin") == 1000
     _assert_hanging_paragraph(r3)
 
@@ -679,9 +629,7 @@ def test_full_document_drops_old_first_paragraph_direct_margins_uno(ctx: Any, do
             assert int(b.Color) == int(sb.Color)
 
         assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) != "Numbering 123"
-        assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) == numbering_style_name(
-            p_style.getPropertyValue("NumberingStyleName")
-        )
+        assert numbering_style_name(p.getPropertyValue("NumberingStyleName")) == numbering_style_name(p_style.getPropertyValue("NumberingStyleName"))
 
 
 # 15 placement cases x 3 modes (off, record + accept-all, record + reject-all) = 45 HTML imports;
@@ -746,11 +694,7 @@ def test_table_import_no_stray_empty_paragraphs_uno(ctx: Any, doc: Any) -> None:
             assert res.get("status") == "ok", (label, "record-reject", res)
             reject_all_changes(doc, ctx)
             actual_reject = body_structure(text)
-            assert actual_reject == ["Paragraph:Intro", "Paragraph:Body", "Paragraph:Outro"], (
-                label,
-                "record-reject",
-                actual_reject,
-            )
+            assert actual_reject == ["Paragraph:Intro", "Paragraph:Body", "Paragraph:Outro"], (label, "record-reject", actual_reject)
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -822,11 +766,7 @@ def test_table_import_edge_cases_and_non_table_unchanged_uno(ctx: Any, doc: Any)
         res = ApplyDocumentContent().execute(tctx, content=["<table><tr><td>B</td></tr></table>"], target="beginning")
         assert res.get("status") == "ok", res
         assert body_structure(text) == ["TextTable", "Paragraph:", "TextTable", "Paragraph:After"], body_structure(text)
-        tbl_cells = [
-            el.getCellByName("A1").getString()
-            for el in iter_elements(text.createEnumeration())
-            if el.supportsService("com.sun.star.text.TextTable")
-        ]
+        tbl_cells = [el.getCellByName("A1").getString() for el in iter_elements(text.createEnumeration()) if el.supportsService("com.sun.star.text.TextTable")]
         assert tbl_cells == ["B", "A"], tbl_cells
 
         # Empty document + table at end: on a 1-paragraph blank doc, SwHTMLParser opens an
@@ -844,13 +784,7 @@ def test_table_import_edge_cases_and_non_table_unchanged_uno(ctx: Any, doc: Any)
 
         # Styled leading table + styled trailing paragraph
         _seed(["Intro", "Outro"])
-        res = ApplyDocumentContent().execute(
-            tctx,
-            content=[f'{tbl}<p data-lo-style="Heading 1">Head</p>'],
-            target="search",
-            old_content="Intro",
-            position="after",
-        )
+        res = ApplyDocumentContent().execute(tctx, content=[f'{tbl}<p data-lo-style="Heading 1">Head</p>'], target="search", old_content="Intro", position="after")
         assert res.get("status") == "ok", res
         assert body_structure(text) == ["Paragraph:Intro", "TextTable", "Paragraph:Head", "Paragraph:Outro"], body_structure(text)
 
@@ -927,9 +861,7 @@ def test_full_document_does_not_inherit_old_character_formatting_uno(ctx: Any, d
     def _assert_plain_words(paras: list[Any], *, allow_trailing_empty: bool) -> None:
         expected = ["plain words", ""] if allow_trailing_empty else ["plain words"]
         assert [p.getString() for p in paras] == expected, [p.getString() for p in paras]
-        style_height = float(
-            para_styles.getByName(paras[0].getPropertyValue("ParaStyleName")).getPropertyValue("CharHeight")
-        )
+        style_height = float(para_styles.getByName(paras[0].getPropertyValue("ParaStyleName")).getPropertyValue("CharHeight"))
         portions = paras[0].createEnumeration()
         while enum_has_more(portions):
             portion = portions.nextElement()
@@ -1009,13 +941,7 @@ def test_recorded_whole_paragraph_replace_matches_untracked_uno(ctx: Any, doc: A
         raise AssertionError(f"missing paragraph {needle!r}")
 
     tbl = "<table><tr><td>A</td></tr></table>"
-    contents = [
-        ("p", "<p>New</p>", False),
-        ("tbl", tbl, True),
-        ("div_tbl", f"<div>{tbl}</div>", True),
-        ("p+tbl", f"<p>Lead</p>{tbl}", True),
-        ("tbl+p", f"{tbl}<p>Tail</p>", False),
-    ]
+    contents = [("p", "<p>New</p>", False), ("tbl", tbl, True), ("div_tbl", f"<div>{tbl}</div>", True), ("p+tbl", f"<p>Lead</p>{tbl}", True), ("tbl+p", f"{tbl}<p>Tail</p>", False)]
 
     try:
         for mode in ("search", "selection"):
@@ -1173,12 +1099,7 @@ def test_search_replace_cross_referenced_heading_drops_leftover_paragraph_uno(ct
 
         # Single-paragraph HTML replace keeps CrossRefHeadingBookmark on the renamed heading
         # and drops the leftover empty paragraph cleanly.
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Target Heading",
-            content=['<h1 data-lo-style="Heading 1">Renamed Heading</h1>'],
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Target Heading", content=['<h1 data-lo-style="Heading 1">Renamed Heading</h1>'])
         assert res.get("status") == "ok", res
         assert body_texts(doc.getText()) == ["Renamed Heading", "Body text"]
         assert doc.getBookmarks().hasByName("__RefHeading___1")
@@ -1186,12 +1107,7 @@ def test_search_replace_cross_referenced_heading_drops_leftover_paragraph_uno(ct
 
         # Two-block HTML replace re-anchors CrossRefHeadingBookmark on the first imported block
         # (the heading), not on the trailing body paragraph.
-        res_two = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Renamed Heading",
-            content=['<h1 data-lo-style="Heading 1">Fees</h1>', "<p>All fees are net 30.</p>"],
-        )
+        res_two = ApplyDocumentContent().execute(tctx, target="search", old_content="Renamed Heading", content=['<h1 data-lo-style="Heading 1">Fees</h1>', "<p>All fees are net 30.</p>"])
         assert res_two.get("status") == "ok", res_two
         assert body_texts(doc.getText()) == ["Fees", "All fees are net 30.", "Body text"]
         assert doc.getBookmarks().hasByName("__RefHeading___1")
@@ -1207,12 +1123,7 @@ def test_search_replace_cross_referenced_heading_drops_leftover_paragraph_uno(ct
         u_bm.setName("UserHeadingMark")
         text.insertTextContent(u_cur, u_bm, True)
 
-        res_refused = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Fees",
-            content=['<h1 data-lo-style="Heading 1">Other Heading</h1>'],
-        )
+        res_refused = ApplyDocumentContent().execute(tctx, target="search", old_content="Fees", content=['<h1 data-lo-style="Heading 1">Other Heading</h1>'])
         assert res_refused.get("status") == "error", res_refused
         assert res_refused.get("code") == "OBJECT_IN_REPLACE_RANGE", res_refused
         assert "UserHeadingMark" in res_refused.get("message", ""), res_refused
@@ -1255,23 +1166,14 @@ def test_recorded_consecutive_paragraph_replaces_uno(ctx: Any, doc: Any) -> None
         for order in (("P2", "P3"), ("P3", "P2")):
             _seed()
             for target_p in order:
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"]
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"])
                 assert res.get("status") == "ok", (order, target_p, res)
             accept_all_changes(doc, ctx)
-            assert body_shape(doc.getText()) == [
-                ("Standard", "P1"),
-                ("Text body", "P2 new"),
-                ("Text body", "P3 new"),
-                ("Standard", "P4"),
-            ], order
+            assert body_shape(doc.getText()) == [("Standard", "P1"), ("Text body", "P2 new"), ("Text body", "P3 new"), ("Standard", "P4")], order
 
             _seed()
             for target_p in order:
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"]
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"])
                 assert res.get("status") == "ok", (order, target_p, res)
             reject_all_changes(doc, ctx)
             assert body_shape(doc.getText()) == seed, order
@@ -1279,9 +1181,7 @@ def test_recorded_consecutive_paragraph_replaces_uno(ctx: Any, doc: Any) -> None
             _seed()
             doc.getUndoManager().reset()
             for target_p in order:
-                res = ApplyDocumentContent().execute(
-                    tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"]
-                )
+                res = ApplyDocumentContent().execute(tctx, target="search", old_content=target_p, content=[f"<p>{target_p} new</p>"])
                 assert res.get("status") == "ok", (order, target_p, res)
             um = doc.getUndoManager()
             while um.isUndoPossible():
@@ -1447,11 +1347,7 @@ def test_end_insert_continues_direct_font_uno(ctx: Any, doc: Any) -> None:
         res = ApplyDocumentContent().execute(tctx, target="end", content="<p>First</p><p>Second</p>")
         assert res.get("status") == "ok", res
         paras = body_paragraphs(doc.getText())
-        assert [p.getString() for p in paras] == [
-            "Plain Styled" if tail_only else "Styled",
-            "First",
-            "Second",
-        ]
+        assert [p.getString() for p in paras] == ["Plain Styled" if tail_only else "Styled", "First", "Second"]
         if tail_only:
             plain_cur = text.createTextCursorByRange(paras[0].getStart())
             plain_cur.goRight(len("Plain "), True)
@@ -1505,18 +1401,14 @@ def test_end_insert_continues_direct_font_uno(ctx: Any, doc: Any) -> None:
 
     _seed_two_paras()
     with record_changes(doc, True):
-        res = ApplyDocumentContent().execute(
-            tctx, target="end", content='<p data-lo-style="Heading2">One</p><p>Two</p>'
-        )
+        res = ApplyDocumentContent().execute(tctx, target="end", content='<p data-lo-style="Heading2">One</p><p>Two</p>')
         assert res.get("status") == "ok", res
     accept_all_changes(doc, ctx)
     assert body_texts(doc.getText()) == ["First", "Second", "One", "Two"]
 
     _seed_two_paras()
     with record_changes(doc, True):
-        ApplyDocumentContent().execute(
-            tctx, target="end", content='<p data-lo-style="Heading2">One</p><p>Two</p>'
-        )
+        ApplyDocumentContent().execute(tctx, target="end", content='<p data-lo-style="Heading2">One</p><p>Two</p>')
     reject_all_changes(doc, ctx)
     paras_after_reject = body_paragraphs(doc.getText())
     assert [p.getString() for p in paras_after_reject] == ["First", "Second"]
@@ -1575,9 +1467,7 @@ def test_math_leading_table_leaves_no_empty_paragraph_uno(ctx: Any, doc: Any) ->
 
             # search replace (middle paragraph)
             _seed(["Head", "Replace me", "Tail"])
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="Replace me", content=[html]
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="Replace me", content=[html])
             assert res.get("status") == "ok", (mode, res)
             if mode == "record":
                 accept_all_changes(doc, ctx)
@@ -1594,12 +1484,7 @@ def test_math_leading_table_leaves_no_empty_paragraph_uno(ctx: Any, doc: Any) ->
             assert kinds[0] == ("TABLE", ""), (mode, "full_document", kinds)
 
             if mode == "record":
-                for target, seed_paras in (
-                    ("beginning", ["Tail"]),
-                    ("end", ["Head"]),
-                    ("search", ["Head", "Replace me", "Tail"]),
-                    ("full_document", ["Head", "Tail"]),
-                ):
+                for target, seed_paras in (("beginning", ["Tail"]), ("end", ["Head"]), ("search", ["Head", "Replace me", "Tail"]), ("full_document", ["Head", "Tail"])):
                     _seed(seed_paras)
                     kwargs: dict[str, Any] = {"target": target, "content": [html]}
                     if target == "search":
@@ -1636,10 +1521,7 @@ def test_recorded_whole_paragraph_styles_match_untracked_uno(ctx: Any, doc: Any)
         assert found is not None
         doc.getCurrentController().select(found)
 
-    cases = [
-        ("h2_p", '<h2 data-lo-style="Heading2">Title</h2><p data-lo-style="Quotations">Quote</p>'),
-        ("tbl_p", '<table><tr><td>T</td></tr></table><p data-lo-style="Quotations">After</p>'),
-    ]
+    cases = [("h2_p", '<h2 data-lo-style="Heading2">Title</h2><p data-lo-style="Quotations">Quote</p>'), ("tbl_p", '<table><tr><td>T</td></tr></table><p data-lo-style="Quotations">After</p>')]
 
     try:
         for _name, html in cases:
@@ -1651,9 +1533,7 @@ def test_recorded_whole_paragraph_styles_match_untracked_uno(ctx: Any, doc: Any)
                     _select_para("Middle")
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=[html])
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="Middle", content=[html]
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Middle", content=[html])
                 assert res.get("status") == "ok", (_name, target, res)
                 expected = body_shape(text)
 
@@ -1664,9 +1544,7 @@ def test_recorded_whole_paragraph_styles_match_untracked_uno(ctx: Any, doc: Any)
                     _select_para("Middle")
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=[html])
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="Middle", content=[html]
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Middle", content=[html])
                 assert res.get("status") == "ok", (_name, target, res)
                 accept_all_changes(doc, ctx)
                 assert body_shape(text) == expected, (_name, target)
@@ -1677,48 +1555,31 @@ def test_recorded_whole_paragraph_styles_match_untracked_uno(ctx: Any, doc: Any)
                     _select_para("Middle")
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=[html])
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="Middle", content=[html]
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Middle", content=[html])
                 assert res.get("status") == "ok", (_name, target, res)
                 reject_all_changes(doc, ctx)
-                assert body_shape(text) == [
-                    ("Standard", "Before"),
-                    ("Standard", "Middle"),
-                    ("Standard", "After"),
-                ], (_name, target)
+                assert body_shape(text) == [("Standard", "Before"), ("Standard", "Middle"), ("Standard", "After")], (_name, target)
 
         # all_matches over two adjacent paragraphs
         html_adj = '<p data-lo-style="Quotations">Quoted</p>'
         save({flag: "off"})
         _seed(["Before", "Dup", "Dup", "After"])
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj])
         assert res.get("status") == "ok", res
         expected_adj = body_shape(text)
 
         save({flag: "record"})
         _seed(["Before", "Dup", "Dup", "After"])
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj])
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
         assert body_shape(text) == expected_adj
 
         _seed(["Before", "Dup", "Dup", "After"])
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Dup", all_matches=True, content=[html_adj])
         assert res.get("status") == "ok", res
         reject_all_changes(doc, ctx)
-        assert body_shape(text) == [
-            ("Standard", "Before"),
-            ("Standard", "Dup"),
-            ("Standard", "Dup"),
-            ("Standard", "After"),
-        ]
+        assert body_shape(text) == [("Standard", "Before"), ("Standard", "Dup"), ("Standard", "Dup"), ("Standard", "After")]
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -1757,13 +1618,7 @@ def _first_text_portion_props(para: Any) -> dict[str, Any]:
     while enum_has_more(enum):
         p = enum.nextElement()
         if str(p.getPropertyValue("TextPortionType") or "") == "Text" and p.getString():
-            return {
-                "weight": float(p.getPropertyValue("CharWeight")),
-                "height": float(p.getPropertyValue("CharHeight")),
-                "color": int(p.getPropertyValue("CharColor")),
-                "char_style": str(p.getPropertyValue("CharStyleName") or ""),
-                "lang": str(p.getPropertyValue("CharLocale").Language),
-            }
+            return {"weight": float(p.getPropertyValue("CharWeight")), "height": float(p.getPropertyValue("CharHeight")), "color": int(p.getPropertyValue("CharColor")), "char_style": str(p.getPropertyValue("CharStyleName") or ""), "lang": str(p.getPropertyValue("CharLocale").Language)}
     raise AssertionError("No non-empty text portion found in paragraph")
 
 
@@ -1833,9 +1688,7 @@ def test_whole_paragraph_replace_drops_old_formatting_uno(ctx: Any, doc: Any) ->
                     _select_mid()
                     res = ApplyDocumentContent().execute(tctx, target="selection", content=["<p>New text</p>"])
                 else:
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="Target", content=["<p>New text</p>"]
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Target", content=["<p>New text</p>"])
                 assert res.get("status") == "ok", (mode, target, res)
                 if mode == "accept":
                     redlines = doc.getRedlines()
@@ -1915,9 +1768,7 @@ def test_whole_paragraph_replace_undo_restores_formatting_uno(ctx: Any, doc: Any
         assert seed_left > 0
         doc.getUndoManager().clear()
 
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Replace me", content=["<p>Done</p>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Replace me", content=["<p>Done</p>"])
         assert res.get("status") == "ok", res
         assert text.getString() == "Done"
 
@@ -1952,9 +1803,7 @@ def test_whole_paragraph_replace_undo_restores_formatting_uno(ctx: Any, doc: Any
         cur.setPropertyValue("CharWeight", 150.0)
         doc.getUndoManager().clear()
 
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Bold rest", content=["<p>Plain</p>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Bold rest", content=["<p>Plain</p>"])
         assert res.get("status") == "ok", res
         doc.getUndoManager().undo()
         p0 = body_paragraphs(doc.getText())[0]
@@ -1998,18 +1847,14 @@ def test_whole_paragraph_replace_keeps_chapter_number_uno(ctx: Any, doc: Any) ->
         # search (off) -> <h1>
         save({flag: "off"})
         _seed_heading()
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Old Heading", content=["<h1>New Heading</h1>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old Heading", content=["<h1>New Heading</h1>"])
         assert res.get("status") == "ok", res
         assert str(body_paragraphs(doc.getText())[0].getPropertyValue("ListLabelString") or "") == "1"
 
         # search (record + Accept) -> <h1>
         save({flag: "record"})
         _seed_heading()
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Old Heading", content=["<h1>New Heading</h1>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old Heading", content=["<h1>New Heading</h1>"])
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
         assert str(body_paragraphs(doc.getText())[0].getPropertyValue("ListLabelString") or "") == "1"
@@ -2017,17 +1862,13 @@ def test_whole_paragraph_replace_keeps_chapter_number_uno(ctx: Any, doc: Any) ->
         # full_document (off) -> <h1>
         save({flag: "off"})
         _seed_heading()
-        res = ApplyDocumentContent().execute(
-            tctx, target="full_document", content=["<h1>Fresh Heading</h1>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content=["<h1>Fresh Heading</h1>"])
         assert res.get("status") == "ok", res
         assert str(body_paragraphs(doc.getText())[0].getPropertyValue("ListLabelString") or "") == "1"
 
         # search (off) -> <ul><li>a</li><li>b</li></ul>
         _seed_heading()
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Old Heading", content=["<ul><li>a</li><li>b</li></ul>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Old Heading", content=["<ul><li>a</li><li>b</li></ul>"])
         assert res.get("status") == "ok", res
         paras = body_paragraphs(doc.getText())
         assert [bool(p.getPropertyValue("NumberingIsNumber")) for p in paras[:2]] == [True, True]
@@ -2057,9 +1898,7 @@ def test_whole_paragraph_list_replaces_bold_paragraph_uno(ctx: Any, doc: Any) ->
         cur.gotoEnd(True)
         cur.setPropertyValue("CharWeight", 150.0)
 
-        res = ApplyDocumentContent().execute(
-            tctx, target="search", old_content="Bold para", content=["<ul><li>one</li><li>two</li></ul>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Bold para", content=["<ul><li>one</li><li>two</li></ul>"])
         assert res.get("status") == "ok", res
         paras = body_paragraphs(doc.getText())
         assert len(paras) == 2
@@ -2086,12 +1925,7 @@ def test_full_document_undo_restores_formatting_uno(ctx: Any) -> None:
         for para in body_paragraphs(doc.getText()):
             s = para.getString()
             if s:
-                out.append((
-                    s,
-                    int(para.getPropertyValue("ParaLeftMargin")),
-                    str(para.getPropertyValue("ListLabelString") or ""),
-                    _first_text_portion_props(para),
-                ))
+                out.append((s, int(para.getPropertyValue("ParaLeftMargin")), str(para.getPropertyValue("ListLabelString") or ""), _first_text_portion_props(para)))
         return out
 
     try:
@@ -2131,28 +1965,10 @@ def test_full_document_undo_restores_formatting_uno(ctx: Any) -> None:
                         assert props["lang"] == "pt", case
                     doc.getUndoManager().clear()
 
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="full_document", content=["<p>Done</p>"]
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="full_document", content=["<p>Done</p>"])
                     assert res.get("status") == "ok", (case, res)
-                    std_height = float(
-                        doc.getStyleFamilies()
-                        .getByName("ParagraphStyles")
-                        .getByName("Standard")
-                        .getPropertyValue("CharHeight")
-                    )
-                    expected_done = [(
-                        "Done",
-                        0,
-                        "",
-                        {
-                            "weight": 100.0,
-                            "height": std_height,
-                            "color": -1,
-                            "char_style": "",
-                            "lang": "pt",
-                        },
-                    )]
+                    std_height = float(doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Standard").getPropertyValue("CharHeight"))
+                    expected_done = [("Done", 0, "", {"weight": 100.0, "height": std_height, "color": -1, "char_style": "", "lang": "pt"})]
                     assert len(body_paragraphs(doc.getText())) == 1, case
                     assert _state(doc) == expected_done, case
 
@@ -2186,13 +2002,7 @@ def test_numbering_format_and_restore_numbering_keep_list_id_level_and_restart_u
     source.setPropertyValue("ParaIsNumberingRestart", True)
 
     fmt = numbering_format(source)
-    assert fmt == {
-        "NumberingIsNumber": True,
-        "NumberingStyleName": "Numbering 123",
-        "ListId": "wa_saved_list",
-        "NumberingLevel": 2,
-        "ParaIsNumberingRestart": True,
-    }, fmt
+    assert fmt == {"NumberingIsNumber": True, "NumberingStyleName": "Numbering 123", "ListId": "wa_saved_list", "NumberingLevel": 2, "ParaIsNumberingRestart": True}, fmt
 
     target = text.createTextCursorByRange(paras[2].getStart())
     target.gotoEndOfParagraph(True)
@@ -2200,10 +2010,7 @@ def test_numbering_format_and_restore_numbering_keep_list_id_level_and_restart_u
     restore_numbering(target, fmt)
     restored = body_paragraphs(text)[2]
     assert restored.getString() == "Keep after"
-    assert {
-        name: restored.getPropertyValue(name)
-        for name in ("ListId", "NumberingStyleName", "NumberingLevel", "ParaIsNumberingRestart", "NumberingIsNumber")
-    } == {
+    assert {name: restored.getPropertyValue(name) for name in ("ListId", "NumberingStyleName", "NumberingLevel", "ParaIsNumberingRestart", "NumberingIsNumber")} == {
         "ListId": "wa_saved_list",
         "NumberingStyleName": "Numbering 123",
         "NumberingLevel": 2,
@@ -2243,10 +2050,7 @@ def test_whole_paragraph_and_full_document_keep_heading_restart_uno(ctx: Any, do
             save({flag: mode})
             for target in ("search", "full_document"):
                 _seed()
-                kwargs: dict[str, Any] = {
-                    "target": target,
-                    "content": ["<h1>One</h1><h1>Two</h1>"],
-                }
+                kwargs: dict[str, Any] = {"target": target, "content": ["<h1>One</h1><h1>Two</h1>"]}
                 if target == "search":
                     kwargs["old_content"] = "Old Heading"
                 res = ApplyDocumentContent().execute(tctx, **kwargs)
@@ -2254,19 +2058,13 @@ def test_whole_paragraph_and_full_document_keep_heading_restart_uno(ctx: Any, do
                 if mode == "record":
                     assert doc.getRedlines().getCount() > 0, (mode, target)
                     accept_all_changes(doc, ctx)
-                labels = [
-                    (p.getString(), str(p.getPropertyValue("ListLabelString") or ""))
-                    for p in body_paragraphs(doc.getText())
-                    if p.getString()
-                ]
+                labels = [(p.getString(), str(p.getPropertyValue("ListLabelString") or "")) for p in body_paragraphs(doc.getText()) if p.getString()]
                 assert labels == [("One", "5"), ("Two", "6")], (mode, target, labels)
 
         # Replacing a restarted heading with a bullet list must not transfer the heading restart.
         save({flag: "off"})
         _seed()
-        res_ul = ApplyDocumentContent().execute(
-            tctx, target="full_document", content=["<ul><li>Bullet one</li><li>Bullet two</li></ul>"]
-        )
+        res_ul = ApplyDocumentContent().execute(tctx, target="full_document", content=["<ul><li>Bullet one</li><li>Bullet two</li></ul>"])
         assert res_ul.get("status") == "ok", res_ul
         ul_paras = [p for p in body_paragraphs(doc.getText()) if p.getString()]
         assert [p.getString() for p in ul_paras] == ["Bullet one", "Bullet two"]
@@ -2306,17 +2104,11 @@ def test_full_document_leading_table_keeps_heading_restart_uno(ctx: Any, doc: An
         cur.setPropertyValue("NumberingStartValue", 5)
 
         save({flag: "record"})
-        res = ApplyDocumentContent().execute(
-            tctx, target="full_document", content=["<h1>One</h1><h1>Two</h1>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content=["<h1>One</h1><h1>Two</h1>"])
         assert res.get("status") == "ok", res
         assert doc.getRedlines().getCount() > 0
         accept_all_changes(doc, ctx)
-        labels = [
-            (p.getString(), str(p.getPropertyValue("ListLabelString") or ""))
-            for p in body_paragraphs(doc.getText())
-            if p.getString()
-        ]
+        labels = [(p.getString(), str(p.getPropertyValue("ListLabelString") or "")) for p in body_paragraphs(doc.getText()) if p.getString()]
         assert labels == [("One", "5"), ("Two", "6")], labels
     finally:
         save({flag: prev})
@@ -2351,17 +2143,9 @@ def test_full_document_explicit_list_restart_overrides_old_restart_uno(ctx: Any,
         cur.setPropertyValue("NumberingStartValue", 5)
 
         save({flag: "off"})
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="full_document",
-            content=['<p data-lo-style="NumPara" data-lo-list-restart="9">One</p><p data-lo-style="NumPara">Two</p>'],
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content=['<p data-lo-style="NumPara" data-lo-list-restart="9">One</p><p data-lo-style="NumPara">Two</p>'])
         assert res.get("status") == "ok", res
-        labels = [
-            (p.getString(), str(p.getPropertyValue("ListLabelString") or ""))
-            for p in body_paragraphs(doc.getText())
-            if p.getString()
-        ]
+        labels = [(p.getString(), str(p.getPropertyValue("ListLabelString") or "")) for p in body_paragraphs(doc.getText()) if p.getString()]
         assert labels == [("One", "9."), ("Two", "10.")], labels
     finally:
         save({flag: prev})
@@ -2379,13 +2163,7 @@ def test_full_document_does_not_stamp_first_paragraph_language_uno(ctx: Any, doc
     tctx = native_writer_tool_context(doc, ctx)
     flag = "doc.agent_edit_review_mode"
     prev = get_config(flag)
-    std_lang = str(
-        doc.getStyleFamilies()
-        .getByName("ParagraphStyles")
-        .getByName("Standard")
-        .getPropertyValue("CharLocale")
-        .Language
-    )
+    std_lang = str(doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Standard").getPropertyValue("CharLocale").Language)
     assert std_lang != "pt" and std_lang != "fr"
 
     def _locale(lang: str) -> Any:
@@ -2422,19 +2200,8 @@ def test_full_document_does_not_stamp_first_paragraph_language_uno(ctx: Any, doc
                 continue
             for portion in iter_elements(p.createEnumeration()):
                 if portion.getPropertyValue("TextPortionType") == "Text" and portion.getString():
-                    state = (
-                        "DIRECT_VALUE"
-                        if (
-                            p.getPropertyState("CharLocale").value == "DIRECT_VALUE"
-                            or portion.getPropertyState("CharLocale").value == "DIRECT_VALUE"
-                        )
-                        else "DEFAULT_VALUE"
-                    )
-                    out.append((
-                        p.getString(),
-                        str(portion.getPropertyValue("CharLocale").Language),
-                        state,
-                    ))
+                    state = "DIRECT_VALUE" if (p.getPropertyState("CharLocale").value == "DIRECT_VALUE" or portion.getPropertyState("CharLocale").value == "DIRECT_VALUE") else "DEFAULT_VALUE"
+                    out.append((p.getString(), str(portion.getPropertyValue("CharLocale").Language), state))
                     break
         return out
 
@@ -2444,36 +2211,22 @@ def test_full_document_does_not_stamp_first_paragraph_language_uno(ctx: Any, doc
             for record in (False, True):
                 _seed(leading_section=leading_section)
                 doc.setPropertyValue("RecordChanges", record)
-                res = ApplyDocumentContent().execute(
-                    tctx, target="full_document", content="<p>One</p><p>Two</p>"
-                )
+                res = ApplyDocumentContent().execute(tctx, target="full_document", content="<p>One</p><p>Two</p>")
                 assert res.get("status") == "ok", res
                 if record:
                     accept_all_changes(doc, ctx)
                 got = _para_langs()
-                assert got == [("One", std_lang, "DEFAULT_VALUE"), ("Two", std_lang, "DEFAULT_VALUE")], (
-                    leading_section,
-                    record,
-                    got,
-                )
+                assert got == [("One", std_lang, "DEFAULT_VALUE"), ("Two", std_lang, "DEFAULT_VALUE")], (leading_section, record, got)
 
                 # Explicit lang on the first <p> only: paragraph 1 gets fr, paragraph 2 keeps default.
                 _seed(leading_section=leading_section)
                 doc.setPropertyValue("RecordChanges", record)
-                res2 = ApplyDocumentContent().execute(
-                    tctx,
-                    target="full_document",
-                    content='<p lang="fr-FR">Premier</p><p>English</p>',
-                )
+                res2 = ApplyDocumentContent().execute(tctx, target="full_document", content='<p lang="fr-FR">Premier</p><p>English</p>')
                 assert res2.get("status") == "ok", res2
                 if record:
                     accept_all_changes(doc, ctx)
                 got2 = _para_langs()
-                assert got2 == [("Premier", "fr", "DIRECT_VALUE"), ("English", std_lang, "DEFAULT_VALUE")], (
-                    leading_section,
-                    record,
-                    got2,
-                )
+                assert got2 == [("Premier", "fr", "DIRECT_VALUE"), ("English", std_lang, "DEFAULT_VALUE")], (leading_section, record, got2)
 
                 # Monolingual Portuguese document keeps its shared language on full_document.
                 doc.setPropertyValue("RecordChanges", False)
@@ -2494,18 +2247,12 @@ def test_full_document_does_not_stamp_first_paragraph_language_uno(ctx: Any, doc
                     span.gotoRange(cur.getEnd(), True)
                     span.setPropertyValue("CharLocale", _locale("pt"))
                 doc.setPropertyValue("RecordChanges", record)
-                res_mono = ApplyDocumentContent().execute(
-                    tctx, target="full_document", content="<p>Um</p><p>Dois</p>"
-                )
+                res_mono = ApplyDocumentContent().execute(tctx, target="full_document", content="<p>Um</p><p>Dois</p>")
                 assert res_mono.get("status") == "ok", res_mono
                 if record:
                     accept_all_changes(doc, ctx)
                 got_mono = _para_langs()
-                assert [(t, lang) for t, lang, _st in got_mono] == [("Um", "pt"), ("Dois", "pt")], (
-                    leading_section,
-                    record,
-                    got_mono,
-                )
+                assert [(t, lang) for t, lang, _st in got_mono] == [("Um", "pt"), ("Dois", "pt")], (leading_section, record, got_mono)
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -2522,13 +2269,7 @@ def test_full_document_mixed_language_paragraphs_do_not_stamp_language_uno(ctx: 
     tctx = native_writer_tool_context(doc, ctx)
     flag = "doc.agent_edit_review_mode"
     prev = get_config(flag)
-    std_lang = str(
-        doc.getStyleFamilies()
-        .getByName("ParagraphStyles")
-        .getByName("Standard")
-        .getPropertyValue("CharLocale")
-        .Language
-    )
+    std_lang = str(doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Standard").getPropertyValue("CharLocale").Language)
     assert std_lang != "pt" and std_lang != "es"
 
     def _locale(lang: str) -> Any:
@@ -2553,9 +2294,7 @@ def test_full_document_mixed_language_paragraphs_do_not_stamp_language_uno(ctx: 
                 span.gotoRange(cur.getEnd(), True)
                 span.setPropertyValue("CharLocale", _locale(lang))
 
-        res = ApplyDocumentContent().execute(
-            tctx, target="full_document", content="<p>One</p><p>Two</p>"
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content="<p>One</p><p>Two</p>")
         assert res.get("status") == "ok", res
 
         got = []
@@ -2590,9 +2329,7 @@ def test_ruby_after_8190_chars_and_table_or_in_cell_uno(ctx: Any, doc: Any) -> N
     tbl.initialize(1, 1)
     text.insertTextContent(text.getEnd(), tbl, False)
     tbl.getCellByName("A1").setString("c")
-    res = ApplyDocumentContent().execute(
-        tctx, target="end", content="<p><ruby>漢字<rt>かんじ</rt></ruby></p>"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="end", content="<p><ruby>漢字<rt>かんじ</rt></ruby></p>")
     assert res.get("status") == "ok", res
     html = document_to_content(doc, ctx, scope="full")
     assert "<ruby>漢字<rt>かんじ</rt></ruby>" in html
@@ -2600,15 +2337,7 @@ def test_ruby_after_8190_chars_and_table_or_in_cell_uno(ctx: Any, doc: Any) -> N
     assert "WA-RUBY" not in text.getString()
 
     # 2. Same 8190-char paragraph + table + ruby inside one full_document import, plus ruby in a cell.
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="full_document",
-        content=(
-            f"<p>{pad}</p>"
-            "<table><tr><td><ruby>東京<rt>とうきょう</rt></ruby></td></tr></table>"
-            "<p><ruby>京都<rt>きょうと</rt></ruby></p>"
-        ),
-    )
+    res = ApplyDocumentContent().execute(tctx, target="full_document", content=(f"<p>{pad}</p><table><tr><td><ruby>東京<rt>とうきょう</rt></ruby></td></tr></table><p><ruby>京都<rt>きょうと</rt></ruby></p>"))
     assert res.get("status") == "ok", res
     html = document_to_content(doc, ctx, scope="full")
     assert "<ruby>東京<rt>とうきょう</rt></ruby>" in html
@@ -2651,11 +2380,7 @@ def test_table_then_trailing_inline_keeps_next_paragraph_uno(ctx: Any, doc: Any)
             cur.goRight(2, False)
         controller.select(cur)
 
-    contents = [
-        "<table><tr><td>C</td></tr></table><p>x $y$</p>",
-        r"<table><tr><td>C</td></tr></table>\(y\)",
-        "<table><tr><td>C</td></tr></table>tail",
-    ]
+    contents = ["<table><tr><td>C</td></tr></table><p>x $y$</p>", r"<table><tr><td>C</td></tr></table>\(y\)", "<table><tr><td>C</td></tr></table>tail"]
     targets = [("whole", False), ("mid_caret", False), ("empty_caret", True)]
 
     try:
@@ -2688,11 +2413,7 @@ def test_table_then_trailing_inline_keeps_next_paragraph_uno(ctx: Any, doc: Any)
 
         expected_seed = _seed()
         doc.setPropertyValue("RecordChanges", True)
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="full_document",
-            content="<table><tr><td>C</td></tr></table>tail",
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content="<table><tr><td>C</td></tr></table>tail")
         assert res.get("status") == "ok", res
         reject_all_changes(doc, ctx)
         assert body_shape(doc.getText()) == expected_seed
@@ -2754,11 +2475,7 @@ def test_whole_paragraph_replace_preserves_numbered_justified_clause_uno(ctx: An
         while enum_has_more(enum):
             q = enum.nextElement()
             if q.getPropertyValue("TextPortionType") == "Text" and q.getString():
-                return (
-                    str(q.getPropertyValue("CharFontName")),
-                    float(q.getPropertyValue("CharHeight")),
-                    float(q.getPropertyValue("CharWeight")),
-                )
+                return (str(q.getPropertyValue("CharFontName")), float(q.getPropertyValue("CharHeight")), float(q.getPropertyValue("CharWeight")))
         return ("", 0.0, 0.0)
 
     # Every case loads its own copy of one stored DOCX, so each edit starts from the same reloaded clause.
@@ -2794,9 +2511,7 @@ def test_whole_paragraph_replace_preserves_numbered_justified_clause_uno(ctx: An
                 d = desk.loadComponentFromURL(uno.systemPathToFileUrl(iter_path), "_blank", 0, (hidden,))
                 try:
                     tctx = native_writer_tool_context(d, ctx)
-                    res = ApplyDocumentContent().execute(
-                        tctx, target="search", old_content="Second clause text", content=content
-                    )
+                    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Second clause text", content=content)
                     assert res.get("status") == "ok", (kind, mode, res)
                     if mode == "accept":
                         accept_all_changes(d, ctx)
@@ -2811,20 +2526,11 @@ def test_whole_paragraph_replace_preserves_numbered_justified_clause_uno(ctx: An
                             assert paras[1].getPropertyValue("ParaStyleName") == "Standard", (kind, mode)
                         assert int(paras[1].getPropertyValue("ParaAdjust")) == 2
                         expected_left = 3000 if (kind == "p_same_style_para" and mode != "reject") else 1499
-                        assert abs(int(paras[1].getPropertyValue("ParaLeftMargin")) - expected_left) <= 5, (
-                            kind,
-                            mode,
-                            paras[1].getPropertyValue("ParaLeftMargin"),
-                        )
+                        assert abs(int(paras[1].getPropertyValue("ParaLeftMargin")) - expected_left) <= 5, (kind, mode, paras[1].getPropertyValue("ParaLeftMargin"))
                         if kind == "p_same_style_top" and mode != "reject":
-                            assert abs(int(paras[1].getPropertyValue("ParaTopMargin")) - 1000) <= 5, (
-                                mode,
-                                paras[1].getPropertyValue("ParaTopMargin"),
-                            )
+                            assert abs(int(paras[1].getPropertyValue("ParaTopMargin")) - 1000) <= 5, (mode, paras[1].getPropertyValue("ParaTopMargin"))
                         assert int(paras[1].getPropertyValue("ParaFirstLineIndent")) < 0
-                        assert int(paras[1].getPropertyValue("ParaBottomMargin")) == int(
-                            paras[0].getPropertyValue("ParaBottomMargin")
-                        ), (kind, mode, paras[1].getPropertyValue("ParaBottomMargin"), paras[0].getPropertyValue("ParaBottomMargin"))
+                        assert int(paras[1].getPropertyValue("ParaBottomMargin")) == int(paras[0].getPropertyValue("ParaBottomMargin")), (kind, mode, paras[1].getPropertyValue("ParaBottomMargin"), paras[0].getPropertyValue("ParaBottomMargin"))
                         assert len(paras[1].getPropertyValue("ParaTabStops") or ()) >= 1
                         fname, fsize, fweight = _first_font(paras[1])
                         assert (fname, fsize) == ("Times New Roman", 11.0), (kind, mode, fname, fsize)
@@ -2832,15 +2538,9 @@ def test_whole_paragraph_replace_preserves_numbered_justified_clause_uno(ctx: An
                     elif kind == "two_p":
                         assert labels == ["1.", "2.", "", "3."], (kind, mode, labels)
                         assert int(paras[1].getPropertyValue("ParaAdjust")) == 2
-                        p2_style = (
-                            d.getStyleFamilies()
-                            .getByName("ParagraphStyles")
-                            .getByName(paras[2].getPropertyValue("ParaStyleName"))
-                        )
+                        p2_style = d.getStyleFamilies().getByName("ParagraphStyles").getByName(paras[2].getPropertyValue("ParaStyleName"))
                         assert paras[2].getPropertyState("ParaAdjust").value != "DIRECT_VALUE"
-                        assert int(paras[2].getPropertyValue("ParaAdjust")) == int(
-                            p2_style.getPropertyValue("ParaAdjust")
-                        )
+                        assert int(paras[2].getPropertyValue("ParaAdjust")) == int(p2_style.getPropertyValue("ParaAdjust"))
                         assert _first_font(paras[1]) == ("Times New Roman", 11.0, 100.0)
                         assert _first_font(paras[2]) == ("Times New Roman", 11.0, 100.0)
                     elif kind == "h2":
@@ -2905,23 +2605,14 @@ def test_whole_paragraph_same_style_keeps_borders_and_background_uno(ctx: Any, d
                     html = '<p data-lo-style="Standard">Updated box</p>'
                     expected_bg = 0xFFEEAA
 
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search",
-                    old_content="Boxed clause",
-                    content=[html],
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Boxed clause", content=[html])
                 assert res.get("status") == "ok", (mode, bg_case, res)
                 if mode == "accept":
                     accept_all_changes(doc, ctx)
                 p0 = body_paragraphs(doc.getText())[0]
                 for bname in ("LeftBorder", "RightBorder", "TopBorder", "BottomBorder"):
                     assert int(p0.getPropertyValue(bname).OuterLineWidth) == 35, (mode, bg_case, bname)
-                assert int(p0.getPropertyValue("ParaBackColor")) == expected_bg, (
-                    mode,
-                    bg_case,
-                    hex(int(p0.getPropertyValue("ParaBackColor"))),
-                )
+                assert int(p0.getPropertyValue("ParaBackColor")) == expected_bg, (mode, bg_case, hex(int(p0.getPropertyValue("ParaBackColor"))))
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -2948,12 +2639,7 @@ def test_whole_paragraph_text_body_data_lo_para_overrides_alignment_uno(ctx: Any
             pc = text.createTextCursorByRange(body_paragraphs(doc.getText())[0])
             pc.setPropertyValue("ParaStyleName", "Text body")
             pc.setPropertyValue("ParaAdjust", PARA_ADJUST_BLOCK)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Justified body clause",
-                content=['<p data-lo-para="text-align:right">Right aligned</p>'],
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Justified body clause", content=['<p data-lo-para="text-align:right">Right aligned</p>'])
             assert res.get("status") == "ok", (mode, res)
             if mode == "accept":
                 accept_all_changes(doc, ctx)
@@ -2970,12 +2656,7 @@ def test_whole_paragraph_text_body_data_lo_para_overrides_alignment_uno(ctx: Any
         pc.setPropertyValue("ParaStyleName", "Standard")
         pc.setPropertyValue("ParaAdjust", PARA_ADJUST_BLOCK)
         pc.setPropertyValue("ParaLeftMargin", 1499)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Justified clause",
-            content=['<p data-lo-style="Standard" data-lo-para="margin-left:3cm; text-align:right">Right</p>'],
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Justified clause", content=['<p data-lo-style="Standard" data-lo-para="margin-left:3cm; text-align:right">Right</p>'])
         assert res.get("status") == "ok", res
         p_css = body_paragraphs(doc.getText())[0]
         assert int(p_css.getPropertyValue("ParaAdjust")) == 1  # RIGHT
@@ -3011,23 +2692,14 @@ def test_whole_paragraph_same_style_restore_anchor_positions_uno(ctx: Any, doc: 
             pc.setPropertyValue("ParaStyleName", "Standard")
             pc.setPropertyValue("ParaAdjust", PARA_ADJUST_BLOCK)
             pc.setPropertyValue("ParaLeftMargin", 1400)
-            res = ApplyDocumentContent().execute(
-                native_writer_tool_context(doc, ctx),
-                target="search",
-                old_content="Lead clause",
-                content=['<p data-lo-style="Standard">Lead revised</p>'],
-            )
+            res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Lead clause", content=['<p data-lo-style="Standard">Lead revised</p>'])
             assert res.get("status") == "ok", (pos, mode, res)
             if mode == "accept":
                 accept_all_changes(doc, ctx)
             p_after = body_paragraphs(doc.getText())[0]
             assert p_after.getPropertyValue("ParaStyleName") == "Standard", (pos, mode)
             assert int(p_after.getPropertyValue("ParaAdjust")) == 2, (pos, mode)
-            assert abs(int(p_after.getPropertyValue("ParaLeftMargin")) - 1400) <= 5, (
-                pos,
-                mode,
-                p_after.getPropertyValue("ParaLeftMargin"),
-            )
+            assert abs(int(p_after.getPropertyValue("ParaLeftMargin")) - 1400) <= 5, (pos, mode, p_after.getPropertyValue("ParaLeftMargin"))
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -3053,12 +2725,7 @@ def test_whole_paragraph_single_item_ul_keeps_bullet_layout_uno(ctx: Any, doc: A
         pc = text.createTextCursorByRange(body_paragraphs(doc.getText())[0])
         pc.setPropertyValue("NumberingStyleName", "List 1")
         pc.setPropertyValue("ParaAdjust", PARA_ADJUST_BLOCK)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Bullet clause",
-            content=["<ul><li>Bullet revised</li></ul>"],
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Bullet clause", content=["<ul><li>Bullet revised</li></ul>"])
         assert res.get("status") == "ok", res
         p_ul = body_paragraphs(doc.getText())[0]
         assert p_ul.getString() == "Bullet revised"
@@ -3088,42 +2755,22 @@ def test_search_partial_multiblock_joins_tail_and_styles_inner_blocks_uno(ctx: A
 
     doc.setPropertyValue("RecordChanges", False)
     _seed()
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="one\nTail",
-        content='<p>ONE</p><p data-lo-style="Heading 2">INNER</p><p>TAIL</p>',
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="one\nTail", content='<p>ONE</p><p data-lo-style="Heading 2">INNER</p><p>TAIL</p>')
     assert res.get("status") == "ok", res
     assert "warnings" not in res, res
-    assert body_shape(doc.getText()) == [
-        ("Text body", "Lead ONE"),
-        ("Heading 2", "INNER"),
-        ("Quotations", "TAIL two"),
-    ]
+    assert body_shape(doc.getText()) == [("Text body", "Lead ONE"), ("Heading 2", "INNER"), ("Quotations", "TAIL two")]
 
     _seed()
-    res_masked = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="one\nTail",
-        content='<p data-lo-style="Heading 1">ONE</p><p data-lo-style="Heading 2">INNER</p><p>TAIL</p>',
-    )
+    res_masked = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="one\nTail", content='<p data-lo-style="Heading 1">ONE</p><p data-lo-style="Heading 2">INNER</p><p>TAIL</p>')
     assert res_masked.get("status") == "ok", res_masked
     assert res_masked["warnings"][0]["code"] == "STYLE_IGNORED_PARTIAL_MATCH", res_masked
-    assert body_shape(doc.getText()) == [
-        ("Text body", "Lead ONE"),
-        ("Heading 2", "INNER"),
-        ("Quotations", "TAIL two"),
-    ]
+    assert body_shape(doc.getText()) == [("Text body", "Lead ONE"), ("Heading 2", "INNER"), ("Quotations", "TAIL two")]
 
 
 @native_test
 @with_native_doc("writer")
 @roundtrip
-def test_search_partial_multiblock_recorded_styles_inner_without_second_delete_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_search_partial_multiblock_recorded_styles_inner_without_second_delete_uno(ctx: Any, doc: Any) -> None:
     """Recorded target=search partial multiblock writes style inner blocks and keep exact Delete coverage."""
     from plugin.framework.uno_context import enum_has_more
     from plugin.writer.apply_document_content import ApplyDocumentContent
@@ -3160,12 +2807,7 @@ def test_search_partial_multiblock_recorded_styles_inner_without_second_delete_u
     try:
         # 1. Mid-paragraph start and mid-paragraph end (skip_first_style=True, skip_last_style=True).
         _seed()
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="one\nTail",
-            content=content,
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="one\nTail", content=content)
         assert res.get("status") == "ok", res
         assert "warnings" not in res, res
         # setString("") across a paragraph break splits the Delete redline into "one\n" and "Tail".
@@ -3174,19 +2816,10 @@ def test_search_partial_multiblock_recorded_styles_inner_without_second_delete_u
         accept_all_changes(doc, ctx)
         # Struck paragraphs are restored after setString("") so the rejoined tail keeps
         # its original Quotations style, matching the untracked path.
-        assert body_shape(doc.getText()) == [
-            ("Text body", "Lead ONE"),
-            ("Heading 2", "INNER"),
-            ("Quotations", "TAIL two"),
-        ]
+        assert body_shape(doc.getText()) == [("Text body", "Lead ONE"), ("Heading 2", "INNER"), ("Quotations", "TAIL two")]
 
         _seed()
-        res_rej = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="one\nTail",
-            content=content,
-        )
+        res_rej = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="one\nTail", content=content)
         assert res_rej.get("status") == "ok", res_rej
         reject_all_changes(doc, ctx)
         assert body_shape(doc.getText()) == seed_shape
@@ -3194,29 +2827,15 @@ def test_search_partial_multiblock_recorded_styles_inner_without_second_delete_u
         # 2. Paragraph-start and mid-paragraph end. The import lands at the start of the
         # end paragraph, so the deletion is split around the insertion.
         _seed()
-        res_start = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Lead one\nTail",
-            content=content,
-        )
+        res_start = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Lead one\nTail", content=content)
         assert res_start.get("status") == "ok", res_start
         assert _delete_texts() == ["Lead one\n", "Tail"]
 
         accept_all_changes(doc, ctx)
-        assert body_shape(doc.getText()) == [
-            ("Text body", "ONE"),
-            ("Heading 2", "INNER"),
-            ("Quotations", "TAIL two"),
-        ]
+        assert body_shape(doc.getText()) == [("Text body", "ONE"), ("Heading 2", "INNER"), ("Quotations", "TAIL two")]
 
         _seed()
-        res_start_rej = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="Lead one\nTail",
-            content=content,
-        )
+        res_start_rej = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Lead one\nTail", content=content)
         assert res_start_rej.get("status") == "ok", res_start_rej
         reject_all_changes(doc, ctx)
         assert body_shape(doc.getText()) == seed_shape
@@ -3237,25 +2856,15 @@ def test_recorded_partial_block_replace_authors_deletion_separately_uno(ctx: Any
     try:
         save({flag: "record"})
         seed_three_paras(doc)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            content="<p>A</p><p>B</p>",
-            target="search",
-            old_content="place",
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content="<p>A</p><p>B</p>", target="search", old_content="place")
         assert res.get("status") == "ok", res
 
         redline_pairs: list[tuple[str, str]] = []
         enum = doc.getRedlines().createEnumeration()
         while enum_has_more(enum):
             rl = enum.nextElement()
-            redline_pairs.append(
-                (str(rl.getPropertyValue("RedlineType")), str(rl.getPropertyValue("RedlineAuthor")))
-            )
-        assert sorted(redline_pairs) == [
-            ("Delete", review_authors.DELETE_AUTHOR),
-            ("Insert", review_authors.INSERT_AUTHOR),
-        ]
+            redline_pairs.append((str(rl.getPropertyValue("RedlineType")), str(rl.getPropertyValue("RedlineAuthor"))))
+        assert sorted(redline_pairs) == [("Delete", review_authors.DELETE_AUTHOR), ("Insert", review_authors.INSERT_AUTHOR)]
 
         accept_all_changes(doc, ctx)
         assert body_texts(doc.getText()) == ["Keep before", "ReA", "B me", "Keep after"]
@@ -3279,9 +2888,7 @@ def test_recorded_full_document_table_only_uno(ctx: Any, doc: Any) -> None:
     def _seed_table_only() -> None:
         save({flag: "off"})
         doc.setPropertyValue("RecordChanges", False)
-        res = ApplyDocumentContent().execute(
-            tctx, target="full_document", content=["<table><tr><td>Old</td></tr></table>"]
-        )
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content=["<table><tr><td>Old</td></tr></table>"])
         assert res.get("status") == "ok", res
 
     try:
@@ -3329,18 +2936,20 @@ def test_recorded_whole_paragraph_shapes_and_roundtrip_uno(ctx: Any, doc: Any) -
             if el.supportsService("com.sun.star.text.TextTable"):
                 out.append(("TABLE",))
             else:
-                out.append((
-                    el.getString(),
-                    str(el.getPropertyValue("ParaStyleName")),
-                    bool(el.getPropertyValue("NumberingIsNumber")),
-                    str(el.getPropertyValue("ListLabelString") or ""),
-                    str(el.getPropertyValue("BreakType").value),
-                    str(el.getPropertyValue("PageDescName") or ""),
-                    bool(el.getPropertyValue("ParaIsHyphenation")),
-                    int(el.getPropertyValue("ParaOrphans")),
-                    str(el.getPropertyValue("CharFontName") or ""),
-                    float(el.getPropertyValue("CharHeight") or 0.0),
-                ))
+                out.append(
+                    (
+                        el.getString(),
+                        str(el.getPropertyValue("ParaStyleName")),
+                        bool(el.getPropertyValue("NumberingIsNumber")),
+                        str(el.getPropertyValue("ListLabelString") or ""),
+                        str(el.getPropertyValue("BreakType").value),
+                        str(el.getPropertyValue("PageDescName") or ""),
+                        bool(el.getPropertyValue("ParaIsHyphenation")),
+                        int(el.getPropertyValue("ParaOrphans")),
+                        str(el.getPropertyValue("CharFontName") or ""),
+                        float(el.getPropertyValue("CharHeight") or 0.0),
+                    )
+                )
         return out
 
     def _apply_base(html: str) -> None:
@@ -3499,20 +3108,13 @@ def test_recorded_all_matches_over_touching_matches_accepts_every_replacement_un
 
     flag = "doc.agent_edit_review_mode"
     prev = get_config(flag)
-    cases = [
-        ("Pay 1000 by 2020.", "0", "Pay 1999 by 2929.", ["9"]),
-        ("Say foofoofoo bar.", "foo", "Say quxquxqux bar.", ["qux"]),
-        ("Say foofoo bar.", "foo", "Say quxqux bar.", "qux"),
-    ]
+    cases = [("Pay 1000 by 2020.", "0", "Pay 1999 by 2929.", ["9"]), ("Say foofoofoo bar.", "foo", "Say quxquxqux bar.", ["qux"]), ("Say foofoo bar.", "foo", "Say quxqux bar.", "qux")]
     try:
         save({flag: "record"})
         for original, old, accepted, content in cases:
             for resolve, want in ((accept_all_changes, accepted), (reject_all_changes, original)):
                 reset_body(doc, ctx, original)
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search", old_content=old, content=content, all_matches=True,
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=content, all_matches=True)
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 assert body_texts(doc.getText()) == [want], (original, content, resolve.__name__)
@@ -3560,10 +3162,7 @@ def test_recorded_replace_over_user_bookmark_keeps_it_on_reject_uno(ctx: Any, do
         for expand, kept in ((False, (12, "")), (True, (9, "client"))):
             for resolve in (accept_all_changes, reject_all_changes):
                 seed(expand)
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search", old_content="client", content=["customer"],
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="client", content=["customer"])
                 assert res.get("status") == "ok", res
                 resolve(doc, ctx)
                 if resolve is reject_all_changes:
@@ -3587,10 +3186,7 @@ def test_recorded_inline_replace_across_list_items_undoes_in_one_step_uno(ctx: A
     text = doc.getText()
 
     def items() -> list[tuple[str, bool, str]]:
-        return [
-            (p.getString(), bool(p.getPropertyValue("NumberingIsNumber")), str(p.getPropertyValue("ListLabelString")))
-            for p in body_paragraphs(text)
-        ]
+        return [(p.getString(), bool(p.getPropertyValue("NumberingIsNumber")), str(p.getPropertyValue("ListLabelString"))) for p in body_paragraphs(text)]
 
     flag = "doc.agent_edit_review_mode"
     prev = get_config(flag)
@@ -3613,10 +3209,7 @@ def test_recorded_inline_replace_across_list_items_undoes_in_one_step_uno(ctx: A
             save({flag: mode})
             doc.setPropertyValue("RecordChanges", user_records)
             try:
-                res = ApplyDocumentContent().execute(
-                    native_writer_tool_context(doc, ctx),
-                    target="search", start_anchor="Banana", end_anchor="Cherry", content="<b>Berry mix</b>",
-                )
+                res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", start_anchor="Banana", end_anchor="Cherry", content="<b>Berry mix</b>")
             finally:
                 doc.setPropertyValue("RecordChanges", False)
                 save({flag: prev})
@@ -3678,14 +3271,7 @@ def test_space_round_trip_restores_ordinary_spaces_and_keeps_nbsp_uno(ctx: Any, 
     from plugin.writer.apply_document_content import ApplyDocumentContent
     from plugin.writer.get_document_content import GetDocumentContent
 
-    expected_paras = [
-        "Text  two spaces.",
-        "Text   three spaces.",
-        " Leading one.",
-        "  Leading two.",
-        "Keep\xa0nbsp here",
-        "Trailing  ",
-    ]
+    expected_paras = ["Text  two spaces.", "Text   three spaces.", " Leading one.", "  Leading two.", "Keep\xa0nbsp here", "Trailing  "]
 
     def _seed() -> None:
         doc.setPropertyValue("RecordChanges", False)
@@ -3721,11 +3307,7 @@ def test_space_round_trip_restores_ordinary_spaces_and_keeps_nbsp_uno(ctx: Any, 
         assert actual == expected, (record, actual)
 
     # Empty heading and bare <li> fillers must also survive import without leaving nbsp.
-    res = apply_tool.execute(
-        tctx,
-        target="full_document",
-        content="<h1>\xa0</h1><ul><li>\xa0</li></ul><p>After.</p>",
-    )
+    res = apply_tool.execute(tctx, target="full_document", content="<h1>\xa0</h1><ul><li>\xa0</li></ul><p>After.</p>")
     assert res.get("status") == "ok", res
     actual_empty = body_texts(doc.getText())
     assert actual_empty == ["", "", "After."], actual_empty
@@ -3755,32 +3337,17 @@ def test_space_normalization_across_inline_header_table_and_bounds_uno(ctx: Any,
     # 1. Inline search replace (replace_single_range_with_content inline branch) + in-paragraph bounds:
     # prefix "Keep \xa0this." and suffix "end \xa0here" in the same host paragraph must stay untouched.
     _seed_paras("Keep \xa0this. Term ends.  The Buyer end \xa0here")
-    res = apply_tool.execute(
-        tctx,
-        target="search",
-        old_content="Term ends.  The",
-        content="<b>Term</b> ends. \xa0The",
-    )
+    res = apply_tool.execute(tctx, target="search", old_content="Term ends.  The", content="<b>Term</b> ends. \xa0The")
     assert res.get("status") == "ok", res
     assert body_texts(doc.getText()) == ["Keep \xa0this. Term ends.  The Buyer end \xa0here"], body_texts(doc.getText())
 
     # 2. Inline insert at caret/after-match (insert_inline_at_cursor) also respects in-paragraph bounds:
-    res = apply_tool.execute(
-        tctx,
-        target="search",
-        old_content="Buyer",
-        position="after",
-        content=" <i>shall</i> \xa0pay",
-    )
+    res = apply_tool.execute(tctx, target="search", old_content="Buyer", position="after", content=" <i>shall</i> \xa0pay")
     assert res.get("status") == "ok", res
     assert body_texts(doc.getText()) == ["Keep \xa0this. Term ends.  The Buyer shall  pay end \xa0here"]
 
     # 3. Leading table at end (insert_mixed_or_plain_html with start_anchor before table drop):
-    res = apply_tool.execute(
-        tctx,
-        target="end",
-        content="<table><tr><td><p>Cell \xa0two.</p></td></tr></table><p>Tail \xa0two.</p>",
-    )
+    res = apply_tool.execute(tctx, target="end", content="<table><tr><td><p>Cell \xa0two.</p></td></tr></table><p>Tail \xa0two.</p>")
     assert res.get("status") == "ok", res
     tables = doc.getTextTables()
     assert tables.getCount() == 1
@@ -3788,11 +3355,7 @@ def test_space_normalization_across_inline_header_table_and_bounds_uno(ctx: Any,
     assert body_texts(doc.getText()) == ["Keep \xa0this. Term ends.  The Buyer shall  pay end \xa0here", "Tail  two."]
 
     # 3b. Leading table under full_document (start_anchor is None; Finding 1):
-    res = apply_tool.execute(
-        tctx,
-        target="full_document",
-        content="<table><tr><td><p>Party \xa0A</p></td></tr></table><p>Body \xa0two.</p>",
-    )
+    res = apply_tool.execute(tctx, target="full_document", content="<table><tr><td><p>Party \xa0A</p></td></tr></table><p>Body \xa0two.</p>")
     assert res.get("status") == "ok", res
     tables = doc.getTextTables()
     assert tables.getCount() == 1
@@ -3804,20 +3367,12 @@ def test_space_normalization_across_inline_header_table_and_bounds_uno(ctx: Any,
     std_style = page_styles.getByName("Standard")
     std_style.setPropertyValue("HeaderIsOn", True)
     header = std_style.getPropertyValue("HeaderText")
-    replace_xtext_with_html(
-        header,
-        "<table><tr><td><p>Old \xa0cell</p></td></tr></table><p>Tail</p>",
-        model=doc,
-    )
+    replace_xtext_with_html(header, "<table><tr><td><p>Old \xa0cell</p></td></tr></table><p>Tail</p>", model=doc)
     header_tbl = next(el for el in iter_elements(header.createEnumeration()) if el.supportsService("com.sun.star.text.TextTable"))
     header_tbl.getCellByName("A1").setString("Old \xa0cell")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        replace_xtext_with_html(
-            header,
-            "<p>\xa0Lead \xa0header.</p><p>Keep\xa0nbsp</p>",
-            model=doc,
-        )
+        replace_xtext_with_html(header, "<p>\xa0Lead \xa0header.</p><p>Keep\xa0nbsp</p>", model=doc)
         assert body_texts(header)[:2] == [" Lead  header.", "Keep\xa0nbsp"]
         reject_all_changes(doc, ctx)
     finally:
@@ -3834,11 +3389,7 @@ def test_space_normalization_across_inline_header_table_and_bounds_uno(ctx: Any,
     doc.getCurrentController().select(sel_cur)
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = apply_tool.execute(
-            tctx,
-            target="selection",
-            content="<p>New \xa0block.</p>",
-        )
+        res = apply_tool.execute(tctx, target="selection", content="<p>New \xa0block.</p>")
         assert res.get("status") == "ok", res
         reject_all_changes(doc, ctx)
     finally:
@@ -3885,9 +3436,7 @@ def test_tab_round_trip_in_span_and_heading_uno(ctx: Any, doc: Any) -> None:
     assert write_res.get("status") == "ok", write_res
     assert body_texts(doc.getText()) == ["Before BoldA\tBoldB", "HeadA\tHeadB", "Pre Col1\t\tCol3"]
 
-    rep_res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="BoldA\tBoldB", content="BoldA\tUpdatedB"
-    )
+    rep_res = ApplyDocumentContent().execute(tctx, target="search", old_content="BoldA\tBoldB", content="BoldA\tUpdatedB")
     assert rep_res.get("status") == "ok", rep_res
     assert body_texts(doc.getText())[0] == "Before BoldA\tUpdatedB"
 
@@ -3913,38 +3462,23 @@ def test_plain_text_inline_insert_and_search_replace_normalize_nbsp_uno(ctx: Any
         _seed("Alpha old Section 4.\xa0 The end")
         doc.setPropertyValue("RecordChanges", record)
         try:
-            res = apply_tool.execute(
-                tctx,
-                target="search",
-                old_content="old",
-                content="new \xa0spaces and\xa0nbsp",
-            )
+            res = apply_tool.execute(tctx, target="search", old_content="old", content="new \xa0spaces and\xa0nbsp")
             assert res.get("status") == "ok", res
 
             # 2. Plain-text inline insert (insert_inline_at_cursor without HTML import):
-            res2 = apply_tool.execute(
-                tctx,
-                target="search",
-                old_content="end",
-                position="after",
-                content=" \xa0tail\xa0keep",
-            )
+            res2 = apply_tool.execute(tctx, target="search", old_content="end", position="after", content=" \xa0tail\xa0keep")
             assert res2.get("status") == "ok", res2
             if record:
                 accept_all_changes(doc, ctx)
         finally:
             doc.setPropertyValue("RecordChanges", False)
-        assert body_texts(doc.getText()) == [
-            "Alpha new  spaces and\xa0nbsp Section 4.\xa0 The end  tail\xa0keep"
-        ]
+        assert body_texts(doc.getText()) == ["Alpha new  spaces and\xa0nbsp Section 4.\xa0 The end  tail\xa0keep"]
 
     # 3. Replacing ordinary double-space with echoed " \xa0" is a no-op under RecordChanges:
     _seed("Text  two spaces.")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        noop = apply_tool.execute(
-            tctx, target="search", old_content="Text  two spaces.", content="Text \xa0two spaces."
-        )
+        noop = apply_tool.execute(tctx, target="search", old_content="Text  two spaces.", content="Text \xa0two spaces.")
         assert noop.get("status") == "ok", noop
         assert doc.getRedlines().getCount() == 0
     finally:
@@ -3956,9 +3490,7 @@ def test_plain_text_inline_insert_and_search_replace_normalize_nbsp_uno(ctx: Any
         _seed("\xa0\xa0By: Alice")
         doc.setPropertyValue("RecordChanges", record)
         try:
-            kept = apply_tool.execute(
-                tctx, target="search", old_content="\xa0\xa0By: Alice", content="\xa0\xa0By: Bob"
-            )
+            kept = apply_tool.execute(tctx, target="search", old_content="\xa0\xa0By: Alice", content="\xa0\xa0By: Bob")
             assert kept.get("status") == "ok", kept
             if record:
                 accept_all_changes(doc, ctx)
@@ -4043,12 +3575,7 @@ def test_plain_replace_across_comment_keeps_alignment_and_comment_uno(ctx: Any, 
     assert _annotation_count() == 1
 
     _seed_range()
-    ref = tool.execute(
-        tctx,
-        target="search",
-        old_content="The Supplier shall deliver the Goods",
-        content="The Supplier acts",
-    )
+    ref = tool.execute(tctx, target="search", old_content="The Supplier shall deliver the Goods", content="The Supplier acts")
     assert ref.get("status") == "error", ref
     assert ref.get("code") == "OBJECT_IN_REPLACE_RANGE", ref
     assert "Annotation" in ref.get("message", ""), ref
@@ -4083,16 +3610,7 @@ def test_first_paragraph_style_does_not_stamp_following_paragraphs_uno(ctx: Any,
 
     def _seed_lead_body() -> None:
         doc.setPropertyValue("RecordChanges", False)
-        seed_styled_body(
-            doc,
-            [
-                ("Text body", "Intro plain."),
-                ("Big Lead", "Lead paragraph."),
-                ("Text body", "Middle body."),
-                ("Standard", "Third body."),
-                ("Text body", "Outro plain."),
-            ],
-        )
+        seed_styled_body(doc, [("Text body", "Intro plain."), ("Big Lead", "Lead paragraph."), ("Text body", "Middle body."), ("Standard", "Third body."), ("Text body", "Outro plain.")])
 
     def _assert_clean_body_para(para: Any, expected_style: str, expected_height: float) -> None:
         assert para.getPropertyValue("ParaStyleName") == expected_style
@@ -4107,43 +3625,15 @@ def test_first_paragraph_style_does_not_stamp_following_paragraphs_uno(ctx: Any,
     try:
         save({flag: "off"})
         # 1. full_document starting on Big Lead (FollowStyle == Big Lead) with deliberate <i> inside Text body.
-        seed_styled_body(
-            doc,
-            [
-                ("Big Lead", "Lead paragraph."),
-                ("Text body", "Body one."),
-                ("Standard", "Body two."),
-            ],
-        )
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="full_document",
-            content=(
-                '<p data-lo-style="BigLead">Lead paragraph.</p>'
-                '<p data-lo-style="Textbody">Plain <i>italic</i> tail.</p>'
-                '<p data-lo-style="Standard">Body two.</p>'
-            ),
-        )
+        seed_styled_body(doc, [("Big Lead", "Lead paragraph."), ("Text body", "Body one."), ("Standard", "Body two.")])
+        res = ApplyDocumentContent().execute(tctx, target="full_document", content=('<p data-lo-style="BigLead">Lead paragraph.</p><p data-lo-style="Textbody">Plain <i>italic</i> tail.</p><p data-lo-style="Standard">Body two.</p>'))
         assert res.get("status") == "ok", res
         paras = body_paragraphs(doc.getText())
         assert [p.getString() for p in paras] == ["Lead paragraph.", "Plain italic tail.", "Body two."]
         assert paras[0].getPropertyValue("ParaStyleName") == "Big Lead"
         # Para 2 keeps deliberate italic run while Plain / tail stay regular, uncoloured, normal height.
-        runs = [
-            (
-                r.getString(),
-                float(r.getPropertyValue("CharHeight")),
-                r.getPropertyValue("CharPosture"),
-                int(r.getPropertyValue("CharColor")),
-            )
-            for r in iter_elements(paras[1].createEnumeration())
-            if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-        ]
-        assert runs == [
-            ("Plain ", tb_height, SLANT_NONE, -1),
-            ("italic", tb_height, ITALIC, -1),
-            (" tail.", tb_height, SLANT_NONE, -1),
-        ], runs
+        runs = [(r.getString(), float(r.getPropertyValue("CharHeight")), r.getPropertyValue("CharPosture"), int(r.getPropertyValue("CharColor"))) for r in iter_elements(paras[1].createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
+        assert runs == [("Plain ", tb_height, SLANT_NONE, -1), ("italic", tb_height, ITALIC, -1), (" tail.", tb_height, SLANT_NONE, -1)], runs
         assert paras[1].getPropertyState("ParaAdjust").value != "DIRECT_VALUE"
         _assert_clean_body_para(paras[2], "Standard", std_height)
 
@@ -4151,27 +3641,12 @@ def test_first_paragraph_style_does_not_stamp_following_paragraphs_uno(ctx: Any,
         for record in (False, True):
             _seed_lead_body()
             doc.setPropertyValue("RecordChanges", record)
-            res2 = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="Lead paragraph.\nMiddle body.\nThird body.",
-                content=[
-                    '<p data-lo-style="BigLead">Lead paragraph.</p>',
-                    '<p data-lo-style="Textbody">Middle body.</p>',
-                    '<p data-lo-style="Standard">Third body.</p>',
-                ],
-            )
+            res2 = ApplyDocumentContent().execute(tctx, target="search", old_content="Lead paragraph.\nMiddle body.\nThird body.", content=['<p data-lo-style="BigLead">Lead paragraph.</p>', '<p data-lo-style="Textbody">Middle body.</p>', '<p data-lo-style="Standard">Third body.</p>'])
             assert res2.get("status") == "ok", (record, res2)
             if record:
                 accept_all_changes(doc, ctx)
             paras2 = body_paragraphs(doc.getText())
-            assert [p.getString() for p in paras2] == [
-                "Intro plain.",
-                "Lead paragraph.",
-                "Middle body.",
-                "Third body.",
-                "Outro plain.",
-            ]
+            assert [p.getString() for p in paras2] == ["Intro plain.", "Lead paragraph.", "Middle body.", "Third body.", "Outro plain."]
             assert paras2[1].getPropertyValue("ParaStyleName") == "Big Lead"
             _assert_clean_body_para(paras2[2], "Text body", tb_height)
             _assert_clean_body_para(paras2[3], "Standard", std_height)
@@ -4181,11 +3656,7 @@ def test_first_paragraph_style_does_not_stamp_following_paragraphs_uno(ctx: Any,
         h1_height = float(fam.getByName("Heading 1").getPropertyValue("CharHeight"))
         std_style.setPropertyValue("CharHeight", 20.0)
         seed_styled_body(doc, [("Standard", "Old body.")])
-        res3 = ApplyDocumentContent().execute(
-            tctx,
-            target="full_document",
-            content="<h1>Head One</h1><p>Body one.</p>",
-        )
+        res3 = ApplyDocumentContent().execute(tctx, target="full_document", content="<h1>Head One</h1><p>Body one.</p>")
         assert res3.get("status") == "ok", res3
         paras3 = body_paragraphs(doc.getText())
         assert paras3[0].getPropertyValue("ParaStyleName") == "Heading 1"
@@ -4200,20 +3671,12 @@ def test_first_paragraph_style_does_not_stamp_following_paragraphs_uno(ctx: Any,
         lc.setPropertyValue("CharFontName", "DejaVu Sans")
         lc.setPropertyValue("CharHeight", 11.0)
         lc.setPropertyValue("CharLocale", Locale("de", "DE", ""))
-        res4 = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Lead clause.",
-            content=["<p>Erster Absatz.</p>", "<p>Zweiter Absatz.</p>"],
-        )
+        res4 = ApplyDocumentContent().execute(tctx, target="search", old_content="Lead clause.", content=["<p>Erster Absatz.</p>", "<p>Zweiter Absatz.</p>"])
         assert res4.get("status") == "ok", res4
         paras4 = body_paragraphs(doc.getText())
         assert [p.getString() for p in paras4[:2]] == ["Erster Absatz.", "Zweiter Absatz."]
         for p in paras4[:2]:
-            r = next(
-                r for r in iter_elements(p.createEnumeration())
-                if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-            )
+            r = next(r for r in iter_elements(p.createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString())
             assert str(r.getPropertyValue("CharFontName")) == "DejaVu Sans"
             assert float(r.getPropertyValue("CharHeight")) == 11.0
             assert str(r.getPropertyValue("CharLocale").Language) == "de"
@@ -4252,31 +3715,18 @@ def test_inline_and_partial_selection_html_replace_does_not_spread_bold_uno(ctx:
             lc.setPropertyValue("HyperLinkURL", "https://example.com")
 
     def _runs(para: Any) -> list[tuple[str, float]]:
-        return [
-            (r.getString(), float(r.getPropertyValue("CharWeight")))
-            for r in iter_elements(para.createEnumeration())
-            if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-        ]
+        return [(r.getString(), float(r.getPropertyValue("CharWeight"))) for r in iter_elements(para.createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
 
     try:
         save({flag: "off"})
 
         # 1. Search at paragraph start ending on a bold run, with an adjacent hyperlink preserved.
         _seed_bold_quick(with_link=True)
-        res1 = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="The quick",
-            content='The <span style="font-weight:bold">quick</span>',
-        )
+        res1 = ApplyDocumentContent().execute(tctx, target="search", old_content="The quick", content='The <span style="font-weight:bold">quick</span>')
         assert res1.get("status") == "ok", res1
         assert "\u200b" not in doc.getText().getString()
         p0 = body_paragraphs(doc.getText())[0]
-        runs1 = [
-            (r.getString(), float(r.getPropertyValue("CharWeight")), str(r.getPropertyValue("HyperLinkURL") or ""))
-            for r in iter_elements(p0.createEnumeration())
-            if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-        ]
+        runs1 = [(r.getString(), float(r.getPropertyValue("CharWeight")), str(r.getPropertyValue("HyperLinkURL") or "")) for r in iter_elements(p0.createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
         assert runs1[0] == ("The ", 100.0, ""), runs1
         assert runs1[1] == ("quick", 150.0, ""), runs1
         assert runs1[2] == (" brown", 100.0, "https://example.com"), runs1
@@ -4288,20 +3738,12 @@ def test_inline_and_partial_selection_html_replace_does_not_spread_bold_uno(ctx:
         sel.goRight(2, False)
         sel.goRight(5, True)
         doc.getCurrentController().select(sel)
-        res2 = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content='<p data-lo-style="Standard">e <span style="font-weight:bold">qui</span></p>',
-        )
+        res2 = ApplyDocumentContent().execute(tctx, target="selection", content='<p data-lo-style="Standard">e <span style="font-weight:bold">qui</span></p>')
         assert res2.get("status") == "ok", res2
         assert "\u200b" not in doc.getText().getString()
         paras2 = body_paragraphs(doc.getText())
         assert len(paras2) == 1, [_runs(p) for p in paras2]
-        assert _runs(paras2[0]) == [
-            ("The ", 100.0),
-            ("quick", 150.0),
-            (" brown fox jumps over the lazy dog.", 100.0),
-        ], [_runs(p) for p in paras2]
+        assert _runs(paras2[0]) == [("The ", 100.0), ("quick", 150.0), (" brown fox jumps over the lazy dog.", 100.0)], [_runs(p) for p in paras2]
 
         # 3. Partial selection crossing end of bold run ("ick bro").
         _seed_bold_quick()
@@ -4310,20 +3752,12 @@ def test_inline_and_partial_selection_html_replace_does_not_spread_bold_uno(ctx:
         sel.goRight(6, False)
         sel.goRight(7, True)
         doc.getCurrentController().select(sel)
-        res3 = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content='<p data-lo-style="Standard"><span style="font-weight:bold">ick</span> bro</p>',
-        )
+        res3 = ApplyDocumentContent().execute(tctx, target="selection", content='<p data-lo-style="Standard"><span style="font-weight:bold">ick</span> bro</p>')
         assert res3.get("status") == "ok", res3
         assert "\u200b" not in doc.getText().getString()
         paras3 = body_paragraphs(doc.getText())
         assert len(paras3) == 1, [_runs(p) for p in paras3]
-        assert _runs(paras3[0]) == [
-            ("The ", 100.0),
-            ("quick", 150.0),
-            (" brown fox jumps over the lazy dog.", 100.0),
-        ], [_runs(p) for p in paras3]
+        assert _runs(paras3[0]) == [("The ", 100.0), ("quick", 150.0), (" brown fox jumps over the lazy dog.", 100.0)], [_runs(p) for p in paras3]
 
         # 4. Whole-paragraph direct font/size host (Word-origin shape): inline HTML replace keeps
         # host font/size without spreading bold onto plain text.
@@ -4337,97 +3771,35 @@ def test_inline_and_partial_selection_html_replace_does_not_spread_bold_uno(ctx:
         cur.gotoEnd(True)
         cur.setPropertyValue("CharFontName", "DejaVu Sans")
         cur.setPropertyValue("CharHeight", 11.0)
-        res4 = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="quick",
-            content="<b>fast</b>",
-        )
+        res4 = ApplyDocumentContent().execute(tctx, target="search", old_content="quick", content="<b>fast</b>")
         assert res4.get("status") == "ok", res4
         assert "\u200b" not in text.getString()
-        runs4 = [
-            (
-                r.getString(),
-                str(r.getPropertyValue("CharFontName")),
-                float(r.getPropertyValue("CharHeight")),
-                float(r.getPropertyValue("CharWeight")),
-            )
-            for r in iter_elements(body_paragraphs(text)[0].createEnumeration())
-            if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-        ]
-        assert runs4 == [
-            ("The ", "DejaVu Sans", 11.0, 100.0),
-            ("fast", "DejaVu Sans", 11.0, 150.0),
-            (" brown fox.", "DejaVu Sans", 11.0, 100.0),
-        ], runs4
+        runs4 = [(r.getString(), str(r.getPropertyValue("CharFontName")), float(r.getPropertyValue("CharHeight")), float(r.getPropertyValue("CharWeight"))) for r in iter_elements(body_paragraphs(text)[0].createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
+        assert runs4 == [("The ", "DejaVu Sans", 11.0, 100.0), ("fast", "DejaVu Sans", 11.0, 150.0), (" brown fox.", "DejaVu Sans", 11.0, 100.0)], runs4
 
         # Same host with para-start bold run: 'The ' stays regular DejaVu Sans 11, 'fast' stays bold DejaVu Sans 11.
-        res5 = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="The fast",
-            content='The <span style="font-weight:bold">fast</span>',
-        )
+        res5 = ApplyDocumentContent().execute(tctx, target="search", old_content="The fast", content='The <span style="font-weight:bold">fast</span>')
         assert res5.get("status") == "ok", res5
         assert "\u200b" not in text.getString()
-        runs5 = [
-            (
-                r.getString(),
-                str(r.getPropertyValue("CharFontName")),
-                float(r.getPropertyValue("CharHeight")),
-                float(r.getPropertyValue("CharWeight")),
-            )
-            for r in iter_elements(body_paragraphs(text)[0].createEnumeration())
-            if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-        ]
-        assert runs5 == [
-            ("The ", "DejaVu Sans", 11.0, 100.0),
-            ("fast", "DejaVu Sans", 11.0, 150.0),
-            (" brown fox.", "DejaVu Sans", 11.0, 100.0),
-        ], runs5
+        runs5 = [(r.getString(), str(r.getPropertyValue("CharFontName")), float(r.getPropertyValue("CharHeight")), float(r.getPropertyValue("CharWeight"))) for r in iter_elements(body_paragraphs(text)[0].createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
+        assert runs5 == [("The ", "DejaVu Sans", 11.0, 100.0), ("fast", "DejaVu Sans", 11.0, 150.0), (" brown fox.", "DejaVu Sans", 11.0, 100.0)], runs5
 
         # 5. Whole-paragraph inline replace (search and selection) on a direct DejaVu Sans 11 host
         # keeps host font/size while dropping partial run-local bold.
         def _runs_full(para: Any) -> list[tuple[str, str, float, float]]:
-            return [
-                (
-                    r.getString(),
-                    str(r.getPropertyValue("CharFontName")),
-                    float(r.getPropertyValue("CharHeight")),
-                    float(r.getPropertyValue("CharWeight")),
-                )
-                for r in iter_elements(para.createEnumeration())
-                if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-            ]
+            return [(r.getString(), str(r.getPropertyValue("CharFontName")), float(r.getPropertyValue("CharHeight")), float(r.getPropertyValue("CharWeight"))) for r in iter_elements(para.createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
 
-        res6 = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="The fast brown fox.",
-            content="The <b>quick</b> fox.",
-        )
+        res6 = ApplyDocumentContent().execute(tctx, target="search", old_content="The fast brown fox.", content="The <b>quick</b> fox.")
         assert res6.get("status") == "ok", res6
-        assert _runs_full(body_paragraphs(text)[0]) == [
-            ("The ", "DejaVu Sans", 11.0, 100.0),
-            ("quick", "DejaVu Sans", 11.0, 150.0),
-            (" fox.", "DejaVu Sans", 11.0, 100.0),
-        ], _runs_full(body_paragraphs(text)[0])
+        assert _runs_full(body_paragraphs(text)[0]) == [("The ", "DejaVu Sans", 11.0, 100.0), ("quick", "DejaVu Sans", 11.0, 150.0), (" fox.", "DejaVu Sans", 11.0, 100.0)], _runs_full(body_paragraphs(text)[0])
 
         sel_all = text.createTextCursor()
         sel_all.gotoStart(False)
         sel_all.gotoEnd(True)
         doc.getCurrentController().select(sel_all)
-        res7 = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content="A <b>swift</b> hare.",
-        )
+        res7 = ApplyDocumentContent().execute(tctx, target="selection", content="A <b>swift</b> hare.")
         assert res7.get("status") == "ok", res7
-        assert _runs_full(body_paragraphs(text)[0]) == [
-            ("A ", "DejaVu Sans", 11.0, 100.0),
-            ("swift", "DejaVu Sans", 11.0, 150.0),
-            (" hare.", "DejaVu Sans", 11.0, 100.0),
-        ], _runs_full(body_paragraphs(text)[0])
+        assert _runs_full(body_paragraphs(text)[0]) == [("A ", "DejaVu Sans", 11.0, 100.0), ("swift", "DejaVu Sans", 11.0, 150.0), (" hare.", "DejaVu Sans", 11.0, 100.0)], _runs_full(body_paragraphs(text)[0])
     finally:
         save({flag: prev})
         doc.setPropertyValue("RecordChanges", False)
@@ -4444,14 +3816,7 @@ def test_empty_paragraph_in_imported_text_frame_leaves_no_wa_empty_token_uno(ctx
     apply_tool = ApplyDocumentContent()
 
     # 1. Brand-new floating <div> frame containing a blank paragraph (<p>&nbsp;</p>) and an empty table cell.
-    new_frame_html = (
-        '<p>Intro.</p>'
-        '<div style="width:3in; float:left; position:relative; left:0cm;" id="FreshBox">'
-        '<p>First line</p><p>&nbsp;</p><p>Third line</p>'
-        '<table><tr><td>A1</td><td>&nbsp;</td></tr></table>'
-        '</div>'
-        '<p>Outro.</p>'
-    )
+    new_frame_html = '<p>Intro.</p><div style="width:3in; float:left; position:relative; left:0cm;" id="FreshBox"><p>First line</p><p>&nbsp;</p><p>Third line</p><table><tr><td>A1</td><td>&nbsp;</td></tr></table></div><p>Outro.</p>'
     res = apply_tool.execute(tctx, target="full_document", content=new_frame_html)
     assert res.get("status") == "ok", res
     assert "[[WA-" not in doc.getText().getString()
@@ -4510,18 +3875,7 @@ def test_paragraph_tabs_all_shapes_and_eight_leading_spaces_roundtrip_uno(ctx: A
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    lines = [
-        "Name:\tNoStops",
-        "Left\tOneStop\tExtra",
-        "1.1\tTwoStops\tCol3",
-        "A\tThreeStops",
-        "\tLeadTab",
-        "Double\t\tTab",
-        "TrailTab\t",
-        "\t",
-        "        LeadEightOnly",
-        "        eight\tTabbedLine",
-    ]
+    lines = ["Name:\tNoStops", "Left\tOneStop\tExtra", "1.1\tTwoStops\tCol3", "A\tThreeStops", "\tLeadTab", "Double\t\tTab", "TrailTab\t", "\t", "        LeadEightOnly", "        eight\tTabbedLine"]
     for idx, line in enumerate(lines):
         if idx:
             text.insertControlCharacter(cur, 0, False)
@@ -4564,12 +3918,7 @@ def test_literal_backslashes_and_trailing_empties_roundtrip_uno(ctx: Any, doc: A
     text = doc.getText()
     text.setString("")
     cur = text.createTextCursor()
-    initial = [
-        "C:\\new\\table.txt KEY path",
-        "write \\(x\\) inline KEY tex",
-        "",
-        "",
-    ]
+    initial = ["C:\\new\\table.txt KEY path", "write \\(x\\) inline KEY tex", "", ""]
     for idx, line in enumerate(initial):
         if idx:
             text.insertControlCharacter(cur, 0, False)
@@ -4588,26 +3937,11 @@ def test_literal_backslashes_and_trailing_empties_roundtrip_uno(ctx: Any, doc: A
     assert doc.getEmbeddedObjects().getCount() == 0
 
     # Plain-text search edit echoing existing escapes keeps backslashes literal and edits only KEY.
-    w5_path = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="C:\\new\\table.txt KEY path",
-        content="C:\\new\\table.txt NEW path",
-    )
+    w5_path = ApplyDocumentContent().execute(tctx, target="search", old_content="C:\\new\\table.txt KEY path", content="C:\\new\\table.txt NEW path")
     assert w5_path.get("status") == "ok", w5_path
-    w5_tex = ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="write \\(x\\) inline KEY tex",
-        content="write \\(x\\) inline NEW tex",
-    )
+    w5_tex = ApplyDocumentContent().execute(tctx, target="search", old_content="write \\(x\\) inline KEY tex", content="write \\(x\\) inline NEW tex")
     assert w5_tex.get("status") == "ok", w5_tex
-    assert body_texts(doc.getText()) == [
-        "C:\\new\\table.txt NEW path",
-        "write \\(x\\) inline NEW tex",
-        "",
-        "",
-    ]
+    assert body_texts(doc.getText()) == ["C:\\new\\table.txt NEW path", "write \\(x\\) inline NEW tex", "", ""]
     assert doc.getEmbeddedObjects().getCount() == 0
 
 
@@ -4751,10 +4085,7 @@ def test_range_bookmarks_survive_full_search_and_selection_writeback_uno(ctx: An
     assert "As set out in Payment terms" in body_texts(body)[2]
 
     # 2. W6 selection round-trip of the heading keeps _Ref777 range, GetReference text, and TOC target.
-    live_head = next(
-        el for el in iter_elements(body.createEnumeration())
-        if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment terms"
-    )
+    live_head = next(el for el in iter_elements(body.createEnumeration()) if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment terms")
     sel_cur = body.createTextCursorByRange(live_head.getStart())
     sel_cur.gotoRange(live_head.getEnd(), True)
     doc.getCurrentController().select(sel_cur)
@@ -4770,15 +4101,10 @@ def test_range_bookmarks_survive_full_search_and_selection_writeback_uno(ctx: An
     # 3. Block rewrite that omits the bookmark anchor still preserves _Ref777 over the new heading text.
     from plugin.writer.html_replace import replace_single_range_with_content
 
-    live_head = next(
-        el for el in iter_elements(body.createEnumeration())
-        if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment terms"
-    )
+    live_head = next(el for el in iter_elements(body.createEnumeration()) if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment terms")
     head_cur = body.createTextCursorByRange(live_head.getStart())
     head_cur.gotoRange(live_head.getEnd(), True)
-    replace_single_range_with_content(
-        doc, head_cur, '<h2 data-lo-style="Heading2">Payment conditions</h2>', ctx=ctx
-    )
+    replace_single_range_with_content(doc, head_cur, '<h2 data-lo-style="Heading2">Payment conditions</h2>', ctx=ctx)
     doc.getTextFields().refresh()
     assert bms.getByName("_Ref777").getAnchor().getString() == "Payment conditions"
     assert bms.hasByName(toc_bm)
@@ -4787,15 +4113,10 @@ def test_range_bookmarks_survive_full_search_and_selection_writeback_uno(ctx: An
 
     # 3b. Adding a paragraph under a single-paragraph heading (omitting anchors) keeps _Ref777
     # on the heading alone and keeps the TOC target as a cross-reference bookmark.
-    live_head = next(
-        el for el in iter_elements(body.createEnumeration())
-        if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment conditions"
-    )
+    live_head = next(el for el in iter_elements(body.createEnumeration()) if el.supportsService("com.sun.star.text.Paragraph") and el.getString() == "Payment conditions")
     head_cur = body.createTextCursorByRange(live_head.getStart())
     head_cur.gotoRange(live_head.getEnd(), True)
-    replace_single_range_with_content(
-        doc, head_cur, '<h2 data-lo-style="Heading2">Payment conditions</h2><p>Added sentence.</p>', ctx=ctx
-    )
+    replace_single_range_with_content(doc, head_cur, '<h2 data-lo-style="Heading2">Payment conditions</h2><p>Added sentence.</p>', ctx=ctx)
     doc.getTextFields().refresh()
     assert bms.getByName("_Ref777").getAnchor().getString() == "Payment conditions"
     assert bms.hasByName(toc_bm)
@@ -4806,9 +4127,7 @@ def test_range_bookmarks_survive_full_search_and_selection_writeback_uno(ctx: An
     full2 = get_tool.execute(tctx, scope="full")["content"]
     mid_block = re.search(r"<p\b[^>]*>Alpha .*?</p>", full2, re.DOTALL)
     assert mid_block is not None and 'data-lo-bookmark-end="RangeMark"' in mid_block.group(0), full2
-    r_mid = apply_tool.execute(
-        tctx, target="search", old_content="Alpha beta gamma delta.", content=[mid_block.group(0)]
-    )
+    r_mid = apply_tool.execute(tctx, target="search", old_content="Alpha beta gamma delta.", content=[mid_block.group(0)])
     assert r_mid.get("status") == "ok", r_mid
     assert bms.getByName("RangeMark").getAnchor().getString() == "beta gamma"
 
@@ -4851,13 +4170,7 @@ def test_list_numbered_headings_mint_no_export_bookmarks_uno(ctx: Any, doc: Any)
     def _num(lvl: int) -> str:
         return f'<w:numPr><w:ilvl w:val="{lvl}"/><w:numId w:val="1"/></w:numPr>'
 
-    body_xml = (
-        cf.para(cf.run("Definitions"), "Heading1", _num(0))
-        + cf.para(cf.run("Meaning of terms"), "Heading2", _num(1))
-        + cf.para(cf.run("Body one."))
-        + cf.para(cf.run("Services"), "Heading1", _num(0))
-        + cf.para(cf.run("Body two."))
-    )
+    body_xml = cf.para(cf.run("Definitions"), "Heading1", _num(0)) + cf.para(cf.run("Meaning of terms"), "Heading2", _num(1)) + cf.para(cf.run("Body one.")) + cf.para(cf.run("Services"), "Heading1", _num(0)) + cf.para(cf.run("Body two."))
 
     loaded = None
     with tempfile.TemporaryDirectory() as tmp:
@@ -4913,11 +4226,7 @@ def test_duplicate_bookmark_id_dropped_with_warning_uno(ctx: Any, doc: Any) -> N
     assert list(doc.getBookmarks().getElementNames()) == ["Existing"]
     assert any(w["code"] == "BOOKMARK_DUPLICATE_IGNORED" for w in res_point.get("warnings", [])), res_point
 
-    res_range = tool.execute(
-        tctx,
-        target="end",
-        content=['<p>Copied <a id="Existing"/>range<span data-lo-bookmark-end="Existing"/> here.</p>'],
-    )
+    res_range = tool.execute(tctx, target="end", content=['<p>Copied <a id="Existing"/>range<span data-lo-bookmark-end="Existing"/> here.</p>'])
     assert res_range.get("status") == "ok", res_range
     assert list(doc.getBookmarks().getElementNames()) == ["Existing"]
     assert any(w["code"] == "BOOKMARK_DUPLICATE_IGNORED" for w in res_range.get("warnings", [])), res_range
@@ -4925,12 +4234,7 @@ def test_duplicate_bookmark_id_dropped_with_warning_uno(ctx: Any, doc: Any) -> N
     # Track Changes on: replacing a bookmarked paragraph while echoing its anchor strips the
     # duplicate id quietly (bookmark stays on the struck text, no Copy 1, no false warning).
     doc.setPropertyValue("RecordChanges", True)
-    res_tc = tool.execute(
-        tctx,
-        target="search",
-        old_content="First paragraph.",
-        content=['<p><a id="Existing"/>Revised first paragraph.</p>'],
-    )
+    res_tc = tool.execute(tctx, target="search", old_content="First paragraph.", content=['<p><a id="Existing"/>Revised first paragraph.</p>'])
     assert res_tc.get("status") == "ok", res_tc
     assert list(doc.getBookmarks().getElementNames()) == ["Existing"]
     assert not any(w["code"] == "BOOKMARK_DUPLICATE_IGNORED" for w in res_tc.get("warnings", [])), res_tc
@@ -4945,13 +4249,7 @@ def test_range_bookmark_in_imported_text_frame_leaves_no_wa_bm_token_uno(ctx: An
     tctx = native_writer_tool_context(doc, ctx)
     apply_tool = ApplyDocumentContent()
 
-    html = (
-        '<p>Intro.</p>'
-        '<div style="width:3in; float:left; position:relative; left:0cm;" id="BmFrame">'
-        '<p>Before <a id="FrameRange"/>inside frame<span data-lo-bookmark-end="FrameRange"/> after.</p>'
-        '</div>'
-        '<p>Outro.</p>'
-    )
+    html = '<p>Intro.</p><div style="width:3in; float:left; position:relative; left:0cm;" id="BmFrame"><p>Before <a id="FrameRange"/>inside frame<span data-lo-bookmark-end="FrameRange"/> after.</p></div><p>Outro.</p>'
     res = apply_tool.execute(tctx, target="full_document", content=html)
     assert res.get("status") == "ok", res
     assert "[[WA-BM:" not in doc.getText().getString()
@@ -5007,19 +4305,13 @@ def test_text_frame_tab_preserved_alongside_eight_leading_spaces_uno(ctx: Any, d
 def test_recorded_partial_block_replace_keeps_tail_on_last_block_uno(ctx: Any, doc: Any) -> None:
     """A recorded partial block search replace joins the surviving tail onto the last new block."""
     tctx = native_writer_tool_context(doc, ctx)
-    seed = [
-        ("Text body", "Keep before"),
-        ("Quotations", "Replace me now"),
-        ("Text body", "Keep after"),
-    ]
+    seed = [("Text body", "Keep before"), ("Quotations", "Replace me now"), ("Text body", "Keep after")]
 
     def _run_write() -> None:
         seed_styled_body(doc, seed)
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="place me", content="<p>A</p><p>B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="place me", content="<p>A</p><p>B</p>")
             assert res.get("status") == "ok", res
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -5027,12 +4319,7 @@ def test_recorded_partial_block_replace_keeps_tail_on_last_block_uno(ctx: Any, d
 
     _run_write()
     accept_all_changes(doc, ctx)
-    assert body_shape(doc.getText()) == [
-        ("Text body", "Keep before"),
-        ("Quotations", "ReA"),
-        ("Quotations", "B now"),
-        ("Text body", "Keep after"),
-    ], body_shape(doc.getText())
+    assert body_shape(doc.getText()) == [("Text body", "Keep before"), ("Quotations", "ReA"), ("Quotations", "B now"), ("Text body", "Keep after")], body_shape(doc.getText())
 
     _run_write()
     reject_all_changes(doc, ctx)
@@ -5045,24 +4332,16 @@ def test_recorded_partial_block_replace_keeps_tail_on_last_block_uno(ctx: Any, d
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_partial_block_replace_ending_at_paragraph_end_keeps_last_block_style_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_partial_block_replace_ending_at_paragraph_end_keeps_last_block_style_uno(ctx: Any, doc: Any) -> None:
     """A recorded partial block replace ending at a paragraph end keeps the last imported block's style."""
     tctx = native_writer_tool_context(doc, ctx)
-    seed = [
-        ("Text body", "Keep before"),
-        ("Quotations", "Replace me now"),
-        ("Text body", "Keep after"),
-    ]
+    seed = [("Text body", "Keep before"), ("Quotations", "Replace me now"), ("Text body", "Keep after")]
 
     def _run_write() -> None:
         seed_styled_body(doc, seed)
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="me now", content="<p>A</p><h2>B</h2>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="me now", content="<p>A</p><h2>B</h2>")
             assert res.get("status") == "ok", res
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -5070,12 +4349,7 @@ def test_recorded_partial_block_replace_ending_at_paragraph_end_keeps_last_block
 
     _run_write()
     accept_all_changes(doc, ctx)
-    assert body_shape(doc.getText()) == [
-        ("Text body", "Keep before"),
-        ("Quotations", "Replace A"),
-        ("Heading 2", "B"),
-        ("Text body", "Keep after"),
-    ], body_shape(doc.getText())
+    assert body_shape(doc.getText()) == [("Text body", "Keep before"), ("Quotations", "Replace A"), ("Heading 2", "B"), ("Text body", "Keep after")], body_shape(doc.getText())
 
     _run_write()
     reject_all_changes(doc, ctx)
@@ -5088,22 +4362,13 @@ def test_recorded_partial_block_replace_ending_at_paragraph_end_keeps_last_block
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_partial_block_replace_in_numbered_clause_keeps_numbering_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_partial_block_replace_in_numbered_clause_keeps_numbering_uno(ctx: Any, doc: Any) -> None:
     """A recorded partial block replace inside a numbered clause keeps continuous numbering on Accept and Reject."""
     tctx = native_writer_tool_context(doc, ctx)
-    seed = [
-        ("Text body", "First clause"),
-        ("Text body", "Second clause text here"),
-        ("Text body", "Third clause"),
-    ]
+    seed = [("Text body", "First clause"), ("Text body", "Second clause text here"), ("Text body", "Third clause")]
 
     def _labels() -> list[tuple[str, str]]:
-        return [
-            (str(p.getPropertyValue("ListLabelString") or ""), p.getString())
-            for p in body_paragraphs(doc.getText())
-        ]
+        return [(str(p.getPropertyValue("ListLabelString") or ""), p.getString()) for p in body_paragraphs(doc.getText())]
 
     def _run_write() -> None:
         seed_styled_body(doc, seed)
@@ -5114,9 +4379,7 @@ def test_recorded_partial_block_replace_in_numbered_clause_keeps_numbering_uno(
         cur.setPropertyValue("NumberingStyleName", "Numbering 123")
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx, target="search", old_content="clause text", content="<p>A</p><p>B</p>"
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="clause text", content="<p>A</p><p>B</p>")
             assert res.get("status") == "ok", res
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -5124,36 +4387,19 @@ def test_recorded_partial_block_replace_in_numbered_clause_keeps_numbering_uno(
 
     _run_write()
     accept_all_changes(doc, ctx)
-    assert _labels() == [
-        ("1.", "First clause"),
-        ("2.", "Second A"),
-        ("3.", "B here"),
-        ("4.", "Third clause"),
-    ], _labels()
+    assert _labels() == [("1.", "First clause"), ("2.", "Second A"), ("3.", "B here"), ("4.", "Third clause")], _labels()
 
     _run_write()
     reject_all_changes(doc, ctx)
-    assert _labels() == [
-        ("1.", "First clause"),
-        ("2.", "Second clause text here"),
-        ("3.", "Third clause"),
-    ], _labels()
+    assert _labels() == [("1.", "First clause"), ("2.", "Second clause text here"), ("3.", "Third clause")], _labels()
 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_previous_shape_replace_preserves_struck_style_and_italic_run_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_previous_shape_replace_preserves_struck_style_and_italic_run_uno(ctx: Any, doc: Any) -> None:
     """A recorded previous-shape replace restores the struck paragraph's style and direct italic run."""
     tctx = native_writer_tool_context(doc, ctx)
-    seed_styled_body(
-        doc,
-        [
-            ("Heading 1", "First heading"),
-            ("Text body", "Struck body text"),
-        ],
-    )
+    seed_styled_body(doc, [("Heading 1", "First heading"), ("Text body", "Struck body text")])
     paras = body_paragraphs(doc.getText())
     assert len(paras) == 2
     cur = doc.getText().createTextCursorByRange(paras[1].getStart())
@@ -5163,12 +4409,7 @@ def test_recorded_previous_shape_replace_preserves_struck_style_and_italic_run_u
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="search",
-            old_content="Struck body text",
-            content="<p>Replacement text</p>",
-        )
+        res = ApplyDocumentContent().execute(tctx, target="search", old_content="Struck body text", content="<p>Replacement text</p>")
         assert res.get("status") == "ok", res
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -5177,41 +4418,23 @@ def test_recorded_previous_shape_replace_preserves_struck_style_and_italic_run_u
     paras_after = body_paragraphs(doc.getText())
     struck_para = paras_after[1]
     assert struck_para.getPropertyValue("ParaStyleName") == "Text body"
-    portions = [
-        (p.getString(), p.getPropertyValue("CharPosture"))
-        for p in iter_elements(struck_para.createEnumeration())
-        if p.getString()
-    ]
+    portions = [(p.getString(), p.getPropertyValue("CharPosture")) for p in iter_elements(struck_para.createEnumeration()) if p.getString()]
     assert ("body", ITALIC) in portions, portions
 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(ctx: Any, doc: Any) -> None:
     """A recorded previous-shape replace keeps inline CharColor overrides on struck paragraphs."""
     tctx = native_writer_tool_context(doc, ctx)
     text = doc.getText()
     expected = [("Beta blue ", 0x0000FF), ("red", 0xFF0000), (" word", 0x0000FF)]
 
     def _portions(para: Any) -> list[tuple[str, Any]]:
-        return [
-            (p.getString(), p.getPropertyValue("CharColor"))
-            for p in iter_elements(para.createEnumeration())
-            if p.getString()
-        ]
+        return [(p.getString(), p.getPropertyValue("CharColor")) for p in iter_elements(para.createEnumeration()) if p.getString()]
 
     for prev_style in ("Standard", "Text body"):
-        seed_styled_body(
-            doc,
-            [
-                (prev_style, "Intro para"),
-                ("Standard", "Alpha first line"),
-                ("Standard", "Beta blue red word"),
-                ("Standard", "Outro para"),
-            ],
-        )
+        seed_styled_body(doc, [(prev_style, "Intro para"), ("Standard", "Alpha first line"), ("Standard", "Beta blue red word"), ("Standard", "Outro para")])
         paras = body_paragraphs(text)
         assert len(paras) == 4
         beta = paras[2]
@@ -5223,12 +4446,7 @@ def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(
 
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = ApplyDocumentContent().execute(
-                tctx,
-                target="search",
-                old_content="<p>Alpha first line</p><p>Beta blue red word</p>",
-                content="<p>Alpha edited</p><p>Beta edited</p>",
-            )
+            res = ApplyDocumentContent().execute(tctx, target="search", old_content="<p>Alpha first line</p><p>Beta blue red word</p>", content="<p>Alpha edited</p><p>Beta edited</p>")
             assert res.get("status") == "ok", res
         finally:
             doc.setPropertyValue("RecordChanges", False)
@@ -5242,16 +4460,7 @@ def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(
         assert len(restored) == 4, prev_style
         assert _portions(restored[2]) == expected, (prev_style, _portions(restored[2]))
 
-    seed_styled_body(
-        doc,
-        [
-            ("Text body", "Intro para"),
-            ("Standard", "Alpha first line"),
-            ("Standard", ""),
-            ("Standard", "Beta line"),
-            ("Standard", "Outro para"),
-        ],
-    )
+    seed_styled_body(doc, [("Text body", "Intro para"), ("Standard", "Alpha first line"), ("Standard", ""), ("Standard", "Beta line"), ("Standard", "Outro para")])
     paras = body_paragraphs(text)
     assert len(paras) == 5
     paras[2].setPropertyValue("CharHeight", 8.0)
@@ -5261,11 +4470,7 @@ def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tctx,
-            target="selection",
-            content="<p>Alpha edited</p><p>Beta edited</p>",
-        )
+        res = ApplyDocumentContent().execute(tctx, target="selection", content="<p>Alpha edited</p><p>Beta edited</p>")
         assert res.get("status") == "ok", res
     finally:
         doc.setPropertyValue("RecordChanges", False)
@@ -5277,15 +4482,7 @@ def test_recorded_previous_shape_replace_preserves_inline_char_override_uno(
 
 def _seed_direct_props_body(doc: Any, *, charlie_page_break: bool = False) -> tuple[Any, ...]:
     """Seed four Text body paragraphs with rich direct paragraph properties on paragraph 1."""
-    seed_styled_body(
-        doc,
-        [
-            ("Text body", "Alpha clause."),
-            ("Text body", "Bravo clause with details."),
-            ("Text body", "Charlie clause."),
-            ("Text body", "Delta clause."),
-        ],
-    )
+    seed_styled_body(doc, [("Text body", "Alpha clause."), ("Text body", "Bravo clause with details."), ("Text body", "Charlie clause."), ("Text body", "Delta clause.")])
     paras = body_paragraphs(doc.getText())
     bravo = paras[1]
     ts = uno.createUnoStruct("com.sun.star.style.TabStop")
@@ -5308,19 +4505,9 @@ def _seed_direct_props_body(doc: Any, *, charlie_page_break: bool = False) -> tu
 
 
 def _direct_props_snapshot(para: Any) -> tuple[Any, ...]:
-    stops = tuple(
-        (ts.Position, ts.Alignment.value, ts.FillChar)
-        for ts in (para.getPropertyValue("ParaTabStops") or ())
-    )
+    stops = tuple((ts.Position, ts.Alignment.value, ts.FillChar) for ts in (para.getPropertyValue("ParaTabStops") or ()))
     ls = para.getPropertyValue("ParaLineSpacing")
-    return (
-        stops,
-        para.getPropertyValue("ParaKeepTogether"),
-        para.getPropertyValue("ParaWidows"),
-        para.getPropertyValue("OutlineLevel"),
-        para.getPropertyValue("SnapToGrid"),
-        (ls.Mode, ls.Height),
-    )
+    return (stops, para.getPropertyValue("ParaKeepTogether"), para.getPropertyValue("ParaWidows"), para.getPropertyValue("OutlineLevel"), para.getPropertyValue("SnapToGrid"), (ls.Mode, ls.Height))
 
 
 def _html_blocks(html: str) -> list[str]:
@@ -5344,12 +4531,7 @@ def test_multi_block_search_keeps_later_paragraph_props_uno(ctx: Any, doc: Any) 
     res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_three, content=updated_three)
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Alpha clause.",
-        "Bravo clause with updated.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert [p.getString() for p in paras] == ["Alpha clause.", "Bravo clause with updated.", "Charlie clause.", "Delta clause."]
     assert _direct_props_snapshot(paras[1]) == expected_bravo
 
     # 2. Track Changes on + Accept All (with direct PAGE_BEFORE on Charlie).
@@ -5362,12 +4544,7 @@ def test_multi_block_search_keeps_later_paragraph_props_uno(ctx: Any, doc: Any) 
         assert res.get("status") == "ok", res
     accept_all_changes(doc, ctx)
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Alpha clause.",
-        "Bravo clause with updated.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert [p.getString() for p in paras] == ["Alpha clause.", "Bravo clause with updated.", "Charlie clause.", "Delta clause."]
     assert _direct_props_snapshot(paras[1]) == expected_bravo
     assert paras[2].getPropertyValue("BreakType").value == "PAGE_BEFORE"
     assert doc.getCurrentController().getPropertyValue("PageCount") == expected_pages
@@ -5382,12 +4559,7 @@ def test_multi_block_search_keeps_later_paragraph_props_uno(ctx: Any, doc: Any) 
         assert res.get("status") == "ok", res
     reject_all_changes(doc, ctx)
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Alpha clause.",
-        "Bravo clause with details.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert [p.getString() for p in paras] == ["Alpha clause.", "Bravo clause with details.", "Charlie clause.", "Delta clause."]
     assert _direct_props_snapshot(paras[1]) == expected_bravo
     assert paras[2].getPropertyValue("BreakType").value == "PAGE_BEFORE"
     assert doc.getCurrentController().getPropertyValue("PageCount") == expected_pages
@@ -5397,18 +4569,11 @@ def test_multi_block_search_keeps_later_paragraph_props_uno(ctx: Any, doc: Any) 
     expected_bravo = _seed_direct_props_body(doc)
     body_paragraphs(text)[0].setPropertyValue("ParaWidows", 3)
     read_blocks = _html_blocks(GetDocumentContent().execute(tctx, scope="full")["content"])
-    reheaded = "\n".join(
-        ['<h2 data-lo-style="Heading2">Alpha clause.</h2>', read_blocks[1].replace("details", "updated"), read_blocks[2]]
-    )
+    reheaded = "\n".join(['<h2 data-lo-style="Heading2">Alpha clause.</h2>', read_blocks[1].replace("details", "updated"), read_blocks[2]])
     res = ApplyDocumentContent().execute(tctx, target="search", old_content=old_three, content=reheaded)
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Alpha clause.",
-        "Bravo clause with updated.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert [p.getString() for p in paras] == ["Alpha clause.", "Bravo clause with updated.", "Charlie clause.", "Delta clause."]
     assert paras[0].getPropertyValue("ParaStyleName") == "Heading 2"
     assert paras[0].getPropertyState("ParaWidows").value != "DIRECT_VALUE"
     assert _direct_props_snapshot(paras[1]) == expected_bravo
@@ -5437,13 +4602,7 @@ def test_full_document_keeps_paragraph_props_only_when_blocks_map_one_to_one_uno
     res = ApplyDocumentContent().execute(tctx, target="full_document", content=expanded)
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Alpha clause.",
-        "Inserted.",
-        "Bravo clause with details.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert [p.getString() for p in paras] == ["Alpha clause.", "Inserted.", "Bravo clause with details.", "Charlie clause.", "Delta clause."]
     for para in (paras[1], paras[2]):
         assert para.getPropertyState("ParaWidows").value != "DIRECT_VALUE"
         assert para.getPropertyState("ParaTabStops").value != "DIRECT_VALUE"
@@ -5477,10 +4636,7 @@ def test_partial_selection_write_keeps_inner_paragraph_props_uno(ctx: Any, doc: 
     assert _direct_props_snapshot(body_paragraphs(text)[1]) == expected_bravo
 
     # 2. Track Changes on + Accept All / Reject All.
-    for resolve, expected_bravo_text in (
-        (accept_all_changes, "Bravo clause with updated."),
-        (reject_all_changes, "Bravo clause with details."),
-    ):
+    for resolve, expected_bravo_text in ((accept_all_changes, "Bravo clause with updated."), (reject_all_changes, "Bravo clause with details.")):
         expected_bravo = _seed_direct_props_body(doc)
         _select_partial()
         read_res = GetDocumentContent().execute(tctx, scope="selection")
@@ -5491,12 +4647,7 @@ def test_partial_selection_write_keeps_inner_paragraph_props_uno(ctx: Any, doc: 
             assert res.get("status") == "ok", res
         resolve(doc, ctx)
         paras = body_paragraphs(text)
-        assert [p.getString() for p in paras] == [
-            "Alpha clause.",
-            expected_bravo_text,
-            "Charlie clause.",
-            "Delta clause.",
-        ]
+        assert [p.getString() for p in paras] == ["Alpha clause.", expected_bravo_text, "Charlie clause.", "Delta clause."]
         assert _direct_props_snapshot(paras[1]) == expected_bravo
 
 
@@ -5528,12 +4679,7 @@ def test_partial_selection_write_keeps_fully_covered_edge_props_uno(ctx: Any, do
     updated = read_res["content"].replace("details", "updated")
     res = ApplyDocumentContent().execute(tctx, target="selection", content=updated)
     assert res.get("status") == "ok", res
-    assert body_texts(text) == [
-        "Alpha clause.",
-        "Bravo clause with updated.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert body_texts(text) == ["Alpha clause.", "Bravo clause with updated.", "Charlie clause.", "Delta clause."]
     assert _direct_props_snapshot(body_paragraphs(text)[1]) == expected_bravo
 
     expected_bravo = _seed_direct_props_body(doc)
@@ -5545,12 +4691,7 @@ def test_partial_selection_write_keeps_fully_covered_edge_props_uno(ctx: Any, do
         res = ApplyDocumentContent().execute(tctx, target="selection", content=updated)
         assert res.get("status") == "ok", res
     accept_all_changes(doc, ctx)
-    assert body_texts(text) == [
-        "Alpha clause.",
-        "Bravo clause with updated.",
-        "Charlie clause.",
-        "Delta clause.",
-    ]
+    assert body_texts(text) == ["Alpha clause.", "Bravo clause with updated.", "Charlie clause.", "Delta clause."]
     assert _direct_props_snapshot(body_paragraphs(text)[1]) == expected_bravo
 
     # (b) First edge fully covered, untracked, end paragraph with a conflicting value.
@@ -5591,9 +4732,7 @@ def test_same_style_block_write_keeps_outline_level_and_asian_flags_uno(ctx: Any
     read_html = GetDocumentContent().execute(tctx, scope="full")["content"]
     assert '<h3 data-lo-style="Textbody">' in read_html, read_html
 
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="Clause heading text.", content=read_html
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Clause heading text.", content=read_html)
     assert res.get("status") == "ok", res
     after = body_paragraphs(text)[0]
     assert after.getPropertyValue("ParaStyleName") == "Text body"
@@ -5608,14 +4747,7 @@ def test_line_break_shapes_survive_write_back_uno(ctx: Any, doc: Any) -> None:
     """Trailing line breaks, <br>-only paragraphs, and a space after <br> survive full and inline writes."""
     from plugin.writer.get_document_content import GetDocumentContent
 
-    rows = (
-        "Alpha before.",
-        "Sig line\n",
-        "\n",
-        "one \n two KEY",
-        "Two trail\n\n",
-        "Omega after.",
-    )
+    rows = ("Alpha before.", "Sig line\n", "\n", "one \n two KEY", "Two trail\n\n", "Omega after.")
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
 
@@ -5648,9 +4780,7 @@ def test_line_break_shapes_survive_write_back_uno(ctx: Any, doc: Any) -> None:
     assert body_texts(text) == list(rows)
 
     reset_body(doc, ctx, "Alpha one two three.")
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="Alpha", content="<b>Alpha</b><br/> x"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="Alpha", content="<b>Alpha</b><br/> x")
     assert res.get("status") == "ok", res
     assert body_texts(text) == ["Alpha\n x one two three."]
 
@@ -5669,25 +4799,13 @@ def test_inline_write_that_imports_nothing_fails_and_rolls_back_uno(ctx: Any, do
     assert res.get("code") == "HTML_IMPORT_FAILED", res
     assert body_texts(text) == ["The quick brown fox."]
 
-    res_after = tool.execute(
-        tctx,
-        target="search",
-        old_content="quick",
-        position="after",
-        content="<title>very</title>",
-    )
+    res_after = tool.execute(tctx, target="search", old_content="quick", position="after", content="<title>very</title>")
     assert res_after.get("status") == "error", res_after
     assert res_after.get("code") == "HTML_IMPORT_FAILED", res_after
     assert body_texts(text) == ["The quick brown fox."]
 
     # Negative case: inline content with no visible plain text (e.g. a point bookmark) still succeeds.
-    res_bm = tool.execute(
-        tctx,
-        target="search",
-        old_content="quick",
-        position="after",
-        content='<a id="bm1"></a>',
-    )
+    res_bm = tool.execute(tctx, target="search", old_content="quick", position="after", content='<a id="bm1"></a>')
     assert res_bm.get("status") == "ok", res_bm
     assert doc.getBookmarks().hasByName("bm1")
 
@@ -5722,19 +4840,11 @@ def test_run_writer_mutation_with_optional_review_import_error_rolls_back_uno(ct
 @with_native_doc("writer")
 def test_bare_ampersand_in_tabbed_paragraph_keeps_raw_text_uno(ctx: Any, doc: Any) -> None:
     tctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="full_document",
-        content="<p>AT&T\tInc.</p>",
-    )
+    res = ApplyDocumentContent().execute(tctx, target="full_document", content="<p>AT&T\tInc.</p>")
     assert res.get("status") == "ok", res
     assert body_texts(doc.getText()) == ["AT&T\tInc."]
 
-    res_bm = ApplyDocumentContent().execute(
-        tctx,
-        target="full_document",
-        content='<p><a id="bm1"></a>M&A</p>',
-    )
+    res_bm = ApplyDocumentContent().execute(tctx, target="full_document", content='<p><a id="bm1"></a>M&A</p>')
     assert res_bm.get("status") == "ok", res_bm
     assert body_texts(doc.getText()) == ["M&A"]
 
@@ -5786,26 +4896,13 @@ def test_bookmarked_heading_rewrite_keeps_bold_and_italic_uno(ctx: Any, doc: Any
             bm.setName(bookmark_name)
             text.insertTextContent(bm_cur, bm, True)
 
-        res = tool.execute(
-            tctx,
-            target="search",
-            old_content=heading,
-            content=rewritten,
-        )
+        res = tool.execute(tctx, target="search", old_content=heading, content=rewritten)
         assert res.get("status") == "ok", res
         assert body_texts(text) == [rewritten]
 
         para0 = body_paragraphs(text)[0]
-        bold_texts = [
-            p.getString()
-            for p in iter_elements(para0.createEnumeration())
-            if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0
-        ]
-        italic_texts = [
-            p.getString()
-            for p in iter_elements(para0.createEnumeration())
-            if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharPosture") == ITALIC
-        ]
+        bold_texts = [p.getString() for p in iter_elements(para0.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharWeight") == 150.0]
+        italic_texts = [p.getString() for p in iter_elements(para0.createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getPropertyValue("CharPosture") == ITALIC]
         assert bold_texts == ["IMPORTANT"], (bookmark_name, bold_texts)
         assert italic_texts == ["terms"], (bookmark_name, italic_texts)
         if bookmark_name is not None:
@@ -5831,15 +4928,7 @@ def test_style_fill_not_stamped_or_made_direct_on_block_replace_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
 
     def _seed() -> None:
-        seed_styled_body(
-            doc,
-            [
-                ("Standard", "Lead one"),
-                ("FillProbe", "Mid two"),
-                ("FillProbe", "Tail three"),
-                ("Standard", "After four"),
-            ],
-        )
+        seed_styled_body(doc, [("Standard", "Lead one"), ("FillProbe", "Mid two"), ("FillProbe", "Tail three"), ("Standard", "After four")])
 
     def _body_paras() -> list[Any]:
         paras: list[Any] = []
@@ -5855,12 +4944,7 @@ def test_style_fill_not_stamped_or_made_direct_on_block_replace_uno(ctx, doc):
     _seed()
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = tool.execute(
-            tctx,
-            target="search",
-            old_content="one\nMid two\nTail three",
-            content="<p>NEW A</p><p>NEW M</p><p>NEW B</p>",
-        )
+        res = tool.execute(tctx, target="search", old_content="one\nMid two\nTail three", content="<p>NEW A</p><p>NEW M</p><p>NEW B</p>")
         assert res.get("status") == "ok", res
 
         by_text = {str(p.getString() or ""): p for p in _body_paras()}
@@ -5881,12 +4965,7 @@ def test_style_fill_not_stamped_or_made_direct_on_block_replace_uno(ctx, doc):
 
     # Untracked partial block replace inside a FillProbe paragraph: imported blocks have no fill.
     _seed()
-    res_untracked = tool.execute(
-        tctx,
-        target="search",
-        old_content="two",
-        content="<p>NEW A</p><p>NEW M</p><p>NEW B</p>",
-    )
+    res_untracked = tool.execute(tctx, target="search", old_content="two", content="<p>NEW A</p><p>NEW M</p><p>NEW B</p>")
     assert res_untracked.get("status") == "ok", res_untracked
     by_text_untracked = {str(p.getString() or ""): p for p in _body_paras()}
     for name in ("NEW M", "NEW B"):
@@ -5895,9 +4974,7 @@ def test_style_fill_not_stamped_or_made_direct_on_block_replace_uno(ctx, doc):
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_stamped_style_and_direct_para_props_cleared_on_insert_and_mapped_replace_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_stamped_style_and_direct_para_props_cleared_on_insert_and_mapped_replace_uno(ctx: Any, doc: Any) -> None:
     """Style-borne and direct target paragraph props are not stamped onto inserted or mapped paragraphs."""
 
     text = doc.getText()
@@ -5934,22 +5011,13 @@ def test_stamped_style_and_direct_para_props_cleared_on_insert_and_mapped_replac
     cur = text.createTextCursor()
     cur.gotoEnd(False)
     doc.getCurrentController().select(cur)
-    res = tool.execute(
-        tctx, target="selection", content='<p data-lo-style="Textbody">Inserted body.</p>'
-    )
+    res = tool.execute(tctx, target="selection", content='<p data-lo-style="Textbody">Inserted body.</p>')
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["Styled lead.", "Inserted body."]
     inserted = paras[1]
     assert inserted.getPropertyValue("ParaStyleName") == "Text body"
-    for prop in (
-        "ParaTabStops",
-        "ParaWidows",
-        "ParaOrphans",
-        "ParaSplit",
-        "ParaIsHyphenation",
-        "ParaContextMargin",
-    ):
+    for prop in ("ParaTabStops", "ParaWidows", "ParaOrphans", "ParaSplit", "ParaIsHyphenation", "ParaContextMargin"):
         assert inserted.getPropertyState(prop).value != "DIRECT_VALUE", prop
 
     # 2. Direct target props on Alpha are cleared on mapped Charlie (both same-style and style-changed).
@@ -5960,28 +5028,16 @@ def test_stamped_style_and_direct_para_props_cleared_on_insert_and_mapped_replac
     p0.setPropertyValue("ParaOrphans", 3)
     p0.setPropertyValue("ParaIsHyphenation", True)
 
-    res2 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.\nCharlie.",
-        content='<p data-lo-style="Textbody">Alpha updated.</p><p data-lo-style="Textbody">Charlie updated.</p>',
-    )
+    res2 = tool.execute(tctx, target="search", old_content="Alpha.\nCharlie.", content='<p data-lo-style="Textbody">Alpha updated.</p><p data-lo-style="Textbody">Charlie updated.</p>')
     assert res2.get("status") == "ok", res2
     paras = body_paragraphs(text)
-    assert [(t.Position, t.Alignment.value) for t in paras[0].getPropertyValue("ParaTabStops")] == [
-        (2000, "LEFT")
-    ]
+    assert [(t.Position, t.Alignment.value) for t in paras[0].getPropertyValue("ParaTabStops")] == [(2000, "LEFT")]
     assert paras[0].getPropertyValue("ParaWidows") == 4
     for prop in ("ParaTabStops", "ParaWidows", "ParaOrphans", "ParaIsHyphenation"):
         assert paras[1].getPropertyState(prop).value != "DIRECT_VALUE", prop
 
     # Style-changed Charlie also drops Alpha's stamped direct tab stop.
-    res3 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha updated.\nCharlie updated.",
-        content='<p data-lo-style="Textbody">Alpha two.</p><h2 data-lo-style="Heading2">Charlie head.</h2>',
-    )
+    res3 = tool.execute(tctx, target="search", old_content="Alpha updated.\nCharlie updated.", content='<p data-lo-style="Textbody">Alpha two.</p><h2 data-lo-style="Heading2">Charlie head.</h2>')
     assert res3.get("status") == "ok", res3
     paras = body_paragraphs(text)
     assert paras[1].getPropertyValue("ParaStyleName") == "Heading 2"
@@ -5990,9 +5046,7 @@ def test_stamped_style_and_direct_para_props_cleared_on_insert_and_mapped_replac
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(ctx: Any, doc: Any) -> None:
     """An untracked partial write starting at paragraph start clears end-paragraph direct props from earlier new blocks."""
 
     text = doc.getText()
@@ -6047,9 +5101,7 @@ def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(
     # props and shows Text body's own values; the tail keeps Bravo's props.
     text_body = doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body")
     _seed_and_select(p0_left=400)
-    res3 = tool.execute(
-        tctx, target="selection", content="<p>New A1.</p><p>New A2.</p><p>New Bravo </p>"
-    )
+    res3 = tool.execute(tctx, target="selection", content="<p>New A1.</p><p>New A2.</p><p>New Bravo </p>")
     assert res3.get("status") == "ok", res3
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["New A1.", "New A2.", "New Bravo tail."]
@@ -6059,9 +5111,7 @@ def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(
     for prop in ("ParaLeftMargin", "ParaTabStops", "ParaWidows"):
         assert paras[1].getPropertyState(prop).value != "DIRECT_VALUE", prop
     assert abs(int(paras[1].getPropertyValue("ParaLeftMargin")) - int(text_body.getPropertyValue("ParaLeftMargin"))) <= 5
-    assert [t.Position for t in paras[1].getPropertyValue("ParaTabStops")] == [
-        t.Position for t in text_body.getPropertyValue("ParaTabStops")
-    ]
+    assert [t.Position for t in paras[1].getPropertyValue("ParaTabStops")] == [t.Position for t in text_body.getPropertyValue("ParaTabStops")]
     assert paras[1].getPropertyValue("ParaWidows") == text_body.getPropertyValue("ParaWidows")
     assert paras[2].getPropertyValue("ParaWidows") == 4
     assert abs(int(paras[2].getPropertyValue("ParaLeftMargin")) - 1500) <= 5
@@ -6080,18 +5130,10 @@ def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(
     end_cur.goLeft(len("tail."), False)
     sel.gotoRange(end_cur.getStart(), True)
     doc.getCurrentController().select(sel)
-    res4 = tool.execute(
-        tctx,
-        target="selection",
-        content="<p>three updated.</p><p>Inserted middle.</p><p>four </p>",
-    )
+    res4 = tool.execute(tctx, target="selection", content="<p>three updated.</p><p>Inserted middle.</p><p>four </p>")
     assert res4.get("status") == "ok", res4
     paras = body_paragraphs(text)
-    assert [p.getString() for p in paras] == [
-        "Clause three updated.",
-        "Inserted middle.",
-        "four tail.",
-    ]
+    assert [p.getString() for p in paras] == ["Clause three updated.", "Inserted middle.", "four tail."]
     for prop in ("ParaAdjust", "ParaTopMargin", "ParaBottomMargin"):
         assert paras[1].getPropertyState(prop).value != "DIRECT_VALUE", prop
     assert int(paras[1].getPropertyValue("ParaAdjust")) == int(text_body.getPropertyValue("ParaAdjust"))
@@ -6101,9 +5143,7 @@ def test_untracked_partial_write_from_para_start_does_not_stamp_end_props_uno(
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(ctx: Any, doc: Any) -> None:
     """Unmapped paragraphs on whole and partial writes drop stamped props and show style values."""
 
     text = doc.getText()
@@ -6149,12 +5189,7 @@ def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(
 
     # 1. Untracked whole search 2 -> 3: paras[0] keeps Alpha's props; paras[1] and paras[2] show style values.
     _seed()
-    res1 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.\nCharlie.",
-        content="<p>A1.</p><p>A2.</p><p>C.</p>",
-    )
+    res1 = tool.execute(tctx, target="search", old_content="Alpha.\nCharlie.", content="<p>A1.</p><p>A2.</p><p>C.</p>")
     assert res1.get("status") == "ok", res1
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["A1.", "A2.", "C."]
@@ -6164,12 +5199,7 @@ def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(
 
     # 2. Untracked whole 1 -> 2 with explicit data-lo-para: explicit wins while other stamped props clear.
     _seed()
-    res2 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.",
-        content='<p>A1.</p><p data-lo-para="text-align:justify">A2.</p>',
-    )
+    res2 = tool.execute(tctx, target="search", old_content="Alpha.", content='<p>A1.</p><p data-lo-para="text-align:justify">A2.</p>')
     assert res2.get("status") == "ok", res2
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["A1.", "A2.", "Charlie."]
@@ -6183,12 +5213,7 @@ def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(
     _seed()
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res3 = tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha.\nCharlie.",
-            content="<p>A1.</p><p>A2.</p><p>C.</p>",
-        )
+        res3 = tool.execute(tctx, target="search", old_content="Alpha.\nCharlie.", content="<p>A1.</p><p>A2.</p><p>C.</p>")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res3.get("status") == "ok", res3
@@ -6214,11 +5239,7 @@ def test_unmapped_paragraphs_take_style_values_on_whole_and_partial_writes_uno(
     doc.getCurrentController().select(sel)
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res4 = tool.execute(
-            tctx,
-            target="selection",
-            content="<p>pha one.</p><p>Mid.</p><p>Char</p>",
-        )
+        res4 = tool.execute(tctx, target="selection", content="<p>pha one.</p><p>Mid.</p><p>Char</p>")
     finally:
         doc.setPropertyValue("RecordChanges", False)
     assert res4.get("status") == "ok", res4
@@ -6250,12 +5271,7 @@ def test_display_formula_keeps_centering_on_centered_host_uno(ctx: Any, doc: Any
     p0 = body_paragraphs(text)[0]
     p0.setPropertyToDefault("ParaAdjust")
     p0.setPropertyValue("ParaAdjust", PARA_ADJUST_CENTER)
-    res1 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.",
-        content="<p>Intro</p><p>$$x+1$$</p>",
-    )
+    res1 = tool.execute(tctx, target="search", old_content="Alpha.", content="<p>Intro</p><p>$$x+1$$</p>")
     assert res1.get("status") == "ok", res1
     formula_para = body_paragraphs(text)[1]
     assert int(formula_para.getPropertyValue("ParaAdjust")) == 3
@@ -6267,12 +5283,7 @@ def test_display_formula_keeps_centering_on_centered_host_uno(ctx: Any, doc: Any
     for p in paras:
         p.setPropertyToDefault("ParaAdjust")
     paras[0].setPropertyValue("ParaAdjust", PARA_ADJUST_CENTER)
-    res2 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.\nBravo.",
-        content="<p>Intro</p><p>$$x+1$$</p>",
-    )
+    res2 = tool.execute(tctx, target="search", old_content="Alpha.\nBravo.", content="<p>Intro</p><p>$$x+1$$</p>")
     assert res2.get("status") == "ok", res2
     formula_para2 = body_paragraphs(text)[1]
     assert int(formula_para2.getPropertyValue("ParaAdjust")) == 3
@@ -6283,12 +5294,7 @@ def test_display_formula_keeps_centering_on_centered_host_uno(ctx: Any, doc: Any
     p0 = body_paragraphs(text)[0]
     p0.setPropertyToDefault("ParaAdjust")
     p0.setPropertyValue("ParaAdjust", PARA_ADJUST_CENTER)
-    res3 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.",
-        content="<p>Intro</p><p>More</p>",
-    )
+    res3 = tool.execute(tctx, target="search", old_content="Alpha.", content="<p>Intro</p><p>More</p>")
     assert res3.get("status") == "ok", res3
     plain_para = body_paragraphs(text)[1]
     assert plain_para.getPropertyState("ParaAdjust").value != "DIRECT_VALUE"
@@ -6321,9 +5327,7 @@ def _assert_end_para_props(para: Any) -> None:
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_partial_write_ending_mid_para_keeps_end_direct_props_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_partial_write_ending_mid_para_keeps_end_direct_props_uno(ctx: Any, doc: Any) -> None:
     """Recorded partial writes ending mid-paragraph preserve the end paragraph's direct props on Accept and Reject."""
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
@@ -6334,10 +5338,7 @@ def test_recorded_partial_write_ending_mid_para_keeps_end_direct_props_uno(
         _seed_end_para_props(body_paragraphs(text)[1])
 
     for mode in ("selection", "search"):
-        for resolve, expected_texts in (
-            (accept_all_changes, ["AlNew Alpha.", "New Bravo tail."]),
-            (reject_all_changes, ["Alpha clause.", "Bravo tail."]),
-        ):
+        for resolve, expected_texts in ((accept_all_changes, ["AlNew Alpha.", "New Bravo tail."]), (reject_all_changes, ["Alpha clause.", "Bravo tail."])):
             _seed()
             with review_mode("record"):
                 if mode == "selection":
@@ -6348,16 +5349,9 @@ def test_recorded_partial_write_ending_mid_para_keeps_end_direct_props_uno(
                     end_cur.goLeft(len("tail."), False)
                     sel.gotoRange(end_cur.getStart(), True)
                     doc.getCurrentController().select(sel)
-                    res = tool.execute(
-                        tctx, target="selection", content="<p>New Alpha.</p><p>New Bravo </p>"
-                    )
+                    res = tool.execute(tctx, target="selection", content="<p>New Alpha.</p><p>New Bravo </p>")
                 else:
-                    res = tool.execute(
-                        tctx,
-                        target="search",
-                        old_content="pha clause.\nBravo ",
-                        content="<p>New Alpha.</p><p>New Bravo </p>",
-                    )
+                    res = tool.execute(tctx, target="search", old_content="pha clause.\nBravo ", content="<p>New Alpha.</p><p>New Bravo </p>")
             assert res.get("status") == "ok", (mode, res)
             resolve(doc, ctx)
             paras = body_paragraphs(text)
@@ -6378,33 +5372,19 @@ def _write_from_para_start(doc: Any, tctx: Any, mode: str, content: str) -> dict
         sel.gotoRange(end_cur.getStart(), True)
         doc.getCurrentController().select(sel)
         return ApplyDocumentContent().execute(tctx, target="selection", content=content)
-    return ApplyDocumentContent().execute(
-        tctx,
-        target="search",
-        old_content="Alpha clause.\nBravo ",
-        content=content,
-    )
+    return ApplyDocumentContent().execute(tctx, target="search", old_content="Alpha clause.\nBravo ", content=content)
 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_partial_write_from_para_start_keeps_end_direct_props_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_partial_write_from_para_start_keeps_end_direct_props_uno(ctx: Any, doc: Any) -> None:
     """Recorded partial writes from a paragraph start keep the end paragraph's direct props."""
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
     seed_texts = ["Alpha clause.", "Bravo tail.", "Charlie."]
 
     def _seed() -> None:
-        seed_styled_body(
-            doc,
-            [
-                ("Text body", "Alpha clause."),
-                ("Quotations", "Bravo tail."),
-                ("Text body", "Charlie."),
-            ],
-        )
+        seed_styled_body(doc, [("Text body", "Alpha clause."), ("Quotations", "Bravo tail."), ("Text body", "Charlie.")])
         paras = body_paragraphs(text)
         paras[0].setPropertyValue("ParaLeftMargin", 700)
         paras[0].setPropertyValue("ParaWidows", 3)
@@ -6415,16 +5395,10 @@ def test_recorded_partial_write_from_para_start_keeps_end_direct_props_uno(
         assert abs(int(para.getPropertyValue("ParaLeftMargin")) - 700) <= 5
         assert para.getPropertyValue("ParaWidows") == 3
 
-    contents = (
-        ("<p>New Alpha.</p><p>New Bravo </p>", ["New Alpha.", "New Bravo tail.", "Charlie."], True),
-        ("<p>Only </p>", ["Only tail.", "Charlie."], False),
-    )
+    contents = (("<p>New Alpha.</p><p>New Bravo </p>", ["New Alpha.", "New Bravo tail.", "Charlie."], True), ("<p>Only </p>", ["Only tail.", "Charlie."], False))
     for mode in ("selection", "search"):
         for content, accept_texts, two_block in contents:
-            for resolve, expected in (
-                (accept_all_changes, accept_texts),
-                (reject_all_changes, seed_texts),
-            ):
+            for resolve, expected in ((accept_all_changes, accept_texts), (reject_all_changes, seed_texts)):
                 _seed()
                 with review_mode("record"):
                     res = _write_from_para_start(doc, tctx, mode, content)
@@ -6456,18 +5430,8 @@ def test_recorded_partial_write_from_para_start_bookmark_on_first_para_uno(ctx: 
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
     for mode in ("selection", "search"):
-        for resolve, want_texts, want_mark in (
-            (accept_all_changes, ["New Alpha.", "New Bravo tail.", "Charlie."], "New Alpha."),
-            (reject_all_changes, ["Alpha clause.", "Bravo tail.", "Charlie."], "Alpha clause.\n"),
-        ):
-            seed_styled_body(
-                doc,
-                [
-                    ("Text body", "Alpha clause."),
-                    ("Quotations", "Bravo tail."),
-                    ("Text body", "Charlie."),
-                ],
-            )
+        for resolve, want_texts, want_mark in ((accept_all_changes, ["New Alpha.", "New Bravo tail.", "Charlie."], "New Alpha."), (reject_all_changes, ["Alpha clause.", "Bravo tail.", "Charlie."], "Alpha clause.\n")):
+            seed_styled_body(doc, [("Text body", "Alpha clause."), ("Quotations", "Bravo tail."), ("Text body", "Charlie.")])
             clear_bookmarks(doc)
             paras = body_paragraphs(text)
             add_range_bookmark(doc, text, paras[0].getStart(), paras[0].getEnd(), "bmP0")
@@ -6483,9 +5447,7 @@ def test_recorded_partial_write_from_para_start_bookmark_on_first_para_uno(ctx: 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_partial_write_from_para_start_restores_first_layout_when_end_has_no_direct_props_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_partial_write_from_para_start_restores_first_layout_when_end_has_no_direct_props_uno(ctx: Any, doc: Any) -> None:
     """A partial write from a paragraph start restores the first paragraph's layout onto the first new paragraph when the end paragraph has none.
 
     The import lands in the end paragraph. With no direct properties there, the first new
@@ -6497,11 +5459,7 @@ def test_partial_write_from_para_start_restores_first_layout_when_end_has_no_dir
     tool = ApplyDocumentContent()
     text_body = doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body")
     style_left = int(text_body.getPropertyValue("ParaLeftMargin"))
-    seed_paras = [
-        ("Text body", "Alpha clause."),
-        ("Text body", "Bravo tail."),
-        ("Text body", "Charlie."),
-    ]
+    seed_paras = [("Text body", "Alpha clause."), ("Text body", "Bravo tail."), ("Text body", "Charlie.")]
     seed_texts = ["Alpha clause.", "Bravo tail.", "Charlie."]
     accepted = ["One.", "Two.", "Bravo2 tail.", "Charlie."]
     content = "<p>One.</p><p>Two.</p><p>Bravo2 </p>"
@@ -6511,24 +5469,15 @@ def test_partial_write_from_para_start_restores_first_layout_when_end_has_no_dir
         body_paragraphs(text)[0].setPropertyValue("ParaLeftMargin", 700)
 
     def _write() -> dict[str, Any]:
-        return tool.execute(
-            tctx,
-            target="search",
-            old_content="Alpha clause.\nBravo ",
-            content=content,
-        )
+        return tool.execute(tctx, target="search", old_content="Alpha clause.\nBravo ", content=content)
 
     def _assert_accepted() -> None:
         paras = body_paragraphs(text)
         texts = [p.getString() for p in paras]
         assert texts == accepted, texts
-        assert abs(int(paras[0].getPropertyValue("ParaLeftMargin")) - 700) <= 5, (
-            paras[0].getPropertyValue("ParaLeftMargin"),
-        )
+        assert abs(int(paras[0].getPropertyValue("ParaLeftMargin")) - 700) <= 5, (paras[0].getPropertyValue("ParaLeftMargin"),)
         assert paras[1].getPropertyState("ParaLeftMargin").value != "DIRECT_VALUE"
-        assert abs(int(paras[1].getPropertyValue("ParaLeftMargin")) - style_left) <= 5, (
-            paras[1].getPropertyValue("ParaLeftMargin"),
-        )
+        assert abs(int(paras[1].getPropertyValue("ParaLeftMargin")) - style_left) <= 5, (paras[1].getPropertyValue("ParaLeftMargin"),)
         assert paras[2].getPropertyState("ParaLeftMargin").value != "DIRECT_VALUE"
 
     _seed()
@@ -6576,11 +5525,7 @@ def test_recorded_full_document_keeps_cell_paragraph_styles_uno(ctx: Any, doc: A
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="full_document",
-            content="<p>Before</p><table><tr><td>One</td><th>Two</th></tr></table><p>After</p>",
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content="<p>Before</p><table><tr><td>One</td><th>Two</th></tr></table><p>After</p>")
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
     finally:
@@ -6589,10 +5534,7 @@ def test_recorded_full_document_keeps_cell_paragraph_styles_uno(ctx: Any, doc: A
     tables = doc.getTextTables()
     assert tables.getCount() == 1
     new_tbl = tables.getByIndex(0)
-    styles = [
-        body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName")
-        for name in ("A1", "B1")
-    ]
+    styles = [body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName") for name in ("A1", "B1")]
     assert styles == ["Standard", "Table Heading"], styles
 
 
@@ -6629,18 +5571,13 @@ def test_second_recorded_full_document_keeps_cell_paragraph_styles_uno(ctx: Any,
     tables = doc.getTextTables()
     assert tables.getCount() == 1
     new_tbl = tables.getByIndex(0)
-    styles = [
-        body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName")
-        for name in ("A1", "B1")
-    ]
+    styles = [body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName") for name in ("A1", "B1")]
     assert styles == ["Standard", "Standard"], styles
 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_full_document_over_leading_table_keeps_cell_paragraph_styles_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_full_document_over_leading_table_keeps_cell_paragraph_styles_uno(ctx: Any, doc: Any) -> None:
     """A recorded full_document write over a leading table does not double-count it."""
     body = doc.getText()
     body.setString("After")
@@ -6668,18 +5605,13 @@ def test_recorded_full_document_over_leading_table_keeps_cell_paragraph_styles_u
     tables = doc.getTextTables()
     assert tables.getCount() == 1
     new_tbl = tables.getByIndex(0)
-    styles = [
-        body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName")
-        for name in ("A1", "B1")
-    ]
+    styles = [body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName") for name in ("A1", "B1")]
     assert styles == ["Standard", "Standard"], styles
 
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_recorded_full_document_over_table_only_document_keeps_cell_paragraph_styles_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_recorded_full_document_over_table_only_document_keeps_cell_paragraph_styles_uno(ctx: Any, doc: Any) -> None:
     """A recorded full_document write over a table-only document keeps cell paragraph styles."""
     body = doc.getText()
     body.setString("")
@@ -6707,10 +5639,7 @@ def test_recorded_full_document_over_table_only_document_keeps_cell_paragraph_st
     tables = doc.getTextTables()
     assert tables.getCount() == 1
     new_tbl = tables.getByIndex(0)
-    styles = [
-        body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName")
-        for name in ("A1", "B1")
-    ]
+    styles = [body_paragraphs(new_tbl.getCellByName(name))[0].getPropertyValue("ParaStyleName") for name in ("A1", "B1")]
     assert styles == ["Standard", "Standard"], styles
 
 
@@ -6748,17 +5677,7 @@ def test_recorded_full_document_skips_cell_styles_when_shape_changes_uno(ctx: An
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            tool_ctx,
-            target="full_document",
-            content=(
-                "<p>Before</p>"
-                "<table><tr><td><p>Body</p></td></tr></table>"
-                "<p>Mid</p>"
-                "<table><tr><td>New</td></tr><tr><td>Head</td></tr><tr><td>Body</td></tr></table>"
-                "<p>After</p>"
-            ),
-        )
+        res = ApplyDocumentContent().execute(tool_ctx, target="full_document", content=("<p>Before</p><table><tr><td><p>Body</p></td></tr></table><p>Mid</p><table><tr><td>New</td></tr><tr><td>Head</td></tr><tr><td>Body</td></tr></table><p>After</p>"))
         assert res.get("status") == "ok", res
         accept_all_changes(doc, ctx)
     finally:
@@ -6776,9 +5695,7 @@ def test_recorded_full_document_skips_cell_styles_when_shape_changes_uno(ctx: An
 
 @native_test
 @with_native_doc("writer", reuse=False)
-def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(
-    ctx: Any, doc: Any
-) -> None:
+def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(ctx: Any, doc: Any) -> None:
     """Copied host borders/OutlineLevel clear on later paragraphs, while explicit border and page break survive."""
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
@@ -6795,12 +5712,7 @@ def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(
     p0.setPropertyValue("LeftBorder", border)
     p0.setPropertyValue("BreakType", PAGE_BEFORE)
 
-    res = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.",
-        content='<p>First</p><p style="border-left: 2pt solid #000000; page-break-before: always">Second</p>',
-    )
+    res = tool.execute(tctx, target="search", old_content="Alpha.", content='<p>First</p><p style="border-left: 2pt solid #000000; page-break-before: always">Second</p>')
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["First", "Second"]
@@ -6813,12 +5725,7 @@ def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(
     paras = body_paragraphs(text)
     paras[0].setPropertyValue("LeftBorder", border)
     paras[0].setPropertyValue("OutlineLevel", 2)
-    res2 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.\nBravo.",
-        content="<p>First.</p><p>Second.</p>",
-    )
+    res2 = tool.execute(tctx, target="search", old_content="Alpha.\nBravo.", content="<p>First.</p><p>Second.</p>")
     assert res2.get("status") == "ok", res2
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["First.", "Second."]
@@ -6832,12 +5739,7 @@ def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(
     p0 = body_paragraphs(text)[0]
     p0.setPropertyValue("LeftBorder", border)
     p0.setPropertyValue("OutlineLevel", 2)
-    res3 = tool.execute(
-        tctx,
-        target="search",
-        old_content="Alpha.",
-        content="<p>First.</p><p>Unmapped.</p>",
-    )
+    res3 = tool.execute(tctx, target="search", old_content="Alpha.", content="<p>First.</p><p>Unmapped.</p>")
     assert res3.get("status") == "ok", res3
     paras = body_paragraphs(text)
     assert [p.getString() for p in paras] == ["First.", "Unmapped."]
@@ -6847,22 +5749,10 @@ def test_host_borders_and_outline_do_not_leak_and_explicit_break_survives_uno(
     assert paras[1].getPropertyState("OutlineLevel").value != "DIRECT_VALUE"
 
 
-_LEADING_TABLE_HTML = (
-    "<table><tr><td>T</td></tr></table>"
-    '<p data-lo-style="Textbody">B</p>'
-    '<p data-lo-style="Textbody">C</p>'
-)
+_LEADING_TABLE_HTML = '<table><tr><td>T</td></tr></table><p data-lo-style="Textbody">B</p><p data-lo-style="Textbody">C</p>'
 
 
-def _seed_leading_table_hosts(
-    doc: Any,
-    *,
-    count: int = 3,
-    prefix: bool = False,
-    suffix: bool = False,
-    old_table: bool = False,
-    h2_page_break: bool = False,
-) -> None:
+def _seed_leading_table_hosts(doc: Any, *, count: int = 3, prefix: bool = False, suffix: bool = False, old_table: bool = False, h2_page_break: bool = False) -> None:
     """Seed Text body hosts H1 (RIGHT), H2 (CENTER, margin 2000), H3 (margin 1000)."""
     rows: list[tuple[str, str]] = []
     if prefix:
@@ -6896,9 +5786,7 @@ def test_leading_imported_table_keeps_paragraph_slots_uno(ctx: Any, doc: Any) ->
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    default_adjust = int(
-        doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body").getPropertyValue("ParaAdjust")
-    )
+    default_adjust = int(doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body").getPropertyValue("ParaAdjust"))
 
     # 1. full_document over 3 hosts: T takes H1's slot, B takes H2, C takes H3.
     _seed_leading_table_hosts(doc, count=3)
@@ -6979,9 +5867,7 @@ def test_recorded_leading_imported_table_keeps_paragraph_slots_uno(ctx: Any, doc
     text = doc.getText()
     tctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
-    default_adjust = int(
-        doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body").getPropertyValue("ParaAdjust")
-    )
+    default_adjust = int(doc.getStyleFamilies().getByName("ParagraphStyles").getByName("Text body").getPropertyValue("ParaAdjust"))
 
     _seed_leading_table_hosts(doc, count=3, prefix=True, suffix=True)
     with review_mode("record"):
@@ -7009,19 +5895,14 @@ def test_recorded_leading_imported_table_keeps_paragraph_slots_uno(ctx: Any, doc
 @native_test
 def test_imported_heading_keeps_style_bottom_margin_uno(ctx: Any) -> None:
     """Plain imported headings keep their style's bottom margin, while explicit data-lo-para wins."""
-    cases = (
-        ("<h1>Definitions</h1><h2>New sub</h2>", [("Definitions", 0), ("New sub", 0)]),
-        ('<h1 data-lo-para="margin-bottom:0.499cm">Definitions</h1>', [("Definitions", 499)]),
-    )
+    cases = (("<h1>Definitions</h1><h2>New sub</h2>", [("Definitions", 0), ("New sub", 0)]), ('<h1 data-lo-para="margin-bottom:0.499cm">Definitions</h1>', [("Definitions", 499)]))
     for html, expected in cases:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             path = Path(folder) / "word_legal_headings.docx"
             write_word_legal_headings(path)
             with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path)), reuse=False) as doc:
                 tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-                res = ApplyDocumentContent().execute(
-                    tool_ctx, target="search", old_content="Definitions", content=html
-                )
+                res = ApplyDocumentContent().execute(tool_ctx, target="search", old_content="Definitions", content=html)
                 assert res.get("status") == "ok", res
                 fam = doc.getStyleFamilies().getByName("ParagraphStyles")
                 by_text = {p.getString(): p for p in body_paragraphs(doc.getText())}
@@ -7045,9 +5926,7 @@ def test_mid_paragraph_block_search_keeps_host_half_cm_bottom_margin_uno(ctx: An
     assert int(head.getPropertyValue("ParaBottomMargin")) == 499
 
     tctx = native_writer_tool_context(doc, ctx)
-    res = ApplyDocumentContent().execute(
-        tctx, target="search", old_content="target", content="<p>A</p><p>B</p>"
-    )
+    res = ApplyDocumentContent().execute(tctx, target="search", old_content="target", content="<p>A</p><p>B</p>")
     assert res.get("status") == "ok", res
     paras = body_paragraphs(text)
     assert len(paras) == 2, [p.getString() for p in paras]

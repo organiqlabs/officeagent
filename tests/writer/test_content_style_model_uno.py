@@ -33,6 +33,7 @@ def _para_style_names(doc):
 
 # --- Read path: named styles -> compact data-lo-style tokens ---------------
 
+
 @native_test
 @with_native_doc("writer")
 def test_read_named_styles_emit_compact_tokens_uno(ctx, doc):
@@ -99,13 +100,12 @@ def test_read_order_survives_table_uno(ctx, doc):
 
 # --- Write path: apply_content honors compact data-lo-style -------
 
+
 @native_test
 @with_native_doc("writer")
 def test_write_compact_token_applies_uno(ctx, doc):
     """Compact tokens drive the paragraph style; 'Heading2' resolves to UNO 'Heading 2'."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Caption">cap</p>\n<p data-lo-style="Heading2">head</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Caption">cap</p>\n<p data-lo-style="Heading2">head</p>')
     assert res.get("status") == "ok", res
     names = _para_style_names(doc)
     assert "Caption" in names, names
@@ -115,13 +115,10 @@ def test_write_compact_token_applies_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_write_compact_heading1_resolves_to_spaced_uno(ctx, doc):
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Heading1">title</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Heading1">title</p>')
     assert res.get("status") == "ok", res
     text = doc.getText()
-    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", \
-        _para_style_names(doc)
+    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", _para_style_names(doc)
 
 
 @native_test
@@ -130,39 +127,30 @@ def test_write_compact_heading1_resolves_to_spaced_uno(ctx, doc):
 def test_write_compact_textbody_resolves_to_spaced_uno(ctx, doc):
     """Regression: the compact token 'Textbody' (LO name 'Text body', lowercase b) must resolve
     to the real UNO 'Text body' — NOT fall back to Standard. Guards the prompt/code contract."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Textbody">body text</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Textbody">body text</p>')
     assert res.get("status") == "ok", res
     text = doc.getText()
-    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Text body", \
-        _para_style_names(doc)
+    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Text body", _para_style_names(doc)
 
 
 @native_test
 @with_native_doc("writer")
 def test_write_spaced_form_still_works_uno(ctx, doc):
     """Back-compat: an agent that passes the spaced UNO name still resolves correctly."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Heading 1">title</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Heading 1">title</p>')
     assert res.get("status") == "ok", res
     text = doc.getText()
-    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", \
-        _para_style_names(doc)
+    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", _para_style_names(doc)
 
 
 @native_test
 @with_native_doc("writer")
 def test_write_preserves_inline_override_uno(ctx, doc):
     """Applying the named style must not wipe the inline char override the import laid down."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Heading1">title <span style="color: #ff0000">red</span></p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Heading1">title <span style="color: #ff0000">red</span></p>')
     assert res.get("status") == "ok", res
     text = doc.getText()
-    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", \
-        _para_style_names(doc)
+    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", _para_style_names(doc)
     found_red = False
     for para in body_paragraphs(text):
         pe = para.createEnumeration()
@@ -180,16 +168,11 @@ def test_write_preserves_inline_override_uno(ctx, doc):
 @with_native_doc("writer")
 @roundtrip
 def test_write_unknown_token_falls_back_to_standard_uno(ctx, doc):
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="NoSuchStyleXYZ">x</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="NoSuchStyleXYZ">x</p>')
     assert res.get("status") == "ok", res
     assert "Standard" in _para_style_names(doc), _para_style_names(doc)
     warnings = res.get("warnings") or []
-    assert any(
-        w.get("code") == "STYLE_NOT_FOUND" and "NoSuchStyleXYZ" in w.get("message", "")
-        for w in warnings
-    ), warnings
+    assert any(w.get("code") == "STYLE_NOT_FOUND" and "NoSuchStyleXYZ" in w.get("message", "") for w in warnings), warnings
 
 
 @native_test
@@ -221,9 +204,7 @@ def test_read_write_round_trip_uno(ctx, doc):
 def test_write_div_wrapper_does_not_desync_styles_uno(ctx, doc):
     """A <div> is a transparent container: it must not consume a positional style slot, so an
     off-contract wrapper does not shift styles onto the wrong paragraphs."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<div><p data-lo-style="Heading1">first</p><p data-lo-style="Caption">second</p></div>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<div><p data-lo-style="Heading1">first</p><p data-lo-style="Caption">second</p></div>')
     assert res.get("status") == "ok", res
     text = doc.getText()
     pairs = [(el.getPropertyValue("ParaStyleName"), el.getString()) for el in body_paragraphs(text)]
@@ -247,26 +228,17 @@ def test_write_ambiguous_token_falls_back_to_standard_uno(ctx, doc):
             fam.insertByName(name, st)
             created.append(name)
     try:
-        res_exact = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document",
-            content='<h1 data-lo-style="Heading 1">h</h1><p data-lo-style="Heading1">lit</p>')
+        res_exact = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<h1 data-lo-style="Heading 1">h</h1><p data-lo-style="Heading1">lit</p>')
         assert res_exact.get("status") == "ok", res_exact
         assert _para_pairs(doc) == [("Heading 1", "h"), ("Heading1", "lit")]
 
-        res_ambig = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="full_document",
-            content='<p data-lo-style="AB">x</p>')
+        res_ambig = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="AB">x</p>')
         assert res_ambig.get("status") == "ok", res_ambig
         text = doc.getText()
         applied = text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName")
         assert applied == "Standard", "ambiguous token resolved to %r instead of Standard" % applied
         warnings = res_ambig.get("warnings") or []
-        assert any(
-            w.get("code") == "AMBIGUOUS_NAME"
-            and "'A B'" in w.get("message", "")
-            and "'A  B'" in w.get("message", "")
-            for w in warnings
-        ), warnings
+        assert any(w.get("code") == "AMBIGUOUS_NAME" and "'A B'" in w.get("message", "") and "'A  B'" in w.get("message", "") for w in warnings), warnings
     finally:
         for name in created:
             if fam.hasByName(name):
@@ -277,13 +249,10 @@ def test_write_ambiguous_token_falls_back_to_standard_uno(ctx, doc):
 @with_native_doc("writer")
 def test_write_data_lo_style_with_math_uno(ctx, doc):
     """A compact token must apply even when the paragraph contains math (math import branch)."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Heading1">Equation \\(x^2\\) here</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Heading1">Equation \\(x^2\\) here</p>')
     assert res.get("status") == "ok", res
     text = doc.getText()
-    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", \
-        _para_style_names(doc)
+    assert text.createTextCursorByRange(text.getStart()).getPropertyValue("ParaStyleName") == "Heading 1", _para_style_names(doc)
 
 
 @native_test
@@ -293,9 +262,7 @@ def test_write_then_read_recovers_token_via_fodt_uno(ctx, doc):
     """THE round-trip proof: writing a paragraph makes the StarWriter import stamp direct char
     props, so on re-export the paragraph is an autostyle whose XHTML CSS matches no named rule
     (the wall). The flat-ODF parent map recovers the real style name on re-read."""
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="full_document",
-        content='<p data-lo-style="Caption">just a caption</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="full_document", content='<p data-lo-style="Caption">just a caption</p>')
     assert res.get("status") == "ok", res
     content = fmt.document_to_content(doc, ctx, scope="full")
     # The token survives only through the flat-ODF parent map.
@@ -321,9 +288,7 @@ def test_write_blank_beginning_applies_heading1_uno(ctx, doc):
     """Blank doc + target=beginning + styled HTML → first para is Heading 1."""
     text = doc.getText()
     text.setString("")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="beginning",
-        content=['<p data-lo-style="Heading1">Intro</p>', '<p>body</p>'])
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="beginning", content=['<p data-lo-style="Heading1">Intro</p>', "<p>body</p>"])
     assert res.get("status") == "ok", res
     pairs = _para_pairs(doc)
     assert pairs, pairs
@@ -347,9 +312,7 @@ def test_write_beginning_styles_new_heading_keeps_existing_body_uno(ctx, doc):
     except Exception:
         _baseline.setPropertyValue("ParaStyleName", "Standard")
     body_style = _baseline.getPropertyValue("ParaStyleName")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="beginning",
-        content=['<p data-lo-style="Heading1">Title</p>'])
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="beginning", content=['<p data-lo-style="Heading1">Title</p>'])
     assert res.get("status") == "ok", res
     pairs = _para_pairs(doc)
     title = next(((s, t) for s, t in pairs if "Title" in t), None)
@@ -371,9 +334,7 @@ def test_write_end_styles_new_paras_keeps_existing_body_uno(ctx, doc):
     _baseline.gotoStart(False)
     _baseline.gotoEnd(True)
     _baseline.setPropertyValue("ParaStyleName", "Standard")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="end",
-        content=['<p data-lo-style="Caption">CAPX para</p>', '<p data-lo-style="Heading2">HEADX para</p>'])
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="end", content=['<p data-lo-style="Caption">CAPX para</p>', '<p data-lo-style="Heading2">HEADX para</p>'])
     assert res.get("status") == "ok", res
     pairs = _para_pairs(doc)
     existing = next(((s, t) for s, t in pairs if t.startswith("Existing line")), None)
@@ -398,9 +359,7 @@ def test_write_search_does_not_restyle_surrounding_text_uno(ctx, doc):
     _baseline.gotoStart(False)
     _baseline.gotoEnd(True)
     _baseline.setPropertyValue("ParaStyleName", "Standard")
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="MARKER",
-        content=['<p data-lo-style="Caption">CAPX</p>', '<p data-lo-style="Heading2">HEADX</p>'])
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="MARKER", content=['<p data-lo-style="Caption">CAPX</p>', '<p data-lo-style="Heading2">HEADX</p>'])
     assert res.get("status") == "ok", res
     assert "warning" not in res
     assert "warnings" in res
@@ -441,9 +400,7 @@ def test_write_search_whole_paragraph_applies_heading2_uno(ctx, doc):
     """Whole-paragraph search replace: Heading 2 applies; neighbor paragraphs stay Standard."""
     _setup_three_paragraphs(doc)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="Replace me",
-        content='<p data-lo-style="Heading2">New heading</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content='<p data-lo-style="Heading2">New heading</p>')
     assert res.get("status") == "ok", res
     assert "warning" not in res, res.get("warning")
     pairs = _para_pairs(doc)
@@ -463,9 +420,7 @@ def test_write_search_whole_paragraph_applies_data_lo_para_uno(ctx, doc):
     _setup_three_paragraphs(doc)
 
     content = '<p data-lo-para="margin-left:2cm; text-align:center; background-color:#ffe4c4; font-size:17pt">New para</p>'
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content)
     assert res.get("status") == "ok", res
     assert "warnings" not in res, res
     run = next(iter_elements(_para_by_text(doc, "New para").createEnumeration()))
@@ -498,9 +453,7 @@ def test_write_selection_whole_paragraph_applies_heading2_uno(ctx, doc):
     """Whole-paragraph selection replace: Heading 2 applies; neighbor paragraphs stay Standard."""
     _setup_three_paragraphs(doc, select_middle=True)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="selection",
-        content='<p data-lo-style="Heading2">New heading</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content='<p data-lo-style="Heading2">New heading</p>')
     assert res.get("status") == "ok", res
     assert "warning" not in res, res.get("warning")
     pairs = _para_pairs(doc)
@@ -520,9 +473,7 @@ def test_write_selection_whole_paragraph_applies_data_lo_para_uno(ctx, doc):
     _setup_three_paragraphs(doc, select_middle=True)
 
     content = '<p data-lo-para="margin-left:2cm; text-align:center; background-color:#ffe4c4; font-size:17pt">New para</p>'
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="selection", content=content
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content=content)
     assert res.get("status") == "ok", res
     assert "warnings" not in res, res
     run = next(iter_elements(_para_by_text(doc, "New para").createEnumeration()))
@@ -565,9 +516,7 @@ def test_write_selection_partial_paragraph_warns_and_skips_style_uno(ctx, doc):
     cur.goRight(len("MARKER"), True)
     doc.getCurrentController().select(cur)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="selection",
-        content='<p data-lo-style="Heading2">New heading</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content='<p data-lo-style="Heading2">New heading</p>')
     assert res.get("status") == "ok", res
     assert "warning" not in res
     assert "warnings" in res
@@ -592,26 +541,15 @@ def test_write_search_partial_match_skips_data_lo_para_uno(ctx, doc):
     text.insertString(cur, "Replace me tail", False)
 
     content = '<p data-lo-para="margin-left:2cm; text-align:center; background-color:#ffe4c4">New para</p>'
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content)
     assert res.get("status") == "ok", res
     assert "warnings" in res
     codes = [w["code"] for w in res["warnings"]]
     assert "STYLE_IGNORED_PARTIAL_MATCH" not in codes
     assert res["warnings"] == [
-        {
-            "code": "PARA_IGNORED_PARTIAL_MATCH",
-            "message": "data-lo-para property 'margin-left' was not applied because the replaced range does not cover a whole paragraph",
-        },
-        {
-            "code": "PARA_IGNORED_PARTIAL_MATCH",
-            "message": "data-lo-para property 'text-align' was not applied because the replaced range does not cover a whole paragraph",
-        },
-        {
-            "code": "PARA_IGNORED_PARTIAL_MATCH",
-            "message": "data-lo-para property 'background-color' was not applied because the replaced range does not cover a whole paragraph",
-        },
+        {"code": "PARA_IGNORED_PARTIAL_MATCH", "message": "data-lo-para property 'margin-left' was not applied because the replaced range does not cover a whole paragraph"},
+        {"code": "PARA_IGNORED_PARTIAL_MATCH", "message": "data-lo-para property 'text-align' was not applied because the replaced range does not cover a whole paragraph"},
+        {"code": "PARA_IGNORED_PARTIAL_MATCH", "message": "data-lo-para property 'background-color' was not applied because the replaced range does not cover a whole paragraph"},
     ]
 
     enum = doc.getText().createEnumeration()
@@ -630,12 +568,7 @@ def test_write_search_partial_match_warns_data_lo_list_only_uno(ctx, doc):
     cur.setPropertyValue("ParaStyleName", "Standard")
     text.insertString(cur, "MARKER tail", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="MARKER",
-        content='<ol><li data-lo-list="Numbering 123">Item</li></ol>',
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="MARKER", content='<ol><li data-lo-list="Numbering 123">Item</li></ol>')
     assert res.get("status") == "ok", res
     assert "warnings" in res
     diag = res["warnings"][0]
@@ -671,16 +604,9 @@ def test_write_search_whole_paragraph_recording_applies_style_uno(ctx, doc):
 
     def _para_props(needle):
         p = _para_by_text(doc, needle)
-        return (
-            p.getPropertyValue("ParaLeftMargin"),
-            p.getPropertyValue("ParaAdjust"),
-            p.getPropertyValue("FillColor"),
-        )
+        return (p.getPropertyValue("ParaLeftMargin"), p.getPropertyValue("ParaAdjust"), p.getPropertyValue("FillColor"))
 
-    content = (
-        '<p data-lo-style="Heading2" '
-        'data-lo-para="margin-left:2cm; text-align:center; background-color:#ffe4c4">New heading</p>'
-    )
+    content = '<p data-lo-style="Heading2" data-lo-para="margin-left:2cm; text-align:center; background-color:#ffe4c4">New heading</p>'
     _seed()
     seed_before = _para_props("Keep before")
     seed_mid = _para_props("Replace me")
@@ -688,9 +614,7 @@ def test_write_search_whole_paragraph_recording_applies_style_uno(ctx, doc):
 
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Replace me",
-            content=content)
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content)
         assert res.get("status") == "ok", res
         assert not res.get("warnings"), res
         rl_types = []
@@ -704,11 +628,7 @@ def test_write_search_whole_paragraph_recording_applies_style_uno(ctx, doc):
     accept_all_changes(doc, ctx)
 
     pairs = _para_pairs(doc)
-    assert pairs == [
-        ("Standard", "Keep before"),
-        ("Heading 2", "New heading"),
-        ("Standard", "Keep after"),
-    ], pairs
+    assert pairs == [("Standard", "Keep before"), ("Heading 2", "New heading"), ("Standard", "Keep after")], pairs
     p2 = _para_by_text(doc, "New heading")
     assert p2.getPropertyValue("ParaAdjust") == 3
     assert 1990 <= p2.getPropertyValue("ParaLeftMargin") <= 2010
@@ -719,19 +639,13 @@ def test_write_search_whole_paragraph_recording_applies_style_uno(ctx, doc):
     _seed()
     doc.setPropertyValue("RecordChanges", True)
     try:
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx), target="search", old_content="Replace me",
-            content=content)
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Replace me", content=content)
         assert res.get("status") == "ok", res
     finally:
         doc.setPropertyValue("RecordChanges", False)
 
     reject_all_changes(doc, ctx)
-    assert _para_pairs(doc) == [
-        ("Standard", "Keep before"),
-        ("Standard", "Replace me"),
-        ("Standard", "Keep after"),
-    ]
+    assert _para_pairs(doc) == [("Standard", "Keep before"), ("Standard", "Replace me"), ("Standard", "Keep after")]
     assert _para_props("Keep before") == seed_before
     assert _para_props("Replace me") == seed_mid
     assert _para_props("Keep after") == seed_after
@@ -758,9 +672,7 @@ def test_write_search_all_matches_mixed_whole_and_partial_uno(ctx, doc):
     cur.setPropertyValue("ParaStyleName", "Standard")
     text.insertString(cur, "Keep after", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx), target="search", old_content="Target", all_matches=True,
-        content='<p data-lo-style="Heading2">Replacement</p>')
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="Target", all_matches=True, content='<p data-lo-style="Heading2">Replacement</p>')
     assert res.get("status") == "ok", res
     assert res.get("replaced_count") == 2, res
     assert "warning" not in res
@@ -805,12 +717,7 @@ def test_partial_match_suggested_call_replay_uno(ctx, doc):
     cur.setPropertyValue("ParaStyleName", "Standard")
     text.insertString(cur, "Keep after", False)
 
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        target="search",
-        old_content="TARGET",
-        content='<p data-lo-style="Heading2">Replacement</p>',
-    )
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="TARGET", content='<p data-lo-style="Heading2">Replacement</p>')
     assert res.get("status") == "ok", res
     assert "warnings" in res
     assert "warning" not in res
@@ -826,6 +733,7 @@ def test_partial_match_suggested_call_replay_uno(ctx, doc):
     assert suggested["arguments"]["style"] == "Heading 2"
     assert suggested["arguments"]["case_sensitive"] is True
     from tests.framework.suggested_call_access import assert_valid_suggested_call
+
     assert_valid_suggested_call(suggested)
 
     # Replay the suggested call against LibreOffice
@@ -865,12 +773,7 @@ def test_partial_match_suggested_call_replay_recorded_uno(ctx, doc):
     originals = _para_pairs(doc)
     try:
         doc.setPropertyValue("RecordChanges", True)
-        res = ApplyDocumentContent().execute(
-            native_writer_tool_context(doc, ctx),
-            target="search",
-            old_content="TARGET",
-            content='<p data-lo-style="Heading2">Replacement</p>',
-        )
+        res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content="TARGET", content='<p data-lo-style="Heading2">Replacement</p>')
         assert res.get("status") == "ok", res
         diag = res["warnings"][0]
         assert diag["code"] == "STYLE_IGNORED_PARTIAL_MATCH"
@@ -896,17 +799,8 @@ def test_partial_match_suggested_call_replay_recorded_uno(ctx, doc):
 @with_native_doc("writer")
 @roundtrip
 def test_full_document_write_with_nbsp_block_keeps_following_styles_uno(ctx, doc):
-    html = (
-        '<p data-lo-style="Standard">A</p>'
-        '<p data-lo-style="Standard">\xa0</p>'
-        '<p data-lo-style="Quotations">B</p>'
-        '<p data-lo-style="Standard">C</p>'
-    )
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=html,
-        target="full_document",
-    )
+    html = '<p data-lo-style="Standard">A</p><p data-lo-style="Standard">\xa0</p><p data-lo-style="Quotations">B</p><p data-lo-style="Standard">C</p>'
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=html, target="full_document")
     assert res["status"] == "ok", res
     assert _para_style_names(doc) == ["Standard", "Standard", "Quotations", "Standard"]
 
@@ -915,64 +809,24 @@ def test_full_document_write_with_nbsp_block_keeps_following_styles_uno(ctx, doc
 @with_native_doc("writer")
 @roundtrip
 def test_full_document_write_with_empty_block_keeps_following_styles_uno(ctx, doc):
-    html = (
-        '<p data-lo-style="Standard">A</p>'
-        '<p data-lo-style="Textbody"></p>'
-        '<h1 data-lo-style="Heading1">H</h1>'
-        '<p data-lo-style="Quotations">Q</p>'
-        '<p data-lo-style="Standard">Z</p>'
-    )
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=html,
-        target="full_document",
-    )
+    html = '<p data-lo-style="Standard">A</p><p data-lo-style="Textbody"></p><h1 data-lo-style="Heading1">H</h1><p data-lo-style="Quotations">Q</p><p data-lo-style="Standard">Z</p>'
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=html, target="full_document")
     assert res["status"] == "ok", res
-    assert _para_pairs(doc) == [
-        ("Standard", "A"),
-        ("Heading 1", "H"),
-        ("Quotations", "Q"),
-        ("Standard", "Z"),
-    ]
+    assert _para_pairs(doc) == [("Standard", "A"), ("Heading 1", "H"), ("Quotations", "Q"), ("Standard", "Z")]
 
 
 @native_test
 @with_native_doc("writer")
 def test_plain_round_trip_with_hr_and_nested_list_keeps_styles_uno(ctx, doc):
     """Plain import and round-trip of HTML with <hr> and a nested list keeps every paragraph's style."""
-    html = (
-        '<p data-lo-style="Heading1">Title</p>'
-        '<hr>'
-        '<p data-lo-style="Textbody">Intro</p>'
-        '<ul>'
-        '<li data-lo-style="Textbody">Outer'
-        '<ul><li data-lo-style="Quotations">Inner</li></ul>'
-        '</li>'
-        '</ul>'
-        '<p data-lo-style="Heading2">After</p>'
-    )
-    res = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=html,
-        target="full_document",
-    )
+    html = '<p data-lo-style="Heading1">Title</p><hr><p data-lo-style="Textbody">Intro</p><ul><li data-lo-style="Textbody">Outer<ul><li data-lo-style="Quotations">Inner</li></ul></li></ul><p data-lo-style="Heading2">After</p>'
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=html, target="full_document")
     assert res["status"] == "ok", res
-    expected = [
-        ("Heading 1", "Title"),
-        ("Horizontal Line", ""),
-        ("Text body", "Intro"),
-        ("Text body", "Outer"),
-        ("Quotations", "Inner"),
-        ("Heading 2", "After"),
-    ]
+    expected = [("Heading 1", "Title"), ("Horizontal Line", ""), ("Text body", "Intro"), ("Text body", "Outer"), ("Quotations", "Inner"), ("Heading 2", "After")]
     assert _para_pairs(doc) == expected
 
     exported = fmt.document_to_content(doc, ctx, scope="full")
-    res2 = ApplyDocumentContent().execute(
-        native_writer_tool_context(doc, ctx),
-        content=exported,
-        target="full_document",
-    )
+    res2 = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=exported, target="full_document")
     assert res2["status"] == "ok", res2
     pairs = _para_pairs(doc)
     assert pairs == expected, (pairs, exported)
@@ -983,31 +837,15 @@ def test_plain_round_trip_with_hr_and_nested_list_keeps_styles_uno(ctx, doc):
 @roundtrip
 def test_hr_in_empty_container_and_blockquote_table_keep_styles_uno(ctx, doc):
     """<hr> in an empty block and <table> in a blockquote/list must not shift following styles."""
-    html_hr = (
-        '<p><hr></p>'
-        '<blockquote><hr><p data-lo-style="Quotations">q</p></blockquote>'
-        '<h1 data-lo-style="Heading1">After</h1>'
-    )
+    html_hr = '<p><hr></p><blockquote><hr><p data-lo-style="Quotations">q</p></blockquote><h1 data-lo-style="Heading1">After</h1>'
     res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=html_hr, target="full_document")
     assert res["status"] == "ok", res
-    assert _para_pairs(doc) == [
-        ("Horizontal Line", ""),
-        ("Horizontal Line", ""),
-        ("Quotations", "q"),
-        ("Heading 1", "After"),
-    ]
+    assert _para_pairs(doc) == [("Horizontal Line", ""), ("Horizontal Line", ""), ("Quotations", "q"), ("Heading 1", "After")]
 
-    html_table = (
-        '<blockquote><table><tr><td>cell</td></tr></table>'
-        '<p data-lo-style="Quotations">x</p></blockquote>'
-        '<h1 data-lo-style="Heading1">After</h1>'
-    )
+    html_table = '<blockquote><table><tr><td>cell</td></tr></table><p data-lo-style="Quotations">x</p></blockquote><h1 data-lo-style="Heading1">After</h1>'
     res2 = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), content=html_table, target="full_document")
     assert res2["status"] == "ok", res2
-    assert _para_pairs(doc) == [
-        ("Quotations", "x"),
-        ("Heading 1", "After"),
-    ]
+    assert _para_pairs(doc) == [("Quotations", "x"), ("Heading 1", "After")]
 
 
 @native_test
@@ -1158,16 +996,7 @@ def test_name_map_paragraph_styles_roundtrip_uno(ctx, doc):
     cur = text.createTextCursor()
     cur.gotoStart(False)
 
-    rows = [
-        ("Heading 1", "Chapter One"),
-        ("Boxed Note", "Boxed first."),
-        ("Boxed Note", "Boxed second."),
-        ("Titre", "Ascii prefix."),
-        ("Titre Été", "Non ascii styled."),
-        ("Art.25.Text", "Dotted hex."),
-        ("Art%Text", "Percent hex."),
-        ("P1", "Named P1 para."),
-    ]
+    rows = [("Heading 1", "Chapter One"), ("Boxed Note", "Boxed first."), ("Boxed Note", "Boxed second."), ("Titre", "Ascii prefix."), ("Titre Été", "Non ascii styled."), ("Art.25.Text", "Dotted hex."), ("Art%Text", "Percent hex."), ("P1", "Named P1 para.")]
     for idx, (style_name, para_text) in enumerate(rows):
         if idx:
             text.insertControlCharacter(cur, 0, False)
@@ -1189,7 +1018,7 @@ def test_name_map_paragraph_styles_roundtrip_uno(ctx, doc):
     assert 'data-lo-style="Art.25.Text"' in exported, exported
     assert 'data-lo-style="Art%Text"' in exported, exported
     assert 'data-lo-style="P1"' in exported, exported
-    assert 'font-weight:bold' in exported, exported
+    assert "font-weight:bold" in exported, exported
 
     tctx = native_writer_tool_context(doc, ctx)
     res = ApplyDocumentContent().execute(tctx, target="full_document", content=exported)
@@ -1258,10 +1087,7 @@ def test_name_map_sections_and_bookmark_xrefs_roundtrip_uno(ctx, doc):
     assert res.get("status") == "ok", res
     warnings = res.get("warnings") or []
     assert not any(w.get("code") == "LINK_TARGET_NOT_FOUND" for w in warnings), warnings
-    assert sorted(doc.getTextSections().getElementNames()) == sorted(sec_names), (
-        list(doc.getTextSections().getElementNames()),
-        exported,
-    )
+    assert sorted(doc.getTextSections().getElementNames()) == sorted(sec_names), (list(doc.getTextSections().getElementNames()), exported)
 
 
 @native_test
@@ -1271,25 +1097,14 @@ def test_write_unknown_data_lo_list_is_warned_uno(ctx, doc):
     tctx = native_writer_tool_context(doc, ctx)
     doc.getText().setString("Intro.")
 
-    res = ApplyDocumentContent().execute(
-        tctx,
-        target="end",
-        content='<ol><li><p data-lo-list="NoSuchList">z</p></li></ol>',
-    )
+    res = ApplyDocumentContent().execute(tctx, target="end", content='<ol><li><p data-lo-list="NoSuchList">z</p></li></ol>')
     assert res.get("status") == "ok", res
     warnings = res.get("warnings") or []
-    assert any(
-        w.get("code") == "STYLE_NOT_FOUND" and "data-lo-list='NoSuchList'" in w.get("message", "")
-        for w in warnings
-    ), warnings
+    assert any(w.get("code") == "STYLE_NOT_FOUND" and "data-lo-list='NoSuchList'" in w.get("message", "") for w in warnings), warnings
     para_z = _para_by_text(doc, "z")
     assert para_z.getPropertyValue("NumberingStyleName") != "NoSuchList"
 
-    ctrl = ApplyDocumentContent().execute(
-        tctx,
-        target="end",
-        content='<ol><li><p data-lo-list="Numbering 123">ok-item</p></li></ol>',
-    )
+    ctrl = ApplyDocumentContent().execute(tctx, target="end", content='<ol><li><p data-lo-list="Numbering 123">ok-item</p></li></ol>')
     assert ctrl.get("status") == "ok", ctrl
     assert not (ctrl.get("warnings") or []), ctrl
     para_ok = _para_by_text(doc, "ok-item")

@@ -11,6 +11,7 @@ from plugin.framework.client.base_provider_shim import BaseProviderShim
 from plugin.framework.client.google_shim import GoogleShim
 from plugin.tests.testing_utils import MockContext
 
+
 @pytest.fixture
 def mock_ctx():
     return MockContext()
@@ -18,11 +19,7 @@ def mock_ctx():
 
 def test_google_get_shim_returns_google_shim(mock_ctx):
     """Verify that LlmClient with Google config resolves to GoogleShim (subclass of BaseProviderShim)."""
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-key",
-        "model": "gemini-2.0-flash",
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-key", "model": "gemini-2.0-flash"}
     client = LlmClient(config, mock_ctx)
     shim = client._get_shim()
     assert isinstance(shim, GoogleShim)
@@ -31,25 +28,10 @@ def test_google_get_shim_returns_google_shim(mock_ctx):
 
 def test_google_chat_request_openai_format(mock_ctx):
     """Verify that GoogleShim uses the base chat builder at /v1beta/openai/chat/completions."""
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-gemini-key",
-        "model": "gemini-2.0-flash",
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-gemini-key", "model": "gemini-2.0-flash"}
     client = LlmClient(config, mock_ctx)
-    messages = [
-        {"role": "user", "content": "What is the weather?"},
-    ]
-    tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "get_weather",
-                "description": "Get weather",
-                "parameters": {"type": "object", "properties": {"location": {"type": "string"}}}
-            }
-        }
-    ]
+    messages = [{"role": "user", "content": "What is the weather?"}]
+    tools = [{"type": "function", "function": {"name": "get_weather", "description": "Get weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}}}}]
 
     method, path, body, headers = client.make_chat_request(messages, tools=tools)
     assert method == "POST"
@@ -65,10 +47,7 @@ def test_google_chat_request_openai_format(mock_ctx):
 
 def test_google_image_completion(mock_ctx):
     """Verify that GoogleShim builds native Google image requests."""
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-key",
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-key"}
     client = LlmClient(config, mock_ctx)
     shim = client._get_shim()
     assert isinstance(shim, GoogleShim)
@@ -125,19 +104,10 @@ def test_google_image_completion(mock_ctx):
 
 def test_google_gemini_image_edit_sends_inline_data(mock_ctx):
     """Gemini image models edit via generateContent inlineData, not a prompt-only body."""
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-key",
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-key"}
     client = LlmClient(config, mock_ctx)
     shim = client._get_shim()
-    method, path, body, headers = shim.build_image_request(
-        "make it dusk",
-        model="gemini-2.5-flash-image",
-        width=1024,
-        height=1024,
-        source_image="abc123",
-    )
+    method, path, body, headers = shim.build_image_request("make it dusk", model="gemini-2.5-flash-image", width=1024, height=1024, source_image="abc123")
     assert path == "/v1beta/models/gemini-2.5-flash-image:generateContent"
     data = json.loads(body.decode("utf-8"))
     parts = data["contents"][0]["parts"]
@@ -148,20 +118,11 @@ def test_google_gemini_image_edit_sends_inline_data(mock_ctx):
 
 def test_google_imagen_rejects_edit(mock_ctx):
     """Imagen :predict cannot take a source image; refuse rather than generate a new picture."""
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-key",
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-key"}
     client = LlmClient(config, mock_ctx)
     shim = client._get_shim()
     with pytest.raises(ValueError, match="Imagen models cannot edit"):
-        shim.build_image_request(
-            "make it dusk",
-            model="imagen-4.0-generate-001",
-            width=1024,
-            height=1024,
-            source_image="abc123",
-        )
+        shim.build_image_request("make it dusk", model="imagen-4.0-generate-001", width=1024, height=1024, source_image="abc123")
 
 
 def test_google_model_id_prefix_case_and_image_size(mock_ctx):
@@ -203,11 +164,7 @@ def test_google_parse_image_responses(mock_ctx):
     assert shim.parse_image_responses(data_imagen) == ["img_b64_1"]
 
     # Gemini multimodal format
-    data_multimodal = {
-        "candidates": [{
-            "content": {"parts": [{"inlineData": {"data": "img_b64_2", "mimeType": "image/png"}}]}
-        }]
-    }
+    data_multimodal = {"candidates": [{"content": {"parts": [{"inlineData": {"data": "img_b64_2", "mimeType": "image/png"}}]}}]}
     assert shim.parse_image_responses(data_multimodal) == ["img_b64_2"]
     assert shim.parse_image_responses(["nope"]) == []
 
@@ -224,10 +181,7 @@ def test_google_openai_auth_resolution():
     """Verify auth resolution for Google Gemini endpoints produces Bearer header."""
     from plugin.framework.client.auth import resolve_auth_for_config, build_auth_headers
 
-    auth_info = resolve_auth_for_config({
-        "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "api_key": "test-key-123",
-    })
+    auth_info = resolve_auth_for_config({"endpoint": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key": "test-key-123"})
     assert auth_info["provider"] == "google"
     assert auth_info["header_style"] == "bearer"
 
@@ -236,34 +190,14 @@ def test_google_openai_auth_resolution():
 
 
 def test_google_tool_format():
-    config = {
-        "endpoint": "https://generativelanguage.googleapis.com",
-        "api_key": "test-key",
-        "model": "gemini-2.0-flash",
-        "provider": "google"
-    }
+    config = {"endpoint": "https://generativelanguage.googleapis.com", "api_key": "test-key", "model": "gemini-2.0-flash", "provider": "google"}
     ctx = MockContext()
     client = LlmClient(config, ctx)
     client.resolve_auth = MagicMock(return_value={"provider": "google", "api_key": "test-key"})
     shim = GoogleShim(client)
 
     messages = [{"role": "user", "content": "What's the weather?"}]
-    tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "get_weather",
-                "description": "Get the weather",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "location": {"type": "string"}
-                    },
-                    "required": ["location"]
-                }
-            }
-        }
-    ]
+    tools = [{"type": "function", "function": {"name": "get_weather", "description": "Get the weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}}}]
 
     method, path, body, headers = shim.build_chat_request(messages, max_tokens=512, temperature=0.5, tools=tools, stream=False, model_name="gemini-2.0-flash", response_format=None)
     data = json.loads(body)
@@ -284,15 +218,7 @@ def test_gemini_shim_inline_data():
     client = LlmClient({"endpoint": "https://generativelanguage.googleapis.com", "model": "gemini-1.5-flash"}, ctx)
     shim = GoogleShim(client)
 
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "Describe this"},
-                {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA"}},
-            ],
-        }
-    ]
+    messages = [{"role": "user", "content": [{"type": "text", "text": "Describe this"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA"}}]}]
 
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth") as mock_auth:
         mock_auth.return_value = {"api_key": "fake_key", "provider": "google"}
@@ -302,10 +228,7 @@ def test_gemini_shim_inline_data():
         content = data["messages"][0]["content"]
         assert len(content) == 2
         assert content[0] == {"type": "text", "text": "Describe this"}
-        assert content[1] == {
-            "type": "image_url",
-            "image_url": {"url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA"},
-        }
+        assert content[1] == {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA"}}
 
 
 if __name__ == "__main__":

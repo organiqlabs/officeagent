@@ -74,9 +74,7 @@ def apply_enhancement_project(doc: Any, project_path: Path) -> dict[str, Any]:
                 failures.append(f"slide {idx} transition: {exc}")
                 log.warning("apply enhancement transition failed on slide %s: %s", idx, exc)
     if failures:
-        payload = format_error_payload(
-            ToolExecutionError("Failed to apply enhancement: " + "; ".join(failures) + ".")
-        )
+        payload = format_error_payload(ToolExecutionError("Failed to apply enhancement: " + "; ".join(failures) + "."))
         payload["applied"] = applied
         payload["failed"] = len(failures)
         return payload

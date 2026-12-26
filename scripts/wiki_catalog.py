@@ -76,18 +76,9 @@ def list_wiki_pages(wiki_dir: Path) -> list[WikiPage]:
 
 def build_index_content(pages: list[WikiPage], today: str, *, docs_dir: Path | None) -> str:
     total = len(pages)
-    lines = [
-        "# Wiki Index",
-        "",
-        "> Content catalog. Every wiki page listed under its type with a one-line summary.",
-        "> Read this first to find relevant pages for any query.",
-        f"> Last updated: {today} | Total pages: {total}",
-    ]
+    lines = ["# Wiki Index", "", "> Content catalog. Every wiki page listed under its type with a one-line summary.", "> Read this first to find relevant pages for any query.", f"> Last updated: {today} | Total pages: {total}"]
     if docs_dir is not None:
-        lines.append(
-            f"> Repo sources: read markdown directly under `{docs_dir.name}/` "
-            f"(use `{docs_source_href('topic.md')}` in frontmatter — do not copy into `raw/articles/`)."
-        )
+        lines.append(f"> Repo sources: read markdown directly under `{docs_dir.name}/` (use `{docs_source_href('topic.md')}` in frontmatter — do not copy into `raw/articles/`).")
     lines.append("")
     for section in ("entities", "concepts", "comparisons", "queries"):
         lines.append(f"## {section.capitalize()}")
@@ -136,13 +127,7 @@ def prune_mirrors(wiki_dir: Path, report: Report, *, dry_run: bool) -> None:
             report.raw_removed += 1
 
 
-def run_ingest(
-    wiki_dir: Path,
-    docs_dir: Path | None,
-    *,
-    prune: bool,
-    dry_run: bool,
-) -> Report:
+def run_ingest(wiki_dir: Path, docs_dir: Path | None, *, prune: bool, dry_run: bool) -> Report:
     report = Report()
     today = date.today().isoformat()
 
@@ -163,10 +148,7 @@ def run_ingest(
     (wiki_dir / "index.md").write_text(content, encoding="utf-8")
     report.index_written = True
 
-    details = [
-        f"- Index: {len(pages)} wiki pages (entities/concepts/comparisons/queries)",
-        f"- Pruned mirrors: wiki={report.mirrors_removed}, raw/articles={report.raw_removed}",
-    ]
+    details = [f"- Index: {len(pages)} wiki pages (entities/concepts/comparisons/queries)", f"- Pruned mirrors: wiki={report.mirrors_removed}, raw/articles={report.raw_removed}"]
     if docs_dir is not None:
         details.append(f"- Canonical sources: `{docs_dir}` ({report.docs_files} .md files, not copied)")
     append_log(wiki_dir, today, "Index rebuild (Karpathy); docs/ used in place", details)
@@ -176,12 +158,7 @@ def run_ingest(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wiki", type=Path, required=True)
-    parser.add_argument(
-        "--src",
-        type=Path,
-        default=None,
-        help="Repo docs/ directory (canonical Layer 1; files are not copied)",
-    )
+    parser.add_argument("--src", type=Path, default=None, help="Repo docs/ directory (canonical Layer 1; files are not copied)")
     parser.add_argument("--prune-mirrors", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -196,10 +173,7 @@ def main() -> int:
         return 1
 
     report = run_ingest(wiki, src, prune=args.prune_mirrors, dry_run=args.dry_run)
-    print(
-        f"Done. wiki_pages={report.wiki_pages} docs_files={report.docs_files} "
-        f"pruned={report.mirrors_removed}/{report.raw_removed} index={report.index_written}"
-    )
+    print(f"Done. wiki_pages={report.wiki_pages} docs_files={report.docs_files} pruned={report.mirrors_removed}/{report.raw_removed} index={report.index_written}")
     return 0
 
 

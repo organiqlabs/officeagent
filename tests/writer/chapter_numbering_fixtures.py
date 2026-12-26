@@ -38,25 +38,11 @@ NUMBERING_NONE = 5
 #   Section Beta -> "1.2"
 #   Chapter Two -> "2"
 #   Section Gamma -> "2.1"
-CHAPTER_HEADING_FIXTURE = (
-    ("Heading 1", "Chapter One"),
-    ("Heading 2", "Section Alpha"),
-    ("Heading 3", "Subsection One"),
-    ("Heading 2", "Section Beta"),
-    ("Heading 1", "Chapter Two"),
-    ("Heading 2", "Section Gamma"),
-)
+CHAPTER_HEADING_FIXTURE = (("Heading 1", "Chapter One"), ("Heading 2", "Section Alpha"), ("Heading 3", "Subsection One"), ("Heading 2", "Section Beta"), ("Heading 1", "Chapter Two"), ("Heading 2", "Section Gamma"))
 
 # Expected labels when Chapter Numbering is ON with Suffix="" (discussion #876
 # style: "3.1" not "3.1."). With Suffix="." every label gains a trailing ".".
-EXPECTED_LABELS_SUFFIX_EMPTY = {
-    "Chapter One": "1",
-    "Section Alpha": "1.1",
-    "Subsection One": "1.1.1",
-    "Section Beta": "1.2",
-    "Chapter Two": "2",
-    "Section Gamma": "2.1",
-}
+EXPECTED_LABELS_SUFFIX_EMPTY = {"Chapter One": "1", "Section Alpha": "1.1", "Subsection One": "1.1.1", "Section Beta": "1.2", "Chapter Two": "2", "Section Gamma": "2.1"}
 
 
 def replace_chapter_numbering_level(rules, index: int, **updates) -> None:
@@ -65,16 +51,10 @@ def replace_chapter_numbering_level(rules, index: int, **updates) -> None:
     for prop in level:
         if prop.Name in updates:
             prop.Value = updates[prop.Name]
-    uno.invoke(
-        rules,
-        "replaceByIndex",
-        (index, uno.Any("[]com.sun.star.beans.PropertyValue", level)),
-    )
+    uno.invoke(rules, "replaceByIndex", (index, uno.Any("[]com.sun.star.beans.PropertyValue", level)))
 
 
-def enable_chapter_numbering(
-    doc, levels: int = 3, suffix: str = "", start_with: int | None = None
-) -> None:
+def enable_chapter_numbering(doc, levels: int = 3, suffix: str = "", start_with: int | None = None) -> None:
     """Turn Tools→Chapter Numbering ON for Heading 1..N.
 
     Keeps LO default ``ParentNumbering=10`` (include all upper levels) so
@@ -86,11 +66,7 @@ def enable_chapter_numbering(
     """
     rules = doc.getChapterNumberingRules()
     for i in range(levels):
-        updates = {
-            "NumberingType": NUMBERING_ARABIC,
-            "Suffix": suffix,
-            "Prefix": "",
-        }
+        updates = {"NumberingType": NUMBERING_ARABIC, "Suffix": suffix, "Prefix": ""}
         # Always write StartWith — leftover Writer reuse keeps the last
         # value (e.g. 3) across tests / sequential enable() calls.
         if i == 0:
@@ -106,9 +82,7 @@ def disable_chapter_numbering(doc) -> None:
     """
     rules = doc.getChapterNumberingRules()
     for i in range(rules.getCount()):
-        replace_chapter_numbering_level(
-            rules, i, NumberingType=NUMBERING_NONE, Suffix="", Prefix=""
-        )
+        replace_chapter_numbering_level(rules, i, NumberingType=NUMBERING_NONE, Suffix="", Prefix="")
 
 
 def insert_chapter_heading_fixture(doc, rows=CHAPTER_HEADING_FIXTURE) -> None:

@@ -15,18 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.acp.acp_backend import (
-    ACPBackend,
-    _AGENT_TERMINATED,
-    _ModelChoices,
-    _TurnStopped,
-    _is_terminated_banner,
-    _match_choice,
-    _model_choices,
-    _model_selection,
-    _split_cli_args,
-    _tool_stream_kind,
-)
+from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind
 from plugin.acp.acp_connection import ACPTimeoutError
 from plugin.acp.registry import ClaudeBackend, GrokBackend, HermesBackend, OpenCodeBackend, AntigravityBackend
 from plugin.framework.errors import ToolExecutionError
@@ -37,10 +26,7 @@ from plugin.version import EXTENSION_VERSION
 
 def _config_get(path="", args=""):
     def getter(key, default=None):
-        values = {
-            "agent_backend.path": path,
-            "agent_backend.args": args,
-        }
+        values = {"agent_backend.path": path, "agent_backend.args": args}
         return values.get(key, default)
 
     return getter
@@ -49,23 +35,10 @@ def _config_get(path="", args=""):
 class TestDefaultExtraArgs:
     """Default CLI args apply only when settings args are empty and the basename matches."""
 
-    @pytest.mark.parametrize(
-        "backend_cls,binary_path",
-        [
-            (HermesBackend, "/usr/bin/hermes"),
-            (OpenCodeBackend, "/usr/bin/opencode"),
-            (AntigravityBackend, "/usr/bin/agy"),
-            (GrokBackend, "/usr/bin/grok"),
-            (GrokBackend, "/usr/local/bin/grok-cli"),
-        ],
-    )
+    @pytest.mark.parametrize("backend_cls,binary_path", [(HermesBackend, "/usr/bin/hermes"), (OpenCodeBackend, "/usr/bin/opencode"), (AntigravityBackend, "/usr/bin/agy"), (GrokBackend, "/usr/bin/grok"), (GrokBackend, "/usr/local/bin/grok-cli")])
     def test_defaults_apply_when_settings_args_empty(self, backend_cls, binary_path):
         assert backend_cls.default_extra_args
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path=binary_path, args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path=binary_path, args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = backend_cls()
         assert backend._binary_path == binary_path
         assert backend._extra_args == list(backend_cls.default_extra_args)
@@ -81,20 +54,12 @@ class TestDefaultExtraArgs:
         ],
     )
     def test_settings_args_win(self, backend_cls, binary_path, settings_args, expected_args):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path=binary_path, args=settings_args)),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path=binary_path, args=settings_args)), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = backend_cls()
         assert backend._extra_args == expected_args
 
     def test_quoted_settings_arg_stays_one_entry(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="/usr/bin/hermes", args='--config "/tmp/my file.json"')),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="/usr/bin/hermes", args='--config "/tmp/my file.json"')), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = HermesBackend()
         assert len(backend._extra_args) == 2
         assert backend._extra_args[0] == "--config"
@@ -120,11 +85,7 @@ class TestDefaultExtraArgs:
         backend = HermesBackend.__new__(HermesBackend)
         backend._extra_args = ["--stale"]
         backend._binary_path = "/usr/bin/hermes"
-        with (
-            patch("plugin.framework.config.get_config", side_effect=RuntimeError("bad config")),
-            patch("shutil.which", return_value="/usr/bin/from-path"),
-            patch("os.path.isfile", return_value=False),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=RuntimeError("bad config")), patch("shutil.which", return_value="/usr/bin/from-path"), patch("os.path.isfile", return_value=False):
             with pytest.raises(RuntimeError, match="bad config"):
                 backend._load_config()
         assert backend._extra_args == ["--stale"]
@@ -137,70 +98,36 @@ class TestDefaultExtraArgs:
         backend._binary_path = None
 
         def getter(key, default=None):
-            values = {
-                "agent_backend.path": "/usr/bin/hermes",
-                "agent_backend.args": '--config "unterminated',
-            }
+            values = {"agent_backend.path": "/usr/bin/hermes", "agent_backend.args": '--config "unterminated'}
             return values.get(key, default)
 
-        with (
-            patch("plugin.framework.config.get_config", side_effect=getter),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/from-path") as which,
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=getter), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value="/usr/bin/from-path") as which:
             with pytest.raises(ValueError, match="unbalanced quote"):
                 backend._load_config()
         which.assert_not_called()
         assert backend._binary_path == "/usr/bin/hermes"
         assert backend._extra_args == []
 
-    @pytest.mark.parametrize(
-        "path, expected",
-        [
-            pytest.param("/opt/my-wrapper", "/opt/my-wrapper", id="test_hermes_unrelated_basename_skips_defaults"),
-            pytest.param("/usr/bin/hermes.sh", "/usr/bin/hermes.sh", id="test_non_windows_suffix_skips_defaults"),
-        ],
-    )
+    @pytest.mark.parametrize("path, expected", [pytest.param("/opt/my-wrapper", "/opt/my-wrapper", id="test_hermes_unrelated_basename_skips_defaults"), pytest.param("/usr/bin/hermes.sh", "/usr/bin/hermes.sh", id="test_non_windows_suffix_skips_defaults")])
     def test_hermes_unrelated_basename_skips_defaults(self, path, expected):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path=path, args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path=path, args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = HermesBackend()
         assert backend._binary_path == expected
         assert backend._extra_args == []
 
-    @pytest.mark.parametrize(
-        "backend_cls,binary",
-        [
-            (HermesBackend, "hermes"),
-            (OpenCodeBackend, "opencode"),
-            (AntigravityBackend, "agy"),
-            (GrokBackend, "grok"),
-            (GrokBackend, "grok-cli"),
-        ],
-    )
+    @pytest.mark.parametrize("backend_cls,binary", [(HermesBackend, "hermes"), (OpenCodeBackend, "opencode"), (AntigravityBackend, "agy"), (GrokBackend, "grok"), (GrokBackend, "grok-cli")])
     @pytest.mark.parametrize("suffix", [".exe", ".cmd", ".bat", ".EXE"])
     def test_windows_suffix_applies_default_extra_args(self, backend_cls, binary, suffix):
         """shutil.which on Windows returns name.exe / .cmd / .bat, not the bare name."""
         assert backend_cls.default_extra_args
         path = f"/usr/bin/{binary}{suffix}"
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path=path, args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path=path, args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = backend_cls()
         assert backend._binary_path == path
         assert backend._extra_args == list(backend_cls.default_extra_args)
 
     def test_windows_wrapper_stem_skips_defaults(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="/opt/hermes-wrapper.exe", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="/opt/hermes-wrapper.exe", args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None):
             backend = HermesBackend()
         assert backend._extra_args == []
 
@@ -209,53 +136,33 @@ class TestBinaryDiscovery:
     """Config path and PATH / home-dir fallback still resolve the binary."""
 
     def test_config_path_used_when_file_exists(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="/custom/bin/hermes", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="/custom/bin/hermes", args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes"):
             backend = HermesBackend()
         assert backend._binary_path == "/custom/bin/hermes"
         assert backend._extra_args == ["acp"]
 
     def test_which_used_when_config_path_empty(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/opencode"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value="/usr/bin/opencode"):
             backend = OpenCodeBackend()
         assert backend._binary_path == "/usr/bin/opencode"
         assert backend._extra_args == ["acp"]
 
     def test_which_used_when_config_path_empty_antigravity(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/agy"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value="/usr/bin/agy"):
             backend = AntigravityBackend()
         assert backend._binary_path == "/usr/bin/agy"
         assert backend._extra_args == ["acp"]
 
     def test_missing_config_path_warns_and_falls_back(self, caplog):
         caplog.set_level("WARNING", logger="plugin.acp.acp_backend")
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="/missing/hermes", args="")),
-            patch("os.path.isfile", return_value=False),
-            patch("shutil.which", return_value="/usr/bin/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="/missing/hermes", args="")), patch("os.path.isfile", return_value=False), patch("shutil.which", return_value="/usr/bin/hermes"):
             backend = HermesBackend()
         assert backend._binary_path == "/usr/bin/hermes"
         assert any(r.levelname == "WARNING" for r in caplog.records)
 
     def test_empty_config_path_does_not_warn(self, caplog):
         caplog.set_level("WARNING", logger="plugin.acp.acp_backend")
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes"):
             HermesBackend()
         assert "agent_backend.path" not in caplog.text
 
@@ -268,30 +175,16 @@ class TestBinaryDiscovery:
         def access(path, mode):
             return path == home_bin
 
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", side_effect=isfile),
-            patch("os.access", side_effect=access),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", side_effect=isfile), patch("os.access", side_effect=access), patch("shutil.which", return_value=None):
             backend = HermesBackend()
         assert backend._binary_path == home_bin
         assert backend._extra_args == ["acp"]
 
     def test_is_available_path_fallback_applies_defaults(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=False),
-            patch("os.access", return_value=False),
-            patch("shutil.which", return_value=None),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=False), patch("os.access", return_value=False), patch("shutil.which", return_value=None):
             backend = HermesBackend()
         assert backend._binary_path is None
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=False),
-            patch("shutil.which", return_value="/opt/path/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=False), patch("shutil.which", return_value="/opt/path/hermes"):
             assert backend.is_available(None)
         assert backend._binary_path == "/opt/path/hermes"
         assert backend._extra_args == ["acp"]
@@ -314,20 +207,10 @@ class TestBinaryDiscovery:
             assert mock_glob.call_count == glob_count
 
     def test_is_available_cache_recheck_on_changed_settings(self):
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")),
-            patch("os.path.isfile", return_value=True),
-            patch("os.access", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes") as mock_which,
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="")), patch("os.path.isfile", return_value=True), patch("os.access", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes") as mock_which:
             backend = HermesBackend()
             assert backend.is_available(None) is True
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="--diff")),
-            patch("os.path.isfile", return_value=True),
-            patch("os.access", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes") as mock_which,
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="--diff")), patch("os.path.isfile", return_value=True), patch("os.access", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes") as mock_which:
             assert backend.is_available(None) is True
             mock_which.assert_called()
 
@@ -348,12 +231,7 @@ class TestBinaryDiscovery:
         t.start()
         assert lock_acquired.wait(timeout=5)
 
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="--new-args")),
-            patch("os.path.isfile", return_value=True),
-            patch("os.access", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args="--new-args")), patch("os.path.isfile", return_value=True), patch("os.access", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes"):
             avail = backend.is_available(None)
             assert avail is True
             assert backend._extra_args == ["acp"]
@@ -369,12 +247,7 @@ class TestBinaryDiscovery:
     def test_is_available_unbalanced_quote_keeps_stale_args(self):
         backend = _bare_backend()
         backend._extra_args = ["--stale"]
-        with (
-            patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args='--config="unclosed')),
-            patch("os.path.isfile", return_value=True),
-            patch("os.access", return_value=True),
-            patch("shutil.which", return_value="/usr/bin/hermes"),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="", args='--config="unclosed')), patch("os.path.isfile", return_value=True), patch("os.access", return_value=True), patch("shutil.which", return_value="/usr/bin/hermes"):
             with pytest.raises(ValueError, match="unbalanced quote"):
                 backend.is_available(None)
         assert backend._extra_args == ["--stale"]
@@ -410,18 +283,8 @@ class TestMergedUpdateHandler:
     def test_list_content_queues_chunk_tool_call_tool_result(self):
         tool_call = {"type": "tool_call", "name": "read_file", "id": "tc-1"}
         tool_result = {"type": "tool_result", "content": "ok"}
-        update = {
-            "content": [
-                {"type": "text", "text": "Hello"},
-                tool_call,
-                tool_result,
-            ]
-        }
-        expected = [
-            (StreamQueueKind.CHUNK, "Hello"),
-            (StreamQueueKind.TOOL_CALL, tool_call),
-            (StreamQueueKind.TOOL_RESULT, tool_result),
-        ]
+        update = {"content": [{"type": "text", "text": "Hello"}, tool_call, tool_result]}
+        expected = [(StreamQueueKind.CHUNK, "Hello"), (StreamQueueKind.TOOL_CALL, tool_call), (StreamQueueKind.TOOL_RESULT, tool_result)]
         assert self._events(self.backend._handle_acp_update, update) == expected
 
     def test_dict_content_text(self):
@@ -458,14 +321,7 @@ class TestPromptResultContentBlocks:
         tool_call = {"type": "tool_call", "name": "read"}
         tool_result = {"type": "tool_result", "content": "ok"}
         mock_conn = _mock_conn()
-        mock_conn.send_request.return_value = {
-            "stopReason": "end_turn",
-            "contentBlocks": [
-                {"type": "text", "text": "Hello from ACP"},
-                tool_call,
-                tool_result,
-            ],
-        }
+        mock_conn.send_request.return_value = {"stopReason": "end_turn", "contentBlocks": [{"type": "text", "text": "Hello from ACP"}, tool_call, tool_result]}
         backend._conn = mock_conn
         q = queue.Queue()
         backend.send(queue=q, user_message="hi", document_context=None, document_url=None)
@@ -501,13 +357,7 @@ def _mock_conn(*, alive: bool = True, healthy: bool | None = None):
     return _arm_rpc(conn)
 
 
-def _bare_backend(
-    cls: type = ACPBackend,
-    *,
-    display_name: str = "Test",
-    binary_name: str = "test-agent",
-    **attrs: object,
-):
+def _bare_backend(cls: type = ACPBackend, *, display_name: str = "Test", binary_name: str = "test-agent", **attrs: object):
     """ACPBackend (or subclass) without config or a live process."""
     backend = cls.__new__(cls)
     backend._active_cancel = None
@@ -607,12 +457,7 @@ class TestSessionUpdateDiscriminator:
         finished result. Queueing it as TOOL_RESULT duplicates "[Tool result]"
         lines for one call.
         """
-        update = {
-            "sessionUpdate": "tool_call_update",
-            "toolCallId": "call_001",
-            "status": "in_progress",
-            "content": [{"type": "content", "content": {"type": "text", "text": "partial"}}],
-        }
+        update = {"sessionUpdate": "tool_call_update", "toolCallId": "call_001", "status": "in_progress", "content": [{"type": "content", "content": {"type": "text", "text": "partial"}}]}
         events = self._events(update)
         assert events[0][0] == StreamQueueKind.TOOL_CALL
         pending = {"sessionUpdate": "tool_call_update", "toolCallId": "call_001", "status": "pending", "rawOutput": {"partial": True}}
@@ -624,23 +469,14 @@ class TestSessionUpdateDiscriminator:
         assert events[0][0] == StreamQueueKind.TOOL_RESULT
 
     def test_tool_call_update_completed_is_tool_result(self):
-        update = {
-            "sessionUpdate": "tool_call_update",
-            "toolCallId": "call_001",
-            "status": "completed",
-            "content": [{"type": "content", "content": {"type": "text", "text": "done"}}],
-        }
+        update = {"sessionUpdate": "tool_call_update", "toolCallId": "call_001", "status": "completed", "content": [{"type": "content", "content": {"type": "text", "text": "done"}}]}
         events = self._events(update)
         assert events[0][0] == StreamQueueKind.TOOL_RESULT
         assert events[0][1]["id"] == "call_001"
         assert events[0][1]["content"][0]["content"]["text"] == "done"
 
     def test_tool_call_update_cancelled_without_content_is_tool_result(self):
-        update = {
-            "sessionUpdate": "tool_call_update",
-            "toolCallId": "call_001",
-            "status": "cancelled",
-        }
+        update = {"sessionUpdate": "tool_call_update", "toolCallId": "call_001", "status": "cancelled"}
         events = self._events(update)
         assert events[0][0] == StreamQueueKind.TOOL_RESULT
         assert _tool_stream_kind(update) == StreamQueueKind.TOOL_RESULT
@@ -658,12 +494,7 @@ class TestPermissionResult:
     """HITL Approve/Reject must be an ACP outcome, not {approved: bool}."""
 
     def _request(self, backend, msg_id=5):
-        params = {
-            "description": "NOT THIS",
-            "sessionId": "sess-1",
-            "toolCall": {"toolCallId": "call_9", "title": "Edit main.py", "kind": "edit"},
-            "options": _PERMISSION_OPTIONS,
-        }
+        params = {"description": "NOT THIS", "sessionId": "sess-1", "toolCall": {"toolCallId": "call_9", "title": "Edit main.py", "kind": "edit"}, "options": _PERMISSION_OPTIONS}
         q = queue.Queue()
         conn = backend._conn if backend._conn is not None else MagicMock()
         backend._dispatch_notification(conn, "session/request_permission", params, msg_id, q)
@@ -681,13 +512,7 @@ class TestPermissionResult:
         assert tool_call["title"] == "Edit main.py"
         assert msg_id == 5
 
-    @pytest.mark.parametrize(
-        "value, value_2",
-        [
-            pytest.param(True, "allow-once", id="test_approve_selects_allow_once"),
-            pytest.param(False, "reject-once", id="test_reject_selects_reject_once"),
-        ],
-    )
+    @pytest.mark.parametrize("value, value_2", [pytest.param(True, "allow-once", id="test_approve_selects_allow_once"), pytest.param(False, "reject-once", id="test_reject_selects_reject_once")])
     def test_approve_selects_allow_once(self, value, value_2):
         backend = _bare_backend()
         conn = MagicMock()
@@ -697,23 +522,15 @@ class TestPermissionResult:
         backend.submit_approval(5, value)
         conn.send_response.assert_called_once_with(5, result={"outcome": {"outcome": "selected", "optionId": value_2}})
 
-
     def test_reject_without_reject_option_is_cancelled(self):
         backend = _bare_backend()
         conn = MagicMock()
         conn.is_alive = True
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/request_permission",
-            {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]},
-            3,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/request_permission", {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]}, 3, q)
         backend.submit_approval(3, False)
         conn.send_response.assert_called_once_with(3, result={"outcome": {"outcome": "cancelled"}})
-
 
     def test_permission_request_already_queued_when_stop_happens(self):
         backend = _bare_backend()
@@ -723,13 +540,7 @@ class TestPermissionResult:
 
         q = queue.Queue()
         # Request arrives and is enqueued, opening dialog
-        backend._dispatch_notification(
-            conn,
-            "session/request_permission",
-            {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS},
-            8,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/request_permission", {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS}, 8, q)
 
         # Stop button is clicked while dialog is open
         backend.stop()
@@ -741,8 +552,7 @@ class TestPermissionResult:
         # because the stop cancels all pending permissions.
         # send_response might be called by stop with "cancelled",
         # but the submit_approval shouldn't double-call with "selected".
-        call_args = [call.kwargs.get('result', {}).get('outcome', {}).get('outcome')
-                    for call in conn.send_response.mock_calls]
+        call_args = [call.kwargs.get("result", {}).get("outcome", {}).get("outcome") for call in conn.send_response.mock_calls]
         assert call_args == ["cancelled"]
 
     def test_permission_after_stop_is_cancelled_without_dialog(self):
@@ -774,13 +584,7 @@ class TestPermissionResult:
         conn.is_alive = True
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/request_permission",
-            {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS},
-            None,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/request_permission", {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS}, None, q)
         assert _drain(q) == []
         conn.send_response.assert_not_called()
         assert backend._pending_permissions == {}
@@ -794,13 +598,7 @@ class TestPermissionResult:
         conn.is_alive = True
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/request_permission",
-            {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS},
-            None,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/request_permission", {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS}, None, q)
         assert _drain(q) == []
         conn.send_response.assert_not_called()
         assert backend._pending_permissions == {}
@@ -827,13 +625,7 @@ class TestPermissionResult:
         conn_b.is_alive = True
         backend._conn = conn_a
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn_a,
-            "session/request_permission",
-            {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]},
-            5,
-            q,
-        )
+        backend._dispatch_notification(conn_a, "session/request_permission", {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]}, 5, q)
         backend._conn = conn_b
         backend.submit_approval(5, True)
         conn_a.send_response.assert_called_once_with(5, result={"outcome": {"outcome": "selected", "optionId": "allow-once"}})
@@ -850,13 +642,7 @@ class TestStopAndShutdown:
         conn.is_alive = True
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/request_permission",
-            {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS},
-            7,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/request_permission", {"toolCall": {"title": "Edit main.py", "kind": "edit", "toolCallId": "call_1"}, "options": _PERMISSION_OPTIONS}, 7, q)
         backend.stop()
 
         conn.send_notification.assert_not_called()
@@ -877,13 +663,7 @@ class TestStopAndShutdown:
         conn_b.is_alive = True
         backend._conn = conn_a
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn_a,
-            "session/request_permission",
-            {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]},
-            5,
-            q,
-        )
+        backend._dispatch_notification(conn_a, "session/request_permission", {"toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}]}, 5, q)
         backend._conn = conn_b
         backend.stop()
         conn_a.send_response.assert_called_once_with(5, result={"outcome": {"outcome": "cancelled"}})
@@ -999,9 +779,7 @@ class TestStopAndShutdown:
         backend._pending_permissions[4] = (conn, [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}])
         q = queue.Queue()
         scope = SendCancellation()
-        worker = threading.Thread(
-            target=lambda: backend.send(queue=q, user_message="hi", document_context=None, document_url=None, cancel=scope),
-        )
+        worker = threading.Thread(target=lambda: backend.send(queue=q, user_message="hi", document_context=None, document_url=None, cancel=scope))
         worker.start()
         assert started.wait(timeout=2)
         backend.stop()
@@ -1036,9 +814,7 @@ class TestStopAndShutdown:
         backend._ensure_session = lambda **kwargs: None
         q = queue.Queue()
         scope = SendCancellation()
-        worker = threading.Thread(
-            target=lambda: backend.send(queue=q, user_message="hi", document_context=None, document_url=None, cancel=scope),
-        )
+        worker = threading.Thread(target=lambda: backend.send(queue=q, user_message="hi", document_context=None, document_url=None, cancel=scope))
         worker.start()
         assert started.wait(timeout=2)
         with patch("plugin.acp.acp_backend._CANCEL_GRACE_SEC", 0.05):
@@ -1328,11 +1104,7 @@ class TestStopAndShutdown:
             if method == "session/new":
                 assert installed
                 callback = installed[0]
-                callback(
-                    "session/update",
-                    {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "during-new"}}},
-                    None,
-                )
+                callback("session/update", {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "during-new"}}}, None)
                 return {"sessionId": "sess-early"}
             if method == "session/prompt":
                 return {"stopReason": "end_turn"}
@@ -1386,11 +1158,7 @@ class TestStopAndShutdown:
                     return {"stopReason": "end_turn"}
                 if prompt_count == 2:
                     assert current_callback[0] is not None
-                    current_callback[0](
-                        "session/update",
-                        {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "second"}}},
-                        None,
-                    )
+                    current_callback[0]("session/update", {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "second"}}}, None)
                     assert backend._inflight_token is not None
                     return {"stopReason": "end_turn"}
             raise AssertionError(f"Unexpected send_request: {method}")
@@ -1422,14 +1190,8 @@ class TestStopAndShutdown:
         q1 = queue.Queue()
         q2 = queue.Queue()
 
-        t1 = threading.Thread(
-            target=lambda: backend.send(queue=q1, user_message="one", document_context=None, document_url=None),
-            name="first-send",
-        )
-        t2 = threading.Thread(
-            target=lambda: backend.send(queue=q2, user_message="two", document_context=None, document_url=None),
-            name="second-send",
-        )
+        t1 = threading.Thread(target=lambda: backend.send(queue=q1, user_message="one", document_context=None, document_url=None), name="first-send")
+        t2 = threading.Thread(target=lambda: backend.send(queue=q2, user_message="two", document_context=None, document_url=None), name="second-send")
 
         t1.start()
         assert prompt_1_started.wait(timeout=5)
@@ -1476,10 +1238,7 @@ class TestStopAndShutdown:
         conn.send_request.side_effect = send_request
 
         q = queue.Queue()
-        t_send = threading.Thread(
-            target=lambda: backend.send(queue=q, user_message="one", document_context=None, document_url=None),
-            name="send-thread",
-        )
+        t_send = threading.Thread(target=lambda: backend.send(queue=q, user_message="one", document_context=None, document_url=None), name="send-thread")
         t_send.start()
         assert prompt_started.wait(timeout=5)
 
@@ -1721,13 +1480,7 @@ class TestUnknownAcpRequest:
         conn = MagicMock()
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/update",
-            {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}},
-            None,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/update", {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}}, None, q)
         conn.send_response.assert_not_called()
         assert _drain(q) == [(StreamQueueKind.CHUNK, "hi")]
 
@@ -1737,13 +1490,7 @@ class TestUnknownAcpRequest:
         conn = MagicMock()
         backend._conn = conn
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn,
-            "session/update",
-            {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}},
-            9,
-            q,
-        )
+        backend._dispatch_notification(conn, "session/update", {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}}, 9, q)
         conn.send_response.assert_called_once_with(9, result={})
         assert (StreamQueueKind.CHUNK, "hi") in _drain(q)
 
@@ -1757,10 +1504,7 @@ class TestUnknownAcpRequest:
         conn.send_response.assert_called_once_with(3, error={"code": -32601, "message": "Method not found: fs/read_text_file"})
         assert _drain(q) == []
 
-    @pytest.mark.parametrize(
-        "method",
-        ["session/update", "notifications/session", "agent/update", "notifications/agent"],
-    )
+    @pytest.mark.parametrize("method", ["session/update", "notifications/session", "agent/update", "notifications/agent"])
     def test_update_request_while_stopped_is_acked_without_queue(self, method):
         backend = _bare_backend()
         _cancelled_active_scope(backend)
@@ -1789,13 +1533,7 @@ class TestUnknownAcpRequest:
         conn_b = MagicMock()
         backend._conn = conn_b
         q = queue.Queue()
-        backend._dispatch_notification(
-            conn_a,
-            "session/update",
-            {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}},
-            9,
-            q,
-        )
+        backend._dispatch_notification(conn_a, "session/update", {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}}, 9, q)
         conn_a.send_response.assert_called_once_with(9, result={})
         conn_b.send_response.assert_not_called()
 
@@ -1949,13 +1687,7 @@ class TestSessionId:
         from plugin.acp.acp_backend import snapshot_text
 
         backend = _bare_backend()
-        blocks, included_manual = backend._build_prompt_blocks(
-            user_message="hello",
-            document_context="doc",
-            system_prompt="MANUAL",
-            document_url="file:///a.odt",
-            include_system=True,
-        )
+        blocks, included_manual = backend._build_prompt_blocks(user_message="hello", document_context="doc", system_prompt="MANUAL", document_url="file:///a.odt", include_system=True)
         assert included_manual is True
         assert "hello" in [block["text"] for block in blocks]
         assert "".join(block["text"] for block in blocks) == "MANUAL\n\nDocument URL: file:///a.odt\n\nhello\n\n" + snapshot_text("doc")
@@ -2218,7 +1950,6 @@ class TestSessionCwd:
         assert _directory_from_document_url("file://server/share/doc.odt") is None
 
 
-
 class TestReplyAndCancelDoNotSwallow:
     def test_reject_propagates_send_response_error(self):
         backend = _bare_backend()
@@ -2278,10 +2009,7 @@ def test_stop_during_begin_request_cannot_queue_cancel_first():
     backend._conn = conn
 
     q = queue.Queue()
-    t_send = threading.Thread(
-        target=backend.send,
-        kwargs={"queue": q, "user_message": "hi", "document_context": None, "document_url": None},
-    )
+    t_send = threading.Thread(target=backend.send, kwargs={"queue": q, "user_message": "hi", "document_context": None, "document_url": None})
     t_send.start()
 
     assert entered_begin.wait(timeout=5)
@@ -2340,15 +2068,7 @@ def test_stop_after_prompt_response_does_not_send_session_cancel():
     backend._conn = conn
     q = queue.Queue()
     scope = SendCancellation()
-    worker = threading.Thread(
-        target=lambda: backend.send(
-            queue=q,
-            user_message="hi",
-            document_context=None,
-            document_url=None,
-            cancel=scope,
-        ),
-    )
+    worker = threading.Thread(target=lambda: backend.send(queue=q, user_message="hi", document_context=None, document_url=None, cancel=scope))
     worker.start()
     assert await_entered.wait(timeout=5)
     release_await.set()
@@ -2436,46 +2156,19 @@ def test_prompt_runtime_error_on_unhealthy_conn_shuts_down():
     assert backend._conn is None
 
 
-_AGY_AVAILABLE_MODELS = (
-    "gemini-4-argon-medium",
-    "gemini-4-argon",
-    "gemini-3.8-flash-medium",
-    "gemini-3.8-flash",
-    "gemini-3.8-flash-fast",
-    "gemini-4-argon-fast",
-)
+_AGY_AVAILABLE_MODELS = ("gemini-4-argon-medium", "gemini-4-argon", "gemini-3.8-flash-medium", "gemini-3.8-flash", "gemini-3.8-flash-fast", "gemini-4-argon-fast")
 
 
 def _agy_session_new_result(*, session_id: str = "sess-agy", current: str = "gemini-4-argon-medium") -> dict:
-    return {
-        "sessionId": session_id,
-        "models": {
-            "availableModels": [{"modelId": mid, "name": mid} for mid in _AGY_AVAILABLE_MODELS],
-            "currentModelId": current,
-        },
-    }
+    return {"sessionId": session_id, "models": {"availableModels": [{"modelId": mid, "name": mid} for mid in _AGY_AVAILABLE_MODELS], "currentModelId": current}}
 
 
 def _antigravity_backend():
-    return _bare_backend(
-        AntigravityBackend,
-        display_name="Antigravity",
-        binary_name="agy",
-        _binary_path="/usr/bin/agy",
-        _extra_args=["acp"],
-    )
+    return _bare_backend(AntigravityBackend, display_name="Antigravity", binary_name="agy", _binary_path="/usr/bin/agy", _extra_args=["acp"])
 
 
 class TestSessionModelSelection:
-    def _run_send(
-        self,
-        backend,
-        conn,
-        *,
-        model: str,
-        session_new: dict | None = None,
-        set_exc: Exception | None = None,
-    ):
+    def _run_send(self, backend, conn, *, model: str, session_new: dict | None = None, set_exc: Exception | None = None):
         calls: list[tuple[str, dict]] = []
         session_new_reply = _agy_session_new_result() if session_new is None else session_new
 
@@ -2526,12 +2219,7 @@ class TestSessionModelSelection:
     def test_set_model_rpc_rejection_does_not_fail_turn(self):
         backend = _antigravity_backend()
         conn = _mock_conn()
-        _calls, events = self._run_send(
-            backend,
-            conn,
-            model="gemini-3.8-flash-medium",
-            set_exc=ToolExecutionError("ACP error: Unknown model ID: bad", details={"rpc_code": -32602}),
-        )
+        _calls, events = self._run_send(backend, conn, model="gemini-3.8-flash-medium", set_exc=ToolExecutionError("ACP error: Unknown model ID: bad", details={"rpc_code": -32602}))
         assert backend._session_id == "sess-agy"
         assert StreamQueueKind.STREAM_DONE in [e[0] for e in events]
         assert StreamQueueKind.ERROR not in [e[0] for e in events]
@@ -2559,21 +2247,8 @@ class TestSessionModelSelection:
     def test_hermes_advertised_model_gets_set_model(self):
         backend = _bare_backend(HermesBackend, display_name="Hermes", binary_name="hermes")
         conn = _mock_conn()
-        session_new = {
-            "sessionId": "sess-h",
-            "models": {
-                "availableModels": [
-                    {"modelId": "openrouter:anthropic/claude-opus-5.5", "name": "Claude Opus 5.5"},
-                ],
-                "currentModelId": "xai-oauth:grok-4",
-            },
-        }
-        calls, _events = self._run_send(
-            backend,
-            conn,
-            model="openrouter:anthropic/claude-opus-5.5",
-            session_new=session_new,
-        )
+        session_new = {"sessionId": "sess-h", "models": {"availableModels": [{"modelId": "openrouter:anthropic/claude-opus-5.5", "name": "Claude Opus 5.5"}], "currentModelId": "xai-oauth:grok-4"}}
+        calls, _events = self._run_send(backend, conn, model="openrouter:anthropic/claude-opus-5.5", session_new=session_new)
         set_calls = [p for m, p in calls if m == "session/set_model"]
         assert set_calls == [{"sessionId": "sess-h", "modelId": "openrouter:anthropic/claude-opus-5.5"}]
 
@@ -2581,20 +2256,7 @@ class TestSessionModelSelection:
         backend = _bare_backend(display_name="Vibe", binary_name="vibe")
         backend.backend_id = "vibe"
         conn = _mock_conn()
-        session_new = {
-            "sessionId": "sess-v",
-            "configOptions": [
-                {
-                    "id": "model",
-                    "category": "model",
-                    "currentValue": "mistral-medium-3.5",
-                    "options": [
-                        {"value": "mistral-medium-3.5", "name": "Mistral Medium"},
-                        {"value": "devstral-small", "name": "Devstral Small"},
-                    ],
-                },
-            ],
-        }
+        session_new = {"sessionId": "sess-v", "configOptions": [{"id": "model", "category": "model", "currentValue": "mistral-medium-3.5", "options": [{"value": "mistral-medium-3.5", "name": "Mistral Medium"}, {"value": "devstral-small", "name": "Devstral Small"}]}]}
         calls, _events = self._run_send(backend, conn, model="devstral-small", session_new=session_new)
         assert "session/set_model" not in [m for m, _p in calls]
         set_cfg_calls = [p for m, p in calls if m == "session/set_config_option"]
@@ -2605,24 +2267,8 @@ class TestSessionModelSelection:
         conn = _mock_conn()
         session_new = {
             "sessionId": "sess-agy",
-            "models": {
-                "availableModels": [
-                    {"modelId": "gemini-4-argon-medium", "name": "Gemini 4 Argon (Medium)"},
-                    {"modelId": "gemini-3.8-flash-medium", "name": "Gemini 3.8 Flash (Medium)"},
-                ],
-                "currentModelId": "gemini-4-argon-medium",
-            },
-            "configOptions": [
-                {
-                    "id": "model",
-                    "category": "model",
-                    "currentValue": "gemini-3.8-flash",
-                    "options": [
-                        {"value": "gemini-4-argon", "name": "Gemini 4 Argon"},
-                        {"value": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"},
-                    ],
-                },
-            ],
+            "models": {"availableModels": [{"modelId": "gemini-4-argon-medium", "name": "Gemini 4 Argon (Medium)"}, {"modelId": "gemini-3.8-flash-medium", "name": "Gemini 3.8 Flash (Medium)"}], "currentModelId": "gemini-4-argon-medium"},
+            "configOptions": [{"id": "model", "category": "model", "currentValue": "gemini-3.8-flash", "options": [{"value": "gemini-4-argon", "name": "Gemini 4 Argon"}, {"value": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"}]}],
         }
         calls, _events = self._run_send(backend, conn, model="gemini-4-argon", session_new=session_new)
         assert "session/set_model" not in [m for m, _p in calls]
@@ -2632,12 +2278,7 @@ class TestSessionModelSelection:
     def test_no_advertised_choices_skips_and_turn_completes(self):
         backend = _bare_backend(HermesBackend, display_name="Hermes", binary_name="hermes")
         conn = _mock_conn()
-        calls, events = self._run_send(
-            backend,
-            conn,
-            model="some-model",
-            session_new={"sessionId": "sess-empty"},
-        )
+        calls, events = self._run_send(backend, conn, model="some-model", session_new={"sessionId": "sess-empty"})
         assert "session/set_model" not in [m for m, _p in calls]
         assert "session/set_config_option" not in [m for m, _p in calls]
         assert StreamQueueKind.STREAM_DONE in [e[0] for e in events]
@@ -2663,44 +2304,19 @@ class TestSessionModelSelection:
         assert set_calls == [{"sessionId": "sess-agy", "modelId": "gemini-3.8-flash-medium"}]
 
     def test_model_selection_matches_case_insensitive_name_and_rejects_ambiguous(self):
-        choices = _model_choices({
-            "models": {
-                "availableModels": [
-                    {"modelId": "grok-4.6", "name": "Grok 4.6"},
-                    {"modelId": "dup-a", "name": "Shared Name"},
-                    {"modelId": "dup-b", "name": "Shared Name"},
-                    {"modelId": "GROK-4.6", "name": "Exact Id"},
-                ],
-                "currentModelId": "grok-4.7",
-            },
-            "configOptions": [
-                {
-                    "id": "model",
-                    "category": "model",
-                    "currentValue": "local",
-                    "options": [
-                        {
-                            "label": "Cloud",
-                            "options": [
-                                {"value": "devstral-small", "name": "Devstral Small"},
-                            ],
-                        },
-                        {"value": "local", "name": "Local"},
-                    ],
-                },
-            ],
-        })
+        choices = _model_choices(
+            {
+                "models": {"availableModels": [{"modelId": "grok-4.6", "name": "Grok 4.6"}, {"modelId": "dup-a", "name": "Shared Name"}, {"modelId": "dup-b", "name": "Shared Name"}, {"modelId": "GROK-4.6", "name": "Exact Id"}], "currentModelId": "grok-4.7"},
+                "configOptions": [{"id": "model", "category": "model", "currentValue": "local", "options": [{"label": "Cloud", "options": [{"value": "devstral-small", "name": "Devstral Small"}]}, {"value": "local", "name": "Local"}]}],
+            }
+        )
         assert _model_selection(choices, "grok 4.6") == ("session/set_model", {"modelId": "grok-4.6"}, "grok-4.6")
         # Exact id beats case-insensitive match on another entry's id.
         assert _match_choice("GROK-4.6", choices.model_ids) == "GROK-4.6"
         # Two ids sharing a display name are ambiguous.
         assert _match_choice("shared name", choices.model_ids) is None
         # Grouped configOptions options are flattened one level.
-        assert _model_selection(choices, "devstral small") == (
-            "session/set_config_option",
-            {"configId": "model", "value": "devstral-small"},
-            "devstral-small",
-        )
+        assert _model_selection(choices, "devstral small") == ("session/set_config_option", {"configId": "model", "value": "devstral-small"}, "devstral-small")
 
     def test_switching_back_to_initial_model_sends_set_model(self):
         backend = _antigravity_backend()
@@ -2709,12 +2325,8 @@ class TestSessionModelSelection:
         calls2, _ = self._run_send(backend, conn, model="gemini-3.8-flash-medium")
         calls3, _ = self._run_send(backend, conn, model="gemini-4-argon-medium")
         assert [m for m, _p in calls1].count("session/set_model") == 0
-        assert [p for m, p in calls2 if m == "session/set_model"] == [
-            {"sessionId": "sess-agy", "modelId": "gemini-3.8-flash-medium"}
-        ]
-        assert [p for m, p in calls3 if m == "session/set_model"] == [
-            {"sessionId": "sess-agy", "modelId": "gemini-4-argon-medium"}
-        ]
+        assert [p for m, p in calls2 if m == "session/set_model"] == [{"sessionId": "sess-agy", "modelId": "gemini-3.8-flash-medium"}]
+        assert [p for m, p in calls3 if m == "session/set_model"] == [{"sessionId": "sess-agy", "modelId": "gemini-4-argon-medium"}]
 
     def test_stopped_during_model_switch_raises_turn_stopped_and_retries_next_send(self):
         backend = _antigravity_backend()
@@ -2777,11 +2389,7 @@ class TestAntigravityTerminatedBanner:
         log_path = tmp_path / "agy-acp.log"
         log_path.write_text("agent executor error: STALE\n", encoding="utf-8")
         turn_offset = log_path.stat().st_size
-        log_path.write_text(
-            log_path.read_text(encoding="utf-8")
-            + "agent executor error: INVALID_ARGUMENT (code 400): enum bad\n",
-            encoding="utf-8",
-        )
+        log_path.write_text(log_path.read_text(encoding="utf-8") + "agent executor error: INVALID_ARGUMENT (code 400): enum bad\n", encoding="utf-8")
         backend._agent_log_path = str(log_path)
         backend._agent_log_offset = turn_offset
         q = queue.Queue()
@@ -2819,10 +2427,7 @@ class TestAntigravityTerminatedBanner:
     def test_quota_chunk_stays_answer(self):
         backend = _antigravity_backend()
         q = queue.Queue()
-        update = {
-            "sessionUpdate": "agent_message_chunk",
-            "content": {"type": "text", "text": "⚠ Individual quota reached for today."},
-        }
+        update = {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "⚠ Individual quota reached for today."}}
         backend._handle_acp_update(update, q)
         backend._finish_prompt_result({"stopReason": "end_turn"}, q)
         events = _drain(q)
@@ -2832,46 +2437,23 @@ class TestAntigravityTerminatedBanner:
     def test_streaming_two_chunks_not_held(self):
         backend = _antigravity_backend()
         q = queue.Queue()
-        backend._handle_acp_update(
-            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "I am"}},
-            q,
-        )
-        backend._handle_acp_update(
-            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": " here."}},
-            q,
-        )
-        assert _drain(q) == [
-            (StreamQueueKind.CHUNK, "I am"),
-            (StreamQueueKind.CHUNK, " here."),
-        ]
+        backend._handle_acp_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "I am"}}, q)
+        backend._handle_acp_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": " here."}}, q)
+        assert _drain(q) == [(StreamQueueKind.CHUNK, "I am"), (StreamQueueKind.CHUNK, " here.")]
 
     def test_banner_prefix_held_then_flushes_on_divergence(self):
         backend = _antigravity_backend()
         q = queue.Queue()
-        backend._handle_acp_update(
-            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "\n⚠ Agent"}},
-            q,
-        )
+        backend._handle_acp_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "\n⚠ Agent"}}, q)
         assert _drain(q) == []
-        backend._handle_acp_update(
-            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": " hello"}},
-            q,
-        )
+        backend._handle_acp_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": " hello"}}, q)
         assert _drain(q) == [(StreamQueueKind.CHUNK, "\n⚠ Agent hello")]
 
     def test_hermes_banner_still_chunks(self):
         backend = _bare_backend()
         q = queue.Queue()
-        backend._handle_acp_update(
-            {
-                "sessionUpdate": "agent_message_chunk",
-                "content": {"type": "text", "text": "\n⚠ Agent execution terminated due to error.\n"},
-            },
-            q,
-        )
-        assert _drain(q) == [
-            (StreamQueueKind.CHUNK, "\n⚠ Agent execution terminated due to error.\n"),
-        ]
+        backend._handle_acp_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "\n⚠ Agent execution terminated due to error.\n"}}, q)
+        assert _drain(q) == [(StreamQueueKind.CHUNK, "\n⚠ Agent execution terminated due to error.\n")]
 
 
 class TestAntigravityManagedLogArgs:
@@ -2902,15 +2484,7 @@ class TestAntigravityManagedLogArgs:
             captured["cmd_line"] = kwargs["cmd_line"]
             return _startup_conn()
 
-        with (
-            patch(
-                "plugin.framework.config.get_config",
-                side_effect=_config_get(path="/usr/bin/agy", args="--log-file /custom/agy.log"),
-            ),
-            patch("os.path.isfile", return_value=True),
-            patch("shutil.which", return_value=None),
-            patch("plugin.acp.acp_backend.ACPConnection", side_effect=conn_factory),
-        ):
+        with patch("plugin.framework.config.get_config", side_effect=_config_get(path="/usr/bin/agy", args="--log-file /custom/agy.log")), patch("os.path.isfile", return_value=True), patch("shutil.which", return_value=None), patch("plugin.acp.acp_backend.ACPConnection", side_effect=conn_factory):
             backend = AntigravityBackend()
             backend._ensure_connection()
         cmd_line = captured["cmd_line"]

@@ -15,15 +15,7 @@ import pytest
 
 from plugin.framework.deal_shim import DEAL_MAX_ARGV
 from plugin.framework.errors import ConfigError
-from plugin.scripting.config_limits import (
-    DOCLING_DOCUMENT_TIMEOUT_MARGIN_SEC,
-    DOCLING_WORKER_TIMEOUT_SEC,
-    _bounds,
-    _clamp,
-    configured_python_max_data_cells,
-    python_exec_timeout,
-    python_exec_timeout_default,
-)
+from plugin.scripting.config_limits import DOCLING_DOCUMENT_TIMEOUT_MARGIN_SEC, DOCLING_WORKER_TIMEOUT_SEC, _bounds, _clamp, configured_python_max_data_cells, python_exec_timeout, python_exec_timeout_default
 
 
 def test_timeout_fallbacks_match_manifest():
@@ -36,10 +28,7 @@ def test_timeout_fallbacks_match_manifest():
             field = config.get("python_exec_timeout")
             break
     assert isinstance(field, dict)
-    with (
-        patch("plugin.framework.config_schema.get_config_schema", return_value=None),
-        patch("plugin.framework.config.get_config", side_effect=ConfigError("read failed")),
-    ):
+    with patch("plugin.framework.config_schema.get_config_schema", return_value=None), patch("plugin.framework.config.get_config", side_effect=ConfigError("read failed")):
         assert python_exec_timeout_default() == field["default"]
         assert python_exec_timeout(0) == field["min"]
         assert python_exec_timeout(10**6) == field["max"]
@@ -54,10 +43,7 @@ def test_python_exec_timeout_requested_wins_and_clamps():
         assert python_exec_timeout(None) == 10
 
 
-@patch(
-    "plugin.framework.config.get_config",
-    side_effect=lambda key, *a, **k: {"scripting.python_exec_timeout": 37}[key],
-)
+@patch("plugin.framework.config.get_config", side_effect=lambda key, *a, **k: {"scripting.python_exec_timeout": 37}[key])
 def test_configured_python_exec_timeout(mock_get):
     assert python_exec_timeout() == 37
 
@@ -88,10 +74,7 @@ def test_configured_python_exec_timeout_stored_zero_clamps_to_min(mock_get):
     assert python_exec_timeout() == _bounds("python_exec_timeout")[0]
 
 
-@patch(
-    "plugin.framework.config.get_config",
-    side_effect=lambda key, *a, **k: {"scripting.python_max_data_cells": 300_000}[key],
-)
+@patch("plugin.framework.config.get_config", side_effect=lambda key, *a, **k: {"scripting.python_max_data_cells": 300_000}[key])
 def test_configured_python_max_data_cells(mock_get):
     assert configured_python_max_data_cells() == 300_000
 
@@ -110,11 +93,7 @@ def test_configured_python_max_data_cells_clamps_low(mock_get):
 def test_configured_python_max_data_cells_failed_read_uses_default_not_min(mock_get):
     from plugin._manifest import MODULES
 
-    field = next(
-        m["config"]["python_max_data_cells"]
-        for m in MODULES
-        if isinstance(m, dict) and m.get("name") == "scripting"
-    )
+    field = next(m["config"]["python_max_data_cells"] for m in MODULES if isinstance(m, dict) and m.get("name") == "scripting")
     assert configured_python_max_data_cells() == field["default"]
 
 
@@ -131,13 +110,7 @@ def test_clamp_timeout_overflow_clamps() -> None:
 def test_python_exec_timeout_is_total() -> None:
     default = python_exec_timeout_default()
     t_max = python_exec_timeout(10**9)
-    for raw, expected in (
-        ("20", 20),
-        (float("nan"), default),
-        (DEAL_MAX_ARGV + 1, t_max),
-        (33, 33),
-        (0, 1),
-    ):
+    for raw, expected in (("20", 20), (float("nan"), default), (DEAL_MAX_ARGV + 1, t_max), (33, 33), (0, 1)):
         with patch("plugin.framework.config.get_config", return_value=raw):
             assert python_exec_timeout() == expected
 
@@ -172,14 +145,7 @@ def test_vision_document_timeout_default_plus_margin_fits_worker_timeout() -> No
 def test_data_cells_fallbacks_match_manifest() -> None:
     from plugin._manifest import MODULES
 
-    field = next(
-        m["config"]["python_max_data_cells"]
-        for m in MODULES
-        if isinstance(m, dict) and m.get("name") == "scripting"
-    )
-    with (
-        patch("plugin.framework.config_schema.get_config_schema", return_value=None),
-        patch("plugin.framework.config.get_config", side_effect=ConfigError("read failed")),
-    ):
+    field = next(m["config"]["python_max_data_cells"] for m in MODULES if isinstance(m, dict) and m.get("name") == "scripting")
+    with patch("plugin.framework.config_schema.get_config_schema", return_value=None), patch("plugin.framework.config.get_config", side_effect=ConfigError("read failed")):
         assert _bounds("python_max_data_cells") == (field["min"], field["max"])
         assert configured_python_max_data_cells() == field["default"]

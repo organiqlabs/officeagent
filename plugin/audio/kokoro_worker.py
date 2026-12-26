@@ -62,9 +62,7 @@ def _import_audio() -> tuple[Any, Any]:
 
         return Kokoro, sf
     except ImportError as exc:
-        raise ImportError(
-            f"Kokoro dependency missing ({exc}). Install with: {KOKORO_PIP_INSTALL}"
-        ) from exc
+        raise ImportError(f"Kokoro dependency missing ({exc}). Install with: {KOKORO_PIP_INSTALL}") from exc
 
 
 def run_kokoro_stdio_loop(handler: Any) -> int:
@@ -86,9 +84,7 @@ def run_kokoro_stdio_loop(handler: Any) -> int:
         try:
             req = read_pickle_frame(stdin_bin)
         except Exception as exc:
-            sys.stderr.write(
-                f"Fatal: failed to read/decode IPC frame from stdin: {exc}\n"
-            )
+            sys.stderr.write(f"Fatal: failed to read/decode IPC frame from stdin: {exc}\n")
             break
         if req is None:
             break
@@ -187,9 +183,7 @@ def handle_kokoro_job(req: dict[str, Any]) -> dict[str, Any]:
 
     detail = {"warning": warning, "g2p": g2p}
     try:
-        samples, rate = kokoro.create(
-            phonemes or text, voice=voice, speed=speed, lang=lang, is_phonemes=bool(phonemes)
-        )
+        samples, rate = kokoro.create(phonemes or text, voice=voice, speed=speed, lang=lang, is_phonemes=bool(phonemes))
 
         # An empty samples array would write a header-only wav that the parent
         # accepts as success (size > 0).
@@ -224,14 +218,7 @@ def run_kokoro_once(argv: list[str]) -> int:
         return 1
     text_or_dash = argv[2]
     text = sys.stdin.read() if text_or_dash == "-" else text_or_dash
-    req = {
-        "text": text,
-        "voice": argv[3],
-        "speed": speed,
-        "out_path": argv[5],
-        "model_path": argv[6],
-        "voices_path": argv[7],
-    }
+    req = {"text": text, "voice": argv[3], "speed": speed, "out_path": argv[5], "model_path": argv[6], "voices_path": argv[7]}
     res = handle_kokoro_job(req)
     _emit(res)
     return 0 if res.get("status") == "ok" else 1

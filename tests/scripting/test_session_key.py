@@ -8,13 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from plugin.scripting.session_key import (
-    SessionKey,
-    SessionKind,
-    is_reserved_caller_id,
-    is_unsaved_document_key,
-    new_unsaved_document_key,
-)
+from plugin.scripting.session_key import SessionKey, SessionKind, is_reserved_caller_id, is_unsaved_document_key, new_unsaved_document_key
 from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy
 from plugin.scripting.venv.duckdb_sql import persistable_duckdb_session_id
 from plugin.scripting.venv.venv_sandbox import SessionStore
@@ -128,17 +122,7 @@ def test_doc_pin_key_whole_string() -> None:
     assert k.document_lookup_key() is None
 
 
-@pytest.mark.parametrize(
-    "raw",
-    [
-        "documentary:x",
-        "online-wb",
-        "online-wb:init",
-        "writeragent:sql",
-        "sess_xyz",
-        "other:foo",
-    ],
-)
+@pytest.mark.parametrize("raw", ["documentary:x", "online-wb", "online-wb:init", "writeragent:sql", "sess_xyz", "other:foo"])
 def test_other_kinds_round_trip(raw: str) -> None:
     k = SessionKey.parse(raw)
     assert k.kind is SessionKind.OTHER
@@ -155,31 +139,12 @@ def test_whitespace_padded_calc_wb_init() -> None:
     assert k.document_lookup_key() is None
 
 
-@pytest.mark.parametrize(
-    "sid",
-    [
-        "sess:init",
-        "isolated:abc",
-        "foo:init",
-        "isolated:",
-        "calc",
-        "embeddings",
-        "doc",
-        "isolated",
-    ],
-)
+@pytest.mark.parametrize("sid", ["sess:init", "isolated:abc", "foo:init", "isolated:", "calc", "embeddings", "doc", "isolated"])
 def test_reserved_caller_ids(sid: str) -> None:
     assert is_reserved_caller_id(sid) is True
 
 
-@pytest.mark.parametrize(
-    "sid",
-    [
-        "my_session",
-        "ISOLATED:abc",
-        "calc:wb",
-    ],
-)
+@pytest.mark.parametrize("sid", ["my_session", "ISOLATED:abc", "calc:wb"])
 def test_not_reserved_caller_ids(sid: str) -> None:
     assert is_reserved_caller_id(sid) is False
 

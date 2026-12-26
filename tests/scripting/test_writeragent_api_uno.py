@@ -78,28 +78,8 @@ def test_calc_collections_uno(ctx, doc):
         exc = _assert_raises(RuntimeError, lambda: api.sheet.__delitem__(sn))
         assert getattr(exc, "code", None) == "INVALID_PARAM"
 
-        api.calc.write_range(
-            ["A1:B6"],
-            values=[
-                ["Month", "Sales"],
-                ["Jan", "100"],
-                ["Feb", "150"],
-                ["Mar", "200"],
-                ["Apr", "250"],
-                ["May", "300"],
-            ],
-        )
-        api.pivot_table.create(
-            name="WA_P",
-            source_range="A1:B6",
-            source_sheet=sn,
-            destination_sheet=sn,
-            destination_cell="D1",
-            row_fields=["Month"],
-            column_fields=[],
-            data_fields=["Sales"],
-            page_fields=[],
-        )
+        api.calc.write_range(["A1:B6"], values=[["Month", "Sales"], ["Jan", "100"], ["Feb", "150"], ["Mar", "200"], ["Apr", "250"], ["May", "300"]])
+        api.pivot_table.create(name="WA_P", source_range="A1:B6", source_sheet=sn, destination_sheet=sn, destination_cell="D1", row_fields=["Month"], column_fields=[], data_fields=["Sales"], page_fields=[])
         assert api.pivot_table["WA_P"].sheet == sn
         del api.pivot_table["WA_P"]
         assert "WA_P" not in api.pivot_table
@@ -142,17 +122,7 @@ def test_image_get_array_draw_page_uno(ctx, doc):
     orig = api.call_host_tool
     api.call_host_tool = lambda tool, **kw: TestingFactory.execute_tool(doc, ctx, tool, kw, doc_type="draw")
     try:
-        api.shape.upsert(
-            "create",
-            shape_type="rectangle",
-            name="red_box",
-            x=2000,
-            y=2000,
-            width=8000,
-            height=6000,
-            fill_color="#FF0000",
-            line_style="none",
-        )
+        api.shape.upsert("create", shape_type="rectangle", name="red_box", x=2000, y=2000, width=8000, height=6000, fill_color="#FF0000", line_style="none")
         rgba = api.image.get_array(page=0)
         assert rgba.ndim == 3 and rgba.shape[2] == 4, rgba.shape
         assert rgba.dtype == np.uint8, rgba.dtype
@@ -172,33 +142,14 @@ def _run_sample_in_sandbox(code: str) -> dict:
     return res
 
 
-def _run_sample_twice_in_sandbox(
-    ctx,
-    doc,
-    doc_type: str,
-    code: str,
-    group_name: str,
-    expected_result: str | None = None,
-    *,
-    create_keep_me: bool = True,
-) -> list[dict]:
+def _run_sample_twice_in_sandbox(ctx, doc, doc_type: str, code: str, group_name: str, expected_result: str | None = None, *, create_keep_me: bool = True) -> list[dict]:
     """Run a sample script twice through the Run Python Script sandbox and verify group uniqueness."""
     register_alias_importer()
     orig_call = api.call_host_tool
     api.call_host_tool = lambda tool, **kw: TestingFactory.execute_tool(doc, ctx, tool, kw, doc_type=doc_type)
     try:
         if create_keep_me:
-            api.shape.upsert(
-                "create",
-                shape_type="rectangle",
-                name="KeepMe",
-                origin="page",
-                x=1000,
-                y=1000,
-                width=1500,
-                height=1000,
-                fill_color="#00AA00",
-            )
+            api.shape.upsert("create", shape_type="rectangle", name="KeepMe", origin="page", x=1000, y=1000, width=1500, height=1000, fill_color="#00AA00")
         runs: list[dict] = []
         for _run_idx in range(2):
             res = _run_sample_in_sandbox(code)
@@ -227,9 +178,7 @@ def test_sample_sunset_draw_uno(ctx, doc):
 
     # Extra case: batch upsert_many path replaces the same group cleanly.
     batch_code = sunset_code.replace("BATCH_CREATE = False", "BATCH_CREATE = True", 1)
-    batch_runs = _run_sample_twice_in_sandbox(
-        ctx, doc, "draw", batch_code, "LowPolySunset", "188 triangles", create_keep_me=False
-    )
+    batch_runs = _run_sample_twice_in_sandbox(ctx, doc, "draw", batch_code, "LowPolySunset", "188 triangles", create_keep_me=False)
     for run in batch_runs:
         summary = json.loads(run["stdout"])
         assert summary["batch"] is True, summary
@@ -253,17 +202,7 @@ def test_sample_sunset_rollback_draw_uno(ctx, doc):
 
     api.call_host_tool = _fail_group
     try:
-        api.shape.upsert(
-            "create",
-            shape_type="rectangle",
-            name="KeepMe",
-            origin="page",
-            x=1000,
-            y=1000,
-            width=1500,
-            height=1000,
-            fill_color="#00AA00",
-        )
+        api.shape.upsert("create", shape_type="rectangle", name="KeepMe", origin="page", x=1000, y=1000, width=1500, height=1000, fill_color="#00AA00")
         res = _run_sample_in_sandbox(batch_code)
         assert res["status"] == "ok", res
         assert res.get("result") == "0 triangles", res

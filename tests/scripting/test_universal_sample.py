@@ -15,34 +15,25 @@ def wa_module(alias_import_state):
 
 def test_get_active_document_type_writer(wa_module):
     with patch("writeragent.call_host_tool") as mock_rpc:
-        mock_rpc.return_value = {
-            "documents": [
-                {"is_active": False, "doc_type": "calc"},
-                {"is_active": True, "doc_type": "writer"}
-            ]
-        }
+        mock_rpc.return_value = {"documents": [{"is_active": False, "doc_type": "calc"}, {"is_active": True, "doc_type": "writer"}]}
         doc_type = wa_module.get_active_document_type()
         assert doc_type == "writer"
         mock_rpc.assert_called_once_with("document_list_open")
 
+
 def test_get_active_document_type_calc(wa_module):
     with patch("writeragent.call_host_tool") as mock_rpc:
-        mock_rpc.return_value = {
-            "documents": [
-                {"is_active": True, "doc_type": "calc"},
-                {"is_active": False, "doc_type": "writer"}
-            ]
-        }
+        mock_rpc.return_value = {"documents": [{"is_active": True, "doc_type": "calc"}, {"is_active": False, "doc_type": "writer"}]}
         doc_type = wa_module.get_active_document_type()
         assert doc_type == "calc"
 
+
 def test_get_active_document_type_unknown(wa_module):
     with patch("writeragent.call_host_tool") as mock_rpc:
-        mock_rpc.return_value = {
-            "documents": []
-        }
+        mock_rpc.return_value = {"documents": []}
         doc_type = wa_module.get_active_document_type()
         assert doc_type == "unknown"
+
 
 def test_get_active_document_type_propagates_rpc_error(wa_module):
     with patch("writeragent.call_host_tool", side_effect=RuntimeError("pipe closed")):

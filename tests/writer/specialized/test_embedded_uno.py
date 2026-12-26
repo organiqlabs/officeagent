@@ -17,11 +17,7 @@ import uno
 
 from plugin.framework.uno_context import create_property_value, get_desktop
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    native_writer_tool_context,
-    skip_windows_hidden_open_after_bitmap,
-    with_native_doc,
-)
+from plugin.tests.testing_utils import native_writer_tool_context, skip_windows_hidden_open_after_bitmap, with_native_doc
 from plugin.writer.specialized.embedded import EmbeddedInsert
 from com.sun.star.style.BreakType import PAGE_BEFORE
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
@@ -47,22 +43,9 @@ def test_embedded_insert_persists_odt_and_docx(ctx, doc):
     odt_path = os.path.join(temp_dir, "sales.odt")
     docx_path = os.path.join(temp_dir, "sales.docx")
     try:
-        data = [
-            ["Product", "Qty", "Price", "Line"],
-            ["Widget", 2, 10, "=B2*C2"],
-            ["Gadget", 1, 25, "=B3*C3"],
-            ["Cable", 5, 3, "=B4*C4"],
-            ["Adapter", 2, 8, "=B5*C5"],
-            ["Total", "", "", "=SUM(D2:D5)"],
-        ]
+        data = [["Product", "Qty", "Price", "Line"], ["Widget", 2, 10, "=B2*C2"], ["Gadget", 1, 25, "=B3*C3"], ["Cable", 5, 3, "=B4*C4"], ["Adapter", 2, 8, "=B5*C5"], ["Total", "", "", "=SUM(D2:D5)"]]
         tctx = native_writer_tool_context(doc, ctx)
-        inserted = EmbeddedInsert().execute(
-            tctx,
-            object_type="spreadsheet",
-            target="end",
-            name="Sales",
-            data=data,
-        )
+        inserted = EmbeddedInsert().execute(tctx, object_type="spreadsheet", target="end", name="Sales", data=data)
         assert inserted.get("status") == "ok", inserted
         assert inserted.get("name") == "Sales"
         assert inserted.get("rows") == 6
@@ -136,14 +119,7 @@ def test_embedded_insert_search_while_recording_accept_and_reject_uno(ctx, doc):
         text.setString("hello MATCH world")
         doc.setPropertyValue("RecordChanges", True)
         try:
-            res = EmbeddedInsert().execute(
-                tctx,
-                object_type="spreadsheet",
-                target="search",
-                old_content="MATCH",
-                name=f"RecSheet_{accept}",
-                data=[["x"]],
-            )
+            res = EmbeddedInsert().execute(tctx, object_type="spreadsheet", target="search", old_content="MATCH", name=f"RecSheet_{accept}", data=[["x"]])
             assert res["status"] == "ok", res
             assert res["tracked"] is True and res["pending_review"] is True
             (accept_all_changes if accept else reject_all_changes)(doc, ctx)
@@ -174,9 +150,7 @@ def test_embedded_insert_with_at_page_ole_selected_uno(ctx, doc):
     assert vc.getPage() == 2
 
     tctx = native_writer_tool_context(doc, ctx)
-    first = EmbeddedInsert().execute(
-        tctx, object_type="spreadsheet", target="selection", name="Page2AtPage", data=[["a"]]
-    )
+    first = EmbeddedInsert().execute(tctx, object_type="spreadsheet", target="selection", name="Page2AtPage", data=[["a"]])
     assert first["status"] == "ok", first
     emb = doc.getEmbeddedObjects().getByName("Page2AtPage")
     emb.setPropertyValue("AnchorType", AT_PAGE)
@@ -184,9 +158,7 @@ def test_embedded_insert_with_at_page_ole_selected_uno(ctx, doc):
     assert emb.getAnchor() is None
     controller.select(emb)
 
-    second = EmbeddedInsert().execute(
-        tctx, object_type="spreadsheet", target="selection", name="AfterAtPage", data=[["b"]]
-    )
+    second = EmbeddedInsert().execute(tctx, object_type="spreadsheet", target="selection", name="AfterAtPage", data=[["b"]])
     assert second["status"] == "ok", second
     emb2 = doc.getEmbeddedObjects().getByName("AfterAtPage")
     vc.gotoRange(emb2.getAnchor().getStart(), False)

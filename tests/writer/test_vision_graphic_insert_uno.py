@@ -18,7 +18,6 @@ from plugin.writer.images.image_tools import insert_image_at_locator
 _VISION_HTML_FIXTURE = "<p>Vision OCR line after image.</p>"
 
 
-
 @native_test
 @with_native_doc("writer")
 def test_vision_html_insert_keeps_selected_graphic(ctx, doc):
@@ -90,17 +89,9 @@ def test_vision_html_insert_after_each_graphic_preserves_intervening_text(ctx, d
     idx_between = body.find(intervening)
     idx_ocr_two = body.find("OCR_TWO")
     idx_after = body.find(" AFTER")
-    for label, idx in (
-        ("BEFORE ", idx_before),
-        ("OCR_ONE", idx_ocr_one),
-        (intervening, idx_between),
-        ("OCR_TWO", idx_ocr_two),
-        (" AFTER", idx_after),
-    ):
+    for label, idx in (("BEFORE ", idx_before), ("OCR_ONE", idx_ocr_one), (intervening, idx_between), ("OCR_TWO", idx_ocr_two), (" AFTER", idx_after)):
         assert idx >= 0, f"{label!r} not found in {body!r}"
-    assert idx_before < idx_ocr_one < idx_between < idx_ocr_two < idx_after, (
-        f"expected strict document order, got {body!r}"
-    )
+    assert idx_before < idx_ocr_one < idx_between < idx_ocr_two < idx_after, f"expected strict document order, got {body!r}"
 
 
 def _paragraphs_with_graphics(text):
@@ -172,9 +163,7 @@ def test_vision_selection_only_insert_deletes_selected_graphic(ctx, doc):
     assert len(list_graphic_objects(doc)) == 1
 
     result = {"status": "ok", "helper": "extract_text", "html": "<p>OCR_SEL_DELETED</p>"}
-    outcome, _recorded = insert_vision_result_into_writer(
-        ctx, doc, result, params={"delete_image_after_insert": True}
-    )
+    outcome, _recorded = insert_vision_result_into_writer(ctx, doc, result, params={"delete_image_after_insert": True})
 
     assert outcome == "image_deleted"
     assert "OCR_SEL_DELETED" in doc.getText().getString()
@@ -195,9 +184,7 @@ def test_vision_selection_only_delete_keeps_other_graphic_with_trimmed_name(ctx,
     doc.getCurrentController().select(g1)
 
     result = {"status": "ok", "helper": "extract_text", "html": "<p>OCR_WS</p>"}
-    outcome, _recorded = insert_vision_result_into_writer(
-        ctx, doc, result, params={"delete_image_after_insert": True}
-    )
+    outcome, _recorded = insert_vision_result_into_writer(ctx, doc, result, params={"delete_image_after_insert": True})
 
     assert outcome == "image_deleted"
     assert [name for name, _obj in list_graphic_objects(doc)] == ["Photo"]

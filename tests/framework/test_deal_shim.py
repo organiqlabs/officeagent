@@ -7,11 +7,7 @@
 
 from __future__ import annotations
 
-from plugin.framework.deal_shim import (
-    DEAL_MAX_CELL_REF,
-    ascii_bounded,
-    str_bounded,
-)
+from plugin.framework.deal_shim import DEAL_MAX_CELL_REF, ascii_bounded, str_bounded
 
 
 def test_ascii_bounded_valid_ascii() -> None:

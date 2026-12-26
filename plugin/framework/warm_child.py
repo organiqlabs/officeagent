@@ -19,14 +19,7 @@ from dataclasses import dataclass
 from typing import IO, Any, Literal, Protocol, final
 
 from plugin.framework.child_runtime import Deadline, error_dict, is_ready_payload
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    IpcFrameError,
-    IpcPartialFrameTimeout,
-    pack_pickle_frame,
-    read_pickle_frame,
-    write_packed_frame_with_timeout,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcFrameError, IpcPartialFrameTimeout, pack_pickle_frame, read_pickle_frame, write_packed_frame_with_timeout
 from plugin.framework.process_global import process_global
 from plugin.framework import managed_subprocess
 from plugin.framework.managed_subprocess import ManagedSubprocess
@@ -182,31 +175,14 @@ class Child:
         self.managed.abandon()
 
 
-def read_ready_frame_during_io(
-    spawned: Child,
-    proc: Any,
-    timeout_sec: float,
-    *,
-    is_alive: Callable[[], bool],
-    max_payload_bytes: int,
-    unpacker: Callable[[bytes], Any] | None,
-    cancel: SendCancellation | None = None,
-) -> tuple[HandshakeTag, Any]:
+def read_ready_frame_during_io(spawned: Child, proc: Any, timeout_sec: float, *, is_alive: Callable[[], bool], max_payload_bytes: int, unpacker: Callable[[bytes], Any] | None, cancel: SendCancellation | None = None) -> tuple[HandshakeTag, Any]:
     """Read the spawn ready frame while *spawned* owns the pipes (between begin_io and end_io)."""
     if spawned.was_signaled():
         return ("interrupted", None)
     ready_data: Any = None
     if proc is not None and proc.stdout is not None:
         try:
-            ready_data = read_pickle_frame(
-                proc.stdout,
-                timeout_sec,
-                is_alive=is_alive,
-                max_payload_bytes=max_payload_bytes,
-                require_dict=True,
-                unpacker=unpacker,
-                cancel=cancel,
-            )
+            ready_data = read_pickle_frame(proc.stdout, timeout_sec, is_alive=is_alive, max_payload_bytes=max_payload_bytes, require_dict=True, unpacker=unpacker, cancel=cancel)
         except (subprocess.TimeoutExpired, IpcPartialFrameTimeout):
             # Stop also raises TimeoutExpired (see read_frame_payload); keep this
             # as "timeout" so _spawn_child kills the child and _ensure_live
@@ -309,10 +285,7 @@ class ChildSlot:
         before reading the io owner, so either ``was_signaled()`` sees the kill or
         the killer leaves the reap to ``end_io``.
         """
-        return self._publish_refusal() or error_dict(
-            "WORKER_SPAWN_FAILED",
-            f"{self._slot_label} was killed before the request started.",
-        )
+        return self._publish_refusal() or error_dict("WORKER_SPAWN_FAILED", f"{self._slot_label} was killed before the request started.")
 
     def _publish_refusal(self) -> dict[str, Any] | None:
         """Return why this slot may not start a child now, or None.
@@ -337,19 +310,7 @@ class ChildSlot:
                 self.child = child
             return refusal
 
-    def _spawn_child(
-        self,
-        managed: ManagedSubprocess,
-        *,
-        worker_name: str,
-        worker_id: int,
-        start: Callable[[ManagedSubprocess], None],
-        deadline: Deadline | None,
-        cap_sec: float,
-        max_payload_bytes: int,
-        unpacker: Callable[[bytes], Any] | None,
-        cancel: SendCancellation | None = None,
-    ) -> SpawnOutcome:
+    def _spawn_child(self, managed: ManagedSubprocess, *, worker_name: str, worker_id: int, start: Callable[[ManagedSubprocess], None], deadline: Deadline | None, cap_sec: float, max_payload_bytes: int, unpacker: Callable[[bytes], Any] | None, cancel: SendCancellation | None = None) -> SpawnOutcome:
         """Start *managed*, publish it, read the ready frame, and clean up every failure.
 
         Every outcome except ``ready`` leaves the slot without this child. *start*
@@ -378,15 +339,7 @@ class ChildSlot:
             popen = managed.popen
             spawned.begin_io()
             try:
-                tag, detail = read_ready_frame_during_io(
-                    spawned,
-                    popen,
-                    timeout_sec,
-                    is_alive=self.is_alive,
-                    max_payload_bytes=max_payload_bytes,
-                    unpacker=unpacker,
-                    cancel=cancel,
-                )
+                tag, detail = read_ready_frame_during_io(spawned, popen, timeout_sec, is_alive=self.is_alive, max_payload_bytes=max_payload_bytes, unpacker=unpacker, cancel=cancel)
                 if tag == "interrupted":
                     self._drop_child(spawned)
                 elif tag == "timeout":
@@ -413,17 +366,7 @@ class ChildSlot:
             return SpawnOutcome("failed", exc, spawned, published)
 
 
-def framed_request_roundtrip(
-    stdin: IO[bytes],
-    stdout: IO[bytes],
-    frame: bytes,
-    deadline: Deadline,
-    *,
-    is_alive: Callable[[], bool],
-    max_payload_bytes: int,
-    unpacker: Callable[[bytes], Any] | None,
-    on_fail: FramedRequestOnFail,
-) -> dict[str, Any]:
+def framed_request_roundtrip(stdin: IO[bytes], stdout: IO[bytes], frame: bytes, deadline: Deadline, *, is_alive: Callable[[], bool], max_payload_bytes: int, unpacker: Callable[[bytes], Any] | None, on_fail: FramedRequestOnFail) -> dict[str, Any]:
     """Write one packed frame and read the response dict under *deadline*."""
     usable = deadline.usable()
     if usable is None:
@@ -438,13 +381,7 @@ def framed_request_roundtrip(
     if remaining <= 0:
         return on_fail("EXECUTION_TIMEOUT", "", phase="after_send")
     try:
-        resp = read_pickle_frame(
-            stdout,
-            remaining,
-            is_alive=is_alive,
-            max_payload_bytes=max_payload_bytes,
-            unpacker=unpacker,
-        )
+        resp = read_pickle_frame(stdout, remaining, is_alive=is_alive, max_payload_bytes=max_payload_bytes, unpacker=unpacker)
     except (subprocess.TimeoutExpired, IpcPartialFrameTimeout):
         return on_fail("EXECUTION_TIMEOUT", "", phase="read_timeout")
     except ValueError as exc:
@@ -482,15 +419,7 @@ class Lease:
     generation: int
     _warm: WarmChild
 
-    def __init__(
-        self,
-        *,
-        stdin: IO[bytes],
-        stdout: IO[bytes],
-        pid: int,
-        generation: int,
-        warm: WarmChild,
-    ) -> None:
+    def __init__(self, *, stdin: IO[bytes], stdout: IO[bytes], pid: int, generation: int, warm: WarmChild) -> None:
         self.stdin = stdin
         self.stdout = stdout
         self.pid = pid
@@ -507,12 +436,7 @@ class Lease:
 class WarmChild(ChildSlot):
     """One registered warm worker: spawn on the supervisor thread, framed IPC."""
 
-    def __init__(
-        self,
-        spec: ChildSpec,
-        *,
-        supervisor: Supervisor | None = None,
-    ) -> None:
+    def __init__(self, spec: ChildSpec, *, supervisor: Supervisor | None = None) -> None:
         super().__init__()
         self.spec: ChildSpec = spec
         self._supervisor: Supervisor = supervisor if supervisor is not None else _default_supervisor()
@@ -587,16 +511,7 @@ class WarmChild(ChildSlot):
         self._supervisor._unregister(self)
 
     @contextmanager
-    def lease(
-        self,
-        deadline: Deadline | None,
-        *,
-        wait: float | None = None,
-        cancel: SendCancellation | None = None,
-        refuse: Callable[[], dict[str, Any] | None] | None = None,
-        poll_sec: float = 0.05,
-        spawn: bool = True,
-    ) -> Generator[Lease | dict[str, Any], None, None]:
+    def lease(self, deadline: Deadline | None, *, wait: float | None = None, cancel: SendCancellation | None = None, refuse: Callable[[], dict[str, Any] | None] | None = None, poll_sec: float = 0.05, spawn: bool = True) -> Generator[Lease | dict[str, Any], None, None]:
         """Acquire the pipe lock (with optional wait polling), spawn if needed, yield ``Lease`` or an error dict.
 
         ``wait`` controls lock acquisition: ``None`` blocks until the lock is free (or ``cancel`` /
@@ -663,18 +578,9 @@ class WarmChild(ChildSlot):
                 stdin = proc.stdin
                 stdout = proc.stdout
                 if stdin is None or stdout is None:
-                    yield error_dict(
-                        "WORKER_SPAWN_FAILED",
-                        f"{self.spec.name} has no stdio pipes.",
-                    )
+                    yield error_dict("WORKER_SPAWN_FAILED", f"{self.spec.name} has no stdio pipes.")
                     return
-                yield Lease(
-                    stdin=stdin,
-                    stdout=stdout,
-                    pid=int(proc.pid),
-                    generation=self._generation,
-                    warm=self,
-                )
+                yield Lease(stdin=stdin, stdout=stdout, pid=int(proc.pid), generation=self._generation, warm=self)
             finally:
                 self._end_child_io(child)
                 self._last_active = time.monotonic()
@@ -682,13 +588,7 @@ class WarmChild(ChildSlot):
             self._lease_cancel = None
             self._io_lock.release()
 
-    def request(
-        self,
-        payload: dict[str, Any],
-        deadline: Deadline,
-        *,
-        cancel: SendCancellation | None = None,
-    ) -> dict[str, Any]:
+    def request(self, payload: dict[str, Any], deadline: Deadline, *, cancel: SendCancellation | None = None) -> dict[str, Any]:
         with self.lease(deadline, cancel=cancel) as leased:
             if isinstance(leased, dict):
                 return leased
@@ -698,16 +598,7 @@ class WarmChild(ChildSlot):
                 return error_dict("PAYLOAD_TOO_LARGE", str(exc))
             except (pickle.PicklingError, TypeError, ValueError, RecursionError) as exc:
                 return error_dict("REQUEST_NOT_SERIALIZABLE", str(exc))
-            return framed_request_roundtrip(
-                leased.stdin,
-                leased.stdout,
-                frame,
-                deadline,
-                is_alive=self.is_alive,
-                max_payload_bytes=self.spec.max_payload_bytes,
-                unpacker=self.spec.unpacker,
-                on_fail=leased.fail,
-            )
+            return framed_request_roundtrip(leased.stdin, leased.stdout, frame, deadline, is_alive=self.is_alive, max_payload_bytes=self.spec.max_payload_bytes, unpacker=self.spec.unpacker, on_fail=leased.fail)
 
     def _finish_dead_child(self) -> None:
         """Finish and drop the current child if it exited between leases. The caller holds ``_io_lock``.
@@ -763,15 +654,7 @@ class WarmChild(ChildSlot):
             log_start_failure=self.spec.log_start_failure,
         )
         outcome = self._spawn_child(
-            managed,
-            worker_name=self.spec.name,
-            worker_id=0,
-            start=functools.partial(self._supervisor.spawn, timeout_sec=spawn_for),
-            deadline=deadline,
-            cap_sec=SPAWN_READY_TIMEOUT_SEC,
-            max_payload_bytes=self.spec.max_payload_bytes,
-            unpacker=self.spec.unpacker,
-            cancel=self._lease_cancel,
+            managed, worker_name=self.spec.name, worker_id=0, start=functools.partial(self._supervisor.spawn, timeout_sec=spawn_for), deadline=deadline, cap_sec=SPAWN_READY_TIMEOUT_SEC, max_payload_bytes=self.spec.max_payload_bytes, unpacker=self.spec.unpacker, cancel=self._lease_cancel
         )
         name = self.spec.name
         if outcome.tag == "ready":

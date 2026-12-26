@@ -64,30 +64,11 @@ def _bootstrap_ctx():
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare ppt-master PPTX→ODP import fidelity (PDF/PNG diff).")
     parser.add_argument("project", type=Path, help="ppt-master project folder (contains svg_final/ and/or exports/*.pptx)")
-    parser.add_argument(
-        "--work-dir",
-        type=Path,
-        default=None,
-        help="Output dir (default: <project>/.import_fidelity/)",
-    )
-    parser.add_argument(
-        "--slides",
-        nargs="*",
-        default=None,
-        help="Limit to slide stems or filenames (e.g. 01_cover or 01_cover.svg)",
-    )
-    parser.add_argument(
-        "--threshold",
-        type=float,
-        default=0.12,
-        help="Max diff_fraction to pass (0=identical, 0.12=12%% pixels differ)",
-    )
+    parser.add_argument("--work-dir", type=Path, default=None, help="Output dir (default: <project>/.import_fidelity/)")
+    parser.add_argument("--slides", nargs="*", default=None, help="Limit to slide stems or filenames (e.g. 01_cover or 01_cover.svg)")
+    parser.add_argument("--threshold", type=float, default=0.12, help="Max diff_fraction to pass (0=identical, 0.12=12%% pixels differ)")
     parser.add_argument("--dpi", type=int, default=150, help="PDF rasterization DPI")
-    parser.add_argument(
-        "--structural-only",
-        action="store_true",
-        help="Skip PDF/PNG visual compare; only shape/text counts",
-    )
+    parser.add_argument("--structural-only", action="store_true", help="Skip PDF/PNG visual compare; only shape/text counts")
     parser.add_argument("--json", action="store_true", help="Print full report JSON to stdout")
     args = parser.parse_args(argv)
 
@@ -104,15 +85,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ctx = _bootstrap_ctx()
     try:
-        report = run_project_fidelity(
-            ctx,
-            project,
-            work_dir=args.work_dir,
-            slide_names=args.slides,
-            threshold=args.threshold,
-            dpi=args.dpi,
-            skip_visual=args.structural_only,
-        )
+        report = run_project_fidelity(ctx, project, work_dir=args.work_dir, slide_names=args.slides, threshold=args.threshold, dpi=args.dpi, skip_visual=args.structural_only)
     except RuntimeError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

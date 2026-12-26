@@ -17,13 +17,7 @@ from plugin.framework.doc_type import is_calc, is_draw, is_writer
 from plugin.framework.errors import best_effort
 from plugin.framework.i18n import _
 from plugin.framework.main_shared import get_action_handler, get_menu_label
-from plugin.framework.menu_icon_dpi import (
-    STOCK_ICON_MATH,
-    STOCK_ICON_SEARCH,
-    STOCK_ICON_SETTINGS,
-    load_menu_graphic,
-    menu_icon_filename,
-)
+from plugin.framework.menu_icon_dpi import STOCK_ICON_MATH, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, load_menu_graphic, menu_icon_filename
 from plugin.framework.thread_guard import main_thread_only
 from plugin.framework.uno_context import get_document_from_frame
 
@@ -102,9 +96,7 @@ def show_hamburger_menu(ctx: Any, frame: Any, button_ctrl: Any) -> None:
         pos = add_item(popup, "mcp.toggle_server", pos, label=mcp_toggle_text)
 
         mcp_running = best_effort(lambda: get_menu_icon("mcp.server_status"), "mcp status menu icon") == "running"
-        mcp_status_icon = menu_icon_filename(
-            "running" if mcp_running else "stopped", ctx=ctx
-        )
+        mcp_status_icon = menu_icon_filename("running" if mcp_running else "stopped", ctx=ctx)
         mcp_status_text = _("MCP Server (Running)") if mcp_running else _("MCP Server (Stopped)")
         pos = add_item(popup, "mcp.server_status", pos, mcp_status_icon, label=mcp_status_text)
 

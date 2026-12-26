@@ -27,15 +27,7 @@ from plugin.framework.module_base import ModuleBase
 
 log = logging.getLogger(__name__)
 
-_TOOL_MODULES = (
-    "web_research",
-    "memory",
-    "librarian",
-    "brainstorming",
-    "writing",
-    "deep_research_session",
-    "ppt_master",
-)
+_TOOL_MODULES = ("web_research", "memory", "librarian", "brainstorming", "writing", "deep_research_session", "ppt_master")
 
 
 class ChatbotModule(ModuleBase):
@@ -53,6 +45,7 @@ class ChatbotModule(ModuleBase):
         """Hamburger passes the sidebar frame. The menubar calls these with none."""
         # Lazy: cycle with selection.py and keeps plugin.chatbot UNO-free at import.
         from plugin.chatbot.selection import action_edit_selection, action_extend_selection
+
         # Lazy: UNO-free boundary (main_shared pulls UNO/desktop helpers).
         from plugin.framework.main_shared import register_action_handler
 

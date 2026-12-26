@@ -5,16 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.chat_session import (
-    ChatSession,
-    fold_transcript_chunk,
-    session_history_items,
-    strip_legacy_document_suffix,
-)
-from plugin.framework.client.shim_helpers import (
-    SNAPSHOT_HEADER,
-    snapshot_text,
-)
+from plugin.chatbot.chat_session import ChatSession, fold_transcript_chunk, session_history_items, strip_legacy_document_suffix
+from plugin.framework.client.shim_helpers import SNAPSHOT_HEADER, snapshot_text
 from plugin.framework.errors import WriterAgentException
 
 
@@ -71,11 +63,7 @@ def test_add_assistant_message_replaces_open_transcript_row():
 def test_add_message_shapes():
     session = ChatSession(system_prompt="Sys")
     session.add_user_message("hello")
-    session.add_assistant_message(
-        content="world",
-        tool_calls=[{"id": "t1", "function": {"name": "ping"}}],
-        reasoning_replay={"reasoning_content": "think"},
-    )
+    session.add_assistant_message(content="world", tool_calls=[{"id": "t1", "function": {"name": "ping"}}], reasoning_replay={"reasoning_content": "think"})
     session.add_assistant_message()
     session.add_tool_result("t1", '{"ok": true}')
 
@@ -86,11 +74,7 @@ def test_add_message_shapes():
     assert assistant["tool_calls"] == [{"id": "t1", "function": {"name": "ping"}}]
     assert assistant["reasoning_content"] == "think"
     assert session.messages[3] == {"role": "assistant", "content": ""}
-    assert session.messages[4] == {
-        "role": "tool",
-        "tool_call_id": "t1",
-        "content": '{"ok": true}',
-    }
+    assert session.messages[4] == {"role": "tool", "tool_call_id": "t1", "content": '{"ok": true}'}
 
 
 def test_persist_rules_with_mock_db():
@@ -107,21 +91,12 @@ def test_persist_rules_with_mock_db():
     session.add_assistant_message(tool_calls=[{"id": "t2"}])
     session.add_tool_result("t1", "tool-out")
 
-    assert mock_db.add_message.call_args_list == [
-        (("user", "u"),),
-        (("assistant", "a"),),
-    ]
+    assert mock_db.add_message.call_args_list == [(("user", "u"),), (("assistant", "a"),)]
     # Tool results stay in-memory only.
     assert not any(c.args and c.args[0] == "tool" for c in mock_db.add_message.call_args_list)
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        pytest.param(json.JSONDecodeError("bad", "doc", 0), id="json_decode_error"),
-        pytest.param(OSError("disk"), id="oserror"),
-    ],
-)
+@pytest.mark.parametrize("exc", [pytest.param(json.JSONDecodeError("bad", "doc", 0), id="json_decode_error"), pytest.param(OSError("disk"), id="oserror")])
 def test_load_failure_does_not_seed_system_row(exc):
     mock_db = MagicMock()
     mock_db.get_messages.side_effect = exc
@@ -157,18 +132,12 @@ def test_clear_resets_messages_and_document_context():
 
 def test_history_load_uses_persisted_messages():
     mock_db = MagicMock()
-    mock_db.get_messages.return_value = [
-        {"role": "system", "content": "Loaded sys"},
-        {"role": "user", "content": "prior"},
-    ]
+    mock_db.get_messages.return_value = [{"role": "system", "content": "Loaded sys"}, {"role": "user", "content": "prior"}]
     with patch("plugin.chatbot.chat_session.get_chat_history", return_value=mock_db):
         session = ChatSession(system_prompt="Ignored when history present", session_id="sid-load")
 
     assert session.db is mock_db
-    assert session.messages == [
-        {"role": "system", "content": "Loaded sys"},
-        {"role": "user", "content": "prior"},
-    ]
+    assert session.messages == [{"role": "system", "content": "Loaded sys"}, {"role": "user", "content": "prior"}]
     mock_db.add_message.assert_not_called()
 
 
@@ -178,11 +147,7 @@ def test_refresh_document_context_sets_prompt_and_excerpt():
     model = MagicMock()
     ctx = MagicMock()
 
-    with (
-        patch("plugin.doc.document_helpers.get_document_context_for_chat", return_value="DOC BODY"),
-        patch("plugin.framework.prompts.get_chat_system_prompt_for_document", return_value="FRESH PROMPT"),
-        patch("plugin.framework.config.get_config", return_value="extra notes"),
-    ):
+    with patch("plugin.doc.document_helpers.get_document_context_for_chat", return_value="DOC BODY"), patch("plugin.framework.prompts.get_chat_system_prompt_for_document", return_value="FRESH PROMPT"), patch("plugin.framework.config.get_config", return_value="extra notes"):
         session.refresh_document_context(model, ctx)
 
     assert session.base_system_prompt == "FRESH PROMPT"
@@ -195,10 +160,7 @@ def test_history_load_failure_still_applies_system_prompt():
     from plugin.chatbot.chat_session import history_open_failed_text
     from plugin.chatbot.rich_text_paste import plain_transcript_text
 
-    with patch(
-        "plugin.chatbot.chat_session.get_chat_history",
-        side_effect=WriterAgentException("db down"),
-    ):
+    with patch("plugin.chatbot.chat_session.get_chat_history", side_effect=WriterAgentException("db down")):
         session = ChatSession(system_prompt="Fallback sys", session_id="sid-fail")
 
     assert session.db is None
@@ -220,10 +182,7 @@ def test_failed_history_open_without_prompt_still_notices():
     from plugin.chatbot.chat_session import history_open_failed_text
     from plugin.chatbot.rich_text_paste import plain_transcript_text
 
-    with patch(
-        "plugin.chatbot.chat_session.get_chat_history",
-        side_effect=OSError("disk fault"),
-    ):
+    with patch("plugin.chatbot.chat_session.get_chat_history", side_effect=OSError("disk fault")):
         session = ChatSession(session_id="sid")
 
     assert session.db is None
@@ -316,11 +275,10 @@ def test_request_snapshot_is_separated_from_user_text():
 def test_messages_for_request_never_has_adjacent_user_messages():
     """Strict alternating-role templates (Gemma, Mistral on LM Studio, llama.cpp, vLLM)
     fail if two user messages are adjacent. Folding guarantees no adjacent user messages."""
+
     def assert_no_adjacent_user(msgs):
         for idx in range(len(msgs) - 1):
-            assert not (msgs[idx].get("role") == "user" and msgs[idx + 1].get("role") == "user"), (
-                f"Adjacent user messages at index {idx} and {idx + 1}: {msgs[idx]} and {msgs[idx + 1]}"
-            )
+            assert not (msgs[idx].get("role") == "user" and msgs[idx + 1].get("role") == "user"), f"Adjacent user messages at index {idx} and {idx + 1}: {msgs[idx]} and {msgs[idx + 1]}"
 
     # 1. Single user send with document context
     s1 = ChatSession(system_prompt="System")
@@ -424,10 +382,7 @@ def test_messages_for_request_tool_loop_stable_prefix():
 
 def test_messages_for_request_multimodal_user_list_unchanged():
     session = ChatSession(system_prompt="Base system")
-    multimodal_content = [
-        {"type": "text", "text": "Describe this image:"},
-        {"type": "image_url", "image_url": {"url": "data:image/png;base64,123"}},
-    ]
+    multimodal_content = [{"type": "text", "text": "Describe this image:"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,123"}}]
     session.add_user_message(multimodal_content)
     session.document_context = "Doc 1"
 
@@ -451,15 +406,9 @@ def test_messages_for_request_multimodal_user_list_unchanged():
 
 
 def test_history_load_strips_legacy_document_suffix_with_inner_end_doc():
-    legacy_content = (
-        "Base\n\n[DOCUMENT CONTENT]\n"
-        "[DOCUMENT START]\nhello\n[END DOCUMENT]\nSECRET\n[END DOCUMENT]"
-    )
+    legacy_content = "Base\n\n[DOCUMENT CONTENT]\n[DOCUMENT START]\nhello\n[END DOCUMENT]\nSECRET\n[END DOCUMENT]"
     mock_db = MagicMock()
-    mock_db.get_messages.return_value = [
-        {"role": "system", "content": legacy_content},
-        {"role": "user", "content": "Question"},
-    ]
+    mock_db.get_messages.return_value = [{"role": "system", "content": legacy_content}, {"role": "user", "content": "Question"}]
     with patch("plugin.chatbot.chat_session.get_chat_history", return_value=mock_db):
         session = ChatSession(system_prompt="New base", session_id="sid-legacy")
 
@@ -482,11 +431,7 @@ def test_refresh_document_context_forwards_selection():
     sel = MagicMock()
     model = MagicMock()
     ctx = MagicMock()
-    with (
-        patch("plugin.doc.document_helpers.get_document_context_for_chat", return_value="ctx") as mock_get_ctx,
-        patch("plugin.framework.config.get_config", return_value=""),
-        patch("plugin.framework.prompts.get_chat_system_prompt_for_document", return_value="sys"),
-    ):
+    with patch("plugin.doc.document_helpers.get_document_context_for_chat", return_value="ctx") as mock_get_ctx, patch("plugin.framework.config.get_config", return_value=""), patch("plugin.framework.prompts.get_chat_system_prompt_for_document", return_value="sys"):
         session.refresh_document_context(model, ctx, selection=sel)
 
     assert mock_get_ctx.call_args.kwargs["selection"] is sel
@@ -498,10 +443,7 @@ def test_messages_for_request_tool_list_content_separates_tail():
     session = ChatSession(system_prompt="Base system")
     session.add_user_message("Inspect image")
     session.add_assistant_message(tool_calls=[{"id": "c1", "function": {"name": "image_get"}}])
-    tool_parts = [
-        {"type": "text", "text": "Image captured."},
-        {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}},
-    ]
+    tool_parts = [{"type": "text", "text": "Image captured."}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}}]
     session.add_tool_result("c1", tool_parts)
     session.document_context = "Doc"
 
@@ -520,18 +462,8 @@ def test_messages_for_request_tool_list_content_separates_tail():
 
 def test_session_history_items_skips_system_and_tool_only():
     session = MagicMock(history_notice="")
-    session.messages = [
-        {"role": "system", "content": "sys"},
-        {"role": "user", "content": "question"},
-        {"role": "assistant", "content": "answer"},
-        {"role": "assistant", "tool_calls": [{"id": "1"}]},
-    ]
-    assert session_history_items(session, greeting="Hi") == [
-        ("assistant", "Hi"),
-        ("user", "question"),
-        ("assistant", "answer"),
-        ("assistant", "[Thinking...]"),
-    ]
+    session.messages = [{"role": "system", "content": "sys"}, {"role": "user", "content": "question"}, {"role": "assistant", "content": "answer"}, {"role": "assistant", "tool_calls": [{"id": "1"}]}]
+    assert session_history_items(session, greeting="Hi") == [("assistant", "Hi"), ("user", "question"), ("assistant", "answer"), ("assistant", "[Thinking...]")]
 
 
 def test_session_history_items_puts_the_stop_line_inside_the_stopped_answer():
@@ -539,17 +471,8 @@ def test_session_history_items_puts_the_stop_line_inside_the_stopped_answer():
     from plugin.chatbot.tool_loop_actions import STOP_LINE
 
     session = MagicMock(history_notice="")
-    session.messages = [
-        {"role": "user", "content": "q"},
-        {"role": "assistant", "content": "Paragraph 1\n\nParagraph 2 can press"},
-        {"role": "assistant", "content": STOP_LINE},
-        {"role": "user", "content": "q2"},
-    ]
-    assert session_history_items(session) == [
-        ("user", "q"),
-        ("assistant", "Paragraph 1\n\nParagraph 2 can press\n\n[Stopped by user]"),
-        ("user", "q2"),
-    ]
+    session.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Paragraph 1\n\nParagraph 2 can press"}, {"role": "assistant", "content": STOP_LINE}, {"role": "user", "content": "q2"}]
+    assert session_history_items(session) == [("user", "q"), ("assistant", "Paragraph 1\n\nParagraph 2 can press\n\n[Stopped by user]"), ("user", "q2")]
     session.messages[1]["content"] = "<p>partial</p>"
     assert session_history_items(session)[1] == ("assistant", "<p>partial</p>\n\n<p>[Stopped by user]</p>")
 

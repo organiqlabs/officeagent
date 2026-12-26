@@ -80,15 +80,7 @@ class PlantedFault(Generic[SnapT, AllowT]):
     in_undo: bool = False
 
 
-def run_with_fault(
-    ctx: Any,
-    doc: Any,
-    app: App[SnapT, AllowT],
-    fault: PlantedFault[SnapT, AllowT],
-    *,
-    seed: int,
-    initial_saved: dict[str, SnapT] | None = None,
-) -> list[Failure]:
+def run_with_fault(ctx: Any, doc: Any, app: App[SnapT, AllowT], fault: PlantedFault[SnapT, AllowT], *, seed: int, initial_saved: dict[str, SnapT] | None = None) -> list[Failure]:
     """Run ``fault.action`` through :func:`check_edits` with *fault* injected immediately after the edit."""
     real_exec = TestingFactory.execute_tool
     armed = False
@@ -118,9 +110,7 @@ def run_with_fault(
             return res
 
         with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=arm_after_exec):
-            return check_edits(
-                ctx, doc, active_app, [fault.action], seed=seed, initial_saved=initial_saved, check_save=check_save
-            )
+            return check_edits(ctx, doc, active_app, [fault.action], seed=seed, initial_saved=initial_saved, check_save=check_save)
 
     def faulty_exec(target_doc: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
         if fault.in_undo:
@@ -138,9 +128,7 @@ def run_with_fault(
         return res
 
     with patch("tests.edit_checks.core.TestingFactory.execute_tool", side_effect=faulty_exec):
-        return check_edits(
-            ctx, doc, app, [fault.action], seed=seed, initial_saved=initial_saved, check_save=check_save
-        )
+        return check_edits(ctx, doc, app, [fault.action], seed=seed, initial_saved=initial_saved, check_save=check_save)
 
 
 def undo_titles(um: Any) -> tuple[str, ...]:
@@ -148,18 +136,7 @@ def undo_titles(um: Any) -> tuple[str, ...]:
     return tuple(um.getAllUndoActionTitles() or ())
 
 
-def check_edits(
-    ctx: Any,
-    doc: Any,
-    app: App[SnapT, AllowT],
-    actions: Sequence[Action[SnapT, AllowT]],
-    seed: int = 0,
-    *,
-    initial_snapshot: SnapT | None = None,
-    initial_saved: dict[str, SnapT] | None = None,
-    check_save: bool = True,
-    skipped: list[str] | None = None,
-) -> list[Failure]:
+def check_edits(ctx: Any, doc: Any, app: App[SnapT, AllowT], actions: Sequence[Action[SnapT, AllowT]], seed: int = 0, *, initial_snapshot: SnapT | None = None, initial_saved: dict[str, SnapT] | None = None, check_save: bool = True, skipped: list[str] | None = None) -> list[Failure]:
     """Run *actions* in order on *doc* and return every :class:`Failure` without raising.
 
     In a multi-edit chain, post-chain ``save`` and final ``undo`` rollback failures are
@@ -220,9 +197,7 @@ def check_edits(
             if problems:
                 failures.append(Failure("refused", action.name, "\n".join(problems)))
             if not call.expect_refused:
-                failures.append(
-                    Failure("landed", action.name, f"unexpected refusal (code={code!r}): {msg}")
-                )
+                failures.append(Failure("landed", action.name, f"unexpected refusal (code={code!r}): {msg}"))
             current = after
             titles_before = titles_after
             continue
@@ -295,11 +270,7 @@ def check_edits(
     return failures
 
 
-def classify_known_failures(
-    ran_actions: Sequence[str],
-    failures: Sequence[Failure],
-    known: Mapping[tuple[str, CheckName], str],
-) -> list[str]:
+def classify_known_failures(ran_actions: Sequence[str], failures: Sequence[Failure], known: Mapping[tuple[str, CheckName], str]) -> list[str]:
     """Compare observed *failures* for *ran_actions* against *known*, flagging unexpected passes and failures."""
     problems: list[str] = []
     seen_keys: set[tuple[str, CheckName]] = set()

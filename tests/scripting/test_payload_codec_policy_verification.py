@@ -14,13 +14,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import deal
-from plugin.framework.deal_shim import (
-    DEAL_MAX_COL_INDEX,
-    DEAL_MAX_ROW_INDEX,
-    DEAL_MAX_SHAPE_DIM,
-    DEAL_MAX_SHAPE_RANK,
-    DEAL_MAX_SOURCE,
-)
+from plugin.framework.deal_shim import DEAL_MAX_COL_INDEX, DEAL_MAX_ROW_INDEX, DEAL_MAX_SHAPE_DIM, DEAL_MAX_SHAPE_RANK, DEAL_MAX_SOURCE
 from plugin.scripting.payload_codec import (
     PAYLOAD_CALC_RANGE,
     PAYLOAD_DATAFRAME,
@@ -44,21 +38,9 @@ from plugin.scripting.payload_codec import (
 from tests.harness.strip_bundle import deal_pre_present
 from tests.harness.vhs_budget import vhs_max_examples
 
-_DETECTORS = (
-    is_split_grid,
-    is_multi_data,
-    is_image_payload,
-    is_dataframe_payload,
-    is_calc_range_payload,
-)
+_DETECTORS = (is_split_grid, is_multi_data, is_image_payload, is_dataframe_payload, is_calc_range_payload)
 
-_CELL = st.one_of(
-    st.none(),
-    st.booleans(),
-    st.integers(min_value=-10_000, max_value=10_000),
-    st.floats(allow_nan=False, allow_infinity=False, width=64),
-    st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=12),
-)
+_CELL = st.one_of(st.none(), st.booleans(), st.integers(min_value=-10_000, max_value=10_000), st.floats(allow_nan=False, allow_infinity=False, width=64), st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=12))
 
 
 @given(s=st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), min_size=1, max_size=40).filter(lambda t: t.strip() != ""))
@@ -137,9 +119,7 @@ def test_hypothesis_numeric_grid_matches_cellwise_2d(rows: list[list]) -> None:
     assert is_numeric_grid(rows) is all(_is_numeric_coercible_impl(c) for row in rows for c in row)
 
 
-@given(
-    dims=st.lists(st.integers(min_value=0, max_value=20), min_size=0, max_size=4).map(tuple),
-)
+@given(dims=st.lists(st.integers(min_value=0, max_value=20), min_size=0, max_size=4).map(tuple))
 @settings(max_examples=vhs_max_examples(50, 500), deadline=None)
 def test_hypothesis_cell_count_product(dims: tuple[int, ...]) -> None:
     n = cell_count(dims)
@@ -153,9 +133,7 @@ def test_hypothesis_cell_count_product(dims: tuple[int, ...]) -> None:
         assert n == expected
 
 
-@given(
-    rows=st.lists(st.lists(st.integers(), max_size=6), min_size=1, max_size=6),
-)
+@given(rows=st.lists(st.lists(st.integers(), max_size=6), min_size=1, max_size=6))
 @settings(max_examples=vhs_max_examples(40, 400), deadline=None)
 def test_hypothesis_wire_cell_count_nested_list(rows: list[list[int]]) -> None:
     assert wire_cell_count(rows) == sum(len(row) for row in rows)
@@ -188,23 +166,13 @@ def test_wire_cell_count_split_grid_and_none() -> None:
 
 def test_envelope_detectors_minimal_valid() -> None:
     """Each wire family matches exactly one public detector."""
-    split_env = {
-        "__wa_payload__": PAYLOAD_SPLIT_GRID,
-        "shape": [0],
-        "buffer": b"",
-    }
+    split_env = {"__wa_payload__": PAYLOAD_SPLIT_GRID, "shape": [0], "buffer": b""}
     multi_env = {"__wa_payload__": PAYLOAD_MULTI_DATA, "items": []}
     image_env = {"__wa_payload__": PAYLOAD_IMAGE, "data": b"\x89PNG", "format": "png"}
     df_env = {"__wa_payload__": PAYLOAD_DATAFRAME, "columns": ["a"], "data": [[1]]}
     cr_env = {"__wa_payload__": PAYLOAD_CALC_RANGE, "shape": [1, 1], "data": [[1]]}
 
-    cases = (
-        (split_env, is_split_grid),
-        (multi_env, is_multi_data),
-        (image_env, is_image_payload),
-        (df_env, is_dataframe_payload),
-        (cr_env, is_calc_range_payload),
-    )
+    cases = ((split_env, is_split_grid), (multi_env, is_multi_data), (image_env, is_image_payload), (df_env, is_dataframe_payload), (cr_env, is_calc_range_payload))
     for env, expected in cases:
         for det in _DETECTORS:
             assert det(env) is (det is expected)
@@ -260,18 +228,9 @@ def test_plain_dict_over_shape_dim_unpacks_with_deal() -> None:
         st.floats(allow_nan=False, allow_infinity=False),
         st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=20),
         st.lists(st.integers(min_value=-100, max_value=100), max_size=4),
-        st.dictionaries(
-            st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=8),
-            st.integers(min_value=-100, max_value=100),
-            max_size=4,
-        ),
+        st.dictionaries(st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=8), st.integers(min_value=-100, max_value=100), max_size=4),
         st.fixed_dictionaries({"__wa_payload__": st.sampled_from(["", "nope", "grid", "img"])}),
-        st.fixed_dictionaries(
-            {
-                "__wa_payload__": st.just(PAYLOAD_SPLIT_GRID),
-                "shape": st.lists(st.integers(min_value=-2, max_value=3), max_size=3),
-            }
-        ),
+        st.fixed_dictionaries({"__wa_payload__": st.just(PAYLOAD_SPLIT_GRID), "shape": st.lists(st.integers(min_value=-2, max_value=3), max_size=3)}),
     )
 )
 @settings(max_examples=vhs_max_examples(60, 400), deadline=None)

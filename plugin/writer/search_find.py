@@ -26,33 +26,14 @@ from dataclasses import replace
 from itertools import islice
 from typing import Any, Callable, Iterable, Iterator
 
-from plugin.doc.text_helpers import (
-    TrackedDeletions,
-    get_string_without_tracked_deletions,
-    is_text_table,
-    iter_elements,
-    normalize_linebreaks,
-    read_visible_body,
-    visible_point_in_paragraph,
-)
+from plugin.doc.text_helpers import TrackedDeletions, get_string_without_tracked_deletions, is_text_table, iter_elements, normalize_linebreaks, read_visible_body, visible_point_in_paragraph
 from plugin.framework.errors import ToolExecutionError, make_tool_error, uno_read
 from plugin.framework.uno_context import uno_same
 from plugin.writer import edit_locks, html_import_styles, match_location
 from plugin.writer.math.html_math_segment import html_fragment_contains_mixed_math, segment_html_with_mixed_math
 from plugin.writer.search_miss import AnchorMissKind, build_search_not_found_response
-from plugin.writer.search_normalize import (
-    MatchMode,
-    escape_for_lo_regex,
-    fold_with_spans,
-    match_modes,
-    normalize_search_string_for_find,
-)
-from plugin.writer.search_options import (
-    MAX_SEARCH_REPLACEMENTS,
-    SEARCH_CASE_SENSITIVE_DEFAULT,
-    parse_non_negative_int,
-    resolve_case_sensitive,
-)
+from plugin.writer.search_normalize import MatchMode, escape_for_lo_regex, fold_with_spans, match_modes, normalize_search_string_for_find
+from plugin.writer.search_options import MAX_SEARCH_REPLACEMENTS, SEARCH_CASE_SENSITIVE_DEFAULT, parse_non_negative_int, resolve_case_sensitive
 
 log = logging.getLogger("writeragent.writer")
 
@@ -90,12 +71,7 @@ def find_next_after_match(doc: Any, found: Any, sd: Any) -> Any:
     return doc.findNext(found.getEnd(), sd)
 
 
-def find_text_ranges(
-    model: Any,
-    search: str,
-    limit: int | None = None,
-    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
-) -> list[dict[str, Any]]:
+def find_text_ranges(model: Any, search: str, limit: int | None = None, case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT) -> list[dict[str, Any]]:
     """Find body occurrences of *search*, returning ``{"start": int, "end": int, "text": str}``
     dicts in ``get_content``'s ``document_length`` space.
 
@@ -134,13 +110,7 @@ def _line_count(text: str) -> int:
     return normalize_linebreaks(text).count("\n") + 1
 
 
-def _drop_break_spaces(
-    norm: str,
-    spans: list[tuple[int, int]],
-    *,
-    consumed: int | None = None,
-    from_end: bool = False,
-) -> tuple[str, list[tuple[int, int]]]:
+def _drop_break_spaces(norm: str, spans: list[tuple[int, int]], *, consumed: int | None = None, from_end: bool = False) -> tuple[str, list[tuple[int, int]]]:
     """Drop folded spaces next to a ``\\n`` (and their spans).
 
     When *consumed* is set, consider only the first *consumed* breaks, or the
@@ -157,14 +127,7 @@ def _drop_break_spaces(
     return "".join(norm[i] for i in keep), [spans[i] for i in keep]
 
 
-def _paragraph_matches_part(
-    para_text: str,
-    part: str,
-    mode: MatchMode,
-    *,
-    head: bool = False,
-    tail: bool = False,
-) -> tuple[bool, int | None]:
+def _paragraph_matches_part(para_text: str, part: str, mode: MatchMode, *, head: bool = False, tail: bool = False) -> tuple[bool, int | None]:
     """Compare a paragraph to a search part; return (ok, offset_len).
 
     *head*: part must match the start of the paragraph; offset_len is the visible end offset.
@@ -178,12 +141,7 @@ def _paragraph_matches_part(
     actual_norm, spans = _compare_normalize_with_spans(para_text, mode)
     if "\n" in part:
         expected_norm, _expected_spans = _drop_break_spaces(expected_norm, _expected_spans)
-        actual_norm, spans = _drop_break_spaces(
-            actual_norm,
-            spans,
-            consumed=expected_norm.count("\n") if head or tail else None,
-            from_end=tail,
-        )
+        actual_norm, spans = _drop_break_spaces(actual_norm, spans, consumed=expected_norm.count("\n") if head or tail else None, from_end=tail)
     if head:
         start_idx = 1 if (not expected_norm.startswith(" ") and actual_norm.startswith(" ")) else 0
         if not actual_norm[start_idx:].startswith(expected_norm):
@@ -207,11 +165,7 @@ def _in_body(body: Any, rng: Any) -> bool:
     Guards against LO 25.2.0-25.2.6 (tdf#168008) where ``compareRegionStarts`` does
     not throw for a range in another text (header, footer, or frame).
     """
-    return uno_read(
-        lambda: body.compareRegionStarts(body.getStart(), rng) >= 0
-        and body.compareRegionStarts(rng, body.getEnd()) >= 0,
-        False,
-    )
+    return uno_read(lambda: body.compareRegionStarts(body.getStart(), rng) >= 0 and body.compareRegionStarts(rng, body.getEnd()) >= 0, False)
 
 
 def _starts_before(body: Any, left: Any, right: Any) -> bool:
@@ -258,10 +212,7 @@ def _merge_in_search_order(body: Any, first: Iterator[Any], second: Iterator[Any
 
 def _crossing_hits(doc: Any, sd: Any, deletions: TrackedDeletions, after: Any) -> deque[Any]:
     """Literal matches of *sd* that run across a pending deletion, body first."""
-    pattern = re_mod.compile(
-        sd.SearchString if sd.SearchRegularExpression else re_mod.escape(sd.SearchString),
-        0 if sd.SearchCaseSensitive else re_mod.IGNORECASE,
-    )
+    pattern = re_mod.compile(sd.SearchString if sd.SearchRegularExpression else re_mod.escape(sd.SearchString), 0 if sd.SearchCaseSensitive else re_mod.IGNORECASE)
     body = doc.getText()
     hits = [h for h in deletions.crossing_matches(pattern) if after is None or not _starts_before(body, h, after)]
     # Redlines list headers and frames before the body (node order); the search lists the body first.
@@ -269,15 +220,7 @@ def _crossing_hits(doc: Any, sd: Any, deletions: TrackedDeletions, after: Any) -
     return deque(hits)
 
 
-def iter_descriptor_hits_with_text(
-    doc: Any,
-    sd: Any,
-    deletions: TrackedDeletions,
-    after: Any = None,
-    *,
-    literal: bool = True,
-    with_text: bool = False,
-) -> Iterator[tuple[Any, str | None]]:
+def iter_descriptor_hits_with_text(doc: Any, sd: Any, deletions: TrackedDeletions, after: Any = None, *, literal: bool = True, with_text: bool = False) -> Iterator[tuple[Any, str | None]]:
     """Yield ``(hit, visible_or_none)`` for non-struck LO hits and literal crossing hits.
 
     Drops native hits when pending deletions (one or several together) leave no visible text.
@@ -303,14 +246,7 @@ def iter_descriptor_hits_with_text(
         yield h, (deletions.visible_text(h, merge_deleted_breaks=True) if with_text else None)
 
 
-def _iter_descriptor_hits(
-    doc: Any,
-    sd: Any,
-    deletions: TrackedDeletions,
-    after: Any = None,
-    *,
-    literal: bool = True,
-) -> Iterator[Any]:
+def _iter_descriptor_hits(doc: Any, sd: Any, deletions: TrackedDeletions, after: Any = None, *, literal: bool = True) -> Iterator[Any]:
     """LibreOffice hits not wholly struck, plus literal matches that run across a deletion."""
     for hit, _shown in iter_descriptor_hits_with_text(doc, sd, deletions, after=after, literal=literal):
         yield hit
@@ -323,15 +259,7 @@ def _lo_regex_descriptor(doc: Any, text: str, *, fold: bool, allow_nfd: bool = F
     return sd
 
 
-def _iter_lo_matches(
-    doc: Any,
-    candidate: str,
-    mode: MatchMode,
-    deletions: TrackedDeletions,
-    after: Any = None,
-    *,
-    allow_nfd: bool = False,
-) -> Iterator[Any]:
+def _iter_lo_matches(doc: Any, candidate: str, mode: MatchMode, deletions: TrackedDeletions, after: Any = None, *, allow_nfd: bool = False) -> Iterator[Any]:
     sd = _lo_regex_descriptor(doc, candidate, fold=mode.folded, allow_nfd=allow_nfd)
     sd.SearchCaseSensitive = mode.case_sensitive
     yield from _iter_descriptor_hits(doc, sd, deletions, after=after)
@@ -346,13 +274,7 @@ def _anchor_line(found: Any, text: Any, para_text: str, deletions: TrackedDeleti
     return deletions.text_of(lead).count("\n")
 
 
-def _chain_hit_range(
-    found: Any,
-    parts: list[str],
-    anchor_idx: int,
-    mode: MatchMode,
-    deletions: TrackedDeletions,
-) -> Any | None:
+def _chain_hit_range(found: Any, parts: list[str], anchor_idx: int, mode: MatchMode, deletions: TrackedDeletions) -> Any | None:
     """Match *parts* (the needle split at ``\\n``) across paragraphs around the anchor hit *found*.
 
     A manual line break reads as ``\\n`` like a paragraph break, so each paragraph takes one part
@@ -373,13 +295,7 @@ def _chain_hit_range(
         # The whole needle lies inside this paragraph's lines, and the typed literal finds that.
         return None
 
-    ok, anchor_offset_len = _paragraph_matches_part(
-        anchor_para_text,
-        "\n".join(parts[max(first, 0):end]),
-        mode,
-        head=is_anchor_last,
-        tail=is_anchor_first,
-    )
+    ok, anchor_offset_len = _paragraph_matches_part(anchor_para_text, "\n".join(parts[max(first, 0) : end]), mode, head=is_anchor_last, tail=is_anchor_first)
     if not ok:
         return None
 
@@ -393,9 +309,7 @@ def _chain_hit_range(
             # An empty paragraph after a table is not enumerated
             # (SwXParagraphEnumerationImpl::IgnoreLastElement, sw/source/core/unocore/unoobj2.cxx).
             return whole
-        return visible_point_in_paragraph(
-            para, off, opened=deletions.state_at(whole).in_delete, at_end=at_end
-        )[0]
+        return visible_point_in_paragraph(para, off, opened=deletions.state_at(whole).in_delete, at_end=at_end)[0]
 
     if is_anchor_first:
         first_start_cursor = _edge(anchor_cursor, anchor_offset_len, at_end=False)
@@ -416,9 +330,7 @@ def _chain_hit_range(
 
         stop = i + _line_count(para_text)
         is_last = stop >= len(parts)
-        ok, offset_len = _paragraph_matches_part(
-            para_text, "\n".join(parts[i:stop]), mode, head=is_last
-        )
+        ok, offset_len = _paragraph_matches_part(para_text, "\n".join(parts[i:stop]), mode, head=is_last)
         if not ok:
             return None
         if is_last:
@@ -439,9 +351,7 @@ def _chain_hit_range(
 
         start = i - _line_count(para_text)
         is_first = start <= 0
-        ok, offset_len = _paragraph_matches_part(
-            para_text, "\n".join(parts[max(start, 0):i]), mode, tail=is_first
-        )
+        ok, offset_len = _paragraph_matches_part(para_text, "\n".join(parts[max(start, 0) : i]), mode, tail=is_first)
         if not ok:
             return None
         if is_first:
@@ -467,16 +377,7 @@ def _chain_hit_range(
     return None
 
 
-def _iter_chain_matches(
-    doc: Any,
-    parts: list[str],
-    anchor_idx: int,
-    mode: MatchMode,
-    deletions: TrackedDeletions,
-    after: Any = None,
-    *,
-    allow_nfd: bool = False,
-) -> Iterator[Any]:
+def _iter_chain_matches(doc: Any, parts: list[str], anchor_idx: int, mode: MatchMode, deletions: TrackedDeletions, after: Any = None, *, allow_nfd: bool = False) -> Iterator[Any]:
     """Iterate matches across paragraph breaks via anchor search and chaining."""
     sd = _lo_regex_descriptor(doc, parts[anchor_idx], fold=mode.folded, allow_nfd=allow_nfd)
     sd.SearchCaseSensitive = mode.case_sensitive
@@ -493,15 +394,7 @@ def _anchor_index(parts: list[str]) -> int:
     return -1
 
 
-def _literal_sources(
-    doc: Any,
-    search_string: str,
-    mode: MatchMode,
-    deletions: TrackedDeletions,
-    after: Any,
-    *,
-    allow_nfd: bool = False,
-) -> Iterator[Iterator[Any]]:
+def _literal_sources(doc: Any, search_string: str, mode: MatchMode, deletions: TrackedDeletions, after: Any, *, allow_nfd: bool = False) -> Iterator[Iterator[Any]]:
     """Yield lazy match iterators in priority order: the typed literal and the paragraph chain merged in document order, then the newline-collapsed needle.
 
     The typed literal matches line breaks inside one paragraph and the chain matches across paragraph
@@ -515,27 +408,14 @@ def _literal_sources(
         yield typed
         return
 
-    yield _merge_in_search_order(
-        doc.getText(),
-        typed,
-        _iter_chain_matches(doc, parts, anchor_idx, mode, deletions, after=after, allow_nfd=allow_nfd),
-    )
+    yield _merge_in_search_order(doc.getText(), typed, _iter_chain_matches(doc, parts, anchor_idx, mode, deletions, after=after, allow_nfd=allow_nfd))
 
     collapsed = re_mod.sub(r" +", " ", search_string.replace("\n", " "))
     if collapsed.strip() and collapsed != search_string:
         yield _iter_lo_matches(doc, collapsed, mode, deletions, after=after, allow_nfd=allow_nfd)
 
 
-def iter_literal_ranges(
-    doc: Any,
-    search_string: str,
-    mode: MatchMode,
-    deletions: TrackedDeletions,
-    after: Any = None,
-    all_candidates: bool = False,
-    *,
-    allow_nfd: bool = False,
-) -> Iterator[Any]:
+def iter_literal_ranges(doc: Any, search_string: str, mode: MatchMode, deletions: TrackedDeletions, after: Any = None, all_candidates: bool = False, *, allow_nfd: bool = False) -> Iterator[Any]:
     """Iterate matches in document order for one MatchMode pass.
 
     Sources run in order: the typed needle merged in document order with the
@@ -599,16 +479,7 @@ def _skip_overlapping(hits: Iterable[Any]) -> Iterator[Any]:
         yield hit
 
 
-def _whole_paragraph_ranges(
-    doc: Any,
-    search_string: str,
-    case_sensitive: bool | None,
-    deletions: TrackedDeletions,
-    *,
-    limit: int,
-    keep: Callable[[Any], bool] | None = None,
-    after: Any = None,
-) -> tuple[list[Any], MatchMode | None]:
+def _whole_paragraph_ranges(doc: Any, search_string: str, case_sensitive: bool | None, deletions: TrackedDeletions, *, limit: int, keep: Callable[[Any], bool] | None = None, after: Any = None) -> tuple[list[Any], MatchMode | None]:
     """Body paragraphs whose whole visible text equals *search_string*, for needles LibreOffice search misses.
 
     ``sw/source/core/crsr/findtxt.cxx:lcl_CleanStr`` replaces fields, cross-references, and
@@ -624,11 +495,7 @@ def _whole_paragraph_ranges(
     body = doc.getText()
     if after is not None and not uno_same(after.getText(), body):
         return [], None
-    needle_source = (
-        "".join(seg.text for seg in segment_html_with_mixed_math(search_string) if seg.kind == "html")
-        if html_fragment_contains_mixed_math(search_string)
-        else search_string
-    )
+    needle_source = "".join(seg.text for seg in segment_html_with_mixed_math(search_string) if seg.kind == "html") if html_fragment_contains_mixed_math(search_string) else search_string
     if not needle_source:
         return [], None
     paras: list[tuple[Any, bool, str]] = []
@@ -663,14 +530,7 @@ def _whole_paragraph_ranges(
     return [], None
 
 
-def find_literal_ranges(
-    doc: Any,
-    search_string: str,
-    *,
-    case_sensitive: bool | None = None,
-    limit: int = MAX_SEARCH_REPLACEMENTS,
-    keep: Callable[[Any], bool] | None = None,
-) -> tuple[list[Any], MatchMode]:
+def find_literal_ranges(doc: Any, search_string: str, *, case_sensitive: bool | None = None, limit: int = MAX_SEARCH_REPLACEMENTS, keep: Callable[[Any], bool] | None = None) -> tuple[list[Any], MatchMode]:
     """Run the MatchMode ladder for *search_string* and return (hits, winning_mode).
 
     Tries each mode in match_modes(search_string, case_sensitive) until one yields
@@ -693,9 +553,7 @@ def find_literal_ranges(
             hits = list(islice(_skip_overlapping(hits_iter), limit))
             if hits:
                 return hits, MatchMode(mode.case_sensitive, mode.folded, decoded_entities=is_decoded)
-    hits, whole_mode = _whole_paragraph_ranges(
-        doc, search_string, case_sensitive, deletions, limit=limit, keep=keep
-    )
+    hits, whole_mode = _whole_paragraph_ranges(doc, search_string, case_sensitive, deletions, limit=limit, keep=keep)
     if whole_mode is not None:
         return hits, whole_mode
     return [], last_mode
@@ -709,19 +567,11 @@ def same_range(left: Any, right: Any) -> bool:
         return False
     if not uno_read(lambda: uno_same(left_text, right_text), False):
         return False
-    return uno_read(
-        lambda: left_text.compareRegionStarts(left.getStart(), right.getStart()) == 0
-        and left_text.compareRegionStarts(left.getEnd(), right.getEnd()) == 0,
-        False,
-    )
+    return uno_read(lambda: left_text.compareRegionStarts(left.getStart(), right.getStart()) == 0 and left_text.compareRegionStarts(left.getEnd(), right.getEnd()) == 0, False)
 
 
 def _only_in_index_message(subject: str) -> str:
-    return (
-        f"Exact text for {subject} was found only inside a table of contents / index; "
-        "nothing was changed. The heading in the body may differ in case or hold a manual "
-        "line break; copy the text from the body or use a shorter piece outside the index."
-    )
+    return f"Exact text for {subject} was found only inside a table of contents / index; nothing was changed. The heading in the body may differ in case or hold a manual line break; copy the text from the body or use a shorter piece outside the index."
 
 
 def _first_pass_count(body: Any, hits: list[Any]) -> int:
@@ -746,13 +596,7 @@ def _first_pass_count(body: Any, hits: list[Any]) -> int:
     return count
 
 
-def _find_literal_outside_indexes(
-    doc: Any,
-    search_string: str,
-    *,
-    case_sensitive: bool | None = None,
-    limit: int = MAX_SEARCH_REPLACEMENTS,
-) -> tuple[list[Any], MatchMode]:
+def _find_literal_outside_indexes(doc: Any, search_string: str, *, case_sensitive: bool | None = None, limit: int = MAX_SEARCH_REPLACEMENTS) -> tuple[list[Any], MatchMode]:
     """Literal search leaving out hits inside a document index, with skipped count on MatchMode.
 
     Uses the same index rule as ``find_replaceable_ranges``: when a tighter pass matches only
@@ -771,39 +615,26 @@ def _find_literal_outside_indexes(
         skipped_ranges.append(found)
         return False
 
-    hits, mode = find_literal_ranges(
-        doc, search_string, case_sensitive=case_sensitive, limit=limit, keep=keep
-    )
+    hits, mode = find_literal_ranges(doc, search_string, case_sensitive=case_sensitive, limit=limit, keep=keep)
     skipped = _first_pass_count(doc.getText(), skipped_ranges)
     first_mode = match_modes(search_string, case_sensitive)[0]
     if hits:
         if mode != first_mode or mode.decoded_entities:
-            closest_hits, closest = find_literal_ranges(
-                doc, search_string, case_sensitive=case_sensitive, limit=1
-            )
+            closest_hits, closest = find_literal_ranges(doc, search_string, case_sensitive=case_sensitive, limit=1)
             if closest_hits and closest != mode:
                 return [], replace(closest, skipped_index_matches=skipped)
         return hits, replace(mode, skipped_index_matches=skipped)
     if skipped:
-        closest_hits, closest = find_literal_ranges(
-            doc, search_string, case_sensitive=case_sensitive, limit=1
-        )
+        closest_hits, closest = find_literal_ranges(doc, search_string, case_sensitive=case_sensitive, limit=1)
         if closest_hits:
             return [], replace(closest, skipped_index_matches=skipped)
         return [], replace(mode, skipped_index_matches=skipped)
     return [], mode
 
 
-def find_first_range(
-    doc: Any,
-    search_string: str,
-    *,
-    case_sensitive: bool | None = None,
-) -> Any:
+def find_first_range(doc: Any, search_string: str, *, case_sensitive: bool | None = None) -> Any:
     """First match outside document indexes; raises MatchOnlyInIndex when every match is in an index."""
-    hits, mode = _find_literal_outside_indexes(
-        doc, search_string, case_sensitive=case_sensitive, limit=1
-    )
+    hits, mode = _find_literal_outside_indexes(doc, search_string, case_sensitive=case_sensitive, limit=1)
     if hits:
         return hits[0]
     if mode.skipped_index_matches:
@@ -811,24 +642,12 @@ def find_first_range(
     return None
 
 
-def find_all_ranges(
-    doc: Any,
-    search_string: str,
-    *,
-    case_sensitive: bool | None = None,
-) -> list[Any]:
+def find_all_ranges(doc: Any, search_string: str, *, case_sensitive: bool | None = None) -> list[Any]:
     """All occurrences, capped at MAX_SEARCH_REPLACEMENTS."""
     return find_literal_ranges(doc, search_string, case_sensitive=case_sensitive)[0]
 
 
-def find_occurrence_range(
-    doc: Any,
-    text: str,
-    *,
-    occurrence: int = 0,
-    case_sensitive: bool | None = None,
-    skip_indexes: bool = True,
-) -> tuple[Any | None, MatchMode]:
+def find_occurrence_range(doc: Any, text: str, *, occurrence: int = 0, case_sensitive: bool | None = None, skip_indexes: bool = True) -> tuple[Any | None, MatchMode]:
     """Find the occurrence-th match using the literal MatchMode ladder.
 
     When *skip_indexes* is True (the default), matches inside a document index such as a TOC
@@ -842,21 +661,11 @@ def find_occurrence_range(
         return None, match_modes("", case_sensitive)[-1]
 
     if skip_indexes:
-        hits, mode = _find_literal_outside_indexes(
-            doc,
-            search_string,
-            case_sensitive=case_sensitive,
-            limit=occurrence + 1,
-        )
+        hits, mode = _find_literal_outside_indexes(doc, search_string, case_sensitive=case_sensitive, limit=occurrence + 1)
         if not hits and mode.skipped_index_matches:
             raise MatchOnlyInIndex(_only_in_index_message("search"), mode)
     else:
-        hits, mode = find_literal_ranges(
-            doc,
-            search_string,
-            case_sensitive=case_sensitive,
-            limit=occurrence + 1,
-        )
+        hits, mode = find_literal_ranges(doc, search_string, case_sensitive=case_sensitive, limit=occurrence + 1)
     if not hits:
         return None, mode
     if occurrence >= len(hits):
@@ -865,22 +674,11 @@ def find_occurrence_range(
         if skipped:
             noun = "match" if skipped == 1 else "matches"
             extra = f"; skipped {skipped} {noun} in a table of contents / index"
-        raise OccurrenceOutOfRange(
-            f"occurrence {occurrence} out of range (found {len(hits)} match(es), use 0..{len(hits) - 1}{extra}).",
-            mode,
-        )
+        raise OccurrenceOutOfRange(f"occurrence {occurrence} out of range (found {len(hits)} match(es), use 0..{len(hits) - 1}{extra}).", mode)
     return hits[occurrence], mode
 
 
-def occurrence_range_or_error(
-    doc: Any,
-    text: str,
-    raw_occurrence: Any,
-    *,
-    case_sensitive: bool | None = None,
-    subject: str,
-    allow_index_fallback: bool = False,
-) -> tuple[Any | None, dict[str, Any] | None, MatchMode]:
+def occurrence_range_or_error(doc: Any, text: str, raw_occurrence: Any, *, case_sensitive: bool | None = None, subject: str, allow_index_fallback: bool = False) -> tuple[Any | None, dict[str, Any] | None, MatchMode]:
     """Resolve the occurrence-th body match of *text* for a tool.
 
     Returns (range, None, mode) on a hit, else (None, payload, mode): INVALID_PARAM for
@@ -903,9 +701,7 @@ def occurrence_range_or_error(
         if not allow_index_fallback:
             return None, make_tool_error(_only_in_index_message(subject), code="DOCUMENT_INDEX"), exc.mode
         try:
-            found, mode = find_occurrence_range(
-                doc, text, occurrence=occurrence, case_sensitive=case_sensitive, skip_indexes=False
-            )
+            found, mode = find_occurrence_range(doc, text, occurrence=occurrence, case_sensitive=case_sensitive, skip_indexes=False)
         except OccurrenceOutOfRange as oor:
             return None, make_tool_error(str(oor), code="OCCURRENCE_OUT_OF_RANGE"), oor.mode
     if found is None:
@@ -917,9 +713,7 @@ def _miss_kind(saw_different_text: bool) -> AnchorMissKind:
     return "different_text" if saw_different_text else "end"
 
 
-def pick_end_after_start(
-    start: Any, ends: Iterator[Any] | Iterable[Any]
-) -> tuple[Any | None, AnchorMissKind | None]:
+def pick_end_after_start(start: Any, ends: Iterator[Any] | Iterable[Any]) -> tuple[Any | None, AnchorMissKind | None]:
     """Select the first valid end match for *start* and combine them into a single cursor.
 
     Walks candidate end matches in the same XText as *start*. A candidate starting at or after
@@ -964,14 +758,7 @@ def pick_end_after_start(
     return None, _miss_kind(saw_different_text)
 
 
-def find_anchor_span(
-    doc: Any,
-    start_string: str,
-    end_string: str,
-    *,
-    occurrence: int = 0,
-    case_sensitive: bool | None = None,
-) -> tuple[Any | None, AnchorMissKind | None, MatchMode]:
+def find_anchor_span(doc: Any, start_string: str, end_string: str, *, occurrence: int = 0, case_sensitive: bool | None = None) -> tuple[Any | None, AnchorMissKind | None, MatchMode]:
     """Find a range spanning from start_anchor through end_anchor.
 
     The end search starts at ``start.getStart()`` so an end anchor that overlaps *start* and
@@ -986,13 +773,7 @@ def find_anchor_span(
     """
     # Start/end anchor ranges keep index hits so an anchor inside a TOC reaches
     # edit_lock and reports PROTECTED_SECTION instead of jumping past the index.
-    start, start_mode = find_occurrence_range(
-        doc,
-        start_string,
-        occurrence=occurrence,
-        case_sensitive=case_sensitive,
-        skip_indexes=False,
-    )
+    start, start_mode = find_occurrence_range(doc, start_string, occurrence=occurrence, case_sensitive=case_sensitive, skip_indexes=False)
     if start is None:
         return None, "start", start_mode
 
@@ -1005,47 +786,23 @@ def find_anchor_span(
         last_end = end_modes[-1]
         last_decoded = is_decoded
         for mode in end_modes:
-            ends = iter_literal_ranges(
-                doc, candidate, mode, deletions, after=start.getStart(), all_candidates=True, allow_nfd=allow_nfd
-            )
+            ends = iter_literal_ranges(doc, candidate, mode, deletions, after=start.getStart(), all_candidates=True, allow_nfd=allow_nfd)
             cursor, kind = pick_end_after_start(start, ends)
             if cursor is not None or kind == "overlap":
-                combined = MatchMode(
-                    start_mode.case_sensitive and mode.case_sensitive,
-                    start_mode.folded or mode.folded,
-                    decoded_entities=start_mode.decoded_entities or is_decoded,
-                )
+                combined = MatchMode(start_mode.case_sensitive and mode.case_sensitive, start_mode.folded or mode.folded, decoded_entities=start_mode.decoded_entities or is_decoded)
                 return cursor, kind, combined
             if kind == "different_text":
                 saw_different_text = True
 
     body = doc.getText()
-    whole_ends, end_mode = _whole_paragraph_ranges(
-        doc,
-        end_string,
-        case_sensitive,
-        deletions,
-        limit=MAX_SEARCH_REPLACEMENTS,
-        after=start.getStart(),
-        keep=lambda hit: not (
-            body.compareRegionStarts(hit, start) == 0 and body.compareRegionEnds(hit, start) == 0
-        ),
-    )
+    whole_ends, end_mode = _whole_paragraph_ranges(doc, end_string, case_sensitive, deletions, limit=MAX_SEARCH_REPLACEMENTS, after=start.getStart(), keep=lambda hit: not (body.compareRegionStarts(hit, start) == 0 and body.compareRegionEnds(hit, start) == 0))
     if end_mode is not None:
         cursor, kind = pick_end_after_start(start, whole_ends)
         if cursor is not None or kind == "overlap":
-            combined = MatchMode(
-                start_mode.case_sensitive and end_mode.case_sensitive,
-                start_mode.folded or end_mode.folded,
-                decoded_entities=start_mode.decoded_entities,
-            )
+            combined = MatchMode(start_mode.case_sensitive and end_mode.case_sensitive, start_mode.folded or end_mode.folded, decoded_entities=start_mode.decoded_entities)
             return cursor, kind, combined
 
-    combined_miss = MatchMode(
-        start_mode.case_sensitive and last_end.case_sensitive,
-        start_mode.folded or last_end.folded,
-        decoded_entities=start_mode.decoded_entities or last_decoded,
-    )
+    combined_miss = MatchMode(start_mode.case_sensitive and last_end.case_sensitive, start_mode.folded or last_end.folded, decoded_entities=start_mode.decoded_entities or last_decoded)
     return None, _miss_kind(saw_different_text), combined_miss
 
 
@@ -1057,10 +814,7 @@ def search_descriptor(doc: Any, pattern: str, use_regex: bool, case_sensitive: b
     return sd
 
 
-def find_ranges_regex_case(
-    doc: Any, pattern: str, use_regex: bool, case_sensitive: bool, all_matches: bool,
-    keep: Callable[[Any], bool] | None = None,
-) -> list[Any]:
+def find_ranges_regex_case(doc: Any, pattern: str, use_regex: bool, case_sensitive: bool, all_matches: bool, keep: Callable[[Any], bool] | None = None) -> list[Any]:
     # Callers validate the pattern with validate_icu_regex before searching.
     sd = search_descriptor(doc, pattern, use_regex, case_sensitive)
     deletions = TrackedDeletions(doc)
@@ -1077,14 +831,7 @@ def _outside_indexes(found: Any) -> bool:
     return edit_locks.enclosing_index(found) is None
 
 
-def find_replaceable_ranges(
-    doc: Any,
-    pattern: str,
-    regex: bool,
-    cs: bool | None,
-    *,
-    limit: int = MAX_SEARCH_REPLACEMENTS,
-) -> tuple[list[Any], MatchMode]:
+def find_replaceable_ranges(doc: Any, pattern: str, regex: bool, cs: bool | None, *, limit: int = MAX_SEARCH_REPLACEMENTS) -> tuple[list[Any], MatchMode]:
     """Matches for target='search', leaving out hits inside a document index.
 
     An index entry such as a TOC row repeats its heading, and the next index update

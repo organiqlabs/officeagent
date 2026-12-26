@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Search tool, page map, and the read/edit case-matching ladder. No LibreOffice."""
+
 from unittest.mock import MagicMock, patch
 import pytest
 
@@ -14,6 +15,7 @@ from tests.writer.search_fakes import SampleFakeDoc, sample_apply_replace
 
 
 # ---- 3) invalid regex is an error, not a clean miss ---------------------------
+
 
 def _run_search(ctx, **kwargs):
     from plugin.writer.search import SearchInDocument
@@ -38,7 +40,6 @@ def test_literal_zero_hits_stays_ok():
 
 
 def test_search_in_document_icu_only_regex_warns_on_shape_skip():
-
     doc = MagicMock()
     doc.createSearchDescriptor.return_value = MagicMock()
     doc.findFirst.return_value = None
@@ -54,13 +55,11 @@ def test_search_in_document_icu_only_regex_warns_on_shape_skip():
 
 
 def test_search_return_offsets_rejects_regex():
-
     res = _run_search(MagicMock(doc=MagicMock()), pattern="a+", regex=True, return_offsets=True)
     assert res["status"] == "error" and res["code"] == "INVALID_PARAM"
 
 
 def test_search_in_document_zero_width_sets_truncated():
-
     doc = MagicMock()
     found = MagicMock()
     found.getString.return_value = ""
@@ -101,7 +100,6 @@ def test_search_in_document_getstring_failure_is_truncated(caplog):
 
 @pytest.mark.parametrize("bad_val", [0, -1])
 def test_search_in_document_max_results_rejects_non_positive(bad_val):
-
     doc = MagicMock()
     ctx = MagicMock(doc=doc)
     res = _run_search(ctx, pattern="test", max_results=bad_val)
@@ -133,13 +131,7 @@ def test_search_in_document_null_max_results_uses_the_default():
     ctx = SimpleNamespace(doc_type="writer", caller="test")
     prep = prepare_tool_call(SearchInDocument(), ctx, "search", {"pattern": "test", "max_results": None})
     assert prep.error is None
-    assert prep.kwargs == {
-        "pattern": "test",
-        "regex": False,
-        "case_sensitive": False,
-        "max_results": 20,
-        "return_offsets": False,
-    }
+    assert prep.kwargs == {"pattern": "test", "regex": False, "case_sensitive": False, "max_results": 20, "return_offsets": False}
 
 
 def test_search_in_document_default_max_results_is_20():
@@ -263,14 +255,7 @@ def test_advanced_search_around_page_is_zero_based():
     doc.getCurrentController.return_value.getViewCursor.return_value = vc
 
     idx_svc = MagicMock()
-    idx_svc.search_boolean.return_value = {
-        "matches": [
-            {"paragraph_index": 0, "text": "first"},
-            {"paragraph_index": 1, "text": "unlaid_out"},
-            {"paragraph_index": 2, "text": "third"},
-            {"paragraph_index": 99, "text": "unmapped"},
-        ]
-    }
+    idx_svc.search_boolean.return_value = {"matches": [{"paragraph_index": 0, "text": "first"}, {"paragraph_index": 1, "text": "unlaid_out"}, {"paragraph_index": 2, "text": "third"}, {"paragraph_index": 99, "text": "unmapped"}]}
     ctx = MagicMock()
     ctx.doc = doc
     ctx.services.writer_index = idx_svc
@@ -291,7 +276,6 @@ def test_search_in_document_missing_pattern_returns_invalid_param():
 
 
 def test_search_hit_cap_includes_shapes():
-
     doc = MagicMock()
     body_hit = MagicMock(**{"getString.return_value": "hit_body"})
     doc.findFirst.return_value = body_hit
@@ -318,7 +302,6 @@ def test_search_hit_cap_includes_shapes():
 
 
 def test_return_offsets_does_not_report_failure_as_zero_hits():
-
     doc = MagicMock()
     doc.createSearchDescriptor.side_effect = DocumentDisposedError("closed", object_type="Document")
     ctx = MagicMock(doc=doc)
@@ -333,9 +316,7 @@ def test_search_in_document_disposed_get_string_propagates():
     found = MagicMock()
     found.getString.side_effect = DocumentDisposedError("gone")
     doc.findFirst.return_value = found
-    res = SearchInDocument().execute_safe(
-        MagicMock(doc=doc), pattern="x", max_results=20, regex=False, return_offsets=False
-    )
+    res = SearchInDocument().execute_safe(MagicMock(doc=doc), pattern="x", max_results=20, regex=False, return_offsets=False)
     assert res.get("status") == "error"
     assert res.get("code") == "DOCUMENT_DISPOSED"
 
@@ -460,15 +441,11 @@ def test_read_search_forgiving_edit_search_exact_first():
     assert [m["text"] for m in app_upper["replaceable"]] == ["Apple", "apple"]
     assert app_upper["matched_case_sensitive"] is False
 
-    app_false = ApplyDocumentContent().execute(
-        ctx, content="cherry", target="search", old_content="apple", case_sensitive=False, dry_run=True,
-    )
+    app_false = ApplyDocumentContent().execute(ctx, content="cherry", target="search", old_content="apple", case_sensitive=False, dry_run=True)
     assert [m["text"] for m in app_false["replaceable"]] == ["Apple", "apple"]
     assert app_false["matched_case_sensitive"] is False
 
-    app_none = ApplyDocumentContent().execute(
-        ctx, content="cherry", target="search", old_content="apple", case_sensitive=None, dry_run=True,
-    )
+    app_none = ApplyDocumentContent().execute(ctx, content="cherry", target="search", old_content="apple", case_sensitive=None, dry_run=True)
     assert [m["text"] for m in app_none["replaceable"]] == ["apple"]
     assert app_none["matched_case_sensitive"] is True
 
@@ -548,19 +525,12 @@ def test_search_edit_args_null_for_regex_shapes_comments_and_unchanged_offsets()
     mock_doc.getTextFields.return_value.createEnumeration.return_value = enum
 
     sc_res = _run_search(MagicMock(doc=mock_doc), pattern="needle")
-    assert [(m["location"], m["edit_args"], m["edit_via"]) for m in sc_res["matches"]] == [
-        ("shape 'Box 1'", None, "shape"),
-        ("comment by 'Ana'", None, "comment"),
-    ]
+    assert [(m["location"], m["edit_args"], m["edit_via"]) for m in sc_res["matches"]] == [("shape 'Box 1'", None, "shape"), ("comment by 'Ana'", None, "comment")]
 
     # return_offsets=True leaves the response shape unchanged (no edit_args).
     with patch("plugin.writer.search.find_text_ranges", return_value=[{"start": 0, "end": 5, "text": "Apple"}]):
         off_res = _run_search(ctx, pattern="Apple", return_offsets=True)
-    assert off_res == {
-        "status": "ok",
-        "ranges": [{"start": 0, "end": 5, "text": "Apple"}],
-        "matched_case_sensitive": False,
-    }
+    assert off_res == {"status": "ok", "ranges": [{"start": 0, "end": 5, "text": "Apple"}], "matched_case_sensitive": False}
 
 
 def test_search_edit_args_walk_failure_falls_back_and_disposal_propagates(caplog):
@@ -570,8 +540,7 @@ def test_search_edit_args_walk_failure_falls_back_and_disposal_propagates(caplog
     doc = SampleFakeDoc("Apple pie and Apple cake")
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
 
-    with caplog.at_level(logging.ERROR, logger="writeragent.writer"), \
-         patch("plugin.writer.search.find_replaceable_ranges", side_effect=RuntimeError("stale redline")):
+    with caplog.at_level(logging.ERROR, logger="writeragent.writer"), patch("plugin.writer.search.find_replaceable_ranges", side_effect=RuntimeError("stale redline")):
         res = _run_search(ctx, pattern="Apple")
     assert res["status"] == "ok"
     assert res["count"] == 2

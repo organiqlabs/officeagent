@@ -67,13 +67,7 @@ def test_grep_budget_calc_hit_excludes_notes_from_subset(ctx):
         doc = _create_grep_test_env(ctx, temp_dir)
         try:
             before = _desktop_component_count(ctx)
-            result = grep_nearby_files(
-                ctx,
-                doc,
-                get_services(),
-                "Q4",
-                file_subset="budget",
-            )
+            result = grep_nearby_files(ctx, doc, get_services(), "Q4", file_subset="budget")
             after = _desktop_component_count(ctx)
 
             assert result["status"] == "ok", result
@@ -98,13 +92,7 @@ def test_grep_writer_paragraph_snippet(ctx):
         doc = _create_grep_test_env(ctx, temp_dir)
         try:
             before = _desktop_component_count(ctx)
-            result = grep_nearby_files(
-                ctx,
-                doc,
-                get_services(),
-                "Q4",
-                file_subset="notes",
-            )
+            result = grep_nearby_files(ctx, doc, get_services(), "Q4", file_subset="notes")
             after = _desktop_component_count(ctx)
 
             assert result["status"] == "ok", result

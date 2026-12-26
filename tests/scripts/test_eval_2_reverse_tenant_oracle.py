@@ -26,15 +26,7 @@ from eval_2_reverse_tenant_oracle import (  # noqa: E402
 )
 
 _REPO = Path(__file__).resolve().parents[2]
-_GOLD_XLSX = (
-    _REPO
-    / "docs"
-    / "eval"
-    / "eval-2"
-    / "reverse-tenant"
-    / "gold"
-    / "Theatre CBA.xlsx"
-)
+_GOLD_XLSX = _REPO / "docs" / "eval" / "eval-2" / "reverse-tenant" / "gold" / "Theatre CBA.xlsx"
 
 
 def _cell(val: Any) -> TableCell:
@@ -60,43 +52,13 @@ def write_ods(path: Path, sheets: dict[str, list[tuple[Any, ...]]]) -> Path:
     return path
 
 
-_PASSING_RATES = (
-    ("Rates", "contractor weekly payroll"),
-    ("Base wage", "251.06"),
-    ("Weekly guarantee", "2008.50"),
-    ("Rehearsal", "55.67"),
-    ("Sound check 1hr", "76.59"),
-    ("Vacation", "5.5%"),
-    ("Premium", "15%"),
-    ("Doubling", "25%"),
-    ("Audit", "yes"),
-    ("Performance", "yes"),
-)
-_PASSING_ROSTER = (
-    ("Name", "Instrument"),
-    ("A", "Synthesizer"),
-    ("B", "Violin"),
-    ("C", "Viola"),
-    ("D", "Trumpet"),
-    ("E", "French Horn"),
-)
-_PASSING_SCHEDULE = (
-    ("Day", "Service"),
-    ("Tue", "Rehearsal"),
-    ("Tue", "Sound Check"),
-    ("Tue", "Performance"),
-)
+_PASSING_RATES = (("Rates", "contractor weekly payroll"), ("Base wage", "251.06"), ("Weekly guarantee", "2008.50"), ("Rehearsal", "55.67"), ("Sound check 1hr", "76.59"), ("Vacation", "5.5%"), ("Premium", "15%"), ("Doubling", "25%"), ("Audit", "yes"), ("Performance", "yes"))
+_PASSING_ROSTER = (("Name", "Instrument"), ("A", "Synthesizer"), ("B", "Violin"), ("C", "Viola"), ("D", "Trumpet"), ("E", "French Horn"))
+_PASSING_SCHEDULE = (("Day", "Service"), ("Tue", "Rehearsal"), ("Tue", "Sound Check"), ("Tue", "Performance"))
 
 
 def _write_passing(path: Path) -> Path:
-    return write_ods(
-        path,
-        {
-            "Rates": _PASSING_RATES,
-            "Roster": _PASSING_ROSTER,
-            "Schedule": _PASSING_SCHEDULE,
-        },
-    )
+    return write_ods(path, {"Rates": _PASSING_RATES, "Roster": _PASSING_ROSTER, "Schedule": _PASSING_SCHEDULE})
 
 
 def test_gold_deliverable_passes() -> None:
@@ -124,14 +86,7 @@ def test_blank_workbook_fails(tmp_path: Path) -> None:
 
 
 def test_missing_instruments_fails(tmp_path: Path) -> None:
-    path = write_ods(
-        tmp_path / "no-instruments.ods",
-        {
-            "Rates": _PASSING_RATES,
-            "Roster": (("Name", "Role"), ("A", "Player")),
-            "Schedule": _PASSING_SCHEDULE,
-        },
-    )
+    path = write_ods(tmp_path / "no-instruments.ods", {"Rates": _PASSING_RATES, "Roster": (("Name", "Role"), ("A", "Player")), "Schedule": _PASSING_SCHEDULE})
     result = score_workbook(path)
     assert not result.passed
     assert any("instruments" in item for item in result.failures)
@@ -139,14 +94,7 @@ def test_missing_instruments_fails(tmp_path: Path) -> None:
 
 def test_husk_dominated_fails(tmp_path: Path) -> None:
     husks = tuple(("Error: tool failed", "#DIV/0!") for _unused in range(40))
-    path = write_ods(
-        tmp_path / "husk.ods",
-        {
-            "Rates": _PASSING_RATES + husks,
-            "Roster": _PASSING_ROSTER,
-            "Schedule": _PASSING_SCHEDULE,
-        },
-    )
+    path = write_ods(tmp_path / "husk.ods", {"Rates": _PASSING_RATES + husks, "Roster": _PASSING_ROSTER, "Schedule": _PASSING_SCHEDULE})
     result = score_workbook(path)
     assert not result.passed
     assert any("husk" in item for item in result.failures)

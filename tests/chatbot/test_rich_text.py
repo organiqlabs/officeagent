@@ -186,19 +186,12 @@ class TestAppendRichText:
         append_rich_text_with_span(doc, text, role=role)
         return doc
 
-    @pytest.mark.parametrize(
-        "value, role, value_2, value_3",
-        [
-            pytest.param("Hello", "user", "You: ", "Hello", id="test_user_role_prefix"),
-            pytest.param("World", "assistant", "Assistant: ", "World", id="test_assistant_role_prefix"),
-        ],
-    )
+    @pytest.mark.parametrize("value, role, value_2, value_3", [pytest.param("Hello", "user", "You: ", "Hello", id="test_user_role_prefix"), pytest.param("World", "assistant", "Assistant: ", "World", id="test_assistant_role_prefix")])
     def test_user_role_prefix(self, value, role, value_2, value_3):
         doc = self._call(value, role=role)
         content = doc.getText().getString()
         assert value_2 in content
         assert value_3 in content
-
 
     def test_assistant_role_prefix_uses_gettext(self):
         with patch("plugin.chatbot.rich_text._", side_effect=lambda message: "アシスタント:" if message == "Assistant:" else message):
@@ -242,13 +235,7 @@ class TestAppendRichText:
         assert body_range.go_right_calls == [(1, False)]
         assert body_range.CharColor == 0x2A6099
 
-    @pytest.mark.parametrize(
-        ("field_color", "dialog_color", "expected"),
-        [
-            pytest.param(0xFFFFFF, 0xEFF0F1, (0xE0E1E2, 0x2A6099, 0x1E293B), id="light"),
-            pytest.param(0x1E1E1E, None, (0x1E1E1E, 0x60A5FA, 0xE2E8F0), id="dark"),
-        ],
-    )
+    @pytest.mark.parametrize(("field_color", "dialog_color", "expected"), [pytest.param(0xFFFFFF, 0xEFF0F1, (0xE0E1E2, 0x2A6099, 0x1E293B), id="light"), pytest.param(0x1E1E1E, None, (0x1E1E1E, 0x60A5FA, 0xE2E8F0), id="dark")])
     def test_get_theme_colors_from_doc(self, field_color, dialog_color, expected):
         """get_theme_colors resolves light and dark palettes from the document window."""
 
@@ -278,10 +265,12 @@ class TestAppendRichText:
         doc.getCurrentController().getFrame().getContainerWindow().StyleSettings = style_settings
 
         created_cursors = []
+
         def track_cursor(rng):
             c = MockTextCursor()
             created_cursors.append(c)
             return c
+
         doc.getText().createTextCursorByRange = track_cursor
 
         append_rich_text_with_span(doc, "hi", role="user")
@@ -332,10 +321,7 @@ class TestAppendRichText:
         from plugin.chatbot.rich_text_paste import render_messages_to_hidden_doc
 
         doc = MockDoc()
-        with patch(
-            "plugin.writer.html_import.insert_html_fragment_at_cursor",
-            side_effect=RuntimeError("filter"),
-        ):
+        with patch("plugin.writer.html_import.insert_html_fragment_at_cursor", side_effect=RuntimeError("filter")):
             render_messages_to_hidden_doc(doc, [("assistant", "<p>Hi</p>")])
 
         content = doc.getText().getString()
@@ -383,10 +369,7 @@ class TestAppendRichText:
             raise RuntimeError("later edit failed")
 
         with patch("plugin.writer.html_import.insert_html_fragment_at_cursor", side_effect=_later_edit_inserts_foreign_text):
-            render_messages_to_hidden_doc(
-                doc,
-                [("user", "keep me"), ("assistant", "<p>second</p>")],
-            )
+            render_messages_to_hidden_doc(doc, [("user", "keep me"), ("assistant", "<p>second</p>")])
 
         content = doc.getText().getString()
         assert "NOT_IN_MESSAGES" not in content
@@ -434,10 +417,7 @@ class TestLeadingListImport:
 
     @pytest.mark.parametrize(
         "value, value_2",
-        [
-            pytest.param("<ol><li>a</li><li>b</li></ol>", "<p>\u200b</p><ol><li>a</li><li>b</li></ol>", id="test_leading_ordered_list_gets_sentinel_paragraph"),
-            pytest.param("<p>Here:</p><ol><li>a</li></ol>", "<p>Here:</p><ol><li>a</li></ol>", id="test_intro_paragraph_keeps_sharing_the_prefix_line"),
-        ],
+        [pytest.param("<ol><li>a</li><li>b</li></ol>", "<p>\u200b</p><ol><li>a</li><li>b</li></ol>", id="test_leading_ordered_list_gets_sentinel_paragraph"), pytest.param("<p>Here:</p><ol><li>a</li></ol>", "<p>Here:</p><ol><li>a</li></ol>", id="test_intro_paragraph_keeps_sharing_the_prefix_line")],
     )
     def test_leading_ordered_list_gets_sentinel_paragraph(self, value, value_2):
         assert self._imported(value) == [value_2]
@@ -458,7 +438,6 @@ class TestLeadingListImport:
     def test_prose_paragraphs_keep_sharing_the_prefix_line(self):
         for html in ("<p>2024 was a good year.</p>", "<p>**Bold** text</p>", "<p>1.5 million keepers</p>"):
             assert self._imported(html) == [html], html
-
 
     def test_sentinel_is_deleted_after_import(self):
         class Probe:
@@ -533,11 +512,7 @@ class TestTightenListIndent:
     def _make_list_para(self, text="• item", level=0, list_id="list1", is_number=True):
         """Create a mock paragraph that uses NumberingRules."""
         para = MagicMock()
-        props = {
-            "NumberingIsNumber": is_number,
-            "NumberingLevel": level,
-            "ListId": list_id,
-        }
+        props = {"NumberingIsNumber": is_number, "NumberingLevel": level, "ListId": list_id}
         para.getPropertyValue.side_effect = lambda name: props[name]
         para.getString.return_value = text
 
@@ -704,10 +679,7 @@ class TestChatThemeAndImporter:
 def test_render_calc_cell_refs_html():
     from plugin.calc.navigation import WRITERAGENT_CELL_URL_PREFIX
 
-    text = (
-        '<p>See <a href="cell://B2">B2</a> and <a href=\'cell://Sheet1.C3\'>C3</a> '
-        'and <a href="cell://Orders!A1">A1</a>.</p>'
-    )
+    text = '<p>See <a href="cell://B2">B2</a> and <a href=\'cell://Sheet1.C3\'>C3</a> and <a href="cell://Orders!A1">A1</a>.</p>'
     out = render_calc_cell_refs(text)
     assert f'href="{WRITERAGENT_CELL_URL_PREFIX}B2"' in out
     assert f"href='{WRITERAGENT_CELL_URL_PREFIX}Sheet1.C3'" in out
@@ -719,10 +691,10 @@ def test_render_calc_cell_refs_html():
 def test_render_calc_cell_refs_quoted_sheet():
     from plugin.calc.navigation import WRITERAGENT_CELL_URL_PREFIX
 
-    out = render_calc_cell_refs('<p><a href="cell://\'Q1-2026\'.B2">x</a></p>')
+    out = render_calc_cell_refs("<p><a href=\"cell://'Q1-2026'.B2\">x</a></p>")
     assert f'href="{WRITERAGENT_CELL_URL_PREFIX}Q1-2026.B2"' in out
 
-    out_space = render_calc_cell_refs('<p><a href="cell://\'Data Sheet\'.A1">y</a></p>')
+    out_space = render_calc_cell_refs("<p><a href=\"cell://'Data Sheet'.A1\">y</a></p>")
     assert f'href="{WRITERAGENT_CELL_URL_PREFIX}Data Sheet.A1"' in out_space
 
     out_single = render_calc_cell_refs("<p><a href='cell://B2'>z</a></p>")
@@ -739,8 +711,8 @@ def test_render_calc_cell_refs_passthrough():
     [
         ("<p>See Sheet1.B2</p>", '<p>See <a href="cell://Sheet1.B2">Sheet1.B2</a></p>'),
         ("<p>See Sheet1!B2</p>", '<p>See <a href="cell://Sheet1.B2">Sheet1!B2</a></p>'),
-        ("<p>See 'My Sheet'.C3</p>", '<p>See <a href="cell://My Sheet.C3">\'My Sheet\'.C3</a></p>'),
-        ("<p>See 'My Sheet'!C3</p>", '<p>See <a href="cell://My Sheet.C3">\'My Sheet\'!C3</a></p>'),
+        ("<p>See 'My Sheet'.C3</p>", "<p>See <a href=\"cell://My Sheet.C3\">'My Sheet'.C3</a></p>"),
+        ("<p>See 'My Sheet'!C3</p>", "<p>See <a href=\"cell://My Sheet.C3\">'My Sheet'!C3</a></p>"),
         ("<p>Cell $A$1 and $B2</p>", '<p>Cell <a href="cell://A1">$A$1</a> and <a href="cell://B2">$B2</a></p>'),
         ("<p>Range A1:B5</p>", '<p>Range <a href="cell://A1:B5">A1:B5</a></p>'),
         ("<p>Range Orders.A1:H500</p>", '<p>Range <a href="cell://Orders.A1:H500">Orders.A1:H500</a></p>'),

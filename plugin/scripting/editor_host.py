@@ -42,11 +42,7 @@ from plugin.framework.appearance import get_monaco_theme_info
 from plugin.framework.config import configured_venv_path, get_config
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.i18n import _
-from plugin.framework.ipc import (
-    DEFAULT_MAX_PAYLOAD_BYTES,
-    read_pickle_frame,
-    write_packed_frame_with_timeout,
-)
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, read_pickle_frame, write_packed_frame_with_timeout
 from plugin.framework.managed_subprocess import ManagedSubprocess, kill_process_tree
 from plugin.framework.queue_executor import MainThread, main
 from plugin.framework.subprocess_env import scrub_subprocess_env
@@ -55,33 +51,12 @@ from plugin.framework.uno_context import product_display_name
 from plugin.framework.vcl_pumping import wait_while_pumping
 from plugin.framework.worker_pool import StderrTail, quiet_close, run_in_background, start_stderr_drain
 from plugin.scripting.config_limits import VENV_IPC_WRITE_TIMEOUT_SEC, python_exec_timeout
-from plugin.scripting.document_scripts import (
-    SCRIPT_PICKER_MESSAGE_TYPES,
-    build_xdl_script_picker_state,
-    document_scripts_identity,
-    get_user_scripts,
-    handle_editor_script_message,
-    resolve_run_script_selection,
-)
-from plugin.scripting.editor_errors import (
-    exception_traceback,
-    failure_detail,
-    failure_message,
-)
-from plugin.scripting.editor_ipc import (
-    PARENT_TO_CHILD_TYPES,
-    message_type,
-    pack_message,
-    session_id_of,
-    stamp_session,
-    target_from_load,
-    target_identity_key,
-)
+from plugin.scripting.document_scripts import SCRIPT_PICKER_MESSAGE_TYPES, build_xdl_script_picker_state, document_scripts_identity, get_user_scripts, handle_editor_script_message, resolve_run_script_selection
+from plugin.scripting.editor_errors import exception_traceback, failure_detail, failure_message
+from plugin.scripting.editor_ipc import PARENT_TO_CHILD_TYPES, message_type, pack_message, session_id_of, stamp_session, target_from_load, target_identity_key
 from plugin.scripting.editor_ui_strings import enrich_monaco_load_message
 from plugin.scripting.sandbox import resolve_venv_python, wrap_command_for_sandbox
-from plugin.scripting.venv_worker import (
-    warm_venv_worker,
-)
+from plugin.scripting.venv_worker import warm_venv_worker
 
 log = logging.getLogger(__name__)
 
@@ -89,9 +64,7 @@ log = logging.getLogger(__name__)
 # --- Launcher ---
 
 _EDITOR_MAIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "venv", "editor_main.py")
-_ASSETS_DIR = os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contrib", "scripting", "assets", "editor")
-)
+_ASSETS_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contrib", "scripting", "assets", "editor"))
 
 _WEBVIEW_PROBE_CODE = """\
 import sys
@@ -122,13 +95,7 @@ def build_editor_child_env() -> dict[str, str]:
     env = scrub_subprocess_env(dict(os.environ), keep=("LD_LIBRARY_PATH",))
     env["WRITERAGENT_EDITOR_ASSETS"] = _ASSETS_DIR
     env["WRITERAGENT_EDITOR_BACKEND"] = selected_editor_backend()
-    for key in (
-        "DISPLAY",
-        "XAUTHORITY",
-        "WAYLAND_DISPLAY",
-        "XDG_RUNTIME_DIR",
-        "DBUS_SESSION_BUS_ADDRESS",
-    ):
+    for key in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
         if key in os.environ and key not in env:
             env[key] = os.environ[key]
     return env
@@ -138,22 +105,10 @@ def resolve_editor_python() -> tuple[str | None, str]:
     """Return (venv python executable, error message). The web editor requires a user venv."""
     venv_dir = configured_venv_path()
     if not venv_dir:
-        return (
-            None,
-            _(
-                "Set the Python venv path in Settings → Python (same venv where you ran "
-                "'uv pip install pywebview'). LibreOffice's built-in Python cannot run the editor."
-            ),
-        )
+        return (None, _("Set the Python venv path in Settings → Python (same venv where you ran 'uv pip install pywebview'). LibreOffice's built-in Python cannot run the editor."))
     exe = resolve_venv_python(venv_dir)
     if not exe:
-        return (
-            None,
-            _(
-                "No python executable found under configured venv: {0} "
-                "(expected bin/python, Scripts/python.exe, or env-root python.exe)."
-            ).format(venv_dir),
-        )
+        return (None, _("No python executable found under configured venv: {0} (expected bin/python, Scripts/python.exe, or env-root python.exe).").format(venv_dir))
     return exe, ""
 
 
@@ -231,13 +186,7 @@ def probe_webview_import(exe: str, *, apply_generation: int) -> tuple[bool, str]
     env = build_editor_child_env()
     probe_code = _WEBVIEW_PROBE_CODE_MONACO if env["WRITERAGENT_EDITOR_BACKEND"] == "monaco" else _WEBVIEW_PROBE_CODE
     try:
-        r = ManagedSubprocess.run(
-            wrap_command_for_sandbox([exe, "-c", probe_code], env=env),
-            capture_output=True,
-            timeout=30,
-            env=env,
-            text=True,
-        )
+        r = ManagedSubprocess.run(wrap_command_for_sandbox([exe, "-c", probe_code], env=env), capture_output=True, timeout=30, env=env, text=True)
     except (subprocess.TimeoutExpired, OSError) as e:
         log.warning("probe_webview_import failed for %s: %s", exe, e, exc_info=True)
         return _remember_failure((False, failure_detail(exc=e)))
@@ -327,15 +276,7 @@ def spawn_editor_process(exe: str) -> subprocess.Popen[bytes]:
     # register stays false: shutdown_all must not kill_tree this child.
     # log_start_failure stays false: launch_monaco_editor catches the original OSError.
     env = build_editor_child_env()
-    managed = ManagedSubprocess(
-        [exe, _EDITOR_MAIN],
-        base_env=env,
-        command_wrapper=wrap_command_for_sandbox,
-        drain_stderr=False,
-        register=False,
-        log_start_failure=False,
-        label="web-editor",
-    )
+    managed = ManagedSubprocess([exe, _EDITOR_MAIN], base_env=env, command_wrapper=wrap_command_for_sandbox, drain_stderr=False, register=False, log_start_failure=False, label="web-editor")
     managed.start()
     return cast("subprocess.Popen[bytes]", managed.popen)
 
@@ -505,11 +446,7 @@ class PersistentEditor:
 
     def start(self, proc: subprocess.Popen[bytes]) -> None:
         """Start the stderr drain and pipe reader threads for the spawned process."""
-        tail = start_stderr_drain(
-            proc.stderr,
-            max_tail_chars=_EDITOR_STDERR_TAIL_CHARS,
-            name="editor-stderr-drain",
-        )
+        tail = start_stderr_drain(proc.stderr, max_tail_chars=_EDITOR_STDERR_TAIL_CHARS, name="editor-stderr-drain")
         with self._stdin_lock:
             self._proc = proc
             self._stderr_tail = tail
@@ -563,12 +500,7 @@ class PersistentEditor:
         sid = session_id_of(message)
         state = session or (self.lookup(sid) if sid else self.focused())
         if kind and state is not None:
-            message = stamp_session(
-                message,
-                session_id=state.session_id,
-                mode=state.mode,
-                target=state.target,
-            )
+            message = stamp_session(message, session_id=state.session_id, mode=state.mode, target=state.target)
         timed_out = False
         with self._stdin_lock:
             proc = self._proc
@@ -582,12 +514,7 @@ class PersistentEditor:
                 raise RuntimeError("Editor process stdin is closed")
             frame = pack_message(message)
             try:
-                write_packed_frame_with_timeout(
-                    proc.stdin,
-                    frame,
-                    VENV_IPC_WRITE_TIMEOUT_SEC,
-                    is_alive=lambda: proc.poll() is None,
-                )
+                write_packed_frame_with_timeout(proc.stdin, frame, VENV_IPC_WRITE_TIMEOUT_SEC, is_alive=lambda: proc.poll() is None)
             except BrokenPipeError as e:
                 detail = self.read_stderr_tail()
                 raise RuntimeError(f"Editor process closed stdin. {detail}") from e
@@ -663,14 +590,7 @@ class PersistentEditor:
 
     def _read_editor_message(self, proc: subprocess.Popen[bytes], stdout: Any) -> dict[str, Any] | None:
         """Read one editor frame with a deadline so a partial length prefix cannot hang."""
-        msg = read_pickle_frame(
-            stdout,
-            30.0,
-            max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
-            frame_label="editor message",
-            require_dict=True,
-            is_alive=lambda: proc.poll() is None,
-        )
+        msg = read_pickle_frame(stdout, 30.0, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES, frame_label="editor message", require_dict=True, is_alive=lambda: proc.poll() is None)
         return cast("dict[str, Any] | None", msg)
 
     def _read_incoming(self, proc: subprocess.Popen[bytes], stdout: Any) -> None:
@@ -735,9 +655,7 @@ class PersistentEditor:
         # post, not execute: the modal box waits on the user, not a timeout.
         self.executor.post(_ask, bound_scope=None)
 
-    def _take_pending(
-        self, state: EditorSessionState
-    ) -> tuple[dict[str, Any], EditorSaveCallback, Callable[[], None]] | None:
+    def _take_pending(self, state: EditorSessionState) -> tuple[dict[str, Any], EditorSaveCallback, Callable[[], None]] | None:
         """Claim the load queued by queue_save_then_load; a timed-out save clears it under the same lock."""
         with self._save_lock:
             if state.pending_load is None or state.pending_on_save is None:
@@ -746,19 +664,13 @@ class PersistentEditor:
             state._clear_pending()
             return queued
 
-    def _load_after_save(
-        self,
-        state: EditorSessionState,
-        queued: tuple[dict[str, Any], EditorSaveCallback, Callable[[], None]],
-    ) -> None:
+    def _load_after_save(self, state: EditorSessionState, queued: tuple[dict[str, Any], EditorSaveCallback, Callable[[], None]]) -> None:
         load, on_save, on_closed = queued
         if load.get("mode") == "run_script":
             # The queued code was read before the save; read the script again so an old copy
             # does not replace the text just saved.
             doc = load.get("run_script_doc")
-            name, code = resolve_run_script_selection(
-                doc, build_xdl_script_picker_state(doc, get_user_scripts())
-            )
+            name, code = resolve_run_script_selection(doc, build_xdl_script_picker_state(doc, get_user_scripts()))
             load = {**load, "code": code, "selected_script_name": name, "script_name": name}
         if state.stop_run is None:
             self.end_session(state.session_id, call_closed=True)
@@ -933,12 +845,7 @@ class PersistentEditor:
                     else:
                         self._save_tokens.pop(token_key, None)
                 captured._clear_pending()
-            self._report_marshal_failure(
-                lambda payload: self.send({**payload, "action": action}, session=captured),
-                isinstance(exc, TimeoutError),
-                (_("Saving the script timed out."), _("Saving the script failed.")),
-                "save handler",
-            )
+            self._report_marshal_failure(lambda payload: self.send({**payload, "action": action}, session=captured), isinstance(exc, TimeoutError), (_("Saving the script timed out."), _("Saving the script failed.")), "save handler")
 
     def _on_stop_run(self, msg: dict[str, Any]) -> None:
         state = self.resolve_incoming(msg)
@@ -981,15 +888,7 @@ class PersistentEditor:
         Built per message from bound methods, so a test that patches one method
         on an instance is the method that runs.
         """
-        return {
-            "ready": self._on_ready,
-            "closed": self._on_close,
-            "dirty": self._on_dirty,
-            "save": self._on_save,
-            "stop_run": self._on_stop_run,
-            "ask_unsaved": self._on_ask_unsaved,
-            **dict.fromkeys(SCRIPT_PICKER_MESSAGE_TYPES, self._on_picker),
-        }
+        return {"ready": self._on_ready, "closed": self._on_close, "dirty": self._on_dirty, "save": self._on_save, "stop_run": self._on_stop_run, "ask_unsaved": self._on_ask_unsaved, **dict.fromkeys(SCRIPT_PICKER_MESSAGE_TYPES, self._on_picker)}
 
     def _dispatch_incoming(self, msg: dict[str, Any]) -> None:
         try:
@@ -1008,6 +907,7 @@ class PersistentEditor:
         Ending by id through ``end_session`` ensures each ``on_closed`` runs at most once,
         even when a launch purge has already ended those sessions.
         """
+
         def _handle_close() -> None:
             for sid in session_ids:
                 self.end_session(sid, call_closed=True)
@@ -1029,10 +929,7 @@ def _on_config_changed(**kwargs: Any) -> None:
     changed = kwargs.get("keys") or ()
     # Settings OK emits one event with key="" and the changed names in keys, so both are checked.
     venv_changed = key == "scripting.python_venv_path" or "scripting.python_venv_path" in changed
-    force_changed = (
-        key == "scripting.force_internal_script_editor"
-        or "scripting.force_internal_script_editor" in changed
-    )
+    force_changed = key == "scripting.force_internal_script_editor" or "scripting.force_internal_script_editor" in changed
     editor_changed = key == "scripting.python_editor" or "scripting.python_editor" in changed
     if not venv_changed and not force_changed and not editor_changed:
         return
@@ -1144,12 +1041,7 @@ def confirm_unsaved_monaco_edit(ctx: Any, label: str) -> str:
     return confirm_unsaved_script_edit(ctx, label, log_label="confirm_unsaved_monaco_edit")
 
 
-def prepare_monaco_buffer_replace(
-    ctx: Any,
-    load_message: dict[str, Any],
-    on_save: EditorSaveCallback,
-    on_closed: Callable[[], None],
-) -> str:
+def prepare_monaco_buffer_replace(ctx: Any, load_message: dict[str, Any], on_save: EditorSaveCallback, on_closed: Callable[[], None]) -> str:
     """Confirm or queue a save before a load replaces the focused buffer.
 
     Returns ``proceed`` (nothing dirty, or the user discarded), ``queued``
@@ -1176,11 +1068,7 @@ def prepare_monaco_buffer_replace(
     return "proceed"
 
 
-def _register_load_session(
-    ipc_message: dict[str, Any],
-    on_save: EditorSaveCallback,
-    on_closed: Callable[[], None],
-) -> tuple[EditorSessionState, dict[str, Any]]:
+def _register_load_session(ipc_message: dict[str, Any], on_save: EditorSaveCallback, on_closed: Callable[[], None]) -> tuple[EditorSessionState, dict[str, Any]]:
     """Bind *ipc_message* to a session (reuse same target; replace focused if different).
 
     Every target holds the document's ``doc_uid``, so two documents never share a session, and a
@@ -1194,14 +1082,7 @@ def _register_load_session(
 
     existing = _PERSISTENT_EDITOR.find_by_target(mode, target)
     focused = _PERSISTENT_EDITOR.focused()
-    if (
-        existing is None
-        and mode == "run_script"
-        and focused is not None
-        and focused.mode == mode
-        and focused.stop_run is not None
-        and focused.target.get("doc_uid") == target.get("doc_uid")
-    ):
+    if existing is None and mode == "run_script" and focused is not None and focused.mode == mode and focused.stop_run is not None and focused.target.get("doc_uid") == target.get("doc_uid"):
         # The same document keeps its running session for any script name, because only that
         # session's stop_run and session id can stop the run and receive its reply.
         existing = focused
@@ -1212,9 +1093,7 @@ def _register_load_session(
         # Dirty buffers must not be replaced silently when switching mode or target;
         # launch_monaco_editor must confirm or save first. Without this check, Run Script, init, and
         # LaTeX edits could be overwritten without on_save or on_closed.
-        raise DirtyBufferError(
-            f"Refusing to replace dirty Monaco session {blocked.session_id} ({blocked.mode})"
-        )
+        raise DirtyBufferError(f"Refusing to replace dirty Monaco session {blocked.session_id} ({blocked.mode})")
 
     run_script_doc = ipc_message.pop("run_script_doc", None)
     ipc_message.pop("doc", None)
@@ -1236,13 +1115,7 @@ def _register_load_session(
         if focused is not None:
             # One visible buffer: switching targets ends the previous session.
             _PERSISTENT_EDITOR.end_session(focused.session_id, call_closed=True)
-        state = EditorSessionState(
-            session_id=uuid.uuid4().hex,
-            mode=mode,
-            target=target,
-            on_save=on_save,
-            on_closed=on_closed,
-        )
+        state = EditorSessionState(session_id=uuid.uuid4().hex, mode=mode, target=target, on_save=on_save, on_closed=on_closed)
         _PERSISTENT_EDITOR.register_session(state)
 
     # Set after the previous session ends, because end_session clears the document when the last session goes.
@@ -1255,22 +1128,14 @@ def _register_load_session(
     return state, stamped
 
 
-def _activate_load(
-    ipc_message: dict[str, Any],
-    on_save: EditorSaveCallback,
-    on_closed: Callable[[], None],
-) -> EditorSessionState:
+def _activate_load(ipc_message: dict[str, Any], on_save: EditorSaveCallback, on_closed: Callable[[], None]) -> EditorSessionState:
     """Register or reuse a session and send ``load`` (process already up)."""
     state, stamped = _register_load_session(ipc_message, on_save, on_closed)
     _PERSISTENT_EDITOR.send(stamped, session=state)
     return state
 
 
-def queue_save_then_load(
-    load_message: dict[str, Any],
-    on_save: EditorSaveCallback,
-    on_closed: Callable[[], None],
-) -> bool:
+def queue_save_then_load(load_message: dict[str, Any], on_save: EditorSaveCallback, on_closed: Callable[[], None]) -> bool:
     """Ask the web editor to save the current buffer, then load *load_message*."""
     focused = _PERSISTENT_EDITOR.focused()
     if focused is None:
@@ -1289,14 +1154,7 @@ def queue_save_then_load(
         raise
 
 
-def launch_monaco_editor(
-    ctx: Any,
-    *,
-    exe: str,
-    load_message: dict[str, Any],
-    on_save: EditorSaveCallback,
-    on_closed: Callable[[], None] | None = None,
-) -> bool:
+def launch_monaco_editor(ctx: Any, *, exe: str, load_message: dict[str, Any], on_save: EditorSaveCallback, on_closed: Callable[[], None] | None = None) -> bool:
     """Start or reuse the web editor child and send *load_message*.
 
     Returns True when the editor matches the request: the load was sent, the

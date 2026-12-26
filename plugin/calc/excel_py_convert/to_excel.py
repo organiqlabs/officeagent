@@ -23,21 +23,8 @@ import ast
 import re
 from typing import Any, Sequence
 
-from plugin.calc.excel_py_convert.models import (
-    BindingInfo,
-    ConvertedCell,
-    ConversionReport,
-    DagCellMeta,
-    DagFormulaItem,
-    HeaderMode,
-    as_header_mode,
-)
-from plugin.calc.excel_py_convert.to_dag import (
-    OBJECT_SUPPRESS,
-    normalize_excel_placeholders,
-    analyze_xl_calls,
-    format_python_syntax_issue,
-)
+from plugin.calc.excel_py_convert.models import BindingInfo, ConvertedCell, ConversionReport, DagCellMeta, DagFormulaItem, HeaderMode, as_header_mode
+from plugin.calc.excel_py_convert.to_dag import OBJECT_SUPPRESS, normalize_excel_placeholders, analyze_xl_calls, format_python_syntax_issue
 from plugin.calc.python.formula_edit import PyFormula
 from plugin.framework.ast_stmt_edit import line_starts_exact, node_span
 
@@ -58,24 +45,12 @@ def _data_header_modes(bindings: Sequence[BindingInfo]) -> list[HeaderMode]:
 def _data_index(node: ast.AST, names: tuple[str, ...]) -> int | None:
     if isinstance(node, ast.Name) and node.id in names:
         return 0
-    if (
-        isinstance(node, ast.Subscript)
-        and isinstance(node.value, ast.Name)
-        and node.value.id in names
-        and isinstance(node.slice, ast.Constant)
-        and isinstance(node.slice.value, int)
-    ):
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id in names and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, int):
         return node.slice.value
     return None
 
 
-def _collect_legacy_spans(
-    tree: ast.AST,
-    src: str,
-    line_starts: list[int],
-    deps: list[str],
-    modes: list[HeaderMode],
-) -> tuple[list[tuple[int, int, str]], list[str], bool]:
+def _collect_legacy_spans(tree: ast.AST, src: str, line_starts: list[int], deps: list[str], modes: list[HeaderMode]) -> tuple[list[tuple[int, int, str]], list[str], bool]:
     """Find legacy data / ranges / to_pandas / DataFrame AST nodes and their replacement spans."""
     issues: list[str] = []
     fatal = False
@@ -101,44 +76,17 @@ def _collect_legacy_spans(
         # 1. pd.DataFrame(data[1:], columns=data[0]) or data[i] form
         if isinstance(node, ast.Call):
             func = node.func
-            if (
-                isinstance(func, ast.Attribute)
-                and isinstance(func.value, ast.Name)
-                and func.value.id == "pd"
-                and func.attr.lower() == "dataframe"
-                and len(node.args) == 1
-                and len(node.keywords) == 1
-            ):
+            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "pd" and func.attr.lower() == "dataframe" and len(node.args) == 1 and len(node.keywords) == 1:
                 arg0 = node.args[0]
-                if (
-                    isinstance(arg0, ast.Subscript)
-                    and isinstance(arg0.slice, ast.Slice)
-                    and isinstance(arg0.slice.lower, ast.Constant)
-                    and arg0.slice.lower.value == 1
-                    and arg0.slice.upper is None
-                    and arg0.slice.step is None
-                ):
+                if isinstance(arg0, ast.Subscript) and isinstance(arg0.slice, ast.Slice) and isinstance(arg0.slice.lower, ast.Constant) and arg0.slice.lower.value == 1 and arg0.slice.upper is None and arg0.slice.step is None:
                     idx = _data_index(arg0.value, ("data",))
 
                     kw = node.keywords[0]
-                    if (
-                        idx is not None
-                        and kw.arg == "columns"
-                        and isinstance(kw.value, ast.Subscript)
-                        and isinstance(kw.value.slice, ast.Constant)
-                        and kw.value.slice.value == 0
-                    ):
+                    if idx is not None and kw.arg == "columns" and isinstance(kw.value, ast.Subscript) and isinstance(kw.value.slice, ast.Constant) and kw.value.slice.value == 0:
                         cols_ok = False
                         if idx == 0 and isinstance(kw.value.value, ast.Name) and kw.value.value.id == "data":
                             cols_ok = True
-                        elif (
-                            idx != 0
-                            and isinstance(kw.value.value, ast.Subscript)
-                            and isinstance(kw.value.value.value, ast.Name)
-                            and kw.value.value.value.id == "data"
-                            and isinstance(kw.value.value.slice, ast.Constant)
-                            and kw.value.value.slice.value == idx
-                        ):
+                        elif idx != 0 and isinstance(kw.value.value, ast.Subscript) and isinstance(kw.value.value.value, ast.Name) and kw.value.value.value.id == "data" and isinstance(kw.value.value.slice, ast.Constant) and kw.value.value.slice.value == idx:
                             cols_ok = True
 
                         if cols_ok:
@@ -188,12 +136,7 @@ def _collect_legacy_spans(
     return spans, issues, fatal
 
 
-def rewrite_dag_code_to_excel(
-    code: str,
-    data_args: list[str],
-    *,
-    header_modes: list[HeaderMode] | None = None,
-) -> tuple[str, list[str], list[str], bool]:
+def rewrite_dag_code_to_excel(code: str, data_args: list[str], *, header_modes: list[HeaderMode] | None = None) -> tuple[str, list[str], list[str], bool]:
     """Rewrite DAG code to Excel package ``xl(%Pn%)`` / ``xl(%Pn%, headers=…)``.
 
     Returns ``(excel_code, deps, issues, fatal)``. ``data_args`` are the formula's data ranges.
@@ -205,7 +148,7 @@ def rewrite_dag_code_to_excel(
         modes.append("omit")
     text = code
     if text.endswith(OBJECT_SUPPRESS):
-        text = text[:-len(OBJECT_SUPPRESS)]
+        text = text[: -len(OBJECT_SUPPRESS)]
 
     if not text.strip():
         return text, deps, issues, False
@@ -316,15 +259,7 @@ def convert_dag_formula_to_excel(formula: str, *, sheet: str = "Sheet1", cell: s
         return ConvertedCell(sheet=sheet, cell=cell, direction="excel", original_code=formula, converted_code="", issues=["not a =PY/=PYTHON formula"], converted=False)
     if not parts.code_was_quoted:
         # The argument is a Calc reference or expression; exporting its text would run that text as Python.
-        return ConvertedCell(
-            sheet=sheet,
-            cell=cell,
-            direction="excel",
-            original_code=parts.code,
-            converted_code="",
-            issues=[f"code argument {parts.code!r} is not a quoted script and cannot be exported"],
-            converted=False,
-        )
+        return ConvertedCell(sheet=sheet, cell=cell, direction="excel", original_code=parts.code, converted_code="", issues=[f"code argument {parts.code!r} is not a quoted script and cannot be exported"], converted=False)
 
     if meta is None:
         meta = DagCellMeta()

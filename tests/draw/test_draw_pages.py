@@ -7,17 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.draw.bridge import DrawBridge
-from plugin.draw.pages import (
-    AddSlide,
-    DeleteSlide,
-    DuplicateSlide,
-    GetPresentationInfo,
-    ListPages,
-    MoveSlide,
-    ReadSlideText,
-    RenameSlide,
-    SetActivePage,
-)
+from plugin.draw.pages import AddSlide, DeleteSlide, DuplicateSlide, GetPresentationInfo, ListPages, MoveSlide, ReadSlideText, RenameSlide, SetActivePage
 from plugin.framework.doc_type import DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE
 from plugin.framework.errors import DocumentDisposedError
 from plugin.tests.testing_utils import DisposedException
@@ -125,10 +115,7 @@ def test_add_slide_reports_landed_index_for_page_zero():
     ctx = _impress_ctx()
     page = MagicMock()
     page.Layout = 20
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", return_value="Designed") as inherit,
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", return_value="Designed") as inherit:
         bridge_cls.return_value = _add_slide_bridge(page, active_idx=2, page_count=3, landed=0)
         out = AddSlide().execute(ctx, page=0, activate=True)
     assert out["active_page_index"] == 0
@@ -365,10 +352,7 @@ def test_move_and_add_slide_report_unsupported_fallback_reason():
 def test_add_slide_cleanup_reraises_dispose():
     ctx = _impress_ctx()
     page = MagicMock()
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")):
         bridge = _add_slide_bridge(page)
         bridge.get_pages.return_value.remove.side_effect = DisposedException("doc disposed")
         bridge_cls.return_value = bridge
@@ -379,10 +363,7 @@ def test_add_slide_cleanup_reraises_dispose():
 def test_add_slide_cleanup_still_returns_layout_error_when_remove_fails():
     ctx = _impress_ctx()
     page = MagicMock()
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")):
         bridge = _add_slide_bridge(page)
         bridge.get_pages.return_value.remove.side_effect = RuntimeError("remove failed")
         bridge_cls.return_value = bridge
@@ -453,10 +434,7 @@ def test_add_slide_switches_only_after_layout():
 def test_add_slide_skips_switch_when_post_insert_fails():
     ctx = _impress_ctx()
     page = MagicMock()
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeError("no master")):
         bridge = _add_slide_bridge(page)
         bridge_cls.return_value = bridge
         out = AddSlide().execute(ctx, activate=True)
@@ -511,12 +489,7 @@ def test_list_pages_returns_index_name_and_title():
         out = ListPages().execute(ctx)
     assert out["status"] == "ok"
     assert out["count"] == 4
-    assert out["pages"] == [
-        {"index": 0, "name": "Agenda", "title": "Agenda Title"},
-        {"index": 1, "name": "", "title": "", "default_name": True},
-        {"index": 2, "name": "", "title": "", "default_name": True},
-        {"index": 3, "name": "page4", "title": "", "default_name": True},
-    ]
+    assert out["pages"] == [{"index": 0, "name": "Agenda", "title": "Agenda Title"}, {"index": 1, "name": "", "title": "", "default_name": True}, {"index": 2, "name": "", "title": "", "default_name": True}, {"index": 3, "name": "page4", "title": "", "default_name": True}]
 
 
 def test_list_pages_reraises_dispose_from_name():
@@ -541,10 +514,7 @@ def test_add_slide_reports_actual_active_page_when_switch_fails():
     ctx = _impress_ctx()
     page = MagicMock()
     page.Layout = 20
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", return_value=""),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", return_value=""):
         bridge = _add_slide_bridge(page, active_idx=1, page_count=4, landed=3)
         bridge.set_current_page_index.return_value = False
         bridge_cls.return_value = bridge
@@ -561,10 +531,7 @@ def test_add_slide_live_runtime_error_cleanup(remove_fails):
 
     ctx = _impress_ctx()
     page = MagicMock()
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeException("master write failed")),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.inherit_master_from_neighbor", side_effect=RuntimeException("master write failed")):
         bridge = _add_slide_bridge(page)
         if remove_fails:
             bridge.get_pages.return_value.remove.side_effect = RuntimeException("remove failed")
@@ -599,10 +566,7 @@ def test_read_slide_text_returns_shape_text_and_notes():
     notes_shape = MagicMock()
     notes_shape.getString.return_value = "Note"
 
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.bridge.find_notes_shape", return_value=notes_shape),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.bridge.find_notes_shape", return_value=notes_shape):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = ReadSlideText().execute(ctx)
 
@@ -631,10 +595,7 @@ def test_read_slide_text_skips_failing_shapes():
     page.getCount.return_value = 2
     page.getByIndex.side_effect = [s1, s2]
 
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.bridge.find_notes_shape", return_value=None),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.bridge.find_notes_shape", return_value=None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = ReadSlideText().execute(ctx)
 
@@ -656,10 +617,7 @@ def test_read_slide_text_reraises_dispose():
     page.getCount.return_value = 1
     page.getByIndex.return_value = shape
 
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.bridge.find_notes_shape", return_value=None),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.bridge.find_notes_shape", return_value=None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         with pytest.raises(DocumentDisposedError):
             ReadSlideText().execute(ctx)
@@ -733,19 +691,12 @@ def test_read_slide_text_group_child_and_table():
     ctx.doc = MagicMock()
     ctx.active_page_index = 0
 
-    with (
-        patch("plugin.draw.pages.DrawBridge") as bridge_cls,
-        patch("plugin.draw.bridge.find_notes_shape", return_value=None),
-        patch("plugin.draw.pages.table_cells_for_shape", side_effect=lambda shape: [["A", "B"], ["1", "2"]] if getattr(shape, "Name", None) == "DataTable" else None),
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.bridge.find_notes_shape", return_value=None), patch("plugin.draw.pages.table_cells_for_shape", side_effect=lambda shape: [["A", "B"], ["1", "2"]] if getattr(shape, "Name", None) == "DataTable" else None):
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = ReadSlideText().execute(ctx)
 
     assert out["status"] == "ok"
-    assert out["texts"] == [
-        {"index": "0.0", "text": "Child text", "shape_name": ""},
-        {"index": 1, "text": "A\tB\n1\t2", "shape_name": "DataTable"},
-    ]
+    assert out["texts"] == [{"index": "0.0", "text": "Child text", "shape_name": ""}, {"index": 1, "text": "A\tB\n1\t2", "shape_name": "DataTable"}]
 
 
 def test_search_slides_page_and_shape_name():
@@ -753,9 +704,7 @@ def test_search_slides_page_and_shape_name():
 
     page = MagicMock()
     with patch("plugin.draw.pages.iter_shape_text_units", return_value=[(0, "Title", "Hello world")]):
-        with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch(
-            "plugin.draw.pages.notes_text", return_value="Note line"
-        ):
+        with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.notes_text", return_value="Note line"):
             pages = MagicMock()
             pages.getCount.return_value = 1
             pages.getByIndex.return_value = page
@@ -773,9 +722,7 @@ def test_search_slides_page_and_shape_name():
 
     # Explicit case_sensitive=True
     with patch("plugin.draw.pages.iter_shape_text_units", return_value=[(0, "Title", "Hello world")]):
-        with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch(
-            "plugin.draw.pages.notes_text", return_value="Note line"
-        ):
+        with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.notes_text", return_value="Note line"):
             bridge_cls.return_value.get_pages.return_value = pages
             out_cs = SearchSlides().execute(ctx, pattern="H", case_sensitive=True, regex=False, max_results=50)
     assert out_cs["status"] == "ok"
@@ -786,9 +733,7 @@ def test_search_slides_cap_hint():
     from plugin.draw.pages import SearchSlides
 
     units = [(0, "S", "hit")] * 5
-    with patch("plugin.draw.pages.iter_shape_text_units", return_value=units), patch(
-        "plugin.draw.pages.DrawBridge"
-    ) as bridge_cls, patch("plugin.draw.pages.notes_text", return_value=None):
+    with patch("plugin.draw.pages.iter_shape_text_units", return_value=units), patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.notes_text", return_value=None):
         pages = MagicMock()
         pages.getCount.return_value = 1
         pages.getByIndex.return_value = MagicMock()
@@ -822,11 +767,7 @@ def test_schema_defaults_match_omitted_behavior():
     add_tool = AddSlide()
     assert add_tool.parameters is not None
     add_props = add_tool.parameters["properties"]
-    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch(
-        "plugin.draw.pages.is_impress", return_value=True
-    ), patch("plugin.draw.pages.inherit_master_from_neighbor", return_value=""), patch(
-        "plugin.draw.pages.apply_slide_layout", side_effect=lambda _p, layout: layout
-    ):
+    with patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.is_impress", return_value=True), patch("plugin.draw.pages.inherit_master_from_neighbor", return_value=""), patch("plugin.draw.pages.apply_slide_layout", side_effect=lambda _p, layout: layout):
         bridge = bridge_cls.return_value
         bridge.create_slide.return_value = (MagicMock(), 1)
         bridge.set_current_page_index.return_value = True
@@ -834,11 +775,7 @@ def test_schema_defaults_match_omitted_behavior():
         ctx = MagicMock()
         ctx.doc = MagicMock()
         omitted = add_tool.execute(ctx, activate=add_props["activate"]["default"])
-        explicit = add_tool.execute(
-            ctx,
-            activate=add_props["activate"]["default"],
-            layout=add_props["layout"]["default"],
-        )
+        explicit = add_tool.execute(ctx, activate=add_props["activate"]["default"], layout=add_props["layout"]["default"])
     assert omitted == explicit
 
     dup_tool = DuplicateSlide()
@@ -862,9 +799,7 @@ def test_schema_defaults_match_omitted_behavior():
     omitted_search_prep = prepare_tool_call(search_tool, prep_ctx, "slide_search", {"pattern": "hit"})
     assert omitted_search_prep.error is None
     units = [(0, "S", "hit")] * 25
-    with patch("plugin.draw.pages.iter_shape_text_units", return_value=units), patch(
-        "plugin.draw.pages.DrawBridge"
-    ) as bridge_cls, patch("plugin.draw.pages.notes_text", return_value=None):
+    with patch("plugin.draw.pages.iter_shape_text_units", return_value=units), patch("plugin.draw.pages.DrawBridge") as bridge_cls, patch("plugin.draw.pages.notes_text", return_value=None):
         pages = MagicMock()
         pages.getCount.return_value = 1
         pages.getByIndex.return_value = MagicMock()
@@ -872,13 +807,7 @@ def test_schema_defaults_match_omitted_behavior():
         ctx = MagicMock()
         ctx.doc = MagicMock()
         omitted_search = search_tool.execute(ctx, **omitted_search_prep.kwargs)
-        explicit_search = search_tool.execute(
-            ctx,
-            pattern="hit",
-            regex=search_props["regex"]["default"],
-            case_sensitive=search_props["case_sensitive"]["default"],
-            max_results=search_props["max_results"]["default"],
-        )
+        explicit_search = search_tool.execute(ctx, pattern="hit", regex=search_props["regex"]["default"], case_sensitive=search_props["case_sensitive"]["default"], max_results=search_props["max_results"]["default"])
     assert omitted_search == explicit_search
     assert explicit_search["returned"] == search_props["max_results"]["default"]
 
@@ -887,9 +816,7 @@ def test_add_slide_unknown_layout_matches_set_slide_layout_error():
     from plugin.draw.transitions import SetSlideLayout
 
     ctx = _ctx()
-    with patch("plugin.draw.pages.DrawBridge") as add_bridge, patch(
-        "plugin.draw.pages.is_impress", return_value=True
-    ), patch("plugin.draw.transitions.DrawBridge"):
+    with patch("plugin.draw.pages.DrawBridge") as add_bridge, patch("plugin.draw.pages.is_impress", return_value=True), patch("plugin.draw.transitions.DrawBridge"):
         add_out = AddSlide().execute(ctx, activate=True, layout="blnk")
         set_out = SetSlideLayout().execute(ctx, layout="blnk", page=0)
     assert add_out == set_out

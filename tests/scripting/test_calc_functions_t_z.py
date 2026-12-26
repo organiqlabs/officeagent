@@ -111,7 +111,7 @@ _BAD_INPUTS: list[tuple[str, str, tuple[Any, ...], Any]] = [
     ("weekday", "blank", (None,), "nan"),
     ("weekday", "blank-empty", ("",), "nan"),
     ("weekday", "out-of-range-serial", (10**12,), "nan"),
-    ("weekday", "out-of-range-negative", (-10**9,), "nan"),
+    ("weekday", "out-of-range-negative", (-(10**9),), "nan"),
     ("weekday", "out-of-range-inf", (_INF,), "nan"),
     ("weekday", "out-of-range-type", (44927, 0), "nan"),
     ("weekday", "text-type", (44927, "nope"), ValueError),
@@ -119,7 +119,7 @@ _BAD_INPUTS: list[tuple[str, str, tuple[Any, ...], Any]] = [
     ("weeknum", "blank", (None,), "nan"),
     ("weeknum", "blank-empty", ("",), "nan"),
     ("weeknum", "out-of-range-serial", (10**12,), "nan"),
-    ("weeknum", "out-of-range-negative", (-10**9,), "nan"),
+    ("weeknum", "out-of-range-negative", (-(10**9),), "nan"),
     ("weeknum", "out-of-range-inf", (_INF,), "nan"),
     ("weeknum", "out-of-range-type", (44927, 0), "nan"),
     ("weeknum", "text-type", (44927, "x"), ValueError),
@@ -196,11 +196,7 @@ def _case_id(case: tuple[str, str, tuple[Any, ...], Any]) -> str:
     return f"{name}-{kind}"
 
 
-@pytest.mark.parametrize(
-    ("name", "kind", "args", "expected"),
-    _BAD_INPUTS,
-    ids=[_case_id(case) for case in _BAD_INPUTS],
-)
+@pytest.mark.parametrize(("name", "kind", "args", "expected"), _BAD_INPUTS, ids=[_case_id(case) for case in _BAD_INPUTS])
 def test_t_z_bad_input(name: str, kind: str, args: tuple[Any, ...], expected: Any) -> None:
     """Text, blank, zero, and out-of-range inputs return the helper's error."""
     if isinstance(expected, type) and issubclass(expected, BaseException):
@@ -330,11 +326,7 @@ def test_trend_const_and_multivariate():
 
     # Large x near 1e8 stays centred and matches the 1..5 fit.
     y5 = [3, 5, 20, 25, 90]
-    assert np.allclose(
-        calc.trend(y5, [100000001, 100000002, 100000003, 100000004, 100000005]),
-        calc.trend(y5, [1, 2, 3, 4, 5]),
-        atol=1e-9,
-    )
+    assert np.allclose(calc.trend(y5, [100000001, 100000002, 100000003, 100000004, 100000005]), calc.trend(y5, [1, 2, 3, 4, 5]), atol=1e-9)
     assert calc.trend([1, 2, 3], [7, 7, 7]) == "#VALUE!"
 
 
@@ -579,11 +571,7 @@ def test_xirr_and_xnpv_truncate_dates():
     assert math.isclose(frac, whole, abs_tol=1e-9)
     dates = [44197, 44562, 44927, 45292, 45658]
     flows = [-10000, 2750, 4250, 3250, 2750]
-    assert math.isclose(
-        calc.xirr(flows, [d + 0.9 for d in dates]),
-        calc.xirr(flows, dates),
-        rel_tol=1e-9,
-    )
+    assert math.isclose(calc.xirr(flows, [d + 0.9 for d in dates]), calc.xirr(flows, dates), rel_tol=1e-9)
     # getXirr does not reject a date earlier than the first.
     early = calc.xnpv(0.1, [-100, 110], [10, 0])
     assert isinstance(early, float) and math.isfinite(early)
@@ -886,12 +874,7 @@ def test_tocol_torow():
 
 
 def test_trimrange():
-    sparse = [
-        [None, None, None, None],
-        [None, 1, 2, None],
-        [None, 3, 4, None],
-        [None, None, None, None],
-    ]
+    sparse = [[None, None, None, None], [None, 1, 2, None], [None, 3, 4, None], [None, None, None, None]]
     nan_grid = np.array([[np.nan, np.nan, np.nan], [np.nan, 1.0, np.nan], [np.nan, np.nan, np.nan]], dtype=float)
     assert calc.trimrange(sparse) == [[1, 2], [3, 4]]
     assert calc.trimrange(nan_grid) == [[1.0]]

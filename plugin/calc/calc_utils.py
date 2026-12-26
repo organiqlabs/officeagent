@@ -224,12 +224,7 @@ def standard_temporal_format_keys(formats: Any, locale: Any) -> dict[str, int]:
     date/time format; the chat write path does not use them because it detects a key
     per value and inherits column templates.
     """
-    return {
-        "date": int(formats.getStandardFormat(2, locale)),
-        "time": int(formats.getStandardFormat(4, locale)),
-        "datetime": int(formats.getStandardFormat(6, locale)),
-        "duration": elapsed_format_key(formats, locale),
-    }
+    return {"date": int(formats.getStandardFormat(2, locale)), "time": int(formats.getStandardFormat(4, locale)), "datetime": int(formats.getStandardFormat(6, locale)), "duration": elapsed_format_key(formats, locale)}
 
 
 class NumberFormatCategories:

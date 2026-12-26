@@ -13,44 +13,13 @@ import pytest
 from unittest.mock import MagicMock, patch
 
 import plugin.writer.locale.grammar_worker as grammar_worker
-from plugin.writer.locale.grammar_worker import (
-    _detect_lang_instruction,
-    _detected_target_bcp47,
-    GrammarWorkerContext,
-    call_grammar_llm,
-    detect_languages_for_chunk,
-    language_detect_llm_sync,
-    run_grammar_check,
-    run_llm_and_cache_batch,
-)
+from plugin.writer.locale.grammar_worker import _detect_lang_instruction, _detected_target_bcp47, GrammarWorkerContext, call_grammar_llm, detect_languages_for_chunk, language_detect_llm_sync, run_grammar_check, run_llm_and_cache_batch
 from plugin.writer.locale.grammar_proofread_text import NormalizedProofError
 from plugin.writer.locale.grammar_work_queue import GrammarWorkItem, GrammarWorkQueue
 
 
-def _item(
-    text: str = "They is here.",
-    *,
-    doc_id: str = "d1",
-    seq: int = 1,
-    inflight_key: str = "k1",
-    grammar_bcp47: str = "en-US",
-    partial_sentence: bool = False,
-    original_bcp47: str = "",
-    provider: str = "",
-    checker_identity: str = "",
-) -> GrammarWorkItem:
-    return GrammarWorkItem(
-        ctx=MagicMock(),
-        text=text,
-        grammar_bcp47=grammar_bcp47,
-        partial_sentence=partial_sentence,
-        doc_id=doc_id,
-        inflight_key=inflight_key,
-        enqueue_seq=seq,
-        original_bcp47=original_bcp47,
-        provider=provider,
-        checker_identity=checker_identity,
-    )
+def _item(text: str = "They is here.", *, doc_id: str = "d1", seq: int = 1, inflight_key: str = "k1", grammar_bcp47: str = "en-US", partial_sentence: bool = False, original_bcp47: str = "", provider: str = "", checker_identity: str = "") -> GrammarWorkItem:
+    return GrammarWorkItem(ctx=MagicMock(), text=text, grammar_bcp47=grammar_bcp47, partial_sentence=partial_sentence, doc_id=doc_id, inflight_key=inflight_key, enqueue_seq=seq, original_bcp47=original_bcp47, provider=provider, checker_identity=checker_identity)
 
 
 @pytest.fixture(autouse=True)
@@ -58,12 +27,8 @@ def _reset_grammar_client_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(grammar_worker, "_grammar_worker_tls", threading.local())
 
 
-def _ec(client: MagicMock | None = None, *, detect_lang_mode: str = "llm",
-        gq: GrammarWorkQueue | None = None) -> GrammarWorkerContext:
-    return GrammarWorkerContext(ctx=MagicMock(), client=client or MagicMock(),
-                                gq=gq if gq is not None else GrammarWorkQueue(), model="test-model",
-                                grammar_bcp47="en-US", max_tok=512, detect_lang_mode=detect_lang_mode,
-                                spec=None)
+def _ec(client: MagicMock | None = None, *, detect_lang_mode: str = "llm", gq: GrammarWorkQueue | None = None) -> GrammarWorkerContext:
+    return GrammarWorkerContext(ctx=MagicMock(), client=client or MagicMock(), gq=gq if gq is not None else GrammarWorkQueue(), model="test-model", grammar_bcp47="en-US", max_tok=512, detect_lang_mode=detect_lang_mode, spec=None)
 
 
 def test_detect_lang_instruction_french_only_no_en_us() -> None:
@@ -78,9 +43,7 @@ def test_call_grammar_llm_single() -> None:
     client.chat_completion_sync.return_value = '{"errors": []}'
     item = _item()
     ec = _ec(client)
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
         results, _elapsed = call_grammar_llm([(item, item.text)], "en-US", ec)
     assert len(results) == 1
     args, kwargs = client.chat_completion_sync.call_args
@@ -92,9 +55,7 @@ def test_call_grammar_llm_batch() -> None:
     client.chat_completion_sync.return_value = '{"results": [{"errors": []}, {"errors": []}]}'
     a, b = _item("A."), _item("B.")
     ec = _ec(client)
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
         results, _ = call_grammar_llm([(a, a.text), (b, b.text)], "en-US", ec)
     assert len(results) == 2
     args, kwargs = client.chat_completion_sync.call_args
@@ -107,9 +68,7 @@ def test_call_grammar_llm_passes_minimal_reasoning() -> None:
     client.chat_completion_sync.return_value = '{"errors": []}'
     item = _item()
     ec = _ec(client)
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
         call_grammar_llm([(item, item.text)], "en-US", ec)
     _, kwargs = client.chat_completion_sync.call_args
     assert kwargs.get("chat_extra") == {"reasoning": {"effort": "minimal"}}
@@ -120,9 +79,7 @@ def test_call_grammar_llm_empty_single_returns_clean_result() -> None:
     client.chat_completion_sync.return_value = ""
     item = _item()
     ec = _ec(client)
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_worker.collect_ignored_reasons", return_value=set()):
         results, _ = call_grammar_llm([(item, item.text)], "en-US", ec)
     assert len(results) == 1
     assert results[0] == []
@@ -138,19 +95,18 @@ def test_language_detect_llm_sync_retries_on_empty() -> None:
     assert "en-US" in out
     assert client.chat_completion_sync.call_count == 2
     assert client.chat_completion_sync.call_args_list[1].kwargs["max_tokens"] >= 256
-    assert [call.kwargs.get("chat_extra") for call in client.chat_completion_sync.call_args_list] == [
-        {"reasoning": {"effort": "minimal"}},
-        {"reasoning": {"effort": "minimal"}},
-    ]
+    assert [call.kwargs.get("chat_extra") for call in client.chat_completion_sync.call_args_list] == [{"reasoning": {"effort": "minimal"}}, {"reasoning": {"effort": "minimal"}}]
 
 
 def test_detect_languages_for_chunk_langdetect_mode() -> None:
     item = _item("Bonjour le monde.")
     ec = _ec(detect_lang_mode="langdetect")
-    with patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.get_cached_language", return_value=None), \
-         patch("plugin.writer.locale.grammar_worker.persisted_grammar_skip_lang_detect", return_value=False), \
-         patch("plugin.writer.locale.langdetect_service.detect_languages", return_value=["fr-FR"]), \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()):
+    with (
+        patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.get_cached_language", return_value=None),
+        patch("plugin.writer.locale.grammar_worker.persisted_grammar_skip_lang_detect", return_value=False),
+        patch("plugin.writer.locale.langdetect_service.detect_languages", return_value=["fr-FR"]),
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+    ):
         detected = detect_languages_for_chunk([(item, item.text)], "", ec)
     ec.client.chat_completion_sync.assert_not_called()
     assert detected == ["fr-FR"]
@@ -171,28 +127,22 @@ def test_decide_language_validation_ja_tag_matches_ja_jp(value, value_2, expecte
 def test_grammar_check_equivalent_tags_no_locale_change() -> None:
     item = _item("テスト文。", seq=1)
     gq = MagicMock()
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="test-model",
-        max_tok=512,
-        gq=gq,
-        detect_lang_mode="off",
-        grammar_bcp47="ja-JP",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=gq, detect_lang_mode="off", grammar_bcp47="ja-JP", spec=None)
     chunk = [(item, item.text)]
     gq.inflight_superseded.return_value = False
-    with patch("plugin.writer.locale.grammar_settings.provider", return_value="ai"), \
-         patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([[]], 50)), \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value=set()), \
-         patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()), \
-         patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence"), \
-         patch("plugin.writer.locale.grammar_worker.apply_language_change") as mock_apply:
+    with (
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="ai"),
+        patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([[]], 50)),
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+        patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value=set()),
+        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence"),
+        patch("plugin.writer.locale.grammar_worker.apply_language_change") as mock_apply,
+    ):
         run_grammar_check(chunk, "ja-JP", "ja", ec)
     mock_apply.assert_not_called()
+
 
 def test_batch_result_summary() -> None:
     from plugin.writer.locale.grammar_worker import _BatchResultSummary
@@ -225,18 +175,8 @@ def test_run_grammar_check_single_sentence_provider_dispatch() -> None:
     item = _item("Hello world.")
     for provider_name in ("languagetool", "vale"):
         spec = _SINGLE_SENTENCE_PROVIDERS[provider_name]
-        ec = GrammarWorkerContext(
-            ctx=MagicMock(),
-            client=MagicMock(),
-            model="test-model",
-            max_tok=512,
-            gq=MagicMock(),
-            detect_lang_mode="off",
-            grammar_bcp47="en-US",
-            spec=spec,
-        )
-        with patch("plugin.framework.config.user_config_dir", return_value="/tmp/test"), \
-             patch("plugin.writer.locale.grammar_worker.run_single_sentence_provider") as mock_run:
+        ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=MagicMock(), detect_lang_mode="off", grammar_bcp47="en-US", spec=spec)
+        with patch("plugin.framework.config.user_config_dir", return_value="/tmp/test"), patch("plugin.writer.locale.grammar_worker.run_single_sentence_provider") as mock_run:
             run_grammar_check([(item, item.text)], "en-US", "en-US", ec)
             mock_run.assert_called_once()
 
@@ -249,9 +189,11 @@ def test_fill_from_cache_and_persistence() -> None:
     c = _item("Sentence unknown.")
     ec = replace(_ec(), grammar_bcp47="fr-FR")
 
-    with patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.get_cached_language", side_effect=lambda t: "en-US" if t == a.text else None), \
-         patch("plugin.writer.locale.grammar_worker.persisted_grammar_skip_lang_detect", side_effect=lambda _doc, t, *_rest: t == b.text), \
-         patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put:
+    with (
+        patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.get_cached_language", side_effect=lambda t: "en-US" if t == a.text else None),
+        patch("plugin.writer.locale.grammar_worker.persisted_grammar_skip_lang_detect", side_effect=lambda _doc, t, *_rest: t == b.text),
+        patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put,
+    ):
         res = _fill_from_cache_and_persistence([(a, a.text), (b, b.text), (c, c.text)], ec)
 
     assert res == ["en-US", "fr-FR", None]
@@ -266,9 +208,7 @@ def test_detect_via_llm_batch_success() -> None:
     a, b = _item("Hello."), _item("Guten Tag.")
     ec = _ec(client)
 
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put:
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put:
         res = _detect_via_llm_batch([a.text, b.text], "Detect language", ec)
 
     assert res == ["en-US", "de-DE"]
@@ -283,8 +223,7 @@ def test_detect_via_llm_batch_mismatch_returns_nones() -> None:
     a, b = _item("Hello."), _item("Guten Tag.")
     ec = _ec(client)
 
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"):
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"):
         res = _detect_via_llm_batch([a.text, b.text], "Detect language", ec)
 
     assert res == [None, None]
@@ -294,15 +233,10 @@ def test_detect_via_llm_single_success_and_failure() -> None:
     from plugin.writer.locale.grammar_worker import _detect_via_llm_single
 
     client = MagicMock()
-    client.chat_completion_sync.side_effect = [
-        '{"detected_language_bcp47": "es-ES"}',
-        'invalid json',
-    ]
+    client.chat_completion_sync.side_effect = ['{"detected_language_bcp47": "es-ES"}', "invalid json"]
     ec = _ec(client)
 
-    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put:
+    with patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_persistence.GrammarRegistry.put_cached_language") as mock_put:
         res1 = _detect_via_llm_single("Hola mundo.", "Detect language", ec)
         res2 = _detect_via_llm_single("Invalid sentence.", "Detect language", ec)
 
@@ -323,22 +257,24 @@ def test_persistence_get_and_put_cached_language() -> None:
     grammar_registry.clear_all()
     assert grammar_registry.get_cached_language("Test text") is None
 
+
 def test_run_llm_and_cache_batch_success() -> None:
     """Verify that multiple items are batched and results are stored in cache."""
     ctx = MagicMock()
     # Mock config to enable checker
-    with patch("plugin.framework.config.get_config", return_value=4), \
-         patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"), \
-         patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls, \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put, \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text") as mock_norm, \
-         patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()):
-
+    with (
+        patch("plugin.framework.config.get_config", return_value=4),
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
+        patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
+        patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls,
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put,
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text") as mock_norm,
+        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
+    ):
         mock_client = mock_client_cls.return_value
         # Mock LLM response with 2 results
         mock_client.chat_completion_sync.return_value = '{"results": [{"errors": [{"wrong": "is", "correct": "are"}]}, {"errors": []}]}'
@@ -347,10 +283,7 @@ def test_run_llm_and_cache_batch_success() -> None:
         dummy_error = NormalizedProofError(n_error_start=5, n_error_length=2, suggestions=("are",), short_comment="grammar", full_comment="grammar", rule_identifier="wa_grammar_0_0f61208a")
         mock_norm.side_effect = [[dummy_error], []]
 
-        items = [
-            GrammarWorkItem(ctx=ctx, text="They is here.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key="k1", enqueue_seq=1),
-            GrammarWorkItem(ctx=ctx, text="All good.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key="k2", enqueue_seq=2),
-        ]
+        items = [GrammarWorkItem(ctx=ctx, text="They is here.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key="k1", enqueue_seq=1), GrammarWorkItem(ctx=ctx, text="All good.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key="k2", enqueue_seq=2)]
 
         run_llm_and_cache_batch(items, grammar_queue_instance=GrammarWorkQueue())
 
@@ -363,13 +296,7 @@ def test_run_llm_and_cache_batch_success() -> None:
         # Verify cache_put_sentence was called for each sentence
         assert mock_put.call_count == 2
         # First call: "They is here." -> one error
-        mock_put.assert_any_call(
-            "en-US",
-            "They is here.",
-            [{"n_error_start": 5, "n_error_length": 2, "suggestions": ("are",), "short_comment": "grammar", "full_comment": "grammar", "rule_identifier": "wa_grammar_0_0f61208a"}],
-            doc_id="d1",
-            checker_identity=None,
-        )
+        mock_put.assert_any_call("en-US", "They is here.", [{"n_error_start": 5, "n_error_length": 2, "suggestions": ("are",), "short_comment": "grammar", "full_comment": "grammar", "rule_identifier": "wa_grammar_0_0f61208a"}], doc_id="d1", checker_identity=None)
         # Second call: "All good." -> no errors
         mock_put.assert_any_call("en-US", "All good.", [], doc_id="d1", checker_identity=None)
 
@@ -378,27 +305,25 @@ def test_run_llm_and_cache_batch_size_1() -> None:
     """Verify that multiple items are processed individually when batch_size is 1."""
     ctx = MagicMock()
     # Mock batch_size to 1 (the default)
-    with patch("plugin.framework.config.get_config", return_value=1), \
-         patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"), \
-         patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"), \
-         patch("plugin.framework.config.get_api_config", return_value={}), \
-         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), \
-         patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls, \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put, \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text") as mock_norm, \
-         patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()):
-
+    with (
+        patch("plugin.framework.config.get_config", return_value=1),
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
+        patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"),
+        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
+        patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls,
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put,
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text") as mock_norm,
+        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
+    ):
         mock_client = mock_client_cls.return_value
         mock_client.chat_completion_sync.return_value = '{"errors": []}'
         mock_norm.return_value = []
 
         # 3 items -> should result in 3 separate LLM calls
-        items = [
-            GrammarWorkItem(ctx=ctx, text=f"S{i}.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key=f"k{i}", enqueue_seq=i)
-            for i in range(3)
-        ]
+        items = [GrammarWorkItem(ctx=ctx, text=f"S{i}.", grammar_bcp47="en-US", partial_sentence=False, doc_id="d1", inflight_key=f"k{i}", enqueue_seq=i) for i in range(3)]
 
         run_llm_and_cache_batch(items, grammar_queue_instance=GrammarWorkQueue())
 
@@ -408,29 +333,30 @@ def test_run_llm_and_cache_batch_size_1() -> None:
         # Verify first call used the single sentence prompt (not batch prompt)
         args, _ = mock_client.chat_completion_sync.call_args_list[0]
         # args[0] is messages
-        assert "S0." == args[0][1]["content"] # args[0][1] is the user message
+        assert "S0." == args[0][1]["content"]  # args[0][1] is the user message
 
         assert mock_put.call_count == 3
 
-def test_locale_mismatch_proceeds_and_double_caches(
-) -> None:
+
+def test_locale_mismatch_proceeds_and_double_caches() -> None:
     """Verify that locale mismatch detected during individual check triggers update and double-caches."""
     ctx = MagicMock()
-    with patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"), \
-         patch("plugin.framework.config.get_config", return_value=1), \
-         patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="llm"), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_cache_put, \
-         patch("plugin.writer.locale.grammar_worker.apply_language_change", return_value=False) as mock_apply, \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()), \
-         patch("plugin.framework.client.llm_client.LlmClient") as mock_llm_client, \
-         patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]):
-
+    with (
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
+        patch("plugin.framework.config.get_config", return_value=1),
+        patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="llm"),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_cache_put,
+        patch("plugin.writer.locale.grammar_worker.apply_language_change", return_value=False) as mock_apply,
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+        patch("plugin.framework.client.llm_client.LlmClient") as mock_llm_client,
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]),
+    ):
         # Mock LLM client to return Japanese detection then grammar result
         mock_client_inst = mock_llm_client.return_value
         mock_client_inst.chat_completion_sync.side_effect = [
-            '{"detected_language_bcp47": "ja-JP"}', # Detection
-            '{"errors": [{"wrong": "\u65e5\u672c\u8a9e", "correct": "\u306b\u307b\u3093\u3054", "type": "grammar", "reason": "test"}]}' # Grammar
+            '{"detected_language_bcp47": "ja-JP"}',  # Detection
+            '{"errors": [{"wrong": "\u65e5\u672c\u8a9e", "correct": "\u306b\u307b\u3093\u3054", "type": "grammar", "reason": "test"}]}',  # Grammar
         ]
 
         # Track execution order
@@ -441,7 +367,7 @@ def test_locale_mismatch_proceeds_and_double_caches(
         item = GrammarWorkItem(
             ctx=ctx,
             text="\u65e5\u672c\u8a9e\u3067\u66f8\u3044\u3066\u3044\u307e\u3059\u3002",
-            grammar_bcp47="zh-CN", # Wrong locale
+            grammar_bcp47="zh-CN",  # Wrong locale
             partial_sentence=False,
             doc_id="doc123",
             inflight_key="key123",
@@ -472,11 +398,7 @@ def test_locale_mismatch_proceeds_and_double_caches(
         assert args_zh[0] == "zh-CN"
 
         # 4. Verify call order: caching must happen BEFORE applying language change in LibreOffice
-        assert call_order == [
-            ("cache_put", "ja-JP"),
-            ("cache_put", "zh-CN"),
-            ("apply", "ja-JP"),
-        ]
+        assert call_order == [("cache_put", "ja-JP"), ("cache_put", "zh-CN"), ("apply", "ja-JP")]
 
 
 def test_language_detect_skips_llm_when_persisted_grammar_exists() -> None:
@@ -485,16 +407,7 @@ def test_language_detect_skips_llm_when_persisted_grammar_exists() -> None:
     from plugin.writer.locale.grammar_worker import detect_languages_for_chunk
 
     item = _item("The cat sat.", doc_id="doc99")
-    ec = GrammarWorkerContext(
-        ctx=object(),
-        client=MagicMock(),
-        gq=None,
-        model="m",
-        grammar_bcp47="en-US",
-        max_tok=100,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=object(), client=MagicMock(), gq=None, model="m", grammar_bcp47="en-US", max_tok=100, detect_lang_mode="off", spec=None)
 
     mock_p = MagicMock()
     mock_p.get.return_value = []
@@ -519,16 +432,7 @@ def test_language_detect_calls_llm_when_no_persisted_grammar() -> None:
     item = _item("Fresh sentence.", doc_id="doc100")
     mock_client = MagicMock()
     mock_client.chat_completion_sync.return_value = '{"detected_language_bcp47": "en-US"}'
-    ec = GrammarWorkerContext(
-        ctx=object(),
-        client=mock_client,
-        gq=None,
-        model="m",
-        grammar_bcp47="en-US",
-        max_tok=100,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=object(), client=mock_client, gq=None, model="m", grammar_bcp47="en-US", max_tok=100, detect_lang_mode="off", spec=None)
 
     mock_p = MagicMock()
     mock_p.get.return_value = None
@@ -555,8 +459,7 @@ def test_worker_chunk_skip_empty_result_chunk_skips_grammar_check() -> None:
 
     item = _item("Hello one.", inflight_key="k1")
     ec = _ec()
-    with patch("plugin.writer.locale.grammar_worker._worker_ready_items", return_value=[]), \
-         patch("plugin.writer.locale.grammar_worker.run_grammar_check") as mock_grammar:
+    with patch("plugin.writer.locale.grammar_worker._worker_ready_items", return_value=[]), patch("plugin.writer.locale.grammar_worker.run_grammar_check") as mock_grammar:
         _worker_process_chunk([(item, item.text)], ec, "en-US", original_bcp47="en-US")
     mock_grammar.assert_not_called()
 
@@ -566,25 +469,18 @@ def test_grammar_empty_single_response_caches_clean() -> None:
 
     item = _item("They is here.", seq=1)
     gq = MagicMock()
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="test-model",
-        max_tok=512,
-        gq=gq,
-        detect_lang_mode="off",
-        grammar_bcp47="en-US",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=gq, detect_lang_mode="off", grammar_bcp47="en-US", spec=None)
     chunk = [(item, item.text)]
     gq.inflight_superseded.return_value = False
-    with patch("plugin.writer.locale.grammar_settings.provider", return_value="ai"), \
-         patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([[]], 50)), \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status") as mock_status_fn, \
-         patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value=set()), \
-         patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()), \
-         patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]), \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put:
+    with (
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="ai"),
+        patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([[]], 50)),
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status") as mock_status_fn,
+        patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value=set()),
+        patch("plugin.writer.locale.grammar_ignore_rules.ignored_rules_snapshot", return_value=set()),
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[]),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put,
+    ):
         run_grammar_check(chunk, "en-US", "en-US", ec)
     mock_put.assert_called_once()
     gq.enqueue.assert_not_called()
@@ -597,20 +493,9 @@ def test_grammar_batch_empty_response_emits_failed_no_requeue() -> None:
     a = _item("First sentence.", seq=1, inflight_key="k1")
     b = _item("Second sentence.", seq=2, inflight_key="k2")
     gq = MagicMock()
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="test-model",
-        max_tok=512,
-        gq=gq,
-        detect_lang_mode="off",
-        grammar_bcp47="en-US",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=gq, detect_lang_mode="off", grammar_bcp47="en-US", spec=None)
     chunk = [(a, a.text), (b, b.text)]
-    with patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([], 50)), \
-         patch("plugin.writer.locale.grammar_worker.get_grammar_status") as mock_status_fn, \
-         patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put:
+    with patch("plugin.writer.locale.grammar_worker.call_grammar_llm", return_value=([], 50)), patch("plugin.writer.locale.grammar_worker.get_grammar_status") as mock_status_fn, patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence") as mock_put:
         run_grammar_check(chunk, "en-US", "en-US", ec)
     mock_status_fn.return_value.failed.assert_called_once_with("Grammar check", result="Empty LLM response")
     mock_put.assert_not_called()
@@ -623,10 +508,7 @@ def test_persisted_grammar_skip_does_not_adopt_legacy() -> None:
 
     mock_p = MagicMock()
     mock_p.get.return_value = []
-    with (
-        patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=mock_p),
-        patch("plugin.writer.locale.grammar_proofread_locale.sentence_identity_fp", return_value="fp"),
-    ):
+    with patch("plugin.writer.locale.grammar_persistence.get_persistence", return_value=mock_p), patch("plugin.writer.locale.grammar_proofread_locale.sentence_identity_fp", return_value="fp"):
         assert persisted_grammar_skip_lang_detect("doc", "Hello.", "en-US") is True
     mock_p.get.assert_called_once_with("fp", "en-US", adopt_legacy=False)
 
@@ -640,16 +522,7 @@ def test_inplace_locale_retarget_mints_seq_and_drops_older() -> None:
     item = _item(text, seq=3, inflight_key="old-key")
     new_key = grammar_inflight_key(item.doc_id, "fr-FR", text, True)
     q = GrammarWorkQueue()
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        gq=q,
-        model="m",
-        grammar_bcp47="en-US",
-        max_tok=64,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), gq=q, model="m", grammar_bcp47="en-US", max_tok=64, detect_lang_mode="off", spec=None)
     retargeted = _retarget_item_locale(item, text, "fr-FR", ec)
     assert retargeted is not None
     assert retargeted.grammar_bcp47 == "fr-FR"
@@ -661,16 +534,7 @@ def test_inplace_locale_retarget_mints_seq_and_drops_older() -> None:
 
     stale = GrammarWorkQueue()
     stale._latest_seq[new_key] = 10**9
-    stale_ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        gq=stale,
-        model="m",
-        grammar_bcp47="en-US",
-        max_tok=64,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    stale_ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), gq=stale, model="m", grammar_bcp47="en-US", max_tok=64, detect_lang_mode="off", spec=None)
     assert _retarget_item_locale(item, text, "fr-FR", stale_ec) is None
     assert stale._latest_seq[new_key] == 10**9
 
@@ -746,24 +610,8 @@ def test_grammar_batch_count_mismatch_retries_singles_without_requeue() -> None:
 
 def test_batch_count_mismatch_rechecks_cache_and_retags_cached_sibling() -> None:
     """Count-mismatch retry goes through _worker_process_chunk: skips a newly cached sibling and still retags it."""
-    a = _item(
-        "Bonjour un.",
-        doc_id="d1",
-        seq=1,
-        inflight_key="k1",
-        grammar_bcp47="en-US",
-        provider="llm",
-        checker_identity="llm:model-x",
-    )
-    b = _item(
-        "Bonjour deux.",
-        doc_id="d1",
-        seq=2,
-        inflight_key="k2",
-        grammar_bcp47="en-US",
-        provider="llm",
-        checker_identity="llm:model-x",
-    )
+    a = _item("Bonjour un.", doc_id="d1", seq=1, inflight_key="k1", grammar_bcp47="en-US", provider="llm", checker_identity="llm:model-x")
+    b = _item("Bonjour deux.", doc_id="d1", seq=2, inflight_key="k2", grammar_bcp47="en-US", provider="llm", checker_identity="llm:model-x")
 
     prompts_seen: list[str] = []
     cached: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -806,10 +654,7 @@ def test_batch_count_mismatch_rechecks_cache_and_retags_cached_sibling() -> None
     assert len(prompts_seen) == 2
     assert prompts_seen[0].startswith("1. ")
     assert prompts_seen[1] == a.text
-    assert [(call.args[0], call.args[1]) for call in mock_put.call_args_list] == [
-        ("fr-FR", a.text),
-        ("en-US", a.text),
-    ]
+    assert [(call.args[0], call.args[1]) for call in mock_put.call_args_list] == [("fr-FR", a.text), ("en-US", a.text)]
     retagged = [(call.args[1], call.args[2]) for call in mock_apply.call_args_list]
     assert retagged == [(a.text, "fr-FR"), (b.text, "fr-FR")]
 
@@ -820,23 +665,11 @@ def test_grammar_check_routes_to_languagetool() -> None:
     a = _item("This has an error.", seq=1, inflight_key="k1")
     from plugin.writer.locale.grammar_worker import _SINGLE_SENTENCE_PROVIDERS
 
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="test-model",
-        max_tok=512,
-        gq=MagicMock(),
-        detect_lang_mode="off",
-        grammar_bcp47="en-US",
-        spec=_SINGLE_SENTENCE_PROVIDERS["languagetool"],
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=MagicMock(), detect_lang_mode="off", grammar_bcp47="en-US", spec=_SINGLE_SENTENCE_PROVIDERS["languagetool"])
     chunk = [(a, a.text)]
 
-    with patch("plugin.scripting.client.run_languagetool_check") as mock_lt_check, \
-         patch("plugin.writer.locale.grammar_worker.process_grammar_results") as mock_process:
-        mock_lt_check.return_value = {
-            "errors": [{"n_error_start": 0, "n_error_length": 4, "wrong": "This", "correct": "That"}]
-        }
+    with patch("plugin.scripting.client.run_languagetool_check") as mock_lt_check, patch("plugin.writer.locale.grammar_worker.process_grammar_results") as mock_process:
+        mock_lt_check.return_value = {"errors": [{"n_error_start": 0, "n_error_length": 4, "wrong": "This", "correct": "That"}]}
         run_grammar_check(chunk, "en-US", "en-US", ec)
 
         mock_lt_check.assert_called_once()
@@ -850,24 +683,11 @@ def test_grammar_check_routes_to_vale() -> None:
     a = _item("This is a passive voice sentence.", seq=1, inflight_key="k1")
     from plugin.writer.locale.grammar_worker import _SINGLE_SENTENCE_PROVIDERS
 
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="test-model",
-        max_tok=512,
-        gq=MagicMock(),
-        detect_lang_mode="off",
-        grammar_bcp47="en-US",
-        spec=_SINGLE_SENTENCE_PROVIDERS["vale"],
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="test-model", max_tok=512, gq=MagicMock(), detect_lang_mode="off", grammar_bcp47="en-US", spec=_SINGLE_SENTENCE_PROVIDERS["vale"])
     chunk = [(a, a.text)]
 
-    with patch("plugin.scripting.client.run_vale_check") as mock_vale_check, \
-         patch("plugin.framework.config.user_config_dir", return_value="/tmp"), \
-         patch("plugin.writer.locale.grammar_worker.process_grammar_results") as mock_process:
-        mock_vale_check.return_value = {
-            "errors": [{"n_error_start": 0, "n_error_length": 4, "wrong": "This", "correct": "That", "suggestions": ["That"]}]
-        }
+    with patch("plugin.scripting.client.run_vale_check") as mock_vale_check, patch("plugin.framework.config.user_config_dir", return_value="/tmp"), patch("plugin.writer.locale.grammar_worker.process_grammar_results") as mock_process:
+        mock_vale_check.return_value = {"errors": [{"n_error_start": 0, "n_error_length": 4, "wrong": "This", "correct": "That", "suggestions": ["That"]}]}
         run_grammar_check(chunk, "en-US", "en-US", ec)
 
         mock_vale_check.assert_called_once()
@@ -923,6 +743,7 @@ def test_thread_llm_client_separate_per_thread() -> None:
     results: list[Any] = []
 
     with patch("plugin.framework.client.llm_client.LlmClient", side_effect=lambda *args, **kwargs: MagicMock(stopped=MagicMock(return_value=False))):
+
         def worker():
             results.append(_get_or_create_thread_llm_client(api_cfg, ctx))
 
@@ -966,14 +787,7 @@ def test_process_grammar_results_caches_raw_ignored_rule() -> None:
     item = _item("They is here.", doc_id="doc-1")
     ec = _ec()
     errors = [{"wrong": "They is", "correct": "They are", "type": "grammar", "reason": "agr", "rule_identifier": "wa_g_rule||agr"}]
-    norm_err = NormalizedProofError(
-        n_error_start=0,
-        n_error_length=7,
-        suggestions=("They are",),
-        short_comment="agr",
-        full_comment="agr",
-        rule_identifier="wa_g_rule||agr",
-    )
+    norm_err = NormalizedProofError(n_error_start=0, n_error_length=7, suggestions=("They are",), short_comment="agr", full_comment="agr", rule_identifier="wa_g_rule||agr")
 
     mock_status = MagicMock()
     with (
@@ -1003,14 +817,7 @@ def test_call_grammar_llm_and_cache_cap_prefix() -> None:
     prefix = "word1 word2 word3."
 
     ctx = MagicMock()
-    item = _item(
-        full_text,
-        seq=1,
-        inflight_key="k1",
-        grammar_bcp47="fr-FR",
-        provider="llm",
-        checker_identity="llm:model-x",
-    )
+    item = _item(full_text, seq=1, inflight_key="k1", grammar_bcp47="fr-FR", provider="llm", checker_identity="llm:model-x")
     item = replace(item, ctx=ctx)
 
     with (
@@ -1046,11 +853,7 @@ def test_worker_runs_model_from_checker_identity() -> None:
     """Keeper 2: LLM group sets model from checker_identity and writes cache under that identity."""
 
     ctx = MagicMock()
-    item = _item(
-        "Hello world.",
-        provider="llm",
-        checker_identity="llm:model-a",
-    )
+    item = _item("Hello world.", provider="llm", checker_identity="llm:model-a")
     item = replace(item, ctx=ctx)
 
     with (
@@ -1084,10 +887,7 @@ def test_worker_batch_gates_provider_rules() -> None:
     item_lt = _item("Hello.", provider="languagetool")
     item_empty = _item("Hello.", provider="")
 
-    with (
-        patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=False),
-        patch("plugin.framework.config.get_config", return_value=False),
-    ):
+    with patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=False), patch("plugin.framework.config.get_config", return_value=False):
         assert _worker_batch_gates([item_lt], "languagetool") is True
         assert _worker_batch_gates([item_empty], "off") is False
 
@@ -1276,23 +1076,11 @@ def test_retarget_item_locale_inflight_key_completeness() -> None:
     from plugin.writer.locale.grammar_work_queue import grammar_inflight_key
     from plugin.writer.locale.grammar_worker import _retarget_item_locale
 
-    cases = [
-        ("Hello world", False),
-        ("Hello world.", True),
-    ]
+    cases = [("Hello world", False), ("Hello world.", True)]
     for text, expected_complete in cases:
         item = _item(text, partial_sentence=False, doc_id="d1")
         real_gq = GrammarWorkQueue()
-        ec_retarget = GrammarWorkerContext(
-            ctx=MagicMock(),
-            client=MagicMock(),
-            gq=real_gq,
-            model="m",
-            grammar_bcp47="en-US",
-            max_tok=64,
-            detect_lang_mode="off",
-            spec=None,
-        )
+        ec_retarget = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), gq=real_gq, model="m", grammar_bcp47="en-US", max_tok=64, detect_lang_mode="off", spec=None)
         retargeted_item = _retarget_item_locale(item, text, "fr-FR", ec_retarget)
         assert retargeted_item is not None
         expected_key = grammar_inflight_key(item.doc_id, "fr-FR", text, expected_complete)
@@ -1303,16 +1091,7 @@ def test_run_grammar_check_uses_carried_spec_not_settings() -> None:
     from plugin.writer.locale.grammar_worker import _SINGLE_SENTENCE_PROVIDERS
 
     spec = _SINGLE_SENTENCE_PROVIDERS["vale"]
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=MagicMock(),
-        model="",
-        max_tok=512,
-        gq=MagicMock(),
-        detect_lang_mode="off",
-        grammar_bcp47="en-US",
-        spec=spec,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=MagicMock(), model="", max_tok=512, gq=MagicMock(), detect_lang_mode="off", grammar_bcp47="en-US", spec=spec)
     item = _item("Style check.", provider="")
     with (
         patch("plugin.writer.locale.grammar_settings.provider") as mock_provider,
@@ -1373,15 +1152,7 @@ def test_complete_sentence_reenqueued_during_llm_is_cached() -> None:
 
     text = "The queued sentence stays cached."
     key = grammar_inflight_key("d-supersede", "en-US", text, True)
-    first = _item(
-        text,
-        doc_id="",
-        seq=1,
-        inflight_key=key,
-        partial_sentence=False,
-        provider="llm",
-        checker_identity=_SUPERSEDE_IDENT,
-    )
+    first = _item(text, doc_id="", seq=1, inflight_key=key, partial_sentence=False, provider="llm", checker_identity=_SUPERSEDE_IDENT)
     q = GrammarWorkQueue()
     calls = {"n": 0}
     newer: list[GrammarWorkItem] = []
@@ -1396,16 +1167,7 @@ def test_complete_sentence_reenqueued_during_llm_is_cached() -> None:
     client = MagicMock()
     client.stopped.return_value = False
     client.chat_completion_sync.side_effect = _chat
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=client,
-        gq=q,
-        model="test-model",
-        grammar_bcp47="en-US",
-        max_tok=512,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=client, gq=q, model="test-model", grammar_bcp47="en-US", max_tok=512, detect_lang_mode="off", spec=None)
     _clear_sentence_cache()
     try:
         with (
@@ -1441,15 +1203,7 @@ def test_complete_sentence_new_checker_during_llm_is_not_cached() -> None:
 
     text = "The old checker reply is dropped."
     key = grammar_inflight_key("d-supersede", "en-US", text, True)
-    first = _item(
-        text,
-        doc_id="",
-        seq=1,
-        inflight_key=key,
-        partial_sentence=False,
-        provider="llm",
-        checker_identity=_SUPERSEDE_IDENT,
-    )
+    first = _item(text, doc_id="", seq=1, inflight_key=key, partial_sentence=False, provider="llm", checker_identity=_SUPERSEDE_IDENT)
     q = GrammarWorkQueue()
 
     def _chat(_messages: list[dict[str, str]], **_kwargs: Any) -> str:
@@ -1459,16 +1213,7 @@ def test_complete_sentence_new_checker_during_llm_is_not_cached() -> None:
     client = MagicMock()
     client.stopped.return_value = False
     client.chat_completion_sync.side_effect = _chat
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=client,
-        gq=q,
-        model="test-model",
-        grammar_bcp47="en-US",
-        max_tok=512,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=client, gq=q, model="test-model", grammar_bcp47="en-US", max_tok=512, detect_lang_mode="off", spec=None)
     _clear_sentence_cache()
     try:
         with (
@@ -1496,15 +1241,7 @@ def test_incomplete_sentence_changed_text_still_supersedes() -> None:
     new_text = "Typing a draft"
     key = grammar_inflight_key("d-supersede", "en-US", old_text, False)
     assert key == grammar_inflight_key("d-supersede", "en-US", new_text, False)
-    first = _item(
-        old_text,
-        doc_id="",
-        seq=1,
-        inflight_key=key,
-        partial_sentence=True,
-        provider="llm",
-        checker_identity=_SUPERSEDE_IDENT,
-    )
+    first = _item(old_text, doc_id="", seq=1, inflight_key=key, partial_sentence=True, provider="llm", checker_identity=_SUPERSEDE_IDENT)
     q = GrammarWorkQueue()
     calls = {"n": 0}
     newer: list[GrammarWorkItem] = []
@@ -1520,23 +1257,10 @@ def test_incomplete_sentence_changed_text_still_supersedes() -> None:
     client = MagicMock()
     client.stopped.return_value = False
     client.chat_completion_sync.side_effect = _chat
-    ec = GrammarWorkerContext(
-        ctx=MagicMock(),
-        client=client,
-        gq=q,
-        model="test-model",
-        grammar_bcp47="en-US",
-        max_tok=512,
-        detect_lang_mode="off",
-        spec=None,
-    )
+    ec = GrammarWorkerContext(ctx=MagicMock(), client=client, gq=q, model="test-model", grammar_bcp47="en-US", max_tok=512, detect_lang_mode="off", spec=None)
     _clear_sentence_cache()
     try:
-        with (
-            patch.object(q, "_ensure_workers"),
-            patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
-            patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
-        ):
+        with patch.object(q, "_ensure_workers"), patch("plugin.framework.llm_lanes.grammar_llm_request_gate"), patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()):
             q.enqueue(first)
             run_grammar_check([(first, old_text)], "en-US", "en-US", ec)
             assert cache_get_sentence("en-US", old_text, doc_id="", checker_identity=_SUPERSEDE_IDENT) is None

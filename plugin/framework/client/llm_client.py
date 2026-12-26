@@ -70,43 +70,13 @@ from plugin.framework.errors import NetworkError, ToolExecutionError, WriterAgen
 from plugin.framework.url_utils import get_api_version_suffix, get_url_path_and_query, normalize_endpoint_url
 
 from plugin.framework.errors import format_error_message
-from .errors import (
-    format_http_error_response,
-    log_chat_request_body_diag,
-    log_http_500_request_diag,
-    parse_provider_envelope,
-    append_zai_unknown_model_hint,
-    stream_error_is_overload,
-    stream_error_message,
-)
+from .errors import format_http_error_response, log_chat_request_body_diag, log_http_500_request_diag, parse_provider_envelope, append_zai_unknown_model_hint, stream_error_is_overload, stream_error_message
 from .http_security import log_target, public_target, redact_secrets, secrets_from_target
 from .http_transport import LlmHttpTransport, parse_strict_json
-from .request_controls import (
-    RetryBudget,
-    StreamOverload,
-    request_model_from_body,
-    stopped_error,
-)
-from .stream_normalizer import (
-    THINKING_DELTA_KEYS,
-    ThinkTagStreamSplitter,
-    accumulate_streaming_thinking,
-    extract_reasoning_replay_from_response,
-    iterate_sse,
-    new_streaming_thinking_meta,
-    normalize_delta,
-    strip_think_tags,
-)
+from .request_controls import RetryBudget, StreamOverload, request_model_from_body, stopped_error
+from .stream_normalizer import THINKING_DELTA_KEYS, ThinkTagStreamSplitter, accumulate_streaming_thinking, extract_reasoning_replay_from_response, iterate_sse, new_streaming_thinking_meta, normalize_delta, strip_think_tags
 from . import model_fetcher
-from .base_provider_shim import (
-    LOWEST_SENTINEL,
-    accepted_effort_body,
-    closest_named_aspect,
-    effort_omit_body,
-    effort_parameter_unsupported,
-    effort_retry_bodies,
-    remember_accepted_effort,
-)
+from .base_provider_shim import LOWEST_SENTINEL, accepted_effort_body, closest_named_aspect, effort_omit_body, effort_parameter_unsupported, effort_retry_bodies, remember_accepted_effort
 
 from .openai_shim import get_provider_shim_class
 from .provider_detection import is_openrouter_endpoint
@@ -283,6 +253,7 @@ class LlmClient:
 
     def _effort_on_bad_request(self, scope: SendCancellation, slot: dict[str, Any]) -> Callable[[bytes, BaseException], bytes | None]:
         """On HTTP 400 that names effort, return the next fallback body, or None to keep the error."""
+
         def on_bad_request(body_bytes: bytes, exc: BaseException) -> bytes | None:
             if scope.is_cancelled():
                 return None
@@ -424,13 +395,7 @@ class LlmClient:
         """Log Anthropic cache diagnostics and token metrics if available."""
         cache_miss_reason = diag.get("cache_miss_reason") if isinstance(diag, dict) else None
         usage_dict = usage if isinstance(usage, dict) else {}
-        log.info(
-            "Anthropic cache diagnostics: cache_miss_reason=%s cache_read_input_tokens=%s cache_creation_input_tokens=%s cache_read=%s",
-            cache_miss_reason,
-            usage_dict.get("cache_read_input_tokens"),
-            usage_dict.get("cache_creation_input_tokens"),
-            cache_read_count(usage_dict),
-        )
+        log.info("Anthropic cache diagnostics: cache_miss_reason=%s cache_read_input_tokens=%s cache_creation_input_tokens=%s cache_read=%s", cache_miss_reason, usage_dict.get("cache_read_input_tokens"), usage_dict.get("cache_creation_input_tokens"), cache_read_count(usage_dict))
 
     def _timeout(self) -> int | float:
         """Settings read/stall budget. Connect uses ``LLM_CONNECT_TIMEOUT_SEC``."""
@@ -446,18 +411,7 @@ class LlmClient:
         return self._transport.send(method, path, body, headers, cancel=cancel, status_callback=status_callback)
 
     def make_chat_request(
-        self,
-        messages: list[Any],
-        max_tokens: int = 512,
-        tools: Any = None,
-        stream: bool = False,
-        model: str | None = None,
-        response_format: Any = None,
-        chat_extra: Any = None,
-        tool_choice: str | None = None,
-        *,
-        cache_session_id: str | None = None,
-        prepend_dev_build_system_prefix: bool = True,
+        self, messages: list[Any], max_tokens: int = 512, tools: Any = None, stream: bool = False, model: str | None = None, response_format: Any = None, chat_extra: Any = None, tool_choice: str | None = None, *, cache_session_id: str | None = None, prepend_dev_build_system_prefix: bool = True
     ) -> tuple[str, str, Any, dict[str, str]]:
         """Build a chat completions request from a full messages array (provider-aware)."""
         try:
@@ -468,11 +422,7 @@ class LlmClient:
         provider = self.provider()
         model_name = model or self.config.get("model", "")
         shim = self._get_shim()
-        messages = prepare_chat_messages(
-            messages,
-            tool_images_in_place=shim.keeps_tool_images(model_name, tools),
-            prepend_dev_build_system_prefix=prepend_dev_build_system_prefix,
-        )
+        messages = prepare_chat_messages(messages, tool_images_in_place=shim.keeps_tool_images(model_name, tools), prepend_dev_build_system_prefix=prepend_dev_build_system_prefix)
         # One allow-list, including properties {}, runs here before any shim
         # builds the request. Otherwise each shim would forward the model's tool
         # call unchanged, and hallucinated kwargs on a no-arg tool would stay in
@@ -484,9 +434,7 @@ class LlmClient:
         # provider uses its own default. Explicit 0.0 from Settings still sends.
         temperature = self.config.get("temperature")
 
-        method, path, body, headers = shim.build_chat_request(
-            messages, max_tokens, temperature, tools, stream, model_name, response_format, chat_extra, tool_choice=tool_choice, cache_session_id=cache_session_id,
-        )
+        method, path, body, headers = shim.build_chat_request(messages, max_tokens, temperature, tools, stream, model_name, response_format, chat_extra, tool_choice=tool_choice, cache_session_id=cache_session_id)
 
         log.debug("=== Chat Request (provider=%s, tools=%s, stream=%s) ===", provider, bool(tools), stream)
         # bare path: see log_target
@@ -497,20 +445,7 @@ class LlmClient:
 
         return method, path, body, headers
 
-    def _exchange_json(
-        self,
-        method: str,
-        path: str,
-        body: bytes,
-        headers: dict[str, str],
-        *,
-        cancel: SendCancellation | None = None,
-        status_callback: Any = None,
-        retry_log_message: str,
-        on_retry: Any = None,
-        wrap_unexpected: bool = False,
-        failure_log: str = "JSON request failed",
-    ) -> dict[str, Any]:
+    def _exchange_json(self, method: str, path: str, body: bytes, headers: dict[str, str], *, cancel: SendCancellation | None = None, status_callback: Any = None, retry_log_message: str, on_retry: Any = None, wrap_unexpected: bool = False, failure_log: str = "JSON request failed") -> dict[str, Any]:
         """One non-streaming JSON exchange with the shared retry budget."""
         active = self._request_scope(cancel)
         try:
@@ -559,15 +494,7 @@ class LlmClient:
         match the sync chat path: a 429 wait ends when the caller stops, and
         the sidebar sees the retry line.
         """
-        return self._exchange_json(
-            method,
-            path,
-            body,
-            headers,
-            cancel=cancel,
-            status_callback=status_callback,
-            retry_log_message="Retrying JSON request on fresh connection",
-        )
+        return self._exchange_json(method, path, body, headers, cancel=cancel, status_callback=status_callback, retry_log_message="Retrying JSON request on fresh connection")
 
     def image_completion(self, prompt: str, model: str | None = None, width: int = 1024, height: int = 1024, steps: int | None = None, source_image: str | None = None, image_url: str | None = None, *, cancel: SendCancellation | None = None, status_callback: Any = None) -> Any:
         """Generate images using the configured provider.
@@ -628,13 +555,7 @@ class LlmClient:
 
                 # Using synchronous chat completion with model override.
                 # Pass status_callback so 429 waits are visible on this path too.
-                return self.chat_completion_sync(
-                    messages,
-                    max_tokens=16384,
-                    model=model_name,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                )
+                return self.chat_completion_sync(messages, max_tokens=16384, model=model_name, cancel=cancel, status_callback=status_callback)
             except AuthError:
                 raise
             except NetworkError as e:
@@ -706,30 +627,11 @@ class LlmClient:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
         # request_with_tools retries once at low effort when thinking used the whole cap.
-        result = self.stream_request_with_tools(
-            messages,
-            max_tokens,
-            append_callback=append_callback,
-            append_thinking_callback=append_thinking_callback,
-            cancel=cancel,
-            status_callback=status_callback,
-        )
+        result = self.stream_request_with_tools(messages, max_tokens, append_callback=append_callback, append_thinking_callback=append_thinking_callback, cancel=cancel, status_callback=status_callback)
         return result["finish_reason"]
 
     def _run_streaming_loop(
-        self,
-        method: str,
-        path: str,
-        body: bytes,
-        headers: dict[str, str],
-        on_content: Any,
-        on_thinking: Any = None,
-        on_delta: Any = None,
-        cancel: SendCancellation | None = None,
-        status_callback: Any = None,
-        reset_unemitted_attempt: Any = None,
-        *,
-        cache_session_id: str | None = None,
+        self, method: str, path: str, body: bytes, headers: dict[str, str], on_content: Any, on_thinking: Any = None, on_delta: Any = None, cancel: SendCancellation | None = None, status_callback: Any = None, reset_unemitted_attempt: Any = None, *, cache_session_id: str | None = None
     ) -> Any:
         """Common low-level streaming engine."""
         log.info("=== Starting streaming loop (persistent) ===")
@@ -871,14 +773,7 @@ class LlmClient:
                                     fn_summary["arguments_len"] = len(args) if isinstance(args, str) else args
                                 entry["function"] = fn_summary
                             summarized.append(entry)
-                        log.debug(
-                            "streaming_loop: raw tool_call delta route_provider=%s chunk_provider=%r chunk_model=%r chunk_id=%r tool_calls=%s",
-                            provider,
-                            chunk.get("provider"),
-                            chunk.get("model"),
-                            chunk.get("id"),
-                            json.dumps(summarized, ensure_ascii=False),
-                        )
+                        log.debug("streaming_loop: raw tool_call delta route_provider=%s chunk_provider=%r chunk_model=%r chunk_id=%r tool_calls=%s", provider, chunk.get("provider"), chunk.get("model"), chunk.get("id"), json.dumps(summarized, ensure_ascii=False))
 
                     # LiteLLM: streaming_handler.py ~L736 "finish_reason: error, no content string given"
                     if finish_reason == "error":
@@ -909,15 +804,8 @@ class LlmClient:
                                     on_content(text_piece)
                                 # LiteLLM: streaming_handler.py ~L198 safety_checker(), issue #5158
                                 last_contents.append(text_piece)
-                                if (
-                                    len(last_contents) == REPEATED_STREAMING_CHUNK_LIMIT
-                                    and len(text_piece) > 2
-                                    and all(c == last_contents[0] for c in last_contents)
-                                ):
-                                    raise NetworkError(
-                                        _("The model is repeating the same chunk (infinite loop). Try again or use a different model."),
-                                        code="INFINITE_LOOP",
-                                    )
+                                if len(last_contents) == REPEATED_STREAMING_CHUNK_LIMIT and len(text_piece) > 2 and all(c == last_contents[0] for c in last_contents):
+                                    raise NetworkError(_("The model is repeating the same chunk (infinite loop). Try again or use a different model."), code="INFINITE_LOOP")
                     if raw_tool_calls:
                         # Tool-call deltas still call on_delta, and
                         # accumulate_delta concatenates function.name and
@@ -969,14 +857,7 @@ class LlmClient:
                     else:
                         raise ConnectionResetError("Stream truncated without [DONE] or finish_reason")
 
-                log.info(
-                    "LLM response stream finished: provider=%s requested_model=%r used_model=%r finish_reason=%s cache_read=%s",
-                    provider,
-                    requested_model,
-                    used_model or requested_model,
-                    last_finish_reason,
-                    cache_read_count(last_usage_obj),
-                )
+                log.info("LLM response stream finished: provider=%s requested_model=%r used_model=%r finish_reason=%s cache_read=%s", provider, requested_model, used_model or requested_model, last_finish_reason, cache_read_count(last_usage_obj))
                 if native_anthropic:
                     self._log_anthropic_cache_diagnostics(last_diagnostics, last_usage_obj)
 
@@ -1030,17 +911,7 @@ class LlmClient:
             provider = self.provider()
             shim = self._get_shim()
             body = accepted_effort_body(shim.reasoning_provider(), self.endpoint(), body)
-            return self._transport.stream(
-                method,
-                path,
-                body,
-                headers,
-                consume,
-                cancel=active,
-                status_callback=status_callback,
-                secrets=self._wire_secrets(),
-                on_bad_request=on_bad_request,
-            )
+            return self._transport.stream(method, path, body, headers, consume, cancel=active, status_callback=status_callback, secrets=self._wire_secrets(), on_bad_request=on_bad_request)
         except NetworkError as exc:
             if exc.code == "STOPPED":
                 log.debug("streaming_loop: Stop requested")
@@ -1050,7 +921,6 @@ class LlmClient:
             _raise_unexpected(e, path, "streaming_loop: Unexpected error")
         finally:
             self._release_request_scope(cancel)
-
 
     def stream_chat_response(
         self,
@@ -1067,26 +937,8 @@ class LlmClient:
         cache_session_id: str | None = None,
     ) -> str | None:
         """Stream a chat response using the messages array; returns finish_reason."""
-        method, path, body, headers = self.make_chat_request(
-            messages,
-            max_tokens,
-            tools=tools,
-            tool_choice=tool_choice,
-            stream=True,
-            prepend_dev_build_system_prefix=prepend_dev_build_system_prefix,
-            cache_session_id=cache_session_id,
-        )
-        return self._run_streaming_loop(
-            method,
-            path,
-            body,
-            headers,
-            on_content=append_callback,
-            on_thinking=append_thinking_callback,
-            cancel=cancel,
-            status_callback=status_callback,
-            cache_session_id=cache_session_id,
-        )
+        method, path, body, headers = self.make_chat_request(messages, max_tokens, tools=tools, tool_choice=tool_choice, stream=True, prepend_dev_build_system_prefix=prepend_dev_build_system_prefix, cache_session_id=cache_session_id)
+        return self._run_streaming_loop(method, path, body, headers, on_content=append_callback, on_thinking=append_thinking_callback, cancel=cancel, status_callback=status_callback, cache_session_id=cache_session_id)
 
     def request_with_tools(
         self,
@@ -1178,17 +1030,7 @@ class LlmClient:
             log.debug("stream_request_with_tools: starting stream (%d messages)", len(messages))
             # _run_streaming_loop already turns unexpected errors into NetworkError.
             last_finish_reason = self._run_streaming_loop(
-                method,
-                path,
-                body,
-                headers,
-                on_content=append_callback,
-                on_thinking=append_thinking_callback,
-                on_delta=on_delta,
-                cancel=cancel,
-                status_callback=status_callback,
-                reset_unemitted_attempt=_reset_unemitted_attempt,
-                cache_session_id=cache_session_id,
+                method, path, body, headers, on_content=append_callback, on_thinking=append_thinking_callback, on_delta=on_delta, cancel=cancel, status_callback=status_callback, reset_unemitted_attempt=_reset_unemitted_attempt, cache_session_id=cache_session_id
             )
             if last_finish_reason is None and self._stop_latched(cancel):
                 last_finish_reason = "stop"
@@ -1208,6 +1050,7 @@ class LlmClient:
                 log.debug("request_with_tools sync: Stop already requested before connect")
                 self.close_connection()
                 return stopped_result
+
             def _log_outgoing_on_retry() -> None:
                 if not log.isEnabledFor(logging.DEBUG):
                     return
@@ -1220,18 +1063,7 @@ class LlmClient:
             shim = self._get_shim()
             body = accepted_effort_body(shim.reasoning_provider(), self.endpoint(), body)
             try:
-                result = self._exchange_json(
-                    method,
-                    path,
-                    body,
-                    headers,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                    retry_log_message="Retrying request_with_tools on fresh connection",
-                    on_retry=_log_outgoing_on_retry,
-                    wrap_unexpected=True,
-                    failure_log="request_with_tools failed",
-                )
+                result = self._exchange_json(method, path, body, headers, cancel=cancel, status_callback=status_callback, retry_log_message="Retrying request_with_tools on fresh connection", on_retry=_log_outgoing_on_retry, wrap_unexpected=True, failure_log="request_with_tools failed")
             except NetworkError as exc:
                 if exc.code == "STOPPED":
                     return stopped_result
@@ -1324,14 +1156,7 @@ class LlmClient:
         # platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting).
         # Retry once at low effort; the retried call asks for low, so it never retries again.
         # Returned usage covers the retried call only.
-        if (
-            body_override is None
-            and not request_cancelled
-            and last_finish_reason == "length"
-            and not tool_calls
-            and not content.strip()
-            and self._get_shim().requested_effort_level(chat_extra) not in _LOW_OR_LESS
-        ):
+        if body_override is None and not request_cancelled and last_finish_reason == "length" and not tool_calls and not content.strip() and self._get_shim().requested_effort_level(chat_extra) not in _LOW_OR_LESS:
             log.warning("Reasoning used all %d output tokens with no reply; retrying once at low reasoning effort", max_tokens)
             low_extra = {**chat_extra, "reasoning": {"effort": "low"}} if isinstance(chat_extra, dict) else {"reasoning": {"effort": "low"}}
             return self.request_with_tools(
@@ -1357,18 +1182,7 @@ class LlmClient:
         kwargs["stream"] = True
         return self.request_with_tools(*args, **kwargs)
 
-    def chat_completion_sync(
-        self,
-        messages: list[Any],
-        max_tokens: int = 512,
-        model: str | None = None,
-        response_format: Any = None,
-        chat_extra: Any = None,
-        *,
-        prepend_dev_build_system_prefix: bool = True,
-        cancel: SendCancellation | None = None,
-        status_callback: Any = None,
-    ) -> str:
+    def chat_completion_sync(self, messages: list[Any], max_tokens: int = 512, model: str | None = None, response_format: Any = None, chat_extra: Any = None, *, prepend_dev_build_system_prefix: bool = True, cancel: SendCancellation | None = None, status_callback: Any = None) -> str:
         """
         Synchronous chat completion (no streaming, no tools).
         Returns the assistant message content string.
@@ -1378,17 +1192,7 @@ class LlmClient:
         ``ToolExecutionError(code="USER_STOPPED")`` instead of ``""``.
         Callers that omit the scope keep the string return.
         """
-        result = self.request_with_tools(
-            messages,
-            max_tokens=max_tokens,
-            tools=None,
-            model=model,
-            response_format=response_format,
-            chat_extra=chat_extra,
-            prepend_dev_build_system_prefix=prepend_dev_build_system_prefix,
-            cancel=cancel,
-            status_callback=status_callback,
-        )
+        result = self.request_with_tools(messages, max_tokens=max_tokens, tools=None, model=model, response_format=response_format, chat_extra=chat_extra, prepend_dev_build_system_prefix=prepend_dev_build_system_prefix, cancel=cancel, status_callback=status_callback)
         # request_with_tools reports Stop as an empty assistant message whose
         # finish_reason is also "stop" — the same finish_reason a normal
         # completion uses. A caller such as deep-research planning must not

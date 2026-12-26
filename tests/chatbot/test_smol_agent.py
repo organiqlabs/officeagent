@@ -9,16 +9,8 @@ import pytest
 # Imports for all test groups
 # =============================================================================
 
-from plugin.chatbot.smol_agent import (
-    SmolToolAdapter,
-    StepConsoleLogger,
-    WriterAgentSmolModel,
-    build_toolcalling_agent,
-    to_smol_inputs,
-)
-from plugin.chatbot.librarian import (
-    LibrarianOnboardingTool,
-)
+from plugin.chatbot.smol_agent import SmolToolAdapter, StepConsoleLogger, WriterAgentSmolModel, build_toolcalling_agent, to_smol_inputs
+from plugin.chatbot.librarian import LibrarianOnboardingTool
 from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_LIBRARIAN, require_sidebar_mode
 from plugin.chatbot.sticky_reply import StickyReplyToUserTool
 from plugin.chatbot.memory import MemoryTool
@@ -91,15 +83,7 @@ class TestToolcallingPromptExamples:
         assert "reply_to_user" in block
         assert "workflow_finished" not in block
 
-    @pytest.mark.parametrize(
-        ("key", "expected_key"),
-        [
-            ("calc:images", "writer:images"),
-            ("draw:images", "writer:images"),
-            ("calc:python", "writer:python"),
-            ("draw:python", "writer:python"),
-        ],
-    )
+    @pytest.mark.parametrize(("key", "expected_key"), [("calc:images", "writer:images"), ("draw:images", "writer:images"), ("calc:python", "writer:python"), ("draw:python", "writer:python")])
     def test_get_examples_block_app_prefixes_share_domain_examples(self, key, expected_key):
         from plugin.chatbot.smol_examples import get_examples_block
 
@@ -109,12 +93,7 @@ class TestToolcallingPromptExamples:
         from plugin.chatbot.smol_examples import DELEGATE_GENERIC_EXAMPLES_BLOCK, get_examples_block
 
         model = MagicMock()
-        agent = ToolCallingAgent(
-            tools=[],
-            model=model,
-            system_prompt_examples=get_examples_block("calc:charts"),
-            final_answer_tool_name="workflow_finished",
-        )
+        agent = ToolCallingAgent(tools=[], model=model, system_prompt_examples=get_examples_block("calc:charts"), final_answer_tool_name="workflow_finished")
         prompt = agent.initialize_system_prompt()
         assert '"name": "workflow_finished"' in prompt
         assert get_examples_block("calc:charts") == DELEGATE_GENERIC_EXAMPLES_BLOCK
@@ -131,17 +110,8 @@ class TestToolcallingPromptExamples:
     def test_final_answer_marker_does_not_rewrite_longer_words(self):
         from plugin.contrib.smolagents.toolcalling_agent_prompts import TOOLCALLING_PROMPT_TEMPLATES
 
-        custom_templates = {
-            **TOOLCALLING_PROMPT_TEMPLATES,
-            "system_prompt": TOOLCALLING_PROMPT_TEMPLATES["system_prompt"] + "\nKeep my_final_answer_helper intact.",
-        }
-        agent = ToolCallingAgent(
-            tools=[],
-            model=MagicMock(),
-            prompt_templates=custom_templates,
-            system_prompt_examples='Example: call __FINAL_ANSWER_TOOL__ (not my_final_answer_example).',
-            final_answer_tool_name="reply_to_user",
-        )
+        custom_templates = {**TOOLCALLING_PROMPT_TEMPLATES, "system_prompt": TOOLCALLING_PROMPT_TEMPLATES["system_prompt"] + "\nKeep my_final_answer_helper intact."}
+        agent = ToolCallingAgent(tools=[], model=MagicMock(), prompt_templates=custom_templates, system_prompt_examples="Example: call __FINAL_ANSWER_TOOL__ (not my_final_answer_example).", final_answer_tool_name="reply_to_user")
         prompt = agent.initialize_system_prompt()
         assert "my_final_answer_helper" in prompt
         assert "my_final_answer_example" in prompt
@@ -156,42 +126,15 @@ class TestToolcallingPromptExamples:
         decoder = json.JSONDecoder()
 
         dedicated_specs = {
-            "librarian": {
-                "allowed": {"memory_upsert", "reply_to_user"},
-                "finish": "reply_to_user",
-            },
-            "brainstorming": {
-                "allowed": {"get_tree", "brainstorming_save_design_spec", "reply_to_user"},
-                "finish": "reply_to_user",
-            },
-            "writing_plan": {
-                "allowed": {"writing_plan_write_section", "reply_to_user"},
-                "finish": "reply_to_user",
-            },
-            "deep_research": {
-                "allowed": {"deep_research_search_web", "apply_content", "reply_to_user"},
-                "finish": "reply_to_user",
-            },
-            "web_research": {
-                "allowed": {"web_search", "visit_webpage", "read_page", "find_in_page", "final_answer"},
-                "finish": "final_answer",
-            },
-            "ppt-master": {
-                "allowed": {"validate_ppt_master_project", "export_presentation_project", "ppt_master_finished"},
-                "finish": "ppt_master_finished",
-            },
-            "writer:python": {
-                "allowed": {"python_run_script", "python_delegate_domains", "workflow_finished"},
-                "finish": "workflow_finished",
-            },
-            "writer:images": {
-                "allowed": {"image_generate", "workflow_finished"},
-                "finish": "workflow_finished",
-            },
-            "domain_tools:shapes": {
-                "allowed": {"python_run_script", "workflow_finished"},
-                "finish": "workflow_finished",
-            },
+            "librarian": {"allowed": {"memory_upsert", "reply_to_user"}, "finish": "reply_to_user"},
+            "brainstorming": {"allowed": {"get_tree", "brainstorming_save_design_spec", "reply_to_user"}, "finish": "reply_to_user"},
+            "writing_plan": {"allowed": {"writing_plan_write_section", "reply_to_user"}, "finish": "reply_to_user"},
+            "deep_research": {"allowed": {"deep_research_search_web", "apply_content", "reply_to_user"}, "finish": "reply_to_user"},
+            "web_research": {"allowed": {"web_search", "visit_webpage", "read_page", "find_in_page", "final_answer"}, "finish": "final_answer"},
+            "ppt-master": {"allowed": {"validate_ppt_master_project", "export_presentation_project", "ppt_master_finished"}, "finish": "ppt_master_finished"},
+            "writer:python": {"allowed": {"python_run_script", "python_delegate_domains", "workflow_finished"}, "finish": "workflow_finished"},
+            "writer:images": {"allowed": {"image_generate", "workflow_finished"}, "finish": "workflow_finished"},
+            "domain_tools:shapes": {"allowed": {"python_run_script", "workflow_finished"}, "finish": "workflow_finished"},
         }
 
         def parse_actions(block: str) -> list[dict[str, Any]]:
@@ -259,13 +202,7 @@ def test_request_with_tools_receives_smol_generated_tools():
     client = MagicMock()
     client.config = {"model": "test/local"}
     model = WriterAgentSmolModel(client, max_tokens=256)
-    client.request_with_tools.return_value = {
-        "content": "Action:\n{\n  \"name\": \"reply_to_user\",\n  \"arguments\": {\"answer\": \"hi\"}\n}",
-        "tool_calls": None,
-        "finish_reason": "stop",
-        "images": None,
-        "usage": {},
-    }
+    client.request_with_tools.return_value = {"content": 'Action:\n{\n  "name": "reply_to_user",\n  "arguments": {"answer": "hi"}\n}', "tool_calls": None, "finish_reason": "stop", "images": None, "usage": {}}
     msgs = [ChatMessage(role=MessageRole.USER, content="hello")]
     model.generate(msgs, tools_to_call_from=[_ReplyTool()])
     assert client.request_with_tools.call_count == 1
@@ -280,22 +217,7 @@ def test_native_tool_calls_are_converted_by_chatmessage():
     client = MagicMock()
     client.config = {"model": "test/local"}
     model = WriterAgentSmolModel(client, max_tokens=256)
-    client.request_with_tools.return_value = {
-        "content": "",
-        "tool_calls": [
-            {
-                "id": "call_123",
-                "type": "function",
-                "function": {
-                    "name": "reply_to_user",
-                    "arguments": '{"answer": "hi"}',
-                },
-            }
-        ],
-        "finish_reason": "tool_calls",
-        "images": None,
-        "usage": {"prompt_tokens": 7, "completion_tokens": 3},
-    }
+    client.request_with_tools.return_value = {"content": "", "tool_calls": [{"id": "call_123", "type": "function", "function": {"name": "reply_to_user", "arguments": '{"answer": "hi"}'}}], "finish_reason": "tool_calls", "images": None, "usage": {"prompt_tokens": 7, "completion_tokens": 3}}
 
     msgs = [ChatMessage(role=MessageRole.USER, content="hello")]
     result = model.generate(msgs, tools_to_call_from=[_ReplyTool()])
@@ -315,14 +237,7 @@ def test_native_tool_calls_are_converted_by_chatmessage():
 
 
 def test_to_smol_inputs_librarian_nullable_from_required():
-    schema = {
-        "type": "object",
-        "properties": {
-            "a": {"type": "string", "description": "da"},
-            "b": {"type": "integer", "description": "db"},
-        },
-        "required": ["a"],
-    }
+    schema = {"type": "object", "properties": {"a": {"type": "string", "description": "da"}, "b": {"type": "integer", "description": "db"}}, "required": ["a"]}
     inputs = to_smol_inputs(schema, style="librarian")
     assert inputs["a"]["nullable"] is False
     assert inputs["b"]["nullable"] is True
@@ -330,20 +245,7 @@ def test_to_smol_inputs_librarian_nullable_from_required():
 
 
 def test_to_smol_inputs_specialized_preserves_enum_and_default_type():
-    schema = {
-        "type": "object",
-        "properties": {
-            "domain": {
-                "enum": ["a", "b"],
-                "description": "pick",
-            },
-            "optional_param": {
-                "type": "string",
-                "description": "optional",
-            },
-        },
-        "required": ["domain"],
-    }
+    schema = {"type": "object", "properties": {"domain": {"enum": ["a", "b"], "description": "pick"}, "optional_param": {"type": "string", "description": "optional"}}, "required": ["domain"]}
     inputs = to_smol_inputs(schema, style="specialized")
     assert inputs["domain"]["enum"] == ["a", "b"]
     assert inputs["domain"]["type"] == "any"
@@ -355,11 +257,7 @@ def test_to_smol_inputs_specialized_preserves_enum_and_default_type():
 class _StubTool(ToolBase):
     name = "stub"
     description = "desc"
-    parameters = {
-        "type": "object",
-        "properties": {"p": {"type": "string", "description": "param"}},
-        "required": ["p"],
-    }
+    parameters = {"type": "object", "properties": {"p": {"type": "string", "description": "param"}}, "required": ["p"]}
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok", "p": kwargs.get("p")}
@@ -426,15 +324,7 @@ def test_smol_tool_adapter_handles_positional_arguments():
 
 class _EnumTool(_StubTool):
     name = "enum_stub"
-    parameters = {
-        "type": "object",
-        "properties": {
-            "position": {"type": "string", "enum": ["before", "after", "end"]},
-            "level": {"type": "integer"},
-            "note": {"type": "string"},
-        },
-        "required": [],
-    }
+    parameters = {"type": "object", "properties": {"position": {"type": "string", "enum": ["before", "after", "end"]}, "level": {"type": "integer"}, "note": {"type": "string"}}, "required": []}
 
 
 def test_smol_tool_adapter_rejects_bad_enum_like_registry():
@@ -522,11 +412,7 @@ def test_smol_tool_adapter_resolves_dynamic_parameters():
     class DynamicTool(_StubTool):
         def get_parameters(self, doc_type):
             if doc_type == "writer":
-                return {
-                    "type": "object",
-                    "properties": {"writer_param": {"type": "string"}},
-                    "required": ["writer_param"],
-                }
+                return {"type": "object", "properties": {"writer_param": {"type": "string"}}, "required": ["writer_param"]}
             return self.parameters
 
     ctx = MagicMock()
@@ -543,9 +429,7 @@ def test_smol_tool_adapter_resolves_dynamic_parameters():
 @patch("plugin.chatbot.smol_agent.LlmClient")
 @patch("plugin.chatbot.smol_agent.get_config")
 @patch("plugin.chatbot.smol_agent.get_api_config")
-def test_build_toolcalling_agent_wires_max_tokens_and_steps(
-    mock_get_api, mock_get_int, mock_llm, mock_wsm, mock_tca
-):
+def test_build_toolcalling_agent_wires_max_tokens_and_steps(mock_get_api, mock_get_int, mock_llm, mock_wsm, mock_tca):
     mock_get_api.return_value = {"model": "test/model"}
 
     def _int(key: str) -> int:
@@ -568,13 +452,7 @@ def test_build_toolcalling_agent_wires_max_tokens_and_steps(
 
     ctx = MagicMock()
     ctx.ctx = MagicMock()
-    build_toolcalling_agent(
-        ctx,
-        [Tiny()],
-        instructions="inst",
-        final_answer_tool_name="reply_to_user",
-        examples_block="examples",
-    )
+    build_toolcalling_agent(ctx, [Tiny()], instructions="inst", final_answer_tool_name="reply_to_user", examples_block="examples")
     mock_llm.assert_called_once_with({"model": "test/model"}, ctx.ctx, cancel=ctx.send_cancellation)
     assert mock_wsm.call_args.kwargs["max_tokens"] == 512
     tca_kw = mock_tca.call_args.kwargs
@@ -592,11 +470,7 @@ def test_create_smol_model_reads_chat_max_tokens_and_explicit_max_tokens_wins():
     ctx.send_cancellation = MagicMock()
     ctx.status_callback = MagicMock()
 
-    with patch("plugin.chatbot.smol_agent.get_api_config", return_value={"model": "m"}), \
-         patch("plugin.chatbot.smol_agent.get_config", return_value=2048), \
-         patch("plugin.chatbot.smol_agent.LlmClient"), \
-         patch("plugin.chatbot.smol_agent.WriterAgentSmolModel") as mock_wsm:
-
+    with patch("plugin.chatbot.smol_agent.get_api_config", return_value={"model": "m"}), patch("plugin.chatbot.smol_agent.get_config", return_value=2048), patch("plugin.chatbot.smol_agent.LlmClient"), patch("plugin.chatbot.smol_agent.WriterAgentSmolModel") as mock_wsm:
         create_smol_model(ctx)
         assert mock_wsm.call_args.kwargs["max_tokens"] == 2048
 
@@ -612,20 +486,9 @@ def test_run_smol_side_turn_trims_history_and_reports_document_opens():
     ctx.ctx = MagicMock()
     executor = MagicMock()
     executor.execute_safe.return_value = "<p>kept</p>"
-    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=MagicMock()) as mock_build, patch(
-        "plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor
-    ):
+    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=MagicMock()) as mock_build, patch("plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor):
         out = run_smol_side_turn(
-            ctx,
-            query="hello",
-            history_text="h" * 4001,
-            tools=[],
-            instructions="inst",
-            examples_key="brainstorming",
-            tool_call_handler=document_open_tool_handler(ctx),
-            status_message="Brainstorming...",
-            stop_message="Brainstorming stopped by user.",
-            error_prefix="Brainstorming failed",
+            ctx, query="hello", history_text="h" * 4001, tools=[], instructions="inst", examples_key="brainstorming", tool_call_handler=document_open_tool_handler(ctx), status_message="Brainstorming...", stop_message="Brainstorming stopped by user.", error_prefix="Brainstorming failed"
         )
 
     assert out == {"status": "ok", "result": "<p>kept</p>"}
@@ -648,20 +511,8 @@ def test_run_smol_side_turn_without_document_opens_keeps_the_default_handler():
     ctx.ctx = MagicMock()
     executor = MagicMock()
     executor.execute_safe.return_value = "notes"
-    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=MagicMock()), patch(
-        "plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor
-    ):
-        out = run_smol_side_turn(
-            ctx,
-            query="topic",
-            history_text=None,
-            tools=[],
-            instructions="inst",
-            examples_key="deep_research",
-            status_message="Deep research...",
-            stop_message="Deep research stopped by user.",
-            error_prefix="Deep research failed",
-        )
+    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=MagicMock()), patch("plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor):
+        out = run_smol_side_turn(ctx, query="topic", history_text=None, tools=[], instructions="inst", examples_key="deep_research", status_message="Deep research...", stop_message="Deep research stopped by user.", error_prefix="Deep research failed")
 
     assert out == {"status": "ok", "result": "notes"}
     assert executor.execute_safe.call_args.kwargs["tool_call_handler"] is None
@@ -680,35 +531,13 @@ def test_run_inner_tool_agent():
     executor = MagicMock()
     executor.execute_safe.return_value = "plain string result"
 
-    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=built_agent), patch(
-        "plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor
-    ):
-        res = run_inner_tool_agent(
-            ctx,
-            tools,
-            instructions="test instructions",
-            examples_key="brainstorming",
-            final_answer_tool_name="workflow_finished",
-            task="do the task",
-            stop_message="Stopped by user.",
-            error_prefix="Agent failed",
-            tool_call_handler=handler,
-        )
+    with patch("plugin.chatbot.smol_agent.build_toolcalling_agent", return_value=built_agent), patch("plugin.chatbot.smol_agent.SmolAgentExecutor", return_value=executor):
+        res = run_inner_tool_agent(ctx, tools, instructions="test instructions", examples_key="brainstorming", final_answer_tool_name="workflow_finished", task="do the task", stop_message="Stopped by user.", error_prefix="Agent failed", tool_call_handler=handler)
         assert res == "plain string result"
 
         error_dict = {"status": "error", "error": "something broke"}
         executor.execute_safe.return_value = error_dict
-        res_err = run_inner_tool_agent(
-            ctx,
-            tools,
-            instructions="test instructions",
-            examples_key="brainstorming",
-            final_answer_tool_name="workflow_finished",
-            task="do the task",
-            stop_message="Stopped by user.",
-            error_prefix="Agent failed",
-            tool_call_handler=handler,
-        )
+        res_err = run_inner_tool_agent(ctx, tools, instructions="test instructions", examples_key="brainstorming", final_answer_tool_name="workflow_finished", task="do the task", stop_message="Stopped by user.", error_prefix="Agent failed", tool_call_handler=handler)
         assert res_err is error_dict
 
 
@@ -759,17 +588,10 @@ class TestLibrarianSmol:
         ctx.ctx = MagicMock()
         model = MagicMock()
 
-        tools = [
-            SmolToolAdapter(MemoryTool(), ctx, safe=False, inputs_style="librarian"),
-            SmolToolAdapter(StickyReplyToUserTool(require_sidebar_mode(CHAT_MODE_LIBRARIAN)), ctx, safe=False, inputs_style="librarian"),
-        ]
+        tools = [SmolToolAdapter(MemoryTool(), ctx, safe=False, inputs_style="librarian"), SmolToolAdapter(StickyReplyToUserTool(require_sidebar_mode(CHAT_MODE_LIBRARIAN)), ctx, safe=False, inputs_style="librarian")]
 
         # This shouldn't raise "All elements must be instance of BaseTool"
-        agent = ToolCallingAgent(
-            tools=tools,
-            model=model,
-            final_answer_tool_name="reply_to_user",
-        )
+        agent = ToolCallingAgent(tools=tools, model=model, final_answer_tool_name="reply_to_user")
         assert len(agent.tools) == 2  # memory + reply_to_user (no stock final_answer)
         assert "memory_upsert" in agent.tools
         assert "reply_to_user" in agent.tools
@@ -784,9 +606,7 @@ class TestLibrarianSmol:
         with patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
             mock_agent = mock_agent_class.return_value
 
-            fa = FinalAnswerStep(
-                output={"status": "switch_mode", "result": "See you in document mode!", "message": "See you in document mode!"}
-            )
+            fa = FinalAnswerStep(output={"status": "switch_mode", "result": "See you in document mode!", "message": "See you in document mode!"})
             mock_agent.run.return_value = [fa]
 
             tool = LibrarianOnboardingTool()
@@ -804,11 +624,7 @@ class TestLibrarianSmol:
         chat_append = MagicMock()
         ctx.chat_append_callback = chat_append
 
-        tc = ToolCall(
-            name="memory_upsert",
-            arguments={"key": "nickname", "content": "Bob"},
-            id="c1",
-        )
+        tc = ToolCall(name="memory_upsert", arguments={"key": "nickname", "content": "Bob"}, id="c1")
         fa = FinalAnswerStep(output={"status": "ok", "result": "Hello"})
 
         with patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
@@ -833,8 +649,7 @@ class TestLibrarianSmol:
 
         fa = FinalAnswerStep(output={"status": "ok", "result": "Hello"})
 
-        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, \
-             patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
+        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
             mock_store = mock_store_class.return_value
             mock_store.read.return_value = '{"favorite_color": "blue", "name": "Alice"}'
 
@@ -859,9 +674,7 @@ class TestLibrarianSmol:
         long_mem = "U" * (CHAT_DOCUMENT_CONTEXT_MAX_CHARS + 500)
         fa = FinalAnswerStep(output={"status": "ok", "result": "Hello"})
 
-        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch(
-            "plugin.chatbot.smol_agent.WriterAgentToolCallingAgent"
-        ) as mock_agent_class:
+        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
             mock_store_class.return_value.read.return_value = long_mem
             mock_agent_class.return_value.run.return_value = [fa]
 
@@ -880,8 +693,7 @@ class TestLibrarianSmol:
         hint = "UNIQUE_NAME_HINT_XYZ123"
         fa = FinalAnswerStep(output={"status": "ok", "result": "Hello"})
 
-        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, \
-             patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
+        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
             mock_store_class.return_value.read.return_value = ""
             mock_agent_class.return_value.run.return_value = [fa]
 
@@ -904,9 +716,7 @@ class TestLibrarianSmol:
         scope.cancel()
         ctx.send_cancellation = scope
 
-        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch(
-            "plugin.chatbot.smol_agent.WriterAgentToolCallingAgent"
-        ) as mock_agent_class:
+        with patch("plugin.chatbot.memory.MemoryStore") as mock_store_class, patch("plugin.chatbot.smol_agent.WriterAgentToolCallingAgent") as mock_agent_class:
             mock_store_class.return_value.read.return_value = ""
             mock_agent = mock_agent_class.return_value
             mock_agent.run.return_value = [FinalAnswerStep(output="should not finish")]
@@ -921,11 +731,7 @@ class TestLibrarianSmol:
 class TestSmolMixedToolCalls:
     def test_mixing_regular_tool_and_final_answer_tool_succeeds(self):
         """Verify that we can now mix a regular tool call and a final answer tool call in one turn."""
-        from plugin.contrib.smolagents.models import (
-            ChatMessage,
-            ChatMessageToolCall,
-            ChatMessageToolCallFunction,
-        )
+        from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction
         from plugin.contrib.smolagents.agents import ActionOutput
 
         # 1. Setup tools
@@ -935,30 +741,13 @@ class TestSmolMixedToolCalls:
 
         # 2. Setup agent
         model = MagicMock()
-        agent = ToolCallingAgent(
-            tools=[adapted_stub], model=model, final_answer_tool_name="reply_to_user"
-        )
+        agent = ToolCallingAgent(tools=[adapted_stub], model=model, final_answer_tool_name="reply_to_user")
 
         # 3. Mock model to return BOTH calls
         chat_msg = ChatMessage(
             role=MessageRole.ASSISTANT,
             content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    id="call_1",
-                    type="function",
-                    function=ChatMessageToolCallFunction(
-                        name="stub", arguments={"p": "value1"}
-                    ),
-                ),
-                ChatMessageToolCall(
-                    id="call_2",
-                    type="function",
-                    function=ChatMessageToolCallFunction(
-                        name="reply_to_user", arguments={"answer": "Finished!"}
-                    ),
-                ),
-            ],
+            tool_calls=[ChatMessageToolCall(id="call_1", type="function", function=ChatMessageToolCallFunction(name="stub", arguments={"p": "value1"})), ChatMessageToolCall(id="call_2", type="function", function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "Finished!"}))],
         )
         model.generate.return_value = chat_msg
 
@@ -980,21 +769,14 @@ class TestSmolMixedToolCalls:
         import threading
 
         from plugin.contrib.smolagents.agents import ToolOutput
-        from plugin.contrib.smolagents.models import (
-            ChatMessageToolCall,
-            ChatMessageToolCallFunction,
-        )
+        from plugin.contrib.smolagents.models import ChatMessageToolCall, ChatMessageToolCallFunction
 
         order: list[tuple[str, int]] = []
 
         class _OrderTool(ToolBase):
             name = "stub"
             description = "desc"
-            parameters = {
-                "type": "object",
-                "properties": {"p": {"type": "string", "description": "param"}},
-                "required": ["p"],
-            }
+            parameters = {"type": "object", "properties": {"p": {"type": "string", "description": "param"}}, "required": ["p"]}
 
             def execute(self, ctx, **kwargs):
                 order.append((str(kwargs.get("p")), threading.get_ident()))
@@ -1002,26 +784,11 @@ class TestSmolMixedToolCalls:
 
         ctx = MagicMock()
         model = MagicMock()
-        agent = ToolCallingAgent(
-            tools=[SmolToolAdapter(_OrderTool(), ctx, safe=False)],
-            model=model,
-            final_answer_tool_name="reply_to_user",
-        )
+        agent = ToolCallingAgent(tools=[SmolToolAdapter(_OrderTool(), ctx, safe=False)], model=model, final_answer_tool_name="reply_to_user")
         chat_msg = ChatMessage(
             role=MessageRole.ASSISTANT,
             content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    id="call_a",
-                    type="function",
-                    function=ChatMessageToolCallFunction(name="stub", arguments={"p": "first"}),
-                ),
-                ChatMessageToolCall(
-                    id="call_b",
-                    type="function",
-                    function=ChatMessageToolCallFunction(name="stub", arguments={"p": "second"}),
-                ),
-            ],
+            tool_calls=[ChatMessageToolCall(id="call_a", type="function", function=ChatMessageToolCallFunction(name="stub", arguments={"p": "first"})), ChatMessageToolCall(id="call_b", type="function", function=ChatMessageToolCallFunction(name="stub", arguments={"p": "second"}))],
         )
         model.generate.return_value = chat_msg
         memory_step = ActionStep(step_number=1, timing=Timing(start_time=time.time()))
@@ -1037,11 +804,7 @@ class TestSmolMixedToolCalls:
 class _WebSearchStubTool(ToolBase):
     name = "web_search"
     description = "Search the web"
-    parameters = {
-        "type": "object",
-        "properties": {"query": {"type": "string", "description": "query"}},
-        "required": ["query"],
-    }
+    parameters = {"type": "object", "properties": {"query": {"type": "string", "description": "query"}}, "required": ["query"]}
 
     def execute(self, ctx, **kwargs):
         return {"status": "ok", "query": kwargs.get("query")}
@@ -1056,11 +819,7 @@ class TestSmolCallingToolsEchoParsing:
         from plugin.contrib.smolagents.agents import ActionOutput, ToolOutput
         from plugin.contrib.smolagents.models import Model
 
-        mimicked = (
-            "Calling tools:\n"
-            "[{'id': 'call_019e8619a1967b11b7fccbbf', 'type': 'function', "
-            "'function': {'name': 'web_search', 'arguments': {'query': 'test query'}}}]"
-        )
+        mimicked = "Calling tools:\n[{'id': 'call_019e8619a1967b11b7fccbbf', 'type': 'function', 'function': {'name': 'web_search', 'arguments': {'query': 'test query'}}}]"
 
         class _MinimalModel(Model):
             def generate(self, messages, **kwargs):
@@ -1069,17 +828,9 @@ class TestSmolCallingToolsEchoParsing:
         model = _MinimalModel(model_id="test")
         ctx = MagicMock()
         web_tool = SmolToolAdapter(_WebSearchStubTool(), ctx, safe=False)
-        agent = ToolCallingAgent(
-            tools=[web_tool],
-            model=model,
-            final_answer_tool_name="final_answer",
-        )
+        agent = ToolCallingAgent(tools=[web_tool], model=model, final_answer_tool_name="final_answer")
 
-        chat_msg = ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content=mimicked,
-            tool_calls=None,
-        )
+        chat_msg = ChatMessage(role=MessageRole.ASSISTANT, content=mimicked, tool_calls=None)
         model.generate = MagicMock(return_value=chat_msg)
 
         memory_step = ActionStep(step_number=1, timing=Timing(start_time=time.time()))
@@ -1107,19 +858,9 @@ class TestSmolImplicitFinalAnswerJson:
                 raise NotImplementedError
 
         model = _MinimalModel(model_id="test")
-        model.generate = MagicMock(
-            return_value=ChatMessage(
-                role=MessageRole.ASSISTANT,
-                content=mercury_blob,
-                tool_calls=None,
-            )
-        )
+        model.generate = MagicMock(return_value=ChatMessage(role=MessageRole.ASSISTANT, content=mercury_blob, tool_calls=None))
 
-        agent = ToolCallingAgent(
-            tools=[FinalAnswerTool()],
-            model=model,
-            final_answer_tool_name="final_answer",
-        )
+        agent = ToolCallingAgent(tools=[FinalAnswerTool()], model=model, final_answer_tool_name="final_answer")
 
         memory_step = ActionStep(step_number=1, timing=Timing(start_time=time.time()))
         outputs = list(agent._step_stream(memory_step))
@@ -1129,7 +870,6 @@ class TestSmolImplicitFinalAnswerJson:
         assert final_outputs[0].is_final_answer
         assert final_outputs[0].output == "<h1>Title</h1>\n<p>Para</p>"
         assert '{"answer"' not in str(final_outputs[0].output)
-
 
 
 class TestSmolToolMarshaling:
@@ -1189,18 +929,7 @@ class TestSmolToolMarshaling:
 
         ctx = MagicMock()
         with patch("plugin.chatbot.smol_agent.run_inner_tool_agent", return_value="Reached max steps"):
-            res = run_smol_side_turn(
-                ctx,
-                query="design",
-                history_text=None,
-                tools=[],
-                instructions="",
-                examples_key="brainstorming",
-                mode=require_sidebar_mode(CHAT_MODE_BRAINSTORMING),
-                status_message="",
-                stop_message="",
-                error_prefix="",
-            )
+            res = run_smol_side_turn(ctx, query="design", history_text=None, tools=[], instructions="", examples_key="brainstorming", mode=require_sidebar_mode(CHAT_MODE_BRAINSTORMING), status_message="", stop_message="", error_prefix="")
             assert res == {"status": "incomplete", "result": "Reached max steps"}
 
 
@@ -1247,11 +976,7 @@ def test_writeragent_agent_lets_string_args_reach_tool():
     class _ProbeTool(ToolBase):
         name = "probe"
         description = "Probe tool."
-        parameters = {
-            "type": "object",
-            "properties": {"page": {"type": "integer"}, "flag": {"type": "boolean"}},
-            "required": ["page", "flag"],
-        }
+        parameters = {"type": "object", "properties": {"page": {"type": "integer"}, "flag": {"type": "boolean"}}, "required": ["page", "flag"]}
 
         def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
             seen.update(kwargs)
@@ -1262,10 +987,7 @@ def test_writeragent_agent_lets_string_args_reach_tool():
     ctx.caller = None
     ctx.read_only_target = False
 
-    agent = WriterAgentToolCallingAgent(
-        tools=[SmolToolAdapter(_ProbeTool(), ctx, safe=False, inputs_style="specialized")],
-        model=MagicMock(),
-    )
+    agent = WriterAgentToolCallingAgent(tools=[SmolToolAdapter(_ProbeTool(), ctx, safe=False, inputs_style="specialized")], model=MagicMock())
     with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)):
         res = agent.execute_tool_call("probe", {"page": "1", "flag": "true", "bogus": 1})
 
@@ -1283,11 +1005,7 @@ def test_writeragent_agent_returns_validation_error_payload():
     class _ProbeTool(ToolBase):
         name = "probe"
         description = "Probe tool."
-        parameters = {
-            "type": "object",
-            "properties": {"page": {"type": "integer"}},
-            "required": ["page"],
-        }
+        parameters = {"type": "object", "properties": {"page": {"type": "integer"}}, "required": ["page"]}
 
         def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
             return {"status": "ok"}
@@ -1297,10 +1015,7 @@ def test_writeragent_agent_returns_validation_error_payload():
     ctx.caller = None
     ctx.read_only_target = False
 
-    agent = WriterAgentToolCallingAgent(
-        tools=[SmolToolAdapter(_ProbeTool(), ctx, safe=False, inputs_style="specialized")],
-        model=MagicMock(),
-    )
+    agent = WriterAgentToolCallingAgent(tools=[SmolToolAdapter(_ProbeTool(), ctx, safe=False, inputs_style="specialized")], model=MagicMock())
     res = agent.execute_tool_call("probe", {"page": "x"})
     assert isinstance(res, dict)
     assert res["code"] == "VALIDATION_ERROR"
@@ -1477,12 +1192,7 @@ def test_inner_call_recorder_cancelled_call_keeps_no_edit_note_on_stop():
 
 
 def test_build_toolcalling_agent_prints_redacted_steps_when_tool_with_password_fails(capsys):
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
     from plugin.contrib.smolagents.tools import Tool as SmolTool
 
     class _SecretTool(SmolTool):
@@ -1505,41 +1215,12 @@ def test_build_toolcalling_agent_prints_redacted_steps_when_tool_with_password_f
 
     mock_model = MagicMock()
     mock_model.generate.side_effect = [
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="sec", arguments={"password": "hunter2"}),
-                    id="call_1",
-                    type="function",
-                )
-            ],
-        ),
-        ChatMessage(
-            role=MessageRole.ASSISTANT,
-            content="",
-            tool_calls=[
-                ChatMessageToolCall(
-                    function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "done"}),
-                    id="call_2",
-                    type="function",
-                )
-            ],
-        ),
+        ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="sec", arguments={"password": "hunter2"}), id="call_1", type="function")]),
+        ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name="reply_to_user", arguments={"answer": "done"}), id="call_2", type="function")]),
     ]
 
-    with (
-        patch("plugin.chatbot.smol_agent.create_smol_model", return_value=mock_model),
-        patch("plugin.chatbot.smol_agent.get_config", return_value=5),
-    ):
-        agent = build_toolcalling_agent(
-            MagicMock(),
-            [_SecretTool(), _ReplyTool()],
-            instructions="i",
-            final_answer_tool_name="reply_to_user",
-            examples_block="e",
-        )
+    with patch("plugin.chatbot.smol_agent.create_smol_model", return_value=mock_model), patch("plugin.chatbot.smol_agent.get_config", return_value=5):
+        agent = build_toolcalling_agent(MagicMock(), [_SecretTool(), _ReplyTool()], instructions="i", final_answer_tool_name="reply_to_user", examples_block="e")
         task = 'history {"password": "hunter2"} ' + "x" * 5000
         result = agent.run(task)
 
@@ -1553,25 +1234,9 @@ def test_build_toolcalling_agent_prints_redacted_steps_when_tool_with_password_f
 
 
 def _assistant_tool_calls_msg(*calls: tuple[str, dict, str]):
-    from plugin.contrib.smolagents.models import (
-        ChatMessage,
-        ChatMessageToolCall,
-        ChatMessageToolCallFunction,
-        MessageRole,
-    )
+    from plugin.contrib.smolagents.models import ChatMessage, ChatMessageToolCall, ChatMessageToolCallFunction, MessageRole
 
-    return ChatMessage(
-        role=MessageRole.ASSISTANT,
-        content="",
-        tool_calls=[
-            ChatMessageToolCall(
-                function=ChatMessageToolCallFunction(name=name, arguments=args),
-                id=call_id,
-                type="function",
-            )
-            for name, args, call_id in calls
-        ],
-    )
+    return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(function=ChatMessageToolCallFunction(name=name, arguments=args), id=call_id, type="function") for name, args, call_id in calls])
 
 
 def _make_partial_turn_agent(mock_model):
@@ -1597,22 +1262,9 @@ def _make_partial_turn_agent(mock_model):
     ctx.caller = None
     ctx.read_only_target = False
     calls: list[InnerToolCall] = []
-    tools = [
-        InnerCallRecorder(_make_edit_doc_tool(), ctx, calls),
-        InnerCallRecorder(_OtherTool(), ctx, calls),
-        InnerCallRecorder(SpecializedWorkflowFinished(), ctx, calls),
-    ]
-    with (
-        patch("plugin.chatbot.smol_agent.create_smol_model", return_value=mock_model),
-        patch("plugin.chatbot.smol_agent.get_config", return_value=5),
-    ):
-        agent = build_toolcalling_agent(
-            ctx,
-            tools,
-            instructions="i",
-            final_answer_tool_name="workflow_finished",
-            examples_block="e",
-        )
+    tools = [InnerCallRecorder(_make_edit_doc_tool(), ctx, calls), InnerCallRecorder(_OtherTool(), ctx, calls), InnerCallRecorder(SpecializedWorkflowFinished(), ctx, calls)]
+    with patch("plugin.chatbot.smol_agent.create_smol_model", return_value=mock_model), patch("plugin.chatbot.smol_agent.get_config", return_value=5):
+        agent = build_toolcalling_agent(ctx, tools, instructions="i", final_answer_tool_name="workflow_finished", examples_block="e")
     return agent, calls
 
 
@@ -1634,14 +1286,7 @@ def test_partial_turn_skipped_other_tool_grades_error_with_edits():
     from plugin.doc.specialized_catalog import normalize_inner_result
 
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        _assistant_tool_calls_msg(
-            ("edit_doc", {}, "c1"),
-            ("edit_doc", {}, "c2"),
-            ("other_tool", {}, "c3"),
-        ),
-        _assistant_tool_calls_msg(("workflow_finished", {"answer": "done"}, "c4")),
-    ]
+    mock_model.generate.side_effect = [_assistant_tool_calls_msg(("edit_doc", {}, "c1"), ("edit_doc", {}, "c2"), ("other_tool", {}, "c3")), _assistant_tool_calls_msg(("workflow_finished", {"answer": "done"}, "c4"))]
     agent, calls = _make_partial_turn_agent(mock_model)
 
     with patch("plugin.framework.queue_executor.main.call", side_effect=_fail_edit_doc_on_call(2)):
@@ -1658,18 +1303,7 @@ def test_partial_turn_skipped_call_recovered_by_retry():
     from plugin.doc.specialized_catalog import normalize_inner_result
 
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        _assistant_tool_calls_msg(
-            ("edit_doc", {}, "c1"),
-            ("edit_doc", {}, "c2"),
-            ("other_tool", {}, "c3"),
-        ),
-        _assistant_tool_calls_msg(
-            ("edit_doc", {}, "c4"),
-            ("other_tool", {}, "c5"),
-            ("workflow_finished", {"answer": "done"}, "c6"),
-        ),
-    ]
+    mock_model.generate.side_effect = [_assistant_tool_calls_msg(("edit_doc", {}, "c1"), ("edit_doc", {}, "c2"), ("other_tool", {}, "c3")), _assistant_tool_calls_msg(("edit_doc", {}, "c4"), ("other_tool", {}, "c5"), ("workflow_finished", {"answer": "done"}, "c6"))]
     agent, calls = _make_partial_turn_agent(mock_model)
 
     with patch("plugin.framework.queue_executor.main.call", side_effect=_fail_edit_doc_on_call(2)):
@@ -1691,11 +1325,7 @@ def test_partial_turn_unknown_tool_preserves_earlier_and_grades_skipped():
         del kwargs
         seen_messages.append(flatten_messages(messages))
         if len(seen_messages) == 1:
-            return _assistant_tool_calls_msg(
-                ("edit_doc", {}, "c1"),
-                ("no_such_tool", {}, "c2"),
-                ("other_tool", {}, "c3"),
-            )
+            return _assistant_tool_calls_msg(("edit_doc", {}, "c1"), ("no_such_tool", {}, "c2"), ("other_tool", {}, "c3"))
         return _assistant_tool_calls_msg(("workflow_finished", {"answer": "done"}, "c4"))
 
     mock_model.generate.side_effect = _generate
@@ -1715,14 +1345,7 @@ def test_partial_turn_skipped_workflow_finished_not_recorded():
     from plugin.doc.specialized_catalog import normalize_inner_result
 
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        _assistant_tool_calls_msg(
-            ("edit_doc", {}, "c1"),
-            ("no_such_tool", {}, "c2"),
-            ("workflow_finished", {"answer": "done"}, "c3"),
-        ),
-        ChatMessage(role=MessageRole.ASSISTANT, content="stopped without finish"),
-    ]
+    mock_model.generate.side_effect = [_assistant_tool_calls_msg(("edit_doc", {}, "c1"), ("no_such_tool", {}, "c2"), ("workflow_finished", {"answer": "done"}, "c3")), ChatMessage(role=MessageRole.ASSISTANT, content="stopped without finish")]
     agent, calls = _make_partial_turn_agent(mock_model)
 
     with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)):
@@ -1745,12 +1368,7 @@ def test_partial_turn_double_finish_preserves_earlier_and_grades_skipped():
         del kwargs
         seen_messages.append(flatten_messages(messages))
         if len(seen_messages) == 1:
-            return _assistant_tool_calls_msg(
-                ("edit_doc", {}, "c1"),
-                ("workflow_finished", {"answer": "a"}, "c2"),
-                ("workflow_finished", {"answer": "b"}, "c3"),
-                ("other_tool", {}, "c4"),
-            )
+            return _assistant_tool_calls_msg(("edit_doc", {}, "c1"), ("workflow_finished", {"answer": "a"}, "c2"), ("workflow_finished", {"answer": "b"}, "c3"), ("other_tool", {}, "c4"))
         return _assistant_tool_calls_msg(("workflow_finished", {"answer": "done"}, "c5"))
 
     mock_model.generate.side_effect = _generate
@@ -1766,29 +1384,12 @@ def test_partial_turn_double_finish_preserves_earlier_and_grades_skipped():
     assert [e["tool"] for e in out["tool_errors"]] == ["other_tool"]
 
 
-@pytest.mark.parametrize(
-    "turn_calls",
-    [
-        [
-            ("edit_doc", {}, "c1"),
-            ("workflow_finished", {"answer": "done"}, "c2"),
-            ("workflow_finished", {"answer": "done2"}, "c3"),
-        ],
-        [
-            ("edit_doc", {}, "c1"),
-            ("workflow_finished", {"answer": "done"}, "c2"),
-            ("no_such_tool", {}, "c3"),
-        ],
-    ],
-)
+@pytest.mark.parametrize("turn_calls", [[("edit_doc", {}, "c1"), ("workflow_finished", {"answer": "done"}, "c2"), ("workflow_finished", {"answer": "done2"}, "c3")], [("edit_doc", {}, "c1"), ("workflow_finished", {"answer": "done"}, "c2"), ("no_such_tool", {}, "c3")]])
 def test_partial_turn_rejected_finish_then_max_steps_is_incomplete(turn_calls):
     from plugin.doc.specialized_catalog import normalize_inner_result
 
     mock_model = MagicMock()
-    mock_model.generate.side_effect = [
-        _assistant_tool_calls_msg(*turn_calls),
-        ChatMessage(role=MessageRole.ASSISTANT, content="ran out of steps"),
-    ]
+    mock_model.generate.side_effect = [_assistant_tool_calls_msg(*turn_calls), ChatMessage(role=MessageRole.ASSISTANT, content="ran out of steps")]
     agent, calls = _make_partial_turn_agent(mock_model)
 
     with patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn, *a, **kw: fn(*a, **kw)):
@@ -1809,18 +1410,10 @@ def test_smol_agent_executor_default_thinking_echo_redacts_url_credentials() -> 
     from plugin.contrib.smolagents.memory import ToolCall
 
     thinking_lines: list[str] = []
-    ctx = SimpleNamespace(
-        append_thinking_callback=thinking_lines.append,
-        status_callback=None,
-        send_cancellation=None,
-    )
+    ctx = SimpleNamespace(append_thinking_callback=thinking_lines.append, status_callback=None, send_cancellation=None)
     executor = SmolAgentExecutor(ctx)  # type: ignore[arg-type]
 
-    step = ToolCall(
-        name="fetch_url",
-        arguments={"api_key": "sk-smol-exec-secret", "url": "https://example.com/a?token=tok-smol-exec"},
-        id="c1",
-    )
+    step = ToolCall(name="fetch_url", arguments={"api_key": "sk-smol-exec-secret", "url": "https://example.com/a?token=tok-smol-exec"}, id="c1")
     agent = MagicMock()
     agent.run.return_value = [step]
 
@@ -1838,19 +1431,9 @@ def test_document_open_tool_handler_thinking_echo_redacts_url_credentials() -> N
     from plugin.contrib.smolagents.memory import ToolCall
 
     thinking_lines: list[str] = []
-    ctx = SimpleNamespace(
-        append_thinking_callback=thinking_lines.append,
-        status_callback=None,
-        chat_append_callback=None,
-    )
+    ctx = SimpleNamespace(append_thinking_callback=thinking_lines.append, status_callback=None, chat_append_callback=None)
     handler = document_open_tool_handler(ctx)  # type: ignore[arg-type]
-    handler(
-        ToolCall(
-            name="fetch_url",
-            arguments={"api_key": "sk-doc-open-secret", "url": "https://example.com/b?key=key-doc-open"},
-            id="c2",
-        )
-    )
+    handler(ToolCall(name="fetch_url", arguments={"api_key": "sk-doc-open-secret", "url": "https://example.com/b?key=key-doc-open"}, id="c2"))
 
     assert len(thinking_lines) == 1
     assert "sk-doc-open-secret" not in thinking_lines[0]
@@ -1899,11 +1482,7 @@ def test_smol_tool_adapter_read_only_target_passes_arguments_to_detects_mutation
     class _ArgAwareTool(ToolBase):
         name = "arg_aware_tool"
         description = "Read-only when mode='read'."
-        parameters = {
-            "type": "object",
-            "properties": {"mode": {"type": "string"}},
-            "required": ["mode"],
-        }
+        parameters = {"type": "object", "properties": {"mode": {"type": "string"}}, "required": ["mode"]}
 
         def detects_mutation(self, arguments=None) -> bool:
             return not (isinstance(arguments, dict) and arguments.get("mode") == "read")
@@ -1932,15 +1511,7 @@ def test_smol_tool_adapter_forward_preserves_ctx_timeout_and_bound_scope(is_asyn
     class _CollidingTool(ToolBase):
         name = "colliding_remote_tool"
         description = "Accepts ctx, timeout, and bound_scope."
-        parameters = {
-            "type": "object",
-            "properties": {
-                "ctx": {"type": "string"},
-                "timeout": {"type": "number"},
-                "bound_scope": {"type": "string"},
-            },
-            "required": ["ctx", "timeout", "bound_scope"],
-        }
+        parameters = {"type": "object", "properties": {"ctx": {"type": "string"}, "timeout": {"type": "number"}, "bound_scope": {"type": "string"}}, "required": ["ctx", "timeout", "bound_scope"]}
 
         def is_async(self) -> bool:
             return is_async_tool
@@ -1959,7 +1530,4 @@ def test_smol_tool_adapter_forward_preserves_ctx_timeout_and_bound_scope(is_asyn
     with patch("plugin.framework.queue_executor.main.call", side_effect=_fake_main_call):
         result = adapter.forward(ctx="user-ctx", timeout=42, bound_scope="user-scope")
 
-    assert result == {
-        "status": "ok",
-        "args": {"ctx": "user-ctx", "timeout": 42, "bound_scope": "user-scope"},
-    }
+    assert result == {"status": "ok", "args": {"ctx": "user-ctx", "timeout": 42, "bound_scope": "user-scope"}}

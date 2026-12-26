@@ -39,15 +39,8 @@ def _make_summary(mid: str, hard_pass: float = 0.8, correctness: float = 0.8, co
 
 
 def test_merge_summaries_preserves_untouched_and_replaces_updated() -> None:
-    base = [
-        _make_summary("model/a", hard_pass=1.0),
-        _make_summary("model/b", hard_pass=0.5),
-        _make_summary("model/c", hard_pass=0.7),
-    ]
-    update = [
-        _make_summary("model/b", hard_pass=0.9),
-        _make_summary("model/d", hard_pass=0.85),
-    ]
+    base = [_make_summary("model/a", hard_pass=1.0), _make_summary("model/b", hard_pass=0.5), _make_summary("model/c", hard_pass=0.7)]
+    update = [_make_summary("model/b", hard_pass=0.9), _make_summary("model/d", hard_pass=0.85)]
 
     merged = mbr.merge_summaries(base, update)
     by_id = {r["openrouter_id"]: r for r in merged}
@@ -61,21 +54,10 @@ def test_merge_summaries_preserves_untouched_and_replaces_updated() -> None:
 
 
 def test_merge_summaries_drops_superseded() -> None:
-    base = [
-        _make_summary("inception/mercury-2", hard_pass=0.82),
-        _make_summary("meta/muse-spark-1.2-contributor", hard_pass=0.88),
-        _make_summary("x-ai/grok-4.6", hard_pass=1.0),
-    ]
-    update = [
-        _make_summary("inception/mercury-2.5-preview", hard_pass=0.95),
-        _make_summary("meta/muse-spark-1.3-contributor", hard_pass=0.92),
-    ]
+    base = [_make_summary("inception/mercury-2", hard_pass=0.82), _make_summary("meta/muse-spark-1.2-contributor", hard_pass=0.88), _make_summary("x-ai/grok-4.6", hard_pass=1.0)]
+    update = [_make_summary("inception/mercury-2.5-preview", hard_pass=0.95), _make_summary("meta/muse-spark-1.3-contributor", hard_pass=0.92)]
 
-    merged = mbr.merge_summaries(
-        base,
-        update,
-        drop_ids=["inception/mercury-2", "meta/muse-spark-1.2-contributor"],
-    )
+    merged = mbr.merge_summaries(base, update, drop_ids=["inception/mercury-2", "meta/muse-spark-1.2-contributor"])
     by_id = {r["openrouter_id"]: r for r in merged}
 
     assert "inception/mercury-2" not in by_id
@@ -85,23 +67,12 @@ def test_merge_summaries_drops_superseded() -> None:
     assert "meta/muse-spark-1.3-contributor" in by_id
 
     # Ranking order: grok (1.0), mercury-2.5 (0.95), muse-1.3 (0.92)
-    assert [r["openrouter_id"] for r in merged] == [
-        "x-ai/grok-4.6",
-        "inception/mercury-2.5-preview",
-        "meta/muse-spark-1.3-contributor",
-    ]
+    assert [r["openrouter_id"] for r in merged] == ["x-ai/grok-4.6", "inception/mercury-2.5-preview", "meta/muse-spark-1.3-contributor"]
 
 
 def test_merge_details() -> None:
-    base_details = [
-        {"model_id": "model/a", "task_id": "t1"},
-        {"model_id": "model/b", "task_id": "t1", "old": True},
-        {"model_id": "model/retire", "task_id": "t1"},
-    ]
-    update_details = [
-        {"model_id": "model/b", "task_id": "t1", "new": True},
-        {"model_id": "model/c", "task_id": "t1"},
-    ]
+    base_details = [{"model_id": "model/a", "task_id": "t1"}, {"model_id": "model/b", "task_id": "t1", "old": True}, {"model_id": "model/retire", "task_id": "t1"}]
+    update_details = [{"model_id": "model/b", "task_id": "t1", "new": True}, {"model_id": "model/c", "task_id": "t1"}]
 
     merged = mbr.merge_details(base_details, update_details, replaced_or_dropped_ids=["model/b", "model/retire"])
     assert len(merged) == 3
@@ -111,10 +82,7 @@ def test_merge_details() -> None:
 
 
 def test_format_markdown_table() -> None:
-    rows = [
-        _make_summary("model/top", hard_pass=1.0, correctness=0.98, cost=0.001),
-        _make_summary("model/mid", hard_pass=0.8, correctness=0.85, cost=0.002),
-    ]
+    rows = [_make_summary("model/top", hard_pass=1.0, correctness=0.98, cost=0.001), _make_summary("model/mid", hard_pass=0.8, correctness=0.85, cost=0.002)]
     table = mbr.format_markdown_table(rows)
     assert "| Rank | Model | Hard pass |" in table
     assert "| 1 | model/top | 1.000 |" in table
@@ -134,13 +102,7 @@ def test_main_cli_end_to_end(tmp_path: Path) -> None:
     update_file.write_text(json.dumps([_make_summary("m2")]), encoding="utf-8")
     update_details.write_text(json.dumps([{"model_id": "m2"}]), encoding="utf-8")
 
-    code = mbr.main([
-        "-b", str(base_file),
-        "-u", str(update_file),
-        "-o", str(out_file),
-        "-d", "m_drop",
-        "--markdown",
-    ])
+    code = mbr.main(["-b", str(base_file), "-u", str(update_file), "-o", str(out_file), "-d", "m_drop", "--markdown"])
     assert code == 0
     assert out_file.exists()
     assert out_details.exists()
@@ -175,24 +137,15 @@ def test_update_doc_tables(tmp_path: Path) -> None:
     bench_dir = tmp_path / "docs" / "eval"
     bench_dir.mkdir(parents=True)
     bench_file = bench_dir / "benchmarks.md"
-    bench_file.write_text(
-        "# Heading\n\n| Rank | Model | Hard pass |\n| ---- | ----- | --------- |\n| 1 | old | 0.5 |\n\nFooter",
-        encoding="utf-8",
-    )
+    bench_file.write_text("# Heading\n\n| Rank | Model | Hard pass |\n| ---- | ----- | --------- |\n| 1 | old | 0.5 |\n\nFooter", encoding="utf-8")
 
     po_dir = tmp_path / "scripts" / "prompt_optimization"
     po_dir.mkdir(parents=True)
     po_readme = po_dir / "README.md"
-    po_readme.write_text(
-        "# PO\n\n| Rank | Model | Hard pass |\n| ---- | ----- | --------- |\n| 1 | old | 0.5 |\n\nFooter",
-        encoding="utf-8",
-    )
+    po_readme.write_text("# PO\n\n| Rank | Model | Hard pass |\n| ---- | ----- | --------- |\n| 1 | old | 0.5 |\n\nFooter", encoding="utf-8")
 
     root_readme = tmp_path / "README.md"
-    root_readme.write_text(
-        "# Root\n\n| Model | Correctness<br>avg task score (0–1) | Value<br>Correctness² ÷ $/task |\n| ----- | ----- | ----- |\n| old | 0.5 | 10 |\n\nFooter",
-        encoding="utf-8",
-    )
+    root_readme.write_text("# Root\n\n| Model | Correctness<br>avg task score (0–1) | Value<br>Correctness² ÷ $/task |\n| ----- | ----- | ----- |\n| old | 0.5 | 10 |\n\nFooter", encoding="utf-8")
 
     rows = [_make_summary("new/model", hard_pass=0.99, correctness=0.99, cost=0.001)]
     updated = mbr.update_doc_tables(rows, tmp_path)

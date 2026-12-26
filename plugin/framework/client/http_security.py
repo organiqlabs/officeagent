@@ -16,16 +16,7 @@ import urllib.parse
 from typing import Any
 
 from plugin.framework.errors import NetworkError
-from plugin.framework.log_redaction import (
-    bracket_ipv6_host,
-    is_credential_name,
-    is_credential_query_name,
-    opaque_segments,
-    public_path,
-    redact_secrets,
-    request_path_secrets,
-    without_userinfo,
-)
+from plugin.framework.log_redaction import bracket_ipv6_host, is_credential_name, is_credential_query_name, opaque_segments, public_path, redact_secrets, request_path_secrets, without_userinfo
 
 
 # The statuses followed as redirects (the set urllib follows). 300 and 304 are not automatic hops.
@@ -141,15 +132,7 @@ def origin_key(url: str) -> tuple[str, str, int]:
     return scheme, host, port
 
 
-
-def apply_redirect(
-    method: str,
-    body: Any,
-    headers: dict[str, str],
-    current_url: str,
-    status: int,
-    location: str,
-) -> tuple[str, Any, dict[str, str], str, str, bool] | None:
+def apply_redirect(method: str, body: Any, headers: dict[str, str], current_url: str, status: int, location: str) -> tuple[str, Any, dict[str, str], str, str, bool] | None:
     """Next hop for one redirect, or None when it must not be followed.
 
     301/302/303 turn a non-GET/HEAD into GET and drop the body. 307/308 keep
@@ -235,7 +218,6 @@ def log_target(url_or_path: str) -> str:
         return public_target(url_or_path)
     except NetworkError as exc:
         return exc.details["url"]
-
 
 
 def origin_and_path(url: str) -> tuple[str, str]:

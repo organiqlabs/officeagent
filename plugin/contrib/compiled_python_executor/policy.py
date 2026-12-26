@@ -33,6 +33,7 @@ def is_own_module(name: str) -> bool:
     """
     return _OWN_NAME in name.split(".")
 
+
 # Policy overview: docs/enabling_numpy_in_libreoffice.md (Import blocklist).
 # Stdlib and third-party packages need no entry; anything not on a blocklist below is
 # allowed. pandas, numpy, PIL, matplotlib and raw `duckdb` (COPY ... TO) can read and
@@ -43,10 +44,7 @@ def is_own_module(name: str) -> bool:
 # submodules.
 
 
-def matches_prefix(
-    name: str,
-    entries: Sequence[str] | frozenset[str] | set[str] | tuple[str, ...],
-) -> bool:
+def matches_prefix(name: str, entries: Sequence[str] | frozenset[str] | set[str] | tuple[str, ...]) -> bool:
     """Prefix matching for blocklist and extra overrides.
 
     An entry ending in '.*' is normalized to its root. '*' and 'writeragent.*'
@@ -118,12 +116,7 @@ NETWORK_BLOCKED_MODULES: tuple[str, ...] = (
     "dns",
 )
 
-FILE_BLOCKED_MODULES: tuple[str, ...] = (
-    "shutil",
-    "tempfile",
-    "sqlite3",
-    "_sqlite3",
-)
+FILE_BLOCKED_MODULES: tuple[str, ...] = ("shutil", "tempfile", "sqlite3", "_sqlite3")
 
 FILE_OS_READ_NAMES: tuple[str, ...] = (
     # Module
@@ -230,18 +223,8 @@ class SandboxPolicy:
         return policy_relaxed_roots(self)
 
 
-def build_sandbox_policy(
-    network: bool = False,
-    files: bool = False,
-    os_: bool = False,
-    extra: Sequence[str] = (),
-) -> SandboxPolicy:
-    return SandboxPolicy(
-        network=bool(network),
-        files=bool(files or os_),
-        os=bool(os_),
-        extra=tuple(extra),
-    )
+def build_sandbox_policy(network: bool = False, files: bool = False, os_: bool = False, extra: Sequence[str] = ()) -> SandboxPolicy:
+    return SandboxPolicy(network=bool(network), files=bool(files or os_), os=bool(os_), extra=tuple(extra))
 
 
 PROCESS_MODULES: tuple[str, ...] = ("subprocess", "multiprocessing", "_multiprocessing", "pty")
@@ -287,9 +270,7 @@ def policy_relaxed_roots(policy: SandboxPolicy) -> frozenset[str]:
 
 # The top-level modules whose functions a script may call only when its policy opens them.
 # A script's own classes carry __module__ == "__main__", so __main__ is excluded here alongside builtins.
-GATED_ROOTS: frozenset[str] = frozenset(m for m in DANGEROUS_MODULES if m not in ("builtins", "__main__") and "." not in m) | {
-    "os", "socket", "_socket", "shutil", "tempfile", "sqlite3", "_sqlite3",
-}
+GATED_ROOTS: frozenset[str] = frozenset(m for m in DANGEROUS_MODULES if m not in ("builtins", "__main__") and "." not in m) | {"os", "socket", "_socket", "shutil", "tempfile", "sqlite3", "_sqlite3"}
 
 
 def _named_roots(names: Iterable[str]) -> set[str]:
@@ -340,11 +321,7 @@ class Allow:
         if "*" in self.names:
             return GATED_ROOTS
         # Only a top-level entry ("os") or whole-package wildcard ("os.*") opens that module's call gate.
-        whole = [
-            root
-            for name in self.names
-            if (root := name[:-2] if name.endswith(".*") else name) and "." not in root
-        ]
+        whole = [root for name in self.names if (root := name[:-2] if name.endswith(".*") else name) and "." not in root]
         return frozenset(_named_roots(whole))
 
 
@@ -416,9 +393,7 @@ class Policy:
 _T = TypeVar("_T")
 
 
-def context_store(
-    name: str, closed: _T, outside: _T | None = None
-) -> tuple[Callable[[], _T], Callable[[_T], contextlib.AbstractContextManager[None]]]:
+def context_store(name: str, closed: _T, outside: _T | None = None) -> tuple[Callable[[], _T], Callable[[_T], contextlib.AbstractContextManager[None]]]:
     """Closure-backed per-context store whose ContextVar holds only an opaque key.
 
     The variable holds only a key, because scripts can list and set context variables
@@ -459,11 +434,7 @@ applied: Callable[[SandboxPolicy | Policy], contextlib.AbstractContextManager[No
 active_policy, applied = context_store("active_grant", cast("SandboxPolicy | Policy", SandboxPolicy()))
 
 
-def default_import_authorized(
-    name: str,
-    authorized_imports: Sequence[str] | None = None,
-    blocked_imports: Sequence[str] | None = None,
-) -> bool:
+def default_import_authorized(name: str, authorized_imports: Sequence[str] | None = None, blocked_imports: Sequence[str] | None = None) -> bool:
     """Whether a script may import *name*: extras win, then the blocklist decides."""
     if not name:
         return False

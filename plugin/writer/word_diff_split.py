@@ -78,15 +78,7 @@ from plugin.framework.deal_shim import deal
 _MAX_DIFF_WORDS = 4000
 DEFAULT_THRESHOLD = 0.6
 
-__all__ = [
-    "Token",
-    "SubEdit",
-    "SplitResult",
-    "tokenize",
-    "common_word_affix",
-    "split_change",
-    "DEFAULT_THRESHOLD",
-]
+__all__ = ["Token", "SubEdit", "SplitResult", "tokenize", "common_word_affix", "split_change", "DEFAULT_THRESHOLD"]
 
 
 @dataclass
@@ -150,7 +142,6 @@ class SplitResult:
         return self.mode == "surgical"
 
 
-
 @deal.post(lambda result: isinstance(result, list))
 def tokenize(s: str) -> list[Token]:
     """Split *s* into alternating word/separator :class:`Token` runs.
@@ -185,22 +176,13 @@ def common_word_affix(old_words: list[Token], new_words: list[Token]) -> tuple[i
     return prefix, suffix
 
 
-def _opcodes_with_affix(
-    old_words: list[Token],
-    new_words: list[Token],
-    prefix: int,
-    suffix: int,
-) -> list[Any]:
+def _opcodes_with_affix(old_words: list[Token], new_words: list[Token], prefix: int, suffix: int) -> list[Any]:
     # crosshair: off
     old_len = len(old_words)
     new_len = len(new_words)
     mid_old = old_words[prefix : old_len - suffix]
     mid_new = new_words[prefix : new_len - suffix]
-    sm = difflib.SequenceMatcher(
-        a=[t.text for t in mid_old],
-        b=[t.text for t in mid_new],
-        autojunk=False,
-    )
+    sm = difflib.SequenceMatcher(a=[t.text for t in mid_old], b=[t.text for t in mid_new], autojunk=False)
     opcodes: list[Any] = []
     if prefix > 0:
         opcodes.append(("equal", 0, prefix, 0, prefix))
@@ -252,11 +234,7 @@ def split_change(old: str, new: str, threshold: float = DEFAULT_THRESHOLD) -> Sp
         # difflib anchors on equal words. When a word repeats, it may match a different occurrence
         # than a human would, which can make a surgical redline WIDER than strictly minimal -- but never
         # wrong: applying the sub-edits always reconstructs *new* exactly (lossless, not minimal).
-        sm = difflib.SequenceMatcher(
-            a=[t.text for t in old_words],
-            b=[t.text for t in new_words],
-            autojunk=False,
-        )
+        sm = difflib.SequenceMatcher(a=[t.text for t in old_words], b=[t.text for t in new_words], autojunk=False)
         opcodes = sm.get_opcodes()
 
     # --- change fraction (by word count) ---------------------------------------
@@ -307,8 +285,8 @@ def _build_surgical_edits(old: str, new: str, old_words: list[Token], new_words:
     # crosshair: off
     sub_edits: list[SubEdit] = []
 
-    prev_old = 0          # char offset in old where the current segment begins
-    prev_new = 0          # char offset in new where the current segment begins
+    prev_old = 0  # char offset in old where the current segment begins
+    prev_new = 0  # char offset in new where the current segment begins
     for tag, i1, i2, j1, _j2 in opcodes:
         if tag == "equal":
             for d in range(i2 - i1):
@@ -340,9 +318,7 @@ def _emit_segment(out: list[SubEdit], old: str, new: str, old_lo: int, old_hi: i
         p += 1
     # Trim the longest COMMON WHITESPACE suffix shared by both spans.
     s = 0
-    while (s < (limit - p)
-           and old_seg[len(old_seg) - 1 - s] == new_seg[len(new_seg) - 1 - s]
-           and old_seg[len(old_seg) - 1 - s].isspace()):
+    while s < (limit - p) and old_seg[len(old_seg) - 1 - s] == new_seg[len(new_seg) - 1 - s] and old_seg[len(old_seg) - 1 - s].isspace():
         s += 1
 
     old_lo += p

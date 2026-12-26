@@ -14,14 +14,7 @@ from functools import partial
 from typing import Any, ClassVar
 
 from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_BRAINSTORMING, require_sidebar_mode
-from plugin.chatbot.sub_agent_tools import (
-    HtmlContentToolBase,
-    SUB_AGENT_DOC_CORE_TOOLS,
-    SubAgentResearchWebBase,
-    SubAgentSessionToolBase,
-    session_tool_parameters,
-    run_domain_sub_agent,
-)
+from plugin.chatbot.sub_agent_tools import HtmlContentToolBase, SUB_AGENT_DOC_CORE_TOOLS, SubAgentResearchWebBase, SubAgentSessionToolBase, session_tool_parameters, run_domain_sub_agent
 from plugin.writer.specialized_base import ToolWriterSpecialBase
 
 
@@ -83,17 +76,6 @@ class BrainstormingSessionTool(SubAgentSessionToolBase):
     name: str | None = "brainstorming_session"
     description: str = "Brainstorming design exploration sub-agent."
     agent_label: str = "Brainstorming"
-    runner: Any = staticmethod(
-        partial(
-            run_domain_sub_agent,
-            activity_label="Brainstorming",
-            domain="brainstorming",
-            base_instructions=BRAINSTORMING_SUB_AGENT_INSTRUCTIONS,
-            mode=require_sidebar_mode(CHAT_MODE_BRAINSTORMING),
-            topic_header="BRAINSTORMING TOPIC",
-        )
-    )
+    runner: Any = staticmethod(partial(run_domain_sub_agent, activity_label="Brainstorming", domain="brainstorming", base_instructions=BRAINSTORMING_SUB_AGENT_INSTRUCTIONS, mode=require_sidebar_mode(CHAT_MODE_BRAINSTORMING), topic_header="BRAINSTORMING TOPIC"))
     doc_types: list[str] | None = ["writer"]
-    parameters: dict[str, Any] | None = session_tool_parameters(
-        "Original brainstorming topic from delegate task."
-    )
+    parameters: dict[str, Any] | None = session_tool_parameters("Original brainstorming topic from delegate task.")

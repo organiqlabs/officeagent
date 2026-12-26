@@ -7,21 +7,8 @@ from plugin.framework.client.base_provider_shim import merge_openrouter_chat_ext
 
 
 def test_merge_skips_blocklisted_keys() -> None:
-    base: dict = {
-        "messages": [{"role": "user", "content": "keep"}],
-        "model": "m",
-        "stream": True,
-    }
-    merge_openrouter_chat_extra(
-        base,
-        {
-            "messages": [],
-            "tools": [],
-            "tool_choice": "none",
-            "stream": False,
-            "provider": {"order": ["together"]},
-        },
-    )
+    base: dict = {"messages": [{"role": "user", "content": "keep"}], "model": "m", "stream": True}
+    merge_openrouter_chat_extra(base, {"messages": [], "tools": [], "tool_choice": "none", "stream": False, "provider": {"order": ["together"]}})
     assert base["messages"] == [{"role": "user", "content": "keep"}]
     assert "tools" not in base
     assert base["stream"] is True

@@ -26,9 +26,7 @@ log = logging.getLogger(__name__)
 _MIN_W_HMM, _MIN_H_HMM = 500, 400
 _MAX_W_HMM, _MAX_H_HMM = 120_000, 80_000
 
-_DISPLAY_BLOCK_RE = re.compile(
-    r"\\(?:displaystyle|int|iint|iiint|oint)(?![A-Za-z])"
-)
+_DISPLAY_BLOCK_RE = re.compile(r"\\(?:displaystyle|int|iint|iiint|oint)(?![A-Za-z])")
 
 
 # com.sun.star.embed.EmbedMapUnits (offapi/.../embed/EmbedMapUnits.idl).
@@ -43,15 +41,7 @@ _MAP_TWIP = 9
 # com.sun.star.embed.Aspects.MSOLE_CONTENT
 _ASPECT_CONTENT = 1
 
-_HMM_SCALE = {
-    _MAP_ONE_100TH_MM: (1, 1),
-    _MAP_ONE_10TH_MM: (10, 1),
-    _MAP_ONE_MM: (100, 1),
-    _MAP_ONE_CM: (1000, 1),
-    _MAP_ONE_100TH_INCH: (254, 10),
-    _MAP_POINT: (2540, 72),
-    _MAP_TWIP: (2540, 1440),
-}
+_HMM_SCALE = {_MAP_ONE_100TH_MM: (1, 1), _MAP_ONE_10TH_MM: (10, 1), _MAP_ONE_MM: (100, 1), _MAP_ONE_CM: (1000, 1), _MAP_ONE_100TH_INCH: (254, 10), _MAP_POINT: (2540, 72), _MAP_TWIP: (2540, 1440)}
 
 
 def _content_size_hmm(sz: Any, map_unit: int = _MAP_ONE_100TH_MM) -> tuple[int, int] | None:

@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The 'tables' specialized domain: list/get/set cells + insert/delete + table_manage_structure.
 Fakes implement the minimal XTextTable protocol; no LibreOffice required."""
+
 from types import SimpleNamespace
 
 import pytest
@@ -12,32 +13,14 @@ from plugin.framework.errors import ToolExecutionError
 from tests.testing_utils import DisposedException, FakeUndoManager, FakeUnoEnum
 
 
-from plugin.writer.specialized.tables import (
-    TableDelete,
-    TableGetCells,
-    TableInsert,
-    TableList,
-    ManageTableStructure,
-    TableMergeCells,
-    TableSetCell,
-    TableSplitCell,
-    _TEXT_CONTENT,
-    _cell_content,
-    _hosted_in_band,
-    _unknown_cell_message,
-)
+from plugin.writer.specialized.tables import TableDelete, TableGetCells, TableInsert, TableList, ManageTableStructure, TableMergeCells, TableSetCell, TableSplitCell, _TEXT_CONTENT, _cell_content, _hosted_in_band, _unknown_cell_message
 from plugin.writer.table_redlines import record_table_deletions
-from plugin.writer.range_copy import (
-    writer_cell_position,
-    _writer_table_copy_layout,
-)
+from plugin.writer.range_copy import writer_cell_position, _writer_table_copy_layout
 from tests.writer.table_fakes import FakeBodyText, FakeTable, FakeTables, FakeWriterDoc
 
 
 # 5×4 table after merge A1:D1: covered B1/C1/D1 drop; D2 remains (20 − 3 = 17).
-_MERGED_BANNER_NAMES = ["A1"] + [
-    "%s%d" % (col, row) for row in range(2, 6) for col in "ABCD"
-]
+_MERGED_BANNER_NAMES = ["A1"] + ["%s%d" % (col, row) for row in range(2, 6) for col in "ABCD"]
 
 
 class FakeTextTableElement:
@@ -162,12 +145,7 @@ class FakeParentTable(FakeTable):
 
 def _ctx(tables):
     undo_mgr = FakeUndoManager()
-    doc = SimpleNamespace(
-        getTextTables=lambda: FakeTables(tables),
-        getTextSections=lambda: SimpleNamespace(hasElements=lambda: False),
-        getRedlines=lambda: SimpleNamespace(getCount=lambda: 0, createEnumeration=lambda: FakeUnoEnum([])),
-        getUndoManager=lambda: undo_mgr,
-    )
+    doc = SimpleNamespace(getTextTables=lambda: FakeTables(tables), getTextSections=lambda: SimpleNamespace(hasElements=lambda: False), getRedlines=lambda: SimpleNamespace(getCount=lambda: 0, createEnumeration=lambda: FakeUnoEnum([])), getUndoManager=lambda: undo_mgr)
     return SimpleNamespace(doc=doc)
 
 
@@ -175,12 +153,7 @@ def _ctx(tables):
 
 
 def test_get_table_cells_optional_cell_one_address():
-    t = FakeTable(
-        5,
-        1,
-        cells={"A1": "Title", "D2": "Telèfon responsable"},
-        cell_names=_MERGED_BANNER_NAMES,
-    )
+    t = FakeTable(5, 1, cells={"A1": "Title", "D2": "Telèfon responsable"}, cell_names=_MERGED_BANNER_NAMES)
     res = TableGetCells().execute(_ctx({"T": t}), name="T", cell="D2")
     assert res["status"] == "ok"
     assert res["cell"] == "D2"
@@ -203,10 +176,7 @@ def test_nesting_top_level_table_does_not_walk_other_tables():
 
     exploding = FakeTable(2, 2, name="Other")
     exploding.getCellByName = explode
-    doc = SimpleNamespace(
-        getTextTables=lambda: FakeTables({"T": target, "Other": exploding}),
-        getText=lambda: body,
-    )
+    doc = SimpleNamespace(getTextTables=lambda: FakeTables({"T": target, "Other": exploding}), getText=lambda: body)
     ctx = SimpleNamespace(doc=doc)
     res = TableGetCells().execute(ctx, name="T", cell="A1")
     assert res["status"] == "ok"
@@ -237,13 +207,7 @@ def test_delete_top_level_table_does_not_walk_other_tables():
 
 def test_get_table_cells_optional_cell_on_host_cell():
     child = FakeTable(1, 1, cells={"A1": "INNER"}, name="Child")
-    parent = FakeParentTable(
-        2,
-        2,
-        cells={"B2": "CAPTIONINNER"},
-        nested_by_cell={"B2": [FakeParagraph("CAPTION"), FakeTextTableElement("Child")]},
-        name="Parent",
-    )
+    parent = FakeParentTable(2, 2, cells={"B2": "CAPTIONINNER"}, nested_by_cell={"B2": [FakeParagraph("CAPTION"), FakeTextTableElement("Child")]}, name="Parent")
     res = TableGetCells().execute(_ctx({"Parent": parent, "Child": child}), name="Parent", cell="B2")
     assert res["status"] == "ok"
     assert res["cells"] == {"B2": "CAPTION"}
@@ -272,25 +236,14 @@ def test_get_table_cells_reports_table_inside_frame_portion_as_nested():
     para = FakeParagraph("", portions=[FakePortion(TextFrame=frame, TextContent=None)])
     parent = FakeParentTable(2, 2, nested_by_cell={"B2": [para]})
     res = TableGetCells().execute(_ctx({"Parent": parent, "Child": child}), name="Child")
-    assert res["nesting"] == {
-        "is_nested": True,
-        "parent_table": "Parent",
-        "parent_cell": "B2",
-    }
+    assert res["nesting"] == {"is_nested": True, "parent_table": "Parent", "parent_cell": "B2"}
 
 
 def test_get_table_cells_reports_table_inside_frame_as_nested():
     child = FakeTable(1, 1)
-    parent = FakeParentTable(
-        2, 2,
-        nested_by_cell={"B2": [FakeTextFrame([FakeTextTableElement("Child")])]},
-    )
+    parent = FakeParentTable(2, 2, nested_by_cell={"B2": [FakeTextFrame([FakeTextTableElement("Child")])]})
     res = TableGetCells().execute(_ctx({"Parent": parent, "Child": child}), name="Child")
-    assert res["nesting"] == {
-        "is_nested": True,
-        "parent_table": "Parent",
-        "parent_cell": "B2",
-    }
+    assert res["nesting"] == {"is_nested": True, "parent_table": "Parent", "parent_cell": "B2"}
     listed = TableList().execute(_ctx({"Parent": parent, "Child": child}))
     by = {t["name"]: t for t in listed["tables"]}
     assert by["Parent"]["nested_in_cells"] == {"B2": ["Child"]}
@@ -303,17 +256,9 @@ def test_get_table_cells_triple_nest_reports_direct_parent():
     outer = FakeParentTable(2, 2, nested_by_cell={"B2": [FakeTextTableElement("Mid")]})
     ctx = _ctx({"Outer": outer, "Mid": mid, "Inner": inner})
     inner_res = TableGetCells().execute(ctx, name="Inner")
-    assert inner_res["nesting"] == {
-        "is_nested": True,
-        "parent_table": "Mid",
-        "parent_cell": "A1",
-    }
+    assert inner_res["nesting"] == {"is_nested": True, "parent_table": "Mid", "parent_cell": "A1"}
     mid_res = TableGetCells().execute(ctx, name="Mid")
-    assert mid_res["nesting"] == {
-        "is_nested": True,
-        "parent_table": "Outer",
-        "parent_cell": "B2",
-    }
+    assert mid_res["nesting"] == {"is_nested": True, "parent_table": "Outer", "parent_cell": "B2"}
     assert mid_res["nested_in_cells"] == {"A1": ["Inner"]}
     outer_res = TableGetCells().execute(ctx, name="Outer")
     assert outer_res["nesting"]["is_nested"] is False
@@ -334,19 +279,12 @@ def test_set_table_cell_host_rewrites_existing_paragraphs():
 
     para = FakeParagraph("old-caption")
     child = FakeTable(1, 1, name="Child")
-    parent = FakeParentTable(
-        2, 2,
-        nested_by_cell={"B2": [para, FakeTextTableElement("Child")]},
-        name="Parent",
-    )
+    parent = FakeParentTable(2, 2, nested_by_cell={"B2": [para, FakeTextTableElement("Child")]}, name="Parent")
     orig_get_cell = parent.getCellByName
 
     def _get_cell_with_cursor(name):
         cell = orig_get_cell(name)
-        cell.createTextCursorByRange = lambda _r: SimpleNamespace(
-            gotoRange=lambda _end, _expand: None,
-            para=para,
-        )
+        cell.createTextCursorByRange = lambda _r: SimpleNamespace(gotoRange=lambda _end, _expand: None, para=para)
         return cell
 
     parent.getCellByName = _get_cell_with_cursor
@@ -366,14 +304,8 @@ def test_set_table_cell_host_rewrites_existing_paragraphs():
 
 
 def test_set_cell_keeps_nested_table_in_frame():
-    parent = FakeParentTable(
-        2, 2,
-        cells={"B2": "host"},
-        nested_by_cell={"B2": [FakeTextFrame([FakeTextTableElement("Child")])]},
-    )
-    res = TableSetCell().execute(
-        _ctx({"Parent": parent, "Child": FakeTable(1, 1)}), name="Parent", cell="B2", text="caption"
-    )
+    parent = FakeParentTable(2, 2, cells={"B2": "host"}, nested_by_cell={"B2": [FakeTextFrame([FakeTextTableElement("Child")])]})
+    res = TableSetCell().execute(_ctx({"Parent": parent, "Child": FakeTable(1, 1)}), name="Parent", cell="B2", text="caption")
     assert res["status"] == "ok", res
     assert res["nested_tables"] == ["Child"]
     # Frame stays; a caption paragraph is inserted at the start.
@@ -387,8 +319,10 @@ def test_set_table_cell_out_of_bounds_lists_real_names():
 
 def test_set_table_cell_uno_failure_returns_clean_error():
     """A non-ValueError UNO failure BEFORE cell resolution reaches execute_safe as itself."""
+
     def boom():
         raise RuntimeError("uno exploded")
+
     ctx = SimpleNamespace(doc=SimpleNamespace(getTextTables=boom))
     res = TableSetCell().execute_safe(ctx, name="T", cell="A1", text="x")
     assert res["status"] == "error" and "uno exploded" in res["message"]
@@ -438,12 +372,7 @@ def test_writer_table_copy_layout_ignores_split_suffix_for_size():
 
 def test_hosted_in_band_scans_named_cells_not_range_cols():
     """Banner row separators are [] so column 0 spans the whole table and hosts D2's nested table."""
-    parent = FakeParentTable(
-        5,
-        1,
-        cell_names=_MERGED_BANNER_NAMES,
-        nested_by_cell={"D2": [FakeTextTableElement("Child")]},
-    )
+    parent = FakeParentTable(5, 1, cell_names=_MERGED_BANNER_NAMES, nested_by_cell={"D2": [FakeTextTableElement("Child")]})
     assert _hosted_in_band(parent, "row", 1) == ["Child"]
     assert _hosted_in_band(parent, "row", 0) == []
     assert _hosted_in_band(parent, "column", 0) == ["Child"]
@@ -451,12 +380,7 @@ def test_hosted_in_band_scans_named_cells_not_range_cols():
 
 def test_hosted_in_band_sees_nest_in_split_cell_name():
     """Row band includes split cell A1.1.1; column band refuses split-cell tables."""
-    parent = FakeParentTable(
-        2,
-        2,
-        cell_names=["A1", "A1.1.1", "B1", "A2", "B2"],
-        nested_by_cell={"A1.1.1": [FakeTextTableElement("Child")]},
-    )
+    parent = FakeParentTable(2, 2, cell_names=["A1", "A1.1.1", "B1", "A2", "B2"], nested_by_cell={"A1.1.1": [FakeTextTableElement("Child")]})
     assert _hosted_in_band(parent, "row", 0) == ["Child"]
     with pytest.raises(ValueError, match="split cells"):
         _hosted_in_band(parent, "column", 0)
@@ -475,9 +399,7 @@ def test_hosted_in_band_raises_on_a_failed_read() -> None:
 
 def test_delete_last_column_guard():
     t = FakeTable(2, 1)
-    res = ManageTableStructure().execute(
-        _ctx({"T": t}), action="delete", axis="column", name="T", index=0
-    )
+    res = ManageTableStructure().execute(_ctx({"T": t}), action="delete", axis="column", name="T", index=0)
     assert res["status"] == "error" and "last column" in res["message"]
     assert "table_delete" in res["message"]
 
@@ -509,14 +431,12 @@ def test_delete_row_refuses_nested_host(rows, cols, cell_names, nested_factory, 
 def test_insert_row_unaffected_by_nested_table():
     parent = FakeParentTable(2, 2, nested_by_cell={"B2": [FakeTextTableElement("Child")]})
     child = FakeTable(1, 1)
-    res = ManageTableStructure().execute(
-        _ctx({"Parent": parent, "Child": child}),
-        action="insert", axis="row", name="Parent", index=2,
-    )
+    res = ManageTableStructure().execute(_ctx({"Parent": parent, "Child": child}), action="insert", axis="row", name="Parent", index=2)
     assert res["status"] == "ok" and res["rows"] == 3
 
 
 # ---- rows / columns ---------------------------------------------------------
+
 
 def test_insert_row_appends_and_within_bounds():
     t = FakeTable(2, 2)
@@ -542,9 +462,7 @@ def test_delete_row_bounds_and_last_row_guard():
 
 
 def test_delete_row_out_of_range():
-    res = ManageTableStructure().execute(
-        _ctx({"T": FakeTable(3, 2)}), action="delete", axis="row", name="T", index=5
-    )
+    res = ManageTableStructure().execute(_ctx({"T": FakeTable(3, 2)}), action="delete", axis="row", name="T", index=5)
     assert res["status"] == "error"
 
 
@@ -587,6 +505,7 @@ def test_table_insert_parent_xor_cell_errors():
     assert only_parent["status"] == "error" and "cell" in only_parent["message"]
     only_cell = tool.execute(ctx, rows=1, columns=1, cell="B2")
     assert only_cell["status"] == "error" and "parent" in only_cell["message"]
+
 
 def test_table_insert_with_data_validates_dimensions():
     doc = FakeWriterDoc({})
@@ -643,6 +562,7 @@ def test_table_delete_requires_name():
 # ---- table_delete under change tracking --------------------------------------
 # With tracking on (review mode records every agent edit), table_delete
 # records redlines rather than silently removing the table via removeTextContent.
+
 
 class _TrackingCell:
     def __init__(self, table, cells, name):
@@ -702,10 +622,7 @@ class _TrackingDoc(FakeWriterDoc):
 
     def getRedlines(self):
         items = [SimpleNamespace(getPropertyValue=lambda k: "Delete") for _ in range(self.redlines)]
-        return SimpleNamespace(
-            getCount=lambda: self.redlines,
-            createEnumeration=lambda: FakeUnoEnum(items),
-        )
+        return SimpleNamespace(getCount=lambda: self.redlines, createEnumeration=lambda: FakeUnoEnum(items))
 
     def _select(self, target):
         self.selected.append(target)
@@ -716,18 +633,10 @@ class _TrackingDoc(FakeWriterDoc):
     def _get_view_cursor(self):
         if self._vc_table is None or self._vc_cell_name is None:
             return SimpleNamespace(TextTable=None, Cell=None)
-        return SimpleNamespace(
-            TextTable=self._vc_table,
-            Cell=SimpleNamespace(CellName=self._vc_cell_name),
-        )
+        return SimpleNamespace(TextTable=self._vc_table, Cell=SimpleNamespace(CellName=self._vc_cell_name))
 
     def getCurrentController(self):
-        return SimpleNamespace(
-            getSelection=lambda: self.previous_selection,
-            select=self._select,
-            getViewCursor=self._get_view_cursor,
-            getFrame=lambda: "frame",
-        )
+        return SimpleNamespace(getSelection=lambda: self.previous_selection, select=self._select, getViewCursor=self._get_view_cursor, getFrame=lambda: "frame")
 
     def dispatch(self, command):
         self.dispatched.append(command)
@@ -798,9 +707,7 @@ def test_tracked_delete_restores_selection_when_dispatch_fails():
     def fail_dispatch(name, ctx):
         raise RuntimeError("no dispatch")
 
-    failing_uno_ctx = SimpleNamespace(
-        ServiceManager=SimpleNamespace(createInstanceWithContext=fail_dispatch)
-    )
+    failing_uno_ctx = SimpleNamespace(ServiceManager=SimpleNamespace(createInstanceWithContext=fail_dispatch))
     table = _TrackingTable(2, 2, cells={"A1": "Item"}, name="T", anchor_text=FakeBodyText())
     doc = _TrackingDoc({"T": table})
     res = TableDelete().execute_safe(SimpleNamespace(doc=doc, ctx=failing_uno_ctx), name="T")
@@ -825,9 +732,7 @@ def test_tracked_delete_caret_did_not_land_refuses_without_dispatch():
     assert res_table["code"] == "TABLE_DELETE_NOT_TRACKABLE"
     assert doc.dispatched == []
 
-    res_row = ManageTableStructure().execute_safe(
-        SimpleNamespace(doc=doc, ctx=_uno_ctx_for(doc)), action="delete", axis="row", name="T", index=0
-    )
+    res_row = ManageTableStructure().execute_safe(SimpleNamespace(doc=doc, ctx=_uno_ctx_for(doc)), action="delete", axis="row", name="T", index=0)
     assert res_row["status"] == "error"
     assert res_row["code"] == "TABLE_DELETE_NOT_TRACKABLE"
     assert doc.dispatched == []
@@ -847,9 +752,7 @@ def test_record_table_deletions_accepts_a_bare_context():
 def test_record_table_deletions_removes_nested_via_body_text():
     body = FakeBodyText()
     child = FakeTable(1, 1, name="Child")  # getAnchor raises
-    parent = FakeParentTable(
-        2, 2, nested_by_cell={"B2": [FakeTextTableElement("Child")]}, name="Parent"
-    )
+    parent = FakeParentTable(2, 2, nested_by_cell={"B2": [FakeTextTableElement("Child")]}, name="Parent")
     orig_remove = body.removeTextContent
 
     def body_remove(t):
@@ -966,6 +869,7 @@ def test_table_list_skips_bad_table_and_reraises_disposal():
 
 def test_resolve_uno_context():
     from plugin.framework.uno_context import resolve_uno_context
+
     ctx = SimpleNamespace(ctx="CUSTOM_UNO_CTX")
     assert resolve_uno_context(ctx) == "CUSTOM_UNO_CTX"
 
@@ -1017,10 +921,7 @@ def test_split_cell_parts_out_of_range(parts):
 def test_merge_cells_reports_lo_refusal():
     class RefusingCursorTable(FakeTable):
         def createCursorByCellName(self, unused_cell_name):
-            return SimpleNamespace(
-                gotoCellByName=lambda unused_last, unused_expand: True,
-                mergeRange=lambda: False,
-            )
+            return SimpleNamespace(gotoCellByName=lambda unused_last, unused_expand: True, mergeRange=lambda: False)
 
     table = RefusingCursorTable(2, 2, name="LegacyTbl")
     ctx = SimpleNamespace(doc=FakeWriterDoc({"LegacyTbl": table}))
@@ -1053,12 +954,7 @@ def test_row_delete_refuses_tall_cell_with_hosted_content(para, expected_keyword
 
 
 def test_delete_column_merged_first_row_is_not_last_column():
-    names = [
-        "A1",
-        "A2", "B2", "C2", "D2",
-        "A3", "B3", "C3", "D3",
-        "A4", "B4", "C4", "D4",
-    ]
+    names = ["A1", "A2", "B2", "C2", "D2", "A3", "B3", "C3", "D3", "A4", "B4", "C4", "D4"]
     t = FakeTable(4, 1, cell_names=names, name="T")
     ctx = _ctx({"T": t})
     tool = ManageTableStructure()
@@ -1078,16 +974,10 @@ def test_delete_column_merged_first_row_is_not_last_column():
 
 
 def test_cell_content_crlf_empty_paragraphs_is_empty():
-    empty_cell = SimpleNamespace(
-        getString=lambda: "\r\n",
-        createEnumeration=lambda: FakeUnoEnum([FakeParagraph(), FakeParagraph()]),
-    )
+    empty_cell = SimpleNamespace(getString=lambda: "\r\n", createEnumeration=lambda: FakeUnoEnum([FakeParagraph(), FakeParagraph()]))
     assert _cell_content(empty_cell) is None
 
-    non_empty_cell = SimpleNamespace(
-        getString=lambda: "\r\nx",
-        createEnumeration=lambda: FakeUnoEnum([FakeParagraph(), FakeParagraph("x")]),
-    )
+    non_empty_cell = SimpleNamespace(getString=lambda: "\r\nx", createEnumeration=lambda: FakeUnoEnum([FakeParagraph(), FakeParagraph("x")]))
     assert _cell_content(non_empty_cell) == _TEXT_CONTENT
 
 
@@ -1099,10 +989,7 @@ def test_nesting_for_reads_parent_text_when_anchor_text_is_none():
         def getCellNames(self):
             raise AssertionError("cell walk should not run")
 
-    doc = SimpleNamespace(
-        getTextTables=lambda: FakeTables({"T": target, "Other": ExplodingTable()}),
-        getText=lambda: body,
-    )
+    doc = SimpleNamespace(getTextTables=lambda: FakeTables({"T": target, "Other": ExplodingTable()}), getText=lambda: body)
     res = TableGetCells().execute(SimpleNamespace(doc=doc), name="T", cell="A1")
     assert res["status"] == "ok"
     assert res["nesting"] == {"is_nested": False, "parent_table": None, "parent_cell": None}
@@ -1112,8 +999,6 @@ def test_insert_allows_row_at_0_when_only_b2_is_protected():
     body = FakeBodyText()
     table = FakeTable(2, 2, protected={"B2"}, name="T", anchor_text=body)
     doc = FakeWriterDoc({"T": table}, body=body)
-    res = ManageTableStructure().execute(
-        SimpleNamespace(doc=doc), action="insert", axis="row", name="T", index=0
-    )
+    res = ManageTableStructure().execute(SimpleNamespace(doc=doc), action="insert", axis="row", name="T", index=0)
     assert res["status"] == "ok"
     assert table.getRows().inserts == [(0, 1)]

@@ -20,14 +20,7 @@ import logging
 from typing import Any, Literal
 
 from plugin.framework.doc_type import is_impress
-from plugin.draw.bridge import (
-    DrawBridge,
-    PageExchangeRollbackError,
-    SlideMoveUnsupportedError,
-    notes_text,
-    page_size,
-    shape_text,
-)
+from plugin.draw.bridge import DrawBridge, PageExchangeRollbackError, SlideMoveUnsupportedError, notes_text, page_size, shape_text
 from plugin.draw.base import DRAW_AND_IMPRESS, DRAW_PAGE_PROPERTY, DRAW_REQUIRED_PAGE_PROPERTY
 from plugin.draw.layouts import apply_slide_layout, layout_id, unknown_layout_error
 from plugin.draw.masters import iter_masters
@@ -38,15 +31,7 @@ from plugin.framework.errors import is_disposal
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import uno_same
-from plugin.writer.search_options import (
-    DEFAULT_SEARCH_RESULTS,
-    MAX_SEARCH_HITS,
-    case_sensitive_param,
-    invalid_regex_tool_message,
-    resolve_case_sensitive,
-    search_results_cap_hint,
-    validate_regex_pattern,
-)
+from plugin.writer.search_options import DEFAULT_SEARCH_RESULTS, MAX_SEARCH_HITS, case_sensitive_param, invalid_regex_tool_message, resolve_case_sensitive, search_results_cap_hint, validate_regex_pattern
 from plugin.writer.shape_text_search import shape_text_hits
 
 log = logging.getLogger(__name__)
@@ -154,10 +139,7 @@ class AddSlide(ToolBase):
                     raise
                 cleanup_failed = True
                 log.debug("slide_add cleanup remove failed", exc_info=True)
-            return self._tool_error(
-                f"Failed to set layout or master on new slide: {exc}",
-                cleanup_failed=cleanup_failed,
-            )
+            return self._tool_error(f"Failed to set layout or master on new slide: {exc}", cleanup_failed=cleanup_failed)
 
         # A failed view switch is reported as view_switch_failed; active_page_index then comes from the controller.
         switched = bridge.set_current_page_index(landed) if switch_view else False
@@ -214,11 +196,7 @@ def page_entries(pages: Any) -> list[dict[str, Any]]:
 
 class ListPages(ToolBase):
     name: str | None = "slide_list"
-    description: str = (
-        "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). "
-        "Unnamed slides have LibreOffice's positional default 'pageN' "
-        "(N = 1-based position) and include default_name: true."
-    )
+    description: str = "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     uno_services: list[str] | None = DRAW_AND_IMPRESS
     doc_types: list[str] | None = ["draw", "impress"]
@@ -269,10 +247,7 @@ class ReadSlideText(ToolBase):
     """Read all text content from a slide plus speaker notes."""
 
     name: str | None = "slide_read_text"
-    description: str = (
-        "Read text from shapes on a slide (including grouped descendants and table cells as TSV) "
-        "and speaker notes. Returns structured text per shape or table."
-    )
+    description: str = "Read text from shapes on a slide (including grouped descendants and table cells as TSV) and speaker notes. Returns structured text per shape or table."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY}, "required": []}
     uno_services: list[str] | None = DRAW_AND_IMPRESS
     tier: str = "core"
@@ -281,10 +256,7 @@ class ReadSlideText(ToolBase):
         bridge = DrawBridge(ctx.doc)
         page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
 
-        texts = [
-            {"index": addr, "text": text, "shape_name": shape_name}
-            for addr, shape_name, text in iter_shape_text_units(page, table_mode="tsv")
-        ]
+        texts = [{"index": addr, "text": text, "shape_name": shape_name} for addr, shape_name, text in iter_shape_text_units(page, table_mode="tsv")]
 
         nt = notes_text(page)
         notes_str = "" if nt is None else nt
@@ -296,21 +268,14 @@ class SearchSlides(ToolBase):
     """Search shape text and speaker notes across Draw/Impress slides."""
 
     name: str | None = "slide_search"
-    description: str = (
-        "Search text in slide shapes (including grouped descendants and table cells) and speaker notes. "
-        "Each match reports the page, shape name, matched text, and shape index when available."
-    )
+    description: str = "Search text in slide shapes (including grouped descendants and table cells) and speaker notes. Each match reports the page, shape name, matched text, and shape index when available."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "pattern": {"type": "string", "description": "Search string or regex pattern."},
             "regex": {"type": "boolean", "default": False, "description": "Use regular expression."},
             "case_sensitive": case_sensitive_param(),
-            "max_results": {
-                "type": "integer",
-                "default": DEFAULT_SEARCH_RESULTS,
-                "description": "Maximum results to return. Must be a positive integer.",
-            },
+            "max_results": {"type": "integer", "default": DEFAULT_SEARCH_RESULTS, "description": "Maximum results to return. Must be a positive integer."},
         },
         "required": ["pattern"],
     }
@@ -370,13 +335,7 @@ class SearchSlides(ToolBase):
                     if total_count >= MAX_SEARCH_HITS or len(matches) >= max_results:
                         break
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "matches": matches,
-            "count": total_count,
-            "returned": len(matches),
-            "matched_case_sensitive": case_sensitive,
-        }
+        result: dict[str, Any] = {"status": "ok", "matches": matches, "count": total_count, "returned": len(matches), "matched_case_sensitive": case_sensitive}
         if len(matches) < total_count:
             result["hint"] = search_results_cap_hint(len(matches), total_count)
         return result
@@ -446,18 +405,8 @@ class DuplicateSlide(_SlideMutationTool):
 
 class MoveSlide(_SlideMutationTool):
     name: str | None = "slide_move"
-    description: str = (
-        "Moves the slide at from_page so it ends at to_page. "
-        "Returns the final slide order."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "from_page": page_index_param("The slide to move.", name="from_page"),
-            "to_page": page_index_param("The index the slide ends at.", name="to_page"),
-        },
-        "required": ["from_page", "to_page"],
-    }
+    description: str = "Moves the slide at from_page so it ends at to_page. Returns the final slide order."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"from_page": page_index_param("The slide to move.", name="from_page"), "to_page": page_index_param("The index the slide ends at.", name="to_page")}, "required": ["from_page", "to_page"]}
     tier: str = "core"
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -471,14 +420,7 @@ class MoveSlide(_SlideMutationTool):
             return self._tool_error(str(exc))
         if not ok:
             return self._tool_error("Could not move slide from %s to %s." % (from_page, to_page))
-        return {
-            "status": "ok",
-            "message": "Slide moved",
-            "from_page": from_page,
-            "to_page": to_page,
-            "pages": page_entries(bridge.get_pages()),
-            "active_page_index": bridge.get_active_page_index(),
-        }
+        return {"status": "ok", "message": "Slide moved", "from_page": from_page, "to_page": to_page, "pages": page_entries(bridge.get_pages()), "active_page_index": bridge.get_active_page_index()}
 
 
 class RenameSlide(_SlideMutationTool):
@@ -500,10 +442,7 @@ class RenameSlide(_SlideMutationTool):
         # compare against LibreOffice's API names so another unnamed slide counts as its pageN.
         for i in range(pages.getCount()):
             if i != page_idx and str(pages.getByIndex(i).Name or "").strip() == wanted.strip():
-                return self._tool_error(
-                    "Slide %d is already named %r; slide names must be unique." % (i, wanted.strip()),
-                    code="INVALID_PARAM",
-                )
+                return self._tool_error("Slide %d is already named %r; slide names must be unique." % (i, wanted.strip()), code="INVALID_PARAM")
         previous = str(page.Name or "")
         if not bridge.rename_slide(page_idx, wanted):
             return self._tool_error("Slide does not support renaming.")
@@ -515,9 +454,5 @@ class RenameSlide(_SlideMutationTool):
         if stored != wanted:
             bridge.rename_slide(page_idx, previous)
             kept = str(page.Name or "")
-            return self._tool_error(
-                "LibreOffice did not store the name %r (it stores %r instead; names starting with its default slide label such as 'Slide 3', or a slide's own default 'pageN', are not kept). The slide keeps the name %r."
-                % (wanted, stored, kept),
-                code="INVALID_PARAM",
-            )
+            return self._tool_error("LibreOffice did not store the name %r (it stores %r instead; names starting with its default slide label such as 'Slide 3', or a slide's own default 'pageN', are not kept). The slide keeps the name %r." % (wanted, stored, kept), code="INVALID_PARAM")
         return {"status": "ok", "message": "Slide renamed", "page": page_idx, "name": wanted, "active_page_index": bridge.get_active_page_index()}

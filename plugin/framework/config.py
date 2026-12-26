@@ -107,17 +107,12 @@ from plugin.framework import keystore
 # Debug/eval builds only; release OXTs omit the module, so the import is guarded.
 _get_eval_config_override: Callable[[str], int | None] | None = None
 try:
-    from plugin.framework.eval_config_overrides import (
-        get_eval_config_override as _get_eval_config_override,
-    )
+    from plugin.framework.eval_config_overrides import get_eval_config_override as _get_eval_config_override
 except ImportError:
     pass
 
 # Comment header written above the JSON object. Not a config key.
-CONFIG_SCHEMA_COMMENT = (
-    "// Only settings that differ from defaults are stored here.\n"
-    "// Full schema: https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md\n"
-)
+CONFIG_SCHEMA_COMMENT = "// Only settings that differ from defaults are stored here.\n// Full schema: https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md\n"
 
 _uno_mod: Any
 try:
@@ -227,10 +222,7 @@ def _backup_config_file(config_file_path: str) -> str | None:
     except OSError:
         entries = []
     candidates = [backup_path]
-    candidates.extend(
-        os.path.join(backup_dir, name)
-        for name in sorted(entry for entry in entries if entry.startswith(backup_base + "."))
-    )
+    candidates.extend(os.path.join(backup_dir, name) for name in sorted(entry for entry in entries if entry.startswith(backup_base + ".")))
     for cand_path in candidates:
         try:
             with open(cand_path, "rb") as f:
@@ -492,11 +484,7 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
         if stat_id is not None and stat_id == _cache.unreadable:
             _cache.mtime_last_checked = current_time
             if fail_on_unrepairable:
-                raise ConfigError(
-                    f"Could not read or parse {config_file_path}",
-                    code="CONFIG_INVALID_FORMAT",
-                    details={"path": config_file_path},
-                )
+                raise ConfigError(f"Could not read or parse {config_file_path}", code="CONFIG_INVALID_FORMAT", details={"path": config_file_path})
             return _cache.data or {}
 
         if _cache.data is not None and stat_id is not None and stat_id == _cache.stat_id and current_mtime != 0:
@@ -510,11 +498,7 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
             _remember_config_read_failure(config_file_path, stat_id)
             _cache.mtime_last_checked = current_time
             if fail_on_unrepairable:
-                raise ConfigError(
-                    f"Failed to read {config_file_path}: {e}",
-                    code="CONFIG_READ_ERROR",
-                    details={"path": config_file_path},
-                ) from e
+                raise ConfigError(f"Failed to read {config_file_path}: {e}", code="CONFIG_READ_ERROR", details={"path": config_file_path}) from e
             return _cache.data or {}
 
         data = parse_config_json_text(text)
@@ -526,11 +510,7 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
                 _remember_config_read_failure(config_file_path, stat_id)
                 _cache.mtime_last_checked = current_time
                 if fail_on_unrepairable:
-                    raise ConfigError(
-                        f"Invalid JSON in {config_file_path} could not be repaired",
-                        code="CONFIG_INVALID_FORMAT",
-                        details={"path": config_file_path, "backup_path": backup_path},
-                    )
+                    raise ConfigError(f"Invalid JSON in {config_file_path} could not be repaired", code="CONFIG_INVALID_FORMAT", details={"path": config_file_path, "backup_path": backup_path})
                 log.warning("Invalid JSON in %s could not be auto-repaired (backup: %s)", config_file_path, backup_path or "none")
                 return _cache.data or {}
             log.info("Auto-repaired invalid JSON in %s (backup: %s)", config_file_path, backup_path)
@@ -588,9 +568,7 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
         if isinstance(raw_gm, str) and raw_gm.strip():
             raw_ep = str(data.get("endpoint") or "").strip()
             ep_base = raw_ep or str(_config_schema.resolve_default("endpoint") or "").strip()
-            validated_ep = _config_schema.validate(
-                {"endpoint": ep_base, "is_openwebui": _config_schema.as_bool(data.get("is_openwebui", False))}
-            )["endpoint"]
+            validated_ep = _config_schema.validate({"endpoint": ep_base, "is_openwebui": _config_schema.as_bool(data.get("is_openwebui", False))})["endpoint"]
             ep_norm = normalize_endpoint_url(validated_ep)
             if ep_norm:
                 data["doc.grammar_proofreader_model"] = {ep_norm: raw_gm.strip()}
@@ -675,11 +653,7 @@ def get_config_dict() -> dict[str, Any]:
     return merged
 
 
-def _emit_pending(
-    effective: list[tuple[str, Any, Any]],
-    *,
-    event_key: str | None = None,
-) -> None:
+def _emit_pending(effective: list[tuple[str, Any, Any]], *, event_key: str | None = None) -> None:
     """Build and emit one config:changed.
 
     The write helpers (``save()``, ``update_config_mapping()``, and
@@ -693,21 +667,9 @@ def _emit_pending(
     if len(effective) == 1:
         changed, value, previous = effective[0]
         emit_key = event_key or changed
-        payload: dict[str, Any] = {
-            "key": emit_key,
-            "value": value,
-            "old_value": previous,
-            "ctx": ctx,
-            "keys": (emit_key,),
-        }
+        payload: dict[str, Any] = {"key": emit_key, "value": value, "old_value": previous, "ctx": ctx, "keys": (emit_key,)}
     else:
-        payload = {
-            "key": "",
-            "keys": keys,
-            "value": None,
-            "old_value": None,
-            "ctx": ctx,
-        }
+        payload = {"key": "", "keys": keys, "value": None, "old_value": None, "ctx": ctx}
     get_event_bus().emit("config:changed", **payload)
 
 
@@ -717,11 +679,7 @@ def _without_defaults(validated: dict[str, Any]) -> dict[str, Any]:
 
 def is_secret_patch_key(key: str) -> bool:
     """True when *key* routes secret values through the OS keystore."""
-    return (
-        key == _config_schema.API_KEYS_BY_ENDPOINT_KEY
-        or _config_schema.is_secret_config_key(key)
-        or key in _config_schema.SECRET_ENTRY_FIELDS
-    )
+    return key == _config_schema.API_KEYS_BY_ENDPOINT_KEY or _config_schema.is_secret_config_key(key) or key in _config_schema.SECRET_ENTRY_FIELDS
 
 
 def _resolve_secret_patch(snapshot: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
@@ -968,16 +926,8 @@ def _migrate_endpoint_keys(data: dict[str, Any]) -> None:
         for k, v in raw_keys.items():
             k_str = str(k)
             has_upper_host = any(ch.isupper() for part in k_str.split("/", 3)[:3] for ch in part)
-            target_k = (
-                normalize_endpoint_url(k_str) or k_str
-                if (has_upper_host and not keystore.is_ref(v))
-                else k_str
-            )
-            existing_empty = (
-                target_k in out_keys
-                and isinstance(out_keys[target_k], str)
-                and not out_keys[target_k].strip()
-            )
+            target_k = normalize_endpoint_url(k_str) or k_str if (has_upper_host and not keystore.is_ref(v)) else k_str
+            existing_empty = target_k in out_keys and isinstance(out_keys[target_k], str) and not out_keys[target_k].strip()
             incoming_nonempty = isinstance(v, str) and bool(v.strip())
             if target_k not in out_keys or (existing_empty and incoming_nonempty):
                 out_keys[target_k] = v
@@ -988,9 +938,7 @@ def _migrate_endpoint_keys(data: dict[str, Any]) -> None:
             data[dict_key] = _normalize_endpoint_dict_keys(data[dict_key])
 
     if isinstance(data.get("endpoint_lru"), list):
-        data["endpoint_lru"] = list(
-            dict.fromkeys(u for u in (normalize_endpoint_url(x) for x in data["endpoint_lru"]) if u)
-        )
+        data["endpoint_lru"] = list(dict.fromkeys(u for u in (normalize_endpoint_url(x) for x in data["endpoint_lru"]) if u))
 
     for k in list(data.keys()):
         if "@" not in k:
@@ -1197,14 +1145,7 @@ def migrate_secrets_to_keystore() -> None:
             entries = get_config(key)
             if not isinstance(entries, dict):
                 continue
-            if any(
-                isinstance(entry, dict)
-                and isinstance(entry.get(field), str)
-                and bool(entry.get(field))
-                and not keystore.is_ref(entry.get(field))
-                for entry in entries.values()
-                for field in fields
-            ):
+            if any(isinstance(entry, dict) and isinstance(entry.get(field), str) and bool(entry.get(field)) and not keystore.is_ref(entry.get(field)) for entry in entries.values() for field in fields):
                 patch[key] = entries
         if patch:
             effective = _commit_save(get_config_file_path(), patch)

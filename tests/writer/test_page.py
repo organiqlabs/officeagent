@@ -33,12 +33,7 @@ def test_get_page_style_properties_without_header_or_footer():
 
     void_when_off = {"HeaderHeight", "FooterHeight", "HeaderBodyDistance", "FooterBodyDistance"}
     style = MagicMock()
-    style.getPropertyValue.side_effect = lambda name: (
-        None if name in void_when_off
-        else False if name.endswith("IsOn")
-        else MagicMock(value="ALL") if name == "PageStyleLayout"
-        else 2000
-    )
+    style.getPropertyValue.side_effect = lambda name: (None if name in void_when_off else False if name.endswith("IsOn") else MagicMock(value="ALL") if name == "PageStyleLayout" else 2000)
     doc = MagicMock()
     doc.getStyleFamilies.return_value.getByName.return_value.getByName.return_value = style
 
@@ -168,18 +163,9 @@ def test_get_header_propagates_export_error_and_disposal():
     text_obj = MagicMock()
     doc, _style = _page_style_doc(text_obj)
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    with (
-        patch("plugin.writer.page.xtext_to_content", side_effect=ToolExecutionError("Could not read the document: boom")),
-        pytest.raises(ToolExecutionError, match="boom"),
-    ):
+    with patch("plugin.writer.page.xtext_to_content", side_effect=ToolExecutionError("Could not read the document: boom")), pytest.raises(ToolExecutionError, match="boom"):
         PageGetHeaderFooterText().execute(ctx, style="Standard", region="header", include_images=True)
-    with (
-        patch(
-            "plugin.writer.page.xtext_to_content",
-            side_effect=DocumentDisposedError("closed", object_type="document"),
-        ),
-        pytest.raises(DocumentDisposedError),
-    ):
+    with patch("plugin.writer.page.xtext_to_content", side_effect=DocumentDisposedError("closed", object_type="document")), pytest.raises(DocumentDisposedError):
         PageGetHeaderFooterText().execute(ctx, style="Standard", region="header", include_images=True)
 
 
@@ -193,9 +179,7 @@ def test_set_header_footer_text_warns_when_turning_the_region_on_clears_undo():
     style.getPropertyValue.side_effect = lambda n: False if n.endswith("IsOn") else (500 if "Height" in n else text_obj)
 
     with patch("plugin.writer.page.replace_xtext_with_html", return_value=write_report.WriteReport()):
-        res = PageSetHeaderFooterText().execute(
-            TestingFactory.create_context(doc=doc, doc_type="writer"),
-            style="Standard", region="header", content="<p>Header</p>")
+        res = PageSetHeaderFooterText().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", region="header", content="<p>Header</p>")
 
     assert res["status"] == "ok", res
     style.setPropertyValue.assert_any_call("HeaderIsOn", True)
@@ -207,12 +191,7 @@ def test_scan_region_warns_when_portion_cap_is_hit(monkeypatch):
     from plugin.writer import page as pg
 
     text_obj = MagicMock()
-    text_obj.createEnumeration.side_effect = lambda: _enum_of([
-        _paragraph([
-            _portion("TextField", _page_number_field()),
-            _portion("TextField", _page_number_field()),
-        ]),
-    ])
+    text_obj.createEnumeration.side_effect = lambda: _enum_of([_paragraph([_portion("TextField", _page_number_field()), _portion("TextField", _page_number_field())])])
     doc = MagicMock()
     doc.getDrawPage.return_value.getCount.return_value = 0
     monkeypatch.setattr(pg, "_SCAN_PORTION_LIMIT", 1)
@@ -234,9 +213,7 @@ def test_get_header_footer_surfaces_walk_cap_warning(monkeypatch):
     doc, _style = _page_style_doc(text_obj)
     monkeypatch.setattr(pg, "_SCAN_PORTION_LIMIT", 1)
     with patch("plugin.writer.page.xtext_to_content", return_value="<p>plain</p>"):
-        res = PageGetHeaderFooterText().execute(
-            TestingFactory.create_context(doc=doc, doc_type="writer"),
-            style="Standard", region="header", include_images=True)
+        res = PageGetHeaderFooterText().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", region="header", include_images=True)
 
     assert res["status"] == "ok"
     assert "cap 1" in res["warning"]
@@ -271,9 +248,7 @@ def test_set_page_style_properties_writes_first_is_shared():
     page_styles.hasByName.return_value = True
     page_styles.getByName.return_value = style
 
-    res = PageSetStyleProperties().execute(
-        TestingFactory.create_context(doc=doc, doc_type="writer"),
-        style="Standard", first_is_shared=False)
+    res = PageSetStyleProperties().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", first_is_shared=False)
 
     assert res["status"] == "ok"
     assert "first_is_shared" in res["updated"]
@@ -310,9 +285,7 @@ def test_region_holds_content_sees_text_fields_images_and_tables():
 
     field_obj = MagicMock()
     field_obj.getString.return_value = ""
-    field_obj.createEnumeration.side_effect = lambda: _enum_of([
-        _paragraph([_portion("TextField", _page_number_field())]),
-    ])
+    field_obj.createEnumeration.side_effect = lambda: _enum_of([_paragraph([_portion("TextField", _page_number_field())])])
     doc_f, _style_f = _page_style_doc(field_obj)
     assert _region_holds_content(doc_f, field_obj) is True
 
@@ -337,9 +310,7 @@ def test_set_style_properties_refuses_footer_off_while_logo_remains():
     text_obj.createEnumeration.side_effect = lambda: _enum_of([_paragraph([_portion("Frame")])])
     doc, style = _page_style_doc(text_obj, shapes=[_logo_anchored_in(text_obj)])
 
-    res = PageSetStyleProperties().execute(
-        TestingFactory.create_context(doc=doc, doc_type="writer"),
-        style="Standard", footer_is_on=False)
+    res = PageSetStyleProperties().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", footer_is_on=False)
 
     assert res["status"] == "error"
     assert "footer" in res["message"]
@@ -358,9 +329,7 @@ def test_set_style_properties_refuses_header_off_when_read_fails(broken):
     else:
         doc.getDrawPage.side_effect = RuntimeError("bridge hiccup")
 
-    res = PageSetStyleProperties().execute(
-        TestingFactory.create_context(doc=doc, doc_type="writer"),
-        style="Standard", header_is_on=False)
+    res = PageSetStyleProperties().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", header_is_on=False)
 
     assert res["status"] == "error"
     assert "Cannot turn the header off" in res["message"]
@@ -468,6 +437,7 @@ def test_disable_ignores_stale_first_page_mirror_when_shared():
 
 # ---- D5: page break happy paths + last-paragraph edge ------------------------
 
+
 def _pagebreak_doc(found_next=True):
     doc = MagicMock()
     found = MagicMock()
@@ -481,13 +451,8 @@ def _pagebreak_doc(found_next=True):
 
 # ---- D5: insert_page_break anchored -----------------------------------------
 
-@pytest.mark.parametrize(
-    "extra",
-    [
-        pytest.param({}, id="plain"),
-        pytest.param({"page_style": "Nope", "restart_page_number": 1}, id="with_page_style"),
-    ],
-)
+
+@pytest.mark.parametrize("extra", [pytest.param({}, id="plain"), pytest.param({"page_style": "Nope", "restart_page_number": 1}, id="with_page_style")])
 def test_page_break_both_anchors_rejected(extra):
     from plugin.writer.page import PageInsertBreak
 
@@ -499,6 +464,7 @@ def test_page_break_both_anchors_rejected(extra):
 
 def test_page_break_anchor_not_found():
     from plugin.writer.page import PageInsertBreak
+
     doc = MagicMock()
     doc.getDrawPage.return_value = None
     doc.findFirst.return_value = None
@@ -510,6 +476,7 @@ def test_page_break_anchor_not_found():
 
 def test_page_break_anchor_occurrence_out_of_range():
     from plugin.writer.page import PageInsertBreak
+
     doc = MagicMock()
     m1 = MagicMock()
     doc.findFirst.return_value = m1
@@ -534,12 +501,7 @@ def test_page_break_restart_without_page_style_errors():
     from plugin.writer.page import PageInsertBreak
 
     doc, para = _pagebreak_doc()
-    res = PageInsertBreak().execute(
-        SimpleNamespace(doc=doc),
-        before_text="Assinaturas",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = PageInsertBreak().execute(SimpleNamespace(doc=doc), before_text="Assinaturas", restart_page_number=1, occurrence=0)
     assert res["status"] == "error"
     assert res["message"] == "restart_page_number requires page_style."
     para.setPropertyValue.assert_not_called()
@@ -554,24 +516,13 @@ def test_page_break_restart_rejects_non_positive():
     for val in (0, -1, 32768):
         doc, para = _pagebreak_doc()
         _attach_page_styles(doc, {"Annex"})
-        res = PageInsertBreak().execute(
-            SimpleNamespace(doc=doc),
-            before_text="Assinaturas",
-            page_style="Annex",
-            restart_page_number=val,
-            occurrence=0,
-        )
+        res = PageInsertBreak().execute(SimpleNamespace(doc=doc), before_text="Assinaturas", page_style="Annex", restart_page_number=val, occurrence=0)
         assert res["status"] == "error"
         assert res["message"] == "restart_page_number must be an integer from 1 to 32767."
         para.setPropertyValue.assert_not_called()
 
     for bad_type in (True, 1.5, "abc"):
-        prep = prepare_tool_call(
-            PageInsertBreak(),
-            SimpleNamespace(doc_type="writer"),
-            "page_insert_break",
-            {"before_text": "Assinaturas", "page_style": "Annex", "restart_page_number": bad_type},
-        )
+        prep = prepare_tool_call(PageInsertBreak(), SimpleNamespace(doc_type="writer"), "page_insert_break", {"before_text": "Assinaturas", "page_style": "Annex", "restart_page_number": bad_type})
         assert prep.error is not None
         assert prep.error["code"] == "VALIDATION_ERROR"
 
@@ -580,12 +531,7 @@ def test_page_break_page_style_must_be_a_string():
     from plugin.framework.tool import prepare_tool_call
     from plugin.writer.page import PageInsertBreak
 
-    prep = prepare_tool_call(
-        PageInsertBreak(),
-        SimpleNamespace(doc_type="writer"),
-        "page_insert_break",
-        {"before_text": "Assinaturas", "page_style": ["Annex"]},
-    )
+    prep = prepare_tool_call(PageInsertBreak(), SimpleNamespace(doc_type="writer"), "page_insert_break", {"before_text": "Assinaturas", "page_style": ["Annex"]})
     assert prep.error is not None
     assert prep.error["code"] == "VALIDATION_ERROR"
 
@@ -594,13 +540,7 @@ def test_page_break_empty_style_with_restart_does_not_resolve():
     from plugin.writer.page import PageInsertBreak
 
     doc, para = _pagebreak_doc()
-    res = PageInsertBreak().execute(
-        SimpleNamespace(doc=doc),
-        before_text="Assinaturas",
-        page_style="",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = PageInsertBreak().execute(SimpleNamespace(doc=doc), before_text="Assinaturas", page_style="", restart_page_number=1, occurrence=0)
     assert res["status"] == "error"
     assert res["message"] == "restart_page_number requires page_style."
     doc.getStyleFamilies.assert_not_called()
@@ -623,10 +563,7 @@ def test_region_graphics_report_counts_and_skips():
     dest_g.supportsService.return_value = True
     doc = MagicMock()
 
-    with patch(
-        "plugin.writer.page._region_shapes",
-        side_effect=[([(g1, MagicMock()), (g2, MagicMock()), (frame, MagicMock())], False), ([(dest_g, MagicMock())], False)],
-    ):
+    with patch("plugin.writer.page._region_shapes", side_effect=[([(g1, MagicMock()), (g2, MagicMock()), (frame, MagicMock())], False), ([(dest_g, MagicMock())], False)]):
         copied, skipped = _region_graphics_report(doc, src, dest)
 
     assert copied == 1
@@ -711,15 +648,9 @@ def _replace(doc, **kwargs):
 def test_replace_header_footer_rejects_bad_args():
     doc = MagicMock()
     tool = PageReplaceHeaderFooterText()
-    both = tool.execute(
-        SimpleNamespace(doc=doc), style="Standard", region="footer", old_content="Annex", content="A",
-        occurrence=1, all_matches=True,
-    )
+    both = tool.execute(SimpleNamespace(doc=doc), style="Standard", region="footer", old_content="Annex", content="A", occurrence=1, all_matches=True)
     assert both["status"] == "error" and "all_matches" in both["message"]
-    neg = tool.execute(
-        SimpleNamespace(doc=doc), style="Standard", region="footer", old_content="Annex", content="A",
-        occurrence=-1, all_matches=False,
-    )
+    neg = tool.execute(SimpleNamespace(doc=doc), style="Standard", region="footer", old_content="Annex", content="A", occurrence=-1, all_matches=False)
     assert neg["status"] == "error" and "occurrence must be a non-negative integer." in neg["message"]
     empty = tool.execute(SimpleNamespace(doc=doc), style="Standard", region="footer", old_content="", content="A", all_matches=False)
     assert empty["status"] == "error" and "old_content" in empty["message"]
@@ -845,6 +776,7 @@ def test_replace_header_footer_refused_write_is_not_reported_as_written():
 
 def test_mm_to_hmm_rounds():
     from plugin.writer.page import _mm_to_hmm
+
     assert _mm_to_hmm(2.3) == 230
     assert _mm_to_hmm(0) == 0
     with pytest.raises((TypeError, ValueError)):
@@ -855,11 +787,14 @@ def test_mm_to_hmm_rounds():
 
 def test_set_page_style_stops_and_reports_updated():
     from plugin.writer.page import PageSetStyleProperties
+
     doc = MagicMock()
     style = MagicMock()
+
     def set_prop(prop, val):
         if prop == "Height":
             raise RuntimeError("Height failed")
+
     style.setPropertyValue.side_effect = set_prop
     doc.getStyleFamilies().getByName().getByName.return_value = style
     ctx = SimpleNamespace(doc=doc)
@@ -873,6 +808,7 @@ def test_set_page_style_stops_and_reports_updated():
 
 def test_set_page_style_bad_mm_writes_nothing():
     from plugin.writer.page import PageSetStyleProperties
+
     doc = MagicMock()
     style = MagicMock()
     doc.getStyleFamilies().getByName().getByName.return_value = style
@@ -906,8 +842,10 @@ def test_page_style_layout_read_and_write():
 
 def test_register_paragraph_style_missing_still_reads():
     from plugin.writer.page import get_page_style_properties
+
     doc = MagicMock()
     style = MagicMock()
+
     def get_prop(prop):
         if prop == "RegisterParagraphStyle":
             raise RuntimeError("property missing")
@@ -916,6 +854,7 @@ def test_register_paragraph_style_missing_still_reads():
         if prop == "PageStyleLayout":
             return MagicMock(value="ALL")
         return None
+
     style.getPropertyValue.side_effect = get_prop
     doc.getStyleFamilies().getByName().getByName.return_value = style
 
@@ -927,6 +866,7 @@ def test_register_paragraph_style_missing_still_reads():
 
 def test_set_header_rolls_back_enable_when_import_fails():
     from plugin.writer.page import PageSetHeaderFooterText
+
     doc = MagicMock()
     style = MagicMock()
     style.getPropertyValue.side_effect = lambda prop: False if prop == "HeaderIsOn" else MagicMock()
@@ -942,18 +882,9 @@ def test_set_header_rolls_back_enable_when_import_fails():
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "expected_param"),
-    [
-        ({"column_count": 0}, "column_count"),
-        ({"column_count": 100}, "column_count"),
-        ({"column_count": 2, "spacing_mm": -1}, "spacing_mm"),
-        ({"column_count": 2, "spacing_mm": float("nan")}, "spacing_mm"),
-        ({"column_count": 2, "spacing_mm": float("inf")}, "spacing_mm"),
-    ],
+    ("kwargs", "expected_param"), [({"column_count": 0}, "column_count"), ({"column_count": 100}, "column_count"), ({"column_count": 2, "spacing_mm": -1}, "spacing_mm"), ({"column_count": 2, "spacing_mm": float("nan")}, "spacing_mm"), ({"column_count": 2, "spacing_mm": float("inf")}, "spacing_mm")]
 )
-def test_page_set_columns_rejects_bad_values_before_touching_doc(
-    kwargs: dict[str, object], expected_param: str
-) -> None:
+def test_page_set_columns_rejects_bad_values_before_touching_doc(kwargs: dict[str, object], expected_param: str) -> None:
     doc = MagicMock()
     ctx = SimpleNamespace(doc=doc)
 
@@ -980,6 +911,7 @@ def test_page_set_columns_accepts_cap() -> None:
 
 def test_get_columns_marks_relative_width():
     from plugin.writer.page import PageGetColumns
+
     doc = MagicMock()
     style = MagicMock()
     text_columns = MagicMock()
@@ -998,6 +930,7 @@ def test_get_columns_marks_relative_width():
 
 def test_anchor_point_on_first_character_blocks():
     from plugin.writer.page import _anchor_point_in_match
+
     text = MagicMock()
     p0 = MagicMock()
     p2 = MagicMock()
@@ -1008,33 +941,39 @@ def test_anchor_point_on_first_character_blocks():
     anchor = MagicMock()
     # Case 1: anchor is on the first character (p0)
     anchor.getStart.return_value = p0
+
     def cmp_first(left, right):
         if left == p0 and right == p0:
             return 0
         if left == p0 and right == p2:
             return 1
         return 0
+
     text.compareRegionStarts.side_effect = cmp_first
     assert _anchor_point_in_match(text, anchor, cursor) is True
 
     # Case 2: anchor is on the match end (p2)
     anchor.getStart.return_value = p2
+
     def cmp_end(left, right):
         if left == p2 and right == p2:
             return 0
         if left == p2 and right == p0:
             return -1
         return 0
+
     text.compareRegionStarts.side_effect = cmp_end
     assert _anchor_point_in_match(text, anchor, cursor) is False
 
     # Case 3: anchor is strictly before the match
     p_before = MagicMock()
     anchor.getStart.return_value = p_before
+
     def cmp_before(left, right):
         if left == p_before and right == p0:
             return 1
         return 0
+
     text.compareRegionStarts.side_effect = cmp_before
     assert _anchor_point_in_match(text, anchor, cursor) is False
 
@@ -1079,13 +1018,7 @@ def test_page_break_page_style_in_table_cell_still_errors():
     doc, para = _pagebreak_doc()
     _attach_page_styles(doc, {"Annex"})
     para.getPropertyValue.side_effect = lambda prop: object() if prop == "TextTable" else None
-    res = PageInsertBreak().execute(
-        SimpleNamespace(doc=doc),
-        before_text="Anchor",
-        page_style="Annex",
-        restart_page_number=1,
-        occurrence=0,
-    )
+    res = PageInsertBreak().execute(SimpleNamespace(doc=doc), before_text="Anchor", page_style="Annex", restart_page_number=1, occurrence=0)
     assert res["status"] == "error"
     assert "table cell" in res["message"]
     para.setPropertyValue.assert_not_called()
@@ -1186,9 +1119,7 @@ def test_replace_reports_disposed_instead_of_region_off():
 
     style.getPropertyValue.side_effect = props
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    res = PageReplaceHeaderFooterText().execute_safe(
-        ctx, style="Standard", region="footer", old_content="a", content="b", all_matches=False
-    )
+    res = PageReplaceHeaderFooterText().execute_safe(ctx, style="Standard", region="footer", old_content="a", content="b", all_matches=False)
     assert res["status"] == "error"
     assert res["code"] == "DOCUMENT_DISPOSED"
     assert "is off" not in res["message"]
@@ -1204,9 +1135,7 @@ def test_replace_refuses_when_draw_page_unreadable():
     seen = _cursors_for(text_obj, "Annex")
     doc.getDrawPage.side_effect = RuntimeError("bridge hiccup")
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    res = PageReplaceHeaderFooterText().execute_safe(
-        ctx, style="Standard", region="footer", old_content="Annex", content="B", all_matches=False
-    )
+    res = PageReplaceHeaderFooterText().execute_safe(ctx, style="Standard", region="footer", old_content="Annex", content="B", all_matches=False)
     assert res["status"] == "error"
     assert res["code"] == "TOOL_EXECUTION_ERROR"
     assert seen and all(c.written is None for c in seen)
@@ -1244,9 +1173,7 @@ def test_copy_page_style_unreadable_region_copies_as_empty_and_disposal_raises()
 
     src_text = MagicMock()
     src_text.getString.return_value = ""
-    src_text.createEnumeration.side_effect = lambda: _enum_of(
-        [_paragraph([_portion("TextField", field=_page_number_field())])]
-    )
+    src_text.createEnumeration.side_effect = lambda: _enum_of([_paragraph([_portion("TextField", field=_page_number_field())])])
 
     dest_text = MagicMock()
     dest_text.getString.return_value = ""
@@ -1283,8 +1210,7 @@ def test_copy_page_style_unreadable_region_copies_as_empty_and_disposal_raises()
     doc.getStyleFamilies.return_value.getByName.return_value = family
     doc.createInstance.return_value = clone
 
-    with patch("plugin.writer.page.copy_direct_style_properties", return_value=([], [])), \
-         patch("plugin.writer.page.copy_flow_into_xtext") as mock_flow:
+    with patch("plugin.writer.page.copy_direct_style_properties", return_value=([], [])), patch("plugin.writer.page.copy_flow_into_xtext") as mock_flow:
         doc.getDrawPage.side_effect = RuntimeError("bridge hiccup")
         res = copy_page_style(doc, "Src", "Dst")
         assert res["shapes_copied"] == 0
@@ -1318,11 +1244,7 @@ def test_page_set_header_footer_text_flags_layout_change_only():
     doc.getStyleFamilies.return_value.getByName.return_value = family
 
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    with (
-        patch("plugin.writer.page.replace_xtext_with_html", return_value=MagicMock(style_skips=[])),
-        patch("plugin.writer.page.attach_write_report", side_effect=lambda r, _rep: r),
-        patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"),
-    ):
+    with patch("plugin.writer.page.replace_xtext_with_html", return_value=MagicMock(style_skips=[])), patch("plugin.writer.page.attach_write_report", side_effect=lambda r, _rep: r), patch("plugin.writer.recorded_edit.get_agent_edit_review_mode", return_value="off"):
         first = PageSetHeaderFooterText().execute(ctx, style="Standard", region="header", content="<p>H1</p>")
         second = PageSetHeaderFooterText().execute(ctx, style="Standard", region="header", content="<p>H2</p>")
 
@@ -1435,10 +1357,7 @@ def test_set_header_footer_keeps_error_code():
 
     doc, _style = _page_style_doc(MagicMock())
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    with patch(
-        "plugin.writer.page.replace_xtext_with_html",
-        side_effect=ToolExecutionError("bad table", code="TABLE_INSERT_FAILED"),
-    ):
+    with patch("plugin.writer.page.replace_xtext_with_html", side_effect=ToolExecutionError("bad table", code="TABLE_INSERT_FAILED")):
         res = PageSetHeaderFooterText().execute(ctx, style="Standard", region="header", content="<p>x</p>")
     assert res["status"] == "error"
     assert res["code"] == "TABLE_INSERT_FAILED"
@@ -1502,12 +1421,7 @@ def test_page_set_style_properties_invalid_back_color_writes_nothing():
 
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
     tool = PageSetStyleProperties()
-    prepared = prepare_tool_call(
-        tool,
-        ctx,
-        "page_set_style_properties",
-        {"style": "Standard", "width_mm": 210, "back_color": "notacolor"},
-    )
+    prepared = prepare_tool_call(tool, ctx, "page_set_style_properties", {"style": "Standard", "width_mm": 210, "back_color": "notacolor"})
     assert prepared.error is None, prepared.error
     with pytest.raises(ToolExecutionError) as exc_info:
         tool.execute(ctx, **prepared.kwargs)
@@ -1518,10 +1432,7 @@ def test_page_set_style_properties_invalid_back_color_writes_nothing():
 
 def _cursor_portion(kind: str, text: str = "", *, is_start: bool = False, start: int = 0):
     p = MagicMock()
-    p.getPropertyValue.side_effect = lambda name: (
-        kind if name == "TextPortionType"
-        else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start))
-    )
+    p.getPropertyValue.side_effect = lambda name: (kind if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start)))
     p.getString.return_value = text
     p.getStart.return_value = start
     return p
@@ -1541,38 +1452,21 @@ def test_replace_header_footer_skips_struck_portions():
     from plugin.writer.page import _find_region_matches
 
     # Case 1: live "Annex ", struck "Annex", live " Annex" in one paragraph, driven through the tool.
-    portions = [
-        _cursor_portion("Text", "Annex ", start=0),
-        _cursor_portion("Redline", is_start=True),
-        _cursor_portion("Text", "Annex", start=6),
-        _cursor_portion("Redline", is_start=False),
-        _cursor_portion("Text", " Annex", start=11),
-    ]
+    portions = [_cursor_portion("Text", "Annex ", start=0), _cursor_portion("Redline", is_start=True), _cursor_portion("Text", "Annex", start=6), _cursor_portion("Redline", is_start=False), _cursor_portion("Text", " Annex", start=11)]
     hay = "Annex Annex Annex"
     doc, text_obj = _replace_doc(portions, hay=hay)
     seen = _cursors_for(text_obj, hay)
     res = _replace(doc, old_content="Annex", content="Appendix", all_matches=True)
     assert res["status"] == "ok" and res["replaced_count"] == 2
-    assert [(c.anchor, c.pos, c.written) for c in seen] == [
-        (0, 5, "Appendix"),
-        (12, 17, "Appendix"),
-    ]
+    assert [(c.anchor, c.pos, c.written) for c in seen] == [(0, 5, "Appendix"), (12, 17, "Appendix")]
 
     # Case 2: deletion opens in paragraph 1 and closes in paragraph 2.
     doc2 = MagicMock()
     doc2.getRedlines.return_value.hasElements.return_value = False
     p2a_first = _cursor_portion("Text", "Annex ", start=0)
-    p2a = _cursor_para([
-        p2a_first,
-        _cursor_portion("Redline", is_start=True),
-        _cursor_portion("Text", "Annex", start=6),
-    ])
+    p2a = _cursor_para([p2a_first, _cursor_portion("Redline", is_start=True), _cursor_portion("Text", "Annex", start=6)])
     p2b_last = _cursor_portion("Text", " Annex", start=6)
-    p2b = _cursor_para([
-        _cursor_portion("Text", "Annex", start=0),
-        _cursor_portion("Redline", is_start=False),
-        p2b_last,
-    ])
+    p2b = _cursor_para([_cursor_portion("Text", "Annex", start=0), _cursor_portion("Redline", is_start=False), p2b_last])
     t2 = MagicMock()
     t2.createEnumeration.return_value = _enum_of([p2a, p2b])
     hits2, _ = _find_region_matches(doc2, t2, "Annex", True)
@@ -1600,14 +1494,7 @@ def test_scan_region_content_sees_nested_fields_and_redlines_in_content_control(
 
     struck_field = MagicMock()
     struck_field.getPropertyValue.side_effect = lambda name: field if name == "TextField" else ("TextField" if name == "TextPortionType" else None)
-    cc_struck = FakeUnoPortion(
-        "ContentControl",
-        inner=[
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-            struck_field,
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        ],
-    )
+    cc_struck = FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Redline", redline_type="Delete", is_start=True), struck_field, FakeUnoPortion("Redline", redline_type="Delete", is_start=False)])
 
     para = FakeUnoPara([cc_field, cc_struck])
     text_obj = MagicMock()
@@ -1622,11 +1509,7 @@ def test_scan_region_content_sees_nested_fields_and_redlines_in_content_control(
 
 @pytest.mark.parametrize(
     ("current", "expected_writes"),
-    [
-        ({"HeaderIsDynamicHeight": True, "HeaderDynamicSpacing": True}, []),
-        ({"HeaderIsDynamicHeight": False, "HeaderDynamicSpacing": True}, [("HeaderIsDynamicHeight", True)]),
-        ({"HeaderIsDynamicHeight": True, "HeaderDynamicSpacing": False}, [("HeaderDynamicSpacing", True)]),
-    ],
+    [({"HeaderIsDynamicHeight": True, "HeaderDynamicSpacing": True}, []), ({"HeaderIsDynamicHeight": False, "HeaderDynamicSpacing": True}, [("HeaderIsDynamicHeight", True)]), ({"HeaderIsDynamicHeight": True, "HeaderDynamicSpacing": False}, [("HeaderDynamicSpacing", True)])],
 )
 def test_set_header_footer_auto_height_writes_only_what_differs(current, expected_writes):
     """Every page-style write empties LibreOffice's undo stack, so unchanged values are not written."""
@@ -1651,10 +1534,7 @@ def test_page_set_columns_preserves_spacing_when_omitted() -> None:
     col1 = MagicMock(RightMargin=400, LeftMargin=0)
     col2 = MagicMock(RightMargin=0, LeftMargin=400)
     col3 = MagicMock(RightMargin=0, LeftMargin=0)
-    text_columns.getColumns.side_effect = [
-        (col1, col2),
-        (col1, col2, col3),
-    ]
+    text_columns.getColumns.side_effect = [(col1, col2), (col1, col2, col3)]
     style.getPropertyValue.return_value = text_columns
     doc.getStyleFamilies().getByName().getByName.return_value = style
     ctx = SimpleNamespace(doc=doc)
@@ -1687,11 +1567,6 @@ def test_page_set_columns_noop_when_spacing_omitted_and_count_matches() -> None:
 
     res = PageSetColumns().execute(ctx, style="Standard", column_count=2)
 
-    assert res == {
-        "status": "ok",
-        "style_name": "Standard",
-        "column_count": 2,
-        "spacing_mm": 7.0,
-    }
+    assert res == {"status": "ok", "style_name": "Standard", "column_count": 2, "spacing_mm": 7.0}
     text_columns.setColumnCount.assert_not_called()
     style.setPropertyValue.assert_not_called()

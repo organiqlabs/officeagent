@@ -25,31 +25,11 @@ def test_find_lone_surrogate_memory_is_linear_in_input() -> None:
     assert peak < 20_000_000
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        ({"a": {"b": [{"c": "x\ud800"}]}}, ("a.b[0].c", 0xD800)),
-        ({"meta": {"\ud83d": "v"}}, ("meta", 0xD83D)),
-        ("\udc80", ("", 0xDC80)),
-        (({"x": ["ok", "\ud800"]},), ("[0].x[1]", 0xD800)),
-        ({"x": "A\U0001f600"}, None),
-    ],
-)
+@pytest.mark.parametrize(("value", "expected"), [({"a": {"b": [{"c": "x\ud800"}]}}, ("a.b[0].c", 0xD800)), ({"meta": {"\ud83d": "v"}}, ("meta", 0xD83D)), ("\udc80", ("", 0xDC80)), (({"x": ["ok", "\ud800"]},), ("[0].x[1]", 0xD800)), ({"x": "A\U0001f600"}, None)])
 def test_find_lone_surrogate_paths(value: Any, expected: tuple[str, int] | None) -> None:
     assert find_lone_surrogate(value) == expected
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        (1.5, True),
-        (0, True),
-        (True, False),
-        (False, False),
-        (float("nan"), False),
-        (float("inf"), False),
-        (float("-inf"), False),
-    ],
-)
+@pytest.mark.parametrize(("value", "expected"), [(1.5, True), (0, True), (True, False), (False, False), (float("nan"), False), (float("inf"), False), (float("-inf"), False)])
 def test_value_matches_type_number_rejects_nonfinite_and_bool(value: Any, expected: bool) -> None:
     assert value_matches_type(value, "number") is expected

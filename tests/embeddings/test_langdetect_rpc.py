@@ -55,26 +55,11 @@ def test_bcp47_tags_isolation() -> None:
 def test_uno_locale_to_bcp47_normalization() -> None:
     from plugin.framework.grammar_rule_ids import normalize_uno_locale_to_bcp47
 
-    overrides = {
-        ("en", "UK"): "en-GB",
-        ("zh", "HK"): "zh-TW",
-        ("zh", "MO"): "zh-TW",
-        ("no", "NO"): "nb-NO",
-        ("no", ""): "nb-NO",
-        ("nb", ""): "nb-NO",
-        ("nn", ""): "nn-NO",
-    }
+    overrides = {("en", "UK"): "en-GB", ("zh", "HK"): "zh-TW", ("zh", "MO"): "zh-TW", ("no", "NO"): "nb-NO", ("no", ""): "nb-NO", ("nb", ""): "nb-NO", ("nn", ""): "nn-NO"}
     for (lang, country), expected in overrides.items():
         assert normalize_uno_locale_to_bcp47(SimpleNamespace(Language=lang, Country=country)) == expected
 
-    fallbacks = {
-        "en": "en-US",
-        "zh": "zh-CN",
-        "pt": "pt-BR",
-        "nb": "nb-NO",
-        "no": "nb-NO",
-        "nn": "nn-NO",
-    }
+    fallbacks = {"en": "en-US", "zh": "zh-CN", "pt": "pt-BR", "nb": "nb-NO", "no": "nb-NO", "nn": "nn-NO"}
     for lang, expected in fallbacks.items():
         assert normalize_uno_locale_to_bcp47(SimpleNamespace(Language=lang, Country="UNKNOWN")) == expected
 

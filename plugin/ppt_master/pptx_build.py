@@ -39,13 +39,7 @@ def find_project_pptx(project_path: Path) -> Path | None:
     return candidates[0] if candidates else None
 
 
-def build_project_pptx(
-    project_path: Path,
-    data_root: Path,
-    *,
-    cancel: SendCancellation | None = None,
-    timeout_sec: float = _BUILD_TIMEOUT_SEC,
-) -> tuple[Path | None, str | None]:
+def build_project_pptx(project_path: Path, data_root: Path, *, cancel: SendCancellation | None = None, timeout_sec: float = _BUILD_TIMEOUT_SEC) -> tuple[Path | None, str | None]:
     """Run upstream ``svg_to_pptx.py -q`` in the configured user venv."""
     python_exe = configured_venv_python()
     if not python_exe:
@@ -60,16 +54,7 @@ def build_project_pptx(
         cmd.extend(["-s", "final"])
 
     try:
-        managed = ManagedSubprocess(
-            cmd,
-            inherit_env=True,
-            new_session=True,
-            register=True,
-            stdin=subprocess.DEVNULL,
-            log_start_failure=False,
-            stderr_tail_chars=800,
-            label="pptx-build",
-        )
+        managed = ManagedSubprocess(cmd, inherit_env=True, new_session=True, register=True, stdin=subprocess.DEVNULL, log_start_failure=False, stderr_tail_chars=800, label="pptx-build")
         managed.start()
     except OSError as exc:
         log.warning("pptx build failed for %s: %s", project_path, exc)
@@ -127,12 +112,7 @@ def build_project_pptx(
     return pptx, None
 
 
-def ensure_project_pptx(
-    project_path: Path,
-    data_root: Path,
-    *,
-    cancel: SendCancellation | None = None,
-) -> tuple[Path | None, str | None]:
+def ensure_project_pptx(project_path: Path, data_root: Path, *, cancel: SendCancellation | None = None) -> tuple[Path | None, str | None]:
     """Return an existing exports PPTX or build one from SVG via the user venv."""
     existing = find_project_pptx(project_path)
     if existing is not None:

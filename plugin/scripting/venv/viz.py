@@ -10,19 +10,11 @@ from contextlib import contextmanager
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
-from plugin.scripting.venv.coerce import (
-    parse_date_column,
-    resolve_columns,
-    resolve_df,
-)
+from plugin.scripting.venv.coerce import parse_date_column, resolve_columns, resolve_df
 from plugin.scripting.helper_registry import helper
 from plugin.scripting.venv.results import HelperError, catch_helper_error, error_result
 from plugin.scripting.venv.to_wire import plot_image_payload
-from plugin.scripting.venv.trusted_dispatch import (
-    duplicate_column_labels,
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import duplicate_column_labels, missing_package_error, run_domain
 
 log = logging.getLogger(__name__)
 
@@ -37,14 +29,7 @@ _CORR_METHODS = frozenset({"pearson", "kendall", "spearman"})
 
 def _ok_viz(helper: str, fig: Any, *, chart_type: str, title: str = "") -> dict[str, Any]:
     # Call only inside _open_figure. This function does not close the figure.
-    return {
-        "status": "ok",
-        "helper": helper,
-        "image": plot_image_payload(fig),
-        "title": title or helper,
-        "chart_type": chart_type,
-        "writer_cleanup_hints": [],
-    }
+    return {"status": "ok", "helper": helper, "image": plot_image_payload(fig), "title": title or helper, "chart_type": chart_type, "writer_cleanup_hints": []}
 
 
 # Trusted actions run in the warm venv worker and never call _close_open_figures
@@ -91,15 +76,7 @@ def _require_matplotlib() -> Any | None:
 
 @helper("viz")
 @catch_helper_error
-def quick_plot(
-    data: Any,
-    *,
-    x_col: Any = None,
-    y_col: Any = None,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def quick_plot(data: Any, *, x_col: Any = None, y_col: Any = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Default line or bar chart of one numeric column.
 
     Bar when the frame has 12 or fewer rows, otherwise line. ``x_col`` labels
@@ -157,14 +134,7 @@ def _parse_chart_type(raw: Any) -> str:
 
 @helper("viz")
 @catch_helper_error
-def plot_data(
-    data: Any,
-    *,
-    spec: dict[str, Any] | None = None,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def plot_data(data: Any, *, spec: dict[str, Any] | None = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Plot from numeric grid using a small chart spec dict."""
     spec = dict(spec or {})
     chart_type = _parse_chart_type(spec.get("chart_type"))
@@ -227,25 +197,14 @@ def plot_data(
 
 @helper("viz")
 @catch_helper_error
-def correlation_heatmap(
-    data: Any,
-    *,
-    method: str = "pearson",
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def correlation_heatmap(data: Any, *, method: str = "pearson", headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Heatmap of pairwise numeric correlations."""
     # DataFrame.corr(method=...) raises a plain ValueError for an unknown method,
     # which run_domain would report as a generic domain failure. Check against
     # the three string methods pandas documents and return INVALID_PARAM instead.
     method_name = method.strip().lower() if isinstance(method, str) else ""
     if method_name not in _CORR_METHODS:
-        return error_result(
-            "INVALID_PARAM",
-            "method must be pearson, kendall, or spearman",
-            helper="correlation_heatmap",
-        )
+        return error_result("INVALID_PARAM", "method must be pearson, kendall, or spearman", helper="correlation_heatmap")
 
     plt = _require_matplotlib()
     if plt is None:
@@ -282,19 +241,7 @@ def correlation_heatmap(
 
 @helper("viz")
 @catch_helper_error
-def time_series_plot(
-    data: Any,
-    *,
-    date_col: str,
-    value_col: str,
-    forecast_col: str | None = None,
-    lower_col: str | None = None,
-    upper_col: str | None = None,
-    historical_value_col: str | None = None,
-    headers: bool = True,
-    header_row: int = 0,
-    sheet_hint: str | None = None,
-) -> dict[str, Any]:
+def time_series_plot(data: Any, *, date_col: str, value_col: str, forecast_col: str | None = None, lower_col: str | None = None, upper_col: str | None = None, historical_value_col: str | None = None, headers: bool = True, header_row: int = 0, sheet_hint: str | None = None) -> dict[str, Any]:
     """Line plot for a date-indexed series with optional forecast overlay and bands.
 
     historical_value_col, when set, must name a column.
@@ -311,11 +258,7 @@ def time_series_plot(
     # When historical_value_col is set, it must exist in the frame so missing columns surface as UNKNOWN_COLUMN instead of silently reusing value_col.
     if historical_value_col:
         if historical_value_col not in df.columns:
-            return error_result(
-                "UNKNOWN_COLUMN",
-                f"Unknown historical value column {historical_value_col!r}",
-                helper="time_series_plot",
-            )
+            return error_result("UNKNOWN_COLUMN", f"Unknown historical value column {historical_value_col!r}", helper="time_series_plot")
         hist_col = historical_value_col
     elif value_col not in df.columns:
         return error_result("UNKNOWN_COLUMN", f"Unknown value column {value_col!r}", helper="time_series_plot")
@@ -334,11 +277,7 @@ def time_series_plot(
 
     repeated = duplicate_column_labels(df[plot_cols])
     if repeated:
-        return error_result(
-            "INVALID_PARAM",
-            f"date_col, the value column, forecast_col, lower_col and upper_col must name different columns; repeated: {', '.join(repeated)}",
-            helper="time_series_plot",
-        )
+        return error_result("INVALID_PARAM", f"date_col, the value column, forecast_col, lower_col and upper_col must name different columns; repeated: {', '.join(repeated)}", helper="time_series_plot")
 
     series = df[plot_cols].copy()
     dates_all = cast("pd.Series", parse_date_column(series[date_col]))
@@ -400,10 +339,6 @@ def time_series_plot(
         return _ok_viz("time_series_plot", fig, chart_type="line", title=ax.get_title())
 
 
-def run_viz(
-    spec: dict[str, Any] | str,
-    data: Any,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_viz(spec: dict[str, Any] | str, data: Any, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher for trusted viz helpers."""
     return run_domain("viz", spec, data, context=context)

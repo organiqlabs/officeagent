@@ -30,15 +30,7 @@ from plugin.framework.i18n import _
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.framework.uno_listeners import CallbackListener
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.dialogs import (
-    ModelessWindowClosingListener,
-    close_modeless_dialog,
-    confirm_unsaved_script_edit,
-    load_writeragent_dialog_detail,
-    msgbox,
-    set_control_text,
-    show_approval_dialog,
-)
+from plugin.chatbot.dialogs import ModelessWindowClosingListener, close_modeless_dialog, confirm_unsaved_script_edit, load_writeragent_dialog_detail, msgbox, set_control_text, show_approval_dialog
 from plugin.scripting.document_scripts import (
     build_xdl_script_picker_state,
     builtin_delete_message,
@@ -135,13 +127,7 @@ class NativePythonScriptDialog:
     _suppress_select: bool = False
     _run_cancel: SendCancellation | None = None
 
-    def __init__(
-        self,
-        ctx: Any,
-        *,
-        initial_doc: Any | None,
-        modeless: bool,
-    ) -> None:
+    def __init__(self, ctx: Any, *, initial_doc: Any | None, modeless: bool) -> None:
         self._ctx = ctx
         self._doc = initial_doc
         self._modeless = modeless
@@ -212,10 +198,7 @@ class NativePythonScriptDialog:
         try:
             dlg, load_detail = load_writeragent_dialog_detail("PythonScriptDialog", ctx)
             if dlg is None:
-                log.error(
-                    "NativePythonScriptDialog: PythonScriptDialog XDL load failed:\n%s",
-                    load_detail or "(no load detail captured)",
-                )
+                log.error("NativePythonScriptDialog: PythonScriptDialog XDL load failed:\n%s", load_detail or "(no load detail captured)")
                 self.close()
                 return load_detail or _("PythonScriptDialog could not be loaded from the extension.")
             self._dlg = dlg
@@ -281,10 +264,7 @@ class NativePythonScriptDialog:
     def _has_unsaved_edits(self) -> bool:
         if self._dlg is None:
             return False
-        return not script_code_is_unchanged(
-            self._current_scripts.get(self._active_script_name),
-            _editor_code(self._dlg),
-        )
+        return not script_code_is_unchanged(self._current_scripts.get(self._active_script_name), _editor_code(self._dlg))
 
     def _confirm_unsaved_before_replace(self) -> bool:
         """Prompt Save / Don't save / Cancel when the editor has unsaved changes.
@@ -293,11 +273,7 @@ class NativePythonScriptDialog:
         """
         if not self._has_unsaved_edits() or self._dlg is None:
             return True
-        choice = confirm_unsaved_script_edit(
-            self._ctx,
-            self._active_script_name,
-            log_label="confirm_unsaved_native_script_edit",
-        )
+        choice = confirm_unsaved_script_edit(self._ctx, self._active_script_name, log_label="confirm_unsaved_native_script_edit")
         if choice == "cancel":
             return False
         if choice == "discard":
@@ -319,16 +295,7 @@ class NativePythonScriptDialog:
             set_control_text(lbl, res.text)
         return True
 
-    def _store_script(
-        self,
-        name: str,
-        code: str,
-        *,
-        attach_to_document: bool,
-        dialog_title: str,
-        doc_success_msg: str,
-        user_success_msg: str,
-    ) -> bool:
+    def _store_script(self, name: str, code: str, *, attach_to_document: bool, dialog_title: str, doc_success_msg: str, user_success_msg: str) -> bool:
         """Shared storage and UI refresh helper for New and Save As."""
         ctx = self._ctx
         doc = self._doc
@@ -373,11 +340,7 @@ class NativePythonScriptDialog:
                 if not self._confirm_unsaved_before_replace():
                     self._suppress_select = True
                     try:
-                        items = (
-                            list(select_ctrl.getItems())
-                            if hasattr(select_ctrl, "getItems")
-                            else list(self._current_scripts.keys())
-                        )
+                        items = list(select_ctrl.getItems()) if hasattr(select_ctrl, "getItems") else list(self._current_scripts.keys())
                         _picker_select_name(select_ctrl, self._active_script_name, items)
                     finally:
                         self._suppress_select = False
@@ -469,31 +432,14 @@ class NativePythonScriptDialog:
                 t = _editor_code(dlg)
 
                 curr_display = _picker_selected_name(select_ctrl)
-                real_curr, curr_origin = (
-                    resolve_script_picker_entry(curr_display, self._script_origin_map)
-                    if curr_display
-                    else ("", SCRIPT_ORIGIN_USER)
-                )
+                real_curr, curr_origin = resolve_script_picker_entry(curr_display, self._script_origin_map) if curr_display else ("", SCRIPT_ORIGIN_USER)
 
-                prompted = show_new_script_dialog(
-                    ctx,
-                    doc=doc,
-                    default_name=real_curr,
-                    title=_("Save Script As"),
-                    default_attach=(curr_origin == SCRIPT_ORIGIN_DOCUMENT),
-                )
+                prompted = show_new_script_dialog(ctx, doc=doc, default_name=real_curr, title=_("Save Script As"), default_attach=(curr_origin == SCRIPT_ORIGIN_DOCUMENT))
                 if prompted is None:
                     return
                 name, attach_to_document = prompted
 
-                self._store_script(
-                    name,
-                    t,
-                    attach_to_document=attach_to_document,
-                    dialog_title=_("Save Script As"),
-                    doc_success_msg=_("Script '%s' saved to this document."),
-                    user_success_msg=_("Script '%s' saved to My Scripts."),
-                )
+                self._store_script(name, t, attach_to_document=attach_to_document, dialog_title=_("Save Script As"), doc_success_msg=_("Script '%s' saved to this document."), user_success_msg=_("Script '%s' saved to My Scripts."))
             except Exception as exc:
                 _report_script_dialog_error(dlg, exc, "Save As")
 
@@ -514,11 +460,7 @@ class NativePythonScriptDialog:
                     return
                 if not self._confirm_unsaved_before_replace():
                     return
-                if show_approval_dialog(
-                    ctx,
-                    _("Are you sure you want to delete script '%s'?") % real_name,
-                    _("Delete Script"),
-                ):
+                if show_approval_dialog(ctx, _("Are you sure you want to delete script '%s'?") % real_name, _("Delete Script")):
                     # Origin-specific delete checks (missing row in My Scripts or
                     # closed/missing document) return an error so the dialog does
                     # not claim success when nothing was deleted.
@@ -574,14 +516,7 @@ class NativePythonScriptDialog:
                 name, attach_to_document = prompted
 
                 starter_code = '# A simple script\nresult = "Hello from Python!"\n'
-                if self._store_script(
-                    name,
-                    starter_code,
-                    attach_to_document=attach_to_document,
-                    dialog_title=_("New Script"),
-                    doc_success_msg=_("Script '%s' created in this document."),
-                    user_success_msg=_("Script '%s' created in My Scripts."),
-                ):
+                if self._store_script(name, starter_code, attach_to_document=attach_to_document, dialog_title=_("New Script"), doc_success_msg=_("Script '%s' created in this document."), user_success_msg=_("Script '%s' created in My Scripts.")):
                     set_control_text(dlg.getControl("CodeEdit"), starter_code)
             except Exception as exc:
                 _report_script_dialog_error(dlg, exc, "New script")
@@ -599,23 +534,11 @@ class NativePythonScriptDialog:
                 dlg.endDialog(0)
 
         select_ctrl.addItemListener(CallbackListener(_on_select))
-        for btn_name, handler in (
-            ("BtnRun", _on_run),
-            ("BtnSave", _on_save),
-            ("BtnNew", _on_new),
-            ("BtnSaveAs", _on_save_as),
-            ("BtnDelete", _on_delete),
-            ("BtnExport", _on_export),
-            ("BtnImport", _on_import),
-            ("BtnCancel", _on_cancel),
-        ):
+        for btn_name, handler in (("BtnRun", _on_run), ("BtnSave", _on_save), ("BtnNew", _on_new), ("BtnSaveAs", _on_save_as), ("BtnDelete", _on_delete), ("BtnExport", _on_export), ("BtnImport", _on_import), ("BtnCancel", _on_cancel)):
             dlg.getControl(btn_name).addActionListener(CallbackListener(handler))
 
 
-def show_python_input_dialog(
-    ctx: Any,
-    doc: Any | None = None,
-) -> tuple[bool, str | None]:
+def show_python_input_dialog(ctx: Any, doc: Any | None = None) -> tuple[bool, str | None]:
     """Show the plain-text Run Python Script dialog (modeless when configured).
 
     Returns (opened, failure_detail). failure_detail is set when opened is False.
@@ -623,11 +546,7 @@ def show_python_input_dialog(
     """
     try:
         modeless = native_run_script_modeless_enabled()
-        inst = NativePythonScriptDialog(
-            ctx,
-            initial_doc=doc,
-            modeless=modeless,
-        )
+        inst = NativePythonScriptDialog(ctx, initial_doc=doc, modeless=modeless)
         detail = inst._open()
         return detail is None, detail
     except Exception as exc:

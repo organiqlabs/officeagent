@@ -12,10 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.framework.uno_bootstrap import (
-    _WRITERAGENT_API,
-    register_alias_importer,
-)
+from plugin.framework.uno_bootstrap import _WRITERAGENT_API, register_alias_importer
 from plugin.scripting.venv_worker import shutdown_venv_workers_for_tests
 
 
@@ -63,9 +60,7 @@ def test_alias_importer_ignores_blanket_writeragent_star():
     install_alias_authorizer()
     importer = AliasImporter()
     starred = frozenset({"writeragent.*", "plugin.scripting.analysis"})
-    with patch("plugin.scripting.sandbox_imports.PUBLIC_PLUGIN_IMPORTS", starred), patch(
-        "importlib.util.find_spec"
-    ) as mock_find:
+    with patch("plugin.scripting.sandbox_imports.PUBLIC_PLUGIN_IMPORTS", starred), patch("importlib.util.find_spec") as mock_find:
         assert importer.find_spec("writeragent.framework.config") is None
         assert importer.find_spec("writeragent.framework.client.llm_client") is None
         mock_find.assert_not_called()
@@ -100,10 +95,7 @@ def test_executor_refuses_aliased_config_and_llm_client():
     # Explicit "writeragent" keeps matches_prefix's exact-only root case covered.
     executor = SandboxExecutor(additional_authorized_imports=[*sorted(PUBLIC_PLUGIN_IMPORTS), "writeragent"])
     executor.send_tools({})
-    for code in (
-        "import writeragent.framework.config",
-        "from writeragent.framework.client.llm_client import LlmClient",
-    ):
+    for code in ("import writeragent.framework.config", "from writeragent.framework.client.llm_client import LlmClient"):
         try:
             executor(code)
         except InterpreterError as err:
@@ -118,11 +110,13 @@ def test_alias_importer_redirects_writeragent():
     # Import top-level writeragent (should map to plugin.scripting.writeragent_api)
     import writeragent
     import plugin.scripting.writeragent_api as api
+
     assert writeragent is api
 
     # Import submodules
     from writeragent.scripting.viz import run_viz
     from plugin.scripting.viz import run_viz as real_run_viz
+
     assert run_viz is real_run_viz
 
     # Check sys.modules populated correctly
@@ -135,10 +129,7 @@ def test_alias_importer_redirects_writeragent():
 def test_sandboxed_code_resolves_writeragent_imports():
     from tests.scripting.sandbox_support import sandbox_run
 
-    code = (
-        "from writeragent.scripting.analysis import grid_to_dataframe\n"
-        "result = callable(grid_to_dataframe)\n"
-    )
+    code = "from writeragent.scripting.analysis import grid_to_dataframe\nresult = callable(grid_to_dataframe)\n"
     # The function itself cannot cross the pickle boundary. callable() proves the import bound.
     response = sandbox_run(code)
     assert response["status"] == "ok", response.get("message")
@@ -148,17 +139,10 @@ def test_sandboxed_code_resolves_writeragent_imports():
 def test_writeragent_api_in_process_rpc():
     import writeragent
 
-    with patch("plugin.app.get_tools") as mock_get_tools, \
-         patch("plugin.scripting.host_rpc.get_ctx") as mock_get_ctx, \
-         patch("plugin.scripting.host_rpc.get_active_document") as mock_get_doc, \
-         patch("plugin.framework.doc_type.is_calc") as mock_is_calc:
-
+    with patch("plugin.app.get_tools") as mock_get_tools, patch("plugin.scripting.host_rpc.get_ctx") as mock_get_ctx, patch("plugin.scripting.host_rpc.get_active_document") as mock_get_doc, patch("plugin.framework.doc_type.is_calc") as mock_is_calc:
         mock_registry = MagicMock()
         mock_get_tools.return_value = mock_registry
-        mock_registry.execute.return_value = {
-            "status": "ok",
-            "result": [{"name": "Sheet1", "protected": False, "visible": True}],
-        }
+        mock_registry.execute.return_value = {"status": "ok", "result": [{"name": "Sheet1", "protected": False, "visible": True}]}
         mock_is_calc.return_value = True
         mock_get_ctx.return_value = MagicMock()
         mock_get_doc.return_value = MagicMock()
@@ -180,25 +164,19 @@ def test_writeragent_api_in_process_rpc():
 def test_venv_worker_bidirectional_tool_call():
     from plugin.scripting.venv_worker import run_code_in_user_venv
 
-    code = (
-        "import writeragent\n"
-        "result = [b.name for b in writeragent.bookmark]\n"
-    )
+    code = "import writeragent\nresult = [b.name for b in writeragent.bookmark]\n"
 
-    with patch("plugin.app.get_tools") as mock_get_tools, \
-         patch("plugin.scripting.host_rpc.get_ctx") as mock_get_ctx, \
-         patch("plugin.scripting.host_rpc.get_active_document") as mock_get_doc, \
-         patch("plugin.framework.doc_type.is_calc") as mock_is_calc, \
-         patch("plugin.framework.doc_type.is_writer") as mock_is_writer, \
-         patch("plugin.framework.doc_type.is_draw") as mock_is_draw:
-
+    with (
+        patch("plugin.app.get_tools") as mock_get_tools,
+        patch("plugin.scripting.host_rpc.get_ctx") as mock_get_ctx,
+        patch("plugin.scripting.host_rpc.get_active_document") as mock_get_doc,
+        patch("plugin.framework.doc_type.is_calc") as mock_is_calc,
+        patch("plugin.framework.doc_type.is_writer") as mock_is_writer,
+        patch("plugin.framework.doc_type.is_draw") as mock_is_draw,
+    ):
         mock_registry = MagicMock()
         mock_get_tools.return_value = mock_registry
-        mock_registry.execute.return_value = {
-            "status": "ok",
-            "bookmarks": [{"name": "A", "text": ""}],
-            "count": 1,
-        }
+        mock_registry.execute.return_value = {"status": "ok", "bookmarks": [{"name": "A", "text": ""}], "count": 1}
         mock_get_ctx.return_value = MagicMock()
         mock_get_doc.return_value = MagicMock()
         mock_is_calc.return_value = False
@@ -219,6 +197,7 @@ def test_writeragent_namespace_fallback_when_api_missing(clean_writeragent_modul
         register_alias_importer()
 
         import writeragent  # noqa: F401
+
         assert "writeragent" in sys.modules
         from writeragent.scripting.analysis import run_analysis
         from plugin.scripting.analysis import run_analysis as real_run_analysis
@@ -264,10 +243,7 @@ def test_sandboxed_template_imports_run_vision(clean_writeragent_modules):
 def test_sandboxed_code_writeragent_analysis_without_api(clean_writeragent_modules):
     from tests.scripting.sandbox_support import sandbox_run
 
-    code = (
-        "from writeragent.scripting.analysis import grid_to_dataframe\n"
-        "result = callable(grid_to_dataframe)\n"
-    )
+    code = "from writeragent.scripting.analysis import grid_to_dataframe\nresult = callable(grid_to_dataframe)\n"
     with patch("importlib.util.find_spec", side_effect=_find_spec_without_writeragent_api):
         register_alias_importer()
         response = sandbox_run(code)
@@ -279,10 +255,7 @@ def test_sandboxed_code_writeragent_vision_as_module(clean_writeragent_modules):
     from tests.scripting.sandbox_support import sandbox_run
 
     register_alias_importer()
-    code = (
-        "import writeragent.vision as v\n"
-        "result = callable(v.run_vision)\n"
-    )
+    code = "import writeragent.vision as v\nresult = callable(v.run_vision)\n"
     response = sandbox_run(code)
     assert response["status"] == "ok", response.get("message")
     assert response["result"] is True

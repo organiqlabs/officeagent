@@ -9,12 +9,7 @@ def test_set_slide_string_false_from_model_hides_footer():
     from plugin.framework.tool import prepare_tool_call
 
     page = _FakePage()
-    prepared = prepare_tool_call(
-        SetHeadersFooters(),
-        SimpleNamespace(doc_type="impress", caller=None),
-        "slide_header_footer_set",
-        {"page": "0", "footer": "X", "footer_visible": "false"},
-    )
+    prepared = prepare_tool_call(SetHeadersFooters(), SimpleNamespace(doc_type="impress", caller=None), "slide_header_footer_set", {"page": "0", "footer": "X", "footer_visible": "false"})
     assert prepared.error is None
     res = _run_set(_FakePages([page]), **prepared.kwargs)
     assert res["status"] == "ok"
@@ -344,10 +339,7 @@ def test_set_text_disposed_reraises():
 
 
 def test_get_master_omits_fixed_date_and_datetime_format():
-    master = _FakePage([
-        _FakeShape("com.sun.star.presentation.FooterShape", {"Visible": True}),
-        _FakeShape("com.sun.star.presentation.DateTimeShape", {"Visible": True}),
-    ])
+    master = _FakePage([_FakeShape("com.sun.star.presentation.FooterShape", {"Visible": True}), _FakeShape("com.sun.star.presentation.DateTimeShape", {"Visible": True})])
     res = _run_get(_FakePages([_FakeSlide(master)]), page=0, is_master_page=True)
     assert res["status"] == "ok"
     props = res["properties"]

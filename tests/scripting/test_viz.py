@@ -51,14 +51,7 @@ def test_run_viz_plot_data_scatter(mock_plt, _mock_payload):
     mock_plt.return_value = _mock_plt_module()
     df = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]})
 
-    result = run_viz(
-        {
-            "helper": "plot_data",
-            "params": {"spec": {"chart_type": "scatter", "x": "x", "y": "y", "title": "Test"}},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "plot_data", "params": {"spec": {"chart_type": "scatter", "x": "x", "y": "y", "title": "Test"}}}, df, {})
 
     assert result["status"] == "ok"
     assert result["chart_type"] == "scatter"
@@ -80,30 +73,9 @@ def test_time_series_plot_with_forecast_bands(mock_plt, _mock_payload):
     fig, ax = plt_mod.subplots.return_value
     ax.get_legend_handles_labels.return_value = ([], [])
 
-    df = pd.DataFrame(
-        {
-            "date": ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"],
-            "Value": [100.0, 110.0, None, None],
-            "forecast": [None, None, 120.0, 125.0],
-            "lower": [None, None, 115.0, 118.0],
-            "upper": [None, None, 125.0, 132.0],
-        }
-    )
+    df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"], "Value": [100.0, 110.0, None, None], "forecast": [None, None, 120.0, 125.0], "lower": [None, None, 115.0, 118.0], "upper": [None, None, 125.0, 132.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {
-                "date_col": "date",
-                "value_col": "Value",
-                "forecast_col": "forecast",
-                "lower_col": "lower",
-                "upper_col": "upper",
-            },
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast", "lower_col": "lower", "upper_col": "upper"}}, df, {})
 
     assert result["status"] == "ok"
     assert result["helper"] == "time_series_plot"
@@ -119,26 +91,9 @@ def test_time_series_plot_parses_serial_history_beside_iso_forecast(mock_plt, _m
     fig, ax = plt_mod.subplots.return_value
     ax.get_legend_handles_labels.return_value = ([], [])
 
-    df = pd.DataFrame(
-        {
-            "date": [45292.0, "2024-03-01"],
-            "Value": [100.0, None],
-            "forecast": [None, 120.0],
-        }
-    )
+    df = pd.DataFrame({"date": [45292.0, "2024-03-01"], "Value": [100.0, None], "forecast": [None, 120.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {
-                "date_col": "date",
-                "value_col": "Value",
-                "forecast_col": "forecast",
-            },
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast"}}, df, {})
 
     assert result["status"] == "ok"
     assert ax.plot.call_count >= 1
@@ -171,10 +126,7 @@ def test_insert_image_payload_calc_passes_target_doc():
     ctx = MagicMock()
     doc = MagicMock(name="target")
     payload = {"__wa_payload__": "image", "format": "png", "data": b"x"}
-    with (
-        patch("plugin.scripting.viz.is_calc", return_value=True),
-        patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as insert,
-    ):
+    with patch("plugin.scripting.viz.is_calc", return_value=True), patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as insert:
         from plugin.scripting.viz import insert_image_payload_for_doc
 
         insert_image_payload_for_doc(ctx, doc, payload, title="Plot")
@@ -187,14 +139,7 @@ def test_insert_image_payload_calc_surfaces_egress_failure():
     payload = {"__wa_payload__": "image", "format": "png", "data": b"x"}
     from plugin.calc.python.image_egress import ImageEgressError
 
-    with (
-        patch("plugin.scripting.viz.is_calc", return_value=True),
-        patch(
-            "plugin.calc.python.image_egress.insert_image_result_on_sheet",
-            side_effect=ImageEgressError("target sheet has no DrawPage; image was not inserted"),
-        ),
-        pytest.raises(ImageEgressError),
-    ):
+    with patch("plugin.scripting.viz.is_calc", return_value=True), patch("plugin.calc.python.image_egress.insert_image_result_on_sheet", side_effect=ImageEgressError("target sheet has no DrawPage; image was not inserted")), pytest.raises(ImageEgressError):
         from plugin.scripting.viz import insert_image_payload_for_doc
 
         insert_image_payload_for_doc(ctx, doc, payload, title="Plot")
@@ -228,13 +173,7 @@ def test_run_trusted_viz_reads_on_main_and_runs_client_off_main():
         mock_bridge.return_value.get_active_sheet.return_value.getName.return_value = "Sheet1"
         from plugin.scripting.helper_domain import run_domain
 
-        result = run_domain(
-            "viz",
-            MagicMock(),
-            MagicMock(),
-            helper="time_series_plot",
-            data=[["date", "Value"], ["2024-01-01", 1.0]],
-        )
+        result = run_domain("viz", MagicMock(), MagicMock(), helper="time_series_plot", data=[["date", "Value"], ["2024-01-01", 1.0]])
 
     assert result["status"] == "ok"
     mock_main.assert_called_once()
@@ -271,13 +210,7 @@ def test_run_trusted_viz_doc_type_check_runs_inside_main_thread_hop():
         from plugin.scripting.helper_domain import run_domain
 
         with pytest.raises(ToolExecutionError, match="Viz helpers require a Writer or Calc document."):
-            run_domain(
-                "viz",
-                MagicMock(),
-                MagicMock(),
-                helper="time_series_plot",
-                data=[["date", "Value"], ["2024-01-01", 1.0]],
-            )
+            run_domain("viz", MagicMock(), MagicMock(), helper="time_series_plot", data=[["date", "Value"], ["2024-01-01", 1.0]])
 
     mock_main.assert_called_once()
 
@@ -302,12 +235,7 @@ def test_insert_viz_result_error_details_strip_image():
 
     doc = MagicMock()
     ctx = MagicMock()
-    result = {
-        "status": "error",
-        "code": "VIZ_ERROR",
-        "message": "boom",
-        "image": {"__wa_payload__": "image", "format": "png", "data": b"x" * 64},
-    }
+    result = {"status": "error", "code": "VIZ_ERROR", "message": "boom", "image": {"__wa_payload__": "image", "format": "png", "data": b"x" * 64}}
     with pytest.raises(ToolExecutionError) as exc:
         insert_viz_result_into_doc(ctx, doc, result)
     assert exc.value.details["viz_result"]["image"] == "<image>"
@@ -389,14 +317,7 @@ def test_plot_data_scatter_non_numeric_x(mock_plt):
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"Sales": [10.0, 20.0, 30.0], "Region": ["A", "B", "C"]})
 
-    result = run_viz(
-        {
-            "helper": "plot_data",
-            "params": {"spec": {"chart_type": "scatter", "x": "Region", "y": "Sales"}},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "plot_data", "params": {"spec": {"chart_type": "scatter", "x": "Region", "y": "Sales"}}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "NON_NUMERIC_COLUMN"
@@ -473,14 +394,7 @@ def test_plot_data_hue_is_ignored(mock_plt, _mock_payload):
     fig, ax = plt_mod.subplots.return_value
     df = pd.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0], "g": ["A", "B"]})
 
-    result = run_viz(
-        {
-            "helper": "plot_data",
-            "params": {"spec": {"chart_type": "line", "x": "x", "y": "y", "hue": "g", "title": "T"}},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "plot_data", "params": {"spec": {"chart_type": "line", "x": "x", "y": "y", "hue": "g", "title": "T"}}}, df, {})
 
     assert result["status"] == "ok"
     ax.legend.assert_not_called()
@@ -529,14 +443,7 @@ def test_time_series_missing_historical_column(mock_plt):
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01"], "Value": [10.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value", "historical_value_col": "Actual"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "historical_value_col": "Actual"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "UNKNOWN_COLUMN"
@@ -551,14 +458,7 @@ def test_time_series_missing_historical_names_that_column_when_value_is_also_mis
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01"]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value", "historical_value_col": "Actual"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "historical_value_col": "Actual"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "UNKNOWN_COLUMN"
@@ -572,14 +472,7 @@ def test_time_series_missing_value_column(mock_plt):
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01"]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "UNKNOWN_COLUMN"
@@ -593,14 +486,7 @@ def test_time_series_insufficient_data_does_not_open_figure(mock_plt):
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01"], "Value": [None]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "INSUFFICIENT_DATA"
@@ -615,14 +501,7 @@ def test_time_series_stray_text_cell_is_skipped(mock_plt, _mock_payload):
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01", "2024-03-01"], "Value": [1.0, "n/a", 3.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value"}}, df, {})
 
     assert result["status"] == "ok"
 
@@ -634,14 +513,7 @@ def test_time_series_non_numeric_value_is_non_numeric_column(mock_plt, _mock_pay
     mock_plt.return_value = plt_mod
     df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01"], "Value": ["oops", "nope"]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "NON_NUMERIC_COLUMN"
@@ -659,14 +531,7 @@ def test_time_series_plots_rows_in_date_order(mock_plt, _mock_payload):
     ax.get_legend_handles_labels.return_value = ([], [])
     df = pd.DataFrame({"date": ["2024-03-01", "2024-01-01", "2024-02-01"], "Value": [3.0, 1.0, 2.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value"}}, df, {})
 
     assert result["status"] == "ok"
     assert [pd.Timestamp(d).month for d in ax.plot.call_args[0][0]] == [1, 2, 3]
@@ -749,13 +614,7 @@ def test_run_trusted_viz_sheet_disposal_propagates():
     ):
         mock_bridge.return_value.get_active_sheet.side_effect = DisposedException("disposed")
         with pytest.raises(DocumentDisposedError):
-            run_domain(
-                "viz",
-                MagicMock(),
-                MagicMock(),
-                helper="quick_plot",
-                data=[["x"], [1]],
-            )
+            run_domain("viz", MagicMock(), MagicMock(), helper="quick_plot", data=[["x"], [1]])
     client_mock.assert_not_called()
 
 
@@ -772,13 +631,7 @@ def test_run_trusted_viz_sheet_name_failure_is_best_effort():
         patch("plugin.calc.bridge.CalcBridge") as mock_bridge,
     ):
         mock_bridge.return_value.get_active_sheet.side_effect = RuntimeError("no sheet")
-        result = run_domain(
-            "viz",
-            MagicMock(),
-            MagicMock(),
-            helper="quick_plot",
-            data=[["x"], [1]],
-        )
+        result = run_domain("viz", MagicMock(), MagicMock(), helper="quick_plot", data=[["x"], [1]])
     assert result == {"status": "ok", "helper": "quick_plot"}
     client_mock.assert_called_once()
 
@@ -857,11 +710,7 @@ def test_insert_image_payload_calc_does_not_write_its_own_temp():
     ctx = MagicMock()
     doc = MagicMock()
     payload = {"__wa_payload__": "image", "format": "png", "data": b"x"}
-    with (
-        patch("plugin.scripting.viz.is_calc", return_value=True),
-        patch("plugin.scripting.viz.write_image_payload_to_temp") as mock_write,
-        patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_insert,
-    ):
+    with patch("plugin.scripting.viz.is_calc", return_value=True), patch("plugin.scripting.viz.write_image_payload_to_temp") as mock_write, patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_insert:
         from plugin.scripting.viz import insert_image_payload_for_doc
 
         insert_image_payload_for_doc(ctx, doc, payload)
@@ -1022,22 +871,9 @@ def test_plot_data_chart_type_strips_and_casefolds(mock_plt, _mock_payload):
 def test_time_series_all_null_forecast_column_is_insufficient(mock_plt):
     plt_mod = _mock_plt_module()
     mock_plt.return_value = plt_mod
-    df = pd.DataFrame(
-        {
-            "date": ["2024-01-01", "2024-02-01"],
-            "Value": [None, None],
-            "forecast": [None, None],
-        }
-    )
+    df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01"], "Value": [None, None], "forecast": [None, None]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast"},
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "INSUFFICIENT_DATA"
@@ -1052,30 +888,9 @@ def test_time_series_band_only_still_plots(mock_plt, _mock_payload):
     mock_plt.return_value = plt_mod
     fig, ax = plt_mod.subplots.return_value
     ax.get_legend_handles_labels.return_value = ([], [])
-    df = pd.DataFrame(
-        {
-            "date": ["2024-01-01", "2024-02-01"],
-            "Value": [None, None],
-            "forecast": [None, None],
-            "lower": [10.0, 15.0],
-            "upper": [20.0, 25.0],
-        }
-    )
+    df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01"], "Value": [None, None], "forecast": [None, None], "lower": [10.0, 15.0], "upper": [20.0, 25.0]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {
-                "date_col": "date",
-                "value_col": "Value",
-                "forecast_col": "forecast",
-                "lower_col": "lower",
-                "upper_col": "upper",
-            },
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast", "lower_col": "lower", "upper_col": "upper"}}, df, {})
 
     assert result["status"] == "ok"
     ax.fill_between.assert_called_once()
@@ -1088,30 +903,9 @@ def test_time_series_all_null_overlays_are_not_drawn(mock_plt, _mock_payload):
     mock_plt.return_value = plt_mod
     unused_fig, ax = plt_mod.subplots.return_value
     ax.get_legend_handles_labels.return_value = ([], [])
-    df = pd.DataFrame(
-        {
-            "date": ["2024-01-01", "2024-02-01"],
-            "Value": [1.0, 2.0],
-            "forecast": [None, None],
-            "lower": [None, 3.0],
-            "upper": [4.0, None],
-        }
-    )
+    df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01"], "Value": [1.0, 2.0], "forecast": [None, None], "lower": [None, 3.0], "upper": [4.0, None]})
 
-    result = run_viz(
-        {
-            "helper": "time_series_plot",
-            "params": {
-                "date_col": "date",
-                "value_col": "Value",
-                "forecast_col": "forecast",
-                "lower_col": "lower",
-                "upper_col": "upper",
-            },
-        },
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "Value", "forecast_col": "forecast", "lower_col": "lower", "upper_col": "upper"}}, df, {})
 
     assert result["status"] == "ok"
     assert ax.plot.call_count == 1
@@ -1128,11 +922,7 @@ def test_try_insert_plot_result_multi_data_images():
     ctx = MagicMock()
     doc = MagicMock()
 
-    with (
-        patch("plugin.scripting.viz.is_calc", return_value=True),
-        patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_sheet,
-        patch.object(viz, "insert_image_payload_for_doc", wraps=viz.insert_image_payload_for_doc) as mock_insert,
-    ):
+    with patch("plugin.scripting.viz.is_calc", return_value=True), patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_sheet, patch.object(viz, "insert_image_payload_for_doc", wraps=viz.insert_image_payload_for_doc) as mock_insert:
         res = viz.try_insert_plot_result(ctx, doc, multi)
 
     assert res is True
@@ -1149,11 +939,7 @@ def test_try_insert_plot_result_mixed_multi_data_is_not_a_plot():
     ctx = MagicMock()
     doc = MagicMock()
 
-    with (
-        patch("plugin.scripting.viz.is_calc", return_value=True),
-        patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_sheet,
-        patch.object(viz, "insert_image_payload_for_doc", wraps=viz.insert_image_payload_for_doc) as mock_insert,
-    ):
+    with patch("plugin.scripting.viz.is_calc", return_value=True), patch("plugin.calc.python.image_egress.insert_image_result_on_sheet") as mock_sheet, patch.object(viz, "insert_image_payload_for_doc", wraps=viz.insert_image_payload_for_doc) as mock_insert:
         res = viz.try_insert_plot_result(ctx, doc, multi)
 
     assert res is False
@@ -1168,60 +954,19 @@ _PIN_VIZ_TEXT_GRID = [["Region", "Rep"], ["N", "Ann"], ["S", "Bo"]]
 @pytest.mark.parametrize(
     ("call", "expected_code", "expected_message", "expected_helper"),
     [
-        (
-            lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"chart_type": "pie"}),
-            "INVALID_PARAM",
-            "chart_type must be line, scatter, histogram, or bar",
-            "plot_data",
-        ),
-        (
-            lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"y": "Nope"}),
-            "UNKNOWN_COLUMN",
-            "Unknown columns: Nope",
-            "plot_data",
-        ),
-        (
-            lambda v: v.quick_plot(_PIN_VIZ_TEXT_GRID),
-            "NO_NUMERIC_COLUMNS",
-            "No numeric columns to plot.",
-            "quick_plot",
-        ),
-        (
-            lambda v: v.plot_data(_PIN_VIZ_TEXT_GRID, spec={"chart_type": "bar"}),
-            "NO_NUMERIC_COLUMNS",
-            "No numeric columns to plot.",
-            "plot_data",
-        ),
-        (
-            lambda v: v.quick_plot(_PIN_VIZ_GRID, y_col="Region"),
-            "NON_NUMERIC_COLUMN",
-            "Non-numeric columns: Region",
-            "quick_plot",
-        ),
-        (
-            lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"chart_type": "scatter", "x": "Region", "y": "Sales"}),
-            "NON_NUMERIC_COLUMN",
-            "Non-numeric columns: Region",
-            "plot_data",
-        ),
+        (lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"chart_type": "pie"}), "INVALID_PARAM", "chart_type must be line, scatter, histogram, or bar", "plot_data"),
+        (lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"y": "Nope"}), "UNKNOWN_COLUMN", "Unknown columns: Nope", "plot_data"),
+        (lambda v: v.quick_plot(_PIN_VIZ_TEXT_GRID), "NO_NUMERIC_COLUMNS", "No numeric columns to plot.", "quick_plot"),
+        (lambda v: v.plot_data(_PIN_VIZ_TEXT_GRID, spec={"chart_type": "bar"}), "NO_NUMERIC_COLUMNS", "No numeric columns to plot.", "plot_data"),
+        (lambda v: v.quick_plot(_PIN_VIZ_GRID, y_col="Region"), "NON_NUMERIC_COLUMN", "Non-numeric columns: Region", "quick_plot"),
+        (lambda v: v.plot_data(_PIN_VIZ_GRID, spec={"chart_type": "scatter", "x": "Region", "y": "Sales"}), "NON_NUMERIC_COLUMN", "Non-numeric columns: Region", "plot_data"),
     ],
 )
 @patch("plugin.scripting.venv.viz._require_matplotlib", return_value=MagicMock())
-def test_viz_helper_errors_keep_code_message_helper(
-    _mock_plt,
-    call,
-    expected_code: str,
-    expected_message: str,
-    expected_helper: str,
-):
+def test_viz_helper_errors_keep_code_message_helper(_mock_plt, call, expected_code: str, expected_message: str, expected_helper: str):
     from plugin.scripting.venv import viz as venv_viz
 
-    assert call(venv_viz) == {
-        "status": "error",
-        "code": expected_code,
-        "message": expected_message,
-        "helper": expected_helper,
-    }
+    assert call(venv_viz) == {"status": "error", "code": expected_code, "message": expected_message, "helper": expected_helper}
 
 
 @patch("plugin.scripting.venv.viz._require_matplotlib", return_value=MagicMock())
@@ -1234,25 +979,13 @@ def test_plot_data_passes_plain_value_error(_mock_plt):
 
 
 @pytest.mark.parametrize(
-    "params",
-    [
-        {"date_col": "date", "value_col": "date"},
-        {"date_col": "date", "value_col": "val", "historical_value_col": "date"},
-        {"date_col": "date", "value_col": "val", "forecast_col": "val"},
-        {"date_col": "date", "value_col": "val", "lower_col": "band", "upper_col": "band"},
-    ],
+    "params", [{"date_col": "date", "value_col": "date"}, {"date_col": "date", "value_col": "val", "historical_value_col": "date"}, {"date_col": "date", "value_col": "val", "forecast_col": "val"}, {"date_col": "date", "value_col": "val", "lower_col": "band", "upper_col": "band"}]
 )
 @patch("plugin.scripting.venv.viz._require_matplotlib")
 def test_time_series_plot_rejects_repeated_columns(mock_plt, params):
     plt_mod = _mock_plt_module()
     mock_plt.return_value = plt_mod
-    df = pd.DataFrame(
-        {
-            "date": ["2024-01-01", "2024-02-01"],
-            "val": [1.0, 2.0],
-            "band": [0.5, 1.5],
-        }
-    )
+    df = pd.DataFrame({"date": ["2024-01-01", "2024-02-01"], "val": [1.0, 2.0], "band": [0.5, 1.5]})
 
     result = run_viz({"helper": "time_series_plot", "params": params}, df, {})
 
@@ -1265,16 +998,9 @@ def test_time_series_plot_rejects_repeated_columns(mock_plt, params):
 def test_time_series_plot_rejects_duplicate_frame_columns(mock_plt):
     plt_mod = _mock_plt_module()
     mock_plt.return_value = plt_mod
-    df = pd.DataFrame(
-        [["2024-01-01", 1.0, 2.0], ["2024-02-01", 2.0, 3.0]],
-        columns=["date", "v", "v"],
-    )
+    df = pd.DataFrame([["2024-01-01", 1.0, 2.0], ["2024-02-01", 2.0, 3.0]], columns=["date", "v", "v"])
 
-    result = run_viz(
-        {"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "v"}},
-        df,
-        {},
-    )
+    result = run_viz({"helper": "time_series_plot", "params": {"date_col": "date", "value_col": "v"}}, df, {})
 
     assert result["status"] == "error"
     assert result["code"] == "INVALID_PARAM"
@@ -1285,11 +1011,7 @@ def test_dense_svg_is_rerendered_as_smaller_png():
     pytest.importorskip("matplotlib")
     df = pd.DataFrame({"x": list(range(20_000)), "y": [float(i % 97) for i in range(20_000)]})
 
-    result = run_viz(
-        {"helper": "plot_data", "params": {"spec": {"chart_type": "scatter", "x": "x", "y": "y"}}},
-        df,
-        {},
-    )
+    result = run_viz({"helper": "plot_data", "params": {"spec": {"chart_type": "scatter", "x": "x", "y": "y"}}}, df, {})
 
     assert result["status"] == "ok"
     assert result["image"]["format"] == "png"
@@ -1309,11 +1031,7 @@ def test_quick_plot_and_plot_data_reject_unknown_x_column(mock_plt, _mock_payloa
     assert quick_bad["helper"] == "quick_plot"
 
     for chart_type in ("line", "bar", "scatter"):
-        plot_bad = run_viz(
-            {"helper": "plot_data", "params": {"spec": {"chart_type": chart_type, "x": "nope", "y": "y"}}},
-            df,
-            {},
-        )
+        plot_bad = run_viz({"helper": "plot_data", "params": {"spec": {"chart_type": chart_type, "x": "nope", "y": "y"}}}, df, {})
         assert plot_bad["status"] == "error", chart_type
         assert plot_bad["code"] == "UNKNOWN_COLUMN", chart_type
         assert plot_bad["helper"] == "plot_data", chart_type

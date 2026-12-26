@@ -100,6 +100,4 @@ def engine_settings_changed(keys: Collection[str]) -> bool:
     # is enough and no keyring read is needed.
     if provider() != "llm":
         return False
-    return "endpoint" in keys or "api_keys_by_endpoint" in keys or (
-        "text_model" in keys and not config.get_stored_grammar_model()
-    )
+    return "endpoint" in keys or "api_keys_by_endpoint" in keys or ("text_model" in keys and not config.get_stored_grammar_model())

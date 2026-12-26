@@ -24,11 +24,7 @@ from typing import Any
 from plugin.doc.compound_undo import UndoStepOrRollback
 from plugin.framework.errors import ToolExecutionError, best_effort, reraise_if_disposed
 from plugin.framework.i18n import _
-from plugin.framework.scratch_writer import (
-    clear_writer_body,
-    is_scratch_document,
-    load_scratch_document,
-)
+from plugin.framework.scratch_writer import clear_writer_body, is_scratch_document, load_scratch_document
 from plugin.framework.uno_context import get_desktop, get_service_manager, uno_same
 from plugin.calc.bridge import CalcBridge
 from plugin.calc.calc_utils import FORMULA
@@ -56,19 +52,11 @@ _idle_writers: list[Any] = []
 def _take_hidden_writer(uno_ctx: Any) -> Any:
     while _idle_writers:
         doc = _idle_writers.pop()
-        if (
-            is_scratch_document(doc)
-            and clear_writer_body(doc, keep_chars=len(_GUARD_TEXT))
-            and doc.getText().getString() == _GUARD_TEXT
-        ):
+        if is_scratch_document(doc) and clear_writer_body(doc, keep_chars=len(_GUARD_TEXT)) and doc.getText().getString() == _GUARD_TEXT:
             return doc
         log.debug("insert_cell_html_rich: dropping an unusable hidden Writer")
     desktop = get_desktop(uno_ctx)
-    doc = (
-        load_scratch_document(desktop, "private:factory/swriter", normal_view=True)
-        if desktop is not None
-        else None
-    )
+    doc = load_scratch_document(desktop, "private:factory/swriter", normal_view=True) if desktop is not None else None
     if doc is None:
         raise ToolExecutionError("Could not create temporary Writer document")
     if not clear_writer_body(doc):
@@ -91,6 +79,7 @@ def _release_clipboard_if_holds(uno_ctx: Any, transferable: Any) -> None:
     retain that owner after insertTransferable). Touch the clipboard only when
     it holds this object so a user copy is left alone.
     """
+
     def _release() -> None:
         # Do not import chatbot for the clipboard; LibrePy ships this module.
         smgr: Any = get_service_manager(uno_ctx)

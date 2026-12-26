@@ -50,11 +50,7 @@ def duplicate_column_labels(df: Any) -> list[str]:
 
 
 def missing_package_error(helper: str, package: str) -> dict[str, Any]:
-    return error_result(
-        "MISSING_PACKAGE",
-        f"{package} is required for {helper}.",
-        helper=helper,
-    )
+    return error_result("MISSING_PACKAGE", f"{package} is required for {helper}.", helper=helper)
 
 
 def is_blank_param(value: Any, *, strip: bool = False) -> bool:
@@ -77,11 +73,7 @@ def _sheet_layout_flags(spec_dict: dict[str, Any]) -> tuple[bool, int] | dict[st
     return headers, header_row
 
 
-def parse_trusted_spec(
-    spec: dict[str, Any] | str,
-    *,
-    helper_names: frozenset[str] | set[str],
-) -> tuple[str, dict[str, Any], bool, int] | dict[str, Any]:
+def parse_trusted_spec(spec: dict[str, Any] | str, *, helper_names: frozenset[str] | set[str]) -> tuple[str, dict[str, Any], bool, int] | dict[str, Any]:
     """Helper name, params and sheet-layout flags for the domains whose spec is ``{helper, params, headers, header_row}``."""
     resolved = resolve_spec_helper(spec, helper_names=helper_names)
     if isinstance(resolved, dict):
@@ -96,11 +88,7 @@ def parse_trusted_spec(
     return helper, params, headers, header_row
 
 
-def resolve_spec_helper(
-    spec: dict[str, Any] | str,
-    *,
-    helper_names: frozenset[str] | set[str],
-) -> tuple[str, dict[str, Any]] | dict[str, Any]:
+def resolve_spec_helper(spec: dict[str, Any] | str, *, helper_names: frozenset[str] | set[str]) -> tuple[str, dict[str, Any]] | dict[str, Any]:
     """Extract helper name and spec dict from spec, or return an error dict."""
     if isinstance(spec, str):
         spec_dict: dict[str, Any] = {"helper": spec}
@@ -127,12 +115,7 @@ def _decimals(params: dict[str, Any], default: int, helper: str) -> int | dict[s
     return decimals
 
 
-def run_domain(
-    domain: str,
-    spec: dict[str, Any] | str,
-    data: Any = None,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_domain(domain: str, spec: dict[str, Any] | str, data: Any = None, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Execute a trusted helper within *domain*."""
     ctx = context if isinstance(context, dict) else {}
 
@@ -172,6 +155,7 @@ def run_domain(
             return error_result("INVALID_SPEC", "params must be a dict", helper=helper)
         params = {k: v for k, v in params.items() if k != "output_style"}
         from plugin.scripting.venv.units import get_ureg
+
         if get_ureg() is None:
             return missing_package_error(helper, "pint")
         headers = True
@@ -190,6 +174,7 @@ def run_domain(
         if helper not in names("text"):
             return error_result("UNKNOWN_HELPER", f"Unknown text analytics helper {helper!r}", helper=helper)
         from plugin.scripting.venv.text_analytics import dispatch_text_analytics
+
         return dispatch_text_analytics(helper, data, params, context=ctx)
     else:
         return error_result("UNKNOWN_DOMAIN", f"Unknown domain {domain!r}")
@@ -205,11 +190,7 @@ def run_domain(
     if spec_obj.reject_unknown:
         unknown = sorted(set(params) - set(spec_obj.allow))
         if unknown:
-            return error_result(
-                "INVALID_PARAM",
-                f"{helper} does not accept {', '.join(unknown)}. Allowed: {', '.join(sorted(spec_obj.allow))}.",
-                helper=helper,
-            )
+            return error_result("INVALID_PARAM", f"{helper} does not accept {', '.join(unknown)}. Allowed: {', '.join(sorted(spec_obj.allow))}.", helper=helper)
 
     if any(k not in params for k in spec_obj.required_present):
         return error_result("MISSING_PARAM", spec_obj.required_message, helper=helper)
@@ -255,15 +236,8 @@ def run_domain(
             return fn(data, spec=chart_spec, **_layout_kwargs(fn))
 
         if bind == "time_series":
-            optional = {
-                key: str(params[key]) if params.get(key) else None
-                for key in ("forecast_col", "lower_col", "upper_col", "historical_value_col")
-            }
-            ts_kwargs: dict[str, Any] = {
-                "date_col": str(params["date_col"]),
-                "value_col": str(params["value_col"]),
-                **optional,
-            }
+            optional = {key: str(params[key]) if params.get(key) else None for key in ("forecast_col", "lower_col", "upper_col", "historical_value_col")}
+            ts_kwargs: dict[str, Any] = {"date_col": str(params["date_col"]), "value_col": str(params["value_col"]), **optional}
             return fn(data, **ts_kwargs, **_layout_kwargs(fn))
 
         if bind == "params":
@@ -383,32 +357,19 @@ def dispatch_sql(data: dict[str, Any]) -> Any:
     # One implementation. `helper` is not a selector. Do not pass session_id:
     # it is not on this packet, run_folder_sql does not send one, and
     # trusted routing ids are not DuckDB kernels. Each call stays per-request.
-    return query_folder_sql(
-        data.get("scoped_dir"),
-        _require_str(data.get("sql"), "sql"),
-        data.get("files"),
-        data.get("preloaded"),
-        data.get("flat_files"),
-    )
+    return query_folder_sql(data.get("scoped_dir"), _require_str(data.get("sql"), "sql"), data.get("files"), data.get("preloaded"), data.get("flat_files"))
 
 
 def dispatch_languagetool(data: dict[str, Any]) -> Any:
     from plugin.scripting.venv.languagetool import run_languagetool_check
 
-    return run_languagetool_check(
-        _require_str(data.get("text"), "text"),
-        _require_str(data.get("bcp47"), "bcp47"),
-    )
+    return run_languagetool_check(_require_str(data.get("text"), "text"), _require_str(data.get("bcp47"), "bcp47"))
 
 
 def dispatch_vale(data: dict[str, Any]) -> Any:
     from plugin.scripting.venv.vale import run_vale_check
 
-    return run_vale_check(
-        _require_str(data.get("text"), "text"),
-        _require_str(data.get("config_dir"), "config_dir"),
-        _require_str(data.get("styles"), "styles"),
-    )
+    return run_vale_check(_require_str(data.get("text"), "text"), _require_str(data.get("config_dir"), "config_dir"), _require_str(data.get("styles"), "styles"))
 
 
 def dispatch_embedding(data: dict[str, Any]) -> Any:

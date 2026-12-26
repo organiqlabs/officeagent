@@ -12,21 +12,9 @@ import math
 from typing import Any
 
 from plugin.scripting.helper_registry import helper
-from plugin.scripting.venv.coerce import (
-    coerce_float,
-    coerce_optional_float,
-    date_column,
-    df_rows,
-    flat_label,
-    is_missing_value,
-    parse_date_column,
-    resolve_df,
-)
+from plugin.scripting.venv.coerce import coerce_float, coerce_optional_float, date_column, df_rows, flat_label, is_missing_value, parse_date_column, resolve_df
 from plugin.scripting.venv.results import catch_helper_error, error_result, ok_result
-from plugin.scripting.venv.trusted_dispatch import (
-    missing_package_error,
-    run_domain,
-)
+from plugin.scripting.venv.trusted_dispatch import missing_package_error, run_domain
 
 log = logging.getLogger(__name__)
 
@@ -99,9 +87,7 @@ def _returns_frame_from_df(df: Any) -> tuple[Any, Any]:
         df = df.drop(columns=[date_col])
 
     # Drop datetime/timedelta columns before pd.to_numeric to prevent conversion to int64 nanoseconds.
-    extra_time = list(
-        df.select_dtypes(include=["datetime64", "datetimetz", "timedelta64"]).columns
-    )
+    extra_time = list(df.select_dtypes(include=["datetime64", "datetimetz", "timedelta64"]).columns)
     df = df.drop(columns=extra_time)
 
     numeric_df = df.apply(pd.to_numeric, errors="coerce")
@@ -133,14 +119,7 @@ def fetch_historical_data(params: dict[str, Any]) -> dict[str, Any]:
         # auto_adjust is pinned True because its default differs before 0.2.51
         # (unadjusted Close plus Adj Close): OHLC is split-adjusted and there is
         # no Adj Close column on every version.
-        download_kwargs: dict[str, Any] = {
-            "start": start_date,
-            "end": end_date,
-            "interval": interval,
-            "progress": False,
-            "auto_adjust": True,
-            "multi_level_index": False,
-        }
+        download_kwargs: dict[str, Any] = {"start": start_date, "end": end_date, "interval": interval, "progress": False, "auto_adjust": True, "multi_level_index": False}
         try:
             data = yf.download(tickers, **download_kwargs)
         except TypeError as exc:
@@ -157,26 +136,14 @@ def fetch_historical_data(params: dict[str, Any]) -> dict[str, Any]:
         columns = [flat_label(col) for col in data.columns]
         records = df_rows(data)
 
-        return ok_result(
-            "fetch_historical_data",
-            table={
-                "columns": columns,
-                "rows": records,
-            },
-        )
+        return ok_result("fetch_historical_data", table={"columns": columns, "rows": records})
     except Exception as e:
         log.exception("Error in fetch_historical_data")
         return error_result("EXECUTION_ERROR", str(e), helper="fetch_historical_data")
 
 
 @helper("quant")
-def technical_analysis(
-    params: dict[str, Any],
-    data: Any,
-    *,
-    headers: bool = True,
-    header_row: int = 0,
-) -> dict[str, Any]:
+def technical_analysis(params: dict[str, Any], data: Any, *, headers: bool = True, header_row: int = 0) -> dict[str, Any]:
     try:
         # Importing pandas_ta registers DataFrame.ta. The module object is unused.
         importlib.import_module("pandas_ta")
@@ -194,19 +161,11 @@ def technical_analysis(
     elif isinstance(raw_indicators, (list, tuple)):
         indicators = list(raw_indicators)
     else:
-        return error_result(
-            "INVALID_PARAM",
-            f"indicators must be a name or a list. Supported: {', '.join(_INDICATOR_NAMES)}.",
-            helper="technical_analysis",
-        )
+        return error_result("INVALID_PARAM", f"indicators must be a name or a list. Supported: {', '.join(_INDICATOR_NAMES)}.", helper="technical_analysis")
 
     unknown = [str(ind) for ind in indicators if str(ind).strip().lower() not in _INDICATOR_NAMES]
     if unknown:
-        return error_result(
-            "INVALID_PARAM",
-            f"Unknown indicator(s): {', '.join(unknown)}. Supported: {', '.join(_INDICATOR_NAMES)}.",
-            helper="technical_analysis",
-        )
+        return error_result("INVALID_PARAM", f"Unknown indicator(s): {', '.join(unknown)}. Supported: {', '.join(_INDICATOR_NAMES)}.", helper="technical_analysis")
 
     # Coerce inside the try so a bad grid is a result error, not a worker crash.
     try:
@@ -216,11 +175,7 @@ def technical_analysis(
         # headers=False leaves integer column labels. str() before lower().
         close_col = next((c for c in df.columns if str(c).strip().lower() == "close"), None)
         if not close_col:
-            return error_result(
-                "MISSING_COLUMN",
-                "Could not find 'Close' column for technical analysis.",
-                helper="technical_analysis",
-            )
+            return error_result("MISSING_COLUMN", "Could not find 'Close' column for technical analysis.", helper="technical_analysis")
 
         import pandas as pd
 
@@ -232,26 +187,14 @@ def technical_analysis(
 
         _stringify_datetimes(df)
 
-        return ok_result(
-            "technical_analysis",
-            table={
-                "columns": [flat_label(col) for col in df.columns],
-                "rows": df_rows(df),
-            },
-        )
+        return ok_result("technical_analysis", table={"columns": [flat_label(col) for col in df.columns], "rows": df_rows(df)})
     except Exception as e:
         log.exception("Error in technical_analysis")
         return error_result("EXECUTION_ERROR", str(e), helper="technical_analysis")
 
 
 @helper("quant")
-def portfolio_tearsheet(
-    params: dict[str, Any],
-    data: Any,
-    *,
-    headers: bool = True,
-    header_row: int = 0,
-) -> dict[str, Any]:
+def portfolio_tearsheet(params: dict[str, Any], data: Any, *, headers: bool = True, header_row: int = 0) -> dict[str, Any]:
     try:
         import pandas as pd
     except ImportError:
@@ -311,9 +254,7 @@ def portfolio_tearsheet(
                 warnings.append("Averaged duplicate dates.")
         else:
             returns.index = pd.date_range("2024-01-01", periods=len(returns), freq="D")
-            warnings.append(
-                "Calculated using synthetic daily calendar starting 2024-01-01 (no valid date column found)."
-            )
+            warnings.append("Calculated using synthetic daily calendar starting 2024-01-01 (no valid date column found).")
 
         metrics = qs.reports.metrics(returns, display=False)
         # Handle both DataFrame (multi-col) and Series (1D) metrics returns.
@@ -324,11 +265,7 @@ def portfolio_tearsheet(
         else:
             metrics_dict = metrics.to_dict()
 
-        return ok_result(
-            "portfolio_tearsheet",
-            metrics=metrics_dict,
-            **({"warning": " ".join(warnings)} if warnings else {}),
-        )
+        return ok_result("portfolio_tearsheet", metrics=metrics_dict, **({"warning": " ".join(warnings)} if warnings else {}))
     except Exception as e:
         log.exception("Error in portfolio_tearsheet")
         return error_result("EXECUTION_ERROR", str(e), helper="portfolio_tearsheet")
@@ -336,13 +273,7 @@ def portfolio_tearsheet(
 
 @helper("quant")
 @catch_helper_error
-def efficient_frontier(
-    params: dict[str, Any],
-    data: Any,
-    *,
-    headers: bool = True,
-    header_row: int = 0,
-) -> dict[str, Any]:
+def efficient_frontier(params: dict[str, Any], data: Any, *, headers: bool = True, header_row: int = 0) -> dict[str, Any]:
     try:
         from pypfopt.efficient_frontier import EfficientFrontier  # type: ignore
         from pypfopt.expected_returns import mean_historical_return  # type: ignore
@@ -359,19 +290,11 @@ def efficient_frontier(
     bounds: tuple[float | None, float | None] | None = None
     if raw_bounds is not None:
         if not (isinstance(raw_bounds, (list, tuple)) and len(raw_bounds) == 2):
-            return error_result(
-                "INVALID_PARAM",
-                "weight_bounds must be a pair of finite numbers.",
-                helper="efficient_frontier",
-            )
+            return error_result("INVALID_PARAM", "weight_bounds must be a pair of finite numbers.", helper="efficient_frontier")
         lo = coerce_optional_float(raw_bounds[0], name="weight_bounds[0]")
         hi = coerce_optional_float(raw_bounds[1], name="weight_bounds[1]")
         if lo is not None and hi is not None and lo > hi:
-            return error_result(
-                "INVALID_PARAM",
-                "weight_bounds lower bound must not exceed upper bound.",
-                helper="efficient_frontier",
-            )
+            return error_result("INVALID_PARAM", "weight_bounds lower bound must not exceed upper bound.", helper="efficient_frontier")
         bounds = (lo, hi)
 
     # Coerce inside the try so a bad grid is a result error, not a worker crash.
@@ -391,11 +314,7 @@ def efficient_frontier(
         numeric_df = numeric_df.dropna()
         n_dropped_rows = n_rows_before - len(numeric_df)
         if numeric_df.shape[1] < 2 or len(numeric_df) < 2:
-            return error_result(
-                "INVALID_DATA",
-                "Need at least two numeric assets and two return rows for efficient frontier.",
-                helper="efficient_frontier",
-            )
+            return error_result("INVALID_DATA", "Need at least two numeric assets and two return rows for efficient frontier.", helper="efficient_frontier")
         notes: list[str] = []
         if n_empty_cols:
             noun = "column" if n_empty_cols == 1 else "columns"
@@ -412,20 +331,12 @@ def efficient_frontier(
         ef.max_sharpe(risk_free_rate=rfr)
         cleaned_weights = ef.clean_weights()
 
-        return ok_result(
-            "efficient_frontier",
-            weights=cleaned_weights,
-            **({"warning": " ".join(notes)} if notes else {}),
-        )
+        return ok_result("efficient_frontier", weights=cleaned_weights, **({"warning": " ".join(notes)} if notes else {}))
     except Exception as e:
         log.exception("Error in efficient_frontier")
         return error_result("EXECUTION_ERROR", str(e), helper="efficient_frontier")
 
 
-def run_quant(
-    spec: dict[str, Any] | str,
-    data: Any = None,
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def run_quant(spec: dict[str, Any] | str, data: Any = None, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spec-driven dispatcher — single trusted entry for host RPC and Run Python Script."""
     return run_domain("quant", spec, data, context=context)

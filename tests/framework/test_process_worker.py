@@ -90,13 +90,7 @@ class _Proc:
         return self.returncode
 
 
-def _child(
-    proc: Any,
-    tail: Any = None,
-    *,
-    worker_name: str = "Worker",
-    worker_id: int = 1,
-) -> Child:
+def _child(proc: Any, tail: Any = None, *, worker_name: str = "Worker", worker_id: int = 1) -> Child:
     managed = ManagedSubprocess.wrap_existing(proc, label=f"{worker_name} #{worker_id}", stderr_tail=tail)
     return Child(managed, worker_name=worker_name, worker_id=worker_id)
 
@@ -239,9 +233,7 @@ def test_owner_end_io_racing_signal_from_reaps_once() -> None:
     assert proc.kills == 1
 
 
-def test_abandoned_after_wait_timeout(
-    caplog: pytest.LogCaptureFixture, reaper_enqueued: list[Any]
-) -> None:
+def test_abandoned_after_wait_timeout(caplog: pytest.LogCaptureFixture, reaper_enqueued: list[Any]) -> None:
     caplog.set_level(logging.WARNING, logger="compute_service.worker")
 
     tail = StderrTail()
@@ -259,11 +251,7 @@ def test_abandoned_after_wait_timeout(
     assert proc.stderr.closed is False
     assert reaper_enqueued == [child.managed]
 
-    warning_records = [
-        r
-        for r in caplog.records
-        if r.name == "compute_service.worker" and "still alive after SIGKILL" in r.message
-    ]
+    warning_records = [r for r in caplog.records if r.name == "compute_service.worker" and "still alive after SIGKILL" in r.message]
     assert len(warning_records) == 1
     msg = warning_records[0].message
     assert "abandoning" in msg
@@ -277,24 +265,12 @@ def test_abandoned_after_wait_timeout(
     assert len(reaper_enqueued) == 1
 
 
-
-def test_respawn_publish_refusal_signals_the_unpublished_child(
-    monkeypatch: pytest.MonkeyPatch, reaper_enqueued: list[Any]
-) -> None:
+def test_respawn_publish_refusal_signals_the_unpublished_child(monkeypatch: pytest.MonkeyPatch, reaper_enqueued: list[Any]) -> None:
     worker = BaseProcessWorker(7, "unused.py", worker_name="Formula", start=False)
     read_calls: list[Any] = []
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.read_pickle_frame",
-        lambda *args, **kwargs: (read_calls.append(args), {"status": "ready"})[1],
-    )
-    monkeypatch.setattr(
-        "plugin.framework.managed_subprocess.optimize_popen_pipes",
-        lambda proc: None,
-    )
-    monkeypatch.setattr(
-        "plugin.framework.managed_subprocess.start_stderr_drain",
-        lambda *args, **kwargs: None,
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", lambda *args, **kwargs: (read_calls.append(args), {"status": "ready"})[1])
+    monkeypatch.setattr("plugin.framework.managed_subprocess.optimize_popen_pipes", lambda proc: None)
+    monkeypatch.setattr("plugin.framework.managed_subprocess.start_stderr_drain", lambda *args, **kwargs: None)
 
     procs: list[_Proc] = []
 
@@ -481,10 +457,7 @@ def test_execute_timeout_does_not_increment_tasks_executed(monkeypatch: pytest.M
     worker.process.wait.side_effect = _wait
     assert worker.tasks_executed == 0
 
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.read_pickle_frame",
-        MagicMock(side_effect=subprocess.TimeoutExpired(cmd="worker", timeout=1.0)),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", MagicMock(side_effect=subprocess.TimeoutExpired(cmd="worker", timeout=1.0)))
 
     res = worker.execute({"code": "time.sleep(10)"}, timeout_sec=1.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
@@ -508,10 +481,7 @@ def test_execute_stdin_write_timeout_kills(monkeypatch: pytest.MonkeyPatch) -> N
     worker.process.stdout = MagicMock()
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.write_packed_frame_with_timeout",
-        MagicMock(side_effect=subprocess.TimeoutExpired(cmd="IPC frame", timeout=1.0)),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", MagicMock(side_effect=subprocess.TimeoutExpired(cmd="IPC frame", timeout=1.0)))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
@@ -536,10 +506,7 @@ def test_partial_frame_timeout_kills(monkeypatch: pytest.MonkeyPatch) -> None:
     worker.process.stdout = MagicMock()
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.read_pickle_frame",
-        MagicMock(side_effect=IpcPartialFrameTimeout("IPC frame stream desynchronized: timeout mid-frame")),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", MagicMock(side_effect=IpcPartialFrameTimeout("IPC frame stream desynchronized: timeout mid-frame")))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
@@ -560,10 +527,7 @@ def test_execute_payload_too_large_does_not_kill(monkeypatch: pytest.MonkeyPatch
     worker.process.stdout = MagicMock()
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.process_worker.pack_pickle_frame",
-        MagicMock(side_effect=IpcPayloadSizeError("too big")),
-    )
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", MagicMock(side_effect=IpcPayloadSizeError("too big")))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "PAYLOAD_TOO_LARGE"
@@ -665,14 +629,7 @@ def test_spawn_failure_does_not_increment_tasks_executed(monkeypatch: pytest.Mon
     assert worker.tasks_executed == 0
 
 
-@pytest.mark.parametrize(
-    ("kind", "code"),
-    [
-        ("pipe", "WORKER_PIPE_BROKEN"),
-        ("empty", "EMPTY_RESPONSE"),
-        ("crash", "WORKER_CRASHED"),
-    ],
-)
+@pytest.mark.parametrize(("kind", "code"), [("pipe", "WORKER_PIPE_BROKEN"), ("empty", "EMPTY_RESPONSE"), ("crash", "WORKER_CRASHED")])
 def test_failed_request_does_not_increment_tasks_executed(monkeypatch: pytest.MonkeyPatch, kind: str, code: str) -> None:
     """Pipe, empty, and crash failures do not count toward max_tasks.
 
@@ -680,7 +637,6 @@ def test_failed_request_does_not_increment_tasks_executed(monkeypatch: pytest.Mo
     that process, and the next handshake starts the count at 0.
     """
     from unittest.mock import MagicMock
-
 
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
@@ -694,19 +650,13 @@ def test_failed_request_does_not_increment_tasks_executed(monkeypatch: pytest.Mo
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
 
     if kind == "pipe":
-        monkeypatch.setattr(
-            "plugin.framework.warm_child.write_packed_frame_with_timeout",
-            MagicMock(side_effect=BrokenPipeError("closed")),
-        )
+        monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", MagicMock(side_effect=BrokenPipeError("closed")))
     elif kind == "empty":
         monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", lambda *_args, **_kwargs: None)
         monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", lambda *_args, **_kwargs: None)
     else:
         monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", lambda *_args, **_kwargs: None)
-        monkeypatch.setattr(
-            "plugin.framework.warm_child.read_pickle_frame",
-            MagicMock(side_effect=RuntimeError("died")),
-        )
+        monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", MagicMock(side_effect=RuntimeError("died")))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == code
@@ -714,17 +664,8 @@ def test_failed_request_does_not_increment_tasks_executed(monkeypatch: pytest.Mo
     assert killed == [True]
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"status": "error", "code": "EXECUTION_TIMEOUT", "error": "x", "exiting": True},
-        {"status": "error", "code": "WORKER_EXECUTION_ERROR", "error": "boom"},
-    ],
-)
-def test_consumed_error_response_counts_and_exiting_marks_pending_exit(
-    monkeypatch: pytest.MonkeyPatch,
-    payload: dict[str, Any],
-) -> None:
+@pytest.mark.parametrize("payload", [{"status": "error", "code": "EXECUTION_TIMEOUT", "error": "x", "exiting": True}, {"status": "error", "code": "WORKER_EXECUTION_ERROR", "error": "boom"}])
+def test_consumed_error_response_counts_and_exiting_marks_pending_exit(monkeypatch: pytest.MonkeyPatch, payload: dict[str, Any]) -> None:
     """Consumed child error responses count toward max_tasks and honor exiting."""
     from unittest.mock import MagicMock
 
@@ -755,7 +696,6 @@ def test_empty_read_during_shutdown_is_service_shutdown(monkeypatch: pytest.Monk
     """EOF while the pool is stopping is SERVICE_SHUTDOWN, not a counted crash."""
     from unittest.mock import MagicMock
 
-
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
     worker.process = MagicMock()
@@ -782,7 +722,6 @@ def test_write_broken_during_shutdown_is_service_shutdown(monkeypatch: pytest.Mo
     """
     from unittest.mock import MagicMock
 
-
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
     worker.process = MagicMock()
@@ -793,10 +732,7 @@ def test_write_broken_during_shutdown_is_service_shutdown(monkeypatch: pytest.Mo
     worker._shutting_down = True
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.write_packed_frame_with_timeout",
-        MagicMock(side_effect=BrokenPipeError("closed")),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", MagicMock(side_effect=BrokenPipeError("closed")))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "SERVICE_SHUTDOWN"
@@ -812,7 +748,6 @@ def test_read_error_during_shutdown_is_service_shutdown(monkeypatch: pytest.Monk
     child is already being reaped, so this must not kill again.
     """
     from unittest.mock import MagicMock
-
 
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
@@ -1460,10 +1395,7 @@ def test_response_frame_error_is_ipc_not_crash(monkeypatch: pytest.MonkeyPatch) 
         worker.process.stdout = MagicMock()
         killed: list[bool] = []
         worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-        monkeypatch.setattr(
-            "plugin.framework.warm_child.read_pickle_frame",
-            MagicMock(side_effect=exc),
-        )
+        monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", MagicMock(side_effect=exc))
         res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
         assert killed == [True]
         assert worker.tasks_executed == 0
@@ -1533,6 +1465,7 @@ def test_stderr_drain_keeps_a_bounded_tail(monkeypatch: pytest.MonkeyPatch) -> N
     dropped whole, so the child text arrives in smaller writes.
     """
     from plugin.framework.warm_child import STDERR_LOG_CAP, _STDERR_SNIPPET
+
     tail = StderrTail(max_chars=STDERR_LOG_CAP)
     piece = "x" * 1024
     for _idx in range((STDERR_LOG_CAP // len(piece)) + 2):
@@ -1548,14 +1481,7 @@ def test_stderr_drain_keeps_a_bounded_tail(monkeypatch: pytest.MonkeyPatch) -> N
     assert len(snippet) <= _STDERR_SNIPPET
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        pytest.param(pickle.PicklingError("cannot pickle"), id="pickling"),
-        pytest.param(ValueError("bad value"), id="value"),
-        pytest.param(RecursionError("too deep"), id="recursion"),
-    ],
-)
+@pytest.mark.parametrize("exc", [pytest.param(pickle.PicklingError("cannot pickle"), id="pickling"), pytest.param(ValueError("bad value"), id="value"), pytest.param(RecursionError("too deep"), id="recursion")])
 def test_execute_unpicklable_request_does_not_kill(monkeypatch: pytest.MonkeyPatch, exc: BaseException) -> None:
     """A pickle error before any byte is written leaves the child up.
 
@@ -1563,7 +1489,6 @@ def test_execute_unpicklable_request_does_not_kill(monkeypatch: pytest.MonkeyPat
     otherwise PicklingError/ValueError/RecursionError escapes as an unhandled 500.
     """
     from unittest.mock import MagicMock
-
 
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
@@ -1575,10 +1500,7 @@ def test_execute_unpicklable_request_does_not_kill(monkeypatch: pytest.MonkeyPat
     worker.process = proc
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.process_worker.pack_pickle_frame",
-        MagicMock(side_effect=exc),
-    )
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", MagicMock(side_effect=exc))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "REQUEST_NOT_SERIALIZABLE"
@@ -1595,7 +1517,6 @@ def test_pipe_value_error_kills(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     from unittest.mock import MagicMock
 
-
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
     proc = MagicMock()
@@ -1606,10 +1527,7 @@ def test_pipe_value_error_kills(monkeypatch: pytest.MonkeyPatch) -> None:
     worker.process = proc
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.write_packed_frame_with_timeout",
-        MagicMock(side_effect=ValueError("short write")),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", MagicMock(side_effect=ValueError("short write")))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "WORKER_PIPE_BROKEN"
@@ -1772,10 +1690,7 @@ def test_write_attribute_error_is_not_not_serializable(monkeypatch: pytest.Monke
     worker.process = proc
     killed: list[bool] = []
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.write_packed_frame_with_timeout",
-        MagicMock(side_effect=AttributeError("process")),
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", MagicMock(side_effect=AttributeError("process")))
 
     with pytest.raises(AttributeError, match="process"):
         worker.execute({"code": "result = 1"}, timeout_sec=1.0)
@@ -1816,10 +1731,7 @@ def test_after_send_spent_deadline_kills(monkeypatch: pytest.MonkeyPatch) -> Non
     def _write_ok(*_args: object, **_kwargs: object) -> None:
         clock["t"] = 1001.0
 
-    monkeypatch.setattr(
-        "plugin.framework.warm_child.write_packed_frame_with_timeout",
-        _write_ok,
-    )
+    monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", _write_ok)
 
     def _read_stuck(*_args, **_kwargs: object) -> dict[str, str]:
         raise AssertionError("read should not run")
@@ -1882,7 +1794,6 @@ def test_unpicklable_payload_does_not_spawn(monkeypatch: pytest.MonkeyPatch) -> 
     """Pack runs before spawn. A pickle error must not start a child."""
     from unittest.mock import MagicMock
 
-
     worker = _worker_without_spawn(monkeypatch)
     spawned: list[bool] = []
 
@@ -1891,10 +1802,7 @@ def test_unpicklable_payload_does_not_spawn(monkeypatch: pytest.MonkeyPatch) -> 
         spawned.append(True)
 
     monkeypatch.setattr(BaseProcessWorker, "respawn", _spawn)
-    monkeypatch.setattr(
-        "plugin.framework.process_worker.pack_pickle_frame",
-        MagicMock(side_effect=pickle.PicklingError("no")),
-    )
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", MagicMock(side_effect=pickle.PicklingError("no")))
     worker.process = None
     res = worker.execute({"code": "result = 1"}, timeout_sec=5)
     assert res.get("code") == "REQUEST_NOT_SERIALIZABLE"
@@ -1985,10 +1893,7 @@ def test_execute_checks_child_was_signaled_after_begin_io(monkeypatch: pytest.Mo
         return proc, proc.stdin, proc.stdout
 
     monkeypatch.setattr(worker, "_ensure_live_process", _ensure_then_signal)
-    monkeypatch.setattr(
-        "plugin.framework.process_worker.framed_request_roundtrip",
-        lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("must not send after signal")),
-    )
+    monkeypatch.setattr("plugin.framework.process_worker.framed_request_roundtrip", lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("must not send after signal")))
     resp = worker.execute({"op": "ping"}, 5.0)
     assert resp["code"] == "WORKER_SPAWN_FAILED"
     assert worker.child is None

@@ -45,13 +45,7 @@ from plugin.doc.visual_helpers import mm_to_units
 from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.url_utils import is_http_url, normalize_file_url, path_from_file_url
 from plugin.notebook import notebook_controls
-from plugin.notebook.cell_registry import (
-    NotebookDocState,
-    insert_output_start_bookmark,
-    new_code_cell_entry,
-    save_notebook_source_path,
-    save_registry,
-)
+from plugin.notebook.cell_registry import NotebookDocState, insert_output_start_bookmark, new_code_cell_entry, save_notebook_source_path, save_registry
 from plugin.notebook.layout import (
     CODE_FONT_NAME,
     IMAGE_OMITTED_TEXT,
@@ -140,6 +134,7 @@ def _scroll_view_to_start(doc: Any) -> None:
     Moving the view cursor first makes the first layout pass start at the top.
     Use a text range, not ``jumpToFirstPage``: page jumps can force layout while locked.
     """
+
     def scroll() -> None:
         doc.getCurrentController().getViewCursor().gotoRange(doc.getText().getStart(), False)
         log.info("notebook import view_to_start")
@@ -290,6 +285,7 @@ def _ensure_notebook_import_styles(doc: Any) -> str | None:
     }
 
     _create_import_para_style(doc, para_styles, STYLE_NOTEBOOK_IN, parent_style=parent_body, property_updates=property_updates)
+
     # Re-import into a document that already has this style must still drop the
     # old KeepTogether glue (create-if-missing would leave True in place).
     def drop_keep() -> None:
@@ -316,17 +312,7 @@ def output_para_style(doc: Any) -> str | None:
     parent_body = resolve_para_style(doc, _STYLE_BODY) or _STYLE_BODY
     no_lang = _no_spellcheck_locale()
     # FontPitch.FIXED (1): stay monospace if Liberation Mono is not installed.
-    _create_import_para_style(
-        doc,
-        para_styles,
-        STYLE_NOTEBOOK_OUT,
-        parent_style=parent_body,
-        property_updates={
-            "CharFontName": CODE_FONT_NAME,
-            "CharFontPitch": 1,
-            **_locale_props(no_lang),
-        },
-    )
+    _create_import_para_style(doc, para_styles, STYLE_NOTEBOOK_OUT, parent_style=parent_body, property_updates={"CharFontName": CODE_FONT_NAME, "CharFontPitch": 1, **_locale_props(no_lang)})
     return resolve_para_style(doc, STYLE_NOTEBOOK_OUT)
 
 
@@ -341,6 +327,7 @@ def _doc_body_nonempty(doc: Any) -> bool:
     ``compareRegionStarts(text.getStart(), text.getEnd())`` is O(1) and sees
     in-flow ``AS_CHARACTER`` graphics, which ``getString()`` omits.
     """
+
     def nonempty() -> bool:
         text = doc.getText()
         return int(text.compareRegionStarts(text.getStart(), text.getEnd())) != 0
@@ -381,6 +368,7 @@ def _unglue_last_paragraph(doc: Any) -> None:
     keep-with-next is ``ParaKeepTogether``; ``ParaKeepWithNext`` does not exist
     and setting it raises UnknownPropertyException.
     """
+
     def unglue() -> None:
         cursor = _cursor_at_end(doc.getText())
         cursor.setPropertyValue("ParaKeepTogether", False)
@@ -481,6 +469,7 @@ def paragraph_span(text: Any, cursor: Any) -> Any:
 
 def _cursor_para_is_empty(cursor: Any) -> bool:
     """True when *cursor*'s paragraph has no visible text (trailing list leftover)."""
+
     def empty() -> bool:
         rng = paragraph_span(cursor.getText(), cursor)
         raw = rng.getString()
@@ -648,6 +637,7 @@ def _inline_markdown_to_html(text: str) -> str:
         def repl(match: re.Match[str]) -> str:
             inner = match.group(1) if match.group(1) is not None else match.group(2)
             return hold(f"<{tag}>{escape_non_placeholders(inner or '')}</{tag}>")
+
         return repl
 
     def stash_link(match: re.Match[str]) -> str:
@@ -676,13 +666,7 @@ def _inline_markdown_to_html(text: str) -> str:
 def _paragraph_needs_html(text: str) -> bool:
     if "`" in text:
         return True
-    return bool(
-        "**" in text
-        or "__" in text
-        or _MD_IMAGE_RE.search(text)
-        or _MD_LINK_RE.search(text)
-        or _ITALIC_RE.search(text)
-    )
+    return bool("**" in text or "__" in text or _MD_IMAGE_RE.search(text) or _MD_LINK_RE.search(text) or _ITALIC_RE.search(text))
 
 
 def _md_indent_cols(prefix: str) -> int:
@@ -956,6 +940,7 @@ def _append_markdown_cell(doc: Any, source: str, *, lead_break: bool, budget: _R
             alt, src = payload
             _embed_or_fallback(src, alt, block_lead)
         else:
+
             def emit_text(piece: str, lead: bool) -> None:
                 if _paragraph_needs_html(piece):
                     html = f"<p>{_inline_markdown_to_html(piece)}</p>"
@@ -1035,11 +1020,7 @@ def _jpeg_pixel_size(raw: bytes) -> tuple[int, int] | None:
 
 def _svg_tag_px(svg_tag: str, attr: str) -> float | None:
     """Parse a numeric SVG attribute with optional ``px`` unit from a start tag."""
-    m = re.search(
-        rf"(?<![\w-]){attr}\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"'/]+))",
-        svg_tag,
-        flags=re.IGNORECASE,
-    )
+    m = re.search(rf"(?<![\w-]){attr}\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"'/]+))", svg_tag, flags=re.IGNORECASE)
     if not m:
         return None
     raw_val = next(g for g in m.groups() if g is not None).strip()
@@ -1055,11 +1036,7 @@ def _svg_pixel_size(raw: bytes) -> tuple[int, int] | None:
     if not tag_match:
         return None
     svg_tag = tag_match.group(0)
-    vb = re.search(
-        r"(?<![\w-])viewBox\s*=\s*[\"']?\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)(\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)(\d+(?:\.\d*)?|\.\d+)",
-        svg_tag,
-        flags=re.IGNORECASE,
-    )
+    vb = re.search(r"(?<![\w-])viewBox\s*=\s*[\"']?\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)(\d+(?:\.\d*)?|\.\d+)(?:\s*,\s*|\s+)(\d+(?:\.\d*)?|\.\d+)", svg_tag, flags=re.IGNORECASE)
     if vb:
         vb_w, vb_h = float(vb.group(1)), float(vb.group(2))
         if vb_w >= 1 and vb_h >= 1:
@@ -1150,14 +1127,7 @@ def _image_mime_from_bytes(raw: bytes, path: str) -> str:
     return "image/png"
 
 
-_PIXEL_SIZERS = {
-    "image/png": _png_pixel_size,
-    "image/jpeg": _jpeg_pixel_size,
-    "image/jpg": _jpeg_pixel_size,
-    "image/webp": _webp_pixel_size,
-    "image/gif": _gif_pixel_size,
-    "image/svg+xml": _svg_pixel_size,
-}
+_PIXEL_SIZERS = {"image/png": _png_pixel_size, "image/jpeg": _jpeg_pixel_size, "image/jpg": _jpeg_pixel_size, "image/webp": _webp_pixel_size, "image/gif": _gif_pixel_size, "image/svg+xml": _svg_pixel_size}
 
 
 def _display_size_units(raw: bytes, mime: str, *, max_width_mm: float) -> tuple[int, int]:
@@ -1197,17 +1167,7 @@ def _decode_notebook_image(b64_data: str) -> bytes | None:
         return None
 
 
-def _insert_image_in_flow(
-    doc: Any,
-    *,
-    raw: bytes,
-    mime: str,
-    images_before: int,
-    title: str,
-    ctx: Any | None = None,
-    text_cursor: Any | None = None,
-    field_w: int | None = None,
-) -> bool:
+def _insert_image_in_flow(doc: Any, *, raw: bytes, mime: str, images_before: int, title: str, ctx: Any | None = None, text_cursor: Any | None = None, field_w: int | None = None) -> bool:
     """Embed notebook image output in document flow (TextGraphicObject).
 
     Import appends at body end. Live ▶ passes *text_cursor* under the cell so
@@ -1235,14 +1195,7 @@ def _insert_image_in_flow(
             if graphic is None:
                 raise RuntimeError("insert_image_at_locator returned None")
         else:
-            image = insert_embedded_image(
-                doc,
-                tmp_path,
-                width_units=w_units,
-                height_units=h_units,
-                title=title,
-                description=mime,
-            )
+            image = insert_embedded_image(doc, tmp_path, width_units=w_units, height_units=h_units, title=title, description=mime)
             text.insertTextContent(cursor, image, False)
             graphic = image
         # AS_CHARACTER already in-flow; pin wrap off so plots do not float beside text.
@@ -1267,13 +1220,7 @@ def insert_run_image(doc: Any, payload: dict[str, Any], *, ctx: Any, images_befo
     if not isinstance(raw, (bytes, bytearray)):
         return False
     fmt = str(payload.get("format") or "png").lower()
-    mime = {
-        "svg": "image/svg+xml",
-        "jpg": "image/jpeg",
-        "jpeg": "image/jpeg",
-        "webp": "image/webp",
-        "gif": "image/gif",
-    }.get(fmt, "image/png")
+    mime = {"svg": "image/svg+xml", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}.get(fmt, "image/png")
     return _insert_image_in_flow(doc, raw=bytes(raw), mime=mime, images_before=images_before, title=OUTPUT_IMAGE_TITLE, ctx=ctx, text_cursor=text_cursor)
 
 
@@ -1512,13 +1459,7 @@ def import_ipynb_to_writer(doc: Any, path: str, ctx: Any | None = None) -> dict[
 
     _apply_no_spellcheck_for_import(doc)
 
-    stats = {
-        "cells": 0,
-        "markdown": 0,
-        "code": 0,
-        "shapes": 0,
-        "images": 0,
-    }
+    stats = {"cells": 0, "markdown": 0, "code": 0, "shapes": 0, "images": 0}
 
     notebook_in = _ensure_notebook_import_styles(doc)
     # Re-import replaces the whole registry (merge UX is Phase 3).
@@ -1528,16 +1469,7 @@ def import_ipynb_to_writer(doc: Any, path: str, ctx: Any | None = None) -> dict[
     # that often does not exist until the doc is shown; locking XModel controllers on the live
     # doc gives the same effect (no scroll-to-end, no per-cell LayoutIdle).
     with ControllerLock(doc):
-        _import_cells(
-            doc,
-            nb,
-            stats,
-            ctx=ctx,
-            notebook_in=notebook_in,
-            registry_state=registry_state,
-            notebook_dir=os.path.dirname(os.path.abspath(path)) if path else None,
-            budget=budget,
-        )
+        _import_cells(doc, nb, stats, ctx=ctx, notebook_in=notebook_in, registry_state=registry_state, notebook_dir=os.path.dirname(os.path.abspath(path)) if path else None, budget=budget)
         _scroll_view_to_start(doc)
     if registry_state.code_cells:
         save_registry(doc, registry_state)
@@ -1554,17 +1486,7 @@ def import_ipynb_to_writer(doc: Any, path: str, ctx: Any | None = None) -> dict[
     return stats
 
 
-def _import_cells(
-    doc: Any,
-    nb: Any,
-    stats: dict[str, int],
-    ctx: Any | None = None,
-    *,
-    registry_state: NotebookDocState,
-    budget: _RemoteImageBudget,
-    notebook_in: str | None = None,
-    notebook_dir: str | None = None,
-) -> None:
+def _import_cells(doc: Any, nb: Any, stats: dict[str, int], ctx: Any | None = None, *, registry_state: NotebookDocState, budget: _RemoteImageBudget, notebook_in: str | None = None, notebook_dir: str | None = None) -> None:
     output_style = output_para_style(doc)
     page_style_obj = page_style(doc)
     field_w = text_width_from_style(page_style_obj)
@@ -1645,9 +1567,4 @@ def _import_cells(
             # Per-cell failures log and continue; disposal still aborts via filter().
             reraise_if_disposed(exc)
             log.exception("notebook import cell %d failed; importing the remaining cells", idx)
-            _append_body_paragraph(
-                doc,
-                "[Notebook cell %d could not be imported]" % idx,
-                _STYLE_BODY,
-                lead_break=True,
-            )
+            _append_body_paragraph(doc, "[Notebook cell %d could not be imported]" % idx, _STYLE_BODY, lead_break=True)

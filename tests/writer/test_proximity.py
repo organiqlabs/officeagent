@@ -14,34 +14,11 @@ from plugin.writer.tree import TreeService
 
 
 def _root(*pairs):
-    return {
-        "children": [
-            {"text": text, "para_index": para, "level": 1, "children": []}
-            for text, para in pairs
-        ]
-    }
+    return {"children": [{"text": text, "para_index": para, "level": 1, "children": []} for text, para in pairs]}
 
 
 def test_flatten_tree_links_parents_in_document_order():
-    root = {
-        "children": [
-            {
-                "text": "A",
-                "para_index": 0,
-                "level": 1,
-                "children": [
-                    {"text": "A1", "para_index": 1, "level": 2, "children": []},
-                    {"text": "A2", "para_index": 2, "level": 2, "children": []},
-                ],
-            },
-            {
-                "text": "B",
-                "para_index": 3,
-                "level": 1,
-                "children": [],
-            },
-        ]
-    }
+    root = {"children": [{"text": "A", "para_index": 0, "level": 1, "children": [{"text": "A1", "para_index": 1, "level": 2, "children": []}, {"text": "A2", "para_index": 2, "level": 2, "children": []}]}, {"text": "B", "para_index": 3, "level": 1, "children": []}]}
     flat = _flatten_tree(root)
     assert [e["node"]["text"] for e in flat] == ["A", "A1", "A2", "B"]
     assert flat[0]["parent"] is None
@@ -67,35 +44,19 @@ def _nav_stack(elements):
 
 
 def test_navigate_heading_text_does_not_start_at_paragraph_zero():
-    doc, prox = _nav_stack(
-        [
-            ElementStub("Preamble"),
-            ElementStub("Alpha", outline_level=1),
-            ElementStub("body"),
-            ElementStub("Beta", outline_level=1),
-        ]
-    )
+    doc, prox = _nav_stack([ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body"), ElementStub("Beta", outline_level=1)])
     result = prox.navigate_heading(doc, "heading_text:Alpha", "next")
     assert result["heading"]["text"] == "Beta"
     assert result["heading"]["para_index"] == 3
 
 
 def test_navigate_next_follows_tree_rebuilt_after_character_count_moves():
-    elements = [
-        ElementStub("Preamble"),
-        ElementStub("Alpha", outline_level=1),
-        ElementStub("body"),
-        ElementStub("Beta", outline_level=1),
-    ]
+    elements = [ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body"), ElementStub("Beta", outline_level=1)]
     doc, prox = _nav_stack(elements)
     first = prox.navigate_heading(doc, "heading_text:Alpha", "next")
     assert first["heading"]["text"] == "Beta"
 
-    elements[:] = [
-        ElementStub("Alpha", outline_level=1),
-        ElementStub("Gamma", outline_level=1),
-        ElementStub("Beta", outline_level=1),
-    ]
+    elements[:] = [ElementStub("Alpha", outline_level=1), ElementStub("Gamma", outline_level=1), ElementStub("Beta", outline_level=1)]
     doc.CharacterCount = 18
     second = prox.navigate_heading(doc, "heading_text:Alpha", "next")
     assert second["heading"]["text"] == "Gamma"
@@ -130,11 +91,7 @@ def test_nav_heading_tool_maps_raised_miss_to_the_same_error():
     ctx.doc = doc
     ctx.services.writer_proximity = prox
     result = NavHeading().execute(ctx, locator="heading_text:Alpha", direction="next")
-    assert result == {
-        "status": "error",
-        "code": "TOOL_EXECUTION_ERROR",
-        "message": "No next heading — already at last heading",
-    }
+    assert result == {"status": "error", "code": "TOOL_EXECUTION_ERROR", "message": "No next heading — already at last heading"}
 
 
 def test_navigate_missing_bookmark_raises():
@@ -153,12 +110,7 @@ def test_navigate_missing_bookmark_raises():
 
 
 def test_navigate_stale_bookmark_does_not_use_paragraph_zero():
-    doc, prox = _nav_stack(
-        [
-            ElementStub("Alpha", outline_level=1),
-            ElementStub("Beta", outline_level=1),
-        ]
-    )
+    doc, prox = _nav_stack([ElementStub("Alpha", outline_level=1), ElementStub("Beta", outline_level=1)])
 
     class _Anchor:
         def getStart(self):
@@ -187,12 +139,7 @@ def test_navigate_stale_bookmark_does_not_use_paragraph_zero():
 
 
 def test_navigate_heading_rejects_negative_and_out_of_range_paragraph():
-    elements = [
-        ElementStub("Preamble"),
-        ElementStub("Alpha", outline_level=1),
-        ElementStub("body"),
-        ElementStub("Beta", outline_level=1),
-    ]
+    elements = [ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body"), ElementStub("Beta", outline_level=1)]
     doc, prox = _nav_stack(elements)
     with pytest.raises(ToolExecutionError, match="out of range"):
         prox.navigate_heading(doc, "paragraph:-1", "next")
@@ -201,12 +148,7 @@ def test_navigate_heading_rejects_negative_and_out_of_range_paragraph():
 
 
 def test_surroundings_rejects_negative_and_out_of_range_paragraph():
-    elements = [
-        ElementStub("Preamble"),
-        ElementStub("Alpha", outline_level=1),
-        ElementStub("body"),
-        ElementStub("Beta", outline_level=1),
-    ]
+    elements = [ElementStub("Preamble"), ElementStub("Alpha", outline_level=1), ElementStub("body"), ElementStub("Beta", outline_level=1)]
     doc, prox = _nav_stack(elements)
     with pytest.raises(ToolExecutionError, match="out of range"):
         prox.get_surroundings(doc, "paragraph:-1", radius=2, include=["paragraphs"])
@@ -267,11 +209,7 @@ def test_collect_anchored_reraises_disposed_anchor():
     container.getByName.return_value = obj
 
     with pytest.raises(DocumentDisposedError):
-        _collect_anchored(
-            container=container,
-            anchored=lambda _a: 0,
-            builder=lambda _o, n, pi: {"name": n},
-        )
+        _collect_anchored(container=container, anchored=lambda _a: 0, builder=lambda _o, n, pi: {"name": n})
 
 
 def test_surroundings_keeps_comments_after_one_unreadable_annotation():

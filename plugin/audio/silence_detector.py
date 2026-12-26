@@ -156,14 +156,7 @@ class SilenceDetector:
         speech_ms = self._speech_ms
         silence_ms = self.silence_ms
         heard_speech = speech_ms >= MIN_SPEECH_MS
-        return SilenceDetectorResult(
-            rms=rms,
-            is_speech=is_speech,
-            silence_ms=silence_ms,
-            speech_ms=speech_ms,
-            should_stop=heard_speech and silence_ms >= self._config.silence_stop_ms,
-            heard_speech=heard_speech,
-        )
+        return SilenceDetectorResult(rms=rms, is_speech=is_speech, silence_ms=silence_ms, speech_ms=speech_ms, should_stop=heard_speech and silence_ms >= self._config.silence_stop_ms, heard_speech=heard_speech)
 
     def process_chunk(self, pcm: bytes) -> SilenceDetectorResult:
         # crosshair: off
@@ -192,35 +185,20 @@ class SilenceDetector:
                     self._speech_samples += self._run_samples
                     self._run_committed = True
                     self._last_reported_silence_ms = -1
-                    log.info(
-                        "audio VAD: speech started (rms=%.4f peak=%.4f silence_thr=%.4f speech_thr=%.4f)",
-                        rms,
-                        peak,
-                        self._silence_threshold,
-                        self._speech_threshold,
-                    )
+                    log.info("audio VAD: speech started (rms=%.4f peak=%.4f silence_thr=%.4f speech_thr=%.4f)", rms, peak, self._silence_threshold, self._speech_threshold)
                 else:
                     self._speech_samples += sample_count
                 self._silence_samples = 0
         else:
             if self._run_committed:
-                log.info(
-                    "audio VAD: speech ended (speech_ms=%d rms=%.4f peak=%.4f)",
-                    self._speech_ms,
-                    rms,
-                    peak,
-                )
+                log.info("audio VAD: speech ended (speech_ms=%d rms=%.4f peak=%.4f)", self._speech_ms, rms, peak)
             self._run_samples = 0
             self._run_committed = False
             self._silence_samples += sample_count
 
         result = self._make_result(rms, is_speech)
         if result.should_stop:
-            log.info(
-                "audio VAD: auto-stop triggered (speech_ms=%d silence_ms=%d)",
-                result.speech_ms,
-                result.silence_ms,
-            )
+            log.info("audio VAD: auto-stop triggered (speech_ms=%d silence_ms=%d)", result.speech_ms, result.silence_ms)
 
         return result
 

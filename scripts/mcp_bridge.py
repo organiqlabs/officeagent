@@ -21,6 +21,7 @@ establishes on its own, with no restart. Configure it once (no per-use fiddling)
 
 Override the target with WRITERAGENT_MCP_URL. Pure stdlib so the client's Python can run it.
 """
+
 from __future__ import annotations
 
 import json
@@ -59,7 +60,7 @@ def parse_response(raw: str) -> dict:
     for line in raw.splitlines():
         line = line.strip()
         if line.startswith("data:"):
-            payload = line[len("data:"):].strip()
+            payload = line[len("data:") :].strip()
             if payload and payload != "[DONE]":
                 try:
                     last = json.loads(payload)
@@ -73,12 +74,7 @@ def parse_response(raw: str) -> dict:
 def post_to_lo(body: dict, timeout: float = _HTTP_TIMEOUT) -> dict:
     """POST one JSON-RPC message to the LibreOffice MCP server and return the parsed envelope."""
     data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(
-        MCP_URL,
-        data=data,
-        method="POST",
-        headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
-    )
+    req = urllib.request.Request(MCP_URL, data=data, method="POST", headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return parse_response(resp.read().decode("utf-8"))
@@ -105,10 +101,7 @@ def _local_initialize_result(req_id) -> dict:
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": True}},
             "serverInfo": {"name": "OfficeAgent MCP (bridge)", "version": "bridge"},
-            "instructions": (
-                "OfficeAgent bridge: LibreOffice is not reachable yet at %s. Open LibreOffice with the "
-                "OfficeAgent extension; tools will appear automatically (no restart needed)." % MCP_URL
-            ),
+            "instructions": ("OfficeAgent bridge: LibreOffice is not reachable yet at %s. Open LibreOffice with the OfficeAgent extension; tools will appear automatically (no restart needed)." % MCP_URL),
         },
     }
 
@@ -130,10 +123,7 @@ def _lone_surrogate_error(obj: object) -> str | None:
         json.dumps(obj, ensure_ascii=False).encode("utf-8")
     except UnicodeEncodeError as exc:
         bad = exc.object[exc.start]
-        return (
-            f"Request contains an unpaired Unicode surrogate (U+{ord(bad):04X}), "
-            "which is not valid UTF-8. Remove or fix the malformed character and retry."
-        )
+        return f"Request contains an unpaired Unicode surrogate (U+{ord(bad):04X}), which is not valid UTF-8. Remove or fix the malformed character and retry."
     return None
 
 
@@ -250,11 +240,7 @@ def _force_utf8_stdio() -> None:
     guards the call because tests (and any caller) may substitute a plain
     StringIO, which has no reconfigure().
     """
-    for stream, errors in (
-        (sys.stdin, "surrogateescape"),
-        (sys.stdout, "surrogateescape"),
-        (sys.stderr, "backslashreplace"),
-    ):
+    for stream, errors in ((sys.stdin, "surrogateescape"), (sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(encoding="utf-8", errors=errors)

@@ -3,19 +3,10 @@ from unittest.mock import patch
 import pytest
 
 from plugin.framework.config_schema import LRU_MAX_ITEMS
-from plugin.framework.model_lru import (
-    is_model_combobox_placeholder,
-    drop_typed_partials,
-    sanitize_model_combobox_value,
-    lru_config_key,
-    next_lru_list,
-    next_model_lru_list,
-    update_lru_history,
-)
+from plugin.framework.model_lru import is_model_combobox_placeholder, drop_typed_partials, sanitize_model_combobox_value, lru_config_key, next_lru_list, next_model_lru_list, update_lru_history
 
 
 class TestModelLru:
-
     def test_is_model_combobox_placeholder(self):
         assert not is_model_combobox_placeholder("")
         assert not is_model_combobox_placeholder(None)
@@ -42,7 +33,7 @@ class TestModelLru:
         assert next_lru_list(["first", "second"], "second") == ["second", "first"]
         assert next_lru_list("", "new") == ["new"]
         full = [f"old{i}" for i in range(LRU_MAX_ITEMS)]
-        assert next_lru_list(full, "new") == ["new"] + full[:LRU_MAX_ITEMS - 1]
+        assert next_lru_list(full, "new") == ["new"] + full[: LRU_MAX_ITEMS - 1]
         assert next_lru_list(["a", "b", "a"], "c") == ["c", "a", "b"]
         assert next_lru_list(["a", "b", "a"], "b") == ["b", "a"]
 
@@ -55,8 +46,7 @@ class TestModelLru:
         def mock_save(data):
             config_data.update(data)
 
-        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.model_lru.save", side_effect=mock_save) as mock_set:
+        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), patch("plugin.framework.model_lru.save", side_effect=mock_save) as mock_set:
             update_lru_history("m1", "model_lru", "http://localhost")
             assert config_data["model_lru@http://localhost"] == ["m1"]
 
@@ -74,8 +64,7 @@ class TestModelLru:
         def mock_save(data):
             config_data.update(data)
 
-        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.model_lru.save", side_effect=mock_save):
+        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), patch("plugin.framework.model_lru.save", side_effect=mock_save):
             update_lru_history("item1", "model_lru", "http://localhost")
             assert config_data.get("model_lru@http://localhost") == ["item1"]
             update_lru_history("item2", "prompt_lru", "")
@@ -95,26 +84,18 @@ class TestModelLru:
         def mock_save(data):
             config_data.update(data)
 
-        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), \
-             patch("plugin.framework.model_lru.save", side_effect=mock_save) as mock_set:
+        with patch("plugin.framework.model_lru.get_config", side_effect=mock_get_config), patch("plugin.framework.model_lru.save", side_effect=mock_save) as mock_set:
             update_lru_history("first", "prompt_lru", "")
             mock_set.assert_not_called()
 
     def test_drop_typed_partials_collapses_keystroke_chains_keeps_real_ids(self):
-        assert drop_typed_partials(
-            ["claude-opus-5-5", "claude-opu-5-5", "claude-opus-5-", "claude-opus-5", "claude-opus-", "claude-opus"]
-        ) == ["claude-opus-5-5"]
-        assert drop_typed_partials(
-            ["openai/gpt-oss-20b:nitro", "openai/gpt-oss-20b:nitr", "openai/gpt-oss-20b:nit", "openai/gpt-oss-20b"]
-        ) == ["openai/gpt-oss-20b:nitro", "openai/gpt-oss-20b"]
+        assert drop_typed_partials(["claude-opus-5-5", "claude-opu-5-5", "claude-opus-5-", "claude-opus-5", "claude-opus-", "claude-opus"]) == ["claude-opus-5-5"]
+        assert drop_typed_partials(["openai/gpt-oss-20b:nitro", "openai/gpt-oss-20b:nitr", "openai/gpt-oss-20b:nit", "openai/gpt-oss-20b"]) == ["openai/gpt-oss-20b:nitro", "openai/gpt-oss-20b"]
         real_ids = ["gpt-4o-mini", "gpt-4o", "o3", "o1", "claude-opus-4-1", "claude-opus-4"]
         assert drop_typed_partials(real_ids) == real_ids
 
     def test_next_model_lru_list_cleans_even_when_head_unchanged(self):
-        assert next_model_lru_list(
-            ["claude-opus-5-5", "claude-opus-5-", "claude-opus-5"],
-            "claude-opus-5-5",
-        ) == ["claude-opus-5-5"]
+        assert next_model_lru_list(["claude-opus-5-5", "claude-opus-5-", "claude-opus-5"], "claude-opus-5-5") == ["claude-opus-5-5"]
         assert next_model_lru_list(["claude-opus-5-5", "gpt-4o"], "claude-opus-5-5") is None
         assert next_model_lru_list("not-a-list", "x") == ["x"]
 
@@ -134,9 +115,7 @@ class TestModelLru:
         assert drop_typed_partials(entries) == entries
 
     def test_drop_typed_partials_collapses_real_typing_run(self):
-        assert drop_typed_partials(
-            ["gpt-4o", "gpt-4", "gpt-", "gpt", "gp", "g", "claude-opus-4"]
-        ) == ["gpt-4o", "claude-opus-4"]
+        assert drop_typed_partials(["gpt-4o", "gpt-4", "gpt-", "gpt", "gp", "g", "claude-opus-4"]) == ["gpt-4o", "claude-opus-4"]
 
     def test_next_model_lru_list_keeps_20b_120b_switch(self):
         lru = next_model_lru_list([], "openai/gpt-oss-20b")
@@ -147,25 +126,5 @@ class TestModelLru:
         assert lru == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
     def test_next_model_lru_list_cleans_before_trim(self):
-        cur = [
-            "claude-opus-5-5",
-            "claude-opus-5-",
-            "claude-opus-5",
-            "claude-opus-",
-            "r1",
-            "r2",
-            "r3",
-            "r4",
-            "r5",
-            "r6",
-        ]
-        assert next_model_lru_list(cur, "new") == [
-            "new",
-            "claude-opus-5-5",
-            "r1",
-            "r2",
-            "r3",
-            "r4",
-            "r5",
-            "r6",
-        ]
+        cur = ["claude-opus-5-5", "claude-opus-5-", "claude-opus-5", "claude-opus-", "r1", "r2", "r3", "r4", "r5", "r6"]
+        assert next_model_lru_list(cur, "new") == ["new", "claude-opus-5-5", "r1", "r2", "r3", "r4", "r5", "r6"]

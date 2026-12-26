@@ -11,6 +11,7 @@ Examples:
   .venv/bin/python scripts/dump_embeddings_locale_runs.py --file ~/Desktop/Writing/report.odt
   .venv/bin/python scripts/dump_embeddings_locale_runs.py --json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,13 +23,7 @@ from pathlib import Path
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-from plugin.embeddings.embeddings_fs import (
-    LocaleTextRun,
-    extract_indexable_passage_runs,
-    extract_indexable_passages,
-    guess_indexable_paths,
-    path_uses_prose_chunking,
-)
+from plugin.embeddings.embeddings_fs import LocaleTextRun, extract_indexable_passage_runs, extract_indexable_passages, guess_indexable_paths, path_uses_prose_chunking
 from plugin.embeddings.embeddings_locale import resolve_document_locale_bcp47
 
 DEFAULT_FOLDER = Path("~/Desktop/Writing")
@@ -64,42 +59,18 @@ def _file_report(path: Path, *, max_paragraphs: int | None) -> dict[str, object]
         locales = {run.locale_bcp47 for run in runs}
         if len(locales) > 1:
             multi_locale += 1
-        paragraphs.append(
-            {
-                "para_index": para_index,
-                "text": passage,
-                "runs": [
-                    {
-                        "char_start": run.char_start,
-                        "char_end": run.char_end,
-                        "locale_bcp47": run.locale_bcp47,
-                        "text": _run_slice(passage, run),
-                    }
-                    for run in runs
-                ],
-            }
-        )
+        paragraphs.append({"para_index": para_index, "text": passage, "runs": [{"char_start": run.char_start, "char_end": run.char_end, "locale_bcp47": run.locale_bcp47, "text": _run_slice(passage, run)} for run in runs]})
 
     if max_paragraphs is not None:
         paragraphs = paragraphs[:max_paragraphs]
 
-    return {
-        "path": norm,
-        "name": path.name,
-        "doc_default_locale_bcp47": doc_default,
-        "paragraph_count": len(passage_runs),
-        "multi_locale_paragraph_count": multi_locale,
-        "paragraphs": paragraphs,
-    }
+    return {"path": norm, "name": path.name, "doc_default_locale_bcp47": doc_default, "paragraph_count": len(passage_runs), "multi_locale_paragraph_count": multi_locale, "paragraphs": paragraphs}
 
 
 def _print_text_report(report: dict[str, object]) -> None:
     print(f"=== {report['name']} ===")
     print(f"doc_default: {report['doc_default_locale_bcp47'] or '(none)'}")
-    print(
-        f"paragraphs: {report['paragraph_count']} "
-        f"(mixed-locale: {report['multi_locale_paragraph_count']})"
-    )
+    print(f"paragraphs: {report['paragraph_count']} (mixed-locale: {report['multi_locale_paragraph_count']})")
     for block in report["paragraphs"]:  # type: ignore[union-attr]
         para_index = block["para_index"]
         text = str(block["text"])
@@ -126,35 +97,14 @@ def _collect_paths(folder: Path, *, file_arg: Path | None) -> list[Path]:
     if not folder.is_dir():
         raise NotADirectoryError(f"Not a directory: {folder}")
 
-    return [
-        Path(entry.path)
-        for entry in guess_indexable_paths(str(folder))
-        if path_uses_prose_chunking(entry.path)
-    ]
+    return [Path(entry.path) for entry in guess_indexable_paths(str(folder)) if path_uses_prose_chunking(entry.path)]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Dump locale-tagged prose runs for embeddings sentence breaking",
-    )
-    parser.add_argument(
-        "folder",
-        nargs="?",
-        type=Path,
-        default=DEFAULT_FOLDER,
-        help=f"Document folder to scan (default: {DEFAULT_FOLDER})",
-    )
-    parser.add_argument(
-        "--file",
-        type=Path,
-        help="Inspect one prose file instead of scanning a folder",
-    )
-    parser.add_argument(
-        "--max-paragraphs",
-        type=int,
-        default=None,
-        help="Limit paragraphs printed per file",
-    )
+    parser = argparse.ArgumentParser(description="Dump locale-tagged prose runs for embeddings sentence breaking")
+    parser.add_argument("folder", nargs="?", type=Path, default=DEFAULT_FOLDER, help=f"Document folder to scan (default: {DEFAULT_FOLDER})")
+    parser.add_argument("--file", type=Path, help="Inspect one prose file instead of scanning a folder")
+    parser.add_argument("--max-paragraphs", type=int, default=None, help="Limit paragraphs printed per file")
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text")
     args = parser.parse_args()
 
@@ -189,22 +139,13 @@ def main() -> int:
                 locale_counter[str(run["locale_bcp47"] or "(default)")] += 1
 
     if args.json:
-        payload = {
-            "folder": str(folder),
-            "file_count": len(reports),
-            "errors": errors,
-            "locale_run_counts": dict(locale_counter),
-            "files": reports,
-        }
+        payload = {"folder": str(folder), "file_count": len(reports), "errors": errors, "locale_run_counts": dict(locale_counter), "files": reports}
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         for report in reports:
             _print_text_report(report)
             print()
-        print(
-            f"Scanned {len(reports)} prose file(s); "
-            f"{multi_locale_files} with mixed-locale paragraph(s)."
-        )
+        print(f"Scanned {len(reports)} prose file(s); {multi_locale_files} with mixed-locale paragraph(s).")
         if locale_counter:
             print("Run locales:", ", ".join(f"{k}={v}" for k, v in sorted(locale_counter.items())))
         for err in errors:

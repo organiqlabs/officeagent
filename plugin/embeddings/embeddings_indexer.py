@@ -13,11 +13,7 @@ import logging
 import threading
 from typing import Any
 
-from plugin.embeddings.embeddings_cache import (
-    folder_corpus_key,
-    maybe_upgrade_legacy_index,
-    resolve_folder_for_active_doc,
-)
+from plugin.embeddings.embeddings_cache import folder_corpus_key, maybe_upgrade_legacy_index, resolve_folder_for_active_doc
 from plugin.embeddings.embedding_client import get_embedding_model
 from plugin.embeddings.embeddings_service import maintain_folder_index as maintain_folder_index_rpc
 from plugin.embeddings.config import folder_search_enabled
@@ -49,11 +45,7 @@ def _index_worker(ctx: Any, folder_key: str, listing_root: str) -> None:
     try:
         # The host delete must finish before the child writes to the same tree.
         maybe_upgrade_legacy_index(listing_root)
-        maintain_folder_index_rpc(
-            ctx,
-            listing_root,
-            model=get_embedding_model(),
-        )
+        maintain_folder_index_rpc(ctx, listing_root, model=get_embedding_model())
     except Exception:
         log.exception("Background corpus index failed for folder %s", folder_key)
     finally:

@@ -49,14 +49,7 @@ def test_convert_spreadsheet_to_python_basic(ctx, doc):
     sheet.getCellByPosition(1, 4).setFormula("=DEC2BIN(10;8)")  # B5
     sheet.getCellByPosition(1, 5).setFormula("=ROWS(A1:.A4)")  # B6 (A3:A4 blank)
 
-    res = _run_conversion(
-        doc,
-        ctx,
-        scope="sheet",
-        output_mode="new_sheet",
-        vectorize=False,
-        verify=False,
-    )
+    res = _run_conversion(doc, ctx, scope="sheet", output_mode="new_sheet", vectorize=False, verify=False)
     report = res.get("report", {})
     assert len(report.get("converted", [])) >= 6, f"Expected conversion, got report: {report}"
 
@@ -102,14 +95,7 @@ def test_convert_vectorized_columns_verify(ctx, doc):
         sheet.getCellByPosition(5, row).setFormula(f'=LEFT(H{r1};2)&"A{r1}"')  # F
         sheet.getCellByPosition(6, row).setFormula(f"=LEN(H{r1})")  # G
 
-    res = _run_conversion(
-        doc,
-        ctx,
-        scope="sheet",
-        output_mode="new_sheet",
-        vectorize=True,
-        verify=True,
-    )
+    res = _run_conversion(doc, ctx, scope="sheet", output_mode="new_sheet", vectorize=True, verify=True)
     if res["failed_verifications"]:
         skip_if_py_worker_unavailable(doc, sheet)
         assert res["failed_verifications"] == [], f"Verification mismatches: {res['failed_verifications']}"
@@ -128,14 +114,7 @@ def test_convert_api_grammar_financial_names(ctx, doc):
     sheet.getCellByPosition(0, 1).setFormula("=ZGZ(8;10000;11000)")
     sheet.getCellByPosition(0, 2).setFormula("=EFFECTIVE(0.1;4)")
 
-    res = _run_conversion(
-        doc,
-        ctx,
-        scope="sheet",
-        output_mode="new_sheet",
-        vectorize=False,
-        verify=False,
-    )
+    res = _run_conversion(doc, ctx, scope="sheet", output_mode="new_sheet", vectorize=False, verify=False)
     report = res.get("report", {})
     assert len(report.get("converted", [])) == 3, f"Expected 3 conversions, got report: {report}"
 
@@ -240,13 +219,7 @@ def test_new_sheet_keeps_formats_names_and_pivot_tables(ctx, doc):
     fields.getByIndex(1).Orientation = uno.Enum("com.sun.star.sheet.DataPilotFieldOrientation", "DATA")
     pivots.insertNewByName("pivot", sheet.getCellRangeByName("G1").getCellAddress(), descriptor)
 
-    formulas = {
-        "D1": "=DATE(2026;12;22)",
-        "D2": "=ROUND(B2/B4;4)",
-        "D3": "=SUM(amounts)",
-        "D4": '=GETPIVOTDATA("Amount";$G$1)',
-        "D5": "='file:///missing/book.ods'#$Sheet1.A1",
-    }
+    formulas = {"D1": "=DATE(2026;12;22)", "D2": "=ROUND(B2/B4;4)", "D3": "=SUM(amounts)", "D4": '=GETPIVOTDATA("Amount";$G$1)', "D5": "='file:///missing/book.ods'#$Sheet1.A1"}
     for address, formula in formulas.items():
         sheet.getCellRangeByName(address).setFormula(formula)
     sheet.getCellRangeByName("D2").NumberFormat = percent
@@ -320,21 +293,53 @@ def test_lookup_of_an_empty_cell(ctx, doc):
     sheet.getCellRangeByName("B5").setString("")
     lookups = []
     for last in (200, 20):
-        lookups += [
-            f"INDEX(B1:B{last};5)",
-            f"VLOOKUP(5;A1:B{last};2;0)",
-            f"LOOKUP(5;A1:A{last};B1:B{last})",
-            f"XLOOKUP(5;A1:A{last};B1:B{last})",
-        ]
+        lookups += [f"INDEX(B1:B{last};5)", f"VLOOKUP(5;A1:B{last};2;0)", f"LOOKUP(5;A1:A{last};B1:B{last})", f"XLOOKUP(5;A1:A{last};B1:B{last})"]
     uses = [
-        "{0}", "{0}+1", "-{0}", "1/{0}", "{0}*2+{0}^2", 'IF({0}="";"empty";"full")', "IF({0}<>0;1;2)", "IF({0};1;2)",
-        "IF({0}>1;1;2)", "IF({0}={0};1;2)", "IF(A1:A1=1;{0};0)", "CHOOSE(1;{0};3)", "IFERROR({0};7)", "ISBLANK({0})",
-        "ISNUMBER({0})", "ISTEXT({0})", '{0}&"x"', "LEN({0})", "UPPER({0})", 'TEXT({0};"0.00")', "SUM({0};1)",
-        "AVERAGE({0};1)", "MAX({0};-1)", "MIN({0};3)", "ROUND({0};2)", "COUNTIF(A1:A200;{0})",
-        "VLOOKUP({0};A1:B200;2;0)", "MATCH({0};A1:A200;0)",
-        'IFERROR(AVERAGE({0});"none")', "AVERAGEA({0};10)", "MAXA({0};-1)", "MINA({0};3)", "STDEVA({0};1;2)", "PRODUCT({0};5)",
-        "SUMSQ({0};2)", "MEDIAN({0};4)", "STDEV({0};1;3)", "GEOMEAN({0};4;1)",
-        "GCD({0};4)", "MULTINOMIAL({0};2)", "DEVSQ({0};2)", "AVEDEV({0};2)", "VARPA({0};2)", "AND({0};1)", "OR({0};0)",
+        "{0}",
+        "{0}+1",
+        "-{0}",
+        "1/{0}",
+        "{0}*2+{0}^2",
+        'IF({0}="";"empty";"full")',
+        "IF({0}<>0;1;2)",
+        "IF({0};1;2)",
+        "IF({0}>1;1;2)",
+        "IF({0}={0};1;2)",
+        "IF(A1:A1=1;{0};0)",
+        "CHOOSE(1;{0};3)",
+        "IFERROR({0};7)",
+        "ISBLANK({0})",
+        "ISNUMBER({0})",
+        "ISTEXT({0})",
+        '{0}&"x"',
+        "LEN({0})",
+        "UPPER({0})",
+        'TEXT({0};"0.00")',
+        "SUM({0};1)",
+        "AVERAGE({0};1)",
+        "MAX({0};-1)",
+        "MIN({0};3)",
+        "ROUND({0};2)",
+        "COUNTIF(A1:A200;{0})",
+        "VLOOKUP({0};A1:B200;2;0)",
+        "MATCH({0};A1:A200;0)",
+        'IFERROR(AVERAGE({0});"none")',
+        "AVERAGEA({0};10)",
+        "MAXA({0};-1)",
+        "MINA({0};3)",
+        "STDEVA({0};1;2)",
+        "PRODUCT({0};5)",
+        "SUMSQ({0};2)",
+        "MEDIAN({0};4)",
+        "STDEV({0};1;3)",
+        "GEOMEAN({0};4;1)",
+        "GCD({0};4)",
+        "MULTINOMIAL({0};2)",
+        "DEVSQ({0};2)",
+        "AVEDEV({0};2)",
+        "VARPA({0};2)",
+        "AND({0};1)",
+        "OR({0};0)",
     ]
     formulas = ["=" + use.format(lookup) for lookup in lookups for use in uses]
     formulas += ["=SUM(INDEX(B1:B200;0;1))", "=SUM(INDEX(A1:B200;5;0))", "=SUM(XLOOKUP(5;A1:A200;A1:B200))"]
@@ -405,9 +410,7 @@ def test_convert_input_names_isolated_mode(ctx, doc):
     save({"scripting.python_session_mode": "isolated"})
     try:
         sheet = doc.getCurrentController().getActiveSheet()
-        sheet.getCellRangeByName("A1:B4").setDataArray(
-            (("Price", "Qty"), (2.5, 4.0), (3.25, 3.0), (1.5, 6.0))
-        )
+        sheet.getCellRangeByName("A1:B4").setDataArray((("Price", "Qty"), (2.5, 4.0), (3.25, 3.0), (1.5, 6.0)))
         for row in range(2, 5):
             sheet.getCellRangeByName(f"C{row}").setFormula(f"=ROUND(A{row}*B{row};2)")
         doc.calculateAll()
@@ -434,18 +437,9 @@ def test_top_level_if_is_a_block_with_calcs_values(ctx, doc):
     save({"scripting.python_session_mode": "isolated"})
     try:
         sheet = doc.getCurrentController().getActiveSheet()
-        sheet.getCellRangeByName("A1:D4").setDataArray(
-            (
-                ("Sales", "Bonus", "Fruit", "Spare"),
-                (120000.0, 10.0, "Apple", ""),
-                (70000.0, 20.0, "Steak", ""),
-                (10.0, 30.0, "Rock", ""),
-            )
-        )
+        sheet.getCellRangeByName("A1:D4").setDataArray((("Sales", "Bonus", "Fruit", "Spare"), (120000.0, 10.0, "Apple", ""), (70000.0, 20.0, "Steak", ""), (10.0, 30.0, "Rock", "")))
         for row in range(2, 5):
-            sheet.getCellRangeByName(f"F{row}").setFormula(
-                f"=IF(A{row}>100000;A{row}*0.15+B{row}*0.05;IF(A{row}>50000;A{row}*0.1+B{row}*0.03;A{row}*0.05))"
-            )
+            sheet.getCellRangeByName(f"F{row}").setFormula(f"=IF(A{row}>100000;A{row}*0.15+B{row}*0.05;IF(A{row}>50000;A{row}*0.1+B{row}*0.03;A{row}*0.05))")
             sheet.getCellRangeByName(f"G{row}").setFormula(f'=IFS(C{row}="Apple";"Fruit";C{row}="Steak";"Meat")')
             sheet.getCellRangeByName(f"H{row}").setFormula(f"=IF(A{row}>50000;ABS(B{row}))")
             sheet.getCellRangeByName(f"I{row}").setFormula(f"=IF(A{row}>50000;D{row};ABS(B{row}))")
@@ -460,35 +454,15 @@ def test_top_level_if_is_a_block_with_calcs_values(ctx, doc):
         target = doc.getSheets().getByName("PythonImport")
         parsed = PyFormula.parse(target.getCellRangeByName("F2").getFormula())
         assert parsed is not None
-        assert parsed.code == (
-            "sales, bonus = data\n"
-            "if sales > 100000:\n"
-            "\tsales * 0.15 + bonus * 0.05\n"
-            "elif sales > 50000:\n"
-            "\tsales * 0.1 + bonus * 0.03\n"
-            "else:\n"
-            "\tsales * 0.05"
-        )
+        assert parsed.code == ("sales, bonus = data\nif sales > 100000:\n\tsales * 0.15 + bonus * 0.05\nelif sales > 50000:\n\tsales * 0.1 + bonus * 0.03\nelse:\n\tsales * 0.05")
         for col in "FGHI":
             for row in range(2, 5):
                 addr = f"{col}{row}"
                 expected_cell = sheet.getCellRangeByName(addr)
                 actual_cell = target.getCellRangeByName(addr)
-                assert (actual_cell.getString(), actual_cell.getValue(), actual_cell.getError()) == (
-                    expected_cell.getString(),
-                    expected_cell.getValue(),
-                    expected_cell.getError(),
-                ), addr
+                assert (actual_cell.getString(), actual_cell.getValue(), actual_cell.getError()) == (expected_cell.getString(), expected_cell.getValue(), expected_cell.getError()), addr
 
-        res_expr = _run_conversion(
-            doc,
-            ctx,
-            scope="sheet",
-            output_mode="new_sheet",
-            vectorize=False,
-            verify=True,
-            statements=False,
-        )
+        res_expr = _run_conversion(doc, ctx, scope="sheet", output_mode="new_sheet", vectorize=False, verify=True, statements=False)
         assert res_expr["failed_verifications"] == [], res_expr["failed_verifications"]
         target_expr = doc.getSheets().getByName("PythonImport 2")
         parsed_expr = PyFormula.parse(target_expr.getCellRangeByName("F2").getFormula())
@@ -497,11 +471,7 @@ def test_top_level_if_is_a_block_with_calcs_values(ctx, doc):
         assert "sales * 0.15 + bonus * 0.05 if sales > 100000" in parsed_expr.code
         expected_f2 = sheet.getCellRangeByName("F2")
         actual_f2 = target_expr.getCellRangeByName("F2")
-        assert (actual_f2.getString(), actual_f2.getValue(), actual_f2.getError()) == (
-            expected_f2.getString(),
-            expected_f2.getValue(),
-            expected_f2.getError(),
-        )
+        assert (actual_f2.getString(), actual_f2.getValue(), actual_f2.getError()) == (expected_f2.getString(), expected_f2.getValue(), expected_f2.getError())
     finally:
         save({"scripting.python_session_mode": prior_mode})
 
@@ -513,18 +483,9 @@ def test_tab_indented_if_block_survives_ods_and_xlsx_reload(ctx, doc):
     save({"scripting.python_session_mode": "isolated"})
     try:
         sheet = doc.getCurrentController().getActiveSheet()
-        sheet.getCellRangeByName("A1:B4").setDataArray(
-            (
-                ("Sales", "Bonus"),
-                (120000.0, 20.0),
-                (70000.0, 10.0),
-                (10.0, -30.0),
-            )
-        )
+        sheet.getCellRangeByName("A1:B4").setDataArray((("Sales", "Bonus"), (120000.0, 20.0), (70000.0, 10.0), (10.0, -30.0)))
         for row in range(2, 5):
-            sheet.getCellRangeByName(f"F{row}").setFormula(
-                f"=IF(A{row}>50000;IF(B{row}>15;A{row}*0.1;A{row}*0.15);ABS(B{row}))"
-            )
+            sheet.getCellRangeByName(f"F{row}").setFormula(f"=IF(A{row}>50000;IF(B{row}>15;A{row}*0.1;A{row}*0.15);ABS(B{row}))")
         doc.calculateAll()
 
         res = _run_conversion(doc, ctx, scope="sheet", output_mode="new_sheet", vectorize=False, verify=True)
@@ -538,15 +499,7 @@ def test_tab_indented_if_block_survives_ods_and_xlsx_reload(ctx, doc):
         assert "\n\t\t" in parsed_f2.code, parsed_f2.code
 
         def _snapshot(ws):
-            return {
-                f"F{r}": (
-                    ws.getCellRangeByName(f"F{r}").getFormula(),
-                    ws.getCellRangeByName(f"F{r}").getString(),
-                    ws.getCellRangeByName(f"F{r}").getValue(),
-                    ws.getCellRangeByName(f"F{r}").getError(),
-                )
-                for r in range(2, 5)
-            }
+            return {f"F{r}": (ws.getCellRangeByName(f"F{r}").getFormula(), ws.getCellRangeByName(f"F{r}").getString(), ws.getCellRangeByName(f"F{r}").getValue(), ws.getCellRangeByName(f"F{r}").getError()) for r in range(2, 5)}
 
         live = _snapshot(target)
         desktop = get_desktop(ctx)
@@ -554,12 +507,7 @@ def test_tab_indented_if_block_survives_ods_and_xlsx_reload(ctx, doc):
             for ext, filter_name in (("ods", "calc8"), ("xlsx", "Calc MS Excel 2007 XML")):
                 url = uno.systemPathToFileUrl(os.path.join(tmpdir, f"tabs.{ext}"))
                 doc.storeToURL(url, (create_property_value("FilterName", filter_name),))
-                reloaded = desktop.loadComponentFromURL(
-                    url,
-                    "_blank",
-                    0,
-                    (create_property_value("Hidden", True),),
-                )
+                reloaded = desktop.loadComponentFromURL(url, "_blank", 0, (create_property_value("Hidden", True),))
                 try:
                     reloaded.calculateAll()
                     reloaded_target = reloaded.getSheets().getByName("PythonImport")
@@ -599,10 +547,7 @@ def test_long_formula_converts_inline_and_verifies(ctx, doc):
 @native_test
 def test_converter_dialogs_load_uno(ctx):
     """Both converter XDL dialogs load via DialogProvider with their expected controls."""
-    for dlg_name, controls in (
-        ("SpreadsheetImportDialog", ("ScopeActive", "ScopeSelection", "ModeNew", "ModeReplace", "OptVerify", "OptVector", "BtnOK", "BtnCancel")),
-        ("VbaReportDialog", ("SummaryLbl", "ReportEdit", "BtnOK", "BtnCancel")),
-    ):
+    for dlg_name, controls in (("SpreadsheetImportDialog", ("ScopeActive", "ScopeSelection", "ModeNew", "ModeReplace", "OptVerify", "OptVector", "BtnOK", "BtnCancel")), ("VbaReportDialog", ("SummaryLbl", "ReportEdit", "BtnOK", "BtnCancel"))):
         dlg = load_writeragent_dialog(dlg_name, ctx=ctx)
         assert dlg is not None, f"Failed to load {dlg_name}"
         try:

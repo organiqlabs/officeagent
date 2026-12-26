@@ -30,26 +30,8 @@ from com.sun.star.style.PageStyleLayout import ALL, LEFT, MIRRORED, RIGHT
 from com.sun.star.text.TextContentAnchorType import AT_CHARACTER
 from plugin.doc.compound_undo import commit_or_rollback, next_agent_edit_undo_title
 from plugin.doc.visual_helpers import color_param
-from plugin.doc.text_helpers import (
-    DeletionState,
-    TrackedDeletions,
-    iter_elements_limited,
-    iter_portions,
-    keep_style_alive,
-    normalize_linebreaks,
-    record_walk_cap,
-    visible_range_text,
-    walk_cap_warning,
-)
-from plugin.framework.errors import (
-    ToolExecutionError,
-    append_warnings,
-    best_effort,
-    is_disposal,
-    make_tool_error,
-    resolve_exception_message,
-    uno_read,
-)
+from plugin.doc.text_helpers import DeletionState, TrackedDeletions, iter_elements_limited, iter_portions, keep_style_alive, normalize_linebreaks, record_walk_cap, visible_range_text, walk_cap_warning
+from plugin.framework.errors import ToolExecutionError, append_warnings, best_effort, is_disposal, make_tool_error, resolve_exception_message, uno_read
 from plugin.framework.i18n import N_, _
 from plugin.framework.uno_context import supports_service, uno_same
 from .recorded_edit import flag_style_unreviewed, flag_tracked, record_write
@@ -63,12 +45,7 @@ from .write_report import WriteReport, attach_write_report
 from .range_copy import copy_flow_into_xtext, iter_nested_texts, table_is_struck
 from .search_find import occurrence_range_or_error
 from .search_normalize import MatchMode, prepare_old_content
-from .search_options import (
-    LADDER_CASE_SENSITIVE_DESCRIPTION,
-    case_ladder,
-    explicit_case_sensitive,
-    parse_non_negative_int,
-)
+from .search_options import LADDER_CASE_SENSITIVE_DESCRIPTION, case_ladder, explicit_case_sensitive, parse_non_negative_int
 from .specialized_base import ToolWriterPageBase, enum_param
 from .style_copy import copy_direct_style_properties
 from .style_values import style_color_to_uno
@@ -124,21 +101,11 @@ def mirrored_region_message(region: str) -> str:
     shared = _region_kind(region)
     is_on = f"{shared}_is_on"
     flag = "first_is_shared" if region.endswith("_first") else f"{shared}_is_shared"
-    return (
-        f"{region} is off or mirrors the shared {shared}, so the write would land in the shared one. "
-        f"Edit region='{shared}', or call page_set_style_properties (page domain) with "
-        f"{is_on}=true and {flag}=false together before writing a distinct {region}."
-    )
+    return f"{region} is off or mirrors the shared {shared}, so the write would land in the shared one. Edit region='{shared}', or call page_set_style_properties (page domain) with {is_on}=true and {flag}=false together before writing a distinct {region}."
 
 
 def _mirrored_region_skip(style_name: str, region: str) -> dict[str, Any]:
-    return {
-        "status": "skipped",
-        "style": style_name,
-        "region": region,
-        "mirrored": True,
-        "message": mirrored_region_message(region),
-    }
+    return {"status": "skipped", "style": style_name, "region": region, "mirrored": True, "message": mirrored_region_message(region)}
 
 
 def _in_text_table(cursor: Any) -> bool:
@@ -190,14 +157,7 @@ if TYPE_CHECKING:
 # because a tool that offers only the shared pair cannot reach those two cases.
 # When the corresponding *IsShared* flag is on, the variant mirrors the shared text, so asking for
 # it is always safe.
-REGION_PROPS = {
-    "header": ("HeaderIsOn", "HeaderText"),
-    "footer": ("FooterIsOn", "FooterText"),
-    "header_first": ("HeaderIsOn", "HeaderTextFirst"),
-    "footer_first": ("FooterIsOn", "FooterTextFirst"),
-    "header_left": ("HeaderIsOn", "HeaderTextLeft"),
-    "footer_left": ("FooterIsOn", "FooterTextLeft"),
-}
+REGION_PROPS = {"header": ("HeaderIsOn", "HeaderText"), "footer": ("FooterIsOn", "FooterText"), "header_first": ("HeaderIsOn", "HeaderTextFirst"), "footer_first": ("FooterIsOn", "FooterTextFirst"), "header_left": ("HeaderIsOn", "HeaderTextLeft"), "footer_left": ("FooterIsOn", "FooterTextLeft")}
 
 # Walk caps for _scan_region_content. A header/footer is small; these only bound a runaway.
 _SCAN_PARA_LIMIT = 5000
@@ -215,12 +175,7 @@ def _region_is_on(style: Any, prop: str) -> bool:
     return uno_read(lambda: style.getPropertyValue(prop) is True, False)
 
 
-def _region_holds_content(
-    doc: Any,
-    text_obj: Any | None,
-    *,
-    include_images: bool = True,
-) -> bool:
+def _region_holds_content(doc: Any, text_obj: Any | None, *, include_images: bool = True) -> bool:
     """True if the header/footer XText still holds text, fields, images, or tables.
 
     Turning the region off (``HeaderIsOn`` / ``FooterIsOn`` = false) deletes its
@@ -312,29 +267,15 @@ def _disable_blocked_by_content(doc: Any, style: Any, kwargs: dict[str, Any]) ->
                 if is_disposal(e):
                     raise
                 log.warning("page: cannot read %s to check it is empty", region, exc_info=True)
-                return (
-                    "Cannot turn the %s off: reading %s failed (%s), so it may still have "
-                    "content that turning it off would delete. Nothing was changed."
-                    % (kind, region, resolve_exception_message(e))
-                )
+                return "Cannot turn the %s off: reading %s failed (%s), so it may still have content that turning it off would delete. Nothing was changed." % (kind, region, resolve_exception_message(e))
         if not held:
             continue
-        clears = "; ".join(
-            "page_set_header_footer_text(region='%s', content='')" % region for region in held
-        )
-        return (
-            "Cannot turn the %s off while it still has content (%s). "
-            "LibreOffice asks before deleting header/footer contents. "
-            "Clear first with %s, then page_set_style_properties(%s=false)."
-            % (kind, ", ".join(held), clears, kw)
-        )
+        clears = "; ".join("page_set_header_footer_text(region='%s', content='')" % region for region in held)
+        return "Cannot turn the %s off while it still has content (%s). LibreOffice asks before deleting header/footer contents. Clear first with %s, then page_set_style_properties(%s=false)." % (kind, ", ".join(held), clears, kw)
     return None
 
 
-def _region_shapes(
-    doc: Any,
-    text_obj: Any,
-) -> tuple[list[tuple[Any, Any]], bool]:
+def _region_shapes(doc: Any, text_obj: Any) -> tuple[list[tuple[Any, Any]], bool]:
     """Return ``(live_shapes, has_struck)`` for shapes anchored in *text_obj* or its live tables.
 
     Snapshots shapes from the draw page first so copy's insertTextContent does
@@ -368,14 +309,7 @@ def _empty_scan() -> dict[str, Any]:
     A function provides a fresh dictionary per call because callers may mutate
     the nested lists or fields.
     """
-    return {
-        "fields": [],
-        "unrestorable_fields": [],
-        "images": [],
-        "has_table": False,
-        "has_struck": False,
-        "paragraph_count": 0,
-    }
+    return {"fields": [], "unrestorable_fields": [], "images": [], "has_table": False, "has_struck": False, "paragraph_count": 0}
 
 
 def _scan_xtext(doc: Any, xtext: Any, state: DeletionState, out: dict[str, Any], notes: list[str]) -> int:
@@ -427,13 +361,7 @@ def _scan_xtext(doc: Any, xtext: Any, state: DeletionState, out: dict[str, Any],
             # Same argument sense as field_list: presentation is what the reader sees
             # ("1"), content is what the field IS ("Page number"). Swapping them would have
             # the two tools describe the same field in opposite terms.
-            entry = uno_read(
-                lambda: {
-                    "presentation": field.getPresentation(False),
-                    "content": field.getPresentation(True),
-                },
-                {"presentation": "", "content": ""},
-            )
+            entry = uno_read(lambda: {"presentation": field.getPresentation(False), "content": field.getPresentation(True)}, {"presentation": "", "content": ""})
             out["fields"].append(entry)
             if not restorable_field_title(field):
                 out["unrestorable_fields"].append(entry)
@@ -482,11 +410,7 @@ def header_footer_layout(style: Any, region: str) -> tuple[bool, bool | None]:
 
 
 # Result warning for a tool that had to write a page-style property, which empties the undo stack.
-PAGE_STYLE_UNDO_CLEARED_WARNING = N_(
-    "Turning on the header or footer or its auto height cleared the document's undo history "
-    "(LibreOffice does that on every page style change), so Ctrl+Z cannot undo this change "
-    "or earlier edits. Tell the user."
-)
+PAGE_STYLE_UNDO_CLEARED_WARNING = N_("Turning on the header or footer or its auto height cleared the document's undo history (LibreOffice does that on every page style change), so Ctrl+Z cannot undo this change or earlier edits. Tell the user.")
 
 
 def set_header_footer_auto_height(style: Any, region: str, enabled: bool) -> bool:
@@ -556,11 +480,7 @@ def _region_has_live_flow(doc: Any, text_obj: Any) -> bool:
     return bool(visible_range_text(doc, text_obj).strip() or scan["fields"] or scan["has_table"])
 
 
-def _copy_page_regions(
-    doc: Any,
-    source: Any,
-    clone: Any,
-) -> tuple[int, list[str]]:
+def _copy_page_regions(doc: Any, source: Any, clone: Any) -> tuple[int, list[str]]:
     """Copy on, non-mirror header/footer regions onto the clone.
 
     Flow is copied inside the same document.
@@ -583,16 +503,9 @@ def _copy_page_regions(
         # while the region is on (sw/source/core/unocore/unostyle.cxx
         # SwXPageStyle::SetPropertyValues_Impl skips them otherwise).
         prefix = _region_kind(region).title()
-        for size_prop in (
-            "IsDynamicHeight", "DynamicSpacing",
-            "BodyDistance", "Height",
-            "LeftMargin", "RightMargin"
-        ):
+        for size_prop in ("IsDynamicHeight", "DynamicSpacing", "BodyDistance", "Height", "LeftMargin", "RightMargin"):
             prop_name = f"{prefix}{size_prop}"
-            best_effort(
-                lambda: clone.setPropertyValue(prop_name, source.getPropertyValue(prop_name)),
-                "_copy_page_regions: %s not on this page style" % prop_name,
-            )
+            best_effort(lambda: clone.setPropertyValue(prop_name, source.getPropertyValue(prop_name)), "_copy_page_regions: %s not on this page style" % prop_name)
 
         dest_text = clone.getPropertyValue(text_prop)
         if dest_text is None:
@@ -604,27 +517,15 @@ def _copy_page_regions(
             # hold titled draw frames processed through libxslt.
             fields_copied = copy_flow_into_xtext(doc, src_text, dest_text)
             plain = uno_read(dest_text.getString, "")
-            if (
-                not plain.strip()
-                and fields_copied == 0
-                and uno_read(lambda: _region_holds_content(doc, src_text, include_images=False), False)
-                and not uno_read(lambda: _scan_region_content(doc, dest_text)["has_table"], False)
-                and _region_has_live_flow(doc, src_text)
-            ):
-                raise RuntimeError(
-                    "Page style clone: copied %s flow content was empty." % region
-                )
+            if not plain.strip() and fields_copied == 0 and uno_read(lambda: _region_holds_content(doc, src_text, include_images=False), False) and not uno_read(lambda: _scan_region_content(doc, dest_text)["has_table"], False) and _region_has_live_flow(doc, src_text):
+                raise RuntimeError("Page style clone: copied %s flow content was empty." % region)
         copied, skipped = _region_graphics_report(doc, src_text, dest_text)
         shapes_copied += copied
         skipped_shapes.extend(skipped)
     return shapes_copied, skipped_shapes
 
 
-def copy_page_style(
-    doc: Any,
-    source_name: str,
-    new_name: str,
-) -> dict[str, Any]:
+def copy_page_style(doc: Any, source_name: str, new_name: str) -> dict[str, Any]:
     """Clone a page style: direct properties, header/footer flow, floating graphics.
 
     FollowStyle is not copied. A new page style's FollowStyle defaults to itself;
@@ -654,16 +555,9 @@ def copy_page_style(
             if styles.hasByName(new_name):
                 styles.removeByName(new_name)
         except Exception:
-            log.warning(
-                "page style clone: could not remove half-created '%s'", new_name, exc_info=True,
-            )
+            log.warning("page style clone: could not remove half-created '%s'", new_name, exc_info=True)
         raise
-    return {
-        "properties_copied": len(copied),
-        "skipped_properties": skipped,
-        "shapes_copied": shapes_copied,
-        "skipped_shapes": skipped_shapes,
-    }
+    return {"properties_copied": len(copied), "skipped_properties": skipped, "shapes_copied": shapes_copied, "skipped_shapes": skipped_shapes}
 
 
 def get_page_style_properties(doc: Any, style_name: str = "Standard") -> dict[str, Any]:
@@ -694,11 +588,7 @@ def get_page_style_properties(doc: Any, style_name: str = "Standard") -> dict[st
     return {"status": "ok", "properties": props}
 
 
-_STYLE_PROPERTY = {
-    "type": "string",
-    "default": "Standard",
-    "description": "The name of the page style (the default page style is 'Standard'; see style_list(family='PageStyles')).",
-}
+_STYLE_PROPERTY = {"type": "string", "default": "Standard", "description": "The name of the page style (the default page style is 'Standard'; see style_list(family='PageStyles'))."}
 
 
 def _resolve_page_style_target(doc: Any, style_name: str) -> Any | dict[str, Any]:
@@ -731,17 +621,9 @@ def column_layout_error(column_count: int, spacing_mm: float | None) -> dict[str
     """INVALID_PARAM tool error when column_count is outside 1..MAX_TEXT_COLUMNS or
     spacing_mm is not None and not a finite number >= 0; None when both are usable."""
     if not (1 <= column_count <= MAX_TEXT_COLUMNS):
-        return make_tool_error(
-            f"column_count must be between 1 and {MAX_TEXT_COLUMNS}.",
-            code="INVALID_PARAM",
-            parameter="column_count",
-        )
+        return make_tool_error(f"column_count must be between 1 and {MAX_TEXT_COLUMNS}.", code="INVALID_PARAM", parameter="column_count")
     if spacing_mm is not None and not (math.isfinite(spacing_mm) and spacing_mm >= 0):
-        return make_tool_error(
-            "spacing_mm must be a finite number >= 0.",
-            code="INVALID_PARAM",
-            parameter="spacing_mm",
-        )
+        return make_tool_error("spacing_mm must be a finite number >= 0.", code="INVALID_PARAM", parameter="spacing_mm")
     return None
 
 
@@ -802,10 +684,7 @@ class PageSetStyleProperties(ToolWriterPageBase):
 
     name: str | None = "page_set_style_properties"
     description: str = (
-        "Modify dimensions, margins, and header/footer toggles of a page style. "
-        "header_is_on=false / footer_is_on=false refuse if that region still has "
-        "text, fields, images, or tables — clear with page_set_header_footer_text "
-        "first, then disable. Enabling (true) is always allowed. No force-off."
+        "Modify dimensions, margins, and header/footer toggles of a page style. header_is_on=false / footer_is_on=false refuse if that region still has text, fields, images, or tables — clear with page_set_header_footer_text first, then disable. Enabling (true) is always allowed. No force-off."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -819,38 +698,18 @@ class PageSetStyleProperties(ToolWriterPageBase):
             "top_margin_mm": {"type": "number", "description": "Top margin in mm."},
             "bottom_margin_mm": {"type": "number", "description": "Bottom margin in mm."},
             "gutter_margin_mm": {"type": "number", "description": "Gutter margin in mm (for binding)."},
-            "header_is_on": {
-                "type": "boolean",
-                "description": (
-                    "Enable the header, or disable it when empty. false refuses while "
-                    "any header region still holds text, fields, images, or tables — "
-                    "clear with page_set_header_footer_text first (LibreOffice asks "
-                    "before deleting header contents)."
-                ),
-            },
-            "footer_is_on": {
-                "type": "boolean",
-                "description": (
-                    "Enable the footer, or disable it when empty. false refuses while "
-                    "any footer region still holds text, fields, images, or tables — "
-                    "clear with page_set_header_footer_text first."
-                ),
-            },
+            "header_is_on": {"type": "boolean", "description": ("Enable the header, or disable it when empty. false refuses while any header region still holds text, fields, images, or tables — clear with page_set_header_footer_text first (LibreOffice asks before deleting header contents).")},
+            "footer_is_on": {"type": "boolean", "description": ("Enable the footer, or disable it when empty. false refuses while any footer region still holds text, fields, images, or tables — clear with page_set_header_footer_text first.")},
             "header_is_shared": {"type": "boolean", "description": "Share header between left/right pages."},
             "footer_is_shared": {"type": "boolean", "description": "Share footer between left/right pages."},
-            "first_is_shared": {"type": "boolean", "description": (
-                "Share the header/footer with the first page. Set false for a 'different first page' "
-                "letterhead; its content then lives in the header_first / footer_first regions.")},
+            "first_is_shared": {"type": "boolean", "description": ("Share the header/footer with the first page. Set false for a 'different first page' letterhead; its content then lives in the header_first / footer_first regions.")},
             "header_height_mm": {"type": "number", "description": "Absolute header height in mm."},
             "footer_height_mm": {"type": "number", "description": "Absolute footer height in mm."},
             "header_body_distance_mm": {"type": "number", "description": "Spacing from header to body in mm."},
             "footer_body_distance_mm": {"type": "number", "description": "Spacing from footer to body in mm."},
             "back_color": color_param("Page background color (hex: #FF0000 or name: yellow). -1 or 'transparent' for no fill."),
             "back_transparent": {"type": "boolean", "description": "Make background transparent."},
-            "numbering_type": {
-                "type": "integer",
-                "description": f"com.sun.star.style.NumberingType short ({', '.join(f'{k}={PAGE_NUMBER_NUMBERING_TYPE_NAMES[k]}' for k in (0, 1, 2, 3, 4))}).",
-            },
+            "numbering_type": {"type": "integer", "description": f"com.sun.star.style.NumberingType short ({', '.join(f'{k}={PAGE_NUMBER_NUMBERING_TYPE_NAMES[k]}' for k in (0, 1, 2, 3, 4))})."},
             "footnote_height_mm": {"type": "number", "description": "Max footnote area height in mm."},
             "register_paragraph_style": {"type": "string", "description": "Register true reference style."},
             "page_style_layout": {"type": "integer", "description": "0=ALL, 1=LEFT, 2=RIGHT, 3=MIRRORED"},
@@ -897,10 +756,7 @@ class PageSetStyleProperties(ToolWriterPageBase):
         def fail(label: str, exc: Exception) -> dict[str, Any]:
             prefix = f"Failed to set {label} on page style '{style_name}': {exc}. "
             suffix = "Nothing was changed." if not updated else f"Earlier properties ({', '.join(updated)}) stay applied."
-            return self._tool_error(
-                prefix + suffix,
-                top_level={"style_name": style_name, "updated": updated, "failed": {label: str(exc)}},
-            )
+            return self._tool_error(prefix + suffix, top_level={"style_name": style_name, "updated": updated, "failed": {label: str(exc)}})
 
         # is_landscape is applied first. If width/height were not passed, restore
         # the snapshotted dimensions so the setter doesn't swap them silently.
@@ -950,22 +806,9 @@ class PageGetHeaderFooterText(ToolWriterPageBase):
         "properties": {
             "style": _STYLE_PROPERTY,
             "region": enum_param(
-                list(REGION_PROPS),
-                (
-                    "Which region to read. 'header'/'footer' are the shared ones. Use the "
-                    "'_first' variants for a 'different first page' letterhead and the '_left' "
-                    "variants when left/right pages differ (see first_is_shared / header_is_shared "
-                    "in page_get_style_properties)."
-                ),
+                list(REGION_PROPS), ("Which region to read. 'header'/'footer' are the shared ones. Use the '_first' variants for a 'different first page' letterhead and the '_left' variants when left/right pages differ (see first_is_shared / header_is_shared in page_get_style_properties).")
             ),
-            "include_images": {
-                "type": "boolean",
-                "default": True,
-                "description": (
-                    "Include embedded logo/image bytes in the HTML. "
-                    "Headers are small; omitting images would hide the letterhead the "
-                    "caller is about to edit."),
-            },
+            "include_images": {"type": "boolean", "default": True, "description": ("Include embedded logo/image bytes in the HTML. Headers are small; omitting images would hide the letterhead the caller is about to edit.")},
         },
         "required": ["region"],
     }
@@ -987,18 +830,8 @@ class PageGetHeaderFooterText(ToolWriterPageBase):
         text_obj = uno_read(lambda: style.getPropertyValue(text_prop), None)
         content = ""
         if text_obj is not None:
-            content = xtext_to_content(
-                text_obj, ctx.doc, ctx.ctx,
-                include_images=include_images,
-            )
-        result: dict[str, Any] = {
-            "status": "ok",
-            "style_name": style_name,
-            "region": region,
-            "content": content,
-            "is_on": is_on,
-            "format": "html",
-        }
+            content = xtext_to_content(text_obj, ctx.doc, ctx.ctx, include_images=include_images)
+        result: dict[str, Any] = {"status": "ok", "style_name": style_name, "region": region, "content": content, "is_on": is_on, "format": "html"}
         if text_obj is not None:
             # Extras only; an unreadable walk reports no fields or images rather than failing the read.
             scan = uno_read(lambda: _scan_region_content(ctx.doc, text_obj), _empty_scan())
@@ -1040,27 +873,9 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
         "type": "object",
         "properties": {
             "style": _STYLE_PROPERTY,
-            "region": enum_param(
-                list(REGION_PROPS),
-                (
-                    "Which region to set. 'header'/'footer' are the shared ones; '_first' targets a "
-                    "'different first page' letterhead and '_left' the left-hand pages."
-                ),
-            ),
-            "content": {
-                "type": "string",
-                "description": (
-                    "HTML (or plain text) to put in the region. Prefer the HTML returned by "
-                    "page_get_header_footer_text so fields are <span title=\"page-number\"/> "
-                    "and images are <img> — those round-trip."),
-            },
-            "auto_height": {
-                "type": "boolean",
-                "description": (
-                    "Let the region grow with its content so taller content is not clipped "
-                    "and does not overlap the body. Left unchanged when omitted."
-                ),
-            },
+            "region": enum_param(list(REGION_PROPS), ("Which region to set. 'header'/'footer' are the shared ones; '_first' targets a 'different first page' letterhead and '_left' the left-hand pages.")),
+            "content": {"type": "string", "description": ('HTML (or plain text) to put in the region. Prefer the HTML returned by page_get_header_footer_text so fields are <span title="page-number"/> and images are <img> — those round-trip.')},
+            "auto_height": {"type": "boolean", "description": ("Let the region grow with its content so taller content is not clipped and does not overlap the body. Left unchanged when omitted.")},
         },
         "required": ["region", "content"],
     }
@@ -1092,10 +907,7 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
         try:
             raise_if_unrestorable_field_spans(content)
         except ToolExecutionError as e:
-            return self._tool_error(
-                f"Error writing to {region} text on page style '{style_name}': {e}",
-                code=e.code,
-            )
+            return self._tool_error(f"Error writing to {region} text on page style '{style_name}': {e}", code=e.code)
 
         try:
             # Write only when off: every page-style write empties the undo stack (set_header_footer_auto_height).
@@ -1112,10 +924,7 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
             # Only the field walk is needed here; it fills *scan* in place, so fields found before
             # a read failure still produce the warning below.
             scan = _empty_scan()
-            uno_read(
-                lambda: _scan_xtext(ctx.doc, text_obj, TrackedDeletions(ctx.doc).state_at(text_obj), scan, []),
-                0,
-            )
+            uno_read(lambda: _scan_xtext(ctx.doc, text_obj, TrackedDeletions(ctx.doc).state_at(text_obj), scan, []), 0)
             lost = scan["unrestorable_fields"]
 
             def write() -> WriteReport:
@@ -1123,21 +932,12 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
                     ctx.doc,
                     text_obj,
                     rewrite="rewriting the header or footer",
-                    advice=(
-                        "To change one piece of it, use page_replace_header_footer_text, which leaves tracked changes alone. "
-                        "To rewrite all of it, ask the user to turn on Track Changes or the record/wait review mode first, or to resolve those changes."
-                    ),
+                    advice=("To change one piece of it, use page_replace_header_footer_text, which leaves tracked changes alone. To rewrite all of it, ask the user to turn on Track Changes or the record/wait review mode first, or to resolve those changes."),
                 )
                 return replace_xtext_with_html(text_obj, content, model=ctx.doc)
 
             report, recording = record_write(ctx.doc, ctx.ctx, write)
-            result: dict[str, Any] = {
-                "status": "ok",
-                "style_name": style_name,
-                "region": region,
-                "updated": True,
-                "format": "html",
-            }
+            result: dict[str, Any] = {"status": "ok", "style_name": style_name, "region": region, "updated": True, "format": "html"}
             if auto_height is not None:
                 result["auto_height"] = auto_height
             # Enabling the region or changing auto_height is a page-style layout change;
@@ -1151,23 +951,13 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
             # span or a field XHTML exports without a span (User, input, cross-reference),
             # which no content can carry. This is the only notice for the latter.
             if lost and content.strip():
-                names = "; ".join(
-                    f"'{f['presentation']}' ({f['content'].strip()})"
-                    if (f["presentation"] or f["content"].strip())
-                    else "an unreadable field"
-                    for f in lost
-                )
+                names = "; ".join(f"'{f['presentation']}' ({f['content'].strip()})" if (f["presentation"] or f["content"].strip()) else "an unreadable field" for f in lost)
                 append_warnings(
                     res,
                     [
                         {
                             "code": "FIELD_NOT_RESTORED",
-                            "message": (
-                                f"This write cannot recreate {len(lost)} field(s) the {region} held: "
-                                f"{names}. They are now plain text where the content kept their text; "
-                                "elsewhere they are gone. To change text and keep those fields, use "
-                                "page_replace_header_footer_text."
-                            ),
+                            "message": (f"This write cannot recreate {len(lost)} field(s) the {region} held: {names}. They are now plain text where the content kept their text; elsewhere they are gone. To change text and keep those fields, use page_replace_header_footer_text."),
                         }
                     ],
                 )
@@ -1180,20 +970,11 @@ class PageSetHeaderFooterText(ToolWriterPageBase):
             # Failed HTML import rolls is_on and auto_height back to their pre-call values
             # so the page style is not left half-enabled after an error.
             if not was_on:
-                best_effort(
-                    lambda: style.setPropertyValue(is_on_prop, False),
-                    "page_set_header_footer_text: rollback %s failed" % is_on_prop,
-                )
+                best_effort(lambda: style.setPropertyValue(is_on_prop, False), "page_set_header_footer_text: rollback %s failed" % is_on_prop)
             elif auto_height is not None and old_auto_height is not None:
-                best_effort(
-                    lambda: set_header_footer_auto_height(style, region, old_auto_height),
-                    "page_set_header_footer_text: rollback auto_height failed",
-                )
+                best_effort(lambda: set_header_footer_auto_height(style, region, old_auto_height), "page_set_header_footer_text: rollback auto_height failed")
             err_code = e.code if isinstance(e, ToolExecutionError) and e.code else "TOOL_EXECUTION_ERROR"
-            return self._tool_error(
-                f"Error writing to {region} text on page style '{style_name}': {e}",
-                code=err_code,
-            )
+            return self._tool_error(f"Error writing to {region} text on page style '{style_name}': {e}", code=err_code)
 
 
 # One \x01 per field and per struck character: a field shows digits the reader sees, and
@@ -1254,9 +1035,7 @@ def _match_offsets(hay: str, needle: str, case_sensitive: bool) -> list[int]:
     return hits
 
 
-def _find_region_matches(
-    doc: Any, text_obj: Any, needle: str, case_sensitive: bool
-) -> tuple[list[tuple[Any, int]], list[str]]:
+def _find_region_matches(doc: Any, text_obj: Any, needle: str, case_sensitive: bool) -> tuple[list[tuple[Any, int]], list[str]]:
     """Return ``(portion, offset_in_portion)`` hits and any walk-cap notes.
 
     The offset counts inside the Text portion holding the match's first character. A match may
@@ -1390,35 +1169,12 @@ class PageReplaceHeaderFooterText(ToolWriterPageBase):
         "type": "object",
         "properties": {
             "style": _STYLE_PROPERTY,
-            "region": enum_param(
-                list(REGION_PROPS),
-                (
-                    "Which region to edit. 'header'/'footer' are the shared ones. "
-                    "'_first' and '_left' are skipped when they only mirror the shared region."
-                ),
-            ),
-            "old_content": {
-                "type": "string",
-                "description": "Exact substring to find in the region's text. Does not match inside a field.",
-            },
-            "content": {
-                "type": "string",
-                "description": "Text to write in place of old_content. Empty deletes the match.",
-            },
-            "case_sensitive": {
-                "type": "boolean",
-                "description": LADDER_CASE_SENSITIVE_DESCRIPTION,
-            },
-            "occurrence": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "0-based match to replace (default 0). Cannot be combined with all_matches=true.",
-            },
-            "all_matches": {
-                "type": "boolean",
-                "default": False,
-                "description": "Replace every match. Cannot be combined with occurrence.",
-            },
+            "region": enum_param(list(REGION_PROPS), ("Which region to edit. 'header'/'footer' are the shared ones. '_first' and '_left' are skipped when they only mirror the shared region.")),
+            "old_content": {"type": "string", "description": "Exact substring to find in the region's text. Does not match inside a field."},
+            "content": {"type": "string", "description": "Text to write in place of old_content. Empty deletes the match."},
+            "case_sensitive": {"type": "boolean", "description": LADDER_CASE_SENSITIVE_DESCRIPTION},
+            "occurrence": {"type": "integer", "minimum": 0, "description": "0-based match to replace (default 0). Cannot be combined with all_matches=true."},
+            "all_matches": {"type": "boolean", "default": False, "description": "Replace every match. Cannot be combined with occurrence."},
         },
         "required": ["region", "old_content", "content"],
     }
@@ -1456,15 +1212,10 @@ class PageReplaceHeaderFooterText(ToolWriterPageBase):
 
         is_on_prop, text_prop = REGION_PROPS[region]
         if not _region_is_on(style, is_on_prop):
-            return self._tool_error(
-                "The %s is off on page style '%s'. Turn it on before replacing text."
-                % (region, style_name)
-            )
+            return self._tool_error("The %s is off on page style '%s'. Turn it on before replacing text." % (region, style_name))
         text_obj = uno_read(lambda: style.getPropertyValue(text_prop), None)
         if text_obj is None:
-            return self._tool_error(
-                "Could not retrieve text object for %s on style '%s'." % (region, style_name)
-            )
+            return self._tool_error("Could not retrieve text object for %s on style '%s'." % (region, style_name))
 
         cs = False
         hits: list[tuple[Any, int]] = []
@@ -1473,26 +1224,11 @@ class PageReplaceHeaderFooterText(ToolWriterPageBase):
             hits, notes = _find_region_matches(ctx.doc, text_obj, old_content, cs)
             if hits:
                 break
-        res = self._replace_in_region_text(
-            ctx, style_name, region, text_obj, old_content, new_text, occurrence, all_matches, cs, hits, notes
-        )
+        res = self._replace_in_region_text(ctx, style_name, region, text_obj, old_content, new_text, occurrence, all_matches, cs, hits, notes)
         res.update(MatchMode(cs, False).result_fields())
         return res
 
-    def _replace_in_region_text(
-        self,
-        ctx: ToolContext,
-        style_name: str,
-        region: str,
-        text_obj: Any,
-        old_content: str,
-        new_text: str,
-        occurrence: int,
-        all_matches: bool,
-        case_sensitive: bool,
-        hits: list[tuple[Any, int]],
-        notes: list[str],
-    ) -> dict[str, Any]:
+    def _replace_in_region_text(self, ctx: ToolContext, style_name: str, region: str, text_obj: Any, old_content: str, new_text: str, occurrence: int, all_matches: bool, case_sensitive: bool, hits: list[tuple[Any, int]], notes: list[str]) -> dict[str, Any]:
         doc = ctx.doc
         if not hits:
             message = "'%s' was not found in the %s of page style '%s'." % (old_content, region, style_name)
@@ -1502,10 +1238,7 @@ class PageReplaceHeaderFooterText(ToolWriterPageBase):
         if all_matches:
             chosen = hits
         elif occurrence >= len(hits):
-            return self._tool_error(
-                "'%s' has %d match(es) in the %s; occurrence %d is past the end. Nothing was changed."
-                % (old_content, len(hits), region, occurrence)
-            )
+            return self._tool_error("'%s' has %d match(es) in the %s; occurrence %d is past the end. Nothing was changed." % (old_content, len(hits), region, occurrence))
         else:
             chosen = [hits[occurrence]]
 
@@ -1513,42 +1246,23 @@ class PageReplaceHeaderFooterText(ToolWriterPageBase):
         for portion, offset in chosen:
             cursor = _cursor_for_match(text_obj, portion, offset, len(old_content))
             if cursor is None:
-                return self._tool_error(
-                    "Could not select '%s' in the %s. Nothing was changed." % (old_content, region)
-                )
+                return self._tool_error("Could not select '%s' in the %s. Nothing was changed." % (old_content, region))
             selected = uno_read(cursor.getString, None)
             # Refuse a match crossing a control edge, where goRight also steps over the
             # control's hidden mark characters.
             if not isinstance(selected, str) or (pair := _fold(selected, old_content, case_sensitive))[0] != pair[1]:
-                return self._tool_error(
-                    "The match for '%s' did not line up with the text (a field or control may sit inside it). "
-                    "Nothing was changed." % old_content
-                )
+                return self._tool_error("The match for '%s' did not line up with the text (a field or control may sit inside it). Nothing was changed." % old_content)
             cursors.append(cursor)
 
         blocked = _character_anchor_in_matches(doc, text_obj, cursors)
         if blocked:
-            return self._tool_error(
-                "An image (%s) is anchored to a character inside '%s', so replacing it would drop "
-                "the image. Nothing was changed." % (blocked, old_content)
-            )
+            return self._tool_error("An image (%s) is anchored to a character inside '%s', so replacing it would drop the image. Nothing was changed." % (blocked, old_content))
 
         try:
-            (fields_preserved, shapes_preserved), recording = record_write(
-                doc, ctx.ctx, lambda: _apply_match_cursors(doc, text_obj, cursors, new_text)
-            )
+            (fields_preserved, shapes_preserved), recording = record_write(doc, ctx.ctx, lambda: _apply_match_cursors(doc, text_obj, cursors, new_text))
         except ToolExecutionError as e:
-            return self._tool_error(
-                "Could not replace '%s' in the %s: %s" % (old_content, region, e), code=e.code
-            )
-        result: dict[str, Any] = {
-            "status": "ok",
-            "style": style_name,
-            "region": region,
-            "replaced_count": len(cursors),
-            "fields_preserved": fields_preserved,
-            "shapes_preserved": shapes_preserved,
-        }
+            return self._tool_error("Could not replace '%s' in the %s: %s" % (old_content, region, e), code=e.code)
+        result: dict[str, Any] = {"status": "ok", "style": style_name, "region": region, "replaced_count": len(cursors), "fields_preserved": fields_preserved, "shapes_preserved": shapes_preserved}
         if notes:
             result["warning"] = notes[0]
         if recording:
@@ -1575,12 +1289,7 @@ class PageGetColumns(ToolWriterPageBase):
 
         columns_data = []
         for col in cols:
-            columns_data.append({
-                "width": col.Width,
-                "width_unit": "relative",
-                "left_margin_mm": col.LeftMargin / 100.0,
-                "right_margin_mm": col.RightMargin / 100.0,
-            })
+            columns_data.append({"width": col.Width, "width_unit": "relative", "left_margin_mm": col.LeftMargin / 100.0, "right_margin_mm": col.RightMargin / 100.0})
 
         return {"status": "ok", "style": style_name, "style_name": style_name, "column_count": column_count, "columns": columns_data}
 
@@ -1592,14 +1301,7 @@ class PageSetColumns(ToolWriterPageBase):
     description: str = "Set the number of columns and spacing for a page style."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "style": _STYLE_PROPERTY,
-            "column_count": {"type": "integer", "description": "Number of columns (1-99)."},
-            "spacing_mm": {
-                "type": "number",
-                "description": "Spacing between columns in mm. Omit to keep the current column gap.",
-            },
-        },
+        "properties": {"style": _STYLE_PROPERTY, "column_count": {"type": "integer", "description": "Number of columns (1-99)."}, "spacing_mm": {"type": "number", "description": "Spacing between columns in mm. Omit to keep the current column gap."}},
         "required": ["column_count"],
     }
     is_mutation: bool | None = True
@@ -1620,22 +1322,12 @@ class PageSetColumns(ToolWriterPageBase):
 
         effective_spacing_mm = resolve_column_spacing(text_columns, column_count, spacing_mm)
         if effective_spacing_mm is None:
-            return {
-                "status": "ok",
-                "style_name": style_name,
-                "column_count": column_count,
-                "spacing_mm": column_spacing_mm(text_columns),
-            }
+            return {"status": "ok", "style_name": style_name, "column_count": column_count, "spacing_mm": column_spacing_mm(text_columns)}
 
         apply_column_layout(text_columns, column_count, _mm_to_hmm(effective_spacing_mm))
         style.setPropertyValue("TextColumns", text_columns)
 
-        result: dict[str, Any] = {
-            "status": "ok",
-            "style_name": style_name,
-            "column_count": column_count,
-            "spacing_mm": effective_spacing_mm,
-        }
+        result: dict[str, Any] = {"status": "ok", "style_name": style_name, "column_count": column_count, "spacing_mm": effective_spacing_mm}
         flag_style_unreviewed(result, ctx.doc)
         return result
 
@@ -1707,28 +1399,18 @@ class PageInsertBreak(ToolWriterPageBase):
         "Pass restart_page_number (integer >= 1) only together with page_style to restart "
         "page numbering at that value. An unknown page_style is an error and changes nothing."
     )
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {
-        "before_text": {"type": "string", "description": "Break so this passage starts a new page (page break on the match's paragraph)."},
-        "after_text": {"type": "string", "description": "Break the page right after this passage's paragraph."},
-        "occurrence": {"type": "integer", "default": 0, "description": "0-based match to use when the anchor text repeats."},
-        "case_sensitive": {"type": "boolean", "description": LADDER_CASE_SENSITIVE_DESCRIPTION},
-        "page_style": {
-            "type": "string",
-            "description": (
-                "Name of an existing page style to apply from this break onward "
-                "(paragraph property PageDescName). Often a style_clone of the current page. "
-                "Unknown names error and change nothing. Omit to keep the current page style."
-            ),
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "before_text": {"type": "string", "description": "Break so this passage starts a new page (page break on the match's paragraph)."},
+            "after_text": {"type": "string", "description": "Break the page right after this passage's paragraph."},
+            "occurrence": {"type": "integer", "default": 0, "description": "0-based match to use when the anchor text repeats."},
+            "case_sensitive": {"type": "boolean", "description": LADDER_CASE_SENSITIVE_DESCRIPTION},
+            "page_style": {"type": "string", "description": ("Name of an existing page style to apply from this break onward (paragraph property PageDescName). Often a style_clone of the current page. Unknown names error and change nothing. Omit to keep the current page style.")},
+            "restart_page_number": {"type": "integer", "description": ("Page number to start at on the new page (integer >= 1, paragraph property PageNumberOffset). Requires page_style. Omit to continue the current sequence. 0 is not a restart.")},
         },
-        "restart_page_number": {
-            "type": "integer",
-            "description": (
-                "Page number to start at on the new page (integer >= 1, paragraph property "
-                "PageNumberOffset). Requires page_style. Omit to continue the current sequence. "
-                "0 is not a restart."
-            ),
-        },
-    }, "required": []}
+        "required": [],
+    }
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -1744,28 +1426,14 @@ class PageInsertBreak(ToolWriterPageBase):
             return self._tool_error(str(e))
 
         if before_text or after_text:
-            return self._insert_anchored_break(
-                doc,
-                before_text,
-                after_text,
-                page_style,
-                restart,
-                explicit_case_sensitive(kwargs.get("case_sensitive")),
-                kwargs["occurrence"],
-            )
+            return self._insert_anchored_break(doc, before_text, after_text, page_style, restart, explicit_case_sensitive(kwargs.get("case_sensitive")), kwargs["occurrence"])
 
         return self._insert_selection_break(ctx, page_style, restart)
 
     def _table_cell_break_error(self) -> dict[str, Any]:
         return self._tool_error("Page breaks are ignored inside a table cell. Nothing was changed.")
 
-    def _break_at_match(
-        self,
-        found: Any,
-        before_text: Any,
-        page_style: str | None,
-        restart: int | None,
-    ) -> dict[str, Any]:
+    def _break_at_match(self, found: Any, before_text: Any, page_style: str | None, restart: int | None) -> dict[str, Any]:
         text = found.getText()
         # BreakType is a PARAGRAPH property. before_text -> the match's own paragraph;
         # after_text -> the paragraph that FOLLOWS the match.
@@ -1774,39 +1442,18 @@ class PageInsertBreak(ToolWriterPageBase):
             # At the LAST paragraph there is nothing after the anchor; silently breaking
             # on the anchor's own paragraph would push the anchor itself to a new page
             # (the opposite of what was asked) while reporting ok.
-            return self._tool_error(
-                "The anchor is in the document's last paragraph; there is nothing after it "
-                "to start a new page with. Use before_text, or append content first."
-            )
+            return self._tool_error("The anchor is in the document's last paragraph; there is nothing after it to start a new page with. Use before_text, or append content first.")
         if _in_text_table(cursor):
             return self._table_cell_break_error()
         _apply_page_break(cursor, page_style, restart)
         success_text = "Page break inserted %s the anchor." % ("before" if before_text else "after")
         return _page_break_ok(success_text, page_style, restart)
 
-    def _insert_anchored_break(
-        self,
-        doc: Any,
-        before_text: Any,
-        after_text: Any,
-        page_style: str | None,
-        restart: int | None,
-        case_sensitive: bool | None,
-        raw_occurrence: Any,
-    ) -> dict[str, Any]:
+    def _insert_anchored_break(self, doc: Any, before_text: Any, after_text: Any, page_style: str | None, restart: int | None, case_sensitive: bool | None, raw_occurrence: Any) -> dict[str, Any]:
         anchor = prepare_old_content(before_text or after_text)
         if not anchor:
-            return self._tool_error(
-                "before_text / after_text is empty after normalization.",
-                code="INVALID_PARAM",
-            )
-        found, err, mode = occurrence_range_or_error(
-            doc,
-            anchor,
-            raw_occurrence,
-            case_sensitive=case_sensitive,
-            subject="before_text" if before_text else "after_text",
-        )
+            return self._tool_error("before_text / after_text is empty after normalization.", code="INVALID_PARAM")
+        found, err, mode = occurrence_range_or_error(doc, anchor, raw_occurrence, case_sensitive=case_sensitive, subject="before_text" if before_text else "after_text")
         if found is None:
             assert err is not None
             res = err
@@ -1815,12 +1462,7 @@ class PageInsertBreak(ToolWriterPageBase):
         mode.apply_result_fields(res)
         return res
 
-    def _insert_selection_break(
-        self,
-        ctx: ToolContext,
-        page_style: str | None,
-        restart: int | None,
-    ) -> dict[str, Any]:
+    def _insert_selection_break(self, ctx: ToolContext, page_style: str | None, restart: int | None) -> dict[str, Any]:
         rng = require_selection_range(ctx)
 
         # BreakType is a paragraph property. A collapsed model cursor at the

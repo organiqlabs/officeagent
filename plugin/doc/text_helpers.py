@@ -34,15 +34,7 @@ if TYPE_CHECKING:
 import uno
 
 from plugin.framework import doc_type as _doc_type
-from plugin.framework.errors import (
-    ToolExecutionError,
-    UnoObjectError,
-    best_effort,
-    is_disposal,
-    reraise_if_disposed,
-    uno_call,
-    uno_read,
-)
+from plugin.framework.errors import ToolExecutionError, UnoObjectError, best_effort, is_disposal, reraise_if_disposed, uno_call, uno_read
 from plugin.framework.thread_guard import main_thread_only
 from plugin.framework.uno_context import enum_has_more, lo_version_below, supports_service, uno_same
 from plugin.framework import url_utils as _url_utils
@@ -74,18 +66,13 @@ def range_contains_table(text_range: Any) -> bool:
     if top is None:
         return False
     if top is FAILED:
-        log.warning(
-            "range_contains_table: could not enumerate the selection; "
-            "refusing because table presence cannot be verified")
+        log.warning("range_contains_table: could not enumerate the selection; refusing because table presence cannot be verified")
         return True
     try:
         return any(is_text_table(node) for node in iter_elements(top))
     except Exception as exc:
         reraise_if_disposed(exc)
-        log.warning(
-            "range_contains_table: enumeration failed; "
-            "refusing because table presence cannot be verified",
-            exc_info=True)
+        log.warning("range_contains_table: enumeration failed; refusing because table presence cannot be verified", exc_info=True)
         return True
 
 
@@ -126,6 +113,7 @@ def redline_endpoints(redline: Any) -> tuple[Any, Any]:
     start = redline.getPropertyValue("RedlineStart")
     end = redline.getPropertyValue("RedlineEnd")
     if start is not None and end is not None and lo_version_below(26, 2):
+
         def _is_reversed() -> bool:
             a = _redline_comparable(start)
             b = _redline_comparable(end)
@@ -158,13 +146,11 @@ def _range_within_text_bounds(text: Any, rng: Any) -> bool:
     enforces ``CheckForOwnMember`` on LO 25.2.7+, and the two-sided node bound rejects
     headers, footers, frames, and footnotes on 25.2.0-25.2.6.
     """
+
     def _check() -> bool:
         first = next(iter_elements(text.createEnumeration()), None)
         start = first.getAnchor() if first is not None and is_text_table(first) else text.getStart()
-        return (
-            text.compareRegionStarts(start, rng) >= 0
-            and text.compareRegionEnds(rng, text.getEnd()) >= 0
-        )
+        return text.compareRegionStarts(start, rng) >= 0 and text.compareRegionEnds(rng, text.getEnd()) >= 0
 
     return uno_read(_check, False, object_type="TextRange")
 
@@ -213,12 +199,7 @@ def bounds_cover(bounds: tuple[Any, Any, Any], text_range: Any, *, strict: bool 
     min_cmp = 1 if strict else 0
     # compareRegionStarts(a, b): 1 when a starts before b, 0 when equal
     # (SwXText::ComparePositions, sw/source/core/unocore/unotext.cxx).
-    return uno_read(
-        lambda: text.compareRegionStarts(start, text_range) >= min_cmp
-        and text.compareRegionEnds(text_range, end) >= min_cmp,
-        False,
-        object_type="TextRange",
-    )
+    return uno_read(lambda: text.compareRegionStarts(start, text_range) >= min_cmp and text.compareRegionEnds(text_range, end) >= min_cmp, False, object_type="TextRange")
 
 
 def iter_elements(enum: Any) -> Generator[Any, None, None]:
@@ -301,11 +282,7 @@ def walk_cap_warning(kind: str, seen: int, limit: int) -> str:
     formatting (or a header scan) may be incomplete. DO: treat the result as partial and
     re-read a smaller range rather than assuming the rest is unformatted.
     """
-    return (
-        "Walk stopped after %d %s (cap %d). Later content was not read, so formatting "
-        "may be incomplete. Read a smaller range (or split the target) rather than "
-        "treating this result as the whole picture." % (seen, kind, limit)
-    )
+    return "Walk stopped after %d %s (cap %d). Later content was not read, so formatting may be incomplete. Read a smaller range (or split the target) rather than treating this result as the whole picture." % (seen, kind, limit)
 
 
 def record_walk_cap(enum: Any, seen: int, limit: int, kind: str, dest: list[str] | None = None) -> bool:
@@ -421,9 +398,7 @@ def imported_span(text_obj: Any, anchor: Any, end_cursor: Any) -> Any:
     ``SwXParagraph::createEnumeration`` (``unoobj2.cxx``, ``unoparagraph.cxx``) clip boundary
     paragraphs to the cursor's selection.
     """
-    span = text_obj.createTextCursorByRange(
-        insert_start_from_anchor(text_obj, anchor, end_cursor).getStart()
-    )
+    span = text_obj.createTextCursorByRange(insert_start_from_anchor(text_obj, anchor, end_cursor).getStart())
     span.gotoRange(end_cursor.getEnd(), True)
     return span
 
@@ -615,12 +590,7 @@ class KeepViewSelection:
                     self._table = controller.getViewCursor().getPropertyValue("TextTable")
         return self
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: Any,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         if self._saved is None:
             return
         if self._table is not None and uno_read(lambda: self._table.getName(), None) is None:
@@ -711,20 +681,31 @@ PROPERTY_READONLY = 16  # com.sun.star.beans.PropertyAttribute.READONLY (udkapi/
 
 # Deliberately narrower than setAllPropertiesToDefault: numbering, borders, and
 # language are not the caller's to lose.
-CLEARABLE_PARA_PROPERTIES = (
-    "ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin",
-    "ParaFirstLineIndent", "ParaAdjust", "ParaBackColor", "ParaKeepTogether", "ParaSplit",
-)
+CLEARABLE_PARA_PROPERTIES = ("ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaAdjust", "ParaBackColor", "ParaKeepTogether", "ParaSplit")
 
 # Direct background of a paragraph; these names exist on SwXParagraph, not on a text cursor.
 # Never add FillBitmapMode: makeRedline crashes on its out-of-pool OWN_ATTR_FILLBMP_MODE id,
 # and FillBitmapStretch/FillBitmapTile already carry the mode (sw/source/core/unocore/unoparagraph.cxx:389-398).
 # FillBitmapSizeX/Y do not read back what was set (metric item conversion), so they are left out.
 PARA_FILL_PROPERTIES = (
-    "FillStyle", "FillColor", "FillComplexColor", "FillBackground", "FillTransparence", "FillTransparenceGradient",
-    "FillGradient", "FillGradientStepCount", "FillHatch",
-    "FillBitmap", "FillBitmapLogicalSize", "FillBitmapOffsetX", "FillBitmapOffsetY",
-    "FillBitmapPositionOffsetX", "FillBitmapPositionOffsetY", "FillBitmapRectanglePoint", "FillBitmapStretch", "FillBitmapTile",
+    "FillStyle",
+    "FillColor",
+    "FillComplexColor",
+    "FillBackground",
+    "FillTransparence",
+    "FillTransparenceGradient",
+    "FillGradient",
+    "FillGradientStepCount",
+    "FillHatch",
+    "FillBitmap",
+    "FillBitmapLogicalSize",
+    "FillBitmapOffsetX",
+    "FillBitmapOffsetY",
+    "FillBitmapPositionOffsetX",
+    "FillBitmapPositionOffsetY",
+    "FillBitmapRectanglePoint",
+    "FillBitmapStretch",
+    "FillBitmapTile",
 )
 
 _LANGUAGE_PROPERTIES = ("CharLocale", "CharLocaleAsian", "CharLocaleComplex")
@@ -773,10 +754,7 @@ def writable_char_names(rng: Any) -> list[str] | None:
     info = rng.getPropertySetInfo()
     if info is None:
         return None
-    return [
-        p.Name for p in info.getProperties()
-        if p.Name.startswith("Char") and not (getattr(p, "Attributes", 0) & PROPERTY_READONLY)
-    ]
+    return [p.Name for p in info.getProperties() if p.Name.startswith("Char") and not (getattr(p, "Attributes", 0) & PROPERTY_READONLY)]
 
 
 def char_value_compares_by_identity(name: str, value: Any) -> bool:
@@ -806,10 +784,7 @@ def uniform_language(rng: Any) -> dict[str, Any]:
     return {name: span.getPropertyValue(name) for name in _LANGUAGE_PROPERTIES}
 
 
-_FONT_PROPERTIES = (
-    "CharFontName", "CharFontNameAsian", "CharFontNameComplex",
-    "CharHeight", "CharHeightAsian", "CharHeightComplex",
-)
+_FONT_PROPERTIES = ("CharFontName", "CharFontNameAsian", "CharFontNameComplex", "CharHeight", "CharHeightAsian", "CharHeightComplex")
 
 
 def uniform_font(rng: Any) -> dict[str, Any]:
@@ -845,6 +820,7 @@ def clear_direct_numbering(cursor: Any) -> None:
     The state is read on the paragraph because the cursor reports the same state for
     direct and style lists.
     """
+
     def clear() -> None:
         para = next(iter_elements(cursor.createEnumeration()))
         if para.getPropertyState("NumberingStyleName").value == "DIRECT_VALUE":
@@ -988,10 +964,7 @@ class DeletionState:
         """
         if self.para_live:
             return False
-        if not (
-            self.para_opens
-            or (opened and (self.in_delete or self.lead_live or self.para_frame or bool(para.getString().strip())))
-        ):
+        if not (self.para_opens or (opened and (self.in_delete or self.lead_live or self.para_frame or bool(para.getString().strip())))):
             return False
         if opened and self.in_delete:
             # Middle of a multi-paragraph deletion: any anchored content is inside the deletion too.
@@ -1058,15 +1031,7 @@ def iter_portions(portion_enum: Any, *, include_metadata_fields: bool = False) -
             yield from iter_portions(inner, include_metadata_fields=include_metadata_fields)
 
 
-def visible_portions(
-    para: Any,
-    *,
-    abort_on_portion_error: bool = False,
-    limit: int | None = None,
-    truncated_out: list[int] | None = None,
-    state: DeletionState | None = None,
-    deletions: TrackedDeletions | None = None,
-) -> Iterator[tuple[Any, str]]:
+def visible_portions(para: Any, *, abort_on_portion_error: bool = False, limit: int | None = None, truncated_out: list[int] | None = None, state: DeletionState | None = None, deletions: TrackedDeletions | None = None) -> Iterator[tuple[Any, str]]:
     """Yield ``(portion, text)`` for visible text, skipping tracked deletions.
 
     Shared by ``get_string_without_tracked_deletions`` and range_copy paint so
@@ -1144,26 +1109,21 @@ def _sorts_after(run: list[tuple[Any, Any, Any]], bounds: tuple[Any, Any, Any]) 
     """
     text = run[0][0]
     last = run[-1]
-    return uno_read(
-        lambda: text.compareRegionStarts(last[1], bounds[1]) >= 0
-        and text.compareRegionStarts(last[2], bounds[2]) >= 0,
-        False,
-        object_type="TextRange",
-    )
+    return uno_read(lambda: text.compareRegionStarts(last[1], bounds[1]) >= 0 and text.compareRegionStarts(last[2], bounds[2]) >= 0, False, object_type="TextRange")
 
 
 class SplitSegment(NamedTuple):
     para: Any
-    opened: bool     # starts inside a tracked deletion
-    start: int       # inclusive visible offset in SplitParagraph.visible
-    end: int         # exclusive visible offset in SplitParagraph.visible
+    opened: bool  # starts inside a tracked deletion
+    start: int  # inclusive visible offset in SplitParagraph.visible
+    end: int  # exclusive visible offset in SplitParagraph.visible
 
 
 class SplitParagraph(NamedTuple):
-    text: Any                            # the XText that owns the paragraph(s)
-    segments: tuple[SplitSegment, ...]   # participating paragraphs in document order
-    visible: str                         # visible text; U+007F for each character of a field, footnote number or other non-Text portion
-    cuts: list[int]                      # visible offsets where a pending deletion is hidden
+    text: Any  # the XText that owns the paragraph(s)
+    segments: tuple[SplitSegment, ...]  # participating paragraphs in document order
+    visible: str  # visible text; U+007F for each character of a field, footnote number or other non-Text portion
+    cuts: list[int]  # visible offsets where a pending deletion is hidden
 
 
 class TrackedDeletions:
@@ -1306,9 +1266,7 @@ class TrackedDeletions:
         """
         text = text_range.getText()
         if uno_same(text, text_range):
-            return get_string_without_tracked_deletions(
-                text, self.state_at(text), merge_deleted_breaks=merge_deleted_breaks
-            )
+            return get_string_without_tracked_deletions(text, self.state_at(text), merge_deleted_breaks=merge_deleted_breaks)
 
         def _span_cursor() -> Any | None:
             start_cur = text.createTextCursorByRange(text_range.getStart())
@@ -1318,9 +1276,7 @@ class TrackedDeletions:
 
         span = uno_read(_span_cursor, None, object_type="TextRange")
         if span is None:
-            return get_string_without_tracked_deletions(
-                text_range, self.state_at(text_range), merge_deleted_breaks=merge_deleted_breaks
-            )
+            return get_string_without_tracked_deletions(text_range, self.state_at(text_range), merge_deleted_breaks=merge_deleted_breaks)
 
         lead = text.createTextCursorByRange(span.getStart())
         lead.gotoStartOfParagraph(False)
@@ -1331,29 +1287,18 @@ class TrackedDeletions:
             wide = text.createTextCursorByRange(lead.getStart())
             wide.gotoRange(span.getEnd(), True)
             skip = len(get_string_without_tracked_deletions(lead, self.state_at(lead)))
-            return get_string_without_tracked_deletions(
-                wide, self.state_at(wide), merge_deleted_breaks=merge_deleted_breaks
-            )[skip:]
-        return get_string_without_tracked_deletions(
-            span, self.state_at(span), merge_deleted_breaks=merge_deleted_breaks
-        )
+            return get_string_without_tracked_deletions(wide, self.state_at(wide), merge_deleted_breaks=merge_deleted_breaks)[skip:]
+        return get_string_without_tracked_deletions(span, self.state_at(span), merge_deleted_breaks=merge_deleted_breaks)
 
     def overlaps(self, text_range: Any) -> bool:
         """True when a pending Delete redline strikes part of *text_range*."""
         if not self._runs:
             return False
-        edges = uno_read(
-            lambda: (text_range.getStart().getStart(), text_range.getEnd().getStart()),
-            None,
-            object_type="TextRange",
-        )
+        edges = uno_read(lambda: (text_range.getStart().getStart(), text_range.getEnd().getStart()), None, object_type="TextRange")
         if edges is None:
             return False
         first, last = edges
-        return any(
-            uno_read(lambda: text.compareRegionStarts(start, last) == 1, False, object_type="TextRange")
-            for text, start in self._first_ending_after(first)
-        )
+        return any(uno_read(lambda: text.compareRegionStarts(start, last) == 1, False, object_type="TextRange") for text, start in self._first_ending_after(first))
 
     def hidden_widths(self, body: Any) -> list[tuple[Any, int]] | None:
         """``(end, hidden)`` for every pending deletion in *body*, or None when one cannot be placed there.
@@ -1411,9 +1356,7 @@ class TrackedDeletions:
         case where nothing is struck. Both branches are line-normalized because ``getString()``
         goes through the ASCII writer, which emits the system line end (CRLF on Windows;
         ``SwUnoCursorHelper::GetTextFromPam``)."""
-        raw_or_visible = (
-            self.visible_text(text_range) if self.overlaps(text_range) else text_range.getString()
-        )
+        raw_or_visible = self.visible_text(text_range) if self.overlaps(text_range) else text_range.getString()
         return normalize_linebreaks(raw_or_visible)
 
     @functools.cached_property
@@ -1434,11 +1377,7 @@ class TrackedDeletions:
                 if p_start is None or p_end is None:
                     continue
                 g_start, g_end = p_start.getStart(), p_end.getEnd()
-                if (
-                    groups
-                    and uno_same(groups[-1][0], text)
-                    and uno_read(lambda: starts_at_or_after(text, groups[-1][2], g_start), False)
-                ):
+                if groups and uno_same(groups[-1][0], text) and uno_read(lambda: starts_at_or_after(text, groups[-1][2], g_start), False):
                     if uno_read(lambda: text.compareRegionStarts(groups[-1][2], g_end) == 1, False):
                         groups[-1] = (text, groups[-1][1], g_end)
                 else:
@@ -1446,6 +1385,7 @@ class TrackedDeletions:
 
         found: list[SplitParagraph] = []
         for g_text, g_start, g_end in groups:
+
             def _make_span() -> Any:
                 cur = g_text.createTextCursorByRange(g_start)
                 cur.gotoRange(g_end, True)
@@ -1497,6 +1437,7 @@ class TrackedDeletions:
 
     def crossing_matches(self, pattern: re.Pattern[str]) -> Iterator[Any]:
         """Ranges where *pattern* matches visible text on both sides of a pending deletion."""
+
         def _point_at(segments: tuple[SplitSegment, ...], offset: int, *, at_end: bool) -> Any:
             for seg in segments:
                 if (offset <= seg.end) if at_end else (offset < seg.end):
@@ -1526,11 +1467,7 @@ class TrackedDeletions:
         if anchor is None:
             return False
         kind = shape.getPropertyValue("AnchorType").value
-        return any(
-            uno_read(lambda: _deletion_removes_anchor(b, kind, anchor), False, object_type="TextRange")
-            for run in self._runs
-            for b in run
-        )
+        return any(uno_read(lambda: _deletion_removes_anchor(b, kind, anchor), False, object_type="TextRange") for run in self._runs for b in run)
 
 
 def paragraph_cursor(text: Any, position: Any) -> Any:
@@ -1563,11 +1500,7 @@ def _deletion_removes_anchor(bounds: tuple[Any, Any, Any], kind: str, anchor: An
     # getStart() skips a leading table (SwNodes::GoStartOfSection), so only treat [start, end]
     # as the whole text when the first enumerated element is not a table.
     first = next(iter_elements(text.createEnumeration()), None)
-    if (
-        not (first is not None and supports_service(first, TEXT_TABLE_SERVICE))
-        and text.compareRegionStarts(start, text.getStart()) == 0
-        and text.compareRegionEnds(text.getEnd(), end) == 0
-    ):
+    if not (first is not None and supports_service(first, TEXT_TABLE_SERVICE)) and text.compareRegionStarts(start, text.getStart()) == 0 and text.compareRegionEnds(text.getEnd(), end) == 0:
         return True
     if text.compareRegionStarts(start, para) == 0 and text.compareRegionEnds(para, end) == 0:
         # Deleting just this paragraph's text keeps the paragraph (whole-text case handled above).
@@ -1622,12 +1555,7 @@ def iter_xtext_paragraphs(text_obj: Any, state: DeletionState) -> Iterator[tuple
         yield el, state
 
 
-def table_visible_text(
-    table: Any,
-    opened: bool,
-    *,
-    deletions: TrackedDeletions | None = None,
-) -> str:
+def table_visible_text(table: Any, opened: bool, *, deletions: TrackedDeletions | None = None) -> str:
     """Visible text of *table* cells in document order, cells joined like paragraphs."""
     if opened:
         return ""
@@ -1636,18 +1564,11 @@ def table_visible_text(
     for name in names:
         cell = uno_read(lambda: table.getCellByName(name), None, object_type="TextTable")
         if cell is not None:
-            cells.append(
-                deletions.text_of(cell) if deletions else get_string_without_tracked_deletions(cell)
-            )
+            cells.append(deletions.text_of(cell) if deletions else get_string_without_tracked_deletions(cell))
     return "\n".join(cells)
 
 
-def _visible_blocks(
-    para_enum: Any,
-    state: DeletionState,
-    *,
-    deletions: TrackedDeletions | None = None,
-) -> Iterator[tuple[Any, str, bool, bool, bool]]:
+def _visible_blocks(para_enum: Any, state: DeletionState, *, deletions: TrackedDeletions | None = None) -> Iterator[tuple[Any, str, bool, bool, bool]]:
     """Yield ``(paragraph, visible_text, opened, struck, merged)`` per element of a text
     enumeration; paragraph is None for a table. One shared ``DeletionState`` covers the walk
     because redline markers may be in an earlier paragraph. A mid-walk error ends the walk
@@ -1668,12 +1589,7 @@ def _visible_blocks(
 
 
 @main_thread_only
-def get_string_without_tracked_deletions(
-    text_range: Any,
-    state: DeletionState | None = None,
-    *,
-    merge_deleted_breaks: bool = False,
-) -> str:
+def get_string_without_tracked_deletions(text_range: Any, state: DeletionState | None = None, *, merge_deleted_breaks: bool = False) -> str:
     """Return *text_range* text while skipping tracked deletions when possible.
 
     A draw shape returns ``getString()`` directly. A paragraph
@@ -1815,13 +1731,7 @@ def build_heading_tree(model: Any, elements: list[Any] | None = None) -> Heading
                         continue
                     while len(stack) > 1 and stack[-1]["level"] >= outline_level:
                         stack.pop()
-                    node: HeadingTreeNode = {
-                        "level": outline_level,
-                        "text": text,
-                        "para_index": para_index,
-                        "children": [],
-                        "body_paragraphs": 0,
-                    }
+                    node: HeadingTreeNode = {"level": outline_level, "text": text, "para_index": para_index, "children": [], "body_paragraphs": 0}
                     # OutlineLevel > 0 only — list-item ListLabelString is not a chapter label.
                     # Paint label only; the key is omitted when ListLabelString is empty.
                     apply_chapter_number(node, element)
@@ -1913,10 +1823,10 @@ def _visible_lead(body: Any, para: Any, position: Any, opened: bool) -> int:
 
 class VisibleBlock(NamedTuple):
     para: Any | None  # None for a table
-    text: str         # visible text, LF
-    opened: bool      # starts inside a tracked deletion
-    start: int        # visible offset
-    struck: bool      # wholly struck by a pending deletion
+    text: str  # visible text, LF
+    opened: bool  # starts inside a tracked deletion
+    start: int  # visible offset
+    struck: bool  # wholly struck by a pending deletion
 
     @property
     def end(self) -> int:
@@ -1931,11 +1841,7 @@ def _body_blocks(model: Any, body: Any) -> Iterator[VisibleBlock]:
     deletions = TrackedDeletions(model)
     state = deletions.state_at(body)
     start = 0
-    for para, chunk, opened, struck, _merged in _visible_blocks(
-        uno_call(body.createEnumeration, "Enumerate body"),
-        state,
-        deletions=deletions,
-    ):
+    for para, chunk, opened, struck, _merged in _visible_blocks(uno_call(body.createEnumeration, "Enumerate body"), state, deletions=deletions):
         block = VisibleBlock(para, normalize_linebreaks(chunk), opened, start, struck)
         yield block
         start = block.end + 1
@@ -1989,14 +1895,8 @@ class VisibleBodyRange(NamedTuple):
 
 def _block_point(block: VisibleBlock, offset: int, *, at_end: bool) -> tuple[Any, int]:
     if block.para is None:
-        raise ToolExecutionError(
-            "Character offset %d is inside a table (offsets %d to %d). Use offsets in paragraphs, or search_text."
-            % (offset, block.start, block.end),
-            code="INVALID_PARAM",
-        )
-    point, rel = visible_point_in_paragraph(
-        block.para, offset - block.start, opened=block.opened, at_end=at_end
-    )
+        raise ToolExecutionError("Character offset %d is inside a table (offsets %d to %d). Use offsets in paragraphs, or search_text." % (offset, block.start, block.end), code="INVALID_PARAM")
+    point, rel = visible_point_in_paragraph(block.para, offset - block.start, opened=block.opened, at_end=at_end)
     return point, block.start + rel
 
 
@@ -2074,15 +1974,9 @@ def get_document_length(model: Any) -> int:
     try:
         if _doc_type.get_document_type(model) == _doc_type.DocumentType.WRITER:
             body = uno_call(model.getText, "Get document text")
-            widths = uno_call(
-                lambda: body_lead_widths(model, body, TrackedDeletions(model)),
-                "Check document length shortcut",
-            )
+            widths = uno_call(lambda: body_lead_widths(model, body, TrackedDeletions(model)), "Check document length shortcut")
             if widths is not None:
-                return uno_call(
-                    lambda: visible_lead_length(body, body.getEnd(), widths),
-                    "Measure document length",
-                )
+                return uno_call(lambda: visible_lead_length(body, body.getEnd(), widths), "Measure document length")
             return len(read_visible_body(model)[0])
         return 0
     except UnoObjectError:
@@ -2108,9 +2002,7 @@ def is_whole_text(obj: Any) -> bool:
 
     Checks services rather than ``uno_same`` because ``uno_same`` is main-thread only.
     """
-    return supports_service(obj, "com.sun.star.text.Text") or supports_service(
-        obj, "com.sun.star.text.CellProperties"
-    )
+    return supports_service(obj, "com.sun.star.text.Text") or supports_service(obj, "com.sun.star.text.CellProperties")
 
 
 def enumerable_range(rng: Any) -> Any:
@@ -2159,10 +2051,7 @@ def visible_point_in_paragraph(para: Any, offset: int, *, opened: bool, at_end: 
                 return (portion.getEnd(), run_end) if at_end else (portion.getStart(), run)
             cursor = clone_text_range(portion.getStart())
             if not go_right(cursor, offset - run, False):  # one step per code point inside a Text portion
-                raise ToolExecutionError(
-                    "Could not reach character offset %d." % offset,
-                    code="TOOL_EXECUTION_ERROR",
-                )
+                raise ToolExecutionError("Could not reach character offset %d." % offset, code="TOOL_EXECUTION_ERROR")
             return cursor, offset
         run = run_end
     return para.getEnd(), offset
@@ -2179,10 +2068,7 @@ def with_view_cursor_left_body_locked(doc: Any, vc: Any, action_fn: Callable[[],
     except Exception as exc:
         # Failed clone: run action without moving the view cursor—no saved position means no restore jump.
         reraise_if_disposed(exc, object_type="ViewCursor")
-        log.debug(
-            "with_view_cursor_left_body_locked: clone failed; not moving the view cursor",
-            exc_info=True,
-        )
+        log.debug("with_view_cursor_left_body_locked: clone failed; not moving the view cursor", exc_info=True)
         return action_fn()
     in_body = False
     try:

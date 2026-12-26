@@ -20,9 +20,11 @@ _HYP_TEXT = st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_si
 
 # --- Mocks for non-native tests ---
 
+
 class FakeBI:
     def getWordBoundary(self, text, pos, locale, wordType, bDirection):
         import re
+
         res = MagicMock()
         m = re.compile(r"\w+|\W+").match(text, pos)
         if m:
@@ -35,19 +37,23 @@ class FakeBI:
 
     def endOfSentence(self, text, pos, locale):
         import re
-        m = re.search(r'[.!?]', text[pos:])
+
+        m = re.search(r"[.!?]", text[pos:])
         if m:
             return pos + m.end()
         return len(text)
+
 
 @pytest.fixture(autouse=True)
 def mock_bi():
     with patch("plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale", return_value=(FakeBI(), "en-US")):
         yield
 
+
 # =============================================================================
 # Unit Tests (Mocked)
 # =============================================================================
+
 
 def test_normalize_errors_for_text() -> None:
     full = "Hello they is here."
@@ -59,15 +65,7 @@ def test_normalize_errors_for_text() -> None:
 
 def test_normalize_errors_preserves_harper_rule_identifier() -> None:
     full = "hello world."
-    items = [
-        {
-            "wrong": "hello",
-            "correct": "Hello",
-            "type": "SentenceCapitalization",
-            "reason": "Start with a capital letter.",
-            "rule_identifier": "harper||SentenceCapitalization",
-        }
-    ]
+    items = [{"wrong": "hello", "correct": "Hello", "type": "SentenceCapitalization", "reason": "Start with a capital letter.", "rule_identifier": "harper||SentenceCapitalization"}]
     norms = gt.normalize_errors_for_text(full, items, ctx=None, loc_key="en-US")
     assert len(norms) == 1
     assert norms[0].rule_identifier == "harper||SentenceCapitalization"
@@ -138,17 +136,7 @@ def test_normalize_harper_errors_uses_native_offsets_and_explains_blank_fixes() 
 def test_provider_span_wrong_mismatch_falls_back_to_substring() -> None:
     """Offsets that do not match ``wrong`` are ignored; substring search places the error."""
     full = "xx they is yy"
-    items = [
-        {
-            "wrong": "they is",
-            "correct": "they are",
-            "n_error_start": 0,
-            "n_error_length": 3,
-            "type": "grammar",
-            "reason": "agreement",
-            "rule_identifier": "harper||Agreement",
-        }
-    ]
+    items = [{"wrong": "they is", "correct": "they are", "n_error_start": 0, "n_error_length": 3, "type": "grammar", "reason": "agreement", "rule_identifier": "harper||Agreement"}]
     # Offsets claim "xx " but wrong is "they is" → mismatch → fall back.
     assert gt._provider_error_span(full, items[0], "they is") is None
     norms = gt.normalize_errors_for_text(full, items, ctx=None, loc_key="en-US")
@@ -189,30 +177,8 @@ def test_provider_span_overlapping_second_dropped() -> None:
     """used_spans drops a later provider diagnostic that overlaps an earlier one."""
     text = "hello world"
     items = [
-        {
-            "wrong": "hello",
-            "correct": "Hello",
-            "n_error_start": 0,
-            "n_error_length": 5,
-            "type": "Capitalization",
-            "reason": "capitalize",
-            "short_comment": "capitalize",
-            "full_comment": "capitalize",
-            "rule_identifier": "harper||Capitalization",
-            "suggestions": ["Hello"],
-        },
-        {
-            "wrong": "hello ",
-            "correct": "Hello ",
-            "n_error_start": 0,
-            "n_error_length": 6,
-            "type": "Capitalization",
-            "reason": "overlap",
-            "short_comment": "overlap",
-            "full_comment": "overlap",
-            "rule_identifier": "harper||Capitalization",
-            "suggestions": ["Hello "],
-        },
+        {"wrong": "hello", "correct": "Hello", "n_error_start": 0, "n_error_length": 5, "type": "Capitalization", "reason": "capitalize", "short_comment": "capitalize", "full_comment": "capitalize", "rule_identifier": "harper||Capitalization", "suggestions": ["Hello"]},
+        {"wrong": "hello ", "correct": "Hello ", "n_error_start": 0, "n_error_length": 6, "type": "Capitalization", "reason": "overlap", "short_comment": "overlap", "full_comment": "overlap", "rule_identifier": "harper||Capitalization", "suggestions": ["Hello "]},
     ]
     norms = gt.normalize_errors_for_text(text, items, ctx=None, loc_key="en-US")
     assert len(norms) == 1
@@ -224,20 +190,7 @@ def test_provider_span_overlapping_second_dropped() -> None:
 def test_provider_span_zero_width_kept() -> None:
     """A Harper insert (start == end) survives normalize with its suggestion and rule id."""
     text = "Hello.world"
-    items = [
-        {
-            "wrong": "",
-            "correct": " ",
-            "n_error_start": 5,
-            "n_error_length": 0,
-            "type": "MissingSpace",
-            "reason": "Insert space",
-            "short_comment": "Insert space",
-            "full_comment": "Insert space",
-            "rule_identifier": "harper||MissingSpace",
-            "suggestions": [" "],
-        }
-    ]
+    items = [{"wrong": "", "correct": " ", "n_error_start": 5, "n_error_length": 0, "type": "MissingSpace", "reason": "Insert space", "short_comment": "Insert space", "full_comment": "Insert space", "rule_identifier": "harper||MissingSpace", "suggestions": [" "]}]
     assert gt._provider_error_span(text, items[0], "") == (5, 0)
     assert gt._provider_error_span(text, {"n_error_start": 0, "n_error_length": 0}, "") == (0, 0)
     assert gt._provider_error_span("hello", {"n_error_start": 5, "n_error_length": 0}, "") == (5, 0)
@@ -248,18 +201,7 @@ def test_provider_span_zero_width_kept() -> None:
     assert norms[0].suggestions == (" ",)
     assert norms[0].rule_identifier == "harper||MissingSpace"
 
-    end_insert = {
-        "wrong": "",
-        "correct": "!",
-        "n_error_start": 5,
-        "n_error_length": 0,
-        "type": "Punctuation",
-        "reason": "Insert bang",
-        "short_comment": "Insert bang",
-        "full_comment": "Insert bang",
-        "rule_identifier": "harper||Punctuation",
-        "suggestions": ["!"],
-    }
+    end_insert = {"wrong": "", "correct": "!", "n_error_start": 5, "n_error_length": 0, "type": "Punctuation", "reason": "Insert bang", "short_comment": "Insert bang", "full_comment": "Insert bang", "rule_identifier": "harper||Punctuation", "suggestions": ["!"]}
     at_end = gt.normalize_errors_for_text("Hello", [end_insert], ctx=None, loc_key="en-US")
     assert len(at_end) == 1
     assert at_end[0].n_error_start == 5
@@ -278,30 +220,8 @@ def test_provider_span_zero_width_kept() -> None:
 def test_zero_width_point_does_not_drop_positive_span() -> None:
     """Positive-length overlap dropping stays as it was; a point is not in that set."""
     text = "Hello.world"
-    point = {
-        "wrong": "",
-        "correct": " ",
-        "n_error_start": 2,
-        "n_error_length": 0,
-        "type": "MissingSpace",
-        "reason": "Insert space",
-        "short_comment": "Insert space",
-        "full_comment": "Insert space",
-        "rule_identifier": "harper||MissingSpace",
-        "suggestions": [" "],
-    }
-    word = {
-        "wrong": "Hello",
-        "correct": "hello",
-        "n_error_start": 0,
-        "n_error_length": 5,
-        "type": "Capitalization",
-        "reason": "case",
-        "short_comment": "case",
-        "full_comment": "case",
-        "rule_identifier": "harper||Capitalization",
-        "suggestions": ["hello"],
-    }
+    point = {"wrong": "", "correct": " ", "n_error_start": 2, "n_error_length": 0, "type": "MissingSpace", "reason": "Insert space", "short_comment": "Insert space", "full_comment": "Insert space", "rule_identifier": "harper||MissingSpace", "suggestions": [" "]}
+    word = {"wrong": "Hello", "correct": "hello", "n_error_start": 0, "n_error_length": 5, "type": "Capitalization", "reason": "case", "short_comment": "case", "full_comment": "case", "rule_identifier": "harper||Capitalization", "suggestions": ["hello"]}
     norms = gt.normalize_errors_for_text(text, [point, word], ctx=None, loc_key="en-US")
     assert [(item.n_error_start, item.n_error_length) for item in norms] == [(2, 0), (0, 5)]
     assert norms[0].suggestions == (" ",)
@@ -311,14 +231,12 @@ def test_zero_width_point_does_not_drop_positive_span() -> None:
 
 def test_normalize_errors_duplicate_wrong_two_occurrences_ordered() -> None:
     full = "bob x bob"
-    items = [
-        {"wrong": "bob", "correct": "Bob", "type": "spelling", "reason": ""},
-        {"wrong": "bob", "correct": "Bob", "type": "spelling", "reason": ""},
-    ]
+    items = [{"wrong": "bob", "correct": "Bob", "type": "spelling", "reason": ""}, {"wrong": "bob", "correct": "Bob", "type": "spelling", "reason": ""}]
     norms = gt.normalize_errors_for_text(full, items, ctx=None, loc_key="en-US")
     assert len(norms) == 2
     assert norms[0].n_error_start == 0
     assert norms[1].n_error_start == 6
+
 
 def test_split_includes_inter_sentence_whitespace() -> None:
     sents = gt.split_into_sentences(None, "en-US", "Hello.  There.")
@@ -542,6 +460,7 @@ def test_overlap_forward_expansion() -> None:
     err = norms2[0]
     assert full[err.n_error_start : err.n_error_start + err.n_error_length] == "to the"
 
+
 def test_overlap_backward_expansion() -> None:
     full = "He is a good man."
     items = [{"wrong": "good", "correct": "a good", "type": "grammar"}]
@@ -552,10 +471,12 @@ def test_overlap_backward_expansion() -> None:
     assert len(norms2) == 1
     assert full[norms2[0].n_error_start : norms2[0].n_error_start + norms2[0].n_error_length] == "a good"
 
+
 def test_split_into_sentences_trailing_whitespace() -> None:
     res = gt.split_into_sentences(None, "en-US", "Hi.  There")
     assert res[0] == (0, "Hi.  ")
     assert gt.split_into_sentences(None, "en-US", "word") == [(0, "word")]
+
 
 def test_anchor_wrong_in_window() -> None:
     res = gt.normalize_errors_for_text("hello bob there", [{"wrong": "bob"}], ctx=None, loc_key="en-US")
@@ -576,10 +497,7 @@ def test_calculate_covered_span_end() -> None:
 
 
 def test_reconcile_active_and_paragraph_spans() -> None:
-    active_spans = [
-        (0, 10, "Sentence 1."),
-        (12, 25, "Sentence 2."),
-    ]
+    active_spans = [(0, 10, "Sentence 1."), (12, 25, "Sentence 2.")]
     # If Sentence 1 is cached, paragraph uncached only contains Sentence 2
     uncached_paragraph_spans = [(12, 25, "Sentence 2.")]
     reconciled = gt.reconcile_active_and_paragraph_spans(active_spans, uncached_paragraph_spans)
@@ -601,7 +519,7 @@ def test_span_overlaps_range() -> None:
     assert gt.span_overlaps_range(10, 20, 20, 30) is False
     assert gt.span_overlaps_range(10, 20, 0, 5) is False
     assert gt.span_overlaps_range(10, 20, 25, 30) is False
-    assert gt.span_overlaps_range(10, 10, 5, 15) is False # Empty span yields false
+    assert gt.span_overlaps_range(10, 10, 5, 15) is False  # Empty span yields false
 
 
 def test_candidate_sentence_spans_for_proofreading() -> None:
@@ -624,9 +542,7 @@ def test_active_spans_from_paragraph_n_start_zero_keeps_all() -> None:
     text = "Sentence one. Sentence two. Sentence three."
     ctx = None
     loc = "en-US"
-    paragraph = gl.filter_sentence_spans_for_thresholds(
-        gt.candidate_sentence_spans_for_proofreading(ctx, loc, text)
-    )
+    paragraph = gl.filter_sentence_spans_for_thresholds(gt.candidate_sentence_spans_for_proofreading(ctx, loc, text))
     assert len(paragraph) == 3
     active = gt.resolve_work_spans("doc1", loc, text, 0, 10, paragraph)
     assert active == list(paragraph)
@@ -663,8 +579,8 @@ def test_active_spans_overlap_after_threshold_drops_short_fragments() -> None:
     "value, value_2, value_3",
     [
         pytest.param('"Fire! ', 'Fire!" he yelled.', '"Fire! Fire!" he yelled.', id="test_merge_dialogue_basic"),
-        pytest.param('\u201cFire! ', 'Fire!\u201d he yelled.', '\u201cFire! Fire!\u201d he yelled.', id="test_merge_dialogue_curly_quotes"),
-        pytest.param('\u201eFire! ', 'Fire!\u201c sagte er.', '\u201eFire! Fire!\u201c sagte er.', id="test_merge_dialogue_german_low9"),
+        pytest.param("\u201cFire! ", "Fire!\u201d he yelled.", "\u201cFire! Fire!\u201d he yelled.", id="test_merge_dialogue_curly_quotes"),
+        pytest.param("\u201eFire! ", "Fire!\u201c sagte er.", "\u201eFire! Fire!\u201c sagte er.", id="test_merge_dialogue_german_low9"),
     ],
 )
 def test_merge_dialogue_basic(value, value_2, value_3) -> None:
@@ -672,11 +588,12 @@ def test_merge_dialogue_basic(value, value_2, value_3) -> None:
     merged = gt.merge_dialogue_sentences(sents)
     assert merged == [(0, value_3)]
 
+
 @pytest.mark.parametrize(
     "value, value_2, value_3, value_4, value_5, value_6",
     [
         pytest.param('"Hello!" she said. ', 20, '"Bye!" he said.', '"Hello!" she said. ', 20, '"Bye!" he said.', id="test_merge_dialogue_balanced_no_merge"),
-        pytest.param('\u00abBonjour!\u00bb dit-il. ', 20, '\u00abAu revoir!\u00bb', '\u00abBonjour!\u00bb dit-il. ', 20, '\u00abAu revoir!\u00bb', id="test_merge_dialogue_guillemets"),
+        pytest.param("\u00abBonjour!\u00bb dit-il. ", 20, "\u00abAu revoir!\u00bb", "\u00abBonjour!\u00bb dit-il. ", 20, "\u00abAu revoir!\u00bb", id="test_merge_dialogue_guillemets"),
         pytest.param("It's fine! ", 11, "Don't worry.", "It's fine! ", 11, "Don't worry.", id="test_merge_dialogue_ignores_apostrophes"),
         pytest.param("\"He said 'wow!' to them.\" she noted. ", 38, "Next.", "\"He said 'wow!' to them.\" she noted. ", 38, "Next.", id="test_merge_dialogue_nested"),
         pytest.param('"Room 101" is famous. ', 22, "Next.", '"Room 101" is famous. ', 22, "Next.", id="test_merge_dialogue_closing_quote_after_digit"),
@@ -725,8 +642,8 @@ def test_merge_dialogue_unclosed_at_end() -> None:
 
 def test_merge_dialogue_max_chars_cap() -> None:
     # Two chunks whose combined length exceeds DIALOGUE_MERGE_MAX_CHARS (1000)
-    s1 = '"' + 'a' * 600 + '! '
-    s2 = 'b' * 600 + '!"'
+    s1 = '"' + "a" * 600 + "! "
+    s2 = "b" * 600 + '!"'
     assert len(s1) + len(s2) > gt.DIALOGUE_MERGE_MAX_CHARS
     sents = [(0, s1), (len(s1), s2)]
     merged = gt.merge_dialogue_sentences(sents)
@@ -737,20 +654,14 @@ def test_merge_dialogue_max_chars_cap() -> None:
 
 def test_merge_dialogue_max_consecutive_cap() -> None:
     # 6 chunks with odd quotes, DIALOGUE_MERGE_MAX_CONSECUTIVE=4
-    sents = [
-        (0, '"One! '),
-        (6, 'Two! '),
-        (11, 'Three! '),
-        (18, 'Four! '),
-        (24, 'Five! '),
-        (30, 'Six!"'),
-    ]
+    sents = [(0, '"One! '), (6, "Two! "), (11, "Three! "), (18, "Four! "), (24, "Five! "), (30, 'Six!"')]
     assert gt.DIALOGUE_MERGE_MAX_CONSECUTIVE == 4
     merged = gt.merge_dialogue_sentences(sents)
     # Merges 0 + 1 (1) + 2 (2) + 3 (3) + 4 (4) -> hits cap of 4 consecutive merges, 5 stays separate
     assert len(merged) == 2
     assert merged[0] == (0, '"One! Two! Three! Four! Five! ')
     assert merged[1] == (30, 'Six!"')
+
 
 def test_candidate_sentence_spans_merges_dialogue() -> None:
     text = '"Fire! Fire!" he yelled. Next sentence.'
@@ -816,16 +727,7 @@ def test_utf16_to_py_mid_surrogate() -> None:
 
 def test_normalize_errors_harper_skips_break_iterator_creation() -> None:
     text = "Hello world."
-    items = [
-        {
-            "wrong": "Hello",
-            "correct": "hello",
-            "n_error_start": 0,
-            "n_error_length": 5,
-            "type": "Capitalization",
-            "rule_identifier": "harper||Capitalization",
-        }
-    ]
+    items = [{"wrong": "Hello", "correct": "hello", "n_error_start": 0, "n_error_length": 5, "type": "Capitalization", "rule_identifier": "harper||Capitalization"}]
     with patch("plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale") as mock_get_bi:
         norms = gt.normalize_errors_for_text(text, items, ctx=MagicMock(), loc_key="en-US")
         assert len(norms) == 1
@@ -834,10 +736,7 @@ def test_normalize_errors_harper_skips_break_iterator_creation() -> None:
 
 def test_normalize_errors_anchor_only_calls_break_iterator_once() -> None:
     text = "Hello they is here."
-    items = [
-        {"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"},
-        {"wrong": "here", "correct": "there", "type": "grammar", "reason": "word"},
-    ]
+    items = [{"wrong": "they is", "correct": "they are", "type": "grammar", "reason": "agr"}, {"wrong": "here", "correct": "there", "type": "grammar", "reason": "word"}]
     with patch("plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale", wraps=gt.get_break_iterator_and_locale) as mock_get_bi:
         ctx = MagicMock()
         mock_bi_inst = FakeBI()
@@ -874,18 +773,16 @@ def test_split_abbreviation_before_closing_quote() -> None:
     class CloserConsumingFakeBI(FakeBI):
         def endOfSentence(self, text, pos, locale):
             import re
-            m = re.search(r'[.!?]', text[pos:])
+
+            m = re.search(r"[.!?]", text[pos:])
             if not m:
                 return len(text)
             end = pos + m.end()
-            while end < len(text) and text[end] in "\")]":
+            while end < len(text) and text[end] in '")]':
                 end += 1
             return end
 
-    with patch(
-        "plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale",
-        return_value=(CloserConsumingFakeBI(), "en-US"),
-    ):
+    with patch("plugin.writer.locale.grammar_proofread_text.get_break_iterator_and_locale", return_value=(CloserConsumingFakeBI(), "en-US")):
         chunks = gt.split_into_sentences(None, "en-US", 'He said "Dr." Smith went home. Next one.')
         assert len(chunks) == 2
         assert 'Dr." Smith' in chunks[0][1]
@@ -932,10 +829,7 @@ def test_hypothesis_split_into_sentences_tiles_text(text: str) -> None:
 
 
 def test_normalize_null_type_and_reason_do_not_leak_none() -> None:
-    norms = gt.normalize_errors_for_text(
-        "Hello",
-        [{"wrong": "Hello", "correct": "hello", "type": None, "reason": None}], ctx=None, loc_key="en-US",
-    )
+    norms = gt.normalize_errors_for_text("Hello", [{"wrong": "Hello", "correct": "hello", "type": None, "reason": None}], ctx=None, loc_key="en-US")
     assert len(norms) == 1
     assert norms[0].short_comment == "grammar"
     assert "None" not in norms[0].short_comment

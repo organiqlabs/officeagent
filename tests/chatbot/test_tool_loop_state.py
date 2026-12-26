@@ -1,14 +1,6 @@
-
 import json
 
-from plugin.chatbot.tool_loop_actions import (
-    _describe_empty_response_tool_calls,
-    format_empty_model_response_debug,
-    format_replaced_zero_debug_line,
-    format_tool_result_chat_text,
-    format_tool_running_ui,
-    is_replaced_zero_result,
-)
+from plugin.chatbot.tool_loop_actions import _describe_empty_response_tool_calls, format_empty_model_response_debug, format_replaced_zero_debug_line, format_tool_result_chat_text, format_tool_running_ui, is_replaced_zero_result
 from plugin.chatbot.tool_loop_state import (
     AddMessageEffect,
     CleanupAudioEffect,
@@ -31,25 +23,11 @@ from plugin.chatbot.tool_loop_state import (
     stopped_effects_exclude_tool_spawns,
 )
 
+
 # --- Helpers ---
-def create_base_state(
-    round_num=0,
-    pending_tools=None,
-    max_rounds=5,
-    is_stopped=False,
-    in_flight=0,
-    group_cap=1,
-    async_tools=None,
-):
-    return ToolLoopState(
-        round_num=round_num,
-        pending_tools=pending_tools or [],
-        max_rounds=max_rounds,
-        is_stopped=is_stopped,
-        async_tools=async_tools if async_tools is not None else frozenset(["web_research", "image_generate"]),
-        in_flight=in_flight,
-        group_cap=group_cap,
-    )
+def create_base_state(round_num=0, pending_tools=None, max_rounds=5, is_stopped=False, in_flight=0, group_cap=1, async_tools=None):
+    return ToolLoopState(round_num=round_num, pending_tools=pending_tools or [], max_rounds=max_rounds, is_stopped=is_stopped, async_tools=async_tools if async_tools is not None else frozenset(["web_research", "image_generate"]), in_flight=in_flight, group_cap=group_cap)
+
 
 def create_event(kind: EventKind, **kwargs):
     if kind == EventKind.STREAM_DONE:
@@ -101,7 +79,9 @@ def create_event(kind: EventKind, **kwargs):
                 kwargs["func_args"] = {}
     return ToolLoopEvent(kind=kind, data=kwargs)
 
+
 # --- Tests ---
+
 
 def test_stop_requested():
     state = create_base_state()
@@ -113,10 +93,7 @@ def test_stop_requested():
 
     assert any(isinstance(e, ExitLoopEffect) for e in effects)
     assert not any(isinstance(e, AddMessageEffect) for e in effects)
-    assert any(
-        isinstance(e, ToolLoopUIEffect) and e.kind == "status" and e.outcome == "stopped"
-        for e in effects
-    )
+    assert any(isinstance(e, ToolLoopUIEffect) and e.kind == "status" and e.outcome == "stopped" for e in effects)
     assert not any(isinstance(e, ToolLoopUIEffect) and e.kind == "append" for e in effects)
 
 
@@ -129,15 +106,13 @@ def test_stop_requested_does_not_emit_transcript_rows():
 
 
 def test_stop_requested_leaves_pending_tools_for_the_turn_to_close():
-    pending = [
-        {"id": "call_1", "type": "function", "function": {"name": "lookup", "arguments": "{}"}},
-        {"id": "call_2", "type": "function", "function": {"name": "lookup", "arguments": "{}"}},
-    ]
+    pending = [{"id": "call_1", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}, {"id": "call_2", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}]
     state = create_base_state(pending_tools=pending)
     tr = next_state(state, create_event(EventKind.STOP_REQUESTED, content="ignored while tools are open"))
     assert not any(isinstance(e, AddMessageEffect) for e in tr.effects)
     assert tr.state.pending_tools == pending
     assert tr.state.is_stopped is True
+
 
 def test_final_done():
     state = create_base_state()
@@ -145,9 +120,7 @@ def test_final_done():
     tr = next_state(state, event)
     effects = tr.effects
 
-    ready_status = next(
-        e for e in effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.STATUS and e.outcome == "ready"
-    )
+    ready_status = next(e for e in effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.STATUS and e.outcome == "ready")
     assert ready_status.outcome == "ready"
     assert any(isinstance(e, ExitLoopEffect) for e in effects)
 
@@ -178,11 +151,7 @@ def test_final_done_empty_content_shows_out_of_tool_rounds_message():
 
 def test_stream_done_with_audio_emits_cleanup_audio():
     state = create_base_state()
-    event = create_event(
-        EventKind.STREAM_DONE,
-        response={"finish_reason": "stop", "content": "hi"},
-        has_audio=True,
-    )
+    event = create_event(EventKind.STREAM_DONE, response={"finish_reason": "stop", "content": "hi"}, has_audio=True)
     tr = next_state(state, event)
     assert any(isinstance(e, CleanupAudioEffect) for e in tr.effects)
     assert any(isinstance(e, ExitLoopEffect) for e in tr.effects)
@@ -195,6 +164,7 @@ def test_error_event():
     effects = tr.effects
 
     assert any(isinstance(e, ExitLoopEffect) for e in effects)
+
 
 def test_stream_done_finish_reasons():
     state = create_base_state()
@@ -215,6 +185,7 @@ def test_stream_done_finish_reasons():
     assert any(isinstance(e, ToolLoopUIEffect) and "Content filter" in e.text for e in effects_filt)
     msg_filt = next(e for e in effects_filt if isinstance(e, AddMessageEffect))
     assert "Content filter" in msg_filt.content
+
 
 def test_stream_done_no_text_includes_debug_sidebar():
     state = create_base_state(round_num=2)
@@ -289,6 +260,7 @@ def test_stream_done_empty_tool_calls():
     assert msg_eff.content == "I couldn't figure it out."
     assert msg_eff.tool_calls is None
 
+
 def test_stream_done_with_tool_calls():
     state = create_base_state()
     tool_calls = [{"id": "1", "function": {"name": "test"}}]
@@ -310,11 +282,7 @@ def test_stream_done_with_tool_calls():
 def test_stream_done_with_tool_calls_preserves_reasoning_replay():
     state = create_base_state()
     tool_calls = [{"id": "1", "function": {"name": "apply_content"}}]
-    response = {
-        "tool_calls": tool_calls,
-        "content": "Updating doc.",
-        "reasoning": "I will replace the section.",
-    }
+    response = {"tool_calls": tool_calls, "content": "Updating doc.", "reasoning": "I will replace the section."}
     event = create_event(EventKind.STREAM_DONE, response=response)
     tr = next_state(state, event)
     msg_eff = next(e for e in tr.effects if isinstance(e, AddMessageEffect))
@@ -345,6 +313,7 @@ def test_next_tool_advances_round_and_handles_max_rounds():
     assert not any(isinstance(e, SpawnLLMWorkerEffect) for e in effects_ex)
     assert any(isinstance(e, SpawnFinalStreamEffect) for e in effects_ex)
 
+
 def test_next_tool_invalid_max_rounds():
     # If round_num somehow exceeds max_rounds, it caps to current round_num to prevent going back
     state = create_base_state(round_num=5, max_rounds=2)
@@ -354,23 +323,13 @@ def test_next_tool_invalid_max_rounds():
     assert new_state.round_num == 5
     assert any(isinstance(e, SpawnFinalStreamEffect) for e in effects)
 
+
 def test_next_tool_upsert_memory_shows_key_and_value_in_chat_line():
-    tool_calls = [
-        {
-            "id": "call_1",
-            "function": {
-                "name": "memory_upsert",
-                "arguments": '{"key": "my_key", "content": "my_val"}',
-            },
-            "parsed_args": {"key": "my_key", "content": "my_val"},
-        }
-    ]
+    tool_calls = [{"id": "call_1", "function": {"name": "memory_upsert", "arguments": '{"key": "my_key", "content": "my_val"}'}, "parsed_args": {"key": "my_key", "content": "my_val"}}]
     state = create_base_state(pending_tools=tool_calls)
     tr = next_state(state, create_event(EventKind.NEXT_TOOL))
     effects = tr.effects
-    running_eff = next(
-        e for e in effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RUNNING
-    )
+    running_eff = next(e for e in effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RUNNING)
     assert running_eff.func_name == "memory_upsert"
     _status, append_text = format_tool_running_ui(running_eff.func_name, running_eff.func_args or {})
     assert "my_key" in append_text
@@ -396,6 +355,7 @@ def test_next_tool_with_pending_tools_and_action_state():
     assert activity_eff.phase == "tool_execute"
     assert activity_eff.tool_name == "test_tool"
 
+
 def test_next_tool_malformed_arguments_and_missing_func():
     # If we have a pending tool with malformed arguments, it should parse as empty dict
     tool_calls = [{"id": "call_1", "type": "function", "function": {"arguments": "invalid-json"}, "parsed_args": {}}]
@@ -407,17 +367,14 @@ def test_next_tool_malformed_arguments_and_missing_func():
     assert len(new_state.pending_tools) == 0
 
     spawn_eff = next(e for e in effects if isinstance(e, SpawnToolWorkerEffect))
-    assert spawn_eff.func_name == "unknown" # Missing name defaults to unknown
+    assert spawn_eff.func_name == "unknown"  # Missing name defaults to unknown
     assert spawn_eff.func_args == {}  # Handled parsing failure
     assert spawn_eff.func_args_str == "invalid-json"
 
+
 def test_truncate_delegate_task_accepts_long_ascii_and_unicode():
     """Chat preview truncates; long / Unicode tasks must not PreContract-fail."""
-    from plugin.chatbot.tool_loop_actions import (
-        DELEGATE_TASK_CHAT_MAX,
-        _truncate_delegate_task,
-        format_delegate_running_chat_line,
-    )
+    from plugin.chatbot.tool_loop_actions import DELEGATE_TASK_CHAT_MAX, _truncate_delegate_task, format_delegate_running_chat_line
     from plugin.framework.deal_shim import DEAL_MAX_SOURCE
 
     long_ascii = "Fix the chart legend and axis labels. " * 80
@@ -451,16 +408,7 @@ def test_next_tool_delegate_keeps_full_task_on_spawn():
     from plugin.chatbot.tool_loop_actions import DELEGATE_TASK_CHAT_MAX
 
     task = "Réécrire les styles — " + ("x" * 2200)
-    tool_calls = [
-        {
-            "id": "call_delegate",
-            "function": {
-                "name": "delegate_to_subagent",
-                "arguments": json.dumps({"domain": "styles", "task": task}, ensure_ascii=False),
-            },
-            "parsed_args": {"domain": "styles", "task": task},
-        }
-    ]
+    tool_calls = [{"id": "call_delegate", "function": {"name": "delegate_to_subagent", "arguments": json.dumps({"domain": "styles", "task": task}, ensure_ascii=False)}, "parsed_args": {"domain": "styles", "task": task}}]
     state = create_base_state(pending_tools=tool_calls)
     tr = next_state(state, create_event(EventKind.NEXT_TOOL))
     spawn_eff = next(e for e in tr.effects if isinstance(e, SpawnToolWorkerEffect))
@@ -487,16 +435,7 @@ def test_truncate_delegate_task_past_source_cap_truncates():
 
 def test_next_tool_delegate_gateway_shows_domain_and_task():
     long_task = "Fix the chart legend and axis labels. " * 20
-    tool_calls = [
-        {
-            "id": "call_delegate",
-            "function": {
-                "name": "delegate_to_subagent",
-                "arguments": '{"domain": "styles", "task": "' + long_task.replace('"', '\\"') + '"}',
-            },
-            "parsed_args": {"domain": "styles", "task": long_task},
-        }
-    ]
+    tool_calls = [{"id": "call_delegate", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "styles", "task": "' + long_task.replace('"', '\\"') + '"}'}, "parsed_args": {"domain": "styles", "task": long_task}}]
     state = create_base_state(pending_tools=tool_calls)
     tr = next_state(state, create_event(EventKind.NEXT_TOOL))
     effects = tr.effects
@@ -518,12 +457,7 @@ def test_tool_result_clears_tool_execute_phase_before_ui_effects():
     assert act_tool.tool_name == "test_tool"
     assert act_tool.round_num == 2
 
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_1",
-        func_name="test_tool",
-        result="done",
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="call_1", func_name="test_tool", result="done")
     tr_res = next_state(tr_tool.state, event)
     first_eff = tr_res.effects[0]
     assert isinstance(first_eff, UpdateActivityStateEffect)
@@ -531,24 +465,14 @@ def test_tool_result_clears_tool_execute_phase_before_ui_effects():
     assert first_eff.round_num == 2
     assert first_eff.tool_name is None
 
-    ui_result_idx = next(
-        idx for idx, e in enumerate(tr_res.effects)
-        if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT
-    )
+    ui_result_idx = next(idx for idx, e in enumerate(tr_res.effects) if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
     act_idx = tr_res.effects.index(first_eff)
     assert act_idx < ui_result_idx
 
 
 def test_tool_result_delegate_gateway_shows_done():
     state = create_base_state()
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_delegate",
-        func_name="delegate_to_subagent",
-        func_args_str='{"domain": "styles", "task": "Update heading styles"}',
-        result='{"status": "ok", "message": "Specialized task complete. Normal toolset restored."}',
-        mutates_document=False,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="call_delegate", func_name="delegate_to_subagent", func_args_str='{"domain": "styles", "task": "Update heading styles"}', result='{"status": "ok", "message": "Specialized task complete. Normal toolset restored."}', mutates_document=False)
     tr = next_state(state, event)
     res_eff = next(e for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
     text = format_tool_result_chat_text(res_eff.func_name, res_eff.func_args or {}, res_eff.result_data or {})
@@ -558,14 +482,7 @@ def test_tool_result_delegate_gateway_shows_done():
 
 def test_tool_result_delegate_gateway_error():
     state = create_base_state()
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_delegate",
-        func_name="delegate_to_subagent",
-        func_args_str='{"domain": "charts", "task": "Add a chart"}',
-        result='{"status": "error", "message": "No specialized tools found for domain \'charts\'."}',
-        mutates_document=False,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="call_delegate", func_name="delegate_to_subagent", func_args_str='{"domain": "charts", "task": "Add a chart"}', result='{"status": "error", "message": "No specialized tools found for domain \'charts\'."}', mutates_document=False)
     tr = next_state(state, event)
     res_eff = next(e for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
     text = format_tool_result_chat_text(res_eff.func_name, res_eff.func_args or {}, res_eff.result_data or {})
@@ -576,12 +493,7 @@ def test_tool_result_delegate_gateway_error():
 def test_tool_result_delegate_gateway_incomplete():
     state = create_base_state()
     event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_delegate",
-        func_name="delegate_to_subagent",
-        func_args_str='{"domain": "structural", "task": "Find page count"}',
-        result='{"status": "incomplete", "code": "SPECIALIZED_WORKFLOW_INCOMPLETE", "message": "Could not determine page."}',
-        mutates_document=True,
+        EventKind.TOOL_RESULT, call_id="call_delegate", func_name="delegate_to_subagent", func_args_str='{"domain": "structural", "task": "Find page count"}', result='{"status": "incomplete", "code": "SPECIALIZED_WORKFLOW_INCOMPLETE", "message": "Could not determine page."}', mutates_document=True
     )
     tr = next_state(state, event)
     res_eff = next(e for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
@@ -598,14 +510,7 @@ def test_apply_document_content_debug_uses_structured_replaced_count():
     # only the structured field should trigger the debug-params line (proves the consumer
     # reads replaced_count, not the message string).
     state = create_base_state()
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="c1",
-        func_name="apply_content",
-        func_args_str='{"target": "search", "old_content": "zzz"}',
-        result='{"status": "error", "message": "old_content not found in document.", "replaced_count": 0}',
-        mutates_document=True,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="c1", func_name="apply_content", func_args_str='{"target": "search", "old_content": "zzz"}', result='{"status": "error", "message": "old_content not found in document.", "replaced_count": 0}', mutates_document=True)
     tr = next_state(state, event)
     res_eff = next(e for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
     assert res_eff.func_name == "apply_content"
@@ -618,41 +523,21 @@ def test_apply_document_content_search_miss_skips_doc_context_refresh():
     # Core anti silent-failure case: mutating tool + search no-op must not refresh [DOCUMENT CONTENT].
     # status="error" (not ok) blocks UpdateDocumentContextEffect even when mutates_document=True.
     state = create_base_state()
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="c1b",
-        func_name="apply_content",
-        func_args_str='{"target": "search", "old_content": "zzz", "content": "BAR"}',
-        result='{"status": "error", "message": "old_content not found in document.", "replaced_count": 0}',
-        mutates_document=True,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="c1b", func_name="apply_content", func_args_str='{"target": "search", "old_content": "zzz", "content": "BAR"}', result='{"status": "error", "message": "old_content not found in document.", "replaced_count": 0}', mutates_document=True)
     tr = next_state(state, event)
     assert not any(isinstance(e, UpdateDocumentContextEffect) for e in tr.effects)
 
 
 def test_apply_document_content_no_debug_when_replaced():
     state = create_base_state()
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="c2",
-        func_name="apply_content",
-        func_args_str='{"target": "search", "old_content": "foo"}',
-        result='{"status": "ok", "message": "Replaced 2 occurrence(s).", "replaced_count": 2}',
-        mutates_document=True,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="c2", func_name="apply_content", func_args_str='{"target": "search", "old_content": "foo"}', result='{"status": "ok", "message": "Replaced 2 occurrence(s).", "replaced_count": 2}', mutates_document=True)
     tr = next_state(state, event)
     res_eff = next(e for e in tr.effects if isinstance(e, ToolLoopUIEffect) and e.kind == UIEffectKind.TOOL_RESULT)
     assert not is_replaced_zero_result(res_eff.result_data)
 
 
 def test_stopped_effects_exclude_tool_spawns_predicate():
-    spawn = SpawnToolWorkerEffect(
-        call_id="c1",
-        func_name="noop",
-        func_args_str="{}",
-        func_args={},
-        is_async=False,
-    )
+    spawn = SpawnToolWorkerEffect(call_id="c1", func_name="noop", func_args_str="{}", func_args={}, is_async=False)
     running = create_base_state(is_stopped=False)
     stopped = create_base_state(is_stopped=True)
     assert stopped_effects_exclude_tool_spawns(running, [spawn]) is True
@@ -703,27 +588,18 @@ def test_stream_done_after_stop_may_append_and_trigger_next():
     """
     state = create_base_state(is_stopped=True)
     tool_calls = [{"id": "1", "function": {"name": "test", "arguments": "{}"}}]
-    tr = next_state(
-        state,
-        create_event(EventKind.STREAM_DONE, response={"tool_calls": tool_calls, "content": "x"}),
-    )
+    tr = next_state(state, create_event(EventKind.STREAM_DONE, response={"tool_calls": tool_calls, "content": "x"}))
     assert tr.state.is_stopped is True
     assert len(tr.state.pending_tools) == 1
     assert any(isinstance(e, TriggerNextToolEffect) for e in tr.effects)
     assert not any(isinstance(e, SpawnToolWorkerEffect) for e in tr.effects)
 
+
 def test_tool_result_parsing():
     state = create_base_state()
 
     # Valid JSON tool result
-    event_valid = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_x",
-        func_name="test_tool",
-        func_args_str="{}",
-        result='{"success": true, "message": "done"}',
-        mutates_document=True
-    )
+    event_valid = create_event(EventKind.TOOL_RESULT, call_id="call_x", func_name="test_tool", func_args_str="{}", result='{"success": true, "message": "done"}', mutates_document=True)
     tr_valid = next_state(state, event_valid)
     _new_state, effects = tr_valid.state, tr_valid.effects
     assert any(isinstance(e, TriggerNextToolEffect) for e in effects)
@@ -735,14 +611,7 @@ def test_tool_result_parsing():
     assert msg_eff.content == '{"success": true, "message": "done"}'
 
     # apply_content edge case output
-    event_adc = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="call_y",
-        func_name="apply_content",
-        func_args_str='{"content": "' + ("A" * 1000) + '"}',
-        result='{"message": "Replaced 0 occurrences", "replaced_count": 0}',
-        mutates_document=False
-    )
+    event_adc = create_event(EventKind.TOOL_RESULT, call_id="call_y", func_name="apply_content", func_args_str='{"content": "' + ("A" * 1000) + '"}', result='{"message": "Replaced 0 occurrences", "replaced_count": 0}', mutates_document=False)
     tr_adc = next_state(state, event_adc)
     _new_state_adc, effects_adc = tr_adc.state, tr_adc.effects
 
@@ -757,14 +626,7 @@ def test_tool_result_parsing():
 def test_tool_result_missing_data():
     state = create_base_state()
     # None fields from a bad TOOL_RESULT event become safe defaults.
-    event = create_event(
-        EventKind.TOOL_RESULT,
-        call_id="c1",
-        func_name=None,
-        func_args_str=None,
-        result=None,
-        mutates_document=None,
-    )
+    event = create_event(EventKind.TOOL_RESULT, call_id="c1", func_name=None, func_args_str=None, result=None, mutates_document=None)
     tr = next_state(state, event)
     msg_eff = next(e for e in tr.effects if isinstance(e, AddMessageEffect))
     assert msg_eff.role == "tool"
@@ -774,11 +636,7 @@ def test_tool_result_missing_data():
 
 def test_stream_done_fills_missing_tool_call_ids():
     state = create_base_state()
-    calls = [
-        {"id": "", "function": {"name": "a", "arguments": "{}"}},
-        {"function": {"name": "b", "arguments": "{}"}},
-        {"id": "keep", "function": {"name": "c", "arguments": "{}"}},
-    ]
+    calls = [{"id": "", "function": {"name": "a", "arguments": "{}"}}, {"function": {"name": "b", "arguments": "{}"}}, {"id": "keep", "function": {"name": "c", "arguments": "{}"}}]
     event = create_event(EventKind.STREAM_DONE, response={"content": "", "tool_calls": calls, "finish_reason": "tool_calls"})
     tr = next_state(state, event)
     msg = next(e for e in tr.effects if isinstance(e, AddMessageEffect))
@@ -851,11 +709,7 @@ def test_format_tool_result_chat_text_error_does_not_mutate_details():
 
 def test_format_tool_result_chat_text_success_and_delegate():
     assert format_tool_result_chat_text("my_tool", {}, {"status": "ok", "message": "done"}) == "[my_tool: done]\n"
-    text = format_tool_result_chat_text(
-        "delegate_to_subagent",
-        {"domain": "styles"},
-        {"status": "ok"},
-    )
+    text = format_tool_result_chat_text("delegate_to_subagent", {"domain": "styles"}, {"status": "ok"})
     assert text == "[delegate (styles): done]\n"
 
 
@@ -897,11 +751,7 @@ def test_format_tool_result_chat_text_null_message_uses_fallback():
     assert format_tool_result_chat_text("my_tool", {}, {"status": "ok", "message": None}) == "[my_tool: ok]\n"
     assert format_tool_result_chat_text("my_tool", {}, {"status": "error", "message": None}) == "[my_tool failed: Unknown error]\n"
     assert format_tool_result_chat_text("my_tool", {}, {"message": None}) == "[my_tool: done]\n"
-    delegate = format_tool_result_chat_text(
-        "delegate_to_subagent",
-        {"domain": "styles"},
-        {"status": "error", "message": None},
-    )
+    delegate = format_tool_result_chat_text("delegate_to_subagent", {"domain": "styles"}, {"status": "error", "message": None})
     assert delegate == "[delegate (styles) failed: Unknown error]\n"
 
 
@@ -915,12 +765,7 @@ def test_describe_empty_response_tool_calls_handles_all_shapes() -> None:
 
 
 def _pending_call(call_id: str, name: str, args: dict, *, concurrent_ok: bool) -> dict:
-    return {
-        "id": call_id,
-        "function": {"name": name, "arguments": json.dumps(args)},
-        "parsed_args": args,
-        "concurrent_ok": concurrent_ok,
-    }
+    return {"id": call_id, "function": {"name": name, "arguments": json.dumps(args)}, "parsed_args": args, "concurrent_ok": concurrent_ok}
 
 
 def test_concurrent_group_web_web_edit_lifecycle() -> None:
@@ -929,11 +774,7 @@ def test_concurrent_group_web_web_edit_lifecycle() -> None:
         _pending_call("c2", "delegate_to_subagent", {"domain": "web_research", "task": "b"}, concurrent_ok=True),
         _pending_call("c3", "apply_content", {"content": "x"}, concurrent_ok=False),
     ]
-    state = create_base_state(
-        pending_tools=pending,
-        group_cap=2,
-        async_tools=frozenset({"delegate_to_subagent", "web_research"}),
-    )
+    state = create_base_state(pending_tools=pending, group_cap=2, async_tools=frozenset({"delegate_to_subagent", "web_research"}))
 
     tr1 = next_state(state, create_event(EventKind.NEXT_TOOL))
     spawns1 = [e for e in tr1.effects if isinstance(e, SpawnToolWorkerEffect)]
@@ -945,32 +786,14 @@ def test_concurrent_group_web_web_edit_lifecycle() -> None:
     assert act1 == UpdateActivityStateEffect(phase="tool_execute", round_num=0, tool_name="delegate_to_subagent x2")
 
     # First sibling finishes: adds tool row, does not trigger NEXT_TOOL, restores tool_execute activity.
-    tr2 = next_state(
-        tr1.state,
-        create_event(
-            EventKind.TOOL_RESULT,
-            call_id="c2",
-            func_name="delegate_to_subagent",
-            func_args_str='{"domain": "web_research", "task": "b"}',
-            result='{"status": "ok"}',
-        ),
-    )
+    tr2 = next_state(tr1.state, create_event(EventKind.TOOL_RESULT, call_id="c2", func_name="delegate_to_subagent", func_args_str='{"domain": "web_research", "task": "b"}', result='{"status": "ok"}'))
     assert tr2.state.in_flight == 1
     assert any(isinstance(e, AddMessageEffect) and e.call_id == "c2" for e in tr2.effects)
     assert not any(isinstance(e, TriggerNextToolEffect) for e in tr2.effects)
     assert tr2.effects[-1] == UpdateActivityStateEffect(phase="tool_execute", round_num=0, tool_name="delegate_to_subagent")
 
     # Second sibling finishes: in_flight hits 0 and triggers NEXT_TOOL.
-    tr3 = next_state(
-        tr2.state,
-        create_event(
-            EventKind.TOOL_RESULT,
-            call_id="c1",
-            func_name="delegate_to_subagent",
-            func_args_str='{"domain": "web_research", "task": "a"}',
-            result='{"status": "ok"}',
-        ),
-    )
+    tr3 = next_state(tr2.state, create_event(EventKind.TOOL_RESULT, call_id="c1", func_name="delegate_to_subagent", func_args_str='{"domain": "web_research", "task": "a"}', result='{"status": "ok"}'))
     assert tr3.state.in_flight == 0
     assert any(isinstance(e, TriggerNextToolEffect) for e in tr3.effects)
 
@@ -998,10 +821,7 @@ def test_serial_head_precedes_concurrent_group() -> None:
     assert [s.call_id for s in spawns1] == ["c1"]
     assert tr1.state.in_flight == 1
 
-    tr2 = next_state(
-        tr1.state,
-        create_event(EventKind.TOOL_RESULT, call_id="c1", func_name="apply_content", func_args_str="{}", result='{"status": "ok"}'),
-    )
+    tr2 = next_state(tr1.state, create_event(EventKind.TOOL_RESULT, call_id="c1", func_name="apply_content", func_args_str="{}", result='{"status": "ok"}'))
     assert tr2.state.in_flight == 0
 
     tr3 = next_state(tr2.state, create_event(EventKind.NEXT_TOOL))
@@ -1021,10 +841,7 @@ def test_concurrent_group_respects_group_cap() -> None:
     assert [e.call_id for e in tr_cap2.effects if isinstance(e, SpawnToolWorkerEffect)] == ["c1", "c2"]
     assert [tc["id"] for tc in tr_cap2.state.pending_tools] == ["c3"]
 
-    tr_after = next_state(
-        create_base_state(pending_tools=tr_cap2.state.pending_tools, group_cap=2),
-        create_event(EventKind.NEXT_TOOL),
-    )
+    tr_after = next_state(create_base_state(pending_tools=tr_cap2.state.pending_tools, group_cap=2), create_event(EventKind.NEXT_TOOL))
     assert [e.call_id for e in tr_after.effects if isinstance(e, SpawnToolWorkerEffect)] == ["c3"]
 
     tr_cap1 = next_state(create_base_state(pending_tools=pending, group_cap=1), create_event(EventKind.NEXT_TOOL))
@@ -1049,18 +866,8 @@ def test_stop_with_two_in_flight_exits_without_spawning() -> None:
 
 
 def test_stream_done_carries_concurrent_ok_only_on_pending_not_history() -> None:
-    tool_calls = [
-        {"id": "c1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research"}'}},
-        {"id": "c2", "function": {"name": "apply_content", "arguments": "{}"}},
-    ]
-    tr = next_state(
-        create_base_state(group_cap=2),
-        create_event(
-            EventKind.STREAM_DONE,
-            response={"tool_calls": tool_calls, "content": None},
-            concurrent_ok=[True, False],
-        ),
-    )
+    tool_calls = [{"id": "c1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research"}'}}, {"id": "c2", "function": {"name": "apply_content", "arguments": "{}"}}]
+    tr = next_state(create_base_state(group_cap=2), create_event(EventKind.STREAM_DONE, response={"tool_calls": tool_calls, "content": None}, concurrent_ok=[True, False]))
     assert [tc["concurrent_ok"] for tc in tr.state.pending_tools] == [True, False]
     msg = next(e for e in tr.effects if isinstance(e, AddMessageEffect))
     assert msg.tool_calls is not None
@@ -1068,38 +875,16 @@ def test_stream_done_carries_concurrent_ok_only_on_pending_not_history() -> None
 
 
 def test_stream_done_deduplicates_tool_call_ids() -> None:
-    tool_calls = [
-        {"id": "dup", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "a"}'}},
-        {"id": "dup", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "b"}'}},
-    ]
-    tr = next_state(
-        create_base_state(round_num=0),
-        create_event(
-            EventKind.STREAM_DONE,
-            response={"tool_calls": tool_calls, "content": None},
-            parsed_tool_args=[{"domain": "web_research", "task": "a"}, {"domain": "web_research", "task": "b"}],
-            concurrent_ok=[True, True],
-        ),
-    )
+    tool_calls = [{"id": "dup", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "a"}'}}, {"id": "dup", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "b"}'}}]
+    tr = next_state(create_base_state(round_num=0), create_event(EventKind.STREAM_DONE, response={"tool_calls": tool_calls, "content": None}, parsed_tool_args=[{"domain": "web_research", "task": "a"}, {"domain": "web_research", "task": "b"}], concurrent_ok=[True, True]))
     msg = next(e for e in tr.effects if isinstance(e, AddMessageEffect))
     assert msg.tool_calls is not None
     assert [tc["id"] for tc in msg.tool_calls] == ["dup", "call_0_1"]
     assert [tc["id"] for tc in tr.state.pending_tools] == ["dup", "call_0_1"]
 
     # When an earlier call already holds the synthetic name call_0_1, deduplication still produces unique ids.
-    colliding = [
-        {"id": "call_0_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "a"}'}},
-        {"id": "call_0_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "b"}'}},
-    ]
-    tr_colliding = next_state(
-        create_base_state(round_num=0),
-        create_event(
-            EventKind.STREAM_DONE,
-            response={"tool_calls": colliding, "content": None},
-            parsed_tool_args=[{"domain": "web_research", "task": "a"}, {"domain": "web_research", "task": "b"}],
-            concurrent_ok=[True, True],
-        ),
-    )
+    colliding = [{"id": "call_0_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "a"}'}}, {"id": "call_0_1", "function": {"name": "delegate_to_subagent", "arguments": '{"domain": "web_research", "task": "b"}'}}]
+    tr_colliding = next_state(create_base_state(round_num=0), create_event(EventKind.STREAM_DONE, response={"tool_calls": colliding, "content": None}, parsed_tool_args=[{"domain": "web_research", "task": "a"}, {"domain": "web_research", "task": "b"}], concurrent_ok=[True, True]))
     msg_colliding = next(e for e in tr_colliding.effects if isinstance(e, AddMessageEffect))
     assert msg_colliding.tool_calls is not None
     colliding_ids = [tc["id"] for tc in msg_colliding.tool_calls]

@@ -1,10 +1,8 @@
 from unittest.mock import MagicMock
 
 from plugin.writer.search_normalize import escape_for_lo_regex
-from plugin.writer.specialized.footnotes import (
-    FootnotesInsert, FootnotesList, FootnotesEdit, FootnotesDelete,
-    FootnotesSettingsGet, FootnotesSettingsUpdate
-)
+from plugin.writer.specialized.footnotes import FootnotesInsert, FootnotesList, FootnotesEdit, FootnotesDelete, FootnotesSettingsGet, FootnotesSettingsUpdate
+
 
 # Fake Context
 class FakeCtx:
@@ -38,13 +36,7 @@ def test_footnotes_insert_with_insert_after_text():
     tool = FootnotesInsert()
     ctx = FakeCtx(doc)
 
-    res = tool.execute(
-        ctx,
-        note="footnote",
-        text="This sentence is\r\nonly a test.",
-        insert_after="This is a test.",
-        occurrence=0,
-    )
+    res = tool.execute(ctx, note="footnote", text="This sentence is\r\nonly a test.", insert_after="This is a test.", occurrence=0)
 
     assert res["status"] == "ok"
     assert res["matched_case_sensitive"] is True
@@ -85,13 +77,7 @@ def test_footnotes_insert_after_wrapped_text_uses_the_chained_fallback():
     tool = FootnotesInsert()
     ctx = FakeCtx(doc)
 
-    res = tool.execute(
-        ctx,
-        note="footnote",
-        text="This sentence is only a test.",
-        insert_after="alpha\nbeta",
-        occurrence=0,
-    )
+    res = tool.execute(ctx, note="footnote", text="This sentence is only a test.", insert_after="alpha\nbeta", occurrence=0)
 
     assert res["status"] == "ok"
     assert sd.SearchString == escape_for_lo_regex("alpha beta", fold=True)
@@ -129,13 +115,7 @@ def test_footnotes_insert_anchor_no_match():
     doc.createSearchDescriptor.return_value = MagicMock()
     doc.findFirst.return_value = None
 
-    res = FootnotesInsert().execute(
-        FakeCtx(doc),
-        note="footnote",
-        text="x",
-        insert_after="not in document",
-        occurrence=0,
-    )
+    res = FootnotesInsert().execute(FakeCtx(doc), note="footnote", text="x", insert_after="not in document", occurrence=0)
     assert res["status"] == "error"
     assert res["code"] == "OLD_CONTENT_NOT_FOUND"
     assert res["matched_case_sensitive"] is False
@@ -150,13 +130,7 @@ def test_footnotes_insert_anchor_occurrence_too_high():
     doc.findFirst.return_value = m1
     doc.findNext.return_value = None
 
-    res = FootnotesInsert().execute(
-        FakeCtx(doc),
-        note="footnote",
-        text="x",
-        insert_after="foo",
-        occurrence=1,
-    )
+    res = FootnotesInsert().execute(FakeCtx(doc), note="footnote", text="x", insert_after="foo", occurrence=1)
     assert res["status"] == "error"
     assert res["code"] == "OCCURRENCE_OUT_OF_RANGE"
     assert res["matched_case_sensitive"] is True
@@ -180,8 +154,10 @@ def test_footnotes_list():
     note2.getString.return_value = "Custom marked note"
 
     def side_effect(idx):
-        if idx == 0: return note1
-        if idx == 1: return note2
+        if idx == 0:
+            return note1
+        if idx == 1:
+            return note2
 
     supplier.getByIndex.side_effect = side_effect
     doc.getFootnotes.return_value = supplier
@@ -233,11 +209,13 @@ def test_footnotes_delete_unchanged_count_without_recording_is_an_error():
     assert "still in the document" in res["message"]
     anchor.setString.assert_called_with("")
 
+
 def test_invalid_note_type():
     tool = FootnotesList()
     ok, message = tool.validate({"note": "invalid_type"})
     assert ok is False
     assert message is not None and "note" in message
+
 
 def test_footnotes_settings_get():
     doc = MagicMock()
@@ -263,6 +241,7 @@ def test_footnotes_settings_get():
     assert res["settings"]["BeginNotice"] == "value_for_BeginNotice"
     assert res["settings"]["StartAt"] == 1
 
+
 def test_footnotes_settings_update():
     doc = MagicMock()
     doc.supportsService.return_value = True
@@ -284,6 +263,7 @@ def test_footnotes_settings_update():
 
 def test_footnotes_disposal_is_document_disposed():
     from plugin.framework.errors import DocumentDisposedError
+
     tool = FootnotesList()
     ctx = FakeCtx(MagicMock())
     ctx.doc.getFootnotes.side_effect = DocumentDisposedError("gone")
@@ -353,11 +333,7 @@ def test_footnotes_settings_update_rejects_unknown_and_unapplied_style_names():
     doc.supportsService.return_value = True
 
     families = {}
-    for fam_name, known in (
-        ("CharacterStyles", ["Emphasis", "Footnote Characters"]),
-        ("ParagraphStyles", ["Footnote", "Standard"]),
-        ("PageStyles", ["Endnote", "Standard"]),
-    ):
+    for fam_name, known in (("CharacterStyles", ["Emphasis", "Footnote Characters"]), ("ParagraphStyles", ["Footnote", "Standard"]), ("PageStyles", ["Endnote", "Standard"])):
         fam = MagicMock()
         fam.hasByName.side_effect = lambda name, k=known: name in k
         fam.getElementNames.return_value = tuple(known)

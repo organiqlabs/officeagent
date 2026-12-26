@@ -22,12 +22,7 @@ def register_writeragent_prompt_hooks() -> None:
     """
 
     from plugin.framework import config_schema
-    from plugin.framework.prompts import (
-        set_prompt_catalog,
-        set_python_prompt_extras,
-        set_python_sub_agent_prompt_helpers,
-        set_system_prompt_block,
-    )
+    from plugin.framework.prompts import set_prompt_catalog, set_python_prompt_extras, set_python_sub_agent_prompt_helpers, set_system_prompt_block
 
     def _norm(endpoint_str: str, is_openwebui: bool) -> str:
         from plugin.chatbot.config_ui_helpers import endpoint_from_selector_text
@@ -36,28 +31,17 @@ def register_writeragent_prompt_hooks() -> None:
 
     config_schema.set_endpoint_normalizer(_norm)
 
-    from plugin.scripting.import_policy import (
-        format_matplotlib_plot_hint,
-        format_units_helper_hint,
-        format_venv_import_policy_for_prompt,
-    )
+    from plugin.scripting.import_policy import format_matplotlib_plot_hint, format_units_helper_hint, format_venv_import_policy_for_prompt
 
     set_python_prompt_extras(lambda _agent: format_venv_import_policy_for_prompt(compact=True))
-    set_python_sub_agent_prompt_helpers(
-        lambda: format_venv_import_policy_for_prompt(compact=True),
-        lambda doc_type: format_matplotlib_plot_hint(doc_type=doc_type),
-        format_units_helper_hint,
-    )
+    set_python_sub_agent_prompt_helpers(lambda: format_venv_import_policy_for_prompt(compact=True), lambda doc_type: format_matplotlib_plot_hint(doc_type=doc_type), format_units_helper_hint)
 
     from plugin.chatbot.memory import format_user_memory_prompt_block
     from plugin.chatbot.skills import format_humanizer_guidance_prompt_block
     from plugin.doc import specialized_catalog
     from plugin.doc.peer_prompt import get_peer_inner_choice_block, get_peer_messaging_prompt_block
 
-    set_prompt_catalog(
-        specialized_catalog.get_specialized_domain_catalog,
-        specialized_catalog.format_specialized_domains_description,
-    )
+    set_prompt_catalog(specialized_catalog.get_specialized_domain_catalog, specialized_catalog.format_specialized_domains_description)
     set_system_prompt_block("peer_outer", get_peer_messaging_prompt_block)
     set_system_prompt_block("peer_inner", get_peer_inner_choice_block)
     set_system_prompt_block("memory", format_user_memory_prompt_block)
@@ -79,10 +63,7 @@ def register_writeragent_tool_filters(tools: ToolRegistry) -> None:
 
     from plugin.doc.peer_message import filter_peer_message_schemas
     from plugin.doc.specialized_base import narrow_delegate_domain_enums
-    from plugin.vision.vision_availability import (
-        filter_unavailable_delegate_domains,
-        filter_vision_specialized_tools,
-    )
+    from plugin.vision.vision_availability import filter_unavailable_delegate_domains, filter_vision_specialized_tools
 
     def _filter_vision_tools(tool_list: list[Any], _ctx: Any) -> list[Any]:
         return filter_vision_specialized_tools(tool_list)
@@ -98,13 +79,7 @@ def register_writeragent_tool_filters(tools: ToolRegistry) -> None:
 
     def _filter_peer_schemas(schemas: list[dict[str, Any]], context: SchemaFilterContext) -> list[dict[str, Any]]:
         peer_domain = context.active_domain if context.protocol == "openai" else None
-        return filter_peer_message_schemas(
-            schemas, context.ctx, doc=context.doc, active_domain=peer_domain
-        )
+        return filter_peer_message_schemas(schemas, context.ctx, doc=context.doc, active_domain=peer_domain)
 
     tools.tool_filters.append(_filter_vision_tools)
-    tools.schema_filters.extend([
-        _narrow_schemas,
-        _filter_unavailable_domain_schemas,
-        _filter_peer_schemas,
-    ])
+    tools.schema_filters.extend([_narrow_schemas, _filter_unavailable_domain_schemas, _filter_peer_schemas])

@@ -9,12 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.calc.formula_dep_chain import (
-    _MAX_PRECEDENT_CELLS,
-    _cell_snapshot,
-    _precedents_via_formula_query,
-    fetch_formula_dep_chain,
-)
+from plugin.calc.formula_dep_chain import _MAX_PRECEDENT_CELLS, _cell_snapshot, _precedents_via_formula_query, fetch_formula_dep_chain
 from plugin.tests.testing_utils import CalcDocStub, CalcSheetStub
 
 
@@ -22,10 +17,7 @@ def test_fetch_formula_dep_chain_uses_formula_query():
     doc = CalcDocStub()
     precedents = {"source": "formula_query", "precedents": [{"address": "A1"}], "truncated": False}
 
-    with patch(
-        "plugin.calc.formula_dep_chain._precedents_via_formula_query",
-        return_value=dict(precedents),
-    ):
+    with patch("plugin.calc.formula_dep_chain._precedents_via_formula_query", return_value=dict(precedents)):
         chain = fetch_formula_dep_chain(doc, "A1")
 
     assert chain == {**precedents, "cell": "A1"}
@@ -69,6 +61,7 @@ def _sheet_with_precedent_ranges(monkeypatch, range_addresses, calls: list[tuple
 
     Snapshots are counted directly — the cap must stop calling them, not merely drop the results.
     """
+
     def _snapshot(_sheet, col, row, sheet_name=None):
         calls.append((col, row))
         return {"address": f"{col},{row}"}
@@ -97,14 +90,7 @@ def test_precedents_via_formula_query_caps_cell_snapshots(monkeypatch, uno_calc_
     # The walk must stop at the cap and must not read either the rest of
     # the first range or the second (a full-column ref would be billions).
     calls: list[tuple[int, int]] = []
-    sheet = _sheet_with_precedent_ranges(
-        monkeypatch,
-        [
-            SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=2, StartRow=0, EndRow=3999),
-            SimpleNamespace(Sheet=0, StartColumn=5, EndColumn=5, StartRow=9, EndRow=9),
-        ],
-        calls,
-    )
+    sheet = _sheet_with_precedent_ranges(monkeypatch, [SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=2, StartRow=0, EndRow=3999), SimpleNamespace(Sheet=0, StartColumn=5, EndColumn=5, StartRow=9, EndRow=9)], calls)
     doc = SimpleNamespace(getSheets=lambda: SimpleNamespace(getByIndex=lambda _idx: sheet))
 
     result = _precedents_via_formula_query(sheet, 0, 0, doc)
@@ -184,14 +170,7 @@ def test_precedents_via_formula_query_uses_precedent_sheet(monkeypatch, uno_calc
 
 def test_precedents_via_formula_query_small_range_is_not_truncated(monkeypatch, uno_calc_stubs):
     calls: list[tuple[int, int]] = []
-    sheet = _sheet_with_precedent_ranges(
-        monkeypatch,
-        [
-            SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=1, StartRow=0, EndRow=1),
-            SimpleNamespace(Sheet=0, StartColumn=3, EndColumn=3, StartRow=0, EndRow=0),
-        ],
-        calls,
-    )
+    sheet = _sheet_with_precedent_ranges(monkeypatch, [SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=1, StartRow=0, EndRow=1), SimpleNamespace(Sheet=0, StartColumn=3, EndColumn=3, StartRow=0, EndRow=0)], calls)
     doc = SimpleNamespace(getSheets=lambda: SimpleNamespace(getByIndex=lambda _idx: sheet))
 
     result = _precedents_via_formula_query(sheet, 0, 0, doc)
@@ -204,13 +183,7 @@ def test_precedents_via_formula_query_small_range_is_not_truncated(monkeypatch, 
 
 def test_precedents_via_formula_query_reports_whole_column_total(monkeypatch, uno_calc_stubs):
     calls: list[tuple[int, int]] = []
-    sheet = _sheet_with_precedent_ranges(
-        monkeypatch,
-        [
-            SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=0, StartRow=0, EndRow=1048575),
-        ],
-        calls,
-    )
+    sheet = _sheet_with_precedent_ranges(monkeypatch, [SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=0, StartRow=0, EndRow=1048575)], calls)
     doc = SimpleNamespace(getSheets=lambda: SimpleNamespace(getByIndex=lambda _idx: sheet))
 
     result = _precedents_via_formula_query(sheet, 0, 0, doc)
@@ -268,15 +241,7 @@ def test_cell_snapshot_formula_text_and_error(uno_calc_stubs):
     assert snap_err["value"] == "#DIV/0!"
 
 
-@pytest.mark.parametrize(
-    ("sheet_name", "expected_addr"),
-    [
-        ("My Sheet", "'My Sheet'.A1"),
-        ("O'Brien", "'O''Brien'.A1"),
-        ("Foo!Bar", "'Foo!Bar'.A1"),
-        ("mySheet", "mySheet.A1"),
-    ],
-)
+@pytest.mark.parametrize(("sheet_name", "expected_addr"), [("My Sheet", "'My Sheet'.A1"), ("O'Brien", "'O''Brien'.A1"), ("Foo!Bar", "'Foo!Bar'.A1"), ("mySheet", "mySheet.A1")])
 def test_cell_snapshot_quotes_sheet_name(sheet_name: str, expected_addr: str):
     class _ValueCell:
         def getType(self) -> int:
@@ -304,10 +269,7 @@ def test_cell_snapshot_quotes_sheet_name(sheet_name: str, expected_addr: str):
 
 def test_fetch_formula_dep_chain_preserves_sheet_name_case():
     doc = CalcDocStub(sheets=[CalcSheetStub("mySheet")])
-    with patch(
-        "plugin.calc.formula_dep_chain._precedents_via_formula_query",
-        return_value={"source": "formula_query", "precedents": [], "truncated": False, "total_cells": 0},
-    ):
+    with patch("plugin.calc.formula_dep_chain._precedents_via_formula_query", return_value={"source": "formula_query", "precedents": [], "truncated": False, "total_cells": 0}):
         chain = fetch_formula_dep_chain(doc, "mySheet.B2")
     assert chain is not None
     assert chain["cell"] == "mySheet.B2"

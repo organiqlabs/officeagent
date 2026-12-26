@@ -13,11 +13,7 @@ class _Redline:
     """Stands in for one SwXRedline proxy; a weakref shows when the caller dropped it."""
 
     def __init__(self, index: int) -> None:
-        self._props = {
-            "RedlineType": "Insert",
-            "RedlineComment": "wa-review:abcd1234:%d" % index,
-            "RedlineAuthor": "OfficeAgent",
-        }
+        self._props = {"RedlineType": "Insert", "RedlineComment": "wa-review:abcd1234:%d" % index, "RedlineAuthor": "OfficeAgent"}
 
     def getPropertyValue(self, name: str) -> str:  # noqa: N802 -- UNO name
         return self._props[name]
@@ -61,10 +57,6 @@ def test_list_redlines_fetches_each_redline_once_and_holds_them_all():
 
     assert redlines.fetched == [0, 1, 2]
     assert redlines.dropped_before_fetch == []
-    assert [rl["RedlineComment"] for rl in out] == [
-        "wa-review:abcd1234:0",
-        "wa-review:abcd1234:1",
-        "wa-review:abcd1234:2",
-    ]
+    assert [rl["RedlineComment"] for rl in out] == ["wa-review:abcd1234:0", "wa-review:abcd1234:1", "wa-review:abcd1234:2"]
     assert {rl["type"] for rl in out} == {"Insert"}
     assert {rl["RedlineAuthor"] for rl in out} == {"OfficeAgent"}

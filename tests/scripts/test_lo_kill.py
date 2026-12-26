@@ -47,9 +47,7 @@ def test_profile_matches_exact_url_only(monkeypatch: pytest.MonkeyPatch) -> None
     assert lo_kill.office_pids(None) == [10, 11, 12, 13]
 
 
-def test_office_pids_under_matches_only_profiles_inside_parent_dir(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_office_pids_under_matches_only_profiles_inside_parent_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     w1 = tmp_path / "w1"
     w10 = tmp_path / "w10"
     w2 = tmp_path / "w2"

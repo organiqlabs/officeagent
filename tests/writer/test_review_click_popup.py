@@ -26,9 +26,7 @@ def test_same_click_point() -> None:
     assert review_click_popup._same_click_point((100, 200), 100, 210) is False
 
 
-def test_show_popup_uncollapsed_cursor_does_not_enumerate_or_create_popup(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_show_popup_uncollapsed_cursor_does_not_enumerate_or_create_popup(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = MagicMock()
     monkeypatch.setattr("plugin.writer.review_click_popup.get_ctx", lambda: ctx)
 
@@ -49,9 +47,7 @@ def test_show_popup_uncollapsed_cursor_does_not_enumerate_or_create_popup(
     ctx.getServiceManager.assert_not_called()
 
 
-def test_show_popup_zero_redlines_does_not_enumerate_or_create_popup(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_show_popup_zero_redlines_does_not_enumerate_or_create_popup(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = MagicMock()
     monkeypatch.setattr("plugin.writer.review_click_popup.get_ctx", lambda: ctx)
 
@@ -75,9 +71,7 @@ def test_show_popup_zero_redlines_does_not_enumerate_or_create_popup(
     ctx.getServiceManager.assert_not_called()
 
 
-def test_show_popup_plain_click_creates_popup_and_does_not_select_change(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_show_popup_plain_click_creates_popup_and_does_not_select_change(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = MagicMock()
     smgr = MagicMock()
     popup = MagicMock()
@@ -94,11 +88,7 @@ def test_show_popup_plain_click_creates_popup_and_does_not_select_change(
     redline_enum = MagicMock()
     redline_enum.hasMoreElements.side_effect = [True, False]
     fake_rl = MagicMock()
-    fake_rl.getPropertyValue.side_effect = lambda prop: {
-        "RedlineComment": "wa-review:s:1",
-        "RedlineAuthor": "OfficeAgent",
-        "RedlineType": "Insert",
-    }.get(prop)
+    fake_rl.getPropertyValue.side_effect = lambda prop: {"RedlineComment": "wa-review:s:1", "RedlineAuthor": "OfficeAgent", "RedlineType": "Insert"}.get(prop)
     redline_enum.nextElement.return_value = fake_rl
 
     redlines = MagicMock()
@@ -128,9 +118,7 @@ def test_show_popup_plain_click_creates_popup_and_does_not_select_change(
     assert resolved == [(True, "wa-review:s:1")]
 
 
-def test_show_popup_dismissal_does_not_resolve(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_show_popup_dismissal_does_not_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = MagicMock()
     smgr = MagicMock()
     popup = MagicMock()
@@ -172,11 +160,7 @@ def test_double_click_cancels_popup_and_never_consumes(monkeypatch: pytest.Monke
     shown: list[tuple[int, int]] = []
     deferred_calls: list[tuple[Any, tuple[Any, ...]]] = []
 
-    monkeypatch.setattr(
-        review_click_popup,
-        "run_in_background",
-        lambda fn, *args, **kwargs: deferred_calls.append((fn, args)),
-    )
+    monkeypatch.setattr(review_click_popup, "run_in_background", lambda fn, *args, **kwargs: deferred_calls.append((fn, args)))
     monkeypatch.setattr(review_click_popup, "_show_popup_and_resolve", lambda _m, _s, x, y: shown.append((x, y)))
     monkeypatch.setattr("plugin.framework.queue_executor.main.post", lambda fn, *a: fn(*a))
     handler = review_click_popup.ClickReviewHandler(MagicMock(), detach=lambda handler: None)

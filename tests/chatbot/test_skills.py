@@ -19,11 +19,7 @@ def test_format_humanizer_guidance_uses_builtin_and_ignores_stale_skill_md(tmp_p
         opened_paths.append(str(file))
         return real_open(file, *args, **kwargs)
 
-    with (
-        patch("plugin.framework.config.get_config", side_effect=lambda key: key == "chatbot.humanizer_enabled"),
-        patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("builtins.open", side_effect=tracking_open),
-    ):
+    with patch("plugin.framework.config.get_config", side_effect=lambda key: key == "chatbot.humanizer_enabled"), patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)), patch("builtins.open", side_effect=tracking_open):
         block = format_humanizer_guidance_prompt_block()
 
     assert HUMANIZER_GUIDANCE.strip() in block

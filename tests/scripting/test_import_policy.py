@@ -13,14 +13,8 @@ import sys
 from pathlib import Path
 
 from plugin.framework.constants import AUTO_IMPORTS
-from plugin.scripting.import_policy import (
-    format_matplotlib_plot_hint,
-    format_venv_import_policy_for_prompt,
-)
-from plugin.contrib.compiled_python_executor.policy import (
-    build_sandbox_policy,
-    policy_blocked_imports,
-)
+from plugin.scripting.import_policy import format_matplotlib_plot_hint, format_venv_import_policy_for_prompt
+from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy, policy_blocked_imports
 
 
 def test_network_blocked_unless_enabled():
@@ -61,12 +55,10 @@ def test_venv_policy_has_no_cross_app_plot_branches():
     assert "image_insert" not in policy
     assert "PLOTS:" not in policy
 
+
 def test_venv_policy_does_not_advertise_duckdb():
     """LLM-facing =PY / Calc policy blurbs must not steer agents toward DuckDB."""
-    from plugin.framework.prompts import (
-        CALC_WORKFLOW,
-        python_specialized_sub_agent_hint,
-    )
+    from plugin.framework.prompts import CALC_WORKFLOW, python_specialized_sub_agent_hint
 
     compact = format_venv_import_policy_for_prompt(compact=True)
     full = format_venv_import_policy_for_prompt(compact=False)
@@ -74,15 +66,7 @@ def test_venv_policy_does_not_advertise_duckdb():
     from plugin.scripting.import_policy import python_venv_auto_imports_note
 
     calc_syntax = CALC_FORMULA_SYNTAX_TEMPLATE.replace("{venv_policy}", compact)
-    surfaces = (
-        compact,
-        full,
-        calc_syntax,
-        python_venv_auto_imports_note(),
-        CALC_WORKFLOW,
-        python_specialized_sub_agent_hint("Calc"),
-        python_specialized_sub_agent_hint("Writer"),
-    )
+    surfaces = (compact, full, calc_syntax, python_venv_auto_imports_note(), CALC_WORKFLOW, python_specialized_sub_agent_hint("Calc"), python_specialized_sub_agent_hint("Writer"))
     for text in surfaces:
         lower = text.lower()
         assert "query_folder_sql" not in lower
@@ -96,13 +80,7 @@ def test_venv_policy_omits_internal_writeragent_modules() -> None:
     from plugin.scripting.sandbox_imports import import_authorized
 
     policy = format_venv_import_policy_for_prompt(compact=False)
-    for internal in (
-        "writeragent.framework",
-        "payload_codec",
-        "writeragent_api",
-        "writeragent_namespace",
-        "plugin.scripting.analysis",
-    ):
+    for internal in ("writeragent.framework", "payload_codec", "writeragent_api", "writeragent_namespace", "plugin.scripting.analysis"):
         assert internal not in policy
 
     assert import_authorized("writeragent.scripting.analysis", ()) is True
@@ -149,11 +127,7 @@ def test_venv_policy_lists_blocked_syntax() -> None:
             subs.update(_subclasses(sub))
         return subs
 
-    blocked_nodes = {
-        c.__name__
-        for c in (_subclasses(ast.stmt) | _subclasses(ast.expr))
-        if c not in BASE_SYNTAX and c not in EXTRA_SYNTAX and c is not ast.ExceptHandler and not issubclass(c, ast.Constant)
-    }
+    blocked_nodes = {c.__name__ for c in (_subclasses(ast.stmt) | _subclasses(ast.expr)) if c not in BASE_SYNTAX and c not in EXTRA_SYNTAX and c is not ast.ExceptHandler and not issubclass(c, ast.Constant)}
     assert blocked_nodes <= set(BLOCKED_SYNTAX_LABELS)
     assert {n for n in BLOCKED_SYNTAX_LABELS if hasattr(ast, n)} == blocked_nodes
 

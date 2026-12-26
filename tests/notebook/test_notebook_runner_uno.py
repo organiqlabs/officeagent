@@ -21,23 +21,12 @@ from plugin.framework.uno_context import enum_has_more
 from plugin.notebook.cell_registry import cell_id_to_hex, load_registry
 from plugin.notebook.form_lookup import find_control_shape_by_name
 from plugin.notebook.layout import IMAGE_OMITTED_TEXT, OUTPUT_IMAGE_TITLE
-from plugin.notebook.notebook_runner import (
-    _leading_text_cursor,
-    _paragraph_has_frame,
-    apply_run_result,
-    clear_cell_output,
-    flush_ui_idle,
-)
+from plugin.notebook.notebook_runner import _leading_text_cursor, _paragraph_has_frame, apply_run_result, clear_cell_output, flush_ui_idle
 from plugin.notebook.writer_importer import import_ipynb_to_writer, output_para_style
 from plugin.scripting.payload_codec import pack_image_envelope
 from plugin.testing_runner import current_office, native_test
 from plugin.tests.testing_utils import with_native_doc
-from tests.notebook.notebook_uno_helpers import (
-    anchor_paragraph_string as _anchor_paragraph_string,
-    draw_control_names as _draw_control_names,
-    output_text_for_cell as _output_text_for_cell,
-    paragraphs as _paragraphs,
-)
+from tests.notebook.notebook_uno_helpers import anchor_paragraph_string as _anchor_paragraph_string, draw_control_names as _draw_control_names, output_text_for_cell as _output_text_for_cell, paragraphs as _paragraphs
 
 _SENTINEL = "WA_NB_SENTINEL"
 _AFTER_HEADING = "After code heading"
@@ -61,17 +50,7 @@ def _tiny_ipynb_path() -> Path:
         "nbformat": 4,
         "nbformat_minor": 5,
         "metadata": {},
-        "cells": [
-            {"cell_type": "markdown", "metadata": {}, "source": "# Before code\n"},
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": f"print({_SENTINEL!r})\n",
-            },
-            {"cell_type": "markdown", "metadata": {}, "source": f"## {_AFTER_HEADING}\n"},
-        ],
+        "cells": [{"cell_type": "markdown", "metadata": {}, "source": "# Before code\n"}, {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": f"print({_SENTINEL!r})\n"}, {"cell_type": "markdown", "metadata": {}, "source": f"## {_AFTER_HEADING}\n"}],
     }
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
     with handle as fh:
@@ -85,22 +64,7 @@ def _consecutive_code_cells_ipynb_path() -> Path:
         "nbformat": 4,
         "nbformat_minor": 5,
         "metadata": {},
-        "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print('first')\nprint('still first')\n",
-            },
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print('second cell source')\n",
-            },
-        ],
+        "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print('first')\nprint('still first')\n"}, {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print('second cell source')\n"}],
     }
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
     with handle as fh:
@@ -156,10 +120,7 @@ def _control_view_for_model(doc, model):
         if controller is None:
             return None
         if hasattr(controller, "getControl"):
-            view = best_effort(
-                lambda: controller.getControl(model),
-                "notebook controls: controller.getControl failed",
-            )
+            view = best_effort(lambda: controller.getControl(model), "notebook controls: controller.getControl failed")
             if view is not None:
                 return view
         access = _query_interface(controller, "com.sun.star.view.XControlAccess")
@@ -175,11 +136,7 @@ def _fire_run_button_via_get_control(_ctx, doc, hex_id: str) -> str:
     import uno
 
     from plugin.notebook.form_lookup import find_form_control_model_by_name
-    from plugin.notebook.notebook_controls import (
-        _query_interface,
-        form_run_listeners,
-        prune_dead_listeners,
-    )
+    from plugin.notebook.notebook_controls import _query_interface, form_run_listeners, prune_dead_listeners
 
     model = find_form_control_model_by_name(doc, f"nb_run_{hex_id}")
     assert model is not None, f"no form model nb_run_{hex_id}"
@@ -225,10 +182,7 @@ def test_import_wires_form_listener_without_getcontrol_loop(ctx, doc):
             runs.append("run")
             return fake_result
 
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None),
-            patch("plugin.notebook.notebook_runner.execute_code", side_effect=_exec),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None), patch("plugin.notebook.notebook_runner.execute_code", side_effect=_exec):
             _fire_run_button_via_get_control(ctx, doc, hex_id)
         assert len(runs) == 1, f"first ▶ must run once, got {len(runs)}"
         # Re-import / bootstrap must not stack listeners (untitled RuntimeUID de-dupe).
@@ -238,10 +192,7 @@ def test_import_wires_form_listener_without_getcontrol_loop(ctx, doc):
         wire_all_notebook_run_buttons(ctx, doc)
         assert len(form_run_listeners(doc)) == 1
         runs.clear()
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None),
-            patch("plugin.notebook.notebook_runner.execute_code", side_effect=_exec),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None), patch("plugin.notebook.notebook_runner.execute_code", side_effect=_exec):
             _fire_run_button_via_get_control(ctx, doc, hex_id)
         assert len(runs) == 1, f"re-wire must not triple-fire, got {len(runs)}"
     finally:
@@ -254,10 +205,7 @@ def test_import_wires_form_listener_without_getcontrol_loop(ctx, doc):
 @native_test
 @with_native_doc("writer", hidden=not current_office().options.show_window)
 def test_run_button_getcontrol_keeps_controls_and_splits_output(ctx, doc):
-    from plugin.notebook.notebook_controls import (
-        ensure_form_design_mode_off,
-        wire_all_notebook_run_buttons,
-    )
+    from plugin.notebook.notebook_controls import ensure_form_design_mode_off, wire_all_notebook_run_buttons
     from plugin.notebook.form_lookup import read_code_from_field
 
     ipynb = _tiny_ipynb_path()
@@ -283,10 +231,7 @@ def test_run_button_getcontrol_keeps_controls_and_splits_output(ctx, doc):
 
         hex_id = cell_id_to_hex(cell.cell_id)
         fake_result = {"status": "ok", "stdout": f"{_SENTINEL}\n", "result": None}
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", _capture),
-            patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_result),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", _capture), patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_result):
             how = _fire_run_button_via_get_control(ctx, doc, hex_id)
         print(f"notebook ▶ delivered via {how}; msgboxes={boxes!r} paras={_paragraphs(doc)!r}", flush=True)
         flush_ui_idle(ctx)
@@ -296,20 +241,14 @@ def test_run_button_getcontrol_keeps_controls_and_splits_output(ctx, doc):
         assert all("empty" not in msg.lower() for _t, msg, _b in boxes), boxes
 
         before_count = sum(1 for _s, t in _paragraphs(doc) if _SENTINEL in t)
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", _capture),
-            patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_result),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", _capture), patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_result):
             _fire_run_button_via_get_control(ctx, doc, hex_id)
         flush_ui_idle(ctx)
 
         _assert_controls_present(doc, cell)
         _assert_stdout_own_paragraph(doc)
         after_count = sum(1 for _s, t in _paragraphs(doc) if _SENTINEL in t)
-        assert after_count == 1, (
-            f"re-click appended stdout paras: before={before_count} after={after_count} "
-            f"paras={_paragraphs(doc)!r}"
-        )
+        assert after_count == 1, f"re-click appended stdout paras: before={before_count} after={after_count} paras={_paragraphs(doc)!r}"
     finally:
         try:
             ipynb.unlink()
@@ -321,10 +260,7 @@ def test_run_button_getcontrol_keeps_controls_and_splits_output(ctx, doc):
 @with_native_doc("writer", hidden=not current_office().options.show_window)
 def test_run_first_of_consecutive_code_cells_keeps_next_controls(ctx, doc):
     """Running cell N must not delete cell N+1's ▶, TextField, or source (medium In[2]/In[3])."""
-    from plugin.notebook.notebook_controls import (
-        ensure_form_design_mode_off,
-        wire_all_notebook_run_buttons,
-    )
+    from plugin.notebook.notebook_controls import ensure_form_design_mode_off, wire_all_notebook_run_buttons
     from plugin.notebook.form_lookup import read_code_from_field
 
     ipynb = _consecutive_code_cells_ipynb_path()
@@ -342,10 +278,7 @@ def test_run_first_of_consecutive_code_cells_keeps_next_controls(ctx, doc):
         assert wire_all_notebook_run_buttons(ctx, doc) == 1
 
         fake = {"status": "ok", "stdout": "first\nstill first\n", "result": None}
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None),
-            patch("plugin.notebook.notebook_runner.execute_code", return_value=fake),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None), patch("plugin.notebook.notebook_runner.execute_code", return_value=fake):
             _fire_run_button_via_get_control(ctx, doc, cell_id_to_hex(first.cell_id))
         flush_ui_idle(ctx)
 
@@ -371,10 +304,7 @@ def test_apply_run_result_stdout_is_own_paragraph(ctx, doc):
     from plugin.notebook.cell_registry import insert_output_start_bookmark, new_code_cell_entry
     from plugin.notebook.layout import STYLE_MD_H2, STYLE_NOTEBOOK_IN
     from plugin.notebook.notebook_runner import apply_run_result, clear_cell_output
-    from plugin.notebook.writer_importer import (
-        _append_body_paragraph,
-        _ensure_notebook_import_styles,
-    )
+    from plugin.notebook.writer_importer import _append_body_paragraph, _ensure_notebook_import_styles
 
     _ensure_notebook_import_styles(doc)
     _append_body_paragraph(doc, "In [ ]:", STYLE_NOTEBOOK_IN, lead_break=False)
@@ -454,11 +384,7 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
     """Live ▶ on the small NumPy fixture: in-cell replace, tight Output, In [1] then [2]."""
     assert _SMALL_IPYNB.is_file(), f"missing fixture {_SMALL_IPYNB}"
 
-    from plugin.notebook.notebook_controls import (
-        ensure_form_design_mode_off,
-        form_run_listeners,
-        wire_all_notebook_run_buttons,
-    )
+    from plugin.notebook.notebook_controls import ensure_form_design_mode_off, form_run_listeners, wire_all_notebook_run_buttons
 
     boxes: list = []
 
@@ -471,9 +397,7 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
 
         state = load_registry(doc)
         assert state is not None and len(state.code_cells) == 3
-        assert state.next_execution_count == 1, (
-            f"new kernel must start at 1, not max(saved)+1; got {state.next_execution_count}"
-        )
+        assert state.next_execution_count == 1, f"new kernel must start at 1, not max(saved)+1; got {state.next_execution_count}"
         cell = state.code_cells[0]
         hex_id = cell_id_to_hex(cell.cell_id)
         bm_name = cell.output_start_bookmark
@@ -482,9 +406,7 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
         ensure_form_design_mode_off(doc)
         wire_all_notebook_run_buttons(ctx, doc)
         wire_all_notebook_run_buttons(ctx, doc)
-        assert len(form_run_listeners(doc)) == 1, (
-            f"extra wire_all attached duplicate listeners: {len(form_run_listeners(doc))}"
-        )
+        assert len(form_run_listeners(doc)) == 1, f"extra wire_all attached duplicate listeners: {len(form_run_listeners(doc))}"
         _assert_controls_present(doc, cell)
 
         fake_result = {"status": "ok", "stdout": "NumPy Version: 2.5.2\n", "result": None}
@@ -500,20 +422,12 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
             assert doc.getBookmarks().hasByName(bm_name), "bookmark vanished after first run"
             out1 = _output_text_for_cell(doc, cell)
             body = doc.getText().getString() or ""
-            print(
-                f"first ▶ status_out={out1!r} gap={_empty_paras_between_output_and_content(doc)} "
-                f"paras={_paragraphs(doc)!r} boxes={boxes!r}",
-                flush=True,
-            )
+            print(f"first ▶ status_out={out1!r} gap={_empty_paras_between_output_and_content(doc)} paras={_paragraphs(doc)!r} boxes={boxes!r}", flush=True)
             assert out1.strip(), f"first ▶ produced no in-cell output: {out1!r} boxes={boxes!r}"
-            assert _empty_paras_between_output_and_content(doc) <= 1, (
-                f"extra blank paras under cell: {_paragraphs(doc)!r}"
-            )
+            assert _empty_paras_between_output_and_content(doc) <= 1, f"extra blank paras under cell: {_paragraphs(doc)!r}"
             assert "Cell 3: Markdown" not in body
             assert "1. Creating Arrays" in body
-            assert not any(t.strip() == "Output" for _s, t in _paragraphs(doc)), (
-                f"visible Output heading after run: {_paragraphs(doc)!r}"
-            )
+            assert not any(t.strip() == "Output" for _s, t in _paragraphs(doc)), f"visible Output heading after run: {_paragraphs(doc)!r}"
             _assert_controls_present(doc, cell)
             needle = "NumPy Version"
             assert needle in out1, f"expected in-cell stdout, got {out1!r}"
@@ -554,16 +468,11 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
 
     import plugin.scripting.session_manager as sm
 
-    with (
-        patch.object(sm, "_msgbox", lambda *args, **kwargs: None),
-        patch.object(sm, "_call_reset_python_session", return_value={"status": "ok"}),
-    ):
+    with patch.object(sm, "_msgbox", lambda *args, **kwargs: None), patch.object(sm, "_call_reset_python_session", return_value={"status": "ok"}):
         sm.reset_workbook_python_session(ctx, doc)
     state = load_registry(doc)
     assert state is not None
-    assert state.next_execution_count == 1, (
-        f"Restart Kernel must reset In count to 1, got {state.next_execution_count}"
-    )
+    assert state.next_execution_count == 1, f"Restart Kernel must reset In count to 1, got {state.next_execution_count}"
 
 
 @native_test
@@ -584,16 +493,8 @@ def test_run_cell_execution_error_no_msgbox(ctx, doc):
         state = load_registry(doc)
         assert state is not None and state.code_cells
         cell = state.code_cells[0]
-        fake_err = {
-            "status": "error",
-            "message": "InterpreterError: name 'car' is not defined",
-            "stdout": "",
-            "traceback": "InterpreterError: name 'car' is not defined",
-        }
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", _capture),
-            patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_err),
-        ):
+        fake_err = {"status": "error", "message": "InterpreterError: name 'car' is not defined", "stdout": "", "traceback": "InterpreterError: name 'car' is not defined"}
+        with patch("plugin.notebook.notebook_runner.msgbox", _capture), patch("plugin.notebook.notebook_runner.execute_code", return_value=fake_err):
             run_cell_for_doc_hex(ctx, doc, cell_id_to_hex(cell.cell_id))
             flush_ui_idle(ctx)
         assert boxes == [], f"execution error opened msgbox: {boxes!r}"
@@ -611,22 +512,7 @@ def _two_cell_kernel_ipynb_path() -> Path:
         "nbformat": 4,
         "nbformat_minor": 5,
         "metadata": {},
-        "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "wa_nb_runall_x = 41\n",
-            },
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print(wa_nb_runall_x + 1)\n",
-            },
-        ],
+        "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "wa_nb_runall_x = 41\n"}, {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print(wa_nb_runall_x + 1)\n"}],
     }
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
     with handle as fh:
@@ -640,27 +526,9 @@ def _three_cell_stop_ipynb_path() -> Path:
         "nbformat_minor": 5,
         "metadata": {},
         "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print('WA_NB_FIRST')\n",
-            },
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print('WA_NB_LONG')\n",
-            },
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "print('WA_NB_SKIPPED')\n",
-            },
+            {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print('WA_NB_FIRST')\n"},
+            {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print('WA_NB_LONG')\n"},
+            {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "print('WA_NB_SKIPPED')\n"},
         ],
     }
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
@@ -715,12 +583,10 @@ def test_run_all_stop_skips_remaining_cells(ctx, doc):
         def _flush(*_a, **_k):
             # Tip: Stop from ≡ menu runs when get_active_document is None; stop request must be durable.
             from plugin.notebook.notebook_runner import stop_from_menu
+
             stop_from_menu(ctx, None)
 
-        with (
-            patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None),
-            patch("plugin.notebook.notebook_runner.flush_ui_idle", side_effect=_flush),
-        ):
+        with patch("plugin.notebook.notebook_runner.msgbox", lambda *_a, **_k: None), patch("plugin.notebook.notebook_runner.flush_ui_idle", side_effect=_flush):
             result = run_all_for_doc(ctx, doc)
         assert result is not None, "run_all_for_doc returned None"
         assert result.status == "stopped", f"expected stopped, got {result!r}"
@@ -742,21 +608,7 @@ def test_run_all_stop_skips_remaining_cells(ctx, doc):
 
 
 def _tiny_failing_ipynb_path() -> Path:
-    payload = {
-        "nbformat": 4,
-        "nbformat_minor": 5,
-        "metadata": {},
-        "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "car[:,:,:3].shape\n",
-            },
-            {"cell_type": "markdown", "metadata": {}, "source": "## After fail\n"},
-        ],
-    }
+    payload = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "car[:,:,:3].shape\n"}, {"cell_type": "markdown", "metadata": {}, "source": "## After fail\n"}]}
     handle = tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False, mode="w", encoding="utf-8")
     with handle as fh:
         json.dump(payload, fh)
@@ -879,9 +731,7 @@ def test_stdout_then_image_in_separate_paragraphs(ctx, doc):
         assert len(sentinel_indices) == 1, f"expected one stdout paragraph: {rows!r}"
         i_sent = sentinel_indices[0]
         assert rows[i_sent][1] is False, f"stdout paragraph carried a Frame: {rows!r}"
-        assert i_sent + 1 < len(rows) and rows[i_sent + 1] == ("", True), (
-            f"expected frame-only image paragraph after stdout: {rows!r}"
-        )
+        assert i_sent + 1 < len(rows) and rows[i_sent + 1] == ("", True), f"expected frame-only image paragraph after stdout: {rows!r}"
         _assert_stdout_own_paragraph(doc)
     finally:
         try:
@@ -900,16 +750,7 @@ def test_clear_removes_imported_output_image_keeps_markdown_image(ctx, doc):
         "metadata": {},
         "cells": [
             {"cell_type": "markdown", "metadata": {}, "source": "# Before\n"},
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": 1,
-                "outputs": [
-                    {"output_type": "display_data", "data": {"image/png": _PNG_1X1_B64}, "metadata": {}},
-                    {"output_type": "stream", "name": "stdout", "text": "PRINTED_AFTER\n"},
-                ],
-                "source": "x = 1\n",
-            },
+            {"cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [{"output_type": "display_data", "data": {"image/png": _PNG_1X1_B64}, "metadata": {}}, {"output_type": "stream", "name": "stdout", "text": "PRINTED_AFTER\n"}], "source": "x = 1\n"},
             {"cell_type": "markdown", "metadata": {}, "source": "![pic](pic.png)\n"},
             {"cell_type": "markdown", "metadata": {}, "source": "## After\n"},
         ],
@@ -952,17 +793,7 @@ def _write_code_then_markdown_image_ipynb(tmp: Path) -> Path:
         "nbformat": 4,
         "nbformat_minor": 5,
         "metadata": {},
-        "cells": [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "execution_count": None,
-                "outputs": [],
-                "source": "x = 1\n",
-            },
-            {"cell_type": "markdown", "metadata": {}, "source": "![pic](pic.png)\n"},
-            {"cell_type": "markdown", "metadata": {}, "source": "## After\n"},
-        ],
+        "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": "x = 1\n"}, {"cell_type": "markdown", "metadata": {}, "source": "![pic](pic.png)\n"}, {"cell_type": "markdown", "metadata": {}, "source": "## After\n"}],
     }
     (tmp / "pic.png").write_bytes(_PNG_1X1)
     ipynb = tmp / "nb.ipynb"
@@ -988,11 +819,7 @@ def test_stdout_rerun_keeps_following_markdown_image_paragraph_unstyled(ctx, doc
             apply_run_result(doc, cell, result, ctx=ctx)
 
         graphics = doc.getGraphicObjects()
-        md_graphics = [
-            graphics.getByIndex(i)
-            for i in range(graphics.getCount())
-            if str(graphics.getByIndex(i).getPropertyValue("Title") or "") != OUTPUT_IMAGE_TITLE
-        ]
+        md_graphics = [graphics.getByIndex(i) for i in range(graphics.getCount()) if str(graphics.getByIndex(i).getPropertyValue("Title") or "") != OUTPUT_IMAGE_TITLE]
         assert len(md_graphics) == 1, f"expected 1 markdown graphic, got {len(md_graphics)}"
         cur = doc.getText().createTextCursorByRange(md_graphics[0].getAnchor())
         cur.gotoStartOfParagraph(False)
@@ -1030,12 +857,8 @@ def test_image_output_leaves_blank_spacer_before_markdown_image(ctx, doc):
         i_out_img = i_field + 1
         assert rows[i_out_img] == ("", True), f"expected output image row after field: {rows!r}"
         assert i_out_img + 2 < len(rows), f"unexpected layout after output image: {rows!r}"
-        assert rows[i_out_img + 1] == ("", False), (
-            f"expected empty frameless spacer between output image and markdown image: {rows!r}"
-        )
-        assert rows[i_out_img + 2] == ("", True), (
-            f"expected markdown image row after spacer: {rows!r}"
-        )
+        assert rows[i_out_img + 1] == ("", False), f"expected empty frameless spacer between output image and markdown image: {rows!r}"
+        assert rows[i_out_img + 2] == ("", True), f"expected markdown image row after spacer: {rows!r}"
 
 
 @native_test
@@ -1066,9 +889,7 @@ def test_failed_run_image_writes_omitted_placeholder_cleared_on_rerun(ctx, doc):
         clear_cell_output(doc, cell)
         apply_run_result(doc, cell, result, ctx=ctx)
         assert doc.getGraphicObjects().getCount() == 1
-        assert not any(IMAGE_OMITTED_TEXT in t for _s, t in _paragraphs(doc)), (
-            f"omitted placeholder survived rerun: {_paragraphs(doc)!r}"
-        )
+        assert not any(IMAGE_OMITTED_TEXT in t for _s, t in _paragraphs(doc)), f"omitted placeholder survived rerun: {_paragraphs(doc)!r}"
     finally:
         try:
             ipynb.unlink()

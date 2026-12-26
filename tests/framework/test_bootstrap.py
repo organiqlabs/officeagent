@@ -15,19 +15,13 @@ from plugin.framework.queue_executor import main as main_thread
 
 def _patch_bootstrap_deps(monkeypatch):
     monkeypatch.setattr(main_thread, "is_current", lambda: True)
-    monkeypatch.setattr(
-        "plugin.framework.queue_executor.MainThread.on_python_main_thread",
-        lambda: True,
-    )
+    monkeypatch.setattr("plugin.framework.queue_executor.MainThread.on_python_main_thread", lambda: True)
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: None)
     monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: None)
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.bootstrap.set_package_extension_id", lambda extension_id: None)
     monkeypatch.setattr("plugin.bootstrap_ui_hooks.register_framework_ui_hooks", lambda: None)
-    monkeypatch.setattr(
-        "plugin.scripting.native_binaries.ensure_native_binaries_on_path",
-        lambda: None,
-    )
+    monkeypatch.setattr("plugin.scripting.native_binaries.ensure_native_binaries_on_path", lambda: None)
 
 
 def test_bootstrap_extension_pythonloader_namespace(monkeypatch):
@@ -45,20 +39,12 @@ def test_bootstrap_extension_pythonloader_namespace(monkeypatch):
         finish_calls += 1
         bootstrap.mark_initialized()
 
-    bootstrap_extension(
-        None,
-        extension_id="org.example.test",
-        finish=finish,
-    )
+    bootstrap_extension(None, extension_id="org.example.test", finish=finish)
     assert bootstrap.bootstrap_initialized()
     assert finish_calls == 1
 
     with patch("plugin.framework.config.init_config") as mock_init_config:
-        bootstrap_extension(
-            None,
-            extension_id="org.example.test",
-            finish=finish,
-        )
+        bootstrap_extension(None, extension_id="org.example.test", finish=finish)
         mock_init_config.assert_not_called()
     assert finish_calls == 1
     bootstrap.mark_uninitialized()
@@ -79,12 +65,7 @@ def test_bootstrap_extension_forwards_config_path(monkeypatch, tmp_path):
     bootstrap.mark_uninitialized()
     bootstrap.clear_bootstrap_error()
     cfg = tmp_path / "writeragent.json"
-    bootstrap_extension(
-        None,
-        extension_id="org.example.test",
-        finish=lambda ctx: bootstrap.mark_initialized(),
-        config_path=cfg,
-    )
+    bootstrap_extension(None, extension_id="org.example.test", finish=lambda ctx: bootstrap.mark_initialized(), config_path=cfg)
     assert seen == {"ctx": None, "config_path": cfg}
     bootstrap.mark_uninitialized()
     bootstrap.clear_bootstrap_error()
@@ -202,12 +183,7 @@ assert "plugin.main" not in sys.modules
 from plugin import bootstrap as bootstrap_mod
 assert not bootstrap_mod.bootstrap_initialized()
 """
-    proc = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=str(repo),
-        capture_output=True,
-        text=True,
-    )
+    proc = subprocess.run([sys.executable, "-c", code], cwd=str(repo), capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 

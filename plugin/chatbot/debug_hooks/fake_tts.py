@@ -17,15 +17,7 @@ from plugin.framework.errors import best_effort
 if TYPE_CHECKING:
     import subprocess
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.debug_hooks.common import (
-    _fake_child_python,
-    _fresh_or_update_fake_state,
-    _read_json_dict,
-    _remove_quiet,
-    _restore_saved_config,
-    _tmp_state_path,
-    write_json_state,
-)
+from plugin.chatbot.debug_hooks.common import _fake_child_python, _fresh_or_update_fake_state, _read_json_dict, _remove_quiet, _restore_saved_config, _tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -36,6 +28,7 @@ _FAKE_TTS_SAVED: dict[str, Any] | None = None
 _FAKE_TTS_ORIG: dict[str, Any] | None = None
 _FAKE_TTS_PROCS: dict[int, subprocess.Popen[Any]] = {}
 _FAKE_TTS_STATE: dict[str, Any] = {}
+
 
 def fake_tts_state_path() -> str:
     return _tmp_state_path(_FAKE_TTS_NAME)
@@ -145,6 +138,7 @@ def _apply_fake_tts(mode: str) -> None:
     and the state file exists because a URP SNAPSHOT loop hangs the pipe.
     """
     from plugin.chatbot.sidebar_test_hooks import _require_debug
+
     _require_debug()
     if mode == "off":
         _clear_fake_tts_in_process()
@@ -157,31 +151,15 @@ def _apply_fake_tts(mode: str) -> None:
 
     with _FAKE_TTS_LOCK:
         if _FAKE_TTS_SAVED is None:
-            _FAKE_TTS_SAVED = {
-                "audio.tts_enabled": get_config("audio.tts_enabled"),
-                "audio.tts_provider": get_config("audio.tts_provider"),
-                "audio.tts_sentence_mode": get_config("audio.tts_sentence_mode"),
-            }
+            _FAKE_TTS_SAVED = {"audio.tts_enabled": get_config("audio.tts_enabled"), "audio.tts_provider": get_config("audio.tts_provider"), "audio.tts_sentence_mode": get_config("audio.tts_sentence_mode")}
 
-        save({
-            "audio.tts_enabled": True,
-            "audio.tts_provider": "system",
-            "audio.tts_sentence_mode": False,
-        })
+        save({"audio.tts_enabled": True, "audio.tts_provider": "system", "audio.tts_sentence_mode": False})
 
         _FAKE_TTS_MODE = mode
-        _FAKE_TTS_STATE = _fresh_or_update_fake_state(
-            _FAKE_TTS_STATE, mode, _FAKE_TTS_SAVED, speak_calls=0, speaking=False
-        )
+        _FAKE_TTS_STATE = _fresh_or_update_fake_state(_FAKE_TTS_STATE, mode, _FAKE_TTS_SAVED, speak_calls=0, speaking=False)
 
         if _FAKE_TTS_ORIG is None:
-            _FAKE_TTS_ORIG = {
-                "popen_for_speech": tts_service.popen_for_speech,
-                "which": tts_service.shutil.which,
-                "stop_speech": tts_service.stop_speech,
-                "speak_system": tts_service.speak_system,
-                "end_utterance": tts_service.end_utterance,
-            }
+            _FAKE_TTS_ORIG = {"popen_for_speech": tts_service.popen_for_speech, "which": tts_service.shutil.which, "stop_speech": tts_service.stop_speech, "speak_system": tts_service.speak_system, "end_utterance": tts_service.end_utterance}
 
         orig_popen_for_speech = _FAKE_TTS_ORIG["popen_for_speech"]
         orig_which = _FAKE_TTS_ORIG["which"]
@@ -190,6 +168,7 @@ def _apply_fake_tts(mode: str) -> None:
         orig_end_utterance = _FAKE_TTS_ORIG["end_utterance"]
 
         if not getattr(tts_service.popen_for_speech, "_writeragent_fake_tts", False):
+
             def fake_which(cmd: str, *args: Any, **kwargs: Any) -> str | None:
                 if _FAKE_TTS_MODE == "missing":
                     return None
@@ -200,9 +179,7 @@ def _apply_fake_tts(mode: str) -> None:
 
             setattr(fake_which, "_writeragent_fake_tts", True)
 
-            def fake_popen_for_speech(
-                cmd: list[str], cancel: Any, **kwargs: Any
-            ) -> subprocess.Popen[Any] | None:
+            def fake_popen_for_speech(cmd: list[str], cancel: Any, **kwargs: Any) -> subprocess.Popen[Any] | None:
                 if _FAKE_TTS_MODE == "missing":
                     target_name = str(cmd[0]) if cmd else "tts"
                     raise FileNotFoundError(errno.ENOENT, "No such file or directory", target_name)
@@ -288,6 +265,7 @@ def _apply_fake_tts(mode: str) -> None:
 
 def install_fake_tts(mode: str) -> None:
     from plugin.chatbot.sidebar_test_hooks import _local_or_op, _require_debug
+
     _require_debug()
     if mode not in ("hold", "crash", "missing"):
         raise ValueError(f"Invalid fake TTS mode: {mode}")
@@ -296,9 +274,9 @@ def install_fake_tts(mode: str) -> None:
 
 def clear_fake_tts() -> None:
     from plugin.chatbot.sidebar_test_hooks import _clear_fake, _require_debug
+
     _require_debug()
     _clear_fake("FAKE_TTS_OFF", _apply_fake_tts, read_fake_tts_state, fake_tts_state_path())
-
 
 
 @register_op_handler

@@ -47,9 +47,7 @@ except ImportError:
     from lint_thread_safety import is_blocking_marshal  # type: ignore
 
 # Operations that block the calling thread waiting for the UI/main thread or other locks
-BLOCKING_OPERATIONS = {
-    "main.call",
-}
+BLOCKING_OPERATIONS = {"main.call"}
 
 
 # Generic standard method names that should not be used as cross-module function edges
@@ -250,14 +248,7 @@ class DeadlockAnalyzer:
                 for callee, file_path, lineno in self.graph.get(curr, []):
                     if callee in BLOCKING_OPERATIONS:
                         loc = f"{file_path}:{lineno}" if file_path else "unknown"
-                        hazards.append(
-                            DeadlockHazard(
-                                entrypoint=entry,
-                                call_chain=path + [callee],
-                                blocking_op=callee,
-                                location=loc,
-                            )
-                        )
+                        hazards.append(DeadlockHazard(entrypoint=entry, call_chain=path + [callee], blocking_op=callee, location=loc))
                     else:
                         if callee in self.graph:
                             target = callee

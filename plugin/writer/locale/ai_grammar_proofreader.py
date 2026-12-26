@@ -43,39 +43,15 @@ from com.sun.star.linguistic2 import XProofreader, XSupportedLocales, XLinguServ
 from com.sun.star.text import XFlatParagraph
 
 from plugin.writer.locale import grammar_settings
-from plugin.writer.locale.grammar_ignore_rules import (
-    IgnoreSet,
-    canonical_rule_key,
-    ignore_rule_add,
-    ignore_rules_clear,
-)
-from plugin.writer.locale.grammar_proofread_cache import (
-    cache_get_sentence,
-    store_sentence_result,
-)
-from plugin.framework.grammar_rule_ids import (
-    GRAMMAR_REGISTRY_LOCALE_TAGS,
-    normalize_uno_locale_to_bcp47,
-)
+from plugin.writer.locale.grammar_ignore_rules import IgnoreSet, canonical_rule_key, ignore_rule_add, ignore_rules_clear
+from plugin.writer.locale.grammar_proofread_cache import cache_get_sentence, store_sentence_result
+from plugin.framework.grammar_rule_ids import GRAMMAR_REGISTRY_LOCALE_TAGS, normalize_uno_locale_to_bcp47
 from plugin.framework import i18n, uno_context
 from plugin.writer.locale import grammar_persistence, grammar_proofread_locale
-from plugin.writer.locale.grammar_proofread_locale import (
-    filter_sentence_spans_for_thresholds,
-    uno_locales_for_tags,
-)
+from plugin.writer.locale.grammar_proofread_locale import filter_sentence_spans_for_thresholds, uno_locales_for_tags
 from plugin.writer.locale.grammar_obs import get_grammar_status, slice_preview_debug
-from plugin.writer.locale.grammar_proofread_text import (
-    Utf16OffsetMap,
-    calculate_covered_span_end,
-    candidate_sentence_spans_for_proofreading,
-    reconcile_active_and_paragraph_spans,
-    resolve_work_spans,
-)
-from plugin.writer.locale.grammar_work_queue import (
-    enqueue_misses,
-    grammar_obs,
-    grammar_queue,
-)
+from plugin.writer.locale.grammar_proofread_text import Utf16OffsetMap, calculate_covered_span_end, candidate_sentence_spans_for_proofreading, reconcile_active_and_paragraph_spans, resolve_work_spans
+from plugin.writer.locale.grammar_work_queue import enqueue_misses, grammar_obs, grammar_queue
 from plugin.framework.queue_executor import main
 from plugin.framework.thread_guard import background_if_dummy_thread, guard_uno
 
@@ -183,9 +159,7 @@ def _resolve_proofread_writer_model(ctx: Any, doc_id: str, locale: Any) -> Any |
     desktop = uno_context.get_desktop(ctx)
     if desktop is None:
         return None
-    iterator = guard_uno(
-        ctx.ServiceManager.createInstanceWithContext("com.sun.star.linguistic2.ProofreadingIterator", ctx)
-    )
+    iterator = guard_uno(ctx.ServiceManager.createInstanceWithContext("com.sun.star.linguistic2.ProofreadingIterator", ctx))
     probe = _DocIdProbeParagraph(locale)
     for model in uno_context.iter_open_models(desktop):
         if not _is_text_document(model):
@@ -256,11 +230,7 @@ def _proofreading_markup_type() -> int:
     return _PROOFREADING_MARKUP_TYPE
 
 
-def _cached_errors_to_uno_tuple(
-    cached: tuple[dict[str, Any], ...],
-    doc_id: str,
-    u16_map: Utf16OffsetMap,
-) -> tuple[Any, ...]:
+def _cached_errors_to_uno_tuple(cached: tuple[dict[str, Any], ...], doc_id: str, u16_map: Utf16OffsetMap) -> tuple[Any, ...]:
     ignore_set = IgnoreSet.for_document(doc_id)
     markup_type = _proofreading_markup_type()
 
@@ -327,15 +297,7 @@ def _set_proofreading_end_positions(a_res: Any, py_pos: int, u16_map: Utf16Offse
     a_res.nBehindEndOfSentencePosition = u16_next
 
 
-def _create_empty_result(
-    proofreader: Any,
-    a_document_identifier: Any,
-    a_text: str,
-    a_locale: Any,
-    n_start_of_sentence_position: int,
-    n_suggested_behind_end_of_sentence_position: int,
-    u16_map: Utf16OffsetMap,
-) -> Any:
+def _create_empty_result(proofreader: Any, a_document_identifier: Any, a_text: str, a_locale: Any, n_start_of_sentence_position: int, n_suggested_behind_end_of_sentence_position: int, u16_map: Utf16OffsetMap) -> Any:
     """Initialize ProofreadingResult (sentence bounds aligned with Lightproof)."""
     a_res = cast("Any", uno.createUnoStruct("com.sun.star.linguistic2.ProofreadingResult"))
     a_res.aDocumentIdentifier = a_document_identifier
@@ -359,9 +321,7 @@ def _create_empty_result(
     return a_res
 
 
-def _apply_proofreading_end_positions(
-    a_res: Any, a_text: str, covered_end: int, u16_map: Utf16OffsetMap
-) -> None:
+def _apply_proofreading_end_positions(a_res: Any, a_text: str, covered_end: int, u16_map: Utf16OffsetMap) -> None:
     """Set traversal positions from the one-past-end of the span we actually checked (sentence-sized).
 
     Skips spaces after ``covered_end`` so Writer advances past inter-sentence whitespace.
@@ -370,9 +330,7 @@ def _apply_proofreading_end_positions(
     _set_proofreading_end_positions(a_res, n_next, u16_map)
 
 
-def classify_errors_against_window(
-    errors: Sequence[dict[str, Any]], n_start: int, n_behind: int
-) -> dict[str, Any]:
+def classify_errors_against_window(errors: Sequence[dict[str, Any]], n_start: int, n_behind: int) -> dict[str, Any]:
     """Count returned errors fully inside / before / after / straddling ``[n_start, n_behind)``.
 
     Writer honors ``aErrors`` outside that window; this is debug observation
@@ -391,27 +349,10 @@ def classify_errors_against_window(
             after += 1
         else:
             straddle += 1
-    return {
-        "in_window": in_w,
-        "before_window": before,
-        "after_window": after,
-        "straddle": straddle,
-    }
+    return {"in_window": in_w, "before_window": before, "after_window": after, "straddle": straddle}
 
 
-def _obs_result_window(
-    doc_id: str,
-    loc_key: str,
-    a_res: Any,
-    combined_errors: Sequence[dict[str, Any]],
-    *,
-    paragraph_span_count: int,
-    active_span_count: int,
-    uncached_active_count: int,
-    source: str,
-    py_start: int,
-    py_behind: int,
-) -> None:
+def _obs_result_window(doc_id: str, loc_key: str, a_res: Any, combined_errors: Sequence[dict[str, Any]], *, paragraph_span_count: int, active_span_count: int, uncached_active_count: int, source: str, py_start: int, py_behind: int) -> None:
     """Emit final ``do_proofreading_result_window`` after cache / Harper / enqueue.
 
     ``n_errors`` is the Python list we built; ``n_aErrors`` is ``len(a_res.aErrors)``
@@ -443,9 +384,7 @@ def _obs_result_window(
     grammar_obs("do_proofreading_result_window", **fields)
 
 
-def _append_shifted_errors(
-    errors: Iterable[dict[str, Any]], sent_start: int, combined_errors: list[dict[str, Any]]
-) -> None:
+def _append_shifted_errors(errors: Iterable[dict[str, Any]], sent_start: int, combined_errors: list[dict[str, Any]]) -> None:
     for err_item in errors:
         adj = dict(err_item)
         adj["n_error_start"] = sent_start + err_item.get("n_error_start", 0)
@@ -570,15 +509,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
     def getLocales(self) -> tuple[Any, ...]:
         return self._locales
 
-    def _check_enabled_and_locale(
-        self,
-        a_doc_id: str,
-        a_text: str,
-        a_locale: Any,
-        n_start: int,
-        n_suggested_end: int,
-        profile: grammar_settings.GrammarProfile,
-    ) -> str | None:
+    def _check_enabled_and_locale(self, a_doc_id: str, a_text: str, a_locale: Any, n_start: int, n_suggested_end: int, profile: grammar_settings.GrammarProfile) -> str | None:
         """Return BCP47 locale if grammar checking is enabled and locale is supported, else None."""
         if profile.always_enabled:
             loc_raw = a_locale.Language
@@ -600,24 +531,14 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
         grammar_obs("do_proofreading_entry", doc_id=a_doc_id, len_aText=len(a_text), n_start_lo=n_start, n_suggested_behind_end=n_suggested_end, grammar_bcp47=grammar_bcp47, locale_raw=loc_raw, text_preview=slice_preview_debug(a_text))
         return grammar_bcp47
 
-    def _process_cache_hits(
-        self,
-        a_doc_id: str,
-        loc_key: str,
-        work_spans: list[tuple[int, int, str]],
-        checker_identity: str,
-    ) -> tuple[list[dict[str, Any]], list[tuple[int, int, str]]]:
+    def _process_cache_hits(self, a_doc_id: str, loc_key: str, work_spans: list[tuple[int, int, str]], checker_identity: str) -> tuple[list[dict[str, Any]], list[tuple[int, int, str]]]:
         """Check cache for spans; return (combined_errors, uncached_spans)."""
         combined_errors: list[dict[str, Any]] = []
         uncached_spans: list[tuple[int, int, str]] = []
         is_llm = checker_identity.startswith("llm:")
         max_chars = grammar_proofread_locale.grammar_max_chars() if is_llm else 0
         for sent_start, sent_end, sent_text in work_spans:
-            lookup_text = (
-                grammar_proofread_locale.checked_grammar_text(sent_text, max_chars)
-                if is_llm
-                else sent_text
-            )
+            lookup_text = grammar_proofread_locale.checked_grammar_text(sent_text, max_chars) if is_llm else sent_text
             cached = cache_get_sentence(loc_key, lookup_text, doc_id=a_doc_id, checker_identity=checker_identity)
             grammar_obs("do_proofreading_sentence_cache", doc_id=a_doc_id, sent_start=sent_start, sent_len=len(sent_text), cache_hit=cached is not None, sent_preview=slice_preview_debug(sent_text, 48))
             if cached is None:
@@ -626,14 +547,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
             _append_shifted_errors(cached, sent_start, combined_errors)
         return combined_errors, uncached_spans
 
-    def _try_harper_fast_path(
-        self,
-        a_doc_id: str,
-        loc_key: str,
-        uncached_spans: list[tuple[int, int, str]],
-        combined_errors: list[dict[str, Any]],
-        checker_identity: str,
-    ) -> None:
+    def _try_harper_fast_path(self, a_doc_id: str, loc_key: str, uncached_spans: list[tuple[int, int, str]], combined_errors: list[dict[str, Any]], checker_identity: str) -> None:
         """If this is Harper, lint ready process now or kick one ensure."""
         if not uncached_spans:
             return
@@ -654,15 +568,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                 return
             get_grammar_status().request(sent_text, result="Harper check", routine=True)
             errors = res.get("errors", [])
-            active_errors = store_sentence_result(
-                self.ctx,
-                a_doc_id,
-                loc_key,
-                sent_text,
-                errors,
-                checker_identity,
-                ignore_set=ignore_set,
-            )
+            active_errors = store_sentence_result(self.ctx, a_doc_id, loc_key, sent_text, errors, checker_identity, ignore_set=ignore_set)
             issue_count += len(active_errors)
             _append_shifted_errors(active_errors, sent_start, combined_errors)
         if uncached_spans[-1][2]:
@@ -692,9 +598,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                 self._ensure_document_bound(aDocumentIdentifier, aLocale)
 
                 profile = self._resolved_profile()
-                loc_key = self._check_enabled_and_locale(
-                    aDocumentIdentifier, aText, aLocale, py_start, py_suggested_end, profile
-                )
+                loc_key = self._check_enabled_and_locale(aDocumentIdentifier, aText, aLocale, py_start, py_suggested_end, profile)
                 if not loc_key:
                     return a_res
 
@@ -712,27 +616,9 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                     self._last_split = (split_key, paragraph_spans)
 
                 # 2. Active window: overlap-filter those spans (n_start==0 keeps all).
-                active_spans = resolve_work_spans(
-                    aDocumentIdentifier,
-                    loc_key,
-                    aText,
-                    py_start,
-                    py_suggested_end,
-                    paragraph_spans,
-                )
+                active_spans = resolve_work_spans(aDocumentIdentifier, loc_key, aText, py_start, py_suggested_end, paragraph_spans)
                 if not active_spans:
-                    _obs_result_window(
-                        aDocumentIdentifier,
-                        loc_key,
-                        a_res,
-                        (),
-                        paragraph_span_count=len(paragraph_spans),
-                        active_span_count=0,
-                        uncached_active_count=0,
-                        source="no_active_spans",
-                        py_start=py_start,
-                        py_behind=py_suggested_end,
-                    )
+                    _obs_result_window(aDocumentIdentifier, loc_key, a_res, (), paragraph_span_count=len(paragraph_spans), active_span_count=0, uncached_active_count=0, source="no_active_spans", py_start=py_start, py_behind=py_suggested_end)
                     return a_res
 
                 # We set the covered end to the end of the active spans we are checking
@@ -756,17 +642,11 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                 #    now-warm cache (Writer honors aErrors outside the active window).
                 is_harper = provider == "harper"
                 cache_spans = active_spans if is_harper else paragraph_spans
-                combined_errors, uncached_cache_spans = self._process_cache_hits(
-                    aDocumentIdentifier, loc_key, cache_spans, checker_identity
-                )
+                combined_errors, uncached_cache_spans = self._process_cache_hits(aDocumentIdentifier, loc_key, cache_spans, checker_identity)
 
                 # 4. Uncached work is only the active window. Harper already looked
                 #    up active_spans; queued providers intersect paragraph misses.
-                uncached_active_spans = (
-                    uncached_cache_spans
-                    if is_harper
-                    else reconcile_active_and_paragraph_spans(active_spans, uncached_cache_spans)
-                )
+                uncached_active_spans = uncached_cache_spans if is_harper else reconcile_active_and_paragraph_spans(active_spans, uncached_cache_spans)
 
                 # The result-window obs runs after Harper (or enqueue) has built the list
                 # this call returns, so n_errors matches aErrors.
@@ -776,15 +656,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                 else:
                     cached_ct = len(active_spans) - len(uncached_active_spans)
                     miss_reason = "partial_miss" if cached_ct > 0 else "all_uncached"
-                    grammar_obs(
-                        "do_proofreading_cache_partial_hit",
-                        doc_id=aDocumentIdentifier,
-                        grammar_bcp47=loc_key,
-                        cached_count=cached_ct,
-                        uncached_count=len(uncached_active_spans),
-                        cache_error_count=len(combined_errors),
-                        miss_reason=miss_reason,
-                    )
+                    grammar_obs("do_proofreading_cache_partial_hit", doc_id=aDocumentIdentifier, grammar_bcp47=loc_key, cached_count=cached_ct, uncached_count=len(uncached_active_spans), cache_error_count=len(combined_errors), miss_reason=miss_reason)
                     if is_harper:
                         self._try_harper_fast_path(aDocumentIdentifier, loc_key, uncached_active_spans, combined_errors, checker_identity)
                         result_source = "harper_fast"
@@ -796,18 +668,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
                 if combined_errors:
                     a_res.aErrors = _cached_errors_to_uno_tuple(tuple(combined_errors), aDocumentIdentifier, u16_map)
 
-                _obs_result_window(
-                    aDocumentIdentifier,
-                    loc_key,
-                    a_res,
-                    combined_errors,
-                    paragraph_span_count=len(paragraph_spans),
-                    active_span_count=len(active_spans),
-                    uncached_active_count=len(uncached_active_spans),
-                    source=result_source,
-                    py_start=py_start,
-                    py_behind=covered_end,
-                )
+                _obs_result_window(aDocumentIdentifier, loc_key, a_res, combined_errors, paragraph_span_count=len(paragraph_spans), active_span_count=len(active_spans), uncached_active_count=len(uncached_active_spans), source=result_source, py_start=py_start, py_behind=covered_end)
                 return a_res
 
             except Exception as e:
@@ -843,10 +704,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
 
     def ignoreRule(self, aRuleIdentifier: str, aLocale: Any) -> None:
         del aLocale
-        self._run_doc_op(
-            "ignoreRule",
-            lambda doc_id: main.run(_ignore_rule_on_main, doc_id, aRuleIdentifier),
-        )
+        self._run_doc_op("ignoreRule", lambda doc_id: main.run(_ignore_rule_on_main, doc_id, aRuleIdentifier))
 
     def resetIgnoreRules(self) -> None:
         def _action(doc_id: str) -> None:

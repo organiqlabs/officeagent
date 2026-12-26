@@ -15,6 +15,7 @@ Usage:
   .venv/bin/python scripts/eval_2_draw_oracle.py path/to/runs/<stamp>/
   .venv/bin/python scripts/eval_2_headed.py --task draw-primary --score path/to/final_drawing.odg
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,15 +40,7 @@ _DRAW_CAPTION = f"{{{_DRAW_NS}}}caption"
 _DRAW_CONNECTOR = f"{{{_DRAW_NS}}}connector"
 _DRAW_LINE = f"{{{_DRAW_NS}}}line"
 _DRAW_POLYLINE = f"{{{_DRAW_NS}}}polyline"
-_NODE_TAGS = {
-    _DRAW_FRAME,
-    _DRAW_CUSTOM,
-    _DRAW_RECT,
-    _DRAW_ELLIPSE,
-    _DRAW_CIRCLE,
-    _DRAW_POLYGON,
-    _DRAW_CAPTION,
-}
+_NODE_TAGS = {_DRAW_FRAME, _DRAW_CUSTOM, _DRAW_RECT, _DRAW_ELLIPSE, _DRAW_CIRCLE, _DRAW_POLYGON, _DRAW_CAPTION}
 _CONNECTOR_TAGS = {_DRAW_CONNECTOR, _DRAW_LINE, _DRAW_POLYLINE}
 # Title-only husk is one labeled box. A real process map needs several nodes.
 _MIN_LABELED_SHAPES = 6
@@ -55,40 +48,21 @@ _MIN_CONNECTORS = 2
 _MIN_LABELED_CHARS = 80
 _TITLE_ONLY = re.compile(r"^process\s+flow\s+map$", re.I)
 
-_HUSK_RE = re.compile(
-    r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)",
-    re.IGNORECASE,
-)
+_HUSK_RE = re.compile(r"(?:#DIV/0!|Err:507|\bError:|_deal_|DEAL_|PYTHONFUNCTION)", re.IGNORECASE)
 _CLEARBEND_RE = re.compile(r"clearbend", re.I)
 _AUTOMATION_RE = re.compile(r"automation|automated|conveyable", re.I)
 _MANUAL_RE = re.compile(r"\bmanual\b|non[\s\-]*conveyable|incompatible", re.I)
-_DECISION_RE = re.compile(
-    r"decision|classif|compatib|separat(?:e|ion)|routing\s+of\s+items",
-    re.I,
-)
+_DECISION_RE = re.compile(r"decision|classif|compatib|separat(?:e|ion)|routing\s+of\s+items", re.I)
 _SCAN_RE = re.compile(r"\bscan(?:ning|ned)?\b|barcode|ocr|\brfid\b", re.I)
 _SORT_RE = re.compile(r"\bsort(?:ing)?\b|divert|auto\s+rout", re.I)
-_FAILURE_RE = re.compile(
-    r"fail(?:ure)?|\bjam\b|no[\s\-]*read|reject|out[\s\-]*of[\s\-]*spec|exception",
-    re.I,
-)
+_FAILURE_RE = re.compile(r"fail(?:ure)?|\bjam\b|no[\s\-]*read|reject|out[\s\-]*of[\s\-]*spec|exception", re.I)
 _RECEIVE_RE = re.compile(r"receiv|unload|induct|inbound|\bloading\b", re.I)
 _START_END_RE = re.compile(r"\bstart\b|\bend\b|dispatch|outbound|load[\s\-]*out", re.I)
-_REWORK_RE = re.compile(
-    r"rework|relabel|repack|reweigh|redimension|rescan|recode|triage",
-    re.I,
-)
+_REWORK_RE = re.compile(r"rework|relabel|repack|reweigh|redimension|rescan|recode|triage", re.I)
 
 # Word/LO often emit U+2011 (non-breaking hyphen). Fold those to ASCII
 # before identity searches so Clearbend / non-conveyable still match.
-_HYPHEN_LIKE_TO_ASCII = str.maketrans({
-    "\u2010": "-",
-    "\u2011": "-",
-    "\u2012": "-",
-    "\u2212": "-",
-    "\u00a0": " ",
-    "\u202f": " ",
-})
+_HYPHEN_LIKE_TO_ASCII = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2212": "-", "\u00a0": " ", "\u202f": " "})
 
 
 def normalize_hyphen_like(text: str) -> str:
@@ -149,31 +123,17 @@ def read_odg_drawing(path: Path) -> DrawExtract:
             parts.append(stripped)
         elif stripped:
             parts.append(stripped)
-    return DrawExtract(
-        frames=frames,
-        labeled_shapes=labeled,
-        connector_count=connectors,
-        labeled_chars=labeled_chars,
-        text="\n".join(parts),
-    )
+    return DrawExtract(frames=frames, labeled_shapes=labeled, connector_count=connectors, labeled_chars=labeled_chars, text="\n".join(parts))
 
 
 def resolve_draw_artifact(artifact: Path) -> Path | None:
     """Pick the Draw canvas from a file or trial directory."""
     artifact = artifact.expanduser()
     if artifact.is_dir():
-        return _first_existing(
-            artifact / "final_drawing.odg",
-            artifact / DRAW_PRIMARY_ODG_NAME,
-            *sorted(artifact.glob("*.odg")),
-        )
+        return _first_existing(artifact / "final_drawing.odg", artifact / DRAW_PRIMARY_ODG_NAME, *sorted(artifact.glob("*.odg")))
     if artifact.suffix.lower() == ".odg":
         return artifact if artifact.is_file() else None
-    return _first_existing(
-        artifact.with_name("final_drawing.odg"),
-        artifact.with_name(DRAW_PRIMARY_ODG_NAME),
-        *sorted(artifact.parent.glob("*.odg")),
-    )
+    return _first_existing(artifact.with_name("final_drawing.odg"), artifact.with_name(DRAW_PRIMARY_ODG_NAME), *sorted(artifact.parent.glob("*.odg")))
 
 
 def _first_existing(*candidates: Path) -> Path | None:
@@ -188,33 +148,18 @@ def _first_existing(*candidates: Path) -> Path | None:
     return None
 
 
-def score_drawing(
-    text: str,
-    *,
-    labeled_shapes: int,
-    connector_count: int,
-    labeled_chars: int,
-) -> OracleResult:
+def score_drawing(text: str, *, labeled_shapes: int, connector_count: int, labeled_chars: int) -> OracleResult:
     """Apply soft fail-closed checks to extracted Draw text + counts."""
     failures: list[str] = []
     body = normalize_hyphen_like(text)
     if not body.strip():
         failures.append("drawing has no labeled shapes")
     if labeled_shapes < _MIN_LABELED_SHAPES:
-        failures.append(
-            f"labeled shapes {labeled_shapes} < {_MIN_LABELED_SHAPES} "
-            "(title-only / Ready-empty husk)"
-        )
+        failures.append(f"labeled shapes {labeled_shapes} < {_MIN_LABELED_SHAPES} (title-only / Ready-empty husk)")
     if labeled_chars < _MIN_LABELED_CHARS:
-        failures.append(
-            f"labeled chars {labeled_chars} < {_MIN_LABELED_CHARS} "
-            "(too thin to count as a process map)"
-        )
+        failures.append(f"labeled chars {labeled_chars} < {_MIN_LABELED_CHARS} (too thin to count as a process map)")
     if connector_count < _MIN_CONNECTORS:
-        failures.append(
-            f"connectors {connector_count} < {_MIN_CONNECTORS} "
-            "(need flow links, not orphan boxes)"
-        )
+        failures.append(f"connectors {connector_count} < {_MIN_CONNECTORS} (need flow links, not orphan boxes)")
     if _HUSK_RE.search(body):
         failures.append("body contains Error:/husk residue")
     if not _CLEARBEND_RE.search(body):
@@ -237,13 +182,7 @@ def score_drawing(
         failures.append("missing start / end / dispatch")
     if not _REWORK_RE.search(body):
         failures.append("missing manual triage / rework")
-    return OracleResult(
-        passed=not failures,
-        failures=failures,
-        labeled_shapes=labeled_shapes,
-        connector_count=connector_count,
-        labeled_chars=labeled_chars,
-    )
+    return OracleResult(passed=not failures, failures=failures, labeled_shapes=labeled_shapes, connector_count=connector_count, labeled_chars=labeled_chars)
 
 
 def score_artifact(path: Path | str) -> OracleResult:
@@ -251,32 +190,17 @@ def score_artifact(path: Path | str) -> OracleResult:
     if not drawing.is_file():
         return OracleResult(passed=False, failures=[f"drawing not found: {drawing}"])
     if drawing.suffix.lower() != ".odg":
-        return OracleResult(
-            passed=False,
-            failures=[f"Draw deliverable required (.odg), not {drawing.suffix}"],
-        )
+        return OracleResult(passed=False, failures=[f"Draw deliverable required (.odg), not {drawing.suffix}"])
     try:
         extract = read_odg_drawing(drawing)
     except Exception as exc:
         return OracleResult(passed=False, failures=[f"cannot read drawing: {exc}"])
-    return score_drawing(
-        extract.text,
-        labeled_shapes=extract.labeled_shapes,
-        connector_count=extract.connector_count,
-        labeled_chars=extract.labeled_chars,
-    )
+    return score_drawing(extract.text, labeled_shapes=extract.labeled_shapes, connector_count=extract.connector_count, labeled_chars=extract.labeled_chars)
 
 
 def format_result(result: OracleResult) -> str:
     status = "PASS" if result.passed else "FAIL"
-    lines = [
-        status,
-        (
-            f"  labeled_shapes: {result.labeled_shapes}  "
-            f"connectors: {result.connector_count}  "
-            f"labeled_chars: {result.labeled_chars}"
-        ),
-    ]
+    lines = [status, (f"  labeled_shapes: {result.labeled_shapes}  connectors: {result.connector_count}  labeled_chars: {result.labeled_chars}")]
     for item in result.failures:
         lines.append(f"  - {item}")
     return "\n".join(lines)
@@ -284,19 +208,12 @@ def format_result(result: OracleResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "artifact",
-        type=Path,
-        help="Saved drawing (.odg) or trial directory",
-    )
+    parser.add_argument("artifact", type=Path, help="Saved drawing (.odg) or trial directory")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args(argv)
     drawing = resolve_draw_artifact(args.artifact)
     if drawing is None:
-        result = OracleResult(
-            passed=False,
-            failures=[f"need a Draw .odg (artifact={args.artifact})"],
-        )
+        result = OracleResult(passed=False, failures=[f"need a Draw .odg (artifact={args.artifact})"])
     else:
         result = score_artifact(drawing)
     if args.json:

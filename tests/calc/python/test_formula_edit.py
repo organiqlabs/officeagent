@@ -116,108 +116,23 @@ def test_non_python_returns_none():
             "import pandas as pd\nimport numpy as np\nresult = 1",
             id="issue_shape_keeps_prefix_and_suffix",
         ),
-        pytest.param(
-            '=PY("x = ""a\\nb""\\nresult = x")',
-            '=PY("x = ""a\\nb""\nresult = x")',
-            'x = "a\\nb"\nresult = x',
-            id="string_escape_kept",
-        ),
-        pytest.param(
-            '=PY("# total\\nresult = 6 * 7")',
-            '=PY("# total\nresult = 6 * 7")',
-            "# total\nresult = 6 * 7",
-            id="comment_first_repaired",
-        ),
-        pytest.param(
-            '=PY("x = ""a\\nb""\nresult = x")',
-            '=PY("x = ""a\\nb""\nresult = x")',
-            'x = "a\\nb"\nresult = x',
-            id="valid_multiline_with_string_escape_unchanged",
-        ),
-        pytest.param(
-            '=PY("result = ""\\n"".join([""a"",""b""])")',
-            '=PY("result = ""\\n"".join([""a"",""b""])")',
-            'result = "\\n".join(["a","b"])',
-            id="single_line_string_escape_unchanged",
-        ),
-        pytest.param(
-            '=PY("for v in data:\\n    total += v\\nresult = total")',
-            '=PY("for v in data:\n    total += v\nresult = total")',
-            "for v in data:\n    total += v\nresult = total",
-            id="for_loop_repaired",
-        ),
-        pytest.param(
-            '=PY("x = 1\\n\\tresult = x")',
-            '=PY("x = 1\\n\\tresult = x")',
-            None,
-            id="unparseable_after_repair_unchanged",
-        ),
-        pytest.param(
-            '=PY("p = ""C:\\notes""\\nresult = p")',
-            '=PY("p = ""C:\\notes""\nresult = p")',
-            'p = "C:\\notes"\nresult = p',
-            id="string_drive_path_kept",
-        ),
-        pytest.param(
-            '=CONCAT("a\\nb")',
-            '=CONCAT("a\\nb")',
-            None,
-            id="non_py_unchanged",
-        ),
-        pytest.param(
-            '=PY(sp.prime(100))',
-            '=PY(sp.prime(100))',
-            None,
-            id="unquoted_py_unchanged",
-        ),
-        pytest.param(
-            '=PY(CONCAT("x = 1\\nresult = x"))',
-            '=PY(CONCAT("x = 1\\nresult = x"))',
-            None,
-            id="unquoted_py_with_backslash_n_unchanged",
-        ),
-        pytest.param(
-            '=PY($A$1; C1:C10)',
-            '=PY($A$1; C1:C10)',
-            None,
-            id="cell_ref_unchanged",
-        ),
-        pytest.param(
-            '=PY(A1;"a\\nb")',
-            '=PY(A1;"a\\nb")',
-            None,
-            id="cell_ref_with_backslash_n_unchanged",
-        ),
-        pytest.param(
-            '=PY("result = 1  # a\\nb")',
-            '=PY("result = 1  # a\nb")',
-            "result = 1  # a\nb",
-            id="trailing_comment_backslash_n_accepted_tradeoff",
-        ),
-        pytest.param(
-            '=PY("result = 1  # C:\\new")',
-            '=PY("result = 1  # C:\\new")',
-            "result = 1  # C:\\new",
-            id="comment_drive_path_kept",
-        ),
-        pytest.param(
-            '=PY("# C:\\names\\nresult = 1")',
-            '=PY("# C:\\names\nresult = 1")',
-            "# C:\\names\nresult = 1",
-            id="comment_drive_path_before_line_break",
-        ),
-        pytest.param(
-            '=PY("result = 1  # C:\\names\\nresult = result + 1")',
-            '=PY("result = 1  # C:\\names\nresult = result + 1")',
-            "result = 1  # C:\\names\nresult = result + 1",
-            id="trailing_comment_drive_path_before_line_break",
-        ),
-        pytest.param(
-            f'=PY("x = \'{"a" * 600}\'\\ny = \'{"b" * 600}\'\\nresult = len(x) + len(y)")',
-            f'=PY("x = \'{"a" * 600}\'\n"&"y = \'{"b" * 600}\'\nresult = len(x) + len(y)")',
-            f"x = '{'a' * 600}'\ny = '{'b' * 600}'\nresult = len(x) + len(y)",
-            id="long_code_repaired_and_split",
-        ),
+        pytest.param('=PY("x = ""a\\nb""\\nresult = x")', '=PY("x = ""a\\nb""\nresult = x")', 'x = "a\\nb"\nresult = x', id="string_escape_kept"),
+        pytest.param('=PY("# total\\nresult = 6 * 7")', '=PY("# total\nresult = 6 * 7")', "# total\nresult = 6 * 7", id="comment_first_repaired"),
+        pytest.param('=PY("x = ""a\\nb""\nresult = x")', '=PY("x = ""a\\nb""\nresult = x")', 'x = "a\\nb"\nresult = x', id="valid_multiline_with_string_escape_unchanged"),
+        pytest.param('=PY("result = ""\\n"".join([""a"",""b""])")', '=PY("result = ""\\n"".join([""a"",""b""])")', 'result = "\\n".join(["a","b"])', id="single_line_string_escape_unchanged"),
+        pytest.param('=PY("for v in data:\\n    total += v\\nresult = total")', '=PY("for v in data:\n    total += v\nresult = total")', "for v in data:\n    total += v\nresult = total", id="for_loop_repaired"),
+        pytest.param('=PY("x = 1\\n\\tresult = x")', '=PY("x = 1\\n\\tresult = x")', None, id="unparseable_after_repair_unchanged"),
+        pytest.param('=PY("p = ""C:\\notes""\\nresult = p")', '=PY("p = ""C:\\notes""\nresult = p")', 'p = "C:\\notes"\nresult = p', id="string_drive_path_kept"),
+        pytest.param('=CONCAT("a\\nb")', '=CONCAT("a\\nb")', None, id="non_py_unchanged"),
+        pytest.param("=PY(sp.prime(100))", "=PY(sp.prime(100))", None, id="unquoted_py_unchanged"),
+        pytest.param('=PY(CONCAT("x = 1\\nresult = x"))', '=PY(CONCAT("x = 1\\nresult = x"))', None, id="unquoted_py_with_backslash_n_unchanged"),
+        pytest.param("=PY($A$1; C1:C10)", "=PY($A$1; C1:C10)", None, id="cell_ref_unchanged"),
+        pytest.param('=PY(A1;"a\\nb")', '=PY(A1;"a\\nb")', None, id="cell_ref_with_backslash_n_unchanged"),
+        pytest.param('=PY("result = 1  # a\\nb")', '=PY("result = 1  # a\nb")', "result = 1  # a\nb", id="trailing_comment_backslash_n_accepted_tradeoff"),
+        pytest.param('=PY("result = 1  # C:\\new")', '=PY("result = 1  # C:\\new")', "result = 1  # C:\\new", id="comment_drive_path_kept"),
+        pytest.param('=PY("# C:\\names\\nresult = 1")', '=PY("# C:\\names\nresult = 1")', "# C:\\names\nresult = 1", id="comment_drive_path_before_line_break"),
+        pytest.param('=PY("result = 1  # C:\\names\\nresult = result + 1")', '=PY("result = 1  # C:\\names\nresult = result + 1")', "result = 1  # C:\\names\nresult = result + 1", id="trailing_comment_drive_path_before_line_break"),
+        pytest.param(f"=PY(\"x = '{'a' * 600}'\\ny = '{'b' * 600}'\\nresult = len(x) + len(y)\")", f"=PY(\"x = '{'a' * 600}'\n\"&\"y = '{'b' * 600}'\nresult = len(x) + len(y)\")", f"x = '{'a' * 600}'\ny = '{'b' * 600}'\nresult = len(x) + len(y)", id="long_code_repaired_and_split"),
     ],
 )
 def test_repair_py_code_newlines(formula: str, expected_formula: str, expected_code: str | None) -> None:
@@ -244,7 +159,7 @@ def test_py_code_arg_is_cell_ref():
     assert py_code_arg_is_cell_ref("A1:B10") is False
     assert py_code_arg_is_cell_ref("A1+B1") is False
     assert py_code_arg_is_cell_ref("sp.prime(100)") is False
-    assert py_code_arg_is_cell_ref('result = 1') is False
+    assert py_code_arg_is_cell_ref("result = 1") is False
     assert py_code_arg_is_cell_ref("np.sum(data)") is False
     assert py_code_arg_is_cell_ref("") is False
     assert py_code_arg_is_cell_ref("Missing.A1") is True
@@ -302,10 +217,7 @@ def test_parse_sheet_qualified_and_two_range_code_refs():
     assert py_code_arg_is_cell_ref(quoted.code)
     two = PyFormula.parse("=PY($A$1; B1:B10; C1:C10)")
     assert two is not None
-    assert parse_data_binding_text(format_data_binding_display(two.data_suffix)) == [
-        "B1:B10",
-        "C1:C10",
-    ]
+    assert parse_data_binding_text(format_data_binding_display(two.data_suffix)) == ["B1:B10", "C1:C10"]
 
 
 def test_normalize_array_and_no_equals():
@@ -442,7 +354,7 @@ def test_format_py_and_excel_data_range_real_sheets():
         ";A1-B1-Code.C1)",
         ";ABS(A1)-Code.B1)",
         ";ABS(A1-B1)&Code.C1)",
-        ";\"a&b\"&Code.A1)",
+        ';"a&b"&Code.A1)',
         ";\"x\"&'My Sheet'.A1)",
         ";Code.A1:A9*2)",
         ";;A1)",
@@ -462,16 +374,7 @@ def test_data_args_survive_a_rebuild_unchanged(suffix):
 
 @pytest.mark.parametrize(
     ("typed", "expected"),
-    [
-        ("Budget (2).A1:B2", "'Budget (2)'.A1:B2"),
-        ("My-Sheet.A:B", "'My-Sheet'.A:B"),
-        ("2024-Budget.A1", "'2024-Budget'.A1"),
-        ("P&L.A1:B2", "'P&L'.A1:B2"),
-        ("P&L!A1", "'P&L'.A1"),
-        ("R&D.A1", "'R&D'.A1"),
-        ("My Sheet.Total", "'My Sheet'.Total"),
-        ("My Sheet.Umsätze", "'My Sheet'.Umsätze"),
-    ],
+    [("Budget (2).A1:B2", "'Budget (2)'.A1:B2"), ("My-Sheet.A:B", "'My-Sheet'.A:B"), ("2024-Budget.A1", "'2024-Budget'.A1"), ("P&L.A1:B2", "'P&L'.A1:B2"), ("P&L!A1", "'P&L'.A1"), ("R&D.A1", "'R&D'.A1"), ("My Sheet.Total", "'My Sheet'.Total"), ("My Sheet.Umsätze", "'My Sheet'.Umsätze")],
 )
 def test_typed_sheet_name_is_still_quoted(typed, expected):
     assert format_py_data_range(typed) == expected
@@ -512,7 +415,7 @@ def test_calc_escape_preserves_hand_written_code():
 
 def test_normalize_curly_quotes_around_code_string():
     """Smart quotes around the PY code arg become ASCII before parse."""
-    formula = '=PY(\u201cresult = 1\u201d)'
+    formula = "=PY(\u201cresult = 1\u201d)"
     normalized = normalize_formula_string(formula)
     assert '"' in normalized
     assert "\u201c" not in normalized and "\u201d" not in normalized
@@ -525,10 +428,10 @@ def test_normalize_keeps_curly_quotes_in_code_payload():
     formula = '=PY("print(\u201chi\u201d)")'
     assert normalize_formula_string(formula) == formula
     parts = PyFormula.parse(formula)
-    assert parts is not None and parts.code == 'print(\u201chi\u201d)'
+    assert parts is not None and parts.code == "print(\u201chi\u201d)"
     parts2 = PyFormula.parse('=PY("x = \u2018a\u2019")')
     assert parts2 is not None and parts2.code == "x = \u2018a\u2019"
-    parts3 = PyFormula.parse('=PY(\u201cx\u201d; A1)')
+    parts3 = PyFormula.parse("=PY(\u201cx\u201d; A1)")
     assert parts3 is not None and parts3.code == "x" and "A1" in parts3.data_suffix
 
 
@@ -583,9 +486,9 @@ def test_assemble_python_formula():
         pytest.param("a" * 1022, id="exact_1022"),
         pytest.param("a" * 1023, id="just_over_1023"),
         pytest.param('\tline = "hello"\n' * 325, id="multiline_quotes_tabs_5200"),
-        pytest.param("a" * 1021 + "\U0001F600" + "b" * 10, id="emoji_at_cut"),
+        pytest.param("a" * 1021 + "\U0001f600" + "b" * 10, id="emoji_at_cut"),
         pytest.param("a" * 1021 + '""' + "b" * 5, id="quotes_at_cut"),
-        pytest.param("\U0001F600" * 1500, id="emoji_1500"),
+        pytest.param("\U0001f600" * 1500, id="emoji_1500"),
     ],
 )
 def test_joined_literals_round_trip(code: str) -> None:
@@ -640,7 +543,7 @@ def test_normalize_keeps_curly_quotes_in_every_literal() -> None:
     assert normalize_formula_string(raw) == raw
     parsed = PyFormula.parse(raw)
     assert parsed is not None
-    assert parsed.code == 'aprint(\u201chi\u201d)'
+    assert parsed.code == "aprint(\u201chi\u201d)"
 
 
 def test_split_long_py_code() -> None:
@@ -660,12 +563,7 @@ def test_split_long_py_code() -> None:
     no_eq_parsed = PyFormula.parse(no_eq)
     assert no_eq_parsed is not None and no_eq_parsed.code == long_code
 
-    for unchanged in (
-        '=PY("x = 1"; A1)',
-        "=SUM(A1)",
-        "=PY($A$1;B1)",
-        "=PY(sp.prime(100))",
-    ):
+    for unchanged in ('=PY("x = 1"; A1)', "=SUM(A1)", "=PY($A$1;B1)", "=PY(sp.prime(100))"):
         assert split_long_py_code(unchanged) == unchanged
 
 
@@ -683,21 +581,13 @@ def test_dollar_sign_preserved_in_data_args():
 
     parts = PyFormula.parse('=PY("x = 1";$A$1:$B$5)')
     assert parts is not None
-    saved = build_editor_formula_save(
-        parsed_parts=parts,
-        new_code="x = 2",
-        data_binding_text="$A$1:$B$5",
-    )
+    saved = build_editor_formula_save(parsed_parts=parts, new_code="x = 2", data_binding_text="$A$1:$B$5")
     assert saved == '=PY("x = 2";$A$1:$B$5)'
 
 
 def test_rebuild_preserves_prefix():
     """Existing PYTHON, lowercase py, or OriginalName prefixes are kept."""
-    cases = (
-        '=PYTHON("x = 1")',
-        '=py("x = 1")',
-        '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("x = 1")',
-    )
+    cases = ('=PYTHON("x = 1")', '=py("x = 1")', '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON("x = 1")')
     for orig in cases:
         parts = PyFormula.parse(orig)
         assert parts is not None
@@ -709,7 +599,7 @@ def test_rebuild_preserves_prefix():
 
 def test_long_multi_range_suffix_parses_under_deal():
     """Data suffix parsing must accept data suffixes longer than DEAL_MAX_TOKEN (64)."""
-    ranges = [f"Sheet{i}!$A${i}:$B${i+1}" for i in range(10)]
+    ranges = [f"Sheet{i}!$A${i}:$B${i + 1}" for i in range(10)]
     suffix = "; " + "; ".join(ranges) + ")"
     formula = f'=PY("x = 1"{suffix}'
     assert len(suffix) > 64
@@ -732,23 +622,12 @@ def test_open_end_and_parse_pins():
 # drops those FQNs. Data-binding display/parse are also off.
 # Keep parse/normalize: nested ensures are inverse_ensure-skipped. Range
 # formatters stay on (closed A1/sheet alphabet, DEAL_MAX_TOKEN length).
-_CROSSHAIR_TARGETS = (
-    "plugin.calc.python.formula_edit._parse_quoted_string",
-    "plugin.calc.python.formula_edit.normalize_formula_string",
-    "plugin.calc.python.formula_edit.PyFormula.parse",
-    "plugin.calc.spreadsheet_import.preprocess.normalize_lo_formula_for_parse",
-)
+_CROSSHAIR_TARGETS = ("plugin.calc.python.formula_edit._parse_quoted_string", "plugin.calc.python.formula_edit.normalize_formula_string", "plugin.calc.python.formula_edit.PyFormula.parse", "plugin.calc.spreadsheet_import.preprocess.normalize_lo_formula_for_parse")
 
 # Avoid Hypothesis inventing NULs / unpaired surrogates that confuse quote lexers.
-_CODE_TEXT = st.text(
-    alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127, blacklist_characters="\x00"),
-    max_size=40,
-)
+_CODE_TEXT = st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127, blacklist_characters="\x00"), max_size=40)
 # Data-binding helpers are ascii_bounded (A1 / range tokens, including ``\x1c``).
-_ASCII_BINDING = st.text(
-    alphabet=st.characters(min_codepoint=0, max_codepoint=127),
-    max_size=30,
-)
+_ASCII_BINDING = st.text(alphabet=st.characters(min_codepoint=0, max_codepoint=127), max_size=30)
 
 
 @pytest.mark.verification
@@ -837,7 +716,7 @@ def test_normalize_lo_preserves_semicolon_inside_quotes() -> None:
 
 @pytest.mark.verification
 def test_normalize_lo_curly_and_semicolon() -> None:
-    formula = '=PY(\u201cx=1\u201d; A1)'
+    formula = "=PY(\u201cx=1\u201d; A1)"
     out = normalize_lo_formula_for_parse(formula)
     assert "\u201c" not in out and "\u201d" not in out
     assert "; A1)" not in out
@@ -891,15 +770,7 @@ def test_hypothesis_format_data_binding_display_invariants(suffix: str) -> None:
         assert not res.endswith(")") or unquoted_paren_excess(res) <= 0
 
 
-@pytest.mark.parametrize(
-    ("suffix", "expected"),
-    [
-        (";A1:B10)", "A1:B10"),
-        (";A1:A1;ISBLANK(A1))", "A1:A1;ISBLANK(A1)"),
-        (";'Open ('.A1)", "'Open ('.A1"),
-        (";ISBLANK('a)b'.A1))", "ISBLANK('a)b'.A1)"),
-    ],
-)
+@pytest.mark.parametrize(("suffix", "expected"), [(";A1:B10)", "A1:B10"), (";A1:A1;ISBLANK(A1))", "A1:A1;ISBLANK(A1)"), (";'Open ('.A1)", "'Open ('.A1"), (";ISBLANK('a)b'.A1))", "ISBLANK('a)b'.A1)")])
 def test_format_data_binding_display_keeps_argument_parentheses(suffix: str, expected: str) -> None:
     assert format_data_binding_display(suffix) == expected
 

@@ -5,21 +5,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.chatbot.extension_update_check import (
-    _FAILURE_RETRY_SECONDS,
-    UPDATE_CHECK_PROFILES,
-    parse_update_xml,
-    reset_extension_update_check_schedule_for_tests,
-    run_extension_update_check,
-    schedule_extension_update_check_once,
-    version_tuple,
-)
+from plugin.chatbot.extension_update_check import _FAILURE_RETRY_SECONDS, UPDATE_CHECK_PROFILES, parse_update_xml, reset_extension_update_check_schedule_for_tests, run_extension_update_check, schedule_extension_update_check_once, version_tuple
 from plugin.framework.queue_executor import Policy, main
-from plugin.framework.constants import (
-    EXTENSION_ID_LIBREHARPER,
-    EXTENSION_ID_LIBREPY,
-    EXTENSION_ID_WRITERAGENT,
-)
+from plugin.framework.constants import EXTENSION_ID_LIBREHARPER, EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT
 
 _WRITERAGENT_PROFILE = UPDATE_CHECK_PROFILES[EXTENSION_ID_WRITERAGENT]
 
@@ -76,14 +64,7 @@ def test_version_tuple_invalid():
     assert version_tuple("1.a.0") is None
 
 
-@pytest.mark.parametrize(
-    ("xml_body", "expected_id", "expected_version"),
-    [
-        (SAMPLE_XML, EXTENSION_ID_WRITERAGENT, "0.7.1"),
-        (LIBREPY_XML, EXTENSION_ID_LIBREPY, "0.8.0"),
-        (LIBREHARPER_XML, EXTENSION_ID_LIBREHARPER, "0.8.1"),
-    ],
-)
+@pytest.mark.parametrize(("xml_body", "expected_id", "expected_version"), [(SAMPLE_XML, EXTENSION_ID_WRITERAGENT, "0.7.1"), (LIBREPY_XML, EXTENSION_ID_LIBREPY, "0.8.0"), (LIBREHARPER_XML, EXTENSION_ID_LIBREHARPER, "0.8.1")])
 def test_parse_update_xml(xml_body, expected_id, expected_version):
     ident, ver = parse_update_xml(xml_body)
     assert ident == expected_id
@@ -99,11 +80,7 @@ def test_parse_update_xml_wrong_identifier_still_parses():
 def test_identifier_mismatch_does_not_notify():
     main.install(Policy.test_inline)
     ctx = MagicMock()
-    with patch("plugin.framework.client.requests.sync_request", return_value=WRONG_ID_XML), \
-         patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox, \
-         patch("plugin.framework.config.get_config", return_value=0.0), \
-         patch("plugin.framework.config.save"), \
-         patch("plugin.version.EXTENSION_VERSION", "0.0.1"):
+    with patch("plugin.framework.client.requests.sync_request", return_value=WRONG_ID_XML), patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox, patch("plugin.framework.config.get_config", return_value=0.0), patch("plugin.framework.config.save"), patch("plugin.version.EXTENSION_VERSION", "0.0.1"):
         run_extension_update_check(ctx, _WRITERAGENT_PROFILE, EXTENSION_ID_WRITERAGENT)
         mock_msgbox.assert_not_called()
 
@@ -141,11 +118,13 @@ def test_run_extension_update_check_dialog_formatting(monkeypatch):
     # "succeeds" at AsyncCallback and the dialog callback never drains.
     main.install(Policy.test_inline)
     ctx = MagicMock()
-    with patch("plugin.framework.client.requests.sync_request", return_value=SAMPLE_XML) as mock_sync, \
-         patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox, \
-         patch("plugin.framework.config.get_config", return_value=0.0), \
-         patch("plugin.framework.config.save") as mock_set_config, \
-         patch("plugin.version.EXTENSION_VERSION", "0.7.0"):
+    with (
+        patch("plugin.framework.client.requests.sync_request", return_value=SAMPLE_XML) as mock_sync,
+        patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox,
+        patch("plugin.framework.config.get_config", return_value=0.0),
+        patch("plugin.framework.config.save") as mock_set_config,
+        patch("plugin.version.EXTENSION_VERSION", "0.7.0"),
+    ):
         run_extension_update_check(ctx, _WRITERAGENT_PROFILE, EXTENSION_ID_WRITERAGENT)
 
         assert mock_sync.call_args.kwargs["max_bytes"] == 64 * 1024
@@ -154,24 +133,16 @@ def test_run_extension_update_check_dialog_formatting(monkeypatch):
         assert msg_args[1] == "Update available"
         assert "A newer OfficeAgent (0.7.1) is available." in msg_args[2]
         mock_set_config.assert_called_once()
-        assert mock_set_config.call_args[0][0] == {
-            _WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(time.time(), abs=60),
-        }
+        assert mock_set_config.call_args[0][0] == {_WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(time.time(), abs=60)}
 
 
 def test_transient_fetch_failure_retries_in_six_hours(monkeypatch):
     monkeypatch.setenv("WRITERAGENT_TESTING", "1")
     ctx = MagicMock()
-    with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("offline")), \
-         patch("plugin.framework.config.get_config", return_value=0.0), \
-         patch("plugin.framework.config.save") as mock_set_config:
+    with patch("plugin.framework.client.requests.sync_request", side_effect=OSError("offline")), patch("plugin.framework.config.get_config", return_value=0.0), patch("plugin.framework.config.save") as mock_set_config:
         run_extension_update_check(ctx, _WRITERAGENT_PROFILE, EXTENSION_ID_WRITERAGENT)
 
-        mock_set_config.assert_called_once_with(
-            {_WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(
-                time.time() - 7 * 24 * 3600 + _FAILURE_RETRY_SECONDS, abs=60
-            )},
-        )
+        mock_set_config.assert_called_once_with({_WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(time.time() - 7 * 24 * 3600 + _FAILURE_RETRY_SECONDS, abs=60)})
 
 
 def test_malformed_remote_version_uses_failure_retry_delay(monkeypatch):
@@ -183,26 +154,17 @@ def test_malformed_remote_version_uses_failure_retry_delay(monkeypatch):
 </description>
 """
     ctx = MagicMock()
-    with patch("plugin.framework.client.requests.sync_request", return_value=bad_ver_xml), \
-         patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox, \
-         patch("plugin.framework.config.get_config", return_value=0.0), \
-         patch("plugin.framework.config.save") as mock_set_config:
+    with patch("plugin.framework.client.requests.sync_request", return_value=bad_ver_xml), patch("plugin.chatbot.dialogs.msgbox") as mock_msgbox, patch("plugin.framework.config.get_config", return_value=0.0), patch("plugin.framework.config.save") as mock_set_config:
         run_extension_update_check(ctx, _WRITERAGENT_PROFILE, EXTENSION_ID_WRITERAGENT)
 
         mock_msgbox.assert_not_called()
-        mock_set_config.assert_called_once_with(
-            {_WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(
-                time.time() - 7 * 24 * 3600 + _FAILURE_RETRY_SECONDS, abs=60
-            )},
-        )
+        mock_set_config.assert_called_once_with({_WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(time.time() - 7 * 24 * 3600 + _FAILURE_RETRY_SECONDS, abs=60)})
 
 
 def test_not_due_check_writes_nothing(monkeypatch):
     monkeypatch.setenv("WRITERAGENT_TESTING", "1")
     ctx = MagicMock()
-    with patch("plugin.framework.config.get_config", return_value=time.time()), \
-         patch("plugin.framework.client.requests.sync_request") as mock_sync, \
-         patch("plugin.framework.config.save") as mock_set_config:
+    with patch("plugin.framework.config.get_config", return_value=time.time()), patch("plugin.framework.client.requests.sync_request") as mock_sync, patch("plugin.framework.config.save") as mock_set_config:
         run_extension_update_check(ctx, _WRITERAGENT_PROFILE, EXTENSION_ID_WRITERAGENT)
         mock_sync.assert_not_called()
         mock_set_config.assert_not_called()

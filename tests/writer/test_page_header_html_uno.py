@@ -20,21 +20,8 @@ from plugin.doc.text_helpers import iter_elements
 from plugin.framework import i18n
 from plugin.framework.uno_context import enum_has_more, supports_service
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import (
-    TestingFactory,
-    fill_five_paragraphs,
-    logo_32_path,
-    strike_middle_three_paragraphs,
-    with_native_doc,
-    writer_services_tool_context,
-)
-from plugin.writer.page import (
-    PAGE_STYLE_UNDO_CLEARED_WARNING,
-    PageGetHeaderFooterText,
-    PageSetHeaderFooterText,
-    PageSetStyleProperties,
-    _scan_region_content,
-)
+from plugin.tests.testing_utils import TestingFactory, fill_five_paragraphs, logo_32_path, strike_middle_three_paragraphs, with_native_doc, writer_services_tool_context
+from plugin.writer.page import PAGE_STYLE_UNDO_CLEARED_WARNING, PageGetHeaderFooterText, PageSetHeaderFooterText, PageSetStyleProperties, _scan_region_content
 from tests.writer.doc_builders import accept_all_changes, body_shape, body_texts, list_redline_types, reject_all_changes
 from com.sun.star.awt.FontSlant import ITALIC, NONE as SLANT_NONE
 from com.sun.star.beans import PropertyValue
@@ -45,9 +32,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, 
 from com.sun.star.util import DateTime as UnoDateTime
 
 # Known-good 1x1 PNG (not the truncated IDAT that libpng rejects).
-_PNG_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-)
+_PNG_BYTES = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
 
 def _style_name(doc):
@@ -63,15 +48,11 @@ def _style(doc):
 
 
 def _get(doc, ctx, region, **kwargs):
-    return PageGetHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, **{"include_images": True, **kwargs},
-    )
+    return PageGetHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, **{"include_images": True, **kwargs})
 
 
 def _set(doc, ctx, region, content, **kwargs):
-    return PageSetHeaderFooterText().execute(
-        writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, content=content, **kwargs,
-    )
+    return PageSetHeaderFooterText().execute(writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, content=content, **kwargs)
 
 
 def _region_text(doc, region):
@@ -83,7 +64,6 @@ def _region_text(doc, region):
 
 
 def _field_contents(doc, region):
-
     scan = _scan_region_content(doc, _region_text(doc, region))
     return [f.get("content", "") for f in scan.get("fields", [])]
 
@@ -119,7 +99,6 @@ def test_page_number_field_survives_html_roundtrip(ctx, doc):
     cur.gotoEnd(False)
     field = doc.createInstance("com.sun.star.text.textfield.PageNumber")
     try:
-
         field.setPropertyValue("PageNumberType", CURRENT)
         field.setPropertyValue("NumberingType", 4)
     except Exception:
@@ -137,9 +116,7 @@ def test_page_number_field_survives_html_roundtrip(ctx, doc):
     got2 = _get(doc, ctx, "footer")
     assert "Confidential" in got2["content"]
     contents = _field_contents(doc, "footer")
-    assert contents, "page-number field must survive apply of the exported HTML: %r / %r" % (
-        contents, got2,
-    )
+    assert contents, "page-number field must survive apply of the exported HTML: %r / %r" % (contents, got2)
     assert any("page" in c.lower() for c in contents), contents
 
 
@@ -154,24 +131,18 @@ def test_apply_field_html_creates_live_field(ctx, doc):
     assert "Page" in got["content"]
     assert got.get("fields") or 'title="page-number"' in got["content"]
     contents = _field_contents(doc, "header")
-    assert contents, "import of <span title=\"page-number\"/> must restore a field: %r" % got
+    assert contents, 'import of <span title="page-number"/> must restore a field: %r' % got
 
 
 @native_test
 @with_native_doc("writer")
 def test_apply_letterhead_field_html_creates_live_fields(ctx, doc):
     """apply→get: letterhead XHTML titles restore as live UNO fields."""
-    html = (
-        '<p><span title="chapter"/> | <span title="author-name"/> | '
-        '<span title="file-name"/> | <span title="title"/> | '
-        '<span title="subject"/></p>'
-    )
+    html = '<p><span title="chapter"/> | <span title="author-name"/> | <span title="file-name"/> | <span title="title"/> | <span title="subject"/></p>'
     applied = _set(doc, ctx, "header", html)
     assert applied["status"] == "ok"
     contents = _field_contents(doc, "header")
-    assert len(contents) >= 5, (
-        "chapter/author-name/file-name/title/subject must restore: %r" % contents
-    )
+    assert len(contents) >= 5, "chapter/author-name/file-name/title/subject must restore: %r" % contents
 
 
 @native_test
@@ -223,9 +194,7 @@ def test_as_character_logo_html_roundtrip(ctx, doc):
         os.close(fd)
         style, _name = _style(doc)
         style.setPropertyValue("HeaderIsOn", True)
-        insert_image_into_header_footer(
-            doc, path, "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx,
-        )
+        insert_image_into_header_footer(doc, path, "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx)
         got = _get(doc, ctx, "header", include_images=True)
         assert got["status"] == "ok"
         assert "<img" in got["content"].lower(), "logo must be in the HTML, not dropped: %r" % got["content"][:400]
@@ -339,12 +308,7 @@ def test_apply_document_content_search_reaches_header_uno(ctx, doc):
 
     from plugin.writer.apply_document_content import ApplyDocumentContent
 
-    res = ApplyDocumentContent().execute(
-        writer_services_tool_context(doc, ctx),
-        target="search",
-        old_content=token,
-        content="<p>New</p>",
-    )
+    res = ApplyDocumentContent().execute(writer_services_tool_context(doc, ctx), target="search", old_content=token, content="<p>New</p>")
     assert res.get("status") == "ok", res
     assert "New" in _region_text(doc, "header").getString()
     assert token not in _region_text(doc, "header").getString()
@@ -393,10 +357,7 @@ def test_replace_emoji_in_header_uno(ctx, doc):
     header_text.setString("A😀B")
 
     tool = PageReplaceHeaderFooterText()
-    res = tool.execute(
-        writer_services_tool_context(doc, ctx), style=_style_name(doc), region="header",
-        old_content="😀", content="X", all_matches=False,
-    )
+    res = tool.execute(writer_services_tool_context(doc, ctx), style=_style_name(doc), region="header", old_content="😀", content="X", all_matches=False)
     assert res["status"] == "ok", res
     assert header_text.getString() == "AXB"
 
@@ -423,9 +384,7 @@ def _setup_header_with_field_and_logo(doc, ctx):
     try:
         os.write(fd, _PNG_BYTES)
         os.close(fd)
-        insert_image_into_header_footer(
-            doc, path, "header", width_mm=10, height_mm=10, style_name=_style_name(doc), ctx=ctx,
-        )
+        insert_image_into_header_footer(doc, path, "header", width_mm=10, height_mm=10, style_name=_style_name(doc), ctx=ctx)
     finally:
         try:
             os.unlink(path)
@@ -471,10 +430,7 @@ def test_page_set_header_undo_rollback_on_import_failure(ctx, doc):
     scan_before = _scan_region_content(doc, header)
     assert scan_before["fields"] and scan_before["images"]
 
-    with patch(
-        "plugin.writer.html_import.insert_html_fragment_at_cursor",
-        side_effect=RuntimeError("injected import failure"),
-    ):
+    with patch("plugin.writer.html_import.insert_html_fragment_at_cursor", side_effect=RuntimeError("injected import failure")):
         res = _set(doc, ctx, "header", "<p>failed import</p>")
 
     assert res["status"] == "error"
@@ -492,10 +448,7 @@ def test_page_set_header_undo_rollback_on_field_restore_failure(ctx, doc):
     scan_before = _scan_region_content(doc, header)
     assert scan_before["fields"] and scan_before["images"]
 
-    with patch(
-        "plugin.writer.field_restore.restore_field_placeholders",
-        side_effect=RuntimeError("injected field restore failure"),
-    ):
+    with patch("plugin.writer.field_restore.restore_field_placeholders", side_effect=RuntimeError("injected field restore failure")):
         res = _set(doc, ctx, "header", '<p>Page <span title="page-number"/></p>')
 
     assert res["status"] == "error"
@@ -564,9 +517,7 @@ def test_header_unapplied_data_lo_para_is_reported_uno(ctx, doc):
     """A property with no paragraph counterpart warns, and the weight beside it is applied."""
     res = _set(doc, ctx, "footer", '<p data-lo-para="font-weight:bold; letter-spacing:1pt">Footer</p>')
     assert res["status"] == "ok", res
-    assert res.get("warnings") == [
-        {"code": "PARA_PROPERTY_UNSUPPORTED", "message": "data-lo-para property 'letter-spacing' was not applied"}
-    ], res
+    assert res.get("warnings") == [{"code": "PARA_PROPERTY_UNSUPPORTED", "message": "data-lo-para property 'letter-spacing' was not applied"}], res
     footer = _region_text(doc, "footer")
     assert footer.getString().strip() == "Footer"
     run = next(iter_elements(_first_paragraph(footer).createEnumeration()))
@@ -666,12 +617,7 @@ def test_header_read_does_not_repeat_run_formatting_uno(ctx, doc):
     assert len(lines) == 6, html
 
     p1 = lines[0]
-    p1_rest, n = re.subn(
-        r'<(?:em|i)\b[^>]*>italic</(?:em|i)>|<span\b[^>]*font-style\s*:\s*italic[^>]*>italic</span>',
-        "",
-        p1,
-        count=1,
-    )
+    p1_rest, n = re.subn(r"<(?:em|i)\b[^>]*>italic</(?:em|i)>|<span\b[^>]*font-style\s*:\s*italic[^>]*>italic</span>", "", p1, count=1)
     assert n == 1, p1
     assert "<em" not in p1_rest and "<i" not in p1_rest and "font-style" not in p1_rest, p1
 
@@ -885,7 +831,6 @@ def test_header_table_shapes_cleared_and_trailing_para_style_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_table_recorded_accept_uno(ctx, doc):
-
     style, _name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1000,16 +945,7 @@ def test_header_logo_roundtrip_matrix_uno(ctx):
                         else:
                             target = header
                         target.setString("abc")
-                        orig = _insert_header_logo(
-                            doc,
-                            target,
-                            img_path,
-                            anchor_type,
-                            name="BrandLogo",
-                            title="ti",
-                            desc="de",
-                            offset=300 if anchor_type == AT_PARAGRAPH else 0,
-                        )
+                        orig = _insert_header_logo(doc, target, img_path, anchor_type, name="BrandLogo", title="ti", desc="de", offset=300 if anchor_type == AT_PARAGRAPH else 0)
                         orig_pos = (orig.getPropertyValue("HoriOrientPosition"), orig.getPropertyValue("VertOrientPosition"))
 
                         for _ in range(2):
@@ -1054,9 +990,7 @@ def test_header_logo_recording_hyperlink_refusals_and_nested_scan_uno(ctx, doc):
         style.setPropertyValue("HeaderIsOn", True)
         header = style.getPropertyValue("HeaderText")
         header.setString("abc")
-        orig = _insert_header_logo(
-            doc, header, img_path, AT_PARAGRAPH, name="LinkLogo", link_url="https://example.com/logo"
-        )
+        orig = _insert_header_logo(doc, header, img_path, AT_PARAGRAPH, name="LinkLogo", link_url="https://example.com/logo")
         orig_size = orig.getSize()
 
         # Hyperlink and size survive round-trip.
@@ -1082,12 +1016,7 @@ def test_header_logo_recording_hyperlink_refusals_and_nested_scan_uno(ctx, doc):
         # Recording: Accept and Reject each leave one logo for AT_PARAGRAPH, AS_CHARACTER,
         # AT_CHARACTER, and a cell original (fresh doc per case).
 
-        for rec_in_cell, rec_anchor in (
-            (False, AT_PARAGRAPH),
-            (False, AS_CHARACTER),
-            (False, AT_CHARACTER),
-            (True, AT_PARAGRAPH),
-        ):
+        for rec_in_cell, rec_anchor in ((False, AT_PARAGRAPH), (False, AS_CHARACTER), (False, AT_CHARACTER), (True, AT_PARAGRAPH)):
             rdoc = TestingFactory.create_native_doc(ctx, "writer")
             try:
                 rstyle, _ = _style(rdoc)
@@ -1103,35 +1032,23 @@ def test_header_logo_recording_hyperlink_refusals_and_nested_scan_uno(ctx, doc):
                 if rec_anchor == AT_CHARACTER:
                     # Anchor mid-paragraph so Accept deletes it and _insert_copy runs.
                     rec_target.setString("a")
-                    _insert_header_logo(
-                        rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}"
-                    )
+                    _insert_header_logo(rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}")
                     rcur = rec_target.createTextCursor()
                     rcur.gotoEnd(False)
                     rec_target.insertString(rcur, "bc", False)
                 else:
                     rec_target.setString("abc")
-                    _insert_header_logo(
-                        rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}"
-                    )
+                    _insert_header_logo(rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}")
                 rdoc.setPropertyValue("RecordChanges", True)
                 got_rec = _get(rdoc, ctx, "header", include_images=True)
                 assert _set(rdoc, ctx, "header", got_rec["content"].replace("abc", "def")).get("status") == "ok"
                 accept_all_changes(rdoc, ctx)
-                assert rdoc.getGraphicObjects().getCount() == 1, (
-                    rec_in_cell,
-                    rec_anchor,
-                    rdoc.getGraphicObjects().getCount(),
-                )
+                assert rdoc.getGraphicObjects().getCount() == 1, (rec_in_cell, rec_anchor, rdoc.getGraphicObjects().getCount())
 
                 got_rej = _get(rdoc, ctx, "header", include_images=True)
                 assert _set(rdoc, ctx, "header", got_rej["content"].replace("def", "ghi")).get("status") == "ok"
                 reject_all_changes(rdoc, ctx)
-                assert rdoc.getGraphicObjects().getCount() == 1, (
-                    rec_in_cell,
-                    rec_anchor,
-                    rdoc.getGraphicObjects().getCount(),
-                )
+                assert rdoc.getGraphicObjects().getCount() == 1, (rec_in_cell, rec_anchor, rdoc.getGraphicObjects().getCount())
             finally:
                 TestingFactory.close_doc(rdoc)
 
@@ -1151,9 +1068,7 @@ def test_header_logo_recording_hyperlink_refusals_and_nested_scan_uno(ctx, doc):
                     rheader.insertControlCharacter(rcur, 0, False)
                     rcur.gotoEnd(False)
                     rheader.insertString(rcur, "second", False)
-                _insert_header_logo(
-                    rdoc, rheader, img_path, AT_CHARACTER, name=f"EndChar_{two_paras}"
-                )
+                _insert_header_logo(rdoc, rheader, img_path, AT_CHARACTER, name=f"EndChar_{two_paras}")
                 rdoc.setPropertyValue("RecordChanges", True)
                 got = _get(rdoc, ctx, "header", include_images=True)
                 assert _set(rdoc, ctx, "header", got["content"].replace("first", "FIRST")).get("status") == "ok"
@@ -1269,9 +1184,7 @@ def test_header_table_delete_recorded_round_trip_stays_deleted_uno(ctx, doc):
         assert got.get("fields", []) == [], got
         assert got["paragraph_count"] == 2, got
         assert _scan_region_content(doc, header)["has_struck"] is True
-        off_res = PageSetStyleProperties().execute(
-            writer_services_tool_context(doc, ctx), style=style_name, header_is_on=False,
-        )
+        off_res = PageSetStyleProperties().execute(writer_services_tool_context(doc, ctx), style=style_name, header_is_on=False)
         assert off_res["status"] == "error"
 
         assert _set(doc, ctx, "header", got["content"]).get("status") == "ok"
@@ -1284,7 +1197,6 @@ def test_header_table_delete_recorded_round_trip_stays_deleted_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_cell_text_struck_keeps_table_uno(ctx, doc):
-
     style, _name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1354,7 +1266,6 @@ def test_header_table_cell_deleted_break_stays_deleted_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_table_second_recorded_write_not_duplicated_uno(ctx, doc):
-
     style, _name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1455,7 +1366,7 @@ def test_set_header_with_logo_imports_html_and_keeps_undo_uno(ctx, doc):
     assert "warning" not in res, res
     assert style.getPropertyValue("HeaderIsOn") is True
     after = undo_titles(doc)
-    assert len(after) > len(before) and after[-len(before):] == before, (before, after)
+    assert len(after) > len(before) and after[-len(before) :] == before, (before, after)
     assert "ESCRITORIO ZOLET" in header.getString()
     assert "Frame" not in header.getString()
     assert _scan_region_content(doc, header)["images"], "the imported image is not in the header"
@@ -1509,7 +1420,6 @@ def _insert_at_para_logo(ctx, doc, header, at_end: bool, name: str = "LogoPic") 
 @native_test
 @with_native_doc("writer")
 def test_header_recorded_round_trips_keep_one_logo_uno(ctx, doc):
-
     for case_idx, (lines, at_end) in enumerate([(["one", "two"], False), (["one", "two"], True), (["one"], False)]):
         style, _name = _style(doc)
         style.setPropertyValue("HeaderIsOn", True)
@@ -1549,7 +1459,6 @@ def test_header_recorded_round_trips_keep_one_logo_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_recorded_table_rewrites_do_not_grow_uno(ctx, doc):
-
     style, _name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1579,7 +1488,6 @@ def test_header_recorded_table_rewrites_do_not_grow_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_struck_logo_blocks_disable_uno(ctx, doc):
-
     style, s_name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
     header = style.getPropertyValue("HeaderText")
@@ -1669,7 +1577,6 @@ def test_header_table_omits_nested_struck_table_uno(ctx, doc):
 
 @native_test
 def test_header_recorded_leading_table_rewrites_do_not_grow_uno(ctx):
-
     def _seed(rdoc, case):
         style, _ = _style(rdoc)
         style.setPropertyValue("HeaderIsOn", True)
@@ -1775,11 +1682,7 @@ def test_header_recorded_heading_does_not_leak_uno(ctx):
                     paras.append(el)
             # Imported Heading 1 and Header paragraphs come first (ahead of any old struck paragraphs).
             h1_para, body_para = paras[0], paras[1]
-            assert h1_para.getString() == "Title" and body_para.getString() == "Body", (
-                recording,
-                h1_para.getString(),
-                body_para.getString(),
-            )
+            assert h1_para.getString() == "Title" and body_para.getString() == "Body", (recording, h1_para.getString(), body_para.getString())
             assert body_para.getPropertyValue("CharHeight") == hdr_style.getPropertyValue("CharHeight"), recording
             assert body_para.getPropertyValue("CharFontName") == hdr_style.getPropertyValue("CharFontName"), recording
             assert h1_para.getPropertyValue("ParaTopMargin") == h1_style.getPropertyValue("ParaTopMargin"), recording
@@ -1790,11 +1693,7 @@ def test_header_recorded_heading_does_not_leak_uno(ctx):
 
 @native_test
 def test_header_field_round_trip_keeps_spacing_uno(ctx):
-    for html, expected, field_count in (
-        ('<p>Page <span title="page-number"/> of ten</p>', "Page 1 of ten", 1),
-        ('<p><span title="page-number"/>/<span title="page-number"/></p>', "1/1", 2),
-        ('<p><span title="page-number"/><span title="page-number"/></p>', "11", 2),
-    ):
+    for html, expected, field_count in (('<p>Page <span title="page-number"/> of ten</p>', "Page 1 of ten", 1), ('<p><span title="page-number"/>/<span title="page-number"/></p>', "1/1", 2), ('<p><span title="page-number"/><span title="page-number"/></p>', "11", 2)):
         rdoc = TestingFactory.create_native_doc(ctx, "writer")
         try:
             style, _ = _style(rdoc)
@@ -1821,10 +1720,7 @@ def test_header_read_joins_paragraphs_like_accept_uno(ctx):
     import uno
 
     def _block_tags_and_texts(html):
-        return [
-            (tag.lower(), re.sub(r"<[^>]+>", "", inner).replace("\xa0", "").replace("&nbsp;", ""))
-            for tag, inner in re.findall(r"<(p|h[1-6])\b[^>]*>(.*?)</\1>", html, re.S)
-        ]
+        return [(tag.lower(), re.sub(r"<[^>]+>", "", inner).replace("\xa0", "").replace("&nbsp;", "")) for tag, inner in re.findall(r"<(p|h[1-6])\b[^>]*>(.*?)</\1>", html, re.S)]
 
     def _accept_tags_and_texts(rdoc, header):
         accept_all_changes(rdoc, ctx)
@@ -2238,9 +2134,7 @@ def test_header_logo_past_tag_limit_round_trips_uno(ctx, doc):
 
     style, _name = _style(doc)
     style.setPropertyValue("HeaderIsOn", True)
-    insert_image_into_header_footer(
-        doc, logo_32_path(), "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx,
-    )
+    insert_image_into_header_footer(doc, logo_32_path(), "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx)
     got = _get(doc, ctx, "header", include_images=True)
     assert got["status"] == "ok", got
     images = got.get("images") or []
@@ -2264,14 +2158,7 @@ def test_header_logo_space_and_blank_line_round_trip_uno(ctx):
 
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / "header_logo.docx"
-        write_docx(
-            path,
-            para(run("Body")),
-            header=para(logo() + run(" Acme LLP"), "Header")
-            + para(run("Acme\xa0Street"), "Header")
-            + para("", "Header")
-            + para(run("Suite 100"), "Header"),
-        )
+        write_docx(path, para(run("Body")), header=para(logo() + run(" Acme LLP"), "Header") + para(run("Acme\xa0Street"), "Header") + para("", "Header") + para(run("Suite 100"), "Header"))
         with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path)), reuse=False) as loaded:
             before = _region_text(loaded, "header").getString()
             got = _get(loaded, ctx, "header", include_images=True)
@@ -2416,14 +2303,7 @@ def test_header_docinfo_fixed_and_docstat_fields_roundtrip_uno(ctx, doc):
     f_subject.setPropertyValue("IsFixed", True)
     f_subject.setPropertyValue("CurrentPresentation", "Frozen Subject")
 
-    docstat_services = (
-        "com.sun.star.text.textfield.WordCount",
-        "com.sun.star.text.textfield.CharacterCount",
-        "com.sun.star.text.textfield.ParagraphCount",
-        "com.sun.star.text.textfield.TableCount",
-        "com.sun.star.text.textfield.GraphicObjectCount",
-        "com.sun.star.text.textfield.EmbeddedObjectCount",
-    )
+    docstat_services = ("com.sun.star.text.textfield.WordCount", "com.sun.star.text.textfield.CharacterCount", "com.sun.star.text.textfield.ParagraphCount", "com.sun.star.text.textfield.TableCount", "com.sun.star.text.textfield.GraphicObjectCount", "com.sun.star.text.textfield.EmbeddedObjectCount")
 
     header.insertTextContent(header.getEnd(), f_title, False)
     header.insertString(header.getEnd(), " | ", False)
@@ -2443,11 +2323,7 @@ def test_header_docinfo_fixed_and_docstat_fields_roundtrip_uno(ctx, doc):
     doc.getTextFields().refresh()
 
     restored = _collect_header_fields(style.getPropertyValue("HeaderText"))
-    expected_services = (
-        "com.sun.star.text.textfield.docinfo.Title",
-        "com.sun.star.text.textfield.docinfo.Subject",
-        *docstat_services,
-    )
+    expected_services = ("com.sun.star.text.textfield.docinfo.Title", "com.sun.star.text.textfield.docinfo.Subject", *docstat_services)
     assert len(restored) == len(expected_services), restored
     for tf, svc in zip(restored, expected_services):
         assert tf.supportsService(svc), f"Expected {svc}, got {tf.getSupportedServiceNames()}"
@@ -2472,15 +2348,7 @@ def test_header_set_does_not_bleed_last_paragraph_font_or_custom_style_uno(ctx, 
         for para in iter_elements(text_obj.createEnumeration()):
             if not para.supportsService("com.sun.star.text.Paragraph"):
                 continue
-            row = [
-                (
-                    r.getString(),
-                    float(r.getPropertyValue("CharHeight")),
-                    float(r.getPropertyValue("CharWeight")),
-                )
-                for r in iter_elements(para.createEnumeration())
-                if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
-            ]
+            row = [(r.getString(), float(r.getPropertyValue("CharHeight")), float(r.getPropertyValue("CharWeight"))) for r in iter_elements(para.createEnumeration()) if r.getPropertyValue("TextPortionType") == "Text" and r.getString()]
             out.append(row)
         return out
 
@@ -2524,10 +2392,7 @@ def test_header_set_does_not_bleed_last_paragraph_font_or_custom_style_uno(ctx, 
     res2 = _set(doc, ctx, "header", got2["content"])
     assert res2["status"] == "ok", res2
     after2 = _runs(_region_text(doc, "header"))
-    assert after2 == [
-        [("Acme LLP", before_h1, 100.0)],
-        [("1 Main Street, ", before_h1, 100.0), ("Springfield", 8.0, 100.0)],
-    ], after2
+    assert after2 == [[("Acme LLP", before_h1, 100.0)], [("1 Main Street, ", before_h1, 100.0), ("Springfield", 8.0, 100.0)]], after2
 
     # 3. Bold last paragraph must not bleed bold onto line 1.
     header = _region_text(doc, "header")
@@ -2611,18 +2476,9 @@ def test_header_tabs_roundtrip_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_header_write_keeps_line_breaks_uno(ctx, doc):
-    res = _set(
-        doc,
-        ctx,
-        "header",
-        "<p>Acme Corp<br/></p><p><br/></p><p>Suite 5<br/> Floor 2</p>",
-    )
+    res = _set(doc, ctx, "header", "<p>Acme Corp<br/></p><p><br/></p><p>Suite 5<br/> Floor 2</p>")
     assert res["status"] == "ok", res
-    assert body_texts(_region_text(doc, "header")) == [
-        "Acme Corp\n",
-        "\n",
-        "Suite 5\n Floor 2",
-    ]
+    assert body_texts(_region_text(doc, "header")) == ["Acme Corp\n", "\n", "Suite 5\n Floor 2"]
 
 
 @native_test
@@ -2639,24 +2495,8 @@ def test_header_heading_does_not_inherit_standard_char_formatting_uno(ctx, doc):
     h4.setPropertyValue("CharUnderline", 0)
     h4.setPropertyValue("CharCaseMap", 0)
 
-    res = _set(
-        doc,
-        ctx,
-        "header",
-        '<h4>Fees <span style="font-weight:normal">not refundable</span></h4>',
-    )
+    res = _set(doc, ctx, "header", '<h4>Fees <span style="font-weight:normal">not refundable</span></h4>')
     assert res["status"] == "ok", res
     para = next(iter_elements(_region_text(doc, "header").createEnumeration()))
-    runs = [
-        (
-            run.getString(),
-            run.getPropertyValue("CharWeight"),
-            run.getPropertyValue("CharUnderline"),
-            run.getPropertyValue("CharCaseMap"),
-        )
-        for run in iter_elements(para.createEnumeration())
-    ]
-    assert runs == [
-        ("Fees ", 150.0, 0, 0),
-        ("not refundable", 100.0, 0, 0),
-    ], runs
+    runs = [(run.getString(), run.getPropertyValue("CharWeight"), run.getPropertyValue("CharUnderline"), run.getPropertyValue("CharCaseMap")) for run in iter_elements(para.createEnumeration())]
+    assert runs == [("Fees ", 150.0, 0, 0), ("not refundable", 100.0, 0, 0)], runs

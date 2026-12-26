@@ -51,28 +51,11 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, Protocol, cast
 
 from plugin.framework.blocking_wait import automatic_gc_suspended
 from plugin.framework.worker_pool import run_in_background
-from plugin.framework.stream_batch import (
-    BatchingStreamQueue,
-    DeadlineThread,
-    StreamQueueKind,
-    split_stream_item,
-)
+from plugin.framework.stream_batch import BatchingStreamQueue, DeadlineThread, StreamQueueKind, split_stream_item
 from plugin.framework.deal_shim import DEAL_MAX_TOKEN, ascii_bounded, deal
 from plugin.framework.errors import format_error_payload
-from plugin.framework.async_drain_guard import (
-    NestedDrainOwnerError,
-    acquire_drain_owner,
-    drain_owner_scope,
-    get_drain_owner,
-    release_drain_owner,
-)
-from plugin.framework.queue_executor import (
-    async_callback_for_drain_rearm,
-    main,
-    make_xcallback,
-    marshal_thread_tag,
-    pump_ui_idle,
-)
+from plugin.framework.async_drain_guard import NestedDrainOwnerError, acquire_drain_owner, drain_owner_scope, get_drain_owner, release_drain_owner
+from plugin.framework.queue_executor import async_callback_for_drain_rearm, main, make_xcallback, marshal_thread_tag, pump_ui_idle
 from plugin.framework.send_cancellation import is_cancelled
 from plugin.framework.uno_context import get_toolkit
 
@@ -209,15 +192,7 @@ def _drain_batch(q: queue.Queue[Any], timeout: float) -> list[Any]:
     return [first, *_drain_ready(q, max_items=None)]
 
 
-def _append_stream_text(
-    target_attr: str,
-    other_attr: str,
-    state: _DrainState,
-    data: Any,
-    _item: Any,
-    *,
-    is_tool: bool = False,
-) -> None:
+def _append_stream_text(target_attr: str, other_attr: str, state: _DrainState, data: Any, _item: Any, *, is_tool: bool = False) -> None:
     # crosshair: off
     if is_tool and not state.show_search_thinking:
         return
@@ -393,12 +368,7 @@ def _finish_on_stop(state: _DrainState, flush_pending: Callable[[], None] | None
     state.notify_stopped()
 
 
-def _process_batch(
-    state: _DrainState,
-    items: list[Any],
-    cancel: SendCancellation | None,
-    flush_pending: Callable[[], None] | None = None,
-) -> None:
+def _process_batch(state: _DrainState, items: list[Any], cancel: SendCancellation | None, flush_pending: Callable[[], None] | None = None) -> None:
     # crosshair: off
     outcome = state.outcome
     outcome.reason = None
@@ -664,14 +634,7 @@ class _EventDrain:
     _generation: int
     _immediate_streak: int
 
-    def __init__(
-        self,
-        state: _DrainState,
-        scheduler: DrainRearm,
-        cancel: SendCancellation | None,
-        flush_pending: Callable[[], None] | None,
-        on_started: Callable[[], None] | None = None,
-    ) -> None:
+    def __init__(self, state: _DrainState, scheduler: DrainRearm, cancel: SendCancellation | None, flush_pending: Callable[[], None] | None, on_started: Callable[[], None] | None = None) -> None:
         # crosshair: off
         self._state = state
         self._scheduler = scheduler
@@ -839,13 +802,7 @@ class _EventDrain:
                 log.exception("drain epilogue failed")
 
 
-def _notify_drain_failure(
-    on_error: Callable[[Any], Any],
-    outcome: DrainOutcome,
-    exc: BaseException,
-    log_message: str,
-    level: int = logging.ERROR,
-) -> None:
+def _notify_drain_failure(on_error: Callable[[Any], Any], outcome: DrainOutcome, exc: BaseException, log_message: str, level: int = logging.ERROR) -> None:
     """Log *exc*, report it once, and end the drain.
 
     Set ``outcome`` first, notify once, and log if that notify raises.
@@ -926,17 +883,7 @@ def run_stream_drain_loop(
     - (TOOL_RESULT, payload): Agent-backend tool result block; shown as text via apply_chunk_fn.
     """
     # crosshair: off
-    state = _DrainState(
-        q=q,
-        apply_chunk_fn=apply_chunk_fn,
-        on_stream_done=on_stream_done,
-        on_stopped=on_stopped,
-        on_error=on_error,
-        on_status_fn=on_status_fn,
-        on_approval_required=on_approval_required,
-        show_search_thinking=show_search_thinking,
-        outcome=outcome,
-    )
+    state = _DrainState(q=q, apply_chunk_fn=apply_chunk_fn, on_stream_done=on_stream_done, on_stopped=on_stopped, on_error=on_error, on_status_fn=on_status_fn, on_approval_required=on_approval_required, show_search_thinking=show_search_thinking, outcome=outcome)
     log.debug("run_stream_drain_loop start %s", marshal_thread_tag())
     # Deferrals after this call belong to this drain (or run now if it is
     # blocking or refused), never to an older drain still open elsewhere.
@@ -1000,13 +947,7 @@ def _make_drain_rearm() -> DrainRearm | None:
         return None
 
 
-def _run_stream_drain_blocking(
-    state: _DrainState,
-    toolkit: Any,
-    cancel: SendCancellation | None,
-    flush_pending: Callable[[], None] | None,
-    on_drain_started: Callable[[], None] | None = None,
-) -> None:
+def _run_stream_drain_blocking(state: _DrainState, toolkit: Any, cancel: SendCancellation | None, flush_pending: Callable[[], None] | None, on_drain_started: Callable[[], None] | None = None) -> None:
     """Blocking drain used when ``AsyncCallback`` cannot take the next slice.
 
     Unit tests and the eval harness have no VCL callback to return to.
@@ -1065,12 +1006,7 @@ def _run_stream_drain_blocking(
         _notify_drain_failure(on_error, outcome, e, "Stream drain loop crashed")
 
 
-_TERMINAL_WATCH_KINDS = frozenset((
-    StreamQueueKind.STREAM_DONE,
-    StreamQueueKind.ERROR,
-    StreamQueueKind.STOPPED,
-    StreamQueueKind.FINAL_DONE,
-))
+_TERMINAL_WATCH_KINDS = frozenset((StreamQueueKind.STREAM_DONE, StreamQueueKind.ERROR, StreamQueueKind.STOPPED, StreamQueueKind.FINAL_DONE))
 
 
 class StreamQueue(queue.Queue[Any]):
@@ -1279,27 +1215,11 @@ def run_stream_completion_async(
         # does not hook this client onto a live chat scope.
         if cancel is not None:
             cancel.register_client(client)
-        kwargs: dict[str, Any] = {
-            "append_callback": lambda t: q.put((StreamQueueKind.CHUNK, t)),
-            "append_thinking_callback": lambda t: q.put((StreamQueueKind.THINKING, t)),
-            "status_callback": lambda t: q.put((StreamQueueKind.STATUS, t)),
-            "cancel": cancel,
-        }
+        kwargs: dict[str, Any] = {"append_callback": lambda t: q.put((StreamQueueKind.CHUNK, t)), "append_thinking_callback": lambda t: q.put((StreamQueueKind.THINKING, t)), "status_callback": lambda t: q.put((StreamQueueKind.STATUS, t)), "cancel": cancel}
         finish_reason = client.stream_completion(prompt, system_prompt, max_tokens, **kwargs)
         if completion_out is not None:
             completion_out["finish_reason"] = finish_reason
         if is_cancelled(cancel):
             q.put((StreamQueueKind.STOPPED, None))
 
-    run_async_worker_with_drain(
-        ctx,
-        worker,
-        apply_chunk_fn=apply_chunk_fn,
-        on_done_fn=lambda _item: on_done_fn(),
-        on_error_fn=on_error_fn,
-        on_status_fn=on_status_fn,
-        cancel=cancel,
-        on_stopped_fn=on_stopped_fn,
-        name="stream-completion",
-        q=batched,
-    )
+    run_async_worker_with_drain(ctx, worker, apply_chunk_fn=apply_chunk_fn, on_done_fn=lambda _item: on_done_fn(), on_error_fn=on_error_fn, on_status_fn=on_status_fn, cancel=cancel, on_stopped_fn=on_stopped_fn, name="stream-completion", q=batched)

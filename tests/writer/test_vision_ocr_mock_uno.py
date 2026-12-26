@@ -60,15 +60,7 @@ def _make_fake_run_vision(captured: list[tuple[str, str]], *, run_id: int = 0):
         prefix = f"R{run_id}_" if run_id else ""
         token = f"OCR_{prefix}{image_name}_{digest}"
         captured.append((image_name, token))
-        return {
-            "status": "ok",
-            "helper": "extract_text",
-            "full_text": token,
-            "html": f"<p>{token}</p>",
-            "regions": [{"box": [0, 0, 1, 1], "text": token, "confidence": 1.0}],
-            "metrics": {"line_count": 1, "mean_confidence": 1.0},
-            "warnings": [],
-        }
+        return {"status": "ok", "helper": "extract_text", "full_text": token, "html": f"<p>{token}</p>", "regions": [{"box": [0, 0, 1, 1], "text": token, "confidence": 1.0}], "metrics": {"line_count": 1, "mean_confidence": 1.0}, "warnings": []}
 
     return fake_run_vision
 
@@ -83,12 +75,7 @@ def _make_failing_run_vision_on_image(fail_image_name: str, captured: list[tuple
             image_name = str(context.get("image_name") or "")
         if image_name == fail_image_name:
             captured.append((image_name, "FAILED"))
-            return {
-                "status": "error",
-                "code": "VISION_ERROR",
-                "helper": "extract_text",
-                "message": f"mock OCR failed for {image_name}",
-            }
+            return {"status": "error", "code": "VISION_ERROR", "helper": "extract_text", "message": f"mock OCR failed for {image_name}"}
         return ok(_ctx, spec, png_bytes, context, cancel=cancel)
 
     return fake_run_vision
@@ -96,20 +83,14 @@ def _make_failing_run_vision_on_image(fail_image_name: str, captured: list[tuple
 
 def _run_mock_ocr(ctx: Any, doc: Any, *, run_id: int = 0) -> tuple[dict[str, Any], list[tuple[str, str]]]:
     captured: list[tuple[str, str]] = []
-    with patch(
-        "plugin.vision.vision_runner.run_vision",
-        side_effect=_make_fake_run_vision(captured, run_id=run_id),
-    ):
+    with patch("plugin.vision.vision_runner.run_vision", side_effect=_make_fake_run_vision(captured, run_id=run_id)):
         result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", params={})
     return result, captured
 
 
 def _run_mock_ocr_expect_fail(ctx: Any, doc: Any, *, fail_image_name: str) -> tuple[dict[str, Any], list[tuple[str, str]]]:
     captured: list[tuple[str, str]] = []
-    with patch(
-        "plugin.vision.vision_runner.run_vision",
-        side_effect=_make_failing_run_vision_on_image(fail_image_name, captured),
-    ):
+    with patch("plugin.vision.vision_runner.run_vision", side_effect=_make_failing_run_vision_on_image(fail_image_name, captured)):
         result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_text", params={})
     return result, captured
 
@@ -180,11 +161,7 @@ def _build_labeled_fixture(ctx: Any, doc: Any, image_count: int) -> dict[str, An
 
     text.insertString(cursor, "T3", False)
 
-    return {
-        "graphics": graphics,
-        "names": [graphic.getName() for graphic in graphics],
-        "temp_paths": temp_paths,
-    }
+    return {"graphics": graphics, "names": [graphic.getName() for graphic in graphics], "temp_paths": temp_paths}
 
 
 def _build_images_only_fixture(ctx: Any, doc: Any, image_count: int = 2) -> dict[str, Any]:
@@ -202,11 +179,7 @@ def _build_images_only_fixture(ctx: Any, doc: Any, image_count: int = 2) -> dict
         graphics.append(graphic)
         cursor.gotoEnd(False)
 
-    return {
-        "graphics": graphics,
-        "names": [graphic.getName() for graphic in graphics],
-        "temp_paths": temp_paths,
-    }
+    return {"graphics": graphics, "names": [graphic.getName() for graphic in graphics], "temp_paths": temp_paths}
 
 
 def _cleanup_temp_paths(temp_paths: list[str]) -> None:
@@ -431,34 +404,14 @@ def test_mock_ocr_rerun_stacks_below_each_image(ctx, doc):
         result2, captured2 = _run_mock_ocr(ctx, doc, run_id=2)
         assert result2["images_processed"] == 3
         body = doc.getText().getString()
-        tokens = [
-            (
-                _ocr_token_for_name(captured1, name),
-                _ocr_token_for_name(captured2, name),
-            )
-            for name in fixture["names"]
-        ]
+        tokens = [(_ocr_token_for_name(captured1, name), _ocr_token_for_name(captured2, name)) for name in fixture["names"]]
         for first, second in tokens:
             assert first != second, f"expected distinct tokens per run, got {first!r} and {second!r}"
             assert body.count(first) == 1
             assert body.count(second) == 1
             # Re-run inserts immediately after the image, pushing prior OCR down.
-            assert body.find(second) < body.find(first), (
-                f"expected newest OCR below image before prior OCR for {first!r}/{second!r}"
-            )
-        _assert_strict_order(
-            body,
-            "T0",
-            tokens[0][1],
-            tokens[0][0],
-            "T1",
-            tokens[1][1],
-            tokens[1][0],
-            "T2",
-            tokens[2][1],
-            tokens[2][0],
-            "T3",
-        )
+            assert body.find(second) < body.find(first), f"expected newest OCR below image before prior OCR for {first!r}/{second!r}"
+        _assert_strict_order(body, "T0", tokens[0][1], tokens[0][0], "T1", tokens[1][1], tokens[1][0], "T2", tokens[2][1], tokens[2][0], "T3")
         _assert_graphics_named(doc, fixture["names"])
     finally:
         _cleanup_temp_paths(fixture["temp_paths"])
@@ -476,33 +429,13 @@ def test_mock_ocr_delete_after_insert_skips_empty_and_reports_deleted_images_uno
         del cancel, on_exported
         image_name = str((params or {}).get("image_name") or "")
         if image_name == names[0]:
-            return {
-                "status": "ok",
-                "helper": helper,
-                "full_text": "FIRST_IMG_TEXT",
-                "html": "<p>FIRST_IMG_TEXT</p>",
-                "metrics": {"line_count": 1},
-                "warnings": [],
-            }
-        return {
-            "status": "ok",
-            "helper": helper,
-            "full_text": "",
-            "tables": [],
-            "html": "<h1>image</h1><p></p>",
-            "metrics": {"line_count": 0},
-            "warnings": [],
-        }
+            return {"status": "ok", "helper": helper, "full_text": "FIRST_IMG_TEXT", "html": "<p>FIRST_IMG_TEXT</p>", "metrics": {"line_count": 1}, "warnings": []}
+        return {"status": "ok", "helper": helper, "full_text": "", "tables": [], "html": "<h1>image</h1><p></p>", "metrics": {"line_count": 0}, "warnings": []}
 
     try:
         _select_whole_document(doc)
         with patch("plugin.vision.vision_runner.run_trusted_vision", side_effect=fake_run_trusted_vision):
-            result = run_and_insert_vision_for_selection(
-                ctx,
-                doc,
-                helper="extract_structure",
-                params={"delete_image_after_insert": True},
-            )
+            result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", params={"delete_image_after_insert": True})
 
         remaining = {name for name, _unused in list_graphic_objects(doc)}
         assert names[0] not in remaining
@@ -565,12 +498,7 @@ def test_mock_ocr_reports_image_kept_when_delete_cannot_be_tracked_uno(ctx, doc)
         doc.RecordChanges = True
         _select_whole_document(doc)
         with patch("plugin.vision.vision_runner.run_vision", side_effect=_make_fake_run_vision(captured)):
-            result = run_and_insert_vision_for_selection(
-                ctx,
-                doc,
-                helper="extract_structure",
-                params={"delete_image_after_insert": True},
-            )
+            result = run_and_insert_vision_for_selection(ctx, doc, helper="extract_structure", params={"delete_image_after_insert": True})
 
         assert result["status"] == "ok"
         assert result["deleted_images"] == [names[0]]
@@ -587,6 +515,8 @@ def test_mock_ocr_reports_image_kept_when_delete_cannot_be_tracked_uno(ctx, doc)
     finally:
         doc.RecordChanges = False
         _cleanup_temp_paths(fixture["temp_paths"])
+
+
 @native_test
 @with_native_doc("writer", reuse=False)
 def test_named_image_on_closed_document_is_document_disposed_uno(ctx, doc):

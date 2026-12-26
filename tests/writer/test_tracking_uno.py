@@ -6,15 +6,7 @@
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from tests.writer.doc_builders import (
-    body_paragraphs,
-    find_first,
-    insert_named_table,
-    list_redlines,
-    recording_as,
-    reject_all_changes,
-    reset_body,
-)
+from tests.writer.doc_builders import body_paragraphs, find_first, insert_named_table, list_redlines, recording_as, reject_all_changes, reset_body
 
 
 @native_test
@@ -30,9 +22,7 @@ def test_writer_track_changes_show_toggle_uno(ctx, doc):
     saved_display_type = doc.getPropertyValue("RedlineDisplayType")
     saved_margin = view_settings.getPropertyValue("ShowChangesInMargin")
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
 
     try:
         # show=False -> type 1, ShowChanges False
@@ -63,9 +53,7 @@ def test_accept_body_redline_with_table_cell_redline_uno(ctx, doc):
 
     _para_break = uno.getConstantByName("com.sun.star.text.ControlCharacter.PARAGRAPH_BREAK")
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
 
     text = doc.getText()
     doc.setPropertyValue("RecordChanges", False)
@@ -119,9 +107,7 @@ def test_writer_accept_all_clears_redlines_uno(ctx, doc):
     from plugin.app import get_services
     from plugin.writer.tracking import ManageTrackedChanges
 
-    tctx = TestingFactory.create_context(
-        doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-    )
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
 
     text = doc.getText()
     doc.setPropertyValue("RecordChanges", False)
@@ -170,9 +156,7 @@ def test_model_cannot_resolve_agent_changes_after_docx_reload_uno(ctx, doc):
     prev = _reset_and_record(doc)
     try:
         doc.getText().setString("The quick brown fox jumps over the lazy dog.")
-        tctx = TestingFactory.create_context(
-            doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-        )
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
         res = ApplyDocumentContent().execute(tctx, target="search", old_content="quick", content="fast")
         assert res.get("status") == "ok", res
 
@@ -183,12 +167,8 @@ def test_model_cannot_resolve_agent_changes_after_docx_reload_uno(ctx, doc):
                 docx_url = uno.systemPathToFileUrl(docx_path)
                 doc.storeToURL(docx_url, (create_property_value("FilterName", "MS Word 2007 XML"),))
                 desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-                reloaded = desktop.loadComponentFromURL(
-                    docx_url, "_blank", 0, (create_property_value("Hidden", True),)
-                )
-                r_tctx = TestingFactory.create_context(
-                    doc=reloaded, ctx=ctx, env="native", doc_type="writer", services=get_services()
-                )
+                reloaded = desktop.loadComponentFromURL(docx_url, "_blank", 0, (create_property_value("Hidden", True),))
+                r_tctx = TestingFactory.create_context(doc=reloaded, ctx=ctx, env="native", doc_type="writer", services=get_services())
                 assert ManageTrackedChanges().execute(r_tctx, action="accept_all")["status"] == "error"
                 assert ManageTrackedChanges().execute(r_tctx, action="accept", index=0)["status"] == "error"
 
@@ -223,16 +203,10 @@ def test_model_cannot_resolve_style_redlines_uno(ctx, doc):
         text.insertString(cur, "Second paragraph.", False)
         orig_para_style = body_paragraphs(text)[1].getPropertyValue("ParaStyleName")
 
-        tctx = TestingFactory.create_context(
-            doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-        )
-        fmt_res = StyleFormatText().execute(
-            tctx, properties={"CharWeight": 150}, target="search", old_content="brown fox", all_matches=False
-        )
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
+        fmt_res = StyleFormatText().execute(tctx, properties={"CharWeight": 150}, target="search", old_content="brown fox", all_matches=False)
         assert fmt_res.get("status") == "ok", fmt_res
-        sty_res = ApplyStyle().execute(
-            tctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Second paragraph.", all_matches=False
-        )
+        sty_res = ApplyStyle().execute(tctx, style="Heading 2", family="ParagraphStyles", target="search", old_content="Second paragraph.", all_matches=False)
         assert sty_res.get("status") == "ok", sty_res
 
         assert ManageTrackedChanges().execute(tctx, action="accept_all")["status"] == "error"
@@ -258,9 +232,7 @@ def test_model_cannot_resolve_table_only_insert_uno(ctx, doc):
     prev = _reset_and_record(doc)
     try:
         doc.getCurrentController().getViewCursor().gotoStart(False)
-        tctx = TestingFactory.create_context(
-            doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-        )
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
         res = TableInsert().execute(tctx, rows=2, columns=2)
         assert res.get("status") == "ok", res
         assert ManageTrackedChanges().execute(tctx, action="reject_all")["status"] == "error"
@@ -293,9 +265,7 @@ def test_model_cannot_resolve_delete_stacked_on_user_insert_uno(ctx, doc):
             doc.setPropertyValue("RecordChanges", False)
             review_authors.end(ctx, prior)
 
-        tctx = TestingFactory.create_context(
-            doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services()
-        )
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer", services=get_services())
         res = ApplyDocumentContent().execute(tctx, target="search", old_content="sleepy and ", content="")
         assert res.get("status") == "ok", res
 
@@ -400,9 +370,7 @@ def test_reject_change_with_cells_selected_in_its_table_uno(ctx, doc):
     text.insertTextContent(cursor, table, False)
     doc.setPropertyValue("RecordChanges", False)
     doc.getCurrentController().select(table.getCellRangeByName("A1:B2"))
-    res = ManageTrackedChanges().execute(
-        native_writer_tool_context(doc, ctx), action="reject", index=0
-    )
+    res = ManageTrackedChanges().execute(native_writer_tool_context(doc, ctx), action="reject", index=0)
     assert res["status"] == "ok", res
     assert doc.getTextTables().getCount() == 0
 

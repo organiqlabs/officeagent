@@ -81,10 +81,7 @@ def test_workbook_state_dirty_spill_registry_schedules_once_without_rearming() -
     doc = object()
     saved: list[object] = []
     try:
-        with (
-            patch.object(state.debounce, "schedule", wraps=state.debounce.schedule) as mock_sched,
-            patch("plugin.calc.python.spill.save_spill_registry_for_doc", side_effect=lambda d, _st: saved.append(d)),
-        ):
+        with patch.object(state.debounce, "schedule", wraps=state.debounce.schedule) as mock_sched, patch("plugin.calc.python.spill.save_spill_registry_for_doc", side_effect=lambda d, _st: saved.append(d)):
             state.mark_spill_registry_dirty(doc)
             state.mark_spill_registry_dirty(doc)
             state.mark_spill_registry_dirty(doc)

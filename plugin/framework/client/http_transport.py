@@ -115,14 +115,7 @@ class LlmHttpTransport:
     _connect_timeout: float
     request_started: bool
 
-    def __init__(
-        self,
-        endpoint_getter: Callable[[], str],
-        timeout_getter: Callable[[], int | float],
-        *,
-        openrouter_getter: Callable[[], bool] | None = None,
-        connect_timeout: float | None = None,
-    ) -> None:
+    def __init__(self, endpoint_getter: Callable[[], str], timeout_getter: Callable[[], int | float], *, openrouter_getter: Callable[[], bool] | None = None, connect_timeout: float | None = None) -> None:
         self._endpoint_getter = endpoint_getter
         self._timeout_getter = timeout_getter
         self._pacer = RequestPacer()
@@ -223,11 +216,7 @@ class LlmHttpTransport:
         except Exception:
             log.debug("stopped connection close failed", exc_info=True)
 
-    def _raise_if_stopped(
-        self,
-        cancel: SendCancellation | None,
-        conn: http.client.HTTPConnection | http.client.HTTPSConnection | None = None,
-    ) -> None:
+    def _raise_if_stopped(self, cancel: SendCancellation | None, conn: http.client.HTTPConnection | http.client.HTTPSConnection | None = None) -> None:
         if is_cancelled(cancel):
             if conn is not None:
                 self._drop_stopped_connection(conn)
@@ -235,17 +224,7 @@ class LlmHttpTransport:
                 self.close()
             raise stopped_error()
 
-    def send(
-        self,
-        method: str,
-        path: str,
-        body: Any,
-        headers: dict[str, str],
-        *,
-        cancel: SendCancellation | None = None,
-        status_callback: Callable[[str], None] | None = None,
-        _allow_stale_resend: bool = True,
-    ) -> http.client.HTTPResponse:
+    def send(self, method: str, path: str, body: Any, headers: dict[str, str], *, cancel: SendCancellation | None = None, status_callback: Callable[[str], None] | None = None, _allow_stale_resend: bool = True) -> http.client.HTTPResponse:
         """Send one request on the persistent connection and return its response."""
         self.request_started = False
         key = self.pacing_key_for_model(request_model_from_body(body))
@@ -298,15 +277,7 @@ class LlmHttpTransport:
             self._drop_stopped_connection(conn)
             return self.send(method, path, body, headers, cancel=cancel, status_callback=status_callback, _allow_stale_resend=False)
 
-    def _run_abortable(
-        self,
-        conn: http.client.HTTPConnection | http.client.HTTPSConnection,
-        cancel: SendCancellation | None,
-        *,
-        name: str,
-        fn: Callable[[], Any],
-        timeout_sec: float | None = None,
-    ) -> Any:
+    def _run_abortable(self, conn: http.client.HTTPConnection | http.client.HTTPSConnection, cancel: SendCancellation | None, *, name: str, fn: Callable[[], Any], timeout_sec: float | None = None) -> Any:
         """Run a blocking socket call on a dedicated worker so Stop aborts promptly.
 
         On Windows ``shutdown(SHUT_RDWR)`` does not wake a thread blocked in
@@ -360,14 +331,7 @@ class LlmHttpTransport:
         conn.timeout = self._connect_timeout
         self._run_abortable(conn, cancel, name="http-connect", fn=conn.connect, timeout_sec=self._connect_timeout)
 
-    def _wait_before_retry(
-        self,
-        delay: float,
-        *,
-        model: str | None,
-        cancel: SendCancellation | None,
-        status_callback: Callable[[str], None] | None,
-    ) -> None:
+    def _wait_before_retry(self, delay: float, *, model: str | None, cancel: SendCancellation | None, status_callback: Callable[[str], None] | None) -> None:
         """Store *delay* as the next-send gap for this model's pacing key, show it, and wait it out.
 
         Other jobs on the same key wait the same gap before their next send. Stop
@@ -414,9 +378,7 @@ class LlmHttpTransport:
         if observe_http_error is not None:
             message = observe_http_error(response, err_body, path, request_body)
         else:
-            message = format_http_error_response(
-                status, response.reason or "", err_body, source=error_source
-            )
+            message = format_http_error_response(status, response.reason or "", err_body, source=error_source)
         message = http_security.redact_secrets(message, wire_secrets)
         safe_target = http_security.public_target(path)
         if observe_http_error is None:
@@ -480,12 +442,7 @@ class LlmHttpTransport:
         :meth:`RetryBudget.run_with_retries` only sequences attempts.
         Streaming uses :meth:`stream` on the same transport with the same split.
         """
-        budget = RetryBudget(
-            self,
-            cancel=cancel,
-            status_callback=status_callback,
-            on_bad_request=on_bad_request,
-        )
+        budget = RetryBudget(self, cancel=cancel, status_callback=status_callback, on_bad_request=on_bad_request)
         wire_headers = dict(headers or {})
         self._redirect_origin = None
         redirects_followed = 0
@@ -493,16 +450,7 @@ class LlmHttpTransport:
         wire_secrets: list[str] | None = None
 
         def on_connection_error(err: Exception) -> None:
-            budget.connection_outcome(
-                err,
-                fatal=budget.body_in_hand,
-                attempt_charged=budget.attempt_charged,
-                secrets=wire_secrets,
-                path=path,
-                model=current_model,
-                retry_log_message=retry_log_message,
-                close_on_fatal=False,
-            )
+            budget.connection_outcome(err, fatal=budget.body_in_hand, attempt_charged=budget.attempt_charged, secrets=wire_secrets, path=path, model=current_model, retry_log_message=retry_log_message, close_on_fatal=False)
 
         def read_body(resp: http.client.HTTPResponse) -> bytes:
             # Shared by redirect body drains and the final response body.
@@ -522,11 +470,7 @@ class LlmHttpTransport:
         def dispatch(current_body: Any) -> tuple[Literal["again", "done"], Any]:
             nonlocal method, path, wire_headers, redirects_followed, current_model, wire_secrets
             current_model = request_model_from_body(current_body)
-            wire_secrets = http_security.collect_secrets(
-                secrets,
-                http_security.secrets_from_headers(wire_headers),
-                http_security.secrets_from_target(path),
-            )
+            wire_secrets = http_security.collect_secrets(secrets, http_security.secrets_from_headers(wire_headers), http_security.secrets_from_target(path))
             budget.body_in_hand = False
             budget.attempt_charged = False
 
@@ -536,14 +480,7 @@ class LlmHttpTransport:
             if sender is not None and self._redirect_origin is None:
                 response = sender(method, path, current_body, wire_headers, cancel=cancel, status_callback=status_callback)
             else:
-                response = self.send(
-                    method,
-                    path,
-                    current_body,
-                    wire_headers,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                )
+                response = self.send(method, path, current_body, wire_headers, cancel=cancel, status_callback=status_callback)
             status = response.status
             if status in http_security.REDIRECT_STATUSES and redirects_followed < _MAX_REDIRECTS:
                 # A CDN 301/302/307 is not a failure. Image URLs, TTS audio,
@@ -551,14 +488,7 @@ class LlmHttpTransport:
                 # rewrites method/body, then loops. The retry budget is
                 # for 429/503, not for a redirect the server asked for.
                 current_url = self._absolute_url(path)
-                hop = http_security.apply_redirect(
-                    method,
-                    current_body,
-                    wire_headers,
-                    current_url,
-                    status,
-                    (response.getheader("Location") or ""),
-                )
+                hop = http_security.apply_redirect(method, current_body, wire_headers, current_url, status, (response.getheader("Location") or ""))
                 if hop is not None:
                     read_body(response)
                     new_method, new_body, new_headers, new_origin, new_path, cross_origin = hop
@@ -574,19 +504,7 @@ class LlmHttpTransport:
 
             if status not in ok_statuses:
                 attempt = budget.charge_send(status=True)
-                self.handle_http_status(
-                    response,
-                    request_body=current_body,
-                    path=path,
-                    retries_left=budget.sends_left,
-                    emitted_any=False,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                    attempt=attempt,
-                    secrets=wire_secrets,
-                    observe_http_error=observe_http_error,
-                    error_source=error_source,
-                )
+                self.handle_http_status(response, request_body=current_body, path=path, retries_left=budget.sends_left, emitted_any=False, cancel=cancel, status_callback=status_callback, attempt=attempt, secrets=wire_secrets, observe_http_error=observe_http_error, error_source=error_source)
                 if on_retry is not None:
                     on_retry()
                 return "again", current_body
@@ -597,12 +515,7 @@ class LlmHttpTransport:
             if after_read is not None:
                 after_read(response)
             parsed = parse_strict_json(raw) if parse_json else None
-            return "done", HttpResult(
-                status=status,
-                body=raw,
-                content_type=response.getheader("Content-Type") or "",
-                parsed=parsed,
-            )
+            return "done", HttpResult(status=status, body=raw, content_type=response.getheader("Content-Type") or "", parsed=parsed)
 
         try:
             return budget.run_with_retries(body, dispatch, on_connection_error)
@@ -630,30 +543,12 @@ class LlmHttpTransport:
         ``consume``'s return value passes through, including a model finish_reason of ``stop``.
         Connection and HTTP error text is redacted with *secrets*, the credential headers, and the path's credentials, as in ``exchange``.
         """
-        budget = RetryBudget(
-            self,
-            cancel=cancel,
-            status_callback=status_callback,
-            on_bad_request=on_bad_request,
-        )
+        budget = RetryBudget(self, cancel=cancel, status_callback=status_callback, on_bad_request=on_bad_request)
         current_model: str | None = None
-        wire_secrets = http_security.collect_secrets(
-            secrets,
-            http_security.secrets_from_headers(headers),
-            http_security.secrets_from_target(path),
-        )
+        wire_secrets = http_security.collect_secrets(secrets, http_security.secrets_from_headers(headers), http_security.secrets_from_target(path))
 
         def on_connection_error(err: Exception) -> None:
-            budget.connection_outcome(
-                err,
-                fatal=budget.emitted_any,
-                attempt_charged=budget.attempt_charged,
-                secrets=wire_secrets,
-                path=path,
-                model=current_model,
-                retry_log_message="Retrying streaming request on fresh connection",
-                close_on_fatal=True,
-            )
+            budget.connection_outcome(err, fatal=budget.emitted_any, attempt_charged=budget.attempt_charged, secrets=wire_secrets, path=path, model=current_model, retry_log_message="Retrying streaming request on fresh connection", close_on_fatal=True)
 
         def dispatch(current_body: Any) -> tuple[Literal["again", "done"], Any]:
             nonlocal current_model
@@ -664,28 +559,10 @@ class LlmHttpTransport:
             current_model = request_model_from_body(current_body)
             budget.attempt_charged = False
 
-            response = self.send(
-                method,
-                path,
-                current_body,
-                headers,
-                cancel=cancel,
-                status_callback=status_callback,
-            )
+            response = self.send(method, path, current_body, headers, cancel=cancel, status_callback=status_callback)
             if response.status != 200:
                 attempt = budget.charge_send(status=True)
-                self.handle_http_status(
-                    response,
-                    request_body=current_body,
-                    path=path,
-                    retries_left=budget.sends_left,
-                    emitted_any=budget.emitted_any,
-                    cancel=cancel,
-                    status_callback=status_callback,
-                    attempt=attempt,
-                    secrets=wire_secrets,
-                    observe_http_error=None,
-                )
+                self.handle_http_status(response, request_body=current_body, path=path, retries_left=budget.sends_left, emitted_any=budget.emitted_any, cancel=cancel, status_callback=status_callback, attempt=attempt, secrets=wire_secrets, observe_http_error=None)
                 return "again", current_body
 
             budget.clear_pacing_gap_when_unspent(current_model)
@@ -703,19 +580,7 @@ class LlmHttpTransport:
 
         return budget.run_with_retries(body, dispatch, on_connection_error)
 
-    def handle_connection_error(
-        self,
-        err: Exception,
-        *,
-        path: str,
-        retries_left: int,
-        retry_log_message: str,
-        cancel: SendCancellation | None = None,
-        status_callback: Callable[[str], None] | None = None,
-        attempt: int = 1,
-        model: str | None = None,
-        secrets: list[str] | None = None,
-    ) -> None:
+    def handle_connection_error(self, err: Exception, *, path: str, retries_left: int, retry_log_message: str, cancel: SendCancellation | None = None, status_callback: Callable[[str], None] | None = None, attempt: int = 1, model: str | None = None, secrets: list[str] | None = None) -> None:
         """Close failed connections and decide whether a request should retry."""
         # Stop closes the socket, which looks like a broken pipe. Check
         # cancel before log.error so a user cancel is debug, not ERROR.
@@ -740,13 +605,7 @@ class LlmHttpTransport:
         log.error("Connection retry failed: %s", err_msg)
         raise NetworkError(err_msg, code="CONNECTION_ERROR", details={"url": path}) from err
 
-    def _read_bounded_response(
-        self,
-        response: Any,
-        *,
-        max_bytes: int,
-        cancel: SendCancellation | None = None,
-    ) -> bytes:
+    def _read_bounded_response(self, response: Any, *, max_bytes: int, cancel: SendCancellation | None = None) -> bytes:
         """Read *response* in 64 KiB chunks up to *max_bytes* using the socket's read timeout."""
         # Check Content-Length first when provided by server
         cl = response.getheader("Content-Length")

@@ -150,6 +150,7 @@ class RegressionError(Exception):
 def regression_result(fn: Callable[..., Any]) -> Callable[..., Any]:
     """LINEST/LOGEST/TREND/GROWTH: a RegressionError is its cell error (exc.args[0]); ValueError, TypeError,
     OverflowError, ZeroDivisionError and LinAlgError are "#VALUE!"."""
+
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
@@ -178,26 +179,12 @@ OMITTED: Any = object()
 # 1,048,576-row column; Calc's own limit in ScMatrix::IsSizeAllocatable is higher).
 MAX_GENERATED_CELLS: int = 1024 * 1024
 
-_WEEKEND_MAPPING: dict[int, tuple[int, ...]] = {
-    1: (5, 6),
-    2: (6, 0),
-    3: (0, 1),
-    4: (1, 2),
-    5: (2, 3),
-    6: (3, 4),
-    7: (4, 5),
-    11: (6,),
-    12: (0,),
-    13: (1,),
-    14: (2,),
-    15: (3,),
-    16: (4,),
-    17: (5,),
-}
+_WEEKEND_MAPPING: dict[int, tuple[int, ...]] = {1: (5, 6), 2: (6, 0), 3: (0, 1), 4: (1, 2), 5: (2, 3), 6: (3, 4), 7: (4, 5), 11: (6,), 12: (0,), 13: (1,), 14: (2,), 15: (3,), 16: (4,), 17: (5,)}
 
 
 def calc_function(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Turn ValueError, TypeError and OverflowError raised inside fn into NaN (#NUM!). Other exceptions propagate."""
+
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
@@ -423,16 +410,12 @@ def map_scalar_args(fn: Callable[..., float], *args: Any) -> float | np.ndarray:
     shape = broadcasted[0].shape
     out = np.empty(shape, dtype=float)
     for idx in np.ndindex(shape):
-        elems = [
-            None if is_range_blank(v) else v
-            for v in (a[idx] for a in broadcasted)
-        ]
+        elems = [None if is_range_blank(v) else v for v in (a[idx] for a in broadcasted)]
         try:
             out[idx] = fn(*elems)
         except (ValueError, TypeError):
             out[idx] = VALUE_NAN
     return out
-
 
 
 def map_number_args(fn: Callable[..., float], *args: Any) -> float | str | np.ndarray:
@@ -445,10 +428,7 @@ def map_number_args(fn: Callable[..., float], *args: Any) -> float | str | np.nd
     an inner CEILING's Err:502) is that element's result and never a blank, so one bad row does
     not change the others.
     """
-    one = [
-        (VALUE_NAN if a.values[0][0] is None else a.values[0][0]) if isinstance(a, CalcRange) and a.shape == (1, 1) else a
-        for a in args
-    ]
+    one = [(VALUE_NAN if a.values[0][0] is None else a.values[0][0]) if isinstance(a, CalcRange) and a.shape == (1, 1) else a for a in args]
     # A coded error inside a referenced range is the result, as for a helper with propagate_errors.
     err = params_error(*[a for a in one if isinstance(a, CalcRange)])
     if err is not None:
@@ -490,6 +470,7 @@ def _number_call(fn: Callable[..., float], values: list[Any]) -> float:
     except (ValueError, TypeError):
         return VALUE_NAN
 
+
 def propagate_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Return the error of an argument instead of calling fn.
 
@@ -498,6 +479,7 @@ def propagate_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
     argument wins, because the interpreter pops arguments from the last (EDATE(A1;B1)
     shows B1's error).
     """
+
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         args = tuple(_unwrapped(a) for a in args)
@@ -632,13 +614,7 @@ def parse_datetime_serial(s: str) -> float | None:
 _NUMBER_TEXT = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
-def parse_number_text(
-    s: str,
-    dec: str = ".",
-    grp: str = ",",
-    *,
-    for_value: bool = False,
-) -> float | None:
+def parse_number_text(s: str, dec: str = ".", grp: str = ",", *, for_value: bool = False) -> float | None:
     """Parse a number string per ScNumberValue (interpr1.cxx), or None if invalid.
 
     When ``for_value`` is True (VALUE's en-US scan), three rules differ from NUMBERVALUE:
@@ -748,18 +724,13 @@ def _actual_actual_year_length(start: dt.date, end: dt.date) -> float:
     y1, m1, d1 = start.year, start.month, start.day
     y2, m2, d2 = end.year, end.month, end.day
     years_differ = y1 != y2
-    longer_than_one_year = years_differ and (
-        y2 != y1 + 1 or m1 < m2 or (m1 == m2 and d1 < d2)
-    )
+    longer_than_one_year = years_differ and (y2 != y1 + 1 or m1 < m2 or (m1 == m2 and d1 < d2))
     if longer_than_one_year:
         day_count = sum(366 if calendar.isleap(year) else 365 for year in range(y1, y2 + 1))
         return day_count / (y2 - y1 + 1)
     if not years_differ and calendar.isleap(y1):
         return 366.0
-    includes_feb29 = years_differ and (
-        (calendar.isleap(y1) and (m1 < 2 or (m1 == 2 and d1 <= 29)))
-        or (calendar.isleap(y2) and (m2 > 2 or (m2 == 2 and d2 == 29)))
-    )
+    includes_feb29 = years_differ and ((calendar.isleap(y1) and (m1 < 2 or (m1 == 2 and d1 <= 29))) or (calendar.isleap(y2) and (m2 > 2 or (m2 == 2 and d2 == 29))))
     if includes_feb29:
         return 366.0
     return 365.0
@@ -815,9 +786,7 @@ def yearfrac(start_date: Any, end_date: Any, basis: Any = 0) -> float:
     return days / (365.0 if b == 3 else 360.0)
 
 
-def _get_coupon_dates(
-    settlement: Any, maturity: Any, frequency: Any, basis: Any = 0
-) -> tuple[float, float, float, float, int]:
+def _get_coupon_dates(settlement: Any, maturity: Any, frequency: Any, basis: Any = 0) -> tuple[float, float, float, float, int]:
     """Calculate previous and next coupon dates stepping backwards from maturity in calendar months.
 
     Returns (prev_serial, curr_serial, days_in_period, num_coupons, basis_code).
@@ -1314,7 +1283,6 @@ def parse_weekend(weekend: Any = 1) -> set[int] | float:
     return set(_WEEKEND_MAPPING[w_idx])
 
 
-
 def is_calc_error(val: Any) -> bool:
     """Return True if val is a Calc error (NaN or a Calc error token such as #VALUE! or Err:502)."""
     if isinstance(val, (bool, np.bool_, CalcText)):
@@ -1524,9 +1492,7 @@ def _numeric_cells(arg: Any) -> tuple[np.ndarray, float | str | None]:
     return np.asarray(values, dtype=float).reshape(cells.shape), err
 
 
-def regression_inputs(
-    known_y: Any, known_x: Any, const: Any, *, log: bool
-) -> tuple[np.ndarray, np.ndarray, bool]:
+def regression_inputs(known_y: Any, known_x: Any, const: Any, *, log: bool) -> tuple[np.ndarray, np.ndarray, bool]:
     """Parse and validate known_y, known_x and const for LINEST, LOGEST, TREND and GROWTH.
 
     Checks y <= 0 (for LOGEST, Err:502), then shape (Err:502), then sample count
@@ -1560,9 +1526,7 @@ def regression_inputs(
     return y, x, with_intercept
 
 
-def least_squares(
-    y: np.ndarray, x: np.ndarray, with_intercept: bool
-) -> tuple[np.ndarray, float, np.ndarray]:
+def least_squares(y: np.ndarray, x: np.ndarray, with_intercept: bool) -> tuple[np.ndarray, float, np.ndarray]:
     """(center, base, slopes) of the fit base + (x - center) @ slopes."""
     # Calc fits x - mean and y - mean. Uncentred values near 1e8 make the x column and the
     # intercept column indistinguishable to lstsq.
@@ -1610,6 +1574,7 @@ def scipy_stats() -> Any | None:
     """Return scipy.stats module if available, else None."""
     try:
         import scipy.stats  # optional and heavy: loaded on first use so calc imports without scipy
+
         return scipy.stats
     except ImportError:
         return None
@@ -1641,6 +1606,7 @@ def collect_a_values(*args: Any) -> np.ndarray:
 def a_function(fn: Callable[..., Any]) -> Callable[..., Any]:
     """``propagate_errors`` for the *A functions, which keeps a one-cell range as a range so
     collect_a_values can tell a referenced cell from a direct value."""
+
     @wraps(fn)
     def wrapper(*args: Any) -> Any:
         err = params_error(*args)
@@ -1818,8 +1784,15 @@ def with_search_mode(mode: str, f: Callable[[], Any]) -> Any:
 _POSIX_CLASSES = {
     # ICU alpha is the Alphabetic property: letters, letter numbers and some marks (the marks,
     # Other_Alphabetic, aren't in unicodedata and are left out).
-    "alpha": "\\p{L}\\p{Nl}", "digit": "\\d", "alnum": "\\p{L}\\p{Nl}\\d", "space": "\\s", "upper": "\\p{Lu}",
-    "lower": "\\p{Ll}", "punct": "\\p{P}", "xdigit": "0-9A-Fa-f", "word": "\\w",
+    "alpha": "\\p{L}\\p{Nl}",
+    "digit": "\\d",
+    "alnum": "\\p{L}\\p{Nl}\\d",
+    "space": "\\s",
+    "upper": "\\p{Lu}",
+    "lower": "\\p{Ll}",
+    "punct": "\\p{P}",
+    "xdigit": "0-9A-Fa-f",
+    "word": "\\w",
 }
 
 
@@ -1930,14 +1903,7 @@ def criterion_text_match(pattern: str, text: str) -> bool:
 
 _NUMERIC_TYPES = (int, float, np.integer, np.floating, np.bool_)  # bool is an int
 
-_CMP = {
-    "=": operator.eq,
-    "<>": operator.ne,
-    "<": operator.lt,
-    "<=": operator.le,
-    ">": operator.gt,
-    ">=": operator.ge,
-}
+_CMP = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
 
 def _to_float_or_none(value: Any) -> float | None:
@@ -2290,11 +2256,7 @@ def criterion_text(crit: Any) -> Any:
     return crit if num is None else number_text(num)
 
 
-def extract_numeric_array(
-    *args: Any,
-    ignore_bool: bool = True,
-    propagate_nan: bool = True,
-) -> np.ndarray:
+def extract_numeric_array(*args: Any, ignore_bool: bool = True, propagate_nan: bool = True) -> np.ndarray:
     """Collect flat float array from arguments, filtering out non-numeric cells per Excel conventions."""
     vals: list[float] = []
     for arg in args:
@@ -2324,11 +2286,7 @@ def criteria_pairs(args: tuple[Any, ...]) -> list[tuple[Any, Any]] | None:
     return [(args[i], args[i + 1]) for i in range(0, len(args), 2)]
 
 
-def criteria_reduce(
-    values: Any,
-    pairs: Sequence[tuple[Any, Any]],
-    reduce: Callable[[list[float]], float],
-) -> float | str | None:
+def criteria_reduce(values: Any, pairs: Sequence[tuple[Any, Any]], reduce: Callable[[list[float]], float]) -> float | str | None:
     """First matched error, else ``reduce`` of the matched numbers; booleans are 1 or 0, text is skipped; None on a shape mismatch; a plain NaN is a blank and is skipped (a Calc blank in a 100-plus-cell numeric range arrives as one; IterateParametersIfs skips blanks via hasNumeric)."""
     err = criterion_error(c for _r, c in pairs)
     if err is not None:
@@ -2372,10 +2330,7 @@ def from_complex(c: complex, suffix: str = "i") -> str:
     return text
 
 
-def multi_criteria_mask(
-    pairs: Sequence[tuple[Any, Any]],
-    base_shape: tuple[int, ...] | None = None,
-) -> np.ndarray | None:
+def multi_criteria_mask(pairs: Sequence[tuple[Any, Any]], base_shape: tuple[int, ...] | None = None) -> np.ndarray | None:
     """Evaluate multiple (criteria_range, criterion) pairs.
 
     Returns a 1D boolean mask, or None when a range differs in shape.

@@ -7,32 +7,28 @@ from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
 from plugin.tests.testing_utils import DisposedException, ElementStub, WriterDocStub
 from plugin.writer.tree import TreeService
 
+
 class TestTreeServiceSearch:
     def setup_method(self):
         # Setup a document with specific headings
         self.elements = [
-            ElementStub("Introduction", outline_level=1), # para 0
+            ElementStub("Introduction", outline_level=1),  # para 0
             ElementStub("Body Paragraph 1"),
-            ElementStub("Installation Guide", outline_level=1), # para 2
-            ElementStub("Getting Started", outline_level=2), # para 3
-            ElementStub("Advanced Usage", outline_level=2), # para 4
-            ElementStub("Conclusion", outline_level=1), # para 5
+            ElementStub("Installation Guide", outline_level=1),  # para 2
+            ElementStub("Getting Started", outline_level=2),  # para 3
+            ElementStub("Advanced Usage", outline_level=2),  # para 4
+            ElementStub("Conclusion", outline_level=1),  # para 5
         ]
         self.doc = WriterDocStub(self.elements)
 
         self.doc_svc = MagicMock()
         self.doc_svc.doc_key.return_value = "test_doc"
         from plugin.doc.paragraph_search import get_paragraph_ranges
+
         self.doc_svc.get_paragraph_ranges.side_effect = get_paragraph_ranges
 
         self.bm_svc = MagicMock()
-        self.bm_svc.get_mcp_bookmark_map.return_value = {
-            0: "bm_intro",
-            2: "bm_install",
-            3: "bm_getting",
-            4: "bm_advanced",
-            5: "bm_conclusion"
-        }
+        self.bm_svc.get_mcp_bookmark_map.return_value = {0: "bm_intro", 2: "bm_install", 3: "bm_getting", 4: "bm_advanced", 5: "bm_conclusion"}
 
         self.events = MagicMock()
 
@@ -54,16 +50,9 @@ class TestTreeServiceSearch:
             self.tree_svc.get_heading_children(self.doc, locator="bookmark:nope")
         assert "Bookmark 'nope' not found" in str(raised.value)
 
-    @pytest.mark.parametrize(
-        "value",
-        [
-            pytest.param("introduction", id="test_exact_match_case_insensitive"),
-            pytest.param("  Introduction  ", id="test_exact_match_with_whitespace"),
-        ],
-    )
+    @pytest.mark.parametrize("value", [pytest.param("introduction", id="test_exact_match_case_insensitive"), pytest.param("  Introduction  ", id="test_exact_match_with_whitespace")])
     def test_exact_match_case_insensitive(self, value):
         assert self.tree_svc._find_heading_by_text(self.doc, value) == 0
-
 
     def test_prefix_match(self):
         # "Install" should match "Installation Guide"
@@ -86,8 +75,8 @@ class TestTreeServiceSearch:
     def test_priority_prefix_over_substring(self):
         # Search "Advanced" in a doc with "Advanced Usage" and "Super Advanced"
         elements = [
-            ElementStub("Super Advanced", outline_level=1), # substring match
-            ElementStub("Advanced Usage", outline_level=1), # prefix match
+            ElementStub("Super Advanced", outline_level=1),  # substring match
+            ElementStub("Advanced Usage", outline_level=1),  # prefix match
         ]
         doc = WriterDocStub(elements)
         assert self.tree_svc._find_heading_by_text(doc, "Advanced") == 1
@@ -150,6 +139,7 @@ class TestTreeServiceSearch:
         # First gotoRange moves to body start (must succeed).
         # Second gotoRange restores previous range (raises).
         goto_count = 0
+
         def _goto_range(target, _select):
             nonlocal goto_count
             goto_count += 1
@@ -199,12 +189,7 @@ class TestTreeServiceSearch:
         doc.unlockControllers.assert_not_called()
 
     def test_serialize_tree_node_children_count_and_body_paragraphs(self):
-        elements = [
-            ElementStub("Heading 1", outline_level=1),
-            ElementStub("Body paragraph 1"),
-            ElementStub("Body paragraph 2"),
-            ElementStub("Subheading", outline_level=2),
-        ]
+        elements = [ElementStub("Heading 1", outline_level=1), ElementStub("Body paragraph 1"), ElementStub("Body paragraph 2"), ElementStub("Subheading", outline_level=2)]
         doc = WriterDocStub(elements)
         self.bm_svc.ensure_heading_bookmarks.return_value = {}
         tree = self.tree_svc.get_document_tree(doc, content_strategy="none", depth=2)
@@ -257,12 +242,7 @@ def test_get_document_tree_single_enumeration_and_stats():
     """get_document_tree enumerates once, calls get_page_count once, and skips second stats walk."""
     from plugin.writer.outline import collect_document_stats
 
-    elements = [
-        ElementStub("Heading 1", outline_level=1),
-        ElementStub("Body paragraph 1"),
-        ElementStub("Heading 2", outline_level=1),
-        ElementStub("Body paragraph 2"),
-    ]
+    elements = [ElementStub("Heading 1", outline_level=1), ElementStub("Body paragraph 1"), ElementStub("Heading 2", outline_level=1), ElementStub("Body paragraph 2")]
     doc = _CountingEnumDoc(elements)
 
     doc_svc = MagicMock()
@@ -295,12 +275,7 @@ def test_get_document_tree_single_enumeration_and_stats():
 
     # 3. collect_document_stats given heading_tree, paragraph_count, and page_count does not enumerate
     doc.enum_calls = 0
-    stats = collect_document_stats(
-        doc,
-        heading_tree=tree_svc.build_heading_tree(doc),
-        paragraph_count=res_fl["total_paragraphs"],
-        page_count=res_fl["page_count"],
-    )
+    stats = collect_document_stats(doc, heading_tree=tree_svc.build_heading_tree(doc), paragraph_count=res_fl["total_paragraphs"], page_count=res_fl["page_count"])
     assert doc.enum_calls == 0
     assert stats["heading_count"] == 2
     assert stats["paragraph_count"] == 4

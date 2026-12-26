@@ -50,11 +50,7 @@ def _imported_plugin_modules(path: Path, tree: ast.AST) -> list[str]:
                 if node.module:
                     mods = [".".join(rel_base + tuple(node.module.split(".")))]
                 else:
-                    mods = [
-                        ".".join(rel_base + (alias.name,))
-                        for alias in node.names
-                        if alias.name != "*"
-                    ]
+                    mods = [".".join(rel_base + (alias.name,)) for alias in node.names if alias.name != "*"]
             else:
                 mods = [node.module] if node.module else []
             for mod in mods:
@@ -66,10 +62,7 @@ def _imported_plugin_modules(path: Path, tree: ast.AST) -> list[str]:
                         continue
                     sub = f"{mods[0]}.{alias.name}"
                     # Only record real submodules; imported functions/classes are attributes of mod.
-                    if any(
-                        (_REPO_ROOT / cand).is_file()
-                        for cand in _plugin_mod_to_candidates(sub)
-                    ):
+                    if any((_REPO_ROOT / cand).is_file() for cand in _plugin_mod_to_candidates(sub)):
                         found.append(sub)
     return found
 
@@ -105,9 +98,7 @@ def _is_guarded_import(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
         par = parents[curr]
         if isinstance(par, ast.If):
             test = par.test
-            if (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
-                isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
-            ):
+            if (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"):
                 if curr in par.body:
                     return True
         elif isinstance(par, ast.Try):
@@ -119,9 +110,7 @@ def _is_guarded_import(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
                     elif isinstance(h.type, ast.Name):
                         names.add(h.type.id)
                     elif isinstance(h.type, ast.Tuple):
-                        names.update(
-                            elt.id for elt in h.type.elts if isinstance(elt, ast.Name)
-                        )
+                        names.update(elt.id for elt in h.type.elts if isinstance(elt, ast.Name))
                 # A handler naming ImportError is an explicit fallback for a missing module.
                 # A broad handler (Exception, BaseException, bare) catches ImportError too, so
                 # the innermost such try decides: it counts only when the import's statement is
@@ -247,9 +236,7 @@ def f():
         ),
     ],
 )
-def test_broad_except_guards_unshipped_import_only_as_first_statement(
-    code: str, expected: bool
-):
+def test_broad_except_guards_unshipped_import_only_as_first_statement(code: str, expected: bool):
     tree = ast.parse(code)
     parents = _ast_parents(tree)
     imp = next(n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom))
@@ -279,31 +266,11 @@ def test_unshipped_import_from(stmt: str, expected: str | None):
 @pytest.mark.parametrize(
     "stmt, expected",
     [
-        pytest.param(
-            "from plugin.framework.client import llm_client",
-            ["plugin.framework.client", "plugin.framework.client.llm_client"],
-            id="absolute-submodule",
-        ),
-        pytest.param(
-            "from plugin.framework.client import *",
-            ["plugin.framework.client"],
-            id="absolute-star",
-        ),
-        pytest.param(
-            "from plugin.framework.uno_context import enum_has_more",
-            ["plugin.framework.uno_context"],
-            id="absolute-attribute",
-        ),
-        pytest.param(
-            "from .client import llm_client",
-            ["plugin.framework.client", "plugin.framework.client.llm_client"],
-            id="relative-submodule",
-        ),
-        pytest.param(
-            "from . import *",
-            [],
-            id="relative-star",
-        ),
+        pytest.param("from plugin.framework.client import llm_client", ["plugin.framework.client", "plugin.framework.client.llm_client"], id="absolute-submodule"),
+        pytest.param("from plugin.framework.client import *", ["plugin.framework.client"], id="absolute-star"),
+        pytest.param("from plugin.framework.uno_context import enum_has_more", ["plugin.framework.uno_context"], id="absolute-attribute"),
+        pytest.param("from .client import llm_client", ["plugin.framework.client", "plugin.framework.client.llm_client"], id="relative-submodule"),
+        pytest.param("from . import *", [], id="relative-star"),
     ],
 )
 def test_imported_plugin_modules_includes_submodules(stmt: str, expected: list[str]):
@@ -317,16 +284,7 @@ def test_librepy_writer_all_plugin_imports_resolve_to_shipped_files():
     # WriterAgent-only modules that LibrePy-shipped writer files import lazily (review tracking, page, and style helpers).
     # plugin/notebook/ imports nothing lazily from outside the bundle.
     allowed_lazy_by_prefix: dict[str, frozenset[str]] = {
-        "plugin/writer/": frozenset(
-            {
-                "plugin.writer.recorded_edit",
-                "plugin.writer.page",
-                "plugin.writer.paragraph_style_apply",
-                "plugin.writer.review_authors",
-                "plugin.writer.style_values",
-                "plugin.writer.style_copy",
-            }
-        ),
+        "plugin/writer/": frozenset({"plugin.writer.recorded_edit", "plugin.writer.page", "plugin.writer.paragraph_style_apply", "plugin.writer.review_authors", "plugin.writer.style_values", "plugin.writer.style_copy"}),
         "plugin/notebook/": frozenset(),
     }
     scoped_shipped: list[tuple[str, frozenset[str]]] = []
@@ -371,17 +329,9 @@ def _stage_librepy_bundle(tmp_path: Path) -> Path:
     staged = tmp_path / "staged"
     stage_librepy_plugin_tree(str(_REPO_ROOT), str(staged))
 
-    (staged / "plugin" / "_manifest.py").write_text(
-        '"""Slim LibrePy test manifest."""\nMODULES = {}\n',
-        encoding="utf-8",
-    )
+    (staged / "plugin" / "_manifest.py").write_text('"""Slim LibrePy test manifest."""\nMODULES = {}\n', encoding="utf-8")
 
-    sync_vendor_into_lib(
-        str(_REPO_ROOT / "vendor"),
-        str(staged / "plugin" / "lib"),
-        prune_websockets=False,
-        only=LIBREPY_VENDOR_PACKAGES,
-    )
+    sync_vendor_into_lib(str(_REPO_ROOT / "vendor"), str(staged / "plugin" / "lib"), prune_websockets=False, only=LIBREPY_VENDOR_PACKAGES)
 
     # In production LibrePy builds, thread_guard is replaced with release stubs.
     from scripts.strip_code import replace_thread_guard_implementation
@@ -419,13 +369,7 @@ sys.path = [staged, os.path.join(staged, "plugin", "lib")] + filtered
 
 
 def _run_in_staged_librepy_venv(staged: Path, body: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-c", _STAGED_VENV_PREAMBLE + "\n" + body, str(staged), str(_REPO_ROOT)],
-        cwd=str(staged),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return subprocess.run([sys.executable, "-c", _STAGED_VENV_PREAMBLE + "\n" + body, str(staged), str(_REPO_ROOT)], cwd=str(staged), capture_output=True, text=True, check=False)
 
 
 def test_librepy_staged_bundle_imports_without_writeragent(tmp_path: Path):
@@ -434,7 +378,9 @@ def test_librepy_staged_bundle_imports_without_writeragent(tmp_path: Path):
 
     # Start from the shared staged-tree isolation preamble, then drop site-packages
     # to mirror LibreOffice's embedded Python (no third-party packages like numpy).
-    script = _STAGED_VENV_PREAMBLE + r"""
+    script = (
+        _STAGED_VENV_PREAMBLE
+        + r"""
 import importlib
 import types
 
@@ -523,18 +469,13 @@ if errors:
         print(f"  {rel}: {err}")
     sys.exit(1)
 """
+    )
     paths = collect_librepy_plugin_paths(str(_REPO_ROOT))
     assert _NUMPY_VENV_CALC_FUNCTIONS <= set(paths)
     # This subprocess drops site-packages from sys.path (so numpy is unavailable), while
     # the staged venv tests below keep site-packages and exercise these seven modules.
     paths_without_numpy = [p for p in paths if p not in _NUMPY_VENV_CALC_FUNCTIONS]
-    proc = subprocess.run(
-        [sys.executable, "-c", script, str(staged), str(_REPO_ROOT), *paths_without_numpy],
-        cwd=str(staged),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    proc = subprocess.run([sys.executable, "-c", script, str(staged), str(_REPO_ROOT), *paths_without_numpy], cwd=str(staged), capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
 
 

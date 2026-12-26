@@ -39,9 +39,7 @@ def _sheet(name: str, pivots: dict | None = None, dp=None):
     sh.getCellByPosition.return_value.getFormula.return_value = ""
     sh.getCellByPosition.return_value.getError.return_value = 0
     sh.getCellRangeByPosition.return_value.queryFormulaCells.return_value.getRangeAddresses.return_value = ()
-    sh.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=0, StartColumn=0, StartRow=0, EndColumn=-1, EndRow=-1
-    )
+    sh.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(Sheet=0, StartColumn=0, StartRow=0, EndColumn=-1, EndRow=-1)
     dp_obj = dp if dp is not None else _dp_tables(pivots if pivots is not None else {})
     sh.queryInterface.return_value.getDataPilotTables.return_value = dp_obj
     return sh
@@ -78,14 +76,7 @@ def test_pivot_table_list_all_sheets():
 
     assert res["status"] == "ok"
     assert res["count"] == 1
-    assert res["pivot_tables"] == [
-        {
-            "name": "Pivot1",
-            "sheet": "Sheet1",
-            "output_sheet_index": 0,
-            "output_range": "D1:G11",
-        }
-    ]
+    assert res["pivot_tables"] == [{"name": "Pivot1", "sheet": "Sheet1", "output_sheet_index": 0, "output_range": "D1:G11"}]
 
 
 def test_pivot_table_list_skips_internal_sheets():
@@ -132,9 +123,7 @@ def test_pivot_table_create_function_mapping_and_page_filters():
     dp_tables.insertNewByName.side_effect = mock_insert
     dp_tables.hasByName.side_effect = lambda name: inserted and name == "MyPivot"
     dp_tables.getElementNames.side_effect = [(), ("MyPivot",)]
-    dp_tables.getByName.return_value.queryInterface.return_value.getOutputRange.return_value = SimpleNamespace(
-        Sheet=1, StartColumn=0, StartRow=0, EndColumn=1, EndRow=4
-    )
+    dp_tables.getByName.return_value.queryInterface.return_value.getOutputRange.return_value = SimpleNamespace(Sheet=1, StartColumn=0, StartRow=0, EndColumn=1, EndRow=4)
 
     desc = MagicMock()
     dp_tables.createDataPilotDescriptor.return_value = desc
@@ -159,18 +148,7 @@ def test_pivot_table_create_function_mapping_and_page_filters():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:C6" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="Sheet1.A1:C6",
-            destination_cell="Sheet2.A1",
-            row_fields=["Region"],
-            data_fields=["Sales"],
-            page_fields=["Year"],
-            data_functions={"Sales": "AVERAGE"},
-            page_filters={"Year": 2024},
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="Sheet1.A1:C6", destination_cell="Sheet2.A1", row_fields=["Region"], data_fields=["Sales"], page_fields=["Year"], data_functions={"Sales": "AVERAGE"}, page_filters={"Year": 2024})
 
     assert res["status"] == "ok"
     assert res["message"] == "Created pivot table 'MyPivot' at Sheet2.A1."
@@ -214,15 +192,7 @@ def test_pivot_table_create_unknown_function_error():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-            data_functions={"Sales": "NONEXISTENT"},
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"], data_functions={"Sales": "NONEXISTENT"})
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -243,14 +213,7 @@ def test_pivot_table_create_header_and_row_validation():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range_1row if "A1:B1" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B1",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B1", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert "at least 2 rows" in res["message"]
@@ -265,14 +228,7 @@ def test_pivot_table_create_header_and_row_validation():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range_empty_hdr if "A1:B4" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -310,14 +266,7 @@ def test_pivot_table_create_undoes_insert_on_rename_or_refresh_failure():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert "was not created" in res["message"]
@@ -335,9 +284,7 @@ def test_pivot_table_create_undoes_insert_on_rename_or_refresh_failure():
     dp_refresh.getByName.return_value = tbl
     dp_refresh.createDataPilotDescriptor.return_value = desc
     dest_sheet2 = _sheet("Sheet1", dp=dp_refresh)
-    dest_sheet2.getCellRangeByPosition.return_value.queryFormulaCells.return_value.getRangeAddresses.return_value = (
-        SimpleNamespace(Sheet=0, StartColumn=5, StartRow=0, EndColumn=5, EndRow=0),
-    )
+    dest_sheet2.getCellRangeByPosition.return_value.queryFormulaCells.return_value.getRangeAddresses.return_value = (SimpleNamespace(Sheet=0, StartColumn=5, StartRow=0, EndColumn=5, EndRow=0),)
     doc2 = _doc(dest_sheet2)
     doc2.getSheets().getElementNames.side_effect = lambda: ()
     fake_undo2 = FakeUndoManager()
@@ -347,14 +294,7 @@ def test_pivot_table_create_undoes_insert_on_rename_or_refresh_failure():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
 
-        res2 = _run(
-            doc2,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res2 = _run(doc2, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res2["status"] == "error"
     assert "Failed to refresh new pivot table" in res2["message"]
@@ -409,15 +349,7 @@ def test_pivot_table_create_page_filter_not_in_page_fields():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-            page_filters={"Region": "North"},
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"], page_filters={"Region": "North"})
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -445,11 +377,7 @@ def test_pivot_miss_is_pivot_table_not_found(tool_name, sheet_arg):
         kw["sheet"] = sheet_arg
     res = _run(doc, tool_name, **kw)
 
-    expected_msg = (
-        f"Pivot table 'Pivot3' not found on sheet '{sheet_arg}'."
-        if sheet_arg is not None
-        else "Pivot table 'Pivot3' not found."
-    )
+    expected_msg = f"Pivot table 'Pivot3' not found on sheet '{sheet_arg}'." if sheet_arg is not None else "Pivot table 'Pivot3' not found."
     assert res["status"] == "error"
     assert res["code"] == "PIVOT_TABLE_NOT_FOUND"
     assert res["message"] == expected_msg
@@ -496,19 +424,8 @@ def test_pivot_sheet_lookup_disposal_is_document_disposed():
 def test_pivot_create_missing_sheet_is_bridge_error():
     doc = _doc(_sheet("Sheet1"))
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
-        bridge_cls.return_value.resolve_range_or_address.side_effect = UnoObjectError(
-            "No sheet named 'Nope'. Available: Sheet1",
-            details=name_miss_details("Nope", ["Sheet1"], "sheet_list"),
-        )
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            source_sheet="Nope",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        bridge_cls.return_value.resolve_range_or_address.side_effect = UnoObjectError("No sheet named 'Nope'. Available: Sheet1", details=name_miss_details("Nope", ["Sheet1"], "sheet_list"))
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", source_sheet="Nope", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "UNO_OBJECT_ERROR"
@@ -520,14 +437,7 @@ def test_pivot_create_unresolvable_ref_names_argument():
     doc = _doc(_sheet("Sheet1"))
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge_cls.return_value.resolve_range_or_address.side_effect = RuntimeError("bad ref")
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="NotAName",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="NotAName", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -538,14 +448,7 @@ def test_pivot_create_resolve_disposal_is_document_disposed():
     doc = _doc(_sheet("Sheet1"))
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge_cls.return_value.resolve_range_or_address.side_effect = DisposedException("gone")
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "DOCUMENT_DISPOSED"
@@ -559,14 +462,7 @@ def test_pivot_create_header_read_disposal_is_document_disposed():
 
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge_cls.return_value.resolve_range_or_address.return_value = src_range
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "DOCUMENT_DISPOSED"
@@ -591,9 +487,7 @@ def test_pivot_create_range_destination_anchors_top_left():
     dp_tables.insertNewByName.side_effect = mock_insert
     dp_tables.hasByName.side_effect = lambda name: inserted and name == "MyPivot"
     dp_tables.getElementNames.side_effect = [(), ("MyPivot",)]
-    dp_tables.getByName.return_value.queryInterface.return_value.getOutputRange.return_value = SimpleNamespace(
-        Sheet=0, StartColumn=5, StartRow=2, EndColumn=6, EndRow=6
-    )
+    dp_tables.getByName.return_value.queryInterface.return_value.getOutputRange.return_value = SimpleNamespace(Sheet=0, StartColumn=5, StartRow=2, EndColumn=6, EndRow=6)
 
     desc = MagicMock()
     dp_tables.createDataPilotDescriptor.return_value = desc
@@ -610,14 +504,7 @@ def test_pivot_create_range_destination_anchors_top_left():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_obj
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F3:G4",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F3:G4", data_fields=["Sales"])
 
     assert res["status"] == "ok"
     dest_addr = dp_tables.insertNewByName.call_args[0][1]
@@ -643,14 +530,7 @@ def test_pivot_create_rejects_name_used_on_internal_sheet():
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
 
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -675,15 +555,7 @@ def test_pivot_table_create_duplicate_field_is_invalid_param():
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="MyPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            row_fields=["Sales"],
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="MyPivot", source_range="A1:B4", destination_cell="F1", row_fields=["Sales"], data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -729,17 +601,9 @@ def test_pivot_create_refuses_when_neighbor_blocks_output():
     dp_tables.insertNewByName.side_effect = _insert
 
     dest_sheet = _sheet("Sheet1", dp=dp_tables)
-    dest_sheet.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=0, StartColumn=0, StartRow=0, EndColumn=4, EndRow=3
-    )
+    dest_sheet.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(Sheet=0, StartColumn=0, StartRow=0, EndColumn=4, EndRow=3)
     # E1 (col 4, row 0) holds blocking content inside D1:E5.
-    dest_sheet.getCellRangeByPosition.return_value.getFormulaArray.return_value = (
-        ("", "BLOCKER"),
-        ("", ""),
-        ("", ""),
-        ("", ""),
-        ("", ""),
-    )
+    dest_sheet.getCellRangeByPosition.return_value.getFormulaArray.return_value = (("", "BLOCKER"), ("", ""), ("", ""), ("", ""), ("", ""))
 
     doc = _doc(dest_sheet)
     fake_undo = FakeUndoManager()
@@ -755,14 +619,7 @@ def test_pivot_create_refuses_when_neighbor_blocks_output():
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="BlockedPivot",
-            source_range="A1:B4",
-            destination_cell="D1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="BlockedPivot", source_range="A1:B4", destination_cell="D1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "SPILL_BLOCKED"
@@ -782,9 +639,7 @@ def test_pivot_measure_propagates_rollback_failed_and_insert_overflow_cleans_up(
     dp_probe = MagicMock()
     dp_probe.hasByName.return_value = True
     sheet_probe = _sheet("Sheet1", dp=dp_probe)
-    sheet_probe.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(
-        Sheet=0, StartColumn=0, StartRow=0, EndColumn=1, EndRow=2
-    )
+    sheet_probe.createCursor.return_value.getRangeAddress.return_value = SimpleNamespace(Sheet=0, StartColumn=0, StartRow=0, EndColumn=1, EndRow=2)
     doc_probe = _doc(sheet_probe)
     doc_probe.getUndoManager.return_value = FakeUndoManager(undo_error=RuntimeError("undo failed"))
     with pytest.raises(RollbackFailedError):
@@ -821,14 +676,7 @@ def test_pivot_measure_propagates_rollback_failed_and_insert_overflow_cleans_up(
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res = _run(
-            doc_overflow,
-            "pivot_table_create",
-            name="OverflowPivot",
-            source_range="A1:B4",
-            destination_cell="D1048575",
-            data_fields=["Sales"],
-        )
+        res = _run(doc_overflow, "pivot_table_create", name="OverflowPivot", source_range="A1:B4", destination_cell="D1048575", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert "OverflowPivot" not in pivots
@@ -873,14 +721,7 @@ def test_pivot_create_keeps_pivot_on_undo_context_leak():
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res = _run(
-            doc,
-            "pivot_table_create",
-            name="LeakPivot",
-            source_range="A1:B4",
-            destination_cell="D1",
-            data_fields=["Sales"],
-        )
+        res = _run(doc, "pivot_table_create", name="LeakPivot", source_range="A1:B4", destination_cell="D1", data_fields=["Sales"])
 
     assert res["status"] == "error"
     assert res["code"] == "UNDO_CONTEXT_LEAK"
@@ -922,14 +763,7 @@ def test_pivot_create_skips_clean_refresh_and_retries_first_cell_error():
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res_clean = _run(
-            doc,
-            "pivot_table_create",
-            name="CleanPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res_clean = _run(doc, "pivot_table_create", name="CleanPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res_clean["status"] == "ok"
     dpt_clean.refresh.assert_not_called()
@@ -941,22 +775,13 @@ def test_pivot_create_skips_clean_refresh_and_retries_first_cell_error():
     tbl_err.queryInterface.return_value = dpt_err
     pivots.clear()
     dp_tables.insertNewByName.side_effect = lambda name, _addr, _d: pivots.__setitem__(name, tbl_err)
-    sheet.getCellRangeByPosition.return_value.queryFormulaCells.return_value.getRangeAddresses.return_value = (
-        SimpleNamespace(Sheet=0, StartColumn=6, StartRow=2, EndColumn=6, EndRow=2),
-    )
+    sheet.getCellRangeByPosition.return_value.queryFormulaCells.return_value.getRangeAddresses.return_value = (SimpleNamespace(Sheet=0, StartColumn=6, StartRow=2, EndColumn=6, EndRow=2),)
     sheet.getCellByPosition.return_value.getError.side_effect = [541, 0]
 
     with patch("plugin.calc.pivot.CalcBridge") as bridge_cls:
         bridge = bridge_cls.return_value
         bridge.resolve_range_or_address.side_effect = lambda ref: src_range if "A1:B4" in ref else dest_cell
-        res_err = _run(
-            doc,
-            "pivot_table_create",
-            name="ErrPivot",
-            source_range="A1:B4",
-            destination_cell="F1",
-            data_fields=["Sales"],
-        )
+        res_err = _run(doc, "pivot_table_create", name="ErrPivot", source_range="A1:B4", destination_cell="F1", data_fields=["Sales"])
 
     assert res_err["status"] == "ok"
     assert dpt_err.refresh.call_count == 2

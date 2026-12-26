@@ -24,13 +24,7 @@ from plugin.framework.queue_executor import main
 from plugin.framework.thread_guard import guard_uno, unwrap_uno
 from plugin.framework.uno_context import get_desktop, iter_open_models, product_display_name
 from plugin.notebook.cell_registry import has_notebook_registry, load_registry, save_registry
-from plugin.scripting.session_key import (
-    DOCUMENT_KINDS,
-    SessionKey,
-    SessionKind,
-    is_unsaved_document_key,
-    new_unsaved_document_key,
-)
+from plugin.scripting.session_key import DOCUMENT_KINDS, SessionKey, SessionKind, is_unsaved_document_key, new_unsaved_document_key
 
 log = logging.getLogger(__name__)
 
@@ -328,11 +322,7 @@ def document_for_script_session(ctx: Any, session_id: str | None) -> Any | None:
         return None
     # Read-only key: mint_document_key would mint a UDProp on docs
     # that have never run Python. The enumerator applies guard_uno.
-    matches = _enumerated_matching_models(
-        ctx,
-        lambda model: document_key(model) == lookup_key,
-        label="document_for_script_session",
-    )
+    matches = _enumerated_matching_models(ctx, lambda model: document_key(model) == lookup_key, label="document_for_script_session")
     return matches[0] if matches else None
 
 
@@ -465,11 +455,7 @@ def _reset_on_main(ctx: Any, doc: Any | None) -> None:
     # there is no session to reset. A focused Base, Math, or Start Center
     # window is not Writer, Draw, or Calc; falling through to desktop
     # enumeration would clear a background Calc document. Tell the user and return.
-    resets = (
-        (is_calc, _reset_calc_python_sessions),
-        (is_writer, _reset_writer_sessions),
-        (is_draw, _reset_rps_python_session),
-    )
+    resets = ((is_calc, _reset_calc_python_sessions), (is_writer, _reset_writer_sessions), (is_draw, _reset_rps_python_session))
     several_open = {
         is_calc: _("Several Calc spreadsheets are open and none is focused. Switch to the spreadsheet to reset and try again."),
         is_writer: _("Several Writer documents are open and none is focused. Switch to the document to reset and try again."),

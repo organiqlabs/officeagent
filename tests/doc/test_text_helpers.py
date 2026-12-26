@@ -62,25 +62,7 @@ def test_find_heading_by_chapter_number_exact_field_not_ordinal():
         "level": 0,
         "text": "root",
         "para_index": -1,
-        "children": [
-            {
-                "level": 1,
-                "text": "DOCUMENT 7",
-                "para_index": 0,
-                "children": [
-                    {
-                        "level": 2,
-                        "text": "Geographical situation",
-                        "para_index": 1,
-                        "children": [],
-                        "body_paragraphs": 0,
-                        "chapter_number": "3.1",
-                    },
-                ],
-                "body_paragraphs": 0,
-                "chapter_number": "3",
-            },
-        ],
+        "children": [{"level": 1, "text": "DOCUMENT 7", "para_index": 0, "children": [{"level": 2, "text": "Geographical situation", "para_index": 1, "children": [], "body_paragraphs": 0, "chapter_number": "3.1"}], "body_paragraphs": 0, "chapter_number": "3"}],
         "body_paragraphs": 0,
     }
     found = find_heading_by_chapter_number(tree, "3.1.")
@@ -98,28 +80,14 @@ def test_clone_text_range_uses_range_own_xtext():
     rng = MagicMock()
     rng.getText.return_value = own
     body = MagicMock()
-    body.createTextCursorByRange.side_effect = RuntimeError(
-        "End of content node doesn't have the proper start node"
-    )
+    body.createTextCursorByRange.side_effect = RuntimeError("End of content node doesn't have the proper start node")
     assert clone_text_range(rng) is cloned
     own.createTextCursorByRange.assert_called_once_with(rng)
     body.createTextCursorByRange.assert_not_called()
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("hello\r\nworld", "hello\nworld"),
-        ("hello\n\rworld", "hello\nworld"),
-        ("hello\rworld", "hello\nworld"),
-        ("Line 1\nLine 2", "Line 1\nLine 2"),
-        ("A\r\nB\rC\n\rD\nE", "A\nB\nC\nD\nE"),
-        ("\r\n\r\n", "\n\n"),
-        ("\n\r\n\r", "\n\n"),
-        ("\r\r", "\n\n"),
-        ("", ""),
-        (None, ""),
-    ],
+    ("raw", "expected"), [("hello\r\nworld", "hello\nworld"), ("hello\n\rworld", "hello\nworld"), ("hello\rworld", "hello\nworld"), ("Line 1\nLine 2", "Line 1\nLine 2"), ("A\r\nB\rC\n\rD\nE", "A\nB\nC\nD\nE"), ("\r\n\r\n", "\n\n"), ("\n\r\n\r", "\n\n"), ("\r\r", "\n\n"), ("", ""), (None, "")]
 )
 def test_normalize_linebreaks(raw, expected):
     assert normalize_linebreaks(raw) == expected
@@ -210,16 +178,7 @@ class _TextRange:
 def test_get_string_without_tracked_deletions_skips_deleted_portions():
     text_range = _TextRange(
         [
-            _Paragraph(
-                [
-                    _Portion("Keep "),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("remove me"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                    _Portion("text"),
-                ],
-                fallback_text="Keep remove metext",
-            ),
+            _Paragraph([_Portion("Keep "), _Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("remove me"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False), _Portion("text")], fallback_text="Keep remove metext"),
             _Paragraph([_Portion("Next line")], fallback_text="Next line"),
         ],
         fallback_text="Keep remove metext\nNext line",
@@ -229,13 +188,7 @@ def test_get_string_without_tracked_deletions_skips_deleted_portions():
 
 
 def test_get_string_without_tracked_deletions_leading_end_marker_keeps_text():
-    para = _Paragraph(
-        [
-            _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-            _Portion("Keep after"),
-        ],
-        fallback_text="Keep after",
-    )
+    para = _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=False), _Portion("Keep after")], fallback_text="Keep after")
     assert get_string_without_tracked_deletions(para) == "Keep after"
 
 
@@ -246,14 +199,7 @@ class _ParagraphService(_Paragraph):
 
 def test_get_string_without_tracked_deletions_paragraph_no_mid_newline():
     """A paragraph's children are portions (e.g. a bold run), not paragraphs."""
-    para = _Paragraph(
-        [
-            _Portion("Paragraph "),
-            _Portion("with n"),
-            _Portion("ormal and bold text"),
-        ],
-        fallback_text="Paragraph with normal and bold text",
-    )
+    para = _Paragraph([_Portion("Paragraph "), _Portion("with n"), _Portion("ormal and bold text")], fallback_text="Paragraph with normal and bold text")
 
     got = get_string_without_tracked_deletions(para)
     assert got == "Paragraph with normal and bold text"
@@ -262,10 +208,7 @@ def test_get_string_without_tracked_deletions_paragraph_no_mid_newline():
 
 
 def test_get_string_without_tracked_deletions_paragraph_service():
-    para = _ParagraphService(
-        [_Portion("Hello "), _Portion("bold")],
-        fallback_text="Hello bold",
-    )
+    para = _ParagraphService([_Portion("Hello "), _Portion("bold")], fallback_text="Hello bold")
     assert get_string_without_tracked_deletions(para) == "Hello bold"
 
 
@@ -366,13 +309,7 @@ def test_text_helpers_import_does_not_load_calc_analyzer():
         "assert 'plugin.calc.bridge' not in sys.modules\n"
         "assert 'plugin.doc.document_helpers' not in sys.modules\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        env={**__import__("os").environ, "PYTHONPATH": repo_root},
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=repo_root, capture_output=True, text=True, env={**__import__("os").environ, "PYTHONPATH": repo_root})
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -563,6 +500,7 @@ def test_visible_text_midwalk_failure_keeps_deletion_free_prefix():
     assert got == "Keep "
     assert "DELETED" not in got
 
+
 def _make_selection_range(*, compare: int = 0, is_shape: bool = False) -> MagicMock:
     rng = MagicMock()
     rng.getStart.return_value = MagicMock()
@@ -639,86 +577,43 @@ class _FakeTable:
 
 
 def test_get_string_without_tracked_deletions_table_cells():
-    table = _FakeTable({
-        "A1": _TextRange([_Paragraph([_Portion("A1")], fallback_text="A1")]),
-        "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")]),
-    })
-    rng = _TextRange([
-        _Paragraph([_Portion("Before")], fallback_text="Before"),
-        table,
-        _Paragraph([_Portion("After")], fallback_text="After"),
-    ])
+    table = _FakeTable({"A1": _TextRange([_Paragraph([_Portion("A1")], fallback_text="A1")]), "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")])})
+    rng = _TextRange([_Paragraph([_Portion("Before")], fallback_text="Before"), table, _Paragraph([_Portion("After")], fallback_text="After")])
     assert get_string_without_tracked_deletions(rng) == "Before\nA1\nB1\nAfter"
 
 
 def test_get_string_without_tracked_deletions_table_cell_redline():
-    table = _FakeTable({
-        "A1": _TextRange([
-            _Paragraph([
-                _Portion("A1 "),
-                _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                _Portion("hidden"),
-                _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                _Portion("cell"),
-            ], fallback_text="A1 cell"),
-        ]),
-        "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")]),
-    })
-    rng = _TextRange([
-        _Paragraph([_Portion("Before")], fallback_text="Before"),
-        table,
-        _Paragraph([_Portion("After")], fallback_text="After"),
-    ])
+    table = _FakeTable(
+        {
+            "A1": _TextRange([_Paragraph([_Portion("A1 "), _Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("hidden"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False), _Portion("cell")], fallback_text="A1 cell")]),
+            "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")]),
+        }
+    )
+    rng = _TextRange([_Paragraph([_Portion("Before")], fallback_text="Before"), table, _Paragraph([_Portion("After")], fallback_text="After")])
     assert get_string_without_tracked_deletions(rng) == "Before\nA1 cell\nB1\nAfter"
 
 
 def test_get_string_without_tracked_deletions_nested_table():
-    subtable = _FakeTable({
-        "SubA": _TextRange([_Paragraph([_Portion("SubA")], fallback_text="SubA")]),
-        "SubB": _TextRange([_Paragraph([_Portion("SubB")], fallback_text="SubB")]),
-    })
-    table = _FakeTable({
-        "A1": _TextRange([subtable]),
-        "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")]),
-    })
-    rng = _TextRange([
-        _Paragraph([_Portion("Before")], fallback_text="Before"),
-        table,
-        _Paragraph([_Portion("After")], fallback_text="After"),
-    ])
+    subtable = _FakeTable({"SubA": _TextRange([_Paragraph([_Portion("SubA")], fallback_text="SubA")]), "SubB": _TextRange([_Paragraph([_Portion("SubB")], fallback_text="SubB")])})
+    table = _FakeTable({"A1": _TextRange([subtable]), "B1": _TextRange([_Paragraph([_Portion("B1")], fallback_text="B1")])})
+    rng = _TextRange([_Paragraph([_Portion("Before")], fallback_text="Before"), table, _Paragraph([_Portion("After")], fallback_text="After")])
     assert get_string_without_tracked_deletions(rng) == "Before\nSubA\nSubB\nB1\nAfter"
 
 
 def test_get_string_without_tracked_deletions_table_error_returns_empty():
     broken_table = _FakeTable(raise_names=True)
-    rng = _TextRange([
-        _Paragraph([_Portion("Before")], fallback_text="Before"),
-        broken_table,
-        _Paragraph([_Portion("After")], fallback_text="After"),
-    ])
+    rng = _TextRange([_Paragraph([_Portion("Before")], fallback_text="Before"), broken_table, _Paragraph([_Portion("After")], fallback_text="After")])
     assert get_string_without_tracked_deletions(rng) == "Before\n\nAfter"
 
 
 def test_read_visible_body_hides_deletion_across_paragraphs_and_table():
     from plugin.doc.text_helpers import read_visible_body
 
-    table = _FakeTable({
-        "A1": _TextRange([_Paragraph([_Portion("CellGone")])]),
-    })
+    table = _FakeTable({"A1": _TextRange([_Paragraph([_Portion("CellGone")])])})
     body = MagicMock()
-    body.createEnumeration.return_value = _TextRange([
-        _Paragraph([
-            _Portion("Keep "),
-            _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-            _Portion("gone"),
-        ]),
-        table,
-        _Paragraph([
-            _Portion("also gone"),
-            _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-            _Portion("After"),
-        ]),
-    ]).createEnumeration()
+    body.createEnumeration.return_value = _TextRange(
+        [_Paragraph([_Portion("Keep "), _Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("gone")]), table, _Paragraph([_Portion("also gone"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False), _Portion("After")])]
+    ).createEnumeration()
     model = MagicMock()
     model.getText.return_value = body
     text, offsets, struck = read_visible_body(model)
@@ -795,62 +690,25 @@ def test_read_visible_body_measure_failure_returns_none_and_full_text():
     "paragraphs, expected_text, expected_struck",
     [
         pytest.param(
-            [
-                _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("BB"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text="BB"),
-                _Paragraph([_Portion("CC")]),
-            ],
+            [_Paragraph([_Portion("AA")]), _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("BB"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text="BB"), _Paragraph([_Portion("CC")])],
             "AA\n\nCC",
             [3],
             id="whole_paragraph",
         ),
         pytest.param(
-            [
-                _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("BB"),
-                ], fallback_text="BB"),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text=""),
-                _Paragraph([_Portion("CC")]),
-            ],
+            [_Paragraph([_Portion("AA")]), _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("BB")], fallback_text="BB"), _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text=""), _Paragraph([_Portion("CC")])],
             "AA\n\n\nCC",
             [3],
             id="whole_paragraph_plus_real_blank",
         ),
         pytest.param(
-            [
-                _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion("BB"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                ], fallback_text="BB"),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text=""),
-                _Paragraph([_Portion("CC")]),
-            ],
+            [_Paragraph([_Portion("AA")]), _Paragraph([_Portion("BB"), _Portion(portion_type="Redline", redline_type="Delete", is_start=True)], fallback_text="BB"), _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text=""), _Paragraph([_Portion("CC")])],
             "AA\nBB\n\nCC",
             [6],
             id="backspace_on_blank",
         ),
         pytest.param(
-            [
-                _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion("B"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("B"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text="BB"),
-                _Paragraph([_Portion("CC")]),
-            ],
+            [_Paragraph([_Portion("AA")]), _Paragraph([_Portion("B"), _Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("B"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text="BB"), _Paragraph([_Portion("CC")])],
             "AA\nB\nCC",
             [],
             id="partial_deletion",
@@ -858,12 +716,7 @@ def test_read_visible_body_measure_failure_returns_none_and_full_text():
         pytest.param(
             [
                 _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("BB"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                    _Portion("", portion_type="Frame"),
-                ], fallback_text="BB"),
+                _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("BB"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False), _Portion("", portion_type="Frame")], fallback_text="BB"),
                 _Paragraph([_Portion("CC")]),
             ],
             "AA\n\nCC",
@@ -871,15 +724,7 @@ def test_read_visible_body_measure_failure_returns_none_and_full_text():
             id="live_frame_in_deleted_line",
         ),
         pytest.param(
-            [
-                _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("BB"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text="BB", contents=[MagicMock()]),
-                _Paragraph([_Portion("CC")]),
-            ],
+            [_Paragraph([_Portion("AA")]), _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("BB"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text="BB", contents=[MagicMock()]), _Paragraph([_Portion("CC")])],
             "AA\n\nCC",
             [],
             id="live_para_anchored_content",
@@ -887,11 +732,7 @@ def test_read_visible_body_measure_failure_returns_none_and_full_text():
         pytest.param(
             [
                 _Paragraph([_Portion("AA")]),
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("BB"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text="BB", contents=MagicMock(side_effect=RuntimeError("enum failed"))),
+                _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("BB"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text="BB", contents=MagicMock(side_effect=RuntimeError("enum failed"))),
                 _Paragraph([_Portion("CC")]),
             ],
             "AA\n\nCC",
@@ -900,15 +741,9 @@ def test_read_visible_body_measure_failure_returns_none_and_full_text():
         ),
         pytest.param(
             [
-                _Paragraph([
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=True),
-                    _Portion("AA"),
-                ], fallback_text="AA"),
+                _Paragraph([_Portion(portion_type="Redline", redline_type="Delete", is_start=True), _Portion("AA")], fallback_text="AA"),
                 _Paragraph([_Portion("BB")], fallback_text="BB", contents=[MagicMock()]),
-                _Paragraph([
-                    _Portion("CC"),
-                    _Portion(portion_type="Redline", redline_type="Delete", is_start=False),
-                ], fallback_text="CC"),
+                _Paragraph([_Portion("CC"), _Portion(portion_type="Redline", redline_type="Delete", is_start=False)], fallback_text="CC"),
             ],
             "\n\n",
             [0, 1, 2],
@@ -1209,11 +1044,7 @@ def test_keep_view_selection_restore_errors():
 
 
 def test_live_selection_range_and_snapshot():
-    from plugin.doc.text_helpers import (
-        get_writer_selection_positions,
-        live_selection_range,
-        selection_cursor_snapshot,
-    )
+    from plugin.doc.text_helpers import get_writer_selection_positions, live_selection_range, selection_cursor_snapshot
     from plugin.framework.errors import DocumentDisposedError
 
     # Selection range wins over view cursor.
@@ -1351,17 +1182,9 @@ def test_deletion_state_across_three_paragraphs():
     from plugin.doc.text_helpers import DeletionState
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Start "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "gone1"),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Start "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "gone1")])
     p2 = FakeUnoPara([FakeUnoPortion("Text", "gone2")])
-    p3 = FakeUnoPara([
-        FakeUnoPortion("Text", "gone3 "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "Tail"),
-    ])
+    p3 = FakeUnoPara([FakeUnoPortion("Text", "gone3 "), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "Tail")])
     state = DeletionState()
     assert get_string_without_tracked_deletions(p1, state) == "Start "
     assert state.in_delete is True
@@ -1376,11 +1199,7 @@ def test_collapsed_deletion_marker_does_not_hide_following_paragraphs():
     from plugin.doc.text_helpers import DeletionState
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Alpha "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True, collapsed=True),
-        FakeUnoPortion("Text", "three."),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Alpha "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True, collapsed=True), FakeUnoPortion("Text", "three.")])
     p2 = FakeUnoPara([FakeUnoPortion("Text", "Beta four.")])
     state = DeletionState()
     assert get_string_without_tracked_deletions(p1, state) == "Alpha three."
@@ -1391,15 +1210,9 @@ def test_collapsed_deletion_marker_does_not_hide_following_paragraphs():
 def test_struck_table_in_multi_paragraph_range_reads_empty():
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Keep "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Keep "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True)])
     table = _DeletionFakeTable({"A1": _DeletionFakeRange([FakeUnoPara([FakeUnoPortion("Text", "cellA")])])})
-    p2 = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "End"),
-    ])
+    p2 = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "End")])
     rng = _DeletionFakeRange([p1, table, p2])
     assert get_string_without_tracked_deletions(rng) == "Keep \n\nEnd"
 
@@ -1408,10 +1221,7 @@ def test_visible_portions_cap_hit_resets_open_deletion_state():
     from plugin.doc.text_helpers import DeletionState
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "gone"),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "gone")])
     p2 = FakeUnoPara([FakeUnoPortion("Text", "Next")])
     state = DeletionState()
     truncated: list[int] = []
@@ -1425,15 +1235,9 @@ def test_paragraph_deletion_flags_no_redlines_and_with_redlines():
     from plugin.doc.text_helpers import paragraph_deletion_flags
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "A"),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "A"), FakeUnoPortion("Redline", redline_type="Delete", is_start=True)])
     p2 = FakeUnoPara([FakeUnoPortion("Text", "B")])
-    p3 = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "C"),
-    ])
+    p3 = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "C")])
 
     no_rl_model = MagicMock()
     no_rl_model.getRedlines.return_value.hasElements.return_value = False
@@ -1524,9 +1328,7 @@ def test_tracked_deletions_state_at_and_overlaps():
 
     rl_doc = MagicMock()
     rl_doc.getRedlines.return_value.hasElements.return_value = True
-    rl_doc.getRedlines.return_value.createEnumeration.return_value = FakeUnoEnum([
-        _RL("Delete", _Table(2), _Pos(5)),
-    ])
+    rl_doc.getRedlines.return_value.createEnumeration.return_value = FakeUnoEnum([_RL("Delete", _Table(2), _Pos(5))])
     td = TrackedDeletions(rl_doc)
     assert bool(td) is True
 
@@ -1723,9 +1525,7 @@ def _build_tracked_deletions(deletions):
     rl_doc = MagicMock()
     rl_doc.getRedlines.return_value.hasElements.return_value = True
     rl_doc.getRedlines.return_value.getCount.return_value = len(deletions)
-    rl_doc.getRedlines.return_value.createEnumeration.return_value = FakeUnoEnum(
-        [_FakeDeleteRedline(_FakeSpan(t, s, e)) for t, s, e in deletions]
-    )
+    rl_doc.getRedlines.return_value.createEnumeration.return_value = FakeUnoEnum([_FakeDeleteRedline(_FakeSpan(t, s, e)) for t, s, e in deletions])
     return TrackedDeletions(rl_doc)
 
 
@@ -1780,28 +1580,14 @@ def test_tracked_deletions_hold_every_redline_until_the_scan_ends():
 
 def test_tracked_deletions_match_a_linear_scan():
     t1, t2 = _FakeXText(), _FakeXText()
-    deletions = [
-        (t1, 2, 4),
-        (t1, 4, 6),
-        (t2, 0, 3),
-        (t1, 9, 20),
-        (t1, 11, 13),
-        (t1, 12, 12),
-        (t1, 25, 27),
-        (t1, 15, 16),
-        (t2, 8, 9),
-    ]
+    deletions = [(t1, 2, 4), (t1, 4, 6), (t2, 0, 3), (t1, 9, 20), (t1, 11, 13), (t1, 12, 12), (t1, 25, 27), (t1, 15, 16), (t2, 8, 9)]
     td = _build_tracked_deletions(deletions)
 
     for text in (t1, t2):
         for a in range(30):
-            assert td.state_at(_FakePos(text, a)).in_delete is any(
-                dt is text and s <= a < e for dt, s, e in deletions
-            )
+            assert td.state_at(_FakePos(text, a)).in_delete is any(dt is text and s <= a < e for dt, s, e in deletions)
             for b in range(a, 30):
-                assert td.overlaps(_FakeSpan(text, a, b)) is any(
-                    dt is text and s < b and a < e for dt, s, e in deletions
-                )
+                assert td.overlaps(_FakeSpan(text, a, b)) is any(dt is text and s < b and a < e for dt, s, e in deletions)
 
 
 def test_tracked_deletions_overlaps_does_not_scan_every_deletion():
@@ -1993,15 +1779,9 @@ def test_iter_xtext_paragraphs_cell_states_and_struck_table():
     from plugin.doc.text_helpers import DeletionState, iter_xtext_paragraphs
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    p1 = FakeUnoPara([
-        FakeUnoPortion("Text", "Keep "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-    ])
+    p1 = FakeUnoPara([FakeUnoPortion("Text", "Keep "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True)])
     struck_table = _DeletionFakeTable({"A1": _DeletionFakeRange([FakeUnoPara([FakeUnoPortion("Text", "hidden")])])})
-    p2 = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "Mid"),
-    ])
+    p2 = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "Mid")])
     live_table = _DeletionFakeTable({"A1": _DeletionFakeRange([FakeUnoPara([FakeUnoPortion("Text", "cell")])])})
     root = _DeletionFakeRange([p1, struck_table, p2, live_table])
 
@@ -2016,11 +1796,7 @@ def test_build_heading_tree_drops_struck_heading_and_keeps_empty_live_heading():
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
     h1 = FakeUnoPara([FakeUnoPortion("Text", "Live 1")], OutlineLevel=1)
-    h_struck = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "Gone Heading"),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-    ], OutlineLevel=2)
+    h_struck = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "Gone Heading"), FakeUnoPortion("Redline", redline_type="Delete", is_start=False)], OutlineLevel=2)
     h_empty = FakeUnoPara([FakeUnoPortion("Text", "")], OutlineLevel=2)
     h2 = FakeUnoPara([FakeUnoPortion("Text", "Live 2")], OutlineLevel=1)
 
@@ -2042,17 +1818,9 @@ def test_build_heading_tree_drops_heading_inside_multi_paragraph_deletion():
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
     h_live = FakeUnoPara([FakeUnoPortion("Text", "Live 1")], OutlineLevel=1)
-    p_start = FakeUnoPara([
-        FakeUnoPortion("Text", "Keep "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "struck start"),
-    ], OutlineLevel=0)
+    p_start = FakeUnoPara([FakeUnoPortion("Text", "Keep "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "struck start")], OutlineLevel=0)
     h_mid = FakeUnoPara([FakeUnoPortion("Text", "Struck Heading")], OutlineLevel=2)
-    p_end = FakeUnoPara([
-        FakeUnoPortion("Text", "struck end "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", "tail"),
-    ], OutlineLevel=0)
+    p_end = FakeUnoPara([FakeUnoPortion("Text", "struck end "), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "tail")], OutlineLevel=0)
     h_after = FakeUnoPara([FakeUnoPortion("Text", "Live 2")], OutlineLevel=1)
 
     body = MagicMock()
@@ -2101,16 +1869,8 @@ def test_build_heading_tree_keeps_unseen_live_headings():
         def createEnumeration(self):
             raise RuntimeError("unenumerable")
 
-    h_ctl = _RawTextPara(
-        [FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "Ctl Heading")])],
-        "Ctl Heading",
-        OutlineLevel=1,
-    )
-    h_meta = _RawTextPara(
-        [FakeUnoPortion("TextField", inner=[FakeUnoPortion("Text", "Meta Heading")])],
-        "Meta Heading",
-        OutlineLevel=1,
-    )
+    h_ctl = _RawTextPara([FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "Ctl Heading")])], "Ctl Heading", OutlineLevel=1)
+    h_meta = _RawTextPara([FakeUnoPortion("TextField", inner=[FakeUnoPortion("Text", "Meta Heading")])], "Meta Heading", OutlineLevel=1)
     h_bad = _UnenumerablePara([], OutlineLevel=1)
     h_next = FakeUnoPara([FakeUnoPortion("Text", "After")], OutlineLevel=1)
 
@@ -2121,36 +1881,16 @@ def test_build_heading_tree_keeps_unseen_live_headings():
     model.getRedlines.return_value.hasElements.return_value = False
 
     tree = build_heading_tree(model)
-    assert [(c["text"], c["para_index"]) for c in tree["children"]] == [
-        ("Ctl Heading", 0),
-        ("Meta Heading", 1),
-        ("", 2),
-        ("After", 3),
-    ]
+    assert [(c["text"], c["para_index"]) for c in tree["children"]] == [("Ctl Heading", 0), ("Meta Heading", 1), ("", 2), ("After", 3)]
 
 
 def test_visible_portions_flattens_nested_content_control_and_redlines():
     from plugin.doc.text_helpers import DeletionState, visible_portions
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    inner_ctl = FakeUnoPortion(
-        "ContentControl",
-        inner=[
-            FakeUnoPortion("Text", "ab"),
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-            FakeUnoPortion("Text", "cd"),
-        ],
-    )
-    outer_ctl = FakeUnoPortion(
-        "ContentControl",
-        inner=[FakeUnoPortion("Text", "xx "), inner_ctl],
-    )
-    para = FakeUnoPara([
-        outer_ctl,
-        FakeUnoPortion("Text", "ef"),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Text", " yy"),
-    ])
+    inner_ctl = FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "ab"), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "cd")])
+    outer_ctl = FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "xx "), inner_ctl])
+    para = FakeUnoPara([outer_ctl, FakeUnoPortion("Text", "ef"), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", " yy")])
     state = DeletionState()
     assert [c for _p, c in visible_portions(para, state=state)] == ["xx ", "ab", " yy"]
     assert state.in_delete is False
@@ -2160,10 +1900,7 @@ def test_visible_portions_limit_counts_inner_portions():
     from plugin.doc.text_helpers import DeletionState, visible_portions
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
-    para = FakeUnoPara([
-        FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "a"), FakeUnoPortion("Text", "b")]),
-        FakeUnoPortion("Text", "c"),
-    ])
+    para = FakeUnoPara([FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "a"), FakeUnoPortion("Text", "b")]), FakeUnoPortion("Text", "c")])
     truncated: list[int] = []
     chunks = [c for _p, c in visible_portions(para, limit=1, truncated_out=truncated, state=DeletionState())]
     assert chunks == ["a"]
@@ -2178,12 +1915,7 @@ def test_visible_portions_abort_on_unreadable_inner_portion():
         def getPropertyValue(self, name: str):
             raise RuntimeError("unreadable")
 
-    para = FakeUnoPara([
-        FakeUnoPortion(
-            "ContentControl",
-            inner=[FakeUnoPortion("Text", "a"), _BadTypePortion("Text", "b"), FakeUnoPortion("Text", "c")],
-        ),
-    ])
+    para = FakeUnoPara([FakeUnoPortion("ContentControl", inner=[FakeUnoPortion("Text", "a"), _BadTypePortion("Text", "b"), FakeUnoPortion("Text", "c")])])
     chunks = [c for _p, c in visible_portions(para, abort_on_portion_error=True, state=DeletionState())]
     assert chunks == ["a"]
 
@@ -2198,12 +1930,7 @@ def test_visible_portions_unreadable_container_enum_respects_abort():
                 raise RuntimeError("broken container")
             return super().getPropertyValue(name)
 
-    para = FakeUnoPara([
-        FakeUnoPortion("Text", "before "),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        _BadContainerPortion("ContentControl", ""),
-        FakeUnoPortion("Text", "after"),
-    ])
+    para = FakeUnoPara([FakeUnoPortion("Text", "before "), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), _BadContainerPortion("ContentControl", ""), FakeUnoPortion("Text", "after")])
     abort_state = DeletionState()
     assert [c for _p, c in visible_portions(para, abort_on_portion_error=True, state=abort_state)] == ["before "]
     assert abort_state.in_delete is False
@@ -2213,11 +1940,7 @@ def test_visible_portions_unreadable_container_enum_respects_abort():
     p_ok = FakeUnoPortion("Text", "a")
     bad = _BadContainerPortion("ContentControl", "")
     p_b = FakeUnoPortion("Text", "b")
-    assert list(iter_portions(FakeUnoEnum([p_ok, bad, p_b]))) == [
-        (p_ok, "Text"),
-        (bad, None),
-        (p_b, "Text"),
-    ]
+    assert list(iter_portions(FakeUnoEnum([p_ok, bad, p_b]))) == [(p_ok, "Text"), (bad, None), (p_b, "Text")]
 
 
 def test_iter_portions_next_element_error_and_disposal():
@@ -2257,17 +1980,7 @@ def test_visible_portions_metadata_field_with_redline_and_nested():
     from tests.testing_utils import FakeUnoPara, FakeUnoPortion
 
     nested_meta = FakeUnoPortion("TextField", inner=[FakeUnoPortion("Text", "R")])
-    outer_meta = FakeUnoPortion(
-        "TextField",
-        inner=[
-            FakeUnoPortion("Text", "C"),
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-            FakeUnoPortion("Text", "T"),
-            FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-            nested_meta,
-            FakeUnoPortion("Text", "L"),
-        ],
-    )
+    outer_meta = FakeUnoPortion("TextField", inner=[FakeUnoPortion("Text", "C"), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "T"), FakeUnoPortion("Redline", redline_type="Delete", is_start=False), nested_meta, FakeUnoPortion("Text", "L")])
     para = FakeUnoPara([FakeUnoPortion("Text", "xx "), outer_meta, FakeUnoPortion("Text", " yy")])
     assert [c for _p, c in visible_portions(para, state=DeletionState())] == ["xx ", "C", "R", "L", " yy"]
 
@@ -2280,16 +1993,7 @@ def test_live_paragraph_text_returns_none_when_metadata_text_struck():
         def getString(self) -> str:
             return "CTRL"
 
-    para = _RawPara([
-        FakeUnoPortion(
-            "TextField",
-            inner=[
-                FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-                FakeUnoPortion("Text", "CTRL"),
-                FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-            ],
-        )
-    ])
+    para = _RawPara([FakeUnoPortion("TextField", inner=[FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "CTRL"), FakeUnoPortion("Redline", redline_type="Delete", is_start=False)])])
     assert live_paragraph_text(para, False) is None
 
 
@@ -2528,10 +2232,7 @@ def test_strikes_paragraph_false_when_anchored_content_present():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: (
-            "Redline" if name == "TextPortionType"
-            else ("Delete" if name == "RedlineType" else is_start)
-        )
+        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start))
         return p
 
     def _text(s: str):
@@ -2556,6 +2257,8 @@ def test_strikes_paragraph_false_when_anchored_content_present():
     state = DeletionState()
     list(visible_portions(para, state=state))
     assert state.strikes_paragraph(para, False) is False
+
+
 def test_reset_direct_char_formatting_uses_given_language():
     from plugin.doc.text_helpers import reset_direct_char_formatting
 
@@ -2594,10 +2297,7 @@ def test_strikes_paragraph_tracks_struck_inline_frame_only():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: (
-            "Redline" if name == "TextPortionType"
-            else ("Delete" if name == "RedlineType" else is_start)
-        )
+        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start))
         return p
 
     def _frame():
@@ -2629,10 +2329,7 @@ def test_visible_portions_yields_kept_frame_inside_deletion():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: (
-            "Redline" if name == "TextPortionType"
-            else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start))
-        )
+        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start)))
         return p
 
     kept_frame = MagicMock()
@@ -2664,10 +2361,7 @@ def test_visible_portions_yields_kept_frame_inside_deletion():
     "names, expected",
     [
         # SwXTextField: provider name, its textfield. spelling, TextContent.
-        (
-            ("com.sun.star.text.TextField.DocInfo.Title", "com.sun.star.text.textfield.docinfo.Title", "com.sun.star.text.TextContent"),
-            "com.sun.star.text.textfield.docinfo.Title",
-        ),
+        (("com.sun.star.text.TextField.DocInfo.Title", "com.sun.star.text.textfield.docinfo.Title", "com.sun.star.text.TextContent"), "com.sun.star.text.textfield.docinfo.Title"),
         # editeng fields (Calc, Draw) report the capital-T TextField service only.
         (("com.sun.star.text.TextField", "com.sun.star.text.TextContent"), ""),
     ],
@@ -2734,11 +2428,7 @@ def _find_redline_endpoint_reads(tree: ast.AST, rel: str) -> list[str]:
             if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
                 _visit(child, [*scope, child.name])
                 continue
-            is_prop_const = (
-                isinstance(child, ast.Constant)
-                and isinstance(child.value, str)
-                and child.value in _REDLINE_ENDPOINT_PROPS
-            )
+            is_prop_const = isinstance(child, ast.Constant) and isinstance(child.value, str) and child.value in _REDLINE_ENDPOINT_PROPS
             is_prop_attr = isinstance(child, ast.Attribute) and child.attr in _REDLINE_ENDPOINT_PROPS
             if is_prop_const or is_prop_attr:
                 allowed = rel == "plugin/doc/text_helpers.py" and bool(scope) and scope[0] == "redline_endpoints"
@@ -2759,25 +2449,15 @@ def test_redline_endpoints_only_reader_in_plugin():
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
         offenders.extend(_find_redline_endpoint_reads(tree, rel))
-    assert offenders == [], (
-        "Read RedlineStart/RedlineEnd through plugin.doc.text_helpers.redline_endpoints "
-        f"(LO < 26.2 can return the pair reversed, and endpoints can be tables/sections): {offenders}"
-    )
+    assert offenders == [], f"Read RedlineStart/RedlineEnd through plugin.doc.text_helpers.redline_endpoints (LO < 26.2 can return the pair reversed, and endpoints can be tables/sections): {offenders}"
 
 
 def test_find_redline_endpoint_reads_catches_outside_redline_endpoints():
-    bad_src = (
-        'PROP = "RedlineStart"\n'
-        "def f(rl):\n"
-        '    return rl.getPropertyValue("RedlineEnd"), rl.RedlineStart\n'
-    )
+    bad_src = 'PROP = "RedlineStart"\ndef f(rl):\n    return rl.getPropertyValue("RedlineEnd"), rl.RedlineStart\n'
     hits = _find_redline_endpoint_reads(ast.parse(bad_src), "plugin/writer/tracking.py")
     assert len(hits) == 3
 
-    good_src = (
-        "def redline_endpoints(rl):\n"
-        '    return rl.getPropertyValue("RedlineStart"), rl.getPropertyValue("RedlineEnd")\n'
-    )
+    good_src = 'def redline_endpoints(rl):\n    return rl.getPropertyValue("RedlineStart"), rl.getPropertyValue("RedlineEnd")\n'
     assert _find_redline_endpoint_reads(ast.parse(good_src), "plugin/doc/text_helpers.py") == []
     assert len(_find_redline_endpoint_reads(ast.parse(good_src), "plugin/writer/tracking.py")) == 2
 
@@ -2802,11 +2482,7 @@ def test_deletion_state_begin_end_paragraph_tracks_live_lead_merge():
     # 2. Live-lead deletion merges the continuation, and a chained second deletion in that
     #    continuation with no intervening live text preserves lead_live for the third paragraph.
     p_host = FakeUnoPara([FakeUnoPortion("Text", "host"), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "d1")])
-    p_chain = FakeUnoPara([
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=False),
-        FakeUnoPortion("Redline", redline_type="Delete", is_start=True),
-        FakeUnoPortion("Text", "d2"),
-    ])
+    p_chain = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Redline", redline_type="Delete", is_start=True), FakeUnoPortion("Text", "d2")])
     p_tail = FakeUnoPara([FakeUnoPortion("Redline", redline_type="Delete", is_start=False), FakeUnoPortion("Text", "tail")])
 
     opened_h, merged_h = state.begin_paragraph()
@@ -2880,15 +2556,7 @@ def test_range_contains_table_walk_failure_refuses():
     assert range_contains_table(text_range) is True
 
 
-@pytest.mark.parametrize(
-    ("name", "value", "expected"),
-    [
-        ("CharComplexColor", MagicMock(), True),
-        ("CharBottomBorderComplexColor", None, False),
-        ("CharColor", -1, False),
-        ("CharLocale", MagicMock(), False),
-    ],
-)
+@pytest.mark.parametrize(("name", "value", "expected"), [("CharComplexColor", MagicMock(), True), ("CharBottomBorderComplexColor", None, False), ("CharColor", -1, False), ("CharLocale", MagicMock(), False)])
 def test_char_value_compares_by_identity(name, value, expected):
     from plugin.doc.text_helpers import char_value_compares_by_identity
 

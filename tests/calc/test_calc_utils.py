@@ -11,18 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from plugin.calc.calc_utils import (
-    NumberFormatCategories,
-    cell_value_and_type,
-    classify_array_cell,
-    elapsed_format_key,
-    get_cell_geometry,
-    query_interface,
-    resolve_document_locale,
-    resolve_sheet_and_cell,
-    selection_top_left_cell,
-    standard_temporal_format_keys,
-)
+from plugin.calc.calc_utils import NumberFormatCategories, cell_value_and_type, classify_array_cell, elapsed_format_key, get_cell_geometry, query_interface, resolve_document_locale, resolve_sheet_and_cell, selection_top_left_cell, standard_temporal_format_keys
 from plugin.framework.errors import DocumentDisposedError
 from plugin.tests.testing_utils import CalcDocStub, DisposedException, mark_calc
 
@@ -192,6 +181,7 @@ class TestCellValueAndType:
 
     def test_value_with_enum_type(self):
         from plugin.calc.calc_utils import VALUE
+
         cell = MagicMock()
         cell.getType.return_value = VALUE
         cell.getValue.return_value = 99.0
@@ -209,10 +199,7 @@ def test_classify_array_cell():
 
 
 def test_resolve_document_locale(monkeypatch):
-    monkeypatch.setattr(
-        "plugin.calc.calc_utils.uno.createUnoStruct",
-        lambda _name, **kw: SimpleNamespace(**kw),
-    )
+    monkeypatch.setattr("plugin.calc.calc_utils.uno.createUnoStruct", lambda _name, **kw: SimpleNamespace(**kw))
     de_locale = SimpleNamespace(Language="de", Country="DE", Variant="")
     doc = MagicMock()
     doc.getPropertyValue.return_value = de_locale
@@ -252,12 +239,7 @@ def test_standard_temporal_format_keys():
     formats = MagicMock()
     formats.getStandardFormat.side_effect = lambda fmt_type, _loc: {2: 37, 4: 63, 6: 70}[fmt_type]
     formats.getFormatIndex.return_value = 64
-    assert standard_temporal_format_keys(formats, locale) == {
-        "date": 37,
-        "time": 63,
-        "datetime": 70,
-        "duration": 64,
-    }
+    assert standard_temporal_format_keys(formats, locale) == {"date": 37, "time": 63, "datetime": 70, "duration": 64}
 
 
 def test_number_format_categories_reads_each_key_once():
@@ -292,9 +274,7 @@ def test_selection_top_left_cell():
     sheet = MagicMock()
     sheet.getCellByPosition.return_value = target
     controller = MagicMock()
-    controller.getSelection.return_value = SimpleNamespace(
-        getRangeAddress=lambda: SimpleNamespace(StartColumn=2, StartRow=4)
-    )
+    controller.getSelection.return_value = SimpleNamespace(getRangeAddress=lambda: SimpleNamespace(StartColumn=2, StartRow=4))
 
     assert selection_top_left_cell(controller, sheet) is target
     sheet.getCellByPosition.assert_called_once_with(2, 4)

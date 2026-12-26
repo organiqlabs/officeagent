@@ -32,28 +32,7 @@ def _reuse(sock: socket.socket) -> int:
     return sock.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("0", 0),
-        ("00", 0),
-        ("12", 12),
-        ("1024", 1024),
-        ("+12", None),
-        ("-12", None),
-        (" 12 ", None),
-        (" 12", None),
-        ("12 ", None),
-        ("1_0", None),
-        ("", None),
-        (None, None),
-        ("²", None),
-        ("١٢", None),
-        ("abc", None),
-        ("9" * 5000, None),
-        (12, None),
-    ],
-)
+@pytest.mark.parametrize(("raw", "expected"), [("0", 0), ("00", 0), ("12", 12), ("1024", 1024), ("+12", None), ("-12", None), (" 12 ", None), (" 12", None), ("12 ", None), ("1_0", None), ("", None), (None, None), ("²", None), ("١٢", None), ("abc", None), ("9" * 5000, None), (12, None)])
 def test_parse_content_length_accepts_ascii_digits_only(raw: Any, expected: int | None) -> None:
     assert parse_content_length(raw) == expected
 
@@ -83,9 +62,7 @@ def test_reuseaddr_follows_allow_reuse_address() -> None:
         off.server_close()
 
 
-def test_accept_benign_error_returns_without_sleep_or_warning(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_accept_benign_error_returns_without_sleep_or_warning(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     server = DualStackThreadPoolHTTPServer(("127.0.0.1", 0), _Handler)
     listener = MagicMock()
     listener.accept.side_effect = OSError(errno.ECONNABORTED, "Software caused connection abort")
@@ -101,9 +78,7 @@ def test_accept_benign_error_returns_without_sleep_or_warning(
         server.server_close()
 
 
-def test_accept_resource_error_backs_off_and_caps(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_accept_resource_error_backs_off_and_caps(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     server = DualStackThreadPoolHTTPServer(("127.0.0.1", 0), _Handler)
     listener = MagicMock()
     listener.accept.side_effect = OSError(errno.EMFILE, "Too many open files")
@@ -118,23 +93,9 @@ def test_accept_resource_error_backs_off_and_caps(
             server._accept_one(listener)
             pauses.append(server._accept_pause_until)
         assert slept == []
-        assert pauses == [
-            fixed_time + 0.05,
-            fixed_time + 0.1,
-            fixed_time + 0.2,
-            fixed_time + 0.4,
-            fixed_time + 0.8,
-            fixed_time + 1.0,
-            fixed_time + 1.0,
-            fixed_time + 1.0,
-            fixed_time + 1.0,
-            fixed_time + 1.0,
-        ]
+        assert pauses == [fixed_time + 0.05, fixed_time + 0.1, fixed_time + 0.2, fixed_time + 0.4, fixed_time + 0.8, fixed_time + 1.0, fixed_time + 1.0, fixed_time + 1.0, fixed_time + 1.0, fixed_time + 1.0]
         assert server._accept_backoff_sec == 1.0
-        warnings = [
-            r for r in caplog.records
-            if r.levelname == "WARNING" and "Accept error" in r.getMessage()
-        ]
+        warnings = [r for r in caplog.records if r.levelname == "WARNING" and "Accept error" in r.getMessage()]
         assert len(warnings) == 1
         assert str(errno.EMFILE) in warnings[0].getMessage()
     finally:
@@ -495,11 +456,7 @@ def test_server_close_after_drain_sentinels_skips_queued_handler() -> None:
         assert started.wait(timeout=2)
         server.process_request(sock, ("127.0.0.1", 1001))
 
-        drain_thread = threading.Thread(
-            target=lambda: server.executor.shutdown(wait=True, cancel_futures=False),
-            name="test-http-drain",
-            daemon=True,
-        )
+        drain_thread = threading.Thread(target=lambda: server.executor.shutdown(wait=True, cancel_futures=False), name="test-http-drain", daemon=True)
         drain_thread.start()
 
         deadline = time.monotonic() + 2.0
@@ -591,6 +548,7 @@ def test_handle_error_connection_error_does_not_call_super(caplog: pytest.LogCap
 def test_request_worker_logs_base_exception_and_survives(caplog: pytest.LogCaptureFixture) -> None:
     pool = _RequestThreads(max_workers=1, thread_name_prefix="test_worker_base_exc")
     try:
+
         def raise_system_exit() -> None:
             raise SystemExit(42)
 

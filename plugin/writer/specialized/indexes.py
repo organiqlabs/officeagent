@@ -38,34 +38,14 @@ from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, uno_any
 
-from plugin.writer.recorded_edit import (
-    commit_recorded_mutation,
-    edit_is_recorded,
-    flag_tracked,
-    flag_tracked_delete,
-    flag_untracked,
-)
+from plugin.writer.recorded_edit import commit_recorded_mutation, edit_is_recorded, flag_tracked, flag_tracked_delete, flag_untracked
 from plugin.writer.surgical_replace import collapsed_anchor
 from plugin.writer.format_preserving_replace import replace_preserving_format
 from plugin.writer.html_import import content_has_markup
-from plugin.writer.hyperlink_fixup import (
-    LINK_STYLE_PROPS,
-    capture_outline_hyperlinks,
-    hyperlink_fields,
-    plan_outline_updates,
-    public_hyperlink_reports,
-    read_link_look,
-    restore_links,
-    write_link_look,
-)
+from plugin.writer.hyperlink_fixup import LINK_STYLE_PROPS, capture_outline_hyperlinks, hyperlink_fields, plan_outline_updates, public_hyperlink_reports, read_link_look, restore_links, write_link_look
 from plugin.writer.record_changes import INSERT_DELETE_REDLINES, is_recording_changes, range_has_redline, tracked_change_before_point
 from plugin.writer.review_scan import document_has_tracked_insert_or_delete
-from plugin.writer.specialized_base import (
-    ToolWriterIndexBase,
-    enum_param,
-    index_error,
-    target_params,
-)
+from plugin.writer.specialized_base import ToolWriterIndexBase, enum_param, index_error, target_params
 from ..match_location import LocationLabeler
 from ..replace_refusals import CROSSES_DELETION_MESSAGE, replace_refusal
 from ..search_find import find_literal_ranges
@@ -89,11 +69,7 @@ _INDEX_SERVICE_TO_KIND = {
 _INDEX_KIND_TO_SERVICE = {kind: service for service, kind in _INDEX_SERVICE_TO_KIND.items()}
 
 # Fallback only. SwXDocumentIndex is shared by alphabetical *and* bibliography.
-_INDEX_IMPL_TO_KIND = {
-    "SwXContentIndex": "toc",
-    "SwXDocumentIndex": "alphabetical",
-    "SwXUserIndex": "user",
-}
+_INDEX_IMPL_TO_KIND = {"SwXContentIndex": "toc", "SwXDocumentIndex": "alphabetical", "SwXUserIndex": "user"}
 
 _EMPTY_PARAMETERS: dict[str, Any] = {"type": "object", "properties": {}, "required": []}
 
@@ -137,15 +113,12 @@ _BIB_FIELD_NAMES = (
     "TargetURL",
 )
 
+
 def _bib_name_key(name: str) -> str:
     return name.replace("-", "_").replace("_", "").lower()
 
 
-_BIB_FIELD_FOLDED = {
-    **{_bib_name_key(name): name for name in _BIB_FIELD_NAMES},
-    "bibliographictype": "BibiliographicType",
-    "bibilographictype": "BibiliographicType",
-}
+_BIB_FIELD_FOLDED = {**{_bib_name_key(name): name for name in _BIB_FIELD_NAMES}, "bibliographictype": "BibiliographicType", "bibilographictype": "BibiliographicType"}
 
 # BibliographyDataType constants (book=1 matches Insert → Bibliographic Entry).
 _BIB_TYPE_NAMES = {
@@ -293,11 +266,7 @@ def _pending_changes_warning() -> str:
     (``SwTOXPara::GetText_Impl``, ``sw/source/core/tox/txmsrt.cxx``), so the index reads as if
     every change were accepted and does not follow a later Reject.
     """
-    return _(
-        "The document holds pending tracked changes, and LibreOffice builds the index as if they "
-        "were accepted: struck text is left out (a wholly struck heading leaves a blank row) and "
-        "pending insertions are included. Run index_update_all again after the user accepts or rejects them."
-    )
+    return _("The document holds pending tracked changes, and LibreOffice builds the index as if they were accepted: struck text is left out (a wholly struck heading leaves a blank row) and pending insertions are included. Run index_update_all again after the user accepts or rejects them.")
 
 
 class IndexesUpdateAll(ToolWriterIndexBase):
@@ -323,17 +292,9 @@ class IndexesUpdateAll(ToolWriterIndexBase):
         for i in range(count):
             idx = indexes.getByIndex(i)
             entries.append((idx, _index_name(idx, i)))
-        dirty = [
-            name for idx, name in entries
-            if range_has_redline(doc, idx.getAnchor(), kinds=INSERT_DELETE_REDLINES)
-        ]
+        dirty = [name for idx, name in entries if range_has_redline(doc, idx.getAnchor(), kinds=INSERT_DELETE_REDLINES)]
         if dirty:
-            return self._tool_error(
-                "Cannot update indexes while %s contain(s) pending tracked insertions or deletions, "
-                "because rebuilding the index would discard them. Ask the user to accept or reject "
-                "those tracked changes first." % ", ".join(dirty),
-                code="INDEX_HAS_TRACKED_CHANGES",
-            )
+            return self._tool_error("Cannot update indexes while %s contain(s) pending tracked insertions or deletions, because rebuilding the index would discard them. Ask the user to accept or reject those tracked changes first." % ", ".join(dirty), code="INDEX_HAS_TRACKED_CHANGES")
         refreshed = []
         # Each update() adds its own undo actions; one group keeps the rebuild one Ctrl+Z.
         with WriterCompoundUndo(doc, _("OfficeAgent: Update indexes")):
@@ -345,24 +306,14 @@ class IndexesUpdateAll(ToolWriterIndexBase):
         if count > 0 and document_has_tracked_insert_or_delete(doc):
             result["warning"] = _pending_changes_warning()
         if count > 0:
-            flag_untracked(
-                result,
-                doc,
-                _("The index rebuild is not recorded as a tracked change (Ctrl+Z undoes it). Tell the user."),
-            )
+            flag_untracked(result, doc, _("The index rebuild is not recorded as a tracked change (Ctrl+Z undoes it). Tell the user."))
         return result
 
 
 def _contained(text: Any, outer: Any, inner: Any) -> bool:
     """True when *inner* lies entirely inside *outer*."""
     # Probes degrade; a disposed document must not read as an empty result.
-    return uno_read(
-        lambda: (
-            int(text.compareRegionStarts(outer.getStart(), inner.getStart())) >= 0
-            and int(text.compareRegionEnds(inner.getEnd(), outer.getEnd())) != -1
-        ),
-        False,
-    )
+    return uno_read(lambda: (int(text.compareRegionStarts(outer.getStart(), inner.getStart())) >= 0 and int(text.compareRegionEnds(inner.getEnd(), outer.getEnd())) != -1), False)
 
 
 def _entry_before(found: Any, content: str) -> tuple[str, str]:
@@ -389,9 +340,7 @@ def _entry_before(found: Any, content: str) -> tuple[str, str]:
     return entry[:160], after[:160]
 
 
-def _resolve_toc_target(
-    doc: Any, index: Any
-) -> tuple[Any, Any, int | None, dict[str, Any] | None]:
+def _resolve_toc_target(doc: Any, index: Any) -> tuple[Any, Any, int | None, dict[str, Any] | None]:
     indexes = doc.getDocumentIndexes()
     count = indexes.getCount()
     if index is None:
@@ -403,10 +352,7 @@ def _resolve_toc_target(
                 if len(tocs) > 1:
                     break
         if len(tocs) != 1:
-            return None, None, None, make_tool_error(
-                "index is required when the document does not have exactly one table of contents.",
-                code="INVALID_PARAM",
-            )
+            return None, None, None, make_tool_error("index is required when the document does not have exactly one table of contents.", code="INVALID_PARAM")
         pos, idx = tocs[0]
         return idx, idx.getAnchor(), pos, None
 
@@ -419,29 +365,14 @@ def _resolve_toc_target(
         return None, None, None, make_tool_error(err, code="INVALID_PARAM")
     idx = indexes.getByIndex(index_position)
     if index_kind_from_uno(idx) != "toc":
-        return None, None, None, make_tool_error(
-            "index is not a table of contents.", code="INVALID_PARAM"
-        )
+        return None, None, None, make_tool_error("index is not a table of contents.", code="INVALID_PARAM")
     return idx, idx.getAnchor(), index_position, None
 
 
-def toc_match(
-    doc: Any,
-    anchor: Any,
-    old_content: str,
-    occurrence: Any,
-    *,
-    case_sensitive: bool | None = None,
-) -> tuple[Any | None, str | None]:
+def toc_match(doc: Any, anchor: Any, old_content: str, occurrence: Any, *, case_sensitive: bool | None = None) -> tuple[Any | None, str | None]:
     """The *occurrence* search hit that lies inside the TOC anchor."""
     text = anchor.getText()
-    inside = find_literal_ranges(
-        doc,
-        old_content,
-        case_sensitive=case_sensitive,
-        keep=lambda found: _contained(text, anchor, found)
-        and _para_style_name(_paragraph_element(found)) != "Contents Heading",
-    )[0]
+    inside = find_literal_ranges(doc, old_content, case_sensitive=case_sensitive, keep=lambda found: _contained(text, anchor, found) and _para_style_name(_paragraph_element(found)) != "Contents Heading")[0]
     pick = 0 if occurrence is None else occurrence
     if not inside or pick >= len(inside):
         if occurrence not in (None, 0):
@@ -450,40 +381,20 @@ def toc_match(
     return inside[pick], None
 
 
-def _locate_toc_entry(
-    doc: Any,
-    old_content: str,
-    index: Any,
-    occurrence: Any,
-    *,
-    case_sensitive: bool | None = None,
-) -> tuple[Any, Any, Any, dict[str, Any] | None]:
+def _locate_toc_entry(doc: Any, old_content: str, index: Any, occurrence: Any, *, case_sensitive: bool | None = None) -> tuple[Any, Any, Any, dict[str, Any] | None]:
     occ, occurrence_error = parse_non_negative_int(occurrence)
     if occurrence_error:
         return None, None, None, make_tool_error(occurrence_error, code="INVALID_PARAM")
     idx, anchor, _pos, err = _resolve_toc_target(doc, index)
     if err is not None:
         return None, None, None, err
-    found, find_error = toc_match(
-        doc, anchor, old_content.strip(), occ, case_sensitive=case_sensitive
-    )
+    found, find_error = toc_match(doc, anchor, old_content.strip(), occ, case_sensitive=case_sensitive)
     if find_error:
         return None, None, None, make_tool_error(find_error, code="NOT_FOUND")
     return idx, anchor, found, None
 
 
-def _commit_toc_mutation(
-    doc: Any,
-    uno_ctx: Any,
-    idx: Any,
-    mutate: Callable[[], dict[str, Any] | None],
-    preview: dict[str, Any],
-    dry_run: bool,
-    *,
-    failure_message: str,
-    failure_code: str = "TOOL_EXECUTION_ERROR",
-    deletes: bool = False,
-) -> dict[str, Any]:
+def _commit_toc_mutation(doc: Any, uno_ctx: Any, idx: Any, mutate: Callable[[], dict[str, Any] | None], preview: dict[str, Any], dry_run: bool, *, failure_message: str, failure_code: str = "TOOL_EXECUTION_ERROR", deletes: bool = False) -> dict[str, Any]:
     """Unprotect one TOC, run *mutate* in one undo context, then protect again.
 
     A default content index is protected. These one-entry edits must not call
@@ -524,15 +435,7 @@ def _commit_toc_mutation(
         return res
 
     undo_title = next_agent_edit_undo_title()
-    error, recorded = commit_recorded_mutation(
-        doc,
-        uno_ctx,
-        undo_title,
-        _wrapped_mutate,
-        "this table of contents entry edit",
-        failure_message,
-        code=failure_code,
-    )
+    error, recorded = commit_recorded_mutation(doc, uno_ctx, undo_title, _wrapped_mutate, "this table of contents entry edit", failure_message, code=failure_code)
     if error is not None:
         return error
     preview["status"] = "ok"
@@ -559,7 +462,7 @@ def _outline_level(style: str) -> int | None:
     """1-10 from a ``Contents N`` paragraph style, else None."""
     if not style.startswith(_CONTENTS_LEVEL_PREFIX):
         return None
-    tail = style[len(_CONTENTS_LEVEL_PREFIX):]
+    tail = style[len(_CONTENTS_LEVEL_PREFIX) :]
     if not tail.isdigit():
         return None
     level = int(tail)
@@ -659,10 +562,7 @@ def toc_entry_rows(doc: Any, anchor: Any, *, include_links: bool = False) -> lis
         text = deletions.text_of(para)
         if not text.strip():
             continue
-        row: dict[str, Any] = {
-            "text": text,
-            "level": _outline_level(style),
-        }
+        row: dict[str, Any] = {"text": text, "level": _outline_level(style)}
         if include_links:
             row["hyperlink_url"] = _paragraph_hyperlink(para)
         rows.append(row)
@@ -689,16 +589,7 @@ def _compose_toc_line(content: str, page: str | None, sibling_text: str) -> tupl
     return content + "\t" + page, page, False
 
 
-_CLONED_CHAR_PROPS = (
-    "CharColor",
-    "CharUnderline",
-    "CharWeight",
-    "CharPosture",
-    "CharFontName",
-    "CharHeight",
-    "CharStyleName",
-    "CharBackColor",
-)
+_CLONED_CHAR_PROPS = ("CharColor", "CharUnderline", "CharWeight", "CharPosture", "CharFontName", "CharHeight", "CharStyleName", "CharBackColor")
 
 
 def _char_props(para: Any, with_link: bool) -> dict[str, Any]:
@@ -765,16 +656,7 @@ def _select_paragraph(cursor: Any) -> Any:
     return para
 
 
-def _insert_toc_paragraph(
-    text: Any,
-    ref_para: Any,
-    position: str,
-    new_text: str,
-    style_name: str,
-    tab_stops: tuple[Any, ...] | None,
-    url: str | None,
-    char_props: dict[str, Any],
-) -> str:
+def _insert_toc_paragraph(text: Any, ref_para: Any, position: str, new_text: str, style_name: str, tab_stops: tuple[Any, ...] | None, url: str | None, char_props: dict[str, Any]) -> str:
     """Insert one paragraph before or after *ref_para*. Return its text.
 
     Inserting a break at the start of *ref_para* leaves the cursor in the
@@ -874,22 +756,14 @@ class IndexesRefreshTocEntry(ToolWriterIndexBase):
             return self._tool_error("old_content must be a non-empty string.", code="INVALID_PARAM")
         content = _one_line(content, " ")
         if content_has_markup(content):
-            return self._tool_error(
-                "index_refresh_toc_entry takes plain text so the entry's formatting stays.",
-                code="INVALID_PARAM")
+            return self._tool_error("index_refresh_toc_entry takes plain text so the entry's formatting stays.", code="INVALID_PARAM")
         raw_url = kwargs.get("hyperlink_url")
         override = None
         if raw_url is not None:
             if not raw_url.strip():
                 return self._tool_error("hyperlink_url must be a non-empty string.", code="INVALID_PARAM")
             override = _one_line(raw_url, "")
-        idx, _anchor, found, err = _locate_toc_entry(
-            doc,
-            old_content,
-            kwargs.get("index"),
-            kwargs.get("occurrence"),
-            case_sensitive=kwargs.get("case_sensitive"),
-        )
+        idx, _anchor, found, err = _locate_toc_entry(doc, old_content, kwargs.get("index"), kwargs.get("occurrence"), case_sensitive=kwargs.get("case_sensitive"))
         if err is not None:
             return err
         refused, _own = replace_refusal(doc, found, recorded=edit_is_recorded(doc))
@@ -898,15 +772,11 @@ class IndexesRefreshTocEntry(ToolWriterIndexBase):
         preview = self._preview(found, content, override)
         if preview.get("status") == "error":
             return preview
-        return self._write(
-            ctx, doc, idx, found, content, override, preview, bool(kwargs.get("dry_run"))
-        )
+        return self._write(ctx, doc, idx, found, content, override, preview, bool(kwargs.get("dry_run")))
 
     def _override_error(self, override: Any, snapshot: Any) -> dict[str, Any] | None:
         if override and len(snapshot.links) != 1:
-            return self._tool_error(
-                "hyperlink_url applies only when the match overlaps exactly one outline hyperlink (|outline).",
-                code="INVALID_PARAM")
+            return self._tool_error("hyperlink_url applies only when the match overlaps exactly one outline hyperlink (|outline).", code="INVALID_PARAM")
         return None
 
     def _preview(self, found: Any, content: str, override: Any) -> dict[str, Any]:
@@ -921,25 +791,14 @@ class IndexesRefreshTocEntry(ToolWriterIndexBase):
         preview.update(hyperlink_fields(reports))
         return preview
 
-    def _write(
-        self,
-        ctx: Any,
-        doc: Any,
-        idx: Any,
-        found: Any,
-        content: str,
-        override: Any,
-        preview: Any,
-        dry_run: bool,
-    ) -> dict[str, Any]:
+    def _write(self, ctx: Any, doc: Any, idx: Any, found: Any, content: str, override: Any, preview: Any, dry_run: bool) -> dict[str, Any]:
         def mutate() -> dict[str, Any] | None:
             snapshot = capture_outline_hyperlinks(found)
             err = self._override_error(override, snapshot)
             if err is not None:
                 return err
             point = collapsed_anchor(found)
-            replace_preserving_format(
-                doc, found, content, in_undo_context=True, split_author=False)
+            replace_preserving_format(doc, found, content, in_undo_context=True, split_author=False)
             try:
                 lived = (TrackedDeletions(doc).text_of(_select_paragraph(point)) or "")[:160]
             except Exception as exc:
@@ -952,16 +811,7 @@ class IndexesRefreshTocEntry(ToolWriterIndexBase):
                 preview.update(hyperlink_fields(reports))
             return None
 
-        return _commit_toc_mutation(
-            doc,
-            ctx.ctx,
-            idx,
-            mutate,
-            preview,
-            dry_run,
-            failure_message="TOC entry update failed; the change was rolled back",
-            failure_code="HYPERLINK_UPDATE_FAILED",
-        )
+        return _commit_toc_mutation(doc, ctx.ctx, idx, mutate, preview, dry_run, failure_message="TOC entry update failed; the change was rolled back", failure_code="HYPERLINK_UPDATE_FAILED")
 
 
 class IndexesDeleteTocEntry(ToolWriterIndexBase):
@@ -993,16 +843,8 @@ class IndexesDeleteTocEntry(ToolWriterIndexBase):
         if not old_content.strip():
             return self._tool_error("old_content must be a non-empty string.", code="INVALID_PARAM")
         if content_has_markup(old_content):
-            return self._tool_error(
-                "index_delete_toc_entry takes plain text so the entry match stays a substring.",
-                code="INVALID_PARAM")
-        idx, anchor, found, err = _locate_toc_entry(
-            doc,
-            old_content,
-            kwargs.get("index"),
-            kwargs.get("occurrence"),
-            case_sensitive=kwargs.get("case_sensitive"),
-        )
+            return self._tool_error("index_delete_toc_entry takes plain text so the entry match stays a substring.", code="INVALID_PARAM")
+        idx, anchor, found, err = _locate_toc_entry(doc, old_content, kwargs.get("index"), kwargs.get("occurrence"), case_sensitive=kwargs.get("case_sensitive"))
         if err is not None:
             return err
         para = _paragraph_element(found)
@@ -1015,16 +857,7 @@ class IndexesDeleteTocEntry(ToolWriterIndexBase):
             _remove_paragraph(anchor.getText(), para, anchor)
             return None
 
-        return _commit_toc_mutation(
-            doc,
-            ctx.ctx,
-            idx,
-            mutate,
-            preview,
-            bool(kwargs.get("dry_run")),
-            failure_message="TOC entry delete failed; the change was rolled back",
-            deletes=True,
-        )
+        return _commit_toc_mutation(doc, ctx.ctx, idx, mutate, preview, bool(kwargs.get("dry_run")), failure_message="TOC entry delete failed; the change was rolled back", deletes=True)
 
 
 def _page_text(raw: str | None) -> tuple[str | None, str | None]:
@@ -1048,10 +881,7 @@ def _outline_url(raw: str | None) -> tuple[str | None, str | None]:
     # that as #Name|table. The table:Name locator is a different address, and
     # this string is not an outline title, so it is stored as given.
     if not url.startswith("#") or ("|outline" not in url and "|table" not in url):
-        return None, (
-            "hyperlink_url must be an outline target (#…|outline) "
-            "or a text-table target (#Name|table)."
-        )
+        return None, ("hyperlink_url must be an outline target (#…|outline) or a text-table target (#Name|table).")
     return _one_line(url, ""), None
 
 
@@ -1076,11 +906,7 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
             "content": {"type": "string", "description": "Plain text of the new entry title. May be the full line (Title followed by a tab and the page) when page is omitted."},
             "page": {"type": "string", "description": "Plain page text written after a tab. Omit to copy the sibling row's page text. Not a page-number field."},
             "hyperlink_url": {"type": "string", "description": "Outline target (#…|outline) or text-table target (#Name|table) for the new row only. Omit to leave the new row unlinked."},
-            "position": enum_param(
-                ["before", "after", "end"],
-                "Where to insert the one row. before/after need old_content. end appends after the last TOC entry.",
-                default="end",
-            ),
+            "position": enum_param(["before", "after", "end"], "Where to insert the one row. before/after need old_content. end appends after the last TOC entry.", default="end"),
             "old_content": {"type": "string", "description": "Plain text of the existing TOC entry to insert before or after. Not used when position is end."},
             "level": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Contents N paragraph style (1-10). Omit to clone the sibling entry's style."},
             "index": {"type": "integer", "minimum": 0, "description": "Document index position from index_list. Omit when the document has exactly one TOC."},
@@ -1099,16 +925,12 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
             return self._tool_error("content must be a non-empty string.", code="INVALID_PARAM")
         content = _one_line(content.strip(), " ")
         if content_has_markup(content):
-            return self._tool_error(
-                "index_insert_toc_entry takes plain text so the new entry's formatting can be cloned.",
-                code="INVALID_PARAM")
+            return self._tool_error("index_insert_toc_entry takes plain text so the new entry's formatting can be cloned.", code="INVALID_PARAM")
         page, page_error = _page_text(kwargs.get("page"))
         if page_error:
             return self._tool_error(page_error, code="INVALID_PARAM")
         if page is not None and "\t" in content:
-            return self._tool_error(
-                "Pass either a full line in content (title, tab, page) or a separate page, not both.",
-                code="INVALID_PARAM")
+            return self._tool_error("Pass either a full line in content (title, tab, page) or a separate page, not both.", code="INVALID_PARAM")
         url, url_error = _outline_url(kwargs.get("hyperlink_url"))
         if url_error:
             return self._tool_error(url_error, code="INVALID_PARAM")
@@ -1117,23 +939,15 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
         occurrence, occurrence_error = parse_non_negative_int(kwargs.get("occurrence"))
         if position == "end":
             if old_content not in (None, ""):
-                return self._tool_error(
-                    "old_content is only used when position is before or after.",
-                    code="INVALID_PARAM")
+                return self._tool_error("old_content is only used when position is before or after.", code="INVALID_PARAM")
             if occurrence is not None:
-                return self._tool_error(
-                    "occurrence is only used when position is before or after.",
-                    code="INVALID_PARAM")
+                return self._tool_error("occurrence is only used when position is before or after.", code="INVALID_PARAM")
             needle = ""
         else:
             if not old_content or not old_content.strip():
-                return self._tool_error(
-                    "old_content is required when position is before or after.",
-                    code="INVALID_PARAM")
+                return self._tool_error("old_content is required when position is before or after.", code="INVALID_PARAM")
             if content_has_markup(old_content):
-                return self._tool_error(
-                    "old_content must be plain text.",
-                    code="INVALID_PARAM")
+                return self._tool_error("old_content must be plain text.", code="INVALID_PARAM")
             needle = old_content.strip()
         if occurrence_error:
             return self._tool_error(occurrence_error, code="INVALID_PARAM")
@@ -1145,26 +959,15 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
             return err
         paragraphs = _paragraphs_in_anchor(anchor)
         if position == "end":
-            entries = [
-                para for para in paragraphs
-                if _outline_level(_para_style_name(para)) is not None
-            ]
+            entries = [para for para in paragraphs if _outline_level(_para_style_name(para)) is not None]
             ref = entries[-1] if entries else (paragraphs[-1] if paragraphs else None)
         else:
-            found, find_error = toc_match(
-                doc,
-                anchor,
-                needle,
-                occurrence,
-                case_sensitive=kwargs.get("case_sensitive"),
-            )
+            found, find_error = toc_match(doc, anchor, needle, occurrence, case_sensitive=kwargs.get("case_sensitive"))
             if find_error:
                 return self._tool_error(find_error, code="NOT_FOUND")
             ref = _paragraph_element(found)
         if ref is None:
-            return self._tool_error(
-                "The table of contents has no paragraph to insert beside.",
-                code="TOOL_EXECUTION_ERROR")
+            return self._tool_error("The table of contents has no paragraph to insert beside.", code="TOOL_EXECUTION_ERROR")
         style_name, style_error = self._style_name(doc, ref, level)
         if style_error:
             return self._tool_error(style_error, code="INVALID_PARAM")
@@ -1177,33 +980,17 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
         # once a row is inserted beside it.
         tab_stops = _snapshot_tab_stops(ref) if copy_tabs else None
         char_props = _char_props(ref, bool(url)) if ref_is_contents else {}
-        preview: dict[str, Any] = {
-            "text": sibling_text[:160],
-            "text_after": line[:160],
-            "position": position,
-            "para_style": style_name,
-            "page": page_used,
-            "page_from_sibling": page_from_sibling,
-        }
+        preview: dict[str, Any] = {"text": sibling_text[:160], "text_after": line[:160], "position": position, "para_style": style_name, "page": page_used, "page_from_sibling": page_from_sibling}
         if url:
             preview["hyperlink_url"] = url
 
         def mutate() -> dict[str, Any] | None:
-            lived = _insert_toc_paragraph(
-                anchor.getText(), ref, position, line, style_name, tab_stops, url, char_props)
+            lived = _insert_toc_paragraph(anchor.getText(), ref, position, line, style_name, tab_stops, url, char_props)
             if lived:
                 preview["text_after"] = lived[:160]
             return None
 
-        return _commit_toc_mutation(
-            doc,
-            ctx.ctx,
-            idx,
-            mutate,
-            preview,
-            bool(kwargs.get("dry_run")),
-            failure_message="TOC entry insert failed; the change was rolled back",
-        )
+        return _commit_toc_mutation(doc, ctx.ctx, idx, mutate, preview, bool(kwargs.get("dry_run")), failure_message="TOC entry insert failed; the change was rolled back")
 
     def _style_name(self, doc: Any, ref: Any, level: int | None) -> tuple[str | None, str | None]:
         if level is not None:
@@ -1223,12 +1010,7 @@ class IndexesInsertTocEntry(ToolWriterIndexBase):
 
 class IndexesList(ToolWriterIndexBase):
     name: str | None = "index_list"
-    description: str = (
-        "List document indexes (TOC, alphabetical, user, bibliography tables). "
-        "type matches index_create kind (bibliography via getServiceName). "
-        "For in-flow cites use index_list_cites, not this tool. "
-        "For TOC row text and outline level use index_list_toc_entries."
-    )
+    description: str = "List document indexes (TOC, alphabetical, user, bibliography tables). type matches index_create kind (bibliography via getServiceName). For in-flow cites use index_list_cites, not this tool. For TOC row text and outline level use index_list_toc_entries."
     parameters: dict[str, Any] | None = _EMPTY_PARAMETERS
     is_mutation: bool | None = False
 
@@ -1241,12 +1023,7 @@ class IndexesList(ToolWriterIndexBase):
             idx = indexes.getByIndex(i)
             name = _index_name(idx, i)
             title = uno_read(lambda: idx.Title, "")
-            result.append({
-                "index": i,
-                "name": name,
-                "title": title,
-                "type": index_kind_from_uno(idx),
-            })
+            result.append({"index": i, "name": name, "title": title, "type": index_kind_from_uno(idx)})
         return {"status": "ok", "indexes": result, "count": count}
 
 
@@ -1291,21 +1068,12 @@ class IndexesListTocEntries(ToolWriterIndexBase):
         if err is not None:
             return err
         entries = toc_entry_rows(doc, anchor, include_links=include_links)
-        return {
-            "status": "ok",
-            "index": position,
-            "count": len(entries),
-            "entries": entries,
-        }
+        return {"status": "ok", "index": position, "count": len(entries), "entries": entries}
 
 
 class IndexesListCites(ToolWriterIndexBase):
     name: str | None = "index_list_cites"
-    description: str = (
-        "List native bibliography cite fields (TextField.Bibliography). "
-        "Returns identifier, key Fields (Author, Title, Year, Pages, type), and location. "
-        "Does not list the bibliography table — use index_list for that."
-    )
+    description: str = "List native bibliography cite fields (TextField.Bibliography). Returns identifier, key Fields (Author, Title, Year, Pages, type), and location. Does not list the bibliography table — use index_list for that."
     parameters: dict[str, Any] | None = _EMPTY_PARAMETERS
     is_mutation: bool | None = False
 
@@ -1326,18 +1094,20 @@ class IndexesListCites(ToolWriterIndexBase):
             mapped = uno_read(lambda: fields_sequence_to_dict(field.getPropertyValue("Fields")), empty)
             location = uno_read(lambda: labeler.describe(field.getAnchor()), "unknown")
             presentation = uno_read(lambda: field.getPresentation(False), "")
-            cites.append({
-                "id": len(cites) + 1,
-                "identifier": str(mapped.get("Identifier") or ""),
-                "author": mapped.get("Author", ""),
-                "title": mapped.get("Title", ""),
-                "year": mapped.get("Year", ""),
-                "pages": mapped.get("Pages", ""),
-                "bibliographic_type": mapped.get("BibiliographicType"),
-                "fields": mapped,
-                "location": location,
-                "presentation": presentation,
-            })
+            cites.append(
+                {
+                    "id": len(cites) + 1,
+                    "identifier": str(mapped.get("Identifier") or ""),
+                    "author": mapped.get("Author", ""),
+                    "title": mapped.get("Title", ""),
+                    "year": mapped.get("Year", ""),
+                    "pages": mapped.get("Pages", ""),
+                    "bibliographic_type": mapped.get("BibiliographicType"),
+                    "fields": mapped,
+                    "location": location,
+                    "presentation": presentation,
+                }
+            )
         return {"status": "ok", "cites": cites, "count": len(cites), "fields_scanned": scanned}
 
 
@@ -1353,10 +1123,7 @@ class IndexesCreate(ToolWriterIndexBase):
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "kind": enum_param(
-                ["toc", "alphabetical", "user", "illustration", "table", "object", "bibliography"],
-                "The type of index to create.",
-            ),
+            "kind": enum_param(["toc", "alphabetical", "user", "illustration", "table", "object", "bibliography"], "The type of index to create."),
             "title": {"type": "string", "description": "The title for the index (e.g., 'Table of Contents')."},
             "create_from_outline": {"type": "boolean", "default": True, "description": "Whether to create the index from the document outline (mainly for toc)."},
             **target_params("the index"),
@@ -1389,10 +1156,7 @@ class IndexesCreate(ToolWriterIndexBase):
             nonlocal replaced_pending
             if tracked_change_before_point(doc, cursor.getStart()):
                 return self._tool_error(
-                    "The index would split a pending tracked change, and accepting or rejecting it "
-                    "would then delete other text. Do not accept or reject that change; insert "
-                    "the index elsewhere (for example target='beginning'), or ask the user to resolve it first.",
-                    code="INDEX_IN_TRACKED_CHANGE",
+                    "The index would split a pending tracked change, and accepting or rejecting it would then delete other text. Do not accept or reject that change; insert the index elsewhere (for example target='beginning'), or ask the user to resolve it first.", code="INDEX_IN_TRACKED_CHANGE"
                 )
             strike = kwargs.get("target", "selection") == "search"
             # index_create passes replace_match=False and strikes the match itself. This refuses even
@@ -1419,17 +1183,9 @@ class IndexesCreate(ToolWriterIndexBase):
         if error is not None:
             return error
 
-        res: dict[str, Any] = {
-            "status": "ok",
-            "message": f"Created '{index_kind}' index successfully",
-            "title": title,
-        }
+        res: dict[str, Any] = {"status": "ok", "message": f"Created '{index_kind}' index successfully", "title": title}
         if replaced_pending:
-            warning = _(
-                "The index itself is not a tracked change: rejecting changes does not remove it. "
-                "The text it replaced is a tracked deletion pending the user's review, so that text "
-                "is still in the document until the user accepts it."
-            )
+            warning = _("The index itself is not a tracked change: rejecting changes does not remove it. The text it replaced is a tracked deletion pending the user's review, so that text is still in the document until the user accepts it.")
         else:
             warning = _("The index itself is not a tracked change: rejecting changes does not remove it.")
         if pending_changes:
@@ -1453,10 +1209,7 @@ class IndexesAddMark(ToolWriterIndexBase):
         "type": "object",
         "properties": {
             "text": {"type": "string", "description": "Index mark entry, or Identifier fallback for kind=bibliography."},
-            "kind": enum_param(
-                ["alphabetical", "user", "bibliography"],
-                "alphabetical/user = index mark; bibliography = TextField.Bibliography cite.",
-            ),
+            "kind": enum_param(["alphabetical", "user", "bibliography"], "alphabetical/user = index mark; bibliography = TextField.Bibliography cite."),
             "primary_key": {"type": "string", "description": "Alphabetical index primary key. Ignored for bibliography."},
             "secondary_key": {"type": "string", "description": "Alphabetical index secondary key. Ignored for bibliography."},
             "identifier": {"type": "string", "description": "Cite key (Fields.Identifier). Defaults from text when omitted."},
@@ -1464,19 +1217,9 @@ class IndexesAddMark(ToolWriterIndexBase):
             "title": {"type": "string", "description": "Cite title. Ignored unless kind=bibliography."},
             "year": {"description": "Cite year (string or integer). Ignored unless kind=bibliography."},
             "pages": {"type": "string", "description": "Cite pages / locator. Ignored unless kind=bibliography."},
-            "bibliographic_type": {
-                "description": "BibliographyDataType name or int (book, article, …). Ignored unless kind=bibliography.",
-            },
-            "fields": {
-                "type": "object",
-                "description": "Extra/override Fields names (Identifier, Author, ISBN, …). Ignored unless kind=bibliography.",
-            },
-            **target_params(
-                "the mark or cite",
-                old_content_description=(
-                    "Text to find if target = 'search'; the mark or cite goes at the start of the match and the text is kept."
-                ),
-            ),
+            "bibliographic_type": {"description": "BibliographyDataType name or int (book, article, …). Ignored unless kind=bibliography."},
+            "fields": {"type": "object", "description": "Extra/override Fields names (Identifier, Author, ISBN, …). Ignored unless kind=bibliography."},
+            **target_params("the mark or cite", old_content_description=("Text to find if target = 'search'; the mark or cite goes at the start of the match and the text is kept.")),
         },
         "required": ["text"],
     }
@@ -1503,32 +1246,13 @@ class IndexesAddMark(ToolWriterIndexBase):
             mark.setPropertyValue("PrimaryKey", primary_key or "")
             mark.setPropertyValue("SecondaryKey", secondary_key or "")
 
-        return self._insert_kept(
-            ctx,
-            kwargs,
-            mark,
-            "the index mark",
-            {"status": "ok", "message": f"Added '{index_kind}' index mark for '{mark_text}'"},
-        )
+        return self._insert_kept(ctx, kwargs, mark, "the index mark", {"status": "ok", "message": f"Added '{index_kind}' index mark for '{mark_text}'"})
 
-    def _insert_kept(
-        self,
-        ctx: Any,
-        kwargs: Any,
-        content: Any,
-        what: str,
-        result: dict[str, Any],
-    ) -> dict[str, Any]:
+    def _insert_kept(self, ctx: Any, kwargs: Any, content: Any, what: str, result: dict[str, Any]) -> dict[str, Any]:
         def mutate(cursor: Any) -> None:
             cursor.getText().insertTextContent(cursor, content, False)
 
-        err, recorded = insert_at_target(
-            ctx,
-            kwargs,
-            mutate,
-            what=what,
-            replace_match=False,
-        )
+        err, recorded = insert_at_target(ctx, kwargs, mutate, what=what, replace_match=False)
         if err is not None:
             return err
         if recorded:
@@ -1539,25 +1263,11 @@ class IndexesAddMark(ToolWriterIndexBase):
         pairs = collect_bibliography_field_pairs(kwargs)
         identifier = str(pairs.get("Identifier") or "")
         if not identifier:
-            return self._tool_error(
-                "Bibliography cite needs identifier or text (used as Identifier)."
-            )
+            return self._tool_error("Bibliography cite needs identifier or text (used as Identifier).")
 
         doc = ctx.doc
         field = doc.createInstance(_BIB_CITE_SERVICE)
         # Fields must be set on the descriptor before insert. A plain tuple is
         # dropped; set_bibliography_field_values uses a typed Any via uno.invoke.
         set_bibliography_field_values(field, pairs)
-        return self._insert_kept(
-            ctx,
-            kwargs,
-            field,
-            "the bibliography cite",
-            {
-                "status": "ok",
-                "message": "Added bibliography cite '%s'" % identifier,
-                "kind": "bibliography",
-                "identifier": identifier,
-                "fields": pairs,
-            },
-        )
+        return self._insert_kept(ctx, kwargs, field, "the bibliography cite", {"status": "ok", "message": "Added bibliography cite '%s'" % identifier, "kind": "bibliography", "identifier": identifier, "fields": pairs})

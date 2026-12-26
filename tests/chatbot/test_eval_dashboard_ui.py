@@ -22,8 +22,7 @@ def test_show_loads_eval_dialog_with_ctx() -> None:
     ctx = MagicMock()
     dash = EvalDashboard(ctx)
     dlg = MagicMock()
-    with patch("plugin.chatbot.eval_dashboard_ui.load_writeragent_dialog", return_value=dlg) as mock_load, \
-         patch.object(dash, "_populate"):
+    with patch("plugin.chatbot.eval_dashboard_ui.load_writeragent_dialog", return_value=dlg) as mock_load, patch.object(dash, "_populate"):
         dash.show()
     mock_load.assert_called_once_with("EvalDialog", ctx)
     dlg.execute.assert_called_once()
@@ -34,8 +33,7 @@ def test_show_loads_eval_dialog_with_ctx() -> None:
 
 def test_show_skips_execute_when_dialog_missing() -> None:
     dash = EvalDashboard(MagicMock())
-    with patch("plugin.chatbot.eval_dashboard_ui.load_writeragent_dialog", return_value=None) as mock_load, \
-         patch.object(dash, "_populate") as mock_populate:
+    with patch("plugin.chatbot.eval_dashboard_ui.load_writeragent_dialog", return_value=None) as mock_load, patch.object(dash, "_populate") as mock_populate:
         dash.show()
     mock_load.assert_called_once()
     mock_populate.assert_not_called()
@@ -56,12 +54,14 @@ def test_eval_populate_does_not_fetch_models_on_the_caller() -> None:
     def _capture_post(fn: Any) -> None:
         posted.append(fn)
 
-    with patch("plugin.chatbot.eval_dashboard_ui.populate_combobox_with_lru") as mock_pop, \
-         patch("plugin.chatbot.eval_dashboard_ui.get_config", return_value="http://localhost:11434"), \
-         patch("plugin.chatbot.eval_dashboard_ui.get_text_model", return_value="llama3"), \
-         patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=_capture_worker), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=_capture_post), \
-         patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=["llama3"]) as mock_fetch:
+    with (
+        patch("plugin.chatbot.eval_dashboard_ui.populate_combobox_with_lru") as mock_pop,
+        patch("plugin.chatbot.eval_dashboard_ui.get_config", return_value="http://localhost:11434"),
+        patch("plugin.chatbot.eval_dashboard_ui.get_text_model", return_value="llama3"),
+        patch("plugin.framework.client.model_fetcher.run_in_background", side_effect=_capture_worker),
+        patch("plugin.framework.queue_executor.main.post", side_effect=_capture_post),
+        patch("plugin.framework.client.model_fetcher.fetch_available_models", return_value=["llama3"]) as mock_fetch,
+    ):
         dash._populate()
         mock_fetch.assert_not_called()
         assert len(started) == 1
@@ -83,17 +83,18 @@ def test_opening_eval_does_not_fetch_a_catalog_already_in_memory() -> None:
     endpoint = "http://127.0.0.1:11434"
     cfg.clear_settings_catalog_cache(endpoint)
     try:
-        with patch("plugin.framework.client.requests.sync_request", return_value={"data": [{"id": "llama3"}]}), \
-             patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
+        with patch("plugin.framework.client.requests.sync_request", return_value={"data": [{"id": "llama3"}]}), patch("plugin.framework.client.model_fetcher.get_config", return_value=""):
             cfg.fetch_available_models(endpoint)
         dash = EvalDashboard(MagicMock())
         dialog = MagicMock()
         dash._dlg = dialog
-        with patch("plugin.chatbot.eval_dashboard_ui.populate_combobox_with_lru") as mock_pop, \
-             patch("plugin.chatbot.eval_dashboard_ui.get_config", return_value=endpoint), \
-             patch("plugin.chatbot.eval_dashboard_ui.get_text_model", return_value="llama3"), \
-             patch("plugin.framework.client.model_fetcher.fetch_available_models") as mock_fetch, \
-             patch("plugin.framework.client.requests.sync_request") as mock_sync:
+        with (
+            patch("plugin.chatbot.eval_dashboard_ui.populate_combobox_with_lru") as mock_pop,
+            patch("plugin.chatbot.eval_dashboard_ui.get_config", return_value=endpoint),
+            patch("plugin.chatbot.eval_dashboard_ui.get_text_model", return_value="llama3"),
+            patch("plugin.framework.client.model_fetcher.fetch_available_models") as mock_fetch,
+            patch("plugin.framework.client.requests.sync_request") as mock_sync,
+        ):
             dash._populate()
         mock_fetch.assert_not_called()
         mock_sync.assert_not_called()
@@ -108,21 +109,14 @@ def test_run_suite_imports_eval_runner_at_runtime(monkeypatch: pytest.MonkeyPatc
 
     main.install(Policy.test_inline)
     fake_mod = MagicMock()
-    fake_mod.run_benchmark_suite.return_value = {
-        "passed": 1,
-        "failed": 0,
-        "total_cost": 0.0,
-        "results": [{"status": "ok", "name": "t", "latency": 0.1}],
-    }
+    fake_mod.run_benchmark_suite.return_value = {"passed": 1, "failed": 0, "total_cost": 0.0, "results": [{"status": "ok", "name": "t", "latency": 0.1}]}
     monkeypatch.setitem(sys.modules, "tests.eval_runner", fake_mod)
 
     dialog, _controls = _dialog()
     dash = EvalDashboard(MagicMock())
     dash._dlg = dialog
     listener = EvalRunListener(dash)
-    with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch(
-        "plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()
-    ):
+    with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch("plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()):
         job = listener.run_suite()
         assert job is not None
         job.join(timeout=30)
@@ -185,9 +179,7 @@ def test_run_returns_without_waiting_on_fake_http(monkeypatch: pytest.MonkeyPatc
 
     qe.main.install(qe.Policy.test_marshal)
     try:
-        with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch(
-            "plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()
-        ):
+        with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch("plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()):
             started = time.monotonic()
             job = listener.run_suite()
             elapsed = time.monotonic() - started
@@ -222,9 +214,7 @@ def test_raised_suite_sets_finished_status(monkeypatch: pytest.MonkeyPatch) -> N
 
     qe.main.install(qe.Policy.test_marshal)
     try:
-        with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch(
-            "plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()
-        ):
+        with patch("plugin.chatbot.eval_dashboard_ui.process_events_to_idle"), patch("plugin.chatbot.eval_dashboard_ui.get_active_document", return_value=MagicMock()):
             job = listener.run_suite()
             assert job is not None
             job.join(timeout=30)
@@ -248,7 +238,6 @@ def test_populate_locks_endpoint_so_edits_are_not_ignored() -> None:
     skip_if_release_build("extension/ not in stripped release tree")
     from pathlib import Path
 
-
     xdl = Path("extension/Dialogs/EvalDialog.xdl").read_text(encoding="utf-8")
     endpoint_line = next(line for line in xdl.splitlines() if 'dlg:id="endpoint"' in line)
     assert 'dlg:readonly="true"' in endpoint_line
@@ -264,12 +253,7 @@ def test_closed_dialog_skips_late_paint_and_clears_running(monkeypatch: pytest.M
     dash = EvalDashboard(MagicMock())
     dash._dlg = dialog
     listener = EvalRunListener(dash)
-    summary = {
-        "passed": 1,
-        "failed": 0,
-        "total_cost": 0.25,
-        "results": [{"status": "OK", "name": "t", "latency": 0.1}],
-    }
+    summary = {"passed": 1, "failed": 0, "total_cost": 0.25, "results": [{"status": "OK", "name": "t", "latency": 0.1}]}
     listener.is_running = True
     listener._show_summary("model", summary)
     assert controls["status"].text == "Finished"
@@ -299,10 +283,7 @@ def test_disposed_dialog_summary_and_failure_clear_running() -> None:
     dash._dlg = dialog
     listener = EvalRunListener(dash)
     listener.is_running = True
-    listener._show_summary(
-        "model",
-        {"passed": 0, "failed": 1, "total_cost": 0.0, "results": []},
-    )
+    listener._show_summary("model", {"passed": 0, "failed": 1, "total_cost": 0.0, "results": []})
     assert listener.is_running is False
 
     listener.is_running = True

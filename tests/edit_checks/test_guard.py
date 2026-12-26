@@ -18,16 +18,7 @@ from tests.edit_checks.writer import REFUSED_CALL
 
 _DOC_TYPES = ("writer", "calc", "draw", "impress")
 
-CHECKED_ENUM_PARAMS = frozenset({
-    "target",
-    "position",
-    "action",
-    "axis",
-    "type",
-    "region",
-    "kind",
-    "anchor",
-})
+CHECKED_ENUM_PARAMS = frozenset({"target", "position", "action", "axis", "type", "region", "kind", "anchor"})
 
 # How many seeds to sample from each Action.make() so random enum choices are observed.
 _ACTION_SAMPLE_SEEDS = 20
@@ -345,12 +336,7 @@ def _extract_param_values(args: dict[str, Any], param_path: str, default: Any) -
     return _walk(args, 0)
 
 
-def check_guard(
-    registry: ToolRegistry,
-    actions_by_app: Mapping[str, Sequence[Action[Any, Any]]],
-    sample_snaps: Mapping[str, Callable[[], Any]],
-    left_out: Mapping[LeftOutKey, str],
-) -> list[str]:
+def check_guard(registry: ToolRegistry, actions_by_app: Mapping[str, Sequence[Action[Any, Any]]], sample_snaps: Mapping[str, Callable[[], Any]], left_out: Mapping[LeftOutKey, str]) -> list[str]:
     """Return every coverage or staleness violation for mutating tools and checked enum parameters."""
     findings: list[str] = []
 
@@ -364,9 +350,7 @@ def check_guard(
         mutating = {name: t for name, t in reachable.items() if t.detects_mutation()}
         mutating_by_app[doc_type] = mutating
         for tool_name, tool in mutating.items():
-            enums_by_app_tool[(doc_type, tool_name)] = {
-                path: (vals, default) for path, vals, default in _checked_enums_in_schema(tool.get_parameters(doc_type))
-            }
+            enums_by_app_tool[(doc_type, tool_name)] = {path: (vals, default) for path, vals, default in _checked_enums_in_schema(tool.get_parameters(doc_type))}
 
     covered_tools_by_app: dict[str, set[str]] = {dt: set() for dt in _DOC_TYPES}
     covered_enums_by_app: dict[str, set[tuple[str, str, Any]]] = {dt: set() for dt in _DOC_TYPES}
@@ -418,18 +402,11 @@ def check_guard(
             for param_path, (enum_vals, _default) in enums_by_app_tool[(doc_type, tool_name)].items():
                 for val in enum_vals:
                     enum_covered = (tool_name, param_path, val) in covered_enums
-                    enum_left_out = (
-                        (doc_type, tool_name, param_path, val) in left_out
-                        or ("*", tool_name, param_path, val) in left_out
-                    )
+                    enum_left_out = (doc_type, tool_name, param_path, val) in left_out or ("*", tool_name, param_path, val) in left_out
                     if not enum_covered and not enum_left_out:
-                        findings.append(
-                            f"{doc_type}: {tool_name} {param_path}={val!r} is used by no Action and not in LEFT_OUT"
-                        )
+                        findings.append(f"{doc_type}: {tool_name} {param_path}={val!r} is used by no Action and not in LEFT_OUT")
                     elif enum_covered and enum_left_out:
-                        findings.append(
-                            f"{doc_type}: {tool_name} {param_path}={val!r} is covered by an Action; remove it from LEFT_OUT"
-                        )
+                        findings.append(f"{doc_type}: {tool_name} {param_path}={val!r} is covered by an Action; remove it from LEFT_OUT")
 
     # 3. Verify every LEFT_OUT entry names an existing mutating tool (and valid enum value) with a reason.
     for key, reason in left_out.items():
@@ -458,9 +435,7 @@ def check_guard(
                 if param_path in tool_enums and enum_val in tool_enums[param_path][0]:
                     matched_any = True
             if not matched_any:
-                findings.append(
-                    f"LEFT_OUT entry {key!r} names a tool, parameter, or enum value that no longer exists"
-                )
+                findings.append(f"LEFT_OUT entry {key!r} names a tool, parameter, or enum value that no longer exists")
         else:
             findings.append(f"LEFT_OUT key {key!r} must have 2 or 4 elements")
 
@@ -497,19 +472,11 @@ def test_edit_checks_guard_fails_when_an_action_is_removed() -> None:
         ("writer", "add a footnote", "footnote_insert"),
         ("calc", "replace_text", "replace_cells"),
     ):
-        trimmed = {
-            **actions_by_app,
-            app_name: tuple(a for a in actions_by_app[app_name] if a.name != action_name),
-        }
+        trimmed = {**actions_by_app, app_name: tuple(a for a in actions_by_app[app_name] if a.name != action_name)}
         findings = check_guard(registry, trimmed, sample_snaps, LEFT_OUT)
-        assert any(expected_needle in msg for msg in findings), (
-            f"removing {app_name}/{action_name!r} did not flag {expected_needle!r}: {findings}"
-        )
+        assert any(expected_needle in msg for msg in findings), f"removing {app_name}/{action_name!r} did not flag {expected_needle!r}: {findings}"
 
-    without_refused = {
-        **actions_by_app,
-        "writer": tuple(a for a in actions_by_app["writer"] if a is not REFUSED_CALL),
-    }
+    without_refused = {**actions_by_app, "writer": tuple(a for a in actions_by_app["writer"] if a is not REFUSED_CALL)}
     assert check_guard(registry, without_refused, sample_snaps, LEFT_OUT) == []
 
 
@@ -517,25 +484,11 @@ def test_edit_checks_guard_fails_for_stale_action_and_left_out_entries() -> None
     """An Action or LEFT_OUT entry naming a deleted tool or bad enum value fails the guard."""
     registry, actions_by_app, sample_snaps = _live_registry_and_suites()
 
-    ghost_action = Action(
-        name="ghost_edit",
-        tool="nonexistent_tool_xyz",
-        area="ghost",
-        make=lambda _v, _r: Call(args={}, allowed=None, landed=lambda _b, _a: True),
-    )
-    findings_action = check_guard(
-        registry,
-        {**actions_by_app, "writer": (*actions_by_app["writer"], ghost_action)},
-        sample_snaps,
-        LEFT_OUT,
-    )
+    ghost_action = Action(name="ghost_edit", tool="nonexistent_tool_xyz", area="ghost", make=lambda _v, _r: Call(args={}, allowed=None, landed=lambda _b, _a: True))
+    findings_action = check_guard(registry, {**actions_by_app, "writer": (*actions_by_app["writer"], ghost_action)}, sample_snaps, LEFT_OUT)
     assert any("nonexistent_tool_xyz" in msg and "unknown tool" in msg for msg in findings_action), findings_action
 
-    stale_left_out: dict[LeftOutKey, str] = {
-        **LEFT_OUT,
-        ("writer", "deleted_tool_abc"): "stale",
-        ("writer", "apply_content", "target", "nowhere"): "stale enum",
-    }
+    stale_left_out: dict[LeftOutKey, str] = {**LEFT_OUT, ("writer", "deleted_tool_abc"): "stale", ("writer", "apply_content", "target", "nowhere"): "stale enum"}
     findings_left_out = check_guard(registry, actions_by_app, sample_snaps, stale_left_out)
     assert any("deleted_tool_abc" in msg for msg in findings_left_out), findings_left_out
     assert any("'nowhere'" in msg for msg in findings_left_out), findings_left_out

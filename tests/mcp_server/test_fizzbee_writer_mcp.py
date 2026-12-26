@@ -18,11 +18,7 @@ import pytest
 
 from plugin.framework.service import ServiceRegistry
 from plugin.mcp_server.mcp_protocol import MCPProtocolHandler
-from tests.mcp_server.writer_full_layout import (
-    extract_full_writer_layout,
-    get_writer_tool_registry,
-    validate_mcp_schema,
-)
+from tests.mcp_server.writer_full_layout import extract_full_writer_layout, get_writer_tool_registry, validate_mcp_schema
 
 
 @pytest.fixture
@@ -44,12 +40,7 @@ def writer_mcp_setup():
     services.register("main_thread", main_thread)
 
     config_svc = MagicMock()
-    config_dict = {
-        "mcp_enabled": True,
-        "mcp_port": 18765,
-        "tool_exposure_mode": "direct_flat",
-        "mcp.tool_exposure_mode": "direct_flat",
-    }
+    config_dict = {"mcp_enabled": True, "mcp_port": 18765, "tool_exposure_mode": "direct_flat", "mcp.tool_exposure_mode": "direct_flat"}
     config_svc.proxy_for.return_value = config_dict
     config_svc.get.side_effect = lambda k, d=None: config_dict.get(k, config_dict.get(k.split(".")[-1], d))
     services.register("config", config_svc)
@@ -59,18 +50,13 @@ def writer_mcp_setup():
 
     handler = MCPProtocolHandler(services)
     handler._tool_exposure_mode = lambda: config_dict.get("mcp.tool_exposure_mode", config_dict.get("tool_exposure_mode", "delegate"))
-    return {
-        "services": services,
-        "tools": tool_reg,
-        "handler": handler,
-        "config_dict": config_dict,
-        "doc": mock_doc,
-    }
+    return {"services": services, "tools": tool_reg, "handler": handler, "config_dict": config_dict, "doc": mock_doc}
 
 
 # =========================================================================== #
 # 1. Full Layout & Schema Verification Tests
 # =========================================================================== #
+
 
 def test_full_writer_layout_mcp_schemas_validity():
     """Verify that all Writer tools in the full layout produce valid MCP JSON schemas."""
@@ -101,6 +87,7 @@ def _call_rpc(handler: MCPProtocolHandler, msg: dict) -> dict:
 # 2. MCP Exposure Modes Tests (direct_flat vs delegate vs direct_discovery)
 # =========================================================================== #
 
+
 def test_mcp_tools_list_direct_flat_exposes_full_layout(writer_mcp_setup):
     """In direct_flat mode, tools/list returns all core + specialized Writer tools."""
     handler = writer_mcp_setup["handler"]
@@ -109,12 +96,7 @@ def test_mcp_tools_list_direct_flat_exposes_full_layout(writer_mcp_setup):
     config_dict["mcp.tool_exposure_mode"] = "direct_flat"
 
     # Call tools/list
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -137,12 +119,7 @@ def test_mcp_tools_list_delegate_mode_only_core(writer_mcp_setup):
     config_dict["tool_exposure_mode"] = "delegate"
     config_dict["mcp.tool_exposure_mode"] = "delegate"
 
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -162,12 +139,7 @@ def test_mcp_tools_list_direct_discovery_mode(writer_mcp_setup):
     config_dict["tool_exposure_mode"] = "direct_discovery"
     config_dict["mcp.tool_exposure_mode"] = "direct_discovery"
 
-    result = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/list",
-        "params": {},
-    })
+    result = _call_rpc(handler, {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}})
 
     assert "result" in result
     tools_list = result["result"]["tools"]
@@ -182,6 +154,7 @@ def test_mcp_tools_list_direct_discovery_mode(writer_mcp_setup):
 # 3. FizzBee Model-Based Trace Replay & Invariant Tests
 # =========================================================================== #
 
+
 def test_fizzbee_trace_initialize_and_session_handshake(writer_mcp_setup):
     """Replay FizzBee Init and Handshake trace on MCP handler."""
     handler = writer_mcp_setup["handler"]
@@ -191,16 +164,7 @@ def test_fizzbee_trace_initialize_and_session_handshake(writer_mcp_setup):
     assert ping_res.get("result") == {}
 
     # 2. Initialize
-    init_res = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "initialize",
-        "params": {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {"name": "fizzbee_test_client", "version": "1.0"},
-        },
-    })
+    init_res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "fizzbee_test_client", "version": "1.0"}}})
     assert "result" in init_res
     assert init_res["result"]["serverInfo"]["name"] == "OfficeAgent MCP"
 
@@ -219,27 +183,15 @@ def test_fizzbee_trace_tool_call_dispatch_and_error_invariants(writer_mcp_setup)
     handler = writer_mcp_setup["handler"]
 
     # 1. Unknown tool returns structured error envelope
-    bad_res = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 5,
-        "method": "tools/call",
-        "params": {"name": "non_existent_tool_xyz", "arguments": {}},
-    })
+    bad_res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "non_existent_tool_xyz", "arguments": {}}})
     assert bad_res["result"].get("isError") is True
 
     # 2. Gating invariant: Calling tool_find in delegate mode fails with UNKNOWN_TOOL error
     config_dict = writer_mcp_setup["config_dict"]
     config_dict["tool_exposure_mode"] = "delegate"
 
-    find_tools_res = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 6,
-        "method": "tools/call",
-        "params": {"name": "tool_find", "arguments": {"domain": "bookmarks"}},
-    })
-    assert find_tools_res.get("isError") is True or (
-        isinstance(find_tools_res.get("result"), dict) and find_tools_res["result"].get("isError") is True
-    )
+    find_tools_res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "tool_find", "arguments": {"domain": "bookmarks"}}})
+    assert find_tools_res.get("isError") is True or (isinstance(find_tools_res.get("result"), dict) and find_tools_res["result"].get("isError") is True)
 
 
 def test_mcp_prompts_list_no_document_url_returns_generic_topics(writer_mcp_setup):
@@ -250,10 +202,7 @@ def test_mcp_prompts_list_no_document_url_returns_generic_topics(writer_mcp_setu
     doc_svc = writer_mcp_setup["services"].get("document")
     doc_svc.get_active_document.return_value = None
 
-    status, body = handler._process_jsonrpc(
-        {"jsonrpc": "2.0", "id": 60, "method": "prompts/list", "params": {}},
-        document_url=None,
-    )
+    status, body = handler._process_jsonrpc({"jsonrpc": "2.0", "id": 60, "method": "prompts/list", "params": {}}, document_url=None)
     assert status == 200
     assert "error" not in body
     assert [p["name"] for p in body["result"]["prompts"]] == list_topics(None, include_mcp=True)
@@ -279,37 +228,24 @@ def test_mcp_prompts_list_get_resolution(writer_mcp_setup):
     calc_doc = MagicMock()
     doc_svc.resolve_document_by_url.return_value = (calc_doc, "calc")
     doc_svc.detect_doc_type.return_value = "calc"
-    calc_list = handler._process_jsonrpc(
-        {"jsonrpc": "2.0", "id": 52, "method": "prompts/list", "params": {}},
-        document_url="file:///tmp/sheet.ods",
-    )
+    calc_list = handler._process_jsonrpc({"jsonrpc": "2.0", "id": 52, "method": "prompts/list", "params": {}}, document_url="file:///tmp/sheet.ods")
     assert calc_list is not None
     _status, calc_body = calc_list
     assert [p["name"] for p in calc_body["result"]["prompts"]] == list_topics("calc", include_mcp=True)
     doc_svc.resolve_document_by_url.assert_called()
 
     doc_svc.detect_doc_type.return_value = "writer"
-    edit_get = _call_rpc(handler, {
-        "jsonrpc": "2.0",
-        "id": 53,
-        "method": "prompts/get",
-        "params": {"name": "edit"},
-    })
+    edit_get = _call_rpc(handler, {"jsonrpc": "2.0", "id": 53, "method": "prompts/get", "params": {"name": "edit"}})
     assert edit_get["result"]["messages"][0]["content"]["text"] == get_section("edit", "writer")
 
     doc_svc.detect_doc_type.return_value = "calc"
-    bad_on_calc = handler._process_jsonrpc(
-        {"jsonrpc": "2.0", "id": 54, "method": "prompts/get", "params": {"name": "editing"}},
-        document_url="file:///tmp/sheet.ods",
-    )
+    bad_on_calc = handler._process_jsonrpc({"jsonrpc": "2.0", "id": 54, "method": "prompts/get", "params": {"name": "editing"}}, document_url="file:///tmp/sheet.ods")
     assert bad_on_calc is not None
     status, body = bad_on_calc
     assert status == 400
     assert body["error"]["code"] == -32602
 
-    missing_name = handler._process_jsonrpc(
-        {"jsonrpc": "2.0", "id": 55, "method": "prompts/get", "params": {}},
-    )
+    missing_name = handler._process_jsonrpc({"jsonrpc": "2.0", "id": 55, "method": "prompts/get", "params": {}})
     assert missing_name is not None
     _status2, body2 = missing_name
     assert body2["error"]["code"] == -32602
@@ -329,12 +265,7 @@ def test_full_layout_all_tools_executable_dispatch(writer_mcp_setup):
     for idx, tool in enumerate(all_tools):
         # Dispatch tools/call with empty args (mocking execute to succeed)
         with patch.object(tool, "execute", return_value={"status": "ok", "mocked": True}) as mock_exec:
-            res = _call_rpc(handler, {
-                "jsonrpc": "2.0",
-                "id": 100 + idx,
-                "method": "tools/call",
-                "params": {"name": tool.name, "arguments": {}},
-            })
+            res = _call_rpc(handler, {"jsonrpc": "2.0", "id": 100 + idx, "method": "tools/call", "params": {"name": tool.name, "arguments": {}}})
 
             # Check that a response envelope is returned (never None or unhandled crash)
             assert res is not None
@@ -368,20 +299,11 @@ def test_fizzbee_randomized_mcp_fuzz(writer_mcp_setup):
     steps = int(env_steps) if env_steps else vhs_max_examples(light=150, extensive=2000)
     duration_sec = float(env_duration) if env_duration else None
 
-    result = run_randomized_mcp_fuzz(
-        handler=handler,
-        all_tools=all_tools,
-        steps=steps,
-        duration_sec=duration_sec,
-        seed=42,
-        mutate_error_rate=0.08,
-    )
+    result = run_randomized_mcp_fuzz(handler=handler, all_tools=all_tools, steps=steps, duration_sec=duration_sec, seed=42, mutate_error_rate=0.08)
 
     assert result["status"] == "PASSED"
     assert result["steps_completed"] > 0
-    assert result["unique_tools_invoked"] >= 40, (
-        f"Expected wide distribution of tools, got {result['unique_tools_invoked']} unique tools"
-    )
+    assert result["unique_tools_invoked"] >= 40, f"Expected wide distribution of tools, got {result['unique_tools_invoked']} unique tools"
 
 
 def test_fuzz_counts_result_is_error(writer_mcp_setup):
@@ -392,10 +314,5 @@ def test_fuzz_counts_result_is_error(writer_mcp_setup):
             return 200, {"jsonrpc": "2.0", "id": req["id"], "result": {"isError": True}}
 
     one_tool = writer_mcp_setup["tools"].get_tools(doc_type="writer", exclude_tiers=frozenset())[:1]
-    result = run_randomized_mcp_fuzz(
-        handler=_ErrorHandler(),
-        all_tools=one_tool,
-        steps=10,
-        seed=1,
-    )
+    result = run_randomized_mcp_fuzz(handler=_ErrorHandler(), all_tools=one_tool, steps=10, seed=1)
     assert result["errors_handled"] == 10

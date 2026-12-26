@@ -18,11 +18,7 @@ _XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ASSETS_DIR = _REPO_ROOT / "extension" / "assets"
 
-_TEMPLATES = [
-    pytest.param(_REPO_ROOT / "extension" / "description.xml.tpl", id="writeragent"),
-    pytest.param(_REPO_ROOT / "extension-core" / "description.xml.tpl", id="librepy"),
-    pytest.param(_REPO_ROOT / "extension-harper" / "description.xml.tpl", id="libreharper"),
-]
+_TEMPLATES = [pytest.param(_REPO_ROOT / "extension" / "description.xml.tpl", id="writeragent"), pytest.param(_REPO_ROOT / "extension-core" / "description.xml.tpl", id="librepy"), pytest.param(_REPO_ROOT / "extension-harper" / "description.xml.tpl", id="libreharper")]
 
 
 @pytest.mark.parametrize("tpl_path", _TEMPLATES)

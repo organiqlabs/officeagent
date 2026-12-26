@@ -10,12 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.scripting.domain_registry import (
-    PICKER_WIRING,
-    POST_VENV_DOMAIN_ORDER,
-    WIRING_TABLE,
-    get_domain_wiring,
-)
+from plugin.scripting.domain_registry import PICKER_WIRING, POST_VENV_DOMAIN_ORDER, WIRING_TABLE, get_domain_wiring
 from plugin.scripting.helper_domain import _RUN_DATA_BINDING_CALLS
 
 
@@ -113,16 +108,8 @@ def test_calc_only_insert_forwards_kwargs():
 
 def test_vision_html_block_count_ignores_tag_prefixes():
     wiring = next(w for w in WIRING_TABLE if w.id == "vision")
-    html = (
-        "<html><head><title>t</title></head><header></header><hr>"
-        "<pre>no</pre><param name='p'/><p>a</p><p class='x'>b</p>"
-        "<h2>c</h2><table><tr><td>d</td></tr></table>"
-    )
-    out = wiring.format_ok(
-        result={"helper": "extract_structure", "html": html, "metrics": {"table_count": 1}},
-        t0=0.0,
-        insert_outcome=("inserted", False),
-    )
+    html = "<html><head><title>t</title></head><header></header><hr><pre>no</pre><param name='p'/><p>a</p><p class='x'>b</p><h2>c</h2><table><tr><td>d</td></tr></table>"
+    out = wiring.format_ok(result={"helper": "extract_structure", "html": html, "metrics": {"table_count": 1}}, t0=0.0, insert_outcome=("inserted", False))
     assert "4 blocks" in out["status_ok_text"]
     assert "1 tables" in out["status_ok_text"]
 
@@ -138,12 +125,7 @@ def test_picker_domains_unique_origins_and_prefixes():
 def test_picker_supports_returns_false_when_check_raises():
     from plugin.scripting.domain_registry import PickerWiring
 
-    wiring = PickerWiring(
-        origin="test",
-        display_prefix="[Test] ",
-        title="Test",
-        supports_ref="plugin.scripting.domain_registry:does_not_exist",
-    )
+    wiring = PickerWiring(origin="test", display_prefix="[Test] ", title="Test", supports_ref="plugin.scripting.domain_registry:does_not_exist")
     assert wiring.supports(object()) is False
 
 
@@ -189,40 +171,21 @@ def test_try_rps_post_venv_vision_empty_reports_no_text(helper):
     doc = MagicMock()
     doc.supportsService.side_effect = lambda svc: svc == "com.sun.star.text.TextDocument"
 
-    result_data = {
-        "status": "ok",
-        "helper": helper,
-        "full_text": "",
-        "tables": [],
-        "html": "<h1>image</h1><p></p>",
-        "metrics": {"line_count": 0, "block_count": 0, "table_count": 0},
-    }
+    result_data = {"status": "ok", "helper": helper, "full_text": "", "tables": [], "html": "<h1>image</h1><p></p>", "metrics": {"line_count": 0, "block_count": 0, "table_count": 0}}
     out = try_rps_post_venv(wiring, ctx=MagicMock(), doc=doc, result_data=result_data, t0=0.0, stdout=None)
     assert out is not None
     assert "No text detected." in out["status_ok_text"]
     assert "Inserted" not in out["status_ok_text"]
 
 
-@pytest.mark.parametrize(
-    ("outcome", "expected_note"),
-    [
-        ("image_deleted", "Source images deleted: 1."),
-        ("image_kept", "Image kept because LibreOffice cannot record deleting it as a tracked change."),
-    ],
-)
+@pytest.mark.parametrize(("outcome", "expected_note"), [("image_deleted", "Source images deleted: 1."), ("image_kept", "Image kept because LibreOffice cannot record deleting it as a tracked change.")])
 def test_try_rps_post_venv_vision_source_image_note(outcome, expected_note):
     from plugin.scripting.python_runner import try_rps_post_venv
 
     wiring = get_domain_wiring("vision")
     doc = MagicMock()
     doc.supportsService.side_effect = lambda svc: svc == "com.sun.star.text.TextDocument"
-    result_data = {
-        "status": "ok",
-        "helper": "extract_text",
-        "full_text": "hello",
-        "html": "<p>hello</p>",
-        "metrics": {"line_count": 1},
-    }
+    result_data = {"status": "ok", "helper": "extract_text", "full_text": "hello", "html": "<p>hello</p>", "metrics": {"line_count": 1}}
     with patch("plugin.vision.vision_egress.insert_vision_result", return_value=(outcome, False)):
         out = try_rps_post_venv(wiring, ctx=MagicMock(), doc=doc, result_data=result_data, t0=0.0, stdout=None)
     assert out is not None
@@ -235,13 +198,7 @@ def test_try_rps_post_venv_vision_inserted_reports_inserted_message():
     wiring = get_domain_wiring("vision")
     doc = MagicMock()
     doc.supportsService.side_effect = lambda svc: svc == "com.sun.star.text.TextDocument"
-    result_data = {
-        "status": "ok",
-        "helper": "extract_text",
-        "full_text": "hello",
-        "html": "<p>hello</p>",
-        "metrics": {"line_count": 1},
-    }
+    result_data = {"status": "ok", "helper": "extract_text", "full_text": "hello", "html": "<p>hello</p>", "metrics": {"line_count": 1}}
     with patch("plugin.vision.vision_egress.insert_vision_result", return_value=("inserted", False)):
         out = try_rps_post_venv(wiring, ctx=MagicMock(), doc=doc, result_data=result_data, t0=0.0, stdout=None)
     assert out is not None
@@ -266,14 +223,7 @@ def test_picker_supports_matches_post_venv_calc_only():
 
 def test_units_format_ok_joins_formatted_list():
     wiring = next(w for w in WIRING_TABLE if w.id == "units")
-    out = wiring.format_ok(
-        result={
-            "helper": "convert_quantity",
-            "formatted": ["36 km/h", "72 km/h"],
-            "text": "2 quantities converted",
-        },
-        t0=0.0,
-    )
+    out = wiring.format_ok(result={"helper": "convert_quantity", "formatted": ["36 km/h", "72 km/h"], "text": "2 quantities converted"}, t0=0.0)
     assert "36 km/h, 72 km/h" in out["status_ok_text"]
     assert "['36 km/h'" not in out["status_ok_text"]
 

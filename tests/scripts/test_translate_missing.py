@@ -36,13 +36,7 @@ class _FakeLlmClient:
     response_factory: Any = None
     lock = threading.Lock()
 
-    def __init__(
-        self,
-        config: dict[str, Any],
-        ctx: Any,
-        *,
-        register_with_send: bool = True,
-    ) -> None:
+    def __init__(self, config: dict[str, Any], ctx: Any, *, register_with_send: bool = True) -> None:
         self.config = dict(config)
         self.ctx = ctx
         self.register_with_send = register_with_send
@@ -51,25 +45,8 @@ class _FakeLlmClient:
         with self.lock:
             self.instances.append(self)
 
-    def request_with_tools(
-        self,
-        messages: list[dict[str, Any]],
-        max_tokens: int = 512,
-        tools: Any = None,
-        stream: bool = False,
-        model: str | None = None,
-        prepend_dev_build_system_prefix: bool = True,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        call_info = {
-            "messages": messages,
-            "max_tokens": max_tokens,
-            "tools": tools,
-            "stream": stream,
-            "model": model,
-            "prepend_dev_build_system_prefix": prepend_dev_build_system_prefix,
-            **kwargs,
-        }
+    def request_with_tools(self, messages: list[dict[str, Any]], max_tokens: int = 512, tools: Any = None, stream: bool = False, model: str | None = None, prepend_dev_build_system_prefix: bool = True, **kwargs: Any) -> dict[str, Any]:
+        call_info = {"messages": messages, "max_tokens": max_tokens, "tools": tools, "stream": stream, "model": model, "prepend_dev_build_system_prefix": prepend_dev_build_system_prefix, **kwargs}
         self.calls.append(call_info)
         return type(self).response_factory(self, call_info)
 
@@ -80,15 +57,7 @@ class _FakeLlmClient:
 @pytest.fixture
 def fake_llm_client(monkeypatch: pytest.MonkeyPatch) -> type[_FakeLlmClient]:
     _FakeLlmClient.instances = []
-    _FakeLlmClient.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": "[]",
-        "tool_calls": None,
-        "finish_reason": "stop",
-        "images": [],
-        "usage": {},
-        "model": call["model"],
-    }
+    _FakeLlmClient.response_factory = lambda client, call: {"role": "assistant", "content": "[]", "tool_calls": None, "finish_reason": "stop", "images": [], "usage": {}, "model": call["model"]}
     monkeypatch.setattr(tm, "LlmClient", _FakeLlmClient)
     return _FakeLlmClient
 
@@ -102,29 +71,15 @@ def _write_po(path: Path, entries: list[tuple[str, str, list[str]]]) -> Path:
     return path
 
 
-def _translate_into_po(
-    po_path: Path,
-    msgids: list[str],
-    *,
-    lang: str = "fr",
-    model: str = tm.DEFAULT_TRANSLATE_MODEL,
-    api_key: str | None = "test-gemini-key",
-) -> None:
+def _translate_into_po(po_path: Path, msgids: list[str], *, lang: str = "fr", model: str = tm.DEFAULT_TRANSLATE_MODEL, api_key: str | None = "test-gemini-key") -> None:
     translations = tm.translate_batch_worker(msgids, lang, model=model, api_key=api_key)
     if translations:
         tm.update_po_file(str(po_path), translations)
 
 
-def test_client_built_with_gemini_config_and_env_key(
-    fake_llm_client: type[_FakeLlmClient],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_client_built_with_gemini_config_and_env_key(fake_llm_client: type[_FakeLlmClient], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "env-gemini-key")
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Enregistrer"]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Enregistrer"]), "finish_reason": "stop"}
 
     res = tm.call_translate_batch(["Save"], "fr")
     assert res == ["Enregistrer"]
@@ -152,16 +107,9 @@ def test_client_built_with_gemini_config_and_env_key(
     inspect.signature(RealLlmClient.request_with_tools).bind(None, **call)
 
 
-def test_cli_api_key_and_model_override(
-    fake_llm_client: type[_FakeLlmClient],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_cli_api_key_and_model_override(fake_llm_client: type[_FakeLlmClient], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "env-gemini-key")
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Speichern"]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Speichern"]), "finish_reason": "stop"}
 
     res = tm.call_translate_batch(["Save"], "de", model="gemini-3.8-pro", api_key="cli-override-key")
     assert res == ["Speichern"]
@@ -171,10 +119,7 @@ def test_cli_api_key_and_model_override(
     assert inst.calls[0]["model"] == "gemini-3.8-pro"
 
 
-def test_missing_api_key_makes_no_request(
-    fake_llm_client: type[_FakeLlmClient],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_missing_api_key_makes_no_request(fake_llm_client: type[_FakeLlmClient], caplog: pytest.LogCaptureFixture) -> None:
     with patch.dict(os.environ, {}, clear=True):
         with caplog.at_level(logging.ERROR, logger="translate_missing"):
             res = tm.call_translate_batch(["Save", "Open"], "fr")
@@ -184,9 +129,7 @@ def test_missing_api_key_makes_no_request(
     assert any("GEMINI_API_KEY" in rec.getMessage() for rec in caplog.records)
 
 
-def test_concurrent_batches_do_not_share_client_instances(
-    fake_llm_client: type[_FakeLlmClient],
-) -> None:
+def test_concurrent_batches_do_not_share_client_instances(fake_llm_client: type[_FakeLlmClient]) -> None:
     barrier = threading.Barrier(4)
     seen_ids: list[int] = []
     seen_lock = threading.Lock()
@@ -195,19 +138,12 @@ def test_concurrent_batches_do_not_share_client_instances(
         barrier.wait(timeout=5)
         with seen_lock:
             seen_ids.append(id(client))
-        return {
-            "role": "assistant",
-            "content": json.dumps(["OK"]),
-            "finish_reason": "stop",
-        }
+        return {"role": "assistant", "content": json.dumps(["OK"]), "finish_reason": "stop"}
 
     fake_llm_client.response_factory = factory
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [
-            pool.submit(tm.translate_batch_worker, [f"Item {idx}"], "fr", tm.DEFAULT_TRANSLATE_MODEL, "key")
-            for idx in range(4)
-        ]
+        futures = [pool.submit(tm.translate_batch_worker, [f"Item {idx}"], "fr", tm.DEFAULT_TRANSLATE_MODEL, "key") for idx in range(4)]
         results = [f.result() for f in futures]
 
     assert len(results) == 4
@@ -216,11 +152,7 @@ def test_concurrent_batches_do_not_share_client_instances(
     assert all(inst.closed for inst in fake_llm_client.instances)
 
 
-def test_client_exception_leaves_batch_untranslated_and_redacts_key(
-    fake_llm_client: type[_FakeLlmClient],
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-) -> None:
+def test_client_exception_leaves_batch_untranslated_and_redacts_key(fake_llm_client: type[_FakeLlmClient], caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
     po_path = _write_po(tmp_path / "writeragent.po", [("Save", "", [])])
     before_bytes = po_path.read_bytes()
     secret_key = "AIza-super-secret-test-key"
@@ -242,78 +174,25 @@ def test_client_exception_leaves_batch_untranslated_and_redacts_key(
 @pytest.mark.parametrize(
     "response",
     [
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["Enregistrer {0}"]), "finish_reason": "length"},
-            id="finish_reason_length",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["Enregistrer {0}"]), "finish_reason": "content_filter"},
-            id="finish_reason_content_filter",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["Enregistrer {0}"])},
-            id="finish_reason_missing",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": "", "finish_reason": "stop"},
-            id="empty_content",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": "   \n ", "finish_reason": "stop"},
-            id="whitespace_content",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": '["Enregistrer {0}', "finish_reason": "stop"},
-            id="truncated_malformed_json",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": '{"error": "bad gateway"}', "finish_reason": "stop"},
-            id="json_object_instead_of_array",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["Enregistrer {0}", "Extra"]), "finish_reason": "stop"},
-            id="wrong_array_length",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([None]), "finish_reason": "stop"},
-            id="null_element",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([42]), "finish_reason": "stop"},
-            id="number_element",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([True]), "finish_reason": "stop"},
-            id="boolean_element",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([{"text": "Enregistrer {0}"}]), "finish_reason": "stop"},
-            id="object_element",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([["Enregistrer {0}"]]), "finish_reason": "stop"},
-            id="nested_array_element",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps([""]), "finish_reason": "stop"},
-            id="empty_translation_for_nonempty_source",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["   "]), "finish_reason": "stop"},
-            id="whitespace_translation_for_nonempty_source",
-        ),
-        pytest.param(
-            {"role": "assistant", "content": json.dumps(["Enregistrer"]), "finish_reason": "stop"},
-            id="dropped_placeholder",
-        ),
+        pytest.param({"role": "assistant", "content": json.dumps(["Enregistrer {0}"]), "finish_reason": "length"}, id="finish_reason_length"),
+        pytest.param({"role": "assistant", "content": json.dumps(["Enregistrer {0}"]), "finish_reason": "content_filter"}, id="finish_reason_content_filter"),
+        pytest.param({"role": "assistant", "content": json.dumps(["Enregistrer {0}"])}, id="finish_reason_missing"),
+        pytest.param({"role": "assistant", "content": "", "finish_reason": "stop"}, id="empty_content"),
+        pytest.param({"role": "assistant", "content": "   \n ", "finish_reason": "stop"}, id="whitespace_content"),
+        pytest.param({"role": "assistant", "content": '["Enregistrer {0}', "finish_reason": "stop"}, id="truncated_malformed_json"),
+        pytest.param({"role": "assistant", "content": '{"error": "bad gateway"}', "finish_reason": "stop"}, id="json_object_instead_of_array"),
+        pytest.param({"role": "assistant", "content": json.dumps(["Enregistrer {0}", "Extra"]), "finish_reason": "stop"}, id="wrong_array_length"),
+        pytest.param({"role": "assistant", "content": json.dumps([None]), "finish_reason": "stop"}, id="null_element"),
+        pytest.param({"role": "assistant", "content": json.dumps([42]), "finish_reason": "stop"}, id="number_element"),
+        pytest.param({"role": "assistant", "content": json.dumps([True]), "finish_reason": "stop"}, id="boolean_element"),
+        pytest.param({"role": "assistant", "content": json.dumps([{"text": "Enregistrer {0}"}]), "finish_reason": "stop"}, id="object_element"),
+        pytest.param({"role": "assistant", "content": json.dumps([["Enregistrer {0}"]]), "finish_reason": "stop"}, id="nested_array_element"),
+        pytest.param({"role": "assistant", "content": json.dumps([""]), "finish_reason": "stop"}, id="empty_translation_for_nonempty_source"),
+        pytest.param({"role": "assistant", "content": json.dumps(["   "]), "finish_reason": "stop"}, id="whitespace_translation_for_nonempty_source"),
+        pytest.param({"role": "assistant", "content": json.dumps(["Enregistrer"]), "finish_reason": "stop"}, id="dropped_placeholder"),
     ],
 )
-def test_invalid_responses_leave_po_unchanged(
-    fake_llm_client: type[_FakeLlmClient],
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-    response: dict[str, Any],
-) -> None:
+def test_invalid_responses_leave_po_unchanged(fake_llm_client: type[_FakeLlmClient], caplog: pytest.LogCaptureFixture, tmp_path: Path, response: dict[str, Any]) -> None:
     po_path = _write_po(tmp_path / "writeragent.po", [("Save {0}", "", [])])
     before_bytes = po_path.read_bytes()
 
@@ -350,11 +229,7 @@ def test_placeholder_mismatch(msgid: str, msgstr: str, mismatch: bool) -> None:
 
 
 def test_review_suggestion_with_broken_brace_is_rejected() -> None:
-    [row] = tm.merge_review_dense(
-        [{"msgid": "cell {0}", "msgstr": "Zelle {0}", "fuzzy": False}],
-        [{"action": "suggest", "suggested_msgstr": "Zelle {0} {", "reasoning_en": "Wording"}],
-        "de",
-    )
+    [row] = tm.merge_review_dense([{"msgid": "cell {0}", "msgstr": "Zelle {0}", "fuzzy": False}], [{"action": "suggest", "suggested_msgstr": "Zelle {0} {", "reasoning_en": "Wording"}], "de")
     assert row["action"] == "error"
 
 
@@ -367,30 +242,13 @@ def test_check_po_rejects_broken_format_string(tmp_path: Path) -> None:
     assert not tm.check_po(str(bad))
 
 
-def test_placeholder_mismatch_rejects_only_bad_entry_and_accepts_reordering(
-    fake_llm_client: type[_FakeLlmClient],
-    tmp_path: Path,
-) -> None:
-    msgids = [
-        "Copy {0} to {1}",
-        "Error: %(msg)s (%d)",
-        "Saved {name} ({0} items)",
-        "Cell {0}",
-    ]
+def test_placeholder_mismatch_rejects_only_bad_entry_and_accepts_reordering(fake_llm_client: type[_FakeLlmClient], tmp_path: Path) -> None:
+    msgids = ["Copy {0} to {1}", "Error: %(msg)s (%d)", "Saved {name} ({0} items)", "Cell {0}"]
     po_path = _write_po(tmp_path / "writeragent.po", [(m, "", []) for m in msgids])
 
     # Entry 0 reorders {1} and {0} (valid), entry 1 drops %d (invalid), entry 2 matches (valid),
     # entry 3 keeps {0} but adds a brace that str.format cannot parse (invalid).
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([
-            "Vers {1} copier {0}",
-            "Erreur : %(msg)s",
-            "Enregistré {name} ({0} éléments)",
-            "Cellule {0} {",
-        ]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Vers {1} copier {0}", "Erreur : %(msg)s", "Enregistré {name} ({0} éléments)", "Cellule {0} {"]), "finish_reason": "stop"}
 
     _translate_into_po(po_path, msgids)
 
@@ -401,23 +259,10 @@ def test_placeholder_mismatch_rejects_only_bad_entry_and_accepts_reordering(
     assert po.find("Cell {0}").msgstr == ""
 
 
-def test_valid_response_writes_po_and_restores_whitespace_and_clears_fuzzy(
-    fake_llm_client: type[_FakeLlmClient],
-    tmp_path: Path,
-) -> None:
-    po_path = _write_po(
-        tmp_path / "writeragent.po",
-        [
-            ("  Save {0}\n", "Ancien", ["fuzzy"]),
-            ("Line 1\nLine 2", "", []),
-        ],
-    )
+def test_valid_response_writes_po_and_restores_whitespace_and_clears_fuzzy(fake_llm_client: type[_FakeLlmClient], tmp_path: Path) -> None:
+    po_path = _write_po(tmp_path / "writeragent.po", [("  Save {0}\n", "Ancien", ["fuzzy"]), ("Line 1\nLine 2", "", [])])
     # Response wrapped in markdown fences and containing a literal newline inside the JSON string.
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": '```json\n["Enregistrer {0}", "Ligne 1\nLigne 2"]\n```',
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": '```json\n["Enregistrer {0}", "Ligne 1\nLigne 2"]\n```', "finish_reason": "stop"}
 
     _translate_into_po(po_path, ["  Save {0}\n", "Line 1\nLine 2"])
 
@@ -455,15 +300,10 @@ def test_apply_review_drops_extra_edge_newline(tmp_path: Path, suggestion: str) 
     assert polib.pofile(str(po_path)).find("Save").msgstr == "Neu"
 
 
-def test_review_failed_batch_returns_error_rows_and_apply_leaves_po_unchanged(
-    fake_llm_client: type[_FakeLlmClient],
-    tmp_path: Path,
-) -> None:
+def test_review_failed_batch_returns_error_rows_and_apply_leaves_po_unchanged(fake_llm_client: type[_FakeLlmClient], tmp_path: Path) -> None:
     po_path = _write_po(tmp_path / "writeragent.po", [("Save {0}", "Enregistrer {0}", [])])
     before_bytes = po_path.read_bytes()
-    batch = [
-        {"msgid": "Save {0}", "msgstr": "Enregistrer {0}", "fuzzy": False, "msgid_plural": None, "msgstr_plural": None},
-    ]
+    batch = [{"msgid": "Save {0}", "msgstr": "Enregistrer {0}", "fuzzy": False, "msgid_plural": None, "msgstr_plural": None}]
 
     # Case 1: client exception
     def raise_err(client: _FakeLlmClient, call: dict[str, Any]) -> dict[str, Any]:
@@ -475,36 +315,20 @@ def test_review_failed_batch_returns_error_rows_and_apply_leaves_po_unchanged(
     assert rows[0]["action"] == "error"
 
     # Case 2: finish_reason == "length"
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([{"index": 1, "action": "ok", "reasoning_en": tm.REVIEW_NO_ERRORS}]),
-        "finish_reason": "length",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps([{"index": 1, "action": "ok", "reasoning_en": tm.REVIEW_NO_ERRORS}]), "finish_reason": "length"}
     rows_len = tm.call_review_batch(batch, "fr", model="gemini-3.8-pro", api_key="test-key")
     assert rows_len[0]["action"] == "error"
 
     # Case 3: malformed action, non-object element, or suggestion dropping placeholder becomes error, never ok
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([{"index": 1, "action": "suggest", "suggested_msgstr": "Enregistrer", "reasoning_en": "bad"}]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps([{"index": 1, "action": "suggest", "suggested_msgstr": "Enregistrer", "reasoning_en": "bad"}]), "finish_reason": "stop"}
     rows_ph = tm.call_review_batch(batch, "fr", model="gemini-3.8-pro", api_key="test-key")
     assert rows_ph[0]["action"] == "error"
 
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([{"index": 1, "action": "bogus"}]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps([{"index": 1, "action": "bogus"}]), "finish_reason": "stop"}
     rows_bad_act = tm.call_review_batch(batch, "fr", model="gemini-3.8-pro", api_key="test-key")
     assert rows_bad_act[0]["action"] == "error"
 
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([None]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps([None]), "finish_reason": "stop"}
     rows_null = tm.call_review_batch(batch, "fr", model="gemini-3.8-pro", api_key="test-key")
     assert rows_null[0]["action"] == "error"
 
@@ -515,11 +339,7 @@ def test_review_failed_batch_returns_error_rows_and_apply_leaves_po_unchanged(
     assert po_path.read_bytes() == before_bytes
 
 
-def test_review_cli_requires_model_and_records_gemini_endpoint(
-    fake_llm_client: type[_FakeLlmClient],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_review_cli_requires_model_and_records_gemini_endpoint(fake_llm_client: type[_FakeLlmClient], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.argv", ["translate_missing.py", "--review"])
     with pytest.raises(SystemExit) as exc_info:
         tm.main()
@@ -530,30 +350,11 @@ def test_review_cli_requires_model_and_records_gemini_endpoint(
     _write_po(locales_dir / "writeragent.po", [("Save", "Enregistrer", [])])
     out_json = tmp_path / "review.json"
 
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps([{"index": 1, "action": "ok", "reasoning_en": tm.REVIEW_NO_ERRORS}]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps([{"index": 1, "action": "ok", "reasoning_en": tm.REVIEW_NO_ERRORS}]), "finish_reason": "stop"}
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(
-        "sys.argv",
-        [
-            "translate_missing.py",
-            "--review",
-            "--model",
-            "gemini-3.8-pro",
-            "--lang",
-            "fr",
-            "--skip-initial-status",
-            "--delay",
-            "0",
-            "--output",
-            str(out_json),
-        ],
-    )
+    monkeypatch.setattr("sys.argv", ["translate_missing.py", "--review", "--model", "gemini-3.8-pro", "--lang", "fr", "--skip-initial-status", "--delay", "0", "--output", str(out_json)])
     tm.main()
 
     report = json.loads(out_json.read_text(encoding="utf-8"))
@@ -563,22 +364,14 @@ def test_review_cli_requires_model_and_records_gemini_endpoint(
     assert report["suggestions"] == []
 
 
-def test_execute_cli_without_api_key_logs_once_and_exits_early(
-    fake_llm_client: type[_FakeLlmClient],
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_cli_without_api_key_logs_once_and_exits_early(fake_llm_client: type[_FakeLlmClient], caplog: pytest.LogCaptureFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     locales_dir = tmp_path / "locales" / "fr" / "LC_MESSAGES"
     locales_dir.mkdir(parents=True)
     _write_po(tmp_path / "locales" / "writeragent.pot", [("Save", "", []), ("Open", "", [])])
     _write_po(locales_dir / "writeragent.po", [("Save", "", []), ("Open", "", [])])
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "sys.argv",
-        ["translate_missing.py", "--execute", "--lang", "fr", "--batch-size", "1", "--skip-initial-status", "--delay", "0"],
-    )
+    monkeypatch.setattr("sys.argv", ["translate_missing.py", "--execute", "--lang", "fr", "--batch-size", "1", "--skip-initial-status", "--delay", "0"])
     with patch.dict(os.environ, {}, clear=True):
         with caplog.at_level(logging.ERROR, logger="translate_missing"):
             with pytest.raises(SystemExit) as exc_info:
@@ -590,13 +383,7 @@ def test_execute_cli_without_api_key_logs_once_and_exits_early(
     assert len(key_errors) == 1
 
 
-def _setup_execute_cli(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    msgids: list[str],
-    *,
-    batch_size: int = 1,
-) -> Path:
+def _setup_execute_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, msgids: list[str], *, batch_size: int = 1) -> Path:
     locales_dir = tmp_path / "locales" / "fr" / "LC_MESSAGES"
     locales_dir.mkdir(parents=True)
     entries = [(m, "", []) for m in msgids]
@@ -604,38 +391,14 @@ def _setup_execute_cli(
     po_path = _write_po(locales_dir / "writeragent.po", entries)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(
-        "sys.argv",
-        [
-            "translate_missing.py",
-            "--execute",
-            "--lang",
-            "fr",
-            "--batch-size",
-            str(batch_size),
-            "--jobs",
-            "1",
-            "--skip-initial-status",
-            "--delay",
-            "0",
-        ],
-    )
+    monkeypatch.setattr("sys.argv", ["translate_missing.py", "--execute", "--lang", "fr", "--batch-size", str(batch_size), "--jobs", "1", "--skip-initial-status", "--delay", "0"])
     return po_path
 
 
-def test_execute_exits_nonzero_when_all_batches_rejected(
-    fake_llm_client: type[_FakeLlmClient],
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_exits_nonzero_when_all_batches_rejected(fake_llm_client: type[_FakeLlmClient], capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save", "Open"], batch_size=1)
     before_bytes = po_path.read_bytes()
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Enregistrer"]),
-        "finish_reason": "length",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Enregistrer"]), "finish_reason": "length"}
 
     with pytest.raises(SystemExit) as exc_info:
         tm.main()
@@ -645,12 +408,7 @@ def test_execute_exits_nonzero_when_all_batches_rejected(
     assert "Summary: 2/2 batches rejected, 2 entries rejected." in capsys.readouterr().out
 
 
-def test_execute_saves_good_batch_and_exits_nonzero_when_any_batch_rejected(
-    fake_llm_client: type[_FakeLlmClient],
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_saves_good_batch_and_exits_nonzero_when_any_batch_rejected(fake_llm_client: type[_FakeLlmClient], capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save", "Open"], batch_size=1)
 
     def factory(client: _FakeLlmClient, call: dict[str, Any]) -> dict[str, Any]:
@@ -671,18 +429,9 @@ def test_execute_saves_good_batch_and_exits_nonzero_when_any_batch_rejected(
     assert "Summary: 1/2 batches rejected, 1 entries rejected." in capsys.readouterr().out
 
 
-def test_execute_exits_zero_on_single_entry_rejection_and_reports_total(
-    fake_llm_client: type[_FakeLlmClient],
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_exits_zero_on_single_entry_rejection_and_reports_total(fake_llm_client: type[_FakeLlmClient], capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save {0}", "Open {0}"], batch_size=2)
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Enregistrer {0}", "Ouvrir"]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Enregistrer {0}", "Ouvrir"]), "finish_reason": "stop"}
 
     tm.main()
 
@@ -692,18 +441,9 @@ def test_execute_exits_zero_on_single_entry_rejection_and_reports_total(
     assert "Summary: 0/1 batches rejected, 1 entries rejected." in capsys.readouterr().out
 
 
-def test_execute_exits_zero_when_all_batches_succeed(
-    fake_llm_client: type[_FakeLlmClient],
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_exits_zero_when_all_batches_succeed(fake_llm_client: type[_FakeLlmClient], capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save", "Open"], batch_size=2)
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Enregistrer", "Ouvrir"]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Enregistrer", "Ouvrir"]), "finish_reason": "stop"}
 
     tm.main()
 
@@ -713,18 +453,9 @@ def test_execute_exits_zero_when_all_batches_succeed(
     assert "Summary: 0/1 batches rejected, 0 entries rejected." in capsys.readouterr().out
 
 
-def test_execute_exits_nonzero_when_msgfmt_fails(
-    fake_llm_client: type[_FakeLlmClient],
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_exits_nonzero_when_msgfmt_fails(fake_llm_client: type[_FakeLlmClient], caplog: pytest.LogCaptureFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save"])
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Enregistrer"]),
-        "finish_reason": "stop",
-    }
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Enregistrer"]), "finish_reason": "stop"}
 
     def failing_msgfmt(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
@@ -741,9 +472,7 @@ def test_execute_exits_nonzero_when_msgfmt_fails(
     assert any("msgfmt failed" in rec.getMessage() for rec in caplog.records)
 
 
-def test_execute_checks_up_to_date_catalog_without_writing_mo(
-    caplog: pytest.LogCaptureFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_execute_checks_up_to_date_catalog_without_writing_mo(caplog: pytest.LogCaptureFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save"])
     _write_po(po_path, [("Save", "Enregistrer", [])])
     cmds: list[list[str]] = []
@@ -763,25 +492,14 @@ def test_execute_checks_up_to_date_catalog_without_writing_mo(
     assert [cmd[cmd.index("-o") + 1] for cmd in cmds] == [os.devnull]
 
 
-def test_execute_saves_every_locale_when_msgfmt_is_missing(
-    fake_llm_client: type[_FakeLlmClient],
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_saves_every_locale_when_msgfmt_is_missing(fake_llm_client: type[_FakeLlmClient], capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fr_po = _setup_execute_cli(tmp_path, monkeypatch, ["Save"])
     de_dir = tmp_path / "locales" / "de" / "LC_MESSAGES"
     de_dir.mkdir(parents=True)
     de_po = _write_po(de_dir / "writeragent.po", [("Save", "", [])])
     # No --lang, so both locales are translated.
-    monkeypatch.setattr(
-        "sys.argv", ["translate_missing.py", "--execute", "--jobs", "1", "--skip-initial-status", "--delay", "0"]
-    )
-    fake_llm_client.response_factory = lambda client, call: {
-        "role": "assistant",
-        "content": json.dumps(["Translated"]),
-        "finish_reason": "stop",
-    }
+    monkeypatch.setattr("sys.argv", ["translate_missing.py", "--execute", "--jobs", "1", "--skip-initial-status", "--delay", "0"])
+    fake_llm_client.response_factory = lambda client, call: {"role": "assistant", "content": json.dumps(["Translated"]), "finish_reason": "stop"}
 
     def missing_msgfmt(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise FileNotFoundError(2, "No such file or directory", cmd[0])
@@ -797,10 +515,7 @@ def test_execute_saves_every_locale_when_msgfmt_is_missing(
     assert "Summary: 0/2 batches rejected" in capsys.readouterr().out
 
 
-def test_apply_review_exits_nonzero_when_msgfmt_fails(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_apply_review_exits_nonzero_when_msgfmt_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     de_dir = tmp_path / "locales" / "de" / "LC_MESSAGES"
     de_dir.mkdir(parents=True)
     po_path = _write_po(de_dir / "writeragent.po", [("Save", "Alt", [])])
@@ -808,10 +523,7 @@ def test_apply_review_exits_nonzero_when_msgfmt_fails(
     row = {"locale": "de", "msgid": "Save", "current_msgstr": "Alt", "action": "suggest", "suggested_msgstr": "Neu"}
     review_json.write_text(json.dumps({"suggestions": [row]}), encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "sys.argv",
-        ["translate_missing.py", "--apply-review", "de", "--review-json", str(review_json), "--skip-initial-status"],
-    )
+    monkeypatch.setattr("sys.argv", ["translate_missing.py", "--apply-review", "de", "--review-json", str(review_json), "--skip-initial-status"])
 
     def failing_msgfmt(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
@@ -825,11 +537,7 @@ def test_apply_review_exits_nonzero_when_msgfmt_fails(
     assert polib.pofile(str(po_path)).find("Save").msgstr == "Neu"
 
 
-def test_execute_counts_worker_exception_as_rejected_batch(
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_execute_counts_worker_exception_as_rejected_batch(capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     po_path = _setup_execute_cli(tmp_path, monkeypatch, ["Save", "Open"], batch_size=2)
     before_bytes = po_path.read_bytes()
 
@@ -853,11 +561,7 @@ def test_shipped_catalogs_are_found() -> None:
 
 @pytest.mark.parametrize("path", _CATALOGS, ids=lambda p: p.parts[-3])
 def test_shipped_catalog_keeps_placeholders(path: Path) -> None:
-    bad = [
-        (entry.msgid, entry.msgstr)
-        for entry in polib.pofile(str(path))
-        if entry.msgstr and tm.placeholder_mismatch(entry.msgid, entry.msgstr)
-    ]
+    bad = [(entry.msgid, entry.msgstr) for entry in polib.pofile(str(path)) if entry.msgstr and tm.placeholder_mismatch(entry.msgid, entry.msgstr)]
     assert bad == []
 
 

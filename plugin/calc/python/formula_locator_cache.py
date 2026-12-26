@@ -38,6 +38,7 @@ class FormulaOrigin:
         sheet, cell, (row, col) = located
         return cls(sheet, cell, uno_read(sheet.getName, ""), row, col)
 
+
 # Rows read at a time while looking for the calling cell.
 _LOCATE_ROWS = 50
 
@@ -64,6 +65,7 @@ class bind_formula_locate_memo:  # Named like a function: callers write ``with b
     def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
         if self._token is not None:
             _LOCATE_MEMO.reset(self._token)
+
 
 def _code_strings_match(extracted: str | None, code_str: str) -> bool:
     if extracted is None:
@@ -130,6 +132,7 @@ def _array_block_origin(sheet: Any, col: int, row: int) -> tuple[int, int] | Non
     (End == Start); the getArrayFormula() check is what stops a fill-down
     from being treated as an array formula.
     """
+
     def _probe() -> tuple[int, int] | None:
         cursor = sheet.createCursorByRange(sheet.getCellRangeByPosition(col, row, col, row))
         cursor.collapseToCurrentArray()

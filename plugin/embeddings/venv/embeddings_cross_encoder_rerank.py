@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Cross-encoder rerank for hybrid candidate dicts (no LlamaIndex dependency)."""
+
 from __future__ import annotations
 
 import logging
@@ -30,22 +31,13 @@ def _get_cross_encoder(model_name: str) -> Any:
     try:
         st_mod = importlib.import_module("sentence_transformers")
     except ImportError as exc:
-        raise ImportError(
-            f"sentence-transformers is not installed in the configured Python venv. "
-            f"Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-        ) from exc
+        raise ImportError(f"sentence-transformers is not installed in the configured Python venv. Install with: {EMBEDDINGS_VENV_PIP_INSTALL}") from exc
     encoder = load_sentence_transformers_model(st_mod.CrossEncoder, model_name)
     _CROSS_ENCODER_CACHE[model_name] = encoder
     return encoder
 
 
-def cross_encoder_rerank_candidates(
-    query: str,
-    candidates: list[dict[str, Any]],
-    *,
-    model: str,
-    top_n: int,
-) -> list[dict[str, Any]]:
+def cross_encoder_rerank_candidates(query: str, candidates: list[dict[str, Any]], *, model: str, top_n: int) -> list[dict[str, Any]]:
     """Score (query, snippet) pairs with a cross-encoder; return top_n by score."""
     if not candidates:
         return []

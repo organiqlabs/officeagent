@@ -40,12 +40,21 @@ _MOCK_CLASSES: dict[str, type] = {}
 
 def get_mock_class(name):
     if name not in _MOCK_CLASSES:
+
         class MockBase:
-            def __init__(self, *args, **kwargs): pass
-            def __getattr__(self, name): return MagicMock()
-            def __call__(self, *args, **kwargs): return self
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def __getattr__(self, name):
+                return MagicMock()
+
+            def __call__(self, *args, **kwargs):
+                return self
+
             @classmethod
-            def addImplementation(cls, *args, **kwargs): pass
+            def addImplementation(cls, *args, **kwargs):
+                pass
+
         MockBase.__name__ = name
         _MOCK_CLASSES[name] = MockBase
     return _MOCK_CLASSES[name]
@@ -71,6 +80,7 @@ class MockFinder(MetaPathFinder, Loader):
 
     def _gen_spec(self, fullname):
         from importlib.machinery import ModuleSpec
+
         return ModuleSpec(fullname, self)
 
     def create_module(self, spec):
@@ -108,14 +118,8 @@ def _mock_uno():
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolBase
 
-JSON_TO_PYTHON = {
-    "string": "str",
-    "integer": "int",
-    "boolean": "bool",
-    "number": "float",
-    "object": "dict[str, Any]",
-    "array": "list[Any]",
-}
+JSON_TO_PYTHON = {"string": "str", "integer": "int", "boolean": "bool", "number": "float", "object": "dict[str, Any]", "array": "list[Any]"}
+
 
 def _qualify_proxy_annotation(annotation: str, shadowed: frozenset[str]) -> str:
     """Avoid class-body method names shadowing builtins in parameter annotations."""
@@ -214,17 +218,7 @@ def _collect_params(tool: "ToolBase") -> list[ParamRecord]:
                 default = "None"
 
         doc_line = _format_arg_doc(py_name, schema, required=is_req)
-        records.append(
-            ParamRecord(
-                py_name=py_name,
-                schema_key=key,
-                annotation=annotation,
-                required=is_req,
-                default=default,
-                doc_line=doc_line,
-                is_keyword=is_kw,
-            )
-        )
+        records.append(ParamRecord(py_name=py_name, schema_key=key, annotation=annotation, required=is_req, default=default, doc_line=doc_line, is_keyword=is_kw))
 
     return records
 
@@ -243,27 +237,22 @@ def schema_to_signature(tool: "ToolBase") -> tuple[list[str], list[str]]:
 
 
 # Sidebar-only / chat-mode domains: not part of the Python proxy surface. web_research stays.
-API_EXCLUDED_DOMAINS = frozenset({
-    "writing_plan",
-    "deep_research",
-    "brainstorming",
-    "document_research",
-    "ppt-master",
-    "ppt_master",
-})
+API_EXCLUDED_DOMAINS = frozenset({"writing_plan", "deep_research", "brainstorming", "document_research", "ppt-master", "ppt_master"})
 
 # LLM specialized-toolset orchestration. Chat/MCP still registers these; venv
 # scripts call document tools directly and do not run the delegate/finish loop.
-API_EXCLUDED_TOOLS = frozenset({
-    "delegate_to_subagent",
-    # Python outer→inner LLM hop. The inner smol agent still calls
-    # workflow_finished as a registered ToolBase, not via this proxy.
-    "python_delegate_domains",
-    "workflow_finished",
-    # Re-entering the venv worker from a script deadlocks the pipe. The host
-    # already rejects the call; the generated proxy must not advertise it.
-    "python_run_script",
-})
+API_EXCLUDED_TOOLS = frozenset(
+    {
+        "delegate_to_subagent",
+        # Python outer→inner LLM hop. The inner smol agent still calls
+        # workflow_finished as a registered ToolBase, not via this proxy.
+        "python_delegate_domains",
+        "workflow_finished",
+        # Re-entering the venv worker from a script deadlocks the pipe. The host
+        # already rejects the call; the generated proxy must not advertise it.
+        "python_run_script",
+    }
+)
 
 
 def _domain_excluded(domain: str | None) -> bool:
@@ -372,26 +361,51 @@ def _append_docstring(lines: list[str], doc_lines: list[str]) -> None:
 # tool name and land on wa.writer, wa.calc, or wa.draw (APP_NAMESPACES) from the app they
 # are registered for. make proxy-stubs stops on a tool name that starts with writer_/calc_/draw_
 # or has neither an API_DOMAINS prefix nor a single app.
-API_DOMAINS: frozenset[str] = frozenset({
-    "bookmark", "cell_comment", "chart", "comment", "conditional_formatting",
-    "design", "document", "embedded", "field", "footnote", "form", "frame",
-    "image", "index", "mail_merge", "manual", "math", "memory", "named_range", "nav",
-    "page", "page_comment", "pivot_table", "placeholder", "section", "shape", "sheet",
-    "slide", "sql", "style", "table", "tool", "tracking", "web",
-})
+API_DOMAINS: frozenset[str] = frozenset(
+    {
+        "bookmark",
+        "cell_comment",
+        "chart",
+        "comment",
+        "conditional_formatting",
+        "design",
+        "document",
+        "embedded",
+        "field",
+        "footnote",
+        "form",
+        "frame",
+        "image",
+        "index",
+        "mail_merge",
+        "manual",
+        "math",
+        "memory",
+        "named_range",
+        "nav",
+        "page",
+        "page_comment",
+        "pivot_table",
+        "placeholder",
+        "section",
+        "shape",
+        "sheet",
+        "slide",
+        "sql",
+        "style",
+        "table",
+        "tool",
+        "tracking",
+        "web",
+    }
+)
 APP_NAMESPACES: frozenset[str] = frozenset({"writer", "calc", "draw"})
 
 # Unscoped document-wide collections exposed as Python containers (for item in wa.<ns>,
 # len(wa.<ns>), name in wa.<ns>, wa.<ns>[name], del wa.<ns>[name]). Declared explicitly
 # because schemas cannot express document-wide uniqueness: scoped families (image, named_range)
 # and positional/multi-key families (slide, field, table) stay plain methods.
-COLLECTION_NAMESPACES: frozenset[str] = frozenset({
-    "bookmark",
-    "frame",
-    "pivot_table",
-    "section",
-    "sheet",
-})
+COLLECTION_NAMESPACES: frozenset[str] = frozenset({"bookmark", "frame", "pivot_table", "section", "sheet"})
 
 # A non-collection list tool with an optional integer start parameter in this set
 # gets a lazy namespace __iter__ (for item in wa.<ns>). The response must hold one
@@ -402,203 +416,203 @@ PAGED_START_PARAMS = frozenset({"start_index", "offset"})
 # check_api_domains derives reserved names from the AST instead of a hand copy.
 _PREAMBLE_LINES: tuple[str, ...] = (
     '"""Auto-generated OfficeAgent tool proxy API.',
-    '',
-    'Generated by scripts/generate_tool_proxies.py — DO NOT EDIT.',
-    'Provides Python-native access to OfficeAgent tools from venv subprocess scripts.',
-    'Tool names follow <domain>_<verb>[_<object>] (wa.<domain>.<rest>) or omit the app',
-    'prefix for app-level tools (wa.writer.<name>, wa.calc.<name>, wa.draw.<name>).',
-    'Collection namespaces (bookmark, frame, pivot_table, section, sheet) expose Python',
-    'container access (iteration, len, in, [], del) returning dict snapshots whose keys',
-    'also read as attributes.',
-    'Every method returns a dict result whose keys also read as attributes (an ok',
-    'status key is dropped); a tool error raises RuntimeError with .code and Stop',
-    'raises UserStopped. Paged list namespaces (comment, page_comment, tracking)',
-    'iterate every page lazily: for item in wa.comment.',
-    'Method docstrings include the full tool description and an Args section',
-    '(schema description, enum values, and required or optional).',
-    'wa.color holds pure-Python colour helpers (lerp, ramp, shade, hsl).',
-    '',
-    'Skip replacing this with a __getattr__ proxy over DOMAIN_TOOLS: explicit',
-    'per-tool classes are the public script API (IDE jump and types). Change this',
-    'generator if the file is too large; do not slim the generated module by hand.',
+    "",
+    "Generated by scripts/generate_tool_proxies.py — DO NOT EDIT.",
+    "Provides Python-native access to OfficeAgent tools from venv subprocess scripts.",
+    "Tool names follow <domain>_<verb>[_<object>] (wa.<domain>.<rest>) or omit the app",
+    "prefix for app-level tools (wa.writer.<name>, wa.calc.<name>, wa.draw.<name>).",
+    "Collection namespaces (bookmark, frame, pivot_table, section, sheet) expose Python",
+    "container access (iteration, len, in, [], del) returning dict snapshots whose keys",
+    "also read as attributes.",
+    "Every method returns a dict result whose keys also read as attributes (an ok",
+    "status key is dropped); a tool error raises RuntimeError with .code and Stop",
+    "raises UserStopped. Paged list namespaces (comment, page_comment, tracking)",
+    "iterate every page lazily: for item in wa.comment.",
+    "Method docstrings include the full tool description and an Args section",
+    "(schema description, enum values, and required or optional).",
+    "wa.color holds pure-Python colour helpers (lerp, ramp, shade, hsl).",
+    "",
+    "Skip replacing this with a __getattr__ proxy over DOMAIN_TOOLS: explicit",
+    "per-tool classes are the public script API (IDE jump and types). Change this",
+    "generator if the file is too large; do not slim the generated module by hand.",
     '"""',
-    'from __future__ import annotations',
-    'import base64',
-    'import io',
-    'from typing import Any, Callable, NoReturn, TYPE_CHECKING',
-    'from plugin.framework.constants import WORKFLOW_TASK_PREFIXES as _WORKFLOW_TASK_PREFIXES',
-    '',
-    'if TYPE_CHECKING:',
-    '    import builtins  # proxy methods named list/dict shadow builtins in annotations',
-    '    from collections.abc import Iterator',
-    '',
-    '# Re-export so venv scripts and tests share the comment-scan prefix tuple.',
-    'WORKFLOW_TASK_PREFIXES = _WORKFLOW_TASK_PREFIXES',
-    '',
-    'from plugin.scripting.host_tool_call import call_host_tool',
-    '# wa.color: pure-Python colour helpers that run in the script without a host call.',
-    'from plugin.framework import color  # noqa: F401 — re-exported as wa.color',
-    '',
-    '',
-    'class _Item(dict[str, Any]):',
+    "from __future__ import annotations",
+    "import base64",
+    "import io",
+    "from typing import Any, Callable, NoReturn, TYPE_CHECKING",
+    "from plugin.framework.constants import WORKFLOW_TASK_PREFIXES as _WORKFLOW_TASK_PREFIXES",
+    "",
+    "if TYPE_CHECKING:",
+    "    import builtins  # proxy methods named list/dict shadow builtins in annotations",
+    "    from collections.abc import Iterator",
+    "",
+    "# Re-export so venv scripts and tests share the comment-scan prefix tuple.",
+    "WORKFLOW_TASK_PREFIXES = _WORKFLOW_TASK_PREFIXES",
+    "",
+    "from plugin.scripting.host_tool_call import call_host_tool",
+    "# wa.color: pure-Python colour helpers that run in the script without a host call.",
+    "from plugin.framework import color  # noqa: F401 — re-exported as wa.color",
+    "",
+    "",
+    "class _Item(dict[str, Any]):",
     '    """Collection entry snapshot whose keys also read as attributes."""',
-    '',
-    '    __slots__: tuple[str, ...] = ()',
-    '',
-    '    def __getattr__(self, key: str) -> Any:',
-    '        try:',
-    '            return self[key]',
-    '        except KeyError:',
-    '            raise AttributeError(key) from None',
-    '',
-    '',
-    'def _tool_failure(res: Any) -> BaseException:',
+    "",
+    "    __slots__: tuple[str, ...] = ()",
+    "",
+    "    def __getattr__(self, key: str) -> Any:",
+    "        try:",
+    "            return self[key]",
+    "        except KeyError:",
+    "            raise AttributeError(key) from None",
+    "",
+    "",
+    "def _tool_failure(res: Any) -> BaseException:",
     '    """Build RuntimeError with .code (or UserStopped) matching ipc.exchange_tool_call.',
-    '',
-    '    Host tool errors arrive as dicts over RPC rather than exceptions, so',
-    '    proxies inspect status and raise this uniform error shape. Stop',
-    '    becomes UserStopped so except Exception cannot swallow it.',
+    "",
+    "    Host tool errors arrive as dicts over RPC rather than exceptions, so",
+    "    proxies inspect status and raise this uniform error shape. Stop",
+    "    becomes UserStopped so except Exception cannot swallow it.",
     '    """',
-    '    if isinstance(res, dict):',
+    "    if isinstance(res, dict):",
     '        msg = str(res.get("message") or res.get("error") or res)',
     '        code = res.get("code")',
     '        if code == "USER_STOPPED":',
-    '            from plugin.framework.ipc import UserStopped  # weight: only needed when cancelled',
-    '            return UserStopped(msg)',
-    '        err = RuntimeError(msg)',
-    '        if code is not None:',
+    "            from plugin.framework.ipc import UserStopped  # weight: only needed when cancelled",
+    "            return UserStopped(msg)",
+    "        err = RuntimeError(msg)",
+    "        if code is not None:",
     '            setattr(err, "code", code)',
-    '        return err',
-    '    return RuntimeError(str(res))',
-    '',
-    '',
-    'def _list_items(res: Any) -> list[_Item]:',
+    "        return err",
+    "    return RuntimeError(str(res))",
+    "",
+    "",
+    "def _list_items(res: Any) -> list[_Item]:",
     '    """Extract the single list of entry dicts from a *_list tool response.',
-    '',
-    '    Ignores status and warnings; raises RuntimeError if the tool failed or',
-    '    returned a shape without a single list payload of dicts.',
+    "",
+    "    Ignores status and warnings; raises RuntimeError if the tool failed or",
+    "    returned a shape without a single list payload of dicts.",
     '    """',
     '    if not isinstance(res, dict) or res.get("status") == "error":',
-    '        raise _tool_failure(res)',
+    "        raise _tool_failure(res)",
     '    list_vals = [val for key, val in res.items() if key != "warnings" and isinstance(val, list)]',
-    '    if len(list_vals) != 1:',
+    "    if len(list_vals) != 1:",
     '        raise RuntimeError(f"Expected one list in tool result, got keys {sorted(res)}")',
-    '    items: list[_Item] = []',
-    '    for entry in list_vals[0]:',
-    '        if not isinstance(entry, dict):',
+    "    items: list[_Item] = []",
+    "    for entry in list_vals[0]:",
+    "        if not isinstance(entry, dict):",
     '            raise RuntimeError(f"Expected dict entries in list result, got {type(entry).__name__}")',
-    '        items.append(_Item(entry))',
-    '    return items',
-    '',
-    '',
-    'def _result(res: Any) -> _Item:',
+    "        items.append(_Item(entry))",
+    "    return items",
+    "",
+    "",
+    "def _result(res: Any) -> _Item:",
     '    """Unwrap one tool response for a flat proxy method.',
-    '',
-    '    Raises the tool failure for status error or a non-dict response. An ok',
-    '    status key is dropped; other statuses (skipped, partial) stay readable.',
+    "",
+    "    Raises the tool failure for status error or a non-dict response. An ok",
+    "    status key is dropped; other statuses (skipped, partial) stay readable.",
     '    """',
     '    if not isinstance(res, dict) or res.get("status") == "error":',
-    '        raise _tool_failure(res)',
+    "        raise _tool_failure(res)",
     '    if res.get("status") == "ok":',
     '        res = {k: v for k, v in res.items() if k != "status"}',
-    '    return _Item(res)',
-    '',
-    '',
-    'def _iter_pages(tool_name: str, start_key: str) -> Iterator[_Item]:',
+    "    return _Item(res)",
+    "",
+    "",
+    "def _iter_pages(tool_name: str, start_key: str) -> Iterator[_Item]:",
     '    """Yield every row of a paged *_list tool, fetching a page only when reached.',
-    '',
-    '    Each page is one host call and a fresh snapshot. Pages continue while the',
-    '    response says has_more (comment_list, tracking_list) or truncated',
-    '    (page_comment_list); next_index wins over start + rows when present.',
+    "",
+    "    Each page is one host call and a fresh snapshot. Pages continue while the",
+    "    response says has_more (comment_list, tracking_list) or truncated",
+    "    (page_comment_list); next_index wins over start + rows when present.",
     '    """',
-    '    start = 0',
-    '    while True:',
-    '        res = call_host_tool(tool_name, **{start_key: start})',
-    '        items = _list_items(res)',
-    '        yield from items',
+    "    start = 0",
+    "    while True:",
+    "        res = call_host_tool(tool_name, **{start_key: start})",
+    "        items = _list_items(res)",
+    "        yield from items",
     '        if not items or not (res.get("has_more") or res.get("truncated")):',
-    '            return',
+    "            return",
     '        start = res.get("next_index", start + len(items))',
-    '',
-    '',
-    'def _require_str_key(key: object) -> str:',
+    "",
+    "",
+    "def _require_str_key(key: object) -> str:",
     '    """Raise KeyError for non-string keys before sending a keyed host RPC."""',
-    '    if not isinstance(key, str):',
-    '        raise KeyError(key)',
-    '    return key',
-    '',
-    '',
-    'def _find_item(res: Any, name: object) -> _Item | None:',
+    "    if not isinstance(key, str):",
+    "        raise KeyError(key)",
+    "    return key",
+    "",
+    "",
+    "def _find_item(res: Any, name: object) -> _Item | None:",
     '    """Return the item with matching name from a *_list response, or None."""',
-    '    if not isinstance(name, str):',
-    '        return None',
-    '    for item in _list_items(res):',
+    "    if not isinstance(name, str):",
+    "        return None",
+    "    for item in _list_items(res):",
     '        if item.get("name") == name:',
-    '            return item',
-    '    return None',
-    '',
-    '',
-    'def _raise_keyed_failure(res: Any, name: str, list_call: Callable[[], Any]) -> NoReturn:',
+    "            return item",
+    "    return None",
+    "",
+    "",
+    "def _raise_keyed_failure(res: Any, name: str, list_call: Callable[[], Any]) -> NoReturn:",
     '    """Distinguish a missing key from other tool errors using one list call.',
-    '',
-    '    Tool not-found error codes differ across families, so containers confirm',
-    '    absence via list_call before raising KeyError; otherwise they raise the',
-    '    original tool failure.',
+    "",
+    "    Tool not-found error codes differ across families, so containers confirm",
+    "    absence via list_call before raising KeyError; otherwise they raise the",
+    "    original tool failure.",
     '    """',
-    '    # REFS_WOULD_BREAK proves the item exists (e.g. case-mismatched sheet key).',
+    "    # REFS_WOULD_BREAK proves the item exists (e.g. case-mismatched sheet key).",
     '    if isinstance(res, dict) and res.get("code") == "REFS_WOULD_BREAK":',
-    '        raise _tool_failure(res)',
-    '    try:',
-    '        missing = _find_item(list_call(), name) is None',
-    '    except RuntimeError:',
-    '        missing = False',
-    '    if missing:',
-    '        raise KeyError(name)',
-    '    raise _tool_failure(res)',
-    '',
-    '',
-    'def _get_item(res: Any, name: str, list_call: Callable[[], Any]) -> _Item:',
+    "        raise _tool_failure(res)",
+    "    try:",
+    "        missing = _find_item(list_call(), name) is None",
+    "    except RuntimeError:",
+    "        missing = False",
+    "    if missing:",
+    "        raise KeyError(name)",
+    "    raise _tool_failure(res)",
+    "",
+    "",
+    "def _get_item(res: Any, name: str, list_call: Callable[[], Any]) -> _Item:",
     '    """Unwrap a get/get_info response into an _Item, or raise KeyError/RuntimeError."""',
     '    if not isinstance(res, dict) or res.get("status") == "error":',
-    '        _raise_keyed_failure(res, name, list_call)',
+    "        _raise_keyed_failure(res, name, list_call)",
     '    payload = {k: v for k, v in res.items() if k != "status"}',
-    '    if len(payload) == 1:',
-    '        only_val = next(iter(payload.values()))',
-    '        if isinstance(only_val, dict):',
-    '            payload = dict(only_val)',
-    '    item = _Item(payload)',
+    "    if len(payload) == 1:",
+    "        only_val = next(iter(payload.values()))",
+    "        if isinstance(only_val, dict):",
+    "            payload = dict(only_val)",
+    "    item = _Item(payload)",
     '    item.setdefault("name", name)',
-    '    return item',
-    '',
-    '',
-    'def _check_keyed(res: Any, name: str, list_call: Callable[[], Any]) -> None:',
+    "    return item",
+    "",
+    "",
+    "def _check_keyed(res: Any, name: str, list_call: Callable[[], Any]) -> None:",
     '    """Validate a keyed mutation response, or raise KeyError/RuntimeError."""',
     '    if not isinstance(res, dict) or res.get("status") == "error":',
-    '        _raise_keyed_failure(res, name, list_call)',
-    '',
-    '',
-    'def get_active_document_type() -> str:',
-    '    """Return the active document\'s type (\'writer\', \'calc\', \'draw\', or \'unknown\')."""',
+    "        _raise_keyed_failure(res, name, list_call)",
+    "",
+    "",
+    "def get_active_document_type() -> str:",
+    "    \"\"\"Return the active document's type ('writer', 'calc', 'draw', or 'unknown').\"\"\"",
     '    res = call_host_tool("document_list_open")',
     '    for doc in res.get("documents", []):',
     '        if doc.get("is_active"):',
     '            return doc.get("doc_type", "unknown")',
     '    return "unknown"',
-    '',
-    '',
-    'def help(name: str | None = None) -> str:',
+    "",
+    "",
+    "def help(name: str | None = None) -> str:",
     '    """Return signature and docstring help for a wa.<namespace>.<method> API, or list namespaces."""',
     '    return str(call_host_tool("writeragent_help", name=name))',
-    '',
-    '',
-    'def _png_array(item: _Item) -> Any:',
+    "",
+    "",
+    "def _png_array(item: _Item) -> Any:",
     '    """Decode an image_get result into a writable RGBA uint8 numpy array."""',
-    '    import numpy as np  # weight: optional venv packages, loaded only by get_array',
-    '    from PIL import Image  # weight: optional venv packages, loaded only by get_array',
+    "    import numpy as np  # weight: optional venv packages, loaded only by get_array",
+    "    from PIL import Image  # weight: optional venv packages, loaded only by get_array",
     '    with Image.open(io.BytesIO(base64.b64decode(item["_mcp_image"]["data"]))) as img:',
     '        return np.array(img.convert("RGBA"))',
-    '',
-    '',
+    "",
+    "",
 )
 
 # Names set on writeragent_api at run time by named_scripts.attach_named_script_libraries,
@@ -662,20 +676,13 @@ def check_api_domains(domains: frozenset[str]) -> None:
 def split_tool_name(name: str, *, app: str | None = None) -> tuple[str, str]:
     """Tool name -> (``wa`` namespace, method). Keywords get a trailing ``_`` (style_import -> import_)."""
     if name.startswith(("writer_", "calc_", "draw_")):
-        raise ValueError(
-            f"tool {name!r} must not carry an app prefix (writer_/calc_/draw_); "
-            "app-level tools omit the prefix and land on wa.<app> from the app they are registered for"
-        )
+        raise ValueError(f"tool {name!r} must not carry an app prefix (writer_/calc_/draw_); app-level tools omit the prefix and land on wa.<app> from the app they are registered for")
     domain = max((d for d in API_DOMAINS if name.startswith(d + "_")), key=len, default=None)
     if domain is not None:
         return domain, _proxy_method_name(name[len(domain) + 1 :])
     if app in APP_NAMESPACES:
         return app, _proxy_method_name(name)
-    raise ValueError(
-        f"tool {name!r} does not start with an API domain; name it <domain>_<verb>[_<object>] "
-        "and add a new domain to API_DOMAINS in scripts/generate_tool_proxies.py, or register it "
-        "for a single app (writer/calc/draw)"
-    )
+    raise ValueError(f"tool {name!r} does not start with an API domain; name it <domain>_<verb>[_<object>] and add a new domain to API_DOMAINS in scripts/generate_tool_proxies.py, or register it for a single app (writer/calc/draw)")
 
 
 def _api_tools(tools: list["ToolBase"]) -> list["ToolBase"]:
@@ -778,21 +785,14 @@ def collection_plan(namespace: str, tool_list: list[tuple[str, "ToolBase"]]) -> 
 
     list_params = _collect_params(list_tool)
     if any(p.required for p in list_params):
-        raise ValueError(
-            f"collection namespace {namespace!r} list tool {list_tool.name!r} must not have required parameters"
-        )
+        raise ValueError(f"collection namespace {namespace!r} list tool {list_tool.name!r} must not have required parameters")
     if any(p.schema_key in PAGED_START_PARAMS for p in list_params):
-        raise ValueError(
-            f"collection namespace {namespace!r} list tool {list_tool.name!r} must not have a paging parameter"
-        )
+        raise ValueError(f"collection namespace {namespace!r} list tool {list_tool.name!r} must not have a paging parameter")
 
     del_params = _collect_params(delete_tool)
     del_req = [p for p in del_params if p.required]
     if len(del_req) != 1 or del_req[0].annotation != "str":
-        raise ValueError(
-            f"collection namespace {namespace!r} delete tool {delete_tool.name!r} "
-            "must have exactly one required str parameter"
-        )
+        raise ValueError(f"collection namespace {namespace!r} delete tool {delete_tool.name!r} must have exactly one required str parameter")
     key = del_req[0]
     emit_delete_method = any(not p.required and p.schema_key == "confirm" for p in del_params)
 
@@ -804,18 +804,9 @@ def collection_plan(namespace: str, tool_list: list[tuple[str, "ToolBase"]]) -> 
     if get_tool is not None:
         get_req = [p for p in _collect_params(get_tool) if p.required]
         if [p.schema_key for p in get_req] != [key.schema_key]:
-            raise ValueError(
-                f"collection namespace {namespace!r} get tool {get_tool.name!r} "
-                f"required parameters must be [{key.schema_key!r}]"
-            )
+            raise ValueError(f"collection namespace {namespace!r} get tool {get_tool.name!r} required parameters must be [{key.schema_key!r}]")
 
-    return CollectionPlan(
-        list_tool=list_tool,
-        get_tool=get_tool,
-        delete_tool=delete_tool,
-        key=key,
-        emit_delete_method=emit_delete_method,
-    )
+    return CollectionPlan(list_tool=list_tool, get_tool=get_tool, delete_tool=delete_tool, key=key, emit_delete_method=emit_delete_method)
 
 
 def paging_start_param(namespace: str, tool_list: list[tuple[str, "ToolBase"]]) -> ParamRecord | None:
@@ -824,10 +815,7 @@ def paging_start_param(namespace: str, tool_list: list[tuple[str, "ToolBase"]]) 
         if method != "list":
             continue
         params = _collect_params(tool)
-        start = next(
-            (p for p in params if not p.required and p.schema_key in PAGED_START_PARAMS and p.annotation.removesuffix(" | None") == "int"),
-            None,
-        )
+        start = next((p for p in params if not p.required and p.schema_key in PAGED_START_PARAMS and p.annotation.removesuffix(" | None") == "int"), None)
         if start is None:
             return None
         if any(p.required for p in params):
@@ -847,53 +835,21 @@ def _rpc_kwargs(params: list[ParamRecord]) -> str:
     return (", " + ", ".join(rpc_args)) if rpc_args else ""
 
 
-def _collection_doc(
-    kind: str,
-    ns: str,
-    key_name: str,
-    list_tool_name: str,
-    dropped_optionals: list[str],
-    has_get: bool,
-    *,
-    has_delete_method: bool = False,
-) -> str:
-    form = {
-        "iter": f"for item in wa.{ns}",
-        "getitem": f"wa.{ns}[{key_name}]",
-        "delitem": f"del wa.{ns}[{key_name}]",
-    }[kind]
+def _collection_doc(kind: str, ns: str, key_name: str, list_tool_name: str, dropped_optionals: list[str], has_get: bool, *, has_delete_method: bool = False) -> str:
+    form = {"iter": f"for item in wa.{ns}", "getitem": f"wa.{ns}[{key_name}]", "delitem": f"del wa.{ns}[{key_name}]"}[kind]
     if kind == "iter":
         read_form = f"wa.{ns}[{key_name}]" if has_get else f"wa.{ns}[{key_name}] (read from this list)"
-        detail = (
-            f"Collection form: ``{form}`` (also ``len(wa.{ns})``, ``{key_name} in wa.{ns}``, and ``{read_form}``). "
-            "Each call fetches a fresh snapshot in one host RPC and yields dict items whose keys "
-            "also read as attributes. Tool errors raise RuntimeError with .code."
-        )
+        detail = f"Collection form: ``{form}`` (also ``len(wa.{ns})``, ``{key_name} in wa.{ns}``, and ``{read_form}``). Each call fetches a fresh snapshot in one host RPC and yields dict items whose keys also read as attributes. Tool errors raise RuntimeError with .code."
     elif kind == "getitem":
-        source = (
-            "one host RPC (plus one list call on error to tell a missing name from other failures)"
-            if has_get
-            else f"one ``{list_tool_name}`` RPC"
-        )
-        detail = (
-            f"Collection form: ``{form}``. Fetches a fresh dict snapshot whose keys also read as "
-            f"attributes ({source}). Missing names raise KeyError; other tool errors raise "
-            "RuntimeError with .code."
-        )
+        source = "one host RPC (plus one list call on error to tell a missing name from other failures)" if has_get else f"one ``{list_tool_name}`` RPC"
+        detail = f"Collection form: ``{form}``. Fetches a fresh dict snapshot whose keys also read as attributes ({source}). Missing names raise KeyError; other tool errors raise RuntimeError with .code."
     else:
-        detail = (
-            f"Collection form: ``{form}``. Deletes in one host RPC (plus one list call on error "
-            "to tell a missing name from other failures); missing names raise KeyError and other "
-            "tool errors raise RuntimeError with .code."
-        )
+        detail = f"Collection form: ``{form}``. Deletes in one host RPC (plus one list call on error to tell a missing name from other failures); missing names raise KeyError and other tool errors raise RuntimeError with .code."
     if dropped_optionals:
         joined = ", ".join(dropped_optionals)
         if kind == "delitem":
             if has_delete_method:
-                detail += (
-                    f" The collection form passes no optional arguments ({joined}); "
-                    f"use ``wa.{ns}.delete({key_name}, confirm=True)`` to pass them."
-                )
+                detail += f" The collection form passes no optional arguments ({joined}); use ``wa.{ns}.delete({key_name}, confirm=True)`` to pass them."
             else:
                 detail += f" The collection form passes no optional arguments ({joined})."
         else:
@@ -919,10 +875,7 @@ def _collection_lines(ns: str, plan: CollectionPlan) -> list[str]:
 
     # __iter__
     lines.append("    def __iter__(self) -> Iterator[_Item]:")
-    iter_doc = _with_collection_doc(
-        _method_doc_lines(plan.list_tool, params=[]),
-        _collection_doc("iter", ns, key_name, list_name, dropped_list, plan.get_tool is not None),
-    )
+    iter_doc = _with_collection_doc(_method_doc_lines(plan.list_tool, params=[]), _collection_doc("iter", ns, key_name, list_name, dropped_list, plan.get_tool is not None))
     _append_docstring(lines, iter_doc)
     lines.append(f'        return iter(_list_items(call_host_tool("{list_name}")))')
     lines.append("")
@@ -944,21 +897,12 @@ def _collection_lines(ns: str, plan: CollectionPlan) -> list[str]:
     if plan.get_tool is not None:
         get_name = plan.get_tool.name or ""
         dropped_get = [p.py_name for p in _collect_params(plan.get_tool) if not p.required]
-        get_doc = _with_collection_doc(
-            _method_doc_lines(plan.get_tool, params=[key]),
-            _collection_doc("getitem", ns, key_name, list_name, dropped_get, True),
-        )
+        get_doc = _with_collection_doc(_method_doc_lines(plan.get_tool, params=[key]), _collection_doc("getitem", ns, key_name, list_name, dropped_get, True))
         _append_docstring(lines, get_doc)
         lines.append(f"        {key_name} = _require_str_key({key_name})")
-        lines.append(
-            f'        return _get_item(call_host_tool("{get_name}"{key_rpc}), {key_name}, '
-            f'lambda: call_host_tool("{list_name}"))'
-        )
+        lines.append(f'        return _get_item(call_host_tool("{get_name}"{key_rpc}), {key_name}, lambda: call_host_tool("{list_name}"))')
     else:
-        get_doc = _with_collection_doc(
-            [f"Get a {ns} item snapshot by {key_name} from {list_name}."],
-            _collection_doc("getitem", ns, key_name, list_name, dropped_list, False),
-        )
+        get_doc = _with_collection_doc([f"Get a {ns} item snapshot by {key_name} from {list_name}."], _collection_doc("getitem", ns, key_name, list_name, dropped_list, False))
         _append_docstring(lines, get_doc)
         lines.append(f'        item = _find_item(call_host_tool("{list_name}"), _require_str_key({key_name}))')
         lines.append("        if item is None:")
@@ -968,24 +912,10 @@ def _collection_lines(ns: str, plan: CollectionPlan) -> list[str]:
 
     # __delitem__
     lines.append(f"    def __delitem__(self, {key_name}: str) -> None:")
-    del_doc = _with_collection_doc(
-        _method_doc_lines(plan.delete_tool, params=[key]),
-        _collection_doc(
-            "delitem",
-            ns,
-            key_name,
-            list_name,
-            dropped_del,
-            plan.get_tool is not None,
-            has_delete_method=plan.emit_delete_method,
-        ),
-    )
+    del_doc = _with_collection_doc(_method_doc_lines(plan.delete_tool, params=[key]), _collection_doc("delitem", ns, key_name, list_name, dropped_del, plan.get_tool is not None, has_delete_method=plan.emit_delete_method))
     _append_docstring(lines, del_doc)
     lines.append(f"        {key_name} = _require_str_key({key_name})")
-    lines.append(
-        f'        _check_keyed(call_host_tool("{del_name}"{key_rpc}), {key_name}, '
-        f'lambda: call_host_tool("{list_name}"))'
-    )
+    lines.append(f'        _check_keyed(call_host_tool("{del_name}"{key_rpc}), {key_name}, lambda: call_host_tool("{list_name}"))')
     lines.append("")
 
     return lines
@@ -1006,10 +936,7 @@ def _paged_iter_lines(ns: str, list_tool: "ToolBase", start: ParamRecord) -> lis
     """Emit __iter__ for a paged namespace proxy."""
     tool_name = list_tool.name or ""
     lines = ["    def __iter__(self) -> Iterator[_Item]:"]
-    _append_docstring(
-        lines,
-        [f"Iterate every {ns} row lazily, one {tool_name} call per page (see list)."],
-    )
+    _append_docstring(lines, [f"Iterate every {ns} row lazily, one {tool_name} call per page (see list)."])
     lines.append(f'        return _iter_pages("{tool_name}", "{start.schema_key}")')
     lines.append("")
     return lines
@@ -1022,15 +949,8 @@ def generate_module(tools: list["ToolBase"]) -> str:
     """Generate the complete writeragent_api.py module."""
     check_api_domains(API_DOMAINS | APP_NAMESPACES)
     groups = group_tools(tools)
-    plans = {
-        ns: collection_plan(ns, groups[ns])
-        for ns in sorted(COLLECTION_NAMESPACES & groups.keys())
-    }
-    paged = {
-        ns: p
-        for ns in sorted(groups)
-        if ns not in plans and (p := paging_start_param(ns, groups[ns])) is not None
-    }
+    plans = {ns: collection_plan(ns, groups[ns]) for ns in sorted(COLLECTION_NAMESPACES & groups.keys())}
+    paged = {ns: p for ns in sorted(groups) if ns not in plans and (p := paging_start_param(ns, groups[ns])) is not None}
 
     lines = list(_PREAMBLE_LINES)
 
@@ -1049,15 +969,11 @@ def generate_module(tools: list["ToolBase"]) -> str:
                 # A keyword-escaped method (style_import -> import_) can equal a
                 # tool literally named style_import_; without this check, the later
                 # def would win silently.
-                raise ValueError(
-                    f"proxy method {ns}.{method} is produced by both {prev!r} and {tool_name!r}"
-                )
+                raise ValueError(f"proxy method {ns}.{method} is produced by both {prev!r} and {tool_name!r}")
             seen_methods[key] = tool_name
             prev_tool = seen_tools.get(tool_name)
             if prev_tool is not None and prev_tool is not t:
-                raise ValueError(
-                    f"duplicate tool name {tool_name!r} in proxy generation (TOOL_METHODS requires one entry per tool)"
-                )
+                raise ValueError(f"duplicate tool name {tool_name!r} in proxy generation (TOOL_METHODS requires one entry per tool)")
             seen_tools[tool_name] = t
             mapped_method = (plan.dunder(t) if plan is not None else None) or method
             tool_methods_map[tool_name] = (ns, mapped_method)
@@ -1073,17 +989,7 @@ def generate_module(tools: list["ToolBase"]) -> str:
     pretty_array_methods = pprint.pformat(array_methods_map, indent=4, width=120)
     lines.append(f"ARRAY_METHODS = {pretty_array_methods}")
     lines.append("")
-    all_exports = sorted(
-        set(groups)
-        | {
-            "ARRAY_METHODS",
-            "DOMAIN_TOOLS",
-            "TOOL_METHODS",
-            "WORKFLOW_TASK_PREFIXES",
-            "color",
-            "get_active_document_type",
-        }
-    )
+    all_exports = sorted(set(groups) | {"ARRAY_METHODS", "DOMAIN_TOOLS", "TOOL_METHODS", "WORKFLOW_TASK_PREFIXES", "color", "get_active_document_type"})
     pretty_all = pprint.pformat(all_exports, indent=4, width=120)
     lines.append(f"__all__ = {pretty_all}")
     lines.append("")
@@ -1099,27 +1005,15 @@ def generate_module(tools: list["ToolBase"]) -> str:
         import builtins as _builtins_mod
 
         plan = plans.get(namespace)
-        emitted_tools = [
-            (method, tool)
-            for method, tool in tool_list
-            if plan is None or plan.dunder(tool) is None
-        ]
+        emitted_tools = [(method, tool) for method, tool in tool_list if plan is None or plan.dunder(tool) is None]
         proxy_method_names = frozenset(n for n, _unused in emitted_tools)
         shadowed_names = proxy_method_names & set(dir(_builtins_mod))
 
         for method, tool in sorted(emitted_tools, key=lambda x: x[0]):
             params = _collect_params(tool)
 
-            pos = [
-                f"{p.py_name}: {_qualify_proxy_annotation(p.annotation, shadowed_names)}"
-                for p in params
-                if p.required
-            ]
-            kw = [
-                f"{p.py_name}: {_qualify_proxy_annotation(p.annotation, shadowed_names)} = {p.default}"
-                for p in params
-                if not p.required
-            ]
+            pos = [f"{p.py_name}: {_qualify_proxy_annotation(p.annotation, shadowed_names)}" for p in params if p.required]
+            kw = [f"{p.py_name}: {_qualify_proxy_annotation(p.annotation, shadowed_names)} = {p.default}" for p in params if not p.required]
 
             all_params_list = ["self"] + pos
             if kw:
@@ -1133,11 +1027,7 @@ def generate_module(tools: list["ToolBase"]) -> str:
             doc_lines = _method_doc_lines(tool, params=params)
             if namespace in paged and method == "list":
                 start_param = paged[namespace]
-                dropped = [
-                    p.py_name
-                    for p in params
-                    if not p.required and p.schema_key != start_param.schema_key
-                ]
+                dropped = [p.py_name for p in params if not p.required and p.schema_key != start_param.schema_key]
                 doc_lines = _with_collection_doc(doc_lines, _paged_doc(namespace, dropped))
             _append_docstring(lines, doc_lines)
             lines.append(f'        return _result(call_host_tool("{tool.name}"{kwargs_body}))')
@@ -1146,13 +1036,7 @@ def generate_module(tools: list["ToolBase"]) -> str:
                 arr_method = ARRAY_METHODS[tool.name]
                 arr_kwargs = ", ".join(f"{p.py_name}={p.py_name}" for p in params)
                 lines.append(f"    def {arr_method}({all_params}) -> Any:")
-                _append_docstring(
-                    lines,
-                    [
-                        "Same arguments as get; returns the picture as a writable numpy uint8 array",
-                        "of shape (height, width, 4) in RGBA order. Needs numpy and Pillow in the Python venv.",
-                    ],
-                )
+                _append_docstring(lines, ["Same arguments as get; returns the picture as a writable numpy uint8 array", "of shape (height, width, 4) in RGBA order. Needs numpy and Pillow in the Python venv."])
                 lines.append(f"        return _png_array(self.{method}({arr_kwargs}))")
                 lines.append("")
 
@@ -1238,10 +1122,7 @@ def main(argv: list[str] | None = None) -> None:
                 failures = ", ".join(f"{name}: {exc}" for name, exc in ModuleLoader.failed_modules)
                 sys.stderr.write(f"generate_tool_proxies: module load failed: {failures}\n")
                 sys.exit(1)
-            all_tools = registry.get_tools(
-                filter_doc_type=False,
-                exclude_tiers=frozenset({"specialized_control"}),
-            )
+            all_tools = registry.get_tools(filter_doc_type=False, exclude_tiers=frozenset({"specialized_control"}))
             code = generate_module(all_tools)
 
     try:
@@ -1257,9 +1138,7 @@ def main(argv: list[str] | None = None) -> None:
         with open(args.check, encoding="utf-8") as f:
             target_content = f.read()
         if target_content != code:
-            sys.stderr.write(
-                f"generate_tool_proxies: --check failed for {args.check!r} (run make proxy-stubs to regenerate)\n"
-            )
+            sys.stderr.write(f"generate_tool_proxies: --check failed for {args.check!r} (run make proxy-stubs to regenerate)\n")
             sys.exit(1)
         return
 

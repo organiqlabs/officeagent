@@ -16,11 +16,7 @@ def test_mmr_reduces_redundant_candidates():
     emb_a = np.array([0.8, 0.6], dtype=np.float32)
     emb_b = np.array([0.79, 0.61], dtype=np.float32)
     emb_c = np.array([0.75, -0.66], dtype=np.float32)
-    candidates = [
-        {"chunk_id": "a", "score": 0.99, "embedding": emb_a},
-        {"chunk_id": "b", "score": 0.98, "embedding": emb_b},
-        {"chunk_id": "c", "score": 0.5, "embedding": emb_c},
-    ]
+    candidates = [{"chunk_id": "a", "score": 0.99, "embedding": emb_a}, {"chunk_id": "b", "score": 0.98, "embedding": emb_b}, {"chunk_id": "c", "score": 0.5, "embedding": emb_c}]
     picked = embeddings_search_graph._max_marginal_relevance(q, [emb_a, emb_b, emb_c], candidates, 2)
     assert [p["chunk_id"] for p in picked] == ["a", "c"]
 
@@ -49,24 +45,8 @@ def test_hit_snippet_collapses_whitespace():
 
 
 def test_public_hit_omits_char_offsets():
-    hit = embeddings_search_graph.public_hit_from_candidate(
-        {
-            "chunk_id": "abc",
-            "doc_url": "file:///a.odt",
-            "para_index": 3,
-            "snippet": "preview text",
-            "score": 0.91,
-            "char_start": 10,
-            "char_end": 20,
-        }
-    )
-    assert hit == {
-        "chunk_id": "abc",
-        "doc_url": "file:///a.odt",
-        "para_index": 3,
-        "snippet": "preview text",
-        "score": 0.91,
-    }
+    hit = embeddings_search_graph.public_hit_from_candidate({"chunk_id": "abc", "doc_url": "file:///a.odt", "para_index": 3, "snippet": "preview text", "score": 0.91, "char_start": 10, "char_end": 20})
+    assert hit == {"chunk_id": "abc", "doc_url": "file:///a.odt", "para_index": 3, "snippet": "preview text", "score": 0.91}
     assert "char_start" not in hit
     assert "char_end" not in hit
 
@@ -107,10 +87,7 @@ def test_rerank_model_cross_encodes_candidates(tmp_path):
 
     state = _rerank_state(tmp_path, use_mmr=True, rerank_model="rerank-model")
     reordered = [state["candidates"][2], state["candidates"][0]]
-    with patch(
-        "plugin.embeddings.venv.embeddings_cross_encoder_rerank.cross_encoder_rerank_candidates",
-        return_value=reordered,
-    ) as cross:
+    with patch("plugin.embeddings.venv.embeddings_cross_encoder_rerank.cross_encoder_rerank_candidates", return_value=reordered) as cross:
         out = embeddings_search_graph.rerank(state)
     assert [hit["chunk_id"] for hit in out["hits"]] == ["c", "a"]
     assert cross.call_args.kwargs == {"model": "rerank-model", "top_n": 2}
@@ -129,24 +106,7 @@ def test_rerank_returns_snippet_hits(tmp_path):
         "db_path": str(db_path),
         "k": 2,
         "query_vec": [1.0, 0.0],
-        "candidates": [
-            {
-                "chunk_id": "a",
-                "doc_url": "file:///a.odt",
-                "para_index": 1,
-                "snippet": "first hit",
-                "score": 0.9,
-                "embedding": None,
-            },
-            {
-                "chunk_id": "b",
-                "doc_url": "file:///b.odt",
-                "para_index": 0,
-                "snippet": "second hit",
-                "score": 0.8,
-                "embedding": None,
-            },
-        ],
+        "candidates": [{"chunk_id": "a", "doc_url": "file:///a.odt", "para_index": 1, "snippet": "first hit", "score": 0.9, "embedding": None}, {"chunk_id": "b", "doc_url": "file:///b.odt", "para_index": 0, "snippet": "second hit", "score": 0.8, "embedding": None}],
     }
     out = embeddings_search_graph.rerank(state)
     assert len(out["hits"]) == 2

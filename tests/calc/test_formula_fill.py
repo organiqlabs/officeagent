@@ -8,37 +8,17 @@ from __future__ import annotations
 
 import pytest
 
-from plugin.calc.formula_fill import (
-    adjust_a1_formula,
-    expand_single_formula,
-    repeated_formula_columns,
-)
+from plugin.calc.formula_fill import adjust_a1_formula, expand_single_formula, repeated_formula_columns
 
 
-@pytest.mark.parametrize(
-    "value, value_2, value_3, value_4, value_5",
-    [
-        pytest.param("=H2", "=H2", "=H3", "=H4", "=H5", id="test_j2_j5_h2_fill_down"),
-        pytest.param("=$H$2", "=$H$2", "=$H$2", "=$H$2", "=$H$2", id="test_absolute_dollar_stays_on_fill_down"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, value_3, value_4, value_5", [pytest.param("=H2", "=H2", "=H3", "=H4", "=H5", id="test_j2_j5_h2_fill_down"), pytest.param("=$H$2", "=$H$2", "=$H$2", "=$H$2", "=$H$2", id="test_absolute_dollar_stays_on_fill_down")])
 def test_j2_j5_h2_fill_down(value, value_2, value_3, value_4, value_5):
     assert expand_single_formula(value, 4, 1) == [value_2, value_3, value_4, value_5]
 
 
-@pytest.mark.parametrize(
-    "value, value_2, value_3, value_4, value_5, value_6",
-    [
-        pytest.param("=$H2+H$2", 3, 1, "=$H2+H$2", "=$H3+H$2", "=$H4+H$2", id="test_mixed_absolute_fill_down"),
-        pytest.param("=A1", 1, 3, "=A1", "=B1", "=C1", id="test_fill_across_relative"),
-    ],
-)
+@pytest.mark.parametrize("value, value_2, value_3, value_4, value_5, value_6", [pytest.param("=$H2+H$2", 3, 1, "=$H2+H$2", "=$H3+H$2", "=$H4+H$2", id="test_mixed_absolute_fill_down"), pytest.param("=A1", 1, 3, "=A1", "=B1", "=C1", id="test_fill_across_relative")])
 def test_mixed_absolute_fill_down(value, value_2, value_3, value_4, value_5, value_6):
-    assert expand_single_formula(value, value_2, value_3) == [
-        value_4,
-        value_5,
-        value_6,
-    ]
+    assert expand_single_formula(value, value_2, value_3) == [value_4, value_5, value_6]
 
 
 @pytest.mark.parametrize(
@@ -56,16 +36,12 @@ def test_py_multirow_datarange_is_verbatim(value, value_2, value_3):
 
 def test_py_samerow_datarange_adjusts_down_a_column():
     formula = '=PY("result = data.mean()"; A2:H2)'
-    assert expand_single_formula(formula, 3, 1) == [
-        '=PY("result = data.mean()"; A2:H2)',
-        '=PY("result = data.mean()"; A3:H3)',
-        '=PY("result = data.mean()"; A4:H4)',
-    ]
+    assert expand_single_formula(formula, 3, 1) == ['=PY("result = data.mean()"; A2:H2)', '=PY("result = data.mean()"; A3:H3)', '=PY("result = data.mean()"; A4:H4)']
 
 
 def test_py_quoted_a1_looking_text_is_not_a_sheet_ref():
     """A1:H10 inside the Python string must not force verbatim by itself."""
-    formula = '=PY("block = \'A1:H10\'; result = 1")'
+    formula = "=PY(\"block = 'A1:H10'; result = 1\")"
     assert adjust_a1_formula(formula, 0, 1) == formula
     assert expand_single_formula(formula, 2, 1) == [formula, formula]
 
@@ -83,10 +59,7 @@ def test_py_numeric_arg_is_ambiguous_verbatim():
 def test_python_and_pythonfunction_aliases():
     same = '=PYTHON("result = data.mean()"; A2:H2)'
     block = '=ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY("x"; A1:H10)'
-    assert expand_single_formula(same, 2, 1) == [
-        '=PYTHON("result = data.mean()"; A2:H2)',
-        '=PYTHON("result = data.mean()"; A3:H3)',
-    ]
+    assert expand_single_formula(same, 2, 1) == ['=PYTHON("result = data.mean()"; A2:H2)', '=PYTHON("result = data.mean()"; A3:H3)']
     assert expand_single_formula(block, 2, 1) == [block, block]
     assert adjust_a1_formula(same, 0, 1, axis="rows") == '=PYTHON("result = data.mean()"; A3:H3)'
     assert adjust_a1_formula(block, 0, 1, axis="rows") == block
@@ -146,13 +119,7 @@ def test_single_cell_expand_is_identity():
     assert expand_single_formula("=H2", 1, 1) == ["=H2"]
 
 
-@pytest.mark.parametrize(
-    "formula, rows, cols, expected",
-    [
-        pytest.param("='My Sheet'.A1", 2, 1, ["='My Sheet'.A1", "='My Sheet'.A2"], id="quoted_sheet_fill_down"),
-        pytest.param("=SUM(A:A)", 1, 3, ["=SUM(A:A)", "=SUM(B:B)", "=SUM(C:C)"], id="whole_col_fill_across"),
-    ],
-)
+@pytest.mark.parametrize("formula, rows, cols, expected", [pytest.param("='My Sheet'.A1", 2, 1, ["='My Sheet'.A1", "='My Sheet'.A2"], id="quoted_sheet_fill_down"), pytest.param("=SUM(A:A)", 1, 3, ["=SUM(A:A)", "=SUM(B:B)", "=SUM(C:C)"], id="whole_col_fill_across")])
 def test_quoted_sheet_and_whole_column_expand(formula, rows, cols, expected):
     assert expand_single_formula(formula, rows, cols) == expected
 
@@ -164,50 +131,15 @@ def test_quoted_doubled_apostrophe_prefix_fill_down() -> None:
 @pytest.mark.parametrize(
     "values, first_row, num_rows, num_cols, expected",
     [
-        pytest.param(
-            ["=B2*2", "x", "=B2*2", "y"],
-            1,
-            2,
-            2,
-            [(0, "=B2*2")],
-            id="row_aligned_col_detected",
-        ),
-        pytest.param(
-            ["=B2*Rates.B2", "=B2*Rates.B2", "=B2*Rates.B2"],
-            1,
-            3,
-            1,
-            [(0, "=B2*Rates.B2")],
-            id="cross_sheet_row_aligned_detected",
-        ),
-        pytest.param(
-            ["=SUM(B$2:B2)", "=SUM(B$2:B2)", "=SUM(B$2:B2)"],
-            1,
-            3,
-            1,
-            [(0, "=SUM(B$2:B2)")],
-            id="running_total_mixed_abs_detected",
-        ),
+        pytest.param(["=B2*2", "x", "=B2*2", "y"], 1, 2, 2, [(0, "=B2*2")], id="row_aligned_col_detected"),
+        pytest.param(["=B2*Rates.B2", "=B2*Rates.B2", "=B2*Rates.B2"], 1, 3, 1, [(0, "=B2*Rates.B2")], id="cross_sheet_row_aligned_detected"),
+        pytest.param(["=SUM(B$2:B2)", "=SUM(B$2:B2)", "=SUM(B$2:B2)"], 1, 3, 1, [(0, "=SUM(B$2:B2)")], id="running_total_mixed_abs_detected"),
         pytest.param(["=B1", "=B1", "=B1"], 1, 3, 1, [], id="header_ref_ignored"),
         pytest.param(["=$B$2", "=$B$2", "=$B$2"], 1, 3, 1, [], id="absolute_ignored"),
-        pytest.param(
-            ["=SUM(B2:B10)", "=SUM(B2:B10)", "=SUM(B2:B10)"],
-            1,
-            3,
-            1,
-            [],
-            id="multi_row_span_ignored",
-        ),
+        pytest.param(["=SUM(B2:B10)", "=SUM(B2:B10)", "=SUM(B2:B10)"], 1, 3, 1, [], id="multi_row_span_ignored"),
         pytest.param(["=B2*2", "=B3*2"], 1, 2, 1, [], id="non_identical_untouched"),
         pytest.param(["=B2*2"], 1, 1, 1, [], id="single_row_untouched"),
-        pytest.param(
-            ['=PY("r"; A1:H500)', '=PY("r"; A1:H500)'],
-            1,
-            2,
-            1,
-            [],
-            id="py_block_untouched",
-        ),
+        pytest.param(['=PY("r"; A1:H500)', '=PY("r"; A1:H500)'], 1, 2, 1, [], id="py_block_untouched"),
         pytest.param(["plain", "plain", "plain"], 1, 3, 1, [], id="plain_text_untouched"),
     ],
 )

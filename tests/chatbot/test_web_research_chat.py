@@ -1,11 +1,6 @@
 # WriterAgent tests
 from plugin.chatbot.chat_session import ChatSession
-from plugin.chatbot.web_research_chat import (
-    display_name_for_path_or_name,
-    document_open_step_chat_text,
-    format_sub_agent_conversation_history,
-    web_research_cache_chat_text,
-)
+from plugin.chatbot.web_research_chat import display_name_for_path_or_name, document_open_step_chat_text, format_sub_agent_conversation_history, web_research_cache_chat_text
 import pytest
 
 
@@ -64,15 +59,10 @@ def test_format_sub_agent_history_prefixes_assistant_turns():
     assert format_sub_agent_conversation_history(session) == "User: q\n\nAssistant: a"
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param("/tmp/Budget_2026.ods", "Budget_2026.ods", id="test_display_name_uses_basename_for_absolute_path"),
-        pytest.param("Budget.ods", "Budget.ods", id="test_display_name_keeps_relative_name"),
-    ],
-)
+@pytest.mark.parametrize("value, expected", [pytest.param("/tmp/Budget_2026.ods", "Budget_2026.ods", id="test_display_name_uses_basename_for_absolute_path"), pytest.param("Budget.ods", "Budget.ods", id="test_display_name_keeps_relative_name")])
 def test_display_name_uses_basename_for_absolute_path(value, expected):
     assert display_name_for_path_or_name(value) == expected
+
 
 def test_step_zero_tool_and_preview_only():
     q = "/tmp/Budget_2026.ods"
@@ -84,14 +74,7 @@ def test_step_zero_tool_and_preview_only():
     assert "[Additional document research]" not in text
 
 
-@pytest.mark.parametrize(
-    "value, expected_fragment",
-    [
-        pytest.param(None, "Opening '' for read-only access.", id="none"),
-        pytest.param("", "Opening '' for read-only access.", id="empty_string"),
-        pytest.param(42, "Opening '42' for read-only access.", id="non_string"),
-    ],
-)
+@pytest.mark.parametrize("value, expected_fragment", [pytest.param(None, "Opening '' for read-only access.", id="none"), pytest.param("", "Opening '' for read-only access.", id="empty_string"), pytest.param(42, "Opening '42' for read-only access.", id="non_string")])
 def test_document_open_step_chat_text_normalizes_missing_and_non_string(value: object, expected_fragment: str) -> None:
     text = document_open_step_chat_text(value)
     assert "Tool: research_delegate_read" in text
@@ -99,32 +82,19 @@ def test_document_open_step_chat_text_normalizes_missing_and_non_string(value: o
 
 
 def test_web_research_cache_chat_text_malformed_score():
-    fuzzy_block = web_research_cache_chat_text({
-        "research_cache_event": "hit_fuzzy",
-        "research_cache_key": "elevator space",
-        "research_cache_matched_key": "english|elevator physics",
-        "research_cache_jaccard": "high",
-    })
+    fuzzy_block = web_research_cache_chat_text({"research_cache_event": "hit_fuzzy", "research_cache_key": "elevator space", "research_cache_matched_key": "english|elevator physics", "research_cache_jaccard": "high"})
     assert "fuzzy" in fuzzy_block.lower()
     assert "0%" in fuzzy_block
     assert "elevator space" in fuzzy_block
 
-    embed_block = web_research_cache_chat_text({
-        "research_cache_event": "hit_embedding",
-        "research_cache_key": "elevator space",
-        "research_cache_matched_key": "english|elevator physics",
-        "research_cache_similarity": None,
-    })
+    embed_block = web_research_cache_chat_text({"research_cache_event": "hit_embedding", "research_cache_key": "elevator space", "research_cache_matched_key": "english|elevator physics", "research_cache_similarity": None})
     assert "embedding" in embed_block.lower()
     assert "0%" in embed_block
     assert "elevator space" in embed_block
 
 
 def test_web_research_cache_chat_text_unknown_event_is_silent():
-    assert web_research_cache_chat_text({
-        "research_cache_event": "bogus",
-        "research_cache_key": "k",
-    }) == ""
+    assert web_research_cache_chat_text({"research_cache_event": "bogus", "research_cache_key": "k"}) == ""
 
 
 def test_web_research_cache_chat_text_missing_event_is_saved():
@@ -156,16 +126,10 @@ def test_web_search_engine_step_chat_text_commons_shows_rewritten_query():
 
 def test_web_research_cache_chat_text_hit_and_saved():
     assert web_research_cache_chat_text({}) == ""
-    hit = web_research_cache_chat_text({
-        "research_cache_event": "hit",
-        "research_cache_key": "heights madison pizza",
-    })
+    hit = web_research_cache_chat_text({"research_cache_event": "hit", "research_cache_key": "heights madison pizza"})
     assert "Research cache hit" in hit
     assert "heights madison pizza" in hit
-    saved = web_research_cache_chat_text({
-        "research_cache_event": "saved",
-        "research_cache_key": "execute",
-    })
+    saved = web_research_cache_chat_text({"research_cache_event": "saved", "research_cache_key": "execute"})
     assert "Research cache saved" in saved
     assert "execute" in saved
 
@@ -178,13 +142,7 @@ def test_web_research_cache_chat_text_hit_and_saved():
     ],
 )
 def test_web_research_cache_chat_text_fuzzy_hit(value, value_2, value_3, value_4, value_5, value_6):
-    block = web_research_cache_chat_text({
-        "research_cache_event": value_2,
-        "research_cache_key": "elevator space",
-        "research_cache_matched_key": value_3,
-        "research_cache_lang": "english",
-        value: value_4,
-    })
+    block = web_research_cache_chat_text({"research_cache_event": value_2, "research_cache_key": "elevator space", "research_cache_matched_key": value_3, "research_cache_lang": "english", value: value_4})
     assert value_5 in block.lower()
     assert value_6 in block
     assert "elevator space" in block

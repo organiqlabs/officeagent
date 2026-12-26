@@ -15,15 +15,7 @@ _OOR_NAME = "{%s}name" % _OOR_NS
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ADDONS_XCU = _REPO_ROOT / "extension" / "Addons.xcu"
 
-_FULL_CONTEXT = (
-    "com.sun.star.sheet.SpreadsheetDocument,"
-    "com.sun.star.text.GlobalDocument,"
-    "com.sun.star.text.TextDocument,"
-    "com.sun.star.text.WebDocument,"
-    "com.sun.star.drawing.DrawingDocument,"
-    "com.sun.star.presentation.PresentationDocument,"
-    "com.sun.star.formula.FormulaDocument"
-)
+_FULL_CONTEXT = "com.sun.star.sheet.SpreadsheetDocument,com.sun.star.text.GlobalDocument,com.sun.star.text.TextDocument,com.sun.star.text.WebDocument,com.sun.star.drawing.DrawingDocument,com.sun.star.presentation.PresentationDocument,com.sun.star.formula.FormulaDocument"
 
 _CALC_SVC = "com.sun.star.sheet.SpreadsheetDocument"
 _WRITER_SVC = "com.sun.star.text.TextDocument"
@@ -97,11 +89,7 @@ def test_writeragent_shared_items_have_explicit_full_context():
 def test_writeragent_calc_only_items():
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    for url in (
-        _PROTOCOL + "scripting.edit_python_cell",
-        _PROTOCOL + "calc.convert_spreadsheet_to_python",
-        _PROTOCOL + "calc.convert_vba_functions",
-    ):
+    for url in (_PROTOCOL + "scripting.edit_python_cell", _PROTOCOL + "calc.convert_spreadsheet_to_python", _PROTOCOL + "calc.convert_vba_functions"):
         assert url in items, f"missing menu item {url}"
         ctx = _prop_text(items[url], "Context")
         assert ctx == _CALC_SVC, url
@@ -111,10 +99,7 @@ def test_writeragent_calc_only_items():
 def test_writeragent_writer_only_top_level_items():
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    for url in (
-        _PROTOCOL + "textanalytics.open_dialog",
-        _PROTOCOL + "writer.insert_latex_dialog",
-    ):
+    for url in (_PROTOCOL + "textanalytics.open_dialog", _PROTOCOL + "writer.insert_latex_dialog"):
         assert url in items, f"missing menu item {url}"
         ctx = _prop_text(items[url], "Context")
         assert ctx == _WRITER_SVC, url
@@ -129,9 +114,7 @@ def test_writeragent_jupyter_is_not_a_menu_item():
     jupyter = _PROTOCOL + "scripting.import_ipynb"
     items = _submenu_items(menubar)
     assert jupyter not in items
-    debug_urls = [
-        _prop_text(item, "URL") for item in _debug_submenu(menubar).findall("node")
-    ]
+    debug_urls = [_prop_text(item, "URL") for item in _debug_submenu(menubar).findall("node")]
     assert jupyter not in debug_urls
 
 
@@ -139,14 +122,8 @@ def test_writeragent_notebook_run_is_not_a_menu_item():
     """Run All / From Here / Stop are hamburger-only when a notebook registry exists."""
     root = ET.parse(_ADDONS_XCU).getroot()
     items = _submenu_items(_find_menubar(root))
-    debug_urls = [
-        _prop_text(item, "URL") for item in _debug_submenu(_find_menubar(root)).findall("node")
-    ]
-    for url in (
-        _PROTOCOL + "notebook.run_all",
-        _PROTOCOL + "notebook.run_from_here",
-        _PROTOCOL + "notebook.stop",
-    ):
+    debug_urls = [_prop_text(item, "URL") for item in _debug_submenu(_find_menubar(root)).findall("node")]
+    for url in (_PROTOCOL + "notebook.run_all", _PROTOCOL + "notebook.run_from_here", _PROTOCOL + "notebook.stop"):
         assert url not in items
         assert url not in debug_urls
 
@@ -155,10 +132,7 @@ def test_writeragent_node_names_are_sort_stable():
     root = ET.parse(_ADDONS_XCU).getroot()
     names = _ordered_names(_find_menubar(root))
     assert names == sorted(names)
-    debug_names = [
-        item.get(_OOR_NAME) or ""
-        for item in _debug_submenu(_find_menubar(root)).findall("node")
-    ]
+    debug_names = [item.get(_OOR_NAME) or "" for item in _debug_submenu(_find_menubar(root)).findall("node")]
     assert debug_names == sorted(debug_names)
 
 

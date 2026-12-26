@@ -15,18 +15,7 @@ from typing import Any
 from unittest.mock import ANY, MagicMock, patch
 import pytest
 
-from plugin.chatbot.panel import (
-    ClearButtonListener,
-    QueryKeyListener,
-    QueryTextListener,
-    SendButtonListener,
-    StopButtonListener,
-    notify_record_mouse_pressed,
-    notify_record_mouse_released,
-    notify_stop_mouse_entered,
-    notify_stop_mouse_pressed,
-    query_enter_triggers_primary_send,
-)
+from plugin.chatbot.panel import ClearButtonListener, QueryKeyListener, QueryTextListener, SendButtonListener, StopButtonListener, notify_record_mouse_pressed, notify_record_mouse_released, notify_stop_mouse_entered, notify_stop_mouse_pressed, query_enter_triggers_primary_send
 from plugin.chatbot.tool_loop_actions import assign_send_outcome, send_outcome_terminal_display
 from plugin.chatbot.record_gesture import RecordGesture, hands_free_status_text
 from plugin.chatbot.send_state import ButtonAction, SendButtonState, SendEvent, SendEventKind, SendMode
@@ -42,13 +31,7 @@ class TestQueryEnterSend:
     def test_enter_without_shift_triggers(self):
         assert query_enter_triggers_primary_send(1280, 0)
 
-    @pytest.mark.parametrize(
-        "value, value_2",
-        [
-            pytest.param(1280, 1, id="test_shift_enter_does_not_trigger"),
-            pytest.param(1279, 0, id="test_non_return_key_ignored"),
-        ],
-    )
+    @pytest.mark.parametrize("value, value_2", [pytest.param(1280, 1, id="test_shift_enter_does_not_trigger"), pytest.param(1279, 0, id="test_non_return_key_ignored")])
     def test_shift_enter_does_not_trigger(self, value, value_2):
         assert not (query_enter_triggers_primary_send(value, value_2))
 
@@ -71,18 +54,7 @@ def _make_send_listener() -> SendButtonListener:
         with patch("plugin.chatbot.audio_recorder.AudioRecorder.is_supported", return_value=True):
             session = MagicMock(history_notice="")
             session.messages = [{"role": "system", "content": "test"}]
-            listener = SendButtonListener(
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                MagicMock(),
-                session,
-            )
+            listener = SendButtonListener(MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), session)
     # Own queue: another test's leftover thread (e.g. the 1 s settings
     # debounce Timer) can post into main mid-test,
     # adding to ``posted`` or taking process_queue()'s one turn. A mock ctx
@@ -156,10 +128,7 @@ class TestGrammarStatusDocType:
     def test_cleared_phase_while_busy(self) -> None:
         listener = _make_send_listener()
         listener.cached_doc_type = "writer"
-        listener.sidebar_state = dataclasses.replace(
-            listener.sidebar_state,
-            send=dataclasses.replace(listener.sidebar_state.send, mode=SendMode.BUSY),
-        )
+        listener.sidebar_state = dataclasses.replace(listener.sidebar_state, send=dataclasses.replace(listener.sidebar_state.send, mode=SendMode.BUSY))
         listener.status_control = _FakeStatusControl("Grammar: stale")
         listener._on_grammar_status(phase="cleared", preview="", length=0, result="")
         assert listener.status_control.getText() == ""
@@ -189,10 +158,7 @@ class TestHttpServerStatusEvents:
 
     def test_server_started_ignored_when_busy(self) -> None:
         listener = _make_send_listener()
-        listener.sidebar_state = dataclasses.replace(
-            listener.sidebar_state,
-            send=dataclasses.replace(listener.sidebar_state.send, mode=SendMode.BUSY),
-        )
+        listener.sidebar_state = dataclasses.replace(listener.sidebar_state, send=dataclasses.replace(listener.sidebar_state.send, mode=SendMode.BUSY))
         listener._events._on_http_server_started(url="http://127.0.0.1:8765/mcp")
         listener.status_control.setText.assert_not_called()
 
@@ -206,11 +172,7 @@ class TestHttpServerStatusEvents:
 
 class TestSidebarModeFinishApplies:
     def _listener(self) -> MagicMock:
-        from plugin.chatbot.chat_sidebar_mode import (
-            CHAT_MODE_BRAINSTORMING,
-            SidebarModeController,
-            SidebarModeFlags,
-        )
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_BRAINSTORMING, SidebarModeController, SidebarModeFlags
 
         listener = MagicMock()
         listener.sidebar_mode_flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True, include_ppt_master=True)
@@ -243,10 +205,7 @@ class TestSidebarModeFinishApplies:
     def test_writing_plan_and_ppt_finish_apply_chat(self) -> None:
         from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT, CHAT_MODE_PPT_MASTER, CHAT_MODE_WRITING_PLAN
 
-        for mode_key in (
-            CHAT_MODE_WRITING_PLAN,
-            CHAT_MODE_PPT_MASTER,
-        ):
+        for mode_key in (CHAT_MODE_WRITING_PLAN, CHAT_MODE_PPT_MASTER):
             listener = self._listener()
             with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags"):
                 listener._sidebar_mode.on_mode_finished(mode_key, {})
@@ -295,10 +254,7 @@ class TestSendDispose:
     def test_disposing_stops_the_microphone_and_leaves_stop_rec(self) -> None:
         listener = _make_send_listener()
         listener.audio_recorder = MagicMock()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.RECORDING, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.RECORDING, False, False, True), tool_loop=None)
         send_model = MagicMock()
         send_model.Label = "Stop Rec"
         listener.send_control.getModel.return_value = send_model
@@ -318,17 +274,9 @@ class TestSendDispose:
         listener._voice._sticky_restart_pending = True
         listener._record_gesture = RecordGesture(sticky=True)
         listener.audio_recorder = MagicMock()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.IDLE, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, True), tool_loop=None)
         listener.status_control.setText.reset_mock()
-        with (
-            patch("plugin.audio.tts_service.speak_text_async") as speak,
-            patch("plugin.audio.tts_service.is_speaking", return_value=False),
-            patch("plugin.framework.config.get_config", return_value=True),
-            patch("plugin.chatbot.panel_voice.get_config", return_value=True),
-        ):
+        with patch("plugin.audio.tts_service.speak_text_async") as speak, patch("plugin.audio.tts_service.is_speaking", return_value=False), patch("plugin.framework.config.get_config", return_value=True), patch("plugin.chatbot.panel_voice.get_config", return_value=True):
             listener._run_send_drain()
         speak.assert_not_called()
         listener.audio_recorder.start_recording.assert_not_called()
@@ -371,10 +319,7 @@ class TestSendDispose:
         listener._voice._sticky_restart_pending = True
         listener._record_gesture = RecordGesture(sticky=True)
         listener.audio_recorder = MagicMock()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.IDLE, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, True), tool_loop=None)
         listener.status_control.setText.reset_mock()
         listener.start_extracted_peer_send("hello", already_appended=False)
         assert "Ready" not in [call.args[0] for call in listener.status_control.setText.call_args_list if call.args]
@@ -388,15 +333,9 @@ class TestSendDispose:
         listener = _make_send_listener()
         assert listener.is_busy() is False
 
-        listener.sidebar_state = replace(
-            listener.sidebar_state,
-            send=replace(listener.sidebar_state.send, mode=SendMode.BUSY),
-        )
+        listener.sidebar_state = replace(listener.sidebar_state, send=replace(listener.sidebar_state.send, mode=SendMode.BUSY))
         assert listener.is_busy() is True
-        listener.sidebar_state = replace(
-            listener.sidebar_state,
-            send=replace(listener.sidebar_state.send, mode=SendMode.IDLE),
-        )
+        listener.sidebar_state = replace(listener.sidebar_state, send=replace(listener.sidebar_state.send, mode=SendMode.IDLE))
         assert listener.is_busy() is False
 
         listener._send_cancellation = SendCancellation()
@@ -413,10 +352,7 @@ class TestSendDispose:
         assert listener.is_busy() is False
 
     def test_in_chat_mode_true_with_no_selector(self) -> None:
-        from plugin.chatbot.chat_sidebar_mode import (
-            CHAT_MODE_LIBRARIAN,
-            set_selector_mode_with_flags,
-        )
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_LIBRARIAN, set_selector_mode_with_flags
 
         listener = _make_send_listener()
         listener.chat_mode_selector = None
@@ -456,10 +392,7 @@ class TestSendDispose:
         services.events = local_bus
         tools = MagicMock()
         tools.services = services
-        with (
-            patch("plugin.app.get_tools", return_value=tools),
-            patch("plugin.framework.event_bus.get_event_bus", return_value=other_bus),
-        ):
+        with patch("plugin.app.get_tools", return_value=tools), patch("plugin.framework.event_bus.get_event_bus", return_value=other_bus):
             listener = _make_send_listener()
             assert _live_bus_callbacks(local_bus, "mcp:request")
             assert _live_bus_callbacks(local_bus, "mcp:result")
@@ -482,10 +415,7 @@ class TestSendDispose:
         services.events = shared
         tools = MagicMock()
         tools.services = services
-        with (
-            patch("plugin.app.get_tools", return_value=tools),
-            patch("plugin.framework.event_bus.get_event_bus", return_value=shared),
-        ):
+        with patch("plugin.app.get_tools", return_value=tools), patch("plugin.framework.event_bus.get_event_bus", return_value=shared):
             listener = _make_send_listener()
             listener.disposing(None)
             assert not _live_bus_callbacks(shared, "mcp:request")
@@ -512,12 +442,7 @@ class TestSendDispose:
         tools.services = services
         posted: list[Any] = []
         get_tools = MagicMock(return_value=tools)
-        with (
-            patch("plugin.app.get_tools", get_tools),
-            patch.object(PanelEventsController, "mcp_subscribe_must_defer", return_value=True),
-            patch.object(PanelEventsController, "post_to_main", side_effect=posted.append),
-            patch("plugin.framework.event_bus.get_event_bus", return_value=grammar_bus),
-        ):
+        with patch("plugin.app.get_tools", get_tools), patch.object(PanelEventsController, "mcp_subscribe_must_defer", return_value=True), patch.object(PanelEventsController, "post_to_main", side_effect=posted.append), patch("plugin.framework.event_bus.get_event_bus", return_value=grammar_bus):
             listener = _make_send_listener()
             get_tools.assert_not_called()
             assert _live_bus_callbacks(grammar_bus, "grammar:status")
@@ -530,23 +455,11 @@ class TestSendDispose:
             listener.disposing(None)
             assert not _live_bus_callbacks(local_bus, "mcp:request")
 
-    @pytest.mark.parametrize(
-        ("bootstrap_state", "py_main", "expected"),
-        [
-            (BootstrapState.INITIALIZED, False, False),
-            (BootstrapState.UNINITIALIZED, True, False),
-            (BootstrapState.UNINITIALIZED, False, True),
-        ],
-    )
-    def test_mcp_subscribe_must_defer_decision(
-        self, bootstrap_state: BootstrapState, py_main: bool, expected: bool
-    ) -> None:
+    @pytest.mark.parametrize(("bootstrap_state", "py_main", "expected"), [(BootstrapState.INITIALIZED, False, False), (BootstrapState.UNINITIALIZED, True, False), (BootstrapState.UNINITIALIZED, False, True)])
+    def test_mcp_subscribe_must_defer_decision(self, bootstrap_state: BootstrapState, py_main: bool, expected: bool) -> None:
         from plugin.chatbot.panel_events import PanelEventsController
 
-        with (
-            patch("plugin.app.bootstrap_complete", return_value=(bootstrap_state is BootstrapState.INITIALIZED)),
-            patch("plugin.framework.queue_executor.MainThread.on_python_main_thread", return_value=py_main),
-        ):
+        with patch("plugin.app.bootstrap_complete", return_value=(bootstrap_state is BootstrapState.INITIALIZED)), patch("plugin.framework.queue_executor.MainThread.on_python_main_thread", return_value=py_main):
             assert PanelEventsController.mcp_subscribe_must_defer() is expected
 
     def test_deferred_mcp_subscribe_skipped_after_teardown(self) -> None:
@@ -554,11 +467,7 @@ class TestSendDispose:
 
         posted: list[Any] = []
         get_tools = MagicMock()
-        with (
-            patch("plugin.app.get_tools", get_tools),
-            patch.object(PanelEventsController, "mcp_subscribe_must_defer", return_value=True),
-            patch.object(PanelEventsController, "post_to_main", side_effect=posted.append),
-        ):
+        with patch("plugin.app.get_tools", get_tools), patch.object(PanelEventsController, "mcp_subscribe_must_defer", return_value=True), patch.object(PanelEventsController, "post_to_main", side_effect=posted.append):
             listener = _make_send_listener()
             listener.disposing(None)
             posted[0]()
@@ -568,13 +477,7 @@ class TestSendDispose:
         listener = _make_send_listener()
         listener.audio_recorder = MagicMock()
         listener.disposing(None)
-        listener.audio_recorder.set_auto_stop_callbacks.assert_called_once_with(
-            on_auto_stop=None,
-            on_silence_progress=None,
-            on_error=None,
-            on_device_ready=None,
-            on_capture_stopped=None,
-        )
+        listener.audio_recorder.set_auto_stop_callbacks.assert_called_once_with(on_auto_stop=None, on_silence_progress=None, on_error=None, on_device_ready=None, on_capture_stopped=None)
 
     def test_mcp_result_after_teardown_does_not_append(self) -> None:
         listener = _make_send_listener()
@@ -628,11 +531,7 @@ class TestSendDispose:
         mock_turn.alive = True
         listener._last_mcp_turn = {"": mock_turn}
 
-        with (
-            patch("plugin.chatbot.tool_loop_actions.current_turn", return_value=mock_turn),
-            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
-        ):
+        with patch("plugin.chatbot.tool_loop_actions.current_turn", return_value=mock_turn), patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.framework.thread_guard.get_background_task_name", return_value=None):
             listener._events._on_mcp_result(tool="echo", result_snippet="hi")
         listener._append_response.assert_called_once()
         assert str(listener._append_response.call_args[0][0]).startswith("[MCP Result]")
@@ -643,10 +542,7 @@ class TestSendDispose:
         listener.dispatch = MagicMock()
         listener._append_response = MagicMock()
         listener.status_control.setText.reset_mock()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.RECORDING, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.RECORDING, False, False, True), tool_loop=None)
         listener._voice.on_audio_auto_stop()
         listener._voice.on_audio_recorder_error("boom")
         listener._voice.on_audio_silence_progress(100)
@@ -657,7 +553,6 @@ class TestSendDispose:
     def test_drain_finally_cleanup_on_tts_on_stop(self) -> None:
         from plugin.chatbot.tool_loop_actions import STOP_LINE
 
-
         listener = _make_send_listener()
         assign_send_outcome(listener, "ready")
         listener.ctx = MagicMock()
@@ -667,9 +562,8 @@ class TestSendDispose:
         class MockSession:
             def __init__(self, messages):
                 self.messages = messages
-        session = MockSession(
-            messages=[{"role": "assistant", "content": STOP_LINE}]
-        )
+
+        session = MockSession(messages=[{"role": "assistant", "content": STOP_LINE}])
 
         listener.cached_doc_type = "writer"
         listener.get_document_model = MagicMock(return_value=MagicMock())
@@ -690,10 +584,7 @@ class TestSendDispose:
                                                 with patch("plugin.chatbot.panel.SendButtonListener.sync_has_text_from_query"):
                                                     with patch.object(listener, "_do_send"):
                                                         try:
-                                                            with patch(
-                                                                "plugin.chatbot.panel.SendButtonListener._set_status",
-                                                                side_effect=ValueError("fail"),
-                                                            ):
+                                                            with patch("plugin.chatbot.panel.SendButtonListener._set_status", side_effect=ValueError("fail")):
                                                                 listener._run_send_drain()
                                                         except ValueError:
                                                             pass
@@ -733,10 +624,7 @@ class TestSendDispose:
         listener._do_send = MagicMock()
         assign_send_outcome(listener, "ready")
         listener._panel_teardown = False
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, True, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, True, False, True), tool_loop=None)
         with (
             patch("plugin.audio.tts_service.speak_text_async"),
             patch("plugin.audio.tts_service.is_speaking", return_value=False),
@@ -756,10 +644,7 @@ class TestSendDispose:
         session = ChatSession("system prompt")
         session.add_user_message("question")
         listener.session = session
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, True, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, True, False, True), tool_loop=None)
         begin_send_turn(listener)
         clear = ClearButtonListener(session, None, listener)
         with patch("plugin.audio.tts_service.stop_speech"):
@@ -791,10 +676,7 @@ class TestSendDispose:
     def test_clear_during_recording_stops_the_microphone(self) -> None:
         listener = _make_send_listener()
         listener.audio_recorder = MagicMock()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.RECORDING, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.RECORDING, False, False, True), tool_loop=None)
         send_model = MagicMock()
         send_model.Label = "Stop Rec"
         listener.send_control.getModel.return_value = send_model
@@ -866,10 +748,7 @@ class TestSendDispose:
         listener.cached_doc_type = "writer"
         listener.audio_wav_path = None
         listener.query_control = None
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, True, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, True, True), tool_loop=None)
         listener._append_response = MagicMock()
         with patch("plugin.framework.uno_context.get_document_from_frame", return_value=MagicMock()):
             listener._do_send()
@@ -883,10 +762,7 @@ class TestSendDispose:
         listener.cached_doc_type = "writer"
         listener.audio_wav_path = None
         listener.query_control = None
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         listener._append_response = MagicMock()
         with patch("plugin.framework.uno_context.get_document_from_frame", return_value=MagicMock()):
             listener._do_send()
@@ -941,10 +817,7 @@ class TestSendDispose:
         clear_drain_capture()
         listener = _make_send_listener()
         on_close = MagicMock()
-        listener._run_turn_drain(
-            body=lambda: setattr(listener, "_stt_inflight", True),
-            on_close=on_close,
-        )
+        listener._run_turn_drain(body=lambda: setattr(listener, "_stt_inflight", True), on_close=on_close)
         on_close.assert_not_called()
         assert listener._stt_pending_close is not None
 
@@ -990,10 +863,7 @@ class TestSendDispose:
     def test_record_start_failure_does_not_leave_stop_rec(self) -> None:
         """Nested ERROR during RECORD_CLICKED does not restore Stop Rec after resetting is_recording."""
         listener = _make_send_listener()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.IDLE, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, True), tool_loop=None)
         send_model = MagicMock()
         send_model.Label = "Record"
         listener.send_control.getModel.return_value = send_model
@@ -1119,8 +989,7 @@ class TestSlashOverlayListeners:
         send_listener.send_control.getModel.return_value = send_model
         listener = QueryKeyListener(send_listener)
         event = type("KeyEvent", (), {"KeyCode": 1280, "Modifiers": 0})()
-        with patch("plugin.chatbot.slash_popup.ENABLE_SLASH", False), \
-             patch("plugin.framework.config.get_config", return_value=True):
+        with patch("plugin.chatbot.slash_popup.ENABLE_SLASH", False), patch("plugin.framework.config.get_config", return_value=True):
             listener.on_key_pressed(event)
         send_listener.slash_popup.handle_key.assert_called_once_with(1280, 0)
         send_listener.on_action_performed.assert_called_once_with(event)
@@ -1209,10 +1078,7 @@ class TestTtsStopInteraction:
 def _hands_free_listener() -> tuple[SendButtonListener, Any]:
     listener = _make_send_listener()
     listener._button_action = ButtonAction.RECORD
-    listener.sidebar_state = SidebarCompositeState(
-        send=SendButtonState(SendMode.IDLE, False, False, True),
-        tool_loop=None,
-    )
+    listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, True), tool_loop=None)
     send_model = MagicMock()
     send_model.Label = "Record"
     listener.send_control.getModel.return_value = send_model
@@ -1306,10 +1172,7 @@ class TestHandsFreeRecord:
 
     def test_send_completed_without_sticky_does_not_restart(self) -> None:
         listener, _send_model = _hands_free_listener()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         with patch("plugin.audio.tts_service.is_speaking", return_value=False):
             listener.dispatch(SendEvent(SendEventKind.SEND_COMPLETED))
             listener._voice.flush_sticky_restart()
@@ -1321,10 +1184,7 @@ class TestHandsFreeRecord:
     def test_send_completed_with_sticky_waits_for_tts_then_records(self) -> None:
         listener, _send_model = _hands_free_listener()
         listener._record_gesture = RecordGesture(sticky=True)
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         listener.dispatch(SendEvent(SendEventKind.SEND_COMPLETED))
         assert listener._voice._sticky_restart_pending is True
         with patch("plugin.audio.tts_service.is_speaking", return_value=True):
@@ -1356,10 +1216,7 @@ class TestHandsFreeRecord:
     def test_error_clears_sticky(self) -> None:
         listener, _send_model = _hands_free_listener()
         listener._record_gesture = RecordGesture(sticky=True)
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, True, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, True, False, True), tool_loop=None)
         listener.dispatch(SendEvent(SendEventKind.ERROR_OCCURRED))
         assert listener._record_gesture.sticky is False
         assert listener.sidebar_state.send.is_busy is False
@@ -1411,7 +1268,6 @@ class TestHandsFreeRecord:
         assert listener._stop_requested_fallback is False
         listener._voice._poll_sticky_rerecord()
         assert listener.sidebar_state.send.is_recording is False
-
 
     def _arm_locked_take(self) -> tuple[SendButtonListener, Any]:
         listener, send_model = _hands_free_listener()
@@ -1511,10 +1367,7 @@ class TestHandsFreeRecord:
 
     def test_speech_finished_does_not_grey_out_stop_during_a_take(self) -> None:
         listener, _send_model = _hands_free_listener()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         assign_send_outcome(listener, "ready")
         listener.sync_has_text_from_query = MagicMock()
         listener.queue_executor.post = lambda fn, *args, **kwargs: fn(*args, **kwargs)
@@ -1552,10 +1405,7 @@ class TestHandsFreeRecord:
 
     def test_speech_finished_does_not_overwrite_hands_free_off_during_take(self) -> None:
         listener, _send_model = _hands_free_listener()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         assign_send_outcome(listener, "ready")
         listener.sync_has_text_from_query = MagicMock()
         listener.queue_executor.post = lambda fn, *args, **kwargs: fn(*args, **kwargs)
@@ -1693,6 +1543,7 @@ class TestHandsFreeRecord:
         assert len(posted) == 1
         assert posted[0] == listener._run_send_drain
 
+
 class TestStopPreservesAudioWavPath:
     def test_stop_preserves_audio_wav_path_for_transcription(self) -> None:
         listener = _make_send_listener()
@@ -1740,21 +1591,14 @@ class TestStopPreservesAudioWavPath:
             clear_pending_audio_wav(listener)
         assert listener.audio_wav_path is None
 
+
 class TestStoppedTTS:
     def test_do_send_stopped_stt_does_not_invoke_tts(self) -> None:
         listener = _make_send_listener()
         assign_send_outcome(listener, "stopped")
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
-        with (
-            patch("plugin.chatbot.panel_voice.session_for_turn") as mock_session,
-            patch("plugin.framework.config.get_config", return_value=True),
-            patch("plugin.chatbot.panel_voice.get_config", return_value=True),
-            patch("plugin.audio.tts_service.speak_text_async") as mock_speak
-        ):
+        with patch("plugin.chatbot.panel_voice.session_for_turn") as mock_session, patch("plugin.framework.config.get_config", return_value=True), patch("plugin.chatbot.panel_voice.get_config", return_value=True), patch("plugin.audio.tts_service.speak_text_async") as mock_speak:
             mock_session.return_value.messages = [{"role": "assistant", "content": "I shouldn't say this."}]
             listener._run_send_drain()
             mock_speak.assert_not_called()
@@ -1763,22 +1607,14 @@ class TestStoppedTTS:
         """Audio parts are stripped from the session message so they are not resent."""
         listener = _make_send_listener()
         assign_send_outcome(listener, None)
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
         # Give the session a message that has input_audio
         audio_part = {"type": "input_audio", "input_audio": {"data": "YmFzZTY0", "format": "wav"}}
         text_part = {"type": "text", "text": "hello"}
         listener.session.messages = [{"role": "user", "content": [text_part, audio_part]}]
 
-        with (
-            patch.object(listener, "_do_send"),
-            patch("plugin.chatbot.panel_voice.session_for_turn", return_value=listener.session),
-            patch("plugin.chatbot.panel.drop_turn"),
-            patch("plugin.doc.peer_message.kick_pending_peer_starts")
-        ):
+        with patch.object(listener, "_do_send"), patch("plugin.chatbot.panel_voice.session_for_turn", return_value=listener.session), patch("plugin.chatbot.panel.drop_turn"), patch("plugin.doc.peer_message.kick_pending_peer_starts"):
             listener._run_send_drain()
 
             # The message should retain the text part but drop the audio part
@@ -1788,21 +1624,13 @@ class TestStoppedTTS:
         """Audio parts are stripped but image parts are kept."""
         listener = _make_send_listener()
         assign_send_outcome(listener, None)
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
         audio_part = {"type": "input_audio"}
         image_part = {"type": "image_url", "image_url": {"url": "..."}}
         listener.session.messages = [{"role": "user", "content": [image_part, audio_part]}]
 
-        with (
-            patch.object(listener, "_do_send"),
-            patch("plugin.chatbot.panel_voice.session_for_turn", return_value=listener.session),
-            patch("plugin.chatbot.panel.drop_turn"),
-            patch("plugin.doc.peer_message.kick_pending_peer_starts")
-        ):
+        with patch.object(listener, "_do_send"), patch("plugin.chatbot.panel_voice.session_for_turn", return_value=listener.session), patch("plugin.chatbot.panel.drop_turn"), patch("plugin.doc.peer_message.kick_pending_peer_starts"):
             listener._run_send_drain()
 
             # The message should retain the image part
@@ -1812,17 +1640,9 @@ class TestStoppedTTS:
         listener = _make_send_listener()
         # Not "Ready" and not "Stopped"
         assign_send_outcome(listener, "error")
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
-        with (
-            patch("plugin.chatbot.panel_voice.session_for_turn") as mock_session,
-            patch("plugin.framework.config.get_config", return_value=True),
-            patch("plugin.chatbot.panel_voice.get_config", return_value=True),
-            patch("plugin.audio.tts_service.speak_text_async") as mock_speak
-        ):
+        with patch("plugin.chatbot.panel_voice.session_for_turn") as mock_session, patch("plugin.framework.config.get_config", return_value=True), patch("plugin.chatbot.panel_voice.get_config", return_value=True), patch("plugin.audio.tts_service.speak_text_async") as mock_speak:
             mock_session.return_value.messages = [{"role": "assistant", "content": "I shouldn't say this either."}]
             listener._run_send_drain()
             mock_speak.assert_not_called()
@@ -1830,10 +1650,7 @@ class TestStoppedTTS:
     def test_send_completed_speaks_from_session_when_turn_aborted(self) -> None:
         listener = _make_send_listener()
         assign_send_outcome(listener, None)
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
         fake_session = MagicMock()
         fake_session.messages = []
@@ -1895,11 +1712,7 @@ class TestClearButtonAndPeerDrain:
                 raise DocumentDisposedError("disposed", object_type="document")
             return "WRITER_FALLBACK"
 
-        with (
-            patch("plugin.audio.tts_service.stop_speech"),
-            patch("plugin.chatbot.panel.abort_turn"),
-            patch("plugin.framework.prompts.get_greeting_for_document", side_effect=_get_greeting),
-        ):
+        with patch("plugin.audio.tts_service.stop_speech"), patch("plugin.chatbot.panel.abort_turn"), patch("plugin.framework.prompts.get_greeting_for_document", side_effect=_get_greeting):
             listener.on_action_performed(MagicMock())
 
             send_listener.render_session_messages.assert_called_once_with(session, greeting="WRITER_FALLBACK")
@@ -1950,10 +1763,7 @@ class TestClearButtonAndPeerDrain:
         send_listener = _make_send_listener()
         send_listener.rich_text_widget = None
         listener = ClearButtonListener(session, MagicMock(), send_listener, "Welcome")
-        with (
-            patch("plugin.audio.tts_service.stop_speech"),
-            patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text,
-        ):
+        with patch("plugin.audio.tts_service.stop_speech"), patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text:
             listener.on_action_performed(MagicMock())
 
         mock_set_text.assert_called_once()
@@ -1968,11 +1778,7 @@ class TestClearButtonAndPeerDrain:
         widget.paint_session.side_effect = RuntimeError("render boom")
         listener.rich_text_widget = widget
 
-        with (
-            patch("plugin.chatbot.panel.log") as panel_log,
-            patch("plugin.chatbot.rich_text_paste.plain_transcript_text", return_value="plain") as plain,
-            patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text,
-        ):
+        with patch("plugin.chatbot.panel.log") as panel_log, patch("plugin.chatbot.rich_text_paste.plain_transcript_text", return_value="plain") as plain, patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text:
             listener.render_session_messages(listener.session, greeting="Hello there")
 
         panel_log.exception.assert_called_once()
@@ -2023,11 +1829,14 @@ def test_do_send_restores_query_text_on_error() -> None:
     listener.query_control.getModel.return_value = MagicMock()
     listener.query_control.getModel().Text = "hello text"
 
-    with patch("plugin.chatbot.dialogs.get_control_text", return_value="hello text"), patch.object(listener, "_restore_query_text") as mock_set, \
-         patch("plugin.audio.stt_service.uses_local_stt", return_value=True), \
-         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="model"), \
-         patch("plugin.framework.client.model_fetcher.get_stt_model", return_value="stt"), \
-         patch("plugin.chatbot.panel_voice.get_current_endpoint", return_value="endpoint"):
+    with (
+        patch("plugin.chatbot.dialogs.get_control_text", return_value="hello text"),
+        patch.object(listener, "_restore_query_text") as mock_set,
+        patch("plugin.audio.stt_service.uses_local_stt", return_value=True),
+        patch("plugin.framework.client.model_fetcher.get_text_model", return_value="model"),
+        patch("plugin.framework.client.model_fetcher.get_stt_model", return_value="stt"),
+        patch("plugin.chatbot.panel_voice.get_current_endpoint", return_value="endpoint"),
+    ):
         listener.get_document_model = MagicMock()
         listener.cached_doc_type = "writer"
         listener.audio_wav_path = "test.wav"
@@ -2042,37 +1851,24 @@ def test_do_send_restores_query_text_on_error() -> None:
 def test_normal_turn_end_does_not_set_focus() -> None:
     listener = _make_send_listener()
     listener.frame_session = MagicMock()
-    listener.sidebar_state = SidebarCompositeState(
-        send=SendButtonState(SendMode.BUSY, False, False, True),
-        tool_loop=None,
-    )
+    listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
     with patch.object(listener, "_do_send") as mock_do_send:
         listener._run_send_drain()
     mock_do_send.assert_called_once()
     assert listener.sidebar_state.send.mode == SendMode.IDLE
     listener.frame_session.restore_focus.assert_not_called()
 
+
 class TestPanelR3Fixes:
     """Targeted unit tests for Cursor review R3 panel fixes."""
 
     def test_stop_before_drain_with_tts_skips_tts_and_sets_stopped(self) -> None:
         listener = _make_send_listener()
-        listener.session.messages = [
-            {"role": "user", "content": "Hello"},
-            {"role": "assistant", "content": "Prior assistant answer"},
-        ]
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.session.messages = [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Prior assistant answer"}]
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         listener._stop_requested_fallback = True
 
-        with (
-            patch("plugin.framework.config.get_config", return_value=True),
-            patch("plugin.chatbot.panel_voice.get_config", return_value=True),
-            patch("plugin.audio.tts_service.speak_text_async") as mock_speak,
-            patch.object(listener, "_do_send") as mock_do_send,
-        ):
+        with patch("plugin.framework.config.get_config", return_value=True), patch("plugin.chatbot.panel_voice.get_config", return_value=True), patch("plugin.audio.tts_service.speak_text_async") as mock_speak, patch.object(listener, "_do_send") as mock_do_send:
             listener._run_send_drain()
             mock_do_send.assert_not_called()
             mock_speak.assert_not_called()
@@ -2084,14 +1880,8 @@ class TestPanelR3Fixes:
         listener.audio_wav_path = None
         listener.query_control = MagicMock()
         listener.query_control.getModel.return_value = MagicMock()
-        listener.session.messages = [
-            {"role": "user", "content": "Hello"},
-            {"role": "assistant", "content": "Prior assistant answer"},
-        ]
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, False, False, True),
-            tool_loop=None,
-        )
+        listener.session.messages = [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Prior assistant answer"}]
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
         listener._append_response = MagicMock()
         listener._set_status = MagicMock()
 
@@ -2128,6 +1918,7 @@ class TestPanelR3Fixes:
 
     def test_typing_during_approval_preserves_accept_button(self) -> None:
         import threading
+
         listener = _make_send_listener()
         listener._approval_event = threading.Event()
         send_model = MagicMock()
@@ -2137,9 +1928,8 @@ class TestPanelR3Fixes:
 
         # UpdateUIEffect does not overwrite Accept or grey it out
         from plugin.chatbot.send_state import UpdateUIEffect
-        listener._interpret_effect(
-            UpdateUIEffect(send_enabled=False, stop_enabled=True, send_label="Send", status_text="")
-        )
+
+        listener._interpret_effect(UpdateUIEffect(send_enabled=False, stop_enabled=True, send_label="Send", status_text=""))
         assert send_model.Label == "Accept"
         assert send_model.Enabled is True
 
@@ -2226,11 +2016,7 @@ def test_mcp_turn_mutations_hold_the_lock() -> None:
         listener._events._on_mcp_request(tool="echo", args={}, req_id="n")
 
     listener._last_mcp_turn = _Guarded({"a": turn})
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-        patch("plugin.framework.thread_guard.get_background_task_name", return_value="mcp"),
-        patch("plugin.framework.queue_executor.main.post", lambda *args, **kwargs: None),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=False), patch("plugin.framework.thread_guard.get_background_task_name", return_value="mcp"), patch("plugin.framework.queue_executor.main.post", lambda *args, **kwargs: None):
         listener._events._on_mcp_result(tool="echo", result_snippet="x", req_id="a")
     assert "a" not in listener._last_mcp_turn
 
@@ -2241,10 +2027,7 @@ def test_mcp_turn_mutations_hold_the_lock() -> None:
     services.events = local_bus
     tools = MagicMock()
     tools.services = services
-    with (
-        patch("plugin.app.get_tools", return_value=tools),
-        patch("plugin.framework.event_bus.get_event_bus", return_value=other_bus),
-    ):
+    with patch("plugin.app.get_tools", return_value=tools), patch("plugin.framework.event_bus.get_event_bus", return_value=other_bus):
         listener.disposing(None)
     assert not listener._last_mcp_turn
 
@@ -2306,9 +2089,7 @@ def test_do_send_missing_document_keeps_ask_text() -> None:
     listener.frame = None
     listener.query_control = MagicMock()
     listener.query_control.getModel.return_value = MagicMock()
-    with patch("plugin.chatbot.dialogs.get_control_text", return_value="keep this"), patch.object(
-        listener, "_read_and_clear_query"
-    ) as mock_read_clear:
+    with patch("plugin.chatbot.dialogs.get_control_text", return_value="keep this"), patch.object(listener, "_read_and_clear_query") as mock_read_clear:
         listener._do_send()
     mock_read_clear.assert_not_called()
 
@@ -2316,9 +2097,7 @@ def test_do_send_missing_document_keeps_ask_text() -> None:
 def test_do_send_local_slash_skips_begin_send() -> None:
     listener = _make_send_listener()
     listener.query_control = MagicMock()
-    with patch("plugin.chatbot.dialogs.get_control_text", return_value="/help"), patch.object(
-        listener, "_begin_send"
-    ) as mock_begin, patch("plugin.chatbot.slash_commands.record_slash_lru"):
+    with patch("plugin.chatbot.dialogs.get_control_text", return_value="/help"), patch.object(listener, "_begin_send") as mock_begin, patch("plugin.chatbot.slash_commands.record_slash_lru"):
         listener._do_send()
     mock_begin.assert_not_called()
 
@@ -2332,15 +2111,16 @@ def test_do_send_answer_slash_calls_begin_send_then_chat() -> None:
     listener._tool_calling = MagicMock()
     listener._voice.resolve_voice_query = MagicMock(side_effect=lambda q: (q, False))
     real_begin = listener._begin_send
-    with patch("plugin.chatbot.dialogs.get_control_text", return_value="/summarize budget"), patch(
-        "plugin.chatbot.dialogs.set_control_text"
-    ), patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"), patch(
-        "plugin.chatbot.panel.dispatch_sidebar_send", return_value=False
-    ), patch(
-        "plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_CHAT
-    ), patch("plugin.framework.config.get_config", return_value=None), patch(
-        "plugin.acp.registry.normalize_backend_id", return_value="builtin"
-    ), patch.object(listener, "_begin_send", wraps=real_begin) as mock_begin:
+    with (
+        patch("plugin.chatbot.dialogs.get_control_text", return_value="/summarize budget"),
+        patch("plugin.chatbot.dialogs.set_control_text"),
+        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"),
+        patch("plugin.chatbot.panel.dispatch_sidebar_send", return_value=False),
+        patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_CHAT),
+        patch("plugin.framework.config.get_config", return_value=None),
+        patch("plugin.acp.registry.normalize_backend_id", return_value="builtin"),
+        patch.object(listener, "_begin_send", wraps=real_begin) as mock_begin,
+    ):
         listener._do_send()
     mock_begin.assert_called_once()
     listener._tool_calling._do_send_chat_with_tools.assert_called_once()
@@ -2374,10 +2154,7 @@ def test_clear_greeting_lookup_does_not_log_missing_document(caplog: pytest.LogC
     listener = _make_send_listener()
     listener.frame = None
     clear_listener = ClearButtonListener(listener.session, listener.status_control, listener, greeting="")
-    with (
-        patch("plugin.framework.prompts.get_greeting_for_document", return_value="Hi"),
-        caplog.at_level(logging.ERROR, logger="plugin.chatbot.panel"),
-    ):
+    with patch("plugin.framework.prompts.get_greeting_for_document", return_value="Hi"), caplog.at_level(logging.ERROR, logger="plugin.chatbot.panel"):
         clear_listener.on_action_performed(None)
     assert not [r for r in caplog.records if r.levelno == logging.ERROR]
 
@@ -2393,10 +2170,7 @@ class TestAudioRecorderErrorCallback:
         recorder.state = AudioRecorderState(status="recording")
         recorder.apply_recording_error = MagicMock()
         listener.audio_recorder = recorder
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.RECORDING, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.RECORDING, False, False, True), tool_loop=None)
         listener._append_response = MagicMock()
         listener._record_gesture = RecordGesture(sticky=True)
 
@@ -2414,10 +2188,7 @@ class TestAudioRecorderErrorCallback:
         recorder.state = AudioRecorderState(status="idle")
         recorder.apply_recording_error = MagicMock()
         listener.audio_recorder = recorder
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.BUSY, True, True, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, True, True, True), tool_loop=None)
         listener._record_gesture = RecordGesture(sticky=True)
         assign_send_outcome(listener, "ready")
         listener._start_local_error_turn = MagicMock()
@@ -2439,10 +2210,7 @@ class TestAudioRecorderErrorCallback:
         recorder.apply_recording_error = MagicMock()
         listener.audio_recorder = recorder
         initial_state = SendButtonState(SendMode.IDLE, True, False, True)
-        listener.sidebar_state = SidebarCompositeState(
-            send=initial_state,
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=initial_state, tool_loop=None)
         listener._start_local_error_turn = MagicMock()
 
         listener._voice.on_audio_recorder_error("late")
@@ -2527,12 +2295,7 @@ class TestPanelR14Fixes:
         def _fake_project_closing_line(text: str, owner: Any) -> None:
             captured.append((text, owner))
 
-        with (
-            patch.object(listener, "_do_send", side_effect=_fake_do_send),
-            patch.object(listener, "_project_closing_line", side_effect=_fake_project_closing_line),
-            patch("plugin.framework.config.get_config", return_value=False),
-            patch("plugin.chatbot.panel_voice.get_config", return_value=False),
-        ):
+        with patch.object(listener, "_do_send", side_effect=_fake_do_send), patch.object(listener, "_project_closing_line", side_effect=_fake_project_closing_line), patch("plugin.framework.config.get_config", return_value=False), patch("plugin.chatbot.panel_voice.get_config", return_value=False):
             listener._run_send_drain()
 
         assert len(captured) == 1
@@ -2575,14 +2338,7 @@ class TestPanelR14Fixes:
         listener.query_control = MagicMock()
         listener.query_control.getModel.return_value = MagicMock()
 
-        def _fake_chat_with_tools(
-            query: str,
-            model: Any,
-            doc_type: str,
-            skip_append_user: bool = False,
-            *,
-            user_transcript_text: str | None = None,
-        ) -> None:
+        def _fake_chat_with_tools(query: str, model: Any, doc_type: str, skip_append_user: bool = False, *, user_transcript_text: str | None = None) -> None:
             display = user_transcript_text if user_transcript_text else query
             listener.session.messages.append({"role": "user", "content": display})
             raise RuntimeError("after commit")
@@ -2600,10 +2356,7 @@ class TestPanelR14Fixes:
             listener.cached_doc_type = "writer"
             listener.audio_wav_path = None
             listener._stt_inflight = False
-            listener.sidebar_state = SidebarCompositeState(
-                send=SendButtonState(SendMode.BUSY, False, False, True),
-                tool_loop=None,
-            )
+            listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.BUSY, False, False, True), tool_loop=None)
 
             with pytest.raises(RuntimeError, match="after commit"):
                 listener._do_send()
@@ -2612,10 +2365,7 @@ class TestPanelR14Fixes:
 
     def test_record_start_oserror_resets_recording(self) -> None:
         listener = _make_send_listener()
-        listener.sidebar_state = SidebarCompositeState(
-            send=SendButtonState(SendMode.IDLE, False, False, True),
-            tool_loop=None,
-        )
+        listener.sidebar_state = SidebarCompositeState(send=SendButtonState(SendMode.IDLE, False, False, True), tool_loop=None)
         send_model = MagicMock()
         send_model.Label = "Record"
         listener.send_control.getModel.return_value = send_model
@@ -2643,12 +2393,7 @@ class TestPanelR14Fixes:
         with pytest.raises(RuntimeError, match="without active session"):
             _ = listener._tool_calling._sm_state
 
-        tl = ToolLoopState(
-            round_num=0,
-            pending_tools=[],
-            max_rounds=1,
-            async_tools=frozenset(),
-        )
+        tl = ToolLoopState(round_num=0, pending_tools=[], max_rounds=1, async_tools=frozenset())
         listener._tool_calling._sm_state = tl
         assert listener.sidebar_state.tool_loop is tl
         assert listener._tool_calling._sm_state.round_num == 0
@@ -2696,13 +2441,7 @@ class TestJ02Regression:
         listener._set_status = MagicMock()
         listener._record_gesture = RecordGesture(sticky=True)
 
-        sticky_effect = UpdateUIEffect(
-            send_enabled=True,
-            stop_enabled=True,
-            send_label="Stop Rec",
-            status_text="Recording audio...",
-            recording_status=True,
-        )
+        sticky_effect = UpdateUIEffect(send_enabled=True, stop_enabled=True, send_label="Stop Rec", status_text="Recording audio...", recording_status=True)
         listener._interpret_effect(sticky_effect)
         listener._set_status.assert_called_with(hands_free_status_text())
 
@@ -2759,10 +2498,12 @@ class TestJ02Regression:
         listener.session = MagicMock()
         listener.session.messages = []
 
-        with patch("plugin.chatbot.dialogs.get_control_text", return_value="Draft message"), \
-             patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text, \
-             patch.object(listener, "_require_send_document", return_value=(MagicMock(), "writer")), \
-             patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", side_effect=RuntimeError("boom")):
+        with (
+            patch("plugin.chatbot.dialogs.get_control_text", return_value="Draft message"),
+            patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text,
+            patch.object(listener, "_require_send_document", return_value=(MagicMock(), "writer")),
+            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", side_effect=RuntimeError("boom")),
+        ):
             with pytest.raises(RuntimeError, match="boom"):
                 listener._do_send()
             mock_set_text.assert_any_call(listener.query_control, "Draft message")
@@ -2781,9 +2522,6 @@ class TestJ02Regression:
         bus1.unsubscribe.assert_called_once_with("evt1", h1)
         bus2.unsubscribe.assert_called_once_with("evt2", h2)
         assert len(listener._subscriptions) == 0
-
-
-
 
 
 @pytest.mark.parametrize("in_tool_loop", [False, True], ids=["idle", "during_tool_loop"])
@@ -2857,24 +2595,9 @@ from plugin.framework.deal_shim import DEAL_MAX_HTML_CHUNK
 @pytest.mark.parametrize(
     "chunks, role, expected",
     [
-        pytest.param(
-            ["Hello <st", "rong>World</str", "ong>!"],
-            "assistant",
-            "Current: Hello World!",
-            id="streaming_split_tags",
-        ),
-        pytest.param(
-            ["<p>Hello</p>"],
-            "user",
-            "Current: Hello",
-            id="direct_non_assistant_html",
-        ),
-        pytest.param(
-            ["<p>" + ("y" * (DEAL_MAX_HTML_CHUNK + 1)) + "</p>"],
-            "assistant",
-            "Current: " + ("y" * (DEAL_MAX_HTML_CHUNK + 1)),
-            id="long_assistant_chunk_over_deal_limit",
-        ),
+        pytest.param(["Hello <st", "rong>World</str", "ong>!"], "assistant", "Current: Hello World!", id="streaming_split_tags"),
+        pytest.param(["<p>Hello</p>"], "user", "Current: Hello", id="direct_non_assistant_html"),
+        pytest.param(["<p>" + ("y" * (DEAL_MAX_HTML_CHUNK + 1)) + "</p>"], "assistant", "Current: " + ("y" * (DEAL_MAX_HTML_CHUNK + 1)), id="long_assistant_chunk_over_deal_limit"),
     ],
 )
 def test_append_response_plain_text_strips_tags(chunks, role, expected):
@@ -2913,21 +2636,10 @@ def _make_do_send_listener() -> SimpleNamespace:
     query_control = MagicMock()
     query_control.getModel.return_value = True
 
-    send_handlers = SimpleNamespace(
-        _run_specialized=MagicMock(),
-        _do_send_direct_image=MagicMock(),
-        _do_send_via_agent_backend=MagicMock(),
-    )
-    tool_calling = SimpleNamespace(
-        _do_send_chat_with_tools=MagicMock(),
-    )
+    send_handlers = SimpleNamespace(_run_specialized=MagicMock(), _do_send_direct_image=MagicMock(), _do_send_via_agent_backend=MagicMock())
+    tool_calling = SimpleNamespace(_do_send_chat_with_tools=MagicMock())
 
-    send_initial = SendButtonState(
-        mode=SendMode.IDLE,
-        has_text=False,
-        has_audio=False,
-        audio_supported=True,
-    )
+    send_initial = SendButtonState(mode=SendMode.IDLE, has_text=False, has_audio=False, audio_supported=True)
     sidebar_state = SidebarCompositeState(send=send_initial, tool_loop=None)
 
     listener = SimpleNamespace(
@@ -2980,10 +2692,7 @@ def _patch_do_send(listener, *, sidebar_mode: str):
         patch("plugin.framework.config.get_config", return_value=None),
         patch("plugin.acp.registry.normalize_backend_id", return_value="builtin"),
         patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"),
-        patch(
-            "plugin.chatbot.panel.mode_from_selector_with_flags",
-            return_value=sidebar_mode,
-        ),
+        patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=sidebar_mode),
     )
 
 
@@ -3032,9 +2741,7 @@ def test_do_send_chat_even_when_user_memory_missing():
 
     listener = _make_do_send_listener()
     patches = _patch_do_send(listener, sidebar_mode=CHAT_MODE_CHAT)
-    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patch(
-        "plugin.chatbot.memory.MemoryStore"
-    ) as mock_store:
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patch("plugin.chatbot.memory.MemoryStore") as mock_store:
         mock_store.return_value.read.return_value = ""
         SendButtonListener._do_send(listener)
 
@@ -3062,9 +2769,7 @@ def test_do_send_agent_backend_exception_does_not_start_builtin():
     listener = _make_do_send_listener()
     listener._send_handlers._do_send_via_agent_backend.side_effect = RuntimeError("acp down")
     patches = _patch_do_send(listener, sidebar_mode=CHAT_MODE_CHAT)
-    with patches[0], patches[1], patches[2], patches[3], patch(
-        "plugin.acp.registry.normalize_backend_id", return_value="hermes"
-    ), patches[5], patches[6]:
+    with patches[0], patches[1], patches[2], patches[3], patch("plugin.acp.registry.normalize_backend_id", return_value="hermes"), patches[5], patches[6]:
         SendButtonListener._do_send(listener)
 
     listener._send_handlers._do_send_via_agent_backend.assert_called_once()
@@ -3082,9 +2787,7 @@ def test_do_send_agent_backend_lookup_exception_does_not_start_builtin():
 
     listener = _make_do_send_listener()
     patches = _patch_do_send(listener, sidebar_mode=CHAT_MODE_CHAT)
-    with patches[0], patches[1], patches[2], patch(
-        "plugin.framework.config.get_config", side_effect=RuntimeError("config boom")
-    ), patches[4], patches[5], patches[6]:
+    with patches[0], patches[1], patches[2], patch("plugin.framework.config.get_config", side_effect=RuntimeError("config boom")), patches[4], patches[5], patches[6]:
         SendButtonListener._do_send(listener)
 
     listener._send_handlers._do_send_via_agent_backend.assert_not_called()
@@ -3100,9 +2803,7 @@ def test_do_send_agent_backend_success_skips_builtin():
 
     listener = _make_do_send_listener()
     patches = _patch_do_send(listener, sidebar_mode=CHAT_MODE_CHAT)
-    with patches[0], patches[1], patches[2], patches[3], patch(
-        "plugin.acp.registry.normalize_backend_id", return_value="hermes"
-    ), patches[5], patches[6]:
+    with patches[0], patches[1], patches[2], patches[3], patch("plugin.acp.registry.normalize_backend_id", return_value="hermes"), patches[5], patches[6]:
         SendButtonListener._do_send(listener)
 
     listener._send_handlers._do_send_via_agent_backend.assert_called_once()

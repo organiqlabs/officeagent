@@ -23,10 +23,7 @@ def ctx():
 
 def test_detect_languages_happy_path(ctx) -> None:
     worker_result = {"languages": ["fr-FR", None]}
-    with (
-        patch("plugin.writer.locale.langdetect_service.embeddings_worker_timeout_sec", return_value=long_trusted_worker_timeout_sec()),
-        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", return_value=worker_result),
-    ):
+    with patch("plugin.writer.locale.langdetect_service.embeddings_worker_timeout_sec", return_value=long_trusted_worker_timeout_sec()), patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", return_value=worker_result):
         out = detect_languages(ctx, ["Bonjour.", ""])
 
     assert out == ["fr-FR", None]
@@ -35,10 +32,7 @@ def test_detect_languages_happy_path(ctx) -> None:
 def test_detect_languages_worker_error(ctx) -> None:
     with (
         patch("plugin.writer.locale.langdetect_service.embeddings_worker_timeout_sec", return_value=long_trusted_worker_timeout_sec()),
-        patch(
-            "plugin.writer.locale.langdetect_service.run_trusted_worker_action",
-            side_effect=ToolExecutionError("Embeddings venv not configured", code="LANGDETECT_ERROR"),
-        ),
+        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError("Embeddings venv not configured", code="LANGDETECT_ERROR")),
         pytest.raises(ToolExecutionError, match="Embeddings venv not configured"),
     ):
         detect_languages(ctx, ["Hi"])
@@ -56,10 +50,7 @@ def test_detect_languages_mismatched_batch(ctx) -> None:
 
 def test_detect_languages_already_contains_pip_install(ctx) -> None:
     msg = f"Missing langdetect package. Install with: {EMBEDDINGS_VENV_PIP_INSTALL}"
-    with (
-        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError(msg, code="LANGDETECT_ERROR")),
-        pytest.raises(ToolExecutionError) as exc_info,
-    ):
+    with patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError(msg, code="LANGDETECT_ERROR")), pytest.raises(ToolExecutionError) as exc_info:
         detect_languages(ctx, ["Hi"])
     err_msg = str(exc_info.value)
     assert err_msg.count(EMBEDDINGS_VENV_PIP_INSTALL) == 1
@@ -67,10 +58,7 @@ def test_detect_languages_already_contains_pip_install(ctx) -> None:
 
 
 def test_detect_languages_venv_not_configured_appends_hint(ctx) -> None:
-    with (
-        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError("Embeddings venv not configured", code="LANGDETECT_ERROR")),
-        pytest.raises(ToolExecutionError) as exc_info,
-    ):
+    with patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError("Embeddings venv not configured", code="LANGDETECT_ERROR")), pytest.raises(ToolExecutionError) as exc_info:
         detect_languages(ctx, ["Hi"])
     err_msg = str(exc_info.value)
     assert err_msg.startswith("Embeddings venv not configured")
@@ -79,10 +67,7 @@ def test_detect_languages_venv_not_configured_appends_hint(ctx) -> None:
 
 
 def test_detect_languages_unrelated_error_no_hint(ctx) -> None:
-    with (
-        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError("timeout talking to worker", code="LANGDETECT_ERROR")),
-        pytest.raises(ToolExecutionError) as exc_info,
-    ):
+    with patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", side_effect=ToolExecutionError("timeout talking to worker", code="LANGDETECT_ERROR")), pytest.raises(ToolExecutionError) as exc_info:
         detect_languages(ctx, ["Hi"])
     err_msg = str(exc_info.value)
     assert err_msg == "timeout talking to worker"
@@ -90,8 +75,5 @@ def test_detect_languages_unrelated_error_no_hint(ctx) -> None:
 
 
 def test_detect_languages_malformed_result(ctx) -> None:
-    with (
-        patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", return_value={"languages": "fr-FR"}),
-        pytest.raises(ToolExecutionError, match="malformed"),
-    ):
+    with patch("plugin.writer.locale.langdetect_service.run_trusted_worker_action", return_value={"languages": "fr-FR"}), pytest.raises(ToolExecutionError, match="malformed"):
         detect_languages(ctx, ["Hi"])

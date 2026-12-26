@@ -21,22 +21,7 @@ def _impress_doc() -> MagicMock:
     return doc
 
 
-_SLIDE_SPECIALIZED_NAMES = frozenset(
-    {
-        "slide_get_notes",
-        "slide_set_notes",
-        "slide_get_transition",
-        "slide_set_transition",
-        "slide_get_layout",
-        "slide_set_layout",
-        "slide_list_masters",
-        "slide_get_master",
-        "slide_set_master",
-        "page_comment_list",
-        "page_comment_add",
-        "page_comment_delete",
-    }
-)
+_SLIDE_SPECIALIZED_NAMES = frozenset({"slide_get_notes", "slide_set_notes", "slide_get_transition", "slide_set_transition", "slide_get_layout", "slide_set_layout", "slide_list_masters", "slide_get_master", "slide_set_master", "page_comment_list", "page_comment_add", "page_comment_delete"})
 
 
 _IMPRESS_DESIGN_CORE = frozenset({"design_list", "design_apply"})
@@ -57,35 +42,13 @@ def test_impress_default_tool_schemas_exclude_slide_specialized_apis() -> None:
     ("domain", "expected_subset"),
     [
         ("speaker_notes", {"slide_get_notes", "slide_set_notes"}),
-        (
-            "slide_transitions",
-            {
-                "slide_get_transition",
-                "slide_set_transition",
-            },
-        ),
-        (
-            "slide_layouts",
-            {
-                "slide_get_layout",
-                "slide_set_layout",
-            },
-        ),
+        ("slide_transitions", {"slide_get_transition", "slide_set_transition"}),
+        ("slide_layouts", {"slide_get_layout", "slide_set_layout"}),
         ("slide_masters", {"slide_list_masters", "slide_get_master", "slide_set_master"}),
-        (
-            "page_comments",
-            {
-                "page_comment_list",
-                "page_comment_add",
-                "page_comment_delete",
-            },
-        ),
+        ("page_comments", {"page_comment_list", "page_comment_add", "page_comment_delete"}),
         ("tables", {"table_insert", "table_list", "table_get_cells", "table_set_cell", "table_manage_structure", "table_delete"}),
         ("images", {"image_insert", "image_list", "image_delete", "image_generate"}),
-        (
-            "shapes",
-            {"shape_align", "shape_distribute", "shape_create_diagram", "shape_fill_fields"},
-        ),
+        ("shapes", {"shape_align", "shape_distribute", "shape_create_diagram", "shape_fill_fields"}),
     ],
 )
 def test_impress_active_domain_includes_slide_specialized_tools(domain: str, expected_subset: set[str]) -> None:

@@ -118,12 +118,7 @@ def find_cli_in_tree(root: str) -> str | None:
 
 def find_fizzbee_binary() -> str | None:
     """Check if a real FizzBee CLI is on PATH or in the venv."""
-    candidates = [
-        os.path.join(get_venv_bin_dir(), "fizz"),
-        os.path.join(get_venv_bin_dir(), "fizzbee"),
-        os.path.join(get_venv_bin_dir(), "fizz.exe"),
-        os.path.join(get_venv_bin_dir(), "fizzbee.exe"),
-    ]
+    candidates = [os.path.join(get_venv_bin_dir(), "fizz"), os.path.join(get_venv_bin_dir(), "fizzbee"), os.path.join(get_venv_bin_dir(), "fizz.exe"), os.path.join(get_venv_bin_dir(), "fizzbee.exe")]
     which = shutil.which("fizz") or shutil.which("fizzbee")
     if which:
         candidates.append(which)

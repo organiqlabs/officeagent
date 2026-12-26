@@ -240,7 +240,6 @@ def test_empty_source_does_not_touch_the_target(monkeypatch):
     assert target_pages[0].shapes == ["USER"]
 
 
-
 class _Shape:
     def __init__(self, shape_type: str, text: str = "") -> None:
         self.shape_type = shape_type
@@ -333,6 +332,7 @@ def test_copy_page_notes_reraises_dispose():
     with pytest.raises(DocumentDisposedError):
         _copy_page_notes(source, _DeadPage())
 
+
 def test_copy_page_notes_skips_non_dispose_exceptions() -> None:
     source = _Page([_Shape(_NOTES, "Real")])
 
@@ -350,10 +350,7 @@ def test_copy_page_notes_skips_non_dispose_exceptions() -> None:
 def test_copy_shapes_to_page_reimports_graphics_with_context():
     live = object()
     owned = object()
-    source = FakeShape(
-        "com.sun.star.drawing.GraphicObjectShape",
-        {"Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"},
-    )
+    source = FakeShape("com.sun.star.drawing.GraphicObjectShape", {"Graphic": live, "GraphicURL": "vnd.sun.star.GraphicObject:hidden-pool"})
     dest = FakeShape("com.sun.star.drawing.GraphicObjectShape")
     doc = MagicMock()
     doc.createInstance.return_value = dest
@@ -410,20 +407,8 @@ def test_copy_shapes_to_page_empty_group_removes_clone_and_skips(monkeypatch):
     target_page = FakePage()
 
     results = [
-        ClonedShape(
-            shape=clone1,
-            shape_type="com.sun.star.drawing.GroupShape",
-            graphic_shapes=0,
-            graphic_reimports=0,
-            empty_group_message="Empty group",
-        ),
-        ClonedShape(
-            shape=clone2,
-            shape_type="com.sun.star.drawing.RectangleShape",
-            graphic_shapes=0,
-            graphic_reimports=0,
-            empty_group_message=None,
-        ),
+        ClonedShape(shape=clone1, shape_type="com.sun.star.drawing.GroupShape", graphic_shapes=0, graphic_reimports=0, empty_group_message="Empty group"),
+        ClonedShape(shape=clone2, shape_type="com.sun.star.drawing.RectangleShape", graphic_shapes=0, graphic_reimports=0, empty_group_message=None),
     ]
 
     def mock_clone(tdoc, tpage, src, **kwargs):
@@ -446,13 +431,7 @@ def test_copy_shapes_to_page_empty_group_remove_fails_returns_zero(monkeypatch):
     target_page = MagicMock()
     target_page.remove.side_effect = RuntimeError("cannot remove")
 
-    res = ClonedShape(
-        shape=clone1,
-        shape_type="com.sun.star.drawing.GroupShape",
-        graphic_shapes=0,
-        graphic_reimports=0,
-        empty_group_message="Empty group",
-    )
+    res = ClonedShape(shape=clone1, shape_type="com.sun.star.drawing.GroupShape", graphic_shapes=0, graphic_reimports=0, empty_group_message="Empty group")
     monkeypatch.setattr(uno_pptx_import, "clone_shape", lambda *a, **kw: res)
 
     src_page = FakePage([FakeShape("s1")])
@@ -514,11 +493,7 @@ def test_load_pptx_is_read_only_and_drops_url(monkeypatch, tmp_path: Path) -> No
             return _FakeModel(url)
 
     monkeypatch.setattr(uno_pptx_import, "get_desktop", lambda _ctx: _FakeDesktop())
-    monkeypatch.setattr(
-        uno_pptx_import,
-        "create_property_value",
-        lambda name, value: SimpleNamespace(Name=name, Value=value),
-    )
+    monkeypatch.setattr(uno_pptx_import, "create_property_value", lambda name, value: SimpleNamespace(Name=name, Value=value))
 
     doc = uno_pptx_import.load_pptx_as_impress_doc(MagicMock(), pptx)
     assert doc is not None
@@ -537,11 +512,7 @@ def test_load_pptx_returns_none_when_load_returns_none(monkeypatch, tmp_path: Pa
             return None
 
     monkeypatch.setattr(uno_pptx_import, "get_desktop", lambda _ctx: _FakeDesktop())
-    monkeypatch.setattr(
-        uno_pptx_import,
-        "create_property_value",
-        lambda name, value: SimpleNamespace(Name=name, Value=value),
-    )
+    monkeypatch.setattr(uno_pptx_import, "create_property_value", lambda name, value: SimpleNamespace(Name=name, Value=value))
 
     assert uno_pptx_import.load_pptx_as_impress_doc(MagicMock(), pptx) is None
 
@@ -619,11 +590,7 @@ def test_import_pptx_slide_to_odp_closes_target_on_failure(monkeypatch, tmp_path
 
     monkeypatch.setattr(uno_pptx_import, "get_desktop", lambda _ctx: desktop)
     monkeypatch.setattr(uno_pptx_import, "load_pptx_as_impress_doc", lambda _ctx, _path: source_doc)
-    monkeypatch.setattr(
-        scratch_writer,
-        "create_property_value",
-        lambda name, value: SimpleNamespace(Name=name, Value=value),
-    )
+    monkeypatch.setattr(scratch_writer, "create_property_value", lambda name, value: SimpleNamespace(Name=name, Value=value))
 
     def fake_import(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
         if failure_mode == "copy_raises":
@@ -673,11 +640,7 @@ def test_import_pptx_slide_to_odp_returns_open_registered_target(monkeypatch, tm
 
     monkeypatch.setattr(uno_pptx_import, "get_desktop", lambda _ctx: desktop)
     monkeypatch.setattr(uno_pptx_import, "load_pptx_as_impress_doc", lambda _ctx, _path: source_doc)
-    monkeypatch.setattr(
-        scratch_writer,
-        "create_property_value",
-        lambda name, value: SimpleNamespace(Name=name, Value=value),
-    )
+    monkeypatch.setattr(scratch_writer, "create_property_value", lambda name, value: SimpleNamespace(Name=name, Value=value))
     monkeypatch.setattr(uno_pptx_import, "_import_slides_from_source", lambda *_a, **_kw: {"status": "ok"})
 
     imported = import_pptx_slide_to_odp(MagicMock(), tmp_path / "in.pptx", 0, tmp_path / "out.odp")

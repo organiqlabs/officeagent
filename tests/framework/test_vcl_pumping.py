@@ -318,10 +318,7 @@ def test_wait_while_pumping_off_main_posts_instead_of_pe2i():
             done.set()
 
         def _waiter() -> None:
-            with (
-                patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i),
-                patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-            ):
+            with patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i), patch("plugin.framework.queue_executor.main.post", side_effect=_post):
                 result["ok"] = wait_while_pumping(done, MagicMock(), timeout=1.0, poll_sec=0.01)
 
         _run_off_main(_waiter)
@@ -361,10 +358,7 @@ def test_wait_while_pumping_off_main_post_fallback_skips_pe2i():
             done.set()
 
         def _waiter() -> None:
-            with (
-                patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i),
-                patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-            ):
+            with patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i), patch("plugin.framework.queue_executor.main.post", side_effect=_post):
                 result["ok"] = wait_while_pumping(done, MagicMock(), timeout=1.0, poll_sec=0.01)
 
         _run_off_main(_waiter)
@@ -397,10 +391,7 @@ def test_post_secondary_idle_coalesces_and_passes_none_scope():
             return True
 
         def _worker() -> None:
-            with (
-                patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i),
-                patch("plugin.framework.queue_executor.main.post", side_effect=_post),
-            ):
+            with patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=_pe2i), patch("plugin.framework.queue_executor.main.post", side_effect=_post):
                 _post_secondary_idle(MagicMock())
                 _post_secondary_idle(MagicMock())
 
@@ -544,11 +535,7 @@ def test_post_secondary_idle_pump_raises_clears_flag():
     def _worker() -> None:
         from plugin.framework.queue_executor import main
 
-        with (
-            patch.object(main, "is_current", return_value=True),
-            patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=RuntimeError("PE2I error")),
-            patch.object(main, "post", side_effect=_post),
-        ):
+        with patch.object(main, "is_current", return_value=True), patch("plugin.framework.vcl_pumping.process_events_to_idle", side_effect=RuntimeError("PE2I error")), patch.object(main, "post", side_effect=_post):
             _post_secondary_idle(MagicMock())
             assert len(posts) == 1
             pump_fn = posts[0]

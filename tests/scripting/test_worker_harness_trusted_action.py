@@ -19,12 +19,7 @@ from plugin.scripting.venv.worker_harness import _handle_request
 
 
 def test_handle_request_run_trusted_action_unknown_domain() -> None:
-    res = _handle_request(
-        {
-            "action": "run_trusted_action",
-            "data": {"domain": "missing_domain", "helper": "demo"},
-        }
-    )
+    res = _handle_request({"action": "run_trusted_action", "data": {"domain": "missing_domain", "helper": "demo"}})
     assert res is not None
     assert res["status"] == "error"
     assert "Unknown trusted action domain" in res["message"]
@@ -32,46 +27,15 @@ def test_handle_request_run_trusted_action_unknown_domain() -> None:
 
 @patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", return_value={"status": "ok", "helper": "describe_data"})
 def test_handle_request_run_trusted_action_analysis(mock_dispatch) -> None:
-    res = _handle_request(
-        {
-            "action": "run_trusted_action",
-            "data": {
-                "domain": "analysis",
-                "helper": "describe_data",
-                "params": {},
-                "data_range": "A1:B2",
-                "context": {},
-            },
-        }
-    )
+    res = _handle_request({"action": "run_trusted_action", "data": {"domain": "analysis", "helper": "describe_data", "params": {}, "data_range": "A1:B2", "context": {}}})
     assert res == {"status": "ok", "result": {"status": "ok", "helper": "describe_data"}}
     mock_dispatch.assert_called_once()
 
 
-@patch(
-    "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-    return_value={"mode": "cold", "indexed_paragraphs": 1},
-)
+@patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted", return_value={"mode": "cold", "indexed_paragraphs": 1})
 def test_handle_request_maintain_heartbeat_without_stub_code(mock_dispatch) -> None:
     stdout = BytesIO()
-    res = _handle_request(
-        {
-            "id": "hb-1",
-            "action": "run_trusted_action",
-            "allow_heartbeat": True,
-            "data": {
-                "domain": "embeddings_index",
-                "helper": "maintain_folder_index",
-                "params": {
-                    "listing_root": "/tmp/folder",
-                    "model": "demo-model",
-                    "mode": "auto",
-                    "search_mode": "hybrid",
-                },
-            },
-        },
-        stdout=stdout,
-    )
+    res = _handle_request({"id": "hb-1", "action": "run_trusted_action", "allow_heartbeat": True, "data": {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {"listing_root": "/tmp/folder", "model": "demo-model", "mode": "auto", "search_mode": "hybrid"}}}, stdout=stdout)
     assert res is None
     mock_dispatch.assert_called_once()
     assert mock_dispatch.call_args.kwargs.get("heartbeat_fn") is not None
@@ -84,15 +48,7 @@ def _run_heartbeat_frame_request(req_id: str, data: dict) -> tuple[dict, BytesIO
     from plugin.scripting.venv_worker import parse_worker_stdout_frame
 
     stdout = BytesIO()
-    res = _handle_request(
-        {
-            "id": req_id,
-            "action": "run_trusted_action",
-            "allow_heartbeat": True,
-            "data": data,
-        },
-        stdout=stdout,
-    )
+    res = _handle_request({"id": req_id, "action": "run_trusted_action", "allow_heartbeat": True, "data": data}, stdout=stdout)
     assert res is None
     stdout.seek(0)
     raw = read_frame_payload(stdout, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
@@ -100,33 +56,14 @@ def _run_heartbeat_frame_request(req_id: str, data: dict) -> tuple[dict, BytesIO
     return parse_worker_stdout_frame(raw), stdout
 
 
-@pytest.mark.parametrize(
-    ("bad_result", "expected_msg_substr"),
-    [
-        ({"large": "x" * 17_000_000}, "maximum payload size"),
-        ({"bad": lambda: None}, None),
-    ],
-    ids=["oversized", "unpicklable"],
-)
-def test_main_trusted_action_heartbeat_bad_result_writes_error_frame_and_continues(
-    monkeypatch,
-    bad_result: dict,
-    expected_msg_substr: str | None,
-) -> None:
+@pytest.mark.parametrize(("bad_result", "expected_msg_substr"), [({"large": "x" * 17_000_000}, "maximum payload size"), ({"bad": lambda: None}, None)], ids=["oversized", "unpicklable"])
+def test_main_trusted_action_heartbeat_bad_result_writes_error_frame_and_continues(monkeypatch, bad_result: dict, expected_msg_substr: str | None) -> None:
     def _fail_exit(_code: int) -> None:
         raise AssertionError("os._exit should not be called")
 
     stdin = BytesIO()
     for req_id in ("r1", "r2"):
-        write_pickle_frame(
-            stdin,
-            {
-                "id": req_id,
-                "action": "run_trusted_action",
-                "allow_heartbeat": True,
-                "data": {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {}},
-            },
-        )
+        write_pickle_frame(stdin, {"id": req_id, "action": "run_trusted_action", "allow_heartbeat": True, "data": {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {}}})
     stdin.seek(0)
     stdout = BytesIO()
 
@@ -137,10 +74,7 @@ def test_main_trusted_action_heartbeat_bad_result_writes_error_frame_and_continu
     monkeypatch.setattr(os, "_exit", _fail_exit)
 
     try:
-        with patch(
-            "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-            side_effect=[bad_result, {"ok": 1}],
-        ):
+        with patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted", side_effect=[bad_result, {"ok": 1}]):
             worker_harness.main()
     finally:
         set_process_role(None)
@@ -163,15 +97,9 @@ def test_main_trusted_action_heartbeat_bad_result_writes_error_frame_and_continu
     assert r2_terminal["result"] == {"ok": 1}
 
 
-@patch(
-    "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-    side_effect=RuntimeError("Index corrupt"),
-)
+@patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted", side_effect=RuntimeError("Index corrupt"))
 def test_handle_request_trusted_action_heartbeat_exception_writes_error_frame(mock_dispatch) -> None:
-    frame, _stdout = _run_heartbeat_frame_request(
-        "hb-err",
-        {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {}},
-    )
+    frame, _stdout = _run_heartbeat_frame_request("hb-err", {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {}})
     assert frame["id"] == "hb-err"
     assert frame["frame_type"] == "result"
     assert frame["status"] == "error"
@@ -227,6 +155,7 @@ def test_system_exit_during_request_writes_terminal_frame(monkeypatch) -> None:
 
     monkeypatch.setattr(worker_harness, "die_with_parent", lambda: None)
     monkeypatch.setattr(worker_harness, "_init_logging", lambda: None)
+
     def _fail_exit(code: int) -> None:
         raise AssertionError(f"Unexpected os._exit({code})")
 
@@ -256,17 +185,11 @@ def test_system_exit_during_request_writes_terminal_frame(monkeypatch) -> None:
     assert "SystemExit" in terminal.get("traceback", "")
 
 
-@patch(
-    "plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain",
-    return_value={"helper": "describe_data"},
-)
+@patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", return_value={"helper": "describe_data"})
 def test_allow_heartbeat_frames_non_heartbeat_success(mock_dispatch) -> None:
     from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, read_frame_payload
 
-    frame, stdout = _run_heartbeat_frame_request(
-        "plain-hb",
-        {"domain": "analysis", "helper": "describe_data", "params": {}},
-    )
+    frame, stdout = _run_heartbeat_frame_request("plain-hb", {"domain": "analysis", "helper": "describe_data", "params": {}})
     mock_dispatch.assert_called_once()
     assert "heartbeat_fn" not in mock_dispatch.call_args.kwargs
     assert frame["frame_type"] == "result"
@@ -276,15 +199,9 @@ def test_allow_heartbeat_frames_non_heartbeat_success(mock_dispatch) -> None:
     assert read_frame_payload(stdout, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES) is None
 
 
-@patch(
-    "plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain",
-    side_effect=RuntimeError("bad spec"),
-)
+@patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", side_effect=RuntimeError("bad spec"))
 def test_allow_heartbeat_frames_non_heartbeat_error(mock_dispatch) -> None:
-    frame, _stdout = _run_heartbeat_frame_request(
-        "plain-hb-err",
-        {"domain": "analysis", "helper": "describe_data", "params": {}},
-    )
+    frame, _stdout = _run_heartbeat_frame_request("plain-hb-err", {"domain": "analysis", "helper": "describe_data", "params": {}})
     assert frame["frame_type"] == "result"
     assert frame["status"] == "error"
     assert "bad spec" in frame["message"]
@@ -292,33 +209,16 @@ def test_allow_heartbeat_frames_non_heartbeat_error(mock_dispatch) -> None:
 
 
 def test_allow_heartbeat_frames_unknown_domain() -> None:
-    frame, _stdout = _run_heartbeat_frame_request(
-        "missing-hb",
-        {"domain": "missing_domain", "helper": "demo"},
-    )
+    frame, _stdout = _run_heartbeat_frame_request("missing-hb", {"domain": "missing_domain", "helper": "demo"})
     assert frame["status"] == "error"
     assert frame["frame_type"] == "result"
     assert "Unknown trusted action domain" in frame["message"]
 
 
-@patch(
-    "plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain",
-    return_value={"helper": "describe_data"},
-)
+@patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", return_value={"helper": "describe_data"})
 def test_stdout_without_allow_heartbeat_returns_dict(mock_dispatch) -> None:
     stdout = BytesIO()
-    res = _handle_request(
-        {
-            "id": "no-hb",
-            "action": "run_trusted_action",
-            "data": {
-                "domain": "analysis",
-                "helper": "describe_data",
-                "params": {},
-            },
-        },
-        stdout=stdout,
-    )
+    res = _handle_request({"id": "no-hb", "action": "run_trusted_action", "data": {"domain": "analysis", "helper": "describe_data", "params": {}}}, stdout=stdout)
     assert res == {"status": "ok", "result": {"helper": "describe_data"}}
     assert stdout.getvalue() == b""
 
@@ -351,14 +251,7 @@ def test_harness_library_import_does_not_claim_or_load_sandbox() -> None:
         "sys.exit(0)\n"
     )
 
-    proc = subprocess.run(
-        [sys.executable, "-c", child_code],
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    proc = subprocess.run([sys.executable, "-c", child_code], cwd=repo_root, env=env, capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, f"Child failed (stdout={proc.stdout}, stderr={proc.stderr})"
 
 
@@ -367,27 +260,9 @@ def test_heartbeat_result_id_beats_resp_id() -> None:
     from plugin.scripting.venv_worker import parse_worker_stdout_frame
 
     fake_err = {"id": "from-exception", "status": "error", "message": "boom", "traceback": "tb"}
-    with (
-        patch("plugin.scripting.venv.worker_harness.error_result", return_value=fake_err),
-        patch(
-            "plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted",
-            side_effect=RuntimeError("boom"),
-        ),
-    ):
+    with patch("plugin.scripting.venv.worker_harness.error_result", return_value=fake_err), patch("plugin.embeddings.venv.embeddings_index_dispatch.dispatch_trusted", side_effect=RuntimeError("boom")):
         stdout = BytesIO()
-        res = _handle_request(
-            {
-                "id": "req-1",
-                "action": "run_trusted_action",
-                "allow_heartbeat": True,
-                "data": {
-                    "domain": "embeddings_index",
-                    "helper": "maintain_folder_index",
-                    "params": {},
-                },
-            },
-            stdout=stdout,
-        )
+        res = _handle_request({"id": "req-1", "action": "run_trusted_action", "allow_heartbeat": True, "data": {"domain": "embeddings_index", "helper": "maintain_folder_index", "params": {}}}, stdout=stdout)
         assert res is None
         stdout.seek(0)
         raw = read_frame_payload(stdout, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
@@ -404,16 +279,7 @@ def test_action_execute_forwards_sandbox_policy() -> None:
     from plugin.scripting.venv_worker import ExecRequest
 
     policy = {"network": True, "files": True, "os": False, "extra_modules": "requests"}
-    fields = {
-        "code": "result = 42",
-        "session_id": "calc:x",
-        "init_script": "x = 1",
-        "init_session_id": "calc:x:init",
-        "init_script_hash": "h",
-        "sandbox_policy": policy,
-        "bindings": {"a": 1},
-        "timeout_sec": 15,
-    }
+    fields = {"code": "result = 42", "session_id": "calc:x", "init_script": "x = 1", "init_session_id": "calc:x:init", "init_script_hash": "h", "sandbox_policy": policy, "bindings": {"a": 1}, "timeout_sec": 15}
     req = ExecRequest(**fields).wire()
     with patch("plugin.scripting.venv.venv_sandbox.run_sandboxed_code", return_value={"status": "ok", "result": 42}) as mock_run:
         res = _action_execute(req)
@@ -424,21 +290,8 @@ def test_action_execute_forwards_sandbox_policy() -> None:
 
 def test_trusted_action_ignores_sandbox_policy() -> None:
     policy = {"network": True, "files": True, "os": True, "extra_modules": "all"}
-    req = {
-        "action": "run_trusted_action",
-        "sandbox_policy": policy,
-        "data": {
-            "domain": "analysis",
-            "helper": "describe_data",
-            "params": {},
-            "data_range": "A1:B2",
-            "context": {},
-        },
-    }
-    with (
-        patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", return_value={"status": "ok"}) as mock_dispatch,
-        patch("plugin.scripting.venv.venv_sandbox.run_sandboxed_code") as mock_run_code,
-    ):
+    req = {"action": "run_trusted_action", "sandbox_policy": policy, "data": {"domain": "analysis", "helper": "describe_data", "params": {}, "data_range": "A1:B2", "context": {}}}
+    with patch("plugin.scripting.venv.trusted_dispatch.dispatch_spec_domain", return_value={"status": "ok"}) as mock_dispatch, patch("plugin.scripting.venv.venv_sandbox.run_sandboxed_code") as mock_run_code:
         res = _handle_request(req)
         assert res == {"status": "ok", "result": {"status": "ok"}}
         mock_dispatch.assert_called_once()

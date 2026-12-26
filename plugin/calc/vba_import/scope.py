@@ -16,31 +16,7 @@ from enum import Enum
 from typing import TypeGuard, final
 
 from plugin.calc.vba_import.kinds import BUILTINS
-from plugin.calc.vba_import.nodes import (
-    Assign,
-    Branch,
-    Call,
-    CallStmt,
-    Case,
-    Declare,
-    Expr,
-    For,
-    ForEach,
-    GoTo,
-    Member,
-    Module,
-    Name,
-    NamedArg,
-    ObjectExpr,
-    OnError,
-    OtherStmt,
-    Procedure,
-    Stmt,
-    Variable,
-    children,
-    key,
-    statements,
-)
+from plugin.calc.vba_import.nodes import Assign, Branch, Call, CallStmt, Case, Declare, Expr, For, ForEach, GoTo, Member, Module, Name, NamedArg, ObjectExpr, OnError, OtherStmt, Procedure, Stmt, Variable, children, key, statements
 from plugin.calc.vba_import.parser import split_type_suffix
 from plugin.framework.i18n import _
 

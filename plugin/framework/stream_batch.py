@@ -247,6 +247,7 @@ class BatchingStreamQueue:
     # Convenience factories for append_callback / append_thinking_callback.
     def content_cb(self) -> Callable[[str], None]:
         """Return a callback suitable for append_callback=... that feeds through the batcher."""
+
         def cb(text: str) -> None:
             self.put((StreamQueueKind.CHUNK, text))
 
@@ -254,6 +255,7 @@ class BatchingStreamQueue:
 
     def thinking_cb(self) -> Callable[[str], None]:
         """Return a callback suitable for append_thinking_callback=..."""
+
         def cb(text: str) -> None:
             self.put((StreamQueueKind.THINKING, text))
 

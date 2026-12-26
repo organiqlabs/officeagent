@@ -19,11 +19,7 @@ def _no_live_doc_for_help(monkeypatch: pytest.MonkeyPatch) -> None:
 def alias_import_state():
     """Save and restore sys.meta_path and writeragent.* sys.modules entries."""
     prev_meta_path = list(sys.meta_path)
-    prev_wa = {
-        key: mod
-        for key, mod in sys.modules.items()
-        if key == "writeragent" or key.startswith("writeragent.")
-    }
+    prev_wa = {key: mod for key, mod in sys.modules.items() if key == "writeragent" or key.startswith("writeragent.")}
     try:
         yield prev_wa
     finally:

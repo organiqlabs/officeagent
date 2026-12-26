@@ -94,12 +94,7 @@ def _run_case(ctx: Any, tools: Any, services: Any, case: dict[str, Any]) -> dict
         raise AssertionError(case["url"])
     try:
         doc.getDocumentIndexes().getByIndex(0).update()
-        out: dict[str, Any] = {
-            "name": case["name"],
-            "pages": doc.getCurrentController().PageCount,
-            "redlines": doc.getRedlines().getCount(),
-            "timings": [],
-        }
+        out: dict[str, Any] = {"name": case["name"], "pages": doc.getCurrentController().PageCount, "redlines": doc.getRedlines().getCount(), "timings": []}
         tctx = ToolContext(doc=doc, ctx=ctx, doc_type="writer", services=services, caller="test")
         first_table = doc.getTextTables().getElementNames()[0]
         for label, tool, args in OPS:
@@ -113,15 +108,7 @@ def _run_case(ctx: Any, tools: Any, services: Any, case: dict[str, Any]) -> dict
                 seconds.append(time.perf_counter() - start)
                 if result.get("status") != "ok":
                     raise AssertionError("%s: %r" % (label, result))
-            out["timings"].append(
-                {
-                    "op": label,
-                    "first": round(seconds[0], 3),
-                    "median": round(statistics.median(seconds), 3),
-                    "count": result.get("count"),
-                    "warning": result.get("warning"),
-                }
-            )
+            out["timings"].append({"op": label, "first": round(seconds[0], 3), "median": round(statistics.median(seconds), 3), "count": result.get("count"), "warning": result.get("warning")})
         return out
     finally:
         close_scratch_document(doc)

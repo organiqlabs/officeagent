@@ -48,10 +48,7 @@ def resolve_cache_paths(path: Path) -> tuple[Path, Path | None, str | None]:
         return nested if nested.is_dir() else path, path, folder_corpus_key(str(path))
     if path.is_dir() and _looks_like_legacy_profile_hash_dir(path):
         return path, None, path.name
-    raise FileNotFoundError(
-        f"No {EMBEDDINGS_CACHE_DIRNAME}/ cache under {path} "
-        f"(expected {path / EMBEDDINGS_CACHE_DIRNAME} or pass the cache dir directly)"
-    )
+    raise FileNotFoundError(f"No {EMBEDDINGS_CACHE_DIRNAME}/ cache under {path} (expected {path / EMBEDDINGS_CACHE_DIRNAME} or pass the cache dir directly)")
 
 
 def _looks_like_legacy_profile_hash_dir(path: Path) -> bool:
@@ -107,17 +104,12 @@ def _print_file_index_state(corpus_db: Path) -> None:
     try:
         conn = sqlite3.connect(f"file:{corpus_db}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
-        tables = {
-            row[0]
-            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-        }
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         if "indexed_files" not in tables:
             print("  (no indexed_files table — delete writeragent_embeddings/ and rebuild)")
             conn.close()
             return
-        files = conn.execute(
-            "SELECT doc_url, file_mtime, last_indexed_at FROM indexed_files ORDER BY doc_url"
-        ).fetchall()
+        files = conn.execute("SELECT doc_url, file_mtime, last_indexed_at FROM indexed_files ORDER BY doc_url").fetchall()
         if not files:
             print("  (no indexed files recorded)")
             conn.close()
@@ -125,16 +117,9 @@ def _print_file_index_state(corpus_db: Path) -> None:
         print(f"  files: {len(files)}")
         for row in files:
             doc_url = str(row["doc_url"] or "")
-            para_row = conn.execute(
-                "SELECT COUNT(*) AS c FROM indexed_paragraphs WHERE doc_url = ?",
-                (doc_url,),
-            ).fetchone()
+            para_row = conn.execute("SELECT COUNT(*) AS c FROM indexed_paragraphs WHERE doc_url = ?", (doc_url,)).fetchone()
             para_count = int(para_row["c"] if para_row else 0)
-            print(
-                f"  - {doc_url}\n"
-                f"      paragraphs={para_count}  file_mtime={_fmt_ts(row['file_mtime'])}"
-                f"  last_indexed={_fmt_ts(row['last_indexed_at'])}"
-            )
+            print(f"  - {doc_url}\n      paragraphs={para_count}  file_mtime={_fmt_ts(row['file_mtime'])}  last_indexed={_fmt_ts(row['last_indexed_at'])}")
         conn.close()
     except sqlite3.Error as exc:
         print(f"  error: {exc}")
@@ -145,12 +130,7 @@ def _sqlite_table_names(conn: sqlite3.Connection) -> set[str]:
     return {str(row[0]) for row in rows}
 
 
-def _load_entries_from_corpus_db(
-    corpus_db: Path,
-    *,
-    doc_url_filter: str | None,
-    limit: int,
-) -> list[dict[str, Any]]:
+def _load_entries_from_corpus_db(corpus_db: Path, *, doc_url_filter: str | None, limit: int) -> list[dict[str, Any]]:
     if not corpus_db.is_file():
         return []
     conn = sqlite3.connect(f"file:{corpus_db}?mode=ro", uri=True)
@@ -173,30 +153,13 @@ def _load_entries_from_corpus_db(
         rows = conn.execute(sql, params).fetchall()
         entries: list[dict[str, Any]] = []
         for chunk_id, doc_url, para_index, char_start, char_end, content_hash, body in rows:
-            entries.append(
-                {
-                    "embedding_id": str(chunk_id),
-                    "metadata": {
-                        "doc_url": doc_url,
-                        "para_index": int(para_index or 0),
-                        "char_start": int(char_start or 0),
-                        "char_end": int(char_end or 0),
-                        "content_hash": str(content_hash or ""),
-                    },
-                    "document": str(body or ""),
-                }
-            )
+            entries.append({"embedding_id": str(chunk_id), "metadata": {"doc_url": doc_url, "para_index": int(para_index or 0), "char_start": int(char_start or 0), "char_end": int(char_end or 0), "content_hash": str(content_hash or "")}, "document": str(body or "")})
         return entries
     finally:
         conn.close()
 
 
-def _print_entries(
-    entries: list[dict[str, Any]],
-    *,
-    preview_chars: int,
-    source: str,
-) -> None:
+def _print_entries(entries: list[dict[str, Any]], *, preview_chars: int, source: str) -> None:
     print(f"Indexed chunks ({source}): showing {len(entries)}")
     if not entries:
         return
@@ -211,10 +174,7 @@ def _print_entries(
         content_hash = meta.get("content_hash", "")
         hash_preview = f"{content_hash[:12]}…" if content_hash else "?"
         chunk_bits = f" chunk={chunk_index}" if chunk_index is not None else ""
-        print(
-            f"id={entry.get('embedding_id')}  doc={doc_url}\n"
-            f"  para={para_index}  chars={char_start}-{char_end}{chunk_bits}  hash={hash_preview}"
-        )
+        print(f"id={entry.get('embedding_id')}  doc={doc_url}\n  para={para_index}  chars={char_start}-{char_end}{chunk_bits}  hash={hash_preview}")
         print(f"  text: {_preview(str(entry.get('document') or ''), preview_chars)}")
         print("-" * 72)
 
@@ -231,14 +191,7 @@ def _print_doc_url_counts(entries: list[dict[str, Any]]) -> None:
         print(f"  {count:4d}  {doc_url}")
 
 
-def dump_cache(
-    path: Path,
-    *,
-    preview_chars: int,
-    limit: int,
-    doc_url: str | None,
-    summary_only: bool,
-) -> int:
+def dump_cache(path: Path, *, preview_chars: int, limit: int, doc_url: str | None, summary_only: bool) -> int:
     cache_dir, listing_root, folder_key = resolve_cache_paths(path)
     corpus_db = cache_dir / CORPUS_DB_FILENAME
     meta_path = cache_dir / CORPUS_META_FILENAME
@@ -296,41 +249,15 @@ def dump_cache(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Dump OfficeAgent embeddings cache for a folder.")
-    parser.add_argument(
-        "directory",
-        help="Document folder or writeragent_embeddings cache directory",
-    )
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=50,
-        help="Max chunks to print (default: 50; 0 = summary only)",
-    )
-    parser.add_argument(
-        "--preview-chars",
-        type=int,
-        default=120,
-        help="Characters of chunk text to print (default: 120)",
-    )
-    parser.add_argument(
-        "--doc-url",
-        help="Only show chunks for this doc_url (exact match, e.g. file:///home/you/doc.odt)",
-    )
-    parser.add_argument(
-        "--summary-only",
-        action="store_true",
-        help="Print JSON/SQLite summary only (same as --limit 0)",
-    )
+    parser.add_argument("directory", help="Document folder or writeragent_embeddings cache directory")
+    parser.add_argument("--limit", type=int, default=50, help="Max chunks to print (default: 50; 0 = summary only)")
+    parser.add_argument("--preview-chars", type=int, default=120, help="Characters of chunk text to print (default: 120)")
+    parser.add_argument("--doc-url", help="Only show chunks for this doc_url (exact match, e.g. file:///home/you/doc.odt)")
+    parser.add_argument("--summary-only", action="store_true", help="Print JSON/SQLite summary only (same as --limit 0)")
     args = parser.parse_args(argv)
 
     try:
-        return dump_cache(
-            Path(args.directory),
-            preview_chars=max(1, args.preview_chars),
-            limit=0 if args.summary_only else max(0, args.limit),
-            doc_url=args.doc_url,
-            summary_only=args.summary_only,
-        )
+        return dump_cache(Path(args.directory), preview_chars=max(1, args.preview_chars), limit=0 if args.summary_only else max(0, args.limit), doc_url=args.doc_url, summary_only=args.summary_only)
     except FileNotFoundError as exc:
         print(str(exc), file=sys.stderr)
         return 1

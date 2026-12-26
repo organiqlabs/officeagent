@@ -11,16 +11,7 @@ import math
 from typing import Any
 
 from plugin.scripting.calc_range import dataframe_to_labeled_grid
-from plugin.scripting.payload_codec import (
-    PAYLOAD_IMAGE,
-    find_image_payloads,
-    host_unpack_data,
-    is_dataframe_payload,
-    is_image_payload,
-    is_multi_data,
-    is_ndarray,
-    is_split_grid,
-)
+from plugin.scripting.payload_codec import PAYLOAD_IMAGE, find_image_payloads, host_unpack_data, is_dataframe_payload, is_image_payload, is_multi_data, is_ndarray, is_split_grid
 
 
 def _finite_or_none(x: float) -> float | None:
@@ -105,10 +96,7 @@ def to_dumb_json_value(obj: Any, *, drop_image_ids: set[int] | None = None) -> A
         # The kit parses a result with comphelper parseJsonToInferredAny (anyjson.cxx
         # jsonResultToAny), which rejects a JSON object, so send the grid desktop spills
         # (calc_range.result_to_calc_grid): the header row, then the body.
-        return dataframe_to_labeled_grid(
-            obj["columns"],
-            to_dumb_json_value(obj["data"], drop_image_ids=drop_image_ids),
-        )
+        return dataframe_to_labeled_grid(obj["columns"], to_dumb_json_value(obj["data"], drop_image_ids=drop_image_ids))
     if isinstance(obj, dict):
         # Desktop may still leave nested envelopes. is_image_payload
         # already returned above, so this dict was not in the finder's

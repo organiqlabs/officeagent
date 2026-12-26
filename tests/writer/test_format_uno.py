@@ -23,6 +23,7 @@ from plugin.writer.search_find import find_text_ranges
 from tests.writer.doc_builders import body_paragraphs
 from tests.writer.roundtrip import roundtrip
 
+
 def _move_cursor_by_offset(cursor, offset, expand=False):
     """Move cursor by offset in chunks to handle UNO's short (16-bit) limitation."""
     remaining = offset
@@ -35,6 +36,7 @@ def _move_cursor_by_offset(cursor, offset, expand=False):
 def _get_document_content(doc, ctx, params):
     """Call real get_content tool; returns dict."""
     from plugin.app import get_tools
+
     scope = params.get("scope", "full")
     kwargs = {"scope": scope}
     if params.get("max_chars") is not None:
@@ -53,6 +55,7 @@ def _get_document_content(doc, ctx, params):
 def _apply_document_content(doc, ctx, params):
     """Call real apply_content tool; returns dict."""
     from plugin.app import get_tools
+
     content = params.get("content", "")
     if isinstance(content, list):
         content = "\n".join(str(x) for x in content)
@@ -145,10 +148,7 @@ def test_search_and_replace(ctx, doc):
 
     replacement = "<b>replaced</b>"
 
-    result = _apply_document_content(doc, ctx, {
-        "content": replacement,
-        "old_content": marker,
-    })
+    result = _apply_document_content(doc, ctx, {"content": replacement, "old_content": marker})
     full_text = _read_doc_text(doc)
     assert result.get("status") == "ok", f"search-and-replace failed: {result}"
     assert "replaced" in full_text, "'replaced' not found"
@@ -176,17 +176,14 @@ def test_find_text(ctx, doc):
     cursor.gotoEnd(False)
     text.insertString(cursor, "\n" + marker_find, False)
 
-    result = _find_text(doc, {
-        "search": marker_find,
-        "case_sensitive": True
-    })
+    result = _find_text(doc, {"search": marker_find, "case_sensitive": True})
     assert result.get("status") == "ok", f"find_text failed: {result}"
     ranges = result.get("ranges", [])
     assert len(ranges) == 1, f"Expected 1 match, got {len(ranges)}"
     r = ranges[0]
     from plugin.doc.text_helpers import read_visible_body
 
-    text_at_range = read_visible_body(doc)[0][r["start"]:r["end"]]
+    text_at_range = read_visible_body(doc)[0][r["start"] : r["end"]]
     assert text_at_range == marker_find, f"find_text mismatch. Expected '{marker_find}', got '{text_at_range}'"
 
 
@@ -200,15 +197,10 @@ def test_html_linebreak_preservation(ctx, doc):
     but that never writes a Writer document. This checks the apply round-trip.
     """
     plain_input = "Line 1\nLine 2\n\nParagraph 2"
-    result = _apply_document_content(doc, ctx, {
-        "content": plain_input,
-        "target": "full_document",
-    })
+    result = _apply_document_content(doc, ctx, {"content": plain_input, "target": "full_document"})
     assert result.get("status") == "ok", f"linebreak apply failed: {result}"
     full_text = _read_doc_text(doc)
-    assert "Line 1" in full_text and "Line 2" in full_text and "Paragraph 2" in full_text, (
-        f"HTML linebreak preservation failed: {full_text!r}"
-    )
+    assert "Line 1" in full_text and "Line 2" in full_text and "Paragraph 2" in full_text, f"HTML linebreak preservation failed: {full_text!r}"
 
 
 @native_test
@@ -224,10 +216,7 @@ def test_crlf_normalization(ctx, doc):
     marker_u = "UNIQUE_CRLF_TEST"
     payload = crlf_input + "\n" + marker_u
 
-    result = _apply_document_content(doc, ctx, {
-        "content": payload,
-        "target": "full_document",
-    })
+    result = _apply_document_content(doc, ctx, {"content": payload, "target": "full_document"})
     assert result.get("status") == "ok", f"crlf apply failed: {result}"
 
     res_find = _find_text(doc, {"search": marker_u})
@@ -240,13 +229,14 @@ def test_crlf_normalization(ctx, doc):
 
     from plugin.doc.text_helpers import read_visible_body
 
-    total_range_text = read_visible_body(doc)[0][r_start["start"]:r["end"]]
+    total_range_text = read_visible_body(doc)[0][r_start["start"] : r["end"]]
     expected_norm = "Line A\nLine B\nUNIQUE_CRLF_TEST"
     assert total_range_text == expected_norm, f"Expected {repr(expected_norm)}, got {repr(total_range_text)}"
 
 
 # Helper: create text with per-character background colors and return the range
 COLORS = [0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF]  # Red Green Blue Yellow Magenta
+
 
 def _create_colored_text(doc, chars):
     """Insert chars at end of doc, color each char, return an XTextCursor spanning them."""
@@ -338,11 +328,7 @@ def _letter_colors_from_range(doc, range_cursor):
     break while Linux emits ``\\n``. Filtering only ``\\n`` counted the
     CR as a letter (GHA 35466498641).
     """
-    return [
-        c
-        for ch, c in zip(_normalize(range_cursor.getString()), _get_char_colors(doc, range_cursor))
-        if ch not in "\r\n"
-    ]
+    return [c for ch, c in zip(_normalize(range_cursor.getString()), _get_char_colors(doc, range_cursor)) if ch not in "\r\n"]
 
 
 @native_test
@@ -378,9 +364,7 @@ def test_cross_paragraph_same_length_replacement_preserves_colors(ctx, doc):
     expected_para1_colors = [COLORS[i % len(COLORS)] for i in range(len(para1))]
     expected_para2_colors = [COLORS[(len(para1) + i) % len(COLORS)] for i in range(len(para2))]
     actual_setup = _letter_colors_from_range(doc, rng)
-    assert actual_setup == expected_para1_colors + expected_para2_colors, (
-        f"setup colors: expected {expected_para1_colors + expected_para2_colors} got {actual_setup}"
-    )
+    assert actual_setup == expected_para1_colors + expected_para2_colors, f"setup colors: expected {expected_para1_colors + expected_para2_colors} got {actual_setup}"
 
     new_text = "YELLO\nWORLD"
     assert len(new_text) == len(old_text)
@@ -401,13 +385,9 @@ def test_cross_paragraph_same_length_replacement_preserves_colors(ctx, doc):
     assert found_world, "WORLD not found after replace"
 
     actual_yello = _letter_colors_from_range(doc, found_yello)
-    assert actual_yello == expected_para1_colors, (
-        f"YELLO colors: expected {expected_para1_colors} got {actual_yello}"
-    )
+    assert actual_yello == expected_para1_colors, f"YELLO colors: expected {expected_para1_colors} got {actual_yello}"
     actual_world = _letter_colors_from_range(doc, found_world)
-    assert actual_world == expected_para2_colors, (
-        f"WORLD colors: expected {expected_para2_colors} got {actual_world}"
-    )
+    assert actual_world == expected_para2_colors, f"WORLD colors: expected {expected_para2_colors} got {actual_world}"
 
 
 @native_test
@@ -441,8 +421,11 @@ def test_longer_replacement_inherits_last_color(ctx, doc):
     assert actual_before == expected_setup, f"SETUP FAILED: expected {expected_setup} got {actual_before}"
 
     expected_colors = [
-        COLORS[0], COLORS[1], COLORS[2],  # overlap: inherit from A, B, C
-        COLORS[2], COLORS[2],             # extra chars: inherit from last (C = Blue)
+        COLORS[0],
+        COLORS[1],
+        COLORS[2],  # overlap: inherit from A, B, C
+        COLORS[2],
+        COLORS[2],  # extra chars: inherit from last (C = Blue)
     ]
     _replace_text_preserving_format(doc, rng, "MNOPQ", ctx)
     sd = doc.createSearchDescriptor()
@@ -582,31 +565,24 @@ def _check_colors_at_search(doc, search_str, expected_colors):
 @with_native_doc("writer")
 @roundtrip
 def test_apply_document_content_old_content_preserves_colors(ctx, doc):
-    word = "zBertPicklez"   # unique sentinel around the name
+    word = "zBertPicklez"  # unique sentinel around the name
     _insert_colored_word(doc, word)
     expected_colors = [COLORS[i % len(COLORS)] for i in range(len(word))]
 
-    result = _apply_document_content(doc, ctx, {
-        "content": "zBertTicklez",
-        "old_content": "zBertPicklez",
-    })
+    result = _apply_document_content(doc, ctx, {"content": "zBertTicklez", "old_content": "zBertPicklez"})
     assert result.get("status") == "ok", f"tool old_content failed: {result}"
     ok_flag, detail = _check_colors_at_search(doc, "zBertTicklez", expected_colors)
     assert ok_flag, f"colors not preserved: {detail}"
 
 
 # Frozen post-process fixture (same shape as prepare_html_for_lo_import output).
-_VISION_HTML_FIXTURE = (
-    '<h2 style="font-size: 14pt; font-weight: bold;color: #333;">SECTION HEADING</h2>'
-    '<p style="font-family: Arial, sans-serif; line-height: 1.6;">Body paragraph text.</p>'
-)
+_VISION_HTML_FIXTURE = '<h2 style="font-size: 14pt; font-weight: bold;color: #333;">SECTION HEADING</h2><p style="font-family: Arial, sans-serif; line-height: 1.6;">Body paragraph text.</p>'
 
 
 def _is_bold_char_weight(wv) -> bool:
     if wv is None:
         return False
     try:
-
         if wv == FontWeight.BOLD:
             return True
     except Exception:
@@ -651,9 +627,7 @@ def test_vision_html_insert_heading_bolder_and_larger_than_body(ctx, doc):
     assert body_weight is not None, "body paragraph not found after HTML import"
     assert _is_bold_char_weight(heading_weight), f"expected bold heading, CharWeight={heading_weight!r}"
     assert not _is_bold_char_weight(body_weight), f"expected normal body weight, CharWeight={body_weight!r}"
-    assert heading_height > body_height, (
-        f"expected heading CharHeight ({heading_height}) > body ({body_height})"
-    )
+    assert heading_height > body_height, f"expected heading CharHeight ({heading_height}) > body ({body_height})"
 
 
 def _first_para_portions(doc):
@@ -663,13 +637,7 @@ def _first_para_portions(doc):
     while enum_has_more(pe):
         p = pe.nextElement()
         if p.getPropertyValue("TextPortionType") == "Text" and p.getString():
-            out.append((
-                p.getString(),
-                float(p.getPropertyValue("CharWeight")),
-                str(p.getPropertyValue("CharStyleName") or ""),
-                str(p.getPropertyValue("HyperLinkURL") or ""),
-                getattr(p.getPropertyValue("CharPosture"), "value", str(p.getPropertyValue("CharPosture"))),
-            ))
+            out.append((p.getString(), float(p.getPropertyValue("CharWeight")), str(p.getPropertyValue("CharStyleName") or ""), str(p.getPropertyValue("HyperLinkURL") or ""), getattr(p.getPropertyValue("CharPosture"), "value", str(p.getPropertyValue("CharPosture")))))
     return out
 
 
@@ -698,9 +666,7 @@ def test_replace_keeps_run_formatting_uno(ctx, doc):
         text.insertString(cur, " bbb", False)
         _replace_word("Replace", new_word)
         portions = _first_para_portions(doc)
-        assert [(s, w) for s, w, _, _, _ in portions] == [
-            ("aaa ", 100.0), (new_word, 150.0), (" bbb", 100.0)
-        ], (new_word, portions)
+        assert [(s, w) for s, w, _, _, _ in portions] == [("aaa ", 100.0), (new_word, 150.0), (" bbb", 100.0)], (new_word, portions)
 
     # Char-style word at paragraph end
     text.setString("")
@@ -727,9 +693,7 @@ def test_replace_keeps_run_formatting_uno(ctx, doc):
         text.insertString(cur, " bbb", False)
         _replace_word("Replace", new_word)
         portions = _first_para_portions(doc)
-        assert [(s, url) for s, _, _, url, _ in portions] == [
-            ("aaa ", ""), (new_word, "https://example.com"), (" bbb", "")
-        ], (new_word, portions)
+        assert [(s, url) for s, _, _, url, _ in portions] == [("aaa ", ""), (new_word, "https://example.com"), (" bbb", "")], (new_word, portions)
 
     # Plain word between bold runs stays plain
     text.setString("")
@@ -743,9 +707,7 @@ def test_replace_keeps_run_formatting_uno(ctx, doc):
     text.insertString(cur, " bbb", False)
     _replace_word("Replace", "Swap")
     portions = _first_para_portions(doc)
-    assert [(s, w) for s, w, _, _, _ in portions] == [
-        ("aaa ", 150.0), ("Swap", 100.0), (" bbb", 150.0)
-    ], portions
+    assert [(s, w) for s, w, _, _, _ in portions] == [("aaa ", 150.0), ("Swap", 100.0), (" bbb", 150.0)], portions
 
     # Two runs bold + italic: Rep(bold) + lace(italic) -> Swap gives Swa(bold)/p(italic)
     text.setString("")
@@ -759,9 +721,7 @@ def test_replace_keeps_run_formatting_uno(ctx, doc):
     cur.setPropertyValue("CharPosture", SLANT_NONE)
     _replace_word("Replace", "Swap")
     portions = _first_para_portions(doc)
-    assert [(s, w, p) for s, w, _, _, p in portions] == [
-        ("Swa", 150.0, "NONE"), ("p", 100.0, "ITALIC")
-    ], portions
+    assert [(s, w, p) for s, w, _, _, p in portions] == [("Swa", 150.0, "NONE"), ("p", 100.0, "ITALIC")], portions
 
     # Bookmark inside replaced range: text is replaced and the bookmark survives
     text.setString("")
@@ -804,6 +764,4 @@ def test_replace_is_one_undo_step_uno(ctx, doc):
     um.undo()
     assert text.getString() == "aaa Replace bbb"
     portions = _first_para_portions(doc)
-    assert [(s, w) for s, w, _, _, _ in portions] == [
-        ("aaa ", 100.0), ("Replace", 150.0), (" bbb", 100.0)
-    ], portions
+    assert [(s, w) for s, w, _, _, _ in portions] == [("aaa ", 100.0), ("Replace", 150.0), (" bbb", 100.0)], portions

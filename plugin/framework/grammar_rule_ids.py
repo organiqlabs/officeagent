@@ -31,31 +31,8 @@ def parse_prefixed_rule_identifier(rule_identifier: str, prefix: str) -> str | N
     return code or None
 
 
-def grammar_match(
-    *,
-    wrong: str,
-    correct: str,
-    n_error_start: int,
-    n_error_length: int,
-    short_comment: str,
-    full_comment: str,
-    rule_identifier: str,
-    suggestions: list[str],
-    reason: str,
-    type: str,
-) -> dict[str, Any]:
-    return {
-        "wrong": wrong,
-        "correct": correct,
-        "n_error_start": n_error_start,
-        "n_error_length": n_error_length,
-        "short_comment": short_comment,
-        "full_comment": full_comment,
-        "rule_identifier": rule_identifier,
-        "suggestions": suggestions,
-        "reason": reason,
-        "type": type,
-    }
+def grammar_match(*, wrong: str, correct: str, n_error_start: int, n_error_length: int, short_comment: str, full_comment: str, rule_identifier: str, suggestions: list[str], reason: str, type: str) -> dict[str, Any]:
+    return {"wrong": wrong, "correct": correct, "n_error_start": n_error_start, "n_error_length": n_error_length, "short_comment": short_comment, "full_comment": full_comment, "rule_identifier": rule_identifier, "suggestions": suggestions, "reason": reason, "type": type}
 
 
 # ---------------------------------------------------------------------------
@@ -123,19 +100,13 @@ def bcp47_to_uno_lang_country(bcp47: str) -> tuple[str, str]:
 
 # First shipped tag per language wins. ``no`` is not a registry tag; Norwegian
 # Bokmål is the canonical fallback.
-_CANON_BY_LANG_NO_REGION: dict[str, str] = {
-    tag.partition("-")[0]: tag for tag in reversed(GRAMMAR_REGISTRY_LOCALE_TAGS)
-}
+_CANON_BY_LANG_NO_REGION: dict[str, str] = {tag.partition("-")[0]: tag for tag in reversed(GRAMMAR_REGISTRY_LOCALE_TAGS)}
 _CANON_BY_LANG_NO_REGION["no"] = "nb-NO"
 
 # Special country/dialect overrides for multi-region or alias languages.
 # Checked after the exact registry tag and before the language canon, so
 # en/UK and zh/HK, zh/MO are not collapsed to en-US / zh-CN.
-_LANGUAGE_DIALECT_OVERRIDES: dict[tuple[str, str], str] = {
-    ("en", "UK"): "en-GB",
-    ("zh", "HK"): "zh-TW",
-    ("zh", "MO"): "zh-TW",
-}
+_LANGUAGE_DIALECT_OVERRIDES: dict[tuple[str, str], str] = {("en", "UK"): "en-GB", ("zh", "HK"): "zh-TW", ("zh", "MO"): "zh-TW"}
 
 
 def _normalize_lang_country(lang: str, country: str = "") -> str | None:

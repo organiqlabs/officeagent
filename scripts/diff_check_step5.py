@@ -3,6 +3,7 @@
 
 Exit 1 on any mismatch.
 """
+
 import ast
 import difflib
 import re
@@ -75,45 +76,16 @@ SEND_SIBLINGS = {
     "_get_mcp_url",
 }
 
-TOOL_SIBLINGS = {
-    "_sm_state",
-    "_do_send_chat_with_tools",
-    "_refresh_active_tools_for_session",
-    "_spawn_llm_worker",
-    "_spawn_final_stream",
-    "_create_event_from_stream_item",
-    "_execute_effect",
-    "_handle_stream_completion",
-    "_handle_stream_stopped",
-    "_handle_stream_error",
-    "_start_tool_calling_async",
-}
+TOOL_SIBLINGS = {"_sm_state", "_do_send_chat_with_tools", "_refresh_active_tools_for_session", "_spawn_llm_worker", "_spawn_final_stream", "_create_event_from_stream_item", "_execute_effect", "_handle_stream_completion", "_handle_stream_stopped", "_handle_stream_error", "_start_tool_calling_async"}
 
-STUBS_TO_PANEL = {
-    "begin_inline_web_approval",
-    "rerender_rich_text_session",
-}
+STUBS_TO_PANEL = {"begin_inline_web_approval", "rerender_rich_text_session"}
 
-UNTOUCHED_HELPERS_SEND = [
-    "_direct_image_source_arg",
-    "_SendWorkerQueue",
-    "_send_worker_queues",
-    "turn_session_or_stop",
-    "_reset_active_run_flags",
-]
+UNTOUCHED_HELPERS_SEND = ["_direct_image_source_arg", "_SendWorkerQueue", "_send_worker_queues", "turn_session_or_stop", "_reset_active_run_flags"]
 
-UNTOUCHED_HELPERS_TOOL = [
-    "_compact_bound_session",
-    "_live_text",
-]
+UNTOUCHED_HELPERS_TOOL = ["_compact_bound_session", "_live_text"]
 
 
-def check_method(
-    old_src: str,
-    new_src: str,
-    qual: str,
-    siblings: set[str],
-) -> bool:
+def check_method(old_src: str, new_src: str, qual: str, siblings: set[str]) -> bool:
     old_bodies = body_texts(old_src, qual)
     new_bodies = body_texts(new_src, qual)
     if len(old_bodies) != len(new_bodies):
@@ -126,14 +98,7 @@ def check_method(
         label = f"{qual}[{idx}]" if len(old_bodies) > 1 else qual
         if got != old:
             print(f"MISMATCH {label}")
-            sys.stdout.writelines(
-                difflib.unified_diff(
-                    old.splitlines(True),
-                    got.splitlines(True),
-                    fromfile="original",
-                    tofile="reversed-new",
-                )
-            )
+            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), got.splitlines(True), fromfile="original", tofile="reversed-new"))
             all_ok = False
             continue
 
@@ -194,14 +159,7 @@ def check_untouched(old_src: str, new_src: str, qual: str) -> bool:
     new_bodies = body_texts(new_src, qual)
     if old_bodies != new_bodies:
         print(f"MISMATCH in untouched helper {qual}")
-        sys.stdout.writelines(
-            difflib.unified_diff(
-                old_bodies[0].splitlines(True),
-                new_bodies[0].splitlines(True),
-                fromfile="original",
-                tofile="new",
-            )
-        )
+        sys.stdout.writelines(difflib.unified_diff(old_bodies[0].splitlines(True), new_bodies[0].splitlines(True), fromfile="original", tofile="new"))
         return False
     return True
 

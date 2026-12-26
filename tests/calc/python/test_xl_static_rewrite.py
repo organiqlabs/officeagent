@@ -13,15 +13,7 @@ from plugin.calc.python.xl_static_rewrite import apply_xl_static_rewrite
 from plugin.tests.testing_utils import CalcCellStub, CalcDocStub
 
 
-@pytest.mark.parametrize(
-    "ref",
-    [
-        "$A$1:$B$10",
-        "Sheet1.A1:B2",
-        "'My Sheet'.A1",
-        "Sheet1!A1:A2",
-    ],
-)
+@pytest.mark.parametrize("ref", ["$A$1:$B$10", "Sheet1.A1:B2", "'My Sheet'.A1", "Sheet1!A1:A2"])
 def test_apply_xl_static_rewrite_accepts_address_forms(ref: str):
     code = f"x = xl({ref!r})"
     result = apply_xl_static_rewrite(code)
@@ -39,17 +31,7 @@ def test_apply_xl_static_rewrite_null_byte_is_issue_not_crash():
     assert "not parseable" in res.issues[0] or "syntax" in res.issues[0].lower()
 
 
-@pytest.mark.parametrize(
-    "ref",
-    [
-        "",
-        "not a range",
-        "A0",
-        "XFE1",
-        "A1048577",
-        "ABCD1",
-    ],
-)
+@pytest.mark.parametrize("ref", ["", "not a range", "A0", "XFE1", "A1048577", "ABCD1"])
 def test_apply_xl_static_rewrite_rejects_non_addresses(ref: str):
     code = f"x = xl({ref!r})"
     result = apply_xl_static_rewrite(code)
@@ -89,10 +71,7 @@ def test_rewrite_keeps_existing_data_args_first():
 
 
 def test_rewrite_reuses_existing_matching_address():
-    result = apply_xl_static_rewrite(
-        'x = xl("$A$1:$A$5")',
-        existing_data_args=["A1:A5"],
-    )
+    result = apply_xl_static_rewrite('x = xl("$A$1:$A$5")', existing_data_args=["A1:A5"])
     assert result.data_args == ["A1:A5"]
     assert result.code == "x = data"
 
@@ -113,20 +92,10 @@ def test_rewrite_does_not_touch_user_data_when_bindings_grow_from_two():
 
 def test_rewrite_skips_migration_when_data_is_bound():
     result = apply_xl_static_rewrite('def f(data):\n    return data\nx = xl("C1")', existing_data_args=["A1"])
-    assert result.code == 'def f(data):\n    return data\nx = data[1]'
+    assert result.code == "def f(data):\n    return data\nx = data[1]"
 
 
-@pytest.mark.parametrize(
-    "snippet",
-    [
-        "g = lambda data: data",
-        "xs = [data for data in []]",
-        "data = 1",
-        "def f():\n    global data\n    data = 2",
-        "import data",
-        "class data:\n    pass",
-    ],
-)
+@pytest.mark.parametrize("snippet", ["g = lambda data: data", "xs = [data for data in []]", "data = 1", "def f():\n    global data\n    data = 2", "import data", "class data:\n    pass"])
 def test_rewrite_skips_migration_when_data_is_shadowed_or_bound(snippet: str):
     code = snippet + "\n\n" + 'x = xl("C1")'
     result = apply_xl_static_rewrite(code, existing_data_args=["A1"])
@@ -202,7 +171,7 @@ def test_rewrite_keeps_sheets_that_differ_apart():
     assert "y = data[1]" in res.code
     res_sep = apply_xl_static_rewrite('x = xl("Sheet1!A1")\ny = xl("Sheet1.A1")')
     assert res_sep.data_args == ["Sheet1!A1"]
-    res_dollar = apply_xl_static_rewrite("x = xl(\"Sales.A1\")\ny = xl(\"'$Sales'.A1\")")
+    res_dollar = apply_xl_static_rewrite('x = xl("Sales.A1")\ny = xl("\'$Sales\'.A1")')
     assert res_dollar.data_args == ["Sales.A1", "'$Sales'.A1"]
     assert "x = data[0]" in res_dollar.code
     assert "y = data[1]" in res_dollar.code
@@ -272,7 +241,7 @@ def test_maybe_apply_rewrites_when_flag_on():
 
 def test_maybe_apply_errors_on_dynamic_when_flag_on():
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        out = _maybe_apply_xl_static_rewrite('x = xl(name)', "")
+        out = _maybe_apply_xl_static_rewrite("x = xl(name)", "")
     assert isinstance(out, dict)
     assert out["type"] == "error"
 
@@ -281,14 +250,7 @@ def test_apply_cell_save_lifts_xl_when_flag_on():
     doc = CalcDocStub()
     cell = CalcCellStub()
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=None,
-            new_code='df = xl("D1:D10", headers=True)\nresult = len(df)',
-            save_as_plain=False,
-            data_binding_text="",
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=None, new_code='df = xl("D1:D10", headers=True)\nresult = len(df)', save_as_plain=False, data_binding_text="")
     assert result["ok"] is True
     formula = cell.getFormula()
     assert "D1:D10" in formula
@@ -302,14 +264,7 @@ def test_apply_cell_save_merges_with_parsed_data_suffix():
     parts = PyFormula.parse('=PY("x"; A1:A5)')
     assert parts is not None
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        result = apply_cell_save(
-            doc,
-            cell,
-            parsed_parts=parts,
-            new_code='y = xl("C1")',
-            save_as_plain=False,
-            data_binding_text=None,
-        )
+        result = apply_cell_save(doc, cell, parsed_parts=parts, new_code='y = xl("C1")', save_as_plain=False, data_binding_text=None)
     assert result["ok"] is True
     formula = cell.getFormula()
     assert "A1:A5" in formula
@@ -322,12 +277,5 @@ def test_apply_cell_save_keeps_xl_when_formula_has_empty_argument():
     parts = PyFormula.parse('=PY("x";;A1)')
     assert parts is not None
     with patch("plugin.calc.python.editor.get_config", return_value=True):
-        apply_cell_save(
-            CalcDocStub(),
-            cell,
-            parsed_parts=parts,
-            new_code='xl("A1").sum()',
-            save_as_plain=False,
-            data_binding_text=data_binding_display(parts),
-        )
+        apply_cell_save(CalcDocStub(), cell, parsed_parts=parts, new_code='xl("A1").sum()', save_as_plain=False, data_binding_text=data_binding_display(parts))
     assert cell.getFormula() == '=PY("xl(""A1"").sum()";;A1)'

@@ -9,29 +9,14 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from plugin.framework.errors import CalcError
-from plugin.scripting.helper_domain import (
-    ScriptFacts,
-    build_helper_script_template,
-    format_elapsed_time,
-    rps_error_outcome,
-    rps_insert_failed_outcome,
-    rps_ok_outcome,
-    supports_calc_or_writer_manual,
-)
+from plugin.scripting.helper_domain import ScriptFacts, build_helper_script_template, format_elapsed_time, rps_error_outcome, rps_insert_failed_outcome, rps_ok_outcome, supports_calc_or_writer_manual
 import pytest
 from plugin.tests.testing_utils import DisposedException, mark_calc
 
 
 def test_build_run_import_template_has_header_and_import():
     body = build_helper_script_template(
-        helper="convert_quantity",
-        params={"value": 10, "from": "m/s", "to": "km/h"},
-        description="Convert",
-        import_module="writeragent.scripting.units",
-        run_name="run_units",
-        data_expr="None",
-        positional_args=("value", "from", "to"),
-        extra_comment_lines=("# Edit the run call below, then Run.",),
+        helper="convert_quantity", params={"value": 10, "from": "m/s", "to": "km/h"}, description="Convert", import_module="writeragent.scripting.units", run_name="run_units", data_expr="None", positional_args=("value", "from", "to"), extra_comment_lines=("# Edit the run call below, then Run.",)
     )
     assert not body.startswith("# writeragent:")
     assert body.startswith("# Convert")
@@ -40,31 +25,19 @@ def test_build_run_import_template_has_header_and_import():
 
 
 def test_build_run_import_template_with_data():
-    body = build_helper_script_template(
-        helper="convert_quantity",
-        params={"value": "data", "from": "m/s", "to": "km/h"},
-        description="Convert",
-        import_module="writeragent.scripting.units",
-        run_name="run_units",
-        data_expr="data",
-        positional_args=("value", "from", "to"),
-    )
+    body = build_helper_script_template(helper="convert_quantity", params={"value": "data", "from": "m/s", "to": "km/h"}, description="Convert", import_module="writeragent.scripting.units", run_name="run_units", data_expr="data", positional_args=("value", "from", "to"))
     assert "convert_quantity(data, 'm/s', 'km/h')" in body
 
 
 def test_parse_run_import_call_params_reads_body():
-    code = (
-        'result = run_units({"helper": "convert_quantity", "params": {"value":"20","to_unit":"mm/h"}}, None, {})\n'
-    )
+    code = 'result = run_units({"helper": "convert_quantity", "params": {"value":"20","to_unit":"mm/h"}}, None, {})\n'
     spec = ScriptFacts.from_source(code).first_run_spec("run_units")
     assert spec is not None
     assert spec["params"] == {"value": "20", "to_unit": "mm/h"}
 
 
 def test_parse_run_import_call_spec_reads_helper_and_params():
-    code = (
-        'result = run_text_analytics({"helper": "entities", "params": {"lang": "de"}}, text, document_context)\n'
-    )
+    code = 'result = run_text_analytics({"helper": "entities", "params": {"lang": "de"}}, text, document_context)\n'
     spec = ScriptFacts.from_source(code).first_run_spec("run_text_analytics")
     assert spec == {"helper": "entities", "params": {"lang": "de"}}
 
@@ -76,10 +49,7 @@ def test_print_is_not_a_run_import_or_helper_spec():
 
 
 def test_writeragent_import_call_is_a_helper_spec():
-    code = (
-        "from writeragent.scripting.units import convert_quantity\n"
-        'result = convert_quantity(10, "m", "km")\n'
-    )
+    code = 'from writeragent.scripting.units import convert_quantity\nresult = convert_quantity(10, "m", "km")\n'
     spec = ScriptFacts.from_source(code).first_run_spec("run_units")
     assert spec is not None
     assert spec["helper"] == "convert_quantity"
@@ -90,72 +60,17 @@ def test_writeragent_import_call_is_a_helper_spec():
 @pytest.mark.parametrize(
     ("code", "run_name", "expected"),
     [
-        (
-            "from writeragent.scripting.units import convert_quantity\n"
-            'convert_quantity(data, from_unit="m/s", to_unit="km/h")\n',
-            "run_units",
-            {"helper": "convert_quantity", "params": {"value": "data", "from_unit": "m/s", "to_unit": "km/h"}},
-        ),
-        (
-            "from writeragent.scripting.units import convert_quantity\n"
-            'convert_quantity(1, "m", "km", value=5)\n',
-            "run_units",
-            {"helper": "convert_quantity", "params": {"value": 5, "from": "m", "to": "km"}},
-        ),
-        (
-            "from writeragent.scripting.units import convert_quantity\n"
-            'convert_quantity(data, "m")\n',
-            "run_units",
-            {"helper": "convert_quantity", "params": {"value": "data", "from": "m"}},
-        ),
-        (
-            "from writeragent.scripting.units import format_quantity\n"
-            'format_quantity(50, "m", ".2f")\n',
-            "run_units",
-            {"helper": "format_quantity", "params": {"magnitude": 50, "units": "m", "format_spec": ".2f"}},
-        ),
-        (
-            "from writeragent.scripting.units import format_quantity\n"
-            "format_quantity(50)\n",
-            "run_units",
-            {"helper": "format_quantity", "params": {"magnitude": 50}},
-        ),
-        (
-            "from writeragent.scripting.units import parse_quantity\n"
-            'parse_quantity("10 m/s")\n',
-            "run_units",
-            {"helper": "parse_quantity", "params": {"quantity": "10 m/s"}},
-        ),
-        (
-            "from writeragent.scripting.units import check_dimensionality\n"
-            'check_dimensionality("10 m", "10 ft")\n',
-            "run_units",
-            {"helper": "check_dimensionality", "params": {"quantity_a": "10 m", "quantity_b": "10 ft"}},
-        ),
-        (
-            "from writeragent.scripting.units import check_dimensionality\n"
-            'check_dimensionality("10 m")\n',
-            "run_units",
-            {"helper": "check_dimensionality", "params": {"quantity_a": "10 m"}},
-        ),
-        (
-            "from writeragent.scripting.analysis import describe_data\n"
-            "describe_data(data)\n",
-            "run_analysis",
-            {"helper": "describe_data", "params": {}},
-        ),
+        ('from writeragent.scripting.units import convert_quantity\nconvert_quantity(data, from_unit="m/s", to_unit="km/h")\n', "run_units", {"helper": "convert_quantity", "params": {"value": "data", "from_unit": "m/s", "to_unit": "km/h"}}),
+        ('from writeragent.scripting.units import convert_quantity\nconvert_quantity(1, "m", "km", value=5)\n', "run_units", {"helper": "convert_quantity", "params": {"value": 5, "from": "m", "to": "km"}}),
+        ('from writeragent.scripting.units import convert_quantity\nconvert_quantity(data, "m")\n', "run_units", {"helper": "convert_quantity", "params": {"value": "data", "from": "m"}}),
+        ('from writeragent.scripting.units import format_quantity\nformat_quantity(50, "m", ".2f")\n', "run_units", {"helper": "format_quantity", "params": {"magnitude": 50, "units": "m", "format_spec": ".2f"}}),
+        ("from writeragent.scripting.units import format_quantity\nformat_quantity(50)\n", "run_units", {"helper": "format_quantity", "params": {"magnitude": 50}}),
+        ('from writeragent.scripting.units import parse_quantity\nparse_quantity("10 m/s")\n', "run_units", {"helper": "parse_quantity", "params": {"quantity": "10 m/s"}}),
+        ('from writeragent.scripting.units import check_dimensionality\ncheck_dimensionality("10 m", "10 ft")\n', "run_units", {"helper": "check_dimensionality", "params": {"quantity_a": "10 m", "quantity_b": "10 ft"}}),
+        ('from writeragent.scripting.units import check_dimensionality\ncheck_dimensionality("10 m")\n', "run_units", {"helper": "check_dimensionality", "params": {"quantity_a": "10 m"}}),
+        ("from writeragent.scripting.analysis import describe_data\ndescribe_data(data)\n", "run_analysis", {"helper": "describe_data", "params": {}}),
     ],
-    ids=[
-        "convert_kwargs",
-        "convert_pos_and_kw_override",
-        "convert_pos_prefix",
-        "format_pos_all",
-        "format_pos_one",
-        "parse_pos",
-        "dim_two_args",
-        "dim_one_arg",
-        "analysis_describe_data",
-    ],
+    ids=["convert_kwargs", "convert_pos_and_kw_override", "convert_pos_prefix", "format_pos_all", "format_pos_one", "parse_pos", "dim_two_args", "dim_one_arg", "analysis_describe_data"],
 )
 def test_direct_call_units_positional_prefix_and_keywords(code, run_name, expected):
     assert ScriptFacts.from_source(code).first_run_spec(run_name) == expected
@@ -178,10 +93,7 @@ def test_format_elapsed_time_buckets_and_rounding():
 
 
 def test_parse_run_import_call_params_nested_unary():
-    code = (
-        'result = run_units({"helper": "h", "params": {"n": -5, "items": [-1, 2], '
-        '"pos": +3, "dbl": -(-4)}}, None, {})\n'
-    )
+    code = 'result = run_units({"helper": "h", "params": {"n": -5, "items": [-1, 2], "pos": +3, "dbl": -(-4)}}, None, {})\n'
     spec = ScriptFacts.from_source(code).first_run_spec("run_units")
     assert spec is not None
     assert spec["params"] == {"n": -5, "items": [-1, 2], "pos": 3, "dbl": 4}
@@ -216,58 +128,30 @@ def test_script_uses_run_import_in_comment_not_matched():
 
 
 def test_build_helper_script_template_bare_data_only_for_injected_data():
-    template = build_helper_script_template(
-        helper="describe_data",
-        params={"column": "data", "data": "data"},
-        description="Describe",
-        import_module="writeragent.scripting.analysis",
-        run_name="run_analysis",
-        data_expr="data",
-    )
+    template = build_helper_script_template(helper="describe_data", params={"column": "data", "data": "data"}, description="Describe", import_module="writeragent.scripting.analysis", run_name="run_analysis", data_expr="data")
     assert "column='data'" in template
     assert "data=data" in template
 
 
 def test_direct_call_unresolved_name_is_omitted():
-    code = (
-        "from writeragent.scripting.units import convert_quantity\n"
-        "convert_quantity(user_var)\n"
-    )
-    assert ScriptFacts.from_source(code).first_run_spec("run_units") == {
-        "helper": "convert_quantity",
-        "params": {},
-    }
+    code = "from writeragent.scripting.units import convert_quantity\nconvert_quantity(user_var)\n"
+    assert ScriptFacts.from_source(code).first_run_spec("run_units") == {"helper": "convert_quantity", "params": {}}
 
 
 def test_unresolved_output_style_is_omitted():
-    code = (
-        "from writeragent.scripting.units import convert_quantity\n"
-        "convert_quantity(1, 'm', 'km', output_style=style_var)\n"
-    )
+    code = "from writeragent.scripting.units import convert_quantity\nconvert_quantity(1, 'm', 'km', output_style=style_var)\n"
     spec = ScriptFacts.from_source(code).first_run_spec("run_units")
     assert spec is not None
-    assert spec["params"] == {
-        "value": 1,
-        "from": "m",
-        "to": "km",
-    }
+    assert spec["params"] == {"value": 1, "from": "m", "to": "km"}
 
 
 def test_literal_none_is_kept():
-    code = (
-        "from writeragent.scripting.units import convert_quantity\n"
-        "convert_quantity(None)\n"
-    )
-    assert ScriptFacts.from_source(code).first_run_spec("run_units") == {
-        "helper": "convert_quantity",
-        "params": {"value": None},
-    }
+    code = "from writeragent.scripting.units import convert_quantity\nconvert_quantity(None)\n"
+    assert ScriptFacts.from_source(code).first_run_spec("run_units") == {"helper": "convert_quantity", "params": {"value": None}}
 
 
 def test_unresolved_list_and_dict_value_are_omitted():
-    code = (
-        'result = run_units({"helper": "convert_quantity", "params": {"value": user_var, "to": "km", "items": [1, user_var]}}, None, {})\n'
-    )
+    code = 'result = run_units({"helper": "convert_quantity", "params": {"value": user_var, "to": "km", "items": [1, user_var]}}, None, {})\n'
     spec = ScriptFacts.from_source(code).first_run_spec("run_units")
     assert spec is not None
     assert spec["params"] == {"to": "km"}
@@ -280,21 +164,10 @@ def test_run_trusted_calc_data_helper_sheet_disposal_propagates():
 
     row = get_domain_wiring("forecast")
     client_mock = MagicMock()
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.calc.calc_addin_data.resolve_python_data", return_value=([[1]], None)),
-        patch("plugin.calc.bridge.CalcBridge") as mock_bridge,
-        patch("plugin.scripting.client.run_forecast", client_mock),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.calc.calc_addin_data.resolve_python_data", return_value=([[1]], None)), patch("plugin.calc.bridge.CalcBridge") as mock_bridge, patch("plugin.scripting.client.run_forecast", client_mock):
         mock_bridge.return_value.get_active_sheet.side_effect = DisposedException("disposed")
         with pytest.raises(DocumentDisposedError):
-            run_trusted_calc_data_helper(
-                MagicMock(),
-                MagicMock(),
-                row,
-                helper="forecast_time_series",
-                data=[[1]],
-            )
+            run_trusted_calc_data_helper(MagicMock(), MagicMock(), row, helper="forecast_time_series", data=[[1]])
     client_mock.assert_not_called()
 
 
@@ -307,20 +180,9 @@ def test_run_trusted_calc_data_helper_sheet_name_failure_is_best_effort():
 
     row = get_domain_wiring("forecast")
     client_mock = MagicMock(return_value={"status": "ok"})
-    with (
-        patch("plugin.framework.queue_executor.main.is_current", return_value=True),
-        patch("plugin.calc.calc_addin_data.resolve_python_data", return_value=([[1]], None)),
-        patch("plugin.calc.bridge.CalcBridge") as mock_bridge,
-        patch("plugin.scripting.client.run_forecast", client_mock),
-    ):
+    with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.calc.calc_addin_data.resolve_python_data", return_value=([[1]], None)), patch("plugin.calc.bridge.CalcBridge") as mock_bridge, patch("plugin.scripting.client.run_forecast", client_mock):
         mock_bridge.return_value.get_active_sheet.side_effect = RuntimeError("no sheet")
-        res1 = run_trusted_calc_data_helper(
-            MagicMock(),
-            MagicMock(),
-            row,
-            helper="forecast_time_series",
-            data=[[1]],
-        )
+        res1 = run_trusted_calc_data_helper(MagicMock(), MagicMock(), row, helper="forecast_time_series", data=[[1]])
         assert res1 == {"status": "ok"}
         client_mock.assert_called_once()
         _, kwargs1 = client_mock.call_args
@@ -328,13 +190,7 @@ def test_run_trusted_calc_data_helper_sheet_name_failure_is_best_effort():
 
         client_mock.reset_mock()
         mock_bridge.return_value.get_active_sheet.side_effect = RuntimeException("runtime err")
-        res2 = run_trusted_calc_data_helper(
-            MagicMock(),
-            MagicMock(),
-            row,
-            helper="forecast_time_series",
-            data=[[1]],
-        )
+        res2 = run_trusted_calc_data_helper(MagicMock(), MagicMock(), row, helper="forecast_time_series", data=[[1]])
         assert res2 == {"status": "ok"}
         client_mock.assert_called_once()
         _, kwargs2 = client_mock.call_args
@@ -357,15 +213,10 @@ def test_supports_calc_or_writer_manual():
 
 
 def test_needs_data_binding_on_calc_domains():
-
     calc_doc = object()
     with patch("plugin.framework.doc_type.is_calc", return_value=True):
-        assert ScriptFacts.from_source(
-            "from writeragent.scripting.analysis import run_analysis\nresult = run_analysis(...)\n",
-        ).needs_data_binding(doc=calc_doc) is True
-        assert ScriptFacts.from_source(
-            'from writeragent.scripting.forecast import run_forecast\nresult = run_forecast({"helper": "forecast_time_series", "params": {}}, data, {})\n',
-        ).needs_data_binding(doc=calc_doc) is True
+        assert ScriptFacts.from_source("from writeragent.scripting.analysis import run_analysis\nresult = run_analysis(...)\n").needs_data_binding(doc=calc_doc) is True
+        assert ScriptFacts.from_source('from writeragent.scripting.forecast import run_forecast\nresult = run_forecast({"helper": "forecast_time_series", "params": {}}, data, {})\n').needs_data_binding(doc=calc_doc) is True
         assert ScriptFacts.from_source("# writeragent:text helper=full params={}\n").needs_data_binding(doc=calc_doc) is False
         assert ScriptFacts.from_source('print("hi")\n').needs_data_binding(doc=calc_doc) is False
 
@@ -376,16 +227,11 @@ def test_needs_data_binding_for_direct_helper_templates():
 
     calc_doc = object()
     with patch("plugin.framework.doc_type.is_calc", return_value=True):
-        assert ScriptFacts.from_source(
-            get_domain_wiring("analysis").templates()["describe_data"],
-        ).needs_data_binding(doc=calc_doc) is True
-        assert ScriptFacts.from_source(
-            get_sql_script_templates()["query_sheet_sql"],
-        ).needs_data_binding(doc=calc_doc) is True
+        assert ScriptFacts.from_source(get_domain_wiring("analysis").templates()["describe_data"]).needs_data_binding(doc=calc_doc) is True
+        assert ScriptFacts.from_source(get_sql_script_templates()["query_sheet_sql"]).needs_data_binding(doc=calc_doc) is True
 
 
 def test_needs_data_binding_ignores_comments_and_non_calc():
-
     calc_doc = object()
     non_calc_doc = object()
 
@@ -398,25 +244,10 @@ def test_needs_data_binding_ignores_comments_and_non_calc():
         assert ScriptFacts.from_source("# run_analysis(foo)\n").needs_data_binding(doc=calc_doc) is False
         assert ScriptFacts.from_source('x = "run_analysis("\n').needs_data_binding(doc=calc_doc) is False
         assert ScriptFacts.from_source("run_analysis()\n").needs_data_binding(doc=calc_doc) is True
-        assert (
-            ScriptFacts.from_source(
-                "result = writeragent.scripting.analysis.run_analysis()\n",
-            ).needs_data_binding(doc=calc_doc)
-            is True
-        )
+        assert ScriptFacts.from_source("result = writeragent.scripting.analysis.run_analysis()\n").needs_data_binding(doc=calc_doc) is True
         assert ScriptFacts.from_source("query_folder_sql()\n").needs_data_binding(doc=calc_doc) is True
-        assert (
-            ScriptFacts.from_source(
-                "import writeragent.scripting.analysis as analysis\nresult = analysis.describe_data()\n",
-            ).needs_data_binding(doc=calc_doc)
-            is True
-        )
-        assert (
-            ScriptFacts.from_source(
-                "import writeragent.scripting.analysis\nresult = writeragent.scripting.analysis.describe_data()\n",
-            ).needs_data_binding(doc=calc_doc)
-            is False
-        )
+        assert ScriptFacts.from_source("import writeragent.scripting.analysis as analysis\nresult = analysis.describe_data()\n").needs_data_binding(doc=calc_doc) is True
+        assert ScriptFacts.from_source("import writeragent.scripting.analysis\nresult = writeragent.scripting.analysis.describe_data()\n").needs_data_binding(doc=calc_doc) is False
         assert ScriptFacts.from_source("run_analysis(\n").needs_data_binding(doc=calc_doc) is True
         assert ScriptFacts.from_source("run_viz()\n").needs_data_binding(doc=non_calc_doc) is False
         assert ScriptFacts.from_source(viz_code).needs_data_binding(doc=non_calc_doc) is False
@@ -425,11 +256,7 @@ def test_needs_data_binding_ignores_comments_and_non_calc():
 
 def test_rps_error_outcome_without_run_clock_keeps_message():
     assert rps_error_outcome("boom", t0=None) == {"ok": False, "message": "boom"}
-    assert rps_error_outcome("boom", t0=None, traceback="tb") == {
-        "ok": False,
-        "message": "boom",
-        "traceback": "tb",
-    }
+    assert rps_error_outcome("boom", t0=None, traceback="tb") == {"ok": False, "message": "boom", "traceback": "tb"}
 
 
 def test_rps_ok_outcome_no_output_flag():
@@ -460,14 +287,7 @@ def test_parse_run_import_call_spec_literal() -> None:
     assert spec1.get("params") == {"files": ["a.csv"]}
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "should_succeed"),
-    [
-        ("calc", True),
-        ("draw", False),
-        (None, False),
-    ],
-)
+@pytest.mark.parametrize(("doc_type", "should_succeed"), [("calc", True), ("draw", False), (None, False)])
 def test_run_domain_symbolic_uses_passed_doc_type(doc_type: str | None, should_succeed: bool) -> None:
     from plugin.framework.errors import ToolExecutionError
     from plugin.scripting.helper_domain import run_domain

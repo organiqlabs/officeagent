@@ -81,6 +81,7 @@ def ensure_form_design_mode_off(doc: Any) -> None:
     ApplyFormDesignMode=False is the load-time switch so the view that attaches after the filter returns is in user mode.
     setFormDesignMode(False) still needed when a controller already exists (Import into an open doc).
     """
+
     def _off() -> None:
         # Load-time switch for File Open (runs before view/controller exists)
         doc.ApplyFormDesignMode = False
@@ -155,12 +156,7 @@ def prune_dead_listeners() -> None:
         refs = list(_listener_refs)
     # Resolve outside the lock. A listener OnUnload or on_disposing removed
     # in that window must stay removed; a wire_all append must stay.
-    dead = [
-        lis
-        for lis in refs
-        if not lis._doc_key_val.startswith("id:")
-        and best_effort(lis._resolve_doc, "notebook controls: prune resolve failed") is None
-    ]
+    dead = [lis for lis in refs if not lis._doc_key_val.startswith("id:") and best_effort(lis._resolve_doc, "notebook controls: prune resolve failed") is None]
     with _lock:
         dead_set = set(dead)
         _listener_refs[:] = [lis for lis in _listener_refs if lis not in dead_set]
@@ -183,10 +179,7 @@ class NotebookFormRunListener(BaseActionListener):
     def _resolve_doc(self) -> Any | None:
         if not self._runtime_uid:
             return None
-        resolved = best_effort(
-            functools.partial(uno_context.resolve_document_by_url, self._ctx, self._runtime_uid),
-            "notebook controls: runtime uid resolution failed",
-        )
+        resolved = best_effort(functools.partial(uno_context.resolve_document_by_url, self._ctx, self._runtime_uid), "notebook controls: runtime uid resolution failed")
         return resolved[0] if resolved is not None else None
 
     def on_action_performed(self, rEvent: Any) -> None:
@@ -325,20 +318,11 @@ def _remove_action_listener(control: Any, listener: Any) -> None:
 
 
 def _detach_wiring(container: Any, listener: Any, container_lis: Any) -> None:
-    best_effort(
-        lambda: container.removeContainerListener(container_lis),
-        "notebook controls: removeContainerListener failed",
-    )
+    best_effort(lambda: container.removeContainerListener(container_lis), "notebook controls: removeContainerListener failed")
     # One disposed control must not skip removeActionListener on the rest.
-    controls = best_effort(
-        lambda: container.getControls() if hasattr(container, "getControls") else (),
-        "notebook controls: getControls on detach failed",
-    )
+    controls = best_effort(lambda: container.getControls() if hasattr(container, "getControls") else (), "notebook controls: getControls on detach failed")
     for control in controls or ():
-        best_effort(
-            functools.partial(_remove_action_listener, control, listener),
-            "notebook controls: removeActionListener failed",
-        )
+        best_effort(functools.partial(_remove_action_listener, control, listener), "notebook controls: removeActionListener failed")
 
 
 def forget_document_wiring(doc: Any) -> None:
@@ -353,10 +337,7 @@ def forget_document_wiring(doc: Any) -> None:
         return
     for lis in to_drop:
         if isinstance(lis, NotebookFormContainerListener):
-            best_effort(
-                functools.partial(_detach_wiring, lis._container, lis._form_listener, lis),
-                "notebook controls: detach wiring on unload failed",
-            )
+            best_effort(functools.partial(_detach_wiring, lis._container, lis._form_listener, lis), "notebook controls: detach wiring on unload failed")
     with _lock:
         drop_set = set(to_drop)
         _listener_refs[:] = [lis for lis in _listener_refs if lis not in drop_set]
@@ -368,21 +349,10 @@ def _container_matches(refs: list[Any], key: str, container: Any | None = None) 
     Does not acquire ``_lock`` and does not read ``_listener_refs``.
     ``container is None`` skips ``uno_same``.
     """
-    return [
-        lis
-        for lis in refs
-        if isinstance(lis, NotebookFormContainerListener)
-        and lis._doc_key_val == key
-        and (container is None or uno_context.uno_same(lis._container, container))
-    ]
+    return [lis for lis in refs if isinstance(lis, NotebookFormContainerListener) and lis._doc_key_val == key and (container is None or uno_context.uno_same(lis._container, container))]
 
 
-def _claim_container(
-    key: str,
-    container: Any | None = None,
-    listener: Any | None = None,
-    container_lis: Any | None = None,
-) -> bool:
+def _claim_container(key: str, container: Any | None = None, listener: Any | None = None, container_lis: Any | None = None) -> bool:
     """True if a snapshot match is still in ``_listener_refs``.
 
     Container comparisons run outside ``_lock``: ``uno_same`` falls back to
@@ -445,6 +415,7 @@ def wire_all_notebook_run_buttons(ctx: Any, doc: Any, new_view: bool = True) -> 
 
     listener = NotebookFormRunListener(ctx, doc)
     attached = 0
+
     def _attach_existing() -> None:
         nonlocal attached
         controls = container.getControls() if hasattr(container, "getControls") else ()
@@ -495,10 +466,7 @@ class NotebookDocumentEventListener(BaseDocumentEventListener):
                 return
 
             if doc is not None:
-                is_text_doc = uno_read(
-                    lambda: bool(doc.supportsService(TEXT_DOCUMENT_SERVICE)),
-                    True,
-                )
+                is_text_doc = uno_read(lambda: bool(doc.supportsService(TEXT_DOCUMENT_SERVICE)), True)
                 if not is_text_doc:
                     return
                 # Tip: File Open wires inside XFilter.filter() before the form controller

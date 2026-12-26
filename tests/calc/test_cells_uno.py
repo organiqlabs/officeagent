@@ -156,9 +156,7 @@ def test_read_cell_range_date_time_enrichment(ctx, doc):
     assert row[4] == 42.0
     assert "E21" not in payload.get("types", {})
 
-    cells_res = _execute_calc_tool(
-        doc, ctx, "read_range", {"range": ["A21:E21"], "format": "cells"}
-    )
+    cells_res = _execute_calc_tool(doc, ctx, "read_range", {"range": ["A21:E21"], "format": "cells"})
     cells_row = _range_payload(cells_res)[0]
     assert cells_row[0]["format_category"] == "date"
     assert cells_row[0]["format_code"] == "YYYY-MM-DD"
@@ -216,42 +214,26 @@ def test_read_range_format_info_categories_on_40x40(ctx, doc):
     date_start_row = 110
 
     plain_addr = f"{_a1_col(plain_start_col)}1:{_a1_col(plain_start_col + cols - 1)}{rows}"
-    date_addr = (
-        f"{_a1_col(plain_start_col)}{date_start_row + 1}:"
-        f"{_a1_col(plain_start_col + cols - 1)}{date_start_row + rows}"
-    )
+    date_addr = f"{_a1_col(plain_start_col)}{date_start_row + 1}:{_a1_col(plain_start_col + cols - 1)}{date_start_row + rows}"
     mixed_addr = f"{_a1_col(mixed_start_col)}1:{_a1_col(mixed_start_col + cols - 1)}{rows}"
 
     active_sheet = doc.getCurrentController().getActiveSheet()
     inspector = CellInspector(CalcBridge(doc))
 
     try:
-        plain = active_sheet.getCellRangeByPosition(
-            plain_start_col, 0, plain_start_col + cols - 1, rows - 1
-        )
-        plain.setDataArray(
-            tuple(tuple(float(r * cols + c) for c in range(cols)) for r in range(rows))
-        )
+        plain = active_sheet.getCellRangeByPosition(plain_start_col, 0, plain_start_col + cols - 1, rows - 1)
+        plain.setDataArray(tuple(tuple(float(r * cols + c) for c in range(cols)) for r in range(rows)))
 
         plain_sample = inspector.read_range(plain_addr, include_format_info=True)
         assert len(plain_sample) == rows and len(plain_sample[0]) == cols
 
-        date_rng = active_sheet.getCellRangeByPosition(
-            plain_start_col,
-            date_start_row,
-            plain_start_col + cols - 1,
-            date_start_row + rows - 1,
-        )
-        date_rng.setDataArray(
-            tuple(tuple(46200.0 + r for _c in range(cols)) for r in range(rows))
-        )
+        date_rng = active_sheet.getCellRangeByPosition(plain_start_col, date_start_row, plain_start_col + cols - 1, date_start_row + rows - 1)
+        date_rng.setDataArray(tuple(tuple(46200.0 + r for _c in range(cols)) for r in range(rows)))
         _set_number_format(doc, date_rng, "YYYY-MM-DD")
         sample = inspector.read_range(date_addr, include_format_info=True)
         assert sample[0][0].get("format_category") == "date", sample[0][0]
 
-        mixed = active_sheet.getCellRangeByPosition(
-            mixed_start_col, 0, mixed_start_col + cols - 1, rows - 1
-        )
+        mixed = active_sheet.getCellRangeByPosition(mixed_start_col, 0, mixed_start_col + cols - 1, rows - 1)
         mixed_rows = []
         for r in range(rows):
             row = []
@@ -259,9 +241,7 @@ def test_read_range_format_info_categories_on_40x40(ctx, doc):
                 row.append(46200.0 + r if c < date_cols else float(r * cols + c))
             mixed_rows.append(tuple(row))
         mixed.setDataArray(tuple(mixed_rows))
-        date_col_rng = active_sheet.getCellRangeByPosition(
-            mixed_start_col, 0, mixed_start_col + date_cols - 1, rows - 1
-        )
+        date_col_rng = active_sheet.getCellRangeByPosition(mixed_start_col, 0, mixed_start_col + date_cols - 1, rows - 1)
         _set_number_format(doc, date_col_rng, "YYYY-MM-DD")
 
         mixed_sample = inspector.read_range(mixed_addr, include_format_info=True)
@@ -287,7 +267,6 @@ def test_read_range_format_info_categories_on_40x40(ctx, doc):
         date_col_rng = None
         inspector = None
         gc.collect()
-
 
 
 @native_test
@@ -343,11 +322,7 @@ def test_elapsed_time_over_24h_reads_as_duration(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_write_and_read_date_time_cells(ctx, doc):
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A26:B26"], "values": '["2026-08-08", "08:00"]'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A26:B26"], "values": '["2026-08-08", "08:00"]'})
     assert res.get("status") == "ok", res
     msg = res.get("message", "")
     assert "1 date" in msg and "1 time" in msg, msg
@@ -368,11 +343,7 @@ def test_write_and_read_date_time_cells(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_write_and_read_unpadded_iso_date(ctx, doc):
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A27:B27"], "values": '["2026-8-8", "\'2026-8-8"]'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A27:B27"], "values": '["2026-8-8", "\'2026-8-8"]'})
     assert res.get("status") == "ok", res
 
     active_sheet = doc.getCurrentController().getActiveSheet()
@@ -394,11 +365,7 @@ def test_write_and_read_unpadded_iso_date(ctx, doc):
 @with_native_doc("calc")
 def test_write_iso_mixed_with_formula_same_as_constants(ctx, doc):
     """Phase 2: constants use setDataArray even when a formula is in the range."""
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A32:C32"], "values": '["2026-08-08", "08:00", "=A32+1"]'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A32:C32"], "values": '["2026-08-08", "08:00", "=A32+1"]'})
     assert res.get("status") == "ok", res
     msg = res.get("message", "")
     assert "1 date" in msg and "1 time" in msg and "1 formula" in msg, msg
@@ -409,9 +376,7 @@ def test_write_iso_mixed_with_formula_same_as_constants(ctx, doc):
     assert row[1]["value"] == "08:00:00" and row[1]["type"] == "time"
     assert row[2]["formula"] == "=A32+1"
     # S24: no format apply on formula cells — value may stay a raw serial under General.
-    assert row[2]["value"] in ("2026-08-09", 46243.0) or (
-        isinstance(row[2]["value"], float) and abs(row[2]["value"] - 46243.0) < 1e-6
-    )
+    assert row[2]["value"] in ("2026-08-09", 46243.0) or (isinstance(row[2]["value"], float) and abs(row[2]["value"] - 46243.0) < 1e-6)
 
 
 @native_test
@@ -423,11 +388,7 @@ def test_write_preserves_compatible_date_format(ctx, doc):
     _set_number_format(doc, cell, "MM/DD/YYYY")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A34"], "values": "2026-08-08"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A34"], "values": "2026-08-08"})
     assert res.get("status") == "ok", res
     assert int(cell.getPropertyValue("NumberFormat")) == prior_key
 
@@ -445,11 +406,7 @@ def test_write_time_preserves_elapsed_format(ctx, doc):
     _set_number_format(doc, cell, "[HH]:MM:SS")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["B34"], "values": "08:00"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B34"], "values": "08:00"})
     assert res.get("status") == "ok", res
     assert int(cell.getPropertyValue("NumberFormat")) == prior_key
 
@@ -461,11 +418,7 @@ def test_write_iso_into_text_format_applies_temporal(ctx, doc):
     cell = active_sheet.getCellByPosition(2, 33)  # C34
     _set_number_format(doc, cell, "@")
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["C34"], "values": "2026-08-08"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C34"], "values": "2026-08-08"})
     assert res.get("status") == "ok", res
     read_res = _execute_calc_tool(doc, ctx, "read_range", {"format": "cells", "range": ["C34"]})
     info = _range_payload(read_res)[0][0]
@@ -484,11 +437,7 @@ def test_write_iso_date_time_with_guarded_doc(ctx, doc):
         active_sheet.getCellByPosition(col, 35).setPropertyValue("NumberFormat", 0)  # A36:B36
 
     guarded = guard_uno(doc)
-    res = _execute_calc_tool(
-        guarded, ctx,
-        "write_range",
-        {"range": ["A36:B36"], "values": '["2026-08-08", "08:00"]'},
-    )
+    res = _execute_calc_tool(guarded, ctx, "write_range", {"range": ["A36:B36"], "values": '["2026-08-08", "08:00"]'})
     assert res.get("status") == "ok", res
 
     read_res = _execute_calc_tool(guarded, ctx, "read_range", {"format": "cells", "range": ["A36:B36"]})
@@ -504,11 +453,7 @@ def test_write_apostrophe_forces_text_keeps_at(ctx, doc):
     cell = active_sheet.getCellByPosition(3, 33)  # D34
     _set_number_format(doc, cell, "YYYY-MM-DD")
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["D34"], "values": "'2026-08-08"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["D34"], "values": "'2026-08-08"})
     assert res.get("status") == "ok", res
     assert cell.getString() == "2026-08-08"
     # Text format @
@@ -525,11 +470,7 @@ def test_write_ordinary_text_restores_prior_format(ctx, doc):
     _set_number_format(doc, cell, "YYYY-MM-DD")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["E34"], "values": "08/05/2026"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["E34"], "values": "08/05/2026"})
     assert res.get("status") == "ok", res
     assert cell.getString() == "08/05/2026"
     assert int(cell.getPropertyValue("NumberFormat")) == prior_key
@@ -560,11 +501,7 @@ def test_write_midnight_datetime_preserves_date_format(ctx, doc):
     _set_number_format(doc, cell, "MM/DD/YYYY")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A35"], "values": "2026-08-08T00:00:00"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A35"], "values": "2026-08-08T00:00:00"})
     assert res.get("status") == "ok", res
     assert "1 datetime" in res.get("message", ""), res.get("message")
     assert int(cell.getPropertyValue("NumberFormat")) == prior_key
@@ -585,11 +522,7 @@ def test_write_non_midnight_datetime_applies_into_date_format(ctx, doc):
     _set_number_format(doc, cell, "MM/DD/YYYY")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["B35"], "values": "2026-08-08T08:00:00"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B35"], "values": "2026-08-08T08:00:00"})
     assert res.get("status") == "ok", res
     assert "1 datetime" in res.get("message", ""), res.get("message")
     assert int(cell.getPropertyValue("NumberFormat")) != prior_key
@@ -614,11 +547,7 @@ def test_write_empty_cell_does_not_bridge_disagreeing_format_runs(ctx, doc):
     _set_number_format(doc, right, "MM/DD/YYYY")
     right_prior = int(right.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A36:C36"], "values": '["2026-08-08", "", "2026-08-09"]'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A36:C36"], "values": '["2026-08-08", "", "2026-08-09"]'})
     assert res.get("status") == "ok", res
     assert "2 dates" in res.get("message", ""), res.get("message")
 
@@ -642,11 +571,7 @@ def test_write_kept_blank_bridges_matching_date_format_runs(ctx, doc):
     for cell in (left, mid, right):
         cell.setPropertyValue("NumberFormat", 0)
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A36:C36"], "values": [["2026-01-01", None, "2026-01-03"]]},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A36:C36"], "values": [["2026-01-01", None, "2026-01-03"]]})
     assert res.get("status") == "ok", res
     left_key = int(left.getPropertyValue("NumberFormat"))
     mid_key = int(mid.getPropertyValue("NumberFormat"))
@@ -664,11 +589,7 @@ def test_write_invalid_calendar_day_falls_back_to_text_with_s29_restore(ctx, doc
     _set_number_format(doc, cell, "YYYY-MM-DD")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A37"], "values": "2026-02-30"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A37"], "values": "2026-02-30"})
     assert res.get("status") == "ok", res
     msg = res.get("message", "")
     assert "1 text" in msg, msg
@@ -690,11 +611,7 @@ def test_write_read_iso_round_trip_with_non_default_null_date(ctx, doc):
         nd.Year, nd.Month, nd.Day = 1904, 1, 1
         settings.setPropertyValue("NullDate", nd)
 
-        res = _execute_calc_tool(
-            doc, ctx,
-            "write_range",
-            {"range": ["A38"], "values": "2026-08-08"},
-        )
+        res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A38"], "values": "2026-08-08"})
         assert res.get("status") == "ok", res
         assert "1 date" in res.get("message", ""), res.get("message")
 
@@ -716,11 +633,7 @@ def test_write_read_iso_round_trip_with_non_default_null_date(ctx, doc):
 @with_native_doc("calc")
 def test_write_iso_date_column_formats_all_cells(ctx, doc):
     """Vertical merge correctness: homogeneous ISO column still enriches every cell."""
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A40:A42"], "values": '["2026-08-08", "2026-08-09", "2026-08-10"]'},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A40:A42"], "values": '["2026-08-08", "2026-08-09", "2026-08-10"]'})
     assert res.get("status") == "ok", res
     assert "3 dates" in res.get("message", ""), res.get("message")
 
@@ -737,11 +650,7 @@ def test_write_and_read_duration_pt30h(ctx, doc):
     """PT30H into General → duration serial + elapsed format; read back PT30H."""
     from plugin.calc.datetime_wire import is_elapsed_format_string
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A43"], "values": "PT30H"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A43"], "values": "PT30H"})
     assert res.get("status") == "ok", res
     assert "1 duration" in res.get("message", ""), res.get("message")
 
@@ -768,11 +677,7 @@ def test_write_duration_preserves_elapsed_format(ctx, doc):
     _set_number_format(doc, cell, "[HH]:MM:SS")
     prior_key = int(cell.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["B43"], "values": "PT8H"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B43"], "values": "PT8H"})
     assert res.get("status") == "ok", res
     assert "1 duration" in res.get("message", ""), res.get("message")
     assert int(cell.getPropertyValue("NumberFormat")) == prior_key
@@ -783,11 +688,7 @@ def test_write_duration_preserves_elapsed_format(ctx, doc):
 @with_native_doc("calc")
 def test_write_and_read_duration_pt1h30m(ctx, doc):
     """Multi-component PT1H30M round-trips as duration wire, not clock time."""
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["C43"], "values": "PT1H30M"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C43"], "values": "PT1H30M"})
     assert res.get("status") == "ok", res
     assert "1 duration" in res.get("message", ""), res.get("message")
 
@@ -812,11 +713,7 @@ def test_write_inherits_column_date_format(ctx, doc):
     cell_a50.setValue(46242.0)
     expected_key = int(cell_a50.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["A51"], "values": "2026-08-08"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A51"], "values": "2026-08-08"})
     assert res.get("status") == "ok", res
     cell_a51 = active_sheet.getCellByPosition(0, 50)  # A51
     assert int(cell_a51.getPropertyValue("NumberFormat")) == expected_key
@@ -832,11 +729,7 @@ def test_write_inherits_column_format_with_empty_gap(ctx, doc):
     cell_b50.setValue(46242.0)
     expected_key = int(cell_b50.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["B52"], "values": "2026-08-08"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["B52"], "values": "2026-08-08"})
     assert res.get("status") == "ok", res
     cell_b52 = active_sheet.getCellByPosition(1, 51)  # B52
     assert int(cell_b52.getPropertyValue("NumberFormat")) == expected_key
@@ -852,11 +745,7 @@ def test_write_time_does_not_inherit_incompatible_date_format(ctx, doc):
     cell_c50.setValue(46242.0)
     date_key = int(cell_c50.getPropertyValue("NumberFormat"))
 
-    res = _execute_calc_tool(
-        doc, ctx,
-        "write_range",
-        {"range": ["C51"], "values": "08:00"},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["C51"], "values": "08:00"})
     assert res.get("status") == "ok", res
     cell_c51 = active_sheet.getCellByPosition(2, 50)  # C51
     assert int(cell_c51.getPropertyValue("NumberFormat")) != date_key
@@ -954,12 +843,7 @@ def test_write_comma_prose_into_two_single_cells(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_write_reports_error_cells_numeric_text_and_apostrophe(ctx, doc):
-    res = _execute_calc_tool(
-        doc,
-        ctx,
-        "write_range",
-        {"range": ["A1:F1"], "values": [["=PY header", "=1/C1", "=5", "1,5", "'tis", "'=PY hdr"]]},
-    )
+    res = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1:F1"], "values": [["=PY header", "=1/C1", "=5", "1,5", "'tis", "'=PY hdr"]]})
     assert res.get("status") == "ok", f"write_range failed: {res}"
     assert [e["address"] for e in res["error_cells"]] == ["Sheet1.A1"]
     assert res["text_that_looks_numeric"] == [{"address": "Sheet1.D1", "value": "1,5"}]
@@ -995,10 +879,7 @@ def test_set_style_border_modes(ctx, doc):
 
     def _widths(col: int, row: int) -> dict[str, int]:
         cell = sheet.getCellByPosition(col, row)
-        return {
-            side: int(cell.getPropertyValue(f"{side}Border2").OuterLineWidth)
-            for side in ("Top", "Bottom", "Left", "Right")
-        }
+        return {side: int(cell.getPropertyValue(f"{side}Border2").OuterLineWidth) for side in ("Top", "Bottom", "Left", "Right")}
 
     # Default with only border_color boxes every cell.
     res_all = _execute_calc_tool(doc, ctx, "set_style", {"range": ["A1:C3"], "border_color": "black"})
@@ -1098,9 +979,7 @@ def test_delete_structure_refuses_when_formulas_would_break(ctx, doc):
     assert sheet1.getCellByPosition(2, 0).getFormula() == "=A5"
     assert tuple(doc.getUndoManager().getAllRedoActionTitles() or ()) == ()
 
-    res_ok = _execute_calc_tool(
-        doc, ctx, "delete_structure", {"structure_type": "rows", "start": 5, "confirm": True}
-    )
+    res_ok = _execute_calc_tool(doc, ctx, "delete_structure", {"structure_type": "rows", "start": 5, "confirm": True})
     assert res_ok.get("status") == "ok", res_ok
     assert res_ok["refs_broken"] == 2
     assert "#REF!" in sheet1.getCellByPosition(2, 0).getFormula()
@@ -1130,10 +1009,7 @@ def test_delete_structure_refuses_when_named_range_would_break(ctx, doc):
     details = res_refused["details"]
     assert details["refs_broken"] == 2
     assert details["broken_cells"] == []
-    assert details["broken_names"] == [
-        {"name": "LOC_GONE", "scope": "Sheet1"},
-        {"name": "NR_GONE", "scope": "global"},
-    ]
+    assert details["broken_names"] == [{"name": "LOC_GONE", "scope": "Sheet1"}, {"name": "NR_GONE", "scope": "global"}]
     b1 = sheet.getCellByPosition(1, 0)
     assert b1.getError() == 0
     assert b1.getValue() == 5.0
@@ -1141,15 +1017,10 @@ def test_delete_structure_refuses_when_named_range_would_break(ctx, doc):
     assert doc.NamedRanges.getByName("NR_GONE").getContent() == "$Sheet1.$A$5"
     assert tuple(doc.getUndoManager().getAllRedoActionTitles() or ()) == ()
 
-    res_ok = _execute_calc_tool(
-        doc, ctx, "delete_structure", {"structure_type": "rows", "start": 5, "confirm": True}
-    )
+    res_ok = _execute_calc_tool(doc, ctx, "delete_structure", {"structure_type": "rows", "start": 5, "confirm": True})
     assert res_ok.get("status") == "ok", res_ok
     assert res_ok["refs_broken"] == 2
-    assert res_ok["broken_names"] == [
-        {"name": "LOC_GONE", "scope": "Sheet1"},
-        {"name": "NR_GONE", "scope": "global"},
-    ]
+    assert res_ok["broken_names"] == [{"name": "LOC_GONE", "scope": "Sheet1"}, {"name": "NR_GONE", "scope": "global"}]
     assert b1.getError() == 524
 
     doc.getUndoManager().undo()
@@ -1264,9 +1135,7 @@ def test_locked_cells_of_a_protected_sheet_are_refused_uno(ctx, doc):
         assert unlocked_copy["status"] == "ok", unlocked_copy
         assert sheet.getCellByPosition(3, 1).getValue() == 1.0
 
-        unlocked_sort = _execute_calc_tool(
-            doc, ctx, "sort_range", {"range": ["D1:D3"], "has_header": False, "sort_column": 0, "ascending": False}
-        )
+        unlocked_sort = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["D1:D3"], "has_header": False, "sort_column": 0, "ascending": False})
         assert unlocked_sort["status"] == "ok", unlocked_sort
         assert sheet.getCellRangeByName("D1:D3").getDataArray() == ((3.0,), (1.0,), (1.0,))
 
@@ -1291,12 +1160,7 @@ def test_readonly_workbook_mutations_are_refused_uno(ctx, doc):
         ods_path = Path(tmp_dir) / "readonly.ods"
         doc.storeToURL(ods_path.resolve().as_uri(), ())
         desktop = get_desktop(ctx)
-        ro_doc = desktop.loadComponentFromURL(
-            ods_path.resolve().as_uri(),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True), create_property_value("ReadOnly", True)),
-        )
+        ro_doc = desktop.loadComponentFromURL(ods_path.resolve().as_uri(), "_blank", 0, (create_property_value("Hidden", True), create_property_value("ReadOnly", True)))
         try:
             assert ro_doc.isReadonly() is True
             ro_sheet = ro_doc.getSheets().getByIndex(0)
@@ -1328,11 +1192,9 @@ def test_readonly_workbook_mutations_are_refused_uno(ctx, doc):
 @with_native_doc("calc")
 def test_protected_sheet_allowed_edits_and_hide_all_uno(ctx, doc):
     sheet = doc.getSheets().getByIndex(0)
-    sheet.getCellRangeByName("A1:B4").setDataArray(
-        (("Name", "Amt"), ("x", 3.0), ("y", 1.0), ("z", 2.0))
-    )
+    sheet.getCellRangeByName("A1:B4").setDataArray((("Name", "Amt"), ("x", 3.0), ("y", 1.0), ("z", 2.0)))
     sheet.getCellByPosition(2, 0).setString("secret")  # C1: unlocked + IsHidden ("Hide all")
-    sheet.getCellByPosition(2, 1).setFormula("=1+1")   # C2: unlocked + IsFormulaHidden only
+    sheet.getCellByPosition(2, 1).setFormula("=1+1")  # C2: unlocked + IsFormulaHidden only
 
     unlocked = sheet.getCellRangeByName("A2").getPropertyValue("CellProtection")
     unlocked.IsLocked = False
@@ -1359,21 +1221,12 @@ def test_protected_sheet_allowed_edits_and_hide_all_uno(ctx, doc):
     sheet.protect("")
     try:
         # 1. Sort with a locked header over unlocked data rows succeeds; has_header=False refuses.
-        refused_sort = _execute_calc_tool(
-            doc, ctx, "sort_range", {"range": ["A1:B4"], "has_header": False, "sort_column": 1, "ascending": True}
-        )
+        refused_sort = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B4"], "has_header": False, "sort_column": 1, "ascending": True})
         assert refused_sort["status"] == "error" and refused_sort["code"] == "CELLS_PROTECTED", refused_sort
 
-        ok_sort = _execute_calc_tool(
-            doc, ctx, "sort_range", {"range": ["A1:B4"], "has_header": True, "sort_column": 1, "ascending": True}
-        )
+        ok_sort = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B4"], "has_header": True, "sort_column": 1, "ascending": True})
         assert ok_sort["status"] == "ok", ok_sort
-        assert sheet.getCellRangeByName("A1:B4").getDataArray() == (
-            ("Name", "Amt"),
-            ("y", 1.0),
-            ("z", 2.0),
-            ("x", 3.0),
-        )
+        assert sheet.getCellRangeByName("A1:B4").getDataArray() == (("Name", "Amt"), ("y", 1.0), ("z", 2.0), ("x", 3.0))
 
         # 2. Size-only set_style works on locked cells; mixing width with a cell property is refused.
         width_ok = _execute_calc_tool(doc, ctx, "set_style", {"range": ["A1:A4"], "column_width_mm": 50})
@@ -1381,9 +1234,7 @@ def test_protected_sheet_allowed_edits_and_hide_all_uno(ctx, doc):
         width_after = int(sheet.getColumns().getByIndex(0).getPropertyValue("Width"))
         assert abs(width_after - 5000) <= 50, width_after
 
-        mixed_refused = _execute_calc_tool(
-            doc, ctx, "set_style", {"range": ["A1:A4"], "column_width_mm": 30, "bold": True}
-        )
+        mixed_refused = _execute_calc_tool(doc, ctx, "set_style", {"range": ["A1:A4"], "column_width_mm": 30, "bold": True})
         assert mixed_refused["status"] == "error" and mixed_refused["code"] == "CELLS_PROTECTED", mixed_refused
         assert int(sheet.getColumns().getByIndex(0).getPropertyValue("Width")) == width_after
         assert sheet.getCellByPosition(0, 0).getPropertyValue("CharWeight") != FontWeight.BOLD
@@ -1410,9 +1261,7 @@ def test_protected_sheet_allowed_edits_and_hide_all_uno(ctx, doc):
         assert sheet.getCellRangeByName("D1:D3").getDataArray() == ((1.0,), (2.0,), (3.0,))
 
         # 5. replace_cells with all_sheets replaces on unprotected sheets and warns about protected ones.
-        rep_res = _execute_calc_tool(
-            doc, ctx, "replace_cells", {"search": "foo", "replace": "bar", "all_sheets": True}
-        )
+        rep_res = _execute_calc_tool(doc, ctx, "replace_cells", {"search": "foo", "replace": "bar", "all_sheets": True})
         assert rep_res["status"] == "ok", rep_res
         assert rep_res["replacements"] == 1
         assert open_sheet.getCellByPosition(0, 0).getString() == "bar"
@@ -1441,11 +1290,7 @@ def _write_row_permitted_xlsx(path: Path) -> None:
             "</Relationships>"
         ),
         "xl/workbook.xml": (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<sheets><sheet name="Form" sheetId="1" r:id="rId1"/></sheets>'
-            "</workbook>"
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Form" sheetId="1" r:id="rId1"/></sheets></workbook>'
         ),
         "xl/_rels/workbook.xml.rels": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -1490,12 +1335,7 @@ def test_structure_honours_sheet_protection_permissions_uno(ctx):
         xlsx_path = Path(tmp_dir) / "form.xlsx"
         _write_row_permitted_xlsx(xlsx_path)
         desktop = get_desktop(ctx)
-        xlsx_doc = desktop.loadComponentFromURL(
-            xlsx_path.resolve().as_uri(),
-            "_blank",
-            0,
-            (create_property_value("Hidden", True),),
-        )
+        xlsx_doc = desktop.loadComponentFromURL(xlsx_path.resolve().as_uri(), "_blank", 0, (create_property_value("Hidden", True),))
         try:
             sheet = xlsx_doc.getSheets().getByName("Form")
             assert sheet.isProtected() is True
@@ -1536,13 +1376,7 @@ def test_multi_range_refusal_after_unchanged_range_gives_no_undo_advice_uno(ctx,
     # apply_one makes the refusal come after A1:A2 was handled.
     message = ""
     try:
-        _mutate_ranges(
-            doc,
-            ["A1:A2", "D1:D2"],
-            "OfficeAgent: Write formulas",
-            lambda r: manipulator.commit_write(manipulator.plan_write(r, [1, 2])),
-            bridge=bridge,
-        )
+        _mutate_ranges(doc, ["A1:A2", "D1:D2"], "OfficeAgent: Write formulas", lambda r: manipulator.commit_write(manipulator.plan_write(r, [1, 2])), bridge=bridge)
     except ToolExecutionError as exc:
         message = str(exc)
     assert "D1:D3" in message, f"D1:D2 was not refused: {message!r}"

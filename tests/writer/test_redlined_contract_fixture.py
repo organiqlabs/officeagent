@@ -61,13 +61,7 @@ def _body_paragraphs(root: ET.Element) -> list[str]:
     return out
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {},
-        {"articles": 4, "sections": 2, "clauses": 8, "tables": 2, "multi_every": 40},
-    ],
-)
+@pytest.mark.parametrize("kwargs", [{}, {"articles": 4, "sections": 2, "clauses": 8, "tables": 2, "multi_every": 40}])
 def test_redlined_contract_xml_and_change_ids(kwargs):
     contract = build_redlined_contract(**kwargs)
     root = ET.fromstring(contract.xml)

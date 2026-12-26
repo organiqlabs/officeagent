@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared Writer selection and document fakes for test_streamed_edit.py and test_editselection.py."""
+
 from types import SimpleNamespace
 
 from plugin.tests.testing_utils import FakeUnoEnum
@@ -42,6 +43,7 @@ class _Buffer:
         for other in self.spans:
             if other is span:
                 continue
+
             def _adj(pos):
                 if pos > end:
                     pos -= old_len
@@ -50,6 +52,7 @@ class _Buffer:
                 if pos >= start:
                     pos += new_len
                 return pos
+
             other.start = _adj(other.start)
             other.end = _adj(other.end)
         span.start = start
@@ -73,7 +76,7 @@ class _Span:
         return self._buf.span(self.end, self.end)
 
     def getString(self):
-        return self._buf.text[self.start:self.end]
+        return self._buf.text[self.start : self.end]
 
     def setString(self, value):
         self.set_calls.append(value)
@@ -147,11 +150,7 @@ class MockDoc:
         return self.undo
 
     def getRedlines(self):
-        return SimpleNamespace(
-            hasElements=lambda: False,
-            getCount=lambda: 0,
-            createEnumeration=lambda: SimpleNamespace(hasMoreElements=lambda: False),
-        )
+        return SimpleNamespace(hasElements=lambda: False, getCount=lambda: 0, createEnumeration=lambda: SimpleNamespace(hasMoreElements=lambda: False))
 
 
 class Portion:
@@ -263,11 +262,4 @@ class MenuDoc(MockDoc):
 
 
 def tracked_cursor(kind):
-    return RedlineCursor([
-        Paragraph([
-            Portion("Text", text="Hello"),
-            Portion("Redline", kind),
-            Portion("Text", text="there"),
-            Portion("Redline", kind),
-        ])
-    ])
+    return RedlineCursor([Paragraph([Portion("Text", text="Hello"), Portion("Redline", kind), Portion("Text", text="there"), Portion("Redline", kind)])])

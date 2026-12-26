@@ -20,18 +20,7 @@ from plugin.framework.errors import name_miss_details
 from plugin.tests.testing_utils import mark_calc
 from tests.harness.strip_bundle import skip_if_release_build
 
-from plugin.calc.charts import (
-    ChartRef,
-    DrawPage,
-    SheetCharts,
-    WriterEmbeds,
-    _apply_chart_data_arrays,
-    _apply_chart_styling,
-    _find_calc_chart_and_sheet,
-    _format_chart_exception_msg,
-    _get_all_calc_chart_names,
-    _writer_body_has_no_text,
-)
+from plugin.calc.charts import ChartRef, DrawPage, SheetCharts, WriterEmbeds, _apply_chart_data_arrays, _apply_chart_styling, _find_calc_chart_and_sheet, _format_chart_exception_msg, _get_all_calc_chart_names, _writer_body_has_no_text
 from plugin.framework.errors import ToolExecutionError, UnoObjectError
 from plugin.tests.testing_utils import DisposedException
 
@@ -49,6 +38,7 @@ def test_format_chart_exception_msg():
     class DummyUnoException(Exception):
         def __init__(self, message):
             self.Message = message
+
         def __str__(self):
             return ""
 
@@ -137,6 +127,7 @@ def test_create_calc_chart_has_header_false():
     with MagicMock() as mock_bridge_cls:
         mock_bridge_cls.return_value = bridge
         from unittest.mock import patch
+
         with patch("plugin.calc.charts.CalcBridge", return_value=bridge), patch("plugin.calc.charts._chart_document_from_host", return_value=MagicMock()):
             SheetCharts(ctx.doc).create(ctx, rect, service, data_range="A1:B6", has_header=False)
 
@@ -178,24 +169,13 @@ def test_chart_upsert_validate_cases(kwargs, expected_ok, expected_substrings):
 def test_chart_upsert_edit_nonexistent_chart_returns_error():
     ctx = MagicMock()
     ctx.doc = MagicMock()
-    with (
-        patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC),
-        patch.object(SheetCharts, "find", return_value=None),
-    ):
+    with patch("plugin.calc.charts.get_document_type", return_value=DocumentType.CALC), patch.object(SheetCharts, "find", return_value=None):
         res_edit_nf = _tool("chart_upsert").execute_safe(ctx, name="NonExistentChart")
         assert res_edit_nf["status"] == "error"
         assert "not found" in res_edit_nf["message"]
 
 
-@pytest.mark.parametrize(
-    ("doc_type", "present", "absent"),
-    [
-        ("calc", {"data_range"}, {"headers", "rows"}),
-        ("impress", {"headers"}, {"data_range", "sheet", "has_header", "position"}),
-        ("draw", set(), {"position"}),
-        ("writer", {"position"}, set()),
-    ],
-)
+@pytest.mark.parametrize(("doc_type", "present", "absent"), [("calc", {"data_range"}, {"headers", "rows"}), ("impress", {"headers"}, {"data_range", "sheet", "has_header", "position"}), ("draw", set(), {"position"}), ("writer", {"position"}, set())])
 def test_chart_upsert_parameters_per_doc_type(doc_type, present, absent):
     props = _tool("chart_upsert").get_parameters(doc_type)["properties"]
     assert present <= props.keys()
@@ -379,12 +359,7 @@ def test_writer_diagram_create_instance_none_removes_chart():
 
 def test_missing_calc_chart_model_removes_insert():
     tool, ctx, charts, _chart_doc, bridge = _calc_chart_create_parts()
-    with (
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-        patch("plugin.calc.charts._get_all_calc_chart_names", return_value=set()),
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-    ):
+    with patch("plugin.calc.charts.CalcBridge", return_value=bridge), patch("plugin.calc.charts._chart_document_from_host", return_value=None), patch("plugin.calc.charts._get_all_calc_chart_names", return_value=set()), patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct):
         result = tool.execute_safe(ctx, chart_type="line", data_range="A1:B6")
     assert result["status"] == "error"
     assert "Cannot access chart content" in result["message"]
@@ -425,10 +400,7 @@ def test_draw_legend_failure_keeps_chart_and_warns():
 
     chart_doc.getTitle.side_effect = RuntimeError("title failure")
 
-    with (
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._process_events", return_value=True),
-    ):
+    with patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._process_events", return_value=True):
         res = DrawPage(ctx.doc).create(ctx, rect, "com.sun.star.chart.BarDiagram", title="My Title", headers=["Cat", "A"], rows=[["x", 1]])
 
     assert res["status"] == "ok"
@@ -466,9 +438,7 @@ def test_chart_get_info_and_delete_validate_require_name():
 
 
 def test_chart_upsert_validate_rejects_unknown_chart_type():
-    ok, err = _tool("chart_upsert").validate(
-        {"chart_type": "barz", "data_range": "A1:B2"}, doc_type="calc"
-    )
+    ok, err = _tool("chart_upsert").validate({"chart_type": "barz", "data_range": "A1:B2"}, doc_type="calc")
     assert ok is False
     assert "chart_type" in (err or "")
 
@@ -508,10 +478,7 @@ def test_calc_chart_create_disposal_is_not_chart_create_error():
 
 def test_calc_chart_create_missing_sheet_is_uno_object_error():
     tool, ctx, charts, _chart_doc, bridge = _calc_chart_create_parts()
-    bridge.sheet_or_active.side_effect = UnoObjectError(
-        "No sheet named 'Missing'. Available: Sheet1",
-        details=name_miss_details("Missing", ["Sheet1"], "sheet_list"),
-    )
+    bridge.sheet_or_active.side_effect = UnoObjectError("No sheet named 'Missing'. Available: Sheet1", details=name_miss_details("Missing", ["Sheet1"], "sheet_list"))
     with patch("plugin.calc.charts.CalcBridge", return_value=bridge):
         res = tool.execute_safe(ctx, chart_type="bar", data_range="A1:B6", sheet="Missing")
     assert res["status"] == "error"
@@ -549,10 +516,7 @@ def test_get_chart_info_ranges_disposal_propagates():
         assert res["code"] == "DOCUMENT_DISPOSED"
 
     chart_obj.getRanges.side_effect = RuntimeException("ranges gone")
-    with (
-        patch("plugin.calc.charts._require_chart", return_value=("Chart_1", ref, host)),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=None),
-    ):
+    with patch("plugin.calc.charts._require_chart", return_value=("Chart_1", ref, host)), patch("plugin.calc.charts._chart_document_from_host", return_value=None):
         res = _tool("chart_get_info").execute_safe(ctx, name="Chart_1")
         assert res["status"] == "ok"
         assert res["data_ranges"] == []
@@ -563,19 +527,13 @@ def test_upsert_edit_disposal_is_not_chart_edit_error():
     chart_doc = MagicMock()
     chart_doc.setDiagram.side_effect = DisposedException("gone")
     ctx: Any = SimpleNamespace(doc=mark_calc(MagicMock()))
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, MagicMock(), "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-    ):
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, MagicMock(), "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc):
         res = _tool("chart_upsert").execute_safe(ctx, name="Chart_1", chart_type="bar")
         assert res["status"] == "error"
         assert res["code"] == "DOCUMENT_DISPOSED"
 
     chart_doc.setDiagram.side_effect = RuntimeException("edit error")
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, MagicMock(), "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-    ):
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, MagicMock(), "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc):
         res = _tool("chart_upsert").execute_safe(ctx, name="Chart_1", chart_type="bar")
         assert res["status"] == "error"
         assert res.get("code") == "CHART_EDIT_ERROR"
@@ -643,11 +601,7 @@ def test_create_data_apply_failure_removes_chart_and_errors():
     chart_doc.getData.return_value = chart_data
     ctx: Any = SimpleNamespace(doc=doc, ctx=MagicMock())
 
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc),
-        patch("plugin.calc.charts._drop_failed_chart_insert") as drop_mock,
-    ):
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc), patch("plugin.calc.charts._drop_failed_chart_insert") as drop_mock:
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
     assert res["status"] == "error"
     assert res.get("code") == "CHART_CREATE_ERROR"
@@ -670,12 +624,7 @@ def test_writer_create_two_paragraphs_skips_control_char():
     chart_doc = MagicMock()
     ctx: Any = SimpleNamespace(doc=doc, ctx=MagicMock())
 
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts._process_events"),
-    ):
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts._process_events"):
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
 
     assert res["status"] == "ok"
@@ -699,12 +648,7 @@ def test_writer_create_non_empty_paragraph_skips_control_char():
     chart_doc = MagicMock()
     ctx: Any = SimpleNamespace(doc=doc, ctx=MagicMock())
 
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts._process_events"),
-    ):
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts._process_events"):
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
 
     assert res["status"] == "ok"
@@ -776,11 +720,7 @@ def test_edit_data_apply_failure_returns_error_and_does_not_remove_chart():
     doc = MagicMock()
     doc.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextDocument"
     ctx: Any = SimpleNamespace(doc=doc)
-    with (
-        patch.object(WriterEmbeds, "find", return_value=ChartRef(chart_obj, MagicMock(), "writer_embed")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._drop_failed_chart_insert") as drop_mock,
-    ):
+    with patch.object(WriterEmbeds, "find", return_value=ChartRef(chart_obj, MagicMock(), "writer_embed")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._drop_failed_chart_insert") as drop_mock:
         res = _tool("chart_upsert").execute_safe(ctx, name="Chart_1", headers=["Cat", "A"], rows=[["x", 1]])
     assert res["status"] == "error"
     assert res.get("code") == "CHART_EDIT_ERROR"
@@ -807,6 +747,7 @@ def test_styling_logging_counts_not_payloads(caplog):
     skip_if_release_build("log.debug stripped in release bundle")
     # Logs record counts, not cell contents, at INFO
     import logging
+
     chart_doc = MagicMock()
     chart_data = MagicMock()
     chart_doc.getData.return_value = chart_data
@@ -844,12 +785,7 @@ def test_calc_edit_updates_data_range_and_headers():
         patch("plugin.calc.charts.CalcBridge", return_value=bridge),
         patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
     ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx,
-            name="Chart_0",
-            data_range="A1:C10",
-            has_header=False,
-        )
+        res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", data_range="A1:C10", has_header=False)
 
     assert res["status"] == "ok"
     chart_obj.setRanges.assert_called_once_with((addr,))
@@ -870,17 +806,8 @@ def test_calc_edit_range_error_does_not_call_set_diagram():
 
     ctx: Any = SimpleNamespace(doc=doc)
 
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-    ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx,
-            name="Chart_0",
-            chart_type="pie",
-            data_range="Invalid:Range",
-        )
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts.CalcBridge", return_value=bridge):
+        res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", chart_type="pie", data_range="Invalid:Range")
 
     assert res["status"] == "error"
     assert res.get("code") == "INVALID_PARAM"
@@ -897,24 +824,12 @@ def test_calc_edit_missing_sheet_in_data_range_is_uno_object_error():
     chart_doc = MagicMock()
 
     bridge = MagicMock()
-    bridge.resolve_range_or_address.side_effect = UnoObjectError(
-        "No sheet named 'Missing'. Available: Sheet1",
-        details=name_miss_details("Missing", ["Sheet1"], "sheet_list"),
-    )
+    bridge.resolve_range_or_address.side_effect = UnoObjectError("No sheet named 'Missing'. Available: Sheet1", details=name_miss_details("Missing", ["Sheet1"], "sheet_list"))
 
     ctx: Any = SimpleNamespace(doc=doc)
 
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-    ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx,
-            name="Chart_0",
-            chart_type="pie",
-            data_range="Missing.A1:B5",
-        )
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts.CalcBridge", return_value=bridge):
+        res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", chart_type="pie", data_range="Missing.A1:B5")
 
     assert res["status"] == "error"
     assert res["code"] == "UNO_OBJECT_ERROR"
@@ -947,21 +862,11 @@ def test_calc_create_position_sheet_check_is_case_insensitive():
     _tool, ctx, charts, _chart_doc, bridge = _calc_chart_create_parts()
     sheet = bridge.sheet_or_active()
     sheet.getName.return_value = "Sheet1"
-    sheet.getCellRangeByName.return_value = SimpleNamespace(
-        Position=SimpleNamespace(X=2500, Y=3500),
-        Size=SimpleNamespace(Width=5000, Height=2000),
-    )
+    sheet.getCellRangeByName.return_value = SimpleNamespace(Position=SimpleNamespace(X=2500, Y=3500), Size=SimpleNamespace(Width=5000, Height=2000))
     rect = MagicMock(Width=12000, Height=8000, X=1000, Y=1000)
 
     with patch("plugin.calc.charts.CalcBridge", return_value=bridge):
-        res = SheetCharts(ctx.doc).create(
-            ctx,
-            rect,
-            "com.sun.star.chart.BarDiagram",
-            data_range="A1:B2",
-            sheet="Sheet1",
-            position="sheet1.D2",
-        )
+        res = SheetCharts(ctx.doc).create(ctx, rect, "com.sun.star.chart.BarDiagram", data_range="A1:B2", sheet="Sheet1", position="sheet1.D2")
     assert res["status"] == "ok"
     sheet.getCellRangeByName.assert_called_with("D2")
     charts.addNewByName.assert_called_once()
@@ -970,19 +875,12 @@ def test_calc_create_position_sheet_check_is_case_insensitive():
 def test_calc_create_valid_position_sets_rect_and_creates():
     _tool, ctx, charts, chart_doc, bridge = _calc_chart_create_parts()
     sheet = bridge.sheet_or_active()
-    cell_obj = SimpleNamespace(
-        Position=SimpleNamespace(X=2500, Y=3500),
-        Size=SimpleNamespace(Width=5000, Height=2000),
-    )
+    cell_obj = SimpleNamespace(Position=SimpleNamespace(X=2500, Y=3500), Size=SimpleNamespace(Width=5000, Height=2000))
     sheet.getCellRangeByName.return_value = cell_obj
 
     rect = MagicMock(Width=12000, Height=8000, X=1000, Y=1000)
 
-    with (
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-    ):
+    with patch("plugin.calc.charts.CalcBridge", return_value=bridge), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]):
         res = SheetCharts(ctx.doc).create(ctx, rect, "com.sun.star.chart.BarDiagram", data_range="A1:B2", position="B5")
 
     assert res["status"] == "ok"
@@ -1000,16 +898,8 @@ def test_calc_edit_position_warns_and_does_not_move():
     chart_doc = MagicMock()
     ctx: Any = SimpleNamespace(doc=doc)
 
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-    ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx,
-            name="Chart_0",
-            position="D5",
-        )
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet, "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]):
+        res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", position="D5")
 
     assert res["status"] == "ok"
     assert any("placement is unchanged" in w.lower() for w in res.get("warnings", []))
@@ -1072,12 +962,7 @@ def test_chart_upsert_name_miss_without_create_fields_not_found():
 
 def test_chart_upsert_create_sets_created_flag():
     _tool_unused, ctx, charts, chart_doc, bridge = _calc_chart_create_parts()
-    with (
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts._get_all_calc_chart_names", return_value=set()),
-    ):
+    with patch("plugin.calc.charts.CalcBridge", return_value=bridge), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts._get_all_calc_chart_names", return_value=set()):
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", data_range="A1:B6")
     assert res["status"] == "ok"
     assert res.get("created") is True
@@ -1093,15 +978,7 @@ def test_writer_create_requested_name_already_used():
     host = WriterEmbeds(ctx.doc)
     with patch.object(WriterEmbeds, "names", return_value={"Sales"}):
         with pytest.raises(ToolExecutionError) as ei:
-            host.create(
-                ctx,
-                rect,
-                "com.sun.star.chart.BarDiagram",
-                name="Sales",
-                chart_type="bar",
-                headers=["Cat", "A"],
-                rows=[["x", 1]],
-            )
+            host.create(ctx, rect, "com.sun.star.chart.BarDiagram", name="Sales", chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
     assert ei.value.code == "INVALID_PARAM"
     assert ei.value.message == "Chart name 'Sales' is already used."
 
@@ -1125,15 +1002,7 @@ def test_draw_create_requested_name_already_used():
             with patch("plugin.calc.charts._apply_chart_data_arrays"):
                 with patch("plugin.calc.charts._apply_chart_styling", return_value=[]):
                     with pytest.raises(ToolExecutionError) as ei:
-                        host.create(
-                            ctx,
-                            rect,
-                            "com.sun.star.chart.BarDiagram",
-                            name="Sales",
-                            chart_type="bar",
-                            headers=["Cat", "A"],
-                            rows=[["x", 1]],
-                        )
+                        host.create(ctx, rect, "com.sun.star.chart.BarDiagram", name="Sales", chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
     page.remove.assert_called_once()
     assert ei.value.code == "INVALID_PARAM"
     assert ei.value.message == "Chart name 'Sales' is already used."
@@ -1141,11 +1010,7 @@ def test_draw_create_requested_name_already_used():
 
 def test_chart_upsert_requested_name_already_used():
     tool, ctx, charts, _chart_doc, bridge = _calc_chart_create_parts()
-    with (
-        patch("plugin.calc.charts.CalcBridge", return_value=bridge),
-        patch.object(SheetCharts, "find", return_value=None),
-        patch("plugin.calc.charts._get_all_calc_chart_names", return_value={"Sales"}),
-    ):
+    with patch("plugin.calc.charts.CalcBridge", return_value=bridge), patch.object(SheetCharts, "find", return_value=None), patch("plugin.calc.charts._get_all_calc_chart_names", return_value={"Sales"}):
         res = tool.execute_safe(ctx, name="Sales", chart_type="bar", data_range="A1:B6")
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
@@ -1155,10 +1020,7 @@ def test_chart_upsert_requested_name_already_used():
 
 def test_calc_create_missing_sheet_in_data_range_is_uno_object_error():
     tool, ctx, charts, _chart_doc, bridge = _calc_chart_create_parts()
-    bridge.resolve_range_or_address.side_effect = UnoObjectError(
-        "No sheet named 'Missing'. Available: Sheet1",
-        details=name_miss_details("Missing", ["Sheet1"], "sheet_list"),
-    )
+    bridge.resolve_range_or_address.side_effect = UnoObjectError("No sheet named 'Missing'. Available: Sheet1", details=name_miss_details("Missing", ["Sheet1"], "sheet_list"))
     with patch("plugin.calc.charts.CalcBridge", return_value=bridge):
         res = tool.execute_safe(ctx, chart_type="bar", data_range="Missing.A1:B6")
     assert res["status"] == "error"
@@ -1203,17 +1065,8 @@ def test_data_applied_before_series_colors():
 
     ctx: Any = SimpleNamespace(doc=doc)
 
-    with (
-        patch.object(WriterEmbeds, "find", return_value=ChartRef(chart_obj, MagicMock(), "writer_draw_page")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-    ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx,
-            name="Chart_0",
-            headers=["Cat", "Val"],
-            rows=[["A", 10.0]],
-            colors=["#FF0000"],
-        )
+    with patch.object(WriterEmbeds, "find", return_value=ChartRef(chart_obj, MagicMock(), "writer_draw_page")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc):
+        res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", headers=["Cat", "Val"], rows=[["A", 10.0]], colors=["#FF0000"])
 
     assert res["status"] == "ok"
     assert "setData" in call_order
@@ -1261,12 +1114,7 @@ def test_writer_create_reports_host_assigned_name():
     chart_doc = MagicMock()
     chart_doc.createInstance.return_value = MagicMock()
     ctx: Any = SimpleNamespace(doc=doc, ctx=MagicMock())
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts._process_events"),
-    ):
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts._await_writer_chart_document", return_value=chart_doc), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts._process_events"):
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
     assert res["status"] == "ok"
     assert res["name"] == "Object 1"
@@ -1326,11 +1174,7 @@ def _two_sheet_calc_doc_for_cross_sheet_charts():
 def test_calc_chart_create_cross_sheet_data_range_on_named_sheet():
     doc, _sheet1, data_sheet, charts, _chart_obj, chart_doc, addr = _two_sheet_calc_doc_for_cross_sheet_charts()
     ctx: Any = SimpleNamespace(doc=doc)
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts._apply_chart_styling", return_value=[]),
-        patch("plugin.calc.charts._process_events"),
-    ):
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts._apply_chart_styling", return_value=[]), patch("plugin.calc.charts._process_events"):
         res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", data_range="Data.A1:B6", sheet="Sheet1")
 
     assert res["status"] == "ok"
@@ -1343,10 +1187,7 @@ def test_calc_chart_create_cross_sheet_data_range_on_named_sheet():
 def test_calc_chart_edit_cross_sheet_data_range_from_host_sheet():
     doc, sheet1, data_sheet, _charts, chart_obj, chart_doc, addr = _two_sheet_calc_doc_for_cross_sheet_charts()
     ctx: Any = SimpleNamespace(doc=doc)
-    with (
-        patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet1, "calc_sheet")),
-        patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc),
-    ):
+    with patch.object(SheetCharts, "find", return_value=ChartRef(chart_obj, sheet1, "calc_sheet")), patch("plugin.calc.charts._chart_document_from_host", return_value=chart_doc):
         res = _tool("chart_upsert").execute_safe(ctx, name="Chart_0", data_range="Data.A1:B6")
 
     assert res["status"] == "ok"
@@ -1381,13 +1222,8 @@ def test_writer_chart_create_refuses_when_undo_locked():
     doc.createInstance.return_value = MagicMock()
 
     ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
-    with (
-        patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct),
-        patch("plugin.calc.charts.uno.getConstantByName", return_value=0),
-    ):
-        res = _tool("chart_upsert").execute_safe(
-            ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]]
-        )
+    with patch("plugin.calc.charts.uno.createUnoStruct", side_effect=_empty_uno_struct), patch("plugin.calc.charts.uno.getConstantByName", return_value=0):
+        res = _tool("chart_upsert").execute_safe(ctx, chart_type="bar", headers=["Cat", "A"], rows=[["x", 1]])
 
     assert res["status"] == "error"
     assert res["code"] == "UNDO_UNAVAILABLE"

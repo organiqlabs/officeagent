@@ -15,33 +15,13 @@ from typing import Any, Literal
 DomainName = Literal["analysis", "forecast", "viz", "math", "quant", "optimize", "units"]
 CheckMode = Literal["scalar", "visual", "formatted_cell", "grid_egress", "chat_only"]
 
-DOMAIN_SHEET_ORDER: tuple[DomainName, ...] = (
-    "analysis",
-    "forecast",
-    "viz",
-    "math",
-    "quant",
-    "optimize",
-    "units",
-)
+DOMAIN_SHEET_ORDER: tuple[DomainName, ...] = ("analysis", "forecast", "viz", "math", "quant", "optimize", "units")
 
 # --- Sample grids (mirrors tests/scripting/test_analysis.py) ---
 
-SALES_GRID: list[list[Any]] = [
-    ["Region", "Sales", "Units"],
-    ["North", "$1,200.50", 10],
-    ["South", "800", 8],
-    ["North", "$1,500.00", 12],
-    ["East", "", 5],
-]
+SALES_GRID: list[list[Any]] = [["Region", "Sales", "Units"], ["North", "$1,200.50", 10], ["South", "800", 8], ["North", "$1,500.00", 12], ["East", "", 5]]
 
-DATE_GRID: list[list[Any]] = [
-    ["Date", "Revenue"],
-    ["2023-01-15", 100],
-    ["2023-06-15", 150],
-    ["2024-01-15", 200],
-    ["2024-06-15", 250],
-]
+DATE_GRID: list[list[Any]] = [["Date", "Revenue"], ["2023-01-15", 100], ["2023-06-15", 150], ["2024-01-15", 200], ["2024-06-15", 250]]
 
 # 36 monthly points with mild seasonality for forecast/decompose helpers
 FORECAST_GRID: list[list[Any]] = [["Date", "Value"]]
@@ -55,41 +35,17 @@ ANOMALY_FORECAST_GRID: list[list[Any]] = [row[:] for row in FORECAST_GRID]
 # Obvious spike for STL residual anomaly demo (month 7 of year 2021 in the 36-row series).
 ANOMALY_FORECAST_GRID[19][1] = float(ANOMALY_FORECAST_GRID[19][1]) + 500.0
 
-PIVOT_GRID: list[list[Any]] = [
-    ["Region", "Quarter", "Sales"],
-    ["North", "Q1", 100],
-    ["North", "Q2", 120],
-    ["South", "Q1", 80],
-    ["South", "Q2", 90],
-]
+PIVOT_GRID: list[list[Any]] = [["Region", "Quarter", "Sales"], ["North", "Q1", 100], ["North", "Q2", 120], ["South", "Q1", 80], ["South", "Q2", 90]]
 
-MONTE_CARLO_GRID: list[list[Any]] = [
-    ["Return"],
-    [0.05],
-    [-0.02],
-    [0.03],
-    [0.01],
-    [-0.04],
-]
+MONTE_CARLO_GRID: list[list[Any]] = [["Return"], [0.05], [-0.02], [0.03], [0.01], [-0.04]]
 
 REGRESSION_GRID: list[list[Any]] = [["x", "y"], [1, 2], [2, 4], [3, 6], [4, 8]]
 
 OUTLIER_GRID: list[list[Any]] = [["Value"], [1], [2], [3], [4], [100]]
 
-CORRELATION_GRID: list[list[Any]] = [
-    ["a", "b", "c"],
-    [1, 2, 3],
-    [2, 4, 6],
-    [3, 6, 9],
-]
+CORRELATION_GRID: list[list[Any]] = [["a", "b", "c"], [1, 2, 3], [2, 4, 6], [3, 6, 9]]
 
-CLUSTER_GRID: list[list[Any]] = [
-    ["a", "b"],
-    [1, 1],
-    [1.1, 1.2],
-    [5, 5],
-    [5.2, 4.8],
-]
+CLUSTER_GRID: list[list[Any]] = [["a", "b"], [1, 1], [1.1, 1.2], [5, 5], [5.2, 4.8]]
 
 CURRENCY_GRID: list[list[Any]] = [[1234.5], [500.0]]
 PERCENT_GRID: list[list[Any]] = [[0.125], [0.85]]
@@ -98,37 +54,14 @@ QUANTITY_GRID: list[list[Any]] = [["5 km/h"], ["10 m/s"]]
 TICKERS_GRID: list[list[Any]] = [["AAPL"], ["MSFT"]]
 
 # Optimize grids (tests/scripting/test_optimize.py)
-LP_GRID: list[list[Any]] = [
-    ["c", "a1", "a2", "b"],
-    [3, 1, 1, 4],
-    [2, 2, 1, 3],
-]
+LP_GRID: list[list[Any]] = [["c", "a1", "a2", "b"], [3, 1, 1, 4], [2, 2, 1, 3]]
 
-SCHEDULING_GRID: list[list[Any]] = [
-    ["Task1", "Task2", "Task3"],
-    [4, 2, 8],
-    [2, 3, 4],
-    [8, 1, 2],
-]
+SCHEDULING_GRID: list[list[Any]] = [["Task1", "Task2", "Task3"], [4, 2, 8], [2, 3, 4], [8, 1, 2]]
 
-PORTFOLIO_RETURNS_GRID: list[list[Any]] = [
-    ["AAPL", "MSFT", "GOOG"],
-    [0.01, 0.008, 0.012],
-    [0.02, -0.01, 0.025],
-    [-0.005, 0.015, 0.01],
-    [0.012, 0.005, -0.008],
-    [0.008, 0.02, 0.015],
-    [0.015, -0.005, 0.02],
-    [-0.01, 0.012, 0.005],
-    [0.02, 0.008, 0.018],
-    [0.005, 0.015, -0.002],
-    [0.01, 0.01, 0.01],
-]
+PORTFOLIO_RETURNS_GRID: list[list[Any]] = [["AAPL", "MSFT", "GOOG"], [0.01, 0.008, 0.012], [0.02, -0.01, 0.025], [-0.005, 0.015, 0.01], [0.012, 0.005, -0.008], [0.008, 0.02, 0.015], [0.015, -0.005, 0.02], [-0.01, 0.012, 0.005], [0.02, 0.008, 0.018], [0.005, 0.015, -0.002], [0.01, 0.01, 0.01]]
 
 # Synthetic OHLCV for technical_analysis
-OHLCV_GRID: list[list[Any]] = [
-    ["Date", "Open", "High", "Low", "Close", "Volume"],
-]
+OHLCV_GRID: list[list[Any]] = [["Date", "Open", "High", "Low", "Close", "Volume"]]
 _base_close = 100.0
 for day in range(1, 21):
     o = _base_close + day * 0.1
@@ -224,7 +157,7 @@ def _analysis_cases() -> list[DomainDemoCase]:
             python_expr=_analysis_expr("describe_data", {}, '["metrics"]["row_count"]'),
             expected_scalar="4",
             script_hint="Analysis Helpers → [Analysis] describe_data",
-            chat_prompt='analyze_data helper=describe_data data_range=<DATA_RANGE>',
+            chat_prompt="analyze_data helper=describe_data data_range=<DATA_RANGE>",
             requires_package="fg-data-profiling",
         ),
         DomainDemoCase(
@@ -271,10 +204,7 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="Display formatter — currency",
             input_grid=CURRENCY_GRID,
             params={},
-            python_expr=(
-                "from writeragent.scripting.analysis import format_currency; "
-                "format_currency([data[0][0] if isinstance(data[0], list) else data[0]])[0]"
-            ),
+            python_expr=("from writeragent.scripting.analysis import format_currency; format_currency([data[0][0] if isinstance(data[0], list) else data[0]])[0]"),
             expected_scalar="$1,234.50",
             script_hint="Analysis Helpers → [Analysis] format_currency",
             chat_prompt="analyze_data helper=format_currency data_range=<DATA_RANGE>",
@@ -286,10 +216,7 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="Display formatter — percent",
             input_grid=PERCENT_GRID,
             params={},
-            python_expr=(
-                "from writeragent.scripting.analysis import format_percent; "
-                "format_percent([data[0][0] if isinstance(data[0], list) else data[0]])[0]"
-            ),
+            python_expr=("from writeragent.scripting.analysis import format_percent; format_percent([data[0][0] if isinstance(data[0], list) else data[0]])[0]"),
             expected_scalar="12.5%",
             script_hint="Analysis Helpers → [Analysis] format_percent",
             chat_prompt="analyze_data helper=format_percent data_range=<DATA_RANGE>",
@@ -313,17 +240,10 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="Pivot table wrapper",
             input_grid=PIVOT_GRID,
             params={"index": "Region", "columns": "Quarter", "values": "Sales", "aggfunc": "sum"},
-            python_expr=_analysis_expr(
-                "pivot_aggregate",
-                {"index": "Region", "columns": "Quarter", "values": "Sales", "aggfunc": "sum"},
-                '["tables"][0]["total_rows"]',
-            ),
+            python_expr=_analysis_expr("pivot_aggregate", {"index": "Region", "columns": "Quarter", "values": "Sales", "aggfunc": "sum"}, '["tables"][0]["total_rows"]'),
             expected_scalar=">= 2",
             script_hint="Analysis Helpers → [Analysis] pivot_aggregate",
-            chat_prompt=(
-                'analyze_data helper=pivot_aggregate data_range=<DATA_RANGE> '
-                'params={"index":"Region","columns":"Quarter","values":"Sales","aggfunc":"sum"}'
-            ),
+            chat_prompt=('analyze_data helper=pivot_aggregate data_range=<DATA_RANGE> params={"index":"Region","columns":"Quarter","values":"Sales","aggfunc":"sum"}'),
         ),
         DomainDemoCase(
             id="group_summary",
@@ -332,17 +252,10 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="Group-by aggregates",
             input_grid=SALES_GRID,
             params={"by": "Region", "metrics": ["Sales"], "aggfunc": "sum"},
-            python_expr=_analysis_expr(
-                "group_summary",
-                {"by": "Region", "metrics": ["Sales"], "aggfunc": "sum"},
-                '["metrics"]["group_count"]',
-            ),
+            python_expr=_analysis_expr("group_summary", {"by": "Region", "metrics": ["Sales"], "aggfunc": "sum"}, '["metrics"]["group_count"]'),
             expected_scalar=">= 2",
             script_hint="Analysis Helpers → [Analysis] group_summary",
-            chat_prompt=(
-                'analyze_data helper=group_summary data_range=<DATA_RANGE> '
-                'params={"by":"Region","metrics":["Sales"],"aggfunc":"sum"}'
-            ),
+            chat_prompt=('analyze_data helper=group_summary data_range=<DATA_RANGE> params={"by":"Region","metrics":["Sales"],"aggfunc":"sum"}'),
         ),
         DomainDemoCase(
             id="compare_periods",
@@ -351,17 +264,10 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="YoY/QoQ/MoM comparisons",
             input_grid=DATE_GRID,
             params={"date_col": "Date", "value_col": "Revenue", "period": "Y"},
-            python_expr=_analysis_expr(
-                "compare_periods",
-                {"date_col": "Date", "value_col": "Revenue", "period": "Y"},
-                '["status"]',
-            ),
+            python_expr=_analysis_expr("compare_periods", {"date_col": "Date", "value_col": "Revenue", "period": "Y"}, '["status"]'),
             expected_scalar="ok",
             script_hint="Analysis Helpers → [Analysis] compare_periods",
-            chat_prompt=(
-                'analyze_data helper=compare_periods data_range=<DATA_RANGE> '
-                'params={"date_col":"Date","value_col":"Revenue","period":"Y"}'
-            ),
+            chat_prompt=('analyze_data helper=compare_periods data_range=<DATA_RANGE> params={"date_col":"Date","value_col":"Revenue","period":"Y"}'),
             notes="Full report should include a change column in tables",
         ),
         DomainDemoCase(
@@ -383,11 +289,7 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="OLS via statsmodels",
             input_grid=REGRESSION_GRID,
             params={"target": "y", "features": ["x"]},
-            python_expr=_analysis_expr(
-                "run_regression",
-                {"target": "y", "features": ["x"]},
-                '["metrics"]["r_squared"]',
-            ),
+            python_expr=_analysis_expr("run_regression", {"target": "y", "features": ["x"]}, '["metrics"]["r_squared"]'),
             expected_scalar="~1.0",
             script_hint="Analysis Helpers → [Analysis] run_regression",
             chat_prompt='analyze_data helper=run_regression data_range=<DATA_RANGE> params={"target":"y","features":["x"]}',
@@ -412,17 +314,10 @@ def _analysis_cases() -> list[DomainDemoCase]:
             description="Monte Carlo resampling",
             input_grid=MONTE_CARLO_GRID,
             params={"sims": 50, "bust": -0.05, "goal": 0.05},
-            python_expr=_analysis_expr(
-                "monte_carlo",
-                {"sims": 50, "bust": -0.05, "goal": 0.05},
-                '["metrics"]["simulations"]',
-            ),
+            python_expr=_analysis_expr("monte_carlo", {"sims": 50, "bust": -0.05, "goal": 0.05}, '["metrics"]["simulations"]'),
             expected_scalar="50",
             script_hint="Analysis Helpers → [Analysis] monte_carlo",
-            chat_prompt=(
-                'analyze_data helper=monte_carlo data_range=<DATA_RANGE> '
-                'params={"sims":50,"bust":-0.05,"goal":0.05}'
-            ),
+            chat_prompt=('analyze_data helper=monte_carlo data_range=<DATA_RANGE> params={"sims":50,"bust":-0.05,"goal":0.05}'),
             requires_package="pandas-montecarlo",
         ),
     ]
@@ -469,10 +364,7 @@ def _viz_cases() -> list[DomainDemoCase]:
             python_expr=_viz_expr("time_series_plot", {"date_col": "Date", "value_col": "Revenue"}),
             expected_scalar="ok (line chart on sheet after RPS)",
             script_hint="Viz Helpers → [Viz] time_series_plot",
-            chat_prompt=(
-                'plot_data helper=time_series_plot data_range=<DATA_RANGE> '
-                'params={"date_col":"Date","value_col":"Revenue"}'
-            ),
+            chat_prompt=('plot_data helper=time_series_plot data_range=<DATA_RANGE> params={"date_col":"Date","value_col":"Revenue"}'),
             requires_package="matplotlib",
             check_mode="visual",
         ),
@@ -488,7 +380,7 @@ def matplotlib_demo_blocks() -> list[MatplotlibDemoBlock]:
             python_expr="import matplotlib.pyplot as plt; plt.plot([1, 2, 3]); plt.plot([3, 2, 1])",
             expected_scalar="Chart image in cell (merged figures)",
             notes="Phase A viz pipeline; lists/dicts of figures use __wa_payload__: image envelope",
-        ),
+        )
     ]
 
 
@@ -515,11 +407,7 @@ def _math_cases() -> list[DomainDemoCase]:
             description="Simplify symbolic expression",
             input_grid=None,
             params={"expression": "(x + 1)**2 - x**2 - 2*x"},
-            python_expr=_symbolic_expr(
-                "symbolic_simplify",
-                {"expression": "(x + 1)**2 - x**2 - 2*x"},
-                '["text"]',
-            ),
+            python_expr=_symbolic_expr("symbolic_simplify", {"expression": "(x + 1)**2 - x**2 - 2*x"}, '["text"]'),
             expected_scalar="1",
             script_hint="Math Helpers → [Math] symbolic_simplify",
             chat_prompt='math_run_symbolic helper=symbolic_simplify params={"expression":"(x + 1)**2 - x**2 - 2*x"}',
@@ -555,12 +443,7 @@ def _math_cases() -> list[DomainDemoCase]:
 
 
 def _quant_cases() -> list[DomainDemoCase]:
-    fetch_params = {
-        "tickers": "AAPL",
-        "start_date": "2023-01-01",
-        "end_date": "2024-01-01",
-        "interval": "1d",
-    }
+    fetch_params = {"tickers": "AAPL", "start_date": "2023-01-01", "end_date": "2024-01-01", "interval": "1d"}
     return [
         DomainDemoCase(
             id="fetch_historical_data",
@@ -584,12 +467,7 @@ def _quant_cases() -> list[DomainDemoCase]:
             description="MACD, RSI, Bollinger Bands on OHLCV grid",
             input_grid=OHLCV_GRID,
             params={"indicators": ["macd", "rsi", "bbands"]},
-            python_expr=_quant_expr(
-                "technical_analysis",
-                {"indicators": ["macd", "rsi", "bbands"]},
-                '["status"]',
-                use_data=True,
-            ),
+            python_expr=_quant_expr("technical_analysis", {"indicators": ["macd", "rsi", "bbands"]}, '["status"]', use_data=True),
             expected_scalar="ok",
             script_hint="Quant Helpers → [Quant] technical_analysis",
             chat_prompt=None,
@@ -633,17 +511,10 @@ def _forecast_cases() -> list[DomainDemoCase]:
             description="Forward predictions on monthly series (statsmodels or MA fallback)",
             input_grid=FORECAST_GRID,
             params={"periods": 6, "model": "auto", "date_col": "Date", "value_col": "Value"},
-            python_expr=_forecast_expr(
-                "forecast_time_series",
-                {"periods": 6, "model": "auto", "date_col": "Date", "value_col": "Value"},
-                '["status"]',
-            ),
+            python_expr=_forecast_expr("forecast_time_series", {"periods": 6, "model": "auto", "date_col": "Date", "value_col": "Value"}, '["status"]'),
             expected_scalar="ok",
             script_hint="Forecast Helpers → [Forecast] forecast_time_series",
-            chat_prompt=(
-                'forecast_data helper=forecast_time_series data_range=<DATA_RANGE> '
-                'params={"periods":6,"model":"auto","date_col":"Date","value_col":"Value"}'
-            ),
+            chat_prompt=('forecast_data helper=forecast_time_series data_range=<DATA_RANGE> params={"periods":6,"model":"auto","date_col":"Date","value_col":"Value"}'),
             requires_package="statsmodels",
             check_mode="grid_egress",
         ),
@@ -654,17 +525,10 @@ def _forecast_cases() -> list[DomainDemoCase]:
             description="Trend / seasonal / residual decomposition",
             input_grid=FORECAST_GRID,
             params={"date_col": "Date", "value_col": "Value", "model": "additive", "period": 12},
-            python_expr=_forecast_expr(
-                "decompose_time_series",
-                {"date_col": "Date", "value_col": "Value", "model": "additive", "period": 12},
-                '["status"]',
-            ),
+            python_expr=_forecast_expr("decompose_time_series", {"date_col": "Date", "value_col": "Value", "model": "additive", "period": 12}, '["status"]'),
             expected_scalar="ok",
             script_hint="Forecast Helpers → [Forecast] decompose_time_series",
-            chat_prompt=(
-                'forecast_data helper=decompose_time_series data_range=<DATA_RANGE> '
-                'params={"date_col":"Date","value_col":"Value","model":"additive","period":12}'
-            ),
+            chat_prompt=('forecast_data helper=decompose_time_series data_range=<DATA_RANGE> params={"date_col":"Date","value_col":"Value","model":"additive","period":12}'),
             requires_package="statsmodels",
             check_mode="grid_egress",
         ),
@@ -675,17 +539,10 @@ def _forecast_cases() -> list[DomainDemoCase]:
             description="STL residual anomalies on monthly series with injected spike",
             input_grid=ANOMALY_FORECAST_GRID,
             params={"date_col": "Date", "value_col": "Value", "period": 12, "threshold": 3.0},
-            python_expr=_forecast_expr(
-                "anomaly_detection_time_series",
-                {"date_col": "Date", "value_col": "Value", "period": 12, "threshold": 3.0},
-                '["metrics"]["n_anomalies"]',
-            ),
+            python_expr=_forecast_expr("anomaly_detection_time_series", {"date_col": "Date", "value_col": "Value", "period": 12, "threshold": 3.0}, '["metrics"]["n_anomalies"]'),
             expected_scalar=">= 1",
             script_hint="Forecast Helpers → [Forecast] anomaly_detection_time_series",
-            chat_prompt=(
-                'forecast_data helper=anomaly_detection_time_series data_range=<DATA_RANGE> '
-                'params={"date_col":"Date","value_col":"Value","period":12,"threshold":3.0}'
-            ),
+            chat_prompt=('forecast_data helper=anomaly_detection_time_series data_range=<DATA_RANGE> params={"date_col":"Date","value_col":"Value","period":12,"threshold":3.0}'),
             requires_package="statsmodels",
             check_mode="grid_egress",
         ),
@@ -701,17 +558,10 @@ def _optimize_cases() -> list[DomainDemoCase]:
             description="LP via scipy.optimize.linprog",
             input_grid=LP_GRID,
             params={"c_col": "c", "a_cols": ["a1", "a2"], "b_col": "b", "maximize": True},
-            python_expr=_optimize_expr(
-                "linear_programming",
-                {"c_col": "c", "a_cols": ["a1", "a2"], "b_col": "b", "maximize": True},
-                '["status"]',
-            ),
+            python_expr=_optimize_expr("linear_programming", {"c_col": "c", "a_cols": ["a1", "a2"], "b_col": "b", "maximize": True}, '["status"]'),
             expected_scalar="ok",
             script_hint="Optimize Helpers → [Optimize] linear_programming",
-            chat_prompt=(
-                'optimize_data helper=linear_programming data_range=<DATA_RANGE> '
-                'params={"c_col":"c","a_cols":["a1","a2"],"b_col":"b","maximize":true}'
-            ),
+            chat_prompt=('optimize_data helper=linear_programming data_range=<DATA_RANGE> params={"c_col":"c","a_cols":["a1","a2"],"b_col":"b","maximize":true}'),
         ),
         DomainDemoCase(
             id="optimize_portfolio",
@@ -720,17 +570,10 @@ def _optimize_cases() -> list[DomainDemoCase]:
             description="Minimum-variance portfolio weights",
             input_grid=PORTFOLIO_RETURNS_GRID,
             params={"returns_col": ["AAPL", "MSFT", "GOOG"]},
-            python_expr=_optimize_expr(
-                "optimize_portfolio",
-                {"returns_col": ["AAPL", "MSFT", "GOOG"]},
-                '["status"]',
-            ),
+            python_expr=_optimize_expr("optimize_portfolio", {"returns_col": ["AAPL", "MSFT", "GOOG"]}, '["status"]'),
             expected_scalar="ok",
             script_hint="Optimize Helpers → [Optimize] optimize_portfolio",
-            chat_prompt=(
-                'optimize_data helper=optimize_portfolio data_range=<DATA_RANGE> '
-                'params={"returns_col":["AAPL","MSFT","GOOG"]}'
-            ),
+            chat_prompt=('optimize_data helper=optimize_portfolio data_range=<DATA_RANGE> params={"returns_col":["AAPL","MSFT","GOOG"]}'),
         ),
         DomainDemoCase(
             id="solve_scheduling_problem",
@@ -739,17 +582,10 @@ def _optimize_cases() -> list[DomainDemoCase]:
             description="Assignment problem (Hungarian algorithm)",
             input_grid=SCHEDULING_GRID,
             params={"cost_cols": ["Task1", "Task2", "Task3"]},
-            python_expr=_optimize_expr(
-                "solve_scheduling_problem",
-                {"cost_cols": ["Task1", "Task2", "Task3"]},
-                '["metrics"]["total_cost"]',
-            ),
+            python_expr=_optimize_expr("solve_scheduling_problem", {"cost_cols": ["Task1", "Task2", "Task3"]}, '["metrics"]["total_cost"]'),
             expected_scalar="6.0",
             script_hint="Optimize Helpers → [Optimize] solve_scheduling_problem",
-            chat_prompt=(
-                'optimize_data helper=solve_scheduling_problem data_range=<DATA_RANGE> '
-                'params={"cost_cols":["Task1","Task2","Task3"]}'
-            ),
+            chat_prompt=('optimize_data helper=solve_scheduling_problem data_range=<DATA_RANGE> params={"cost_cols":["Task1","Task2","Task3"]}'),
         ),
     ]
 
@@ -778,7 +614,7 @@ def _units_cases() -> list[DomainDemoCase]:
             description="Parse quantity column into magnitudes",
             input_grid=QUANTITY_GRID,
             params={"quantity": "data"},
-            python_expr='from writeragent.scripting.units import parse_quantity; parse_quantity(quantity=data)',
+            python_expr="from writeragent.scripting.units import parse_quantity; parse_quantity(quantity=data)",
             expected_scalar="[[5.0], [10.0]]",
             script_hint="Units Helpers → [Units] parse_quantity",
             chat_prompt=None,
@@ -806,16 +642,8 @@ def _units_cases() -> list[DomainDemoCase]:
             helper="check_dimensionality",
             description="Dimensional compatibility check",
             input_grid=None,
-            params={
-                "quantity_a": "10 m/s",
-                "quantity_b": "5 km/h",
-                "output_style": "detailed",
-            },
-            python_expr=_units_expr(
-                "check_dimensionality",
-                {"quantity_a": "10 m/s", "quantity_b": "5 km/h"},
-                '["compatible"]',
-            ),
+            params={"quantity_a": "10 m/s", "quantity_b": "5 km/h", "output_style": "detailed"},
+            python_expr=_units_expr("check_dimensionality", {"quantity_a": "10 m/s", "quantity_b": "5 km/h"}, '["compatible"]'),
             expected_scalar="1",
             script_hint="Units Helpers → [Units] check_dimensionality",
             chat_prompt=None,
@@ -827,15 +655,7 @@ def _units_cases() -> list[DomainDemoCase]:
 
 
 def cases_for_domain(domain: DomainName) -> list[DomainDemoCase]:
-    builders = {
-        "analysis": _analysis_cases,
-        "forecast": _forecast_cases,
-        "viz": _viz_cases,
-        "math": _math_cases,
-        "quant": _quant_cases,
-        "optimize": _optimize_cases,
-        "units": _units_cases,
-    }
+    builders = {"analysis": _analysis_cases, "forecast": _forecast_cases, "viz": _viz_cases, "math": _math_cases, "quant": _quant_cases, "optimize": _optimize_cases, "units": _units_cases}
     return builders[domain]()
 
 
@@ -844,30 +664,19 @@ def goal_seek_solver_layout() -> list[GoalSeekSolverBlock]:
         GoalSeekSolverBlock(
             id="goal_seek_square",
             description="Find x such that x^2 = 100",
-            cells=[
-                ("A1 (variable x)", 0, 0, 1.0),
-                ("B1 (=A1^2)", 1, 0, "=A1^2"),
-            ],
-            chat_prompt=(
-                "calc_goal_seek formula_cell=goal_seek_solver.B1 variable_cell=goal_seek_solver.A1 "
-                "target_value=100 apply_result=true"
-            ),
+            cells=[("A1 (variable x)", 0, 0, 1.0), ("B1 (=A1^2)", 1, 0, "=A1^2")],
+            chat_prompt=("calc_goal_seek formula_cell=goal_seek_solver.B1 variable_cell=goal_seek_solver.A1 target_value=100 apply_result=true"),
             expected="|x| ≈ 10",
             notes="Use OfficeAgent chat with domain=analysis or MCP calc_goal_seek",
         ),
         GoalSeekSolverBlock(
             id="solver_lp",
             description="Maximize 3x+5y subject to x+y<=10, x,y>=0",
-            cells=[
-                ("A3 (x)", 0, 2, 1.0),
-                ("B3 (y)", 1, 2, 1.0),
-                ("C3 objective", 2, 2, "=3*A3+5*B3"),
-                ("D3 constraint", 3, 2, "=A3+B3"),
-            ],
+            cells=[("A3 (x)", 0, 2, 1.0), ("B3 (y)", 1, 2, 1.0), ("C3 objective", 2, 2, "=3*A3+5*B3"), ("D3 constraint", 3, 2, "=A3+B3")],
             chat_prompt=(
                 "calc_solver objective_cell=goal_seek_solver.C3 "
                 "variables=[goal_seek_solver.A3,goal_seek_solver.B3] maximize=true "
-                'engine=com.sun.star.sheet.SolverLinear constraints='
+                "engine=com.sun.star.sheet.SolverLinear constraints="
                 '[{"left":"goal_seek_solver.D3","operator":"LESS_EQUAL","right":"10.0"},'
                 '{"left":"goal_seek_solver.A3","operator":"GREATER_EQUAL","right":"0.0"},'
                 '{"left":"goal_seek_solver.B3","operator":"GREATER_EQUAL","right":"0.0"}]'

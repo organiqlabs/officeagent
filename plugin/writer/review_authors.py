@@ -87,11 +87,7 @@ def _save_prior(prior: tuple[str, str, str]) -> None:
     if path is None:
         return
     try:
-        atomic_write_text(
-            path,
-            json.dumps({"givenname": prior[0], "sn": prior[1], "fathersname": prior[2]}),
-            prefix=".office-author-",
-        )
+        atomic_write_text(path, json.dumps({"givenname": prior[0], "sn": prior[1], "fathersname": prior[2]}), prefix=".office-author-")
     except OSError:
         log.warning("review_authors: could not save prior author to %s", path, exc_info=True)
 
@@ -117,8 +113,7 @@ def _author_access(ctx: Any) -> Any:
     node = NamedValue()
     node.Name = "nodepath"
     node.Value = "/org.openoffice.UserProfile/Data"
-    return provider.createInstanceWithArguments(
-        "com.sun.star.configuration.ConfigurationUpdateAccess", (node,))
+    return provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (node,))
 
 
 def _commit_author(access: Any, given: str, sn: str, fathers: str) -> None:
@@ -178,11 +173,7 @@ def recording_author(ctx: Any) -> str | None:
 
 
 def _profile_name(access: Any) -> tuple[str, str, str]:
-    return (
-        str(access.getPropertyValue("givenname")),
-        str(access.getPropertyValue("sn")),
-        str(access.getPropertyValue("fathersname")),
-    )
+    return (str(access.getPropertyValue("givenname")), str(access.getPropertyValue("sn")), str(access.getPropertyValue("fathersname")))
 
 
 def begin(ctx: Any) -> tuple[str, str, str] | None:

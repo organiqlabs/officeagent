@@ -3,13 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.constants import SCRIPT_ORIGIN_DOCUMENT, SCRIPT_ORIGIN_USER
-from plugin.scripting.named_scripts import (
-    GET_NAMED_PYTHON_SCRIPT,
-    LIST_NAMED_PYTHON_SCRIPTS,
-    extract_library_source,
-    python_identifier_from_script_name,
-    script_body_hash,
-)
+from plugin.scripting.named_scripts import GET_NAMED_PYTHON_SCRIPT, LIST_NAMED_PYTHON_SCRIPTS, extract_library_source, python_identifier_from_script_name, script_body_hash
 from plugin.contrib.compiled_python_executor.policy import build_sandbox_policy
 
 
@@ -24,13 +18,7 @@ def test_python_identifier_from_script_name():
 
 
 def test_extract_library_source_drops_toplevel_calls():
-    src = extract_library_source(
-        "def add(a, b):\n"
-        "    return a + b\n"
-        "K = 3\n"
-        "print('nope')\n"
-        "wa.writer.apply_content(content=['x'], target='end')\n"
-    )
+    src = extract_library_source("def add(a, b):\n    return a + b\nK = 3\nprint('nope')\nwa.writer.apply_content(content=['x'], target='end')\n")
     assert "def add" in src
     assert "K = 3" in src
     assert "apply_content" not in src
@@ -63,13 +51,7 @@ def test_extract_library_source_keeps_lambda_body_calls():
 
 
 def test_extract_library_source_rejects_calls_in_lambda_defaults():
-    for code in (
-        "helper = lambda x=wa.read(): x\n",
-        "def f(x=lambda y=wa.read(): y):\n    pass\n",
-        "class C:\n    F = lambda x=wa.read(): x\n",
-        "class C(metaclass=lambda x=wa.read(): x):\n    pass\n",
-        "helper = lambda x=(n := wa.read()): x\n",
-    ):
+    for code in ("helper = lambda x=wa.read(): x\n", "def f(x=lambda y=wa.read(): y):\n    pass\n", "class C:\n    F = lambda x=wa.read(): x\n", "class C(metaclass=lambda x=wa.read(): x):\n    pass\n", "helper = lambda x=(n := wa.read()): x\n"):
         with pytest.raises(ValueError, match="not library definitions"):
             extract_library_source(code)
 
@@ -90,12 +72,7 @@ def test_extract_library_source_rejects_calls_in_lambda_defaults():
 
 def test_extract_library_source_rejects_class_import_time_calls():
     """Bases, keywords, and class-body assignments run while the library loads."""
-    kept = extract_library_source(
-        "class Box:\n"
-        "    SCALE = 2\n"
-        "    def area(self):\n"
-        "        return helper()\n"
-    )
+    kept = extract_library_source("class Box:\n    SCALE = 2\n    def area(self):\n        return helper()\n")
     assert "def area" in kept
     assert "helper" in kept
     with pytest.raises(ValueError, match="lines 2"):
@@ -153,13 +130,7 @@ def test_run_venv_python_script_still_blocked():
 def test_sandbox_library_second_attr_does_not_refetch():
     from tests.scripting.sandbox_support import sandbox_run
 
-    code = (
-        "def add(a, b):\n"
-        "    return a + b\n"
-        "def mul(a, b):\n"
-        "    return a * b\n"
-        "print('side effect')\n"
-    )
+    code = "def add(a, b):\n    return a + b\ndef mul(a, b):\n    return a * b\nprint('side effect')\n"
     calls: list[tuple[str, dict]] = []
 
     def fake_rpc(tool: str, **kwargs):
@@ -167,20 +138,11 @@ def test_sandbox_library_second_attr_does_not_refetch():
         if tool == LIST_NAMED_PYTHON_SCRIPTS:
             return {"user": ["Helpers"], "document": []}
         if tool == GET_NAMED_PYTHON_SCRIPT:
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "Helpers",
-                "origin": "user",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "Helpers", "origin": "user", "code": code}
         raise AssertionError(tool)
 
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=fake_rpc):
-        res = sandbox_run(
-            "import writeragent as wa\n"
-            "result = wa.scripts.Helpers.add(1, 2) + wa.scripts.Helpers.mul(3, 4)\n"
-        )
+        res = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.add(1, 2) + wa.scripts.Helpers.mul(3, 4)\n")
     assert res.get("status") == "ok", res
     assert res.get("result") == 15
     gets = [c for c in calls if c[0] == GET_NAMED_PYTHON_SCRIPT]
@@ -197,20 +159,11 @@ def test_getitem_uses_stored_title():
             return {"user": ["odd name"], "document": []}
         if tool == GET_NAMED_PYTHON_SCRIPT:
             assert kwargs["name"] == "odd name"
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "odd name",
-                "origin": "user",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "odd name", "origin": "user", "code": code}
         raise AssertionError(tool)
 
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=fake_rpc):
-        res = sandbox_run(
-            "import writeragent as wa\n"
-            "result = wa.scripts['odd name'].ping()\n"
-        )
+        res = sandbox_run("import writeragent as wa\nresult = wa.scripts['odd name'].ping()\n")
     assert res.get("status") == "ok", res
     assert res.get("result") == "ok"
 
@@ -227,13 +180,7 @@ def _helpers_rpc(bodies: dict[str, str], calls: list[tuple[str, dict]] | None = 
             digest = script_body_hash(code)
             if kwargs.get("known_hash") == digest:
                 return {"unchanged": True, "hash": digest, "name": name, "origin": "user"}
-            return {
-                "unchanged": False,
-                "hash": digest,
-                "name": name,
-                "origin": "user",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": digest, "name": name, "origin": "user", "code": code}
         raise AssertionError(tool)
 
     return fake_rpc
@@ -247,17 +194,11 @@ def test_shared_session_picks_up_script_edit():
     sid = "test-named-scripts-edit"
     try:
         with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc(bodies)):
-            r1 = sandbox_run(
-                "import writeragent as wa\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            r1 = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
             assert r1.get("status") == "ok", r1
             assert r1.get("result") == 1
             bodies["Helpers"] = "def n():\n    return 2\n"
-            r2 = sandbox_run(
-                "import writeragent as wa\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            r2 = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
         assert r2.get("status") == "ok", r2
         assert r2.get("result") == 2
     finally:
@@ -273,15 +214,9 @@ def test_shared_session_unchanged_sends_hash_not_body():
     sid = "test-named-scripts-hash"
     try:
         with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc(bodies, calls)):
-            sandbox_run(
-                "import writeragent as wa\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
             calls.clear()
-            res = sandbox_run(
-                "import writeragent as wa\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            res = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
         assert res.get("status") == "ok", res
         gets = [c for c in calls if c[0] == GET_NAMED_PYTHON_SCRIPT]
         assert len(gets) == 1
@@ -299,20 +234,11 @@ def test_doc_hello_function_call():
         if tool == LIST_NAMED_PYTHON_SCRIPTS:
             return {"user": [], "document": ["hello_writeragent"]}
         if tool == GET_NAMED_PYTHON_SCRIPT:
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "hello_writeragent",
-                "origin": "document",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "hello_writeragent", "origin": "document", "code": code}
         raise AssertionError(tool)
 
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=fake_rpc):
-        res = sandbox_run(
-            "import writeragent as wa\n"
-            "result = wa.doc.hello_writeragent.hello()\n"
-        )
+        res = sandbox_run("import writeragent as wa\nresult = wa.doc.hello_writeragent.hello()\n")
     assert res.get("status") == "ok", res
     assert res.get("result") == "Hello, Keith"
 
@@ -330,13 +256,7 @@ def test_script_library_falls_back_to_its_own_executor():
         if tool == LIST_NAMED_PYTHON_SCRIPTS:
             return {"user": [], "document": ["hello_writeragent"]}
         if tool == GET_NAMED_PYTHON_SCRIPT:
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "hello_writeragent",
-                "origin": "document",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "hello_writeragent", "origin": "document", "code": code}
         raise AssertionError(tool)
 
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=fake_rpc):
@@ -377,13 +297,7 @@ def test_bind_keeps_each_executor_library():
         if tool == LIST_NAMED_PYTHON_SCRIPTS:
             return {"user": [], "document": ["hello_writeragent"]}
         if tool == GET_NAMED_PYTHON_SCRIPT:
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "hello_writeragent",
-                "origin": "document",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "hello_writeragent", "origin": "document", "code": code}
         raise AssertionError(tool)
 
     with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=fake_rpc):
@@ -405,13 +319,7 @@ def test_library_lookup_prefers_active_executor():
         if tool == LIST_NAMED_PYTHON_SCRIPTS:
             return {"user": ["Helpers"], "document": []}
         if tool == GET_NAMED_PYTHON_SCRIPT:
-            return {
-                "unchanged": False,
-                "hash": script_body_hash(code),
-                "name": "Helpers",
-                "origin": "user",
-                "code": code,
-            }
+            return {"unchanged": False, "hash": script_body_hash(code), "name": "Helpers", "origin": "user", "code": code}
         raise AssertionError(tool)
 
     with _applied_executor(exe_b):
@@ -472,10 +380,7 @@ def test_sandbox_import_writeragent_without_api_has_doc():
     try:
         register_alias_importer()
         with patch("importlib.util.find_spec", side_effect=find_spec_no_api):
-            res = sandbox_run(
-                "import writeragent as wa\n"
-                "result = bool(getattr(wa, 'doc', None) and getattr(wa, 'scripts', None))\n"
-            )
+            res = sandbox_run("import writeragent as wa\nresult = bool(getattr(wa, 'doc', None) and getattr(wa, 'scripts', None))\n")
         assert res.get("status") == "ok", res
         assert res.get("result") is True
     finally:
@@ -491,10 +396,7 @@ def test_rps_session_id_writer_is_document_keyed():
     doc_a.getURL.return_value = "file:///a.odt"
     doc_b = MagicMock()
     doc_b.getURL.return_value = "file:///b.odt"
-    with (
-        patch.object(sm, "python_session_mode", return_value="shared"),
-        patch.object(sm, "is_calc", return_value=False),
-    ):
+    with patch.object(sm, "python_session_mode", return_value="shared"), patch.object(sm, "is_calc", return_value=False):
         sid_a = sm.rps_session_id(doc_a)
         sid_b = sm.rps_session_id(doc_b)
     assert sid_a == "rps:file:///a.odt"
@@ -520,16 +422,9 @@ def test_host_rpc_named_script_blocked_when_tools_disabled():
     def _must_not_read(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("named scripts must not be read during =PY()")
 
-    with (
-        patch("plugin.scripting.document_scripts.get_user_scripts", side_effect=_must_not_read),
-        patch("plugin.framework.queue_executor.main.call", side_effect=_must_not_read),
-    ):
+    with patch("plugin.scripting.document_scripts.get_user_scripts", side_effect=_must_not_read), patch("plugin.framework.queue_executor.main.call", side_effect=_must_not_read):
         with pytest.raises(RuntimeError, match=r"=PY\(\)"):
-            execute_tool(
-                GET_NAMED_PYTHON_SCRIPT,
-                {"name": "Helpers", "origin": "user"},
-                allowed_tools=allowed,
-            )
+            execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "user"}, allowed_tools=allowed)
         with pytest.raises(RuntimeError, match=r"=PY\(\)"):
             execute_tool(LIST_NAMED_PYTHON_SCRIPTS, {}, allowed_tools=allowed)
 
@@ -546,11 +441,7 @@ def test_host_rpc_named_script_still_allowed_for_domain_allowlist():
         patch("plugin.scripting.host_rpc.get_active_document", return_value=MagicMock()),
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
     ):
-        out = execute_tool(
-            GET_NAMED_PYTHON_SCRIPT,
-            {"name": "Helpers", "origin": "user"},
-            allowed_tools=frozenset({"apply_content"}),
-        )
+        out = execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "user"}, allowed_tools=frozenset({"apply_content"}))
     assert out["code"] == code
 
 
@@ -570,11 +461,7 @@ def test_off_main_py_named_script_skips_main_thread_marshal():
     ):
         out = execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "user"})
     assert out["code"] == code
-    with (
-        patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"Helpers": code}),
-        patch("plugin.scripting.host_rpc.in_sync_host_dispatch", return_value=True),
-        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
-    ):
+    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"Helpers": code}), patch("plugin.scripting.host_rpc.in_sync_host_dispatch", return_value=True), patch("plugin.framework.queue_executor.main.is_current", return_value=False):
         with pytest.raises(RuntimeError, match="Document scripts"):
             execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "document"})
 
@@ -597,10 +484,7 @@ def test_rpc_named_librepy_fallback_uses_exchange_tool_call():
 def test_rpc_named_fails_closed_in_compute_worker():
     from plugin.scripting.host_tool_call import call_host_tool
 
-    with (
-        patch.dict("os.environ", {"WRITERAGENT_COMPUTE_WORKER": "1"}),
-        patch("plugin.framework.ipc.exchange_tool_call") as mock_exchange,
-    ):
+    with patch.dict("os.environ", {"WRITERAGENT_COMPUTE_WORKER": "1"}), patch("plugin.framework.ipc.exchange_tool_call") as mock_exchange:
         with pytest.raises(RuntimeError, match="compute service"):
             call_host_tool("get_named_python_script", name="Hello")
     mock_exchange.assert_not_called()
@@ -786,12 +670,7 @@ def test_eval_library_binds_unpack_and_class_docstring():
     assert ns2.a == 1
     assert ns2.rest == [2, 3]
 
-    ns3 = _eval_library(
-        exe,
-        'class Box:\n    "doc"\n    n = 1\n    def area(self):\n        return self.n\n',
-        "Test3",
-        "<wa.scripts.Test>",
-    )
+    ns3 = _eval_library(exe, 'class Box:\n    "doc"\n    n = 1\n    def area(self):\n        return self.n\n', "Test3", "<wa.scripts.Test>")
     assert ns3.Box.__doc__ == "doc"
     assert ns3.Box().area() == 1
 
@@ -810,12 +689,7 @@ def test_eval_library_rejects_class_target_call():
     from plugin.scripting.venv.venv_sandbox import _new_executor
 
     exe = _new_executor(build_sandbox_policy())
-    code = (
-        "def make():\n"
-        "    return object()\n"
-        "class C:\n"
-        "    make().x = 1\n"
-    )
+    code = "def make():\n    return object()\nclass C:\n    make().x = 1\n"
     try:
         _eval_library(exe, code, "TestTargetCall", "<wa.scripts.Test>")
         raise AssertionError("expected ValueError")
@@ -833,16 +707,10 @@ def test_shared_session_namespace_mutation_persists():
     sid = "test-named-scripts-mutation"
     try:
         with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc(bodies)):
-            r1 = sandbox_run(
-                "import writeragent as wa\nwa.scripts.Helpers.n = lambda: 9\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            r1 = sandbox_run("import writeragent as wa\nwa.scripts.Helpers.n = lambda: 9\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
             assert r1.get("status") == "ok", r1
             assert r1.get("result") == 9
-            r2 = sandbox_run(
-                "import writeragent as wa\nresult = wa.scripts.Helpers.n()\n",
-                session_id=sid,
-            )
+            r2 = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.n()\n", session_id=sid)
         assert r2.get("status") == "ok", r2
         assert r2.get("result") == 9
     finally:
@@ -862,37 +730,17 @@ def test_named_script_tool_reads_document_scripts_only_when_needed():
         raise AssertionError("get_user_scripts should not be called")
 
     # User origin and missing origin key
-    with (
-        patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"Helpers": code}),
-        patch("plugin.scripting.host_rpc.get_ctx", side_effect=_fail_ctx),
-        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
-    ):
-        out1 = execute_tool(
-            GET_NAMED_PYTHON_SCRIPT,
-            {"name": "Helpers", "origin": "user"},
-            allowed_tools=allowed,
-        )
+    with patch("plugin.scripting.document_scripts.get_user_scripts", return_value={"Helpers": code}), patch("plugin.scripting.host_rpc.get_ctx", side_effect=_fail_ctx), patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()):
+        out1 = execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "user"}, allowed_tools=allowed)
         assert out1["code"] == code
 
-        out2 = execute_tool(
-            GET_NAMED_PYTHON_SCRIPT,
-            {"name": "Helpers"},
-            allowed_tools=allowed,
-        )
+        out2 = execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers"}, allowed_tools=allowed)
         assert out2["code"] == code
 
     # Origin "nope"
-    with (
-        patch("plugin.scripting.document_scripts.get_user_scripts", side_effect=_fail_user),
-        patch("plugin.scripting.host_rpc.get_ctx", side_effect=_fail_ctx),
-        patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
-    ):
+    with patch("plugin.scripting.document_scripts.get_user_scripts", side_effect=_fail_user), patch("plugin.scripting.host_rpc.get_ctx", side_effect=_fail_ctx), patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()):
         with pytest.raises(RuntimeError, match="Unknown named-script origin 'nope'"):
-            execute_tool(
-                GET_NAMED_PYTHON_SCRIPT,
-                {"name": "Helpers", "origin": "nope"},
-                allowed_tools=allowed,
-            )
+            execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Helpers", "origin": "nope"}, allowed_tools=allowed)
 
     # Origin "document"
     mock_ctx = MagicMock()
@@ -904,11 +752,7 @@ def test_named_script_tool_reads_document_scripts_only_when_needed():
         patch("plugin.scripting.document_scripts.get_document_scripts", return_value={"Cover": code}) as mock_get_doc,
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
     ):
-        out_doc = execute_tool(
-            GET_NAMED_PYTHON_SCRIPT,
-            {"name": "Cover", "origin": "document"},
-            allowed_tools=allowed,
-        )
+        out_doc = execute_tool(GET_NAMED_PYTHON_SCRIPT, {"name": "Cover", "origin": "document"}, allowed_tools=allowed)
         assert out_doc["code"] == code
         mock_get_doc.assert_called_once_with(sentinel_doc)
 
@@ -920,11 +764,7 @@ def test_named_script_tool_reads_document_scripts_only_when_needed():
         patch("plugin.scripting.document_scripts.get_document_scripts", return_value={"Cover": code}) as mock_get_doc,
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
     ):
-        out_list = execute_tool(
-            LIST_NAMED_PYTHON_SCRIPTS,
-            {},
-            allowed_tools=allowed,
-        )
+        out_list = execute_tool(LIST_NAMED_PYTHON_SCRIPTS, {}, allowed_tools=allowed)
         assert "Helpers" in out_list["user"]
         assert "Cover" in out_list["document"]
         mock_get_doc.assert_called_once_with(sentinel_doc)
@@ -937,10 +777,7 @@ def test_named_script_tool_reads_document_scripts_only_when_needed():
 def test_library_frames_carry_library_label():
     from tests.scripting.sandbox_support import sandbox_run
 
-    with patch(
-        "plugin.scripting.named_scripts.call_host_tool",
-        side_effect=_helpers_rpc({"Helpers": "def bad(v):\n    return 1 / v\n"}),
-    ):
+    with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc({"Helpers": "def bad(v):\n    return 1 / v\n"})):
         res = sandbox_run("import writeragent as wa\nresult = wa.scripts.Helpers.bad(0)\n")
     assert res["status"] == "error"
     assert 'File "<wa.scripts.Helpers>", line 2, in bad' in res.get("user_traceback", "")
@@ -950,10 +787,7 @@ def test_shared_library_calls_helper_redefined_in_later_cell(fresh_sandbox_sessi
     from tests.scripting.sandbox_support import sandbox_run
 
     sid = "calc:redef-helper"
-    with patch(
-        "plugin.scripting.named_scripts.call_host_tool",
-        side_effect=_helpers_rpc({"Lib": "def f():\n    return helper()\n"}),
-    ):
+    with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc({"Lib": "def f():\n    return helper()\n"})):
         c1 = sandbox_run("def helper(): return 1\n", session_id=sid)
         assert c1.get("status") == "ok", c1
 
@@ -988,17 +822,8 @@ def test_named_library_matching_gated_root_can_use_its_classes(title: str):
     """Named libraries carry a ``wa.scripts.*`` module name so titles matching ``GATED_ROOTS`` keep working."""
     from tests.scripting.sandbox_support import sandbox_run
 
-    library = (
-        "class Widget:\n"
-        "    def double(self, n):\n"
-        "        return n * 2\n"
-        "def run():\n"
-        "    return Widget().double(21)\n"
-    )
-    with patch(
-        "plugin.scripting.named_scripts.call_host_tool",
-        side_effect=_helpers_rpc({title: library}),
-    ):
+    library = "class Widget:\n    def double(self, n):\n        return n * 2\ndef run():\n    return Widget().double(21)\n"
+    with patch("plugin.scripting.named_scripts.call_host_tool", side_effect=_helpers_rpc({title: library})):
         res = sandbox_run(f"import writeragent as wa\nresult = wa.scripts[{title!r}].run()\n")
     assert res["status"] == "ok", res
     assert res["result"] == 42

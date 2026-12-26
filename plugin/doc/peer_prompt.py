@@ -1,6 +1,7 @@
 # WriterAgent - AI Writing Assistant for LibreOffice
 # Lives in plugin.doc rather than plugin.framework because framework must not import applications.
 """Peer messaging prompt blocks and outer/inner tool-result annotations."""
+
 from __future__ import annotations
 
 import logging
@@ -45,6 +46,7 @@ _PEER_WAIT_OUTCOME_MARKERS = ("waiting for a peer reply", "waiting for peer", "p
 PEER_OUTER_DELIVERY_STILL_REQUIRED = (
     'Peer delivery still required: you MUST call domain="document_research" to deliver via peer_send_result. Why: finishing a nested task (ranges/sheets/charts/…) or research without peer_send_result is not peer delivery; stopping here leaves the asking peer waiting.'
 )
+
 
 def looks_like_peer_work_envelope(text: str | None) -> bool:
     """True when *text* is (or starts as) a [Peer work from:…] turn envelope."""

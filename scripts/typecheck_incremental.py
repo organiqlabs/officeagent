@@ -55,12 +55,7 @@ def _matches_exclude(rel_path: str, pattern: str) -> bool:
     return rel_path == pat or rel_path.startswith(pat + "/")
 
 
-def _load_tool_scope(
-    tool: str,
-    repo_root: Path,
-    cli_roots: Iterable[str],
-    cli_excludes: Iterable[str],
-) -> tuple[tuple[str, ...], list[str]]:
+def _load_tool_scope(tool: str, repo_root: Path, cli_roots: Iterable[str], cli_excludes: Iterable[str]) -> tuple[tuple[str, ...], list[str]]:
     """Load (include_roots, excludes) from the tool's owning config or CLI flags."""
     roots = tuple(f"{_normalize_rel_path(r).rstrip('/')}/" for r in cli_roots)
 
@@ -98,13 +93,7 @@ def _find_changed_config(changed: Iterable[str], config_paths: Iterable[str]) ->
     return None
 
 
-def filter_files_for_tool(
-    tool: str,
-    paths: Iterable[str],
-    repo_root: Path = REPO_ROOT,
-    cli_roots: Iterable[str] = (),
-    cli_excludes: Iterable[str] = (),
-) -> list[str]:
+def filter_files_for_tool(tool: str, paths: Iterable[str], repo_root: Path = REPO_ROOT, cli_roots: Iterable[str] = (), cli_excludes: Iterable[str] = ()) -> list[str]:
     """Return sorted, existing Python file paths within ``tool``'s scope."""
     roots, excludes = _load_tool_scope(tool, repo_root, cli_roots, cli_excludes)
     selected: set[str] = set()
@@ -122,13 +111,7 @@ def filter_files_for_tool(
 
 
 def _git_z_paths(repo_root: Path, git_args: list[str]) -> list[str]:
-    proc = subprocess.run(
-        ["git", *git_args],
-        cwd=repo_root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    proc = subprocess.run(["git", *git_args], cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.decode("utf-8", errors="replace").strip() or "git failed")
     raw = proc.stdout.decode("utf-8", errors="replace")
@@ -138,11 +121,7 @@ def _git_z_paths(repo_root: Path, git_args: list[str]) -> list[str]:
 def get_changed_files(repo_root: Path = REPO_ROOT) -> list[str]:
     """Return staged, unstaged, and untracked repo-relative paths."""
     paths: set[str] = set()
-    for args in (
-        ["diff", "-z", "--name-only", "--diff-filter=ACMR", "--cached"],
-        ["diff", "-z", "--name-only", "--diff-filter=ACMR"],
-        ["ls-files", "-z", "--others", "--exclude-standard"],
-    ):
+    for args in (["diff", "-z", "--name-only", "--diff-filter=ACMR", "--cached"], ["diff", "-z", "--name-only", "--diff-filter=ACMR"], ["ls-files", "-z", "--others", "--exclude-standard"]):
         paths.update(_git_z_paths(repo_root, args))
     return sorted(paths)
 
@@ -186,12 +165,7 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
     parser.add_argument("--tool", required=True, choices=SUPPORTED_TOOLS)
     parser.add_argument("--root", action="append", default=[], help="Include root directory")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude path/pattern (opengrep)")
-    parser.add_argument(
-        "--config-path",
-        action="append",
-        default=[],
-        help="File or directory whose change triggers full-check fallback",
-    )
+    parser.add_argument("--config-path", action="append", default=[], help="File or directory whose change triggers full-check fallback")
     parser.add_argument("--max-files", type=int, default=0, help="Fall back to full check above N files")
     parser.add_argument("cmd", nargs=argparse.REMAINDER, help="Base command after '--'")
     args = parser.parse_args(argv)
@@ -219,10 +193,7 @@ def main(argv: list[str] | None = None, repo_root: Path = REPO_ROOT) -> int:
         return 0
 
     if args.max_files > 0 and len(scoped) > args.max_files:
-        print(
-            f"{args.tool}: {len(scoped)} changed files exceed threshold ({args.max_files}) — falling back to full check",
-            flush=True,
-        )
+        print(f"{args.tool}: {len(scoped)} changed files exceed threshold ({args.max_files}) — falling back to full check", flush=True)
         return EXIT_FALLBACK_FULL
 
     print(f"{args.tool}: checking {len(scoped)} changed file(s)", flush=True)

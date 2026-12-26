@@ -7,6 +7,7 @@
 jumpToEndOfPage can land inside a table cell. Body createTextCursorByRange then
 raises RuntimeException: End of content node doesn't have the proper start node.
 """
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -112,13 +113,7 @@ def test_scan_page_at_page_shape_uses_anchor_page_no_without_view_hop(monkeypatc
     vc.gotoRange.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "exc, expect_disposed",
-    [
-        pytest.param(RuntimeError("position cannot be determined with this method"), False, id="keeps_shape_on_runtime_error"),
-        pytest.param(DocumentDisposedError("Document was closed"), True, id="reraises_disposal"),
-    ],
-)
+@pytest.mark.parametrize("exc, expect_disposed", [pytest.param(RuntimeError("position cannot be determined with this method"), False, id="keeps_shape_on_runtime_error"), pytest.param(DocumentDisposedError("Document was closed"), True, id="reraises_disposal")])
 def test_scan_page_geometry_exception(monkeypatch, exc, expect_disposed):
     """One shape whose position cannot be read must not abort the page (#2028), unless disposed."""
     from types import SimpleNamespace
@@ -168,9 +163,7 @@ def test_scan_page_geometry_exception(monkeypatch, exc, expect_disposed):
         assert [s["name"] for s in result["shapes"]] == ["Fly", "Box"]
         assert result["shapes"][0]["geometry"] is None
         geom = result["shapes"][1]["geometry"]
-        assert {k: geom[k] for k in ("x", "y", "width", "height", "position_relative_to")} == {
-            "x": 10, "y": 20, "width": 30, "height": 40, "position_relative_to": "anchor",
-        }
+        assert {k: geom[k] for k in ("x", "y", "width", "height", "position_relative_to")} == {"x": 10, "y": 20, "width": 30, "height": 40, "position_relative_to": "anchor"}
         assert geom["anchor_type"] == "AT_PAGE"
 
     bad.getPosition.assert_called_once()
@@ -185,11 +178,7 @@ def test_scan_page_at_page_frame_skips_view_hop(monkeypatch):
     frames = MagicMock()
     frames.getElementNames.return_value = ("PageFrame",)
     frame = MagicMock()
-    frame.getPropertyValue.side_effect = lambda name: {
-        "AnchorType": at_page,
-        "AnchorPageNo": 3,
-        "Size": MagicMock(Width=400, Height=200),
-    }[name]
+    frame.getPropertyValue.side_effect = lambda name: {"AnchorType": at_page, "AnchorPageNo": 3, "Size": MagicMock(Width=400, Height=200)}[name]
     frames.getByName.return_value = frame
 
     tool = GetPageObjects()
@@ -403,12 +392,7 @@ def test_execute_page_zero_scans_first_page(monkeypatch):
     monkeypatch.setattr(structural, "AT_PAGE", at_page)
 
     graphic = MagicMock()
-    graphic.getPropertyValue.side_effect = lambda name: (
-        at_page if name == "AnchorType"
-        else 1 if name == "AnchorPageNo"
-        else SimpleNamespace(Width=100, Height=200) if name == "Size"
-        else ""
-    )
+    graphic.getPropertyValue.side_effect = lambda name: (at_page if name == "AnchorType" else 1 if name == "AnchorPageNo" else SimpleNamespace(Width=100, Height=200) if name == "Size" else "")
     graphics = MagicMock()
     graphics.getElementNames.return_value = ("FirstPagePic",)
     graphics.getByName.return_value = graphic
@@ -462,9 +446,7 @@ def test_scan_page_lists_grouped_text_box_frame(monkeypatch):
 
     frame = MagicMock()
     frame.getName.return_value = "Frame1"
-    frame.getPropertyValue.side_effect = (
-        lambda p: SimpleNamespace(Width=3000, Height=2000) if p == "Size" else None
-    )
+    frame.getPropertyValue.side_effect = lambda p: SimpleNamespace(Width=3000, Height=2000) if p == "Size" else None
 
     child = MagicMock()
     child.Name = "S0"
@@ -481,9 +463,7 @@ def test_scan_page_lists_grouped_text_box_frame(monkeypatch):
     group.getByIndex.return_value = child
     group.getSize.return_value = SimpleNamespace(Width=3000, Height=2000)
     group.getPosition.return_value = SimpleNamespace(X=10, Y=20)
-    group.getPropertyValue.side_effect = lambda p: {"AnchorType": at_page, "AnchorPageNo": 2}.get(
-        p, False if p == "TextBox" else None
-    )
+    group.getPropertyValue.side_effect = lambda p: {"AnchorType": at_page, "AnchorPageNo": 2}.get(p, False if p == "TextBox" else None)
 
     draw = MagicMock()
     draw.getCount.return_value = 1
@@ -491,19 +471,11 @@ def test_scan_page_lists_grouped_text_box_frame(monkeypatch):
     doc = _make_doc(draw=draw)
 
     result = GetPageObjects()._scan_page(doc, MagicMock(), 2)
-    assert result["frames"] == [
-        {"name": "Frame1", "width_mm": 30, "height_mm": 20, "shape_index": "0.0", "shape_name": "S0"}
-    ]
+    assert result["frames"] == [{"name": "Frame1", "width_mm": 30, "height_mm": 20, "shape_index": "0.0", "shape_name": "S0"}]
     assert [s["name"] for s in result["shapes"]] == ["Grp"]
 
 
-@pytest.mark.parametrize(
-    "exc, expect_disposed",
-    [
-        pytest.param(RuntimeError("bad TextBoxContent"), False, id="skips_frame_on_runtime_error"),
-        pytest.param(DocumentDisposedError("Document was closed"), True, id="reraises_disposal"),
-    ],
-)
+@pytest.mark.parametrize("exc, expect_disposed", [pytest.param(RuntimeError("bad TextBoxContent"), False, id="skips_frame_on_runtime_error"), pytest.param(DocumentDisposedError("Document was closed"), True, id="reraises_disposal")])
 def test_scan_page_text_box_frame_read_failure(monkeypatch, exc, expect_disposed):
     from types import SimpleNamespace
 

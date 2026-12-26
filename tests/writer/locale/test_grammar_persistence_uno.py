@@ -35,13 +35,7 @@ def test_apply_language_change_retags_only_matching_paragraph(ctx: Any, doc: Any
         assert dp is not None
 
         # Apply language change targeting the duplicate sentence in paragraph 2
-        success = apply_language_change(
-            doc_id,
-            "This is a duplicate sentence.",
-            "fr-FR",
-            start_pos=19,
-            paragraph_text=para2_text,
-        )
+        success = apply_language_change(doc_id, "This is a duplicate sentence.", "fr-FR", start_pos=19, paragraph_text=para2_text)
         assert success is True
 
         enum = text.createEnumeration()

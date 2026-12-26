@@ -36,17 +36,9 @@ class _FakeBlock:
 
 
 class _FakeSheet:
-    def __init__(
-        self,
-        name: str,
-        used: tuple[int, int, int, int],
-        formulas: tuple[tuple[str, ...], ...] = (("",),),
-        values: tuple[tuple[Any, ...], ...] = (("",),),
-    ) -> None:
+    def __init__(self, name: str, used: tuple[int, int, int, int], formulas: tuple[tuple[str, ...], ...] = (("",),), values: tuple[tuple[Any, ...], ...] = (("",),)) -> None:
         self._name = name
-        self._used = SimpleNamespace(
-            StartColumn=used[0], StartRow=used[1], EndColumn=used[2], EndRow=used[3]
-        )
+        self._used = SimpleNamespace(StartColumn=used[0], StartRow=used[1], EndColumn=used[2], EndRow=used[3])
         self.block = _FakeBlock(formulas, values)
         self.range_reads = 0
 
@@ -55,11 +47,7 @@ class _FakeSheet:
 
     def createCursor(self) -> Any:
         used = self._used
-        return SimpleNamespace(
-            gotoStartOfUsedArea=lambda _expand: None,
-            gotoEndOfUsedArea=lambda _expand: None,
-            getRangeAddress=lambda: used,
-        )
+        return SimpleNamespace(gotoStartOfUsedArea=lambda _expand: None, gotoEndOfUsedArea=lambda _expand: None, getRangeAddress=lambda: used)
 
     def getCellRangeByPosition(self, _c1: int, _r1: int, _c2: int, _r2: int) -> _FakeBlock:
         self.range_reads += 1
@@ -68,14 +56,8 @@ class _FakeSheet:
 
 def _typed_gap_sheet(name: str = "Sheet1") -> _FakeSheet:
     """Eight-row sheet with A1:A8 inputs, B1:B8 formulas =A*2, and typed 17 at B4."""
-    formulas = tuple(
-        (str(row + 1), "17" if row == 3 else f"=A{row + 1}*2")
-        for row in range(8)
-    )
-    values = tuple(
-        (float(row + 1), 17.0 if row == 3 else float((row + 1) * 2))
-        for row in range(8)
-    )
+    formulas = tuple((str(row + 1), "17" if row == 3 else f"=A{row + 1}*2") for row in range(8))
+    values = tuple((float(row + 1), 17.0 if row == 3 else float((row + 1) * 2)) for row in range(8))
     return _FakeSheet(name, (0, 0, 1, 7), formulas, values)
 
 
@@ -96,17 +78,9 @@ def test_detect_errors_single_range():
     ctx = MagicMock()
     tool = DetectErrors()
 
-    with patch("plugin.calc.errors.CalcBridge"), \
-         patch("plugin.calc.errors.CellInspector"), \
-         patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
+    with patch("plugin.calc.errors.CalcBridge"), patch("plugin.calc.errors.CellInspector"), patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
         instance = mock_detector_cls.return_value
-        instance.detect_and_explain.return_value = {
-            "range": "A1:A2",
-            "total_error_count": 1,
-            "error_count": 1,
-            "truncated": False,
-            "errors": [{"address": "Sheet1.A1"}],
-        }
+        instance.detect_and_explain.return_value = {"range": "A1:A2", "total_error_count": 1, "error_count": 1, "truncated": False, "errors": [{"address": "Sheet1.A1"}]}
         instance.resolve_area.return_value = (_FakeSheet("Sheet1", (0, 0, 0, 0)), (0, 0, 0, 0))
 
         res = tool.execute(ctx, range=" A1:A2 ")
@@ -122,24 +96,10 @@ def test_detect_errors_multi_range_aggregates():
     ctx = MagicMock()
     tool = DetectErrors()
 
-    result1 = {
-        "range": "A1:A2",
-        "total_error_count": 5,
-        "error_count": 2,
-        "truncated": True,
-        "errors": [{"address": "Sheet1.A1"}, {"address": "Sheet1.A2"}],
-    }
-    result2 = {
-        "range": "B1:B2",
-        "total_error_count": 0,
-        "error_count": 0,
-        "truncated": False,
-        "errors": [],
-    }
+    result1 = {"range": "A1:A2", "total_error_count": 5, "error_count": 2, "truncated": True, "errors": [{"address": "Sheet1.A1"}, {"address": "Sheet1.A2"}]}
+    result2 = {"range": "B1:B2", "total_error_count": 0, "error_count": 0, "truncated": False, "errors": []}
 
-    with patch("plugin.calc.errors.CalcBridge"), \
-         patch("plugin.calc.errors.CellInspector"), \
-         patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
+    with patch("plugin.calc.errors.CalcBridge"), patch("plugin.calc.errors.CellInspector"), patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
         instance = mock_detector_cls.return_value
         instance.detect_and_explain.side_effect = [result1, result2]
         instance.resolve_area.return_value = (_FakeSheet("Sheet1", (0, 0, 0, 0)), (0, 0, 0, 0))
@@ -172,12 +132,7 @@ def test_find_suspicious_caps_with_likely_first():
     sheet = _FakeSheet("Sheet1", (0, 0, 0, 59), formulas, values)
     detector = MagicMock()
     detector.resolve_area.return_value = (sheet, (0, 0, 0, 59))
-    findings = [
-        SuspiciousCell(row=row, column=0, kind="different", confidence="maybe", reason=f"m{row}")
-        for row in range(51)
-    ] + [
-        SuspiciousCell(row=51, column=0, kind="typed", confidence="likely", reason="typed number")
-    ]
+    findings = [SuspiciousCell(row=row, column=0, kind="different", confidence="maybe", reason=f"m{row}") for row in range(51)] + [SuspiciousCell(row=51, column=0, kind="typed", confidence="likely", reason="typed number")]
 
     with patch("plugin.calc.errors.suspicious_cells", return_value=findings):
         res = find_suspicious(detector, ["A1:A60"])
@@ -223,18 +178,9 @@ def test_detect_errors_keeps_errors_when_suspicious_check_fails():
     tool = DetectErrors()
     sheet = _typed_gap_sheet("Sheet1")
 
-    with patch("plugin.calc.errors.CalcBridge"), \
-         patch("plugin.calc.errors.CellInspector"), \
-         patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls, \
-         patch("plugin.calc.errors.suspicious_cells", side_effect=RuntimeError("boom")):
+    with patch("plugin.calc.errors.CalcBridge"), patch("plugin.calc.errors.CellInspector"), patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls, patch("plugin.calc.errors.suspicious_cells", side_effect=RuntimeError("boom")):
         instance = mock_detector_cls.return_value
-        instance.detect_and_explain.return_value = {
-            "range": "A1:B8",
-            "total_error_count": 1,
-            "error_count": 1,
-            "truncated": False,
-            "errors": [{"address": "Sheet1.B1"}],
-        }
+        instance.detect_and_explain.return_value = {"range": "A1:B8", "total_error_count": 1, "error_count": 1, "truncated": False, "errors": [{"address": "Sheet1.B1"}]}
         instance.resolve_area.return_value = (sheet, (0, 0, 1, 7))
 
         res = tool.execute(ctx, range="A1:B8")
@@ -261,17 +207,9 @@ def test_detect_errors_overlapping_ranges_list_a_cell_once():
     ctx = MagicMock()
     tool = DetectErrors()
     sheet = _typed_gap_sheet("Sheet1")
-    empty_res = {
-        "range": "B1:B6",
-        "total_error_count": 0,
-        "error_count": 0,
-        "truncated": False,
-        "errors": [],
-    }
+    empty_res = {"range": "B1:B6", "total_error_count": 0, "error_count": 0, "truncated": False, "errors": []}
 
-    with patch("plugin.calc.errors.CalcBridge"), \
-         patch("plugin.calc.errors.CellInspector"), \
-         patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
+    with patch("plugin.calc.errors.CalcBridge"), patch("plugin.calc.errors.CellInspector"), patch("plugin.calc.errors.ErrorDetector") as mock_detector_cls:
         instance = mock_detector_cls.return_value
         instance.detect_and_explain.side_effect = [dict(empty_res), dict(empty_res, range="B3:B8")]
         instance.resolve_area.side_effect = [(sheet, (1, 0, 1, 5)), (sheet, (1, 2, 1, 7))]

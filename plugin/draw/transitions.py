@@ -12,13 +12,7 @@ import uno
 
 from plugin.draw.base import DRAW_PAGE_PROPERTY, ToolDrawSlideLayoutBase, ToolDrawSlideTransitionsBase
 from plugin.draw.bridge import DrawBridge
-from plugin.draw.layouts import (
-    apply_slide_layout,
-    available_layout_names,
-    layout_id,
-    layout_name,
-    unknown_layout_error,
-)
+from plugin.draw.layouts import apply_slide_layout, available_layout_names, layout_id, layout_name, unknown_layout_error
 from plugin.framework.errors import available_miss_details, is_disposal, uno_read
 
 if TYPE_CHECKING:
@@ -26,16 +20,35 @@ if TYPE_CHECKING:
 
 
 # Named FadeEffect values for agent convenience. The UNO member is key.upper().
-_FADE_EFFECTS = frozenset({
-    "none",
-    "fade_from_left", "fade_from_top", "fade_from_right", "fade_from_bottom",
-    "fade_to_center", "fade_from_center",
-    "move_from_left", "move_from_top", "move_from_right", "move_from_bottom",
-    "roll_from_left", "roll_from_top", "roll_from_right", "roll_from_bottom",
-    "uncover_to_left", "uncover_to_top", "uncover_to_right", "uncover_to_bottom",
-    "open_vertical", "open_horizontal", "close_vertical", "close_horizontal",
-    "dissolve", "random",
-})
+_FADE_EFFECTS = frozenset(
+    {
+        "none",
+        "fade_from_left",
+        "fade_from_top",
+        "fade_from_right",
+        "fade_from_bottom",
+        "fade_to_center",
+        "fade_from_center",
+        "move_from_left",
+        "move_from_top",
+        "move_from_right",
+        "move_from_bottom",
+        "roll_from_left",
+        "roll_from_top",
+        "roll_from_right",
+        "roll_from_bottom",
+        "uncover_to_left",
+        "uncover_to_top",
+        "uncover_to_right",
+        "uncover_to_bottom",
+        "open_vertical",
+        "open_horizontal",
+        "close_vertical",
+        "close_horizontal",
+        "dissolve",
+        "random",
+    }
+)
 
 _ADVANCE_MODES: dict[int, str] = {0: "on_click", 1: "auto", 2: "semi_auto"}
 _ADVANCE_CHANGES: dict[str, int] = {name: change for change, name in _ADVANCE_MODES.items()}
@@ -71,15 +84,7 @@ class GetSlideTransition(ToolDrawSlideTransitionsBase):
         transition_duration = uno_read(lambda: page.getPropertyValue("TransitionDuration"), None)
         change = uno_read(lambda: page.getPropertyValue("Change"), 0)
 
-        return {
-            "status": "ok",
-            "page": page_idx,
-            "effect": effect,
-            "speed": speed,
-            "duration": duration,
-            "transition_duration": transition_duration,
-            "advance": _ADVANCE_MODES.get(change, "on_click"),
-        }
+        return {"status": "ok", "page": page_idx, "effect": effect, "speed": speed, "duration": duration, "transition_duration": transition_duration, "advance": _ADVANCE_MODES.get(change, "on_click")}
 
 
 class SetSlideTransition(ToolDrawSlideTransitionsBase):
@@ -121,11 +126,7 @@ class SetSlideTransition(ToolDrawSlideTransitionsBase):
             effect_key = str(effect).strip().lower()
             if effect_key not in _FADE_EFFECTS:
                 avail = sorted(_FADE_EFFECTS)
-                return self._tool_error(
-                    "Unknown effect: %s" % effect,
-                    available=avail,
-                    **available_miss_details(str(effect), avail),
-                )
+                return self._tool_error("Unknown effect: %s" % effect, available=avail, **available_miss_details(str(effect), avail))
             ops.append(("effect", "Effect", effect_key.upper()))
 
         # Speed and TransitionDuration are one double in LibreOffice (sd/source/ui/unoidl/unopage.cxx, WID_PAGE_SPEED writes setTransitionDuration: slow 3 s, medium 2 s, fast 1 s), so transition_duration wins when both are passed.

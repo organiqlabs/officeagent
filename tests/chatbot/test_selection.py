@@ -11,11 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from types import SimpleNamespace
 
-from plugin.chatbot.selection import (
-    action_edit_selection,
-    action_extend_selection,
-    do_selection_action_for_document,
-)
+from plugin.chatbot.selection import action_edit_selection, action_extend_selection, do_selection_action_for_document
 
 
 def _services(active):
@@ -106,15 +102,8 @@ def test_draw_impress_selection_with_sidebar_notify_does_not_msgbox(doc_label: s
     model = MagicMock()
     doc_type = DocumentType.DRAW if doc_label == "draw" else DocumentType.IMPRESS
 
-    with patch("plugin.chatbot.selection.get_document_type", return_value=doc_type), \
-         patch("plugin.draw.editselection.do_draw_extend_edit") as draw_edit:
-        do_selection_action_for_document(
-            ctx,
-            model,
-            is_edit=True,
-            preset_instruction="proofread",
-            sidebar_notify=lambda s: None,
-        )
+    with patch("plugin.chatbot.selection.get_document_type", return_value=doc_type), patch("plugin.draw.editselection.do_draw_extend_edit") as draw_edit:
+        do_selection_action_for_document(ctx, model, is_edit=True, preset_instruction="proofread", sidebar_notify=lambda s: None)
 
     draw_edit.assert_called_once()
 
@@ -125,9 +114,7 @@ def test_draw_selection_without_sidebar_notify_still_msgbox() -> None:
     ctx = MagicMock()
     model = MagicMock()
 
-    with patch("plugin.chatbot.selection.get_document_type", return_value=DocumentType.DRAW), \
-         patch("plugin.draw.editselection.do_draw_extend_edit") as draw_edit, \
-         patch("plugin.chatbot.selection.msgbox") as msgbox:
+    with patch("plugin.chatbot.selection.get_document_type", return_value=DocumentType.DRAW), patch("plugin.draw.editselection.do_draw_extend_edit") as draw_edit, patch("plugin.chatbot.selection.msgbox") as msgbox:
         do_selection_action_for_document(ctx, model, is_edit=False)
 
     draw_edit.assert_called_once()
@@ -137,6 +124,7 @@ def test_draw_selection_without_sidebar_notify_still_msgbox() -> None:
 from plugin.chatbot.selection import stream_completion_tasks, StreamCompletionTask
 
 from plugin.framework.async_drain_guard import acquire_drain_owner, release_drain_owner, get_drain_owner, reset_sentry_state, _drain_idle_callbacks
+
 
 def test_stream_completion_tasks_defers_next_task():
     client = MagicMock()
@@ -155,17 +143,8 @@ def test_stream_completion_tasks_defers_next_task():
     reset_sentry_state()
 
     try:
-        def fake_stream_completion(
-            ctx_arg,
-            client_arg,
-            prompt,
-            sys_prompt,
-            max_tokens,
-            apply_chunk,
-            on_done,
-            on_error,
-            **kwargs,
-        ):
+
+        def fake_stream_completion(ctx_arg, client_arg, prompt, sys_prompt, max_tokens, apply_chunk, on_done, on_error, **kwargs):
             if get_drain_owner() is not None:
                 on_error(RuntimeError(f"nested drain: {get_drain_owner()}"))
                 return
@@ -197,6 +176,7 @@ def test_stream_completion_tasks_defers_next_task():
 
                     # check that any pending idle callbacks run now
                     from plugin.framework.async_drain_guard import _notify_drain_idle
+
                     _notify_drain_idle()
 
                     if i < 7:
@@ -230,17 +210,8 @@ def test_stream_completion_tasks_waits_for_existing_owner():
     reset_sentry_state()
 
     try:
-        def fake_stream_completion(
-            ctx_arg,
-            client_arg,
-            prompt,
-            sys_prompt,
-            max_tokens,
-            apply_chunk,
-            on_done,
-            on_error,
-            **kwargs,
-        ):
+
+        def fake_stream_completion(ctx_arg, client_arg, prompt, sys_prompt, max_tokens, apply_chunk, on_done, on_error, **kwargs):
             if get_drain_owner() is not None:
                 on_error(RuntimeError(f"nested drain: {get_drain_owner()}"))
                 return
@@ -263,14 +234,15 @@ def test_stream_completion_tasks_waits_for_existing_owner():
                 finish = ctx.finish_callbacks.pop(0)
 
                 # Simulate another owner holding the pump while task 1's cleanup posts run_next_task.
-                finish() # finishes task 1, releases "stream"
+                finish()  # finishes task 1, releases "stream"
 
                 acquire_drain_owner("other_owner")
                 from plugin.framework.async_drain_guard import _notify_drain_idle
-                _notify_drain_idle() # runs schedule_next_when_idle's _once which posts run_next_task which we stubbed to run synchronously.
+
+                _notify_drain_idle()  # runs schedule_next_when_idle's _once which posts run_next_task which we stubbed to run synchronously.
                 # run_next_task sees existing owner, reschedules.
 
-                assert len(ctx.finish_callbacks) == 0 # no new stream started
+                assert len(ctx.finish_callbacks) == 0  # no new stream started
 
                 # Release the pump
                 release_drain_owner()
@@ -278,7 +250,7 @@ def test_stream_completion_tasks_waits_for_existing_owner():
                 # Trigger the rescheduled drain-idle callback.
                 _notify_drain_idle()
 
-                assert len(ctx.finish_callbacks) == 1 # task 2 started
+                assert len(ctx.finish_callbacks) == 1  # task 2 started
                 finish = ctx.finish_callbacks.pop(0)
                 finish()
 
@@ -302,8 +274,7 @@ def test_prompt_for_edit_instructions_long_error_does_not_raise_contract_error()
     long_err = ValueError("x" * (DEAL_MAX_MSGID + 50))
 
     ctx = MagicMock()
-    with patch("plugin.chatbot.selection.input_box", side_effect=long_err), \
-         patch("plugin.chatbot.selection.msgbox") as mock_msgbox:
+    with patch("plugin.chatbot.selection.input_box", side_effect=long_err), patch("plugin.chatbot.selection.msgbox") as mock_msgbox:
         result = prompt_for_edit_instructions(ctx, "Title")
         assert result is None
         mock_msgbox.assert_called_once_with(ctx, "Title", format_error_message(long_err))
@@ -461,10 +432,7 @@ def test_stream_completion_tasks_stopped_fn_aborts_subsequent_tasks() -> None:
     from plugin.framework.send_cancellation import SendCancellation
 
     scope = SendCancellation()
-    tasks = [
-        StreamCompletionTask("p1", "s1", 10),
-        StreamCompletionTask("p2", "s2", 10),
-    ]
+    tasks = [StreamCompletionTask("p1", "s1", 10), StreamCompletionTask("p2", "s2", 10)]
 
     started_tasks: list[StreamCompletionTask] = []
     finished_calls: list[bool] = []
@@ -482,14 +450,7 @@ def test_stream_completion_tasks_stopped_fn_aborts_subsequent_tasks() -> None:
             on_stopped_fn()
 
     with patch("plugin.chatbot.selection.stream_completion", side_effect=fake_stream_completion):
-        stream_completion_tasks(
-            MagicMock(),
-            MagicMock(),
-            tasks,
-            prepare_task,
-            on_finished=lambda: finished_calls.append(True),
-            cancel=scope,
-        )
+        stream_completion_tasks(MagicMock(), MagicMock(), tasks, prepare_task, on_finished=lambda: finished_calls.append(True), cancel=scope)
 
     assert len(started_tasks) == 1
     assert len(finished_calls) == 1
@@ -500,10 +461,7 @@ def test_stream_completion_tasks_stop_between_tasks() -> None:
     from plugin.framework.async_drain_guard import _notify_drain_idle
 
     scope = SendCancellation()
-    tasks = [
-        StreamCompletionTask("p1", "s1", 10),
-        StreamCompletionTask("p2", "s2", 10),
-    ]
+    tasks = [StreamCompletionTask("p1", "s1", 10), StreamCompletionTask("p2", "s2", 10)]
 
     started_tasks: list[StreamCompletionTask] = []
     finished_calls: list[bool] = []
@@ -519,16 +477,8 @@ def test_stream_completion_tasks_stop_between_tasks() -> None:
         scope.cancel()
         _notify_drain_idle()
 
-    with patch("plugin.chatbot.selection.stream_completion", side_effect=fake_stream_completion), \
-         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()):
-        stream_completion_tasks(
-            MagicMock(),
-            MagicMock(),
-            tasks,
-            prepare_task,
-            on_finished=lambda: finished_calls.append(True),
-            cancel=scope,
-        )
+    with patch("plugin.chatbot.selection.stream_completion", side_effect=fake_stream_completion), patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()):
+        stream_completion_tasks(MagicMock(), MagicMock(), tasks, prepare_task, on_finished=lambda: finished_calls.append(True), cancel=scope)
 
     assert len(started_tasks) == 1
     assert len(finished_calls) == 1
